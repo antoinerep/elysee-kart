@@ -7,7 +7,7 @@
  * Audio : AudioEngine (moteurs, SFX relayés depuis les GameEvent + compteurs du kart joueur, musique).
  */
 import * as THREE from 'three';
-import type { Difficulty, GameEvent, KartInput, TrackData } from './types';
+import type { Difficulty, GameEvent, KartInput, TrackCreateOptions, TrackData, TrackVariantId } from './types';
 import { Input } from './Input';
 import { RaceManager, type RaceOptions } from './RaceManager';
 import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
@@ -36,6 +36,7 @@ import { FAMILY_COLORS, ITEM_POWERS, signaturePower } from '../ui/powers';
 import { SplitScreen, hudInset, type SplitLayout, type ViewRect } from './SplitScreen';
 import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
 import type { RacerState } from './types';
+import { keyLabel, P1_KEYS, P2_KEYS } from './keyBindings';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
@@ -43,9 +44,17 @@ import { GraphicsQuality } from '../render/Quality';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { warmupShaders } from '../render/warmup';
+import { BattleMode } from '../battle/BattleMode';
+import { ARENA_ID, createArena, type ArenaTrack } from '../battle/arena';
+import { BATTLE_FAKE_LAPS, BATTLE_OUT_OPACITY } from '../battle/battleTuning';
+import { parseVariantTrackId, variantTrackId } from '../track/variants/ids';
+import { attachHeadlights } from '../track/variants/headlights';
 import { GrandPrixMode } from '../grandprix/GrandPrixMode';
 import { GhostDirector, TT_DIFFICULTY, TT_RECORD_CATEGORY, type TimeTrialStart } from '../ghost/GhostDirector';
 import { TT_LAPS } from '../physics/tuning';
+import { ReplaySystem, isBigHit, type ReplayFrameContext, type ReplayKind } from '../replay/ReplaySystem';
+import { REPLAY_MAX_KARTS } from '../replay/ReplayBuffer';
+import { HeadLook } from '../render/HeadLook';
 
 const LIGHT_OFFSET = new THREE.Vector3(28, 46, 18);
 /** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
@@ -62,7 +71,8 @@ export interface GameStats {
 }
 
 export interface TrackProvider extends MenuTrack {
-  create: (() => TrackData) | null;
+  /** Variantes (agent-track-artist) : `opts.variant` ('mirror', 'night'…), cf. src/track/registry.ts. */
+  create: ((opts?: TrackCreateOptions) => TrackData) | null;
 }
 
 export interface StartRaceOptions {
@@ -71,6 +81,8 @@ export interface StartRaceOptions {
   skipCountdown?: boolean;
   bots?: number;
   trackId?: string;
+  /** Variante du circuit (agent-track-artist) : 'normal' (défaut), 'mirror', 'night', 'rain', 'strike'. */
+  variant?: TrackVariantId;
   laps?: number;
   /** Joueurs locaux : 2 = écran partagé (J2 = `characterId2`, différent de J1). Défaut 1. */
   players?: number;
@@ -81,6 +93,8 @@ export interface StartRaceOptions {
   opponentIds?: string[];
   /** Manche de Grand Prix (sinon, le GP en cours est quitté). */
   grandPrix?: boolean;
+  /** Mode de jeu : course (défaut) ou Bataille « Débat télévisé » (src/battle, arène, ballons). */
+  mode?: 'race' | 'battle';
 }
 
 /** Joueur local (debug / tests : `__game.players`). */
@@ -156,8 +170,21 @@ export class Game {
   readonly records = new RecordBook();
   /** Suivi des records de la course en cours (null = démo / menus / course abandonnée). */
   recordSession: RaceRecordSession | null = null;
+  /** Mode Bataille en cours (src/battle), null = course. */
+  battle: BattleMode | null = null;
+  private battleArena: ArenaTrack | null = null;
+  /** Cap interpolé de chaque kart (caméra spectateur, ballons). */
+  private readonly allYaws: number[] = [];
+  /** Kart suivi par la caméra de chaque joueur local (spectateur en bataille). */
+  private readonly camFollow: number[] = [0, 1];
+  private readonly camKarts: Kart[] = [];
+  private readonly camPos: THREE.Vector3[] = [];
+  private readonly camYaws: number[] = [0, 0];
   /** Contre-la-montre & fantômes (src/ghost). */
   readonly ghosts = new GhostDirector();
+  /** Replay instantané (R) + mode photo (F) — src/replay. Solo hors ligne uniquement. */
+  readonly replay: ReplaySystem;
+  private readonly replayCtx: ReplayFrameContext;
 
   track: TrackData;
   trackId = 'test';
@@ -206,6 +233,8 @@ export class Game {
   private readonly p2EnginePos = new THREE.Vector3();
   private readonly snd2 = { wall: 0, landing: 0, mini: 0, trick: 0, airPeak: 0, prevSpeed: 0 };
   private readonly sun: THREE.DirectionalLight;
+  /** Variantes (agent-track-artist) : lumière hémisphérique pilotée par `environment.light`. */
+  private readonly hemi: THREE.HemisphereLight;
   private acc = 0;
   private lastTime = -1;
   private time = 0;
@@ -239,6 +268,7 @@ export class Game {
 
     const hemi = new THREE.HemisphereLight(0xdff1ff, 0x5b6b45, 1.4);
     this.scene.add(hemi);
+    this.hemi = hemi;
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(SOLO_SHADOW_MAP, SOLO_SHADOW_MAP);
@@ -298,6 +328,19 @@ export class Game {
     };
     this.hud.onResultsChoice = (c) =>
       this.net ? this.onNetLeave?.() : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.toMenu();
+    // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
+    this.replay = new ReplaySystem(hudRoot, { renderer: r, scene: this.scene, camera: this.cameraRig.camera });
+    this.replayCtx = { models: [], renderPos: [], particles: this.particles, camera: this.cameraRig.camera, track: null as unknown as TrackData };
+    {
+      const pauseChoice = this.hud.onPauseChoice;
+      const resultsChoice = this.hud.onResultsChoice;
+      this.hud.onPauseChoice = (c) => (c === 'review' ? this.startReplay('last') : c === 'photo' ? this.openPhoto() : pauseChoice(c));
+      this.hud.onResultsChoice = (c) => (c === 'review' ? this.startReplay('finish') : resultsChoice(c));
+    }
+    this.replay.overlay.onPrompt = () => this.startReplay(this.replay.promptKind);
+    this.replay.overlay.onTapExit = () => this.stopReplay();
+    this.replay.photo.onExit = () => this.closePhoto();
+    this.replay.photo.onHudChange = (hidden) => this.replay.overlay.hideHud(hidden ? 'all' : 'overlays');
 
     this.audio = new AudioEngine({ playerId: 0 });
     this.audio.autoUnlock(window);
@@ -319,7 +362,7 @@ export class Game {
     this.audio.playMusic('menu');
     // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.
     this.unsubscribeSubtitles = this.audio.voice.onSubtitle((name, text, dur) => {
-      if (text && this.mode === 'race') this.hud.showSubtitle(name, text, dur);
+      if (text && this.mode === 'race' && !this.gp.overlayOpen) this.hud.showSubtitle(name, text, dur);
     });
 
     this.preview = new CharacterPreview(this.menus.previewCanvas);
@@ -435,13 +478,16 @@ export class Game {
   private loadTrack(id: string): TrackData {
     const cached = this.trackCache.get(id);
     if (cached) return cached;
-    const entry = this.deps.tracks.find((t) => t.id === id && t.create) ?? this.deps.tracks.find((t) => t.create);
+    // Variantes (agent-track-artist) : identifiant composite `lyon:mirror` → circuit `lyon`, variante `mirror`.
+    const pv = parseVariantTrackId(id);
+    const entry = this.deps.tracks.find((t) => t.id === pv.trackId && t.create) ?? this.deps.tracks.find((t) => t.create);
     if (!entry || !entry.create) throw new Error('Aucun circuit disponible');
-    const tr = entry.create();
+    const key = entry.id === pv.trackId ? variantTrackId(entry.id, pv.variant) : entry.id;
+    const tr = entry.create(key === entry.id ? undefined : { variant: pv.variant });
     // Perf : un matériau partagé entre variantes de shader (Mesh / InstancedMesh…) change de programme à chaque draw.
     splitSharedMaterials(tr.root);
-    this.trackCache.set(entry.id, tr);
-    this.trackId = entry.id;
+    this.trackCache.set(key, tr);
+    this.trackId = key;
     return tr;
   }
 
@@ -449,6 +495,13 @@ export class Game {
     const env = this.track.environment ?? { skyColor: 0x9fd4ff, fogColor: 0xbfe3ff, fogNear: 120, fogFar: 520 };
     this.scene.background = new THREE.Color(env.skyColor);
     this.scene.fog = new THREE.Fog(env.fogColor, env.fogNear, env.fogFar);
+    // Variantes (agent-track-artist) : éclairage du circuit (nuit, pluie), sinon valeurs par défaut.
+    const l = env.light;
+    this.sun.color.setHex(l ? l.sunColor : 0xfff3dc);
+    this.sun.intensity = l ? l.sunIntensity : 2.6;
+    this.hemi.color.setHex(l ? l.hemiSky : 0xdff1ff);
+    this.hemi.groundColor.setHex(l ? l.hemiGround : 0x5b6b45);
+    this.hemi.intensity = l ? l.hemiIntensity : 1.4;
   }
 
   private setTrack(id: string): void {
@@ -465,10 +518,15 @@ export class Game {
 
   /** (Re)crée la course et ses visuels. */
   private buildRace(opts: RaceOptions, itemFactory?: ItemSystemFactory): void {
+    if (!opts.rules) this.endBattle();
+    this.camFollow[0] = 0;
+    this.camFollow[1] = 1;
     // Toute course reconstruite abandonne la précédente : ses records non encore enregistrés sont perdus.
     this.recordSession?.abandon();
     this.recordSession = null;
     this.ghosts.end();
+    this.leaveReplayModes();
+    this.replay.bind(REPLAY_MAX_KARTS);
     this.ttResultsHtml = '';
     if (this.race) {
       this.race.dispose();
@@ -477,7 +535,7 @@ export class Game {
       for (const b of this.bubbles) b.dispose();
     }
     this.race = new RaceManager(this.scene, this.track, opts, {
-      createBotBrain: this.deps.createBotBrain,
+      createBotBrain: opts.rules && this.battle ? this.battle.botFactory : this.deps.createBotBrain,
       createItemSystem: itemFactory ?? this.deps.createItemSystem,
     });
     this.coinView?.dispose();
@@ -496,6 +554,7 @@ export class Game {
     this.telegraph.setSignature(opts.demo ? undefined : sp.telegraph, FAMILY_COLORS[sp.family]);
     for (const r of this.race.racers) {
       const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo });
+      if (this.track.environment?.headlights) attachHeadlights(m.root); // Variantes (agent-track-artist) : nuit
       // Écran partagé : tout le monde a une étiquette (celle d'un joueur est masquée dans SA vue seulement).
       const tag = r.id === 0 && this.localPlayers < 2 ? null : new NameTag(r.character);
       if (tag) m.root.add(tag.sprite);
@@ -519,6 +578,11 @@ export class Game {
     this.split.reset(this.race.karts.length);
     this.hud.bind(this.race);
     if (this.localPlayers > 1) this.hud2.bind(this.race);
+    // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
+    if (this.localPlayers > 1) {
+      this.hud.setKeyLabels(keyLabel(P1_KEYS.item[0]), keyLabel(P1_KEYS.signature[0]));
+      this.hud2.setKeyLabels(keyLabel(P2_KEYS.item[0]), keyLabel(P2_KEYS.signature[0]));
+    } else this.hud.setKeyLabels('X', 'C');
     this.applySplitLayout();
     this.minimap.bind(this.race, this.track, { trackId: this.trackId, localHumans: opts.demo ? 1 : this.net ? 1 : this.localPlayers });
     this.acc = 0;
@@ -565,10 +629,14 @@ export class Game {
 
   /** Lance une course (menus, `__game.startRace`, Rejouer). */
   startRace(o: StartRaceOptions = {}): void {
+    if (o.mode === 'battle') {
+      this.startBattle(o);
+      return;
+    }
     if (!o.grandPrix) this.gp.detach();
     const tt = o.timeTrial ?? null;
     if (tt) o = { ...o, players: 1, bots: 0, laps: TT_LAPS, difficulty: TT_DIFFICULTY, trackId: tt.friendGhost?.trackId ?? o.trackId };
-    if (o.trackId) this.setTrack(o.trackId);
+    if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
     const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
@@ -598,7 +666,7 @@ export class Game {
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
-    const entry = this.deps.tracks.find((t) => t.id === this.trackId);
+    const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
   }
@@ -606,6 +674,17 @@ export class Game {
   restartRace(): void {
     const o = this.lastRaceOpts;
     if (!o) return;
+    if (o.rules) {
+      this.startRace({
+        mode: 'battle',
+        characterId: o.playerCharacterId,
+        difficulty: o.difficulty,
+        bots: o.bots,
+        players: o.coPlayerCharacterIds && o.coPlayerCharacterIds.length > 0 ? 2 : 1,
+        characterId2: o.coPlayerCharacterIds?.[0],
+      });
+      return;
+    }
     const tt = this.ghosts.ttStart;
     if (tt) {
       this.startRace({ characterId: o.playerCharacterId, trackId: this.trackId, timeTrial: tt });
@@ -650,9 +729,73 @@ export class Game {
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
-    const entry = this.deps.tracks.find((t) => t.id === this.trackId);
+    const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
+  }
+
+  /** Mode Bataille « Débat télévisé » (src/battle) : arène Plateau TV, ballons, bots bataille ; 2 joueurs possibles. */
+  private startBattle(o: StartRaceOptions): void {
+    this.gp.detach();
+    this.disposeNet();
+    if (!this.battleArena) {
+      const a = createArena();
+      splitSharedMaterials(a.root);
+      this.trackCache.set(ARENA_ID, a);
+      this.battleArena = a;
+    }
+    this.battle?.dispose();
+    const battle = new BattleMode({
+      hudRoot: this.hudRoot,
+      scene: this.scene,
+      arena: this.battleArena,
+      onPop: (id, at) => {
+        if (this.race.isHuman(id) || at.distanceToSquared(this.cameraRig.camera.position) < FX_FAR * FX_FAR)
+          this.particles.burstAt(at, 16, this.race.racers[id]?.character.colors.body ?? 0xffffff, 5);
+      },
+    });
+    battle.onResultsChoice = (c) => (c === 'replay' ? this.restartRace() : this.toMenu());
+    this.battle = battle;
+    this.setTrack(ARENA_ID);
+    const p1 = o.characterId ?? 'philippe';
+    const duo = (o.players ?? 1) >= 2;
+    const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
+    const opts: RaceOptions = {
+      playerCharacterId: p1,
+      difficulty: o.difficulty ?? '150cc',
+      skipCountdown: o.skipCountdown ?? false,
+      bots: o.bots,
+      laps: BATTLE_FAKE_LAPS,
+      seed: Math.floor(Math.random() * 1e9),
+      coPlayerCharacterIds: p2 ? [p2] : undefined,
+      rules: battle.rules,
+    };
+    this.localPlayers = p2 ? 2 : 1;
+    this.input.setPlayerCount(this.localPlayers);
+    this.hud2.showRace(this.localPlayers > 1);
+    this.lastRaceOpts = opts;
+    this.buildRace(opts);
+    battle.bind(this.race, this.localPlayers);
+    this.mode = 'race';
+    this.started = true;
+    this.paused = false;
+    this.hud.showPause(false);
+    this.hud.showRace(true);
+    this.minimap.setRaceActive(false);
+    this.menus.show(null);
+    this.input.clearEdges();
+    this.audio.setPaused(false);
+    this.audio.playMusic('campaign');
+    this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
+  }
+
+  /** Quitte le mode Bataille (HUD, ballons) et l'arène. */
+  private endBattle(): void {
+    if (this.battle) {
+      this.battle.dispose();
+      this.battle = null;
+    }
+    if (this.trackId === ARENA_ID) this.setTrack(this.deps.tracks.find((t) => t.create)?.id ?? 'test');
   }
 
   /** Records : suivi des `humans` premiers concurrents (humains locaux) + record du tour sous le chrono. */
@@ -888,6 +1031,9 @@ export class Game {
           this.sfx(menuSound(a));
           this.hud.pauseNav(a);
         }
+      } else if (this.battle?.resultsOpen) {
+        this.sfx(menuSound(a));
+        this.battle.resultsNav(a);
       } else if (this.hud.resultsOpen) {
         this.sfx(menuSound(a));
         this.hud.resultsNav(a);
@@ -908,13 +1054,19 @@ export class Game {
       this.stats.fps = this.stats.fps === 0 ? inst : this.stats.fps * 0.95 + inst * 0.05;
       this.stats.frameMs = this.stats.frameMs * 0.95 + rawDt * 1000 * 0.05;
     }
+    // Replay / mode photo : la course est suspendue, rendu dédié.
+    if (this.replay.playing || this.replay.photo.open) {
+      this.replayFrame(dt);
+      return;
+    }
 
     const input = this.input;
     if (input.consumeHelp()) this.hud.toggleHelp();
     if (input.consumeMinimap()) this.minimap.toggle();
     input.consumeStart();
     const pausePressed = input.consumePause();
-    const resetPressed = input.consumeReset();
+    let resetPressed = input.consumeReset();
+    const photoPressed = input.consumePhoto();
     const reset2Pressed = input.consumeReset(1);
 
     const race = this.race;
@@ -926,11 +1078,18 @@ export class Game {
     const virtual2 = duo ? this.virtualInput2 : null;
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo ? input.getInput(1) : null;
-    if (inRace && pausePressed && !this.hud.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open) {
+    if (inRace && pausePressed && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
     this.handleMenuActions();
+    // Replay : R pendant l'invite « revoir » ou sur le tableau final ; F : mode photo.
+    this.replay.overlay.update(dt);
+    if (resetPressed && this.canReplay() && (this.replay.promptActive || this.hud.resultsOpen)) {
+      resetPressed = false;
+      if (this.startReplay(this.replay.promptActive ? this.replay.promptKind : 'finish')) return;
+    }
+    if (photoPressed && this.mode === 'race' && !this.gp.overlayOpen && this.openPhoto()) return;
 
     const net = inRace ? this.net : null;
     const playing = (!this.paused || net !== null) && this.race === race; // en ligne : pas de pause
@@ -947,6 +1106,7 @@ export class Game {
         else {
           race.step(FIXED_DT, inp, duo ? this.otherInputs : undefined);
           this.ghosts.afterStep(race, FIXED_DT);
+          if (inRace && !duo) this.replay.step(FIXED_DT, race);
         }
         this.acc -= FIXED_DT;
         steps++;
@@ -965,6 +1125,7 @@ export class Game {
       this.time += dt;
       race.drainEvents((e) => {
         net?.onRaceEvent(e);
+        if (inRace && !net && !duo) this.replayEvent(e);
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
@@ -1011,6 +1172,7 @@ export class Game {
       const yaw = k.prevYaw + dy * alpha;
       if (i === 0) playerYaw = yaw;
       if (i < 2) this.yaws[i] = yaw;
+      this.allYaws[i] = yaw;
       const m = this.models[i];
       m.update(k, rp, yaw, vdt);
       const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
@@ -1022,15 +1184,43 @@ export class Game {
     this.particles.update(vdt);
     const pk = cur.playerKart;
     const pPos = this.renderPos[0];
+    // Bataille : un joueur éliminé suit le leader (caméra spectateur) ; karts éliminés grisés.
+    const bt = this.mode === 'race' ? this.battle : null;
     if (splitView) {
-      this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
+      if (bt) {
+        for (let p = 0; p < 2; p++) {
+          const f = bt.followOf(p);
+          if (f !== this.camFollow[p]) {
+            this.camFollow[p] = f;
+            this.split.rigs[p].attach(cur.karts[f]);
+          }
+          this.camKarts[p] = cur.karts[f];
+          this.camPos[p] = this.renderPos[f];
+          this.camYaws[p] = this.allYaws[f];
+        }
+        this.split.updateCameras(dt, this.camKarts, this.camPos, this.camYaws);
+      } else this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
       this.split.updateOcclusion(dt, this.renderPos);
+      if (bt) {
+        for (let p = 0; p < 2; p++) {
+          const op = this.split.opacity[p];
+          for (let i = 0; i < cur.karts.length; i++) if (bt.isOut(i) && op[i] > BATTLE_OUT_OPACITY) op[i] = BATTLE_OUT_OPACITY;
+        }
+      }
     } else {
+      const f = bt ? bt.followOf(0) : 0;
+      if (f !== this.camFollow[0]) {
+        this.camFollow[0] = f;
+        this.cameraRig.attach(cur.karts[f]);
+      }
+      const fPos = this.renderPos[f];
+      const fYaw = f === 0 ? playerYaw : this.allYaws[f];
       let tailgate = false;
-      for (let i = 1; i < cur.karts.length && !tailgate; i++) tailgate = isTailgating(pPos, playerYaw, this.renderPos[i]);
+      for (let i = 0; i < cur.karts.length && !tailgate; i++) if (i !== f) tailgate = isTailgating(fPos, fYaw, this.renderPos[i]);
       this.cameraRig.setTailgate(tailgate);
-      this.cameraRig.update(dt, pk, pPos, playerYaw);
+      this.cameraRig.update(dt, f === 0 ? pk : cur.karts[f], fPos, fYaw);
       this.updateOcclusion(dt);
+      if (bt) for (let i = 0; i < this.models.length; i++) if (bt.isOut(i) && this.models[i].opacity !== BATTLE_OUT_OPACITY) this.models[i].setOpacity(BATTLE_OUT_OPACITY);
     }
     for (let i = 0; i < cur.karts.length; i++) if (this.powerBoost[i] && cur.karts[i].boostTime <= 0) this.powerBoost[i] = false;
     const inRaceView = this.mode === 'race';
@@ -1045,7 +1235,7 @@ export class Game {
     this.ghosts.render(cur, alpha, vdt);
 
     // Une seule passe d'ombres : en écran partagé, centrée sur le barycentre de J1 et J2 (DESIGN §12.1).
-    const shadowAt = splitView ? _shadowMid.lerpVectors(pPos, this.renderPos[1], 0.5) : pPos;
+    const shadowAt = splitView ? _shadowMid.lerpVectors(pPos, this.renderPos[1], 0.5) : (this.renderPos[this.camFollow[0]] ?? pPos);
     this.sun.position.copy(shadowAt).add(LIGHT_OFFSET);
     this.sun.target.position.copy(shadowAt);
 
@@ -1059,6 +1249,7 @@ export class Game {
       }
       this.minimap.update(this.renderPos, playerYaw);
     }
+    if (this.mode === 'race' && this.battle) this.battle.update(dt, this.time, this.renderPos, this.allYaws, this.cameraRig.camera);
     this.updateAudio(dt, playing && this.mode === 'race');
     if (this.mode === 'menu' && this.menus.screen === 'character') this.preview.render(dt);
     const podium = this.gp.podium;
@@ -1073,6 +1264,138 @@ export class Game {
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
     if (playing && this.mode === 'race') this.graphics.update(rawDt * 1000, performance.now() - workStart);
   };
+
+  // ───────────────────────── Replay instantané & mode photo (src/replay) ─────────────────────────
+
+  /** Replay / photo disponibles : course solo hors ligne (pas en écran partagé). */
+  private canReplay(): boolean {
+    return this.mode === 'race' && !this.net && this.localPlayers === 1;
+  }
+
+  private get replayContext(): ReplayFrameContext {
+    const c = this.replayCtx;
+    c.models = this.models;
+    c.renderPos = this.renderPos;
+    c.track = this.track;
+    return c;
+  }
+
+  /** Événement de course → tampon du replay + invite « R : revoir » (arrivée, gros coup reçu). */
+  private replayEvent(e: GameEvent): void {
+    const rp = this.replay;
+    rp.onEvent(e);
+    if (e.racerId === 0 && e.type === 'finish') rp.offer('finish');
+    else if (e.targetId === 0 && isBigHit(e) && !this.race.racers[0].finished) rp.offer('hit');
+  }
+
+  /** Lance un replay (`last` = 10 dernières s) ; la simulation est suspendue jusqu'à la fin. */
+  startReplay(kind: ReplayKind): boolean {
+    if (!this.canReplay()) {
+      this.hud.toast('Replay : course solo uniquement');
+      return false;
+    }
+    if (!this.replay.start(kind, this.replayContext)) {
+      this.hud.toast('Rien à revoir pour l’instant');
+      return false;
+    }
+    this.statusIcons.root.visible = false;
+    this.telegraph.mesh.visible = false;
+    HeadLook.setCamera(this.cameraRig.camera);
+    this.audio.setPaused(true);
+    this.input.clearEdges();
+    return true;
+  }
+
+  /** Fin du replay : retour à l'état d'avant (course, pause ou tableau final). */
+  stopReplay(): void {
+    if (!this.replay.playing) return;
+    if (this.replay.photo.open) this.closePhoto();
+    this.replay.stop();
+    this.statusIcons.root.visible = true;
+    this.telegraph.mesh.visible = true;
+    HeadLook.setCamera(null);
+    this.cameraRig.snap();
+    this.acc = 0;
+    this.audio.setPaused(this.paused);
+    this.input.clearEdges();
+  }
+
+  /** Mode photo (F / pause) : jeu figé, caméra libre autour du kart du joueur. */
+  openPhoto(): boolean {
+    if (this.replay.photo.open) return false;
+    if (!this.canReplay()) {
+      this.hud.toast('Mode photo : course solo uniquement');
+      return false;
+    }
+    const m = this.models[0];
+    const r = this.race.racers[0];
+    if (!m || !r) return false;
+    const yaw = this.replay.playing ? this.replay.views[0].yaw : this.race.playerKart.yaw;
+    this.replay.photo.enter({ root: m.root, yaw, name: r.character.name, catchphrase: r.character.catchphrase });
+    HeadLook.setCamera(this.cameraRig.camera);
+    this.audio.setPaused(true);
+    this.input.clearEdges();
+    return true;
+  }
+
+  closePhoto(): void {
+    const ph = this.replay.photo;
+    if (!ph.open) return;
+    ph.exit();
+    this.replay.overlay.hideHud(this.replay.playing ? 'all' : 'none');
+    if (!this.replay.playing) {
+      HeadLook.setCamera(null);
+      this.cameraRig.snap();
+      this.acc = 0;
+      this.audio.setPaused(this.paused);
+    }
+    this.input.clearEdges();
+  }
+
+  /** Ferme replay et photo (nouvelle course, menus). */
+  private leaveReplayModes(): void {
+    if (this.replay.photo.open) this.closePhoto();
+    if (this.replay.playing) this.stopReplay();
+    this.replay.overlay.hidePrompt();
+  }
+
+  /** Frame pendant le replay ou le mode photo (pas de simulation). */
+  private replayFrame(dt: number): void {
+    const input = this.input;
+    input.poll();
+    input.consumeHelp();
+    input.consumeMinimap();
+    input.consumeStart();
+    input.consumeReset();
+    input.consumeReset(1);
+    const back = input.consumePause();
+    const photoKey = input.consumePhoto();
+    input.clearMenuActions();
+    const rp = this.replay;
+    if (rp.photo.open) {
+      if (back || photoKey) this.closePhoto();
+      else {
+        rp.photo.update(dt);
+        // visage du pilote tourné vers l'objectif (le regard est animé même jeu figé)
+        const m = this.models[0];
+        if (m) {
+          m.look.lookAtCamera(0.5);
+          m.look.update(dt, rp.playing ? rp.views[0] : this.race.playerKart, m.root);
+        }
+      }
+    } else if (rp.playing) {
+      if (photoKey) this.openPhoto();
+      else if (back || !rp.frame(dt, this.replayContext)) this.stopReplay();
+    }
+    const p = this.renderPos[0];
+    if (p) {
+      this.sun.position.copy(p).add(LIGHT_OFFSET);
+      this.sun.target.position.copy(p);
+    }
+    this.renderer.render(this.scene, this.cameraRig.camera);
+    this.stats.drawCalls = this.renderer.info.render.calls;
+    this.stats.triangles = this.renderer.info.render.triangles;
+  }
 
   /**
    * Rivaux entre la caméra et le joueur (ou collés à la caméra) : fondu vers CAMERA_OCCLUSION_OPACITY,
@@ -1190,7 +1513,7 @@ export class Game {
       this.sndFinalLap = true;
       this.audio.setFinalLap(true);
     }
-    if (!this.sndResults && this.hud.resultsOpen) {
+    if (!this.sndResults && (this.hud.resultsOpen || this.battle?.resultsOpen)) {
       this.sndResults = true;
       this.audio.stopMusic();
     }

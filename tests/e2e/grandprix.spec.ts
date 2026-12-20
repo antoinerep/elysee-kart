@@ -130,4 +130,29 @@ test.describe('Grand Prix', () => {
     expect(d.standings.find((s) => s.id === 'philippe')!.points).toBe(15);
     expect(errors).toEqual([]);
   });
+
+  test('2 joueurs (écran partagé) : classement commun, podium en vue solo', async ({ page }) => {
+    const errors = await load(page);
+    await page.evaluate(() => localStorage.removeItem('elysee-kart.gp.v1'));
+    await page.locator('.gp-btn').click();
+    await page.locator('.gp-player-btn').nth(1).click();
+    await page.locator('.gp-cup-france').click();
+    await page.locator('.char-card', { hasText: 'Édouard Philippe' }).click();
+    await page.locator('.char-card', { hasText: 'Marine Le Pen' }).click();
+    await page.waitForFunction(() => (window.__game!.gp as { racing: boolean }).racing, null, { timeout: 20_000 });
+    expect(await page.evaluate(() => window.__game!.split.players)).toBe(2);
+    const d = await gp(page);
+    expect(d.opponents).toHaveLength(6);
+    expect(d.standings.filter((s) => (s as { human: number }).human >= 0)).toHaveLength(2);
+    for (let i = 0; i < 3; i++) {
+      await finishRace(page);
+      await expect(page.locator('.gp-scrutin .ptag')).toHaveCount(4); // J1 + J2, dans les 2 colonnes
+      await page.locator('.gp-continue').click();
+    }
+    await expect(page.locator('.gp-podium')).toBeVisible();
+    expect(await page.evaluate(() => window.__game!.split.layout)).toBe('none');
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('elysee-kart.gp.v1') ?? 'null'));
+    expect(stored.best['france|150cc'].rank).toBe(1);
+    expect(errors).toEqual([]);
+  });
 });

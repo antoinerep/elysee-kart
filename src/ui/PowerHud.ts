@@ -74,6 +74,8 @@ export class PowerHud {
   private subTime = 0;
   private readonly seen: Set<string>;
   private sigWasReady = false;
+  /** Touches affichées dans la fiche « Pouvoir » (écran partagé : celles du joueur suivi). */
+  keyLabels = { item: 'X / Ctrl', sig: 'C / Y' };
   /** Derniers textes affichés (tests e2e / debug). */
   lastAction = '';
   lastHit = '';
@@ -171,7 +173,7 @@ export class PowerHud {
     } catch {
       /* stockage indisponible : la fiche réapparaîtra */
     }
-    const key = p.kind === 'signature' ? 'C / Y' : 'X / Ctrl';
+    const key = p.kind === 'signature' ? this.keyLabels.sig : this.keyLabels.item;
     this.card.innerHTML = `<div class="pw-card-head" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 40)}<div><small>${
       p.kind === 'signature' ? 'Ta signature est prête !' : `Nouvel objet · ${FAMILY_LABELS[p.family]}`
     }</small><b>${esc(p.name)}</b></div></div><p>${esc(p.effect)}</p><p class="pw-card-quote">${esc(p.tirade)}</p><p class="pw-card-key"><kbd>${key}</kbd> pour l'utiliser</p>`;

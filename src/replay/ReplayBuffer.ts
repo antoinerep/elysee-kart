@@ -206,7 +206,7 @@ export class ReplayBuffer {
     const qy = qy0 + (qy1 - qy0) * a;
     const qz = qz0 + (qz1 - qz0) * a;
     const qw = qw0 + (qw1 - qw0) * a;
-    const n = Math.hypot(qx, qy, qz, qw) || 1;
+    const n = Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw) || 1;
     out[F.QX] = qx / n;
     out[F.QY] = qy / n;
     out[F.QZ] = qz / n;

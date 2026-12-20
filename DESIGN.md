@@ -398,9 +398,34 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
 | Classement | Tour, puis index de checkpoint, puis `t` projeté |
 | Grille | 2 colonnes, 4 m entre colonnes, 6 m entre rangs ; la 2e colonne est reculée de 3 m. Course simple : joueur 8e. Grand Prix : ordre inverse du classement provisoire |
 | Départ | Feux 3-2-1-vert (1 s chacun) + départ turbo (A1) |
-| Rubber-banding | vmax des bots × lerp(0,94 → 1,06) selon l'écart au joueur (de −150 m à +150 m), borné. Jamais appliqué au joueur. En 150cc : ±3 % (`RUBBERBAND_MIN` / `RUBBERBAND_MAX`) |
-| Difficulté | 50cc / 100cc / 150cc : vitesse globale ×0,80 / ×0,90 / ×1,00. Les bots driftent à partir de 100cc et font des figures ×2 en 150cc |
+| Rubber-banding | vmax des bots × lerp(max → min) selon l'écart au joueur (de −150 m derrière à +150 m devant), jamais appliqué au joueur, plafond absolu ×1,08 (`RUBBERBAND_CAP`). Bornes par niveau (`RUBBERBAND_BY_DIFFICULTY`) : 50cc 0,94–1,04 · 100cc 0,94–1,06 · 150cc 0,97–1,07 · Élysée 0,98–1,08 (plus d'aide aux attardés, presque pas de frein aux échappés) |
+| Difficulté | 4 niveaux : 50cc / 100cc / 150cc / **Élysée — 200cc** (`'elysee'`) : vitesse moteur globale ×0,80 / ×0,90 / ×1,00 / ×1,10 (`DIFFICULTY_SPEED_MULT`, joueur compris). Pilotage des bots : §6.0 |
 | Hors-limites | Respawn automatique si le kart passe sous le sol, sort du monde ou reste bloqué contre un mur pendant 3 s |
+
+### 6.0 Difficulté et IA des bots (v0.3, retour PO « les bots sont trop nuls »)
+
+**Mesure.** Bench headless `tests/unit/ai-bench.test.ts` : temps d'un tour départ arrêté de chacun des 7 bots d'une course par défaut, seul en piste, sur les 7 circuits, comparé à une **ligne de référence experte** (`tests/unit/helpers/expertDriver.ts` : ligne optimale, drift jusqu'au violet dans chaque virage, pads, figures, départ turbo, évitement des obstacles mobiles) qui pilote le même personnage. Écart moyen = temps bot / temps référence − 1.
+
+| Niveau | Cible | Avant (v0.2) | Après (v0.3) | Profil (`AI_LEVELS`, `src/ai/aiTuning.ts`) |
+|---|---|---|---|---|
+| 50cc | +12 % ±2 | +17,0 % | voir bench | skill 0,35±0,1 · rythme 0,97 × vmax · ligne optimale à 50 % · mini-turbo bleu (orange si skill ≥ 0,5) · pas de pads ni raccourcis · objets à délai aléatoire |
+| 100cc | +6 % ±2 | +14,7 % | voir bench | skill 0,6±0,1 · rythme 0,985 · ligne à 60 % · bleu/orange · raccourci rentable 10 % du temps |
+| 150cc | +2 % ±2 | +16,1 % | voir bench | skill 0,85±0,1 · rythme 0,975 · ligne à 90 % · orange/violet · pads et tremplins · raccourci rentable ~35 % · objets et signatures tactiques — doit battre un joueur moyen |
+| Élysée (200cc) | ≈ 0 % ±2 | +18,8 % (logique v0.2) | voir bench | skill 1,0 sans erreur de trajectoire · plein rythme · violet systématique · départ turbo à chaque fois · pads, tremplins, **raccourcis rentables** · objets tactiques |
+
+**Pilotage (tous niveaux, modulé par le skill).**
+- Ligne de course précalculée par circuit (`src/ai/racingLine.ts`) : minimisation de la courbure, bornée à la chaussée la plus rapide (évite gués et terre si possible) → extérieur-corde-extérieur. Mélange avec la ligne perso du bot selon le niveau.
+- Vitesse admissible = lacet max du kart (maniabilité du perso) / courbure réelle de la ligne, avec anticipation du freinage (`AI_BRAKE_DECEL` = 18 m/s²).
+- Drift décidé sur la ligne : virage dont le lacet requis dépasse le minimum de drift + 0,15 rad/s, cap cumulé ≥ seuil du niveau (0,35 rad en Élysée), refusé si plus serré que 95 % du lacet de drift max (pris en grip). Tenu jusqu'au niveau visé, relâché en sortie de virage ou près des bords.
+- Figures sur tous les tremplins tant que le temps de vol **restant réel** (hauteur au-dessus du sol + vitesse verticale) dépasse 0,36 s + 0,03 s ; jusqu'à 1 / 2 / 3 / 3 figures (50cc : une fois sur deux).
+- Pads et tremplins « aimantés » s'ils sont atteignables (écart latéral ≤ 1,5 m + 0,3 × distance), en 150cc et Élysée.
+- Raccourcis (`track.shortcuts`) : pris seulement si un modèle 1-D (vitesse plafonnée par lacet et surface, freinage, accélération moteur) les estime plus rapides d'au moins 0,15 s que la ligne principale créditée de −5 % (mini-turbos). Approche sur la route jusqu'à l'entrée, puis suivi du tracé.
+- Évitement : karts plus lents devant, pièges, barrière Douane (passage libre), **obstacles mobiles à leur position prédite** (côté qui reste sur la route).
+- Anti-blocage : marche arrière 0,8 s si < 2 m/s pendant 1,5 s (0,8 s en 150cc/Élysée) ou nez contre un mur à < 6 m/s pendant 0,6 s ; reprise propre après une culbute.
+
+**Objets et signatures tactiques (150cc, Élysée).** Motion de Censure seulement si le joueur mène ; Sondage-Téléguidé gardé derrière soi en tête (il bloque un tir), tiré depuis la 2e place (donc sur le 1er), depuis plus loin seulement si le kart devant est le joueur ou après 6 s ; bouclier gardé jusqu'à une menace (plus longtemps en tête) ; Tract gardé en tête pour être posé quand un rival colle. Signatures : boosts en ligne droite hors boost, Coup de sifflet quand un rival est 3–38 m devant, hologramme / étoiles quand un rival suit ou qu'un projectile arrive, 49.3 sur un raccourci. 50cc/100cc : délais aléatoires simples.
+
+**Personnalités** (`src/ai/personality.ts`, par `CharacterDef.id`) : agressivité (délai d'objet, cône de tir, évitement plus serré, drift plus tôt), prudence (marge de vitesse en virage, anticipation des pièges), côté de route préféré, style d'objets attaque / défense / équilibré. Ex. Mélenchon et Zemmour foncent et dégainent, Merkel et Retailleau gèrent, Macron « en même temps ».
 
 ### 6.1 Grands Prix (M4)
 

@@ -80,8 +80,10 @@ function shortName(name: string): string {
   return parts.length > 1 ? parts.slice(1).join(' ') : name;
 }
 
-export type PauseChoice = 'resume' | 'restart' | 'menu';
-export type ResultsChoice = 'replay' | 'menu';
+/** `review` = replay des 10 dernières s, `photo` = mode photo (src/replay). */
+export type PauseChoice = 'resume' | 'restart' | 'menu' | 'review' | 'photo';
+/** `replay` = rejouer la course ; `review` = revoir l'arrivée (replay, src/replay). */
+export type ResultsChoice = 'replay' | 'menu' | 'review';
 
 interface HudCache {
   speed: string;
@@ -216,22 +218,12 @@ export class Hud {
     const recRow = el('div', 'hud-record', tl, 'RECORD ');
     Object.assign(recRow.style, { font: '700 13px/1.3 system-ui, sans-serif', color: '#ffd23f', opacity: '0.9' });
     this.recordTime = el('span', '', recRow, '--:--.---');
+    // Grand Prix : rappel du rang au général (texte statique, posé au départ de chaque course).
+    this.gpInfoEl = el('div', 'hud-gp hidden', tl);
+    Object.assign(this.gpInfoEl.style, { font: '800 13px/1.3 system-ui, sans-serif', color: '#7fd4ff', whiteSpace: 'nowrap' });
     this.lapDeltaEl = el('div', 'hud-lap-delta hidden', tl);
     Object.assign(this.lapDeltaEl.style, { font: '800 18px/1.3 system-ui, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,.7)', whiteSpace: 'nowrap' });
 
-    // Grand Prix : rappel du rang au général (texte statique, posé au départ de chaque course).
-    this.gpInfoEl = el('div', 'hud-gp hidden', layer);
-    Object.assign(this.gpInfoEl.style, {
-      position: 'absolute',
-      left: '22px',
-      bottom: '138px',
-      padding: '3px 10px',
-      borderRadius: '8px',
-      background: 'rgba(16, 19, 42, 0.6)',
-      font: '800 15px/1.3 system-ui, sans-serif',
-      color: '#ffd23f',
-      whiteSpace: 'nowrap',
-    });
     const pos = el('div', 'hud-pos', layer);
     this.posNum = el('span', 'hud-pos-num', pos, '8e');
     this.posTotal = el('span', 'hud-pos-total', pos, ' / 8');
@@ -265,7 +257,7 @@ export class Hud {
     this.sigName = el('span', 'hud-sig-name', sigHead, '');
     const bar = el('div', 'hud-sig-bar', this.sigWrap);
     this.sigFill = el('div', 'hud-sig-fill', bar);
-    el('div', 'hud-sig-key', this.sigWrap, '<kbd>C</kbd> / Y');
+    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, '<kbd>C</kbd> / Y');
     this.sigHint = el('div', 'hud-sig-hint hidden', this.sigWrap);
 
     // Feux de départ
@@ -310,6 +302,8 @@ export class Hud {
     const pauseDefs: [string, PauseChoice][] = [
       ['Reprendre', 'resume'],
       ['Recommencer', 'restart'],
+      ['Revoir (replay)', 'review'],
+      ['Mode photo (F)', 'photo'],
       ['Menu', 'menu'],
     ];
     pauseDefs.forEach(([label, c], i) => {
@@ -328,6 +322,7 @@ export class Hud {
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
       ['Rejouer', 'replay'],
+      ['Revoir l’arrivée (R)', 'review'],
       ['Menu', 'menu'],
     ];
     resDefs.forEach(([label, c], i) => {
@@ -338,6 +333,18 @@ export class Hud {
     });
     this.selectPause(0);
     this.selectResults(0);
+  }
+
+  private readonly sigKeyEl: HTMLElement;
+  /** Touche clavier de signature affichée (solo « C » ; écran partagé : celle du joueur). */
+  private keySig = 'C';
+
+  /** Touches clavier affichées pour l'objet / la signature (écran partagé : propres à chaque joueur). */
+  setKeyLabels(item: string, sig: string): void {
+    this.keySig = sig;
+    this.sigHintKey = '';
+    this.sigKeyEl.innerHTML = `<kbd>${sig}</kbd> / Y`;
+    this.powers.keyLabels = { item: `${item} / X manette`, sig: `${sig} / Y` };
   }
 
   /** Couche DOM de course de ce HUD (écran partagé : ordre d'empilement). */
@@ -461,12 +468,14 @@ export class Hud {
   setGpInfo(html: string | null): void {
     this.gpInfoEl.innerHTML = html ?? '';
     this.gpInfoEl.classList.toggle('hidden', html === null);
+    this.ranking.style.marginTop = html === null ? '' : '20px'; // le rappel GP allonge le bloc chrono
   }
 
   /** Libellés des 2 boutons du tableau final (Grand Prix : « Résultats du scrutin » / « Quitter »). */
   setResultsLabels(first = 'Rejouer', second = 'Menu'): void {
     this.resultsButtons[0].textContent = first;
-    this.resultsButtons[1].textContent = second;
+    // « second » = bouton Menu (dernier) — un bouton intermédiaire (« Revoir l'arrivée ») peut s'intercaler.
+    this.resultsButtons[this.resultsButtons.length - 1].textContent = second;
   }
 
   /** Associe une nouvelle course : réinitialise caches, classement et tableau final. */
@@ -702,7 +711,7 @@ export class Hud {
     }
     if (this.sigHintTime > 0) {
       this.sigHintTime = Math.max(0, this.sigHintTime - dt);
-      const key = this.gamepad ? 'Y' : 'C';
+      const key = this.gamepad ? 'Y' : this.keySig;
       if (key !== this.sigHintKey) {
         this.sigHintKey = key;
         this.sigHint.textContent = `${key} : ${this.sigHintText}`;

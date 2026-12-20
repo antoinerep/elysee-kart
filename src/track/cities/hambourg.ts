@@ -31,15 +31,16 @@
  * passages hors-corridor (raccourcis avec murs propres), découpe du talus sous les ponts.
  */
 import * as THREE from 'three';
-import type { GroundHit, RampInfo, TrackProjection } from '../../core/types';
+import type { GroundHit, RampInfo, TrackCreateOptions, TrackProjection } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { filterTriangles, inRect, recolorTriangles, type Rect } from '../props/hambourg/kit';
 import { buildHambourgDecor, type HambourgDecorResult } from '../props/hambourg/decor';
 import { buildHambourgDetails, type HambourgDetails } from '../props/hambourg/details';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
+import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
 
-export const meta: TrackMeta = { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3' };
+export const meta: TrackMeta = { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain'] };
 
 /** Arc de cercle échantillonné (degrés), centre (cx, cz). */
 function arc(cx: number, cz: number, r: number, a0: number, a1: number, n: number, y = 0): Array<[number, number, number]> {
@@ -209,11 +210,13 @@ export interface HambourgTrack extends BuiltTrack {
   features: HambourgFeatures;
   /** Détails locaux (Fischmarkt, Fischbrötchen, Franzbrötchen, Strandkörbe, Barkassen, mouettes). */
   details: HambourgDetails;
+  /** Variante « sous la pluie » (absent en variante normale). */
+  rain?: HambourgRainInfo;
 }
 
 const _v = new THREE.Vector3();
 
-export function createTrack(): HambourgTrack {
+export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
   // Spline de pré-calcul (mêmes paramètres que celle du buildTrack ⇒ mêmes t).
   const pre = new TrackSpline(HAMBOURG_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, 2000, EMBANKMENT_WIDTH, GROUND_Y);
   const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
@@ -537,6 +540,7 @@ export function createTrack(): HambourgTrack {
     });
     installShortcutHints(track, [hints]);
   }
+  if (opts?.variant === 'rain') track.rain = applyHambourgRain(track);
   return track;
 }
 

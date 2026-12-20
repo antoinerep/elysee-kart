@@ -320,7 +320,7 @@ export class PhotoMode {
     if (this.open) return;
     this.open = true;
     this.subject = subject;
-    this.yaw = subject.yaw + Math.PI * 0.8;
+    this.yaw = subject.yaw + Math.PI * 0.22;
     this.height = 1.7;
     this.dist = 4.8;
     this.roll = 0;

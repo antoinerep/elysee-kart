@@ -51,7 +51,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number }
 
 describe('circuit de Hambourg — Hafen Grand Prix', () => {
   it('meta conforme au registre', () => {
-    expect(meta).toEqual({ id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3' });
+    expect(meta).toEqual({ id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain'] });
   });
 
   it('se construit et a une longueur ≈ 1 750 m', () => {

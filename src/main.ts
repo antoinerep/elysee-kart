@@ -9,7 +9,8 @@ import type { Input } from './core/Input';
 import type { RaceManager } from './core/RaceManager';
 import type { BotBrainFactory, ItemSystemFactory } from './core/fallbacks';
 import type { AudioEngine } from './audio/AudioEngine';
-import { TRACK_REGISTRY } from './track/registry';
+import type { BattleDebug } from './battle/BattleMode';
+import { TRACK_REGISTRY, VARIANT_LABELS, trackVariants } from './track/registry';
 import type { HazardLookup } from './ui/Minimap';
 import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
 import { LobbyUI } from './net/LobbyUI';
@@ -88,6 +89,12 @@ export interface GameDebugApi {
   /** Perf — qualité graphique : préréglage, pixelRatio courant, palier de résolution dynamique, piloté ou non. */
   readonly graphics: { preset: string; pixelRatio: number; dynLevel: number; dynChanges: number; managed: boolean; programs: number };
   setGraphicsPreset(p: 'auto' | 'high' | 'medium' | 'low'): void;
+  /** Mode Bataille « Débat télévisé » : état (ballons, éliminés, vainqueur…), null hors bataille. */
+  readonly battle: BattleDebug | null;
+  /** Bataille (tests) : retire un ballon au kart `racerId` (ignore l'invulnérabilité), `by` = auteur. */
+  battleHit(racerId: number, by?: number): boolean;
+  /** Bataille (tests) : avance le chrono de manche de `seconds` (fin de manche / mort subite). */
+  battleSkipTime(seconds: number): void;
   /** Contre-la-montre & fantômes (src/ghost). */
   readonly ghost: GhostDebug;
 }
@@ -132,6 +139,8 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   milestone: e.meta.milestone,
   available: e.create !== null,
   create: e.create,
+  // Variantes (agent-track-artist) : Normal, Miroir + variante spéciale de la ville.
+  variants: trackVariants(e.meta).map((v) => ({ id: v, label: VARIANT_LABELS[v] })),
 }));
 
 const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });
@@ -246,6 +255,13 @@ window.__game = {
     };
   },
   setGraphicsPreset: (p) => game.graphics.setPreset(p),
+  get battle() {
+    return game.battle?.debug() ?? null;
+  },
+  battleHit: (racerId, by = -1) => game.battle?.rules.loseBalloon(racerId, by, true) ?? false,
+  battleSkipTime: (seconds) => {
+    if (game.battle) game.race.ctx.raceTime += seconds;
+  },
   setSignatureCharge: (id, v) => {
     const r = game.race.racers[id];
     if (r) r.signatureCharge = Math.max(0, Math.min(1, v));

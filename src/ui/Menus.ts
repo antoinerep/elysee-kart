@@ -3,14 +3,14 @@
  * → sélection du circuit (registre ; non livrés = « Bientôt », grisés) + difficulté (Détente 50cc / Campagne 100cc / Présidentielle 150cc / Élysée 200cc) + tours → course.
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
-import type { CharacterDef, Difficulty } from '../core/types';
+import type { CharacterDef, Difficulty, TrackVariantId } from '../core/types';
 import type { MenuAction } from '../core/Input';
 import { CONTROLS_HTML, hexColor } from './Hud';
 import { signatureIconSvg } from './sigIcons';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
-import type { RecordBook, RecordEntry } from '../records/Records';
+import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
 
 /** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
@@ -23,7 +23,7 @@ function nameColor(body: number, accent: number): number {
   return luma(accent) >= luma(body) ? accent : body;
 }
 
-export type MenuScreen = 'title' | 'character' | 'track' | 'powers' | 'records';
+export type MenuScreen = 'title' | 'character' | 'track' | 'powers' | 'records' | 'battle';
 
 export interface MenuTrack {
   id: string;
@@ -31,11 +31,27 @@ export interface MenuTrack {
   city: string;
   available: boolean;
   milestone: string;
+  /** Variantes proposées (agent-track-artist) : Normal, Miroir, spéciale… Absent ou ≤ 1 → pas de sélecteur. */
+  variants?: { id: TrackVariantId; label: string }[];
+}
+
+/** Variantes (agent-track-artist) — variante mémorisée par circuit (localStorage, JSON { circuit: variante }). */
+export const VARIANTS_STORAGE_KEY = 'elysee-kart.variants';
+
+function loadVariants(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(VARIANTS_STORAGE_KEY) ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export interface MenuSelection {
   characterId: string;
   trackId: string;
+  /** Variante du circuit (agent-track-artist), `'normal'` par défaut. */
+  variant?: TrackVariantId;
   difficulty: Difficulty;
   /** v0.2.3 — Nombre de tours (1 / 3 / 5), persisté dans localStorage. */
   laps: number;
@@ -46,6 +62,8 @@ export interface MenuSelection {
   /** Contre-la-montre (src/ghost) : solo, sans bots ni objets ; `ghost` = fantôme affronté. */
   timeTrial?: boolean;
   ghost?: TimeTrialGhostChoice;
+  /** Mode Bataille « Débat télévisé » (src/battle) : arène, ballons ; circuit et tours ignorés. */
+  mode?: 'race' | 'battle';
 }
 
 /** Contre-la-montre — fantôme affronté. */
@@ -71,7 +89,9 @@ const TITLE_GP = 5;
 /** 1re rangée du titre, de gauche à droite. */
 /** Contre-la-montre (src/ghost) — bouton « Contre-la-montre » entre « Grand Prix » et « 2 joueurs ». */
 const TITLE_TT = 6;
-const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO];
+/** Bataille « Débat télévisé » (src/battle) — bouton « Bataille » après « 2 joueurs ». */
+const TITLE_BATTLE = 7;
+const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE];
 /** 2e rangée du titre, de gauche à droite. */
 const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
 
@@ -116,6 +136,8 @@ function onPress(e: HTMLElement, fn: () => void): void {
   e.addEventListener('pointerdown', fn);
 }
 const GRID_COLS = 8;
+/** Variantes (agent-track-artist) — index de la ligne « Variante » de l'écran circuit (hors 0..3 existants). */
+const VARIANT_ROW = 4;
 const STAT_LABELS: [keyof CharacterDef['stats'], string][] = [
   ['speed', 'Vitesse'],
   ['acceleration', 'Accélération'],
@@ -178,8 +200,20 @@ export class Menus {
   private diffSel = loadDifficulty();
   /** Ligne active de l'écran circuit : 0 = circuits, 1 = difficulté, 2 = tours, 3 = bouton Lancer. */
   private trackRow = 0;
+  /** Variantes (agent-track-artist) : ligne « Variante » (trackRow = VARIANT_ROW, entre circuits et difficulté). */
+  private variantRow: HTMLElement | null = null;
+  private variantChoice: Record<string, string> = loadVariants();
   /** Contre-la-montre choisi au titre (écran circuit : ligne 1 = choix du fantôme, pas de difficulté ni de tours). */
   private ttMode = false;
+  /** Bataille choisie au titre : l'écran pilote lance directement la manche (pas d'écran circuit). */
+  private battleMode = false;
+  private readonly battleScreen: HTMLElement;
+  private readonly battlePlayerButtons: HTMLElement[] = [];
+  private readonly battleDiffButtons: HTMLElement[] = [];
+  private readonly battleGo: HTMLButtonElement;
+  private battlePlayers = 1;
+  /** Ligne active de l'écran Bataille : 0 = joueurs, 1 = difficulté, 2 = bouton. */
+  private battleRow = 0;
   private ghostSel = 0;
   private ghostRow: HTMLElement | null = null;
   private readonly ghostButtons: HTMLElement[] = [];
@@ -231,12 +265,12 @@ export class Menus {
       this.nav('confirm');
     });
     const tb = this.title.querySelector('.title-buttons') as HTMLElement;
-    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix', 'Contre-la-montre'];
-    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
+    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix', 'Contre-la-montre', 'Bataille'];
+    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
     const made: HTMLButtonElement[] = [];
     domOrder.forEach((i) => {
       if (i === TITLE_POWERS) el('div', 'title-break', tb);
-      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}${i === TITLE_TT ? ' tt-btn' : ''}`, tb, labels[i]);
+      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}${i === TITLE_TT ? ' tt-btn' : ''}${i === TITLE_BATTLE ? ' battle-btn' : ''}`, tb, labels[i]);
       made[i] = b;
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -247,6 +281,38 @@ export class Menus {
       onPress(b, () => this.selectTitle(i));
     });
     this.titleButtons.push(...made);
+
+    // ── Bataille « Débat télévisé » : joueurs + difficulté, puis choix des pilotes ──
+    this.battleScreen = el('div', 'overlay menu battle-setup hidden', root);
+    const bbox = el(
+      'div',
+      'menu-box battle-box',
+      this.battleScreen,
+      '<h2>Bataille — Le Grand Débat</h2><p class="menu-hint">Plateau TV, 8 pilotes, 3 ballons « points de sondage » chacun. Touché = un ballon en moins. Dernier debout ou plus de ballons après 3 minutes !</p>',
+    );
+    const prow = el('div', 'diff-row battle-players', bbox, '<span>Joueurs</span>');
+    [1, 2].forEach((n, i) => {
+      const b = el('div', 'diff-btn battle-players-btn', prow, n === 1 ? '1 joueur' : '2 joueurs (écran partagé)');
+      b.addEventListener('click', () => {
+        this.battleRow = 0;
+        this.battlePlayers = n;
+        this.renderBattle();
+      });
+      this.battlePlayerButtons[i] = b;
+    });
+    const brow = el('div', 'diff-row battle-diffs', bbox, '<span>Difficulté</span>');
+    DIFFICULTY_CHOICES.forEach((d, i) => {
+      const b = el('div', 'diff-btn battle-diff-btn', brow, `${d.title} <small>${d.tag}</small>`);
+      b.addEventListener('click', () => {
+        this.battleRow = 1;
+        this.selectDiff(i);
+        this.renderBattle();
+      });
+      this.battleDiffButtons.push(b);
+    });
+    this.battleGo = el('button', 'menu-btn battle-go', bbox, 'Choisir les pilotes');
+    this.battleGo.addEventListener('click', () => this.battleNav('confirm', true));
+    el('p', 'menu-hint', bbox, '<kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
 
     // ── Pouvoirs (6 objets + 16 signatures) ──
     this.powersScreen = el('div', 'overlay menu powers hidden', root);
@@ -373,6 +439,7 @@ export class Menus {
       });
       this.trackCards.push(card);
     });
+    this.variantRow = el('div', 'diff-row variant-row', tbox, '<span>Variante</span>');
     const drow = el('div', 'diff-row diff-levels', tbox, '<span>Difficulté</span>');
     DIFFICULTY_CHOICES.forEach((d, i) => {
       const b = el(
@@ -434,10 +501,12 @@ export class Menus {
     return {
       characterId: this.characters[this.charSel].id,
       trackId: this.tracks[this.trackSel]?.id ?? 'test',
+      variant: this.variantOf(this.tracks[this.trackSel]),
       difficulty: DIFFICULTIES[this.diffSel],
       laps: LAP_CHOICES[this.lapSel] ?? 3,
       players: this.players,
       ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
+      ...(this.battleMode ? { mode: 'battle' as const } : {}),
       characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[this.charSel].id : undefined,
       ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
@@ -481,6 +550,11 @@ export class Menus {
     this.trackScreen.classList.toggle('hidden', s !== 'track');
     this.powersScreen.classList.toggle('hidden', s !== 'powers');
     this.recordsScreen.classList.toggle('hidden', s !== 'records');
+    this.battleScreen.classList.toggle('hidden', s !== 'battle');
+    if (s === 'battle') {
+      this.battleRow = 0;
+      this.renderBattle();
+    }
     if (s === 'title') this.selectTitle(0);
     if (s === 'track') {
       this.applyTimeTrialLayout();
@@ -514,7 +588,12 @@ export class Menus {
           }
         } else if (a === 'down' || a === 'up') this.selectTitle(TITLE_ROW2.includes(this.titleSel) ? TITLE_SOLO : TITLE_POWERS);
         else if (a === 'confirm') {
-          if (this.titleSel === TITLE_POWERS) this.show('powers');
+          this.battleMode = false;
+          if (this.titleSel === TITLE_BATTLE) {
+            this.ttMode = false;
+            this.gpPick = null;
+            this.show('battle');
+          } else if (this.titleSel === TITLE_POWERS) this.show('powers');
           else if (this.titleSel === TITLE_RECORDS) this.show('records');
           else if (this.titleSel === TITLE_ONLINE) {
             if (this.onOnline) this.onOnline();
@@ -537,6 +616,9 @@ export class Menus {
       case 'records':
         this.recordsNav(a);
         break;
+      case 'battle':
+        this.battleNav(a);
+        break;
       case 'powers': {
         const list = this.powersScreen.querySelector('.power-list');
         if (a === 'up' || a === 'down') list?.scrollBy({ top: a === 'up' ? -120 : 120 });
@@ -558,7 +640,10 @@ export class Menus {
             this.refreshCharStep();
             if (p1 >= 0) this.selectChar(p1);
           } else if (this.gpPick) this.gpPick.onBack();
-          else this.show('title');
+          else if (this.battleMode) {
+            this.battleMode = false;
+            this.show('battle');
+          } else this.show('title');
         } else if (a === 'confirm') {
           const ok = this.characters[this.charSel].unlocked && !(this.players > 1 && this.charStep === 1 && this.charSel === this.p1Char);
           if (!ok) this.charCards[this.charSel].animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
@@ -576,6 +661,7 @@ export class Menus {
               }
             }
           } else if (this.gpPick) this.gpPick.onPick(this.selection);
+          else if (this.battleMode) this.onStart?.(this.selection);
           else this.show('track');
         }
         break;
@@ -584,6 +670,9 @@ export class Menus {
         if (a === 'back') {
           this.show('character');
           this.refreshCharStep();
+        }
+        else if (this.navVariant(a)) {
+          /* ligne « Variante » (agent-track-artist) */
         }
         else if (this.ttMode && (a === 'up' || a === 'down')) this.trackRow = a === 'up' ? (this.trackRow === 3 ? 1 : 0) : this.trackRow === 0 ? 1 : 3;
         else if (this.ttMode && this.trackRow === 1 && (a === 'left' || a === 'right'))
@@ -638,6 +727,84 @@ export class Menus {
     this.trackSel = i;
     this.trackCards.forEach((c, j) => c.classList.toggle('selected', j === i));
     this.goButton.disabled = !this.tracks[i]?.available;
+    this.refreshVariants();
+  }
+
+  /** Variantes (agent-track-artist) — variante retenue pour un circuit (mémorisée, sinon Normal). */
+  variantOf(t: MenuTrack | undefined): TrackVariantId {
+    if (!t?.variants || t.variants.length === 0) return 'normal';
+    const v = this.variantChoice[t.id];
+    return t.variants.find((x) => x.id === v)?.id ?? 'normal';
+  }
+
+  /** Choisit la variante du circuit sélectionné (mémorisée dans localStorage). */
+  selectVariant(id: TrackVariantId): void {
+    const t = this.tracks[this.trackSel];
+    if (!t?.variants?.some((v) => v.id === id)) return;
+    this.variantChoice[t.id] = id;
+    try {
+      localStorage.setItem(VARIANTS_STORAGE_KEY, JSON.stringify(this.variantChoice));
+    } catch {
+      /* stockage indisponible */
+    }
+    this.refreshVariants();
+    this.refreshTrackRecords();
+  }
+
+  private hasVariants(): boolean {
+    const t = this.tracks[this.trackSel];
+    return !!t?.available && (t.variants?.length ?? 0) > 1;
+  }
+
+  /** Boutons de la ligne « Variante » pour le circuit sélectionné. */
+  private refreshVariants(): void {
+    const row = this.variantRow;
+    if (!row) return;
+    const t = this.tracks[this.trackSel];
+    row.querySelectorAll('.variant-btn').forEach((b) => b.remove());
+    row.style.display = this.hasVariants() ? '' : 'none';
+    if (!this.hasVariants() || !t?.variants) {
+      if (this.trackRow === VARIANT_ROW) this.trackRow = 0;
+      return;
+    }
+    const cur = this.variantOf(t);
+    for (const v of t.variants) {
+      const b = el('div', `diff-btn variant-btn${v.id === cur ? ' selected' : ''}`, row, v.label);
+      b.dataset.variant = v.id;
+      const pick = (): void => {
+        this.trackRow = VARIANT_ROW;
+        this.selectVariant(v.id);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+    }
+  }
+
+  /** Navigation de la ligne « Variante » (insérée entre les circuits et la ligne suivante). true = action consommée. */
+  private navVariant(a: MenuAction): boolean {
+    if (!this.hasVariants()) return false;
+    if (this.trackRow === 0 && a === 'down') {
+      this.trackRow = VARIANT_ROW;
+      return true;
+    }
+    if (this.trackRow === 1 && a === 'up') {
+      this.trackRow = VARIANT_ROW;
+      return true;
+    }
+    if (this.trackRow !== VARIANT_ROW) return false;
+    if (a === 'up') this.trackRow = 0;
+    else if (a === 'down') this.trackRow = 1;
+    else if (a === 'left' || a === 'right') {
+      const t = this.tracks[this.trackSel];
+      const list = t?.variants ?? [];
+      const i = Math.max(0, list.findIndex((v) => v.id === this.variantOf(t)));
+      const n = list.length;
+      const next = list[(i + (a === 'left' ? n - 1 : 1)) % n];
+      if (next) this.selectVariant(next.id);
+    } else if (a === 'confirm') this.launch();
+    else return false;
+    return true;
   }
 
   private selectDiff(i: number): void {
@@ -683,8 +850,9 @@ export class Menus {
     this.tracks.forEach((t, i) => {
       const box = this.trackCards[i]?.querySelector('.track-rec');
       if (!box) return;
-      const lap = book.bestLap(t.id, diff);
-      const tot = book.bestTotal(t.id, diff, laps);
+      const key = recordTrackKey(t.id, this.variantOf(t)); // records séparés par variante (agent-track-artist)
+      const lap = book.bestLap(key, diff);
+      const tot = book.bestTotal(key, diff, laps);
       box.innerHTML =
         lap || tot
           ? `<div>Tour : <b>${lap ? formatTime(lap.time) : '—'}</b></div><div>Total ${laps} t. : <b>${tot ? formatTime(tot.time) : '—'}</b></div>`
@@ -779,6 +947,43 @@ export class Menus {
     this.renderRecords();
   }
 
+  /** Écran Bataille : joueurs (1/2), difficulté, « Choisir les pilotes ». `direct` = clic sur le bouton. */
+  private battleNav(a: MenuAction, direct = false): void {
+    if (a === 'back') {
+      this.show('title');
+      return;
+    }
+    if (a === 'up') this.battleRow = Math.max(0, this.battleRow - 1);
+    else if (a === 'down') this.battleRow = Math.min(2, this.battleRow + 1);
+    else if (a === 'left' || a === 'right') {
+      const d = a === 'left' ? -1 : 1;
+      if (this.battleRow === 0) this.battlePlayers = this.battlePlayers === 1 ? 2 : 1;
+      else if (this.battleRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)));
+    } else if (a === 'confirm') {
+      if (this.battleRow < 2 && !direct) this.battleRow = 2;
+      else {
+        this.setPlayers(this.battlePlayers);
+        this.battleMode = true;
+        this.show('character');
+        return;
+      }
+    }
+    this.renderBattle();
+  }
+
+  private renderBattle(): void {
+    this.battlePlayerButtons.forEach((b, i) => b.classList.toggle('selected', i + 1 === this.battlePlayers));
+    this.battleDiffButtons.forEach((b, i) => b.classList.toggle('selected', i === this.diffSel));
+    this.battleScreen.querySelector('.battle-players')?.classList.toggle('row-active', this.battleRow === 0);
+    this.battleScreen.querySelector('.battle-diffs')?.classList.toggle('row-active', this.battleRow === 1);
+    this.battleGo.classList.toggle('selected', this.battleRow === 2);
+  }
+
+  /** Bataille choisie au titre ? */
+  get battleModeActive(): boolean {
+    return this.battleMode;
+  }
+
   /** Contre-la-montre choisi au titre ? */
   get timeTrialMode(): boolean {
     return this.ttMode;
@@ -814,5 +1019,6 @@ export class Menus {
     this.trackScreen.querySelector('.diff-levels')?.classList.toggle('row-active', this.trackRow === 1);
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('row-active', this.trackRow === 2);
     this.goButton.classList.toggle('selected', this.trackRow === 3);
+    this.variantRow?.classList.toggle('row-active', this.trackRow === VARIANT_ROW);
   }
 }

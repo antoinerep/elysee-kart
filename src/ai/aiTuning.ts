@@ -187,11 +187,11 @@ export const AI_LEVELS: Readonly<Record<Difficulty, AiLevel>> = {
     turnSafety: 0.85, seekPads: false, shortcutChance: 0, tactical: false, startTurboBase: 0.15, startTurboSkill: 0.4,
   },
   '100cc': {
-    skill: null, pace: 0.975, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
+    skill: null, pace: 0.985, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
     turnSafety: 0.9, seekPads: false, shortcutChance: 0.1, tactical: false, startTurboBase: 0.25, startTurboSkill: 0.6,
   },
   '150cc': {
-    skill: null, pace: 0.97, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
+    skill: null, pace: 0.975, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
     turnSafety: 0.94, seekPads: true, shortcutChance: 0.35, tactical: true, startTurboBase: 0.5, startTurboSkill: 0.5,
   },
   elysee: {

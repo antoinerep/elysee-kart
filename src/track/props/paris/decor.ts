@@ -44,6 +44,8 @@ export interface ParisPlacement {
   layout: LayoutResult;
   /** Abscisse (m, sur la spline) du repère `name` + décalage. */
   s(name: string, offset?: number): number;
+  /** Zones sans bâtiments ni arbres en plus (variante « grève » : rue barrée laissée dégagée). */
+  exclusions?: Array<{ x: number; z: number; r: number }>;
 }
 
 /** Description d'une zone de circulation de l'Étoile, utilisée par `paris.ts`. */
@@ -117,7 +119,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   const clear = (x: number, z: number, margin: number): boolean => Math.abs(spline.lateralOf(x, z)) >= W + margin;
 
   // Zones d'exclusion des bâtiments génériques (monuments, places).
-  const exclusions: Array<{ x: number; z: number; r: number }> = [];
+  const exclusions: Array<{ x: number; z: number; r: number }> = [...(ctx.exclusions ?? [])];
   const excluded = (x: number, z: number, pad: number): boolean =>
     exclusions.some((e) => (e.x - x) ** 2 + (e.z - z) ** 2 < (e.r + pad) ** 2);
 

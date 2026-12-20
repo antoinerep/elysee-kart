@@ -7,6 +7,7 @@ import {
   encodeGhostBytes,
   formatGhostTime,
   rleZeros,
+  toBase64Url,
   unrleZeros,
   type GhostData,
   type GhostSource,
@@ -168,7 +169,7 @@ describe('fantôme — enregistrement & encodage', () => {
     const g = r2.extractRace(1, 19, { trackId: 'rome', characterId: 'meloni' });
     const p = await encodeGhostParam(g);
     expect(['z', 'r']).toContain(p[0]);
-    const raw = `r${Buffer.from(encodeGhostBytes(g)).toString('base64url')}`;
+    const raw = `r${toBase64Url(encodeGhostBytes(g))}`;
     expectClose(g, (await decodeGhostParam(raw)) as GhostData);
   });
 

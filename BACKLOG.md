@@ -48,7 +48,7 @@ Chaque milestone se termine par `npm run test:all` vert puis **revue humaine** a
 - [x] M4.2 Circuit Rome : Colisée, Forum, Piazza Venezia, Fontaine de Trevi, Piazza Navona, Tibre, Castel Sant'Angelo, place Saint-Pierre (agent-track-artist) — QA : charge, conduite, perf 120 dc (monuments non tous inspectés)
 - [x] M4.3 Minimap par circuit (6 villes) (agent-track-artist) — QA : minimap présente sur les 7 circuits (captures), touche N
 - [ ] M4.4 Ghost du meilleur tour (contre-la-montre) (agent-engine-dev)
-- [ ] M4.5 Grands Prix (Coupe de France, Coupe d'Europe, Tour d'Europe) : points, classement, podium (agent-engine-dev)
+- [ ] M4.5 Grands Prix (DESIGN §6.1 : Coupe de France, Sommet Européen, Tour d'Europe verrouillé tant que les 2 coupes ne sont pas finies) : titre → « Grand Prix » (coupe, difficulté, 1 ou 2 joueurs, reprise) → pilote(s) ; 3 tours fixes, mêmes 7 adversaires (grille = ordre du général) ; barème 15-12-10-8-6-4-2-1, égalité → dernière course puis temps cumulé ; écran « Résultats du scrutin » (intentions de vote % animées) ; rappel du général dans le HUD ; podium 3D (marches tricolores, 1er qui rit, Marianne dorée, confettis, jingles victoire/podium, titre humoristique) ; sauvegarde `elysee-kart.gp.v1` (trophée or/argent/bronze par coupe × difficulté, reprise d'une coupe interrompue). Code : `src/grandprix/`. Tests : `tests/unit/grandprix.test.ts`, e2e `tests/e2e/grandprix.spec.ts`. Reste : récompenses A16 (Bardella / Tondelier), emplacement `TrackData.podium` par ville (agent-engine-dev)
 - [x] M4.6 Validation QA M4 + perf 60 FPS sur les 6 circuits (agent-qa-tester) — QA : perf OK sur les 6 circuits + essai (59.9 FPS, ≤ 120 draw calls)
 
 ## Milestone 5 — v0.5 Polish, Audio & App macOS

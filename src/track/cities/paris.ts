@@ -21,7 +21,7 @@ import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
-import { buildParisStrike } from '../props/paris/strike';
+import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 
 export const meta: TrackMeta = {
   id: 'paris',
@@ -86,6 +86,8 @@ export interface ParisGameplay {
 export interface ParisTrack extends BuiltTrack {
   gameplay: ParisGameplay;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
+  /** Variante « jour de grève » : rue barrée et décor (absent en variante normale). */
+  strike?: ParisStrikeInfo;
 }
 
 const _v = new THREE.Vector3();
@@ -145,9 +147,17 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   });
 
   const L = track.length;
+  // Grève : la rue barrée (axe d'origine de la descente, entre l'entrée et la sortie du détour) reste dégagée.
+  const exclusions: Array<{ x: number; z: number; r: number }> = [];
+  if (strike) {
+    const a = layout.markers.greveIn;
+    const b = layout.markers.greveEnd;
+    for (let x = a.x + 12; x <= b.x - 6; x += 8) exclusions.push({ x, z: a.z, r: 12 });
+  }
   const { traffic } = decorateParis({
     track,
     layout,
+    exclusions,
     s: (name: string, offset = 0): number => {
       const m = layout.markers[name];
       if (!m) throw new Error(`Paris : repère inconnu ${name}`);
@@ -214,12 +224,12 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   placeCars(0);
   track.addUpdater((_dt, time) => placeCars(time));
 
-  const out = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
+  const out: ParisTrack = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
   installStairsShortcut(out, layout);
   if (strike) {
     out.variant = 'strike';
     out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';
-    buildParisStrike(out, buildParisLayout(false), layout);
+    out.strike = buildParisStrike(out, buildParisLayout(false), layout);
   }
   return out;
 }

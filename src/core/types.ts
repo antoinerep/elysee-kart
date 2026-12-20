@@ -277,8 +277,9 @@ export interface KartControl {
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */
 export interface RacerState {
-  /** 0..7 ; le joueur est l'index 0. */
+  /** 0..7 ; le joueur (J1) est l'index 0. Multi-humains (écran partagé / en ligne) : humains = ids 0..n-1 (`RaceManager.humanIds`). */
   id: number;
+  /** Humain (J1, J2 en écran partagé, joueurs distants en ligne) — plus seulement l'id 0. */
   isPlayer: boolean;
   character: CharacterDef;
   kart: KartControl;

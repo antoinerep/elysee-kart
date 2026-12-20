@@ -81,18 +81,7 @@ export function trackVariants(meta: TrackMeta): TrackVariantId[] {
   return ['normal', 'mirror', ...(meta.variants ?? []).filter((v) => v !== 'normal' && v !== 'mirror')];
 }
 
-/** Identifiant composite (`lyon`, `lyon:mirror`…) — clé des records et du cache de circuits. */
-export function variantTrackId(trackId: string, variant?: TrackVariantId | string | null): string {
-  return !variant || variant === 'normal' ? trackId : `${trackId}:${variant}`;
-}
-
-/** Décompose un identifiant composite. */
-export function parseVariantTrackId(id: string): { trackId: string; variant: TrackVariantId } {
-  const i = id.indexOf(':');
-  if (i < 0) return { trackId: id, variant: 'normal' };
-  const v = id.slice(i + 1) as TrackVariantId;
-  return { trackId: id.slice(0, i), variant: v in VARIANT_LABELS ? v : 'normal' };
-}
+export { parseVariantTrackId, variantTrackId } from './variants/ids';
 
 export function getTrackEntry(id: string): TrackEntry | undefined {
   return TRACK_REGISTRY.find((e) => e.meta.id === id);

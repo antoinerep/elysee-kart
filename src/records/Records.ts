@@ -49,6 +49,15 @@ export interface SubmitResult {
   previous: number | null;
 }
 
+/**
+ * Variantes de circuit (ajout agent-track-artist, rétro-compatible) — identifiant de circuit à passer aux
+ * méthodes du RecordBook : `lyon` pour la variante normale (clés existantes inchangées), `lyon:mirror`,
+ * `lyon:night`… sinon (records séparés par variante). Même format que `variantTrackId` (src/track/registry.ts).
+ */
+export function recordTrackKey(trackId: string, variant?: string | null): string {
+  return !variant || variant === 'normal' ? trackId : `${trackId}:${variant}`;
+}
+
 /** Clé de catégorie : `<circuit>|<difficulté>|lap` ou `<circuit>|<difficulté>|total|<tours>`. */
 export function categoryKey(trackId: string, difficulty: Difficulty | string, kind: RecordKind, laps = 0): string {
   return kind === 'lap' ? `${trackId}|${difficulty}|lap` : `${trackId}|${difficulty}|total|${laps}`;

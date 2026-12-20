@@ -23,6 +23,7 @@ test.describe('Écran partagé 2 joueurs', () => {
     for (let i = 0; i < 8; i++) {
       if (((await page.locator('.overlay.title .menu-btn.selected').textContent()) ?? '').includes('2 joueurs')) break;
       await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(120); // la file de menu est traitée à la frame suivante
     }
     await expect(page.locator('.overlay.title .menu-btn.selected')).toContainText('2 joueurs');
     await page.keyboard.press('Enter');
@@ -129,12 +130,12 @@ test.describe('Écran partagé 2 joueurs', () => {
     expect(perf.fps).toBeGreaterThan(20); // headless : borne lâche, mesure affichée ci-dessus
     await page.screenshot({ path: 'test-results/split-race.png' });
     await page.waitForFunction(() => window.__game!.racers[0].finished && window.__game!.racers[1].finished, null, { timeout: 150_000, polling: 500 });
-    await expect(page.locator('.overlay.results')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.overlay.results:not(.battle-results)')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.results-table tr.me')).toHaveCount(2);
     await expect(page.locator('.results-table .ptag.p1')).toHaveCount(1);
     await expect(page.locator('.results-table .ptag.p2')).toHaveCount(1);
     await page.screenshot({ path: 'test-results/split-results.png' });
-    await page.locator('.overlay.results .menu-btn', { hasText: 'Menu' }).click();
+    await page.locator('.overlay.results:not(.hidden) .menu-btn', { hasText: /^Menu$/ }).last().click();
     await page.waitForFunction(() => window.__game!.game.mode === 'menu');
     const st = await page.evaluate(() => ({ layout: window.__game!.split.layout, n: document.querySelectorAll('.hud-race').length }));
     expect(st.layout).toBe('none');

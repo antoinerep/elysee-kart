@@ -37,7 +37,9 @@
 .hud-race.split .hud-trick-live { font-size: 24px; top: 46%; }
 .hud-race.split .pw-banners { top: 118px; transform: translateX(-50%) scale(0.8); transform-origin: top center; }
 .hud-race.split .pw-card { top: 14%; transform: scale(0.8); transform-origin: top right; }
-.hud-race.split .pw-journal { bottom: 84px; font-size: 12px; }
+.hud-race.split .pw-journal { bottom: 112px; font-size: 12px; }
+/* Badge J2 à gauche de la minimap (posée sur la jointure, à droite). */
+.hud.split-h .hud-race.split[data-player='2']::after { right: 170px; }
 /* J1 (moitié haute) : la vitesse laisse la place à la minimap posée sur la jointure, à droite. */
 .hud.split-h .hud-race.split[data-player='1'] .hud-speed { right: 170px; }
 .hud.split-h .hud-minimap { left: auto; right: 10px; bottom: auto; top: 50%; transform: translateY(-50%) scale(0.75); transform-origin: right center; }

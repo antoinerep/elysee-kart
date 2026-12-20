@@ -9,6 +9,7 @@
  * Tracé et constantes : `props/lyon/layout.ts` ; surfaces spéciales et traboule : `props/lyon/surfaces.ts`.
  */
 import * as THREE from 'three';
+import type { TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { GeometryBatch, TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
 import { buildCity } from '../props/lyon/city';
@@ -38,8 +39,9 @@ import {
 import { Traboule, installLyonSurfaces } from '../props/lyon/surfaces';
 import { buildLyonTerrain, type HeightField } from '../props/lyon/terrain';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
+import { applyLyonNight, type LyonNightInfo } from '../props/lyon/night';
 
-export const meta: TrackMeta = { id: 'lyon', name: 'Circuit des Deux Fleuves', city: 'Lyon', country: 'FR', milestone: 'M3' };
+export const meta: TrackMeta = { id: 'lyon', name: 'Circuit des Deux Fleuves', city: 'Lyon', country: 'FR', milestone: 'M3', variants: ['night'] };
 
 /** Données exposées pour les tests et le débogage. */
 export interface LyonFeatures {
@@ -49,13 +51,15 @@ export interface LyonFeatures {
   buildingCount: number;
   treeCount: number;
   lampCount: number;
+  /** Variante « nuit — Fête des Lumières » (absent en variante normale). */
+  night?: LyonNightInfo;
 }
 
 export interface LyonTrack extends BuiltTrack {
   lyon: LyonFeatures;
 }
 
-export function createTrack(): LyonTrack {
+export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   // Les éléments sont placés en abscisse s (m) : t = s / L, L étant celle de la même spline (mêmes échantillons).
   const L0 = new TrackSpline(LYON_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH).length;
   const tOf = (s: number): number => s / L0;
@@ -173,6 +177,7 @@ export function createTrack(): LyonTrack {
     treeCount: city.treeCount,
     lampCount: city.lampCount,
   };
+  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab);
   return out;
 }
 

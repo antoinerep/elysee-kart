@@ -293,7 +293,7 @@ class BotDriver implements BotBrain {
         v > P.MAX_SPEED * A.AI_DRIFT_MIN_SPEED_FRAC * this.speedScale(kart)
       ) {
         const dir = this.planDrift(rl, s, v, driftMin, persona);
-        if (dir !== 0 && lat * dir < rhw - 1 && lat * dir > -(rhw - 2 * A.AI_DRIFT_EDGE_MARGIN)) {
+        if (dir !== 0 && lat * dir < rhw - 1 && lat * dir > -(rhw - 0.3)) {
           this.driftOn = true;
           this.driftStarted = false;
           this.driftDir = dir;

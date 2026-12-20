@@ -58,7 +58,7 @@ export const P2_KEYS: KeyBindings = {
 };
 
 /** Touches réservées au jeu (pause, aide, minimap, son, menus) : jamais attribuées à un joueur en écran partagé. */
-export const GLOBAL_KEYS: readonly string[] = ['Escape', 'KeyP', 'KeyH', 'KeyN', 'KeyM', 'Enter', 'NumpadEnter', 'Tab'];
+export const GLOBAL_KEYS: readonly string[] = ['Escape', 'KeyP', 'KeyH', 'KeyN', 'KeyM', 'KeyF', 'Enter', 'NumpadEnter', 'Tab'];
 
 export function bindingsFor(scheme: KeyScheme): KeyBindings {
   return scheme === 'p1' ? P1_KEYS : scheme === 'p2' ? P2_KEYS : SOLO_KEYS;

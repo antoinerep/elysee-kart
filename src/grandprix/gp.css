@@ -22,10 +22,10 @@
 .gp-race-row { display: grid; grid-template-columns: 34px 1fr 60px; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; font-weight: 700; font-size: 15px; }
 .gp-race-row.me, .gp-vote.me { background: rgba(255, 210, 63, 0.2); }
 .gp-race-row .pts { text-align: right; color: #3fe07a; }
-.gp-vote { display: grid; grid-template-columns: 26px 150px 1fr 74px; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; font-weight: 700; font-size: 15px; }
+.gp-vote { display: grid; grid-template-columns: 26px 200px 1fr 96px; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; font-weight: 700; font-size: 15px; }
 .gp-vote .bar { height: 18px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .gp-vote .bar i { display: block; height: 100%; width: 0; border-radius: 4px; transition: width 1.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.gp-vote .pct { text-align: right; font-variant-numeric: tabular-nums; }
+.gp-vote .pct { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-vote small { opacity: 0.7; font-weight: 500; }
 .gp-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1px solid #fff; margin-right: 6px; }
 .gp-source { font-size: 12px; opacity: 0.6; margin-top: 8px; font-style: italic; }

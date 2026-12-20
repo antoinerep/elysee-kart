@@ -300,21 +300,28 @@ function cyl(batch: GeometryBatch, x: number, y: number, z: number, rt: number, 
 
 /** Sol brillant : éventail de couronnes concentriques (anneaux lumineux façon plateau de débat). */
 function buildFloor(contour: THREE.Vector3[]): THREE.Mesh {
-  const rings = [0, 0.18, 0.2, 0.42, 0.45, 0.62, 0.66, 0.86, 0.9, 1];
-  const ringColors = [0x1b2f7a, 0x1b2f7a, 0xdbe6ff, 0x16286a, 0x3fa9ff, 0x14245e, 0xdbe6ff, 0x101c4c, 0xffd23f, 0x0c1638];
+  // Bandes [début, fin, couleur] (rayon relatif) : larges bandes bleu nuit + liserés lumineux.
+  const bands: [number, number, number][] = [
+    [0, 0.18, 0x1d3384],
+    [0.18, 0.2, 0xdbe6ff],
+    [0.2, 0.42, 0x172a6e],
+    [0.42, 0.45, 0x3fa9ff],
+    [0.45, 0.62, 0x14245e],
+    [0.62, 0.66, 0xdbe6ff],
+    [0.66, 0.86, 0x101c4c],
+    [0.86, 0.9, 0xffd23f],
+    [0.9, 1, 0x0c1638],
+  ];
   const pos: number[] = [];
   const col: number[] = [];
   const n = contour.length;
   const c0 = new THREE.Color();
   const c1 = new THREE.Color();
-  for (let r = 0; r < rings.length - 1; r++) {
-    const a = rings[r];
-    const b = rings[r + 1];
-    c0.setHex(ringColors[r]);
-    c1.setHex(ringColors[r + 1]);
-    // bandes fines (liserés) : couleur pleine
-    const thin = b - a < 0.05;
-    if (thin) c0.copy(c1);
+  for (const [a, b, color] of bands) {
+    c1.setHex(color);
+    c0.copy(c1);
+    // reflet discret : bord intérieur des larges bandes un peu plus clair
+    if (b - a > 0.05) c0.multiplyScalar(1.35);
     for (let i = 0; i < n; i++) {
       const p = contour[i];
       const q = contour[(i + 1) % n];
@@ -342,7 +349,7 @@ function buildFloor(contour: THREE.Vector3[]): THREE.Mesh {
     }
     g.computeVertexNormals();
   }
-  const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x6a7fb8 });
+  const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x3a4a78 });
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'arena-floor';
   mesh.receiveShadow = true;

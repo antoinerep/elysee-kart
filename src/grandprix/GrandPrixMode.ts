@@ -132,7 +132,7 @@ export class GrandPrixMode {
       const id = st.humans[h];
       const rank = gp.rankOf(id);
       const pts = st.standings.find((s) => s.characterId === id)?.points ?? 0;
-      return `${gp.cup.name} · course ${st.raceIndex + 1}/${n}${first ? '' : ` · Général : ${rank === 1 ? '1er' : `${rank}e`} (${pts} pts)`}`;
+      return `GP · course ${st.raceIndex + 1}/${n}${first ? '' : ` · Général : ${rank === 1 ? '1er' : `${rank}e`} (${pts} pts)`}`;
     };
     this.game.hud.setGpInfo(info(0));
     this.game.hud2.setGpInfo(st.humans.length > 1 ? info(1) : null);
@@ -175,6 +175,7 @@ export class GrandPrixMode {
     } else this.store.setResume(gp.state);
     this.racing = false;
     const g = this.game;
+    g.audio.voice.reset(); // pas de réplique de course par-dessus le scrutin
     g.hud.hideResults();
     g.hud.showRace(false);
     g.hud2.showRace(false);
@@ -208,6 +209,7 @@ export class GrandPrixMode {
     const name = CHARACTERS.find((c) => c.id === who.characterId)?.name ?? who.characterId;
     const sub = `${gp.cup.name} : ${name} termine ${rank === 1 ? '1er' : `${rank}e`} avec ${who.points} pts (${pct.toFixed(1).replace('.', ',')} % des voix)`;
     this.podiumUi.show(title, sub, ranking, gp.state);
+    g.audio.voice.reset();
     g.audio.stopMusic();
     g.audio.jingle(rank === 1 ? 'victory' : rank <= 3 ? 'podium' : 'finish');
     if (rank === 1) g.audio.jingle('podium', { queue: true });

@@ -124,6 +124,8 @@ export class Input {
   private pauseEdge = false;
   private helpEdge = false;
   private minimapEdge = false;
+  /** Touche F : mode photo (src/replay). */
+  private photoEdge = false;
   /** File d'actions de menu (vidée par le Game à chaque frame). */
   private readonly menuQueue: MenuAction[] = [];
   /** Navigation au stick, par index de manette. */
@@ -227,6 +229,7 @@ export class Input {
     if (e.code === 'Escape' || e.code === 'KeyP') this.pauseEdge = true;
     if (e.code === 'KeyH') this.helpEdge = true;
     if (e.code === 'KeyN') this.minimapEdge = true;
+    if (e.code === 'KeyF') this.photoEdge = true;
     if (e.code in KEY_DIR) this.pushMenu(KEY_DIR[e.code]);
     else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') this.pushMenu('confirm');
     else if (e.code === 'Escape' || e.code === 'Backspace') this.pushMenu('back');
@@ -260,7 +263,7 @@ export class Input {
 
   /** Vide tous les fronts « système » (changement d'écran). */
   clearEdges(): void {
-    this.startEdge = this.pauseEdge = this.helpEdge = this.minimapEdge = false;
+    this.startEdge = this.pauseEdge = this.helpEdge = this.minimapEdge = this.photoEdge = false;
     for (const s of this.slots) s.resetEdge = false;
     this.menuQueue.length = 0;
   }
@@ -286,6 +289,12 @@ export class Input {
   consumeHelp(): boolean {
     const v = this.helpEdge;
     this.helpEdge = false;
+    return v;
+  }
+  /** Touche F : mode photo. */
+  consumePhoto(): boolean {
+    const v = this.photoEdge;
+    this.photoEdge = false;
     return v;
   }
   /** Touche N : affiche/masque la minimap. */
