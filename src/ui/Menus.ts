@@ -1,0 +1,736 @@
+/**
+ * Écrans M2.8 : titre → sélection du personnage (grille des 16, stats en barres, signature, verrou)
+ * → sélection du circuit (registre ; non livrés = « Bientôt », grisés) + difficulté (Détente 50cc / Campagne 100cc / Présidentielle 150cc / Élysée 200cc) + tours → course.
+ * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
+ */
+import type { CharacterDef, Difficulty } from '../core/types';
+import type { MenuAction } from '../core/Input';
+import { CONTROLS_HTML, hexColor } from './Hud';
+import { signatureIconSvg } from './sigIcons';
+import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
+import { splitControlsHtml } from '../core/keyBindings';
+import { formatTime } from '../core/LapTimer';
+import type { RecordBook, RecordEntry } from '../records/Records';
+
+/** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
+function luma(c: number): number {
+  return (0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)) / 255;
+}
+
+/** Couleur du nom sur fond sombre : la plus claire des teintes de parti (body / accent). */
+function nameColor(body: number, accent: number): number {
+  return luma(accent) >= luma(body) ? accent : body;
+}
+
+export type MenuScreen = 'title' | 'character' | 'track' | 'powers' | 'records';
+
+export interface MenuTrack {
+  id: string;
+  name: string;
+  city: string;
+  available: boolean;
+  milestone: string;
+}
+
+export interface MenuSelection {
+  characterId: string;
+  trackId: string;
+  difficulty: Difficulty;
+  /** v0.2.3 — Nombre de tours (1 / 3 / 5), persisté dans localStorage. */
+  laps: number;
+  /** Joueurs locaux : 1 = solo, 2 = écran partagé. */
+  players: number;
+  /** Écran partagé : pilote du joueur 2 (différent de `characterId`). */
+  characterId2?: string;
+}
+
+/** Boutons du titre (index de navigation) : 1 joueur, Pouvoirs, 2 joueurs (affichés 1 joueur · 2 joueurs / Pouvoirs). */
+const TITLE_SOLO = 0;
+const TITLE_POWERS = 1;
+const TITLE_DUO = 2;
+/** En ligne (src/net) — bouton « En ligne » à droite de « Pouvoirs ». */
+const TITLE_ONLINE = 3;
+/** Records (localStorage) — bouton « Records » entre « Pouvoirs » et « En ligne ». */
+const TITLE_RECORDS = 4;
+/** Grand Prix (src/grandprix) — bouton « Grand Prix » entre « 1 joueur » et « 2 joueurs ». */
+const TITLE_GP = 5;
+/** 1re rangée du titre, de gauche à droite. */
+const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_DUO];
+/** 2e rangée du titre, de gauche à droite. */
+const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
+
+/** v0.2.3 — Choix « Tours » de l'écran circuit (défaut 3 = RACE_LAPS). */
+export const LAP_CHOICES: readonly number[] = [1, 3, 5];
+export const LAPS_STORAGE_KEY = 'elysee-kart.laps';
+
+function loadLaps(): number {
+  try {
+    const v = Number(localStorage.getItem(LAPS_STORAGE_KEY));
+    return LAP_CHOICES.includes(v) ? v : 3;
+  } catch {
+    return 3;
+  }
+}
+
+/**
+ * v0.2.3 — Niveaux du menu. `'elysee'` (200cc) est ajouté au type `Difficulty` par agent-ai-gameplay en
+ * parallèle : cast local tant que le contrat n'est pas fusionné.
+ */
+export const DIFFICULTY_CHOICES: readonly { id: Difficulty; title: string; tag: string; hint: string }[] = [
+  { id: '50cc', title: 'Détente', tag: '50cc', hint: 'Pour découvrir : bots tranquilles' },
+  { id: '100cc', title: 'Campagne', tag: '100cc', hint: 'Les bots driftent et se battent' },
+  { id: '150cc', title: 'Présidentielle', tag: '150cc', hint: 'Rapide, bots affûtés' },
+  { id: 'elysee' as Difficulty, title: 'Élysée', tag: '200cc', hint: 'Les bots ne pardonnent rien' },
+];
+const DIFFICULTIES: Difficulty[] = DIFFICULTY_CHOICES.map((d) => d.id);
+export const DIFFICULTY_STORAGE_KEY = 'elysee-kart.difficulty';
+const DEFAULT_DIFFICULTY = 2; // « Présidentielle » : retour PO « bots trop faibles » en 100cc
+
+function loadDifficulty(): number {
+  try {
+    const i = DIFFICULTIES.indexOf(localStorage.getItem(DIFFICULTY_STORAGE_KEY) as Difficulty);
+    return i >= 0 ? i : DEFAULT_DIFFICULTY;
+  } catch {
+    return DEFAULT_DIFFICULTY;
+  }
+}
+
+/** Sélection au toucher (pas de survol sur mobile) : `pointerdown` sélectionne, `click` valide. */
+function onPress(e: HTMLElement, fn: () => void): void {
+  e.addEventListener('pointerdown', fn);
+}
+const GRID_COLS = 8;
+const STAT_LABELS: [keyof CharacterDef['stats'], string][] = [
+  ['speed', 'Vitesse'],
+  ['acceleration', 'Accélération'],
+  ['handling', 'Maniabilité'],
+  ['weight', 'Poids'],
+];
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (html) e.innerHTML = html;
+  parent.appendChild(e);
+  return e;
+}
+
+export class Menus {
+  screen: MenuScreen | null = 'title';
+  private readonly title: HTMLElement;
+  private readonly charScreen: HTMLElement;
+  private readonly trackScreen: HTMLElement;
+  private readonly charCards: HTMLElement[] = [];
+  private readonly charDetail: HTMLElement;
+  private readonly trackCards: HTMLElement[] = [];
+  private readonly diffButtons: HTMLElement[] = [];
+  private readonly goButton: HTMLButtonElement;
+  private readonly lapButtons: HTMLElement[] = [];
+  private lapSel: number;
+  private readonly powersScreen: HTMLElement;
+  /** Records (localStorage, src/records) — renseigné par le Game. */
+  private records: RecordBook | null = null;
+  private readonly recordsScreen: HTMLElement;
+  private readonly recTrackRow: HTMLElement;
+  private readonly recDiffRow: HTMLElement;
+  private readonly recBody: HTMLElement;
+  private readonly recBack: HTMLButtonElement;
+  private readonly recClear: HTMLButtonElement;
+  private readonly recConfirmBox: HTMLElement;
+  private readonly recYes: HTMLButtonElement;
+  private readonly recNo: HTMLButtonElement;
+  private readonly recTrackIds: string[];
+  private recTrack = 0;
+  private recDiff = 0;
+  /** Ligne active de l'écran Records : 0 = circuit, 1 = difficulté, 2 = boutons. */
+  private recRow = 0;
+  /** Bouton actif (ligne 2) : 0 = Retour, 1 = Effacer ; en confirmation : 0 = Oui, 1 = Annuler. */
+  private recBtn = 0;
+  private recConfirm = false;
+  private readonly titleButtons: HTMLButtonElement[] = [];
+  private titleSel = 0;
+  private charSel: number;
+  /** Joueurs locaux choisis au titre. */
+  private players = 1;
+  /** Écran pilote en 2 joueurs : 0 = J1 choisit, 1 = J2 choisit. */
+  private charStep = 0;
+  /** Pilote validé par J1 (écran partagé), -1 = aucun. */
+  private p1Char = -1;
+  private readonly charTitle: HTMLElement;
+  private readonly charKeys: HTMLElement;
+  private trackSel: number;
+  private diffSel = loadDifficulty();
+  /** Ligne active de l'écran circuit : 0 = circuits, 1 = difficulté, 2 = tours, 3 = bouton Lancer. */
+  private trackRow = 0;
+
+  onStart: ((sel: MenuSelection) => void) | null = null;
+  /** En ligne (src/net) — bouton « En ligne » du titre. */
+  onOnline: (() => void) | null = null;
+  /** Grand Prix (src/grandprix) — bouton « Grand Prix » du titre. */
+  onGrandPrix: (() => void) | null = null;
+  /**
+   * Grand Prix — l'écran pilote est utilisé par le GP : valider (après J2 en écran partagé) appelle `onPick`
+   * au lieu d'ouvrir l'écran circuit ; « retour » depuis J1 appelle `onBack`. null = flux normal.
+   */
+  gpPick: { onPick: (sel: MenuSelection) => void; onBack: () => void } | null = null;
+  onScreenChange: ((s: MenuScreen | null) => void) | null = null;
+  /** Pilote surligné (aperçu 3D). */
+  onCharacterChange: ((def: CharacterDef) => void) | null = null;
+  /** Canvas de l'aperçu 3D tournant du pilote sélectionné (rendu par le Game). */
+  readonly previewCanvas: HTMLCanvasElement;
+
+  constructor(
+    root: HTMLElement,
+    private readonly characters: CharacterDef[],
+    private readonly tracks: MenuTrack[],
+    defaultCharacterId = 'philippe',
+  ) {
+    this.charSel = Math.max(0, characters.findIndex((c) => c.id === defaultCharacterId));
+    this.trackSel = Math.max(0, tracks.findIndex((t) => t.available));
+    this.lapSel = Math.max(0, LAP_CHOICES.indexOf(loadLaps()));
+
+    // ── Titre ──
+    this.title = el(
+      'div',
+      'overlay title',
+      root,
+      `<div class="title-box">
+        <h1>Élysée Kart <span>— v0.2</span></h1>
+        <p class="subtitle">Course, Bots &amp; Objets</p>
+        <p class="blink">Appuie sur <kbd>Entrée</kbd> / <kbd>A</kbd> pour jouer</p>
+        <div class="menu-buttons title-buttons"></div>
+        <p class="tip"><kbd>M</kbd> réglages du son (muet, musique, effets)</p>
+        ${CONTROLS_HTML}
+        <p class="tip">Drift en braquant vers l'intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !<br/>
+        Au départ, accélère juste avant le feu vert pour un départ turbo… mais pas trop tôt.</p>
+      </div>`,
+    );
+    this.title.addEventListener('click', () => {
+      this.selectTitle(0);
+      this.nav('confirm');
+    });
+    const tb = this.title.querySelector('.title-buttons') as HTMLElement;
+    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix'];
+    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_DUO, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
+    const made: HTMLButtonElement[] = [];
+    domOrder.forEach((i) => {
+      if (i === TITLE_POWERS) el('div', 'title-break', tb);
+      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}`, tb, labels[i]);
+      made[i] = b;
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.selectTitle(i);
+        this.nav('confirm');
+      });
+      b.addEventListener('mouseenter', () => this.selectTitle(i));
+      onPress(b, () => this.selectTitle(i));
+    });
+    this.titleButtons.push(...made);
+
+    // ── Pouvoirs (6 objets + 16 signatures) ──
+    this.powersScreen = el('div', 'overlay menu powers hidden', root);
+    const pbox = el('div', 'menu-box powers-box', this.powersScreen, '<h2>Pouvoirs</h2><p class="menu-hint">Objets communs (boîtes « ? », touche <kbd>X</kbd>) puis signatures (jauge pleine, touche <kbd>C</kbd>).</p>');
+    const plist = el('div', 'power-list', pbox);
+    for (const p of allPowers(characters)) {
+      const owner = p.ownerId ? characters.find((c) => c.id === p.ownerId) : undefined;
+      const tag = owner ? owner.name : FAMILY_LABELS[p.family];
+      el(
+        'div',
+        `power-entry ${p.kind}`,
+        plist,
+        `<div class="pe-icon" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 36)}</div><div class="pe-body"><div class="pe-head"><b>${p.name}</b> <small style="color:${FAMILY_COLORS[p.family]}">${tag}</small></div><div class="pe-effect">${p.effect}</div><div class="pe-quote">${p.tirade}</div></div>`,
+      );
+    }
+    const back = el('button', 'menu-btn selected', pbox, 'Retour');
+    back.addEventListener('click', () => this.show('title'));
+    el('p', 'menu-hint', pbox, '<kbd>↑</kbd><kbd>↓</kbd> défiler · <kbd>Échap</kbd> / <kbd>Entrée</kbd> retour');
+
+    // ── Records ──
+    this.recordsScreen = el('div', 'overlay menu records hidden', root);
+    const rbox = el('div', 'menu-box records-box', this.recordsScreen, '<h2>Records</h2>');
+    Object.assign(rbox.style, { maxHeight: '92vh', display: 'flex', flexDirection: 'column' });
+    this.recTrackRow = el('div', 'diff-row rec-tracks', rbox, '<span>Circuit</span>');
+    this.recDiffRow = el('div', 'diff-row rec-diffs', rbox, '<span>Difficulté</span>');
+    this.recTrackIds = tracks.filter((t) => t.available).map((t) => t.id);
+    this.recTrackIds.forEach((id, i) => {
+      const t = tracks.find((x) => x.id === id);
+      const b = el('div', 'diff-btn rec-track-btn', this.recTrackRow, t ? t.city : id);
+      b.addEventListener('click', () => {
+        this.recRow = 0;
+        this.recTrack = i;
+        this.renderRecords();
+      });
+    });
+    DIFFICULTY_CHOICES.forEach((d, i) => {
+      const b = el('div', 'diff-btn rec-diff-btn', this.recDiffRow, `${d.title} <small>${d.tag}</small>`);
+      b.addEventListener('click', () => {
+        this.recRow = 1;
+        this.recDiff = i;
+        this.renderRecords();
+      });
+    });
+    this.recBody = el('div', 'records-body', rbox);
+    Object.assign(this.recBody.style, {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, 1fr)',
+      gap: '10px',
+      overflowY: 'auto',
+      minHeight: '0',
+      textAlign: 'left',
+      padding: '4px',
+    });
+    const rbtns = el('div', 'menu-buttons rec-buttons', rbox);
+    this.recBack = el('button', 'menu-btn', rbtns, 'Retour');
+    this.recClear = el('button', 'menu-btn rec-clear', rbtns, 'Effacer les records');
+    this.recBack.addEventListener('click', () => this.show('title'));
+    this.recClear.addEventListener('click', () => {
+      this.recRow = 2;
+      this.recBtn = 1;
+      this.recConfirm = true;
+      this.renderRecords();
+    });
+    this.recConfirmBox = el('div', 'rec-confirm hidden', rbox, '<p><b>Effacer TOUS les records ?</b> Cette action est définitive.</p>');
+    const cb = el('div', 'menu-buttons', this.recConfirmBox);
+    this.recYes = el('button', 'menu-btn rec-yes', cb, 'Oui, effacer');
+    this.recNo = el('button', 'menu-btn rec-no', cb, 'Annuler');
+    this.recYes.addEventListener('click', () => this.clearRecords());
+    this.recNo.addEventListener('click', () => {
+      this.recConfirm = false;
+      this.renderRecords();
+    });
+    el('p', 'menu-hint', rbox, '<kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
+
+    // ── Personnage ──
+    this.charScreen = el('div', 'overlay menu hidden', root);
+    const cbox = el('div', 'menu-box', this.charScreen);
+    this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
+    const grid = el('div', 'char-grid', cbox);
+    characters.forEach((c, i) => {
+      const card = el('div', `char-card${c.unlocked ? '' : ' locked'}`, grid);
+      card.innerHTML = `<div class="char-swatch" style="background:linear-gradient(135deg, ${hexColor(c.colors.body)} 60%, ${hexColor(
+        c.colors.accent,
+      )} 60%)">${c.unlocked ? '' : '<span class="lock">VERROUILLÉ</span>'}</div><div class="char-name">${c.name}</div><div class="char-cat">${c.category}</div>`;
+      card.addEventListener('mouseenter', () => this.selectChar(i));
+      onPress(card, () => this.selectChar(i));
+      card.addEventListener('click', () => {
+        this.selectChar(i);
+        this.nav('confirm');
+      });
+      this.charCards.push(card);
+    });
+    const bottom = el('div', 'char-bottom', cbox);
+    this.previewCanvas = el('canvas', 'char-preview', bottom);
+    this.charDetail = el('div', 'char-detail', bottom);
+    this.charKeys = el('div', 'char-keys hidden', cbox);
+    el('p', 'menu-hint', cbox, '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
+
+    // ── Circuit + difficulté ──
+    this.trackScreen = el('div', 'overlay menu hidden', root);
+    const tbox = el('div', 'menu-box', this.trackScreen, '<h2>Choisis ton circuit</h2>');
+    const tlist = el('div', 'track-list', tbox);
+    tracks.forEach((t, i) => {
+      const card = el('div', `track-card${t.available ? '' : ' soon'}`, tlist);
+      card.innerHTML = `<div class="track-city">${t.city}</div><div class="track-name">${t.name}</div>${
+        t.available ? '<div class="track-rec" style="font-size:12px;line-height:1.35;margin-top:6px;color:#ffd23f;opacity:.9"></div>' : `<div class="track-soon">Bientôt (${t.milestone})</div>`
+      }`;
+      const hover = (): void => {
+        this.trackRow = 0;
+        this.selectTrack(i);
+        this.refreshTrackRows();
+      };
+      card.addEventListener('mouseenter', hover);
+      onPress(card, hover);
+      card.addEventListener('click', () => {
+        this.selectTrack(i);
+        if (t.available) this.launch();
+      });
+      this.trackCards.push(card);
+    });
+    const drow = el('div', 'diff-row diff-levels', tbox, '<span>Difficulté</span>');
+    DIFFICULTY_CHOICES.forEach((d, i) => {
+      const b = el(
+        'div',
+        `diff-card diff-${d.id}`,
+        drow,
+        `<div class="dc-title">${d.title}</div><div class="dc-tag">${d.tag}</div><div class="dc-hint">${d.hint}</div>`,
+      );
+      const pick = (): void => {
+        this.trackRow = 1;
+        this.selectDiff(i);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+      this.diffButtons.push(b);
+    });
+    const lrow = el('div', 'diff-row laps-row', tbox, '<span>Tours</span>');
+    LAP_CHOICES.forEach((n, i) => {
+      const b = el('div', 'diff-btn lap-btn', lrow, n === 1 ? '1 tour' : `${n} tours`);
+      const pick = (): void => {
+        this.trackRow = 2;
+        this.selectLaps(i);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+      this.lapButtons.push(b);
+    });
+    this.goButton = el('button', 'menu-btn go-btn', tbox, 'Lancer la course');
+    this.goButton.addEventListener('click', () => this.launch());
+    this.goButton.addEventListener('mouseenter', () => {
+      this.trackRow = 3;
+      this.refreshTrackRows();
+    });
+    el('p', 'menu-hint', tbox, '<kbd>←</kbd><kbd>→</kbd> choisir · <kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>Entrée</kbd> lancer · <kbd>Échap</kbd> retour');
+
+    this.selectChar(this.charSel);
+    this.selectTrack(this.trackSel);
+    this.selectDiff(this.diffSel);
+    this.selectLaps(this.lapSel);
+    this.selectTitle(0);
+  }
+
+  get selection(): MenuSelection {
+    return {
+      characterId: this.characters[this.charSel].id,
+      trackId: this.tracks[this.trackSel]?.id ?? 'test',
+      difficulty: DIFFICULTIES[this.diffSel],
+      laps: LAP_CHOICES[this.lapSel] ?? 3,
+      players: this.players,
+      characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[this.charSel].id : undefined,
+      ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
+    };
+  }
+
+  /** Joueurs locaux sélectionnés au titre (1 ou 2). */
+  get playerCount(): number {
+    return this.players;
+  }
+
+  /** Passe en mode 1 ou 2 joueurs (titre, tests). Réinitialise le choix des pilotes. */
+  setPlayers(n: number): void {
+    this.players = n >= 2 ? 2 : 1;
+    this.charStep = 0;
+    this.p1Char = -1;
+    this.refreshCharStep();
+  }
+
+  /** Titre / marquage « J1 » de l'écran pilote selon l'étape. */
+  private refreshCharStep(): void {
+    const duo = this.players > 1;
+    this.charTitle.innerHTML = !duo
+      ? 'Choisis ton pilote'
+      : `<span class="menu-player p${this.charStep + 1}">Joueur ${this.charStep + 1}</span> : choisis ton pilote`;
+    this.charKeys.classList.toggle('hidden', !duo);
+    if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">Commandes du joueur ${this.charStep + 1}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
+    this.charCards.forEach((c, j) => {
+      const taken = duo && this.charStep === 1 && j === this.p1Char;
+      c.classList.toggle('taken', taken);
+      let badge = c.querySelector('.pick-badge');
+      if (taken && !badge) {
+        badge = el('span', 'pick-badge', c, 'J1');
+      } else if (!taken && badge) badge.remove();
+    });
+  }
+
+  show(s: MenuScreen | null): void {
+    this.screen = s;
+    this.title.classList.toggle('hidden', s !== 'title');
+    this.charScreen.classList.toggle('hidden', s !== 'character');
+    this.trackScreen.classList.toggle('hidden', s !== 'track');
+    this.powersScreen.classList.toggle('hidden', s !== 'powers');
+    this.recordsScreen.classList.toggle('hidden', s !== 'records');
+    if (s === 'title') this.selectTitle(0);
+    if (s === 'track') {
+      this.trackRow = 0;
+      this.refreshTrackRows();
+      this.refreshTrackRecords();
+    }
+    if (s === 'records') {
+      this.records?.load(); // relit le stockage (autre onglet, effacement…)
+      const cur = this.recTrackIds.indexOf(this.tracks[this.trackSel]?.id ?? '');
+      this.recTrack = cur >= 0 ? cur : 0;
+      this.recDiff = this.diffSel;
+      this.recRow = 0;
+      this.recBtn = 0;
+      this.recConfirm = false;
+      this.renderRecords();
+    }
+    this.onScreenChange?.(s);
+  }
+
+  nav(a: MenuAction): void {
+    switch (this.screen) {
+      case 'title':
+        // Disposition : [1 joueur] [2 joueurs] / [Pouvoirs] [En ligne]
+        if (a === 'left' || a === 'right') {
+          const k = TITLE_ROW2.indexOf(this.titleSel);
+          if (k >= 0) this.selectTitle(TITLE_ROW2[(k + (a === 'left' ? TITLE_ROW2.length - 1 : 1)) % TITLE_ROW2.length]);
+          else {
+            const j = Math.max(0, TITLE_ROW1.indexOf(this.titleSel));
+            this.selectTitle(TITLE_ROW1[(j + (a === 'left' ? TITLE_ROW1.length - 1 : 1)) % TITLE_ROW1.length]);
+          }
+        } else if (a === 'down' || a === 'up') this.selectTitle(TITLE_ROW2.includes(this.titleSel) ? TITLE_SOLO : TITLE_POWERS);
+        else if (a === 'confirm') {
+          if (this.titleSel === TITLE_POWERS) this.show('powers');
+          else if (this.titleSel === TITLE_RECORDS) this.show('records');
+          else if (this.titleSel === TITLE_ONLINE) {
+            if (this.onOnline) this.onOnline();
+          } else if (this.titleSel === TITLE_GP) {
+            if (this.onGrandPrix) this.onGrandPrix();
+          } else {
+            this.gpPick = null;
+            this.setPlayers(this.titleSel === TITLE_DUO ? 2 : 1);
+            this.show('character');
+          }
+        }
+        break;
+      case 'records':
+        this.recordsNav(a);
+        break;
+      case 'powers': {
+        const list = this.powersScreen.querySelector('.power-list');
+        if (a === 'up' || a === 'down') list?.scrollBy({ top: a === 'up' ? -120 : 120 });
+        else if (a === 'back' || a === 'confirm') this.show('title');
+        break;
+      }
+      case 'character': {
+        const n = this.characters.length;
+        if (a === 'left') this.selectChar((this.charSel + n - 1) % n);
+        else if (a === 'right') this.selectChar((this.charSel + 1) % n);
+        else if (a === 'up') this.selectChar((this.charSel + n - GRID_COLS) % n);
+        else if (a === 'down') this.selectChar((this.charSel + GRID_COLS) % n);
+        else if (a === 'back') {
+          if (this.players > 1 && this.charStep === 1) {
+            // J2 → retour au choix de J1 (sélection replacée sur son pilote)
+            const p1 = this.p1Char;
+            this.charStep = 0;
+            this.p1Char = -1;
+            this.refreshCharStep();
+            if (p1 >= 0) this.selectChar(p1);
+          } else if (this.gpPick) this.gpPick.onBack();
+          else this.show('title');
+        } else if (a === 'confirm') {
+          const ok = this.characters[this.charSel].unlocked && !(this.players > 1 && this.charStep === 1 && this.charSel === this.p1Char);
+          if (!ok) this.charCards[this.charSel].animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
+          else if (this.players > 1 && this.charStep === 0) {
+            this.p1Char = this.charSel;
+            this.charStep = 1;
+            this.refreshCharStep();
+            // J2 démarre sur le pilote suivant disponible
+            const n = this.characters.length;
+            for (let d = 1; d < n; d++) {
+              const j = (this.p1Char + d) % n;
+              if (this.characters[j].unlocked) {
+                this.selectChar(j);
+                break;
+              }
+            }
+          } else if (this.gpPick) this.gpPick.onPick(this.selection);
+          else this.show('track');
+        }
+        break;
+      }
+      case 'track': {
+        if (a === 'back') {
+          this.show('character');
+          this.refreshCharStep();
+        }
+        else if (a === 'up') this.trackRow = Math.max(0, this.trackRow - 1);
+        else if (a === 'down') this.trackRow = Math.min(3, this.trackRow + 1);
+        else if (a === 'left' || a === 'right') {
+          const d = a === 'left' ? -1 : 1;
+          if (this.trackRow === 0) {
+            const n = this.tracks.length;
+            this.selectTrack((this.trackSel + d + n) % n);
+          } else if (this.trackRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)));
+          else if (this.trackRow === 2) this.selectLaps(Math.max(0, Math.min(LAP_CHOICES.length - 1, this.lapSel + d)));
+        } else if (a === 'confirm') this.launch();
+        this.refreshTrackRows();
+        break;
+      }
+    }
+  }
+
+  private launch(): void {
+    const t = this.tracks[this.trackSel];
+    if (!t || !t.available) {
+      this.trackCards[this.trackSel]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
+      return;
+    }
+    this.onStart?.(this.selection);
+  }
+
+  private selectChar(i: number): void {
+    this.charSel = i;
+    this.charCards.forEach((c, j) => c.classList.toggle('selected', j === i));
+    const c = this.characters[i];
+    let bars = '';
+    for (const [k, label] of STAT_LABELS) {
+      const v = c.stats[k];
+      bars += `<div class="stat"><span>${label}</span><div class="stat-bar">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</div></div>`;
+    }
+    this.charDetail.innerHTML = `
+      <div class="cd-head"><b style="color:${hexColor(nameColor(c.colors.body, c.colors.accent))}">${c.name}</b> <small>${c.status} · ${c.category}</small></div>
+      <div class="cd-body">
+        <div class="cd-stats">${bars}</div>
+        <div class="cd-sig"><div class="cd-sig-name">${c.signature.name} <small>· recharge ${c.signature.cooldown} s</small></div>
+        <div class="cd-sig-short">${signatureIconSvg(c.signature.icon, 32)}<span>${c.signature.short ?? c.signature.name}</span></div><div>${c.signature.description}</div>
+        ${c.catchphrase ? `<div class="cd-quote">« ${c.catchphrase} »</div>` : ''}
+        ${c.unlocked ? '' : '<div class="cd-lock">Verrouillé : à débloquer plus tard.</div>'}</div>
+      </div>`;
+    this.onCharacterChange?.(c);
+  }
+
+  private selectTrack(i: number): void {
+    this.trackSel = i;
+    this.trackCards.forEach((c, j) => c.classList.toggle('selected', j === i));
+    this.goButton.disabled = !this.tracks[i]?.available;
+  }
+
+  private selectDiff(i: number): void {
+    this.diffSel = i;
+    this.diffButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
+    this.refreshTrackRecords();
+    try {
+      localStorage.setItem(DIFFICULTY_STORAGE_KEY, DIFFICULTIES[i]);
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+
+  private selectLaps(i: number): void {
+    this.lapSel = i;
+    this.lapButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
+    this.refreshTrackRecords();
+    try {
+      localStorage.setItem(LAPS_STORAGE_KEY, String(LAP_CHOICES[i]));
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+
+  private selectTitle(i: number): void {
+    this.titleSel = i;
+    this.titleButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
+  }
+
+  /** Branche le carnet de records (Game) et rafraîchit les cartes de circuit. */
+  setRecords(book: RecordBook | null): void {
+    this.records = book;
+    this.refreshTrackRecords();
+    if (this.screen === 'records') this.renderRecords();
+  }
+
+  /** Record du tour + record total (difficulté et nombre de tours choisis) sous chaque carte de circuit. */
+  refreshTrackRecords(): void {
+    const book = this.records;
+    if (!book || !this.trackCards) return;
+    const diff = DIFFICULTIES[this.diffSel];
+    const laps = LAP_CHOICES[this.lapSel] ?? 3;
+    this.tracks.forEach((t, i) => {
+      const box = this.trackCards[i]?.querySelector('.track-rec');
+      if (!box) return;
+      const lap = book.bestLap(t.id, diff);
+      const tot = book.bestTotal(t.id, diff, laps);
+      box.innerHTML =
+        lap || tot
+          ? `<div>Tour : <b>${lap ? formatTime(lap.time) : '—'}</b></div><div>Total ${laps} t. : <b>${tot ? formatTime(tot.time) : '—'}</b></div>`
+          : '<div style="opacity:.6">Aucun record</div>';
+    });
+  }
+
+  private charName(id: string): string {
+    return this.characters.find((c) => c.id === id)?.name ?? id;
+  }
+
+  private recordTable(title: string, list: RecordEntry[]): string {
+    let rows = '';
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      const date = new Date(e.date).toLocaleDateString('fr-FR');
+      rows += `<tr><td>${i + 1}.</td><td><b>${formatTime(e.time)}</b></td><td>${this.charName(e.characterId)}</td><td style="opacity:.65">${date}</td></tr>`;
+    }
+    if (!rows) rows = '<tr><td colspan="4" style="opacity:.6">Aucun temps</td></tr>';
+    return `<div class="rec-cat" style="background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px"><div style="font-weight:800;color:#ffd23f">${title}</div><table class="rec-table" style="width:100%;font-size:14px">${rows}</table></div>`;
+  }
+
+  /** Écran Records : onglets circuit / difficulté, top 5 du tour et des temps totaux (1 / 3 / 5 tours). */
+  private renderRecords(): void {
+    const trackId = this.recTrackIds[this.recTrack] ?? '';
+    const diff = DIFFICULTIES[this.recDiff];
+    this.recTrackRow.querySelectorAll('.rec-track-btn').forEach((b, j) => b.classList.toggle('selected', j === this.recTrack));
+    this.recDiffRow.querySelectorAll('.rec-diff-btn').forEach((b, j) => b.classList.toggle('selected', j === this.recDiff));
+    this.recTrackRow.classList.toggle('row-active', this.recRow === 0 && !this.recConfirm);
+    this.recDiffRow.classList.toggle('row-active', this.recRow === 1 && !this.recConfirm);
+    const book = this.records;
+    let html = '';
+    if (book) {
+      html += this.recordTable('Meilleur tour', book.top(trackId, diff, 'lap'));
+      const counts = new Set<number>([...LAP_CHOICES, ...book.totalLapCounts(trackId, diff)]);
+      for (const n of [...counts].sort((a, b) => a - b)) html += this.recordTable(`Course — ${n === 1 ? '1 tour' : `${n} tours`}`, book.top(trackId, diff, 'total', n));
+    }
+    this.recBody.innerHTML = html;
+    this.recConfirmBox.classList.toggle('hidden', !this.recConfirm);
+    const onBtns = this.recRow === 2 && !this.recConfirm;
+    this.recBack.classList.toggle('selected', onBtns && this.recBtn === 0);
+    this.recClear.classList.toggle('selected', onBtns && this.recBtn === 1);
+    this.recYes.classList.toggle('selected', this.recConfirm && this.recBtn === 0);
+    this.recNo.classList.toggle('selected', this.recConfirm && this.recBtn === 1);
+    this.recClear.disabled = !book || book.empty;
+  }
+
+  private clearRecords(): void {
+    this.records?.clear();
+    this.recConfirm = false;
+    this.recBtn = 0;
+    this.renderRecords();
+    this.refreshTrackRecords();
+  }
+
+  private recordsNav(a: MenuAction): void {
+    if (this.recConfirm) {
+      if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.recBtn = 1 - this.recBtn;
+      else if (a === 'back') this.recConfirm = false;
+      else if (a === 'confirm') {
+        if (this.recBtn === 0) this.clearRecords();
+        else this.recConfirm = false;
+      }
+      this.renderRecords();
+      return;
+    }
+    if (a === 'back') {
+      this.show('title');
+      return;
+    }
+    if (a === 'up') this.recRow = Math.max(0, this.recRow - 1);
+    else if (a === 'down') this.recRow = Math.min(2, this.recRow + 1);
+    else if (a === 'left' || a === 'right') {
+      const d = a === 'left' ? -1 : 1;
+      if (this.recRow === 0) {
+        const n = Math.max(1, this.recTrackIds.length);
+        this.recTrack = (this.recTrack + d + n) % n;
+      } else if (this.recRow === 1) this.recDiff = Math.max(0, Math.min(DIFFICULTIES.length - 1, this.recDiff + d));
+      else this.recBtn = 1 - this.recBtn;
+    } else if (a === 'confirm') {
+      if (this.recRow === 2) {
+        if (this.recBtn === 0) {
+          this.show('title');
+          return;
+        }
+        if (!this.recClear.disabled) {
+          this.recConfirm = true;
+          this.recBtn = 1; // « Annuler » par défaut
+        }
+      } else this.recRow = 2;
+    }
+    this.renderRecords();
+  }
+
+  private refreshTrackRows(): void {
+    this.trackScreen.querySelector('.track-list')?.classList.toggle('row-active', this.trackRow === 0);
+    this.trackScreen.querySelector('.diff-levels')?.classList.toggle('row-active', this.trackRow === 1);
+    this.trackScreen.querySelector('.laps-row')?.classList.toggle('row-active', this.trackRow === 2);
+    this.goButton.classList.toggle('selected', this.trackRow === 3);
+  }
+}

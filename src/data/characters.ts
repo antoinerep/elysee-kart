@@ -1,0 +1,351 @@
+/**
+ * Roster des 16 pilotes (DESIGN.md §4.2, couleurs §4.3, répliques §4.4). Stats 1..5, total 12 pour tous.
+ * `signature.id` = id du pilote (utilisé par src/items).
+ * `kartShape` = variante de silhouette procédurale lue par render/KartModel :
+ *   'gros' (berline/carré), 'long' (allongé/limousine), 'fin' (compact/léger), 'haut' (tribune/camionnette), 'standard'.
+ */
+import type { CharacterDef } from '../core/types';
+
+export type KartShape = 'gros' | 'long' | 'fin' | 'haut' | 'standard';
+
+export const CHARACTERS: CharacterDef[] = [
+  {
+    id: 'lepen',
+    name: 'Marine Le Pen',
+    status: 'Déclarée (RN)',
+    category: 'lourd',
+    stats: { speed: 4, acceleration: 2, handling: 2, weight: 4 },
+    colors: { body: 0x0d378a, accent: 0xffffff, driver: 0x1b1b2f },
+    kartShape: 'gros',
+    signature: {
+      id: 'lepen',
+      name: 'Douane !',
+      description:
+        'Un poste-frontière tombe 6 m derrière toi et ferme la moitié de la piste (max 9 m) de ton côté pendant 5 s : au contact, vitesse max ×0,6 pendant 0,8 s.',
+      cooldown: 28,
+      short: 'Douane ! — barrière derrière, coupe la moitié de la piste',
+      icon: 'barrier',
+    },
+    unlocked: true,
+    catchphrase: 'Contrôle !',
+    // Clins d'œil visuels demandés par le PO (DESIGN §1 exception, §4.2, §4.5) : aucun effet de jeu, aucun texte.
+    accessories: ['bracelet', 'windTurbineRoof'],
+  },
+  {
+    id: 'bardella',
+    name: 'Jordan Bardella',
+    status: 'Pressenti (RN), déblocable',
+    category: 'léger',
+    stats: { speed: 3, acceleration: 4, handling: 4, weight: 1 },
+    colors: { body: 0x2e5fbf, accent: 0xffffff, driver: 0x0d1b3d },
+    kartShape: 'fin',
+    signature: {
+      id: 'bardella',
+      name: 'Selfie-flash',
+      description: 'Un flash vers l’avant (25 m) qui éblouit les rivaux pendant 1 s.',
+      cooldown: 24,
+      short: 'Selfie-flash — éblouit les karts devant pendant 1 s',
+      icon: 'phoneFlash',
+    },
+    unlocked: false,
+  },
+  {
+    id: 'philippe',
+    name: 'Édouard Philippe',
+    status: 'Déclaré (Horizons)',
+    category: 'moyen',
+    stats: { speed: 3, acceleration: 3, handling: 3, weight: 3 },
+    colors: { body: 0x0000ba, accent: 0xffc83d, driver: 0x2a2a3a },
+    kartShape: 'standard',
+    signature: {
+      id: 'philippe',
+      name: '49.3 Turbo',
+      description: 'Boost 2 s ×1,35 qui ignore le hors-piste et traverse les pièges : adopté sans vote.',
+      cooldown: 32,
+      short: '49.3 Turbo — boost 2 s qui ignore le hors-piste',
+      icon: 'arrow493',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'attal',
+    name: 'Gabriel Attal',
+    status: 'Déclaré (Renaissance)',
+    category: 'léger',
+    stats: { speed: 2, acceleration: 5, handling: 3, weight: 2 },
+    colors: { body: 0xffd600, accent: 0x0a2d6e, driver: 0x1f2a6b },
+    kartShape: 'fin',
+    signature: {
+      id: 'attal',
+      name: 'Turbo Jeunesse',
+      description: 'Boost très court mais très fort : 0,8 s ×1,45.',
+      cooldown: 18,
+      short: 'Turbo Jeunesse — boost éclair, recharge rapide',
+      icon: 'stopwatch',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'retailleau',
+    name: 'Bruno Retailleau',
+    status: 'Déclaré (LR)',
+    category: 'lourd',
+    stats: { speed: 3, acceleration: 2, handling: 3, weight: 4 },
+    colors: { body: 0x0066cc, accent: 0xe1000f, driver: 0x23324a },
+    kartShape: 'long',
+    signature: {
+      id: 'retailleau',
+      name: 'Sifflet de l’Ordre',
+      description: 'Feu rouge géant : les karts jusqu’à 40 m devant roulent à ×0,7 pendant 1 s.',
+      cooldown: 30,
+      short: "Sifflet de l'Ordre — ralentit les karts juste devant",
+      icon: 'whistle',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'lisnard',
+    name: 'David Lisnard',
+    status: 'Déclaré (Nouvelle Énergie)',
+    category: 'léger',
+    stats: { speed: 3, acceleration: 3, handling: 4, weight: 2 },
+    colors: { body: 0x00a0b0, accent: 0xff8a00, driver: 0xf2f2f2 },
+    kartShape: 'fin',
+    signature: {
+      id: 'lisnard',
+      name: 'Tapis Rouge',
+      description: 'Déroule 15 m de tapis rouge devant : boost pour TOUS ceux qui l’empruntent.',
+      cooldown: 26,
+      short: 'Tapis Rouge — tapis boost devant, pour tout le monde',
+      icon: 'carpet',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'melenchon',
+    name: 'Jean-Luc Mélenchon',
+    status: 'Déclaré (LFI)',
+    category: 'lourd',
+    stats: { speed: 4, acceleration: 3, handling: 1, weight: 4 },
+    colors: { body: 0x56277e, accent: 0xe53d40, driver: 0x2b2b2b },
+    kartShape: 'haut',
+    signature: {
+      id: 'melenchon',
+      name: 'Hologramme',
+      description: 'Un clone translucide pendant 5 s : il attire les Sondages-Téléguidés et encaisse 1 coup.',
+      cooldown: 26,
+      short: 'Hologramme — un clone leurre qui encaisse 1 coup',
+      icon: 'hologram',
+    },
+    unlocked: true,
+    catchphrase: 'La République, c’est moi !',
+  },
+  {
+    id: 'glucksmann',
+    name: 'Raphaël Glucksmann',
+    status: 'Déclaré (Place publique, primaire PS)',
+    category: 'moyen',
+    stats: { speed: 3, acceleration: 2, handling: 4, weight: 3 },
+    colors: { body: 0xff8080, accent: 0x8a1f5c, driver: 0xf0529a },
+    kartShape: 'standard',
+    signature: {
+      id: 'glucksmann',
+      name: 'Étoiles d’Europe',
+      description: '12 étoiles en orbite pendant 6 s : bloquent jusqu’à 3 projectiles.',
+      cooldown: 30,
+      short: "Étoiles d'Europe — 12 étoiles bloquent 3 tirs",
+      icon: 'euStars',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'roussel',
+    name: 'Fabien Roussel',
+    status: 'Déclaré (PCF)',
+    category: 'lourd',
+    stats: { speed: 3, acceleration: 3, handling: 1, weight: 5 },
+    colors: { body: 0xdd0000, accent: 0xffd700, driver: 0x3a2a20 },
+    kartShape: 'haut',
+    signature: {
+      id: 'roussel',
+      name: 'Plateau de Fromages',
+      description: '3 flaques de fondue de 4 m pendant 10 s : vitesse max ×0,6 dedans.',
+      cooldown: 24,
+      short: 'Plateau de Fromages — 3 flaques de fondue derrière',
+      icon: 'cheese',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'zemmour',
+    name: 'Éric Zemmour',
+    status: 'Déclaré (Reconquête)',
+    category: 'léger',
+    stats: { speed: 3, acceleration: 4, handling: 3, weight: 2 },
+    colors: { body: 0x170066, accent: 0xe4002b, driver: 0x111111 },
+    kartShape: 'haut',
+    signature: {
+      id: 'zemmour',
+      name: 'Pavé',
+      description: 'Un livre géant lancé en cloche à 35 m : culbute 1 s dans une zone de 3 m.',
+      cooldown: 28,
+      short: 'Pavé — livre géant en cloche, fait culbuter',
+      icon: 'book',
+    },
+    unlocked: true,
+    catchphrase: 'Hein ?',
+  },
+  {
+    id: 'villepin',
+    name: 'Dominique de Villepin',
+    status: 'Déclaré (La France humaniste)',
+    category: 'moyen',
+    stats: { speed: 4, acceleration: 2, handling: 3, weight: 3 },
+    colors: { body: 0x1a3755, accent: 0xc9a24b, driver: 0xc8ccd4 },
+    kartShape: 'long',
+    signature: {
+      id: 'villepin',
+      name: 'Tirade',
+      description: 'Une onde de choc oratoire devant : repousse les karts de 3 m et balaie les objets posés.',
+      cooldown: 26,
+      short: 'Tirade — onde de choc qui repousse devant',
+      icon: 'lectern',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'arthaud',
+    name: 'Nathalie Arthaud',
+    status: 'Déclarée (LO)',
+    category: 'léger',
+    stats: { speed: 2, acceleration: 4, handling: 5, weight: 1 },
+    colors: { body: 0xaa0000, accent: 0xffffff, driver: 0x5a1a1a },
+    kartShape: 'fin',
+    signature: {
+      id: 'arthaud',
+      name: 'Grève',
+      description: 'Pose derrière soi une barrière de piquets de 3 m pendant 6 s.',
+      cooldown: 24,
+      short: 'Grève — piquet derrière, bloque comme un mur',
+      icon: 'megaphone',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'riner',
+    name: 'Teddy Riner',
+    status: 'Déclaré (indépendant)',
+    category: 'lourd',
+    stats: { speed: 4, acceleration: 2, handling: 1, weight: 5 },
+    colors: { body: 0x1f4fa8, accent: 0xffffff, driver: 0xffffff },
+    kartShape: 'gros',
+    signature: {
+      id: 'riner',
+      name: 'Ippon',
+      description: 'Saisit le kart le plus proche (6 m, devant ou à côté) et le projette : culbute 1 s puis ×0,6. Personne\u00a0? Boost «\u00a0Hajime\u00a0!\u00a0».',
+      cooldown: 28,
+      short: 'Ippon — projette le kart collé à toi, sinon boost',
+      icon: 'blackBelt',
+    },
+    unlocked: true,
+    catchphrase: 'Ippon !',
+    accessories: ['judogi', 'blackBelt', 'goldMedals'],
+  },
+  {
+    id: 'macron',
+    name: 'Emmanuel Macron',
+    status: 'Invité — Président, ne se représente pas',
+    category: 'moyen',
+    stats: { speed: 4, acceleration: 3, handling: 2, weight: 3 },
+    colors: { body: 0x1f2a6b, accent: 0xffd600, driver: 0x0a1030 },
+    kartShape: 'standard',
+    signature: {
+      id: 'macron',
+      name: 'En même temps',
+      description:
+        'À la fois un boost 1,2 s ×1,35 ET un bouclier 4 s qui encaisse 1 coup (sauf la Motion de Censure).',
+      cooldown: 30,
+      short: 'En même temps — boost ET bouclier, à la fois',
+      icon: 'arrowShield',
+    },
+    unlocked: true,
+    catchphrase: 'For Sure !',
+  },
+  {
+    id: 'merkel',
+    name: 'Angela Merkel',
+    status: 'Invitée — retraitée de la politique',
+    category: 'lourd',
+    stats: { speed: 3, acceleration: 2, handling: 2, weight: 5 },
+    colors: { body: 0x1f1f23, accent: 0x1fa89a, driver: 0x1fa89a },
+    kartShape: 'gros',
+    signature: {
+      id: 'merkel',
+      name: 'Raute',
+      description: 'Bouclier en losange 5 s qui renvoie le 1er projectile ; intact, il offre un boost « Wir schaffen das ».',
+      cooldown: 30,
+      short: 'Raute — bouclier qui renvoie le 1er tir',
+      icon: 'raute',
+    },
+    unlocked: true,
+  },
+  {
+    id: 'merz',
+    name: 'Friedrich Merz',
+    status: 'Invité — Chancelier fédéral',
+    category: 'lourd',
+    stats: { speed: 5, acceleration: 1, handling: 2, weight: 4 },
+    colors: { body: 0xff8c00, accent: 0x151518, driver: 0x6b6f78 },
+    kartShape: 'long',
+    signature: {
+      id: 'merz',
+      name: 'Coucou du Sauerland',
+      description: 'Un petit avion largue une caisse sur le kart le plus proche devant (80 m) : culbute 0,8 s.',
+      cooldown: 30,
+      short: 'Coucou du Sauerland — avion qui largue une caisse devant',
+      icon: 'plane',
+    },
+    unlocked: true,
+  },
+];
+
+/** Roster M2 par défaut (DESIGN §4.2), prioritaire pour les bots. */
+export const DEFAULT_ROSTER_IDS: readonly string[] = [
+  'lepen',
+  'philippe',
+  'attal',
+  'retailleau',
+  'melenchon',
+  'glucksmann',
+  'macron',
+  'merkel',
+];
+
+export function getCharacter(id: string): CharacterDef {
+  const c = CHARACTERS.find((ch) => ch.id === id);
+  if (!c) throw new Error(`Personnage inconnu : ${id}`);
+  return c;
+}
+
+/** 7 adversaires : roster par défaut d'abord (hors joueur), puis les autres débloqués. */
+export function pickOpponents(playerId: string, count: number): CharacterDef[] {
+  const ids: string[] = [];
+  for (const id of DEFAULT_ROSTER_IDS) if (id !== playerId) ids.push(id);
+  for (const c of CHARACTERS) if (c.unlocked && c.id !== playerId && !ids.includes(c.id)) ids.push(c.id);
+  return ids.slice(0, count).map(getCharacter);
+}
+
+export type BubbleReason = 'signature' | 'overtake' | 'finish';
+
+/** Pilotes dont la réplique ne sort qu'à l'activation de la signature (DESIGN §4.4 : Le Pen « Contrôle ! »). */
+const SIGNATURE_ONLY_CATCHPHRASE: readonly string[] = ['lepen'];
+
+/** Répliques de la bulle BD d'un pilote selon la situation (vide = pas de bulle). */
+export function bubbleLines(c: CharacterDef, reason: BubbleReason): string[] {
+  if (reason === 'signature') {
+    if (c.id === 'macron') return ['En même temps…', c.catchphrase ?? 'For Sure !'];
+    return [c.catchphrase ?? c.signature.name];
+  }
+  if (SIGNATURE_ONLY_CATCHPHRASE.includes(c.id)) return [];
+  return c.catchphrase ? [c.catchphrase] : [];
+}

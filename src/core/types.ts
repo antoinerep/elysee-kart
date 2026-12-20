@@ -1,0 +1,366 @@
+/**
+ * Contrats partagés entre les modules (engine ↔ track ↔ ai ↔ ui).
+ * Toute modification doit être signalée au lead (cf. CLAUDE.md).
+ */
+import type * as THREE from 'three';
+
+/** Type de surface renvoyé par la requête de sol. */
+export type SurfaceType = 'road' | 'offroad' | 'boost' | 'ramp' | 'dirt' | 'water' | 'cobbles';
+// M3 : 'dirt' (sentier Monistrol), 'water' (gué : éclaboussures, ralentit), 'cobbles' (pavés Lille/Paris/Rome : grip réduit).
+// Le Kart traite toute surface inconnue comme 'road' modulée par GroundHit.grip/speedMult.
+
+/** Résultat d'une requête de sol sous un point (x, z). */
+export interface GroundHit {
+  /** Hauteur Y du sol. */
+  height: number;
+  /** Normale du sol (unitaire). Objet réutilisé : copier si besoin de le garder. */
+  normal: THREE.Vector3;
+  surface: SurfaceType;
+  /** M3 — Multiplicateur de grip latéral de la surface (défaut 1). Recommandé : cobbles 0.8, dirt 0.85, water 0.7. */
+  grip?: number;
+  /** M3 — Multiplicateur de vmax de la surface (défaut 1). Recommandé : dirt 0.9, water 0.75, cobbles 0.95. */
+  speedMult?: number;
+}
+
+/** Un tremplin : zone sur la route qui éjecte le kart et autorise une figure. */
+export interface RampInfo {
+  /** Position (pied du tremplin, sur la spline). */
+  position: THREE.Vector3;
+  /** Direction de la piste à cet endroit (unitaire, horizontale). */
+  forward: THREE.Vector3;
+  /** Vitesse verticale donnée au décollage (m/s), en plus de la vitesse. */
+  launchUp: number;
+}
+
+/** Point le plus proche sur la ligne centrale. */
+export interface TrackProjection {
+  /** Paramètre normalisé [0,1) le long de la spline. */
+  t: number;
+  /** Point de la ligne centrale. */
+  point: THREE.Vector3;
+  /** Tangente unitaire (horizontale) dans le sens de la course. */
+  tangent: THREE.Vector3;
+  /** Distance latérale signée au centre (m), + à droite du sens de la course. */
+  lateral: number;
+}
+
+/** Données d'un circuit, produites par src/track. */
+export interface TrackData {
+  name: string;
+  /** Racine de tout le visuel du circuit (ajoutée à la scène par le Game). */
+  root: THREE.Object3D;
+  /** Ligne centrale fermée, sens de la course. */
+  centerline: THREE.CatmullRomCurve3;
+  /** Demi-largeur de la route (m). Au-delà : bas-côté (offroad) jusqu'aux murs. */
+  roadHalfWidth: number;
+  /** Demi-largeur jusqu'aux murs (m) ; le kart ne peut pas aller au-delà. */
+  wallHalfWidth: number;
+  /** Longueur totale de la boucle (m). */
+  length: number;
+  /** Position et direction de départ (pole position). */
+  spawn: { position: THREE.Vector3; forward: THREE.Vector3 };
+  /** Tremplins. */
+  ramps: RampInfo[];
+  /** Requête de sol sous (x, z) ; `null` si hors du monde. */
+  sampleGround(x: number, z: number): GroundHit | null;
+  /** Projection d'un point sur la ligne centrale (rapide, précalculée). */
+  project(p: THREE.Vector3): TrackProjection;
+  /** Ciel/fond/brouillard propres au circuit (optionnel). */
+  environment?: TrackEnvironment;
+  /**
+   * Variantes (ajout agent-track-artist, optionnel) — variante effectivement construite (`'normal'` si absent).
+   */
+  variant?: TrackVariantId;
+  /** Mise à jour visuelle optionnelle (animations de décor). */
+  update?(dt: number, time: number): void;
+  /**
+   * M2 — Emplacements des boîtes à objets (centre de chaque boîte, posée au sol + 1 m).
+   * Rangées de 4–5 en travers de la piste. Le rendu/pickup est fait par src/items.
+   */
+  itemBoxes?: THREE.Vector3[];
+  /**
+   * M3 — Obstacles mobiles (scooters, voitures de l'Étoile, ponts levants…) : positions mises à jour par `update()`.
+   * Le moteur les traite comme des cylindres solides (collision kart).
+   */
+  movingObstacles?: { position: THREE.Vector3; radius: number }[];
+  /**
+   * M2 — Paramètres t (0..1, croissants) des portes de checkpoint, 8 à 16. La porte 0 est la ligne d'arrivée (t=0).
+   * Absent → le RaceManager répartit 12 portes uniformément.
+   */
+  checkpoints?: number[];
+  /**
+   * M2 (ajout agent-track-artist) — 8 emplacements de la grille de départ (DESIGN.md §6), index 0 = pole.
+   * 2 colonnes à ±2 m du centre, 6 m entre rangs, 2e colonne reculée de 3 m, tous derrière la ligne
+   * (t=0), posés à la hauteur du sol. `forward` = tangente horizontale unitaire (sens de la course).
+   * Absent → l'appelant se rabat sur `spawn`.
+   */
+  gridSlots?: { position: THREE.Vector3; forward: THREE.Vector3 }[];
+  /**
+   * v0.3 (ajout agent-track-artist, optionnel) — Raccourcis signalés du circuit (indices visuels construits
+   * par `src/track/shortcutHints.ts`). L'engine peut afficher sur la minimap ceux déjà découverts.
+   */
+  shortcuts?: ShortcutInfo[];
+  /**
+   * v0.3 (ajout agent-track-artist, optionnel) — À appeler (par frame, position du joueur ou de chaque kart) :
+   * ramasse les « tracts dorés » cosmétiques proches et renvoie l'index du raccourci dont `position` suit le
+   * tracé (≤ 4 m de `path`, hors extrémités), sinon -1 (sert à marquer un raccourci comme découvert).
+   */
+  touchShortcuts?(position: THREE.Vector3): number;
+  /**
+   * Grand Prix (ajout agent-engine-dev, optionnel) — Emplacement du podium de fin de coupe : centre au sol,
+   * `facing` = direction horizontale vers laquelle regardent les pilotes (la caméra se place de ce côté, le
+   * monument « héros » doit être derrière le podium). Absent → 16 m devant la ligne, tourné vers la grille.
+   */
+  podium?: { position: THREE.Vector3; facing: THREE.Vector3 };
+}
+
+/**
+ * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
+ * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
+ * pluie), `'strike'` (Paris un jour de grève). `'normal'` = circuit d'origine.
+ */
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike';
+
+/** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
+export interface TrackCreateOptions {
+  variant?: TrackVariantId;
+}
+
+/** Ciel/brouillard/éclairage d'un circuit. Les champs ajoutés pour les variantes sont optionnels. */
+export interface TrackEnvironment {
+  skyColor: number;
+  fogColor: number;
+  fogNear: number;
+  fogFar: number;
+  /**
+   * Variantes (optionnel) — éclairage : soleil (directionnelle avec ombres) et hémisphérique.
+   * Absent → éclairage par défaut du Game.
+   */
+  light?: { sunColor: number; sunIntensity: number; hemiSky: number; hemiGround: number; hemiIntensity: number };
+  /** Variantes (optionnel) — phares des karts (sprites, cf. `src/track/variants/headlights.ts`). */
+  headlights?: boolean;
+}
+
+/** v0.3 (ajout agent-track-artist) — Un raccourci : entrée/sortie sur la piste et tracé conseillé. */
+export interface ShortcutInfo {
+  name: string;
+  /** t (0..1) de la ligne centrale au niveau de l'entrée. */
+  entryT: number;
+  /** t (0..1) de la ligne centrale au niveau de la sortie (> entryT modulo 1). */
+  exitT: number;
+  /** Point d'entrée (monde). */
+  entry: THREE.Vector3;
+  /** Point de sortie (monde). */
+  exit: THREE.Vector3;
+  /** Polyligne conseillée de l'entrée à la sortie (monde, ≥ 2 points). */
+  path: THREE.Vector3[];
+}
+
+/** Entrées de pilotage, communes joueur et bots. Valeurs normalisées. */
+export interface KartInput {
+  /** -1 (gauche) .. +1 (droite). */
+  steer: number;
+  /** 0..1 */
+  throttle: number;
+  /** 0..1 (frein / marche arrière) */
+  brake: number;
+  /** Bouton saut/drift maintenu. */
+  drift: boolean;
+  /** Bouton de figure (en l'air). Front montant géré par le kart. */
+  trick: boolean;
+  /** Utiliser l'objet (Milestone 2). */
+  useItem: boolean;
+  /** M2 — Utiliser l'objet signature du personnage (jauge pleine). */
+  useSignature?: boolean;
+  /**
+   * Type de figure demandé avec `trick` (optionnel, ajouté par agent-engine-dev en M1).
+   * Absent → le kart choisit selon `steer` (tonneau) ou vrille par défaut.
+   */
+  trickDir?: TrickKind;
+}
+
+/** Figures aériennes (M1). */
+export type TrickKind = 'spin' | 'frontflip' | 'backflip' | 'rollLeft' | 'rollRight';
+
+/** Stats d'un personnage, 1..5 chacune. */
+export interface KartStats {
+  speed: number;
+  acceleration: number;
+  handling: number;
+  weight: number;
+}
+
+/* ======================================================================
+ * Milestone 2 — Course, bots & objets
+ * Propriétaires : race/kart = agent-engine-dev ; ai/items = agent-ai-gameplay.
+ * ==================================================================== */
+
+/**
+ * Niveau de difficulté. v0.3 (agent-ai-gameplay, rétro-compatible) : `'elysee'` = « Élysée — 200cc »
+ * (vitesse ×1.1 pour tous, bots au niveau de la ligne de référence experte, DESIGN §6).
+ */
+export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
+
+export type ItemKind = 'tract' | 'sondageExpress' | 'sondageGuide' | 'coalition' | 'bouclier' | 'censure';
+
+/** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
+export interface CharacterDef {
+  id: string;
+  name: string;
+  /** Ex. « Déclarée (RN) », « Invité ». */
+  status: string;
+  category: 'léger' | 'moyen' | 'lourd';
+  stats: KartStats;
+  /** Couleurs principales du kart et du pilote. */
+  colors: { body: number; accent: number; driver: number };
+  /** Libellé de forme du kart (utilisé par KartModel pour varier la silhouette). */
+  kartShape: string;
+  signature: {
+    id: string;
+    name: string;
+    description: string;
+    cooldown: number;
+    /** v0.2.2 (agent-engine-dev, optionnel) — Ligne courte ≤ 60 car. (DESIGN §4.6) : HUD « C : … » + sélection. */
+    short?: string;
+    /** v0.2.2 (agent-engine-dev, optionnel) — Id de pictogramme (src/ui/sigIcons.ts). */
+    icon?: string;
+  };
+  /** Débloqué par défaut. */
+  unlocked: boolean;
+  /**
+   * M2 (agent-engine-dev, optionnel, rétro-compatible) — Réplique courte affichée en bulle BD au-dessus du kart
+   * (signature, dépassement pour le podium, arrivée) et sous la fiche du menu. Ex. Macron : « For Sure ! ».
+   */
+  catchphrase?: string | null;
+  /**
+   * v0.2.1 (agent-engine-dev, optionnel) — Accessoires purement visuels lus par render/characters
+   * (DESIGN §10) : `'bracelet'` (Le Pen), `'judogi'`, `'blackBelt'`, `'goldMedals'` (Riner). Aucun effet de jeu.
+   */
+  accessories?: string[];
+}
+
+/**
+ * Interface de contrôle d'un kart exposée aux objets et à l'IA (implémentée par physics/Kart).
+ * Les durées sont en secondes. Les effets d'altération respectent la règle « jamais > 1.2 s de culbute ».
+ */
+export interface KartControl {
+  readonly position: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
+  /** Cap (rad), avant du kart = (sin yaw, 0, cos yaw). */
+  readonly yaw: number;
+  readonly speed: number;
+  /** Vitesse max effective actuelle (stats, difficulté, rubber-band, offroad compris). */
+  readonly maxSpeed: number;
+  readonly airborne: boolean;
+  readonly boosting: boolean;
+  readonly drifting: boolean;
+  /** true pendant une culbute / perte de contrôle. */
+  readonly disabled: boolean;
+  /**
+   * Boost (non cumulable : garde le plus fort/long).
+   * M2 (agent-engine-dev, rétro-compatible) : `opts.ignoreOffroad` → pendant ce boost, le hors-piste ne ralentit pas (49.3 Turbo).
+   */
+  applyBoost(duration: number, mult: number, opts?: { ignoreOffroad?: boolean }): void;
+  /** Culbute : perte de contrôle + vitesse × speedMult immédiatement. */
+  applySpinout(duration: number, speedMult: number): void;
+  /** Glissade (Tract) : perte de contrôle partielle + vitesse × speedMult. */
+  applySlip(duration: number, speedMult: number): void;
+  /** Ralentissement : vmax × vmaxMult pendant duration (pas de perte de contrôle). */
+  applySlow(duration: number, vmaxMult: number): void;
+  /** Multiplicateur de grip temporaire (ex. Pluie du Nord). */
+  applyGripMult(duration: number, mult: number): void;
+  /** Poussée latérale/instantanée (m/s ajoutés à la vélocité horizontale). */
+  push(impulse: THREE.Vector3): void;
+  /** Multiplicateur de vmax externe permanent (rubber-banding des bots, défaut 1). */
+  externalSpeedMult: number;
+}
+
+/** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */
+export interface RacerState {
+  /** 0..7 ; le joueur est l'index 0. */
+  id: number;
+  isPlayer: boolean;
+  character: CharacterDef;
+  kart: KartControl;
+  /** Input courant (le joueur : Input ; un bot : écrit par BotBrain). */
+  input: KartInput;
+  /** Tour courant, 1..RACE_LAPS ; > RACE_LAPS quand arrivé. */
+  lap: number;
+  /** Index de la prochaine porte de checkpoint attendue. */
+  nextCheckpoint: number;
+  /** Progression totale continue en mètres (tours × longueur + distance le long du tracé). Sert au classement. */
+  progress: number;
+  /** 1..8 */
+  rank: number;
+  finished: boolean;
+  finishTime: number;
+  /** Objet détenu (null si aucun). Pendant la roulette : item = null et rouletteTime > 0. */
+  item: ItemKind | null;
+  rouletteTime: number;
+  /** Jauge de signature 0..1 (1 = prête). */
+  signatureCharge: number;
+  /** Durée restante d'une signature active (0 = aucune). */
+  signatureActiveTime: number;
+  /** Durée restante d'un bouclier (Bouclier Européen ou équivalent). */
+  shieldTime: number;
+  /** Pièces (ajout agent-engine-dev, optionnel) — pièces « 1 € RF » portées, 0..COIN_MAX (src/coins). */
+  coins?: number;
+}
+
+export interface RaceContext {
+  scene: THREE.Scene;
+  track: TrackData;
+  racers: RacerState[];
+  difficulty: Difficulty;
+  /** Temps de course (s) depuis le feu vert ; < 0 pendant le compte à rebours. */
+  raceTime: number;
+  phase: 'countdown' | 'racing' | 'finished';
+  /** Notifie un événement de jeu au HUD/caméra/audio (ex. 'hit', 'itemGet', 'signature'). */
+  emit(event: GameEvent): void;
+}
+
+export interface GameEvent {
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss';
+  racerId: number;
+  /**
+   * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
+   * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`).
+   */
+  count?: number;
+  /** Texte court pour le HUD (ex. « 49.3 Turbo ! »). */
+  label?: string;
+  /** Id du racer touché/ciblé si pertinent. */
+  targetId?: number;
+  /**
+   * v0.2.3 (agent-engine-dev, optionnel, rétro-compatible) — Pouvoir à l'origine de l'événement :
+   * un `ItemKind` (« sondageExpress »…) ou `sig:<signature.id>` (« sig:lepen »). Lu par le HUD (bandeaux, journal).
+   */
+  power?: string;
+  /**
+   * v0.2.3 (agent-engine-dev, optionnel, rétro-compatible) — Effet réellement appliqué à la victime d'un `hit`
+   * (durée en s avant modulation par le poids ; `mult` = vitesse ou vmax conservée, ex. 0.6 = −40 %).
+   * Absent → le HUD lit l'état du kart touché.
+   */
+  effect?: GameEffect;
+}
+
+/** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
+export interface GameEffect {
+  kind: 'spinout' | 'slip' | 'slow' | 'push';
+  duration: number;
+  mult?: number;
+}
+
+/** Système d'objets (src/items) — boîtes, roulette, objets communs, signatures, visuels. */
+export interface ItemSystemApi {
+  /** Appelé à chaque pas fixe après la physique des karts. */
+  update(dt: number, ctx: RaceContext): void;
+  /** Interpolation/animations visuelles (appelé au rendu). */
+  render?(alpha: number, time: number): void;
+  dispose(): void;
+}
+
+/** Cerveau d'un bot (src/ai) : écrit racer.input à chaque pas fixe. */
+export interface BotBrain {
+  update(dt: number, racer: RacerState, ctx: RaceContext): void;
+}

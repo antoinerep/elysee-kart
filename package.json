@@ -1,0 +1,26 @@
+{
+  "name": "elysee-kart",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173 --open",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:all": "npm run build && npm run test && npm run test:e2e"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "trystero": "^0.27.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12"
+  }
+}

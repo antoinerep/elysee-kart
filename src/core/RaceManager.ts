@@ -1,0 +1,647 @@
+/**
+ * Gestion d'une course (M2.1, M2.2) : 8 concurrents (joueur id 0 + 7 bots), grille, compte à rebours
+ * 3-2-1-vert + départ turbo, checkpoints ordonnés (anti-raccourci), 3 tours, progression/classement
+ * en temps réel, arrivée et classement final, rubber-banding borné des bots, jauge de signature.
+ *
+ * Ordre d'un pas fixe : bots (BotBrain.update) → physique des karts → collisions → itemSystem.update
+ * → checkpoints / classement.
+ * Indépendant du rendu : testable en Node (Vitest) avec une piste factice.
+ */
+import * as THREE from 'three';
+import type {
+  BotBrain,
+  CharacterDef,
+  Difficulty,
+  GameEvent,
+  ItemSystemApi,
+  KartInput,
+  RaceContext,
+  RacerState,
+  TrackData,
+} from './types';
+import { Kart } from '../physics/Kart';
+import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/collisions';
+import { updateSlipstream } from '../physics/slipstream';
+import * as T from '../physics/tuning';
+import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
+import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
+import { CoinSystem } from '../coins/CoinSystem';
+
+export interface RaceOptions {
+  playerCharacterId: string;
+  difficulty: Difficulty;
+  /** Nombre de bots (0..7), défaut 7. */
+  bots?: number;
+  /** Saute le compte à rebours (tests, `__game.start()`). */
+  skipCountdown?: boolean;
+  laps?: number;
+  /** Mode démo (derrière les menus) : le joueur est piloté par un bot. */
+  demo?: boolean;
+  /**
+   * Écran partagé / en ligne — pilotes des humains supplémentaires (ids 1..n, dans l'ordre). Le joueur
+   * `playerCharacterId` est toujours l'humain 0. Les bots complètent à `RACE_RACERS` (sauf `bots` explicite).
+   */
+  coPlayerCharacterIds?: string[];
+  /**
+   * Grand Prix — adversaires imposés (ids de pilotes, dans l'ordre de la grille, pole en tête), identiques
+   * d'une course à l'autre. Les humains sont ignorés ; complété par `pickOpponents` s'il en manque.
+   */
+  opponentIds?: string[];
+  seed?: number;
+}
+
+export interface RaceDeps {
+  createBotBrain?: BotBrainFactory;
+  createItemSystem?: ItemSystemFactory;
+}
+
+interface RacerInternal {
+  kart: Kart;
+  brain: BotBrain | null;
+  prevT: number;
+  crossedStart: boolean;
+  lapStart: number;
+  lastLap: number;
+  bestLap: number;
+  /** Instant (raceTime) du dernier appui sur l'accélérateur pendant le compte à rebours. */
+  pressT: number;
+  prevThrottle: boolean;
+  lastMini: number;
+  lastLanding: number;
+  estimated: boolean;
+}
+
+const NEUTRAL: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false };
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function wrapT(d: number): number {
+  if (d > 0.5) return d - 1;
+  if (d < -0.5) return d + 1;
+  return d;
+}
+
+const _pos = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+
+/** Grille de repli (DESIGN §6) si la piste ne fournit pas `gridSlots` : 2 colonnes, 4 m / 6 m, 2e colonne reculée de 3 m. */
+export function computeFallbackGrid(track: TrackData, count: number): { position: THREE.Vector3; forward: THREE.Vector3 }[] {
+  const t0 = track.project(track.spawn.position).t;
+  const out: { position: THREE.Vector3; forward: THREE.Vector3 }[] = [];
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / 2);
+    const col = i % 2;
+    const back = row * T.GRID_ROW_SPACING + col * T.GRID_COLUMN_STAGGER;
+    const t = (((t0 - back / track.length) % 1) + 1) % 1;
+    const p = track.centerline.getPointAt(t, new THREE.Vector3());
+    const pr = track.project(p);
+    const fwd = pr.tangent.clone();
+    const side = (col === 0 ? -0.5 : 0.5) * T.GRID_COLUMN_SPACING;
+    const pos = pr.point.clone();
+    pos.x += -fwd.z * side;
+    pos.z += fwd.x * side;
+    const g = track.sampleGround(pos.x, pos.z);
+    if (g) pos.y = g.height;
+    out.push({ position: pos, forward: fwd });
+  }
+  return out;
+}
+
+export class RaceManager {
+  readonly ctx: RaceContext;
+  readonly racers: RacerState[] = [];
+  readonly karts: Kart[] = [];
+  readonly track: TrackData;
+  readonly difficulty: Difficulty;
+  readonly laps: number;
+  /** Paramètres t des portes, porte 0 = ligne d'arrivée (t = 0). */
+  readonly gates: number[];
+  readonly demo: boolean;
+  readonly items: ItemSystemApi;
+  /** Pièces « 1 € RF » (src/coins) : ramassage, pertes, réapparition. */
+  readonly coins: CoinSystem;
+  /** Classement courant : indices de racers, du 1er au dernier. */
+  readonly order: number[] = [];
+  /**
+   * raceTime à l'arrivée du joueur (−1 sinon). Avec plusieurs humains : instant où le DERNIER humain
+   * est arrivé (le tableau final attend tout le monde).
+   */
+  playerFinishTime = -1;
+  /** Ids des concurrents humains (0..n-1, toujours `[0]` en solo). Base commune écran partagé / en ligne. */
+  readonly humanIds: number[] = [];
+  /** Course lancée sans compte à rebours (tests / `__game.start()`). */
+  readonly skippedCountdown: boolean;
+
+  private readonly internals: RacerInternal[] = [];
+  /** Un autopilote par humain (démo / après l'arrivée). */
+  private readonly autopilots: BotBrain[] = [];
+  private readonly rng: () => number;
+  private readonly pendingEvents: GameEvent[] = [];
+  private lastCountdownShown = 99;
+  /** v0.2.3 (tests) — pas restants pendant lesquels l'usage d'objet / de signature d'un racer est forcé. */
+  private readonly forcedItem: number[] = [];
+  private readonly forcedSig: number[] = [];
+
+  constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
+    this.track = track;
+    this.difficulty = opts.difficulty;
+    this.laps = opts.laps ?? T.RACE_LAPS;
+    this.demo = opts.demo ?? false;
+    const seed = opts.seed ?? 1234;
+    this.rng = mulberry32(seed);
+    const makeBrain = deps.createBotBrain ?? createStubBotBrain;
+    const makeItems = deps.createItemSystem ?? createStubItemSystem;
+
+    // Portes
+    const cps = track.checkpoints;
+    if (cps && cps.length >= 2) this.gates = cps.slice();
+    else {
+      this.gates = [];
+      for (let i = 0; i < T.DEFAULT_CHECKPOINT_COUNT; i++) this.gates.push(i / T.DEFAULT_CHECKPOINT_COUNT);
+    }
+    this.gates[0] = 0;
+
+    const skip = opts.skipCountdown ?? false;
+    this.skippedCountdown = skip;
+    this.ctx = {
+      scene,
+      track,
+      racers: this.racers,
+      difficulty: opts.difficulty,
+      raceTime: skip ? 0 : -T.COUNTDOWN_LIGHTS * T.COUNTDOWN_STEP,
+      phase: skip ? 'racing' : 'countdown',
+      emit: (e) => this.onEvent(e),
+    };
+
+    // Concurrents : humains = ids 0..h-1, bots = ids h..n-1. Bots sur les slots 0..b-1, humains derrière.
+    const player = getCharacter(opts.playerCharacterId);
+    const humanChars: CharacterDef[] = [player];
+    for (const cid of opts.coPlayerCharacterIds ?? []) {
+      if (humanChars.length >= T.RACE_RACERS) break;
+      humanChars.push(getCharacter(cid));
+    }
+    const humans = humanChars.length;
+    for (let h = 0; h < humans; h++) this.humanIds.push(h);
+    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.bots ?? T.RACE_RACERS - humans));
+    const humanSet = new Set(humanChars.map((c) => c.id));
+    const forced = (opts.opponentIds ?? []).filter((id, i, a) => !humanSet.has(id) && a.indexOf(id) === i && CHARACTERS.some((c) => c.id === id)).map(getCharacter);
+    const forcedSet = new Set(forced.map((c) => c.id));
+    const opponents = [
+      ...forced,
+      ...pickOpponents(player.id, T.RACE_RACERS + humans).filter((c) => !humanSet.has(c.id) && !forcedSet.has(c.id)),
+    ].slice(0, botCount);
+    const total = botCount + humans;
+    const grid = track.gridSlots && track.gridSlots.length >= total ? track.gridSlots : computeFallbackGrid(track, total);
+    // Plusieurs humains : ils partent en dernier, dans un ordre tiré au sort (DESIGN §12.1). Solo : aucun tirage.
+    const humanSlot: number[] = [];
+    for (let h = 0; h < humans; h++) humanSlot.push(botCount + h);
+    if (humans > 1) {
+      for (let h = humans - 1; h > 0; h--) {
+        const j = Math.floor(this.rng() * (h + 1));
+        const t = humanSlot[h];
+        humanSlot[h] = humanSlot[j];
+        humanSlot[j] = t;
+      }
+    }
+    const baseSkill = opts.difficulty === '50cc' ? 0.35 : opts.difficulty === '100cc' ? 0.6 : (opts.difficulty as string) === 'elysee' ? 1 : 0.85;
+
+    const chars: CharacterDef[] = [...humanChars, ...opponents];
+    for (let id = 0; id < total; id++) {
+      const ch = chars[id];
+      const human = id < humans;
+      const slot = human ? grid[humanSlot[id]] : grid[id - humans];
+      const kart = new Kart(track, { stats: ch.stats, difficulty: opts.difficulty });
+      _pos.copy(slot.position);
+      _fwd.copy(slot.forward);
+      kart.reset(_pos, Math.atan2(_fwd.x, _fwd.z));
+      const racer: RacerState = {
+        id,
+        isPlayer: human,
+        character: ch,
+        kart,
+        input: { ...NEUTRAL },
+        lap: 1,
+        nextCheckpoint: 0,
+        progress: 0,
+        rank: human ? humanSlot[id] + 1 : id - humans + 1,
+        finished: false,
+        finishTime: 0,
+        item: null,
+        rouletteTime: 0,
+        signatureCharge: 0,
+        signatureActiveTime: 0,
+        shieldTime: 0,
+        coins: 0,
+      };
+      const lineOffset = ((id % 4) - 1.5) * 1.6;
+      const brain =
+        human
+          ? null
+          : makeBrain({
+              difficulty: opts.difficulty,
+              lineOffset,
+              seed: seed + id * 7919,
+              skill: Math.min(1, Math.max(0, baseSkill + (this.rng() - 0.5) * 0.2)),
+            });
+      const t = track.project(kart.position).t;
+      kart.trackT = t;
+      const crossed = t < 0.5;
+      this.racers.push(racer);
+      this.karts.push(kart);
+      this.internals.push({
+        kart,
+        brain,
+        prevT: t,
+        crossedStart: crossed,
+        lapStart: 0,
+        lastLap: 0,
+        bestLap: Infinity,
+        pressT: NaN,
+        prevThrottle: false,
+        lastMini: 0,
+        lastLanding: 0,
+        estimated: false,
+      });
+      if (crossed) racer.nextCheckpoint = this.firstGateAfter(t);
+      this.order.push(id);
+      this.forcedItem.push(0);
+      this.forcedSig.push(0);
+    }
+    for (let h = 0; h < humans; h++) this.autopilots.push(makeBrain({ difficulty: opts.difficulty, lineOffset: 0, seed: seed + 1 + h * 104729, skill: 0.8 }));
+    this.updateProgress();
+    this.updateRanks();
+    this.items = makeItems(this.ctx);
+    this.coins = new CoinSystem(track, this.karts);
+  }
+
+  get player(): RacerState {
+    return this.racers[0];
+  }
+  get playerKart(): Kart {
+    return this.karts[0];
+  }
+  get phase(): RaceContext['phase'] {
+    return this.ctx.phase;
+  }
+  get raceTime(): number {
+    return this.ctx.raceTime;
+  }
+  /** Le joueur est-il piloté par l'IA (démo ou après l'arrivée) ? */
+  get playerAutopilot(): boolean {
+    return this.demo || this.player.finished;
+  }
+  /** Le concurrent `id` est-il un humain (local ou distant) ? */
+  isHuman(id: number): boolean {
+    return id >= 0 && id < this.humanIds.length;
+  }
+  /** L'humain `id` est-il piloté par l'IA (démo, après son arrivée, ou forcé par `setAutopilot`) ? */
+  isAutopilot(id: number): boolean {
+    return this.isHuman(id) && (this.demo || this.racers[id].finished || this.forcedAutopilot[id] === true);
+  }
+  /**
+   * Confie (ou rend) un humain à l'IA : joueur en ligne déconnecté, tests e2e. Sans effet sur un bot.
+   */
+  setAutopilot(id: number, on: boolean): void {
+    if (this.isHuman(id)) this.forcedAutopilot[id] = on;
+  }
+  private readonly forcedAutopilot: boolean[] = [];
+  /** Le tableau final peut être affiché (joueur arrivé depuis RESULTS_DELAY, ou course terminée). */
+  get resultsVisible(): boolean {
+    return this.playerFinishTime >= 0 && (this.ctx.phase === 'finished' || this.ctx.raceTime - this.playerFinishTime >= T.RESULTS_DELAY);
+  }
+  lapStartOf(id: number): number {
+    return this.internals[id].lapStart;
+  }
+  bestLapOf(id: number): number {
+    return this.internals[id].bestLap;
+  }
+  lastLapOf(id: number): number {
+    return this.internals[id].lastLap;
+  }
+  isEstimated(id: number): boolean {
+    return this.internals[id].estimated;
+  }
+  /** Temps du tour courant du concurrent. */
+  currentLapTime(id: number): number {
+    return Math.max(0, this.ctx.raceTime - this.internals[id].lapStart);
+  }
+
+  /**
+   * v0.2.3 (tests / debug) — Force l'usage de l'objet ou de la signature d'un concurrent (bot compris) :
+   * l'input est relâché 1 pas puis appuyé quelques pas, par-dessus le cerveau du bot.
+   */
+  forceUse(id: number, what: 'item' | 'signature'): void {
+    if (id < 0 || id >= this.racers.length) return;
+    if (what === 'item') this.forcedItem[id] = FORCE_USE_STEPS + 1;
+    else this.forcedSig[id] = FORCE_USE_STEPS + 1;
+  }
+
+  /** Vide la file d'événements (HUD/caméra/audio). */
+  drainEvents(cb: (e: GameEvent) => void): void {
+    for (let i = 0; i < this.pendingEvents.length; i++) cb(this.pendingEvents[i]);
+    this.pendingEvents.length = 0;
+  }
+
+  private onEvent(e: GameEvent): void {
+    // A4 : un objet qui touche recharge la signature du lanceur.
+    if (e.type === 'hit' && e.targetId !== undefined && e.targetId !== e.racerId) {
+      const r = this.racers[e.racerId];
+      if (r) r.signatureCharge = Math.min(1, r.signatureCharge + T.SIGNATURE_BONUS_HIT);
+    }
+    if (this.pendingEvents.length < 64) this.pendingEvents.push(e);
+  }
+
+  private firstGateAfter(t: number): number {
+    for (let i = 1; i < this.gates.length; i++) if (this.gates[i] > t) return i;
+    return 0;
+  }
+
+  /**
+   * Un pas fixe de course. `playerInput` est l'input de l'humain 0 (clavier/manette/virtuel) ;
+   * `otherInputs[k]` celui de l'humain k+1 (écran partagé). Entrée absente → `racers[id].input` est laissé tel
+   * quel (un module réseau peut l'écrire directement).
+   */
+  step(dt: number, playerInput: KartInput, otherInputs?: readonly (KartInput | null | undefined)[]): void {
+    const ctx = this.ctx;
+    if (ctx.phase === 'countdown') {
+      ctx.raceTime += dt;
+      const shown = Math.ceil(-ctx.raceTime);
+      if (shown !== this.lastCountdownShown && shown >= 0) {
+        this.lastCountdownShown = shown;
+        this.onEvent({ type: 'countdown', racerId: 0, label: shown > 0 ? String(shown) : 'GO !' });
+      }
+      if (ctx.raceTime >= 0) this.startRace();
+    } else ctx.raceTime += dt;
+
+    const racing = ctx.phase !== 'countdown';
+
+    // Entrées des humains
+    for (let h = 0; h < this.humanIds.length; h++) {
+      if (this.isAutopilot(h)) continue;
+      const src = h === 0 ? playerInput : otherInputs?.[h - 1];
+      if (src) copyInput(this.racers[h].input, src);
+    }
+
+    // Rubber-banding & signature
+    if (racing) this.updateRubberBand();
+    if (ctx.phase === 'racing') this.chargeSignatures(dt);
+
+    // Bots (et autopilote du joueur)
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const brain = this.isHuman(i) ? (this.isAutopilot(i) ? this.autopilots[i] : null) : this.internals[i].brain;
+      if (brain) brain.update(dt, r, ctx);
+      // Usage forcé (tests e2e) : front montant au 1er pas (relâché au pas précédent), maintenu ensuite.
+      if (this.forcedItem[i] > 0) r.input.useItem = this.forcedItem[i]-- < FORCE_USE_STEPS;
+      if (this.forcedSig[i] > 0) r.input.useSignature = this.forcedSig[i]-- < FORCE_USE_STEPS;
+    }
+
+    // Départ turbo (A1) : instant du dernier appui sur l'accélérateur pendant le compte à rebours (joueur ET bots).
+    if (ctx.phase === 'countdown') {
+      for (let i = 0; i < this.racers.length; i++) {
+        const it = this.internals[i];
+        const down = this.racers[i].input.throttle > 0.05;
+        if (down && !it.prevThrottle) it.pressT = ctx.raceTime;
+        it.prevThrottle = down;
+      }
+    }
+
+    // Physique
+    for (let i = 0; i < this.karts.length; i++) this.karts[i].step(dt, racing ? this.racers[i].input : NEUTRAL);
+    resolveKartCollisions(this.karts);
+    resolveObstacleCollisions(this.karts, this.track.movingObstacles);
+    // Aspiration (A11) : après la physique et les collisions ; effet (vmax, mini-boost) au pas suivant.
+    if (racing) updateSlipstream(this.karts, dt, this.track.length);
+
+    this.items.update(dt, ctx);
+    if (racing) this.coins.update(dt, this.karts, ctx);
+
+    if (racing) {
+      this.updateCheckpoints();
+      this.updateProgress();
+      this.updateRanks();
+      this.checkRaceEnd();
+    }
+  }
+
+  private startRace(): void {
+    const ctx = this.ctx;
+    ctx.phase = 'racing';
+    for (let i = 0; i < this.racers.length; i++) {
+      const k = this.karts[i];
+      const it = this.internals[i];
+      const held = it.prevThrottle;
+      if (held && it.pressT >= T.START_BOOST_WINDOW_MIN && it.pressT <= T.START_BOOST_WINDOW_MAX) {
+        k.applyBoost(T.START_BOOST_DURATION, T.START_BOOST_MULT);
+        this.onEvent({ type: 'boost', racerId: i, label: this.isHuman(i) ? 'Départ turbo !' : undefined });
+      } else if (held && it.pressT < T.START_STALL_BEFORE) {
+        k.applyStall(T.START_STALL_TIME);
+        this.onEvent({ type: 'boost', racerId: i, label: this.isHuman(i) ? 'Calé…' : undefined });
+      }
+    }
+  }
+
+  private updateRubberBand(): void {
+    // v0.3 (agent-ai-gameplay) : bornes par difficulté, plafonnées à RUBBERBAND_CAP (DESIGN §6).
+    const rb = T.RUBBERBAND_BY_DIFFICULTY[this.difficulty] ?? { min: T.RUBBERBAND_MIN, max: T.RUBBERBAND_MAX };
+    const nh = this.humanIds.length;
+    for (let i = nh; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      // Écart à l'humain encore en course le mieux classé (solo : le joueur) — DESIGN §12.1.
+      let lead = -Infinity;
+      for (let h = 0; h < nh; h++) {
+        const hr = this.racers[h];
+        if (!hr.finished && hr.progress > lead) lead = hr.progress;
+      }
+      const gap = r.progress - lead;
+      if (lead === -Infinity || r.finished) {
+        r.kart.externalSpeedMult = 1;
+        continue;
+      }
+      const f = Math.min(1, Math.max(0, (gap + T.RUBBERBAND_RANGE) / (2 * T.RUBBERBAND_RANGE)));
+      r.kart.externalSpeedMult = Math.min(T.RUBBERBAND_CAP, rb.max + (rb.min - rb.max) * f);
+    }
+    for (let h = 0; h < nh; h++) this.racers[h].kart.externalSpeedMult = 1; // jamais sur un humain
+  }
+
+  private chargeSignatures(dt: number): void {
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const it = this.internals[i];
+      const k = it.kart;
+      if (r.signatureActiveTime <= 0 && r.signatureCharge < 1) {
+        r.signatureCharge = Math.min(1, r.signatureCharge + dt / Math.max(1, r.character.signature.cooldown));
+      }
+      if (k.miniTurboCount !== it.lastMini) {
+        it.lastMini = k.miniTurboCount;
+        if (k.lastMiniTurboLevel === 3) r.signatureCharge = Math.min(1, r.signatureCharge + T.SIGNATURE_BONUS_ULTRA);
+      }
+      if (k.landingBoostCount !== it.lastLanding) {
+        it.lastLanding = k.landingBoostCount;
+        r.signatureCharge = Math.min(1, r.signatureCharge + T.SIGNATURE_BONUS_TRICK * k.lastLandingTricks);
+      }
+    }
+  }
+
+  private updateCheckpoints(): void {
+    const gates = this.gates;
+    const n = gates.length;
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const it = this.internals[i];
+      const t = it.kart.trackT;
+      const d = wrapT(t - it.prevT);
+      const prev = it.prevT;
+      it.prevT = t;
+      if (r.finished || it.kart.respawnTime > 0) continue;
+      // Anti-triche : marche arrière ou saut de t trop grand (coupe à travers le décor) → aucune porte.
+      if (d <= 0 || d > T.CHECKPOINT_MAX_STEP_T) continue;
+      for (let guard = 0; guard < n; guard++) {
+        const g = gates[r.nextCheckpoint];
+        let rel = g - prev;
+        if (rel < 0) rel += 1;
+        if (rel > d) break;
+        this.passGate(r, it, r.nextCheckpoint);
+        if (r.finished) break;
+      }
+    }
+  }
+
+  private passGate(r: RacerState, it: RacerInternal, idx: number): void {
+    const n = this.gates.length;
+    r.nextCheckpoint = (idx + 1) % n;
+    if (idx !== 0) return;
+    if (!it.crossedStart) {
+      it.crossedStart = true;
+      return;
+    }
+    const now = this.ctx.raceTime;
+    const lapTime = now - it.lapStart;
+    it.lastLap = lapTime;
+    if (lapTime < it.bestLap) it.bestLap = lapTime;
+    it.lapStart = now;
+    r.lap++;
+    if (r.lap > this.laps) {
+      r.finished = true;
+      r.finishTime = now;
+      this.onEvent({ type: 'finish', racerId: r.id, label: r.isPlayer ? 'ARRIVÉE !' : undefined });
+      if (r.isPlayer && this.allHumansFinished()) this.playerFinishTime = now;
+    } else {
+      this.onEvent({ type: 'lap', racerId: r.id, label: r.lap === this.laps ? 'DERNIER TOUR !' : `TOUR ${r.lap}/${this.laps}` });
+    }
+  }
+
+  private updateProgress(): void {
+    const L = this.track.length;
+    const gates = this.gates;
+    const n = gates.length;
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const it = this.internals[i];
+      if (r.finished) {
+        r.progress = this.laps * L;
+        continue;
+      }
+      const t = it.kart.trackT;
+      if (!it.crossedStart) {
+        r.progress = (t > 0.5 ? t - 1 : t) * L;
+        continue;
+      }
+      const next = r.nextCheckpoint;
+      const last = next === 0 ? n - 1 : next - 1;
+      const lo = gates[last];
+      const hi = next === 0 ? 1 : gates[next];
+      let tt = t;
+      if (tt < lo - 0.5) tt += 1;
+      if (tt < lo) tt = lo;
+      else if (tt > hi) tt = hi;
+      r.progress = (r.lap - 1 + tt) * L;
+    }
+  }
+
+  private updateRanks(): void {
+    const o = this.order;
+    const rs = this.racers;
+    // Tri par insertion (8 éléments, aucune allocation).
+    for (let i = 1; i < o.length; i++) {
+      const v = o[i];
+      let j = i - 1;
+      while (j >= 0 && ahead(rs[v], rs[o[j]])) {
+        o[j + 1] = o[j];
+        j--;
+      }
+      o[j + 1] = v;
+    }
+    for (let i = 0; i < o.length; i++) rs[o[i]].rank = i + 1;
+  }
+
+  private checkRaceEnd(): void {
+    const ctx = this.ctx;
+    if (ctx.phase === 'finished') return;
+    let all = true;
+    for (let i = 0; i < this.racers.length; i++) if (!this.racers[i].finished) all = false;
+    const timeout = this.playerFinishTime >= 0 && ctx.raceTime - this.playerFinishTime >= T.RESULTS_MAX_WAIT;
+    if (all || timeout) this.finalize();
+  }
+
+  /** Termine la course : les bots non arrivés reçoivent un temps estimé. */
+  finalize(): void {
+    const ctx = this.ctx;
+    const L = this.track.length;
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      if (r.finished) continue;
+      const avg = Math.max(T.RESULTS_ESTIMATE_MIN_SPEED, r.progress / Math.max(1, ctx.raceTime));
+      r.finishTime = ctx.raceTime + Math.max(0, this.laps * L - r.progress) / avg;
+      r.finished = true;
+      r.lap = this.laps + 1;
+      this.internals[i].estimated = true;
+      if (r.isPlayer && this.playerFinishTime < 0 && this.allHumansFinished()) this.playerFinishTime = ctx.raceTime;
+    }
+    this.updateRanks();
+    ctx.phase = 'finished';
+  }
+
+  private allHumansFinished(): boolean {
+    for (let h = 0; h < this.humanIds.length; h++) if (!this.racers[h].finished) return false;
+    return true;
+  }
+
+  /** Classement (copie) du 1er au dernier. */
+  standings(): RacerState[] {
+    return this.order.map((i) => this.racers[i]);
+  }
+
+  dispose(): void {
+    this.items.dispose();
+  }
+}
+
+/** Durée (pas fixes) d'un appui forcé par `forceUse`. */
+const FORCE_USE_STEPS = 6;
+
+function ahead(a: RacerState, b: RacerState): boolean {
+  if (a.finished !== b.finished) return a.finished;
+  if (a.finished) return a.finishTime < b.finishTime;
+  return a.progress > b.progress;
+}
+
+function copyInput(dst: KartInput, src: KartInput): void {
+  dst.steer = src.steer;
+  dst.throttle = src.throttle;
+  dst.brake = src.brake;
+  dst.drift = src.drift;
+  dst.trick = src.trick;
+  dst.useItem = src.useItem;
+  dst.useSignature = src.useSignature ?? false;
+  dst.trickDir = src.trickDir;
+}

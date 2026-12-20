@@ -1,0 +1,266 @@
+/**
+ * Élysée Kart — constantes de l'IA des bots (Milestone 2). Cf. DESIGN.md §6 et docs/RESEARCH.md §1.7.
+ * Les bots n'ont aucun avantage physique : ils écrivent seulement `racer.input`.
+ * (Le rubber-banding est appliqué par core/RaceManager via `kart.externalSpeedMult`, DESIGN §6.)
+ */
+import type { Difficulty } from '../core/types';
+
+// ───────────────────────────── Suivi de trajectoire ─────────────────────────────
+/** Lookahead du point visé : base (m) + temps (s) × vitesse. */
+export const AI_LOOKAHEAD_BASE = 8;
+export const AI_LOOKAHEAD_TIME = 0.6;
+/** Dans les virages, le lookahead est réduit pour que la corde ne coupe pas de plus de AI_MAX_CUT (m)… */
+export const AI_MAX_CUT = 1.2;
+/** …sans descendre sous ce minimum (m). */
+export const AI_LOOKAHEAD_MIN = 7;
+/** Rappel vers la route quand |lateral| dépasse roadHalfWidth − 0.5 (braquage par mètre). */
+export const AI_EDGE_GAIN = 0.5;
+/** Marge (m) entre la ligne visée et le bord de la route : |offset| ≤ roadHalfWidth − marge. */
+export const AI_LINE_MARGIN = 2;
+/** Gain dérivé du contrôleur PD de direction (s). */
+export const AI_STEER_KD = 0.08;
+/** Réactivité du braquage (1/s) : min (skill 0) → max (skill 1). */
+export const AI_STEER_RATE_MIN = 7;
+export const AI_STEER_RATE_MAX = 30;
+/** Erreur de trajectoire (m, amplitude du bruit lissé) à skill 0 ; nulle à skill 1. */
+export const AI_LINE_ERROR_MAX = 2.2;
+/** Période de renouvellement du bruit de trajectoire (s). */
+export const AI_NOISE_PERIOD_MIN = 1.2;
+export const AI_NOISE_PERIOD_MAX = 3.0;
+
+// ───────────────────────────── Vitesse / freinage ─────────────────────────────
+/** Lacet max disponible hors drift (rad/s) utilisé pour la vitesse admissible (≈ TURN_RATE_HIGH avec marge). */
+export const AI_SAFE_TURN_RATE = 1.6;
+/** Fenêtre d'anticipation de la courbure pour le gaz : base (m) + temps (s) × v. */
+export const AI_BRAKE_LOOK_BASE = 15;
+export const AI_BRAKE_LOOK_TIME = 1.2;
+/** Au-delà de vAdmissible + cette marge : on lâche le gaz ; + BRAKE_MARGIN : freinage léger. */
+export const AI_COAST_MARGIN = 1;
+export const AI_BRAKE_MARGIN = 4;
+export const AI_BRAKE_AMOUNT = 0.35;
+
+// ───────────────────────────── Drift ─────────────────────────────
+/** Fenêtre (m) sur laquelle on mesure le virage à venir pour décider un drift. */
+export const AI_DRIFT_LOOK = 28;
+/** Décalage (s × v) du début de la fenêtre de décision. */
+export const AI_DRIFT_LEAD_TIME = 0.25;
+/** Cap cumulé (rad) sur la fenêtre au-delà duquel on drifte (≈ rayon < 50 m). */
+export const AI_DRIFT_MIN_HEADING = 0.55;
+/** Vitesse minimale (fraction de MAX_SPEED) pour tenter un drift. */
+export const AI_DRIFT_MIN_SPEED_FRAC = 0.55;
+/** Lacet requis (rad/s) pour qu'un drift soit utile : entre min et max des lacets de drift. */
+export const AI_DRIFT_MIN_RATE = 0.95;
+/** On relâche quand le virage restant (cap sur 15 m) passe sous ce seuil (rad). */
+export const AI_DRIFT_EXIT_HEADING = 0.22;
+export const AI_DRIFT_EXIT_LOOK = 15;
+/** Chaque moitié de la fenêtre doit tourner d'au moins ce cap (rad), du même côté (exclut les S). */
+export const AI_DRIFT_HALF_HEADING = 0.15;
+/** Pas de drift si l'on est déjà à plus de ce décalage (m) du côté intérieur. */
+export const AI_DRIFT_MAX_INSIDE = 2.5;
+/** Durée minimale (s) avant qu'une sortie de virage puisse relâcher le drift. */
+export const AI_DRIFT_MIN_TIME = 0.6;
+/** Délai avant un nouveau drift (s). */
+export const AI_DRIFT_COOLDOWN = 0.4;
+/** Abandon si le drift n'a pas démarré après le hop (s). */
+export const AI_DRIFT_START_TIMEOUT = 0.45;
+/** Drift max (s). */
+export const AI_DRIFT_MAX_TIME = 4.5;
+
+// ───────────────────────────── Figures ─────────────────────────────
+/** Distance max (m) à un tremplin pour considérer qu'un saut en vient. */
+export const AI_RAMP_RADIUS = 30;
+/** Délai après décollage avant la 1re figure (s). */
+export const AI_TRICK_DELAY = 0.04;
+/** Marge (s) exigée sur le temps de vol estimé pour enchaîner une 2e figure. */
+export const AI_TRICK_MARGIN = 0.12;
+
+// ───────────────────────────── Évitement ─────────────────────────────
+/** Distance devant (m) et demi-largeur (m) du couloir surveillé. */
+export const AI_AVOID_AHEAD_KART = 14;
+export const AI_AVOID_AHEAD_TRAP = 22;
+export const AI_AVOID_HALF_WIDTH = 2.3;
+/** Décalage d'évitement (m) et vitesse de convergence (1/s). */
+export const AI_AVOID_OFFSET = 3.2;
+export const AI_AVOID_RATE = 4;
+
+// ───────────────────────────── Coincé ─────────────────────────────
+export const AI_STUCK_SPEED = 2;
+export const AI_STUCK_TIME = 1.5;
+export const AI_REVERSE_TIME = 0.8;
+/** 150cc / Élysée : bloqué reconnu plus vite (s). */
+export const AI_STUCK_TIME_EXPERT = 0.8;
+
+// ───────────────────────────── Objets & signature ─────────────────────────────
+/** Délai aléatoire (s) entre la fin de la roulette et l'envisagement de l'objet. */
+export const AI_ITEM_DELAY_MIN = 0.4;
+export const AI_ITEM_DELAY_MAX = 1.6;
+/** Cône (cosinus du demi-angle) et portée (m) pour tirer un Sondage Express. */
+export const AI_FIRE_CONE_COS = 0.975;
+export const AI_FIRE_RANGE = 55;
+/** Un kart à moins de cette distance derrière (m) déclenche le Tract posé. */
+export const AI_TRACT_FOLLOW_DIST = 18;
+/** Le Tract est lancé devant si une cible est entre ces distances (m), dans le cône. */
+export const AI_TRACT_THROW_MIN = 9;
+export const AI_TRACT_THROW_MAX = 20;
+/** Bouclier : gardé jusqu'à une menace à moins de ce rayon (m) ou ce délai (s). */
+export const AI_SHIELD_THREAT_DIST = 25;
+export const AI_SHIELD_MAX_HOLD = 5;
+/** Coalition : ligne droite = cap cumulé < seuil (rad) sur la distance (m). */
+export const AI_STRAIGHT_LOOK = 45;
+export const AI_STRAIGHT_HEADING = 0.25;
+/** Délai max (s) avant d'utiliser un objet quoi qu'il arrive. */
+export const AI_ITEM_MAX_HOLD = 9;
+/** Signature : délai aléatoire (s) après recharge (DESIGN §4.2). */
+export const AI_SIGNATURE_DELAY_MAX = 4;
+/** Ippon (Riner) : déclenche si un rival est à ≤ 5 m dans le cône de saisie (demi-angle 100°). */
+export const AI_IPPON_RANGE = 5;
+export const AI_IPPON_CONE_COS = Math.cos((100 * Math.PI) / 180);
+/** Ippon : sans cible après ce délai (s) de jauge pleine, l'utiliser comme boost « Hajime ! » en ligne droite. */
+export const AI_IPPON_FALLBACK_DELAY = 4;
+/** Douane ! (Le Pen) : posée quand un rival la suit à moins de cette distance (m), derrière elle. */
+export const AI_DOUANE_FOLLOW_DIST = 20;
+/** Demi-largeur (m) du couloir arrière surveillé pour la Douane (la barrière couvre la moitié de la route). */
+export const AI_DOUANE_FOLLOW_HALF_WIDTH = 8;
+/** Signatures « tactiques » (Douane, En même temps) : utilisées quoi qu'il arrive après ce délai jauge pleine (s). */
+export const AI_SIG_TACTICAL_MAX_HOLD = 10;
+
+// ───────────────────────────── Départ (A1) ─────────────────────────────
+/** Fenêtre de départ turbo : accélérer entre −0.55 et −0.25 s avant le vert. */
+export const AI_START_WINDOW_EARLY = -0.5;
+export const AI_START_WINDOW_LATE = -0.3;
+/** Réaction au vert (s) si le bot rate la fenêtre. */
+export const AI_START_REACTION_MAX = 0.35;
+
+/** Tricks max par saut selon la difficulté (DESIGN §6), bornés par le temps de vol réel. */
+export const AI_TRICKS_BY_DIFFICULTY: Readonly<Record<Difficulty, number>> = { '50cc': 1, '100cc': 2, '150cc': 3, elysee: 3 };
+/** 50cc : une figure une fois sur deux seulement. */
+export const AI_TRICK_CHANCE_50CC = 0.5;
+
+// ───────────────────────────── Ligne de course précalculée (racingLine.ts) ─────────────────────────────
+/** Pas (m) du balayage latéral des surfaces (pads, tremplins, gués). */
+export const AI_RL_SCAN_STEP = 0.5;
+/** Marge (m) entre la ligne de course et le bord de la surface rapide. */
+export const AI_RL_MARGIN = 1.2;
+/** Largeur (m) minimale d'un intervalle « rapide » pour restreindre les bornes. */
+export const AI_RL_MIN_WIDTH = 3;
+/** Échelles (en échantillons) de la relaxation multi-échelle, et itérations par échelle. */
+export const AI_RL_STRIDES: readonly number[] = [24, 12, 6, 3, 2, 1];
+export const AI_RL_ITERATIONS = 60;
+/** Facteur de relaxation (0..1). */
+export const AI_RL_RELAX = 0.6;
+
+// ───────────────────────────── Niveaux de difficulté (DESIGN §6) ─────────────────────────────
+/**
+ * Profil de pilotage d'un niveau. Le bench `tests/unit/ai-bench.test.ts` vérifie l'écart au tour avec la
+ * « ligne de référence experte » : 50cc ≈ +12 %, 100cc ≈ +6 %, 150cc ≈ +2 %, Élysée ≈ 0 % (±2 %).
+ */
+export interface AiLevel {
+  /** Skill imposé (null : celui fourni par le RaceManager). */
+  skill: number | null;
+  /** Rythme : vitesse visée hors boost = pace × vmax courante (lever de pied au-delà). */
+  pace: number;
+  /** Poids de la ligne de course optimale (0 : ligne perso du bot, 1 : ligne optimale). */
+  lineFollow: number;
+  /** Multiplicateur du bruit de trajectoire (× AI_LINE_ERROR_MAX × (1 − skill)). */
+  lineError: number;
+  /** Niveau de mini-turbo visé : min (skill 0) et max (skill 1). 0 = pas de drift. */
+  driftLevelMin: number;
+  driftLevelMax: number;
+  /** Cap cumulé (rad) minimal d'un virage pour y lancer un drift. */
+  driftMinHeading: number;
+  /** Marge (× lacet max) du calcul de vitesse admissible en virage. */
+  turnSafety: number;
+  /** Va chercher pads de boost et tremplins atteignables. */
+  seekPads: boolean;
+  /** Probabilité, par passage, d'emprunter un raccourci signalé. */
+  shortcutChance: number;
+  /** Usage tactique des objets et des signatures (sinon : délais aléatoires simples). */
+  tactical: boolean;
+  /** Probabilité de tenter la fenêtre du départ turbo : base + skill × pente (bornée à 1). */
+  startTurboBase: number;
+  startTurboSkill: number;
+}
+
+export const AI_LEVELS: Readonly<Record<Difficulty, AiLevel>> = {
+  '50cc': {
+    skill: null, pace: 0.97, lineFollow: 0.5, lineError: 1.2, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
+    turnSafety: 0.85, seekPads: false, shortcutChance: 0, tactical: false, startTurboBase: 0.15, startTurboSkill: 0.4,
+  },
+  '100cc': {
+    skill: null, pace: 0.975, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
+    turnSafety: 0.9, seekPads: false, shortcutChance: 0.1, tactical: false, startTurboBase: 0.25, startTurboSkill: 0.6,
+  },
+  '150cc': {
+    skill: null, pace: 0.97, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
+    turnSafety: 0.94, seekPads: true, shortcutChance: 0.35, tactical: true, startTurboBase: 0.5, startTurboSkill: 0.5,
+  },
+  elysee: {
+    skill: 1, pace: 1, lineFollow: 1, lineError: 0, driftLevelMin: 3, driftLevelMax: 3, driftMinHeading: 0.35,
+    turnSafety: 0.96, seekPads: true, shortcutChance: 1, tactical: true, startTurboBase: 1, startTurboSkill: 0,
+  },
+};
+
+// ───────────────────────────── Pilotage v0.3 (ligne de course, drift, pads, raccourcis) ─────────────────────────────
+/** Lookahead sur la ligne de course : base (m) + temps (s) × v, borné. */
+export const AI_LINE_LOOK_BASE = 5;
+export const AI_LINE_LOOK_TIME = 0.3;
+export const AI_LINE_LOOK_MIN = 6;
+export const AI_LINE_LOOK_MAX = 16;
+/** Décélération (m/s²) supposée pour anticiper le freinage avant un virage. */
+export const AI_BRAKE_DECEL = 18;
+/** Drift : avance (s × v) de la décision ; lacet requis au-dessus du minimum de drift (rad/s). */
+export const AI_DRIFT_DECISION_LEAD = 0.15;
+export const AI_DRIFT_ENTRY_MARGIN = 0.15;
+/** Drift : horizon (s × v) de mesure du virage, et seuil de fin (fraction du lacet de drift minimal). */
+export const AI_DRIFT_SCAN_TIME = 3;
+export const AI_DRIFT_SCAN_END = 0.8;
+/** Drift refusé si le virage exige plus que cette fraction du lacet de drift maximal (on le prend en grip). */
+export const AI_DRIFT_MAX_RATE_USE = 0.95;
+/** Drift : sortie quand le lacet requis passe sous (min − marge) pendant ce délai (s) ; abandon sans charge. */
+export const AI_DRIFT_OVER_MARGIN = 0.1;
+export const AI_DRIFT_OVER_TIME = 0.15;
+export const AI_DRIFT_ABORT_TIME = 0.5;
+/** Drift relâché quand on arrive à cette distance (m) du bord extérieur de la route (inertie comprise). */
+export const AI_DRIFT_EDGE_MARGIN = 1.2;
+/** Drift : à moins de cette distance (m) du bord intérieur, braquage extérieur maximal. */
+export const AI_DRIFT_INSIDE_OPEN = 0.8;
+/** Pads / tremplins : horizon (m + s × v) ; écart latéral atteignable = base + pente × distance. */
+export const AI_SEEK_BASE = 10;
+export const AI_SEEK_TIME = 1.6;
+export const AI_SEEK_REACH_BASE = 1.5;
+export const AI_SEEK_REACH_SLOPE = 0.3;
+/** Vitesse de convergence (1/s) du décalage vers un pad / tremplin. */
+export const AI_SEEK_RATE = 3;
+/** Raccourci : début d'approche (m avant l'entrée), bascule sur le tracé (m + s × v), lookahead sur le tracé. */
+export const AI_SHORTCUT_APPROACH = 70;
+export const AI_SHORTCUT_SWITCH_BASE = 8;
+export const AI_SHORTCUT_SWITCH_TIME = 0.6;
+export const AI_SHORTCUT_LOOK_BASE = 4;
+export const AI_SHORTCUT_LOOK_TIME = 0.25;
+/** Raccourci : longueur (m) de ligne ajoutée avant l'entrée et après la sortie pour estimer le gain. */
+export const AI_SHORTCUT_EVAL_PAD = 40;
+/** Raccourci : la ligne principale est créditée de ce facteur de temps (mini-turbos, pads impossibles hors piste). */
+export const AI_SHORTCUT_MAIN_BONUS = 0.95;
+/** Raccourci : gain estimé minimal (s) pour l'emprunter. */
+export const AI_SHORTCUT_MIN_GAIN = 0.15;
+/** Raccourci : abandon si le kart s'écarte de plus de cette distance (m) du tracé. */
+export const AI_SHORTCUT_ABORT_DIST = 7;
+/** Figures : marge (s) sur le temps de vol restant pour lancer une figure. */
+export const AI_TRICK_AIR_MARGIN = 0.03;
+/** Obstacles mobiles (scooters, voitures) : distance surveillée devant (m) et marge latérale (m). */
+export const AI_AVOID_AHEAD_OBSTACLE = 12;
+/** …+ ce temps (s) × v ; prédiction de leur position plafonnée à ce délai (s). */
+export const AI_AVOID_OBSTACLE_TIME = 1.2;
+export const AI_AVOID_OBSTACLE_MAX_PREDICT = 1.5;
+export const AI_AVOID_OBSTACLE_MARGIN = 1.6;
+/** Anti-blocage contre un mur : face au mur (cos) à moins de cette vitesse (m/s) pendant ce délai (s). */
+export const AI_WALL_STUCK_SPEED = 6;
+export const AI_WALL_STUCK_TIME = 0.6;
+export const AI_WALL_FACING_COS = 0.5;
+/** Objets tactiques : Sondage-Téléguidé tiré depuis la 3e place ou plus après ce délai (s). */
+export const AI_GUIDE_HOLD_BACK = 6;
+/** Signature « Coup de sifflet » (Retailleau) : rival devant dans [1, 40] m (portée de l'objet). */
+export const AI_SIFFLET_MIN = 3;
+export const AI_SIFFLET_MAX = 38;
+/** Signatures défensives (hologramme, étoiles) : rival à moins de cette distance (m). */
+export const AI_SIG_DEFENSE_DIST = 30;

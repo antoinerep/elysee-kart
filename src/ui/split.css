@@ -1,0 +1,69 @@
+/* ═════════════ Écran partagé 2 joueurs (HUD par moitié) ═════════════ */
+.hud-race.split { overflow: hidden; }
+.hud-race.split-h[data-player='1'] { border-bottom: 3px solid #10132a; }
+.hud-race.split-v[data-player='1'] { border-right: 3px solid #10132a; }
+.hud-race.split::after {
+  content: 'J' attr(data-player);
+  position: absolute;
+  right: 14px;
+  top: 24px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-size: 22px;
+  color: #10132a;
+  background: #ffd23f;
+  text-shadow: none;
+  font-style: normal;
+}
+.hud-race.split[data-player='2']::after { background: #3fd1ff; }
+.hud-race.split .hud-ranking,
+.hud-race.split .hud-help-hint { display: none; }
+.hud-race.split .hud-timer { top: 8px; left: 14px; }
+.hud-race.split .hud-laptime { font-size: 26px; }
+.hud-race.split .hud-lapnum { font-size: 15px; }
+.hud-race.split .hud-best { font-size: 12px; }
+.hud-race.split .hud-pos { bottom: 12px; left: 14px; }
+.hud-race.split .hud-pos-num { font-size: 50px; }
+.hud-race.split .hud-pos-total { font-size: 18px; }
+.hud-race.split .hud-speed { bottom: 10px; right: 16px; }
+.hud-race.split .hud-speed-num { font-size: 54px; }
+.hud-race.split .hud-speed-unit { font-size: 15px; }
+.hud-race.split .hud-boost { font-size: 15px; }
+.hud-race.split .hud-drift { bottom: 14px; width: 220px; height: 16px; }
+.hud-race.split .hud-drift-label { font-size: 13px; }
+.hud-race.split .hud-items { top: 6px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+.hud-race.split .hud-lights { top: 26%; transform: translateX(-50%) scale(0.7); transform-origin: top center; }
+.hud-race.split .hud-popup { font-size: 38px; top: 30%; }
+.hud-race.split .hud-trick-live { font-size: 24px; top: 46%; }
+.hud-race.split .pw-banners { top: 118px; transform: translateX(-50%) scale(0.8); transform-origin: top center; }
+.hud-race.split .pw-card { top: 14%; transform: scale(0.8); transform-origin: top right; }
+.hud-race.split .pw-journal { bottom: 84px; font-size: 12px; }
+/* J1 (moitié haute) : la vitesse laisse la place à la minimap posée sur la jointure, à droite. */
+.hud.split-h .hud-race.split[data-player='1'] .hud-speed { right: 170px; }
+.hud.split-h .hud-minimap { left: auto; right: 10px; bottom: auto; top: 50%; transform: translateY(-50%) scale(0.75); transform-origin: right center; }
+.hud.split-v .hud-minimap { left: 50%; bottom: 10px; transform: translateX(-50%) scale(0.75); transform-origin: bottom center; }
+.hud.split-h.minimap-on .hud-pos,
+.hud.split-v.minimap-on .hud-pos { bottom: 12px; }
+.hud.split-h .pw-subtitle,
+.hud.split-v .pw-subtitle { bottom: auto; top: 50%; transform: translate(-50%, -50%); font-size: 16px; }
+
+/* Aide (H) et classements à 2 */
+.hud-help-split { max-width: 640px; }
+.split-help { display: flex; gap: 24px; text-align: left; }
+.split-help b { display: block; font-size: 17px; margin-bottom: 4px; }
+.split-help b.p1, .ptag.p1, .menu-player.p1 { color: #ffd23f; }
+.split-help b.p2, .ptag.p2, .menu-player.p2 { color: #3fd1ff; }
+.split-keys td { padding: 2px 8px 2px 0; font-size: 13px; }
+.ptag { font-size: 0.75em; font-style: normal; font-weight: 900; margin-left: 4px; }
+.results-table tr.me-p2 { background: rgba(63, 209, 255, 0.28); }
+
+/* Menus : choix 1 / 2 joueurs, pilote J1 puis J2 */
+.char-card.taken { opacity: 0.45; position: relative; }
+.char-card .pick-badge { position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-style: normal; font-weight: 900; color: #10132a; background: #ffd23f; text-shadow: none; }
+.menu-player { font-size: 0.8em; }
+.char-keys { margin: 4px auto 0; font-size: 13px; font-weight: 600; font-style: normal; text-shadow: none; }
+.char-keys.hidden { display: none; }
+
+/* Titre : [1 joueur] [2 joueurs] / [Pouvoirs] */
+.title-buttons { flex-wrap: wrap; }
+.title-break { flex-basis: 100%; height: 0; }

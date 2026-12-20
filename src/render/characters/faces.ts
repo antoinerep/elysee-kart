@@ -1,0 +1,771 @@
+/**
+ * Visages caricaturaux procéduraux des 16 pilotes (style cartoon « bobblehead » affectueux).
+ *
+ * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
+ *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
+ *   humiliante, rien sur l'origine, la religion ou la santé (DESIGN §1). Trait inconnu ⇒ valeur neutre.
+ * - `paintFace` : peint un visage (une expression) sur un contexte 2D — aucune image externe.
+ * - `faceAtlas(id)` : atlas 3 expressions côte à côte (neutre | rire | aïe), peint UNE fois par pilote
+ *   et mis en cache ; repli `DataTexture` couleur peau quand il n'y a pas de canvas (Node/tests).
+ * - `FaceRig` : matériau par instance dont la texture partage la source de l'atlas ; changer d'expression
+ *   = décaler l'UV (`offset.x`), aucun repaint ni ré-upload.
+ *
+ * Code de construction (hors boucle chaude) sauf `FaceRig.setExpression` (sans allocation).
+ */
+import * as THREE from 'three';
+import { characterGradient } from './builder';
+
+export type FaceExpression = 'neutral' | 'laugh' | 'ouch';
+export const FACE_EXPRESSIONS: readonly FaceExpression[] = ['neutral', 'laugh', 'ouch'];
+/** Taille (px) d'une case d'expression ; l'atlas fait 3 cases de large. */
+export const FACE_FRAME = 256;
+/** Demi-largeur du visage dans la case (fraction de case par unité de sphère). */
+export const FACE_UV_SCALE = 0.46;
+
+export type EyeShape = 'round' | 'almond' | 'hooded' | 'smiling';
+export type MouthKind = 'smirk' | 'smile' | 'grin' | 'subtle' | 'firm' | 'orator';
+
+export interface HeadShape {
+  /** Échelles du crâne (largeur, hauteur, profondeur), 1 = sphère. */
+  w: number;
+  h: number;
+  d: number;
+  /** Largeur de la mâchoire au menton (1 = ronde, < 1 = effilée). */
+  jaw: number;
+  /** Allongement du bas du visage. */
+  chin: number;
+  /** Relief des pommettes (0..0.15). */
+  cheek: number;
+  /** Largeur du haut du crâne. */
+  crown: number;
+}
+
+export interface FaceSpec {
+  skin: number;
+  shape: HeadShape;
+  eyeColor: number;
+  eyeSize: number;
+  /** Demi-écart des yeux (unités de sphère, ≈ 0.34). */
+  eyeGap: number;
+  eyeShape: EyeShape;
+  browColor: number;
+  /** Épaisseur des sourcils (unités de sphère). */
+  browThick: number;
+  /** Remontée de l'extrémité extérieure (unités de sphère). */
+  browTilt: number;
+  /** 0..1 : sourcils froncés (bout intérieur abaissé). */
+  browFrown: number;
+  mouth: MouthKind;
+  mouthW: number;
+  lip: number;
+  /** Nez : largeur / longueur / saillie (1 = standard). */
+  nose: { w: number; l: number; p: number };
+  ears: number;
+  /** Rides d'expression (0..1, purement graphiques). */
+  lines: { smile?: number; forehead?: number; crow?: number; bags?: number };
+  blush: number;
+  /** Barbe : 'stubble' = ombre de barbe ; 'saltPepper' = barbe courte bicolore (centre foncé, côtés gris). */
+  beard?: { kind: 'stubble' | 'saltPepper'; color: number; color2?: number };
+}
+
+const S = (w: number, h: number, d: number, jaw: number, chin: number, cheek: number, crown: number): HeadShape => ({
+  w,
+  h,
+  d,
+  jaw,
+  chin,
+  cheek,
+  crown,
+});
+const NOSE = { w: 1, l: 1, p: 1 };
+const LIP = 0xb8625c;
+
+export const FACE_SPECS: Record<string, FaceSpec> = {
+  // Carré blond, grand sourire, yeux clairs.
+  lepen: {
+    skin: 0xf3cdb0, shape: S(1.04, 1.0, 0.98, 0.9, 1.0, 0.07, 0.96),
+    eyeColor: 0x5f8fb8, eyeSize: 1.0, eyeGap: 0.34, eyeShape: 'almond',
+    browColor: 0xb08a48, browThick: 0.035, browTilt: 0.05, browFrown: 0,
+    mouth: 'grin', mouthW: 1.1, lip: 0xc8636a, nose: NOSE, ears: 0.9,
+    lines: { smile: 0.5, crow: 0.3 }, blush: 0.18,
+  },
+  // Jeune, mâchoire nette, raie impeccable, sourcils dessinés.
+  bardella: {
+    skin: 0xf0c9a8, shape: S(0.95, 1.02, 0.98, 0.8, 1.03, 0.05, 0.95),
+    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x2a211c, browThick: 0.042, browTilt: 0.09, browFrown: 0,
+    mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 0.9, l: 1, p: 1 }, ears: 1,
+    lines: {}, blush: 0.1,
+  },
+  // Visage long, sourcils marqués, barbe courte poivre et sel bicolore (centre foncé, côtés gris).
+  philippe: {
+    skin: 0xefc6a4, shape: S(0.9, 1.1, 0.98, 0.86, 1.06, 0.04, 0.94),
+    eyeColor: 0x4e3624, eyeSize: 0.95, eyeGap: 0.32, eyeShape: 'hooded',
+    browColor: 0x2b2522, browThick: 0.055, browTilt: 0.0, browFrown: 0.25,
+    mouth: 'subtle', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.15, p: 1.05 }, ears: 1,
+    lines: { smile: 0.3, crow: 0.25 }, blush: 0.08,
+    beard: { kind: 'saltPepper', color: 0x34302d, color2: 0xb9b4ae },
+  },
+  // Jeune, grands yeux bruns, sourire.
+  attal: {
+    skin: 0xf2caa8, shape: S(0.95, 1.0, 0.98, 0.84, 1.0, 0.05, 0.96),
+    eyeColor: 0x4a2e1c, eyeSize: 1.08, eyeGap: 0.34, eyeShape: 'round',
+    browColor: 0x2b2119, browThick: 0.04, browTilt: 0.06, browFrown: 0,
+    mouth: 'smile', mouthW: 0.95, lip: LIP, nose: NOSE, ears: 1,
+    lines: {}, blush: 0.12,
+  },
+  // Cheveux gris, lunettes rectangulaires (géométrie), bouche ferme.
+  retailleau: {
+    skin: 0xf0c7a6, shape: S(0.98, 1.05, 0.98, 0.9, 1.02, 0.04, 0.95),
+    eyeColor: 0x5a4532, eyeSize: 0.92, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x8f8f8f, browThick: 0.032, browTilt: 0.0, browFrown: 0.3,
+    mouth: 'firm', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.1, p: 1 }, ears: 1,
+    lines: { forehead: 0.3, smile: 0.4, crow: 0.3 }, blush: 0.06,
+  },
+  // Teint hâlé de la Croisette, lunettes de soleil (géométrie), sourire large.
+  lisnard: {
+    skin: 0xe3b089, shape: S(0.95, 1.02, 0.98, 0.86, 1.0, 0.06, 0.95),
+    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x6e6e6e, browThick: 0.035, browTilt: 0.05, browFrown: 0,
+    mouth: 'grin', mouthW: 1.0, lip: LIP, nose: NOSE, ears: 1,
+    lines: { smile: 0.4 }, blush: 0.1,
+  },
+  // Cheveux blancs plaqués en arrière, sourcils froncés épais, verbe haut.
+  melenchon: {
+    skin: 0xf0c4a2, shape: S(1.08, 1.02, 1.0, 0.95, 0.96, 0.09, 0.98),
+    eyeColor: 0x5a4a3a, eyeSize: 0.9, eyeGap: 0.34, eyeShape: 'hooded',
+    browColor: 0x6e6a66, browThick: 0.06, browTilt: -0.04, browFrown: 0.95,
+    mouth: 'orator', mouthW: 1.0, lip: LIP, nose: { w: 1.1, l: 1, p: 1.05 }, ears: 1.05,
+    lines: { smile: 0.7, forehead: 0.5, bags: 0.3 }, blush: 0.15,
+  },
+  // Visage allongé, rasé de près, yeux bleu-gris, sourcils bruns (cheveux bruns ondulés : drivers.ts).
+  glucksmann: {
+    skin: 0xf1c9a9, shape: S(0.92, 1.08, 0.98, 0.84, 1.04, 0.05, 0.95),
+    eyeColor: 0x6a8aa6, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x3a2618, browThick: 0.04, browTilt: 0.08, browFrown: 0,
+    mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 0.95, l: 1.1, p: 1 }, ears: 1,
+    lines: { smile: 0.25 }, blush: 0.08,
+  },
+  // Visage rond et jovial, grand sourire, joues roses.
+  roussel: {
+    skin: 0xf0c4a0, shape: S(1.08, 0.98, 1.0, 0.96, 0.96, 0.1, 0.97),
+    eyeColor: 0x3e2a1c, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'smiling',
+    browColor: 0x2e2a28, browThick: 0.045, browTilt: 0.04, browFrown: 0,
+    mouth: 'grin', mouthW: 1.15, lip: LIP, nose: { w: 1.1, l: 1, p: 1 }, ears: 1,
+    lines: { smile: 0.5, crow: 0.5 }, blush: 0.26,
+  },
+  // Visage étroit, grands yeux sombres aux paupières lourdes, front dégarni (coiffure en fer à cheval ;
+  // lunettes rectangulaires fines : drivers.ts).
+  zemmour: {
+    skin: 0xeec4a2, shape: S(0.84, 1.08, 0.97, 0.8, 1.05, 0.04, 0.92),
+    eyeColor: 0x3a2618, eyeSize: 1.12, eyeGap: 0.32, eyeShape: 'hooded',
+    browColor: 0x2a2624, browThick: 0.036, browTilt: -0.02, browFrown: 0.2,
+    mouth: 'firm', mouthW: 0.8, lip: LIP, nose: { w: 0.95, l: 1.1, p: 1.05 }, ears: 1,
+    lines: { smile: 0.4, forehead: 0.3, bags: 0.5 }, blush: 0.05,
+  },
+  // Chevelure argentée abondante, visage long, sourire de tribun.
+  villepin: {
+    skin: 0xebbd98, shape: S(0.97, 1.1, 0.98, 0.9, 1.04, 0.06, 0.96),
+    eyeColor: 0x5b4636, eyeSize: 0.95, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x8b8780, browThick: 0.045, browTilt: 0.1, browFrown: 0,
+    mouth: 'smile', mouthW: 1.1, lip: LIP, nose: { w: 1, l: 1.1, p: 1.05 }, ears: 1,
+    lines: { smile: 0.5, forehead: 0.3, crow: 0.4 }, blush: 0.08,
+  },
+  // Cheveux châtains mi-longs, sourire franc (lunettes fines : drivers.ts).
+  arthaud: {
+    skin: 0xf2cbab, shape: S(0.96, 1.0, 0.98, 0.86, 1.0, 0.05, 0.96),
+    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.34, eyeShape: 'almond',
+    browColor: 0x5a3d26, browThick: 0.03, browTilt: 0.04, browFrown: 0,
+    mouth: 'smile', mouthW: 0.95, lip: 0xbf6a6a, nose: { w: 0.9, l: 0.95, p: 0.95 }, ears: 0.9,
+    lines: {}, blush: 0.14,
+  },
+  // Sourire en coin, yeux bleus, raie sur le côté.
+  macron: {
+    skin: 0xf2c9a7, shape: S(0.94, 1.03, 0.98, 0.82, 1.0, 0.05, 0.96),
+    eyeColor: 0x3f86c8, eyeSize: 1.12, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x4a3424, browThick: 0.036, browTilt: 0.1, browFrown: 0,
+    mouth: 'smirk', mouthW: 0.95, lip: LIP, nose: { w: 0.95, l: 1.05, p: 1 }, ears: 1.12,
+    lines: { crow: 0.3, smile: 0.3 }, blush: 0.1,
+  },
+  // Carré blond à frange droite, yeux bleus, sourire discret.
+  merkel: {
+    skin: 0xf3cfb2, shape: S(1.06, 0.98, 1.0, 0.95, 0.97, 0.06, 0.97),
+    eyeColor: 0x5b88b0, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'hooded',
+    browColor: 0xb8975a, browThick: 0.026, browTilt: 0.0, browFrown: 0,
+    mouth: 'subtle', mouthW: 0.9, lip: 0xc0736c, nose: NOSE, ears: 0.9,
+    lines: { smile: 0.5, bags: 0.4 }, blush: 0.12,
+  },
+  // Crâne rasé, très large sourire, carrure de champion.
+  riner: {
+    skin: 0x7a4b2e, shape: S(1.08, 1.04, 1.0, 1.0, 1.0, 0.08, 0.98),
+    eyeColor: 0x2a1a10, eyeSize: 1.0, eyeGap: 0.35, eyeShape: 'smiling',
+    browColor: 0x1c1714, browThick: 0.045, browTilt: 0.04, browFrown: 0,
+    mouth: 'grin', mouthW: 1.25, lip: 0x8a4a3a, nose: { w: 1.1, l: 1, p: 1 }, ears: 1.05,
+    lines: { smile: 0.35 }, blush: 0,
+  },
+  // Grand front dégarni, lunettes fines (géométrie), visage long.
+  merz: {
+    skin: 0xf0c8a8, shape: S(0.9, 1.12, 0.98, 0.85, 1.05, 0.04, 0.95),
+    eyeColor: 0x6a8fb0, eyeSize: 0.95, eyeGap: 0.32, eyeShape: 'almond',
+    browColor: 0x9a9a9a, browThick: 0.03, browTilt: 0.02, browFrown: 0.1,
+    mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.15, p: 1.05 }, ears: 1,
+    lines: { forehead: 0.5, smile: 0.4, crow: 0.3 }, blush: 0.08,
+  },
+};
+
+export const GENERIC_FACE: FaceSpec = {
+  skin: 0xf0c8a0, shape: S(1, 1, 1, 0.88, 1, 0.05, 0.96),
+  eyeColor: 0x4a3020, eyeSize: 1, eyeGap: 0.34, eyeShape: 'round',
+  browColor: 0x3a2a1e, browThick: 0.035, browTilt: 0.04, browFrown: 0,
+  mouth: 'smile', mouthW: 1, lip: LIP, nose: NOSE, ears: 1, lines: {}, blush: 0.12,
+};
+
+export function faceSpecFor(id: string): FaceSpec {
+  return FACE_SPECS[id] ?? GENERIC_FACE;
+}
+
+// ───────────────────────────── Peinture ─────────────────────────────
+
+/** Sous-ensemble de CanvasRenderingContext2D utilisé (permet un faux contexte dans les tests). */
+export type FaceCtx = Pick<
+  CanvasRenderingContext2D,
+  | 'save' | 'restore' | 'beginPath' | 'closePath' | 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'bezierCurveTo'
+  | 'ellipse' | 'arc' | 'fill' | 'stroke' | 'clip' | 'fillRect' | 'translate' | 'rotate'
+> & { fillStyle: string | CanvasGradient | CanvasPattern; strokeStyle: string | CanvasGradient | CanvasPattern; lineWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin; globalAlpha: number };
+
+function css(hex: number, alpha = 1): string {
+  const r = (hex >> 16) & 255;
+  const g = (hex >> 8) & 255;
+  const b = hex & 255;
+  return alpha >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha})`;
+}
+
+/** Mélange deux couleurs hex (t = 0 → a, 1 → b). */
+export function mixHex(a: number, b: number, t: number): number {
+  const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/** Générateur pseudo-aléatoire déterministe (mêmes visages à chaque lancement). */
+function rng(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return ((s >>> 0) % 10000) / 10000;
+  };
+}
+
+/**
+ * Peint un visage (repère : unités de la sphère unité vue de face, x à droite de l'image = +X du pilote
+ * vu de face, y vers le haut) dans la case [ox, ox + size] × [0, size].
+ */
+export function paintFace(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, ox: number, size: number): void {
+  const k = size * FACE_UV_SCALE;
+  const X = (u: number) => ox + size * 0.5 + u * k;
+  const Y = (v: number) => size * 0.5 - v * k;
+  const L = (d: number) => d * k;
+  const dark = mixHex(f.skin, 0x2a1408, 0.45);
+  const line = (alpha: number) => css(mixHex(f.skin, 0x3a1a0c, 0.55), alpha);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(ox, 0);
+  ctx.lineTo(ox + size, 0);
+  ctx.lineTo(ox + size, size);
+  ctx.lineTo(ox, size);
+  ctx.closePath();
+  ctx.clip();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = css(f.skin);
+  ctx.fillRect(ox, 0, size, size);
+
+  // Joues
+  const blush = f.blush + (expr === 'laugh' ? 0.12 : 0);
+  if (blush > 0) {
+    ctx.fillStyle = css(0xe8707a, Math.min(0.5, blush));
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(X(s * (f.eyeGap + 0.14)), Y(-0.24), L(0.13), L(0.08), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (f.beard) paintBeard(ctx, f, X, Y, L);
+
+  // Rides d'expression
+  const mw = 0.24 * f.mouthW;
+  const ln = f.lines;
+  ctx.lineWidth = L(0.016);
+  if (ln.smile) {
+    ctx.strokeStyle = line(0.2 + 0.35 * ln.smile);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(X(s * 0.2), Y(-0.2));
+      ctx.quadraticCurveTo(X(s * (mw + 0.1)), Y(-0.28), X(s * (mw + 0.07)), Y(-0.4));
+      ctx.stroke();
+    }
+  }
+  if (ln.forehead) {
+    ctx.strokeStyle = line(0.25 + 0.35 * ln.forehead);
+    for (const y of [0.5, 0.6]) {
+      ctx.beginPath();
+      ctx.moveTo(X(-0.28), Y(y));
+      ctx.quadraticCurveTo(X(0), Y(y + 0.04), X(0.28), Y(y));
+      ctx.stroke();
+    }
+  }
+  if (ln.crow || expr === 'laugh') {
+    ctx.strokeStyle = line(0.2 + 0.3 * (ln.crow ?? 0.4));
+    for (const s of [-1, 1]) {
+      const x0 = s * (f.eyeGap + 0.15 * f.eyeSize);
+      for (const dy of [-0.03, 0.03]) {
+        ctx.beginPath();
+        ctx.moveTo(X(x0), Y(0.08 + dy * 0.5));
+        ctx.lineTo(X(x0 + s * 0.05), Y(0.08 + dy * 1.5));
+        ctx.stroke();
+      }
+    }
+  }
+  if (ln.bags) {
+    ctx.strokeStyle = line(0.25 + 0.4 * ln.bags);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(X(s * f.eyeGap), Y(-0.0), L(0.1 * f.eyeSize), L(0.06), 0, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+  }
+
+  paintEyes(ctx, f, expr, X, Y, L, dark);
+  paintBrows(ctx, f, expr, X, Y);
+  paintMouth(ctx, f, expr, X, Y, L, mw);
+
+  if (expr === 'ouch') {
+    // Goutte de sueur sur la tempe (lisibilité : « aïe »)
+    ctx.fillStyle = css(0x9fd4ff, 0.95);
+    ctx.strokeStyle = css(0x2a6fa8);
+    ctx.lineWidth = L(0.012);
+    ctx.beginPath();
+    ctx.moveTo(X(0.66), Y(0.42));
+    ctx.quadraticCurveTo(X(0.74), Y(0.28), X(0.7), Y(0.24));
+    ctx.quadraticCurveTo(X(0.63), Y(0.22), X(0.62), Y(0.3));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+type Map1 = (v: number) => number;
+
+function paintBeard(ctx: FaceCtx, f: FaceSpec, X: Map1, Y: Map1, L: Map1): void {
+  const b = f.beard;
+  if (!b) return;
+  const lower = () => {
+    ctx.beginPath();
+    ctx.moveTo(X(-1.05), Y(-0.05));
+    ctx.quadraticCurveTo(X(-0.6), Y(-0.25), X(-0.32), Y(-0.3));
+    ctx.lineTo(X(-0.22), Y(-0.24));
+    ctx.quadraticCurveTo(X(0), Y(-0.19), X(0.22), Y(-0.24));
+    ctx.lineTo(X(0.32), Y(-0.3));
+    ctx.quadraticCurveTo(X(0.6), Y(-0.25), X(1.05), Y(-0.05));
+    ctx.lineTo(X(1.05), Y(-1.1));
+    ctx.lineTo(X(-1.05), Y(-1.1));
+    ctx.closePath();
+  };
+  const r = rng(b.color ^ f.skin);
+  if (b.kind === 'stubble') {
+    ctx.fillStyle = css(b.color, 0.22);
+    lower();
+    ctx.fill();
+    ctx.fillStyle = css(b.color, 0.35);
+    for (let i = 0; i < 140; i++) {
+      const x = -0.9 + r() * 1.8;
+      const y = -0.3 - r() * 0.7;
+      ctx.fillRect(X(x), Y(y), L(0.012), L(0.012));
+    }
+    return;
+  }
+  // Poivre et sel : côtés gris clair, moustache + bouc foncés, mouchetures des deux teintes.
+  const c2 = b.color2 ?? b.color;
+  ctx.fillStyle = css(c2);
+  lower();
+  ctx.fill();
+  ctx.fillStyle = css(b.color);
+  ctx.beginPath();
+  ctx.moveTo(X(-0.3), Y(-0.29));
+  ctx.quadraticCurveTo(X(0), Y(-0.2), X(0.3), Y(-0.29));
+  ctx.quadraticCurveTo(X(0.36), Y(-0.45), X(0.26), Y(-0.6));
+  ctx.quadraticCurveTo(X(0.2), Y(-0.92), X(0), Y(-0.96));
+  ctx.quadraticCurveTo(X(-0.2), Y(-0.92), X(-0.26), Y(-0.6));
+  ctx.quadraticCurveTo(X(-0.36), Y(-0.45), X(-0.3), Y(-0.29));
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 260; i++) {
+    const x = -0.95 + r() * 1.9;
+    const y = -0.28 - r() * 0.75;
+    ctx.fillStyle = css(r() < 0.5 ? b.color : c2, 0.7);
+    ctx.fillRect(X(x), Y(y), L(0.014), L(0.014));
+  }
+}
+
+function paintEyes(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y: Map1, L: Map1, dark: number): void {
+  const ey = 0.08;
+  const rx = 0.128 * f.eyeSize;
+  const ink = css(0x1f1714);
+  if (expr === 'laugh') {
+    // Yeux plissés de rire : arcs « ∩ »
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = L(0.035);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(X(s * f.eyeGap - rx), Y(ey - 0.02));
+      ctx.quadraticCurveTo(X(s * f.eyeGap), Y(ey + 0.12), X(s * f.eyeGap + rx), Y(ey - 0.02));
+      ctx.stroke();
+    }
+    return;
+  }
+  if (expr === 'ouch') {
+    // Yeux fermés de surprise : « > < »
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = L(0.035);
+    for (const s of [-1, 1]) {
+      const cx = s * f.eyeGap;
+      ctx.beginPath();
+      ctx.moveTo(X(cx - s * rx), Y(ey + 0.07));
+      ctx.lineTo(X(cx + s * rx * 0.8), Y(ey));
+      ctx.lineTo(X(cx - s * rx), Y(ey - 0.07));
+      ctx.stroke();
+    }
+    return;
+  }
+  const ry = f.eyeShape === 'round' ? rx * 0.95 : f.eyeShape === 'almond' ? rx * 0.68 : rx * 0.78;
+  for (const s of [-1, 1]) {
+    const cx = s * f.eyeGap;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(X(cx), Y(ey), L(rx), L(ry), 0, 0, Math.PI * 2);
+    ctx.fillStyle = css(0xfbfbf8);
+    ctx.fill();
+    ctx.clip();
+    // Iris légèrement tourné vers l'avant/centre
+    const ix = cx - s * 0.012;
+    ctx.fillStyle = css(f.eyeColor);
+    ctx.beginPath();
+    ctx.arc(X(ix), Y(ey), L(0.075 * f.eyeSize), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = css(mixHex(f.eyeColor, 0x000000, 0.35));
+    ctx.lineWidth = L(0.01);
+    ctx.strokeStyle = css(mixHex(f.eyeColor, 0x000000, 0.5));
+    ctx.stroke();
+    ctx.fillStyle = css(0x0e0b0a);
+    ctx.beginPath();
+    ctx.arc(X(ix), Y(ey), L(0.036 * f.eyeSize), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = css(0xffffff);
+    ctx.beginPath();
+    ctx.arc(X(ix - 0.022), Y(ey + 0.026), L(0.017), 0, Math.PI * 2);
+    ctx.fill();
+    // Paupière lourde / yeux rieurs : peau qui recouvre le haut ou le bas
+    if (f.eyeShape === 'hooded') {
+      ctx.fillStyle = css(mixHex(f.skin, dark, 0.15));
+      ctx.beginPath();
+      ctx.ellipse(X(cx), Y(ey + ry * 1.05), L(rx * 1.2), L(ry * 0.75), 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (f.eyeShape === 'smiling') {
+      ctx.fillStyle = css(f.skin);
+      ctx.beginPath();
+      ctx.ellipse(X(cx), Y(ey - ry * 1.15), L(rx * 1.3), L(ry * 0.6), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // Trait de paupière supérieure (cils)
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = L(0.026);
+    ctx.beginPath();
+    const top = f.eyeShape === 'hooded' ? ey + ry * 0.3 : ey + ry * 0.75;
+    ctx.moveTo(X(cx - s * rx * 1.05), Y(ey - 0.005));
+    ctx.quadraticCurveTo(X(cx), Y(top + ry * 0.45), X(cx + s * rx * 1.08), Y(ey + 0.012));
+    ctx.stroke();
+  }
+}
+
+function paintBrows(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y: Map1): void {
+  let base = 0.29;
+  let inner = -f.browFrown * 0.07;
+  let outer = f.browTilt;
+  if (expr === 'laugh') {
+    base += 0.05;
+    inner = Math.max(inner, 0) + 0.02;
+  } else if (expr === 'ouch') {
+    inner = 0.08;
+    outer = -0.04;
+  }
+  const t = f.browThick;
+  ctx.fillStyle = css(f.browColor);
+  for (const s of [-1, 1]) {
+    const xi = s * (f.eyeGap - 0.15);
+    const xo = s * (f.eyeGap + 0.17);
+    const yi = base + inner;
+    const yo = base + outer;
+    const ym = base + 0.035 + (inner + outer) * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(X(xi), Y(yi + t * 0.6));
+    ctx.quadraticCurveTo(X((xi + xo) / 2), Y(ym + t * 0.9), X(xo), Y(yo + t * 0.2));
+    ctx.quadraticCurveTo(X((xi + xo) / 2), Y(ym - t * 0.4), X(xi), Y(yi - t * 0.6));
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function paintMouth(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y: Map1, L: Map1, mw: number): void {
+  const my = -0.44;
+  const ink = css(0x3a1714);
+  const inside = css(0x5a1c1c);
+  const teeth = css(0xfbfaf4);
+  const lip = css(f.lip, 0.85);
+
+  const openMouth = (w: number, top: number, depth: number, smileLift: number, teethBand: number) => {
+    ctx.beginPath();
+    ctx.moveTo(X(-w), Y(my + top + smileLift));
+    ctx.quadraticCurveTo(X(0), Y(my + top - 0.03), X(w), Y(my + top + smileLift));
+    ctx.quadraticCurveTo(X(w * 0.7), Y(my - depth), X(0), Y(my - depth));
+    ctx.quadraticCurveTo(X(-w * 0.7), Y(my - depth), X(-w), Y(my + top + smileLift));
+    ctx.closePath();
+    ctx.fillStyle = inside;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = teeth;
+    ctx.fillRect(X(-w), Y(my + top + smileLift + 0.02), L(2 * w), L(teethBand + smileLift + 0.04));
+    ctx.fillStyle = css(0xd9646e);
+    ctx.beginPath();
+    ctx.ellipse(X(0), Y(my - depth + 0.02), L(w * 0.5), L(depth * 0.35), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = L(0.022);
+    ctx.stroke();
+  };
+
+  if (expr === 'laugh') {
+    openMouth(mw * 1.15, 0.06, 0.26, 0.05, 0.06);
+    return;
+  }
+  if (expr === 'ouch') {
+    // Grimace : dents serrées, bouche en vague
+    const w = mw * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(X(-w), Y(my + 0.02));
+    ctx.quadraticCurveTo(X(-w * 0.5), Y(my + 0.07), X(0), Y(my + 0.03));
+    ctx.quadraticCurveTo(X(w * 0.5), Y(my - 0.01), X(w), Y(my + 0.04));
+    ctx.lineTo(X(w), Y(my - 0.08));
+    ctx.quadraticCurveTo(X(w * 0.5), Y(my - 0.13), X(0), Y(my - 0.09));
+    ctx.quadraticCurveTo(X(-w * 0.5), Y(my - 0.05), X(-w), Y(my - 0.1));
+    ctx.closePath();
+    ctx.fillStyle = teeth;
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = L(0.022);
+    ctx.stroke();
+    ctx.lineWidth = L(0.012);
+    ctx.beginPath();
+    ctx.moveTo(X(-w), Y(my - 0.035));
+    ctx.quadraticCurveTo(X(0), Y(my - 0.03), X(w), Y(my - 0.025));
+    for (let i = -2; i <= 2; i++) {
+      ctx.moveTo(X(i * w * 0.33), Y(my + 0.04));
+      ctx.lineTo(X(i * w * 0.33), Y(my - 0.1));
+    }
+    ctx.stroke();
+    return;
+  }
+
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = L(0.026);
+  switch (f.mouth) {
+    case 'grin':
+      openMouth(mw * 1.05, 0.04, 0.17, 0.05, 0.07);
+      return;
+    case 'orator':
+      // Bouche entrouverte de tribun
+      ctx.beginPath();
+      ctx.ellipse(X(0), Y(my - 0.02), L(mw * 0.62), L(0.075), 0, 0, Math.PI * 2);
+      ctx.fillStyle = inside;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = teeth;
+      ctx.fillRect(X(-mw), Y(my + 0.07), L(2 * mw), L(0.04));
+      ctx.restore();
+      ctx.stroke();
+      return;
+    case 'smirk':
+      // Sourire en coin (côté droit de l'image relevé) + fossette
+      ctx.beginPath();
+      ctx.moveTo(X(-mw * 0.9), Y(my - 0.005));
+      ctx.quadraticCurveTo(X(0), Y(my - 0.05), X(mw), Y(my + 0.08));
+      ctx.stroke();
+      ctx.lineWidth = L(0.016);
+      ctx.beginPath();
+      ctx.moveTo(X(mw + 0.03), Y(my + 0.12));
+      ctx.quadraticCurveTo(X(mw + 0.07), Y(my + 0.06), X(mw + 0.03), Y(my + 0.01));
+      ctx.stroke();
+      break;
+    case 'smile':
+      ctx.beginPath();
+      ctx.moveTo(X(-mw), Y(my + 0.06));
+      ctx.quadraticCurveTo(X(0), Y(my - 0.1), X(mw), Y(my + 0.06));
+      ctx.stroke();
+      break;
+    case 'subtle':
+      ctx.beginPath();
+      ctx.moveTo(X(-mw * 0.85), Y(my - 0.01));
+      ctx.quadraticCurveTo(X(0), Y(my - 0.04), X(mw * 0.85), Y(my - 0.01));
+      ctx.stroke();
+      break;
+    case 'firm':
+      ctx.beginPath();
+      ctx.moveTo(X(-mw * 0.85), Y(my - 0.02));
+      ctx.quadraticCurveTo(X(0), Y(my + 0.01), X(mw * 0.85), Y(my - 0.02));
+      ctx.stroke();
+      break;
+  }
+  // Lèvre inférieure
+  ctx.strokeStyle = lip;
+  ctx.lineWidth = L(0.03);
+  ctx.beginPath();
+  ctx.moveTo(X(-mw * 0.45), Y(my - 0.08));
+  ctx.quadraticCurveTo(X(0), Y(my - 0.13), X(mw * 0.45), Y(my - 0.08));
+  ctx.stroke();
+}
+
+// ───────────────────────────── Textures ─────────────────────────────
+
+export interface FaceAtlas {
+  texture: THREE.Texture;
+  /** true si peint sur canvas ; false = repli couleur unie (Node / pas de DOM). */
+  painted: boolean;
+}
+
+const atlasCache = new Map<string, FaceAtlas>();
+
+function createCanvas(w: number, h: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+/** Atlas des 3 expressions d'un pilote (peint une fois, en cache). */
+export function faceAtlas(id: string): FaceAtlas {
+  const hit = atlasCache.get(id);
+  if (hit) return hit;
+  const spec = faceSpecFor(id);
+  const canvas = createCanvas(FACE_FRAME * FACE_EXPRESSIONS.length, FACE_FRAME);
+  const ctx = canvas?.getContext('2d') ?? null;
+  let atlas: FaceAtlas;
+  if (canvas && ctx) {
+    FACE_EXPRESSIONS.forEach((e, i) => paintFace(ctx, spec, e, i * FACE_FRAME, FACE_FRAME));
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    atlas = { texture: t, painted: true };
+  } else {
+    // Repli : 1 pixel couleur peau (octets sRGB, comme le canvas).
+    const px = new Uint8Array([(spec.skin >> 16) & 255, (spec.skin >> 8) & 255, spec.skin & 255, 255]);
+    const t = new THREE.DataTexture(px, 1, 1, THREE.RGBAFormat);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    atlas = { texture: t, painted: false };
+  }
+  t0(atlas.texture);
+  atlasCache.set(id, atlas);
+  return atlas;
+}
+
+function t0(t: THREE.Texture): void {
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.name = 'face-atlas';
+}
+
+/** Libère les atlas (changement d'écran lourd). */
+export function clearFaceAtlasCache(): void {
+  for (const a of atlasCache.values()) a.texture.dispose();
+  atlasCache.clear();
+}
+
+const EXPR_INDEX: Record<FaceExpression, number> = { neutral: 0, laugh: 1, ouch: 2 };
+
+/**
+ * Visage d'une instance de pilote : matériau propre + texture clonée (même source GPU que l'atlas).
+ * `setExpression` ne fait que décaler l'UV : aucune allocation, aucun ré-upload.
+ */
+export class FaceRig {
+  readonly material: THREE.MeshToonMaterial;
+  readonly texture: THREE.Texture;
+  readonly painted: boolean;
+  expression: FaceExpression = 'neutral';
+
+  constructor(id: string) {
+    const atlas = faceAtlas(id);
+    this.painted = atlas.painted;
+    this.texture = atlas.texture.clone();
+    this.material = new THREE.MeshToonMaterial({ map: this.texture, gradientMap: characterGradient() });
+    this.material.name = `face-${id}`;
+  }
+
+  setExpression(e: FaceExpression): void {
+    if (e === this.expression) return;
+    this.expression = e;
+    if (this.painted) this.texture.offset.x = EXPR_INDEX[e] / FACE_EXPRESSIONS.length;
+  }
+}
+
+// ───────────────────────────── Portraits 2D (minimap, menus) ─────────────────────────────
+
+/** Taille (px) par défaut d'un portrait. */
+export const PORTRAIT_SIZE = 64;
+/** Zone recadrée dans une case de l'atlas : centre (unités de sphère, y vers le haut) et demi-côté. */
+const PORTRAIT_CENTER_V = 0.06;
+const PORTRAIT_HALF = 0.86;
+const portraitCache = new Map<string, HTMLCanvasElement | null>();
+
+/**
+ * Portrait carré `size`×`size` du visage d'un pilote (même rendu qu'en jeu : recadrage de la case
+ * d'expression de `faceAtlas`), peint UNE fois par (pilote, expression, taille) puis mis en cache.
+ * `null` sans canvas (Node / tests sans DOM). Hors boucle chaude.
+ */
+export function facePortrait(id: string, expr: FaceExpression = 'neutral', size = PORTRAIT_SIZE): HTMLCanvasElement | null {
+  const key = `${id}|${expr}|${size}`;
+  if (portraitCache.has(key)) return portraitCache.get(key) ?? null;
+  const atlas = faceAtlas(id);
+  const src = atlas.painted ? (atlas.texture.image as HTMLCanvasElement | undefined) : undefined;
+  const c = createCanvas(size, size);
+  const g = c?.getContext('2d') ?? null;
+  if (!c || !g) {
+    portraitCache.set(key, null);
+    return null;
+  }
+  if (src) {
+    const k = FACE_FRAME * FACE_UV_SCALE;
+    const half = PORTRAIT_HALF * k;
+    const cx = EXPR_INDEX[expr] * FACE_FRAME + FACE_FRAME * 0.5;
+    const cy = FACE_FRAME * 0.5 - PORTRAIT_CENTER_V * k;
+    g.drawImage(src, cx - half, cy - half, 2 * half, 2 * half, 0, 0, size, size);
+  } else {
+    g.fillStyle = css(faceSpecFor(id).skin);
+    g.fillRect(0, 0, size, size);
+  }
+  portraitCache.set(key, c);
+  return c;
+}
+
+/** Nombre de portraits en cache (tests). */
+export function facePortraitCacheSize(): number {
+  return portraitCache.size;
+}

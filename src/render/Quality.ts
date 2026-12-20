@@ -1,0 +1,258 @@
+/**
+ * Qualité graphique (perf) : préréglages Auto / Haute / Moyenne / Basse + résolution dynamique.
+ *
+ * - Le coût dominant mesuré sur Mac Retina est le remplissage GPU : à devicePixelRatio 2 le canvas fait
+ *   4× les pixels d'un écran standard (+ MSAA + ombres). On plafonne donc le pixelRatio (1,5 en Auto/Haute).
+ * - Auto : paliers de résolution dynamique (pixelRatio 1,5 → 1,25 → 1,0 → 0,85, ombres 2048 puis 1024 à
+ *   partir du palier 1,0) pilotés par le temps de frame moyen sur 1 s (baisse > 17,5 ms, remonte < 12 ms,
+ *   ou travail CPU+GPU bloquant < 8 ms sur un écran vsync 60 Hz), avec hystérésis (délai après changement,
+ *   remontée bloquée de plus en plus longtemps si elle provoque une rechute).
+ * - Haute / Moyenne / Basse : réglages fixes (pas de résolution dynamique).
+ * Persisté dans localStorage (`elysee-kart.graphics`). Constantes de rendu (pas de gameplay) : vivent ici.
+ *
+ * Intégration mobile (src/mobile) : `setManaged(false)` laisse un autre système piloter pixelRatio/ombres.
+ */
+import * as THREE from 'three';
+
+export type GraphicsPreset = 'auto' | 'high' | 'medium' | 'low';
+export const GRAPHICS_PRESETS_ORDER: readonly GraphicsPreset[] = ['auto', 'high', 'medium', 'low'];
+export const GRAPHICS_PRESET_LABELS: Record<GraphicsPreset, string> = {
+  auto: 'Auto (adaptative)',
+  high: 'Haute',
+  medium: 'Moyenne',
+  low: 'Basse',
+};
+export const GRAPHICS_PREFS_KEY = 'elysee-kart.graphics';
+
+export interface GraphicsSettings {
+  /** pixelRatio maximal (borné par devicePixelRatio). */
+  maxPixelRatio: number;
+  shadows: boolean;
+  shadowMapSize: number;
+  /** Densité des particules (Particles.densityScale). */
+  particleScale: number;
+  /** Multiplicateur des distances de LOD du décor (< 1 = détails coupés plus tôt). */
+  lodScale: number;
+  /** Résolution dynamique active. */
+  dynamic: boolean;
+}
+
+export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
+  auto: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 2048, particleScale: 1, lodScale: 1, dynamic: true },
+  high: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 2048, particleScale: 1, lodScale: 1, dynamic: false },
+  medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.7, lodScale: 0.75, dynamic: false },
+  low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
+};
+
+/** Paliers de la résolution dynamique (pixelRatio, taille de shadow map). */
+export interface DynLevel {
+  pixelRatio: number;
+  shadowMapSize: number;
+}
+export const DYN_LEVELS: readonly DynLevel[] = [
+  { pixelRatio: 1.5, shadowMapSize: 2048 },
+  { pixelRatio: 1.25, shadowMapSize: 2048 },
+  { pixelRatio: 1.0, shadowMapSize: 1024 },
+  { pixelRatio: 0.85, shadowMapSize: 1024 },
+];
+/** Fenêtre de moyenne (s). */
+export const DYN_WINDOW = 1;
+/** Baisse d'un palier si le temps de frame moyen dépasse (ms). */
+export const DYN_DOWN_MS = 17.5;
+/** Remonte d'un palier si le temps de frame moyen est sous (ms)… */
+export const DYN_UP_MS = 12;
+/** …ou (écran vsync 60 Hz) si le travail mesuré de la frame est sous (ms) et le temps de frame ≤ DYN_VSYNC_MS. */
+export const DYN_UP_WORK_MS = 8;
+export const DYN_VSYNC_MS = 17.2;
+/** Délai minimal entre deux changements de palier (s). */
+export const DYN_COOLDOWN = 2;
+/** Remontée bloquée après une baisse (s), doublée à chaque rechute (max DYN_UP_BLOCK_MAX). */
+export const DYN_UP_BLOCK = 8;
+export const DYN_UP_BLOCK_MAX = 120;
+/** Une rechute = baisse survenue moins de DYN_RELAPSE s après une remontée. */
+export const DYN_RELAPSE = 6;
+/** Frames plus longues que ceci (onglet en arrière-plan, chargement) ignorées (ms). */
+export const DYN_HITCH_MS = 100;
+
+/**
+ * Résolution dynamique (logique pure, testable) : `push(frameMs, workMs)` à chaque frame active ;
+ * renvoie true si le palier `level` a changé.
+ */
+export class DynamicResolution {
+  /** Index du palier courant dans `levels`. */
+  level = 0;
+  private sumMs = 0;
+  private sumWork = 0;
+  private count = 0;
+  private winTime = 0;
+  private sinceChange = 0;
+  private upBlock = 0;
+  private upBlockLen = DYN_UP_BLOCK;
+  private sinceUp = Infinity;
+
+  constructor(readonly levels: readonly DynLevel[] = DYN_LEVELS) {}
+
+  get current(): DynLevel {
+    return this.levels[this.level];
+  }
+
+  reset(level = 0): void {
+    this.level = Math.max(0, Math.min(this.levels.length - 1, level));
+    this.clearWindow();
+    this.sinceChange = 0;
+  }
+
+  private clearWindow(): void {
+    this.sumMs = 0;
+    this.sumWork = 0;
+    this.count = 0;
+    this.winTime = 0;
+  }
+
+  /** Un échantillon : durée de la frame (ms, entre deux rAF) et travail mesuré (ms, CPU + attente GPU). */
+  push(frameMs: number, workMs = frameMs): boolean {
+    if (!(frameMs > 0) || frameMs > DYN_HITCH_MS) return false;
+    const dt = frameMs / 1000;
+    this.sinceChange += dt;
+    this.sinceUp += dt;
+    if (this.upBlock > 0) this.upBlock = Math.max(0, this.upBlock - dt);
+    this.sumMs += frameMs;
+    this.sumWork += workMs;
+    this.count++;
+    this.winTime += dt;
+    if (this.winTime < DYN_WINDOW) return false;
+    const mean = this.sumMs / this.count;
+    const work = this.sumWork / this.count;
+    this.clearWindow();
+    if (this.sinceChange < DYN_COOLDOWN) return false;
+    if (mean > DYN_DOWN_MS && this.level < this.levels.length - 1) {
+      // rechute juste après une remontée : on bloque la remontée de plus en plus longtemps
+      if (this.sinceUp < DYN_RELAPSE) this.upBlockLen = Math.min(DYN_UP_BLOCK_MAX, this.upBlockLen * 2);
+      this.upBlock = this.upBlockLen;
+      this.level++;
+      this.sinceChange = 0;
+      return true;
+    }
+    const fast = mean < DYN_UP_MS || (mean <= DYN_VSYNC_MS && work < DYN_UP_WORK_MS);
+    if (fast && this.level > 0 && this.upBlock <= 0) {
+      this.level--;
+      this.sinceChange = 0;
+      this.sinceUp = 0;
+      return true;
+    }
+    return false;
+  }
+}
+
+/** Préréglage persisté (défaut : auto). */
+export function loadGraphicsPreset(storage: Pick<Storage, 'getItem'> | null = safeStorage()): GraphicsPreset {
+  try {
+    const v = storage?.getItem(GRAPHICS_PREFS_KEY);
+    return v === 'auto' || v === 'high' || v === 'medium' || v === 'low' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cibles pilotées par le contrôleur de qualité. */
+export interface QualityControlTargets {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  sun: THREE.DirectionalLight;
+  particles: { densityScale: number };
+  /** Rappel quand l'échelle de LOD change (le Game la combine avec l'écran partagé). */
+  onLodScale?: (scale: number) => void;
+}
+
+/** Contrôleur de qualité branché sur le renderer du Game (`game.graphics`). */
+export class GraphicsQuality {
+  preset: GraphicsPreset;
+  readonly dyn = new DynamicResolution();
+  /** false = un autre système (mobile) pilote pixelRatio / ombres ; on ne touche plus à rien. */
+  managed = true;
+  /** Changements de palier dynamiques (debug / tests). */
+  dynChanges = 0;
+  onChange: (() => void) | null = null;
+  private readonly t: QualityControlTargets;
+
+  constructor(targets: QualityControlTargets, preset: GraphicsPreset = loadGraphicsPreset()) {
+    this.t = targets;
+    this.preset = preset;
+    this.apply();
+  }
+
+  get settings(): GraphicsSettings {
+    return GRAPHICS_PRESETS[this.preset];
+  }
+
+  /** pixelRatio visé (préréglage, palier dynamique, devicePixelRatio). */
+  targetPixelRatio(dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1): number {
+    const s = this.settings;
+    const cap = s.dynamic ? Math.min(s.maxPixelRatio, this.dyn.current.pixelRatio) : s.maxPixelRatio;
+    // Écran non Retina : jamais au-dessus de 1 sauf palier < 1 (0,85).
+    return Math.min(dpr, cap);
+  }
+
+  setPreset(p: GraphicsPreset, persist = true): void {
+    this.preset = p;
+    this.dyn.reset(0);
+    if (persist) {
+      try {
+        safeStorage()?.setItem(GRAPHICS_PREFS_KEY, p);
+      } catch {
+        /* non persisté */
+      }
+    }
+    this.apply();
+  }
+
+  /** Laisse (false) ou reprend (true) la main sur le renderer. */
+  setManaged(v: boolean): void {
+    this.managed = v;
+    if (v) this.apply();
+  }
+
+  /** Applique pixelRatio, ombres, particules, LOD (idempotent ; recompile seulement si les ombres basculent). */
+  apply(): void {
+    if (!this.managed) return;
+    const { renderer, scene, sun, particles } = this.t;
+    const s = this.settings;
+    const pr = this.targetPixelRatio();
+    if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) renderer.setPixelRatio(pr);
+    const shadowSize = s.dynamic ? Math.min(s.shadowMapSize, this.dyn.current.shadowMapSize) : s.shadowMapSize;
+    if (renderer.shadowMap.enabled !== s.shadows) {
+      renderer.shadowMap.enabled = s.shadows;
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (!m) return;
+        if (Array.isArray(m)) for (const x of m) x.needsUpdate = true;
+        else m.needsUpdate = true;
+      });
+    }
+    if (sun.shadow.mapSize.x !== shadowSize) {
+      sun.shadow.mapSize.set(shadowSize, shadowSize);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    particles.densityScale = s.particleScale;
+    this.t.onLodScale?.(s.lodScale);
+    this.onChange?.();
+  }
+
+  /** À chaque frame de course active : alimente la résolution dynamique (Auto uniquement). */
+  update(frameMs: number, workMs: number): void {
+    if (!this.managed || !this.settings.dynamic) return;
+    if (this.dyn.push(frameMs, workMs)) {
+      this.dynChanges++;
+      this.apply();
+    }
+  }
+}

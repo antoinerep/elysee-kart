@@ -1,0 +1,522 @@
+/**
+ * Élysée Kart — TOUTES les constantes de gameplay (Milestone 1).
+ * Unités : mètres, secondes, radians. Toute modification doit être reportée dans DESIGN.md.
+ */
+
+// ───────────────────────────── Boucle ─────────────────────────────
+/** Pas fixe de la simulation (s). */
+export const FIXED_DT = 1 / 120;
+/** Nombre max de pas de simulation par frame (évite la spirale de la mort : au-delà, le retard est abandonné ; 5 pas = 41 ms simulés). */
+export const MAX_STEPS_PER_FRAME = 5;
+
+// ───────────────────────────── Vitesse / moteur ─────────────────────────────
+/** Vitesse max sur route (m/s). */
+export const MAX_SPEED = 28;
+/** Facteur d'affichage : km/h affichés = v × 3.6 × SPEED_DISPLAY_FACTOR (sensation de vitesse). */
+export const SPEED_DISPLAY_FACTOR = 1.25;
+/** Accélération moteur (m/s²) ; modèle a = ENGINE_ACCEL·(1 − (v/vmax)²) → 0→80 % vmax en ~1.66 s (DESIGN §3.1). */
+export const ENGINE_ACCEL = 18.5;
+/** Décélération quand on dépasse la vitesse cible (fin de boost, entrée offroad) (m/s²). */
+export const OVERSPEED_DECEL = 9;
+/** Décélération du frein (m/s²). */
+export const BRAKE_DECEL = 38;
+/** Vitesse max en marche arrière (m/s). */
+export const REVERSE_MAX_SPEED = 9;
+/** Accélération en marche arrière (m/s²). */
+export const REVERSE_ACCEL = 12;
+/** Décélération en roue libre (m/s²). */
+export const COAST_DECEL = 5;
+
+// ───────────────────────────── Surfaces ─────────────────────────────
+/** Multiplicateur de vitesse max hors route. */
+export const OFFROAD_SPEED_MULT = 0.55;
+/** Friction supplémentaire hors route (m/s²) appliquée au-delà de la vitesse cible. */
+export const OFFROAD_EXTRA_DECEL = 14;
+/** En boost, vmax hors piste = OFFROAD_BOOST_MULT × vmax boostée (raccourcis rentables). */
+export const OFFROAD_BOOST_MULT = 0.85;
+/** Pad de boost : durée (s). */
+export const BOOST_PAD_DURATION = 1.0;
+/** Pad de boost : multiplicateur de vmax. */
+export const BOOST_PAD_MULT = 1.35;
+/** Accélération pendant un boost (m/s²) pour rejoindre vite la vitesse boostée. */
+export const BOOST_ACCEL = 40;
+
+// ───────────────────────────── Direction / adhérence ─────────────────────────────
+/** Vitesse de lissage du braquage (1/s). */
+export const STEER_RESPONSE = 9;
+/** Vitesse de lacet à basse vitesse (rad/s, braquage plein). */
+export const TURN_RATE_LOW = 2.6;
+/** Vitesse de lacet à vmax (rad/s, braquage plein) — un peu moins vif à fond. */
+export const TURN_RATE_HIGH = 1.85;
+/** En dessous de cette vitesse (m/s), le braquage est progressivement réduit (pas de rotation sur place). */
+export const TURN_FULL_SPEED = 6;
+/** Amortissement de la vitesse latérale sur route (1/s) : fort = arcade, peu de glisse. */
+export const LATERAL_GRIP_ROAD = 14;
+/** Amortissement latéral hors route (1/s). */
+export const LATERAL_GRIP_OFFROAD = 9;
+/** Amortissement latéral pendant un drift (1/s) : on glisse un peu. */
+export const LATERAL_GRIP_DRIFT = 8;
+
+// ───────────────────────────── Gravité / saut ─────────────────────────────
+/** Gravité arcade (m/s²). */
+export const GRAVITY = 30;
+/** Vitesse verticale du petit hop de drift (m/s) → durée ≈ 2v/g = 0.15 s. */
+export const HOP_VELOCITY = 2.25;
+/** Distance d'accroche au sol (m) : en dessous on « colle » à la route. */
+export const GROUND_SNAP = 0.35;
+/** Référence : petit tremplin (apex 2 m, 0.73 s en l'air). La valeur réelle vient de `RampInfo.launchUp`. */
+export const RAMP_LAUNCH_UP_SMALL = 11;
+/** Référence : grand tremplin (apex 4.3 m, 1.07 s en l'air → 3 figures). */
+export const RAMP_LAUNCH_UP_BIG = 16;
+/** Vitesse verticale par défaut au décollage si aucun RampInfo proche (m/s). */
+export const RAMP_DEFAULT_LAUNCH_UP = RAMP_LAUNCH_UP_SMALL;
+/** Rayon de recherche d'un RampInfo autour du kart au décollage (m). */
+export const RAMP_SEARCH_RADIUS = 30;
+/** Temps en l'air minimum (s) pour autoriser une figure hors tremplin. */
+export const TRICK_MIN_AIRTIME = 0.35;
+
+// ───────────────────────────── Drift / mini-turbo ─────────────────────────────
+/** Vitesse minimale (fraction de vmax) pour démarrer un drift. */
+export const DRIFT_MIN_SPEED_FRAC = 0.4;
+/** En dessous de cette fraction de vmax, le drift s'annule (sans boost). */
+export const DRIFT_CANCEL_SPEED_FRAC = 0.25;
+/** Seuil |steer| pour choisir une direction de drift. */
+export const DRIFT_STEER_THRESHOLD = 0.3;
+/** Lacet de base pendant un drift (rad/s), sans braquage (playtest v0.1 : 1.55 → 0.85, on tient un drift dans une vraie courbe). */
+export const DRIFT_TURN_BASE = 0.85;
+/** Lacet ajouté/retiré par le braquage pendant un drift (rad/s) : intérieur 1.4 (épingle), extérieur 0.3 (quasi droit). */
+export const DRIFT_TURN_RANGE = 0.55;
+/** Angle de dérapage visuel moyen (rad) ≈ 23° (playtest : 0.52 → 0.40, moins glissant). */
+export const DRIFT_VISUAL_ANGLE = 0.4;
+/** Variation de l'angle visuel selon le braquage (rad). */
+export const DRIFT_VISUAL_ANGLE_RANGE = 0.09;
+/** Charge de mini-turbo : vitesse de base (charge-secondes par seconde). */
+export const DRIFT_CHARGE_RATE = 1.0;
+/** Bonus de vitesse de charge en braquant vers l'intérieur (×1.5 à fond). */
+export const DRIFT_CHARGE_STEER_BONUS = 0.5;
+/** Malus de charge en braquant vers l'extérieur (×0.7 à fond, playtest v0.1 : ne bloque plus la charge). */
+export const DRIFT_CHARGE_OUTWARD_MALUS = 0.3;
+/** Multiplicateur de charge hors piste (playtest v0.1 : 0 → 0.5, mordre l'herbe ne fige plus la jauge). */
+export const DRIFT_CHARGE_OFFROAD_MULT = 0.5;
+/** Seuils de charge (s) : niveau 1 bleu, 2 orange, 3 violet (valeurs RESEARCH.md). */
+export const DRIFT_LEVEL1 = 0.6;
+export const DRIFT_LEVEL2 = 1.3;
+export const DRIFT_LEVEL3 = 2.1;
+/** Durée du mini-turbo par niveau (s), index = niveau. */
+export const MINITURBO_DURATION: readonly number[] = [0, 0.5, 1.0, 1.6];
+/** Multiplicateur de vmax du mini-turbo par niveau. */
+export const MINITURBO_MULT: readonly number[] = [1, 1.3, 1.35, 1.4];
+
+// ───────────────────────────── Figures ─────────────────────────────
+/** Durée d'une figure (s). */
+export const TRICK_DURATION = 0.36;
+/** La figure suivante n'est acceptée qu'une fois la précédente à ≥ 80 %. */
+export const TRICK_CHAIN_WINDOW = 0.8;
+/** Atterrissage parfait : dernière figure finie au plus 0.15 s avant le contact… */
+export const TRICK_PERFECT_WINDOW = 0.15;
+/** …donne +0.25 s de boost d'atterrissage. */
+export const TRICK_PERFECT_BONUS = 0.25;
+/** Nombre max de figures par saut. */
+export const TRICK_MAX_CHAIN = 3;
+/** Boost d'atterrissage : durée de base (s) après 1 figure. */
+export const LANDING_BOOST_BASE = 0.6;
+/** Durée ajoutée par figure supplémentaire (s). */
+export const LANDING_BOOST_PER_EXTRA = 0.25;
+/** Multiplicateur de vmax du boost d'atterrissage. */
+export const LANDING_BOOST_MULT = 1.32;
+/** Atterrissage raté (figure non finie) : multiplicateur de vitesse. */
+export const TRICK_FAIL_SPEED_MULT = 0.8;
+/** Durée du wobble visuel après un atterrissage raté (s). */
+export const TRICK_FAIL_WOBBLE = 0.6;
+/** Multiplicateur de braquage pendant le wobble. */
+export const TRICK_FAIL_STEER_MULT = 0.4;
+
+// ───────────────────────────── Murs ─────────────────────────────
+/** Rayon de collision du kart (m). */
+export const KART_RADIUS = 0.9;
+/** Un vrai choc (≥ WALL_HIT_MIN_NORMAL_SPEED) annule le drift et sa charge (DESIGN §3.2). */
+/** Perte de vitesse lors d'un choc contre un mur (fraction conservée). */
+export const WALL_SPEED_KEEP = 0.7;
+/** Vitesse normale minimale (m/s) pour considérer un vrai choc (sinon simple frottement). */
+export const WALL_HIT_MIN_NORMAL_SPEED = 1.5;
+/** Vitesse (rad/s, × part du cap dirigée dans le mur) à laquelle le nez est réorienté le long du mur. */
+export const WALL_DEFLECT_RATE = 3;
+
+// ───────────────────────────── Visuel kart ─────────────────────────────
+/** Vitesse d'alignement du kart sur la normale du sol (1/s). */
+export const VISUAL_ALIGN_RATE = 10;
+/** Raideur de la suspension visuelle (1/s²). */
+export const SUSPENSION_STIFFNESS = 260;
+/** Amortissement de la suspension visuelle (1/s). */
+export const SUSPENSION_DAMPING = 18;
+/** Rayon des roues (m), pour la rotation visuelle. */
+export const WHEEL_RADIUS = 0.32;
+
+// ───────────────────────────── Caméra ─────────────────────────────
+export const CAMERA_DISTANCE = 6.2;
+export const CAMERA_HEIGHT = 2.6;
+/** Recul supplémentaire en l'air (m). */
+export const CAMERA_AIR_EXTRA_DISTANCE = 2.2;
+export const CAMERA_AIR_EXTRA_HEIGHT = 1.0;
+/** Point visé devant le kart (m). */
+export const CAMERA_LOOK_AHEAD = 4;
+/** Fréquence du ressort critique de la caméra (rad/s). */
+export const CAMERA_SPRING_OMEGA = 9;
+/** Décalage latéral pendant un drift (m). */
+export const CAMERA_DRIFT_OFFSET = 1.3;
+/** Roll pendant un drift (rad). */
+export const CAMERA_DRIFT_ROLL = 0.06;
+export const CAMERA_FOV_MIN = 70;
+export const CAMERA_FOV_MAX = 85;
+/** FOV ajouté pendant tout boost (°), plafonné à CAMERA_FOV_CAP. */
+export const CAMERA_FOV_BOOST = 6;
+export const CAMERA_FOV_CAP = 90;
+/** Shake : intensité sur choc mur / atterrissage (0..1, trauma). */
+export const SHAKE_WALL = 0.55;
+export const SHAKE_LANDING = 0.35;
+export const SHAKE_DECAY = 2.2;
+export const SHAKE_MAX_OFFSET = 0.35;
+
+// ───────────── Caméra : occlusion par les rivaux (v0.2.2, retour PO « un kart collé derrière cache la vue ») ─────────────
+/** Rayon (m) autour du segment caméra → joueur/point visé dans lequel un kart rival est considéré comme occultant. */
+export const CAMERA_OCCLUSION_RADIUS = 1.7;
+/** Un rival à moins de cette distance (m) de la caméra est estompé quoi qu'il arrive. */
+export const CAMERA_OCCLUSION_NEAR = 3.5;
+/** Opacité d'un kart occultant (0..1). */
+export const CAMERA_OCCLUSION_OPACITY = 0.25;
+/** Vitesse de fondu de l'opacité (1/s, lissage exponentiel). */
+export const CAMERA_OCCLUSION_FADE_RATE = 12;
+/** Étiquette de nom masquée si le rival est plus proche de la caméra que le joueur + cette marge (m) et à moins de TAG_DIST. */
+export const CAMERA_OCCLUSION_TAG_MARGIN = 1.5;
+export const CAMERA_OCCLUSION_TAG_DIST = 14;
+/** « Kart collé derrière » : rival dans cette distance (m) derrière le joueur… */
+export const CAMERA_OCCLUSION_TAILGATE_DIST = 6;
+/** …et à moins de cet écart latéral (m) de l'axe du joueur. */
+export const CAMERA_OCCLUSION_TAILGATE_LATERAL = 2.6;
+/** Hauteur (m) et recul (m) ajoutés à la caméra quand un kart est collé derrière (lissés). */
+export const CAMERA_OCCLUSION_EXTRA_HEIGHT = 1.1;
+export const CAMERA_OCCLUSION_EXTRA_DISTANCE = 1.0;
+/** Vitesse du lissage de la remontée de caméra (1/s). */
+export const CAMERA_OCCLUSION_BLEND_RATE = 3;
+/** Distance horizontale minimale caméra ↔ kart joueur (m) : la caméra ne rentre jamais dans le kart. */
+export const CAMERA_OCCLUSION_MIN_PLAYER_DIST = 3.2;
+
+// ───────────────────────────── Respawn / affichage ─────────────────────────────
+/** Respawn (« drone de presse ») : durée de la dépose sur la spline (s). */
+export const RESPAWN_TIME = 1.2;
+/** Vitesse rendue au kart à la fin du respawn (fraction de vmax). */
+export const RESPAWN_SPEED_FRAC = 0.4;
+/** Hauteur de départ de la dépose (m). */
+export const RESPAWN_DROP_HEIGHT = 3;
+/** Seuil des lignes de vitesse (fraction de vmax) — réservé (rendu M4). */
+export const SPEEDLINES_THRESHOLD = 0.85;
+
+// ═════════════════════════════ Milestone 2 ═════════════════════════════
+
+// ───────────────────────────── Stats personnage (DESIGN §4.1) ─────────────────────────────
+/** vmax ± 0.8 m/s par point d'écart à 3 (Vitesse). */
+export const STAT_SPEED_STEP = 0.8;
+/** ENGINE_ACCEL × (1 ± 0.12) par point d'écart à 3 (Accélération). */
+export const STAT_ACCEL_STEP = 0.12;
+/** TURN_RATE_* et DRIFT_TURN_* × (1 ± 0.07) par point d'écart à 3 (Maniabilité). */
+export const STAT_HANDLING_STEP = 0.07;
+/** Masse de collision = 1 + (Poids − 3) × 0.25. */
+export const STAT_WEIGHT_STEP = 0.25;
+/** Durée des effets subis × (1 − (Poids − 3) × 0.05). */
+export const STAT_WEIGHT_EFFECT_STEP = 0.05;
+
+// ───────────────────────────── Difficulté (DESIGN §6) ─────────────────────────────
+/** Vitesse globale (vmax de tous les karts, joueur compris). */
+export const DIFFICULTY_SPEED_MULT: Readonly<Record<'50cc' | '100cc' | '150cc' | 'elysee', number>> = {
+  '50cc': 0.8,
+  '100cc': 0.9,
+  '150cc': 1.0,
+  /** Élysée — 200cc : vitesse moteur ×1.1 pour tous (joueur compris). */
+  elysee: 1.1,
+};
+
+// ───────────────────────────── Effets subis (objets, KartControl) ─────────────────────────────
+/** Garde-fou : aucune culbute ne dure plus de 1.2 s (DESIGN §4.2 règles A4). */
+export const SPINOUT_MAX_DURATION = 1.2;
+/** Nombre de tours visuels pendant une culbute complète. */
+export const SPINOUT_VISUAL_TURNS = 2;
+/** Décélération pendant une culbute (m/s²) : le kart glisse jusqu'à l'arrêt partiel. */
+export const SPINOUT_DECEL = 12;
+/** Glissade (Tract) : part du braquage conservée. */
+export const SLIP_STEER_MULT = 0.25;
+/** Glissade : amplitude du lacet parasite (rad/s). */
+export const SLIP_WOBBLE_RATE = 2.2;
+/** Glissade : multiplicateur de grip latéral. */
+export const SLIP_GRIP_MULT = 0.35;
+
+// ───────────────────────────── Collisions kart-kart (M2.7) ─────────────────────────────
+/** Rayon de la sphère de collision kart-kart (m). */
+export const KART_COLLISION_RADIUS = KART_RADIUS;
+/** Écart vertical max (m) pour que deux karts se touchent (sinon l'un passe au-dessus). */
+export const KART_COLLISION_MAX_DY = 1.2;
+/** Coefficient de rebond (0 = mou, 1 = élastique). */
+export const KART_BUMP_RESTITUTION = 0.35;
+/** Vitesse d'impact (m/s, composante normale) au-delà de laquelle on perd un peu de vitesse. */
+export const KART_BUMP_MIN_SPEED = 2;
+/** Fraction de vitesse conservée sur un choc franc (perte modérée). */
+export const KART_BUMP_SPEED_KEEP = 0.92;
+/** Petit rebond latéral ajouté (m/s) pour décoller les karts. */
+export const KART_BUMP_PUSH = 1.2;
+/** Shake caméra quand le joueur est bousculé. */
+export const SHAKE_BUMP = 0.25;
+
+// ───────────────────────────── Hors-limites / respawn auto (DESIGN §6) ─────────────────────────────
+/** Respawn si le kart tombe à plus de 8 m sous le dernier sol touché. */
+export const OOB_FALL_DEPTH = 8;
+/** Respawn si bloqué contre un mur pendant 3 s… */
+export const OOB_STUCK_TIME = 3;
+/** Distance au mur (m) en deçà de laquelle le kart est considéré « contre le mur ». */
+export const OOB_WALL_TOUCH = 0.05;
+/** …à moins de 3 m/s. */
+export const OOB_STUCK_SPEED = 3;
+
+// ───────────────────────────── Course (DESIGN §6) ─────────────────────────────
+export const RACE_LAPS = 3;
+export const RACE_RACERS = 8;
+/** Portes réparties uniformément si `track.checkpoints` est absent. */
+export const DEFAULT_CHECKPOINT_COUNT = 12;
+/** Anti-triche : un saut de t (fraction de tour) plus grand en un pas ne franchit aucune porte. */
+export const CHECKPOINT_MAX_STEP_T = 0.1;
+/** Grille de repli (si `track.gridSlots` absent) : écart entre colonnes / rangs, recul de la 2e colonne (m). */
+export const GRID_COLUMN_SPACING = 4;
+export const GRID_ROW_SPACING = 6;
+export const GRID_COLUMN_STAGGER = 3;
+/** Durée d'un feu du compte à rebours (s) ; 3 feux puis vert. */
+export const COUNTDOWN_STEP = 1;
+export const COUNTDOWN_LIGHTS = 3;
+/** Départ turbo (A1) : accélérer (front montant) dans [−0.55 ; −0.25] s avant le vert… */
+export const START_BOOST_WINDOW_MIN = -0.55;
+export const START_BOOST_WINDOW_MAX = -0.25;
+/** …donne un boost de 1.0 s ×1.35. */
+export const START_BOOST_DURATION = 1.0;
+export const START_BOOST_MULT = 1.35;
+/** Accélérateur enfoncé avant −1.0 s (et maintenu au vert) ⇒ calage de 0.8 s. */
+export const START_STALL_BEFORE = -1.0;
+export const START_STALL_TIME = 0.8;
+/** Rubber-banding des bots : vmax × lerp(MAX → MIN) quand l'écart au joueur va de −RANGE à +RANGE (m). */
+export const RUBBERBAND_MIN = 0.94;
+export const RUBBERBAND_MAX = 1.06;
+export const RUBBERBAND_RANGE = 150;
+/** En 150cc, amplitude réduite à ±3 %. */
+export const RUBBERBAND_150CC_AMPLITUDE = 0.03;
+/**
+ * v0.3 — Bornes du rubber-banding par difficulté : `max` quand le bot est ≥ RANGE derrière le joueur,
+ * `min` quand il est ≥ RANGE devant. Plus d'aide aux attardés en 150cc / Élysée, jamais au-delà de RUBBERBAND_CAP.
+ */
+export const RUBBERBAND_BY_DIFFICULTY: Readonly<Record<'50cc' | '100cc' | '150cc' | 'elysee', { min: number; max: number }>> = {
+  '50cc': { min: 0.94, max: 1.04 },
+  '100cc': { min: 0.94, max: 1.06 },
+  '150cc': { min: 0.97, max: 1.07 },
+  elysee: { min: 0.98, max: 1.08 },
+};
+/** Plafond absolu du multiplicateur de vmax des bots (aucune vitesse surnaturelle). */
+export const RUBBERBAND_CAP = 1.08;
+/** Après l'arrivée du joueur : délai avant le tableau final (s) et attente max des bots (s). */
+export const RESULTS_DELAY = 1.5;
+export const RESULTS_MAX_WAIT = 20;
+/** Vitesse moyenne de repli (m/s) pour estimer le temps des bots non arrivés. */
+export const RESULTS_ESTIMATE_MIN_SPEED = 12;
+
+// ───────────────────────────── Grands Prix (DESIGN §6.1) ─────────────────────────────
+/** Barème des points, de la 1re à la 8e place (15-12-10-8-6-4-2-1). */
+export const GP_POINTS: readonly number[] = [15, 12, 10, 8, 6, 4, 2, 1];
+/** Tours par course de Grand Prix (fixe). */
+export const GP_LAPS = 3;
+/** Titre « Élu au premier tour » : 1er avec au moins cet écart de points sur le 2e. */
+export const GP_LANDSLIDE_GAP = 10;
+
+// ───────────────────────────── Signature (A4) ─────────────────────────────
+/** Bonus de jauge : mini-turbo violet. */
+export const SIGNATURE_BONUS_ULTRA = 0.1;
+/** Bonus de jauge par figure réussie. */
+export const SIGNATURE_BONUS_TRICK = 0.08;
+/** Bonus de jauge quand un objet lancé touche (event 'hit' avec racerId ≠ targetId). */
+export const SIGNATURE_BONUS_HIT = 0.05;
+/** Obstacles mobiles (M3) : écart vertical max pour une collision kart-cylindre (m). */
+export const OBSTACLE_MAX_DY = 3;
+
+// ───────────────────────────── Répliques (DESIGN §4.4) ─────────────────────────────
+/** Durée d'affichage (s) de la bulle BD d'une réplique (signature, dépassement pour le podium, arrivée). */
+export const CATCHPHRASE_BUBBLE_TIME = 1.5;
+
+// ───────────────────────────── Pièces « 1 € RF » (DESIGN §Pièces, src/coins) ─────────────────────────────
+/** Pièces max portées par un kart. */
+export const COIN_MAX = 10;
+/** Bonus de vmax par pièce portée (+1 % chacune, multiplicateur `Kart.coinSpeedMult`). */
+export const COIN_SPEED_PER_COIN = 0.01;
+/** Mini-boost au ramassage : durée (s) et multiplicateur de vmax. */
+export const COIN_PICKUP_BOOST_TIME = 0.15;
+export const COIN_PICKUP_BOOST_MULT = 1.08;
+/** Pièces perdues quand le kart est touché / culbuté / glisse (applySpinout / applySlip). */
+export const COIN_LOSS_HIT = 3;
+/** Pièces perdues sur un choc de mur fort (vitesse normale ≥ COIN_WALL_LOSS_MIN_SPEED m/s). */
+export const COIN_LOSS_WALL = 1;
+export const COIN_WALL_LOSS_MIN_SPEED = 6;
+/** Pièces éjectées : délai avant d'être ramassables (s), durée de vie au sol (s), vitesses d'éjection (m/s). */
+export const COIN_DROP_PICKUP_DELAY = 0.8;
+export const COIN_DROP_LIFETIME = 10;
+export const COIN_DROP_SPEED_H = 4.5;
+export const COIN_DROP_SPEED_UP = 6;
+/** Taille du pool de pièces éjectées (partagé par tous les karts). */
+export const COIN_DROP_POOL = 48;
+/** Réapparition d'une pièce de circuit ramassée (s). */
+export const COIN_RESPAWN_TIME = 12;
+/** Rayon de ramassage horizontal (m) et tolérance verticale (m) autour du centre du kart. */
+export const COIN_PICKUP_RADIUS = 1.6;
+export const COIN_PICKUP_HEIGHT = 1.8;
+/** Hauteur du centre d'une pièce au-dessus du sol (m). */
+export const COIN_HEIGHT = 0.8;
+/** Placement : pièces par groupe (4–6), espacement (m), nombre de groupes par tour (cible / bornes). */
+export const COIN_GROUP_MIN = 4;
+export const COIN_GROUP_MAX = 6;
+export const COIN_SPACING = 2.6;
+export const COIN_GROUPS_TARGET = 12;
+export const COIN_GROUPS_MIN = 10;
+export const COIN_GROUPS_MAX = 14;
+/** Écart minimal entre deux groupes le long du tracé (m) et zone vide autour de la ligne de départ (m). */
+export const COIN_GROUP_MIN_GAP = 28;
+export const COIN_START_CLEAR = 30;
+/** Distance minimale (m, horizontale) entre une pièce et une boîte à objets. */
+export const COIN_ITEMBOX_CLEARANCE = 4;
+/** Virage serré : courbure ≥ 1/COIN_TIGHT_RADIUS ; pièces décalées vers l'intérieur à cette fraction de la demi-largeur de route. */
+export const COIN_TIGHT_RADIUS = 45;
+export const COIN_INSIDE_FRAC = 0.55;
+/** Écart minimal entre un groupe « virage » et les autres groupes : fraction de la longueur du tour (répartit les apex). */
+export const COIN_CORNER_GAP_FRAC = 1 / 18;
+/** Tremplins : vitesse horizontale supposée au décollage (fraction de MAX_SPEED) pour poser l'arc de pièces. */
+export const COIN_RAMP_SPEED_FRAC = 0.85;
+
+/* ───────────────────────── Multijoueur en ligne (DESIGN §12.2, src/net) ───────────────────────── */
+/** Version du protocole réseau (incluse dans l'id de room : deux versions ne se voient pas). */
+export const NET_PROTOCOL_VERSION = 1;
+/** Longueur du code de salon (lettres sans I ni O). */
+export const NET_ROOM_CODE_LEN = 5;
+export const NET_ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+/** Humains max dans un salon (hôte compris) ; hôte sur mobile. */
+export const NET_MAX_HUMANS = 8;
+export const NET_MAX_HUMANS_MOBILE_HOST = 4;
+/** Pseudo : longueur max. */
+export const NET_NAME_MAX = 12;
+/** Tick réseau = NET_TICK_STEPS pas de physique (2 × 1/120 s = 60 Hz). */
+export const NET_TICK_STEPS = 2;
+/** Inputs récents répétés dans chaque paquet client → hôte (redondance contre les pertes). */
+export const NET_INPUT_REDUNDANCY = 4;
+/** L'hôte répète le dernier input reçu au plus NET_INPUT_HOLD s, puis input neutre. */
+export const NET_INPUT_HOLD = 0.25;
+/** File d'inputs côté hôte au-delà de laquelle on rattrape (ticks). */
+export const NET_INPUT_QUEUE_MAX = 6;
+/** Fréquence des snapshots (Hz) ; repli en saturation (RTT > NET_RTT_SATURATED pendant 2 s). */
+export const NET_SNAPSHOT_HZ = 30;
+export const NET_SNAPSHOT_HZ_LOW = 20;
+export const NET_RTT_SATURATED = 250;
+/** Quantification des positions (m) et des vitesses (m/s). */
+export const NET_POS_QUANT = 0.02;
+export const NET_VEL_QUANT = 0.01;
+/** Projectiles / pièges transmis au plus par snapshot. */
+export const NET_MAX_PROJECTILES = 16;
+/** Réconciliation : écart ignoré sous NET_RECONCILE_MIN (m), lissé sur NET_SMOOTH_TIME, replacé d'un coup au-delà de NET_SNAP_DIST. */
+export const NET_RECONCILE_MIN = 0.5;
+export const NET_SMOOTH_TIME = 0.1;
+export const NET_SNAP_DIST = 3;
+/** Historique de prédiction du client (ticks). */
+export const NET_HISTORY_TICKS = 128;
+/** Interpolation des karts distants : retard (s) et extrapolation max (s). */
+export const NET_INTERP_DELAY = 0.1;
+export const NET_EXTRAPOLATE_MAX = 0.15;
+/** Sans paquet pendant NET_TIMEOUT s : client → bot (hôte) ; hôte → « Dissolution » (client). */
+export const NET_TIMEOUT = 3;
+/** Départ synchronisé : feux lancés NET_START_DELAY s après l'ordre de l'hôte (horloge de l'hôte). */
+export const NET_START_DELAY = 2;
+/** Ping : période (s), seuils d'affichage (ms). */
+export const NET_PING_INTERVAL = 1;
+export const NET_PING_WARN = 80;
+export const NET_PING_BAD = 150;
+/** Signalisation : délai avant d'essayer le relais suivant (s). */
+export const NET_SIGNAL_TIMEOUT = 8;
+
+// ───────────────────────────── Écran partagé 2 joueurs (DESIGN §12, src/core/SplitScreen.ts) ─────────────────────────────
+/** Ratio largeur/hauteur de la fenêtre à partir duquel on coupe gauche/droite (sinon haut/bas, défaut). */
+export const SPLIT_VERTICAL_MIN_ASPECT = 2.2;
+/** Multiplicateur des distances de LOD des monuments en écran partagé (< 1 = bascule plus tôt sur le modèle simple). */
+export const SPLIT_LOD_SCALE = 0.6;
+/** Plan lointain des caméras en écran partagé = fin du brouillard + cette marge (m). */
+export const SPLIT_FAR_MARGIN = 30;
+/** Au-delà de cette distance à la caméra la plus proche, plus de particules par kart en écran partagé (m). */
+export const SPLIT_FX_FAR = 60;
+/** Une seule shadow map, centrée sur le barycentre de J1/J2 : taille (px) et demi-côté du frustum (m) — DESIGN §12.1. */
+export const SPLIT_SHADOW_MAP = 1024;
+export const SPLIT_SHADOW_HALF = 40;
+/** Brouillard (fin) × ce facteur en écran partagé (masque le plan lointain rapproché) — DESIGN §12.1. */
+export const SPLIT_FOG_MULT = 0.75;
+/** pixelRatio imposé en écran partagé — DESIGN §12.1. */
+export const SPLIT_PIXEL_RATIO = 1;
+/** LOD des karts par vue en écran partagé : roues masquées au-delà (m), visage masqué au-delà (m). */
+export const SPLIT_KART_WHEEL_LOD_DIST = 24;
+export const SPLIT_KART_FACE_LOD_DIST = 45;
+/** Étiquettes de nom masquées au-delà de cette distance à la caméra de la vue (m), écran partagé. */
+export const SPLIT_TAG_DIST = 45;
+
+// ───────────────────────────── Aspiration / slipstream (A11, DESIGN §A11, src/physics/slipstream.ts) ─────────────────────────────
+/** Distance max (m, horizontale) derrière le kart de tête pour être dans son aspiration. */
+export const SLIPSTREAM_MAX_DIST = 14;
+/** Demi-angle (rad) du cône d'aspiration autour de l'axe arrière du kart de tête (±12°). */
+export const SLIPSTREAM_CONE_HALF_ANGLE = (12 * Math.PI) / 180;
+/** Vitesse longitudinale minimale du suiveur, en fraction de sa vmax de base. */
+export const SLIPSTREAM_MIN_SPEED_FRAC = 0.5;
+/** Temps (s) de remplissage complet de la jauge d'aspiration (conditions tenues). */
+export const SLIPSTREAM_FILL_TIME = 1.5;
+/** Temps (s) de vidage complet de la jauge quand les conditions cessent. */
+export const SLIPSTREAM_DRAIN_TIME = 0.5;
+/** Multiplicateur de vmax pendant le remplissage (+3 %). */
+export const SLIPSTREAM_VMAX_MULT = 1.03;
+/** Mini-boost déclenché jauge pleine : durée (s) et multiplicateur (via applyBoost). */
+export const SLIPSTREAM_BOOST_DURATION = 0.8;
+export const SLIPSTREAM_BOOST_MULT = 1.15;
+/** Délai (s) après le mini-boost avant de pouvoir recharger la jauge. */
+export const SLIPSTREAM_COOLDOWN = 2;
+/** Anti-mur : écart d'abscisse curviligne toléré (m) au-delà de la distance euclidienne (piste = chemin, pas de raccourci à travers un mur). */
+export const SLIPSTREAM_TRACK_SLACK = 3;
+/** Anti-mur : rapport max entre écart curviligne et distance euclidienne. */
+export const SLIPSTREAM_TRACK_RATIO = 1.3;
+/** Caméra : FOV ajouté (°) pendant le remplissage de l'aspiration du kart suivi. */
+export const CAMERA_FOV_SLIPSTREAM = 2.5;
+
+// ───────────────────────────── Contre-la-montre & fantôme (src/ghost, DESIGN §Contre-la-montre) ─────────────────────────────
+/** Tours d'un contre-la-montre. */
+export const TT_LAPS = 3;
+/** Nombre de « Petit Turbo de campagne » donnés au départ d'un contre-la-montre (touche Objet). */
+export const TT_BOOSTS = 3;
+/** Durée (s) et multiplicateur de vmax d'un « Petit Turbo de campagne » (≈ Coalition Boost). */
+export const TT_BOOST_DURATION = 1.3;
+export const TT_BOOST_MULT = 1.4;
+/** Fréquence d'échantillonnage du fantôme (Hz). */
+export const GHOST_SAMPLE_RATE = 30;
+/** Durée max enregistrée (s) : au-delà, l'enregistrement s'arrête (tampons pré-alloués). */
+export const GHOST_MAX_DURATION = 900;
+/** Opacité du kart fantôme. */
+export const GHOST_OPACITY = 0.42;
+/** Teinte bleutée mélangée à la couleur d'origine des matériaux du fantôme (0..1). */
+export const GHOST_TINT = 0.45;
+export const GHOST_TINT_COLOR = 0x7fb8ff;
+/** Taille max (caractères base64) d'un fantôme stocké en localStorage. */
+export const GHOST_MAX_STORED_CHARS = 60_000;
+/** Taille max (caractères) d'un fantôme partagé par lien `?ghost=`. */
+export const GHOST_MAX_LINK_CHARS = 8_192;
+/** Durée d'affichage (s) de l'écart intermédiaire au fantôme. */
+export const GHOST_SPLIT_SHOW_TIME = 2.5;
+/** Écran partagé haut/bas : ratio de référence du champ horizontal (celui du solo en 16:9) — FOV vertical réduit d'autant. */
+export const SPLIT_FOV_REF_ASPECT = 16 / 9;
+
+// ===========================================================================
+// VARIANT_* — Variantes de circuits (ajout agent-track-artist, lues par src/track/variants)
+// ===========================================================================
+/** Hambourg sous la pluie : multiplicateur de grip de surface sur tout le circuit. */
+export const VARIANT_RAIN_GRIP_MULT = 0.85;
+/** Hambourg sous la pluie : flaques supplémentaires — grip (aquaplaning) et vmax sur la flaque (avant ×VARIANT_RAIN_GRIP_MULT). */
+export const VARIANT_RAIN_PUDDLE_GRIP = 0.7;
+export const VARIANT_RAIN_PUDDLE_SPEED = 0.95;

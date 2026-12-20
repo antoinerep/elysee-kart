@@ -1,0 +1,1220 @@
+/**
+ * Boucle de jeu : renderer, scène, pas fixe FIXED_DT (accumulateur, max MAX_STEPS_PER_FRAME) +
+ * interpolation du visuel, menus (titre → pilote → circuit) sur une course de démo en arrière-plan,
+ * course (RaceManager), pause (Échap/P), reset du kart (R), aide (H), réglages du son (M).
+ * v0.2.2 : occlusion caméra (rivaux entre la caméra et le joueur estompés, étiquettes masquées, caméra
+ * remontée si un kart est collé derrière) et minimap (touche N).
+ * Audio : AudioEngine (moteurs, SFX relayés depuis les GameEvent + compteurs du kart joueur, musique).
+ */
+import * as THREE from 'three';
+import type { Difficulty, GameEvent, KartInput, TrackData } from './types';
+import { Input } from './Input';
+import { RaceManager, type RaceOptions } from './RaceManager';
+import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
+import type { NetRaceDriver } from '../net/NetRace';
+import type { Kart } from '../physics/Kart';
+import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, MAX_STEPS_PER_FRAME } from '../physics/tuning';
+import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
+import { Minimap, type HazardLookup } from '../ui/Minimap';
+import { KartModel } from '../render/KartModel';
+import { NameTag } from '../render/NameTag';
+import { SpeechBubble } from '../render/SpeechBubble';
+import { CameraRig } from '../render/CameraRig';
+import { KartFx, Particles } from '../fx/Particles';
+import { CoinRenderer } from '../coins/CoinRenderer';
+import { playCoinSound } from '../coins/coinSound';
+import { Hud } from '../ui/Hud';
+import { Menus, type MenuTrack } from '../ui/Menus';
+import { CHARACTERS, bubbleLines } from '../data/characters';
+import { AudioEngine, type AudioEventType, type BotEngineState, type PlayerAudioState } from '../audio/AudioEngine';
+import { AudioSettings } from '../ui/AudioSettings';
+import { CharacterPreview } from '../render/CharacterPreview';
+import type { MenuAction } from './Input';
+import { StatusIcons } from '../render/StatusIcons';
+import { Telegraph } from '../render/Telegraph';
+import { FAMILY_COLORS, ITEM_POWERS, signaturePower } from '../ui/powers';
+import { SplitScreen, hudInset, type SplitLayout, type ViewRect } from './SplitScreen';
+import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
+import type { RacerState } from './types';
+import { RecordBook } from '../records/Records';
+import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
+import { formatTime } from './LapTimer';
+import { GraphicsQuality } from '../render/Quality';
+import { GraphicsSettings } from '../ui/GraphicsSettings';
+import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
+import { warmupShaders } from '../render/warmup';
+import { GrandPrixMode } from '../grandprix/GrandPrixMode';
+import { GhostDirector, TT_DIFFICULTY, TT_RECORD_CATEGORY, type TimeTrialStart } from '../ghost/GhostDirector';
+import { TT_LAPS } from '../physics/tuning';
+
+const LIGHT_OFFSET = new THREE.Vector3(28, 46, 18);
+/** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
+const FX_NEAR = 35;
+const FX_FAR = 90;
+/** Délai minimal entre deux bulles « dépassement » d'un même pilote (s). */
+const BUBBLE_OVERTAKE_COOLDOWN = 5;
+
+export interface GameStats {
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  triangles: number;
+}
+
+export interface TrackProvider extends MenuTrack {
+  create: (() => TrackData) | null;
+}
+
+export interface StartRaceOptions {
+  characterId?: string;
+  difficulty?: Difficulty;
+  skipCountdown?: boolean;
+  bots?: number;
+  trackId?: string;
+  laps?: number;
+  /** Joueurs locaux : 2 = écran partagé (J2 = `characterId2`, différent de J1). Défaut 1. */
+  players?: number;
+  characterId2?: string;
+  /** Contre-la-montre (src/ghost) : solo, sans bots ni objets, TT_LAPS tours, 150cc, contre un fantôme. */
+  timeTrial?: TimeTrialStart;
+  /** Grand Prix (src/grandprix) : adversaires imposés (ordre de la grille, pole en tête). */
+  opponentIds?: string[];
+  /** Manche de Grand Prix (sinon, le GP en cours est quitté). */
+  grandPrix?: boolean;
+}
+
+/** Joueur local (debug / tests : `__game.players`). */
+export interface LocalPlayerInfo {
+  index: number;
+  racerId: number;
+  kart: Kart;
+  racer: RacerState;
+  camera: THREE.PerspectiveCamera;
+  viewport: ViewRect;
+}
+
+export interface GameDeps {
+  tracks: TrackProvider[];
+  createBotBrain?: BotBrainFactory;
+  createItemSystem?: ItemSystemFactory;
+  /** Dangers actifs publiés par src/items (minimap), optionnel. */
+  hazards?: HazardLookup;
+}
+
+const _camPos = new THREE.Vector3();
+const _shadowMid = new THREE.Vector3();
+const _camFwd = new THREE.Vector3();
+const _listener = { position: _camPos, forward: _camFwd };
+/** Centres visuels (joueur / rival) pour le test d'occlusion. */
+const _pCenter = new THREE.Vector3();
+const _kCenter = new THREE.Vector3();
+/** Hauteur du centre visuel d'un kart au-dessus de sa position (m). */
+const KART_CENTER_Y = 0.7;
+const _playerAudio: PlayerAudioState = {
+  speed: 0,
+  maxSpeed: 1,
+  throttle: 0,
+  drifting: false,
+  driftLevel: 0,
+  airborne: false,
+  boosting: false,
+  onSurface: 'road',
+  roulette: false,
+};
+/** Événements audio pré-alloués (émis depuis les compteurs du kart joueur). */
+const _audioEvt: { type: AudioEventType; level?: number } = { type: 'miniturbo', level: 1 };
+
+function menuSound(a: MenuAction): AudioEventType {
+  return a === 'confirm' ? 'menuSelect' : 'menuMove';
+}
+
+export class Game {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly cameraRig: CameraRig;
+  readonly particles: Particles;
+  readonly hud: Hud;
+  readonly menus: Menus;
+  readonly input: Input;
+  readonly audio: AudioEngine;
+  readonly audioSettings: AudioSettings;
+  readonly minimap: Minimap;
+  /** v0.2.3 — Icônes d'état + halos au-dessus des karts affectés. */
+  readonly statusIcons: StatusIcons;
+  /** v0.2.3 — Aperçu au sol de la portée des pouvoirs à zone (joueur). */
+  readonly telegraph: Telegraph;
+  readonly stats: GameStats = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0 };
+  /** Perf — qualité graphique (préréglages + résolution dynamique, `render/Quality.ts`). */
+  readonly graphics: GraphicsQuality;
+  /** Panneau « Graphismes » (touche G). */
+  readonly graphicsSettings: GraphicsSettings;
+  /** Multiplicateur de LOD du préréglage de qualité (combiné avec l'écran partagé). */
+  private lodQuality = 1;
+  /** Grands Prix (src/grandprix) : coupes, scrutin, podium, sauvegarde. */
+  readonly gp: GrandPrixMode;
+  /** Records des tours / courses (localStorage `elysee-kart.records.v1`). */
+  readonly records = new RecordBook();
+  /** Suivi des records de la course en cours (null = démo / menus / course abandonnée). */
+  recordSession: RaceRecordSession | null = null;
+  /** Contre-la-montre & fantômes (src/ghost). */
+  readonly ghosts = new GhostDirector();
+
+  track: TrackData;
+  trackId = 'test';
+  race!: RaceManager;
+  /** 'menu' = menus sur course de démo ; 'race' = course du joueur. */
+  mode: 'menu' | 'race' = 'menu';
+  /** A quitté l'écran titre (menus ou course). */
+  started = false;
+  paused = false;
+
+  private readonly deps: GameDeps;
+  private readonly trackCache = new Map<string, TrackData>();
+  private models: KartModel[] = [];
+  private tags: (NameTag | null)[] = [];
+  private bubbles: SpeechBubble[] = [];
+  private prevRanks: number[] = [];
+  private lastBubbleAt: number[] = [];
+  private fx: KartFx[] = [];
+  private renderPos: THREE.Vector3[] = [];
+  /** Étiquette de nom masquée par l'occlusion caméra (par kart). */
+  private tagHidden: boolean[] = [];
+  /** Boost en cours issu d'un pouvoir (pas d'un pad / mini-turbo), par kart. */
+  private powerBoost: boolean[] = [];
+  /** Pièces « 1 € RF » : InstancedMesh unique (src/coins). */
+  coinView: CoinRenderer | null = null;
+  /** Désabonnement des sous-titres de voix. */
+  readonly unsubscribeSubtitles: () => void;
+  private readonly bubbleActive = (i: number): boolean => this.bubbles[i]?.active ?? false;
+  private lastRaceOpts: RaceOptions | null = null;
+  private virtualInput: KartInput | null = null;
+  /** Écran partagé : input virtuel du joueur 2 (tests). */
+  private virtualInput2: KartInput | null = null;
+  /** Écran partagé : viewports, caméra J2, occlusion par joueur, qualité réduite. */
+  readonly split: SplitScreen;
+  /** HUD du joueur 2 (couche de course seulement, sur la moitié basse / droite). */
+  readonly hud2: Hud;
+  /** Joueurs locaux de la course en cours (1 = solo, 2 = écran partagé). */
+  localPlayers = 1;
+  /** En ligne (src/net) : pilote réseau remplaçant `race.step` (null = hors ligne). */
+  net: NetRaceDriver | null = null;
+  /** En ligne : le joueur quitte la course (tableau final / pause → menu) — branché par src/net/LobbyUI. */
+  onNetLeave: (() => void) | null = null;
+  private readonly otherInputs: (KartInput | null)[] = [null];
+  private readonly yaws: number[] = [0, 0];
+  /** Position du moteur de J2 pour l'audio (collée à l'écouteur : pas de spatialisation conflictuelle). */
+  private readonly p2EnginePos = new THREE.Vector3();
+  private readonly snd2 = { wall: 0, landing: 0, mini: 0, trick: 0, airPeak: 0, prevSpeed: 0 };
+  private readonly sun: THREE.DirectionalLight;
+  private acc = 0;
+  private lastTime = -1;
+  private time = 0;
+  private running = false;
+  private readonly preview: CharacterPreview;
+  /** Moteurs des bots pour l'audio (tableau stable, mis à jour en place). */
+  private botEngines: BotEngineState[] = [];
+  // Compteurs du kart joueur déjà convertis en sons
+  private sndWall = 0;
+  private sndLanding = 0;
+  private sndMiniTurbo = 0;
+  private sndTrick = 0;
+  private sndAirPeak = 0;
+  private sndPrevSpeed = 0;
+  private sndRoulette = false;
+  private sndFinalLap = false;
+  private sndResults = false;
+
+  constructor(container: HTMLElement, hudRoot: HTMLElement, deps: GameDeps) {
+    this.deps = deps;
+    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Perf : pixelRatio plafonné (Retina ×2 = 4× les pixels) ; ajusté ensuite par `graphics` (préréglage / résolution dynamique).
+    r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    r.setSize(window.innerWidth, window.innerHeight);
+    r.shadowMap.enabled = true;
+    // PCFSoftShadowMap est retiré dans three r187 (warning + repli) : PCFShadowMap y est désormais filtré/doux.
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(r.domElement);
+    this.renderer = r;
+
+    const hemi = new THREE.HemisphereLight(0xdff1ff, 0x5b6b45, 1.4);
+    this.scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff3dc, 2.6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -38;
+    sc.right = 38;
+    sc.top = 38;
+    sc.bottom = -38;
+    sc.near = 1;
+    sc.far = 140;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 3;
+    this.scene.add(sun, sun.target);
+    this.sun = sun;
+
+    this.particles = new Particles();
+    this.scene.add(this.particles.root);
+    this.graphics = new GraphicsQuality({
+      renderer: r,
+      scene: this.scene,
+      sun,
+      particles: this.particles,
+      onLodScale: (s) => {
+        this.lodQuality = s;
+        if (this.track) this.split.scaleLods(this.track.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * s);
+      },
+    });
+    this.statusIcons = new StatusIcons(8);
+    this.scene.add(this.statusIcons.root);
+    this.telegraph = new Telegraph();
+    this.telegraph.setItem(ITEM_POWERS.coalition.telegraph, FAMILY_COLORS.boost);
+    this.scene.add(this.telegraph.mesh);
+    this.cameraRig = new CameraRig(window.innerWidth / window.innerHeight);
+    this.split = new SplitScreen(this.cameraRig);
+    this.hud = new Hud(hudRoot);
+    this.hud2 = new Hud(hudRoot, { playerId: 1, secondary: true });
+    // J2 juste au-dessus de J1 dans l'empilement (sous les menus / pause / tableau final).
+    // Hors écran partagé, la couche de J2 est retirée du document (aucun doublon de sélecteur pour le solo).
+    this.hud2.layer.remove();
+    this.hudRoot = hudRoot;
+    this.input = new Input(window);
+    this.input.onGamepadChange = (connected, name) =>
+      this.hud.toast(connected ? `Manette connectée : ${name.slice(0, 40)}` : 'Manette déconnectée');
+    this.minimap = new Minimap(hudRoot);
+    this.minimap.hazards = deps.hazards ?? null;
+    this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
+    this.menus.onStart = (sel) => this.startRace({ ...sel, skipCountdown: false });
+    this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
+    this.menus.onGrandPrix = () => this.gp.openMenu();
+    this.menus.setRecords(this.records);
+    this.hud.onPauseChoice = (c) => {
+      if (c === 'resume') this.setPaused(false);
+      else if (this.net) this.onNetLeave?.(); // en ligne : pas de « recommencer », retour au salon
+      else if (c === 'restart') this.restartRace();
+      else this.toMenu();
+    };
+    this.hud.onResultsChoice = (c) =>
+      this.net ? this.onNetLeave?.() : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.toMenu();
+
+    this.audio = new AudioEngine({ playerId: 0 });
+    this.audio.autoUnlock(window);
+    this.audioSettings = new AudioSettings(hudRoot, this.audio);
+    this.audioSettings.onUiSound = (kind) => this.sfx(kind);
+    this.audioSettings.onToggle = (open) => {
+      this.input.clearEdges();
+      if (open && this.mode === 'race' && !this.paused && !this.hud.resultsOpen) this.setPaused(true);
+    };
+    this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.stats.fps);
+    this.graphicsSettings.onUiSound = (kind) => this.sfx(kind);
+    this.graphicsSettings.onToggle = this.audioSettings.onToggle;
+    this.audio.playMusic('menu');
+    // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.
+    this.unsubscribeSubtitles = this.audio.voice.onSubtitle((name, text, dur) => {
+      if (text && this.mode === 'race') this.hud.showSubtitle(name, text, dur);
+    });
+
+    this.preview = new CharacterPreview(this.menus.previewCanvas);
+    this.menus.onCharacterChange = (def) => this.preview.setCharacter(def);
+    const sel = CHARACTERS.find((c) => c.id === this.menus.selection.characterId) ?? CHARACTERS[0];
+    this.preview.setCharacter(sel);
+
+    this.track = this.loadTrack('test');
+    this.scene.add(this.track.root);
+    this.applyEnvironment();
+    this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
+
+    window.addEventListener('resize', this.onResize);
+  }
+
+  /** Kart du joueur (racer 0). */
+  get kart(): Kart {
+    return this.race.playerKart;
+  }
+
+  private onResize = (): void => {
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.cameraRig.resize(window.innerWidth / window.innerHeight);
+    this.applySplitLayout();
+  };
+
+  private readonly hudRoot: HTMLElement;
+
+  /** Mise en page écran partagé (viewports, HUD par moitié, minimap, qualité) selon `localPlayers`. */
+  private applySplitLayout(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fogFar = this.track.environment?.fogFar ?? 520;
+    const sp = this.split;
+    const wasSplit = sp.layout !== 'none';
+    sp.configure(this.localPlayers, w, h, fogFar * SPLIT_FOG_MULT);
+    const layout: SplitLayout = sp.layout;
+    if ((layout !== 'none') !== wasSplit) this.applySplitQuality(layout !== 'none');
+    this.hud.setViewport(hudInset(layout, 0), layout);
+    this.hud2.setViewport(hudInset(layout, 1), layout);
+    const l2 = this.hud2.layer;
+    if (layout !== 'none' && !l2.isConnected) this.hudRoot.insertBefore(l2, this.hud.layer.nextSibling);
+    else if (layout === 'none' && l2.isConnected) l2.remove();
+    this.hudRoot.classList.toggle('split-h', layout === 'horizontal');
+    this.hudRoot.classList.toggle('split-v', layout === 'vertical');
+    sp.scaleLods(this.track.root, (layout === 'none' ? 1 : SPLIT_LOD_SCALE) * this.lodQuality);
+    if (layout === 'none') {
+      this.cameraRig.resize(w / Math.max(1, h));
+      this.split.restoreSolo(this.renderer, this.models);
+      this.renderer.info.autoReset = true;
+    } else this.renderer.info.autoReset = false;
+  }
+
+  /** Grand Prix (podium) : repasse en vue solo plein écran (viewport, HUD, caméra). */
+  setSoloView(): void {
+    this.localPlayers = 1;
+    this.input.setPlayerCount(1);
+    this.applySplitLayout();
+  }
+
+  /** Pixel ratio du solo, restauré en sortant de l'écran partagé. */
+  private soloPixelRatio = 0;
+
+  /** Préréglage « Écran partagé » (DESIGN §12.1) : pixelRatio 1, shadow map 1024 / 80 m, brouillard × 0,75. */
+  private applySplitQuality(on: boolean): void {
+    const r = this.renderer;
+    const sh = this.sun.shadow;
+    const sc = sh.camera;
+    if (on) {
+      this.soloPixelRatio = r.getPixelRatio();
+      r.setPixelRatio(Math.min(this.soloPixelRatio, SPLIT_PIXEL_RATIO));
+    } else if (this.soloPixelRatio > 0) r.setPixelRatio(this.soloPixelRatio);
+    r.setSize(window.innerWidth, window.innerHeight);
+    const size = on ? SPLIT_SHADOW_MAP : SOLO_SHADOW_MAP;
+    const half = on ? SPLIT_SHADOW_HALF : SOLO_SHADOW_HALF;
+    if (sh.mapSize.x !== size) {
+      sh.map?.dispose();
+      sh.map = null;
+      sh.mapSize.set(size, size);
+    }
+    sc.left = sc.bottom = -half;
+    sc.right = sc.top = half;
+    sc.updateProjectionMatrix();
+    if (on && this.scene.fog instanceof THREE.Fog) {
+      const env = this.track.environment;
+      this.scene.fog.far = (env?.fogFar ?? this.scene.fog.far) * SPLIT_FOG_MULT;
+      this.scene.fog.near = Math.min(this.scene.fog.near, this.scene.fog.far * 0.5);
+    } else if (!on) this.applyEnvironment();
+  }
+
+  /** Mise en page courante de l'écran partagé. */
+  get splitLayout(): SplitLayout {
+    return this.split.layout;
+  }
+
+  /** Joueurs locaux (J1, J2) : kart, concurrent, caméra, viewport. */
+  get players(): LocalPlayerInfo[] {
+    const out: LocalPlayerInfo[] = [];
+    const n = this.mode === 'race' ? this.localPlayers : 1;
+    for (let p = 0; p < n; p++) {
+      out.push({
+        index: p,
+        racerId: p,
+        kart: this.race.karts[p],
+        racer: this.race.racers[p],
+        camera: this.split.rigs[p].camera,
+        viewport: this.split.rects[Math.min(p, this.split.rects.length - 1)],
+      });
+    }
+    return out;
+  }
+
+  private loadTrack(id: string): TrackData {
+    const cached = this.trackCache.get(id);
+    if (cached) return cached;
+    const entry = this.deps.tracks.find((t) => t.id === id && t.create) ?? this.deps.tracks.find((t) => t.create);
+    if (!entry || !entry.create) throw new Error('Aucun circuit disponible');
+    const tr = entry.create();
+    // Perf : un matériau partagé entre variantes de shader (Mesh / InstancedMesh…) change de programme à chaque draw.
+    splitSharedMaterials(tr.root);
+    this.trackCache.set(entry.id, tr);
+    this.trackId = entry.id;
+    return tr;
+  }
+
+  private applyEnvironment(): void {
+    const env = this.track.environment ?? { skyColor: 0x9fd4ff, fogColor: 0xbfe3ff, fogNear: 120, fogFar: 520 };
+    this.scene.background = new THREE.Color(env.skyColor);
+    this.scene.fog = new THREE.Fog(env.fogColor, env.fogNear, env.fogFar);
+  }
+
+  private setTrack(id: string): void {
+    if (id === this.trackId && this.trackCache.has(id)) return;
+    const next = this.loadTrack(id);
+    if (next === this.track) return;
+    this.scene.remove(this.track.root);
+    this.track = next;
+    this.trackId = id;
+    this.scene.add(next.root);
+    this.applyEnvironment();
+    this.split.scaleLods(next.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * this.lodQuality);
+  }
+
+  /** (Re)crée la course et ses visuels. */
+  private buildRace(opts: RaceOptions, itemFactory?: ItemSystemFactory): void {
+    // Toute course reconstruite abandonne la précédente : ses records non encore enregistrés sont perdus.
+    this.recordSession?.abandon();
+    this.recordSession = null;
+    this.ghosts.end();
+    this.ttResultsHtml = '';
+    if (this.race) {
+      this.race.dispose();
+      for (const m of this.models) m.dispose();
+      for (const t of this.tags) t?.dispose();
+      for (const b of this.bubbles) b.dispose();
+    }
+    this.race = new RaceManager(this.scene, this.track, opts, {
+      createBotBrain: this.deps.createBotBrain,
+      createItemSystem: itemFactory ?? this.deps.createItemSystem,
+    });
+    this.coinView?.dispose();
+    this.coinView = new CoinRenderer(this.race.coins);
+    this.scene.add(this.coinView.mesh);
+    this.models = [];
+    this.tags = [];
+    this.bubbles = [];
+    this.prevRanks = [];
+    this.lastBubbleAt = [];
+    this.fx = [];
+    this.renderPos = [];
+    this.tagHidden = [];
+    this.powerBoost = [];
+    const sp = signaturePower(this.race.player.character);
+    this.telegraph.setSignature(opts.demo ? undefined : sp.telegraph, FAMILY_COLORS[sp.family]);
+    for (const r of this.race.racers) {
+      const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo });
+      // Écran partagé : tout le monde a une étiquette (celle d'un joueur est masquée dans SA vue seulement).
+      const tag = r.id === 0 && this.localPlayers < 2 ? null : new NameTag(r.character);
+      if (tag) m.root.add(tag.sprite);
+      const bubble = new SpeechBubble();
+      m.root.add(bubble.sprite);
+      this.bubbles.push(bubble);
+      this.prevRanks.push(r.rank);
+      this.lastBubbleAt.push(-1e9);
+      this.scene.add(m.root);
+      this.models.push(m);
+      this.tags.push(tag);
+      const fx = new KartFx();
+      fx.sync(this.race.karts[r.id]);
+      this.fx.push(fx);
+      this.renderPos.push(new THREE.Vector3().copy(this.race.karts[r.id].position));
+      this.tagHidden.push(false);
+      this.powerBoost.push(false);
+    }
+    this.cameraRig.attach(this.race.playerKart);
+    if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
+    this.split.reset(this.race.karts.length);
+    this.hud.bind(this.race);
+    if (this.localPlayers > 1) this.hud2.bind(this.race);
+    this.applySplitLayout();
+    this.minimap.bind(this.race, this.track, { trackId: this.trackId, localHumans: opts.demo ? 1 : this.net ? 1 : this.localPlayers });
+    this.acc = 0;
+
+    // Audio : moteurs des bots (positions = visuels interpolés) + compteurs du joueur
+    this.botEngines = [];
+    for (let i = 1; i < this.race.karts.length; i++) {
+      // J2 (écran partagé) : son moteur suit l'écouteur (pas de panoramique contradictoire avec J1).
+      const pos = i === 1 && this.localPlayers > 1 ? this.p2EnginePos : this.renderPos[i];
+      this.botEngines.push({ position: pos, speed: 0, maxSpeed: this.race.karts[i].vmax });
+    }
+    if (this.localPlayers > 1) {
+      const k2 = this.race.karts[1];
+      const s2 = this.snd2;
+      s2.wall = k2.wallHitCount;
+      s2.landing = k2.landingCount;
+      s2.mini = k2.miniTurboCount;
+      s2.trick = k2.trickStartCount;
+      s2.airPeak = 0;
+      s2.prevSpeed = 0;
+    }
+    this.audio.setBotEngines(this.botEngines);
+    const pk = this.race.playerKart;
+    this.sndWall = pk.wallHitCount;
+    this.sndLanding = pk.landingCount;
+    this.sndMiniTurbo = pk.miniTurboCount;
+    this.sndTrick = pk.trickStartCount;
+    this.sndAirPeak = 0;
+    this.sndPrevSpeed = 0;
+    this.sndRoulette = false;
+    this.sndFinalLap = false;
+    this.sndResults = false;
+    // Perf : passes de rendu sans re-sélection de programme par draw (DoubleSide transparent, ombres instanciées),
+    // puis préchauffage des shaders (objets masqués, karts estompés) → pas de saccade à la 1re apparition.
+    optimizeRenderPasses(this.scene);
+    warmupShaders(this.renderer, this.scene, this.cameraRig.camera, this.models);
+  }
+
+  private sfx(type: AudioEventType, level?: number): void {
+    _audioEvt.type = type;
+    _audioEvt.level = level;
+    this.audio.onEvent(_audioEvt);
+  }
+
+  /** Lance une course (menus, `__game.startRace`, Rejouer). */
+  startRace(o: StartRaceOptions = {}): void {
+    if (!o.grandPrix) this.gp.detach();
+    const tt = o.timeTrial ?? null;
+    if (tt) o = { ...o, players: 1, bots: 0, laps: TT_LAPS, difficulty: TT_DIFFICULTY, trackId: tt.friendGhost?.trackId ?? o.trackId };
+    if (o.trackId) this.setTrack(o.trackId);
+    const p1 = o.characterId ?? 'philippe';
+    const duo = (o.players ?? 1) >= 2;
+    const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
+    const opts: RaceOptions = {
+      playerCharacterId: p1,
+      difficulty: o.difficulty ?? '150cc',
+      skipCountdown: o.skipCountdown ?? false,
+      bots: o.bots,
+      laps: o.laps,
+      seed: Math.floor(Math.random() * 1e9),
+      coPlayerCharacterIds: p2 ? [p2] : undefined,
+      opponentIds: o.opponentIds,
+    };
+    this.localPlayers = p2 ? 2 : 1;
+    this.input.setPlayerCount(this.localPlayers);
+    this.hud2.showRace(this.localPlayers > 1);
+    this.lastRaceOpts = opts;
+    this.buildRace(opts, tt ? this.ghosts.itemFactory() : undefined);
+    this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1, this.hud);
+    this.beginRecords(this.localPlayers);
+    this.mode = 'race';
+    this.started = true;
+    this.paused = false;
+    this.hud.showPause(false);
+    this.hud.showRace(true);
+    this.minimap.setRaceActive(true);
+    this.menus.show(null);
+    this.input.clearEdges();
+    this.audio.setPaused(false);
+    const entry = this.deps.tracks.find((t) => t.id === this.trackId);
+    this.audio.playMusic(entry?.name ?? this.trackId);
+    this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
+  }
+
+  restartRace(): void {
+    const o = this.lastRaceOpts;
+    if (!o) return;
+    const tt = this.ghosts.ttStart;
+    if (tt) {
+      this.startRace({ characterId: o.playerCharacterId, trackId: this.trackId, timeTrial: tt });
+      return;
+    }
+    this.startRace({
+      characterId: o.playerCharacterId,
+      difficulty: o.difficulty,
+      skipCountdown: false,
+      bots: o.bots,
+      laps: o.laps,
+      trackId: this.trackId,
+      players: o.coPlayerCharacterIds && o.coPlayerCharacterIds.length > 0 ? 2 : 1,
+      characterId2: o.coPlayerCharacterIds?.[0],
+      opponentIds: o.opponentIds,
+      grandPrix: this.gp.racing,
+    });
+  }
+
+  /**
+   * En ligne (src/net) — lance une course décrite par `opts` (humains distants = coPlayerCharacterIds) et
+   * branche le pilote réseau créé par `makeDriver` (hôte : simule ; client : prédit/interpole). Un seul joueur local.
+   */
+  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver): void {
+    this.gp.detach();
+    this.disposeNet();
+    this.setTrack(trackId);
+    this.localPlayers = 1;
+    this.input.setPlayerCount(1);
+    this.hud2.showRace(false);
+    this.lastRaceOpts = opts;
+    this.buildRace(opts);
+    this.beginRecords(1);
+    this.net = makeDriver(this.race);
+    this.mode = 'race';
+    this.started = true;
+    this.paused = false;
+    this.hud.showPause(false);
+    this.hud.hideResults();
+    this.hud.showRace(true);
+    this.minimap.setRaceActive(true);
+    this.menus.show(null);
+    this.input.clearEdges();
+    this.audio.setPaused(false);
+    const entry = this.deps.tracks.find((t) => t.id === this.trackId);
+    this.audio.playMusic(entry?.name ?? this.trackId);
+    this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
+  }
+
+  /** Records : suivi des `humans` premiers concurrents (humains locaux) + record du tour sous le chrono. */
+  private beginRecords(humans: number): void {
+    const race = this.race;
+    const list: { racerId: number; characterId: string }[] = [];
+    for (let i = 0; i < humans && i < race.racers.length; i++) list.push({ racerId: i, characterId: race.racers[i].character.id });
+    this.recordSession = new RaceRecordSession(this.records, { trackId: this.trackId, difficulty: this.ghosts.timeTrial ? TT_RECORD_CATEGORY : race.difficulty, laps: race.laps, humans: list });
+    const rec = this.recordSession.currentLapRecord;
+    this.hud.setLapRecord(rec);
+    this.hud2.setLapRecord(rec);
+  }
+
+  /** Records : tour bouclé / arrivée d'un humain local (événements `lap` / `finish`). */
+  private onRecordEvent(e: GameEvent): void {
+    const s = this.recordSession;
+    const race = this.race;
+    const id = e.racerId;
+    if (!s || !s.counts(id)) return;
+    const client = this.net?.role === 'client';
+    const res = s.lap(id, race.raceTime, client ? undefined : race.lastLapOf(id));
+    const hud = id === 1 && this.localPlayers > 1 ? this.hud2 : this.hud;
+    if (res) {
+      hud.showLapResult(res.lapTime, res.delta, res.newRecord);
+      const rec = s.currentLapRecord;
+      this.hud.setLapRecord(rec);
+      this.hud2.setLapRecord(rec);
+      if (res.newRecord && res.delta !== null) this.audio.voice.sayText?.('announcer', 'Nouveau record du tour !', { kind: 'announce:record', priority: 4, lang: 'fr-FR' });
+    }
+    if (e.type === 'finish') {
+      const r = race.racers[id];
+      const fin = s.finish(id, client ? race.raceTime : r.finishTime, race.isEstimated(id));
+      if (fin) this.updateResultsRecords();
+    }
+  }
+
+  /** Résumé des records dans le tableau final (meilleur tour, record battu, médaille du temps total). */
+  private updateResultsRecords(): void {
+    const s = this.recordSession;
+    if (!s) return;
+    const duo = this.localPlayers > 1;
+    let html = '';
+    for (const f of s.finishes) html += resultsLine(f, duo, this.race.laps);
+    html += this.ttResultsHtml;
+    this.hud.setResultsRecords(html);
+    this.bindGhostShare();
+  }
+
+  /** Contre-la-montre : résumé du tableau final (temps, fantôme enregistré, lien de partage). */
+  private ttResultsHtml = '';
+
+  /** Arrivée du joueur en contre-la-montre : fantômes enregistrés + résumé du tableau final. */
+  private onTimeTrialFinish(): void {
+    this.ttResultsHtml = this.ghosts.onPlayerFinish(this.race);
+    if (this.recordSession) this.updateResultsRecords();
+    else {
+      this.hud.setResultsRecords(this.ttResultsHtml);
+      this.bindGhostShare();
+    }
+  }
+
+  /** Bouton « Copier le lien du fantôme » du tableau final. */
+  private bindGhostShare(): void {
+    const b = this.hudRoot.querySelector<HTMLButtonElement>('.results-records .ghost-share');
+    if (b && !b.dataset.bound) {
+      b.dataset.bound = '1';
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        void this.copyGhostLink();
+      });
+    }
+  }
+
+  /** Copie le lien `?ghost=` du meilleur tour (contre-la-montre) ; renvoie l'URL ou null (aucun / trop long). */
+  async copyGhostLink(): Promise<string | null> {
+    const res = await this.ghosts.shareLink(this.trackId, window.location.href);
+    if (!res) {
+      this.hud.toast('Aucun fantôme à partager sur ce circuit');
+      return null;
+    }
+    if (!res.ok) {
+      this.hud.toast('Fantôme trop long pour un lien');
+      return null;
+    }
+    try {
+      await navigator.clipboard.writeText(res.url);
+      this.hud.toast('Lien du fantôme copié !');
+    } catch {
+      this.hud.toast('Copie impossible : lien affiché dans la console');
+      console.info('[Élysée Kart] Lien du fantôme :', res.url);
+    }
+    return res.url;
+  }
+
+  private disposeNet(): void {
+    this.net?.dispose();
+    this.net = null;
+  }
+
+  /** En ligne — fabrique de bots (stagiaires remplaçant un joueur déconnecté). */
+  get createBotBrain(): BotBrainFactory | undefined {
+    return this.deps.createBotBrain;
+  }
+
+  /** En ligne — message court (toast HUD). */
+  notify(text: string): void {
+    this.hud.toast(text);
+  }
+
+  /** En ligne — affiche un écran des menus solo (null = aucun). */
+  showMenu(screen: 'title' | null): void {
+    this.menus.show(screen);
+  }
+
+  /** Retour aux menus (sélection du pilote) avec une course de démo derrière. */
+  toMenu(): void {
+    const fromGp = this.gp.detach();
+    this.disposeNet();
+    this.mode = 'menu';
+    this.paused = false;
+    this.hud.showPause(false);
+    this.hud.hideResults();
+    this.hud.showRace(false);
+    this.hud2.showRace(false);
+    this.minimap.setRaceActive(false);
+    this.localPlayers = 1;
+    this.input.setPlayerCount(1);
+    this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
+    this.menus.show('character');
+    if (fromGp) this.gp.openMenu(); // sortie d'un Grand Prix → écran « Grand Prix » (trophées, reprise)
+    this.input.clearEdges();
+    this.audio.setPaused(false);
+    this.audio.playMusic('menu');
+  }
+
+  /** Lance la boucle de rendu (les menus restent affichés tant qu'aucune course n'est lancée). */
+  run(): void {
+    if (this.running) return;
+    this.running = true;
+    requestAnimationFrame(this.frame);
+  }
+
+  /** Raccourci de test (`__game.start()`) : course d'essai immédiate, sans menus ni compte à rebours, avec bots. */
+  start(): void {
+    this.startRace({ characterId: 'philippe', difficulty: '150cc', skipCountdown: true, trackId: 'test' });
+  }
+
+  setPaused(v: boolean): void {
+    this.paused = v;
+    this.hud.showPause(v);
+    this.audio.setPaused(v);
+  }
+
+  /** Surcharge l'input réel (tests Playwright) du joueur `player` (0 = J1, 1 = J2). `null` → retour au clavier/manette. */
+  setVirtualInput(partial: Partial<KartInput> | null, player = 0): void {
+    if (partial === null) {
+      if (player === 1) this.virtualInput2 = null;
+      else this.virtualInput = null;
+      return;
+    }
+    const v: KartInput = (player === 1 ? this.virtualInput2 : this.virtualInput) ?? { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
+    v.steer = partial.steer ?? 0;
+    v.throttle = partial.throttle ?? 0;
+    v.brake = partial.brake ?? 0;
+    v.drift = partial.drift ?? false;
+    v.trick = partial.trick ?? false;
+    v.useItem = partial.useItem ?? false;
+    v.useSignature = partial.useSignature ?? false;
+    v.trickDir = partial.trickDir;
+    if (player === 1) this.virtualInput2 = v;
+    else this.virtualInput = v;
+  }
+
+  /** Opacité visuelle du kart `i` (1 = opaque ; < 1 = estompé par l'occlusion caméra). */
+  kartOpacity(i: number): number {
+    if (this.split.layout !== 'none') return this.split.opacity[0][i] ?? 1;
+    return this.models[i]?.opacity ?? 1;
+  }
+
+  /** Étiquette de nom du kart `i` visible ? (false pour le joueur, qui n'en a pas). */
+  tagVisible(i: number): boolean {
+    const t = this.tags[i];
+    if (this.split.layout !== 'none') return !!t && !this.split.tagHidden[0][i];
+    return !!t && t.sprite.visible;
+  }
+
+  /** Replace le kart du joueur local `player` (0 = J1, 1 = J2) sur la piste. */
+  resetKart(player = 0): void {
+    const k = this.race.karts[player];
+    if (!k) return;
+    k.resetToTrack();
+    this.split.rigs[player]?.snap();
+  }
+
+  /** Pièces : éclat doré au ramassage / à la perte (karts proches), bip pour le joueur. */
+  private coinFx(e: GameEvent, inRace: boolean): void {
+    const p = this.renderPos[e.racerId];
+    if (!p) return;
+    const loss = e.type === 'coinLoss';
+    if (this.race.isHuman(e.racerId) || p.distanceToSquared(this.cameraRig.camera.position) < FX_NEAR * FX_NEAR)
+      this.particles.burstAt(p, loss ? 14 : 8, loss ? 0xffb02e : 0xffe066, loss ? 5 : 3);
+    if (inRace && this.race.isHuman(e.racerId)) playCoinSound(this.audio, loss);
+  }
+
+  /** Affiche la réplique d'un pilote dans sa bulle BD. */
+  private sayFor(id: number, reason: 'signature' | 'finish' | 'overtake'): void {
+    const r = this.race.racers[id];
+    const b = this.bubbles[id];
+    if (!r || !b) return;
+    const lines = bubbleLines(r.character, reason);
+    if (lines.length === 0) return;
+    if (reason === 'overtake' && b.active) return;
+    b.say(lines);
+    this.lastBubbleAt[id] = this.race.raceTime;
+  }
+
+  private handleMenuActions(): void {
+    const input = this.input;
+    for (let a = input.nextMenuAction(); a !== null; a = input.nextMenuAction()) {
+      if (this.audioSettings.open) {
+        this.audioSettings.nav(a);
+      } else if (this.graphicsSettings.open) {
+        this.graphicsSettings.nav(a);
+      } else if (this.gp.overlayOpen) {
+        this.sfx(menuSound(a));
+        this.gp.nav(a);
+      } else if (this.mode === 'menu') {
+        this.sfx(menuSound(a));
+        this.menus.nav(a);
+        if (this.menus.screen !== 'title') this.started = true;
+      } else if (this.paused) {
+        if (a !== 'back') {
+          this.sfx(menuSound(a));
+          this.hud.pauseNav(a);
+        }
+      } else if (this.hud.resultsOpen) {
+        this.sfx(menuSound(a));
+        this.hud.resultsNav(a);
+      }
+      // en course (hors pause / tableau final) : la file est simplement vidée
+    }
+  }
+
+  private frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const workStart = performance.now();
+    if (this.lastTime < 0) this.lastTime = now;
+    const rawDt = (now - this.lastTime) / 1000;
+    this.lastTime = now;
+    const dt = Math.min(rawDt, 0.1);
+    if (rawDt > 0) {
+      const inst = 1 / rawDt;
+      this.stats.fps = this.stats.fps === 0 ? inst : this.stats.fps * 0.95 + inst * 0.05;
+      this.stats.frameMs = this.stats.frameMs * 0.95 + rawDt * 1000 * 0.05;
+    }
+
+    const input = this.input;
+    if (input.consumeHelp()) this.hud.toggleHelp();
+    if (input.consumeMinimap()) this.minimap.toggle();
+    input.consumeStart();
+    const pausePressed = input.consumePause();
+    const resetPressed = input.consumeReset();
+    const reset2Pressed = input.consumeReset(1);
+
+    const race = this.race;
+    const inRace = this.mode === 'race';
+    const duo = inRace && this.localPlayers > 1;
+    input.setAirborne(race.playerKart.airborne);
+    if (duo) input.setAirborne(race.karts[1].airborne, 1);
+    const virtual = inRace ? this.virtualInput : null;
+    const virtual2 = duo ? this.virtualInput2 : null;
+    const polled = input.poll(); // lit aussi la manette (navigation des menus)
+    const polled2 = duo ? input.getInput(1) : null;
+    if (inRace && pausePressed && !this.hud.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open) {
+      this.setPaused(!this.paused);
+      input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
+    }
+    this.handleMenuActions();
+
+    const net = inRace ? this.net : null;
+    const playing = (!this.paused || net !== null) && this.race === race; // en ligne : pas de pause
+    if (playing) {
+      if (inRace && resetPressed && !race.playerAutopilot && net?.role !== 'client') this.resetKart();
+      if (duo && reset2Pressed && !race.isAutopilot(1)) this.resetKart(1);
+      const inp = virtual ?? polled;
+      const inp2 = virtual2 ?? polled2;
+      this.otherInputs[0] = inp2;
+      this.acc += dt;
+      let steps = 0;
+      while (this.acc >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
+        if (net) net.step(FIXED_DT, inp);
+        else {
+          race.step(FIXED_DT, inp, duo ? this.otherInputs : undefined);
+          this.ghosts.afterStep(race, FIXED_DT);
+        }
+        this.acc -= FIXED_DT;
+        steps++;
+        if (!virtual && inp.trick) {
+          // la figure est un « front » : transmise à un seul pas
+          input.consumeTrick();
+          inp.trick = false;
+        }
+        if (inp2 && !virtual2 && inp2.trick) {
+          input.consumeTrick(1);
+          inp2.trick = false;
+        }
+      }
+      if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+      net?.frame(dt);
+      this.time += dt;
+      race.drainEvents((e) => {
+        net?.onRaceEvent(e);
+        if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
+        if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
+        if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
+        if (inRace && e.type === 'hit' && e.targetId !== undefined) this.minimap.flashHit(e.targetId);
+        if (inRace) {
+          this.hud.onEvent(e, race);
+          if (duo) this.hud2.onEvent(e, race);
+          // les tours des bots n'ont pas de son (et ne doivent pas déclencher la musique du dernier tour)
+          if (e.type !== 'lap' || e.racerId === 0) this.audio.onEvent(e);
+        }
+        if (e.type === 'signature' || e.type === 'finish') this.sayFor(e.racerId, e.type);
+        // boost issu d'un pouvoir → icône « boost » au-dessus du kart
+        if ((e.type === 'signature' || (e.type === 'itemUse' && (e.power === 'coalition' || e.label?.startsWith(ITEM_POWERS.coalition.name)))) && (race.karts[e.racerId]?.boostTime ?? 0) > 0)
+          this.powerBoost[e.racerId] = true;
+      });
+      // Records : un humain repris par l'IA avant l'arrivée (autopilote forcé, déconnexion) ne compte plus.
+      const rs = this.recordSession;
+      if (rs && inRace) for (let h = 0; h < this.localPlayers; h++) if (race.isAutopilot(h) && !race.racers[h].finished && rs.counts(h)) rs.taint(h);
+      // Bulle quand un pilote gagne une place sur le podium
+      if (race.phase === 'racing') {
+        for (let i = 0; i < race.racers.length; i++) {
+          const r = race.racers[i];
+          if (r.rank < this.prevRanks[i] && r.rank <= 3 && race.raceTime - this.lastBubbleAt[i] > BUBBLE_OVERTAKE_COOLDOWN) this.sayFor(i, 'overtake');
+          this.prevRanks[i] = r.rank;
+        }
+      }
+    }
+
+    // Interpolation du visuel de tous les karts
+    const cur = this.race;
+    const alpha = playing ? this.acc / FIXED_DT : 1;
+    const vdt = playing ? dt : 0;
+    const camPos = _camPos.copy(this.cameraRig.camera.position);
+    const splitView = this.split.layout !== 'none';
+    const fxFar = splitView ? SPLIT_FX_FAR : FX_FAR;
+    let playerYaw = 0;
+    for (let i = 0; i < cur.karts.length; i++) {
+      const k = cur.karts[i];
+      const rp = this.renderPos[i];
+      rp.lerpVectors(k.prevPosition, k.position, alpha);
+      let dy = k.yaw - k.prevYaw;
+      if (dy > Math.PI) dy -= Math.PI * 2;
+      else if (dy < -Math.PI) dy += Math.PI * 2;
+      const yaw = k.prevYaw + dy * alpha;
+      if (i === 0) playerYaw = yaw;
+      if (i < 2) this.yaws[i] = yaw;
+      const m = this.models[i];
+      m.update(k, rp, yaw, vdt);
+      const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
+      if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
+      const tag = this.tags[i];
+      if (tag) tag.setRank(cur.racers[i].rank);
+      this.bubbles[i].update(vdt);
+    }
+    this.particles.update(vdt);
+    const pk = cur.playerKart;
+    const pPos = this.renderPos[0];
+    if (splitView) {
+      this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
+      this.split.updateOcclusion(dt, this.renderPos);
+    } else {
+      let tailgate = false;
+      for (let i = 1; i < cur.karts.length && !tailgate; i++) tailgate = isTailgating(pPos, playerYaw, this.renderPos[i]);
+      this.cameraRig.setTailgate(tailgate);
+      this.cameraRig.update(dt, pk, pPos, playerYaw);
+      this.updateOcclusion(dt);
+    }
+    for (let i = 0; i < cur.karts.length; i++) if (this.powerBoost[i] && cur.karts[i].boostTime <= 0) this.powerBoost[i] = false;
+    const inRaceView = this.mode === 'race';
+    this.statusIcons.update(cur.karts, cur.racers, this.renderPos, this.powerBoost, this.bubbleActive, this.time, inRaceView);
+    const me = cur.player;
+    const live = inRaceView && cur.phase === 'racing' && !me.finished;
+    const sigReady = live && me.signatureCharge >= 1 && me.signatureActiveTime <= 0 && this.telegraph.hasSignatureShape;
+    this.telegraph.update(sigReady ? 'sig' : live && me.item === 'coalition' ? 'item' : '', pPos, playerYaw, this.time);
+    this.track.update?.(vdt, this.time);
+    cur.items.render?.(alpha, this.time);
+    this.coinView?.render(this.time);
+    this.ghosts.render(cur, alpha, vdt);
+
+    // Une seule passe d'ombres : en écran partagé, centrée sur le barycentre de J1 et J2 (DESIGN §12.1).
+    const shadowAt = splitView ? _shadowMid.lerpVectors(pPos, this.renderPos[1], 0.5) : pPos;
+    this.sun.position.copy(shadowAt).add(LIGHT_OFFSET);
+    this.sun.target.position.copy(shadowAt);
+
+    if (this.mode === 'race' && !this.gp.overlayOpen) {
+      this.hud.gamepad = splitView ? this.input.padOf(0) !== null : this.input.gamepadName !== '';
+      this.hud.update(dt, cur, this.stats.fps);
+      if (splitView) {
+        this.hud2.gamepad = this.input.padOf(1) !== null;
+        this.hud2.update(dt, cur, this.stats.fps);
+        this.minimap.extraYaws[0] = this.yaws[1];
+      }
+      this.minimap.update(this.renderPos, playerYaw);
+    }
+    this.updateAudio(dt, playing && this.mode === 'race');
+    if (this.mode === 'menu' && this.menus.screen === 'character') this.preview.render(dt);
+    const podium = this.gp.podium;
+    if (podium) {
+      // Grand Prix : podium 3D (scène dédiée, décor de la dernière ville) à la place de la course.
+      podium.update(dt);
+      podium.render(this.renderer);
+    } else if (splitView) this.split.render(this.renderer, this.scene, this.models, this.tags);
+    else this.renderer.render(this.scene, this.cameraRig.camera);
+    this.stats.drawCalls = this.renderer.info.render.calls;
+    this.stats.triangles = this.renderer.info.render.triangles;
+    // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
+    if (playing && this.mode === 'race') this.graphics.update(rawDt * 1000, performance.now() - workStart);
+  };
+
+  /**
+   * Rivaux entre la caméra et le joueur (ou collés à la caméra) : fondu vers CAMERA_OCCLUSION_OPACITY,
+   * étiquette de nom masquée. Le kart joueur n'est jamais estompé.
+   */
+  private updateOcclusion(dt: number): void {
+    const cam = this.cameraRig.camera.position;
+    const look = this.cameraRig.lookTarget;
+    _pCenter.copy(this.renderPos[0]);
+    _pCenter.y += KART_CENTER_Y;
+    const blend = 1 - Math.exp(-CAMERA_OCCLUSION_FADE_RATE * dt);
+    for (let i = 1; i < this.models.length; i++) {
+      _kCenter.copy(this.renderPos[i]);
+      _kCenter.y += KART_CENTER_Y;
+      const occ = isOccluding(cam, _pCenter, look, _kCenter);
+      const m = this.models[i];
+      const target = occ ? CAMERA_OCCLUSION_OPACITY : 1;
+      let o = m.opacity + (target - m.opacity) * blend;
+      if (Math.abs(o - target) < 0.01) o = target;
+      if (o !== m.opacity) m.setOpacity(o);
+      const hide = shouldHideTag(cam, _pCenter, _kCenter, occ);
+      const tag = this.tags[i];
+      if (tag && hide !== this.tagHidden[i]) {
+        this.tagHidden[i] = hide;
+        tag.sprite.visible = !hide;
+      }
+    }
+  }
+
+  /** Écran partagé : sons dérivés des compteurs du kart de J2 (mini-turbo, figure, atterrissage, mur). */
+  private p2Sounds(k: Kart): void {
+    const s2 = this.snd2;
+    if (k.miniTurboCount !== s2.mini) {
+      s2.mini = k.miniTurboCount;
+      this.sfx('miniturbo', Math.max(1, Math.min(3, k.lastMiniTurboLevel)));
+    }
+    if (k.trickStartCount !== s2.trick) {
+      s2.trick = k.trickStartCount;
+      this.sfx('trick');
+    }
+    if (k.airborne) s2.airPeak = Math.max(s2.airPeak, k.airTime);
+    if (k.landingCount !== s2.landing) {
+      s2.landing = k.landingCount;
+      this.sfx('landing', Math.min(1, s2.airPeak / LANDING_FULL_AIRTIME));
+    }
+    if (!k.airborne) s2.airPeak = 0;
+    if (k.wallHitCount !== s2.wall) {
+      s2.wall = k.wallHitCount;
+      this.sfx('wallHit', Math.max(0.2, Math.min(1, Math.abs(s2.prevSpeed) / Math.max(1, k.vmax))));
+    }
+    s2.prevSpeed = k.speed;
+  }
+
+  /** Moteurs, écouteur 3D, sons dérivés des compteurs du kart joueur, musique (dernier tour / fin). */
+  private updateAudio(dt: number, live: boolean): void {
+    const race = this.race;
+    const cam = this.cameraRig.camera;
+    _camPos.copy(cam.position);
+    cam.getWorldDirection(_camFwd);
+    if (this.localPlayers > 1) this.p2EnginePos.copy(_camPos).addScaledVector(_camFwd, 2);
+    const pa = _playerAudio;
+    if (!live) {
+      // menus / pause : moteur au ralenti, pas de bots
+      pa.speed = 0;
+      pa.throttle = 0;
+      pa.drifting = false;
+      pa.driftLevel = 0;
+      pa.airborne = false;
+      pa.boosting = false;
+      pa.roulette = false;
+      for (let i = 0; i < this.botEngines.length; i++) this.botEngines[i].speed = 0;
+      this.audio.setBotEngines(this.mode === 'race' ? this.botEngines : NO_BOTS);
+      this.audio.update(dt, _listener, pa);
+      return;
+    }
+    this.audio.setBotEngines(this.botEngines);
+    const k = race.playerKart;
+    const me = race.racers[0];
+    pa.speed = k.speed;
+    pa.maxSpeed = k.vmax;
+    pa.throttle = me.input.throttle;
+    pa.drifting = k.drifting;
+    pa.driftLevel = k.driftLevel;
+    pa.airborne = k.airborne;
+    pa.boosting = k.boosting;
+    pa.onSurface = k.onSurface;
+    pa.roulette = me.rouletteTime > 0;
+    for (let i = 0; i < this.botEngines.length; i++) this.botEngines[i].speed = race.karts[i + 1].speed;
+
+    if (pa.roulette && !this.sndRoulette) this.sfx('itemBox');
+    this.sndRoulette = pa.roulette;
+    if (k.miniTurboCount !== this.sndMiniTurbo) {
+      this.sndMiniTurbo = k.miniTurboCount;
+      this.sfx('miniturbo', Math.max(1, Math.min(3, k.lastMiniTurboLevel)));
+    }
+    if (k.trickStartCount !== this.sndTrick) {
+      this.sndTrick = k.trickStartCount;
+      this.sfx('trick');
+    }
+    if (k.airborne) this.sndAirPeak = Math.max(this.sndAirPeak, k.airTime);
+    if (k.landingCount !== this.sndLanding) {
+      this.sndLanding = k.landingCount;
+      this.sfx('landing', Math.min(1, this.sndAirPeak / LANDING_FULL_AIRTIME));
+    }
+    if (!k.airborne) this.sndAirPeak = 0;
+    if (k.wallHitCount !== this.sndWall) {
+      this.sndWall = k.wallHitCount;
+      this.sfx('wallHit', Math.max(0.2, Math.min(1, Math.abs(this.sndPrevSpeed) / Math.max(1, k.vmax))));
+    }
+    this.sndPrevSpeed = k.speed;
+    if (this.localPlayers > 1 && race.karts[1]) this.p2Sounds(race.karts[1]);
+
+    // 1 tour : musique « dernier tour » dès le feu vert.
+    if (!this.sndFinalLap && race.phase === 'racing' && me.lap === race.laps && !me.finished) {
+      this.sndFinalLap = true;
+      this.audio.setFinalLap(true);
+    }
+    if (!this.sndResults && this.hud.resultsOpen) {
+      this.sndResults = true;
+      this.audio.stopMusic();
+    }
+    this.audio.update(dt, _listener, pa);
+  }
+}
+
+const NO_BOTS: BotEngineState[] = [];
+/** Ombres du solo (taille de la shadow map, demi-côté du frustum en m) — valeurs du constructeur. */
+const SOLO_SHADOW_MAP = 2048;
+const SOLO_SHADOW_HALF = 38;
+
+/** Ligne du résumé des records (tableau final) pour un humain. */
+function resultsLine(f: FinishRecordResult, duo: boolean, laps: number): string {
+  const who = duo ? `<span class="ptag p${f.racerId + 1}">J${f.racerId + 1}</span> ` : '';
+  const lapTxt = f.lapRecord
+    ? `<b style="color:#3fe07a">NOUVEAU RECORD DU TOUR !</b>${f.previousLapRecord !== null ? ` <small>(ancien ${formatTime(f.previousLapRecord)})</small>` : ''}`
+    : f.previousLapRecord !== null
+      ? `<small>record : ${formatTime(f.previousLapRecord)}</small>`
+      : '';
+  const medal = f.totalRank === 1 ? '🥇' : f.totalRank === 2 ? '🥈' : f.totalRank === 3 ? '🥉' : '';
+  const totTxt =
+    f.totalRank === 1
+      ? `<b style="color:#ffd23f">${medal} RECORD ${laps === 1 ? 'DU TOUR UNIQUE' : `${laps} TOURS`} !</b>`
+      : f.totalRank > 0
+        ? `${medal} <small>${f.totalRank}e du top 5${f.previousTotalRecord !== null ? ` · record ${formatTime(f.previousTotalRecord)}` : ''}</small>`
+        : f.previousTotalRecord !== null
+          ? `<small>record : ${formatTime(f.previousTotalRecord)}</small>`
+          : '';
+  return `<div class="rec-line" data-racer="${f.racerId}">${who}Meilleur tour : <b>${formatTime(f.bestLap)}</b> ${lapTxt}<br/>Temps total : <b>${formatTime(f.totalTime)}</b> ${totTxt}</div>`;
+}
+/** Temps de vol (s) pour lequel le son d'atterrissage est à pleine intensité. */
+const LANDING_FULL_AIRTIME = 1.2;

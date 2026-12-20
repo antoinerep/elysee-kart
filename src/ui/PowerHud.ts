@@ -1,0 +1,290 @@
+/**
+ * v0.2.3 — Lisibilité des pouvoirs côté HUD (retour PO « on ne comprend pas ce que font les pouvoirs ») :
+ * - bandeau d'action (centre-haut) quand le JOUEUR utilise un pouvoir : icône + nom + effet en clair ;
+ * - bandeau de conséquence quand le joueur est touché (qui, quoi, effet chiffré) ou touche quelqu'un ;
+ * - fiche « Pouvoir » à la 1re rencontre (objet reçu / jauge de signature pleine), non bloquante, mémorisée
+ *   dans localStorage (`elysee-kart.seenPowers`) ;
+ * - journal (bas droite, 3 lignes) ;
+ * - sous-titres de voix (bas centre) : `showSubtitle(speaker, text, dur)`.
+ * Éléments DOM pré-alloués ; écritures seulement sur événement ; minuteries décomptées dans `update`.
+ */
+import type { CharacterDef, GameEffect, GameEvent, RacerState } from '../core/types';
+import type { RaceManager } from '../core/RaceManager';
+import { effectText, FAMILY_COLORS, FAMILY_LABELS, ITEM_POWERS, itemFromLabel, powerByKey, powerIconHtml, signaturePower, type PowerInfo } from './powers';
+
+export const ACTION_BANNER_TIME = 1.8;
+export const HIT_BANNER_TIME = 2.2;
+export const POWER_CARD_TIME = 3;
+export const JOURNAL_LINES = 3;
+export const JOURNAL_LINE_TIME = 6;
+export const SEEN_POWERS_KEY = 'elysee-kart.seenPowers';
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (html) e.innerHTML = html;
+  parent.appendChild(e);
+  return e;
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'));
+}
+
+function lastName(name: string): string {
+  const parts = name.split(' ');
+  return parts.length > 1 ? parts.slice(1).join(' ') : name;
+}
+
+function loadSeen(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SEEN_POWERS_KEY);
+    const arr: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Effet subi lu sur le kart de la victime si l'événement n'en porte pas (rétro-compatibilité). */
+function effectFromKart(r: RacerState): GameEffect | null {
+  const k = r.kart as unknown as { spinoutTime?: number; slipTime?: number; slowTime?: number; slowMult?: number };
+  if ((k.spinoutTime ?? 0) > 0) return { kind: 'spinout', duration: k.spinoutTime ?? 0 };
+  if ((k.slipTime ?? 0) > 0) return { kind: 'slip', duration: k.slipTime ?? 0 };
+  if ((k.slowTime ?? 0) > 0 && (k.slowMult ?? 1) < 1) return { kind: 'slow', duration: k.slowTime ?? 0, mult: k.slowMult };
+  return null;
+}
+
+export class PowerHud {
+  private readonly action: HTMLElement;
+  private readonly actionIcon: HTMLElement;
+  private readonly actionText: HTMLElement;
+  private readonly hit: HTMLElement;
+  private readonly hitText: HTMLElement;
+  private readonly card: HTMLElement;
+  private readonly journal: HTMLElement;
+  private readonly journalRows: HTMLElement[] = [];
+  private readonly journalAge: number[] = [];
+  private readonly subtitle: HTMLElement;
+  private readonly subSpeaker: HTMLElement;
+  private readonly subText: HTMLElement;
+  private actionTime = 0;
+  private hitTime = 0;
+  private cardTime = 0;
+  private subTime = 0;
+  private readonly seen: Set<string>;
+  private sigWasReady = false;
+  /** Derniers textes affichés (tests e2e / debug). */
+  lastAction = '';
+  lastHit = '';
+  lastCard = '';
+  lastSubtitle = '';
+
+  constructor(
+    layer: HTMLElement,
+    root: HTMLElement,
+    private readonly characters: readonly CharacterDef[],
+    /** Id du concurrent suivi (écran partagé : 1 pour J2). */
+    private readonly pid = 0,
+  ) {
+    const banners = el('div', 'pw-banners', layer);
+    this.action = el('div', 'pw-banner pw-action hidden', banners);
+    this.actionIcon = el('span', 'pw-banner-icon', this.action);
+    this.actionText = el('span', 'pw-banner-text', this.action);
+    this.hit = el('div', 'pw-banner pw-hit hidden', banners);
+    this.hitText = el('span', 'pw-banner-text', this.hit);
+    this.card = el('div', 'pw-card hidden', layer);
+    this.journal = el('div', 'pw-journal', layer);
+    for (let i = 0; i < JOURNAL_LINES; i++) {
+      this.journalRows.push(el('div', 'pw-journal-row hidden', this.journal));
+      this.journalAge.push(0);
+    }
+    this.subtitle = el('div', 'pw-subtitle hidden', root);
+    this.subSpeaker = el('b', 'pw-sub-speaker', this.subtitle);
+    this.subText = el('span', 'pw-sub-text', this.subtitle);
+    this.seen = loadSeen();
+  }
+
+  /** Nouvelle course : tout est masqué. */
+  reset(): void {
+    this.actionTime = this.hitTime = this.cardTime = 0;
+    this.action.classList.add('hidden');
+    this.hit.classList.add('hidden');
+    this.card.classList.add('hidden');
+    for (let i = 0; i < JOURNAL_LINES; i++) {
+      this.journalRows[i].classList.add('hidden');
+      this.journalAge[i] = 0;
+    }
+    this.sigWasReady = false;
+  }
+
+  /** Sous-titre de voix (bas centre). `dur` en secondes. */
+  showSubtitle(speaker: string, text: string, dur = 2.5): void {
+    this.subSpeaker.textContent = speaker ? `${speaker} :` : '';
+    this.subText.textContent = text;
+    this.subtitle.classList.remove('hidden');
+    this.subTime = Math.max(0.5, dur);
+    this.lastSubtitle = speaker ? `${speaker} : ${text}` : text;
+  }
+
+  /** Pouvoirs déjà présentés (fiche) — debug. */
+  get seenPowers(): string[] {
+    return [...this.seen];
+  }
+
+  private powerOf(e: GameEvent, r: RacerState | undefined): PowerInfo | null {
+    const p = powerByKey(e.power, this.characters);
+    if (p) return p;
+    if (e.type === 'signature' && r) return signaturePower(r.character);
+    const k = itemFromLabel(e.label);
+    return k ? ITEM_POWERS[k] : null;
+  }
+
+  showAction(p: PowerInfo, extra = ''): void {
+    this.actionIcon.innerHTML = powerIconHtml(p, 34);
+    const txt = `${p.name.toUpperCase()} — ${p.action}${extra}`;
+    this.actionText.textContent = txt;
+    this.action.style.setProperty('--fam', FAMILY_COLORS[p.family]);
+    this.action.classList.remove('hidden');
+    this.action.getAnimations().forEach((a) => a.cancel());
+    this.action.animate([{ transform: 'scale(0.85)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.15 }], { duration: 300, easing: 'ease-out' });
+    this.actionTime = ACTION_BANNER_TIME;
+    this.lastAction = txt;
+  }
+
+  showHit(text: string, color: string): void {
+    this.hitText.textContent = text;
+    this.hit.style.setProperty('--fam', color);
+    this.hit.classList.remove('hidden');
+    this.hit.getAnimations().forEach((a) => a.cancel());
+    this.hit.animate([{ transform: 'translateX(-14px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 260 });
+    this.hitTime = HIT_BANNER_TIME;
+    this.lastHit = text;
+  }
+
+  /** Fiche explicative à la 1re rencontre d'un pouvoir (non bloquante). */
+  maybeShowCard(p: PowerInfo): void {
+    if (this.seen.has(p.key)) return;
+    this.seen.add(p.key);
+    try {
+      localStorage.setItem(SEEN_POWERS_KEY, JSON.stringify([...this.seen]));
+    } catch {
+      /* stockage indisponible : la fiche réapparaîtra */
+    }
+    const key = p.kind === 'signature' ? 'C / Y' : 'X / Ctrl';
+    this.card.innerHTML = `<div class="pw-card-head" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 40)}<div><small>${
+      p.kind === 'signature' ? 'Ta signature est prête !' : `Nouvel objet · ${FAMILY_LABELS[p.family]}`
+    }</small><b>${esc(p.name)}</b></div></div><p>${esc(p.effect)}</p><p class="pw-card-quote">${esc(p.tirade)}</p><p class="pw-card-key"><kbd>${key}</kbd> pour l'utiliser</p>`;
+    this.card.classList.remove('hidden');
+    this.cardTime = POWER_CARD_TIME;
+    this.lastCard = p.key;
+  }
+
+  journalLine(text: string, color: string): void {
+    // décale vers le haut ; la ligne du bas est la plus récente
+    for (let i = 0; i < JOURNAL_LINES - 1; i++) {
+      const a = this.journalRows[i];
+      const b = this.journalRows[i + 1];
+      a.textContent = b.textContent;
+      a.style.color = b.style.color;
+      this.journalAge[i] = this.journalAge[i + 1];
+      a.classList.toggle('hidden', b.classList.contains('hidden'));
+    }
+    const last = this.journalRows[JOURNAL_LINES - 1];
+    last.textContent = text;
+    last.style.color = color;
+    last.classList.remove('hidden');
+    this.journalAge[JOURNAL_LINES - 1] = JOURNAL_LINE_TIME;
+  }
+
+  /** Textes du journal visibles (tests). */
+  get journalTexts(): string[] {
+    return this.journalRows.filter((r) => !r.classList.contains('hidden')).map((r) => r.textContent ?? '');
+  }
+
+  onEvent(e: GameEvent, race: RaceManager): void {
+    const r = race.racers[e.racerId];
+    if (!r) return;
+    const who = lastName(r.character.name);
+    switch (e.type) {
+      case 'itemGet': {
+        if (e.racerId !== this.pid) break;
+        const k = (e.power as string | undefined) ?? itemFromLabel(e.label);
+        const p = k ? powerByKey(k, this.characters) : null;
+        if (p) this.maybeShowCard(p);
+        break;
+      }
+      case 'itemUse':
+      case 'signature': {
+        const p = this.powerOf(e, r);
+        if (!p) break;
+        this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
+        if (e.racerId === this.pid) {
+          // signature à variante (Ippon / Hajime, Tract lancé) : libellé de l'événement en complément
+          const extra = e.type === 'signature' && e.label && /hajime/i.test(e.label) ? ' (personne à portée : boost Hajime !)' : '';
+          this.showAction(p, extra);
+        }
+        break;
+      }
+      case 'hit': {
+        const victim = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
+        if (!victim) break;
+        const p = this.powerOf(e, r);
+        const pname = p?.name ?? (e.label ?? 'Coup').replace(/\s*!$/, '');
+        const color = p ? FAMILY_COLORS[p.family] : '#ff5a5a';
+        const eff = e.effect ?? effectFromKart(victim);
+        const effTxt = eff ? effectText(eff) : '';
+        const cap = effTxt ? ` ${effTxt.charAt(0).toUpperCase()}${effTxt.slice(1)}` : '';
+        const me = this.pid;
+        if (e.targetId === me && e.racerId !== me) {
+          this.showHit(`${pname} de ${r.character.name} !${cap}`, color);
+        } else if (e.targetId === me && e.racerId === me) {
+          this.showHit(`Ton propre ${pname} !${cap}`, color);
+        } else if (e.racerId === me && e.targetId !== me) {
+          this.showHit(`Ton ${pname} a touché ${victim.character.name} !${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
+        }
+        this.journalLine(`${who} ✕ ${lastName(victim.character.name)} · ${pname}`, color);
+        break;
+      }
+      case 'shieldBlock': {
+        // racerId = protégé, targetId = source du coup
+        const src = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
+        const what = (e.label ?? 'Paré').replace(/\s*!$/, '');
+        if (e.racerId === this.pid) this.showHit(`${what} : coup${src && src.id !== this.pid ? ` de ${src.character.name}` : ''} paré !`, FAMILY_COLORS.defense);
+        else if (src && src.id === this.pid) this.showHit(`${r.character.name} a paré ton tir (${what})`, FAMILY_COLORS.defense);
+        this.journalLine(`${who} pare · ${what}`, FAMILY_COLORS.defense);
+        break;
+      }
+    }
+  }
+
+  update(dt: number, race: RaceManager): void {
+    if (this.actionTime > 0) {
+      this.actionTime -= dt;
+      if (this.actionTime <= 0) this.action.classList.add('hidden');
+    }
+    if (this.hitTime > 0) {
+      this.hitTime -= dt;
+      if (this.hitTime <= 0) this.hit.classList.add('hidden');
+    }
+    if (this.cardTime > 0) {
+      this.cardTime -= dt;
+      if (this.cardTime <= 0) this.card.classList.add('hidden');
+    }
+    if (this.subTime > 0) {
+      this.subTime -= dt;
+      if (this.subTime <= 0) this.subtitle.classList.add('hidden');
+    }
+    for (let i = 0; i < JOURNAL_LINES; i++) {
+      if (this.journalAge[i] > 0) {
+        this.journalAge[i] -= dt;
+        if (this.journalAge[i] <= 0) this.journalRows[i].classList.add('hidden');
+      }
+    }
+    // 1re fois que la jauge de signature est pleine → fiche
+    const me = race.racers[this.pid] ?? race.player;
+    const ready = me.signatureCharge >= 1 && !race.demo;
+    if (ready && !this.sigWasReady) this.maybeShowCard(signaturePower(me.character));
+    this.sigWasReady = ready;
+  }
+}

@@ -1,0 +1,161 @@
+/**
+ * E2E « En ligne » (src/net) — deux pages du même navigateur, SANS Internet :
+ *  - `?net=loopback`     : transport BroadcastChannel (salon, jonction, course 1 tour complète, hôte qui part) ;
+ *  - `?net=loopback-rtc` : vrai WebRTC signalé par BroadcastChannel → valide le canal `fast` pré-négocié.
+ */
+import { test, expect, type Browser, type Page } from '@playwright/test';
+
+// WebRTC entre deux onglets sans STUN : candidats ICE en IP locale (pas d'obfuscation mDNS).
+test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
+
+type Net = Record<string, unknown> & {
+  role: string;
+  players?: { name: string; char: string; ready: boolean }[];
+  peers?: { id: string; rtt: number; fast: boolean }[];
+  inRace?: boolean;
+  bytesInPerSec?: number;
+  bytesOutPerSec?: number;
+  race?: { started: boolean; snapshotsReceived: number; snapshotsSent: number; reconcileError: number; tick: number } | null;
+};
+
+async function open(browser: Browser, query: string): Promise<{ page: Page; errors: string[] }> {
+  const ctx = browser.contexts()[0] ?? (await browser.newContext());
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/${query}`);
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
+  return { page, errors };
+}
+
+const net = (p: Page): Promise<Net> => p.evaluate(() => window.__game!.net as Net);
+
+/** Pilote automatique dans la page : suit la ligne centrale via setVirtualInput. */
+async function autopilot(p: Page): Promise<void> {
+  await p.evaluate(() => {
+    const g = window.__game!;
+    const w = window as unknown as { __ap?: number };
+    if (w.__ap) clearInterval(w.__ap);
+    w.__ap = window.setInterval(() => {
+      const k = g.race.karts[0];
+      const tr = g.track;
+      const pr = tr.project(k.position);
+      const target = tr.centerline.getPointAt((pr.t + 12 / tr.length) % 1);
+      const want = Math.atan2(target.x - k.position.x, target.z - k.position.z);
+      let d = want - k.yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      // steer +1 = droite ; le cap augmente vers la gauche (avant = (sin yaw, cos yaw))
+      g.setVirtualInput({ throttle: 1, steer: Math.max(-1, Math.min(1, -d * 2.5)) });
+    }, 16);
+  });
+}
+
+async function createRoom(host: Page, name: string): Promise<string> {
+  await host.locator('.online-btn').click();
+  await expect(host.locator('[data-testid=net-lobby]')).toBeVisible();
+  await host.locator('[data-testid=net-name]').fill(name);
+  await host.locator('[data-testid=net-create]').click();
+  const code = (await host.locator('[data-testid=net-room-code]').textContent())?.trim() ?? '';
+  expect(code).toMatch(/^[A-HJ-NP-Z]{5}$/);
+  return code;
+}
+
+test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
+  test.setTimeout(240_000);
+
+  test('salon, jonction par lien, course 1 tour complète, hôte qui part', async ({ browser }) => {
+    const { page: host, errors: e1 } = await open(browser, '?net=loopback');
+    const code = await createRoom(host, 'Hôtesse');
+    // Le client ouvre le lien d'invitation.
+    const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
+    await host.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
+    await guest.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
+    const hn = await net(host);
+    expect(hn.role).toBe('host');
+    expect((await net(guest)).role).toBe('client');
+    // Pilotes uniques
+    const chars = hn.players!.map((p) => p.char);
+    expect(new Set(chars).size).toBe(2);
+    // Le client choisit un pilote déjà pris → refusé
+    await guest.locator(`.net-char[data-char="${chars[0]}"]`).click();
+    await guest.waitForTimeout(400);
+    expect((await net(host)).players![1].char).not.toBe(chars[0]);
+    // L'hôte règle 1 tour sur le circuit d'essai ; le bouton est inactif tant que l'invité n'est pas prêt.
+    await host.locator('[data-testid=net-track]').selectOption('test');
+    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await expect(host.locator('[data-testid=net-launch]')).toBeDisabled();
+    await guest.locator('[data-testid=net-ready]').click();
+    await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
+    await host.screenshot({ path: 'test-results/online-lobby.png' });
+    await host.locator('[data-testid=net-launch]').click();
+
+    for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 15_000 });
+    expect(await guest.evaluate(() => window.__game!.race.laps)).toBe(1);
+    expect(await guest.evaluate(() => window.__game!.racers.length)).toBe(8);
+    await autopilot(host);
+    await autopilot(guest);
+
+    // Les deux voient les deux karts humains bouger (id 1 = l'autre humain côté hôte ; côté client, l'hôte est l'id 1).
+    const p0 = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__game!.race.karts.map((k) => [k.position.x, k.position.z]))));
+    await host.waitForTimeout(6000);
+    const p1 = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__game!.race.karts.map((k) => [k.position.x, k.position.z]))));
+    for (let pg = 0; pg < 2; pg++)
+      for (const i of [0, 1]) {
+        const d = Math.hypot(p1[pg][i][0] - p0[pg][i][0], p1[pg][i][1] - p0[pg][i][1]);
+        expect(d, `page ${pg} kart ${i} a bougé`).toBeGreaterThan(10);
+      }
+    // Cohérence : le kart du client vu par l'hôte ≈ le kart prédit par le client (≤ quelques mètres).
+    const [hk, gk] = await Promise.all([
+      host.evaluate(() => [window.__game!.race.karts[1].position.x, window.__game!.race.karts[1].position.z]),
+      guest.evaluate(() => [window.__game!.race.karts[0].position.x, window.__game!.race.karts[0].position.z]),
+    ]);
+    expect(Math.hypot(hk[0] - gk[0], hk[1] - gk[1])).toBeLessThan(8);
+    const gn = await net(guest);
+    console.log('[online] client :', JSON.stringify({ ping: gn.ping, in: gn.bytesInPerSec, out: gn.bytesOutPerSec, race: gn.race }));
+    console.log('[online] hôte :', JSON.stringify({ out: (await net(host)).bytesOutPerSec }));
+    expect(gn.race!.snapshotsReceived).toBeGreaterThan(100);
+    expect(gn.bytesInPerSec ?? 0).toBeLessThan(30_000);
+    await guest.screenshot({ path: 'test-results/online-race-guest.png' });
+
+    // Course 1 tour : les deux humains finissent (l'hôte calcule l'arrivée, le client la reçoit).
+    for (const p of [host, guest]) await p.waitForFunction(() => window.__game!.racers[0].finished, null, { timeout: 150_000 });
+    const [hr, gr] = await Promise.all([
+      host.evaluate(() => window.__game!.racers.slice(0, 2).map((r) => ({ c: r.character.id, rank: r.rank, t: r.finishTime }))),
+      guest.evaluate(() => window.__game!.racers.slice(0, 2).map((r) => ({ c: r.character.id, rank: r.rank, t: r.finishTime }))),
+    ]);
+    console.log('[online] arrivée hôte', JSON.stringify(hr), 'client', JSON.stringify(gr));
+    // Le client (global 1) voit son temps d'arrivée = celui calculé par l'hôte.
+    expect(Math.abs(gr[0].t - hr[1].t)).toBeLessThan(0.01);
+    expect(gr[0].c).toBe(hr[1].c);
+    await guest.screenshot({ path: 'test-results/online-finish-guest.png' });
+
+    // L'hôte part : le client affiche « Dissolution ! » et revient à l'écran en ligne.
+    await host.close();
+    await guest.waitForFunction(() => (window.__game!.net as Net).role === 'off', null, { timeout: 8000 });
+    await expect(guest.locator('[data-testid=net-status]')).toContainText('Dissolution');
+    expect(await guest.evaluate(() => window.__game!.game.mode)).toBe('menu');
+    expect(e1).toEqual([]);
+    expect(e2).toEqual([]);
+    await guest.close();
+  });
+
+  test('WebRTC réel (loopback-rtc) : canal « fast » pré-négocié ouvert, snapshots reçus', async ({ browser }) => {
+    const { page: host, errors: e1 } = await open(browser, '?net=loopback-rtc');
+    const code = await createRoom(host, 'Hôte RTC');
+    const { page: guest, errors: e2 } = await open(browser, `?net=loopback-rtc&room=${code}`);
+    await host.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 20_000 });
+    const fast = await Promise.all([host, guest].map((p) => p.evaluate(() => ((window.__game!.net as Net).peers ?? []).map((x) => x.fast))));
+    console.log('[online-rtc] fast ouverts :', JSON.stringify(fast));
+    expect(fast[0]).toContain(true);
+    expect(fast[1]).toContain(true);
+    await guest.locator('[data-testid=net-ready]').click();
+    await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
+    await host.locator('[data-testid=net-launch]').click();
+    await guest.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 20_000 });
+    expect(e1).toEqual([]);
+    expect(e2).toEqual([]);
+    await host.close();
+    await guest.close();
+  });
+});

@@ -1,0 +1,71 @@
+/* Bandeau « ÉLYSÉE INFO 24/24 » (src/ui/NewsTicker.ts) — chaîne fictive, aucune marque réelle. */
+.news-ticker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -28px;
+  height: 28px;
+  display: flex;
+  align-items: stretch;
+  background: rgba(12, 16, 40, 0.88);
+  border-top: 2px solid #ffd23f;
+  font: 700 15px/28px system-ui, -apple-system, sans-serif;
+  color: #fff;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+.news-ticker.hidden { display: none; }
+.news-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 8px;
+  background: #1d2a6b;
+  box-shadow: 4px 0 8px rgba(0, 0, 0, 0.45);
+  z-index: 1;
+  white-space: nowrap;
+}
+.news-live {
+  background: #e0262f;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  letter-spacing: 0.04em;
+  animation: news-blink 1.6s ease-in-out infinite;
+}
+.news-name { font-size: 13px; letter-spacing: 0.03em; }
+.news-name b { color: #ffd23f; }
+.news-clock { font-variant-numeric: tabular-nums; font-size: 13px; opacity: 0.85; }
+.news-track { position: relative; flex: 1; overflow: hidden; }
+.news-text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  will-change: transform;
+  transform: translate3d(100vw, 0, 0);
+}
+@keyframes news-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* Le bandeau réserve sa hauteur : la couche de course (et la minimap) remontent d'autant. */
+@media (min-width: 701px) {
+  .hud.news-on > .hud-race:not(.split) { bottom: 28px; }
+  .hud.news-on .hud-minimap { bottom: 72px; }
+}
+/* Écran étroit (mobile portrait) ou contrôles tactiles : masqué. */
+@media (max-width: 700px) {
+  .news-ticker { display: none; }
+}
+.mk-mobile .news-ticker { display: none; }
+body.mk-mobile .hud.news-on > .hud-race:not(.split) { bottom: 0; }
+body.mk-mobile .hud.news-on .hud-minimap { bottom: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .news-live { animation: none; }
+}

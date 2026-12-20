@@ -1,0 +1,211 @@
+/**
+ * Bootstrap d'Élysée Kart. Expose `window.__game` (état de debug + hooks de test Playwright).
+ * Les modules d'IA et d'objets sont branchés via `import.meta.glob` (repli sur des stubs internes s'ils manquent).
+ */
+import { Game, type GameStats, type LocalPlayerInfo, type StartRaceOptions, type TrackProvider } from './core/Game';
+import type { ItemKind, KartInput, RacerState, TrackData } from './core/types';
+import type { Kart } from './physics/Kart';
+import type { Input } from './core/Input';
+import type { RaceManager } from './core/RaceManager';
+import type { BotBrainFactory, ItemSystemFactory } from './core/fallbacks';
+import type { AudioEngine } from './audio/AudioEngine';
+import { TRACK_REGISTRY } from './track/registry';
+import type { HazardLookup } from './ui/Minimap';
+import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
+import { LobbyUI } from './net/LobbyUI';
+
+const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
+const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
+const createBotBrain = aiModules['./ai/BotDriver.ts']?.createBotBrain;
+const createItemSystem = itemModules['./items/ItemSystem.ts']?.createItemSystem;
+const hazardModules = import.meta.glob<{ getHazards?: HazardLookup }>('./items/hazards.ts', { eager: true });
+const hazards = hazardModules['./items/hazards.ts']?.getHazards;
+
+export interface GameDebugApi {
+  /** En ligne (src/net) : rôle, pairs, ping, octets/s, état du pilote de course ; `ui` = écran du salon. */
+  readonly net: Record<string, unknown>;
+  lobby: LobbyUI;
+  game: Game;
+  /** Grand Prix (src/grandprix) : coupe, manche, général, écrans ouverts ; `finishRace()` termine la manche (tests). */
+  readonly gp: Record<string, unknown> & { finishRace(): void };
+  readonly kart: Kart;
+  readonly track: TrackData;
+  input: Input;
+  stats: GameStats;
+  /** Moteur audio (Web Audio synthétique). */
+  audio: AudioEngine;
+  readonly started: boolean;
+  readonly race: RaceManager;
+  readonly racers: RacerState[];
+  /** Modules réellement branchés (false = stub interne). */
+  modules: { ai: boolean; items: boolean };
+  /** Input virtuel du joueur local `player` (0 = J1 par défaut, 1 = J2 en écran partagé). */
+  setVirtualInput(partial: Partial<KartInput> | null, player?: number): void;
+  /** Joueurs locaux (J1 = `kart`, J2 en écran partagé) : kart, concurrent, caméra, viewport. */
+  readonly players: LocalPlayerInfo[];
+  /** Écran partagé : mise en page ('none' | 'horizontal' | 'vertical') et draw calls cumulés. */
+  readonly split: { layout: string; players: number; drawCalls: number };
+  /** Course d'essai immédiate (sans menus ni compte à rebours), philippe 150cc + 7 bots. */
+  start(): void;
+  startRace(opts?: StartRaceOptions): void;
+  resetKart(player?: number): void;
+  giveItem(racerId: number, kind: ItemKind): void;
+  setSignatureCharge(racerId: number, v: number): void;
+  /** v0.2.2 — occlusion caméra : opacité du kart i (1 = opaque), étiquette visible, remontée « collé derrière » (0..1). */
+  kartOpacity(i: number): number;
+  tagVisible(i: number): boolean;
+  readonly cameraTailgate: number;
+  /** v0.2.2 — minimap : affichée, coût moyen (ms), projection courante. */
+  readonly minimap: { visible: boolean; ms: number; scale: number };
+  /** v0.2.3 — force l'usage de l'objet / de la signature d'un concurrent (bots compris). */
+  forceUse(racerId: number, what: 'item' | 'signature'): void;
+  /** v0.2.3 — lisibilité des pouvoirs : derniers bandeaux, fiche, journal, sous-titre, état des karts, télégraphe. */
+  readonly powers: {
+    lastAction: string;
+    lastHit: string;
+    lastCard: string;
+    lastSubtitle: string;
+    journal: string[];
+    seen: string[];
+    status: string[];
+    telegraph: string;
+  };
+  showSubtitle(speaker: string, text: string, dur?: number): void;
+  /** Voix branchée (AudioEngine.voice → sous-titres du HUD). */
+  readonly voice: boolean;
+  /** Pièces « 1 € RF » : compteurs par kart, ramassées au total, pièces visibles (positions), groupes posés. */
+  readonly coins: {
+    counts: number[];
+    collected: number[];
+    fixed: number;
+    active: number;
+    positions: number[][];
+    groups: { kind: string; t: number; count: number }[];
+  };
+  /** Mode mobile (contrôles tactiles, qualité) — `enabled` false sur desktop sans `?mobile=1`. */
+  mobile: MobileDebug;
+  /** Perf — qualité graphique : préréglage, pixelRatio courant, palier de résolution dynamique, piloté ou non. */
+  readonly graphics: { preset: string; pixelRatio: number; dynLevel: number; dynChanges: number; managed: boolean; programs: number };
+  setGraphicsPreset(p: 'auto' | 'high' | 'medium' | 'low'): void;
+}
+
+declare global {
+  interface Window {
+    __game?: GameDebugApi;
+  }
+}
+
+const app = document.getElementById('app') ?? document.body;
+const hudRoot = document.getElementById('hud') ?? document.body;
+
+const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
+  id: e.meta.id,
+  name: e.meta.name,
+  city: e.meta.city,
+  milestone: e.meta.milestone,
+  available: e.create !== null,
+  create: e.create,
+}));
+
+const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });
+const mobile = setupMobile(game); // avant game.run() : la qualité s'applique avant la 1re compilation des matériaux
+// Perf : préréglage mobile (ou ?quality=…) actif → src/mobile pilote pixelRatio / ombres, la qualité desktop s'efface.
+if (mobile.quality !== 'high') game.graphics.setManaged(false);
+registerServiceWorker();
+// En ligne : écran « Salon de l'Élysée » (titre → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
+const lobby = new LobbyUI(hudRoot, game, tracks);
+game.menus.onOnline = () => lobby.show();
+void lobby.joinFromUrl();
+
+window.__game = {
+  get net() {
+    return lobby.debug();
+  },
+  lobby,
+  game,
+  get gp() {
+    return { ...game.gp.debug(), finishRace: () => game.gp.debugFinishRace() };
+  },
+  get kart() {
+    return game.kart;
+  },
+  get track() {
+    return game.track;
+  },
+  input: game.input,
+  stats: game.stats,
+  audio: game.audio,
+  get started() {
+    return game.started;
+  },
+  get race() {
+    return game.race;
+  },
+  get racers() {
+    return game.race.racers;
+  },
+  modules: { ai: !!createBotBrain, items: !!createItemSystem },
+  setVirtualInput: (p, player) => game.setVirtualInput(p, player ?? 0),
+  get players() {
+    return game.players;
+  },
+  get split() {
+    return { layout: game.split.layout, players: game.localPlayers, drawCalls: game.stats.drawCalls };
+  },
+  start: () => game.start(),
+  startRace: (o) => game.startRace(o ?? {}),
+  resetKart: (player) => game.resetKart(player ?? 0),
+  giveItem: (id, kind) => {
+    const r = game.race.racers[id];
+    if (!r) return;
+    r.item = kind;
+    r.rouletteTime = 0;
+  },
+  kartOpacity: (i) => game.kartOpacity(i),
+  tagVisible: (i) => game.tagVisible(i),
+  get cameraTailgate() {
+    return game.cameraRig.tailgateBlend;
+  },
+  get minimap() {
+    const m = game.minimap;
+    return { visible: m.visible, ms: m.lastMs, scale: m.projection?.scale ?? 0 };
+  },
+  forceUse: (id, what) => game.race.forceUse(id, what),
+  get powers() {
+    const p = game.hud.powers;
+    return {
+      lastAction: p.lastAction,
+      lastHit: p.lastHit,
+      lastCard: p.lastCard,
+      lastSubtitle: p.lastSubtitle,
+      journal: p.journalTexts,
+      seen: p.seenPowers,
+      status: game.statusIcons.status.slice(),
+      telegraph: game.telegraph.showing,
+    };
+  },
+  showSubtitle: (sp, text, dur) => game.hud.showSubtitle(sp, text, dur),
+  voice: true,
+  get coins() {
+    return game.race.coins.debug();
+  },
+  mobile,
+  get graphics() {
+    const g = game.graphics;
+    return {
+      preset: g.preset,
+      pixelRatio: game.renderer.getPixelRatio(),
+      dynLevel: g.dyn.level,
+      dynChanges: g.dynChanges,
+      managed: g.managed,
+      programs: game.renderer.info.programs?.length ?? 0,
+    };
+  },
+  setGraphicsPreset: (p) => game.graphics.setPreset(p),
+  setSignatureCharge: (id, v) => {
+    const r = game.race.racers[id];
+    if (r) r.signatureCharge = Math.max(0, Math.min(1, v));
+  },
+};
+
+game.run();

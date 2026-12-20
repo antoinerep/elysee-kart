@@ -1,0 +1,493 @@
+/**
+ * Bande-son d'Élysée Kart : types, registre et « compilateur » des partitions.
+ * Les partitions elles-mêmes (données lisibles) sont dans `src/audio/score/*.ts` :
+ * un fichier par ville + le thème principal (menu) + les jingles.
+ *
+ * ── Notation ──────────────────────────────────────────────────────────────────
+ * Mélodie / contre-chant : jetons séparés par des espaces ; un jeton = `meter.unit` pas.
+ *  - entier : degré de la gamme du thème (0 = tonique, 7 = octave pour une gamme à 7 notes, négatif autorisé)
+ *  - `_`    : prolonge la note précédente d'un jeton
+ *  - `.`    : silence
+ *  - `|`    : barre de mesure (ignorée, aide à la lecture)
+ * Accords : un degré par mesure (triade diatonique construite sur la gamme du thème).
+ * Basse (un caractère par pas, motif répété à chaque mesure) :
+ *  R fondamentale · T tierce · F quinte · O octave · L quinte grave · `-` tenue · `.` silence
+ * Accompagnement (« comp », stabs d'accord tierce + quinte) : `x` coup, `X` accent, `-` tenue, `.` silence.
+ * Batterie (un caractère par pas) : `x` coup, `X` accent, `.` silence.
+ *
+ * Forme : liste ordonnée de sections ; la boucle reprend à `form[loopFrom]` (l'intro ne joue qu'une fois).
+ * Dernier tour : saut au début de la section `finale` (refrain), tempo +8 %, transposition +1 demi-ton.
+ *
+ * Toutes les mélodies sont originales, sauf un clin d'œil de quatre mesures à « La Marseillaise »
+ * (Rouget de Lisle, 1792, domaine public) en ouverture du thème principal.
+ */
+import { degreeToMidi } from './audioMath';
+import { CAMPAIGN } from './score/campaign';
+import { HAMBURG } from './score/hamburg';
+import { JINGLES } from './score/jingles';
+import { LILLE } from './score/lille';
+import { LYON } from './score/lyon';
+import { MENU } from './score/menu';
+import { MONISTROL } from './score/monistrol';
+export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
+import { PARIS } from './score/paris';
+import { ROME } from './score/rome';
+
+export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome';
+export type JingleId = 'start' | 'victory' | 'finish' | 'podium';
+
+export type InstrumentId =
+  | 'square'
+  | 'pulse'
+  | 'triangle'
+  | 'saw'
+  | 'accordion'
+  | 'mandolin'
+  | 'barrel'
+  | 'hurdy'
+  | 'bell'
+  | 'flute'
+  | 'brass'
+  | 'cabrette'
+  | 'synth'
+  | 'tuba'
+  | 'synthbass'
+  | 'guitar'
+  | 'clarinet'
+  | 'drone';
+
+export type Part = 'lead' | 'counter' | 'comp' | 'bass' | 'drone' | 'kick' | 'snare' | 'hat' | 'crash';
+export type DrumPart = 'kick' | 'snare' | 'hat' | 'crash';
+
+export interface Meter {
+  /** Pas (doubles croches en binaire, croches en 12/8) par mesure. */
+  stepsPerBar: 12 | 16;
+  /** Pas par temps (le BPM compte des temps). */
+  stepsPerBeat: 3 | 4;
+  /** Pas par jeton de mélodie. */
+  unit: 1 | 2;
+}
+
+
+export interface DrumBar {
+  kick: string;
+  snare: string;
+  hat: string;
+}
+
+export interface SectionDef {
+  name: string;
+  role: 'intro' | 'verse' | 'chorus' | 'bridge';
+  /** Degré de l'accord, une valeur par mesure (le nombre de mesures de la section). */
+  chords: readonly number[];
+  /** Mélodie (absente = la mélodie se tait). */
+  melody?: string;
+  /** Contre-chant (optionnel). */
+  counter?: string;
+  bass: string;
+  comp: string;
+  drums: DrumBar;
+  /** Batterie de la dernière mesure de la section (roulement de transition). */
+  fill?: DrumBar;
+}
+
+export interface ThemeDef {
+  id: ThemeId;
+  title: string;
+  /** Ambiance / couleur locale (documentation). */
+  mood: string;
+  bpm: number;
+  /** Tonique (MIDI). */
+  root: number;
+  scale: readonly number[];
+  meter: Meter;
+  instruments: { lead: InstrumentId; counter: InstrumentId; comp: InstrumentId; bass: InstrumentId };
+  /** Décalages d'octave (demi-tons) par rapport à la tonique. Basse : toujours une octave sous la tonique. */
+  octaves: { lead: number; counter: number; comp: number };
+  sections: readonly SectionDef[];
+  form: readonly string[];
+  /** Index dans `form` où reprend la boucle. */
+  loopFrom: number;
+  /** Section où l'on saute au dernier tour (le refrain). */
+  finale: string;
+  /** Retard des croches « en l'air » (fraction de pas ; 0 = droit, ~0.6 = ternaire). */
+  swing: number;
+  /** Bourdon tonique + quinte tenu sur chaque mesure (vielle, cabrette). */
+  drone: boolean;
+  /** Trémolo du bus mélodie (accordéon, orgue) : fréquence (Hz) et profondeur 0..1. */
+  tremolo: { rate: number; depth: number };
+  mix: { lead: number; counter: number; comp: number; bass: number; drums: number };
+}
+
+/** Jingle : quelques mesures jouées une fois, par-dessus (ou à la place de) la musique. */
+export interface JingleDef {
+  id: JingleId;
+  title: string;
+  bpm: number;
+  root: number;
+  scale: readonly number[];
+  meter: Meter;
+  /** Voix mélodiques (même notation que les mélodies). */
+  voices: readonly { instrument: InstrumentId; octave: number; notes: string; velocity: number }[];
+  /** Batterie sur toute la durée (une chaîne par instrument, un caractère par pas). */
+  drums: { kick?: string; snare?: string; hat?: string; crash?: string };
+}
+
+
+export const THEMES: Readonly<Record<ThemeId, ThemeDef>> = {
+  menu: MENU,
+  campaign: CAMPAIGN,
+  lyon: LYON,
+  hamburg: HAMBURG,
+  monistrol: MONISTROL,
+  lille: LILLE,
+  paris: PARIS,
+  rome: ROME,
+};
+
+export { JINGLES };
+
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome'];
+export function isThemeId(s: string): s is ThemeId {
+  return (THEME_IDS as readonly string[]).includes(s);
+}
+
+/** Thème associé à un circuit (id de registre, nom de ville ou nom de circuit). Défaut : circuit d'essai. */
+export function themeForTrack(idOrName: string | undefined): ThemeId {
+  const s = (idOrName ?? '').toLowerCase();
+  if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
+  if (s.includes('hamb') || s.includes('hafen')) return 'hamburg';
+  if (s.includes('monistrol') || s.includes('bilhard') || s.includes('velay')) return 'monistrol';
+  if (s.includes('lille') || s.includes('nord')) return 'lille';
+  if (s.includes('paris') || s.includes('étoile') || s.includes('etoile')) return 'paris';
+  if (s.includes('rome') || s.includes('colli')) return 'rome';
+  return 'campaign';
+}
+
+/* ───────────────────────────── Parsing ───────────────────────────── */
+
+export interface MelodyNote {
+  degree: number;
+  /** Durée en jetons. */
+  len: number;
+}
+
+/** Mélodie → tableau indexé par jeton (null = pas de début de note). */
+export function parseMelody(src: string): (MelodyNote | null)[] {
+  const tokens = src.split(/\s+/).filter((t) => t.length > 0 && t !== '|');
+  const out: (MelodyNote | null)[] = [];
+  let last: MelodyNote | null = null;
+  for (const t of tokens) {
+    if (t === '_') {
+      if (last) last.len++;
+      out.push(null);
+    } else if (t === '.') {
+      last = null;
+      out.push(null);
+    } else {
+      if (!/^-?\d+$/.test(t)) throw new Error(`Jeton de mélodie invalide : « ${t} »`);
+      last = { degree: Number.parseInt(t, 10), len: 1 };
+      out.push(last);
+    }
+  }
+  return out;
+}
+
+/** Nombre de jetons de mélodie attendus pour `bars` mesures. */
+export function tokensPerBar(m: Meter): number {
+  return m.stepsPerBar / m.unit;
+}
+
+/* ───────────────────────────── Compilation ───────────────────────────── */
+
+/** Partition aplatie (calculée une fois par thème) : lecture O(1) et sans allocation pendant le jeu. */
+export interface CompiledTheme {
+  readonly theme: ThemeDef;
+  /** Nombre total de pas de la forme (intro comprise). */
+  readonly totalSteps: number;
+  /** Premier pas de la boucle (après l'intro). */
+  readonly loopStart: number;
+  /** Premier pas de la section `finale` (dernier tour). */
+  readonly finaleStart: number;
+  /** Par mesure : index de section, degré d'accord, dernière mesure de section ? */
+  readonly barSection: Int16Array;
+  readonly barChord: Int16Array;
+  readonly barIsLast: Uint8Array;
+  /** Par pas : note MIDI (-1 = rien) et durée en pas. */
+  readonly leadMidi: Int16Array;
+  readonly leadLen: Int16Array;
+  readonly counterMidi: Int16Array;
+  readonly counterLen: Int16Array;
+}
+
+function fillVoice(
+  def: ThemeDef,
+  src: string | undefined,
+  octave: number,
+  bars: number,
+  stepOffset: number,
+  midi: Int16Array,
+  len: Int16Array,
+): void {
+  if (!src) return;
+  const mel = parseMelody(src);
+  const tpb = tokensPerBar(def.meter);
+  const n = Math.min(mel.length, bars * tpb);
+  for (let i = 0; i < n; i++) {
+    const note = mel[i];
+    if (!note) continue;
+    const s = stepOffset + i * def.meter.unit;
+    midi[s] = degreeToMidi(def.root, def.scale, note.degree) + octave;
+    len[s] = note.len * def.meter.unit;
+  }
+}
+
+const _compiled = new Map<ThemeId, CompiledTheme>();
+
+export function compileTheme(def: ThemeDef): CompiledTheme {
+  const cached = _compiled.get(def.id);
+  if (cached && cached.theme === def) return cached;
+  const spb = def.meter.stepsPerBar;
+  const byName = new Map(def.sections.map((s, i) => [s.name, i] as const));
+  let bars = 0;
+  for (const name of def.form) {
+    const s = def.sections[byName.get(name) ?? -1];
+    if (!s) throw new Error(`Thème ${def.id} : section inconnue « ${name} »`);
+    bars += s.chords.length;
+  }
+  const total = bars * spb;
+  const barSection = new Int16Array(bars);
+  const barChord = new Int16Array(bars);
+  const barIsLast = new Uint8Array(bars);
+  const leadMidi = new Int16Array(total).fill(-1);
+  const leadLen = new Int16Array(total);
+  const counterMidi = new Int16Array(total).fill(-1);
+  const counterLen = new Int16Array(total);
+  let bar = 0;
+  let loopStart = 0;
+  let finaleStart = -1;
+  def.form.forEach((name, fi) => {
+    const si = byName.get(name) as number;
+    const s = def.sections[si];
+    if (fi === def.loopFrom) loopStart = bar * spb;
+    if (name === def.finale && finaleStart < 0 && fi >= def.loopFrom) finaleStart = bar * spb;
+    fillVoice(def, s.melody, def.octaves.lead, s.chords.length, bar * spb, leadMidi, leadLen);
+    fillVoice(def, s.counter, def.octaves.counter, s.chords.length, bar * spb, counterMidi, counterLen);
+    for (let b = 0; b < s.chords.length; b++) {
+      barSection[bar] = si;
+      barChord[bar] = s.chords[b];
+      barIsLast[bar] = b === s.chords.length - 1 ? 1 : 0;
+      bar++;
+    }
+  });
+  const c: CompiledTheme = {
+    theme: def,
+    totalSteps: total,
+    loopStart,
+    finaleStart: finaleStart < 0 ? loopStart : finaleStart,
+    barSection,
+    barChord,
+    barIsLast,
+    leadMidi,
+    leadLen,
+    counterMidi,
+    counterLen,
+  };
+  _compiled.set(def.id, c);
+  return c;
+}
+
+/** Nombre de pas d'une boucle complète (hors intro). */
+export function loopSteps(theme: ThemeDef): number {
+  const c = compileTheme(theme);
+  return c.totalSteps - c.loopStart;
+}
+
+/** Durée d'une boucle (s) au tempo nominal. */
+export function loopSeconds(theme: ThemeDef): number {
+  return (loopSteps(theme) * 60) / (theme.bpm * theme.meter.stepsPerBeat);
+}
+
+/** Position suivante dans la forme (reboucle sur `loopStart`). */
+export function nextPosition(c: CompiledTheme, pos: number): number {
+  const n = pos + 1;
+  return n >= c.totalSteps ? c.loopStart : n;
+}
+
+/* ───────────────────────────── Rendu pas → notes ───────────────────────────── */
+
+export interface NoteEvent {
+  part: Part;
+  instrument: InstrumentId;
+  midi: number;
+  /** Durée en pas. */
+  steps: number;
+  /** 0..1 (mix inclus). */
+  velocity: number;
+  /** Décalage de swing en fraction de pas. */
+  offset: number;
+}
+
+/** Pool d'événements réutilisés (zéro allocation par pas). */
+const POOL: NoteEvent[] = Array.from({ length: 16 }, () => ({
+  part: 'lead' as Part,
+  instrument: 'square' as InstrumentId,
+  midi: 0,
+  steps: 1,
+  velocity: 1,
+  offset: 0,
+}));
+
+let _k = 0;
+let _out: NoteEvent[] = [];
+let _offset = 0;
+function push(part: Part, instrument: InstrumentId, midi: number, steps: number, velocity: number): void {
+  const e = POOL[_k++];
+  e.part = part;
+  e.instrument = instrument;
+  e.midi = midi;
+  e.steps = steps;
+  e.velocity = velocity;
+  e.offset = _offset;
+  _out.push(e);
+}
+
+/** Longueur d'une note de motif : 1 + nombre de `-` qui suivent dans la mesure. */
+function patternLen(p: string, i: number): number {
+  let n = 1;
+  while (i + n < p.length && p[i + n] === '-') n++;
+  return n;
+}
+
+/** Ramène `midi` dans l'octave [lo, lo + 12). */
+function wrapInto(midi: number, lo: number): number {
+  let m = midi;
+  while (m < lo) m += 12;
+  while (m >= lo + 12) m -= 12;
+  return m;
+}
+
+/**
+ * Notes à déclencher à la position `pos` de la forme (0..totalSteps-1, positions hors bornes ramenées
+ * dans la boucle). `transpose` en demi-tons (dernier tour : +1). Écrit dans `out` (vidé d'abord) des
+ * objets du pool interne : à consommer immédiatement.
+ */
+export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], transpose = 0): NoteEvent[] {
+  out.length = 0;
+  const c = compileTheme(theme);
+  let s = pos;
+  if (s < 0 || s >= c.totalSteps) {
+    const L = c.totalSteps - c.loopStart;
+    s = c.loopStart + ((((s - c.loopStart) % L) + L) % L);
+  }
+  const spb = theme.meter.stepsPerBar;
+  const bar = Math.floor(s / spb);
+  const inBar = s - bar * spb;
+  const sec = theme.sections[c.barSection[bar]];
+  const chord = c.barChord[bar];
+  const drums = c.barIsLast[bar] && sec.fill ? sec.fill : sec.drums;
+  const half = theme.meter.unit === 2;
+  // Swing : la croche « en l'air » (binaire : pas ≡ 2 mod 4) est retardée ; doubles croches impaires à moitié.
+  _offset = half ? (inBar % 4 === 2 ? theme.swing : inBar % 2 === 1 ? theme.swing * 0.5 : 0) : 0;
+  _k = 0;
+  _out = out;
+  const root = theme.root + transpose;
+  const ins = theme.instruments;
+  const mix = theme.mix;
+
+  if (c.leadMidi[s] >= 0) push('lead', ins.lead, c.leadMidi[s] + transpose, c.leadLen[s], mix.lead);
+  if (c.counterMidi[s] >= 0) push('counter', ins.counter, c.counterMidi[s] + transpose, c.counterLen[s], mix.counter);
+
+  // Accompagnement : tierce + quinte de l'accord, voicing resserré autour de la tonique + octave comp.
+  const cp = sec.comp[inBar];
+  if (cp === 'x' || cp === 'X') {
+    const lo = root + theme.octaves.comp;
+    const len = patternLen(sec.comp, inBar);
+    const v = mix.comp * (cp === 'X' ? 1 : 0.75);
+    push('comp', ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 2), lo), len, v);
+    push('comp', ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 4), lo), len, v);
+  }
+
+  // Basse
+  const b = sec.bass[inBar];
+  if (b === 'R' || b === 'T' || b === 'F' || b === 'O' || b === 'L') {
+    const deg = b === 'T' ? chord + 2 : b === 'F' ? chord + 4 : b === 'L' ? chord - 3 : chord;
+    let midi = wrapInto(degreeToMidi(root, theme.scale, deg), root - 12);
+    if (b === 'O') midi += 12;
+    if (b === 'L' && midi > wrapInto(degreeToMidi(root, theme.scale, chord), root - 12)) midi -= 12;
+    push('bass', ins.bass, midi, patternLen(sec.bass, inBar), mix.bass);
+  }
+
+  // Bourdon (tonique grave + quinte), une fois par mesure, légèrement plus long que la mesure (pas de trou).
+  if (theme.drone && inBar === 0) {
+    push('drone', 'drone', root - 12, spb + 1, 0.5);
+    push('drone', 'drone', root - 5, spb + 1, 0.35);
+  }
+
+  // Batterie
+  const kk = drums.kick[inBar];
+  if (kk === 'x' || kk === 'X') push('kick', 'square', 0, 1, mix.drums * (kk === 'X' ? 1 : 0.8));
+  const sn = drums.snare[inBar];
+  if (sn === 'x' || sn === 'X') push('snare', 'square', 0, 1, mix.drums * (sn === 'X' ? 1 : 0.6));
+  const hh = drums.hat[inBar];
+  if (hh === 'x' || hh === 'X') push('hat', 'square', 0, 1, mix.drums * (hh === 'X' ? 0.9 : 0.55));
+  // Cymbale au début de chaque refrain.
+  if (inBar === 0 && sec.role === 'chorus' && (bar === 0 || c.barSection[bar - 1] !== c.barSection[bar])) {
+    push('crash', 'square', 0, 1, mix.drums * 0.8);
+  }
+  return out;
+}
+
+/* ───────────────────────────── Jingles ───────────────────────────── */
+
+/** Note de jingle aplatie (temps en pas depuis le début). */
+export interface JingleNote {
+  step: number;
+  part: Part;
+  instrument: InstrumentId;
+  midi: number;
+  steps: number;
+  velocity: number;
+}
+
+const _jingles = new Map<JingleId, { notes: JingleNote[]; steps: number }>();
+
+/** Jingle aplati et trié par pas (calculé une fois). */
+export function compileJingle(def: JingleDef): { notes: JingleNote[]; steps: number } {
+  const hit = _jingles.get(def.id);
+  if (hit) return hit;
+  const notes: JingleNote[] = [];
+  let steps = 0;
+  for (const v of def.voices) {
+    const mel = parseMelody(v.notes);
+    steps = Math.max(steps, mel.length * def.meter.unit);
+    mel.forEach((n, i) => {
+      if (!n) return;
+      notes.push({
+        step: i * def.meter.unit,
+        part: 'lead',
+        instrument: v.instrument,
+        midi: degreeToMidi(def.root, def.scale, n.degree) + v.octave,
+        steps: n.len * def.meter.unit,
+        velocity: v.velocity,
+      });
+    });
+  }
+  for (const part of ['kick', 'snare', 'hat', 'crash'] as const) {
+    const p = def.drums[part];
+    if (!p) continue;
+    steps = Math.max(steps, p.length);
+    for (let i = 0; i < p.length; i++) {
+      if (p[i] === 'x' || p[i] === 'X') notes.push({ step: i, part, instrument: 'square', midi: 0, steps: 1, velocity: p[i] === 'X' ? 1 : 0.7 });
+    }
+  }
+  notes.sort((a, b) => a.step - b.step);
+  const r = { notes, steps };
+  _jingles.set(def.id, r);
+  return r;
+}
+
+/** Durée d'un jingle (s). */
+export function jingleSeconds(def: JingleDef): number {
+  return (compileJingle(def).steps * 60) / (def.bpm * def.meter.stepsPerBeat);
+}

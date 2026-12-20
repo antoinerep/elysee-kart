@@ -1,0 +1,277 @@
+/* Mode mobile (classe .mk-mobile posée sur <html> et <body> par src/mobile/index.ts). */
+
+html.mk-mobile,
+body.mk-mobile {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+/* Les listes des menus restent défilables au doigt */
+body.mk-mobile .overlay,
+body.mk-mobile .power-list,
+body.mk-mobile .as-box {
+  touch-action: pan-y;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ─────────────── Contrôles tactiles ─────────────── */
+.mk-touch {
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0;
+  z-index: 20; /* au-dessus du HUD, sous les overlays (pause, résultats) qui masquent de toute façon les contrôles */
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-style: normal;
+}
+.mk-touch.hidden { display: none; }
+.mk-zone { position: absolute; top: 0; bottom: 0; }
+.mk-zone-left { left: 0; width: 50%; }
+.mk-zone-right { right: 0; width: 50%; }
+
+.mk-stick-base {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 140px;
+  height: 140px;
+  margin: -70px 0 0 -70px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.10) 0 55%, rgba(255, 255, 255, 0.22) 56% 100%);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+.mk-stick-base.idle {
+  left: calc(var(--sl) + 110px);
+  top: calc(100% - var(--sb) - 110px);
+  opacity: 0.4;
+}
+.mk-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 0 rgba(16, 19, 42, 0.6);
+}
+.mk-stick-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin-top: 6px;
+  text-align: center;
+  font: 800 11px/1 system-ui, sans-serif;
+  color: #fff;
+  opacity: 0.8;
+  letter-spacing: 0.08em;
+}
+.mk-stick-base:not(.idle) .mk-stick-hint { display: none; }
+
+.mk-btn {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.8);
+  color: #fff;
+  font: 900 14px/1.05 system-ui, sans-serif;
+  text-shadow: 0 2px 0 rgba(16, 19, 42, 0.8);
+  box-shadow: 0 4px 0 rgba(16, 19, 42, 0.55);
+  padding: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s;
+}
+.mk-btn small { font-size: 9px; font-weight: 700; opacity: 0.9; margin-top: 3px; }
+.mk-btn.down { transform: scale(0.92); filter: brightness(1.35); box-shadow: 0 1px 0 rgba(16, 19, 42, 0.55); }
+.mk-btn.hidden { display: none; }
+.mk-drift {
+  width: 112px;
+  height: 112px;
+  right: calc(var(--sr) + 22px);
+  bottom: calc(var(--sb) + 22px);
+  background: rgba(63, 169, 255, 0.55);
+  font-size: 18px;
+}
+.mk-item {
+  width: 84px;
+  height: 84px;
+  right: calc(var(--sr) + 148px);
+  bottom: calc(var(--sb) + 18px);
+  background: rgba(255, 210, 63, 0.55);
+}
+.mk-sig {
+  width: 78px;
+  height: 78px;
+  right: calc(var(--sr) + 40px);
+  bottom: calc(var(--sb) + 150px);
+  background: rgba(225, 50, 80, 0.6);
+  font-size: 12px;
+}
+.mk-brake {
+  width: 58px;
+  height: 58px;
+  right: calc(var(--sr) + 246px);
+  bottom: calc(var(--sb) + 16px);
+  background: rgba(40, 40, 60, 0.6);
+  font-size: 11px;
+}
+.mk-gas {
+  width: 84px;
+  height: 84px;
+  right: calc(var(--sr) + 140px);
+  bottom: calc(var(--sb) + 116px);
+  background: rgba(80, 220, 120, 0.55);
+}
+
+.mk-top {
+  position: absolute;
+  top: calc(var(--st) + 8px);
+  right: calc(var(--sr) + 10px);
+  display: flex;
+  gap: 8px;
+}
+.mk-chip {
+  min-width: 44px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  background: rgba(16, 19, 42, 0.55);
+  color: #fff;
+  font: 800 12px/1 system-ui, sans-serif;
+  opacity: 0.75;
+}
+.mk-chip.on { background: rgba(63, 169, 255, 0.75); opacity: 1; }
+
+
+/* ─────────────── Portrait : « Tourne ton téléphone » ─────────────── */
+.mk-rotate { display: none; }
+@media (orientation: portrait) {
+  body.mk-mobile .mk-rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #0d1020;
+    color: #fff;
+    font: 900 24px/1.2 system-ui, sans-serif;
+    text-align: center;
+  }
+  body.mk-mobile .mk-rotate small { font-size: 14px; font-weight: 600; opacity: 0.7; }
+  body.mk-mobile .mk-rotate p { margin: 8px 0 0; }
+}
+.mk-rotate-phone {
+  width: 56px;
+  height: 96px;
+  border: 5px solid #ffd23f;
+  border-radius: 12px;
+  animation: mk-rotate 1.8s ease-in-out infinite;
+}
+@keyframes mk-rotate {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 100% { transform: rotate(-90deg); }
+}
+
+/* ─────────────── HUD compact sur petit écran (CSS seulement, classes du HUD inchangées) ─────────────── */
+body.mk-mobile .hud-help-hint,
+body.mk-mobile .hud-help { display: none; }
+body.mk-mobile .hud-timer { top: calc(env(safe-area-inset-top, 0px) + 6px); left: calc(env(safe-area-inset-left, 0px) + 12px); }
+body.mk-mobile .hud-speed {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
+  text-align: center;
+}
+body.mk-mobile .hud-pos { left: calc(env(safe-area-inset-left, 0px) + 190px); bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 4px); }
+body.mk-mobile .pw-journal { display: none; }
+body.mk-mobile .hud-feed { top: calc(env(safe-area-inset-top, 0px) + 56px); right: calc(env(safe-area-inset-right, 0px) + 12px); }
+
+@media (max-height: 500px) {
+  body.mk-mobile .hud-laptime { font-size: 26px; }
+  body.mk-mobile .hud-speed-num { font-size: 40px; -webkit-text-stroke-width: 2px; }
+  body.mk-mobile .hud-speed-unit { font-size: 13px; }
+  body.mk-mobile .hud-pos-num { font-size: 44px; }
+  body.mk-mobile .hud-ranking { display: none; }
+  body.mk-mobile .hud-lights i { width: 32px; height: 32px; }
+  body.mk-mobile .hud-feed { font-size: 12px; }
+  body.mk-mobile .pw-card { width: 220px; font-size: 12px; top: 22%; }
+  body.mk-mobile .pw-banners { top: 96px; }
+  body.mk-mobile .mk-drift { width: 96px; height: 96px; }
+  body.mk-mobile .mk-item { width: 72px; height: 72px; right: calc(var(--sr) + 128px); }
+  body.mk-mobile .mk-sig { width: 66px; height: 66px; bottom: calc(var(--sb) + 128px); right: calc(var(--sr) + 34px); }
+  body.mk-mobile .mk-brake { right: calc(var(--sr) + 212px); }
+  body.mk-mobile .mk-gas { width: 72px; height: 72px; right: calc(var(--sr) + 122px); bottom: calc(var(--sb) + 100px); }
+  body.mk-mobile .overlay { font-size: 0.85em; }
+}
+
+/* ─────────────── Menus utilisables au doigt sur un téléphone en paysage ─────────────── */
+/* Contenu centré sans être coupé en haut quand il déborde (margin:auto au lieu d'align-items:center). */
+body.mk-mobile .overlay {
+  align-items: flex-start;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+body.mk-mobile .overlay > * { margin: auto; }
+body.mk-mobile .menu-hint kbd,
+body.mk-mobile .title-box table { display: none; }
+
+@media (max-height: 500px) {
+  body.mk-mobile .title-box { padding: 10px; }
+  body.mk-mobile .title-box h1 { font-size: 46px; -webkit-text-stroke-width: 2px; text-shadow: 3px 3px 0 #ef4135, -3px -3px 0 #0055a4; }
+  body.mk-mobile .subtitle { font-size: 15px; margin: 4px 0 8px; }
+  body.mk-mobile .blink { font-size: 16px; }
+  body.mk-mobile .tip { font-size: 11px; }
+  body.mk-mobile .menu-btn { font-size: 18px; padding: 8px 20px; }
+  body.mk-mobile .menu-box { padding: 8px 12px; width: 96vw; }
+  body.mk-mobile .menu-box h2 { font-size: 22px; margin: 0 0 6px; }
+  body.mk-mobile .menu-hint { display: none; }
+  body.mk-mobile .char-grid { gap: 4px; }
+  body.mk-mobile .char-card { padding: 3px; border-width: 2px; }
+  body.mk-mobile .char-swatch { height: 24px; }
+  body.mk-mobile .char-name { font-size: 10px; min-height: 0; margin-top: 2px; }
+  body.mk-mobile .char-cat { display: none; }
+  body.mk-mobile .char-bottom { margin-top: 6px; gap: 10px; }
+  body.mk-mobile .char-preview { width: 150px; height: 110px; }
+  body.mk-mobile .char-detail { font-size: 11px; }
+  body.mk-mobile .cd-head b { font-size: 17px; }
+  body.mk-mobile .cd-body { gap: 10px; margin-top: 2px; }
+  body.mk-mobile .cd-stats { min-width: 0; }
+  body.mk-mobile .stat { margin: 1px 0; }
+  body.mk-mobile .stat span { width: 82px; }
+  body.mk-mobile .stat-bar i { width: 16px; height: 8px; }
+  body.mk-mobile .cd-sig-name { font-size: 14px; }
+  body.mk-mobile .track-list { gap: 6px; padding: 2px; }
+  body.mk-mobile .track-card { padding: 6px; }
+  body.mk-mobile .track-city { font-size: 15px; }
+  body.mk-mobile .track-name { font-size: 11px; }
+  body.mk-mobile .diff-row { margin-top: 6px; gap: 6px; }
+  body.mk-mobile .diff-card { min-width: 100px; padding: 4px 6px; }
+  body.mk-mobile .diff-card .dc-title { font-size: 15px; }
+  body.mk-mobile .diff-card .dc-hint { display: none; }
+  body.mk-mobile .go-btn { margin-top: 8px; }
+  body.mk-mobile .results-box h1 { font-size: 32px; }
+  body.mk-mobile .results-table { min-width: 0; font-size: 13px; }
+  body.mk-mobile .results-table td { padding: 2px 8px; }
+  body.mk-mobile .power-list { grid-template-columns: 1fr 1fr; }
+}
+.mk-pause { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.mk-pause i { display: block; width: 5px; height: 16px; border-radius: 2px; background: #fff; }

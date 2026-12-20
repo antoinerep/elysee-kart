@@ -1,0 +1,80 @@
+# BACKLOG — Élysée Kart
+
+Légende : `[ ]` à faire · `[x]` validé par `agent-qa-tester` · (agent) = propriétaire.
+Chaque milestone se termine par `npm run test:all` vert puis **revue humaine** avant de passer au suivant.
+
+## Phase 0 — Recherche & cadrage
+- [x] Rapport de recherche technique, roster 2027, repères des 4 villes, DA → `docs/RESEARCH.md` (agent-researcher)
+- [x] GDD initial + auto-critique & améliorations → `DESIGN.md` (agent-game-designer)
+- [x] Projet TypeScript + Vite + Three.js, configs, agents `.claude/agents/`, `CLAUDE.md`, `BACKLOG.md` (lead)
+
+## Milestone 1 — v0.1 Core Driving & Feel
+- [x] M1.1 Boucle de jeu à pas fixe (1/120 s) + interpolation, pause, resize, reset `R` (agent-engine-dev)
+- [x] M1.2 Input clavier (flèches + WASD/ZQSD physiques) + Gamepad API (agent-engine-dev)
+- [x] M1.3 Physique arcade : accélération nerveuse, grip, offroad, murs, suivi du sol par requête de sol (agent-engine-dev)
+- [x] M1.4 Drift avec hop, angle de dérapage, charge de mini-turbo 3 niveaux (bleu/orange/violet) + boost (agent-engine-dev)
+- [x] M1.5 Tremplins : décollage, figures en l'air (salto/vrille/tonneau, jusqu'à ×3), boost d'atterrissage, wobble si raté (agent-engine-dev)
+- [x] M1.6 Caméra dynamique : ressort, FOV selon vitesse, décalage en drift, shake, recul en l'air (agent-engine-dev)
+- [x] M1.7 Particules : étincelles de drift colorées, flammes de boost, poussière, burst d'atterrissage (agent-engine-dev)
+- [x] M1.8 Kart low-poly toon + pilote stylisé (agent-engine-dev)
+- [x] M1.9 Circuit de test : spline, route, vibreurs, murs, épingle, chicane, relief, 2 tremplins, 3 pads de boost, décor low-poly (agent-track-artist)
+- [x] M1.10 HUD : vitesse, chrono du tour, meilleur temps, jauge de drift, popups figures/turbo, FPS, aide touches, écran titre (agent-engine-dev)
+- [x] M1.11 Tests unitaires (kart, track) + e2e Playwright (chargement sans erreur, conduite, drift, saut, FPS) (agent-qa-tester)
+- [x] M1.12 Script `scripts/play.sh` de build + lancement macOS (agent-engine-dev)
+
+## Milestone 2 — v0.2 Course, Bots & Objets
+- [x] M2.0 Retouche drift suite au playtest v0.1 : moins glissant, rotation réduite, charge atteignable dans un vrai virage (agent-engine-dev / agent-game-designer) — QA v0.2 : violet atteint à ~94° (contrôleur, épingle), 106° niveau 2 en braquage intérieur total
+- [x] M2.1 Checkpoints ordonnés + tours (3), anti-triche raccourcis, classement en temps réel (agent-engine-dev) — QA : course 1 tour complète, arrivée, tableau 8 lignes
+- [x] M2.2 Départ arrêté avec feu tricolore + départ turbo (agent-engine-dev) — QA : feux, départ, phase racing
+- [x] M2.3 7 bots IA : suivi de spline avec lookahead, lignes variées, drift en virage, gestion des tremplins (agent-ai-gameplay) — QA : 7 bots avancent sur les 7 circuits, aucun NaN/hors-monde (8 s)
+- [ ] M2.4 Difficulté (50cc/100cc/150cc) + rubber-banding documenté (agent-ai-gameplay)  <!-- QA : non validé (seul 150cc testé) -->
+- [ ] M2.5 Boîtes à objets (respawn), roulette d'objet pondérée selon la position (agent-ai-gameplay / agent-track-artist)  <!-- QA : non validé explicitement en e2e (giveItem utilisé, boîtes non testées) -->
+- [x] M2.6 6 objets communs (cf. DESIGN.md) + objets signature (agent-ai-gameplay) — QA partiel : 6 objets communs OK ; signatures Le Pen/Macron/Riner/Philippe OK SAUF 49.3 sans ignoreOffroad (BUG)
+- [ ] M2.7 Collisions kart-kart (poids) (agent-engine-dev)  <!-- QA : seulement tests unitaires, non validé en e2e -->
+- [x] M2.8 Écran de sélection personnage/circuit (agent-engine-dev) — QA : menus clavier titre → pilote (16) → circuit (7) → course
+- [x] M2.9 Validation QA M2 (agent-qa-tester)  <!-- 49.3 corrigé par le lead, e2e 41/41 -->
+
+## Milestone 3 — v0.3 Les 4 Villes & le Roster complet
+- [x] M3.1 Circuit Lyon : Presqu'île, quais du Rhône, tunnel de la Croix-Rousse, montée de Fourvière (agent-track-artist) — QA : 8 karts, 8 s, 59.9 FPS, drawCalls ≤ 120 (monuments non tous inspectés)
+- [x] M3.2 Circuit Hambourg : Speicherstadt, Elbphilharmonie, port à conteneurs, ponts de l'Elbe, Reeperbahn (agent-track-artist) — QA : 8 karts, 8 s, 59.9 FPS, drawCalls ≤ 120 (monuments non tous inspectés)
+- [x] M3.3 Circuit Monistrol-sur-Loire : Château des Évêques, ruelles en pente, sentiers en bord de ruisseau avec petites cascades (gorges du Bilhard, Marmite de Géants) (agent-track-artist) — QA : 8 karts, 8 s, 59.9 FPS, drawCalls ≤ 120 (monuments non tous inspectés)
+- [x] M3.4 Circuit Lille : Grand-Place, Vieux-Lille pavé, Citadelle, Beffroi (agent-track-artist) — QA : 8 karts, 8 s, 59.9 FPS, drawCalls ≤ 120 (monuments non tous inspectés)
+- [x] M3.6 Roster complet (candidats 2027 + Macron, Merkel, Merz) : stats, karts, caricatures low-poly distinctes (agent-engine-dev / agent-game-designer) — QA : 16 cartes, Bardella verrouillé, pas de Bertrand
+- [ ] M3.7 Tous les objets signature implémentés et équilibrés (agent-ai-gameplay)  <!-- QA partiel : Le Pen, Macron, Riner, Philippe testés ; autres non -->
+- [x] M3.8 Validation QA M3 + perf 60 FPS sur les 4 circuits (agent-qa-tester) — QA : perf OK sur les 4 circuits (59.9 FPS headless, ≤ 120 draw calls)
+
+## Milestone 4 — v0.4 Paris, Rome & Grands Prix
+- [x] M4.1 Circuit Paris : Champs-Élysées, Arc de Triomphe (rond-point de l'Étoile), Concorde, quais de Seine, Tour Eiffel, Louvre, Notre-Dame, montée de Montmartre (agent-track-artist) — QA : charge, conduite, perf 113 dc, Arc de Triomphe visible (autres monuments non inspectés)
+- [x] M4.2 Circuit Rome : Colisée, Forum, Piazza Venezia, Fontaine de Trevi, Piazza Navona, Tibre, Castel Sant'Angelo, place Saint-Pierre (agent-track-artist) — QA : charge, conduite, perf 120 dc (monuments non tous inspectés)
+- [x] M4.3 Minimap par circuit (6 villes) (agent-track-artist) — QA : minimap présente sur les 7 circuits (captures), touche N
+- [ ] M4.4 Ghost du meilleur tour (contre-la-montre) (agent-engine-dev)
+- [ ] M4.5 Grands Prix (Coupe de France, Coupe d'Europe, Tour d'Europe) : points, classement, podium (agent-engine-dev)
+- [x] M4.6 Validation QA M4 + perf 60 FPS sur les 6 circuits (agent-qa-tester) — QA : perf OK sur les 6 circuits + essai (59.9 FPS, ≤ 120 draw calls)
+
+## Milestone 5 — v0.5 Polish, Audio & App macOS
+- [ ] M5.1 Audio Web Audio synthétique : moteur (pitch selon vitesse), drift, mini-turbo, objets, musique chiptune procédurale (agent-ai-gameplay)  <!-- QA partiel : window.__game.audio présent, panneau M OK, aucune erreur ; non écouté -->
+- [ ] M5.2 Particules et feedbacks avancés (hit-stop, traînées, lignes de vitesse, confettis électoraux) (agent-engine-dev)
+- [ ] M5.3 Options (qualité graphique, volume, remapping, assist drift, mode daltonien), sauvegarde locale des records (agent-engine-dev)
+- [ ] M5.4 Build desktop macOS (app `.app` via Tauri ou Electron, à arbitrer) + script de lancement rapide (agent-engine-dev)
+- [ ] M5.5 Validation QA finale (agent-qa-tester)
+- [ ] M5.6 Pièces « 1 € RF » (retour PO) : placement auto sur les 7 circuits, max 10 (+1 % vmax chacune), −3 sur un coup / −1 sur un mur fort, réapparition 12 s, HUD + tableau final, `window.__game.coins`. Tests : `tests/unit/coins.test.ts`, `tests/e2e/coins.spec.ts` (agent-engine-dev, DESIGN §5.1)
+
+## Milestone 6 — v0.6 Multi & Mobile
+_Spécifications : DESIGN.md §12 (multijoueur) et §13 (mobile). Hébergement statique, sans serveur dédié._
+- [ ] M6.0 Vérifications avant le code réseau : Trystero (version, canal non fiable négocié sur le `RTCPeerConnection`, relais Nostr), état du cloud PeerJS, offres TURN gratuites, iOS (`audioSession`, `vibrate`, verrouillage d'orientation, plein écran) → `docs/RESEARCH.md` (agent-researcher)
+- [ ] M6.1 Contrat `types.ts` multi-humains : `RacerState.controller` / `localIndex` / `displayName`, type `NetKartState` ; `RaceManager.step` avec les inputs par racer, `RaceOptions.humans`, `convertToBot(id)` ; le solo est inchangé (e2e existants verts) (agent-engine-dev, validé par le lead)
+- [ ] M6.2 `Kart.getState/setState` sans allocation. Test unitaire : `setState(getState())` + 120 pas = 120 pas directs (écart < 1e-6) (agent-engine-dev)
+- [ ] M6.3 `ItemSystem`, audio et IA sans hypothèse « racer 0 = joueur » ; projectiles exposés pour la sérialisation (type, propriétaire, position) (agent-ai-gameplay)
+- [ ] M6.4 Écran partagé à 2 : attribution des périphériques (clavier + manette, 2 manettes, clavier partagé), viewports haut/bas, HUD ×0,75 dupliqué, minimap et feux communs, préréglage qualité. Test e2e : 2 inputs simulés font avancer 2 karts, ≤ 220 draw calls, 60 FPS headless (agent-engine-dev)
+- [ ] M6.5 `src/net/` transport : interface `NetTransport` avec Trystero (Nostr par défaut, MQTT en plan B, PeerJS en plan C), deux canaux `rel` et `fast`, STUN, TURN optionnel dans les Options. Test : 2 pages Playwright se connectent via un transport local simulé (pas de réseau public en CI) (agent-engine-dev)
+- [ ] M6.6 `protocol.ts` : encodage binaire des inputs (4 o, redondance ×4) et des snapshots (position à 2 cm, ≈ 22 o par kart), version de protocole. Test unitaire : aller-retour encodage/décodage, écart de position ≤ 1 cm, snapshot de 8 karts + 16 projectiles ≤ 320 o (agent-engine-dev)
+- [ ] M6.7 Salon : création, code de 5 lettres et lien `#/salon/CODE`, pseudo, pilote unique par joueur, réglages de l'hôte (circuit, tours 1/2/3, cc, bots), prêt, ping, exclusion. Test e2e : 2 pages, conflit sur un même pilote → un seul gagnant (agent-engine-dev)
+- [ ] M6.8 Hôte autoritaire et client : inputs à 60 Hz, snapshots à 30 Hz, prédiction et réconciliation du kart local, interpolation des autres (100 ms), événements fiables, départ synchronisé. Test e2e (transport simulé avec 100 ms de latence et 5 % de pertes) : le client finit une course d'1 tour, sa position est identique chez l'hôte et chez le client à l'arrivée, aucune téléportation > 3 m hors culbute (agent-engine-dev)
+- [ ] M6.9 Incidents : client déconnecté → bot « stagiaire » après 3 s ; départ de l'hôte → « Dissolution ! » et retour au menu ; inputs hors bornes ignorés ; « Revanche ». Tests e2e sur chaque cas (agent-engine-dev)
+- [ ] M6.10 Contrôles tactiles : joystick flottant ou boutons ← →, accélération automatique, Drift / Objet / Signature, figure par glissement, gyroscope en option, masqués si une manette est connectée. Test e2e (émulation tactile Playwright, iPhone en paysage) : finir 1 tour au toucher (agent-engine-dev)
+- [ ] M6.11 HUD et menus mobiles : zones sûres, tailles minimales, menus au toucher, écran « tournez votre téléphone » en portrait. Test e2e : captures iPhone 13 et Pixel 7 en paysage, aucun élément coupé ; en portrait, le jeu est en pause et l'écran de rotation s'affiche (agent-engine-dev)
+- [ ] M6.12 Préréglages qualité Mobile et Mobile+ avec résolution dynamique ; ≤ 90 draw calls en Mobile. Mesure manuelle : 60 FPS sur iPhone 13+, ≥ 30 FPS sur iPhone XR/11 (agent-engine-dev, mesure par agent-qa-tester)
+- [ ] M6.13 Audio et vibrations sur mobile : `resume()` au premier toucher, suspension quand l'onglet est caché, astuce pour le mode silencieux iOS, `navigator.vibrate` seulement s'il existe, option on/off (agent-ai-gameplay)
+- [ ] M6.14 PWA et hébergement : `base: './'`, manifeste, icônes générées au build, service worker (solo hors ligne), workflow GitHub Pages et `.gitlab-ci.yml`. Test : Lighthouse « installable », jeu solo chargé hors ligne après une première visite (agent-engine-dev)
+- [ ] M6.16 Perf « le jeu lagge » (Mac Retina) : profil par circuit (`docs/PERF.md`), pixelRatio plafonné à 1,5 + résolution dynamique (paliers 1,5/1,25/1,0/0,85), préréglages Graphismes Auto/Haute/Moyenne/Basse (touche G, `src/render/Quality.ts`, `src/ui/GraphicsSettings.ts`, localStorage), plus de re-sélection de programme par draw (matériaux partagés entre variantes, DoubleSide transparent, ombres instanciées), préchauffage des shaders (compile + rendu 1 px), pools de particules vides non dessinés, FPS HUD à 4 Hz, `MAX_STEPS_PER_FRAME` 8 → 5. Tests : `tests/unit/perf-quality.test.ts`, `tests/unit/perf-hud.test.ts`, e2e `tests/e2e/perf.spec.ts` (DPR 2, Paris/Rome, p95 rapporté) (agent-engine-dev)
+- [ ] M6.15 Validation QA M6 : `npm run test:all`, essai réel à 2 machines sur 2 réseaux différents (4G + Wi-Fi), essai réel sur un iPhone et un Android (agent-qa-tester)

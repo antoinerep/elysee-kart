@@ -1,0 +1,459 @@
+/**
+ * Bandeau « ÉLYSÉE INFO 24/24 » (chaîne d'info fictive, aucune marque réelle) — textes des dépêches.
+ *
+ * Garde-fous (DESIGN.md §1) : les dépêches décrivent **la course** (dépassements, coups, chronos, pièces…),
+ * jamais des propos : aucune citation attribuée à une personne réelle. Rien sur la vie privée, l'origine,
+ * la religion, la santé, la justice ou l'immigration. Les invités (Macron, Merkel, Merz) ne sont jamais
+ * présentés comme candidats (résultats et sondages « hors élection »). Pas d'accord en genre dans les
+ * gabarits (aucun participe accordé au pilote) : un même texte vaut pour tous.
+ *
+ * Jetons remplacés par `fillNews` : {a} {b} pilotes, {zone} lieu (« dans la Speicherstadt »), {city}
+ * (« à Hambourg »), {n} rang/quantité, {sig} nom de signature, {pct} {delta} sondage, {d} écart (s),
+ * {time} chrono, {sc} nom du raccourci.
+ */
+
+export type NewsKind =
+  | 'start'
+  | 'overtake'
+  | 'leader'
+  | 'hit'
+  | 'hitRiner'
+  | 'hitCensure'
+  | 'hitTract'
+  | 'hitSondage'
+  | 'hitSig'
+  | 'signature'
+  | 'record'
+  | 'lastLap'
+  | 'fallTrick'
+  | 'fallOut'
+  | 'coins'
+  | 'shortcut'
+  | 'finishLead'
+  | 'finish'
+  | 'finishGuest'
+  | 'finishPlayer'
+  | 'poll'
+  | 'pollGuest'
+  | 'filler';
+
+/** Priorité d'affichage (plus haut = passe devant dans la file). */
+export const NEWS_PRIORITY: Record<NewsKind, number> = {
+  start: 3,
+  overtake: 3,
+  leader: 4,
+  hit: 2,
+  hitRiner: 2,
+  hitCensure: 2,
+  hitTract: 2,
+  hitSondage: 2,
+  hitSig: 2,
+  signature: 3,
+  record: 4,
+  lastLap: 4,
+  fallTrick: 2,
+  fallOut: 2,
+  coins: 2,
+  shortcut: 2,
+  finishLead: 4,
+  finish: 5,
+  finishGuest: 5,
+  finishPlayer: 3,
+  poll: 1,
+  pollGuest: 1,
+  filler: 0,
+};
+
+export const NEWS_LINES: Record<NewsKind, readonly string[]> = {
+  start: [
+    'EN DIRECT {city} : départ du Grand Prix, {n} pilotes sur la grille',
+    'C’EST PARTI {city} : {n} karts s’élancent pour la campagne',
+    'Ouverture du scrutin… pardon, de la course {city}',
+    'Feu vert {city} : la campagne officielle est lancée',
+    'Premiers virages {city} : les états-majors retiennent leur souffle',
+  ],
+  overtake: [
+    'URGENT : {a} double {b} {zone}',
+    '{a} déborde {b} {zone} et grimpe à la {n}',
+    'ALERTE : {b} se fait doubler par {a} {zone}',
+    'Remaniement au classement : {a} passe devant {b} {zone}',
+    '{a} prend l’aspiration et dépose {b} {zone}',
+    'FLASH : {a} chipe la {n} à {b} {zone}',
+  ],
+  leader: [
+    'URGENT : {a} prend la tête de la course {zone}',
+    'BASCULE : {a} détrône {b} {zone}',
+    'Nouveau favori : {a} passe en tête devant {b}',
+    'ÉDITION SPÉCIALE : {a} en tête des intentions de vitesse {zone}',
+    '{b} perd la tête de la course au profit de {a} {zone}',
+  ],
+  hit: [
+    '{a} touche {b} {zone} : la campagne se durcit',
+    'ACCROCHAGE {zone} : {b} encaisse un coup signé {a}',
+    '{b} ralentit {zone} après une attaque de {a}',
+    'Débat musclé {zone} : {a} prend l’avantage sur {b}',
+    '{a} sort l’artillerie lourde contre {b}',
+  ],
+  hitRiner: [
+    'IPPON : {a} place une prise à {b} {zone}',
+    '{b} au tapis {zone} : {a} marque un waza-ari',
+    'JUDO : {a} immobilise {b}, l’arbitre valide',
+    'Le bitume devient tatami {zone} : {b} goûte à la prise de {a}',
+  ],
+  hitCensure: [
+    'Motion de censure adoptée contre {b} {zone}',
+    'CENSURE : la motion de {a} fait caler {b}',
+    '{b} ralentit sous la motion de {a} : séance agitée {zone}',
+    'Vote serré {zone} : la censure de {a} frappe {b}',
+  ],
+  hitTract: [
+    '{b} glisse sur un tract de {a} {zone}',
+    'TRACT GLISSANT : {b} part en tête-à-queue {zone}',
+    '{a} distribue ses tracts, {b} les ramasse en glissant',
+    'Opération tractage {zone} : {b} perd l’adhérence',
+  ],
+  hitSondage: [
+    'Le sondage de {a} fait chuter {b} {zone}',
+    'SONDAGE EXPRESS : {b} décroche {zone}',
+    '{b} plonge dans les enquêtes d’opinion, merci {a}',
+    'Coup de sonde {zone} : {a} freine {b}',
+  ],
+  hitSig: [
+    '{a} touche {b} avec « {sig} » {zone}',
+    '« {sig} » fait mouche : {b} ralentit {zone}',
+    'BOTTE SECRÈTE : {a} sort « {sig} » contre {b}',
+    '{b} encaisse « {sig} » {zone}, signé {a}',
+  ],
+  signature: [
+    '{a} dégaine « {sig} » {zone}',
+    'SIGNATURE : {a} active « {sig} », la concurrence prend note',
+    'Coup de com’ {zone} : « {sig} » pour {a}',
+    '{a} sort sa botte secrète « {sig} »',
+    'Effet d’annonce {zone} : {a} lance « {sig} »',
+  ],
+  record: [
+    'RECORD DU TOUR : {a} en {time}, du jamais-vu {city}',
+    'CHRONO : {a} boucle le tour en {time}, meilleur temps de la course',
+    '{a} pulvérise le meilleur tour : {time}',
+    'PERFORMANCE : {time} au tour pour {a}, la concurrence demande un recomptage',
+    'Meilleur tour pour {a} ({time}) : les experts saluent le drift',
+  ],
+  lastLap: [
+    'DERNIER TOUR : {a} en tête, {b} en embuscade',
+    'Dernière ligne droite de la campagne : {a} mène devant {b}',
+    'Plus qu’un tour : {a} toujours en tête {zone}',
+    'Fin de campagne : {a} entame le dernier tour en tête',
+    'DERNIER TOUR : le suspense reste entier entre {a} et {b}',
+  ],
+  fallTrick: [
+    '{a} rate sa réception {zone} : atterrissage brutal',
+    'Figure ratée : {a} décroche du tremplin… et du classement',
+    'Atterrissage en catastrophe pour {a} {zone}',
+    '{a} tente une figure de trop {zone} : la réception ne suit pas',
+    'Saut périlleux {zone} : {a} retombe à plat',
+  ],
+  fallOut: [
+    'Sortie de route {zone} : le drone de presse intervient pour {a}',
+    '{a} quitte la piste {zone}, retour express sur le bitume',
+    'HORS-PISTE : {a} s’égare {zone}',
+    'Fausse route pour {a} {zone} : le drone de presse remet tout en ordre',
+    'Embardée {zone} : {a} perd quelques secondes',
+  ],
+  coins: [
+    '{a} atteint {n} pièces : le pouvoir d’achat explose',
+    'PLEIN AUX AS : {a} touche le plafond de {n} pièces',
+    'ÉCONOMIE : la cagnotte de {a} affiche {n} pièces {zone}',
+    '{a} remplit sa tirelire : {n} pièces, la croissance repart',
+    'Budget bouclé pour {a} : {n} pièces en caisse',
+  ],
+  shortcut: [
+    'RACCOURCI : {a} coupe par « {sc} »',
+    'Chemin de traverse pour {a} {zone}',
+    'Réforme express : {a} raccourcit le tracé par « {sc} »',
+    '{a} prend un raccourci {zone} : les puristes s’indignent',
+    'VU SUR LE BAS-CÔTÉ : {a} tente « {sc} »',
+  ],
+  finishLead: [
+    'ARRIVÉE : {a} franchit la ligne en tête {city}',
+    'PREMIÈRES ESTIMATIONS : {a} en tête à l’arrivée',
+    'Drapeau à damier {city} : {a} passe la ligne en premier',
+    'C’EST FINI pour la tête de course : {a} devant tout le monde',
+  ],
+  finish: [
+    'RÉSULTATS : {a} l’emporte au premier tour avec {d} s d’avance sur {b}',
+    'ESTIMATIONS DÉFINITIVES : victoire de {a}, {b} à {d} s',
+    '{a} remporte le Grand Prix {city} : {d} s d’avance, score sans appel',
+    'Soirée électorale : {a} franchit la ligne en tête, {b} concède {d} s',
+    'RÉSULTATS {city} : {a} devant {b} ({d} s), pas besoin de second tour',
+  ],
+  finishGuest: [
+    'Hors concours : {a} gagne la course avec {d} s d’avance, l’élection reste ouverte',
+    'Victoire de prestige pour {a}, hors élection : {d} s d’avance sur {b}',
+    '{a} s’impose {city} avec {d} s d’avance, sans être en lice',
+    'Course remportée par {a} ({d} s d’avance sur {b}) : à titre amical uniquement',
+  ],
+  finishPlayer: [
+    '{a} franchit la ligne à la {n} {city}',
+    'ARRIVÉE : {a} termine à la {n}',
+    'Fin de parcours pour {a} : {n} au compteur',
+    '{a} boucle sa campagne à la {n}',
+  ],
+  poll: [
+    'SONDAGE : {a} {pct} % ({delta})',
+    'SONDAGE KARTINÉO : {a} {pct} % ({delta}), marge d’erreur : un virage',
+    'INTENTIONS DE VITESSE : {a} {pct} % ({delta})',
+    'BAROMÈTRE DU BITUME : {a} à {pct} % ({delta})',
+    'Dernière enquête {zone} : {a} {pct} % ({delta})',
+  ],
+  pollGuest: [
+    'COTE DE POPULARITÉ : {a} {pct} % ({delta}), hors élection',
+    'BAROMÈTRE DES INVITÉS : {a} {pct} % ({delta})',
+    'Indice de sympathie {zone} : {a} {pct} % ({delta})',
+    'Hors course électorale, {a} affiche {pct} % de sympathie ({delta})',
+  ],
+  filler: [
+    'MÉTÉO : risque de drift sur l’ensemble du territoire',
+    'TRAFIC : ralentissements {zone}, les karts sont priés de doubler à gauche',
+    'ÉCONOMIE : la pièce 1 € RF au plus haut sur les marchés du bitume',
+    'SPORT : les tremplins réclament davantage de figures',
+    'CULTURE : le public applaudit chaque mini-turbo violet',
+    'INSOLITE : un tract glissant retrouvé {zone}',
+    'DÉBAT : faut-il interdire le contre-braquage ? Les experts s’écharpent',
+  ],
+};
+
+/**
+ * Lignes de signature propres à un pilote (remplacent le gabarit générique). Obligatoire pour les signatures
+ * dont le nom ne doit pas apparaître dans le bandeau (cf. `SIG_NAME_HIDDEN`).
+ */
+export const SIGNATURE_LINES: Readonly<Record<string, readonly string[]>> = {
+  philippe: [
+    '49.3 : {a} passe en force {zone}',
+    'VOTE BLOQUÉ : {a} engage le 49.3, le bas-côté ne compte plus',
+    '{a} dégaine le 49.3 {zone} : adoption sans débat',
+    'Passage en force {zone} : {a} s’affranchit du hors-piste',
+  ],
+  lepen: [
+    '{a} active sa signature {zone} : les poursuivants freinent',
+    'Barrage {zone} : la signature de {a} ralentit le peloton',
+    '{a} sort sa botte secrète, bouchon garanti derrière',
+    'SIGNATURE : {a} verrouille la trajectoire {zone}',
+  ],
+  macron: [
+    '{a}, en même temps, attaque et défend {zone}',
+    'EN MÊME TEMPS : {a} accélère et protège à la fois',
+    '{a} active « En même temps » : à droite et à gauche de la piste',
+    'Invité surprise {zone} : la signature de {a} brouille les lignes',
+  ],
+  roussel: [
+    'Plateau de fromages : {a} régale {zone}',
+    'GASTRONOMIE : {a} sort le plateau, la piste fond de plaisir',
+    '{a} lance l’apéritif {zone} : le peloton cale',
+    'Pause fromage {zone} : signée {a}',
+  ],
+  riner: [
+    '{a} enfile le kimono : la piste devient un tatami',
+    'IPPON EN VUE : {a} active sa signature {zone}',
+    '{a} salue l’arbitre {zone} : le combat commence',
+    'JUDO : {a} passe à l’attaque {zone}',
+  ],
+};
+
+/** Signatures dont le nom n'est jamais cité par le bandeau (on décrit l'effet, pas la mesure). */
+export const SIG_NAME_HIDDEN: readonly string[] = ['lepen'];
+
+/** Invités hors élection (jamais présentés comme candidats). */
+export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz'];
+
+/** Nom court affiché dans le bandeau (repli : dernier mot du nom complet). */
+export const SHORT_NAMES: Readonly<Record<string, string>> = {
+  lepen: 'Le Pen',
+  bardella: 'Bardella',
+  philippe: 'Philippe',
+  attal: 'Attal',
+  retailleau: 'Retailleau',
+  lisnard: 'Lisnard',
+  melenchon: 'Mélenchon',
+  glucksmann: 'Glucksmann',
+  roussel: 'Roussel',
+  zemmour: 'Zemmour',
+  villepin: 'Villepin',
+  arthaud: 'Arthaud',
+  riner: 'Riner',
+  macron: 'Macron',
+  merkel: 'Merkel',
+  merz: 'Merz',
+};
+
+export function shortName(c: { id: string; name: string }): string {
+  const s = SHORT_NAMES[c.id];
+  if (s) return s;
+  const parts = c.name.trim().split(/\s+/);
+  return parts[parts.length - 1] || c.name;
+}
+
+/** Zones nommées le long d'un circuit : `[t de début, complément de lieu]`, t croissant à partir de 0. */
+export type ZoneTable = readonly (readonly [number, string])[];
+
+export interface NewsTrackInfo {
+  /** Complément de lieu de la ville (« à Hambourg »). */
+  city: string;
+  /**
+   * Zones (approximatives, d'après DESIGN.md §7 et les en-têtes de `src/track/cities/*`). Lieux de culte
+   * volontairement absents (garde-fous §1) : on nomme la rue ou la place voisine.
+   */
+  zones: ZoneTable;
+}
+
+export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
+  test: { city: 'au rond-point de la République', zones: [[0, 'sur le rond-point de la République']] },
+  hambourg: {
+    city: 'à Hambourg',
+    zones: [
+      [0, 'devant l’Elbphilharmonie'],
+      [0.06, 'dans la Speicherstadt'],
+      [0.27, 'aux Landungsbrücken'],
+      [0.33, 'dans le vieux tunnel de l’Elbe'],
+      [0.4, 'sur le port à conteneurs'],
+      [0.57, 'sur la Köhlbrandbrücke'],
+      [0.75, 'sous le clocher du Michel'],
+      [0.95, 'devant l’Elbphilharmonie'],
+    ],
+  },
+  monistrol: {
+    city: 'à Monistrol-sur-Loire',
+    zones: [
+      [0, 'sur la place de la Victoire'],
+      [0.05, 'dans les ruelles pavées'],
+      [0.205, 'dans la campagne vellave'],
+      [0.305, 'dans les gorges du Bilhard'],
+      [0.6, 'au-dessus de la Marmite de Géants'],
+      [0.645, 'dans les gorges du Bilhard'],
+      [0.675, 'dans les prés'],
+      [0.8, 'au pied du Château des Évêques'],
+      [0.94, 'sur la place de la Victoire'],
+    ],
+  },
+  lyon: {
+    city: 'à Lyon',
+    zones: [
+      [0, 'place Bellecour'],
+      [0.07, 'devant l’Opéra'],
+      [0.12, 'dans le tunnel de la Croix-Rousse'],
+      [0.27, 'sur le pont Churchill'],
+      [0.32, 'sur les berges du Rhône'],
+      [0.45, 'sur le pont de la Guillotière'],
+      [0.5, 'sur la Presqu’île'],
+      [0.6, 'dans le Vieux-Lyon'],
+      [0.72, 'dans les lacets de Fourvière'],
+      [0.88, 'sur le pont Bonaparte'],
+      [0.94, 'place Bellecour'],
+    ],
+  },
+  lille: {
+    city: 'à Lille',
+    zones: [
+      [0, 'sur la Grand-Place'],
+      [0.12, 'dans la cour de la Vieille Bourse'],
+      [0.22, 'sur les pavés du Vieux-Lille'],
+      [0.38, 'autour de la Citadelle'],
+      [0.58, 'sur le boulevard Vauban'],
+      [0.72, 'à la Porte de Paris'],
+      [0.85, 'au pied du Beffroi'],
+    ],
+  },
+  paris: {
+    city: 'à Paris',
+    zones: [
+      [0, 'place de la Concorde'],
+      [0.054, 'sur les Champs-Élysées'],
+      [0.199, 'autour de l’Arc de Triomphe'],
+      [0.295, 'avenue d’Iéna'],
+      [0.395, 'sous la Tour Eiffel'],
+      [0.468, 'sur les quais de Seine'],
+      [0.585, 'sur l’île de la Cité'],
+      [0.656, 'dans la cour du Louvre'],
+      [0.72, 'sur la Butte Montmartre'],
+      [0.833, 'dans la descente de la Butte'],
+      [0.924, 'devant le Palais de l’Élysée'],
+      [0.978, 'rue Royale'],
+    ],
+  },
+  rome: {
+    city: 'à Rome',
+    zones: [
+      [0, 'devant le Colisée'],
+      [0.074, 'sur la Via dei Fori Imperiali'],
+      [0.225, 'piazza Venezia'],
+      [0.277, 'dans les ruelles de Trevi'],
+      [0.4, 'piazza Navona'],
+      [0.495, 'sur les berges du Tibre'],
+      [0.627, 'sur la rampe du château Saint-Ange'],
+      [0.677, 'sur la Via della Conciliazione'],
+      [0.88, 'au Circo Massimo'],
+    ],
+  },
+};
+
+/** Identifiant de circuit déduit du nom de `TrackData` (« Hambourg — Hafen Grand Prix » → 'hambourg'). */
+export function newsTrackKey(trackName: string): string {
+  const n = trackName.toLowerCase();
+  if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
+  if (n.includes('monistrol') || n.includes('bilhard')) return 'monistrol';
+  if (n.includes('lyon') || n.includes('deux fleuves')) return 'lyon';
+  if (n.includes('lille') || n.includes('pavés du nord')) return 'lille';
+  if (n.includes('paris') || n.includes('étoile')) return 'paris';
+  if (n.includes('rome') || n.includes('sette colli')) return 'rome';
+  return 'test';
+}
+
+/** Complément de lieu à la position `t` (0..1) du circuit. */
+export function zoneAt(trackKey: string, t: number): string {
+  const info = NEWS_TRACKS[trackKey] ?? NEWS_TRACKS.test;
+  const z = info.zones;
+  const tt = t - Math.floor(t);
+  let label = z[0][1];
+  for (let i = 0; i < z.length; i++) {
+    if (z[i][0] <= tt) label = z[i][1];
+    else break;
+  }
+  return label;
+}
+
+/** Variables d'un gabarit (toutes optionnelles). */
+export interface NewsVars {
+  a?: string;
+  b?: string;
+  zone?: string;
+  city?: string;
+  n?: string;
+  sig?: string;
+  pct?: string;
+  delta?: string;
+  d?: string;
+  time?: string;
+  sc?: string;
+}
+
+const TOKEN = /\{(a|b|zone|city|n|sig|pct|delta|d|time|sc)\}/g;
+
+/** Remplit un gabarit ; un jeton absent est remplacé par une chaîne vide, puis les espaces sont normalisés. */
+export function fillNews(tpl: string, v: NewsVars): string {
+  return tpl
+    .replace(TOKEN, (_m, k: keyof NewsVars) => v[k] ?? '')
+    .replace(/\s+([,:)])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
+ * Mots et racines interdits dans le bandeau (garde-fous DESIGN.md §1 : justice, immigration, religion,
+ * origine, vie privée, santé, violence réelle). Vérifié par les tests unitaires sur tous les gabarits.
+ */
+export const NEWS_FORBIDDEN: readonly string[] = [
+  'procès', 'tribunal', 'juge', 'justice', 'judiciaire', 'condamn', 'prison', 'bracelet', 'inéligib', 'avocat',
+  'mise en examen', 'enquête judiciaire', 'affaire', 'migr', 'étranger', 'frontière', 'douane', 'expuls',
+  'religi', 'islam', 'musulman', 'juif', 'chrétien', 'catholique', 'église', 'mosquée', 'pape', 'vatican',
+  'famille', 'épouse', 'mari ', 'enfant', 'santé', 'malad', 'origine', 'ethni', 'haine', 'nazi', 'fasc',
+  'facho', 'terror', 'mort', 'tuer', 'cadavre', 'drogue',
+];

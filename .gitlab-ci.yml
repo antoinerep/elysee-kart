@@ -1,0 +1,14 @@
+# Publie le jeu sur GitLab Pages à chaque push sur la branche par défaut.
+image: node:20
+pages:
+  stage: deploy
+  cache:
+    paths: [node_modules/]
+  script:
+    - npm ci
+    - npx vite build
+    - rm -rf public && mv dist public
+  artifacts:
+    paths: [public]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

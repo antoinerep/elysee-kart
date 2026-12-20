@@ -1,0 +1,154 @@
+/**
+ * Fiches visuelles des 16 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
+ * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
+ * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
+ * et détails reprennent la palette du parti, les autres hex sont neutres (chemise, cheveux, métal).
+ * Les accessoires listés dans `CharacterDef.accessories` sont ajoutés par `ACCESSORY_BUILDERS`.
+ */
+import * as THREE from 'three';
+import { DARK, FR_BLUE, FR_RED, GOLD, METAL, WHITE, type PartBuilder } from './builder';
+import type { DriverSpec } from './driver';
+
+/** Accessoire visuel ajouté au corps (repère pilote) d'après `CharacterDef.accessories`. */
+export type AccessoryFn = (b: PartBuilder, spec: DriverSpec, suit: number) => void;
+
+const LIGHT_BLUE = 0xcfe0f5;
+const NAVY = 0x1c2a48;
+const PI_2 = Math.PI / 2;
+
+/** Perche à selfie tenue à droite, téléphone tourné vers le pilote. */
+function selfieStick(b: PartBuilder): void {
+  b.limb(METAL, 0.018, 0.16, 0.32, 0.68, 0.48, 1.35, 0.78, 4);
+  b.box(DARK, 0.16, 0.26, 0.03, 0.5, 1.42, 0.8, -0.3, 0, -0.25);
+}
+
+/** Sifflet au bout d'un cordon. */
+function whistle(b: PartBuilder): void {
+  b.torus(WHITE, 0.14, 0.012, 3, 10, 0, 0.47, 0.05, PI_2 + 0.4);
+  b.cyl(METAL, 0.03, 0.03, 0.1, 6, 0.0, 0.34, 0.2, PI_2);
+  b.box(METAL, 0.05, 0.04, 0.05, 0.0, 0.35, 0.26);
+}
+
+export const DRIVER_SPECS: Record<string, DriverSpec> = {
+  lepen: { hair: 0xe8c872, hairStyle: 'bob', hairTilt: 0.16, shirt: LIGHT_BLUE, collar: 'blouse' },
+  bardella: { hair: 0x2a211c, hairStyle: 'side', shirt: WHITE, collar: 'tie', tie: 0x2e5fbf, build: 0.92, bodyAccessory: selfieStick },
+  philippe: { hair: 0x4a4540, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: 0x0000ba, build: 0.92 },
+  attal: { hair: 0x2b2119, hairStyle: 'side', shirt: WHITE, collar: 'tie', tie: 0xffd600, build: 0.9 },
+  retailleau: { hair: 0xc4c4c4, hairStyle: 'short', glasses: 'rect', shirt: WHITE, collar: 'tie', tie: 0xe1000f, bodyAccessory: whistle },
+  lisnard: { hair: 0x9a9a9a, hairStyle: 'short', glasses: 'sun', shirt: WHITE, collar: 'open' },
+  melenchon: { hair: 0xdcdcdc, hairStyle: 'sweptFlat', shirt: DARK, collar: 'mao', build: 1.08 },
+  // Glucksmann : cheveux bruns foncés ondulés et volumineux, chemise blanche col ouvert, veste bleu marine
+  // (la palette du parti reste sur le kart et les accents).
+  glucksmann: { hair: 0x2f1f14, hairStyle: 'wavy', shirt: WHITE, collar: 'open', suit: NAVY, build: 0.92 },
+  roussel: {
+    hair: 0x2e2a28,
+    hairStyle: 'short',
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0xdd0000,
+    build: 1.1,
+  },
+  zemmour: {
+    hair: 0x2a2624,
+    hairStyle: 'receding',
+    // Lunettes rectangulaires à monture fine et sombre
+    glasses: 'thin',
+    glassesColor: DARK,
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0xe4002b,
+    build: 0.9,
+    // Livre glissé sous le bras gauche
+    bodyAccessory: (b) => b.box(0x170066, 0.06, 0.26, 0.2, -0.27, 0.3, 0.12, 0, 0, 0.15),
+  },
+  villepin: {
+    hair: 0xe4e4ea,
+    hairStyle: 'swept',
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0xc9a24b,
+    // Pochette tricolore
+    bodyAccessory: (b) => {
+      b.box(FR_BLUE, 0.03, 0.05, 0.02, -0.15, 0.42, 0.17);
+      b.box(WHITE, 0.03, 0.05, 0.02, -0.12, 0.42, 0.17);
+      b.box(FR_RED, 0.03, 0.05, 0.02, -0.09, 0.42, 0.17);
+    },
+  },
+  arthaud: {
+    hair: 0x6b4a2e,
+    hairStyle: 'long',
+    hairTilt: -0.1,
+    // Lunettes à monture fine
+    glasses: 'thin',
+    glassesColor: 0x4a3530,
+    shirt: 0xaa0000,
+    collar: 'blouse',
+    build: 0.9,
+  },
+  macron: {
+    hair: 0x5c4430,
+    hairStyle: 'side',
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0xffd600,
+    // Épinglette étoile dorée
+    bodyAccessory: (b) => b.sparkle(GOLD, 0.04, -0.13, 0.42, 0.18),
+  },
+  merkel: { hair: 0xd9b56b, hairStyle: 'bob', shirt: DARK, collar: 'blouse', handsDiamond: true, build: 1.05 },
+  // Riner : très costaud, crâne rasé, judogi blanc (veste = colors.driver), pantalon blanc ;
+  // ceinture noire et médailles via `accessories`.
+  riner: { hair: 0x1c1714, hairStyle: 'shaved', shirt: 0xe4e4ea, collar: 'open', trousers: 0xf0f0f4, build: 1.4 },
+  merz: { hair: 0xb8b8b8, hairStyle: 'highForehead', glasses: 'thin', shirt: WHITE, collar: 'tie', tie: 0xff8c00, build: 1.0 },
+};
+
+export const GENERIC_DRIVER: DriverSpec = { hair: 0x3a2a1e, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: DARK };
+
+export function driverSpecFor(id: string): DriverSpec {
+  return DRIVER_SPECS[id] ?? GENERIC_DRIVER;
+}
+
+const BRACELET = 0x1a1a1a;
+const DIODE = 0x3be36b;
+const BELT = 0x111111;
+
+/**
+ * Accessoires visuels (DESIGN §10, aucun effet de jeu, aucun texte).
+ * Le bracelet est posé au poignet gauche : la cheville est masquée par la carrosserie en course.
+ */
+export const ACCESSORY_BUILDERS: Record<string, AccessoryFn> = {
+  bracelet: (b, spec) => {
+    const sh = 0.21 * (spec.build ?? 1);
+    // Point à 85 % du bras gauche (épaule → main sur le volant)
+    const t = 0.85;
+    const x = -sh + t * (sh - 0.16);
+    const y = 0.44 - t * 0.12;
+    const z = t * 0.62;
+    b.torus(BRACELET, 0.074, 0.022, 4, 10, x, y, z, 0.19);
+    b.box(BRACELET, 0.08, 0.05, 0.08, x, y + 0.08, z);
+    b.sphere(DIODE, 0.014, x, y + 0.108, z + 0.02, 1, 1, 1, 4, 3);
+  },
+  judogi: (b, spec) => {
+    // Revers croisés du judogi (V sur la poitrine), blanc cassé
+    const w = spec.build ?? 1;
+    for (const s of [-1, 1]) b.box(0xdcdce2, 0.05, 0.3, 0.025, s * 0.06 * w, 0.36, 0.165, 0.15, 0, s * 0.45);
+  },
+  blackBelt: (b, spec) => {
+    const w = spec.build ?? 1;
+    // Tore horizontal à la taille, mis à l'échelle de la carrure (torse = capsule r 0.2 × (w, 1, 0.85))
+    b.add(new THREE.TorusGeometry(0.2, 0.03, 4, 14), BELT, 0, 0.14, 0, Math.PI / 2, 0, 0, w * 1.02, 0.88, 1);
+    // Nœud devant + deux pans
+    b.box(BELT, 0.1, 0.06, 0.05, 0, 0.14, 0.18);
+    for (const s of [-1, 1]) b.box(BELT, 0.04, 0.14, 0.025, s * 0.04, 0.06, 0.19, 0, 0, s * 0.25);
+  },
+  goldMedals: (b) => {
+    // Trois médailles d'or sur rubans (tricolore neutre)
+    const xs = [-0.09, 0, 0.09];
+    const ribbons = [FR_BLUE, WHITE, FR_RED];
+    for (let i = 0; i < 3; i++) {
+      const x = xs[i];
+      b.limb(ribbons[i], 0.012, x * 0.6, 0.5, 0.1, x, 0.33, 0.19, 4);
+      b.cyl(GOLD, 0.045, 0.045, 0.015, 10, x, 0.3, 0.2, Math.PI / 2);
+    }
+  },
+};

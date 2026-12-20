@@ -1,0 +1,406 @@
+/**
+ * Tête caricaturale d'un pilote (repère tête : origine = pivot du cou, centre du crâne en (0, HEAD_CY, 0)).
+ *
+ * Le crâne est une sphère paramétrée déformée (mâchoire, menton, pommettes, largeur du crâne — `HeadShape`),
+ * découpée en DEUX géométries qui partagent exactement leurs sommets de bord (aucune couture visible) :
+ * - `head` : arrière/côtés du crâne + cheveux (coques épousant le crâne) + nez en relief + oreilles + lunettes,
+ *   couleurs de sommet (matériau toon partagé, 1 draw call) ;
+ * - `face` : la calotte avant, avec des UV en projection frontale vers une case de l'atlas d'expressions
+ *   (`faces.ts`), 1 draw call.
+ * Code de construction uniquement (allocations acceptables).
+ */
+import * as THREE from 'three';
+import { DARK, PartBuilder } from './builder';
+import type { DriverSpec } from './driver';
+import { FACE_EXPRESSIONS, FACE_UV_SCALE, mixHex, type FaceSpec, type HeadShape } from './faces';
+
+export const HEAD_CY = 0.32;
+export const HEAD_R = 0.36;
+
+const PI = Math.PI;
+const CENTER = new THREE.Vector3(0, HEAD_CY, 0);
+/** Résolution du crâne (20 × 16 → 600 triangles). */
+const NPHI = 20;
+const NTH = 16;
+
+/**
+ * Point du crâne déformé pour une direction unitaire (x, y, z) (+Z = visage), gonflé de `inflate`
+ * (fraction du rayon). Écrit dans `out` (repère tête).
+ */
+export function headPoint(s: HeadShape, x: number, y: number, z: number, out: THREE.Vector3, inflate = 0): THREE.Vector3 {
+  let X = x;
+  let Y = y;
+  let Z = z;
+  if (Y < 0) {
+    const t = -Y;
+    X *= 1 - (1 - s.jaw) * t * t;
+    Z *= 1 - (1 - s.jaw) * 0.5 * t * t;
+    Y *= s.chin;
+  } else {
+    X *= 1 - (1 - s.crown) * Y * Y;
+  }
+  const cb = s.cheek * Math.exp(-(((y + 0.08) / 0.28) ** 2)) * Math.max(0, z);
+  X *= 1 + cb;
+  if (Z > 0) Z *= 0.97;
+  const k = HEAD_R * (1 + inflate);
+  return out.set(X * k * s.w, HEAD_CY + Y * k * s.h, Z * k * s.d);
+}
+
+/** Point de la surface du visage pour des coordonnées frontales (u, v) de la sphère unité. */
+export function facePoint(s: HeadShape, u: number, v: number, out: THREE.Vector3, inflate = 0): THREE.Vector3 {
+  const z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+  return headPoint(s, u, v, z, out, inflate);
+}
+
+function dirOf(th: number, ph: number, out: THREE.Vector3): THREE.Vector3 {
+  return out.set(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
+}
+
+/** Retourne les triangles d'une géométrie indexée si le premier triangle non dégénéré pointe vers l'intérieur. */
+function orientOutward(geo: THREE.BufferGeometry): void {
+  const idx = geo.index;
+  if (!idx) return;
+  const p = geo.getAttribute('position');
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let t = 0; t < idx.count; t += 3) {
+    a.fromBufferAttribute(p, idx.getX(t));
+    b.fromBufferAttribute(p, idx.getX(t + 1));
+    c.fromBufferAttribute(p, idx.getX(t + 2));
+    const n = new THREE.Vector3().subVectors(b, a).cross(c.clone().sub(a));
+    if (n.lengthSq() < 1e-10) continue;
+    const mid = a.add(b).add(c).multiplyScalar(1 / 3).sub(CENTER);
+    if (n.dot(mid) < 0) {
+      const arr = idx.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        const tmp = arr[i + 1];
+        arr[i + 1] = arr[i + 2];
+        arr[i + 2] = tmp;
+      }
+      idx.needsUpdate = true;
+    }
+    return;
+  }
+}
+
+export interface HeadGeometries {
+  head: THREE.BufferGeometry;
+  face: THREE.BufferGeometry;
+}
+
+/** Crâne : renvoie la partie arrière (couleurs de sommet) et la calotte avant (UV d'atlas). */
+function buildSkull(f: FaceSpec): { back: THREE.BufferGeometry; face: THREE.BufferGeometry } {
+  const s = f.shape;
+  const n = (NPHI + 1) * (NTH + 1);
+  const pos = new Float32Array(n * 3);
+  const dirs = new Float32Array(n * 3);
+  const v = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  for (let j = 0; j <= NTH; j++) {
+    const th = (PI * j) / NTH;
+    for (let i = 0; i <= NPHI; i++) {
+      // Couture à l'arrière (φ = ±π), sous les cheveux.
+      const ph = -PI + (2 * PI * i) / NPHI;
+      dirOf(th, ph, d);
+      headPoint(s, d.x, d.y, d.z, v);
+      const k = (j * (NPHI + 1) + i) * 3;
+      pos[k] = v.x;
+      pos[k + 1] = v.y;
+      pos[k + 2] = v.z;
+      dirs[k] = d.x;
+      dirs[k + 1] = d.y;
+      dirs[k + 2] = d.z;
+    }
+  }
+  const index: number[] = [];
+  for (let j = 0; j < NTH; j++) {
+    for (let i = 0; i < NPHI; i++) {
+      const a = j * (NPHI + 1) + i;
+      const b = a + NPHI + 1;
+      if (j !== 0) index.push(a, b, a + 1);
+      if (j !== NTH - 1) index.push(b, b + 1, a + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(index);
+  orientOutward(g);
+  g.computeVertexNormals();
+  const nrm = g.getAttribute('normal');
+  const idx = g.getIndex() as THREE.BufferAttribute;
+
+  const bp: number[] = [];
+  const bn: number[] = [];
+  const bc: number[] = [];
+  const fp: number[] = [];
+  const fn: number[] = [];
+  const fu: number[] = [];
+  const col = new THREE.Color();
+  const skin = new THREE.Color().setHex(f.skin);
+  const beard = f.beard;
+  const nFrames = FACE_EXPRESSIONS.length;
+  for (let t = 0; t < idx.count; t += 3) {
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (let q = 0; q < 3; q++) {
+      const k = idx.getX(t + q) * 3;
+      cx += dirs[k] / 3;
+      cy += dirs[k + 1] / 3;
+      cz += dirs[k + 2] / 3;
+    }
+    const isFace = cz > 0.3 && cy < 0.8 && cy > -0.96;
+    if (!isFace) {
+      if (beard?.kind === 'saltPepper' && cy < -0.22 && cz > -0.4) col.setHex(cz > 0.55 ? beard.color : (beard.color2 ?? beard.color));
+      else if (beard?.kind === 'stubble' && cy < -0.3 && cz > -0.3) col.setHex(mixHex(f.skin, beard.color, 0.2));
+      else col.copy(skin);
+    }
+    for (let q = 0; q < 3; q++) {
+      const vi = idx.getX(t + q);
+      const k = vi * 3;
+      if (isFace) {
+        fp.push(pos[k], pos[k + 1], pos[k + 2]);
+        fn.push(nrm.getX(vi), nrm.getY(vi), nrm.getZ(vi));
+        fu.push((0.5 + dirs[k] * FACE_UV_SCALE) / nFrames, 0.5 + dirs[k + 1] * FACE_UV_SCALE);
+      } else {
+        bp.push(pos[k], pos[k + 1], pos[k + 2]);
+        bn.push(nrm.getX(vi), nrm.getY(vi), nrm.getZ(vi));
+        bc.push(col.r, col.g, col.b);
+      }
+    }
+  }
+  g.dispose();
+  const back = new THREE.BufferGeometry();
+  back.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
+  back.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3));
+  back.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+  const face = new THREE.BufferGeometry();
+  face.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
+  face.setAttribute('normal', new THREE.Float32BufferAttribute(fn, 3));
+  face.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
+  face.computeBoundingBox();
+  face.computeBoundingSphere();
+  return { back, face };
+}
+
+/** Bord (θ depuis le sommet) d'une coque de cheveux, interpolé avant ↔ côté ↔ arrière. */
+interface Edge {
+  front: number;
+  side: number;
+  back: number;
+  /** Asymétrie avant (frange en biais). */
+  tilt?: number;
+}
+
+function edgeAt(e: Edge, ph: number): number {
+  const c = Math.cos(ph);
+  let v = c >= 0 ? e.side + (e.front - e.side) * c : e.side + (e.back - e.side) * -c;
+  if (e.tilt) v += e.tilt * Math.sin(ph) * Math.max(0, c);
+  return v;
+}
+
+interface ShellOpts {
+  start?: Edge;
+  inflate: number;
+  /** Évasement sous l'équateur (carré, cheveux longs). */
+  flare?: number;
+  /** Volume supplémentaire sur le dessus. */
+  top?: number;
+  /** Volume supplémentaire à l'arrière. */
+  back?: number;
+}
+
+/** Coque de cheveux épousant le crâne déformé entre les bords `start` (défaut : sommet) et `end`. */
+function hairShell(b: PartBuilder, s: HeadShape, color: number, end: Edge, o: ShellOpts): void {
+  const nP = 20;
+  const nT = 6;
+  const pos: number[] = [];
+  const v = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  const spans: number[] = [];
+  for (let i = 0; i <= nP; i++) {
+    const ph = -PI + (2 * PI * i) / nP;
+    spans.push(edgeAt(end, ph) - (o.start ? edgeAt(o.start, ph) : 0));
+  }
+  for (let j = 0; j <= nT; j++) {
+    for (let i = 0; i <= nP; i++) {
+      const ph = -PI + (2 * PI * i) / nP;
+      const t0 = o.start ? edgeAt(o.start, ph) : 0;
+      const t1 = edgeAt(end, ph);
+      const th = t0 + (Math.max(t1, t0) - t0) * (j / nT);
+      dirOf(th, ph, d);
+      let infl = o.inflate;
+      if (o.flare) infl += o.flare * Math.max(0, th - PI / 2) / (PI / 2);
+      if (o.top) infl += o.top * Math.max(0, Math.cos(th)) ** 2;
+      if (o.back) infl += o.back * Math.max(0, -d.z) * Math.max(0, d.y + 0.3);
+      headPoint(s, d.x, d.y, d.z, v, infl);
+      pos.push(v.x, v.y, v.z);
+    }
+  }
+  const index: number[] = [];
+  for (let j = 0; j < nT; j++) {
+    for (let i = 0; i < nP; i++) {
+      if (spans[i] < 0.03 || spans[i + 1] < 0.03) continue;
+      const a = j * (nP + 1) + i;
+      const c = a + nP + 1;
+      if (!(j === 0 && !o.start)) index.push(a, c, a + 1);
+      index.push(c, c + 1, a + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  orientOutward(g);
+  g.computeVertexNormals();
+  b.add(g, color, 0, 0, 0);
+}
+
+/** Mèche / volume (ellipsoïde) posé sur le crâne dans la direction (x, y, z). */
+function lump(b: PartBuilder, s: HeadShape, c: number, x: number, y: number, z: number, r: number, sx: number, sy: number, sz: number, inflate = 0.02, ry = 0, ws = 8, hs = 5): void {
+  const d = new THREE.Vector3(x, y, z).normalize();
+  const p = headPoint(s, d.x, d.y, d.z, new THREE.Vector3(), inflate);
+  b.add(new THREE.SphereGeometry(r, ws, hs), c, p.x, p.y, p.z, 0, ry, 0, sx * s.w, sy, sz * s.d);
+}
+
+const P = PI;
+
+function buildHair(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
+  const s = f.shape;
+  const c = spec.hair;
+  const tilt = spec.hairTilt ?? 0;
+  switch (spec.hairStyle) {
+    case 'short':
+      hairShell(b, s, c, { front: 0.3 * P, side: 0.52 * P, back: 0.63 * P, tilt }, { inflate: 0.045, top: 0.03 });
+      break;
+    case 'side': // raie sur le côté, mèche avant
+      hairShell(b, s, c, { front: 0.29 * P, side: 0.52 * P, back: 0.63 * P, tilt }, { inflate: 0.05, top: 0.05 });
+      lump(b, s, c, 0.3, 0.66, 0.66, 0.14, 1.35, 0.42, 0.6, 0.03, 0.35);
+      lump(b, s, c, -0.2, 0.75, 0.6, 0.11, 1.2, 0.4, 0.6, 0.03, -0.3);
+      break;
+    case 'tousled': // coiffé-décoiffé
+      hairShell(b, s, c, { front: 0.29 * P, side: 0.53 * P, back: 0.64 * P }, { inflate: 0.05, top: 0.05 });
+      lump(b, s, c, -0.35, 0.85, 0.4, 0.11, 1, 0.7, 1, 0.06);
+      lump(b, s, c, 0.05, 0.92, 0.38, 0.12, 1, 0.7, 1, 0.07);
+      lump(b, s, c, 0.4, 0.8, 0.42, 0.11, 1, 0.7, 1, 0.06);
+      lump(b, s, c, 0.1, 0.95, -0.2, 0.12, 1, 0.7, 1, 0.07);
+      break;
+    case 'wavy': {
+      // Volumineux, ondulé, un peu en bataille ; volume réparti sur le pourtour (aucune boule au sommet).
+      // Touffes en 7×4 pans (42 triangles) pour tenir le budget de 1 500 triangles par tête.
+      hairShell(b, s, c, { front: 0.27 * P, side: 0.55 * P, back: 0.67 * P }, { inflate: 0.08, top: 0.09, back: 0.06 });
+      for (const sx of [-1, 1]) {
+        lump(b, s, c, sx * 0.78, 0.5, 0.3, 0.12, 0.75, 1.05, 1.15, 0.07, sx * 0.45, 7, 4); // vague sur la tempe
+        lump(b, s, c, sx * 0.85, 0.25, -0.35, 0.13, 0.75, 1.1, 1.25, 0.06, 0, 7, 4); // volume derrière l'oreille
+        lump(b, s, c, sx * 0.42, 0.78, 0.42, 0.13, 1.35, 0.5, 0.95, 0.09, sx * 0.35, 7, 4); // ondulation du dessus
+      }
+      // Mèche sur le front, tombant en biais.
+      const m = headPoint(s, 0.12, 0.66, 0.74, new THREE.Vector3(), 0.05);
+      b.add(new THREE.SphereGeometry(0.13, 8, 5), c, m.x, m.y, m.z, -0.35, 0, 0.5, 1.25 * s.w, 0.4, 0.55 * s.d);
+      break;
+    }
+    case 'swept': // chevelure abondante rejetée en arrière
+      hairShell(b, s, c, { front: 0.24 * P, side: 0.52 * P, back: 0.68 * P }, { inflate: 0.08, top: 0.16, back: 0.12 });
+      lump(b, s, c, 0.55, 0.55, -0.2, 0.14, 0.8, 0.9, 1.3, 0.05);
+      lump(b, s, c, -0.55, 0.55, -0.2, 0.14, 0.8, 0.9, 1.3, 0.05);
+      break;
+    case 'sweptFlat': // plaqué en arrière
+      hairShell(b, s, c, { front: 0.25 * P, side: 0.5 * P, back: 0.66 * P }, { inflate: 0.04, top: 0.03, back: 0.06 });
+      lump(b, s, c, 0, 0.35, -0.95, 0.15, 1.4, 0.8, 0.8, 0.04);
+      break;
+    case 'bob': // carré, frange
+      hairShell(b, s, c, { front: 0.36 * P, side: 0.74 * P, back: 0.8 * P, tilt }, { inflate: 0.06, flare: 0.14, top: 0.04 });
+      if (tilt !== 0) lump(b, s, c, -tilt * 1.5, 0.6, 0.8, 0.17, 1.55, 0.36, 0.45, 0.03, tilt * 2);
+      break;
+    case 'long': // aux épaules
+      hairShell(b, s, c, { front: 0.34 * P, side: 0.86 * P, back: 0.92 * P, tilt }, { inflate: 0.06, flare: 0.2, top: 0.04 });
+      for (const sx of [-1, 1]) lump(b, s, c, sx * 0.9, -0.55, -0.15, 0.15, 0.7, 1.6, 1.1, 0.18);
+      break;
+    case 'shaved': // crâne rasé : ombre de repousse à peine plus foncée que la peau
+      hairShell(b, s, mixHex(f.skin, c, 0.3), { front: 0.3 * P, side: 0.5 * P, back: 0.62 * P }, { inflate: 0.008 });
+      break;
+    case 'receding': // front dégarni, couronne en fer à cheval
+      hairShell(
+        b,
+        s,
+        c,
+        { front: 0.3 * P, side: 0.54 * P, back: 0.65 * P },
+        { start: { front: 0.6 * P, side: 0.3 * P, back: 0.18 * P }, inflate: 0.035 },
+      );
+      break;
+    case 'highForehead': // grand front, cheveux en arrière du sommet
+      hairShell(b, s, c, { front: 0.15 * P, side: 0.5 * P, back: 0.63 * P }, { inflate: 0.035, top: 0.02 });
+      break;
+  }
+}
+
+function buildGlasses(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
+  if (!spec.glasses) return;
+  const s = f.shape;
+  const g = f.eyeGap;
+  const p = new THREE.Vector3();
+  const lens: THREE.Vector3[] = [-1, 1].map((sx) => facePoint(s, sx * g, 0.08, new THREE.Vector3(), 0.07));
+  const bridge = facePoint(s, 0, 0.1, new THREE.Vector3(), 0.08);
+  const temple = (sx: number) => headPoint(s, sx * 0.97, 0.1, 0.1, p, 0.04);
+  switch (spec.glasses) {
+    case 'round':
+      for (const l of lens) b.torus(spec.glassesColor ?? DARK, 0.075, 0.011, 3, 12, l.x, l.y, l.z);
+      b.box(DARK, 0.06, 0.014, 0.014, bridge.x, bridge.y, bridge.z);
+      break;
+    case 'rect':
+    case 'thin': {
+      const thin = spec.glasses === 'thin';
+      const col = spec.glassesColor ?? (thin ? 0x8c8f96 : DARK);
+      const t = thin ? 0.008 : 0.013;
+      // Tore à 4 pans tourné de 45° AVANT l'échelle (sinon losange penché) → monture rectangulaire.
+      for (const l of lens) b.add(new THREE.TorusGeometry(0.085, t, 3, 4).rotateZ(Math.PI / 4), col, l.x, l.y, l.z, 0, 0, 0, 1.15, 0.72, 1);
+      b.box(col, 0.07, t * 1.2, t * 1.2, bridge.x, bridge.y + 0.005, bridge.z);
+      for (const sx of [-1, 1]) {
+        const tp = temple(sx);
+        const l = lens[sx < 0 ? 0 : 1];
+        b.limb(col, t * 0.8, l.x + sx * 0.09, l.y + 0.005, l.z - 0.02, tp.x, tp.y, tp.z, 3);
+      }
+      break;
+    }
+    case 'sun':
+      for (const [i, l] of lens.entries()) {
+        const sx = i === 0 ? -1 : 1;
+        b.box(0x111317, 0.16, 0.09, 0.025, l.x, l.y, l.z + 0.005, 0, sx * 0.2, 0);
+      }
+      b.box(0x111317, 0.07, 0.022, 0.02, bridge.x, bridge.y + 0.02, bridge.z + 0.01);
+      for (const sx of [-1, 1]) {
+        const tp = temple(sx);
+        const l = lens[sx < 0 ? 0 : 1];
+        b.limb(0x111317, 0.01, l.x + sx * 0.08, l.y + 0.02, l.z - 0.02, tp.x, tp.y, tp.z, 3);
+      }
+      break;
+  }
+}
+
+/** Construit la tête complète (repère tête). */
+export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
+  const s = f.shape;
+  const { back, face } = buildSkull(f);
+  const b = new PartBuilder();
+  b.addRaw(back);
+
+  // Nez en relief (légèrement plus rosé que la peau pour être lisible de face comme de profil)
+  const noseC = mixHex(f.skin, 0xc86a50, 0.12);
+  const np = facePoint(s, 0, -0.1, new THREE.Vector3());
+  const nz = f.nose;
+  b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
+  b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
+
+  // Oreilles
+  const ep = new THREE.Vector3();
+  for (const sx of [-1, 1]) {
+    headPoint(s, sx, 0.02, -0.04, ep);
+    b.add(new THREE.SphereGeometry(1, 8, 5), f.skin, ep.x + sx * 0.01, ep.y, ep.z, 0, sx * 0.35, 0, 0.035 * f.ears, 0.085 * f.ears, 0.06 * f.ears);
+    b.add(new THREE.SphereGeometry(1, 6, 4), mixHex(f.skin, 0x8a3a2a, 0.2), ep.x + sx * 0.035, ep.y, ep.z + 0.012, 0, sx * 0.35, 0, 0.012 * f.ears, 0.05 * f.ears, 0.03 * f.ears);
+  }
+
+  buildHair(b, spec, f);
+  buildGlasses(b, spec, f);
+  spec.headAccessory?.(b);
+  return { head: b.build(), face };
+}

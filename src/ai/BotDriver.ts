@@ -1,0 +1,918 @@
+/**
+ * Cerveau d'un bot : pilote un kart via `racer.input` uniquement (mêmes règles physiques que le joueur).
+ *
+ * v0.3 (retour PO « les bots sont trop nuls ») — profils par niveau (`AI_LEVELS`, DESIGN §6) :
+ * - Suivi : ligne de course précalculée (`racingLine.ts`, extérieur-corde-extérieur) mélangée à la ligne perso
+ *   du bot selon le niveau, + bruit lissé selon le skill, + évitement (karts lents, pièges, obstacles mobiles),
+ *   + « aimant » vers les pads de boost et tremplins atteignables. Poursuite pure à lookahead adaptatif + PD.
+ * - Gaz : vitesse admissible par courbure réelle de la ligne + lacet max du kart (stats de maniabilité),
+ *   anticipation du freinage ; rythme `pace` (lever de pied) aux niveaux bas.
+ * - Drift : décidé sur la ligne de course (lacet requis au-dessus du minimum de drift, virage assez long),
+ *   tenu jusqu'au niveau visé (violet en 150cc/Élysée), relâché en sortie.
+ * - Figures sur tous les tremplins selon le temps de vol RESTANT réel (hauteur au-dessus du sol + vitesse verticale).
+ * - Raccourcis (`track.shortcuts`) : approche puis suivi du tracé, selon `shortcutChance`.
+ * - Objets / signature : règles simples (50/100cc) ou tactiques (150cc/Élysée) ; personnalité par pilote.
+ * - Coincé : marche arrière brève (vitesse nulle, ou nez contre un mur).
+ * Aucun accès aux champs privés de Kart : seulement `KartControl` et les données publiques du personnage.
+ */
+import { Vector3 } from 'three';
+import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState } from '../core/types';
+import * as P from '../physics/tuning';
+import * as A from './aiTuning';
+import { getHazards } from '../items/hazards';
+import { createRng } from './rng';
+import { getTrackSampler } from './trackSampler';
+import { getRacingLine } from './racingLine';
+import { getBotShortcuts, shortcutGain, type BotShortcut } from './shortcutPaths';
+import { getPersonality, type Personality } from './personality';
+
+export interface BotOptions {
+  difficulty: Difficulty;
+  /** Décalage latéral préféré (m, + = droite), borné à roadHalfWidth − 2. */
+  lineOffset: number;
+  seed: number;
+  /** 0..1 : précision de trajectoire, réactivité, ambition des mini-turbos. */
+  skill: number;
+}
+
+const _target = new Vector3();
+const DRIFT_LEVELS = [0, P.DRIFT_LEVEL1, P.DRIFT_LEVEL2, P.DRIFT_LEVEL3];
+
+function clamp(v: number, a: number, b: number): number {
+  return v < a ? a : v > b ? b : v;
+}
+function damp(current: number, target: number, rate: number, dt: number): number {
+  return target + (current - target) * Math.exp(-rate * dt);
+}
+
+class BotDriver implements BotBrain {
+  private readonly difficulty: Difficulty;
+  private readonly level: A.AiLevel;
+  private readonly lineOffset: number;
+  private readonly skill: number;
+  private readonly rng: () => number;
+  private readonly launchAt: number;
+  private readonly targetLevel: number;
+  private persona: Readonly<Personality> | null = null;
+
+  // Direction
+  private steerOut = 0;
+  /** Copie du lissage de braquage du kart (STEER_RESPONSE) pour estimer la charge de drift. */
+  private kartSteer = 0;
+  private prevAlpha = 0;
+  private hasPrevAlpha = false;
+  private noise = 0;
+  private noiseTarget = 0;
+  private noiseTimer = 0;
+  private avoidOffset = 0;
+  private seekOffset = 0;
+  private obsPrev: Float64Array | null = null;
+  private lastDt = 1 / 120;
+
+  // Drift
+  private driftOn = false;
+  private driftStarted = false;
+  private driftDir = 0;
+  private driftTimer = 0;
+  private driftCooldown = 0;
+  private overTime = 0;
+  private estCharge = 0;
+
+  // Figures
+  private wasAir = false;
+  private airTime = 0;
+  private prevY = 0;
+  private tricksWanted = 0;
+  private tricksDone = 0;
+  private trickActiveT = -1;
+
+  // Raccourcis
+  private sc: BotShortcut | null = null;
+  private scIdx = 0;
+  private scDecidedFor: BotShortcut | null = null;
+  private scTake = false;
+
+  // Coincé
+  private stuckTimer = 0;
+  private wallTimer = 0;
+  private reverseTime = 0;
+  private reverseSteer = 1;
+
+  // Objets / signature
+  private itemArmed = false;
+  private itemDelay = 0;
+  private itemHeld = 0;
+  private sigArmed = false;
+  private sigTimer = 0;
+  /** Temps passé jauge pleine (signatures tactiques). */
+  private sigHeld = 0;
+
+  constructor(opts: BotOptions) {
+    this.difficulty = opts.difficulty;
+    this.level = A.AI_LEVELS[opts.difficulty] ?? A.AI_LEVELS['150cc'];
+    this.lineOffset = opts.lineOffset;
+    this.skill = clamp(this.level.skill ?? opts.skill, 0, 1);
+    this.rng = createRng(opts.seed);
+    // Départ (A1) : un bon pilote tente la fenêtre turbo, sinon réagit au vert.
+    const r = this.rng();
+    this.launchAt =
+      r < this.level.startTurboBase + this.level.startTurboSkill * this.skill
+        ? A.AI_START_WINDOW_EARLY + (A.AI_START_WINDOW_LATE - A.AI_START_WINDOW_EARLY) * this.rng()
+        : 0.05 + A.AI_START_REACTION_MAX * this.rng();
+    const lv = this.level;
+    this.targetLevel = Math.round(lv.driftLevelMin + (lv.driftLevelMax - lv.driftLevelMin) * this.skill);
+  }
+
+  update(dt: number, racer: RacerState, ctx: RaceContext): void {
+    const inp = racer.input;
+    // Boutons « impulsion » : relâchés par défaut à chaque pas.
+    inp.useItem = false;
+    inp.useSignature = false;
+    inp.trick = false;
+    inp.trickDir = undefined;
+    const kart = racer.kart;
+    this.lastDt = dt > 0 ? dt : this.lastDt;
+    if (this.persona === null) this.persona = getPersonality(racer.character.id);
+    const persona = this.persona;
+
+    if (ctx.phase === 'countdown' || ctx.raceTime < this.launchAt) {
+      inp.steer = 0;
+      inp.brake = 0;
+      inp.drift = false;
+      inp.throttle = ctx.raceTime >= this.launchAt ? 1 : 0;
+      this.prevY = kart.position.y;
+      return;
+    }
+
+    const track = ctx.track;
+    this.trackRef = track;
+    const smp = getTrackSampler(track);
+    const rl = getRacingLine(track);
+    const rhw = track.roadHalfWidth;
+    const lineMax = Math.max(0, rhw - A.AI_LINE_MARGIN);
+    const pos = kart.position;
+    const pr = track.project(pos);
+    const s = pr.t * smp.length;
+    const lat = pr.lateral;
+    const fx = Math.sin(kart.yaw);
+    const fz = Math.cos(kart.yaw);
+    const rx = -fz;
+    const rz = fx;
+    const v = Math.max(0, kart.speed);
+    const hm = 1 + (racer.character.stats.handling - 3) * P.STAT_HANDLING_STEP;
+    if (this.vmaxEst === P.MAX_SPEED) {
+      const st = racer.character.stats;
+      const dm = P.DIFFICULTY_SPEED_MULT[this.difficulty] ?? 1;
+      this.vmaxEst = (P.MAX_SPEED + (st.speed - 3) * P.STAT_SPEED_STEP) * dm + 1e-6;
+      this.accelEst = P.ENGINE_ACCEL * (1 + (st.acceleration - 3) * P.STAT_ACCEL_STEP) * dm;
+      this.yawEst = P.TURN_RATE_HIGH * hm * this.level.turnSafety;
+    }
+    const driftMin = (P.DRIFT_TURN_BASE - P.DRIFT_TURN_RANGE) * hm;
+
+    // ── Perte de contrôle : on attend, gaz ouvert ; on repart proprement ensuite ──
+    if (kart.disabled) {
+      inp.steer = 0;
+      inp.throttle = 1;
+      inp.brake = 0;
+      inp.drift = false;
+      this.endDrift();
+      this.stuckTimer = 0;
+      this.wallTimer = 0;
+      this.hasPrevAlpha = false;
+      this.prevY = pos.y;
+      return;
+    }
+
+    // ── Bruit de trajectoire lissé (erreurs humaines) ──
+    this.noiseTimer -= dt;
+    if (this.noiseTimer <= 0) {
+      const amp = A.AI_LINE_ERROR_MAX * (1 - this.skill) * this.level.lineError;
+      this.noiseTarget = (this.rng() * 2 - 1) * amp;
+      this.noiseTimer = A.AI_NOISE_PERIOD_MIN + (A.AI_NOISE_PERIOD_MAX - A.AI_NOISE_PERIOD_MIN) * this.rng();
+    }
+    this.noise = damp(this.noise, this.noiseTarget, 0.8, dt);
+
+    // ── Raccourci : décision par passage, approche, suivi du tracé ──
+    const scApproach = this.updateShortcut(s, smp.length, v, pos.x, pos.z);
+
+    // ── Ligne visée ──
+    const look = clamp(A.AI_LINE_LOOK_BASE + A.AI_LINE_LOOK_TIME * v, A.AI_LINE_LOOK_MIN, A.AI_LINE_LOOK_MAX);
+    const w = this.level.lineFollow;
+    const personal = clamp(this.lineOffset + persona.lineBias, -lineMax, lineMax);
+    const baseNow = w * rl.offsetAt(s) + (1 - w) * personal;
+    this.avoidOffset = damp(
+      this.avoidOffset,
+      this.computeAvoid(racer, ctx, fx, fz, rx, rz, v, baseNow + this.noise + this.seekOffset),
+      A.AI_AVOID_RATE,
+      dt,
+    );
+    let seek = 0;
+    if (scApproach !== null) seek = clamp(scApproach, -rhw + 0.6, rhw - 0.6) - rl.offsetAt(s + look);
+    else if (this.level.seekPads) seek = this.computeSeek(rl, s, v, lat);
+    this.seekOffset = damp(this.seekOffset, seek, A.AI_SEEK_RATE, dt);
+
+    let alpha: number;
+    let ld: number;
+    let onPath = false;
+    if (this.sc !== null && this.scIdx >= 0) {
+      onPath = this.pathTarget(v, pos.x, pos.z);
+    }
+    if (onPath) {
+      // _target déjà rempli par pathTarget.
+    } else {
+      const lineAt = w * rl.offsetAt(s + look) + (1 - w) * personal;
+      const latTarget = clamp(lineAt + this.noise + this.avoidOffset + this.seekOffset, -rhw + 0.6, rhw - 0.6);
+      smp.pointAt(s + look, latTarget, _target);
+    }
+    const dx = _target.x - pos.x;
+    const dz = _target.z - pos.z;
+    alpha = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz);
+    ld = Math.max(1, Math.hypot(dx, dz));
+    const needRate = (2 * Math.max(v, 4) * Math.sin(alpha)) / ld; // rad/s, + = droite
+    let dAlpha = this.hasPrevAlpha ? (alpha - this.prevAlpha) / dt : 0;
+    dAlpha = clamp(dAlpha, -6, 6);
+    this.prevAlpha = alpha;
+    this.hasPrevAlpha = true;
+
+    // ── Marche arrière (coincé) ──
+    if (this.reverseTime > 0) {
+      this.reverseTime -= dt;
+      inp.throttle = 0;
+      inp.brake = 1;
+      inp.drift = false;
+      inp.steer = this.reverseSteer;
+      this.steerOut = 0;
+      this.kartSteer = damp(this.kartSteer, inp.steer, P.STEER_RESPONSE, dt);
+      this.prevY = pos.y;
+      return;
+    }
+    if (!kart.airborne && ctx.raceTime > this.launchAt + 1) {
+      if (v < A.AI_STUCK_SPEED) {
+        this.stuckTimer += dt;
+      } else this.stuckTimer = 0;
+      // Nez contre un mur (bord de la zone praticable, cap vers l'extérieur) à faible vitesse.
+      const sideLat = Math.abs(pr.lateral);
+      const tx = pr.tangent.x;
+      const tz = pr.tangent.z;
+      const outward = (fx * -tz + fz * tx) * Math.sign(pr.lateral);
+      if (sideLat > track.wallHalfWidth - P.KART_RADIUS - 0.4 && outward > A.AI_WALL_FACING_COS && v < A.AI_WALL_STUCK_SPEED) {
+        this.wallTimer += dt;
+      } else this.wallTimer = 0;
+      const stuckLimit = this.level.tactical ? A.AI_STUCK_TIME_EXPERT : A.AI_STUCK_TIME;
+      if (this.stuckTimer > stuckLimit || this.wallTimer > A.AI_WALL_STUCK_TIME) {
+        this.stuckTimer = 0;
+        this.wallTimer = 0;
+        this.reverseTime = A.AI_REVERSE_TIME;
+        // Braquage inverse : en reculant, le nez pivote vers la cible.
+        this.reverseSteer = alpha >= 0 ? -1 : 1;
+        this.endDrift();
+        this.sc = null;
+      }
+    } else {
+      this.stuckTimer = 0;
+      this.wallTimer = 0;
+    }
+
+    // ── Direction hors drift (poursuite pure + PD) ──
+    const u = clamp(v / P.MAX_SPEED, 0, 1);
+    const turnRate = (P.TURN_RATE_LOW + (P.TURN_RATE_HIGH - P.TURN_RATE_LOW) * u) * hm * clamp(v / P.TURN_FULL_SPEED, 0.15, 1);
+    let steerCmd = Math.abs(alpha) > 1.2 ? Math.sign(alpha) : needRate / turnRate + A.AI_STEER_KD * dAlpha;
+    // Garde-fou de bord : au-delà de la route, on se rabat vers la ligne (pas sur un raccourci).
+    const over = Math.abs(lat) - (rhw - 0.5);
+    if (over > 0 && !onPath && scApproach === null) steerCmd -= Math.sign(lat) * A.AI_EDGE_GAIN * over;
+
+    // ── Drift ──
+    this.driftCooldown -= dt;
+    if (!this.driftOn) {
+      if (
+        this.targetLevel > 0 &&
+        !onPath &&
+        scApproach === null &&
+        this.driftCooldown <= 0 &&
+        !kart.airborne &&
+        v > P.MAX_SPEED * A.AI_DRIFT_MIN_SPEED_FRAC * this.speedScale(kart)
+      ) {
+        const dir = this.planDrift(rl, s, v, driftMin, persona);
+        if (dir !== 0 && lat * dir < rhw - A.AI_DRIFT_MAX_INSIDE && lat * dir > -(rhw - 2 * A.AI_DRIFT_EDGE_MARGIN)) {
+          this.driftOn = true;
+          this.driftStarted = false;
+          this.driftDir = dir;
+          this.driftTimer = 0;
+          this.overTime = 0;
+          this.estCharge = 0;
+        }
+      }
+    }
+    if (this.driftOn) {
+      this.driftTimer += dt;
+      if (kart.drifting) this.driftStarted = true;
+      if (!this.driftStarted) {
+        steerCmd = this.driftDir * Math.max(0.8, Math.abs(steerCmd));
+        if (this.driftTimer > A.AI_DRIFT_START_TIMEOUT) this.endDrift();
+      } else if (!kart.drifting) {
+        this.endDrift(); // annulé par le kart (mur, vitesse, figure)
+      } else {
+        let inward = clamp((needRate * this.driftDir - P.DRIFT_TURN_BASE * hm) / (P.DRIFT_TURN_RANGE * hm), -1, 1);
+        // Corde atteinte (bord intérieur) : on ouvre au maximum plutôt que de couper par l'herbe.
+        if (lat * this.driftDir > rhw - A.AI_DRIFT_INSIDE_OPEN) inward = -1;
+        steerCmd = this.driftDir * inward;
+        if (!kart.airborne) {
+          const kin = clamp(this.kartSteer * this.driftDir, -1, 1);
+          const k = kin >= 0 ? P.DRIFT_CHARGE_STEER_BONUS * kin : P.DRIFT_CHARGE_OUTWARD_MALUS * kin;
+          this.estCharge += P.DRIFT_CHARGE_RATE * (1 + k) * (Math.abs(lat) > rhw ? P.DRIFT_CHARGE_OFFROAD_MULT : 1) * dt;
+        }
+        if (needRate * this.driftDir < driftMin - A.AI_DRIFT_OVER_MARGIN) this.overTime += dt;
+        else this.overTime = 0;
+        const lvl = this.estCharge >= P.DRIFT_LEVEL3 ? 3 : this.estCharge >= P.DRIFT_LEVEL2 ? 2 : this.estCharge >= P.DRIFT_LEVEL1 ? 1 : 0;
+        const reachedTarget = this.estCharge >= DRIFT_LEVELS[this.targetLevel] + 0.02;
+        const curveOver = (this.overTime > A.AI_DRIFT_OVER_TIME && lvl >= 1) || this.overTime > A.AI_DRIFT_ABORT_TIME;
+        const outwardEdge = lat * this.driftDir < -(rhw - A.AI_DRIFT_EDGE_MARGIN);
+        const insideEdge = lat * this.driftDir > rhw - 0.2;
+        if (reachedTarget || curveOver || outwardEdge || insideEdge || this.driftTimer > A.AI_DRIFT_MAX_TIME) this.endDrift();
+      }
+    }
+
+    steerCmd = clamp(steerCmd, -1, 1);
+    const reactivity = A.AI_STEER_RATE_MIN + (A.AI_STEER_RATE_MAX - A.AI_STEER_RATE_MIN) * this.skill;
+    this.steerOut = damp(this.steerOut, steerCmd, reactivity, dt);
+
+    // ── Gaz / frein : vitesse admissible (courbure de la ligne ou du raccourci) + rythme ──
+    let throttle = 1;
+    let brake = 0;
+    if (!this.driftOn) {
+      const yaw = P.TURN_RATE_HIGH * hm * (this.level.turnSafety - 0.04 * (persona.caution - 0.5));
+      const horizon = 10 + 1.2 * v;
+      const vAllowed = onPath ? this.pathAllowed(v, yaw) : rl.allowedSpeed(s, horizon, yaw, A.AI_BRAKE_DECEL);
+      if (v > vAllowed + A.AI_COAST_MARGIN * 0.5) throttle = 0;
+      if (v > vAllowed + A.AI_BRAKE_MARGIN * 0.75) brake = A.AI_BRAKE_AMOUNT;
+      if (Math.abs(alpha) > 0.9 && v > 14) {
+        throttle = 0;
+        brake = A.AI_BRAKE_AMOUNT;
+      }
+    }
+    // Rythme (niveaux bas) : lever de pied au-delà de pace × vmax, hors boost.
+    if (this.level.pace < 1 && !kart.boosting && v > this.level.pace * kart.maxSpeed) throttle = 0;
+
+    inp.steer = this.steerOut;
+    inp.throttle = throttle;
+    inp.brake = brake;
+    inp.drift = this.driftOn;
+    this.kartSteer = damp(this.kartSteer, this.steerOut, P.STEER_RESPONSE, dt);
+
+    // ── Figures ──
+    this.updateTricks(dt, racer, ctx);
+
+    // ── Objets & signature ──
+    if (!racer.finished) {
+      this.updateItem(dt, racer, ctx, s, fx, fz, rx, rz);
+      this.updateSignature(dt, racer, ctx, s, fx, fz);
+    }
+  }
+
+  /** vmax courante / vmax 150cc : met à l'échelle les seuils de vitesse selon la difficulté. */
+  private speedScale(kart: RacerState['kart']): number {
+    return clamp(kart.maxSpeed / P.MAX_SPEED, 0.5, 1.6);
+  }
+
+  /**
+   * Décision de drift : virage franc à venir sur la ligne (lacet requis > minimum de drift + marge au point
+   * d'entrée) dont le cap cumulé dépasse le seuil du niveau. Renvoie la direction (±1) ou 0.
+   */
+  private planDrift(rl: ReturnType<typeof getRacingLine>, s: number, v: number, driftMin: number, persona: Readonly<Personality>): number {
+    const lead = s + v * (A.AI_DRIFT_DECISION_LEAD + 0.08 * (persona.aggression - 0.5));
+    const i0 = rl.index(lead);
+    const c0 = rl.curv[i0];
+    const dir = c0 > 0 ? 1 : -1;
+    if (Math.abs(c0) * v < driftMin + A.AI_DRIFT_ENTRY_MARGIN) return 0;
+    const n = Math.round((v * A.AI_DRIFT_SCAN_TIME) / rl.ds);
+    // Lacet max d'un drift (braquage intérieur à fond) : un virage plus serré se prend en grip.
+    const driftMax = (driftMin / (P.DRIFT_TURN_BASE - P.DRIFT_TURN_RANGE)) * (P.DRIFT_TURN_BASE + P.DRIFT_TURN_RANGE) * A.AI_DRIFT_MAX_RATE_USE;
+    let heading = 0;
+    for (let q = 0; q < n; q++) {
+      const i = (i0 + q) % rl.n;
+      const need = rl.curv[i] * dir * v;
+      if (need < driftMin * A.AI_DRIFT_SCAN_END) break;
+      if (need > driftMax) return 0;
+      heading += rl.turn[i] * dir;
+    }
+    return heading > this.level.driftMinHeading ? dir : 0;
+  }
+
+  /** Décalage (m) vers le prochain pad de boost / tremplin atteignable (0 sinon). */
+  private computeSeek(rl: ReturnType<typeof getRacingLine>, s: number, v: number, lat: number): number {
+    const horizon = A.AI_SEEK_BASE + A.AI_SEEK_TIME * v;
+    const i0 = rl.index(s - 1);
+    const cnt = Math.round(horizon / rl.ds);
+    for (let q = 0; q < cnt; q++) {
+      const i = (i0 + q) % rl.n;
+      const pad = rl.padLat[i];
+      const ramp = rl.rampLat[i];
+      let shift: number;
+      if (!Number.isNaN(pad)) shift = pad - rl.offset[i];
+      else if (!Number.isNaN(ramp)) {
+        const lim = Math.max(0, rl.rampHalf[i] - 1);
+        const o = rl.offset[i];
+        shift = clamp(o, ramp - lim, ramp + lim) - o;
+      } else continue;
+      const d = Math.max(0, q * rl.ds - 1);
+      return Math.abs(rl.offset[i] + shift - lat) <= A.AI_SEEK_REACH_BASE + A.AI_SEEK_REACH_SLOPE * d ? shift : 0;
+    }
+    return 0;
+  }
+
+  /**
+   * Raccourcis : décide une fois par passage (probabilité du niveau), puis renvoie le latéral d'approche
+   * (vers l'entrée) tant qu'on n'a pas basculé sur le tracé, ou null. Gère l'entrée et la sortie du tracé.
+   */
+  private updateShortcut(s: number, L: number, v: number, x: number, z: number): number | null {
+    if (this.level.shortcutChance <= 0) return null;
+    // Sur le tracé : sortie quand on arrive au bout.
+    if (this.sc !== null && this.scIdx >= 0) {
+      if (this.sc.length - this.sc.cum[this.scIdx] < 3) {
+        this.sc = null;
+        this.scIdx = -1;
+      }
+      return null;
+    }
+    const list = getBotShortcuts(this.trackRef);
+    if (list.length === 0) return null;
+    for (let i = 0; i < list.length; i++) {
+      const sc = list[i];
+      let d = sc.entryS - s;
+      if (d < -L / 2) d += L;
+      else if (d > L / 2) d -= L;
+      if (d < -5 || d > A.AI_SHORTCUT_APPROACH) {
+        if (this.scDecidedFor === sc && (d < -5 || d > A.AI_SHORTCUT_APPROACH + 30)) this.scDecidedFor = null;
+        continue;
+      }
+      if (this.scDecidedFor !== sc) {
+        this.scDecidedFor = sc;
+        // Seulement s'il est rentable pour ce kart (modèle 1-D), puis selon la probabilité du niveau.
+        const gain = shortcutGain(this.trackRef, sc, getRacingLine(this.trackRef), this.vmaxEst, this.accelEst, this.yawEst);
+        this.scTake = gain > A.AI_SHORTCUT_MIN_GAIN && this.rng() < this.level.shortcutChance * (0.5 + 0.5 * this.skill);
+      }
+      if (!this.scTake) return null;
+      const switchD = A.AI_SHORTCUT_SWITCH_BASE + A.AI_SHORTCUT_SWITCH_TIME * v;
+      const de = Math.hypot(sc.xs[0] - x, sc.zs[0] - z);
+      if (d <= switchD || de <= switchD) {
+        this.sc = sc;
+        this.scIdx = 0;
+        this.endDrift();
+        return null;
+      }
+      return sc.entryLat;
+    }
+    return null;
+  }
+
+  /** Remplit _target sur le tracé du raccourci ; false (et abandon) si l'on s'en est trop écarté. */
+  private pathTarget(v: number, x: number, z: number): boolean {
+    const sc = this.sc;
+    if (sc === null) return false;
+    let best = this.scIdx;
+    let bestD = Infinity;
+    const end = Math.min(sc.n, this.scIdx + 30);
+    for (let i = this.scIdx; i < end; i++) {
+      const d = (sc.xs[i] - x) ** 2 + (sc.zs[i] - z) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    // Approche du point d'entrée : tant qu'on n'y est pas, on vise exactement l'entrée (sans couper par l'herbe).
+    if (best === 0 && bestD > 9) {
+      if (Math.sqrt(bestD) > A.AI_SHORTCUT_ABORT_DIST * 4) {
+        this.sc = null;
+        this.scIdx = -1;
+        return false;
+      }
+      _target.set(sc.xs[0], 0, sc.zs[0]);
+      return true;
+    } else if (bestD > A.AI_SHORTCUT_ABORT_DIST * A.AI_SHORTCUT_ABORT_DIST) {
+      this.sc = null;
+      this.scIdx = -1;
+      return false;
+    }
+    this.scIdx = best;
+    const want = sc.cum[best] + A.AI_SHORTCUT_LOOK_BASE + A.AI_SHORTCUT_LOOK_TIME * v;
+    let j = best;
+    while (j < sc.n - 1 && sc.cum[j] < want) j++;
+    if (j >= sc.n - 1 && sc.cum[sc.n - 1] < want) {
+      // Au-delà de la sortie : prolonge dans la direction du dernier segment.
+      const k = sc.n - 1;
+      const ex = sc.xs[k] - sc.xs[k - 1];
+      const ez = sc.zs[k] - sc.zs[k - 1];
+      const l = Math.hypot(ex, ez) || 1;
+      const extra = want - sc.cum[k];
+      _target.set(sc.xs[k] + (ex / l) * extra, 0, sc.zs[k] + (ez / l) * extra);
+    } else _target.set(sc.xs[j], 0, sc.zs[j]);
+    return true;
+  }
+
+  /** Vitesse admissible sur le tracé du raccourci. */
+  private pathAllowed(v: number, yaw: number): number {
+    const sc = this.sc;
+    if (sc === null) return Infinity;
+    let vmin = Infinity;
+    const d0 = sc.cum[this.scIdx];
+    const horizon = 8 + 1.2 * v;
+    for (let i = this.scIdx; i < sc.n; i++) {
+      const d = sc.cum[i] - d0;
+      if (d > horizon) break;
+      const c = sc.curv[i];
+      if (c < 1e-4) continue;
+      const vk = yaw / c;
+      const vv = Math.sqrt(vk * vk + 2 * A.AI_BRAKE_DECEL * d);
+      if (vv < vmin) vmin = vv;
+    }
+    return vmin;
+  }
+
+  private trackRef!: RaceContext['track'];
+  /** Estimations (stats publiques du perso + difficulté) pour juger un raccourci. */
+  private vmaxEst = P.MAX_SPEED;
+  private accelEst = P.ENGINE_ACCEL;
+  private yawEst = P.TURN_RATE_HIGH;
+
+  private endDrift(): void {
+    if (this.driftOn) this.driftCooldown = this.level.tactical ? 0.05 : A.AI_DRIFT_COOLDOWN;
+    this.driftOn = false;
+    this.driftStarted = false;
+    this.estCharge = 0;
+  }
+
+  /**
+   * Décalage d'évitement visé (m) : on s'écarte du kart lent / piège / obstacle mobile le plus proche du couloir.
+   * Barrière (Douane !) : on vise le centre du passage libre (`freeLat`), quelle que soit la ligne courante `line`.
+   */
+  private computeAvoid(racer: RacerState, ctx: RaceContext, fx: number, fz: number, rx: number, rz: number, v: number, line: number): number {
+    const pos = racer.kart.position;
+    const persona = this.persona;
+    const aggr = persona ? persona.aggression : 0.5;
+    const caution = persona ? persona.caution : 0.5;
+    const avoidOff = A.AI_AVOID_OFFSET * (1.15 - 0.3 * aggr);
+    let best = Infinity;
+    let result = 0;
+    const racers = ctx.racers;
+    for (let i = 0; i < racers.length; i++) {
+      const o = racers[i];
+      if (o === racer) continue;
+      const dx = o.kart.position.x - pos.x;
+      const dz = o.kart.position.z - pos.z;
+      const along = dx * fx + dz * fz;
+      if (along <= 0 || along > A.AI_AVOID_AHEAD_KART || along >= best) continue;
+      const side = dx * rx + dz * rz;
+      if (Math.abs(side) > A.AI_AVOID_HALF_WIDTH) continue;
+      if (o.kart.speed > v - 0.5) continue;
+      best = along;
+      result = side > 0 ? -avoidOff : avoidOff;
+    }
+    const obs = ctx.track.movingObstacles;
+    if (obs) {
+      // Obstacles mobiles : position prédite à l'instant où on les atteint (vitesse estimée pas à pas).
+      if (this.obsPrev === null || this.obsPrev.length !== obs.length * 2) {
+        this.obsPrev = new Float64Array(obs.length * 2);
+        for (let i = 0; i < obs.length; i++) {
+          this.obsPrev[i * 2] = obs[i].position.x;
+          this.obsPrev[i * 2 + 1] = obs[i].position.z;
+        }
+      }
+      const prev = this.obsPrev;
+      const ahead = (A.AI_AVOID_AHEAD_OBSTACLE + A.AI_AVOID_OBSTACLE_TIME * v) * (0.8 + 0.4 * caution);
+      for (let i = 0; i < obs.length; i++) {
+        const o = obs[i];
+        const ovx = (o.position.x - prev[i * 2]) / this.lastDt;
+        const ovz = (o.position.z - prev[i * 2 + 1]) / this.lastDt;
+        prev[i * 2] = o.position.x;
+        prev[i * 2 + 1] = o.position.z;
+        let dx = o.position.x - pos.x;
+        let dz = o.position.z - pos.z;
+        const along0 = dx * fx + dz * fz;
+        if (along0 <= -o.radius || along0 > ahead) continue;
+        const closing = v - (ovx * fx + ovz * fz);
+        const tReach = Math.min(A.AI_AVOID_OBSTACLE_MAX_PREDICT, Math.max(0, along0) / Math.max(3, closing));
+        dx += ovx * tReach;
+        dz += ovz * tReach;
+        const along = dx * fx + dz * fz;
+        if (along <= 0 || along > ahead || along >= best) continue;
+        const side = dx * rx + dz * rz;
+        const need = o.radius + P.KART_RADIUS + A.AI_AVOID_OBSTACLE_MARGIN;
+        if (Math.abs(side) > need) continue;
+        best = along;
+        // On passe du côté qui demande le moins d'écart, s'il reste sur la route ; sinon de l'autre côté.
+        const lim = ctx.track.roadHalfWidth - 0.6;
+        const left = side - need;
+        const right = side + need;
+        const leftOk = line + left >= -lim;
+        const rightOk = line + right <= lim;
+        result = leftOk && (!rightOk || -left < right) ? left : right;
+      }
+    }
+    const hz = getHazards(ctx.track);
+    if (hz) {
+      const traps = hz.traps;
+      const ahead = A.AI_AVOID_AHEAD_TRAP * (0.8 + 0.4 * caution) * Math.max(1, v / 25);
+      for (let i = 0; i < traps.length; i++) {
+        const t = traps[i];
+        if (!t.active || (t.barrier && t.ownerId === racer.id)) continue;
+        const dx = t.x - pos.x;
+        const dz = t.z - pos.z;
+        const along = dx * fx + dz * fz;
+        if (along <= 0 || along > ahead || along >= best) continue;
+        if (t.barrier) {
+          best = along;
+          result = t.freeLat - line;
+          continue;
+        }
+        const side = dx * rx + dz * rz;
+        if (Math.abs(side) > A.AI_AVOID_HALF_WIDTH + t.radius) continue;
+        best = along;
+        result = side > 0 ? -A.AI_AVOID_OFFSET : A.AI_AVOID_OFFSET;
+      }
+    }
+    return result;
+  }
+
+  /** Figures : sur tout saut de tremplin, tant que le temps de vol restant le permet (borné par niveau). */
+  private updateTricks(dt: number, racer: RacerState, ctx: RaceContext): void {
+    const kart = racer.kart;
+    const pos = kart.position;
+    if (!kart.airborne) {
+      this.wasAir = false;
+      this.prevY = pos.y;
+      return;
+    }
+    const vy = (pos.y - this.prevY) / dt;
+    this.prevY = pos.y;
+    if (!this.wasAir) {
+      this.wasAir = true;
+      this.airTime = 0;
+      this.tricksDone = 0;
+      this.trickActiveT = -1;
+      this.tricksWanted = this.nearRamp(racer, ctx) ? A.AI_TRICKS_BY_DIFFICULTY[this.difficulty] ?? 1 : 0;
+      if (this.difficulty === '50cc' && this.rng() > A.AI_TRICK_CHANCE_50CC) this.tricksWanted = 0;
+      return;
+    }
+    this.airTime += dt;
+    if (this.tricksDone >= this.tricksWanted) return;
+    const g = ctx.track.sampleGround(pos.x, pos.z);
+    const h = Math.max(0, pos.y - (g ? g.height : pos.y));
+    const remaining = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * P.GRAVITY * h))) / P.GRAVITY;
+    // Figure en cours (estimée) : on peut enchaîner une fois 80 % effectués.
+    const sinceStart = this.trickActiveT < 0 ? Infinity : this.airTime - this.trickActiveT;
+    const busy = sinceStart < P.TRICK_DURATION ? P.TRICK_DURATION - sinceStart : 0;
+    const canQueue = sinceStart >= P.TRICK_DURATION * P.TRICK_CHAIN_WINDOW + 0.01;
+    if (canQueue && remaining - busy >= P.TRICK_DURATION + A.AI_TRICK_AIR_MARGIN && this.airTime >= A.AI_TRICK_DELAY) {
+      racer.input.trick = true;
+      this.tricksDone++;
+      this.trickActiveT = this.airTime + busy;
+    }
+  }
+
+  /** Le saut vient-il d'un tremplin (≤ AI_RAMP_RADIUS) ? */
+  private nearRamp(racer: RacerState, ctx: RaceContext): boolean {
+    const pos = racer.kart.position;
+    const ramps = ctx.track.ramps;
+    const r2 = A.AI_RAMP_RADIUS * A.AI_RAMP_RADIUS;
+    for (let i = 0; i < ramps.length; i++) {
+      const dx = ramps[i].position.x - pos.x;
+      const dz = ramps[i].position.z - pos.z;
+      if (dx * dx + dz * dz < r2 && ramps[i].launchUp > 0) return true;
+    }
+    return false;
+  }
+
+  private updateItem(dt: number, racer: RacerState, ctx: RaceContext, s: number, fx: number, fz: number, rx: number, rz: number): void {
+    const item = racer.item;
+    if (item === null) {
+      this.itemArmed = false;
+      return;
+    }
+    if (!this.itemArmed) {
+      this.itemArmed = true;
+      this.itemHeld = 0;
+      const aggr = this.persona ? this.persona.aggression : 0.5;
+      this.itemDelay =
+        (A.AI_ITEM_DELAY_MIN + (A.AI_ITEM_DELAY_MAX - A.AI_ITEM_DELAY_MIN) * this.rng()) * (1.4 - 0.6 * this.skill) * (1.3 - 0.6 * aggr);
+      return;
+    }
+    this.itemHeld += dt;
+    if (this.itemHeld < this.itemDelay) return;
+    const decision = this.wantsToUse(item, racer, ctx, s, fx, fz, rx, rz);
+    if (decision === 0) return;
+    racer.input.useItem = true;
+    // Tract lancé devant : bouton saut/drift tenu hors drift au moment de l'appui (règle ItemSystem).
+    if (decision === 2 && !this.driftOn && !racer.kart.drifting) racer.input.drift = true;
+    if (decision === 1 && item === 'tract') racer.input.drift = racer.input.drift && racer.kart.drifting;
+    this.itemArmed = false;
+  }
+
+  /** Le joueur humain mène-t-il la course ? */
+  private humanLeads(racer: RacerState, ctx: RaceContext): boolean {
+    for (const o of ctx.racers) if (o !== racer && o.isPlayer && o.rank === 1) return true;
+    return false;
+  }
+
+  /** Le kart juste devant est-il un humain ? */
+  private humanJustAhead(racer: RacerState, ctx: RaceContext): boolean {
+    for (const o of ctx.racers) if (o.rank === racer.rank - 1) return o.isPlayer;
+    return false;
+  }
+
+  /** 0 = garder, 1 = utiliser, 2 = utiliser en lançant devant (Tract). */
+  private wantsToUse(item: ItemKind, racer: RacerState, ctx: RaceContext, s: number, fx: number, fz: number, rx: number, rz: number): 0 | 1 | 2 {
+    const pos = racer.kart.position;
+    const held = this.itemHeld;
+    const tactical = this.level.tactical;
+    const style = this.persona ? this.persona.itemStyle : 'balanced';
+    const aggr = this.persona ? this.persona.aggression : 0.5;
+    switch (item) {
+      case 'censure':
+        // Tactique : seulement si l'humain mène (elle vise le 1er) ; sinon on la garde.
+        if (!tactical) return 1;
+        return this.humanLeads(racer, ctx) ? 1 : 0;
+      case 'sondageGuide':
+        if (!tactical) return racer.rank > 1 || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+        // 1er : gardé derrière soi (bloque un projectile). 2e : il part sur le 1er.
+        if (racer.rank === 1) return 0;
+        if (racer.rank === 2) return 1;
+        return this.humanJustAhead(racer, ctx) || held > A.AI_GUIDE_HOLD_BACK * (style === 'defense' ? 1.5 : 1) ? 1 : 0;
+      case 'coalition': {
+        const straight = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
+        return (straight && !racer.kart.boosting && !this.driftOn) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+      }
+      case 'bouclier': {
+        if (racer.shieldTime > 0) return 0;
+        const maxHold = A.AI_SHIELD_MAX_HOLD * (tactical && (racer.rank <= 2 || style === 'defense') ? 3 : 1);
+        if (held > maxHold) return 1;
+        return this.projectileThreat(racer, ctx) ? 1 : 0;
+      }
+      case 'sondageExpress': {
+        const cone = aggr > 0.7 ? A.AI_FIRE_CONE_COS - 0.02 : A.AI_FIRE_CONE_COS;
+        return this.targetInCone(racer, ctx, fx, fz, 2, A.AI_FIRE_RANGE, cone) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+      }
+      case 'tract': {
+        // Quelqu'un colle derrière → posé ; cible à bonne distance devant → lancé.
+        const racers = ctx.racers;
+        for (let i = 0; i < racers.length; i++) {
+          const o = racers[i];
+          if (o === racer) continue;
+          const dx = o.kart.position.x - pos.x;
+          const dz = o.kart.position.z - pos.z;
+          const along = dx * fx + dz * fz;
+          if (along < 0 && along > -A.AI_TRACT_FOLLOW_DIST && Math.abs(dx * rx + dz * rz) < 4) return 1;
+        }
+        if (this.targetInCone(racer, ctx, fx, fz, A.AI_TRACT_THROW_MIN, A.AI_TRACT_THROW_MAX, A.AI_FIRE_CONE_COS)) return 2;
+        // Tactique, en tête : on le garde pour le poser au bon moment.
+        if (tactical && racer.rank === 1 && held < A.AI_ITEM_MAX_HOLD * 2) return 0;
+        return held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+      }
+    }
+    return 0;
+  }
+
+  private targetInCone(racer: RacerState, ctx: RaceContext, fx: number, fz: number, minD: number, maxD: number, cone: number): boolean {
+    const pos = racer.kart.position;
+    const racers = ctx.racers;
+    for (let i = 0; i < racers.length; i++) {
+      const o = racers[i];
+      if (o === racer) continue;
+      const dx = o.kart.position.x - pos.x;
+      const dz = o.kart.position.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minD || d > maxD) continue;
+      if ((dx * fx + dz * fz) / d >= cone) return true;
+    }
+    return false;
+  }
+
+  /** Un rival derrière, à < AI_DOUANE_FOLLOW_DIST, dans le couloir arrière (Douane !). */
+  private rivalFollowing(racer: RacerState, ctx: RaceContext, fx: number, fz: number): boolean {
+    const pos = racer.kart.position;
+    for (const o of ctx.racers) {
+      if (o === racer || o.finished) continue;
+      const dx = o.kart.position.x - pos.x;
+      const dz = o.kart.position.z - pos.z;
+      const along = dx * fx + dz * fz;
+      if (along >= 0 || along <= -A.AI_DOUANE_FOLLOW_DIST) continue;
+      if (Math.abs(dx * -fz + dz * fx) < A.AI_DOUANE_FOLLOW_HALF_WIDTH) return true;
+    }
+    return false;
+  }
+
+  /** Un projectile adverse vise ce kart ou fonce vers lui à < AI_SHIELD_THREAT_DIST. */
+  private projectileThreat(racer: RacerState, ctx: RaceContext): boolean {
+    const hz = getHazards(ctx.track);
+    if (!hz) return false;
+    const pos = racer.kart.position;
+    const r2 = A.AI_SHIELD_THREAT_DIST * A.AI_SHIELD_THREAT_DIST;
+    for (let i = 0; i < hz.projectiles.length; i++) {
+      const p = hz.projectiles[i];
+      if (!p.active || p.ownerId === racer.id) continue;
+      const dx = pos.x - p.x;
+      const dz = pos.z - p.z;
+      if (dx * dx + dz * dz > r2) continue;
+      if (p.targetId === racer.id || dx * p.vx + dz * p.vz > 0) return true;
+    }
+    return false;
+  }
+
+  /** Un rival à ≤ AI_IPPON_RANGE devant ou à côté (cône de l'Ippon). */
+  private ipponTargetNear(racer: RacerState, ctx: RaceContext, fx: number, fz: number): boolean {
+    const pos = racer.kart.position;
+    const r2 = A.AI_IPPON_RANGE * A.AI_IPPON_RANGE;
+    for (const o of ctx.racers) {
+      if (o === racer || o.finished) continue;
+      const dx = o.kart.position.x - pos.x;
+      const dz = o.kart.position.z - pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > r2) continue;
+      const d = Math.sqrt(d2);
+      if (d < 1e-3 || (dx * fx + dz * fz) / d >= A.AI_IPPON_CONE_COS) return true;
+    }
+    return false;
+  }
+
+  /** Rival (non arrivé) dont la progression est entre minAhead et maxAhead m devant (négatif = derrière). */
+  private rivalWithin(racer: RacerState, ctx: RaceContext, minAhead: number, maxAhead: number): boolean {
+    for (const o of ctx.racers) {
+      if (o === racer || o.finished) continue;
+      const d = o.progress - racer.progress;
+      if (d >= minAhead && d <= maxAhead) return true;
+    }
+    return false;
+  }
+
+  private updateSignature(dt: number, racer: RacerState, ctx: RaceContext, s: number, fx: number, fz: number): void {
+    if (racer.signatureCharge < 1 || racer.signatureActiveTime > 0) {
+      this.sigArmed = false;
+      this.sigHeld = 0;
+      return;
+    }
+    const sigId = racer.character.signature.id;
+    if (sigId === 'riner') {
+      // Ippon : saisie au contact ; sinon, après 4 s, boost « Hajime ! » en ligne droite.
+      this.sigHeld += dt;
+      if (racer.kart.disabled) return;
+      let fire = this.ipponTargetNear(racer, ctx, fx, fz);
+      if (!fire && this.sigHeld >= A.AI_IPPON_FALLBACK_DELAY) {
+        fire = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING || this.sigHeld > A.AI_ITEM_MAX_HOLD;
+      }
+      if (fire) {
+        racer.input.useSignature = true;
+        this.sigHeld = 0;
+      }
+      return;
+    }
+    if (sigId === 'lepen' || sigId === 'macron') {
+      this.sigHeld += dt;
+      if (racer.kart.disabled) return;
+      let fire = this.sigHeld > A.AI_SIG_TACTICAL_MAX_HOLD;
+      if (sigId === 'lepen') fire = fire || this.rivalFollowing(racer, ctx, fx, fz);
+      else {
+        const straight = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
+        fire = fire || (straight && !racer.kart.boosting) || this.projectileThreat(racer, ctx);
+      }
+      if (fire) {
+        racer.input.useSignature = true;
+        this.sigHeld = 0;
+      }
+      return;
+    }
+    if (this.level.tactical) {
+      // « Au meilleur moment » selon la nature de la signature.
+      this.sigHeld += dt;
+      if (racer.kart.disabled) return;
+      let fire = this.sigHeld > A.AI_SIG_TACTICAL_MAX_HOLD;
+      if (sigId === 'retailleau') fire = fire || this.rivalWithin(racer, ctx, A.AI_SIFFLET_MIN, A.AI_SIFFLET_MAX);
+      else if (sigId === 'melenchon' || sigId === 'glucksmann') {
+        fire = fire || this.projectileThreat(racer, ctx) || this.rivalWithin(racer, ctx, -A.AI_SIG_DEFENSE_DIST, -2);
+      } else if (sigId === 'philippe' && this.sc !== null) fire = true; // 49.3 : ignore le hors-piste, idéal en raccourci
+      else {
+        // Signatures de boost : en ligne droite, hors boost et hors drift.
+        const straight = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
+        fire = fire || (straight && !racer.kart.boosting && !this.driftOn);
+      }
+      if (fire) {
+        racer.input.useSignature = true;
+        this.sigHeld = 0;
+      }
+      return;
+    }
+    if (!this.sigArmed) {
+      this.sigArmed = true;
+      this.sigTimer = this.rng() * A.AI_SIGNATURE_DELAY_MAX;
+      return;
+    }
+    this.sigTimer -= dt;
+    if (this.sigTimer <= 0) {
+      racer.input.useSignature = true;
+      this.sigArmed = false;
+    }
+  }
+}
+
+/** Crée le cerveau d'un bot. `lineOffset` est borné à roadHalfWidth − 2 à l'usage. */
+export function createBotBrain(opts: { difficulty: Difficulty; lineOffset: number; seed: number; skill: number }): BotBrain {
+  return new BotDriver(opts);
+}

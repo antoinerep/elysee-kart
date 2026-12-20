@@ -1,0 +1,197 @@
+/**
+ * Outils partagés des modèles pilotes + karts (M3.6) :
+ * - matériaux toon partagés (gradient 3 tons, couleurs de sommet) + matériau de contour « inverted hull » ;
+ * - `PartBuilder` : accumule des primitives colorées puis les fusionne en UNE géométrie (1 draw call) ;
+ * - géométrie de roue partagée.
+ * Indépendant de render/KartModel.ts (en cours d'évolution) ; mêmes conventions d'échelle/orientation.
+ * Code de construction uniquement (hors boucle chaude) : les allocations y sont acceptables.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+export const DARK = 0x1a1a1f;
+export const METAL = 0x9aa0aa;
+export const CHROME = 0xd6dbe2;
+export const SKIN = 0xf0c8a0;
+export const WHITE = 0xf4f4f4;
+export const GOLD = 0xf2c14e;
+export const FR_BLUE = 0x0055a4;
+export const FR_RED = 0xef4135;
+
+let gradient: THREE.DataTexture | null = null;
+/** Gradient 3 tons (NearestFilter) partagé. */
+export function characterGradient(): THREE.DataTexture {
+  if (!gradient) {
+    gradient = new THREE.DataTexture(new Uint8Array([70, 160, 255]), 3, 1, THREE.RedFormat);
+    gradient.minFilter = THREE.NearestFilter;
+    gradient.magFilter = THREE.NearestFilter;
+    gradient.generateMipmaps = false;
+    gradient.needsUpdate = true;
+  }
+  return gradient;
+}
+
+let toonVC: THREE.MeshToonMaterial | null = null;
+/** Matériau toon à couleurs de sommet partagé par tous les karts/pilotes. */
+export function characterMaterial(): THREE.MeshToonMaterial {
+  if (!toonVC) toonVC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: characterGradient() });
+  return toonVC;
+}
+
+let outlineMat: THREE.MeshBasicMaterial | null = null;
+/** Contour « inverted hull » : faces arrière noires d'une copie légèrement agrandie. */
+export function outlineMaterial(): THREE.MeshBasicMaterial {
+  if (!outlineMat) outlineMat = new THREE.MeshBasicMaterial({ color: 0x0b0b10, side: THREE.BackSide });
+  return outlineMat;
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _s = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _c = new THREE.Color();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const Y = new THREE.Vector3(0, 1, 0);
+
+/** Accumulateur de pièces → une seule BufferGeometry (position, normal, color). */
+export class PartBuilder {
+  private readonly parts: THREE.BufferGeometry[] = [];
+
+  /** Ajoute `geo` (consommée) colorée, transformée par position / rotation Euler XYZ / échelle. */
+  add(geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): void {
+    _q.setFromEuler(_e.set(rx, ry, rz));
+    _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
+    this.addMatrix(geo, color, _m);
+  }
+
+  addMatrix(geo: THREE.BufferGeometry, color: number, m: THREE.Matrix4): void {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.clearGroups();
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    g.applyMatrix4(m);
+    const n = g.getAttribute('position').count;
+    const col = new Float32Array(n * 3);
+    _c.setHex(color);
+    for (let i = 0; i < n; i++) {
+      col[i * 3] = _c.r;
+      col[i * 3 + 1] = _c.g;
+      col[i * 3 + 2] = _c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.parts.push(g);
+    geo.dispose();
+  }
+
+  /** Ajoute une géométrie déjà colorée (attributs position, normal, color ; consommée telle quelle). */
+  addRaw(geo: THREE.BufferGeometry): void {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
+    g.clearGroups();
+    this.parts.push(g);
+    if (g !== geo) geo.dispose();
+  }
+
+  // ── Raccourcis ──
+  box(c: number, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+    this.add(new THREE.BoxGeometry(w, h, d), c, x, y, z, rx, ry, rz);
+  }
+
+  /** Sphère low-poly (ellipsoïde via sx/sy/sz). */
+  sphere(c: number, r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ws = 8, hs = 6): void {
+    this.add(new THREE.SphereGeometry(r, ws, hs), c, x, y, z, 0, 0, 0, sx, sy, sz);
+  }
+
+  cyl(c: number, rt: number, rb: number, h: number, seg: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+    this.add(new THREE.CylinderGeometry(rt, rb, h, seg), c, x, y, z, rx, ry, rz);
+  }
+
+  cone(c: number, r: number, h: number, seg: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+    this.add(new THREE.ConeGeometry(r, h, seg), c, x, y, z, rx, ry, rz);
+  }
+
+  torus(c: number, R: number, r: number, radial: number, tubular: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+    this.add(new THREE.TorusGeometry(R, r, radial, tubular), c, x, y, z, rx, ry, rz);
+  }
+
+  /** Cylindre (membre, tube) tendu entre deux points. */
+  limb(c: number, r: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, seg = 6): void {
+    _a.set(ax, ay, az);
+    _b.set(bx, by, bz);
+    _dir.subVectors(_b, _a);
+    const len = _dir.length();
+    _q.setFromUnitVectors(Y, _dir.normalize());
+    _m.compose(_p.addVectors(_a, _b).multiplyScalar(0.5), _q, _s.set(1, 1, 1));
+    this.addMatrix(new THREE.CylinderGeometry(r, r, len, seg, 1), c, _m);
+  }
+
+  /** Étoile à 5 branches extrudée (dans le plan XY, épaisseur selon Z), orientée par rx/ry/rz. */
+  star(c: number, R: number, depth: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? R : R * 0.45;
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 1 });
+    g.translate(0, 0, -depth / 2);
+    this.add(g, c, x, y, z, rx, ry, rz);
+  }
+
+  /** Petite étoile bon marché (octaèdre aplati, 8 triangles). */
+  sparkle(c: number, r: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+    this.add(new THREE.OctahedronGeometry(r, 0), c, x, y, z, rx, ry, rz, 1, 1, 0.35);
+  }
+
+  get empty(): boolean {
+    return this.parts.length === 0;
+  }
+
+  build(): THREE.BufferGeometry {
+    const merged = mergeGeometries(this.parts, false);
+    for (const p of this.parts) p.dispose();
+    this.parts.length = 0;
+    if (!merged) throw new Error('characters : fusion de géométrie impossible');
+    merged.computeBoundingSphere();
+    merged.computeBoundingBox();
+    return merged;
+  }
+}
+
+let wheelGeo: THREE.BufferGeometry | null = null;
+/** Roue partagée par tous les karts (pneu 10 pans + moyeu). Axe de rotation = X local. */
+export function characterWheelGeometry(): THREE.BufferGeometry {
+  if (!wheelGeo) {
+    const b = new PartBuilder();
+    b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.28, 10), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
+    b.add(new THREE.CylinderGeometry(0.15, 0.15, 0.3, 6), METAL, 0, 0, 0, 0, 0, Math.PI / 2);
+    wheelGeo = b.build();
+  }
+  return wheelGeo;
+}
+
+/** Nombre de triangles d'une géométrie (indexée ou non). */
+export function triangleCount(g: THREE.BufferGeometry): number {
+  return g.index ? g.index.count / 3 : g.getAttribute('position').count / 3;
+}
+
+/** Crée le maillage de contour d'un maillage (copie BackSide agrandie autour du centre de sa boîte). */
+export function makeOutline(mesh: THREE.Mesh, thickness = 0.03): THREE.Mesh {
+  const g = mesh.geometry;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const bb = g.boundingBox as THREE.Box3;
+  const center = bb.getCenter(new THREE.Vector3());
+  const size = bb.getSize(new THREE.Vector3());
+  const o = new THREE.Mesh(g, outlineMaterial());
+  // Échelle par axe : épaisseur ≈ constante (thickness) sur chaque face de la boîte englobante.
+  o.scale.set(1 + (2 * thickness) / Math.max(size.x, 0.1), 1 + (2 * thickness) / Math.max(size.y, 0.1), 1 + (2 * thickness) / Math.max(size.z, 0.1));
+  o.position.set(center.x * (1 - o.scale.x), center.y * (1 - o.scale.y), center.z * (1 - o.scale.z));
+  o.castShadow = false;
+  o.receiveShadow = false;
+  o.name = `${mesh.name}-outline`;
+  return o;
+}

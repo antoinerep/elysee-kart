@@ -1,0 +1,61 @@
+/**
+ * Personnalités des bots (DESIGN §6) : les 16 pilotes ne conduisent pas pareil.
+ * Caricature bon enfant : traits de pilotage et goûts en objets, jamais d'avantage physique.
+ *
+ * - `aggression` (0..1) : délai d'objet plus court, cône de tir plus large, frôle les rivaux (évitement réduit),
+ *   entre en drift plus tôt.
+ * - `caution` (0..1) : marge de vitesse en virage (lacet admissible réduit), évitement des pièges plus large.
+ * - `lineBias` (m, + = droite) : côté préféré de la route (aux niveaux où la ligne perso compte encore).
+ * - `itemStyle` : 'attack' tire dès que possible, 'defense' garde bouclier / Sondage-Téléguidé en protection,
+ *   'balanced' entre les deux.
+ */
+export type ItemStyle = 'attack' | 'defense' | 'balanced';
+
+export interface Personality {
+  aggression: number;
+  caution: number;
+  lineBias: number;
+  itemStyle: ItemStyle;
+}
+
+export const DEFAULT_PERSONALITY: Readonly<Personality> = { aggression: 0.5, caution: 0.5, lineBias: 0, itemStyle: 'balanced' };
+
+/** Table par `CharacterDef.id`. */
+export const PERSONALITIES: Readonly<Record<string, Personality>> = {
+  // Serre la droite de la route, ferme la porte derrière elle.
+  lepen: { aggression: 0.6, caution: 0.5, lineBias: 1.2, itemStyle: 'defense' },
+  // Jeune pousse pressée : tout, tout de suite.
+  bardella: { aggression: 0.8, caution: 0.25, lineBias: 1.5, itemStyle: 'attack' },
+  // Le métronome du Havre : propre, régulier.
+  philippe: { aggression: 0.4, caution: 0.6, lineBias: 0, itemStyle: 'balanced' },
+  // Premier de la classe : vite, mais en cochant toutes les cases.
+  attal: { aggression: 0.6, caution: 0.4, lineBias: -0.5, itemStyle: 'balanced' },
+  // L'ordre avant tout : respecte les limitations… presque.
+  retailleau: { aggression: 0.5, caution: 0.75, lineBias: 1, itemStyle: 'defense' },
+  // Le maire de la Croisette : joue placé.
+  lisnard: { aggression: 0.45, caution: 0.55, lineBias: 0.5, itemStyle: 'balanced' },
+  // Tribun : fonce à gauche et dégaine sans prévenir.
+  melenchon: { aggression: 0.9, caution: 0.2, lineBias: -1.5, itemStyle: 'attack' },
+  // Diplomate européen : défensif, attend le bon moment.
+  glucksmann: { aggression: 0.35, caution: 0.65, lineBias: -1, itemStyle: 'defense' },
+  // Bon vivant : freine pour l'apéro, mais pousse fort dans le tas.
+  roussel: { aggression: 0.7, caution: 0.45, lineBias: -1.2, itemStyle: 'attack' },
+  // Polémiste : coupe la route à tout le monde.
+  zemmour: { aggression: 0.85, caution: 0.3, lineBias: 1.8, itemStyle: 'attack' },
+  // Grand discours, grandes trajectoires : élégant et prudent.
+  villepin: { aggression: 0.4, caution: 0.7, lineBias: 0, itemStyle: 'balanced' },
+  // Lutte des classes : attaque les premiers.
+  arthaud: { aggression: 0.75, caution: 0.35, lineBias: -1.8, itemStyle: 'attack' },
+  // Le judoka : contact assumé.
+  riner: { aggression: 0.9, caution: 0.4, lineBias: 0, itemStyle: 'attack' },
+  // En même temps : à droite ET à gauche, attaque ET défense.
+  macron: { aggression: 0.55, caution: 0.5, lineBias: 0, itemStyle: 'balanced' },
+  // Mutti : calme olympien, gestion de bon père de famille.
+  merkel: { aggression: 0.3, caution: 0.8, lineBias: 0.3, itemStyle: 'defense' },
+  // Le Chancelier pressé : rigueur allemande, trajectoire au cordeau.
+  merz: { aggression: 0.55, caution: 0.6, lineBias: 0.8, itemStyle: 'balanced' },
+};
+
+export function getPersonality(characterId: string): Readonly<Personality> {
+  return PERSONALITIES[characterId] ?? DEFAULT_PERSONALITY;
+}

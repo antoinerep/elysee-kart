@@ -1,0 +1,55 @@
+/**
+ * Bandeau « ÉLYSÉE INFO 24/24 » : visible en course, un dépassement simulé en tête produit une dépêche,
+ * touche B pour masquer (réglage persisté).
+ */
+import { test, expect } from '@playwright/test';
+
+interface NewsDebug {
+  history: readonly string[];
+  visible: boolean;
+  userEnabled: boolean;
+  setEnabled(v: boolean): void;
+}
+
+test('un dépassement en tête produit une dépêche dans le bandeau', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
+  await page.evaluate(() => localStorage.removeItem('elysee-kart.newsTicker.v1'));
+  await page.evaluate(() => window.__game!.startRace({ characterId: 'villepin', difficulty: '150cc', trackId: 'hambourg', skipCountdown: true }));
+  await expect(page.locator('.news-ticker')).toBeVisible();
+  await expect(page.locator('.news-live')).toHaveText('EN DIRECT');
+  await expect(page.locator('.news-name')).toContainText('ÉLYSÉE INFO');
+
+  // Passé la cohue du départ, on fige la course (pause) et on simule un changement de tête.
+  await page.waitForFunction(() => window.__game!.race.raceTime > 5, null, { timeout: 20_000 });
+  const names = await page.evaluate(() => {
+    const g = window.__game!;
+    g.game.setPaused(true);
+    const rs = g.race.racers;
+    const a = rs.find((r) => r.rank === 2)!;
+    const b = rs.find((r) => r.rank === 1)!;
+    a.rank = 1;
+    b.rank = 2;
+    return { a: a.character.name, b: b.character.name };
+  });
+  const last = (s: string): string => s.split(' ').pop()!;
+  await page.waitForFunction(
+    ({ a, b }) => {
+      const news = (window.__game!.game.hud as unknown as { news: NewsDebug }).news;
+      return news.history.some((t) => t.includes(a) && t.includes(b));
+    },
+    { a: last(names.a), b: last(names.b) },
+    { timeout: 5_000 },
+  );
+
+  // Touche B : masque le bandeau et persiste le réglage.
+  await page.evaluate(() => window.__game!.game.setPaused(false));
+  await page.keyboard.press('KeyB');
+  await expect(page.locator('.news-ticker')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('elysee-kart.newsTicker.v1'))).toBe('0');
+  await page.keyboard.press('KeyB');
+  await expect(page.locator('.news-ticker')).toBeVisible();
+  expect(errors).toEqual([]);
+});

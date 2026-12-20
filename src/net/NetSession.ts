@@ -1,0 +1,597 @@
+/**
+ * Session en ligne (DESIGN §12.2.2 / §12.2.4) : salon (« Salon de l'Élysée »), arbitrage des pilotes uniques,
+ * réglages de l'hôte, prêt, lancement synchronisé, routage des messages vers le pilote de course, ping,
+ * horloge, délais d'expiration (client parti → stagiaire ; hôte parti → « Dissolution ! »).
+ * Ne connaît le jeu que par `NetGameApi` (implémentée par core/Game).
+ */
+import type { Difficulty } from '../core/types';
+import type { RaceManager, RaceOptions } from '../core/RaceManager';
+import type { BotBrainFactory } from '../core/fallbacks';
+import { CHARACTERS, getCharacter } from '../data/characters';
+import {
+  NET_MAX_HUMANS,
+  NET_NAME_MAX,
+  NET_PING_INTERVAL,
+  NET_PROTOCOL_VERSION,
+  NET_START_DELAY,
+  NET_TIMEOUT,
+  RACE_RACERS,
+} from '../physics/tuning';
+import { MSG_INPUT, MSG_JSON, MSG_PING, MSG_PONG, MSG_SNAPSHOT, decodeJson, encodeJson, encodePing, encodePong, msgType } from './protocol';
+import { ClockSync } from './clock';
+import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
+import type { NetTransport } from './transport';
+import { roomId } from './roomCode';
+
+/** Ce que la session utilise du jeu (implémenté par `Game`). */
+export interface NetGameApi {
+  readonly race: RaceManager;
+  net: NetRaceDriver | null;
+  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver): void;
+  /** Quitte la course en ligne (retour aux menus, pilote réseau libéré). */
+  toMenu(): void;
+  notify(text: string): void;
+  readonly createBotBrain?: BotBrainFactory;
+}
+
+export interface LobbyPlayer {
+  id: string;
+  name: string;
+  char: string;
+  ready: boolean;
+  ping: number;
+  host: boolean;
+}
+
+export interface LobbySettings {
+  trackId: string;
+  laps: number;
+  difficulty: Difficulty;
+  bots: boolean;
+}
+
+export interface LobbyState {
+  v: number;
+  hostId: string;
+  players: LobbyPlayer[];
+  settings: LobbySettings;
+  inRace: boolean;
+}
+
+export const EMOTES: readonly string[] = ['For Sure !', 'Hein ?', '49.3 !', "Bravo l'artiste"];
+
+interface PeerRuntime {
+  lastHeard: number;
+  rtt: number;
+  bad: number;
+}
+
+type Json = { t?: unknown; [k: string]: unknown };
+
+export function sanitizeName(raw: string): string {
+  const s = raw.replace(/\s+/g, ' ').trim().slice(0, NET_NAME_MAX);
+  return s.length >= 2 ? s : `Député·e n°${1 + Math.floor(Math.random() * 577)}`;
+}
+
+/** Premier pilote débloqué libre en partant de `want`. */
+export function firstFreeCharacter(want: string, taken: Set<string>): string {
+  const ok = CHARACTERS.find((c) => c.id === want && c.unlocked && !taken.has(c.id));
+  if (ok) return ok.id;
+  return CHARACTERS.find((c) => c.unlocked && !taken.has(c.id))?.id ?? want;
+}
+
+export class NetSession {
+  readonly role: 'host' | 'client';
+  readonly code: string;
+  readonly transport: NetTransport;
+  readonly clock = new ClockSync();
+  state: LobbyState;
+  selfId = '';
+  /** Dernière erreur lisible. */
+  error = '';
+  driver: NetRaceDriver | null = null;
+  inRaceLocal = false;
+
+  onState: (s: LobbyState) => void = () => {};
+  onError: (msg: string) => void = () => {};
+  /** Retour au salon (fin de course, hôte revenu…). */
+  onBackToLobby: () => void = () => {};
+  /** Session terminée (hôte parti, exclu, quitté). */
+  onClosed: (reason: string) => void = () => {};
+  onEmote: (name: string, text: string) => void = () => {};
+
+  private readonly peers = new Map<string, PeerRuntime>();
+  private hostPeer = '';
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private lastPing = 0;
+  private readonly pingBuf = new ArrayBuffer(32);
+  private closed = false;
+  private bytesWindow: { t: number; out: number; inb: number } = { t: 0, out: 0, inb: 0 };
+  /** Débit mesuré (octets/s). */
+  readonly rate = { out: 0, in: 0 };
+  private wantedChar: string;
+  private myName: string;
+  private readonly emoteKeys = (e: KeyboardEvent): void => {
+    if (!this.inRaceLocal) return;
+    const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+    if (i >= 0) this.emote(i);
+  };
+
+  constructor(
+    role: 'host' | 'client',
+    code: string,
+    transport: NetTransport,
+    private readonly game: NetGameApi,
+    name: string,
+    charId: string,
+    settings: LobbySettings,
+  ) {
+    this.role = role;
+    this.code = code;
+    this.transport = transport;
+    this.myName = sanitizeName(name);
+    this.wantedChar = charId;
+    this.state = { v: NET_PROTOCOL_VERSION, hostId: '', players: [], settings: { ...settings }, inRace: false };
+  }
+
+  get isHost(): boolean {
+    return this.role === 'host';
+  }
+
+  async start(): Promise<void> {
+    const t = this.transport;
+    t.onPeerJoin = (id) => this.peerJoined(id);
+    t.onPeerLeave = (id) => this.peerLeft(id, 'parti');
+    t.onMessage = (id, data) => this.receive(id, data);
+    t.onError = (m) => {
+      this.error = m;
+      this.onError(m);
+    };
+    await t.join(roomId(this.code));
+    this.selfId = t.selfId;
+    if (this.isHost) {
+      this.state.hostId = this.selfId;
+      this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true });
+      this.onState(this.state);
+    } else {
+      this.sendHello(null);
+    }
+    this.timer = setInterval(() => this.tick(), 250);
+    window.addEventListener('keydown', this.emoteKeys);
+  }
+
+  private now(): number {
+    return performance.now();
+  }
+
+  private sendJson(peer: string | null, msg: unknown): void {
+    if (this.closed) return;
+    this.transport.send(peer, 'rel', encodeJson(msg));
+  }
+
+  private sendHello(peer: string | null): void {
+    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar });
+  }
+
+  /* ───────────────────────── Pairs ───────────────────────── */
+
+  private peerJoined(id: string): void {
+    this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0 });
+    if (!this.isHost) this.sendHello(id); // au cas où l'hôte n'aurait pas reçu le premier
+  }
+
+  private peerLeft(id: string, why: string): void {
+    this.peers.delete(id);
+    if (this.isHost) {
+      const p = this.state.players.find((x) => x.id === id);
+      if (!p) return;
+      this.state.players = this.state.players.filter((x) => x.id !== id);
+      if (this.driver instanceof HostRaceDriver && this.inRaceLocal) {
+        const kid = this.driver.peerLeft(id);
+        if (kid >= 0) this.game.notify(`${p.name} a quitté l'hémicycle, un stagiaire prend le volant`);
+      } else this.game.notify(`${p.name} a quitté le salon (${why})`);
+      this.broadcastState();
+    } else if (id === this.hostPeer) {
+      this.close('Dissolution ! Le Président de séance a quitté la partie.');
+    }
+  }
+
+  /* ───────────────────────── Réception ───────────────────────── */
+
+  private receive(id: string, data: ArrayBuffer): void {
+    const p = this.peers.get(id);
+    if (p) p.lastHeard = this.now();
+    else this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0 });
+    const type = msgType(data);
+    if (type === MSG_PING) {
+      if (data.byteLength < 9) return;
+      const t0 = new DataView(data).getFloat64(1);
+      const len = encodePong(this.pingBuf, t0, this.now());
+      this.transport.send(id, 'fast', this.pingBuf, len);
+      return;
+    }
+    if (type === MSG_PONG) {
+      if (data.byteLength < 17) return;
+      const dv = new DataView(data);
+      const t0 = dv.getFloat64(1);
+      const tr = dv.getFloat64(9);
+      const rtt = Math.max(0, this.now() - t0);
+      const pr = this.peers.get(id);
+      if (pr) pr.rtt = pr.rtt === 0 ? rtt : pr.rtt * 0.7 + rtt * 0.3;
+      if (!this.isHost && id === this.hostPeer) this.clock.onPong(t0, tr, this.now());
+      if (this.isHost) {
+        const pl = this.state.players.find((x) => x.id === id);
+        if (pl && pr) pl.ping = Math.round(pr.rtt);
+      }
+      return;
+    }
+    if (type === MSG_INPUT) {
+      if (this.isHost && this.driver instanceof HostRaceDriver && !this.driver.onInput(id, data)) this.malformed(id);
+      return;
+    }
+    if (type === MSG_SNAPSHOT) {
+      if (!this.isHost && id === this.hostPeer && this.driver instanceof ClientRaceDriver) this.driver.onSnapshot(data);
+      return;
+    }
+    if (type === MSG_JSON) {
+      const msg = decodeJson(data);
+      if (!msg || typeof msg !== 'object') return this.malformed(id);
+      if (this.isHost) this.hostJson(id, msg as Json);
+      else this.clientJson(id, msg as Json);
+      return;
+    }
+    this.malformed(id);
+  }
+
+  private malformed(id: string): void {
+    const p = this.peers.get(id);
+    if (!p) return;
+    p.bad++;
+    if (this.isHost && p.bad > 3 * 10) this.kick(id);
+  }
+
+  /* ───────────────────────── Hôte ───────────────────────── */
+
+  private hostJson(id: string, m: Json): void {
+    const players = this.state.players;
+    const me = players.find((x) => x.id === id);
+    switch (m.t) {
+      case 'hello': {
+        if (m.v !== NET_PROTOCOL_VERSION) {
+          this.sendJson(id, { t: 'refused', reason: 'Version du jeu différente : rechargez la page.' });
+          return;
+        }
+        if (me) {
+          this.broadcastState();
+          return;
+        }
+        if (players.length >= NET_MAX_HUMANS) {
+          this.sendJson(id, { t: 'refused', reason: 'Salon complet (8 députés maximum).' });
+          return;
+        }
+        const taken = new Set(players.map((x) => x.char));
+        players.push({
+          id,
+          name: sanitizeName(String(m.name ?? '')),
+          char: firstFreeCharacter(String(m.char ?? ''), taken),
+          ready: false,
+          ping: 0,
+          host: false,
+        });
+        this.broadcastState();
+        return;
+      }
+      case 'pick': {
+        if (!me || this.state.inRace) return;
+        const want = String(m.char ?? '');
+        const def = CHARACTERS.find((c) => c.id === want);
+        if (def && def.unlocked && !players.some((x) => x.char === want && x.id !== id)) me.char = want;
+        this.broadcastState();
+        return;
+      }
+      case 'ready':
+        if (me) me.ready = m.v === true;
+        this.broadcastState();
+        return;
+      case 'emote':
+        if (me && typeof m.i === 'number') this.relayEmote(me.name, m.i);
+        return;
+      case 'leave':
+        this.peerLeft(id, 'parti');
+        return;
+      default:
+        if (this.driver instanceof HostRaceDriver) return; // rien d'autre attendu en course
+    }
+  }
+
+  broadcastState(): void {
+    if (!this.isHost) return;
+    this.sendJson(null, { t: 'lobby', s: this.state });
+    this.onState(this.state);
+  }
+
+  /** Réglages de l'hôte. */
+  setSettings(p: Partial<LobbySettings>): void {
+    if (!this.isHost) return;
+    Object.assign(this.state.settings, p);
+    this.broadcastState();
+  }
+
+  kick(id: string): void {
+    if (!this.isHost || id === this.selfId) return;
+    this.sendJson(id, { t: 'kick' });
+    this.peerLeft(id, 'exclu');
+  }
+
+  canLaunch(): boolean {
+    return this.isHost && !this.state.inRace && this.state.players.every((p) => p.ready || p.host);
+  }
+
+  /** « Ouvrir la séance » : construit la course, l'envoie à tous et démarre les feux dans NET_START_DELAY s. */
+  launch(): boolean {
+    if (!this.canLaunch()) return false;
+    const s = this.state.settings;
+    const humans = this.state.players.slice(0, Math.min(RACE_RACERS, this.state.players.length));
+    const bots = s.bots ? RACE_RACERS - humans.length : 0;
+    const seed = Math.floor(Math.random() * 1e9);
+    const startAt = this.now() + NET_START_DELAY * 1000;
+    const slots: NetSlot[] = humans.map((p, i) => ({ peerId: i === 0 ? null : p.id, name: p.name }));
+    const opts: RaceOptions = {
+      playerCharacterId: humans[0].char,
+      coPlayerCharacterIds: humans.slice(1).map((p) => p.char),
+      difficulty: s.difficulty,
+      laps: s.laps,
+      bots,
+      seed,
+      skipCountdown: false,
+    };
+    const link = this.link();
+    this.game.startNetRace(opts, s.trackId, (race) => {
+      const d = new HostRaceDriver(race, slots, link, startAt, this.game.createBotBrain);
+      this.driver = d;
+      return d;
+    });
+    this.inRaceLocal = true;
+    const race = this.game.race;
+    const poses = race.karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
+    const chars = humans.map((p) => p.char);
+    const names = humans.map((p) => p.name);
+    humans.forEach((p, i) => {
+      if (i === 0) return;
+      this.sendJson(p.id, { t: 'start', you: i, chars, names, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt });
+      p.ready = false;
+    });
+    this.state.inRace = true;
+    this.broadcastState();
+    return true;
+  }
+
+  /** Fin de course côté hôte : retour au salon pour tout le monde. */
+  hostBackToLobby(): void {
+    if (!this.isHost) return;
+    this.state.inRace = false;
+    this.inRaceLocal = false;
+    this.driver = null;
+    this.sendJson(null, { t: 'toLobby' });
+    this.broadcastState();
+  }
+
+  private relayEmote(name: string, i: number): void {
+    const text = EMOTES[i];
+    if (!text) return;
+    this.sendJson(null, { t: 'emote', name, i });
+    this.onEmote(name, text);
+  }
+
+  emote(i: number): void {
+    if (this.isHost) this.relayEmote(this.myName, i);
+    else this.sendJson(this.hostPeer || null, { t: 'emote', i });
+  }
+
+  /* ───────────────────────── Client ───────────────────────── */
+
+  private clientJson(id: string, m: Json): void {
+    if (m.t === 'lobby') {
+      const s = m.s as LobbyState | undefined;
+      if (!s || !Array.isArray(s.players)) return;
+      if (this.hostPeer && id !== this.hostPeer) return;
+      if (!s.players.some((p) => p.id === this.selfId) && this.hostPeer) {
+        // pas (encore) dans la liste : on se représente
+        this.sendHello(id);
+      }
+      this.hostPeer = id;
+      const wasInRace = this.state.inRace;
+      this.state = s;
+      if (wasInRace && !s.inRace) {
+        // l'hôte a rouvert le salon : tout le monde y revient
+        if (this.inRaceLocal) this.leaveRace();
+        this.onBackToLobby();
+      }
+      this.onState(this.state);
+      return;
+    }
+    if (id !== this.hostPeer && this.hostPeer) return;
+    switch (m.t) {
+      case 'refused':
+        this.close(String(m.reason ?? 'Refusé par l’hôte.'));
+        return;
+      case 'kick':
+        this.close('Vous avez été exclu du salon.');
+        return;
+      case 'start':
+        this.clientStart(m);
+        return;
+      case 'emote':
+        if (typeof m.i === 'number' && EMOTES[m.i]) this.onEmote(String(m.name ?? ''), EMOTES[m.i]);
+        return;
+      case 'toLobby':
+        return;
+      case 'ev':
+      case 'results':
+        if (this.driver instanceof ClientRaceDriver) this.driver.onJson(m);
+        return;
+      default:
+    }
+  }
+
+  private clientStart(m: Json): void {
+    const you = Number(m.you);
+    const chars = (m.chars as string[] | undefined) ?? [];
+    if (!(you > 0 && you < chars.length)) return;
+    for (const c of chars) getCharacter(c); // valide
+    const local = chars.slice();
+    local[0] = chars[you];
+    local[you] = chars[0];
+    const opts: RaceOptions = {
+      playerCharacterId: local[0],
+      coPlayerCharacterIds: local.slice(1),
+      difficulty: m.difficulty as Difficulty,
+      laps: Number(m.laps) || 3,
+      bots: Number(m.bots) || 0,
+      seed: Number(m.seed) || 1,
+      skipCountdown: false,
+    };
+    const startLocal = this.clock.samples > 0 ? this.clock.toLocal(Number(m.startAt)) : this.now() + NET_START_DELAY * 1000 - this.hostRtt() / 2;
+    const link = this.link();
+    this.game.startNetRace(opts, String(m.trackId), (race) => {
+      const d = new ClientRaceDriver(race, you, link, startLocal);
+      const poses = m.poses as number[][] | undefined;
+      if (Array.isArray(poses)) d.applyPoses(poses);
+      this.driver = d;
+      return d;
+    });
+    this.inRaceLocal = true;
+  }
+
+  private hostRtt(): number {
+    return this.peers.get(this.hostPeer)?.rtt ?? 0;
+  }
+
+  /** Choix du pilote (client : demande à l'hôte ; hôte : direct). */
+  pick(charId: string): void {
+    this.wantedChar = charId;
+    if (this.isHost) {
+      const me = this.state.players.find((p) => p.id === this.selfId);
+      if (me && !this.state.players.some((p) => p.char === charId && p.id !== this.selfId)) me.char = charId;
+      this.broadcastState();
+    } else this.sendJson(this.hostPeer || null, { t: 'pick', char: charId });
+  }
+
+  setReady(v: boolean): void {
+    if (this.isHost) return;
+    this.sendJson(this.hostPeer || null, { t: 'ready', v });
+  }
+
+  get me(): LobbyPlayer | undefined {
+    return this.state.players.find((p) => p.id === this.selfId);
+  }
+
+  /** Le joueur local quitte la course (tableau final / menu pause) et revient au salon. */
+  leaveRace(): void {
+    this.inRaceLocal = false;
+    this.driver = null;
+    if (this.isHost) this.hostBackToLobby();
+  }
+
+  /* ───────────────────────── Horloge, ping, délais ───────────────────────── */
+
+  private link(): NetLink {
+    return {
+      sendFast: (peer, buf, len) => this.transport.send(peer ?? (this.isHost ? null : this.hostPeer || null), 'fast', buf, len),
+      sendJson: (peer, msg) => this.sendJson(peer, msg),
+      rtt: () => (this.isHost ? this.maxRtt() : this.hostRtt()),
+      now: () => this.now(),
+    };
+  }
+
+  private maxRtt(): number {
+    let m = 0;
+    for (const p of this.state.players) if (!p.host) m = Math.max(m, this.peers.get(p.id)?.rtt ?? 0);
+    return m;
+  }
+
+  /** Ping (ms) affiché : vers l'hôte (client) ou pire client (hôte). */
+  get ping(): number {
+    return Math.round(this.isHost ? this.maxRtt() : this.hostRtt());
+  }
+
+  private tick(): void {
+    if (this.closed) return;
+    const now = this.now();
+    if (now - this.lastPing >= NET_PING_INTERVAL * 1000) {
+      this.lastPing = now;
+      const len = encodePing(this.pingBuf, now);
+      if (this.isHost) for (const p of this.state.players) if (!p.host) this.transport.send(p.id, 'fast', this.pingBuf, len);
+      if (!this.isHost && this.hostPeer) this.transport.send(this.hostPeer, 'fast', this.pingBuf, len);
+      if (!this.isHost && !this.hostPeer) this.sendHello(null);
+      if (this.isHost && !this.state.inRace) this.broadcastState();
+    }
+    // Délais d'expiration
+    if (this.isHost) {
+      for (const p of this.state.players.slice()) {
+        if (p.host) continue;
+        const pr = this.peers.get(p.id);
+        if (!pr || now - pr.lastHeard > NET_TIMEOUT * 1000) this.peerLeft(p.id, 'délai dépassé');
+      }
+    } else if (this.hostPeer) {
+      const pr = this.peers.get(this.hostPeer);
+      if (!pr || now - pr.lastHeard > NET_TIMEOUT * 1000) this.close('Dissolution ! Le Président de séance a quitté la partie.');
+    }
+    // Débit
+    const st = this.transport.stats;
+    const w = this.bytesWindow;
+    if (now - w.t >= 1000) {
+      const dt = (now - w.t) / 1000;
+      if (w.t > 0) {
+        this.rate.out = Math.round((st.bytesOut - w.out) / dt);
+        this.rate.in = Math.round((st.bytesIn - w.inb) / dt);
+      }
+      w.t = now;
+      w.out = st.bytesOut;
+      w.inb = st.bytesIn;
+    }
+  }
+
+  close(reason = ''): void {
+    if (this.closed) return;
+    if (!this.isHost && this.hostPeer && reason === '') this.sendJson(this.hostPeer, { t: 'leave' });
+    this.closed = true;
+    if (this.timer) clearInterval(this.timer);
+    window.removeEventListener('keydown', this.emoteKeys);
+    this.transport.close();
+    const wasRacing = this.inRaceLocal;
+    this.inRaceLocal = false;
+    this.driver = null;
+    if (wasRacing && this.game.net) this.game.toMenu();
+    this.onClosed(reason);
+  }
+
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  /** Infos de debug (`window.__game.net`). */
+  debugInfo(): Record<string, unknown> {
+    const peers = [...this.peers.entries()].map(([id, p]) => ({ id, rtt: Math.round(p.rtt), fast: this.transport.fastOpen(id) }));
+    return {
+      role: this.role,
+      code: this.code,
+      transport: this.transport.kind,
+      selfId: this.selfId,
+      hostId: this.isHost ? this.selfId : this.hostPeer,
+      players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host })),
+      peers,
+      ping: this.ping,
+      clockOffset: Math.round(this.clock.offset),
+      bytesOutPerSec: this.rate.out,
+      bytesInPerSec: this.rate.in,
+      inRace: this.inRaceLocal,
+      race: this.driver ? { ...this.driver.debug } : null,
+      closed: this.closed,
+    };
+  }
+}
+
+function round3(v: number): number {
+  return Math.round(v * 1000) / 1000;
+}

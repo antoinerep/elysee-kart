@@ -1,0 +1,1391 @@
+/**
+ * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang, 6 objets communs (DESIGN §5),
+ * 8 signatures du roster par défaut + Ippon (Riner) (DESIGN §4.2) + repli générique, visuels procéduraux.
+ * Le Pen — « Douane ! » : barrière de poste-frontière posée derrière (objets uniquement, aucune personne, §1).
+ * Macron — « En même temps » : boost ET bouclier à la fois, deux traînées rouge/bleue.
+ *
+ * Contrats :
+ * - N'agit sur les karts QUE via `KartControl` (applyBoost/Spinout/Slip/Slow/push).
+ * - Propriétaire des minuteries `rouletteTime`, `shieldTime`, `signatureActiveTime` (décrémentées ici).
+ *   La recharge de `signatureCharge` (0 → 1) appartient au RaceManager ; l'ItemSystem la remet à 0 à l'usage.
+ * - Entrées lues sur fronts montants : `input.useItem`, `input.useSignature`.
+ * - Tract Glissant : posé derrière par défaut ; LANCÉ 15 m DEVANT si le bouton saut/drift (`input.drift`)
+ *   est tenu au moment de l'appui ET que le kart n'est pas en drift.
+ * - Sondage-Téléguidé détenu (non utilisé) : bloque 1 projectile arrivant par l'arrière (puis disparaît).
+ * - Pools préalloués, aucune allocation dans `update`/`render`.
+ */
+import * as THREE from 'three';
+import type { ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
+import { FIXED_DT, KART_RADIUS } from '../physics/tuning';
+import { createRng } from '../ai/rng';
+import { getTrackSampler, type TrackSampler } from '../ai/trackSampler';
+import * as I from './itemTuning';
+import { rollItem } from './roulette';
+import { publishHazards, unpublishHazards, type HazardProjectile, type HazardTrap, type HazardView } from './hazards';
+import { createItemMeshes, type ItemMeshes } from './itemVisuals';
+
+type TrapKind = 'tract' | 'douane';
+type ProjKind = 'express' | 'guided' | 'censure';
+type HitKind = 'projectile' | 'tract' | 'douane' | 'ippon';
+/** Résultat d'un coup : ignoré (l'objet reste), bloqué (bouclier, leurre…), appliqué. */
+const HIT_IGNORED = 0;
+const HIT_BLOCKED = 1;
+const HIT_APPLIED = 2;
+
+/** Points de l'arc de projection (Ippon). */
+const IPPON_ARC_POINTS = 8;
+const IPPON_COS = Math.cos((I.SIG_IPPON_HALF_ANGLE * Math.PI) / 180);
+
+interface Trap extends HazardTrap {
+  kind: TrapKind;
+  y: number;
+  life: number;
+  age: number;
+  /** Douane : extrémités de la barrière (A = ancrage au bord de la route, B = bout intérieur). */
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  /** Douane : karts déjà contrôlés (bit = index du racer) — la barrière se relève pour eux. */
+  hitMask: number;
+  px: number;
+  py: number;
+  pz: number;
+  heading: number;
+}
+
+interface Projectile extends HazardProjectile {
+  kind: ProjKind;
+  y: number;
+  vy: number;
+  life: number;
+  age: number;
+  bounces: number;
+  s: number;
+  lat: number;
+  locked: boolean;
+  /** Décoy visé (index dans le pool) ou -1. */
+  decoy: number;
+  px: number;
+  py: number;
+  pz: number;
+  trail: Float32Array;
+  trailHead: number;
+  trailTick: number;
+}
+
+interface Decoy {
+  active: boolean;
+  kind: 'holo';
+  ownerId: number;
+  side: number;
+  back: number;
+  life: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface RacerFx {
+  prevUse: boolean;
+  prevSig: boolean;
+  rauteTime: number;
+  rauteIntact: boolean;
+  starsTime: number;
+  starsBlocks: number;
+  sirenTime: number;
+  bumpCooldown: number;
+  /** Ippon subi : délai avant le ralentissement (après la culbute). */
+  ipponSlowDelay: number;
+  /** Ippon subi : visuel « projection » (arc + anneau) restant, et point de départ de l'arc. */
+  ipponFxTime: number;
+  ipponFromX: number;
+  ipponFromY: number;
+  ipponFromZ: number;
+  /** En même temps : durée restante des traînées, bouclier issu de la signature, historique (x, y, z, yaw). */
+  emtTime: number;
+  emtShield: boolean;
+  emtHist: Float32Array;
+  emtHead: number;
+  emtCount: number;
+  emtTick: number;
+}
+
+interface Box {
+  x: number;
+  y: number;
+  z: number;
+  active: boolean;
+  respawn: number;
+}
+
+/** Libellés de repli si `character.signature.name` est vide. */
+const SIGNATURE_LABELS: Readonly<Record<string, string>> = {
+  lepen: 'Douane !',
+  philippe: '49.3 Turbo',
+  attal: 'Turbo Jeunesse',
+  retailleau: "Sifflet de l'Ordre",
+  melenchon: 'Hologramme',
+  glucksmann: "Étoiles d'Europe",
+  macron: 'En même temps !',
+  merkel: 'Raute',
+  riner: 'Ippon',
+};
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _c = new THREE.Color();
+/** Euler dédié à la barrière (ordre YXZ : lacet puis levée), pour ne pas changer l'ordre de `_e`. */
+const _eb = new THREE.Euler(0, 0, 0, 'YXZ');
+/** Angle (rad) de la barrière levée. */
+const DOUANE_RAISED = 1.35;
+
+function clamp(v: number, a: number, b: number): number {
+  return v < a ? a : v > b ? b : v;
+}
+
+/**
+ * Longueur (m) de la barrière « Douane ! » sur une route de demi-largeur `roadHalfWidth` :
+ * 50 % de la largeur, au plus SIG_DOUANE_MAX_WIDTH, et il reste toujours ≥ SIG_DOUANE_MIN_GAP m libres.
+ */
+export function douaneLength(roadHalfWidth: number): number {
+  const w = 2 * roadHalfWidth;
+  return Math.max(0, Math.min(w * I.SIG_DOUANE_WIDTH_FRAC, I.SIG_DOUANE_MAX_WIDTH, w - I.SIG_DOUANE_MIN_GAP));
+}
+
+class ItemSystem implements ItemSystemApi {
+  private ctx: RaceContext;
+  private readonly rng: () => number;
+  private readonly smp: TrackSampler;
+  private readonly boxes: Box[] = [];
+  private readonly traps: Trap[] = [];
+  private readonly projectiles: Projectile[] = [];
+  private readonly decoys: Decoy[] = [];
+  private readonly fx: RacerFx[] = [];
+  private readonly hazards: HazardView;
+  private readonly meshes: ItemMeshes;
+  private time = 0;
+
+  constructor(ctx: RaceContext, seed: number) {
+    this.ctx = ctx;
+    this.rng = createRng(seed);
+    this.smp = getTrackSampler(ctx.track);
+    const boxPos = ctx.track.itemBoxes ?? [];
+    for (const b of boxPos) this.boxes.push({ x: b.x, y: b.y, z: b.z, active: true, respawn: 0 });
+    for (let i = 0; i < I.MAX_TRAPS; i++) {
+      this.traps.push({
+        active: false, kind: 'tract', x: 0, y: 0, z: 0, radius: 0, ownerId: -1, barrier: false, freeLat: 0, life: 0, age: 0,
+        ax: 0, az: 0, bx: 0, bz: 0, hitMask: 0, px: 0, py: 0, pz: 0, heading: 0,
+      });
+    }
+    for (let i = 0; i < I.MAX_PROJECTILES; i++) {
+      this.projectiles.push({
+        active: false, kind: 'express', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ownerId: -1, targetId: -1, life: 0, age: 0,
+        bounces: 0, s: 0, lat: 0, locked: false, decoy: -1, px: 0, py: 0, pz: 0,
+        trail: new Float32Array(I.TRAIL_POINTS * 3), trailHead: 0, trailTick: 0,
+      });
+    }
+    for (let i = 0; i < I.MAX_DECOYS; i++) {
+      this.decoys.push({ active: false, kind: 'holo', ownerId: -1, side: 0, back: 0, life: 0, x: 0, y: 0, z: 0 });
+    }
+    this.ensureFx(ctx.racers.length);
+    this.hazards = { traps: this.traps, projectiles: this.projectiles };
+    publishHazards(ctx.track, this.hazards);
+    this.meshes = createItemMeshes({
+      boxCount: this.boxes.length,
+      boxSize: I.ITEM_BOX_SIZE,
+      maxTraps: I.MAX_TRAPS,
+      maxProjectiles: I.MAX_PROJECTILES,
+      trailPoints: I.TRAIL_POINTS,
+      maxRacers: Math.max(8, ctx.racers.length),
+      starsPerRacer: I.STARS_COUNT,
+      maxDecoys: I.MAX_DECOYS,
+      arcPoints: IPPON_ARC_POINTS,
+      emtTrailPoints: I.SIG_EMT_TRAIL_POINTS,
+    });
+    ctx.scene.add(this.meshes.root);
+  }
+
+  private ensureFx(n: number): void {
+    while (this.fx.length < n) {
+      this.fx.push({
+        prevUse: false, prevSig: false, rauteTime: 0, rauteIntact: false, starsTime: 0, starsBlocks: 0, sirenTime: 0, bumpCooldown: 0,
+        ipponSlowDelay: 0, ipponFxTime: 0, ipponFromX: 0, ipponFromY: 0, ipponFromZ: 0,
+        emtTime: 0, emtShield: false, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
+      });
+    }
+  }
+
+  // ─────────────────────────────────────────── Simulation ───────────────────────────────────────────
+
+  update(dt: number, ctx: RaceContext): void {
+    this.ctx = ctx;
+    this.time += dt;
+    const racers = ctx.racers;
+    if (this.fx.length < racers.length) this.ensureFx(racers.length);
+    const racing = ctx.phase === 'racing';
+
+    for (let i = 0; i < racers.length; i++) this.tickRacer(dt, racers[i], this.fx[i], racing);
+    this.updateBoxes(dt, racing);
+    this.updateDecoys(dt);
+    this.updateTraps(dt);
+    this.updateProjectiles(dt);
+    this.updateStars();
+  }
+
+  private tickRacer(dt: number, r: RacerState, fx: RacerFx, racing: boolean): void {
+    if (r.shieldTime > 0) r.shieldTime = Math.max(0, r.shieldTime - dt);
+    if (r.shieldTime <= 0) fx.emtShield = false;
+    if (fx.emtTime > 0) {
+      fx.emtTime = Math.max(0, fx.emtTime - dt);
+      fx.emtTick -= dt;
+      if (fx.emtTick <= 0) {
+        fx.emtTick += I.SIG_EMT_TRAIL_SAMPLE;
+        this.pushEmtSample(r.kart, fx);
+      }
+    }
+    if (r.signatureActiveTime > 0) r.signatureActiveTime = Math.max(0, r.signatureActiveTime - dt);
+    if (fx.sirenTime > 0) fx.sirenTime = Math.max(0, fx.sirenTime - dt);
+    if (fx.bumpCooldown > 0) fx.bumpCooldown = Math.max(0, fx.bumpCooldown - dt);
+    if (fx.ipponFxTime > 0) fx.ipponFxTime = Math.max(0, fx.ipponFxTime - dt);
+    if (fx.ipponSlowDelay > 0) {
+      fx.ipponSlowDelay = Math.max(0, fx.ipponSlowDelay - dt);
+      // Fin de la culbute : vmax ×0.6 pendant 1.0 s.
+      if (fx.ipponSlowDelay === 0) r.kart.applySlow(I.SIG_IPPON_SLOW_TIME, I.SIG_IPPON_SPEED_MULT);
+    }
+    if (fx.starsTime > 0) {
+      fx.starsTime = Math.max(0, fx.starsTime - dt);
+      if (fx.starsTime === 0) fx.starsBlocks = 0;
+    }
+    if (fx.rauteTime > 0) {
+      fx.rauteTime = Math.max(0, fx.rauteTime - dt);
+      if (fx.rauteTime === 0 && fx.rauteIntact) {
+        fx.rauteIntact = false;
+        r.kart.applyBoost(I.RAUTE_BOOST_TIME, I.RAUTE_BOOST_MULT);
+        this.ctx.emit({ type: 'boost', racerId: r.id, label: 'Wir schaffen das !' });
+      }
+    }
+
+    const usePressed = r.input.useItem && !fx.prevUse;
+    const sigPressed = !!r.input.useSignature && !fx.prevSig;
+    fx.prevUse = r.input.useItem;
+    fx.prevSig = !!r.input.useSignature;
+
+    // Roulette (un appui l'accélère ; il ne sert pas aussi à utiliser l'objet tiré)
+    let rouletteConsumedPress = false;
+    if (r.rouletteTime > 0) {
+      if (usePressed && racing) r.rouletteTime = Math.min(r.rouletteTime, I.ITEM_ROULETTE_SKIP_TO);
+      rouletteConsumedPress = true;
+      r.rouletteTime = Math.max(0, r.rouletteTime - dt);
+      if (r.rouletteTime === 0) {
+        const kind = rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng());
+        r.item = kind;
+        this.ctx.emit({ type: 'itemGet', racerId: r.id, label: I.ITEM_LABELS[kind], power: kind });
+      }
+    }
+    if (!racing || r.finished) return;
+    if (usePressed && !rouletteConsumedPress && r.item !== null && !r.kart.disabled) this.useItem(r);
+    if (sigPressed && r.signatureCharge >= 1 && r.signatureActiveTime <= 0 && !r.kart.disabled) this.fireSignature(r, fx);
+  }
+
+  private censureInPlay(): boolean {
+    for (const p of this.projectiles) if (p.active && p.kind === 'censure') return true;
+    for (const r of this.ctx.racers) if (r.item === 'censure') return true;
+    return false;
+  }
+
+  private updateBoxes(dt: number, racing: boolean): void {
+    const racers = this.ctx.racers;
+    const r2 = I.ITEM_BOX_PICKUP_RADIUS * I.ITEM_BOX_PICKUP_RADIUS;
+    for (const b of this.boxes) {
+      if (!b.active) {
+        b.respawn -= dt;
+        if (b.respawn <= 0) b.active = true;
+        continue;
+      }
+      if (!racing) continue;
+      for (let i = 0; i < racers.length; i++) {
+        const r = racers[i];
+        const p = r.kart.position;
+        const dx = p.x - b.x;
+        const dz = p.z - b.z;
+        if (dx * dx + dz * dz > r2 || Math.abs(p.y + 0.5 - b.y) > 3) continue;
+        // La boîte se brise au contact ; on ne reçoit un objet que les mains vides.
+        b.active = false;
+        b.respawn = I.ITEM_BOX_RESPAWN;
+        if (r.item === null && r.rouletteTime <= 0 && !r.finished) r.rouletteTime = I.ITEM_ROULETTE_TIME;
+        break;
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────── Objets communs ───────────────────────────────────────────
+
+  private useItem(r: RacerState): void {
+    const kind = r.item as ItemKind;
+    const k = r.kart;
+    const fx = Math.sin(k.yaw);
+    const fz = Math.cos(k.yaw);
+    let label = I.ITEM_LABELS[kind];
+    switch (kind) {
+      case 'tract': {
+        const forward = r.input.drift && !k.drifting;
+        const d = forward ? I.TRACT_THROW_DIST : -I.TRACT_DROP_BACK;
+        this.spawnTract(r.id, k.position.x + fx * d, k.position.z + fz * d);
+        if (forward) label += ' (lancé)';
+        break;
+      }
+      case 'sondageExpress': {
+        const p = this.allocProjectile('express', r);
+        if (!p) break;
+        const sp = Math.max(I.EXPRESS_SPEED, k.speed + 15);
+        p.vx = fx * sp;
+        p.vz = fz * sp;
+        p.life = I.EXPRESS_LIFE;
+        break;
+      }
+      case 'sondageGuide': {
+        const p = this.allocProjectile('guided', r);
+        if (!p) break;
+        p.life = I.GUIDED_LIFE;
+        p.targetId = this.racerJustAhead(r);
+        const pr = this.ctx.track.project(_p.set(p.x, p.y, p.z));
+        p.s = pr.t * this.smp.length;
+        p.lat = pr.lateral;
+        break;
+      }
+      case 'coalition': {
+        let n = 0;
+        const R2 = I.COALITION_RADIUS * I.COALITION_RADIUS;
+        for (const o of this.ctx.racers) {
+          if (o === r) continue;
+          if (o.kart.position.distanceToSquared(k.position) < R2) n++;
+        }
+        const bonus = Math.min(I.COALITION_MAX_BONUS, n * I.COALITION_PER_KART);
+        k.applyBoost(I.COALITION_BOOST_TIME + bonus, I.COALITION_BOOST_MULT);
+        if (n > 0) label += ` ×${n + 1}`;
+        break;
+      }
+      case 'bouclier':
+        r.shieldTime = I.SHIELD_TIME;
+        this.fx[this.ctx.racers.indexOf(r)].emtShield = false;
+        break;
+      case 'censure': {
+        const p = this.allocProjectile('censure', r);
+        if (!p) break;
+        p.life = I.CENSURE_LIFE;
+        p.targetId = this.leaderExcept(r);
+        p.y = k.position.y + I.CENSURE_ALTITUDE;
+        const pr = this.ctx.track.project(k.position);
+        p.s = pr.t * this.smp.length;
+        p.lat = 0;
+        break;
+      }
+    }
+    r.item = null;
+    this.ctx.emit({ type: 'itemUse', racerId: r.id, label, power: kind });
+  }
+
+  private spawnTract(ownerId: number, x: number, z: number): void {
+    // Rabattu à l'intérieur des murs.
+    const track = this.ctx.track;
+    _p.set(x, 0, z);
+    const pr = track.project(_p);
+    const lim = track.wallHalfWidth - 1;
+    if (Math.abs(pr.lateral) > lim) {
+      const k = (Math.sign(pr.lateral) * lim - pr.lateral);
+      x += -pr.tangent.z * k;
+      z += pr.tangent.x * k;
+    }
+    const t = this.allocTrap();
+    t.kind = 'tract';
+    t.ownerId = ownerId;
+    t.x = t.px = x;
+    t.z = t.pz = z;
+    const g = track.sampleGround(x, z);
+    t.y = t.py = g ? g.height : 0;
+    t.radius = I.TRACT_RADIUS;
+    t.life = I.TRACT_LIFE;
+    t.heading = this.rng() * Math.PI * 2;
+  }
+
+  private allocTrap(): Trap {
+    let oldest = this.traps[0];
+    for (const t of this.traps) {
+      if (!t.active) {
+        t.active = true;
+        t.age = 0;
+        return t;
+      }
+      if (t.age > oldest.age) oldest = t;
+    }
+    oldest.active = true;
+    oldest.age = 0;
+    return oldest;
+  }
+
+  private allocProjectile(kind: ProjKind, owner: RacerState): Projectile | null {
+    let slot: Projectile | null = null;
+    for (const p of this.projectiles) {
+      if (!p.active) {
+        slot = p;
+        break;
+      }
+    }
+    if (!slot) return null;
+    const k = owner.kart;
+    const fx = Math.sin(k.yaw);
+    const fz = Math.cos(k.yaw);
+    slot.active = true;
+    slot.kind = kind;
+    slot.ownerId = owner.id;
+    slot.targetId = -1;
+    slot.age = 0;
+    slot.bounces = 0;
+    slot.locked = false;
+    slot.decoy = -1;
+    slot.vx = slot.vy = slot.vz = 0;
+    slot.x = k.position.x + fx * I.PROJECTILE_SPAWN_AHEAD;
+    slot.z = k.position.z + fz * I.PROJECTILE_SPAWN_AHEAD;
+    slot.y = k.position.y + I.PROJECTILE_HEIGHT;
+    slot.px = slot.x;
+    slot.py = slot.y;
+    slot.pz = slot.z;
+    slot.trailHead = 0;
+    slot.trailTick = 0;
+    for (let i = 0; i < I.TRAIL_POINTS; i++) {
+      slot.trail[i * 3] = slot.x;
+      slot.trail[i * 3 + 1] = slot.y;
+      slot.trail[i * 3 + 2] = slot.z;
+    }
+    return slot;
+  }
+
+  /** Concurrent classé juste devant (rang − 1), ou -1 si 1er. */
+  private racerJustAhead(r: RacerState): number {
+    for (const o of this.ctx.racers) if (o !== r && o.rank === r.rank - 1) return o.id;
+    return -1;
+  }
+
+  /** Le 1er ; si c'est le lanceur, le 2e. */
+  private leaderExcept(r: RacerState): number {
+    const want = r.rank === 1 ? 2 : 1;
+    for (const o of this.ctx.racers) if (o !== r && o.rank === want) return o.id;
+    return -1;
+  }
+
+  private racerById(id: number): RacerState | null {
+    const racers = this.ctx.racers;
+    if (id >= 0 && id < racers.length && racers[id].id === id) return racers[id];
+    for (const r of racers) if (r.id === id) return r;
+    return null;
+  }
+
+  // ─────────────────────────────────────────── Signatures ───────────────────────────────────────────
+
+  private fireSignature(r: RacerState, fx: RacerFx): void {
+    const sig = r.character.signature;
+    const k = r.kart;
+    r.signatureCharge = 0;
+    let label = sig.name || SIGNATURE_LABELS[sig.id] || 'Signature';
+    let active = I.SIG_FALLBACK_TIME;
+    switch (sig.id) {
+      case 'lepen':
+        // Douane ! : poste-frontière posé derrière, barrière sur la moitié de la route.
+        this.spawnDouane(r);
+        label = 'Douane !';
+        active = I.SIG_DOUANE_LIFE;
+        break;
+      case 'philippe':
+        k.applyBoost(I.SIG_493_TIME, I.SIG_493_MULT, { ignoreOffroad: true });
+        active = I.SIG_493_TIME;
+        break;
+      case 'attal':
+        k.applyBoost(I.SIG_ATTAL_TIME, I.SIG_ATTAL_MULT);
+        active = I.SIG_ATTAL_TIME;
+        break;
+      case 'retailleau': {
+        fx.sirenTime = I.SIFFLET_VISUAL_TIME;
+        for (const o of this.ctx.racers) {
+          if (o === r || o.finished) continue;
+          const ahead = o.progress - r.progress;
+          if (ahead >= I.SIFFLET_MIN_AHEAD && ahead <= I.SIFFLET_RANGE) {
+            o.kart.applySlow(I.SIFFLET_SLOW_TIME, I.SIFFLET_VMAX_MULT);
+            this.ctx.emit({ type: 'hit', racerId: r.id, targetId: o.id, label: 'Coup de sifflet !', power: 'sig:retailleau', effect: { kind: 'slow', duration: I.SIFFLET_SLOW_TIME, mult: I.SIFFLET_VMAX_MULT } });
+          }
+        }
+        active = I.SIFFLET_VISUAL_TIME;
+        break;
+      }
+      case 'melenchon':
+        this.spawnDecoy(r.id, 'holo', 0, I.HOLO_BACK, I.HOLO_LIFE);
+        active = I.HOLO_LIFE;
+        break;
+      case 'glucksmann':
+        fx.starsTime = I.STARS_LIFE;
+        fx.starsBlocks = I.STARS_BLOCKS;
+        active = I.STARS_LIFE;
+        break;
+      case 'macron':
+        // En même temps : boost ET bouclier, à la fois.
+        k.applyBoost(I.SIG_EMT_BOOST_TIME, I.SIG_EMT_BOOST_MULT);
+        r.shieldTime = Math.max(r.shieldTime, I.SIG_EMT_SHIELD_TIME);
+        fx.emtShield = true;
+        fx.emtTime = I.SIG_EMT_BOOST_TIME;
+        fx.emtHead = 0;
+        fx.emtCount = 0;
+        fx.emtTick = 0;
+        this.pushEmtSample(k, fx);
+        label = 'En même temps !';
+        active = I.SIG_EMT_BOOST_TIME;
+        break;
+      case 'merkel':
+        fx.rauteTime = I.RAUTE_LIFE;
+        fx.rauteIntact = true;
+        active = I.RAUTE_LIFE;
+        break;
+      case 'riner': {
+        const target = this.ipponTarget(r);
+        if (target) {
+          label = 'Ippon !';
+          this.hitRacer(target, 'ippon', r.id, target.kart.position.x - k.position.x, target.kart.position.z - k.position.z, 'Ippon !');
+          active = I.SIG_IPPON_TUMBLE_TIME;
+        } else {
+          label = 'Hajime !';
+          k.applyBoost(I.SIG_IPPON_FALLBACK_BOOST_TIME, I.SIG_IPPON_FALLBACK_BOOST_MULT);
+          active = I.SIG_IPPON_FALLBACK_BOOST_TIME;
+        }
+        break;
+      }
+      default:
+        // Signatures pas encore dédiées : repli boost (voir DESIGN §4.2 pour la liste à jour).
+        k.applyBoost(I.SIG_FALLBACK_TIME, I.SIG_FALLBACK_MULT);
+        label += ' (version brouillon)';
+        break;
+    }
+    r.signatureActiveTime = active;
+    this.ctx.emit({ type: 'signature', racerId: r.id, label, power: `sig:${sig.id}` });
+  }
+
+  /** Ippon : kart le plus proche à ≤ SIG_IPPON_RANGE, devant ou à côté (demi-angle 100°), jamais derrière. */
+  private ipponTarget(r: RacerState): RacerState | null {
+    const k = r.kart;
+    const fx = Math.sin(k.yaw);
+    const fz = Math.cos(k.yaw);
+    const R2 = I.SIG_IPPON_RANGE * I.SIG_IPPON_RANGE;
+    let best: RacerState | null = null;
+    let bestD2 = Infinity;
+    for (const o of this.ctx.racers) {
+      if (o === r || o.finished) continue;
+      const dx = o.kart.position.x - k.position.x;
+      const dz = o.kart.position.z - k.position.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > R2 || d2 >= bestD2 || Math.abs(o.kart.position.y - k.position.y) > 2.5) continue;
+      const d = Math.sqrt(d2);
+      if (d > 1e-3 && (dx * fx + dz * fz) / d < IPPON_COS) continue;
+      best = o;
+      bestD2 = d2;
+    }
+    return best;
+  }
+
+  private spawnDecoy(ownerId: number, kind: 'holo', side: number, back: number, life: number): void {
+    for (const d of this.decoys) {
+      if (d.active) continue;
+      d.active = true;
+      d.kind = kind;
+      d.ownerId = ownerId;
+      d.side = side;
+      d.back = back;
+      d.life = life;
+      const o = this.racerById(ownerId);
+      if (o) this.placeDecoy(d, o.kart);
+      return;
+    }
+  }
+
+  private placeDecoy(d: Decoy, k: KartControl): void {
+    const fx = Math.sin(k.yaw);
+    const fz = Math.cos(k.yaw);
+    // right = (-fz, 0, fx)
+    d.x = k.position.x - fx * d.back - fz * d.side;
+    d.z = k.position.z - fz * d.back + fx * d.side;
+    d.y = k.position.y;
+  }
+
+  private updateDecoys(dt: number): void {
+    for (const d of this.decoys) {
+      if (!d.active) continue;
+      d.life -= dt;
+      const o = this.racerById(d.ownerId);
+      if (d.life <= 0 || !o) {
+        d.active = false;
+        continue;
+      }
+      this.placeDecoy(d, o.kart);
+    }
+  }
+
+  /** Consomme un leurre (hologramme) du porteur ; true si un coup a été absorbé. */
+  private consumeDecoyOf(ownerId: number): boolean {
+    for (const d of this.decoys) {
+      if (d.active && d.ownerId === ownerId) {
+        d.active = false;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Douane ! : barrière posée SIG_DOUANE_DROP_BACK m derrière la lanceuse, ancrée au bord de la route du côté
+   * du poursuivant le plus proche (sinon du côté où elle roule). Longueur = 50 % de la route, ≤ 9 m,
+   * et toujours ≥ SIG_DOUANE_MIN_GAP m de route libres.
+   */
+  private spawnDouane(r: RacerState): void {
+    const track = this.ctx.track;
+    const k = r.kart;
+    const pr = track.project(k.position);
+    const s0 = pr.t * this.smp.length;
+    const myLat = pr.lateral;
+    // Poursuivant le plus proche (derrière, à portée).
+    const fx = Math.sin(k.yaw);
+    const fz = Math.cos(k.yaw);
+    let side = 0;
+    let bestD2 = I.SIG_DOUANE_PURSUER_RANGE * I.SIG_DOUANE_PURSUER_RANGE;
+    for (const o of this.ctx.racers) {
+      if (o === r || o.finished) continue;
+      const dx = o.kart.position.x - k.position.x;
+      const dz = o.kart.position.z - k.position.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= bestD2 || dx * fx + dz * fz >= 0) continue;
+      const lat = track.project(o.kart.position).lateral;
+      bestD2 = d2;
+      side = lat >= 0 ? 1 : -1;
+    }
+    if (side === 0) side = myLat >= 0 ? 1 : -1;
+    const len = douaneLength(track.roadHalfWidth);
+    const sB = s0 - I.SIG_DOUANE_DROP_BACK;
+    const rhw = track.roadHalfWidth;
+    const t = this.allocTrap();
+    t.kind = 'douane';
+    t.ownerId = r.id;
+    t.life = I.SIG_DOUANE_LIFE;
+    t.hitMask = 0;
+    t.barrier = true;
+    t.freeLat = -side * len * 0.5;
+    this.smp.pointAt(sB, side * rhw, _p);
+    t.ax = _p.x;
+    t.az = _p.z;
+    this.smp.pointAt(sB, side * (rhw - len), _p);
+    t.bx = _p.x;
+    t.bz = _p.z;
+    t.x = t.px = (t.ax + t.bx) * 0.5;
+    t.z = t.pz = (t.az + t.bz) * 0.5;
+    const g = track.sampleGround(t.x, t.z);
+    t.y = t.py = g ? g.height : _p.y;
+    t.radius = len * 0.5;
+    t.heading = 0;
+  }
+
+  /** Échantillonne la position du kart pour les traînées « En même temps » (anneau préalloué). */
+  private pushEmtSample(k: KartControl, fx: RacerFx): void {
+    const n = I.SIG_EMT_TRAIL_POINTS;
+    fx.emtHead = (fx.emtHead + 1) % n;
+    const o = fx.emtHead * 4;
+    fx.emtHist[o] = k.position.x;
+    fx.emtHist[o + 1] = k.position.y;
+    fx.emtHist[o + 2] = k.position.z;
+    fx.emtHist[o + 3] = k.yaw;
+    if (fx.emtCount < n) fx.emtCount++;
+  }
+
+  // ─────────────────────────────────────────── Coups ───────────────────────────────────────────
+
+  /**
+   * Applique un coup à `target`. Ordre de protection : 49.3 (pièges), leurre, bouclier,
+   * Téléguidé détenu (projectile par l'arrière). Renvoie true si l'effet a été appliqué ou bloqué
+   * (l'objet est alors consommé), false si le coup a été ignoré (l'objet reste).
+   */
+  private hitRacer(target: RacerState, kind: HitKind, sourceId: number, vx: number, vz: number, label: string): number {
+    const k = target.kart;
+    const sig = target.character.signature.id;
+    if ((kind === 'tract' || kind === 'douane') && sig === 'philippe' && target.signatureActiveTime > 0) return HIT_IGNORED;
+    if (this.consumeDecoyOf(target.id)) {
+      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Hologramme !' });
+      return HIT_BLOCKED;
+    }
+    if (target.shieldTime > 0) {
+      target.shieldTime = 0;
+      const tfx = this.fx[this.ctx.racers.indexOf(target)];
+      const emt = !!tfx && tfx.emtShield;
+      if (tfx) tfx.emtShield = false;
+      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: emt ? 'En même temps… paré !' : 'Bouclier Européen !' });
+      return HIT_BLOCKED;
+    }
+    if (kind === 'projectile' && target.item === 'sondageGuide') {
+      const fromBehind = vx * Math.sin(k.yaw) + vz * Math.cos(k.yaw) > 0;
+      if (fromBehind) {
+        target.item = null;
+        this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Sondage contre sondage !' });
+        return HIT_BLOCKED;
+      }
+    }
+    // Le poids (§4.1) module la durée côté Kart (effectMult) ; garde-fou ≤ 1.2 s ici aussi.
+    if (kind === 'projectile') k.applySpinout(Math.min(I.MAX_SPINOUT, I.PROJECTILE_SPIN_TIME), I.PROJECTILE_SPEED_MULT);
+    else if (kind === 'tract') k.applySlip(Math.min(I.MAX_SPINOUT, I.TRACT_SLIP_TIME), I.TRACT_SPEED_MULT);
+    else if (kind === 'ippon') {
+      const tumble = Math.min(I.MAX_SPINOUT, I.SIG_IPPON_TUMBLE_TIME);
+      k.applySpinout(tumble, I.SIG_IPPON_TUMBLE_SPEED_MULT);
+      const tfx = this.fx[this.ctx.racers.indexOf(target)];
+      const src = this.racerById(sourceId);
+      if (tfx) {
+        tfx.ipponSlowDelay = tumble;
+        tfx.ipponFxTime = I.SIG_IPPON_FX_TIME;
+        const from = src ? src.kart.position : k.position;
+        tfx.ipponFromX = from.x;
+        tfx.ipponFromY = from.y;
+        tfx.ipponFromZ = from.z;
+      }
+    } else k.applySlow(I.SIG_DOUANE_SLOW_TIME, I.SIG_DOUANE_SPEED_MULT); // Douane : ni culbute ni rebond
+    // v0.2.3 (agent-engine-dev) : pouvoir + effet chiffré pour le bandeau de conséquence du HUD.
+    const power =
+      kind === 'tract' ? 'tract' : kind === 'douane' ? 'sig:lepen' : kind === 'ippon' ? 'sig:riner' : label.startsWith('Sondage-T') ? 'sondageGuide' : 'sondageExpress';
+    const effect =
+      kind === 'projectile'
+        ? { kind: 'spinout' as const, duration: Math.min(I.MAX_SPINOUT, I.PROJECTILE_SPIN_TIME), mult: I.PROJECTILE_SPEED_MULT }
+        : kind === 'tract'
+          ? { kind: 'slip' as const, duration: Math.min(I.MAX_SPINOUT, I.TRACT_SLIP_TIME), mult: I.TRACT_SPEED_MULT }
+          : kind === 'ippon'
+            ? { kind: 'spinout' as const, duration: Math.min(I.MAX_SPINOUT, I.SIG_IPPON_TUMBLE_TIME) }
+            : { kind: 'slow' as const, duration: I.SIG_DOUANE_SLOW_TIME, mult: I.SIG_DOUANE_SPEED_MULT };
+    this.ctx.emit({ type: 'hit', racerId: sourceId, targetId: target.id, label, power, effect });
+    return HIT_APPLIED;
+  }
+
+  private updateTraps(dt: number): void {
+    const racers = this.ctx.racers;
+    for (const t of this.traps) {
+      if (!t.active) continue;
+      t.px = t.x;
+      t.py = t.y;
+      t.pz = t.z;
+      t.age += dt;
+      if (t.age >= t.life) {
+        t.active = false;
+        continue;
+      }
+      if (t.kind === 'douane') {
+        this.collideDouane(t);
+        continue;
+      }
+      const rr = t.radius + KART_RADIUS * 0.5;
+      for (let i = 0; i < racers.length; i++) {
+        const r = racers[i];
+        if (r.id === t.ownerId && t.age < I.TRAP_OWNER_GRACE) continue;
+        const p = r.kart.position;
+        if (r.kart.airborne && p.y - t.y > 1.2) continue;
+        const dx = p.x - t.x;
+        const dz = p.z - t.z;
+        if (dx * dx + dz * dz > rr * rr) continue;
+        if (this.hitRacer(r, 'tract', t.ownerId, 0, 0, 'Tract Glissant !')) {
+          t.active = false;
+          break;
+        }
+      }
+    }
+  }
+
+  /** Douane : contact kart ↔ segment de barrière (dès mi-fermeture). La lanceuse n'est jamais contrôlée. */
+  private collideDouane(t: Trap): void {
+    if (t.age < I.SIG_DOUANE_ACTIVE_AT) return;
+    const racers = this.ctx.racers;
+    const ex = t.bx - t.ax;
+    const ez = t.bz - t.az;
+    const e2 = ex * ex + ez * ez || 1;
+    const rr = I.SIG_DOUANE_THICKNESS + KART_RADIUS * 0.5;
+    for (let i = 0; i < racers.length; i++) {
+      const r = racers[i];
+      if (r.id === t.ownerId || r.finished || (i < 31 && t.hitMask & (1 << i))) continue;
+      const p = r.kart.position;
+      if (r.kart.airborne && p.y - t.y > 1.5) continue;
+      const u = clamp(((p.x - t.ax) * ex + (p.z - t.az) * ez) / e2, 0, 1);
+      const dx = p.x - (t.ax + ex * u);
+      const dz = p.z - (t.az + ez * u);
+      if (dx * dx + dz * dz > rr * rr) continue;
+      const res = this.hitRacer(r, 'douane', t.ownerId, 0, 0, 'Contrôle !');
+      if (res !== HIT_IGNORED && i < 31) t.hitMask |= 1 << i;
+    }
+  }
+
+  private updateStars(): void {
+    const racers = this.ctx.racers;
+    const R2 = I.STARS_BUMP_RADIUS * I.STARS_BUMP_RADIUS;
+    for (let i = 0; i < racers.length; i++) {
+      const fx = this.fx[i];
+      if (fx.starsTime <= 0) continue;
+      const me = racers[i];
+      for (let j = 0; j < racers.length; j++) {
+        if (j === i) continue;
+        const o = racers[j];
+        const ofx = this.fx[j];
+        if (ofx.bumpCooldown > 0) continue;
+        const dx = o.kart.position.x - me.kart.position.x;
+        const dz = o.kart.position.z - me.kart.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > R2) continue;
+        ofx.bumpCooldown = I.STARS_BUMP_COOLDOWN;
+        if (o.shieldTime > 0) continue;
+        const d = Math.sqrt(d2) || 1;
+        o.kart.applySlow(I.STARS_BUMP_TIME, I.STARS_BUMP_MULT);
+        o.kart.push(_v.set((dx / d) * I.STARS_BUMP_PUSH, 0, (dz / d) * I.STARS_BUMP_PUSH));
+        this.ctx.emit({ type: 'hit', racerId: me.id, targetId: o.id, label: 'Bousculade étoilée !', power: 'sig:glucksmann', effect: { kind: 'slow', duration: I.STARS_BUMP_TIME, mult: I.STARS_BUMP_MULT } });
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────── Projectiles ───────────────────────────────────────────
+
+  private updateProjectiles(dt: number): void {
+    const track = this.ctx.track;
+    for (const p of this.projectiles) {
+      if (!p.active) continue;
+      p.px = p.x;
+      p.py = p.y;
+      p.pz = p.z;
+      p.age += dt;
+      if (p.age >= p.life) {
+        p.active = false;
+        continue;
+      }
+      if (p.kind === 'express') this.moveExpress(p, dt);
+      else if (p.kind === 'guided') this.moveGuided(p, dt);
+      else {
+        this.moveCensure(p, dt);
+        continue;
+      }
+      if (!p.active) continue;
+      const g = track.sampleGround(p.x, p.z);
+      p.y = (g ? g.height : p.y - I.PROJECTILE_HEIGHT) + I.PROJECTILE_HEIGHT;
+      // Traînée : un point tous les 3 pas.
+      if (++p.trailTick >= 3) {
+        p.trailTick = 0;
+        p.trailHead = (p.trailHead + 1) % I.TRAIL_POINTS;
+        p.trail[p.trailHead * 3] = p.x;
+        p.trail[p.trailHead * 3 + 1] = p.y;
+        p.trail[p.trailHead * 3 + 2] = p.z;
+      }
+      this.collideProjectile(p);
+    }
+  }
+
+  private moveExpress(p: Projectile, dt: number): void {
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+    const track = this.ctx.track;
+    const pr = track.project(_p.set(p.x, p.y, p.z));
+    const lim = track.wallHalfWidth - 0.5;
+    if (Math.abs(pr.lateral) > lim) {
+      const side = pr.lateral > 0 ? 1 : -1;
+      // Normale du mur (vers l'extérieur) = right × side, right = (-tz, 0, tx).
+      const nx = -pr.tangent.z * side;
+      const nz = pr.tangent.x * side;
+      const vn = p.vx * nx + p.vz * nz;
+      if (vn > 0) {
+        p.vx -= 2 * vn * nx;
+        p.vz -= 2 * vn * nz;
+        p.bounces++;
+        if (p.bounces > I.EXPRESS_BOUNCES) {
+          p.active = false;
+          return;
+        }
+      }
+      const corr = lim - Math.abs(pr.lateral);
+      p.x += nx * corr;
+      p.z += nz * corr;
+    }
+  }
+
+  /** Position visée par un projectile verrouillé sur `targetId` (leurre éventuel). */
+  private aimPoint(p: Projectile, out: THREE.Vector3): boolean {
+    if (p.decoy >= 0) {
+      const d = this.decoys[p.decoy];
+      if (d.active) {
+        out.set(d.x, d.y, d.z);
+        return true;
+      }
+      p.decoy = -1;
+    }
+    const t = this.racerById(p.targetId);
+    if (!t) return false;
+    out.copy(t.kart.position);
+    return true;
+  }
+
+  /** Choisit l'hologramme de la cible s'il en a un. */
+  private pickDecoy(p: Projectile): void {
+    p.decoy = -1;
+    for (let i = 0; i < this.decoys.length; i++) {
+      const d = this.decoys[i];
+      if (d.active && d.ownerId === p.targetId) {
+        p.decoy = i;
+        return;
+      }
+    }
+  }
+
+  private moveGuided(p: Projectile, dt: number): void {
+    if (!p.locked) {
+      // Suit la spline en se recentrant.
+      p.s += I.GUIDED_SPEED * dt;
+      p.lat *= Math.exp(-I.GUIDED_CENTER_RATE * dt);
+      this.smp.pointAt(p.s, p.lat, _p);
+      p.vx = (_p.x - p.x) / dt;
+      p.vz = (_p.z - p.z) / dt;
+      p.x = _p.x;
+      p.z = _p.z;
+      // Un hologramme proche détourne le Téléguidé.
+      for (let i = 0; i < this.decoys.length; i++) {
+        const d = this.decoys[i];
+        if (!d.active || d.kind !== 'holo' || d.ownerId === p.ownerId) continue;
+        const dx = d.x - p.x;
+        const dz = d.z - p.z;
+        if (dx * dx + dz * dz < I.HOLO_ATTRACT_RADIUS * I.HOLO_ATTRACT_RADIUS && p.targetId === d.ownerId) p.decoy = i;
+      }
+      if (p.targetId >= 0 && this.aimPoint(p, _s)) {
+        const dx = _s.x - p.x;
+        const dz = _s.z - p.z;
+        if (dx * dx + dz * dz < I.GUIDED_LOCK_DIST * I.GUIDED_LOCK_DIST) {
+          p.locked = true;
+          if (p.decoy < 0) this.pickDecoy(p);
+        }
+      }
+      return;
+    }
+    if (!this.aimPoint(p, _s)) {
+      p.locked = false;
+      const pr = this.ctx.track.project(_p.set(p.x, p.y, p.z));
+      p.s = pr.t * this.smp.length;
+      p.lat = pr.lateral;
+      return;
+    }
+    let dx = _s.x - p.x;
+    let dz = _s.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d;
+    dz /= d;
+    p.vx = dx * I.GUIDED_SPEED;
+    p.vz = dz * I.GUIDED_SPEED;
+    const step = Math.min(d, I.GUIDED_SPEED * dt);
+    p.x += dx * step;
+    p.z += dz * step;
+  }
+
+  private moveCensure(p: Projectile, dt: number): void {
+    const target = this.racerById(p.targetId);
+    if (!target) {
+      p.active = false;
+      return;
+    }
+    // La cible suit le 1er courant (il peut changer pendant le vol).
+    const leader = this.leaderExcept(this.racerById(p.ownerId) ?? target);
+    if (leader >= 0) p.targetId = leader;
+    const tk = (this.racerById(p.targetId) ?? target).kart;
+    const dx = tk.position.x - p.x;
+    const dz = tk.position.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 30) {
+      // Vol haut le long de la spline.
+      p.s += I.CENSURE_SPEED * dt;
+      this.smp.pointAt(p.s, 0, _p);
+      p.vx = (_p.x - p.x) / dt;
+      p.vz = (_p.z - p.z) / dt;
+      p.x = _p.x;
+      p.z = _p.z;
+      p.y += (_p.y + I.CENSURE_ALTITUDE - p.y) * Math.min(1, 3 * dt);
+      // Si la spline nous a fait dépasser la cible (cas rare), on la vise directement.
+      const pr = this.ctx.track.project(tk.position);
+      const ts = pr.t * this.smp.length;
+      let ahead = ts - this.smp.wrap(p.s);
+      if (ahead < -this.smp.length / 2) ahead += this.smp.length;
+      if (ahead < 0) p.s = ts;
+      return;
+    }
+    // Piqué final.
+    const sp = I.CENSURE_SPEED * dt;
+    const k = dist > 1e-3 ? Math.min(1, sp / dist) : 1;
+    p.vx = dx / dt;
+    p.vz = dz / dt;
+    p.x += dx * k;
+    p.z += dz * k;
+    const targetY = tk.position.y + 1;
+    p.y += (targetY - p.y) * Math.min(1, (6 * dt * 30) / Math.max(dist, 1));
+    if (dist <= I.CENSURE_TRIGGER_DIST + sp) this.explodeCensure(p);
+  }
+
+  private explodeCensure(p: Projectile): void {
+    p.active = false;
+    const R2 = I.CENSURE_IMPACT_RADIUS * I.CENSURE_IMPACT_RADIUS;
+    const tgt = this.racerById(p.targetId);
+    const cx = tgt ? tgt.kart.position.x : p.x;
+    const cz = tgt ? tgt.kart.position.z : p.z;
+    for (const r of this.ctx.racers) {
+      if (r.id === p.ownerId) continue;
+      const dx = r.kart.position.x - cx;
+      const dz = r.kart.position.z - cz;
+      if (dx * dx + dz * dz > R2) continue;
+      if (r.kart.boosting) {
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: p.ownerId, label: 'Motion rejetée !' });
+        continue;
+      }
+      // Ni bouclier ni leurre ne protègent de la Censure ; jamais de culbute.
+      r.kart.applySlow(I.CENSURE_SLOW_TIME, I.CENSURE_VMAX_MULT);
+      this.ctx.emit({ type: 'hit', racerId: p.ownerId, targetId: r.id, label: 'Motion de Censure !', power: 'censure', effect: { kind: 'slow', duration: I.CENSURE_SLOW_TIME, mult: I.CENSURE_VMAX_MULT } });
+    }
+  }
+
+  private collideProjectile(p: Projectile): void {
+    const R2 = I.PROJECTILE_HIT_RADIUS * I.PROJECTILE_HIT_RADIUS;
+    const ownerGrace = p.age < I.PROJECTILE_OWNER_GRACE;
+    // Leurres
+    for (const d of this.decoys) {
+      if (!d.active || (d.ownerId === p.ownerId && ownerGrace)) continue;
+      const dx = d.x - p.x;
+      const dz = d.z - p.z;
+      if (dx * dx + dz * dz > R2) continue;
+      d.active = false;
+      p.active = false;
+      this.ctx.emit({ type: 'shieldBlock', racerId: d.ownerId, targetId: p.ownerId, label: 'Hologramme !' });
+      return;
+    }
+    // Pièges (le projectile et le tract s'annulent)
+    for (const t of this.traps) {
+      if (!t.active || t.kind !== 'tract') continue;
+      const dx = t.x - p.x;
+      const dz = t.z - p.z;
+      if (dx * dx + dz * dz > t.radius * t.radius) continue;
+      t.active = false;
+      p.active = false;
+      return;
+    }
+    // Karts
+    const racers = this.ctx.racers;
+    for (let i = 0; i < racers.length; i++) {
+      const r = racers[i];
+      if (r.id === p.ownerId && ownerGrace) continue;
+      const kp = r.kart.position;
+      const dx = kp.x - p.x;
+      const dz = kp.z - p.z;
+      if (dx * dx + dz * dz > R2 || Math.abs(kp.y + 0.5 - p.y) > 2.5) continue;
+      const fx = this.fx[i];
+      if (fx.starsTime > 0 && fx.starsBlocks > 0) {
+        fx.starsBlocks--;
+        p.active = false;
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: p.ownerId, label: "Étoiles d'Europe !" });
+        return;
+      }
+      if (fx.rauteTime > 0 && fx.rauteIntact) {
+        // Raute : renvoie le projectile à son lanceur (devient un Téléguidé verrouillé).
+        fx.rauteIntact = false;
+        fx.rauteTime = 0;
+        const back = p.ownerId;
+        p.ownerId = r.id;
+        p.targetId = back;
+        p.kind = 'guided';
+        p.locked = true;
+        p.decoy = -1;
+        p.age = 0;
+        p.life = I.GUIDED_LIFE;
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: back, label: 'Raute : retour à l’envoyeur !' });
+        return;
+      }
+      this.hitRacer(r, 'projectile', p.ownerId, p.vx, p.vz, p.kind === 'guided' ? 'Sondage-Téléguidé !' : 'Sondage Express !');
+      p.active = false;
+      return;
+    }
+  }
+
+  // ─────────────────────────────────────────── Rendu ───────────────────────────────────────────
+
+  render(alpha: number, time: number): void {
+    const m = this.meshes;
+    const back = (1 - alpha) * FIXED_DT;
+
+    // Boîtes
+    let n = 0;
+    for (let i = 0; i < this.boxes.length; i++) {
+      const b = this.boxes[i];
+      if (!b.active) continue;
+      const rot = time * 1.6 + i * 0.7;
+      _e.set(0.35, rot, 0.2);
+      _q.setFromEuler(_e);
+      _s.setScalar(1);
+      _p.set(b.x, b.y + Math.sin(time * 2.4 + i) * 0.15, b.z);
+      _m.compose(_p, _q, _s);
+      m.boxes.setMatrixAt(n, _m);
+      _e.set(0, -rot * 0.5 + time * 0.8, 0);
+      _q.setFromEuler(_e);
+      _m.compose(_p, _q, _s);
+      m.questions.setMatrixAt(n, _m);
+      n++;
+    }
+    m.boxes.count = n;
+    m.questions.count = n;
+    if (n) {
+      m.boxes.instanceMatrix.needsUpdate = true;
+      m.questions.instanceMatrix.needsUpdate = true;
+    }
+
+    // Pièges
+    let nt = 0;
+    let nd = 0;
+    for (const t of this.traps) {
+      if (!t.active) continue;
+      if (t.kind === 'tract') {
+        _p.set(t.px + (t.x - t.px) * alpha, t.py + (t.y - t.py) * alpha, t.pz + (t.z - t.pz) * alpha);
+        _e.set(0, t.heading, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(1 + Math.sin(time * 6 + t.heading) * 0.04);
+        _m.compose(_p, _q, _s);
+        m.tracts.setMatrixAt(nt++, _m);
+        continue;
+      }
+      if (nd >= m.douaneArms.instanceMatrix.count) continue;
+      // Douane : poteaux aux deux bouts, guérite + panneau STOP à l'ancrage, barrière qui s'abaisse puis se relève.
+      const ex = t.bx - t.ax;
+      const ez = t.bz - t.az;
+      const len = Math.hypot(ex, ez) || 1;
+      const yaw = Math.atan2(-ez, ex); // axe local +X → direction A → B
+      const age = t.age + alpha * FIXED_DT;
+      const closed = Math.min(clamp(age / I.SIG_DOUANE_CLOSE_TIME, 0, 1), clamp((t.life - age) / I.SIG_DOUANE_CLOSE_TIME, 0, 1));
+      const ease = closed * closed * (3 - 2 * closed);
+      _eb.set(0, yaw, DOUANE_RAISED * (1 - ease));
+      _q.setFromEuler(_eb);
+      _p.set(t.ax, t.y + 1.0, t.az);
+      _s.set(len, 1, 1);
+      _m.compose(_p, _q, _s);
+      m.douaneArms.setMatrixAt(nd, _m);
+      _eb.set(0, yaw, 0);
+      _q.setFromEuler(_eb);
+      _s.setScalar(1);
+      _p.set(t.ax, t.y, t.az);
+      _m.compose(_p, _q, _s);
+      m.douaneBooths.setMatrixAt(nd, _m);
+      m.douanePosts.setMatrixAt(nd * 2, _m);
+      _p.set(t.bx, t.y, t.bz);
+      _m.compose(_p, _q, _s);
+      m.douanePosts.setMatrixAt(nd * 2 + 1, _m);
+      nd++;
+    }
+    m.tracts.count = nt;
+    m.douaneArms.count = nd;
+    m.douaneBooths.count = nd;
+    m.douanePosts.count = nd * 2;
+    if (nt) m.tracts.instanceMatrix.needsUpdate = true;
+    if (nd) {
+      m.douaneArms.instanceMatrix.needsUpdate = true;
+      m.douaneBooths.instanceMatrix.needsUpdate = true;
+      m.douanePosts.instanceMatrix.needsUpdate = true;
+    }
+
+    // Projectiles + traînées
+    let np = 0;
+    let ntr = 0;
+    let ncen = 0;
+    for (const p of this.projectiles) {
+      if (!p.active) continue;
+      _p.set(p.px + (p.x - p.px) * alpha, p.py + (p.y - p.py) * alpha, p.pz + (p.z - p.pz) * alpha);
+      if (p.kind === 'censure') {
+        _e.set(0, time * 5, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(2 + Math.sin(time * 8) * 0.2);
+        _m.compose(_p, _q, _s);
+        m.censure.setMatrixAt(ncen++, _m);
+        continue;
+      }
+      _e.set(0, Math.atan2(p.vx, p.vz), time * 9);
+      _q.setFromEuler(_e);
+      _s.setScalar(1);
+      _m.compose(_p, _q, _s);
+      m.sondages.setMatrixAt(np++, _m);
+      if (p.kind === 'guided' || p.bounces > 0) {
+        for (let k = 1; k < I.TRAIL_POINTS; k++) {
+          const idx = ((p.trailHead - k + I.TRAIL_POINTS) % I.TRAIL_POINTS) * 3;
+          _p.set(p.trail[idx], p.trail[idx + 1], p.trail[idx + 2]);
+          _q.identity();
+          _s.setScalar(1 - k / I.TRAIL_POINTS);
+          _m.compose(_p, _q, _s);
+          m.trails.setMatrixAt(ntr++, _m);
+        }
+      }
+    }
+    m.sondages.count = np;
+    m.trails.count = ntr;
+    m.censure.count = ncen;
+    if (np) m.sondages.instanceMatrix.needsUpdate = true;
+    if (ntr) m.trails.instanceMatrix.needsUpdate = true;
+    if (ncen) m.censure.instanceMatrix.needsUpdate = true;
+
+    // Effets attachés aux karts
+    const racers = this.ctx.racers;
+    let nb = 0;
+    let nr = 0;
+    let ns = 0;
+    let nsi = 0;
+    let narc = 0;
+    let nring = 0;
+    let nemt = 0;
+    for (let i = 0; i < racers.length; i++) {
+      const r = racers[i];
+      const k = r.kart;
+      const fx = this.fx[i];
+      const kx = k.position.x - k.velocity.x * back;
+      const ky = k.position.y;
+      const kz = k.position.z - k.velocity.z * back;
+      if (r.shieldTime > 0 && nb < m.bubbles.instanceMatrix.count) {
+        const blink = r.shieldTime < 1.5 && Math.sin(time * 30) < 0 ? 0.85 : 1;
+        _p.set(kx, ky + 0.7, kz);
+        _e.set(0, time * 0.7, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(I.SHIELD_RADIUS * blink * (1 + Math.sin(time * 5) * 0.03));
+        _m.compose(_p, _q, _s);
+        m.bubbles.setMatrixAt(nb++, _m);
+      }
+      if (fx.rauteTime > 0 && fx.rauteIntact && nr < m.rautes.instanceMatrix.count) {
+        _p.set(kx, ky + 0.8, kz);
+        _e.set(0, time * 1.5, 0);
+        _q.setFromEuler(_e);
+        _s.set(1.6, 1.1, 0.25);
+        _m.compose(_p, _q, _s);
+        m.rautes.setMatrixAt(nr++, _m);
+      }
+      if (fx.starsTime > 0) {
+        const shown = Math.max(0, Math.round((I.STARS_COUNT * fx.starsBlocks) / I.STARS_BLOCKS));
+        for (let s = 0; s < shown && ns < m.stars.instanceMatrix.count; s++) {
+          const a = time * I.STARS_ORBIT_SPEED + (s / I.STARS_COUNT) * Math.PI * 2;
+          _p.set(kx + Math.cos(a) * I.STARS_ORBIT_RADIUS, ky + 0.8 + Math.sin(a * 3) * 0.1, kz + Math.sin(a) * I.STARS_ORBIT_RADIUS);
+          _e.set(0, -a, 0);
+          _q.setFromEuler(_e);
+          _s.setScalar(1);
+          _m.compose(_p, _q, _s);
+          m.stars.setMatrixAt(ns++, _m);
+        }
+      }
+      if (fx.sirenTime > 0 && nsi < m.sirens.instanceMatrix.count) {
+        const pop = Math.min(1, (I.SIFFLET_VISUAL_TIME - fx.sirenTime) * 6);
+        _p.set(kx, ky + 1.6, kz);
+        _e.set(0, k.yaw + Math.PI, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(pop * (1 + Math.sin(time * 20) * 0.05));
+        _m.compose(_p, _q, _s);
+        m.sirens.setMatrixAt(nsi++, _m);
+      }
+      if (fx.emtTime > 0 && fx.emtCount > 0) {
+        // En même temps : traînée rouge à gauche, bleue à droite (les points les plus anciens rétrécissent).
+        const n = I.SIG_EMT_TRAIL_POINTS;
+        const fade = Math.min(1, fx.emtTime / 0.25);
+        for (let j = 0; j < fx.emtCount && nemt + 1 < m.emtTrails.instanceMatrix.count; j++) {
+          const o = ((fx.emtHead - j + n) % n) * 4;
+          const yaw = fx.emtHist[o + 3];
+          const rxx = -Math.cos(yaw) * I.SIG_EMT_TRAIL_LATERAL;
+          const rzz = Math.sin(yaw) * I.SIG_EMT_TRAIL_LATERAL;
+          const hx = j === 0 ? kx : fx.emtHist[o];
+          const hz = j === 0 ? kz : fx.emtHist[o + 2];
+          const hy = fx.emtHist[o + 1] + 0.35;
+          _q.identity();
+          _s.setScalar(fade * (1 - j / n));
+          _p.set(hx - rxx, hy, hz - rzz);
+          _m.compose(_p, _q, _s);
+          m.emtTrails.setMatrixAt(nemt, _m);
+          m.emtTrails.setColorAt(nemt++, _c.setHex(I.SIG_EMT_TRAIL_LEFT_COLOR));
+          _p.set(hx + rxx, hy, hz + rzz);
+          _m.compose(_p, _q, _s);
+          m.emtTrails.setMatrixAt(nemt, _m);
+          m.emtTrails.setColorAt(nemt++, _c.setHex(I.SIG_EMT_TRAIL_RIGHT_COLOR));
+        }
+      }
+      if (fx.ipponFxTime > 0) {
+        // Projection : arc blanc rapide du lanceur vers la cible + anneau d'impact qui s'élargit.
+        const u = 1 - fx.ipponFxTime / I.SIG_IPPON_FX_TIME;
+        const head = Math.min(1, u * 2.5);
+        for (let a = 0; a < IPPON_ARC_POINTS && narc < m.ipponArcs.instanceMatrix.count; a++) {
+          const t = (head * (a + 1)) / IPPON_ARC_POINTS;
+          _p.set(
+            fx.ipponFromX + (kx - fx.ipponFromX) * t,
+            fx.ipponFromY + (ky - fx.ipponFromY) * t + 0.8 + 4 * I.SIG_IPPON_ARC_HEIGHT * t * (1 - t),
+            fx.ipponFromZ + (kz - fx.ipponFromZ) * t,
+          );
+          _q.identity();
+          _s.setScalar((0.4 + 0.6 * (a / IPPON_ARC_POINTS)) * (1 - u * 0.7));
+          _m.compose(_p, _q, _s);
+          m.ipponArcs.setMatrixAt(narc++, _m);
+        }
+        if (nring < m.ipponRings.instanceMatrix.count) {
+          _p.set(kx, ky + 0.15, kz);
+          _e.set(-Math.PI / 2, 0, 0);
+          _q.setFromEuler(_e);
+          _s.setScalar(I.SIG_IPPON_RING_RADIUS * (0.3 + 0.7 * u));
+          _m.compose(_p, _q, _s);
+          m.ipponRings.setMatrixAt(nring++, _m);
+        }
+      }
+    }
+    m.emtTrails.count = nemt;
+    if (nemt) {
+      m.emtTrails.instanceMatrix.needsUpdate = true;
+      if (m.emtTrails.instanceColor) m.emtTrails.instanceColor.needsUpdate = true;
+    }
+    m.ipponArcs.count = narc;
+    m.ipponRings.count = nring;
+    if (narc) m.ipponArcs.instanceMatrix.needsUpdate = true;
+    if (nring) m.ipponRings.instanceMatrix.needsUpdate = true;
+    m.bubbles.count = nb;
+    m.rautes.count = nr;
+    m.stars.count = ns;
+    m.sirens.count = nsi;
+    if (nb) m.bubbles.instanceMatrix.needsUpdate = true;
+    if (nr) m.rautes.instanceMatrix.needsUpdate = true;
+    if (ns) m.stars.instanceMatrix.needsUpdate = true;
+    if (nsi) m.sirens.instanceMatrix.needsUpdate = true;
+
+    // Leurres (hologramme rouge translucide)
+    let nh = 0;
+    for (const d of this.decoys) {
+      if (!d.active) continue;
+      const o = this.racerById(d.ownerId);
+      const yaw = o ? o.kart.yaw : 0;
+      const vx = o ? o.kart.velocity.x * back : 0;
+      const vz = o ? o.kart.velocity.z * back : 0;
+      _p.set(d.x - vx, d.y + Math.sin(time * 7) * 0.08, d.z - vz);
+      _e.set(0, yaw, 0);
+      _q.setFromEuler(_e);
+      _s.setScalar(Math.sin(time * 25) > 0.8 ? 0.97 : 1);
+      _m.compose(_p, _q, _s);
+      m.decoys.setMatrixAt(nh, _m);
+      m.decoys.setColorAt(nh, _c.setHex(0xff4d6d));
+      nh++;
+    }
+    m.decoys.count = nh;
+    if (nh) {
+      m.decoys.instanceMatrix.needsUpdate = true;
+      if (m.decoys.instanceColor) m.decoys.instanceColor.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    unpublishHazards(this.ctx.track, this.hazards);
+    this.meshes.dispose();
+  }
+}
+
+/**
+ * Crée le système d'objets pour une course. `opts.seed` rend la roulette reproductible (tests).
+ * Les visuels sont ajoutés à `ctx.scene` (fonctionne aussi en Node sans renderer).
+ */
+export function createItemSystem(ctx: RaceContext, opts: { seed?: number } = {}): ItemSystemApi {
+  return new ItemSystem(ctx, opts.seed ?? 0x5eed);
+}

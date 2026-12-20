@@ -1,0 +1,52 @@
+/**
+ * Pictogrammes des signatures (DESIGN §4.6) : SVG inline 2 couleurs, viewBox 32×32, lisibles à 32 px.
+ * Clé = `signature.icon` (src/data/characters.ts). Couleur principale via `currentColor` → grisé en
+ * recharge par CSS (`.hud-sig-icon` sans `.ready`).
+ */
+
+const A = '#ffd23f'; // couleur d'accent (2e couleur)
+const ICONS: Record<string, string> = {
+  // Barrière rayée + panneau STOP
+  barrier: `<rect x="2" y="16" width="20" height="5" rx="1" fill="currentColor"/><path d="M6 16h4l-4 5H2zM14 16h4l-4 5h-4z" fill="${A}"/><rect x="3" y="21" width="2" height="8" fill="currentColor"/><polygon points="24,6 28,6 31,9 31,13 28,16 24,16 21,13 21,9" fill="${A}"/><rect x="25.5" y="16" width="1.5" height="13" fill="currentColor"/>`,
+  // Téléphone + éclair
+  phoneFlash: `<rect x="8" y="4" width="14" height="25" rx="3" fill="currentColor"/><rect x="10" y="7" width="10" height="17" fill="#10132a"/><path d="M17 8l-5 8h4l-2 7 6-9h-4z" fill="${A}"/>`,
+  // « 49.3 » sur une flèche
+  arrow493: `<path d="M2 11h20V5l9 11-9 11v-6H2z" fill="currentColor"/><text x="11" y="19.5" font-size="8.5" font-weight="900" text-anchor="middle" fill="${A}" font-family="system-ui,sans-serif">49.3</text>`,
+  // Chronomètre + éclair
+  stopwatch: `<circle cx="16" cy="18" r="11" fill="currentColor"/><rect x="13" y="2" width="6" height="4" rx="1" fill="currentColor"/><path d="M17 10l-5 9h4l-2 7 6-10h-4z" fill="${A}"/>`,
+  // Sifflet + feu rouge
+  whistle: `<path d="M3 14h14a7 7 0 1 1-7 7H3z" fill="currentColor"/><rect x="22" y="2" width="8" height="18" rx="2" fill="#10132a" stroke="currentColor" stroke-width="1.5"/><circle cx="26" cy="7" r="2.6" fill="#ff3b3b"/><circle cx="26" cy="14.5" r="2.6" fill="${A}" opacity=".35"/>`,
+  // Tapis rouge déroulé
+  carpet: `<path d="M2 26l10-18h8l10 18z" fill="#e1000f"/><circle cx="16" cy="8" r="4" fill="currentColor"/><path d="M5 26h22" stroke="${A}" stroke-width="2"/>`,
+  // Silhouette de kart translucide
+  hologram: `<path d="M4 22l3-8h14l6 5v3z" fill="currentColor" opacity=".45"/><circle cx="16" cy="10" r="4" fill="currentColor" opacity=".45"/><circle cx="9" cy="24" r="3" fill="${A}"/><circle cx="23" cy="24" r="3" fill="${A}"/><path d="M2 6l4 2M30 6l-4 2" stroke="${A}" stroke-width="1.5"/>`,
+  // Cercle de 12 étoiles
+  euStars: Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    return `<circle cx="${(16 + Math.sin(a) * 11).toFixed(1)}" cy="${(16 - Math.cos(a) * 11).toFixed(1)}" r="2.2" fill="${A}"/>`;
+  }).join('') + `<circle cx="16" cy="16" r="6" fill="currentColor"/>`,
+  // Cloche à fromage
+  cheese: `<path d="M5 22a11 11 0 0 1 22 0z" fill="currentColor" opacity=".8"/><circle cx="16" cy="9" r="2" fill="currentColor"/><path d="M10 22l6-6 6 6z" fill="${A}"/><rect x="3" y="22" width="26" height="3" rx="1" fill="currentColor"/>`,
+  // Gros livre en arc
+  book: `<path d="M3 26C8 8 20 4 29 8" stroke="${A}" stroke-width="2" stroke-dasharray="3 2" fill="none"/><rect x="18" y="16" width="12" height="13" rx="1" fill="currentColor"/><rect x="20" y="18" width="2" height="9" fill="${A}"/>`,
+  // Pupitre + ondes
+  lectern: `<path d="M5 12h12l-2 5h-8z" fill="currentColor"/><rect x="9.5" y="17" width="3" height="11" fill="currentColor"/><rect x="5" y="27" width="12" height="2" fill="currentColor"/><path d="M21 8a10 10 0 0 1 0 14M25 5a14 14 0 0 1 0 20" stroke="${A}" stroke-width="2" fill="none"/>`,
+  // Mégaphone + barrière
+  megaphone: `<path d="M3 8h4l12-5v16L7 14H3z" fill="currentColor"/><rect x="2" y="22" width="28" height="4" fill="${A}"/><rect x="4" y="26" width="2" height="4" fill="currentColor"/><rect x="26" y="26" width="2" height="4" fill="currentColor"/>`,
+  // Ceinture noire nouée
+  blackBelt: `<rect x="2" y="12" width="28" height="6" rx="1" fill="#111"/><path d="M16 15l-5 13h4l2-6 2 6h4z" fill="#111"/><circle cx="16" cy="15" r="3.5" fill="#111" stroke="currentColor" stroke-width="1.5"/>`,
+  // Flèche + bouclier, moitiés rouge et bleue
+  arrowShield: `<path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#0066cc"/><path d="M16 3v26C10 27 5 22 5 15V7z" fill="#e53d40"/><path d="M11 19l5-9 5 9h-3v5h-4v-5z" fill="#fff"/>`,
+  // Losange des mains
+  raute: `<path d="M16 6l10 10-10 10L6 16z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 11l5 5-5 5-5-5z" fill="${A}"/>`,
+  // Petit avion + caisse
+  plane: `<path d="M3 10h18l6-4h2l-3 6 3 2h-2l-4-1H8l-3 3H3l2-4z" fill="currentColor"/><rect x="11" y="20" width="9" height="9" fill="${A}"/><path d="M11 20l9 9M20 20l-9 9" stroke="#7a4b12" stroke-width="1.2"/><path d="M15.5 14v6" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 1.5"/>`,
+};
+
+/** SVG inline d'un pictogramme (repli : étoile générique). */
+export function signatureIconSvg(icon: string | undefined, size = 32): string {
+  const body = (icon && ICONS[icon]) || `<path d="M16 3l4 9 9 1-7 6 2 10-8-5-8 5 2-10-7-6 9-1z" fill="currentColor"/>`;
+  return `<svg class="sig-icon" viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
+}
+
+export const SIGNATURE_ICON_IDS: readonly string[] = Object.keys(ICONS);
