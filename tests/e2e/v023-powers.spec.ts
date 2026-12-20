@@ -43,8 +43,8 @@ test.describe('v0.2.3 — mode 1 tour', () => {
     await page.keyboard.press('Enter'); // pilote → circuit
     await expect(page.locator('.lap-btn')).toHaveCount(3);
     await expect(page.locator('.lap-btn.selected')).toContainText('3 tours');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown'); // ligne « Tours »
+    // Ordre des lignes : circuits → variante (miroir pour tous) → difficulté → tours.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown'); // ligne « Tours »
     await expect(page.locator('.laps-row')).toHaveClass(/row-active/);
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator('.lap-btn.selected')).toContainText('1 tour');
@@ -78,7 +78,8 @@ test.describe('v0.2.3 — difficulté', () => {
     await expect(page.locator('.diff-card.selected')).toContainText('Présidentielle');
     await expect(page.locator('.diff-card').nth(3)).toContainText('200cc');
     await expect(page.locator('.diff-card').nth(3)).toContainText('ne pardonnent rien');
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown'); // ligne « Variante » (miroir disponible partout)
+    await page.keyboard.press('ArrowDown'); // ligne « Difficulté »
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.diff-card.selected')).toContainText('Élysée');
     expect(await page.evaluate(() => localStorage.getItem('elysee-kart.difficulty'))).toBe('elysee');
@@ -176,7 +177,7 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.overlay.powers')).toBeVisible();
     await expect(page.locator('.power-entry')).toHaveCount(28);
-    await expect(page.locator('.power-entry.item')).toHaveCount(6);
+    await expect(page.locator('.power-entry.item')).toHaveCount(12);
     await expect(page.locator('.power-entry', { hasText: 'Douane !' })).toContainText('0,8 s');
     await expect(page.locator('.power-entry', { hasText: 'Hologramme' })).toContainText('La République, c’est moi');
     await page.screenshot({ path: 'test-results/v023-powers-screen.png' });

@@ -222,7 +222,7 @@ test.describe('v0.2 QA — signatures, bulles, objets', () => {
       await page.evaluate((c) => window.__game!.startRace({ characterId: c, skipCountdown: true }), id);
       await page.evaluate(() => window.__game!.setSignatureCharge(0, 1));
       await expect(page.locator('.hud-sig-hint')).toBeVisible();
-      await expect(page.locator('.hud-sig-hint')).toContainText(/^C : .+/);
+      await expect(page.locator('.hud-sig-hint')).toContainText(/^[CE] : .+/);
       await pulse(page, 'useSignature');
       const texts = await page.evaluate(async () => {
         const g = window.__game! as unknown as { game: { bubbles: { text: string }[] } };
@@ -384,9 +384,9 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
     expect(st.op).toBeLessThan(0.9);
     expect(st.tail).toBeGreaterThan(0.3);
     await page.keyboard.press('KeyM');
-    await expect(page.locator('.audio-settings')).not.toHaveClass(/hidden/);
+    await expect(page.locator('.audio-settings:not(.graphics-settings)')).not.toHaveClass(/hidden/);
     await page.keyboard.press('KeyM');
-    await expect(page.locator('.audio-settings')).toHaveClass(/hidden/);
+    await expect(page.locator('.audio-settings:not(.graphics-settings)')).toHaveClass(/hidden/);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -399,7 +399,7 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
     await expect(page.locator('.char-card.locked')).toContainText('Bardella');
     await expect(page.locator('.char-card', { hasText: 'Bertrand' })).toHaveCount(0);
     await page.keyboard.press('Enter');
-    await expect(page.locator('.track-card')).toHaveCount(7);
+    await expect(page.locator('.track-card')).toHaveCount(12);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.started && window.__game!.racers.length === 8, null, { timeout: 8000 });

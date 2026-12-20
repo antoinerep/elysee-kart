@@ -367,7 +367,7 @@ function addDecor(track: BuiltTrack, shortcut: THREE.Vector3[]): void {
         const x = shortcut[i].x + n.x * sd * (TEST_TRACK_SHORTCUT.halfWidth + 0.7);
         const z = shortcut[i].z + n.z * sd * (TEST_TRACK_SHORTCUT.halfWidth + 0.7);
         if (Math.abs(spline.lateralOf(x, z)) < W + 1.2) continue;
-        frame.makeBasis(n, upV, d).setPosition(x, spline.terrainHeight(x, z), z);
+        frame.makeBasis(n, upV, d.clone().negate()).setPosition(x, spline.terrainHeight(x, z), z);
         put(frame, box, 0, 0.45, 0, 1.0, 0.9, 2.2, i % 2 === 0 ? 0xe2c35a : 0xd3b04a);
         put(frame, box, 0, 0.45, 0.6, 1.02, 0.92, 0.08, 0xa8862e);
       }

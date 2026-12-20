@@ -22,7 +22,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      # Pré-version : bundle seul (le typecheck et les tests reviendront après la QA v0.3).
+      - run: npx tsc --noEmit
+      - run: npx vitest run
       - run: npx vite build
         env:
           # Mesure d’audience GA4 / GTM (docs/ANALYTICS.md) : Settings → Secrets and variables → Actions → Variables.

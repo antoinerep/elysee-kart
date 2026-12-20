@@ -13,6 +13,7 @@ import { CHATEAU_NOTCH, MARMITE_RADIUS, ROAD_HALF_WIDTH, TERRAIN_PROFILE, WALL_H
 import { STREAM_DEPTH, STREAM_HALF, STREAM_OUT } from './stream';
 import { PAL, PRIM, UvBatch, isKeptOut, put, trackFrame, type DecorCtx } from './shared';
 
+const MIRROR_Z = new THREE.Matrix4().makeScale(1, 1, -1);
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
@@ -203,7 +204,8 @@ export function addGorge(ctx: DecorCtx): void {
   // --- Ponts de pierre en dos-d'âne : le ruisseau passe dessous (têtes d'arche des deux côtés,
   //     parapets, descente du dos-d'âne).
   for (const bS of lay.bridgeS) {
-    trackFrame(ctx, bS, frame);
+    // (right, up, tangente) est indirect : on inverse z (repère direct) et on nie zc en conséquence.
+    trackFrame(ctx, bS, frame).multiply(MIRROR_Z);
     const ramp = track.resolvedRamps.find((r) => Math.abs(r.s0 + r.length / 2 - bS) < 1);
     const hump = ramp ? ramp.height : 0.5;
     for (const sd of [-1, 1]) {
@@ -218,6 +220,7 @@ export function addGorge(ctx: DecorCtx): void {
           zc = ds;
         }
       }
+      zc = -zc;
       // tête de pont : mur plein de -2.2 à +1.4, ouverture d'arche sombre au-dessus de l'eau
       put(props, frame, PRIM.box, x, -0.4, 0, 0.9, 3.6, 12, PAL.stone);
       put(props, frame, PRIM.halfCyl, x + sd * 0.46, -1.0, zc, 2.0, 0.07, 2.4, PAL.stoneDark, 0, 0, Math.PI / 2);

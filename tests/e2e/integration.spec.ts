@@ -60,13 +60,13 @@ test.describe('Intégration v0.2 — pilotes 3D + audio', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('canvas.char-preview')).toBeVisible();
     await page.keyboard.press('KeyM');
-    await expect(page.locator('.audio-settings')).toBeVisible();
+    await expect(page.locator('.audio-settings:not(.graphics-settings)')).toBeVisible();
     await page.keyboard.press('Enter'); // ligne « Muet »
     await expect.poll(() => page.evaluate(() => window.__game!.audio.isMuted)).toBe(true);
     const saved = await page.evaluate(() => localStorage.getItem('elysee-kart.audio'));
     expect(saved).toContain('"muted":true');
     await page.keyboard.press('Escape');
-    await expect(page.locator('.audio-settings')).toBeHidden();
+    await expect(page.locator('.audio-settings:not(.graphics-settings)')).toBeHidden();
     // l'écran pilote est toujours là (Échap a fermé le panneau, pas le menu)
     await expect(page.locator('.char-card')).toHaveCount(16);
     expect(errors).toEqual([]);

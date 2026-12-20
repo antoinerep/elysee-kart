@@ -141,21 +141,22 @@ function addJumpMarkers(ctx: DecorCtx): void {
   const r = new THREE.Vector3();
   const frame = (s: number): THREE.Matrix4 => {
     ctx.spline.frameAt(s, p, t, r);
-    return new THREE.Matrix4().makeBasis(r, new THREE.Vector3(0, 1, 0), t.clone()).setPosition(p);
+    // z = −tangente : (right, up, tangente) serait indirect (faces inversées) ; les z locaux sont donc niés ci-dessous.
+    return new THREE.Matrix4().makeBasis(r, new THREE.Vector3(0, 1, 0), t.clone().negate()).setPosition(p);
   };
   const W = WALL_HALF_WIDTH;
   // Portique au pied du tremplin
   const g = frame(s0 - 2);
   for (const sx of [-1, 1]) put(ctx.props, g, PRIM.box, sx * (W + 1), 3.6, 0, 0.5, 7.2, 0.5, PAL.basalt);
   put(ctx.props, g, PRIM.box, 0, 7.4, 0, 2 * W + 3, 0.9, 0.4, PAL.basalt);
-  for (let k = -5; k <= 5; k++) put(ctx.props, g, PRIM.box, k * 2.2, 7.4, -0.22, 1.1, 0.7, 0.05, k % 2 === 0 ? 0xffd21f : 0x1b1b1b);
+  for (let k = -5; k <= 5; k++) put(ctx.props, g, PRIM.box, k * 2.2, 7.4, 0.22, 1.1, 0.7, 0.05, k % 2 === 0 ? 0xffd21f : 0x1b1b1b);
   // Fanions de réception (bleu / blanc / rouge), tous les 8 m de +30 à +70 m
   const cols = [0x1d4fbf, 0xf8f8f8, 0xe63946];
   for (let k = 0; k < 6; k++) {
     const f = frame(s0 + big.length + 30 + k * 8);
     for (const sx of [-1, 1]) {
       put(ctx.props, f, PRIM.cyl8, sx * (W + 1.2), 2, 0, 0.08, 4, 0.08, 0xdddddd);
-      put(ctx.props, f, PRIM.box, sx * (W + 1.2), 3.5, 0.6, 0.04, 0.9, 1.2, cols[k % 3]);
+      put(ctx.props, f, PRIM.box, sx * (W + 1.2), 3.5, -0.6, 0.04, 0.9, 1.2, cols[k % 3]);
     }
   }
 }

@@ -89,7 +89,8 @@ function trackFrame(track: BuiltTrack, s: number, lat: number, mode: 'along' | '
   const o = new THREE.Vector3(_p.x + _r.x * lat, _p.y + yOff, _p.z + _r.z * lat);
   const m = new THREE.Matrix4();
   if (mode === 'along') {
-    m.makeBasis(_r.clone(), UP, _t.clone());
+    // x = gauche (−right) : (right, up, tangente) est INDIRECT (faces inversées) ; les props posés sont symétriques en x.
+    m.makeBasis(_r.clone().negate(), UP, _t.clone());
   } else {
     // +z local vers la piste
     const z = _r.clone().multiplyScalar(lat >= 0 ? -1 : 1);

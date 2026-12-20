@@ -51,6 +51,8 @@ test.describe('Pièces', () => {
     const after = await page.evaluate(() => {
       const g = window.__game!;
       g.setVirtualInput({ throttle: 0 });
+      // Kart immobilisé : sinon il ramasse encore les pièces fixes du groupe pendant les 300 ms d'attente (test non déterministe).
+      (g.kart as unknown as { velocity: { set(x: number, y: number, z: number): void } }).velocity.set(0, 0, 0);
       const n0 = g.coins.counts[0];
       g.kart.applySpinout(1, 0.5);
       return new Promise<[number, number]>((res) => setTimeout(() => res([n0, g.coins.counts[0]]), 300));
