@@ -12,6 +12,7 @@ import {
   WALL_HALF_WIDTH,
 } from '../../src/track/cities/monistrol';
 import type { BuiltTrack } from '../../src/track/TrackBuilder';
+import { TRACK_BANK_SPEED_BONUS } from '../../src/physics/tuning';
 
 const track = createTrack() as BuiltTrack;
 const L = track.length;
@@ -81,7 +82,8 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     for (let s = 0; s < L; s += 3) {
       const { p, right } = frame(s);
       for (const lat of [-WALL_HALF_WIDTH, -4, 0, 4, WALL_HALF_WIDTH]) {
-        expect(H(p.x + right.x * lat, p.z + right.z * lat)).toBeLessThan(p.y + 0.01);
+        // chaussée relevée (virages relevés) : comparée à la surface réelle au latéral
+        expect(H(p.x + right.x * lat, p.z + right.z * lat)).toBeLessThan(track.spline.surfaceY(s, lat) + 0.01);
       }
     }
   });
@@ -147,7 +149,9 @@ describe('Monistrol — Sentiers du Bilhard', () => {
         expect(['cobbles', 'ramp', 'boost', 'water']).toContain(h.surface);
         if (h.surface === 'cobbles') {
           expect(h.grip).toBeGreaterThanOrEqual(0.9);
-          expect(h.speedMult).toBe(1);
+          // vmax des pavés = 1 (× bonus des virages relevés, ≥ 1)
+          expect(h.speedMult).toBeGreaterThanOrEqual(1);
+          expect(h.speedMult).toBeLessThanOrEqual(1 + TRACK_BANK_SPEED_BONUS + 1e-9);
         }
         if (h.surface === 'water') {
           water++;

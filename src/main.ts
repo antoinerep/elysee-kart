@@ -2,6 +2,7 @@
  * Bootstrap d'Élysée Kart. Expose `window.__game` (état de debug + hooks de test Playwright).
  * Les modules d'IA et d'objets sont branchés via `import.meta.glob` (repli sur des stubs internes s'ils manquent).
  */
+import { getA11yPrefs, updateA11yPrefs, type A11yPrefs } from './ui/a11yPrefs';
 import { Game, type GameStats, type LocalPlayerInfo, type StartRaceOptions, type TrackProvider } from './core/Game';
 import type { ItemKind, KartInput, RacerState, TrackData } from './core/types';
 import type { Kart } from './physics/Kart';
@@ -16,6 +17,7 @@ import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
 import { LobbyUI } from './net/LobbyUI';
 import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost/share';
 import { setupAnalytics, type AnalyticsDebug, type AnalyticsUi } from './analytics/setup';
+import type { TutorialDebug } from './tutorial/Tutorial';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -102,6 +104,20 @@ export interface GameDebugApi {
   readonly analytics: AnalyticsDebug;
   /** Bandeau de consentement (tests : `analyticsUi.banner.open()`). */
   analyticsUi: AnalyticsUi;
+  /** Accessibilité : préférences, panneau ouvert, aides (drifts auto, dernière correction), marquage « assisté », classes <html>. */
+  readonly a11y: A11yDebug;
+  /** Tutoriel interactif : étape, phase, avancement, résultats ; `start()` / `skip()` (tests). */
+  readonly tutorial: TutorialDebug & { start(): void; skip(): void };
+}
+
+export interface A11yDebug {
+  prefs: A11yPrefs;
+  open: boolean;
+  autoDrifts: number[];
+  steerCorrection: number[];
+  assisted: boolean[];
+  htmlClasses: string[];
+  set(p: Partial<Omit<A11yPrefs, 'players'>> & { players?: Partial<A11yPrefs['players'][number]>[] }): void;
 }
 
 export interface GhostDebug {
@@ -186,6 +202,27 @@ async function ghostFromUrl(): Promise<void> {
 void ghostFromUrl();
 
 window.__game = {
+  get tutorial() {
+    return { ...game.tutorial.debug(), start: () => game.tutorial.start(), skip: () => game.tutorial.skip() };
+  },
+  get a11y(): A11yDebug {
+    return {
+      prefs: JSON.parse(JSON.stringify(getA11yPrefs())) as A11yPrefs,
+      open: game.a11ySettings.open,
+      autoDrifts: game.assists.states.map((s) => s.autoDrifts),
+      steerCorrection: game.assists.states.map((s) => s.lastSteerCorrection),
+      assisted: game.race.assisted.slice(),
+      htmlClasses: [...document.documentElement.classList].filter((c) => c.startsWith('a11y-')),
+      set: (p) =>
+        updateA11yPrefs((cur) => {
+          const { players, ...rest } = p;
+          Object.assign(cur, rest);
+          players?.forEach((pl, i) => {
+            if (cur.players[i]) Object.assign(cur.players[i], pl);
+          });
+        }),
+    };
+  },
   get net() {
     return lobby.debug();
   },

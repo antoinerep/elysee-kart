@@ -9,6 +9,9 @@ import './consent.css';
 export const CONSENT_TEXT =
   'Élysée Kart mesure son audience (nombre de visiteurs, provenance, parties jouées) avec Google Analytics, à des fins statistiques uniquement. Aucune publicité.';
 
+/** Marge entre le bandeau (bas d'écran) et le contenu des menus (px, cf. consent.css `bottom`). */
+const CONSENT_GAP_PX = 16;
+
 export class ConsentBanner {
   readonly el: HTMLDivElement;
   private wanted: boolean;
@@ -41,7 +44,15 @@ export class ConsentBanner {
     parent.appendChild(el);
     this.el = el;
     this.wanted = analytics.needsChoice;
+    // Place réservée en bas des menus (variable CSS `--ek-consent-h`) : le bandeau ne masque aucun bouton.
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.publishHeight()).observe(el);
     this.refresh();
+  }
+
+  /** `--ek-consent-h` (sur <html>) = hauteur occupée par le bandeau visible, 0 sinon. */
+  private publishHeight(): void {
+    const h = this.visible ? Math.ceil(this.el.getBoundingClientRect().height) + CONSENT_GAP_PX : 0;
+    document.documentElement.style.setProperty('--ek-consent-h', `${h}px`);
   }
 
   get visible(): boolean {
@@ -66,6 +77,7 @@ export class ConsentBanner {
     const c = this.analytics.consent;
     this.status.textContent = c === 'granted' ? 'Choix actuel : accepté.' : c === 'denied' ? 'Choix actuel : refusé.' : '';
     this.el.classList.toggle('hidden', !(this.wanted && !this.suppressed && this.analytics.enabled));
+    this.publishHeight();
   }
 
   /** Ajoute le lien « Paramètres des cookies » dans `container` (pied du menu titre). */

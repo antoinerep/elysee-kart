@@ -28,6 +28,13 @@ jobs:
           # Mesure d’audience GA4 / GTM (docs/ANALYTICS.md) : Settings → Secrets and variables → Actions → Variables.
           # Variable absente ⇒ ID par défaut GTM-NMS9ZRCV (src/analytics/config.ts).
           VITE_GA_ID: ${{ vars.VITE_GA_ID }}
+          # Relais TURN de secours du mode en ligne (docs/ONLINE.md § TURN) — absents ⇒ pas de TURN.
+          # Identifiants publics par nature (lisibles dans le bundle) : utiliser une offre gratuite limitée/restreinte au domaine.
+          VITE_TURN_URLS: ${{ vars.VITE_TURN_URLS }}
+          VITE_TURN_USERNAME: ${{ vars.VITE_TURN_USERNAME }}
+          VITE_TURN_CREDENTIAL: ${{ vars.VITE_TURN_CREDENTIAL }}
+          VITE_TURN_API_URL: ${{ vars.VITE_TURN_API_URL }}
+          VITE_TURN_MODE: ${{ vars.VITE_TURN_MODE }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

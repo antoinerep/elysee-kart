@@ -1,0 +1,291 @@
+/**
+ * Marseille — « Corniche de la Bonne Mère » (docs/research-cities-3.md §B1), ≈ 1 770 m, relief marqué.
+ *
+ * Sens de la course depuis t = 0 (cap sud) :
+ *  - Départ sur le **Quai des Belges**, grille sous l'**ombrière** miroir ; la Canebière s'ouvre à gauche
+ *    (flèches des Réformés au bout), poissonniers côté eau, terrasses côté ville.
+ *  - Quai de **Rive-Neuve** (cap ouest) : Vieux-Port et forêt de mâts à droite, ferry-boat, pétanque,
+ *    bouillabaisse géante ; pad, boîtes 1.
+ *  - **Montée de la Bonne Mère** : rampe, 2 épingles (R 18), point haut ≈ 23 m sous le rocher de
+ *    **Notre-Dame-de-la-Garde** (bandes blanc/vert, clocher carré, Vierge dorée émissive).
+ *  - Descente vers la mer (pad), grande courbe ouverte → **Corniche** (cap nord, mer à gauche, long banc
+ *    blanc, château d'If au large) : **grand tremplin** au-dessus du **Vallon des Auffes** (viaduc à
+ *    arches, pointus, cabanons), boîtes 2, **petit tremplin** sur le pont de la passe (la sardine géante
+ *    bouche le port), passage sous la passerelle **MuCEM ↔ fort Saint-Jean**.
+ *  - **Le Panier** (cap est) : boucle en U qui grimpe autour d'un pâté de maisons pastel (linge au-dessus
+ *    de la route) ; **raccourci** : l'escalier qui coupe tout droit (couloir pavé de 7 m, −≈1 s).
+ *  - Descente vers le port (pad, navettes), virage à droite sur le Quai des Belges → arrivée.
+ *
+ * Variantes : `createTrack(opts)` ; le miroir est appliqué par le registre (`variants/mirror.ts`).
+ */
+import * as THREE from 'three';
+import type { TrackCreateOptions } from '../../core/types';
+import type { TrackMeta } from '../registry';
+import { TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
+import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { MRS, filterTriangles, inBox } from '../props/marseille/kit';
+import {
+  AUFFES,
+  BUILDER_GROUND_Y,
+  CHANNEL,
+  EMBANKMENT_WIDTH,
+  MARSEILLE_POINTS,
+  PANIER,
+  ROAD_HALF_WIDTH,
+  WALL_HALF_WIDTH,
+} from '../props/marseille/layout';
+import { buildMarseilleTerrain, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
+import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
+
+export const meta: TrackMeta = { id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7' };
+
+export const MARSEILLE_ROAD_HALF_WIDTH = ROAD_HALF_WIDTH;
+export const MARSEILLE_WALL_HALF_WIDTH = WALL_HALF_WIDTH;
+const SAMPLES = 2000;
+
+/** Tremplins : grand (Vallon des Auffes) et petit (pont de la passe). */
+export const MARSEILLE_LAUNCH_UP_BIG = 15;
+export const MARSEILLE_LAUNCH_UP_SMALL = 9;
+const BIG_RAMP_FOOT: readonly [number, number] = [-360, 138];
+const SMALL_RAMP_FOOT: readonly [number, number] = [-360, -6];
+
+/** Raccourci des escaliers du Panier : couloir pavé de 7 m le long de la corde z = PANIER.cordZ. */
+export const MARSEILLE_SHORTCUT = { halfWidth: 3.5, grip: 0.86, speedMult: 0.86 } as const;
+
+const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
+  { at: [-84, 38], lateral: 3 }, // Rive-Neuve
+  { at: [-214, 256], lateral: 0 }, // descente de la Bonne Mère
+  { at: [-360, 178], lateral: 0 }, // élan du grand tremplin
+  { at: [-76, -140], lateral: -3 }, // sortie du Panier
+];
+const ITEM_ANCHORS: Array<{ at: readonly [number, number]; count: number }> = [
+  { at: [-128, 38], count: 5 },
+  { at: [-360, 62], count: 4 },
+  { at: [-306, -140], count: 4 },
+];
+/** Portes de checkpoint (ancres monde → t). Aucune dans la boucle du Panier (raccourci légal). */
+const CHECKPOINT_ANCHORS: Array<readonly [number, number]> = [
+  [-60, 38],
+  [-150, 38],
+  [-202, 120],
+  [-184, 190],
+  [-148, 114],
+  [-130, 205],
+  [-215, 256],
+  [-350, 225],
+  [-360, 120],
+  [-360, 10],
+  [-350, -130],
+  [-262, -140],
+  [-100, -140],
+  [0, -95],
+];
+
+export interface MarseilleFeatures {
+  /** Abscisses (m) des ponts : viaduc des Auffes, pont de la passe. */
+  auffes: [number, number];
+  passe: [number, number];
+  /** t du grand et du petit tremplin. */
+  rampT: number;
+  smallRampT: number;
+  corridor: ShortcutCorridor;
+  shortcutPath: THREE.Vector3[];
+  stairs: StairBand;
+  terrain: MarseilleTerrain;
+  decor: MarseilleDecor;
+  /** Altitudes min / max de la ligne centrale (m). */
+  minY: number;
+  maxY: number;
+}
+
+export interface MarseilleTrack extends BuiltTrack {
+  features: MarseilleFeatures;
+}
+
+const _v = new THREE.Vector3();
+
+/** Aucune variante spéciale : le registre applique le miroir générique. */
+export function createTrack(opts: TrackCreateOptions = {}): MarseilleTrack {
+  void opts;
+  return createMarseilleTrack();
+}
+
+export function createMarseilleTrack(): MarseilleTrack {
+  const R = ROAD_HALF_WIDTH;
+  const W = WALL_HALF_WIDTH;
+  const pre = new TrackSpline(MARSEILLE_POINTS, R, W, SAMPLES, EMBANKMENT_WIDTH, BUILDER_GROUND_Y);
+  const Lp = pre.length;
+  const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
+  /** Plage d'abscisses où la ligne centrale survole une zone d'eau (+ marge). */
+  const spanOver = (box: { x0: number; x1: number; z0: number; z1: number }, margin: number): [number, number] => {
+    let a = Infinity;
+    let b = -Infinity;
+    for (let i = 0; i < pre.n; i++) {
+      if (inBox(box, pre.px[i], pre.pz[i])) {
+        const s = i * pre.ds;
+        a = Math.min(a, s);
+        b = Math.max(b, s);
+      }
+    }
+    return [a - margin, b + margin];
+  };
+  const auffes = spanOver({ ...AUFFES, x0: -380, x1: -340 }, 6);
+  const passe = spanOver({ ...CHANNEL, x0: -380, x1: -340 }, 6);
+  const rampT = tAt(BIG_RAMP_FOOT[0], BIG_RAMP_FOOT[1]);
+  const smallRampT = tAt(SMALL_RAMP_FOOT[0], SMALL_RAMP_FOOT[1]);
+
+  const track = buildTrack({
+    name: 'Marseille — Corniche de la Bonne Mère',
+    controlPoints: MARSEILLE_POINTS,
+    bank: { flat: [[auffes[0] / Lp, auffes[1] / Lp], [passe[0] / Lp, passe[1] / Lp]] },
+    roadHalfWidth: R,
+    wallHalfWidth: W,
+    samples: SAMPLES,
+    embankmentWidth: EMBANKMENT_WIDTH,
+    groundY: BUILDER_GROUND_Y,
+    groundSize: 2600,
+    ramps: [
+      { t: rampT, lateral: 0, halfWidth: 4.5, length: 6, height: 1.8, launchUp: MARSEILLE_LAUNCH_UP_BIG },
+      { t: smallRampT, lateral: 0, halfWidth: 4, length: 5, height: 1.1, launchUp: MARSEILLE_LAUNCH_UP_SMALL },
+    ],
+    boostPads: PAD_ANCHORS.map((p) => ({ t: tAt(p.at[0], p.at[1]), lateral: p.lateral, length: 8, halfWidth: 2 })),
+    itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
+    checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
+    spawnBehind: 5,
+    // Ciel bleu profond, soleil haut et dur, rebond chaud du calcaire : Marseille d'un coup d'œil
+    environment: {
+      skyColor: 0x4fa6ea,
+      fogColor: 0xcfe7f7,
+      fogNear: 260,
+      fogFar: 1250,
+      light: { sunColor: 0xfff0d2, sunIntensity: 3.0, hemiSky: 0xcfe9ff, hemiGround: 0xd9b77a, hemiIntensity: 1.25 },
+    },
+    palette: {
+      asphalt: MRS.asphalt,
+      roadLine: 0xf7f4ec,
+      curbA: 0x2f9ad8, // bleu ciel et blanc
+      curbB: 0xf7f4ec,
+      offroad: MRS.pavement,
+      grass: MRS.limestoneShade,
+      wallColors: [0xf2ede0, 0xe8c99a],
+      wallTop: 0xf7f4ec,
+      padGlow: 0xffc83a,
+      padBase: 0x1d4f7c,
+    },
+  }) as MarseilleTrack;
+
+  const spline = track.spline;
+  const L = track.length;
+  if (Math.abs(L - Lp) > 1e-6) throw new Error('marseille : spline de pré-calcul incohérente');
+  const inBridge = (s: number): boolean => (s >= auffes[0] && s <= auffes[1]) || (s >= passe[0] && s <= passe[1]);
+
+  // ------------------------------------------------------------------ Ponts : talus du builder retiré
+  const probe = new THREE.Vector3();
+  const terrainMesh = track.root.getObjectByName('terrain') as THREE.Mesh;
+  filterTriangles(terrainMesh.geometry, (cx, _cy, cz, area) => {
+    if (area > 400) return true;
+    const pr = spline.project(probe.set(cx, 0, cz));
+    if (Math.abs(pr.lateral) <= W + 0.4) return true;
+    return !inBridge(pr.t * L);
+  });
+
+  // ------------------------------------------------------------------ Escaliers du Panier (corde z = cordZ)
+  const cordZ = PANIER.cordZ;
+  let xIn: number = PANIER.cordX0;
+  let xOut: number = PANIER.cordX1;
+  const xMid = (PANIER.cordX0 + PANIER.cordX1) / 2;
+  for (let x = PANIER.cordX0 - 20; x < xMid; x += 0.5) {
+    if (Math.abs(spline.lateralOf(x, cordZ)) > R + 1) {
+      xIn = x;
+      break;
+    }
+  }
+  for (let x = PANIER.cordX1 + 20; x > xMid; x -= 0.5) {
+    if (Math.abs(spline.lateralOf(x, cordZ)) > R + 1) {
+      xOut = x;
+      break;
+    }
+  }
+  const roadY = (x: number, z: number): number => {
+    const pr = spline.project(probe.set(x, 0, z));
+    return spline.surfaceY(pr.t * L, Math.max(-W, Math.min(W, pr.lateral)));
+  };
+  const yIn = roadY(xIn, cordZ);
+  const yOut = roadY(xOut, cordZ);
+  const shortcutPath: THREE.Vector3[] = [];
+  {
+    const n = Math.max(2, Math.round((xOut - xIn) / 12));
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      shortcutPath.push(new THREE.Vector3(xIn + (xOut - xIn) * f, yIn + (yOut - yIn) * f, cordZ));
+    }
+  }
+  const stairs: StairBand = { x0: xIn, x1: xOut, z: cordZ, y0: yIn, y1: yOut, half: MARSEILLE_SHORTCUT.halfWidth };
+
+  // ------------------------------------------------------------------ Sol, eau
+  const terrain = buildMarseilleTerrain(spline, [auffes, passe], stairs);
+  const ground = new THREE.Mesh(terrain.ground, track.materials.terrain);
+  ground.name = 'marseille:ground';
+  ground.receiveShadow = true;
+  const waterMat = createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x0b3a5a), emissiveIntensity: 0.5 });
+  const water = new THREE.Mesh(terrain.water, waterMat);
+  water.name = 'marseille:water';
+  water.receiveShadow = true;
+
+  // ------------------------------------------------------------------ Décor
+  const decor = buildMarseilleDecor({ track, terrain, auffes, passe, stairs });
+  track.decor.add(ground, water, ...decor.meshes);
+
+  // ------------------------------------------------------------------ Couloir physique du raccourci
+  const entryT = spline.project(_v.copy(shortcutPath[0])).t;
+  const exitT = spline.project(_v.copy(shortcutPath[shortcutPath.length - 1])).t;
+  const corridor = installShortcutCorridor(track, {
+    path: shortcutPath,
+    halfWidth: MARSEILLE_SHORTCUT.halfWidth,
+    entryT,
+    exitT,
+    surface: 'cobbles',
+    grip: MARSEILLE_SHORTCUT.grip,
+    speedMult: MARSEILLE_SHORTCUT.speedMult,
+  });
+
+  // ------------------------------------------------------------------ Animation : ferry-boat du Vieux-Port
+  const fp = decor.ferryPath;
+  const FERRY_PERIOD = 26;
+  track.addUpdater((_dt, time) => {
+    const c = ((time % FERRY_PERIOD) + FERRY_PERIOD) % FERRY_PERIOD;
+    const ease = (u: number): number => u * u * (3 - 2 * u);
+    let f: number;
+    if (c < 3) f = 0;
+    else if (c < 13) f = ease((c - 3) / 10);
+    else if (c < 16) f = 1;
+    else f = 1 - ease((c - 16) / 10);
+    decor.ferry.position.z = fp.zMax + (fp.zMin - fp.zMax) * f;
+    decor.ferry.position.y = -1.2 + 0.4 + 0.08 * Math.sin(time * 1.7);
+    decor.ferry.rotation.z = 0.02 * Math.sin(time * 1.3);
+  });
+
+  // ------------------------------------------------------------------ Indices du raccourci (module commun)
+  const hints = buildShortcutHints(track, {
+    entryT,
+    exitT,
+    side: spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z) >= 0 ? 'right' : 'left',
+    entryLateral: Math.abs(spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z)),
+    pathPoints: shortcutPath,
+    theme: 'marseille',
+    name: 'Escaliers du Panier',
+    hintText: 'Par les escaliers',
+    corridor,
+    dirtPath: false,
+  });
+  installShortcutHints(track, [hints]);
+
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < spline.n; i++) {
+    minY = Math.min(minY, spline.py[i]);
+    maxY = Math.max(maxY, spline.py[i]);
+  }
+  track.features = { auffes, passe, rampT, smallRampT, corridor, shortcutPath, stairs, terrain, decor, minY, maxY };
+  return track;
+}

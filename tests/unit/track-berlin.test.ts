@@ -21,6 +21,9 @@ import { CHECKPOINT_MAX_STEP_T } from '../../src/physics/tuning';
 import { centerPath, drivePath, extendPath, replayGates } from './helpers/shortcutDrive';
 
 const track: BerlinTrack = createTrack();
+
+/** Modulateurs de base au point (bonus des virages relevés, TrackSpline) : les surfaces spéciales les multiplient. */
+const bankGrip = (x: number, z: number): number => track.spline.sampleGround(x, z)?.grip ?? 1;
 const L = track.length;
 const W = BERLIN_WALL_HALF_WIDTH;
 const R = BERLIN_ROAD_HALF_WIDTH;
@@ -129,15 +132,18 @@ describe('circuit de Berlin — Spree Express', () => {
     const g = frame(track.features.cobbles[1][1] - 20).p;
     const hit = track.sampleGround(g.x, g.z);
     expect(hit?.surface).toBe('cobbles');
-    expect(hit?.grip).toBeCloseTo(BERLIN_COBBLES_GRIP, 6);
+    const hitGrip = hit?.grip ?? 1;
+    expect(hitGrip).toBeCloseTo(BERLIN_COBBLES_GRIP * bankGrip(g.x, g.z), 6);
     const pd = track.features.puddles[0];
     const wet = track.sampleGround(pd.x, pd.z);
     expect(wet?.surface).toBe('cobbles');
-    expect(wet?.grip).toBeCloseTo(BERLIN_PUDDLE_GRIP, 6);
+    const wetGrip = wet?.grip ?? 1;
+    expect(wetGrip).toBeCloseTo(BERLIN_PUDDLE_GRIP * bankGrip(pd.x, pd.z), 6);
     const q = frame(0.3 * L).p;
     const dry = track.sampleGround(q.x, q.z);
     expect(dry?.surface).toBe('road');
-    expect(dry?.grip ?? 1).toBe(1);
+    const dryGrip = dry?.grip ?? 1;
+    expect(dryGrip).toBe(bankGrip(q.x, q.z));
   });
 
   it('Porte de Brandebourg : piles solides fixes hors du passage central', () => {

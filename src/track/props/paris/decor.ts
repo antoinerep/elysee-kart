@@ -12,7 +12,6 @@ import {
   HAUSS_DEPTH,
   HAUSS_WIDTH,
   carGeometry,
-  haussmannGeometry,
   lampGeometry,
   montmartreHouseGeometry,
   treeGeometry,
@@ -33,10 +32,20 @@ import {
   bouquinisteGeometry,
   buildArcHigh,
   buildArcLow,
-  buildEiffelHigh,
-  buildEiffelLow,
 } from './monuments';
-import { addBikeStation, addBoulangerie, addCafeTerrace, addKiosk, addMorrisColumn, buildBateauMouche } from './street';
+import { facadeMaterial, facadeModuleGeometry } from './facade';
+import { buildEiffelGeometry, eiffelLatticeMaterial } from './eiffel';
+import {
+  addBikeStation,
+  addBoulangerie,
+  addCafeTerrace,
+  addKiosk,
+  addMetroEntrance,
+  addMorrisColumn,
+  addWallaceFountain,
+  buildBateauMouche,
+  davioudBenchGeometry,
+} from './street';
 
 /** Contexte de placement : abscisses curvilignes de la spline pour les repères du tracé. */
 export interface ParisPlacement {
@@ -225,7 +234,8 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   // -------------------------------------------------------------------------
   const treeSpots: Array<[number, number, number, number]> = []; // x, y, z, échelle
   const lampSpots: Array<[number, number, number]> = [];
-  const haussSpots: Array<[number, number, number, number, number]> = []; // x, y, z, yaw, teinte
+  const benchSpots: Array<[number, number, number, number]> = []; // x, y, z, cap
+  const haussSpots: Array<[number, number, number, number, number, number]> = []; // x, y, z, yaw, teinte, module (0/1 façade A/B, 2 angle)
   const houseSpots: Array<[number, number, number, number, number]> = [];
 
   const rowAlong = (
@@ -259,8 +269,13 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
         if (clear(x, z, 0.6)) lampSpots.push([x, y - 0.02, z]);
       });
   };
-  const addHauss = (s0: number, s1: number, side: 1 | -1, lat: number): void =>
-    rowAlong(s0, s1, side, lat, HAUSS_WIDTH + 0.6, (x, y, z, yaw) => {
+  /**
+   * Îlot haussmannien continu le long de la piste : modules jointifs (pas = largeur d'un module), façades
+   * A/B alternées au hasard, module d'angle à pans coupés à chaque extrémité de rangée (carrefours).
+   */
+  const addHauss = (s0: number, s1: number, side: 1 | -1, lat: number): void => {
+    const row: Array<[number, number, number, number] | null> = [];
+    rowAlong(s0, s1, side, lat, HAUSS_WIDTH - 0.15, (x, y, z, yaw) => {
       const hx = Math.cos(yaw) * (HAUSS_WIDTH / 2);
       const hz = -Math.sin(yaw) * (HAUSS_WIDTH / 2);
       const dx = Math.sin(yaw) * (HAUSS_DEPTH / 2);
@@ -271,9 +286,16 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
         [x + hx - dx, z + hz - dz],
         [x - hx - dx, z - hz - dz],
       ];
-      if (pts.every(([px, pz]) => clear(px, pz, 1)) && !excluded(x, z, HAUSS_WIDTH / 2))
-        haussSpots.push([x, y - 0.05, z, yaw, rand()]);
+      const ok = pts.every(([px, pz]) => clear(px, pz, 1)) && !excluded(x, z, HAUSS_WIDTH / 2);
+      row.push(ok ? [x, y - 0.05, z, yaw] : null);
     });
+    row.forEach((spot, i) => {
+      if (!spot) return;
+      const end = i === 0 || i === row.length - 1 || !row[i - 1] || !row[i + 1];
+      // une rangée sur deux modules environ : un « immeuble d'angle » en bout d'îlot
+      haussSpots.push([spot[0], spot[1], spot[2], spot[3], rand(), end ? 2 : rand() < 0.5 ? 0 : 1]);
+    });
+  };
   const addHouses = (s0: number, s1: number, side: 1 | -1, lat: number): void =>
     rowAlong(s0, s1, side, lat, 8.6, (x, y, z, yaw) => {
       if (clear(x, z, 4) && !excluded(x, z, 4)) houseSpots.push([x, y - 0.05, z, yaw, rand()]);
@@ -325,7 +347,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const x = etoile.x + Math.cos(a) * r;
       const z = etoile.z + Math.sin(a) * r;
       if (!clear(x, z, 10)) continue;
-      haussSpots.push([x, etoileY, z, Math.atan2(-Math.cos(a), -Math.sin(a)), rand()]);
+      haussSpots.push([x, etoileY, z, Math.atan2(-Math.cos(a), -Math.sin(a)), rand(), 2]);
     }
   }
 
@@ -360,17 +382,23 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     slab(sE, W + 0.5, W + 70, 8, 0.0, 0xd8c9a3, ground);
     track.spline.frameAt(sE, _p, _t, _r);
     exclusions.push({ x: _p.x + _r.x * 40, z: _p.z + _r.z * 40, r: 50 });
-    const hiG = buildEiffelHigh(kit).build();
-    const loG = buildEiffelLow(kit).build();
+    const eg = buildEiffelGeometry(kit);
     const mat = track.materials.structure;
+    const latticeMat = eiffelLatticeMaterial();
     const lod = new THREE.LOD();
     lod.name = 'tourEiffel';
+    const mk = (geo: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.name = name;
+      mesh.castShadow = true;
+      return mesh;
+    };
     const hi = new THREE.Group();
-    const hiMesh = new THREE.Mesh(hiG, mat);
-    hiMesh.castShadow = true;
-    hi.add(hiMesh, createOutline(hiG, 0.1));
+    hi.add(mk(eg.solid, mat, 'eiffelSolid'), createOutline(eg.outline, 0.1), mk(eg.lattice, latticeMat, 'eiffelLattice'));
+    const lo = new THREE.Group();
+    lo.add(mk(eg.solid, mat, 'eiffelSolid'), mk(eg.lattice, latticeMat, 'eiffelLattice'));
     lod.addLevel(hi, 0);
-    lod.addLevel(new THREE.Mesh(loG, mat), 320);
+    lod.addLevel(lo, 380);
     lod.position.set(_p.x, _p.y, _p.z);
     lod.rotation.y = Math.atan2(_t.x, _t.z);
     heroes.push(lod);
@@ -616,6 +644,24 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     }
     // Concorde : kiosque
     spot('concorde', 10, -1, 6, kiosk);
+    // Entrées de métro Art nouveau (génériques) et fontaines Wallace
+    const metro: StreetFn = (m) => addMetroEntrance(kit, props, m);
+    const wallace: StreetFn = (m) => addWallaceFountain(kit, props, m);
+    spot('champs', 140, 1, 11.5, metro, 4);
+    spot('champs', 200, -1, 11.5, metro, 4);
+    spot('elysee', 30, -1, 9, metro, 4);
+    spot('quais', 60, 1, 11, metro, 4);
+    spot('champs', 80, -1, 5.5, wallace, 1.5);
+    spot('eiffel', 160, 1, 6, wallace, 1.5);
+    spot('elysee', 58, -1, 5.5, wallace, 1.5);
+    // Bancs Davioud entre les arbres (Champs-Élysées, quais, Élysée), tournés vers la chaussée
+    const bench = (s0: number, s1: number, side: 1 | -1, lat: number, step: number): void =>
+      rowAlong(s0, s1, side, lat, step, (x, y, z, yaw) => {
+        if (clear(x, z, 0.8) && !excluded(x, z, 1)) benchSpots.push([x, y - 0.02, z, yaw]);
+      });
+    for (const side of [-1, 1] as const) bench(ctx.s('champs', 10.5), ctx.s('etoileIn', -10), side, W + 5.5, 33);
+    bench(ctx.s('eiffel', 115), ctx.s('quaiRamp', 40), 1, W + 2.6, 27);
+    bench(ctx.s('elysee', 0), ctx.s('elysee', 90), -1, W + 2.6, 30);
   }
 
   // Bateau-mouche : va-et-vient sur la Seine (1 draw call, animé)
@@ -693,12 +739,23 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     return m;
   };
   {
-    const m = inst(haussmannGeometry(kit), haussSpots.length, 'haussmann', false);
-    haussSpots.forEach(([x, y, z, yaw, r], i) => {
-      setInstance(m, i, x, y, z, yaw, 1, 0.92 + r * 0.16);
-      m.setColorAt(i, tint.setHSL(0.11, 0.25, 0.9 + r * 0.1));
-    });
-    finish(m);
+    // Îlots haussmanniens : 3 InstancedMesh (façade A, façade B, angle) sur un matériau à atlas commun.
+    const fMat = facadeMaterial();
+    for (const kind of [0, 1, 2] as const) {
+      const spots = haussSpots.filter((h) => h[5] === kind);
+      const m = new THREE.InstancedMesh(facadeModuleGeometry(kind === 1 ? 1 : 0, kind === 2), fMat, Math.max(1, spots.length));
+      m.name = kind === 2 ? 'haussmannCorner' : 'haussmann';
+      m.receiveShadow = true;
+      m.count = spots.length;
+      track.decor.add(m);
+      spots.forEach(([x, y, z, yaw, r], i) => {
+        // continuité de l'îlot dans les courbes : léger recouvrement latéral
+        setInstance(m, i, x, y, z, yaw, 1, 1);
+        if (kind !== 2) m.setMatrixAt(i, _m.multiply(new THREE.Matrix4().makeScale(1.03, 1, 1)));
+        m.setColorAt(i, tint.setHSL(0.1 + r * 0.03, 0.3, 0.9 + r * 0.1));
+      });
+      finish(m);
+    }
   }
   {
     const pastel = [0xf3e2c0, 0xe9c9b0, 0xf6f0e2, 0xd9e3cf, 0xf0d9a6, 0xe6d2d8];
@@ -712,6 +769,11 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   {
     const m = inst(treeGeometry(kit), treeSpots.length, 'trees', true);
     treeSpots.forEach(([x, y, z, sc], i) => setInstance(m, i, x, y, z, 0, sc));
+    finish(m);
+  }
+  {
+    const m = inst(davioudBenchGeometry(kit), benchSpots.length, 'davioudBenches', false);
+    benchSpots.forEach(([x, y, z, yaw], i) => setInstance(m, i, x, y, z, yaw));
     finish(m);
   }
   {

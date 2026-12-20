@@ -166,7 +166,13 @@ export function createTerrainHeight(spline: TrackSpline, stream: StreamInfo, sho
   return (x: number, z: number): number => {
     const pr = spline.project(tmp.set(x, 0, z));
     const d = Math.abs(pr.lateral);
-    const h = pr.point.y - UNDER_ROAD;
+    // Sous la chaussée : hauteur relevée (dévers) au latéral du point, marge élargie par le dévers (pli du bord
+    // intérieur entre deux nœuds de grille) ; au-delà des murs : niveau d'origine (le dévers s'arrête aux murs).
+    const sp = pr.t * spline.length;
+    const h =
+      d <= W
+        ? spline.surfaceY(sp, pr.lateral) - UNDER_ROAD - 1.5 * Math.abs(spline.bankTanAt(sp))
+        : spline.baseY(sp) - UNDER_ROAD;
     const prof = profileAt(pr.t);
     let y: number;
     const edge = W + prof.terrace;
@@ -342,6 +348,7 @@ export function addTerrain(ctx: DecorCtx): THREE.Mesh {
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, track.materials.terrain);
   mesh.name = 'relief';
+  mesh.userData.bankAware = true; // relief calé sur la chaussée relevée (createTerrainHeight)
   mesh.receiveShadow = true;
   track.decor.add(mesh);
   void L;

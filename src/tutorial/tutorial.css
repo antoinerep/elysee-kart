@@ -1,0 +1,107 @@
+/*
+ * Tutoriel interactif — bandeau de consigne en haut au centre (au-dessus de la zone de vision protégée :
+ * bas du bandeau < 20 % de la hauteur), écran de fin, proposition « Première fois ? » du titre.
+ */
+#hud .tuto-banner {
+  position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+  width: min(600px, 60vw); max-height: 19vh; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+  background: rgba(16, 19, 42, 0.82); border: 3px solid #fff; border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); pointer-events: auto;
+  font: 600 15px/1.25 system-ui, sans-serif; color: #fff; z-index: 3; overflow: hidden;
+  transition: background 0.2s, border-color 0.2s;
+}
+#hud .tuto-banner.hidden { display: none; }
+#hud .tuto-banner.praise { background: rgba(22, 120, 64, 0.9); border-color: #7dffb0; }
+#hud .tuto-banner.skipped { background: rgba(60, 60, 80, 0.88); border-color: #aab; }
+#hud .tuto-icon { font-size: 34px; line-height: 1; flex: none; animation: tuto-bob 1.1s ease-in-out infinite; }
+#hud .tuto-body { flex: 1; min-width: 0; }
+#hud .tuto-head { display: flex; align-items: baseline; gap: 8px; }
+#hud .tuto-stepnum { font: 800 12px/1 system-ui, sans-serif; color: #ffd23f; letter-spacing: 0.05em; }
+#hud .tuto-title { font: italic 900 17px/1.15 system-ui, sans-serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud .tuto-text { margin-top: 2px; }
+#hud .tuto-text kbd, #hud .tuto-note kbd { font-size: 0.9em; }
+#hud .tuto-note { margin-top: 3px; font-size: 13px; color: #ffd23f; }
+#hud .tuto-note.hidden, #hud .tuto-dots.hidden { display: none; }
+#hud .tuto-bar { margin-top: 4px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+#hud .tuto-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4fc3ff, #7dffb0); transition: width 0.15s; }
+#hud .tuto-side { display: flex; flex-direction: column; gap: 4px; flex: none; }
+#hud .tuto-btn {
+  min-height: 34px; padding: 4px 10px; border-radius: 10px; border: 2px solid #fff; cursor: pointer;
+  background: #0055a4; color: #fff; font: 800 13px/1.1 system-ui, sans-serif; white-space: nowrap;
+}
+#hud .tuto-btn small { display: block; font-size: 10px; font-weight: 600; opacity: 0.85; }
+#hud .tuto-btn small kbd { font-size: 10px; padding: 0 3px; }
+#hud .tuto-btn.hidden { display: none; }
+#hud .tuto-reset { background: #ef4135; }
+.tuto-blue { color: #4fc3ff; }
+.tuto-orange { color: #ff9f1c; }
+.tuto-violet { color: #c77dff; }
+
+/* Pastilles de charge du drift (bleu → orange → violet). */
+#hud .tuto-dots { display: flex; gap: 6px; margin-top: 3px; }
+#hud .tuto-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.6); background: transparent; }
+#hud .tuto-dots[data-level='1'] .d1, #hud .tuto-dots[data-level='2'] .d1, #hud .tuto-dots[data-level='3'] .d1 { background: #4fc3ff; box-shadow: 0 0 8px #4fc3ff; }
+#hud .tuto-dots[data-level='2'] .d2, #hud .tuto-dots[data-level='3'] .d2 { background: #ff9f1c; box-shadow: 0 0 8px #ff9f1c; }
+#hud .tuto-dots[data-level='3'] .d3 { background: #c77dff; box-shadow: 0 0 10px #c77dff; }
+
+/* Mini-animations du pictogramme selon l'étape. */
+#hud .tuto-banner[data-step='drift'] .tuto-icon,
+#hud .tuto-banner[data-step='charge'] .tuto-icon { animation: tuto-wiggle 0.6s ease-in-out infinite; }
+#hud .tuto-banner[data-step='release'] .tuto-icon,
+#hud .tuto-banner[data-step='pad'] .tuto-icon { animation: tuto-dash 0.8s ease-in infinite; }
+#hud .tuto-banner[data-step='trick'] .tuto-icon,
+#hud .tuto-banner[data-step='landing'] .tuto-icon { animation: tuto-flip 1.2s ease-in-out infinite; }
+#hud .tuto-banner[data-step='signature'] .tuto-icon { animation: tuto-pulse 0.7s ease-in-out infinite; }
+@keyframes tuto-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes tuto-wiggle { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+@keyframes tuto-dash { 0% { transform: translateX(-6px); opacity: 0.6; } 100% { transform: translateX(6px); opacity: 1; } }
+@keyframes tuto-flip { 0% { transform: rotate(0); } 60%, 100% { transform: rotate(360deg); } }
+@keyframes tuto-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+html.a11y-reduced-motion #hud .tuto-icon { animation: none !important; }
+
+/* Pendant le tutoriel : objet + signature sous le bandeau ; messages courts et feux décalés d'autant. */
+#hud.tuto-on .hud-items { top: calc(min(19vh, 92px) + 4px); }
+#hud.tuto-on .hud-popup { top: 21%; }
+#hud.tuto-on .hud-lights { top: 20%; }
+/* Entraînement (sans rivaux, tours illimités) : ni chrono, ni position, ni classement. */
+#hud.tuto-practice .hud-timer,
+#hud.tuto-practice .hud-pos,
+#hud.tuto-practice .hud-ranking { display: none; }
+
+/* Mobile / petits écrans : bandeau plus compact, entre le chrono et les puces AUTO / GYRO / pause. */
+html.mk-mobile #hud .tuto-banner { width: min(460px, calc(100vw - 330px)); min-width: 250px; top: 4px; padding: 4px 8px; font-size: 13px; gap: 6px; }
+html.mk-mobile #hud .tuto-icon { font-size: 24px; }
+html.mk-mobile #hud .tuto-title { font-size: 14px; }
+html.mk-mobile #hud .tuto-btn { min-height: 44px; }
+html.mk-mobile #hud .tuto-side { flex-direction: row; }
+html.mk-mobile #hud .tuto-banner { max-height: 84px; }
+html.mk-mobile #hud .tuto-bar { margin-top: 2px; }
+html.mk-mobile #hud.tuto-on .hud-items { top: 90px; }
+@media (max-height: 520px) {
+  #hud .tuto-banner { font-size: 13px; }
+  #hud .tuto-icon { font-size: 24px; }
+}
+
+/* Écran de fin : récap + « Jouer maintenant ». */
+#hud .tuto-end { z-index: 6; }
+#hud .tuto-end-box { max-width: min(560px, 92vw); max-height: 92dvh; overflow-y: auto; }
+#hud .tuto-end-box h1 { font-size: clamp(24px, 6dvh, 42px); margin: 0 0 6px; }
+#hud .tuto-end-summary { margin: 0 0 8px; font: 600 16px/1.4 system-ui, sans-serif; }
+#hud .tuto-recap { list-style: none; margin: 0 auto 10px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; text-align: left; font: 600 14px/1.5 system-ui, sans-serif; max-width: 460px; }
+#hud .tuto-recap li span { display: inline-block; width: 1.4em; font-weight: 900; }
+#hud .tuto-recap li.done span { color: #7dffb0; }
+#hud .tuto-recap li.skipped { opacity: 0.7; }
+#hud .tuto-recap small { opacity: 0.8; }
+#hud .tuto-end-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: auto; }
+
+/* Titre : proposition « Première fois ? » (une ligne, non bloquante). */
+.overlay.title .title-tuto { align-items: center; gap: 8px; font: 700 clamp(13px, 2.2dvh, 16px)/1.2 system-ui, sans-serif; }
+.overlay.title .title-tuto.hidden { display: none; }
+.overlay.title .title-tuto .tuto-prompt-btn {
+  min-height: 36px; padding: 0.3em 0.9em; border-radius: 10px; border: 2px solid #fff; cursor: pointer;
+  background: rgba(16, 19, 42, 0.6); color: #fff; font: 800 1em/1.1 system-ui, sans-serif;
+}
+.overlay.title .title-tuto .tuto-yes { background: #18a058; }
+.overlay.title .title-tuto .tuto-prompt-btn.selected { outline: 3px solid #ffd23f; transform: scale(1.04); }
+html.mk-mobile .overlay.title .title-tuto .tuto-prompt-btn { min-height: 44px; }

@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, RampInfo, TrackData, TrackProjection } from '../core/types';
+import * as T from '../physics/tuning';
 
 // ---------------------------------------------------------------------------
 // Matériaux toon partagés
@@ -228,8 +229,14 @@ export const DEFAULT_PALETTE: TrackPalette = {
 
 export interface TrackSpec {
   name: string;
-  /** Points de contrôle (x, y, z) de la spline fermée, dans le sens de la course. */
-  controlPoints: ReadonlyArray<readonly [number, number, number]>;
+  /**
+   * Points de contrôle (x, y, z[, dévers]) de la spline fermée, dans le sens de la course. 4e valeur
+   * optionnelle : dévers explicite (rad, + = virage à droite / bord droit plus bas, plafonné à
+   * TRACK_BANK_MAX) ; absent → dévers automatique. Interpolé linéairement entre points de contrôle.
+   */
+  controlPoints: ReadonlyArray<ControlPoint>;
+  /** Virages relevés (défaut : automatique modéré). `false` → circuit entièrement plat. */
+  bank?: TrackBankSpec | false;
   roadHalfWidth: number;
   wallHalfWidth: number;
   ramps: RampSpec[];
@@ -253,6 +260,19 @@ export interface TrackSpec {
    * Défaut : 12 portes uniformes.
    */
   checkpoints?: number[];
+}
+
+/** Point de contrôle : (x, y, z) + dévers explicite optionnel (rad). */
+export type ControlPoint = readonly [number, number, number] | readonly [number, number, number, number];
+
+/** Réglages de dévers d'un circuit (cf. TRACK_BANK_* dans physics/tuning.ts). */
+export interface TrackBankSpec {
+  /** Multiplicateur du dévers automatique (défaut 1 ; 0 = seulement les dévers explicites). */
+  factor?: number;
+  /** Plafond (rad), ≤ TRACK_BANK_MAX. */
+  max?: number;
+  /** Zones forcées à plat (ponts, tunnels, ouvrages) : plages [t0, t1] (t normalisé ; t0 > t1 = à cheval sur 0). */
+  flat?: ReadonlyArray<readonly [number, number]>;
 }
 
 export interface ItemBoxRowSpec {
@@ -379,6 +399,15 @@ export class TrackSpline {
   readonly tz: Float64Array;
   /** Pente dy/dh (sans unité). */
   readonly grade: Float64Array;
+  /**
+   * Dévers par échantillon (rad, + = virage à droite : bord droit plus bas). Nul tant que `setBank` /
+   * `computeBank` n'a pas été appelé (splines de pré-calcul des villes : plates).
+   */
+  readonly bank: Float64Array;
+  /** tan(bank) par échantillon. */
+  readonly bankTan: Float64Array;
+  /** true si au moins un échantillon est relevé. */
+  banked = false;
   ramps: ResolvedRamp[] = [];
   pads: ResolvedPad[] = [];
 
@@ -399,7 +428,7 @@ export class TrackSpline {
   private readonly hit: GroundHit = { height: 0, normal: new THREE.Vector3(0, 1, 0), surface: 'road' };
 
   constructor(
-    points: ReadonlyArray<readonly [number, number, number]>,
+    points: ReadonlyArray<ControlPoint>,
     roadHalfWidth: number,
     wallHalfWidth: number,
     samples = 2000,
@@ -427,6 +456,8 @@ export class TrackSpline {
     this.tx = new Float64Array(n);
     this.tz = new Float64Array(n);
     this.grade = new Float64Array(n);
+    this.bank = new Float64Array(n);
+    this.bankTan = new Float64Array(n);
     const v = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       this.curve.getPointAt(i / n, v);
@@ -453,6 +484,137 @@ export class TrackSpline {
     if (d < -L / 2) d += L;
     else if (d >= L / 2) d -= L;
     return d;
+  }
+
+  /**
+   * Calcule le dévers (cf. TRACK_BANK_* et `TrackBankSpec`) : automatique = f(courbure lissée), explicite
+   * par point de contrôle (4e valeur), interpolé ; forcé à plat sur `flatS` (plages d'abscisse [s0, s1] en m,
+   * s0 > s1 = à cheval sur la ligne) avec un raccord de TRACK_BANK_FLAT_BLEND m.
+   */
+  computeBank(points: ReadonlyArray<ControlPoint>, spec: TrackBankSpec, flatS: ReadonlyArray<readonly [number, number]>): void {
+    const n = this.n;
+    const ds = this.ds;
+    const max = Math.min(T.TRACK_BANK_MAX, spec.max ?? T.TRACK_BANK_MAX);
+    const factor = spec.factor ?? 1;
+    // 1. Courbure signée (+ = droite) puis lissage (moyenne glissante circulaire).
+    const kap = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = (i - 1 + n) % n;
+      const b = (i + 1) % n;
+      const dtx = this.tx[b] - this.tx[a];
+      const dtz = this.tz[b] - this.tz[a];
+      kap[i] = (dtx * -this.tz[i] + dtz * this.tx[i]) / (2 * ds);
+    }
+    const w = Math.max(1, Math.round(T.TRACK_BANK_SMOOTH / ds));
+    const sm = new Float64Array(n);
+    let acc = 0;
+    for (let k = -w; k <= w; k++) acc += kap[((k % n) + n) % n];
+    for (let i = 0; i < n; i++) {
+      sm[i] = acc / (2 * w + 1);
+      acc += kap[(i + w + 1) % n] - kap[(((i - w) % n) + n) % n];
+    }
+    // 2. Automatique.
+    const auto = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const c = Math.abs(sm[i]) - T.TRACK_BANK_MIN_CURVATURE;
+      auto[i] = c > 0 ? Math.sign(sm[i]) * Math.min(max, factor * T.TRACK_BANK_AUTO_FACTOR * c) : 0;
+    }
+    // 3. Dévers explicites par point de contrôle (interpolés ; auto si absent à une extrémité).
+    const out = this.bank;
+    out.set(auto);
+    if (points.some((q) => q.length > 3)) {
+      const cps = points.map((q) => {
+        let best = 0;
+        let bd = Infinity;
+        for (let i = 0; i < n; i++) {
+          const d = (this.px[i] - q[0]) ** 2 + (this.pz[i] - q[2]) ** 2 + (this.py[i] - q[1]) ** 2;
+          if (d < bd) {
+            bd = d;
+            best = i;
+          }
+        }
+        const e = q.length > 3 ? (q as readonly [number, number, number, number])[3] : undefined;
+        return { i: best, v: e === undefined ? undefined : Math.max(-max, Math.min(max, e)) };
+      });
+      const m = cps.length;
+      for (let k = 0; k < m; k++) {
+        const A = cps[k];
+        const B = cps[(k + 1) % m];
+        if (A.v === undefined && B.v === undefined) continue;
+        const span = (B.i - A.i + n) % n || n;
+        for (let q = 0; q < span; q++) {
+          const i = (A.i + q) % n;
+          const f = q / span;
+          const va = A.v ?? auto[i];
+          const vb = B.v ?? auto[i];
+          out[i] = va + (vb - va) * f;
+        }
+      }
+    }
+    // 4. Zones plates + raccord.
+    const L = this.length;
+    const blend = T.TRACK_BANK_FLAT_BLEND;
+    for (let i = 0; i < n; i++) {
+      const s = i * ds;
+      let mask = 1;
+      for (const [s0, s1] of flatS) {
+        const len = (((s1 - s0) % L) + L) % L;
+        const d = (((s - s0) % L) + L) % L; // distance après s0
+        if (d <= len) {
+          mask = 0;
+          break;
+        }
+        const after = d - len; // distance après s1
+        const before = L - d; // distance avant s0
+        mask = Math.min(mask, Math.min(after, before) / blend);
+      }
+      if (mask < 1) out[i] *= Math.max(0, mask);
+    }
+    this.banked = false;
+    for (let i = 0; i < n; i++) {
+      this.bankTan[i] = Math.tan(out[i]);
+      if (out[i] !== 0) this.banked = true;
+    }
+  }
+
+  /** tan(dévers) interpolé à l'abscisse s. */
+  bankTanAt(s: number): number {
+    const n = this.n;
+    let u = (s / this.ds) % n;
+    if (u < 0) u += n;
+    const a = Math.floor(u) % n;
+    const b = (a + 1) % n;
+    const f = u - Math.floor(u);
+    return this.bankTan[a] + (this.bankTan[b] - this.bankTan[a]) * f;
+  }
+
+  /**
+   * Surélévation (m) due au dévers au latéral `lat` pour tan(dévers) = `tb` : pivot sur le bord intérieur
+   * de la chaussée (0 côté intérieur), 2·R·|tb| au bord extérieur, constante sur les bas-côtés jusqu'aux
+   * murs. Au-delà des murs (talus, décor, raccourcis) : rien ne change — le mur extérieur sert de mur de
+   * soutènement (face extérieure prolongée jusqu'au sol d'origine).
+   */
+  bankOffset(tb: number, lat: number): number {
+    if (tb === 0) return 0;
+    const R = this.roadHalfWidth;
+    const l = lat < -R ? -R : lat > R ? R : lat;
+    return R * Math.abs(tb) - tb * l;
+  }
+
+  /** Hauteur de la ligne centrale d'origine (sans dévers) à l'abscisse s. */
+  baseY(s: number): number {
+    const n = this.n;
+    let u = (s / this.ds) % n;
+    if (u < 0) u += n;
+    const a = Math.floor(u) % n;
+    const b = (a + 1) % n;
+    const f = u - Math.floor(u);
+    return this.py[a] + (this.py[b] - this.py[a]) * f;
+  }
+
+  /** Hauteur de la surface relevée (hors tremplins) à l'abscisse s et au latéral lat (|lat| ≤ W). Construction/décor. */
+  surfaceY(s: number, lat: number): number {
+    return this.baseY(s) + this.bankOffset(this.bankTanAt(s), lat);
   }
 
   /** Repère à l'abscisse s : point (avec y), tangente horizontale, droite. Pour la construction. */
@@ -564,6 +726,8 @@ export class TrackSpline {
     );
     out.tangent.set(this.tx[a] + (this.tx[b] - this.tx[a]) * f, 0, this.tz[a] + (this.tz[b] - this.tz[a]) * f).normalize();
     out.lateral = this.locLat;
+    // Point de la ligne centrale posé sur la chaussée relevée (respawn, caméra).
+    if (this.banked) out.point.y += this.bankOffset(this.bankTan[a] + (this.bankTan[b] - this.bankTan[a]) * f, 0);
     return out;
   }
 
@@ -591,6 +755,10 @@ export class TrackSpline {
     let nx = 0;
     let ny = 1;
     let nz = 0;
+    // Dévers : surélévation au latéral (pivot bord intérieur), pente latérale −tb sur la chaussée.
+    const tb = this.banked ? this.bankTan[a] + (this.bankTan[b] - this.bankTan[a]) * f : 0;
+    if (absLat <= W) h += this.bankOffset(tb, lat);
+    let bonus = 0;
 
     if (absLat > W) {
       // Talus : descend de la hauteur de piste jusqu'au sol plat.
@@ -629,10 +797,19 @@ export class TrackSpline {
       }
       nx = -g * tx;
       nz = -g * tz;
+      if (tb !== 0 && absLat < this.roadHalfWidth) {
+        // ∇h += −tb · right, right = (−tz, 0, tx) ⇒ n += tb · right
+        nx -= tb * tz;
+        nz += tb * tx;
+        bonus = Math.min(1, Math.abs(Math.atan(tb)) / T.TRACK_BANK_MAX);
+      }
     }
     hit.height = h;
     hit.surface = surface;
     hit.normal.set(nx, ny, nz).normalize();
+    // Modulateurs : toujours réécrits (objet partagé) ; bonus « effet rail » sur la chaussée relevée.
+    hit.grip = 1 + T.TRACK_BANK_GRIP_BONUS * bonus;
+    hit.speedMult = 1 + T.TRACK_BANK_SPEED_BONUS * bonus;
     return hit;
   }
 
@@ -643,8 +820,9 @@ export class TrackSpline {
     const W = this.wallHalfWidth;
     const a = this.segA;
     const b = (a + 1) % this.n;
-    const h = this.py[a] + (this.py[b] - this.py[a]) * this.segF;
-    if (absLat <= W) return h;
+    const f = this.segF;
+    const h = this.py[a] + (this.py[b] - this.py[a]) * f;
+    if (absLat <= W) return this.banked ? h + this.bankOffset(this.bankTan[a] + (this.bankTan[b] - this.bankTan[a]) * f, this.locLat) : h;
     if (absLat >= W + this.embankmentWidth) return this.groundY;
     const k = (absLat - W) / this.embankmentWidth;
     return h + (this.groundY - h) * k;
@@ -754,6 +932,15 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
   spline.ramps = resolvedRamps;
   spline.pads = pads;
 
+  // --- Virages relevés : zones plates = départ/grille, tremplins (+ marge), zones de la ville.
+  if (spec.bank !== false) {
+    const bankSpec = spec.bank ?? {};
+    const flatS: Array<readonly [number, number]> = [[L - T.TRACK_BANK_START_BEHIND, T.TRACK_BANK_START_AHEAD]];
+    for (const r of resolvedRamps) flatS.push([r.s0 - T.TRACK_BANK_RAMP_MARGIN, r.s0 + r.length + T.TRACK_BANK_RAMP_MARGIN]);
+    for (const [t0, t1] of bankSpec.flat ?? []) flatS.push([t0 * L, t1 * L]);
+    spline.computeBank(spec.controlPoints, bankSpec, flatS);
+  }
+
   // --- Matériaux
   const chevron = createChevronTexture(pal.padGlow, pal.padBase);
   const materials: TrackMaterials = {
@@ -793,6 +980,8 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     const i = segSample(j);
     return out.set(spline.px[i] - spline.tz[i] * lat, y, spline.pz[i] + spline.tx[i] * lat);
   };
+  /** Surélévation de dévers au segment j, latéral lat (bornée aux murs). */
+  const bOff = (j: number, lat: number): number => spline.bankOffset(spline.bankTan[segSample(j)], Math.max(-W, Math.min(W, lat)));
   const baseY = (j: number): number => spline.py[segSample(j)];
   const v0 = new THREE.Vector3();
   const v1 = new THREE.Vector3();
@@ -806,23 +995,23 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     j: number,
     latA: number,
     latB: number,
-    yA: (j: number) => number,
-    yB: (j: number) => number,
+    yA: (j: number, lat: number) => number,
+    yB: (j: number, lat: number) => number,
     color: THREE.Color,
   ): void => {
-    pt(j, latA, yA(j), v0);
-    pt(j + 1, latA, yA(j + 1), v1);
-    pt(j + 1, latB, yB(j + 1), v2);
-    pt(j, latB, yB(j), v3);
+    pt(j, latA, yA(j, latA), v0);
+    pt(j + 1, latA, yA(j + 1, latA), v1);
+    pt(j + 1, latB, yB(j + 1, latB), v2);
+    pt(j, latB, yB(j, latB), v3);
     batch.quad(v0, v1, v2, v3, color, up);
   };
 
   const lineStartSegs = Math.ceil(3 / (stride * spline.ds)); // damier sur ~3 m après t=0
   const curbW = 1.2;
   const lineHalf = 0.15;
-  const yRoad = (j: number): number => baseY(j) + 0.02;
-  const yCurb = (j: number): number => baseY(j) + 0.05;
-  const yOff = (j: number): number => baseY(j);
+  const yRoad = (j: number, lat: number): number => baseY(j) + bOff(j, lat) + 0.02;
+  const yCurb = (j: number, lat: number): number => baseY(j) + bOff(j, lat) + 0.05;
+  const yOff = (j: number, lat: number): number => baseY(j) + bOff(j, lat);
   const yGround = (): number => groundY - 0.02;
 
   for (let j = 0; j < nSeg; j++) {
@@ -849,9 +1038,9 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     // Bas-côté
     strip(terrain, j, -W - 0.5, -R, yOff, yOff, cOff);
     strip(terrain, j, R, W + 0.5, yOff, yOff, cOff);
-    // Talus jusqu'au sol plat
-    strip(terrain, j, -W - emb, -W - 0.5, yGround, yOff, cGrass);
-    strip(terrain, j, W + 0.5, W + emb, yOff, yGround, cGrass);
+    // Talus jusqu'au sol plat (part du niveau d'origine : le dévers s'arrête aux murs)
+    strip(terrain, j, -W - emb, -W - 0.5, yGround, baseY, cGrass);
+    strip(terrain, j, W + 0.5, W + emb, baseY, yGround, cGrass);
 
     // Murs bas tricolores (h 0.9, épaisseur 0.5)
     const wallCol = cWalls[Math.floor(sMid / 4) % cWalls.length];
@@ -860,21 +1049,21 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     for (const side of [-1, 1]) {
       const inner = side * W;
       const outer = side * (W + 0.5);
-      const yb = (jj: number): number => baseY(jj) - 0.1;
-      const yt = (jj: number): number => baseY(jj) + wh;
+      const yb = (jj: number, lat: number): number => baseY(jj) + (lat === inner ? bOff(jj, lat) : 0) - 0.1;
+      const yt = (jj: number, lat: number): number => baseY(jj) + bOff(jj, lat) + wh;
       // face intérieure (regarde vers la route)
       face.set(spline.tz[i0] * side, 0, -spline.tx[i0] * side);
-      pt(j, inner, yb(j), v0);
-      pt(j + 1, inner, yb(j + 1), v1);
-      pt(j + 1, inner, yt(j + 1), v2);
-      pt(j, inner, yt(j), v3);
+      pt(j, inner, yb(j, inner), v0);
+      pt(j + 1, inner, yb(j + 1, inner), v1);
+      pt(j + 1, inner, yt(j + 1, inner), v2);
+      pt(j, inner, yt(j, inner), v3);
       structure.quad(v0, v1, v2, v3, wallCol, face);
       // face extérieure
       face.multiplyScalar(-1);
-      pt(j, outer, yb(j), v0);
-      pt(j + 1, outer, yb(j + 1), v1);
-      pt(j + 1, outer, yt(j + 1), v2);
-      pt(j, outer, yt(j), v3);
+      pt(j, outer, yb(j, outer), v0);
+      pt(j + 1, outer, yb(j + 1, outer), v1);
+      pt(j + 1, outer, yt(j + 1, outer), v2);
+      pt(j, outer, yt(j, outer), v3);
       structure.quad(v0, v1, v2, v3, wallCol, face);
       // dessus
       strip(structure, j, inner, outer, yt, yt, cWallTop);
@@ -913,7 +1102,7 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     const steps = 6;
     const corner = (s: number, lat: number, dy: number, out: THREE.Vector3): THREE.Vector3 => {
       spline.frameAt(s, p, t, r);
-      return out.set(p.x + r.x * lat, p.y + dy, p.z + r.z * lat);
+      return out.set(p.x + r.x * lat, spline.surfaceY(s, lat) + dy, p.z + r.z * lat);
     };
     const a0 = new THREE.Vector3();
     const a1 = new THREE.Vector3();
@@ -977,7 +1166,7 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
         ] as const) {
           const s = pad.s0 + (pad.length * kk) / steps;
           spline.frameAt(s, p, t, r);
-          quadPts.push([p.x + r.x * lat, p.y + 0.04, p.z + r.z * lat, u, (pad.length * kk) / steps / 2]);
+          quadPts.push([p.x + r.x * lat, spline.surfaceY(s, lat) + 0.04, p.z + r.z * lat, u, (pad.length * kk) / steps / 2]);
         }
         // Ordre (0,1,2)(0,2,3) : vérifie l'orientation vers le haut
         const [q0, q1, q2, q3] = quadPts;
@@ -1014,6 +1203,10 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
   structureMesh.name = 'structures';
   structureMesh.castShadow = true;
   structureMesh.receiveShadow = true;
+  // Déjà posés sur la chaussée relevée : exclus du drapage du décor (bankDrape.ts).
+  terrainMesh.userData.bankAware = true;
+  structureMesh.userData.bankAware = true;
+  padMesh.userData.bankAware = true;
   const decor = new THREE.Group();
   decor.name = 'decor';
   root.add(terrainMesh, structureMesh, padMesh, decor);

@@ -132,10 +132,37 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
 export function itemIconSvg(kind: ItemKind | string | null | undefined, size: number | string = 48): string {
   const k = kind && kind in ICONS ? (kind as ItemKind) : null;
   const body = k
-    ? ICONS[k](FAMILY_COLORS[ITEM_FAMILY[k]])
+    ? (shapeOutlines ? familyShapeSvg(ITEM_FAMILY[k]) : '') + ICONS[k](FAMILY_COLORS[ITEM_FAMILY[k]])
     : `<circle cx="24" cy="24" r="18" fill="#888" stroke="${K}" stroke-width="3"/>`;
   return `<svg class="item-icon" viewBox="0 0 48 48" width="${size}" height="${size}" style="display:inline-block;vertical-align:middle;overflow:visible;filter:drop-shadow(0 0 1.2px rgba(255,255,255,.95)) drop-shadow(0 2px 0 rgba(0,0,0,.35))" aria-hidden="true">${body}</svg>`;
 }
 
 /** Objets dotés d'un pictogramme (tous les `ItemKind`). */
 export const ITEM_ICON_KINDS: readonly ItemKind[] = Object.keys(ICONS) as ItemKind[];
+
+// ───────────── Accessibilité : forme de contour par famille (indice non coloré, mode daltonien) ─────────────
+
+/** Forme de contour par famille : rond (projectile), triangle (piège), losange (boost), carré (défense), hexagone (spécial). */
+export const FAMILY_SHAPE_PATHS: Record<PowerFamily, string> = {
+  projectile: 'M24 -1a25 25 0 1 0 0.01 0z',
+  piege: 'M24 -3L51 46H-3z',
+  boost: 'M24 -3L51 24 24 51-3 24z',
+  defense: 'M-1 -1H49V49H-1z',
+  special: 'M11 -1H37L50 24 37 49H11L-2 24z',
+};
+
+let shapeOutlines = false;
+
+/** Active / coupe les formes de contour derrière les pictogrammes (panneau Accessibilité). */
+export function setItemShapeOutlines(v: boolean): void {
+  shapeOutlines = v;
+}
+
+export function itemShapeOutlines(): boolean {
+  return shapeOutlines;
+}
+
+/** Forme de contour d'une famille (fond sombre + liseré blanc épais), dessinée derrière le pictogramme. */
+export function familyShapeSvg(f: PowerFamily): string {
+  return `<path class="fam-shape fam-${f}" d="${FAMILY_SHAPE_PATHS[f]}" fill="rgba(16,19,42,.55)" stroke="${W}" stroke-width="3" stroke-linejoin="round"/>`;
+}

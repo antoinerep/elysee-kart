@@ -61,8 +61,12 @@ export interface LyonTrack extends BuiltTrack {
 
 export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   // Les éléments sont placés en abscisse s (m) : t = s / L, L étant celle de la même spline (mêmes échantillons).
-  const L0 = new TrackSpline(LYON_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH).length;
+  const pre = new TrackSpline(LYON_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH);
+  const L0 = pre.length;
   const tOf = (s: number): number => s / L0;
+  // Virages relevés (auto) : plats dans le tunnel de la Croix-Rousse et sur les ponts (tabliers construits à plat).
+  const bankFlat: Array<readonly [number, number]> = [[tOf(TUNNEL.s0 - 4), tOf(TUNNEL.s1 + 4)]];
+  for (const br of findBridges(pre)) bankFlat.push([tOf(br.s0 - 8), tOf(br.s1 + 8)]);
 
   const track = buildTrack({
     name: 'Lyon — Circuit des Deux Fleuves',
@@ -75,6 +79,7 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
     boostPads: PADS_S.map((p) => ({ t: tOf(p.s), lateral: p.lat, length: 8, halfWidth: 2 })),
     itemBoxRows: ITEM_ROWS_S.map((r) => ({ t: tOf(r.s), count: r.count })),
     checkpoints: CHECKPOINTS_S.map(tOf),
+    bank: { flat: bankFlat },
     environment: { skyColor: 0xa9d4f2, fogColor: 0xeadccb, fogNear: 170, fogFar: 720 },
     palette: {
       asphalt: PAL.asphalt,
@@ -123,6 +128,7 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   const terrain = buildLyonTerrain(spline, trab);
   const groundMesh = new THREE.Mesh(terrain.ground, track.materials.terrain);
   groundMesh.name = 'lyon:ground';
+  groundMesh.userData.bankAware = true; // relief calé sur la chaussée relevée (terrain.ts)
   groundMesh.receiveShadow = true;
   const waterMat = createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x0d2a3d), emissiveIntensity: 0.6 });
   const waterMesh = new THREE.Mesh(terrain.water, waterMat);

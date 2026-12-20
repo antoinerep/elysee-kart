@@ -81,19 +81,17 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await guest.locator(`.net-char[data-char="${chars[0]}"]`).click();
     await guest.waitForTimeout(400);
     expect((await net(host)).players![1].char).not.toBe(chars[0]);
-    // L'hôte règle 1 tour sur le circuit d'essai. L'invité est prêt par défaut : l'hôte peut lancer sans clic « Prêt ».
+    // L'hôte règle 1 tour sur le circuit d'essai. Plus de bouton « Prêt » : un invité présent est prêt, l'hôte lance quand il veut.
     await host.locator('[data-testid=net-track]').selectOption('test');
     await host.locator('[data-testid=net-laps]').selectOption('1');
-    await expect(guest.locator('[data-testid=net-ready]')).toHaveText('Prêt ✓');
+    await expect(guest.locator('[data-testid=net-ready]')).toHaveCount(0);
     await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
     await expect(host.locator('[data-testid=net-launch]')).toHaveText('Ouvrir la séance (2 joueurs)');
-    // L'invité repasse « Pas prêt » : bouton inactif + nom affiché ; puis de nouveau prêt.
-    await guest.locator('[data-testid=net-ready]').click();
-    await expect(guest.locator('[data-testid=net-ready]')).toHaveText('Pas prêt');
-    await expect(host.locator('[data-testid=net-launch]')).toBeDisabled({ timeout: 5000 });
-    await expect(host.locator('[data-testid=net-room-status]')).toContainText('En attente :');
-    await guest.locator('[data-testid=net-ready]').click();
-    await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
+    // Salon : joueurs (👤) distincts des bots (🤖).
+    await expect(host.locator('[data-testid=net-players] .net-pname').first()).toContainText('👤');
+    await expect(host.locator('[data-testid=net-bots]')).toContainText('6 bots');
+    // Émotes du salon : 2 répliques du pilote + « Bravo ! » + « Hein ?! ».
+    await expect(guest.locator('[data-testid=net-emotes] button').nth(2)).toContainText('Bravo !');
     await host.screenshot({ path: 'test-results/online-lobby.png' });
     await host.locator('[data-testid=net-launch]').click();
 
@@ -102,8 +100,40 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     for (const p of [host, guest]) await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
     expect(await guest.evaluate(() => window.__game!.race.laps)).toBe(1);
     expect(await guest.evaluate(() => window.__game!.racers.length)).toBe(8);
+    // Humains vs bots : étiquette pseudo 👤 pour l'autre humain, 🤖 discret pour les bots (chez les deux).
+    for (const p of [host, guest]) {
+      const tags = await p.evaluate(() => (window.__game!.game as unknown as { nameTags(): ({ kind: string; text: string } | null)[] }).nameTags());
+      expect(tags[0]).toBeNull();
+      expect(tags[1]!.kind).toBe('human');
+      expect(tags[1]!.text).toContain('👤');
+      for (const t of tags.slice(2)) expect(t!.kind).toBe('bot');
+      await expect(p.locator('.hud-rank-row.bot')).toHaveCount(6);
+      await expect(p.locator('.hud-ranking .ptag')).toHaveCount(2);
+    }
+    const hostSeen = await host.evaluate(() => window.__game!.racers[1].displayName);
+    const guestName = (await net(host)).players![1].name;
+    expect(hostSeen).toBe(guestName);
     await autopilot(host);
     await autopilot(guest);
+
+    // Émotes : touche 3 chez l'invité → « Bravo ! » en bulle au-dessus de son kart et sous-titre chez l'hôte.
+    await guest.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 15_000 });
+    await guest.keyboard.press('Digit3');
+    await expect(host.locator('[data-testid=net-emote-pop]').last()).toContainText('Bravo !', { timeout: 5000 });
+    await host.waitForFunction(() => (window.__game!.game as unknown as { bubbleText(i: number): string }).bubbleText(1) === 'Bravo !', null, { timeout: 5000 });
+    await guest.waitForFunction(() => (window.__game!.game as unknown as { bubbleText(i: number): string }).bubbleText(0) === 'Bravo !', null, { timeout: 5000 });
+    // Anti-spam : une 2e émote dans la foulée est refusée (toast côté invité, rien chez l'hôte).
+    await guest.keyboard.press('Digit4');
+    await expect(guest.locator('[data-testid=net-top-toast]')).toContainText('Doucement');
+    await host.waitForTimeout(800);
+    await expect(host.locator('[data-testid=net-emote-pop]', { hasText: 'Hein' })).toHaveCount(0);
+    // Roue tactile : bouton 💬 → 4 choix.
+    await expect(guest.locator('[data-testid=net-emote-fab]')).toBeVisible();
+    await guest.locator('[data-testid=net-emote-fab]').click();
+    await expect(guest.locator('[data-testid=net-emote-wheel] button')).toHaveCount(4);
+    await expect(guest.locator('[data-testid=net-emote-wheel]')).toBeVisible();
+    await guest.locator('[data-testid=net-emote-fab]').click();
+    await expect(guest.locator('[data-testid=net-emote-wheel]')).toBeHidden();
 
     // Les deux voient les deux karts humains bouger (id 1 = l'autre humain côté hôte ; côté client, l'hôte est l'id 1).
     const p0 = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__game!.race.karts.map((k) => [k.position.x, k.position.z]))));
@@ -138,6 +168,16 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     expect(Math.abs(gr[0].t - hr[1].t)).toBeLessThan(0.01);
     expect(gr[0].c).toBe(hr[1].c);
     await guest.screenshot({ path: 'test-results/online-finish-guest.png' });
+
+    // Tableau final en ligne : « Revenir au salon » (invité), + « Relancer une course » (hôte), compte à rebours visible.
+    await expect(guest.locator('[data-testid=results-lobby]')).toHaveText('Revenir au salon', { timeout: 15_000 });
+    await expect(guest.locator('[data-testid=results-relaunch]')).toBeHidden();
+    await expect(host.locator('[data-testid=results-relaunch]')).toHaveText('Relancer une course', { timeout: 15_000 });
+    await expect(host.locator('[data-testid=results-note]')).toContainText('Retour au salon dans');
+    await expect(guest.locator('[data-testid=results-note]')).toContainText('Retour au salon dans', { timeout: 5000 });
+    // Retour automatique au salon pour tous, 12 s après l'arrivée du dernier humain.
+    for (const p of [host, guest]) await expect(p.locator('[data-testid=net-lobby]')).toBeVisible({ timeout: 20_000 });
+    expect((await net(host)).lobbyInRace).toBe(false);
 
     // L'hôte part : le client affiche « Dissolution ! » et revient à l'écran en ligne.
     await host.close();
@@ -195,6 +235,36 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await guest.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 20_000 });
     expect(await guest.evaluate(() => window.__game!.game.mode)).toBe('race');
     for (const p of [host, guest]) await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
+    expect(e1).toEqual([]);
+    expect(e2).toEqual([]);
+    await host.close();
+    await guest.close();
+  });
+
+  test('tableau final : l’hôte relance directement une course avec les mêmes joueurs', async ({ browser }) => {
+    const { page: host, errors: e1 } = await open(browser, '?net=loopback');
+    const code = await createRoom(host, 'Relance');
+    const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
+    await host.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
+    await host.locator('[data-testid=net-track]').selectOption('test');
+    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await host.locator('[data-testid=net-launch]').click({ timeout: 10_000 });
+    for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 15_000 });
+    await autopilot(host);
+    await autopilot(guest);
+    for (const p of [host, guest]) await p.waitForFunction(() => window.__game!.racers[0].finished, null, { timeout: 150_000 });
+    const relaunch = host.locator('[data-testid=results-relaunch]');
+    await expect(relaunch).toBeVisible({ timeout: 15_000 });
+    await relaunch.click();
+    // Nouvelle course chez les deux (sans repasser par le salon), mêmes joueurs.
+    for (const p of [host, guest]) {
+      await p.waitForFunction(() => !window.__game!.racers[0].finished && window.__game!.race.raceTime < 5, null, { timeout: 15_000 });
+      await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
+      await expect(p.locator('.results')).toBeHidden();
+    }
+    await guest.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 20_000 });
+    expect((await net(host)).players!.length).toBe(2);
+    expect(await guest.evaluate(() => window.__game!.game.mode)).toBe('race');
     expect(e1).toEqual([]);
     expect(e2).toEqual([]);
     await host.close();

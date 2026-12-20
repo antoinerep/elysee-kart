@@ -1,0 +1,219 @@
+/*
+ * Menus compacts (retour PO : « le menu principal ne tient pas à l'écran, idem sur mobile »).
+ * Objectif : titre, pilote, circuit, bataille sans défilement en 1280×720, 1440×900 et en paysage mobile
+ * (844×390, 667×375). Tailles en clamp() + unités de viewport (dvh) ; cibles tactiles ≥ 44 px.
+ * `--ek-consent-h` (src/analytics/ConsentBanner.ts) réserve la place du bandeau cookies en bas des menus.
+ */
+
+/* ───────── Écran titre ───────── */
+/* (#hud : passe devant `body.mk-mobile .overlay` de mobile.css ; les marges de sécurité iOS sont conservées.) */
+#hud .overlay.title,
+#hud .overlay.menu {
+  padding:
+    max(clamp(6px, 2dvh, 24px), env(safe-area-inset-top, 0px))
+    max(clamp(8px, 2vw, 24px), env(safe-area-inset-right, 0px))
+    calc(max(clamp(6px, 2dvh, 24px), env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px))
+    max(clamp(8px, 2vw, 24px), env(safe-area-inset-left, 0px));
+}
+.overlay.title .title-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 2.6dvh, 26px);
+  width: min(980px, 100%);
+  max-width: none;
+  padding: 0;
+}
+.overlay.title .title-box h1 {
+  font-size: clamp(30px, min(10.5dvh, 8vw), 84px);
+  line-height: 1;
+  -webkit-text-stroke-width: clamp(1.5px, 0.35dvh, 3px);
+  text-shadow: 0.07em 0.07em 0 #ef4135, -0.07em -0.07em 0 #0055a4;
+}
+.overlay.title .title-box .subtitle { font-size: clamp(12px, 2.4dvh, 20px); margin: 0.35em 0 0; }
+.overlay.title .title-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: clamp(8px, 1.8dvh, 16px);
+  margin: 0;
+  width: 100%;
+}
+.overlay.title .title-row { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1.4dvh, 12px) clamp(6px, 1vw, 12px); }
+.overlay.title .title-row .menu-btn { min-height: 44px; line-height: 1.1; }
+/* Gros bouton « Jouer » */
+.overlay.title .title-main .menu-btn {
+  font-size: clamp(24px, 5.4dvh, 42px);
+  padding: 0.3em 2.4em;
+  border-width: 4px;
+  box-shadow: 0 5px 0 #0a0f2a;
+}
+.overlay.title .title-main .menu-btn small { display: block; font-size: 0.4em; font-weight: 700; opacity: 0.85; letter-spacing: 0.04em; }
+/* Modes */
+.overlay.title .title-modes .menu-btn { font-size: clamp(15px, 2.7dvh, 21px); padding: 0.45em 1.05em; }
+/* Secondaires : plus petits, plus discrets */
+.overlay.title .title-secondary .menu-btn {
+  font: 700 clamp(12px, 1.9dvh, 15px) / 1.1 system-ui, sans-serif;
+  font-style: normal;
+  padding: 0.35em 0.95em;
+  min-height: 34px;
+  border-width: 2px;
+  background: rgba(16, 19, 42, 0.62);
+  box-shadow: 0 2px 0 #0a0f2a;
+  text-shadow: none;
+}
+.overlay.title .title-secondary .menu-btn.selected { background: #ef4135; transform: scale(1.04); }
+.overlay.title .title-secondary .menu-btn.hidden { display: none; }
+/* Une seule ligne d'astuce (tournante) */
+.overlay.title .title-tip {
+  margin: 0;
+  max-width: min(760px, 94vw);
+  min-height: 1.35em;
+  font-size: clamp(11px, 1.9dvh, 14px);
+  line-height: 1.35;
+}
+.overlay.title .title-tip kbd { font-size: 0.85em; }
+
+/* Écran court ou téléphone en paysage : 2 colonnes (logo + astuce à gauche, boutons à droite). */
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
+  .overlay.title .title-box {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+    grid-template-areas: 'head buttons' 'tip buttons';
+    grid-template-rows: auto auto;
+    align-items: center;
+    align-content: center;
+    column-gap: clamp(10px, 3vw, 28px);
+    row-gap: 10px;
+    width: 100%;
+  }
+  .overlay.title .title-head { grid-area: head; align-self: end; }
+  .overlay.title .title-buttons { grid-area: buttons; gap: 8px; }
+  .overlay.title .title-tip { grid-area: tip; align-self: start; }
+  .overlay.title .title-box h1 { font-size: clamp(30px, min(11dvh, 6vw), 52px); }
+  .overlay.title .title-box h1 span { display: block; font-size: 0.42em; margin-top: 0.2em; }
+  .overlay.title .title-main .menu-btn { font-size: clamp(22px, 7dvh, 30px); padding: 0.25em 2em; }
+  .overlay.title .title-row { gap: 6px; }
+  .overlay.title .title-modes .menu-btn { font-size: clamp(13px, 4dvh, 16px); padding: 0.3em 0.75em; }
+  .overlay.title .title-secondary .menu-btn { font-size: clamp(11px, 3.4dvh, 13px); padding: 0.3em 0.7em; }
+}
+/* Écran tactile : toutes les cibles du titre ≥ 44 px. */
+@media (pointer: coarse) {
+  .overlay.title .title-row .menu-btn { min-height: 44px; }
+}
+html.mk-mobile .overlay.title .title-row .menu-btn { min-height: 44px; }
+/* Au doigt : pas de clavier → ni bouton « Commandes » ni rappel des touches à l'écran pilote. */
+html.mk-mobile .overlay.title .keys-btn,
+html.mk-mobile .char-keys { display: none; }
+
+/* ───────── Écrans de sélection (pilote, circuit, bataille, records) ───────── */
+.overlay.menu .menu-box {
+  position: relative; /* « ← Retour » ancré dans la boîte, pas au coin de l'écran */
+  max-height: 100%;
+  overflow-y: auto; /* repli seulement (bandeau cookies affiché sur un téléphone) : aucun bouton masqué */
+  overscroll-behavior: contain;
+  padding: clamp(8px, 2dvh, 20px) clamp(10px, 2vw, 24px);
+}
+#hud .overlay.menu .menu-back { top: clamp(6px, 1.6dvh, 14px); left: clamp(8px, 1.2vw, 16px); }
+.menu-box h2 { font-size: clamp(20px, 5dvh, 40px); margin-bottom: clamp(4px, 1.4dvh, 14px); }
+.menu-hint { margin-top: clamp(4px, 1.4dvh, 14px); margin-bottom: 0; }
+.diff-row { flex-wrap: wrap; margin-top: clamp(4px, 1.4dvh, 16px); gap: clamp(6px, 1vw, 12px); }
+.diff-btn { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.go-btn { margin-top: clamp(6px, 1.8dvh, 18px); }
+
+/* Pilote */
+.char-grid { gap: clamp(4px, 1dvh, 8px); }
+.char-card { padding: clamp(3px, 0.8dvh, 6px); }
+.char-swatch { height: clamp(20px, 6dvh, 54px); }
+.char-name { min-height: 2.3em; }
+.char-bottom { margin-top: clamp(6px, 1.6dvh, 14px); }
+.char-preview { width: clamp(140px, 30dvh, 240px); height: clamp(96px, 21dvh, 170px); }
+/* 2 joueurs : commandes du joueur en une à deux lignes au lieu d'un tableau vertical. */
+.char-keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; margin-top: clamp(4px, 1dvh, 8px); }
+.char-keys .split-keys,
+.char-keys .split-keys tbody { display: contents; }
+.char-keys .split-keys tr { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.char-keys .split-keys td { padding: 0; }
+.char-keys .split-keys td:first-child { color: #ffd23f; }
+.char-keys .split-keys tr:last-child { display: none; } /* « Manette » : rappelé dans l'aide H */
+
+/* Circuit */
+.track-list { grid-template-columns: repeat(var(--track-cols, 4), minmax(0, 1fr)); gap: clamp(5px, 1dvh, 10px); padding: clamp(2px, 0.6dvh, 6px); }
+.track-card { min-width: 0; }
+.track-soon { font-size: 11px; }
+.track-card { padding: clamp(5px, 1.3dvh, 12px); }
+.track-rec { font-size: 12px; line-height: 1.35; margin-top: clamp(2px, 0.6dvh, 6px); color: #ffd23f; opacity: 0.9; }
+.diff-card { padding: clamp(4px, 1dvh, 8px) 10px; }
+
+/* Records : onglets sur plusieurs lignes si besoin */
+.records-box .diff-row { flex-wrap: wrap; }
+.overlay.menu .records-box,
+.overlay.menu .powers-box { display: flex; flex-direction: column; max-height: 100%; }
+
+/* ───────── Téléphone en paysage / fenêtre très basse ───────── */
+@media (max-height: 500px) {
+  #hud .overlay.title,
+  #hud .overlay.menu {
+    padding:
+      max(4px, env(safe-area-inset-top, 0px))
+      max(6px, env(safe-area-inset-right, 0px))
+      calc(max(4px, env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px))
+      max(6px, env(safe-area-inset-left, 0px));
+  }
+  .overlay.menu .menu-box { padding: 6px 10px; }
+  .menu-box h2 { font-size: 20px; margin: 0 0 4px; padding: 0 104px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  #hud .overlay.menu .menu-back { top: 6px; left: 10px; min-height: 44px; }
+  .menu-hint { display: none; }
+  .diff-row { margin-top: 3px; padding: 2px 6px; gap: 6px; }
+  .diff-row > span { font-size: 14px; }
+  .diff-btn { padding: 4px 12px; font-size: 14px; }
+  /* Pilote */
+  .char-name { font-size: 10px; min-height: 0; }
+  .char-cat { display: none; }
+  .char-swatch { height: 18px; }
+  .char-preview { width: 130px; height: 92px; }
+  .cd-quote { font-size: 13px; padding: 2px 10px; margin-top: 4px; }
+  .char-keys { font-size: 11px; }
+  /* Circuit : cartes denses, difficulté sur une ligne */
+  .track-name { display: none; }
+  .track-rec { font-size: 10px; line-height: 1.2; margin-top: 1px; }
+  .track-rec > div { display: inline; }
+  .track-rec > div + div::before { content: ' · '; }
+  .track-city { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-card { padding: 4px 6px; min-width: 0; }
+  .track-rec, .track-soon { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-soon { font-size: 10px; margin-top: 1px; }
+  .diff-levels { flex-wrap: nowrap; align-items: center; }
+  .diff-card { flex: 0 1 auto; min-width: 0; max-width: none; min-height: 36px; padding: 3px 8px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+  .diff-card .dc-title { font-size: 14px; }
+  .diff-card .dc-tag { font-size: 11px; }
+  .diff-card .dc-hint { display: none; }
+  .go-btn { margin-top: 6px; }
+  .overlay.menu .menu-btn { min-height: 44px; }
+}
+
+/* ───────── Bouton 🔊/🔇 (coupe tout le son) ───────── */
+.overlay.title .title-secondary .mute-btn { min-width: 44px; padding-left: 0.5em; padding-right: 0.5em; font-size: clamp(15px, 2.4dvh, 18px); }
+.overlay.title .title-secondary .mute-btn.muted { border-color: #ffd23f; }
+.mute-corner {
+  position: fixed;
+  z-index: 70; /* au-dessus du salon en ligne (60) et du bandeau cookies (50) */
+  top: max(6px, env(safe-area-inset-top, 0px));
+  right: calc(max(8px, env(safe-area-inset-right, 0px)) + 56px); /* laisse le compteur FPS au coin */
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(16, 19, 42, 0.7);
+  color: #fff;
+  font: 20px/1 system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 2px 0 #0a0f2a;
+}
+.mute-corner:hover, .mute-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
+.mute-corner.muted { border-color: #ffd23f; }
+.mute-corner.hidden { display: none; }

@@ -44,6 +44,10 @@ import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecor
 import { formatTime } from './LapTimer';
 import { GraphicsQuality } from '../render/Quality';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
+import { AccessibilitySettings } from '../ui/AccessibilitySettings';
+import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
+import { Assists } from './assists';
+import { MuteButton } from '../ui/MuteButton';
 import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { warmupShaders } from '../render/warmup';
@@ -59,6 +63,9 @@ import { ReplaySystem, isBigHit, type ReplayFrameContext, type ReplayKind } from
 import { REPLAY_MAX_KARTS } from '../replay/ReplayBuffer';
 import { HeadLook } from '../render/HeadLook';
 import { track, type PlayMode } from '../analytics';
+import { Tutorial } from '../tutorial/Tutorial';
+import { setTutorialMark, shouldPromptTutorial } from '../tutorial/storage';
+import { TUTORIAL_BOT_SPEED_MULT, TUTORIAL_PRACTICE_DIFFICULTY, TUTORIAL_PRACTICE_LAPS, TUTORIAL_RACE_BOTS, TUTORIAL_RACE_DIFFICULTY, TUTORIAL_RACE_LAPS } from '../physics/tuning';
 
 const LIGHT_OFFSET = new THREE.Vector3(28, 46, 18);
 /** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
@@ -99,6 +106,12 @@ export interface StartRaceOptions {
   grandPrix?: boolean;
   /** Mode de jeu : course (défaut) ou Bataille « Débat télévisé » (src/battle, arène, ballons). */
   mode?: 'race' | 'battle';
+  /**
+   * Course du tutoriel (src/tutorial) : ni records, ni fantôme, ni événements de course de la mesure d'audience,
+   * pas de tableau final (écran de fin du tutoriel). `botSpeedMult` : bots ralentis de la mini-course.
+   */
+  tutorial?: boolean;
+  botSpeedMult?: number;
 }
 
 /** Joueur local (debug / tests : `__game.players`). */
@@ -166,8 +179,16 @@ export class Game {
   readonly graphics: GraphicsQuality;
   /** Panneau « Graphismes » (touche G). */
   readonly graphicsSettings: GraphicsSettings;
+  /** Panneau « Accessibilité » (titre, pause) : aides à la conduite, mode daltonien, contraste, mouvements réduits. */
+  readonly a11ySettings: AccessibilitySettings;
+  /** Aides à la conduite des joueurs locaux (src/core/assists.ts). */
+  readonly assists = new Assists();
+  /** Bouton 🔊/🔇 en coin (menus hors titre, pause, tableau final). */
+  readonly muteButton: MuteButton;
   /** Écran « Commandes » (réattribution des touches, titre et pause). */
   readonly controls: ControlsScreen;
+  /** Tutoriel interactif (titre → « Tutoriel », proposition de 1re visite). */
+  readonly tutorial: Tutorial;
   /** Sens inverse : alerte affichée au pas précédent / instant (this.time) de la dernière annonce vocale, par joueur local. */
   private readonly wrongWayPrev: boolean[] = [false, false];
   private readonly wrongWayVoiceAt: number[] = [-1e9, -1e9];
@@ -238,6 +259,8 @@ export class Game {
   net: NetRaceDriver | null = null;
   /** En ligne : le joueur quitte la course (tableau final / pause → menu) — branché par src/net/LobbyUI. */
   onNetLeave: (() => void) | null = null;
+  /** En ligne (hôte) : « Relancer une course » du tableau final — branché par src/net/LobbyUI. */
+  onNetRelaunch: (() => void) | null = null;
   private readonly otherInputs: (KartInput | null)[] = [null];
   private readonly yaws: number[] = [0, 0];
   /** Position du moteur de J2 pour l'audio (collée à l'écouteur : pas de spatialisation conflictuelle). */
@@ -342,7 +365,7 @@ export class Game {
       else this.toMenu();
     };
     this.hud.onResultsChoice = (c) =>
-      this.net ? this.onNetLeave?.() : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.toMenu();
+      this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.toMenu();
     // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
     this.replay = new ReplaySystem(hudRoot, { renderer: r, scene: this.scene, camera: this.cameraRig.camera });
     this.replayCtx = { models: [], renderPos: [], particles: this.particles, camera: this.cameraRig.camera, track: null as unknown as TrackData };
@@ -368,11 +391,76 @@ export class Game {
     this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.stats.fps);
     this.graphicsSettings.onUiSound = (kind) => this.sfx(kind);
     this.graphicsSettings.onToggle = this.audioSettings.onToggle;
+    this.a11ySettings = new AccessibilitySettings(hudRoot);
+    this.a11ySettings.onUiSound = (kind) => this.sfx(kind);
+    this.a11ySettings.onToggle = this.audioSettings.onToggle;
     this.controls = new ControlsScreen(hudRoot);
     this.controls.onUiSound = (kind) => this.sfx(kind);
     this.controls.onToggle = this.audioSettings.onToggle;
     this.menus.onControls = () => this.controls.show();
+    this.menus.onAudio = () => this.audioSettings.toggle(true);
+    this.menus.onGraphics = () => this.graphicsSettings.toggle(true);
+    this.menus.onAccessibility = () => this.a11ySettings.toggle(true);
+    // Bouton 🔊/🔇 (titre + coin des menus / pause) : coupe tout le son, mémorisé pour les visites suivantes.
+    const toggleMute = (): void => this.audioSettings.setMuted(!this.audioSettings.muted);
+    this.menus.onMute = toggleMute;
+    this.muteButton = new MuteButton(hudRoot, toggleMute);
+    this.audioSettings.onMuteChange((m) => {
+      this.menus.setMuted(m);
+      this.muteButton.setMuted(m);
+    });
     this.hud.addPauseOption('pause-keys', () => 'Commandes', () => this.controls.show());
+    this.hud.addPauseOption('pause-a11y', () => 'Accessibilité', () => this.a11ySettings.toggle(true));
+    // Tutoriel interactif : bandeau de consigne juste au-dessus de la couche de course (sous pause / menus).
+    const game = this; // accesseurs (race / paused) de l'hôte du tutoriel
+    this.tutorial = new Tutorial(
+      {
+        get race() {
+          return game.race;
+        },
+        get paused() {
+          return game.paused;
+        },
+        startTutorialRace: (final) => this.startTutorialRace(final),
+        say: (text) => {
+          // La consigne la plus récente remplace celles en attente (étapes passées en rafale).
+          const v = this.audio.voice;
+          v.reset();
+          v.sayText?.('announcer', text, { kind: 'announce:tutorial', priority: 4, lang: 'fr-FR' });
+        },
+        resetKart: () => {
+          if (this.mode === 'race' && !this.paused) this.resetKart();
+        },
+        leave: (to) => {
+          this.toMenu();
+          if (to === 'menu') this.menus.show('title');
+        },
+        controls: () => {
+          const touch = document.documentElement.classList.contains('mk-mobile');
+          const cfg = getKeyConfig();
+          return {
+            scheme: touch ? 'touch' : this.input.gamepadName !== '' ? 'gamepad' : 'keyboard',
+            bindings: bindingsFor('solo', cfg),
+            label: keyLabel,
+            autoGas: cfg.autoGas[0],
+          };
+        },
+      },
+      hudRoot,
+    );
+    hudRoot.insertBefore(this.tutorial.overlay.banner, this.hud.layer.nextSibling);
+    this.menus.onTutorial = () => this.tutorial.start();
+    this.menus.onTutorialLater = () => setTutorialMark('later');
+    this.menus.setTutorialPrompt(shouldPromptTutorial(window.location.search, navigator.webdriver === true));
+    this.hud.addPauseOption(
+      'pause-tuto-skip',
+      () => 'Passer l’étape',
+      () => {
+        this.setPaused(false);
+        this.tutorial.skip();
+      },
+      () => this.tutorial.active && !this.tutorial.endOpen,
+    );
     // Touches affichées dans le HUD (objet / signature / replacer) : suivent la réattribution et la disposition.
     onKeysChange(() => this.applyKeyLabels());
     void initKeyboardLayout();
@@ -558,6 +646,7 @@ export class Game {
     this.leaveReplayModes();
     this.replay.bind(REPLAY_MAX_KARTS);
     this.ttResultsHtml = '';
+    this.hud.suppressResults = false;
     if (this.race) {
       this.race.dispose();
       for (const m of this.models) m.dispose();
@@ -586,7 +675,15 @@ export class Game {
       const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo });
       if (this.track.environment?.headlights) attachHeadlights(m.root); // Variantes (agent-track-artist) : nuit
       // Écran partagé : tout le monde a une étiquette (celle d'un joueur est masquée dans SA vue seulement).
-      const tag = r.id === 0 && this.localPlayers < 2 ? null : new NameTag(r.character);
+      // Plusieurs humains (écran partagé / en ligne) : pseudo + 👤 à la couleur du joueur ; bots : 🤖 discret.
+      const multi = this.race.humanIds.length > 1 && !opts.demo;
+      const tag =
+        r.id === 0 && this.localPlayers < 2
+          ? null
+          : new NameTag(r.character, {
+              human: multi && r.isPlayer && r.displayName ? { name: r.displayName, color: r.displayColor ?? '#fff' } : undefined,
+              bot: multi && !r.isPlayer,
+            });
       if (tag) m.root.add(tag.sprite);
       const bubble = new SpeechBubble();
       m.root.add(bubble.sprite);
@@ -661,6 +758,7 @@ export class Game {
       return;
     }
     if (!o.grandPrix) this.gp.detach();
+    if (!o.tutorial) this.tutorial.stop();
     const tt = o.timeTrial ?? null;
     if (tt) o = { ...o, players: 1, bots: 0, laps: TT_LAPS, difficulty: TT_DIFFICULTY, trackId: tt.friendGhost?.trackId ?? o.trackId };
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
@@ -676,14 +774,22 @@ export class Game {
       seed: Math.floor(Math.random() * 1e9),
       coPlayerCharacterIds: p2 ? [p2] : undefined,
       opponentIds: o.opponentIds,
+      botSpeedMult: o.botSpeedMult,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(this.localPlayers);
     this.hud2.showRace(this.localPlayers > 1);
     this.lastRaceOpts = opts;
     this.buildRace(opts, tt ? this.ghosts.itemFactory() : undefined);
-    this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1, this.hud);
-    this.beginRecords(this.localPlayers);
+    if (o.tutorial) {
+      // Tutoriel : hors records / fantômes / tableau final.
+      this.hud.suppressResults = true;
+      this.hud.setLapRecord(null);
+      this.assists.reset();
+    } else {
+      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1, this.hud);
+      this.beginRecords(this.localPlayers);
+    }
     this.mode = 'race';
     this.started = true;
     this.paused = false;
@@ -696,7 +802,21 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
-    this.trackRaceStart(tt ? 'timetrial' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+  }
+
+  /** Course du tutoriel : entraînement seul sur le circuit d'essai, ou mini-course d'un tour contre 3 bots lents. */
+  private startTutorialRace(final: boolean): void {
+    this.startRace({
+      tutorial: true,
+      characterId: this.menus.selection.characterId,
+      trackId: 'test',
+      skipCountdown: !final,
+      bots: final ? TUTORIAL_RACE_BOTS : 0,
+      laps: final ? TUTORIAL_RACE_LAPS : TUTORIAL_PRACTICE_LAPS,
+      difficulty: final ? TUTORIAL_RACE_DIFFICULTY : TUTORIAL_PRACTICE_DIFFICULTY,
+      botSpeedMult: final ? TUTORIAL_BOT_SPEED_MULT : undefined,
+    });
   }
 
   /** Mesure d'audience : événement `race_start` (aucune donnée personnelle). */
@@ -708,6 +828,10 @@ export class Game {
   }
 
   restartRace(): void {
+    if (this.tutorial.active) {
+      this.tutorial.restartStep();
+      return;
+    }
     const o = this.lastRaceOpts;
     if (!o) return;
     if (o.rules) {
@@ -746,6 +870,7 @@ export class Game {
    */
   startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver): void {
     this.gp.detach();
+    this.tutorial.stop();
     this.disposeNet();
     this.setTrack(trackId);
     this.localPlayers = 1;
@@ -755,6 +880,7 @@ export class Game {
     this.buildRace(opts);
     this.beginRecords(1);
     this.net = makeDriver(this.race);
+    this.hud.setResultsOnline(this.net.role);
     this.mode = 'race';
     this.started = true;
     this.paused = false;
@@ -775,6 +901,7 @@ export class Game {
   /** Mode Bataille « Débat télévisé » (src/battle) : arène Plateau TV, ballons, bots bataille ; 2 joueurs possibles. */
   private startBattle(o: StartRaceOptions): void {
     this.gp.detach();
+    this.tutorial.stop();
     this.disposeNet();
     if (!this.battleArena) {
       const a = createArena();
@@ -838,10 +965,23 @@ export class Game {
   }
 
   /** Records : suivi des `humans` premiers concurrents (humains locaux) + record du tour sous le chrono. */
+  /** Accessibilité : input du joueur local `i` après aides (direction, drift auto) ; brut en démo, bataille, autopilote. */
+  private assistInput(i: number, raw: KartInput): KartInput {
+    const race = this.race;
+    if (this.mode !== 'race' || this.battle || race.isAutopilot(i)) return raw;
+    const k = race.karts[i];
+    return k ? this.assists.apply(i, raw, k, getA11yPrefs().players[i], FIXED_DT) : raw;
+  }
+
   private beginRecords(humans: number): void {
     const race = this.race;
-    const list: { racerId: number; characterId: string }[] = [];
-    for (let i = 0; i < humans && i < race.racers.length; i++) list.push({ racerId: i, characterId: race.racers[i].character.id });
+    const list: { racerId: number; characterId: string; assisted?: boolean }[] = [];
+    this.assists.reset();
+    for (let i = 0; i < humans && i < race.racers.length; i++) {
+      // Accessibilité : humain local avec aide → icône à côté du nom + records marqués « assisté ».
+      race.assisted[i] = isAssisted(i);
+      list.push({ racerId: i, characterId: race.racers[i].character.id, assisted: race.assisted[i] });
+    }
     this.recordSession = new RaceRecordSession(this.records, { trackId: this.trackId, difficulty: this.ghosts.timeTrial ? TT_RECORD_CATEGORY : race.difficulty, laps: race.laps, humans: list });
     const rec = this.recordSession.currentLapRecord;
     this.hud.setLapRecord(rec);
@@ -897,6 +1037,8 @@ export class Game {
   /** Arrivée du joueur en contre-la-montre : fantômes enregistrés + résumé du tableau final. */
   private onTimeTrialFinish(): void {
     this.ttResultsHtml = this.ghosts.onPlayerFinish(this.race);
+    // Accessibilité : fantôme / temps réalisés avec une aide à la conduite → mention « assisté ».
+    if (this.race.assisted[0] && this.ttResultsHtml) this.ttResultsHtml += '<div class="tt-assisted"><small class="rec-assisted">assisté</small> course réalisée avec une aide à la conduite</div>';
     if (this.recordSession) this.updateResultsRecords();
     else {
       this.hud.setResultsRecords(this.ttResultsHtml);
@@ -941,6 +1083,36 @@ export class Game {
   private disposeNet(): void {
     this.net?.dispose();
     this.net = null;
+    this.hud.setResultsOnline('off');
+  }
+
+  /** En ligne : ligne d'information du tableau final (compte à rebours du retour au salon). */
+  setNetResultsNote(text: string): void {
+    this.hud.setResultsNote(text);
+  }
+
+  /**
+   * Émote en ligne (src/net) : bulle au-dessus du kart `racerId` (local) + voix du pilote si la voix est activée.
+   * Hors course (ou id inconnu) : rien (le sous-titre est affiché par le salon).
+   */
+  showEmote(racerId: number, text: string): void {
+    if (this.mode !== 'race' || !this.net) return;
+    const r = this.race.racers[racerId];
+    const b = this.bubbles[racerId];
+    if (!r || !b) return;
+    b.say([text]);
+    this.lastBubbleAt[racerId] = this.race.raceTime;
+    this.audio.voice.sayText?.(r.character.id, text, { kind: 'emote', racerId, priority: 3 });
+  }
+
+  /** Étiquettes au-dessus des karts (tests e2e : `__game.game.nameTags()`). */
+  nameTags(): ({ kind: string; text: string } | null)[] {
+    return this.tags.map((t) => (t ? { kind: t.kind, text: t.text } : null));
+  }
+
+  /** Texte de la bulle au-dessus du kart `i` ('' = aucune) — tests e2e des émotes. */
+  bubbleText(i: number): string {
+    return this.bubbles[i]?.text ?? '';
   }
 
   /** En ligne — fabrique de bots (stagiaires remplaçant un joueur déconnecté). */
@@ -960,7 +1132,8 @@ export class Game {
 
   /** Retour aux menus (sélection du pilote) avec une course de démo derrière. */
   toMenu(): void {
-    if (this.mode === 'race' && this.started && !(this.race.racers[0]?.finished ?? true) && !this.battle?.resultsOpen) track('race_quit', { mode: this.playMode });
+    if (this.mode === 'race' && this.started && !this.tutorial.active && !(this.race.racers[0]?.finished ?? true) && !this.battle?.resultsOpen) track('race_quit', { mode: this.playMode });
+    this.tutorial.stop();
     const fromGp = this.gp.detach();
     this.disposeNet();
     this.mode = 'menu';
@@ -1099,6 +1272,8 @@ export class Game {
         this.audioSettings.nav(a);
       } else if (this.graphicsSettings.open) {
         this.graphicsSettings.nav(a);
+      } else if (this.a11ySettings.open) {
+        this.a11ySettings.nav(a);
       } else if (this.gp.overlayOpen) {
         this.sfx(menuSound(a));
         this.gp.nav(a);
@@ -1106,6 +1281,9 @@ export class Game {
         this.sfx(menuSound(a));
         this.menus.nav(a);
         if (this.menus.screen !== 'title') this.started = true;
+      } else if (this.tutorial.endOpen) {
+        this.sfx(menuSound(a));
+        this.tutorial.nav(a);
       } else if (this.paused) {
         if (a !== 'back') {
           this.sfx(menuSound(a));
@@ -1140,6 +1318,9 @@ export class Game {
       return;
     }
 
+    this.muteButton.setVisible(
+      this.mode === 'menu' ? this.menus.screen !== 'title' : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen,
+    );
     const input = this.input;
     if (input.consumeHelp()) this.hud.toggleHelp();
     if (input.consumeMinimap()) this.minimap.toggle();
@@ -1159,7 +1340,7 @@ export class Game {
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo ? input.getInput(1) : null;
-    if (inRace && pausePressed && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.controls.open) {
+    if (inRace && pausePressed && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.controls.open) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
@@ -1183,9 +1364,12 @@ export class Game {
       this.acc += dt;
       let steps = 0;
       while (this.acc >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
-        if (net) net.step(FIXED_DT, inp);
+        // Accessibilité : aides à la conduite appliquées à l'input (aussi envoyé tel quel en ligne).
+        const ain = this.assistInput(0, inp);
+        if (duo) this.otherInputs[0] = inp2 ? this.assistInput(1, inp2) : null;
+        if (net) net.step(FIXED_DT, ain);
         else {
-          race.step(FIXED_DT, inp, duo ? this.otherInputs : undefined);
+          race.step(FIXED_DT, ain, duo ? this.otherInputs : undefined);
           this.ghosts.afterStep(race, FIXED_DT);
           if (inRace && !duo) this.replay.step(FIXED_DT, race);
         }
@@ -1210,9 +1394,11 @@ export class Game {
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
-        if (inRace && e.type === 'finish' && e.racerId === 0) this.trackRaceFinish();
+        if (inRace && e.type === 'finish' && e.racerId === 0 && !this.tutorial.active) this.trackRaceFinish();
+        if (inRace) this.tutorial.onEvent(e);
         if (inRace && e.type === 'hit' && e.targetId !== undefined) this.minimap.flashHit(e.targetId);
-        if (inRace) {
+        // Entraînement du tutoriel (tours illimités) : pas de « TOUR 2/99 ».
+        if (inRace && !(e.type === 'lap' && this.tutorial.practice)) {
           this.hud.onEvent(e, race);
           if (duo) this.hud2.onEvent(e, race);
           // les tours des bots n'ont pas de son (et ne doivent pas déclencher la musique du dernier tour)
@@ -1236,6 +1422,9 @@ export class Game {
         }
       }
     }
+
+    // Tutoriel : validation des étapes (peut reconstruire la course : après tout usage de `race` ci-dessus).
+    if (playing && inRace && this.tutorial.active) this.tutorial.update(dt);
 
     // Interpolation du visuel de tous les karts
     const cur = this.race;
@@ -1352,7 +1541,7 @@ export class Game {
 
   /** Replay / photo disponibles : course solo hors ligne (pas en écran partagé). */
   private canReplay(): boolean {
-    return this.mode === 'race' && !this.net && this.localPlayers === 1;
+    return this.mode === 'race' && !this.net && this.localPlayers === 1 && !this.tutorial.active;
   }
 
   private get replayContext(): ReplayFrameContext {
@@ -1627,7 +1816,8 @@ function resultsLine(f: FinishRecordResult, duo: boolean, laps: number): string 
         : f.previousTotalRecord !== null
           ? `<small>record : ${formatTime(f.previousTotalRecord)}</small>`
           : '';
-  return `<div class="rec-line" data-racer="${f.racerId}">${who}Meilleur tour : <b>${formatTime(f.bestLap)}</b> ${lapTxt}<br/>Temps total : <b>${formatTime(f.totalTime)}</b> ${totTxt}</div>`;
+  const assisted = f.assisted ? ' <small class="rec-assisted" title="Aide à la conduite active">assisté</small>' : '';
+  return `<div class="rec-line" data-racer="${f.racerId}">${who}${assisted}Meilleur tour : <b>${formatTime(f.bestLap)}</b> ${lapTxt}<br/>Temps total : <b>${formatTime(f.totalTime)}</b> ${totTxt}</div>`;
 }
 /** Temps de vol (s) pour lequel le son d'atterrissage est à pleine intensité. */
 const LANDING_FULL_AIRTIME = 1.2;

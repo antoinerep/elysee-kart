@@ -80,8 +80,14 @@ function fitToTrack(spline: TrackSpline, x: number, z: number, base: number, tmp
   const pr = spline.project(tmp.set(x, 0, z));
   const d = Math.abs(pr.lateral);
   const W = spline.wallHalfWidth;
-  const ty = pr.point.y;
-  if (d <= W + 0.6) return ty - 0.15;
+  const s = pr.t * spline.length;
+  // Sous la chaussée : hauteur relevée (dévers) au latéral du point, marge élargie par le dévers (la grille
+  // de 5 m coupe le pli du bord intérieur) ; au-delà des murs : niveau d'origine (le dévers s'arrête aux murs).
+  if (d <= W + 0.6) {
+    const tb = Math.abs(spline.bankTanAt(s));
+    return spline.surfaceY(s, Math.max(-W, Math.min(W, pr.lateral))) - 0.15 - 1.5 * tb;
+  }
+  const ty = spline.baseY(s);
   const k = d - W - 0.6;
   const fill = ty - 0.15 - 0.6 * k;
   const cut = ty + 0.3 + 1.0 * k;

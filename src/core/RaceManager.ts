@@ -26,6 +26,7 @@ import * as T from '../physics/tuning';
 import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
 import { CoinSystem } from '../coins/CoinSystem';
+import { humanColor } from './humans';
 import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState } from './wrongWay';
 
 export interface RaceOptions {
@@ -44,6 +45,11 @@ export interface RaceOptions {
    */
   coPlayerCharacterIds?: string[];
   /**
+   * Étiquettes des humains (ids 0..n-1) : pseudo + couleur joueur (`RacerState.displayName/displayColor`).
+   * Absent avec plusieurs humains = « J1 », « J2 »… aux couleurs de `HUMAN_COLORS`.
+   */
+  humanLabels?: { name: string; color: string }[];
+  /**
    * Grand Prix — adversaires imposés (ids de pilotes, dans l'ordre de la grille, pole en tête), identiques
    * d'une course à l'autre. Les humains sont ignorés ; complété par `pickOpponents` s'il en manque.
    */
@@ -54,6 +60,11 @@ export interface RaceOptions {
    * Absent = course normale.
    */
   rules?: RaceRules;
+  /**
+   * Multiplicateur de vmax de tous les bots, appliqué par-dessus le rubber-banding (défaut 1). Tutoriel : bots
+   * lents de la mini-course (`TUTORIAL_BOT_SPEED_MULT`).
+   */
+  botSpeedMult?: number;
 }
 
 /**
@@ -152,6 +163,8 @@ export class RaceManager {
   readonly coins: CoinSystem;
   /** Classement courant : indices de racers, du 1er au dernier. */
   readonly order: number[] = [];
+  /** Accessibilité : concurrents humains pilotant avec une aide à la conduite (icône à côté du nom ; posé par le Game / src/net). */
+  readonly assisted: boolean[] = [];
   /**
    * raceTime à l'arrivée du joueur (−1 sinon). Avec plusieurs humains : instant où le DERNIER humain
    * est arrivé (le tableau final attend tout le monde).
@@ -173,6 +186,8 @@ export class RaceManager {
   private readonly forcedSig: number[] = [];
   /** Mode Bataille : règles de manche (null = course). */
   readonly rules: RaceRules | null;
+  /** Multiplicateur de vmax des bots (RaceOptions.botSpeedMult). */
+  readonly botSpeedMult: number;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
     this.track = track;
@@ -180,6 +195,7 @@ export class RaceManager {
     this.laps = opts.laps ?? T.RACE_LAPS;
     this.demo = opts.demo ?? false;
     this.rules = opts.rules ?? null;
+    this.botSpeedMult = opts.botSpeedMult ?? 1;
     const seed = opts.seed ?? 1234;
     this.rng = mulberry32(seed);
     const makeBrain = deps.createBotBrain ?? createStubBotBrain;
@@ -247,9 +263,11 @@ export class RaceManager {
       _pos.copy(slot.position);
       _fwd.copy(slot.forward);
       kart.reset(_pos, Math.atan2(_fwd.x, _fwd.z));
+      const label = human ? (opts.humanLabels?.[id] ?? (humans > 1 ? { name: `J${id + 1}`, color: humanColor(id) } : undefined)) : undefined;
       const racer: RacerState = {
         id,
         isPlayer: human,
+        ...(label ? { displayName: label.name, displayColor: label.color } : {}),
         character: ch,
         kart,
         input: { ...NEUTRAL },
@@ -503,11 +521,11 @@ export class RaceManager {
       }
       const gap = r.progress - lead;
       if (lead === -Infinity || r.finished) {
-        r.kart.externalSpeedMult = 1;
+        r.kart.externalSpeedMult = this.botSpeedMult;
         continue;
       }
       const f = Math.min(1, Math.max(0, (gap + T.RUBBERBAND_RANGE) / (2 * T.RUBBERBAND_RANGE)));
-      r.kart.externalSpeedMult = Math.min(T.RUBBERBAND_CAP, rb.max + (rb.min - rb.max) * f);
+      r.kart.externalSpeedMult = Math.min(T.RUBBERBAND_CAP, rb.max + (rb.min - rb.max) * f) * this.botSpeedMult;
     }
     for (let h = 0; h < nh; h++) this.racers[h].kart.externalSpeedMult = 1; // jamais sur un humain
   }

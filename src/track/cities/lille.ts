@@ -289,12 +289,11 @@ function installCobbles(track: BuiltTrack): void {
   track.sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = spline.sampleGround(x, z);
     if (!hit) return null;
-    hit.grip = 1;
-    hit.speedMult = 1;
+    // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
     if (hit.surface === 'road' && inZones(spline.project(probe.set(x, 0, z)).t, zones)) {
       hit.surface = 'cobbles';
-      hit.grip = COBBLE_GRIP;
-      hit.speedMult = COBBLE_SPEED_MULT;
+      hit.grip = (hit.grip ?? 1) * COBBLE_GRIP;
+      hit.speedMult = (hit.speedMult ?? 1) * COBBLE_SPEED_MULT;
     }
     return hit;
   };

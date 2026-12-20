@@ -11,14 +11,16 @@
 import type { TrackCreateOptions, TrackData, TrackVariantId } from '../core/types';
 import { createTestTrack } from './testTrack';
 import { mirrorTrack } from './variants/mirror';
+import { TrackSpline } from './TrackBuilder';
+import { drapeDecorOnBank } from './bankDrape';
 
 export interface TrackMeta {
   id: string;
   name: string;
   city: string;
-  country: 'FR' | 'DE' | 'IT';
+  country: 'FR' | 'DE' | 'IT' | 'BE' | 'GB';
   /** Milestone de livraison prévu. */
-  milestone: 'M1' | 'M3' | 'M4';
+  milestone: 'M1' | 'M3' | 'M4' | 'M7';
   /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
 }
@@ -46,6 +48,10 @@ const PLANNED: TrackMeta[] = [
   { id: 'paris', name: 'Grand Prix de l\u2019Étoile', city: 'Paris', country: 'FR', milestone: 'M4' },
   { id: 'rome', name: 'Circuito dei Sette Colli', city: 'Rome', country: 'IT', milestone: 'M4' },
   { id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' },
+  { id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7' },
+  { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' },
+  { id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7' },
+  { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7' },
 ];
 
 type CityModule = { meta?: TrackMeta; createTrack?: (opts?: TrackCreateOptions) => TrackData };
@@ -68,7 +74,14 @@ export const TRACK_REGISTRY: TrackEntry[] = [
  * Enveloppe de création : `'mirror'` → circuit normal symétrisé ; variante spéciale déclarée → passée à la
  * ville ; inconnue → circuit normal.
  */
-function withVariants(create: (opts?: TrackCreateOptions) => TrackData, special: TrackVariantId[]): (opts?: TrackCreateOptions) => TrackData {
+function withVariants(createRaw: (opts?: TrackCreateOptions) => TrackData, special: TrackVariantId[]): (opts?: TrackCreateOptions) => TrackData {
+  // Virages relevés : calques de chaussée du décor relevés une fois le circuit complet (avant le miroir).
+  const create = (o: TrackCreateOptions): TrackData => {
+    const t = createRaw(o);
+    const sp = (t as { spline?: unknown }).spline;
+    if (sp instanceof TrackSpline) drapeDecorOnBank(t.root, sp);
+    return t;
+  };
   return (opts?: TrackCreateOptions): TrackData => {
     const v = opts?.variant ?? 'normal';
     if (v === 'mirror') return mirrorTrack(create({ variant: 'normal' }));

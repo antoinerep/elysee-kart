@@ -355,22 +355,21 @@ function installSurfaces(track: BuiltTrack, cut: ForumCut): void {
     }
     const hit = sp.sampleGround(x, z);
     if (!hit) return null;
-    hit.grip = 1;
-    hit.speedMult = 1;
+    // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
     if (hit.surface === 'road') {
       const lat = cobbles.lateral(x, z);
       if (lat === lat && Math.abs(lat) <= R) {
         hit.surface = 'cobbles';
-        hit.grip = ROME_COBBLE_GRIP;
-        hit.speedMult = ROME_COBBLE_SPEED_MULT;
+        hit.grip = (hit.grip ?? 1) * ROME_COBBLE_GRIP;
+        hit.speedMult = (hit.speedMult ?? 1) * ROME_COBBLE_SPEED_MULT;
       }
     } else if (hit.surface === 'offroad') {
       // virage à droite ⇒ l'intérieur (forum de Trajan) est à droite : latéral > 0
       const lat = forum.lateral(x, z);
       if (lat === lat && lat > R && lat <= W) {
         hit.surface = 'dirt';
-        hit.grip = ROME_DIRT_GRIP;
-        hit.speedMult = ROME_DIRT_SPEED_MULT;
+        hit.grip = (hit.grip ?? 1) * ROME_DIRT_GRIP;
+        hit.speedMult = (hit.speedMult ?? 1) * ROME_DIRT_SPEED_MULT;
       }
     }
     return hit;

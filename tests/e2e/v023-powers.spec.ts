@@ -169,7 +169,10 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
 
   test('écran « Pouvoirs » depuis le titre : 28 entrées (12 objets + 16 signatures)', async ({ page }) => {
     const errors = await load(page);
+    // Titre : Jouer → (↓) modes → (↓) rangée secondaire, qui commence par « Pouvoirs ».
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.overlay.title .menu-btn.selected')).toHaveText('Pouvoirs');
     await page.keyboard.press('Enter');
     await expect(page.locator('.overlay.powers')).toBeVisible();
     await expect(page.locator('.power-entry')).toHaveCount(28);

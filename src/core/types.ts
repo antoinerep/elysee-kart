@@ -327,6 +327,12 @@ export interface RacerState {
    * WRONG_WAY_DELAY s (src/core/wrongWay.ts, mis à jour par le RaceManager). Les bots peuvent s'en servir pour se corriger.
    */
   wrongWay?: boolean;
+  /**
+   * Humains seulement (ajout agent-engine-dev, optionnel) — nom affiché (pseudo du salon en ligne, « J1 »/« J2 »
+   * en écran partagé) et couleur joueur (CSS) : étiquette au-dessus du kart, classements, minimap. Absent = bot (ou solo).
+   */
+  displayName?: string;
+  displayColor?: string;
 }
 
 export interface RaceContext {

@@ -16,7 +16,7 @@ export interface RecordSessionOptions {
   difficulty: Difficulty | string;
   laps: number;
   /** Ids des concurrents humains locaux comptés, avec leur pilote. */
-  humans: { racerId: number; characterId: string }[];
+  humans: { racerId: number; characterId: string; assisted?: boolean }[];
 }
 
 export interface LapRecordResult {
@@ -32,6 +32,8 @@ export interface LapRecordResult {
 
 export interface FinishRecordResult {
   racerId: number;
+  /** Course réalisée avec une aide à la conduite (records marqués « assisté »). */
+  assisted?: boolean;
   totalTime: number;
   /** Meilleur tour de ce pilote pendant la course. */
   bestLap: number;
@@ -47,6 +49,8 @@ export interface FinishRecordResult {
 
 interface HumanState {
   characterId: string;
+  /** Aide à la conduite active (records marqués « assisté »). */
+  assisted: boolean;
   lap: number;
   lapStart: number;
   laps: number[];
@@ -72,7 +76,7 @@ export class RaceRecordSession {
     this.book = book;
     this.opts = opts;
     for (const h of opts.humans) {
-      this.humans.set(h.racerId, { characterId: h.characterId, lap: 0, lapStart: 0, laps: [], bestLap: Infinity, tainted: false, finished: false });
+      this.humans.set(h.racerId, { characterId: h.characterId, assisted: h.assisted === true, lap: 0, lapStart: 0, laps: [], bestLap: Infinity, tainted: false, finished: false });
     }
     this.startLapRecord = book.bestLap(opts.trackId, opts.difficulty)?.time ?? null;
     this.startTotalRecord = book.bestTotal(opts.trackId, opts.difficulty, opts.laps)?.time ?? null;
@@ -136,14 +140,15 @@ export class RaceRecordSession {
     // Chaque tour est candidat au top 5 (le meilleur en premier pour que le bandeau et le stockage concordent).
     const sorted = h.laps.slice().sort((a, b) => a - b);
     for (let i = 0; i < sorted.length; i++) {
-      const r = book.submit(trackId, difficulty, 'lap', 0, sorted[i], h.characterId, date, false);
+      const r = book.submit(trackId, difficulty, 'lap', 0, sorted[i], h.characterId, date, false, h.assisted);
       if (r.rank === 0) break;
       if (r.rank === 1) lapRecord = true;
     }
-    const tot = book.submit(trackId, difficulty, 'total', laps, totalTime, h.characterId, date, false);
+    const tot = book.submit(trackId, difficulty, 'total', laps, totalTime, h.characterId, date, false, h.assisted);
     book.save();
     const res: FinishRecordResult = {
       racerId,
+      assisted: h.assisted,
       totalTime,
       bestLap: h.bestLap,
       previousLapRecord: this.startLapRecord,

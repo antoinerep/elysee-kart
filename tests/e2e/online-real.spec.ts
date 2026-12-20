@@ -51,8 +51,8 @@ test.describe('En ligne — réseau réel (ONLINE_REAL=1)', () => {
     expect(link).toContain(`room=${code}`);
     const g = await fresh(browser, link);
     await expectPaired(h, g);
-    // Invité prêt par défaut : l'hôte lance sans clic « Prêt ».
-    await expect(g.locator('[data-testid=net-ready]')).toHaveText('Prêt ✓');
+    // Plus de bouton « Prêt » : l'hôte lance dès que l'invité est là.
+    await expect(g.locator('[data-testid=net-ready]')).toHaveCount(0);
     await expect(h.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 15_000 });
     await h.locator('[data-testid=net-launch]').click();
     await g.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 30_000 });

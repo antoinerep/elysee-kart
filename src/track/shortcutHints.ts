@@ -79,6 +79,9 @@ const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   lyon: { name: 'Traboule', text: 'Traboule', sub: 'Passage' },
   hambourg: { name: 'Abkürzung', text: 'Abkürzung', sub: 'Speicherstadt' },
   rome: { name: 'Scorciatoia', text: 'Scorciatoia', sub: 'Vicolo' },
+  venise: { name: 'Calle stretta', text: 'Calle stretta', sub: 'Sottoportego' },
+  marseille: { name: 'Escaliers du Panier', text: 'Par les escaliers', sub: 'Le Panier' },
+  bruxelles: { name: 'Galeries royales Saint-Hubert', text: 'Par les Galeries', sub: 'Passage couvert' },
 };
 
 /** Constantes visuelles (pas de gameplay). */
@@ -93,7 +96,7 @@ const PATH_TOUCH_RADIUS = 4;
 // ---------------------------------------------------------------------------
 
 /** UV du texel blanc de l'atlas (décor non texturé). */
-const UV_WHITE: readonly [number, number] = [8 / 512, 1 - 8 / 256];
+const UV_WHITE: readonly [number, number] = [8 / 512, 8 / 256]; // texel blanc en bas à gauche du canvas (flipY)
 
 class HintBatch {
   readonly pos: number[] = [];
@@ -256,6 +259,8 @@ function createAtlas(theme: string, text: string, sub: string): THREE.Texture | 
     lille: { bg: '#8a5a36', fg: '#fff6e0', border: '#5e3b22', font: 'bold 50px serif' },
     paris: { bg: '#1f3f8f', fg: '#ffffff', border: '#2f7d4f', font: 'bold 40px sans-serif' },
     monistrol: { bg: '#7a5a3a', fg: '#ffe14d', border: '#4e3923', font: 'bold 50px sans-serif' },
+    venise: { bg: '#f6f1e4', fg: '#1b1b1b', border: '#8c2f22', font: 'bold 46px serif' }, // nizioleto peint
+    marseille: { bg: '#f7f4ec', fg: '#1d4f7c', border: '#2f9ad8', font: 'bold 46px sans-serif' },
   };
   const st = styles[theme] ?? { bg: '#2a2f3a', fg: '#ffd21f', border: '#ffd21f', font: 'bold 50px sans-serif' };
   g.fillStyle = st.border;

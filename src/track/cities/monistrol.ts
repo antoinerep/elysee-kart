@@ -47,6 +47,9 @@ import { buildShortcutHints, installShortcutCorridor, installShortcutHints } fro
 export * from '../props/monistrol/layout';
 export { STREAM_SHORTCUT, monistrolStreamPath } from '../props/monistrol/stream';
 
+/** Multiplicateur du dévers automatique (TRACK_BANK_AUTO_FACTOR) propre à Monistrol. */
+export const MONISTROL_BANK_FACTOR = 1.7;
+
 export const meta: TrackMeta = {
   id: 'monistrol',
   name: 'Sentiers du Bilhard',
@@ -111,19 +114,17 @@ function wrapSampleGround(track: BuiltTrack, lay: MonistrolLayout): (x: number, 
   return (x: number, z: number): GroundHit | null => {
     const hit = spline.sampleGround(x, z);
     if (!hit) return null;
-    // L'objet est partagé : toujours réinitialiser les modulateurs.
-    hit.grip = 1;
-    hit.speedMult = 1;
+    // Modulateurs réécrits par TrackSpline.sampleGround (dévers) : on les module (×).
     if (hit.surface !== 'road') return hit;
     if ((x - mx) * (x - mx) + (z - mz) * (z - mz) <= r2) {
       hit.surface = 'water';
-      hit.grip = SURF_STREAMBED.grip;
-      hit.speedMult = SURF_STREAMBED.speedMult;
+      hit.grip = (hit.grip ?? 1) * SURF_STREAMBED.grip;
+      hit.speedMult = (hit.speedMult ?? 1) * SURF_STREAMBED.speedMult;
       return hit;
     }
     hit.surface = 'cobbles';
-    hit.grip = SURF_PAVED.grip;
-    hit.speedMult = SURF_PAVED.speedMult;
+    hit.grip = (hit.grip ?? 1) * SURF_PAVED.grip;
+    hit.speedMult = (hit.speedMult ?? 1) * SURF_PAVED.speedMult;
     return hit;
   };
 }
@@ -174,6 +175,9 @@ export function createTrack(): TrackData {
     boostPads: MONISTROL_PADS.map((p) => ({ t: p.t, lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: MONISTROL_ITEM_ROWS.map((r) => ({ ...r })),
     checkpoints: [...MONISTROL_CHECKPOINTS],
+    // Virages relevés : lacets doux de la descente et courbes de la remontée, rayons larges ⇒ dévers
+    // automatique renforcé (ponts de pierre = tremplins, déjà plats).
+    bank: { factor: MONISTROL_BANK_FACTOR },
     environment: { skyColor: 0x9fd4ef, fogColor: 0xcfe0e4, fogNear: 140, fogFar: 680 },
     palette: {
       // Chaussée recouverte par la texture de pavés (ground.ts) ; bordures et murets de granit.

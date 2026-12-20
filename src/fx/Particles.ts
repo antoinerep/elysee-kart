@@ -27,7 +27,8 @@ export interface ParticleKart {
   readonly slipstreamBoostCount: number;
 }
 
-export const DRIFT_COLORS: readonly number[] = [0xfff2c0, 0x3fa9ff, 0xff9a1f, 0xc04bff];
+/** Mutable : le mode daltonien (src/ui/AccessibilitySettings.ts) y recopie sa palette. */
+export const DRIFT_COLORS: number[] = [0xfff2c0, 0x3fa9ff, 0xff9a1f, 0xc04bff];
 
 const _p = new THREE.Vector3();
 const _q = new THREE.Vector3();

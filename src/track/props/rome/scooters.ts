@@ -123,6 +123,7 @@ export class ScooterTraffic {
       this.s[i] = s;
       this.spline.frameAt(s, _p, _t, _r);
       _p.addScaledVector(_r, r.lateral);
+      _p.y = this.spline.surfaceY(s, r.lateral); // chaussée relevée (virages relevés)
       this.obstacles[i].position.copy(_p);
       const d = this.dir[i];
       _q.setFromAxisAngle(_up, Math.atan2(_t.x * d, _t.z * d));

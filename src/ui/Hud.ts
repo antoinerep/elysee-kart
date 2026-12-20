@@ -15,11 +15,13 @@ import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg } from './itemIcons';
 import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS } from '../data/characters';
+import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
 import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
+import { driftLevelColor } from './a11yPrefs';
 import { getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABELS } from '../core/SplitScreen';
 
 /** Durée d'un message court (GO !, tour, mini-turbo…) — retour PO : bref, ≤ 1 s. */
@@ -38,7 +40,8 @@ function kbTouch(kb: string, touch: string): string {
 
 /** Période de rafraîchissement du compteur FPS (s). */
 const FPS_REFRESH = 0.25;
-const LEVEL_COLORS = ['#e8e8e8', '#3fa9ff', '#ff9a1f', '#c04bff'];
+/** Couleurs des niveaux de drift : palette du mode daltonien courant (src/ui/a11yPrefs.ts), chevrons en plus. */
+const levelColor = (lvl: number): string => (lvl <= 0 ? '#e8e8e8' : driftLevelColor(lvl));
 const LEVEL_CHEVRONS = ['', '›', '››', '›››'];
 const TURBO_POPUPS = ['', 'MINI-TURBO !', 'SUPER !', 'ULTRA !'];
 
@@ -204,6 +207,9 @@ export class Hud {
   private rouletteIdx = 0;
   private pauseSel = 0;
   private resultsSel = 0;
+  private readonly resultsNote: HTMLElement;
+  /** Tableau final en ligne : 'host' (Relancer / Revenir au salon), 'client' (Revenir au salon), 'off' (solo). */
+  private resultsOnline: 'off' | 'host' | 'client' = 'off';
   private resultsShown = false;
   private resultsTimer = 0;
 
@@ -343,6 +349,10 @@ export class Hud {
     this.resultsBody = el('tbody', '', table);
     this.resultsRecords = el('div', 'results-records', rb);
     Object.assign(this.resultsRecords.style, { margin: '10px 0 4px', font: '600 15px/1.5 system-ui, sans-serif', textAlign: 'center' });
+    // En ligne : compte à rebours du retour automatique au salon.
+    this.resultsNote = el('div', 'results-note hidden', rb);
+    this.resultsNote.dataset.testid = 'results-note';
+    Object.assign(this.resultsNote.style, { margin: '6px 0 2px', font: '700 15px/1.4 system-ui, sans-serif', textAlign: 'center', color: '#ffd23f' });
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
       ['Rejouer', 'replay'],
@@ -564,6 +574,41 @@ export class Hud {
     this.resultsButtons[this.resultsButtons.length - 1].textContent = second;
   }
 
+  /**
+   * Boutons du tableau final en ligne : hôte = « Relancer une course » + « Revenir au salon » ; invité = « Revenir au salon ».
+   * 'off' rétablit les boutons solo (Rejouer / Revoir l'arrivée / Menu).
+   */
+  setResultsOnline(mode: 'off' | 'host' | 'client'): void {
+    if (mode === this.resultsOnline) return;
+    const b = this.resultsButtons;
+    if (mode === 'off') {
+      b[0].textContent = 'Rejouer';
+      b[b.length - 1].textContent = 'Menu';
+      for (const x of b) x.classList.remove('hidden');
+    } else {
+      b[0].textContent = 'Relancer une course';
+      b[0].classList.toggle('hidden', mode !== 'host');
+      b[0].dataset.testid = 'results-relaunch';
+      for (let i = 1; i < b.length - 1; i++) b[i].classList.add('hidden');
+      b[b.length - 1].textContent = 'Revenir au salon';
+      b[b.length - 1].dataset.testid = 'results-lobby';
+    }
+    this.resultsOnline = mode;
+    this.setResultsNote('');
+    this.selectResults(this.firstVisibleResult());
+  }
+
+  /** Ligne sous le classement (en ligne : « Retour au salon dans 8 s ») ; '' = masquée. */
+  setResultsNote(text: string): void {
+    if (this.resultsNote.textContent !== text) this.resultsNote.textContent = text;
+    this.resultsNote.classList.toggle('hidden', text === '');
+  }
+
+  private firstVisibleResult(): number {
+    const i = this.resultsButtons.findIndex((x) => !x.classList.contains('hidden'));
+    return i < 0 ? 0 : i;
+  }
+
   /** Associe une nouvelle course : réinitialise caches, classement et tableau final. */
   bind(race: RaceManager): void {
     this.lapDeltaTimer = 0;
@@ -590,6 +635,9 @@ export class Hud {
     this.sigHint.classList.add('hidden');
     this.hideResults();
   }
+
+  /** Tutoriel : pas de tableau final (l'écran de fin du tutoriel le remplace). */
+  suppressResults = false;
 
   get resultsOpen(): boolean {
     return this.resultsShown;
@@ -635,9 +683,15 @@ export class Hud {
   /** Navigation dans le tableau final. */
   resultsNav(a: MenuAction): void {
     const n = this.resultsButtons.length;
-    if (a === 'up' || a === 'left') this.selectResults((this.resultsSel + n - 1) % n);
-    else if (a === 'down' || a === 'right') this.selectResults((this.resultsSel + 1) % n);
-    else if (a === 'confirm') this.resultsButtons[this.resultsSel].click();
+    if (a === 'up' || a === 'left' || a === 'down' || a === 'right') {
+      const d = a === 'up' || a === 'left' ? n - 1 : 1;
+      let i = this.resultsSel;
+      for (let k = 0; k < n; k++) {
+        i = (i + d) % n;
+        if (!this.resultsButtons[i].classList.contains('hidden')) break;
+      }
+      this.selectResults(i);
+    } else if (a === 'confirm') this.resultsButtons[this.resultsSel].click();
   }
 
   popup(text: string, color = '#ffd23f'): void {
@@ -754,7 +808,7 @@ export class Hud {
     if (lvl !== c.drift) {
       c.drift = lvl;
       this.driftWrap.classList.toggle('active', lvl >= 0);
-      const col = LEVEL_COLORS[Math.max(0, lvl)];
+      const col = levelColor(lvl);
       this.driftFill.style.background = col;
       this.driftWrap.style.setProperty('--glow', col);
       this.driftLabel.textContent = lvl > 0 ? `${LEVEL_CHEVRONS[lvl]} DRIFT ${LEVEL_CHEVRONS[lvl]}` : 'DRIFT';
@@ -837,6 +891,7 @@ export class Hud {
         const row = this.rankRows[i];
         row.innerHTML = `<b>${i + 1}</b><i style="background:${hexColor(r.character.colors.body)}"></i>${shortName(r.character.name)}${humanTag(race, r.id)}`;
         row.classList.toggle('me', r.isPlayer);
+        row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
       }
     }
 
@@ -874,7 +929,7 @@ export class Hud {
     const l = this.last;
     if (kart.miniTurboCount !== l.mini) {
       l.mini = kart.miniTurboCount;
-      this.popup(TURBO_POPUPS[kart.lastMiniTurboLevel], LEVEL_COLORS[kart.lastMiniTurboLevel]);
+      this.popup(TURBO_POPUPS[kart.lastMiniTurboLevel], levelColor(kart.lastMiniTurboLevel));
     }
     if (kart.landingBoostCount !== l.landing) {
       l.landing = kart.landingBoostCount;
@@ -893,11 +948,11 @@ export class Hud {
     }
 
     // Tableau final
-    if (race.resultsVisible && !race.demo) {
+    if (race.resultsVisible && !race.demo && !this.suppressResults) {
       if (!this.resultsShown) {
         this.resultsShown = true;
         this.results.classList.remove('hidden');
-        this.selectResults(0);
+        this.selectResults(this.firstVisibleResult());
         this.resultsTimer = 0;
       }
       this.resultsTimer -= dt;
@@ -923,7 +978,7 @@ export class Hud {
     for (let i = 0; i < o.length; i++) {
       const r = race.racers[o[i]];
       const time = r.finished ? `${race.isEstimated(r.id) ? '~' : ''}${formatTime(r.finishTime)}` : 'en course…';
-      html += `<tr class="${r.isPlayer ? `me me-p${r.id + 1}` : ''}"><td>${ordinal(i + 1)}</td><td><i style="background:${hexColor(
+      html += `<tr class="${r.isPlayer ? `me me-p${r.id + 1}` : race.humanIds.length > 1 ? 'bot' : ''}"><td>${ordinal(i + 1)}</td><td><i style="background:${hexColor(
         r.character.colors.body,
       )}"></i>${r.character.name}${humanTag(race, r.id)}</td><td>${time}</td><td class="res-coins">🪙 ${r.coins ?? 0}</td></tr>`;
     }
@@ -936,8 +991,26 @@ export class Hud {
   }
 }
 
-/** Badge « J1 » / « J2 » des humains quand ils sont plusieurs (classements). */
+/**
+ * Distinction humains / bots quand il y a plusieurs humains (écran partagé, en ligne) :
+ * humain = « 👤 pseudo » (ou J1/J2) à sa couleur ; bot = petite icône 🤖 discrète.
+ */
 function humanTag(race: RaceManager, id: number): string {
   const n = race.humanIds?.length ?? 1;
-  return n > 1 && id < n ? ` <span class="ptag p${id + 1}">J${id + 1}</span>` : '';
+  const assist = race.assisted?.[id] ? ASSIST_BADGE : '';
+  if (n <= 1) return assist;
+  const r = race.racers[id];
+  if (id < n) {
+    const name = r?.displayName ?? `J${id + 1}`;
+    const color = r?.displayColor ? ` style="color:${escHtml(r.displayColor)}"` : '';
+    return ` <span class="ptag p${id + 1}"${color} title="Joueur">${HUMAN_ICON} ${escHtml(name)}</span>${assist}`;
+  }
+  return ` <span class="bottag" title="Bot">${BOT_ICON}</span>`;
+}
+
+/** Accessibilité : petite icône « aide à la conduite » à côté du nom (classements, tableau final). */
+const ASSIST_BADGE = ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>';
+
+function escHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }

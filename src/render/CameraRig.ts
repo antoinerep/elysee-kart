@@ -76,8 +76,11 @@ export class CameraRig {
     this.camera = new THREE.PerspectiveCamera(T.CAMERA_FOV_MIN, aspect, 0.1, 1500);
   }
 
+  /** Multiplicateur des tremblements (mouvements réduits : ASSIST_REDUCED_SHAKE_MULT ; posé par le panneau Accessibilité). */
+  static shakeScale = 1;
+
   addShake(amount: number): void {
-    this.trauma = Math.min(1, this.trauma + amount);
+    this.trauma = Math.min(1, this.trauma + amount * CameraRig.shakeScale);
   }
 
   /** Un rival est-il collé derrière le joueur (calculé par le Game avant `update`) ? */

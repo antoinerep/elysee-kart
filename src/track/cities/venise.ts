@@ -1,0 +1,393 @@
+/**
+ * Venise — « Gran Premio dei Canali » (docs/research-cities-3.md §B4), ≈ 1,7 km.
+ *
+ * Une ville sans voitures : les karts roulent sur les **fondamenta** (quais de pierre) et les **ponts
+ * en arc** (chaque pont = une bosse + un petit tremplin à la crête qui fait décoller légèrement).
+ * Sens de la course depuis t = 0 (cap est) :
+ *  - **Place Saint-Marc** (dallage, départ face à la basilique aux 5 coupoles), virage à droite autour
+ *    du **campanile** de brique → Piazzetta (palais des Doges rose et blanc à gauche, Marciana à droite).
+ *  - **Riva degli Schiavoni** (cap est, lagune à droite : gondoles, pieux rayés, vaporetti) : pont de la
+ *    Paille (pont des Soupirs en vue à gauche), pont 2, **grand saut par-dessus un rio**, pont 3.
+ *  - **Calli du petit centre** (cap nord) : chicane autour d'un campiello et de son puits, façades étroites
+ *    ocre/rose/brique, linge tendu au-dessus de la piste, cheminées en entonnoir.
+ *  - Rue du nord (cap ouest) : boucle autour d'un îlot ; le **raccourci** est la *calle stretta* droite
+ *    (couloir de 6,4 m) qui passe sous un sottoportego.
+ *  - **Pont du Rialto** (grande arche, boutiques) au-dessus du Grand Canal, puis la fondamenta de la
+ *    rive ouest avec l'**acqua alta** (chaussée au ras de l'eau, surface 'water', éclaboussures).
+ *  - Pont de bois (type Accademia) et retour sur la place.
+ *
+ * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`), rien de spécial ici.
+ */
+import * as THREE from 'three';
+import type { GroundHit, TrackCreateOptions } from '../../core/types';
+import type { TrackMeta } from '../registry';
+import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
+import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { VEN, filterTriangles, recolorTriangles } from '../props/venise/kit';
+import { FORD_Y, RIALTO_RISE, RII, RIO_HALF, VENISE, VENISE_POINTS, LAGOON_Z, inChannel } from '../props/venise/layout';
+import { buildVeniseDecor, type VeniseDecor } from '../props/venise/decor';
+import { SplashSystem } from '../props/venise/water';
+
+export const meta: TrackMeta = { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7' };
+
+export const VENISE_ROAD_HALF_WIDTH = 8.5;
+export const VENISE_WALL_HALF_WIDTH = 12;
+export const VENISE_EMBANKMENT = 3;
+/** Fond (sous l'eau) et niveau de l'eau. La ville est posée sur la lagune. */
+export const VENISE_GROUND_Y = -1.2;
+export const VENISE_WATER_Y = -0.9;
+const SAMPLES = 2000;
+
+/** Surfaces : dalles des places et des ponts (pavés), acqua alta, rio du grand saut. */
+export const VENISE_COBBLES_GRIP = 0.95;
+export const VENISE_COBBLES_SPEED = 0.98;
+export const VENISE_FORD_GRIP = 0.78;
+export const VENISE_FORD_SPEED = 0.82;
+/** Rio du grand saut : qui tombe à l'eau barbote (plus lent) puis remonte sur le quai d'en face. */
+export const VENISE_GAP_Y = -0.7;
+export const VENISE_GAP_GRIP = 0.7;
+export const VENISE_GAP_SPEED = 0.6;
+
+/** Petits tremplins de crête (ponts) et grand saut du rio. */
+export const VENISE_LAUNCH_UP_BUMP = 4.5;
+export const VENISE_LAUNCH_UP_BIG = 11;
+const BUMP_RAMP = { length: 4.5, height: 0.35 } as const;
+
+/** Raccourci : calle stretta (couloir pavé de 6,4 m) le long de z = northZ. */
+export const VENISE_SHORTCUT = { halfWidth: 3.2, grip: 0.9, speedMult: 1 } as const;
+
+const Z = VENISE.rivaZ;
+const N = VENISE.northZ;
+
+const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
+  { at: [36, 0], lateral: 0 }, // place Saint-Marc
+  { at: [300, Z], lateral: -3 }, // réception du grand saut
+  { at: [404, N], lateral: 3 }, // sortie des calli
+  { at: [-113, -150], lateral: 2.5 }, // pied du Rialto, rive ouest
+];
+const ITEM_ANCHORS: Array<{ at: readonly [number, number]; count: number }> = [
+  { at: [184, Z], count: 5 },
+  { at: [465, 40], count: 4 },
+  { at: [118, N], count: 5 },
+  { at: [-113, -136], count: 4 },
+];
+/** Portes de checkpoint (ancres monde → t). Aucune dans la boucle de l'îlot (raccourci légal). */
+const CHECKPOINT_ANCHORS: Array<readonly [number, number]> = [
+  [85, 50],
+  [184, Z],
+  [300, Z],
+  [435, 72],
+  [450, -12],
+  [364, N],
+  [176, N],
+  [80, N],
+  [21, -156],
+  [-60, -195],
+  [-113, -140],
+  [-113, -72],
+  [-73, 0],
+];
+
+export interface VeniseFeatures {
+  /** Abscisses (m) des zones pavées (place, ponts). */
+  cobbles: Array<[number, number]>;
+  /** Abscisses (m) des crêtes de pont (petits tremplins) et du Rialto. */
+  bridgeCrests: number[];
+  rialto: [number, number];
+  /** Chaussée inondée (acqua alta). */
+  ford: [number, number];
+  /** Rio du grand saut (vide de chaussée). */
+  gap: [number, number];
+  /** t du pied du grand tremplin. */
+  jumpT: number;
+  corridor: ShortcutCorridor;
+  shortcutPath: THREE.Vector3[];
+  splash: SplashSystem;
+  decor: VeniseDecor;
+}
+
+export interface VeniseTrack extends BuiltTrack {
+  features: VeniseFeatures;
+  movingObstacles: { position: THREE.Vector3; radius: number }[];
+}
+
+const _v = new THREE.Vector3();
+
+/** Aucune variante spéciale : le registre applique le miroir générique (`variants/mirror.ts`). */
+export function createTrack(opts: TrackCreateOptions = {}): VeniseTrack {
+  void opts;
+  return createVeniseTrack();
+}
+
+export function createVeniseTrack(): VeniseTrack {
+  const R = VENISE_ROAD_HALF_WIDTH;
+  const W = VENISE_WALL_HALF_WIDTH;
+  // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
+  const pre = new TrackSpline(VENISE_POINTS, R, W, SAMPLES, VENISE_EMBANKMENT, VENISE_GROUND_Y);
+  const Lp = pre.length;
+  const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
+  const wrapT = (t: number): number => ((t % 1) + 1) % 1;
+
+  // Crêtes des ponts (sens de la course) et petits tremplins (pied 4,5 m avant la crête)
+  const crestXZ: Array<readonly [number, number]> = [
+    ...RII.filter((r) => r.kind === 'bridge').map((r) => [r.x, Z] as const),
+    VENISE.rialto,
+    VENISE.accademia,
+  ];
+  const crestT = crestXZ.map(([x, z]) => tAt(x, z));
+  const jumpT = tAt(VENISE.jumpFoot[0], VENISE.jumpFoot[1]);
+  const span = (t: number, before: number, after: number): [number, number] => [wrapT(t - before / Lp), wrapT(t + after / Lp)];
+  const rialtoT = tAt(VENISE.rialto[0], VENISE.rialto[1]);
+  const fordT0 = tAt(-113, -128);
+  const fordT1 = tAt(-113, -50);
+
+  const track = buildTrack({
+    name: 'Venise — Gran Premio dei Canali',
+    controlPoints: VENISE_POINTS,
+    roadHalfWidth: R,
+    wallHalfWidth: W,
+    samples: SAMPLES,
+    embankmentWidth: VENISE_EMBANKMENT,
+    groundY: VENISE_GROUND_Y,
+    groundSize: 2400,
+    // Virages relevés modérés ; ponts, saut, acqua alta et place à plat.
+    bank: {
+      factor: 0.6,
+      flat: [
+        ...crestT.map((t) => span(t, 18, 18)),
+        span(rialtoT, 36, 36),
+        span(jumpT, 12, 34),
+        [fordT0, fordT1],
+        span(0, 60, 40),
+      ],
+    },
+    ramps: [
+      ...crestT.map((t) => ({ t: wrapT(t - BUMP_RAMP.length / Lp), lateral: 0, halfWidth: R, length: BUMP_RAMP.length, height: BUMP_RAMP.height, launchUp: VENISE_LAUNCH_UP_BUMP })),
+      { t: jumpT, lateral: 0, halfWidth: R, length: 7, height: 1.6, launchUp: VENISE_LAUNCH_UP_BIG },
+    ],
+    boostPads: PAD_ANCHORS.map((p) => ({ t: tAt(p.at[0], p.at[1]), lateral: p.lateral, length: 8, halfWidth: 2 })),
+    itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
+    checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
+    spawnBehind: 5,
+    environment: {
+      skyColor: 0xf2cdb8, // rose doré
+      fogColor: 0xe9d6cc, // brume lagunaire
+      fogNear: 150,
+      fogFar: 720,
+      light: { sunColor: 0xffd7a8, sunIntensity: 2.3, hemiSky: 0xbfe6e4, hemiGround: 0xd9a58c, hemiIntensity: 1.05 },
+    },
+    palette: {
+      asphalt: VEN.masegni,
+      roadLine: VEN.masegni, // pas de marquage : dalles de trachyte
+      curbA: VEN.istria,
+      curbB: VEN.istriaShade,
+      offroad: VEN.quay,
+      grass: VEN.quayWall,
+      wallColors: [VEN.istria, VEN.istriaShade],
+      wallTop: VEN.white,
+      rampA: VEN.istria,
+      rampB: VEN.terracotta,
+      rampSide: VEN.istriaShade,
+      padGlow: 0x5ff2e0,
+      padBase: 0x1f4f5c,
+    },
+  }) as VeniseTrack;
+
+  const spline = track.spline;
+  const L = track.length;
+  if (Math.abs(L - Lp) > 1e-6) throw new Error('venise : spline de pré-calcul incohérente');
+  const sAt = (x: number, z: number): number => spline.project(_v.set(x, 0, z)).t * L;
+  const wrapS = (s: number): number => ((s % L) + L) % L;
+
+  // ------------------------------------------------------------------ Zones (abscisses)
+  const bridgeCrests = crestT.map((t) => t * L);
+  const rialto: [number, number] = [sAt(-30, VENISE.rialto[1]), sAt(-90, VENISE.rialto[1])];
+  const gapX0 = RII[2].x - RIO_HALF;
+  const gap: [number, number] = [sAt(gapX0, Z), sAt(RII[2].x + RIO_HALF, Z)];
+  // Acqua alta : là où la ligne centrale passe sous FORD_Y / 2
+  let f0 = fordT0 * L;
+  let f1 = fordT1 * L;
+  {
+    const p = new THREE.Vector3();
+    const t = new THREE.Vector3();
+    const r = new THREE.Vector3();
+    const wet = (s: number): boolean => {
+      spline.frameAt(s, p, t, r);
+      return p.y < FORD_Y * 0.5;
+    };
+    let a = (f0 + f1) / 2;
+    let b = a;
+    while (wet(a - 0.5) && a > f0 - 30) a -= 0.5;
+    while (wet(b + 0.5) && b < f1 + 30) b += 0.5;
+    f0 = a;
+    f1 = b;
+  }
+  const ford: [number, number] = [f0, f1];
+  const cobbles: Array<[number, number]> = [
+    [wrapS(sAt(-50, 0)), L],
+    [0, sAt(85, 40)],
+    [rialto[0] - 4, rialto[1] + 4],
+    ...bridgeCrests.filter((s) => Math.abs(s - rialtoT * L) > 30).map((s) => [s - 14, s + 14] as [number, number]),
+  ];
+  const inRange = (s: number, r: readonly [number, number]): boolean => s >= r[0] && s <= r[1];
+  const inCobbles = (s: number): boolean => {
+    for (const c of cobbles) if (inRange(s, c)) return true;
+    return false;
+  };
+
+  // ------------------------------------------------------------------ Requête de sol enrichie
+  const splash = new SplashSystem();
+  const baseSample = track.sampleGround;
+  const probe = new THREE.Vector3();
+  const sampleGround = (x: number, z: number): GroundHit | null => {
+    const hit = baseSample(x, z);
+    if (!hit) return null;
+    if (hit.surface === 'ramp' || hit.surface === 'boost') return hit;
+    const pr = spline.project(probe.set(x, 0, z));
+    const s = pr.t * L;
+    const absLat = Math.abs(pr.lateral);
+    if (absLat <= W && inRange(s, gap)) {
+      hit.height = VENISE_GAP_Y;
+      hit.normal.set(0, 1, 0);
+      hit.surface = 'water';
+      hit.grip = VENISE_GAP_GRIP;
+      hit.speedMult = VENISE_GAP_SPEED;
+      splash.emit(x, VENISE_GAP_Y, z);
+      return hit;
+    }
+    if (hit.surface !== 'road') return hit;
+    if (inRange(s, ford)) {
+      hit.surface = 'water';
+      hit.grip = VENISE_FORD_GRIP;
+      hit.speedMult = VENISE_FORD_SPEED;
+      splash.emit(x, hit.height, z);
+    } else if (inCobbles(s)) {
+      hit.surface = 'cobbles';
+      hit.grip = VENISE_COBBLES_GRIP;
+      hit.speedMult = VENISE_COBBLES_SPEED;
+    }
+    return hit;
+  };
+  track.sampleGround = sampleGround;
+
+  // ------------------------------------------------------------------ Terrain : rii et Grand Canal sous les ponts, vide du saut
+  const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
+  const structures = track.root.getObjectByName('structures') as THREE.Mesh;
+  const sOf = (x: number, z: number): number => spline.project(probe.set(x, 0, z)).t * L;
+  filterTriangles(terrain.geometry, (cx, cy, cz, area) => {
+    if (area > 400) return true; // fond géant
+    const s = sOf(cx, cz);
+    if (inRange(s, gap)) return false;
+    // talus au-dessus des canaux (sous les ponts) : ôté, l'eau passe sous l'arche
+    const lat = Math.abs(spline.lateralOf(cx, cz));
+    if (inChannel(cx, cz, 0.5)) return lat <= W + 0.6;
+    // talus caché sous les fondamenta du décor (chaussée au niveau 0, pas d'eau voisine) : ôté
+    if (lat > W + 0.55 && cy < 0 && !inChannel(cx, cz, 9) && !(cz > LAGOON_Z - 9 && cx > 20)) return false;
+    return true;
+  });
+  filterTriangles(structures.geometry, (cx, _cy, cz) => {
+    const s = sOf(cx, cz);
+    if (!inRange(s, [gap[0] - 0.4, gap[1] + 0.4])) return true;
+    return Math.abs(spline.lateralOf(cx, cz)) < R; // murs ôtés au-dessus du rio (le tremplin reste)
+  });
+  // Dalles de la chaussée : bandes alternées (masegni) + liserés de pierre d'Istrie sur la place
+  const asphalt = new THREE.Color(VEN.masegni);
+  const dark = new THREE.Color(VEN.masegniDark);
+  const piazzaA = new THREE.Color(0xa59a8a);
+  const istria = new THREE.Color(VEN.istria);
+  const fordCol = new THREE.Color(0x6f8f88);
+  const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
+    Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
+  const piazzaS: [number, number] = [wrapS(sAt(-50, 0)), sAt(60, 0)];
+  const woodS = bridgeCrests[bridgeCrests.length - 1];
+  const woodA = new THREE.Color(VEN.woodLight);
+  const woodB = new THREE.Color(0x96683f);
+  recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
+    const road = same(r, g, b, asphalt);
+    const s = sOf(cx, cz);
+    // pont de bois : planches sur toute la chaussée (vibreurs compris)
+    if (Math.abs(s - woodS) < 17.5 && Math.abs(spline.lateralOf(cx, cz)) <= R) return Math.floor(s / 0.9) % 2 === 0 ? woodA : woodB;
+    if (!road) return null;
+    if (inRange(s, ford)) return fordCol;
+    const onPiazza = s >= piazzaS[0] || s <= piazzaS[1];
+    if (onPiazza) return Math.floor(s / 6) % 3 === 0 ? istria : piazzaA;
+    return Math.floor(s / 1.5) % 2 === 0 ? asphalt : dark;
+  });
+
+  // ------------------------------------------------------------------ Raccourci : calle stretta (z = N)
+  let xIn: number = VENISE.cordX0;
+  let xOut: number = VENISE.cordX1;
+  for (let x = VENISE.cordX0 + 30; x > 266; x -= 0.5) {
+    if (Math.abs(spline.lateralOf(x, N)) > R + 1) {
+      xIn = x;
+      break;
+    }
+  }
+  for (let x = VENISE.cordX1 - 30; x < 266; x += 0.5) {
+    if (Math.abs(spline.lateralOf(x, N)) > R + 1) {
+      xOut = x;
+      break;
+    }
+  }
+  const shortcutPath: THREE.Vector3[] = [];
+  {
+    const n = Math.max(2, Math.round((xIn - xOut) / 15));
+    for (let i = 0; i <= n; i++) shortcutPath.push(new THREE.Vector3(xIn + ((xOut - xIn) * i) / n, 0, N));
+  }
+  const entryT = spline.project(_v.copy(shortcutPath[0])).t;
+  const exitT = spline.project(_v.copy(shortcutPath[shortcutPath.length - 1])).t;
+  const corridor = installShortcutCorridor(track, {
+    path: shortcutPath,
+    halfWidth: VENISE_SHORTCUT.halfWidth,
+    entryT,
+    exitT,
+    surface: 'cobbles',
+    grip: VENISE_SHORTCUT.grip,
+    speedMult: VENISE_SHORTCUT.speedMult,
+  });
+
+  // ------------------------------------------------------------------ Décor
+  const decor = buildVeniseDecor({
+    track,
+    s: { gap, ford, rialto, bridgeCrests },
+    corridor: { x0: xOut, x1: xIn, z: N, half: VENISE_SHORTCUT.halfWidth },
+    rialtoRise: RIALTO_RISE,
+  });
+  splash.mesh.name = 'veniseSplash';
+  track.decor.add(splash.mesh);
+  track.addUpdater((dt, time) => {
+    decor.update(dt, time);
+    splash.update(dt);
+  });
+
+  // ------------------------------------------------------------------ Indices du raccourci (module commun)
+  const hints = buildShortcutHints(track, {
+    entryT,
+    exitT,
+    side: spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z) >= 0 ? 'right' : 'left',
+    entryLateral: Math.abs(spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z)),
+    pathPoints: shortcutPath,
+    theme: 'venise',
+    name: 'Calle stretta',
+    hintText: 'Calle stretta',
+    corridor,
+    dirtWidth: 2 * VENISE_SHORTCUT.halfWidth - 0.6,
+    pathColors: [0x9a948c, 0x86817a],
+  });
+  installShortcutHints(track, [hints]);
+
+  track.movingObstacles = decor.obstacles;
+  track.features = {
+    cobbles,
+    bridgeCrests,
+    rialto,
+    ford,
+    gap,
+    jumpT,
+    corridor,
+    shortcutPath,
+    splash,
+    decor,
+  };
+  return track;
+}

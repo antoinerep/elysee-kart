@@ -1,0 +1,48 @@
+/*
+ * Accessibilité (src/ui/AccessibilitySettings.ts) — classes posées sur <html> :
+ *  a11y-cb (+ a11y-cb-<mode>) : mode daltonien → feux numérotés, feu vert remplacé par un blanc « GO » ;
+ *  a11y-hc : contraste élevé du HUD ; a11y-reduced-motion : clignotements et animations en boucle coupés.
+ */
+.a11y-settings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 20, 0.55); pointer-events: auto; z-index: 50; }
+.a11y-settings.hidden { display: none; }
+.a11y-settings .as-box { max-height: 94vh; overflow-y: auto; min-width: min(440px, 94vw); }
+.a11y-settings .as-row { padding: 6px 10px; }
+.a11y-settings .a11y-info { margin: 8px 0 2px; font-size: 13px; opacity: 0.8; max-width: 420px; }
+.a11y-settings .a11y-close { justify-content: center; }
+
+/* Icône « aide à la conduite » à côté du nom ; mention « assisté » des records. */
+.assist-badge { font-size: 0.85em; font-style: normal; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)); }
+.rec-assisted { padding: 0 5px; border-radius: 6px; background: rgba(127, 200, 255, 0.2); color: #9fd0ff; font-weight: 700; }
+
+/* ── Mode daltonien : feux de départ numérotés (3, 2, 1) + GO, sans dépendre du rouge / vert ── */
+html.a11y-cb #hud .hud-lights i { display: flex; align-items: center; justify-content: center; font: 900 24px/1 system-ui, sans-serif; font-style: normal; color: rgba(255, 255, 255, 0.35); }
+html.a11y-cb #hud .hud-lights i:nth-child(1)::after { content: '3'; }
+html.a11y-cb #hud .hud-lights i:nth-child(2)::after { content: '2'; }
+html.a11y-cb #hud .hud-lights i:nth-child(3)::after { content: '1'; }
+html.a11y-cb #hud .hud-lights i.on { color: #fff; text-shadow: 0 2px 0 #000; }
+html.a11y-cb #hud .hud-lights.go i.on { background: #ffffff; box-shadow: 0 0 22px #ffffff; color: #10132a; text-shadow: none; font-size: 17px; }
+html.a11y-cb #hud .hud-lights.go i::after { content: 'GO'; }
+/* Jauge de drift : liseré blanc franc (les chevrons du libellé portent le niveau). */
+html.a11y-cb #hud .hud-drift.active { outline: 2px solid #fff; }
+
+/* ── Contraste élevé du HUD ── */
+html.a11y-hc #hud .hud-race,
+html.a11y-hc #hud .hud-timer,
+html.a11y-hc #hud .hud-speed { text-shadow: 0 0 3px #000, 0 2px 0 #000, 0 0 8px #000; }
+html.a11y-hc #hud .hud-rank-row,
+html.a11y-hc #hud .hud-feed-msg,
+html.a11y-hc #hud .hud-lights,
+html.a11y-hc #hud .hud-sig-bar,
+html.a11y-hc #hud .hud-wrongway { background: rgba(0, 0, 0, 0.92); border: 2px solid #fff; }
+html.a11y-hc #hud .hud-drift { background: #000; border: 2px solid #fff; }
+html.a11y-hc #hud .hud-item-slot { background: #000; border-color: #fff; }
+html.a11y-hc #hud .hud-pos-num,
+html.a11y-hc #hud .hud-lapnum { color: #fff200; }
+html.a11y-hc .as-box { background: #000; border: 2px solid #fff; }
+
+/* ── Mouvements réduits (prefers-reduced-motion ou option) : pas de clignotement ni d'animation en boucle ── */
+html.a11y-reduced-motion #hud .hud-wrongway .ww-row { animation: none; }
+html.a11y-reduced-motion #hud .hud-wrongway .ww-arrow { transition: none; }
+html.a11y-reduced-motion #hud *,
+html.a11y-reduced-motion .blink { animation-iteration-count: 1 !important; }
+html.a11y-reduced-motion #hud .hud-item-slot.rolling .hud-item-icon { animation: none; }

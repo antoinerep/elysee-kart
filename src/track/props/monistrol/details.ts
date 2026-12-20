@@ -1,8 +1,8 @@
 /**
  * Monistrol-sur-Loire / Haute-Loire — détails locaux (DESIGN.md §7.4, « Détails locaux »), hors piste :
  *
- *  - marché de la place (côté droit, juste après la ligne de départ), sur un parvis de pierre au
- *    niveau de la chaussée, sous parasols :
+ *  - marché de la place du Vallat (côté droit, juste après la ligne de départ), posé sur le dallage
+ *    de la place (town.ts, PLACE_PAVING_TOP), devant les Ursulines, sous parasols :
  *    1. sacs de toile de lentilles vertes du Puy ;
  *    2. dentelle du Puy : napperons sur l'étal + guirlande ajourée blanche tendue au-dessus du marché ;
  *    3. plateau de fromages fermiers (tommes, fourme) sur planche ;
@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { GeometryBatch, mulberry32 } from '../../TrackBuilder';
 import { MONISTROL_ZONES, WALL_HALF_WIDTH } from './layout';
 import { PAL, PRIM, addGable, isKeptOut, put, roadsideFrame, type DecorCtx } from './shared';
+import { PLACE_PAVING_TOP } from './town';
 
 export const MONISTROL_DETAILS_NAME = 'monistrol:details';
 
@@ -200,9 +201,8 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
     stalls.forEach((build, i) => {
       const s = 11 + i * 9.5;
       spline.frameAt(s, P, T, R);
-      roadsideFrame(ctx, s, lat, f, P.y);
-      // parvis de pierre au niveau de la chaussée (le talus descend dessous)
-      put(b, f, PRIM.box, 0, -1.5, 0.9, 9.6, 3.0, 7.0, PAL.stone);
+      // posé sur le dallage de la place du Vallat (town.ts)
+      roadsideFrame(ctx, s, lat, f, P.y + PLACE_PAVING_TOP);
       build(b, f);
       parasol(b, f, 0, 0.7, parasols[i]);
       crate(b, f, 1.9 - (i % 2) * 3.8, 1.5, i % 2 ? 0xd9572b : 0x7fae3e);
@@ -214,7 +214,7 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
     const pts: THREE.Vector3[] = [];
     for (const s of [sA, sB]) {
       spline.frameAt(s, P, T, R);
-      roadsideFrame(ctx, s, lat + 1.4, f, P.y);
+      roadsideFrame(ctx, s, lat + 1.4, f, P.y + PLACE_PAVING_TOP);
       put(b, f, PRIM.box, 0, 1.8, 0, 0.12, 3.6, 0.12, C.woodDark);
       pts.push(new THREE.Vector3(0, 3.55, 0).applyMatrix4(f));
     }

@@ -221,6 +221,27 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
   const pre = new TrackSpline(HAMBOURG_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, 2000, EMBANKMENT_WIDTH, GROUND_Y);
   const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
   const L0 = pre.length;
+  // Virages relevés (auto) : plats sur le pont mobile, dans l'Elbtunnel et sur la Köhlbrandbrücke (y > 0.8).
+  const bankFlat: Array<readonly [number, number]> = [];
+  {
+    const td = tAt(DECK.hinge[0], DECK.hinge[1]);
+    bankFlat.push([td - 10 / L0, td + (DECK.length + 10) / L0]);
+    bankFlat.push([tAt(-30, 320) - 6 / L0, tAt(-115, 320) + 6 / L0]);
+    // Port à conteneurs : cavaliers et portiques enjambent la chaussée (pieds au sol d'origine).
+    for (const c of [...CARRIER_TRACK.map((k) => k.at), ...GANTRY_ANCHORS]) {
+      const tc = tAt(c[0], c[1]);
+      bankFlat.push([tc - 25 / L0, tc + 25 / L0]);
+    }
+    let i0 = -1;
+    for (let i = 0; i <= pre.n; i++) {
+      const up = i < pre.n && pre.py[i] > 0.8;
+      if (up && i0 < 0) i0 = i;
+      if (!up && i0 >= 0) {
+        bankFlat.push([(i0 * pre.ds - 8) / L0, (i * pre.ds + 8) / L0]);
+        i0 = -1;
+      }
+    }
+  }
 
   const track = buildTrack({
     name: 'Hambourg — Hafen Grand Prix',
@@ -234,6 +255,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     boostPads: PAD_ANCHORS.map((p) => ({ t: tAt(p.at[0], p.at[1]), lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
+    bank: { flat: bankFlat },
     environment: { skyColor: 0x9cc7e0, fogColor: 0xbfd3df, fogNear: 200, fogFar: 760 },
     palette: {
       asphalt: 0x4a4f57,
@@ -330,8 +352,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
       return alleyHit;
     }
     if (!hit) return null;
-    hit.grip = 1;
-    hit.speedMult = 1;
+    // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
     if (absLat > W) return hit;
     const s = pr.t * L;
     const d = s - deckS0;
@@ -344,7 +365,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     }
     if (hit.surface === 'road' && s >= wetS0 && s <= wetS1 && absLat <= R) {
       hit.surface = 'cobbles';
-      hit.grip = PORT_GRIP;
+      hit.grip = (hit.grip ?? 1) * PORT_GRIP;
     }
     return hit;
   };

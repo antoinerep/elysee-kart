@@ -13,11 +13,17 @@
  * `Uint8Array` (et non `ArrayBuffer`) — c'était la panne du mode en ligne (tous les messages ignorés).
  * Canal `fast` = DataChannel pré-négocié (`negotiated: true`, id FAST_CHANNEL_ID, non ordonné,
  * maxRetransmits 0) sur le `RTCPeerConnection` exposé par `room.getPeers()` ; repli sur `rel`.
+ *
+ * TURN de secours (`net/turn.ts`, variables `VITE_TURN_*`) : en mode `fallback`, rien au départ ; sur
+ * `peer-connect-failed` (pair vu, connexion directe impossible), message au joueur puis nouvel essai avec TURN :
+ * l'invité rejoint de nouveau la room avec les serveurs TURN (nouvelle connexion), l'hôte les ajoute à sa config
+ * pour les connexions suivantes. En mode `always`, TURN dès le départ.
  */
 import type { Room } from 'trystero';
 import { NET_SIGNAL_TIMEOUT } from '../physics/tuning';
 import { MQTT_BROKERS, NOSTR_RELAYS, TRYSTERO_APP_ID } from './relays';
 import { createFastChannel, iceServers, type IceSettings, type NetChannel, type NetTransport, type TransportDiag, type TransportStats } from './transport';
+import { NO_TURN_MSG, TURN_BLOCKED_MSG, TURN_FAILED_MSG, resolveTurnServers, type TurnConfig } from './turn';
 
 const noop = (): void => {};
 
@@ -63,12 +69,81 @@ export class TrysteroTransport implements NetTransport {
   private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private sendFailLogged = false;
+  /** Config RTC partagée par les jambes (tableau `iceServers` complété en place quand TURN s'active). */
+  private readonly rtcConfig: RTCConfiguration;
+  /** TURN : 'off' (non configuré), 'ready' (configuré, pas encore utilisé), 'active'. */
+  private turnState: 'off' | 'ready' | 'active';
+  private turnRetrying = false;
+  private connectFailReported = false;
 
   constructor(
     private readonly ice: IceSettings,
     private readonly role: 'host' | 'client',
     private readonly mode: TrysteroMode = 'auto',
-  ) {}
+    private readonly turn: TurnConfig | null = null,
+  ) {
+    this.rtcConfig = { iceServers: iceServers(ice) };
+    this.turnState = turn ? 'ready' : 'off';
+  }
+
+  /** TURN manuel (Réseau avancé) déjà présent dans la config ? */
+  private get manualTurn(): boolean {
+    return this.ice.turnUrl.trim() !== '';
+  }
+
+  /** Ajoute les serveurs TURN configurés à la config RTC (en place). */
+  private async activateTurn(): Promise<boolean> {
+    if (!this.turn || this.turnState === 'active') return this.turnState === 'active';
+    const servers = await resolveTurnServers(this.turn);
+    if (servers.length === 0) {
+      this.onLog('TURN : aucun identifiant obtenu (API injoignable ?)');
+      return false;
+    }
+    this.rtcConfig.iceServers = this.rtcConfig.iceServers ?? [];
+    this.rtcConfig.iceServers.push(...servers);
+    this.turnState = 'active';
+    this.onLog(`TURN activé (${servers.length} serveur·s)`);
+    return true;
+  }
+
+  /** Pair vu mais connexion directe échouée : message clair, puis nouvel essai via TURN si disponible. */
+  private async onConnectFailed(): Promise<void> {
+    if (this.closed) return;
+    if (this.turnState === 'ready' && !this.turnRetrying) {
+      this.turnRetrying = true;
+      this.onError(TURN_BLOCKED_MSG);
+      const ok = await this.activateTurn();
+      if (!ok || this.closed) {
+        this.onError(NO_TURN_MSG);
+        return;
+      }
+      // Invité sans pair connecté : on rejoint de nouveau la room avec TURN (nouvelles connexions).
+      if (this.role === 'client' && this.peerLeg.size === 0) await this.restartLegs();
+      return;
+    }
+    if (this.turnRetrying && this.turnState === 'active') {
+      // Un échec juste après la relance peut venir de l'ancienne tentative : on ne le signale qu'une fois.
+      if (this.connectFailReported) return;
+      this.connectFailReported = true;
+      this.onError(TURN_FAILED_MSG);
+      return;
+    }
+    if (this.connectFailReported) return;
+    this.connectFailReported = true;
+    this.onError(this.manualTurn || this.turnState === 'active' ? TURN_FAILED_MSG : NO_TURN_MSG);
+  }
+
+  /** Quitte et rejoint la room (mêmes stratégies) avec la config RTC courante. */
+  private async restartLegs(): Promise<void> {
+    const names = this.legs.map((l) => l.name);
+    for (const l of this.legs) void l.room.leave();
+    this.legs.length = 0;
+    this.selfId = '';
+    if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+    this.fallbackTimer = null;
+    this.onLog('Nouvel essai de connexion via TURN…');
+    for (const n of names.length > 0 ? names : ['nostr' as LegName]) await this.addLeg(n).catch((e: unknown) => this.onLog(`Relance ${n} impossible : ${String(e)}`));
+  }
 
   get kindDetail(): string {
     return `trystero-${this.legs.map((l) => l.name).join('+') || 'none'}`;
@@ -76,6 +151,7 @@ export class TrysteroTransport implements NetTransport {
 
   async join(roomId: string): Promise<void> {
     this.roomId = roomId;
+    if (this.turn?.mode === 'always') await this.activateTurn();
     const first: LegName = this.mode === 'mqtt' ? 'mqtt' : 'nostr';
     await this.addLeg(first);
     if (this.mode !== 'auto') return;
@@ -103,7 +179,7 @@ export class TrysteroTransport implements NetTransport {
         appId: TRYSTERO_APP_ID,
         // Identité éphémère : deux onglets du même navigateur restent deux joueurs distincts.
         identity: 'none',
-        rtcConfig: { iceServers: iceServers(this.ice) },
+        rtcConfig: this.rtcConfig,
         relayConfig: { urls: [...relays], warnOnRelayFailure: false },
       },
       this.roomId,
@@ -149,8 +225,7 @@ export class TrysteroTransport implements NetTransport {
     });
     room.onError((e) => {
       this.onLog(`Erreur ${name} : ${e.code}${'peerId' in e && e.peerId ? ` (${e.peerId.slice(0, 6)})` : ''}`);
-      if (e.code === 'peer-connect-failed')
-        this.onError('Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN.');
+      if (e.code === 'peer-connect-failed') void this.onConnectFailed();
       else if (e.code === 'relay-failed' && this.legs.length <= 1) this.onError("Impossible de joindre l'hémicycle (relais injoignables) — réessayez.");
     });
     const self = await room.getSelf();
@@ -250,7 +325,7 @@ export class TrysteroTransport implements NetTransport {
       }
       for (const [url, ws] of Object.entries(sockets)) if (wanted.has(normUrl(url)) && ws.readyState === 1) open++;
     }
-    return { strategies: this.legs.map((l) => l.name), relaysOpen: open, relaysTotal: total };
+    return { strategies: this.legs.map((l) => l.name), relaysOpen: open, relaysTotal: total, turn: this.manualTurn ? 'manuel' : this.turnState };
   }
 
   close(): void {

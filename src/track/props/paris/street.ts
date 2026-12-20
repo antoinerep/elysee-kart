@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { GeometryBatch } from '../../TrackBuilder';
-import { PARIS, type ParisKit } from './kit';
+import { PARIS, type ParisKit, whiteVertexColors } from './kit';
 
 const AWNING_RED = 0xa8262f;
 const KIOSK_GREEN = 0x2f5d3a;
@@ -26,12 +26,11 @@ export function addCafeTerrace(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4
   for (let i = 0; i < tables; i++) {
     const x = -w / 2 + 1.7 + i * 2.4;
     for (const z of [-1.4, 0.4]) {
-      kit.put(b, m, kit.cyl, x, 0.36, z, 0.06, 0.72, 0.06, PARIS.iron);
-      kit.put(b, m, kit.cyl12, x, 0.74, z, 0.38, 0.04, 0.38, 0xd8d2c4); // guéridon marbre
+      kit.put(b, m, kit.box, x, 0.36, z, 0.08, 0.72, 0.08, PARIS.iron);
+      kit.put(b, m, kit.cyl, x, 0.74, z, 0.38, 0.04, 0.38, 0xd8d2c4); // guéridon marbre
       for (const dx of [-0.6, 0.6]) {
-        kit.put(b, m, kit.box, x + dx, 0.45, z, 0.42, 0.06, 0.42, RATTAN); // assise
+        kit.put(b, m, kit.box, x + dx, 0.3, z, 0.42, 0.36, 0.42, RATTAN); // assise (pieds en ombre)
         kit.put(b, m, kit.box, x + dx * 1.35, 0.75, z, 0.06, 0.6, 0.42, RATTAN); // dossier
-        kit.put(b, m, kit.box, x + dx, 0.22, z, 0.36, 0.44, 0.04, PARIS.iron); // pieds
       }
     }
   }
@@ -68,7 +67,7 @@ export function addMorrisColumn(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix
 export function addBikeStation(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, bikes = 6): void {
   kit.put(b, m, kit.box, -bikes * 0.45 - 0.8, 0.9, 0, 0.5, 1.8, 0.35, 0x8a9399); // borne
   kit.put(b, m, kit.box, -bikes * 0.45 - 0.8, 1.4, 0.18, 0.36, 0.3, 0.02, 0x30363f); // écran
-  const wheel = new THREE.TorusGeometry(0.33, 0.04, 4, 10);
+  const wheel = new THREE.TorusGeometry(0.33, 0.04, 3, 8);
   for (let i = 0; i < bikes; i++) {
     const x = -bikes * 0.45 + 0.45 + i * 0.9;
     kit.put(b, m, kit.box, x, 0.45, -0.6, 0.12, 0.9, 0.12, 0x8a9399); // point d'attache
@@ -118,4 +117,51 @@ export function buildBateauMouche(kit: ParisKit): THREE.BufferGeometry {
   kit.put(b, I, kit.box, 10.5, 2.6, 0, 2.05, 0.6, 3.65, PARIS.window);
   kit.put(b, I, kit.cyl, -12.5, 3.2, 0, 0.06, 2.4, 0.06, PARIS.iron);
   return b.build();
+}
+
+/** Vert « mobilier parisien » (fonte peinte : bancs, fontaines, entrées de métro). */
+const FONTE_GREEN = 0x2d5444;
+
+/**
+ * Entrée de métro « Art nouveau » générique (sans logo ni texte) : trémie d'escalier, balustrade en
+ * fonte verte, deux candélabres recourbés à globes ambrés et fronton à panneau crème. Repère : +z vers
+ * la chaussée, l'escalier descend selon −x.
+ */
+export function addMetroEntrance(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): void {
+  kit.put(b, m, kit.box, 0, 0.04, 0, 5.6, 0.08, 2.6, 0x16181b); // trémie (sombre)
+  for (let k = 0; k < 4; k++) kit.put(b, m, kit.box, -1.6 + k * 0.9, 0.06, 0, 0.12, 0.1, 2.2, 0x55524c); // marches
+  // balustrade en U
+  kit.put(b, m, kit.box, 0, 0.5, 1.35, 5.8, 0.9, 0.08, FONTE_GREEN);
+  kit.put(b, m, kit.box, 0, 0.5, -1.35, 5.8, 0.9, 0.08, FONTE_GREEN);
+  kit.put(b, m, kit.box, -2.85, 0.5, 0, 0.08, 0.9, 2.7, FONTE_GREEN);
+  // candélabres recourbés (tiges « végétales ») + globes ambrés
+  for (const z of [-1.35, 1.35]) {
+    kit.put(b, m, kit.box, 2.85, 1.6, z, 0.16, 3.2, 0.16, FONTE_GREEN);
+    kit.put(b, m, kit.box, 2.85, 3.35, z * 0.82, 0.14, 0.6, 0.14, FONTE_GREEN, 0, z > 0 ? -0.5 : 0.5);
+    kit.put(b, m, kit.cone8, 2.85, 3.75, z * 0.68, 0.22, 0.55, 0.22, 0xf08a24, 0, Math.PI);
+  }
+  // fronton : traverse + panneau crème (sans texte)
+  kit.put(b, m, kit.box, 2.85, 2.7, 0, 0.12, 0.12, 2.7, FONTE_GREEN);
+  kit.put(b, m, kit.box, 2.88, 2.35, 0, 0.06, 0.5, 1.9, 0xe8d9a0);
+}
+
+/** Fontaine Wallace : socle, quatre cariatides stylisées, dôme festonné — fonte vert bouteille. */
+export function addWallaceFountain(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): void {
+  kit.put(b, m, kit.cyl, 0, 0.35, 0, 0.55, 0.7, 0.55, FONTE_GREEN);
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    kit.put(b, m, kit.box, Math.sin(a) * 0.28, 1.35, Math.cos(a) * 0.28, 0.16, 1.3, 0.16, FONTE_GREEN, a);
+  }
+  kit.put(b, m, kit.cyl, 0, 2.05, 0, 0.5, 0.12, 0.5, FONTE_GREEN);
+  kit.put(b, m, kit.cone8, 0, 2.4, 0, 0.5, 0.6, 0.5, FONTE_GREEN);
+}
+
+/** Banc Davioud (InstancedMesh) : assise et dossier à lattes vertes, pieds en fonte. Face vers +z. */
+export function davioudBenchGeometry(kit: ParisKit): THREE.BufferGeometry {
+  const b = new GeometryBatch();
+  const I = new THREE.Matrix4();
+  kit.put(b, I, kit.box, 0, 0.45, 0, 1.9, 0.07, 0.45, FONTE_GREEN);
+  kit.put(b, I, kit.box, 0, 0.78, -0.24, 1.9, 0.45, 0.06, FONTE_GREEN, 0, -0.18);
+  for (const x of [-0.8, 0.8]) kit.put(b, I, kit.box, x, 0.3, -0.03, 0.08, 0.6, 0.5, PARIS.iron);
+  return whiteVertexColors(b.build());
 }

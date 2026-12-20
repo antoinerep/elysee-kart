@@ -203,8 +203,7 @@ export function createBerlinTrack(): BerlinTrack {
   const sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = baseSample(x, z);
     if (!hit) return null;
-    hit.grip = 1;
-    hit.speedMult = 1;
+    // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
     if (hit.surface !== 'road') return hit;
     const pr = spline.project(probe.set(x, 0, z));
     const s = pr.t * L;
@@ -214,16 +213,16 @@ export function createBerlinTrack(): BerlinTrack {
       const dz = (z - pd.z) / 0.7;
       if (dx * dx + dz * dz < pd.r * pd.r) {
         hit.surface = 'cobbles';
-        hit.grip = BERLIN_PUDDLE_GRIP;
+        hit.grip = (hit.grip ?? 1) * BERLIN_PUDDLE_GRIP;
         return hit;
       }
     }
     if (inCobbles(s)) {
       hit.surface = 'cobbles';
-      hit.grip = BERLIN_COBBLES_GRIP;
-      hit.speedMult = BERLIN_COBBLES_SPEED;
+      hit.grip = (hit.grip ?? 1) * BERLIN_COBBLES_GRIP;
+      hit.speedMult = (hit.speedMult ?? 1) * BERLIN_COBBLES_SPEED;
     } else if ((inRange(s, potsdam) || inRange(s, alex)) && Math.abs(pr.lateral - RAIL_LATERAL) < 0.9) {
-      hit.grip = BERLIN_RAIL_GRIP;
+      hit.grip = (hit.grip ?? 1) * BERLIN_RAIL_GRIP;
     }
     return hit;
   };

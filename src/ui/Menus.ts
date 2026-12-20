@@ -5,7 +5,8 @@
  */
 import type { CharacterDef, Difficulty, TrackVariantId } from '../core/types';
 import type { MenuAction } from '../core/Input';
-import { controlsHtml, hexColor } from './Hud';
+import { hexColor } from './Hud';
+import './menus.css';
 import { signatureIconSvg } from './sigIcons';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { onKeysChange, splitControlsHtml } from '../core/keyBindings';
@@ -77,26 +78,102 @@ const GHOST_CHOICES: readonly { id: TimeTrialGhostChoice; label: string }[] = [
 /** Catégorie des records du contre-la-montre (cf. src/ghost/GhostDirector). */
 const TT_CATEGORY = 'tt';
 
-/** Boutons du titre (index de navigation) : 1 joueur, Pouvoirs, 2 joueurs (affichés 1 joueur · 2 joueurs / Pouvoirs). */
+/**
+ * Boutons du titre (index de navigation). Disposition compacte (retour PO « le menu ne tient pas à l'écran ») :
+ *  - rangée 0 : gros bouton « Jouer » (1 joueur) ;
+ *  - rangée 1 : modes (2 joueurs · En ligne · Grand Prix · Contre-la-montre · Bataille) ;
+ *  - rangée 2 : secondaires, plus petits (Pouvoirs · Records · Commandes · Son · Graphismes · Cookies).
+ * ←→ parcourt « Jouer » + modes (une seule boucle) ou la rangée secondaire ; ↑↓ change de rangée.
+ */
 const TITLE_SOLO = 0;
 const TITLE_POWERS = 1;
 const TITLE_DUO = 2;
-/** En ligne (src/net) — bouton « En ligne » à droite de « Pouvoirs ». */
 const TITLE_ONLINE = 3;
-/** Records (localStorage) — bouton « Records » entre « Pouvoirs » et « En ligne ». */
 const TITLE_RECORDS = 4;
-/** Grand Prix (src/grandprix) — bouton « Grand Prix » entre « 1 joueur » et « 2 joueurs ». */
 const TITLE_GP = 5;
-/** 1re rangée du titre, de gauche à droite. */
-/** Contre-la-montre (src/ghost) — bouton « Contre-la-montre » entre « Grand Prix » et « 2 joueurs ». */
 const TITLE_TT = 6;
-/** Bataille « Débat télévisé » (src/battle) — bouton « Bataille » après « 2 joueurs ». */
 const TITLE_BATTLE = 7;
-const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE];
-/** 2e rangée du titre, de gauche à droite. */
-/** Commandes (réattribution des touches, src/ui/ControlsScreen.ts) — bouton « Commandes » en fin de 2e rangée. */
 const TITLE_KEYS = 8;
-const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE, TITLE_KEYS];
+const TITLE_AUDIO = 9;
+const TITLE_GFX = 10;
+const TITLE_COOKIES = 11;
+/** Bouton 🔊/🔇 : coupe tout le son en un clic (persisté), à côté de « Son » (panneau détaillé). */
+const TITLE_MUTE = 12;
+/** Panneau « Accessibilité » (aides à la conduite, mode daltonien…), à côté de « Graphismes ». */
+const TITLE_A11Y = 13;
+/** Tutoriel interactif (src/tutorial), rangée secondaire (après « Accessibilité »). */
+const TITLE_TUTORIAL = 14;
+/** Proposition « Première fois ? » (1re visite) : Oui / Plus tard — rangée au-dessus de « Jouer ». */
+const TITLE_TUTO_YES = 15;
+const TITLE_TUTO_LATER = 16;
+const TITLE_PROMPT = [TITLE_TUTO_YES, TITLE_TUTO_LATER];
+/** Rangée « proposition du tutoriel » (index logique, affichée en premier). */
+const ROW_PROMPT = 3;
+const TITLE_MODES = [TITLE_DUO, TITLE_ONLINE, TITLE_GP, TITLE_TT, TITLE_BATTLE];
+/** Boucle ←→ de « Jouer » et des modes. */
+const TITLE_ROW1 = [TITLE_SOLO, ...TITLE_MODES];
+const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_KEYS, TITLE_AUDIO, TITLE_MUTE, TITLE_GFX, TITLE_A11Y, TITLE_TUTORIAL, TITLE_COOKIES];
+const TITLE_LABELS: Record<number, string> = {
+  [TITLE_SOLO]: 'Jouer <small>1 joueur</small>',
+  [TITLE_DUO]: '2 joueurs',
+  [TITLE_ONLINE]: 'En ligne',
+  [TITLE_GP]: 'Grand Prix',
+  [TITLE_TT]: 'Contre-la-montre',
+  [TITLE_BATTLE]: 'Bataille',
+  [TITLE_POWERS]: 'Pouvoirs',
+  [TITLE_TUTORIAL]: 'Tutoriel',
+  [TITLE_RECORDS]: 'Records',
+  [TITLE_KEYS]: 'Commandes',
+  [TITLE_AUDIO]: 'Son',
+  [TITLE_GFX]: 'Graphismes',
+  [TITLE_A11Y]: 'Accessibilité',
+  [TITLE_COOKIES]: 'Cookies',
+  [TITLE_MUTE]: muteIcon(false),
+};
+const TITLE_CLASSES: Record<number, string> = {
+  [TITLE_SOLO]: 'play-btn solo-btn',
+  [TITLE_DUO]: 'duo-btn',
+  [TITLE_ONLINE]: 'online-btn',
+  [TITLE_GP]: 'gp-btn',
+  [TITLE_TT]: 'tt-btn',
+  [TITLE_BATTLE]: 'battle-btn',
+  [TITLE_POWERS]: 'title-sec powers-btn',
+  [TITLE_TUTORIAL]: 'title-sec tuto-btn',
+  [TITLE_RECORDS]: 'title-sec records-btn',
+  [TITLE_KEYS]: 'title-sec keys-btn',
+  [TITLE_AUDIO]: 'title-sec audio-btn',
+  [TITLE_GFX]: 'title-sec gfx-btn',
+  [TITLE_A11Y]: 'title-sec a11y-btn',
+  [TITLE_MUTE]: 'title-sec mute-btn',
+  // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
+  [TITLE_COOKIES]: 'title-sec cookies-btn ek-consent-link hidden',
+};
+const TITLE_HINTS: Record<number, string> = {
+  [TITLE_DUO]: 'Écran partagé sur un même clavier',
+  [TITLE_TUTORIAL]: 'Apprends à piloter en 2 minutes',
+  [TITLE_COOKIES]: 'Paramètres des cookies (mesure d’audience)',
+  [TITLE_MUTE]: 'Couper / rétablir le son',
+};
+
+/** Libellé du bouton muet (icône seule, lisible par les lecteurs d'écran via aria-label). */
+export function muteIcon(muted: boolean): string {
+  return muted ? '🔇' : '🔊';
+}
+/** Astuces du titre (une ligne, tournante) — clavier / tactile. */
+const TITLE_TIPS_KB: readonly string[] = [
+  'Drift : braque vers l’intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
+  'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
+  '<kbd>M</kbd> son · <kbd>G</kbd> graphismes · <kbd>H</kbd> aide des touches en course',
+  'Touches (et 2 joueurs sur un clavier) : menu « Commandes ».',
+  'Jauge de signature pleine : chaque pilote a son coup spécial, voir « Pouvoirs ».',
+];
+const TITLE_TIPS_TOUCH: readonly string[] = [
+  'Drift : maintiens « Drift » en braquant → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
+  'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
+  'Jauge de signature pleine : chaque pilote a son coup spécial, voir « Pouvoirs ».',
+];
+/** Période de rotation des astuces du titre (ms, hors boucle de jeu). */
+const TITLE_TIP_MS = 6000;
 
 /** v0.2.3 — Choix « Tours » de l'écran circuit (défaut 3 = RACE_LAPS). */
 export const LAP_CHOICES: readonly number[] = [1, 3, 5];
@@ -226,6 +303,20 @@ export class Menus {
   onOnline: (() => void) | null = null;
   /** Écran « Commandes » (réattribution des touches) — bouton du titre. */
   onControls: (() => void) | null = null;
+  /** Panneaux « Son » (touche M) et « Graphismes » (touche G) — boutons secondaires du titre. */
+  onAudio: (() => void) | null = null;
+  onGraphics: (() => void) | null = null;
+  /** Panneau « Accessibilité » (aides à la conduite, mode daltonien…). */
+  onAccessibility: (() => void) | null = null;
+  /** Tutoriel interactif (bouton « Tutoriel » ou « Oui » de la proposition de 1re visite). */
+  onTutorial: (() => void) | null = null;
+  /** « Plus tard » de la proposition de 1re visite (mémorisé par le Game). */
+  onTutorialLater: (() => void) | null = null;
+  private readonly tutoPrompt: HTMLElement;
+  /** Bouton 🔊/🔇 du titre (le Game bascule le son ; état affiché via `setMuted`). */
+  onMute: (() => void) | null = null;
+  /** « Cookies » — voir `setCookiesAction`. */
+  private onCookies: (() => void) | null = null;
   /** Grand Prix (src/grandprix) — bouton « Grand Prix » du titre. */
   onGrandPrix: (() => void) | null = null;
   /**
@@ -255,27 +346,33 @@ export class Menus {
       'overlay title',
       root,
       `<div class="title-box">
-        <h1>Élysée Kart <span>— v0.2</span></h1>
-        <p class="subtitle">Course, Bots &amp; Objets</p>
-        <p class="blink">Appuie sur <kbd>Entrée</kbd> / <kbd>A</kbd> pour jouer</p>
-        <div class="menu-buttons title-buttons"></div>
-        <p class="tip"><kbd>M</kbd> réglages du son (muet, musique, effets)</p>
-        <div class="title-controls"></div>
-        <p class="tip">Drift en braquant vers l'intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !<br/>
-        Au départ, accélère juste avant le feu vert pour un départ turbo… mais pas trop tôt.</p>
+        <div class="title-head">
+          <h1>Élysée Kart <span>— v0.2</span></h1>
+          <p class="subtitle">Course, Bots &amp; Objets</p>
+        </div>
+        <div class="menu-buttons title-buttons">
+          <div class="title-row title-tuto hidden"><span>Première fois ? Apprends à piloter en 2 minutes</span></div>
+          <div class="title-row title-main"></div>
+          <div class="title-row title-modes"></div>
+          <div class="title-row title-secondary"></div>
+        </div>
+        <p class="tip title-tip"></p>
       </div>`,
     );
     this.title.addEventListener('click', () => {
       this.selectTitle(0);
       this.nav('confirm');
     });
-    const tb = this.title.querySelector('.title-buttons') as HTMLElement;
-    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix', 'Contre-la-montre', 'Bataille', 'Commandes'];
-    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE, TITLE_KEYS];
+    const rows: [HTMLElement, number[]][] = [
+      [this.title.querySelector('.title-main') as HTMLElement, [TITLE_SOLO]],
+      [this.title.querySelector('.title-modes') as HTMLElement, TITLE_MODES],
+      [this.title.querySelector('.title-secondary') as HTMLElement, TITLE_ROW2],
+    ];
     const made: HTMLButtonElement[] = [];
-    domOrder.forEach((i) => {
-      if (i === TITLE_POWERS) el('div', 'title-break', tb);
-      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}${i === TITLE_TT ? ' tt-btn' : ''}${i === TITLE_BATTLE ? ' battle-btn' : ''}${i === TITLE_KEYS ? ' keys-btn' : ''}`, tb, labels[i]);
+    for (const [row, ids] of rows) for (const i of ids) {
+      const b = el('button', `menu-btn ${TITLE_CLASSES[i]}`, row, TITLE_LABELS[i]);
+      b.type = 'button';
+      if (TITLE_HINTS[i]) b.title = TITLE_HINTS[i];
       made[i] = b;
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -284,16 +381,36 @@ export class Menus {
       });
       b.addEventListener('mouseenter', () => this.selectTitle(i));
       onPress(b, () => this.selectTitle(i));
-    });
+    }
+    // Proposition du tutoriel (1re visite) : boutons hors `.menu-btn` (« Jouer » reste le 1er bouton du titre).
+    this.tutoPrompt = this.title.querySelector('.title-tuto') as HTMLElement;
+    for (const [i, label, cls] of [
+      [TITLE_TUTO_YES, 'Oui', 'tuto-yes'],
+      [TITLE_TUTO_LATER, 'Plus tard', 'tuto-later'],
+    ] as const) {
+      const b = el('button', `tuto-prompt-btn ${cls}`, this.tutoPrompt, label);
+      b.type = 'button';
+      made[i] = b;
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.selectTitle(i);
+        this.nav('confirm');
+      });
+      b.addEventListener('mouseenter', () => this.selectTitle(i));
+      onPress(b, () => this.selectTitle(i));
+    }
     this.titleButtons.push(...made);
-    // Aide clavier du titre et de l'écran pilote : toujours les touches réellement attribuées.
-    const titleControls = this.title.querySelector('.title-controls') as HTMLElement;
-    const refreshKeys = (): void => {
-      titleControls.innerHTML = controlsHtml();
+    // Une seule ligne d'astuce, tournante (le tableau des commandes vit dans « Commandes » et l'aide H).
+    this.titleTip = this.title.querySelector('.title-tip') as HTMLElement;
+    // 1re astuce après l'initialisation du mode mobile (classe .mk-mobile posée juste après le Game).
+    window.setTimeout(() => this.rotateTip(), 0);
+    window.setInterval(() => {
+      if (this.screen === 'title') this.rotateTip();
+    }, TITLE_TIP_MS);
+    // Aide clavier de l'écran pilote (2 joueurs) : toujours les touches réellement attribuées.
+    onKeysChange(() => {
       if (this.charKeys) this.refreshCharStep();
-    };
-    titleControls.innerHTML = controlsHtml();
-    onKeysChange(refreshKeys);
+    });
 
     // ── Bataille « Débat télévisé » : joueurs + difficulté, puis choix des pilotes ──
     this.battleScreen = el('div', 'overlay menu battle-setup hidden', root);
@@ -348,7 +465,6 @@ export class Menus {
     // ── Records ──
     this.recordsScreen = el('div', 'overlay menu records hidden', root);
     const rbox = el('div', 'menu-box records-box', this.recordsScreen, '<h2>Records</h2>');
-    Object.assign(rbox.style, { maxHeight: '92vh', display: 'flex', flexDirection: 'column' });
     this.recTrackRow = el('div', 'diff-row rec-tracks', rbox, '<span>Circuit</span>');
     this.recDiffRow = el('div', 'diff-row rec-diffs', rbox, '<span>Difficulté</span>');
     this.recTrackIds = tracks.filter((t) => t.available).map((t) => t.id);
@@ -460,10 +576,12 @@ export class Menus {
       this.nav('back');
     });
     const tlist = el('div', 'track-list', tbox);
+    // Grille sur 2 rangées (3 au-delà de 12 circuits) : l'écran tient sans défilement même avec les villes à venir.
+    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(6, Math.ceil(tracks.length / 2)))));
     tracks.forEach((t, i) => {
       const card = el('div', `track-card${t.available ? '' : ' soon'}`, tlist);
       card.innerHTML = `<div class="track-city">${t.city}</div><div class="track-name">${t.name}</div>${
-        t.available ? '<div class="track-rec" style="font-size:12px;line-height:1.35;margin-top:6px;color:#ffd23f;opacity:.9"></div>' : `<div class="track-soon">Bientôt (${t.milestone})</div>`
+        t.available ? '<div class="track-rec"></div>' : `<div class="track-soon">Bientôt (${t.milestone})</div>`
       }`;
       const hover = (): void => {
         this.trackRow = 0;
@@ -627,16 +745,35 @@ export class Menus {
       case 'title':
         // Disposition : [1 joueur] [2 joueurs] / [Pouvoirs] [En ligne]
         if (a === 'left' || a === 'right') {
-          const k = TITLE_ROW2.indexOf(this.titleSel);
-          if (k >= 0) this.selectTitle(TITLE_ROW2[(k + (a === 'left' ? TITLE_ROW2.length - 1 : 1)) % TITLE_ROW2.length]);
-          else {
-            const j = Math.max(0, TITLE_ROW1.indexOf(this.titleSel));
-            this.selectTitle(TITLE_ROW1[(j + (a === 'left' ? TITLE_ROW1.length - 1 : 1)) % TITLE_ROW1.length]);
-          }
-        } else if (a === 'down' || a === 'up') this.selectTitle(TITLE_ROW2.includes(this.titleSel) ? TITLE_SOLO : TITLE_POWERS);
-        else if (a === 'confirm') {
+          const row = TITLE_ROW2.includes(this.titleSel) ? this.titleRow(2) : TITLE_PROMPT.includes(this.titleSel) ? TITLE_PROMPT : TITLE_ROW1;
+          const j = Math.max(0, row.indexOf(this.titleSel));
+          this.selectTitle(row[(j + (a === 'left' ? row.length - 1 : 1)) % row.length]);
+        } else if (a === 'down' || a === 'up') {
+          // Rangées visuelles : Jouer → modes → secondaires (bouclage), colonne conservée au mieux.
+          // (+ proposition du tutoriel au-dessus de « Jouer » quand elle est affichée)
+          const order = this.tutoPromptVisible ? [ROW_PROMPT, 0, 1, 2] : [0, 1, 2];
+          const cur = this.titleSel === TITLE_SOLO ? 0 : TITLE_MODES.includes(this.titleSel) ? 1 : TITLE_PROMPT.includes(this.titleSel) ? ROW_PROMPT : 2;
+          const pos = Math.max(0, order.indexOf(cur));
+          const next = order[(pos + (a === 'down' ? 1 : order.length - 1)) % order.length];
+          const from = this.titleRow(cur);
+          const to = this.titleRow(next);
+          const k = Math.max(0, from.indexOf(this.titleSel));
+          const col = from.length > 1 ? k / (from.length - 1) : 0;
+          this.selectTitle(to[Math.round(col * (to.length - 1))] ?? TITLE_SOLO);
+        } else if (a === 'confirm') {
           this.battleMode = false;
-          if (this.titleSel === TITLE_BATTLE) {
+          if (this.titleSel === TITLE_TUTORIAL || this.titleSel === TITLE_TUTO_YES) {
+            this.setTutorialPrompt(false);
+            this.onTutorial?.();
+          } else if (this.titleSel === TITLE_TUTO_LATER) {
+            this.setTutorialPrompt(false);
+            this.onTutorialLater?.();
+          } else if (this.titleSel === TITLE_AUDIO) this.onAudio?.();
+          else if (this.titleSel === TITLE_MUTE) this.onMute?.();
+          else if (this.titleSel === TITLE_GFX) this.onGraphics?.();
+          else if (this.titleSel === TITLE_A11Y) this.onAccessibility?.();
+          else if (this.titleSel === TITLE_COOKIES) this.onCookies?.();
+          else if (this.titleSel === TITLE_BATTLE) {
             this.ttMode = false;
             this.gpPick = null;
             this.show('battle');
@@ -882,6 +1019,53 @@ export class Menus {
     this.titleButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
   }
 
+  /** Boutons visibles d'une rangée du titre (0 = Jouer, 1 = modes, 2 = secondaires). */
+  private titleRow(r: number): number[] {
+    const ids = r === 0 ? [TITLE_SOLO] : r === 1 ? TITLE_MODES : r === ROW_PROMPT ? TITLE_PROMPT : TITLE_ROW2;
+    return ids.filter((i) => !this.titleButtons[i]?.classList.contains('hidden'));
+  }
+
+  private tipIndex = -1;
+  private readonly titleTip: HTMLElement;
+
+  /** Astuce suivante du titre (une ligne). */
+  private rotateTip(): void {
+    const touch = document.documentElement.classList.contains('mk-mobile');
+    const tips = touch ? TITLE_TIPS_TOUCH : TITLE_TIPS_KB;
+    this.tipIndex = (this.tipIndex + 1) % tips.length;
+    this.titleTip.innerHTML = tips[this.tipIndex];
+  }
+
+  /** Proposition « Première fois ? » du titre (non bloquante ; « Jouer » reste sélectionné). */
+  setTutorialPrompt(show: boolean): void {
+    this.tutoPrompt.classList.toggle('hidden', !show);
+    if (!show && TITLE_PROMPT.includes(this.titleSel)) this.selectTitle(TITLE_SOLO);
+  }
+
+  get tutoPromptVisible(): boolean {
+    return !this.tutoPrompt.classList.contains('hidden');
+  }
+
+  /** Affiche l'état du son sur le bouton 🔊/🔇 du titre. */
+  setMuted(muted: boolean): void {
+    const b = this.titleButtons[TITLE_MUTE];
+    if (!b) return;
+    b.textContent = muteIcon(muted);
+    b.setAttribute('aria-label', muted ? 'Son coupé — rétablir le son' : 'Couper le son');
+    b.setAttribute('aria-pressed', String(muted));
+    b.classList.toggle('muted', muted);
+  }
+
+  /**
+   * Bouton « Cookies » du titre (rangée secondaire) : `fn` rouvre le bandeau de consentement (src/analytics).
+   * null = masqué (mesure d'audience désactivée).
+   */
+  setCookiesAction(fn: (() => void) | null): void {
+    this.onCookies = fn;
+    this.titleButtons[TITLE_COOKIES]?.classList.toggle('hidden', !fn);
+    if (!fn && this.titleSel === TITLE_COOKIES) this.selectTitle(TITLE_POWERS);
+  }
+
   /** Branche le carnet de records (Game) et rafraîchit les cartes de circuit. */
   setRecords(book: RecordBook | null): void {
     this.records = book;
@@ -917,7 +1101,7 @@ export class Menus {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       const date = new Date(e.date).toLocaleDateString('fr-FR');
-      rows += `<tr><td>${i + 1}.</td><td><b>${formatTime(e.time)}</b></td><td>${this.charName(e.characterId)}</td><td style="opacity:.65">${date}</td></tr>`;
+      rows += `<tr><td>${i + 1}.</td><td><b>${formatTime(e.time)}</b></td><td>${this.charName(e.characterId)}${e.assisted ? ' <small class="rec-assisted" title="Aide à la conduite active">assisté</small>' : ''}</td><td style="opacity:.65">${date}</td></tr>`;
     }
     if (!rows) rows = '<tr><td colspan="4" style="opacity:.6">Aucun temps</td></tr>';
     return `<div class="rec-cat" style="background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px"><div style="font-weight:800;color:#ffd23f">${title}</div><table class="rec-table" style="width:100%;font-size:14px">${rows}</table></div>`;

@@ -11,6 +11,8 @@
   font-family: inherit;
   pointer-events: auto;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  /* Place du bandeau cookies (src/analytics/ConsentBanner.ts) : il ne masque aucun bouton. */
+  padding-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--ek-consent-h, 0px));
   overflow-y: auto;
 }
 .net-lobby.hidden { display: none; }
@@ -181,3 +183,88 @@
 .net-top-toast.hidden { display: none; }
 /* Liste publique : salons en course en bas, grisés */
 .net-public-room.racing { opacity: 0.5; }
+
+/* ───────── Téléphone en paysage / fenêtre basse : salon compact (retour PO « ne tient pas à l'écran ») ───────── */
+@media (max-height: 500px) {
+  .net-lobby { padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(6px, env(safe-area-inset-bottom)) + var(--ek-consent-h, 0px)) max(8px, env(safe-area-inset-left)); }
+  .net-box { position: relative; padding: 8px 12px; border-radius: 14px; box-shadow: 0 4px 0 #10132a; }
+  .net-box h2 { font-size: 20px; margin: 0 0 2px; min-height: 40px; display: flex; align-items: center; }
+  .net-box .net-sub { font-size: 11px; margin: 0 0 4px; }
+  .net-row { margin: 4px 0; gap: 8px; }
+  .net-lobby input[type='text'], .net-lobby input[type='password'], .net-lobby select { font-size: 14px; padding: 6px 8px; min-height: 40px; }
+  .net-btn { font-size: 14px; padding: 6px 12px; }
+  .net-btn.primary:not(:disabled) { font-size: 15px; padding: 6px 16px; }
+  .net-tip { display: none; }
+  .net-status { margin: 2px 0; font-size: 12px; min-height: 0; }
+  /* Accueil : pseudo · créer · code sur des lignes partagées ; « Retour » en haut à droite. */
+  .net-home { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+  .net-home > h2, .net-home > .net-sub, .net-home > .net-public, .net-home > .net-adv, .net-home > .net-status, .net-home > .net-diag-log { flex-basis: 100%; }
+  .net-home > .net-row:last-child { position: absolute; top: 6px; right: 112px; margin: 0; }
+  .net-public { margin: 4px 0; padding: 6px 10px; }
+  .net-public-list { max-height: 104px; margin-top: 4px; }
+  .net-adv { margin-top: 2px; font-size: 12px; }
+  /* Salon : code + lien sur une ligne, deux colonnes même en 667 px, grille de pilotes dense. */
+  .net-room > h2 { position: absolute; top: 8px; right: 112px; /* coin droit : bouton 🔊/🔇 */ min-height: 0; font-size: 15px; opacity: 0.85; }
+  .net-code { font-size: 26px; letter-spacing: 6px; }
+  .net-link { display: none; }
+  .net-grid2 { grid-template-columns: 1fr 1.25fr; gap: 12px; }
+  .net-col { gap: 4px; }
+  .net-player { padding: 3px 8px; font-size: 14px; }
+  .net-pname small { font-size: 10px; }
+  .net-emotes .net-btn { font-size: 12px; min-height: 32px; padding: 3px 8px; }
+  .net-settings fieldset { gap: 6px; }
+  .net-settings label { font-size: 11px; gap: 2px; }
+  .net-settings fieldset { flex-wrap: nowrap; }
+  .net-settings select { max-width: 7.6em; font-size: 13px; padding: 4px 6px; }
+  .net-settings label:has(select[data-testid='net-laps']) select { max-width: 3.6em; }
+  .net-chars { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .net-char { font-size: 9px; line-height: 1.05; min-height: 36px; padding: 2px 1px; }
+  .net-race-wait { margin: 4px 0; padding: 6px 10px; }
+  .net-diag { margin-top: 2px; font-size: 12px; }
+}
+
+/* Émotes en course (bouton 💬 + roue) et distinction joueurs / bots (agent-engine-dev). */
+.net-emote-fab {
+  position: fixed;
+  top: calc(max(6px, env(safe-area-inset-top)) + 26px);
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 41;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid #10132a;
+  background: rgba(108, 92, 231, 0.9);
+  font-size: 20px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.net-emote-fab.hidden, .net-emote-wheel.hidden { display: none; }
+.net-emote-wheel {
+  position: fixed;
+  top: calc(max(6px, env(safe-area-inset-top)) + 76px);
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 41;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: min(320px, 70vw);
+  pointer-events: auto;
+}
+.net-emote-choice {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  border: 3px solid #10132a;
+  background: #6c5ce7;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.net-emote-choice.c2, .net-emote-choice.c3 { background: #3a86ff; }
+.net-emote-pop.self { color: #fff; }
+.net-bots { opacity: 0.7; font-size: 13px; display: block; }
+.net-emotes-chk { font-size: 13px; }

@@ -154,6 +154,24 @@ export class AudioSettings {
     return !this.panel.classList.contains('hidden');
   }
 
+  /** Son coupé (musique, effets, moteur, voix) — persisté dans `elysee-kart.audio` (lu au démarrage). */
+  get muted(): boolean {
+    return this.prefs.muted;
+  }
+
+  /** Coupe / rétablit tout le son ; les volumes sont conservés (re-clic = volumes précédents). */
+  setMuted(b: boolean): void {
+    if (b !== this.prefs.muted) this.set({ muted: b });
+  }
+
+  private readonly muteListeners: ((muted: boolean) => void)[] = [];
+
+  /** Abonnement aux changements de « muet » (boutons 🔊/🔇) ; appelé tout de suite avec l'état courant. */
+  onMuteChange(fn: (muted: boolean) => void): void {
+    this.muteListeners.push(fn);
+    fn(this.prefs.muted);
+  }
+
   toggle(v = !this.open): void {
     if (v === this.open) return;
     this.panel.classList.toggle('hidden', !v);
@@ -193,6 +211,7 @@ export class AudioSettings {
   }
 
   private set(p: Partial<AudioPrefs>): void {
+    const wasMuted = this.prefs.muted;
     if (p.muted !== undefined) this.prefs.muted = p.muted;
     if (p.music !== undefined) this.prefs.music = clamp01(p.music);
     if (p.sfx !== undefined) this.prefs.sfx = clamp01(p.sfx);
@@ -201,6 +220,7 @@ export class AudioSettings {
     this.apply();
     this.persist();
     this.refresh();
+    if (this.prefs.muted !== wasMuted) for (const fn of this.muteListeners) fn(this.prefs.muted);
   }
 
   private persist(): void {

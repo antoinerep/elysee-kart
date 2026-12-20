@@ -17,6 +17,7 @@ import type { TrackData } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import { boundsOf, computeMinimapProjection, mapX, mapY, type MinimapProjection } from './minimapProjection';
 import { MEDAL_SIZE, MEDAL_SIZE_PLAYER, medallion } from './minimapPortraits';
+import { getA11yPrefs, PLAYER_PALETTES } from './a11yPrefs';
 
 /** Taille CSS de la minimap (px). */
 export const MINIMAP_SIZE = 180;
@@ -172,7 +173,8 @@ export class Minimap {
       const ch = race.racers[i].character;
       const local = i < this.humans;
       const d = local ? MEDAL_SIZE_PLAYER : MEDAL_SIZE;
-      const halo = local ? (duo ? HALO_DUO[i % 2] : HALO_SOLO) : null;
+      // Humains distants (en ligne) : halo à leur couleur joueur ; bots : sans halo.
+      const halo = local ? (duo ? HALO_DUO[i % 2] : HALO_SOLO) : (race.racers[i].displayColor ?? null);
       const m = medallion(ch, 'neutral', d, this.dpr, halo);
       this.medals.push(m);
       this.medalsOuch.push(medallion(ch, 'ouch', d, this.dpr, halo) ?? m);
@@ -452,11 +454,26 @@ export class Minimap {
       g.lineTo(bx - fy * a * 0.8, by + fx * a * 0.8);
       g.lineTo(bx + fy * a * 0.8, by - fx * a * 0.8);
       g.closePath();
-      g.fillStyle = this.humans > 1 ? HALO_DUO[h % 2] : HALO_SOLO;
+      const a11y = getA11yPrefs();
+      const duoCol = this.humans > 1 ? (a11y.colorBlind !== 'off' ? PLAYER_PALETTES[a11y.colorBlind][h % 2] : HALO_DUO[h % 2]) : HALO_SOLO;
+      g.fillStyle = duoCol;
       g.strokeStyle = '#1a1a1a';
       g.lineWidth = 1.2 * d;
       g.fill();
       g.stroke();
+      // Accessibilité (mode daltonien, écran partagé) : forme en plus de la couleur — J1 rond, J2 carré.
+      if (this.humans > 1 && a11y.colorBlind !== 'off') {
+        const rr = r + 2 * d;
+        g.beginPath();
+        if (h % 2 === 0) g.arc(x, y, rr, 0, Math.PI * 2);
+        else g.rect(x - rr, y - rr, rr * 2, rr * 2);
+        g.lineWidth = 3 * d;
+        g.strokeStyle = '#1a1a1a';
+        g.stroke();
+        g.lineWidth = 1.6 * d;
+        g.strokeStyle = duoCol;
+        g.stroke();
+      }
     }
     const ms = performance.now() - t0;
     this.lastMs = this.lastMs === 0 ? ms : this.lastMs * 0.9 + ms * 0.1;

@@ -19,6 +19,9 @@ import {
 
 const t0 = performance.now();
 const track = createTrack();
+
+/** Modulateurs de base au point (bonus des virages relevés, TrackSpline) : les surfaces spéciales les multiplient. */
+const bankGrip = (x: number, z: number): number => track.spline.sampleGround(x, z)?.grip ?? 1;
 const buildMs = performance.now() - t0;
 const L = track.length;
 const sp = track.spline;
@@ -139,7 +142,8 @@ describe('Lyon — Circuit des Deux Fleuves', () => {
       const p = at(pd.s, pd.lat);
       const g = track.sampleGround(p.x, p.z);
       expect(g?.surface).toBe('water');
-      expect(g?.grip).toBeCloseTo(0.7);
+      const grip = g?.grip ?? 1;
+      expect(grip).toBeCloseTo(0.7 * bankGrip(p.x, p.z));
     }
   });
 

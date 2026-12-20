@@ -1,6 +1,6 @@
 /**
  * Branchement de la mesure d'audience dans l'application (appelé depuis main.ts) : bandeau de consentement
- * (menus uniquement), lien « Paramètres des cookies » au pied du titre, `menu_view`, événements « en ligne »
+ * (menus uniquement), bouton « Cookies » (rangée secondaire du titre), `menu_view`, événements « en ligne »
  * (création / arrivée dans un salon), `mobile_session`. Rien n'est fait si aucun ID n'est configuré.
  */
 import type { Game } from '../core/Game';
@@ -43,7 +43,8 @@ export function setupAnalytics(game: Game, lobby: LobbyUI, opts: { mobile: boole
 
   const banner = new ConsentBanner(analytics);
   ui.banner = banner;
-  banner.mountSettingsLink(document.querySelector('.overlay.title'));
+  // « Cookies » : bouton de la rangée secondaire du titre (garde la classe `.ek-consent-link`).
+  game.menus.setCookiesAction(() => banner.open());
   const inRace = (): boolean => game.mode === 'race';
   banner.setSuppressed(inRace());
   setInterval(() => banner.setSuppressed(inRace()), BANNER_POLL_MS);

@@ -446,6 +446,14 @@ export const NET_LOBBY_TTL = 60;
 export const NET_LOBBY_STALE = 45;
 /** Nombre maximal de salons affichés dans la liste publique. */
 export const NET_LOBBY_LIST_MAX = 20;
+/** Fin de course en ligne : retour automatique au salon NET_RETURN_DELAY s après l'arrivée du dernier humain (DESIGN §12). */
+export const NET_RETURN_DELAY = 12;
+/** Émotes en ligne (anti-spam) : au plus une toutes les NET_EMOTE_GAP s, et NET_EMOTE_MAX par fenêtre de NET_EMOTE_WINDOW s. */
+export const NET_EMOTE_GAP = 3;
+export const NET_EMOTE_MAX = 3;
+export const NET_EMOTE_WINDOW = 15;
+/** TURN de secours : délai max (s) pour obtenir des identifiants TURN via l'API publique configurée. */
+export const NET_TURN_FETCH_TIMEOUT = 5;
 
 // ───────────────────────────── Écran partagé 2 joueurs (DESIGN §12, src/core/SplitScreen.ts) ─────────────────────────────
 /** Ratio largeur/hauteur de la fenêtre à partir duquel on coupe gauche/droite (sinon haut/bas, défaut). */
@@ -550,3 +558,78 @@ export const WRONG_WAY_CLEAR_TIME = 0.35;
 export const WRONG_WAY_TIP_TIME = 4;
 /** Délai minimal (s) entre deux annonces vocales « Sens inverse ! » pour un même joueur. */
 export const WRONG_WAY_VOICE_COOLDOWN = 6;
+
+// ===========================================================================
+// ASSIST_* — Aides à la conduite (accessibilité, src/core/assists.ts, DESIGN §Accessibilité)
+// ===========================================================================
+/** Autorité max de l'aide à la direction (|correction| de braquage ajoutée à l'input), par niveau. */
+export const ASSIST_STEER_STRENGTH: Readonly<Record<'off' | 'light' | 'strong', number>> = { off: 0, light: 0.35, strong: 0.7 };
+/** Attraction vers le centre de la route (0 = garde l'écart latéral du joueur, 1 = vise la ligne centrale), par niveau. */
+export const ASSIST_CENTER_PULL: Readonly<Record<'off' | 'light' | 'strong', number>> = { off: 0, light: 0.15, strong: 0.45 };
+/** Point visé sur la spline : à vitesse × ASSIST_LOOKAHEAD_TIME (s), borné à [MIN, MAX] (m). */
+export const ASSIST_LOOKAHEAD_TIME = 0.55;
+export const ASSIST_LOOKAHEAD_MIN = 6;
+export const ASSIST_LOOKAHEAD_MAX = 22;
+/** Marge (m) gardée au bord de la route (le point visé reste à ≥ cette distance du bas-côté). */
+export const ASSIST_EDGE_MARGIN = 1.5;
+/** Gain cap → lacet (1/s) : lacet souhaité = écart de cap × gain. */
+export const ASSIST_HEADING_GAIN = 3;
+/** Au-delà de ce |braquage| joueur, le joueur a la priorité : correction × ASSIST_OVERRIDE_SCALE (jamais d'inversion de sens). */
+export const ASSIST_OVERRIDE_STEER = 0.6;
+export const ASSIST_OVERRIDE_SCALE = 0.35;
+/** Pas d'aide sous cette vitesse (m/s) ni au-delà de cet écart de cap (rad, le joueur fait demi-tour). */
+export const ASSIST_MIN_SPEED = 4;
+export const ASSIST_MAX_HEADING_ERR = 1.6;
+/** Drift automatique : virage mesuré entre la tangente au kart et celle ASSIST_DRIFT_LOOKAHEAD m plus loin (m). */
+export const ASSIST_DRIFT_LOOKAHEAD = 18;
+/** Virage minimal (rad sur la distance d'anticipation) pour déclencher le drift — « virage assez serré ». */
+export const ASSIST_DRIFT_MIN_TURN = 0.45;
+/** Sous ce virage (rad), le drift est relâché (dès le niveau 1 atteint). */
+export const ASSIST_DRIFT_EXIT_TURN = 0.15;
+/** Niveau de mini-turbo auquel le drift auto relâche : 2 = orange (jamais violet). */
+export const ASSIST_DRIFT_RELEASE_LEVEL = 2;
+/** Vitesse minimale (fraction de vmax) pour déclencher un drift auto. */
+export const ASSIST_DRIFT_SPEED_FRAC = 0.55;
+/** Hop sans drift engagé après ce délai (s) → relâché. */
+export const ASSIST_DRIFT_START_TIMEOUT = 0.45;
+/** Délai (s) bouton relâché entre deux drifts auto (front montant + mini-turbo). */
+export const ASSIST_DRIFT_COOLDOWN = 0.35;
+/** Mouvements réduits (`prefers-reduced-motion` ou option) : multiplicateur des tremblements caméra. */
+export const ASSIST_REDUCED_SHAKE_MULT = 0.25;
+
+// ===========================================================================
+// TRACK_BANK_* — Virages relevés / dévers (ajout agent-track-artist, lus par src/track/TrackBuilder.ts)
+// Dévers signé b (rad) : b > 0 = virage à droite (bord droit = intérieur, plus bas). Pivot sur le bord
+// intérieur de la chaussée : rien ne descend, l'extérieur monte de 2·R·tan|b| (bas-côté extérieur et mur
+// suivent à cette hauteur). À documenter dans DESIGN.md (§ circuits).
+// ===========================================================================
+/** Dévers maximal (rad) — automatique comme explicite (≈ 12°). */
+export const TRACK_BANK_MAX = (12 * Math.PI) / 180;
+/** Dévers automatique : b = facteur × (|κ| − κmin), κ = courbure lissée (1/m). r 18 m ≈ 9.5°, r 25 m ≈ 6.4°. */
+export const TRACK_BANK_AUTO_FACTOR = 3.5;
+/** Courbure (1/m) en dessous de laquelle le dévers automatique est nul (rayon > 120 m : pas de dévers). */
+export const TRACK_BANK_MIN_CURVATURE = 1 / 120;
+/** Demi-fenêtre (m) du lissage de la courbure avant calcul du dévers automatique. */
+export const TRACK_BANK_SMOOTH = 12;
+/** Longueur (m) du raccord entre une zone plate (départ, tremplin, pont…) et le dévers. */
+export const TRACK_BANK_FLAT_BLEND = 14;
+/** Zone plate autour d'un tremplin (m avant le pied et après le bord de fuite). */
+export const TRACK_BANK_RAMP_MARGIN = 10;
+/** Zone plate de la ligne de départ : m derrière (grille) et devant la ligne. */
+export const TRACK_BANK_START_BEHIND = 40;
+export const TRACK_BANK_START_AHEAD = 10;
+/** Bonus d'adhérence latérale (GroundHit.grip) sur la chaussée relevée, à dévers maximal (proportionnel). */
+export const TRACK_BANK_GRIP_BONUS = 0.2;
+/** Bonus de vmax (GroundHit.speedMult) sur la chaussée relevée, à dévers maximal (proportionnel) : « effet rail ». */
+export const TRACK_BANK_SPEED_BONUS = 0.06;
+
+// ───────────────────────── Tutoriel interactif (src/tutorial, DESIGN §tutoriel) ─────────────────────────
+/** Difficulté de l'entraînement du tutoriel (joueur seul, tours illimités). */
+export const TUTORIAL_PRACTICE_DIFFICULTY = '100cc' as const;
+/** Tours de l'entraînement (jamais atteints : l'entraînement se termine par la mini-course). */
+export const TUTORIAL_PRACTICE_LAPS = 99;
+/** Mini-course finale : 1 tour, 3 bots en Détente (50cc), vmax des bots × TUTORIAL_BOT_SPEED_MULT. */
+export const TUTORIAL_RACE_LAPS = 1;
+export const TUTORIAL_RACE_BOTS = 3;
+export const TUTORIAL_RACE_DIFFICULTY = '50cc' as const;
+export const TUTORIAL_BOT_SPEED_MULT = 0.85;

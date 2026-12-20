@@ -15,6 +15,9 @@ import {
 } from '../../src/track/cities/rome';
 
 const track = createTrack() as RomeTrack;
+
+/** Modulateurs de base au point (bonus des virages relevés, TrackSpline) : les surfaces spéciales les multiplient. */
+const bankGrip = (x: number, z: number): number => track.spline.sampleGround(x, z)?.grip ?? 1;
 const L = track.length;
 const sp = track.spline;
 
@@ -127,8 +130,9 @@ describe('Rome — Circuito dei Sette Colli', () => {
       for (const lat of [-6, 0, 6]) {
         const g = track.sampleGround(p.x + right.x * lat, p.z + right.z * lat);
         expect(g?.surface).toBe('cobbles');
-        expect(g?.grip).toBe(ROME_COBBLE_GRIP);
+        const grip = g?.grip ?? 1;
         expect(g?.speedMult ?? 1).toBeLessThan(1);
+        expect(grip).toBeCloseTo(ROME_COBBLE_GRIP * bankGrip(p.x + right.x * lat, p.z + right.z * lat), 9);
       }
       const off = track.sampleGround(p.x + right.x * 11, p.z + right.z * 11);
       expect(off?.surface).toBe('offroad');
@@ -136,7 +140,8 @@ describe('Rome — Circuito dei Sette Colli', () => {
     const { p } = frame(romeTAt('via', 0.5));
     const g = track.sampleGround(p.x, p.z);
     expect(g?.surface).toBe('road');
-    expect(g?.grip ?? 1).toBe(1);
+    const grip = g?.grip ?? 1;
+    expect(grip).toBe(bankGrip(p.x, p.z));
   });
 
   it('raccourci du Forum : bande intérieure en terre, bande extérieure hors piste', () => {

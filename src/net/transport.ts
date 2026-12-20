@@ -6,6 +6,7 @@
  *    valide le canal non fiable sans Internet (`?net=loopback-rtc`).
  * Deux canaux par pair : `rel` (fiable, ordonné) et `fast` (non ordonné, maxRetransmits 0 ; repli sur `rel`).
  */
+import type { TurnConfig } from './turn';
 
 export type NetChannel = 'rel' | 'fast';
 
@@ -36,6 +37,8 @@ export interface TransportDiag {
   strategies: string[];
   relaysOpen: number;
   relaysTotal: number;
+  /** Relais TURN : 'off' (non configuré), 'ready' (secours prêt), 'active', 'manuel'. */
+  turn?: string;
 }
 
 export interface TransportStats {
@@ -347,12 +350,12 @@ export class LoopbackRtcTransport implements NetTransport {
 }
 
 /** Fabrique selon `?net=` : `loopback`, `loopback-rtc`, `mqtt` (MQTT seul), sinon Trystero (Nostr + secours MQTT). */
-export async function createTransport(mode: string | null, ice: IceSettings, role: 'host' | 'client' = 'client'): Promise<NetTransport> {
+export async function createTransport(mode: string | null, ice: IceSettings, role: 'host' | 'client' = 'client', turn: TurnConfig | null = null): Promise<NetTransport> {
   if (mode === 'loopback') {
     const params = new URLSearchParams(location.search);
     return new LoopbackTransport(Number(params.get('lag') ?? 0) || 0, Number(params.get('loss') ?? 0) || 0);
   }
   if (mode === 'loopback-rtc') return new LoopbackRtcTransport();
   const mod = await import('./trysteroTransport');
-  return new mod.TrysteroTransport(ice, role, mode === 'mqtt' ? 'mqtt' : mode === 'nostr' ? 'nostr' : 'auto');
+  return new mod.TrysteroTransport(ice, role, mode === 'mqtt' ? 'mqtt' : mode === 'nostr' ? 'nostr' : 'auto', turn);
 }

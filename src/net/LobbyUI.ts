@@ -1,7 +1,8 @@
 /**
  * Écran « En ligne » (DESIGN §12.2.2) : accueil (pseudo, Créer / Rejoindre, panneau Réseau avec TURN optionnel)
- * puis « Salon de l'Élysée » (code + lien à copier, joueurs, pilotes uniques, prêt, réglages de l'hôte,
- * « Ouvrir la séance », émotes). Pilote aussi le cycle salon ↔ course via `NetSession` et `OnlineGameApi`.
+ * puis « Salon de l'Élysée » (code + lien à copier, joueurs, pilotes uniques, réglages de l'hôte,
+ * « Ouvrir la séance », émotes). Pas de bouton « Prêt » : un invité est prêt dès qu'il est dans le salon.
+ * En course : roue d'émotes (bouton 💬, tactile) en plus des touches 1–4. Pilote aussi le cycle salon ↔ course via `NetSession` et `OnlineGameApi`.
  * Les champs de saisie arrêtent la propagation clavier (l'Input du jeu écoute `window`).
  */
 import './net.css';
@@ -10,9 +11,12 @@ import type { MenuTrack } from '../ui/Menus';
 import { DIFFICULTY_CHOICES } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
-import { NET_PING_BAD, NET_PING_WARN } from '../physics/tuning';
-import { EMOTES, NetSession, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
+import { NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
+import { NetSession, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
+import { EMOTE_COUNT, emoteLabels } from './emotes';
+import { buildTurnConfig } from './turn';
+import { BOT_ICON, HUMAN_ICON, humanColor } from '../core/humans';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
@@ -23,12 +27,16 @@ export interface OnlineGameApi extends NetGameApi {
   showMenu(screen: 'title' | null): void;
   /** Appelé par le jeu quand le joueur quitte une course en ligne (tableau final, pause → menu). */
   onNetLeave: (() => void) | null;
+  /** Hôte : « Relancer une course » depuis le tableau final. */
+  onNetRelaunch: (() => void) | null;
 }
 
 const NAME_KEY = 'elysee-kart.net.name';
 const CHAR_KEY = 'elysee-kart.net.char';
 const LAP_OPTIONS = [1, 2, 3];
 const PUBLIC_KEY = 'elysee-kart.net.public';
+/** Réglage « Émotes des autres » : '1' = afficher (défaut), '0' = masquer. */
+export const EMOTES_KEY = 'elysee-kart.net.emotes';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement | null, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -78,7 +86,12 @@ export class LobbyUI {
   private readonly lapsSel: HTMLSelectElement;
   private readonly diffSel: HTMLSelectElement;
   private readonly botsChk: HTMLInputElement;
-  private readonly readyBtn: HTMLButtonElement;
+  private readonly emoteButtons: HTMLButtonElement[] = [];
+  private readonly emoteFab: HTMLButtonElement;
+  private readonly emoteWheel: HTMLElement;
+  private readonly wheelButtons: HTMLButtonElement[] = [];
+  private emoteLabelChar = '';
+  private showOthers: boolean;
   private readonly launchBtn: HTMLButtonElement;
   private readonly soloBtn: HTMLButtonElement;
   private soloConfirmTimer: ReturnType<typeof setTimeout> | null = null;
@@ -116,9 +129,35 @@ export class LobbyUI {
     // Toast discret en HAUT de l'écran (hors zone centrale de jeu) : « X attend dans le salon ».
     this.topToast = el('div', 'net-top-toast hidden', parent);
     this.topToast.dataset.testid = 'net-top-toast';
+    // Émotes en course : petit bouton 💬 (haut droite, sous le ping) qui ouvre une roue de 4 choix (tactile ou souris).
+    this.showOthers = load(EMOTES_KEY, '1') !== '0';
+    this.emoteFab = el('button', 'net-emote-fab hidden', parent, '💬');
+    this.emoteFab.dataset.testid = 'net-emote-fab';
+    this.emoteFab.setAttribute('aria-label', 'Émotes');
+    this.emoteWheel = el('div', 'net-emote-wheel hidden', parent);
+    this.emoteWheel.dataset.testid = 'net-emote-wheel';
+    for (let i = 0; i < EMOTE_COUNT; i++) {
+      const b = el('button', `net-emote-choice c${i}`, this.emoteWheel);
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.session?.emote(i);
+        this.emoteWheel.classList.add('hidden');
+      });
+      this.wheelButtons.push(b);
+    }
+    this.emoteFab.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.refreshEmoteLabels();
+      this.emoteWheel.classList.toggle('hidden');
+    });
+    for (const t of [this.emoteFab, this.emoteWheel]) {
+      // Le toucher ne doit pas atteindre les commandes tactiles / la caméra.
+      t.addEventListener('pointerdown', (e) => e.stopPropagation());
+      t.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    }
 
     // ── Accueil ──
-    this.home = el('div', 'net-box', this.root);
+    this.home = el('div', 'net-box net-home', this.root);
     el('h2', '', this.home, 'En ligne');
     el('p', 'net-sub', this.home, "Jouez entre amis, sans serveur : le navigateur du Président·e de séance fait tourner la course.");
     const nameRow = el('div', 'net-row', this.home, '<label for="net-name">Pseudo</label>');
@@ -188,7 +227,7 @@ export class LobbyUI {
     back.addEventListener('click', () => this.close());
 
     // ── Salon ──
-    this.room = el('div', 'net-box hidden', this.root);
+    this.room = el('div', 'net-box net-room hidden', this.root);
     el('h2', '', this.room, "Salon de l'Élysée");
     const codeRow = el('div', 'net-row', this.room);
     this.roomCode = el('div', 'net-code', codeRow);
@@ -205,11 +244,24 @@ export class LobbyUI {
     this.playersList = el('ul', 'net-players', left);
     this.playersList.dataset.testid = 'net-players';
     const emotes = el('div', 'net-emotes', left);
-    EMOTES.forEach((t, i) => {
-      const b = el('button', 'net-btn', emotes, `${i + 1}. ${esc(t)}`);
+    emotes.dataset.testid = 'net-emotes';
+    for (let i = 0; i < EMOTE_COUNT; i++) {
+      const b = el('button', 'net-btn', emotes);
       b.addEventListener('click', () => this.session?.emote(i));
+      this.emoteButtons.push(b);
+    }
+    const showLabel = el('label', 'net-public-chk net-emotes-chk', left);
+    const showChk = el('input', '', showLabel);
+    showChk.type = 'checkbox';
+    showChk.checked = this.showOthers;
+    showChk.dataset.testid = 'net-show-emotes';
+    showLabel.append(' Émotes des autres : afficher');
+    showChk.addEventListener('change', () => {
+      this.showOthers = showChk.checked;
+      save(EMOTES_KEY, this.showOthers ? '1' : '0');
+      if (this.session) this.session.showOthersEmotes = this.showOthers;
     });
-    el('p', 'net-tip', left, 'En course : touches <kbd>1</kbd>–<kbd>4</kbd> pour les émotes. Pas de pause en ligne : « le pays ne s’arrête pas ».');
+    el('p', 'net-tip', left, 'En course : touches <kbd>1</kbd>–<kbd>4</kbd> ou bouton 💬 pour les émotes. Pas de pause en ligne : « le pays ne s’arrête pas ».');
     const right = el('div', 'net-col net-settings', grid);
     el('b', '', right, 'Réglages de la séance');
     this.settingsSet = el('fieldset', '', right);
@@ -241,16 +293,6 @@ export class LobbyUI {
     this.charsGrid.dataset.testid = 'net-chars';
     for (const c of CHARACTERS) this.charButtons.set(c.id, this.makeCharButton(c));
     const actions = el('div', 'net-row', this.room);
-    // Invité : prêt par défaut (« Prêt ✓ »), un clic repasse « Pas prêt ».
-    this.readyBtn = el('button', 'net-btn net-ready-btn on', actions, 'Prêt ✓');
-    this.readyBtn.dataset.testid = 'net-ready';
-    this.readyBtn.addEventListener('click', () => {
-      const s = this.session;
-      if (!s) return;
-      const v = !(s.me?.ready ?? true);
-      s.setReady(v);
-      this.paintReady(v);
-    });
     this.launchBtn = el('button', 'net-btn primary', actions, 'Ouvrir la séance');
     this.launchBtn.dataset.testid = 'net-launch';
     this.launchBtn.addEventListener('click', () => {
@@ -264,7 +306,8 @@ export class LobbyUI {
     this.soloBtn.addEventListener('click', () => this.soloClick());
     const leave = el('button', 'net-btn danger', actions, 'Quitter le salon');
     leave.dataset.testid = 'net-leave';
-    leave.addEventListener('click', () => this.leave());
+    // Quitter le salon : session fermée proprement, retour au menu principal.
+    leave.addEventListener('click', () => this.close());
     this.roomStatus = el('p', 'net-status', this.room);
     this.roomStatus.dataset.testid = 'net-room-status';
     el('p', 'net-tip', this.room, 'Hôte : gardez cet onglet au premier plan, et hébergez depuis le Wi-Fi ou la fibre plutôt qu’en 4G.');
@@ -277,11 +320,21 @@ export class LobbyUI {
     this.diagLog = el('pre', 'net-diag-log', diag);
 
     game.onNetLeave = () => this.backToRoom();
+    game.onNetRelaunch = () => {
+      if (this.session?.isHost) this.session.relaunch();
+    };
   }
 
-  private paintReady(v: boolean): void {
-    this.readyBtn.textContent = v ? 'Prêt ✓' : 'Pas prêt';
-    this.readyBtn.classList.toggle('on', v);
+  /** Libellés des émotes (lobby + roue) selon mon pilote. */
+  private refreshEmoteLabels(): void {
+    const char = this.session?.me?.char ?? load(CHAR_KEY, 'philippe');
+    if (char === this.emoteLabelChar) return;
+    this.emoteLabelChar = char;
+    const labels = emoteLabels(char);
+    labels.forEach((t, i) => {
+      this.emoteButtons[i].textContent = `${i + 1}. ${t}`;
+      this.wheelButtons[i].textContent = `${i + 1}. ${t}`;
+    });
   }
 
   private resetSolo(): void {
@@ -453,7 +506,7 @@ export class LobbyUI {
     this.stopWatching();
     this.setStatus(role === 'host' ? 'Ouverture du salon…' : `Recherche du salon ${code}…`);
     try {
-      const transport = await createTransport(this.netMode, loadIceSettings(), role);
+      const transport = await createTransport(this.netMode, loadIceSettings(), role, buildTurnConfig());
       const s = new NetSession(role, code, transport, this.game, name, load(CHAR_KEY, 'philippe'), this.settingsFromUi());
       this.session = s;
       this.homeDiag.classList.remove('hidden');
@@ -465,7 +518,9 @@ export class LobbyUI {
       };
       s.onBackToLobby = () => this.backToRoom();
       s.onClosed = (reason) => this.onClosed(reason);
-      s.onEmote = (n, t) => this.popEmote(n, t);
+      s.showOthersEmotes = this.showOthers;
+      s.onEmote = (n, t, info) => this.popEmote(n, t, info);
+      s.onEmoteLimited = (w) => this.showTopToast(`Doucement sur les émotes : encore ${w} s`);
       // La course démarre : le salon (plein écran, z-index au-dessus du HUD) doit disparaître, sinon il masque
       // la course et intercepte les clics du tableau final.
       s.onRaceStart = () => {
@@ -477,7 +532,6 @@ export class LobbyUI {
       this.roomCode.textContent = code;
       this.roomCode.title = '';
       this.roomLink.textContent = inviteLink(location.href, code);
-      this.paintReady(true);
       this.resetSolo();
       this.show();
       this.render(s.state);
@@ -540,20 +594,28 @@ export class LobbyUI {
     const meId = s.selfId;
     // Joueurs
     this.playersList.innerHTML = '';
-    for (const p of st.players) {
+    st.players.forEach((p, idx) => {
       const c = CHARACTERS.find((x) => x.id === p.char);
       const li = el('li', `net-player${p.id === meId ? ' me' : ''}`, this.playersList);
       const pingCls = p.host ? '' : p.ping < NET_PING_WARN ? 'good' : p.ping < NET_PING_BAD ? 'warn' : 'bad';
       li.innerHTML = `<span class="net-swatch" style="background:${c ? hexColor(c.colors.body) : '#888'}"></span>
-        <span class="net-pname">${p.host ? '👑 ' : ''}${esc(p.name)}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}</small></span>
-        <span class="net-ready${p.ready || p.host ? ' on' : ''}">${p.host ? 'hôte' : p.ready ? 'prêt' : 'pas prêt'}</span>
+        <span class="net-pname" style="color:${humanColor(idx)}">${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${p.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}</small></span>
+        <span class="net-ready on">${p.host ? 'hôte' : 'joueur'}</span>
         <span class="net-ping ${pingCls}">${p.host ? '' : `${p.ping} ms`}</span>`;
       if (s.isHost && !p.host) {
         const k = el('button', 'net-kick', li, '✕');
         k.title = 'Exclure';
         k.addEventListener('click', () => s.kick(p.id));
       } else el('span', '', li);
+    });
+    // Bots (complètent la grille) : distincts des joueurs.
+    const nBots = st.settings.bots ? Math.max(0, RACE_RACERS - st.players.length) : 0;
+    if (nBots > 0) {
+      const li = el('li', 'net-player net-bots', this.playersList);
+      li.dataset.testid = 'net-bots';
+      li.textContent = `${BOT_ICON} + ${nBots} bot${nBots > 1 ? 's' : ''} (pilotes de l’ordinateur)`;
     }
+    this.refreshEmoteLabels();
     // Pilotes
     const mine = st.players.find((p) => p.id === meId)?.char;
     for (const [id, b] of this.charButtons) {
@@ -568,8 +630,6 @@ export class LobbyUI {
     this.lapsSel.value = String(st.settings.laps);
     this.diffSel.value = st.settings.difficulty;
     this.botsChk.checked = st.settings.bots;
-    this.readyBtn.classList.toggle('hidden', s.isHost);
-    if (!s.isHost && s.me) this.paintReady(s.me.ready);
     this.launchBtn.classList.toggle('hidden', !s.isHost);
     const others = st.players.length - 1;
     const alone = others === 0;
@@ -580,12 +640,12 @@ export class LobbyUI {
     this.launchBtn.disabled = alone || !s.canLaunch();
     this.soloBtn.classList.toggle('hidden', !s.isHost || !alone || st.inRace);
     if (!alone) this.resetSolo();
-    const waitingFor = s.notReady();
     // Invité arrivé pendant la course (ou revenu du tableau final avant l'hôte).
     const guestWaiting = !s.isHost && st.inRace && !s.inRaceLocal;
     this.raceWait.classList.toggle('hidden', !guestWaiting);
+    const back = s.returnIn > 0 ? ` (retour au salon dans ${s.returnIn} s)` : '';
     this.raceWait.textContent = s.racedThisRound
-      ? 'Course terminée : en attente du retour du Président·e de séance au salon…'
+      ? `Course terminée : en attente des autres joueurs${back}…`
       : 'La séance a déjà commencé chez l’hôte — vous jouerez la prochaine course.';
     this.roomStatus.textContent = st.inRace
       ? s.isHost
@@ -594,18 +654,18 @@ export class LobbyUI {
       : s.isHost
         ? alone
           ? 'Partagez le code ou le lien pour inviter des joueurs.'
-          : waitingFor.length > 0
-            ? `En attente : ${waitingFor.join(', ')} ${waitingFor.length > 1 ? 'ne sont' : 'n’est'} pas prêt${waitingFor.length > 1 ? 's' : ''}`
-            : 'Tout le monde est prêt : ouvrez la séance !'
+          : 'Tout le monde est là ? Ouvrez la séance !'
         : s.me
-          ? s.me.ready
-            ? 'En attente du Président·e de séance…'
-            : 'Vous êtes « Pas prêt » : l’hôte ne peut pas lancer.'
+          ? 'En attente du Président·e de séance…'
           : 'Connexion à l’hôte…';
   }
 
   private updatePing(): void {
     const s = this.session;
+    if (s && !s.inRaceLocal && s.racedThisRound && s.returnIn > 0 && !this.raceWait.classList.contains('hidden')) this.render(s.state);
+    const racing = !!s && s.inRaceLocal;
+    this.emoteFab.classList.toggle('hidden', !racing);
+    if (!racing) this.emoteWheel.classList.add('hidden');
     if (!s || !s.inRaceLocal) {
       this.hudPing.classList.add('hidden');
       return;
@@ -616,8 +676,11 @@ export class LobbyUI {
     this.hudPing.textContent = s.isHost ? `Hôte · ${s.state.players.length} député(s)` : `Ping ${p} ms`;
   }
 
-  private popEmote(name: string, text: string): void {
-    const d = el('div', 'net-emote-pop', document.body, `${esc(name)} : « ${esc(text)} »`);
+  /** Sous-titre de l'émote (en haut, quelques secondes) ; la bulle au-dessus du kart est gérée par le jeu. */
+  private popEmote(name: string, text: string, info: EmoteInfo): void {
+    const d = el('div', `net-emote-pop${info.self ? ' self' : ''}`, document.body);
+    d.dataset.testid = 'net-emote-pop';
+    d.textContent = `${name} : « ${text} »`;
     setTimeout(() => d.remove(), 2300);
   }
 

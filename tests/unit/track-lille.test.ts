@@ -4,6 +4,9 @@ import { COBBLE_GRIP, LILLE_LAYOUT, SHORTCUT_CHORD, createTrack, meta } from '..
 import type { BuiltTrack } from '../../src/track/TrackBuilder';
 
 const track = createTrack() as BuiltTrack;
+
+/** Modulateurs de base au point (bonus des virages relevés, TrackSpline) : les surfaces spéciales les multiplient. */
+const bankGrip = (x: number, z: number): number => track.spline.sampleGround(x, z)?.grip ?? 1;
 const L = track.length;
 
 function frame(t: number): { p: THREE.Vector3; tan: THREE.Vector3; right: THREE.Vector3 } {
@@ -123,9 +126,10 @@ describe('circuit de Lille — Pavés du Nord', () => {
       const { p, right } = frame(t);
       const hit = track.sampleGround(p.x + right.x * 3, p.z + right.z * 3);
       expect(hit?.surface).toBe('cobbles');
-      expect(hit?.grip ?? 1).toBeLessThan(1);
-      expect(hit?.grip).toBe(COBBLE_GRIP);
+      const grip = hit?.grip ?? 1;
       expect(hit?.speedMult ?? 1).toBeLessThan(1);
+      expect(grip).toBeLessThan(1);
+      expect(grip).toBeCloseTo(COBBLE_GRIP * bankGrip(p.x + right.x * 3, p.z + right.z * 3), 9);
       n++;
     }
     expect(n).toBe(19);

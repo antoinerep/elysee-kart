@@ -114,6 +114,15 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     groundSize: 10,
   });
   const gp = resolveGameplay(probe, layout);
+  // Virages relevés (auto) : plats sous le pont-tunnel des quais et sur le pont d'Iéna (ouvrages construits à plat).
+  const bankFlat: Array<readonly [number, number]> = [];
+  {
+    const Lp = probe.length;
+    const tq = probe.project(_v.set(layout.markers.quais.x, 0, layout.markers.quais.z)).t;
+    bankFlat.push([tq + (35 - 23 - 10) / Lp, tq + (35 + 23 + 10) / Lp]);
+    const ti = probe.project(_v.set(-290, 0, 237)).t;
+    bankFlat.push([ti - 40 / Lp, ti + 40 / Lp]);
+  }
   probe.root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh) m.geometry.dispose();
@@ -132,6 +141,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     boostPads: gp.pads.map((p) => ({ t: p.t, lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: gp.itemRows,
     checkpoints: gp.checkpoints,
+    bank: { flat: bankFlat },
     spawnBehind: 5,
     environment: { skyColor: 0xb9cde3, fogColor: 0xd9dfe8, fogNear: 220, fogFar: 900 },
     palette: {
@@ -178,8 +188,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   const sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = baseSample(x, z);
     if (!hit) return null;
-    hit.grip = 1;
-    hit.speedMult = 1;
+    // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
     if (hit.surface === 'offroad') {
       let u = ((x - st.ax) * sx + (z - st.az) * sz) / sl2;
       u = u < 0 ? 0 : u > 1 ? 1 : u;
@@ -187,15 +196,15 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
       const dz = z - (st.az + sz * u);
       if (dx * dx + dz * dz < st.r * st.r) {
         hit.surface = 'cobbles';
-        hit.grip = PARIS_STAIRS_GRIP;
-        hit.speedMult = PARIS_STAIRS_SPEED;
+        hit.grip = (hit.grip ?? 1) * PARIS_STAIRS_GRIP;
+        hit.speedMult = (hit.speedMult ?? 1) * PARIS_STAIRS_SPEED;
       }
     } else if (hit.surface === 'road') {
       const t = track.project(_v.set(x, hit.height, z)).t;
       if (t >= cobT0 && t <= cobT1) {
         hit.surface = 'cobbles';
-        hit.grip = PARIS_COBBLES_GRIP;
-        hit.speedMult = PARIS_COBBLES_SPEED;
+        hit.grip = (hit.grip ?? 1) * PARIS_COBBLES_GRIP;
+        hit.speedMult = (hit.speedMult ?? 1) * PARIS_COBBLES_SPEED;
       }
     }
     return hit;
@@ -209,11 +218,27 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   const _q = new THREE.Quaternion();
   const _s = new THREE.Vector3(1, 1, 1);
   const _up = new THREE.Vector3(0, 1, 0);
+  // Hauteur du sol (chaussée relevée) sous chaque anneau, tabulée par angle (aucune requête par frame).
+  const CAR_Y_STEPS = 96;
+  const carY = ETOILE_CAR_RINGS.map((r) => {
+    const tab = new Float32Array(CAR_Y_STEPS);
+    for (let k = 0; k < CAR_Y_STEPS; k++) {
+      const a = (k / CAR_Y_STEPS) * Math.PI * 2;
+      const g = track.spline.sampleGround(et.x + Math.cos(a) * r, et.z + Math.sin(a) * r);
+      // Hors de l'anneau (quart sans chaussée : bretelles à d'autres hauteurs) ⇒ niveau de l'Étoile.
+      tab[k] = g && Math.abs(g.height - et.y) < 3 ? Math.max(et.y, g.height) : et.y;
+    }
+    return tab;
+  });
   const placeCars = (time: number): void => {
     for (let i = 0; i < obstacles.length; i++) {
       const r = ETOILE_CAR_RINGS[i];
       const a = phases[i] - (ETOILE_CAR_SPEED / r) * time;
-      const p = obstacles[i].position.set(et.x + Math.cos(a) * r, et.y, et.z + Math.sin(a) * r);
+      const u = ((((a / (Math.PI * 2)) % 1) + 1) % 1) * CAR_Y_STEPS;
+      const k0 = Math.floor(u) % CAR_Y_STEPS;
+      const tab = carY[i];
+      const y = tab[k0] + (tab[(k0 + 1) % CAR_Y_STEPS] - tab[k0]) * (u - Math.floor(u));
+      const p = obstacles[i].position.set(et.x + Math.cos(a) * r, y, et.z + Math.sin(a) * r);
       // marche : dérivée de (cos a, sin a) avec a décroissant ⇒ (sin a, −cos a) ; +z local = avant
       _q.setFromAxisAngle(_up, Math.atan2(Math.sin(a), -Math.cos(a)));
       _m.compose(p, _q, _s);

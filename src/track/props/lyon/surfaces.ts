@@ -160,13 +160,12 @@ export function installLyonSurfaces(track: BuiltTrack, trab: Traboule): void {
     }
     const g = spline.sampleGround(x, z);
     if (!g) return null;
-    g.grip = undefined;
-    g.speedMult = undefined;
+    // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
     if (g.surface !== 'road') return g;
     if (s >= COBBLES.s0 && s <= COBBLES.s1) {
       g.surface = 'cobbles';
-      g.grip = COBBLE_GRIP;
-      g.speedMult = COBBLE_SPEED;
+      g.grip = (g.grip ?? 1) * COBBLE_GRIP;
+      g.speedMult = (g.speedMult ?? 1) * COBBLE_SPEED;
       return g;
     }
     for (let i = 0; i < puddles.length; i++) {
@@ -175,8 +174,8 @@ export function installLyonSurfaces(track: BuiltTrack, trab: Traboule): void {
       const dl = (lat - p.lat) / p.b;
       if (ds * ds + dl * dl <= 1) {
         g.surface = 'water';
-        g.grip = PUDDLE_GRIP;
-        g.speedMult = PUDDLE_SPEED;
+        g.grip = (g.grip ?? 1) * PUDDLE_GRIP;
+        g.speedMult = (g.speedMult ?? 1) * PUDDLE_SPEED;
         return g;
       }
     }

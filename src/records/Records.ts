@@ -26,6 +26,8 @@ export interface RecordEntry {
   characterId: string;
   /** Date (ms depuis l'époque Unix). */
   date: number;
+  /** Temps réalisé avec une aide à la conduite (accessibilité : direction / drift auto) — affiché « assisté ». */
+  assisted?: true;
 }
 
 /** Sous-ensemble de `Storage` utilisé (injectable dans les tests). */
@@ -107,7 +109,7 @@ export function parseRecords(raw: string | null): RecordsFile | null {
   const out: RecordsFile = { version: RECORDS_VERSION, entries: {} };
   for (const [key, list] of Object.entries(d.entries as Record<string, unknown>)) {
     if (!Array.isArray(list) || key.length > 128) continue;
-    const ok = list.filter(validEntry).map((e) => ({ time: e.time, characterId: e.characterId, date: e.date }));
+    const ok = list.filter(validEntry).map((e): RecordEntry => ({ time: e.time, characterId: e.characterId, date: e.date, ...(e.assisted === true ? { assisted: true as const } : {}) }));
     if (ok.length > 0) out.entries[key] = sortTop(ok);
   }
   return out;
@@ -187,6 +189,7 @@ export class RecordBook {
     characterId: string,
     date = Date.now(),
     persist = true,
+    assisted = false,
   ): SubmitResult {
     const key = categoryKey(trackId, difficulty, kind, laps);
     const list = this.data.entries[key] ?? [];
@@ -201,7 +204,7 @@ export class RecordBook {
     }
     if (idx >= RECORDS_TOP) return { rank: 0, previous };
     const next = list.slice();
-    next.splice(idx, 0, { time, characterId, date });
+    next.splice(idx, 0, assisted ? { time, characterId, date, assisted: true } : { time, characterId, date });
     this.data.entries[key] = next.slice(0, RECORDS_TOP);
     if (persist) this.save();
     return { rank: idx + 1, previous };
