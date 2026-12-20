@@ -5,10 +5,10 @@
  */
 import type { CharacterDef, Difficulty, TrackVariantId } from '../core/types';
 import type { MenuAction } from '../core/Input';
-import { CONTROLS_HTML, hexColor } from './Hud';
+import { controlsHtml, hexColor } from './Hud';
 import { signatureIconSvg } from './sigIcons';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
-import { splitControlsHtml } from '../core/keyBindings';
+import { onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
@@ -94,7 +94,9 @@ const TITLE_TT = 6;
 const TITLE_BATTLE = 7;
 const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE];
 /** 2e rangée du titre, de gauche à droite. */
-const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
+/** Commandes (réattribution des touches, src/ui/ControlsScreen.ts) — bouton « Commandes » en fin de 2e rangée. */
+const TITLE_KEYS = 8;
+const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE, TITLE_KEYS];
 
 /** v0.2.3 — Choix « Tours » de l'écran circuit (défaut 3 = RACE_LAPS). */
 export const LAP_CHOICES: readonly number[] = [1, 3, 5];
@@ -222,6 +224,8 @@ export class Menus {
   onStart: ((sel: MenuSelection) => void) | null = null;
   /** En ligne (src/net) — bouton « En ligne » du titre. */
   onOnline: (() => void) | null = null;
+  /** Écran « Commandes » (réattribution des touches) — bouton du titre. */
+  onControls: (() => void) | null = null;
   /** Grand Prix (src/grandprix) — bouton « Grand Prix » du titre. */
   onGrandPrix: (() => void) | null = null;
   /**
@@ -256,7 +260,7 @@ export class Menus {
         <p class="blink">Appuie sur <kbd>Entrée</kbd> / <kbd>A</kbd> pour jouer</p>
         <div class="menu-buttons title-buttons"></div>
         <p class="tip"><kbd>M</kbd> réglages du son (muet, musique, effets)</p>
-        ${CONTROLS_HTML}
+        <div class="title-controls"></div>
         <p class="tip">Drift en braquant vers l'intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !<br/>
         Au départ, accélère juste avant le feu vert pour un départ turbo… mais pas trop tôt.</p>
       </div>`,
@@ -266,12 +270,12 @@ export class Menus {
       this.nav('confirm');
     });
     const tb = this.title.querySelector('.title-buttons') as HTMLElement;
-    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix', 'Contre-la-montre', 'Bataille'];
-    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
+    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix', 'Contre-la-montre', 'Bataille', 'Commandes'];
+    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_BATTLE, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE, TITLE_KEYS];
     const made: HTMLButtonElement[] = [];
     domOrder.forEach((i) => {
       if (i === TITLE_POWERS) el('div', 'title-break', tb);
-      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}${i === TITLE_TT ? ' tt-btn' : ''}${i === TITLE_BATTLE ? ' battle-btn' : ''}`, tb, labels[i]);
+      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}${i === TITLE_TT ? ' tt-btn' : ''}${i === TITLE_BATTLE ? ' battle-btn' : ''}${i === TITLE_KEYS ? ' keys-btn' : ''}`, tb, labels[i]);
       made[i] = b;
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -282,6 +286,14 @@ export class Menus {
       onPress(b, () => this.selectTitle(i));
     });
     this.titleButtons.push(...made);
+    // Aide clavier du titre et de l'écran pilote : toujours les touches réellement attribuées.
+    const titleControls = this.title.querySelector('.title-controls') as HTMLElement;
+    const refreshKeys = (): void => {
+      titleControls.innerHTML = controlsHtml();
+      if (this.charKeys) this.refreshCharStep();
+    };
+    titleControls.innerHTML = controlsHtml();
+    onKeysChange(refreshKeys);
 
     // ── Bataille « Débat télévisé » : joueurs + difficulté, puis choix des pilotes ──
     this.battleScreen = el('div', 'overlay menu battle-setup hidden', root);
@@ -628,7 +640,8 @@ export class Menus {
             this.ttMode = false;
             this.gpPick = null;
             this.show('battle');
-          } else if (this.titleSel === TITLE_POWERS) this.show('powers');
+          } else if (this.titleSel === TITLE_KEYS) this.onControls?.();
+          else if (this.titleSel === TITLE_POWERS) this.show('powers');
           else if (this.titleSel === TITLE_RECORDS) this.show('records');
           else if (this.titleSel === TITLE_ONLINE) {
             if (this.onOnline) this.onOnline();

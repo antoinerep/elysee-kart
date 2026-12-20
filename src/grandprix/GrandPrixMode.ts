@@ -18,6 +18,7 @@ import { GpStore } from './GpStore';
 import { GrandPrix } from './GrandPrix';
 import { Podium } from './Podium';
 import { podiumTitle, votePercents, type RaceFinish } from './scoring';
+import { track } from '../analytics';
 
 export class GrandPrixMode {
   readonly store = new GpStore();
@@ -172,6 +173,7 @@ export class GrandPrixMode {
       const rank = gp.bestHumanRank();
       const me = ranking[rank - 1];
       this.store.submit(gp.state.cupId, gp.state.difficulty, { rank, points: me.points, characterId: me.characterId, date: Date.now() });
+      track('gp_finish', { cup: gp.state.cupId, difficulty: gp.state.difficulty, position: rank });
     } else this.store.setResume(gp.state);
     this.racing = false;
     const g = this.game;

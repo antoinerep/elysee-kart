@@ -1,14 +1,16 @@
 /**
  * Centre ancien de Monistrol : place de la Victoire (église Saint-Marcellin, romane, XIIe,
  * collégiale en 1309 ; fontaine ; platanes), ruelles bordées de maisons de pierre et de crépi
- * ocre aux volets colorés et toits de tuiles, tour de l'Arbret (seul vestige des remparts),
+ * ocre aux volets colorés et toits de tuiles ou de lauzes, en terrasses le long de la descente, tour de l'Arbret (seul vestige des remparts),
  * portique de départ. Tout est fusionné dans `ctx.props`.
  */
 import * as THREE from 'three';
 import { MONISTROL_ZONES, WALL_HALF_WIDTH, inRange } from './layout';
 import { PAL, PRIM, addGable, isKeptOut, put, roadsideFrame, trackFrame, type DecorCtx } from './shared';
 
-const HOUSE_COLORS = [PAL.stone, PAL.ochre, PAL.ochreLight, 0xd8c3a5, 0xc9a77c, 0xe2d6bf];
+/** Façades : pierre (granit gris-beige), crépis ocre. Les maisons de pierre ont des toits de lauzes. */
+const STONE_HOUSES = [PAL.stone, 0xb3a898, 0x9e958a];
+const HOUSE_COLORS = [...STONE_HOUSES, PAL.ochre, PAL.ochreLight, 0xd8c3a5, 0xc9a77c];
 const SHUTTERS = [PAL.shutterA, PAL.shutterB, PAL.shutterC, 0x5b6f8f];
 const CHURCH_STONE = 0xb5a48a;
 
@@ -77,7 +79,7 @@ export function addTown(ctx: DecorCtx): void {
       const x = P.x + R.x * lat;
       const z = P.z + R.z * lat;
       if (isKeptOut(ctx, x, z, 2)) continue;
-      ctx.trees.push({ x, y: spline.terrainHeight(x, z), z, scale: 1.25, kind: 'broadleaf' });
+      ctx.trees.push({ x, y: ctx.height(x, z), z, scale: 1.25, kind: 'broadleaf' });
       ctx.keepOut.push({ x, z, r: 4 });
     }
   }
@@ -112,7 +114,7 @@ export function addTown(ctx: DecorCtx): void {
   }
 
   // --- Maisons des ruelles et de la place
-  const ranges = [MONISTROL_ZONES.place, ...MONISTROL_ZONES.cobbles];
+  const ranges = [MONISTROL_ZONES.place, ...MONISTROL_ZONES.town];
   const box = PRIM.box;
   for (let s = 6; s < L; s += 0) {
     const t = s / L;
@@ -137,7 +139,9 @@ export function addTown(ctx: DecorCtx): void {
       const col = HOUSE_COLORS[Math.floor(rand() * HOUSE_COLORS.length)];
       put(props, frame, box, 0, (h - drop) / 2, 0, w, h + drop, d, col);
       const roof = new THREE.Matrix4().multiplyMatrices(frame, new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, h, 0));
-      addGable(props, roof, d + 0.9, 2 + rand() * 0.8, w + 0.5, rand() < 0.25 ? PAL.tileDark : PAL.tile);
+      // toits : tuiles rouges ou lauzes de schiste gris-bleu (maisons de pierre)
+      const roofCol = STONE_HOUSES.includes(col) ? (rand() < 0.6 ? PAL.lauze : PAL.lauzeLight) : rand() < 0.25 ? PAL.tileDark : PAL.tile;
+      addGable(props, roof, d + 0.9, 2 + rand() * 0.8, w + 0.5, roofCol);
       // façade : porte + fenêtres à volets
       const shutter = SHUTTERS[Math.floor(rand() * SHUTTERS.length)];
       put(props, frame, box, -w / 2 + 1.6, 1.2, d / 2 + 0.02, 1.2, 2.3, 0.12, 0x5a3a26);

@@ -24,6 +24,10 @@ jobs:
       - run: npm ci
       # Pré-version : bundle seul (le typecheck et les tests reviendront après la QA v0.3).
       - run: npx vite build
+        env:
+          # Mesure d’audience GA4 / GTM (docs/ANALYTICS.md) : Settings → Secrets and variables → Actions → Variables.
+          # Variable absente ⇒ ID par défaut GTM-NMS9ZRCV (src/analytics/config.ts).
+          VITE_GA_ID: ${{ vars.VITE_GA_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

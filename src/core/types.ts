@@ -322,6 +322,11 @@ export interface RacerState {
   shieldTime: number;
   /** Pièces (ajout agent-engine-dev, optionnel) — pièces « 1 € RF » portées, 0..COIN_MAX (src/coins). */
   coins?: number;
+  /**
+   * Sens inverse (ajout agent-engine-dev, optionnel) — true quand le concurrent roule à contresens depuis
+   * WRONG_WAY_DELAY s (src/core/wrongWay.ts, mis à jour par le RaceManager). Les bots peuvent s'en servir pour se corriger.
+   */
+  wrongWay?: boolean;
 }
 
 export interface RaceContext {

@@ -80,6 +80,11 @@ export class LobbyUI {
   private readonly botsChk: HTMLInputElement;
   private readonly readyBtn: HTMLButtonElement;
   private readonly launchBtn: HTMLButtonElement;
+  private readonly soloBtn: HTMLButtonElement;
+  private soloConfirmTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly raceWait: HTMLElement;
+  private readonly topToast: HTMLElement;
+  private topToastTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly roomStatus: HTMLElement;
   private readonly hudPing: HTMLElement;
   private readonly diagSummary: HTMLElement;
@@ -93,7 +98,6 @@ export class LobbyUI {
   private stopWatch: (() => void) | null = null;
   private publicRooms: PublicRoom[] = [];
   private readonly charButtons = new Map<string, HTMLButtonElement>();
-  private ready = false;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Mode de transport (`?net=loopback` pour les tests). */
   private readonly netMode: string | null;
@@ -109,6 +113,9 @@ export class LobbyUI {
     stopKeys(this.root);
     this.hudPing = el('div', 'net-hud-ping hidden', parent);
     this.hudPing.dataset.testid = 'net-ping';
+    // Toast discret en HAUT de l'écran (hors zone centrale de jeu) : « X attend dans le salon ».
+    this.topToast = el('div', 'net-top-toast hidden', parent);
+    this.topToast.dataset.testid = 'net-top-toast';
 
     // ── Accueil ──
     this.home = el('div', 'net-box', this.root);
@@ -189,6 +196,9 @@ export class LobbyUI {
     const copy = el('button', 'net-btn', codeRow, 'Copier le lien');
     copy.addEventListener('click', () => void this.copyLink());
     this.roomLink = el('div', 'net-link', this.room);
+    // Invité arrivé pendant une course : bandeau explicite.
+    this.raceWait = el('p', 'net-race-wait hidden', this.room);
+    this.raceWait.dataset.testid = 'net-race-wait';
     const grid = el('div', 'net-grid2', this.room);
     const left = el('div', 'net-col', grid);
     el('b', '', left, 'Députés présents');
@@ -231,16 +241,27 @@ export class LobbyUI {
     this.charsGrid.dataset.testid = 'net-chars';
     for (const c of CHARACTERS) this.charButtons.set(c.id, this.makeCharButton(c));
     const actions = el('div', 'net-row', this.room);
-    this.readyBtn = el('button', 'net-btn', actions, 'Prêt ?');
+    // Invité : prêt par défaut (« Prêt ✓ »), un clic repasse « Pas prêt ».
+    this.readyBtn = el('button', 'net-btn net-ready-btn on', actions, 'Prêt ✓');
     this.readyBtn.dataset.testid = 'net-ready';
     this.readyBtn.addEventListener('click', () => {
-      this.ready = !this.ready;
-      this.session?.setReady(this.ready);
-      this.readyBtn.textContent = this.ready ? 'Prêt ✓' : 'Prêt ?';
+      const s = this.session;
+      if (!s) return;
+      const v = !(s.me?.ready ?? true);
+      s.setReady(v);
+      this.paintReady(v);
     });
     this.launchBtn = el('button', 'net-btn primary', actions, 'Ouvrir la séance');
     this.launchBtn.dataset.testid = 'net-launch';
-    this.launchBtn.addEventListener('click', () => this.session?.launch());
+    this.launchBtn.addEventListener('click', () => {
+      const s = this.session;
+      // Hôte seul : ce bouton n'ouvre rien (« Attendre des joueurs… ») — le solo passe par le bouton secondaire.
+      if (s && s.state.players.length > 1) s.launch();
+    });
+    // Hôte seul : lancer contre les bots, avec confirmation (2e clic dans les 4 s).
+    this.soloBtn = el('button', 'net-btn ghost hidden', actions, 'Lancer seul·e contre les bots');
+    this.soloBtn.dataset.testid = 'net-launch-solo';
+    this.soloBtn.addEventListener('click', () => this.soloClick());
     const leave = el('button', 'net-btn danger', actions, 'Quitter le salon');
     leave.dataset.testid = 'net-leave';
     leave.addEventListener('click', () => this.leave());
@@ -256,6 +277,39 @@ export class LobbyUI {
     this.diagLog = el('pre', 'net-diag-log', diag);
 
     game.onNetLeave = () => this.backToRoom();
+  }
+
+  private paintReady(v: boolean): void {
+    this.readyBtn.textContent = v ? 'Prêt ✓' : 'Pas prêt';
+    this.readyBtn.classList.toggle('on', v);
+  }
+
+  private resetSolo(): void {
+    if (this.soloConfirmTimer) clearTimeout(this.soloConfirmTimer);
+    this.soloConfirmTimer = null;
+    this.soloBtn.textContent = 'Lancer seul·e contre les bots';
+    this.soloBtn.classList.remove('confirm');
+  }
+
+  private soloClick(): void {
+    const s = this.session;
+    if (!s || !s.isHost) return;
+    if (!this.soloConfirmTimer) {
+      this.soloBtn.textContent = 'Confirmer : lancer sans attendre personne ?';
+      this.soloBtn.classList.add('confirm');
+      this.soloConfirmTimer = setTimeout(() => this.resetSolo(), 4000);
+      return;
+    }
+    this.resetSolo();
+    s.launch();
+  }
+
+  /** Toast en haut de l'écran (course en cours côté hôte). */
+  private showTopToast(text: string): void {
+    this.topToast.textContent = text;
+    this.topToast.classList.remove('hidden');
+    if (this.topToastTimer) clearTimeout(this.topToastTimer);
+    this.topToastTimer = setTimeout(() => this.topToast.classList.add('hidden'), 4000);
   }
 
   private makeCharButton(c: CharacterDef): HTMLButtonElement {
@@ -332,7 +386,9 @@ export class LobbyUI {
       small.textContent = `${track ? `${track.city} — ${track.name}` : r.track} · hôte : ${host?.name ?? r.host}`;
       const count = el('span', 'net-public-count', li);
       const full = r.players >= r.max;
-      count.textContent = r.state === 'racing' ? `${r.players}/${r.max} · en course` : `${r.players}/${r.max}`;
+      const racing = r.state === 'racing';
+      li.classList.toggle('racing', racing);
+      count.textContent = racing ? `${r.players}/${r.max} · en course — rejoignable à la prochaine` : `${r.players}/${r.max}`;
       const b = el('button', 'net-btn', li);
       b.textContent = 'Rejoindre';
       b.dataset.testid = 'net-public-join';
@@ -410,12 +466,19 @@ export class LobbyUI {
       s.onBackToLobby = () => this.backToRoom();
       s.onClosed = (reason) => this.onClosed(reason);
       s.onEmote = (n, t) => this.popEmote(n, t);
+      // La course démarre : le salon (plein écran, z-index au-dessus du HUD) doit disparaître, sinon il masque
+      // la course et intercepte les clics du tableau final.
+      s.onRaceStart = () => {
+        this.resetSolo();
+        this.hide();
+      };
+      s.onGuestWaiting = (n) => this.showTopToast(`${n} attend dans le salon`);
       await s.start();
       this.roomCode.textContent = code;
       this.roomCode.title = '';
       this.roomLink.textContent = inviteLink(location.href, code);
-      this.ready = false;
-      this.readyBtn.textContent = 'Prêt ?';
+      this.paintReady(true);
+      this.resetSolo();
       this.show();
       this.render(s.state);
       if (role === 'client') this.roomStatus.textContent = 'Connexion à l’hôte…';
@@ -506,19 +569,38 @@ export class LobbyUI {
     this.diffSel.value = st.settings.difficulty;
     this.botsChk.checked = st.settings.bots;
     this.readyBtn.classList.toggle('hidden', s.isHost);
+    if (!s.isHost && s.me) this.paintReady(s.me.ready);
     this.launchBtn.classList.toggle('hidden', !s.isHost);
-    this.launchBtn.disabled = !s.canLaunch();
     const others = st.players.length - 1;
+    const alone = others === 0;
+    // Hôte seul : bouton principal neutre et inactif ; le solo passe par le bouton secondaire (avec confirmation).
+    this.launchBtn.textContent = alone ? 'Attendre des joueurs…' : `Ouvrir la séance (${st.players.length} joueurs)`;
+    this.launchBtn.classList.toggle('primary', !alone);
+    this.launchBtn.classList.toggle('waiting', alone);
+    this.launchBtn.disabled = alone || !s.canLaunch();
+    this.soloBtn.classList.toggle('hidden', !s.isHost || !alone || st.inRace);
+    if (!alone) this.resetSolo();
+    const waitingFor = s.notReady();
+    // Invité arrivé pendant la course (ou revenu du tableau final avant l'hôte).
+    const guestWaiting = !s.isHost && st.inRace && !s.inRaceLocal;
+    this.raceWait.classList.toggle('hidden', !guestWaiting);
+    this.raceWait.textContent = s.racedThisRound
+      ? 'Course terminée : en attente du retour du Président·e de séance au salon…'
+      : 'La séance a déjà commencé chez l’hôte — vous jouerez la prochaine course.';
     this.roomStatus.textContent = st.inRace
-      ? 'Séance en cours… vous rejoindrez la prochaine.'
+      ? s.isHost
+        ? 'Séance en cours…'
+        : ''
       : s.isHost
-        ? others === 0
-          ? 'Partagez le code ou le lien. Vous pouvez aussi lancer seul·e contre les bots.'
-          : s.canLaunch()
-            ? 'Tout le monde est prêt : ouvrez la séance !'
-            : 'En attente que tout le monde soit prêt…'
+        ? alone
+          ? 'Partagez le code ou le lien pour inviter des joueurs.'
+          : waitingFor.length > 0
+            ? `En attente : ${waitingFor.join(', ')} ${waitingFor.length > 1 ? 'ne sont' : 'n’est'} pas prêt${waitingFor.length > 1 ? 's' : ''}`
+            : 'Tout le monde est prêt : ouvrez la séance !'
         : s.me
-          ? 'En attente du Président·e de séance…'
+          ? s.me.ready
+            ? 'En attente du Président·e de séance…'
+            : 'Vous êtes « Pas prêt » : l’hôte ne peut pas lancer.'
           : 'Connexion à l’hôte…';
   }
 
@@ -545,8 +627,8 @@ export class LobbyUI {
     if (!s) return;
     if (s.inRaceLocal) s.leaveRace();
     if (this.game.net) this.game.toMenu();
-    this.ready = false;
-    this.readyBtn.textContent = 'Prêt ?';
+    this.topToast.classList.add('hidden');
+    this.resetSolo();
     this.show();
     this.render(s.state);
   }

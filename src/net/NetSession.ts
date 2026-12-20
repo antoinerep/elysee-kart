@@ -110,6 +110,12 @@ export class NetSession {
   /** Session terminée (hôte parti, exclu, quitté). */
   onClosed: (reason: string) => void = () => {};
   onEmote: (name: string, text: string) => void = () => {};
+  /** Hôte en course : un invité vient d'arriver et attend la prochaine course dans le salon. */
+  onGuestWaiting: (name: string) => void = () => {};
+  /** Course lancée localement (hôte ou invité) : l'écran du salon doit s'effacer. */
+  onRaceStart: () => void = () => {};
+  /** Invité : a pris part à la course en cours chez l'hôte (faux = arrivé pendant la course, il attend la suivante). */
+  racedThisRound = false;
 
   private readonly peers = new Map<string, PeerRuntime>();
   private hostPeer = '';
@@ -214,6 +220,7 @@ export class NetSession {
       if (this.driver instanceof HostRaceDriver && this.inRaceLocal) {
         const kid = this.driver.peerLeft(id);
         if (kid >= 0) this.game.notify(`${p.name} a quitté l'hémicycle, un stagiaire prend le volant`);
+        else this.game.notify(`${p.name} a quitté le salon (${why})`);
       } else this.game.notify(`${p.name} a quitté le salon (${why})`);
       this.broadcastState();
     } else if (id === this.hostPeer) {
@@ -302,16 +309,12 @@ export class NetSession {
           return;
         }
         const taken = new Set(players.map((x) => x.char));
-        this.addLog(`Invité accepté : ${sanitizeName(String(m.name ?? ''))}`);
-        players.push({
-          id,
-          name: sanitizeName(String(m.name ?? '')),
-          char: firstFreeCharacter(String(m.char ?? ''), taken),
-          ready: false,
-          ping: 0,
-          host: false,
-        });
+        const name = sanitizeName(String(m.name ?? ''));
+        this.addLog(`Invité accepté : ${name}${this.state.inRace ? ' (course en cours : attend la suivante)' : ''}`);
+        // Prêt par défaut : l'hôte peut lancer dès qu'un invité est là (il peut repasser « Pas prêt »).
+        players.push({ id, name, char: firstFreeCharacter(String(m.char ?? ''), taken), ready: true, ping: 0, host: false });
         this.broadcastState();
+        if (this.state.inRace) this.onGuestWaiting(name);
         return;
       }
       case 'pick': {
@@ -396,6 +399,11 @@ export class NetSession {
     this.peerLeft(id, 'exclu');
   }
 
+  /** Invités pas prêts (noms), pour l'affichage « En attente : … ». */
+  notReady(): string[] {
+    return this.state.players.filter((p) => !p.host && !p.ready).map((p) => p.name);
+  }
+
   canLaunch(): boolean {
     return this.isHost && !this.state.inRace && this.state.players.every((p) => p.ready || p.host);
   }
@@ -425,6 +433,7 @@ export class NetSession {
       return d;
     });
     this.inRaceLocal = true;
+    this.onRaceStart();
     const race = this.game.race;
     const poses = race.karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
     const chars = humans.map((p) => p.char);
@@ -432,7 +441,6 @@ export class NetSession {
     humans.forEach((p, i) => {
       if (i === 0) return;
       this.sendJson(p.id, { t: 'start', you: i, chars, names, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt });
-      p.ready = false;
     });
     this.state.inRace = true;
     this.broadcastState();
@@ -476,6 +484,7 @@ export class NetSession {
       this.hostPeer = id;
       const wasInRace = this.state.inRace;
       this.state = s;
+      if (!s.inRace) this.racedThisRound = false;
       if (wasInRace && !s.inRace) {
         // l'hôte a rouvert le salon : tout le monde y revient
         if (this.inRaceLocal) this.leaveRace();
@@ -535,6 +544,8 @@ export class NetSession {
       return d;
     });
     this.inRaceLocal = true;
+    this.racedThisRound = true;
+    this.onRaceStart();
   }
 
   private hostRtt(): number {
@@ -659,6 +670,8 @@ export class NetSession {
       selfId: this.selfId,
       hostId: this.isHost ? this.selfId : this.hostPeer,
       players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host })),
+      lobbyInRace: this.state.inRace,
+      racedThisRound: this.racedThisRound,
       peers,
       ping: this.ping,
       clockOffset: Math.round(this.clock.offset),

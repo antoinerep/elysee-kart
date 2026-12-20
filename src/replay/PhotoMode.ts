@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { makeSlogan, type SloganParts } from './slogans';
+import { track } from '../analytics';
 
 export type PhotoFilter = 'normal' | 'sepia' | 'bw' | 'sat';
 export const PHOTO_FILTERS: readonly PhotoFilter[] = ['normal', 'sepia', 'bw', 'sat'];
@@ -484,6 +485,7 @@ export class PhotoMode {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    track('photo_export');
     return blob.size;
   }
 }

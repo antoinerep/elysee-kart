@@ -60,7 +60,19 @@ async function offenders(page: Page, views: { x: number; y: number; w: number; h
       if (hidden || op < 0.05) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      const r = range.getBoundingClientRect();
+      const rr = range.getBoundingClientRect();
+      // texte tronqué (ellipsis) : on ne garde que la partie visible, rognée par les ancêtres `overflow: hidden`
+      const r = { left: rr.left, top: rr.top, right: rr.right, bottom: rr.bottom, width: 0, height: 0 };
+      for (let e: HTMLElement | null = elx; e && e !== root; e = e.parentElement) {
+        if (getComputedStyle(e).overflow === 'visible') continue;
+        const c = e.getBoundingClientRect();
+        r.left = Math.max(r.left, c.left);
+        r.top = Math.max(r.top, c.top);
+        r.right = Math.min(r.right, c.right);
+        r.bottom = Math.min(r.bottom, c.bottom);
+      }
+      r.width = r.right - r.left;
+      r.height = r.bottom - r.top;
       if (r.width <= 0 || r.height <= 0) continue;
       for (const v of vs) {
         const zx0 = v.x + v.w / 3;

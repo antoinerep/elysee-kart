@@ -1,0 +1,25 @@
+/* Bandeau de consentement : bas d'écran, discret, hors zone de vision protégée (menus uniquement). */
+.ek-consent {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 50;
+  width: min(720px, calc(100vw - 24px)); box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px;
+  background: rgba(16, 19, 42, 0.92); color: #fff; border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 12px;
+  font: 500 13px/1.35 system-ui, sans-serif; pointer-events: auto;
+}
+.ek-consent.hidden { display: none; }
+.ek-consent-text { flex: 1 1 320px; margin: 0; }
+.ek-consent-status { flex-basis: 100%; margin: 0; font-size: 12px; opacity: 0.75; }
+.ek-consent-status:empty { display: none; }
+.ek-consent-actions { display: flex; gap: 10px; }
+/* Accepter / Refuser : même taille, même poids visuel (CNIL). */
+.ek-consent-btn {
+  min-width: 104px; padding: 7px 14px; border-radius: 9px; border: 2px solid #fff;
+  background: rgba(255, 255, 255, 0.12); color: #fff; font: 700 14px/1 system-ui, sans-serif; cursor: pointer;
+}
+.ek-consent-btn:hover, .ek-consent-btn:focus-visible { background: rgba(255, 255, 255, 0.28); outline: none; }
+/* Lien « Paramètres des cookies » : pied de l'écran titre (coin bas droit, toujours visible). */
+.ek-consent-link {
+  position: absolute; right: 12px; bottom: 8px; z-index: 2; padding: 2px 6px; background: none; border: none; cursor: pointer;
+  color: rgba(255, 255, 255, 0.75); font: 500 12px/1.2 system-ui, sans-serif; text-decoration: underline;
+}
+.ek-consent-link:hover { color: #fff; }

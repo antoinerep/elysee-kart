@@ -15,6 +15,7 @@ import type { HazardLookup } from './ui/Minimap';
 import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
 import { LobbyUI } from './net/LobbyUI';
 import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost/share';
+import { setupAnalytics, type AnalyticsDebug, type AnalyticsUi } from './analytics/setup';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -97,6 +98,10 @@ export interface GameDebugApi {
   battleSkipTime(seconds: number): void;
   /** Contre-la-montre & fantômes (src/ghost). */
   readonly ghost: GhostDebug;
+  /** Mesure d'audience (src/analytics) : ID, consentement, bandeau, script gtag chargé, événements envoyés. */
+  readonly analytics: AnalyticsDebug;
+  /** Bandeau de consentement (tests : `analyticsUi.banner.open()`). */
+  analyticsUi: AnalyticsUi;
 }
 
 export interface GhostDebug {
@@ -159,6 +164,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.serviceWor
 // En ligne : écran « Salon de l'Élysée » (titre → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
 const lobby = new LobbyUI(hudRoot, game, tracks);
 game.menus.onOnline = () => lobby.show();
+// Mesure d'audience GA4 + bandeau de consentement (inerte sans ID de mesure) — avant joinFromUrl (événement online_join).
+const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
 void lobby.joinFromUrl();
 
 /** Lien `?ghost=<…>` : contre-la-montre immédiat sur le circuit du fantôme, contre « le fantôme d'un ami ». */
@@ -184,6 +191,10 @@ window.__game = {
   },
   lobby,
   game,
+  get analytics() {
+    return analyticsUi.debug();
+  },
+  analyticsUi,
   get gp() {
     return { ...game.gp.debug(), finishRace: () => game.gp.debugFinishRace() };
   },

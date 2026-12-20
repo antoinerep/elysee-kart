@@ -51,10 +51,13 @@ test.describe('En ligne — réseau réel (ONLINE_REAL=1)', () => {
     expect(link).toContain(`room=${code}`);
     const g = await fresh(browser, link);
     await expectPaired(h, g);
-    await g.locator('[data-testid=net-ready]').click();
+    // Invité prêt par défaut : l'hôte lance sans clic « Prêt ».
+    await expect(g.locator('[data-testid=net-ready]')).toHaveText('Prêt ✓');
     await expect(h.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 15_000 });
     await h.locator('[data-testid=net-launch]').click();
     await g.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 30_000 });
+    // Le salon plein écran s'efface des deux côtés : la course est visible.
+    for (const p of [h, g]) await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
   });
 
   test('saisie du code', async ({ browser }) => {

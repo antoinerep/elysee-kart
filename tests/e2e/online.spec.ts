@@ -81,16 +81,25 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await guest.locator(`.net-char[data-char="${chars[0]}"]`).click();
     await guest.waitForTimeout(400);
     expect((await net(host)).players![1].char).not.toBe(chars[0]);
-    // L'hôte règle 1 tour sur le circuit d'essai ; le bouton est inactif tant que l'invité n'est pas prêt.
+    // L'hôte règle 1 tour sur le circuit d'essai. L'invité est prêt par défaut : l'hôte peut lancer sans clic « Prêt ».
     await host.locator('[data-testid=net-track]').selectOption('test');
     await host.locator('[data-testid=net-laps]').selectOption('1');
-    await expect(host.locator('[data-testid=net-launch]')).toBeDisabled();
+    await expect(guest.locator('[data-testid=net-ready]')).toHaveText('Prêt ✓');
+    await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
+    await expect(host.locator('[data-testid=net-launch]')).toHaveText('Ouvrir la séance (2 joueurs)');
+    // L'invité repasse « Pas prêt » : bouton inactif + nom affiché ; puis de nouveau prêt.
+    await guest.locator('[data-testid=net-ready]').click();
+    await expect(guest.locator('[data-testid=net-ready]')).toHaveText('Pas prêt');
+    await expect(host.locator('[data-testid=net-launch]')).toBeDisabled({ timeout: 5000 });
+    await expect(host.locator('[data-testid=net-room-status]')).toContainText('En attente :');
     await guest.locator('[data-testid=net-ready]').click();
     await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
     await host.screenshot({ path: 'test-results/online-lobby.png' });
     await host.locator('[data-testid=net-launch]').click();
 
     for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 15_000 });
+    // Le salon (plein écran) s'efface des deux côtés : la course est visible.
+    for (const p of [host, guest]) await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
     expect(await guest.evaluate(() => window.__game!.race.laps)).toBe(1);
     expect(await guest.evaluate(() => window.__game!.racers.length)).toBe(8);
     await autopilot(host);
@@ -140,6 +149,58 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await guest.close();
   });
 
+  test('hôte seul → invité arrivé en course attend → retour au salon → 2e course à deux', async ({ browser }) => {
+    const { page: host, errors: e1 } = await open(browser, '?net=loopback');
+    await createRoom(host, 'Solitaire');
+    const code = (await host.locator('[data-testid=net-room-code]').textContent())!.trim();
+    await host.locator('[data-testid=net-track]').selectOption('test');
+    await host.locator('[data-testid=net-laps]').selectOption('1');
+    // Hôte seul : bouton principal inactif, solo via bouton secondaire + confirmation.
+    const launch = host.locator('[data-testid=net-launch]');
+    await expect(launch).toHaveText('Attendre des joueurs…');
+    await expect(launch).toBeDisabled();
+    const solo = host.locator('[data-testid=net-launch-solo]');
+    await expect(solo).toBeVisible();
+    await solo.click();
+    await expect(solo).toContainText('Confirmer');
+    expect(await host.evaluate(() => window.__game!.game.mode)).not.toBe('race');
+    await solo.click();
+    await host.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 15_000 });
+    await expect(host.locator('[data-testid=net-lobby]')).toBeHidden();
+    await autopilot(host);
+
+    // Un invité rejoint pendant la course : message clair côté invité, toast en haut côté hôte.
+    const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
+    await host.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
+    await expect(guest.locator('[data-testid=net-race-wait]')).toContainText('déjà commencé', { timeout: 10_000 });
+    await expect(host.locator('[data-testid=net-top-toast]')).toContainText('attend dans le salon');
+    const box = await host.locator('[data-testid=net-top-toast]').boundingBox();
+    const vh = host.viewportSize()!.height;
+    expect(box!.y + box!.height).toBeLessThan(vh * 0.15); // en haut, hors zone centrale
+
+    // Fin de course de l'hôte → tableau final → retour au salon (l'invité y est inclus).
+    await host.waitForFunction(() => window.__game!.racers[0].finished, null, { timeout: 150_000 });
+    await host.evaluate(() => clearInterval((window as unknown as { __ap?: number }).__ap));
+    const back = host.locator('.results .menu-btn').last();
+    await expect(back).toBeVisible({ timeout: 15_000 });
+    await back.click({ timeout: 10_000 });
+    await expect(host.locator('[data-testid=net-lobby]')).toBeVisible();
+    await expect(guest.locator('[data-testid=net-race-wait]')).toBeHidden({ timeout: 5000 });
+    await expect(launch).toHaveText('Ouvrir la séance (2 joueurs)');
+    await expect(launch).toBeEnabled({ timeout: 5000 });
+
+    // 2e course : les deux y prennent part.
+    await launch.click({ timeout: 10_000 });
+    for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 15_000 });
+    await guest.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 20_000 });
+    expect(await guest.evaluate(() => window.__game!.game.mode)).toBe('race');
+    for (const p of [host, guest]) await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
+    expect(e1).toEqual([]);
+    expect(e2).toEqual([]);
+    await host.close();
+    await guest.close();
+  });
+
   test('WebRTC réel (loopback-rtc) : canal « fast » pré-négocié ouvert, snapshots reçus', async ({ browser }) => {
     const { page: host, errors: e1 } = await open(browser, '?net=loopback-rtc');
     const code = await createRoom(host, 'Hôte RTC');
@@ -149,7 +210,6 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     console.log('[online-rtc] fast ouverts :', JSON.stringify(fast));
     expect(fast[0]).toContain(true);
     expect(fast[1]).toContain(true);
-    await guest.locator('[data-testid=net-ready]').click();
     await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
     await host.locator('[data-testid=net-launch]').click();
     await guest.waitForFunction(() => ((window.__game!.net as Net).race?.snapshotsReceived ?? 0) > 60, null, { timeout: 20_000 });

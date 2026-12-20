@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Input } from '../../src/core/Input';
-import { allCodes, GLOBAL_KEYS, P1_KEYS, P2_KEYS, SOLO_KEYS } from '../../src/core/keyBindings';
+import { allCodes, GLOBAL_KEYS, P1_KEYS, P2_KEYS, P2_KEYS_ARROWS, SOLO_KEYS } from '../../src/core/keyBindings';
 import { chooseLayout, hudInset, viewportRects } from '../../src/core/SplitScreen';
 
 type Listener = (e: unknown) => void;
@@ -45,7 +45,7 @@ describe('Touches : aucun conflit', () => {
   });
 
   it('aucune touche n’a deux rôles dans un même jeu', () => {
-    for (const b of [SOLO_KEYS, P1_KEYS, P2_KEYS]) {
+    for (const b of [SOLO_KEYS, P1_KEYS, P2_KEYS, P2_KEYS_ARROWS]) {
       const all = allCodes(b);
       expect(new Set(all).size).toBe(all.length);
     }
@@ -70,7 +70,7 @@ describe('Input par joueur', () => {
     expect(j.useSignature).toBe(true);
   });
 
-  it('2 joueurs : ZQSD → J1 seulement, flèches → J2 seulement', () => {
+  it('2 joueurs : ZQSD → J1 seulement, IJKL (préréglage par défaut) → J2 seulement', () => {
     const { w, input } = make();
     input.setPlayerCount(2);
     w.down('KeyW');
@@ -87,11 +87,11 @@ describe('Input par joueur', () => {
     w.up('KeyW');
     w.up('KeyD');
     w.up('Space');
-    w.down('ArrowUp');
-    w.down('ArrowLeft');
-    w.down('ShiftRight');
-    w.down('AltRight');
-    w.down('Slash');
+    w.down('KeyI');
+    w.down('KeyJ');
+    w.down('Semicolon');
+    w.down('KeyU');
+    w.down('KeyO');
     p1 = input.getInput(0);
     p2 = input.getInput(1);
     expect(p1.throttle).toBe(0);
@@ -105,7 +105,7 @@ describe('Input par joueur', () => {
     expect(p2.useSignature).toBe(true);
   });
 
-  it('2 joueurs : objet / signature de J1 (E, A-AZERTY = KeyQ) sans effet sur J2', () => {
+  it('2 joueurs : objet / signature de J1 (A-AZERTY = KeyQ, E) sans effet sur J2', () => {
     const { w, input } = make();
     input.setPlayerCount(2);
     w.down('KeyE');
@@ -123,7 +123,7 @@ describe('Input par joueur', () => {
     input.setPlayerCount(2);
     input.setAirborne(false, 0);
     input.setAirborne(true, 1);
-    w.down('ArrowDown'); // J2 en l'air → backflip
+    w.down('KeyK'); // J2 en l'air → backflip
     w.down('KeyS'); // J1 au sol → rien
     expect(input.getInput(0).trick).toBe(false);
     const p2 = input.getInput(1);
@@ -131,7 +131,7 @@ describe('Input par joueur', () => {
     expect(p2.trickDir).toBe('backflip');
     input.consumeTrick(1);
     expect(input.getInput(0) && input.getInput(1).trick).toBe(false);
-    w.down('Backspace');
+    w.down('KeyY');
     expect(input.consumeReset(0)).toBe(false);
     expect(input.consumeReset(1)).toBe(true);
     w.down('KeyR');

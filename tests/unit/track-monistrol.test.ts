@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import {
   createTrack,
   meta,
+  monistrolTerrainHeight,
   resolveLayout,
   MONISTROL_CHECKPOINTS,
   MONISTROL_ITEM_ROWS,
-  PATH_HALF_WIDTH,
+  MONISTROL_ZONES,
+  ROAD_HALF_WIDTH,
   WALL_HALF_WIDTH,
 } from '../../src/track/cities/monistrol';
 import type { BuiltTrack } from '../../src/track/TrackBuilder';
@@ -36,10 +38,52 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     expect(meta.name).toBe('Sentiers du Bilhard');
   });
 
-  it('se construit, longueur ≈ 1 450 m', () => {
+  it('se construit, longueur 1,4–1,8 km', () => {
     expect(track.root).toBeInstanceOf(THREE.Object3D);
-    expect(L).toBeGreaterThan(1350);
-    expect(L).toBeLessThan(1550);
+    expect(L).toBeGreaterThan(1400);
+    expect(L).toBeLessThan(1800);
+  });
+
+  it('relief : 35–50 m de dénivelé, départ en haut, gorges au fond, château au sommet', () => {
+    const sp = track.spline;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < sp.n; i++) {
+      minY = Math.min(minY, sp.py[i]);
+      maxY = Math.max(maxY, sp.py[i]);
+    }
+    expect(maxY - minY).toBeGreaterThanOrEqual(35);
+    expect(maxY - minY).toBeLessThanOrEqual(50);
+    const y = (t: number): number => frame(t * L).p.y;
+    expect(y(0)).toBeGreaterThan(maxY - 6); // place en haut du bourg
+    expect(y(MONISTROL_ZONES.chateau)).toBeGreaterThan(maxY - 1); // château au sommet
+    const g = MONISTROL_ZONES.gorge;
+    for (let t = g[0] + 0.01; t < g[1]; t += 0.02) expect(y(t)).toBeLessThan(minY + 9);
+  });
+
+  it('gorges encaissées : falaises ≥ 14 m (au moins d’un côté, des deux sur ≥ 70 %), relief sous la chaussée partout', () => {
+    const H = monistrolTerrainHeight(track.spline);
+    const g = MONISTROL_ZONES.gorge;
+    let deep = 0;
+    let n = 0;
+    for (let t = g[0] + 0.03; t < g[1] - 0.02; t += 0.015) {
+      const { p, right } = frame(t * L);
+      const hl = H(p.x - right.x * (WALL_HALF_WIDTH + 30), p.z - right.z * (WALL_HALF_WIDTH + 30));
+      const hr = H(p.x + right.x * (WALL_HALF_WIDTH + 30), p.z + right.z * (WALL_HALF_WIDTH + 30));
+      n += 2;
+      if (hl - p.y >= 14) deep++;
+      if (hr - p.y >= 14) deep++;
+      expect(Math.max(hl, hr) - p.y).toBeGreaterThan(14);
+    }
+    // (intérieur du méandre et échancrure vers le château volontairement plus bas)
+    expect(deep / n).toBeGreaterThan(0.7);
+    // le relief ne recouvre jamais la chaussée ni les bas-côtés
+    for (let s = 0; s < L; s += 3) {
+      const { p, right } = frame(s);
+      for (const lat of [-WALL_HALF_WIDTH, -4, 0, 4, WALL_HALF_WIDTH]) {
+        expect(H(p.x + right.x * lat, p.z + right.z * lat)).toBeLessThan(p.y + 0.01);
+      }
+    }
   });
 
   it('pentes < 12 % hors tremplins', () => {
@@ -95,36 +139,28 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     expect(min).toBeGreaterThan(minGap);
   });
 
-  it("zones 'dirt' (sentier) et 'water' (gués) avec speedMult < 1", () => {
-    const mid = (lay.dirtS0 + lay.dirtS1) / 2;
-    const dirt = surfaceAt(lay.dirtS0 + 20, 0);
-    expect(dirt.surface).toBe('dirt');
-    expect(dirt.speedMult).toBeLessThan(1);
-    expect(dirt.grip).toBeLessThan(1);
-    // sentier étroit : au-delà de la demi-largeur du sentier → berge (offroad)
-    expect(surfaceAt(lay.dirtS0 + 20, PATH_HALF_WIDTH + 1).surface).toBe('offroad');
-    expect(mid).toBeGreaterThan(0);
-    expect(lay.fordS).toHaveLength(3);
-    for (const f of lay.fordS) {
-      const w = surfaceAt(f, 0);
-      expect(w.surface).toBe('water');
-      expect(w.speedMult).toBeLessThan(1);
-      expect(surfaceAt(f, -9).surface).toBe('water');
+  it("chaussée pavée sur tout le tracé (grip agréable, pas de terre), eau seulement dans la Marmite", () => {
+    let water = 0;
+    for (let s = 4; s < L; s += 5) {
+      for (const lat of [-(ROAD_HALF_WIDTH - 0.5), 0, ROAD_HALF_WIDTH - 0.5]) {
+        const h = surfaceAt(s, lat);
+        expect(['cobbles', 'ramp', 'boost', 'water']).toContain(h.surface);
+        if (h.surface === 'cobbles') {
+          expect(h.grip).toBeGreaterThanOrEqual(0.9);
+          expect(h.speedMult).toBe(1);
+        }
+        if (h.surface === 'water') {
+          water++;
+          expect(Math.hypot(frame(s).p.x - lay.marmite.x, frame(s).p.z - lay.marmite.z)).toBeLessThan(8);
+        }
+      }
     }
-    // hors zone : modulateurs réinitialisés
-    const plain = surfaceAt(0.25 * L, 0);
-    expect(plain.surface).toBe('road');
-    expect(plain.speedMult).toBe(1);
-  });
-
-  it("pavés dans les ruelles, raccourci 'water' dans le lit du ruisseau côté intérieur", () => {
-    const c = surfaceAt(0.15 * L, 0);
-    expect(c.surface).toBe('cobbles');
-    expect(c.grip).toBeLessThan(1);
-    const sm = (lay.shortcutS0 + lay.shortcutS1) / 2;
-    const bed = surfaceAt(sm, lay.shortcutSide * 10.5);
-    expect(bed.surface).toBe('water');
-    expect(surfaceAt(sm, -lay.shortcutSide * 10.5).surface).toBe('offroad');
+    expect(water).toBeGreaterThan(0);
+    // bas-côtés : offroad (murets, mousse)
+    expect(surfaceAt(0.45 * L, ROAD_HALF_WIDTH + 1.5).surface).toBe('offroad');
+    // deux ponts en dos-d'âne dans les gorges
+    expect(lay.bridgeS).toHaveLength(2);
+    for (const b of lay.bridgeS) expect(b / L).toBeGreaterThan(MONISTROL_ZONES.gorge[0]);
   });
 
   it('grand tremplin (launchUp ≥ 16) au-dessus de la Marmite de Géants', () => {
@@ -140,10 +176,10 @@ describe('Monistrol — Sentiers du Bilhard', () => {
 
   it('obstacles solides : porches du château et rochers du raccourci, posés au sol', () => {
     const obs = track.movingObstacles ?? [];
-    expect(obs.length).toBeGreaterThanOrEqual(3 + 12);
+    expect(obs.length).toBeGreaterThanOrEqual(2 + 12);
     for (const o of obs) {
       const pr = track.project(o.position);
-      expect(Math.abs(pr.lateral)).toBeGreaterThan(PATH_HALF_WIDTH - 0.5);
+      expect(Math.abs(pr.lateral)).toBeGreaterThan(ROAD_HALF_WIDTH - 3);
       expect(Math.abs(pr.lateral)).toBeLessThan(WALL_HALF_WIDTH + 1);
     }
   });

@@ -34,6 +34,10 @@ export const PAL = {
   shutterC: 0x9b3b32,
   window: 0x2b2f3a,
   hay: 0xd8b85a,
+  lauze: 0x5d5f66, // toits de lauze (schiste gris-bleu)
+  lauzeLight: 0x74767e,
+  sett: 0xa89c8a, // pavés de granit gris-beige
+  mist: 0xe6f0f2,
 } as const;
 
 /** Contexte passé aux générateurs de décor. */
@@ -51,6 +55,17 @@ export interface DecorCtx {
   lay: MonistrolLayout;
   /** Arbres posés par les modules (instanciés à la fin par countryside.ts). */
   trees: TreeSpot[];
+  /** Hauteur du terrain visuel (heightfield du relief, cf. terrain.ts) — pour poser le décor. */
+  height: (x: number, z: number) => number;
+  /** Ruisseau du Bilhard (polylignes de l'axe, hors piste), cf. stream.ts. */
+  stream: StreamInfo;
+}
+
+/** Ruisseau : tronçons (axe, demi-largeur, cote de l'eau) ; le lit du raccourci est dessiné à part. */
+export interface StreamInfo {
+  parts: { pts: THREE.Vector3[]; half: number[] }[];
+  /** Latéral (signé) du ruisseau le long de la piste à l'abscisse s (hors raccourci). */
+  lateralAt: (s: number) => number;
 }
 
 export interface TreeSpot {
@@ -63,7 +78,9 @@ export interface TreeSpot {
 
 /** Positions résolues sur la spline (abscisses s en m). */
 export interface MonistrolLayout {
-  fordS: number[];
+  L: number;
+  /** Abscisses (milieu) des deux ponts de pierre en dos-d'âne (le ruisseau passe dessous). */
+  bridgeS: number[];
   /** Côté intérieur du méandre (signe du latéral). */
   shortcutSide: number;
   shortcutS0: number;
@@ -72,8 +89,9 @@ export interface MonistrolLayout {
   marmite: THREE.Vector3;
   rampS: number[];
   padS: number[];
-  dirtS0: number;
-  dirtS1: number;
+  /** Gorges : abscisses de début / fin. */
+  gorgeS0: number;
+  gorgeS1: number;
   chateauS: number;
 }
 
@@ -150,7 +168,7 @@ export function roadsideFrame(
   ctx.spline.frameAt(s, p, t, r);
   const x = p.x + r.x * lat;
   const z = p.z + r.z * lat;
-  const yy = y ?? ctx.spline.terrainHeight(x, z);
+  const yy = y ?? ctx.height(x, z);
   // z local pointe vers la route (façade), x local = up × z
   const zAx = r.clone().multiplyScalar(lat >= 0 ? -1 : 1);
   const xAx = new THREE.Vector3().crossVectors(UP, zAx);
@@ -175,7 +193,7 @@ export function worldAt(ctx: DecorCtx, s: number, lat: number, out = new THREE.V
   const r = new THREE.Vector3();
   ctx.spline.frameAt(s, p, t, r);
   out.set(p.x + r.x * lat, 0, p.z + r.z * lat);
-  out.y = ctx.spline.terrainHeight(out.x, out.z);
+  out.y = ctx.height(out.x, out.z);
   return out;
 }
 

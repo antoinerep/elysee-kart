@@ -163,7 +163,7 @@ describe('Monistrol — grand saut des gorges du Bilhard', () => {
       expect(longest).toBeLessThanOrEqual(2.2);
       const land = landing as unknown as THREE.Vector3;
       const g = track.sampleGround(land.x, land.z);
-      expect(['dirt', 'road']).toContain(g?.surface);
+      expect(['cobbles', 'road']).toContain(g?.surface);
       const pr = track.project(land);
       expect(Math.abs(pr.lateral)).toBeLessThan(track.roadHalfWidth);
       expect(pr.t * L - big.s0).toBeGreaterThan(30);

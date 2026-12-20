@@ -1,31 +1,23 @@
 /**
- * Gorges du Bilhard : ruisseau (ruban d'eau qui change de rive à chaque gué), 3 gués,
- * chapelet de vasques en escalier de granit, petites cascades (plans inclinés animés),
- * Marmite de Géants (grande vasque sous le tremplin, cascade latérale), défilé de granit
- * (rochers instanciés), rochers solides du raccourci, écume animée.
+ * Gorges du Bilhard (v2) : la route pavée est encaissée entre des falaises de granit (relief de
+ * terrain.ts + dalles rocheuses instanciées), le ruisseau court sur le replat au pied des falaises et
+ * passe sous deux ponts de pierre en dos-d'âne, cascades qui tombent du rebord des falaises (UV
+ * défilants), chapelet de vasques en escalier, Marmite de Géants sous le grand saut, passerelles de
+ * pierre sur le ruisseau, brume légère au fond des gorges.
  *
- * Draw calls : eau (1) + cascades (1) + écume (1, instancié) + rochers (1, instancié).
+ * Draw calls : eau (1) + cascades (1) + écume (1, instancié) + rochers (1, instancié) + brume (1).
  */
 import * as THREE from 'three';
 import { createToonMaterial, GeometryBatch } from '../../TrackBuilder';
-import { FORD_HALF_LENGTH, MARMITE_RADIUS, WALL_HALF_WIDTH } from './layout';
+import { CHATEAU_NOTCH, MARMITE_RADIUS, ROAD_HALF_WIDTH, TERRAIN_PROFILE, WALL_HALF_WIDTH } from './layout';
+import { STREAM_DEPTH, STREAM_HALF, STREAM_OUT } from './stream';
 import { PAL, PRIM, UvBatch, isKeptOut, put, trackFrame, type DecorCtx } from './shared';
-
-/** Latéral du ruisseau hors piste (m). */
-const STREAM_OUT = WALL_HALF_WIDTH + 3.5;
-/** Latéral du ruisseau dans le méandre (lit = raccourci, entre le sentier et le mur). */
-const STREAM_IN = 9.4;
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
-
-function smooth01(x: number): number {
-  const k = Math.min(1, Math.max(0, x));
-  return k * k * (3 - 2 * k);
-}
 
 /** Texture de cascade (bandes blanches / bleu clair), défilée en v. */
 function createFallTexture(): THREE.DataTexture {
@@ -53,294 +45,358 @@ function createFallTexture(): THREE.DataTexture {
   return tex;
 }
 
+/** Tache de brume : disque à bord doux (alpha radial). */
+function createMistTexture(): THREE.DataTexture {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5) / size - 0.5;
+      const dy = (y + 0.5) / size - 0.5;
+      const d = Math.min(1, Math.hypot(dx * 1.0, dy * 2.2) * 2);
+      const a = Math.pow(1 - d, 1.6);
+      const o = (y * size + x) * 4;
+      // alphaMap lit le canal vert
+      data[o] = data[o + 1] = data[o + 2] = Math.round(a * 255);
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+interface Rock {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  ry: number;
+  rx: number;
+  col: number;
+}
+
 export function addGorge(ctx: DecorCtx): void {
   const { spline, track, lay, props, rand } = ctx;
   const W = WALL_HALF_WIDTH;
+  const G = TERRAIN_PROFILE.gorge;
   const water = new GeometryBatch();
   const falls = new UvBatch();
   const foamSpots: { x: number; y: number; z: number; r: number }[] = [];
-  const rocks: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; col: number }[] = [];
+  const rocks: Rock[] = [];
   const up = new THREE.Vector3(0, 1, 0);
   const cWater = new THREE.Color(PAL.water);
   const cDeep = new THREE.Color(PAL.waterDeep);
-  const cFoam = new THREE.Color(PAL.foam);
   const cFall = new THREE.Color(0xffffff);
   const P = new THREE.Vector3();
   const T = new THREE.Vector3();
   const R = new THREE.Vector3();
-
-  const side0 = lay.shortcutSide;
-  const [f1, f2, f3] = lay.fordS;
-  const CROSS = 5; // demi-longueur de la traversée d'un gué par le ruisseau
-
-  /** Latéral du ruisseau à l'abscisse s. */
-  const streamLat = (s: number): number => {
-    // Rive : side0 → (gué 1) −side0 → (gué 2) side0 → (gué 3) −side0
-    let sign = side0;
-    for (const f of [f1, f2, f3]) {
-      const k = smooth01((s - (f - CROSS)) / (2 * CROSS));
-      sign = sign * (1 - 2 * k);
-    }
-    // Dans le méandre, le ruisseau entre dans la bande des murs (lit du raccourci)
-    const kin =
-      smooth01((s - (lay.shortcutS0 - 10)) / 10) * (1 - smooth01((s - lay.shortcutS1) / 10));
-    const mag = STREAM_OUT + (STREAM_IN - STREAM_OUT) * kin;
-    return sign * mag;
-  };
-  const streamHalf = (s: number): number => {
-    const kin = smooth01((s - (lay.shortcutS0 - 10)) / 10) * (1 - smooth01((s - lay.shortcutS1) / 10));
-    return 2.25 + 0.5 * kin;
-  };
-
-  // --- Ruisseau : polyligne de centres
-  const centers: THREE.Vector3[] = [];
-  const halfs: number[] = [];
-  const s0 = lay.dirtS0 + 8;
-  const s1 = lay.dirtS1 - 4;
-  for (let s = s0; s <= s1; s += 2) {
+  const frame = new THREE.Matrix4();
+  const H = ctx.height;
+  const at = (s: number, lat: number, out = new THREE.Vector3()): THREE.Vector3 => {
     spline.frameAt(s, P, T, R);
-    const c = streamLat(s);
-    centers.push(new THREE.Vector3(P.x + R.x * c, P.y, P.z + R.z * c));
-    halfs.push(streamHalf(s));
-  }
-  // Queue : le ruisseau s'éloigne de la piste (vers la Loire, hors champ)
-  {
-    spline.frameAt(s1, P, T, R);
-    const c = streamLat(s1);
-    const sg = Math.sign(c);
-    for (let k = 1; k <= 8; k++) {
-      const lat = c + sg * k * 5;
-      centers.push(new THREE.Vector3(P.x + R.x * lat + T.x * k * 1.5, P.y, P.z + R.z * lat + T.z * k * 1.5));
-      halfs.push(2.25 + k * 0.15);
-    }
-  }
-  for (const c of centers) c.y = spline.terrainHeight(c.x, c.z);
-  {
+    return out.set(P.x + R.x * lat, P.y, P.z + R.z * lat);
+  };
+  const ground = (s: number, lat: number): THREE.Vector3 => {
+    const v = at(s, lat);
+    v.y = H(v.x, v.z);
+    return v;
+  };
+  // Échancrure vers le château : pas de dalles ni d'éboulis qui masqueraient la vue.
+  ctx.keepOut.push({ x: CHATEAU_NOTCH.x, z: CHATEAU_NOTCH.z, r: CHATEAU_NOTCH.radius * 0.85 });
+  const rockCols = [0x8e8a8c, 0xa7a09a, 0x6c6a72, 0x7d8089, PAL.granite];
+
+  // --- Ruisseau : rubans d'eau (cote fixe sous la chaussée)
+  for (const part of ctx.stream.parts) {
+    const c = part.pts;
     const dir = new THREE.Vector3();
     const nrm = new THREE.Vector3();
-    const edges: THREE.Vector3[][] = centers.map((c, i) => {
-      const a = centers[Math.max(0, i - 1)];
-      const b = centers[Math.min(centers.length - 1, i + 1)];
+    const edges = c.map((p, i) => {
+      const a = c[Math.max(0, i - 1)];
+      const b = c[Math.min(c.length - 1, i + 1)];
       dir.subVectors(b, a).setY(0).normalize();
       nrm.set(-dir.z, 0, dir.x);
-      const h = halfs[i];
-      const l = c.clone().addScaledVector(nrm, -h);
-      const r = c.clone().addScaledVector(nrm, h);
-      const y = Math.max(c.y, spline.terrainHeight(l.x, l.z), spline.terrainHeight(r.x, r.z)) + 0.1;
-      l.y = y;
-      r.y = y;
-      return [l, r];
+      const h = part.half[i];
+      return [p.clone().addScaledVector(nrm, -h), p.clone().addScaledVector(nrm, h)];
     });
     for (let i = 0; i + 1 < edges.length; i++) {
       water.quad(edges[i][0], edges[i + 1][0], edges[i + 1][1], edges[i][1], i % 6 < 3 ? cWater : cDeep, up);
     }
+    // galets et remous dans le courant
+    for (let i = 2; i < c.length - 2; i += 3) {
+      if (rand() < 0.55) {
+        const p = c[i];
+        const off = (rand() - 0.5) * 2 * part.half[i] * 0.8;
+        dir.subVectors(c[i + 1], c[i - 1]).setY(0).normalize();
+        rocks.push({
+          x: p.x - dir.z * off,
+          y: p.y + 0.05,
+          z: p.z + dir.x * off,
+          sx: 0.5 + rand() * 0.5,
+          sy: 0.35,
+          sz: 0.45 + rand() * 0.4,
+          ry: rand() * 3,
+          rx: 0.1,
+          col: PAL.graniteLight,
+        });
+        if (rand() < 0.5) foamSpots.push({ x: p.x - dir.z * off, y: p.y + 0.06, z: p.z + dir.x * off, r: 0.6 });
+      }
+    }
   }
 
-  // --- Gués : nappe d'eau sur toute la largeur (±FORD_HALF_LENGTH)
-  const v0 = new THREE.Vector3();
-  const v1 = new THREE.Vector3();
-  const v2 = new THREE.Vector3();
-  const v3 = new THREE.Vector3();
-  const corner = (s: number, lat: number, dy: number, out: THREE.Vector3): THREE.Vector3 => {
+  /** Cascade sur la paroi : ruban qui suit le relief de `top` (rebord) à `bottom` (pied). */
+  const cascade = (s: number, side: number, latTop: number, latBot: number, width: number, poolY?: number): void => {
+    const nSeg = 6;
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= nSeg; k++) {
+      const u = k / nSeg;
+      const lat = side * (latTop + (latBot - latTop) * u);
+      const v = ground(s, lat);
+      // décollée de la paroi (vers la route) pour ne pas se noyer dans les facettes
+      v.y += k === nSeg ? 0.12 : 0.7;
+      pts.push(v);
+    }
+    if (poolY !== undefined) pts[nSeg].y = poolY + 0.1;
     spline.frameAt(s, P, T, R);
-    return out.set(P.x + R.x * lat, P.y + dy, P.z + R.z * lat);
-  };
-  for (const f of lay.fordS) {
-    const steps = 4;
-    for (let k = 0; k < steps; k++) {
-      const a = f - FORD_HALF_LENGTH + (2 * FORD_HALF_LENGTH * k) / steps;
-      const b = f - FORD_HALF_LENGTH + (2 * FORD_HALF_LENGTH * (k + 1)) / steps;
-      corner(a, -W, 0.1, v0);
-      corner(b, -W, 0.1, v1);
-      corner(b, W, 0.1, v2);
-      corner(a, W, 0.1, v3);
-      water.quad(v0, v1, v2, v3, k % 2 === 0 ? cWater : cDeep, up);
+    const half = T.clone().multiplyScalar(width / 2);
+    let v0 = 0;
+    for (let k = 0; k < nSeg; k++) {
+      const a = pts[k];
+      const b = pts[k + 1];
+      const len = a.distanceTo(b);
+      const facing = new THREE.Vector3(-R.x * side, 0.6, -R.z * side);
+      falls.quad(a.clone().add(half), a.clone().sub(half), b.clone().sub(half), b.clone().add(half), [0, v0, 1, v0, 1, v0 + len / 3, 0, v0 + len / 3], facing, cFall);
+      v0 += len / 3;
     }
-    // Écume sur les bords amont/aval du gué
-    for (const ds of [-FORD_HALF_LENGTH, FORD_HALF_LENGTH]) {
-      for (const lat of [-8, -3, 2, 7]) {
-        corner(f + ds, lat + (rand() - 0.5) * 2, 0.14, v0);
-        foamSpots.push({ x: v0.x, y: v0.y, z: v0.z, r: 1.0 + rand() * 0.6 });
-      }
-    }
-    // Pierres de gué plates de part et d'autre de la piste (hors bande roulable)
-    for (const sd of [-1, 1]) {
-      for (let k = 0; k < 3; k++) {
-        corner(f - 2 + k * 2, sd * (W + 1.4 + k * 0.6), 0, v0);
-        rocks.push({ x: v0.x, y: v0.y, z: v0.z, sx: 0.9, sy: 0.35, sz: 0.8, ry: rand() * 3, col: PAL.graniteLight });
-      }
-    }
-  }
-
-  // --- Petite cascade à côté de chaque gué : affluent qui tombe d'une barre de granit
-  const fallQuad = (top: THREE.Vector3, bottom: THREE.Vector3, width: number): void => {
-    const d = new THREE.Vector3().subVectors(bottom, top).setY(0);
-    if (d.lengthSq() < 1e-6) d.set(1, 0, 0);
-    d.normalize();
-    const side = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(width / 2);
-    const len = top.distanceTo(bottom);
-    // Matériau DoubleSide : l'orientation n'importe que pour l'éclairage (vers le haut/aval).
-    const facing = d.clone().setY(1);
-    falls.quad(
-      top.clone().add(side),
-      top.clone().sub(side),
-      bottom.clone().sub(side),
-      bottom.clone().add(side),
-      [0, 0, 1, 0, 1, len / 3, 0, len / 3],
-      facing,
-      cFall,
-    );
-    foamSpots.push({ x: bottom.x, y: bottom.y + 0.06, z: bottom.z, r: Math.max(1, width * 0.8) });
+    const top = pts[0];
+    const bot = pts[nSeg];
+    // lèvre de granit au rebord + bloc de pied
+    rocks.push({ x: top.x, y: top.y - 0.4, z: top.z, sx: width * 0.9, sy: 1.6, sz: width * 0.8, ry: rand() * 3, rx: 0, col: PAL.graniteDark });
+    for (let k = 0; k < 3; k++) foamSpots.push({ x: bot.x + (rand() - 0.5) * width, y: bot.y + 0.05, z: bot.z + (rand() - 0.5) * width, r: 0.9 + rand() * 0.6 });
+    // vasque de réception
+    const disc = new THREE.Matrix4().compose(_p.set(bot.x, bot.y + 0.02, bot.z), _q.identity(), _s.set(width * 1.1, 1, width * 1.1));
+    water.add(PRIM.circle12, disc, cDeep);
+    ctx.keepOut.push({ x: (top.x + bot.x) / 2, z: (top.z + bot.z) / 2, r: 8 });
   };
 
-  const frame = new THREE.Matrix4();
-  for (const f of lay.fordS) {
-    const s = f + 9;
-    const sg = Math.sign(streamLat(s)) || 1;
-    trackFrame(ctx, s, frame);
-    const yb = spline.terrainHeight(...xzAt(spline, s, sg * STREAM_OUT, P));
-    const yTop = yb + 4.2;
-    // Barre de granit (falaise basse) d'où tombe l'affluent
-    const latC = sg * (STREAM_OUT + 5);
-    put(props, frame, PRIM.box, latC, yb - P.y + 2, 0, 5, 4.6, 7, PAL.granite, 0.1 * sg);
-    put(props, frame, PRIM.box, latC + sg * 1.5, yb - P.y + 4.8, 1, 3.5, 1.6, 5, PAL.graniteDark, -0.15);
-    const top = new THREE.Vector3(sg * (STREAM_OUT + 2.6), yTop, 0).applyMatrix4(frame);
-    const bot = new THREE.Vector3(sg * (STREAM_OUT + 0.6), yb + 0.12, 0).applyMatrix4(frame);
-    top.y = yTop;
-    bot.y = yb + 0.12;
-    fallQuad(top, bot, 1.8);
-    ctx.keepOut.push({ x: top.x, z: top.z, r: 7 });
-  }
+  const rim = W + G.terrace + G.slope + 1.5;
 
-  // --- Chapelet de vasques (marmites en escalier) à l'entrée des gorges, côté side0
+  // --- Grandes cascades tombant du rebord des falaises (côté du ruisseau)
   {
-    const s = lay.dirtS0 + 9;
-    trackFrame(ctx, s, frame);
-    const baseY = spline.terrainHeight(...xzAt(spline, s, side0 * STREAM_OUT, P)); // P = point central
-    const step = 1.5;
-    const pitch = 6.5;
-    const local = (lat: number, wy: number): THREE.Vector3 => {
-      const v = new THREE.Vector3(lat, 0, 0).applyMatrix4(frame);
-      v.y = wy;
-      return v;
-    };
-    let prevLat = 0;
-    let prevTop = 0;
-    for (let k = 0; k < 5; k++) {
-      const lat = side0 * (STREAM_OUT + 1 + k * pitch);
-      const top = baseY + k * step;
-      if (k > 0) {
-        // socle de granit (du sol jusque sous la vasque) + bourrelet de la vasque
-        put(props, frame, PRIM.box, lat, (top - 0.8) / 2 - P.y, 0, pitch + 0.2, top + 0.4, 7.5, k % 2 ? PAL.granite : PAL.graniteLight);
-        put(props, frame, PRIM.cyl12, lat, top + 0.05 - P.y, 0, 2.9, 0.3, 2.9, PAL.graniteDark);
-        // chute de la vasque k vers la vasque k−1
-        fallQuad(local(lat - side0 * 2.5, top + 0.21), local(prevLat + side0 * 1.6, prevTop + 0.22), 1.6);
-      }
-      const disc = new THREE.Matrix4().compose(local(lat, top + 0.22), _q.identity(), _s.set(2.5, 1, 2.5));
-      water.add(PRIM.circle12, disc, k % 2 ? cDeep : cWater);
-      prevLat = lat;
-      prevTop = top;
+    const spots = [lay.gorgeS0 + 45, lay.bridgeS[0] + 30, 700, lay.bridgeS[1] - 25];
+    for (const s of spots) {
+      const sl = ctx.stream.lateralAt(s);
+      const side = Math.sign(sl) || 1;
+      // Dans le méandre (lit du raccourci côté intérieur) : cascade côté extérieur.
+      const inMeander = s > lay.shortcutS0 + 10 && s < lay.shortcutS1 - 10;
+      const sd = inMeander ? -lay.shortcutSide : side;
+      const bottomLat = inMeander ? W + 5 : STREAM_OUT + 0.5;
+      cascade(s, sd, rim, bottomLat, 2.6);
     }
-    // source : rocher sommital + cascade
-    const latS = side0 * (STREAM_OUT + 1 + 5 * pitch);
-    const topY = baseY + 5 * step + 3;
-    put(props, frame, PRIM.box, latS + side0 * 2, (topY - 0.6) / 2 - P.y, 0, 6, topY + 0.6, 9, PAL.graniteDark);
-    fallQuad(local(latS - side0 * 1.1, topY), local(prevLat + side0 * 1.6, prevTop + 0.22), 1.4);
-    const cc = local(side0 * (STREAM_OUT + 14), 0);
-    ctx.keepOut.push({ x: cc.x, z: cc.z, r: 24 });
   }
 
-  // --- Marmite de Géants : grande vasque sous le tremplin + cascade latérale
+  // --- Ponts de pierre en dos-d'âne : le ruisseau passe dessous (têtes d'arche des deux côtés,
+  //     parapets, descente du dos-d'âne).
+  for (const bS of lay.bridgeS) {
+    trackFrame(ctx, bS, frame);
+    const ramp = track.resolvedRamps.find((r) => Math.abs(r.s0 + r.length / 2 - bS) < 1);
+    const hump = ramp ? ramp.height : 0.5;
+    for (const sd of [-1, 1]) {
+      const x = sd * (W + 0.55);
+      // abscisse (relative) où le ruisseau traverse ce mur
+      let zc = 0;
+      let best = Infinity;
+      for (let ds = -6; ds <= 6; ds += 0.25) {
+        const e = Math.abs(ctx.stream.lateralAt(bS + ds) * sd - (W + 0.5));
+        if (e < best) {
+          best = e;
+          zc = ds;
+        }
+      }
+      // tête de pont : mur plein de -2.2 à +1.4, ouverture d'arche sombre au-dessus de l'eau
+      put(props, frame, PRIM.box, x, -0.4, 0, 0.9, 3.6, 12, PAL.stone);
+      put(props, frame, PRIM.halfCyl, x + sd * 0.46, -1.0, zc, 2.0, 0.07, 2.4, PAL.stoneDark, 0, 0, Math.PI / 2);
+      put(props, frame, PRIM.halfCyl, x + sd * 0.47, -1.0, zc, 1.55, 0.08, 1.9, PAL.window, 0, 0, Math.PI / 2);
+      put(props, frame, PRIM.box, x + sd * 0.47, -1.6, zc, 0.08, 1.2, 3.8, PAL.window);
+      // parapet de pierre (couvertine) + bornes d'extrémité
+      put(props, frame, PRIM.box, x - sd * 0.1, 1.45 + hump * 0.5, 0, 1.1, 0.35, 12.4, PAL.graniteLight);
+      for (const dz of [-6.2, 6.2]) put(props, frame, PRIM.box, x - sd * 0.1, 1.2, dz, 1.3, 2.4, 1.1, PAL.stoneDark);
+    }
+    // Descente du dos-d'âne (visuel ; le tremplin générique donne la montée et l'envol)
+    if (ramp) {
+      const steps = 4;
+      const down = 3;
+      const a0 = new THREE.Vector3();
+      const a1 = new THREE.Vector3();
+      const b0 = new THREE.Vector3();
+      const b1 = new THREE.Vector3();
+      const cTop = new THREE.Color(0xa49a8b);
+      const half = ramp.halfWidth;
+      for (let k = 0; k < steps; k++) {
+        const sA = ramp.s0 + ramp.length + (down * k) / steps;
+        const sB = ramp.s0 + ramp.length + (down * (k + 1)) / steps;
+        const hA = ramp.height * (1 - k / steps) + 0.03;
+        const hB = ramp.height * (1 - (k + 1) / steps) + 0.03;
+        at(sA, -half, a0).y += hA;
+        at(sB, -half, a1).y += hB;
+        at(sB, half, b1).y += hB;
+        at(sA, half, b0).y += hA;
+        props.quad(a0, a1, b1, b0, cTop, up);
+      }
+    }
+    const c = at(bS, 0);
+    ctx.keepOut.push({ x: c.x, z: c.z, r: 14 });
+  }
+
+  // --- Passerelles de pierre sur le ruisseau (petites arches sur le replat)
+  for (const s of [lay.gorgeS0 + 25, lay.bridgeS[0] + 45, 860]) {
+    const lat = ctx.stream.lateralAt(s);
+    const p = at(s, lat);
+    const y = p.y - STREAM_DEPTH; // cote de l'eau sous la chaussée
+    spline.frameAt(s, P, T, R);
+    // l'arche enjambe le ruisseau dans le sens latéral (perpendiculaire au courant)
+    const f = new THREE.Matrix4().makeBasis(T, up, R).setPosition(p.x, y, p.z);
+    put(props, f, PRIM.box, 0, 1.55, 0, 1.6, 0.35, STREAM_HALF * 2 + 3, PAL.stone);
+    for (const dz of [-1, 1]) {
+      put(props, f, PRIM.box, 0, 0.6, dz * (STREAM_HALF + 1), 1.6, 1.6, 1.2, PAL.stoneDark);
+      put(props, f, PRIM.box, 0.72, 2.05, dz * 0.2, 0.15, 0.7, STREAM_HALF * 2 + 2.6, PAL.graniteLight);
+      put(props, f, PRIM.box, -0.72, 2.05, dz * 0.2, 0.15, 0.7, STREAM_HALF * 2 + 2.6, PAL.graniteLight);
+    }
+    put(props, f, PRIM.box, 0, 1.25, 0, 1.6, 0.3, STREAM_HALF * 2 + 1, PAL.stoneDark);
+    ctx.keepOut.push({ x: p.x, z: p.z, r: 5 });
+  }
+
+  // --- Chapelet de vasques en escalier qui grimpe la paroi, à l'entrée des gorges (côté ruisseau)
+  {
+    const s = lay.gorgeS0 + 12;
+    const side = Math.sign(ctx.stream.lateralAt(s)) || 1;
+    let prev: THREE.Vector3 | null = null;
+    for (let k = 0; k < 5; k++) {
+      const lat = side * (STREAM_OUT + 1.5 + k * 5.5);
+      const g = ground(s, lat);
+      const top = Math.max(g.y + 0.35, prev ? prev.y + 0.9 : g.y + 0.35);
+      const c = at(s, lat);
+      c.y = top;
+      trackFrame(ctx, s, frame);
+      const f = new THREE.Matrix4().makeTranslation(c.x, 0, c.z);
+      // socle de granit sous la vasque (s'enfonce dans la paroi)
+      put(props, f, PRIM.cyl8, 0, top - 7, 0, 3.1, 14, 3.1, k % 2 ? PAL.granite : PAL.graniteLight, k);
+      put(props, f, PRIM.cyl12, 0, top + 0.08, 0, 2.7, 0.3, 2.7, PAL.graniteDark);
+      const disc = new THREE.Matrix4().compose(_p.set(c.x, top + 0.25, c.z), _q.identity(), _s.set(2.3, 1, 2.3));
+      water.add(PRIM.circle12, disc, k % 2 ? cDeep : cWater);
+      if (prev) {
+        // chute de la vasque k vers la vasque k−1
+        const a = c.clone().setY(top + 0.25);
+        const b = prev.clone().setY(prev.y + 0.27);
+        const dir = b.clone().sub(a).setY(0).normalize();
+        a.addScaledVector(dir, 2.1);
+        b.addScaledVector(dir, -2.1);
+        const sideV = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.8);
+        const len = a.distanceTo(b);
+        falls.quad(a.clone().add(sideV), a.clone().sub(sideV), b.clone().sub(sideV), b.clone().add(sideV), [0, 0, 1, 0, 1, len / 3, 0, len / 3], dir.clone().setY(1), cFall);
+        foamSpots.push({ x: b.x, y: b.y + 0.02, z: b.z, r: 1.1 });
+      }
+      prev = c;
+    }
+    const cc = at(s, side * (STREAM_OUT + 12));
+    ctx.keepOut.push({ x: cc.x, z: cc.z, r: 16 });
+  }
+
+  // --- Marmite de Géants : grande vasque sur la route (on la survole) + cascade de la falaise
   {
     const mm = lay.marmite;
     const y = mm.y;
-    trackFrame(ctx, lay.marmiteS, frame);
-    const disc = new THREE.Matrix4().compose(_p.set(mm.x, y + 0.1, mm.z), _q.identity(), _s.set(MARMITE_RADIUS, 1, MARMITE_RADIUS));
+    // fond sombre de la vasque (cache les pavés sous l'eau)
+    const disc = new THREE.Matrix4().compose(_p.set(mm.x, y + 0.09, mm.z), _q.identity(), _s.set(MARMITE_RADIUS, 1, MARMITE_RADIUS));
+    props.add(PRIM.circle12, disc, 0x2a4448);
+    disc.compose(_p.set(mm.x, y + 0.13, mm.z), _q.identity(), _s.set(MARMITE_RADIUS, 1, MARMITE_RADIUS));
     water.add(PRIM.circle12, disc, cWater);
-    disc.compose(_p.set(mm.x, y + 0.12, mm.z), _q.identity(), _s.set(MARMITE_RADIUS * 0.62, 1, MARMITE_RADIUS * 0.62));
+    disc.compose(_p.set(mm.x, y + 0.15, mm.z), _q.identity(), _s.set(MARMITE_RADIUS * 0.62, 1, MARMITE_RADIUS * 0.62));
     water.add(PRIM.circle12, disc, cDeep);
-    disc.compose(_p.set(mm.x, y + 0.13, mm.z), _q.identity(), _s.set(MARMITE_RADIUS * 0.28, 1, MARMITE_RADIUS * 0.28));
+    disc.compose(_p.set(mm.x, y + 0.16, mm.z), _q.identity(), _s.set(MARMITE_RADIUS * 0.28, 1, MARMITE_RADIUS * 0.28));
     water.add(PRIM.circle12, disc, new THREE.Color(0x1f5f68));
-    // bord de granit poli (anneau plat)
-    const ring = new THREE.RingGeometry(MARMITE_RADIUS, MARMITE_RADIUS + 1.2, 16).rotateX(-Math.PI / 2);
-    disc.compose(_p.set(mm.x, y + 0.08, mm.z), _q.identity(), _s.set(1, 1, 1));
+    const ring = new THREE.RingGeometry(MARMITE_RADIUS, MARMITE_RADIUS + 1.0, 16).rotateX(-Math.PI / 2);
+    disc.compose(_p.set(mm.x, y + 0.1, mm.z), _q.identity(), _s.set(1, 1, 1));
     props.add(ring, disc, PAL.graniteLight);
     ring.dispose();
-    // tourbillon d'écume
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      foamSpots.push({ x: mm.x + Math.cos(a) * 3, y: y + 0.16, z: mm.z + Math.sin(a) * 3, r: 1.3 });
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      foamSpots.push({ x: mm.x + Math.cos(a) * 3, y: y + 0.19, z: mm.z + Math.sin(a) * 3, r: 1.3 });
     }
-    // falaise + cascade côté ruisseau
-    const sg = Math.sign(streamLat(lay.marmiteS)) || 1;
-    const cliffLat = sg * (W + 6);
-    put(props, frame, PRIM.box, cliffLat, 4, 0, 7, 9.5, 12, PAL.granite, 0.05);
-    put(props, frame, PRIM.box, cliffLat + sg * 1.5, 9.4, -1, 5, 2, 8, PAL.graniteDark, -0.1);
-    put(props, frame, PRIM.box, cliffLat - sg * 0.5, 2.5, 6.5, 5, 6, 5, PAL.graniteLight, 0.3);
-    const top = new THREE.Vector3(sg * (W + 2.6), 8.6, 0).applyMatrix4(frame);
-    const mid = new THREE.Vector3(sg * (W + 1.2), 0.3, 0).applyMatrix4(frame);
-    fallQuad(top, mid, 2.6);
-    // rigole plate (eau qui court) jusqu'à la vasque, au ras du sol
-    const lip = new THREE.Vector3(sg * (MARMITE_RADIUS + 0.4), 0.14, 0).applyMatrix4(frame);
-    fallQuad(mid.clone().setY(lip.y + 0.02), lip, 2.2);
-    const cl = new THREE.Vector3(cliffLat, 0, 0).applyMatrix4(frame);
-    ctx.keepOut.push({ x: cl.x, z: cl.z, r: 10 });
+    // grande cascade du rebord jusqu'au ruisseau (côté ruisseau), visible pendant le saut
+    const sd = Math.sign(ctx.stream.lateralAt(lay.marmiteS)) || 1;
+    cascade(lay.marmiteS - 4, sd, rim, STREAM_OUT, 3.6);
+    cascade(lay.marmiteS + 10, -sd, rim - 2, W + 4, 2.0);
   }
 
-  // --- Rochers solides du raccourci (slalom dans le lit du ruisseau)
+  // --- Falaises : dalles de granit plaquées sur les parois, blocs au pied, éboulis sur le replat
   {
-    const sm = (lay.shortcutS0 + lay.shortcutS1) / 2;
-    const spots: Array<[number, number, number]> = [
-      [sm - 10, 9.0, 0.9],
-      [sm + 1, 10.7, 0.9],
-      [sm + 11, 8.9, 0.85],
-    ];
-    for (const [s, lat, r] of spots) {
-      corner(s, lay.shortcutSide * lat, 0, v0);
-      ctx.obstacles.push({ position: v0.clone(), radius: r });
-      rocks.push({ x: v0.x, y: v0.y + 0.1, z: v0.z, sx: r * 1.15, sy: 1.1, sz: r * 1.15, ry: rand() * 3, col: PAL.granite });
-    }
-  }
-
-  // --- Défilé de granit : falaises et blocs le long du sentier
-  {
-    const cols = [PAL.granite, PAL.graniteLight, PAL.graniteDark, 0xa3928a];
-    // Deux rangs : blocs du défilé (18–26 m) puis parois hautes (27–38 m)
-    for (let s = lay.dirtS0 - 5; s <= lay.dirtS1 + 5; s += 4) {
+    const s0 = lay.gorgeS0 - 30;
+    const s1 = lay.gorgeS1 + 10;
+    for (let s = s0; s <= s1; s += 6) {
       for (const sd of [-1, 1]) {
+        // 2 rangs de dalles sur la paroi (bas : pied de falaise ; haut : vers le rebord)
         for (let row = 0; row < 2; row++) {
-          if (rand() < (row === 0 ? 0.25 : 0.15)) continue;
-          const sx = row === 0 ? 2.5 + rand() * 3 : 4 + rand() * 4;
-          const sy = row === 0 ? 2.5 + rand() * 5 : 7 + rand() * 9;
-          const sz = row === 0 ? 2.5 + rand() * 3 : 4 + rand() * 4;
-          const lat = sd * (row === 0 ? 18.5 + sx + rand() * 2 : 27 + sx + rand() * 4);
-          spline.frameAt(s + rand() * 2, P, T, R);
-          const x = P.x + R.x * lat;
-          const z = P.z + R.z * lat;
-          if (Math.abs(spline.lateralOf(x, z)) < W + 4 + sx) continue;
-          if (isKeptOut(ctx, x, z, sx)) continue;
-          const y = spline.terrainHeight(x, z);
-          rocks.push({ x, y: y + sy * 0.25, z, sx, sy, sz, ry: rand() * Math.PI, col: cols[Math.floor(rand() * cols.length)] });
+          if (rand() < 0.22) continue;
+          const lat = sd * (W + G.terrace + (row === 0 ? 1.5 + rand() * 3 : 6 + rand() * 4));
+          const v = at(s + rand() * 4, lat);
+          if (Math.abs(spline.lateralOf(v.x, v.z)) < W + G.terrace - 0.5) continue;
+          if (isKeptOut(ctx, v.x, v.z, 3)) continue;
+          const y = H(v.x, v.z);
+          // demi-tailles : latéral (sx), hauteur (sy), le long de la paroi (sz)
+          const sx = 1.2 + rand() * 1.0;
+          const sy = row === 0 ? 2.5 + rand() * 2.5 : 2 + rand() * 2.5;
+          const sz = 2 + rand() * 1.6;
+          spline.frameAt(s, P, T, R);
+          rocks.push({
+            x: v.x,
+            y: y + sy * 0.15,
+            z: v.z,
+            sx,
+            sy,
+            sz,
+            ry: Math.atan2(T.x, T.z) + (rand() - 0.5) * 0.6,
+            rx: (rand() - 0.5) * 0.3,
+            col: rockCols[Math.floor(rand() * rockCols.length)],
+          });
         }
       }
     }
-    // Blocs isolés au bord du sentier (côté sans ruisseau) et dans le ruisseau
-    for (let s = lay.dirtS0; s <= lay.dirtS1; s += 7) {
-      const c = streamLat(s);
-      const dry = -Math.sign(c) || 1;
-      if (lay.fordS.some((f) => Math.abs(f - s) < 9)) continue;
-      corner(s + rand() * 3, dry * (W + 1.6 + rand() * 1.5), 0, v0);
-      const y = spline.terrainHeight(v0.x, v0.z);
+    // Éboulis sur le replat (côté sans ruisseau)
+    for (let s = lay.gorgeS0; s <= lay.gorgeS1; s += 8) {
+      const sl = ctx.stream.lateralAt(s);
+      const dry = -Math.sign(sl) || 1;
+      if (lay.bridgeS.some((b) => Math.abs(b - s) < 12)) continue;
+      if (s > lay.shortcutS0 - 5 && s < lay.shortcutS1 + 5 && dry === lay.shortcutSide) continue;
+      const v = at(s + rand() * 4, dry * (W + 1.8 + rand() * 3));
+      if (isKeptOut(ctx, v.x, v.z, 1)) continue;
       const k = 0.6 + rand() * 0.9;
-      rocks.push({ x: v0.x, y: y + 0.2, z: v0.z, sx: k * 1.2, sy: k, sz: k, ry: rand() * 3, col: cols[Math.floor(rand() * 4)] });
-      if (rand() < 0.5 && Math.abs(c) > W) {
-        corner(s + 3, c + (rand() - 0.5) * 2, 0, v0);
-        rocks.push({ x: v0.x, y: spline.terrainHeight(v0.x, v0.z) + 0.15, z: v0.z, sx: 0.8, sy: 0.5, sz: 0.7, ry: rand() * 3, col: PAL.graniteLight });
-      }
+      rocks.push({ x: v.x, y: H(v.x, v.z) + 0.2, z: v.z, sx: k * 1.3, sy: k, sz: k, ry: rand() * 3, rx: 0, col: rockCols[Math.floor(rand() * 4)] });
     }
-    // Le « menhir » du diable Bilhard : bloc dressé à l'entrée des gorges (côté opposé aux vasques)
-    corner(lay.dirtS0 + 30, -side0 * (W + 7), 0, v0);
-    rocks.push({ x: v0.x, y: spline.terrainHeight(v0.x, v0.z) + 2.6, z: v0.z, sx: 1.4, sy: 4.2, sz: 1.1, ry: 0.4, col: PAL.graniteDark });
+    // Le « menhir » du diable Bilhard : bloc dressé sur le replat, à l'entrée des gorges
+    const side0 = Math.sign(ctx.stream.lateralAt(lay.gorgeS0 + 30)) || 1;
+    const m = ground(lay.gorgeS0 + 30, -side0 * (W + 4.5));
+    rocks.push({ x: m.x, y: m.y + 2.6, z: m.z, sx: 1.4, sy: 4.2, sz: 1.1, ry: 0.4, rx: 0.05, col: PAL.graniteDark });
+    ctx.keepOut.push({ x: m.x, z: m.z, r: 3 });
+  }
+
+  // --- Brume légère au fond des gorges : voiles verticaux le long des parois + nappes sur l'eau
+  const mist: { x: number; y: number; z: number; yaw: number; w: number; h: number; flat: boolean; ph: number }[] = [];
+  for (let s = lay.gorgeS0 + 10; s < lay.gorgeS1 - 5; s += 22) {
+    for (const sd of [-1, 1]) {
+      if (rand() < 0.3) continue;
+      const v = at(s + rand() * 10, sd * (W + 5 + rand() * 6));
+      spline.frameAt(s, P, T, R);
+      mist.push({ x: v.x, y: v.y + 1.5 + rand() * 2.5, z: v.z, yaw: Math.atan2(R.x, R.z), w: 16 + rand() * 10, h: 4 + rand() * 2, flat: false, ph: rand() * 6.28 });
+    }
+    const sl = ctx.stream.lateralAt(s);
+    const v = at(s, sl);
+    mist.push({ x: v.x, y: v.y + 0.9, z: v.z, yaw: rand() * 3, w: 12, h: 7, flat: true, ph: rand() * 6.28 });
   }
 
   // --- Meshes
@@ -376,7 +432,7 @@ export function addGorge(ctx: DecorCtx): void {
   track.decor.add(fallMesh);
 
   const foamGeo = new THREE.RingGeometry(0.45, 1, 10).rotateX(-Math.PI / 2);
-  const foamMat = createToonMaterial({ color: cFoam, transparent: true, opacity: 0.85, depthWrite: false });
+  const foamMat = createToonMaterial({ color: new THREE.Color(PAL.foam), transparent: true, opacity: 0.85, depthWrite: false });
   const foam = new THREE.InstancedMesh(foamGeo, foamMat, Math.max(1, foamSpots.length));
   foam.name = 'foam';
   foam.renderOrder = 3;
@@ -392,24 +448,21 @@ export function addGorge(ctx: DecorCtx): void {
     foam.instanceMatrix.needsUpdate = true;
   };
   setFoam(0);
-  foam.computeBoundingSphere();
   foam.frustumCulled = false;
   track.decor.add(foam);
 
-  // Rochers instanciés (icosaèdre low-poly, couleur par instance)
-  // vertex colors blanches (le matériau `structure` lit l'attribut color) × couleur d'instance
+  // Rochers instanciés (icosaèdre low-poly ; vertex colors blanches × couleur d'instance)
   const rockSrc = new THREE.IcosahedronGeometry(1, 0);
   const rockBatch = new GeometryBatch();
   rockBatch.add(rockSrc, new THREE.Matrix4(), 0xffffff);
   rockSrc.dispose();
-  const rockGeo = rockBatch.build();
-  const rockMesh = new THREE.InstancedMesh(rockGeo, track.materials.structure, Math.max(1, rocks.length));
+  const rockMesh = new THREE.InstancedMesh(rockBatch.build(), track.materials.structure, Math.max(1, rocks.length));
   rockMesh.name = 'rocks';
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
   const col = new THREE.Color();
   rocks.forEach((r, i) => {
-    _m.compose(_p.set(r.x, r.y, r.z), _q.setFromEuler(_e.set(0.15, r.ry, 0.1)), _s.set(r.sx, r.sy, r.sz));
+    _m.compose(_p.set(r.x, r.y, r.z), _q.setFromEuler(_e.set(r.rx, r.ry, 0.1)), _s.set(r.sx, r.sy, r.sz));
     rockMesh.setMatrixAt(i, _m);
     rockMesh.setColorAt(i, col.setHex(r.col));
   });
@@ -419,22 +472,46 @@ export function addGorge(ctx: DecorCtx): void {
   rockMesh.computeBoundingSphere();
   track.decor.add(rockMesh);
 
-  // Animations : défilement des cascades, miroitement de l'eau, écume qui pulse
+  // Brume (plans instanciés, alpha radial, sans écriture de profondeur)
+  const mistTex = createMistTexture();
+  const mistMat = createToonMaterial({
+    color: new THREE.Color(PAL.mist),
+    emissive: new THREE.Color(0x9aa8ac),
+    alphaMap: mistTex,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const mistMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mistMat, Math.max(1, mist.length));
+  mistMesh.name = 'brume';
+  mistMesh.renderOrder = 4;
+  mistMesh.count = mist.length;
+  const setMist = (time: number): void => {
+    for (let i = 0; i < mist.length; i++) {
+      const m = mist[i];
+      const drift = Math.sin(time * 0.25 + m.ph) * 1.5;
+      if (m.flat) _q.setFromEuler(_e.set(-Math.PI / 2, 0, m.yaw + time * 0.03));
+      else _q.setFromEuler(_e.set(0, m.yaw, 0));
+      _m.compose(_p.set(m.x + Math.cos(m.yaw) * drift, m.y + Math.sin(time * 0.4 + m.ph) * 0.3, m.z - Math.sin(m.yaw) * drift), _q, _s.set(m.w, m.h, 1));
+      mistMesh.setMatrixAt(i, _m);
+    }
+    mistMesh.instanceMatrix.needsUpdate = true;
+  };
+  setMist(0);
+  mistMesh.frustumCulled = false;
+  track.decor.add(mistMesh);
+
+  // Animations : défilement des cascades, miroitement de l'eau, écume qui pulse, brume qui dérive
   track.addUpdater((dt, time) => {
     fallTex.offset.y += dt * 1.8;
     if (fallTex.offset.y > 1000) fallTex.offset.y -= 1000;
     waterMat.emissiveIntensity = 0.8 + 0.35 * Math.sin(time * 1.3);
     setFoam(time);
+    setMist(time);
   });
 
-  // Le sentier reste dégagé : on note la marmite pour le semis d'arbres
+  // La Marmite reste dégagée pour le semis d'arbres
   ctx.keepOut.push({ x: lay.marmite.x, z: lay.marmite.z, r: MARMITE_RADIUS + 3 });
-}
-
-/** (x, z) du point (s, lat) — helper pour terrainHeight(...). */
-function xzAt(spline: DecorCtx['spline'], s: number, lat: number, tmp: THREE.Vector3): [number, number] {
-  const t = new THREE.Vector3();
-  const r = new THREE.Vector3();
-  spline.frameAt(s, tmp, t, r);
-  return [tmp.x + r.x * lat, tmp.z + r.z * lat];
+  void ROAD_HALF_WIDTH;
 }

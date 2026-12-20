@@ -1,6 +1,6 @@
 /**
  * Écran partagé 2 joueurs (agent-engine-dev) : menu 1/2 joueurs, pilotes J1 ≠ J2, deux viewports,
- * contrôle indépendant au clavier (ZQSD vs flèches), HUD par moitié, course 1 tour complète, FPS / draw calls.
+ * contrôle indépendant au clavier (ZQSD vs IJKL, préréglage par défaut), HUD par moitié, course 1 tour complète, FPS / draw calls.
  */
 import { test, expect, type Page } from '@playwright/test';
 
@@ -32,7 +32,7 @@ test.describe('Écran partagé 2 joueurs', () => {
     await page.keyboard.press('Enter'); // J1 = pilote surligné (Philippe)
     await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 2');
     await expect(page.locator('.char-card.taken')).toHaveCount(1);
-    await expect(page.locator('.char-keys')).toContainText('Shift droit');
+    await expect(page.locator('.char-keys')).toContainText('IJKL'); // J2 : préréglage « IJKL » par défaut
     // J2 ne peut pas reprendre le pilote de J1
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
@@ -62,7 +62,7 @@ test.describe('Écran partagé 2 joueurs', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('contrôle indépendant au clavier (ZQSD = J1, flèches = J2), HUD par joueur, FPS / draw calls', async ({ page }) => {
+  test('contrôle indépendant au clavier (ZQSD = J1, IJKL = J2), HUD par joueur, FPS / draw calls', async ({ page }) => {
     const errors = await load(page);
     await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', characterId2: 'lepen', players: 2, skipCountdown: true, trackId: 'test', laps: 1, bots: 0 }));
     await page.waitForTimeout(300);
@@ -74,29 +74,29 @@ test.describe('Écran partagé 2 joueurs', () => {
     expect(sp[0]).toBeGreaterThan(8);
     expect(Math.abs(sp[1])).toBeLessThan(1);
     await page.keyboard.up('KeyW');
-    // J2 seul accélère (flèche haut) et J1 ralentit
-    await page.keyboard.down('ArrowUp');
+    // J2 seul accélère (I) et J1 ralentit
+    await page.keyboard.down('KeyI');
     await page.waitForTimeout(1500);
     sp = await page.evaluate(() => window.__game!.players.map((p) => p.kart.speed));
-    console.log('[split] ↑ :', sp);
+    console.log('[split] I :', sp);
     expect(sp[1]).toBeGreaterThan(8);
-    // Braquage de J2 (flèche gauche) sans effet sur J1
-    await page.keyboard.down('ArrowLeft');
+    // Braquage de J2 (J) sans effet sur J1
+    await page.keyboard.down('KeyJ');
     await page.waitForTimeout(300);
     const steer = await page.evaluate(() => window.__game!.players.map((p) => p.racer.input.steer));
     expect(steer[1]).toBe(-1);
     expect(steer[0]).toBe(0);
-    await page.keyboard.up('ArrowLeft');
-    await page.keyboard.up('ArrowUp');
-    // Objet de J2 (Option droite) : J1 garde le sien
+    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyI');
+    // Objet de J2 (U) : J1 garde le sien
     await page.evaluate(() => {
       window.__game!.giveItem(0, 'bouclier');
       window.__game!.giveItem(1, 'bouclier');
     });
     await expect(page.locator('.hud-race[data-player="2"] .hud-item-name')).toContainText('Bouclier');
-    await page.keyboard.down('AltRight');
+    await page.keyboard.down('KeyU');
     await page.waitForTimeout(150);
-    await page.keyboard.up('AltRight');
+    await page.keyboard.up('KeyU');
     await expect.poll(() => page.evaluate(() => window.__game!.racers[1].item)).toBeNull();
     expect(await page.evaluate(() => window.__game!.racers[0].item)).toBe('bouclier');
     // HUD par joueur : vitesse de chaque moitié

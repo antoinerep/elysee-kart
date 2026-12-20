@@ -1,37 +1,36 @@
 /**
- * Monistrol-sur-Loire — « Sentiers du Bilhard » (M3.3).
+ * Monistrol-sur-Loire — « Sentiers du Bilhard » v2 (retour PO : circuit pavé, relief, gorges).
  *
- * Course « village + nature » : place de la Victoire → ruelles pavées en pente → campagne
- * vellave → sentier des gorges du Bilhard (terre, gués, cascades, vasques) → grand tremplin
- * au-dessus de la Marmite de Géants → remontée par les prés → Château des Évêques → place.
- * Pas de pont sur la Loire, pas d'épingles du Velay (corrections PO).
+ * Course « vieille ville + gorges » sur ≈ 37 m de dénivelé : départ en haut du bourg (place de la
+ * Victoire) → descente rapide en lacets doux dans les ruelles pavées → plongée sous-bois → gorges du
+ * Bilhard (route pavée encaissée entre falaises de granit, ruisseau, ponts de pierre en dos-d'âne,
+ * cascades, vasques, brume) → grand saut au-dessus de la Marmite de Géants → remontée raide par les
+ * prés → cour du Château des Évêques (sommet) → place. Pas de pont sur la Loire, pas d'épingles du
+ * Velay (corrections PO).
  *
- * Tracé et zones : `src/track/props/monistrol/layout.ts`. Décor : `src/track/props/monistrol/`.
- * Les surfaces 'dirt' / 'water' / 'cobbles' sont obtenues en enveloppant `sampleGround`
- * (TrackBuilder ne gère qu'une demi-largeur et des surfaces road/offroad/ramp/boost).
+ * Tracé et zones : `src/track/props/monistrol/layout.ts`. Relief : `terrain.ts` (remplace le sol plat
+ * de TrackBuilder). Décor : `src/track/props/monistrol/`. Toute la chaussée est 'cobbles' (pavés,
+ * grip 0.92) ; seuls le lit du raccourci et la Marmite sont 'water'.
  */
 import * as THREE from 'three';
 import type { GroundHit, TrackData } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { buildTrack, mulberry32, GeometryBatch, type BuiltTrack, type TrackSpline } from '../TrackBuilder';
 import {
-  FORD_HALF_LENGTH,
+  BRIDGE_RAMP_INDICES,
   MARMITE_OFFSET,
   MARMITE_RADIUS,
+  MARMITE_RAMP_INDEX,
   MONISTROL_CHECKPOINTS,
   MONISTROL_ITEM_ROWS,
   MONISTROL_PADS,
   MONISTROL_POINTS,
   MONISTROL_RAMPS,
   MONISTROL_ZONES,
-  PATH_HALF_WIDTH,
   ROAD_HALF_WIDTH,
-  SURF_COBBLES,
-  SURF_DIRT,
-  SURF_FORD,
+  SURF_PAVED,
   SURF_STREAMBED,
   WALL_HALF_WIDTH,
-  inRange,
 } from '../props/monistrol/layout';
 import type { DecorCtx, MonistrolLayout } from '../props/monistrol/shared';
 import { addGroundOverlay } from '../props/monistrol/ground';
@@ -40,10 +39,13 @@ import { addChateau } from '../props/monistrol/chateau';
 import { addTown } from '../props/monistrol/town';
 import { addCountryside } from '../props/monistrol/countryside';
 import { addMonistrolDetails } from '../props/monistrol/details';
+import { addTerrain, createTerrainHeight } from '../props/monistrol/terrain';
+import { STREAM_SHORTCUT, computeStream, monistrolStreamPath } from '../props/monistrol/stream';
 import { PAL, PRIM, put } from '../props/monistrol/shared';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 
 export * from '../props/monistrol/layout';
+export { STREAM_SHORTCUT, monistrolStreamPath } from '../props/monistrol/stream';
 
 export const meta: TrackMeta = {
   id: 'monistrol',
@@ -57,7 +59,7 @@ export const meta: TrackMeta = {
 export function resolveLayout(spline: TrackSpline): MonistrolLayout {
   const L = spline.length;
   const rampS = MONISTROL_RAMPS.map((r) => r.t * L);
-  const big = MONISTROL_RAMPS[1];
+  const big = MONISTROL_RAMPS[MARMITE_RAMP_INDEX];
   const marmiteS = big.t * L + big.length + MARMITE_OFFSET;
   const p = new THREE.Vector3();
   const t = new THREE.Vector3();
@@ -65,8 +67,8 @@ export function resolveLayout(spline: TrackSpline): MonistrolLayout {
   spline.frameAt(marmiteS, p, t, r);
   const marmite = p.clone();
   // Côté intérieur du méandre : latéral du milieu de la corde par rapport au point médian.
-  const s0 = MONISTROL_ZONES.shortcut[0] * L;
-  const s1 = MONISTROL_ZONES.shortcut[1] * L;
+  const s0 = STREAM_SHORTCUT.sIn;
+  const s1 = STREAM_SHORTCUT.sOut;
   const sm = (s0 + s1) / 2;
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
@@ -76,7 +78,8 @@ export function resolveLayout(spline: TrackSpline): MonistrolLayout {
   const mid = a.add(b).multiplyScalar(0.5).sub(p);
   const shortcutSide = mid.x * r.x + mid.z * r.z >= 0 ? 1 : -1;
   return {
-    fordS: MONISTROL_ZONES.fords.map((f) => f * L),
+    L,
+    bridgeS: BRIDGE_RAMP_INDICES.map((i) => MONISTROL_RAMPS[i].t * L + MONISTROL_RAMPS[i].length / 2),
     shortcutSide,
     shortcutS0: s0,
     shortcutS1: s1,
@@ -84,104 +87,45 @@ export function resolveLayout(spline: TrackSpline): MonistrolLayout {
     marmite,
     rampS,
     padS: MONISTROL_PADS.map((pd) => pd.t * L),
-    dirtS0: MONISTROL_ZONES.dirt[0] * L,
-    dirtS1: MONISTROL_ZONES.dirt[1] * L,
+    gorgeS0: MONISTROL_ZONES.gorge[0] * L,
+    gorgeS1: MONISTROL_ZONES.gorge[1] * L,
     chateauS: MONISTROL_ZONES.chateau * L,
   };
 }
 
+/** Fonction de hauteur du relief du circuit (tests, outils) : même calcul que le décor. */
+export function monistrolTerrainHeight(spline: TrackSpline): (x: number, z: number) => number {
+  const lay = resolveLayout(spline);
+  return createTerrainHeight(spline, computeStream(spline, lay), monistrolStreamPath(spline));
+}
+
 /**
  * Enveloppe de `sampleGround` : surfaces locales du circuit.
- * Ordre de priorité : tremplin/pad (inchangés) > Marmite > gué > sentier/berges/lit du ruisseau > pavés.
+ * Ordre : tremplin/pad (inchangés) > bas-côtés et talus (inchangés) > Marmite ('water') > pavés.
  */
 function wrapSampleGround(track: BuiltTrack, lay: MonistrolLayout): (x: number, z: number) => GroundHit | null {
   const spline = track.spline;
-  const L = spline.length;
-  const W = WALL_HALF_WIDTH;
-  const tmp = new THREE.Vector3();
   const mx = lay.marmite.x;
   const mz = lay.marmite.z;
   const r2 = MARMITE_RADIUS * MARMITE_RADIUS;
-  const set = (hit: GroundHit, surface: GroundHit['surface'], m: { grip: number; speedMult: number }): GroundHit => {
-    hit.surface = surface;
-    hit.grip = m.grip;
-    hit.speedMult = m.speedMult;
-    return hit;
-  };
   return (x: number, z: number): GroundHit | null => {
     const hit = spline.sampleGround(x, z);
     if (!hit) return null;
     // L'objet est partagé : toujours réinitialiser les modulateurs.
     hit.grip = 1;
     hit.speedMult = 1;
-    if (hit.surface === 'ramp' || hit.surface === 'boost') return hit;
-    const pr = spline.project(tmp.set(x, 0, z));
-    const lat = pr.lateral;
-    if (Math.abs(lat) > W) return hit; // talus
-    const t = pr.t;
-    const s = t * L;
-    if ((x - mx) * (x - mx) + (z - mz) * (z - mz) <= r2) return set(hit, 'water', SURF_STREAMBED);
-    for (let i = 0; i < lay.fordS.length; i++) {
-      if (Math.abs(spline.wrapDelta(s - lay.fordS[i])) <= FORD_HALF_LENGTH) return set(hit, 'water', SURF_FORD);
-    }
-    if (inRange(t, MONISTROL_ZONES.dirt)) {
-      if (Math.abs(lat) <= PATH_HALF_WIDTH) return set(hit, 'dirt', SURF_DIRT);
-      if (s >= lay.shortcutS0 && s <= lay.shortcutS1 && lat * lay.shortcutSide > 0) {
-        return set(hit, 'water', SURF_STREAMBED);
-      }
-      hit.surface = 'offroad';
+    if (hit.surface !== 'road') return hit;
+    if ((x - mx) * (x - mx) + (z - mz) * (z - mz) <= r2) {
+      hit.surface = 'water';
+      hit.grip = SURF_STREAMBED.grip;
+      hit.speedMult = SURF_STREAMBED.speedMult;
       return hit;
     }
-    if (hit.surface === 'road') {
-      for (let i = 0; i < MONISTROL_ZONES.cobbles.length; i++) {
-        if (inRange(t, MONISTROL_ZONES.cobbles[i])) return set(hit, 'cobbles', SURF_COBBLES);
-      }
-    }
+    hit.surface = 'cobbles';
+    hit.grip = SURF_PAVED.grip;
+    hit.speedMult = SURF_PAVED.speedMult;
     return hit;
   };
-}
-
-/**
- * Raccourci « Par le ruisseau » (retour PO) : à gauche, au début du méandre, le lit du ruisseau coupe
- * le col du méandre et rejoint le sentier à sa sortie. Lit étroit (6 m), surface 'water'
- * (vmax ×0.7, grip ×0.7) et deux rochers solides en quinconce. Abscisses (m) des embouchures.
- */
-export const STREAM_SHORTCUT = {
-  sIn: 630,
-  sOut: 800,
-  mouthLat: -6.5,
-  approachLat: -16,
-  /** Renflement (m) du milieu du lit vers l'apex du méandre. */
-  bulge: 4,
-  halfWidth: 3,
-  grip: 0.7,
-  speedMult: 0.7,
-  /** Rochers : position relative le long du lit (0..1), décalage latéral (m), rayon (m). */
-  rocks: [
-    [0.4, 2.0, 0.6],
-    [0.62, -2.0, 0.6],
-  ] as ReadonlyArray<readonly [number, number, number]>,
-} as const;
-
-/** Axe du raccourci par le lit du ruisseau (points tous les ~3 m, y = terrain). */
-export function monistrolStreamPath(spline: TrackSpline): THREE.Vector3[] {
-  const S = STREAM_SHORTCUT;
-  const p = new THREE.Vector3();
-  const t = new THREE.Vector3();
-  const r = new THREE.Vector3();
-  const at = (s: number, lat: number): THREE.Vector3 => {
-    spline.frameAt(s, p, t, r);
-    return p.clone().addScaledVector(r, lat);
-  };
-  const e2 = at(S.sIn + 14, S.approachLat);
-  const x2 = at(S.sOut - 14, S.approachLat);
-  const mid = e2.clone().lerp(x2, 0.5);
-  const apex = at((S.sIn + S.sOut) / 2, 0);
-  mid.addScaledVector(apex.sub(mid).setY(0).normalize(), S.bulge);
-  const curve = new THREE.CatmullRomCurve3([at(S.sIn, S.mouthLat), e2, mid, x2, at(S.sOut, S.mouthLat)], false, 'centripetal');
-  const pts = curve.getSpacedPoints(Math.ceil(curve.getLength() / 3));
-  for (const q of pts) q.y = spline.terrainHeight(q.x, q.z);
-  return pts;
 }
 
 /**
@@ -189,7 +133,7 @@ export function monistrolStreamPath(spline: TrackSpline): THREE.Vector3[] {
  * et fanions tricolores le long de la zone de réception (hors murs). Fusionné dans `ctx.props`.
  */
 function addJumpMarkers(ctx: DecorCtx): void {
-  const big = MONISTROL_RAMPS[1];
+  const big = MONISTROL_RAMPS[MARMITE_RAMP_INDEX];
   const s0 = big.t * ctx.L;
   const p = new THREE.Vector3();
   const t = new THREE.Vector3();
@@ -221,31 +165,40 @@ export function createTrack(): TrackData {
     controlPoints: MONISTROL_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
-    embankmentWidth: 45,
-    groundY: -0.3,
-    groundSize: 1800,
+    // Le relief (terrain.ts) remplace le sol plat : talus générique réduit à une jupe raide cachée
+    // sous le relief, sol plat de TrackBuilder dégénéré.
+    embankmentWidth: 8,
+    groundY: -40,
+    groundSize: 0.001,
     ramps: MONISTROL_RAMPS.map((r) => ({ ...r })),
     boostPads: MONISTROL_PADS.map((p) => ({ t: p.t, lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: MONISTROL_ITEM_ROWS.map((r) => ({ ...r })),
     checkpoints: [...MONISTROL_CHECKPOINTS],
-    environment: { skyColor: 0x9fd4ef, fogColor: 0xcfe4ea, fogNear: 150, fogFar: 720 },
+    environment: { skyColor: 0x9fd4ef, fogColor: 0xcfe0e4, fogNear: 140, fogFar: 680 },
     palette: {
-      asphalt: 0x5f5b57,
-      roadLine: 0xd9d2c2,
-      curbA: 0x9a8f84,
-      curbB: 0xb8ad9e,
-      offroad: 0x5d8f3c,
-      grass: 0x6fa34a,
+      // Chaussée recouverte par la texture de pavés (ground.ts) ; bordures et murets de granit.
+      asphalt: 0x8f8577,
+      roadLine: 0x8f8577,
+      curbA: 0x8b8378,
+      curbB: 0xa49a8b,
+      offroad: 0x5f7f3c,
+      grass: 0x5f7f3c,
       wallColors: [0x9a8c88, 0x8b7f7b, 0xa89a92],
       wallTop: 0xb9aba2,
-      rampA: 0xe2b23c,
-      rampB: 0x4a3f3a,
+      // Tremplins et ponts en dos-d'âne : pierre claire / granit (le grand saut a son portique).
+      rampA: 0xd8c49a,
+      rampB: 0x8c8174,
       rampSide: 0x6e625f,
     },
   });
 
   const lay = resolveLayout(track.spline);
   track.sampleGround = wrapSampleGround(track, lay);
+
+  // Lit du raccourci et ruisseau, puis relief (creusé par les deux).
+  const streamPath = monistrolStreamPath(track.spline);
+  const stream = computeStream(track.spline, lay);
+  const height = createTerrainHeight(track.spline, stream, streamPath);
 
   const ctx: DecorCtx = {
     track,
@@ -257,10 +210,11 @@ export function createTrack(): TrackData {
     keepOut: [],
     trees: [],
     lay,
+    height,
+    stream,
   };
 
   // Raccourci du ruisseau : le décor aléatoire évite le lit ; rochers solides dans le lit.
-  const streamPath = monistrolStreamPath(track.spline);
   for (let i = 0; i < streamPath.length; i += 2) ctx.keepOut.push({ x: streamPath[i].x, z: streamPath[i].z, r: STREAM_SHORTCUT.halfWidth + 3 });
   {
     const n = streamPath.length;
@@ -275,6 +229,7 @@ export function createTrack(): TrackData {
     }
   }
 
+  addTerrain(ctx);
   addJumpMarkers(ctx);
   addGroundOverlay(ctx);
   addChateau(ctx);

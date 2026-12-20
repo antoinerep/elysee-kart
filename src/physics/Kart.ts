@@ -148,6 +148,8 @@ export class Kart implements KartControl {
   /** Paramètre [0,1) sur la spline et décalage latéral (mis à jour chaque pas). */
   trackT = 0;
   lateral = 0;
+  /** Sens de la course au point le plus proche (tangente horizontale unitaire, mise à jour à chaque pas). */
+  readonly trackTangent = new Vector3(0, 0, 1);
 
   // ── Figure en cours ──
   trickActive = false;
@@ -327,6 +329,7 @@ export class Kart implements KartControl {
   resetToTrack(): void {
     const p = this.track.project(this.position);
     _tmp.copy(p.point);
+    this.trackTangent.copy(p.tangent);
     this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));
     this.respawnTime = T.RESPAWN_TIME;
     this.respawnCount++;
@@ -666,6 +669,7 @@ export class Kart implements KartControl {
     // ── Murs ──
     const proj = this.track.project(this.position);
     this.trackT = proj.t;
+    this.trackTangent.copy(proj.tangent);
     _right.set(-proj.tangent.z, 0, proj.tangent.x);
     _tmp.subVectors(this.position, proj.point);
     _tmp.y = 0;

@@ -532,3 +532,21 @@ export const VARIANT_RAIN_GRIP_MULT = 0.85;
 /** Hambourg sous la pluie : flaques supplémentaires — grip (aquaplaning) et vmax sur la flaque (avant ×VARIANT_RAIN_GRIP_MULT). */
 export const VARIANT_RAIN_PUDDLE_GRIP = 0.7;
 export const VARIANT_RAIN_PUDDLE_SPEED = 0.95;
+
+// ===========================================================================
+// WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)
+// ===========================================================================
+/** Seuil d'entrée : cos(cap du kart, sens de la course) sous lequel le kart roule à contresens (≈ 107°). */
+export const WRONG_WAY_DOT = -0.3;
+/** Seuil de sortie (hystérésis) : cos au-dessus duquel le kart est de nouveau dans le bon sens (≈ 84°). */
+export const WRONG_WAY_CLEAR_DOT = 0.1;
+/** Vitesse (m/s, vers l'avant du kart) au-dessus de laquelle le contresens est compté. */
+export const WRONG_WAY_MIN_SPEED = 3;
+/** Durée (s) de contresens continu avant l'alerte « SENS INVERSE ». */
+export const WRONG_WAY_DELAY = 0.8;
+/** Durée (s) dans le bon sens avant d'effacer l'alerte. */
+export const WRONG_WAY_CLEAR_TIME = 0.35;
+/** Durée (s) d'alerte après laquelle l'astuce « se replacer » s'affiche. */
+export const WRONG_WAY_TIP_TIME = 4;
+/** Délai minimal (s) entre deux annonces vocales « Sens inverse ! » pour un même joueur. */
+export const WRONG_WAY_VOICE_COOLDOWN = 6;

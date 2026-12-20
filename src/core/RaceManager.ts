@@ -26,6 +26,7 @@ import * as T from '../physics/tuning';
 import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
 import { CoinSystem } from '../coins/CoinSystem';
+import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState } from './wrongWay';
 
 export interface RaceOptions {
   playerCharacterId: string;
@@ -87,6 +88,8 @@ interface RacerInternal {
   lastMini: number;
   lastLanding: number;
   estimated: boolean;
+  /** Sens inverse (src/core/wrongWay.ts). */
+  wrongWay: WrongWayState;
 }
 
 const NEUTRAL: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false };
@@ -291,6 +294,7 @@ export class RaceManager {
         lastMini: 0,
         lastLanding: 0,
         estimated: false,
+        wrongWay: createWrongWayState(),
       });
       if (crossed) racer.nextCheckpoint = this.firstGateAfter(t);
       this.order.push(id);
@@ -351,6 +355,15 @@ export class RaceManager {
   }
   isEstimated(id: number): boolean {
     return this.internals[id].estimated;
+  }
+  /** Le concurrent roule-t-il à contresens (alerte « SENS INVERSE ») ? */
+  isWrongWay(id: number): boolean {
+    return this.internals[id]?.wrongWay.on ?? false;
+  }
+  /** Durée (s) de l'alerte de sens inverse en cours (0 hors alerte). */
+  wrongWayTime(id: number): number {
+    const w = this.internals[id]?.wrongWay;
+    return w && w.on ? w.time : 0;
   }
   /** Temps du tour courant du concurrent. */
   currentLapTime(id: number): number {
@@ -452,6 +465,7 @@ export class RaceManager {
     if (this.rules) this.rules.step(dt);
     else if (racing) {
       this.updateCheckpoints();
+      this.updateWrongWay(dt);
       this.updateProgress();
       this.updateRanks();
       this.checkRaceEnd();
@@ -538,6 +552,24 @@ export class RaceManager {
         this.passGate(r, it, r.nextCheckpoint);
         if (r.finished) break;
       }
+    }
+  }
+
+  /** Sens inverse de chaque concurrent (course seulement ; arrivés exclus). */
+  private updateWrongWay(dt: number): void {
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const it = this.internals[i];
+      const k = it.kart;
+      if (r.finished) {
+        if (it.wrongWay.on) resetWrongWay(it.wrongWay);
+        r.wrongWay = false;
+        continue;
+      }
+      const tg = k.trackTangent;
+      const dot = Math.sin(k.yaw) * tg.x + Math.cos(k.yaw) * tg.z;
+      const frozen = k.airborne || k.trickActive || k.disabled;
+      r.wrongWay = updateWrongWay(it.wrongWay, dt, dot, k.speed, frozen, k.respawnTime > 0);
     }
   }
 

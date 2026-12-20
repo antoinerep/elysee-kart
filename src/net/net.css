@@ -154,3 +154,30 @@
 .net-public-count { font-variant-numeric: tabular-nums; opacity: 0.9; }
 .net-public-empty { opacity: 0.7; font-size: 13px; }
 .net-public-chk { font-size: 14px; opacity: 0.9; display: inline-flex; gap: 6px; align-items: center; }
+/* Lancement : hôte seul (bouton neutre) / avec invités (bien visible) ; solo avec confirmation */
+.net-btn.waiting { background: #4a4f6a; color: #d8dbe8; }
+.net-btn.primary:not(:disabled) { font-size: 18px; padding: 10px 22px; }
+.net-btn.confirm { background: #ffa94d; color: #10132a; }
+.net-ready-btn { background: #555; }
+.net-ready-btn.on { background: #2ec27e; }
+/* Invité arrivé pendant une course */
+.net-race-wait { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: rgba(255, 210, 63, 0.16); border: 2px solid #ffd23f; color: #ffd23f; font-weight: 700; }
+.net-race-wait.hidden { display: none; }
+/* Toast hôte en course : en haut, hors zone centrale, ne capte pas les clics */
+.net-top-toast {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 41;
+  font-size: 13px;
+  padding: 3px 12px;
+  border-radius: 10px;
+  background: rgba(16, 19, 42, 0.75);
+  color: #ffd23f;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.net-top-toast.hidden { display: none; }
+/* Liste publique : salons en course en bas, grisés */
+.net-public-room.racing { opacity: 0.5; }

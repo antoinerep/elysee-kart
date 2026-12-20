@@ -15,8 +15,9 @@ import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg } from './itemIcons';
 import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS } from '../data/characters';
-import { splitControlsHtml } from '../core/keyBindings';
+import { onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import './split.css';
+import './wrongWay.css';
 import './hudLayout.css';
 import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
 import { getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABELS } from '../core/SplitScreen';
@@ -50,22 +51,22 @@ export const ITEM_INFO: Record<ItemKind, { name: string; icon: string; color: st
 ) as Record<ItemKind, { name: string; icon: string; color: string }>;
 const ITEM_KINDS = ITEM_ORDER;
 
-export const CONTROLS_HTML = `
-<table>
-<tr><td>Accélérer</td><td><kbd>↑</kbd> / <kbd>W</kbd> (<kbd>Z</kbd> AZERTY) · manette RT / A</td></tr>
-<tr><td>Freiner / reculer</td><td><kbd>↓</kbd> / <kbd>S</kbd> · LT / B</td></tr>
-<tr><td>Tourner</td><td><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> (<kbd>Q</kbd><kbd>D</kbd>) · stick gauche</td></tr>
-<tr><td>Saut / Drift</td><td>maintenir <kbd>Espace</kbd> ou <kbd>Shift</kbd> + direction · RB / LB</td></tr>
-<tr><td>Figure (en l'air)</td><td><kbd>Espace</kbd> ou une flèche · RB/LB ou coup de stick</td></tr>
-<tr><td>Objet</td><td><kbd>X</kbd> / <kbd>Ctrl</kbd> · X</td></tr>
-<tr><td>Signature</td><td><kbd>C</kbd> · Y</td></tr>
-<tr><td>Replacer le kart</td><td><kbd>R</kbd> · Back / Select</td></tr>
-<tr><td>Minimap</td><td><kbd>N</kbd> afficher / masquer</td></tr>
-<tr><td>Pause / Aide</td><td><kbd>Échap</kbd> <kbd>P</kbd> / <kbd>H</kbd> · Start</td></tr>
-</table>`;
+/** Aide clavier solo (touches réellement attribuées, libellés selon la disposition AZERTY / QWERTY). */
+export function controlsHtml(): string {
+  return soloControlsHtml();
+}
+/** Instantané au chargement (compatibilité) — préférer `controlsHtml()`, à jour après une réattribution. */
+export const CONTROLS_HTML = controlsHtml();
 
 /** Aide en écran partagé : commandes de J1 et J2 côte à côte. */
-export const SPLIT_CONTROLS_HTML = `<div class="split-help"><div><b class="p1">Joueur 1</b>${splitControlsHtml(0)}</div><div><b class="p2">Joueur 2</b>${splitControlsHtml(1)}</div></div><p class="tip"><kbd>Échap</kbd> / <kbd>P</kbd> pause commune · <kbd>N</kbd> minimap · <kbd>H</kbd> aide</p>`;
+export function splitHelpHtml(): string {
+  return `<div class="split-help"><div><b class="p1">Joueur 1</b>${splitControlsHtml(0)}</div><div><b class="p2">Joueur 2</b>${splitControlsHtml(1)}</div></div><p class="tip"><kbd>Échap</kbd> / <kbd>P</kbd> pause commune · <kbd>N</kbd> minimap · <kbd>H</kbd> aide · menu « Commandes » pour réattribuer</p>`;
+}
+export const SPLIT_CONTROLS_HTML = splitHelpHtml();
+
+/** Pictogramme du sens inverse (flèche circulaire) et flèche du bon sens (SVG, couleur courante). */
+const WRONG_WAY_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M12 0.5 17.5 4 12 7.5z" fill="currentColor"/></svg>';
+const WRONG_WAY_ARROW = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 2 21 13h-5.5v9h-7v-9H3z" fill="currentColor" stroke="#10132a" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 
 /** Options d'un HUD : joueur suivi et rôle (le HUD secondaire n'a que la couche de course). */
 export interface HudOptions {
@@ -286,11 +287,24 @@ export class Hud {
     this.ranking = el('div', 'hud-ranking', layer);
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.popupEl = el('div', 'hud-popup', layer);
+    // Sens inverse : en haut (bande hors zone de vision protégée), par-dessus la grappe objet / signature.
+    this.wwEl = el('div', 'hud-wrongway hidden', layer);
+    this.wwEl.setAttribute('role', 'alert');
+    const wwRow = el('div', 'ww-row', this.wwEl);
+    el('span', 'ww-icon', wwRow, WRONG_WAY_ICON);
+    el('span', 'ww-text', wwRow, 'SENS INVERSE !');
+    const wwRow2 = el('div', 'ww-row2', this.wwEl);
+    this.wwArrow = el('span', 'ww-arrow', wwRow2, WRONG_WAY_ARROW);
+    el('span', 'ww-turn', wwRow2, 'demi-tour');
+    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch('<kbd>R</kbd> : se replacer', 'fais demi-tour'));
     this.fpsEl = el('div', 'hud-fps', shared, '-- FPS');
     this.toastEl = el('div', 'hud-toast', shared);
 
-    this.help = el('div', 'hud-help hidden', shared, `<h3>Commandes <small>(H pour masquer)</small></h3>${CONTROLS_HTML}`);
-    this.help2 = el('div', 'hud-help hud-help-split hidden', shared, `<h3>Commandes à 2 <small>(H pour masquer)</small></h3>${SPLIT_CONTROLS_HTML}`);
+    this.help = el('div', 'hud-help hidden', shared);
+    this.help2 = el('div', 'hud-help hud-help-split hidden', shared);
+    this.renderHelp();
+    // Réattribution (écran Commandes) ou disposition détectée : l'aide montre toujours les vraies touches.
+    if (!secondary) onKeysChange(() => this.renderHelp());
     if (!secondary) el('div', 'hud-help-hint', layer, kbTouch('<kbd>H</kbd> aide', ''));
 
     this.pause = el(
@@ -388,13 +402,32 @@ export class Hud {
     }
   }
 
+  private renderHelp(): void {
+    this.help.innerHTML = `<h3>Commandes <small>(H pour masquer)</small></h3>${controlsHtml()}`;
+    this.help2.innerHTML = `<h3>Commandes à 2 <small>(H pour masquer)</small></h3>${splitHelpHtml()}`;
+  }
+
+  // ── Sens inverse ──
+  private readonly wwEl: HTMLElement;
+  private readonly wwArrow: HTMLElement;
+  private readonly wwTip: HTMLElement;
+  private wwShown = false;
+  private wwTipShown = false;
+  private wwAngle = 9999;
+  /** Touche « se replacer » affichée dans l'astuce du sens inverse. */
+  private keyReset = 'R';
+
   private readonly sigKeyEl: HTMLElement;
   /** Touche clavier de signature affichée (solo « C » ; écran partagé : celle du joueur). */
   private keySig = 'C';
 
   /** Touches clavier affichées pour l'objet / la signature (écran partagé : propres à chaque joueur). */
-  setKeyLabels(item: string, sig: string): void {
+  setKeyLabels(item: string, sig: string, reset?: string): void {
     this.keySig = sig;
+    if (reset !== undefined && reset !== this.keyReset) {
+      this.keyReset = reset;
+      this.wwTip.innerHTML = kbTouch(`<kbd>${reset}</kbd> : se replacer`, 'fais demi-tour');
+    }
     this.sigHintKey = '';
     this.sigKeyEl.innerHTML = kbTouch(`<kbd>${sig}</kbd> / Y`, 'bouton SIGNATURE');
     this.powers.keyLabels = { item: `${item} / X manette`, sig: `${sig} / Y` };
@@ -805,6 +838,36 @@ export class Hud {
         row.innerHTML = `<b>${i + 1}</b><i style="background:${hexColor(r.character.colors.body)}"></i>${shortName(r.character.name)}${humanTag(race, r.id)}`;
         row.classList.toggle('me', r.isPlayer);
       }
+    }
+
+    // Sens inverse : pictogramme + « SENS INVERSE ! » clignotant, flèche du bon sens, astuce après WRONG_WAY_TIP_TIME s.
+    const ww = race.phase === 'racing' && !player.finished && race.isWrongWay(pid);
+    if (ww !== this.wwShown) {
+      this.wwShown = ww;
+      this.wwEl.classList.toggle('hidden', !ww);
+      this.raceLayer.classList.toggle('ww-on', ww);
+      if (!ww) this.wwAngle = 9999;
+    }
+    if (ww) {
+      // Angle (écran, sens horaire depuis le haut) du sens de la course vu du kart.
+      const tg = kart.trackTangent;
+      const fx = Math.sin(kart.yaw);
+      const fz = Math.cos(kart.yaw);
+      const ahead = tg.x * fx + tg.z * fz;
+      const side = tg.x * -fz + tg.z * fx; // composante sur la droite du kart
+      const deg = Math.round((Math.atan2(side, ahead) * 180) / Math.PI / 5) * 5;
+      if (deg !== this.wwAngle) {
+        this.wwAngle = deg;
+        this.wwArrow.style.transform = `rotate(${deg}deg)`;
+      }
+      const tip = race.wrongWayTime(pid) >= T.WRONG_WAY_TIP_TIME;
+      if (tip !== this.wwTipShown) {
+        this.wwTipShown = tip;
+        this.wwTip.classList.toggle('hidden', !tip);
+      }
+    } else if (this.wwTipShown) {
+      this.wwTipShown = false;
+      this.wwTip.classList.add('hidden');
     }
 
     // Popups évènementiels du kart du joueur

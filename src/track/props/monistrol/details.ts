@@ -8,8 +8,8 @@
  *    3. plateau de fromages fermiers (tommes, fourme) sur planche ;
  *    4. vitrine de verveine du Velay : bouteilles vertes + bouquets séchés ;
  *    + cagettes ;
- *  - prés de la remontée : 5. vaches Aubrac (froment) et Salers (acajou), immobiles ;
- *  - campagne vellave : 6. ruches colorées et 7. balles de foin rondes / bottes carrées.
+ *  - prés de la remontée (sur les hauteurs) : 5. vaches Aubrac (froment) et Salers (acajou), immobiles ;
+ *  - lisière du sous-bois avant les gorges : 6. ruches colorées et 7. balles de foin rondes / bottes carrées.
  *
  * À appeler AVANT `addTown` / `addCountryside` : les zones occupées sont ajoutées à `ctx.keepOut`
  * (les maisons, arbres et champs les évitent). RNG propre : la séquence de `ctx.rand` est inchangée.
@@ -244,7 +244,7 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
   // --- Vaches dans les prés de la remontée
   let cowCount = 0;
   {
-    const range = MONISTROL_ZONES.countryside[1];
+    const range = MONISTROL_ZONES.climb;
     for (let attempt = 0; attempt < 60 && cowCount < 7; attempt++) {
       const s = (range[0] + (range[1] - range[0]) * (0.08 + 0.84 * rand())) * L;
       const side = rand() < 0.5 ? -1 : 1;
@@ -254,7 +254,7 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
       const z = P.z + R.z * lat;
       if (Math.abs(spline.lateralOf(x, z)) < W + 5) continue;
       if (isKeptOut(ctx, x, z, 3.5)) continue;
-      const y = spline.terrainHeight(x, z);
+      const y = ctx.height(x, z);
       const yaw = rand() * Math.PI * 2;
       f.makeRotationY(yaw).scale(new THREE.Vector3(1.3, 1.3, 1.3)).setPosition(x, y, z);
       cow(b, f, cowCount % 3 === 1);
@@ -265,7 +265,7 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
 
   // --- Ruches au bord d'un pré, balles de foin
   {
-    const range = MONISTROL_ZONES.countryside[0];
+    const range = MONISTROL_ZONES.woods;
     const sH = (range[0] + (range[1] - range[0]) * 0.35) * L;
     roadsideFrame(ctx, sH, -(W + 7), f);
     for (let k = 0; k < 5; k++) hive(b, f, -3 + k * 1.5, 0, C.hive[k % C.hive.length]);

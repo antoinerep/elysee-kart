@@ -37,12 +37,14 @@ import { SplitScreen, hudInset, onSplitPrefChange, type SplitLayout, type ViewRe
 import { getHudMessages, HUD_MESSAGES_LABELS, nextHudMessages, setHudMessages } from '../ui/hudPrefs';
 import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
 import type { RacerState } from './types';
-import { keyLabel, P1_KEYS, P2_KEYS } from './keyBindings';
+import { bindingsFor, getKeyConfig, initKeyboardLayout, keyLabel, onKeysChange } from './keyBindings';
+import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
 import { GraphicsQuality } from '../render/Quality';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
+import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { warmupShaders } from '../render/warmup';
 import { BattleMode } from '../battle/BattleMode';
@@ -56,6 +58,7 @@ import { TT_LAPS } from '../physics/tuning';
 import { ReplaySystem, isBigHit, type ReplayFrameContext, type ReplayKind } from '../replay/ReplaySystem';
 import { REPLAY_MAX_KARTS } from '../replay/ReplayBuffer';
 import { HeadLook } from '../render/HeadLook';
+import { track, type PlayMode } from '../analytics';
 
 const LIGHT_OFFSET = new THREE.Vector3(28, 46, 18);
 /** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
@@ -163,6 +166,11 @@ export class Game {
   readonly graphics: GraphicsQuality;
   /** Panneau « Graphismes » (touche G). */
   readonly graphicsSettings: GraphicsSettings;
+  /** Écran « Commandes » (réattribution des touches, titre et pause). */
+  readonly controls: ControlsScreen;
+  /** Sens inverse : alerte affichée au pas précédent / instant (this.time) de la dernière annonce vocale, par joueur local. */
+  private readonly wrongWayPrev: boolean[] = [false, false];
+  private readonly wrongWayVoiceAt: number[] = [-1e9, -1e9];
   /** Multiplicateur de LOD du préréglage de qualité (combiné avec l'écran partagé). */
   private lodQuality = 1;
   /** Grands Prix (src/grandprix) : coupes, scrutin, podium, sauvegarde. */
@@ -192,6 +200,8 @@ export class Game {
   race!: RaceManager;
   /** 'menu' = menus sur course de démo ; 'race' = course du joueur. */
   mode: 'menu' | 'race' = 'menu';
+  /** Mesure d'audience (src/analytics) : mode de la partie en cours. */
+  private playMode: PlayMode = 'solo';
   /** A quitté l'écran titre (menus ou course). */
   started = false;
   paused = false;
@@ -358,6 +368,14 @@ export class Game {
     this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.stats.fps);
     this.graphicsSettings.onUiSound = (kind) => this.sfx(kind);
     this.graphicsSettings.onToggle = this.audioSettings.onToggle;
+    this.controls = new ControlsScreen(hudRoot);
+    this.controls.onUiSound = (kind) => this.sfx(kind);
+    this.controls.onToggle = this.audioSettings.onToggle;
+    this.menus.onControls = () => this.controls.show();
+    this.hud.addPauseOption('pause-keys', () => 'Commandes', () => this.controls.show());
+    // Touches affichées dans le HUD (objet / signature / replacer) : suivent la réattribution et la disposition.
+    onKeysChange(() => this.applyKeyLabels());
+    void initKeyboardLayout();
     this.graphicsSettings.addToggle(
       'Fantôme du record (course solo)',
       () => this.ghosts.recordGhostInRace,
@@ -591,10 +609,7 @@ export class Game {
     this.hud.bind(this.race);
     if (this.localPlayers > 1) this.hud2.bind(this.race);
     // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
-    if (this.localPlayers > 1) {
-      this.hud.setKeyLabels(keyLabel(P1_KEYS.item[0]), keyLabel(P1_KEYS.signature[0]));
-      this.hud2.setKeyLabels(keyLabel(P2_KEYS.item[0]), keyLabel(P2_KEYS.signature[0]));
-    } else this.hud.setKeyLabels('X', 'C');
+    this.applyKeyLabels();
     this.applySplitLayout();
     this.minimap.bind(this.race, this.track, { trackId: this.trackId, localHumans: opts.demo ? 1 : this.net ? 1 : this.localPlayers });
     this.acc = 0;
@@ -681,6 +696,15 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
+    this.trackRaceStart(tt ? 'timetrial' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+  }
+
+  /** Mesure d'audience : événement `race_start` (aucune donnée personnelle). */
+  private trackRaceStart(mode: PlayMode): void {
+    this.playMode = mode;
+    const r = this.race;
+    const { trackId, variant } = parseVariantTrackId(this.trackId);
+    track('race_start', { track: trackId, variant, laps: r.laps, difficulty: r.difficulty, mode, character: r.racers[0]?.character.id ?? '' });
   }
 
   restartRace(): void {
@@ -744,6 +768,8 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
+    this.trackRaceStart('online');
+    track('online_race_start', { players: 1 + (opts.coPlayerCharacterIds?.length ?? 0) });
   }
 
   /** Mode Bataille « Débat télévisé » (src/battle) : arène Plateau TV, ballons, bots bataille ; 2 joueurs possibles. */
@@ -789,6 +815,7 @@ export class Game {
     this.buildRace(opts);
     battle.bind(this.race, this.localPlayers);
     this.mode = 'race';
+    this.trackRaceStart('battle');
     this.started = true;
     this.paused = false;
     this.hud.showPause(false);
@@ -822,6 +849,14 @@ export class Game {
   }
 
   /** Records : tour bouclé / arrivée d'un humain local (événements `lap` / `finish`). */
+  /** Mesure d'audience : arrivée du joueur 1 (`race_finish`, une fois par course ; la bataille a `battle_finish`). */
+  private trackRaceFinish(): void {
+    if (this.battle) return;
+    const r = this.race.racers[0];
+    if (!r) return;
+    track('race_finish', { track: parseVariantTrackId(this.trackId).trackId, position: r.rank, time_s: Math.round(r.finishTime), mode: this.playMode });
+  }
+
   private onRecordEvent(e: GameEvent): void {
     const s = this.recordSession;
     const race = this.race;
@@ -895,6 +930,7 @@ export class Game {
     try {
       await navigator.clipboard.writeText(res.url);
       this.hud.toast('Lien du fantôme copié !');
+      track('ghost_share');
     } catch {
       this.hud.toast('Copie impossible : lien affiché dans la console');
       console.info('[Élysée Kart] Lien du fantôme :', res.url);
@@ -924,6 +960,7 @@ export class Game {
 
   /** Retour aux menus (sélection du pilote) avec une course de démo derrière. */
   toMenu(): void {
+    if (this.mode === 'race' && this.started && !(this.race.racers[0]?.finished ?? true) && !this.battle?.resultsOpen) track('race_quit', { mode: this.playMode });
     const fromGp = this.gp.detach();
     this.disposeNet();
     this.mode = 'menu';
@@ -1024,10 +1061,41 @@ export class Game {
     this.lastBubbleAt[id] = this.race.raceTime;
   }
 
+  /** Touches réellement attribuées (objet / signature / replacer) affichées par chaque HUD. */
+  private applyKeyLabels(): void {
+    const cfg = getKeyConfig();
+    if (this.localPlayers > 1) {
+      const b1 = bindingsFor('p1', cfg);
+      const b2 = bindingsFor('p2', cfg);
+      this.hud.setKeyLabels(keyLabel(b1.item[0]), keyLabel(b1.signature[0]), keyLabel(b1.reset[0]));
+      this.hud2.setKeyLabels(keyLabel(b2.item[0]), keyLabel(b2.signature[0]), keyLabel(b2.reset[0]));
+    } else {
+      const b = bindingsFor('solo', cfg);
+      this.hud.setKeyLabels(keyLabel(b.item[0]), keyLabel(b.signature[0]), keyLabel(b.reset[0]));
+    }
+  }
+
+  /** Sens inverse : annonce vocale une fois par alerte (cooldown WRONG_WAY_VOICE_COOLDOWN s par joueur). */
+  private updateWrongWayVoice(): void {
+    const race = this.race;
+    const n = this.net ? 1 : this.localPlayers;
+    for (let h = 0; h < 2; h++) {
+      const on = this.mode === 'race' && !race.demo && h < n && race.phase === 'racing' && race.isWrongWay(h);
+      if (on && !this.wrongWayPrev[h] && this.time - this.wrongWayVoiceAt[h] >= WRONG_WAY_VOICE_COOLDOWN) {
+        this.wrongWayVoiceAt[h] = this.time;
+        const who = n > 1 ? `Joueur ${h + 1}, sens inverse !` : 'Sens inverse !';
+        this.audio.voice.sayText?.('announcer', who, { kind: 'announce:wrongway', priority: 4, lang: 'fr-FR' });
+      }
+      this.wrongWayPrev[h] = on;
+    }
+  }
+
   private handleMenuActions(): void {
     const input = this.input;
     for (let a = input.nextMenuAction(); a !== null; a = input.nextMenuAction()) {
-      if (this.audioSettings.open) {
+      if (this.controls.open) {
+        this.controls.nav(a);
+      } else if (this.audioSettings.open) {
         this.audioSettings.nav(a);
       } else if (this.graphicsSettings.open) {
         this.graphicsSettings.nav(a);
@@ -1088,9 +1156,10 @@ export class Game {
     if (duo) input.setAirborne(race.karts[1].airborne, 1);
     const virtual = inRace ? this.virtualInput : null;
     const virtual2 = duo ? this.virtualInput2 : null;
+    input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo ? input.getInput(1) : null;
-    if (inRace && pausePressed && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open) {
+    if (inRace && pausePressed && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.controls.open) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
@@ -1141,6 +1210,7 @@ export class Game {
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
+        if (inRace && e.type === 'finish' && e.racerId === 0) this.trackRaceFinish();
         if (inRace && e.type === 'hit' && e.targetId !== undefined) this.minimap.flashHit(e.targetId);
         if (inRace) {
           this.hud.onEvent(e, race);
@@ -1153,6 +1223,7 @@ export class Game {
         if ((e.type === 'signature' || (e.type === 'itemUse' && (e.power === 'coalition' || e.label?.startsWith(ITEM_POWERS.coalition.name)))) && (race.karts[e.racerId]?.boostTime ?? 0) > 0)
           this.powerBoost[e.racerId] = true;
       });
+      this.updateWrongWayVoice();
       // Records : un humain repris par l'IA avant l'arrivée (autopilote forcé, déconnexion) ne compte plus.
       const rs = this.recordSession;
       if (rs && inRace) for (let h = 0; h < this.localPlayers; h++) if (race.isAutopilot(h) && !race.racers[h].finished && rs.counts(h)) rs.taint(h);
@@ -1528,6 +1599,7 @@ export class Game {
     if (!this.sndResults && (this.hud.resultsOpen || this.battle?.resultsOpen)) {
       this.sndResults = true;
       this.audio.stopMusic();
+      if (this.battle?.resultsOpen) track('battle_finish', { won: this.battle.debug().winnerId === 0 ? 1 : 0 });
     }
     this.audio.update(dt, _listener, pa);
   }

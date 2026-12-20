@@ -12,10 +12,11 @@
  * direction de plus grande amplitude, max des pédales, OU des boutons) et pousse figures/pause via
  * `pushTrick()` / `pushPause()`. La source tactile pilote toujours le joueur 1.
  * Écran partagé (`setPlayerCount(2)`) : une source par joueur (`getInput(i)`), touches de `keyBindings.ts`
- * (J1 = ZQSD/WASD…, J2 = flèches…) ; manettes : 2 branchées → 1re = J1, 2e = J2 ; une seule → J2.
+ * (J1 = ZQSD + Espace…, J2 = IJKL ou flèches selon le préréglage, réattribuables) ; manettes : 2 branchées → 1re = J1,
+ * 2e = J2 ; une seule → J2. Option « gaz automatique » par joueur (accélère tant que « freiner » n'est pas maintenu).
  */
 import type { KartInput, TrickKind } from './types';
-import { anyHeld, bindingsFor, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
+import { anyHeld, bindingsFor, getKeyConfig, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
 
 const DEADZONE = 0.15;
 const FLICK_LOW = 0.5;
@@ -93,6 +94,8 @@ interface PlayerSlot {
   pendingTrick: TrickKind | null;
   /** Index Gamepad API assigné (null = aucune). */
   pad: number | null;
+  /** Gaz automatique (clavier) : throttle = 1 sauf si « freiner » est maintenu. */
+  autoGas: boolean;
   prevPadButtons: boolean[];
   prevStickMag: number;
   prevPadDrift: boolean;
@@ -107,6 +110,7 @@ function makeSlot(scheme: KeyScheme): PlayerSlot {
     airborne: false,
     pendingTrick: null,
     pad: null,
+    autoGas: false,
     prevPadButtons: [],
     prevStickMag: 0,
     prevPadDrift: false,
@@ -119,6 +123,8 @@ export class Input {
   /** Sources par joueur local (index 0 = J1). */
   private readonly slots: PlayerSlot[] = [makeSlot('solo'), makeSlot('p2')];
   private playerCount = 1;
+  /** Suspend le gaz automatique (compte à rebours : sinon « calé » à chaque départ). Posé par le Game. */
+  autoGasSuspended = false;
   /** Fronts montants « système » (consommés par le Game). */
   private startEdge = false;
   private pauseEdge = false;
@@ -145,6 +151,9 @@ export class Input {
   onGamepadChange: ((connected: boolean, name: string) => void) | null = null;
 
   constructor(target: Window = window) {
+    this.refreshBindings();
+    // Réattribution (écran Commandes) : prise en compte immédiate, même en course.
+    onKeysChange(() => this.refreshBindings());
     target.addEventListener('keydown', (e) => this.onKeyDown(e));
     target.addEventListener('keyup', (e) => this.keys.delete(e.code));
     target.addEventListener('blur', () => this.keys.clear());
@@ -177,12 +186,21 @@ export class Input {
   setPlayerCount(n: number): void {
     const c = Math.max(1, Math.min(MAX_LOCAL_PLAYERS, Math.floor(n)));
     this.playerCount = c;
-    const s0 = this.slots[0];
-    s0.scheme = c === 1 ? 'solo' : 'p1';
-    s0.keys = bindingsFor(s0.scheme);
+    this.slots[0].scheme = c === 1 ? 'solo' : 'p1';
+    this.refreshBindings();
     for (const s of this.slots) {
       s.pendingTrick = null;
       s.resetEdge = false;
+    }
+  }
+
+  /** Relit les touches et le gaz automatique de chaque joueur (configuration courante). */
+  refreshBindings(): void {
+    const cfg = getKeyConfig();
+    for (let i = 0; i < this.slots.length; i++) {
+      const s = this.slots[i];
+      s.keys = bindingsFor(s.scheme, cfg);
+      s.autoGas = cfg.autoGas[i] ?? false;
     }
   }
 
@@ -220,8 +238,22 @@ export class Input {
     return null;
   }
 
+  /** La touche sert-elle à un joueur actif (hors lettres : leur action par défaut est inoffensive) ? */
+  private boundNonLetter(code: string): boolean {
+    if (code.startsWith('Key')) return false;
+    for (let i = 0; i < this.playerCount; i++) {
+      const b = this.slots[i].keys;
+      if (b.drift.includes(code) || b.item.includes(code) || b.signature.includes(code) || b.reset.includes(code)) return true;
+      if (b.left.includes(code) || b.right.includes(code) || b.up.includes(code) || b.down.includes(code)) return true;
+    }
+    return false;
+  }
+
   private onKeyDown(e: KeyboardEvent): void {
-    if (PREVENT.has(e.code)) e.preventDefault();
+    // Saisie de texte (code de salon, pseudo…) : le jeu n'intercepte rien.
+    const t = e.target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (!e.metaKey && !e.ctrlKey && (PREVENT.has(e.code) || this.boundNonLetter(e.code))) e.preventDefault();
     const fresh = !this.keys.has(e.code) && !e.repeat;
     this.keys.add(e.code);
     if (!fresh) return;
@@ -370,8 +402,8 @@ export class Input {
     const left = anyHeld(k, b.left);
     const right = anyHeld(k, b.right);
     let steer = (right ? 1 : 0) - (left ? 1 : 0);
-    let throttle = anyHeld(k, b.up) ? 1 : 0;
     let brake = anyHeld(k, b.down) ? 1 : 0;
+    let throttle = anyHeld(k, b.up) || (s.autoGas && !this.autoGasSuspended && brake === 0) ? 1 : 0;
     let drift = anyHeld(k, b.drift);
     let useItem = anyHeld(k, b.item);
     let useSignature = anyHeld(k, b.signature);
