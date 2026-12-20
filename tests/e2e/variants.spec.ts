@@ -13,7 +13,7 @@ interface Shot {
 }
 
 const SHOTS: Shot[] = [
-  { id: 'tmp-rain', trackId: 'hambourg', variant: 'rain' }, { id: 'tmp-lyonm', trackId: 'lyon', variant: 'mirror' }, { id: 'tmp-romem', trackId: 'rome', variant: 'mirror' },
+  { id: 'mirror', trackId: 'paris', variant: 'mirror' },
   { id: 'night', trackId: 'lyon', variant: 'night' },
   { id: 'night-fourviere', trackId: 'lyon', variant: 'night', at: 0.6 },
   { id: 'rain', trackId: 'hambourg', variant: 'rain', at: 0.05 },

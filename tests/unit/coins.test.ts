@@ -14,8 +14,8 @@ const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: 
 
 describe('Pièces — placement automatique', () => {
   const entries = TRACK_REGISTRY.filter((e) => e.create);
-  it('7 circuits disponibles', () => {
-    expect(entries.length).toBe(7);
+  it('8 circuits disponibles (dont Berlin)', () => {
+    expect(entries.length).toBe(8);
   });
   for (const e of entries) {
     it(`${e.meta.id} : 10–14 groupes de 4–6 pièces, dans les murs, au-dessus du sol, loin des boîtes, déterministe`, () => {

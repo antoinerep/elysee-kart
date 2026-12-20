@@ -388,13 +388,18 @@ class BotDriver implements BotBrain {
     // Lacet max d'un drift (braquage intérieur à fond) : un virage plus serré se prend en grip.
     const driftMax = (driftMin / (P.DRIFT_TURN_BASE - P.DRIFT_TURN_RANGE)) * (P.DRIFT_TURN_BASE + P.DRIFT_TURN_RANGE) * A.AI_DRIFT_MAX_RATE_USE;
     let heading = 0;
+    let tight = 0;
+    let cnt = 0;
     for (let q = 0; q < n; q++) {
       const i = (i0 + q) % rl.n;
       const need = rl.curv[i] * dir * v;
       if (need < driftMin * A.AI_DRIFT_SCAN_END) break;
-      if (need > driftMax) return 0;
+      if (need > driftMax) tight++;
+      cnt++;
       heading += rl.turn[i] * dir;
     }
+    // Virage majoritairement plus serré que le drift ne le permet : pris en grip.
+    if (cnt > 0 && tight > cnt * A.AI_DRIFT_TIGHT_FRACTION) return 0;
     return heading > this.level.driftMinHeading ? dir : 0;
   }
 

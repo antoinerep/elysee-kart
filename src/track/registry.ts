@@ -45,6 +45,7 @@ const PLANNED: TrackMeta[] = [
   { id: 'lille', name: 'Pavés du Nord', city: 'Lille', country: 'FR', milestone: 'M3' },
   { id: 'paris', name: 'Grand Prix de l\u2019Étoile', city: 'Paris', country: 'FR', milestone: 'M4' },
   { id: 'rome', name: 'Circuito dei Sette Colli', city: 'Rome', country: 'IT', milestone: 'M4' },
+  { id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' },
 ];
 
 type CityModule = { meta?: TrackMeta; createTrack?: (opts?: TrackCreateOptions) => TrackData };

@@ -17,6 +17,9 @@ import { buildParisLayout } from '../../src/track/props/paris/layout';
 import { recordTrackKey, categoryKey } from '../../src/records/Records';
 import { centerPath, densify, gatesPassed, pilot, smooth } from './helpers/shortcutPilot';
 
+/** Tests lourds (construction de plusieurs circuits) : marge pour la suite complète en parallèle. */
+const SLOW = 90_000;
+
 const mx = (v: THREE.Vector3): THREE.Vector3 => new THREE.Vector3(-v.x, v.y, v.z);
 
 /** Même tracé que tests/unit/track-shortcuts : centre → entrée → raccourci → centre. */
@@ -30,7 +33,7 @@ function shortcutRoute(track: BuiltTrack, sc: ShortcutInfo, side: number, s0: nu
   return smooth(densify([...pre, ...sc.path, ...post], 1), 3, 2);
 }
 
-describe('registre : variantes et identifiants', () => {
+describe('registre : variantes et identifiants', { timeout: SLOW }, () => {
   it('Normal + Miroir partout, variantes spéciales déclarées', () => {
     for (const e of TRACK_REGISTRY) {
       const v = trackVariants(e.meta);
@@ -53,7 +56,7 @@ describe('registre : variantes et identifiants', () => {
   });
 });
 
-describe('Miroir — générique (tous les circuits du registre)', () => {
+describe('Miroir — générique (tous les circuits du registre)', { timeout: SLOW }, () => {
   for (const e of TRACK_REGISTRY.filter((x) => x.create)) {
     it(`${e.meta.id} : longueur identique, checkpoints valides, géométrie symétrique`, () => {
       const base = e.create!();
@@ -141,7 +144,7 @@ describe('Miroir — générique (tous les circuits du registre)', () => {
   }
 });
 
-describe('Paris un jour de grève', () => {
+describe('Paris un jour de grève', { timeout: SLOW }, () => {
   const normal = createParisTrack();
   const track = createParisTrack({ variant: 'strike' });
   const lay = buildParisLayout(true);
@@ -192,7 +195,7 @@ describe('Paris un jour de grève', () => {
   });
 });
 
-describe('Hambourg sous la pluie', () => {
+describe('Hambourg sous la pluie', { timeout: SLOW }, () => {
   const dry = createHambourg();
   const wet = createHambourg({ variant: 'rain' }) as HambourgTrack;
 
@@ -236,7 +239,7 @@ describe('Hambourg sous la pluie', () => {
   });
 });
 
-describe('Lyon de nuit — Fête des Lumières', () => {
+describe('Lyon de nuit — Fête des Lumières', { timeout: SLOW }, () => {
   const t = createLyon({ variant: 'night' });
   it('ciel nuit, lumière faible bleutée, phares, lumignons, projections', () => {
     expect(t.variant).toBe('night');
@@ -269,7 +272,7 @@ function meshCount(tr: TrackData): number {
   return n;
 }
 
-describe('budget de draw calls des variantes', () => {
+describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
   it('chaque variante ajoute ≤ 3 maillages au circuit normal', () => {
     const pairs: Array<[string, TrackData, TrackData]> = [
       ['lyon:night', createLyon(), createLyon({ variant: 'night' })],

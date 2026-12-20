@@ -183,15 +183,15 @@ export interface AiLevel {
 
 export const AI_LEVELS: Readonly<Record<Difficulty, AiLevel>> = {
   '50cc': {
-    skill: null, pace: 0.97, lineFollow: 0.5, lineError: 1.2, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
+    skill: null, pace: 0.965, lineFollow: 0.5, lineError: 1.2, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
     turnSafety: 0.85, seekPads: false, shortcutChance: 0, tactical: false, startTurboBase: 0.15, startTurboSkill: 0.4,
   },
   '100cc': {
-    skill: null, pace: 0.985, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
+    skill: null, pace: 0.98, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
     turnSafety: 0.9, seekPads: false, shortcutChance: 0.1, tactical: false, startTurboBase: 0.25, startTurboSkill: 0.6,
   },
   '150cc': {
-    skill: null, pace: 0.975, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
+    skill: null, pace: 0.96, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
     turnSafety: 0.94, seekPads: true, shortcutChance: 0.35, tactical: true, startTurboBase: 0.5, startTurboSkill: 0.5,
   },
   elysee: {
@@ -214,8 +214,10 @@ export const AI_DRIFT_ENTRY_MARGIN = 0.15;
 /** Drift : horizon (s × v) de mesure du virage, et seuil de fin (fraction du lacet de drift minimal). */
 export const AI_DRIFT_SCAN_TIME = 3;
 export const AI_DRIFT_SCAN_END = 0.8;
-/** Drift refusé si le virage exige plus que cette fraction du lacet de drift maximal (on le prend en grip). */
+/** Drift refusé si le virage exige plus que cette fraction du lacet de drift maximal (on le prend en grip)… */
 export const AI_DRIFT_MAX_RATE_USE = 0.95;
+/** …sur plus de cette fraction du virage. */
+export const AI_DRIFT_TIGHT_FRACTION = 0.4;
 /** Drift : sortie quand le lacet requis passe sous (min − marge) pendant ce délai (s) ; abandon sans charge. */
 export const AI_DRIFT_OVER_MARGIN = 0.1;
 export const AI_DRIFT_OVER_TIME = 0.15;

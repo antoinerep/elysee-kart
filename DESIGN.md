@@ -408,10 +408,10 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
 
 | Niveau | Cible | Avant (v0.2) | Après (v0.3) | Profil (`AI_LEVELS`, `src/ai/aiTuning.ts`) |
 |---|---|---|---|---|
-| 50cc | +12 % ±2 | +17,0 % | voir bench | skill 0,35±0,1 · rythme 0,97 × vmax · ligne optimale à 50 % · mini-turbo bleu (orange si skill ≥ 0,5) · pas de pads ni raccourcis · objets à délai aléatoire |
-| 100cc | +6 % ±2 | +14,7 % | voir bench | skill 0,6±0,1 · rythme 0,985 · ligne à 60 % · bleu/orange · raccourci rentable 10 % du temps |
-| 150cc | +2 % ±2 | +16,1 % | voir bench | skill 0,85±0,1 · rythme 0,975 · ligne à 90 % · orange/violet · pads et tremplins · raccourci rentable ~35 % · objets et signatures tactiques — doit battre un joueur moyen |
-| Élysée (200cc) | ≈ 0 % ±2 | +18,8 % (logique v0.2) | voir bench | skill 1,0 sans erreur de trajectoire · plein rythme · violet systématique · départ turbo à chaque fois · pads, tremplins, **raccourcis rentables** · objets tactiques |
+| 50cc | +12 % ±2 | +17,0 % | **+11,5 %** | skill 0,35±0,1 · rythme 0,965 × vmax · ligne optimale à 50 % · mini-turbo bleu (orange si skill ≥ 0,5) · pas de pads ni raccourcis · objets à délai aléatoire |
+| 100cc | +6 % ±2 | +14,7 % | **+6,1 %** | skill 0,6±0,1 · rythme 0,98 · ligne à 60 % · bleu/orange · raccourci rentable 10 % du temps |
+| 150cc | +2 % ±2 | +16,1 % | **+1,8 %** | skill 0,85±0,1 · rythme 0,96 · ligne à 90 % · orange/violet · pads et tremplins · raccourci rentable ~35 % · objets et signatures tactiques — doit battre un joueur moyen |
+| Élysée (200cc) | ≈ 0 % ±2 | +18,8 % (logique v0.2) | **−0,5 %** | skill 1,0 sans erreur de trajectoire · plein rythme · violet systématique · départ turbo à chaque fois · pads, tremplins, **raccourcis rentables** · objets tactiques |
 
 **Pilotage (tous niveaux, modulé par le skill).**
 - Ligne de course précalculée par circuit (`src/ai/racingLine.ts`) : minimisation de la courbure, bornée à la chaussée la plus rapide (évite gués et terre si possible) → extérieur-corde-extérieur. Mélange avec la ligne perso du bot selon le niveau.
