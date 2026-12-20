@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 
 interface NewsDebug {
   history: readonly string[];
+  wire: readonly string[];
   visible: boolean;
   userEnabled: boolean;
   setEnabled(v: boolean): void;
@@ -38,7 +39,7 @@ test('un dépassement en tête produit une dépêche dans le bandeau', async ({ 
   await page.waitForFunction(
     ({ a, b }) => {
       const news = (window.__game!.game.hud as unknown as { news: NewsDebug }).news;
-      return news.history.some((t) => t.includes(a) && t.includes(b));
+      return news.wire.some((t) => t.includes(a) && t.includes(b));
     },
     { a: last(names.a), b: last(names.b) },
     { timeout: 5_000 },

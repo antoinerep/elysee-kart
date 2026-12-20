@@ -293,7 +293,7 @@ class BotDriver implements BotBrain {
         v > P.MAX_SPEED * A.AI_DRIFT_MIN_SPEED_FRAC * this.speedScale(kart)
       ) {
         const dir = this.planDrift(rl, s, v, driftMin, persona);
-        if (dir !== 0 && lat * dir < rhw - A.AI_DRIFT_MAX_INSIDE && lat * dir > -(rhw - 2 * A.AI_DRIFT_EDGE_MARGIN)) {
+        if (dir !== 0 && lat * dir < rhw - 1 && lat * dir > -(rhw - 2 * A.AI_DRIFT_EDGE_MARGIN)) {
           this.driftOn = true;
           this.driftStarted = false;
           this.driftDir = dir;
@@ -327,7 +327,7 @@ class BotDriver implements BotBrain {
         const reachedTarget = this.estCharge >= DRIFT_LEVELS[this.targetLevel] + 0.02;
         const curveOver = (this.overTime > A.AI_DRIFT_OVER_TIME && lvl >= 1) || this.overTime > A.AI_DRIFT_ABORT_TIME;
         const outwardEdge = lat * this.driftDir < -(rhw - A.AI_DRIFT_EDGE_MARGIN);
-        const insideEdge = lat * this.driftDir > rhw - 0.2;
+        const insideEdge = lat * this.driftDir > rhw + 0.1;
         if (reachedTarget || curveOver || outwardEdge || insideEdge || this.driftTimer > A.AI_DRIFT_MAX_TIME) this.endDrift();
       }
     }

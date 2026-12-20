@@ -327,8 +327,8 @@ export const RESULTS_ESTIMATE_MIN_SPEED = 12;
 export const GP_POINTS: readonly number[] = [15, 12, 10, 8, 6, 4, 2, 1];
 /** Tours par course de Grand Prix (fixe). */
 export const GP_LAPS = 3;
-/** Titre « Élu au premier tour » : 1er avec au moins cet écart de points sur le 2e. */
-export const GP_LANDSLIDE_GAP = 10;
+/** Titre « Élu au premier tour » : 1er avec au moins cet écart de points sur le 2e (9 = 3 victoires face à un 2e régulier). */
+export const GP_LANDSLIDE_GAP = 9;
 
 // ───────────────────────────── Signature (A4) ─────────────────────────────
 /** Bonus de jauge : mini-turbo violet. */

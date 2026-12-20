@@ -19,7 +19,11 @@ test.describe('Écran partagé 2 joueurs', () => {
   test('menu : 2 joueurs → J1 puis J2 (pilotes différents) → course à 2 viewports', async ({ page }) => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title .menu-btn', { hasText: '2 joueurs' })).toHaveCount(1);
-    await page.keyboard.press('ArrowRight'); // 1 joueur → 2 joueurs
+    // Flèches jusqu'au bouton « 2 joueurs » (la rangée du titre s'enrichit au fil des versions)
+    for (let i = 0; i < 8; i++) {
+      if (((await page.locator('.overlay.title .menu-btn.selected').textContent()) ?? '').includes('2 joueurs')) break;
+      await page.keyboard.press('ArrowRight');
+    }
     await expect(page.locator('.overlay.title .menu-btn.selected')).toContainText('2 joueurs');
     await page.keyboard.press('Enter');
     await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 1');

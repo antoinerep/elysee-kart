@@ -221,7 +221,7 @@ export const AI_DRIFT_OVER_MARGIN = 0.1;
 export const AI_DRIFT_OVER_TIME = 0.15;
 export const AI_DRIFT_ABORT_TIME = 0.5;
 /** Drift relâché quand on arrive à cette distance (m) du bord extérieur de la route (inertie comprise). */
-export const AI_DRIFT_EDGE_MARGIN = 1.2;
+export const AI_DRIFT_EDGE_MARGIN = 0.6;
 /** Drift : à moins de cette distance (m) du bord intérieur, braquage extérieur maximal. */
 export const AI_DRIFT_INSIDE_OPEN = 0.8;
 /** Pads / tremplins : horizon (m + s × v) ; écart latéral atteignable = base + pente × distance. */

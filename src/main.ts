@@ -13,6 +13,7 @@ import { TRACK_REGISTRY } from './track/registry';
 import type { HazardLookup } from './ui/Minimap';
 import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
 import { LobbyUI } from './net/LobbyUI';
+import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost/share';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -87,6 +88,32 @@ export interface GameDebugApi {
   /** Perf — qualité graphique : préréglage, pixelRatio courant, palier de résolution dynamique, piloté ou non. */
   readonly graphics: { preset: string; pixelRatio: number; dynLevel: number; dynChanges: number; managed: boolean; programs: number };
   setGraphicsPreset(p: 'auto' | 'high' | 'medium' | 'low'): void;
+  /** Contre-la-montre & fantômes (src/ghost). */
+  readonly ghost: GhostDebug;
+}
+
+export interface GhostDebug {
+  /** Contre-la-montre en cours. */
+  timeTrial: boolean;
+  /** Contrôleur actif : 'timeTrial' | 'replay' | '' (aucun). */
+  mode: string;
+  /** Étiquette du fantôme affronté ('' = aucun). */
+  label: string;
+  visible: boolean;
+  position: [number, number, number] | null;
+  ghostTime: number;
+  /** Échantillons enregistrés (joueur). */
+  recorded: number;
+  splitCount: number;
+  lastSplit: number | null;
+  lastSplitText: string;
+  boostsLeft: number;
+  storedKeys: string[];
+  lastFinish: unknown;
+  recordGhostInRace: boolean;
+  /** Lien de partage du meilleur tour (sans copier dans le presse-papiers). */
+  shareLink(): Promise<GhostLinkResult | null>;
+  setRecordGhostInRace(v: boolean): void;
 }
 
 declare global {
@@ -116,6 +143,23 @@ registerServiceWorker();
 const lobby = new LobbyUI(hudRoot, game, tracks);
 game.menus.onOnline = () => lobby.show();
 void lobby.joinFromUrl();
+
+/** Lien `?ghost=<…>` : contre-la-montre immédiat sur le circuit du fantôme, contre « le fantôme d'un ami ». */
+async function ghostFromUrl(): Promise<void> {
+  const url = new URL(window.location.href);
+  const param = url.searchParams.get(GHOST_URL_PARAM);
+  if (!param) return;
+  url.searchParams.delete(GHOST_URL_PARAM);
+  window.history.replaceState(null, '', url.toString());
+  const g = await decodeGhostParam(param);
+  if (!g || !tracks.some((t) => t.id === g.trackId && t.available)) {
+    game.notify('Lien de fantôme invalide');
+    return;
+  }
+  game.startRace({ characterId: game.menus.selection.characterId, timeTrial: { friendGhost: g } });
+  game.notify("Contre-la-montre contre le fantôme d'un ami !");
+}
+void ghostFromUrl();
 
 window.__game = {
   get net() {
@@ -205,6 +249,30 @@ window.__game = {
   setSignatureCharge: (id, v) => {
     const r = game.race.racers[id];
     if (r) r.signatureCharge = Math.max(0, Math.min(1, v));
+  },
+  get ghost(): GhostDebug {
+    const d = game.ghosts;
+    const tt = d.current;
+    return {
+      timeTrial: d.timeTrial,
+      mode: tt?.opts.mode ?? '',
+      label: tt?.label ?? '',
+      visible: tt?.model?.visible ?? false,
+      position: tt?.ghostPosition() ?? null,
+      ghostTime: tt?.ghostTime ?? 0,
+      recorded: tt?.recorder?.count ?? 0,
+      splitCount: tt?.splitCount ?? 0,
+      lastSplit: tt?.lastSplit ?? null,
+      lastSplitText: game.hud.lastSplitText,
+      boostsLeft: d.items?.boostsLeft(0) ?? 0,
+      storedKeys: d.store.keys(),
+      lastFinish: d.lastFinish,
+      recordGhostInRace: d.recordGhostInRace,
+      shareLink: () => d.shareLink(game.trackId, window.location.href),
+      setRecordGhostInRace: (v: boolean) => {
+        d.recordGhostInRace = v;
+      },
+    };
   },
 };
 

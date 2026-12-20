@@ -11,6 +11,8 @@ export class GraphicsSettings {
   private readonly rows: HTMLElement[] = [];
   private readonly info: HTMLElement;
   private sel = 0;
+  /** Options à bascule ajoutées sous les préréglages (ex. « Fantôme du record », src/ghost). */
+  private readonly toggles: { row: HTMLElement; get: () => boolean; set: (v: boolean) => void }[] = [];
   /** Appelé à l'ouverture / fermeture (le Game met la course en pause). */
   onToggle: ((open: boolean) => void) | null = null;
   onUiSound: ((kind: 'menuMove' | 'menuSelect') => void) | null = null;
@@ -59,18 +61,44 @@ export class GraphicsSettings {
 
   private choose(i: number): void {
     this.sel = i;
-    this.quality.setPreset(GRAPHICS_PRESETS_ORDER[i]);
+    const n = GRAPHICS_PRESETS_ORDER.length;
+    if (i < n) this.quality.setPreset(GRAPHICS_PRESETS_ORDER[i]);
+    this.refresh();
+  }
+
+  /** Ajoute une option Oui/Non (Entrée ou clic : bascule). */
+  addToggle(label: string, get: () => boolean, set: (v: boolean) => void, cls = ''): void {
+    const row = document.createElement('div');
+    row.className = `as-row gs-row gs-toggle ${cls}`.trim();
+    row.innerHTML = `<span>${label}</span><b class="gs-check"></b>`;
+    this.info.before(row);
+    const idx = GRAPHICS_PRESETS_ORDER.length + this.toggles.length;
+    this.toggles.push({ row, get, set });
+    row.addEventListener('click', () => {
+      this.sel = idx;
+      set(!get());
+      this.refresh();
+      this.onUiSound?.('menuSelect');
+    });
     this.refresh();
   }
 
   /** Navigation clavier / manette quand le panneau est ouvert. */
   nav(a: MenuAction): void {
+    const np = GRAPHICS_PRESETS_ORDER.length;
+    if (a === 'confirm' && this.sel >= np) {
+      const t = this.toggles[this.sel - np];
+      if (t) t.set(!t.get());
+      this.onUiSound?.('menuSelect');
+      this.refresh();
+      return;
+    }
     if (a === 'back' || a === 'confirm') {
       this.onUiSound?.('menuSelect');
       this.toggle(false);
       return;
     }
-    const n = GRAPHICS_PRESETS_ORDER.length;
+    const n = np + this.toggles.length;
     const d = a === 'up' || a === 'left' ? n - 1 : 1;
     this.choose((this.sel + d) % n);
     this.onUiSound?.('menuMove');
@@ -82,6 +110,10 @@ export class GraphicsSettings {
       const on = GRAPHICS_PRESETS_ORDER[i] === cur;
       r.classList.toggle('selected', i === this.sel);
       (r.lastElementChild as HTMLElement).textContent = on ? '●' : '';
+    });
+    this.toggles.forEach((t, k) => {
+      t.row.classList.toggle('selected', this.sel === GRAPHICS_PRESETS_ORDER.length + k);
+      (t.row.lastElementChild as HTMLElement).textContent = t.get() ? 'Oui' : 'Non';
     });
     const s = this.quality.settings;
     const pr = this.quality.targetPixelRatio();

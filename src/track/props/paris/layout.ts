@@ -41,10 +41,41 @@ export const PARIS_BASE_Y = 3;
 export const PARIS_QUAIS_LEN = 120;
 
 /**
+ * Variante « Paris un jour de grève » : la descente de la Butte (cap est) est barrée sur sa partie centrale ;
+ * détour par la rue parallèle au nord (chicane gauche-droite, rue parallèle, droite-gauche, retour sur l'axe
+ * avant le faubourg). `d1` laisse atterrir le grand tremplin avant le premier virage. La longueur de la rue
+ * parallèle (`greve`) est la longueur libre résolue pour fermer la boucle.
+ */
+export const PARIS_STRIKE = {
+  /** Ligne droite après la crête avant le détour (m). */
+  d1: 55,
+  /** Rayon des 4 virages du détour (m). */
+  r: 18,
+  /** Tronçon droit des branches nord-sud (m) ; décalage de la rue parallèle = 2r + jog. */
+  jog: 14,
+  /** Ligne droite entre la sortie du détour et le faubourg (m). */
+  d3: 15,
+} as const;
+
+/**
  * Séquence du tracé. `free` : index des deux segments droits dont la longueur est résolue.
  * Les commentaires reprennent la numérotation de DESIGN.md §7.6.
  */
-function sequence(freeA: number, freeB: number, quais = PARIS_QUAIS_LEN): LayoutSeg[] {
+function sequence(freeA: number, freeB: number, quais = PARIS_QUAIS_LEN, strike = false): LayoutSeg[] {
+  const K = PARIS_STRIKE;
+  const descent: LayoutSeg[] = strike
+    ? [
+        { kind: 'S', len: K.d1, mark: 'descent' },
+        { kind: 'A', deg: -90, r: K.r, mark: 'greveIn' },
+        { kind: 'S', len: K.jog, mark: 'greveJogA' },
+        { kind: 'A', deg: 90, r: K.r, mark: 'greveTurnA' },
+        { kind: 'S', len: freeA, mark: 'greve' },
+        { kind: 'A', deg: 90, r: K.r, mark: 'greveTurnB' },
+        { kind: 'S', len: K.jog, mark: 'greveJogB' },
+        { kind: 'A', deg: -90, r: K.r, mark: 'greveOut' },
+        { kind: 'S', len: K.d3, y: 4, mark: 'greveEnd' },
+      ]
+    : [{ kind: 'S', len: freeA, y: 4, mark: 'descent' }];
   return [
     // 1. Concorde (départ, cap ouest) puis 2. Champs-Élysées (montée +5 m)
     { kind: 'S', len: 60, y: 3, mark: 'concorde' },
@@ -86,7 +117,7 @@ function sequence(freeA: number, freeB: number, quais = PARIS_QUAIS_LEN): Layout
     { kind: 'A', deg: 180, r: 13, y: 17, mark: 'butte' },
     { kind: 'S', len: 14, y: 17, mark: 'butteLegB' },
     { kind: 'S', len: 12, y: 17, mark: 'crest' },
-    { kind: 'S', len: freeA, y: 4, mark: 'descent' },
+    ...descent,
     { kind: 'A', deg: -90, r: 30, mark: 'faubourg' },
     // 11. Palais de l'Élysée (ligne droite, cap nord)
     { kind: 'S', len: freeB, y: 3, mark: 'elysee' },
@@ -169,11 +200,12 @@ function run(segs: LayoutSeg[]): LayoutResult {
 }
 
 /** Construit le tracé fermé de Paris (dernier point = point de départ (0, 3, 0), retiré pour la spline fermée). */
-export function buildParisLayout(): LayoutResult {
+export function buildParisLayout(strike = false): LayoutResult {
   // Résolution linéaire des deux longueurs libres : fin(a, b) = fin(0, 0) + a·dA + b·dB.
-  const base = run(sequence(0, 0)).markers.end;
-  const hA = run(sequence(0, 0)).markers.descent.heading;
-  const hB = run(sequence(0, 0)).markers.elysee.heading;
+  const zero = run(sequence(0, 0, PARIS_QUAIS_LEN, strike));
+  const base = zero.markers.end;
+  const hA = (strike ? zero.markers.greve : zero.markers.descent).heading;
+  const hB = zero.markers.elysee.heading;
   const rad = Math.PI / 180;
   const ax = Math.cos(hA * rad);
   const az = Math.sin(hA * rad);
@@ -184,7 +216,7 @@ export function buildParisLayout(): LayoutResult {
   const a = (-base.x * bz + base.z * bx) / det;
   const b = (ax * -base.z - az * -base.x) / det;
   if (!(a > 10 && b > 10)) throw new Error(`Paris layout : longueurs libres invalides (${a.toFixed(1)}, ${b.toFixed(1)})`);
-  const res = run(sequence(a, b));
+  const res = run(sequence(a, b, PARIS_QUAIS_LEN, strike));
   // Le dernier point coïncide avec le départ : on le retire (spline fermée), et on met le départ en tête.
   res.points.pop();
   res.points.unshift([0, PARIS_BASE_Y, 0]);

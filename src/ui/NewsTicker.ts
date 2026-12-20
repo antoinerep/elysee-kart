@@ -8,7 +8,7 @@
  *   Animations API (transform seul → compositeur, pas de reflow). Une écriture DOM (`textContent`) par
  *   dépêche, l'horloge au plus une fois par seconde, rien par frame sinon.
  * - Masquable (touche B, réglage persisté en localStorage), masqué en écran partagé et sur écran étroit (CSS).
- * - Debug : `__game.game.hud.news` (`history`, `current`, `visible`).
+ * - Debug : `__game.game.hud.news` (`wire` rédigées, `history` affichées, `current`, `visible`).
  */
 import type { GameEvent } from '../core/types';
 import { COIN_MAX } from '../physics/tuning';
@@ -112,6 +112,8 @@ export class NewsDesk {
   time = 0;
   /** Dernières dépêches publiées (debug / tests), la plus récente en dernier. */
   readonly history: string[] = [];
+  /** Dernières dépêches rédigées (mises en file, affichées ou non), la plus récente en dernier. */
+  readonly wire: string[] = [];
   private race: NewsRaceView | null = null;
   private trackKey = 'test';
   private readonly queue: Slot[] = [];
@@ -164,6 +166,7 @@ export class NewsDesk {
     this.lastAt.clear();
     for (const s of this.queue) s.used = false;
     this.history.length = 0;
+    this.wire.length = 0;
   }
 
   get bound(): NewsRaceView | null {
@@ -241,6 +244,8 @@ export class NewsDesk {
     slot.priority = priority;
     slot.at = this.time;
     this.lastAt.set(kind, this.time);
+    this.wire.push(text);
+    if (this.wire.length > HISTORY_SIZE) this.wire.shift();
     return true;
   }
 
@@ -557,6 +562,11 @@ export class NewsTicker {
 
   get history(): readonly string[] {
     return this.desk.history;
+  }
+
+  /** Dépêches rédigées (y compris en attente d'affichage). */
+  get wire(): readonly string[] {
+    return this.desk.wire;
   }
 
   bind(race: NewsRaceView): void {

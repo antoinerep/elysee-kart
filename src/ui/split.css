@@ -1,7 +1,7 @@
 /* ═════════════ Écran partagé 2 joueurs (HUD par moitié) ═════════════ */
 .hud-race.split { overflow: hidden; }
-.hud-race.split-h[data-player='1'] { border-bottom: 3px solid #10132a; }
-.hud-race.split-v[data-player='1'] { border-right: 3px solid #10132a; }
+.hud-race.split-h[data-player='1'] { border-bottom: 4px solid #10132a; }
+.hud-race.split-v[data-player='1'] { border-right: 4px solid #10132a; }
 .hud-race.split::after {
   content: 'J' attr(data-player);
   position: absolute;

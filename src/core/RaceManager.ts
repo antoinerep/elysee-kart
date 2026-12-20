@@ -48,6 +48,24 @@ export interface RaceOptions {
    */
   opponentIds?: string[];
   seed?: number;
+  /**
+   * Mode Bataille (src/battle) — règles remplaçant tours / checkpoints / classement / arrivée et le rubber-banding.
+   * Absent = course normale.
+   */
+  rules?: RaceRules;
+}
+
+/**
+ * Règles alternatives d'une manche (mode Bataille). Appelées par le RaceManager :
+ * `attach` en fin de constructeur, `onEvent` pour chaque GameEvent émis, `beforePhysics` après les cerveaux
+ * (peut neutraliser des inputs), `step` à la place de checkpoints → progression → classement → arrivée.
+ */
+export interface RaceRules {
+  readonly id: string;
+  attach(race: RaceManager): void;
+  onEvent(e: GameEvent): void;
+  beforePhysics(dt: number): void;
+  step(dt: number): void;
 }
 
 export interface RaceDeps {
@@ -150,12 +168,15 @@ export class RaceManager {
   /** v0.2.3 (tests) — pas restants pendant lesquels l'usage d'objet / de signature d'un racer est forcé. */
   private readonly forcedItem: number[] = [];
   private readonly forcedSig: number[] = [];
+  /** Mode Bataille : règles de manche (null = course). */
+  readonly rules: RaceRules | null;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
     this.track = track;
     this.difficulty = opts.difficulty;
     this.laps = opts.laps ?? T.RACE_LAPS;
     this.demo = opts.demo ?? false;
+    this.rules = opts.rules ?? null;
     const seed = opts.seed ?? 1234;
     this.rng = mulberry32(seed);
     const makeBrain = deps.createBotBrain ?? createStubBotBrain;
@@ -281,6 +302,7 @@ export class RaceManager {
     this.updateRanks();
     this.items = makeItems(this.ctx);
     this.coins = new CoinSystem(track, this.karts);
+    this.rules?.attach(this);
   }
 
   get player(): RacerState {
@@ -358,6 +380,7 @@ export class RaceManager {
       if (r) r.signatureCharge = Math.min(1, r.signatureCharge + T.SIGNATURE_BONUS_HIT);
     }
     if (this.pendingEvents.length < 64) this.pendingEvents.push(e);
+    this.rules?.onEvent(e);
   }
 
   private firstGateAfter(t: number): number {
@@ -392,7 +415,7 @@ export class RaceManager {
     }
 
     // Rubber-banding & signature
-    if (racing) this.updateRubberBand();
+    if (racing && !this.rules) this.updateRubberBand();
     if (ctx.phase === 'racing') this.chargeSignatures(dt);
 
     // Bots (et autopilote du joueur)
@@ -404,6 +427,7 @@ export class RaceManager {
       if (this.forcedItem[i] > 0) r.input.useItem = this.forcedItem[i]-- < FORCE_USE_STEPS;
       if (this.forcedSig[i] > 0) r.input.useSignature = this.forcedSig[i]-- < FORCE_USE_STEPS;
     }
+    this.rules?.beforePhysics(dt);
 
     // Départ turbo (A1) : instant du dernier appui sur l'accélérateur pendant le compte à rebours (joueur ET bots).
     if (ctx.phase === 'countdown') {
@@ -425,7 +449,8 @@ export class RaceManager {
     this.items.update(dt, ctx);
     if (racing) this.coins.update(dt, this.karts, ctx);
 
-    if (racing) {
+    if (this.rules) this.rules.step(dt);
+    else if (racing) {
       this.updateCheckpoints();
       this.updateProgress();
       this.updateRanks();

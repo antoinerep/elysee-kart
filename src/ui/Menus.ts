@@ -11,6 +11,7 @@ import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers
 import { splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
 import type { RecordBook, RecordEntry } from '../records/Records';
+import { TT_LAPS } from '../physics/tuning';
 
 /** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
 function luma(c: number): number {
@@ -42,7 +43,20 @@ export interface MenuSelection {
   players: number;
   /** Écran partagé : pilote du joueur 2 (différent de `characterId`). */
   characterId2?: string;
+  /** Contre-la-montre (src/ghost) : solo, sans bots ni objets ; `ghost` = fantôme affronté. */
+  timeTrial?: boolean;
+  ghost?: TimeTrialGhostChoice;
 }
+
+/** Contre-la-montre — fantôme affronté. */
+export type TimeTrialGhostChoice = 'lap' | 'race' | 'none';
+const GHOST_CHOICES: readonly { id: TimeTrialGhostChoice; label: string }[] = [
+  { id: 'lap', label: 'Fantôme du meilleur tour' },
+  { id: 'race', label: 'Fantôme de la meilleure course' },
+  { id: 'none', label: 'Aucun fantôme' },
+];
+/** Catégorie des records du contre-la-montre (cf. src/ghost/GhostDirector). */
+const TT_CATEGORY = 'tt';
 
 /** Boutons du titre (index de navigation) : 1 joueur, Pouvoirs, 2 joueurs (affichés 1 joueur · 2 joueurs / Pouvoirs). */
 const TITLE_SOLO = 0;
@@ -55,7 +69,9 @@ const TITLE_RECORDS = 4;
 /** Grand Prix (src/grandprix) — bouton « Grand Prix » entre « 1 joueur » et « 2 joueurs ». */
 const TITLE_GP = 5;
 /** 1re rangée du titre, de gauche à droite. */
-const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_DUO];
+/** Contre-la-montre (src/ghost) — bouton « Contre-la-montre » entre « Grand Prix » et « 2 joueurs ». */
+const TITLE_TT = 6;
+const TITLE_ROW1 = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO];
 /** 2e rangée du titre, de gauche à droite. */
 const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
 
@@ -162,6 +178,11 @@ export class Menus {
   private diffSel = loadDifficulty();
   /** Ligne active de l'écran circuit : 0 = circuits, 1 = difficulté, 2 = tours, 3 = bouton Lancer. */
   private trackRow = 0;
+  /** Contre-la-montre choisi au titre (écran circuit : ligne 1 = choix du fantôme, pas de difficulté ni de tours). */
+  private ttMode = false;
+  private ghostSel = 0;
+  private ghostRow: HTMLElement | null = null;
+  private readonly ghostButtons: HTMLElement[] = [];
 
   onStart: ((sel: MenuSelection) => void) | null = null;
   /** En ligne (src/net) — bouton « En ligne » du titre. */
@@ -210,12 +231,12 @@ export class Menus {
       this.nav('confirm');
     });
     const tb = this.title.querySelector('.title-buttons') as HTMLElement;
-    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix'];
-    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_DUO, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
+    const labels = ['1 joueur', 'Pouvoirs', '2 joueurs (écran partagé)', 'En ligne', 'Records', 'Grand Prix', 'Contre-la-montre'];
+    const domOrder = [TITLE_SOLO, TITLE_GP, TITLE_TT, TITLE_DUO, TITLE_POWERS, TITLE_RECORDS, TITLE_ONLINE];
     const made: HTMLButtonElement[] = [];
     domOrder.forEach((i) => {
       if (i === TITLE_POWERS) el('div', 'title-break', tb);
-      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}`, tb, labels[i]);
+      const b = el('button', `menu-btn${i === TITLE_DUO ? ' duo-btn' : ''}${i === TITLE_ONLINE ? ' online-btn' : ''}${i === TITLE_RECORDS ? ' records-btn' : ''}${i === TITLE_GP ? ' gp-btn' : ''}${i === TITLE_TT ? ' tt-btn' : ''}`, tb, labels[i]);
       made[i] = b;
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -268,6 +289,12 @@ export class Menus {
         this.recDiff = i;
         this.renderRecords();
       });
+    });
+    const ttTab = el('div', 'diff-btn rec-diff-btn rec-tt-btn', this.recDiffRow, 'Contre-la-montre <small>150cc</small>');
+    ttTab.addEventListener('click', () => {
+      this.recRow = 1;
+      this.recDiff = DIFFICULTIES.length;
+      this.renderRecords();
     });
     this.recBody = el('div', 'records-body', rbox);
     Object.assign(this.recBody.style, {
@@ -375,6 +402,19 @@ export class Menus {
       onPress(b, pick);
       this.lapButtons.push(b);
     });
+    this.ghostRow = el('div', 'diff-row ghost-row hidden', tbox, '<span>Fantôme</span>');
+    GHOST_CHOICES.forEach((g, i) => {
+      const b = el('div', 'diff-btn ghost-btn', this.ghostRow as HTMLElement, g.label);
+      const pick = (): void => {
+        this.trackRow = 1;
+        this.selectGhost(i);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+      this.ghostButtons.push(b);
+    });
+    this.selectGhost(0);
     this.goButton = el('button', 'menu-btn go-btn', tbox, 'Lancer la course');
     this.goButton.addEventListener('click', () => this.launch());
     this.goButton.addEventListener('mouseenter', () => {
@@ -397,6 +437,7 @@ export class Menus {
       difficulty: DIFFICULTIES[this.diffSel],
       laps: LAP_CHOICES[this.lapSel] ?? 3,
       players: this.players,
+      ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
       characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[this.charSel].id : undefined,
       ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
@@ -442,6 +483,7 @@ export class Menus {
     this.recordsScreen.classList.toggle('hidden', s !== 'records');
     if (s === 'title') this.selectTitle(0);
     if (s === 'track') {
+      this.applyTimeTrialLayout();
       this.trackRow = 0;
       this.refreshTrackRows();
       this.refreshTrackRecords();
@@ -477,8 +519,15 @@ export class Menus {
           else if (this.titleSel === TITLE_ONLINE) {
             if (this.onOnline) this.onOnline();
           } else if (this.titleSel === TITLE_GP) {
+            this.ttMode = false;
             if (this.onGrandPrix) this.onGrandPrix();
+          } else if (this.titleSel === TITLE_TT) {
+            this.gpPick = null;
+            this.ttMode = true;
+            this.setPlayers(1);
+            this.show('character');
           } else {
+            this.ttMode = false;
             this.gpPick = null;
             this.setPlayers(this.titleSel === TITLE_DUO ? 2 : 1);
             this.show('character');
@@ -536,6 +585,9 @@ export class Menus {
           this.show('character');
           this.refreshCharStep();
         }
+        else if (this.ttMode && (a === 'up' || a === 'down')) this.trackRow = a === 'up' ? (this.trackRow === 3 ? 1 : 0) : this.trackRow === 0 ? 1 : 3;
+        else if (this.ttMode && this.trackRow === 1 && (a === 'left' || a === 'right'))
+          this.selectGhost((this.ghostSel + (a === 'left' ? GHOST_CHOICES.length - 1 : 1)) % GHOST_CHOICES.length);
         else if (a === 'up') this.trackRow = Math.max(0, this.trackRow - 1);
         else if (a === 'down') this.trackRow = Math.min(3, this.trackRow + 1);
         else if (a === 'left' || a === 'right') {
@@ -626,8 +678,8 @@ export class Menus {
   refreshTrackRecords(): void {
     const book = this.records;
     if (!book || !this.trackCards) return;
-    const diff = DIFFICULTIES[this.diffSel];
-    const laps = LAP_CHOICES[this.lapSel] ?? 3;
+    const diff: string = this.ttMode ? TT_CATEGORY : DIFFICULTIES[this.diffSel];
+    const laps = this.ttMode ? TT_LAPS : (LAP_CHOICES[this.lapSel] ?? 3);
     this.tracks.forEach((t, i) => {
       const box = this.trackCards[i]?.querySelector('.track-rec');
       if (!box) return;
@@ -658,7 +710,7 @@ export class Menus {
   /** Écran Records : onglets circuit / difficulté, top 5 du tour et des temps totaux (1 / 3 / 5 tours). */
   private renderRecords(): void {
     const trackId = this.recTrackIds[this.recTrack] ?? '';
-    const diff = DIFFICULTIES[this.recDiff];
+    const diff: string = this.recDiff < DIFFICULTIES.length ? DIFFICULTIES[this.recDiff] : TT_CATEGORY;
     this.recTrackRow.querySelectorAll('.rec-track-btn').forEach((b, j) => b.classList.toggle('selected', j === this.recTrack));
     this.recDiffRow.querySelectorAll('.rec-diff-btn').forEach((b, j) => b.classList.toggle('selected', j === this.recDiff));
     this.recTrackRow.classList.toggle('row-active', this.recRow === 0 && !this.recConfirm);
@@ -710,7 +762,7 @@ export class Menus {
       if (this.recRow === 0) {
         const n = Math.max(1, this.recTrackIds.length);
         this.recTrack = (this.recTrack + d + n) % n;
-      } else if (this.recRow === 1) this.recDiff = Math.max(0, Math.min(DIFFICULTIES.length - 1, this.recDiff + d));
+      } else if (this.recRow === 1) this.recDiff = Math.max(0, Math.min(DIFFICULTIES.length, this.recDiff + d));
       else this.recBtn = 1 - this.recBtn;
     } else if (a === 'confirm') {
       if (this.recRow === 2) {
@@ -727,8 +779,38 @@ export class Menus {
     this.renderRecords();
   }
 
+  /** Contre-la-montre choisi au titre ? */
+  get timeTrialMode(): boolean {
+    return this.ttMode;
+  }
+
+  /** Passe l'écran circuit en mode contre-la-montre (tests, lien de fantôme) ou en course normale. */
+  setTimeTrialMode(v: boolean): void {
+    this.ttMode = v;
+    if (v) this.setPlayers(1);
+    this.applyTimeTrialLayout();
+  }
+
+  private selectGhost(i: number): void {
+    this.ghostSel = i;
+    this.ghostButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
+  }
+
+  /** Écran circuit : rangées difficulté / tours (course) ou fantôme (contre-la-montre). */
+  private applyTimeTrialLayout(): void {
+    const tt = this.ttMode;
+    this.trackScreen.querySelector('.diff-levels')?.classList.toggle('hidden', tt);
+    this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt);
+    this.ghostRow?.classList.toggle('hidden', !tt);
+    const h = this.trackScreen.querySelector('h2');
+    if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : 'Choisis ton circuit';
+    this.goButton.textContent = tt ? 'Lancer le contre-la-montre' : 'Lancer la course';
+    this.refreshTrackRecords();
+  }
+
   private refreshTrackRows(): void {
     this.trackScreen.querySelector('.track-list')?.classList.toggle('row-active', this.trackRow === 0);
+    this.ghostRow?.classList.toggle('row-active', this.ttMode && this.trackRow === 1);
     this.trackScreen.querySelector('.diff-levels')?.classList.toggle('row-active', this.trackRow === 1);
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('row-active', this.trackRow === 2);
     this.goButton.classList.toggle('selected', this.trackRow === 3);

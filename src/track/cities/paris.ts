@@ -14,13 +14,14 @@
  * Géographie compressée et assumée (DESIGN §7). Repère carte : x = est, z = sud.
  */
 import * as THREE from 'three';
-import type { GroundHit, TrackData } from '../../core/types';
+import type { GroundHit, TrackCreateOptions, TrackData } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { buildParisStrike } from '../props/paris/strike';
 
 export const meta: TrackMeta = {
   id: 'paris',
@@ -28,6 +29,7 @@ export const meta: TrackMeta = {
   city: 'Paris',
   country: 'FR',
   milestone: 'M4',
+  variants: ['strike'],
 };
 
 export const PARIS_ROAD_HALF_WIDTH = 9;
@@ -88,13 +90,14 @@ export interface ParisTrack extends BuiltTrack {
 
 const _v = new THREE.Vector3();
 
-export function createTrack(): TrackData {
-  return createParisTrack();
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  return createParisTrack(opts);
 }
 
-/** Variante typée (tests). */
-export function createParisTrack(): ParisTrack {
-  const layout = buildParisLayout();
+/** Variante typée (tests). `variant: 'strike'` → Paris un jour de grève (descente barrée, détour). */
+export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
+  const strike = opts?.variant === 'strike';
+  const layout = buildParisLayout(strike);
   // 1re passe : spline seule (sans décor) pour convertir les repères du tracé en t.
   const probe = buildTrack({
     name: 'probe',
@@ -213,6 +216,11 @@ export function createParisTrack(): ParisTrack {
 
   const out = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
   installStairsShortcut(out, layout);
+  if (strike) {
+    out.variant = 'strike';
+    out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';
+    buildParisStrike(out, buildParisLayout(false), layout);
+  }
   return out;
 }
 

@@ -241,12 +241,12 @@ export class Game {
     this.scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(SOLO_SHADOW_MAP, SOLO_SHADOW_MAP);
     const sc = sun.shadow.camera;
-    sc.left = -38;
-    sc.right = 38;
-    sc.top = 38;
-    sc.bottom = -38;
+    sc.left = -SOLO_SHADOW_HALF;
+    sc.right = SOLO_SHADOW_HALF;
+    sc.top = SOLO_SHADOW_HALF;
+    sc.bottom = -SOLO_SHADOW_HALF;
     sc.near = 1;
     sc.far = 140;
     sun.shadow.bias = -0.0006;
@@ -286,7 +286,7 @@ export class Game {
     this.minimap = new Minimap(hudRoot);
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
-    this.menus.onStart = (sel) => this.startRace({ ...sel, skipCountdown: false });
+    this.menus.onStart = (sel) => this.startRace({ ...sel, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
     this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
     this.menus.onGrandPrix = () => this.gp.openMenu();
     this.menus.setRecords(this.records);
@@ -310,6 +310,12 @@ export class Game {
     this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.stats.fps);
     this.graphicsSettings.onUiSound = (kind) => this.sfx(kind);
     this.graphicsSettings.onToggle = this.audioSettings.onToggle;
+    this.graphicsSettings.addToggle(
+      'Fantôme du record (course solo)',
+      () => this.ghosts.recordGhostInRace,
+      (v) => (this.ghosts.recordGhostInRace = v),
+      'gs-ghost',
+    );
     this.audio.playMusic('menu');
     // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.
     this.unsubscribeSubtitles = this.audio.voice.onSubtitle((name, text, dur) => {
