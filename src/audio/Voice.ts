@@ -623,6 +623,12 @@ export class VoiceEngine {
           if (/bouclier/i.test(label)) this.announce('shieldOn');
           else if (/coalition/i.test(label)) this.announce('coalition');
           else if (/censure/i.test(label)) this.announce('censureLaunched');
+          else if (/langue de bois/i.test(label)) this.announce('langueDeBois');
+          else if (/promesse/i.test(label)) this.announce('promesse');
+          else if (/triple sondage : en orbite/i.test(label)) this.announce('tripleSondage');
+          else if (/référendum/i.test(label)) this.announce('referendum');
+          else if (/grève/i.test(label)) this.announce('greve');
+          else if (/remaniement/i.test(label)) this.announce('remaniement');
         } else if (/censure/i.test(label) && this.rankOf(me) === 1) this.announce('censureIncoming');
         break;
       case 'boost':

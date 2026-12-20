@@ -1,31 +1,56 @@
 /**
- * Tirage pondéré de la roulette (logique pure, testable). DESIGN.md §5.
+ * Tirage pondéré de la roulette (logique pure, testable). DESIGN.md §5.2.
+ * Le tirage dépend du rang ET de l'écart en temps au leader : la ligne de la table « recule » vers la queue
+ * quand on est loin, et au-delà de 6 s les objets de rattrapage sont dopés.
  */
 import type { ItemKind } from '../core/types';
-import { CENSURE_MIN_RACE_TIME, ITEM_ORDER, ITEM_WEIGHTS_BY_RANK, rankBracket } from './itemTuning';
+import {
+  CATCHUP_ITEMS,
+  CENSURE_MIN_RACE_TIME,
+  drawRow,
+  ITEM_GAP_CATCHUP,
+  ITEM_GAP_CATCHUP_MIN_ROW,
+  ITEM_GAP_CATCHUP_MULT,
+  ITEM_ORDER,
+  ITEM_WEIGHTS_BY_RANK,
+} from './itemTuning';
+
+const IS_CATCHUP: readonly boolean[] = ITEM_ORDER.map((k) => CATCHUP_ITEMS.includes(k));
 
 /**
- * Poids effectifs pour un rang donné. La Motion de Censure est retirée avant 30 s de course,
- * quand une censure est déjà en jeu (`censureInPlay`) et, par construction, pour le 1er.
+ * Poids effectifs pour un rang donné (interpolés entre deux lignes de la table selon l'écart au leader).
+ * Retraits : la Motion de Censure avant 30 s ou si une censure est déjà en jeu (`censureInPlay`) ;
+ * tous les objets de rattrapage, le Référendum et la Grève pour le 1er ; le Référendum pour le 2e
+ * (il viserait son propre rang).
  * Écrit dans `out` (longueur ITEM_ORDER.length) et renvoie le total.
  */
-export function itemWeights(rank: number, raceTime: number, censureInPlay: boolean, out: number[]): number {
-  const row = ITEM_WEIGHTS_BY_RANK[rankBracket(rank)];
+export function itemWeights(rank: number, raceTime: number, censureInPlay: boolean, out: number[], gapSeconds = 0, racerCount = 8): number {
+  const row = drawRow(rank, gapSeconds, racerCount);
+  const r0 = Math.floor(row);
+  const r1 = Math.min(7, r0 + 1);
+  const f = row - r0;
+  const a = ITEM_WEIGHTS_BY_RANK[r0];
+  const b = ITEM_WEIGHTS_BY_RANK[r1];
+  const dope = gapSeconds >= ITEM_GAP_CATCHUP && row >= ITEM_GAP_CATCHUP_MIN_ROW ? ITEM_GAP_CATCHUP_MULT : 1;
   let total = 0;
   for (let i = 0; i < ITEM_ORDER.length; i++) {
-    let w = row[i];
-    if (ITEM_ORDER[i] === 'censure' && (raceTime < CENSURE_MIN_RACE_TIME || censureInPlay || rank <= 1)) w = 0;
+    const k = ITEM_ORDER[i];
+    let w = a[i] + (b[i] - a[i]) * f;
+    if (IS_CATCHUP[i]) w *= dope;
+    if (rank <= 1 && (IS_CATCHUP[i] || k === 'referendum' || k === 'greve')) w = 0;
+    if (rank === 2 && k === 'referendum') w = 0;
+    if (k === 'censure' && (raceTime < CENSURE_MIN_RACE_TIME || censureInPlay)) w = 0;
     out[i] = w;
     total += w;
   }
   return total;
 }
 
-const _w: number[] = [0, 0, 0, 0, 0, 0];
+const _w: number[] = ITEM_ORDER.map(() => 0);
 
-/** Tire un objet. `rnd` ∈ [0,1). */
-export function rollItem(rank: number, raceTime: number, censureInPlay: boolean, rnd: number): ItemKind {
-  const total = itemWeights(rank, raceTime, censureInPlay, _w);
+/** Tire un objet. `rnd` ∈ [0,1). `gapSeconds` = écart au leader (s), `racerCount` = karts en course. */
+export function rollItem(rank: number, raceTime: number, censureInPlay: boolean, rnd: number, gapSeconds = 0, racerCount = 8): ItemKind {
+  const total = itemWeights(rank, raceTime, censureInPlay, _w, gapSeconds, racerCount);
   let r = rnd * total;
   for (let i = 0; i < ITEM_ORDER.length; i++) {
     r -= _w[i];

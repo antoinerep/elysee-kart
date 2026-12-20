@@ -12,7 +12,7 @@ export class GraphicsSettings {
   private readonly info: HTMLElement;
   private sel = 0;
   /** Options à bascule ajoutées sous les préréglages (ex. « Fantôme du record », src/ghost). */
-  private readonly toggles: { row: HTMLElement; get: () => boolean; set: (v: boolean) => void }[] = [];
+  private readonly toggles: { row: HTMLElement; value: () => string; activate: () => void }[] = [];
   /** Appelé à l'ouverture / fermeture (le Game met la course en pause). */
   onToggle: ((open: boolean) => void) | null = null;
   onUiSound: ((kind: 'menuMove' | 'menuSelect') => void) | null = null;
@@ -68,15 +68,20 @@ export class GraphicsSettings {
 
   /** Ajoute une option Oui/Non (Entrée ou clic : bascule). */
   addToggle(label: string, get: () => boolean, set: (v: boolean) => void, cls = ''): void {
+    this.addChoice(label, () => (get() ? 'Oui' : 'Non'), () => set(!get()), cls);
+  }
+
+  /** Ajoute une option à valeurs multiples (Entrée ou clic : valeur suivante ; `value` = libellé affiché). */
+  addChoice(label: string, value: () => string, next: () => void, cls = ''): void {
     const row = document.createElement('div');
     row.className = `as-row gs-row gs-toggle ${cls}`.trim();
     row.innerHTML = `<span>${label}</span><b class="gs-check"></b>`;
     this.info.before(row);
     const idx = GRAPHICS_PRESETS_ORDER.length + this.toggles.length;
-    this.toggles.push({ row, get, set });
+    this.toggles.push({ row, value, activate: next });
     row.addEventListener('click', () => {
       this.sel = idx;
-      set(!get());
+      next();
       this.refresh();
       this.onUiSound?.('menuSelect');
     });
@@ -88,7 +93,7 @@ export class GraphicsSettings {
     const np = GRAPHICS_PRESETS_ORDER.length;
     if (a === 'confirm' && this.sel >= np) {
       const t = this.toggles[this.sel - np];
-      if (t) t.set(!t.get());
+      if (t) t.activate();
       this.onUiSound?.('menuSelect');
       this.refresh();
       return;
@@ -113,7 +118,7 @@ export class GraphicsSettings {
     });
     this.toggles.forEach((t, k) => {
       t.row.classList.toggle('selected', this.sel === GRAPHICS_PRESETS_ORDER.length + k);
-      (t.row.lastElementChild as HTMLElement).textContent = t.get() ? 'Oui' : 'Non';
+      (t.row.lastElementChild as HTMLElement).textContent = t.value();
     });
     const s = this.quality.settings;
     const pr = this.quality.targetPixelRatio();

@@ -22,6 +22,8 @@ import { ClockSync } from './clock';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
 import type { NetTransport } from './transport';
 import { roomId } from './roomCode';
+import type { LobbyDirectory } from './lobbyDirectory';
+import { LOBBY_BUILD, type AnnounceValidation, type PublicRoom, type RoomAnnouncement } from './lobbyAnnounce';
 
 /** Ce que la session utilise du jeu (implémenté par `Game`). */
 export interface NetGameApi {
@@ -86,7 +88,16 @@ export class NetSession {
   readonly transport: NetTransport;
   readonly clock = new ClockSync();
   state: LobbyState;
-  selfId = '';
+  /** Journal de diagnostic horodaté (relais, pairs, canaux, ping) — affiché dans le salon. */
+  readonly log: string[] = [];
+  /** Appelé à chaque nouvelle ligne du journal. */
+  onLog: (line: string) => void = () => {};
+  private readonly t0 = performance.now();
+  private peerSeenLogged = false;
+  /** Liste publique (hôte d'un salon public) : annuaire + nom généré + dernier état annoncé. */
+  private directory: LobbyDirectory | null = null;
+  roomName = '';
+  private announced = '';
   /** Dernière erreur lisible. */
   error = '';
   driver: NetRaceDriver | null = null;
@@ -134,6 +145,18 @@ export class NetSession {
     this.state = { v: NET_PROTOCOL_VERSION, hostId: '', players: [], settings: { ...settings }, inRace: false };
   }
 
+  /** Id réseau local (peut changer côté invité quand la stratégie de secours l'emporte). */
+  get selfId(): string {
+    return this.transport.selfId;
+  }
+
+  addLog(line: string): void {
+    const s = `${((performance.now() - this.t0) / 1000).toFixed(1)} s · ${line}`;
+    this.log.push(s);
+    if (this.log.length > 40) this.log.shift();
+    this.onLog(s);
+  }
+
   get isHost(): boolean {
     return this.role === 'host';
   }
@@ -145,10 +168,12 @@ export class NetSession {
     t.onMessage = (id, data) => this.receive(id, data);
     t.onError = (m) => {
       this.error = m;
+      this.addLog(`Erreur : ${m}`);
       this.onError(m);
     };
+    t.onLog = (l) => this.addLog(l);
+    this.addLog(`${this.isHost ? 'Création' : 'Recherche'} du salon ${this.code} (${t.kind})`);
     await t.join(roomId(this.code));
-    this.selfId = t.selfId;
     if (this.isHost) {
       this.state.hostId = this.selfId;
       this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true });
@@ -199,6 +224,10 @@ export class NetSession {
   /* ───────────────────────── Réception ───────────────────────── */
 
   private receive(id: string, data: ArrayBuffer): void {
+    if (!this.peerSeenLogged) {
+      this.peerSeenLogged = true;
+      this.addLog(`Premier message reçu (${data.byteLength} o)`);
+    }
     const p = this.peers.get(id);
     if (p) p.lastHeard = this.now();
     else this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0 });
@@ -217,7 +246,10 @@ export class NetSession {
       const tr = dv.getFloat64(9);
       const rtt = Math.max(0, this.now() - t0);
       const pr = this.peers.get(id);
-      if (pr) pr.rtt = pr.rtt === 0 ? rtt : pr.rtt * 0.7 + rtt * 0.3;
+      if (pr) {
+        if (pr.rtt === 0) this.addLog(`Premier ping : ${Math.round(rtt)} ms`);
+        pr.rtt = pr.rtt === 0 ? rtt : pr.rtt * 0.7 + rtt * 0.3;
+      }
       if (!this.isHost && id === this.hostPeer) this.clock.onPong(t0, tr, this.now());
       if (this.isHost) {
         const pl = this.state.players.find((x) => x.id === id);
@@ -270,6 +302,7 @@ export class NetSession {
           return;
         }
         const taken = new Set(players.map((x) => x.char));
+        this.addLog(`Invité accepté : ${sanitizeName(String(m.name ?? ''))}`);
         players.push({
           id,
           name: sanitizeName(String(m.name ?? '')),
@@ -308,6 +341,46 @@ export class NetSession {
     if (!this.isHost) return;
     this.sendJson(null, { t: 'lobby', s: this.state });
     this.onState(this.state);
+    if (this.directory) {
+      const key = `${this.state.players.length}|${this.state.inRace}|${this.state.settings.trackId}`;
+      if (key !== this.announced) {
+        this.announced = key;
+        this.directory.refresh();
+      }
+    }
+  }
+
+  /* ───────────────────────── Liste publique ───────────────────────── */
+
+  /** Annonce de ce salon (liste blanche de champs, nom généré). */
+  publicInfo(): RoomAnnouncement {
+    const host = this.state.players.find((p) => p.host);
+    return {
+      v: 1,
+      code: this.code,
+      name: this.roomName,
+      host: host?.char ?? '',
+      track: this.state.settings.trackId,
+      players: Math.max(1, this.state.players.length),
+      max: NET_MAX_HUMANS,
+      state: this.state.inRace ? 'racing' : 'lobby',
+      build: LOBBY_BUILD,
+    };
+  }
+
+  /** Hôte : publie le salon dans la liste publique (heartbeat jusqu'à `close`). */
+  announce(directory: LobbyDirectory, name: string): void {
+    if (!this.isHost || this.closed) return;
+    this.directory = directory;
+    this.roomName = name;
+    this.announced = `${this.state.players.length}|${this.state.inRace}|${this.state.settings.trackId}`;
+    this.addLog(`Salon public « ${name} »`);
+    directory.announce(() => this.publicInfo());
+  }
+
+  /** Suit la liste publique des salons (sans session). Renvoie la fonction d'arrêt. */
+  static listRooms(directory: LobbyDirectory, ok: AnnounceValidation, onList: (rooms: PublicRoom[]) => void): () => void {
+    return directory.watch(ok, onList);
   }
 
   /** Réglages de l'hôte. */
@@ -399,6 +472,7 @@ export class NetSession {
         // pas (encore) dans la liste : on se représente
         this.sendHello(id);
       }
+      if (!this.hostPeer) this.addLog(`Hôte joint : état du salon reçu (${s.players.length} joueur·s)`);
       this.hostPeer = id;
       const wasInRace = this.state.inRace;
       this.state = s;
@@ -556,6 +630,8 @@ export class NetSession {
     if (this.closed) return;
     if (!this.isHost && this.hostPeer && reason === '') this.sendJson(this.hostPeer, { t: 'leave' });
     this.closed = true;
+    this.directory?.unannounce();
+    this.directory = null;
     if (this.timer) clearInterval(this.timer);
     window.removeEventListener('keydown', this.emoteKeys);
     this.transport.close();
@@ -576,7 +652,10 @@ export class NetSession {
     return {
       role: this.role,
       code: this.code,
+      roomName: this.roomName,
       transport: this.transport.kind,
+      signal: this.transport.diag(),
+      log: this.log.slice(),
       selfId: this.selfId,
       hostId: this.isHost ? this.selfId : this.hostPeer,
       players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host })),

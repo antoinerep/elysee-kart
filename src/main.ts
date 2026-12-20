@@ -46,7 +46,7 @@ export interface GameDebugApi {
   /** Joueurs locaux (J1 = `kart`, J2 en écran partagé) : kart, concurrent, caméra, viewport. */
   readonly players: LocalPlayerInfo[];
   /** Écran partagé : mise en page ('none' | 'horizontal' | 'vertical') et draw calls cumulés. */
-  readonly split: { layout: string; players: number; drawCalls: number };
+  readonly split: { layout: string; pref: string; players: number; drawCalls: number; hudMessages: string };
   /** Course d'essai immédiate (sans menus ni compte à rebours), philippe 150cc + 7 bots. */
   start(): void;
   startRace(opts?: StartRaceOptions): void;
@@ -148,6 +148,14 @@ const mobile = setupMobile(game); // avant game.run() : la qualité s'applique a
 // Perf : préréglage mobile (ou ?quality=…) actif → src/mobile pilote pixelRatio / ombres, la qualité desktop s'efface.
 if (mobile.quality !== 'high') game.graphics.setManaged(false);
 registerServiceWorker();
+// Nouveau déploiement : si un nouveau service worker prend la main peu après le chargement (la page affichée
+// vient de l'ancien cache), on recharge une fois pour servir la nouvelle version (jamais en pleine partie).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  const loadedAt = performance.now();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (performance.now() - loadedAt < 15_000 && !lobby.session) location.reload();
+  });
+}
 // En ligne : écran « Salon de l'Élysée » (titre → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
 const lobby = new LobbyUI(hudRoot, game, tracks);
 game.menus.onOnline = () => lobby.show();
@@ -203,7 +211,7 @@ window.__game = {
     return game.players;
   },
   get split() {
-    return { layout: game.split.layout, players: game.localPlayers, drawCalls: game.stats.drawCalls };
+    return { layout: game.split.layout, pref: game.split.pref, players: game.localPlayers, drawCalls: game.stats.drawCalls, hudMessages: game.hud.messages };
   },
   start: () => game.start(),
   startRace: (o) => game.startRace(o ?? {}),

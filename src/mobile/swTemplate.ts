@@ -1,7 +1,7 @@
 /**
  * Génère le service worker (`dist/sw.js`) au build (plugin de `vite.config.ts`).
  * - Pré-cache de tous les fichiers du build (chemins relatifs au SW → marche dans un sous-dossier, ex. /elysee-kart/).
- * - Navigation / index.html : network-first (mise à jour immédiate quand on est en ligne), repli sur le cache hors ligne.
+ * - Navigation / index.html : network-first sans cache HTTP (`cache: 'no-cache'`), repli sur le cache hors ligne.
  * - Autres requêtes même origine : cache-first (les assets Vite sont hachés, donc immuables).
  * - Le nom du cache contient la version du build : un nouveau build purge les anciens caches.
  */
@@ -27,8 +27,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   const isPage = req.mode === 'navigate' || req.url.endsWith('/index.html') || req.url.endsWith('/');
   if (isPage) {
+    // no-cache : GitHub Pages sert index.html avec max-age=600 ; on revalide pour prendre tout de suite un nouveau déploiement.
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));

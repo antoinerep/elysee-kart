@@ -19,12 +19,23 @@ export interface NetTransport {
   onMessage: (peerId: string, data: ArrayBuffer, ch: NetChannel) => void;
   /** Erreur de connectivité lisible (ex. TURN nécessaire). */
   onError: (message: string) => void;
+  /** Journal de diagnostic (relais, pairs, canaux) — affiché dans le salon et `window.__game.net.log`. */
+  onLog: (line: string) => void;
+  /** État de la signalisation (relais ouverts / total, stratégies actives). */
+  diag(): TransportDiag;
   /** Envoie `data[0..len)` à `peer` (null = tous). */
   send(peer: string | null, ch: NetChannel, data: ArrayBuffer, len?: number): void;
   /** Le canal non fiable est-il ouvert vers ce pair ? (sinon `fast` passe par `rel`). */
   fastOpen(peer: string): boolean;
   close(): void;
   readonly stats: TransportStats;
+}
+
+export interface TransportDiag {
+  /** Stratégies de signalisation actives (`nostr`, `mqtt`, `loopback`…). */
+  strategies: string[];
+  relaysOpen: number;
+  relaysTotal: number;
 }
 
 export interface TransportStats {
@@ -116,9 +127,14 @@ export class LoopbackTransport implements NetTransport {
   onPeerLeave: (peerId: string) => void = noop;
   onMessage: (peerId: string, data: ArrayBuffer, ch: NetChannel) => void = noop;
   onError: (message: string) => void = noop;
+  onLog: (line: string) => void = noop;
   readonly stats: TransportStats = { bytesOut: 0, bytesIn: 0, packetsOut: 0, packetsIn: 0 };
   private bc: BroadcastChannel | null = null;
   private readonly peers = new Set<string>();
+
+  diag(): TransportDiag {
+    return { strategies: [this.kind], relaysOpen: this.bc ? 1 : 0, relaysTotal: 1 };
+  }
 
   constructor(private readonly lagMs = 0, private readonly loss = 0) {}
 
@@ -215,9 +231,14 @@ export class LoopbackRtcTransport implements NetTransport {
   onPeerLeave: (peerId: string) => void = noop;
   onMessage: (peerId: string, data: ArrayBuffer, ch: NetChannel) => void = noop;
   onError: (message: string) => void = noop;
+  onLog: (line: string) => void = noop;
   readonly stats: TransportStats = { bytesOut: 0, bytesIn: 0, packetsOut: 0, packetsIn: 0 };
   private bc: BroadcastChannel | null = null;
   private readonly peers = new Map<string, RtcPeer>();
+
+  diag(): TransportDiag {
+    return { strategies: [this.kind], relaysOpen: this.bc ? 1 : 0, relaysTotal: 1 };
+  }
 
   join(roomId: string): Promise<void> {
     this.bc = new BroadcastChannel(`ek-rtc/${roomId}`);
@@ -325,13 +346,13 @@ export class LoopbackRtcTransport implements NetTransport {
   }
 }
 
-/** Fabrique selon `?net=` : `loopback`, `loopback-rtc`, sinon Trystero (Nostr). */
-export async function createTransport(mode: string | null, ice: IceSettings): Promise<NetTransport> {
+/** Fabrique selon `?net=` : `loopback`, `loopback-rtc`, `mqtt` (MQTT seul), sinon Trystero (Nostr + secours MQTT). */
+export async function createTransport(mode: string | null, ice: IceSettings, role: 'host' | 'client' = 'client'): Promise<NetTransport> {
   if (mode === 'loopback') {
     const params = new URLSearchParams(location.search);
     return new LoopbackTransport(Number(params.get('lag') ?? 0) || 0, Number(params.get('loss') ?? 0) || 0);
   }
   if (mode === 'loopback-rtc') return new LoopbackRtcTransport();
   const mod = await import('./trysteroTransport');
-  return new mod.TrysteroTransport(ice);
+  return new mod.TrysteroTransport(ice, role, mode === 'mqtt' ? 'mqtt' : mode === 'nostr' ? 'nostr' : 'auto');
 }

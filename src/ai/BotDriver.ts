@@ -772,6 +772,29 @@ class BotDriver implements BotBrain {
         if (tactical && racer.rank === 1 && held < A.AI_ITEM_MAX_HOLD * 2) return 0;
         return held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
       }
+      // v0.7 — nouveaux objets (DESIGN §5.3), règles simples.
+      case 'langueDeBois': {
+        // Comme le bouclier : dès qu'un tir arrive (il sera renvoyé), sinon au bout d'un moment.
+        const maxHold = A.AI_SHIELD_MAX_HOLD * (tactical && (racer.rank <= 2 || style === 'defense') ? 3 : 1);
+        return held > maxHold || this.projectileThreat(racer, ctx) ? 1 : 0;
+      }
+      case 'promesse': {
+        // Fausse boîte posée derrière : utile si quelqu'un suit ; en tête (tactique), on attend un poursuivant.
+        if (this.rivalFollowing(racer, ctx, fx, fz)) return 1;
+        if (tactical && racer.rank === 1 && held < A.AI_ITEM_MAX_HOLD * 2) return 0;
+        return held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+      }
+      case 'tripleSondage':
+        // 1er appui : orbite ; appuis suivants : un Téléguidé chacun (le délai d'objet espace les tirs).
+        return 1;
+      case 'referendum':
+        // Vise le 1er et le 2e : inutile tant qu'on y est soi-même.
+        return racer.rank >= 3 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
+      case 'greve':
+        return racer.rank >= 2 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
+      case 'remaniement':
+        // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
+        return (!racer.kart.airborne && !racer.kart.boosting) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
     }
     return 0;
   }

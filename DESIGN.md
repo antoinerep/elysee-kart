@@ -1,6 +1,6 @@
 # DESIGN.md — Élysée Kart (Game Design Document vivant)
 
-_Propriétaire : `agent-game-designer`. Version 0.2.2 (2026-12-20 ; ajout des §12 Multijoueur et §13 Mobile pour M6). Sources : `docs/RESEARCH.md`, `docs/party-colors.md`, avec les **décisions du product owner prioritaires** (Hambourg et Monistrol, drift v0.2, Paris et Rome, couleurs des partis, roster « sondés 2027 », Teddy Riner, répliques)._
+_Propriétaire : `agent-game-designer`. Version 0.3 (2026-12-20 ; rattrapage documentaire : mode Bataille §6.2, contre-la-montre §6.3, variantes §7.0, Berlin §7.8, mixage audio §8.1, écarts validés §12–§13, roadmap §11 ; v0.2.2 : ajout des §12 Multijoueur et §13 Mobile). Sources : `docs/RESEARCH.md`, `docs/party-colors.md`, avec les **décisions du product owner prioritaires** (Hambourg et Monistrol, drift v0.2, Paris et Rome, couleurs des partis, roster « sondés 2027 », Teddy Riner, répliques)._
 _Toute valeur chiffrée de gameplay vit dans `src/physics/tuning.ts` sous le nom de constante indiqué. Unités : m, s, rad (degrés pour lecture)._
 _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recommandé (valeur actuelle → cible) ; 🆕 = constante à créer._
 
@@ -8,7 +8,7 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
 
 ## 1. Pitch, piliers, ton
 
-**Pitch** : la campagne présidentielle 2027 se joue en kart. Les candidats, plus trois invités (Macron, Merkel, Merz), s'affrontent à Lille, Monistrol-sur-Loire, Lyon, Hambourg, Rome et Paris à coups de drifts, de figures et de « tracts glissants ». C'est un jeu d'arcade 3D low-poly toon : 8 karts, 3 tours, 60 FPS sur Mac.
+**Pitch** : la campagne présidentielle 2027 se joue en kart. Les candidats, plus trois invités (Macron, Merkel, Merz), s'affrontent à Lille, Monistrol-sur-Loire, Lyon, Hambourg, Rome, Paris et Berlin à coups de drifts, de figures et de « tracts glissants ». C'est un jeu d'arcade 3D low-poly toon : 8 karts, 3 tours, 60 FPS sur Mac.
 
 | Pilier | Ce que ça veut dire | Critère vérifiable |
 |---|---|---|
@@ -31,7 +31,7 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
 - **Critère d'entrée au roster** : seules les personnes **testées dans les sondages de la présidentielle 2027**, plus les trois invités. Une personnalité non sondée n'entre pas, même si elle est candidate (d'où le retrait de Xavier Bertrand, §4.5).
 - Les répliques (bulles BD) reprennent des **phrases publiques** ou des **tics exagérés** ; elles ne citent ni procédure, ni condamnation, ni vie privée.
 - Avertissement au lancement : « Parodie. Aucun soutien ni dénigrement : tous les personnages sont traités avec la même légèreté. »
-- Les caricatures sont **non photoréalistes** (grosse tête) : on reconnaît la personne à son accessoire, pas à son visage.
+- Les caricatures sont **cartoon, non photoréalistes et bienveillantes** (style chibi, grosse tête) : la ressemblance repose sur des **traits publics neutres** (coiffure, lunettes, barbe, couleur de cheveux) et sur l'accessoire-signature. **Jamais de déformation humiliante** (nez, dents, poids, âge, handicap ou trait physique moqué).
 - **Lieux de culte** (Notre-Dame, Sacré-Cœur, Saint-Pierre, Saint-Marcellin, Fourvière) : décor neutre et respectueux, sans gag ni objet posé dessus. Aucun monument mémoriel (tombe du Soldat inconnu sous l'Arc de Triomphe) n'est traversé par la piste.
 
 ---
@@ -59,12 +59,12 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
 | A7 | **DA low-poly cel-shading + outline + palette par ville** | Gradient 3–4 tons, outline en inverted hull | ✅ Retenu | M1 (kart, circuit test) → M3 |
 | A8 | **Lisibilité des objets** : une famille = une couleur + une forme | Projectile rouge ◆, piège jaune ■, boost vert ▲, défense bleu ●, spécial violet ★ | ✅ Retenu | M2 |
 | A9 | **Accessibilité** | Turbo en **chevrons** 1/2/3 + couleur + taille des étincelles ; palette daltonisme ; curseur de screen shake ; assist drift auto (déclenché si braquage > 0,8 pendant 0,25 s, plafonné à orange) ; auto-accélération | ✅ Retenu | Chevrons M1 ; assists M2 ; menu d'options M5 |
-| A10 | **Ghost du meilleur tour** (contre-la-montre) | Échantillons à 30 Hz (position + rotation) ≈ 2 Ko/s, stockés en localStorage ; un ghost par circuit, kart translucide à 40 % sans collision | ✅ Retenu | M4 (meilleur temps affiché dès M1) |
+| A10 | **Ghost du meilleur tour** (contre-la-montre) | Échantillons à 30 Hz (position + rotation) ≈ 2 Ko/s, stockés en localStorage ; un ghost par circuit, kart translucide à 40 % sans collision | ✅ Fait (§6.3 ; constantes `GHOST_*`, opacité 0,42) | M4 (meilleur temps affiché dès M1) |
 | A11 | **Aspiration (slipstream)** | Implémenté (`src/physics/slipstream.ts`, constantes `SLIPSTREAM_*` de `tuning.ts`) : kart au sol à ≥ 50 % de sa vmax, ≤ 14 m derrière un rival au sol, dans un cône de ±12° autour de son axe arrière, sans mur entre eux (rival devant en abscisse curviligne, écart curviligne ≤ 1,3 × distance + 3 m) ⇒ jauge remplie en 1,5 s (vidée en 0,5 s hors conditions), vmax +3 % pendant le remplissage + filets d'air blancs + FOV +2,5° ; jauge pleine ⇒ mini-boost 0,8 s ×1,15 puis recharge bloquée 2 s. Joueur et bots, sans jauge HUD | ✅ Implémenté | M2 |
 | A12 | **Respawn rapide** (« drone de presse ») | Le kart est reposé sur la spline en 1,2 s, à 40 % de vmax | ✅ Retenu | M1 (touche R) ; M2 (automatique) |
 | A13 | **Éléments dynamiques par ville** | Hambourg : ponts de la Speicherstadt qui se lèvent ; Monistrol : gués qui éclaboussent ; Paris : circulation de l'Étoile ; Rome : scooters des ruelles (§7.6, §7.7) | ✅ Retenu | M3 (Hambourg, Monistrol) ; M4 (Paris, Rome) |
 | A14 | Bandeau d'actu satirique (ticker générique, aucune marque réelle) | Titres absurdes déclenchés par les événements de course | 🟡 Optionnel | M5 |
-| A15 | Mode bataille « Débat » (arène) | — | ❌ Rejeté (hors périmètre v0.5) | — |
+| A15 | Mode bataille « Débat télévisé » (arène « Plateau TV ») | 3 ballons « points de sondage » par kart, manche de 180 s, mort subite 60 s max (règles §6.2, `src/battle/battleTuning.ts`) | ✅ Fait (initialement rejeté hors périmètre v0.5, livré en pré-version) | M5/M6 |
 | A16 | Déblocables (Bardella ; Tondelier en co-pilote) | Bardella : finir la Coupe de France ; Tondelier : finir le Tour d'Europe (§6.1) | 🟡 Optionnel | M4 (avec les Grands Prix) |
 | A17 | **Minimap** | Tracé 2D de la spline en coin bas-gauche (160 px), pastilles colorées par pilote, joueur plus gros et cerclé ; orientée nord fixe | ✅ Retenu | M4 |
 
@@ -72,7 +72,7 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
 
 ## 3. Physique & feel (Milestone 1)
 
-Pas fixe `FIXED_DT = 1/120` ✅, `MAX_STEPS_PER_FRAME = 8` ✅. Les valeurs s'entendent pour des stats 3/3/3/3 ; les modificateurs de stats sont au §4.1.
+Pas fixe `FIXED_DT = 1/120` ✅, `MAX_STEPS_PER_FRAME = 5` ✅ (au plus 5 pas de rattrapage par frame, soit 41 ms simulés ; au-delà, le retard est abandonné pour éviter la spirale de la mort. Valeur précédente : 8). Les valeurs s'entendent pour des stats 3/3/3/3 ; les modificateurs de stats sont au §4.1.
 
 ### 3.1 Conduite
 
@@ -344,32 +344,66 @@ Règle d'écriture : verbe ou effet concret, chiffre seulement s'il aide (durée
 
 ---
 
-## 5. Objets communs (6)
+## 5. Objets communs (12)
 
 Boîtes à objets en rangées de 4 à 5 ; respawn en 2,0 s ; roulette de 1,2 s (un appui l'accélère).
+v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus de cadeaux différents », « pictos plus clairs ») : 6 objets ajoutés, tirage selon le rang **et** l'écart au leader, pictogrammes refaits.
+
+**Familles (une couleur + un pictogramme chacune)** : piège violet `#b05cff` · projectile (offensif, tir) rouge `#ff4b4b` · offensif de zone cramoisi `#ff2f7a` · boost ambre `#ffb000` · défense bleu `#3fa9ff`. Les signatures utilisent les mêmes couleurs de famille.
 
 | Objet | Famille | Effet |
 |---|---|---|
-| **Tract Glissant** | Piège, jaune ■ | Posé derrière, ou lancé 15 m devant. Contact : perte de contrôle 0,8 s, vitesse ×0,5. Disparaît au contact ou après 60 s |
-| **Sondage Express** | Projectile, rouge ◆ | Tir droit à 45 m/s, 3 rebonds sur les murs, durée de vie 6 s. Contact : culbute 1,2 s, vitesse ×0,2 |
-| **Sondage-Téléguidé** | Projectile, rouge ◆ + traînée | Suit la spline puis se verrouille sur le kart juste devant (40 m/s). Contact : même effet. Gardé derrière soi, il bloque 1 coup |
-| **Coalition Boost** | Boost, vert ▲ | Boost 1,2 s ×1,35. +0,2 s par kart à moins de 15 m à l'activation (+0,6 s max) |
-| **Bouclier Européen** | Défense, bleu ● | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
-| **Motion de Censure** | Spécial, violet ★ | Vole vers le 1er. Impact de rayon 5 m : vmax ×0,5 pendant 1,5 s, sans culbute. Esquivable si l'on est en boost au moment de l'impact. Jamais avant 30 s de course ; une seule à la fois |
+| **Tract Glissant** | Piège | Posé derrière, ou lancé 15 m devant. Contact : perte de contrôle 0,8 s, vitesse ×0,5. Disparaît au contact ou après 60 s |
+| **Promesse de Campagne** *(v0.7)* | Piège | Fausse boîte « ? » posée 3 m derrière (faces inversées, « ? » à l'envers : repérable de près). Contact : glissade 1,0 s, vitesse ×0,45. Vie 45 s |
+| **Sondage Express** | Projectile | Tir droit à 45 m/s, 3 rebonds sur les murs, durée de vie 6 s. Contact : culbute 1,2 s, vitesse ×0,2 |
+| **Sondage-Téléguidé** | Projectile | Suit la spline puis se verrouille sur le kart juste devant (40 m/s). Contact : même effet. Gardé derrière soi, il bloque 1 coup |
+| **Triple Sondage** *(v0.7, rattrapage)* | Projectile | 1er appui : 3 sondages en orbite (rayon 1,9 m), chacun bloque 1 projectile. Appuis suivants (≥ 0,25 s d'écart) : un Sondage-Téléguidé par appui. Touché ⇒ l'orbite est perdue |
+| **Motion de Censure** | Offensif zone | Vole vers le 1er. Impact de rayon 5 m : vmax ×0,5 pendant 1,5 s, sans culbute. Esquivable si l'on est en boost au moment de l'impact. Jamais avant 30 s de course ; une seule à la fois |
+| **Référendum** *(v0.7)* | Offensif zone | Le 1er et le 2e (hors lanceur) : vmax ×0,65 pendant 1,4 s, sans culbute. Urne au-dessus des karts visés |
+| **Grève Générale** *(v0.7, rattrapage)* | Offensif zone | Tous les karts devant le lanceur : vmax ×0,7 pendant 1,5 s. Pancarte « pause » au-dessus d'eux |
+| **Coalition Boost** | Boost | Boost 1,2 s ×1,35. +0,2 s par kart à moins de 15 m à l'activation (+0,6 s max). Bonus de queue (ci-dessous) |
+| **Remaniement** *(v0.7, rattrapage)* | Boost | Méga-boost 2,4 s ×1,5, hors-piste ignoré, **intouchable** (traverse les pièges, détruit les projectiles, esquive la Censure) ; bouscule les karts frôlés à < 2,4 m (vmax ×0,7 pendant 0,6 s, poussée 5 m/s). Traînée tricolore. Bonus de queue |
+| **Bouclier Européen** | Défense | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
+| **Langue de Bois** *(v0.7)* | Défense | Anneau de planches 8 s : **renvoie** le 1er projectile à son lanceur (il devient un Téléguidé verrouillé), ou absorbe un piège / un ralentissement (Référendum, Grève). Pas la Censure |
 
-**Probabilités par position (%)**
+Le Bouclier et la Langue de Bois parent aussi le Référendum et la Grève (consommés). Aucun effet ne dépasse 1,2 s de perte de contrôle (§4.2).
+*Échange de place* (idée « Remaniement » du brief) : écarté — téléporter un kart casserait les portes de checkpoint anti-raccourci et le « aucune triche physique » des bots ; le Remaniement reste un méga-boost intouchable.
 
-| Objet | 1er | 2–3 | 4–5 | 6–8 |
-|---|---|---|---|---|
-| Tract Glissant | 40 | 25 | 15 | 5 |
-| Sondage Express | 30 | 25 | 20 | 10 |
-| Bouclier Européen | 25 | 20 | 15 | 10 |
-| Sondage-Téléguidé | 5 | 20 | 25 | 25 |
-| Coalition Boost | 0 | 10 | 22 | 35 |
-| Motion de Censure | 0 | 0 | 3 | 15 |
-| **Total** | 100 | 100 | 100 | 100 |
+### 5.2 Tirage selon la position et l'écart au leader (v0.7)
 
-Constantes M2 : `ITEM_BOX_RESPAWN = 2.0`, `ITEM_ROULETTE_TIME = 1.2`, `ITEM_WEIGHTS_BY_RANK`, `CENSURE_MIN_RACE_TIME = 30`.
+Une ligne par place (course à 8). « Faibles/défensifs » = Tract, Express, Bouclier, Langue de Bois, Promesse. « Forts » = tout le reste. « Rattrapage » = Triple Sondage, Grève, Remaniement, Censure.
+
+| Objet (%) | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e |
+|---|---|---|---|---|---|---|---|---|
+| Tract Glissant | 30 | 22 | 15 | 10 | 6 | 3 | 2 | 0 |
+| Sondage Express | 20 | 22 | 20 | 15 | 10 | 6 | 4 | 2 |
+| Bouclier Européen | 22 | 15 | 10 | 8 | 6 | 4 | 3 | 2 |
+| Langue de Bois | 13 | 10 | 8 | 6 | 5 | 4 | 3 | 2 |
+| Promesse de Campagne | 15 | 12 | 10 | 8 | 6 | 3 | 2 | 0 |
+| Sondage-Téléguidé | 0 | 12 | 17 | 20 | 20 | 18 | 12 | 8 |
+| Coalition Boost | 0 | 7 | 12 | 18 | 20 | 20 | 18 | 16 |
+| Triple Sondage | 0 | 0 | 5 | 8 | 12 | 15 | 16 | 16 |
+| Référendum | 0 | 0 | 3 | 5 | 8 | 10 | 10 | 10 |
+| Grève Générale | 0 | 0 | 0 | 0 | 3 | 6 | 10 | 14 |
+| Remaniement | 0 | 0 | 0 | 0 | 0 | 5 | 10 | 16 |
+| Motion de Censure | 0 | 0 | 0 | 2 | 4 | 6 | 10 | 14 |
+| **Forts** | 0 | 19 | 37 | 53 | **67** | **80** | **86** | **94** |
+
+Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.ts`) :
+- **Ligne continue** = (rang − 1) ramené sur 8 places (`(rang−1)/(n−1)×7` si n karts) **+ recul d'écart** : `clamp((écart − 2 s) / 1,5 s, 0, 3)` lignes. On interpole entre les deux lignes voisines. Exemple : 3e à 6,5 s du leader ⇒ ligne 5 (« 6e »).
+- **Écart** = (progression du leader − progression du kart) / 24 m/s (`ITEM_GAP_REF_SPEED`).
+- **Dopage de rattrapage** : écart ≥ 6 s **et** ligne ≥ 5 (≈ 6e) ⇒ poids de rattrapage ×1,6 avant renormalisation (8e à 8 s : ≈ 70 % de rattrapage).
+- **Le 1er** reste en ligne 0 et n'a **jamais** d'objet de rattrapage, ni Référendum ni Grève. Le 2e n'a jamais de Référendum. Censure : jamais avant 30 s, une seule à la fois.
+- **Bonus de queue des boosts** : « queue » q = ligne/7 au moment du tirage (0 pour le 1er, 1 pour le 8e) ; Coalition et Remaniement : durée ×(1 + 0,35 q), multiplicateur + 0,06 q (8e : Remaniement 3,2 s ×1,56).
+
+### 5.3 Usage par les bots (v0.7)
+
+Langue de Bois : comme le Bouclier (tir en approche, sinon après 5 s, ×3 en tête) · Promesse : un rival colle derrière (< 20 m), sinon après 9 s (en tête : jusqu'à 18 s) · Triple Sondage : orbite tout de suite, puis un tir à chaque nouveau délai d'objet · Référendum : dès le 3e rang · Grève : dès le 2e rang · Remaniement : tout de suite, sauf en l'air ou déjà en boost.
+
+### 5.4 Pictogrammes (v0.7)
+
+`src/ui/itemIcons.ts` : SVG 48×48, une silhouette par objet remplie de la couleur de famille, contour sombre épais (3 px), détails blancs, **aucun texte**. Mêmes icônes dans le slot du HUD et la roulette, l'écran « Pouvoirs », la fiche « Nouvel objet » et les bandeaux. Planche : `docs/screenshots/item-icons.png`.
+Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi.
 
 ### 5.1 Pièces « 1 € RF »
 
@@ -446,7 +480,55 @@ Six villes, trois Grands Prix. **Barème inchangé** : de la 1re à la 8e place,
 - **Paris en finale du Sommet et du Tour d'Europe.** La course finit devant l'Élysée, thème du jeu : « le second tour se joue à Paris ». C'est aussi la capitale qui accueille le sommet, ce qui justifie sa place dans la coupe européenne.
 - **Sessions courtes.** Deux coupes de 9 à 12 minutes (≈ 25 m/s de moyenne, 3 tours) pour jouer vite, un Tour d'Europe d'environ 21 minutes pour le défi complet.
 
-Les courses simples et le contre-la-montre restent accessibles sur les 6 circuits (plus le circuit de test) dès qu'ils existent ; M3 n'a pas de Grand Prix.
+Les courses simples et le contre-la-montre restent accessibles sur tous les circuits du registre (7 villes dont **Berlin**, plus le circuit de test) ; M3 n'a pas de Grand Prix. **Berlin n'appartient à aucune coupe** pour l'instant (course simple, contre-la-montre, en ligne) : l'intégrer impliquerait une 3e coupe ou de revoir le Tour d'Europe (décision PO à venir).
+
+**Constantes (`physics/tuning.ts`, code `src/grandprix/`)**
+
+| Constante | Valeur | Rôle |
+|---|---|---|
+| `GP_POINTS` | [15, 12, 10, 8, 6, 4, 2, 1] | Barème de la 1re à la 8e place |
+| `GP_LAPS` | 3 | Tours par course de Grand Prix (fixe, non réglable) |
+| `GP_LANDSLIDE_GAP` | 9 points | Titre « **Élu au premier tour !** » si le vainqueur a au moins 9 points d'avance sur le 2e (≈ 3 victoires face à un 2e régulier) ; sinon « Élu au second tour, sur le fil ! » |
+
+**Titres du podium final** (`podiumTitle`) : 1er voir ci-dessus ; 2e « Ballottage favorable » ; 3e « Il y aura un second tour » ; 4e–5e « Défaite honorable » ; 6e–7e « Score à deux chiffres… presque » ; 8e « Frais de campagne non remboursés ». Le classement affiche aussi des « intentions de vote » (part des points totaux, arrondie à 0,1 %). Trophées or / argent / bronze du 1er au 3e.
+
+### 6.2 Mode Bataille « Débat télévisé » (A15)
+
+Arène fermée « **Plateau TV** » : 8 karts (`BATTLE_RACERS`), pas de tours, objets et signatures actifs. Code `src/battle/` (règles pures `BattleRules.ts`, arène `arena.ts`, bots `battleBot.ts`, HUD `BattleHud.ts`) ; **toutes les constantes vivent dans `src/battle/battleTuning.ts`** (exception assumée à la règle « tout dans `tuning.ts` », comme `items/itemTuning.ts` et `ai/aiTuning.ts`).
+
+| Règle | Valeur | Constante |
+|---|---|---|
+| Ballons | 3 « points de sondage » par kart au départ | `BATTLE_BALLOONS` = 3 |
+| Perte d'un ballon | Toute touche par un objet ou une signature (événement `hit`), ou toute culbute / glissade (y compris sans événement). **Un coup = un ballon** : invulnérabilité de 1,6 s ensuite (> culbute max 1,2 s) | `BATTLE_INVULN_TIME` = 1,6 s |
+| « Arguments marqués » | +1 à l'auteur de chaque ballon crevé chez un autre | — |
+| Élimination | 0 ballon ⇒ éliminé : commandes neutralisées, objet et jauge de signature perdus, kart grisé à 30 % d'opacité, caméra spectateur sur le mieux classé encore en jeu | `BATTLE_OUT_OPACITY` = 0,3 |
+| Durée | Manche de 180 s à partir du feu vert | `BATTLE_ROUND_TIME` = 180 s |
+| Victoire | Dernier survivant ; sinon, au gong, le plus de ballons | — |
+| Égalité au gong | **Mort subite** : les ex æquo repartent à 1 ballon (invulnérabilité remise à 0), les autres sont éliminés ; 60 s max | `BATTLE_SUDDEN_DEATH_TIME` = 60 s |
+| Départage final | Arguments marqués, puis moins de coups encaissés, puis ordre de grille | — |
+| Classement | Vainqueur, puis survivants (ballons, arguments), puis éliminés du plus tardif au plus tôt | — |
+| Fin | Écran « Résultats du débat » 2,5 s après la fin de manche | `BATTLE_RESULTS_DELAY` = 2,5 s |
+| Technique | Le `RaceManager` reçoit 99 tours fictifs pour ne jamais déclencher la musique « dernier tour » | `BATTLE_FAKE_LAPS` = 99 |
+
+**Arène « Plateau TV »** (≈ 90 × 70 m) : boucle de patrouille en rectangle arrondi (demi-dimensions 25 × 15 m, coins R 10 m), murs à 20 m de la boucle ; **2 pupitres géants** (obstacles, x = ±14 m, 2 cylindres R 1,5 m) ; **2 estrades latérales** en rampe douce (x = ±34 m, plateau 6 × 6 m, pentes 3,5 m, hauteur 1,1 m) ; **dos d'âne central** franchissable dans les deux sens (7 m de large, pentes de 4 m, hauteur 1 m, impulsion 7 m/s : une figure possible) ; départ en cercle de R 24 m, karts tournés vers le centre. Constantes `ARENA_*`.
+
+**Bots de bataille** (`BBOT_*`) : re-choix de cible toutes les 0,4 s ; fuite s'il ne leur reste qu'1 ballon et qu'un adversaire est à < 16 m ; Sondage Express tiré si la cible est à ≤ 38 m dans ±0,14 rad (à skill 1) ; signature si un adversaire est à < 16 m ; boîte ramassée ignorée 3 s ; anti-blocage (< 2 m/s pendant 1 s ⇒ marche arrière 0,9 s) ; évitement des pupitres (anticipation 9 m, marge 3,2 m) ; gain de braquage 2,4.
+
+Ton : on crève des « points de sondage », jamais des personnes ; les annonces (« ballon perdu », « éliminé·e », « mort subite », « temps écoulé », vainqueur) restent dans le registre du plateau télé.
+
+### 6.3 Contre-la-montre et fantôme (A10)
+
+Seul en piste, sans bots ni boîtes. Code `src/ghost/` ; constantes `TT_*` et `GHOST_*` de `physics/tuning.ts`.
+
+| Règle | Valeur | Constante |
+|---|---|---|
+| Tours | 3 | `TT_LAPS` = 3 |
+| Objets | 3 « **Petit Turbo de campagne** » au départ, déclenchés avec la touche Objet ; chacun = boost 1,3 s ×1,4 (≈ Coalition Boost) | `TT_BOOSTS` = 3, `TT_BOOST_DURATION` = 1,3 s, `TT_BOOST_MULT` = 1,4 |
+| Fantôme | Échantillonné à 30 Hz, 900 s max (tampons pré-alloués) ; kart translucide (opacité 0,42) teinté de bleu `#7FB8FF` à 45 %, sans collision ; un fantôme par circuit **et par variante** | `GHOST_SAMPLE_RATE` = 30, `GHOST_MAX_DURATION` = 900, `GHOST_OPACITY` = 0,42, `GHOST_TINT` = 0,45, `GHOST_TINT_COLOR` = `0x7fb8ff` |
+| Stockage | `localStorage`, au plus 60 000 caractères base64 par fantôme | `GHOST_MAX_STORED_CHARS` = 60 000 |
+| Partage | Lien `?ghost=…` (8 192 caractères max) pour défier un ami | `GHOST_MAX_LINK_CHARS` = 8 192 |
+| Écarts | Écart au fantôme affiché 2,5 s à chaque porte | `GHOST_SPLIT_SHOW_TIME` = 2,5 s |
+| Records (toutes courses) | **Choix du PO** : meilleur tour et temps total ne sont enregistrés **qu'à l'arrivée** d'un humain local ; une course abandonnée ou reprise par l'IA (autopilote, déconnexion) ne compte pas | — |
 
 ---
 
@@ -458,6 +540,18 @@ Valeurs communes : `roadHalfWidth` = 9 m, `wallHalfWidth` = 13 m. Dans les passa
 - **Aucune marque déposée, aucun logo ni enseigne réelle** : enseignes génériques (« Frites », « Gelati », « Café »), véhicules sans logo.
 - Aucun personnage, figurant ni foule : les terrasses et les étals sont vides ou garnis d'objets (règle §1). Les animaux (mouettes, chats, vaches) sont autorisés.
 - Budget : ≤ 1 500 triangles par prop, instanciés ; ≤ 8 draw calls de détails locaux par ville.
+
+### 7.0 Variantes de circuits
+
+Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé aux records et aux fantômes (§6.3) : chaque variante a ses propres records. Code `src/track/variants/` et `src/track/props/<ville>/`. _Révise la position du §6.1 (« pas de variantes ») : les variantes existent hors Grands Prix ; les coupes restent en version normale._
+
+| Variante | Circuits | Effet de jeu | Constantes |
+|---|---|---|---|
+| `normal` | Tous | — | — |
+| `mirror` (Miroir) | Tous, y compris les futurs | Symétrie gauche/droite complète (tracé, grille, tremplins, boîtes, raccourcis, obstacles mobiles) ; textes des panneaux remis à l'endroit. Longueur et checkpoints identiques | — |
+| `rain` (sous la pluie) | Hambourg | Ciel gris, brouillard dense. Grip ×0,85 sur tout le circuit ; flaques supplémentaires (surface eau) : grip 0,7 et vitesse max ×0,95, puis ×0,85 global | `VARIANT_RAIN_GRIP_MULT` = 0,85, `VARIANT_RAIN_PUDDLE_GRIP` = 0,7, `VARIANT_RAIN_PUDDLE_SPEED` = 0,95 |
+| `night` (Fête des Lumières) | Lyon | Nuit, lumignons, projections sur les façades, flaques de lumière des lampadaires. Purement visuel | — |
+| `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. Satire du rituel, pas des grévistes : barrières et banderoles génériques, **aucun personnage** (§1) | — |
 
 ### 7.1 Circuit de test (M1)
 
@@ -596,6 +690,24 @@ Tracé, dans le sens de la course :
 | Détails locaux | 1) **Gelateria** : vitrine réfrigérée de bacs de glace colorés, enseigne « Gelati ». 2) **Pizza al taglio** : comptoir à grandes plaques rectangulaires. 3) **Petite citadine italienne bombée** façon années 60 (générique, sans logo), garée de travers dans les ruelles. 4) **Scooters rétro** génériques garés en épi (distincts des scooters mobiles A13). 5) **Terrasse de trattoria** à nappes à carreaux rouges et blancs, fiasques de chianti. 6) **Chats de Largo Argentina** : 4 à 6 chats posés sur les ruines (décor, sans collision ; aucun lien avec une signature). 7) Fontanelle (borne-fontaine en fonte) sur les places. 8) Linge tendu entre les façades des ruelles |
 | Note | Les scooters et les voitures de l'Étoile partagent un même système d'**obstacles mobiles sur spline** (§10) |
 
+### 7.8 Berlin — « Spree Express » (8e circuit), ≈ 1 935 m
+
+Source : `docs/research-berlin.md` ; code `src/track/cities/berlin.ts` (propriétaire `agent-track-artist`, constantes de surface `BERLIN_*` locales au fichier). Hors Grands Prix (§6.1).
+
+| # | Séquence | Détail |
+|---|---|---|
+| 1 | **Porte de Brandebourg** (départ) | 5 passages entre les piles (piles = obstacles fixes, R 0,8 m) ; Pariser Platz pavée ; **pad 1** |
+| 2 | **Reichstag** | Virage à droite autour de la coupole de verre |
+| 3 | **Tiergarten** → **Großer Stern** | Forêt (boîtes 1), puis 135° à gauche en drift autour de la Colonne de la Victoire |
+| 4 | **Potsdamer Platz** | Chicane R ≈ 22 m entre tours de verre, rails de tram (grip 0,9), 3 flaques (grip 0,75) |
+| 5 | **Checkpoint Charlie** | La piste contourne le bloc ; **raccourci** = corde pavée de 7 m le long de la guérite symbolique (grip 0,9, ≈ −1,2 s) |
+| 6 | **East Side Gallery** → **Oberbaumbrücke** | Fresques génériques, boîtes 2 ; passage sous le viaduc en brique, rame de métro jaune animée au-dessus (décor), **2 pads** |
+| 7 | **Fernsehturm** | Virage à gauche autour de la tour, rails de tram |
+| 8 | **Île aux Musées** (Berliner Dom) | **Grand tremplin** (16) au-dessus du quai |
+| 9 | **Unter den Linden** | Ligne droite d'arrivée bordée de tilleuls, **pad 4**, boîtes 3 |
+
+Pavés : grip 0,95, vitesse ×0,98. Garde-fous §1 : guérite et Mur évoqués par des objets et des fresques génériques, aucun personnage, aucune référence mémorielle traversée par la piste.
+
 ---
 
 ## 8. Direction artistique & performance
@@ -619,6 +731,22 @@ Tracé, dans le sens de la course :
 | Ombres | Shadow map 2048 qui suit le joueur (frustum ≈ 60 m) ; `castShadow` sur les karts et les objets ; décor en blob ou ombres précuites | — |
 | Pixel ratio | min(devicePixelRatio, 1,5) ; option « Haute » à 2 | — |
 | Temps de frame | ≤ 12 ms | 16,6 ms |
+
+### 8.1 Audio : mixage par défaut
+
+100 % Web Audio synthétique (`src/audio/`). Bus séparés réglables (touche M, `ui/AudioSettings.ts`, persistés), puis bus maître (0,8) → compresseur doux → limiteur (plafond ≈ −1 dBFS).
+
+| Bus | Défaut | Constante (`src/audio/audioMath.ts`) |
+|---|---|---|
+| Musique | 70 | `DEFAULT_MUSIC_VOLUME` = 0,7 |
+| Effets | 80 | `DEFAULT_SFX_VOLUME` = 0,8 |
+| Moteur | 35 | `DEFAULT_ENGINE_VOLUME` = 0,35 (le moteur reste présent sans masquer musique ni voix) |
+| Voix | 80 | `DEFAULT_VOICE_VOLUME` = 0,8 |
+
+- **Ducking** : la musique baisse de **−10 dB** (gain 0,316, `VOICE_DUCK_GAIN` dans `src/audio/Voice.ts`) pendant une réplique, attaque 50 ms, retour 150 ms. _Le commentaire d'en-tête de `Voice.ts` mentionne encore −6 dB : la valeur de référence est −10 dB._
+- **Jingles** (`src/audio/score/jingles.ts`) : `start` (au vert, transposé dans la tonalité du thème de la ville), `victory` (arrivée 1er), `finish` (arrivée hors 1re place) et `podium` (enchaîné à la coupure du thème si le joueur finit dans le top 3). Le choix du jingle d'arrivée attend un court délai pour que le classement soit stabilisé.
+- Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
+- Écran partagé : l'écoute (position de l'écouteur, priorités) suit **J1** (écart validé, §12.1).
 
 ---
 
@@ -660,8 +788,8 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 
 **`agent-engine-dev` — constantes à créer (M3/M4)**
 - `MOVING_OBSTACLE_SPEED_MULT` = 0,7 et `MOVING_OBSTACLE_SLOW_TIME` = 0,5 s 🆕 (voitures de l'Étoile, scooters de Rome).
-- `GP_POINTS` = [15, 12, 10, 8, 6, 4, 2, 1] 🆕 (M4).
-- `GHOST_SAMPLE_HZ` = 30 et `GHOST_ALPHA` = 0,4 🆕 (M4, A10).
+- `GP_POINTS` = [15, 12, 10, 8, 6, 4, 2, 1] ✅ créé, avec `GP_LAPS` et `GP_LANDSLIDE_GAP` (§6.1).
+- Fantôme ✅ créé sous les noms `GHOST_SAMPLE_RATE` = 30 et `GHOST_OPACITY` = 0,42 (au lieu de `GHOST_SAMPLE_HZ` / `GHOST_ALPHA` = 0,4), plus `TT_*` (§6.3).
 
 **`agent-track-artist`**
 - **Maintenant (v0.2)** : épingle du circuit de test élargie de R 15 m à **R ≈ 20 m** ; règle générale : courbe à drifter **R ≥ 20 m** (≥ 16 m en montée) (§3.3).
@@ -716,14 +844,17 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 
 ## 11. Roadmap des milestones
 
-| Milestone | Version | Contenu principal |
-|---|---|---|
-| M1 | v0.1 ✅ | Physique de conduite, drift et mini-turbos, figures, caméra, circuit de test, HUD de base |
-| M2 | v0.2 | **Retuning du drift (§3.8)**, objets communs, bots et rubber-banding, départ turbo, aspiration, signatures (prototype sur 4 persos), roster de 8 _(périmètre M2 repris du §2, à confirmer par le lead)_ |
-| M3 | v0.3 | Roster complet (16), signatures finalisées ; circuits **Lyon, Hambourg, Monistrol, Lille** ; surfaces terre/eau/pavés ; ponts mobiles et gués |
-| M4 | v0.4 | Circuits **Paris et Rome** ; obstacles mobiles ; **minimap** ; **ghost du meilleur tour** ; **Grands Prix** (Coupe de France, Sommet Européen, Tour d'Europe) ; déblocables |
-| M5 | v0.5 | Polish ; audio Web Audio ; particules avancées ; menu d'options et accessibilité ; bandeau d'actu (A14) ; application macOS |
-| M6 | v0.6 | **Multijoueur** : écran partagé à 2 (§12.1) et en ligne pair-à-pair jusqu'à 8, avec hôte autoritaire (§12.2) ; **mobile** : contrôles tactiles, HUD adapté, préréglage qualité, PWA (§13). Hébergement statique (GitHub Pages ou GitLab Pages), **sans serveur dédié** |
+État au 2026-12-20 : **M2 à M6 sont largement livrés en pré-version** (code présent et branché, build vert), mais **la validation QA complète v0.3 (`npm run test:all` + revue humaine) reste à faire**. Aucune case n'est réputée close tant que `agent-qa-tester` ne l'a pas cochée dans `BACKLOG.md`.
+
+| Milestone | Version | Contenu principal | État |
+|---|---|---|---|
+| M1 | v0.1 | Physique de conduite, drift et mini-turbos, figures, caméra, circuit de test, HUD de base | ✅ Validé |
+| M2 | v0.2 | Retuning du drift (§3.8), objets communs, bots et rubber-banding, départ turbo, aspiration (A11), signatures, pièces « 1 € RF » (§5.1) | 🟡 Livré en pré-version ; bots relevés en v0.3 (§6.0) |
+| M3 | v0.3 | Roster complet (16), signatures finalisées ; circuits **Lyon, Hambourg, Monistrol, Lille** ; surfaces terre/eau/pavés ; ponts mobiles et gués | 🟡 Livré en pré-version |
+| M4 | v0.4 | Circuits **Paris et Rome** ; obstacles mobiles ; minimap ; contre-la-montre et fantôme (§6.3) ; Grands Prix (§6.1) ; déblocables ; **Berlin, 8e circuit** (§7.8) ; variantes miroir / pluie / nuit / grève (§7.0) | 🟡 Livré en pré-version |
+| M5 | v0.5 | Polish ; audio Web Audio et voix (§8.1) ; particules avancées ; menu d'options et accessibilité ; **mode Bataille « Débat télévisé »** (§6.2) ; bandeau d'actu (A14, optionnel) ; application macOS | 🟡 Largement livré en pré-version (A14 et app macOS à confirmer) |
+| M6 | v0.6 | **Multijoueur** : écran partagé à 2 (§12.1) et en ligne pair-à-pair jusqu'à 8, hôte autoritaire (§12.2) ; **mobile** : contrôles tactiles, HUD adapté, qualité, PWA (§13). Hébergement statique (GitHub Pages ou GitLab Pages), **sans serveur dédié** | 🟡 Écran partagé et mobile livrés en pré-version ; **en ligne signalé non fonctionnel par le PO**, à diagnostiquer |
+| — | v0.3 QA | Validation QA complète de la pré-version (build, unit, e2e, FPS, cases du backlog), puis revue humaine | ⏳ À faire |
 
 ---
 
@@ -740,13 +871,13 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 |---|---|---|
 | Joueurs | 2 humains, plus 6 bots pour compléter la grille de 8 | `SPLIT_PLAYERS` = 2 🆕 |
 | Périphériques | (a) J1 au clavier et J2 sur la manette 1 (**défaut**) ; (b) J1 sur la manette 1 et J2 sur la manette 2 ; (c) dépannage : 2 joueurs sur un seul clavier (voir ci-dessous). Un écran « Appuyez sur A ou Espace pour rejoindre » attribue les périphériques | — |
-| Clavier partagé (c) | Touches physiques (`event.code`). J1 : W A S D, drift `ShiftLeft`, objet `KeyE`, signature `KeyQ`. J2 : flèches, drift `ShiftRight`, objet `ControlRight`, signature `Period`. On prévient du risque de ghosting (touches non détectées sur certains claviers) | — |
-| Viewports | Partage **haut / bas** (J1 en haut), avec un séparateur de 4 px. Chaque moitié est très large (32:9) : le FOV vertical est multiplié par 0,8 pour garder un champ horizontal raisonnable. Option « côte à côte » dans les Options | `SPLIT_FOV_MULT` = 0,8 🆕 |
+| Clavier partagé (c) | Touches physiques (`event.code`, `src/core/keyBindings.ts`). J1 : W A S D (ZQSD en AZERTY), drift `Space`/`ShiftLeft`, objet `KeyE`/`KeyX`, signature `KeyQ`/`KeyC`, replacer `R`. J2 : flèches, drift `ShiftRight`/`Numpad0`, objet **`AltRight` (Option droite)**/`NumpadDecimal`, signature `Period`/`Slash`/`Numpad1`, replacer `Backspace`. **Écart validé** : l'objet de J2 était prévu sur Ctrl droit ; aucun Ctrl n'est utilisé en écran partagé car Ctrl+W (J1 accélère pendant que J2 tire) fermerait l'onglet. Touches globales (Échap, P, H, N, M, F, Entrée, Tab) attribuées à aucun joueur. On prévient du risque de ghosting | — |
+| Viewports | Choix **automatique** selon le ratio de la fenêtre : **haut / bas** (J1 en haut, défaut) ; **gauche / droite** (J1 à gauche) si largeur/hauteur ≥ 2,2. Séparateur de 4 px. **Écart validé** : au lieu de réduire le FOV de ×0,8, le **champ horizontal du solo (16:9) est conservé** en haut/bas, le FOV vertical étant réduit d'autant. _Demande PO en cours : choix manuel haut/bas ou gauche/droite pour comparer (voir `BACKLOG.md`)_ | `SPLIT_VERTICAL_MIN_ASPECT` = 2,2, `SPLIT_FOV_REF_ASPECT` = 16/9 ✅ (`SPLIT_FOV_MULT` abandonné) |
 | Rendu | Un seul `WebGLRenderer`, une seule scène, 2 `CameraRig`, rendu avec `setViewport` et `setScissor` | — |
 | HUD | Dupliqué pour chaque viewport, à l'échelle ×0,75 : vitesse, tour, position, jauges de drift et de signature, objet, messages et bulles. Restent **communs** : les feux de départ (au centre, sur le séparateur), la minimap (une seule, à droite du séparateur, avec les 2 joueurs mis en évidence), le tableau final et la pause (un seul joueur peut la déclencher, elle met les deux en pause) | `SPLIT_HUD_SCALE` = 0,75 🆕 |
 | Caméra | Une caméra par joueur, avec le même réglage qu'en solo. Shake et FOV boost sont propres à chaque joueur | — |
-| Audio | Un seul mix, avec l'écouteur placé au milieu des 2 karts. Le moteur de chaque joueur est joué à 70 % | — |
-| Qualité | Préréglage « Écran partagé » appliqué d'office : pixelRatio 1, une seule shadow map 1024 centrée sur le barycentre des 2 karts (frustum 80 m), sinon ombres en blob ; `fogFar` × 0,75 ; particules plafonnées à 50 % ; props de décor coupés au-delà de 120 m | `SPLIT_FOG_MULT` = 0,75, `SPLIT_PARTICLE_MULT` = 0,5, `SPLIT_PROP_CULL_DIST` = 120 🆕 |
+| Audio | Un seul mix. **Écart validé** : l'écoute (écouteur, moteur principal, spatialisation des autres karts) suit **J1**, au lieu d'un écouteur au milieu des 2 karts (qui donnait une spatialisation incohérente pour les deux) | — |
+| Qualité | Préréglage « Écran partagé » appliqué d'office : pixelRatio 1 ; une seule shadow map 1024 centrée sur le barycentre des 2 karts (demi-côté du frustum 40 m) ; `fogFar` × 0,75 et plan lointain = fin du brouillard + 30 m ; LOD des monuments × 0,6 (bascule plus tôt sur le modèle simple) ; particules par kart coupées au-delà de 60 m de la caméra la plus proche ; LOD des karts par vue : roues masquées au-delà de 24 m, visage au-delà de 45 m ; étiquettes de nom masquées au-delà de 45 m | `SPLIT_PIXEL_RATIO` = 1, `SPLIT_SHADOW_MAP` = 1024, `SPLIT_SHADOW_HALF` = 40, `SPLIT_FOG_MULT` = 0,75, `SPLIT_FAR_MARGIN` = 30, `SPLIT_LOD_SCALE` = 0,6, `SPLIT_FX_FAR` = 60, `SPLIT_KART_WHEEL_LOD_DIST` = 24, `SPLIT_KART_FACE_LOD_DIST` = 45, `SPLIT_TAG_DIST` = 45 ✅ (`SPLIT_PARTICLE_MULT`, `SPLIT_PROP_CULL_DIST` non créés) |
 | Budget | ≤ 110 draw calls par viewport (≤ 220 au total) ; 60 FPS sur Apple Silicon ; frame ≤ 16,6 ms | — |
 | Grille et règles | Les 2 humains partent en dernier, comme le joueur en solo, dans un ordre tiré au hasard. Rubber-banding des bots calculé sur l'humain le mieux classé | — |
 | Hors périmètre | 3 ou 4 joueurs locaux ; écran partagé sur mobile ; écran partagé combiné au jeu en ligne | — |
@@ -793,13 +924,13 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 | Simulation | **Sur l'hôte uniquement** : physique (120 Hz), collisions, objets, signatures, bots, checkpoints, classement, arrivée. Le RNG reste celui du `RaceManager` (seedé) | — |
 | Tick réseau | 60 Hz = 2 pas de physique. Chaque tick est numéroté (`uint32`) | `NET_TICK_STEPS` = 2 🆕 |
 | Inputs client → hôte | Envoyés à **chaque tick (60 Hz)** sur `fast`. Chaque paquet contient le numéro de tick et les **4 derniers inputs** (redondance contre les pertes). Un input tient sur 4 octets : `steer` int8, `throttle` uint8, `brake` uint8, puis un octet de bits (drift, trick, useItem, useSignature, trickDir sur 3 bits) | `NET_INPUT_REDUNDANCY` = 4 🆕 |
-| Application côté hôte | Chaque input est appliqué au tick qu'il porte. S'il manque, l'hôte répète le dernier input reçu pendant au plus 250 ms, puis passe à un input neutre. Le **départ turbo** est évalué à partir des ticks des inputs, ce qui rend la latence sans effet sur son timing | `NET_INPUT_HOLD` = 0,25 s 🆕 |
+| Application côté hôte | Chaque input est appliqué au tick qu'il porte. S'il manque, l'hôte répète le dernier input reçu pendant au plus 250 ms, puis passe à un input neutre. Au-delà de 6 ticks en file d'attente, l'hôte rattrape son retard. Le **départ turbo** est évalué à partir des ticks des inputs, ce qui rend la latence sans effet sur son timing | `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6 ✅ |
 | Snapshots hôte → clients | **30 Hz** (un tick sur 2) sur `fast`. Chaque snapshot porte le tick de l'hôte et, pour chaque client, le **dernier tick d'input reçu de lui** (ack). Si la bande passante sature (RTT > 250 ms pendant 2 s) : 20 Hz | `NET_SNAPSHOT_HZ` = 30, `NET_SNAPSHOT_HZ_LOW` = 20 🆕 |
 | Contenu d'un snapshot par kart (≈ 22 o) | Position 3 × int16 quantifiée à **2 cm** (± 655 m autour du centre du circuit), yaw uint16, vélocité 3 × int16 à 1 cm/s, bits d'état sur 16 bits (drift, niveau de drift sur 2 bits, boost, en l'air, figure, désactivé, bouclier, signature active), tour et porte (1 o), rang (1 o), objet tenu ou roulette (1 o), charge de signature (1 o, 0..255) | `NET_POS_QUANT` = 0,02 m 🆕 |
 | Objets en vol | Jusqu'à 16, à 8 o chacun : type, propriétaire, position int16 × 3 | `NET_MAX_PROJECTILES` = 16 🆕 |
 | Événements fiables (`rel`) | `itemGet`, `itemUse`, `hit` (avec `effect`), `shieldBlock`, `signature`, `lap`, `finish`, `countdown`, bulles de réplique, `playerLeft`, `hostLeft`. C'est le même format que `GameEvent`, sérialisé en JSON compact (rare, quelques événements par seconde) | — |
 | Prédiction locale | Le client simule **son propre kart** avec `Kart.step`, sur la même piste et avec ses propres inputs, sans attendre l'hôte. Les autres karts ne sont pas pris en compte dans cette prédiction | — |
-| Réconciliation | À chaque snapshot, le client restaure l'état de son kart donné par l'hôte au tick acquitté, puis **rejoue les inputs non acquittés** (au plus 15 ticks, soit 250 ms, ou 30 pas de physique). L'écart visuel qui en résulte est **lissé** sur 100 ms s'il est inférieur à 3 m. Au-delà (culbute, collision manquée), le kart est replacé d'un coup | `NET_RECONCILE_MAX_TICKS` = 15, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m 🆕 |
+| Réconciliation | **Écart validé : correction linéaire, sans rejeu** (`src/net/reconcile.ts`). Le client garde un historique de ses poses prédites (128 ticks). À chaque snapshot acquittant le tick A, erreur = pose de l'hôte en A − pose prédite en A ; on retranche les corrections déjà appliquées depuis A. Le reste est **ignoré sous 0,5 m**, **lissé sur 100 ms** jusqu'à 3 m (une correction entamée va jusqu'au bout, hystérésis), et appliqué **d'un coup au-delà de 3 m** ou d'un grand écart de cap (culbute, collision manquée). Motif : `Kart.step` a des effets de bord (sons, particules, compteurs) qu'un « rembobinage + rejeu » dupliquerait ; la correction linéaire est équivalente au premier ordre | `NET_HISTORY_TICKS` = 128, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m ✅ (`NET_RECONCILE_MAX_TICKS` non créé) |
 | Autres karts | **Interpolation** entre deux snapshots, avec un **tampon de 100 ms**. Si un snapshot manque, extrapolation pendant 150 ms au plus, puis le kart se fige | `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s 🆕 |
 | Horloge | Au lobby, 5 pings ; on garde celui au RTT minimal pour estimer le décalage avec l'horloge de l'hôte. L'estimation est réajustée par les snapshots | — |
 | Départ synchronisé | L'hôte envoie `start{ seed, circuit, tours, cc, grille, pilotes, startAt }` avec `startAt` = heure de l'hôte + 2 s. Tous les clients lancent les feux à `startAt` corrigé du décalage. Les feux ont la même durée qu'en solo | `NET_START_DELAY` = 2 s 🆕 |
@@ -812,7 +943,9 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 - côté client, en émission : 60 × (16 + 60) o ≈ **4,5 Ko/s (≈ 36 kbit/s)** ;
 - côté hôte avec 7 clients, en émission : ≈ **78 Ko/s (≈ 0,63 Mbit/s)** ; en réception : ≈ 32 Ko/s.
 
-Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » Constante : `NET_BW_BUDGET_HOST_KBPS` = 800 🆕.
+Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
+
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 1, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -852,6 +985,20 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 | Option | **Inclinaison (gyroscope)** | Désactivée par défaut. Une inclinaison de ± 25° (axe `gamma` corrigé selon l'orientation du paysage) donne `steer` = ± 1, avec une zone morte de 3°. Bouton « Recalibrer ». Sur iOS, il faut appeler `DeviceOrientationEvent.requestPermission()` lors d'un toucher | `TILT_MAX_DEG` = 25, `TILT_DEADZONE_DEG` = 3 🆕 |
 | Haut à droite | Pause (44 px) | Remplace Échap. Le menu de pause contient « Replacer le kart » (remplace R) et « Aide » | — |
 
+**Valeurs implémentées (écart validé)** : les constantes tactiles vivent dans **`src/mobile/config.ts`** et non dans `physics/tuning.ts` : ce sont des réglages d'ergonomie d'entrée (comme la zone morte manette d'`Input.ts`), sans effet sur la physique. Elles remplacent les noms `TOUCH_*` / `TILT_*` / `MOBILE_*` / `HAPTIC_*` prévus ci-dessus et en §13.3–13.4 :
+
+| Réglage | Valeur | Constante (`src/mobile/config.ts`) |
+|---|---|---|
+| Joystick : rayon de braquage max, zone morte, courbe | 70 px, 0,12, exposant 1,35 (plus précis au centre) | `JOYSTICK_RADIUS`, `JOYSTICK_DEADZONE`, `JOYSTICK_EXPO` |
+| Joystick flottant : la base suit le doigt au-delà de | 1,4 × rayon | `JOYSTICK_FOLLOW` |
+| Glissé de figure | ≥ 36 px en ≤ 0,45 s | `SWIPE_MIN_DIST`, `SWIPE_MAX_TIME` |
+| Gyroscope | ±28° pour braquage max, zone morte 2,5°, lissage τ = 60 ms | `GYRO_MAX_DEG`, `GYRO_DEADZONE_DEG`, `GYRO_SMOOTH_TAU` |
+| Vibrations | mini-turbo 15 / 25 / 40 ms ; touché 90 ms | `VIBRATE_MINITURBO_MS`, `VIBRATE_HIT_MS` |
+| Qualité | pixelRatio 1,5 max (1 en « low ») ; shadow map 1024 ; particules ×0,5 ; plan lointain = brouillard + 20 m, 420 m max | `MOBILE_MAX_PIXEL_RATIO`, `MOBILE_LOW_PIXEL_RATIO`, `MOBILE_SHADOW_MAP`, `MOBILE_PARTICLE_SCALE`, `MOBILE_FAR_MARGIN`, `MOBILE_MAX_FAR` |
+| Dégradation auto | FPS moyen < 40 pendant 4 s ⇒ préréglage « low » | `AUTO_LOW_FPS`, `AUTO_LOW_DELAY` |
+
+**Départ turbo et accélération automatique (choix du PO)** : l'accélérateur automatique ne s'enclenche qu'au feu vert (rien pendant le compte à rebours, donc jamais de calage) ; il n'y a donc **pas de départ turbo** (A1) en accélération auto. C'est assumé pour garder un départ sans piège au pouce. Le départ turbo reste accessible avec le bouton d'accélérateur (option « Accélérateur manuel »).
+
 **Règles communes**
 - Cibles tactiles d'au moins 44 × 44 pt. Opacité des boutons : 0,45 au repos, 0,8 quand on les touche.
 - Multitouch : on suit chaque doigt par `pointerId`.
@@ -884,7 +1031,7 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 | Résolution dynamique | FPS moyen < 50 sur 3 s : pixelRatio − 0,25. FPS > 58 pendant 10 s : + 0,25 (dans les bornes) | idem | `MOBILE_DPR_STEP` = 0,25 🆕 |
 | Mode économie (option) | Plafond à 30 FPS (rendu une frame sur deux) ; la physique reste à 120 Hz | — | — |
 
-La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour que le jeu en ligne entre mobile et desktop reste cohérent. Le garde-fou `MAX_STEPS_PER_FRAME` = 8 ✅ s'applique. Les bots continuent de tourner sur mobile.
+La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour que le jeu en ligne entre mobile et desktop reste cohérent. Le garde-fou `MAX_STEPS_PER_FRAME` = 5 ✅ s'applique (§3). Les bots continuent de tourner sur mobile.
 
 ### 13.4 PWA, audio, vibrations
 

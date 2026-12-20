@@ -10,12 +10,30 @@ import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
 import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
-import { SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { ITEM_LABELS, ITEM_ORDER, SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg } from './itemIcons';
 import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS } from '../data/characters';
 import { splitControlsHtml } from '../core/keyBindings';
 import './split.css';
+import './hudLayout.css';
+import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
+import { getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABELS } from '../core/SplitScreen';
+
+/** Durée d'un message court (GO !, tour, mini-turbo…) — retour PO : bref, ≤ 1 s. */
+export const POPUP_TIME = 0.95;
+/** Durée de la pastille « NOUVEAU RECORD » sous le chrono (s). */
+export const RECORD_BANNER_TIME = 2.2;
+
+/** Mode mobile actif (classe posée par src/mobile) : libellés tactiles au lieu des touches clavier. */
+function isTouchUi(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
+}
+/** Texte clavier / tactile : l'un ou l'autre est affiché selon `html.mk-mobile` (CSS). */
+function kbTouch(kb: string, touch: string): string {
+  return `<span class="kb-only">${kb}</span><span class="touch-only">${touch}</span>`;
+}
 
 /** Période de rafraîchissement du compteur FPS (s). */
 const FPS_REFRESH = 0.25;
@@ -23,16 +41,14 @@ const LEVEL_COLORS = ['#e8e8e8', '#3fa9ff', '#ff9a1f', '#c04bff'];
 const LEVEL_CHEVRONS = ['', '›', '››', '›››'];
 const TURBO_POPUPS = ['', 'MINI-TURBO !', 'SUPER !', 'ULTRA !'];
 
-/** Affichage des objets : famille = couleur + forme (DESIGN §5, A8). */
-export const ITEM_INFO: Record<ItemKind, { name: string; icon: string; color: string }> = {
-  tract: { name: 'Tract Glissant', icon: '■', color: '#ffd23f' },
-  sondageExpress: { name: 'Sondage Express', icon: '◆', color: '#ff4b4b' },
-  sondageGuide: { name: 'Sondage-Téléguidé', icon: '◆', color: '#ff4b4b' },
-  coalition: { name: 'Coalition Boost', icon: '▲', color: '#3fd16b' },
-  bouclier: { name: 'Bouclier Européen', icon: '●', color: '#3fa9ff' },
-  censure: { name: 'Motion de Censure', icon: '★', color: '#c04bff' },
-};
-const ITEM_KINDS = Object.keys(ITEM_INFO) as ItemKind[];
+/**
+ * Affichage des objets : famille = couleur + pictogramme SVG (DESIGN §5.4, A8).
+ * v0.7 (agent-ai-gameplay) : contenu fourni par `itemIcons.ts` / `items/itemTuning.ts` (12 objets).
+ */
+export const ITEM_INFO: Record<ItemKind, { name: string; icon: string; color: string }> = Object.fromEntries(
+  ITEM_ORDER.map((k) => [k, { name: ITEM_LABELS[k], icon: itemIconSvg(k, '1em'), color: FAMILY_COLORS[ITEM_FAMILY[k]] }]),
+) as Record<ItemKind, { name: string; icon: string; color: string }>;
+const ITEM_KINDS = ITEM_ORDER;
 
 export const CONTROLS_HTML = `
 <table>
@@ -223,6 +239,8 @@ export class Hud {
     Object.assign(this.gpInfoEl.style, { font: '800 13px/1.3 system-ui, sans-serif', color: '#7fd4ff', whiteSpace: 'nowrap' });
     this.lapDeltaEl = el('div', 'hud-lap-delta hidden', tl);
     Object.assign(this.lapDeltaEl.style, { font: '800 18px/1.3 system-ui, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,.7)', whiteSpace: 'nowrap' });
+    // « NOUVEAU RECORD » : pastille dorée sous le chrono (plus de grand bandeau au centre de l'écran).
+    this.recordBannerEl = el('div', 'hud-record-banner', tl);
 
     const pos = el('div', 'hud-pos', layer);
     this.posNum = el('span', 'hud-pos-num', pos, '8e');
@@ -257,7 +275,7 @@ export class Hud {
     this.sigName = el('span', 'hud-sig-name', sigHead, '');
     const bar = el('div', 'hud-sig-bar', this.sigWrap);
     this.sigFill = el('div', 'hud-sig-fill', bar);
-    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, '<kbd>C</kbd> / Y');
+    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, kbTouch('<kbd>C</kbd> / Y', 'bouton SIGNATURE'));
     this.sigHint = el('div', 'hud-sig-hint hidden', this.sigWrap);
 
     // Feux de départ
@@ -268,35 +286,18 @@ export class Hud {
     this.ranking = el('div', 'hud-ranking', layer);
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.popupEl = el('div', 'hud-popup', layer);
-    this.recordBannerEl = el('div', 'hud-record-banner', layer);
-    Object.assign(this.recordBannerEl.style, {
-      position: 'absolute',
-      left: '50%',
-      top: '22%',
-      transform: 'translate(-50%, 0)',
-      padding: '8px 22px',
-      borderRadius: '12px',
-      background: 'linear-gradient(90deg, #b8860b, #ffd23f, #b8860b)',
-      color: '#2a1a00',
-      font: '900 30px/1.2 system-ui, sans-serif',
-      letterSpacing: '1px',
-      boxShadow: '0 4px 18px rgba(0,0,0,.45)',
-      whiteSpace: 'nowrap',
-      pointerEvents: 'none',
-      opacity: '0',
-    });
     this.fpsEl = el('div', 'hud-fps', shared, '-- FPS');
     this.toastEl = el('div', 'hud-toast', shared);
 
     this.help = el('div', 'hud-help hidden', shared, `<h3>Commandes <small>(H pour masquer)</small></h3>${CONTROLS_HTML}`);
     this.help2 = el('div', 'hud-help hud-help-split hidden', shared, `<h3>Commandes à 2 <small>(H pour masquer)</small></h3>${SPLIT_CONTROLS_HTML}`);
-    if (!secondary) el('div', 'hud-help-hint', layer, '<kbd>H</kbd> aide');
+    if (!secondary) el('div', 'hud-help-hint', layer, kbTouch('<kbd>H</kbd> aide', ''));
 
     this.pause = el(
       'div',
       'overlay pause hidden',
       shared,
-      '<div class="title-box"><h1>PAUSE</h1><p><kbd>Échap</kbd> / <kbd>P</kbd> pour reprendre · <kbd>R</kbd> replacer le kart</p></div>',
+      `<div class="title-box"><h1>PAUSE</h1><p>${kbTouch('<kbd>Échap</kbd> / <kbd>P</kbd> pour reprendre · <kbd>R</kbd> replacer le kart', 'Touche « Reprendre » pour repartir')}</p></div>`,
     );
     const pb = el('div', 'menu-buttons', this.pause.firstElementChild as HTMLElement);
     const pauseDefs: [string, PauseChoice][] = [
@@ -306,12 +307,21 @@ export class Hud {
       ['Mode photo (F)', 'photo'],
       ['Menu', 'menu'],
     ];
-    pauseDefs.forEach(([label, c], i) => {
+    pauseDefs.forEach(([label, c]) => {
       const b = el('button', 'menu-btn', pb, label);
       b.addEventListener('click', () => this.onPauseChoice?.(c));
-      b.addEventListener('mouseenter', () => this.selectPause(i));
+      b.addEventListener('mouseenter', () => this.selectPause(this.pauseButtons.indexOf(b)));
       this.pauseButtons.push(b);
     });
+    // Options de la pause (2e rangée) : partage d'écran (2 joueurs), options tactiles (src/mobile)…
+    this.pauseOptions = el('div', 'menu-buttons pause-options', this.pause.firstElementChild as HTMLElement);
+    if (!secondary)
+      this.addPauseOption(
+        'pause-split',
+        () => `Partage : ${SPLIT_PREF_LABELS[getSplitPref()]}`,
+        () => setSplitPref(nextSplitPref()),
+        () => this.splitHelp,
+      );
 
     this.results = el('div', 'overlay results hidden', shared);
     const rb = el('div', 'title-box results-box', this.results, '<h1>Classement</h1>');
@@ -333,6 +343,49 @@ export class Hud {
     });
     this.selectPause(0);
     this.selectResults(0);
+    this.rootEl = root;
+    this.applyMessages(getHudMessages());
+    onHudMessagesChange((m) => this.applyMessages(m));
+  }
+
+  private rootEl: HTMLElement;
+  private readonly pauseOptions: HTMLElement;
+  private readonly pauseOptionDefs: { btn: HTMLButtonElement; label: () => string; visible: () => boolean }[] = [];
+  /** Densité des messages courante (Graphismes) ; posée en classe `msg-<mode>` sur la racine du HUD. */
+  messages: HudMessages = 'compact';
+
+  private applyMessages(m: HudMessages): void {
+    this.messages = m;
+    const r = this.rootEl;
+    r.classList.toggle('msg-full', m === 'full');
+    r.classList.toggle('msg-compact', m === 'compact');
+    r.classList.toggle('msg-min', m === 'minimum');
+    this.powers.mode = m;
+  }
+
+  /**
+   * Ajoute une option à la pause (bouton dont le libellé est recalculé à chaque ouverture / clic).
+   * `visible` : affichée seulement si vrai (ex. partage d'écran à 2 joueurs, options tactiles en mobile).
+   */
+  addPauseOption(cls: string, label: () => string, action: () => void, visible: () => boolean = () => true): void {
+    const b = el('button', `menu-btn pause-opt ${cls}`, this.pauseOptions, label());
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      action();
+      this.refreshPauseOptions();
+    });
+    b.addEventListener('mouseenter', () => this.selectPause(this.pauseButtons.indexOf(b)));
+    this.pauseButtons.push(b);
+    this.pauseOptionDefs.push({ btn: b, label, visible });
+    this.refreshPauseOptions();
+  }
+
+  /** Recalcule libellés / visibilité des options de la pause. */
+  refreshPauseOptions(): void {
+    for (const o of this.pauseOptionDefs) {
+      o.btn.textContent = o.label();
+      o.btn.classList.toggle('hidden', !o.visible());
+    }
   }
 
   private readonly sigKeyEl: HTMLElement;
@@ -343,7 +396,7 @@ export class Hud {
   setKeyLabels(item: string, sig: string): void {
     this.keySig = sig;
     this.sigHintKey = '';
-    this.sigKeyEl.innerHTML = `<kbd>${sig}</kbd> / Y`;
+    this.sigKeyEl.innerHTML = kbTouch(`<kbd>${sig}</kbd> / Y`, 'bouton SIGNATURE');
     this.powers.keyLabels = { item: `${item} / X manette`, sig: `${sig} / Y` };
   }
 
@@ -449,12 +502,12 @@ export class Hud {
     b.getAnimations?.().forEach((a) => a.cancel());
     b.animate?.(
       [
-        { transform: 'translate(-50%, 0) scale(0.5)', opacity: 0 },
-        { transform: 'translate(-50%, 0) scale(1.1)', opacity: 1, offset: 0.12 },
-        { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.8 },
-        { transform: 'translate(-50%, -20px) scale(1)', opacity: 0 },
+        { transform: 'scale(0.7)', opacity: 0 },
+        { transform: 'scale(1.06)', opacity: 1, offset: 0.1 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.85 },
+        { transform: 'scale(1)', opacity: 0 },
       ],
-      { duration: 2600, easing: 'ease-out', fill: 'forwards' },
+      { duration: RECORD_BANNER_TIME * 1000, easing: 'ease-out', fill: 'forwards' },
     );
   }
 
@@ -511,7 +564,10 @@ export class Hud {
 
   showPause(v: boolean): void {
     this.pause.classList.toggle('hidden', !v);
-    if (v) this.selectPause(0);
+    if (v) {
+      this.refreshPauseOptions();
+      this.selectPause(0);
+    }
   }
   toggleHelp(): void {
     const open = this.help.classList.contains('hidden') && this.help2.classList.contains('hidden');
@@ -533,9 +589,15 @@ export class Hud {
   /** Navigation clavier/manette dans le menu pause. */
   pauseNav(a: MenuAction): void {
     const n = this.pauseButtons.length;
-    if (a === 'up' || a === 'left') this.selectPause((this.pauseSel + n - 1) % n);
-    else if (a === 'down' || a === 'right') this.selectPause((this.pauseSel + 1) % n);
-    else if (a === 'confirm') this.pauseButtons[this.pauseSel].click();
+    if (a === 'up' || a === 'left' || a === 'down' || a === 'right') {
+      const d = a === 'up' || a === 'left' ? n - 1 : 1;
+      let i = this.pauseSel;
+      for (let k = 0; k < n; k++) {
+        i = (i + d) % n;
+        if (!this.pauseButtons[i].classList.contains('hidden')) break;
+      }
+      this.selectPause(i);
+    } else if (a === 'confirm') this.pauseButtons[this.pauseSel].click();
   }
   /** Navigation dans le tableau final. */
   resultsNav(a: MenuAction): void {
@@ -552,12 +614,12 @@ export class Hud {
     p.getAnimations().forEach((a) => a.cancel());
     p.animate(
       [
-        { transform: 'translate(-50%, 0) scale(0.4)', opacity: 0 },
-        { transform: 'translate(-50%, 0) scale(1.15)', opacity: 1, offset: 0.2 },
-        { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.7 },
-        { transform: 'translate(-50%, -30px) scale(1)', opacity: 0 },
+        { transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 },
+        { transform: 'translate(-50%, 0) scale(1.08)', opacity: 0.9, offset: 0.15 },
+        { transform: 'translate(-50%, 0) scale(1)', opacity: 0.85, offset: 0.7 },
+        { transform: 'translate(-50%, -10px) scale(1)', opacity: 0 },
       ],
-      { duration: 1200, easing: 'ease-out', fill: 'forwards' },
+      { duration: POPUP_TIME * 1000, easing: 'ease-out', fill: 'forwards' },
     );
   }
 
@@ -688,7 +750,7 @@ export class Hud {
       const rolling = itemKey.startsWith('r:');
       if (kind) {
         const info = ITEM_INFO[kind];
-        this.itemIcon.textContent = info.icon;
+        this.itemIcon.innerHTML = info.icon;
         this.itemIcon.style.color = info.color;
         this.itemName.textContent = rolling ? '…' : info.name;
       } else {
@@ -711,7 +773,7 @@ export class Hud {
     }
     if (this.sigHintTime > 0) {
       this.sigHintTime = Math.max(0, this.sigHintTime - dt);
-      const key = this.gamepad ? 'Y' : this.keySig;
+      const key = isTouchUi() ? 'SIGNATURE' : this.gamepad ? 'Y' : this.keySig;
       if (key !== this.sigHintKey) {
         this.sigHintKey = key;
         this.sigHint.textContent = `${key} : ${this.sigHintText}`;

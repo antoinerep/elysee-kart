@@ -62,6 +62,11 @@ export class CameraRig {
    * réduit pour garder le champ HORIZONTAL du solo (kart à la même taille, image recadrée en hauteur). 0 = off.
    */
   fovRefAspect = 0;
+  /**
+   * Écran partagé gauche/droite : ratio de référence minimal. Si le viewport est plus étroit, le FOV vertical est
+   * élargi (plafonné à `SPLIT_V_FOV_MAX`) pour garder un champ HORIZONTAL proche de ce ratio. 0 = off.
+   */
+  fovMinAspect = 0;
   /** Point visé (monde) : sert au test d'occlusion. */
   get lookTarget(): THREE.Vector3 {
     return this.lookPos;
@@ -193,6 +198,11 @@ export class CameraRig {
     let fovGoal = fovTarget;
     if (this.fovRefAspect > 0 && cam.aspect > this.fovRefAspect) {
       fovGoal = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fovTarget) / 2) * (this.fovRefAspect / cam.aspect)));
+    } else if (this.fovMinAspect > 0 && cam.aspect < this.fovMinAspect) {
+      fovGoal = Math.min(
+        T.SPLIT_V_FOV_MAX,
+        2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fovTarget) / 2) * (this.fovMinAspect / cam.aspect))),
+      );
     }
     const fov = damp(cam.fov, fovGoal, 4, dt);
     if (Math.abs(fov - cam.fov) > 0.01) {

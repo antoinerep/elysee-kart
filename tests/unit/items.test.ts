@@ -47,7 +47,7 @@ describe('Objets — roulette pondérée par rang (§5)', () => {
     itemWeights(8, 29.9, false, w);
     expect(w[censure]).toBe(0);
     itemWeights(8, 30, false, w);
-    expect(w[censure]).toBe(15);
+    expect(w[censure]).toBe(I.ITEM_WEIGHTS_BY_RANK[7][censure]);
     itemWeights(8, 100, true, w);
     expect(w[censure]).toBe(0);
     for (let i = 0; i < 5000; i++) expect(rollItem(7, 10, false, Math.random())).not.toBe('censure');
@@ -62,11 +62,11 @@ describe('Objets — roulette pondérée par rang (§5)', () => {
       const k = rollItem(8, 60, false, x / 2147483647);
       counts[k] = (counts[k] ?? 0) + 1;
     }
-    const row = I.ITEM_WEIGHTS_BY_RANK[3];
+    const row = I.ITEM_WEIGHTS_BY_RANK[7];
     I.ITEM_ORDER.forEach((k, i) => expect(Math.abs((counts[k] ?? 0) / N - row[i] / 100)).toBeLessThan(0.015));
     for (let i = 0; i < 3000; i++) {
       const k = rollItem(1, 100, false, i / 3000);
-      expect(['coalition', 'censure']).not.toContain(k);
+      expect(I.STRONG_ITEMS).not.toContain(k);
     }
   });
 });

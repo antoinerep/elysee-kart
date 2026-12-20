@@ -13,6 +13,8 @@
     "test:all": "npm run build && npm run test && npm run test:e2e"
   },
   "dependencies": {
+    "@trystero-p2p/mqtt": "^0.27.0",
+    "nostr-tools": "^2.26.1",
     "three": "^0.187.0",
     "trystero": "^0.27.0"
   },

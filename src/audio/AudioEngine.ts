@@ -646,7 +646,9 @@ export class AudioEngine {
         break;
       case 'itemUse': {
         const item = e.item ?? itemFromLabel(e.label);
-        if (e.racerId === me || item === 'censure') this.itemSound(T, t, item, e.racerId === me ? 1 : 0.6);
+        // Objets « de zone » (Censure, Grève, Référendum) : entendus par tous.
+        const global = item === 'censure' || item === 'greve' || item === 'referendum';
+        if (e.racerId === me || global) this.itemSound(T, t, item, e.racerId === me ? 1 : 0.6);
         break;
       }
       case 'hit':
@@ -716,6 +718,39 @@ export class AudioEngine {
         noiseBurst(T, t + 0.14, 0.06, 0.3 * vol, 'bandpass', 900, 700, 3);
         playNote(T, 'bell', 43, t + 0.32, 1.1, 1.0 * vol);
         sweep(T, 'triangle', t + 1.0, 0.35, 0.1 * vol, 420, 140);
+        break;
+      case 'langueDeBois':
+        // « Toc-toc » de bois creux (blocs) puis un petit « blabla » nasal.
+        noiseBurst(T, t, 0.04, 0.22 * vol, 'bandpass', 700, 650, 6);
+        noiseBurst(T, t + 0.09, 0.04, 0.2 * vol, 'bandpass', 520, 480, 6);
+        for (let i = 0; i < 4; i++) sweep(T, 'square', t + 0.2 + i * 0.07, 0.05, 0.04 * vol, 330 + (i % 2) * 60, 300);
+        break;
+      case 'promesse':
+        // Arpège « cadeau » trop beau pour être vrai… qui se dégonfle.
+        [72, 76, 79, 84].forEach((m, i) => playNote(T, 'bell', m, t + i * 0.05, 0.25, 0.6 * vol));
+        sweep(T, 'triangle', t + 0.3, 0.4, 0.08 * vol, 600, 150);
+        break;
+      case 'tripleSondage':
+        // Trois sifflements montants en cascade.
+        for (let i = 0; i < 3; i++) sweep(T, 'sine', t + i * 0.09, 0.18, 0.1 * vol, 900 + i * 300, 1800 + i * 300, 0.01);
+        break;
+      case 'referendum':
+        // Bulletin glissé dans l'urne (froissement) + « ding » de dépouillement.
+        noiseBurst(T, t, 0.18, 0.12 * vol, 'bandpass', 3000, 2000, 2);
+        playNote(T, 'bell', 79, t + 0.22, 0.5, 0.8 * vol);
+        playNote(T, 'bell', 74, t + 0.36, 0.6, 0.7 * vol);
+        break;
+      case 'greve':
+        // Corne de manif (deux tons) + sifflets.
+        sweep(T, 'sawtooth', t, 0.35, 0.08 * vol, 311, 311);
+        sweep(T, 'sawtooth', t + 0.38, 0.45, 0.08 * vol, 262, 255);
+        sweep(T, 'square', t + 0.1, 0.08, 0.05 * vol, 2600, 2900);
+        sweep(T, 'square', t + 0.25, 0.08, 0.05 * vol, 2600, 2900);
+        break;
+      case 'remaniement':
+        // Fanfare montante + souffle de réacteur.
+        [60, 64, 67, 72, 76].forEach((m, i) => playNote(T, 'pulse', m, t + i * 0.045, 0.3, 0.9 * vol));
+        noiseBurst(T, t, 0.8, 0.12 * vol, 'lowpass', 900, 3000);
         break;
       default:
         sweep(T, 'square', t, 0.08, 0.08 * vol, 660);

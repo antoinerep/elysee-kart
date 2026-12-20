@@ -33,7 +33,8 @@ import type { MenuAction } from './Input';
 import { StatusIcons } from '../render/StatusIcons';
 import { Telegraph } from '../render/Telegraph';
 import { FAMILY_COLORS, ITEM_POWERS, signaturePower } from '../ui/powers';
-import { SplitScreen, hudInset, type SplitLayout, type ViewRect } from './SplitScreen';
+import { SplitScreen, hudInset, onSplitPrefChange, type SplitLayout, type ViewRect } from './SplitScreen';
+import { getHudMessages, HUD_MESSAGES_LABELS, nextHudMessages, setHudMessages } from '../ui/hudPrefs';
 import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
 import type { RacerState } from './types';
 import { keyLabel, P1_KEYS, P2_KEYS } from './keyBindings';
@@ -304,6 +305,10 @@ export class Game {
     this.scene.add(this.telegraph.mesh);
     this.cameraRig = new CameraRig(window.innerWidth / window.innerHeight);
     this.split = new SplitScreen(this.cameraRig);
+    // Partage haut/bas ↔ gauche/droite choisi au menu 2 joueurs ou en pause : mise en page immédiate.
+    onSplitPrefChange(() => {
+      if (this.track) this.applySplitLayout();
+    });
     this.hud = new Hud(hudRoot);
     this.hud2 = new Hud(hudRoot, { playerId: 1, secondary: true });
     // J2 juste au-dessus de J1 dans l'empilement (sous les menus / pause / tableau final).
@@ -358,6 +363,13 @@ export class Game {
       () => this.ghosts.recordGhostInRace,
       (v) => (this.ghosts.recordGhostInRace = v),
       'gs-ghost',
+    );
+    // Densité des messages du HUD (zone de vision protégée, src/ui/hudPrefs.ts).
+    this.graphicsSettings.addChoice(
+      'Messages',
+      () => HUD_MESSAGES_LABELS[getHudMessages()],
+      () => setHudMessages(nextHudMessages()),
+      'gs-messages',
     );
     this.audio.playMusic('menu');
     // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.

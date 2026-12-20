@@ -265,3 +265,81 @@ describe('net — horloge, codes, ids', () => {
     expect(neutralInput().throttle).toBe(0);
   });
 });
+
+import { toArrayBuffer } from '../../src/net/trysteroTransport';
+import { LOBBY_BUILD, generateRoomName, isGeneratedRoomName, mergeRoom, parseAnnouncement, sortedRooms, type PublicRoom } from '../../src/net/lobbyAnnounce';
+import { NOSTR_RELAYS } from '../../src/net/relays';
+
+describe('net/trysteroTransport — charge utile binaire', () => {
+  it('accepte ArrayBuffer et Uint8Array (Trystero 0.27 livre des Uint8Array)', () => {
+    const ab = new Uint8Array([1, 2, 3]).buffer;
+    expect(toArrayBuffer(ab)).toBe(ab);
+    const whole = new Uint8Array([7, 8, 9]);
+    expect(new Uint8Array(toArrayBuffer(whole)!)).toEqual(new Uint8Array([7, 8, 9]));
+    const big = new Uint8Array([0, 1, 2, 3, 4, 5]);
+    const view = big.subarray(2, 5);
+    expect([...new Uint8Array(toArrayBuffer(view)!)]).toEqual([2, 3, 4]);
+    expect(toArrayBuffer('texte')).toBeNull();
+    expect(toArrayBuffer({})).toBeNull();
+  });
+  it('relais explicites en wss://', () => {
+    expect(NOSTR_RELAYS.length).toBeGreaterThanOrEqual(4);
+    for (const r of NOSTR_RELAYS) expect(r.startsWith('wss://')).toBe(true);
+  });
+});
+
+describe('net/lobbyAnnounce — liste publique', () => {
+  const ok = { characters: new Set(['philippe', 'lepen']), tracks: new Set(['paris']) };
+  const now = 1_800_000_000;
+  const good = (over: Record<string, unknown> = {}): string =>
+    JSON.stringify({ v: 1, code: 'ABCDE', name: 'Commission du Perchoir 42', host: 'philippe', track: 'paris', players: 2, max: 8, state: 'lobby', build: LOBBY_BUILD, ...over });
+
+  it('noms générés uniquement', () => {
+    let seed = 1;
+    const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 200; i++) expect(isGeneratedRoomName(generateRoomName(rand))).toBe(true);
+    expect(isGeneratedRoomName('Commission du Perchoir 42')).toBe(true);
+    expect(isGeneratedRoomName('<img src=x onerror=alert(1)> 4')).toBe(false);
+    expect(isGeneratedRoomName('Commission du Perchoir 042')).toBe(false);
+    expect(isGeneratedRoomName('Commission du Perchoir 100')).toBe(false);
+  });
+  it('valide une annonce correcte', () => {
+    const r = parseAnnouncement(good(), now - 5, now + 55, now, ok);
+    expect(r).toMatchObject({ code: 'ABCDE', players: 2, max: 8, state: 'lobby', at: now - 5 });
+  });
+  it('rejette tout champ hors liste blanche ou incohérent', () => {
+    const bad: Record<string, unknown>[] = [
+      { name: 'Salon libre' },
+      { host: 'inconnu' },
+      { track: 'atlantide' },
+      { code: 'ABCDO' },
+      { code: 'abcde' },
+      { players: 9, max: 8 },
+      { players: 0 },
+      { max: 99 },
+      { state: 'open' },
+      { build: 'p999' },
+      { v: 2 },
+    ];
+    for (const b of bad) expect(parseAnnouncement(good(b), now, null, now, ok)).toBeNull();
+    expect(parseAnnouncement('pas du json', now, null, now, ok)).toBeNull();
+    expect(parseAnnouncement('[1,2]', now, null, now, ok)).toBeNull();
+  });
+  it('ignore les annonces périmées ou expirées', () => {
+    expect(parseAnnouncement(good(), now - 120, null, now, ok)).toBeNull();
+    expect(parseAnnouncement(good(), now - 5, now - 1, now, ok)).toBeNull();
+    expect(parseAnnouncement(good(), now + 3600, null, now, ok)).toBeNull();
+  });
+  it('fusion par code (la plus récente gagne), salons ouverts en premier', () => {
+    const m = new Map<string, PublicRoom>();
+    const a = parseAnnouncement(good(), now - 10, null, now, ok)!;
+    const a2 = parseAnnouncement(good({ players: 3 }), now - 2, null, now, ok)!;
+    const b = parseAnnouncement(good({ code: 'FGHJK', state: 'racing' }), now - 1, null, now, ok)!;
+    mergeRoom(m, a2);
+    mergeRoom(m, a);
+    mergeRoom(m, b);
+    const list = sortedRooms(m, now, 10);
+    expect(list.map((r) => r.code)).toEqual(['ABCDE', 'FGHJK']);
+    expect(list[0].players).toBe(3);
+  });
+});

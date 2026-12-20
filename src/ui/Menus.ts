@@ -12,6 +12,7 @@ import { splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
+import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
 
 /** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
 function luma(c: number): number {
@@ -396,6 +397,12 @@ export class Menus {
     // ── Personnage ──
     this.charScreen = el('div', 'overlay menu hidden', root);
     const cbox = el('div', 'menu-box', this.charScreen);
+    // Bouton « Retour » visible (au doigt, Échap n'existe pas).
+    const cback = el('button', 'menu-btn menu-back', cbox, '← Retour');
+    cback.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.nav('back');
+    });
     this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
     const grid = el('div', 'char-grid', cbox);
     characters.forEach((c, i) => {
@@ -415,11 +422,31 @@ export class Menus {
     this.previewCanvas = el('canvas', 'char-preview', bottom);
     this.charDetail = el('div', 'char-detail', bottom);
     this.charKeys = el('div', 'char-keys hidden', cbox);
+    // 2 joueurs : partage de l'écran (haut/bas, gauche/droite, auto) — persisté, aussi réglable en pause.
+    this.splitRow = el('div', 'diff-row split-row hidden', cbox, '<span>Partage <small class="kb-only">(<kbd>V</kbd>)</small></span>');
+    SPLIT_PREF_ORDER.forEach((p) => {
+      const b = el('div', `diff-btn split-btn split-${p}`, this.splitRow, SPLIT_PREF_LABELS[p]);
+      b.dataset.pref = p;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setSplitPref(p);
+      });
+    });
+    onSplitPrefChange(() => this.refreshSplitRow());
+    this.refreshSplitRow();
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyV' && !e.repeat && this.screen === 'character' && this.players > 1) setSplitPref(nextSplitPref());
+    });
     el('p', 'menu-hint', cbox, '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
 
     // ── Circuit + difficulté ──
     this.trackScreen = el('div', 'overlay menu hidden', root);
     const tbox = el('div', 'menu-box', this.trackScreen, '<h2>Choisis ton circuit</h2>');
+    const tback = el('button', 'menu-btn menu-back', tbox, '← Retour');
+    tback.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.nav('back');
+    });
     const tlist = el('div', 'track-list', tbox);
     tracks.forEach((t, i) => {
       const card = el('div', `track-card${t.available ? '' : ' soon'}`, tlist);
@@ -525,6 +552,13 @@ export class Menus {
     this.refreshCharStep();
   }
 
+  private readonly splitRow: HTMLElement;
+
+  private refreshSplitRow(): void {
+    const cur = getSplitPref();
+    this.splitRow.querySelectorAll<HTMLElement>('.split-btn').forEach((b) => b.classList.toggle('selected', b.dataset.pref === cur));
+  }
+
   /** Titre / marquage « J1 » de l'écran pilote selon l'étape. */
   private refreshCharStep(): void {
     const duo = this.players > 1;
@@ -532,6 +566,7 @@ export class Menus {
       ? 'Choisis ton pilote'
       : `<span class="menu-player p${this.charStep + 1}">Joueur ${this.charStep + 1}</span> : choisis ton pilote`;
     this.charKeys.classList.toggle('hidden', !duo);
+    this.splitRow.classList.toggle('hidden', !duo);
     if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">Commandes du joueur ${this.charStep + 1}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
     this.charCards.forEach((c, j) => {
       const taken = duo && this.charStep === 1 && j === this.p1Char;

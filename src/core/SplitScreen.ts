@@ -1,6 +1,6 @@
 /**
- * Écran partagé (2 joueurs sur le même Mac) : un seul WebGLRenderer, deux viewports (haut/bas par défaut,
- * gauche/droite si la fenêtre est très large), une caméra ressort par joueur, occlusion caméra / étiquettes
+ * Écran partagé (2 joueurs sur le même Mac) : un seul WebGLRenderer, deux viewports (préférence
+ * persistée : horizontal haut/bas, vertical gauche/droite, ou auto = gauche/droite si la fenêtre est très large), une caméra ressort par joueur, occlusion caméra / étiquettes
  * par joueur (appliquées avant chaque passe), qualité réduite (une passe d'ombres par frame, LOD plus tôt,
  * plan lointain rapproché). Le Game garde son chemin solo inchangé et délègue ici quand `players > 1`.
  */
@@ -22,9 +22,52 @@ export interface ViewRect {
   h: number;
 }
 
-/** Mise en page selon le nombre de joueurs locaux et le ratio de la fenêtre. */
-export function chooseLayout(players: number, width: number, height: number): SplitLayout {
+/** Préférence de partage choisie par les joueurs (sélection 2 joueurs, menu pause) ; persistée. */
+export type SplitPref = 'auto' | 'horizontal' | 'vertical';
+export const SPLIT_PREF_ORDER: readonly SplitPref[] = ['auto', 'horizontal', 'vertical'];
+export const SPLIT_PREF_LABELS: Record<SplitPref, string> = {
+  auto: 'auto',
+  horizontal: 'horizontal (haut/bas)',
+  vertical: 'vertical (gauche/droite)',
+};
+export const SPLIT_PREF_KEY = 'elysee-kart.splitLayout';
+
+function loadSplitPref(): SplitPref {
+  try {
+    const v = globalThis.localStorage?.getItem(SPLIT_PREF_KEY);
+    return v === 'horizontal' || v === 'vertical' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+let splitPref: SplitPref = loadSplitPref();
+const splitPrefListeners = new Set<(p: SplitPref) => void>();
+
+export function getSplitPref(): SplitPref {
+  return splitPref;
+}
+export function setSplitPref(p: SplitPref): void {
+  splitPref = p;
+  try {
+    globalThis.localStorage?.setItem(SPLIT_PREF_KEY, p);
+  } catch {
+    /* stockage indisponible */
+  }
+  splitPrefListeners.forEach((fn) => fn(p));
+}
+export function nextSplitPref(p: SplitPref = splitPref): SplitPref {
+  return SPLIT_PREF_ORDER[(SPLIT_PREF_ORDER.indexOf(p) + 1) % SPLIT_PREF_ORDER.length];
+}
+/** Abonnement aux changements de préférence ; renvoie la fonction de désabonnement. */
+export function onSplitPrefChange(fn: (p: SplitPref) => void): () => void {
+  splitPrefListeners.add(fn);
+  return () => splitPrefListeners.delete(fn);
+}
+
+/** Mise en page selon le nombre de joueurs locaux, la préférence et le ratio de la fenêtre (`auto`). */
+export function chooseLayout(players: number, width: number, height: number, pref: SplitPref = 'auto'): SplitLayout {
   if (players < 2) return 'none';
+  if (pref !== 'auto') return pref;
   return width / Math.max(1, height) >= T.SPLIT_VERTICAL_MIN_ASPECT ? 'vertical' : 'horizontal';
 }
 
@@ -60,6 +103,10 @@ const _kc = new THREE.Vector3();
 export class SplitScreen {
   layout: SplitLayout = 'none';
   players = 1;
+  /** Préférence courante (auto / horizontal / vertical). */
+  get pref(): SplitPref {
+    return splitPref;
+  }
   rects: ViewRect[] = [{ x: 0, y: 0, w: 1, h: 1 }];
   /** Caméras par joueur (la 1re est celle du Game). */
   readonly rigs: CameraRig[];
@@ -89,7 +136,7 @@ export class SplitScreen {
 
   /** (Re)calcule la mise en page ; renvoie true si elle a changé. */
   configure(players: number, width: number, height: number, fogFar: number): boolean {
-    const layout = chooseLayout(players, width, height);
+    const layout = chooseLayout(players, width, height, splitPref);
     const changed = layout !== this.layout || players !== this.players;
     this.layout = layout;
     this.players = layout === 'none' ? 1 : Math.min(2, players);
@@ -98,6 +145,8 @@ export class SplitScreen {
       const r = this.rects[Math.min(p, this.rects.length - 1)];
       this.rigs[p].resize(r.w / Math.max(1, r.h));
       this.rigs[p].fovRefAspect = layout === 'horizontal' ? T.SPLIT_FOV_REF_ASPECT : 0;
+      // Gauche/droite : vue étroite → FOV vertical élargi pour garder un champ horizontal large.
+      this.rigs[p].fovMinAspect = layout === 'vertical' ? T.SPLIT_V_FOV_REF_ASPECT : 0;
       const cam = this.rigs[p].camera;
       const far = layout === 'none' ? DEFAULT_FAR : Math.min(DEFAULT_FAR, fogFar + T.SPLIT_FAR_MARGIN);
       if (layout !== 'none' || changed) {

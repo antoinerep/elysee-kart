@@ -167,12 +167,12 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('écran « Pouvoirs » depuis le titre : 22 entrées (6 objets + 16 signatures)', async ({ page }) => {
+  test('écran « Pouvoirs » depuis le titre : 28 entrées (12 objets + 16 signatures)', async ({ page }) => {
     const errors = await load(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page.locator('.overlay.powers')).toBeVisible();
-    await expect(page.locator('.power-entry')).toHaveCount(22);
+    await expect(page.locator('.power-entry')).toHaveCount(28);
     await expect(page.locator('.power-entry.item')).toHaveCount(6);
     await expect(page.locator('.power-entry', { hasText: 'Douane !' })).toContainText('0,8 s');
     await expect(page.locator('.power-entry', { hasText: 'Hologramme' })).toContainText('La République, c’est moi');

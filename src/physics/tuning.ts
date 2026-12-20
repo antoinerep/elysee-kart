@@ -438,6 +438,14 @@ export const NET_PING_WARN = 80;
 export const NET_PING_BAD = 150;
 /** Signalisation : délai avant d'essayer le relais suivant (s). */
 export const NET_SIGNAL_TIMEOUT = 8;
+/** Liste publique des salons (annonces Nostr kind 30078) : republication toutes les NET_LOBBY_HEARTBEAT s, */
+export const NET_LOBBY_HEARTBEAT = 20;
+/** … expiration NIP-40 posée à +NET_LOBBY_TTL s, */
+export const NET_LOBBY_TTL = 60;
+/** … et une annonce plus vieille que NET_LOBBY_STALE s est ignorée par les lecteurs. */
+export const NET_LOBBY_STALE = 45;
+/** Nombre maximal de salons affichés dans la liste publique. */
+export const NET_LOBBY_LIST_MAX = 20;
 
 // ───────────────────────────── Écran partagé 2 joueurs (DESIGN §12, src/core/SplitScreen.ts) ─────────────────────────────
 /** Ratio largeur/hauteur de la fenêtre à partir duquel on coupe gauche/droite (sinon haut/bas, défaut). */
@@ -511,6 +519,10 @@ export const GHOST_MAX_LINK_CHARS = 8_192;
 export const GHOST_SPLIT_SHOW_TIME = 2.5;
 /** Écran partagé haut/bas : ratio de référence du champ horizontal (celui du solo en 16:9) — FOV vertical réduit d'autant. */
 export const SPLIT_FOV_REF_ASPECT = 16 / 9;
+/** Écran partagé gauche/droite : ratio de référence du champ horizontal gardé dans une moitié étroite (FOV vertical élargi). */
+export const SPLIT_V_FOV_REF_ASPECT = 1.25;
+/** Écran partagé gauche/droite : FOV vertical max (deg) après élargissement (évite l'effet fish-eye). */
+export const SPLIT_V_FOV_MAX = 92;
 
 // ===========================================================================
 // VARIANT_* — Variantes de circuits (ajout agent-track-artist, lues par src/track/variants)

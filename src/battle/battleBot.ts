@@ -198,7 +198,18 @@ class BattleBot implements BotBrain {
           fire = rules.state[racer.id].balloons <= 1 || nd < 9 || this.holdItem > 6;
           break;
         case 'coalition':
+        case 'remaniement':
           fire = (this.goal === 'chase' && nd > 14) || this.goal === 'flee' || this.holdItem > 4;
+          break;
+        case 'langueDeBois':
+          fire = rules.state[racer.id].balloons <= 1 || nd < 9 || this.holdItem > 6;
+          break;
+        case 'promesse':
+          fire = behind || this.holdItem > 7;
+          break;
+        default:
+          // v0.7 (agent-ai-gameplay) — Triple Sondage, Référendum, Grève : usage simple après un court délai.
+          fire = this.holdItem > 0.6 + (1 - this.skill);
           break;
       }
     } else this.holdItem = 0;

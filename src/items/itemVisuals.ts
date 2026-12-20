@@ -232,6 +232,54 @@ export function makeDecoyGeometry(): THREE.BufferGeometry {
   ]);
 }
 
+/**
+ * Promesse de Campagne : fausse boîte « ? ». Mêmes couleurs que la vraie, mais l'ordre des faces est inversé et
+ * le « ? » est à l'envers (¿) : un œil attentif la repère (lisibilité, DESIGN §5.3).
+ */
+export function makeFakeBoxGeometry(size: number): THREE.BufferGeometry {
+  const g = makeBoxGeometry(size);
+  g.rotateX(Math.PI);
+  return g;
+}
+
+export function makeFakeQuestionGeometry(): THREE.BufferGeometry {
+  const g = makeQuestionGeometry();
+  g.rotateZ(Math.PI);
+  return g;
+}
+
+/** Langue de Bois : anneau de planches de bois autour du kart (rayon 1, mis à l'échelle). */
+export function makeLdbRingGeometry(): THREE.BufferGeometry {
+  const parts: Array<{ geo: THREE.BufferGeometry; color: number }> = [
+    { geo: tr(new THREE.TorusGeometry(1, 0.07, 4, 18), 0, 0, 0, Math.PI / 2), color: 0x6e4318 },
+  ];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    parts.push({ geo: tr(new THREE.BoxGeometry(0.42, 0.26, 0.08), Math.sin(a), 0, Math.cos(a), 0, a, 0), color: i % 2 ? 0xc68642 : 0xa0662d });
+  }
+  return mergeColored(parts);
+}
+
+/** Grève Générale : pancarte (manche + panneau blanc bordé de rouge, poing levé stylisé). */
+export function makeStrikeSignGeometry(): THREE.BufferGeometry {
+  return mergeColored([
+    { geo: tr(new THREE.BoxGeometry(0.08, 1.1, 0.08), 0, 0.55, 0), color: 0x8b5a2b },
+    { geo: tr(new THREE.BoxGeometry(1.1, 0.7, 0.06), 0, 1.3, 0), color: 0xe1000f },
+    { geo: tr(new THREE.BoxGeometry(0.95, 0.55, 0.08), 0, 1.3, 0), color: 0xffffff },
+    { geo: tr(new THREE.BoxGeometry(0.22, 0.3, 0.1), 0, 1.33, 0), color: 0xe1000f },
+    { geo: tr(new THREE.BoxGeometry(0.1, 0.16, 0.1), 0, 1.13, 0), color: 0xe1000f },
+  ]);
+}
+
+/** Référendum : urne bleue à fente, bulletin blanc qui dépasse. */
+export function makeBallotGeometry(): THREE.BufferGeometry {
+  return mergeColored([
+    { geo: tr(new THREE.BoxGeometry(0.9, 0.8, 0.7), 0, 0.4, 0), color: 0x2f6fd6 },
+    { geo: tr(new THREE.BoxGeometry(0.95, 0.08, 0.75), 0, 0.84, 0), color: 0xffffff },
+    { geo: tr(new THREE.BoxGeometry(0.5, 0.4, 0.04), 0, 1.0, 0), color: 0xfff4d6 },
+  ]);
+}
+
 export interface ItemMeshes {
   root: THREE.Group;
   boxes: THREE.InstancedMesh;
@@ -254,6 +302,12 @@ export interface ItemMeshes {
   /** Ippon : points de l'arc de projection (blancs) et anneau d'impact. */
   ipponArcs: THREE.InstancedMesh;
   ipponRings: THREE.InstancedMesh;
+  /** v0.7 : Promesse (fausse boîte + « ¿ »), Langue de Bois, pancarte de grève, urne du référendum. */
+  fakeBoxes: THREE.InstancedMesh;
+  fakeQuestions: THREE.InstancedMesh;
+  ldbRings: THREE.InstancedMesh;
+  strikeSigns: THREE.InstancedMesh;
+  ballots: THREE.InstancedMesh;
   dispose(): void;
 }
 
@@ -272,6 +326,8 @@ export function createItemMeshes(opts: {
   boxSize: number;
   maxTraps: number;
   maxProjectiles: number;
+  /** Sondages en orbite (Triple Sondage) en plus des projectiles (défaut 0). */
+  orbitSondages?: number;
   trailPoints: number;
   maxRacers: number;
   starsPerRacer: number;
@@ -304,7 +360,7 @@ export function createItemMeshes(opts: {
   const emtCount = opts.maxRacers * 2 * (opts.emtTrailPoints ?? 10);
   const emtTrails = inst(new THREE.IcosahedronGeometry(0.32, 0), emtMat, emtCount, 'emtTrails');
   emtTrails.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, emtCount) * 3), 3);
-  const sondages = inst(makeSondageGeometry(), props, opts.maxProjectiles, 'sondages');
+  const sondages = inst(makeSondageGeometry(), props, opts.maxProjectiles + (opts.orbitSondages ?? 0), 'sondages');
   const trails = inst(new THREE.IcosahedronGeometry(0.28, 0), trailMat, opts.maxProjectiles * opts.trailPoints, 'trails');
   const censure = inst(makeStarGeometry(0.9, 0.35, 0x9b30ff), props, 2, 'censure');
   const bubbles = inst(new THREE.IcosahedronGeometry(1, 2), bubbleMat, opts.maxRacers, 'shields');
@@ -314,7 +370,15 @@ export function createItemMeshes(opts: {
   const sirens = inst(makeSirenGeometry(), props, opts.maxRacers, 'sirens');
   const ipponArcs = inst(new THREE.IcosahedronGeometry(0.32, 0), glow, opts.maxRacers * (opts.arcPoints ?? 8), 'ipponArcs');
   const ipponRings = inst(new THREE.RingGeometry(0.75, 1, 24), ringMat, opts.maxRacers, 'ipponRings');
-  const all = [boxes, questions, tracts, douaneArms, douaneBooths, douanePosts, emtTrails, sondages, trails, censure, bubbles, rautes, stars, decoys, sirens, ipponArcs, ipponRings];
+  const fakeBoxes = inst(makeFakeBoxGeometry(opts.boxSize), boxMat, opts.maxTraps, 'promesseBoxes');
+  const fakeQuestions = inst(makeFakeQuestionGeometry(), glow, opts.maxTraps, 'promesseQuestions');
+  const ldbRings = inst(makeLdbRingGeometry(), props, opts.maxRacers, 'langueDeBois');
+  const strikeSigns = inst(makeStrikeSignGeometry(), props, opts.maxRacers, 'greveSigns');
+  const ballots = inst(makeBallotGeometry(), props, opts.maxRacers, 'referendumBallots');
+  const all = [
+    boxes, questions, tracts, douaneArms, douaneBooths, douanePosts, emtTrails, sondages, trails, censure, bubbles, rautes, stars,
+    decoys, sirens, ipponArcs, ipponRings, fakeBoxes, fakeQuestions, ldbRings, strikeSigns, ballots,
+  ];
   for (const m of all) root.add(m);
   // Hologramme : couleur par instance.
   decoys.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, opts.maxDecoys) * 3), 3);
@@ -338,6 +402,11 @@ export function createItemMeshes(opts: {
     sirens,
     ipponArcs,
     ipponRings,
+    fakeBoxes,
+    fakeQuestions,
+    ldbRings,
+    strikeSigns,
+    ballots,
     dispose() {
       root.parent?.remove(root);
       for (const m of all) m.geometry.dispose();

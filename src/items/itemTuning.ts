@@ -18,26 +18,76 @@ export const ITEM_BOX_SIZE = 1.3;
 /** La Motion de Censure n'apparaît jamais avant ce temps de course (s). */
 export const CENSURE_MIN_RACE_TIME = 30;
 
-/** Ordre des colonnes de ITEM_WEIGHTS_BY_RANK. */
-export const ITEM_ORDER: readonly ItemKind[] = ['tract', 'sondageExpress', 'bouclier', 'sondageGuide', 'coalition', 'censure'];
-
 /**
- * Probabilités (%) par tranche de position (§5) : [1er], [2–3], [4–5], [6–8].
- * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100.
+ * Ordre des colonnes de ITEM_WEIGHTS_BY_RANK (v0.7) : d'abord les objets « faibles / défensifs », puis les
+ * objets « forts », puis les objets de « rattrapage » (DESIGN §5.2).
  */
-export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
-  [40, 30, 25, 5, 0, 0],
-  [25, 25, 20, 20, 10, 0],
-  [15, 20, 15, 25, 22, 3],
-  [5, 10, 10, 25, 35, 15],
+export const ITEM_ORDER: readonly ItemKind[] = [
+  'tract',
+  'sondageExpress',
+  'bouclier',
+  'langueDeBois',
+  'promesse',
+  'sondageGuide',
+  'coalition',
+  'tripleSondage',
+  'referendum',
+  'greve',
+  'remaniement',
+  'censure',
 ];
 
-/** Tranche de la table de probabilités pour un rang 1..8. */
-export function rankBracket(rank: number): number {
+/** Objets « forts » (tout ce qui n'est pas faible/défensif). Sert aux tests et au bilan d'équilibrage. */
+export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure'];
+/** Objets de « rattrapage » : jamais pour le 1er, dopés quand on est loin du leader. */
+export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 'remaniement', 'censure'];
+
+/**
+ * Probabilités (%) par rang (§5.2) : une ligne par place, 1er → 8e (course à 8).
+ * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100.
+ * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 7e–8e : rattrapage en masse.
+ */
+export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
+  //tract expr bouc ldb prom guide coal trip refe grev rema cens
+  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0], // 1er
+  [22, 22, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0], // 2e
+  [15, 20, 10, 8, 10, 17, 12, 5, 3, 0, 0, 0], // 3e
+  [10, 15, 8, 6, 8, 20, 18, 8, 5, 0, 0, 2], // 4e
+  [6, 10, 6, 5, 6, 20, 20, 12, 8, 3, 0, 4], // 5e
+  [3, 6, 4, 4, 3, 18, 20, 15, 10, 6, 5, 6], // 6e
+  [2, 4, 3, 3, 2, 12, 18, 16, 10, 10, 10, 10], // 7e
+  [0, 2, 2, 2, 0, 8, 16, 16, 10, 14, 16, 14], // 8e
+];
+
+/** Vitesse de référence (m/s) pour convertir l'écart de progression au leader en secondes. */
+export const ITEM_GAP_REF_SPEED = 24;
+/** Écart au leader (s) à partir duquel la ligne de tirage « recule » vers la queue. */
+export const ITEM_GAP_SHIFT_START = 2;
+/** Secondes d'écart supplémentaires pour reculer d'une ligne. */
+export const ITEM_GAP_SHIFT_PER_ROW = 1.5;
+/** Recul maximal (en lignes) dû à l'écart. */
+export const ITEM_GAP_SHIFT_MAX = 3;
+/** Au-delà de cet écart (s), et à partir de la ligne du 6e, les objets de rattrapage sont dopés. */
+export const ITEM_GAP_CATCHUP = 6;
+/** Multiplicateur des poids de rattrapage au-delà de ITEM_GAP_CATCHUP (avant renormalisation). */
+export const ITEM_GAP_CATCHUP_MULT = 1.6;
+/** Ligne (0 = 1er … 7 = 8e) à partir de laquelle le dopage de rattrapage s'applique. */
+export const ITEM_GAP_CATCHUP_MIN_ROW = 5;
+
+/** Boost tiré en queue : durée × (1 + ITEM_TAIL_BOOST_TIME × queue), mult + ITEM_TAIL_BOOST_MULT × queue (queue ∈ [0,1]). */
+export const ITEM_TAIL_BOOST_TIME = 0.35;
+export const ITEM_TAIL_BOOST_MULT = 0.06;
+
+/**
+ * Ligne de tirage continue (0 = 1er … 7 = 8e) : rang ramené sur 8 places, puis recul selon l'écart au leader.
+ * Le 1er reste toujours en ligne 0.
+ */
+export function drawRow(rank: number, gapSeconds: number, racerCount = 8): number {
   if (rank <= 1) return 0;
-  if (rank <= 3) return 1;
-  if (rank <= 5) return 2;
-  return 3;
+  const n = Math.max(2, racerCount);
+  const base = ((Math.min(rank, n) - 1) / (n - 1)) * 7;
+  const shift = Math.min(ITEM_GAP_SHIFT_MAX, Math.max(0, (gapSeconds - ITEM_GAP_SHIFT_START) / ITEM_GAP_SHIFT_PER_ROW));
+  return Math.min(7, base + shift);
 }
 
 /** Libellés HUD (ton bon enfant). */
@@ -48,6 +98,12 @@ export const ITEM_LABELS: Readonly<Record<ItemKind, string>> = {
   coalition: 'Coalition Boost',
   bouclier: 'Bouclier Européen',
   censure: 'Motion de Censure',
+  langueDeBois: 'Langue de Bois',
+  promesse: 'Promesse de Campagne',
+  tripleSondage: 'Triple Sondage',
+  referendum: 'Référendum',
+  greve: 'Grève Générale',
+  remaniement: 'Remaniement',
 };
 
 // ───────────────────────────── Effets subis ─────────────────────────────
@@ -114,6 +170,47 @@ export const CENSURE_VMAX_MULT = 0.5;
 /** Distance horizontale au 1er à laquelle elle pique et explose (m). */
 export const CENSURE_TRIGGER_DIST = 2.5;
 export const CENSURE_LIFE = 20;
+
+// ───────────────────────────── v0.7 — nouveaux objets (§5.3) ─────────────────────────────
+/** Langue de Bois : 8 s ; renvoie le 1er projectile à son lanceur, absorbe un piège ; pas la Censure. */
+export const LDB_TIME = 8;
+export const LDB_RADIUS = 1.9;
+
+/** Promesse de Campagne : fausse boîte « ? » posée derrière ; contact : glissade 1.0 s, vitesse ×0.45. */
+export const PROMESSE_DROP_BACK = 3;
+export const PROMESSE_RADIUS = 1.3;
+export const PROMESSE_SLIP_TIME = 1.0;
+export const PROMESSE_SPEED_MULT = 0.45;
+export const PROMESSE_LIFE = 45;
+
+/** Triple Sondage : 3 Téléguidés en orbite (chacun bloque 1 projectile), lancés un par appui. */
+export const TRIPLE_COUNT = 3;
+export const TRIPLE_ORBIT_RADIUS = 1.9;
+export const TRIPLE_ORBIT_SPEED = 4.2;
+/** Délai minimal entre deux tirs (s), évite de vider l'orbite par un appui maintenu/rebond. */
+export const TRIPLE_FIRE_GAP = 0.25;
+
+/** Référendum : le 1er et le 2e (hors lanceur) : vmax ×0.65 pendant 1.4 s, sans culbute. */
+export const REFERENDUM_SLOW_TIME = 1.4;
+export const REFERENDUM_VMAX_MULT = 0.65;
+/** Durée d'affichage de l'urne au-dessus des karts visés (s). */
+export const REFERENDUM_VISUAL_TIME = 1.4;
+
+/** Grève Générale : tous les karts devant le lanceur : vmax ×0.7 pendant 1.5 s. Rattrapage uniquement. */
+export const GREVE_SLOW_TIME = 1.5;
+export const GREVE_VMAX_MULT = 0.7;
+export const GREVE_VISUAL_TIME = 1.5;
+
+/**
+ * Remaniement : boost 2.4 s ×1.5 (hors-piste ignoré), intouchable pendant le boost (projectiles détruits,
+ * pièges traversés) ; bouscule les karts frôlés (vmax ×0.7 pendant 0.6 s, poussée 5 m/s). Rattrapage uniquement.
+ */
+export const REMANIEMENT_TIME = 2.4;
+export const REMANIEMENT_MULT = 1.5;
+export const REMANIEMENT_BUMP_RADIUS = 2.4;
+export const REMANIEMENT_BUMP_TIME = 0.6;
+export const REMANIEMENT_BUMP_MULT = 0.7;
+export const REMANIEMENT_BUMP_PUSH = 5;
 
 // ───────────────────────────── Signatures (§4.2) ─────────────────────────────
 /**

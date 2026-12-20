@@ -161,6 +161,12 @@ export function itemFromLabel(label: string | undefined): ItemKind | null {
   if (!label) return null;
   const l = label.toLowerCase();
   if (l.includes('tract')) return 'tract';
+  if (l.includes('triple')) return 'tripleSondage';
+  if (l.includes('langue de bois')) return 'langueDeBois';
+  if (l.includes('promesse')) return 'promesse';
+  if (l.includes('référendum') || l.includes('referendum')) return 'referendum';
+  if (l.includes('grève') || l.includes('greve')) return 'greve';
+  if (l.includes('remaniement')) return 'remaniement';
   if (l.includes('téléguid') || l.includes('teleguid')) return 'sondageGuide';
   if (l.includes('sondage')) return 'sondageExpress';
   if (l.includes('coalition')) return 'coalition';

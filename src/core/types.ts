@@ -201,7 +201,23 @@ export interface KartStats {
  */
 export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
-export type ItemKind = 'tract' | 'sondageExpress' | 'sondageGuide' | 'coalition' | 'bouclier' | 'censure';
+/**
+ * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`.
+ */
+export type ItemKind =
+  | 'tract'
+  | 'sondageExpress'
+  | 'sondageGuide'
+  | 'coalition'
+  | 'bouclier'
+  | 'censure'
+  | 'langueDeBois'
+  | 'promesse'
+  | 'tripleSondage'
+  | 'referendum'
+  | 'greve'
+  | 'remaniement';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 export interface CharacterDef {

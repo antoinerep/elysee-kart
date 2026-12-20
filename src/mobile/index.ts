@@ -128,10 +128,23 @@ export function setupMobile(game: Game): MobileDebug {
 
   controls = new TouchControls(document.getElementById('hud') ?? document.body, {
     input: game.input,
-    controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open,
+    // Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes).
+    controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open && game.localPlayers < 2,
     phase: () => game.race?.phase ?? null,
   });
   api.controls = controls;
+
+  // Options tactiles dans le menu pause (au lieu des pastilles en haut à droite, masquées en CSS par src/ui/hudLayout.css).
+  const tc = controls;
+  const yesNo = (v: boolean): string => (v ? 'oui' : 'non');
+  game.hud.addPauseOption('pause-auto', () => `Accélération auto : ${yesNo(tc.autoAccel)}`, () => tc.setAutoAccel(!tc.autoAccel));
+  game.hud.addPauseOption('pause-gyro', () => `Gyroscope : ${yesNo(tc.gyro)}`, () => {
+    void tc.setGyro(!tc.gyro).then(() => game.hud.refreshPauseOptions());
+  });
+  game.hud.addPauseOption('pause-calib', () => 'Recalibrer le gyroscope', () => {
+    tc.recalibrateGyro();
+    game.hud.toast('Gyroscope recalibré');
+  }, () => tc.gyro);
 
   // Premier geste : audio + plein écran (sur vrai tactile seulement, pas avec ?mobile=1 sur Mac)
   const realTouch = isTouchDevice();

@@ -1,5 +1,5 @@
 /**
- * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 6 objets communs + 16 signatures.
+ * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 12 objets communs (v0.7) + 16 signatures.
  * Source unique pour les bandeaux d'action / de conséquence, la fiche « Pouvoir », l'écran « Pouvoirs »,
  * le journal et le télégraphe au sol. Les chiffres viennent de `items/itemTuning.ts` (lecture seule) ou,
  * pour les signatures pas encore codées par src/items, de DESIGN §4.2.
@@ -7,16 +7,10 @@
 import type { CharacterDef, GameEffect, ItemKind } from '../core/types';
 import * as I from '../items/itemTuning';
 import { signatureIconSvg } from './sigIcons';
+import { FAMILY_COLORS, itemIconSvg, type PowerFamily } from './itemIcons';
 
-/** Familles d'objets (DESIGN §5) : couleur + forme. */
-export type PowerFamily = 'piege' | 'projectile' | 'boost' | 'defense' | 'special';
-export const FAMILY_COLORS: Record<PowerFamily, string> = {
-  piege: '#ffd23f',
-  projectile: '#ff4b4b',
-  boost: '#3fd16b',
-  defense: '#3fa9ff',
-  special: '#c04bff',
-};
+/** Familles d'objets (DESIGN §5) : couleur + forme — définies avec les pictogrammes (`itemIcons.ts`). */
+export { FAMILY_COLORS, type PowerFamily };
 export const FAMILY_LABELS: Record<PowerFamily, string> = {
   piege: 'Piège',
   projectile: 'Projectile',
@@ -92,7 +86,7 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
     name: 'Coalition Boost',
     family: 'boost',
     glyph: '▲',
-    effect: `Boost ${fmtS(I.COALITION_BOOST_TIME)} ×${I.COALITION_BOOST_MULT.toString().replace('.', ',')}, +${fmtS(I.COALITION_PER_KART)} par kart à moins de ${I.COALITION_RADIUS} m (max +${fmtS(I.COALITION_MAX_BONUS)}).`,
+    effect: `Boost ${fmtS(I.COALITION_BOOST_TIME)} ×${I.COALITION_BOOST_MULT.toString().replace('.', ',')}, +${fmtS(I.COALITION_PER_KART)} par kart à moins de ${I.COALITION_RADIUS} m (max +${fmtS(I.COALITION_MAX_BONUS)}). Jusqu'à +35 % de durée quand on le tire en queue de peloton.`,
     action: `boost ${fmtS(I.COALITION_BOOST_TIME)}, plus long si des karts t'entourent`,
     tirade: '« L’union fait la force ! »',
     telegraph: { type: 'ring', radius: I.COALITION_RADIUS },
@@ -116,6 +110,67 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
     effect: `Vole vers le 1er. Impact ${I.CENSURE_IMPACT_RADIUS} m : vitesse max −${pct(I.CENSURE_VMAX_MULT)} pendant ${fmtS(I.CENSURE_SLOW_TIME)}. Esquivable en boost.`,
     action: `vole vers le 1er : −${pct(I.CENSURE_VMAX_MULT)} de vitesse ${fmtS(I.CENSURE_SLOW_TIME)}`,
     tirade: '« Le gouvernement est renversé ! »',
+  },
+  langueDeBois: {
+    key: 'langueDeBois',
+    kind: 'item',
+    name: 'Langue de Bois',
+    family: 'defense',
+    glyph: '●',
+    effect: `Bulle de planches ${fmtS(I.LDB_TIME)} : renvoie le 1er projectile à son lanceur, ou absorbe un piège / un ralentissement (pas la Motion de Censure).`,
+    action: `le prochain tir repart chez son lanceur (${fmtS(I.LDB_TIME)})`,
+    tirade: '« Je ne répondrai pas à cette question. »',
+  },
+  promesse: {
+    key: 'promesse',
+    kind: 'item',
+    name: 'Promesse de Campagne',
+    family: 'piege',
+    glyph: '■',
+    effect: `Fausse boîte « ? » posée ${I.PROMESSE_DROP_BACK} m derrière toi (le « ? » est à l'envers). Au contact : glissade ${fmtS(I.PROMESSE_SLIP_TIME)}, vitesse −${pct(I.PROMESSE_SPEED_MULT)}.`,
+    action: `fausse boîte derrière toi : qui la prend glisse ${fmtS(I.PROMESSE_SLIP_TIME)}`,
+    tirade: '« Demain, on rase gratis ! »',
+  },
+  tripleSondage: {
+    key: 'tripleSondage',
+    kind: 'item',
+    name: 'Triple Sondage',
+    family: 'projectile',
+    glyph: '◆',
+    effect: `1er appui : ${I.TRIPLE_COUNT} sondages en orbite (chacun bloque 1 tir). Appuis suivants : un Téléguidé vers le kart devant (culbute ${fmtS(I.PROJECTILE_SPIN_TIME)}).`,
+    action: `${I.TRIPLE_COUNT} sondages en orbite, puis un tir téléguidé par appui`,
+    tirade: '« Trois sondages valent mieux qu’un ! »',
+    telegraph: { type: 'ring', radius: I.TRIPLE_ORBIT_RADIUS },
+  },
+  referendum: {
+    key: 'referendum',
+    kind: 'item',
+    name: 'Référendum',
+    family: 'special',
+    glyph: '★',
+    effect: `Le 1er et le 2e : vitesse max −${pct(I.REFERENDUM_VMAX_MULT)} pendant ${fmtS(I.REFERENDUM_SLOW_TIME)}, sans culbute. Paré par un bouclier.`,
+    action: `le 1er et le 2e ralentis ${fmtS(I.REFERENDUM_SLOW_TIME)}`,
+    tirade: '« Le peuple a tranché : freinez ! »',
+  },
+  greve: {
+    key: 'greve',
+    kind: 'item',
+    name: 'Grève Générale',
+    family: 'special',
+    glyph: '★',
+    effect: `Rattrapage : TOUS les karts devant toi : vitesse max −${pct(I.GREVE_VMAX_MULT)} pendant ${fmtS(I.GREVE_SLOW_TIME)}. Paré par un bouclier.`,
+    action: `tous les karts devant toi ralentis ${fmtS(I.GREVE_SLOW_TIME)}`,
+    tirade: '« Tout le monde s’arrête… sauf moi ! »',
+  },
+  remaniement: {
+    key: 'remaniement',
+    kind: 'item',
+    name: 'Remaniement',
+    family: 'boost',
+    glyph: '▲',
+    effect: `Rattrapage : méga-boost ${fmtS(I.REMANIEMENT_TIME)} ×${I.REMANIEMENT_MULT.toString().replace('.', ',')}, hors-piste ignoré, intouchable ; bouscule les karts frôlés (−${pct(I.REMANIEMENT_BUMP_MULT)} ${fmtS(I.REMANIEMENT_BUMP_TIME)}). Plus long en queue de peloton.`,
+    action: `méga-boost intouchable ${fmtS(I.REMANIEMENT_TIME)}`,
+    tirade: '« Nouveau gouvernement, nouvelle vitesse ! »',
   },
 };
 
@@ -257,10 +312,10 @@ export function itemFromLabel(label: string | undefined): ItemKind | null {
   return null;
 }
 
-/** Pictogramme HTML d'un pouvoir (SVG des signatures, glyphe coloré des objets). */
+/** Pictogramme HTML d'un pouvoir (SVG des signatures, pictogramme SVG des objets — `itemIcons.ts`). */
 export function powerIconHtml(p: PowerInfo, size = 32): string {
   if (p.kind === 'signature') return signatureIconSvg(p.sigIcon, size);
-  return `<span class="pw-glyph" style="color:${FAMILY_COLORS[p.family]};font-size:${Math.round(size * 0.9)}px">${p.glyph ?? '?'}</span>`;
+  return itemIconSvg(p.key, size);
 }
 
 /** Texte d'un effet subi (« culbute 1,2 s, vitesse −80 % », « −40 % de vitesse pendant 0,8 s »). */
@@ -277,7 +332,7 @@ export function effectText(e: GameEffect): string {
   }
 }
 
-/** Liste ordonnée des 22 entrées de l'écran « Pouvoirs » : 6 objets puis les 16 signatures. */
+/** Liste ordonnée des 28 entrées de l'écran « Pouvoirs » : 12 objets puis les 16 signatures. */
 export function allPowers(characters: readonly CharacterDef[]): PowerInfo[] {
   const out: PowerInfo[] = [];
   for (const k of I.ITEM_ORDER) out.push(ITEM_POWERS[k]);

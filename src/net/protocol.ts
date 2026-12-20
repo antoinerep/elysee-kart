@@ -135,7 +135,21 @@ export function decodeInputs(buf: ArrayBuffer, out: DecodedInputs): boolean {
 
 /* ───────────────────────── Snapshots ───────────────────────── */
 
-export const ITEM_CODES: readonly ItemKind[] = ['tract', 'sondageExpress', 'sondageGuide', 'coalition', 'bouclier', 'censure'];
+/** Codes réseau des objets (ordre figé : on n'ajoute qu'à la fin ; v0.7 : 6 objets ajoutés par agent-ai-gameplay). */
+export const ITEM_CODES: readonly ItemKind[] = [
+  'tract',
+  'sondageExpress',
+  'sondageGuide',
+  'coalition',
+  'bouclier',
+  'censure',
+  'langueDeBois',
+  'promesse',
+  'tripleSondage',
+  'referendum',
+  'greve',
+  'remaniement',
+];
 export const ITEM_ROULETTE = 255;
 
 /** Bits d'état d'un kart (16 bits). */

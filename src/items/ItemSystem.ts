@@ -1,5 +1,7 @@
 /**
- * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang, 6 objets communs (DESIGN §5),
+ * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 12 objets
+ * communs (DESIGN §5 ; v0.7 : Langue de Bois, Promesse de Campagne, Triple Sondage, Référendum, Grève Générale,
+ * Remaniement),
  * 8 signatures du roster par défaut + Ippon (Riner) (DESIGN §4.2) + repli générique, visuels procéduraux.
  * Le Pen — « Douane ! » : barrière de poste-frontière posée derrière (objets uniquement, aucune personne, §1).
  * Macron — « En même temps » : boost ET bouclier à la fois, deux traînées rouge/bleue.
@@ -21,12 +23,13 @@ import { createRng } from '../ai/rng';
 import { getTrackSampler, type TrackSampler } from '../ai/trackSampler';
 import * as I from './itemTuning';
 import { rollItem } from './roulette';
+import { drawRow } from './itemTuning';
 import { publishHazards, unpublishHazards, type HazardProjectile, type HazardTrap, type HazardView } from './hazards';
 import { createItemMeshes, type ItemMeshes } from './itemVisuals';
 
-type TrapKind = 'tract' | 'douane';
+type TrapKind = 'tract' | 'douane' | 'promesse';
 type ProjKind = 'express' | 'guided' | 'censure';
-type HitKind = 'projectile' | 'tract' | 'douane' | 'ippon';
+type HitKind = 'projectile' | 'tract' | 'douane' | 'ippon' | 'promesse';
 /** Résultat d'un coup : ignoré (l'objet reste), bloqué (bouclier, leurre…), appliqué. */
 const HIT_IGNORED = 0;
 const HIT_BLOCKED = 1;
@@ -56,6 +59,8 @@ interface Trap extends HazardTrap {
 
 interface Projectile extends HazardProjectile {
   kind: ProjKind;
+  /** Objet d'origine (bandeaux : `power` des événements). */
+  power: ItemKind;
   y: number;
   vy: number;
   life: number;
@@ -109,6 +114,20 @@ interface RacerFx {
   emtHead: number;
   emtCount: number;
   emtTick: number;
+  /** v0.7 — Position « en queue » (0 = 1er … 1 = 8e/loin) au tirage de l'objet détenu, et objet tiré. */
+  itemTail: number;
+  rolledItem: ItemKind | null;
+  /** Langue de Bois active (s). */
+  ldbTime: number;
+  /** Triple Sondage : sondages en orbite, déployés, délai avant le prochain tir. */
+  orbitCount: number;
+  orbitDeployed: boolean;
+  orbitCooldown: number;
+  /** Remaniement : intouchable (s). */
+  remanTime: number;
+  /** Visuels subis : pancarte de grève, urne de référendum (s). */
+  strikeFxTime: number;
+  ballotFxTime: number;
 }
 
 interface Box {
@@ -184,7 +203,7 @@ class ItemSystem implements ItemSystemApi {
     }
     for (let i = 0; i < I.MAX_PROJECTILES; i++) {
       this.projectiles.push({
-        active: false, kind: 'express', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ownerId: -1, targetId: -1, life: 0, age: 0,
+        active: false, kind: 'express', power: 'sondageExpress', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ownerId: -1, targetId: -1, life: 0, age: 0,
         bounces: 0, s: 0, lat: 0, locked: false, decoy: -1, px: 0, py: 0, pz: 0,
         trail: new Float32Array(I.TRAIL_POINTS * 3), trailHead: 0, trailTick: 0,
       });
@@ -200,6 +219,7 @@ class ItemSystem implements ItemSystemApi {
       boxSize: I.ITEM_BOX_SIZE,
       maxTraps: I.MAX_TRAPS,
       maxProjectiles: I.MAX_PROJECTILES,
+      orbitSondages: Math.max(8, ctx.racers.length) * I.TRIPLE_COUNT,
       trailPoints: I.TRAIL_POINTS,
       maxRacers: Math.max(8, ctx.racers.length),
       starsPerRacer: I.STARS_COUNT,
@@ -216,6 +236,8 @@ class ItemSystem implements ItemSystemApi {
         prevUse: false, prevSig: false, rauteTime: 0, rauteIntact: false, starsTime: 0, starsBlocks: 0, sirenTime: 0, bumpCooldown: 0,
         ipponSlowDelay: 0, ipponFxTime: 0, ipponFromX: 0, ipponFromY: 0, ipponFromZ: 0,
         emtTime: 0, emtShield: false, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
+        itemTail: 0, rolledItem: null, ldbTime: 0, orbitCount: 0, orbitDeployed: false, orbitCooldown: 0, remanTime: 0,
+        strikeFxTime: 0, ballotFxTime: 0,
       });
     }
   }
@@ -235,6 +257,7 @@ class ItemSystem implements ItemSystemApi {
     this.updateTraps(dt);
     this.updateProjectiles(dt);
     this.updateStars();
+    this.updateRemaniement();
   }
 
   private tickRacer(dt: number, r: RacerState, fx: RacerFx, racing: boolean): void {
@@ -252,6 +275,16 @@ class ItemSystem implements ItemSystemApi {
     if (fx.sirenTime > 0) fx.sirenTime = Math.max(0, fx.sirenTime - dt);
     if (fx.bumpCooldown > 0) fx.bumpCooldown = Math.max(0, fx.bumpCooldown - dt);
     if (fx.ipponFxTime > 0) fx.ipponFxTime = Math.max(0, fx.ipponFxTime - dt);
+    if (fx.ldbTime > 0) fx.ldbTime = Math.max(0, fx.ldbTime - dt);
+    if (fx.remanTime > 0) fx.remanTime = Math.max(0, fx.remanTime - dt);
+    if (fx.orbitCooldown > 0) fx.orbitCooldown = Math.max(0, fx.orbitCooldown - dt);
+    if (fx.strikeFxTime > 0) fx.strikeFxTime = Math.max(0, fx.strikeFxTime - dt);
+    if (fx.ballotFxTime > 0) fx.ballotFxTime = Math.max(0, fx.ballotFxTime - dt);
+    // Triple Sondage perdu (objet retiré par le moteur : bataille, réseau, debug) → l'orbite disparaît.
+    if (fx.orbitDeployed && r.item !== 'tripleSondage') {
+      fx.orbitDeployed = false;
+      fx.orbitCount = 0;
+    }
     if (fx.ipponSlowDelay > 0) {
       fx.ipponSlowDelay = Math.max(0, fx.ipponSlowDelay - dt);
       // Fin de la culbute : vmax ×0.6 pendant 1.0 s.
@@ -282,14 +315,31 @@ class ItemSystem implements ItemSystemApi {
       rouletteConsumedPress = true;
       r.rouletteTime = Math.max(0, r.rouletteTime - dt);
       if (r.rouletteTime === 0) {
-        const kind = rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng());
+        const gap = this.gapToLeader(r);
+        const n = this.ctx.racers.length;
+        const kind = rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), gap, n);
         r.item = kind;
+        fx.rolledItem = kind;
+        fx.itemTail = drawRow(r.rank, gap, n) / 7;
         this.ctx.emit({ type: 'itemGet', racerId: r.id, label: I.ITEM_LABELS[kind], power: kind });
       }
     }
     if (!racing || r.finished) return;
     if (usePressed && !rouletteConsumedPress && r.item !== null && !r.kart.disabled) this.useItem(r);
     if (sigPressed && r.signatureCharge >= 1 && r.signatureActiveTime <= 0 && !r.kart.disabled) this.fireSignature(r, fx);
+  }
+
+  /** Écart estimé au leader (s) : progression manquante / vitesse de référence (0 pour le 1er). */
+  private gapToLeader(r: RacerState): number {
+    let best = r.progress;
+    for (const o of this.ctx.racers) if (o !== r && o.progress > best) best = o.progress;
+    return (best - r.progress) / I.ITEM_GAP_REF_SPEED;
+  }
+
+  /** Facteur « queue » (0..1) d'un objet : celui du tirage s'il vient de la roulette, sinon la position actuelle. */
+  private tailOf(r: RacerState, fx: RacerFx, kind: ItemKind): number {
+    if (fx.rolledItem === kind) return fx.itemTail;
+    return drawRow(r.rank, this.gapToLeader(r), this.ctx.racers.length) / 7;
   }
 
   private censureInPlay(): boolean {
@@ -330,7 +380,10 @@ class ItemSystem implements ItemSystemApi {
     const k = r.kart;
     const fx = Math.sin(k.yaw);
     const fz = Math.cos(k.yaw);
+    const rfx = this.fx[this.ctx.racers.indexOf(r)];
     let label = I.ITEM_LABELS[kind];
+    /** L'objet reste en main (Triple Sondage tant qu'il reste des sondages en orbite). */
+    let keep = false;
     switch (kind) {
       case 'tract': {
         const forward = r.input.drift && !k.drifting;
@@ -366,14 +419,80 @@ class ItemSystem implements ItemSystemApi {
           if (o.kart.position.distanceToSquared(k.position) < R2) n++;
         }
         const bonus = Math.min(I.COALITION_MAX_BONUS, n * I.COALITION_PER_KART);
-        k.applyBoost(I.COALITION_BOOST_TIME + bonus, I.COALITION_BOOST_MULT);
+        const tail = this.tailOf(r, rfx, kind);
+        k.applyBoost((I.COALITION_BOOST_TIME + bonus) * (1 + I.ITEM_TAIL_BOOST_TIME * tail), I.COALITION_BOOST_MULT + I.ITEM_TAIL_BOOST_MULT * tail);
         if (n > 0) label += ` ×${n + 1}`;
         break;
       }
       case 'bouclier':
         r.shieldTime = I.SHIELD_TIME;
-        this.fx[this.ctx.racers.indexOf(r)].emtShield = false;
+        rfx.emtShield = false;
         break;
+      case 'langueDeBois':
+        rfx.ldbTime = I.LDB_TIME;
+        break;
+      case 'promesse':
+        this.spawnPromesse(r.id, k.position.x - fx * I.PROMESSE_DROP_BACK, k.position.z - fz * I.PROMESSE_DROP_BACK);
+        break;
+      case 'tripleSondage': {
+        if (!rfx.orbitDeployed) {
+          rfx.orbitDeployed = true;
+          rfx.orbitCount = I.TRIPLE_COUNT;
+          rfx.orbitCooldown = I.TRIPLE_FIRE_GAP;
+          label += ' : en orbite';
+          keep = true;
+          break;
+        }
+        if (rfx.orbitCooldown > 0) return;
+        const p = this.allocProjectile('guided', r);
+        if (p) {
+          p.power = 'tripleSondage';
+          p.life = I.GUIDED_LIFE;
+          p.targetId = this.racerJustAhead(r);
+          const pr = this.ctx.track.project(_p.set(p.x, p.y, p.z));
+          p.s = pr.t * this.smp.length;
+          p.lat = pr.lateral;
+        }
+        rfx.orbitCount--;
+        rfx.orbitCooldown = I.TRIPLE_FIRE_GAP;
+        label += ` (${I.TRIPLE_COUNT - rfx.orbitCount}/${I.TRIPLE_COUNT})`;
+        if (rfx.orbitCount > 0) keep = true;
+        else rfx.orbitDeployed = false;
+        break;
+      }
+      case 'referendum': {
+        let n = 0;
+        for (const o of this.ctx.racers) {
+          if (o === r || o.finished || o.rank > 2) continue;
+          if (this.slowHit(o, r.id, I.REFERENDUM_SLOW_TIME, I.REFERENDUM_VMAX_MULT, 'Référendum !', 'referendum')) n++;
+          this.fx[this.ctx.racers.indexOf(o)].ballotFxTime = I.REFERENDUM_VISUAL_TIME;
+        }
+        if (n > 0) label += ` : ${n} touché${n > 1 ? 's' : ''}`;
+        break;
+      }
+      case 'greve': {
+        let n = 0;
+        for (const o of this.ctx.racers) {
+          if (o === r || o.finished || o.progress <= r.progress) continue;
+          if (this.slowHit(o, r.id, I.GREVE_SLOW_TIME, I.GREVE_VMAX_MULT, 'Grève Générale !', 'greve')) n++;
+          this.fx[this.ctx.racers.indexOf(o)].strikeFxTime = I.GREVE_VISUAL_TIME;
+        }
+        if (n > 0) label += ` : ${n} à l'arrêt`;
+        break;
+      }
+      case 'remaniement': {
+        const tail = this.tailOf(r, rfx, kind);
+        const time = I.REMANIEMENT_TIME * (1 + I.ITEM_TAIL_BOOST_TIME * tail);
+        k.applyBoost(time, I.REMANIEMENT_MULT + I.ITEM_TAIL_BOOST_MULT * tail, { ignoreOffroad: true });
+        rfx.remanTime = time;
+        // Traînée tricolore (réutilise les traînées « En même temps »).
+        rfx.emtTime = time;
+        rfx.emtHead = 0;
+        rfx.emtCount = 0;
+        rfx.emtTick = 0;
+        this.pushEmtSample(k, rfx);
+        break;
+      }
       case 'censure': {
         const p = this.allocProjectile('censure', r);
         if (!p) break;
@@ -386,11 +505,44 @@ class ItemSystem implements ItemSystemApi {
         break;
       }
     }
-    r.item = null;
+    if (!keep) {
+      r.item = null;
+      rfx.rolledItem = null;
+    }
     this.ctx.emit({ type: 'itemUse', racerId: r.id, label, power: kind });
   }
 
-  private spawnTract(ownerId: number, x: number, z: number): void {
+  /**
+   * Ralentissement « politique » (Référendum, Grève) : paré par le Remaniement (ignoré), le Bouclier ou la
+   * Langue de Bois (consommés). Renvoie true si l'effet a été appliqué.
+   */
+  private slowHit(o: RacerState, sourceId: number, duration: number, mult: number, label: string, power: ItemKind): boolean {
+    const ofx = this.fx[this.ctx.racers.indexOf(o)];
+    if (ofx && ofx.remanTime > 0) return false;
+    if (o.shieldTime > 0 || (ofx && ofx.ldbTime > 0)) {
+      const ldb = !(o.shieldTime > 0);
+      if (ldb) ofx.ldbTime = 0;
+      else {
+        o.shieldTime = 0;
+        if (ofx) ofx.emtShield = false;
+      }
+      this.ctx.emit({ type: 'shieldBlock', racerId: o.id, targetId: sourceId, label: ldb ? 'Langue de Bois !' : 'Bouclier Européen !', power });
+      return false;
+    }
+    o.kart.applySlow(duration, mult);
+    this.ctx.emit({ type: 'hit', racerId: sourceId, targetId: o.id, label, power, effect: { kind: 'slow', duration, mult } });
+    return true;
+  }
+
+  /** Promesse de Campagne : fausse boîte « ? » posée au sol (rabattue entre les murs). */
+  private spawnPromesse(ownerId: number, x: number, z: number): void {
+    const t = this.spawnTract(ownerId, x, z);
+    t.kind = 'promesse';
+    t.radius = I.PROMESSE_RADIUS;
+    t.life = I.PROMESSE_LIFE;
+  }
+
+  private spawnTract(ownerId: number, x: number, z: number): Trap {
     // Rabattu à l'intérieur des murs.
     const track = this.ctx.track;
     _p.set(x, 0, z);
@@ -410,7 +562,11 @@ class ItemSystem implements ItemSystemApi {
     t.y = t.py = g ? g.height : 0;
     t.radius = I.TRACT_RADIUS;
     t.life = I.TRACT_LIFE;
+    t.barrier = false;
+    t.freeLat = 0;
+    t.hitMask = 0;
     t.heading = this.rng() * Math.PI * 2;
+    return t;
   }
 
   private allocTrap(): Trap {
@@ -442,6 +598,7 @@ class ItemSystem implements ItemSystemApi {
     const fz = Math.cos(k.yaw);
     slot.active = true;
     slot.kind = kind;
+    slot.power = kind === 'express' ? 'sondageExpress' : kind === 'guided' ? 'sondageGuide' : 'censure';
     slot.ownerId = owner.id;
     slot.targetId = -1;
     slot.age = 0;
@@ -711,10 +868,18 @@ class ItemSystem implements ItemSystemApi {
    * Téléguidé détenu (projectile par l'arrière). Renvoie true si l'effet a été appliqué ou bloqué
    * (l'objet est alors consommé), false si le coup a été ignoré (l'objet reste).
    */
-  private hitRacer(target: RacerState, kind: HitKind, sourceId: number, vx: number, vz: number, label: string): number {
+  private hitRacer(target: RacerState, kind: HitKind, sourceId: number, vx: number, vz: number, label: string, projPower?: ItemKind): number {
     const k = target.kart;
     const sig = target.character.signature.id;
-    if ((kind === 'tract' || kind === 'douane') && sig === 'philippe' && target.signatureActiveTime > 0) return HIT_IGNORED;
+    const tfx0 = this.fx[this.ctx.racers.indexOf(target)];
+    const trap = kind === 'tract' || kind === 'douane' || kind === 'promesse';
+    if (trap && sig === 'philippe' && target.signatureActiveTime > 0) return HIT_IGNORED;
+    // Remaniement : intouchable — traverse les pièges, détruit les projectiles.
+    if (tfx0 && tfx0.remanTime > 0) {
+      if (trap) return HIT_IGNORED;
+      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Remaniement : intouchable !', power: 'remaniement' });
+      return HIT_BLOCKED;
+    }
     if (this.consumeDecoyOf(target.id)) {
       this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Hologramme !' });
       return HIT_BLOCKED;
@@ -725,6 +890,12 @@ class ItemSystem implements ItemSystemApi {
       const emt = !!tfx && tfx.emtShield;
       if (tfx) tfx.emtShield = false;
       this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: emt ? 'En même temps… paré !' : 'Bouclier Européen !' });
+      return HIT_BLOCKED;
+    }
+    if (tfx0 && tfx0.ldbTime > 0) {
+      // Langue de Bois (pièges, Ippon ; les projectiles sont renvoyés dans collideProjectile).
+      tfx0.ldbTime = 0;
+      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Langue de Bois !', power: 'langueDeBois' });
       return HIT_BLOCKED;
     }
     if (kind === 'projectile' && target.item === 'sondageGuide') {
@@ -738,6 +909,7 @@ class ItemSystem implements ItemSystemApi {
     // Le poids (§4.1) module la durée côté Kart (effectMult) ; garde-fou ≤ 1.2 s ici aussi.
     if (kind === 'projectile') k.applySpinout(Math.min(I.MAX_SPINOUT, I.PROJECTILE_SPIN_TIME), I.PROJECTILE_SPEED_MULT);
     else if (kind === 'tract') k.applySlip(Math.min(I.MAX_SPINOUT, I.TRACT_SLIP_TIME), I.TRACT_SPEED_MULT);
+    else if (kind === 'promesse') k.applySlip(Math.min(I.MAX_SPINOUT, I.PROMESSE_SLIP_TIME), I.PROMESSE_SPEED_MULT);
     else if (kind === 'ippon') {
       const tumble = Math.min(I.MAX_SPINOUT, I.SIG_IPPON_TUMBLE_TIME);
       k.applySpinout(tumble, I.SIG_IPPON_TUMBLE_SPEED_MULT);
@@ -754,16 +926,32 @@ class ItemSystem implements ItemSystemApi {
     } else k.applySlow(I.SIG_DOUANE_SLOW_TIME, I.SIG_DOUANE_SPEED_MULT); // Douane : ni culbute ni rebond
     // v0.2.3 (agent-engine-dev) : pouvoir + effet chiffré pour le bandeau de conséquence du HUD.
     const power =
-      kind === 'tract' ? 'tract' : kind === 'douane' ? 'sig:lepen' : kind === 'ippon' ? 'sig:riner' : label.startsWith('Sondage-T') ? 'sondageGuide' : 'sondageExpress';
+      kind === 'tract'
+        ? 'tract'
+        : kind === 'promesse'
+          ? 'promesse'
+          : kind === 'douane'
+            ? 'sig:lepen'
+            : kind === 'ippon'
+              ? 'sig:riner'
+              : (projPower ?? (label.startsWith('Sondage-T') ? 'sondageGuide' : 'sondageExpress'));
     const effect =
       kind === 'projectile'
         ? { kind: 'spinout' as const, duration: Math.min(I.MAX_SPINOUT, I.PROJECTILE_SPIN_TIME), mult: I.PROJECTILE_SPEED_MULT }
         : kind === 'tract'
           ? { kind: 'slip' as const, duration: Math.min(I.MAX_SPINOUT, I.TRACT_SLIP_TIME), mult: I.TRACT_SPEED_MULT }
+          : kind === 'promesse'
+          ? { kind: 'slip' as const, duration: Math.min(I.MAX_SPINOUT, I.PROMESSE_SLIP_TIME), mult: I.PROMESSE_SPEED_MULT }
           : kind === 'ippon'
             ? { kind: 'spinout' as const, duration: Math.min(I.MAX_SPINOUT, I.SIG_IPPON_TUMBLE_TIME) }
             : { kind: 'slow' as const, duration: I.SIG_DOUANE_SLOW_TIME, mult: I.SIG_DOUANE_SPEED_MULT };
     this.ctx.emit({ type: 'hit', racerId: sourceId, targetId: target.id, label, power, effect });
+    // Touché : le Triple Sondage en orbite est perdu.
+    if (tfx0 && tfx0.orbitDeployed) {
+      tfx0.orbitDeployed = false;
+      tfx0.orbitCount = 0;
+      if (target.item === 'tripleSondage') target.item = null;
+    }
     return HIT_APPLIED;
   }
 
@@ -792,7 +980,8 @@ class ItemSystem implements ItemSystemApi {
         const dx = p.x - t.x;
         const dz = p.z - t.z;
         if (dx * dx + dz * dz > rr * rr) continue;
-        if (this.hitRacer(r, 'tract', t.ownerId, 0, 0, 'Tract Glissant !')) {
+        const promesse = t.kind === 'promesse';
+        if (this.hitRacer(r, promesse ? 'promesse' : 'tract', t.ownerId, 0, 0, promesse ? 'Promesse non tenue !' : 'Tract Glissant !')) {
           t.active = false;
           break;
         }
@@ -844,6 +1033,32 @@ class ItemSystem implements ItemSystemApi {
         o.kart.applySlow(I.STARS_BUMP_TIME, I.STARS_BUMP_MULT);
         o.kart.push(_v.set((dx / d) * I.STARS_BUMP_PUSH, 0, (dz / d) * I.STARS_BUMP_PUSH));
         this.ctx.emit({ type: 'hit', racerId: me.id, targetId: o.id, label: 'Bousculade étoilée !', power: 'sig:glucksmann', effect: { kind: 'slow', duration: I.STARS_BUMP_TIME, mult: I.STARS_BUMP_MULT } });
+      }
+    }
+  }
+
+  /** Remaniement : le kart intouchable bouscule ceux qu'il frôle (une fois par STARS_BUMP_COOLDOWN). */
+  private updateRemaniement(): void {
+    const racers = this.ctx.racers;
+    const R2 = I.REMANIEMENT_BUMP_RADIUS * I.REMANIEMENT_BUMP_RADIUS;
+    for (let i = 0; i < racers.length; i++) {
+      if (this.fx[i].remanTime <= 0) continue;
+      const me = racers[i];
+      for (let j = 0; j < racers.length; j++) {
+        if (j === i) continue;
+        const o = racers[j];
+        const ofx = this.fx[j];
+        if (ofx.bumpCooldown > 0 || o.finished) continue;
+        const dx = o.kart.position.x - me.kart.position.x;
+        const dz = o.kart.position.z - me.kart.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > R2 || Math.abs(o.kart.position.y - me.kart.position.y) > 2) continue;
+        ofx.bumpCooldown = I.STARS_BUMP_COOLDOWN;
+        if (o.shieldTime > 0 || ofx.remanTime > 0) continue;
+        const d = Math.sqrt(d2) || 1;
+        o.kart.applySlow(I.REMANIEMENT_BUMP_TIME, I.REMANIEMENT_BUMP_MULT);
+        o.kart.push(_v.set((dx / d) * I.REMANIEMENT_BUMP_PUSH, 0, (dz / d) * I.REMANIEMENT_BUMP_PUSH));
+        this.ctx.emit({ type: 'hit', racerId: me.id, targetId: o.id, label: 'Remaniement !', power: 'remaniement', effect: { kind: 'slow', duration: I.REMANIEMENT_BUMP_TIME, mult: I.REMANIEMENT_BUMP_MULT } });
       }
     }
   }
@@ -1064,7 +1279,7 @@ class ItemSystem implements ItemSystemApi {
     }
     // Pièges (le projectile et le tract s'annulent)
     for (const t of this.traps) {
-      if (!t.active || t.kind !== 'tract') continue;
+      if (!t.active || t.kind === 'douane') continue;
       const dx = t.x - p.x;
       const dz = t.z - p.z;
       if (dx * dx + dz * dz > t.radius * t.radius) continue;
@@ -1082,6 +1297,16 @@ class ItemSystem implements ItemSystemApi {
       const dz = kp.z - p.z;
       if (dx * dx + dz * dz > R2 || Math.abs(kp.y + 0.5 - p.y) > 2.5) continue;
       const fx = this.fx[i];
+      if (fx.orbitDeployed && fx.orbitCount > 0 && fx.remanTime <= 0) {
+        fx.orbitCount--;
+        p.active = false;
+        if (fx.orbitCount === 0) {
+          fx.orbitDeployed = false;
+          if (r.item === 'tripleSondage') r.item = null;
+        }
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: p.ownerId, label: 'Sondage contre sondage !', power: 'tripleSondage' });
+        return;
+      }
       if (fx.starsTime > 0 && fx.starsBlocks > 0) {
         fx.starsBlocks--;
         p.active = false;
@@ -1103,7 +1328,22 @@ class ItemSystem implements ItemSystemApi {
         this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: back, label: 'Raute : retour à l’envoyeur !' });
         return;
       }
-      this.hitRacer(r, 'projectile', p.ownerId, p.vx, p.vz, p.kind === 'guided' ? 'Sondage-Téléguidé !' : 'Sondage Express !');
+      if (fx.ldbTime > 0 && fx.remanTime <= 0 && r.shieldTime <= 0) {
+        // Langue de Bois : « je ne répondrai pas à cette question »… et le sondage repart chez son lanceur.
+        fx.ldbTime = 0;
+        const back = p.ownerId;
+        p.ownerId = r.id;
+        p.targetId = back;
+        p.kind = 'guided';
+        p.locked = true;
+        p.decoy = -1;
+        p.age = 0;
+        p.life = I.GUIDED_LIFE;
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: back, label: 'Langue de Bois : retour à l’envoyeur !', power: 'langueDeBois' });
+        return;
+      }
+      const lbl = p.power === 'tripleSondage' ? 'Triple Sondage !' : p.kind === 'guided' ? 'Sondage-Téléguidé !' : 'Sondage Express !';
+      this.hitRacer(r, 'projectile', p.ownerId, p.vx, p.vz, lbl, p.power === 'censure' ? undefined : p.power);
       p.active = false;
       return;
     }
@@ -1143,8 +1383,24 @@ class ItemSystem implements ItemSystemApi {
     // Pièges
     let nt = 0;
     let nd = 0;
+    let nf = 0;
     for (const t of this.traps) {
       if (!t.active) continue;
+      if (t.kind === 'promesse') {
+        // Fausse boîte : flotte et tourne comme une vraie (posée 1 m au-dessus du sol).
+        const rot = time * 1.6 + t.heading;
+        _e.set(0.35, rot, 0.2);
+        _q.setFromEuler(_e);
+        _s.setScalar(1);
+        _p.set(t.x, t.y + 1 + Math.sin(time * 2.4 + t.heading) * 0.15, t.z);
+        _m.compose(_p, _q, _s);
+        m.fakeBoxes.setMatrixAt(nf, _m);
+        _e.set(0, -rot * 0.5 + time * 0.8, 0);
+        _q.setFromEuler(_e);
+        _m.compose(_p, _q, _s);
+        m.fakeQuestions.setMatrixAt(nf++, _m);
+        continue;
+      }
       if (t.kind === 'tract') {
         _p.set(t.px + (t.x - t.px) * alpha, t.py + (t.y - t.py) * alpha, t.pz + (t.z - t.pz) * alpha);
         _e.set(0, t.heading, 0);
@@ -1182,6 +1438,12 @@ class ItemSystem implements ItemSystemApi {
       nd++;
     }
     m.tracts.count = nt;
+    m.fakeBoxes.count = nf;
+    m.fakeQuestions.count = nf;
+    if (nf) {
+      m.fakeBoxes.instanceMatrix.needsUpdate = true;
+      m.fakeQuestions.instanceMatrix.needsUpdate = true;
+    }
     m.douaneArms.count = nd;
     m.douaneBooths.count = nd;
     m.douanePosts.count = nd * 2;
@@ -1223,10 +1485,8 @@ class ItemSystem implements ItemSystemApi {
         }
       }
     }
-    m.sondages.count = np;
     m.trails.count = ntr;
     m.censure.count = ncen;
-    if (np) m.sondages.instanceMatrix.needsUpdate = true;
     if (ntr) m.trails.instanceMatrix.needsUpdate = true;
     if (ncen) m.censure.instanceMatrix.needsUpdate = true;
 
@@ -1239,6 +1499,9 @@ class ItemSystem implements ItemSystemApi {
     let narc = 0;
     let nring = 0;
     let nemt = 0;
+    let nldb = 0;
+    let nsign = 0;
+    let nballot = 0;
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
       const k = r.kart;
@@ -1254,6 +1517,44 @@ class ItemSystem implements ItemSystemApi {
         _s.setScalar(I.SHIELD_RADIUS * blink * (1 + Math.sin(time * 5) * 0.03));
         _m.compose(_p, _q, _s);
         m.bubbles.setMatrixAt(nb++, _m);
+      }
+      if (fx.ldbTime > 0 && nldb < m.ldbRings.instanceMatrix.count) {
+        const blink = fx.ldbTime < 1.5 && Math.sin(time * 30) < 0 ? 0.9 : 1;
+        _p.set(kx, ky + 0.55, kz);
+        _e.set(0, time * 1.2, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(I.LDB_RADIUS * blink);
+        _m.compose(_p, _q, _s);
+        m.ldbRings.setMatrixAt(nldb++, _m);
+      }
+      if (fx.orbitDeployed) {
+        for (let s = 0; s < fx.orbitCount && np < m.sondages.instanceMatrix.count; s++) {
+          const a = time * I.TRIPLE_ORBIT_SPEED + (s / I.TRIPLE_COUNT) * Math.PI * 2;
+          _p.set(kx + Math.cos(a) * I.TRIPLE_ORBIT_RADIUS, ky + 0.7, kz + Math.sin(a) * I.TRIPLE_ORBIT_RADIUS);
+          _e.set(0, -a, time * 9);
+          _q.setFromEuler(_e);
+          _s.setScalar(0.8);
+          _m.compose(_p, _q, _s);
+          m.sondages.setMatrixAt(np++, _m);
+        }
+      }
+      if (fx.strikeFxTime > 0 && nsign < m.strikeSigns.instanceMatrix.count) {
+        const pop = Math.min(1, (I.GREVE_VISUAL_TIME - fx.strikeFxTime) * 6);
+        _p.set(kx, ky + 1.3, kz);
+        _e.set(0, k.yaw + Math.PI, Math.sin(time * 9) * 0.25);
+        _q.setFromEuler(_e);
+        _s.setScalar(pop);
+        _m.compose(_p, _q, _s);
+        m.strikeSigns.setMatrixAt(nsign++, _m);
+      }
+      if (fx.ballotFxTime > 0 && nballot < m.ballots.instanceMatrix.count) {
+        const pop = Math.min(1, (I.REFERENDUM_VISUAL_TIME - fx.ballotFxTime) * 6);
+        _p.set(kx, ky + 1.7 + Math.sin(time * 6) * 0.1, kz);
+        _e.set(0, time * 2, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(pop);
+        _m.compose(_p, _q, _s);
+        m.ballots.setMatrixAt(nballot++, _m);
       }
       if (fx.rauteTime > 0 && fx.rauteIntact && nr < m.rautes.instanceMatrix.count) {
         _p.set(kx, ky + 0.8, kz);
@@ -1334,6 +1635,14 @@ class ItemSystem implements ItemSystemApi {
         }
       }
     }
+    m.sondages.count = np;
+    if (np) m.sondages.instanceMatrix.needsUpdate = true;
+    m.ldbRings.count = nldb;
+    m.strikeSigns.count = nsign;
+    m.ballots.count = nballot;
+    if (nldb) m.ldbRings.instanceMatrix.needsUpdate = true;
+    if (nsign) m.strikeSigns.instanceMatrix.needsUpdate = true;
+    if (nballot) m.ballots.instanceMatrix.needsUpdate = true;
     m.emtTrails.count = nemt;
     if (nemt) {
       m.emtTrails.instanceMatrix.needsUpdate = true;

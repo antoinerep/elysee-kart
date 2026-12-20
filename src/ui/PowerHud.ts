@@ -1,6 +1,8 @@
 /**
  * v0.2.3 — Lisibilité des pouvoirs côté HUD (retour PO « on ne comprend pas ce que font les pouvoirs ») :
- * - bandeau d'action (centre-haut) quand le JOUEUR utilise un pouvoir : icône + nom + effet en clair ;
+ * Placement (retour PO « les bandeaux gênent la vue ») : rien dans la zone de vision protégée (hudPrefs.PROTECTED_ZONE) —
+ * bandeaux compacts en haut à gauche sous le chrono, fiche réduite à droite, sous-titres tout en bas (1 ligne).
+ * - bandeau d'action quand le JOUEUR utilise un pouvoir : icône + nom + effet en clair ;
  * - bandeau de conséquence quand le joueur est touché (qui, quoi, effet chiffré) ou touche quelqu'un ;
  * - fiche « Pouvoir » à la 1re rencontre (objet reçu / jauge de signature pleine), non bloquante, mémorisée
  *   dans localStorage (`elysee-kart.seenPowers`) ;
@@ -18,6 +20,9 @@ export const POWER_CARD_TIME = 3;
 export const JOURNAL_LINES = 3;
 export const JOURNAL_LINE_TIME = 6;
 export const SEEN_POWERS_KEY = 'elysee-kart.seenPowers';
+/** Messages « compacts » (défaut) : bandeaux plus brefs (s). */
+export const ACTION_BANNER_TIME_COMPACT = 1.4;
+export const HIT_BANNER_TIME_COMPACT = 1.8;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -76,6 +81,8 @@ export class PowerHud {
   private sigWasReady = false;
   /** Touches affichées dans la fiche « Pouvoir » (écran partagé : celles du joueur suivi). */
   keyLabels = { item: 'X / Ctrl', sig: 'C / Y' };
+  /** Densité des messages (Graphismes) : `minimum` coupe bandeaux, fiche et sous-titres. */
+  mode: 'full' | 'compact' | 'minimum' = 'compact';
   /** Derniers textes affichés (tests e2e / debug). */
   lastAction = '';
   lastHit = '';
@@ -149,8 +156,8 @@ export class PowerHud {
     this.action.style.setProperty('--fam', FAMILY_COLORS[p.family]);
     this.action.classList.remove('hidden');
     this.action.getAnimations().forEach((a) => a.cancel());
-    this.action.animate([{ transform: 'scale(0.85)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.15 }], { duration: 300, easing: 'ease-out' });
-    this.actionTime = ACTION_BANNER_TIME;
+    this.action.animate([{ transform: 'translateX(-12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    this.actionTime = this.mode === 'full' ? ACTION_BANNER_TIME : ACTION_BANNER_TIME_COMPACT;
     this.lastAction = txt;
   }
 
@@ -160,7 +167,7 @@ export class PowerHud {
     this.hit.classList.remove('hidden');
     this.hit.getAnimations().forEach((a) => a.cancel());
     this.hit.animate([{ transform: 'translateX(-14px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 260 });
-    this.hitTime = HIT_BANNER_TIME;
+    this.hitTime = this.mode === 'full' ? HIT_BANNER_TIME : HIT_BANNER_TIME_COMPACT;
     this.lastHit = text;
   }
 
@@ -173,10 +180,11 @@ export class PowerHud {
     } catch {
       /* stockage indisponible : la fiche réapparaîtra */
     }
-    const key = p.kind === 'signature' ? this.keyLabels.sig : this.keyLabels.item;
+    const touch = typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
+    const key = touch ? (p.kind === 'signature' ? 'SIGNATURE' : 'OBJET') : p.kind === 'signature' ? this.keyLabels.sig : this.keyLabels.item;
     this.card.innerHTML = `<div class="pw-card-head" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 40)}<div><small>${
       p.kind === 'signature' ? 'Ta signature est prête !' : `Nouvel objet · ${FAMILY_LABELS[p.family]}`
-    }</small><b>${esc(p.name)}</b></div></div><p>${esc(p.effect)}</p><p class="pw-card-quote">${esc(p.tirade)}</p><p class="pw-card-key"><kbd>${key}</kbd> pour l'utiliser</p>`;
+    }</small><b>${esc(p.name)}</b></div></div><p>${esc(p.effect)}</p><p class="pw-card-quote">${esc(p.tirade)}</p><p class="pw-card-key">${touch ? `bouton <b>${key}</b>` : `<kbd>${key}</kbd>`} pour l'utiliser</p>`;
     this.card.classList.remove('hidden');
     this.cardTime = POWER_CARD_TIME;
     this.lastCard = p.key;

@@ -14,6 +14,8 @@ import { NET_PING_BAD, NET_PING_WARN } from '../physics/tuning';
 import { EMOTES, NetSession, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
+import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
+import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
 
 /** Ce que l'écran en ligne utilise en plus de la session (menus du jeu). */
 export interface OnlineGameApi extends NetGameApi {
@@ -26,6 +28,7 @@ export interface OnlineGameApi extends NetGameApi {
 const NAME_KEY = 'elysee-kart.net.name';
 const CHAR_KEY = 'elysee-kart.net.char';
 const LAP_OPTIONS = [1, 2, 3];
+const PUBLIC_KEY = 'elysee-kart.net.public';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement | null, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -79,6 +82,16 @@ export class LobbyUI {
   private readonly launchBtn: HTMLButtonElement;
   private readonly roomStatus: HTMLElement;
   private readonly hudPing: HTMLElement;
+  private readonly diagSummary: HTMLElement;
+  private readonly diagLog: HTMLElement;
+  private readonly homeDiag: HTMLElement;
+  private diagTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly publicChk: HTMLInputElement;
+  private readonly publicList: HTMLElement;
+  private readonly publicStatus: HTMLElement;
+  private directory: LobbyDirectory | null = null;
+  private stopWatch: (() => void) | null = null;
+  private publicRooms: PublicRoom[] = [];
   private readonly charButtons = new Map<string, HTMLButtonElement>();
   private ready = false;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -113,6 +126,13 @@ export class LobbyUI {
     const createBtn = el('button', 'net-btn primary', createRow, 'Créer un salon');
     createBtn.dataset.testid = 'net-create';
     createBtn.addEventListener('click', () => void this.create());
+    const pubLabel = el('label', 'net-public-chk', createRow);
+    this.publicChk = el('input', '', pubLabel);
+    this.publicChk.type = 'checkbox';
+    this.publicChk.checked = load(PUBLIC_KEY, '1') === '1';
+    this.publicChk.dataset.testid = 'net-public';
+    pubLabel.append(' Salon public (visible dans la liste)');
+    this.publicChk.addEventListener('change', () => save(PUBLIC_KEY, this.publicChk.checked ? '1' : '0'));
     const joinRow = el('div', 'net-row', this.home);
     this.codeInput = el('input', 'net-code-input', joinRow);
     this.codeInput.type = 'text';
@@ -126,6 +146,13 @@ export class LobbyUI {
     this.codeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') void this.join(this.codeInput.value);
     });
+    // Liste publique des salons (annonces Nostr, sans serveur)
+    const pub = el('div', 'net-public', this.home);
+    el('b', '', pub, 'Salons publics');
+    this.publicStatus = el('span', 'net-public-status', pub);
+    this.publicStatus.dataset.testid = 'net-public-status';
+    this.publicList = el('ul', 'net-public-list', pub);
+    this.publicList.dataset.testid = 'net-public-list';
     // Réseau (TURN optionnel)
     const ice = loadIceSettings();
     const adv = el('details', 'net-adv', this.home, '<summary>Réseau (avancé)</summary>');
@@ -147,6 +174,8 @@ export class LobbyUI {
     for (const i of [turnUrl, turnUser, turnPass]) i.addEventListener('change', saveIce);
     this.status = el('p', 'net-status', this.home);
     this.status.dataset.testid = 'net-status';
+    this.homeDiag = el('pre', 'net-diag-log hidden', this.home);
+    this.homeDiag.dataset.testid = 'net-home-diag';
     const backRow = el('div', 'net-row', this.home);
     const back = el('button', 'net-btn ghost', backRow, 'Retour');
     back.addEventListener('click', () => this.close());
@@ -218,6 +247,13 @@ export class LobbyUI {
     this.roomStatus = el('p', 'net-status', this.room);
     this.roomStatus.dataset.testid = 'net-room-status';
     el('p', 'net-tip', this.room, 'Hôte : gardez cet onglet au premier plan, et hébergez depuis le Wi-Fi ou la fibre plutôt qu’en 4G.');
+    // Diagnostic réseau (relais N/M, pair détecté, canal ouvert, ping) + journal.
+    const diag = el('details', 'net-diag', this.room);
+    diag.dataset.testid = 'net-diag';
+    const sum = el('summary', '', diag);
+    this.diagSummary = el('span', '', sum);
+    this.diagSummary.dataset.testid = 'net-diag-summary';
+    this.diagLog = el('pre', 'net-diag-log', diag);
 
     game.onNetLeave = () => this.backToRoom();
   }
@@ -245,10 +281,64 @@ export class LobbyUI {
     const s = this.session;
     this.home.classList.toggle('hidden', !!s);
     this.room.classList.toggle('hidden', !s);
+    if (!s) this.startWatch();
   }
 
   hide(): void {
     this.root.classList.add('hidden');
+    this.stopWatching();
+  }
+
+  /* ───────────── Liste publique ───────────── */
+
+  private dir(): LobbyDirectory {
+    this.directory ??= createDirectory(this.netMode, (l) => this.session?.addLog(l));
+    return this.directory;
+  }
+
+  private validation(): AnnounceValidation {
+    return { characters: new Set(CHARACTERS.map((c) => c.id)), tracks: new Set(this.tracks.filter((t) => t.available).map((t) => t.id)) };
+  }
+
+  private startWatch(): void {
+    if (this.stopWatch || this.session) return;
+    this.renderPublic([]);
+    this.stopWatch = NetSession.listRooms(this.dir(), this.validation(), (rooms) => this.renderPublic(rooms));
+  }
+
+  private stopWatching(): void {
+    this.stopWatch?.();
+    this.stopWatch = null;
+  }
+
+  private renderPublic(rooms: PublicRoom[]): void {
+    this.publicRooms = rooms;
+    this.publicList.replaceChildren();
+    const st = this.directory?.status() ?? '';
+    this.publicStatus.textContent = rooms.length > 0 ? ` · ${rooms.length} salon(s)` : st ? ` · ${st}` : '';
+    if (rooms.length === 0) {
+      const li = el('li', 'net-public-empty', this.publicList);
+      li.textContent = 'Aucun salon public pour l’instant : créez le vôtre !';
+      return;
+    }
+    for (const r of rooms) {
+      const li = el('li', 'net-public-room', this.publicList);
+      li.dataset.code = r.code;
+      const track = this.tracks.find((t) => t.id === r.track);
+      const host = CHARACTERS.find((c) => c.id === r.host);
+      const name = el('span', 'net-pname', li);
+      name.textContent = r.name;
+      const small = el('small', '', name);
+      small.textContent = `${track ? `${track.city} — ${track.name}` : r.track} · hôte : ${host?.name ?? r.host}`;
+      const count = el('span', 'net-public-count', li);
+      const full = r.players >= r.max;
+      count.textContent = r.state === 'racing' ? `${r.players}/${r.max} · en course` : `${r.players}/${r.max}`;
+      const b = el('button', 'net-btn', li);
+      b.textContent = 'Rejoindre';
+      b.dataset.testid = 'net-public-join';
+      b.disabled = full;
+      b.addEventListener('click', () => void this.join(r.code));
+    }
   }
 
   /** Retour au titre (accueil uniquement). */
@@ -277,6 +367,8 @@ export class LobbyUI {
     this.lapsSel.value = '3';
     this.diffSel.value = '150cc';
     await this.connect('host', generateRoomCode());
+    const s = this.session as NetSession | null;
+    if (s && s.isHost && this.publicChk.checked) s.announce(this.dir(), generateRoomName());
   }
 
   async join(raw: string): Promise<void> {
@@ -302,11 +394,14 @@ export class LobbyUI {
   private async connect(role: 'host' | 'client', code: string): Promise<void> {
     const name = this.nameInput.value;
     save(NAME_KEY, name.trim());
+    this.stopWatching();
     this.setStatus(role === 'host' ? 'Ouverture du salon…' : `Recherche du salon ${code}…`);
     try {
-      const transport = await createTransport(this.netMode, loadIceSettings());
+      const transport = await createTransport(this.netMode, loadIceSettings(), role);
       const s = new NetSession(role, code, transport, this.game, name, load(CHAR_KEY, 'philippe'), this.settingsFromUi());
       this.session = s;
+      this.homeDiag.classList.remove('hidden');
+      this.startDiag();
       s.onState = (st) => this.render(st);
       s.onError = (m) => {
         this.setStatus(m, true);
@@ -317,6 +412,7 @@ export class LobbyUI {
       s.onEmote = (n, t) => this.popEmote(n, t);
       await s.start();
       this.roomCode.textContent = code;
+      this.roomCode.title = '';
       this.roomLink.textContent = inviteLink(location.href, code);
       this.ready = false;
       this.readyBtn.textContent = 'Prêt ?';
@@ -325,9 +421,43 @@ export class LobbyUI {
       if (role === 'client') this.roomStatus.textContent = 'Connexion à l’hôte…';
       this.pingTimer = setInterval(() => this.updatePing(), 500);
     } catch (err) {
+      this.session?.close();
       this.session = null;
+      this.startWatch();
       this.setStatus(`Impossible de joindre l'hémicycle — réessayez. (${String(err)})`, true);
     }
+  }
+
+  private startDiag(): void {
+    if (this.diagTimer) clearInterval(this.diagTimer);
+    this.diagTimer = setInterval(() => this.updateDiag(), 500);
+    this.updateDiag();
+  }
+
+  private stopDiag(): void {
+    if (this.diagTimer) clearInterval(this.diagTimer);
+    this.diagTimer = null;
+    this.homeDiag.classList.add('hidden');
+  }
+
+  /** Résumé lisible : relais, pair, canal rapide, ping. */
+  private updateDiag(): void {
+    const s = this.session;
+    if (!s) return;
+    const d = s.transport.diag();
+    const peers = s.debugInfo().peers as { fast: boolean }[];
+    const fast = peers.some((p) => p.fast);
+    const parts = [
+      `Relais ${d.relaysOpen}/${d.relaysTotal} (${d.strategies.join(' + ') || '—'})`,
+      peers.length > 0 ? `${peers.length} pair(s)` : 'aucun pair',
+      fast ? 'canal direct ouvert' : peers.length > 0 ? 'canal direct en cours' : '',
+      s.ping > 0 ? `ping ${s.ping} ms` : '',
+    ].filter(Boolean);
+    const text = `Réseau : ${parts.join(' · ')}`;
+    this.diagSummary.textContent = text;
+    const log = s.log.slice(-12).join('\n');
+    this.diagLog.textContent = log;
+    this.homeDiag.textContent = `${text}\n${log}`;
   }
 
   private async copyLink(): Promise<void> {
@@ -422,6 +552,7 @@ export class LobbyUI {
   }
 
   leave(): void {
+    this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
     this.hudPing.classList.add('hidden');
@@ -430,9 +561,11 @@ export class LobbyUI {
     s?.close();
     this.home.classList.remove('hidden');
     this.room.classList.add('hidden');
+    if (this.open) this.startWatch();
   }
 
   private onClosed(reason: string): void {
+    this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
     this.hudPing.classList.add('hidden');
@@ -444,10 +577,12 @@ export class LobbyUI {
     this.room.classList.add('hidden');
     this.game.showMenu(null);
     this.setStatus(reason, true);
+    this.startWatch();
   }
 
   /** Debug (`window.__game.net`). */
   debug(): Record<string, unknown> {
-    return this.session ? this.session.debugInfo() : { role: 'off', open: this.open };
+    const publicRooms = this.publicRooms.map((r) => ({ code: r.code, name: r.name, players: r.players, state: r.state }));
+    return this.session ? { ...this.session.debugInfo(), publicRooms } : { role: 'off', open: this.open, publicRooms };
   }
 }
