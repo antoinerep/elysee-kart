@@ -8,7 +8,9 @@
  * Options : --dir <dossier feedback> (défaut ./feedback) · --input <fichier .jsonl/.json d'événements>
  *           --offline (pas de relais) · --timeout <ms> (lecture des relais, défaut 15000) · --now <s Unix>
  *
- * Effets : AJOUTE à `archive.jsonl` les événements nouveaux, signés et valides (jamais de réécriture),
+ * Effets : AJOUTE à `archive.jsonl` les événements nouveaux, signés et valides (retours, « +1 », actions de
+ * modération des clés listées dans `admins.json`) — jamais de réécriture —, applique le masquage
+ * (`hidden.json` + actions signées des admins),
  * réécrit `DIGEST.md` seulement si son contenu change (hors ligne de date). N'échoue jamais pour une
  * panne de relais (code 0) : le workflow planifié ne doit déclencher aucune notification.
  * Le code TypeScript partagé (src/feedback/) est chargé via le module runner de Vite.
@@ -60,6 +62,7 @@ mkdirSync(dir, { recursive: true });
 const archivePath = join(dir, 'archive.jsonl');
 const digestPath = join(dir, 'DIGEST.md');
 const existing = existsSync(archivePath) ? remote.parseJsonl(readFileSync(archivePath, 'utf8')) : [];
+const admins = model.parseAdmins(readJson(join(dir, 'admins.json'), null));
 
 const incoming = [];
 if (input) {
@@ -72,7 +75,7 @@ if (!offline && typeof globalThis.WebSocket !== 'undefined') {
   const { SimplePool } = await import('nostr-tools/pool');
   const client = new fb.FeedbackRelayClient(undefined, async () => new SimplePool());
   try {
-    const got = await client.fetchAll(timeout);
+    const got = await client.fetchAll(timeout, admins);
     console.log(`[feedback] ${got.length} événement(s) lus sur ${client.urls.length} relais`);
     incoming.push(...got);
   } catch (e) {
@@ -81,8 +84,8 @@ if (!offline && typeof globalThis.WebSocket !== 'undefined') {
   await client.close().catch(() => {});
 }
 
-const res = digest.mergeArchive(existing, incoming, nowSec);
-digest.applyOwnerFiles(res.store, model.parseHidden(readJson(join(dir, 'hidden.json'), null)), model.parseCredits(readJson(join(dir, 'credits.json'), null)));
+const res = digest.mergeArchive(existing, incoming, nowSec, admins);
+digest.applyOwnerFiles(res.store, model.parseHidden(readJson(join(dir, 'hidden.json'), null)), model.parseCredits(readJson(join(dir, 'credits.json'), null)), admins);
 
 if (res.append.length) {
   const cur = existsSync(archivePath) ? readFileSync(archivePath, 'utf8') : '';
@@ -94,6 +97,6 @@ const before = existsSync(digestPath) ? readFileSync(digestPath, 'utf8') : '';
 const changed = digest.digestChanged(before, md);
 if (changed) writeFileSync(digestPath, md);
 console.log(
-  `[feedback] archive : ${res.archived} existant(s), +${res.append.length} nouveau(x), ${res.duplicates} déjà archivé(s), ${res.rejected} rejeté(s) · DIGEST.md ${changed ? 'mis à jour' : 'inchangé'}`,
+  `[feedback] ${admins.size} clé(s) d'admin · archive : ${res.archived} existant(s), +${res.append.length} nouveau(x), ${res.duplicates} déjà archivé(s), ${res.rejected} rejeté(s) · DIGEST.md ${changed ? 'mis à jour' : 'inchangé'}`,
 );
 process.exit(0);

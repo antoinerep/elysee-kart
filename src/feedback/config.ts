@@ -41,12 +41,27 @@ export const DUP_SIMILARITY = 0.6;
 /** Proposition sur le tableau final : au plus une course terminée sur N. */
 export const RESULTS_PROMPT_EVERY = 5;
 
+/**
+ * Modération par le PO (« menu d'admin » de `feedback.html#admin`, docs/FEEDBACK.md § Sécurité de l'admin) :
+ * chaque action est un événement Nostr signé par une clé d'admin, kind **1079** (régulier, NON
+ * remplaçable : chaque action reste visible, rien ne s'écrase), tag `t = elysee-kart-mod-v1`, tag `e`
+ * (retour visé) OU `p` (auteur visé), contenu `{ v:1, action:"hide"|"unhide", reason? }`. Une action
+ * n'est appliquée que si sa signature est valide ET que son auteur figure dans `feedback/admins.json`.
+ * Kind non attribué par les NIP au 2026-12-21.
+ */
+export const MOD_KIND = 1079;
+export const MOD_TAG = 'elysee-kart-mod-v1';
+/** Motif facultatif d'une action de modération (caractères). */
+export const MOD_REASON_MAX = 200;
+/** Stockage local de la clé d'admin (séparée de l'identité de joueur). */
+export const ADMIN_STORAGE_KEY = 'elysee-kart.admin.v1';
+
 /** Stockage local (identité + journal d'envoi). */
 export const FEEDBACK_STORAGE_KEY = 'elysee-kart.feedback.v1';
 
 /**
  * Données du PO (masquage, remerciements) et archive figée, lues à l'exécution depuis le dépôt public :
- * modifier `feedback/hidden.json` / `credits.json` sur GitHub suffit, sans redéployer le site.
+ * modifier `feedback/hidden.json` / `credits.json` / `admins.json` sur GitHub suffit, sans redéployer le site.
  */
 export const FEEDBACK_RAW_BASE = 'https://raw.githubusercontent.com/antoinerep/elysee-kart/main/feedback/';
 

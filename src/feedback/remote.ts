@@ -1,10 +1,10 @@
 /**
  * Fichiers du PO lus à l'exécution depuis le dépôt public (`feedback/` sur la branche main) :
- * `hidden.json` (masquage), `credits.json` (remerciements), `archive.jsonl` (événements figés par le
+ * `hidden.json` (masquage), `credits.json` (remerciements), `admins.json` (clés d'admin de la modération), `archive.jsonl` (événements figés par le
  * workflow quotidien). Indisponibles ⇒ listes vides (la page reste utilisable avec les seuls relais).
  */
 import { FEEDBACK_RAW_BASE } from './config';
-import { parseCredits, parseHidden, type Credit, type Moderation } from './model';
+import { parseAdmins, parseCredits, parseHidden, type Credit, type Moderation } from './model';
 
 const FETCH_TIMEOUT_MS = 8000;
 
@@ -33,6 +33,15 @@ async function fetchJson(url: string): Promise<unknown> {
 
 export async function loadHidden(base = FEEDBACK_RAW_BASE): Promise<Moderation> {
   return parseHidden(await fetchJson(`${base}hidden.json`));
+}
+
+/**
+ * Clés d'admin (`admins.json`). `ok = false` si le fichier est injoignable ou illisible : aucune action
+ * signée n'est alors appliquée (on ne fait jamais confiance par défaut).
+ */
+export async function loadAdmins(base = FEEDBACK_RAW_BASE): Promise<{ admins: Set<string>; ok: boolean }> {
+  const raw = await fetchJson(`${base}admins.json`);
+  return { admins: parseAdmins(raw), ok: !!raw && typeof raw === 'object' };
 }
 
 export async function loadCredits(base = FEEDBACK_RAW_BASE): Promise<Credit[]> {

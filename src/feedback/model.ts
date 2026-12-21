@@ -1,7 +1,8 @@
 /**
  * Retours des joueurs — partie pure, partagée par le jeu, `feedback.html` et le script d'archive :
  * filtres de saisie, construction des événements, vérification (signature + PoW NIP-13 + schéma en liste
- * blanche), limites par clé et par jour, masquage / remerciements, dédoublonnage et regroupement.
+ * blanche), limites par clé et par jour, masquage (fichier + actions signées des admins) / remerciements,
+ * dédoublonnage et regroupement.
  * Aucun accès DOM ni réseau ici.
  */
 import { getPow } from 'nostr-tools/nip13';
@@ -16,6 +17,9 @@ import {
   FEEDBACK_POW,
   FEEDBACK_TAG,
   FUTURE_SLACK_S,
+  MOD_KIND,
+  MOD_REASON_MAX,
+  MOD_TAG,
   NICK_MAX,
   NICK_MIN,
   REACTION_KIND,
@@ -381,6 +385,112 @@ export function parseCredits(raw: unknown): Credit[] {
   return out;
 }
 
+/* ───────────────────────── Modération signée (admins) ───────────────────────── */
+
+export type ModActionKind = 'hide' | 'unhide';
+
+/** Action de modération vérifiée (signature OK ; l'appartenance à `admins.json` est vérifiée à l'application). */
+export interface ModAction {
+  id: string;
+  /** Clé publique de l'auteur de l'action (doit figurer dans `admins.json` pour compter). */
+  pubkey: string;
+  at: number;
+  action: ModActionKind;
+  /** `e` = un retour (ou un « +1 ») par son id ; `p` = tout ce qu'un auteur a publié. */
+  target: { type: 'e' | 'p'; value: string };
+  reason: string;
+}
+
+/** `feedback/admins.json` : `{ "pubkeys": ["<hex ou npub1…>"] }` → clés hex (entrées invalides ignorées). */
+export function parseAdmins(raw: unknown): Set<string> {
+  const out = new Set<string>();
+  if (!raw || typeof raw !== 'object') return out;
+  const list = (raw as Record<string, unknown>).pubkeys;
+  if (!Array.isArray(list)) return out;
+  for (const v of list) {
+    const k = typeof v === 'string' ? toHexPubkey(v) : null;
+    if (k) out.add(k);
+  }
+  return out;
+}
+
+/** Motif nettoyé : une ligne, sans caractères de contrôle ni chevrons, tronqué. */
+export function cleanReason(s: string): string {
+  return [...s.replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, MOD_REASON_MAX).join('');
+}
+
+/** Action d'admin à signer : masquer / rétablir un retour (`e`) ou un auteur (`p`). */
+export function buildModTemplate(target: { type: 'e' | 'p'; value: string }, action: ModActionKind, reason: string, nowSec: number): EventTemplateLike {
+  if (!/^[0-9a-f]{64}$/.test(target.value)) throw new Error('Cible de modération invalide.');
+  const r = cleanReason(reason);
+  const content: { v: 1; action: ModActionKind; reason?: string } = { v: 1, action };
+  if (r) content.reason = r;
+  return {
+    kind: MOD_KIND,
+    created_at: nowSec,
+    tags: [
+      ['t', MOD_TAG],
+      [target.type, target.value],
+      ['alt', 'Modération des retours Élysée Kart'],
+    ],
+    content: JSON.stringify(content),
+  };
+}
+
+/**
+ * Action de modération valide (forme, kind, tag, UNE seule cible `e` ou `p`, contenu en liste blanche,
+ * signature Schnorr + id) ou null. N'exige pas de PoW : une action d'une clé non listée est ignorée.
+ */
+export function parseModAction(raw: unknown, o: ParseOptions): ModAction | null {
+  if (!isEventShape(raw)) return null;
+  const ev = raw;
+  if (ev.kind !== MOD_KIND || !hasTag(ev.tags, 't', MOD_TAG)) return null;
+  if (ev.content.length > 600 || ev.created_at > o.nowSec + FUTURE_SLACK_S) return null;
+  const targets = ev.tags.filter((t) => t[0] === 'e' || t[0] === 'p');
+  if (targets.length !== 1) return null;
+  const [type, value] = targets[0] as ['e' | 'p', string | undefined];
+  if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) return null;
+  let c: unknown;
+  try {
+    c = JSON.parse(ev.content);
+  } catch {
+    return null;
+  }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const x = c as Record<string, unknown>;
+  if (x.v !== 1 || (x.action !== 'hide' && x.action !== 'unhide')) return null;
+  if (x.reason !== undefined && (typeof x.reason !== 'string' || x.reason.length > MOD_REASON_MAX * 2)) return null;
+  if (!verifySigned(ev)) return null;
+  return { id: ev.id, pubkey: ev.pubkey, at: ev.created_at, action: x.action, target: { type, value }, reason: typeof x.reason === 'string' ? cleanReason(x.reason) : '' };
+}
+
+/**
+ * Masquage résultant des actions signées : seules comptent celles des clés de `admins` ; pour une même
+ * cible, la DERNIÈRE action (date `created_at`, puis id pour départager) l'emporte.
+ */
+export function applyModActions(actions: Iterable<ModAction>, admins: ReadonlySet<string>): Moderation {
+  const last = new Map<string, ModAction>();
+  for (const a of actions) {
+    if (!admins.has(a.pubkey)) continue;
+    const k = `${a.target.type}:${a.target.value}`;
+    const cur = last.get(k);
+    if (!cur || a.at > cur.at || (a.at === cur.at && a.id > cur.id)) last.set(k, a);
+  }
+  const out: Moderation = { ids: new Set(), pubkeys: new Set() };
+  for (const a of last.values()) if (a.action === 'hide') (a.target.type === 'e' ? out.ids : out.pubkeys).add(a.target.value);
+  return out;
+}
+
+/** Pourquoi un événement est masqué (plusieurs causes possibles, elles s'additionnent). */
+export interface HiddenCause {
+  /** `hidden.json`, par id ou par clé (à retirer du fichier pour rétablir). */
+  byFile: boolean;
+  /** Action d'admin visant ce retour. */
+  byId: boolean;
+  /** Action d'admin visant son auteur. */
+  byAuthor: boolean;
+}
+
 /* ───────────────────────── Agrégation ───────────────────────── */
 
 /** Garde au plus `max` événements par clé et par jour UTC (les plus anciens, puis ordre d'id). */
@@ -440,6 +550,8 @@ export interface ViewFilter {
   sinceSec?: number;
   /** Recherche dans « pseudo#abcd » (insensible à la casse). */
   who?: string;
+  /** Vue admin : inclure les retours masqués. */
+  includeHidden?: boolean;
 }
 
 export type SortMode = 'recent' | 'votes';
@@ -448,9 +560,14 @@ export type SortMode = 'recent' | 'votes';
 export class FeedbackStore {
   private readonly feedback = new Map<string, FeedbackItem>();
   private readonly reactions = new Map<string, Reaction>();
+  /** Actions de modération signées (toutes clés ; seules celles des admins sont appliquées). */
+  private readonly modActions = new Map<string, ModAction>();
   /** Événements bruts acceptés (pour l'archive). */
   readonly raw = new Map<string, SignedEvent>();
+  /** Masquage manuel du PO (`feedback/hidden.json`). */
   mod: Moderation = { ids: new Set(), pubkeys: new Set() };
+  /** Clés d'admin (`feedback/admins.json`). */
+  admins: Set<string> = new Set();
   credits: Credit[] = [];
 
   constructor(private readonly opts: Omit<ParseOptions, 'nowSec'> = {}) {}
@@ -467,6 +584,10 @@ export class FeedbackStore {
       const r = parseReaction(raw, o);
       if (!r) return false;
       this.reactions.set(r.id, r);
+    } else if (raw.kind === MOD_KIND) {
+      const m = parseModAction(raw, o);
+      if (!m) return false;
+      this.modActions.set(m.id, m);
     } else return false;
     this.raw.set(raw.id, { id: raw.id, pubkey: raw.pubkey, created_at: raw.created_at, kind: raw.kind, tags: raw.tags, content: raw.content, sig: raw.sig });
     return true;
@@ -476,20 +597,58 @@ export class FeedbackStore {
     return this.feedback.size;
   }
 
-  private hidden(id: string, pubkey: string): boolean {
-    return this.mod.ids.has(id) || this.mod.pubkeys.has(pubkey);
+  /** Retour vérifié par son id (masqué ou non). */
+  getItem(id: string): FeedbackItem | undefined {
+    return this.feedback.get(id);
   }
 
-  /** Retours visibles : limite quotidienne par clé puis masquage du PO. */
+  /** Actions de modération des admins listés, de la plus récente à la plus ancienne (journal). */
+  adminActions(): ModAction[] {
+    return [...this.modActions.values()].filter((a) => this.admins.has(a.pubkey)).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
+  }
+
+  /** Masquage effectif : `hidden.json` + actions signées des admins (les deux s'additionnent). */
+  effectiveModeration(): Moderation {
+    const signed = applyModActions(this.modActions.values(), this.admins);
+    for (const id of this.mod.ids) signed.ids.add(id);
+    for (const k of this.mod.pubkeys) signed.pubkeys.add(k);
+    return signed;
+  }
+
+  /** Causes de masquage d'un événement (toutes fausses = visible). */
+  hiddenCause(id: string, pubkey: string): HiddenCause {
+    const signed = applyModActions(this.modActions.values(), this.admins);
+    return { byFile: this.mod.ids.has(id) || this.mod.pubkeys.has(pubkey), byId: signed.ids.has(id), byAuthor: signed.pubkeys.has(pubkey) };
+  }
+
+  isHidden(id: string, pubkey: string): boolean {
+    const c = this.hiddenCause(id, pubkey);
+    return c.byFile || c.byId || c.byAuthor;
+  }
+
+  /** Retours après limite quotidienne par clé (masqués compris). */
+  private limitedItems(): FeedbackItem[] {
+    return applyDailyLimit([...this.feedback.values()], FEEDBACK_PER_DAY);
+  }
+
+  /** Retours visibles : limite quotidienne par clé puis masquage (fichier + admins). */
   visibleItems(): FeedbackItem[] {
-    return applyDailyLimit([...this.feedback.values()], FEEDBACK_PER_DAY).filter((f) => !this.hidden(f.id, f.pubkey));
+    const m = this.effectiveModeration();
+    return this.limitedItems().filter((f) => !m.ids.has(f.id) && !m.pubkeys.has(f.pubkey));
+  }
+
+  /** Retours masqués (vue admin). */
+  hiddenItems(): FeedbackItem[] {
+    const m = this.effectiveModeration();
+    return this.limitedItems().filter((f) => m.ids.has(f.id) || m.pubkeys.has(f.pubkey));
   }
 
   /** Votants distincts par retour (hors auteur du retour, un vote par clé). */
   votesByTarget(): Map<string, Set<string>> {
     const out = new Map<string, Set<string>>();
+    const m = this.effectiveModeration();
     for (const r of applyDailyLimit([...this.reactions.values()], REACTIONS_PER_DAY)) {
-      if (this.hidden(r.id, r.pubkey)) continue;
+      if (m.ids.has(r.id) || m.pubkeys.has(r.pubkey)) continue;
       const target = this.feedback.get(r.target);
       if (!target || target.pubkey === r.pubkey) continue;
       let s = out.get(r.target);
@@ -503,7 +662,7 @@ export class FeedbackStore {
   clusters(filter: ViewFilter = {}): Cluster[] {
     const votes = this.votesByTarget();
     const who = filter.who?.trim().toLowerCase() ?? '';
-    const items = this.visibleItems().filter(
+    const items = (filter.includeHidden ? this.limitedItems() : this.visibleItems()).filter(
       (f) => (!filter.cat || f.cat === filter.cat) && (!filter.sinceSec || f.at >= filter.sinceSec) && (!who || displayName(f.nick, f.pubkey).toLowerCase().includes(who)),
     );
     return clusterItems(items, votes);
@@ -518,6 +677,7 @@ export class FeedbackStore {
   contributors(): Contributor[] {
     const votes = this.votesByTarget();
     const by = new Map<string, Contributor & { lastAt: number }>();
+    const m = this.effectiveModeration();
     for (const f of this.visibleItems()) {
       let c = by.get(f.pubkey);
       if (!c) by.set(f.pubkey, (c = { pubkey: f.pubkey, nick: f.nick, name: '', count: 0, plusOnes: 0, credits: [], lastAt: 0 }));
@@ -529,7 +689,7 @@ export class FeedbackStore {
       }
     }
     for (const cr of this.credits) {
-      if (this.mod.pubkeys.has(cr.pubkey)) continue;
+      if (m.pubkeys.has(cr.pubkey)) continue;
       let c = by.get(cr.pubkey);
       if (!c) by.set(cr.pubkey, (c = { pubkey: cr.pubkey, nick: cr.nick.replace(/#.*$/, '') || '?', name: '', count: 0, plusOnes: 0, credits: [], lastAt: 0 }));
       c.credits.push(cr);

@@ -1,12 +1,13 @@
 /**
  * Archive figée + résumé lisible (utilisés par `scripts/feedback-digest.mjs`, sans accès fichier ici) :
- *  - `feedback/archive.jsonl` : une ligne JSON par événement signé vérifié (retour ou « +1 »), en ajout
+ *  - `feedback/archive.jsonl` : une ligne JSON par événement signé vérifié (retour, « +1 » ou action de
+ *    modération d'une clé de `admins.json`), en ajout
  *    seul — les lignes existantes ne sont jamais réécrites ; l'historique git + les signatures prouvent
  *    que rien n'a été altéré ;
  *  - `feedback/DIGEST.md` : retours visibles regroupés par catégorie puis circuit, doublons fusionnés,
- *    contributeurs ; masquage (`hidden.json`) et remerciements (`credits.json`) appliqués.
+ *    contributeurs ; masquage (`hidden.json` + actions signées des admins) et remerciements appliqués.
  */
-import { CATEGORIES, FEEDBACK_POW, REACTION_POW } from './config';
+import { CATEGORIES, FEEDBACK_POW, MOD_KIND, REACTION_POW } from './config';
 import { displayName, FeedbackStore, isEventShape, type Credit, type Moderation, type SignedEvent } from './model';
 
 /** Ligne d'archive canonique (ordre des clés fixe). */
@@ -27,9 +28,11 @@ export interface MergeResult {
 
 /**
  * Fusionne l'archive existante (lignes déjà parsées) et les événements entrants (relais / fichier).
- * Les lignes existantes sont relues pour construire la vue mais jamais modifiées.
+ * Les lignes existantes sont relues pour construire la vue mais jamais modifiées. Une action de
+ * modération entrante n'est archivée que si son auteur figure dans `admins` (le spam d'actions par des
+ * clés quelconques n'entre pas dans le dépôt) ; à l'affichage, `admins.json` est de toute façon revérifié.
  */
-export function mergeArchive(existing: readonly unknown[], incoming: readonly unknown[], nowSec: number): MergeResult {
+export function mergeArchive(existing: readonly unknown[], incoming: readonly unknown[], nowSec: number, admins: ReadonlySet<string> = new Set()): MergeResult {
   const store = new FeedbackStore({ feedbackPow: FEEDBACK_POW, reactionPow: REACTION_POW });
   const known = new Set<string>();
   let archived = 0;
@@ -46,6 +49,10 @@ export function mergeArchive(existing: readonly unknown[], incoming: readonly un
   for (const e of incoming) {
     if (isEventShape(e) && known.has(e.id)) {
       duplicates++;
+      continue;
+    }
+    if (isEventShape(e) && e.kind === MOD_KIND && !admins.has(e.pubkey)) {
+      rejected++;
       continue;
     }
     if (isEventShape(e) && store.add(e, nowSec)) {
@@ -78,12 +85,13 @@ export const DIGEST_DATE_PREFIX = '_Généré le ';
 export function renderDigest(store: FeedbackStore, nowSec: number): string {
   const groups = store.grouped({}, 'votes');
   const visible = store.visibleItems();
+  const hiddenCount = store.hiddenItems().length;
   const all = store.raw.size;
   const lines: string[] = [];
   lines.push('# Retours des joueurs — résumé groupé', '');
   lines.push(`${DIGEST_DATE_PREFIX}${new Date(nowSec * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC par \`scripts/feedback-digest.mjs\`._`, '');
   lines.push(
-    `${visible.length} retour(s) visible(s) · ${all} événement(s) signé(s) archivé(s) dans \`feedback/archive.jsonl\` (ajout seul). ` +
+    `${visible.length} retour(s) visible(s)${hiddenCount ? ` (${hiddenCount} masqué(s) par la modération)` : ''} · ${all} événement(s) signé(s) archivé(s) dans \`feedback/archive.jsonl\` (ajout seul). ` +
       'Tri : nombre de soutiens (« +1 » + doublons d’autres joueurs), puis récence. Consultation en direct : https://antoinerep.github.io/elysee-kart/feedback.html',
     '',
   );
@@ -130,8 +138,9 @@ export function digestChanged(before: string, after: string): boolean {
   return strip(before) !== strip(after);
 }
 
-/** Construit la vue avec masquage et remerciements. */
-export function applyOwnerFiles(store: FeedbackStore, hidden: Moderation, credits: Credit[]): void {
+/** Construit la vue avec masquage (fichier + clés d'admin pour les actions signées) et remerciements. */
+export function applyOwnerFiles(store: FeedbackStore, hidden: Moderation, credits: Credit[], admins: ReadonlySet<string> = new Set()): void {
   store.mod = hidden;
   store.credits = credits;
+  store.admins = new Set(admins);
 }

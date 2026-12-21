@@ -4,7 +4,8 @@
  * (lecture en direct) et le script d'archive (lecture jusqu'à EOSE).
  */
 import { NOSTR_RELAYS } from '../net/relays';
-import { FEEDBACK_KIND, FEEDBACK_TAG, REACTION_KIND } from './config';
+import { FEEDBACK_KIND, FEEDBACK_TAG, MOD_KIND, MOD_TAG, REACTION_KIND } from './config';
+import type { Filter } from 'nostr-tools/filter';
 import type { SignedEvent } from './model';
 
 type PoolMod = typeof import('nostr-tools/pool');
@@ -44,21 +45,22 @@ export class FeedbackRelayClient {
     return { ok: res.length - errors.length, total: this.urls.length, errors };
   }
 
-  /**
-   * Suit les retours et les « +1 » (historique puis direct). `onEose` est appelé quand les deux
-   * abonnements ont fini de livrer l'historique. Renvoie la fonction d'arrêt.
-   */
-  subscribe(onEvent: (ev: SignedEvent) => void, onEose: () => void = () => {}): () => void {
+  /** Abonnements (historique puis direct) ; `onEose` quand tous ont livré leur historique. */
+  private subscribeFilters(filters: Filter[], onEvent: (ev: SignedEvent) => void, onEose: () => void): () => void {
     let stopped = false;
     const closers: (() => void)[] = [];
+    if (!filters.length) {
+      onEose();
+      return () => {};
+    }
     void this.getPool().then((pool) => {
       if (stopped) return;
-      let pending = 2;
+      let pending = filters.length;
       const eose = (): void => {
         if (--pending === 0) onEose();
       };
-      for (const kind of [FEEDBACK_KIND, REACTION_KIND]) {
-        const sub = pool.subscribeMany([...this.urls], { kinds: [kind], '#t': [FEEDBACK_TAG], limit: 5000 }, { onevent: (e) => onEvent(e), oneose: eose, maxWait: PUBLISH_WAIT_MS });
+      for (const f of filters) {
+        const sub = pool.subscribeMany([...this.urls], f, { onevent: (e) => onEvent(e), oneose: eose, maxWait: PUBLISH_WAIT_MS });
         closers.push(() => sub.close());
       }
     });
@@ -68,18 +70,44 @@ export class FeedbackRelayClient {
     };
   }
 
-  /** Lit tout l'historique disponible puis ferme (script d'archive). */
-  fetchAll(timeoutMs = 15_000): Promise<SignedEvent[]> {
+  /**
+   * Suit les retours et les « +1 » (historique puis direct). `onEose` est appelé quand les deux
+   * abonnements ont fini de livrer l'historique. Renvoie la fonction d'arrêt.
+   */
+  subscribe(onEvent: (ev: SignedEvent) => void, onEose: () => void = () => {}): () => void {
+    return this.subscribeFilters(
+      [FEEDBACK_KIND, REACTION_KIND].map((kind) => ({ kinds: [kind], '#t': [FEEDBACK_TAG], limit: 5000 })),
+      onEvent,
+      onEose,
+    );
+  }
+
+  /**
+   * Suit les actions de modération des seules clés d'admin (filtre `authors` côté relais ; chaque action
+   * est de toute façon revérifiée : signature + appartenance à `admins.json`). Liste vide ⇒ rien.
+   */
+  subscribeModeration(admins: Iterable<string>, onEvent: (ev: SignedEvent) => void, onEose: () => void = () => {}): () => void {
+    const authors = [...admins];
+    return this.subscribeFilters(authors.length ? [{ kinds: [MOD_KIND], '#t': [MOD_TAG], authors, limit: 5000 }] : [], onEvent, onEose);
+  }
+
+  /** Lit tout l'historique disponible (retours, « +1 », modération des `admins`) puis ferme (script d'archive). */
+  fetchAll(timeoutMs = 15_000, admins: Iterable<string> = []): Promise<SignedEvent[]> {
     return new Promise((resolve) => {
       const out: SignedEvent[] = [];
-      let stop: (() => void) | null = null;
+      const stops: (() => void)[] = [];
+      let pending = 2;
       const done = (): void => {
         clearTimeout(timer);
-        stop?.();
+        for (const s of stops) s();
         resolve(out);
       };
+      const one = (): void => {
+        if (--pending === 0) done();
+      };
       const timer = setTimeout(done, timeoutMs);
-      stop = this.subscribe((e) => out.push(e), done);
+      stops.push(this.subscribe((e) => out.push(e), one));
+      stops.push(this.subscribeModeration(admins, (e) => out.push(e), one));
     });
   }
 
