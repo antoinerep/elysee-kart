@@ -128,6 +128,12 @@ interface RacerFx {
   /** Visuels subis : pancarte de grève, urne de référendum (s). */
   strikeFxTime: number;
   ballotFxTime: number;
+  /** Attal : terrasse de bistrot vide (visuel seul) — temps restant, position monde et cap. */
+  bistrotTime: number;
+  bistrotX: number;
+  bistrotY: number;
+  bistrotZ: number;
+  bistrotYaw: number;
 }
 
 interface Box {
@@ -237,7 +243,7 @@ class ItemSystem implements ItemSystemApi {
         ipponSlowDelay: 0, ipponFxTime: 0, ipponFromX: 0, ipponFromY: 0, ipponFromZ: 0,
         emtTime: 0, emtShield: false, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
         itemTail: 0, rolledItem: null, ldbTime: 0, orbitCount: 0, orbitDeployed: false, orbitCooldown: 0, remanTime: 0,
-        strikeFxTime: 0, ballotFxTime: 0,
+        strikeFxTime: 0, ballotFxTime: 0, bistrotTime: 0, bistrotX: 0, bistrotY: 0, bistrotZ: 0, bistrotYaw: 0,
       });
     }
   }
@@ -280,6 +286,7 @@ class ItemSystem implements ItemSystemApi {
     if (fx.orbitCooldown > 0) fx.orbitCooldown = Math.max(0, fx.orbitCooldown - dt);
     if (fx.strikeFxTime > 0) fx.strikeFxTime = Math.max(0, fx.strikeFxTime - dt);
     if (fx.ballotFxTime > 0) fx.ballotFxTime = Math.max(0, fx.ballotFxTime - dt);
+    if (fx.bistrotTime > 0) fx.bistrotTime = Math.max(0, fx.bistrotTime - dt);
     // Triple Sondage perdu (objet retiré par le moteur : bataille, réseau, debug) → l'orbite disparaît.
     if (fx.orbitDeployed && r.item !== 'tripleSondage') {
       fx.orbitDeployed = false;
@@ -664,6 +671,7 @@ class ItemSystem implements ItemSystemApi {
       case 'attal':
         k.applyBoost(I.SIG_ATTAL_TIME, I.SIG_ATTAL_MULT);
         active = I.SIG_ATTAL_TIME;
+        this.placeBistrot(r, fx);
         break;
       case 'retailleau': {
         fx.sirenTime = I.SIFFLET_VISUAL_TIME;
@@ -803,6 +811,26 @@ class ItemSystem implements ItemSystemApi {
    * du poursuivant le plus proche (sinon du côté où elle roule). Longueur = 50 % de la route, ≤ 9 m,
    * et toujours ≥ SIG_DOUANE_MIN_GAP m de route libres.
    */
+  /**
+   * Attal : pose la terrasse de bistrot vide (visuel seul, aucune collision) au bord de la route,
+   * SIG_ATTAL_BISTROT_AHEAD m devant lui, du côté où il roule. Événement rare : pas dans la boucle chaude.
+   */
+  private placeBistrot(r: RacerState, fx: RacerFx): void {
+    const track = this.ctx.track;
+    const pr = track.project(r.kart.position);
+    const s = pr.t * this.smp.length + I.SIG_ATTAL_BISTROT_AHEAD;
+    const side = pr.lateral >= 0 ? 1 : -1;
+    this.smp.pointAt(s, side * (track.roadHalfWidth + I.SIG_ATTAL_BISTROT_EDGE_GAP), _p);
+    this.smp.tangentAt(s, _v);
+    const g = track.sampleGround(_p.x, _p.z);
+    fx.bistrotX = _p.x;
+    fx.bistrotY = g ? g.height : _p.y;
+    fx.bistrotZ = _p.z;
+    // Le +Z local de la terrasse pointe vers l'extérieur (droite de la piste = (−tz, tx)).
+    fx.bistrotYaw = Math.atan2(-side * _v.z, side * _v.x);
+    fx.bistrotTime = I.SIG_ATTAL_BISTROT_TIME;
+  }
+
   private spawnDouane(r: RacerState): void {
     const track = this.ctx.track;
     const k = r.kart;
@@ -1502,6 +1530,7 @@ class ItemSystem implements ItemSystemApi {
     let nldb = 0;
     let nsign = 0;
     let nballot = 0;
+    let nbis = 0;
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
       const k = r.kart;
@@ -1555,6 +1584,16 @@ class ItemSystem implements ItemSystemApi {
         _s.setScalar(pop);
         _m.compose(_p, _q, _s);
         m.ballots.setMatrixAt(nballot++, _m);
+      }
+      if (fx.bistrotTime > 0 && nbis < m.bistrots.instanceMatrix.count) {
+        // Apparition puis disparition en douceur (échelle), position fixe au bord de la route.
+        const pop = Math.min(1, (I.SIG_ATTAL_BISTROT_TIME - fx.bistrotTime) / I.SIG_ATTAL_BISTROT_POP, fx.bistrotTime / I.SIG_ATTAL_BISTROT_POP);
+        _p.set(fx.bistrotX, fx.bistrotY, fx.bistrotZ);
+        _e.set(0, fx.bistrotYaw, 0);
+        _q.setFromEuler(_e);
+        _s.setScalar(Math.max(0.01, pop));
+        _m.compose(_p, _q, _s);
+        m.bistrots.setMatrixAt(nbis++, _m);
       }
       if (fx.rauteTime > 0 && fx.rauteIntact && nr < m.rautes.instanceMatrix.count) {
         _p.set(kx, ky + 0.8, kz);
@@ -1640,6 +1679,9 @@ class ItemSystem implements ItemSystemApi {
     m.ldbRings.count = nldb;
     m.strikeSigns.count = nsign;
     m.ballots.count = nballot;
+    m.bistrots.count = nbis;
+    m.bistrots.visible = nbis > 0;
+    if (nbis) m.bistrots.instanceMatrix.needsUpdate = true;
     if (nldb) m.ldbRings.instanceMatrix.needsUpdate = true;
     if (nsign) m.strikeSigns.instanceMatrix.needsUpdate = true;
     if (nballot) m.ballots.instanceMatrix.needsUpdate = true;

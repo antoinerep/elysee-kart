@@ -31,6 +31,12 @@ export class ExpertDriver implements BotBrain {
   private dodge = 0;
   private obsPrev = new Float64Array(0);
 
+  /**
+   * `maxDriftLevel` : niveau de mini-turbo auquel le drift est relâché (3 = violet) ; `turnSafety` : marge du lacet
+   * max pour la vitesse admissible en virage. Défauts = référence experte ; bridés pour l'humain scripté (packSim).
+   */
+  constructor(private readonly maxDriftLevel = 3, private readonly turnSafety = 0.95) {}
+
   update(dt: number, racer: RacerState, ctx: RaceContext): void {
     const inp = racer.input;
     inp.useItem = false;
@@ -173,14 +179,14 @@ export class ExpertDriver implements BotBrain {
         if (needRate * this.driftDir < base - range - 0.1) this.overT += dt;
         else this.overT = 0;
         const outward = pr.lateral * this.driftDir < -(track.roadHalfWidth - 0.3);
-        if (level >= 3 || (this.overT > 0.15 && level >= 1) || this.overT > 0.5 || outward) this.endDrift();
+        if (level >= this.maxDriftLevel || (this.overT > 0.15 && level >= 1) || this.overT > 0.5 || outward) this.endDrift();
       }
     }
 
     // Gaz
     let throttle = 1;
     if (!this.driftOn) {
-      const vAllowed = rl.allowedSpeed(s, 10 + 1.2 * v, P.TURN_RATE_HIGH * hm * 0.95, 20);
+      const vAllowed = rl.allowedSpeed(s, 10 + 1.2 * v, P.TURN_RATE_HIGH * hm * this.turnSafety, 20);
       if (v > vAllowed + 0.5) throttle = 0;
       if (v > vAllowed + 3) inp.brake = 0.5;
     }

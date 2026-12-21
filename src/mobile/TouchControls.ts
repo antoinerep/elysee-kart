@@ -8,11 +8,21 @@
  *
  * Écrit dans `input.touch` (fusionné par `Input.poll()`) ; figures/pause via `input.pushTrick()` / `pushPause()`.
  * Aucune allocation dans `update()` (appelé à chaque frame).
+ *
+ * iOS / WebKit (docs/MOBILE-IOS.md) :
+ * - Pas de `setPointerCapture` pour les doigts : WebKit iOS capture déjà implicitement le pointeur tactile sur
+ *   l'élément touché ; transférer la capture vers la racine déclenchait un `lostpointercapture` (qui remonte)
+ *   juste après `pointerdown` → le joystick était relâché aussitôt. On ne traite `lostpointercapture` que pour
+ *   la capture explicite (souris / stylet) posée sur la racine.
+ * - `touchstart` / `touchmove` non passifs + `preventDefault` : ni défilement, ni zoom, ni loupe pendant le pilotage.
+ * - Gyroscope : `DeviceOrientationEvent.requestPermission()` appelé de façon synchrone dans le handler du tap ;
+ *   la permission iOS ne survit pas au rechargement → bouton « Activer le gyroscope » tant qu'elle manque.
  */
 import type { Input } from '../core/Input';
 import type { RaceContext } from '../core/types';
 import {
   GYRO_DEADZONE_DEG,
+  GYRO_NO_DATA_S,
   GYRO_MAX_DEG,
   GYRO_SMOOTH_TAU,
   JOYSTICK_DEADZONE,
@@ -22,7 +32,7 @@ import {
   SWIPE_MAX_TIME,
   SWIPE_MIN_DIST,
 } from './config';
-import { autoThrottle, joystickToSteer, landscapeTiltDeg, swipeToTrick, tiltToSteer } from './touchMath';
+import { autoThrottle, joystickToSteer, landscapeTiltDeg, resolveScreenAngle, swipeToTrick, tiltToSteer } from './touchMath';
 
 export type RacePhase = RaceContext['phase'];
 
@@ -32,7 +42,20 @@ export interface TouchHost {
   /** Les contrôles de course doivent-ils être affichés (course en cours, pas de pause / tableau final) ? */
   controlsVisible(): boolean;
   phase(): RacePhase | null;
+  /** Message court à l'écran (toast du HUD) : permission refusée, gyroscope muet… */
+  notify?(msg: string): void;
 }
+
+/**
+ * État du gyroscope : `off` (coupé), `needs-permission` (iOS : il faut un tap pour demander l'accès),
+ * `pending` (écoute, aucune mesure encore), `on` (mesures reçues), `denied` (refusé), `nodata` (aucune mesure
+ * après GYRO_NO_DATA_S), `unsupported` (pas de DeviceOrientationEvent).
+ */
+export type GyroStatus = 'off' | 'needs-permission' | 'pending' | 'on' | 'denied' | 'nodata' | 'unsupported';
+
+/** Message affiché si iOS refuse l'accès au mouvement. */
+export const GYRO_DENIED_MSG =
+  'Gyroscope refusé : Réglages › Safari › Mouvement et orientation (ou ferme puis rouvre Safari), puis réessaie';
 
 type Act = 'stick' | 'drift' | 'item' | 'sig' | 'brake' | 'gas' | 'zone';
 
@@ -75,6 +98,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
 
 type OrientationPermission = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
+function orientationApi(): OrientationPermission | undefined {
+  return (globalThis as { DeviceOrientationEvent?: OrientationPermission }).DeviceOrientationEvent;
+}
+
+/** Angle courant de l'écran (voir `resolveScreenAngle`). */
+function currentScreenAngle(): number {
+  const so = typeof screen !== 'undefined' ? screen.orientation : undefined;
+  const wo = typeof window !== 'undefined' ? (window as Window & { orientation?: number }).orientation : undefined;
+  return resolveScreenAngle(so?.angle, wo);
+}
+
 export class TouchControls {
   readonly root: HTMLDivElement;
   private readonly host: TouchHost;
@@ -83,6 +117,9 @@ export class TouchControls {
   private readonly gasBtn: HTMLButtonElement;
   private readonly autoBtn: HTMLButtonElement;
   private readonly gyroBtn: HTMLButtonElement;
+  /** « Activer le gyroscope » : visible en course quand le gyroscope est voulu mais inactif (permission iOS…). */
+  private readonly gyroAskBtn: HTMLButtonElement;
+  private gyroAskShown = false;
   private readonly buttons: Partial<Record<Act, HTMLElement>> = {};
   private readonly ptrs: Ptr[] = [];
   private stickId = -1;
@@ -99,6 +136,12 @@ export class TouchControls {
   private tiltValid = false;
   private gyroSteer = 0;
   private gyroListening = false;
+  private gyroState: GyroStatus = 'off';
+  /** Permission iOS obtenue pendant cette session (ou inutile : Android, desktop). */
+  private gyroGranted = false;
+  /** Temps (s) écoulé depuis l'activation sans mesure reçue. */
+  private gyroWait = 0;
+  private lastPhase: RacePhase | null = null;
   /** Horloge des gestes (s), avancée par update(). */
   private clock = 0;
 
@@ -133,24 +176,40 @@ export class TouchControls {
     this.gyroBtn = el('button', 'mk-chip mk-gyro', top, 'GYRO');
     this.gyroBtn.type = 'button';
     this.gyroBtn.title = 'Diriger en inclinant le téléphone';
+    this.gyroAskBtn = el('button', 'mk-gyro-ask hidden', root, 'Activer le gyroscope');
+    this.gyroAskBtn.type = 'button';
     const pause = el('button', 'mk-chip mk-pause', top, '<i></i><i></i>');
     pause.type = 'button';
     pause.setAttribute('aria-label', 'Pause');
 
     this.autoBtn.addEventListener('click', () => this.setAutoAccel(!this.prefs.autoAccel));
+    // Handlers synchrones : la demande de permission iOS doit partir dans le geste lui-même.
     this.gyroBtn.addEventListener('click', () => void this.setGyro(!this.prefs.gyro));
+    this.gyroAskBtn.addEventListener('click', () => void this.setGyro(true));
     pause.addEventListener('click', () => host.input.pushPause());
-    for (const b of [this.autoBtn, this.gyroBtn, pause]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    for (const b of [this.autoBtn, this.gyroBtn, this.gyroAskBtn, pause]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     root.addEventListener('pointerdown', this.onDown);
     root.addEventListener('pointermove', this.onMove);
     root.addEventListener('pointerup', this.onUp);
     root.addEventListener('pointercancel', this.onUp);
-    root.addEventListener('lostpointercapture', this.onUp);
+    root.addEventListener('lostpointercapture', this.onLostCapture);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Non passifs : sur iOS, sans preventDefault, un glissé peut encore défiler / zoomer / ouvrir la loupe.
+    root.addEventListener('touchstart', this.onTouchStart, { passive: false });
+    root.addEventListener('touchmove', this.onTouchMove, { passive: false });
 
     this.refreshPrefs();
-    if (this.prefs.gyro) this.startGyro(); // déjà autorisé lors d'une session précédente (Android) ; iOS redemandera au tap
+    if (this.prefs.gyro) {
+      const DOE = orientationApi();
+      if (!DOE) this.gyroState = 'unsupported';
+      else if (typeof DOE.requestPermission === 'function') this.gyroState = 'needs-permission'; // iOS : la permission ne survit pas au rechargement
+      else {
+        this.gyroGranted = true;
+        this.gyroState = 'pending';
+      }
+      this.startGyro();
+    }
   }
 
   get autoAccel(): boolean {
@@ -162,6 +221,14 @@ export class TouchControls {
   get isVisible(): boolean {
     return this.visible;
   }
+  /** État détaillé du gyroscope (debug / tests). */
+  get gyroStatus(): GyroStatus {
+    return this.gyroState;
+  }
+  /** Le bouton « Activer le gyroscope » est-il affiché ? */
+  get gyroAskVisible(): boolean {
+    return this.gyroAskShown;
+  }
 
   setAutoAccel(v: boolean): void {
     this.prefs.autoAccel = v;
@@ -169,28 +236,59 @@ export class TouchControls {
     this.refreshPrefs();
   }
 
-  /** Active/coupe le gyroscope. Sur iOS, doit être appelé depuis un geste (demande de permission). */
-  async setGyro(v: boolean): Promise<boolean> {
-    if (v) {
-      const DOE = (globalThis as { DeviceOrientationEvent?: OrientationPermission }).DeviceOrientationEvent;
-      if (!DOE) {
-        v = false;
-      } else if (typeof DOE.requestPermission === 'function') {
-        try {
-          v = (await DOE.requestPermission()) === 'granted';
-        } catch {
-          v = false;
-        }
-      }
+  /**
+   * Active/coupe le gyroscope. Sur iOS, DOIT être appelé de façon synchrone depuis un handler de tap/click :
+   * `requestPermission()` est invoqué avant tout `await` (sinon iOS refuse sans rien afficher).
+   */
+  setGyro(v: boolean): Promise<boolean> {
+    if (!v) {
+      this.applyGyro(false, 'off');
+      return Promise.resolve(false);
     }
-    this.prefs.gyro = v;
-    if (v) {
+    const DOE = orientationApi();
+    if (!DOE) {
+      this.applyGyro(false, 'unsupported');
+      this.host.notify?.('Gyroscope indisponible sur cet appareil');
+      return Promise.resolve(false);
+    }
+    if (typeof DOE.requestPermission !== 'function' || this.gyroGranted) {
+      this.gyroGranted = true;
+      this.applyGyro(true, 'pending');
+      return Promise.resolve(true);
+    }
+    let req: Promise<'granted' | 'denied'>;
+    try {
+      req = DOE.requestPermission(); // appel synchrone, dans le geste
+    } catch {
+      req = Promise.resolve('denied');
+    }
+    return req.then(
+      (r) => this.onPermission(r === 'granted'),
+      () => this.onPermission(false),
+    );
+  }
+
+  private onPermission(granted: boolean): boolean {
+    this.gyroGranted = granted;
+    if (granted) this.applyGyro(true, 'pending');
+    else {
+      this.applyGyro(false, 'denied');
+      this.host.notify?.(GYRO_DENIED_MSG);
+    }
+    return granted;
+  }
+
+  private applyGyro(on: boolean, state: GyroStatus): void {
+    this.prefs.gyro = on;
+    this.gyroState = state;
+    this.gyroWait = 0;
+    if (on) {
       this.tiltValid = false; // recalibre le neutre sur la prochaine mesure
+      this.gyroSteer = 0;
       this.startGyro();
     }
     this.savePrefs();
     this.refreshPrefs();
-    return v;
   }
 
   private startGyro(): void {
@@ -201,8 +299,11 @@ export class TouchControls {
 
   private onOrientation = (e: DeviceOrientationEvent): void => {
     if (e.beta === null || e.gamma === null) return;
-    const angle = screen.orientation?.angle ?? 0;
-    this.tilt = landscapeTiltDeg(e.beta, e.gamma, angle);
+    this.tilt = landscapeTiltDeg(e.beta, e.gamma, currentScreenAngle());
+    if (this.prefs.gyro && this.gyroState !== 'on') {
+      this.gyroState = 'on';
+      this.gyroGranted = true;
+    }
     if (!this.tiltValid) {
       this.tiltNeutral = this.tilt;
       this.tiltValid = true;
@@ -241,14 +342,26 @@ export class TouchControls {
     return null;
   }
 
+  private onTouchStart = (e: TouchEvent): void => {
+    // Pas sur les pastilles / « Activer le gyroscope » : leur `click` doit partir (geste requis par iOS).
+    if (e.cancelable && this.actOf(e.target)) e.preventDefault();
+  };
+
+  private onTouchMove = (e: TouchEvent): void => {
+    if (e.cancelable) e.preventDefault();
+  };
+
   private onDown = (e: PointerEvent): void => {
     const act = this.actOf(e.target);
     if (!act) return;
     e.preventDefault();
-    try {
-      this.root.setPointerCapture(e.pointerId);
-    } catch {
-      /* pointeur synthétique */
+    // Doigt : capture implicite du navigateur (WebKit iOS la gère lui-même ; la transférer = lostpointercapture).
+    if (e.pointerType !== 'touch') {
+      try {
+        this.root.setPointerCapture(e.pointerId);
+      } catch {
+        /* pointeur synthétique */
+      }
     }
     this.release(e.pointerId);
     this.ptrs.push({ id: e.pointerId, act, x0: e.clientX, y0: e.clientY, t0: this.clock, swiped: false });
@@ -304,6 +417,11 @@ export class TouchControls {
     this.release(e.pointerId);
   };
 
+  /** Perte de la capture explicite (souris / stylet) posée sur la racine. Ignore la capture implicite des doigts. */
+  private onLostCapture = (e: PointerEvent): void => {
+    if (e.target === this.root && e.pointerType !== 'touch') this.release(e.pointerId);
+  };
+
   private release(id: number): void {
     for (let i = 0; i < this.ptrs.length; i++) {
       const p = this.ptrs[i];
@@ -350,6 +468,24 @@ export class TouchControls {
       this.root.classList.toggle('hidden', !show);
       if (!show) this.releaseAll();
     }
+    const phase = this.host.phase();
+    // Calibrage du neutre du gyroscope au départ (feux) : la position de jeu, pas celle du menu.
+    if (phase !== this.lastPhase) {
+      if (phase === 'countdown') this.tiltValid = false;
+      this.lastPhase = phase;
+    }
+    if (this.prefs.gyro && this.gyroState === 'pending') {
+      this.gyroWait += dt;
+      if (this.gyroWait > GYRO_NO_DATA_S) {
+        this.gyroState = 'nodata';
+        if (show) this.host.notify?.('Gyroscope muet : touche « Activer le gyroscope »');
+      }
+    }
+    const ask = show && this.prefs.gyro && (this.gyroState === 'needs-permission' || this.gyroState === 'nodata');
+    if (ask !== this.gyroAskShown) {
+      this.gyroAskShown = ask;
+      this.gyroAskBtn.classList.toggle('hidden', !ask);
+    }
     const t = this.host.input.touch;
     t.active = show;
     if (!show) {
@@ -358,7 +494,7 @@ export class TouchControls {
       return;
     }
     let steer = this.stickId >= 0 ? joystickToSteer(this.stickDx, JOYSTICK_RADIUS, JOYSTICK_DEADZONE, JOYSTICK_EXPO) : 0;
-    if (this.prefs.gyro && this.tiltValid) {
+    if (this.prefs.gyro && this.gyroState === 'on' && this.tiltValid) {
       const target = tiltToSteer(this.tilt - this.tiltNeutral, GYRO_MAX_DEG, GYRO_DEADZONE_DEG);
       this.gyroSteer += (target - this.gyroSteer) * (1 - Math.exp(-dt / GYRO_SMOOTH_TAU));
       if (Math.abs(this.gyroSteer) > Math.abs(steer)) steer = this.gyroSteer;
@@ -366,7 +502,7 @@ export class TouchControls {
     const braking = this.held.brake > 0;
     t.steer = steer;
     t.brake = braking ? 1 : 0;
-    t.throttle = Math.max(autoThrottle(this.prefs.autoAccel, this.host.phase(), braking), this.held.gas > 0 ? 1 : 0);
+    t.throttle = Math.max(autoThrottle(this.prefs.autoAccel, phase, braking), this.held.gas > 0 ? 1 : 0);
     t.drift = this.held.drift > 0;
     t.useItem = this.held.item > 0;
     t.useSignature = this.held.sig > 0;

@@ -3,10 +3,12 @@
  *
  * FORMAT (simple, à fusionner avec docs/voice-lines.md) :
  *   - une entrée par id de pilote (= CharacterDef.id) ; 4 moments, chacun un tableau de phrases courtes (≤ 90 car.) :
- *       signature : quand le pilote déclenche son pouvoir → NOM DU POUVOIR + CE QU'IL FAIT (lisibilité, demande du PO) ;
- *       overtake  : il double / gagne une place ;
- *       hit       : il touche un rival avec un objet ou son pouvoir ;
- *       win       : il gagne la course.
+ *       signature : RÉPLIQUE DE POUVOIR — quand le pilote déclenche son pouvoir → NOM DU POUVOIR + CE QU'IL FAIT
+ *                   (lisibilité, demande du PO) ;
+ *       overtake  : petite phrase — il double / gagne une place ;
+ *       hit       : petite phrase — il touche un rival avec un objet ou son pouvoir ;
+ *       win       : petite phrase — il gagne la course ;
+ *       hurt      : (optionnel) petite phrase — il SE FAIT toucher par un objet ou un pouvoir.
  *   - `lang` (optionnel) : langue d'une phrase précise (clé = texte exact). Défaut = VOICE_PROFILES[id].lang.
  * Une phrase est tirée au hasard dans le tableau (jamais deux fois de suite la même).
  *
@@ -16,15 +18,57 @@
  */
 
 export type VoiceLang = 'fr-FR' | 'de-DE' | 'en-US';
-export type VoiceKind = 'signature' | 'overtake' | 'hit' | 'win';
+export type VoiceKind = 'signature' | 'overtake' | 'hit' | 'win' | 'hurt';
 
 export interface CharacterVoiceLines {
   signature: string[];
   overtake: string[];
   hit: string[];
   win: string[];
+  /** Optionnel : il se fait toucher (seuls quelques pilotes en ont). */
+  hurt?: string[];
   lang?: Record<string, VoiceLang>;
 }
+
+/**
+ * Citations réelles VÉRIFIÉES reprises mot pour mot dans les répliques (source unique :
+ * docs/research-attal-riner.md). `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
+ * peut seulement capitaliser la 1re lettre, utiliser l'apostrophe typographique et ajouter une ponctuation finale.
+ * Tout le reste des répliques est inventé (blagues de jeu), jamais présenté comme citation.
+ */
+export interface VerifiedQuote {
+  speaker: string;
+  quote: string;
+  date: string;
+  source: string;
+}
+
+export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
+  {
+    speaker: 'attal',
+    quote: "c'est d'aller partout où sont les Français pour échanger avec eux très directement.",
+    date: '2026-09-23',
+    source: 'L’Essentiel, 23/09/2026 (opération « 1 000 bistrots »)',
+  },
+  {
+    speaker: 'riner',
+    quote: 'le monde, il est méchant, le monde, il est dangereux',
+    date: '2026-11-29',
+    source: '20 Heures de France 2, 29/11/2026 (L’Essentiel 30/11/2026, HuffPost/Yahoo)',
+  },
+  {
+    speaker: 'riner',
+    quote: "ma première des guerres, ça sera de m'occuper des Français",
+    date: '2026-11-29',
+    source: '20 Heures de France 2, 29/11/2026 (L’Essentiel 30/11/2026)',
+  },
+  {
+    speaker: 'riner',
+    quote: 'Moi je vais rester avec un langage clair, simple',
+    date: '2026-11-29',
+    source: '20 Heures de France 2, 29/11/2026 (HuffPost/Yahoo)',
+  },
+];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
   lepen: {
@@ -55,10 +99,25 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     win: ['Le texte est adopté.', 'Cap sur l’horizon !'],
   },
   attal: {
-    signature: ['Turbo Jeunesse ! Un boost éclair, et ça recharge vite !', 'Plus jeune, plus vite : Turbo Jeunesse !'],
-    overtake: ['Trop rapide !', 'Place aux jeunes !'],
+    signature: [
+      'Turbo Jeunesse ! Un boost éclair, et ça recharge vite !',
+      'Plus jeune, plus vite : Turbo Jeunesse !',
+      // Blague de jeu (pas une citation), clin d'œil à l'opération « 1 000 bistrots » (sept. 2026).
+      'Turbo Jeunesse ! Tournée générale… il y a quelqu’un ? Bon, boost éclair !',
+    ],
+    overtake: [
+      'Trop rapide !',
+      'Place aux jeunes !',
+      // CITATION VÉRIFIÉE — L’Essentiel, 23/09/2026 (cf. VERIFIED_QUOTES, docs/research-attal-riner.md).
+      'C’est d’aller partout où sont les Français pour échanger avec eux très directement.',
+    ],
     hit: ['Réforme express !', 'Dossier réglé !', 'Désmicardisé !'],
-    win: ['Plus jeune vainqueur de l’histoire !', 'Premier, encore !'],
+    win: [
+      'Plus jeune vainqueur de l’histoire !',
+      'Premier, encore !',
+      // Blague de jeu (pas une citation).
+      'Un café pour moi… et pour personne d’autre ?',
+    ],
   },
   retailleau: {
     signature: [
@@ -136,10 +195,28 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     signature: [
       'Ippon ! Je projette le kart collé à moi ; sinon, petit boost !',
       'Hajime ! Trop près de moi ? Ippon !',
+      // Blague de jeu (pas une citation), sur « langage clair, simple ».
+      'Langage clair, simple : Ippon. Le kart collé à moi vole, sinon je file !',
     ],
-    overtake: ['Ippon !', 'Tranquille.'],
-    hit: ['Ippon !', 'Waza-ari !'],
-    win: ['Ippon ! Médaille d’or !', 'Encore une médaille !'],
+    overtake: [
+      'Ippon !',
+      'Tranquille.',
+      // CITATION VÉRIFIÉE — 20 Heures de France 2, 29/11/2026 (cf. VERIFIED_QUOTES).
+      'Moi je vais rester avec un langage clair, simple.',
+    ],
+    hit: ['Ippon !', 'Waza-ari !', 'Clair. Simple. Ippon.'],
+    win: [
+      'Ippon ! Médaille d’or !',
+      'Encore une médaille !',
+      // CITATION VÉRIFIÉE — 20 Heures de France 2, 29/11/2026 (cf. VERIFIED_QUOTES).
+      'Ma première des guerres, ça sera de m’occuper des Français.',
+    ],
+    hurt: [
+      // CITATION VÉRIFIÉE — 20 Heures de France 2, 29/11/2026 (cf. VERIFIED_QUOTES), placée quand il se fait toucher.
+      'Le monde, il est méchant, le monde, il est dangereux !',
+      // Blague de jeu (pas une citation).
+      'Aïe. Ça, c’est pas un langage clair, simple.',
+    ],
   },
   macron: {
     signature: [

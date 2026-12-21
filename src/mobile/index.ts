@@ -3,16 +3,21 @@
  * détection (`?mobile=1` pour forcer sur Mac), contrôles tactiles, overlay « tourne ton téléphone »,
  * plein écran + verrou paysage au premier tap, déblocage audio, vibrations, préréglage de qualité,
  * enregistrement du service worker (production uniquement).
+ * iPhone : pas d'API Fullscreen hors vidéo → bandeau « Partager › Sur l'écran d'accueil » (PWA plein écran),
+ * voir docs/MOBILE-IOS.md.
  */
 import './mobile.css';
 import type { Game } from '../core/Game';
 import type { Kart } from '../physics/Kart';
 import { AUTO_LOW_DELAY, AUTO_LOW_FPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
-import { isTouchDevice, shouldUseMobile } from './detect';
+import { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
-import { TouchControls } from './TouchControls';
+import { TouchControls, type GyroStatus } from './TouchControls';
 
-export { isTouchDevice, shouldUseMobile } from './detect';
+export { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
+
+/** Bandeau iPhone « écran d'accueil » fermé une fois pour toutes. */
+const A2HS_KEY = 'elysee-kart.a2hs-dismissed';
 
 /** État de debug exposé dans `window.__game.mobile`. */
 export interface MobileDebug {
@@ -21,6 +26,12 @@ export interface MobileDebug {
   readonly controlsVisible: boolean;
   readonly autoAccel: boolean;
   readonly gyro: boolean;
+  /** État détaillé du gyroscope (voir `GyroStatus`). */
+  readonly gyroStatus: GyroStatus;
+  /** Bandeau iPhone « Partager › Sur l'écran d'accueil » affiché ? */
+  readonly homeScreenBanner: boolean;
+  /** Nombre d'appels à l'API Fullscreen (0 sur iPhone : indisponible). */
+  readonly fullscreenRequests: number;
   /** Nombre de vibrations demandées (tests). */
   readonly vibrations: number;
   controls: TouchControls | null;
@@ -37,16 +48,28 @@ function vibrate(ms: number): boolean {
   }
 }
 
-/** Plein écran + verrou paysage (dans un geste utilisateur ; échecs silencieux, ex. Safari iPhone). */
-function goFullscreen(): void {
-  // iPhone : pas d'API plein écran fiable (fullscreenEnabled faux) → on ne tente rien (la PWA « standalone » s'en charge).
-  if (!document.fullscreenEnabled) return;
+type WebkitDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null };
+
+/** Plein écran + verrou paysage (dans un geste utilisateur ; échecs silencieux). Renvoie true si une requête est partie. */
+function goFullscreen(): boolean {
+  // iPhone : l'API Fullscreen n'existe que pour <video> (fullscreenEnabled / webkitFullscreenEnabled faux ou absents)
+  // → rien à tenter ici : seul l'ajout à l'écran d'accueil (PWA) donne le plein écran (bandeau dédié).
+  // iPad (Safari) : API préfixée `webkitRequestFullscreen` ; Android : API standard.
+  const d = document as WebkitDoc;
+  if (!d.fullscreenEnabled && !d.webkitFullscreenEnabled) return false;
+  let requested = false;
   const de = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
-  const fsEl = document.fullscreenElement ?? (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement;
+  const fsEl = d.fullscreenElement ?? d.webkitFullscreenElement ?? null;
   if (!fsEl) {
     try {
-      if (de.requestFullscreen) de.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
-      else de.webkitRequestFullscreen?.();
+      if (typeof de.requestFullscreen === 'function') {
+        const r = de.requestFullscreen({ navigationUI: 'hide' }) as Promise<void> | undefined;
+        r?.catch?.(() => undefined);
+        requested = true;
+      } else if (typeof de.webkitRequestFullscreen === 'function') {
+        de.webkitRequestFullscreen();
+        requested = true;
+      }
     } catch {
       /* non supporté */
     }
@@ -58,6 +81,40 @@ function goFullscreen(): void {
   } catch {
     /* non supporté */
   }
+  return requested;
+}
+
+/** Bandeau discret iPhone (navigateur, pas en PWA) : comment obtenir le plein écran. Fermé ⇒ mémorisé. */
+function setupHomeScreenBanner(onChange: (shown: boolean) => void): HTMLElement | null {
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(A2HS_KEY) === '1';
+  } catch {
+    /* stockage indisponible */
+  }
+  if (dismissed) return null;
+  const bar = document.createElement('div');
+  bar.className = 'mk-a2hs';
+  bar.setAttribute('role', 'note');
+  bar.innerHTML =
+    '<span>Pour jouer en plein écran : <b>Partager</b> <i class="mk-share" aria-hidden="true"></i> › <b>Sur l’écran d’accueil</b></span>' +
+    '<button type="button" class="mk-a2hs-close" aria-label="Fermer">✕</button>';
+  const close = bar.querySelector('button') as HTMLButtonElement;
+  const stop = (e: Event): void => e.stopPropagation();
+  bar.addEventListener('pointerdown', stop);
+  close.addEventListener('click', (e) => {
+    e.stopPropagation();
+    bar.remove();
+    onChange(false);
+    try {
+      localStorage.setItem(A2HS_KEY, '1');
+    } catch {
+      /* stockage indisponible */
+    }
+  });
+  document.body.appendChild(bar);
+  onChange(true);
+  return bar;
 }
 
 /** iOS 17+ : session audio « playback » pour que le commutateur silencieux ne coupe pas Web Audio. */
@@ -85,6 +142,8 @@ export function setupMobile(game: Game): MobileDebug {
   let quality: QualityLevel = forcedQuality ?? (enabled ? 'mobile' : 'high');
   let vibrations = 0;
   let controls: TouchControls | null = null;
+  let homeBanner = false;
+  let fsRequests = 0;
 
   const targets = () => ({ renderer: game.renderer, scene: game.scene, camera: game.cameraRig.camera, particles: game.particles });
   if (quality !== 'high') applyQuality(targets(), quality);
@@ -102,6 +161,15 @@ export function setupMobile(game: Game): MobileDebug {
     },
     get gyro() {
       return controls?.gyro ?? false;
+    },
+    get gyroStatus() {
+      return controls?.gyroStatus ?? 'off';
+    },
+    get homeScreenBanner() {
+      return homeBanner;
+    },
+    get fullscreenRequests() {
+      return fsRequests;
     },
     get vibrations() {
       return vibrations;
@@ -131,6 +199,7 @@ export function setupMobile(game: Game): MobileDebug {
     // Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes).
     controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open && game.localPlayers < 2,
     phase: () => game.race?.phase ?? null,
+    notify: (msg) => game.hud.toast(msg),
   });
   api.controls = controls;
 
@@ -138,8 +207,10 @@ export function setupMobile(game: Game): MobileDebug {
   const tc = controls;
   const yesNo = (v: boolean): string => (v ? 'oui' : 'non');
   game.hud.addPauseOption('pause-auto', () => `Accélération auto : ${yesNo(tc.autoAccel)}`, () => tc.setAutoAccel(!tc.autoAccel));
-  game.hud.addPauseOption('pause-gyro', () => `Gyroscope : ${yesNo(tc.gyro)}`, () => {
-    void tc.setGyro(!tc.gyro).then(() => game.hud.refreshPauseOptions());
+  const gyroPending = (): boolean => tc.gyro && (tc.gyroStatus === 'needs-permission' || tc.gyroStatus === 'nodata');
+  game.hud.addPauseOption('pause-gyro', () => `Gyroscope : ${gyroPending() ? 'à activer (toucher)' : yesNo(tc.gyro)}`, () => {
+    // Synchrone dans le click : iOS n'accorde la permission que dans le geste lui-même.
+    void tc.setGyro(gyroPending() || !tc.gyro).then(() => game.hud.refreshPauseOptions());
   });
   game.hud.addPauseOption('pause-calib', () => 'Recalibrer le gyroscope', () => {
     tc.recalibrateGyro();
@@ -151,13 +222,23 @@ export function setupMobile(game: Game): MobileDebug {
   const firstGesture = (): void => {
     setPlaybackAudioSession();
     void game.audio.unlock();
-    if (realTouch) goFullscreen();
+    if (realTouch && goFullscreen()) fsRequests++;
   };
   window.addEventListener('touchend', firstGesture, { passive: true });
   window.addEventListener('pointerup', firstGesture, { passive: true });
   // Pas de zoom par pincement / double tap (iOS ignore user-scalable=no)
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
+
+  // iPhone dans Safari (pas en PWA) : plein écran impossible par l'API → bandeau « écran d'accueil ».
+  // Masqué pendant la course (ne gêne pas le pilotage), réaffiché aux menus tant qu'il n'est pas fermé.
+  const banner = isIPhone() && !isStandalone() ? setupHomeScreenBanner((v) => (homeBanner = v)) : null;
+  let bannerInRace = false;
+  if (isStandalone()) document.documentElement.classList.add('mk-standalone');
+  // iOS : `resize` part parfois avant que innerWidth/innerHeight ne reflètent la rotation → on le relance.
+  window.addEventListener('orientationchange', () => {
+    window.setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
+  });
 
   // Boucle : contrôles, vibrations, distance de rendu, dégradation auto de la qualité
   let last = -1;
@@ -170,6 +251,11 @@ export function setupMobile(game: Game): MobileDebug {
     const dt = last < 0 ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
     controls?.update(dt);
+    const inRace = game.mode === 'race';
+    if (banner && inRace !== bannerInRace) {
+      bannerInRace = inRace;
+      banner.classList.toggle('hidden', inRace);
+    }
     const k = game.race?.playerKart ?? null;
     if (k !== kart) {
       kart = k;

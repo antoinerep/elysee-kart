@@ -200,8 +200,12 @@ export function driftLevelColor(lvl: number, p: Readonly<A11yPrefs> = current): 
 
 // ───────────────────── Simulation de daltonisme (tests / vérification des palettes) ─────────────────────
 
-/** Matrices de Machado et al. (2009), sévérité 1.0, en RVB linéaire. */
-const CVD: Record<Exclude<ColorBlindMode, 'off'>, readonly number[]> = {
+/**
+ * Matrices de Machado, Oliveira & Fernandes (2009), « A Physiologically-based Model for Simulation of Color Vision
+ * Deficiency », IEEE TVCG 15(6):1291-1298 — sévérité 1.0 (dichromatie), à appliquer en RVB linéaire.
+ * Source des coefficients : https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html
+ */
+export const CVD_MATRICES: Record<Exclude<ColorBlindMode, 'off'>, readonly number[]> = {
   protanopia: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
   deuteranopia: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],
   tritanopia: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039],
@@ -221,7 +225,7 @@ function parseColor(c: number | string): [number, number, number] {
 export function simulateCvd(c: number | string, mode: ColorBlindMode): [number, number, number] {
   const [r, g, b] = parseColor(c).map(toLin) as [number, number, number];
   if (mode === 'off') return [r, g, b];
-  const m = CVD[mode];
+  const m = CVD_MATRICES[mode];
   const cl = (v: number): number => Math.max(0, Math.min(1, v));
   return [cl(m[0] * r + m[1] * g + m[2] * b), cl(m[3] * r + m[4] * g + m[5] * b), cl(m[6] * r + m[7] * g + m[8] * b)];
 }
@@ -250,4 +254,50 @@ export function minPairDistance(colors: readonly (number | string)[], mode: Colo
   let m = Infinity;
   for (let i = 0; i < colors.length; i++) for (let j = i + 1; j < colors.length; j++) m = Math.min(m, cvdDistance(colors[i], colors[j], mode));
   return m;
+}
+
+// ───────────── Simulation sur une image (aide au choix du mode, src/ui/ColorBlindPicker.ts) ─────────────
+
+let srgbToLinLut: Float32Array | null = null;
+let linToSrgbLut: Uint8ClampedArray | null = null;
+const LIN_STEPS = 4096;
+
+function luts(): [Float32Array, Uint8ClampedArray] {
+  if (!srgbToLinLut || !linToSrgbLut) {
+    srgbToLinLut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) srgbToLinLut[i] = toLin(i);
+    linToSrgbLut = new Uint8ClampedArray(LIN_STEPS + 1);
+    for (let i = 0; i <= LIN_STEPS; i++) {
+      const v = i / LIN_STEPS;
+      linToSrgbLut[i] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+    }
+  }
+  return [srgbToLinLut, linToSrgbLut];
+}
+
+/**
+ * Transforme sur place des pixels RVBA 8 bits (sRGB, ex. `ImageData.data`) en ce que verrait un observateur `mode`.
+ * Alpha conservé. `off` = inchangé.
+ */
+export function simulateCvdPixels(data: Uint8ClampedArray, mode: ColorBlindMode): void {
+  if (mode === 'off') return;
+  const m = CVD_MATRICES[mode];
+  const [toL, toS] = luts();
+  const clampIdx = (v: number): number => (v <= 0 ? 0 : v >= 1 ? LIN_STEPS : Math.round(v * LIN_STEPS));
+  for (let i = 0; i < data.length; i += 4) {
+    const r = toL[data[i]];
+    const g = toL[data[i + 1]];
+    const b = toL[data[i + 2]];
+    data[i] = toS[clampIdx(m[0] * r + m[1] * g + m[2] * b)];
+    data[i + 1] = toS[clampIdx(m[3] * r + m[4] * g + m[5] * b)];
+    data[i + 2] = toS[clampIdx(m[6] * r + m[7] * g + m[8] * b)];
+  }
+}
+
+/** Couleur CSS `#rrggbb` telle que perçue par un observateur `mode` (sRGB). */
+export function simulateCvdHex(c: number | string, mode: ColorBlindMode): string {
+  const [r, g, b] = parseColor(c);
+  const px = new Uint8ClampedArray([r, g, b, 255]);
+  simulateCvdPixels(px, mode);
+  return `#${((px[0] << 16) | (px[1] << 8) | px[2]).toString(16).padStart(6, '0')}`;
 }

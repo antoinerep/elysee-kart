@@ -28,6 +28,8 @@ import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type It
 import { CoinSystem } from '../coins/CoinSystem';
 import { humanColor } from './humans';
 import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState } from './wrongWay';
+import { PackController } from '../ai/packControl';
+import { BOT_PACK_GAP_SPEED_FRAC } from '../ai/aiTuning';
 
 export interface RaceOptions {
   playerCharacterId: string;
@@ -65,6 +67,11 @@ export interface RaceOptions {
    * lents de la mini-course (`TUTORIAL_BOT_SPEED_MULT`).
    */
   botSpeedMult?: number;
+  /**
+   * v0.8 — Bots au contact des humains (`src/ai/packControl.ts`, docs/BOTS-PACK.md). Défaut : actif, sauf si
+   * `botSpeedMult` est fourni (tutoriel : rubber-banding historique inchangé). `false` : rubber-banding historique.
+   */
+  packControl?: boolean;
 }
 
 /**
@@ -188,6 +195,8 @@ export class RaceManager {
   readonly rules: RaceRules | null;
   /** Multiplicateur de vmax des bots (RaceOptions.botSpeedMult). */
   readonly botSpeedMult: number;
+  /** Bots au contact des humains (null : rubber-banding historique — tutoriel, `packControl: false`). */
+  readonly pack: PackController | null;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
     this.track = track;
@@ -320,6 +329,7 @@ export class RaceManager {
       this.forcedSig.push(0);
     }
     for (let h = 0; h < humans; h++) this.autopilots.push(makeBrain({ difficulty: opts.difficulty, lineOffset: 0, seed: seed + 1 + h * 104729, skill: 0.8 }));
+    this.pack = (opts.packControl ?? opts.botSpeedMult === undefined) ? new PackController(total, humans, opts.difficulty) : null;
     this.updateProgress();
     this.updateRanks();
     this.items = makeItems(this.ctx);
@@ -446,7 +456,7 @@ export class RaceManager {
     }
 
     // Rubber-banding & signature
-    if (racing && !this.rules) this.updateRubberBand();
+    if (racing && !this.rules) this.updateRubberBand(dt);
     if (ctx.phase === 'racing') this.chargeSignatures(dt);
 
     // Bots (et autopilote du joueur)
@@ -507,7 +517,23 @@ export class RaceManager {
     }
   }
 
-  private updateRubberBand(): void {
+  private updateRubberBand(dt: number): void {
+    const pack = this.pack;
+    if (pack) {
+      // v0.8 (agent-ai-gameplay) : bots au contact des humains, effort lissé et borné par niveau (docs/BOTS-PACK.md).
+      const nh = this.humanIds.length;
+      let vref = 0;
+      for (let h = 0; h < nh; h++) vref += this.karts[h].vmax;
+      vref = (vref / Math.max(1, nh)) * BOT_PACK_GAP_SPEED_FRAC;
+      pack.update(dt, this.ctx.raceTime, this.racers, this.laps, this.track.length, vref);
+      for (let i = nh; i < this.racers.length; i++) {
+        const r = this.racers[i];
+        r.kart.externalSpeedMult = (r.finished ? 1 : pack.vmaxMult(i)) * this.botSpeedMult;
+        this.internals[i].brain?.setPackEffort?.(r.finished ? 0 : pack.effort[i]);
+      }
+      for (let h = 0; h < nh; h++) this.racers[h].kart.externalSpeedMult = 1; // jamais sur un humain
+      return;
+    }
     // v0.3 (agent-ai-gameplay) : bornes par difficulté, plafonnées à RUBBERBAND_CAP (DESIGN §6).
     const rb = T.RUBBERBAND_BY_DIFFICULTY[this.difficulty] ?? { min: T.RUBBERBAND_MIN, max: T.RUBBERBAND_MAX };
     const nh = this.humanIds.length;

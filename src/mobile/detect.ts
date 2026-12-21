@@ -30,3 +30,29 @@ export function shouldUseMobile(e: DetectEnv = env()): boolean {
   const forced = mobileParam(e.location?.search ?? '');
   return forced ?? isTouchDevice(e);
 }
+
+interface PlatformEnv {
+  navigator?: { userAgent?: string; platform?: string; maxTouchPoints?: number; standalone?: boolean };
+  matchMedia?: (q: string) => { matches: boolean };
+}
+
+function penv(): PlatformEnv {
+  return (typeof window !== 'undefined' ? window : {}) as PlatformEnv;
+}
+
+/** iPhone / iPod (pas iPad : iPadOS a une vraie API Fullscreen préfixée). */
+export function isIPhone(e: PlatformEnv = penv()): boolean {
+  return /iPhone|iPod/.test(e.navigator?.userAgent ?? '');
+}
+
+/** iOS / iPadOS (iPadOS 13+ se présente comme un Mac, mais avec écran tactile). */
+export function isIOS(e: PlatformEnv = penv()): boolean {
+  const ua = e.navigator?.userAgent ?? '';
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (e.navigator?.maxTouchPoints ?? 0) > 1);
+}
+
+/** Lancé depuis l'écran d'accueil (PWA) : `navigator.standalone` (iOS) ou display-mode standalone/fullscreen. */
+export function isStandalone(e: PlatformEnv = penv()): boolean {
+  if (e.navigator?.standalone === true) return true;
+  return !!(e.matchMedia?.('(display-mode: standalone)').matches || e.matchMedia?.('(display-mode: fullscreen)').matches);
+}

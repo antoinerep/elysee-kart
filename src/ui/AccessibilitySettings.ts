@@ -4,6 +4,7 @@
  * - par joueur (J1 / J2) : aide à la direction Off / Légère / Forte, drift automatique, gaz automatique
  *   (ce dernier reste stocké dans la config des touches, `keyBindings.ts`) ;
  * - mode daltonien (palettes sûres + chevrons / formes / numéros), contraste élevé du HUD, mouvements réduits.
+ * Ligne « Mode daltonien · m'aider à choisir » : sous-vue `ColorBlindPicker` (cartes simulées, aperçu, petit test).
  * Navigation : ↑↓ ligne, ←→ ou Entrée changer la valeur, Échap fermer. Réutilise les lignes du panneau Son (.as-box / .as-row).
  *
  * `applyA11y()` répercute les préférences sur le rendu : classes sur <html> (`a11y-cb`, `a11y-cb-<mode>`, `a11y-hc`,
@@ -32,6 +33,7 @@ import {
   updateA11yPrefs,
   type A11yPrefs,
 } from './a11yPrefs';
+import { ColorBlindPicker } from './ColorBlindPicker';
 import './accessibility.css';
 
 function cycle<T>(list: readonly T[], v: T, d: number): T {
@@ -74,6 +76,7 @@ export class AccessibilitySettings {
   private readonly panel: HTMLElement;
   private readonly rows: Row[] = [];
   private sel = 0;
+  private readonly picker: ColorBlindPicker;
   /** Appelé à l'ouverture / fermeture (le Game met la course en pause). */
   onToggle: ((open: boolean) => void) | null = null;
   onUiSound: ((kind: 'menuMove' | 'menuSelect') => void) | null = null;
@@ -106,6 +109,7 @@ export class AccessibilitySettings {
     this.addRow(list, 'Mode daltonien', 'a11y-cb', () => COLOR_BLIND_LABELS[getA11yPrefs().colorBlind], (d) =>
       updateA11yPrefs((p) => (p.colorBlind = cycle(COLOR_BLIND_ORDER, p.colorBlind, d || 1))),
     );
+    this.addRow(list, 'Mode daltonien · m’aider à choisir', 'a11y-cb-help', () => 'Voir ›', () => this.openPicker());
     this.addRow(list, 'Contraste élevé du HUD', 'a11y-hc', () => (getA11yPrefs().highContrast ? 'Oui' : 'Non'), () =>
       updateA11yPrefs((p) => (p.highContrast = !p.highContrast)),
     );
@@ -114,12 +118,19 @@ export class AccessibilitySettings {
     );
     this.addRow(list, 'Fermer', 'a11y-close', () => '', () => this.toggle(false));
 
+    this.picker = new ColorBlindPicker(this.panel);
+    this.picker.onUiSound = (k) => this.onUiSound?.(k);
+    this.picker.onClose = () => {
+      this.panel.classList.remove('picking');
+      this.refresh();
+    };
     this.panel.addEventListener('click', (e) => {
       if (e.target === this.panel) this.toggle(false);
     });
     onA11yChange((p) => {
       applyA11y(p);
       this.refresh();
+      if (this.picker.isOpen) this.picker.refresh();
     });
     try {
       globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => applyA11y());
@@ -147,6 +158,16 @@ export class AccessibilitySettings {
     });
   }
 
+  /** Ouvre l'aide au choix du mode daltonien (images générées à la première ouverture, puis en cache). */
+  openPicker(): void {
+    this.panel.classList.add('picking');
+    this.picker.open();
+  }
+
+  get pickerOpen(): boolean {
+    return this.picker.isOpen;
+  }
+
   get open(): boolean {
     return !this.panel.classList.contains('hidden');
   }
@@ -154,6 +175,7 @@ export class AccessibilitySettings {
   toggle(v = !this.open): void {
     if (v === this.open) return;
     this.panel.classList.toggle('hidden', !v);
+    if (!v && this.picker.isOpen) this.picker.close();
     if (v) {
       this.sel = 0;
       this.refresh();
@@ -163,6 +185,10 @@ export class AccessibilitySettings {
 
   /** Navigation clavier / manette quand le panneau est ouvert. */
   nav(a: MenuAction): void {
+    if (this.picker.isOpen) {
+      this.picker.nav(a);
+      return;
+    }
     const n = this.rows.length;
     if (a === 'back') {
       this.onUiSound?.('menuSelect');

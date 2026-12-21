@@ -391,4 +391,9 @@ export interface ItemSystemApi {
 /** Cerveau d'un bot (src/ai) : écrit racer.input à chaque pas fixe. */
 export interface BotBrain {
   update(dt: number, racer: RacerState, ctx: RaceContext): void;
+  /**
+   * v0.8 — Effort lissé de « contact » avec les humains (src/ai/packControl.ts), −1 (lever le pied) … +1 (attaquer),
+   * posé par le RaceManager avant `update`. Optionnel : un cerveau qui l'ignore garde son pilotage propre.
+   */
+  setPackEffort?(effort: number): void;
 }

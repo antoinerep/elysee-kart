@@ -275,3 +275,65 @@ body.mk-mobile .title-box table { display: none; }
 }
 .mk-pause { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .mk-pause i { display: block; width: 5px; height: 16px; border-radius: 2px; background: #fff; }
+
+/* ─────────────── iOS : gyroscope à activer, bandeau « écran d'accueil », hauteur visible ─────────────── */
+/* 100dvh = hauteur réellement visible (barres Safari comprises) ; repli 100% pour les navigateurs plus anciens. */
+html.mk-mobile, body.mk-mobile { height: 100%; height: 100dvh; }
+.mk-gyro-ask {
+  position: absolute;
+  top: calc(var(--st) + 8px);
+  right: calc(var(--sr) + 70px);
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 2px solid #fff;
+  background: rgba(63, 169, 255, 0.9);
+  color: #fff;
+  font: 800 13px/1 system-ui, sans-serif;
+  touch-action: manipulation;
+  animation: mk-pulse 1.2s ease-in-out infinite;
+}
+.mk-gyro-ask.hidden { display: none; }
+@keyframes mk-pulse { 50% { box-shadow: 0 0 0 6px rgba(63, 169, 255, 0.35); } }
+.mk-a2hs {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 6px 6px 14px;
+  border-radius: 18px;
+  background: rgba(13, 16, 32, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  font: 600 13px/1.3 system-ui, -apple-system, sans-serif;
+  pointer-events: auto;
+}
+.mk-a2hs.hidden { display: none; }
+.mk-a2hs b { color: #ffd23f; }
+.mk-share {
+  display: inline-block;
+  width: 11px;
+  height: 13px;
+  margin: 0 2px -2px;
+  border: 2px solid #ffd23f;
+  border-top: none;
+  border-radius: 0 0 2px 2px;
+  position: relative;
+}
+.mk-share::before { content: ''; position: absolute; left: 50%; top: -7px; width: 2px; height: 10px; margin-left: -1px; background: #ffd23f; }
+.mk-a2hs-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font: 700 14px/1 system-ui, sans-serif;
+  touch-action: manipulation;
+}

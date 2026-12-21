@@ -23,6 +23,8 @@ export const GYRO_MAX_DEG = 28;
 export const GYRO_DEADZONE_DEG = 2.5;
 /** Lissage exponentiel du gyroscope (constante de temps, s). */
 export const GYRO_SMOOTH_TAU = 0.06;
+/** Gyroscope activé mais aucun événement `deviceorientation` reçu après ce délai (s) ⇒ « gyroscope muet » (permission iOS manquante…). */
+export const GYRO_NO_DATA_S = 1.5;
 
 /** Vibrations (ms) : mini-turbo (par niveau 1..3) et touché. */
 export const VIBRATE_MINITURBO_MS: readonly number[] = [0, 15, 25, 40];

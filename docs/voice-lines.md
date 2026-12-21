@@ -91,6 +91,15 @@ Note : « Hein ? » (Zemmour) et « For sure » (Macron) sont demandés par le P
 - « Deutschland ist zurück » (« L'Allemagne est de retour ») : version allemande, à vérifier. I.
 - « Whatever it takes » (défense, 2025) : à vérifier. I.
 
+## Ajouts du 2026-12-21 (source : docs/research-attal-riner.md)
+Citations **V** reprises mot pour mot (liste `VERIFIED_QUOTES` de `src/data/voiceLines.ts`, contrôlée par `tests/unit/voice-quotes.test.ts`) :
+- Attal, dépassement : « C’est d’aller partout où sont les Français pour échanger avec eux très directement. » (L’Essentiel, 23/09/2026).
+- Riner, touché (nouveau moment `hurt`) : « Le monde, il est méchant, le monde, il est dangereux ! » (20 Heures de France 2, 29/11/2026).
+- Riner, dépassement : « Moi je vais rester avec un langage clair, simple. » (même émission).
+- Riner, victoire : « Ma première des guerres, ça sera de m’occuper des Français. » (même émission).
+Blagues de jeu (inventées, jamais présentées comme citations) : Attal « Turbo Jeunesse ! Tournée générale… il y a quelqu’un ? Bon, boost éclair ! » (signature), « Un café pour moi… et pour personne d’autre ? » (victoire) ; Riner « Langage clair, simple : Ippon. … » (signature), « Clair. Simple. Ippon. » (touche), « Aïe. Ça, c’est pas un langage clair, simple. » (touché).
+Écartés : « porte-avions » (apocryphe), propos sur l’Ukraine, famille.
+
 ## Tableau prêt à copier
 
 Seules les lignes V ou P sont utilisées ; les P sont à confirmer avant sous-titrage.

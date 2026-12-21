@@ -334,7 +334,10 @@ export class Hud {
     pauseDefs.forEach(([label, c]) => {
       const b = el('button', 'menu-btn', pb, label);
       b.addEventListener('click', () => this.onPauseChoice?.(c));
-      b.addEventListener('mouseenter', () => this.selectPause(this.pauseButtons.indexOf(b)));
+      // pointerenter souris seulement : sur iPhone, un `mouseenter` qui modifie l'affichage peut transformer le 1er tap en simple survol (pas de click).
+      b.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') this.selectPause(this.pauseButtons.indexOf(b));
+      });
       this.pauseButtons.push(b);
     });
     // Options de la pause (2e rangée) : partage d'écran (2 joueurs), options tactiles (src/mobile)…
@@ -403,7 +406,9 @@ export class Hud {
       action();
       this.refreshPauseOptions();
     });
-    b.addEventListener('mouseenter', () => this.selectPause(this.pauseButtons.indexOf(b)));
+    b.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') this.selectPause(this.pauseButtons.indexOf(b));
+    });
     this.pauseButtons.push(b);
     this.pauseOptionDefs.push({ btn: b, label, visible });
     this.refreshPauseOptions();

@@ -40,6 +40,15 @@ export function landscapeTiltDeg(beta: number, gamma: number, screenAngle: numbe
   return Math.asin(clamp1(s)) / d2r;
 }
 
+/**
+ * Angle de l'écran (0, 90, 180, 270) : `screen.orientation.angle` (iOS ≥ 16.4, Android), sinon l'ancien
+ * `window.orientation` d'iOS (0, 90, -90, 180 ; -90 ≡ 270). Sans ces deux valeurs : portrait (0).
+ */
+export function resolveScreenAngle(orientationAngle: number | undefined | null, windowOrientation: number | undefined | null): number {
+  const raw = typeof orientationAngle === 'number' ? orientationAngle : typeof windowOrientation === 'number' ? windowOrientation : 0;
+  return ((Math.round(raw / 90) * 90) % 360 + 360) % 360;
+}
+
 /** Inclinaison (degrés, relative au neutre calibré) → braquage [-1, 1] avec zone morte. */
 export function tiltToSteer(tiltDeg: number, maxDeg: number, deadzoneDeg: number): number {
   const m = Math.abs(tiltDeg);

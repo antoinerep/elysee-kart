@@ -33,6 +33,11 @@ export interface BotOptions {
   seed: number;
   /** 0..1 : précision de trajectoire, réactivité, ambition des mini-turbos. */
   skill: number;
+  /**
+   * Profil de pilotage (`AI_LEVELS`, figures) s'il diffère du niveau physique `difficulty` — ex. humain scripté
+   * des tests (`tests/unit/helpers/packSim.ts`). Absent : celui de `difficulty`.
+   */
+  profile?: Difficulty;
 }
 
 const _target = new Vector3();
@@ -47,12 +52,20 @@ function damp(current: number, target: number, rate: number, dt: number): number
 
 class BotDriver implements BotBrain {
   private readonly difficulty: Difficulty;
+  /** Profil de pilotage (= difficulty sauf `BotOptions.profile`). */
+  private readonly profile: Difficulty;
   private readonly level: A.AiLevel;
+  private readonly packLevel: A.BotPackLevel;
   private readonly lineOffset: number;
   private readonly skill: number;
   private readonly rng: () => number;
   private readonly launchAt: number;
-  private readonly targetLevel: number;
+  /** Niveau de mini-turbo visé propre au bot (niveau + skill). */
+  private readonly baseTargetLevel: number;
+  /** Niveau visé ce pas (modulé par l'effort de contact). */
+  private targetLevel = 0;
+  /** Effort de contact avec les humains (−1..1, src/ai/packControl.ts), posé par le RaceManager. */
+  private packEffort = 0;
   private persona: Readonly<Personality> | null = null;
 
   // Direction
@@ -109,7 +122,9 @@ class BotDriver implements BotBrain {
 
   constructor(opts: BotOptions) {
     this.difficulty = opts.difficulty;
-    this.level = A.AI_LEVELS[opts.difficulty] ?? A.AI_LEVELS['150cc'];
+    this.profile = opts.profile ?? opts.difficulty;
+    this.level = A.AI_LEVELS[this.profile] ?? A.AI_LEVELS['150cc'];
+    this.packLevel = A.BOT_PACK_LEVELS[opts.difficulty] ?? A.BOT_PACK_LEVELS['150cc'];
     this.lineOffset = opts.lineOffset;
     this.skill = clamp(this.level.skill ?? opts.skill, 0, 1);
     this.rng = createRng(opts.seed);
@@ -120,7 +135,13 @@ class BotDriver implements BotBrain {
         ? A.AI_START_WINDOW_EARLY + (A.AI_START_WINDOW_LATE - A.AI_START_WINDOW_EARLY) * this.rng()
         : 0.05 + A.AI_START_REACTION_MAX * this.rng();
     const lv = this.level;
-    this.targetLevel = Math.round(lv.driftLevelMin + (lv.driftLevelMax - lv.driftLevelMin) * this.skill);
+    this.baseTargetLevel = Math.round(lv.driftLevelMin + (lv.driftLevelMax - lv.driftLevelMin) * this.skill);
+    this.targetLevel = this.baseTargetLevel;
+  }
+
+  /** Effort de contact (docs/BOTS-PACK.md) : > 0 attaque, < 0 lève le pied ; borné à [−1, 1]. */
+  setPackEffort(effort: number): void {
+    this.packEffort = Number.isFinite(effort) ? clamp(effort, -1, 1) : 0;
   }
 
   update(dt: number, racer: RacerState, ctx: RaceContext): void {
@@ -134,6 +155,11 @@ class BotDriver implements BotBrain {
     this.lastDt = dt > 0 ? dt : this.lastDt;
     if (this.persona === null) this.persona = getPersonality(racer.character.id);
     const persona = this.persona;
+    // Contact avec les humains : un cran de mini-turbo de plus (attaque) ou de moins (lever de pied), borné à 1..3.
+    const pe = this.packEffort;
+    const base = this.baseTargetLevel;
+    this.targetLevel =
+      base === 0 ? 0 : pe > A.BOT_PACK_DRIFT_STEP ? Math.min(3, base + 1) : pe < -A.BOT_PACK_DRIFT_STEP ? Math.max(1, base - 1) : base;
 
     if (ctx.phase === 'countdown' || ctx.raceTime < this.launchAt) {
       inp.steer = 0;
@@ -197,7 +223,7 @@ class BotDriver implements BotBrain {
 
     // ── Ligne visée ──
     const look = clamp(A.AI_LINE_LOOK_BASE + A.AI_LINE_LOOK_TIME * v, A.AI_LINE_LOOK_MIN, A.AI_LINE_LOOK_MAX);
-    const w = this.level.lineFollow;
+    const w = clamp(this.level.lineFollow + this.packEffort * A.BOT_PACK_LINE_GAIN, 0, 1);
     const personal = clamp(this.lineOffset + persona.lineBias, -lineMax, lineMax);
     const baseNow = w * rl.offsetAt(s) + (1 - w) * personal;
     this.avoidOffset = damp(
@@ -340,7 +366,9 @@ class BotDriver implements BotBrain {
     let throttle = 1;
     let brake = 0;
     if (!this.driftOn) {
-      const yaw = P.TURN_RATE_HIGH * hm * (this.level.turnSafety - 0.04 * (persona.caution - 0.5));
+      // Lever de pied (effort < 0) : virages abordés plus prudemment (marge de lacet réduite).
+      const cornerEase = this.packEffort < 0 ? this.packEffort * this.packLevel.cornerDrop : 0;
+      const yaw = P.TURN_RATE_HIGH * hm * (this.level.turnSafety - 0.04 * (persona.caution - 0.5) + cornerEase);
       const horizon = 10 + 1.2 * v;
       const vAllowed = onPath ? this.pathAllowed(v, yaw) : rl.allowedSpeed(s, horizon, yaw, A.AI_BRAKE_DECEL);
       if (v > vAllowed + A.AI_COAST_MARGIN * 0.5) throttle = 0;
@@ -351,7 +379,10 @@ class BotDriver implements BotBrain {
       }
     }
     // Rythme (niveaux bas) : lever de pied au-delà de pace × vmax, hors boost.
-    if (this.level.pace < 1 && !kart.boosting && v > this.level.pace * kart.maxSpeed) throttle = 0;
+    // Contact avec les humains : rythme plein en attaque, lever de pied (paceDrop × effort) pour attendre.
+    const pe2 = this.packEffort;
+    const pace = pe2 >= 0 ? this.level.pace + (1 - this.level.pace) * pe2 : this.level.pace + pe2 * this.packLevel.paceDrop;
+    if (pace < 1 && !kart.boosting && v > pace * kart.maxSpeed) throttle = 0;
 
     inp.steer = this.steerOut;
     inp.throttle = throttle;
@@ -654,8 +685,8 @@ class BotDriver implements BotBrain {
       this.airTime = 0;
       this.tricksDone = 0;
       this.trickActiveT = -1;
-      this.tricksWanted = this.nearRamp(racer, ctx) ? A.AI_TRICKS_BY_DIFFICULTY[this.difficulty] ?? 1 : 0;
-      if (this.difficulty === '50cc' && this.rng() > A.AI_TRICK_CHANCE_50CC) this.tricksWanted = 0;
+      this.tricksWanted = this.nearRamp(racer, ctx) ? A.AI_TRICKS_BY_DIFFICULTY[this.profile] ?? 1 : 0;
+      if (this.profile === '50cc' && this.rng() > A.AI_TRICK_CHANCE_50CC) this.tricksWanted = 0;
       return;
     }
     this.airTime += dt;
@@ -941,6 +972,6 @@ class BotDriver implements BotBrain {
 }
 
 /** Crée le cerveau d'un bot. `lineOffset` est borné à roadHalfWidth − 2 à l'usage. */
-export function createBotBrain(opts: { difficulty: Difficulty; lineOffset: number; seed: number; skill: number }): BotBrain {
+export function createBotBrain(opts: BotOptions): BotBrain {
   return new BotDriver(opts);
 }

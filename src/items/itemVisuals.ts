@@ -280,6 +280,130 @@ export function makeBallotGeometry(): THREE.BufferGeometry {
   ]);
 }
 
+/** Ardoise « 1 000 bistrots » : centre (repère local de la terrasse) et taille de l'inscription. */
+const SLATE_X = 1.7;
+const SLATE_Y = 0.95;
+const SLATE_Z = -0.35;
+const SLATE_W = 0.8;
+const SLATE_H = 0.62;
+
+/**
+ * Attal — terrasse de bistrot VIDE (clin d'œil « 1 000 bistrots », purement visuel).
+ * Repère local : la route est du côté −Z, la façade du côté +Z. Deux tables rondes avec une seule tasse
+ * de café, six chaises vides, un store rayé, une ardoise sur chevalet. Aucune boisson alcoolisée.
+ * Deux groupes : 0 = pièces à couleurs de sommet ; 1 = inscription de l'ardoise (quad UV 0..1 tourné vers
+ * la route), rendue avec `bistrotSlateMaterial()`.
+ */
+export function makeBistrotGeometry(): THREE.BufferGeometry {
+  const parts: Array<{ geo: THREE.BufferGeometry; color: number }> = [
+    // Plancher de terrasse + façade (porte, vitrine) + store rayé.
+    { geo: tr(new THREE.BoxGeometry(5, 0.08, 3.2), 0, 0.04, 1.1), color: 0xb5835a },
+    { geo: tr(new THREE.BoxGeometry(5.2, 2.6, 0.3), 0, 1.3, 2.85), color: 0xf2e6cf },
+    { geo: tr(new THREE.BoxGeometry(0.9, 1.9, 0.06), -1.4, 0.95, 2.68), color: 0x2e5e3a },
+    { geo: tr(new THREE.BoxGeometry(2.4, 1.1, 0.06), 0.9, 1.25, 2.68), color: 0x9fd3e6 },
+  ];
+  for (let i = 0; i < 6; i++) {
+    // Store : bandes alternées rouge / blanc, inclinées vers la terrasse.
+    parts.push({
+      geo: tr(new THREE.BoxGeometry(5.2 / 6, 0.05, 1.3), -2.6 + (5.2 / 6) * (i + 0.5), 2.35, 2.15, -0.35, 0, 0),
+      color: i % 2 ? 0xffffff : 0xc8102e,
+    });
+  }
+  const tables: Array<[number, number]> = [
+    [-1.2, 0.9],
+    [0.6, 0.6],
+  ];
+  for (const [tx, tz] of tables) {
+    parts.push({ geo: tr(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 10), tx, 0.75, tz), color: 0xdedede });
+    parts.push({ geo: tr(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 5), tx, 0.38, tz), color: 0x333333 });
+    parts.push({ geo: tr(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 8), tx, 0.02, tz), color: 0x333333 });
+    // Trois chaises vides autour de chaque table.
+    for (let c = 0; c < 3; c++) {
+      const a = (c / 3) * Math.PI * 2 + 0.4;
+      const cx = tx + Math.sin(a) * 0.75;
+      const cz = tz + Math.cos(a) * 0.75;
+      parts.push({ geo: tr(new THREE.BoxGeometry(0.42, 0.05, 0.42), cx, 0.45, cz, 0, a, 0), color: 0xc8102e });
+      parts.push({
+        geo: tr(new THREE.BoxGeometry(0.42, 0.45, 0.05), cx + Math.sin(a) * 0.2, 0.68, cz + Math.cos(a) * 0.2, 0, a, 0),
+        color: 0xc8102e,
+      });
+      parts.push({ geo: tr(new THREE.BoxGeometry(0.3, 0.43, 0.3), cx, 0.22, cz, 0, a, 0), color: 0x555555 });
+    }
+  }
+  // Un seul café, sur la première table (soucoupe + tasse).
+  parts.push({ geo: tr(new THREE.CylinderGeometry(0.1, 0.1, 0.015, 8), -1.2, 0.785, 0.9), color: 0xffffff });
+  parts.push({ geo: tr(new THREE.CylinderGeometry(0.05, 0.04, 0.08, 8), -1.2, 0.83, 0.9), color: 0xffffff });
+  parts.push({ geo: tr(new THREE.CylinderGeometry(0.045, 0.045, 0.01, 8), -1.2, 0.87, 0.9), color: 0x4a2c17 });
+  // Chevalet de l'ardoise (deux pieds) + cadre bois + fond ardoise (l'inscription est le groupe 1).
+  parts.push({ geo: tr(new THREE.BoxGeometry(0.06, 1.3, 0.06), SLATE_X - 0.42, 0.62, SLATE_Z + 0.1, 0.18, 0, 0), color: 0x8b5a2b });
+  parts.push({ geo: tr(new THREE.BoxGeometry(0.06, 1.3, 0.06), SLATE_X + 0.42, 0.62, SLATE_Z + 0.1, 0.18, 0, 0), color: 0x8b5a2b });
+  parts.push({ geo: tr(new THREE.BoxGeometry(SLATE_W + 0.12, SLATE_H + 0.12, 0.04), SLATE_X, SLATE_Y, SLATE_Z + 0.03), color: 0x8b5a2b });
+  const body = mergeColored(parts);
+  const bodyCount = body.getAttribute('position').count;
+  // Inscription tournée vers la route (−Z).
+  const label = tr(new THREE.PlaneGeometry(SLATE_W, SLATE_H), SLATE_X, SLATE_Y, SLATE_Z, 0, Math.PI, 0).toNonIndexed();
+  const labelCount = label.getAttribute('position').count;
+  const n = bodyCount + labelCount;
+  const pos = new Float32Array(n * 3);
+  const nor = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3).fill(1);
+  const uv = new Float32Array(n * 2);
+  pos.set(body.getAttribute('position').array as Float32Array);
+  nor.set(body.getAttribute('normal').array as Float32Array);
+  col.set(body.getAttribute('color').array as Float32Array);
+  pos.set(label.getAttribute('position').array as Float32Array, bodyCount * 3);
+  nor.set(label.getAttribute('normal').array as Float32Array, bodyCount * 3);
+  uv.set(label.getAttribute('uv').array as Float32Array, bodyCount * 2);
+  label.dispose();
+  body.dispose();
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.addGroup(0, bodyCount, 0);
+  out.addGroup(bodyCount, labelCount, 1);
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** Texte de l'ardoise (blague de jeu, pas une citation). */
+export const BISTROT_SLATE_LINES: readonly [string, string, string] = ['1 000 BISTROTS', 'Étape n° 1', 'Café : 1'];
+
+let bistrotSlateTexture: THREE.CanvasTexture | null | undefined;
+/** Texture de l'ardoise (craie blanche sur ardoise), créée une fois. `null` sans DOM (Node, tests). */
+export function getBistrotSlateTexture(): THREE.CanvasTexture | null {
+  if (bistrotSlateTexture !== undefined) return bistrotSlateTexture;
+  bistrotSlateTexture = null;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 200;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#26302b';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#f4f1e8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 34px system-ui, sans-serif';
+  ctx.fillText(BISTROT_SLATE_LINES[0], canvas.width / 2, 50, canvas.width - 16);
+  ctx.font = '500 28px system-ui, sans-serif';
+  ctx.fillText(BISTROT_SLATE_LINES[1], canvas.width / 2, 108, canvas.width - 16);
+  ctx.fillText(BISTROT_SLATE_LINES[2], canvas.width / 2, 156, canvas.width - 16);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  bistrotSlateTexture = tex;
+  return tex;
+}
+
+/** Matériau de l'inscription de l'ardoise (aplat sombre en repli). */
+export function bistrotSlateMaterial(): THREE.MeshBasicMaterial {
+  const map = getBistrotSlateTexture();
+  return new THREE.MeshBasicMaterial(map ? { map } : { color: 0x26302b });
+}
+
 export interface ItemMeshes {
   root: THREE.Group;
   boxes: THREE.InstancedMesh;
@@ -308,6 +432,8 @@ export interface ItemMeshes {
   ldbRings: THREE.InstancedMesh;
   strikeSigns: THREE.InstancedMesh;
   ballots: THREE.InstancedMesh;
+  /** Attal : terrasse de bistrot vide (clin d'œil visuel), 1 par pilote au plus. */
+  bistrots: THREE.InstancedMesh;
   dispose(): void;
 }
 
@@ -349,7 +475,8 @@ export function createItemMeshes(opts: {
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
   const emtMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
   const douaneLabel = douaneLabelMaterial();
-  const materials: THREE.Material[] = [props, boxMat, glow, trailMat, bubbleMat, rauteMat, decoyMat, ringMat, emtMat, douaneLabel];
+  const slateLabel = bistrotSlateMaterial();
+  const materials: THREE.Material[] = [props, boxMat, glow, trailMat, bubbleMat, rauteMat, decoyMat, ringMat, emtMat, douaneLabel, slateLabel];
 
   const boxes = inst(makeBoxGeometry(opts.boxSize), boxMat, opts.boxCount, 'itemBoxes');
   const questions = inst(makeQuestionGeometry(), glow, opts.boxCount, 'itemBoxQuestions');
@@ -375,9 +502,10 @@ export function createItemMeshes(opts: {
   const ldbRings = inst(makeLdbRingGeometry(), props, opts.maxRacers, 'langueDeBois');
   const strikeSigns = inst(makeStrikeSignGeometry(), props, opts.maxRacers, 'greveSigns');
   const ballots = inst(makeBallotGeometry(), props, opts.maxRacers, 'referendumBallots');
+  const bistrots = inst(makeBistrotGeometry(), [props, slateLabel], opts.maxRacers, 'attalBistrots');
   const all = [
     boxes, questions, tracts, douaneArms, douaneBooths, douanePosts, emtTrails, sondages, trails, censure, bubbles, rautes, stars,
-    decoys, sirens, ipponArcs, ipponRings, fakeBoxes, fakeQuestions, ldbRings, strikeSigns, ballots,
+    decoys, sirens, ipponArcs, ipponRings, fakeBoxes, fakeQuestions, ldbRings, strikeSigns, ballots, bistrots,
   ];
   for (const m of all) root.add(m);
   // Hologramme : couleur par instance.
@@ -407,6 +535,7 @@ export function createItemMeshes(opts: {
     ldbRings,
     strikeSigns,
     ballots,
+    bistrots,
     dispose() {
       root.parent?.remove(root);
       for (const m of all) m.geometry.dispose();

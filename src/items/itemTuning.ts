@@ -243,6 +243,17 @@ export const SIG_493_MULT = 1.35;
 /** Attal — Turbo Jeunesse : boost 0.8 s ×1.45. */
 export const SIG_ATTAL_TIME = 0.8;
 export const SIG_ATTAL_MULT = 1.45;
+/**
+ * Attal — clin d'œil purement visuel (aucun effet de jeu) à l'opération « 1 000 bistrots » (sept. 2026,
+ * docs/research-attal-riner.md) : une terrasse de bistrot vide (tables, chaises, un café, ardoise
+ * « 1 000 BISTROTS ») apparaît au bord de la route, un peu devant lui, quand il lance Turbo Jeunesse.
+ * Durée d'affichage (s), distance devant le kart le long de la piste (m), écart au bord de route (m),
+ * durée de l'apparition / disparition (s).
+ */
+export const SIG_ATTAL_BISTROT_TIME = 2.6;
+export const SIG_ATTAL_BISTROT_AHEAD = 14;
+export const SIG_ATTAL_BISTROT_EDGE_GAP = 1.2;
+export const SIG_ATTAL_BISTROT_POP = 0.25;
 
 /** Retailleau — Sifflet de l'Ordre : karts de 1 à 40 m devant, vmax ×0.7 pendant 1.0 s. */
 export const SIFFLET_MIN_AHEAD = 1;

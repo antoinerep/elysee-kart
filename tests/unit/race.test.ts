@@ -4,6 +4,7 @@ import type { KartInput } from '../../src/core/types';
 import { RaceManager } from '../../src/core/RaceManager';
 import { CHARACTERS, DEFAULT_ROSTER_IDS, bubbleLines, getCharacter, pickOpponents } from '../../src/data/characters';
 import * as T from '../../src/physics/tuning';
+import { BOT_PACK_LEVELS } from '../../src/ai/aiTuning';
 import { ringTrack } from './helpers/ringTrack';
 
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
@@ -164,19 +165,19 @@ describe('RaceManager', () => {
     expect(race.player.lap).toBe(1);
   });
 
-  it('rubber-banding : borné, jamais appliqué au joueur', () => {
+  it('rubber-banding (v0.8 : bots au contact, src/ai/packControl.ts) : borné, jamais appliqué au joueur', () => {
     const tr = ringTrack();
     const race = new RaceManager(new Scene(), tr, { playerCharacterId: 'philippe', difficulty: '100cc', skipCountdown: true });
     steps(race, 6); // le joueur ne bouge pas, les bots partent devant
     expect(race.playerKart.externalSpeedMult).toBe(1);
     for (let i = 1; i < 8; i++) {
       const m = race.karts[i].externalSpeedMult;
-      expect(m).toBeGreaterThanOrEqual(T.RUBBERBAND_MIN - 1e-9);
+      expect(m).toBeGreaterThanOrEqual(1 - BOT_PACK_LEVELS['100cc'].vmaxDown - 1e-9);
       expect(m).toBeLessThan(1);
     }
     const r150 = new RaceManager(new Scene(), tr, { playerCharacterId: 'philippe', difficulty: '150cc', skipCountdown: true });
     steps(r150, 8);
-    for (let i = 1; i < 8; i++) expect(r150.karts[i].externalSpeedMult).toBeGreaterThanOrEqual(1 - T.RUBBERBAND_150CC_AMPLITUDE - 1e-9);
+    for (let i = 1; i < 8; i++) expect(r150.karts[i].externalSpeedMult).toBeGreaterThanOrEqual(1 - BOT_PACK_LEVELS['150cc'].vmaxDown - 1e-9);
   });
 
   it('signature : la jauge se remplit en `cooldown` s', () => {

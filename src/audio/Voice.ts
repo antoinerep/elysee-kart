@@ -66,6 +66,8 @@ const CHANCE: Record<VoiceKind, { player: number; near: number; far: number }> =
   overtake: { player: 0.6, near: 0.6, far: 0.1 },
   hit: { player: 0.8, near: 0.5, far: 0.1 },
   win: { player: 1, near: 1, far: 1 },
+  /** Il se fait toucher (pilotes qui ont des répliques `hurt`, ex. Riner) : jamais quand il est loin. */
+  hurt: { player: 0.7, near: 0.5, far: 0 },
 };
 
 /** Cooldowns (s) propres aux annonces. */
@@ -612,6 +614,11 @@ export class VoiceEngine {
           else this.announce('hitByNoSource', { what });
           if (src !== me) this.racerSays(src, 'hit');
         } else this.racerSays(src, 'hit');
+        // La cible réagit (seulement si elle a des répliques `hurt` : aucun tirage aléatoire sinon).
+        if (tgt >= 0 && tgt !== src) {
+          const t = this.racer(tgt);
+          if (t && VOICE_LINES[t.character.id]?.hurt?.length) this.racerSays(tgt, 'hurt');
+        }
         break;
       }
       case 'shieldBlock':

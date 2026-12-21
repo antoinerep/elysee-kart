@@ -1,7 +1,8 @@
 /**
  * Élysée Kart — constantes de l'IA des bots (Milestone 2). Cf. DESIGN.md §6 et docs/RESEARCH.md §1.7.
  * Les bots n'ont aucun avantage physique : ils écrivent seulement `racer.input`.
- * (Le rubber-banding est appliqué par core/RaceManager via `kart.externalSpeedMult`, DESIGN §6.)
+ * (Rubber-banding : bots au contact des humains, `src/ai/packControl.ts` + `BOT_PACK_*` ci-dessous, appliqué par
+ * core/RaceManager via `kart.externalSpeedMult` et `BotBrain.setPackEffort` — docs/BOTS-PACK.md.)
  */
 import type { Difficulty } from '../core/types';
 
@@ -152,7 +153,8 @@ export const AI_RL_RELAX = 0.6;
 // ───────────────────────────── Niveaux de difficulté (DESIGN §6) ─────────────────────────────
 /**
  * Profil de pilotage d'un niveau. Le bench `tests/unit/ai-bench.test.ts` vérifie l'écart au tour avec la
- * « ligne de référence experte » : 50cc ≈ +12 %, 100cc ≈ +6 %, 150cc ≈ +2 %, Élysée ≈ 0 % (±2 %).
+ * « ligne de référence experte » : 50cc ≈ +16 % (v0.8, « bien plus lents en 50 » ; rythme 0,92, ligne optimale à 40 %),
+ * 100cc ≈ +6 %, 150cc ≈ +2 %, Élysée ≈ 0 % (±2 %).
  */
 export interface AiLevel {
   /** Skill imposé (null : celui fourni par le RaceManager). */
@@ -183,7 +185,7 @@ export interface AiLevel {
 
 export const AI_LEVELS: Readonly<Record<Difficulty, AiLevel>> = {
   '50cc': {
-    skill: null, pace: 0.965, lineFollow: 0.5, lineError: 1.2, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
+    skill: null, pace: 0.92, lineFollow: 0.4, lineError: 1.4, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
     turnSafety: 0.85, seekPads: false, shortcutChance: 0, tactical: false, startTurboBase: 0.15, startTurboSkill: 0.4,
   },
   '100cc': {
@@ -266,3 +268,65 @@ export const AI_SIFFLET_MIN = 3;
 export const AI_SIFFLET_MAX = 38;
 /** Signatures défensives (hologramme, étoiles) : rival à moins de cette distance (m). */
 export const AI_SIG_DEFENSE_DIST = 30;
+
+// ───────────────────────────── Bots au contact des humains (« pack », docs/BOTS-PACK.md) ─────────────────────────────
+/**
+ * Rubber-banding discret v0.8 (`src/ai/packControl.ts`) : chaque bot reçoit une bande de position (en secondes
+ * de course, relatives aux humains) et un « effort » lissé e ∈ [−1, 1] qui module son pilotage (rythme, niveau de
+ * mini-turbo visé, fidélité à la ligne optimale) et, dans des bornes étroites, sa vmax (`kart.externalSpeedMult`).
+ * Le caractère du niveau est préservé : bornes et bandes dépendent du niveau.
+ */
+export interface BotPackLevel {
+  /** Effort +1 : vmax × (1 + vmaxUp). Toujours ≤ RUBBERBAND_CAP − 1. */
+  vmaxUp: number;
+  /** Effort −1 : vmax × (1 − vmaxDown). */
+  vmaxDown: number;
+  /** Effort −1 : rythme (lever de pied) abaissé de cette fraction de vmax. */
+  paceDrop: number;
+  /** Effort −1 : marge de lacet en virage (`turnSafety`) réduite d'autant (virages pris plus prudemment). */
+  cornerDrop: number;
+  /** Bots « libres » : plus de cette avance (s) sur le 1er humain ⇒ ils lèvent le pied. */
+  front: number;
+  /** Bots « libres » : plus de ce retard (s) sur le dernier humain ⇒ ils attaquent. */
+  back: number;
+  /** Lièvres (bots juste devant un humain) : avance max (s) avant de lever le pied. */
+  rabbitFar: number;
+  /**
+   * Poursuivants (bots juste derrière un humain) : position max (s, relative à l'humain) tolérée avant de lever
+   * le pied — négative = ils restent dans son sillage sans le doubler (sauf erreur de l'humain) ; null = libres de doubler.
+   */
+  pressCap: number | null;
+}
+
+export const BOT_PACK_LEVELS: Readonly<Record<Difficulty, BotPackLevel>> = {
+  '50cc': { vmaxUp: 0.04, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 3, back: 5, rabbitFar: 2, pressCap: -1 },
+  '100cc': { vmaxUp: 0.04, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 3, back: 4.5, rabbitFar: 2, pressCap: -0.6 },
+  '150cc': { vmaxUp: 0.03, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 5, back: 4, rabbitFar: 2.5, pressCap: null },
+  elysee: { vmaxUp: 0.02, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 7, back: 4, rabbitFar: 2.5, pressCap: null },
+};
+/** Écarts convertis en secondes : Δprogression / (vmax moyenne des humains × cette fraction ≈ vitesse moyenne). */
+export const BOT_PACK_GAP_SPEED_FRAC = 0.8;
+/** Pas de modulation pendant les premières secondes de course (le départ reste naturel). */
+export const BOT_PACK_START_DELAY = 4;
+/** Poursuivants : nombre de bots juste derrière le 1er humain (1 derrière chacun des autres). */
+export const BOT_PACK_PRESSERS_FIRST = 2;
+/** Lièvres : nombre de bots juste devant le dernier humain (1 devant chacun des autres). */
+export const BOT_PACK_RABBITS_LAST = 2;
+/** Poursuivants : retard max (s) sur leur humain avant d'attaquer. */
+export const BOT_PACK_PRESS_FAR = 2;
+/** Multi-humains : marge (s) ajoutée à la demi-largeur de créneau des bots libres répartis entre 1er et dernier. */
+export const BOT_PACK_SLOT_MARGIN = 1;
+/** Hystérésis (s) : activation à plus de H hors bande, retour au repos à H à l'intérieur. */
+export const BOT_PACK_HYSTERESIS = 0.5;
+/** Écart (s) hors bande donnant l'effort maximal. */
+export const BOT_PACK_RAMP = 1.5;
+/** Constante de temps (s) du lissage de l'effort (montée / descente sur plusieurs secondes). */
+export const BOT_PACK_TAU = 2.5;
+/** Dernier tour : au-delà de cette fraction du tour, plus de modulation près d'un humain (fin méritée)… */
+export const BOT_PACK_FINAL_FRACTION = 2 / 3;
+/** …à moins de cet écart (s) d'un humain. */
+export const BOT_PACK_FINAL_TIGHT = 3;
+/** Pilotage : |effort| au-delà duquel le niveau de mini-turbo visé monte / baisse d'un cran (borné à 1..3). */
+export const BOT_PACK_DRIFT_STEP = 0.5;
+/** Pilotage : poids de la ligne optimale ajouté (effort > 0) ou retiré (effort < 0) à effort ±1. */
+export const BOT_PACK_LINE_GAIN = 0.25;
