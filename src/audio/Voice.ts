@@ -10,7 +10,7 @@
  *
  * Gestion : file à priorité (annonceur pour le joueur > pilote du joueur > bots proches > bots lointains),
  * une seule voix à la fois, cooldown global (VOICE_GLOBAL_COOLDOWN) et par pilote (VOICE_SPEAKER_COOLDOWN),
- * musique baissée de 6 dB pendant une réplique, arrêt en pause. Les sous-titres (`onSubtitle`) sont émis
+ * musique baissée de 10 dB (gain 0,316) pendant une réplique, arrêt en pause. Les sous-titres (`onSubtitle`) sont émis
  * dans tous les modes, y compris 'off' (lisibilité des pouvoirs demandée par le PO).
  *
  * Sans speechSynthesis ni AudioContext (Node/tests) : file, cooldowns et sous-titres fonctionnent, sans son.
