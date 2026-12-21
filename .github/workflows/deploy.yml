@@ -4,6 +4,10 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Archive des retours des joueurs (workflow feedback-digest.yml) : pas de redéploiement. Le site lit
+    # feedback/*.json et archive.jsonl directement sur raw.githubusercontent.com (docs/FEEDBACK.md).
+    paths-ignore:
+      - 'feedback/**'
   workflow_dispatch:
 permissions:
   contents: read

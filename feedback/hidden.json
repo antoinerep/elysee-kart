@@ -1,0 +1,5 @@
+{
+  "_doc": "Masquage par le PO (docs/FEEDBACK.md). ids = id d'événement (64 hex) ; pubkeys = clé publique hex ou npub (masque tous ses retours et +1). Les événements restent dans archive.jsonl.",
+  "ids": [],
+  "pubkeys": []
+}

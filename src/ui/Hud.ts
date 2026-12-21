@@ -208,6 +208,10 @@ export class Hud {
   private pauseSel = 0;
   private resultsSel = 0;
   private readonly resultsNote: HTMLElement;
+  /** Emplacement libre sous le classement (proposition « Un avis ? » de src/feedback). */
+  readonly resultsExtra: HTMLElement;
+  /** Appelé à chaque affichage du tableau final. */
+  onResultsShown: (() => void) | null = null;
   /** Tableau final en ligne : 'host' (Relancer / Revenir au salon), 'client' (Revenir au salon), 'off' (solo). */
   private resultsOnline: 'off' | 'host' | 'client' = 'off';
   private resultsShown = false;
@@ -353,6 +357,7 @@ export class Hud {
     this.resultsNote = el('div', 'results-note hidden', rb);
     this.resultsNote.dataset.testid = 'results-note';
     Object.assign(this.resultsNote.style, { margin: '6px 0 2px', font: '700 15px/1.4 system-ui, sans-serif', textAlign: 'center', color: '#ffd23f' });
+    this.resultsExtra = el('div', 'results-extra', rb);
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
       ['Rejouer', 'replay'],
@@ -954,6 +959,7 @@ export class Hud {
         this.results.classList.remove('hidden');
         this.selectResults(this.firstVisibleResult());
         this.resultsTimer = 0;
+        this.onResultsShown?.();
       }
       this.resultsTimer -= dt;
       if (this.resultsTimer <= 0) {

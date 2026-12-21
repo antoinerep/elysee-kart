@@ -18,6 +18,9 @@ import { LobbyUI } from './net/LobbyUI';
 import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost/share';
 import { setupAnalytics, type AnalyticsDebug, type AnalyticsUi } from './analytics/setup';
 import type { TutorialDebug } from './tutorial/Tutorial';
+import { FeedbackLauncher, type FeedbackDebug } from './feedback/launcher';
+import { parseVariantTrackId } from './track/variants/ids';
+import { AboutPanel } from './ui/AboutPanel';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -108,6 +111,11 @@ export interface GameDebugApi {
   readonly a11y: A11yDebug;
   /** Tutoriel interactif : étape, phase, avancement, résultats ; `start()` / `skip()` (tests). */
   readonly tutorial: TutorialDebug & { start(): void; skip(): void };
+  /** Retours des joueurs (src/feedback) : panneau chargé / ouvert, statut, identité (clé publique), dernier envoi. */
+  readonly feedback: FeedbackDebug;
+  feedbackUi: FeedbackLauncher;
+  /** Panneau « ℹ️ À propos » (`about.isOpen`, `about.show()`). */
+  about: AboutPanel;
 }
 
 export interface A11yDebug {
@@ -184,6 +192,51 @@ game.menus.onOnline = () => lobby.show();
 const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
 void lobby.joinFromUrl();
 
+// Retours des joueurs (docs/FEEDBACK.md) : « 💬 Retour » au titre et en pause, proposition discrète sur le
+// tableau final (1 course sur 5 au plus). Contexte joint : version, circuit, difficulté, mode, appareil, FPS.
+const feedback = new FeedbackLauncher(hudRoot, () => {
+  const inRace = game.mode === 'race' && !game.race.demo;
+  const base = parseVariantTrackId(game.trackId).trackId;
+  const entry = tracks.find((t) => t.id === base);
+  const mode = !inRace
+    ? 'menu'
+    : lobby.session
+      ? 'en ligne'
+      : game.battle
+        ? 'bataille'
+        : game.ghosts.timeTrial
+          ? 'contre-la-montre'
+          : game.gp.racing
+            ? 'grand prix'
+            : game.localPlayers > 1
+              ? '2 joueurs'
+              : 'course';
+  return {
+    track: inRace && entry ? base : '',
+    trackName: inRace && entry ? entry.name : '',
+    diff: inRace && !game.battle ? String(game.race.difficulty) : '',
+    mode,
+    dev: mobile.enabled ? 'mobile' : 'desktop',
+    fps: Math.max(0, Math.min(999, Math.round(game.stats.fps))),
+  };
+});
+game.modals.push(() => feedback.open);
+game.menus.onFeedback = () => void feedback.show();
+game.hud.addPauseOption('pause-feedback', () => '💬 Retour', () => void feedback.show());
+game.hud.onResultsShown = () => feedback.onResultsShown(game.hud.resultsExtra);
+
+// « ℹ️ À propos » (crédits, second degré, contact, licences, mentions légales — textes du README.md).
+const about = new AboutPanel(hudRoot, {
+  feedback: () => void feedback.show(),
+  cookies: () => {
+    const banner = analyticsUi.banner;
+    return banner ? () => banner.open() : null;
+  },
+});
+game.modals.push(() => about.isOpen);
+game.menus.onAbout = () => about.show();
+game.hud.addPauseOption('pause-about', () => 'ℹ️ À propos', () => about.show());
+
 /** Lien `?ghost=<…>` : contre-la-montre immédiat sur le circuit du fantôme, contre « le fantôme d'un ami ». */
 async function ghostFromUrl(): Promise<void> {
   const url = new URL(window.location.href);
@@ -202,6 +255,11 @@ async function ghostFromUrl(): Promise<void> {
 void ghostFromUrl();
 
 window.__game = {
+  get feedback() {
+    return feedback.debug();
+  },
+  feedbackUi: feedback,
+  about,
   get tutorial() {
     return { ...game.tutorial.debug(), start: () => game.tutorial.start(), skip: () => game.tutorial.skip() };
   },

@@ -107,12 +107,16 @@ const TITLE_TUTORIAL = 14;
 const TITLE_TUTO_YES = 15;
 const TITLE_TUTO_LATER = 16;
 const TITLE_PROMPT = [TITLE_TUTO_YES, TITLE_TUTO_LATER];
+/** « 💬 Retour » : formulaire de retour des joueurs (src/feedback), rangée secondaire. */
+const TITLE_FEEDBACK = 17;
+/** « ℹ️ À propos » : crédits, second degré, contact, licences, mentions légales (ui/AboutPanel). */
+const TITLE_ABOUT = 18;
 /** Rangée « proposition du tutoriel » (index logique, affichée en premier). */
 const ROW_PROMPT = 3;
 const TITLE_MODES = [TITLE_DUO, TITLE_ONLINE, TITLE_GP, TITLE_TT, TITLE_BATTLE];
 /** Boucle ←→ de « Jouer » et des modes. */
 const TITLE_ROW1 = [TITLE_SOLO, ...TITLE_MODES];
-const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_KEYS, TITLE_AUDIO, TITLE_MUTE, TITLE_GFX, TITLE_A11Y, TITLE_TUTORIAL, TITLE_COOKIES];
+const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_KEYS, TITLE_AUDIO, TITLE_MUTE, TITLE_GFX, TITLE_A11Y, TITLE_TUTORIAL, TITLE_FEEDBACK, TITLE_ABOUT, TITLE_COOKIES];
 const TITLE_LABELS: Record<number, string> = {
   [TITLE_SOLO]: 'Jouer <small>1 joueur</small>',
   [TITLE_DUO]: '2 joueurs',
@@ -129,6 +133,9 @@ const TITLE_LABELS: Record<number, string> = {
   [TITLE_A11Y]: 'Accessibilité',
   [TITLE_COOKIES]: 'Cookies',
   [TITLE_MUTE]: muteIcon(false),
+  // Icône + libellé (le libellé disparaît sur téléphone en paysage, cf. ui/about.css ; aria-label posé plus bas).
+  [TITLE_FEEDBACK]: '<span aria-hidden="true">💬</span><span class="sec-label"> Retour</span>',
+  [TITLE_ABOUT]: '<span aria-hidden="true">ℹ️</span><span class="sec-label"> À propos</span>',
 };
 const TITLE_CLASSES: Record<number, string> = {
   [TITLE_SOLO]: 'play-btn solo-btn',
@@ -145,6 +152,8 @@ const TITLE_CLASSES: Record<number, string> = {
   [TITLE_GFX]: 'title-sec gfx-btn',
   [TITLE_A11Y]: 'title-sec a11y-btn',
   [TITLE_MUTE]: 'title-sec mute-btn',
+  [TITLE_FEEDBACK]: 'title-sec feedback-btn',
+  [TITLE_ABOUT]: 'title-sec about-btn',
   // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
   [TITLE_COOKIES]: 'title-sec cookies-btn ek-consent-link hidden',
 };
@@ -153,6 +162,7 @@ const TITLE_HINTS: Record<number, string> = {
   [TITLE_TUTORIAL]: 'Apprends à piloter en 2 minutes',
   [TITLE_COOKIES]: 'Paramètres des cookies (mesure d’audience)',
   [TITLE_MUTE]: 'Couper / rétablir le son',
+  [TITLE_FEEDBACK]: 'Signaler un bug, proposer une idée (publié publiquement, signé par ton pseudo)',
 };
 
 /** Libellé du bouton muet (icône seule, lisible par les lecteurs d'écran via aria-label). */
@@ -315,6 +325,10 @@ export class Menus {
   private readonly tutoPrompt: HTMLElement;
   /** Bouton 🔊/🔇 du titre (le Game bascule le son ; état affiché via `setMuted`). */
   onMute: (() => void) | null = null;
+  /** « 💬 Retour » (src/feedback). */
+  onFeedback: (() => void) | null = null;
+  /** « ℹ️ À propos » (bouton secondaire + ligne « Œuvre satirique » du titre). */
+  onAbout: (() => void) | null = null;
   /** « Cookies » — voir `setCookiesAction`. */
   private onCookies: (() => void) | null = null;
   /** Grand Prix (src/grandprix) — bouton « Grand Prix » du titre. */
@@ -357,11 +371,17 @@ export class Menus {
           <div class="title-row title-secondary"></div>
         </div>
         <p class="tip title-tip"></p>
+        <p class="title-satire"><button type="button" class="satire-link" data-testid="title-satire">Œuvre satirique — personnages caricaturés, rien de sérieux.</button></p>
       </div>`,
     );
     this.title.addEventListener('click', () => {
       this.selectTitle(0);
       this.nav('confirm');
+    });
+    const satire = this.title.querySelector('.satire-link') as HTMLElement;
+    satire.addEventListener('click', (ev) => {
+      ev.stopPropagation(); // le clic sur le fond du titre lance « Jouer »
+      this.onAbout?.();
     });
     const rows: [HTMLElement, number[]][] = [
       [this.title.querySelector('.title-main') as HTMLElement, [TITLE_SOLO]],
@@ -373,6 +393,8 @@ export class Menus {
       const b = el('button', `menu-btn ${TITLE_CLASSES[i]}`, row, TITLE_LABELS[i]);
       b.type = 'button';
       if (TITLE_HINTS[i]) b.title = TITLE_HINTS[i];
+      if (i === TITLE_FEEDBACK) b.setAttribute('aria-label', 'Retour');
+      if (i === TITLE_ABOUT) b.setAttribute('aria-label', 'À propos');
       made[i] = b;
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -773,6 +795,8 @@ export class Menus {
           else if (this.titleSel === TITLE_GFX) this.onGraphics?.();
           else if (this.titleSel === TITLE_A11Y) this.onAccessibility?.();
           else if (this.titleSel === TITLE_COOKIES) this.onCookies?.();
+          else if (this.titleSel === TITLE_FEEDBACK) this.onFeedback?.();
+          else if (this.titleSel === TITLE_ABOUT) this.onAbout?.();
           else if (this.titleSel === TITLE_BATTLE) {
             this.ttMode = false;
             this.gpPick = null;

@@ -1263,9 +1263,21 @@ export class Game {
     }
   }
 
+  /**
+   * Panneaux ouverts par main.ts hors du Game (ex. « 💬 Retour », src/feedback) : tant que l'un d'eux est
+   * ouvert, les actions de menu (clavier / manette) et la touche pause sont ignorées par le jeu.
+   */
+  readonly modals: (() => boolean)[] = [];
+
+  private modalOpen(): boolean {
+    for (const m of this.modals) if (m()) return true;
+    return false;
+  }
+
   private handleMenuActions(): void {
     const input = this.input;
     for (let a = input.nextMenuAction(); a !== null; a = input.nextMenuAction()) {
+      if (this.modalOpen()) continue; // panneau externe (ex. retour des joueurs) : il gère ses propres touches
       if (this.controls.open) {
         this.controls.nav(a);
       } else if (this.audioSettings.open) {
@@ -1340,7 +1352,7 @@ export class Game {
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo ? input.getInput(1) : null;
-    if (inRace && pausePressed && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.controls.open) {
+    if (inRace && pausePressed && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.controls.open && !this.modalOpen()) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }

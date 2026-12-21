@@ -1,0 +1,47 @@
+/* Panneau « ℹ️ À propos » (src/ui/AboutPanel.ts) — réutilise les styles du panneau de retours (.fb-*). */
+.about-box {
+  width: min(980px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  box-sizing: border-box;
+  padding: clamp(8px, 2dvh, 14px) clamp(10px, 2vw, 18px);
+  font-size: clamp(12px, 2.3dvh, 14.5px);
+  line-height: 1.38;
+  /* En-tête et « Fermer » toujours visibles ; seul le contenu défile sur les écrans très courts. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.about-box .about-cols { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.about-box .fb-head h2 { font-size: clamp(16px, 3.4dvh, 21px); }
+.about-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(12px, 2.5vw, 24px); }
+.about-sec h3 { margin: clamp(4px, 1dvh, 8px) 0 2px; font-size: 1.08em; color: #ffd23f; }
+.about-sec p { margin: 2px 0 4px; }
+.about-list { margin: 2px 0 4px; padding-left: 1.1em; }
+.about-list li { margin: 1px 0; }
+.about-strong { font-weight: 700; color: #9fc3ff; }
+.about-box .fb-link { padding: 0; }
+.about-box .fb-actions { margin: 6px 0 0; }
+.about-box .fb-actions .menu-btn { font-size: clamp(14px, 3dvh, 18px); padding: 0.25em 1.2em; min-height: 40px; }
+@media (max-width: 720px) {
+  .about-cols { grid-template-columns: 1fr; }
+}
+/* Ligne « Œuvre satirique » du titre : discrète, sert de lien vers « À propos ». */
+.overlay.title .title-satire { margin: 0; font-size: clamp(10px, 1.8dvh, 13px); opacity: 0.7; }
+.overlay.title .title-satire button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
+  .overlay.title .title-box { grid-template-areas: 'head buttons' 'tip buttons' 'satire buttons'; }
+  .overlay.title .title-satire { grid-area: satire; align-self: start; }
+  /* Téléphone en paysage : « 💬 » et « ℹ️ » sans libellé pour garder la rangée secondaire au-dessus du bandeau cookies. */
+  .overlay.title .title-secondary .sec-label { display: none; }
+  .overlay.title .title-secondary .feedback-btn,
+  .overlay.title .title-secondary .about-btn { min-width: 44px; }
+}
+.overlay.title .title-satire button:hover { opacity: 1; color: #9fc3ff; }

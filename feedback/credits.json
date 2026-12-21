@@ -1,0 +1,4 @@
+{
+  "_doc": "Remerciements (docs/FEEDBACK.md). Ajouter { \"pubkey\": \"<clé publique hex ou npub>\", \"nick\": \"Pseudo#abcd\", \"note\": \"Idée retenue : ...\", \"date\": \"AAAA-MM-JJ\" }.",
+  "credits": []
+}

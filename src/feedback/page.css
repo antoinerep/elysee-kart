@@ -1,0 +1,29 @@
+/* Page publique des retours (feedback.html). */
+:root { color-scheme: dark; }
+body { margin: 0; background: #0d1020; color: #eef; font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+#fb-page { max-width: 980px; margin: 0 auto; padding: 16px 16px 40px; }
+.fp-head h1 { font-size: 24px; margin: 6px 0; }
+.fp-intro { opacity: 0.85; margin: 4px 0 12px; }
+a { color: #9fc3ff; }
+.fp-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; background: #151a36; border-radius: 10px; position: sticky; top: 0; z-index: 2; }
+.fp-controls select, .fp-controls input { font: inherit; background: #0a0c1a; color: inherit; border: 1px solid #3b4aa0; border-radius: 7px; padding: 5px 8px; }
+.fp-status { font-size: 13px; opacity: 0.75; margin: 8px 2px; }
+.fp-cat > h2 { margin: 22px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #2b3a8c; }
+.fp-track > h3 { margin: 14px 0 6px; font-size: 16px; color: #ffd23f; }
+.fp-card { background: #141831; border: 1px solid #262d5c; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.fp-card-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13.5px; }
+.fp-card-head time { opacity: 0.65; }
+.fp-rating { color: #ffd23f; letter-spacing: 1px; }
+.fp-text { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fp-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; }
+.fp-meta { opacity: 0.6; }
+.fp-plus { font: inherit; font-weight: 700; background: #0055a4; color: #fff; border: 0; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.fp-plus:disabled { opacity: 0.55; cursor: default; }
+.fp-plus.voted { background: #2e7d32; }
+.fp-dupes { font-size: 13px; margin-top: 4px; }
+.fp-dupe { margin: 4px 0 4px 10px; opacity: 0.8; overflow-wrap: anywhere; }
+.fp-contrib { border-collapse: collapse; width: 100%; font-size: 14px; }
+.fp-contrib th, .fp-contrib td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #262d5c; }
+.fp-contrib .num { text-align: right; }
+.fp-foot { margin-top: 28px; font-size: 12.5px; opacity: 0.65; }
+.fp-empty { opacity: 0.7; }
