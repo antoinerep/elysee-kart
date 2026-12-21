@@ -53,6 +53,11 @@ export function buildTrevi(kit: Kit, water: GeometryBatch, m: THREE.Matrix4): vo
   kit.block(m, 0, 0, -4, 20, 26, 9, ROME.marble);
   kit.block(m, 0, 26, -4, 21, 4, 9.6, ROME.marble);
   kit.block(m, 0, 30, -4, 8, 2.5, 6, ROME.marbleShade);
+  // v2 — attique couronné : 4 statues allégoriques au droit des colonnes, deux Renommées ailées
+  for (const sx of [-8.6, -4, 4, 8.6]) kit.statue(m, sx, 30, 0, 3.2, ROME.marble);
+  for (const sx of [-2.2, 2.2]) kit.statue(m, sx, 32.5, -3.2, 2.6, ROME.marble, true);
+  // balustrade du Palazzo Poli
+  kit.block(m, 0, 21.2, -0.2, 52.4, 0.9, 0.5, ROME.travertine);
   const archFace = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 0, 0.53));
   kit.archDecal(archFace, 0, 3.5, 6.5, 8.5, new THREE.Color(ROME.marbleShade), 4);
   kit.archDecal(archFace, -6.2, 6, 2.2, 3.2, new THREE.Color(ROME.marbleShade), 3);
@@ -209,6 +214,56 @@ export function buildPonte(kit: Kit, m: THREE.Matrix4, length: number): void {
   }
 }
 
+/**
+ * v2 — Ponte Sisto : 4 arches de travertin à tympans de brique et le célèbre « occhialone » (oculus)
+ * au-dessus de la pile centrale. Tablier selon +x local (0..length).
+ */
+export function buildPonteSisto(kit: Kit, m: THREE.Matrix4, length: number): void {
+  const T = ROME.travertine;
+  const brick = 0xb9785a;
+  kit.block(m, length / 2, -0.8, 0, length, 4.8, 8, brick);
+  kit.block(m, length / 2, 4.0, 0, length + 0.4, 0.4, 8.6, T);
+  kit.block(m, length / 2, 4.4, -3.9, length, 1.0, 0.4, T);
+  kit.block(m, length / 2, 4.4, 3.9, length, 1.0, 0.4, T);
+  const cArch = new THREE.Color(ROME.arch);
+  const cTrav = new THREE.Color(T);
+  const span = length / 4;
+  for (const side of [-1, 1]) {
+    const fm = new THREE.Matrix4().multiplyMatrices(
+      m,
+      new THREE.Matrix4().makeBasis(new THREE.Vector3(side, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, side)).setPosition(0, 0, side * 4.03),
+    );
+    for (let k = 0; k < 4; k++) {
+      // claveaux de travertin puis ouverture sombre
+      kit.archDecal(fm, side * (k + 0.5) * span, -0.8, span * 0.72, 0.6, cTrav, 5);
+      const in2 = new THREE.Matrix4().multiplyMatrices(fm, new THREE.Matrix4().makeTranslation(0, 0, 0.02));
+      kit.archDecal(in2, side * (k + 0.5) * span, -0.8, span * 0.6, 0.6, cArch, 5);
+    }
+    // occhialone : disque sombre cerclé de travertin au-dessus de la pile centrale
+    const o = new THREE.Matrix4().multiplyMatrices(fm, new THREE.Matrix4().makeTranslation(side * 2 * span, 2.6, 0.03));
+    const f = new THREE.Vector3(0, 0, 1).transformDirection(o);
+    const c0 = new THREE.Vector3(0, 0, 0).applyMatrix4(o);
+    for (const [r, col, dzz] of [
+      [1.3, cTrav, 0],
+      [0.95, cArch, 0.02],
+    ] as const) {
+      const cc = c0.clone().addScaledVector(f, dzz);
+      for (let k = 0; k < 10; k++) {
+        const a0 = (k / 10) * Math.PI * 2;
+        const a1 = ((k + 1) / 10) * Math.PI * 2;
+        kit.batch.tri(
+          cc,
+          new THREE.Vector3(Math.cos(a0) * r, Math.sin(a0) * r, dzz).applyMatrix4(o),
+          new THREE.Vector3(Math.cos(a1) * r, Math.sin(a1) * r, dzz).applyMatrix4(o),
+          col,
+          f,
+        );
+      }
+    }
+    for (let k = 1; k < 4; k++) kit.put(m, GEO.box, k * span, 0.2, side * 4.2, 2.0, 2.0, 2.0, ROME.travertineDark, Math.PI / 4);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Place Saint-Pierre (origine = obélisque) : obélisque, 2 fontaines, colonnade 2 rangs
 // ---------------------------------------------------------------------------
@@ -263,13 +318,36 @@ export function buildBasilica(kit: Kit, m: THREE.Matrix4): void {
   kit.pediment(m, 28, 1, 22, 5, 2, ROME.marble);
   for (let k = 0; k < 13; k++) kit.statue(m, -30 + k * 5, 33, -1, 4, ROME.marble);
   kit.block(m, 0, 0, -50, 60, 30, 70, 0xd8c9a8);
-  // dôme
-  kit.put(m, GEO.cyl24, 0, 36, -45, 17, 12, 17, T);
-  kit.put(m, GEO.cyl24, 0, 42.6, -45, 17.6, 1.2, 17.6, ROME.marble);
-  kit.put(m, GEO.dome, 0, 43, -45, 17, 22, 17, 0x9fb0b8);
-  kit.put(m, GEO.cyl8, 0, 67, -45, 3, 6, 3, T);
-  kit.put(m, GEO.cone8, 0, 71.5, -45, 3.2, 3, 3.2, 0x9fb0b8);
-  kit.put(m, GEO.ico, 0, 73.6, -45, 0.9, 0.9, 0.9, 0xd9b04a);
+  // v2 — dôme de Michel-Ange : tambour à contreforts-colonnes, calotte SURHAUSSÉE à 16 nervures
+  // claires sur plomb gris-bleu, lanterne + boule dorée (silhouette lisible depuis tout le circuit)
+  const dz = -45;
+  const lead = 0x93a6b0;
+  kit.put(m, GEO.cyl24, 0, 36, dz, 17, 12, 17, T);
+  for (let k = 0; k < 16; k++) {
+    const a = ((k + 0.5) / 16) * Math.PI * 2;
+    kit.put(m, GEO.box, Math.cos(a) * 17.3, 36, dz + Math.sin(a) * 17.3, 1.7, 11.4, 1.0, ROME.marble, -a);
+  }
+  kit.put(m, GEO.cyl24, 0, 42.6, dz, 17.8, 1.2, 17.8, ROME.marble);
+  const DH = 25;
+  kit.put(m, GEO.dome, 0, 43, dz, 17, DH, 17, lead);
+  {
+    const cRib = new THREE.Color(0xe9e2d0);
+    const P = (a: number, th: number, off: number): THREE.Vector3 =>
+      new THREE.Vector3(Math.cos(a) * (17 + off) * Math.cos(th), 43 + (DH + off) * Math.sin(th), dz + Math.sin(a) * (17 + off) * Math.cos(th)).applyMatrix4(m);
+    const steps = [0, 0.3, 0.62, 0.95, 1.28];
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const hw = 0.55 / 17;
+      for (let j = 0; j + 1 < steps.length; j++) {
+        const f = new THREE.Vector3(Math.cos(a), 0.6, Math.sin(a)).transformDirection(m);
+        kit.batch.quad(P(a - hw, steps[j], 0.25), P(a + hw, steps[j], 0.25), P(a + hw, steps[j + 1], 0.25), P(a - hw, steps[j + 1], 0.25), cRib, f);
+      }
+    }
+  }
+  kit.put(m, GEO.cyl8, 0, 70.5, dz, 2.8, 5.5, 2.8, T);
+  kit.put(m, GEO.cyl8, 0, 73.4, dz, 3.3, 0.4, 3.3, ROME.marble);
+  kit.put(m, GEO.cone8, 0, 75.2, dz, 2.9, 3.2, 2.9, lead);
+  kit.put(m, GEO.ico, 0, 77.3, dz, 0.9, 0.9, 0.9, 0xd9b04a);
   for (const side of [-1, 1]) {
     kit.put(m, GEO.cyl8, side * 26, 31, -30, 5, 6, 5, T);
     kit.put(m, GEO.dome, side * 26, 34, -30, 5, 6, 5, 0x9fb0b8);

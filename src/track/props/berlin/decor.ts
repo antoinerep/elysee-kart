@@ -2,14 +2,17 @@
  * Berlin — décor complet du « Spree Express ».
  *
  * Budget (draw calls) : 1 décor statique fusionné (monuments, ponts, viaduc, East Side Gallery,
- * Checkpoint, kiosques) + 1 couche de sol (Spree, pelouses, pistes cyclables, rails, flaques) +
- * 5 InstancedMesh (immeubles, arbres, vélos, feux piétons, bancs) + 1 rame U-Bahn animée +
- * 1 bandeau du restaurant tournant = 9 maillages.
+ * Checkpoint, Kiez, kiosques) + 1 couche de sol (Spree, pelouses, pistes cyclables, trottoirs, rails,
+ * flaques) + 8 InstancedMesh (Altbau ×2, Plattenbau, arbres, vélos, feux piétons, bancs, lanternes) +
+ * 1 coque de verre du Reichstag (translucide) + 1 rame U-Bahn animée + 1 bandeau du restaurant
+ * tournant = 13 maillages.
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { GeometryBatch, mulberry32 } from '../../TrackBuilder';
 import { BER, PropKit, berlinMaterial, distToPolyline, placeY, triCountOf, whiteVertexColors } from './kit';
+import { ALTBAU, ALTBAU_TINTS, PLATTE, PLATTE_TINTS, altbauA, altbauB, berlinBike, berlinTree, plattenbau } from './buildings';
+import { buildKiez, gasLamp, type Placed } from './kiez';
 import { BERLIN, SPREE } from './layout';
 import {
   berlinerDom,
@@ -21,6 +24,8 @@ import {
   reichstag,
   trafficTower,
   victoryColumn,
+  weltzeituhr,
+  TV,
 } from './monuments';
 
 /** Abscisses (travers de route) des piles de la Porte et profondeur des piles (m). */
@@ -47,10 +52,14 @@ export interface BerlinDecorInput {
 
 export interface BerlinDecor {
   train: THREE.Mesh;
+  /** Coque translucide de la coupole du Reichstag. */
+  dome: THREE.Mesh;
   resto: THREE.Mesh;
   /** Position de repos de la rame (z du centre) et course. */
   trainPath: { x: number; y: number; zMin: number; zMax: number };
-  stats: { staticTriangles: number; buildings: number; trees: number };
+  stats: { staticTriangles: number; buildings: number; trees: number; plattenbau: number };
+  /** Kiez (petit centre) : emprise et dent creuse, pour les tests. */
+  kiez: { zone: { x0: number; x1: number; z0: number; z1: number }; gap: [number, number] };
 }
 
 const _m = new THREE.Matrix4();
@@ -225,9 +234,13 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const gateM = placeY(BERLIN.gate[0], 0, BERLIN.gate[1], Math.PI / 2); // +z local = est (quadrige vers la ville)
   brandenburgGate(k, gateM, GATE_PIERS, GATE_DEPTH, -groundY + 0.3);
   // Reichstag : portique vers l'ouest (Platz der Republik)
-  reichstag(k, placeY(BERLIN.reichstag[0], groundY, BERLIN.reichstag[1], -Math.PI / 2));
+  const glass = new PropKit();
+  reichstag(k, placeY(BERLIN.reichstag[0], groundY, BERLIN.reichstag[1], -Math.PI / 2), glass);
   victoryColumn(k, placeY(BERLIN.stern[0], groundY, BERLIN.stern[1], 0));
   const tvY = fernsehturm(k, placeY(BERLIN.fernsehturm[0], groundY, BERLIN.fernsehturm[1], 0));
+  // Alexanderplatz : dalles claires + horloge universelle
+  flatQuad(212, 15.5, 274, 58, groundY + 0.012, 0xc2beb4);
+  weltzeituhr(k, placeY(BERLIN.alexClock[0], groundY, BERLIN.alexClock[1], 0.4));
   berlinerDom(k, placeY(BERLIN.dom[0], groundY, BERLIN.dom[1], 0));
   potsdamerTowers(k, placeY(BERLIN.potsdam[0], groundY, BERLIN.potsdam[1], 0.15));
   {
@@ -283,20 +296,40 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
         k.box(sx * latV, deckY - 1.6, z, 2.2, 0.5, 2.6, BER.brickDark, 0, m);
       }
     }
-    // remplissage des arches (ogives) sur chaque face, en tympans triangulaires
+    // remplissage des arches : écoinçons au-dessus d'ogives (arcs brisés à 4 segments par côté)
     const archTop = deckY - 1.6;
-    const archSpring = deckY - 4.4;
+    const archSpring = 1.4;
+    const apex = archTop - 0.45;
     const brick = C(BER.brick);
+    const trim = C(0xe4d8c4);
     for (let i = 0; i < 11; i++) {
       const za = (z0 + z1) / 2 - len / 2 + i * spanStep + 1.1;
       const zb = za + spanStep - 2.2;
+      const span = zb - za;
       const zm = (za + zb) / 2;
+      // demi-arc gauche (centre au pied opposé), écrasé verticalement pour tenir sous le tablier
+      const arcPt = (u: number, left: boolean): [number, number] => {
+        const th = (u * Math.PI) / 3;
+        const dz = span * (1 - Math.cos(th));
+        const y = archSpring + ((apex - archSpring) * Math.sin(th)) / Math.sin(Math.PI / 3);
+        return [left ? za + dz : zb - dz, y];
+      };
       for (const sx of [-1, 1]) {
         for (const face of [-0.9, 0.9]) {
           const x = ox + sx * latV + face;
           const n = new THREE.Vector3(face > 0 ? 1 : -1, 0, 0);
-          k.batch.tri(new THREE.Vector3(x, archSpring, za), new THREE.Vector3(x, archTop, za), new THREE.Vector3(x, archTop, zm), brick, n);
-          k.batch.tri(new THREE.Vector3(x, archSpring, zb), new THREE.Vector3(x, archTop, zb), new THREE.Vector3(x, archTop, zm), brick, n);
+          for (const left of [true, false]) {
+            const cz = left ? za : zb;
+            for (let j = 0; j < 4; j++) {
+              const [z1a, y1a] = arcPt(j / 4, left);
+              const [z2a, y2a] = arcPt((j + 1) / 4, left);
+              k.batch.tri(new THREE.Vector3(x, archTop, cz), new THREE.Vector3(x, y1a, z1a), new THREE.Vector3(x, y2a, z2a), brick, n);
+            }
+            k.batch.tri(new THREE.Vector3(x, archTop, cz), new THREE.Vector3(x, apex, zm), new THREE.Vector3(x, archTop, zm), brick, n);
+          }
+          // bandeau de pierre claire sous le tablier
+          const xo = x + (face > 0 ? 0.02 : -0.02);
+          k.batch.quad(new THREE.Vector3(xo, archTop - 0.25, za - 1.1), new THREE.Vector3(xo, archTop - 0.25, zb + 1.1), new THREE.Vector3(xo, archTop + 0.15, zb + 1.1), new THREE.Vector3(xo, archTop + 0.15, za - 1.1), trim, n);
         }
       }
     }
@@ -337,58 +370,77 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   }
   deckUnder(input.s.oberbaum[0], input.s.oberbaum[1], BER.brickDark, BER.brick, false);
 
-  // --- East Side Gallery : mur de 3,6 m le long du tronçon est (côté nord), fresques génériques
+  // --- East Side Gallery : mur de 3,6 m le long du tronçon est (côté nord). Fresques génériques de 5 à
+  // 11 m (fond + grands motifs : soleil, vagues, montagnes, arc-en-ciel, bandes, pois, cœurs), joints des
+  // éléments de béton tous les 1,2 m, chaperon arrondi. Aucune œuvre réelle reproduite.
   {
     const e = BERLIN.esg;
     const zf = e.z - (W + 0.75); // face peinte (vers la route)
     const thick = 0.35;
     const top = 3.6;
     const yb = groundY - 0.2;
-    const paints = [0xe63946, 0xf4a261, 0x2a9d8f, 0x264653, 0xe9c46a, 0x8ab17d, 0x6a4c93, 0xff8fab, 0x4cc9f0, 0xf7f7f7, 0x1d3557, 0xffd166];
+    const bgs = [0xf7f3e8, 0xfdf0c4, 0xcfe8f3, 0xf9d5d3, 0x2a9d8f, 0x264653, 0xe9c46a, 0x1d3557, 0xf4a261, 0xdcefd6];
+    const ink = [0xe63946, 0xf4a261, 0x2a9d8f, 0x264653, 0xe9c46a, 0x8ab17d, 0x6a4c93, 0xff8fab, 0x4cc9f0, 0x1d3557, 0xffd166, 0x111111];
     const nF = new THREE.Vector3(0, 0, 1);
-    const panelW = 1.25;
-    const pick = (): THREE.Color => C(paints[Math.floor(rand() * paints.length)]);
-    const v = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(x, y, zf + 0.01);
-    for (let x = e.x0; x < e.x1 - 1e-6; x += panelW) {
+    const pick = (list: readonly number[]): THREE.Color => C(list[Math.floor(rand() * list.length)]);
+    const v = (x: number, y: number, dz = 0.01): THREE.Vector3 => new THREE.Vector3(x, y, zf + dz);
+    const rect = (xa: number, xb: number, ya: number, yc: number, c: THREE.Color, dz = 0.02): void => k.batch.quad(v(xa, ya, dz), v(xb, ya, dz), v(xb, yc, dz), v(xa, yc, dz), c, nF);
+    const disc = (x: number, y: number, rx: number, ry: number, c: THREE.Color, n = 10, a0 = 0, a1 = Math.PI * 2, dz = 0.03): void => {
+      for (let i = 0; i < n; i++) {
+        const u0 = a0 + ((a1 - a0) * i) / n;
+        const u1 = a0 + ((a1 - a0) * (i + 1)) / n;
+        k.batch.tri(v(x, y, dz), v(x + Math.cos(u0) * rx, y + Math.sin(u0) * ry, dz), v(x + Math.cos(u1) * rx, y + Math.sin(u1) * ry, dz), c, nF);
+      }
+    };
+    let x: number = e.x0;
+    while (x < e.x1 - 1e-6) {
+      const len = Math.min(e.x1 - x, 5 + rand() * 6);
       const xa = x;
-      const xb = Math.min(e.x1, x + panelW);
-      const bg = pick();
-      const fg = pick();
-      const style = Math.floor(rand() * 6);
-      k.batch.quad(v(xa, yb), v(xb, yb), v(xb, top), v(xa, top), bg, nF);
+      const xb = x + len;
       const xm = (xa + xb) / 2;
-      if (style === 0) {
-        // bandes horizontales
-        k.batch.quad(v(xa, 1.0), v(xb, 1.0), v(xb, 1.8), v(xa, 1.8), fg, nF);
-        k.batch.quad(v(xa, 2.5), v(xb, 2.5), v(xb, 3.0), v(xa, 3.0), pick(), nF);
-      } else if (style === 1) {
-        // diagonale
-        k.batch.tri(v(xa, yb + 0.6), v(xb, top), v(xa, top), fg, nF);
-      } else if (style === 2) {
-        // damier
-        for (let r = 0; r < 4; r++) {
-          const y0 = 0.2 + r * 0.8;
-          const xs = r % 2 === 0 ? xa : xm;
-          k.batch.quad(v(xs, y0), v(xs + panelW / 2, y0), v(xs + panelW / 2, y0 + 0.8), v(xs, y0 + 0.8), fg, nF);
+      rect(xa, xb, yb, top, pick(bgs), 0.01);
+      const motif = Math.floor(rand() * 7);
+      const c1 = pick(ink);
+      const c2 = pick(ink);
+      if (motif === 0) {
+        // soleil levant + rayons
+        disc(xm, 0.4, Math.min(2.2, len * 0.3), 2.2, c1, 8, 0, Math.PI);
+        for (let i = 0; i < 5; i++) {
+          const u = (0.1 + i * 0.2) * Math.PI;
+          k.batch.tri(v(xm + Math.cos(u) * 2.6, 0.4 + Math.sin(u) * 2.6, 0.03), v(xm + Math.cos(u - 0.07) * 4.2, 0.4 + Math.sin(u - 0.07) * 3.1, 0.03), v(xm + Math.cos(u + 0.07) * 4.2, 0.4 + Math.sin(u + 0.07) * 3.1, 0.03), c2, nF);
         }
-      } else if (style === 3) {
-        // pois / étoile
-        k.batch.tri(v(xm, 2.6), v(xm - 0.45, 1.5), v(xm + 0.45, 1.5), fg, nF);
-        k.batch.tri(v(xm, 1.2), v(xm + 0.45, 2.3), v(xm - 0.45, 2.3), fg, nF);
-      } else if (style === 4) {
-        // vague
-        k.batch.tri(v(xa, 1.2), v(xm, 2.2), v(xb, 1.2), fg, nF);
-        k.batch.quad(v(xa, 0.4), v(xb, 0.4), v(xb, 1.2), v(xa, 1.2), fg, nF);
+      } else if (motif === 1) {
+        // vagues (dents de scie)
+        rect(xa, xb, 0.2, 1.1, c1);
+        for (let xx = xa; xx < xb - 0.5; xx += 1.2) k.batch.tri(v(xx, 1.1, 0.03), v(xx + 1.2, 1.1, 0.03), v(xx + 0.6, 2.0, 0.03), c1, nF);
+        rect(xa, xb, 2.6, 2.9, c2);
+      } else if (motif === 2) {
+        // montagnes
+        k.batch.tri(v(xa, 0.2, 0.03), v(xm + 0.5, 3.2, 0.03), v(xb - 1, 0.2, 0.03), c1, nF);
+        k.batch.tri(v(xm - 1, 0.2, 0.04), v(xb - 1.2, 2.3, 0.04), v(xb, 0.2, 0.04), c2, nF);
+        disc(xa + 1.2, 2.8, 0.45, 0.45, C(0xffd166), 8);
+      } else if (motif === 3) {
+        // arc-en-ciel
+        const cols = [0xe63946, 0xf4a261, 0xffd166, 0x2a9d8f, 0x1d3557];
+        cols.forEach((c, i) => disc(xm, 0.2, Math.min(len * 0.45, 3.6) - i * 0.45, 3.0 - i * 0.45, C(c), 9, 0, Math.PI, 0.03 + i * 0.005));
+      } else if (motif === 4) {
+        // grandes bandes obliques
+        for (let xx = xa; xx < xb - 0.8; xx += 2.2) k.batch.quad(v(xx, 0.2, 0.03), v(xx + 0.9, 0.2, 0.03), v(Math.min(xb, xx + 2.4), 3.2, 0.03), v(Math.min(xb, xx + 1.5), 3.2, 0.03), c1, nF);
+      } else if (motif === 5) {
+        // pois
+        for (let i = 0; i < Math.floor(len / 1.6); i++) disc(xa + 0.9 + i * 1.6, 1.2 + (i % 2) * 1.2, 0.55, 0.55, i % 2 ? c1 : c2, 8);
       } else {
-        // grand rond (octogone)
-        const cyy = 2.0;
-        for (let i = 0; i < 8; i++) {
-          const a0 = (i / 8) * Math.PI * 2;
-          const a1 = ((i + 1) / 8) * Math.PI * 2;
-          k.batch.tri(v(xm, cyy), v(xm + Math.cos(a0) * 0.55, cyy + Math.sin(a0) * 0.9), v(xm + Math.cos(a1) * 0.55, cyy + Math.sin(a1) * 0.9), fg, nF);
+        // cœurs
+        for (let i = 0; i < Math.floor(len / 2.6); i++) {
+          const hx = xa + 1.4 + i * 2.6;
+          disc(hx - 0.42, 2.0, 0.5, 0.5, c1, 8);
+          disc(hx + 0.42, 2.0, 0.5, 0.5, c1, 8);
+          k.batch.tri(v(hx - 0.92, 1.9, 0.03), v(hx + 0.92, 1.9, 0.03), v(hx, 0.7, 0.03), c1, nF);
         }
       }
+      x = xb;
     }
+    for (let xx = e.x0 + 1.2; xx < e.x1; xx += 1.2) rect(xx - 0.03, xx + 0.03, yb, top, C(0x8f8b84), 0.05); // joints
     // dos, chaperon arrondi
     const mid = (e.x0 + e.x1) / 2;
     const len = e.x1 - e.x0;
@@ -492,10 +544,16 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   };
   kiosk(sAt(120, 0), -(W + 6));
   kiosk(sAt(-326, 0), W + 6.5);
-  spati(sAt(150, 200), W + 6.5);
   spati(sAt(-60, 0), -(W + 6.5));
   bear(BERLIN.potsdam[0] + 30, BERLIN.potsdam[1] - 30, 1.2);
   bear(40, -30, -0.6);
+
+  // =====================================================================================
+  // Kiez (petit centre) face à l'East Side Gallery : trottoir, front bâti, cour, commerces
+  // =====================================================================================
+  const kiez = buildKiez(k, ground, W, groundY, rand);
+  const inKiez = (x: number, z: number, r = 0): boolean =>
+    x > kiez.zone.x0 - r && x < kiez.zone.x1 + r && z > kiez.zone.z0 - r && z < kiez.zone.z1 + r;
 
   // =====================================================================================
   // InstancedMesh : immeubles, arbres (tilleuls + Tiergarten), vélos, feux piétons, bancs
@@ -535,34 +593,35 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     for (const [ex, ez, er] of keepOut) if (Math.hypot(x - ex, z - ez) < er + r) return false;
     if (distToPolyline(SPREE.pts, x, z) < SPREE.half + 3 + r) return false;
     if (corridorDist(x, z) < cor.half + 7 + r) return false;
+    // Platz der Republik : pelouse dégagée devant le Reichstag (visible depuis le virage)
+    if (x > -140 - r && x < -14 + r && z > -128 - r && z < -36 + r) return false;
     if (Math.abs(x - ox) < latV + 8 + r && z > ob.zNorth - 5 && z < ob.zSouth + 5) return false;
     // derrière l'East Side Gallery : bande de berge libre
     if (z > BERLIN.esg.z - W - 14 - r && z < BERLIN.esg.z && x > BERLIN.esg.x0 - 5 && x < BERLIN.esg.x1 + 5) return false;
     return true;
   };
 
-  // --- Immeubles (bloc + bandeaux de fenêtres + corniche), base y = 0, hauteur 1
-  const bGeo = (() => {
-    const b = new PropKit();
-    b.box(0, 0, 0, 1, 1, 1, 0xffffff);
-    for (let i = 0; i < 5; i++) b.box(0, 0.14 + i * 0.17, 0, 1.01, 0.07, 1.01, 0x59606a);
-    b.box(0, 0.985, 0, 1.03, 0.03, 1.03, 0x8a8478);
-    return b.build();
-  })();
-  const facade = [0xe8dcc2, 0xd9c29a, 0xc9ccd0, 0xe0b9a0, 0xbfc9b8, 0xd8d2e0, 0xf0e6d0, 0xa9b4bd];
-  const buildings: Array<{ x: number; z: number; yaw: number; w: number; d: number; h: number; c: number; r: number }> = [];
+  // --- Immeubles : Altbau (Gründerzeit, 2 variantes) partout, Plattenbau à l'est (Alexanderplatz,
+  // Friedrichshain). Façade (+z local) tournée vers la route ; corniches alignées (Traufhöhe berlinoise).
+  const altA: Placed[] = [...kiez.altbauA];
+  const altB: Placed[] = [...kiez.altbauB];
+  const platte: Placed[] = [];
+  const placed: Array<{ x: number; z: number; r: number }> = [];
+  const tintA = (): number => ALTBAU_TINTS[Math.floor(rand() * ALTBAU_TINTS.length)];
   for (const row of [0, 24]) {
     for (let s = 0; s < L; s += 23) {
       for (const sg of [-1, 1]) {
-        const w = 16 + rand() * 8;
-        const d = 13 + rand() * 4;
-        const h = (row === 0 ? 13 : 18) + rand() * (row === 0 ? 9 : 16);
         const f = frame(s + rand() * 4);
+        const east = f.p.x > 165 || (f.p.x > 60 && f.p.z > 120 && row > 0);
+        const isPlatte = east && rand() < 0.7;
+        const w = isPlatte ? 30 + rand() * 14 : 17 + rand() * 6;
+        const d = isPlatte ? PLATTE.d : ALTBAU.d;
         const lat = sg * (W + emb + 3 + d / 2 + row);
         const c = f.p.clone().addScaledVector(f.r, lat);
         const r = Math.hypot(w, d) / 2;
         if (inTiergarten(c.x, c.z)) continue;
         if (!freeAt(c.x, c.z, r)) continue;
+        if (inKiez(c.x, c.z, r)) continue;
         // coins dégagés de toute portion de piste
         let ok = trackDist(c.x, c.z) > W + emb + 2;
         for (const [a, b] of [
@@ -576,32 +635,37 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
           if (trackDist(q.x, q.z) < W + emb + 1) ok = false;
         }
         if (!ok) continue;
-        if (buildings.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < (o.r + r) * 0.8)) continue;
-        buildings.push({ x: c.x, z: c.z, yaw: Math.atan2(f.t.x, f.t.z), w, d, h, c: facade[Math.floor(rand() * facade.length)], r });
+        if (placed.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < (o.r + r) * 0.8)) continue;
+        placed.push({ x: c.x, z: c.z, r });
+        const toRoad = f.r.clone().multiplyScalar(-sg);
+        const yaw = Math.atan2(toRoad.x, toRoad.z);
+        if (isPlatte) {
+          platte.push({ x: c.x, z: c.z, yaw, sx: w / PLATTE.w, sy: 0.78 + rand() * 0.25, tint: PLATTE_TINTS[Math.floor(rand() * PLATTE_TINTS.length)] });
+        } else {
+          (rand() < 0.5 ? altA : altB).push({ x: c.x, z: c.z, yaw, sx: w / ALTBAU.w, sy: row === 0 ? 0.94 + rand() * 0.1 : 1 + rand() * 0.12, tint: tintA() });
+        }
       }
     }
   }
-  {
-    const m = inst(bGeo, buildings.length, 'berlinBuildings', false);
+  const instBuildings = (geo: THREE.BufferGeometry, list: Placed[], name: string): void => {
+    const m = inst(geo, list.length, name, false);
     const col = new THREE.Color();
-    buildings.forEach((b, i) => {
+    list.forEach((b, i) => {
       _e.set(0, b.yaw, 0);
       _q.setFromEuler(_e);
-      _m.compose(_p.set(b.x, groundY - 0.5, b.z), _q, _s.set(b.d, b.h + 0.5, b.w));
+      _m.compose(_p.set(b.x, groundY - 0.3, b.z), _q, _s.set(b.sx, b.sy, 1));
       m.setMatrixAt(i, _m);
-      m.setColorAt(i, col.setHex(b.c));
+      m.setColorAt(i, col.setHex(b.tint));
     });
     finish(m);
-  }
+  };
+  instBuildings(altbauA(), altA, 'berlinAltbauA');
+  instBuildings(altbauB(), altB, 'berlinAltbauB');
+  instBuildings(plattenbau(), platte, 'berlinPlattenbau');
+  const buildingCount = altA.length + altB.length + platte.length;
 
   // --- Arbres : tilleuls d'Unter den Linden (doubles rangées) + forêt du Tiergarten + quelques alignements
-  const treeGeo = (() => {
-    const b = new PropKit();
-    b.cyl(0, 0, 0, 0.22, 3.0, BER.trunk, undefined, 6);
-    b.dome(0, 3.2, 0, 2.1, 2.8, 0x6a9a48);
-    b.prim('cone8', 0, 2.65, 0, 2.1, 1.1, 2.1, 0x5c8a3e, 0, undefined, Math.PI);
-    return b.build();
-  })();
+  const treeGeo = berlinTree();
   const trees: Array<{ x: number; z: number; s: number; tint: number }> = [];
   const treeFree = (x: number, z: number): boolean => trackDist(x, z) > W + 2.2 && distToPolyline(SPREE.pts, x, z) > SPREE.half + 2.5;
   {
@@ -628,11 +692,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
       trees.push({ x, z, s: 1.1 + rand() * 0.7, tint: 0.8 + rand() * 0.25 });
     }
     // alignements le long de l'East Side Gallery (côté sud) et de Potsdamer
-    for (let s = sAt(20, 200); s < sAt(240, 200); s += 14) {
-      const f = frame(s);
-      const q = f.p.clone().addScaledVector(f.r, W + 4);
-      if (treeFree(q.x, q.z)) trees.push({ x: q.x, z: q.z, s: 0.9, tint: 0.9 });
-    }
+    for (const t of kiez.trees) trees.push({ x: t.x, z: t.z, s: t.s, tint: 0.92 + rand() * 0.1 });
   }
   {
     const m = inst(treeGeo, trees.length, 'berlinTrees', true);
@@ -645,23 +705,12 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   }
 
   // --- Vélos (cadre teinté par instance, roues noires)
-  const bikeGeo = (() => {
-    const b = new PropKit();
-    for (const z of [-0.52, 0.52]) b.prim('torus', 0, 0.34, z, 0.34, 0.34, 3.5, BER.black, Math.PI / 2);
-    b.beam(new THREE.Vector3(0, 0.34, -0.52), new THREE.Vector3(0, 0.72, 0.05), 0.05, 0xffffff);
-    b.beam(new THREE.Vector3(0, 0.34, 0.52), new THREE.Vector3(0, 0.85, 0.38), 0.05, 0xffffff);
-    b.beam(new THREE.Vector3(0, 0.72, 0.05), new THREE.Vector3(0, 0.82, 0.4), 0.05, 0xffffff);
-    b.beam(new THREE.Vector3(0, 0.34, -0.52), new THREE.Vector3(0, 0.34, 0), 0.04, 0xffffff);
-    b.box(0, 0.78, -0.2, 0.12, 0.06, 0.28, BER.black);
-    b.box(0, 0.92, 0.42, 0.5, 0.04, 0.04, BER.black);
-    return b.build();
-  })();
+  const bikeGeo = berlinBike();
   const bikes: Array<{ x: number; y: number; z: number; yaw: number; c: number }> = [];
   {
     const racks: Array<[number, number, number]> = [
       [sAt(80, 0), -(W + 4.5), 8],
       [sAt(-40, 0), W + 4.5, 6],
-      [sAt(70, 200), W + 4.5, 8],
       [sAt(290, 120), -(W + 4.5), 5],
       [sAt(-300, 90), W + 4.5, 6],
       [sAt(-200, -170), W + 4.5, 5],
@@ -675,6 +724,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
         bikes.push({ x: q.x, y: tY(q.x, q.z), z: q.z, yaw: Math.atan2(f.r.x, f.r.z) + (rand() - 0.5) * 0.2, c: cols[Math.floor(rand() * cols.length)] });
       }
     }
+    for (const b of kiez.bikes) bikes.push({ x: b.x, y: -0.04, z: b.z, yaw: b.yaw, c: cols[Math.floor(rand() * cols.length)] });
   }
   {
     const m = inst(bikeGeo, bikes.length, 'berlinBikes', false);
@@ -765,8 +815,24 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     finish(m);
   }
 
+  // --- Lanternes à gaz berlinoises : Kiez + Unter den Linden (côté trottoir) + Pariser Platz
+  const lamps: Array<{ x: number; y: number; z: number; yaw: number }> = kiez.lamps.map((l) => ({ ...l, y: -0.04 }));
+  for (let s = sAt(196, 0); s < sAt(12, 0); s += 26) {
+    for (const lat of [-(W + 3.6), W + 3.6]) {
+      const o = roadside(s, lat);
+      if (o.x > 128 && o.x < 182) continue;
+      if (Math.abs(o.x - BERLIN.gate[0]) < 12) continue;
+      lamps.push({ x: o.x, y: o.y, z: o.z, yaw: o.yaw });
+    }
+  }
+  {
+    const m = inst(gasLamp(), lamps.length, 'berlinLamps', false);
+    lamps.forEach((l, i) => setInstance(m, i, l.x, l.y, l.z, l.yaw, 1, 1));
+    finish(m);
+  }
+
   // =====================================================================================
-  // Assemblage : décor statique, sol, rame U-Bahn, restaurant tournant
+  // Assemblage : décor statique, sol, coque de verre, rame U-Bahn, restaurant tournant
   // =====================================================================================
   const staticTriangles = k.triangles;
   const staticMesh = new THREE.Mesh(k.build(), mat);
@@ -782,6 +848,15 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   groundMesh.name = 'berlinGround';
   groundMesh.receiveShadow = true;
   track.decor.add(groundMesh);
+
+  // Coque de verre du Reichstag : translucide, sans écriture de profondeur (nervures et cône visibles)
+  const dome = new THREE.Mesh(
+    glass.build(),
+    berlinMaterial({ transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, emissive: 0x9fc4cf, emissiveIntensity: 0.25 }),
+  );
+  dome.name = 'berlinReichstagGlass';
+  dome.renderOrder = 2;
+  track.decor.add(dome);
 
   // Rame U-Bahn jaune (2 voitures), sur la voie est du viaduc, cap nord-sud
   const trainKit = new PropKit();
@@ -800,7 +875,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   track.decor.add(train);
 
   const restoKit = new PropKit();
-  fernsehturmResto(restoKit, 8.6);
+  fernsehturmResto(restoKit, TV.sphereR + 0.12);
   const resto = new THREE.Mesh(restoKit.build(), mat);
   resto.name = 'berlinResto';
   resto.position.set(BERLIN.fernsehturm[0], groundY + tvY, BERLIN.fernsehturm[1]);
@@ -808,8 +883,10 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
 
   return {
     train,
+    dome,
     resto,
     trainPath,
-    stats: { staticTriangles: staticTriangles + triCountOf(groundMesh.geometry), buildings: buildings.length, trees: trees.length },
+    stats: { staticTriangles: staticTriangles + triCountOf(groundMesh.geometry), buildings: buildingCount, trees: trees.length, plattenbau: platte.length },
+    kiez: { zone: kiez.zone, gap: kiez.gap },
   };
 }

@@ -10,8 +10,9 @@ import { GeometryBatch } from '../../TrackBuilder';
 
 /** Palette Lille (DESIGN.md §7.5) + teintes d'appoint. */
 export const LILLE = {
-  brick: 0xa63a2b,
-  brickDark: 0x86301f,
+  /** Brique rouge-orangé des Flandres (v2 : plus chaude). */
+  brick: 0xb04a31,
+  brickDark: 0x8e3a26,
   stone: 0xefe9dc,
   stoneWarm: 0xe3d6bd,
   gold: 0xd4a93a,

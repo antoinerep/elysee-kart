@@ -27,6 +27,7 @@ import {
   WALL_HALF_WIDTH,
 } from '../props/lyon/layout';
 import { buildMonuments } from '../props/lyon/monuments';
+import { PASSERELLE_Z, buildVieuxLyon } from '../props/lyon/vieuxLyon';
 import { addLyonDetails } from '../props/lyon/details';
 import {
   buildBridges,
@@ -51,6 +52,12 @@ export interface LyonFeatures {
   buildingCount: number;
   treeCount: number;
   lampCount: number;
+  /** Immeubles en rangées mitoyennes (quais, rues). */
+  rowBuildingCount: number;
+  /** Centres des lanternes des réverbères (halos de la variante nuit). */
+  lampSpots: THREE.Vector3[];
+  /** Matériau des façades procédurales (uniforme nuit). */
+  facadeMaterial: THREE.Material;
   /** Variante « nuit — Fête des Lumières » (absent en variante normale). */
   night?: LyonNightInfo;
 }
@@ -80,7 +87,14 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
     itemBoxRows: ITEM_ROWS_S.map((r) => ({ t: tOf(r.s), count: r.count })),
     checkpoints: CHECKPOINTS_S.map(tOf),
     bank: { flat: bankFlat },
-    environment: { skyColor: 0xa9d4f2, fogColor: 0xeadccb, fogNear: 170, fogFar: 720 },
+    // Lumière dorée de fin d'après-midi (soleil chaud, brume pêche) : Lyon ≠ Paris (gris-bleu) ≠ Venise (rose).
+    environment: {
+      skyColor: 0x8fc3ec,
+      fogColor: 0xf1d7bb,
+      fogNear: 190,
+      fogFar: 760,
+      light: { sunColor: 0xffdcae, sunIntensity: 2.7, hemiSky: 0xd8e7f5, hemiGround: 0x8a6448, hemiIntensity: 1.3 },
+    },
     palette: {
       asphalt: PAL.asphalt,
       roadLine: PAL.stone,
@@ -147,10 +161,13 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   const bridges = findBridges(spline);
   buildTunnel(spline, kit, glow, neon);
   buildBridges(spline, kit, bridges);
-  buildPasserelle(kit, 40);
+  buildPasserelle(kit, PASSERELLE_Z);
   buildTraboule(spline, kit, glow, trab);
   buildMonuments(kit, terrain);
+  buildVieuxLyon(kit);
   kit.dispose();
+  // --- Ville (instanciée ; réverbères fusionnés dans `statics` / `glow`)
+  const city = buildCity(spline, terrain, trab, bridges, track.materials.structure, statics, glow);
   const staticMesh = new THREE.Mesh(statics.build(), track.materials.structure);
   staticMesh.name = 'lyon:structures';
   staticMesh.castShadow = true;
@@ -161,9 +178,6 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const neonMesh = new THREE.Mesh(neon.build(), neonMat);
   neonMesh.name = 'lyon:neon';
-
-  // --- Ville (instanciée)
-  const city = buildCity(spline, terrain, trab, bridges, track.materials.structure, glowMat);
 
   track.decor.add(groundMesh, waterMesh, overlayMesh, staticMesh, glowMesh, neonMesh, ...city.meshes);
   addLyonDetails(track);
@@ -182,8 +196,11 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
     buildingCount: city.buildingCount,
     treeCount: city.treeCount,
     lampCount: city.lampCount,
+    rowBuildingCount: city.rowBuildingCount,
+    lampSpots: city.lampSpots,
+    facadeMaterial: city.facadeMaterial,
   };
-  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab);
+  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, city);
   return out;
 }
 

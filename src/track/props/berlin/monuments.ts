@@ -71,9 +71,10 @@ export function brandenburgGate(k: PropKit, m: THREE.Matrix4, piers: readonly nu
 
 /**
  * Reichstag : bloc massif à 4 tours d'angle, portique à 6 colonnes et fronton (façade +z), coupole de
- * verre (hémisphère bleu-vert pâle + nervures + cône à miroirs). Base à y = 0 (sol).
+ * verre surhaussée (coque translucide dans `glass` si fourni, nervures, cerces, rampes, cône à miroirs).
+ * Base à y = 0 (sol).
  */
-export function reichstag(k: PropKit, m: THREE.Matrix4): void {
+export function reichstag(k: PropKit, m: THREE.Matrix4, glass?: PropKit): void {
   const S = BER.stone;
   const SS = BER.stoneShade;
   const w = 50; // x
@@ -102,22 +103,46 @@ export function reichstag(k: PropKit, m: THREE.Matrix4): void {
   k.box(0, 12.6, d / 2 + 4, 24, 1.8, 8.4, S, 0, m);
   k.gable(m, 0, 14.4, d / 2 + 4, 24, 4.6, 8.4, SS);
   k.box(0, 14.4, d / 2 + 8.25, 14, 1.2, 0.1, SS, 0, m); // bandeau (sans inscription)
-  // coupole de verre
+  // coupole de verre (Foster) : tambour, coque vitrée translucide (maillage `glass` séparé), 24 nervures
+  // méridiennes, 5 cerces, double rampe hélicoïdale et cône à miroirs (pointe en bas) visibles au travers.
   const y0 = h + 0.8;
-  k.cyl(0, y0, 0, 12.5, 1.6, SS, m); // tambour
-  k.dome(0, y0 + 1.6, 0, 11.5, 11, BER.glass, m);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
+  const R = 11.5;
+  const H = 14.5; // coupole surhaussée (h/r ≈ 1,25 comme l'originale)
+  const yb = y0 + 1.6;
+  k.cyl(0, y0, 0, 12.6, 1.6, SS, m); // tambour
+  k.box(0, y0 + 1.6, 0, 26, 0.3, 26, SS, 0, m); // terrasse du toit
+  if (glass) glass.prim('dome', 0, yb, 0, R, H, R, 0xd8eef2, 0, m);
+  else k.dome(0, yb, 0, R, H, BER.glass, m);
+  const ell = (u: number): [number, number] => [R * Math.cos(u), H * Math.sin(u)];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
     for (let j = 0; j < 4; j++) {
-      const a0 = (j / 4) * (Math.PI / 2);
-      const a1 = ((j + 1) / 4) * (Math.PI / 2);
-      L(m, Math.cos(a) * 11.6 * Math.cos(a0), y0 + 1.6 + 11.1 * Math.sin(a0), Math.sin(a) * 11.6 * Math.cos(a0), _a);
-      L(m, Math.cos(a) * 11.6 * Math.cos(a1), y0 + 1.6 + 11.1 * Math.sin(a1), Math.sin(a) * 11.6 * Math.cos(a1), _b);
-      k.beam(_a, _b, 0.22, BER.glassDark);
+      const [r0, h0] = ell((j / 4) * (Math.PI / 2));
+      const [r1, h1] = ell(((j + 1) / 4) * (Math.PI / 2));
+      L(m, Math.cos(a) * (r0 + 0.08), yb + h0, Math.sin(a) * (r0 + 0.08), _a);
+      L(m, Math.cos(a) * (r1 + 0.08), yb + h1, Math.sin(a) * (r1 + 0.08), _b);
+      k.beam(_a, _b, 0.2, BER.glassDark);
     }
   }
-  k.prim('cone8', 0, y0 + 7.5, 0, 3.6, 9, 3.6, BER.metal, 0, m, Math.PI); // cône à miroirs (pointe en bas)
-  k.cyl(0, y0 + 12.4, 0, 2.4, 0.4, BER.glassDark, m); // oculus
+  for (let j = 1; j <= 5; j++) {
+    const [rr, hh] = ell((j / 6) * (Math.PI / 2));
+    k.prim('ring', 0, yb + hh, 0, rr + 0.1, rr + 0.1, 1.2, BER.glassDark, 0, m, Math.PI / 2);
+  }
+  // rampes hélicoïdales (2 spires décalées)
+  for (const ph of [0, Math.PI]) {
+    for (let i = 0; i < 14; i++) {
+      const u0 = i / 14;
+      const u1 = (i + 1) / 14;
+      const P = (u: number, out: THREE.Vector3): THREE.Vector3 => {
+        const [rr, hh] = ell(u * 1.05);
+        const a = ph + u * Math.PI * 3;
+        return L(m, Math.cos(a) * (rr - 1.4), yb + hh * 0.92, Math.sin(a) * (rr - 1.4), out);
+      };
+      k.beam(P(u0, _a), P(u1, _b), 0.45, 0xeef1f2);
+    }
+  }
+  k.prim('cone12', 0, yb + 6.5, 0, 3.8, 11, 3.8, 0xe7edf0, 0, m, Math.PI); // cône à miroirs
+  k.prim('ring', 0, yb + H, 0, 2.6, 2.6, 2.4, BER.glassDark, 0, m, Math.PI / 2); // oculus
 }
 
 /** Colonne de la Victoire (Siegessäule) : socle, salle à colonnes, fût à anneaux dorés, Victoria dorée. */
@@ -157,30 +182,72 @@ export function victoryColumn(k: PropKit, m: THREE.Matrix4): void {
   k.prim('torus', 1.45, vy + 7.1, 0.6, 0.55, 0.55, 0.55, G, 0, m, Math.PI / 2);
 }
 
+/** Tronc de cône (cylindre effilé, ouvert) ajouté tel quel au kit. */
+function frustum(k: PropKit, m: THREE.Matrix4, y: number, h: number, rBot: number, rTop: number, color: number, seg = 12): void {
+  const g = new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, true);
+  k.addGeometry(g, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, y + h / 2, 0)), color);
+  g.dispose();
+}
+
+/** Géométrie du Fernsehturm (hauteurs en m, sur-échelonné ×≈0,4 ; la sphère est l'ancre visuelle). */
+export const TV = { sphereY: 97, sphereR: 10.5, bandY: 95.2, top: 152 } as const;
+
 /**
- * Fernsehturm (sur-échelonné ×0,3) : pavillon, fût conique en 3 tronçons, sphère argentée à bandeau
- * de fenêtres, aiguille rouge et blanche. Renvoie la hauteur (m) du bandeau du restaurant.
+ * Fernsehturm : pavillon d'entrée à toit plissé (6 pointes), fût de béton effilé, sphère argentée à
+ * facettes et bandeau vitré (restaurant tournant = maillage séparé), fût supérieur, antenne rouge et
+ * blanche. Renvoie la hauteur (m) de la base du bandeau du restaurant.
  */
 export function fernsehturm(k: PropKit, m: THREE.Matrix4): number {
   const C = BER.concrete;
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + 0.3;
-    k.prim('box', Math.cos(a) * 6, 4, Math.sin(a) * 6, 1.2, 9, 7, BER.concreteDark, -a, m, 0, 0);
+  // pavillon : socle + toit plissé en étoile (pignons rayonnants)
+  k.cyl(0, 0, 0, 15, 3.6, 0xdedbd2, m);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const ry = -a + Math.PI / 2;
+    const pm = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeRotationY(ry));
+    k.gable(pm, 0, 3.6, 9.5, 7.5, 4.2, 9, 0xeeebe4);
+    k.box(0, 0.3, 14.6, 6, 2.6, 0.2, BER.glassDark, 0, pm); // vitrages
   }
-  k.cyl(0, 0, 0, 9, 3.2, 0xdedbd2, m);
-  k.cyl(0, 0, 0, 4, 30, C, m);
-  k.cyl(0, 30, 0, 3.4, 22, C, m);
-  k.cyl(0, 52, 0, 2.9, 14, C, m);
-  const cy = 74;
-  const r = 9;
-  k.dome(0, cy, 0, r, r, BER.metal, m);
-  k.prim('dome', 0, cy, 0, r, r, r, BER.metal, 0, m, Math.PI);
-  k.cyl(0, cy + 2.6, 0, r - 1.1, 1.2, BER.glassDark, m); // plateforme vitrée
-  k.cyl(0, cy + r - 0.5, 0, 1.8, 10, C, m);
+  // fût effilé (base évasée), anneaux de coffrage
+  frustum(k, m, 0, 7, 7.2, 5.6, C);
+  frustum(k, m, 7, 81, 5.6, 2.7, C);
+  for (const y of [30, 55, 76]) {
+    const r = 5.6 - ((y - 7) / 81) * 2.9;
+    k.cyl(0, y, 0, r + 0.12, 0.5, BER.concreteDark, m, 8);
+  }
+  // sphère à facettes + bandeau vitré
+  const { sphereY: cy, sphereR: r } = TV;
+  k.prim('sphere', 0, cy, 0, r, r, r, 0xd7dde2, 0, m);
+  k.prim('cyl12', 0, TV.bandY + 1.2, 0, r + 0.05, 2.6, r + 0.05, BER.glassDark, 0, m);
+  k.prim('cyl12', 0, TV.bandY + 3.9, 0, r * 0.93, 0.6, r * 0.93, 0xb9c2c9, 0, m);
+  // fût supérieur + antenne rayée
+  k.cyl(0, cy + r - 1, 0, 2.2, 12, 0xe3e0d8, m);
   const colors = [BER.red, BER.white];
-  for (let i = 0; i < 5; i++) k.cyl(0, cy + r + 9.5 + i * 3.6, 0, 0.9 - i * 0.1, 3.6, colors[i % 2], m, 6);
-  k.cone(0, cy + r + 27.5, 0, 0.4, 3, BER.red, m);
-  return cy - 1.2;
+  const y0 = cy + r + 11;
+  const seg = (TV.top - 3 - y0) / 7;
+  for (let i = 0; i < 7; i++) k.cyl(0, y0 + i * seg, 0, 1.15 - i * 0.12, seg, colors[i % 2], m, 6);
+  k.cone(0, TV.top - 3, 0, 0.35, 3, BER.red, m);
+  return TV.bandY;
+}
+
+/**
+ * Weltzeituhr (horloge universelle d'Alexanderplatz) : colonne, tambour à 24 pans de couleurs (sans
+ * inscriptions), anneau et modèle d'atome (orbites + sphère) au sommet.
+ */
+export function weltzeituhr(k: PropKit, m: THREE.Matrix4): void {
+  k.cyl(0, 0, 0, 2.6, 0.4, 0x8c8a84, m);
+  k.cyl(0, 0.4, 0, 0.45, 4.2, 0x9aa1a6, m, 8);
+  k.cyl(0, 4.6, 0, 2.3, 0.35, 0xc9ccce, m);
+  const cols = [0x3d6fb0, 0xe0b12f, 0xc8102e, 0x2f7d4a, 0xf2f0ea, 0x6a4c93];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    k.prim('box', Math.cos(a) * 1.95, 6.0, Math.sin(a) * 1.95, 1.05, 2.5, 0.12, cols[i % cols.length], Math.PI / 2 - a, m);
+  }
+  k.cyl(0, 4.95, 0, 1.85, 2.5, 0xe9e6df, m);
+  k.cyl(0, 7.45, 0, 2.3, 0.3, 0xc9ccce, m);
+  k.cyl(0, 7.75, 0, 0.15, 1.6, 0x9aa1a6, m, 6);
+  for (let i = 0; i < 3; i++) k.prim('ring', 0, 9.9, 0, 1.6, 1.6, 2.5, 0xd8b24a, (i * Math.PI) / 3, m, Math.PI / 2 + 0.9);
+  k.prim('sphere', 0, 9.9, 0, 0.45, 0.45, 0.45, 0xe0b12f, 0, m);
 }
 
 /** Bandeau du restaurant tournant (maillage séparé animé) : 16 baies alternées autour de la sphère. */

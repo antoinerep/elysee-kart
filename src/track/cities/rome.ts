@@ -21,6 +21,11 @@
  *    sol est 2D (une seule portion de piste par point (x, z)) ;
  *  - ruelles : la largeur de route est globale (R 9 / murs 13) ; l'étroitesse est suggérée par les
  *    façades posées au ras des murs. À factoriser : demi-largeur variable par section.
+ *
+ * v2 (retouches visuelles, tracé/gameplay inchangés) : palazzi générés à leur taille et fusionnés
+ * (`props/rome/palazzi.ts`, 1 draw call), piazza du Trastevere dans le virage alley4
+ * (`props/rome/piazza.ts`), Colisée à demi-colonnes + brèche en rampe de brique, dôme de Saint-Pierre
+ * nervuré, Ponte Sisto, attique de Trevi, sampietrini en rangs, ciel bleu / brume dorée / soleil chaud.
  */
 import * as THREE from 'three';
 import type { GroundHit, TrackData, TrackProjection } from '../../core/types';
@@ -38,6 +43,7 @@ import {
   buildNavonaFountains,
   buildPalatine,
   buildPonte,
+  buildPonteSisto,
   buildSantAgnese,
   buildStPeterPiazza,
   buildTrajanColumn,
@@ -45,10 +51,8 @@ import {
   type ColumnInstance,
 } from '../props/rome/monuments';
 import {
-  buildingGeometry,
   columnGeometry,
   cypressGeometry,
-  hipRoofGeometry,
   makeInstanced,
   pineGeometry,
   planeTreeGeometry,
@@ -56,6 +60,8 @@ import {
 } from '../props/rome/instanced';
 import { SCOOTER_COLORS, ScooterTraffic, type ScooterRoute } from '../props/rome/scooters';
 import { buildRomeDetails, type RomeDetails } from '../props/rome/details';
+import { PALAZZO_FACADES, PALAZZO_ROOFS, addPalazzo, type PalazzoSpec } from '../props/rome/palazzi';
+import { buildTrastevere, piazzaExclusions, type PiazzaResult } from '../props/rome/piazza';
 import {
   FORUM_CUT_DRUM,
   ForumCut,
@@ -386,6 +392,12 @@ export interface RomeTrack extends BuiltTrack {
   forumCut: ForumCut;
   /** Détails locaux (gelaterie, pizza al taglio, trattorie, Fiat 500, Vespa, chats, nasoni, linge). */
   details: RomeDetails;
+  /** v2 — Emprises des immeubles de rue (fusionnés dans `romeTown`) : devantures, tests. */
+  romeBuildings: Placement[];
+  /** v2 — Tous les palazzi générés (rue, piazza, rive droite). */
+  palazzi: PalazzoSpec[];
+  /** v2 — Piazza du Trastevere (« petit centre »). */
+  trastevere: PiazzaResult & { x: number; z: number };
 }
 
 export function createTrack(): TrackData {
@@ -400,14 +412,21 @@ export function createTrack(): TrackData {
     boostPads: ROME_PADS.map((p) => ({ t: p.t, lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: ROME_ITEM_ROWS.map((r) => ({ ...r })),
     checkpoints: [...ROME_CHECKPOINTS],
-    environment: { skyColor: ROME.sky, fogColor: 0xd9e8f0, fogNear: 180, fogFar: 820 },
+    // v2 : ciel bleu profond, brume dorée, soleil chaud d'après-midi (≠ Venise : ciel rose, brume lagunaire)
+    environment: {
+      skyColor: ROME.sky,
+      fogColor: 0xf0dcb6,
+      fogNear: 190,
+      fogFar: 860,
+      light: { sunColor: 0xffdcaa, sunIntensity: 2.75, hemiSky: 0xcfe4ff, hemiGround: 0xb98257, hemiIntensity: 1.3 },
+    },
     palette: {
-      asphalt: 0x67615b,
+      asphalt: 0x5f5852,
       roadLine: 0xf1e9d6,
       curbA: ROME.terracotta,
       curbB: ROME.travertine,
-      offroad: 0xc9b48a,
-      grass: 0xcbbd96,
+      offroad: 0xcfb47e,
+      grass: 0xc8b88e,
       wallColors: [ROME.travertine, 0xd6c39c],
       wallTop: 0xf2ebdd,
       rampA: 0xf2c230,
@@ -427,6 +446,7 @@ export function createTrack(): TrackData {
       return [romeT(g.s0) * track.length, romeT(g.s0) * track.length + (g.s1 - g.s0) * k];
     },
     rand: mulberry32(1960),
+    buildings: track.romeBuildings,
   });
   addForumCutHints(track, cut);
   return track;
@@ -535,14 +555,14 @@ function addDecor(track: RomeTrack): void {
   const colo = seg('colosseo').center ?? { x: 30, z: -60 };
   const ven = seg('venezia').center ?? { x: -210, z: -155 };
   const castle = seg('spiral').center ?? { x: -303, z: 70 };
-  const piazza = seg('sanpietro').center ?? { x: -230, z: -32 };
+  const piazza0 = seg('sanpietro').center ?? { x: -230, z: -32 };
   const quayF = frameAtS(sp, seg('quay').s0 + 125);
   const quayX = quayF.p.x;
 
   // --- Colisée (héros, LOD + outline)
   {
     const geo = buildColosseum();
-    const lod = makeHeroLod('colosseo', geo, track.materials.structure, 260);
+    const lod = makeHeroLod('colosseo', geo, track.materials.structure, 260, geo.shell);
     lod.position.set(colo.x, -0.1, colo.z);
     track.decor.add(lod);
     exclusions.push({ x: colo.x, z: colo.z, r: 44 });
@@ -670,7 +690,9 @@ function addDecor(track: RomeTrack): void {
     flatQuad(water, riverW, riverZ0, riverE, riverZ1, -0.15, ROME.tiber);
     for (const bx of [riverE, riverW]) kit.block(id, bx, -1.2, (riverZ0 + riverZ1) / 2, 2.4, 2.2, riverZ1 - riverZ0, ROME.travertineDark);
     buildPonte(kit, placeY(riverE + 1, 0, castle.z, Math.PI), riverE - riverW - 2);
-    buildBasilica(kit, placeY(riverW - 75, -0.1, piazza.z, Math.PI / 2));
+    // v2 — Ponte Sisto (occhialone) en aval, visible depuis le Lungotevere
+    buildPonteSisto(kit, placeY(riverE + 1, 0, quayF.p.z + 80, Math.PI), riverE - riverW - 2);
+    buildBasilica(kit, placeY(riverW - 75, -0.1, piazza0.z, Math.PI / 2));
   }
 
   // --- Castel Sant'Angelo + créneaux du bastion sur le mur extérieur de la rampe
@@ -695,7 +717,7 @@ function addDecor(track: RomeTrack): void {
   // --- Place Saint-Pierre
   {
     const rad = 66;
-    buildStPeterPiazza(kit, water, cols, placeY(piazza.x, -0.1, piazza.z, 0), [
+    buildStPeterPiazza(kit, water, cols, placeY(piazza0.x, -0.1, piazza0.z, 0), [
       { a0: (175 * Math.PI) / 180, a1: (245 * Math.PI) / 180 },
       { a0: (295 * Math.PI) / 180, a1: (365 * Math.PI) / 180 },
     ], rad);
@@ -707,14 +729,28 @@ function addDecor(track: RomeTrack): void {
       const a0 = (k / segs) * Math.PI * 2;
       const a1 = ((k + 1) / segs) * Math.PI * 2;
       ground.tri(
-        new THREE.Vector3(piazza.x, 0.02, piazza.z),
-        new THREE.Vector3(piazza.x + Math.cos(a0) * rr, 0.02, piazza.z + Math.sin(a0) * rr),
-        new THREE.Vector3(piazza.x + Math.cos(a1) * rr, 0.02, piazza.z + Math.sin(a1) * rr),
+        new THREE.Vector3(piazza0.x, 0.02, piazza0.z),
+        new THREE.Vector3(piazza0.x + Math.cos(a0) * rr, 0.02, piazza0.z + Math.sin(a0) * rr),
+        new THREE.Vector3(piazza0.x + Math.cos(a1) * rr, 0.02, piazza0.z + Math.sin(a1) * rr),
         k % 2 === 0 ? c : new THREE.Color(0xc9bfab),
         upV,
       );
     }
-    exclusions.push({ x: piazza.x, z: piazza.z, r: 78 });
+    exclusions.push({ x: piazza0.x, z: piazza0.z, r: 78 });
+  }
+
+  // --- v2 : piazza du Trastevere (« petit centre ») nichée dans le virage alley4, visible par-dessus le muret
+  let piazza: PiazzaResult;
+  {
+    const c4 = seg('alley4').center ?? { x: -126, z: -187 };
+    const pin = { x: c4.x + 5, z: c4.z + 4, rotY: Math.PI };
+    exclusions.push(...piazzaExclusions(pin));
+    piazza = buildTrastevere(kit, water, ground, {
+      ...pin,
+      isFree: (x, z, margin) => Math.abs(sp.lateralOf(x, z)) >= W + margin,
+      terrainY: (x, z) => sp.terrainHeight(x, z),
+    });
+    track.trastevere = { ...piazza, x: pin.x, z: pin.z };
   }
 
   // --- Pavés (sampietrini) des ruelles + terre du raccourci du Forum
@@ -754,7 +790,7 @@ function addDecor(track: RomeTrack): void {
   // --- Colonnes (InstancedMesh)
   track.decor.add(makeInstanced('romeColumns', columnGeometry(), track.materials.structure, cols, true));
 
-  // --- Immeubles ocre/terracotta + toits de tuiles
+  // --- v2 : palazzi romains générés à leur vraie taille, fusionnés (1 draw call pour toute la ville)
   const isFree = (x: number, z: number, margin: number): boolean => {
     if (Math.abs(sp.lateralOf(x, z)) < W + margin) return false;
     for (const e of exclusions) if ((e.x - x) ** 2 + (e.z - z) ** 2 < e.r * e.r) return false;
@@ -762,9 +798,7 @@ function addDecor(track: RomeTrack): void {
     return true;
   };
   const buildings: Placement[] = [];
-  const roofs: Placement[] = [];
-  const FACADES = [ROME.ocre, ROME.ocreLight, 0xd98d55, 0xe7c48a, 0xd9a07a, 0xc56a45, 0xeed9b0, 0xd7b77d];
-  const ROOFS = [ROME.terracotta, 0xa64a2a, 0xc2643a];
+  const palazzi: PalazzoSpec[] = [...piazza.palazzi];
   const streets: Array<{ tag: string; sides: number[]; hMin: number; hMax: number }> = [
     { tag: 'via', sides: [1], hMin: 12, hMax: 18 },
     { tag: 'alley', sides: [-1, 1], hMin: 12, hMax: 19 },
@@ -805,29 +839,44 @@ function addDecor(track: RomeTrack): void {
         if (ok && onCut(cx, cz, f.t, f.r, w * 0.5, d * 0.5)) ok = false;
         if (ok) {
           const rotY = Math.atan2(-f.t.z, f.t.x);
-          buildings.push({ x: cx, y: -0.2, z: cz, rotY, sx: w, sy: h, sz: d, color: FACADES[Math.floor(rand() * FACADES.length)] });
-          roofs.push({ x: cx, y: h - 0.25, z: cz, rotY, sx: w + 0.6, sy: 2.2 + rand() * 1.2, sz: d + 0.6, color: ROOFS[Math.floor(rand() * ROOFS.length)] });
+          // (mêmes tirages qu'en v1 : la suite du décor — arbres — reste identique)
+          const facade = PALAZZO_FACADES[Math.floor(rand() * PALAZZO_FACADES.length)];
+          rand();
+          const roof = PALAZZO_ROOFS[Math.floor(rand() * PALAZZO_ROOFS.length)];
+          buildings.push({ x: cx, y: -0.2, z: cz, rotY, sx: w, sy: h, sz: d, color: facade });
+          // z local = droite de la piste : la façade sur rue est du côté opposé au décalage latéral
+          palazzi.push({ x: cx, y: -0.2, z: cz, rotY, w, h, d, facade, roof, street: side > 0 ? -1 : 1, detail: 'full' });
           exclusions.push({ x: cx, z: cz, r: Math.min(w, d) * 0.5 });
         }
         s += w + 1.2;
       }
     }
   }
-  // Rive droite du Tibre : îlots d'immeubles en arrière-plan
+  // Rive droite du Tibre : îlots d'immeubles en arrière-plan (façade vers le fleuve, +x)
   for (let k = 0; k < 22; k++) {
     const x = riverW - 14 - rand() * 60;
     const z = riverZ0 + rand() * (riverZ1 - riverZ0);
-    if (Math.abs(z - piazza.z) < 50 && x > riverW - 120) continue;
+    if (Math.abs(z - piazza0.z) < 50 && x > riverW - 120) continue;
     if (!isFree(x, z, 4)) continue;
     const w = 14 + rand() * 12;
     const d = 12 + rand() * 10;
     const h = 12 + rand() * 9;
-    buildings.push({ x, y: -0.2, z, rotY: 0, sx: w, sy: h, sz: d, color: FACADES[k % FACADES.length] });
-    roofs.push({ x, y: h - 0.25, z, rotY: 0, sx: w + 0.6, sy: 2.6, sz: d + 0.6, color: ROOFS[k % ROOFS.length] });
+    palazzi.push({ x, y: -0.2, z, rotY: Math.PI / 2, w: d, h, d: w, facade: PALAZZO_FACADES[k % PALAZZO_FACADES.length], roof: PALAZZO_ROOFS[k % PALAZZO_ROOFS.length], street: 1, detail: 'simple' });
     exclusions.push({ x, z, r: Math.min(w, d) * 0.5 });
   }
-  track.decor.add(makeInstanced('romeBuildings', buildingGeometry(), track.materials.structure, buildings, false));
-  track.decor.add(makeInstanced('romeRoofs', hipRoofGeometry(), track.materials.structure, roofs, false));
+  {
+    const town = new GeometryBatch();
+    const townKit = new Kit(town);
+    const prand = mulberry32(1527);
+    for (const p of palazzi) addPalazzo(townKit, p, prand);
+    const townMesh = new THREE.Mesh(town.build(), track.materials.structure);
+    townMesh.name = 'romeTown';
+    townMesh.castShadow = false;
+    townMesh.receiveShadow = true;
+    track.decor.add(townMesh);
+    track.romeBuildings = buildings;
+    track.palazzi = palazzi;
+  }
 
   // --- Végétation : pins parasols, cyprès, platanes des quais
   const pines: Placement[] = [];
@@ -855,8 +904,8 @@ function addDecor(track: RomeTrack): void {
     { x: colo.x + 40, z: colo.z - 10, rx: 40, rz: 70, n: 16, cyp: 3 },
     { x: colo.x - 40, z: colo.z + 5, rx: 20, rz: 20, n: 6, cyp: 2 },
     { x: riverW - 50, z: castle.z - 60, rx: 50, rz: 140, n: 30, cyp: 10 },
-    { x: piazza.x, z: piazza.z + 70, rx: 60, rz: 25, n: 14, cyp: 4 },
-    { x: (castle.x + piazza.x) / 2, z: castle.z + 40, rx: 50, rz: 30, n: 12, cyp: 4 },
+    { x: piazza0.x, z: piazza0.z + 70, rx: 60, rz: 25, n: 14, cyp: 4 },
+    { x: (castle.x + piazza0.x) / 2, z: castle.z + 40, rx: 50, rz: 30, n: 12, cyp: 4 },
     { x: ven.x + 90, z: ven.z - 5, rx: 50, rz: 15, n: 8, cyp: 2 },
   ];
   for (const gv of groves) {
@@ -881,6 +930,7 @@ function addDecor(track: RomeTrack): void {
       }
     }
   }
+  for (const pp of piazza.pines) pines.push({ x: pp.x, y: sp.terrainHeight(pp.x, pp.z) - 0.1, z: pp.z, rotY: rand() * Math.PI * 2, sx: pp.scale, sy: pp.scale, sz: pp.scale });
   track.decor.add(makeInstanced('romePines', pineGeometry(), track.materials.structure, pines, true));
   track.decor.add(makeInstanced('romeCypresses', cypressGeometry(), track.materials.structure, cypresses, true));
   track.decor.add(makeInstanced('romePlaneTrees', planeTreeGeometry(), track.materials.structure, planes, true));
@@ -910,7 +960,7 @@ function addDecor(track: RomeTrack): void {
 }
 
 /** Monument héros : LOD 2 niveaux, outline (inverted hull) sur le niveau détaillé. */
-function makeHeroLod(name: string, geo: { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry }, mat: THREE.Material, dist: number): THREE.LOD {
+function makeHeroLod(name: string, geo: { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry }, mat: THREE.Material, dist: number, outlineSrc = geo.hi): THREE.LOD {
   const lod = new THREE.LOD();
   lod.name = name;
   const hiGroup = new THREE.Group();
@@ -918,7 +968,7 @@ function makeHeroLod(name: string, geo: { hi: THREE.BufferGeometry; lo: THREE.Bu
   hi.name = `${name}:hi`;
   hi.castShadow = true;
   hi.receiveShadow = true;
-  const outline = new THREE.Mesh(makeOutlineGeometry(geo.hi, 0.12), new THREE.MeshBasicMaterial({ color: 0x1c140e, side: THREE.BackSide }));
+  const outline = new THREE.Mesh(makeOutlineGeometry(outlineSrc, 0.12), new THREE.MeshBasicMaterial({ color: 0x1c140e, side: THREE.BackSide }));
   outline.name = `${name}:outline`;
   hiGroup.add(hi, outline);
   const lo = new THREE.Mesh(geo.lo, mat);
@@ -940,21 +990,23 @@ function addCobblesAndDirt(sp: TrackSpline, ground: GeometryBatch, R: number, W:
     return new THREE.Vector3(p.x + r.x * lat, p.y + dy, p.z + r.z * lat);
   };
   const L = sp.length;
-  const cA = new THREE.Color(0x77706a);
-  const cB = new THREE.Color(0x5f5954);
-  const cC = new THREE.Color(0x6c655f);
+  // v2 : sampietrini en rangs décalés (appareil « en panneresse ») à tons de basalte chaud, plus lisible
+  // qu'un damier et 3× moins de triangles.
+  const tones = [0x6b6259, 0x635a52, 0x71675b, 0x5e5750, 0x686056].map((c) => new THREE.Color(c));
   const s0 = ROME_COBBLES.t0 * L;
   const s1 = ROME_COBBLES.t1 * L;
-  const cell = 1.5;
-  const cols = Math.round((2 * R) / cell);
+  const rowLen = 1.2;
+  const chunk = (2 * R) / 3;
   let row = 0;
-  for (let s = s0; s < s1 - 1e-3; s += cell, row++) {
-    const sb = Math.min(s + cell, s1);
-    for (let c = 0; c < cols; c++) {
-      const la = -R + c * cell;
-      const lb = la + cell;
-      const col = (c + row) % 2 === 0 ? cA : (c * 7 + row * 3) % 5 === 0 ? cC : cB;
-      ground.quad(pt(s, la, 0.065), pt(sb, la, 0.065), pt(sb, lb, 0.065), pt(s, lb, 0.065), col, up);
+  for (let s = s0; s < s1 - 1e-3; s += rowLen, row++) {
+    const sb = Math.min(s + rowLen, s1);
+    const shift = row % 2 === 0 ? 0 : chunk / 2;
+    const cuts = [-R];
+    for (let la = -R + shift + (shift > 0 ? 0 : chunk); la < R - 0.3; la += chunk) cuts.push(la);
+    cuts.push(R);
+    for (let c = 0; c + 1 < cuts.length; c++) {
+      const col = tones[(row * 7 + c * 3 + ((row * c) % 4)) % tones.length];
+      ground.quad(pt(s, cuts[c], 0.065), pt(sb, cuts[c], 0.065), pt(sb, cuts[c + 1], 0.065), pt(s, cuts[c + 1], 0.065), col, up);
     }
   }
   const d0 = ROME_FORUM_DIRT.t0 * L;

@@ -39,6 +39,7 @@ import { buildHambourgDecor, type HambourgDecorResult } from '../props/hambourg/
 import { buildHambourgDetails, type HambourgDetails } from '../props/hambourg/details';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
 import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
+import { HAMBOURG_ENVIRONMENT, buildHambourgSky, type HambourgSky } from '../props/hambourg/sky';
 
 export const meta: TrackMeta = { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain'] };
 
@@ -212,6 +213,8 @@ export interface HambourgTrack extends BuiltTrack {
   details: HambourgDetails;
   /** Variante « sous la pluie » (absent en variante normale). */
   rain?: HambourgRainInfo;
+  /** Ciel nordique : nuages bas low-poly (1 draw call), dérive animée. */
+  sky: HambourgSky;
 }
 
 const _v = new THREE.Vector3();
@@ -256,7 +259,8 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     bank: { flat: bankFlat },
-    environment: { skyColor: 0x9cc7e0, fogColor: 0xbfd3df, fogNear: 200, fogFar: 760 },
+    // v2 : ciel nordique « gris-mouette », brume froide, soleil blanc-bleuté (props/hambourg/sky.ts)
+    environment: HAMBOURG_ENVIRONMENT,
     palette: {
       asphalt: 0x4a4f57,
       roadLine: 0xf2efe6,
@@ -561,7 +565,17 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     });
     installShortcutHints(track, [hints]);
   }
-  if (opts?.variant === 'rain') track.rain = applyHambourgRain(track);
+  // ------------------------------------------------------------------ Ciel nordique (après les détails : hors grille d'occupation)
+  const sky = buildHambourgSky(mulberry32(1189), -130, 150);
+  track.root.add(sky.clouds);
+  track.sky = sky;
+  track.addUpdater((_dt, time) => sky.update(time));
+
+  if (opts?.variant === 'rain') {
+    track.rain = applyHambourgRain(track);
+    // Pluie : plafond bas et gris ardoise (les nuages ne prennent pas le brouillard).
+    (sky.clouds.material as THREE.MeshBasicMaterial).color.setHex(0x7d8790);
+  }
   return track;
 }
 

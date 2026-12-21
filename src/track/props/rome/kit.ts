@@ -23,7 +23,8 @@ export const ROME = {
   trunk: 0x7a5236,
   tiber: 0x6e8b6a,
   turquoise: 0x3fc1c9,
-  sky: 0xa7d3f0,
+  /** v2 : bleu romain intense (≠ ciel rose doré de Venise). */
+  sky: 0x5ea8e6,
   arch: 0x5e4a36,
   window: 0x3a3127,
   shutter: 0x4d6a45,

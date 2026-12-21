@@ -44,6 +44,8 @@ const GEO = {
   plane: new THREE.PlaneGeometry(1, 1),
   circle: new THREE.CircleGeometry(1, 12),
   torus: new THREE.TorusGeometry(1, 0.08, 4, 16),
+  /** Anneau plat (néon en applique) : 32 triangles contre 128 pour le tore. */
+  ring: new THREE.RingGeometry(0.84, 1, 16, 1),
 };
 
 export type PrimName = keyof typeof GEO;
@@ -83,6 +85,14 @@ export class PropKit {
   /** Boîte centrée en (x, y + sy/2, z) : la base est posée à `y`. */
   box(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number, ry = 0, parent?: THREE.Matrix4): void {
     this.prim('box', x, y + sy / 2, z, sx, sy, sz, color, ry, parent);
+  }
+
+  /**
+   * Panneau plat w × h (2 triangles) orienté vers le +Z local tourné de `ry`, bas posé à `y`.
+   * Pour les fenêtres, vitrines et bandeaux plaqués sur une façade (une seule face visible).
+   */
+  face(x: number, y: number, z: number, w: number, h: number, color: number, ry = 0, parent?: THREE.Matrix4): void {
+    this.prim('plane', x, y + h / 2, z, w, h, 1, color, ry, parent);
   }
 
   /** Cylindre de rayon r, base à `y`. */

@@ -11,6 +11,15 @@ import { GeometryBatch, type BuiltTrack } from '../../TrackBuilder';
 import { PropKit, inRect, placeY, triCountOf, type Rect } from './kit';
 import { buildElbphilharmonie } from './elbphilharmonie';
 import { addAlleyHintProps, type AlleyStack } from './shortcut';
+import { buildAltstadt } from './altstadt';
+
+/**
+ * Elbphilharmonie : sur l'eau du port, en avant-gauche de la ligne droite de départ (≈ 40° de l'axe,
+ * dans le champ de la caméra dès la grille et en fin de Reeperbahn), agrandie pour dominer l'horizon.
+ */
+export const ELBPHI_PLACE = { x: 134, y: -0.4, z: -112, scale: 1.35, ry: 0.12 } as const;
+/** Michel (St. Michaelis), au sud de la Reeperbahn : une trouée dans la rangée de façades le dévoile. */
+export const MICHEL_POS = { x: -205, z: -118 } as const;
 
 export const HH = {
   brick: 0x8e2f23,
@@ -55,7 +64,11 @@ export interface HambourgDecorResult {
   elbphilharmonie: THREE.LOD;
   elbphiPosition: THREE.Vector3;
   michelPosition: THREE.Vector3;
-  stats: { staticTriangles: number; containers: number; blocks: number; elbphiTriangles: number };
+  stats: { staticTriangles: number; containers: number; blocks: number; roofs: number; elbphiTriangles: number; altstadtHouses: number };
+  /** Rathaus du « petit centre » (Rathausmarkt, ligne droite de départ). */
+  rathausPosition: THREE.Vector3;
+  /** Empreintes des bâtiments du petit centre (tests). */
+  altstadtFootprints: Array<{ kind: string; x: number; z: number; w: number; d: number; ry: number }>;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -141,13 +154,27 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   waterMesh.receiveShadow = true;
 
   // ===================================================================== Elbphilharmonie (départ)
-  const elbphiPos = new THREE.Vector3(24, -0.4, -88);
-  const elbphi = buildElbphilharmonie(track.materials.structure);
+  const elbphiPos = new THREE.Vector3(ELBPHI_PLACE.x, ELBPHI_PLACE.y, ELBPHI_PLACE.z);
+  const elbphi = buildElbphilharmonie(track.materials.structure, 340);
   elbphi.object.position.copy(elbphiPos);
-  // Pointe de HafenCity : môle de quai sous le bâtiment + passerelle vers la rive.
-  kit.box(elbphiPos.x + 2, G, elbphiPos.z, 76, elbphiPos.y - G, 34, HH.quay);
-  kit.box(elbphiPos.x + 40, G, elbphiPos.z + 20, 10, elbphiPos.y - G, 64, HH.stoneDark);
-  for (let k = 0; k < 6; k++) kit.cyl(elbphiPos.x - 30 + k * 12, elbphiPos.y, elbphiPos.z + 16.5, 0.2, 1.1, 0x333333, undefined, 6);
+  elbphi.object.scale.setScalar(ELBPHI_PLACE.scale);
+  elbphi.object.rotation.y = ELBPHI_PLACE.ry;
+  {
+    // Pointe de HafenCity : môle de quai (dans le repère du bâtiment) + passerelle vers la rive nord.
+    const S = ELBPHI_PLACE.scale;
+    const m = placeY(elbphiPos.x, 0, elbphiPos.z, ELBPHI_PLACE.ry);
+    const top = elbphiPos.y;
+    kit.box(2 * S, G - 1, 0, 76 * S, top - G + 1, 36 * S, HH.quay, 0, m);
+    kit.box(2 * S, top - 0.25, 0, 76 * S + 0.6, 0.3, 36 * S + 0.6, HH.stoneDark, 0, m); // margelle
+    for (let k = 0; k < 9; k++) {
+      for (const zz of [-18 * S + 0.6, 18 * S - 0.6]) kit.cyl((-34 + k * 8.5) * S, top, zz, 0.22, 1.1, 0x333333, m, 6);
+    }
+    // Passerelle (côté est, vers la rive à z = −48)
+    const shoreZ = inp.water.reduce((z, r) => (inRect(r, elbphiPos.x, elbphiPos.z) ? r.z1 : z), -48);
+    const px = elbphiPos.x + 30 * S;
+    const pz0 = elbphiPos.z + 18 * S - 1;
+    kit.box(px, G, (pz0 + shoreZ + 1) / 2, 9, top - G, shoreZ + 1 - pz0, HH.stoneDark);
+  }
 
   // ===================================================================== Portique de départ (rouge/blanc hanséatique)
   {
@@ -177,7 +204,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     const floors = Math.max(3, Math.floor((h - 3) / 3.2));
     for (const side of [-1, 1]) {
       const zf = side * (depth / 2 + 0.05);
-      for (let f = 0; f < floors; f++) kit.box(0, 3.2 + f * 3.2, zf, len - 1.6, 1.3, 0.12, HH.window, 0, m);
+      for (let f = 0; f < floors; f++) kit.face(0, 3.2 + f * 3.2, zf + side * 0.02, len - 1.6, 1.3, HH.window, side > 0 ? 0 : Math.PI, m);
       const nP = Math.max(3, Math.round(len / 4.5));
       for (let k = 0; k <= nP; k++) kit.box(-len / 2 + 0.4 + ((len - 0.8) * k) / nP, 2.4, zf + side * 0.06, 0.7, h - 2.4, 0.14, body, 0, m);
     }
@@ -484,6 +511,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   const MAX_CONTAINERS = 1100;
   const contGeo = new THREE.BoxGeometry(6.06, 2.59, 2.44);
   contGeo.translate(0, 1.295, 0);
+  dropBottomFace(contGeo); // jamais vue : −2 triangles × 1 100 instances
   whiteVertexColors(contGeo);
   const containers = new THREE.InstancedMesh(contGeo, track.materials.structure, MAX_CONTAINERS);
   containers.name = 'containers';
@@ -662,6 +690,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
         const f = frameFacing(s + len / 2, lat);
         s += len + 1.2;
         if (!footprintClear(f.x, f.z, len, depth, f.ry, 2)) continue;
+        if (f.z < -5 && Math.abs(f.x - MICHEL_POS.x) < 20) continue; // trouée sur le Michel
         const col = facade[k++ % facade.length];
         kit.box(0, 0, 0, len, h - G, depth, col, 0, f.m);
         kit.box(0, h - G, 0, len + 0.4, 0.6, depth + 0.4, 0x2b2730, 0, f.m);
@@ -669,7 +698,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
         const floors = Math.floor((h - 3) / 3);
         for (let fl = 0; fl < floors; fl++) {
           for (let wx = -len / 2 + 1.8; wx < len / 2 - 1; wx += 2.8) {
-            if (rand() < 0.45) neon.box(wx, -G + 3.4 + fl * 3, depth / 2 + 0.04, 1.2, 1.4, 0.05, 0xffd27a, 0, f.m);
+            if (rand() < 0.45) neon.face(wx, -G + 3.4 + fl * 3, depth / 2 + 0.04, 1.2, 1.4, 0xffd27a, 0, f.m);
           }
         }
         // Enseignes néon génériques (sans texte)
@@ -679,8 +708,8 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
         const sy = -G + 1.2;
         const z = depth / 2 + 0.1;
         if (kind === 0) {
-          neon.prim('torus', -len / 4, sy + 2.6, z, 1.4, 1.4, 1.4, nc, 0, f.m);
-          neon.prim('torus', -len / 4, sy + 2.6, z, 0.8, 0.8, 0.8, nc2, 0, f.m);
+          neon.prim('ring', -len / 4, sy + 2.6, z, 1.4, 1.4, 1.4, nc, 0, f.m);
+          neon.prim('ring', -len / 4, sy + 2.6, z, 0.8, 0.8, 0.8, nc2, 0, f.m);
           neon.box(len / 6, sy + 1.6, z, len / 3, 0.25, 0.1, nc2, 0, f.m);
         } else if (kind === 1) {
           const w = len * 0.6;
@@ -696,7 +725,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
           neon.prim('cone4', -len / 5, sy + 3, z, 1.3, 0.2, 1.3, nc2, 0, f.m, Math.PI / 2);
         } else {
           for (let b = 0; b < 4; b++) neon.prim('box', -len / 3 + b * 1.6, sy + 1.9 + (b % 2) * 0.8, z, 1.0, 1.0, 0.1, b % 2 === 0 ? nc : nc2, 0, f.m, 0, Math.PI / 4);
-          neon.prim('torus', len / 4, sy + 2.8, z, 1.1, 1.1, 1.1, nc, 0, f.m);
+          neon.prim('ring', len / 4, sy + 2.8, z, 1.1, 1.1, 1.1, nc, 0, f.m);
         }
         // Auvent
         kit.box(0, -G + 3.6, depth / 2 + 0.9, len * 0.8, 0.25, 1.8, 0x262229, 0, f.m);
@@ -725,7 +754,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   }
 
   // ===================================================================== Michel (St. Michaelis)
-  const michelPos = new THREE.Vector3(-205, G, -118);
+  const michelPos = new THREE.Vector3(MICHEL_POS.x, G, MICHEL_POS.z);
   {
     const m = placeY(michelPos.x, G, michelPos.z, 0); // tour au sud (+z) face à la Reeperbahn
     // Nef
@@ -734,89 +763,142 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     kit.box(0, 0, -18, 34, 11, 12, HH.brick, 0, m); // transept
     kit.gable(m, 0, 11, -18, 12.4, 5, 34.4, HH.copper, Math.PI / 2);
     for (const x of [-13.1, 13.1]) for (const z of [-28, -18, -8]) kit.box(x, 4, z, 0.1, 7, 2.6, HH.window, 0, m);
-    // Tour : fût de brique, étage de pierre aux horloges, lanterne octogonale, flèche cuivre
-    kit.box(0, 0, 3, 11, 34, 11, HH.brick, 0, m);
-    kit.box(0, 34, 3, 12, 1.2, 12, HH.stone, 0, m);
-    kit.box(0, 35.2, 3, 9.5, 7, 9.5, HH.stone, 0, m);
+    // Tour (v2, proportions du réel ≈ 132 m : fût de brique ≈ 55 %, couronne de cuivre ≈ 45 %) :
+    // fût de brique à chaînes d'angle claires, étage des horloges (cadrans noir et or, les plus grands
+    // d'Allemagne) encore en brique, belvédère octogonal à colonnes, deux lanternes de cuivre, flèche.
+    const T = 8; // surélévation du fût par rapport à la v1
+    kit.box(0, 0, 3, 11, 34 + T, 11, HH.brick, 0, m);
+    for (const cx of [-5.3, 5.3]) for (const cz of [-2.3, 8.3]) kit.box(cx, 0, cz, 0.7, 34 + T, 0.7, HH.stone, 0, m);
+    kit.box(0, 22, 3, 11.4, 0.6, 11.4, HH.stone, 0, m);
+    kit.box(0, 34 + T, 3, 12, 1.2, 12, HH.stone, 0, m);
+    kit.box(0, 35.2 + T, 3, 9.5, 7, 9.5, HH.brickDark, 0, m);
     for (const [dx, dz, ry] of [
       [0, 4.8, 0],
       [0, -4.8, Math.PI],
       [4.8, 0, Math.PI / 2],
       [-4.8, 0, -Math.PI / 2],
     ] as const) {
-      kit.prim('circle', dx * 1.002, 38.7, 3 + dz * 1.002, 2.6, 2.6, 1, 0xd9b54a, ry, m);
-      kit.prim('circle', dx * 1.004, 38.7, 3 + dz * 1.004, 2.1, 2.1, 1, 0x1f1f24, ry, m);
-      kit.box(dx * 1.006, 38.7, 3 + dz * 1.006, Math.abs(dz) > 0 ? 0.2 : 0.05, 1.5, Math.abs(dz) > 0 ? 0.05 : 0.2, 0xd9b54a, 0, m);
+      kit.prim('circle', dx * 1.002, 38.7 + T, 3 + dz * 1.002, 3.1, 3.1, 1, 0xd9b54a, ry, m);
+      kit.prim('circle', dx * 1.004, 38.7 + T, 3 + dz * 1.004, 2.6, 2.6, 1, 0x1f1f24, ry, m);
+      kit.box(dx * 1.006, 38.7 + T, 3 + dz * 1.006, Math.abs(dz) > 0 ? 0.25 : 0.05, 1.9, Math.abs(dz) > 0 ? 0.05 : 0.25, 0xd9b54a, 0, m);
     }
-    kit.box(0, 42.2, 3, 10.2, 0.8, 10.2, HH.copperDark, 0, m);
-    kit.cyl(0, 43, 3, 4, 6, HH.copper, m);
+    kit.box(0, 42.2 + T, 3, 10.2, 0.8, 10.2, HH.copperDark, 0, m);
+    kit.cyl(0, 43 + T, 3, 4, 6, HH.copper, m);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      kit.cyl(Math.cos(a) * 4.1, 43, 3 + Math.sin(a) * 4.1, 0.3, 6, HH.stone, m, 6);
+      kit.cyl(Math.cos(a) * 4.1, 43 + T, 3 + Math.sin(a) * 4.1, 0.3, 6, HH.stone, m, 6);
     }
-    kit.dome(0, 49, 3, 4.6, 3.2, HH.copper, m);
-    kit.cyl(0, 52, 3, 2.2, 4, HH.copper, m);
-    kit.dome(0, 56, 3, 2.6, 2, HH.copperDark, m);
-    kit.cyl(0, 57.6, 3, 1.1, 3, HH.copper, m);
-    kit.cone(0, 60.6, 3, 1.3, 10, HH.copper, m);
-    kit.prim('box', 0, 71, 3, 0.7, 0.7, 0.7, 0xd9b54a, Math.PI / 4, m);
-    kit.box(0, 71.4, 3, 0.15, 2.4, 0.15, 0xd9b54a, 0, m);
+    kit.dome(0, 49 + T, 3, 4.6, 3.2, HH.copper, m);
+    kit.cyl(0, 52 + T, 3, 2.2, 4, HH.copper, m);
+    kit.dome(0, 56 + T, 3, 2.6, 2, HH.copperDark, m);
+    kit.cyl(0, 57.6 + T, 3, 1.1, 3, HH.copper, m);
+    kit.cone(0, 60.6 + T, 3, 1.3, 12, HH.copper, m);
+    kit.prim('box', 0, 73 + T, 3, 0.7, 0.7, 0.7, 0xd9b54a, Math.PI / 4, m);
+    kit.box(0, 73.4 + T, 3, 0.15, 2.4, 0.15, 0xd9b54a, 0, m);
   }
 
+  // ===================================================================== Petit centre (Altstadt + Rathausmarkt)
+  const altstadt = buildAltstadt({ track, kit, rand });
+  const inZone = (x: number, z: number, w: number, d: number): boolean =>
+    altstadt.zones.some((r) => x + w / 2 > r.x0 && x - w / 2 < r.x1 && z + d / 2 > r.z0 && z - d / 2 < r.z1);
+
   // ===================================================================== Blocs urbains (instanciés)
-  const MAX_BLOCKS = 260;
-  const blockGeo = new THREE.BoxGeometry(1, 1, 1);
-  blockGeo.translate(0, 0.5, 0);
-  whiteVertexColors(blockGeo);
-  const blocks = new THREE.InstancedMesh(blockGeo, track.materials.structure, MAX_BLOCKS);
+  // v2 : palette hanséatique (brique, clinker, enduit blanc), bandeaux de fenêtres intégrés à la géométrie,
+  // toits en croupe (cuivre vert-de-gris, ardoise, tuile) en InstancedMesh ; HafenCity (bord du port) en
+  // volumes clairs à toit plat ; la couronne lointaine reste en silhouettes simples (boîtes).
+  const MAX_BLOCKS = 200;
+  const blocks = new THREE.InstancedMesh(buildBlockGeometry(), track.materials.structure, MAX_BLOCKS);
   blocks.name = 'city-blocks';
+  blocks.castShadow = true;
+  blocks.receiveShadow = true;
+  const roofs = new THREE.InstancedMesh(buildHipRoofGeometry(), track.materials.structure, MAX_BLOCKS);
+  roofs.name = 'city-roofs';
+  roofs.castShadow = true;
+  const MAX_SKYLINE = 90;
+  const skylineGeo = new THREE.BoxGeometry(1, 1, 1);
+  skylineGeo.translate(0, 0.5, 0);
+  dropBottomFace(skylineGeo);
+  whiteVertexColors(skylineGeo);
+  const skyline = new THREE.InstancedMesh(skylineGeo, track.materials.structure, MAX_SKYLINE);
+  skyline.name = 'city-skyline';
   let nBlocks = 0;
+  let nRoofs = 0;
+  let nSkyline = 0;
   {
     const obj = new THREE.Object3D();
     const col = new THREE.Color();
-    const cols = [0x8e2f23, 0xa5452f, 0x6e241b, 0xd9d4c7, 0xb9c4cc, 0x9aa7b0, 0xc9a27e, 0x7a8a8f];
+    const brick = [0x8e2f23, 0xa5452f, 0x6e241b, 0x7a3326, 0x96402c];
+    const plaster = [0xebe7de, 0xddd0b4, 0xcfd5d0];
+    const modern = [0xdfe4e8, 0xbac6ce, 0x9fb0bb, 0xeef0f1];
+    const roofCols = [HH.copper, HH.copperDark, HH.copper, 0x4b4f5a, 0x9b3d2b, 0x5a4038];
+    const skyCols = [0x8e2f23, 0xa5452f, 0x6e241b, 0xd9d4c7, 0xb9c4cc, 0x9aa7b0, 0x7a3326];
     const avoid = [
       { x: michelPos.x, z: michelPos.z - 8, r: 34 },
-      { x: elbphiPos.x, z: elbphiPos.z, r: 50 },
+      { x: elbphiPos.x, z: elbphiPos.z, r: 70 },
     ];
-    const add = (x: number, z: number, w: number, d: number, h: number, c: number): void => {
-      if (nBlocks >= MAX_BLOCKS) return;
-      obj.position.set(x, G, z);
-      obj.rotation.set(0, 0, 0);
-      obj.scale.set(w, h, d);
+    const put = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry: number, c: number): void => {
+      obj.position.set(x, y, z);
+      obj.rotation.set(0, ry, 0);
+      obj.scale.set(sx, sy, sz);
       obj.updateMatrix();
-      blocks.setMatrixAt(nBlocks, obj.matrix);
-      blocks.setColorAt(nBlocks, col.setHex(c));
-      nBlocks++;
+      mesh.setMatrixAt(i, obj.matrix);
+      mesh.setColorAt(i, col.setHex(c));
     };
-    // Intérieur de la boucle (HafenCity / Altstadt) et quartiers autour
+    // Intérieur de la boucle (Altstadt / Neustadt) et quartiers autour
     for (let x = -360; x <= 260; x += 24) {
       for (let z = -200; z <= 300; z += 24) {
         const jx = x + (rand() - 0.5) * 6;
         const jz = z + (rand() - 0.5) * 6;
         const w = 12 + rand() * 8;
         const d = 12 + rand() * 8;
+        const h = 8 + rand() * 18;
+        const pick = rand();
         if (avoid.some((a) => Math.hypot(a.x - jx, a.z - jz) < a.r)) continue;
         if (jx < -100 && jz > 215) continue; // parc à conteneurs
+        if (inZone(jx, jz, w, d)) continue; // petit centre
         if (!footprintClear(jx, jz, w, d, 0, 16)) continue;
-        if (rand() < 0.25) continue;
-        add(jx, jz, w, d, 8 + rand() * 18, cols[Math.floor(rand() * cols.length)]);
+        if (rand() < 0.25 || nBlocks >= MAX_BLOCKS) continue;
+        // Quai de l'Elbphilharmonie (entre la ligne droite et le port) : dégagé, la vue file sur le bâtiment.
+        if (jz < -8 && jx > 30) continue;
+        // Perspective dégagée de la Reeperbahn vers le Michel (rue dans l'axe du clocher).
+        if (Math.abs(jx - michelPos.x) < 14 + w / 2 && jz < -8 && jz > michelPos.z) continue;
+        const hafenCity = jz < -30 && jx > -60;
+        if (hafenCity) {
+          put(blocks, nBlocks++, jx, G, jz, w, h, d, 0, modern[Math.floor(pick * modern.length)]);
+          continue;
+        }
+        const c = pick < 0.68 ? brick[Math.floor((pick / 0.68) * brick.length)] : plaster[Math.floor(((pick - 0.68) / 0.32) * plaster.length)];
+        put(blocks, nBlocks++, jx, G, jz, w, h, d, 0, c);
+        // Toit en croupe, faîtage selon le grand côté
+        const rh = Math.min(w, d) * 0.42;
+        const along = d >= w;
+        put(roofs, nRoofs++, jx, G + h, jz, (along ? w : d) + 0.6, rh, (along ? d : w) + 0.6, along ? 0 : Math.PI / 2, roofCols[Math.floor(rand() * roofCols.length)]);
       }
     }
     // Couronne lointaine (silhouette de la ville au nord/ouest/est)
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 90 && nSkyline < MAX_SKYLINE; i++) {
       const a = (i / 90) * Math.PI * 2;
       const r = 640 + rand() * 160;
       const x = -130 + Math.cos(a) * r;
       const z = 150 + Math.sin(a) * r;
+      const w = 24 + rand() * 30;
+      const d = 20 + rand() * 24;
+      const h = 18 + rand() * 50;
+      const c = skyCols[Math.floor(rand() * skyCols.length)];
       if (inWater(x, z, 30)) continue;
-      add(x, z, 24 + rand() * 30, 20 + rand() * 24, 18 + rand() * 50, cols[Math.floor(rand() * cols.length)]);
+      put(skyline, nSkyline++, x, G, z, w, h, d, 0, c);
     }
   }
-  blocks.count = nBlocks;
-  blocks.instanceMatrix.needsUpdate = true;
-  if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true;
-  blocks.computeBoundingSphere();
+  for (const [mesh, n] of [
+    [blocks, nBlocks],
+    [roofs, nRoofs],
+    [skyline, nSkyline],
+  ] as const) {
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }
 
   // ===================================================================== Arbres (tilleuls ronds, instanciés)
   const treeGeo = (() => {
@@ -841,7 +923,12 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     for (let i = 0; i < 18; i++) spots.push([michelPos.x + (rand() - 0.5) * 70, michelPos.z + 30 + rand() * 18, 1]);
     // Promenade des Landungsbrücken et parcs intérieurs
     for (let x = -40; x < 110; x += 9) spots.push([x, 350, 0.9]);
-    for (let i = 0; i < 60; i++) spots.push([-250 + rand() * 330, 60 + rand() * 150, 1.1]);
+    for (let i = 0; i < 60; i++) {
+      const x = -250 + rand() * 330;
+      const z = 60 + rand() * 150;
+      if (!inZone(x, z, 6, 6)) spots.push([x, z, 1.1]);
+    }
+    spots.push(...altstadt.treeSpots);
     for (const [x, z, sc] of spots) {
       if (nTrees >= MAX_TREES) break;
       if (!clear(x, z, 4)) continue;
@@ -865,7 +952,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   const neonMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMesh = new THREE.Mesh(neon.build(), neonMaterial);
   neonMesh.name = 'neon';
-  track.decor.add(staticMesh, waterMesh, neonMesh, deckRoot, carriers, containers, blocks, trees, elbphi.object);
+  track.decor.add(staticMesh, waterMesh, neonMesh, deckRoot, carriers, containers, blocks, roofs, skyline, trees, elbphi.object);
 
   return {
     deckPivot,
@@ -874,11 +961,15 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     elbphilharmonie: elbphi.object,
     elbphiPosition: elbphiPos,
     michelPosition: michelPos,
+    rathausPosition: altstadt.rathaus,
+    altstadtFootprints: altstadt.footprints,
     stats: {
       staticTriangles: triCountOf(staticMesh.geometry),
       containers: nCont,
-      blocks: nBlocks,
+      blocks: nBlocks + nSkyline,
+      roofs: nRoofs,
       elbphiTriangles: elbphi.trianglesHigh,
+      altstadtHouses: altstadt.houses,
     },
   };
 }
@@ -892,4 +983,60 @@ function terrainY(spline: BuiltTrack['spline'], x: number, z: number): number {
 function whiteVertexColors(geo: THREE.BufferGeometry): void {
   const n = geo.getAttribute('position').count;
   geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+}
+
+/**
+ * Bloc urbain unitaire (base à y = 0, 1 × 1 × 1, sans face inférieure) avec 3 bandeaux de fenêtres sombres
+ * sur chaque face (couleurs de sommet ; la couleur d'instance les teinte). 34 triangles.
+ */
+function buildBlockGeometry(): THREE.BufferGeometry {
+  const b = new GeometryBatch();
+  const white = new THREE.Color(0xffffff);
+  const dark = new THREE.Color(0x3a3640);
+  const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+  b.quad(V(-0.5, 1, -0.5), V(0.5, 1, -0.5), V(0.5, 1, 0.5), V(-0.5, 1, 0.5), white, UP);
+  // 4 faces : normale n, axe horizontal t (n × Y)
+  for (const [nx, nz] of [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ] as const) {
+    const n = V(nx, 0, nz);
+    const tx = -nz;
+    const tz = nx;
+    const P = (a: number, y: number, off: number): THREE.Vector3 => V(nx * (0.5 + off) + tx * a, y, nz * (0.5 + off) + tz * a);
+    b.quad(P(-0.5, 0, 0), P(0.5, 0, 0), P(0.5, 1, 0), P(-0.5, 1, 0), white, n);
+    for (const y of [0.3, 0.53, 0.76]) b.quad(P(-0.42, y, 0.004), P(0.42, y, 0.004), P(0.42, y + 0.1, 0.004), P(-0.42, y + 0.1, 0.004), dark, n);
+  }
+  return b.build();
+}
+
+/** Toit en croupe unitaire (base 1 × 1 à y = 0, faîtage de hauteur 1 selon z local). 6 triangles. */
+function buildHipRoofGeometry(): THREE.BufferGeometry {
+  const b = new GeometryBatch();
+  const c = new THREE.Color(0xffffff);
+  const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+  const a0 = V(-0.5, 0, -0.5);
+  const a1 = V(0.5, 0, -0.5);
+  const a2 = V(0.5, 0, 0.5);
+  const a3 = V(-0.5, 0, 0.5);
+  const r0 = V(0, 1, -0.22);
+  const r1 = V(0, 1, 0.22);
+  b.quad(a1, a2, r1, r0, c, V(1, 1, 0));
+  b.quad(a3, a0, r0, r1, c, V(-1, 1, 0));
+  b.tri(a0, a1, r0, c, V(0, 1, -1));
+  b.tri(a2, a3, r1, c, V(0, 1, 1));
+  return b.build();
+}
+
+/** Retire la face −Y d'une `BoxGeometry` (groupes Three : +x, −x, +y, −y, +z, −z ; 6 indices chacun). */
+function dropBottomFace(geo: THREE.BufferGeometry): void {
+  const idx = geo.index;
+  if (!idx) return;
+  const src = idx.array;
+  const out: number[] = [];
+  for (let i = 0; i < src.length; i++) if (i < 18 || i >= 24) out.push(src[i]);
+  geo.setIndex(out);
+  geo.clearGroups();
 }

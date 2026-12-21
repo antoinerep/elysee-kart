@@ -443,8 +443,9 @@ export interface HambourgDetails {
 
 /** Barkassen : ellipses lentes (≈ 4 m/s) dans le port (départ) et sur l'Elbe (port à conteneurs). */
 const BOAT_PATHS: BoatPath[] = [
-  { cx: 170, cz: -82, rx: 70, rz: 16, w: 4 / 43, phase: 0 },
-  { cx: 170, cz: -82, rx: 70, rz: 16, w: 4 / 43, phase: Math.PI },
+  // Bassin de HafenCity, au large de l'Elbphilharmonie (v2 : le bâtiment est en (134, −112)).
+  { cx: 180, cz: -188, rx: 80, rz: 18, w: 4 / 47, phase: 0 },
+  { cx: 180, cz: -188, rx: 80, rz: 18, w: 4 / 47, phase: Math.PI },
   { cx: -235, cz: 455, rx: 85, rz: 9, w: -4 / 47, phase: 0.6 },
   { cx: -235, cz: 455, rx: 85, rz: 9, w: -4 / 47, phase: 0.6 + Math.PI },
 ];

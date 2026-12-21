@@ -147,15 +147,10 @@ describe('raccourcis — détails propres aux villes', () => {
     const ven = t.project(cut.pointAt(cut.uWallIn, 0));
     expect(ven.t).toBeGreaterThan(0);
     // aucun bâtiment sur le couloir
-    const b = t.root.getObjectByName('romeBuildings') as THREE.InstancedMesh | undefined;
-    const m = new THREE.Matrix4();
-    const pos = new THREE.Vector3();
-    if (b) {
-      for (let i = 0; i < b.count; i++) {
-        b.getMatrixAt(i, m);
-        pos.setFromMatrixPosition(m);
-        if (cut.locate(pos.x, pos.z) && cut.u > 0 && cut.u < cut.len) expect(Math.abs(cut.v)).toBeGreaterThan(cut.halfWidth);
-      }
+    // v2 : les immeubles sont fusionnés (`romeTown`) ; on vérifie leurs emprises
+    expect(t.romeBuildings.length).toBeGreaterThan(0);
+    for (const b of t.romeBuildings) {
+      if (cut.locate(b.x, b.z) && cut.u > 0 && cut.u < cut.len) expect(Math.abs(cut.v)).toBeGreaterThan(cut.halfWidth);
     }
   });
 

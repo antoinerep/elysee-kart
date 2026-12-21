@@ -13,6 +13,8 @@
  */
 import * as THREE from 'three';
 import { LILLE, type PropKit } from './kit';
+import { FacadeWriter, facadeOutline } from './facade';
+import { lysOutline } from './centre';
 
 /** Colonne de la Déesse + fontaine (≈ 28 m). */
 export function addDeesse(kit: PropKit, f: THREE.Matrix4): void {
@@ -81,13 +83,16 @@ function facade(
   }
 }
 
-/** Lucarne flamande ornée (pignon à volutes simplifié en gradins + pinacle doré), face vers +Z de `f`. */
+/** Lucarne flamande ornée : pignon baroque à volutes en pierre, incrustation de brique, fleuron doré. Face +Z de `f`. */
 function ornateDormer(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number, rotY: number): void {
-  const d = kit.child(f, x, y, z, rotY);
-  kit.put(d, kit.box, 0, 1.1, 0, 2.2, 2.2, 0.6, LILLE.brick);
-  kit.put(d, kit.box, 0, 1.0, 0.31, 1.0, 1.3, 0.05, LILLE.window);
-  kit.steppedGable(d, 0, 2.2, 0, 2.6, 0.45, 3, 0.7, LILLE.stone);
-  kit.put(d, kit.cone4, 0, 3.9, 0, 0.3, 0.9, 0.3, LILLE.gold, Math.PI / 4);
+  const fw = new FacadeWriter(kit.batch).set(kit.child(f, x, y, z, rotY));
+  const outer = facadeOutline('volute', 2.5, -0.2, 2.1, 1.9, 3);
+  fw.poly(outer, 0.3, LILLE.stone);
+  fw.sides(outer, -0.9, 0.3, LILLE.stone, (i) => i === 0);
+  fw.poly(facadeOutline('volute', 1.9, 0.3, 2.1, 1.5, 3), 0.32, LILLE.brick);
+  fw.rect(-0.45, 0.45, 0.45, 2.0, 0.34, LILLE.window);
+  fw.rect(-0.62, 0.62, 2.0, 2.18, 0.35, LILLE.stone);
+  fw.poly([[0, 3.9], [0.22, 4.3], [0, 4.85], [-0.22, 4.3]], 0.33, LILLE.gold);
 }
 
 /**
@@ -150,67 +155,83 @@ export function addVieilleBourse(kit: PropKit, f: THREE.Matrix4): void {
 }
 
 /**
- * Hôtel de Ville + Beffroi (~73 m, repère visible de tout le circuit). Tour à l'origine de `f`,
- * corps du bâtiment le long de −X local (x ∈ [−26, −5]).
+ * Hôtel de Ville + Beffroi Art déco (≈ 104 m, repère visible de tout le circuit). Tour à l'origine de
+ * `f`, corps du bâtiment le long de −X local (x ∈ [−32, −5]).
+ * Silhouette : fût carré de brique à nervures verticales, haut fût en tronc de pyramide de brique,
+ * horloges, lanterne octogonale de pierre claire, couronne dorée et flèche élancée.
  */
 export function addBeffroi(kit: PropKit, f: THREE.Matrix4): void {
-  // Corps de l'hôtel de ville
-  kit.span(f, -26, -5, -1, 16, -8, 8, LILLE.brick);
-  kit.gable(f, -15.5, 16, 0, 16.6, 5, 21.4, LILLE.slate, Math.PI / 2);
+  const fw = new FacadeWriter(kit.batch);
+  const brickHdv = 0xb24a32;
+  // --- Corps de l'hôtel de ville : brique, hautes baies verticales, rangée de pignons à redents
+  kit.span(f, -32, -5, -1, 17, -8, 8, brickHdv);
+  kit.gable(f, -18.5, 17, 0, 16.6, 4.4, 27.4, LILLE.slate, Math.PI / 2);
+  kit.span(f, -32.3, -4.8, -1, 3.2, -8.3, 8.3, LILLE.stoneWarm);
   for (const sz of [-1, 1]) {
-    for (let x = -24; x <= -7; x += 2.5) {
-      kit.put(f, kit.box, x, 5, sz * 8.05, 1.1, 3.2, 0.12, LILLE.window);
-      kit.put(f, kit.box, x, 11, sz * 8.05, 1.1, 3.2, 0.12, LILLE.window);
+    for (let x = -30; x <= -7; x += 2.3) kit.put(f, kit.box, x, 9.5, sz * 8.03, 0.9, 11, 0.1, LILLE.window);
+    for (let k = 0; k < 5; k++) {
+      const gx = -29 + k * 5.4;
+      fw.set(kit.child(f, gx, 0, sz * 8, sz > 0 ? 0 : Math.PI));
+      const o = facadeOutline('stepped', 4.8, 16, 17, 5.2, 3);
+      fw.poly(o, 0.05, brickHdv);
+      fw.sides(o, -0.6, 0.05, brickHdv, (i) => i === 0);
+      fw.rect(-0.5, 0.5, 18.2, 20.4, 0.07, LILLE.window);
     }
-    kit.span(f, -26.2, -4.8, 8, 8.6, sz * 8.2, sz * 7.6, LILLE.stone);
-    kit.span(f, -26.2, -4.8, 15.4, 16, sz * 8.3, sz * 7.6, LILLE.stone);
   }
-  // Fût de la tour
-  kit.span(f, -5, 5, -1, 44, -5, 5, LILLE.brick);
+  // --- Fût (0 → 60 m) : brique, socle de pierre, nervures d'angle, longues baies verticales
+  kit.span(f, -5.5, 5.5, -1, 5, -5.5, 5.5, LILLE.stoneWarm);
+  kit.span(f, -5, 5, 5, 60, -5, 5, brickHdv);
   for (const cx of [-1, 1]) {
-    for (const cz of [-1, 1]) kit.span(f, cx * 4.3, cx * 5.3, -1, 46, cz * 4.3, cz * 5.3, LILLE.stone);
+    for (const cz of [-1, 1]) kit.span(f, cx * 4.2, cx * 5.4, 5, 62, cz * 4.2, cz * 5.4, LILLE.brickDark);
   }
-  for (const y of [14, 28, 44]) kit.span(f, -5.5, 5.5, y - 0.45, y + 0.45, -5.5, 5.5, LILLE.stone);
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
     const s = Math.sin(a);
     const c = Math.cos(a);
-    // longues baies verticales
-    for (const y of [21, 36]) kit.put(f, kit.box, s * 5.02, y, c * 5.02, 1.3, 9, 0.3, LILLE.window, a);
+    for (const u of [-1.7, 0, 1.7]) {
+      kit.put(f, kit.box, s * 5.02 + c * u, 33, c * 5.02 - s * u, 0.7, 50, 0.2, u === 0 ? LILLE.window : LILLE.brickDark, a);
+    }
   }
-  // Étage de l'horloge
-  kit.span(f, -4, 4, 44, 52, -4, 4, LILLE.brick);
-  for (let k = 0; k < 4; k++) {
-    const a = (k * Math.PI) / 2;
-    const s = Math.sin(a);
-    const c = Math.cos(a);
-    kit.put(f, kit.circle, s * 4.02, 48.4, c * 4.02, 2.5, 2.5, 1, LILLE.gold, a);
-    kit.put(f, kit.circle, s * 4.05, 48.4, c * 4.05, 2.1, 2.1, 1, LILLE.stone, a);
-    kit.put(f, kit.box, s * 4.1, 49.0, c * 4.1, 0.2, 1.4, 0.05, LILLE.iron, a);
-    kit.put(f, kit.box, s * 4.1 + c * 0.45, 48.4, c * 4.1 - s * 0.45, 1.0, 0.2, 0.05, LILLE.iron, a);
-  }
-  kit.span(f, -4.6, 4.6, 51.6, 52.4, -4.6, 4.6, LILLE.stone);
-  // Tourelles d'angle
+  for (const y of [5, 32, 60]) kit.span(f, -5.6, 5.6, y - 0.4, y + 0.4, -5.6, 5.6, LILLE.stone);
+  // --- Haut du fût en tronc de pyramide (60 → 80 m), contreforts d'angle, horloges
+  const frustum = new THREE.CylinderGeometry(3.2 * Math.SQRT2, 5 * Math.SQRT2, 20, 4, 1).rotateY(Math.PI / 4);
+  kit.batch.add(frustum, new THREE.Matrix4().multiplyMatrices(f, new THREE.Matrix4().makeTranslation(0, 70, 0)), brickHdv);
+  frustum.dispose();
   for (const cx of [-1, 1]) {
     for (const cz of [-1, 1]) {
-      kit.put(f, kit.cyl, cx * 3.7, 54, cz * 3.7, 0.7, 4, 0.7, LILLE.stone);
-      kit.put(f, kit.cone4, cx * 3.7, 57, cz * 3.7, 0.85, 2, 0.85, LILLE.slate, Math.PI / 4);
+      kit.put(f, kit.box, cx * 4.4, 64, cz * 4.4, 1.4, 8, 1.4, LILLE.brickDark);
+      kit.put(f, kit.cone4, cx * 4.4, 69.5, cz * 4.4, 1.05, 3, 1.05, LILLE.stone, Math.PI / 4);
     }
   }
-  // Lanterne octogonale + couronne dorée + flèche
-  kit.put(f, kit.cyl, 0, 56.5, 0, 3.1, 9, 3.1, LILLE.stone);
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    const s = Math.sin(a);
+    const c = Math.cos(a);
+    const r = 4.62;
+    kit.put(f, kit.circle, s * r, 65.5, c * r, 2.1, 2.1, 1, LILLE.gold, a, -0.088);
+    kit.put(f, kit.circle, s * (r + 0.03), 65.5, c * (r + 0.03), 1.75, 1.75, 1, LILLE.stone, a, -0.088);
+    kit.put(f, kit.box, s * (r + 0.1), 66.0, c * (r + 0.1), 0.18, 1.1, 0.05, LILLE.iron, a, -0.088);
+    kit.put(f, kit.box, s * (r + 0.1) + c * 0.35, 65.5, c * (r + 0.1) - s * 0.35, 0.8, 0.16, 0.05, LILLE.iron, a, -0.088);
+    // baies hautes du tronc de pyramide
+    kit.put(f, kit.box, s * 3.9, 75, c * 3.9, 0.9, 6, 0.3, LILLE.window, a, -0.088);
+  }
+  kit.span(f, -3.8, 3.8, 79.6, 80.6, -3.8, 3.8, LILLE.stone);
+  // --- Lanterne octogonale de pierre claire (80 → 90 m) et couronne dorée
+  kit.put(f, kit.cyl, 0, 85, 0, 3, 9, 3, LILLE.stone);
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4 + Math.PI / 8;
-    kit.put(f, kit.box, Math.sin(a) * 2.9, 56.5, Math.cos(a) * 2.9, 0.9, 5, 0.4, LILLE.window, a);
+    kit.put(f, kit.box, Math.sin(a) * 2.82, 85, Math.cos(a) * 2.82, 1, 5.5, 0.4, LILLE.window, a);
   }
-  kit.put(f, kit.cyl, 0, 61.4, 0, 3.6, 0.9, 3.6, LILLE.gold);
+  kit.put(f, kit.cyl, 0, 89.8, 0, 3.4, 0.8, 3.4, LILLE.gold);
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;
-    kit.put(f, kit.cone4, Math.sin(a) * 3.3, 62.7, Math.cos(a) * 3.3, 0.35, 1.8, 0.35, LILLE.gold);
+    kit.put(f, kit.cone4, Math.sin(a) * 3.1, 91.2, Math.cos(a) * 3.1, 0.38, 2.2, 0.38, LILLE.gold);
   }
-  kit.put(f, kit.cone8, 0, 67.6, 0, 2.6, 11.4, 2.6, LILLE.slate);
-  kit.put(f, kit.cyl, 0, 74, 0, 0.08, 2, 0.08, LILLE.gold);
-  kit.put(f, kit.ico, 0, 73.6, 0, 0.55, 0.55, 0.55, LILLE.gold);
+  // --- Flèche élancée et girouette
+  kit.put(f, kit.cone8, 0, 96.5, 0, 2.2, 13, 2.2, LILLE.stoneWarm);
+  kit.put(f, kit.cyl, 0, 103.3, 0, 0.08, 2.4, 0.08, LILLE.gold);
+  kit.put(f, kit.ico, 0, 103.2, 0, 0.5, 0.5, 0.5, LILLE.gold);
+  kit.put(f, kit.box, 0.4, 104.3, 0, 0.9, 0.5, 0.06, LILLE.gold);
 }
 
 /** Opéra : façade néoclassique (+Z local), portique à 6 colonnes, fronton, groupe sculpté doré. */
@@ -353,7 +374,7 @@ export function addCitadelle(kit: PropKit, f: THREE.Matrix4): void {
   kit.span(f, -2.5, 2.5, 0, 0.6, 32, 46, LILLE.stoneWarm);
 }
 
-/** Portique de départ : piliers de brique, poutre de pierre, bannière rouge à fleur de lys stylisée. */
+/** Portique de départ : piliers de brique, poutre de pierre à pignon à redents, bannière rouge au lys blanc (armes de Lille). */
 export function addStartGantry(kit: PropKit, f: THREE.Matrix4, span: number): void {
   for (const sx of [-1, 1]) {
     kit.put(f, kit.box, sx * span, 4, 0, 1.2, 8, 1.2, LILLE.brick);
@@ -361,14 +382,16 @@ export function addStartGantry(kit: PropKit, f: THREE.Matrix4, span: number): vo
     kit.put(f, kit.cone4, sx * span, 9.2, 0, 0.9, 1.2, 0.9, LILLE.gold, Math.PI / 4);
   }
   kit.put(f, kit.box, 0, 7.6, 0, 2 * span, 0.8, 0.9, LILLE.stone);
-  kit.put(f, kit.box, 0, 6.2, 0, 2 * span - 3, 2, 0.3, LILLE.brick);
-  for (const z of [-0.17, 0.17]) {
-    for (const x of [-span * 0.5, 0, span * 0.5]) {
-      // fleur de lys stylisée : pétale central + deux pétales latéraux + bande
-      kit.put(f, kit.box, x, 6.4, z, 0.45, 1.1, 0.02, LILLE.stone, 0, 0, Math.PI / 4);
-      kit.put(f, kit.box, x - 0.5, 6.25, z, 0.25, 0.8, 0.02, LILLE.stone, 0, 0, 0.5);
-      kit.put(f, kit.box, x + 0.5, 6.25, z, 0.25, 0.8, 0.02, LILLE.stone, 0, 0, -0.5);
-      kit.put(f, kit.box, x, 5.85, z, 1.1, 0.16, 0.02, LILLE.stone);
-    }
+  kit.put(f, kit.box, 0, 6.2, 0, 2 * span - 3, 2, 0.3, 0xc8102e);
+  // lys de Lille (blanc sur gueules) des deux côtés de la bannière
+  const fw = new FacadeWriter(kit.batch).set(f);
+  for (const x of [-span * 0.55, 0, span * 0.55]) {
+    fw.poly(lysOutline(1.7, x, 6.2), 0.17, LILLE.stone);
+    fw.poly(lysOutline(1.7, x, 6.2), -0.17, LILLE.stone, true);
   }
+  // crête de la poutre : pignon à redents central
+  const o = facadeOutline('stepped', 7, 7.95, 8, 2.6, 3);
+  fw.poly(o, 0.46, LILLE.brick);
+  fw.poly(o, -0.46, LILLE.brick, true);
+  fw.sides(o, -0.46, 0.46, LILLE.stone, (i) => i === 0);
 }

@@ -264,9 +264,9 @@ function fiat500Geometry(): THREE.BufferGeometry {
   for (const x of [-0.6, 0.6]) for (const z of [-0.8, 0.5]) k.box(x, 0.72, z, 0.08, 0.46, 0.08, 0xffffff, 0, I); // montants
   k.prim('dome', 0, 1.15, -0.15, 0.64, 0.16, 0.78, 0xffffff, 0, I); // pavillon arrondi
   for (const x of [-0.66, 0.66]) {
-    for (const z of [-0.95, 0.95]) k.prim('cyl8', x, 0.27, z, 0.27, 0.18, 0.27, C.tyre, 0, I, 0, Math.PI / 2);
+    for (const z of [-0.95, 0.95]) k.prim('cyl6', x, 0.27, z, 0.27, 0.18, 0.27, C.tyre, 0, I, 0, Math.PI / 2);
   }
-  for (const x of [-0.45, 0.45]) k.prim('cyl8', x, 0.6, 1.46, 0.11, 0.05, 0.11, 0xfdf6d8, 0, I, Math.PI / 2); // phares ronds
+  for (const x of [-0.45, 0.45]) k.prim('cyl6', x, 0.6, 1.46, 0.11, 0.05, 0.11, 0xfdf6d8, 0, I, Math.PI / 2); // phares ronds
   k.box(0, 0.25, 1.47, 1.3, 0.08, 0.06, C.chrome, 0, I); // pare-chocs
   k.box(0, 0.25, -1.47, 1.3, 0.08, 0.06, C.chrome, 0, I);
   return k.build();
@@ -276,14 +276,14 @@ function fiat500Geometry(): THREE.BufferGeometry {
 function vespaGeometry(): THREE.BufferGeometry {
   const k = new PropKit();
   const I = new THREE.Matrix4();
-  for (const z of [-0.6, 0.62]) k.prim('cyl8', 0, 0.2, z, 0.2, 0.1, 0.2, C.tyre, 0, I, 0, Math.PI / 2);
+  for (const z of [-0.6, 0.62]) k.prim('cyl6', 0, 0.2, z, 0.2, 0.1, 0.2, C.tyre, 0, I, 0, Math.PI / 2);
   k.prim('dome', 0, 0.28, -0.4, 0.33, 0.42, 0.5, 0xffffff, 0, I); // capot arrière galbé
   k.box(0, 0.2, 0.1, 0.36, 0.08, 0.55, 0xffffff, 0, I); // plancher
   k.prim('box', 0, 0.62, 0.42, 0.46, 0.85, 0.07, 0xffffff, 0, I, -0.2); // tablier
   k.prim('dome', 0, 0.3, 0.62, 0.17, 0.16, 0.26, 0xffffff, 0, I); // garde-boue avant
   k.prim('cyl6', 0, 0.85, 0.52, 0.04, 0.6, 0.04, 0x444444, 0, I, -0.2);
   k.box(0, 1.1, 0.58, 0.66, 0.07, 0.1, 0xffffff, 0, I); // guidon
-  k.prim('cyl8', 0, 1.12, 0.65, 0.07, 0.04, 0.07, 0xfdf6d8, 0, I, Math.PI / 2); // phare
+  k.prim('cyl6', 0, 1.12, 0.65, 0.07, 0.04, 0.07, 0xfdf6d8, 0, I, Math.PI / 2); // phare
   k.box(0, 0.68, -0.38, 0.3, 0.1, 0.62, 0x4a3426, 0, I); // selle
   return k.build();
 }
@@ -315,6 +315,8 @@ export interface RomeDetailsInput {
   /** Plage d'abscisse curviligne (m, sur la spline) d'une séquence du tracé (cf. ROME_SEGMENTS). */
   sRange: (tag: string) => [number, number];
   rand: () => number;
+  /** v2 — Emprises des immeubles de rue (centre, rotation Y, largeur sx × hauteur sy × profondeur sz). */
+  buildings?: ReadonlyArray<{ x: number; y: number; z: number; rotY: number; sx: number; sy: number; sz: number }>;
 }
 
 /** Élément en hauteur au-dessus de la rue (linge) : altitude minimale. */
@@ -378,18 +380,15 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
   let pizzerie = 0;
   const shopFronts: Array<{ x: number; z: number; ry: number; w: number }> = [];
   {
-    const bld = track.decor.getObjectByName('romeBuildings') as THREE.InstancedMesh | undefined;
     const cands: Array<{ s: number; x: number; z: number; ry: number; w: number; y: number; h: number }> = [];
-    if (bld) {
-      const mat = new THREE.Matrix4();
+    {
       const pos = new THREE.Vector3();
-      const q = new THREE.Quaternion();
       const scl = new THREE.Vector3();
       const zAx = new THREE.Vector3();
-      for (let i = 0; i < bld.count; i++) {
-        bld.getMatrixAt(i, mat);
-        mat.decompose(pos, q, scl);
-        zAx.set(0, 0, 1).applyQuaternion(q);
+      for (const b of inp.buildings ?? []) {
+        pos.set(b.x, b.y, b.z);
+        scl.set(b.sx, b.sy, b.sz);
+        zAx.set(Math.sin(b.rotY), 0, Math.cos(b.rotY));
         let best: { x: number; z: number; lat: number; sg: number } | null = null;
         for (const sg of [-1, 1]) {
           const x = pos.x + zAx.x * sg * (scl.z / 2 + 0.02);
@@ -452,11 +451,12 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
 
   // ---------------------------------------------------------------- Linge tendu au-dessus des ruelles
   let laundryLines = 0;
-  for (const tag of ALLEYS) {
+  // v2 : la piazza du Trastevere ouvre un côté d'alley4/alley5 → on tend aussi du linge sur le Lungotevere bâti
+  for (const tag of [...ALLEYS, 'tevere']) {
     const [s0, s1] = inp.sRange(tag);
     const spot: Spot = { x: 0, z: 0, ry: 0, s: 0, tx: 0, tz: 1 };
     const spot2: Spot = { x: 0, z: 0, ry: 0, s: 0, tx: 0, tz: 1 };
-    for (let s = s0 + 6; s < s1 - 4; s += 22) {
+    for (let s = s0 + 6; s < s1 - 4; s += 18) {
       placer.spotAt(s, -(W + 2.4), spot);
       placer.spotAt(s, W + 2.4, spot2);
       if (!occ.occupied(spot.x, spot.z) || !occ.occupied(spot2.x, spot2.z)) continue;

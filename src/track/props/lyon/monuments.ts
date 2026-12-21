@@ -84,15 +84,23 @@ function opera(kit: Kit): void {
   }
 }
 
+/** Échelle de la basilique (v2 : × 1,3 pour qu'elle domine la ville vue des quais et de Bellecour). */
+export const BASILICA_SCALE = 1.3;
+
+/** Repère de la basilique (façade vers l'est, +z local), mis à l'échelle — partagé avec night.ts (projections). */
+export function basilicaMatrix(hf: HeightField): THREE.Matrix4 {
+  const y = hf.heightAt(BASILICA_POS.x, BASILICA_POS.z) - 0.5;
+  return placeMatrix(BASILICA_POS.x, y, BASILICA_POS.z, Math.PI / 2).multiply(new THREE.Matrix4().makeScale(BASILICA_SCALE, BASILICA_SCALE, BASILICA_SCALE));
+}
+
 /** Basilique Notre-Dame de Fourvière : façade vers l'est (la ville). */
 function basilica(kit: Kit, hf: HeightField): void {
-  const y = hf.heightAt(BASILICA_POS.x, BASILICA_POS.z) - 0.5;
-  const m = placeMatrix(BASILICA_POS.x, y, BASILICA_POS.z, Math.PI / 2);
+  const m = basilicaMatrix(hf);
   const W = PAL.stone;
   const roof = 0x8d8f94;
   kit.put(kit.box, 0, 1, 0, 30, 2, 60, 0xd9d2c3, 0, m);
   kit.put(kit.box, 0, 9.5, 0, 20, 15, 44, W, 0, m);
-  kit.gable(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 17, 0)), 20.6, 6, 44, roof);
+  kit.gable(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 17, 0)), 20.6, 4, 44, roof);
   // façade + fronton + portique
   kit.put(kit.box, 0, 12, 22, 22, 20, 3, W, 0, m);
   kit.gable(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 22, 22)), 22.4, 5, 3.2, W);

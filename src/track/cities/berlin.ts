@@ -15,6 +15,12 @@
  *  - **Pont de l'île aux Musées** (Berliner Dom) : **grand tremplin** (16) au-dessus du quai.
  *  - **Unter den Linden** : ligne droite d'arrivée bordée de tilleuls, pad, boîtes 3.
  *
+ * Identité visuelle (v2) : bâti instancié berlinois (Altbauten Gründerzeit crème/gris à corniches alignées,
+ * oriels, toits mansardés ; Plattenbauten RDA à loggias colorées à l'est), **Kiez** face à l'East Side
+ * Gallery (trottoir berlinois, Späti, café, Imbiss, Litfaßsäulen, lanternes à gaz, dent creuse ouverte sur
+ * un Hinterhof), coupole de verre translucide du Reichstag, Fernsehturm effilé, Weltzeituhr, ogives de
+ * l'Oberbaumbrücke ; ciel pâle et lumière froide, bordures jaune U-Bahn / anthracite (cf. props/berlin/).
+ *
  * Variantes : `createTrack(opts)` accepte les options du registre (ex. `variant`) ; le miroir éventuel
  * est appliqué par le système générique du registre, pas ici.
  */
@@ -49,6 +55,10 @@ export const BERLIN_SHORTCUT = { halfWidth: 3.5, grip: 0.9, speedMult: 1 } as co
 export const GATE_OBSTACLE_RADIUS = 0.8;
 
 export const BERLIN_LAUNCH_UP_BIG = 16;
+
+/** Sol urbain (gris froid du granit berlinois) et trottoirs. */
+const BERLIN_PAVING = 0x9e9d97;
+const BERLIN_OFFROAD = 0xb4b3ad;
 
 const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
   { at: [-52, 0], lateral: 0 }, // après la Porte
@@ -135,14 +145,21 @@ export function createBerlinTrack(): BerlinTrack {
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     spawnBehind: 5,
-    environment: { skyColor: 0xb8c4cf, fogColor: 0xcad3db, fogNear: 230, fogFar: 980 },
+    // Ciel pâle et lumière froide et nette (hiver continental), loin du gris-mouette humide de Hambourg.
+    environment: {
+      skyColor: 0xc6d5e3,
+      fogColor: 0xdde4ea,
+      fogNear: 240,
+      fogFar: 1000,
+      light: { sunColor: 0xeef3ff, sunIntensity: 2.35, hemiSky: 0xdae4ee, hemiGround: 0x7b7f7a, hemiIntensity: 1.45 },
+    },
     palette: {
       asphalt: BER.asphalt,
       roadLine: 0xf2f0ea,
-      curbA: 0xb8322a,
-      curbB: 0xf2f0ea,
-      offroad: 0xb5b0a6, // trottoirs en dalles
-      grass: 0x9c978c, // pavage urbain (talus + sol)
+      curbA: BER.yellow, // jaune des rames U-Bahn
+      curbB: 0x3a3e45, // anthracite
+      offroad: BERLIN_OFFROAD, // trottoirs en dalles
+      grass: BERLIN_PAVING, // pavage urbain (talus + sol)
       wallColors: [0x9a9a98, 0xd8d4cc],
       wallTop: 0xe2ded6,
       padGlow: 0xf2c200,
@@ -251,8 +268,8 @@ export function createBerlinTrack(): BerlinTrack {
     return Math.abs(spline.lateralOf(cx, cz)) <= W + 0.4;
   });
   const asphalt = new THREE.Color(BER.asphalt);
-  const grass = new THREE.Color(0x9c978c);
-  const offroad = new THREE.Color(0xb5b0a6);
+  const grass = new THREE.Color(BERLIN_PAVING);
+  const offroad = new THREE.Color(BERLIN_OFFROAD);
   const cobA = new THREE.Color(0x8f8d88);
   const cobB = new THREE.Color(0x7e7c77);
   const lawn = new THREE.Color(BER.lawn);

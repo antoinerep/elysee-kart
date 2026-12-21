@@ -39,6 +39,8 @@ export const BERLIN = {
   /** Oberbaumbrücke : route cap nord sur x, viaduc de zSouth à zNorth. */
   oberbaum: { x: 290, zSouth: 166, zNorth: 40 },
   fernsehturm: [254, 36] as const,
+  /** Horloge universelle (Weltzeituhr), Alexanderplatz. */
+  alexClock: [226, 26] as const,
   /** Berliner Dom (île aux Musées). */
   dom: [112, -66] as const,
   /** Pied du grand tremplin (pont de la Spree, cap ouest). */
