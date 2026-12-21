@@ -1,4 +1,6 @@
 {
   "_doc": "Clés publiques des admins de la modération (docs/FEEDBACK.md § Sécurité de l'admin). Ajouter la npub1… (ou hex 64) affichée par feedback.html#admin → « Créer ma clé d'admin ». Retirer une clé = révocation immédiate, sans redéploiement. Ne JAMAIS mettre de clé privée (nsec) ici.",
-  "pubkeys": []
+  "pubkeys": [
+    "npub1gfgt7lyl0t8xfc7yafwnpykt890w6dv6y0auzzhg3qk6y4wvwdzqntd9hk"
+  ]
 }
