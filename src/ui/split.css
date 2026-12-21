@@ -43,9 +43,10 @@
 /* J1 (moitié haute) : la vitesse laisse la place à la minimap posée sur la jointure, à droite. */
 .hud.split-h .hud-race.split[data-player='1'] .hud-speed { right: 206px; }
 /* Minimap de l'écran partagé (retour PO « pas de minimap à 2 ») : taille réelle (180 px), cadre net, au-dessus des
-   deux vues ; haut/bas = à droite, à cheval sur la jointure ; gauche/droite = en bas au centre. J1 jaune, J2 cyan. */
+   deux vues ; haut/bas = à droite, à cheval sur la jointure ; gauche/droite = en bas au centre. J1 jaune, J2 cyan.
+   Fond quasi opaque + cadre blanc 3 px cerclé de sombre : lisible sur l'asphalte (gauche/droite = posée sur la route). */
 .hud.split-h .hud-minimap,
-.hud.split-v .hud-minimap { z-index: 3; background: rgba(16, 19, 42, 0.72); border: 2px solid rgba(255, 255, 255, 0.85); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); }
+.hud.split-v .hud-minimap { z-index: 3; background: rgba(16, 19, 42, 0.88); border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(16, 19, 42, 0.9), 0 2px 12px rgba(0, 0, 0, 0.55); }
 .hud.split-h .hud-minimap { left: auto; right: 10px; bottom: auto; top: 50%; transform: translateY(-50%); transform-origin: right center; }
 .hud.split-v .hud-minimap { left: 50%; bottom: 10px; transform: translateX(-50%); transform-origin: bottom center; }
 .hud.split-h.minimap-on .hud-pos,

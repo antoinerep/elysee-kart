@@ -117,68 +117,262 @@ for (const layout of ['horizontal', 'vertical'] as const) {
   });
 }
 
-/* Retour PO « il n'y a pas la minimap en mode 2 joueurs » : visible, dessinée, J1 jaune + J2 cyan, sans recouvrement. */
-for (const layout of ['horizontal', 'vertical'] as const) {
-  test(`écran partagé ${layout} : minimap visible et dessinée (J1 jaune, J2 cyan)`, async ({ page }) => {
-    test.setTimeout(60_000);
-    await page.addInitScript((l) => {
-      localStorage.setItem('elysee-kart.splitLayout', l);
-      localStorage.removeItem('elysee-kart.minimap');
-    }, layout);
-    await page.goto('/');
-    await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
-    await page.evaluate(() => window.__game!.startRace({ players: 2, characterId: 'philippe', characterId2: 'bardella', trackId: 'test', skipCountdown: true }));
-    await page.waitForFunction(() => window.__game!.split.players === 2 && window.__game!.minimap.visible, null, { timeout: 10_000 });
-    // J1 roule un peu : les deux médaillons (et leurs flèches) se séparent sur la carte.
-    await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }, 0));
-    await page.waitForTimeout(2500);
-    await page.screenshot({ path: `docs/screenshots/split-minimap-${layout === 'horizontal' ? 'haut-bas' : 'gauche-droite'}-${SUFFIX}.png` });
-    if (BEFORE) return;
-    const mm = page.locator('.hud-minimap');
-    await expect(mm).toBeVisible();
-    const box = (await mm.boundingBox())!;
-    const vp = page.viewportSize()!;
-    expect(box.width).toBeGreaterThanOrEqual(170);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
-    if (layout === 'horizontal') {
-      // À droite, à cheval sur la jointure des deux vues.
-      expect(box.x + box.width).toBeGreaterThan(vp.width - 40);
-      expect(box.y).toBeLessThan(vp.height / 2);
-      expect(box.y + box.height).toBeGreaterThan(vp.height / 2);
-    } else {
-      // En bas au centre.
-      expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThan(4);
-      expect(box.y + box.height).toBeGreaterThan(vp.height - 60);
-    }
-    // Aucun recouvrement des cases d'objets.
-    const slots = page.locator('.hud-race.split .hud-item-slot');
-    for (let p = 0; p < 2; p++) {
-      const b = (await slots.nth(p).boundingBox())!;
-      const overlap = b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height;
-      expect(overlap, `minimap ∩ case objet J${p + 1}`).toBe(false);
-    }
-    // Pixels réellement dessinés, dont le jaune de J1 et le cyan de J2 (flèches de direction).
-    const px = await page.evaluate(() => {
-      const c = document.querySelector('.hud-minimap') as HTMLCanvasElement;
-      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-      let painted = 0;
-      let yellow = 0;
-      let cyan = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i + 3] > 0) painted++;
-        const r = d[i];
-        const g = d[i + 1];
-        const b = d[i + 2];
-        if (r > 230 && g > 190 && g < 230 && b < 110) yellow++;
-        if (r < 110 && g > 180 && b > 230) cyan++;
-      }
-      return { painted, yellow, cyan, total: d.length / 4 };
-    });
-    expect(px.painted).toBeGreaterThan(px.total * 0.05);
-    expect(px.yellow, 'flèche / halo jaune de J1').toBeGreaterThan(5);
-    expect(px.cyan, 'flèche / halo cyan de J2').toBeGreaterThan(5);
-  });
+/*
+ * Retours PO « il n'y a pas la minimap en mode 2 joueurs » puis « pas de minimap en 2 joueurs gauche droite » (v0.3).
+ * Le test d'origine lançait la course par `startRace()` sur un profil vierge et ne lisait que le tampon du canvas :
+ * il ne voyait ni l'état réel du joueur (préférence N « masquée » persistée, partagée avec le solo et l'ancienne
+ * minimap à 2 peu visible), ni le rendu composé à l'écran. Ici : vrai parcours des menus (2 joueurs → pilotes →
+ * V pour le partage, ou « auto » en écran très large → course), tailles MacBook en DPR 2, profil du PO
+ * (`elysee-kart.minimap` = '0'), puis contrôle du rendu composé (capture d'écran décodée), pas seulement du canvas.
+ */
+type Layout = 'horizontal' | 'vertical';
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
+
+/** Titre → « 2 joueurs » → J1 → partage `pref` (touche V, sur l'écran pilote) → J2 → premier circuit → course. */
+async function startTwoPlayersFromMenus(page: Page, pref: 'auto' | Layout): Promise<void> {
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
+  const selected = page.locator('.overlay.title .menu-btn.selected');
+  for (let i = 0; i < 10; i++) {
+    if (((await selected.textContent()) ?? '').includes('2 joueurs')) break;
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(120);
+  }
+  await expect(selected).toContainText('2 joueurs');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 1');
+  for (let i = 0; i < 3; i++) {
+    if ((await page.locator('.split-btn.selected').getAttribute('data-pref')) === pref) break;
+    await page.keyboard.press('KeyV');
+    await page.waitForTimeout(80);
+  }
+  await expect(page.locator('.split-btn.selected')).toHaveAttribute('data-pref', pref);
+  await page.keyboard.press('Enter'); // J1 = pilote surligné
+  await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 2');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter'); // J2 = pilote voisin
+  await expect(page.locator('.track-card').first()).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game!.game.mode === 'race' && window.__game!.split.players === 2, null, { timeout: 15_000 });
+}
+
+/** Rendu COMPOSÉ (capture d'écran) de la boîte : cadre blanc, fond sombre, tracé clair. */
+async function compositedMinimap(page: Page, box: Box): Promise<{ ring: number; dark: number; light: number; total: number }> {
+  const png = await page.screenshot({ clip: box });
+  return page.evaluate(
+    async ({ b64, w }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      const s = c.width / w; // px image par px CSS (DPR)
+      const at = (x: number, y: number) => {
+        const i = (Math.round(y) * c.width + Math.round(x)) * 4;
+        return [d[i], d[i + 1], d[i + 2]];
+      };
+      // Cadre : 3 px CSS ; échantillons à 1,5 px du bord, hors coins arrondis.
+      let ringOk = 0;
+      let ringN = 0;
+      const e = 1.5 * s;
+      for (let t = 22 * s; t < c.width - 22 * s; t += s) {
+        for (const [x, y] of [
+          [t, e],
+          [t, c.height - 1 - e],
+          [e, t],
+          [c.width - 1 - e, t],
+        ]) {
+          const [r, gg, b] = at(x, y);
+          ringN++;
+          if (Math.min(r, gg, b) > 200) ringOk++;
+        }
+      }
+      let dark = 0;
+      let light = 0;
+      let total = 0;
+      for (let y = 8 * s; y < c.height - 8 * s; y++)
+        for (let x = 8 * s; x < c.width - 8 * s; x++) {
+          const [r, gg, b] = at(x, y);
+          total++;
+          if (r < 70 && gg < 70 && b < 100) dark++;
+          else if (Math.min(r, gg, b) > 150) light++;
+        }
+      return { ring: ringOk / Math.max(1, ringN), dark, light, total };
+    },
+    { b64: png.toString('base64'), w: box.width },
+  );
+}
+
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+async function expectMinimapReadable(page: Page, layout: Layout, label: string): Promise<void> {
+  const st = await page.evaluate(() => ({ split: window.__game!.split, mm: window.__game!.minimap }));
+  expect(st.split.layout, label).toBe(layout);
+  expect(st.mm.split, `${label} : préférence de l'écran partagé`).toBe(true);
+  expect(st.mm.visible, `${label} : minimap affichée`).toBe(true);
+  const mm = page.locator('.hud-minimap');
+  await expect(mm).toBeVisible();
+  const box = (await mm.boundingBox())!;
+  const vp = page.viewportSize()!;
+  // Taille réelle (180 px) et entièrement dans la fenêtre.
+  expect(box.width, label).toBeGreaterThanOrEqual(178);
+  expect(box.height, label).toBeGreaterThanOrEqual(178);
+  expect(box.x, label).toBeGreaterThanOrEqual(0);
+  expect(box.y, label).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, label).toBeLessThanOrEqual(vp.width);
+  expect(box.y + box.height, label).toBeLessThanOrEqual(vp.height);
+  if (layout === 'horizontal') {
+    // À droite, à cheval sur la jointure haut/bas.
+    expect(box.x + box.width, label).toBeGreaterThan(vp.width - 40);
+    expect(box.y, label).toBeLessThan(vp.height / 2);
+    expect(box.y + box.height, label).toBeGreaterThan(vp.height / 2);
+  } else {
+    // En bas au centre, à cheval sur la jointure gauche/droite.
+    expect(Math.abs(box.x + box.width / 2 - vp.width / 2), label).toBeLessThan(4);
+    expect(box.y + box.height, label).toBeGreaterThan(vp.height - 60);
+  }
+  // Rien par-dessus : élément au centre et aux quarts = la minimap. Le HUD est en `pointer-events: none`
+  // (elementFromPoint le traverserait et renverrait le canvas WebGL) : réactivé le temps du test de recouvrement.
+  const hits = await page.evaluate((b) => {
+    const c = document.querySelector('.hud-minimap');
+    const st = document.createElement('style');
+    st.textContent = '#hud, #hud * { pointer-events: auto !important; }';
+    document.head.appendChild(st);
+    const pts = [
+      [0.5, 0.5],
+      [0.25, 0.25],
+      [0.75, 0.25],
+      [0.25, 0.75],
+      [0.75, 0.75],
+    ];
+    // Un élément au-dessus ne « recouvre » que s'il peint quelque chose (les conteneurs plein écran transparents
+    // — calque replay, couches HUD — ne cachent rien).
+    const paints = (e: Element): boolean => {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+      if (/^(CANVAS|IMG|SVG|VIDEO|BUTTON)$/i.test(e.tagName)) return true;
+      const bg = cs.backgroundColor.match(/[\d.]+/g);
+      if (bg && (bg.length < 4 ? true : Number(bg[3]) > 0) && cs.backgroundColor !== 'transparent') return true;
+      if (cs.backgroundImage !== 'none' || cs.boxShadow !== 'none') return true;
+      if (parseFloat(cs.borderTopWidth) + parseFloat(cs.borderLeftWidth) > 0) return true;
+      return [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
+    };
+    const out = pts.map(([fx, fy]) => {
+      for (const e of document.elementsFromPoint(b.x + b.width * fx, b.y + b.height * fy)) {
+        if (e === c) return 'minimap';
+        if (paints(e)) return `${e.tagName}.${e.className}`;
+      }
+      return 'rien';
+    });
+    st.remove();
+    return out;
+  }, box);
+  expect(hits, `${label} : minimap recouverte`).toEqual(['minimap', 'minimap', 'minimap', 'minimap', 'minimap']);
+  // Ni la vitesse ni les cases d'objets des deux joueurs sous la minimap.
+  for (const sel of ['.hud-race.split .hud-item-slot', '.hud-race.split .hud-speed']) {
+    const loc = page.locator(sel);
+    await expect(loc).toHaveCount(2);
+    for (let p = 0; p < 2; p++) {
+      const b = (await loc.nth(p).boundingBox())!;
+      expect(overlaps(b, box), `${label} : minimap ∩ ${sel} J${p + 1}`).toBe(false);
+    }
+  }
+  // Tampon du canvas : tracé dessiné, J1 jaune et J2 cyan.
+  const px = await page.evaluate(() => {
+    const c = document.querySelector('.hud-minimap') as HTMLCanvasElement;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let painted = 0;
+    let yellow = 0;
+    let cyan = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] > 0) painted++;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      if (r > 230 && g > 190 && g < 230 && b < 110) yellow++;
+      if (r < 110 && g > 180 && b > 230) cyan++;
+    }
+    return { painted, yellow, cyan, total: d.length / 4 };
+  });
+  expect(px.painted, label).toBeGreaterThan(px.total * 0.05);
+  expect(px.yellow, `${label} : flèche / halo jaune de J1`).toBeGreaterThan(5);
+  expect(px.cyan, `${label} : flèche / halo cyan de J2`).toBeGreaterThan(5);
+  // Rendu composé à l'écran (ce que voit le joueur) : cadre blanc net, fond sombre, tracé clair.
+  const comp = await compositedMinimap(page, box);
+  expect(comp.ring, `${label} : cadre blanc à l'écran`).toBeGreaterThan(0.85);
+  expect(comp.dark / comp.total, `${label} : fond sombre à l'écran`).toBeGreaterThan(0.3);
+  expect(comp.light, `${label} : tracé clair à l'écran`).toBeGreaterThan(200);
+}
+
+const MACBOOKS = [
+  { width: 1440, height: 900 },
+  { width: 1512, height: 982 },
+  { width: 1728, height: 1117 },
+] as const;
+
+test.describe('écran partagé : minimap visible sur MacBook (vrai parcours des menus, DPR 2)', () => {
+  test.use({ deviceScaleFactor: 2 });
+  for (const size of MACBOOKS)
+    for (const layout of ['vertical', 'horizontal'] as const) {
+      const name = layout === 'horizontal' ? 'haut-bas' : 'gauche-droite';
+      test(`${size.width}×${size.height} ${name} (profil PO : minimap solo masquée par N)`, async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize(size);
+        // Profil du PO : N pressé un jour (solo ou ancienne minimap à 2) → `elysee-kart.minimap` = '0'.
+        await page.addInitScript(() => {
+          if (sessionStorage.getItem('mm-init')) return;
+          sessionStorage.setItem('mm-init', '1');
+          localStorage.setItem('elysee-kart.splitLayout', 'auto');
+          localStorage.setItem('elysee-kart.minimap', '0');
+          localStorage.removeItem('elysee-kart.minimap.split');
+        });
+        await startTwoPlayersFromMenus(page, layout);
+        await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }, 0));
+        await page.waitForTimeout(5000); // décompte + J1 roule : médaillons séparés
+        if (size.width === 1512) await page.screenshot({ path: `docs/screenshots/split-minimap-macbook-${name}-${SUFFIX}.png` });
+        await expectMinimapReadable(page, layout, `${size.width}×${size.height} ${name}`);
+      });
+    }
+
+  test('2560×1080 : préréglage « auto » → gauche/droite, minimap visible', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 2560, height: 1080 });
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('mm-init')) return;
+      sessionStorage.setItem('mm-init', '1');
+      localStorage.setItem('elysee-kart.splitLayout', 'vertical');
+      localStorage.removeItem('elysee-kart.minimap.split');
+    });
+    await startTwoPlayersFromMenus(page, 'auto');
+    await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }, 0));
+    await page.waitForTimeout(5000);
+    await expectMinimapReadable(page, 'vertical', '2560×1080 auto');
+  });
+
+  test('minimap masquée à 2 (N) : annoncée au départ, N la réaffiche', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1512, height: 982 });
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('mm-init')) return;
+      sessionStorage.setItem('mm-init', '1');
+      localStorage.setItem('elysee-kart.minimap.split', '0');
+    });
+    await startTwoPlayersFromMenus(page, 'vertical');
+    await expect(page.locator('.hud-toast')).toContainText('touche N');
+    expect((await page.evaluate(() => window.__game!.minimap)).visible).toBe(false);
+    await page.keyboard.press('KeyN');
+    await page.waitForFunction(() => window.__game!.minimap.visible, null, { timeout: 5_000 });
+    expect(await page.evaluate(() => localStorage.getItem('elysee-kart.minimap.split'))).toBe('1');
+    await page.waitForTimeout(1500);
+    await expectMinimapReadable(page, 'vertical', 'après N');
+  });
+});

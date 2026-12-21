@@ -552,12 +552,21 @@ export class Game {
     else if (layout === 'none' && l2.isConnected) l2.remove();
     this.hudRoot.classList.toggle('split-h', layout === 'horizontal');
     this.hudRoot.classList.toggle('split-v', layout === 'vertical');
+    this.minimap.setSplit(layout !== 'none');
     sp.scaleLods(this.track.root, (layout === 'none' ? 1 : SPLIT_LOD_SCALE) * this.lodQuality);
     if (layout === 'none') {
       this.cameraRig.resize(w / Math.max(1, h));
       this.split.restoreSolo(this.renderer, this.models);
       this.renderer.info.autoReset = true;
     } else this.renderer.info.autoReset = false;
+  }
+
+  /**
+   * Écran partagé : la minimap masquée (touche N, préférence persistée) est annoncée au départ — à 2, l'aide « N »
+   * du HUD solo est masquée et rien d'autre n'indiquerait qu'elle existe (retour PO « pas de minimap à 2 »).
+   */
+  private announceHiddenMinimap(): void {
+    if (this.minimap.isSplit && !this.minimap.preference) this.hud.toast('Minimap masquée — touche N pour l’afficher');
   }
 
   /** Grand Prix (podium) : repasse en vue solo plein écran (viewport, HUD, caméra). */
@@ -822,6 +831,7 @@ export class Game {
     this.hud.showPause(false);
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
+    this.announceHiddenMinimap();
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
@@ -916,6 +926,7 @@ export class Game {
     this.hud.hideResults();
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
+    this.announceHiddenMinimap();
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);

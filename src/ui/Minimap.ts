@@ -22,7 +22,13 @@ import { getA11yPrefs, PLAYER_PALETTES } from './a11yPrefs';
 /** Taille CSS de la minimap (px). */
 export const MINIMAP_SIZE = 180;
 const PAD = 12;
-const STORAGE_KEY = 'elysee-kart.minimap';
+/** Préférence N du solo (et en ligne à 1 joueur). */
+export const MINIMAP_STORAGE_KEY = 'elysee-kart.minimap';
+/**
+ * Préférence N de l'écran partagé (2 joueurs sur un poste, hors ligne ou en ligne) — clé distincte : un N pressé
+ * en solo (ou avec l'ancienne minimap de l'écran partagé, peu visible) ne masque plus la minimap à 2 (retour PO).
+ */
+export const MINIMAP_SPLIT_STORAGE_KEY = 'elysee-kart.minimap.split';
 /** Raccourcis découverts : `{ [circuit]: string[] (noms) }`. */
 export const SHORTCUTS_STORAGE_KEY = 'elysee-kart.shortcuts';
 /** Cadence maximale de redessin (Hz). */
@@ -46,9 +52,9 @@ interface TrackLayer {
   proj: MinimapProjection;
 }
 
-function loadPref(): boolean {
+function loadPref(key: string): boolean {
   try {
-    return globalThis.localStorage?.getItem(STORAGE_KEY) !== '0';
+    return globalThis.localStorage?.getItem(key) !== '0';
   } catch {
     return true;
   }
@@ -85,7 +91,13 @@ export class Minimap {
   private readonly layers = new Map<TrackData, TrackLayer>();
   private layer: TrackLayer | null = null;
   private track: TrackData | null = null;
-  private enabled = loadPref();
+  /** Préférences N : solo / écran partagé ; `split` choisit celle qui s'applique. */
+  private enabledSolo = loadPref(MINIMAP_STORAGE_KEY);
+  private enabledSplit = loadPref(MINIMAP_SPLIT_STORAGE_KEY);
+  private split = false;
+  private get enabled(): boolean {
+    return this.split ? this.enabledSplit : this.enabledSolo;
+  }
   /** Médaillons pré-rendus par kart : visage neutre / grimace (null sans DOM). */
   private medals: (HTMLCanvasElement | null)[] = [];
   private medalsOuch: (HTMLCanvasElement | null)[] = [];
@@ -137,10 +149,22 @@ export class Minimap {
     this.applyVisibility();
   }
 
+  /** Écran partagé actif (2 joueurs sur ce poste) : la préférence N de l'écran partagé s'applique. */
+  setSplit(v: boolean): void {
+    if (v === this.split) return;
+    this.split = v;
+    this.applyVisibility();
+  }
+  get isSplit(): boolean {
+    return this.split;
+  }
+
   toggle(): void {
-    this.enabled = !this.enabled;
+    const on = !this.enabled;
+    if (this.split) this.enabledSplit = on;
+    else this.enabledSolo = on;
     try {
-      globalThis.localStorage?.setItem(STORAGE_KEY, this.enabled ? '1' : '0');
+      globalThis.localStorage?.setItem(this.split ? MINIMAP_SPLIT_STORAGE_KEY : MINIMAP_STORAGE_KEY, on ? '1' : '0');
     } catch {
       /* stockage indisponible : préférence non persistée */
     }

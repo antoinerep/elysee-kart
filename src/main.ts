@@ -81,7 +81,7 @@ export interface GameDebugApi {
   tagVisible(i: number): boolean;
   readonly cameraTailgate: number;
   /** v0.2.2 — minimap : affichée, coût moyen (ms), projection courante. */
-  readonly minimap: { visible: boolean; ms: number; scale: number };
+  readonly minimap: { visible: boolean; ms: number; scale: number; preference: boolean; split: boolean };
   /** v0.2.3 — force l'usage de l'objet / de la signature d'un concurrent (bots compris). */
   forceUse(racerId: number, what: 'item' | 'signature'): void;
   /** v0.2.3 — lisibilité des pouvoirs : derniers bandeaux, fiche, journal, sous-titre, état des karts, télégraphe. */
@@ -367,7 +367,7 @@ window.__game = {
   },
   get minimap() {
     const m = game.minimap;
-    return { visible: m.visible, ms: m.lastMs, scale: m.projection?.scale ?? 0 };
+    return { visible: m.visible, ms: m.lastMs, scale: m.projection?.scale ?? 0, preference: m.preference, split: m.isSplit };
   },
   forceUse: (id, what) => game.race.forceUse(id, what),
   get powers() {

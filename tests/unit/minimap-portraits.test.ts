@@ -168,4 +168,31 @@ describe('minimap — médaillons des pilotes', () => {
     mm2.bind(fakeRace(2), track, { trackId: 'lyon-test' });
     expect(mm2.discoveredShortcuts).toEqual(['Traboule']);
   });
+  it('préférence N distincte en écran partagé : un N du solo (persisté) ne masque pas la minimap à 2', async () => {
+    const { Minimap, MINIMAP_STORAGE_KEY, MINIMAP_SPLIT_STORAGE_KEY } = await import('../../src/ui/Minimap');
+    const root = { appendChild: () => undefined, classList: { toggle: () => true } } as unknown as HTMLElement;
+    store.set(MINIMAP_STORAGE_KEY, '0'); // ancien état du PO : N pressé (solo / ancienne minimap à 2)
+    store.delete(MINIMAP_SPLIT_STORAGE_KEY);
+    const mm = new Minimap(root);
+    mm.setRaceActive(true);
+    expect(mm.visible).toBe(false); // solo : préférence respectée
+    mm.setSplit(true);
+    expect(mm.isSplit).toBe(true);
+    expect(mm.visible).toBe(true); // 2 joueurs : affichée par défaut
+    mm.toggle(); // N à 2 : persisté sous la clé de l'écran partagé seulement
+    expect(mm.visible).toBe(false);
+    expect(store.get(MINIMAP_SPLIT_STORAGE_KEY)).toBe('0');
+    expect(store.get(MINIMAP_STORAGE_KEY)).toBe('0');
+    mm.setSplit(false);
+    mm.toggle();
+    expect(store.get(MINIMAP_STORAGE_KEY)).toBe('1');
+    expect(store.get(MINIMAP_SPLIT_STORAGE_KEY)).toBe('0');
+    const mm2 = new Minimap(root); // rechargement
+    mm2.setRaceActive(true);
+    expect(mm2.visible).toBe(true);
+    mm2.setSplit(true);
+    expect(mm2.visible).toBe(false);
+    store.delete(MINIMAP_STORAGE_KEY);
+    store.delete(MINIMAP_SPLIT_STORAGE_KEY);
+  });
 });
