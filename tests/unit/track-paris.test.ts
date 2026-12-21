@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createParisTrack, createTrack, meta, PARIS_STAIRS_SPEED } from '../../src/track/cities/paris';
+import { createParisTrack, createTrack, meta, PARIS_PASSAGE } from '../../src/track/cities/paris';
+import { buildParisLayout } from '../../src/track/props/paris/layout';
+import { Kart } from '../../src/physics/Kart';
+import { CHECKPOINT_MAX_STEP_T, ENGINE_ACCEL, FIXED_DT, KART_RADIUS, MAX_SPEED, TURN_RATE_HIGH } from '../../src/physics/tuning';
+import { getBotShortcuts, shortcutGain } from '../../src/ai/shortcutPaths';
+import { getRacingLine } from '../../src/ai/racingLine';
+import { AI_LEVELS, AI_SHORTCUT_MIN_GAIN } from '../../src/ai/aiTuning';
+import { resolveObstacleCollisions } from '../../src/physics/collisions';
+import { centerPath, densify, gatesPassed, pilot, smooth } from './helpers/shortcutPilot';
 
 const track = createParisTrack();
 const gp = track.gameplay;
@@ -14,10 +22,10 @@ function frame(t: number): { p: THREE.Vector3; tan: THREE.Vector3; right: THREE.
   sp.frameAt(t * L, p, tan, right);
   return { p, tan, right };
 }
-/** Zone documentée de l'épingle du Sacré-Cœur (escaliers de la Butte) : branches volontairement proches. */
+/** Zone documentée de l'épingle du Sacré-Cœur : branches volontairement proches (terre-plein entre les deux). */
 const inButte = (t: number): boolean => {
-  const a = gp.stairs.t0 - 40 / L;
-  const b = gp.stairs.t1 + 30 / L;
+  const a = gp.butte.t0 - 40 / L;
+  const b = gp.butte.t1 + 30 / L;
   return t >= a && t <= b;
 };
 
@@ -114,7 +122,7 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     expect(cps.length).toBeLessThanOrEqual(16);
     expect(cps[0]).toBe(0);
     for (let i = 1; i < cps.length; i++) expect(cps[i]).toBeGreaterThan(cps[i - 1]);
-    for (const c of cps) expect(c > gp.stairs.t0 && c < gp.stairs.t1).toBe(false);
+    for (const c of cps) expect(c > gp.butte.t0 && c < gp.butte.t1).toBe(false);
     for (let i = 0; i < sp.n; i += 6) {
       for (let j = i + 6; j < sp.n; j += 6) {
         const ti = i / sp.n;
@@ -151,20 +159,10 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     expect(g?.speedMult ?? 1).toBe(1);
   });
 
-  it('escaliers de la Butte : raccourci praticable entre les branches (cobbles lents)', () => {
-    const st = gp.stairs;
-    const mx = (st.ax + st.bx) / 2;
-    const g = track.sampleGround(mx, st.az);
-    expect(g).not.toBeNull();
-    expect(g?.surface).toBe('cobbles');
-    expect(g?.speedMult).toBe(PARIS_STAIRS_SPEED);
-    // le point milieu est entre les murs (raccourci physiquement possible)
-    expect(Math.abs(track.project(new THREE.Vector3(mx, 0, st.az)).lateral)).toBeLessThan(track.wallHalfWidth - 0.5);
-  });
-
   it('obstacles mobiles de l’Étoile : 6 voitures qui tournent via update, jamais sous l’Arc', () => {
-    const obs = track.movingObstacles;
-    expect(obs.length).toBe(6);
+    // 6 voitures, puis les colonnes fixes de la Galerie de la Madeleine
+    expect(track.movingObstacles.length).toBe(6 + PARIS_PASSAGE.pillars.length);
+    const obs = track.movingObstacles.slice(0, 6);
     track.update(1 / 60, 0);
     const before = obs.map((o) => o.position.clone());
     track.update(1 / 60, 2);
@@ -186,7 +184,7 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     if (Math.abs(pr.lateral) < track.roadHalfWidth) expect(v.dot(pr.tangent)).toBeGreaterThan(0);
   });
 
-  it('budget : < 90 draw calls et < 180 k triangles', () => {
+  it('budget : < 90 draw calls et ≤ 150 k triangles', () => {
     let calls = 0;
     let tris = 0;
     const count = (o: THREE.Object3D): void => {
@@ -206,7 +204,7 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     count(track.root);
     console.info(`[paris] longueur ${L.toFixed(0)} m, draw calls ${calls}, triangles ${Math.round(tris)}`);
     expect(calls).toBeLessThan(90);
-    expect(tris).toBeLessThan(180_000);
+    expect(tris).toBeLessThanOrEqual(150_000);
   });
 
   it('géométries d’InstancedMesh avec attribut color (sinon rendu noir)', () => {
@@ -215,4 +213,215 @@ describe('Paris — Grand Prix de l’Étoile', () => {
       if (im.isInstancedMesh) expect(im.geometry.getAttribute('color')).toBeDefined();
     });
   });
+});
+
+describe('Paris — raccourci « Galerie de la Madeleine » (passage couvert à pads)', () => {
+  const ps = track.passage;
+  const sc = track.shortcuts?.[0];
+
+  it('déclaré pour la minimap, les pièces et les bots ; entrée avant la sortie, chemin plus court', () => {
+    expect(track.shortcuts?.length).toBe(1);
+    expect(sc?.name).toBe(PARIS_PASSAGE.name);
+    let dT = ps.exitT - ps.entryT;
+    if (dT < 0) dT += 1;
+    expect(dT * L).toBeGreaterThan(ps.length + 15);
+    expect(dT).toBeLessThan(0.05);
+    // aucune porte de checkpoint n'est sautée : t interpolé dans le couloir (pas de saut de t)
+    const mid = ps.path[Math.floor(ps.path.length / 2)];
+    const tm = track.project(mid).t;
+    expect(tm).toBeGreaterThan(ps.entryT);
+    expect(tm).toBeLessThan(ps.exitT);
+    expect(track.touchShortcuts?.(mid)).toBe(0);
+  });
+
+  it('praticable (sol route/boost, entre les butées) et hors de la chaussée en son milieu', () => {
+    const limit = track.wallHalfWidth - KART_RADIUS;
+    for (const p of densify(ps.path, 0.5)) {
+      const g = track.sampleGround(p.x, p.z);
+      expect(['road', 'boost']).toContain(g?.surface);
+      expect(Math.abs((g?.height ?? 99) - p.y)).toBeLessThan(0.3);
+      expect(Math.abs(track.project(p).lateral)).toBeLessThan(limit);
+    }
+    const mid = ps.path[Math.floor(ps.path.length / 2)];
+    expect(Math.abs(ps.corridor.baseProject(mid).lateral)).toBeGreaterThan(track.wallHalfWidth);
+  });
+
+  it('contient des pads de boost (au moins 2), hors de la chaussée principale', () => {
+    expect(ps.pads.length).toBeGreaterThanOrEqual(2);
+    for (const pad of ps.pads) {
+      const g = track.sampleGround(pad.center.x, pad.center.z);
+      expect(g?.surface).toBe('boost');
+      // le pad est dans le passage : un kart qui reste sur la route ne peut pas l'attraper
+      for (const u of [-pad.halfLength, 0, pad.halfLength]) {
+        for (const v of [-pad.halfWidth, 0, pad.halfWidth]) {
+          const x = pad.center.x + pad.dir.x * u - pad.dir.z * v;
+          const z = pad.center.z + pad.dir.z * u + pad.dir.x * v;
+          expect(Math.abs(ps.corridor.baseProject(new THREE.Vector3(x, 0, z)).lateral)).toBeGreaterThan(track.roadHalfWidth);
+        }
+      }
+    }
+    // ailleurs dans le passage : pas de boost
+    const p0 = ps.path[1];
+    expect(track.sampleGround(p0.x, p0.z)?.surface).not.toBe('boost');
+  });
+
+  it('gain 1,0–1,8 s en 150cc (même pilote), pads franchis, colonnes évitées', () => {
+    const sIn = ps.entryT * L;
+    let sOut = ps.exitT * L;
+    if (sOut < sIn) sOut += L;
+    const s0 = sIn - 90;
+    const s1 = sOut + 70;
+    const side = -1; // entrée à gauche
+    const pre = centerPath(sp, s0, sIn - 10, (s) => side * 4 * Math.max(0, Math.min(1, (s - (sIn - 40)) / 28)));
+    const post = centerPath(sp, sOut + 10, s1, (s) => side * 4 * Math.max(0, 1 - (s - (sOut + 10)) / 28));
+    const route = smooth(densify([...pre, ...ps.path, ...post], 1), 3, 2);
+    let pads = 0;
+    let bumps = 0;
+    const cut = pilot(track, route, {
+      startSpeed: 24,
+      latAcc: 20,
+      onStep: (k) => {
+        const b0 = k.bumpCount;
+        resolveObstacleCollisions([k], track.movingObstacles);
+        bumps += k.bumpCount - b0;
+        pads = k.boostPadCount;
+      },
+    });
+    const main = pilot(createParisTrack(), smooth(densify(centerPath(sp, s0, s1), 1), 8, 3), { startSpeed: 24, latAcc: 20 });
+    const gain = main.time - cut.time;
+    console.info(
+      `[paris] ${PARIS_PASSAGE.name} : passage ${ps.length.toFixed(0)} m pour ${(sOut - sIn).toFixed(0)} m de route ; principal ${main.time.toFixed(2)} s, raccourci ${cut.time.toFixed(2)} s ⇒ gain ${gain.toFixed(2)} s · pads ${pads} · colonnes touchées ${bumps} · murs ${cut.wallHits}`,
+    );
+    expect(cut.reached).toBe(true);
+    expect(main.reached).toBe(true);
+    expect(cut.respawns).toBe(0);
+    expect(cut.wallHits).toBe(0);
+    expect(bumps).toBe(0);
+    expect(pads).toBe(ps.pads.length);
+    expect(cut.surfaces.has('boost')).toBe(true);
+    expect(cut.maxTJump).toBeLessThan(CHECKPOINT_MAX_STEP_T / 5);
+    expect(gain).toBeGreaterThanOrEqual(1.0);
+    expect(gain).toBeLessThanOrEqual(1.8);
+    // (tour complet par la Galerie, portes dans l'ordre : tests/unit/track-shortcuts.test.ts)
+  });
+
+  it('risque : couper la corde du virage central fait percuter les colonnes de fonte', () => {
+    expect(ps.pillars.length).toBe(PARIS_PASSAGE.pillars.length);
+    // ligne « trop serrée » : l'axe décalé vers l'intérieur du virage, au niveau des colonnes
+    const inner = ps.path.map((p, i) => {
+      const a = ps.path[Math.max(0, i - 1)];
+      const b = ps.path[Math.min(ps.path.length - 1, i + 1)];
+      const d = new THREE.Vector3().subVectors(b, a).setY(0).normalize();
+      const pl = ps.pillars[0].position;
+      const n = new THREE.Vector3(-d.z, 0, d.x);
+      const sgn = Math.sign((pl.x - p.x) * n.x + (pl.z - p.z) * n.z) || 1;
+      const f = Math.sin((Math.PI * i) / (ps.path.length - 1));
+      return p.clone().addScaledVector(n, sgn * 3.3 * f * f);
+    });
+    let bumps = 0;
+    pilot(track, smooth(densify(inner, 1), 2, 1), {
+      startSpeed: 18,
+      latAcc: 20,
+      onStep: (k) => {
+        const b0 = k.bumpCount;
+        resolveObstacleCollisions([k], track.movingObstacles);
+        bumps += k.bumpCount - b0;
+      },
+    });
+    expect(bumps).toBeGreaterThan(0);
+  });
+
+  it('terre-plein de l’épingle du Sacré-Cœur : impossible de couper d’une branche à l’autre', () => {
+    const h = buildParisLayout(false).centers.butte;
+    for (const [x, fromZ, dir] of [
+      [h.x + 12, h.z + 8, -1],
+      [h.x + 25, h.z - 8, 1],
+      [h.x + 6, h.z + 7, -1],
+    ] as const) {
+      const k = new Kart(track, { difficulty: '150cc' });
+      const g = track.sampleGround(x, fromZ);
+      k.reset(new THREE.Vector3(x, g?.height ?? 17, fromZ), dir < 0 ? Math.PI : 0);
+      for (let i = 0; i < 240; i++) k.step(FIXED_DT, { steer: 0, throttle: 1, brake: 0, drift: false, trick: false, useItem: false });
+      // le kart reste de son côté du muret
+      expect((k.position.z - h.z) * -dir).toBeGreaterThan(1.0);
+    }
+  });
+
+  /** Simulation partagée : 3 bots Élysée (115 s, physique + obstacles), usage de la Galerie et pads du passage. */
+  let botRun: Promise<{ dist: number[]; used: boolean[]; padsIn: number[]; respawns: number[]; gates: number[] }> | null = null;
+  const runBots = (): Promise<{ dist: number[]; used: boolean[]; padsIn: number[]; respawns: number[]; gates: number[] }> => {
+    botRun ??= (async () => {
+      const { createBotBrain } = await import('../../src/ai/BotDriver');
+      const { makeContext, makeRacer } = await import('./aiHelpers');
+      const t = createParisTrack();
+      const slots = t.gridSlots ?? [];
+      const karts: Kart[] = [];
+      const racers = [];
+      for (let i = 0; i < 3; i++) {
+        const k = new Kart(t, { difficulty: 'elysee' });
+        k.reset(slots[i].position, Math.atan2(slots[i].forward.x, slots[i].forward.z));
+        karts.push(k);
+        const r = makeRacer(i, k);
+        r.isPlayer = false;
+        racers.push(r);
+      }
+      const ctx = makeContext(t, racers, 'elysee');
+      const brains = racers.map((_, i) => createBotBrain({ difficulty: 'elysee', lineOffset: (i - 1) * 2, seed: 7 + i, skill: 1 }));
+      const prevT = karts.map((k) => t.project(k.position).t);
+      const dist = karts.map(() => 0);
+      const ts: number[][] = karts.map((k) => [t.project(k.position).t]);
+      const used = karts.map(() => false);
+      const padsIn = karts.map(() => 0);
+      const cor = t.passage.corridor;
+      let time = 0;
+      for (let step = 0; step < 115 * 120; step++) {
+        time += FIXED_DT;
+        t.update(FIXED_DT, time);
+        for (let i = 0; i < karts.length; i++) brains[i].update(FIXED_DT, racers[i], ctx);
+        for (let i = 0; i < karts.length; i++) {
+          const k = karts[i];
+          const before = k.boostPadCount;
+          k.step(FIXED_DT, racers[i].input);
+          const inPassage = cor.captures(k.position.x, k.position.z, cor.baseProject(k.position).lateral);
+          if (inPassage) used[i] = true;
+          if (inPassage && k.boostPadCount > before) padsIn[i]++;
+        }
+        resolveObstacleCollisions(karts, t.movingObstacles);
+        for (let i = 0; i < karts.length; i++) {
+          const k = karts[i];
+          let d = k.trackT - prevT[i];
+          if (d < -0.5) d += 1;
+          if (d > 0.5) d -= 1;
+          dist[i] += d;
+          prevT[i] = k.trackT;
+          ts[i].push(k.trackT);
+          racers[i].progress = dist[i] * t.length;
+        }
+        ctx.raceTime += FIXED_DT;
+      }
+      const cps = t.checkpoints ?? [];
+      const out = { dist, used, padsIn, respawns: karts.map((k) => k.respawnCount), gates: ts.map((list) => gatesPassed(cps, list, 1)) };
+      console.info(
+        `[paris] bots Élysée en 115 s : tours ${dist.map((d) => d.toFixed(2)).join(' / ')} · Galerie prise ${used.join('/')} · pads du passage ${padsIn.join('/')} · respawns ${out.respawns.join('/')}`,
+      );
+      return out;
+    })();
+    return botRun;
+  };
+
+  it('bots Élysée : bouclent un tour valide (portes dans l’ordre) avec la Galerie installée', async () => {
+    const r = await runBots();
+    for (const d of r.dist) expect(d).toBeGreaterThan(1.0);
+    for (const n of r.respawns) expect(n).toBe(0);
+    for (const g of r.gates) expect(g).toBeGreaterThanOrEqual((track.checkpoints ?? []).length);
+  }, 120_000);
+
+  // Les bots ne prennent un raccourci que si leur modèle (src/ai/shortcutPaths.ts, `shortcutGain`, fichier de
+  // agent-ai-gameplay) le juge rentable : ce test suit ce verdict (il est actif avec le modèle actuel).
+  const botGain = shortcutGain(track, getBotShortcuts(track)[0], getRacingLine(track), MAX_SPEED, ENGINE_ACCEL, TURN_RATE_HIGH * AI_LEVELS.elysee.turnSafety);
+  it.skipIf(botGain <= AI_SHORTCUT_MIN_GAIN)('bots Élysée : prennent la Galerie et ses pads', async () => {
+    const r = await runBots();
+    expect(r.used.some(Boolean)).toBe(true);
+    expect(r.padsIn.some((n) => n > 0)).toBe(true);
+  }, 120_000);
 });

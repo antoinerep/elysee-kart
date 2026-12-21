@@ -23,7 +23,6 @@ import {
   addGuichets,
   addIenaStatue,
   addLouvreWing,
-  addNotreDame,
   addObelisk,
   addPeniche,
   addPyramid,
@@ -34,6 +33,8 @@ import {
   buildArcLow,
 } from './monuments';
 import { facadeMaterial, facadeModuleGeometry } from './facade';
+import { PARIS_PASSAGE, buildPassageDecor, createPassageSigns } from './passage';
+import { buildNotreDame } from './notreDame';
 import { buildEiffelGeometry, eiffelLatticeMaterial } from './eiffel';
 import {
   addBikeStation,
@@ -55,6 +56,8 @@ export interface ParisPlacement {
   s(name: string, offset?: number): number;
   /** Zones sans bâtiments ni arbres en plus (variante « grève » : rue barrée laissée dégagée). */
   exclusions?: Array<{ x: number; z: number; r: number }>;
+  /** Raccourci de la Galerie de la Madeleine : axe (monde) et colonnes de fonte. */
+  passage?: { path: THREE.Vector3[]; pillars: THREE.Vector3[] };
 }
 
 /** Description d'une zone de circulation de l'Étoile, utilisée par `paris.ts`. */
@@ -132,6 +135,11 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   const exclusions: Array<{ x: number; z: number; r: number }> = [...(ctx.exclusions ?? [])];
   const excluded = (x: number, z: number, pad: number): boolean =>
     exclusions.some((e) => (e.x - x) ** 2 + (e.z - z) ** 2 < (e.r + pad) ** 2);
+  // Galerie de la Madeleine : aucun immeuble, arbre, réverbère ni mobilier dans le passage et ses bâtiments.
+  if (ctx.passage) {
+    const pts = ctx.passage.path;
+    for (let i = 0; i < pts.length; i += 2) exclusions.push({ x: pts[i].x, z: pts[i].z, r: PARIS_PASSAGE.halfWidth + 5 });
+  }
 
   // -------------------------------------------------------------------------
   // Trottoirs / esplanades : bandes plates au niveau de la route (cachent les talus)
@@ -267,7 +275,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   const addLamps = (s0: number, s1: number, step: number): void => {
     for (const side of [-1, 1] as const)
       rowAlong(s0, s1, side, W + 1.2, step, (x, y, z) => {
-        if (clear(x, z, 0.6)) lampSpots.push([x, y - 0.02, z]);
+        if (clear(x, z, 0.6) && !excluded(x, z, 0)) lampSpots.push([x, y - 0.02, z]);
       });
   };
   /**
@@ -437,18 +445,66 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   }
 
   // -------------------------------------------------------------------------
-  // 7. Notre-Dame sur l'île de la Cité (façade tournée vers le parvis/la boucle)
+  // 7. Notre-Dame (héros) sur l'île de la Cité : la Seine se divise autour de l'île, la façade
+  //    occidentale regarde la boucle du parvis, la nef et la flèche se lisent de profil depuis les quais.
   // -------------------------------------------------------------------------
   {
     const c = centers.notreDame;
     const y = layout.markers.notreDame.y;
+    // parvis (île centrale de la boucle)
     kit.put(ground, frameAt(c.x, 0, c.z), kit.cyl12, 0, (y - 0.05 + groundY - 1) / 2, 0, 12, y - 0.05 - (groundY - 1), 12, PARIS.pave);
-    // île : dalle sous la cathédrale
-    kit.put(ground, frameAt(c.x + 82, 0, c.z), kit.box, 0, (y - 0.05 + groundY - 1) / 2, 0, 80, y - 0.05 - (groundY - 1), 46, PARIS.stoneShade);
-    kit.put(ground, frameAt(c.x + 50, y - 0.02, c.z), kit.box, 0, 0, 0, 14, 0.04, 40, PARIS.pave);
-    addNotreDame(kit, props, frameAt(c.x + 50, y, c.z, -Math.PI / 2));
-    exclusions.push({ x: c.x + 82, z: c.z, r: 50 });
-    for (const dz of [-16, 16]) for (let k = 0; k < 3; k++) treeSpots.push([c.x + 96 + k * 9, y, c.z + dz, 0.9]);
+    // bras de Seine autour de l'île (sous la dalle de l'île) et quais de pierre
+    const ix0 = c.x + 42;
+    const ix1 = c.x + 160;
+    water.quad(
+      v0.set(ix0 - 6, SEINE_Y, c.z - 52),
+      v1.set(ix1 + 60, SEINE_Y, c.z - 52),
+      v2.set(ix1 + 60, SEINE_Y, c.z + 52),
+      v3.set(ix0 - 6, SEINE_Y, c.z + 52),
+      C(PARIS.seine),
+      UP,
+    );
+    const islandH = y - 0.05 - (groundY - 1);
+    kit.put(ground, frameAt((ix0 + ix1) / 2, 0, c.z), kit.box, 0, (y - 0.05 + groundY - 1) / 2, 0, ix1 - ix0, islandH, 62, PARIS.stoneShade);
+    kit.put(ground, frameAt(ix1, 0, c.z), kit.cyl12, 0, (y - 0.05 + groundY - 1) / 2, 0, 31, islandH, 31, PARIS.stoneShade);
+    // pelouses et allées (square Jean-XXIII à l'est), parvis pavé devant la façade
+    kit.put(ground, frameAt(ix0 + 14, y - 0.02, c.z), kit.box, 0, 0, 0, 26, 0.04, 58, PARIS.pave);
+    kit.put(ground, frameAt(ix1 + 4, y - 0.02, c.z), kit.cyl12, 0, 0, 0, 26, 0.04, 26, PARIS.lawn);
+    for (const dz of [-27, 27]) kit.put(ground, frameAt((ix0 + ix1) / 2 + 10, y - 0.02, c.z + dz), kit.box, 0, 0, 0, ix1 - ix0 - 30, 0.04, 6, PARIS.lawn);
+    // passerelle reliant la boucle du parvis à l'île (sur le bras de Seine)
+    kit.put(ground, frameAt(c.x + 34, 0, c.z), kit.box, 0, (y - 0.05 + groundY - 1) / 2, 0, 18, islandH, 30, PARIS.stoneShade);
+    // la cathédrale (héros : détail + contour + vitraux de près, coque simple de loin)
+    const nd = buildNotreDame(kit);
+    const lod = new THREE.LOD();
+    lod.name = 'notreDame';
+    const hi = new THREE.Group();
+    const solid = new THREE.Mesh(nd.solid, track.materials.structure);
+    solid.name = 'notreDameSolid';
+    solid.castShadow = true;
+    solid.receiveShadow = true;
+    const glassMesh = new THREE.Mesh(nd.glass, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    glassMesh.name = 'notreDameGlass';
+    hi.add(solid, createOutline(nd.hull, 0.16), glassMesh);
+    const lo = new THREE.Mesh(nd.low, track.materials.structure);
+    lo.name = 'notreDameLow';
+    lod.addLevel(hi, 0);
+    lod.addLevel(lo, 420);
+    // façade à l'ouest de l'île, regard vers la boucle (−x monde) : rotation −π/2 (repère direct)
+    lod.position.set(ix0 + 8, y, c.z);
+    lod.rotation.y = -Math.PI / 2;
+    heroes.push(lod);
+    exclusions.push({ x: (ix0 + ix1) / 2, z: c.z, r: 80 });
+    // arbres du square (pointe est) et des quais de l'île
+    for (const [dx, dz] of [
+      [-6, -14],
+      [4, 12],
+      [10, -4],
+      [-8, 6],
+      [16, 10],
+      [14, -16],
+    ] as const)
+      treeSpots.push([ix1 + 6 + dx, y, c.z + dz, 0.85]);
+    for (let k = 0; k < 6; k++) for (const dz of [-28, 28]) treeSpots.push([ix0 + 30 + k * 13, y, c.z + dz, 0.8]);
   }
 
   // -------------------------------------------------------------------------
@@ -519,24 +575,23 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     kit.put(ground, frameAt(sc.x, yTop - 0.02, sc.z), kit.box, 0, 0, 0, 34, 0.04, 34, PARIS.pave);
     addSacreCoeur(kit, props, frameAt(sc.x - 2, yTop - 0.05, sc.z, Math.PI / 2));
     exclusions.push({ x: sc.x, z: sc.z, r: 34 });
-    // Escaliers de la Butte : marches entre les deux branches de l'épingle (raccourci) + haies
-    for (let k = -2; k < 11; k++) {
-      const u0 = k * 2;
-      const u1 = u0 + 2;
-      const col = k % 2 === 0 ? C(PARIS.stoneLight) : C(PARIS.stoneShade);
-      decal.quad(
-        v0.set(h.x + u0, yTop + 0.03, h.z - 4),
-        v1.set(h.x + u1, yTop + 0.03, h.z - 4),
-        v2.set(h.x + u1, yTop + 0.03, h.z + 4),
-        v3.set(h.x + u0, yTop + 0.03, h.z + 4),
-        col,
-        UP,
-      );
-    }
-    for (const dz of [-2.5, 2.5]) kit.put(props, frameAt(h.x - 2.5, yTop, h.z + dz), kit.box, 0, 0.5, 0, 2.5, 1, 1.2, PARIS.foliageDark);
-    for (const dz of [-3.6, 3.6]) {
-      // 2 lampadaires par côté seulement : le demi-tour du raccourci (escaliers) passe à x ≈ h.x + 14
-      for (let k = 0; k < 2; k++) lampSpots.push([h.x + 2 + k * 6, yTop, h.z + dz]);
+    // Terre-plein de l'épingle (infranchissable, cf. installButteMedian) : muret de pierre, haie taillée,
+    // jardinières et réverbères entre les deux branches.
+    {
+      const x0 = h.x + 2;
+      const x1 = h.x + 44;
+      const segs = 7;
+      for (let k = 0; k < segs; k++) {
+        const xa = x0 + ((x1 - x0) * k) / segs;
+        const xb = x0 + ((x1 - x0) * (k + 1)) / segs;
+        const xm = (xa + xb) / 2;
+        const g = track.sampleGround(xm, h.z);
+        const y = g ? g.height : yTop;
+        const m = frameAt(xm, y, h.z);
+        kit.put(props, m, kit.box, 0, 0.45, 0, xb - xa + 0.05, 0.9, 2.0, PARIS.stoneShade);
+        kit.put(props, m, kit.box, 0, 0.95, 0, xb - xa + 0.1, 0.12, 2.2, PARIS.stoneLight);
+        kit.put(props, m, kit.box, 0, 1.45, 0, xb - xa - 0.4, 0.9, 1.4, PARIS.foliageDark);
+      }
     }
     // Descente : maisons puis immeubles, arbres
     for (const side of [-1, 1] as const) {
@@ -584,6 +639,26 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     fMesh.position.copy(new THREE.Vector3(0, 22.3, -44).applyMatrix4(pal));
     track.decor.add(fMesh);
     flagMesh = fMesh;
+  }
+
+  // -------------------------------------------------------------------------
+  // Raccourci : Galerie de la Madeleine (passage couvert à l'angle de la rue Royale)
+  // -------------------------------------------------------------------------
+  if (ctx.passage) {
+    const pd = buildPassageDecor(
+      {
+        kit,
+        path: ctx.passage.path,
+        props,
+        ground,
+        decal,
+        groundY,
+        onRoad: (x, z, margin) => Math.abs(spline.lateralOf(x, z)) <= R + margin,
+      },
+      ctx.passage.pillars,
+    );
+    const signs = createPassageSigns(pd.portals);
+    if (signs) track.decor.add(signs);
   }
 
   // -------------------------------------------------------------------------
@@ -667,7 +742,8 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
 
   // Bateau-mouche : va-et-vient sur la Seine (1 draw call, animé)
   {
-    const pts = SEINE_PATH.slice(0, 5).map(([x, z]) => new THREE.Vector3(x, SEINE_Y + 0.5, z - 4));
+    // départ à l'ouest de l'île de la Cité (le bras principal passe sous la boucle du parvis)
+    const pts = SEINE_PATH.slice(0, 5).map(([x, z], i) => new THREE.Vector3(i === 0 ? centers.notreDame.x + 30 : x, SEINE_Y + 0.5, z - 4));
     const lens: number[] = [0];
     for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + pts[i].distanceTo(pts[i - 1]));
     const total = lens[lens.length - 1];

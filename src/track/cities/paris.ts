@@ -8,20 +8,24 @@
  *  passe entre les 4 piliers, pad 3) → voie sur berge (pont-tunnel, bouquinistes, péniches, rampe +
  *  petit tremplin) → boucle du parvis de Notre-Dame → cour du Louvre (slalom des pyramides, guichets)
  *  → montée pavée de Montmartre (+15 m, deux courbes R 22, surface 'cobbles') → épingle du Sacré-Cœur
- *  (raccourci : escaliers de la Butte) → grand tremplin à la bascule → descente → Palais de l'Élysée
- *  → rue Royale (virage à gauche R 30) → Concorde.
+ *  (terre-plein infranchissable) → grand tremplin à la bascule → descente → Palais de l'Élysée
+ *  → rue Royale (virage à gauche R 30 ; raccourci : Galerie de la Madeleine, passage couvert à pads) → Concorde.
  *
  * Géographie compressée et assumée (DESIGN §7). Repère carte : x = est, z = sud.
  */
 import * as THREE from 'three';
-import type { GroundHit, TrackCreateOptions, TrackData } from '../../core/types';
+import type { GroundHit, TrackCreateOptions, TrackData, TrackProjection } from '../../core/types';
+import { KART_RADIUS } from '../../physics/tuning';
 import type { TrackMeta } from '../registry';
 import { buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
+import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
+
+export { PARIS_PASSAGE, parisPassagePath } from '../props/paris/passage';
 
 export const meta: TrackMeta = {
   id: 'paris',
@@ -37,32 +41,14 @@ export const PARIS_WALL_HALF_WIDTH = 15;
 /** Talus court : la ville est faite de trottoirs/esplanades posés au niveau de la route. */
 const EMBANKMENT = 12;
 const GROUND_Y = -3;
-const SAMPLES = 2400;
+/** Échantillons de la spline (pas ≈ 1,1 m, comme les autres circuits) : budget de triangles du terrain. */
+const SAMPLES = 2000;
 
 /** Surfaces (DESIGN §7.6 + recommandations de types.ts). */
 export const PARIS_COBBLES_GRIP = 0.8;
 export const PARIS_COBBLES_SPEED = 0.95;
-/** Escaliers de la Butte (raccourci) : bosses en série ⇒ vmax ×0,55 (rentable surtout en boost). */
-export const PARIS_STAIRS_GRIP = 0.8;
-export const PARIS_STAIRS_SPEED = 0.55;
-
-/**
- * Raccourci « Escaliers de la Butte » (retour PO) : à droite avant l'épingle du Sacré-Cœur, un
- * demi-tour serré (R 12 m) par les escaliers qui grimpent (+3 m) jusqu'à la branche haute.
- * Couloir de 10 m, surface 'cobbles' (marches : vmax ×0.7, grip ×0.8). Aucune porte n'est sautée.
- * Repères relatifs au centre de l'épingle (`layout.centers.butte`).
- */
-export const PARIS_STAIRS_SHORTCUT = {
-  /** Centre du demi-tour : décalage en x depuis le centre de l'épingle. */
-  dx: 26,
-  radius: 12,
-  /** z de l'embouchure d'entrée (approche) depuis le centre de l'épingle. */
-  entryDz: 21.6,
-  mouthLat: 8,
-  halfWidth: 5,
-  grip: 0.8,
-  speedMult: 0.7,
-} as const;
+/** Terre-plein de l'épingle du Sacré-Cœur : demi-épaisseur (m) du mur bas entre les deux branches. */
+export const PARIS_BUTTE_MEDIAN_HALF = 1.0;
 
 /** Circulation de l'Étoile (DESIGN §7.6 / A13). */
 export const ETOILE_CAR_SPEED = 10;
@@ -77,14 +63,28 @@ export interface ParisGameplay {
   checkpoints: number[];
   /** Plage [t0, t1] de la montée pavée de Montmartre. */
   cobbles: [number, number];
-  /** Escaliers : capsule A → B de rayon r (hors route), et plage t de l'épingle (sans porte). */
-  stairs: { ax: number; az: number; bx: number; bz: number; r: number; t0: number; t1: number };
+  /** Épingle du Sacré-Cœur : plage t des deux branches proches (séparées par le terre-plein, sans porte). */
+  butte: { t0: number; t1: number };
   /** Centre, hauteur et rayon du rond-point de l'Étoile. */
   etoile: { x: number; z: number; y: number; r: number };
 }
 
+/** Raccourci de la Galerie de la Madeleine résolu (tests, décor). */
+export interface ParisPassage {
+  path: THREE.Vector3[];
+  entryT: number;
+  exitT: number;
+  length: number;
+  corridor: ShortcutCorridor;
+  /** Pads : centre, direction (unitaire, sens de la course), demi-longueur, demi-largeur. */
+  pads: Array<{ center: THREE.Vector3; dir: THREE.Vector3; halfLength: number; halfWidth: number }>;
+  /** Colonnes de fonte (obstacles fixes, aussi dans `movingObstacles`). */
+  pillars: Array<{ position: THREE.Vector3; radius: number }>;
+}
+
 export interface ParisTrack extends BuiltTrack {
   gameplay: ParisGameplay;
+  passage: ParisPassage;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
   /** Variante « jour de grève » : rue barrée et décor (absent en variante normale). */
   strike?: ParisStrikeInfo;
@@ -164,10 +164,13 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     const b = layout.markers.greveEnd;
     for (let x = a.x + 12; x <= b.x - 6; x += 8) exclusions.push({ x, z: a.z, r: 12 });
   }
+  // Galerie de la Madeleine : axe (hauteur du sol aux embouchures) partagé par le décor et la physique.
+  const passagePath = parisPassagePath(layout, (x, z) => track.sampleGround(x, z)?.height ?? null);
   const { traffic } = decorateParis({
     track,
     layout,
     exclusions,
+    passage: { path: passagePath, pillars: passagePillars(passagePath) },
     s: (name: string, offset = 0): number => {
       const m = layout.markers[name];
       if (!m) throw new Error(`Paris : repère inconnu ${name}`);
@@ -176,30 +179,16 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     },
   });
 
-  // --- Requête de sol enrichie : pavés de Montmartre et escaliers de la Butte.
+  // --- Requête de sol enrichie : pavés de Montmartre.
   // NB (à factoriser dans TrackBuilder) : des « zones de surface » déclaratives (plage de t ou
   // capsule, + grip/speedMult) éviteraient cette enveloppe par ville.
   const baseSample = track.sampleGround;
-  const st = gp.stairs;
-  const sx = st.bx - st.ax;
-  const sz = st.bz - st.az;
-  const sl2 = sx * sx + sz * sz;
   const [cobT0, cobT1] = gp.cobbles;
   const sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = baseSample(x, z);
     if (!hit) return null;
     // grip/speedMult déjà réécrits par TrackSpline.sampleGround (bonus de dévers) : on les module (×).
-    if (hit.surface === 'offroad') {
-      let u = ((x - st.ax) * sx + (z - st.az) * sz) / sl2;
-      u = u < 0 ? 0 : u > 1 ? 1 : u;
-      const dx = x - (st.ax + sx * u);
-      const dz = z - (st.az + sz * u);
-      if (dx * dx + dz * dz < st.r * st.r) {
-        hit.surface = 'cobbles';
-        hit.grip = (hit.grip ?? 1) * PARIS_STAIRS_GRIP;
-        hit.speedMult = (hit.speedMult ?? 1) * PARIS_STAIRS_SPEED;
-      }
-    } else if (hit.surface === 'road') {
+    if (hit.surface === 'road') {
       const t = track.project(_v.set(x, hit.height, z)).t;
       if (t >= cobT0 && t <= cobT1) {
         hit.surface = 'cobbles';
@@ -231,7 +220,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     return tab;
   });
   const placeCars = (time: number): void => {
-    for (let i = 0; i < obstacles.length; i++) {
+    for (let i = 0; i < ETOILE_CAR_RINGS.length; i++) {
       const r = ETOILE_CAR_RINGS[i];
       const a = phases[i] - (ETOILE_CAR_SPEED / r) * time;
       const u = ((((a / (Math.PI * 2)) % 1) + 1) % 1) * CAR_Y_STEPS;
@@ -249,8 +238,9 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   placeCars(0);
   track.addUpdater((_dt, time) => placeCars(time));
 
-  const out: ParisTrack = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
-  installStairsShortcut(out, layout);
+  const withGround = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
+  installButteMedian(withGround, layout);
+  const out: ParisTrack = Object.assign(withGround, { passage: installPassage(withGround, passagePath) });
   if (strike) {
     out.variant = 'strike';
     out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';
@@ -259,39 +249,18 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   return out;
 }
 
-/** Axe du raccourci des escaliers de la Butte (demi-cercle, y interpolé entre les deux branches). */
-export function parisStairsPath(track: BuiltTrack, layout: LayoutResult): THREE.Vector3[] {
-  const S = PARIS_STAIRS_SHORTCUT;
-  const b = layout.centers.butte;
-  const cx = b.x + S.dx;
-  const sp = track.spline;
-  const L = track.length;
-  const p = new THREE.Vector3();
-  const tg = new THREE.Vector3();
-  const r = new THREE.Vector3();
-  const mouth = (z: number): { pt: THREE.Vector3; s: number } => {
-    const s = sp.project(_v.set(cx, 0, z)).t * L;
-    sp.frameAt(s, p, tg, r);
-    return { pt: p.clone().addScaledVector(r, S.mouthLat), s };
-  };
-  const a = mouth(b.z + S.entryDz);
-  const e = mouth(b.z - b.r);
-  const cz = (a.pt.z + e.pt.z) / 2;
-  const rz = (a.pt.z - e.pt.z) / 2;
-  const n = 14;
-  const pts: THREE.Vector3[] = [];
-  for (let k = 0; k <= n; k++) {
-    const ang = ((90 + (180 * k) / n) * Math.PI) / 180;
-    pts.push(new THREE.Vector3(cx + S.radius * Math.cos(ang), a.pt.y + ((e.pt.y - a.pt.y) * k) / n, cz + rz * Math.sin(ang)));
-  }
-  pts[0].x = a.pt.x;
-  pts[n].x = e.pt.x;
-  return pts;
-}
-
-function installStairsShortcut(track: ParisTrack, layout: LayoutResult): void {
-  const S = PARIS_STAIRS_SHORTCUT;
-  const path = parisStairsPath(track, layout);
+/**
+ * Raccourci de la Galerie de la Madeleine (cf. props/paris/passage.ts) : couloir physique (sol 'road', murs = devantures), deux pads de
+ * boost dans le passage, colonnes de fonte (obstacles fixes) à la corde du virage central, indices (tracts
+ * dorés, plaque de rue, brèche) et `track.shortcuts` (minimap, pièces, bots).
+ */
+function installPassage(
+  track: BuiltTrack & { movingObstacles: { position: THREE.Vector3; radius: number }[] },
+  path: THREE.Vector3[],
+): ParisPassage {
+  const S = PARIS_PASSAGE;
+  let length = 0;
+  for (let i = 1; i < path.length; i++) length += path[i].distanceTo(path[i - 1]);
   const entryT = track.project(path[0]).t;
   const exitT = track.project(path[path.length - 1]).t;
   const corridor = installShortcutCorridor(track, {
@@ -299,22 +268,144 @@ function installStairsShortcut(track: ParisTrack, layout: LayoutResult): void {
     halfWidth: S.halfWidth,
     entryT,
     exitT,
-    surface: 'cobbles',
-    grip: S.grip,
-    speedMult: S.speedMult,
+    surface: 'road',
+    grip: 1,
+    speedMult: 1,
   });
+
+  // Pads de boost (rectangles orientés le long du passage) : la requête de sol y renvoie 'boost'.
+  const pads = passagePads(path);
+  const corridorSample = track.sampleGround;
+  track.sampleGround = (x: number, z: number): GroundHit | null => {
+    const hit = corridorSample(x, z);
+    if (!hit || hit.surface === 'ramp') return hit;
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      const dx = x - p.center.x;
+      const dz = z - p.center.z;
+      const u = dx * p.dir.x + dz * p.dir.z;
+      const v = -dx * p.dir.z + dz * p.dir.x;
+      if (u >= -p.halfLength && u <= p.halfLength && v >= -p.halfWidth && v <= p.halfWidth) {
+        hit.surface = 'boost';
+        break;
+      }
+    }
+    return hit;
+  };
+  addPadVisuals(track, pads);
+
+  // Colonnes de fonte : obstacles fixes (même collision que la circulation de l'Étoile).
+  const pillars = passagePillars(path).map((p) => ({ position: p, radius: S.pillarRadius }));
+  for (const pl of pillars) track.movingObstacles.push(pl);
+
   const hints = buildShortcutHints(track, {
     entryT,
     exitT,
-    side: 'right',
+    side: 'left',
     entryLateral: S.mouthLat,
     pathPoints: path,
     theme: 'paris',
+    name: S.name,
+    hintText: S.name,
     corridor,
-    dirtWidth: 2 * S.halfWidth - 1,
-    pathColors: [PARIS.stoneLight, PARIS.stoneShade],
+    dirtPath: false,
   });
   installShortcutHints(track, [hints]);
+  return { path, entryT, exitT, length, corridor, pads, pillars };
+}
+
+/**
+ * Chevrons des pads du passage : ajoutés à la géométrie du maillage `boostPads` du circuit (même matériau
+ * animé, aucun draw call en plus). UV : u en travers (0..1), v le long (1 chevron / 2 m).
+ */
+function addPadVisuals(track: BuiltTrack, pads: ParisPassage['pads']): void {
+  const mesh = track.root.getObjectByName('boostPads') as THREE.Mesh | undefined;
+  if (!mesh) return;
+  const g = mesh.geometry;
+  const pos = Array.from(g.getAttribute('position').array as Float32Array);
+  const nor = Array.from(g.getAttribute('normal').array as Float32Array);
+  const uv = Array.from(g.getAttribute('uv').array as Float32Array);
+  for (const p of pads) {
+    const rx = -p.dir.z;
+    const rz = p.dir.x;
+    const steps = 6;
+    for (let k = 0; k < steps; k++) {
+      const u0 = -p.halfLength + (2 * p.halfLength * k) / steps;
+      const u1 = u0 + (2 * p.halfLength) / steps;
+      const corner = (u: number, v: number): [number, number, number] => {
+        const x = p.center.x + p.dir.x * u + rx * v;
+        const z = p.center.z + p.dir.z * u + rz * v;
+        const h = track.sampleGround(x, z);
+        return [x, (h ? h.height : p.center.y) + 0.05, z];
+      };
+      const q0 = corner(u0, -p.halfWidth);
+      const q1 = corner(u1, -p.halfWidth);
+      const q2 = corner(u1, p.halfWidth);
+      const q3 = corner(u0, p.halfWidth);
+      const va = (u0 + p.halfLength) / 2;
+      const vb = (u1 + p.halfLength) / 2;
+      // u = 0 à gauche (v = −hw, comme TrackBuilder), 1 à droite
+      const verts: Array<[number[], number, number]> = [
+        [q0, 0, va],
+        [q2, 1, vb],
+        [q1, 0, vb],
+        [q0, 0, va],
+        [q3, 1, va],
+        [q2, 1, vb],
+      ];
+      // orientation : normale vers le haut
+      const e1x = q2[0] - q0[0];
+      const e1z = q2[2] - q0[2];
+      const e2x = q1[0] - q0[0];
+      const e2z = q1[2] - q0[2];
+      const up = e1z * e2x - e1x * e2z >= 0;
+      const order = up ? [0, 1, 2, 3, 4, 5] : [0, 2, 1, 3, 5, 4];
+      for (const o of order) {
+        const [q, u, v] = verts[o];
+        pos.push(q[0], q[1], q[2]);
+        nor.push(0, 1, 0);
+        uv.push(u, v);
+      }
+    }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+}
+
+/**
+ * Terre-plein de l'épingle du Sacré-Cœur : les deux branches (26 m d'axe à axe) ont des bandes de murs qui se
+ * chevauchent ; sans butée, on passerait d'une branche à l'autre en coupant l'épingle. On enveloppe `project`
+ * pour qu'un mur bas (épaisseur 2·PARIS_BUTTE_MEDIAN_HALF) sépare les branches sur toute la zone de chevauchement.
+ */
+function installButteMedian(track: BuiltTrack, layout: LayoutResult): void {
+  const h = layout.centers.butte;
+  const zc = h.z;
+  const x0 = h.x + 2;
+  const x1 = h.x + 44;
+  const reach = PARIS_BUTTE_MEDIAN_HALF + KART_RADIUS;
+  const limit = track.wallHalfWidth - KART_RADIUS;
+  const baseProject = track.project;
+  const out: TrackProjection = { t: 0, point: new THREE.Vector3(), tangent: new THREE.Vector3(1, 0, 0), lateral: 0 };
+  track.project = (p: THREE.Vector3): TrackProjection => {
+    const pr = baseProject(p);
+    const dz = p.z - zc;
+    if (p.x < x0 || p.x > x1 || dz >= reach || dz <= -reach) return pr;
+    // Normale de poussée : vers la branche du côté où se trouve le point.
+    const nz = dz >= 0 ? 1 : -1;
+    const depth = reach - Math.abs(dz);
+    const tx = pr.tangent.x >= 0 ? 1 : -1;
+    // droite = (−tz, 0, tx) = (0, 0, tx) ; poussée = −côté·droite ⇒ côté = −signe(droite·n)
+    const side = -(tx * nz);
+    const lat = side * (limit + depth);
+    out.t = pr.t;
+    out.tangent.set(tx, 0, 0);
+    out.lateral = lat;
+    out.point.set(p.x, pr.point.y, p.z - tx * lat);
+    return out;
+  };
 }
 
 /** Convertit les repères du tracé en paramètres t (pads, tremplins, boîtes, checkpoints, zones). */
@@ -325,8 +416,6 @@ function resolveGameplay(probe: BuiltTrack, layout: LayoutResult): ParisGameplay
     const tt = probe.project(_v.set(m.x, m.y, m.z)).t;
     return ((((tt * L + offset) % L) + L) % L) / L;
   };
-  const butte = layout.centers.butte;
-  const crest = layout.markers.crest;
   return {
     ramps: [
       { t: t('quaiRamp', 30), launchUp: 11, height: 1.4 }, // petit : rampe de remontée du quai
@@ -342,7 +431,7 @@ function resolveGameplay(probe: BuiltTrack, layout: LayoutResult): ParisGameplay
       { t: t('quais', 85), count: 4 },
       { t: t('elysee', 62), count: 4 },
     ],
-    // 16 portes ; aucune dans l'épingle du Sacré-Cœur (raccourci légal des escaliers).
+    // 16 portes ; aucune dans l'épingle du Sacré-Cœur (branches proches, séparées par le terre-plein).
     checkpoints: [
       0,
       t('champs', 60),
@@ -362,7 +451,7 @@ function resolveGameplay(probe: BuiltTrack, layout: LayoutResult): ParisGameplay
       t('elysee', 40),
     ],
     cobbles: [t('montmartre', 0), t('crest', 0)],
-    stairs: { ax: butte.x, az: butte.z, bx: crest.x + 2, bz: butte.z, r: 13, t0: t('butteIn', 0), t1: t('crest', 12) },
+    butte: { t0: t('butteIn', 0), t1: t('crest', 12) },
     etoile: { x: layout.centers.etoile.x, z: layout.centers.etoile.z, y: layout.markers.etoile.y, r: layout.centers.etoile.r },
   };
 }

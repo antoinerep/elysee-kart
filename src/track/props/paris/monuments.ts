@@ -104,63 +104,7 @@ export function addFountain(kit: ParisKit, b: GeometryBatch, water: GeometryBatc
   }
 }
 
-// ---------------------------------------------------------------------------
-// Notre-Dame (restaurée) : façade à deux tours carrées, flèche fine, toit gris plomb
-// ---------------------------------------------------------------------------
-
-export function addNotreDame(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): void {
-  const S = PARIS.stoneLight;
-  const SH = PARIS.stoneShade;
-  const LEAD = 0x6d7379;
-  // Façade ouest (z ≈ 0, regarde +z), nef vers −z
-  kit.put(b, m, kit.box, 0, 14, -2, 26, 28, 6, S);
-  for (const sx of [-1, 1]) {
-    kit.put(b, m, kit.box, sx * 8.5, 35, -2, 9, 14, 6.5, S); // tours carrées
-    kit.put(b, m, kit.box, sx * 8.5, 42.3, -2, 9.6, 0.6, 7, SH); // corniche
-    for (const ox of [-1, 1]) kit.put(b, m, kit.box, sx * 8.5 + ox * 2, 35, 1.3, 1.2, 9, 0.2, PARIS.iron); // abat-sons
-  }
-  // galerie des rois + galerie haute
-  kit.put(b, m, kit.box, 0, 11, 1.1, 26.4, 1, 0.6, SH);
-  kit.put(b, m, kit.box, 0, 27.5, 1.1, 26.4, 1, 0.6, SH);
-  // rosace
-  kit.put(b, m, kit.cyl12, 0, 19, 1.05, 3.6, 0.3, 3.6, 0x4a5f8a, 0, Math.PI / 2);
-  kit.put(b, m, kit.cyl12, 0, 19, 1.15, 1.2, 0.3, 1.2, PARIS.gold, 0, Math.PI / 2);
-  // trois portails
-  for (const px of [-7.5, 0, 7.5]) {
-    kit.put(b, m, kit.box, px, 3, 1.05, 4, 6, 0.2, PARIS.iron);
-    kit.put(b, m, kit.vault, px, 6, 1.05, 2, 2.6, 0.2, PARIS.iron);
-  }
-  // contreforts de façade
-  for (const px of [-12.6, -4.2, 4.2, 12.6]) kit.put(b, m, kit.box, px, 14, 1.2, 1.2, 28, 1, SH);
-  // Nef + toit en bâtière plomb
-  kit.put(b, m, kit.box, 0, 11, -32, 14, 22, 56, S);
-  const roof = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 22, -32));
-  kit.gable(b, roof, 14.4, 8, 56, LEAD);
-  // bas-côtés
-  for (const sx of [-1, 1]) {
-    kit.put(b, m, kit.box, sx * 10.5, 6, -32, 7, 12, 54, SH);
-    // arcs-boutants
-    for (let k = 0; k < 6; k++) {
-      const z = -10 - k * 8.5;
-      kit.beam(b, m, V(sx * 14, 10, z), V(sx * 7.2, 19, z), 0.8, SH);
-      kit.put(b, m, kit.box, sx * 14, 7, z, 1.4, 14, 1.4, SH);
-    }
-  }
-  // transept
-  kit.put(b, m, kit.box, 0, 11, -36, 36, 22, 10, S);
-  const troof = new THREE.Matrix4().multiplyMatrices(
-    m,
-    new THREE.Matrix4().makeTranslation(0, 22, -36).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)),
-  );
-  kit.gable(b, troof, 10.4, 8, 36, LEAD);
-  // chevet arrondi
-  kit.put(b, m, kit.cyl12, 0, 11, -60, 7, 22, 7, S);
-  kit.put(b, m, kit.cone8, 0, 25, -60, 7.2, 6, 7.2, LEAD);
-  // flèche (réplique Viollet-le-Duc), coq doré
-  kit.put(b, m, kit.box, 0, 31, -36, 3, 4, 3, LEAD);
-  kit.put(b, m, kit.cone8, 0, 45, -36, 1.6, 24, 1.6, LEAD);
-  kit.put(b, m, kit.box, 0, 57.6, -36, 0.5, 1.2, 0.5, PARIS.gold);
-}
+// Notre-Dame : monument héros à part entière, cf. notreDame.ts.
 
 // ---------------------------------------------------------------------------
 // Louvre : pyramide de verre (+ deux petites), ailes à toits mansardés, guichets

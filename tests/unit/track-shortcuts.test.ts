@@ -30,7 +30,7 @@ interface Case {
 const CASES: Case[] = [
   { id: 'essai', make: createTestTrack, side: 1, surface: 'dirt' },
   { id: 'lille', make: createLille, side: -1, surface: 'dirt' },
-  { id: 'paris', make: createParis, side: 1, surface: 'cobbles' },
+  { id: 'paris', make: createParis, side: -1, surface: 'boost' },
   { id: 'monistrol', make: createMonistrol, side: -1, surface: 'water' },
 ];
 
