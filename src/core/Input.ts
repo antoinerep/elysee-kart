@@ -2,8 +2,12 @@
  * Entrées joueur : clavier (par `event.code` → marche en QWERTY et AZERTY) + Gamepad API.
  *
  * Clavier : Flèches ou W/A/S/D physiques (= Z/Q/S/D en AZERTY) ; Espace ou Shift = saut/drift ;
- * en l'air : Espace (front montant) ou nouvel appui sur une direction = figure ; X ou Ctrl = objet ;
- * C = objet signature (M2) ; R = replacer le kart.
+ * en l'air : Espace (front montant) ou nouvel appui sur une direction = figure ; X ou A (AZERTY) = objet ;
+ * C ou E = objet signature (M2) ; R = replacer le kart.
+ * macOS : une touche frappée avec ⌘ est ignorée (raccourci système) et le relâchement de ⌘ relâche tout
+ * (macOS n'envoie plus les keyup pendant que ⌘ est enfoncée) ; perte de focus, onglet masqué, menu
+ * contextuel (Ctrl+clic) → tout est relâché (`releaseAll`). Les caractères reçus servent uniquement aux
+ * libellés (`learnKeyFromEvent`) : les commandes restent sur `event.code`.
  * Manette (mapping standard) : stick gauche (deadzone 0.15), RT/A = accélère, LT/B = frein,
  * RB/LB = drift (en l'air → figure), X = objet, Y = signature (M2), Back/Select = replacer le kart
  * (déplacé de Y en M2), flick du stick en l'air = figure, Start = pause.
@@ -16,7 +20,7 @@
  * 2e = J2 ; une seule → J2. Option « gaz automatique » par joueur (accélère tant que « freiner » n'est pas maintenu).
  */
 import type { KartInput, TrickKind } from './types';
-import { anyHeld, bindingsFor, getKeyConfig, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
+import { anyHeld, bindingsFor, getKeyConfig, isModifierCode, learnKeyFromEvent, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
 
 const DEADZONE = 0.15;
 const FLICK_LOW = 0.5;
@@ -155,8 +159,20 @@ export class Input {
     // Réattribution (écran Commandes) : prise en compte immédiate, même en course.
     onKeysChange(() => this.refreshBindings());
     target.addEventListener('keydown', (e) => this.onKeyDown(e));
-    target.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    target.addEventListener('blur', () => this.keys.clear());
+    target.addEventListener('keyup', (e) => {
+      const code = (e as KeyboardEvent).code;
+      this.keys.delete(code);
+      // macOS : les keyup des touches relâchées pendant que ⌘ était enfoncée ne viennent jamais.
+      if (code === 'MetaLeft' || code === 'MetaRight' || code === 'OSLeft' || code === 'OSRight') this.releaseAll();
+    });
+    const release = (): void => this.releaseAll();
+    target.addEventListener('blur', release);
+    target.addEventListener('pagehide', release);
+    target.addEventListener('contextmenu', release);
+    const doc = (target as { document?: Document }).document;
+    doc?.addEventListener?.('visibilitychange', () => {
+      if (doc.visibilityState === 'hidden') this.releaseAll();
+    });
     target.addEventListener('gamepadconnected', (e) => {
       const ge = e as GamepadEvent;
       this.gamepadIndex = ge.gamepad.index;
@@ -171,6 +187,11 @@ export class Input {
         this.onGamepadChange?.(false, ge.gamepad.id);
       }
     });
+  }
+
+  /** Relâche toutes les touches (perte de focus, onglet masqué, ⌘ relâchée, menu contextuel). */
+  releaseAll(): void {
+    this.keys.clear();
   }
 
   get gamepadConnected(): boolean {
@@ -253,6 +274,9 @@ export class Input {
     // Saisie de texte (code de salon, pseudo…) : le jeu n'intercepte rien.
     const t = e.target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    learnKeyFromEvent(e);
+    // Position inconnue (composition IME, touche exotique) ou raccourci ⌘ (keyup jamais reçu sur macOS) : ignoré.
+    if (!e.code || e.code === 'Unidentified' || (e.metaKey && !isModifierCode(e.code))) return;
     if (!e.metaKey && !e.ctrlKey && (PREVENT.has(e.code) || this.boundNonLetter(e.code))) e.preventDefault();
     const fresh = !this.keys.has(e.code) && !e.repeat;
     this.keys.add(e.code);

@@ -9,10 +9,10 @@
 import './mobile.css';
 import type { Game } from '../core/Game';
 import type { Kart } from '../physics/Kart';
-import { AUTO_LOW_DELAY, AUTO_LOW_FPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
+import { AUTO_LOW_DELAY, AUTO_LOW_FPS, GYRO_SENS_STEPS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
 import { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
-import { TouchControls, type GyroStatus } from './TouchControls';
+import { nextSens, TouchControls, type GyroStatus } from './TouchControls';
 
 export { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 
@@ -28,6 +28,9 @@ export interface MobileDebug {
   readonly gyro: boolean;
   /** État détaillé du gyroscope (voir `GyroStatus`). */
   readonly gyroStatus: GyroStatus;
+  /** Sensibilité de la direction tactile / du gyroscope (1 = 100 %). */
+  readonly steerSensitivity: number;
+  readonly gyroSensitivity: number;
   /** Bandeau iPhone « Partager › Sur l'écran d'accueil » affiché ? */
   readonly homeScreenBanner: boolean;
   /** Nombre d'appels à l'API Fullscreen (0 sur iPhone : indisponible). */
@@ -165,6 +168,12 @@ export function setupMobile(game: Game): MobileDebug {
     get gyroStatus() {
       return controls?.gyroStatus ?? 'off';
     },
+    get steerSensitivity() {
+      return controls?.steerSensitivity ?? 1;
+    },
+    get gyroSensitivity() {
+      return controls?.gyroSensitivity ?? 1;
+    },
     get homeScreenBanner() {
       return homeBanner;
     },
@@ -212,6 +221,20 @@ export function setupMobile(game: Game): MobileDebug {
     // Synchrone dans le click : iOS n'accorde la permission que dans le geste lui-même.
     void tc.setGyro(gyroPending() || !tc.gyro).then(() => game.hud.refreshPauseOptions());
   });
+  // Sensibilités : un tap = pas suivant (50 → 75 → 100 → 125 → 150 % → 50…), mémorisé dans localStorage.
+  const pct = (v: number): string => `${Math.round(v * 100)} %`;
+  const sensWord = (v: number): string => (v < 0.9 ? 'douce' : v > 1.1 ? 'forte' : 'moyenne');
+  game.hud.addPauseOption(
+    'pause-steer-sens',
+    () => `Sensibilité de la direction : ${pct(tc.steerSensitivity)} (${sensWord(tc.steerSensitivity)})`,
+    () => tc.setSteerSensitivity(nextSens(tc.steerSensitivity, STEER_SENS_STEPS)),
+  );
+  game.hud.addPauseOption(
+    'pause-gyro-sens',
+    () => `Sensibilité du gyroscope : ${pct(tc.gyroSensitivity)} (${sensWord(tc.gyroSensitivity)})`,
+    () => tc.setGyroSensitivity(nextSens(tc.gyroSensitivity, GYRO_SENS_STEPS)),
+    () => tc.gyro,
+  );
   game.hud.addPauseOption('pause-calib', () => 'Recalibrer le gyroscope', () => {
     tc.recalibrateGyro();
     game.hud.toast('Gyroscope recalibré');

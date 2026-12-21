@@ -2,21 +2,26 @@
  * Moteur audio d'Élysée Kart — 100 % synthétique (Web Audio), aucun fichier externe.
  *
  * Graphe persistant (créé une seule fois au déblocage, jamais par frame) :
- *   music  ─┐ (thème + jingles ; −10 dB pendant une réplique)
- *   sfx    ─┤ (crissement, vent, roulement, SFX ponctuels)
- *   engine ─┼─> master ─> compresseur ─> limiteur ─> destination
- *   voice  ─┘ (moteur joueur 2 osc + bruit filtré, 3 moteurs de bots spatialisés → engine)
- * Les SFX ponctuels créent leurs nœuds et se déconnectent d'eux-mêmes (synth.ts).
+ *   music, sfx, voice, engine ─> master ─> compresseur de bus doux ─> limiteur ─> écrêteur doux (tanh, −0,5 dBFS) ─> sortie
+ *   music, sfx, voice ─(envois)─> petite réverbération courte partagée (convolution générée) ─> master
+ * Moteur joueur : onde « purr » (6 harmoniques) + sous-octave sinus + vibrato lent → passe-bas plafonné ; + souffle filtré.
+ * Drift : bruit doux passe-bande + passe-bas, modulé (grain de pneu) + tonalité qui monte avec le niveau (bleu/orange/violet).
+ * Les SFX ponctuels (sfx.ts) créent leurs nœuds et se déconnectent d'eux-mêmes ; garde-fou par effet (SfxGate).
  * Volumes par défaut : Musique 70 %, Effets 80 %, Voix 80 %, Moteur 35 % (la musique domine, le moteur reste discret).
  *
- * Budget de polyphonie (MAX_VOICES = 42 sources audibles) :
- *   9 persistantes (moteur 3, drift, vent, roulement, 3 bots) + 16 musique + 10 jingles + 7 SFX.
+ * Budget de polyphonie (MAX_VOICES = 64 sources) :
+ *   14 persistantes (moteur 4, drift 4, vent, roulement 2, 3 bots) + 16 musique + 10 jingles + 24 SFX.
  *
  * Sans AudioContext (Node, navigateur sans Web Audio) : mode silencieux, toutes les méthodes sont des no-op.
  */
 import type { GameEvent, ItemKind, SurfaceType } from '../core/types';
 import {
   BOT_ENGINE_LEVEL,
+  DRIFT_LEVEL_GAIN,
+  DRIFT_SCRUB_GAIN,
+  DRIFT_TONE_GAIN,
+  MASTER_TRIM,
+  REVERB_SEND,
   DEFAULT_ENGINE_VOLUME,
   DEFAULT_MUSIC_VOLUME,
   DEFAULT_SFX_VOLUME,
@@ -33,10 +38,10 @@ import {
   itemFromLabel,
   rumbleParams,
   volumeToGain,
-  midiToFreq,
 } from './audioMath';
 import { Music } from './Music';
-import { noiseBuffer, noiseBurst, playNote, sweep, type VoiceTarget } from './synth';
+import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
+import { driftToneFrequency, reverbImpulse, softClipCurve } from './sfxMath';
 import { isThemeId, themeForTrack, type JingleId, type ThemeId } from './themes';
 import { VOICE_DUCK_GAIN, VoiceEngine, type VoiceEngineOptions } from './Voice';
 
@@ -94,7 +99,7 @@ export interface AudioEvent {
 export type AudioInputEvent = (GameEvent & { item?: ItemKind }) | AudioEvent;
 
 /** Quotas de voix (somme = MAX_VOICES). */
-const PERSISTENT_VOICES = 6 + MAX_BOT_ENGINES;
+const PERSISTENT_VOICES = 11 + MAX_BOT_ENGINES;
 const MUSIC_VOICES = 16;
 const JINGLE_VOICES = 10;
 const SFX_VOICES = MAX_VOICES - PERSISTENT_VOICES - MUSIC_VOICES - JINGLE_VOICES;
@@ -125,19 +130,22 @@ interface Graph {
   master: GainNode;
   musicGain: GainNode;
   sfxGain: GainNode;
-  /** Bus des voix (pilotes / annonceur en mode babillage), suit le volume des effets. */
+  /** Bus des voix (pilotes / annonceur en mode babillage). */
   voiceGain: GainNode;
   engineGain: GainNode;
-  // Moteur du joueur : triangle + scie légèrement désaccordée → passe-bas doux ; + bruit filtré
-  engTri: OscillatorNode;
-  engSaw: OscillatorNode;
+  // Moteur du joueur : onde « purr » + sous-octave → passe-bas plafonné ; + souffle filtré
+  engOsc: OscillatorNode;
+  engSub: OscillatorNode;
   engFilter: BiquadFilterNode;
   engNoiseFilter: BiquadFilterNode;
   engNoiseGain: GainNode;
   engOut: GainNode;
-  // Bruits continus
-  driftFilter: BiquadFilterNode;
+  // Drift : grain de pneu (bruit filtré modulé) + tonalité du niveau
+  driftBand: BiquadFilterNode;
+  driftTone: OscillatorNode;
+  driftToneGain: GainNode;
   driftGain: GainNode;
+  // Bruits continus
   windFilter: BiquadFilterNode;
   windGain: GainNode;
   rumbleFilter: BiquadFilterNode;
@@ -146,7 +154,8 @@ interface Graph {
   bumpDepth: GainNode;
   bumpAmp: GainNode;
   bots: BotVoice[];
-  sfx: VoiceTarget;
+  sfx: SfxTarget;
+  player: SfxPlayer;
 }
 
 type CtxCtor = new () => AudioContext;
@@ -210,6 +219,8 @@ export class AudioEngine {
   private prevRouletteFlag = false;
   private unlockListenersInstalled = false;
   private musicDucked = false;
+  /** Niveau de drift à la frame précédente (passage de palier → petite note). */
+  private prevDriftLevel = 0;
   /**
    * Voix des pilotes + annonceur (src/audio/Voice.ts). Reçoit déjà tous les événements passés à `onEvent`,
    * la pause, le muet et `update` ; le Game doit seulement fournir le contexte de course
@@ -467,22 +478,28 @@ export class AudioEngine {
     // ── Moteur du joueur : pitch lissé, plage modérée, filtre plafonné ; fondu à 0 hors course / à l'arrêt.
     const ratio = player.maxSpeed > 0.01 ? clamp(Math.abs(player.speed) / player.maxSpeed, 0, 1.3) : 0;
     const f = engineFrequency(player.speed, player.maxSpeed, player.throttle);
-    setParam(g.engTri.frequency, f, t, ENGINE_PITCH_TC);
-    setParam(g.engSaw.frequency, f, t, ENGINE_PITCH_TC);
+    setParam(g.engOsc.frequency, f, t, ENGINE_PITCH_TC);
+    setParam(g.engSub.frequency, f * 0.5, t, ENGINE_PITCH_TC);
     setParam(g.engFilter.frequency, engineCutoff(f, player.throttle, player.boosting), t, ENGINE_PITCH_TC);
-    setParam(g.engNoiseFilter.frequency, 300 + f * 3, t, ENGINE_PITCH_TC);
-    setParam(g.engNoiseGain.gain, 0.06 + 0.1 * clamp(player.throttle, 0, 1), t, 0.1);
+    setParam(g.engNoiseFilter.frequency, 160 + f * 2.2, t, ENGINE_PITCH_TC);
+    setParam(g.engNoiseGain.gain, 0.05 + 0.08 * clamp(player.throttle, 0, 1), t, 0.1);
     setParam(g.engOut.gain, this.engineTarget, t, ENGINE_FADE_TC);
 
-    // ── Crissement de drift
+    // ── Drift : grain de pneu filtré + tonalité qui monte avec le niveau (bleu, orange, violet)
     const drifting = player.drifting && !player.airborne && ratio > 0.15;
-    setParam(g.driftFilter.frequency, driftBandFrequency(player.driftLevel), t, 0.05);
-    setParam(g.driftGain.gain, drifting ? 0.07 + 0.025 * clamp(player.driftLevel, 0, 3) : 0, t, drifting ? 0.05 : 0.08);
+    const lv = drifting ? clamp(Math.round(player.driftLevel), 0, 3) : 0;
+    setParam(g.driftBand.frequency, driftBandFrequency(lv), t, 0.05);
+    const tf = driftToneFrequency(lv);
+    if (tf > 0) setParam(g.driftTone.frequency, tf, t, 0.03);
+    setParam(g.driftToneGain.gain, tf > 0 ? DRIFT_TONE_GAIN : 0, t, 0.04);
+    setParam(g.driftGain.gain, drifting ? DRIFT_SCRUB_GAIN * (1 + DRIFT_LEVEL_GAIN * lv) : 0, t, drifting ? 0.05 : 0.07);
+    if (drifting && lv > this.prevDriftLevel && lv >= 1) g.player.driftLevel(t + 0.005, lv);
+    this.prevDriftLevel = lv;
 
     // ── Vent en l'air (et un souffle léger en boost)
-    const wind = player.airborne ? 0.06 + 0.16 * Math.min(1, ratio) : player.boosting ? 0.04 : 0;
-    setParam(g.windGain.gain, wind, t, 0.1);
-    setParam(g.windFilter.frequency, 400 + 900 * Math.min(1.3, ratio), t, 0.1);
+    const wind = player.airborne ? 0.08 + 0.14 * Math.min(1, ratio) : player.boosting ? 0.05 : 0;
+    setParam(g.windGain.gain, wind, t, 0.12);
+    setParam(g.windFilter.frequency, 350 + 650 * Math.min(1.3, ratio), t, 0.1);
 
     // ── Roulement selon la surface
     const surf = String(player.onSurface);
@@ -563,7 +580,7 @@ export class AudioEngine {
       // Légère variation de hauteur par voix pour ne pas sonner à l'unisson.
       const f = engineFrequency(b.speed, b.maxSpeed, 0.7) * (1 + 0.03 * (i - 1));
       setParam(v.osc.frequency, f, t, jump ? 0.005 : ENGINE_PITCH_TC);
-      setParam(v.filter.frequency, Math.min(f * 4, 900), t);
+      setParam(v.filter.frequency, Math.min(f * 4, 700), t);
       const moving = Math.abs(b.speed) > 0.5 ? 1 : 0;
       setParam(v.gain.gain, BOT_ENGINE_LEVEL * botEngineAttenuation(dist) * moving, t, 0.2);
     }
@@ -597,44 +614,33 @@ export class AudioEngine {
 
     const g = this.g;
     if (!g || g.ctx.state !== 'running') return;
-    const T = g.sfx;
+    const S = g.player;
     const t = g.ctx.currentTime + 0.005;
     const me = this.playerId;
     switch (e.type) {
-      case 'miniturbo': {
-        const lv = clamp(e.level ?? 1, 1, 3);
-        sweep(T, 'sawtooth', t, 0.25 + 0.08 * lv, 0.12, 220 + 90 * lv, 600 + 400 * lv);
-        noiseBurst(T, t, 0.3 + 0.1 * lv, 0.1, 'bandpass', 600, 2500 + 800 * lv, 1.2);
+      case 'miniturbo':
+        S.miniturbo(t, e.level ?? 1);
         break;
-      }
       case 'trick':
-        noiseBurst(T, t, 0.35, 0.18, 'bandpass', 350, 2600, 2.5, 0.08);
-        sweep(T, 'triangle', t + 0.05, 0.25, 0.08, 500, 1100);
+        S.trick(t);
         break;
-      case 'landing': {
-        const lv = clamp(e.level ?? 1, 0, 1);
-        sweep(T, 'sine', t, 0.2, 0.25 + 0.3 * lv, 110, 40);
-        noiseBurst(T, t, 0.12, 0.08 + 0.12 * lv, 'lowpass', 900, 200);
+      case 'landing':
+        S.landing(t, e.level ?? 1);
         break;
-      }
-      case 'wallHit': {
-        const lv = clamp(e.level ?? 1, 0, 1);
-        noiseBurst(T, t, 0.18, 0.15 + 0.25 * lv, 'lowpass', 1800, 300, 1.5);
-        sweep(T, 'square', t, 0.12, 0.08 + 0.08 * lv, 140, 70);
+      case 'wallHit':
+        S.wallHit(t, e.level ?? 1);
         break;
-      }
       case 'countdownBeep':
-        sweep(T, 'square', t, 0.22, 0.14, 440);
+        S.countdownBeep(t);
         break;
       case 'countdownGo':
-        sweep(T, 'square', t, 0.4, 0.12, 880);
+        S.countdownGo(t);
         break;
       case 'menuMove':
-        sweep(T, 'square', t, 0.05, 0.06, 1046);
+        S.menuMove(t);
         break;
       case 'menuSelect':
-        sweep(T, 'square', t, 0.07, 0.08, 784);
-        sweep(T, 'square', t + 0.07, 0.12, 0.08, 1175);
+        S.menuSelect(t);
         break;
       case 'countdown': {
         const go = !!e.label && /go|partez|vert|0/i.test(e.label);
@@ -642,37 +648,30 @@ export class AudioEngine {
         break;
       }
       case 'itemGet':
-        if (e.racerId === me) this.itemDing(T, t);
+        if (e.racerId === me) S.itemGet(t);
         break;
       case 'itemUse': {
         const item = e.item ?? itemFromLabel(e.label);
         // Objets « de zone » (Censure, Grève, Référendum) : entendus par tous.
         const global = item === 'censure' || item === 'greve' || item === 'referendum';
-        if (e.racerId === me || global) this.itemSound(T, t, item, e.racerId === me ? 1 : 0.6);
+        if (e.racerId === me || global) S.item(t, item, e.racerId === me ? 1 : 0.6);
         break;
       }
       case 'hit':
-        if (e.targetId === me) this.hitSound(T, t);
-        else if (e.racerId === me) {
-          // « Pok » satisfaisant quand on touche quelqu'un.
-          sweep(T, 'square', t, 0.1, 0.1, 660, 990);
-          sweep(T, 'square', t + 0.1, 0.15, 0.1, 1320);
-        }
+        if (e.targetId === me) S.hitTaken(t);
+        else if (e.racerId === me) S.hitGiven(t);
         break;
       case 'shieldBlock':
-        if (e.racerId === me) this.shieldBlockSound(T, t);
+        if (e.racerId === me) S.shieldBlock(t);
         break;
       case 'signature':
-        if (e.racerId === me) this.fanfare(T, t, [67, 72, 76, 79], 0.08, 0.35);
+        if (e.racerId === me) S.signature(t);
         break;
       case 'boost':
-        if (e.racerId === me) {
-          noiseBurst(T, t, 0.7, 0.16, 'bandpass', 300, 1600, 1.4, 0.04);
-          sweep(T, 'sawtooth', t, 0.5, 0.07, 110, 220);
-        }
+        if (e.racerId === me) S.boost(t);
         break;
       case 'lap':
-        if (e.racerId === me) this.fanfare(T, t, [67, 72, 76], 0.09, 0.3);
+        if (e.racerId === me) S.lap(t);
         break;
       case 'finish':
         // Jingle d'arrivée géré par resolveFinish() (classement stabilisé).
@@ -680,101 +679,16 @@ export class AudioEngine {
     }
   }
 
-  private itemDing(T: VoiceTarget, t: number): void {
-    playNote(T, 'bell', 84, t, 0.3, 0.7);
-    playNote(T, 'bell', 91, t + 0.08, 0.4, 0.6);
-  }
-
-  /** Sons d'objets (satiriques, bon enfant). */
-  private itemSound(T: VoiceTarget, t: number, item: ItemKind | null, vol: number): void {
-    switch (item) {
-      case 'tract':
-        // Froissement de papier : petits bruits aigus irréguliers.
-        for (let i = 0; i < 5; i++) {
-          noiseBurst(T, t + i * 0.045 + Math.random() * 0.02, 0.05, 0.12 * vol, 'bandpass', 2500 + Math.random() * 3000, 3500, 1.5);
-        }
-        break;
-      case 'sondageExpress':
-        // Sifflement descendant « fiiiou ».
-        sweep(T, 'sine', t, 0.45, 0.14 * vol, 2200, 900, 0.01);
-        break;
-      case 'sondageGuide':
-        // Sifflement montant puis « verrouillage » (deux bips).
-        sweep(T, 'sine', t, 0.3, 0.13 * vol, 1100, 2300, 0.01);
-        sweep(T, 'square', t + 0.32, 0.06, 0.06 * vol, 1760);
-        sweep(T, 'square', t + 0.42, 0.06, 0.06 * vol, 1760);
-        break;
-      case 'coalition':
-        // Accord majeur gratté : tout le monde d'accord (pour une fois).
-        [60, 64, 67, 72].forEach((m, i) => playNote(T, 'triangle', m, t + i * 0.035, 0.6, 0.9 * vol));
-        break;
-      case 'bouclier':
-        // Nappe douce, ascendante (étoiles d'Europe).
-        [65, 69, 72].forEach((m) => sweep(T, 'triangle', t, 1.2, 0.06 * vol, midiToFreq(m), midiToFreq(m + 0.3), 0.25));
-        break;
-      case 'censure':
-        // Coup de marteau de séance ×2, puis gong solennel… et un « boing » qui le rend ridicule.
-        noiseBurst(T, t, 0.06, 0.3 * vol, 'bandpass', 900, 700, 3);
-        noiseBurst(T, t + 0.14, 0.06, 0.3 * vol, 'bandpass', 900, 700, 3);
-        playNote(T, 'bell', 43, t + 0.32, 1.1, 1.0 * vol);
-        sweep(T, 'triangle', t + 1.0, 0.35, 0.1 * vol, 420, 140);
-        break;
-      case 'langueDeBois':
-        // « Toc-toc » de bois creux (blocs) puis un petit « blabla » nasal.
-        noiseBurst(T, t, 0.04, 0.22 * vol, 'bandpass', 700, 650, 6);
-        noiseBurst(T, t + 0.09, 0.04, 0.2 * vol, 'bandpass', 520, 480, 6);
-        for (let i = 0; i < 4; i++) sweep(T, 'square', t + 0.2 + i * 0.07, 0.05, 0.04 * vol, 330 + (i % 2) * 60, 300);
-        break;
-      case 'promesse':
-        // Arpège « cadeau » trop beau pour être vrai… qui se dégonfle.
-        [72, 76, 79, 84].forEach((m, i) => playNote(T, 'bell', m, t + i * 0.05, 0.25, 0.6 * vol));
-        sweep(T, 'triangle', t + 0.3, 0.4, 0.08 * vol, 600, 150);
-        break;
-      case 'tripleSondage':
-        // Trois sifflements montants en cascade.
-        for (let i = 0; i < 3; i++) sweep(T, 'sine', t + i * 0.09, 0.18, 0.1 * vol, 900 + i * 300, 1800 + i * 300, 0.01);
-        break;
-      case 'referendum':
-        // Bulletin glissé dans l'urne (froissement) + « ding » de dépouillement.
-        noiseBurst(T, t, 0.18, 0.12 * vol, 'bandpass', 3000, 2000, 2);
-        playNote(T, 'bell', 79, t + 0.22, 0.5, 0.8 * vol);
-        playNote(T, 'bell', 74, t + 0.36, 0.6, 0.7 * vol);
-        break;
-      case 'greve':
-        // Corne de manif (deux tons) + sifflets.
-        sweep(T, 'sawtooth', t, 0.35, 0.08 * vol, 311, 311);
-        sweep(T, 'sawtooth', t + 0.38, 0.45, 0.08 * vol, 262, 255);
-        sweep(T, 'square', t + 0.1, 0.08, 0.05 * vol, 2600, 2900);
-        sweep(T, 'square', t + 0.25, 0.08, 0.05 * vol, 2600, 2900);
-        break;
-      case 'remaniement':
-        // Fanfare montante + souffle de réacteur.
-        [60, 64, 67, 72, 76].forEach((m, i) => playNote(T, 'pulse', m, t + i * 0.045, 0.3, 0.9 * vol));
-        noiseBurst(T, t, 0.8, 0.12 * vol, 'lowpass', 900, 3000);
-        break;
-      default:
-        sweep(T, 'square', t, 0.08, 0.08 * vol, 660);
-    }
-  }
-
-  private hitSound(T: VoiceTarget, t: number): void {
-    sweep(T, 'square', t, 0.4, 0.13, 700, 110);
-    noiseBurst(T, t, 0.25, 0.18, 'lowpass', 2500, 300);
-    // Petits « tweet-tweet » d'étourdissement.
-    sweep(T, 'sine', t + 0.35, 0.08, 0.06, 2000, 2400);
-    sweep(T, 'sine', t + 0.47, 0.08, 0.06, 2000, 2400);
-  }
-
-  private shieldBlockSound(T: VoiceTarget, t: number): void {
-    playNote(T, 'bell', 88, t, 0.4, 0.8);
-    noiseBurst(T, t, 0.08, 0.1, 'highpass', 5000);
-  }
-
-  private fanfare(T: VoiceTarget, t: number, notes: readonly number[], gap: number, lastLen: number): void {
-    for (let i = 0; i < notes.length; i++) {
-      const last = i === notes.length - 1;
-      playNote(T, 'pulse', notes[i], t + i * gap, last ? lastLen : gap * 0.9, 1);
-    }
+  /**
+   * Pièce ramassée (`loss` = false) ou perdue (true) : ding cristallin court / trois notes descendantes.
+   * Suit le volume des effets et le muet ; no-op si l'audio n'est pas débloqué.
+   */
+  playCoin(loss = false): void {
+    const g = this.g;
+    if (!g || g.ctx.state !== 'running' || this.muted) return;
+    const t = g.ctx.currentTime + 0.005;
+    if (loss) g.player.coinLoss(t);
+    else g.player.coin(t);
   }
 
   /* ───────────────────────────── Roulette ───────────────────────────── */
@@ -792,14 +706,13 @@ export class AudioEngine {
     const t = g.ctx.currentTime + 0.005;
     this.rouletteStart = t;
     this.rouletteNextTick = t + 0.2;
-    // Arpège de ramassage de boîte.
-    [72, 76, 79, 84].forEach((m, i) => playNote(g.sfx, 'square', m, t + i * 0.04, 0.05, 0.8));
+    g.player.boxOpen(t);
   }
 
   private endRoulette(ding: boolean): void {
     this.rouletteActive = false;
     const g = this.g;
-    if (ding && g && g.ctx.state === 'running') this.itemDing(g.sfx, g.ctx.currentTime + 0.005);
+    if (ding && g && g.ctx.state === 'running') g.player.itemGet(g.ctx.currentTime + 0.005);
   }
 
   private updateRoulette(g: Graph, t: number): void {
@@ -810,8 +723,7 @@ export class AudioEngine {
     }
     // Planifie les tic-tac de la fenêtre courante.
     while (this.rouletteNextTick < t + 0.1) {
-      const tic = this.rouletteTickCount++ % 2 === 0;
-      sweep(g.sfx, 'square', Math.max(t, this.rouletteNextTick), 0.025, 0.05, tic ? 1568 : 1175);
+      g.player.rouletteTick(Math.max(t, this.rouletteNextTick), this.rouletteTickCount++);
       this.rouletteNextTick += ROULETTE_TICK;
     }
   }
@@ -819,28 +731,39 @@ export class AudioEngine {
   /* ───────────────────────────── Construction du graphe ───────────────────────────── */
 
   private build(ctx: AudioContext): void {
-    const budget = new VoiceBudget(MAX_VOICES);
-    budget.acquire(PERSISTENT_VOICES);
     const musicBudget = new VoiceBudget(MUSIC_VOICES);
     const sfxBudget = new VoiceBudget(SFX_VOICES);
 
-    // Bus maître → compresseur doux → limiteur (plafond −1 dBFS environ) → sortie.
+    // ── Bus maître → compresseur de bus doux → limiteur → écrêteur doux (tanh) → sortie.
+    // Les DynamicsCompressor de Web Audio ajoutent un gain de compensation automatique : MASTER_TRIM le reprend.
+    let tail: AudioNode = ctx.destination;
+    if (typeof ctx.createWaveShaper === 'function') {
+      const clip = ctx.createWaveShaper();
+      clip.curve = softClipCurve() as Float32Array<ArrayBuffer>;
+      clip.oversample = '2x';
+      clip.connect(tail);
+      tail = clip;
+    }
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -2;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.002;
-    limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
+    limiter.threshold.value = -6;
+    limiter.knee.value = 3;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    limiter.connect(tail);
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.knee.value = 8;
-    comp.ratio.value = 3;
-    comp.attack.value = 0.01;
+    comp.threshold.value = -20;
+    comp.knee.value = 12;
+    comp.ratio.value = 2;
+    comp.attack.value = 0.012;
     comp.release.value = 0.25;
     comp.connect(limiter);
+    const trim = ctx.createGain();
+    trim.gain.value = MASTER_TRIM;
+    trim.connect(comp);
     const master = ctx.createGain();
-    master.connect(comp);
+    master.gain.value = 0;
+    master.connect(trim);
     const musicGain = ctx.createGain();
     musicGain.connect(master);
     const sfxGain = ctx.createGain();
@@ -850,27 +773,29 @@ export class AudioEngine {
     const engineGain = ctx.createGain();
     engineGain.connect(master);
 
-    // Moteur joueur : triangle + scie (+8 cents, plus bas) → passe-bas à résonance faible ; + bruit filtré.
-    const engTri = ctx.createOscillator();
-    engTri.type = 'triangle';
-    engTri.frequency.value = 55;
-    const engSaw = ctx.createOscillator();
-    engSaw.type = 'sawtooth';
-    engSaw.frequency.value = 55;
-    engSaw.detune.value = 8;
-    const sawGain = ctx.createGain();
-    sawGain.gain.value = 0.35;
-    const engFilter = ctx.createBiquadFilter();
-    engFilter.type = 'lowpass';
-    engFilter.frequency.value = 400;
-    engFilter.Q.value = 0.9;
-    const engOut = ctx.createGain();
-    engOut.gain.value = 0;
-    engTri.connect(engFilter);
-    engSaw.connect(sawGain).connect(engFilter);
-    engFilter.connect(engOut).connect(engineGain);
+    // ── Petite réverbération courte partagée (cohésion) : envois post-volume, retour dans le maître (suit le muet).
+    if (typeof ctx.createConvolver === 'function') {
+      const conv = ctx.createConvolver();
+      conv.normalize = false;
+      const [l, r] = reverbImpulse(ctx.sampleRate);
+      const ir = ctx.createBuffer(2, l.length, ctx.sampleRate);
+      ir.getChannelData(0).set(l);
+      ir.getChannelData(1).set(r);
+      conv.buffer = ir;
+      const ret = ctx.createGain();
+      ret.gain.value = 1;
+      conv.connect(ret).connect(master);
+      const send = (from: GainNode, amount: number): void => {
+        const s = ctx.createGain();
+        s.gain.value = amount;
+        from.connect(s).connect(conv);
+      };
+      send(sfxGain, REVERB_SEND.sfx);
+      send(musicGain, REVERB_SEND.music);
+      send(voiceGain, REVERB_SEND.voice);
+    }
 
-    const noise = noiseBuffer(ctx);
+    const noise = softNoiseBuffer(ctx);
     const loopNoise = (offset: number): AudioBufferSourceNode => {
       const s = ctx.createBufferSource();
       s.buffer = noise;
@@ -878,59 +803,109 @@ export class AudioEngine {
       s.start(0, offset);
       return s;
     };
+    const lfo = (hz: number, depth: number, ...targets: AudioParam[]): OscillatorNode => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = hz;
+      const d = ctx.createGain();
+      d.gain.value = depth;
+      o.connect(d);
+      for (const p of targets) d.connect(p);
+      o.start();
+      return o;
+    };
 
-    // Souffle du moteur : bruit → passe-bande large qui suit le régime → même sortie que les oscillateurs.
+    // ── Moteur joueur : « purr » (6 harmoniques) + sous-octave sinus, vibrato lent → passe-bas doux plafonné.
+    const engOsc = ctx.createOscillator();
+    engOsc.setPeriodicWave(periodicWave(ctx, 'purr'));
+    engOsc.frequency.value = 55;
+    const engSub = ctx.createOscillator();
+    engSub.type = 'sine';
+    engSub.frequency.value = 27.5;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.5;
+    const engFilter = ctx.createBiquadFilter();
+    engFilter.type = 'lowpass';
+    engFilter.frequency.value = 400;
+    engFilter.Q.value = 0.5;
+    const engOut = ctx.createGain();
+    engOut.gain.value = 0;
+    engOsc.connect(engFilter);
+    engSub.connect(subGain).connect(engFilter);
+    engFilter.connect(engOut).connect(engineGain);
+    lfo(5.3, 7, engOsc.detune, engSub.detune);
+    // Souffle du moteur : bruit doux → passe-bas qui suit le régime.
     const engNoiseFilter = ctx.createBiquadFilter();
-    engNoiseFilter.type = 'bandpass';
-    engNoiseFilter.frequency.value = 450;
-    engNoiseFilter.Q.value = 0.8;
+    engNoiseFilter.type = 'lowpass';
+    engNoiseFilter.frequency.value = 300;
+    engNoiseFilter.Q.value = 0.5;
     const engNoiseGain = ctx.createGain();
-    engNoiseGain.gain.value = 0.06;
+    engNoiseGain.gain.value = 0.05;
     loopNoise(1.3).connect(engNoiseFilter).connect(engNoiseGain).connect(engOut);
 
-    // Drift : bruit → passe-bande serré.
-    const driftFilter = ctx.createBiquadFilter();
-    driftFilter.type = 'bandpass';
-    driftFilter.frequency.value = 900;
-    driftFilter.Q.value = 6;
+    // ── Drift : grain (bruit → passe-bande large → passe-bas, modulé à 15 Hz) + tonalité du niveau (vibrato).
+    const driftBand = ctx.createBiquadFilter();
+    driftBand.type = 'bandpass';
+    driftBand.frequency.value = driftBandFrequency(0);
+    driftBand.Q.value = 1.2;
+    const driftLp = ctx.createBiquadFilter();
+    driftLp.type = 'lowpass';
+    driftLp.frequency.value = 2200;
+    driftLp.Q.value = 0.5;
+    const driftAm = ctx.createGain();
+    driftAm.gain.value = 0.75;
+    lfo(15, 0.25, driftAm.gain);
     const driftGain = ctx.createGain();
     driftGain.gain.value = 0;
-    loopNoise(0).connect(driftFilter).connect(driftGain).connect(sfxGain);
+    loopNoise(0).connect(driftBand).connect(driftLp).connect(driftAm);
+    const driftTone = ctx.createOscillator();
+    driftTone.setPeriodicWave(periodicWave(ctx, 'soft'));
+    driftTone.frequency.value = 330;
+    lfo(7, 25, driftTone.detune);
+    const driftToneGain = ctx.createGain();
+    driftToneGain.gain.value = 0;
+    driftTone.connect(driftToneGain).connect(driftAm);
+    driftAm.connect(driftGain).connect(sfxGain);
 
-    // Vent : bruit → passe-bande large.
+    // ── Vent : bruit doux → passe-bas.
     const windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 600;
-    windFilter.Q.value = 0.6;
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 500;
+    windFilter.Q.value = 0.7;
     const windGain = ctx.createGain();
     windGain.gain.value = 0;
     loopNoise(0.5).connect(windFilter).connect(windGain).connect(sfxGain);
 
-    // Roulement : bruit → filtre par surface → gain → AM « cahots » (pavés, terre).
+    // ── Roulement : bruit → filtre par surface → passe-bas → gain → AM « cahots » (triangle : pas de marches).
     const rumbleFilter = ctx.createBiquadFilter();
     rumbleFilter.type = 'lowpass';
     rumbleFilter.frequency.value = 260;
+    const rumbleLp = ctx.createBiquadFilter();
+    rumbleLp.type = 'lowpass';
+    rumbleLp.frequency.value = 1600;
+    rumbleLp.Q.value = 0.5;
     const rumbleGain = ctx.createGain();
     rumbleGain.gain.value = 0;
     const bumpAmp = ctx.createGain();
     bumpAmp.gain.value = 1;
     const bumpOsc = ctx.createOscillator();
-    bumpOsc.type = 'square';
+    bumpOsc.type = 'triangle';
     bumpOsc.frequency.value = 1;
     const bumpDepth = ctx.createGain();
     bumpDepth.gain.value = 0;
     bumpOsc.connect(bumpDepth).connect(bumpAmp.gain);
-    loopNoise(1).connect(rumbleFilter).connect(rumbleGain).connect(bumpAmp).connect(sfxGain);
+    loopNoise(1).connect(rumbleFilter).connect(rumbleLp).connect(rumbleGain).connect(bumpAmp).connect(sfxGain);
 
-    // Bots : 3 voix spatialisées.
+    // ── Bots : 3 voix « purr » spatialisées.
     const bots: BotVoice[] = [];
     for (let i = 0; i < MAX_BOT_ENGINES; i++) {
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
+      osc.setPeriodicWave(periodicWave(ctx, 'purr'));
       osc.frequency.value = 60;
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = 400;
+      filter.Q.value = 0.5;
       const gain = ctx.createGain();
       gain.gain.value = 0;
       const panner = ctx.createPanner();
@@ -944,10 +919,12 @@ export class AudioEngine {
       bots.push({ osc, filter, gain, panner, bot: -1 });
     }
 
-    engTri.start();
-    engSaw.start();
+    engOsc.start();
+    engSub.start();
+    driftTone.start();
     bumpOsc.start();
 
+    const sfx: SfxTarget = { ctx, out: sfxGain, budget: sfxBudget, rnd: Math.random };
     this.g = {
       ctx,
       master,
@@ -955,13 +932,15 @@ export class AudioEngine {
       sfxGain,
       voiceGain,
       engineGain,
-      engTri,
-      engSaw,
+      engOsc,
+      engSub,
       engFilter,
       engNoiseFilter,
       engNoiseGain,
       engOut,
-      driftFilter,
+      driftBand,
+      driftTone,
+      driftToneGain,
       driftGain,
       windFilter,
       windGain,
@@ -971,7 +950,8 @@ export class AudioEngine {
       bumpDepth,
       bumpAmp,
       bots,
-      sfx: { ctx, out: sfxGain, budget: sfxBudget },
+      sfx,
+      player: new SfxPlayer(sfx),
     };
     this.applyVolumes();
     this.musicPlayer = new Music(ctx, musicGain, musicBudget, new VoiceBudget(JINGLE_VOICES));

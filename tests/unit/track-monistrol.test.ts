@@ -3,14 +3,20 @@ import * as THREE from 'three';
 import {
   createTrack,
   meta,
+  monistrolStreamPath,
   monistrolTerrainHeight,
   resolveLayout,
   MONISTROL_CHECKPOINTS,
+  MONISTROL_COBBLE_RANGE,
   MONISTROL_ITEM_ROWS,
   MONISTROL_ZONES,
   ROAD_HALF_WIDTH,
+  STREAM_SHORTCUT,
   WALL_HALF_WIDTH,
+  isCobbleT,
 } from '../../src/track/cities/monistrol';
+import { mirrorTrack } from '../../src/track/variants/mirror';
+import { measureShortcut, type SplineTrack } from './helpers/shortcutGain';
 import type { BuiltTrack } from '../../src/track/TrackBuilder';
 import { TRACK_BANK_SPEED_BONUS } from '../../src/physics/tuning';
 
@@ -141,15 +147,36 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     expect(min).toBeGreaterThan(minGap);
   });
 
-  it("chaussée pavée sur tout le tracé (grip agréable, pas de terre), eau seulement dans la Marmite", () => {
+  it("surfaces : pavés seulement dans le centre ancien (intervalle de t), bitume 'road' ailleurs, eau seulement dans la Marmite", () => {
+    const [c0, c1] = MONISTROL_COBBLE_RANGE;
+    // centre ancien : de l'approche du château (t ≈ 0.85) au dos-d'âne des ruelles (t 0.11), en traversant la ligne
+    expect(c0).toBeGreaterThan(0.8);
+    expect(c0).toBeLessThan(MONISTROL_ZONES.chateau - 0.01);
+    expect(c1).toBeGreaterThan(1);
+    expect(c1 - 1).toBeLessThan(MONISTROL_ZONES.woods[0]);
     let water = 0;
+    let cobbles = 0;
+    let road = 0;
     for (let s = 4; s < L; s += 5) {
+      const t = s / L;
+      // 1 m de marge autour des frontières (projection latérale)
+      const near = Math.min(Math.abs(t - c0), Math.abs(t - (c1 - 1))) * L < 1;
       for (const lat of [-(ROAD_HALF_WIDTH - 0.5), 0, ROAD_HALF_WIDTH - 0.5]) {
         const h = surfaceAt(s, lat);
-        expect(['cobbles', 'ramp', 'boost', 'water']).toContain(h.surface);
+        expect(['cobbles', 'road', 'ramp', 'boost', 'water']).toContain(h.surface);
         if (h.surface === 'cobbles') {
+          cobbles++;
+          if (!near) expect(isCobbleT(t)).toBe(true);
           expect(h.grip).toBeGreaterThanOrEqual(0.9);
           // vmax des pavés = 1 (× bonus des virages relevés, ≥ 1)
+          expect(h.speedMult).toBeGreaterThanOrEqual(1);
+          expect(h.speedMult).toBeLessThanOrEqual(1 + TRACK_BANK_SPEED_BONUS + 1e-9);
+        }
+        if (h.surface === 'road') {
+          road++;
+          if (!near) expect(isCobbleT(t)).toBe(false);
+          // bitume = route normale (grip et vmax 1, × bonus des virages relevés)
+          expect(h.grip).toBeGreaterThanOrEqual(1);
           expect(h.speedMult).toBeGreaterThanOrEqual(1);
           expect(h.speedMult).toBeLessThanOrEqual(1 + TRACK_BANK_SPEED_BONUS + 1e-9);
         }
@@ -160,11 +187,74 @@ describe('Monistrol — Sentiers du Bilhard', () => {
       }
     }
     expect(water).toBeGreaterThan(0);
-    // bas-côtés : offroad (murets, mousse)
+    // répartition : le bitume domine (≈ 70 % du tracé), le centre pavé reste conséquent
+    expect(road / (road + cobbles)).toBeGreaterThan(0.6);
+    expect(road / (road + cobbles)).toBeLessThan(0.8);
+    // points caractéristiques
+    expect(surfaceAt(0.97 * L, 0).surface).toBe('cobbles'); // place / église
+    expect(surfaceAt(MONISTROL_ZONES.chateau * L, 0).surface).toBe('cobbles'); // cour du château
+    expect(surfaceAt(0.06 * L, 0).surface).toBe('cobbles'); // haut des ruelles
+    expect(surfaceAt(0.25 * L, 0).surface).toBe('road'); // plongée sous-bois
+    expect(surfaceAt(0.33 * L, 3).surface).toBe('road'); // route des gorges
+    expect(surfaceAt(0.75 * L, -3).surface).toBe('road'); // remontée
+    // frontière franche, identique pour le moteur : ±1.5 m autour des bornes
+    for (const [b, before, after] of [
+      [c0 * L, 'road', 'cobbles'],
+      [(c1 - 1) * L, 'cobbles', 'road'],
+    ] as const) {
+      for (const lat of [-6, 0, 6]) {
+        expect(surfaceAt(b - 1.5, lat).surface).toBe(before);
+        expect(surfaceAt(b + 1.5, lat).surface).toBe(after);
+      }
+    }
+    // raccourci du ruisseau inchangé : 'water' dans le lit
+    const bed = monistrolStreamPath(track.spline);
+    const mid = bed[Math.floor(bed.length / 2)];
+    expect(track.sampleGround(mid.x, mid.z)?.surface).toBe('water');
+    expect(STREAM_SHORTCUT.sIn).toBe(630);
+    // bas-côtés : offroad (gravier / herbe, murets)
     expect(surfaceAt(0.45 * L, ROAD_HALF_WIDTH + 1.5).surface).toBe('offroad');
     // deux ponts en dos-d'âne dans les gorges
     expect(lay.bridgeS).toHaveLength(2);
     for (const b of lay.bridgeS) expect(b / L).toBeGreaterThan(MONISTROL_ZONES.gorge[0]);
+  });
+
+  it('variante miroir : même répartition des surfaces (abscisse invariante)', () => {
+    const m = mirrorTrack(createTrack());
+    for (const [t, want] of [
+      [0.97, 'cobbles'],
+      [0.33, 'road'],
+      [0.75, 'road'],
+      [0.06, 'cobbles'],
+    ] as const) {
+      const { p } = frame(t * L);
+      const h = m.sampleGround(-p.x, p.z);
+      expect(h?.surface).toBe(want);
+    }
+  }, 30_000);
+
+  it('visuel : un seul maillage de chaussée (pavés + bitume mêlés par sommet), fondu ≈ frontière', () => {
+    let road: THREE.Mesh | undefined;
+    track.root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && o.name === 'chaussée pavés-bitume') road = o as THREE.Mesh;
+    });
+    expect(road).toBeDefined();
+    const surf = road!.geometry.getAttribute('aSurf');
+    expect(surf.itemSize).toBe(2);
+    let paved = 0;
+    let asph = 0;
+    let paint = 0;
+    for (let i = 0; i < surf.count; i++) {
+      if (surf.getX(i) < 0) paved++;
+      else asph++;
+      if (surf.getY(i) > 0) {
+        paint++;
+        expect(surf.getX(i)).toBeGreaterThan(0); // marquages blancs uniquement sur le bitume
+      }
+    }
+    expect(paved).toBeGreaterThan(0);
+    expect(asph).toBeGreaterThan(paved);
+    expect(paint).toBeGreaterThan(0);
   });
 
   it('grand tremplin (launchUp ≥ 16) au-dessus de la Marmite de Géants', () => {
@@ -211,6 +301,18 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     expect(draws).toBeLessThan(80);
     expect(tris).toBeLessThan(150_000);
   });
+
+  it('raccourci du lit du ruisseau : gain réel 1,0–1,8 s en 150cc (sans pad : gain mesuré ≥ 1 s), portes franchies', () => {
+    const g = measureShortcut(track as SplineTrack);
+    // eslint-disable-next-line no-console
+    console.info(`[monistrol] raccourci « ${g.name} » : ${g.cutTime.toFixed(2)} s vs ${g.mainTime.toFixed(2)} s ⇒ gain ${g.gain.toFixed(2)} s · pads ${g.padSamples} · murs ${g.cut.wallHits}`);
+    expect(g.cut.reached).toBe(true);
+    expect(g.cut.respawns).toBe(0);
+    expect(g.cut.surfaces.has('water')).toBe(true);
+    expect(g.gates.passed).toBe(g.gates.expected);
+    expect(g.gain).toBeGreaterThanOrEqual(1.0);
+    expect(g.gain).toBeLessThanOrEqual(1.8);
+  }, 60_000);
 
   it('update() anime sans erreur', () => {
     expect(() => track.update?.(1 / 60, 1.5)).not.toThrow();

@@ -4,7 +4,8 @@
  * - par joueur (J1 / J2) : aide à la direction Off / Légère / Forte, drift automatique, gaz automatique
  *   (ce dernier reste stocké dans la config des touches, `keyBindings.ts`) ;
  * - mode daltonien (palettes sûres + chevrons / formes / numéros), contraste élevé du HUD, mouvements réduits.
- * Ligne « Mode daltonien · m'aider à choisir » : sous-vue `ColorBlindPicker` (cartes simulées, aperçu, petit test).
+ * Ligne « Mode daltonien · m'aider à choisir » : sous-vue `ColorBlindPicker` (test à planches numérotées, résultat
+ * + aperçu, accès direct aux 4 modes).
  * Navigation : ↑↓ ligne, ←→ ou Entrée changer la valeur, Échap fermer. Réutilise les lignes du panneau Son (.as-box / .as-row).
  *
  * `applyA11y()` répercute les préférences sur le rendu : classes sur <html> (`a11y-cb`, `a11y-cb-<mode>`, `a11y-hc`,
@@ -33,7 +34,7 @@ import {
   updateA11yPrefs,
   type A11yPrefs,
 } from './a11yPrefs';
-import { ColorBlindPicker } from './ColorBlindPicker';
+import { ColorBlindPicker, type CvdPickerDebug } from './ColorBlindPicker';
 import './accessibility.css';
 
 function cycle<T>(list: readonly T[], v: T, d: number): T {
@@ -166,6 +167,11 @@ export class AccessibilitySettings {
 
   get pickerOpen(): boolean {
     return this.picker.isOpen;
+  }
+
+  /** État du test daltonien (exposé dans `window.__game.a11y.cvd`). */
+  cvdDebug(): CvdPickerDebug {
+    return this.picker.debug();
   }
 
   get open(): boolean {

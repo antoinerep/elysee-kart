@@ -50,3 +50,23 @@
   .kb-key.w5 { width: 190px; }
   .controls-box { font-size: 13px; }
 }
+
+/* Testeur de touches + conseil de disposition (Mac AZERTY). */
+.ctl-advice { display: block; margin-top: 4px; }
+.ctl-advice.warn { color: #ffb02e; }
+.ctl-advice.info { opacity: 0.75; font-weight: 500; }
+.controls-tester { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; justify-content: center; margin: 0 0 8px; }
+.controls-tester .menu-btn { font-size: 15px; padding: 5px 14px; }
+.controls-tester .ctl-test.on { background: #ffd23f; color: #10132a; }
+.ctl-test-out { flex: 1 1 100%; min-height: 1.4em; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); text-align: left; }
+.controls-screen:not(.testing) .ctl-test-out { opacity: 0.8; font-weight: 500; }
+.ctl-test-key { display: inline-flex; flex-direction: column; align-items: center; float: left; margin: 0 14px 4px 0; }
+.ctl-test-key kbd { font-size: 28px; min-width: 52px; text-align: center; }
+.ctl-test-key small { opacity: 0.8; }
+.ctl-test-out table { border-collapse: collapse; }
+.ctl-test-out td { padding: 0 10px 0 0; }
+.ctl-test-warn { clear: both; margin: 4px 0 0; color: #ffb02e; }
+.ctl-test-log { flex: 1 1 100%; margin: 0; padding-left: 22px; text-align: left; font: 500 12px/1.3 ui-monospace, monospace; opacity: 0.85; }
+.controls-screen:not(.testing) .ctl-test-log:empty { display: none; }
+.kb-key.held { outline: 3px solid #fff; outline-offset: -1px; transform: translateY(1px); }
+.kb-advice { margin: 6px 0 0; color: #ffb02e; font-size: 0.9em; }

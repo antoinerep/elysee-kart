@@ -108,7 +108,7 @@ describe('audioMath — moteur', () => {
     expect(b.acquire(2)).toBe(false);
     b.release(2);
     expect(b.acquire(3)).toBe(true);
-    expect(MAX_VOICES).toBe(42);
+    expect(MAX_VOICES).toBe(64);
   });
 
   it('moteur discret : ≈ −12 dB (ou moins) par rapport à l’ancien réglage, à pleins gaz et vitesse max', () => {
@@ -515,7 +515,7 @@ function fakeContext(): { ctx: AudioContext; created: { n: number }; clock: { t:
     createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
     createPeriodicWave: () => ({}),
     createGain: node, createOscillator: node, createBiquadFilter: node, createBufferSource: node,
-    createDynamicsCompressor: node, createPanner: node,
+    createDynamicsCompressor: node, createPanner: node, createConvolver: node, createWaveShaper: node,
   };
   return { ctx: ctx as AudioContext, created, clock };
 }
@@ -540,12 +540,25 @@ describe('AudioEngine — graphe Web Audio factice', () => {
       clock.t += 1 / 60;
       p.speed = (i % 120) / 4;
       p.drifting = i % 50 > 20;
-      p.driftLevel = (i >> 4) % 4;
+      p.driftLevel = 0;
       p.airborne = i % 90 > 80;
+      p.boosting = i % 70 > 60;
       p.onSurface = surfaces[(i >> 5) % surfaces.length];
       a.update(1 / 60, listener, p);
     }
     expect(created.n).toBe(before);
+    // Drift qui monte de palier : seule la petite note de passage (one-shot, ≤ 3 nœuds) est créée, une fois par palier.
+    const before2 = created.n;
+    p.speed = 20;
+    p.drifting = true;
+    p.airborne = false;
+    for (let i = 0; i < 240; i++) {
+      clock.t += 1 / 60;
+      p.driftLevel = Math.min(3, i >> 6);
+      a.update(1 / 60, listener, p);
+    }
+    expect(created.n - before2).toBeGreaterThan(0);
+    expect(created.n - before2).toBeLessThanOrEqual(3 * 3);
 
     // Musique de chaque thème + dernier tour
     for (const id of Object.keys(THEMES) as ThemeId[]) {

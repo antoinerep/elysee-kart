@@ -9,7 +9,7 @@ import { hexColor } from './Hud';
 import './menus.css';
 import { signatureIconSvg } from './sigIcons';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
-import { onKeysChange, splitControlsHtml } from '../core/keyBindings';
+import { adviceHtml, bindingsFor, keyLabel, onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
@@ -170,13 +170,16 @@ export function muteIcon(muted: boolean): string {
   return muted ? '🔇' : '🔊';
 }
 /** Astuces du titre (une ligne, tournante) — clavier / tactile. */
-const TITLE_TIPS_KB: readonly string[] = [
-  'Drift : braque vers l’intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
-  'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
-  '<kbd>M</kbd> son · <kbd>G</kbd> graphismes · <kbd>H</kbd> aide des touches en course',
-  'Touches (et 2 joueurs sur un clavier) : menu « Commandes ».',
-  'Jauge de signature pleine : chaque pilote a son coup spécial, voir « Pouvoirs ».',
-];
+/** Astuces clavier : touches affichées selon la disposition réelle (« , » pour le son en AZERTY). */
+function titleTipsKb(): string[] {
+  return [
+    'Drift : braque vers l’intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
+    'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
+    `<kbd>${keyLabel('KeyM')}</kbd> son · <kbd>${keyLabel('KeyG')}</kbd> graphismes · <kbd>${keyLabel('KeyH')}</kbd> aide des touches en course`,
+    'Touches (et 2 joueurs sur un clavier) : menu « Commandes », avec un testeur de touches.',
+    'Jauge de signature pleine : chaque pilote a son coup spécial, voir « Pouvoirs ».',
+  ];
+}
 const TITLE_TIPS_TOUCH: readonly string[] = [
   'Drift : maintiens « Drift » en braquant → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
   'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
@@ -468,7 +471,14 @@ export class Menus {
 
     // ── Pouvoirs (6 objets + 16 signatures) ──
     this.powersScreen = el('div', 'overlay menu powers hidden', root);
-    const pbox = el('div', 'menu-box powers-box', this.powersScreen, '<h2>Pouvoirs</h2><p class="menu-hint">Objets communs (boîtes « ? », touche <kbd>X</kbd>) puis signatures (jauge pleine, touche <kbd>C</kbd>).</p>');
+    const pbox = el('div', 'menu-box powers-box', this.powersScreen, '<h2>Pouvoirs</h2><p class="menu-hint powers-keys"></p>');
+    const powersKeys = (): void => {
+      const b = bindingsFor('solo');
+      const k = pbox.querySelector('.powers-keys');
+      if (k) k.innerHTML = `Objets communs (boîtes « ? », touche <kbd>${keyLabel(b.item[0] ?? 'KeyX')}</kbd>) puis signatures (jauge pleine, touche <kbd>${keyLabel(b.signature[0] ?? 'KeyC')}</kbd>).`;
+    };
+    powersKeys();
+    onKeysChange(powersKeys);
     const plist = el('div', 'power-list', pbox);
     for (const p of allPowers(characters)) {
       const owner = p.ownerId ? characters.find((c) => c.id === p.ownerId) : undefined;
@@ -585,7 +595,7 @@ export class Menus {
     onSplitPrefChange(() => this.refreshSplitRow());
     this.refreshSplitRow();
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && this.screen === 'character' && this.players > 1) setSplitPref(nextSplitPref());
+      if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && this.screen === 'character' && this.players > 1) setSplitPref(nextSplitPref()); // ⌘V = coller
     });
     el('p', 'menu-hint', cbox, '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
 
@@ -1055,9 +1065,11 @@ export class Menus {
   /** Astuce suivante du titre (une ligne). */
   private rotateTip(): void {
     const touch = document.documentElement.classList.contains('mk-mobile');
-    const tips = touch ? TITLE_TIPS_TOUCH : TITLE_TIPS_KB;
+    const tips = touch ? TITLE_TIPS_TOUCH : titleTipsKb();
     this.tipIndex = (this.tipIndex + 1) % tips.length;
-    this.titleTip.innerHTML = tips[this.tipIndex];
+    // Clavier non reconnu (QWERTZ, Dvorak…) : le conseil remplace l'astuce.
+    const advice = touch ? '' : adviceHtml();
+    this.titleTip.innerHTML = advice ? advice.replace(/^<p class="kb-advice">|<\/p>$/g, '') : tips[this.tipIndex];
   }
 
   /** Proposition « Première fois ? » du titre (non bloquante ; « Jouer » reste sélectionné). */

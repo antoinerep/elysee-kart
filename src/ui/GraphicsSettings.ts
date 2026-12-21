@@ -39,7 +39,7 @@ export class GraphicsSettings {
       if (e.target === this.panel) this.toggle(false);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyG' && !e.repeat) this.toggle();
+      if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.toggle(); // ⌘G = rechercher
     });
     this.sel = Math.max(0, GRAPHICS_PRESETS_ORDER.indexOf(quality.preset));
     this.refresh();

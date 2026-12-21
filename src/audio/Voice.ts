@@ -862,6 +862,7 @@ export class VoiceEngine {
       const g2 = ctx.createGain();
       g2.gain.value = 0.55;
       const env = ctx.createGain();
+      env.gain.value = 0; // pas d'échantillon parasite avant la 1re syllabe (gain par défaut = 1)
       env.gain.setValueAtTime(0, t0);
       osc.connect(bp1).connect(env);
       osc.connect(bp2).connect(g2).connect(env);

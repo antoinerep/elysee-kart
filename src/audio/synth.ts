@@ -60,6 +60,9 @@ function cleanup(t: VoiceTarget, src: AudioScheduledSourceNode, nodes: AudioNode
 /** Enveloppe ADSR simplifiée sur un GainNode. */
 function envelope(g: GainNode, t0: number, peak: number, attack: number, hold: number, release: number): number {
   const p = g.gain;
+  // Gain à 0 AVANT la 1re automatisation : sinon le GainNode vaut 1 par défaut et l'oscillateur (démarrage
+  // sous-échantillon) laisse passer un échantillon plein pot → clic d'un échantillon (mesuré jusqu'à −4,5 dBFS).
+  p.value = 0;
   p.setValueAtTime(0.0001, t0);
   p.linearRampToValueAtTime(peak, t0 + attack);
   p.setValueAtTime(peak, t0 + attack + hold);
@@ -262,6 +265,7 @@ function pluck(t: VoiceTarget, f: number, time: number, dur: number, vel: number
   const g = ctx.createGain();
   o.connect(g).connect(t.out);
   const p = g.gain;
+  p.value = 0; // pas d'échantillon parasite avant l'enveloppe (cf. envelope)
   p.setValueAtTime(0.0001, time);
   p.linearRampToValueAtTime(0.22 * vel, time + 0.003);
   p.exponentialRampToValueAtTime(0.0001, time + dur);
@@ -288,6 +292,7 @@ function bell(t: VoiceTarget, f: number, time: number, dur: number, vel: number)
   g.connect(t.out);
   const len = Math.max(0.5, dur * 1.5);
   const p = g.gain;
+  p.value = 0; // pas d'échantillon parasite avant l'enveloppe (cf. envelope)
   p.setValueAtTime(0.0001, time);
   p.linearRampToValueAtTime(0.25 * vel, time + 0.004);
   p.exponentialRampToValueAtTime(0.0001, time + len);
@@ -324,6 +329,7 @@ export function noiseBurst(
   const g = ctx.createGain();
   src.connect(bf).connect(g).connect(t.out);
   const p = g.gain;
+  p.value = 0; // pas d'échantillon parasite avant l'enveloppe (cf. envelope)
   p.setValueAtTime(0.0001, time);
   p.linearRampToValueAtTime(vel, time + attack);
   p.exponentialRampToValueAtTime(0.0001, time + dur);
@@ -354,6 +360,7 @@ export function sweep(
   const g = ctx.createGain();
   o.connect(g).connect(t.out);
   const p = g.gain;
+  p.value = 0; // pas d'échantillon parasite avant l'enveloppe (cf. envelope)
   p.setValueAtTime(0.0001, time);
   p.linearRampToValueAtTime(vel, time + attack);
   p.exponentialRampToValueAtTime(0.0001, time + dur);

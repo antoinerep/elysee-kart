@@ -1,34 +1,40 @@
 /**
- * Aide au choix du mode daltonien (sous-vue du panneau Accessibilité, ligne « Mode daltonien · m'aider à choisir »).
- * - 4 cartes (Normal, Protanopie, Deutéranopie, Tritanopie) : un échantillon du jeu dessiné avec les couleurs NORMALES
- *   puis passé dans la simulation de Machado et al. 2009 (sévérité 1.0, `simulateCvdPixels`) = ce que verrait
- *   une personne de ce type. Cliquer une carte applique le mode (même stockage `elysee-kart.a11y.v1`).
- * - Aperçu « avec le mode » : l'échantillon dessiné avec la palette adaptée + indices non colorés.
- * - Petit test facultatif : 3 paires de pastilles (lignes de confusion) → suggestion (pas un test médical).
- * Images générées une seule fois, à la première ouverture (jamais pendant la course), puis mises en cache.
- * Navigation : ↑↓←→ déplacer, Entrée choisir, Échap revenir.
+ * Aide au choix du mode daltonien (sous-vue du panneau Accessibilité, ligne « Mode daltonien · m'aider à choisir ») :
+ * un petit test à planches numérotées, générées par le code (src/ui/cvdPlates.ts).
+ * 1. Une planche de contrôle que tout le monde lit, puis 2 planches par type (rouge, vert, bleu), types alternés.
+ * 2. Pour chaque planche, un pavé de 4 grands boutons : le bon numéro, 2 leurres, « Je ne vois rien ».
+ * 3. Résultat en une phrase + mode proposé (Normal, Rouge faible, Vert faible, Bleu faible), « Appliquer », « Refaire »,
+ *    et un aperçu du jeu dans le mode proposé (échantillon `drawCvdSample`).
+ * Accès direct aux 4 modes en permanence (« je connais déjà mon mode »). Mention « pas un test médical ».
+ * Navigation : ↑↓←→ déplacer, Entrée choisir, Échap revenir ; souris / doigt partout. Chaque « Refaire » tire
+ * une nouvelle série (graine suivante) ; les planches ne sont dessinées qu'à l'affichage, jamais pendant la course.
  */
 import type { MenuAction } from '../core/Input';
-import { getA11yPrefs, simulateCvdPixels, updateA11yPrefs, type ColorBlindMode } from './a11yPrefs';
-import {
-  CVD_CARD_ORDER,
-  CVD_CARD_TEXTS,
-  CVD_HELP_INSTRUCTION,
-  CVD_SAMPLE_H,
-  CVD_SAMPLE_W,
-  CVD_TEST_DISCLAIMER,
-  CVD_TEST_PAIRS,
-  drawCvdSample,
-  suggestCvdMode,
-  type CvdAnswer,
-} from './cvdHelp';
+import { getA11yPrefs, updateA11yPrefs, type ColorBlindMode } from './a11yPrefs';
+import { CVD_MODE_ORDER, CVD_MODE_SCIENCE, CVD_QUESTION, CVD_SAMPLE_H, CVD_SAMPLE_W, CVD_TEST_DISCLAIMER, drawCvdSample } from './cvdHelp';
+import { CVD_MODE_NAMES, CVD_NOTHING, buildCvdPlates, diagnoseCvd, drawCvdPlate, type CvdDiagnosis, type CvdPlate } from './cvdPlates';
 
 /** Facteur de résolution des canvas (net sur écran Retina). */
-const SAMPLE_SCALE = 2;
+const CANVAS_SCALE = 2;
+/** Taille logique d'une planche (px CSS avant mise à l'échelle par la feuille de style). */
+const PLATE_PX = 360;
+/** Graine de la première série (les suivantes : +1 à chaque « Refaire »). */
+const FIRST_SEED = 1;
 
 interface FocusItem {
   el: HTMLElement;
   activate: () => void;
+}
+
+export interface CvdPickerDebug {
+  open: boolean;
+  step: 'plate' | 'result';
+  index: number;
+  total: number;
+  seed: number;
+  plates: { kind: string; number: string; choices: string[] }[];
+  answers: string[];
+  result: { mode: ColorBlindMode; sure: boolean; text: string } | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -38,147 +44,133 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
   return e;
 }
 
+function button(cls: string, text: string, testid: string): HTMLButtonElement {
+  const b = el('button', `cvd-btn ${cls}`, text);
+  b.type = 'button';
+  b.tabIndex = -1;
+  b.dataset.testid = testid;
+  return b;
+}
+
 export class ColorBlindPicker {
   readonly root: HTMLElement;
-  private readonly cards = new Map<ColorBlindMode, { card: HTMLElement; canvas: HTMLCanvasElement }>();
-  private readonly previews = new Map<ColorBlindMode, HTMLCanvasElement>();
-  private readonly previewTitle: HTMLElement;
+  private readonly progressEl: HTMLElement;
+  private readonly plateCanvas: HTMLCanvasElement;
+  private readonly previewCanvas: HTMLCanvasElement;
+  private readonly plateStep: HTMLElement;
+  private readonly resultStep: HTMLElement;
+  private readonly choiceBtns: HTMLButtonElement[] = [];
+  private readonly resultEl: HTMLElement;
   private readonly previewCap: HTMLElement;
-  private readonly suggestEl: HTMLElement;
-  private readonly answerBtns: [HTMLElement, HTMLElement][] = [];
-  private readonly answers: CvdAnswer[] = CVD_TEST_PAIRS.map(() => null);
-  /** Grille de navigation (lignes × colonnes). */
-  private readonly grid: FocusItem[][] = [];
+  private readonly applyBtn: HTMLButtonElement;
+  private readonly redoBtn: HTMLButtonElement;
+  private readonly modeBtns = new Map<ColorBlindMode, HTMLButtonElement>();
+  private readonly backBtn: HTMLButtonElement;
+  private seed = FIRST_SEED;
+  private plates: CvdPlate[] = [];
+  private answers: string[] = [];
+  private index = 0;
+  private result: CvdDiagnosis | null = null;
+  private applied = false;
+  private grid: FocusItem[][] = [];
   private fr = 0;
   private fc = 0;
-  private drawn = false;
   onClose: (() => void) | null = null;
   onUiSound: ((kind: 'menuMove' | 'menuSelect') => void) | null = null;
 
   constructor(host: HTMLElement) {
     this.root = el('div', 'as-box cvd-pick hidden');
     this.root.dataset.testid = 'cvd-pick';
-    this.root.appendChild(el('h3', '', 'Mode daltonien : lequel choisir ?'));
-    this.root.appendChild(el('p', 'cvd-instr', CVD_HELP_INSTRUCTION));
+
+    const top = el('div', 'cvd-top');
+    top.appendChild(el('h3', '', 'Mode daltonien : le petit test'));
+    this.progressEl = el('span', 'cvd-progress');
+    this.progressEl.dataset.testid = 'cvd-progress';
+    top.appendChild(this.progressEl);
+    this.backBtn = button('cvd-back', 'Retour', 'cvd-back');
+    top.appendChild(this.backBtn);
+    this.root.appendChild(top);
+
     const main = el('div', 'cvd-main');
     this.root.appendChild(main);
+    const visual = el('div', 'cvd-visual');
+    main.appendChild(visual);
+    this.plateCanvas = el('canvas', 'cvd-plate');
+    this.plateCanvas.width = this.plateCanvas.height = PLATE_PX * CANVAS_SCALE;
+    this.plateCanvas.setAttribute('role', 'img');
+    this.plateCanvas.dataset.testid = 'cvd-plate';
+    visual.appendChild(this.plateCanvas);
+    this.previewCanvas = el('canvas', 'cvd-preview hidden');
+    this.previewCanvas.width = CVD_SAMPLE_W * CANVAS_SCALE;
+    this.previewCanvas.height = CVD_SAMPLE_H * CANVAS_SCALE;
+    this.previewCanvas.setAttribute('role', 'img');
+    this.previewCanvas.dataset.testid = 'cvd-preview';
+    visual.appendChild(this.previewCanvas);
 
-    // ── Cartes 2 × 2 ──
-    const cardsEl = el('div', 'cvd-cards');
-    main.appendChild(cardsEl);
-    const cardItems: FocusItem[] = [];
-    for (const mode of CVD_CARD_ORDER) {
-      const t = CVD_CARD_TEXTS[mode];
-      const card = el('div', 'cvd-card');
-      card.dataset.testid = `cvd-card-${mode}`;
-      card.dataset.mode = mode;
-      card.setAttribute('role', 'button');
-      const canvas = this.makeCanvas();
-      canvas.setAttribute('role', 'img');
-      canvas.setAttribute('aria-label', `Échantillon du jeu vu en ${t.name}`);
-      card.appendChild(canvas);
-      const head = el('div', 'cvd-card-head');
-      head.appendChild(el('b', 'cvd-name', t.name));
-      if (t.nick) head.appendChild(el('i', 'cvd-nick', `« ${t.nick} »`));
-      card.appendChild(head);
-      card.appendChild(el('span', 'cvd-desc', t.desc));
-      cardsEl.appendChild(card);
-      this.cards.set(mode, { card, canvas });
-      const activate = (): void => {
-        updateA11yPrefs((p) => (p.colorBlind = mode));
-        this.refresh();
-      };
-      card.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        this.focusEl(card);
-        activate();
-        this.onUiSound?.('menuSelect');
-      });
-      cardItems.push({ el: card, activate });
-    }
-    this.grid.push(cardItems.slice(0, 2), cardItems.slice(2, 4));
-
-    // ── Colonne de droite : aperçu corrigé + test ──
     const side = el('div', 'cvd-side');
     main.appendChild(side);
-    const after = el('div', 'cvd-after');
-    this.previewTitle = el('h4', '');
-    after.appendChild(this.previewTitle);
-    for (const mode of CVD_CARD_ORDER) {
-      const c = this.makeCanvas();
-      c.classList.add('cvd-preview');
-      c.dataset.mode = mode;
-      c.setAttribute('role', 'img');
-      c.setAttribute('aria-label', `Aperçu du jeu avec le mode ${CVD_CARD_TEXTS[mode].name}`);
-      after.appendChild(c);
-      this.previews.set(mode, c);
+
+    // ── Étape planche : question + pavé 2 × 2 ──
+    this.plateStep = el('div', 'cvd-step-plate');
+    this.plateStep.appendChild(el('p', 'cvd-q', CVD_QUESTION));
+    const pad = el('div', 'cvd-pad');
+    for (let i = 0; i < 4; i++) {
+      const b = button(i === 3 ? 'cvd-choice cvd-nothing' : 'cvd-choice', i === 3 ? 'Je ne vois rien' : '', `cvd-choice-${i}`);
+      if (i === 3) b.dataset.value = CVD_NOTHING;
+      pad.appendChild(b);
+      this.choiceBtns.push(b);
     }
+    this.plateStep.appendChild(pad);
+    side.appendChild(this.plateStep);
+
+    // ── Étape résultat : phrase + Appliquer / Refaire ──
+    this.resultStep = el('div', 'cvd-step-result hidden');
+    this.resultEl = el('p', 'cvd-result');
+    this.resultEl.dataset.testid = 'cvd-result';
+    this.resultStep.appendChild(this.resultEl);
     this.previewCap = el('p', 'cvd-cap');
-    after.appendChild(this.previewCap);
-    side.appendChild(after);
+    this.resultStep.appendChild(this.previewCap);
+    const actions = el('div', 'cvd-actions');
+    this.applyBtn = button('cvd-apply', 'Appliquer', 'cvd-apply');
+    this.redoBtn = button('cvd-redo', 'Refaire', 'cvd-redo');
+    actions.append(this.applyBtn, this.redoBtn);
+    this.resultStep.appendChild(actions);
+    side.appendChild(this.resultStep);
 
-    const test = el('div', 'cvd-test');
-    test.appendChild(el('h4', '', 'Petit test rapide (facultatif)'));
-    test.appendChild(el('p', 'cvd-q', 'Ces deux couleurs te paraissent-elles identiques ?'));
-    CVD_TEST_PAIRS.forEach((pair, i) => {
-      const row = el('div', 'cvd-test-row');
-      row.dataset.testid = `cvd-test-${pair.mode}`;
-      const sw = el('span', 'cvd-swatches');
-      for (const c of [pair.a, pair.b]) {
-        const s = el('i', 'cvd-sw');
-        s.style.background = c;
-        sw.appendChild(s);
-      }
-      row.appendChild(sw);
-      const items: FocusItem[] = [];
-      const btns: HTMLElement[] = [];
-      for (const ans of ['yes', 'no'] as const) {
-        const b = el('span', 'cvd-ans', ans === 'yes' ? 'Oui' : 'Non');
-        b.setAttribute('role', 'button');
-        b.dataset.answer = ans;
-        const activate = (): void => {
-          this.answers[i] = this.answers[i] === ans ? null : ans;
-          this.refresh();
-        };
-        b.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          this.focusEl(b);
-          activate();
-          this.onUiSound?.('menuSelect');
-        });
-        row.appendChild(b);
-        btns.push(b);
-        items.push({ el: b, activate });
-      }
-      this.answerBtns.push([btns[0], btns[1]]);
-      this.grid.push(items);
-      test.appendChild(row);
-    });
-    this.suggestEl = el('p', 'cvd-suggest');
-    this.suggestEl.dataset.testid = 'cvd-suggest';
-    test.appendChild(this.suggestEl);
-    test.appendChild(el('p', 'cvd-disclaimer', CVD_TEST_DISCLAIMER));
-    side.appendChild(test);
+    // ── Accès direct aux 4 modes ──
+    const direct = el('div', 'cvd-direct');
+    direct.appendChild(el('span', 'cvd-direct-label', 'Je connais déjà mon mode :'));
+    const modes = el('div', 'cvd-modes');
+    for (const m of CVD_MODE_ORDER) {
+      const b = button('cvd-mode', '', `cvd-mode-${m}`);
+      b.dataset.mode = m;
+      b.appendChild(el('b', '', CVD_MODE_NAMES[m]));
+      b.appendChild(el('small', '', CVD_MODE_SCIENCE[m]));
+      modes.appendChild(b);
+      this.modeBtns.set(m, b);
+    }
+    direct.appendChild(modes);
+    side.appendChild(direct);
+    side.appendChild(el('p', 'cvd-disclaimer', CVD_TEST_DISCLAIMER));
 
-    const back = el('div', 'as-row cvd-back', 'Retour');
-    back.dataset.testid = 'cvd-back';
-    back.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      this.onUiSound?.('menuSelect');
-      this.close();
-    });
-    this.root.appendChild(back);
-    this.grid.push([{ el: back, activate: () => this.close() }]);
     this.root.appendChild(el('p', 'menu-hint cvd-hint', '↑ ↓ ← → choisir · Entrée valider · Échap revenir'));
+
+    // Souris / doigt.
+    this.choiceBtns.forEach((b) => this.bindClick(b, () => this.answer(b.dataset.value ?? '')));
+    this.bindClick(this.applyBtn, () => this.apply());
+    this.bindClick(this.redoBtn, () => this.restart(this.seed + 1));
+    for (const [m, b] of this.modeBtns) this.bindClick(b, () => this.setMode(m));
+    this.bindClick(this.backBtn, () => this.close());
 
     host.appendChild(this.root);
   }
 
-  private makeCanvas(): HTMLCanvasElement {
-    const c = document.createElement('canvas');
-    c.width = CVD_SAMPLE_W * SAMPLE_SCALE;
-    c.height = CVD_SAMPLE_H * SAMPLE_SCALE;
-    return c;
+  private bindClick(b: HTMLElement, act: () => void): void {
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.onUiSound?.('menuSelect');
+      act();
+    });
   }
 
   get isOpen(): boolean {
@@ -186,13 +178,9 @@ export class ColorBlindPicker {
   }
 
   open(): void {
-    this.ensureDrawn();
     this.root.classList.remove('hidden');
-    // Focus sur la carte du mode courant.
-    const idx = Math.max(0, CVD_CARD_ORDER.indexOf(getA11yPrefs().colorBlind));
-    this.fr = idx >> 1;
-    this.fc = idx & 1;
-    this.refresh();
+    // Nouvelle série à chaque ouverture (la première est toujours la même : graine FIRST_SEED).
+    this.restart(this.plates.length ? this.seed + 1 : this.seed);
   }
 
   close(): void {
@@ -201,40 +189,98 @@ export class ColorBlindPicker {
     this.onClose?.();
   }
 
-  /** Dessine les 8 images une fois pour toutes (4 simulations + 4 aperçus corrigés). */
-  private ensureDrawn(): void {
-    if (this.drawn) return;
-    this.drawn = true;
-    const base = this.makeCanvas();
-    const bctx = base.getContext('2d', { willReadFrequently: true });
-    if (!bctx) return;
-    bctx.scale(SAMPLE_SCALE, SAMPLE_SCALE);
-    drawCvdSample(bctx, 'off', false);
-    const src = bctx.getImageData(0, 0, base.width, base.height);
-    for (const mode of CVD_CARD_ORDER) {
-      const { canvas } = this.cards.get(mode)!;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) continue;
-      const img = new ImageData(new Uint8ClampedArray(src.data), src.width, src.height);
-      simulateCvdPixels(img.data, mode);
-      ctx.putImageData(img, 0, 0);
-      const pv = this.previews.get(mode)!;
-      const pctx = pv.getContext('2d');
-      if (!pctx) continue;
-      pctx.scale(SAMPLE_SCALE, SAMPLE_SCALE);
-      drawCvdSample(pctx, mode, mode !== 'off');
-    }
+  /** Nouvelle série de planches (graine `seed`), retour à la planche 1. */
+  restart(seed: number): void {
+    this.seed = seed;
+    this.plates = buildCvdPlates(seed);
+    this.answers = [];
+    this.index = 0;
+    this.result = null;
+    this.applied = false;
+    this.showPlate();
   }
 
-  private focusEl(target: HTMLElement): void {
-    this.grid.forEach((row, r) =>
-      row.forEach((it, c) => {
-        if (it.el === target) {
-          this.fr = r;
-          this.fc = c;
-        }
-      }),
-    );
+  private showPlate(): void {
+    const p = this.plates[this.index];
+    this.plateStep.classList.remove('hidden');
+    this.resultStep.classList.add('hidden');
+    this.plateCanvas.classList.remove('hidden');
+    this.previewCanvas.classList.add('hidden');
+    this.progressEl.textContent = `Planche ${this.index + 1} / ${this.plates.length}`;
+    this.plateCanvas.setAttribute('aria-label', `Planche ${this.index + 1} sur ${this.plates.length} : un cercle de pastilles de couleur`);
+    this.plateCanvas.dataset.kind = p.kind;
+    const ctx = this.plateCanvas.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
+      drawCvdPlate(ctx, p, PLATE_PX);
+    }
+    p.choices.forEach((c, i) => {
+      const b = this.choiceBtns[i];
+      b.textContent = c;
+      b.dataset.value = c;
+    });
+    this.grid = [
+      [this.item(this.choiceBtns[0], () => this.answer(p.choices[0])), this.item(this.choiceBtns[1], () => this.answer(p.choices[1]))],
+      [this.item(this.choiceBtns[2], () => this.answer(p.choices[2])), this.item(this.choiceBtns[3], () => this.answer(CVD_NOTHING))],
+      ...this.commonRows(),
+    ];
+    this.fr = 0;
+    this.fc = 0;
+    this.refresh();
+  }
+
+  private showResult(): void {
+    const r = diagnoseCvd(this.plates, this.answers);
+    this.result = r;
+    this.plateStep.classList.add('hidden');
+    this.resultStep.classList.remove('hidden');
+    this.plateCanvas.classList.add('hidden');
+    this.previewCanvas.classList.remove('hidden');
+    this.progressEl.textContent = 'Résultat';
+    this.resultEl.textContent = r.text;
+    this.resultEl.dataset.mode = r.mode;
+    const name = CVD_MODE_NAMES[r.mode];
+    this.previewCap.textContent = `Aperçu : le jeu en mode «\u00a0${name}\u00a0».`;
+    this.previewCanvas.setAttribute('aria-label', `Aperçu du jeu en mode ${name}`);
+    this.previewCanvas.dataset.mode = r.mode;
+    const ctx = this.previewCanvas.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
+      drawCvdSample(ctx, r.mode, r.mode !== 'off');
+    }
+    this.grid = [[this.item(this.applyBtn, () => this.apply()), this.item(this.redoBtn, () => this.restart(this.seed + 1))], ...this.commonRows()];
+    this.fr = 0;
+    this.fc = 0;
+    this.refresh();
+  }
+
+  private commonRows(): FocusItem[][] {
+    return [CVD_MODE_ORDER.map((m) => this.item(this.modeBtns.get(m)!, () => this.setMode(m))), [this.item(this.backBtn, () => this.close())]];
+  }
+
+  private item(b: HTMLElement, activate: () => void): FocusItem {
+    return { el: b, activate };
+  }
+
+  private answer(value: string): void {
+    if (this.result || !value) return;
+    this.answers[this.index] = value;
+    this.index++;
+    if (this.index >= this.plates.length) this.showResult();
+    else this.showPlate();
+  }
+
+  private apply(): void {
+    if (!this.result) return;
+    const mode = this.result.mode;
+    updateA11yPrefs((p) => (p.colorBlind = mode));
+    this.applied = true;
+    this.refresh();
+  }
+
+  private setMode(m: ColorBlindMode): void {
+    updateA11yPrefs((p) => (p.colorBlind = m));
+    this.refresh();
   }
 
   /** Navigation clavier / manette. */
@@ -245,14 +291,18 @@ export class ColorBlindPicker {
       return;
     }
     if (a === 'confirm') {
-      this.grid[this.fr]?.[this.fc]?.activate();
       this.onUiSound?.('menuSelect');
-      this.refresh();
+      this.grid[this.fr]?.[this.fc]?.activate();
       return;
     }
     const n = this.grid.length;
-    if (a === 'up' || a === 'down') this.fr = (this.fr + (a === 'up' ? n - 1 : 1)) % n;
-    else {
+    if (a === 'up' || a === 'down') {
+      const prevLen = this.grid[this.fr].length;
+      this.fr = (this.fr + (a === 'up' ? n - 1 : 1)) % n;
+      // Garde la colonne relative quand le nombre de colonnes change (pavé 2 → modes 4).
+      const len = this.grid[this.fr].length;
+      if (len !== prevLen) this.fc = Math.min(len - 1, Math.floor((this.fc * len) / prevLen));
+    } else {
       const len = this.grid[this.fr].length;
       this.fc = (this.fc + (a === 'left' ? len - 1 : 1)) % len;
     }
@@ -263,24 +313,29 @@ export class ColorBlindPicker {
 
   refresh(): void {
     const cur = getA11yPrefs().colorBlind;
-    const sug = suggestCvdMode(this.answers);
-    for (const [mode, { card }] of this.cards) {
-      card.classList.toggle('active', mode === cur);
-      card.setAttribute('aria-pressed', String(mode === cur));
-      card.classList.toggle('suggested', sug.mode === mode);
+    for (const [m, b] of this.modeBtns) {
+      b.classList.toggle('active', m === cur);
+      b.setAttribute('aria-pressed', String(m === cur));
+      b.classList.toggle('suggested', !!this.result && this.result.mode === m);
     }
-    for (const [mode, c] of this.previews) c.classList.toggle('hidden', mode !== cur);
-    const t = CVD_CARD_TEXTS[cur];
-    this.previewTitle.textContent = cur === 'off' ? 'En jeu, sans mode daltonien' : `En jeu avec le mode « ${t.name} »`;
-    this.previewCap.textContent =
-      cur === 'off'
-        ? 'Couleurs d’origine. Choisis une carte pour voir ce que le mode change.'
-        : 'Couleurs adaptées + indices sans couleur : feux 3 · 2 · 1 · GO, chevrons du drift, formes des objets, J1 rond / J2 carré.';
-    this.answerBtns.forEach(([y, n], i) => {
-      y.classList.toggle('picked', this.answers[i] === 'yes');
-      n.classList.toggle('picked', this.answers[i] === 'no');
-    });
-    this.suggestEl.textContent = sug.text;
-    this.grid.forEach((row, r) => row.forEach((it, c) => it.el.classList.toggle('selected', r === this.fr && c === this.fc)));
+    const done = this.applied && !!this.result && cur === this.result.mode;
+    this.applyBtn.textContent = this.result ? (done ? `Mode «\u00a0${CVD_MODE_NAMES[this.result.mode]}\u00a0» appliqué ✓` : `Appliquer «\u00a0${CVD_MODE_NAMES[this.result.mode]}\u00a0»`) : 'Appliquer';
+    this.applyBtn.classList.toggle('done', done);
+    const all = [...this.choiceBtns, this.applyBtn, this.redoBtn, ...this.modeBtns.values(), this.backBtn];
+    for (const b of all) b.classList.remove('selected');
+    this.grid[this.fr]?.[this.fc]?.el.classList.add('selected');
+  }
+
+  debug(): CvdPickerDebug {
+    return {
+      open: this.isOpen,
+      step: this.result ? 'result' : 'plate',
+      index: this.index,
+      total: this.plates.length,
+      seed: this.seed,
+      plates: this.plates.map((p) => ({ kind: p.kind, number: p.number, choices: p.choices.slice() })),
+      answers: this.answers.slice(),
+      result: this.result ? { mode: this.result.mode, sure: this.result.sure, text: this.result.text } : null,
+    };
   }
 }

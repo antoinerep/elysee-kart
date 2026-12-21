@@ -9,8 +9,9 @@
  * Velay (corrections PO).
  *
  * Tracé et zones : `src/track/props/monistrol/layout.ts`. Relief : `terrain.ts` (remplace le sol plat
- * de TrackBuilder). Décor : `src/track/props/monistrol/`. Toute la chaussée est 'cobbles' (pavés,
- * grip 0.92) ; seuls le lit du raccourci et la Marmite sont 'water'.
+ * de TrackBuilder). Décor : `src/track/props/monistrol/`. Chaussée : 'cobbles' (pavés, grip 0.92)
+ * dans le centre ancien seulement (MONISTROL_COBBLE_RANGE : château → place → haut des ruelles),
+ * 'road' (bitume, route normale) partout ailleurs ; seuls le lit du raccourci et la Marmite sont 'water'.
  */
 import * as THREE from 'three';
 import type { GroundHit, TrackData } from '../../core/types';
@@ -28,9 +29,11 @@ import {
   MONISTROL_RAMPS,
   MONISTROL_ZONES,
   ROAD_HALF_WIDTH,
+  SURF_ASPHALT,
   SURF_PAVED,
   SURF_STREAMBED,
   WALL_HALF_WIDTH,
+  isCobbleT,
 } from '../props/monistrol/layout';
 import type { DecorCtx, MonistrolLayout } from '../props/monistrol/shared';
 import { addGroundOverlay } from '../props/monistrol/ground';
@@ -104,13 +107,15 @@ export function monistrolTerrainHeight(spline: TrackSpline): (x: number, z: numb
 
 /**
  * Enveloppe de `sampleGround` : surfaces locales du circuit.
- * Ordre : tremplin/pad (inchangés) > bas-côtés et talus (inchangés) > Marmite ('water') > pavés.
+ * Ordre : tremplin/pad (inchangés) > bas-côtés et talus (inchangés) > Marmite ('water') > pavés du
+ * centre ancien ('cobbles') > bitume ('road', route normale). Zéro allocation (sonde réutilisée).
  */
 function wrapSampleGround(track: BuiltTrack, lay: MonistrolLayout): (x: number, z: number) => GroundHit | null {
   const spline = track.spline;
   const mx = lay.marmite.x;
   const mz = lay.marmite.z;
   const r2 = MARMITE_RADIUS * MARMITE_RADIUS;
+  const probe = new THREE.Vector3();
   return (x: number, z: number): GroundHit | null => {
     const hit = spline.sampleGround(x, z);
     if (!hit) return null;
@@ -122,9 +127,12 @@ function wrapSampleGround(track: BuiltTrack, lay: MonistrolLayout): (x: number, 
       hit.speedMult = (hit.speedMult ?? 1) * SURF_STREAMBED.speedMult;
       return hit;
     }
-    hit.surface = 'cobbles';
-    hit.grip = (hit.grip ?? 1) * SURF_PAVED.grip;
-    hit.speedMult = (hit.speedMult ?? 1) * SURF_PAVED.speedMult;
+    // Frontière pavé / bitume : même t que le visuel (ground.ts), au latéral près (projection).
+    const paved = isCobbleT(spline.project(probe.set(x, 0, z)).t);
+    const m = paved ? SURF_PAVED : SURF_ASPHALT;
+    if (paved) hit.surface = 'cobbles';
+    hit.grip = (hit.grip ?? 1) * m.grip;
+    hit.speedMult = (hit.speedMult ?? 1) * m.speedMult;
     return hit;
   };
 }

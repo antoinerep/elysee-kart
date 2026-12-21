@@ -6,3 +6,5 @@ playwright-report
 releases
 tests/unit/_scratch
 *.tmp.mjs
+docs/audio/sfx-avant/
+docs/audio/sfx-apres/

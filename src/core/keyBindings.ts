@@ -12,7 +12,19 @@
  * - J2, préréglage « IJKL » (défaut) : I J K L + M drift (auriculaire), U objet, O signature, Y replacer —
  *   miroir exact de J1, touches pleine taille de la rangée de repos. Sur MacBook les flèches sont des
  *   demi-touches collées à Maj/Option : impossible d'y garder drift + objet sans se tordre la main ;
- * - J2, préréglage « flèches » : ← ↑ ↓ → + = drift, : objet, ; signature, ⌫ replacer (+ pavé numérique 0 . 1).
+ * - J2, préréglage « flèches » (MacBook, TOUT à la main droite, sans pavé numérique) : majeur sur ←, annulaire
+ *   sur ↑ ↓, auriculaire sur → ; l'index reste libre juste au-dessus des flèches : = drift (`Slash`),
+ *   : objet (`Period`), ù signature (`Quote`), M replacer (`Semicolon`) — libellés AZERTY Mac.
+ *   (Ancien préréglage : ; signature, ⌫ replacer, pavé 0 . 1 → trop loin ou absent sur un MacBook ; migré.)
+ *
+ * Mac AZERTY (retour PO « touches pas compatibles avec mon clavier Mac ») :
+ * - libellés : `getLayoutMap()` (Chrome) → caractères réellement reçus au clavier (`learnKeyFromEvent`, marche
+ *   aussi sous Safari qui n'a pas `getLayoutMap`) → table AZERTY **Mac** ou **PC** selon la plateforme
+ *   (Mac : `Slash` = « = », `Equal` = « - », `Digit6` = « § », `Digit8` = « ! », `Backslash` = « ` ») ;
+ * - claviers Apple ISO : Chrome et Safari inversent `Backquote` (touche « < » à côté de Maj) et `IntlBackslash`
+ *   (touche « @ » à gauche du 1) — pris en compte dans les libellés et le schéma (`macIsoSwap`) ;
+ * - touches mortes (^ ¨ ` en AZERTY Mac) : refusées à la réattribution (elles composent avec la touche suivante) ;
+ * - disposition détectée par frappe (`keyboardLayoutName`) : QWERTZ / Dvorak / BÉPO… → conseil (`layoutAdvice`).
  *
  * Touches globales (pause, aide, minimap, son, graphismes, bandeau info, photo, menus, émotes en ligne) :
  * jamais attribuées à un joueur (`GLOBAL_KEYS`). Réattribution par joueur : écran « Commandes »
@@ -86,6 +98,18 @@ export const P2_KEYS_ARROWS: KeyBindings = {
   right: ['ArrowRight'],
   up: ['ArrowUp'],
   down: ['ArrowDown'],
+  drift: ['Slash'],
+  item: ['Period'],
+  signature: ['Quote'],
+  reset: ['Semicolon'],
+};
+
+/** Ancien préréglage « flèches » (pavé numérique, ⌫ lointain) : remplacé au chargement s'il n'a pas été modifié. */
+const LEGACY_ARROWS: KeyBindings = {
+  left: ['ArrowLeft'],
+  right: ['ArrowRight'],
+  up: ['ArrowUp'],
+  down: ['ArrowDown'],
   drift: ['Slash', 'Numpad0'],
   item: ['Period', 'NumpadDecimal'],
   signature: ['Comma', 'Numpad1'],
@@ -116,6 +140,10 @@ export const GLOBAL_KEYS: readonly string[] = [
   'Digit2',
   'Digit3',
   'Digit4',
+  'Digit7',
+  'Digit8',
+  'Digit9',
+  'Digit0',
 ];
 const GLOBAL_LABELS: Record<string, string> = {
   Escape: 'pause',
@@ -134,6 +162,10 @@ const GLOBAL_LABELS: Record<string, string> = {
   Digit2: 'émotes en ligne',
   Digit3: 'émotes en ligne',
   Digit4: 'émotes en ligne',
+  Digit7: 'émotes en ligne (J2)',
+  Digit8: 'émotes en ligne (J2)',
+  Digit9: 'émotes en ligne (J2)',
+  Digit0: 'émotes en ligne (J2)',
 };
 
 /** Touche modificatrice / système (interdite : raccourcis du navigateur et de macOS). */
@@ -214,6 +246,15 @@ function validBindings(v: unknown, fallback: KeyBindings): KeyBindings {
   return out;
 }
 
+function sameBindings(a: KeyBindings, b: KeyBindings): boolean {
+  return KEY_ACTIONS.every((k) => a[k].length === b[k].length && a[k].every((c, i) => c === b[k][i]));
+}
+
+/** Ancien préréglage « flèches » jamais modifié → nouveau (MacBook : main droite, sans pavé numérique). */
+function migrateP2(b: KeyBindings): KeyBindings {
+  return sameBindings(b, LEGACY_ARROWS) ? cloneBindings(P2_KEYS_ARROWS) : b;
+}
+
 /** Lit une configuration sérialisée (tolérante : valeurs invalides → défaut). */
 export function parseKeyConfig(raw: string | null): KeyConfig {
   if (!raw) return defaultKeyConfig();
@@ -224,7 +265,7 @@ export function parseKeyConfig(raw: string | null): KeyConfig {
     return {
       preset,
       p1: validBindings(o.p1, P1_KEYS),
-      p2: validBindings(o.p2, P2_PRESETS[preset]),
+      p2: migrateP2(validBindings(o.p2, P2_PRESETS[preset])),
       autoGas: [ag[0] === true, ag[1] === true],
     };
   } catch {
@@ -300,7 +341,9 @@ export interface RebindResult {
 
 /** Pourquoi une touche ne peut pas être attribuée (null = autorisée). */
 export function rejectReason(code: string): string | null {
+  if (!code || code === 'Unidentified') return 'touche non identifiée par le navigateur';
   if (isModifierCode(code)) return 'touche modificatrice (raccourcis système)';
+  if (isDeadKey(code)) return 'touche morte (accent : elle se combine avec la touche suivante)';
   if (GLOBAL_KEYS.includes(code)) return `réservée (${GLOBAL_LABELS[code] ?? 'jeu'})`;
   return null;
 }
@@ -398,8 +441,12 @@ const SPECIAL: Record<string, string> = {
   NumpadSubtract: '- pavé',
 };
 
-/** Clavier Mac français (AZERTY) : caractère imprimé sur la touche de chaque position physique qui diffère. */
-const AZERTY: Record<string, string> = {
+/**
+ * Clavier Mac français (AZERTY, ISO) : caractère imprimé (sans Maj) à chaque position physique qui diffère du
+ * QWERTY. Attention : sur les claviers Apple ISO, Chrome et Safari rapportent `IntlBackslash` pour la touche
+ * « @ » (à gauche du 1) et `Backquote` pour la touche « < » (à côté de Maj gauche) — inversion connue.
+ */
+const AZERTY_MAC: Record<string, string> = {
   KeyQ: 'A',
   KeyW: 'Z',
   KeyA: 'Q',
@@ -415,8 +462,8 @@ const AZERTY: Record<string, string> = {
   Backslash: '`',
   Minus: ')',
   Equal: '-',
-  Backquote: '@',
-  IntlBackslash: '<',
+  IntlBackslash: '@',
+  Backquote: '<',
   Digit1: '&',
   Digit2: 'É',
   Digit3: '"',
@@ -427,6 +474,17 @@ const AZERTY: Record<string, string> = {
   Digit8: '!',
   Digit9: 'Ç',
   Digit0: 'À',
+};
+/** Clavier PC français (AZERTY) : différences avec le Mac (², *, !, =, _…). */
+const AZERTY_PC: Record<string, string> = {
+  ...AZERTY_MAC,
+  Slash: '!',
+  Backslash: '*',
+  Equal: '=',
+  Backquote: '²',
+  IntlBackslash: '<',
+  Digit6: '-',
+  Digit8: '_',
 };
 const QWERTY: Record<string, string> = {
   Semicolon: ';',
@@ -443,24 +501,154 @@ const QWERTY: Record<string, string> = {
   IntlBackslash: '<',
 };
 
+/** Disposition reconnue : AZERTY / QWERTY / QWERTZ, ou « autre » (Dvorak, BÉPO, Colemak…). */
+export type LayoutName = 'azerty' | 'qwerty' | 'qwertz' | 'autre';
+/** D'où vient la disposition : carte du navigateur, touches réellement frappées, ou supposée (langue). */
+export type LayoutSource = 'navigateur' | 'frappe' | 'langue';
+
 /** Carte position → caractère fournie par le navigateur (Chrome), null sinon. */
 let layoutMap: Map<string, string> | null = null;
-let azerty = guessAzerty();
+/** Caractères réellement reçus (sans Maj / Option / ⌘), appris au fil des frappes (Safari compris). */
+const learned = new Map<string, string>();
+/** Positions qui ont produit une touche morte (`event.key === 'Dead'`). */
+const deadCodes = new Set<string>();
+/** Disposition imposée (tests) ; null = supposée d'après la langue du navigateur. */
+let forced: 'azerty' | 'qwerty' | null = null;
+/** Plateforme imposée (tests) ; null = détection (`navigator`). */
+let forcedMac: boolean | null = null;
+let detected: LayoutName | null = null;
 
+/** Plateforme Apple (macOS, iPadOS avec clavier) ? */
+export function isMacPlatform(): boolean {
+  if (forcedMac !== null) return forcedMac;
+  if (typeof navigator === 'undefined') return false;
+  const n = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const p = n.userAgentData?.platform || n.platform || '';
+  return /mac|iphone|ipad/i.test(p);
+}
+
+/** Plateforme imposée (tests) ; null = détection. */
+export function setMacPlatform(v: boolean | null): void {
+  forcedMac = v;
+  notifyKeys();
+}
+
+/** Langue française hors Canada (QWERTY) et Suisse (QWERTZ) → AZERTY supposé. */
 function guessAzerty(): boolean {
   const lang = typeof navigator !== 'undefined' ? (navigator.language ?? '') : '';
-  return /^fr/i.test(lang);
+  return /^fr\b/i.test(lang) && !/^fr-(ca|ch)\b/i.test(lang);
 }
 
-/** Disposition supposée / détectée (tests, écran Commandes). */
-export function keyboardLayoutName(): 'azerty' | 'qwerty' | 'détectée' {
-  return layoutMap ? 'détectée' : azerty ? 'azerty' : 'qwerty';
+const AZ_SWAP: Record<string, string> = { q: 'a', a: 'q', w: 'z', z: 'w', m: ',' };
+
+/** Caractère attendu à la position `code` pour une disposition de référence (undefined = non discriminant). */
+function refChar(kind: 'azerty' | 'qwerty' | 'qwertz', code: string): string | undefined {
+  if (code === 'Semicolon') return kind === 'azerty' ? 'm' : kind === 'qwerty' ? ';' : undefined;
+  if (!/^Key[A-Z]$/.test(code)) return undefined;
+  const l = code.slice(3).toLowerCase();
+  if (kind === 'azerty') return AZ_SWAP[l] ?? l;
+  if (kind === 'qwertz') return l === 'y' ? 'z' : l === 'z' ? 'y' : l;
+  return l;
 }
 
-/** Force la disposition (tests) ; `null` = détection automatique. */
+/**
+ * Reconnaît la disposition d'après des caractères connus (frappes + carte du navigateur) : la seule référence
+ * sans désaccord gagne ; aucune → « autre » ; plusieurs (trop peu d'indices, ex. seul S connu) → null.
+ */
+export function classifyLayout(chars: ReadonlyMap<string, string>): LayoutName | null {
+  const ok = layoutCandidates(chars);
+  let letters = 0;
+  chars.forEach((_v, code) => {
+    if (/^Key[A-Z]$/.test(code) || code === 'Semicolon') letters++;
+  });
+  if (ok.length === 1) return ok[0];
+  if (ok.length === 0 && letters > 0) return 'autre';
+  return null;
+}
+
+/** Dispositions de référence compatibles avec les caractères connus (ordre : QWERTY, AZERTY, QWERTZ). */
+function layoutCandidates(chars: ReadonlyMap<string, string>): LayoutName[] {
+  const ok: LayoutName[] = [];
+  for (const k of ['qwerty', 'azerty', 'qwertz'] as const) {
+    let bad = 0;
+    chars.forEach((v, code) => {
+      const r = refChar(k, code);
+      if (r !== undefined && r !== v.toLowerCase()) bad++;
+    });
+    if (bad === 0) ok.push(k);
+  }
+  return ok;
+}
+
+/** Dispositions encore possibles quand les indices ne suffisent pas à trancher (null = aucun indice). */
+let candidates: LayoutName[] | null = null;
+
+function redetect(): void {
+  const all = new Map<string, string>();
+  layoutMap?.forEach((v, k) => all.set(k, v));
+  learned.forEach((v, k) => all.set(k, v));
+  detected = classifyLayout(all);
+  candidates = detected === null && all.size > 0 ? layoutCandidates(all) : null;
+}
+
+function assumedLayout(): 'azerty' | 'qwerty' {
+  return forced ?? (guessAzerty() ? 'azerty' : 'qwerty');
+}
+
+/**
+ * Disposition détectée (carte du navigateur ou frappes) ; indices insuffisants → la supposition (langue) si
+ * elle reste possible, sinon la plus courante des dispositions encore possibles (ex. Q tapé « q » : pas AZERTY).
+ */
+export function keyboardLayoutName(): LayoutName {
+  if (detected) return detected;
+  const a = assumedLayout();
+  if (candidates && candidates.length > 0 && !candidates.includes(a)) return candidates[0];
+  return a;
+}
+
+/** Source de la disposition affichée. */
+export function layoutSource(): LayoutSource {
+  if (detected || (candidates && candidates.length > 0 && !candidates.includes(assumedLayout()))) return learned.size > 0 ? 'frappe' : 'navigateur';
+  return 'langue';
+}
+
+/** Libellé lisible de la disposition (écran Commandes). */
+export function layoutDisplayName(): string {
+  const l = keyboardLayoutName();
+  const name = l === 'autre' ? 'non reconnue' : l.toUpperCase();
+  const mac = isMacPlatform() && l !== 'autre' ? ' Mac' : '';
+  const src = layoutSource();
+  return `${name}${mac} (${src === 'navigateur' ? 'lue par le navigateur' : src === 'frappe' ? 'vérifiée sur tes frappes' : 'supposée d’après la langue'})`;
+}
+
+/**
+ * Conseil à afficher si la disposition pose problème (null = rien à signaler) :
+ * « warn » = disposition ni AZERTY ni QWERTY ; « info » = disposition seulement supposée (Safari, aucune frappe).
+ */
+export function layoutAdvice(): { level: 'warn' | 'info'; text: string } | null {
+  const l = keyboardLayoutName();
+  if (l === 'autre')
+    return {
+      level: 'warn',
+      text: 'Clavier non reconnu (ni AZERTY ni QWERTY : Dvorak, BÉPO, Colemak…). Les commandes suivent la POSITION des touches (celles de ZQSD / WASD) : vérifie-les avec le testeur de l’écran « Commandes », ou réattribue-les.',
+    };
+  if (l === 'qwertz')
+    return {
+      level: 'warn',
+      text: 'Clavier QWERTZ détecté : les commandes suivent la position des touches (W A S D d’un QWERTY). Vérifie-les avec le testeur de l’écran « Commandes », ou réattribue-les.',
+    };
+  if (layoutSource() === 'langue')
+    return { level: 'info', text: `Disposition ${l.toUpperCase()} supposée d’après la langue du navigateur : appuie sur une touche pour la vérifier.` };
+  return null;
+}
+
+/** Force la disposition (tests) ; `null` = détection automatique. Oublie les frappes apprises. */
 export function setAssumedLayout(l: 'azerty' | 'qwerty' | null, map: Map<string, string> | null = null): void {
-  azerty = l === null ? guessAzerty() : l === 'azerty';
+  forced = l;
   layoutMap = map;
+  learned.clear();
+  deadCodes.clear();
+  redetect();
   notifyKeys();
 }
 
@@ -478,22 +666,149 @@ export async function initKeyboardLayout(): Promise<void> {
     m.forEach((v, k) => map.set(k, v));
     if (map.size === 0) return;
     layoutMap = map;
-    azerty = map.get('KeyQ') === 'a';
+    redetect();
     notifyKeys();
   } catch {
     /* refusé (iframe, contexte non sécurisé) : on garde la supposition */
   }
 }
 
+/** Champs d'un `KeyboardEvent` utiles à l'apprentissage (objets factices tolérés dans les tests). */
+export interface KeyEventLike {
+  code?: string;
+  key?: string;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  getModifierState?: (k: string) => boolean;
+}
+
+/**
+ * Apprend le caractère réellement produit par une position (`event.key`, pour les LIBELLÉS seulement : les
+ * commandes restent sur `event.code`). Ignoré avec Option / ⌘ / Ctrl ; avec Maj ou Verr. Maj, seules les
+ * lettres sont apprises (Maj+é = 2 sur un Mac AZERTY). Notifie les abonnés si quelque chose change.
+ */
+export function learnKeyFromEvent(e: KeyEventLike): void {
+  const code = e.code;
+  const key = e.key;
+  if (!code || typeof key !== 'string' || SPECIAL[code] !== undefined) return;
+  if (key === 'Dead') {
+    if (!deadCodes.has(code)) {
+      deadCodes.add(code);
+      notifyKeys();
+    }
+    return;
+  }
+  if (e.altKey || e.metaKey || e.ctrlKey) return;
+  if ([...key].length !== 1 || !key.trim()) return;
+  const ch = key.toLowerCase();
+  const letter = ch !== key.toUpperCase();
+  const caps = e.shiftKey === true || (typeof e.getModifierState === 'function' && e.getModifierState('CapsLock'));
+  if (caps && !letter) return;
+  if (learned.get(code) === ch && !deadCodes.has(code)) return;
+  // La frappe contredit la carte du navigateur : source de saisie macOS changée depuis → carte périmée.
+  const mapped = layoutMap?.get(code);
+  if (mapped && mapped.toLowerCase() !== ch) layoutMap = null;
+  learned.set(code, ch);
+  deadCodes.delete(code);
+  redetect();
+  notifyKeys();
+}
+
+/** Touche morte (accent qui se combine avec la touche suivante) : vue comme telle, ou ^ ¨ ` d'un AZERTY. */
+export function isDeadKey(code: string): boolean {
+  if (deadCodes.has(code)) return true;
+  if (learned.has(code)) return false;
+  if (keyboardLayoutName() !== 'azerty') return false;
+  return code === 'BracketLeft' || (isMacPlatform() && code === 'Backslash');
+}
+
+/**
+ * Claviers Apple ISO (AZERTY, QWERTZ, QWERTY britannique…) : `Backquote` et `IntlBackslash` sont inversés par
+ * Chrome et Safari → « @ » (à gauche du 1) = `IntlBackslash`, « < » (à côté de Maj) = `Backquote`.
+ */
+export function macIsoSwap(): boolean {
+  if (!isMacPlatform()) return false;
+  const l = keyboardLayoutName();
+  return l === 'azerty' || l === 'qwertz' || learned.has('IntlBackslash');
+}
+
 /** Libellé de la touche imprimée à la position `code` selon la disposition. */
 export function keyLabel(code: string): string {
   const s = SPECIAL[code];
   if (s) return s;
-  const v = layoutMap?.get(code);
+  const v = learned.get(code) ?? layoutMap?.get(code);
   if (v && v.trim()) return v.toUpperCase();
-  if (azerty && AZERTY[code]) return AZERTY[code];
+  const l = keyboardLayoutName();
+  if (l === 'azerty') {
+    const t = (isMacPlatform() ? AZERTY_MAC : AZERTY_PC)[code];
+    if (t) return t;
+  }
+  if (l === 'qwertz' && (code === 'KeyY' || code === 'KeyZ')) return code === 'KeyY' ? 'Z' : 'Y';
   if (QWERTY[code]) return QWERTY[code];
   return code.replace(/^Key|^Digit/, '');
+}
+
+/** Rôle de chaque touche dans les menus, pour le testeur de touches. */
+const MENU_LABELS: Record<string, string> = {
+  ArrowUp: 'monter',
+  ArrowDown: 'descendre',
+  ArrowLeft: 'gauche',
+  ArrowRight: 'droite',
+  KeyW: 'monter',
+  KeyS: 'descendre',
+  KeyA: 'gauche',
+  KeyD: 'droite',
+  Space: 'valider',
+  Enter: 'valider',
+  NumpadEnter: 'valider',
+  Escape: 'retour',
+  Backspace: 'retour',
+};
+
+/** Ce que fait une touche (testeur de touches de l'écran « Commandes »). */
+export interface KeyDescription {
+  code: string;
+  label: string;
+  /** Caractère reçu (`event.key`), si fourni. */
+  char: string | null;
+  /** Actions de pilotage : solo (1 joueur), J1 et J2 (écran partagé / 2 sur un PC en ligne). */
+  solo: KeyAction[];
+  p1: KeyAction[];
+  p2: KeyAction[];
+  /** Rôle global (pause, aide, son…) ou null. */
+  global: string | null;
+  /** Rôle dans les menus ou null. */
+  menu: string | null;
+  warnings: string[];
+}
+
+function actionsOf(b: KeyBindings, code: string): KeyAction[] {
+  return KEY_ACTIONS.filter((a) => b[a].includes(code));
+}
+
+/** Décrit la touche `code` pour la configuration courante (et le caractère reçu `char`). */
+export function describeKey(code: string, char: string | null = null, c: KeyConfig = config): KeyDescription {
+  const warnings: string[] = [];
+  if (!code || code === 'Unidentified') warnings.push('Le navigateur ne donne pas la position de cette touche : elle ne peut pas servir au jeu.');
+  else if (/^Meta|^OS/.test(code))
+    warnings.push('⌘ Cmd : raccourcis macOS. Tant qu’elle est enfoncée, macOS n’envoie plus les relâchements des autres touches : le jeu relâche tout.');
+  else if (/^Control/.test(code)) warnings.push('Ctrl : réservée à macOS (Ctrl + flèches = Mission Control / changer de bureau). Ignorée par le jeu.');
+  else if (isModifierCode(code)) warnings.push('Touche modificatrice : non attribuable (raccourcis système).');
+  if (/^Numpad/.test(code)) warnings.push('Pavé numérique : absent des MacBook, aucune commande par défaut ne l’utilise.');
+  if (code && isDeadKey(code)) warnings.push('Touche morte (accent) : elle se combine avec la touche suivante, non attribuable.');
+  return {
+    code,
+    label: code ? keyLabel(code) : '?',
+    char,
+    solo: actionsOf(soloBindings(c.p1), code),
+    p1: actionsOf(c.p1, code),
+    p2: actionsOf(c.p2, code),
+    global: GLOBAL_LABELS[code] ?? null,
+    menu: MENU_LABELS[code] ?? null,
+    warnings,
+  };
 }
 
 /** `<kbd>` des premières touches d'une action (affichage aide / sélection). */
@@ -537,8 +852,15 @@ export function soloControlsHtml(): string {
 <tr><td>Objet</td><td>${kbdList(b.item)} · X</td></tr>
 <tr><td>Signature</td><td>${kbdList(b.signature)} · Y</td></tr>
 <tr><td>Replacer le kart</td><td>${kbdList(b.reset, 1)} · Back / Select</td></tr>
-<tr><td>Minimap</td><td><kbd>N</kbd> afficher / masquer</td></tr>
-<tr><td>Pause / Aide</td><td><kbd>Échap</kbd> <kbd>P</kbd> / <kbd>H</kbd> · Start</td></tr>
-<tr><td>Commandes</td><td>menu « Commandes » (titre ou pause) : réattribuer les touches</td></tr>
-</table>`;
+<tr><td>Minimap</td><td><kbd>${keyLabel('KeyN')}</kbd> afficher / masquer</td></tr>
+<tr><td>Pause / Aide</td><td><kbd>Échap</kbd> <kbd>${keyLabel('KeyP')}</kbd> / <kbd>${keyLabel('KeyH')}</kbd> · Start</td></tr>
+<tr><td>Son / graphismes</td><td><kbd>${keyLabel('KeyM')}</kbd> / <kbd>${keyLabel('KeyG')}</kbd></td></tr>
+<tr><td>Commandes</td><td>menu « Commandes » (titre ou pause) : réattribuer, tester les touches</td></tr>
+</table>${adviceHtml()}`;
+}
+
+/** Conseil de disposition (clavier non AZERTY / QWERTY) pour les aides à l'écran ; vide sinon. */
+export function adviceHtml(): string {
+  const a = layoutAdvice();
+  return a && a.level === 'warn' ? `<p class="kb-advice">${a.text}</p>` : '';
 }

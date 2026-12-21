@@ -1,7 +1,8 @@
 /**
  * Aide au choix du mode daltonien (panneau Accessibilité → « M'aider à choisir », src/ui/ColorBlindPicker.ts).
- * Module pur : textes des cartes, paires du test rapide, suggestion, et dessin canvas d'un échantillon du jeu
- * (feux, jauge de drift, familles d'objets, karts J1 / J2). Aucun accès DOM au chargement.
+ * Module pur : textes de l'écran, accès direct aux 4 modes, et dessin canvas d'un échantillon du jeu
+ * (feux, jauge de drift, familles d'objets, karts J1 / J2) pour l'aperçu du mode proposé.
+ * Les planches numérotées et le diagnostic sont dans src/ui/cvdPlates.ts. Aucun accès DOM au chargement.
  */
 import {
   DRIFT_CHEVRONS,
@@ -14,75 +15,20 @@ import {
   type ColorBlindMode,
 } from './a11yPrefs';
 
-/** Ordre d'affichage des cartes (2 × 2). */
-export const CVD_CARD_ORDER: readonly ColorBlindMode[] = ['off', 'protanopia', 'deuteranopia', 'tritanopia'];
+/** Accès direct aux modes (« je connais déjà mon mode »), dans l'ordre affiché. */
+export const CVD_MODE_ORDER: readonly ColorBlindMode[] = ['off', 'protanopia', 'deuteranopia', 'tritanopia'];
 
-export interface CvdCardText {
-  /** Nom simple. */
-  name: string;
-  /** Surnom entre guillemets (« rouge faible »…), vide pour Normal. */
-  nick: string;
-  /** Phrase descriptive, compréhensible par un enfant. */
-  desc: string;
-}
-
-export const CVD_CARD_TEXTS: Record<ColorBlindMode, CvdCardText> = {
-  off: { name: 'Normal', nick: '', desc: 'Je vois bien la différence entre le rouge, le vert, le bleu et le jaune.' },
-  protanopia: { name: 'Protanopie', nick: 'rouge faible', desc: 'Le rouge et le vert se ressemblent, et le rouge paraît sombre, presque marron.' },
-  deuteranopia: { name: 'Deutéranopie', nick: 'vert faible', desc: 'Le rouge et le vert se ressemblent, mais le rouge reste clair. C’est le cas le plus courant.' },
-  tritanopia: { name: 'Tritanopie', nick: 'bleu faible', desc: 'Le bleu et le vert se ressemblent, le jaune paraît rose ou gris. C’est très rare.' },
+/** Nom savant, affiché en petit sous le nom simple. */
+export const CVD_MODE_SCIENCE: Record<ColorBlindMode, string> = {
+  off: 'vision habituelle',
+  protanopia: 'protanopie',
+  deuteranopia: 'deutéranopie',
+  tritanopia: 'tritanopie',
 };
 
-export const CVD_HELP_INSTRUCTION =
-  'Regarde l’image « Normal ». Deux couleurs te semblent pareilles ? Choisis l’image où ces deux couleurs sont pareilles aussi. ' +
-  'Toutes les couleurs sont bien différentes ? Garde « Normal ».';
+export const CVD_QUESTION = 'Quel numéro vois-tu dans le cercle ?';
 
-export const CVD_TEST_DISCLAIMER = 'Ceci n’est pas un test médical : en cas de doute, demande à un ophtalmologiste.';
-
-export interface CvdTestPair {
-  mode: Exclude<ColorBlindMode, 'off'>;
-  a: string;
-  b: string;
-}
-
-/**
- * Une paire par type, prise sur une ligne de confusion : écart perçu ΔE < 3 pour le type visé (simulation de Machado
- * sévérité 1.0), > 40 pour les deux autres types et > 60 en vision normale (cf. tests/unit/accessibility.test.ts).
- */
-export const CVD_TEST_PAIRS: readonly CvdTestPair[] = [
-  { mode: 'protanopia', a: '#ff0066', b: '#336666' },
-  { mode: 'deuteranopia', a: '#ff0044', b: '#66aa33' },
-  { mode: 'tritanopia', a: '#ff5500', b: '#ff1177' },
-];
-
-export type CvdAnswer = 'yes' | 'no' | null;
-
-export interface CvdSuggestion {
-  /** Mode suggéré, `null` = pas encore de réponse. */
-  mode: ColorBlindMode | null;
-  text: string;
-}
-
-/**
- * Suggestion à partir des réponses « ces deux couleurs te paraissent identiques ? » (même ordre que `CVD_TEST_PAIRS`).
- * Une seule paire confondue → son mode ; plusieurs → la première (ordre deutéranopie > protanopie > tritanopie,
- * du plus au moins fréquent) ; aucune → Normal.
- */
-export function suggestCvdMode(answers: readonly CvdAnswer[]): CvdSuggestion {
-  if (answers.every((a) => a === null)) return { mode: null, text: '' };
-  const same = CVD_TEST_PAIRS.filter((_, i) => answers[i] === 'yes').map((p) => p.mode);
-  const unanswered = answers.filter((a) => a === null).length;
-  if (same.length === 0) {
-    return unanswered > 0
-      ? { mode: null, text: 'Réponds aux autres paires…' }
-      : { mode: 'off', text: 'Tu vois toutes les paires différentes : garde « Normal ».' };
-  }
-  const pref: readonly ColorBlindMode[] = ['deuteranopia', 'protanopia', 'tritanopia'];
-  const mode = pref.find((m) => same.includes(m as CvdTestPair['mode'])) ?? 'off';
-  const t = CVD_CARD_TEXTS[mode];
-  const extra = same.length > 1 ? ' Compare aussi avec les autres images.' : '';
-  return { mode, text: `Essaie « ${t.name} » (${t.nick}).${extra}` };
-}
+export const CVD_TEST_DISCLAIMER = 'Ce n’est pas un test médical : en cas de doute, demande à un ophtalmologiste.';
 
 // ───────────────────────────── Échantillon dessiné ─────────────────────────────
 

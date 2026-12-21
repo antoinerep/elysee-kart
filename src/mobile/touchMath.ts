@@ -49,11 +49,41 @@ export function resolveScreenAngle(orientationAngle: number | undefined | null, 
   return ((Math.round(raw / 90) * 90) % 360 + 360) % 360;
 }
 
-/** Inclinaison (degrés, relative au neutre calibré) → braquage [-1, 1] avec zone morte. */
-export function tiltToSteer(tiltDeg: number, maxDeg: number, deadzoneDeg: number): number {
+/**
+ * Inclinaison (degrés, relative au neutre calibré) → braquage [-1, 1] : zone morte, normalisation par
+ * l'angle max, puis courbe exponentielle (`expo` > 1 = plus fin autour du neutre).
+ */
+export function tiltToSteer(tiltDeg: number, maxDeg: number, deadzoneDeg: number, expo = 1): number {
   const m = Math.abs(tiltDeg);
   if (m <= deadzoneDeg || maxDeg <= deadzoneDeg) return 0;
-  return Math.sign(tiltDeg) * Math.min(1, (m - deadzoneDeg) / (maxDeg - deadzoneDeg));
+  const n = Math.min(1, (m - deadzoneDeg) / (maxDeg - deadzoneDeg));
+  return Math.sign(tiltDeg) * Math.pow(n, expo);
+}
+
+/**
+ * Exposant effectif de la courbe de direction pour une sensibilité donnée (1 = 100 %) :
+ * `baseExpo / sens` borné à [min, max]. Plus sensible ⇒ courbe plus droite ; la butée reste à 1.
+ */
+export function steerExpo(baseExpo: number, sens: number, min: number, max: number): number {
+  const e = sens > 0 ? baseExpo / sens : max;
+  return e < min ? min : e > max ? max : e;
+}
+
+/**
+ * Limiteur de vitesse du braquage (sans allocation) : s'éloigner du centre à `riseRate` /s au plus,
+ * revenir vers le centre (ou changer de côté) à `returnRate` /s. Atteint exactement la cible.
+ */
+export function slewSteer(current: number, target: number, dt: number, riseRate: number, returnRate: number): number {
+  const delta = target - current;
+  if (delta === 0 || dt <= 0) return dt <= 0 ? current : target;
+  // Éloignement du centre = même signe (ou départ de 0) et amplitude croissante.
+  const away = target * current >= 0 && Math.abs(target) > Math.abs(current);
+  const step = (away ? riseRate : returnRate) * dt;
+  if (Math.abs(delta) <= step) return target;
+  if (away) return current + Math.sign(delta) * step;
+  // Retour : on ne dépasse pas le centre avec le taux rapide si la cible est de l'autre côté.
+  const next = current + Math.sign(delta) * step;
+  return target * current < 0 && next * current < 0 ? 0 : next;
 }
 
 /** Accélération automatique : plein gaz en course, sauf frein tenu ; rien pendant le compte à rebours (pas de calage). */

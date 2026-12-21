@@ -10,6 +10,7 @@
 import type { MenuAction } from '../core/Input';
 import { DEFAULT_ENGINE_VOLUME, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_VOICE_VOLUME } from '../audio/audioMath';
 import { VOICE_MODES, VOICE_MODE_LABELS, type VoiceMode } from '../audio/Voice';
+import { keyLabel, onKeysChange } from '../core/keyBindings';
 
 export interface AudioSettingsTarget {
   mute(b: boolean): void;
@@ -119,7 +120,7 @@ export class AudioSettings {
       <label class="as-row" data-row="engine"><span>Moteur</span><input type="range" min="0" max="1" step="0.05" class="as-engine"></label>
       <label class="as-row" data-row="voice"><span>Voix</span><input type="range" min="0" max="1" step="0.05" class="as-voice-vol"></label>
       ${target.voice ? `<label class="as-row" data-row="voiceMode"><span>Mode des voix</span><select class="as-voice">${VOICE_MODES.map((m) => `<option value="${m}">${VOICE_MODE_LABELS[m]}</option>`).join('')}</select></label>` : ''}
-      <p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> régler · <kbd>Entrée</kbd> muet · <kbd>M</kbd>/<kbd>Échap</kbd> fermer</p>
+      <p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> régler · <kbd>Entrée</kbd> muet · <kbd class="as-key">${keyLabel('KeyM')}</kbd>/<kbd>Échap</kbd> fermer</p>
     </div>`;
     root.appendChild(this.panel);
     this.panel.querySelectorAll<HTMLElement>('.as-row').forEach((r) => {
@@ -144,8 +145,13 @@ export class AudioSettings {
     this.panel.addEventListener('click', (e) => {
       if (e.target === this.panel) this.toggle(false);
     });
+    // Position physique « M » du QWERTY (= « , » sur un AZERTY) ; ⌘M (réduire la fenêtre) laissé à macOS.
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat) this.toggle();
+      if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.toggle();
+    });
+    onKeysChange(() => {
+      const k = this.panel.querySelector('.as-key');
+      if (k) k.textContent = keyLabel('KeyM');
     });
     this.refresh();
   }

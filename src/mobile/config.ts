@@ -4,12 +4,38 @@
  * la physique reste pilotée par `physics/tuning.ts`. Documentées dans DESIGN.md §13.
  */
 
-/** Rayon (px CSS) du joystick virtuel : déplacement du doigt pour un braquage maximal. */
-export const JOYSTICK_RADIUS = 70;
+/**
+ * Rayon (px CSS) du joystick virtuel : déplacement du doigt pour un braquage maximal (fin de course).
+ * 70 → 80 : à 70 px le pouce atteignait trop vite la butée (braquage plein quasi permanent). Lié à la taille
+ * de `.mk-stick-base` dans mobile.css (diamètre = 2 × rayon).
+ */
+export const JOYSTICK_RADIUS = 80;
 /** Zone morte du joystick (fraction du rayon). */
 export const JOYSTICK_DEADZONE = 0.12;
-/** Exposant de la courbe de réponse (>1 = plus précis autour du centre). */
-export const JOYSTICK_EXPO = 1.35;
+/**
+ * Exposant de la courbe de réponse à sensibilité 100 % (>1 = petit mouvement → petit braquage).
+ * Effectif = JOYSTICK_EXPO / sensibilité, borné à [STEER_EXPO_MIN, STEER_EXPO_MAX] : la butée donne
+ * toujours le braquage plein, la sensibilité ne change que la douceur autour du centre.
+ * Ancienne valeur 1,35 (≈ sensibilité 126 % de la nouvelle échelle).
+ */
+export const JOYSTICK_EXPO = 1.7;
+export const STEER_EXPO_MIN = 1;
+export const STEER_EXPO_MAX = 3;
+
+/**
+ * Montée limitée du braquage tactile (unités de braquage / s, × sensibilité) : 0 → plein en ~0,3 s à 100 %,
+ * comme le clavier lissé par le kart, au lieu d'un saut instantané quand le pouce part en butée.
+ * Le retour vers le centre (relâcher, contre-braquer) est plus rapide pour rester réactif.
+ */
+export const TOUCH_STEER_RISE_RATE = 3.5;
+export const TOUCH_STEER_RETURN_RATE = 9;
+
+/** Sensibilité de la direction tactile (multiplicateur) : réglage de la pause, par pas, et valeur par défaut. */
+export const STEER_SENS_STEPS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5];
+export const STEER_SENS_DEFAULT = 1;
+/** Sensibilité du gyroscope (multiplicateur : angle de braquage max = GYRO_MAX_DEG / sensibilité). */
+export const GYRO_SENS_STEPS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5];
+export const GYRO_SENS_DEFAULT = 1;
 /** Au-delà de ce rayon (multiple de JOYSTICK_RADIUS), la base du joystick suit le doigt (joystick « flottant »). */
 export const JOYSTICK_FOLLOW = 1.4;
 
@@ -18,11 +44,16 @@ export const SWIPE_MIN_DIST = 36;
 /** Durée maximale (s) d'un glissé de figure. */
 export const SWIPE_MAX_TIME = 0.45;
 
-/** Gyroscope : inclinaison (degrés) pour un braquage maximal, et zone morte (degrés). */
-export const GYRO_MAX_DEG = 28;
-export const GYRO_DEADZONE_DEG = 2.5;
-/** Lissage exponentiel du gyroscope (constante de temps, s). */
-export const GYRO_SMOOTH_TAU = 0.06;
+/**
+ * Gyroscope : inclinaison (degrés) pour un braquage maximal à sensibilité 100 %, et zone morte (degrés).
+ * Anciennes valeurs 28° / 2,5°, réponse linéaire et lissage 0,06 s : trop nerveux.
+ */
+export const GYRO_MAX_DEG = 32;
+export const GYRO_DEADZONE_DEG = 3;
+/** Exposant de la courbe de réponse du gyroscope (petite inclinaison → petit braquage). */
+export const GYRO_EXPO = 1.4;
+/** Lissage exponentiel du gyroscope (constante de temps, s) : filtre les tremblements de la main. */
+export const GYRO_SMOOTH_TAU = 0.12;
 /** Gyroscope activé mais aucun événement `deviceorientation` reçu après ce délai (s) ⇒ « gyroscope muet » (permission iOS manquante…). */
 export const GYRO_NO_DATA_S = 1.5;
 

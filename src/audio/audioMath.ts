@@ -14,8 +14,21 @@ export const ENGINE_TOP_HZ = 150;
 export const ENGINE_GEARS = 3;
 /** Fraction du régime conservée au passage de rapport (0..1). */
 export const ENGINE_SHIFT_DROP = 0.55;
-/** Polyphonie maximale tous bus confondus (moteurs persistants compris). */
-export const MAX_VOICES = 42;
+/** Polyphonie maximale tous bus confondus (sources persistantes comprises). */
+export const MAX_VOICES = 64;
+
+/**
+ * Gain fixe avant le compresseur de bus : les DynamicsCompressor de Web Audio appliquent un gain de
+ * compensation automatique (≈ +9 dB pour le couple compresseur + limiteur du maître), repris ici.
+ */
+export const MASTER_TRIM = 1;
+/** Envois vers la petite réverbération partagée (post-volume de chaque bus). */
+export const REVERB_SEND = { sfx: 0.22, music: 0.1, voice: 0.08 } as const;
+/** Niveau du grain de pneu du drift (avant bus Effets) et surcroît par niveau de mini-turbo. */
+export const DRIFT_SCRUB_GAIN = 0.2;
+export const DRIFT_LEVEL_GAIN = 0.15;
+/** Niveau de la tonalité de drift (relatif au grain) dès le niveau 1 (bleu). */
+export const DRIFT_TONE_GAIN = 0.2;
 
 /* ───────────────────────────── Mixage par défaut (panneau Son, touche M) ───────────────────────────── */
 
@@ -95,14 +108,14 @@ export function engineFrequency(speed: number, maxSpeed: number, throttle: numbe
 }
 
 /** Coupure plafonnée du filtre moteur (Hz) : timbre doux, aucun aigu agressif. */
-export const ENGINE_CUTOFF_MAX = 1400;
+export const ENGINE_CUTOFF_MAX = 900;
 /** Fréquence de coupure du filtre moteur (Hz) : s'ouvre un peu à l'accélération, plafonnée. */
 export function engineCutoff(freq: number, throttle: number, boosting: boolean): number {
   return clamp(freq * (3 + clamp(throttle, 0, 1) * 2.5) + (boosting ? 250 : 0), 250, ENGINE_CUTOFF_MAX);
 }
 
-/** Centre du passe-bande du crissement de drift selon le niveau 0..3 (monte avec le niveau). */
-export const DRIFT_BAND_HZ: readonly number[] = [850, 1300, 1900, 2700];
+/** Centre du passe-bande (large) du grain de drift selon le niveau 0..3 (monte avec le niveau, reste sous 1,2 kHz). */
+export const DRIFT_BAND_HZ: readonly number[] = [620, 740, 880, 1050];
 export function driftBandFrequency(level: number): number {
   const i = clamp(Math.round(level), 0, DRIFT_BAND_HZ.length - 1);
   return DRIFT_BAND_HZ[i];

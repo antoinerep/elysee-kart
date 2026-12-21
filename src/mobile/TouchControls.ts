@@ -22,17 +22,35 @@ import type { Input } from '../core/Input';
 import type { RaceContext } from '../core/types';
 import {
   GYRO_DEADZONE_DEG,
+  GYRO_EXPO,
   GYRO_NO_DATA_S,
   GYRO_MAX_DEG,
+  GYRO_SENS_DEFAULT,
+  GYRO_SENS_STEPS,
   GYRO_SMOOTH_TAU,
   JOYSTICK_DEADZONE,
   JOYSTICK_EXPO,
   JOYSTICK_FOLLOW,
   JOYSTICK_RADIUS,
+  STEER_EXPO_MAX,
+  STEER_EXPO_MIN,
+  STEER_SENS_DEFAULT,
+  STEER_SENS_STEPS,
   SWIPE_MAX_TIME,
   SWIPE_MIN_DIST,
+  TOUCH_STEER_RETURN_RATE,
+  TOUCH_STEER_RISE_RATE,
 } from './config';
-import { autoThrottle, joystickToSteer, landscapeTiltDeg, resolveScreenAngle, swipeToTrick, tiltToSteer } from './touchMath';
+import {
+  autoThrottle,
+  joystickToSteer,
+  landscapeTiltDeg,
+  resolveScreenAngle,
+  slewSteer,
+  steerExpo,
+  swipeToTrick,
+  tiltToSteer,
+} from './touchMath';
 
 export type RacePhase = RaceContext['phase'];
 
@@ -73,19 +91,42 @@ const STORAGE_KEY = 'elysee-kart.touch';
 interface TouchPrefs {
   autoAccel: boolean;
   gyro: boolean;
+  /** Sensibilité de la direction (joystick), multiplicateur parmi STEER_SENS_STEPS. */
+  steerSens: number;
+  /** Sensibilité du gyroscope, multiplicateur parmi GYRO_SENS_STEPS. */
+  gyroSens: number;
 }
 
-function loadPrefs(): TouchPrefs {
+/** Ramène une valeur sauvegardée sur le pas autorisé le plus proche (défaut si invalide). */
+export function snapSens(v: unknown, steps: readonly number[], def: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return def;
+  let best = steps[0] ?? def;
+  for (const s of steps) if (Math.abs(s - v) < Math.abs(best - v)) best = s;
+  return best;
+}
+
+/** Pas suivant (boucle) d'un réglage de sensibilité. */
+export function nextSens(v: number, steps: readonly number[]): number {
+  const i = steps.indexOf(v);
+  return steps[(i + 1) % steps.length] ?? v;
+}
+
+export function loadTouchPrefs(): TouchPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const p = JSON.parse(raw) as Partial<TouchPrefs>;
-      return { autoAccel: p.autoAccel !== false, gyro: p.gyro === true };
+      return {
+        autoAccel: p.autoAccel !== false,
+        gyro: p.gyro === true,
+        steerSens: snapSens(p.steerSens, STEER_SENS_STEPS, STEER_SENS_DEFAULT),
+        gyroSens: snapSens(p.gyroSens, GYRO_SENS_STEPS, GYRO_SENS_DEFAULT),
+      };
     }
   } catch {
     /* stockage indisponible */
   }
-  return { autoAccel: true, gyro: false };
+  return { autoAccel: true, gyro: false, steerSens: STEER_SENS_DEFAULT, gyroSens: GYRO_SENS_DEFAULT };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
@@ -135,6 +176,8 @@ export class TouchControls {
   private tiltNeutral = 0;
   private tiltValid = false;
   private gyroSteer = 0;
+  /** Braquage tactile après limiteur de montée (valeur écrite dans `input.touch.steer`). */
+  private steerOut = 0;
   private gyroListening = false;
   private gyroState: GyroStatus = 'off';
   /** Permission iOS obtenue pendant cette session (ou inutile : Android, desktop). */
@@ -147,7 +190,7 @@ export class TouchControls {
 
   constructor(parent: HTMLElement, host: TouchHost) {
     this.host = host;
-    this.prefs = loadPrefs();
+    this.prefs = loadTouchPrefs();
     const root = el('div', 'mk-touch hidden', parent);
     this.root = root;
     el('div', 'mk-zone mk-zone-left', root).dataset.act = 'stick';
@@ -228,6 +271,25 @@ export class TouchControls {
   /** Le bouton « Activer le gyroscope » est-il affiché ? */
   get gyroAskVisible(): boolean {
     return this.gyroAskShown;
+  }
+
+  /** Sensibilité de la direction (1 = 100 %). */
+  get steerSensitivity(): number {
+    return this.prefs.steerSens;
+  }
+  /** Sensibilité du gyroscope (1 = 100 %). */
+  get gyroSensitivity(): number {
+    return this.prefs.gyroSens;
+  }
+
+  setSteerSensitivity(v: number): void {
+    this.prefs.steerSens = snapSens(v, STEER_SENS_STEPS, STEER_SENS_DEFAULT);
+    this.savePrefs();
+  }
+
+  setGyroSensitivity(v: number): void {
+    this.prefs.gyroSens = snapSens(v, GYRO_SENS_STEPS, GYRO_SENS_DEFAULT);
+    this.savePrefs();
   }
 
   setAutoAccel(v: boolean): void {
@@ -490,17 +552,25 @@ export class TouchControls {
     t.active = show;
     if (!show) {
       t.steer = t.throttle = t.brake = 0;
+      this.steerOut = 0;
       t.drift = t.useItem = t.useSignature = false;
       return;
     }
-    let steer = this.stickId >= 0 ? joystickToSteer(this.stickDx, JOYSTICK_RADIUS, JOYSTICK_DEADZONE, JOYSTICK_EXPO) : 0;
+    // Joystick : zone morte → courbe expo (douceur selon la sensibilité) ; la butée donne toujours le plein braquage.
+    const sens = this.prefs.steerSens;
+    const expo = steerExpo(JOYSTICK_EXPO, sens, STEER_EXPO_MIN, STEER_EXPO_MAX);
+    let steer = this.stickId >= 0 ? joystickToSteer(this.stickDx, JOYSTICK_RADIUS, JOYSTICK_DEADZONE, expo) : 0;
     if (this.prefs.gyro && this.gyroState === 'on' && this.tiltValid) {
-      const target = tiltToSteer(this.tilt - this.tiltNeutral, GYRO_MAX_DEG, GYRO_DEADZONE_DEG);
+      // Gyroscope : plein braquage à GYRO_MAX_DEG / sensibilité, zone morte, courbe expo, puis lissage.
+      const maxDeg = GYRO_MAX_DEG / this.prefs.gyroSens;
+      const target = tiltToSteer(this.tilt - this.tiltNeutral, maxDeg, GYRO_DEADZONE_DEG, GYRO_EXPO);
       this.gyroSteer += (target - this.gyroSteer) * (1 - Math.exp(-dt / GYRO_SMOOTH_TAU));
       if (Math.abs(this.gyroSteer) > Math.abs(steer)) steer = this.gyroSteer;
     }
+    // Montée limitée (comme le clavier lissé) : plus de saut 0 → ±1 quand le pouce part en butée.
+    this.steerOut = slewSteer(this.steerOut, steer, dt, TOUCH_STEER_RISE_RATE * sens, TOUCH_STEER_RETURN_RATE);
     const braking = this.held.brake > 0;
-    t.steer = steer;
+    t.steer = this.steerOut;
     t.brake = braking ? 1 : 0;
     t.throttle = Math.max(autoThrottle(this.prefs.autoAccel, phase, braking), this.held.gas > 0 ? 1 : 0);
     t.drift = this.held.drift > 0;

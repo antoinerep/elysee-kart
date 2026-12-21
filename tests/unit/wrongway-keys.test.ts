@@ -224,7 +224,7 @@ class FakeWindow {
 describe('Input : préréglages, réattribution à chaud, gaz automatique', () => {
   afterEach(() => setKeyConfig(defaultKeyConfig()));
 
-  it('préréglage « flèches » : J2 pilote aux flèches + = : ; ⌫', () => {
+  it('préréglage « flèches » (MacBook, main droite) : J2 pilote aux flèches + = : ù M', () => {
     setKeyConfig(withPreset(defaultKeyConfig(), 'arrows'));
     const w = new FakeWindow();
     const input = new Input(w as unknown as Window);
@@ -233,14 +233,14 @@ describe('Input : préréglages, réattribution à chaud, gaz automatique', () =
     w.down('ArrowRight');
     w.down('Slash');
     w.down('Period');
-    w.down('Comma');
+    w.down('Quote');
     const p1 = input.getInput(0);
     const p2 = input.getInput(1);
     expect(p1.throttle + Math.abs(p1.steer)).toBe(0);
     expect(p2.throttle).toBe(1);
     expect(p2.steer).toBe(1);
     expect(p2.drift && p2.useItem && p2.useSignature).toBe(true);
-    w.down('Backspace');
+    w.down('Semicolon');
     expect(input.consumeReset(1)).toBe(true);
   });
 

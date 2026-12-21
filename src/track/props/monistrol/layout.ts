@@ -2,8 +2,12 @@
  * Monistrol-sur-Loire — « Sentiers du Bilhard » v2 (retour PO : circuit pavé, vrai relief, gorges).
  *
  * Corrections PO (prioritaires) : PAS de pont sur la Loire, PAS d'épingles du Velay.
- * Tout le tracé principal est pavé (granit gris-beige, bordures de pierre) ; la terre et l'eau ne
- * restent que sur le raccourci (lit du ruisseau) et la Marmite de Géants.
+ * Retour PO v3 (« du bitume en dehors du centre-ville ») : seul le centre ancien est pavé (granit
+ * gris-beige) — cour du Château des Évêques, descente vers la place, place de la Victoire / église,
+ * haut des ruelles jusqu'au dos-d'âne (MONISTROL_COBBLE_RANGE). Tout le reste (bas des ruelles,
+ * plongée sous-bois, route des gorges, remontée par les prés) est en bitume anthracite à ligne
+ * médiane discontinue. La terre et l'eau ne restent que sur le raccourci (lit du ruisseau) et la
+ * Marmite de Géants.
  *
  * Profil (≈ 37 m de dénivelé, pentes ≤ 11 %) — sens de la course depuis t = 0 (ligne, cap +X) :
  *  - t 0.94 → 0.04 : place de la Victoire, en haut du bourg (y ≈ 36), église Saint-Marcellin, marché
@@ -169,5 +173,26 @@ export const TERRAIN_PROFILE = {
  * Pavés de Monistrol : grip légèrement réduit mais agréable (granit sec), pas de perte de vitesse.
  */
 export const SURF_PAVED = { grip: 0.92, speedMult: 1 } as const;
+/**
+ * Bitume (hors centre ancien) : route normale — surface 'road', aucun modulateur (grip et vmax = 1,
+ * hors bonus des virages relevés).
+ */
+export const SURF_ASPHALT = { grip: 1, speedMult: 1 } as const;
+
+/**
+ * Centre ancien pavé, en t (traverse la ligne) : de l'approche de la cour du château (porche amont à
+ * t ≈ 0.862) jusqu'au dos-d'âne pavé des ruelles (t 0.11, inclus). Hors de cet intervalle : bitume.
+ * La frontière physique (sampleGround) est exactement ces deux bornes ; le visuel y pose une bordure
+ * de granit et un fondu de texture de ±SURF_FADE / 2 m.
+ */
+export const MONISTROL_COBBLE_RANGE: TRange = [0.845, 1.12];
+/** Largeur (m) du fondu visuel pavé ↔ bitume, centré sur la bordure. */
+export const SURF_FADE = 2.5;
+
+/** Vrai si l'abscisse relative t ∈ [0, 1) est dans le centre ancien pavé. */
+export function isCobbleT(t: number): boolean {
+  return inRange(t, MONISTROL_COBBLE_RANGE);
+}
+
 /** Lit du ruisseau (raccourci) et fond de la Marmite : eau peu profonde. */
 export const SURF_STREAMBED = { grip: 0.7, speedMult: 0.6 } as const;
