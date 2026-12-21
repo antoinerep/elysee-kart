@@ -4,7 +4,7 @@
  * (Rubber-banding : bots au contact des humains, `src/ai/packControl.ts` + `BOT_PACK_*` ci-dessous, appliqué par
  * core/RaceManager via `kart.externalSpeedMult` et `BotBrain.setPackEffort` — docs/BOTS-PACK.md.)
  */
-import type { Difficulty } from '../core/types';
+import type { Difficulty, ItemKind } from '../core/types';
 
 // ───────────────────────────── Suivi de trajectoire ─────────────────────────────
 /** Lookahead du point visé : base (m) + temps (s) × vitesse. */
@@ -174,7 +174,11 @@ export interface AiLevel {
   turnSafety: number;
   /** Va chercher pads de boost et tremplins atteignables. */
   seekPads: boolean;
-  /** Probabilité, par passage, d'emprunter un raccourci signalé. */
+  /**
+   * Probabilité, par passage, d'emprunter un raccourci signalé rentable (avant personnalité et conditions de
+   * placement / porte / peloton, cf. BotDriver.decideShortcut) : 50cc jamais, 100cc rarement, 150cc parfois,
+   * Élysée la plupart des tours.
+   */
   shortcutChance: number;
   /** Usage tactique des objets et des signatures (sinon : délais aléatoires simples). */
   tactical: boolean;
@@ -190,15 +194,15 @@ export const AI_LEVELS: Readonly<Record<Difficulty, AiLevel>> = {
   },
   '100cc': {
     skill: null, pace: 0.98, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
-    turnSafety: 0.9, seekPads: false, shortcutChance: 0.1, tactical: false, startTurboBase: 0.25, startTurboSkill: 0.6,
+    turnSafety: 0.9, seekPads: false, shortcutChance: 0.12, tactical: false, startTurboBase: 0.25, startTurboSkill: 0.6,
   },
   '150cc': {
     skill: null, pace: 0.96, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
-    turnSafety: 0.94, seekPads: true, shortcutChance: 0.35, tactical: true, startTurboBase: 0.5, startTurboSkill: 0.5,
+    turnSafety: 0.94, seekPads: true, shortcutChance: 0.4, tactical: true, startTurboBase: 0.5, startTurboSkill: 0.5,
   },
   elysee: {
     skill: 1, pace: 1, lineFollow: 1, lineError: 0, driftLevelMin: 3, driftLevelMax: 3, driftMinHeading: 0.35,
-    turnSafety: 0.96, seekPads: true, shortcutChance: 1, tactical: true, startTurboBase: 1, startTurboSkill: 0,
+    turnSafety: 0.96, seekPads: true, shortcutChance: 0.85, tactical: true, startTurboBase: 1, startTurboSkill: 0,
   },
 };
 
@@ -235,19 +239,89 @@ export const AI_SEEK_REACH_BASE = 1.5;
 export const AI_SEEK_REACH_SLOPE = 0.3;
 /** Vitesse de convergence (1/s) du décalage vers un pad / tremplin. */
 export const AI_SEEK_RATE = 3;
-/** Raccourci : début d'approche (m avant l'entrée), bascule sur le tracé (m + s × v), lookahead sur le tracé. */
+/** Raccourci : décision et début d'approche (m avant l'entrée) ; lookahead (m + s × v) sur la route. */
 export const AI_SHORTCUT_APPROACH = 70;
-export const AI_SHORTCUT_SWITCH_BASE = 8;
-export const AI_SHORTCUT_SWITCH_TIME = 0.6;
+/** Raccourci : décision refusée si elle arrive plus de ce nombre de mètres après le début de la route (respawn…). */
+export const AI_SHORTCUT_LATE_MAX = 10;
 export const AI_SHORTCUT_LOOK_BASE = 4;
 export const AI_SHORTCUT_LOOK_TIME = 0.25;
-/** Raccourci : longueur (m) de ligne ajoutée avant l'entrée et après la sortie pour estimer le gain. */
-export const AI_SHORTCUT_EVAL_PAD = 40;
-/** Raccourci : la ligne principale est créditée de ce facteur de temps (mini-turbos, pads impossibles hors piste). */
-export const AI_SHORTCUT_MAIN_BONUS = 0.95;
-/** Raccourci : gain estimé minimal (s) pour l'emprunter. */
-export const AI_SHORTCUT_MIN_GAIN = 0.15;
-/** Raccourci : abandon si le kart s'écarte de plus de cette distance (m) du tracé. */
+/**
+ * Modèle de gain (src/ai/shortcutPaths.ts, docs/SHORTCUTS.md § Bots), recalé sur la mesure de référence
+ * (tests/unit/helpers/shortcutGain.ts) : lissage de la polyligne (rayon en points ≈ m, 2 passes), demi-fenêtre
+ * (points) de la courbure, pas de temps (s), décélération de freinage anticipé (m/s²), raccord droit (m) entre
+ * l'embouchure / la sortie et la route.
+ */
+export const AI_SHORTCUT_EVAL_SMOOTH = 6;
+export const AI_SHORTCUT_EVAL_CURV_WINDOW = 8;
+export const AI_SHORTCUT_EVAL_DT = 1 / 60;
+export const AI_SHORTCUT_EVAL_BRAKE = 18;
+export const AI_SHORTCUT_EVAL_JOIN = 8;
+/** Route / modèle : longueur (m) du glissement latéral ligne de course ↔ embouchure, avant l'entrée et après la sortie. */
+export const AI_SHORTCUT_EVAL_RAMP = 30;
+/** Route suivie par un bot engagé : commence / finit sur la ligne de course à ces distances (m) de l'entrée / la sortie. */
+export const AI_SHORTCUT_ROUTE_BEFORE = 40;
+export const AI_SHORTCUT_ROUTE_AFTER = 40;
+/** Modèle de gain (décision) : fenêtre jusqu'à cette distance (m) après la sortie (mini-turbos perdus au raccord). */
+export const AI_SHORTCUT_EVAL_AFTER = 70;
+/**
+ * Modèle de gain, mini-turbos des bots sur la ligne principale : drift tenu tant que le virage demande au moins ce
+ * lacet (rad/s) ; charge moyenne (× DRIFT_CHARGE_RATE, braquage intérieur partiel) ; fin de virage tolérée (s) ;
+ * délai (s) entre deux drifts.
+ */
+export const AI_SHORTCUT_EVAL_DRIFT_YAW = 0.45;
+export const AI_SHORTCUT_EVAL_DRIFT_CHARGE = 1.3;
+export const AI_SHORTCUT_EVAL_DRIFT_HOLD = 0.15;
+export const AI_SHORTCUT_EVAL_DRIFT_COOLDOWN = 0.3;
+/**
+ * Modèle de gain, route des bots : crédit (s) retranché au temps de la route — la poursuite à lookahead coupe les
+ * raccords mieux que le plafond « lacet / courbure » (biais moyen mesuré sur les bancs A/B bot : ≈ 0,35 s).
+ */
+export const AI_SHORTCUT_EVAL_ROUTE_CREDIT = 0.35;
+/** Modèle de gain : un virage s'arrête après ce trou (m) de courbure insuffisante (mesure du cap cumulé). */
+export const AI_SHORTCUT_EVAL_DRIFT_GAP = 4;
+/** Raccourci : gain estimé minimal (s) pour l'emprunter (le modèle est recalé à ±0,4 s sur les bancs A/B bot). */
+export const AI_SHORTCUT_MIN_GAIN = 0.1;
+/**
+ * Raccourci : Coalition Boost en poche (niveaux tactiques) — crédit (s) ajouté au gain estimé, l'objet étant gardé
+ * pour la partie « tracé » de la route (raccourcis « rentables surtout en boost », DESIGN §7).
+ */
+export const AI_SHORTCUT_BOOST_ITEM_CREDIT = 0.5;
+/**
+ * Raccourci — personnalité : chance = shortcutChance du niveau × (1 + gain × (agressivité − prudence)), bornée
+ * à AI_SHORTCUT_CHANCE_MAX. Écart agressivité − prudence des 16 pilotes : −0,5 (Merkel) à +0,7 (Mélenchon).
+ */
+export const AI_SHORTCUT_PERSONA_GAIN = 0.4;
+export const AI_SHORTCUT_CHANCE_MAX = 0.97;
+/**
+ * Raccourci — contrôle de peloton (src/ai/packControl.ts) : sous cet effort, le bot lève le pied (lièvre trop
+ * loin devant, poursuivant bridé…) et ne prend pas le raccourci (ni ne maintient une prise pas encore engagée).
+ */
+export const AI_SHORTCUT_PACK_MIN_EFFORT = -0.1;
+/** Raccourci : sel du flux aléatoire des décisions (séparé du bruit de pilotage). */
+export const AI_SHORTCUT_RNG_SALT = 0x5c0ffee;
+/**
+ * Raccourci — pièges gardés en défense par la politique tactique (posés quand un rival colle sur la ligne
+ * principale) : le bot reste sur la route pour les poser, au lieu de s'engager dans un couloir.
+ */
+export const AI_SHORTCUT_BLOCKING_ITEMS: readonly ItemKind[] = ['tract', 'promesse'];
+/**
+ * Raccourci — « bien placé » : en contrôle, au sol, vitesse ≥ fraction de vmax, et écart latéral à l'embouchure
+ * ≤ base (m) + pente × distance restante (m).
+ */
+export const AI_SHORTCUT_MIN_SPEED_FRAC = 0.6;
+export const AI_SHORTCUT_REACH_BASE = 2;
+export const AI_SHORTCUT_REACH_SLOPE = 0.45;
+/**
+ * Raccourci — porte encombrée : sur les DEPTH premiers mètres du tracé (rayon RADIUS m autour), un piège actif ou
+ * au moins KARTS rival(aux) roulant à moins de SLOW × notre vitesse.
+ */
+export const AI_SHORTCUT_DOOR_DEPTH = 20;
+export const AI_SHORTCUT_DOOR_RADIUS = 4;
+export const AI_SHORTCUT_DOOR_KARTS = 1;
+export const AI_SHORTCUT_DOOR_SLOW = 0.5;
+/** Raccourci : phase de raccord (s) après la sortie du tracé, sans lancer de drift (le cap n'est pas encore celui de la route). */
+export const AI_SHORTCUT_EXIT_TIME = 0.5;
+/** Raccourci : abandon si le kart s'écarte de plus de cette distance (m) de la route. */
 export const AI_SHORTCUT_ABORT_DIST = 7;
 /** Figures : marge (s) sur le temps de vol restant pour lancer une figure. */
 export const AI_TRICK_AIR_MARGIN = 0.03;

@@ -66,16 +66,101 @@ Londres 129 / 121 · Venise 140 / 128. Tous sous 150, avec 0 erreur console et e
 
 ## Bots
 
-- Le tracé que suit un bot engagé dans un raccourci (`getBotShortcuts`) passe sur les pads (vérifié pour
-  Lyon, Lille et Rome). Un bot Élysée traverse la zone sans mur ni respawn.
-- **À signaler (domaine `ai/`, hors périmètre track)** : le modèle 1-D `shortcutGain` des bots juge
-  aujourd'hui tous ces raccourcis non rentables, avec ou sans pads. Seul le circuit d'essai donne une
-  estimation positive (+0,5 s). Estimations Élysée, en secondes : Lyon −1,8, Hambourg −0,5, Lille −1,1,
-  Rome −0,6, Berlin −1,4, Marseille −1,2, Bruxelles −1,25, Londres −1,4, Venise −1,1.
-  Ce modèle compte la surface `'boost'` comme ×1, sans le bonus du pad, et applique −5 % à la ligne
-  principale. En pratique, les bots Élysée ne prennent donc ces raccourcis sur aucun de ces circuits.
-  Correction suggérée à `agent-ai-gameplay` : créditer les pads (vmax × `BOOST_PAD_MULT` pendant
-  `BOOST_PAD_DURATION`) et recaler le modèle sur les gains mesurés ci-dessus.
+Refonte 2026-12-21 (`agent-ai-gameplay`) : avant, le modèle `shortcutGain` jugeait tous les raccourcis non
+rentables pour un bot Élysée (sauf l'essai), et les bots ne les prenaient jamais. Trois causes : les pads de
+boost comptés ×1 ; un cap d'approche calculé sur des points confondus (`atan2(0, 0)`, plein sud) qui faisait
+partir le kart à ≈ 4 m/s ; et une approche en zigzag (de la ligne de course à l'embouchure en 20 m) jugée comme
+une épingle.
+
+### Route suivie par un bot (`src/ai/shortcutPaths.ts`, `BotShortcut.route`)
+
+Ligne de course jusqu'à 40 m avant l'entrée, glissement latéral progressif (smoothstep sur 30 m) vers
+l'embouchure. Le raccord se fait dans l'axe du passage (prolongé de 8 m) quand ce point est sur la chaussée,
+sinon au latéral de l'embouchure borné à la route (embouchures perpendiculaires, comme à Lille). Ensuite le
+tracé conseillé, puis un retour symétrique sur la ligne de course jusqu'à 40 m après la sortie. La polyligne est
+lissée comme la roule un kart. Le bot la suit en poursuite pure, avec une vitesse plafonnée par la courbure. Il
+ne lance pas de drift sur la route ni pendant les 0,5 s qui suivent. Résultat : plus de mur à l'embouchure de
+Marseille ni de sortie dans l'herbe à Lille ou Monistrol.
+
+### Modèle de temps (`estimateShortcut`, `shortcutGain`)
+
+Intégration à pas fixe (1/60 s) des règles de `Kart` :
+
+- vmax × `speedMult` de la surface ; hors-piste × `OFFROAD_SPEED_MULT`, plus la décélération de survitesse ;
+- **pad** : boost `BOOST_PAD_DURATION` à vmax × `BOOST_PAD_MULT` (× `OFFROAD_BOOST_MULT` hors piste), montée à
+  `BOOST_ACCEL` ;
+- moteur a·(1 − (v/vmax)²) et lacet dépendant de la vitesse (de `TURN_RATE_LOW` à l'arrêt à `TURN_RATE_HIGH`
+  à vmax), avec freinage anticipé ;
+- pour un bot qui drifte : drift dans les virages assez marqués (lacet requis ≥ 0,45 rad/s, cap cumulé ≥
+  `driftMinHeading`) et mini-turbo du niveau visé à la sortie ; rythme `pace` du niveau ; pads visés (`seekPads`).
+  La route du raccourci est roulée sans drift, avec un crédit de 0,35 s : la poursuite à lookahead coupe les
+  raccords mieux que le plafond de courbure (biais mesuré sur le banc A/B).
+
+Aucune constante par circuit : tout vient du tracé conseillé et de `sampleGround`. Un circuit refondu (Paris,
+Repas…) est donc réévalué automatiquement.
+
+**Recalage** (`tests/unit/ai-shortcuts.test.ts`) : kart 150cc sans drift, mêmes lignes que la mesure de
+référence. L'écart est au plus de 0,23 s sur les 13 circuits et toutes leurs variantes (test : ≤ 0,4 s).
+
+| Circuit | Mesuré | Estimé | Élysée **avant** (ancien modèle) | Élysée décision **après** | Élysée banc A/B réel | 150cc décision | 100cc décision |
+|---|---|---|---|---|---|---|---|
+| Essai | 1,73 | 1,80 | +0,5 | +0,95 | +0,76 | +0,83 | +0,88 |
+| Lyon (miroir, nuit identiques) | 1,24 | 1,47 | −1,8 | +0,88 | +1,03 | +1,53 | +1,43 |
+| Hambourg (pluie 1,54 / 1,47) | 1,52 | 1,47 | −0,5 | +0,78 | +0,40 | +0,83 | +0,95 |
+| Monistrol | 1,02 | 0,90 | — | +0,08 | −0,13 | −0,12 | +0,23 |
+| Lille | 1,29 | 1,18 | −1,1 | −0,28 | +0,24 | +0,37 | +1,07 |
+| Paris (grève 1,17 / 1,15) | 1,15 | 1,15 | ≈ −0,87 | +0,97 | +0,59 | +1,07 | +1,10 |
+| Rome | 1,31 | 1,45 | −0,6 | +0,53 | +0,37 | +0,62 | +0,68 |
+| Berlin | 1,51 | 1,50 | −1,4 | +0,57 | +0,56 | +0,55 | +0,65 |
+| Marseille | 1,68 | 1,50 | −1,2 | −0,52 | −0,52 | −0,92 | −0,85 |
+| Bruxelles | 1,37 | 1,28 | −1,25 | +0,23 | +0,32 | −0,23 | +0,85 |
+| Londres | 1,51 | 1,50 | −1,4 | +0,53 | +0,16 | +0,53 | +0,63 |
+| Venise | 1,36 | 1,23 | −1,1 | −0,28 | +0,59 | −0,40 | +1,28 |
+| Repas présidentiel | 1,12 | 1,10 | — | +1,62 | +1,27 | +1,58 | +1,52 |
+
+« Mesuré » et « Estimé » : 150cc sans drift. Ces valeurs sont identiques en miroir. « Décision » : gain estimé
+par un bot de ce niveau, de 70 m avant l'entrée à 70 m après la sortie, avec ses mini-turbos sur la ligne
+principale. « Banc A/B » : un vrai bot Élysée, raccourci forcé contre raccourci interdit, départ 150 m avant
+l'entrée. L'écart moyen entre ce banc et le modèle sur la même fenêtre est de 0,26 s ; le pire cas est Venise,
+à 0,9 s, parce que le modèle surestime les mini-turbos sur la ligne principale.
+
+Lecture : un bot Élysée qui enchaîne les mini-turbos violets gagne bien moins qu'un pilote sans drift. À
+Marseille (escaliers pavés ×0,86) et à Monistrol, le raccourci lui fait **perdre** du temps. À Lille et à
+Venise, le gain réel est positif mais faible, et le modèle le juge légèrement négatif. Les raccourcis restent
+« rentables surtout en boost » (DESIGN §7) : avec un Coalition Boost en poche, le bot ajoute 0,5 s à
+l'estimation et garde l'objet pour la partie « tracé ».
+
+### Politique de prise (`BotDriver.decideShortcut`, constantes `AI_SHORTCUT_*` de `aiTuning.ts`)
+
+Une décision par passage, 70 m avant l'entrée. Le bot prend le raccourci si :
+
+1. il est rentable pour lui (décision > `AI_SHORTCUT_MIN_GAIN` = 0,1 s) ;
+2. il ne lève pas le pied (effort de peloton ≥ −0,1). Un lièvre ou un poursuivant bridé ne s'en sert pas pour
+   fuir l'humain. La prise est aussi annulée si l'effort passe sous ce seuil avant la bascule ;
+3. il ne garde pas en défense un piège qu'il posera sur la ligne principale (Tract, Promesse) ;
+4. il est bien placé : en contrôle, au sol, à ≥ 60 % de vmax, assez près de sa ligne pour rejoindre la route,
+   et la décision ne tombe pas plus de 10 m après le début de la route (cas d'un respawn) ;
+5. la porte n'est pas encombrée : aucun piège ni kart lent (< 50 % de sa vitesse) sur les 20 premiers mètres
+   du tracé (rayon 4 m). Cette condition est revérifiée jusqu'à la bascule ;
+6. le tirage passe : `shortcutChance` du niveau × (1 + 0,4 × (agressivité − prudence)), plafonné à 0,97. Le
+   tirage utilise un flux aléatoire séparé, pour ne pas décaler le bruit de pilotage.
+
+Chances de base : 50cc 0 · 100cc 0,12 · 150cc 0,4 · Élysée 0,85. Écart selon la personnalité : de Merkel
+(−0,5) à Mélenchon (+0,7), soit ×0,8 à ×1,28.
+
+**Taux de prise mesurés** (16 pilotes × graines distinctes, sur les circuits où le raccourci est rentable pour
+le niveau) :
+
+| Niveau | Circuits rentables | Taux |
+|---|---|---|
+| Élysée | essai, Lyon, Hambourg, Paris, Rome, Berlin, Bruxelles, Londres, Repas (9/13) | 84 % (108/128) |
+| 150cc | essai, Lyon, Hambourg, Lille, Paris, Rome, Berlin, Londres, Repas | 41 % (78/192) |
+| 100cc | tous sauf Marseille | 12 % (17/144) |
+| 50cc | — | 0 % |
+
+**Traversée** : un bot Élysée engagé traverse chaque raccourci des 13 circuits, ainsi que les miroirs, Lyon de
+nuit, Hambourg sous la pluie et Paris en grève. Il le fait sans mur ni respawn, et franchit les portes de
+checkpoint dans l'ordre. Les bots 100cc et 150cc (skill 0,5 et 0,85) passent aussi sans incident.
 
 ## Limites
 

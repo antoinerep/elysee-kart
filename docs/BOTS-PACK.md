@@ -117,6 +117,14 @@ Le 50cc « moyen » se rapproche un peu en moyenne (0,92 → 1,37 s) : avant, l'
 
 Le meilleur bot devance l'humain moyen de −0,9 s en 50cc, 6,4 s en 100cc, 9,6 s en 150cc et 15 s en Élysée. Les tests vérifient que l'humain moyen bat le bot médian sur chaque circuit en 50cc et que le meilleur bot Élysée le devance d'au moins 5 s.
 
+## Raccourcis et peloton
+
+Un bot qui lève le pied (effort < `AI_SHORTCUT_PACK_MIN_EFFORT` = −0,1 : lièvre trop loin devant, poursuivant
+bridé par `pressCap`, bot libre en avance) ne prend pas de raccourci. Il renonce aussi à une prise décidée si
+l'effort passe sous ce seuil avant la bascule sur la route. Le tirage de raccourci utilise un flux aléatoire
+séparé : une décision « non » ne modifie pas le pilotage, donc les simulations restent comparables
+(docs/SHORTCUTS.md § Bots).
+
 ## Limites
 
 - **Autorité bornée (voulu).** Un humain « lent » (87 %) en 150cc ou en Élysée reste seul 54 à 85 % du temps : même avec −8 % de vmax et le lever de pied, les lièvres ne peuvent pas l'attendre sans un ralentissement visible. Les niveaux restent ainsi marqués.

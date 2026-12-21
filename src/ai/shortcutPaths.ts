@@ -1,22 +1,50 @@
 /**
- * Raccourcis exploitables par les bots (`track.shortcuts`, champ optionnel des track-artists) :
- * polyligne densifiée (pas ≈ 1 m), abscisse cumulée, courbure absolue, abscisses d'entrée/sortie
- * sur la ligne centrale et latéral d'entrée. Construit une fois par circuit (cache WeakMap).
+ * Raccourcis exploitables par les bots (`track.shortcuts`, champ optionnel des track-artists) — docs/SHORTCUTS.md § Bots.
+ *
+ * Par raccourci (construit une fois par circuit, cache WeakMap) :
+ * - le tracé conseillé densifié (pas ≈ 1 m), son abscisse cumulée et sa courbure (`xs`, `zs`, `cum`, `curv`) ;
+ * - la **route** suivie par un bot engagé (`route`) : ligne de course jusqu'à AI_SHORTCUT_ROUTE_BEFORE m avant
+ *   l'entrée, glissement latéral progressif vers l'embouchure, tracé conseillé, retour symétrique sur la ligne de
+ *   course jusqu'à AI_SHORTCUT_ROUTE_AFTER m après la sortie ; lissée comme la roule un kart, avec sa courbure.
+ *
+ * Rentabilité (`estimateShortcut`, `shortcutGain`) : modèle de temps à pas fixe avec la même physique
+ * longitudinale que `Kart` (surfaces, pads de boost, moteur, survitesse, lacet), et, pour un bot qui drifte, les
+ * mini-turbos qu'il prend sur la ligne principale. La route évaluée est exactement celle que suit le bot.
+ * Tout dépend du tracé conseillé et de `sampleGround` : un circuit refondu (pads, tracé) est réévalué sans
+ * constante par circuit.
  */
 import { Vector3 } from 'three';
 import type { TrackData } from '../core/types';
 import { getTrackSampler } from './trackSampler';
-import type { RacingLine } from './racingLine';
+import { getRacingLine, type RacingLine } from './racingLine';
 import * as A from './aiTuning';
 import * as P from '../physics/tuning';
 
+/** Polyligne roulée (pas ≈ 1 m) : points lissés, abscisse cumulée, courbure absolue. */
+export interface BotRoute {
+  n: number;
+  xs: Float64Array;
+  zs: Float64Array;
+  cum: Float64Array;
+  /** Courbure absolue (rad/m) de la polyligne lissée. */
+  curv: Float64Array;
+  length: number;
+  /** Abscisses (m, le long de la route) du début et de la fin du tracé conseillé. */
+  pathFrom: number;
+  pathTo: number;
+}
+
 export interface BotShortcut {
   name: string;
+  /** Index dans `track.shortcuts`. */
+  index: number;
   /** Abscisses (m) d'entrée et de sortie sur la ligne centrale. */
   entryS: number;
   exitS: number;
   /** Latéral (m) du point d'entrée. */
   entryLat: number;
+  /** Latéral (m) du dernier point du tracé, mesuré à l'abscisse de sortie. */
+  exitLat: number;
   n: number;
   xs: Float64Array;
   zs: Float64Array;
@@ -25,19 +53,157 @@ export interface BotShortcut {
   /** Courbure absolue (rad/m). */
   curv: Float64Array;
   length: number;
+  /** Route complète suivie par un bot engagé (approche + tracé + retour). */
+  route: BotRoute;
 }
 
 const STEP = 1;
 const _v = new Vector3();
 const _t = new Vector3();
+const _a = new Vector3();
+
+function smoothstep(x: number): number {
+  const u = x < 0 ? 0 : x > 1 ? 1 : x;
+  return u * u * (3 - 2 * u);
+}
+
+/** Ajoute à la polyligne le segment (pas ≈ 1 m) du dernier point vers (x, z), extrémité comprise. */
+function pushSegment(xs: number[], zs: number[], x: number, z: number): void {
+  const x0 = xs[xs.length - 1];
+  const z0 = zs[zs.length - 1];
+  const k = Math.max(1, Math.round(Math.hypot(x - x0, z - z0)));
+  for (let i = 1; i <= k; i++) {
+    xs.push(x0 + ((x - x0) * i) / k);
+    zs.push(z0 + ((z - z0) * i) / k);
+  }
+}
+
+/** Lissage (moyenne glissante de rayon AI_SHORTCUT_EVAL_SMOOTH, 2 passes, extrémités fixes). */
+function smoothPolyline(xs: ArrayLike<number>, zs: ArrayLike<number>): { xs: Float64Array; zs: Float64Array } {
+  const n = xs.length;
+  let sx = Float64Array.from(xs);
+  let sz = Float64Array.from(zs);
+  const R = A.AI_SHORTCUT_EVAL_SMOOTH;
+  for (let pass = 0; pass < 2; pass++) {
+    const nx = Float64Array.from(sx);
+    const nz = Float64Array.from(sz);
+    for (let i = R; i < n - R; i++) {
+      let ax = 0;
+      let az = 0;
+      for (let j = -R; j <= R; j++) {
+        ax += sx[i + j];
+        az += sz[i + j];
+      }
+      nx[i] = ax / (2 * R + 1);
+      nz[i] = az / (2 * R + 1);
+    }
+    sx = nx;
+    sz = nz;
+  }
+  return { xs: sx, zs: sz };
+}
+
+/**
+ * Abscisse cumulée et courbure absolue (demi-fenêtre AI_SHORTCUT_EVAL_CURV_WINDOW points) d'une polyligne.
+ * Les points confondus sont ignorés (pas de cap `atan2(0, 0)` aux extrémités ni aux raccords).
+ */
+function cumCurv(xs: Float64Array, zs: Float64Array): { cum: Float64Array; curv: Float64Array } {
+  const n = xs.length;
+  const cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+  const curv = new Float64Array(n);
+  const W = A.AI_SHORTCUT_EVAL_CURV_WINDOW;
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - W);
+    const b = Math.min(n - 1, i + W);
+    if (cum[i] - cum[a] < 0.5 || cum[b] - cum[i] < 0.5) continue;
+    const h1 = Math.atan2(xs[i] - xs[a], zs[i] - zs[a]);
+    const h2 = Math.atan2(xs[b] - xs[i], zs[b] - zs[i]);
+    const dh = Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1));
+    curv[i] = Math.abs(dh) / Math.max(0.5, (cum[b] - cum[a]) / 2);
+  }
+  return { cum, curv };
+}
+
+/** Latéral (m) d'un point par rapport à la ligne centrale à l'abscisse s. */
+function lateralAt(track: TrackData, s: number, x: number, z: number): number {
+  const smp = getTrackSampler(track);
+  smp.pointAt(s, 0, _v);
+  smp.tangentAt(s, _t);
+  return (x - _v.x) * -_t.z + (z - _v.z) * _t.x;
+}
+
+type RouteSource = Pick<BotShortcut, 'entryS' | 'exitS' | 'entryLat' | 'exitLat' | 'n' | 'xs' | 'zs'>;
+
+/**
+ * Route « ligne de course → embouchure → tracé → ligne de course » sur [entrée − before, sortie + after] (m de
+ * ligne centrale). Glissement latéral smoothstep sur AI_SHORTCUT_EVAL_RAMP m vers le latéral de l'embouchure
+ * (borné à la chaussée) jusqu'à AI_SHORTCUT_EVAL_JOIN m de l'entrée, puis droite vers le 1er point ; symétrique
+ * en sortie. Lissée (c'est la trajectoire roulée).
+ */
+export function buildRoute(track: TrackData, sc: RouteSource, rl: RacingLine, before: number, after: number): BotRoute {
+  const smp = rl.smp;
+  const join = A.AI_SHORTCUT_EVAL_JOIN;
+  const ramp = A.AI_SHORTCUT_EVAL_RAMP;
+  const lim = Math.max(0, track.roadHalfWidth - 1);
+  // Raccord dans l'axe du passage (prolongé de JOIN m) s'il tombe sur la chaussée : on entre droit dans
+  // l'embouchure sans en frôler les montants ; sinon (embouchure perpendiculaire), latéral de l'embouchure borné.
+  const axisLat = (k0: number, k1: number, s: number, sign: number, fallback: number): number => {
+    const dx = sc.xs[k1] - sc.xs[k0];
+    const dz = sc.zs[k1] - sc.zs[k0];
+    const l = Math.hypot(dx, dz) || 1;
+    const x = sc.xs[k0] + (sign * dx * join) / l;
+    const z = sc.zs[k0] + (sign * dz * join) / l;
+    const lat = lateralAt(track, s, x, z);
+    const g = track.sampleGround(x, z);
+    return Math.abs(lat) <= lim && g !== null && g.surface !== 'offroad' ? lat : Math.max(-lim, Math.min(lim, fallback));
+  };
+  const kA = Math.min(sc.n - 1, 4);
+  const latIn = axisLat(0, kA, sc.entryS - join, -1, sc.entryLat);
+  const latOut = axisLat(sc.n - 1, Math.max(0, sc.n - 1 - 4), sc.exitS + join, -1, sc.exitLat);
+  const xs: number[] = [];
+  const zs: number[] = [];
+  for (let d = -before; d <= -join; d += 1) {
+    const s = sc.entryS + d;
+    const o = rl.offsetAt(s);
+    smp.pointAt(s, o + (latIn - o) * smoothstep((d + join + ramp) / ramp), _a);
+    xs.push(_a.x);
+    zs.push(_a.z);
+  }
+  pushSegment(xs, zs, sc.xs[0], sc.zs[0]);
+  const iFrom = xs.length - 1;
+  for (let i = 1; i < sc.n; i++) {
+    xs.push(sc.xs[i]);
+    zs.push(sc.zs[i]);
+  }
+  const iTo = xs.length - 1;
+  let first = true;
+  for (let d = join; d <= Math.max(join, after); d += 1) {
+    const s = sc.exitS + d;
+    const o = rl.offsetAt(s);
+    smp.pointAt(s, o + (latOut - o) * smoothstep(1 - (d - join) / ramp), _a);
+    if (first) {
+      pushSegment(xs, zs, _a.x, _a.z);
+      first = false;
+    } else {
+      xs.push(_a.x);
+      zs.push(_a.z);
+    }
+  }
+  const sm = smoothPolyline(xs, zs);
+  const { cum, curv } = cumCurv(sm.xs, sm.zs);
+  const n = sm.xs.length;
+  return { n, xs: sm.xs, zs: sm.zs, cum, curv, length: cum[n - 1], pathFrom: cum[iFrom], pathTo: cum[iTo] };
+}
 
 function build(track: TrackData): BotShortcut[] {
   const out: BotShortcut[] = [];
   const list = track.shortcuts;
   if (!list) return out;
   const L = track.length;
-  const smp = getTrackSampler(track);
-  for (const sc of list) {
+  const rl = getRacingLine(track);
+  for (let index = 0; index < list.length; index++) {
+    const sc = list[index];
     if (!sc.path || sc.path.length < 2) continue;
     const xs: number[] = [];
     const zs: number[] = [];
@@ -71,24 +237,25 @@ function build(track: TrackData): BotShortcut[] {
       const len = Math.max(0.5, cum[c] - cum[a0]) * 0.75;
       curv[i] = Math.abs(d) / len;
     }
-    // Latéral d'entrée mesuré sur la ligne centrale échantillonnée (la projection du circuit peut être
-    // remplacée par celle d'un couloir de raccourci près de l'entrée).
+    // Latéraux mesurés sur la ligne centrale échantillonnée (la projection du circuit peut être remplacée par
+    // celle d'un couloir de raccourci près de l'entrée).
     const entryS = (((sc.entryT % 1) + 1) % 1) * L;
-    smp.pointAt(entryS, 0, _v);
-    smp.tangentAt(entryS, _t);
-    const entryLat = (xs[0] - _v.x) * -_t.z + (zs[0] - _v.z) * _t.x;
-    out.push({
+    const exitS = (((sc.exitT % 1) + 1) % 1) * L;
+    const base = {
       name: sc.name,
+      index,
       entryS,
-      exitS: (((sc.exitT % 1) + 1) % 1) * L,
-      entryLat,
+      exitS,
+      entryLat: lateralAt(track, entryS, xs[0], zs[0]),
+      exitLat: lateralAt(track, exitS, xs[n - 1], zs[n - 1]),
       n,
       xs: Float64Array.from(xs),
       zs: Float64Array.from(zs),
       cum,
       curv,
       length: cum[n - 1],
-    });
+    };
+    out.push({ ...base, route: buildRoute(track, base, rl, A.AI_SHORTCUT_ROUTE_BEFORE, A.AI_SHORTCUT_ROUTE_AFTER) });
   }
   return out;
 }
@@ -106,115 +273,289 @@ export function getBotShortcuts(track: TrackData): BotShortcut[] {
 
 // ───────────────────────────── Rentabilité d'un raccourci ─────────────────────────────
 
-/** Multiplicateur de vmax d'une surface (hors-piste, gué, terre, pavés…). */
-function surfaceMult(track: TrackData, x: number, z: number): number {
-  const g = track.sampleGround(x, z);
-  if (!g) return 1;
-  if (g.surface === 'offroad') return P.OFFROAD_SPEED_MULT;
-  if (g.surface === 'boost') return 1;
-  return g.speedMult ?? 1;
+/** Profil d'une polyligne roulée prêt à simuler. */
+interface EvalPath {
+  ds: Float64Array;
+  curv: Float64Array;
+  /** Multiplicateur de vmax de la surface (`speedMult`). */
+  mult: Float64Array;
+  offroad: Uint8Array;
+  boost: Uint8Array;
 }
 
 /**
- * Temps (s) d'un tracé échantillonné (pas `ds_i`, courbure `k_i`, multiplicateur de surface `m_i`) par un
- * modèle 1-D : vitesse plafonnée par le lacet et la surface, freinage anticipé (passe arrière),
- * accélération moteur / décélération de survitesse (passe avant). Départ à `v0`.
+ * Profil d'une polyligne déjà lissée (courbure `curv` par point) ; surfaces lues sous les points, ou sous le pad
+ * visé (`padX`/`padZ`, NaN : aucun) par un bot qui cherche les pads.
  */
-function lapSim(ds: number[], k: number[], m: number[], vmax: number, accel: number, yaw: number, v0: number): number {
-  const n = ds.length;
-  const cap = new Float64Array(n);
-  for (let i = 0; i < n; i++) cap[i] = Math.min(vmax * m[i], k[i] > 1e-4 ? yaw / k[i] : Infinity);
-  for (let i = n - 2; i >= 0; i--) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] * cap[i + 1] + 2 * A.AI_BRAKE_DECEL * ds[i]));
+function profile(
+  track: TrackData,
+  xs: ArrayLike<number>,
+  zs: ArrayLike<number>,
+  curv: ArrayLike<number>,
+  padX?: Float64Array,
+  padZ?: Float64Array,
+): EvalPath {
+  const m = Math.max(1, xs.length - 1);
+  const ds = new Float64Array(m);
+  const c = new Float64Array(m);
+  const mult = new Float64Array(m);
+  const offroad = new Uint8Array(m);
+  const boost = new Uint8Array(m);
+  for (let i = 0; i < m; i++) {
+    ds[i] = Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i]);
+    c[i] = curv[i];
+    let g = track.sampleGround(xs[i], zs[i]);
+    if (padX && padZ && !Number.isNaN(padX[i])) {
+      const gp = track.sampleGround(padX[i], padZ[i]);
+      if (gp && gp.surface === 'boost') g = gp;
+    }
+    mult[i] = g ? (g.speedMult ?? 1) : 1;
+    offroad[i] = g && g.surface === 'offroad' ? 1 : 0;
+    boost[i] = g && g.surface === 'boost' ? 1 : 0;
+  }
+  return { ds, curv: c, mult, offroad, boost };
+}
+
+/** Performances d'un kart utilisées par le modèle (stats publiques + difficulté + profil de pilotage). */
+export interface KartPerf {
+  /** vmax (m/s) sur route. */
+  vmax: number;
+  /** Accélération moteur effective (m/s²). */
+  accel: number;
+  /** Lacet disponible hors drift à vmax (rad/s). */
+  yaw: number;
+  /**
+   * Lacet disponible à l'arrêt (rad/s ; défaut yaw × TURN_RATE_LOW / TURN_RATE_HIGH) : comme `Kart`, le lacet
+   * varie linéairement de yawLow (v = 0) à yaw (v = vmax), d'où une vitesse de virage v = yawLow / (k + (yawLow − yaw) / vmax).
+   */
+  yawLow?: number;
+  /** Rythme du bot (lever de pied hors boost au-delà de pace × vmax, `AiLevel.pace`) ; défaut 1. */
+  pace?: number;
+  /**
+   * Niveau de mini-turbo visé sur la ligne principale (0 : pas de drift — mesure de référence ; 1..3 : bot qui
+   * drifte dans les virages et y gagne des mini-turbos). La route du raccourci est roulée sans drift.
+   */
+  driftLevel?: number;
+  /** Cap cumulé minimal (rad) d'un virage pour y lancer un drift (`AiLevel.driftMinHeading`) ; défaut 0,4. */
+  driftMinHeading?: number;
+}
+
+const DRIFT_THRESH = [0, P.DRIFT_LEVEL1, P.DRIFT_LEVEL2, P.DRIFT_LEVEL3];
+
+/** Cap cumulé (rad) du virage qui commence en i, tant qu'il demande au moins AI_SHORTCUT_EVAL_DRIFT_YAW × SCAN_END à la vitesse v. */
+function turnAhead(p: EvalPath, i: number, v: number): number {
+  const kMin = (A.AI_SHORTCUT_EVAL_DRIFT_YAW * A.AI_DRIFT_SCAN_END) / Math.max(1, v);
+  let sum = 0;
+  let gap = 0;
+  let dist = 0;
+  const maxDist = A.AI_DRIFT_SCAN_TIME * v;
+  for (let j = i; j < p.ds.length && dist < maxDist; j++) {
+    if (p.curv[j] < kMin) {
+      gap += p.ds[j];
+      if (gap > A.AI_SHORTCUT_EVAL_DRIFT_GAP) break;
+    } else gap = 0;
+    sum += p.curv[j] * p.ds[j];
+    dist += p.ds[j];
+  }
+  return sum;
+}
+
+/**
+ * Temps (s) pour parcourir `p` en partant à `v0` : intégration à pas fixe des règles de `Kart` (surfaces, pads,
+ * moteur, survitesse, boost), vitesse plafonnée par le lacet (`yaw / courbure`) avec freinage anticipé ; si
+ * `driftLevel` > 0, drift dans les virages assez marqués et mini-turbo à la sortie (modèle simplifié).
+ */
+function pathTime(p: EvalPath, perf: KartPerf, v0: number, driftLevel: number, noDriftFrom = Infinity, noDriftTo = -Infinity): number {
+  const m = p.ds.length;
+  const cap = new Float64Array(m);
+  const yawLow = perf.yawLow ?? (perf.yaw * P.TURN_RATE_LOW) / P.TURN_RATE_HIGH;
+  const slope = (yawLow - perf.yaw) / perf.vmax;
+  const pace = perf.pace ?? 1;
+  for (let i = 0; i < m; i++) cap[i] = p.curv[i] > 1e-4 ? yawLow / (p.curv[i] + slope) : Infinity;
+  for (let i = m - 2; i >= 0; i--) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] * cap[i + 1] + 2 * A.AI_SHORTCUT_EVAL_BRAKE * p.ds[i]));
+  const dt = A.AI_SHORTCUT_EVAL_DT;
+  let i = 0;
+  let along = 0;
   let v = Math.min(v0, cap[0]);
   let t = 0;
-  for (let i = 0; i < n; i++) {
-    const vt = vmax * m[i];
-    const vs = Math.max(2, v);
-    let nv: number;
-    if (v > vt) nv = v - ((P.OVERSPEED_DECEL + (m[i] <= P.OFFROAD_SPEED_MULT ? P.OFFROAD_EXTRA_DECEL : 0)) * ds[i]) / vs;
+  let boostT = 0;
+  let boostMult = 1;
+  let onBoost = false;
+  let drifting = false;
+  let charge = 0;
+  let low = 0;
+  let cool = 0;
+  const target = DRIFT_THRESH[Math.max(0, Math.min(3, driftLevel))];
+  const minHeading = perf.driftMinHeading ?? 0.4;
+  while (i < m && t < 120) {
+    const isBoost = p.boost[i] === 1;
+    if (isBoost && !onBoost) {
+      boostMult = boostT > 0 ? Math.max(boostMult, P.BOOST_PAD_MULT) : P.BOOST_PAD_MULT;
+      boostT = Math.max(boostT, P.BOOST_PAD_DURATION);
+    }
+    onBoost = isBoost;
+    if (driftLevel > 0 && !(i >= noDriftFrom && i <= noDriftTo && !drifting)) {
+      const needYaw = v * p.curv[i];
+      cool -= dt;
+      if (!drifting) {
+        if (cool <= 0 && needYaw >= A.AI_SHORTCUT_EVAL_DRIFT_YAW && v >= A.AI_DRIFT_MIN_SPEED_FRAC * perf.vmax && turnAhead(p, i, v) >= minHeading) {
+          drifting = true;
+          charge = 0;
+          low = 0;
+        }
+      } else {
+        charge += P.DRIFT_CHARGE_RATE * A.AI_SHORTCUT_EVAL_DRIFT_CHARGE * dt;
+        low = needYaw < A.AI_SHORTCUT_EVAL_DRIFT_YAW ? low + dt : 0;
+        const lvl = charge >= P.DRIFT_LEVEL3 ? 3 : charge >= P.DRIFT_LEVEL2 ? 2 : charge >= P.DRIFT_LEVEL1 ? 1 : 0;
+        if (charge >= target || (low > A.AI_SHORTCUT_EVAL_DRIFT_HOLD && lvl >= 1) || low > A.AI_SHORTCUT_EVAL_DRIFT_HOLD * 3) {
+          drifting = false;
+          cool = A.AI_SHORTCUT_EVAL_DRIFT_COOLDOWN;
+          if (lvl >= 1) {
+            boostMult = boostT > 0 ? Math.max(boostMult, P.MINITURBO_MULT[lvl]) : P.MINITURBO_MULT[lvl];
+            boostT = Math.max(boostT, P.MINITURBO_DURATION[lvl]);
+          }
+        }
+      }
+    }
+    const off = p.offroad[i] === 1;
+    const base = perf.vmax * p.mult[i];
+    const boosting = boostT > 0;
+    const vt = boosting ? base * boostMult * (off ? P.OFFROAD_BOOST_MULT : 1) : base * pace * (off ? P.OFFROAD_SPEED_MULT : 1);
+    if (boosting && v < vt) v = Math.min(vt, v + P.BOOST_ACCEL * dt);
+    else if (v > vt) v = Math.max(vt, v - (P.OVERSPEED_DECEL + (off ? P.OFFROAD_EXTRA_DECEL : 0)) * dt);
     else {
       const u = v / vt;
-      nv = v + (accel * (1 - u * u) * ds[i]) / vs;
+      v = Math.min(vt, v + perf.accel * (1 - u * u) * dt);
     }
-    nv = Math.min(nv, cap[i]);
-    t += (2 * ds[i]) / Math.max(1, v + nv);
-    v = nv;
+    if (v > cap[i]) v = cap[i];
+    boostT = Math.max(0, boostT - dt);
+    let step = Math.max(0.05, v) * dt;
+    while (i < m && along + step >= p.ds[i]) {
+      step -= p.ds[i] - along;
+      along = 0;
+      i++;
+    }
+    along += step;
+    t += dt;
   }
   return t;
 }
 
+export interface ShortcutEstimate {
+  /** Temps estimé par la ligne principale (s). */
+  tMain: number;
+  /** Temps estimé par la route du raccourci (s). */
+  tCut: number;
+  /** tMain − tCut (s, > 0 : le raccourci est plus rapide). */
+  gain: number;
+}
+
+export interface EstimateOptions {
+  /** Fenêtre (m de ligne centrale) avant l'entrée et après la sortie (défaut : route des bots). */
+  before?: number;
+  after?: number;
+  /** Vitesse de départ (défaut : vmax). */
+  v0?: number;
+  /**
+   * Lignes principales candidates (polylignes, pas ≈ 1 m) : on garde la plus rapide. Défaut : la ligne de course
+   * (avec les pads visés si `seekPads`). Sert au recalage sur la mesure de référence (mêmes lignes qu'elle).
+   */
+  mainLines?: { xs: ArrayLike<number>; zs: ArrayLike<number> }[];
+  /** Routes de raccourci candidates (polylignes, pas ≈ 1 m) : la plus rapide remplace la route des bots. */
+  cutLines?: { xs: ArrayLike<number>; zs: ArrayLike<number> }[];
+  /** Le bot va chercher les pads de boost de la ligne principale (`AiLevel.seekPads`). */
+  seekPads?: boolean;
+}
+
+/** Temps de la plus rapide des polylignes (lissées comme la route). */
+function bestLineTime(track: TrackData, lines: { xs: ArrayLike<number>; zs: ArrayLike<number> }[], perf: KartPerf, v0: number, drift: number): number {
+  let t = Infinity;
+  for (const line of lines) {
+    const sm = smoothPolyline(line.xs, line.zs);
+    const cc = cumCurv(sm.xs, sm.zs);
+    t = Math.min(t, pathTime(profile(track, sm.xs, sm.zs, cc.curv), perf, v0, drift));
+  }
+  return t;
+}
+
+/** Estimation détaillée « ligne principale » contre « route du raccourci ». */
+export function estimateShortcut(track: TrackData, sc: BotShortcut, rl: RacingLine, perf: KartPerf, opts: EstimateOptions = {}): ShortcutEstimate {
+  const smp = rl.smp;
+  const before = opts.before ?? A.AI_SHORTCUT_ROUTE_BEFORE;
+  const after = opts.after ?? A.AI_SHORTCUT_ROUTE_AFTER;
+  const v0 = opts.v0 ?? perf.vmax;
+  const drift = perf.driftLevel ?? 0;
+  let span = sc.exitS - sc.entryS;
+  if (span < 0) span += smp.length;
+  let tMain = Infinity;
+  if (opts.mainLines) tMain = bestLineTime(track, opts.mainLines, perf, v0, drift);
+  else {
+    const n = Math.floor(span + after + before) + 1;
+    const mx = new Float64Array(n);
+    const mz = new Float64Array(n);
+    const px = new Float64Array(n).fill(NaN);
+    const pz = new Float64Array(n);
+    const curv = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      const s = sc.entryS - before + k;
+      smp.pointAt(s, rl.offsetAt(s), _a);
+      mx[k] = _a.x;
+      mz[k] = _a.z;
+      const idx = rl.index(s);
+      curv[k] = Math.abs(rl.curv[idx]);
+      if (opts.seekPads && !Number.isNaN(rl.padLat[idx])) {
+        smp.pointAt(s, rl.padLat[idx], _a);
+        px[k] = _a.x;
+        pz[k] = _a.z;
+      }
+    }
+    tMain = pathTime(profile(track, mx, mz, curv, px, pz), perf, v0, drift);
+  }
+  let tCut: number;
+  if (opts.cutLines) tCut = bestLineTime(track, opts.cutLines, perf, v0, 0);
+  else {
+    const route = before === A.AI_SHORTCUT_ROUTE_BEFORE && after === A.AI_SHORTCUT_ROUTE_AFTER ? sc.route : buildRoute(track, sc, rl, before, after);
+    // Drift (mini-turbos) seulement hors de la route des bots : avant la décision et après le retour.
+    const from = Math.max(0, before - A.AI_SHORTCUT_APPROACH);
+    const to = route.length - Math.max(0, after - A.AI_SHORTCUT_ROUTE_AFTER);
+    let iFrom = 0;
+    while (iFrom < route.n - 1 && route.cum[iFrom] < from) iFrom++;
+    let iTo = iFrom;
+    while (iTo < route.n - 1 && route.cum[iTo] < to) iTo++;
+    // Le bot (poursuite à lookahead) coupe les raccords de la route mieux que le plafond de courbure : crédit
+    // constant recalé sur les bancs A/B bot (tests/unit/ai-shortcuts.test.ts).
+    tCut = pathTime(profile(track, route.xs, route.zs, route.curv), perf, v0, drift, iFrom, iTo) - A.AI_SHORTCUT_EVAL_ROUTE_CREDIT;
+  }
+  return { tMain, tCut, gain: tMain - tCut };
+}
+
 const gainCache = new WeakMap<BotShortcut, Map<number, number>>();
-const _a = new Vector3();
-const _b = new Vector3();
 
 /**
- * Gain estimé (s, > 0 : le raccourci est plus rapide) d'un raccourci pour un kart de vmax `vmax`, en comparant
- * « approche + tracé + retour » à la ligne de course (créditée du bonus de mini-turbos AI_SHORTCUT_MAIN_BONUS).
+ * Gain estimé (s, > 0 : le raccourci est plus rapide) pour un bot : ligne de course (mini-turbos au niveau visé,
+ * pads si `seekPads`) contre route du raccourci, de la décision (AI_SHORTCUT_APPROACH m avant l'entrée) à
+ * AI_SHORTCUT_EVAL_AFTER m après la sortie, départ à vmax. Mis en cache.
  */
-export function shortcutGain(track: TrackData, sc: BotShortcut, rl: RacingLine, vmax: number, accel: number, yaw: number): number {
+export function shortcutGain(
+  track: TrackData,
+  sc: BotShortcut,
+  rl: RacingLine,
+  vmax: number,
+  accel: number,
+  yaw: number,
+  driftLevel = 0,
+  seekPads = false,
+  pace = 1,
+): number {
   let m = gainCache.get(sc);
   if (!m) {
     m = new Map();
     gainCache.set(sc, m);
   }
-  const key = Math.round(vmax * 10) * 1000 + Math.round(yaw * 100);
+  const key = ((Math.round(vmax * 10) * 1000 + Math.round(accel * 10)) * 1000 + Math.round(yaw * 100)) * 10 + driftLevel * 2 + (seekPads ? 1 : 0) + Math.round(pace * 100) * 1e13;
   const hit = m.get(key);
   if (hit !== undefined) return hit;
-  const smp = rl.smp;
-  const pad = A.AI_SHORTCUT_EVAL_PAD;
-  let span = sc.exitS - sc.entryS;
-  if (span < 0) span += smp.length;
-  // Ligne de course.
-  const ds: number[] = [];
-  const ks: number[] = [];
-  const ms: number[] = [];
-  for (let d = -pad; d < span + pad; d += 1) {
-    smp.pointAt(sc.entryS + d, rl.offsetAt(sc.entryS + d), _a);
-    smp.pointAt(sc.entryS + d + 1, rl.offsetAt(sc.entryS + d + 1), _b);
-    ds.push(Math.hypot(_b.x - _a.x, _b.z - _a.z));
-    ks.push(Math.abs(rl.curv[rl.index(sc.entryS + d)]));
-    ms.push(surfaceMult(track, _a.x, _a.z));
-  }
-  const tMain = lapSim(ds, ks, ms, vmax, accel, yaw, vmax) * A.AI_SHORTCUT_MAIN_BONUS;
-  // Approche (ligne → entrée), tracé, retour (sortie → ligne).
-  const xs: number[] = [];
-  const zs: number[] = [];
-  smp.pointAt(sc.entryS - pad, rl.offsetAt(sc.entryS - pad), _a);
-  const nA = Math.max(2, Math.round(Math.hypot(sc.xs[0] - _a.x, sc.zs[0] - _a.z)));
-  for (let i = 0; i < nA; i++) {
-    xs.push(_a.x + ((sc.xs[0] - _a.x) * i) / nA);
-    zs.push(_a.z + ((sc.zs[0] - _a.z) * i) / nA);
-  }
-  for (let i = 0; i < sc.n; i++) {
-    xs.push(sc.xs[i]);
-    zs.push(sc.zs[i]);
-  }
-  smp.pointAt(sc.exitS + pad, rl.offsetAt(sc.exitS + pad), _b);
-  const lx = sc.xs[sc.n - 1];
-  const lz = sc.zs[sc.n - 1];
-  const nB = Math.max(2, Math.round(Math.hypot(_b.x - lx, _b.z - lz)));
-  for (let i = 1; i <= nB; i++) {
-    xs.push(lx + ((_b.x - lx) * i) / nB);
-    zs.push(lz + ((_b.z - lz) * i) / nB);
-  }
-  const ds2: number[] = [];
-  const ks2: number[] = [];
-  const ms2: number[] = [];
-  const n = xs.length;
-  for (let i = 0; i < n - 1; i++) {
-    ds2.push(Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i]));
-    const a = Math.max(0, i - 6);
-    const b = Math.min(n - 1, i + 6);
-    const h1 = Math.atan2(xs[i] - xs[a], zs[i] - zs[a]);
-    const h2 = Math.atan2(xs[b] - xs[i], zs[b] - zs[i]);
-    const dh = Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1));
-    let len = 0;
-    for (let j = a; j < b; j++) len += Math.hypot(xs[j + 1] - xs[j], zs[j + 1] - zs[j]);
-    ks2.push(Math.abs(dh) / Math.max(0.5, len));
-    ms2.push(surfaceMult(track, xs[i], zs[i]));
-  }
-  const tShort = lapSim(ds2, ks2, ms2, vmax, accel, yaw, vmax);
-  const gain = tMain - tShort;
+  const gain = estimateShortcut(track, sc, rl, { vmax, accel, yaw, driftLevel, pace }, { seekPads, before: A.AI_SHORTCUT_APPROACH, after: A.AI_SHORTCUT_EVAL_AFTER }).gain;
   m.set(key, gain);
   return gain;
 }

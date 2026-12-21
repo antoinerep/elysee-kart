@@ -10,7 +10,9 @@
  * - Drift : décidé sur la ligne de course (lacet requis au-dessus du minimum de drift, virage assez long),
  *   tenu jusqu'au niveau visé (violet en 150cc/Élysée), relâché en sortie.
  * - Figures sur tous les tremplins selon le temps de vol RESTANT réel (hauteur au-dessus du sol + vitesse verticale).
- * - Raccourcis (`track.shortcuts`) : approche puis suivi du tracé, selon `shortcutChance`.
+ * - Raccourcis (`track.shortcuts`, docs/SHORTCUTS.md § Bots) : décision une fois par passage — rentable selon le
+ *   modèle de temps (`shortcutGain`), probabilité du niveau × personnalité, bien placé, sans piège gardé en
+ *   défense, porte dégagée, pas en train de lever le pied (contrôle de peloton) — puis approche et suivi du tracé.
  * - Objets / signature : règles simples (50/100cc) ou tactiques (150cc/Élysée) ; personnalité par pilote.
  * - Coincé : marche arrière brève (vitesse nulle, ou nez contre un mur).
  * Aucun accès aux champs privés de Kart : seulement `KartControl` et les données publiques du personnage.
@@ -38,6 +40,28 @@ export interface BotOptions {
    * des tests (`tests/unit/helpers/packSim.ts`). Absent : celui de `difficulty`.
    */
   profile?: Difficulty;
+  /**
+   * Bancs d'essai uniquement : `'always'` force la prise de chaque raccourci (sans tirage ni conditions),
+   * `'never'` l'interdit. Absent (`'auto'`) : politique normale.
+   */
+  shortcutPolicy?: 'auto' | 'always' | 'never';
+}
+
+/** Compteurs de décisions de raccourci d'un bot (tests, debug). */
+export interface BotShortcutStats {
+  /** Passages devant une entrée de raccourci (une décision chacun). */
+  passes: number;
+  /** Décisions « on le prend ». */
+  taken: number;
+  /** Refus, par motif. */
+  notProfitable: number;
+  dice: number;
+  badPlacement: number;
+  blockingItem: number;
+  crowded: number;
+  pack: number;
+  /** Prises annulées avant la bascule (porte encombrée, peloton). */
+  cancelled: number;
 }
 
 const _target = new Vector3();
@@ -59,6 +83,8 @@ class BotDriver implements BotBrain {
   private readonly lineOffset: number;
   private readonly skill: number;
   private readonly rng: () => number;
+  /** Tirages des raccourcis : flux séparé (une décision ne décale pas le bruit de pilotage). */
+  private readonly scRng: () => number;
   private readonly launchAt: number;
   /** Niveau de mini-turbo visé propre au bot (niveau + skill). */
   private readonly baseTargetLevel: number;
@@ -104,6 +130,21 @@ class BotDriver implements BotBrain {
   private scIdx = 0;
   private scDecidedFor: BotShortcut | null = null;
   private scTake = false;
+  /** Sortie de raccourci : temps restant (s) de la phase de raccord à la route (pas de drift). */
+  private scExitTime = 0;
+  private readonly scPolicy: 'auto' | 'always' | 'never';
+  /** Compteurs de décisions (cf. `getBotShortcutStats`). */
+  readonly shortcutStats: BotShortcutStats = {
+    passes: 0,
+    taken: 0,
+    notProfitable: 0,
+    dice: 0,
+    badPlacement: 0,
+    blockingItem: 0,
+    crowded: 0,
+    pack: 0,
+    cancelled: 0,
+  };
 
   // Coincé
   private stuckTimer = 0;
@@ -126,8 +167,10 @@ class BotDriver implements BotBrain {
     this.level = A.AI_LEVELS[this.profile] ?? A.AI_LEVELS['150cc'];
     this.packLevel = A.BOT_PACK_LEVELS[opts.difficulty] ?? A.BOT_PACK_LEVELS['150cc'];
     this.lineOffset = opts.lineOffset;
+    this.scPolicy = opts.shortcutPolicy ?? 'auto';
     this.skill = clamp(this.level.skill ?? opts.skill, 0, 1);
     this.rng = createRng(opts.seed);
+    this.scRng = createRng((opts.seed ^ A.AI_SHORTCUT_RNG_SALT) >>> 0);
     // Départ (A1) : un bon pilote tente la fenêtre turbo, sinon réagit au vert.
     const r = this.rng();
     this.launchAt =
@@ -219,7 +262,7 @@ class BotDriver implements BotBrain {
     this.noise = damp(this.noise, this.noiseTarget, 0.8, dt);
 
     // ── Raccourci : décision par passage, approche, suivi du tracé ──
-    const scApproach = this.updateShortcut(s, smp.length, v, pos.x, pos.z);
+    const scApproach = this.updateShortcut(s, smp.length, v, lat, racer, ctx);
 
     // ── Ligne visée ──
     const look = clamp(A.AI_LINE_LOOK_BASE + A.AI_LINE_LOOK_TIME * v, A.AI_LINE_LOOK_MIN, A.AI_LINE_LOOK_MAX);
@@ -309,11 +352,13 @@ class BotDriver implements BotBrain {
 
     // ── Drift ──
     this.driftCooldown -= dt;
+    if (this.scExitTime > 0) this.scExitTime -= dt;
     if (!this.driftOn) {
       if (
         this.targetLevel > 0 &&
         !onPath &&
         scApproach === null &&
+        this.scExitTime <= 0 &&
         this.driftCooldown <= 0 &&
         !kart.airborne &&
         v > P.MAX_SPEED * A.AI_DRIFT_MIN_SPEED_FRAC * this.speedScale(kart)
@@ -457,16 +502,19 @@ class BotDriver implements BotBrain {
   }
 
   /**
-   * Raccourcis : décide une fois par passage (probabilité du niveau), puis renvoie le latéral d'approche
+   * Raccourcis : décide une fois par passage (cf. `decideShortcut`), puis renvoie le latéral d'approche
    * (vers l'entrée) tant qu'on n'a pas basculé sur le tracé, ou null. Gère l'entrée et la sortie du tracé.
    */
-  private updateShortcut(s: number, L: number, v: number, x: number, z: number): number | null {
-    if (this.level.shortcutChance <= 0) return null;
+  private updateShortcut(s: number, L: number, v: number, lat: number, racer: RacerState, ctx: RaceContext): number | null {
+    if (this.scPolicy === 'never') return null;
+    if (this.level.shortcutChance <= 0 && this.scPolicy !== 'always') return null;
     // Sur le tracé : sortie quand on arrive au bout.
     if (this.sc !== null && this.scIdx >= 0) {
-      if (this.sc.length - this.sc.cum[this.scIdx] < 3) {
+      if (this.sc.route.length - this.sc.route.cum[this.scIdx] < 3) {
         this.sc = null;
         this.scIdx = -1;
+        this.scTake = false;
+        this.scExitTime = A.AI_SHORTCUT_EXIT_TIME;
       }
       return null;
     }
@@ -483,79 +531,168 @@ class BotDriver implements BotBrain {
       }
       if (this.scDecidedFor !== sc) {
         this.scDecidedFor = sc;
-        // Seulement s'il est rentable pour ce kart (modèle 1-D), puis selon la probabilité du niveau.
-        const gain = shortcutGain(this.trackRef, sc, getRacingLine(this.trackRef), this.vmaxEst, this.accelEst, this.yawEst);
-        this.scTake = gain > A.AI_SHORTCUT_MIN_GAIN && this.rng() < this.level.shortcutChance * (0.5 + 0.5 * this.skill);
+        this.shortcutStats.passes++;
+        this.scTake = this.scPolicy === 'always' || this.decideShortcut(sc, d, v, lat, racer, ctx);
+        if (this.scTake) this.shortcutStats.taken++;
       }
       if (!this.scTake) return null;
-      const switchD = A.AI_SHORTCUT_SWITCH_BASE + A.AI_SHORTCUT_SWITCH_TIME * v;
-      const de = Math.hypot(sc.xs[0] - x, sc.zs[0] - z);
-      if (d <= switchD || de <= switchD) {
+      // Jusqu'à la bascule : on renonce si la porte s'encombre ou si le bot doit lever le pied.
+      if (this.scPolicy !== 'always' && (this.doorCrowded(sc, racer, ctx, v) || this.packEffort < A.AI_SHORTCUT_PACK_MIN_EFFORT)) {
+        this.scTake = false;
+        this.shortcutStats.cancelled++;
+        return null;
+      }
+      // Bascule sur la route (qui part de la ligne de course AI_SHORTCUT_ROUTE_BEFORE m avant l'entrée).
+      if (d <= A.AI_SHORTCUT_ROUTE_BEFORE) {
         this.sc = sc;
         this.scIdx = 0;
         this.endDrift();
         return null;
       }
-      return sc.entryLat;
+      // Approche : on reste sur la ligne de course, sans lancer de drift.
+      return getRacingLine(this.trackRef).offsetAt(s);
     }
     return null;
   }
 
-  /** Remplit _target sur le tracé du raccourci ; false (et abandon) si l'on s'en est trop écarté. */
+  /**
+   * Décision de prise (une fois par passage, `d` m avant l'entrée) — docs/SHORTCUTS.md § Bots :
+   * 1. rentable pour ce kart (modèle de temps `shortcutGain` > AI_SHORTCUT_MIN_GAIN) ;
+   * 2. pas en train de lever le pied (effort de peloton ≥ AI_SHORTCUT_PACK_MIN_EFFORT : un lièvre ou un
+   *    poursuivant bridé ne s'en sert pas pour fuir l'humain) ;
+   * 3. pas de piège gardé en défense (AI_SHORTCUT_BLOCKING_ITEMS) ;
+   * 4. bien placé : en contrôle, assez rapide, embouchure atteignable latéralement sur la distance restante ;
+   * 5. porte dégagée (karts lents / pièges près de l'embouchure) ;
+   * 6. tirage : `shortcutChance` du niveau × (1 + AI_SHORTCUT_PERSONA_GAIN × (agressivité − prudence)).
+   */
+  private decideShortcut(sc: BotShortcut, d: number, v: number, lat: number, racer: RacerState, ctx: RaceContext): boolean {
+    const st = this.shortcutStats;
+    const rl = getRacingLine(this.trackRef);
+    let gain = shortcutGain(this.trackRef, sc, rl, this.vmaxEst, this.accelEst, this.yawEst, this.baseTargetLevel, this.level.seekPads, this.level.pace);
+    if (this.level.tactical && racer.item === 'coalition') gain += A.AI_SHORTCUT_BOOST_ITEM_CREDIT;
+    if (!(gain > A.AI_SHORTCUT_MIN_GAIN)) {
+      st.notProfitable++;
+      return false;
+    }
+    if (this.packEffort < A.AI_SHORTCUT_PACK_MIN_EFFORT) {
+      st.pack++;
+      return false;
+    }
+    if (racer.item !== null && A.AI_SHORTCUT_BLOCKING_ITEMS.includes(racer.item)) {
+      st.blockingItem++;
+      return false;
+    }
+    const k = racer.kart;
+    // Bien placé : la route part de la ligne de course ; il faut pouvoir la rejoindre avant son début.
+    const s = sc.entryS - d;
+    const reach = A.AI_SHORTCUT_REACH_BASE + A.AI_SHORTCUT_REACH_SLOPE * Math.max(0, d - A.AI_SHORTCUT_ROUTE_BEFORE);
+    if (
+      k.disabled ||
+      k.airborne ||
+      d < A.AI_SHORTCUT_ROUTE_BEFORE - A.AI_SHORTCUT_LATE_MAX ||
+      v < A.AI_SHORTCUT_MIN_SPEED_FRAC * this.vmaxEst ||
+      Math.abs(lat - rl.offsetAt(s)) > reach
+    ) {
+      st.badPlacement++;
+      return false;
+    }
+    if (this.doorCrowded(sc, racer, ctx, v)) {
+      st.crowded++;
+      return false;
+    }
+    const p = this.persona ?? getPersonality(racer.character.id);
+    const chance = clamp(this.level.shortcutChance * (1 + A.AI_SHORTCUT_PERSONA_GAIN * (p.aggression - p.caution)), 0, A.AI_SHORTCUT_CHANCE_MAX);
+    if (this.scRng() >= chance) {
+      st.dice++;
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Porte encombrée : sur les AI_SHORTCUT_DOOR_DEPTH premiers mètres du tracé (et l'embouchure), un piège actif ou
+   * au moins AI_SHORTCUT_DOOR_KARTS rival(aux) lent(s) (< AI_SHORTCUT_DOOR_SLOW × notre vitesse) ou à l'arrêt.
+   */
+  private doorCrowded(sc: BotShortcut, racer: RacerState, ctx: RaceContext, v: number): boolean {
+    let slow = 0;
+    const rs = ctx.racers;
+    for (let i = 0; i < rs.length; i++) {
+      const o = rs[i];
+      if (o === racer || o.finished) continue;
+      const kp = o.kart.position;
+      if (!this.nearDoor(sc, kp.x, kp.z)) continue;
+      if (o.kart.disabled || o.kart.speed < A.AI_SHORTCUT_DOOR_SLOW * Math.max(v, 1)) slow++;
+    }
+    if (slow >= A.AI_SHORTCUT_DOOR_KARTS) return true;
+    const hz = getHazards(ctx.track);
+    if (hz) {
+      for (let i = 0; i < hz.traps.length; i++) {
+        const t = hz.traps[i];
+        if (t.active && !(t.barrier && t.ownerId === racer.id) && this.nearDoor(sc, t.x, t.z)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** (x, z) à moins de AI_SHORTCUT_DOOR_RADIUS m des AI_SHORTCUT_DOOR_DEPTH premiers mètres du tracé. */
+  private nearDoor(sc: BotShortcut, x: number, z: number): boolean {
+    const r2 = A.AI_SHORTCUT_DOOR_RADIUS * A.AI_SHORTCUT_DOOR_RADIUS;
+    for (let i = 0; i < sc.n && sc.cum[i] <= A.AI_SHORTCUT_DOOR_DEPTH; i += 2) {
+      const dx = sc.xs[i] - x;
+      const dz = sc.zs[i] - z;
+      if (dx * dx + dz * dz < r2) return true;
+    }
+    return false;
+  }
+
+  /** Remplit _target sur la route du raccourci ; false (et abandon) si l'on s'en est trop écarté. */
   private pathTarget(v: number, x: number, z: number): boolean {
     const sc = this.sc;
     if (sc === null) return false;
+    const r = sc.route;
     let best = this.scIdx;
     let bestD = Infinity;
-    const end = Math.min(sc.n, this.scIdx + 30);
+    const end = Math.min(r.n, this.scIdx + 30);
     for (let i = this.scIdx; i < end; i++) {
-      const d = (sc.xs[i] - x) ** 2 + (sc.zs[i] - z) ** 2;
+      const d = (r.xs[i] - x) ** 2 + (r.zs[i] - z) ** 2;
       if (d < bestD) {
         bestD = d;
         best = i;
       }
     }
-    // Approche du point d'entrée : tant qu'on n'y est pas, on vise exactement l'entrée (sans couper par l'herbe).
-    if (best === 0 && bestD > 9) {
-      if (Math.sqrt(bestD) > A.AI_SHORTCUT_ABORT_DIST * 4) {
-        this.sc = null;
-        this.scIdx = -1;
-        return false;
-      }
-      _target.set(sc.xs[0], 0, sc.zs[0]);
-      return true;
-    } else if (bestD > A.AI_SHORTCUT_ABORT_DIST * A.AI_SHORTCUT_ABORT_DIST) {
+    if (bestD > A.AI_SHORTCUT_ABORT_DIST * A.AI_SHORTCUT_ABORT_DIST) {
       this.sc = null;
       this.scIdx = -1;
       return false;
     }
     this.scIdx = best;
-    const want = sc.cum[best] + A.AI_SHORTCUT_LOOK_BASE + A.AI_SHORTCUT_LOOK_TIME * v;
+    const want = r.cum[best] + A.AI_SHORTCUT_LOOK_BASE + A.AI_SHORTCUT_LOOK_TIME * v;
     let j = best;
-    while (j < sc.n - 1 && sc.cum[j] < want) j++;
-    if (j >= sc.n - 1 && sc.cum[sc.n - 1] < want) {
-      // Au-delà de la sortie : prolonge dans la direction du dernier segment.
-      const k = sc.n - 1;
-      const ex = sc.xs[k] - sc.xs[k - 1];
-      const ez = sc.zs[k] - sc.zs[k - 1];
+    while (j < r.n - 1 && r.cum[j] < want) j++;
+    if (j >= r.n - 1 && r.cum[r.n - 1] < want) {
+      // Au-delà de la fin : prolonge dans la direction du dernier segment.
+      const k = r.n - 1;
+      const ex = r.xs[k] - r.xs[k - 1];
+      const ez = r.zs[k] - r.zs[k - 1];
       const l = Math.hypot(ex, ez) || 1;
-      const extra = want - sc.cum[k];
-      _target.set(sc.xs[k] + (ex / l) * extra, 0, sc.zs[k] + (ez / l) * extra);
-    } else _target.set(sc.xs[j], 0, sc.zs[j]);
+      const extra = want - r.cum[k];
+      _target.set(r.xs[k] + (ex / l) * extra, 0, r.zs[k] + (ez / l) * extra);
+    } else _target.set(r.xs[j], 0, r.zs[j]);
     return true;
   }
 
-  /** Vitesse admissible sur le tracé du raccourci. */
+  /** Vitesse admissible sur la route du raccourci (courbure lissée, freinage anticipé). */
   private pathAllowed(v: number, yaw: number): number {
     const sc = this.sc;
     if (sc === null) return Infinity;
+    const r = sc.route;
     let vmin = Infinity;
-    const d0 = sc.cum[this.scIdx];
+    const d0 = r.cum[this.scIdx];
     const horizon = 8 + 1.2 * v;
-    for (let i = this.scIdx; i < sc.n; i++) {
-      const d = sc.cum[i] - d0;
+    for (let i = this.scIdx; i < r.n; i++) {
+      const d = r.cum[i] - d0;
       if (d > horizon) break;
-      const c = sc.curv[i];
+      const c = r.curv[i];
       if (c < 1e-4) continue;
       const vk = yaw / c;
       const vv = Math.sqrt(vk * vk + 2 * A.AI_BRAKE_DECEL * d);
@@ -774,6 +911,11 @@ class BotDriver implements BotBrain {
         if (racer.rank === 2) return 1;
         return this.humanJustAhead(racer, ctx) || held > A.AI_GUIDE_HOLD_BACK * (style === 'defense' ? 1.5 : 1) ? 1 : 0;
       case 'coalition': {
+        // Raccourci décidé : gardé pour la partie « tracé » de la route (rentable surtout en boost).
+        if (tactical && this.scTake && held < A.AI_ITEM_MAX_HOLD * 2) {
+          const sc = this.sc;
+          return sc !== null && this.scIdx >= 0 && sc.route.cum[this.scIdx] >= sc.route.pathFrom && !racer.kart.boosting ? 1 : 0;
+        }
         const straight = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
         return (straight && !racer.kart.boosting && !this.driftOn) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
       }
@@ -969,6 +1111,11 @@ class BotDriver implements BotBrain {
       this.sigArmed = false;
     }
   }
+}
+
+/** Compteurs de décisions de raccourci d'un cerveau créé par `createBotBrain` (null : autre implémentation). */
+export function getBotShortcutStats(brain: BotBrain): Readonly<BotShortcutStats> | null {
+  return brain instanceof BotDriver ? brain.shortcutStats : null;
 }
 
 /** Crée le cerveau d'un bot. `lineOffset` est borné à roadHalfWidth − 2 à l'usage. */
