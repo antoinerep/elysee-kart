@@ -25,7 +25,9 @@ import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
 import { Hud } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
-import { CHARACTERS, bubbleLines } from '../data/characters';
+import { CHARACTERS, bubbleLines, customCharacterList } from '../data/characters';
+import { Workshop } from '../ui/Workshop';
+import { registerCustomDrivers } from '../custom/store';
 import { AudioEngine, type AudioEventType, type BotEngineState, type PlayerAudioState } from '../audio/AudioEngine';
 import { AudioSettings } from '../ui/AudioSettings';
 import { CharacterPreview } from '../render/CharacterPreview';
@@ -274,6 +276,9 @@ export class Game {
   private time = 0;
   private running = false;
   private readonly preview: CharacterPreview;
+  /** Atelier (pilotes perso, src/custom) — ouvert depuis le titre ou l'écran pilote. */
+  readonly workshop: Workshop;
+  private workshopReturn: 'title' | 'character' = 'title';
   /** Moteurs des bots pour l'audio (tableau stable, mis à jour en place). */
   private botEngines: BotEngineState[] = [];
   // Compteurs du kart joueur déjà convertis en sons
@@ -485,6 +490,18 @@ export class Game {
 
     this.preview = new CharacterPreview(this.menus.previewCanvas);
     this.menus.onCharacterChange = (def) => this.preview.setCharacter(def);
+    // Atelier : pilotes perso enregistrés (localStorage) → jouables + cartes de l'écran pilote.
+    this.workshop = new Workshop(hudRoot);
+    this.workshop.onUiSound = (k) => this.sfx(k === 'confirm' ? 'menuSelect' : 'menuMove');
+    registerCustomDrivers(this.workshop.savedDrivers);
+    this.menus.setCustomCharacters(customCharacterList());
+    this.menus.onWorkshop = (id) => this.openWorkshop(id);
+    this.workshop.onSaved = () => this.menus.setCustomCharacters(customCharacterList());
+    this.workshop.onClose = (id) => {
+      this.menus.setCustomCharacters(customCharacterList(), id);
+      this.menus.show(this.workshopReturn);
+      this.input.clearEdges();
+    };
     const sel = CHARACTERS.find((c) => c.id === this.menus.selection.characterId) ?? CHARACTERS[0];
     this.preview.setCharacter(sel);
 
@@ -494,6 +511,15 @@ export class Game {
     this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
 
     window.addEventListener('resize', this.onResize);
+  }
+
+  /** Ouvre l'Atelier (null = nouveau pilote) ; à la fermeture, retour à l'écran d'origine. */
+  openWorkshop(editId: string | null = null): void {
+    if (this.mode !== 'menu') return;
+    this.workshopReturn = this.menus.screen === 'character' ? 'character' : 'title';
+    this.menus.show(null);
+    this.workshop.show(editId);
+    this.input.clearEdges();
   }
 
   /** Kart du joueur (racer 0). */
@@ -519,8 +545,8 @@ export class Game {
     sp.configure(this.localPlayers, w, h, fogFar * SPLIT_FOG_MULT);
     const layout: SplitLayout = sp.layout;
     if ((layout !== 'none') !== wasSplit) this.applySplitQuality(layout !== 'none');
-    this.hud.setViewport(hudInset(layout, 0), layout);
-    this.hud2.setViewport(hudInset(layout, 1), layout);
+    this.hud.setViewport(hudInset(layout, 0), layout, sp.rects[0]);
+    this.hud2.setViewport(hudInset(layout, 1), layout, sp.rects[Math.min(1, sp.rects.length - 1)]);
     const l2 = this.hud2.layer;
     if (layout !== 'none' && !l2.isConnected) this.hudRoot.insertBefore(l2, this.hud.layer.nextSibling);
     else if (layout === 'none' && l2.isConnected) l2.remove();
@@ -708,7 +734,7 @@ export class Game {
     // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
     this.applyKeyLabels();
     this.applySplitLayout();
-    this.minimap.bind(this.race, this.track, { trackId: this.trackId, localHumans: opts.demo ? 1 : this.net ? 1 : this.localPlayers });
+    this.minimap.bind(this.race, this.track, { trackId: this.trackId, localHumans: opts.demo ? 1 : this.localPlayers });
     this.acc = 0;
 
     // Audio : moteurs des bots (positions = visuels interpolés) + compteurs du joueur
@@ -824,7 +850,7 @@ export class Game {
     this.playMode = mode;
     const r = this.race;
     const { trackId, variant } = parseVariantTrackId(this.trackId);
-    track('race_start', { track: trackId, variant, laps: r.laps, difficulty: r.difficulty, mode, character: r.racers[0]?.character.id ?? '' });
+    track('race_start', { track: trackId, variant, laps: r.laps, difficulty: r.difficulty, mode, character: r.racers[0]?.character.custom ? 'perso' : (r.racers[0]?.character.id ?? '') });
   }
 
   restartRace(): void {
@@ -866,19 +892,21 @@ export class Game {
 
   /**
    * En ligne (src/net) — lance une course décrite par `opts` (humains distants = coPlayerCharacterIds) et
-   * branche le pilote réseau créé par `makeDriver` (hôte : simule ; client : prédit/interpole). Un seul joueur local.
+   * branche le pilote réseau créé par `makeDriver` (hôte : simule ; client : prédit/interpole). `localPlayers` = 2 :
+   * deux joueurs sur ce poste (karts locaux 0 et 1), écran partagé comme hors ligne (touches J1/J2, manettes 1 et 2).
    */
-  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver): void {
+  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers = 1): void {
     this.gp.detach();
     this.tutorial.stop();
     this.disposeNet();
     this.setTrack(trackId);
-    this.localPlayers = 1;
-    this.input.setPlayerCount(1);
-    this.hud2.showRace(false);
+    const n = Math.max(1, Math.min(2, Math.floor(localPlayers), 1 + (opts.coPlayerCharacterIds?.length ?? 0)));
+    this.localPlayers = n;
+    this.input.setPlayerCount(n);
+    this.hud2.showRace(n > 1);
     this.lastRaceOpts = opts;
     this.buildRace(opts);
-    this.beginRecords(1);
+    this.beginRecords(n);
     this.net = makeDriver(this.race);
     this.hud.setResultsOnline(this.net.role);
     this.mode = 'race';
@@ -1251,7 +1279,7 @@ export class Game {
   /** Sens inverse : annonce vocale une fois par alerte (cooldown WRONG_WAY_VOICE_COOLDOWN s par joueur). */
   private updateWrongWayVoice(): void {
     const race = this.race;
-    const n = this.net ? 1 : this.localPlayers;
+    const n = this.localPlayers;
     for (let h = 0; h < 2; h++) {
       const on = this.mode === 'race' && !race.demo && h < n && race.phase === 'racing' && race.isWrongWay(h);
       if (on && !this.wrongWayPrev[h] && this.time - this.wrongWayVoiceAt[h] >= WRONG_WAY_VOICE_COOLDOWN) {
@@ -1286,6 +1314,8 @@ export class Game {
         this.graphicsSettings.nav(a);
       } else if (this.a11ySettings.open) {
         this.a11ySettings.nav(a);
+      } else if (this.workshop.open) {
+        this.workshop.nav(a); // sons joués par l'Atelier
       } else if (this.gp.overlayOpen) {
         this.sfx(menuSound(a));
         this.gp.nav(a);
@@ -1331,11 +1361,15 @@ export class Game {
     }
 
     this.muteButton.setVisible(
-      this.mode === 'menu' ? this.menus.screen !== 'title' : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen,
+      this.mode === 'menu' ? this.menus.screen !== 'title' && !this.workshop.open : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen,
     );
     const input = this.input;
     if (input.consumeHelp()) this.hud.toggleHelp();
-    if (input.consumeMinimap()) this.minimap.toggle();
+    if (input.consumeMinimap()) {
+      this.minimap.toggle();
+      // Préférence persistée : on l'annonce (sinon une minimap masquée par erreur semble « absente »).
+      if (this.mode === 'race') this.hud.toast(this.minimap.preference ? 'Minimap affichée (touche N)' : 'Minimap masquée — touche N pour la réafficher');
+    }
     input.consumeStart();
     const pausePressed = input.consumePause();
     let resetPressed = input.consumeReset();
@@ -1369,7 +1403,7 @@ export class Game {
     const playing = (!this.paused || net !== null) && this.race === race; // en ligne : pas de pause
     if (playing) {
       if (inRace && resetPressed && !race.playerAutopilot && net?.role !== 'client') this.resetKart();
-      if (duo && reset2Pressed && !race.isAutopilot(1)) this.resetKart(1);
+      if (duo && reset2Pressed && !race.isAutopilot(1) && net?.role !== 'client') this.resetKart(1);
       const inp = virtual ?? polled;
       const inp2 = virtual2 ?? polled2;
       this.otherInputs[0] = inp2;
@@ -1379,7 +1413,7 @@ export class Game {
         // Accessibilité : aides à la conduite appliquées à l'input (aussi envoyé tel quel en ligne).
         const ain = this.assistInput(0, inp);
         if (duo) this.otherInputs[0] = inp2 ? this.assistInput(1, inp2) : null;
-        if (net) net.step(FIXED_DT, ain);
+        if (net) net.step(FIXED_DT, ain, duo ? this.otherInputs[0] : null);
         else {
           race.step(FIXED_DT, ain, duo ? this.otherInputs : undefined);
           this.ghosts.afterStep(race, FIXED_DT);
@@ -1504,6 +1538,7 @@ export class Game {
       this.cameraRig.setTailgate(tailgate);
       this.cameraRig.update(dt, f === 0 ? pk : cur.karts[f], fPos, fYaw);
       this.updateOcclusion(dt);
+      this.fitTags();
       if (bt) for (let i = 0; i < this.models.length; i++) if (bt.isOut(i) && this.models[i].opacity !== BATTLE_OUT_OPACITY) this.models[i].setOpacity(BATTLE_OUT_OPACITY);
     }
     for (let i = 0; i < cur.karts.length; i++) if (this.powerBoost[i] && cur.karts[i].boostTime <= 0) this.powerBoost[i] = false;
@@ -1536,6 +1571,7 @@ export class Game {
     if (this.mode === 'race' && this.battle) this.battle.update(dt, this.time, this.renderPos, this.allYaws, this.cameraRig.camera);
     this.updateAudio(dt, playing && this.mode === 'race');
     if (this.mode === 'menu' && this.menus.screen === 'character') this.preview.render(dt);
+    if (this.workshop.open) this.workshop.render(dt);
     const podium = this.gp.podium;
     if (podium) {
       // Grand Prix : podium 3D (scène dédiée, décor de la dernière ville) à la place de la course.
@@ -1685,6 +1721,16 @@ export class Game {
    * Rivaux entre la caméra et le joueur (ou collés à la caméra) : fondu vers CAMERA_OCCLUSION_OPACITY,
    * étiquette de nom masquée. Le kart joueur n'est jamais estompé.
    */
+  /** Vue unique : étiquettes dimensionnées pour rester lisibles à distance (hauteur mini à l'écran). */
+  private fitTags(): void {
+    const cam = this.cameraRig.camera;
+    const vh = window.innerHeight;
+    for (let i = 0; i < this.tags.length; i++) {
+      const t = this.tags[i];
+      if (t && t.sprite.visible) t.fit(this.renderPos[i].distanceTo(cam.position), vh, cam.fov);
+    }
+  }
+
   private updateOcclusion(dt: number): void {
     const cam = this.cameraRig.camera.position;
     const look = this.cameraRig.lookTarget;

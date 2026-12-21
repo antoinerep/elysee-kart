@@ -71,6 +71,7 @@ import {
   forumCutDrumPosition,
 } from '../props/rome/forumCut';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
+import { appendShortcutPadMeshes, inShortcutPad, resolveShortcutPads, type ResolvedShortcutPad } from '../shortcutPads';
 
 export const meta: TrackMeta = {
   id: 'rome',
@@ -218,6 +219,12 @@ export const ROME_DIRT_SPEED_MULT = 0.8;
  */
 export const ROME_FORUM_CUT_GRIP = 0.85;
 export const ROME_FORUM_CUT_SPEED_MULT = 0.92;
+/**
+ * Retour PO (« des turbos dans les passages secrets qui ne raccourcissent pas beaucoup », docs/SHORTCUTS.md) :
+ * pad de boost en sortie du tour de la colonne, dans la ligne droite vers les ruelles. `fromWallOut` = début
+ * du pad avant la brèche de sortie (m, le long du couloir) ; v = tracé conseillé (−0,8).
+ */
+export const ROME_FORUM_CUT_PADS = [{ fromWallOut: 24, v: -0.8, length: 8, halfWidth: 2 }] as const;
 
 export const ROME_RAMPS = [
   { t: romeT(seg('quay').s0 + 120), launchUp: RAMP_LAUNCH_UP_SMALL, height: 1.4 },
@@ -322,6 +329,11 @@ class ZoneLocator {
   }
 }
 
+/** Pads du couloir du Forum (repère local du couloir). */
+export function forumCutPads(cut: ForumCut): ResolvedShortcutPad[] {
+  return resolveShortcutPads(ROME_FORUM_CUT_PADS.map((p) => ({ u0: cut.uWallOut - p.fromWallOut, v: p.v, length: p.length, halfWidth: p.halfWidth })));
+}
+
 function installSurfaces(track: BuiltTrack, cut: ForumCut): void {
   const sp = track.spline;
   const idx = (t: number): number => Math.min(sp.n - 1, Math.max(0, Math.round(t * sp.n)));
@@ -339,6 +351,8 @@ function installSurfaces(track: BuiltTrack, cut: ForumCut): void {
     grip: ROME_FORUM_CUT_GRIP,
     speedMult: ROME_FORUM_CUT_SPEED_MULT,
   };
+  const padHit: GroundHit = { height: 0, normal: new THREE.Vector3(0, 1, 0), surface: 'boost', grip: 1, speedMult: 1 };
+  const pads = forumCutPads(cut);
   const cutProj: TrackProjection = { t: 0, point: new THREE.Vector3(), tangent: new THREE.Vector3(0, 0, 1), lateral: 0 };
   const probe = new THREE.Vector3();
   track.project = (p: THREE.Vector3): TrackProjection => {
@@ -356,6 +370,10 @@ function installSurfaces(track: BuiltTrack, cut: ForumCut): void {
   track.sampleGround = (x: number, z: number): GroundHit | null => {
     const mainLat = sp.project(probe.set(x, 0, z)).lateral;
     if (cut.captures(x, z, mainLat, R, wallLimit)) {
+      if (inShortcutPad(pads, cut.u, cut.v)) {
+        padHit.normal.set(0, 1, 0);
+        return padHit;
+      }
       cutHit.normal.set(0, 1, 0);
       return cutHit;
     }
@@ -437,6 +455,7 @@ export function createTrack(): TrackData {
   const cut = createForumCut(track.spline);
   track.forumCut = cut;
   installSurfaces(track, cut);
+  appendShortcutPadMeshes(track, forumCutPads(cut), (u, v, out) => cut.pointAt(u, v, out));
   carveForumCutWalls(cut, track.root.getObjectByName('structures') as THREE.Mesh | undefined);
   addDecor(track);
   track.details = buildRomeDetails(track, {

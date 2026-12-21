@@ -1,0 +1,146 @@
+/*
+ * Atelier (src/ui/Workshop.ts) : tient sans défilement de page en 1280×720 et en paysage mobile (844×390,
+ * 667×375) ; seule la colonne des options défile. Cibles tactiles ≥ 44 px au doigt.
+ */
+#hud .overlay.workshop {
+  z-index: 30;
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  align-items: stretch;
+}
+.workshop .ws-box {
+  width: min(1180px, 100%);
+  max-height: 100%;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1dvh, 10px);
+  padding: clamp(8px, 1.6dvh, 16px) clamp(10px, 1.6vw, 20px);
+  border-radius: 18px;
+  background: rgba(10, 12, 32, 0.9);
+  font-style: normal;
+  text-shadow: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  height: min(100%, 860px);
+}
+.workshop .ws-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.workshop .ws-back { font-size: 16px; padding: 6px 14px; min-height: 40px; }
+.workshop .ws-title { margin: 0; font: italic 900 clamp(20px, 3.6dvh, 30px) system-ui, sans-serif; color: #ffd23f; -webkit-text-stroke: 1px #10132a; white-space: nowrap; }
+.workshop .ws-slots { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; padding: 3px; border-radius: 12px; }
+.workshop .ws-slot {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 3px 10px 3px 4px;
+  border-radius: 20px; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.08);
+  color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.workshop .ws-slot canvas { border-radius: 50%; border: 2px solid #fff; flex: none; }
+.workshop .ws-slot.selected { border-color: #ffd23f; background: rgba(255, 210, 63, 0.22); }
+.workshop .ws-new { padding-left: 12px; border-style: dashed; }
+
+.workshop .ws-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(8px, 1.4vw, 18px); }
+.workshop .ws-stage { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+.workshop .ws-preview {
+  flex: 1; min-height: 0; width: 100%; border-radius: 14px; cursor: grab;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02));
+}
+.workshop .ws-preview:active { cursor: grabbing; }
+.workshop .ws-stage-btns { display: flex; justify-content: center; gap: 10px; padding: 3px; border-radius: 12px; }
+.workshop .ws-panel { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+.workshop .ws-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; }
+.workshop .ws-tab {
+  flex: 1; min-height: 40px; border-radius: 10px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.08);
+  color: #fff; font: 800 15px system-ui, sans-serif; cursor: pointer; white-space: nowrap; padding: 0 8px;
+}
+.workshop .ws-tab.selected { background: #1f2a66; border-color: #ffd23f; color: #ffd23f; }
+.workshop .ws-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 2px 2px; display: flex; flex-direction: column; gap: 3px; }
+.workshop .ws-row {
+  display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 2px 6px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05); border: 2px solid transparent; flex: none;
+}
+.workshop .ws-label { flex: 0 0 38%; font: 700 14px system-ui, sans-serif; color: #dfe4ff; text-align: left; }
+.workshop .ws-value { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 800 15px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workshop .ws-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; flex: none; }
+.workshop .ws-arrow, .workshop .ws-btn {
+  min-width: 36px; min-height: 34px; border-radius: 9px; border: 2px solid rgba(255, 255, 255, 0.7); background: #1f2a66;
+  color: #fff; font: 900 18px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; padding: 0 8px;
+}
+.workshop .ws-btn { font-size: 14px; font-weight: 800; }
+.workshop .ws-arrow:hover, .workshop .ws-btn:hover { background: #2c3a8a; }
+.workshop .ws-random { min-width: 140px; background: #6b2fb3; }
+.workshop .ws-focus { border-color: #ffd23f; background: rgba(255, 210, 63, 0.14); box-shadow: 0 0 0 1px rgba(255, 210, 63, 0.4); }
+.workshop .ws-cur { outline: 3px solid #ffd23f; outline-offset: 1px; }
+.workshop .ws-name-row { flex-wrap: wrap; }
+.workshop .ws-name, .workshop .ws-code {
+  flex: 1; min-width: 0; min-height: 34px; padding: 2px 10px; border-radius: 9px; border: 2px solid rgba(255, 255, 255, 0.6);
+  background: #0c1030; color: #fff; font: 800 16px system-ui, sans-serif;
+}
+.workshop .ws-code { font: 600 13px ui-monospace, Menlo, monospace; }
+.workshop .ws-name-hint { flex: 0 0 100%; text-align: right; font-size: 12px; opacity: 0.75; }
+.workshop .ws-name-hint.bad { color: #ff8a8a; opacity: 1; }
+.workshop .ws-bar { justify-content: flex-start; gap: 3px; }
+.workshop .ws-bar i { width: 22px; height: 12px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
+.workshop .ws-bar i.on { background: linear-gradient(90deg, #ffd23f, #ff9f1c); }
+.workshop .ws-bar b { margin-left: 6px; }
+.workshop .ws-presets .ws-preset { flex: 1; text-transform: capitalize; }
+.workshop .ws-preset.on { background: #ef4135; }
+.workshop .ws-note { margin: 2px 4px; font-size: 13px; line-height: 1.35; text-align: left; opacity: 0.85; flex: none; }
+.workshop .ws-sig-row .ws-value svg { flex: none; }
+.workshop .ws-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 3px; border-radius: 14px; }
+.workshop .ws-actions .menu-btn { font-size: clamp(15px, 2.6dvh, 19px); padding: 6px 18px; min-height: 40px; }
+.workshop .ws-actions .menu-btn.ws-cur { background: #ef4135; outline: none; transform: scale(1.05); }
+.workshop .ws-save { background: #1d7a3c; }
+.workshop .ws-msg { min-height: 1.3em; font-size: 13px; text-align: center; }
+.workshop .ws-msg.error { color: #ff9a9a; }
+.workshop .ws-msg.ok { color: #9dffb8; }
+
+/* Fenêtre basse / téléphone en paysage : en-tête compact, aperçu plus étroit, cibles de 44 px. */
+@media (max-height: 500px) {
+  .workshop .ws-box { padding: 4px 8px; gap: 3px; border-radius: 12px; height: 100%; }
+  .workshop .ws-head { gap: 6px; flex-wrap: nowrap; }
+  .workshop .ws-title { font-size: 17px; }
+  .workshop .ws-back { min-height: 44px; font-size: 14px; padding: 4px 10px; }
+  .workshop .ws-slots { flex-wrap: nowrap; overflow-x: auto; }
+  .workshop .ws-slot { min-height: 44px; font-size: 12px; max-width: 130px; }
+  .workshop .ws-main { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 6px; }
+  .workshop .ws-tab { min-height: 44px; font-size: 13px; padding: 0 4px; }
+  .workshop .ws-row { min-height: 44px; padding: 0 4px; gap: 4px; }
+  .workshop .ws-label { font-size: 12px; flex-basis: 34%; }
+  .workshop .ws-value { font-size: 13px; }
+  .workshop .ws-arrow, .workshop .ws-btn { min-width: 44px; min-height: 44px; }
+  .workshop .ws-random { min-width: 0; }
+  .workshop .ws-actions { gap: 6px; padding: 0; }
+  .workshop .ws-actions .menu-btn { min-height: 44px; font-size: 14px; padding: 4px 12px; }
+  .workshop .ws-msg { font-size: 11px; min-height: 1.1em; }
+  .workshop .ws-note { font-size: 11px; }
+  .workshop .ws-bar i { width: 14px; height: 10px; }
+  .workshop .ws-name-hint { display: none; }
+}
+/* Au doigt : flèches et boutons à 44 px même sur grand écran tactile. */
+@media (pointer: coarse) {
+  .workshop .ws-arrow, .workshop .ws-btn, .workshop .ws-tab, .workshop .ws-slot { min-height: 44px; min-width: 44px; }
+}
+
+/* Écran « Choisis ton pilote » : cartes des pilotes perso + carte « + Mon pilote ». */
+.perso-card {
+  padding: clamp(3px, 0.8dvh, 6px); border-radius: 10px; background: rgba(255, 255, 255, 0.08); border: 3px dashed rgba(255, 255, 255, 0.55);
+  cursor: pointer; font-style: normal; touch-action: manipulation; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
+}
+.perso-card.selected { border-color: #ffd23f; border-style: solid; background: rgba(255, 210, 63, 0.18); transform: translateY(-3px); }
+.perso-card.taken { opacity: 0.45; position: relative; }
+.perso-card .perso-face { display: flex; align-items: center; justify-content: center; height: clamp(20px, 6dvh, 54px); width: 100%; border-radius: 8px; border: 2px solid #fff; }
+.perso-card .perso-face canvas { height: 100%; width: auto; aspect-ratio: 1; border-radius: 50%; }
+.perso-card .char-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.perso-card .perso-tag { color: #ffd23f; font-weight: 900; }
+.char-detail .perso-edit { color: #fff; font: 800 14px system-ui, sans-serif; margin-left: 8px; min-height: 32px; padding: 2px 10px; cursor: pointer; }
+.perso-new .perso-face { border-style: dashed; font: 900 clamp(16px, 3dvh, 26px) system-ui, sans-serif; color: #ffd23f; }
+.rec-perso { font-size: 10px; font-weight: 900; color: #10132a; background: #ffd23f; border-radius: 5px; padding: 0 4px; margin-left: 4px; }
+/* Bouton « Atelier » du titre : petit, dans la rangée des modes. */
+.overlay.title .title-modes .workshop-btn {
+  font: 800 clamp(13px, 2.2dvh, 16px) / 1.1 system-ui, sans-serif; color: #fff; cursor: pointer; min-height: 44px;
+  padding: 0.3em 0.8em; border-radius: 12px; border: 2px dashed #ffd23f; background: rgba(16, 19, 42, 0.62); touch-action: manipulation;
+}
+.overlay.title .title-modes .workshop-btn.selected { background: #ef4135; border-style: solid; transform: scale(1.05); }
+@media (max-height: 500px) {
+  .perso-card .perso-face { height: 18px; }
+  .perso-card .char-name { font-size: 10px; }
+  .overlay.title .title-modes .workshop-btn { font-size: 13px; padding: 0.2em 0.6em; }
+}

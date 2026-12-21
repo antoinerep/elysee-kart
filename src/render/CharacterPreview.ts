@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type { CharacterDef } from '../core/types';
-import { buildCharacterKart, type CharacterKart } from './characters';
+import { buildCharacterKart, lookRevision, type CharacterKart } from './characters';
 
 /** Oscillation du kart autour de la vue de face (rad, rad/s). */
 const SWING_ANGLE = 0.6;
@@ -39,10 +39,12 @@ export class CharacterPreview {
   }
 
   setCharacter(def: CharacterDef): void {
-    let m = this.models.get(def.id);
+    // Clé = id + révision d'apparence (un pilote perso modifié dans l'Atelier est reconstruit).
+    const key = `${def.id}#${lookRevision(def.id)}`;
+    let m = this.models.get(key);
     if (!m) {
       m = buildCharacterKart(def, { outline: true, castShadow: false });
-      this.models.set(def.id, m);
+      this.models.set(key, m);
     }
     if (this.current === m) return;
     if (this.current) {

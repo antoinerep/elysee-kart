@@ -3,6 +3,7 @@
  * Les modules d'IA et d'objets sont branchés via `import.meta.glob` (repli sur des stubs internes s'ils manquent).
  */
 import { getA11yPrefs, updateA11yPrefs, type A11yPrefs } from './ui/a11yPrefs';
+import type { CvdPickerDebug } from './ui/ColorBlindPicker';
 import { Game, type GameStats, type LocalPlayerInfo, type StartRaceOptions, type TrackProvider } from './core/Game';
 import type { ItemKind, KartInput, RacerState, TrackData } from './core/types';
 import type { Kart } from './physics/Kart';
@@ -21,6 +22,10 @@ import type { TutorialDebug } from './tutorial/Tutorial';
 import { FeedbackLauncher, type FeedbackDebug } from './feedback/launcher';
 import { parseVariantTrackId } from './track/variants/ids';
 import { AboutPanel } from './ui/AboutPanel';
+import type { WorkshopDebug } from './ui/Workshop';
+import type { CustomDriverData } from './core/types';
+import { customDriverToCode, encodeCustomDriver } from './custom/codec';
+import { customCharacterList } from './data/characters';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -30,6 +35,18 @@ const hazardModules = import.meta.glob<{ getHazards?: HazardLookup }>('./items/h
 const hazards = hazardModules['./items/hazards.ts']?.getHazards;
 
 export interface GameDebugApi {
+  /**
+   * Atelier (pilotes perso, src/custom) : état de l'éditeur, pilotes jouables, `show(id?)`, `set(champs)` (brouillon),
+   * `save()`, `code()` (code de partage du brouillon), `bytes()` (taille de l'encodage binaire).
+   */
+  readonly workshop: WorkshopDebug & {
+    characters: { id: string; name: string; custom: boolean }[];
+    show(editId?: string | null): void;
+    set(p: Partial<CustomDriverData>): void;
+    save(): boolean;
+    code(): string;
+    bytes(): number;
+  };
   /** En ligne (src/net) : rôle, pairs, ping, octets/s, état du pilote de course ; `ui` = écran du salon. */
   readonly net: Record<string, unknown>;
   lobby: LobbyUI;
@@ -125,6 +142,8 @@ export interface A11yDebug {
   steerCorrection: number[];
   assisted: boolean[];
   htmlClasses: string[];
+  /** Test daltonien à planches (src/ui/ColorBlindPicker.ts) : étape, planches (numéros, choix), réponses, résultat. */
+  cvd: CvdPickerDebug;
   set(p: Partial<Omit<A11yPrefs, 'players'>> & { players?: Partial<A11yPrefs['players'][number]>[] }): void;
 }
 
@@ -255,6 +274,18 @@ async function ghostFromUrl(): Promise<void> {
 void ghostFromUrl();
 
 window.__game = {
+  get workshop() {
+    const w = game.workshop;
+    return {
+      ...w.debug(),
+      characters: customCharacterList().map((c) => ({ id: c.id, name: c.name, custom: !!c.custom })),
+      show: (id?: string | null) => game.openWorkshop(id ?? null),
+      set: (p: Partial<CustomDriverData>) => w.setDraft(p),
+      save: () => w.save(),
+      code: () => customDriverToCode(w.debug().draft),
+      bytes: () => encodeCustomDriver(w.debug().draft).length,
+    };
+  },
   get feedback() {
     return feedback.debug();
   },
@@ -271,6 +302,7 @@ window.__game = {
       steerCorrection: game.assists.states.map((s) => s.lastSteerCorrection),
       assisted: game.race.assisted.slice(),
       htmlClasses: [...document.documentElement.classList].filter((c) => c.startsWith('a11y-')),
+      cvd: game.a11ySettings.cvdDebug(),
       set: (p) =>
         updateA11yPrefs((cur) => {
           const { players, ...rest } = p;

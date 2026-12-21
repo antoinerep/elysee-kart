@@ -17,6 +17,7 @@ import { NewsTicker } from './NewsTicker';
 import { CHARACTERS } from '../data/characters';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
+import { splitItemSlot } from '../core/SplitScreen';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
@@ -519,9 +520,12 @@ export class Hud {
    * Écran partagé : place la couche de course sur une moitié de l'écran (`inset` CSS, ex. « 0 0 50% 0 »),
    * ou plein écran (`null`). `split` active la mise en page compacte.
    */
-  setViewport(inset: string | null, layout: 'none' | 'horizontal' | 'vertical' = 'none'): void {
+  setViewport(inset: string | null, layout: 'none' | 'horizontal' | 'vertical' = 'none', view?: { w: number; h: number }): void {
     const l = this.raceLayer;
     l.style.inset = inset ?? '';
+    // Écran partagé : case objet / roulette / signature proportionnelles à la vue (≥ SPLIT_ITEM_SLOT_MIN px).
+    if (layout !== 'none' && view) l.style.setProperty('--split-slot', `${splitItemSlot(view.w, view.h)}px`);
+    else l.style.removeProperty('--split-slot');
     l.classList.toggle('split', layout !== 'none');
     l.classList.toggle('split-h', layout === 'horizontal');
     l.classList.toggle('split-v', layout === 'vertical');

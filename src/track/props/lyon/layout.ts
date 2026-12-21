@@ -169,8 +169,10 @@ export const LACETS = { s0: 985, s1: 1345 } as const;
  * Traboule (raccourci) : bouches à droite de la piste (côté intérieur de la courbe).
  * v0.3 : dalles « lisses » à chevrons (surface 'boost', comme un pad) après le pilier, sur
  * [padU, padU + padLen] × longueur : sans elles la corde ne gagne que ≈ 0,3 s ; avec, ≈ 0,9 s.
+ * Retour PO (turbos dans les passages secrets peu rentables, docs/SHORTCUTS.md) : 2e rangée de dalles
+ * à l'entrée, en sortie du virage d'engagement ([entryPadU, entryPadU + padLen] × longueur).
  */
-export const TRABOULE = { sA: 868, sB: 956, mouthLat: 10, halfWidth: 4, padU: 0.74, padLen: 6 } as const;
+export const TRABOULE = { sA: 868, sB: 956, mouthLat: 10, halfWidth: 4, padU: 0.74, entryPadU: 0.15, padLen: 6 } as const;
 
 /** Flaques des berges : centre (s, lat), demi-axes (le long, en travers). */
 export const PUDDLES: ReadonlyArray<{ s: number; lat: number; a: number; b: number }> = [

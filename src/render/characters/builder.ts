@@ -162,16 +162,35 @@ export class PartBuilder {
   }
 }
 
-let wheelGeo: THREE.BufferGeometry | null = null;
-/** Roue partagée par tous les karts (pneu 10 pans + moyeu). Axe de rotation = X local. */
-export function characterWheelGeometry(): THREE.BufferGeometry {
-  if (!wheelGeo) {
+const wheelGeos: (THREE.BufferGeometry | null)[] = [null, null, null];
+/**
+ * Roue partagée par tous les karts (pneu 10 pans + moyeu). Axe de rotation = X local.
+ * `kind` (Atelier) : 0 = standard, 1 = larges (pneu large, moyeu sombre), 2 = jantes dorées à rayons.
+ * Une géométrie par type, partagée : toujours 1 draw call par roue.
+ */
+export function characterWheelGeometry(kind = 0): THREE.BufferGeometry {
+  const k = kind === 1 || kind === 2 ? kind : 0;
+  let g = wheelGeos[k];
+  if (!g) {
     const b = new PartBuilder();
-    b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.28, 10), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
-    b.add(new THREE.CylinderGeometry(0.15, 0.15, 0.3, 6), METAL, 0, 0, 0, 0, 0, Math.PI / 2);
-    wheelGeo = b.build();
+    if (k === 0) {
+      b.add(new THREE.CylinderGeometry(0.32, 0.32, 0.28, 10), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
+      b.add(new THREE.CylinderGeometry(0.15, 0.15, 0.3, 6), METAL, 0, 0, 0, 0, 0, Math.PI / 2);
+    } else if (k === 1) {
+      b.add(new THREE.CylinderGeometry(0.33, 0.33, 0.4, 10), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
+      b.add(new THREE.CylinderGeometry(0.19, 0.19, 0.42, 6), 0x3a3d44, 0, 0, 0, 0, 0, Math.PI / 2);
+      b.add(new THREE.CylinderGeometry(0.06, 0.06, 0.44, 6), CHROME, 0, 0, 0, 0, 0, Math.PI / 2);
+    } else {
+      b.add(new THREE.CylinderGeometry(0.31, 0.31, 0.24, 12), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
+      b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.26, 10), GOLD, 0, 0, 0, 0, 0, Math.PI / 2);
+      b.add(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6), CHROME, 0, 0, 0, 0, 0, Math.PI / 2);
+      // Rayons chromés (dans le plan YZ, légèrement saillants) : tournent avec la roue autour de X
+      for (let i = 0; i < 3; i++) b.add(new THREE.BoxGeometry(0.28, 0.42, 0.035), CHROME, 0, 0, 0, (i * Math.PI) / 3, 0, 0);
+    }
+    g = b.build();
+    wheelGeos[k] = g;
   }
-  return wheelGeo;
+  return g;
 }
 
 /** Nombre de triangles d'une géométrie (indexée ou non). */

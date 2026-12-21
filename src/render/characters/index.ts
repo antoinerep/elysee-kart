@@ -23,10 +23,12 @@ import { buildDriverHead } from './head';
 import { faceSpecFor, FaceRig } from './faces';
 import { ACCESSORY_BUILDERS, driverSpecFor } from './drivers';
 import { baseChassis, characterShape, KART_ACCESSORY_BUILDERS, kartBuilderFor } from './karts';
+import { customLook, onCustomLookChange } from './customLooks';
 
 export { characterShape, KART_ACCESSORY_BUILDERS } from './karts';
 export { ACCESSORY_BUILDERS, DRIVER_SPECS } from './drivers';
 export { FACE_SPECS, FaceRig, faceAtlas, type FaceExpression } from './faces';
+export { registerCustomLook, unregisterCustomLook, customLook, lookRevision, type CustomLook } from './customLooks';
 
 export interface CharacterKartOptions {
   /** Contour « inverted hull » (+3 draw calls). Défaut : false (bots) ; true conseillé pour le joueur. */
@@ -74,6 +76,18 @@ function cacheKey(def: CharacterDef): string {
   return `${def.id}|${def.kartShape}|${c.body}|${c.accent}|${c.driver}|${(def.accessories ?? []).join(',')}`;
 }
 
+// Pilote perso (Atelier) modifié ou supprimé : ses géométries en cache sont libérées et reconstruites au besoin.
+onCustomLookChange((id) => {
+  for (const [k, g] of [...cache.entries()]) {
+    if (!k.startsWith(id + '|')) continue;
+    g.kart.dispose();
+    g.driver.dispose();
+    g.head.dispose();
+    g.face.dispose();
+    cache.delete(k);
+  }
+});
+
 function geometriesFor(def: CharacterDef): CachedGeometries {
   const key = cacheKey(def);
   const hit = cache.get(key);
@@ -83,7 +97,8 @@ function geometriesFor(def: CharacterDef): CachedGeometries {
   const faceSpec = faceSpecFor(def.id);
 
   const kb = new PartBuilder();
-  baseChassis(kb, S);
+  // Pilote perso : la carrosserie de l'Atelier fournit aussi plancher, siège, volant et échappements.
+  if (!customLook(def.id)) baseChassis(kb, S);
   kartBuilderFor(def.id)(kb, S, def.colors);
   // Accessoires de carrosserie (DESIGN §4.2) : éolienne démontée sur le toit (Le Pen).
   for (const a of def.accessories ?? []) KART_ACCESSORY_BUILDERS[a]?.(kb, S, def.colors);
@@ -160,7 +175,7 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   driver.add(head);
   chassis.add(driver);
 
-  const wg = characterWheelGeometry();
+  const wg = characterWheelGeometry(customLook(def.id)?.wheel ?? 0);
   const wheels: THREE.Object3D[] = [];
   const frontWheels: THREE.Object3D[] = [];
   const wheelPos: [number, number, boolean][] = [

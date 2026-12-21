@@ -321,10 +321,38 @@ export const DEFAULT_ROSTER_IDS: readonly string[] = [
   'merkel',
 ];
 
+/**
+ * Atelier (src/custom) — pilotes personnels jouables, enregistrés par `src/custom/store.ts`. Ils ne figurent PAS
+ * dans `CHARACTERS` (ni bots, ni jeu en ligne, ni liste des pouvoirs) mais sont résolus par `getCharacter` /
+ * `findCharacter` (course solo, 2 joueurs, Grand Prix, contre-la-montre, bataille, records, fantômes).
+ */
+const customCharacters = new Map<string, CharacterDef>();
+
+/** Remplace la liste des pilotes perso jouables (ordre conservé). */
+export function setCustomCharacters(defs: readonly CharacterDef[]): void {
+  customCharacters.clear();
+  for (const d of defs) customCharacters.set(d.id, d);
+}
+
+/** Pilotes perso jouables (ordre d'enregistrement). */
+export function customCharacterList(): CharacterDef[] {
+  return [...customCharacters.values()];
+}
+
+/** Personnage du roster ou pilote perso ; undefined si inconnu. */
+export function findCharacter(id: string): CharacterDef | undefined {
+  return CHARACTERS.find((ch) => ch.id === id) ?? customCharacters.get(id);
+}
+
+/** Remplaçant d'un pilote perso supprimé / inconnu ici (fantôme, salon en ligne) : pilote par défaut. */
+const CUSTOM_FALLBACK_ID = 'philippe';
+
 export function getCharacter(id: string): CharacterDef {
-  const c = CHARACTERS.find((ch) => ch.id === id);
-  if (!c) throw new Error(`Personnage inconnu : ${id}`);
-  return c;
+  const c = findCharacter(id);
+  if (c) return c;
+  // Pilote perso absent (supprimé, ou créé sur un autre appareil) : affiché comme un pilote par défaut.
+  if (id.startsWith('perso-')) return getCharacter(CUSTOM_FALLBACK_ID);
+  throw new Error(`Personnage inconnu : ${id}`);
 }
 
 /** 7 adversaires : roster par défaut d'abord (hors joueur), puis les autres débloqués. */

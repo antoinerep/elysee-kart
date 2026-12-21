@@ -7,6 +7,7 @@
 import type { CharacterDef } from '../core/types';
 import { facePortrait, faceSpecFor, type FaceExpression } from '../render/characters/faces';
 import { driverSpecFor } from '../render/characters/drivers';
+import { onCustomLookChange } from '../render/characters/customLooks';
 
 /** Diamètre CSS d'un médaillon de rival / de joueur (px). */
 export const MEDAL_SIZE = 22;
@@ -16,6 +17,10 @@ const RING = 2.5;
 const HALO = 2.5;
 
 const medalCache = new Map<string, HTMLCanvasElement>();
+// Pilote perso modifié (Atelier) : ses médaillons sont repeints au prochain affichage.
+onCustomLookChange((id) => {
+  for (const k of [...medalCache.keys()]) if (k.startsWith(id + '|')) medalCache.delete(k);
+});
 /** Nombre de médaillons construits depuis le chargement (tests : construits une seule fois). */
 export let medalBuilds = 0;
 

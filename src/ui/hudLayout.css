@@ -118,8 +118,15 @@ body .net-emote-pop { top: 13%; font-size: 22px; }
 #hud.msg-min.news-on .hud-minimap { bottom: 44px; }
 
 /* ═════════ Écran partagé : même règle dans chaque moitié ═════════ */
-#hud .hud-race.split .hud-items { top: 4px; transform: translateX(-50%) scale(0.62); transform-origin: top center; }
-#hud .hud-race.split .hud-popup { top: 17%; font-size: 24px; }
+/* Case objet / roulette / signature : taille réelle proportionnelle à la vue (--split-slot, ≥ 72 px), plus de réduction. */
+#hud .hud-race.split .hud-items { top: 4px; transform: translateX(-50%); width: auto; }
+#hud .hud-race.split .hud-item-slot { width: var(--split-slot, 72px); height: var(--split-slot, 72px); border-radius: calc(var(--split-slot, 72px) * 0.2); border-width: 3px; }
+#hud .hud-race.split .hud-item-icon { font-size: calc(var(--split-slot, 72px) * 0.62); }
+#hud .hud-race.split .hud-item-name { font-size: 12px; max-width: 140px; }
+#hud .hud-race.split .hud-sig { left: calc(100% + 6px); top: 0; width: 150px; }
+#hud .hud-race.split .hud-sig-icon svg { width: calc(var(--split-slot, 72px) * 0.5); height: calc(var(--split-slot, 72px) * 0.5); }
+#hud .hud-race.split .hud-sig-name { font-size: 12px; }
+#hud .hud-race.split .hud-popup { top: 34%; font-size: 24px; }
 #hud .hud-race.split .hud-trick-live { top: auto; bottom: 64px; font-size: 18px; }
 #hud .hud-race.split .hud-lights { top: 12%; transform: translateX(-50%) scale(0.5); }
 #hud .hud-race.split .pw-banners { top: 56px; right: 10px; max-width: 31%; transform: none; }
@@ -130,12 +137,12 @@ body .net-emote-pop { top: 13%; font-size: 22px; }
 /* Haut/bas : sous-titre sur la jointure (bas de J1 / haut de J2 = hors zones). */
 #hud.split-h .pw-subtitle { top: 50%; bottom: auto; transform: translate(-50%, -50%); font-size: 13px; max-width: 60vw; }
 /* Gauche/droite : la colonne centrale (tiers droit de J1 + tiers gauche de J2) est libre : sous-titre au-dessus de la minimap. */
-#hud.split-v .pw-subtitle { top: auto; bottom: 150px; transform: translateX(-50%); font-size: 13px; max-width: 32vw; }
+#hud.split-v .pw-subtitle { top: auto; bottom: 206px; transform: translateX(-50%); font-size: 13px; max-width: 32vw; }
 #hud.split-v .hud-race.split .pw-card { width: 180px; }
 #hud.split-v .hud-race.split .hud-drift { width: 160px; }
 /* Gauche/droite : la minimap est au centre en bas, la vitesse de J1 et la position de J2 s'écartent. */
-#hud.split-v .hud-race.split[data-player='1'] .hud-speed { right: 84px; }
-#hud.split-v .hud-race.split[data-player='2'] .hud-pos { left: 84px; }
+#hud.split-v .hud-race.split[data-player='1'] .hud-speed { right: 104px; }
+#hud.split-v .hud-race.split[data-player='2'] .hud-pos { left: 104px; }
 
 /* ═════════ Mobile (?mobile=1) : zone libre ≈ 260×260 px en bas à droite pour les boutons ═════════ */
 html.mk-mobile #hud .hud-items { transform: translateX(-50%) scale(0.72); transform-origin: top center; top: 4px; }

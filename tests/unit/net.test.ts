@@ -51,7 +51,7 @@ describe('net/protocol — inputs', () => {
     for (let i = 0; i < 6; i++) hist.push({ steer: -1 + i * 0.4, throttle: i / 5, brake: 0.5, drift: i % 2 === 0, trick: i === 3, useItem: i === 1, useSignature: i === 2, trickDir: i === 3 ? 'backflip' : undefined });
     const buf = new ArrayBuffer(64);
     const tick = 1000;
-    const len = encodeInputs(buf, tick, (i) => hist[5 - i] ?? null);
+    const len = encodeInputs(buf, tick, [3], 1, (_s: number, i: number) => hist[5 - i] ?? null);
     expect(len).toBe(INPUT_PACKET_BYTES);
     const out = createDecodedInputs();
     expect(decodeInputs(buf.slice(0, len), out)).toBe(true);
@@ -59,7 +59,7 @@ describe('net/protocol — inputs', () => {
     expect(out.count).toBe(4);
     for (let i = 0; i < 4; i++) {
       const src = hist[5 - i];
-      const d = out.inputs[i];
+      const d = out.inputs[0][i];
       expect(d.steer).toBeCloseTo(src.steer, 1);
       expect(d.throttle).toBeCloseTo(src.throttle, 2);
       expect(d.drift).toBe(src.drift);
@@ -72,7 +72,7 @@ describe('net/protocol — inputs', () => {
   it('rejette les paquets mal formés', () => {
     const out = createDecodedInputs();
     expect(decodeInputs(new ArrayBuffer(3), out)).toBe(false);
-    const bad = new Uint8Array([1, 0, 0, 0, 1, 9]);
+    const bad = new Uint8Array([1, 0, 0, 0, 1, 1, 9]);
     expect(decodeInputs(bad.buffer, out)).toBe(false);
   });
 });

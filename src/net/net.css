@@ -88,7 +88,8 @@
 .net-kick { background: none; border: none; color: #ff6b6b; font-size: 18px; cursor: pointer; min-width: 32px; min-height: 32px; }
 .net-chars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 @media (max-width: 760px) { .net-chars { grid-template-columns: repeat(4, 1fr); } }
-.net-char {
+.net-char,
+.net-char2 {
   font: inherit;
   font-size: 11px;
   padding: 4px 2px;
@@ -101,8 +102,16 @@
   overflow: hidden;
 }
 .net-char.mine { outline: 3px solid #ffd23f; }
-.net-char.taken { opacity: 0.35; cursor: not-allowed; }
-.net-char.locked { opacity: 0.2; cursor: not-allowed; }
+.net-char2.mine { outline: 3px solid #3fd1ff; }
+.net-char.taken, .net-char2.taken { opacity: 0.35; cursor: not-allowed; }
+.net-char.locked, .net-char2.locked { opacity: 0.2; cursor: not-allowed; }
+/* 2 joueurs sur ce poste (J2 en cyan, comme en écran partagé) */
+.net-duo { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.net-duo-chk { font-weight: 700; }
+.net-duo-box { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid #3fd1ff; padding-left: 8px; }
+.net-duo-box > label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
+.net-duo-box > b { color: #3fd1ff; }
+.net-player-duo { opacity: 0.95; }
 .net-settings label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
 .net-settings fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .net-settings fieldset:disabled { opacity: 0.7; }
@@ -218,7 +227,7 @@
   .net-settings select { max-width: 7.6em; font-size: 13px; padding: 4px 6px; }
   .net-settings label:has(select[data-testid='net-laps']) select { max-width: 3.6em; }
   .net-chars { grid-template-columns: repeat(8, 1fr); gap: 4px; }
-  .net-char { font-size: 9px; line-height: 1.05; min-height: 36px; padding: 2px 1px; }
+  .net-char, .net-char2 { font-size: 9px; line-height: 1.05; min-height: 36px; padding: 2px 1px; }
   .net-race-wait { margin: 4px 0; padding: 6px 10px; }
   .net-diag { margin-top: 2px; font-size: 12px; }
 }

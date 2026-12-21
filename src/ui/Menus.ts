@@ -14,6 +14,8 @@ import { formatTime } from '../core/LapTimer';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
 import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
+import { findCharacter } from '../data/characters';
+import { portraitElement } from './Workshop';
 
 /** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
 function luma(c: number): number {
@@ -111,9 +113,11 @@ const TITLE_PROMPT = [TITLE_TUTO_YES, TITLE_TUTO_LATER];
 const TITLE_FEEDBACK = 17;
 /** « ℹ️ À propos » : crédits, second degré, contact, licences, mentions légales (ui/AboutPanel). */
 const TITLE_ABOUT = 18;
+/** « Atelier » (src/ui/Workshop.ts) : petit bouton en fin de rangée des modes (pas `.menu-btn`). */
+const TITLE_WORKSHOP = 19;
 /** Rangée « proposition du tutoriel » (index logique, affichée en premier). */
 const ROW_PROMPT = 3;
-const TITLE_MODES = [TITLE_DUO, TITLE_ONLINE, TITLE_GP, TITLE_TT, TITLE_BATTLE];
+const TITLE_MODES = [TITLE_DUO, TITLE_ONLINE, TITLE_GP, TITLE_TT, TITLE_BATTLE, TITLE_WORKSHOP];
 /** Boucle ←→ de « Jouer » et des modes. */
 const TITLE_ROW1 = [TITLE_SOLO, ...TITLE_MODES];
 const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_KEYS, TITLE_AUDIO, TITLE_MUTE, TITLE_GFX, TITLE_A11Y, TITLE_TUTORIAL, TITLE_FEEDBACK, TITLE_ABOUT, TITLE_COOKIES];
@@ -136,6 +140,7 @@ const TITLE_LABELS: Record<number, string> = {
   // Icône + libellé (le libellé disparaît sur téléphone en paysage, cf. ui/about.css ; aria-label posé plus bas).
   [TITLE_FEEDBACK]: '<span aria-hidden="true">💬</span><span class="sec-label"> Retour</span>',
   [TITLE_ABOUT]: '<span aria-hidden="true">ℹ️</span><span class="sec-label"> À propos</span>',
+  [TITLE_WORKSHOP]: '🔧 Atelier',
 };
 const TITLE_CLASSES: Record<number, string> = {
   [TITLE_SOLO]: 'play-btn solo-btn',
@@ -156,6 +161,7 @@ const TITLE_CLASSES: Record<number, string> = {
   [TITLE_ABOUT]: 'title-sec about-btn',
   // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
   [TITLE_COOKIES]: 'title-sec cookies-btn ek-consent-link hidden',
+  [TITLE_WORKSHOP]: 'workshop-btn',
 };
 const TITLE_HINTS: Record<number, string> = {
   [TITLE_DUO]: 'Écran partagé sur un même clavier',
@@ -163,6 +169,7 @@ const TITLE_HINTS: Record<number, string> = {
   [TITLE_COOKIES]: 'Paramètres des cookies (mesure d’audience)',
   [TITLE_MUTE]: 'Couper / rétablir le son',
   [TITLE_FEEDBACK]: 'Signaler un bug, proposer une idée (publié publiquement, signé par ton pseudo)',
+  [TITLE_WORKSHOP]: 'Crée ton pilote et ton kart',
 };
 
 /** Libellé du bouton muet (icône seule, lisible par les lecteurs d'écran via aria-label). */
@@ -347,12 +354,23 @@ export class Menus {
   /** Canvas de l'aperçu 3D tournant du pilote sélectionné (rendu par le Game). */
   readonly previewCanvas: HTMLCanvasElement;
 
+  /** Pilotes sélectionnables : les 16 du roster puis les pilotes perso (Atelier, `setCustomCharacters`). */
+  private characters: CharacterDef[];
+  /** Atelier : cartes des pilotes perso et carte « + Mon pilote » (après la grille du roster, hors `.char-card`). */
+  private readonly persoCards: HTMLElement[] = [];
+  private plusCard: HTMLElement | null = null;
+  private baseCount = 0;
+  /** Atelier — ouvrir (null = nouveau pilote, sinon id du pilote perso à modifier). */
+  onWorkshop: ((editId: string | null) => void) | null = null;
+
   constructor(
     root: HTMLElement,
-    private readonly characters: CharacterDef[],
+    characters: CharacterDef[],
     private readonly tracks: MenuTrack[],
     defaultCharacterId = 'philippe',
   ) {
+    this.characters = [...characters];
+    this.baseCount = characters.length;
     this.charSel = Math.max(0, characters.findIndex((c) => c.id === defaultCharacterId));
     this.trackSel = Math.max(0, tracks.findIndex((t) => t.available));
     this.lapSel = Math.max(0, LAP_CHOICES.indexOf(loadLaps()));
@@ -393,7 +411,7 @@ export class Menus {
     ];
     const made: HTMLButtonElement[] = [];
     for (const [row, ids] of rows) for (const i of ids) {
-      const b = el('button', `menu-btn ${TITLE_CLASSES[i]}`, row, TITLE_LABELS[i]);
+      const b = el('button', i === TITLE_WORKSHOP ? TITLE_CLASSES[i] : `menu-btn ${TITLE_CLASSES[i]}`, row, TITLE_LABELS[i]);
       b.type = 'button';
       if (TITLE_HINTS[i]) b.title = TITLE_HINTS[i];
       if (i === TITLE_FEEDBACK) b.setAttribute('aria-label', 'Retour');
@@ -578,6 +596,15 @@ export class Menus {
       });
       this.charCards.push(card);
     });
+    // Atelier : « + Mon pilote » (les cartes des pilotes perso s'insèrent avant, cf. setCustomCharacters).
+    this.plusCard = el('div', 'perso-card perso-new', grid, '<div class="perso-face">+</div><div class="char-name">Mon pilote</div>');
+    this.plusCard.dataset.testid = 'perso-new';
+    this.plusCard.addEventListener('mouseenter', () => this.selectChar(this.characters.length));
+    onPress(this.plusCard, () => this.selectChar(this.characters.length));
+    this.plusCard.addEventListener('click', () => {
+      this.selectChar(this.characters.length);
+      this.nav('confirm');
+    });
     const bottom = el('div', 'char-bottom', cbox);
     this.previewCanvas = el('canvas', 'char-preview', bottom);
     this.charDetail = el('div', 'char-detail', bottom);
@@ -688,7 +715,7 @@ export class Menus {
 
   get selection(): MenuSelection {
     return {
-      characterId: this.characters[this.charSel].id,
+      characterId: this.characters[Math.min(this.charSel, this.characters.length - 1)].id,
       trackId: this.tracks[this.trackSel]?.id ?? 'test',
       variant: this.variantOf(this.tracks[this.trackSel]),
       difficulty: DIFFICULTIES[this.diffSel],
@@ -696,7 +723,7 @@ export class Menus {
       players: this.players,
       ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
       ...(this.battleMode ? { mode: 'battle' as const } : {}),
-      characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[this.charSel].id : undefined,
+      characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
       ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
   }
@@ -730,7 +757,7 @@ export class Menus {
     this.charKeys.classList.toggle('hidden', !duo);
     this.splitRow.classList.toggle('hidden', !duo);
     if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">Commandes du joueur ${this.charStep + 1}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
-    this.charCards.forEach((c, j) => {
+    this.allCharCards().forEach((c, j) => {
       const taken = duo && this.charStep === 1 && j === this.p1Char;
       c.classList.toggle('taken', taken);
       let badge = c.querySelector('.pick-badge');
@@ -807,6 +834,7 @@ export class Menus {
           else if (this.titleSel === TITLE_COOKIES) this.onCookies?.();
           else if (this.titleSel === TITLE_FEEDBACK) this.onFeedback?.();
           else if (this.titleSel === TITLE_ABOUT) this.onAbout?.();
+          else if (this.titleSel === TITLE_WORKSHOP) this.onWorkshop?.(null);
           else if (this.titleSel === TITLE_BATTLE) {
             this.ttMode = false;
             this.gpPick = null;
@@ -845,7 +873,7 @@ export class Menus {
         break;
       }
       case 'character': {
-        const n = this.characters.length;
+        const n = this.characters.length + 1; // + carte « + Mon pilote »
         if (a === 'left') this.selectChar((this.charSel + n - 1) % n);
         else if (a === 'right') this.selectChar((this.charSel + 1) % n);
         else if (a === 'up') this.selectChar((this.charSel + n - GRID_COLS) % n);
@@ -863,9 +891,11 @@ export class Menus {
             this.battleMode = false;
             this.show('battle');
           } else this.show('title');
+        } else if (a === 'confirm' && this.charSel >= this.characters.length) {
+          this.onWorkshop?.(null); // « + Mon pilote » → Atelier
         } else if (a === 'confirm') {
           const ok = this.characters[this.charSel].unlocked && !(this.players > 1 && this.charStep === 1 && this.charSel === this.p1Char);
-          if (!ok) this.charCards[this.charSel].animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
+          if (!ok) this.allCharCards()[this.charSel].animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
           else if (this.players > 1 && this.charStep === 0) {
             this.p1Char = this.charSel;
             this.charStep = 1;
@@ -923,7 +953,12 @@ export class Menus {
 
   private selectChar(i: number): void {
     this.charSel = i;
-    this.charCards.forEach((c, j) => c.classList.toggle('selected', j === i));
+    this.allCharCards().forEach((c, j) => c.classList.toggle('selected', j === i));
+    if (i >= this.characters.length) {
+      this.charDetail.innerHTML = `<div class="cd-head"><b style="color:#ffd23f">+ Mon pilote</b> <small>Atelier</small></div>
+        <div class="cd-body"><div>Crée ton propre personnage (visage, coiffure, tenue, accessoire) et ton kart (châssis, couleurs, roues, aileron, capot, fanion), répartis tes points de stats et choisis ton pouvoir. Jusqu’à 4 pilotes perso.</div></div>`;
+      return;
+    }
     const c = this.characters[i];
     let bars = '';
     for (const [k, label] of STAT_LABELS) {
@@ -939,6 +974,14 @@ export class Menus {
         ${c.catchphrase ? `<div class="cd-quote">« ${c.catchphrase} »</div>` : ''}
         ${c.unlocked ? '' : '<div class="cd-lock">Verrouillé : à débloquer plus tard.</div>'}</div>
       </div>`;
+    if (c.custom) {
+      const edit = el('button', 'diff-btn perso-edit', this.charDetail.querySelector('.cd-head') as HTMLElement, '🔧 Modifier');
+      edit.dataset.testid = 'perso-edit';
+      edit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.onWorkshop?.(c.id);
+      });
+    }
     this.onCharacterChange?.(c);
   }
 
@@ -1129,7 +1172,54 @@ export class Menus {
   }
 
   private charName(id: string): string {
-    return this.characters.find((c) => c.id === id)?.name ?? id;
+    const c = findCharacter(id);
+    // Pilote perso : marqué « perso » (supprimé depuis : « Pilote perso »).
+    if (id.startsWith('perso-')) return `${c?.name ?? 'Pilote perso'}<small class="rec-perso">perso</small>`;
+    return c?.name ?? id;
+  }
+
+  /** Cartes de l'écran pilote dans l'ordre de `characters` (roster, pilotes perso) puis « + Mon pilote ». */
+  private allCharCards(): HTMLElement[] {
+    const out = [...this.charCards, ...this.persoCards];
+    if (this.plusCard) out.push(this.plusCard);
+    return out;
+  }
+
+  /**
+   * Atelier — remplace les pilotes perso sélectionnables (cartes avec portrait, étiquette « perso »), avant la carte
+   * « + Mon pilote ». `selectId` : pilote à pré-sélectionner (retour de l'Atelier).
+   */
+  setCustomCharacters(defs: readonly CharacterDef[], selectId: string | null = null): void {
+    const prevId = this.characters[this.charSel]?.id;
+    const p1Id = this.p1Char >= 0 ? this.characters[this.p1Char]?.id : undefined;
+    for (const c of this.persoCards) c.remove();
+    this.persoCards.length = 0;
+    this.characters = [...this.characters.slice(0, this.baseCount), ...defs];
+    const grid = this.plusCard?.parentElement;
+    defs.forEach((d, k) => {
+      const i = this.baseCount + k;
+      const card = document.createElement('div');
+      card.className = 'perso-card';
+      card.dataset.testid = 'perso-card';
+      card.dataset.id = d.id;
+      card.innerHTML = `<div class="perso-face" style="background:linear-gradient(135deg, ${hexColor(d.colors.body)} 60%, ${hexColor(d.colors.accent)} 60%)"></div><div class="char-name"></div><div class="char-cat perso-tag">perso</div>`;
+      (card.querySelector('.char-name') as HTMLElement).textContent = d.name;
+      const face = portraitElement(d.id, 40);
+      if (face) (card.querySelector('.perso-face') as HTMLElement).appendChild(face);
+      card.addEventListener('mouseenter', () => this.selectChar(i));
+      onPress(card, () => this.selectChar(i));
+      card.addEventListener('click', () => {
+        this.selectChar(i);
+        this.nav('confirm');
+      });
+      grid?.insertBefore(card, this.plusCard);
+      this.persoCards.push(card);
+    });
+    if (p1Id) this.p1Char = Math.max(-1, this.characters.findIndex((c) => c.id === p1Id));
+    const want = selectId ?? prevId;
+    const j = want ? this.characters.findIndex((c) => c.id === want) : -1;
+    this.selectChar(j >= 0 ? j : Math.min(this.charSel, this.characters.length - 1));
+    this.refreshCharStep();
   }
 
   private recordTable(title: string, list: RecordEntry[]): string {

@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { DARK, FR_BLUE, FR_RED, GOLD, METAL, WHITE, type PartBuilder } from './builder';
 import type { DriverSpec } from './driver';
+import { customLook } from './customLooks';
 
 /** Accessoire visuel ajouté au corps (repère pilote) d'après `CharacterDef.accessories`. */
 export type AccessoryFn = (b: PartBuilder, spec: DriverSpec, suit: number) => void;
@@ -105,7 +106,7 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
 export const GENERIC_DRIVER: DriverSpec = { hair: 0x3a2a1e, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: DARK };
 
 export function driverSpecFor(id: string): DriverSpec {
-  return DRIVER_SPECS[id] ?? GENERIC_DRIVER;
+  return DRIVER_SPECS[id] ?? customLook(id)?.driver ?? GENERIC_DRIVER;
 }
 
 const BRACELET = 0x1a1a1a;

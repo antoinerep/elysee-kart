@@ -152,7 +152,7 @@ function buildSkull(f: FaceSpec): { back: THREE.BufferGeometry; face: THREE.Buff
     }
     const isFace = cz > 0.3 && cy < 0.8 && cy > -0.96;
     if (!isFace) {
-      if (beard?.kind === 'saltPepper' && cy < -0.22 && cz > -0.4) col.setHex(cz > 0.55 ? beard.color : (beard.color2 ?? beard.color));
+      if ((beard?.kind === 'saltPepper' || beard?.kind === 'full') && cy < -0.22 && cz > -0.4) col.setHex(cz > 0.55 ? beard.color : (beard.color2 ?? beard.color));
       else if (beard?.kind === 'stubble' && cy < -0.3 && cz > -0.3) col.setHex(mixHex(f.skin, beard.color, 0.2));
       else col.copy(skin);
     }

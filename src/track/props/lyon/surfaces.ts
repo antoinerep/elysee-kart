@@ -43,6 +43,9 @@ export class Traboule {
   /** v0.3 — Dalles à chevrons (surface 'boost') : abscisses u de début et de fin. */
   readonly padU0: number;
   readonly padU1: number;
+  /** Dalles à chevrons d'entrée (retour PO, docs/SHORTCUTS.md) : abscisses u de début et de fin. */
+  readonly entryPadU0: number;
+  readonly entryPadU1: number;
   /** Résultats de `locate`. */
   u = 0;
   v = 0;
@@ -70,6 +73,8 @@ export class Traboule {
     this.pillar.lerpVectors(this.a, this.b, 0.5);
     this.padU0 = this.len * TRABOULE.padU;
     this.padU1 = this.padU0 + TRABOULE.padLen;
+    this.entryPadU0 = this.len * TRABOULE.entryPadU;
+    this.entryPadU1 = this.entryPadU0 + TRABOULE.padLen;
     const m = 10;
     this.minX = Math.min(this.a.x, this.b.x) - m;
     this.maxX = Math.max(this.a.x, this.b.x) + m;
@@ -146,7 +151,7 @@ export function installLyonSurfaces(track: BuiltTrack, trab: Traboule): void {
     if (trab.captures(x, z, lat, R, wallLimit)) {
       hit.height = trab.floorY(trab.u);
       hit.normal.set(0, 1, 0);
-      if (trab.u >= trab.padU0 && trab.u <= trab.padU1) {
+      if ((trab.u >= trab.padU0 && trab.u <= trab.padU1) || (trab.u >= trab.entryPadU0 && trab.u <= trab.entryPadU1)) {
         hit.surface = 'boost';
         hit.grip = 1;
         hit.speedMult = 1;

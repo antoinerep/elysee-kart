@@ -392,8 +392,18 @@ export const COIN_CORNER_GAP_FRAC = 1 / 18;
 export const COIN_RAMP_SPEED_FRAC = 0.85;
 
 /* ───────────────────────── Multijoueur en ligne (DESIGN §12.2, src/net) ───────────────────────── */
-/** Version du protocole réseau (incluse dans l'id de room : deux versions ne se voient pas). */
-export const NET_PROTOCOL_VERSION = 1;
+/**
+ * Version du protocole réseau (annoncée dans `hello`, l'état du salon et la liste publique). v2 : INPUT multi-karts
+ * (2 joueurs sur un même poste). Un pair d'une autre version est refusé avec « rechargez la page ».
+ */
+export const NET_PROTOCOL_VERSION = 2;
+/**
+ * Espace de noms des rooms (`elysee-kart/v<N>/<CODE>`), volontairement FIGÉ à 1 : deux versions du protocole se
+ * rencontrent dans la même room et peuvent ainsi s'afficher un message clair (au lieu d'un salon introuvable).
+ */
+export const NET_ROOM_NAMESPACE = 1;
+/** Joueurs (karts) max sur un même poste en ligne (écran partagé J1 + J2). */
+export const NET_LOCAL_PLAYERS_MAX = 2;
 /** Longueur du code de salon (lettres sans I ni O). */
 export const NET_ROOM_CODE_LEN = 5;
 export const NET_ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -476,6 +486,17 @@ export const SPLIT_KART_WHEEL_LOD_DIST = 24;
 export const SPLIT_KART_FACE_LOD_DIST = 45;
 /** Étiquettes de nom masquées au-delà de cette distance à la caméra de la vue (m), écran partagé. */
 export const SPLIT_TAG_DIST = 45;
+/** Étiquettes des HUMAINS (👤 pseudo) : visibles jusqu'à cette distance dans chaque vue (m) — retour PO « on ne voit pas les noms ». */
+export const HUMAN_TAG_DIST = 160;
+/** Hauteur minimale à l'écran (px CSS) d'une étiquette d'humain / de bot ou rival : l'étiquette grossit avec la distance. */
+export const NAME_TAG_HUMAN_MIN_PX = 34;
+export const NAME_TAG_MIN_PX = 18;
+/** Agrandissement max d'une étiquette (× sa taille de base, en m) pour tenir la hauteur minimale à l'écran. */
+export const NAME_TAG_MAX_SCALE = 10;
+/** Case objet / roulette en écran partagé : côté = fraction de la plus petite dimension (16:9) de la vue, bornée (px CSS). */
+export const SPLIT_ITEM_SLOT_FRAC = 0.2;
+export const SPLIT_ITEM_SLOT_MIN = 72;
+export const SPLIT_ITEM_SLOT_MAX = 112;
 
 // ───────────────────────────── Aspiration / slipstream (A11, DESIGN §A11, src/physics/slipstream.ts) ─────────────────────────────
 /** Distance max (m, horizontale) derrière le kart de tête pour être dans son aspiration. */
@@ -633,3 +654,31 @@ export const TUTORIAL_RACE_LAPS = 1;
 export const TUTORIAL_RACE_BOTS = 3;
 export const TUTORIAL_RACE_DIFFICULTY = '50cc' as const;
 export const TUTORIAL_BOT_SPEED_MULT = 0.85;
+
+// ───────────────────────── Atelier : pilotes personnels (src/custom, DESIGN §atelier) ─────────────────────────
+/**
+ * Budget de stats d'un pilote perso : exactement la somme des 16 pilotes du roster (12). À somme égale, aucun
+ * pilote perso ne peut être meilleur partout qu'un pilote du roster (il faudrait une somme > 12).
+ */
+export const CUSTOM_STAT_BUDGET = 12;
+/** Bornes de chaque stat (mêmes que le roster). */
+export const CUSTOM_STAT_MIN = 1;
+export const CUSTOM_STAT_MAX = 5;
+/**
+ * Plafond Vitesse + Accélération (max du roster : 7, ex. Macron 4+3, Attal 2+5) : interdit le combo 5/5 qu'aucun
+ * pilote du roster n'a. Avec le budget, la boîte [1..5]⁴ et ce plafond, l'enveloppe est celle du roster.
+ */
+export const CUSTOM_SPEED_ACCEL_MAX = 7;
+/** Gabarits proposés en un clic (somme = budget) : léger, moyen, lourd. */
+export const CUSTOM_STAT_PRESETS: readonly { id: 'léger' | 'moyen' | 'lourd'; stats: { speed: number; acceleration: number; handling: number; weight: number } }[] = [
+  { id: 'léger', stats: { speed: 3, acceleration: 4, handling: 4, weight: 1 } },
+  { id: 'moyen', stats: { speed: 3, acceleration: 3, handling: 3, weight: 3 } },
+  { id: 'lourd', stats: { speed: 4, acceleration: 2, handling: 2, weight: 4 } },
+];
+/** Catégorie dérivée du poids : ≤ 2 léger, ≥ 4 lourd, sinon moyen (même règle que le roster). */
+export const CUSTOM_LIGHT_MAX_WEIGHT = 2;
+export const CUSTOM_HEAVY_MIN_WEIGHT = 4;
+/** Nombre maximal de pilotes personnels enregistrés. */
+export const CUSTOM_MAX_DRIVERS = 4;
+/** Longueur maximale du nom (caractères). */
+export const CUSTOM_NAME_MAX = 16;

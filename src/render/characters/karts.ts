@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { CHROME, DARK, FR_BLUE, FR_RED, GOLD, METAL, PartBuilder, WHITE } from './builder';
+import { customLook } from './customLooks';
 
 export interface ShapeParams {
   width: number;
@@ -438,5 +439,5 @@ export const KART_ACCESSORY_BUILDERS: Record<string, KartBuilderFn> = {
 };
 
 export function kartBuilderFor(id: string): KartBuilderFn {
-  return KART_BUILDERS[id] ?? generic;
+  return KART_BUILDERS[id] ?? customLook(id)?.kart ?? generic;
 }

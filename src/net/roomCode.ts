@@ -1,5 +1,5 @@
 /** Codes de salon (DESIGN §12.2.2) : 5 lettres sans I ni O ; liens `?room=XXXXX` ou `#/salon/XXXXX`. */
-import { NET_PROTOCOL_VERSION, NET_ROOM_ALPHABET, NET_ROOM_CODE_LEN } from '../physics/tuning';
+import { NET_ROOM_ALPHABET, NET_ROOM_CODE_LEN, NET_ROOM_NAMESPACE } from '../physics/tuning';
 
 export function generateRoomCode(rand: () => number = Math.random): string {
   let s = '';
@@ -15,9 +15,9 @@ export function normalizeRoomCode(raw: string): string | null {
   return s;
 }
 
-/** Id de room réseau (versionné). */
+/** Id de room réseau (espace de noms figé : les versions du protocole se rencontrent et se refusent poliment). */
 export function roomId(code: string): string {
-  return `elysee-kart/v${NET_PROTOCOL_VERSION}/${code}`;
+  return `elysee-kart/v${NET_ROOM_NAMESPACE}/${code}`;
 }
 
 /** Code de salon présent dans l'URL (`?room=` ou `#/salon/`), sinon null. */

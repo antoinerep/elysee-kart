@@ -7,7 +7,7 @@ import type { Difficulty } from '../core/types';
 import type { MenuAction } from '../core/Input';
 import { DIFFICULTY_CHOICES, DIFFICULTY_STORAGE_KEY, type MenuTrack } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
-import { CHARACTERS } from '../data/characters';
+import { findCharacter } from '../data/characters';
 import { formatTime } from '../core/LapTimer';
 import { CUPS, cupUnlocked, getCup, type CupId } from './cups';
 import type { GpStore } from './GpStore';
@@ -23,10 +23,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
 }
 
 function charName(id: string): string {
-  return CHARACTERS.find((c) => c.id === id)?.name ?? id;
+  return findCharacter(id)?.name ?? id; // pilotes perso (Atelier) compris
 }
 function charColor(id: string): string {
-  const c = CHARACTERS.find((x) => x.id === id);
+  const c = findCharacter(id);
   return hexColor(c ? c.colors.body : 0x888888);
 }
 function ordinal(n: number): string {

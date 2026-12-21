@@ -9,6 +9,7 @@ import type { RaceManager, RaceOptions } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
 import { CHARACTERS, getCharacter } from '../data/characters';
 import {
+  NET_LOCAL_PLAYERS_MAX,
   NET_MAX_HUMANS,
   NET_NAME_MAX,
   NET_PING_INTERVAL,
@@ -20,7 +21,8 @@ import {
 } from '../physics/tuning';
 import { MSG_INPUT, MSG_JSON, MSG_PING, MSG_PONG, MSG_SNAPSHOT, decodeJson, encodeJson, encodePing, encodePong, msgType } from './protocol';
 import { ClockSync } from './clock';
-import { ClientRaceDriver, HostRaceDriver, swapId, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
+import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
+import { canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, seatCount, takenChars, type SeatDuo } from './seats';
 import { EmoteLimiter, emoteText } from './emotes';
 import { humanColor } from '../core/humans';
 import { isAssisted } from '../ui/a11yPrefs';
@@ -33,7 +35,8 @@ import { LOBBY_BUILD, type AnnounceValidation, type PublicRoom, type RoomAnnounc
 export interface NetGameApi {
   readonly race: RaceManager;
   net: NetRaceDriver | null;
-  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver): void;
+  /** `localPlayers` : 1, ou 2 si ce poste joue à deux (écran partagé ; karts locaux 0 et 1). */
+  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers?: number): void;
   /** Quitte la course en ligne (retour aux menus, pilote réseau libéré). */
   toMenu(): void;
   notify(text: string): void;
@@ -66,6 +69,8 @@ export interface LobbyPlayer {
   host: boolean;
   /** Accessibilité : pilote avec une aide à la conduite (icône à côté du nom). Annoncé dans `hello`. */
   assist?: boolean;
+  /** Second joueur sur ce poste (« 👥 2 joueurs sur ce poste ») : le poste compte pour 2 places. */
+  duo?: SeatDuo | null;
 }
 
 export interface LobbySettings {
@@ -98,6 +103,16 @@ export function sanitizeName(raw: string): string {
 }
 
 /** Premier pilote débloqué libre en partant de `want`. */
+/**
+ * Message affiché quand deux versions du protocole se rencontrent dans un salon. `theirs` = version de l'autre pair.
+ * Toujours « rechargez la page » pour celui qui est en retard.
+ */
+export function versionMismatchText(theirs: number, ours = NET_PROTOCOL_VERSION): string {
+  return theirs > ours
+    ? 'Mettez à jour : ce salon utilise une version plus récente d’Élysée Kart. Rechargez la page.'
+    : 'Ce salon utilise une ancienne version d’Élysée Kart : l’hôte doit mettre à jour (recharger la page).';
+}
+
 export function firstFreeCharacter(want: string, taken: Set<string>): string {
   const ok = CHARACTERS.find((c) => c.id === want && c.unlocked && !taken.has(c.id));
   if (ok) return ok.id;
@@ -157,16 +172,24 @@ export class NetSession {
   private readonly peerEmotes = new Map<string, EmoteLimiter>();
   /** Hôte : ids réseau des humains de la course en cours, dans l'ordre des karts (global). */
   private raceSlots: string[] = [];
-  /** Invité : mon id global dans la course en cours. */
-  private myGlobal = 0;
+  /** Invité : ids globaux de mes karts dans la course en cours (J1, J2 éventuel). */
+  private myGlobals: number[] = [];
+  /** Invité : permutation global → local de la course en cours. */
+  private toLocal: readonly number[] = [];
+  /** Souhait local : jouer à deux sur ce poste (pseudo et pilote du J2). */
+  private wantDuo: SeatDuo | null = null;
   /** Réglage « Émotes des autres : afficher / masquer » (les siennes restent visibles). */
   showOthersEmotes = true;
   /** Fin de course : instant local (ms) du retour automatique au salon (0 = aucun). */
   returnAt = 0;
   private readonly emoteKeys = (e: KeyboardEvent): void => {
     if (!this.inRaceLocal || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-    if (i >= 0) this.emote(i);
+    const i = EMOTE_KEYS_P1.indexOf(e.code);
+    if (i >= 0) this.emote(i, 0);
+    else if (this.me?.duo) {
+      const j = EMOTE_KEYS_P2.indexOf(e.code);
+      if (j >= 0) this.emote(j, 1);
+    }
   };
 
   constructor(
@@ -218,6 +241,7 @@ export class NetSession {
     if (this.isHost) {
       this.state.hostId = this.selfId;
       this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true, assist: isAssisted(0) });
+      if (this.wantDuo) this.applyDuo(this.state.players[0], this.wantDuo);
       this.onState(this.state);
     } else {
       this.sendHello(null);
@@ -236,7 +260,7 @@ export class NetSession {
   }
 
   private sendHello(peer: string | null): void {
-    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0) });
+    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), duo: this.wantDuo });
   }
 
   /* ───────────────────────── Pairs ───────────────────────── */
@@ -332,31 +356,45 @@ export class NetSession {
     switch (m.t) {
       case 'hello': {
         if (m.v !== NET_PROTOCOL_VERSION) {
-          this.sendJson(id, { t: 'refused', reason: 'Version du jeu différente : rechargez la page.' });
+          const theirs = typeof m.v === 'number' ? m.v : 0;
+          this.addLog(`Pair refusé : version ${theirs} ≠ ${NET_PROTOCOL_VERSION}`);
+          this.sendJson(id, { t: 'refused', reason: versionMismatchText(NET_PROTOCOL_VERSION, theirs) });
           return;
         }
         if (me) {
           this.broadcastState();
           return;
         }
-        if (players.length >= NET_MAX_HUMANS) {
-          this.sendJson(id, { t: 'refused', reason: 'Salon complet (8 députés maximum).' });
+        if (seatCount(players) >= NET_MAX_HUMANS) {
+          this.sendJson(id, { t: 'refused', reason: `Salon complet (${NET_MAX_HUMANS} députés maximum).` });
           return;
         }
-        const taken = new Set(players.map((x) => x.char));
+        const taken = takenChars(players);
         const name = sanitizeName(String(m.name ?? ''));
         this.addLog(`Invité accepté : ${name}${this.state.inRace ? ' (course en cours : attend la suivante)' : ''}`);
         // Prêt par défaut : l'hôte peut lancer dès qu'un invité est là (il peut repasser « Pas prêt »).
-        players.push({ id, name, char: firstFreeCharacter(String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true });
+        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true };
+        players.push(pl);
+        const duo = parseDuo(m.duo);
+        if (duo) {
+          if (canAddDuo(players, id)) this.applyDuo(pl, duo);
+          else this.sendJson(id, { t: 'notice', text: 'Salon presque complet : pas de place pour un 2e joueur sur votre poste.' });
+        }
         this.broadcastState();
-        if (this.state.inRace) this.onGuestWaiting(name);
+        if (this.state.inRace) this.onGuestWaiting(pl.duo ? `${name} (+ J2)` : name);
         return;
       }
       case 'pick': {
         if (!me || this.state.inRace) return;
-        const want = String(m.char ?? '');
-        const def = CHARACTERS.find((c) => c.id === want);
-        if (def && def.unlocked && !players.some((x) => x.char === want && x.id !== id)) me.char = want;
+        this.pickFor(me, String(m.char ?? ''), m.s === 1 ? 1 : 0);
+        this.broadcastState();
+        return;
+      }
+      case 'duo': {
+        if (!me || this.state.inRace) return;
+        const duo = m.on === true ? parseDuo(m.duo) : null;
+        if (duo && !canAddDuo(players, id)) this.sendJson(id, { t: 'notice', text: 'Salon complet : pas de place pour un 2e joueur sur votre poste.' });
+        else this.applyDuo(me, duo);
         this.broadcastState();
         return;
       }
@@ -367,7 +405,7 @@ export class NetSession {
         if (!me || typeof m.i !== 'number') return;
         let lim = this.peerEmotes.get(id);
         if (!lim) this.peerEmotes.set(id, (lim = new EmoteLimiter()));
-        if (lim.allow(this.now() / 1000)) this.relayEmote(me, m.i);
+        if (lim.allow(this.now() / 1000)) this.relayEmote(me, m.i, m.s === 1 ? 1 : 0);
         return;
       }
       case 'leave':
@@ -383,7 +421,7 @@ export class NetSession {
     this.sendJson(null, { t: 'lobby', s: this.state });
     this.onState(this.state);
     if (this.directory) {
-      const key = `${this.state.players.length}|${this.state.inRace}|${this.state.settings.trackId}`;
+      const key = `${seatCount(this.state.players)}|${this.state.inRace}|${this.state.settings.trackId}`;
       if (key !== this.announced) {
         this.announced = key;
         this.directory.refresh();
@@ -402,7 +440,8 @@ export class NetSession {
       name: this.roomName,
       host: host?.char ?? '',
       track: this.state.settings.trackId,
-      players: Math.max(1, this.state.players.length),
+      // Places occupées (un poste à 2 joueurs compte pour 2).
+      players: Math.max(1, Math.min(NET_MAX_HUMANS, seatCount(this.state.players))),
       max: NET_MAX_HUMANS,
       state: this.state.inRace ? 'racing' : 'lobby',
       build: LOBBY_BUILD,
@@ -414,7 +453,7 @@ export class NetSession {
     if (!this.isHost || this.closed) return;
     this.directory = directory;
     this.roomName = name;
-    this.announced = `${this.state.players.length}|${this.state.inRace}|${this.state.settings.trackId}`;
+    this.announced = `${seatCount(this.state.players)}|${this.state.inRace}|${this.state.settings.trackId}`;
     this.addLog(`Salon public « ${name} »`);
     directory.announce(() => this.publicInfo());
   }
@@ -445,18 +484,21 @@ export class NetSession {
   launch(): boolean {
     if (!this.canLaunch()) return false;
     const s = this.state.settings;
-    const humans = this.state.players.slice(0, Math.min(RACE_RACERS, this.state.players.length));
-    const bots = s.bots ? RACE_RACERS - humans.length : 0;
+    // Places dans l'ordre des ids globaux : hôte (J1, J2), puis chaque invité (J1, J2).
+    const seats = expandSeats(this.state.players, RACE_RACERS);
+    const bots = s.bots ? RACE_RACERS - seats.length : 0;
     const seed = Math.floor(Math.random() * 1e9);
     const startAt = this.now() + NET_START_DELAY * 1000;
-    const slots: NetSlot[] = humans.map((p, i) => ({ peerId: i === 0 ? null : p.id, name: p.name }));
-    this.raceSlots = humans.map((p) => p.id);
+    const self = this.selfId;
+    const slots: NetSlot[] = seats.map((p) => ({ peerId: p.peerId === self ? null : p.peerId, name: p.name }));
+    const localCount = seats.filter((p) => p.peerId === self).length;
+    this.raceSlots = seats.map((p) => seatKey(p.peerId, p.local));
     this.returnAt = 0;
     this.game.setNetResultsNote?.('');
     const opts: RaceOptions = {
-      playerCharacterId: humans[0].char,
-      coPlayerCharacterIds: humans.slice(1).map((p) => p.char),
-      humanLabels: humans.length > 1 ? humans.map((p, i) => ({ name: p.name, color: humanColor(i) })) : undefined,
+      playerCharacterId: seats[0].char,
+      coPlayerCharacterIds: seats.slice(1).map((p) => p.char),
+      humanLabels: seats.length > 1 ? seats.map((p, i) => ({ name: p.name, color: humanColor(i) })) : undefined,
       difficulty: s.difficulty,
       laps: s.laps,
       bots,
@@ -464,25 +506,35 @@ export class NetSession {
       skipCountdown: false,
     };
     const link = this.link();
-    this.game.startNetRace(opts, s.trackId, (race) => {
-      const d = new HostRaceDriver(race, slots, link, startAt, this.game.createBotBrain);
-      this.driver = d;
-      return d;
-    });
+    this.game.startNetRace(
+      opts,
+      s.trackId,
+      (race) => {
+        const d = new HostRaceDriver(race, slots, link, startAt, this.game.createBotBrain);
+        this.driver = d;
+        return d;
+      },
+      localCount,
+    );
     this.inRaceLocal = true;
     this.onRaceStart();
     const race = this.game.race;
     const poses = race.karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
-    const chars = humans.map((p) => p.char);
-    const names = humans.map((p) => p.name);
-    // Accessibilité : icône « aide à la conduite » des humains distants (l'hôte = id 0, posé par Game.beginRecords).
-    const assists = humans.map((p, i) => (i === 0 ? isAssisted(0) : p.assist === true));
+    const chars = seats.map((p) => p.char);
+    const names = seats.map((p) => p.name);
+    // Accessibilité : icône « aide à la conduite » des humains distants (joueurs de l'hôte : posés par Game.beginRecords).
+    const assists = seats.map((p, i) => (i < localCount ? isAssisted(i) : p.assist));
     const flags = race?.assisted as boolean[] | undefined;
-    if (flags) for (let i = 1; i < assists.length; i++) flags[i] = assists[i];
-    humans.forEach((p, i) => {
-      if (i === 0) return;
-      this.sendJson(p.id, { t: 'start', you: i, chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt });
-    });
+    if (flags) for (let i = localCount; i < assists.length; i++) flags[i] = assists[i];
+    for (const p of this.state.players) {
+      if (p.id === self) continue;
+      const mine: number[] = [];
+      seats.forEach((st, i) => {
+        if (st.peerId === p.id) mine.push(i);
+      });
+      if (mine.length === 0) continue; // au-delà de la grille (ne devrait pas arriver : places plafonnées)
+      this.sendJson(p.id, { t: 'start', you: mine[0], mine, chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt });
+    }
     this.state.inRace = true;
     this.broadcastState();
     return true;
@@ -515,34 +567,43 @@ export class NetSession {
     return this.launch();
   }
 
-  /** Hôte : diffuse une émote validée (texte recalculé chez chacun à partir du pilote). */
-  private relayEmote(p: LobbyPlayer, i: number): void {
-    if (!emoteText(p.char, i)) return;
-    const slot = this.state.inRace ? this.raceSlots.indexOf(p.id) : -1;
-    this.sendJson(null, { t: 'emote', name: p.name, char: p.char, i, slot });
-    this.deliverEmote(p.name, p.char, i, slot, p.id === this.selfId);
+  /** Hôte : diffuse une émote validée (texte recalculé chez chacun à partir du pilote). `local` : J1 (0) ou J2 (1) du poste. */
+  private relayEmote(p: LobbyPlayer, i: number, local = 0): void {
+    const duo = local === 1 ? p.duo : null;
+    if (local === 1 && !duo) return;
+    const char = duo ? duo.char : p.char;
+    const name = duo ? duo.name : p.name;
+    if (!emoteText(char, i)) return;
+    const slot = this.state.inRace ? this.raceSlots.indexOf(seatKey(p.id, local)) : -1;
+    this.sendJson(null, { t: 'emote', name, char, i, slot });
+    this.deliverEmote(name, char, i, slot, p.id === this.selfId);
   }
 
   private deliverEmote(name: string, char: string, i: number, slot: number, self: boolean): void {
     const text = emoteText(char, i);
     if (!text || (!self && !this.showOthersEmotes)) return;
-    // Id local du kart : hôte = global ; invité = échange 0 ↔ moi.
-    const racerId = slot < 0 || !this.inRaceLocal ? -1 : this.isHost ? slot : swapId(slot, this.myGlobal);
+    // Id local du kart : hôte = global ; invité = permutation de la course (mes karts = 0, 1).
+    const racerId = slot < 0 || !this.inRaceLocal ? -1 : this.isHost ? slot : (this.toLocal[slot] ?? -1);
     if (racerId >= 0) this.game.showEmote?.(racerId, text);
     this.onEmote(name, text, { self, charId: char, racerId, index: i });
   }
 
-  /** Lance l'émote `i` (0..3) — refusée par l'anti-spam (1 / NET_EMOTE_GAP s, NET_EMOTE_MAX / NET_EMOTE_WINDOW s). */
-  emote(i: number): boolean {
+  /**
+   * Lance l'émote `i` (0..3) du joueur local `local` (0 = J1 : touches 1–4 ; 1 = J2 : touches 7–0) — refusée par
+   * l'anti-spam du poste (1 / NET_EMOTE_GAP s, NET_EMOTE_MAX / NET_EMOTE_WINDOW s).
+   */
+  emote(i: number, local = 0): boolean {
     const me = this.me;
-    if (!me || !emoteText(me.char, i)) return false;
+    if (!me) return false;
+    const char = local === 1 ? me.duo?.char : me.char;
+    if (!char || !emoteText(char, i)) return false;
     const now = this.now() / 1000;
     if (!this.myEmotes.allow(now)) {
       this.onEmoteLimited(Math.ceil(this.myEmotes.wait(now)));
       return false;
     }
-    if (this.isHost) this.relayEmote(me, i);
-    else this.sendJson(this.hostPeer || null, { t: 'emote', i });
+    if (this.isHost) this.relayEmote(me, i, local);
+    else this.sendJson(this.hostPeer || null, { t: 'emote', i, s: local });
     return true;
   }
 
@@ -558,6 +619,10 @@ export class NetSession {
       const s = m.s as LobbyState | undefined;
       if (!s || !Array.isArray(s.players)) return;
       if (this.hostPeer && id !== this.hostPeer) return;
+      if (s.v !== NET_PROTOCOL_VERSION) {
+        this.close(versionMismatchText(typeof s.v === 'number' ? s.v : 0));
+        return;
+      }
       if (!s.players.some((p) => p.id === this.selfId) && this.hostPeer) {
         // pas (encore) dans la liste : on se représente
         this.sendHello(id);
@@ -583,13 +648,18 @@ export class NetSession {
       case 'kick':
         this.close('Vous avez été exclu du salon.');
         return;
+      case 'notice':
+        if (typeof m.text === 'string') this.game.notify(m.text.slice(0, 120));
+        this.onNotice(String(m.text ?? '').slice(0, 120));
+        return;
       case 'start':
         this.clientStart(m);
         return;
       case 'emote': {
         if (typeof m.i !== 'number' || typeof m.char !== 'string') return;
         const slot = typeof m.slot === 'number' && Number.isInteger(m.slot) ? m.slot : -1;
-        this.deliverEmote(String(m.name ?? '').slice(0, 24), m.char, m.i, slot, slot >= 0 ? slot === this.myGlobal : String(m.name ?? '') === this.me?.name);
+        const nm = String(m.name ?? '').slice(0, 24);
+        this.deliverEmote(nm, m.char, m.i, slot, slot >= 0 ? this.myGlobals.includes(slot) : nm === this.me?.name || nm === this.me?.duo?.name);
         return;
       }
       case 'end': {
@@ -609,42 +679,56 @@ export class NetSession {
   }
 
   private clientStart(m: Json): void {
-    const you = Number(m.you);
     const chars = (m.chars as string[] | undefined) ?? [];
-    if (!(you > 0 && you < chars.length)) return;
+    const n = chars.length;
+    const rawMine = Array.isArray(m.mine) ? (m.mine as unknown[]) : [m.you];
+    const mine: number[] = [];
+    for (const v of rawMine) {
+      const g = Number(v);
+      if (Number.isInteger(g) && g > 0 && g < n && !mine.includes(g) && mine.length < NET_LOCAL_PLAYERS_MAX) mine.push(g);
+    }
+    if (mine.length === 0) return;
     for (const c of chars) getCharacter(c); // valide
-    const local = chars.slice();
-    local[0] = chars[you];
-    local[you] = chars[0];
+    const local = mine.length;
+    // Course locale permutée : mes karts = ids 0 (J1) et 1 (J2).
+    const drvPerm = localPermutationFor(mine, n);
+    const localChars = drvPerm.toGlobal.map((g) => chars[g]);
     const opts: RaceOptions = {
-      playerCharacterId: local[0],
-      coPlayerCharacterIds: local.slice(1),
+      playerCharacterId: localChars[0],
+      coPlayerCharacterIds: localChars.slice(1),
       difficulty: m.difficulty as Difficulty,
       laps: Number(m.laps) || 3,
       bots: Number(m.bots) || 0,
       seed: Number(m.seed) || 1,
       skipCountdown: false,
     };
-    this.myGlobal = you;
+    this.myGlobals = mine;
+    this.toLocal = drvPerm.toLocal;
     this.returnAt = 0;
     this.game.setNetResultsNote?.('');
     const names = (m.names as unknown[] | undefined) ?? [];
-    if (chars.length > 1) {
-      const labels = chars.map((_, i) => ({ name: String(names[i] ?? `J${i + 1}`).slice(0, 24), color: humanColor(i) }));
-      opts.humanLabels = chars.map((_, i) => labels[swapId(i, you)]);
+    if (n > 1) {
+      // Couleurs : globales (identiques chez tous) ; sur un poste à 2, J1 jaune et J2 cyan comme en écran partagé
+      // (les joueurs qui portaient ces couleurs prennent celles de mes places).
+      opts.humanLabels = drvPerm.toGlobal.map((g, l) => ({ name: String(names[g] ?? `J${g + 1}`).slice(0, 24), color: humanColor(local > 1 ? l : g) }));
     }
     const startLocal = this.clock.samples > 0 ? this.clock.toLocal(Number(m.startAt)) : this.now() + NET_START_DELAY * 1000 - this.hostRtt() / 2;
     const link = this.link();
-    this.game.startNetRace(opts, String(m.trackId), (race) => {
-      const d = new ClientRaceDriver(race, you, link, startLocal);
-      const poses = m.poses as number[][] | undefined;
-      if (Array.isArray(poses)) d.applyPoses(poses);
-      this.driver = d;
-      return d;
-    });
+    this.game.startNetRace(
+      opts,
+      String(m.trackId),
+      (race) => {
+        const d = new ClientRaceDriver(race, mine, link, startLocal);
+        const poses = m.poses as number[][] | undefined;
+        if (Array.isArray(poses)) d.applyPoses(poses);
+        this.driver = d;
+        return d;
+      },
+      local,
+    );
     const assists = (m.assists as unknown[] | undefined) ?? [];
     const flags = this.game.race?.assisted as boolean[] | undefined;
-    if (flags) for (let i = 1; i < chars.length; i++) flags[i] = assists[swapId(i, you)] === true;
+    if (flags) for (let l = local; l < n; l++) flags[l] = assists[drvPerm.toGlobal[l]] === true;
     this.inRaceLocal = true;
     this.racedThisRound = true;
     this.onRaceStart();
@@ -654,14 +738,74 @@ export class NetSession {
     return this.peers.get(this.hostPeer)?.rtt ?? 0;
   }
 
-  /** Choix du pilote (client : demande à l'hôte ; hôte : direct). */
-  pick(charId: string): void {
-    this.wantedChar = charId;
+  /** Choix du pilote du joueur local `local` (0 = J1, 1 = J2) — client : demande à l'hôte ; hôte : direct. */
+  pick(charId: string, local = 0): void {
+    if (local === 1) {
+      if (this.wantDuo) this.wantDuo.char = charId;
+    } else this.wantedChar = charId;
     if (this.isHost) {
-      const me = this.state.players.find((p) => p.id === this.selfId);
-      if (me && !this.state.players.some((p) => p.char === charId && p.id !== this.selfId)) me.char = charId;
+      const me = this.me;
+      if (me) this.pickFor(me, charId, local);
       this.broadcastState();
-    } else this.sendJson(this.hostPeer || null, { t: 'pick', char: charId });
+    } else this.sendJson(this.hostPeer || null, { t: 'pick', char: charId, s: local });
+  }
+
+  /** Hôte : attribue `charId` à la place (`p`, `local`) s'il est libre et débloqué (pilotes uniques, J2 compris). */
+  private pickFor(p: LobbyPlayer, charId: string, local: number): void {
+    const def = CHARACTERS.find((c) => c.id === charId);
+    if (!def || !def.unlocked || takenChars(this.state.players, p.id, local).has(charId)) return;
+    if (local === 1) {
+      if (p.duo) p.duo.char = charId;
+    } else p.char = charId;
+  }
+
+  /** Hôte : pose (ou retire) le J2 d'un poste, pilote libre le plus proche du souhait. */
+  private applyDuo(p: LobbyPlayer, duo: SeatDuo | null): void {
+    if (!duo) {
+      p.duo = null;
+      return;
+    }
+    const taken = takenChars(this.state.players, p.id, 1);
+    taken.add(p.char);
+    const name = sanitizeDuoName(duo.name, p.name);
+    p.duo = { name, char: firstFreeCharacter(duo.char, taken), assist: duo.assist === true };
+  }
+
+  /**
+   * « 👥 2 joueurs sur ce poste » : ajoute (ou retire) un second joueur local avec son pseudo (défaut « <pseudo> (J2) »)
+   * et son pilote. Le poste compte alors pour 2 places ; refusé par l'hôte si le salon est plein.
+   */
+  setDuo(on: boolean, name = '', charId = ''): void {
+    if (!on) this.wantDuo = null;
+    else {
+      const taken = takenChars(this.state.players, this.selfId, 1);
+      taken.add(this.me?.char ?? this.wantedChar);
+      const want = charId || this.wantDuo?.char || '';
+      this.wantDuo = { name: sanitizeDuoName(name || this.wantDuo?.name || '', this.myName), char: firstFreeCharacter(want, taken), assist: isAssisted(1) };
+    }
+    if (this.isHost) {
+      const me = this.me;
+      if (!me || this.state.inRace) return;
+      if (this.wantDuo && !canAddDuo(this.state.players, me.id)) {
+        this.wantDuo = null;
+        this.game.notify('Salon complet : pas de place pour un 2e joueur.');
+        this.onNotice('Salon complet : pas de place pour un 2e joueur.');
+      } else this.applyDuo(me, this.wantDuo);
+      this.broadcastState();
+    } else this.sendJson(this.hostPeer || null, { t: 'duo', on: !!this.wantDuo, duo: this.wantDuo });
+  }
+
+  /** Pseudo du J2 (renommage). */
+  setDuoName(name: string): void {
+    if (this.me?.duo || this.wantDuo) this.setDuo(true, name);
+  }
+
+  /** Avertissement de l'hôte (ex. pas de place pour un J2). */
+  onNotice: (text: string) => void = () => {};
+
+  /** Places occupées dans le salon (un poste à 2 joueurs compte pour 2). */
+  get seats(): number {
+    return seatCount(this.state.players);
   }
 
   get me(): LobbyPlayer | undefined {
@@ -779,7 +923,10 @@ export class NetSession {
       log: this.log.slice(),
       selfId: this.selfId,
       hostId: this.isHost ? this.selfId : this.hostPeer,
-      players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host })),
+      players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host, duo: p.duo ? { name: p.duo.name, char: p.duo.char } : null })),
+      seats: this.seats,
+      localPlayers: this.driver ? this.driver.localCount : this.me?.duo ? 2 : 1,
+      myGlobals: this.isHost ? (this.driver ? Array.from({ length: this.driver.localCount }, (_, i) => i) : []) : this.myGlobals.slice(),
       returnIn: this.returnIn,
       lobbyInRace: this.state.inRace,
       racedThisRound: this.racedThisRound,
@@ -797,4 +944,26 @@ export class NetSession {
 
 function round3(v: number): number {
   return Math.round(v * 1000) / 1000;
+}
+
+/** Clé d'une place de course (poste + joueur local). */
+function seatKey(peerId: string, local: number): string {
+  return `${peerId}#${local}`;
+}
+
+/** Touches d'émote : J1 = 1–4, J2 (poste à 2) = 7–0. */
+const EMOTE_KEYS_P1 = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+const EMOTE_KEYS_P2 = ['Digit7', 'Digit8', 'Digit9', 'Digit0'];
+
+/** Pseudo du J2 : saisi (2 à NET_NAME_MAX caractères) ou « <pseudo> (J2) ». */
+export function sanitizeDuoName(raw: string, mainName: string): string {
+  const s = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, NET_NAME_MAX);
+  return s.length >= 2 ? s : defaultDuoName(mainName);
+}
+
+/** Valide un J2 reçu (`hello.duo`, `duo.duo`). */
+function parseDuo(v: unknown): SeatDuo | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  return { name: typeof o.name === 'string' ? o.name : '', char: typeof o.char === 'string' ? o.char : '', assist: o.assist === true };
 }

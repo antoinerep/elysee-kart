@@ -253,6 +253,60 @@ export interface CharacterDef {
    * (DESIGN §10) : `'bracelet'` (Le Pen), `'judogi'`, `'blackBelt'`, `'goldMedals'` (Riner). Aucun effet de jeu.
    */
   accessories?: string[];
+  /**
+   * Atelier (ajout agent-engine-dev, optionnel, rétro-compatible) — true pour un pilote personnel créé dans
+   * l'Atelier (src/custom). Id de la forme `perso-xxxxxxxx`, jamais utilisé par les bots, absent du jeu en ligne.
+   */
+  custom?: boolean;
+}
+
+/**
+ * Atelier (ajout agent-engine-dev) — Pilote personnel : données PURES (indices de palettes/options, aucune
+ * couleur libre, aucun texte libre hormis `name`), sérialisées en binaire de taille fixe par
+ * `encodeCustomDriver` / `decodeCustomDriver` (src/custom/codec.ts), validées par `validateCustomDriver`.
+ * Toutes les options sont des indices 0..n-1 dans les tables de src/custom/options.ts.
+ * Destiné aussi à la future synchronisation en ligne (non branchée : un pilote perso s'y affiche comme un pilote par défaut).
+ */
+export interface CustomDriverData {
+  /** Identifiant stable `perso-` + 8 caractères hexadécimaux. */
+  id: string;
+  /** Nom libre filtré, 1..16 caractères (alphabet restreint, cf. src/custom/nameFilter.ts). */
+  name: string;
+  // ── Pilote (personnage fictif) ──
+  faceShape: number;
+  skin: number;
+  hairStyle: number;
+  hairColor: number;
+  brows: number;
+  eyes: number;
+  eyeColor: number;
+  nose: number;
+  mouth: number;
+  facialHair: number;
+  glasses: number;
+  hat: number;
+  outfit: number;
+  outfitColor1: number;
+  outfitColor2: number;
+  accessory: number;
+  /** Timbre du babillage (grave / moyen / aigu). */
+  voice: number;
+  // ── Kart ──
+  chassis: number;
+  kartColor1: number;
+  kartColor2: number;
+  wheels: number;
+  spoiler: number;
+  exhaust: number;
+  decal: number;
+  /** Numéro de course 0..99 (motif « numéro » du capot). */
+  decalNumber: number;
+  pennant: number;
+  // ── Jeu ──
+  /** Stats 1..5, budget fixe (src/physics/tuning.ts : CUSTOM_STAT_*). */
+  stats: KartStats;
+  /** Indice dans CUSTOM_SIGNATURE_IDS (signatures existantes réutilisées). */
+  signature: number;
 }
 
 /**

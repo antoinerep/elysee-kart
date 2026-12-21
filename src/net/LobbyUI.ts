@@ -19,6 +19,9 @@ import { buildTurnConfig } from './turn';
 import { BOT_ICON, HUMAN_ICON, humanColor } from '../core/humans';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
+import { seatCount } from './seats';
+import { shouldUseMobile } from '../mobile/detect';
+import { SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, getSplitPref, setSplitPref, type SplitPref } from '../core/SplitScreen';
 import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
 
 /** Ce que l'écran en ligne utilise en plus de la session (menus du jeu). */
@@ -33,6 +36,9 @@ export interface OnlineGameApi extends NetGameApi {
 
 const NAME_KEY = 'elysee-kart.net.name';
 const CHAR_KEY = 'elysee-kart.net.char';
+/** J2 d'un poste à 2 joueurs : pseudo et pilote préférés. */
+const NAME2_KEY = 'elysee-kart.net.name2';
+const CHAR2_KEY = 'elysee-kart.net.char2';
 const LAP_OPTIONS = [1, 2, 3];
 const PUBLIC_KEY = 'elysee-kart.net.public';
 /** Réglage « Émotes des autres » : '1' = afficher (défaut), '0' = masquer. */
@@ -111,6 +117,16 @@ export class LobbyUI {
   private stopWatch: (() => void) | null = null;
   private publicRooms: PublicRoom[] = [];
   private readonly charButtons = new Map<string, HTMLButtonElement>();
+  /** « 👥 2 joueurs sur ce poste » : interrupteur, pseudo et pilote du J2, disposition de l'écran partagé. */
+  private readonly duoRow: HTMLElement;
+  private readonly duoChk: HTMLInputElement;
+  private readonly duoBox: HTMLElement;
+  private readonly duoName: HTMLInputElement;
+  private readonly duoLayout: HTMLSelectElement;
+  private readonly chars2Grid: HTMLElement;
+  private readonly charButtons2 = new Map<string, HTMLButtonElement>();
+  /** Poste tactile : pas de 2 joueurs sur le même écran. */
+  private readonly touch: boolean;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Mode de transport (`?net=loopback` pour les tests). */
   private readonly netMode: string | null;
@@ -292,6 +308,41 @@ export class LobbyUI {
     this.charsGrid = el('div', 'net-chars', right);
     this.charsGrid.dataset.testid = 'net-chars';
     for (const c of CHARACTERS) this.charButtons.set(c.id, this.makeCharButton(c));
+    // ── 2 joueurs sur ce poste (écran partagé en ligne ; masqué sur mobile) ──
+    this.touch = shouldUseMobile();
+    this.duoRow = el('div', `net-duo${this.touch ? ' hidden' : ''}`, right);
+    this.duoRow.dataset.testid = 'net-duo-row';
+    const duoLabel = el('label', 'net-public-chk net-duo-chk', this.duoRow);
+    this.duoChk = el('input', '', duoLabel);
+    this.duoChk.type = 'checkbox';
+    this.duoChk.dataset.testid = 'net-duo';
+    duoLabel.append(' 👥 2 joueurs sur ce poste (écran partagé)');
+    this.duoBox = el('div', 'net-duo-box hidden', this.duoRow);
+    const n2 = el('label', '', this.duoBox, 'Pseudo de J2');
+    this.duoName = el('input', '', n2);
+    this.duoName.type = 'text';
+    this.duoName.maxLength = 12;
+    this.duoName.dataset.testid = 'net-duo-name';
+    this.duoName.value = load(NAME2_KEY, '');
+    const l2 = el('label', '', this.duoBox, 'Écran');
+    this.duoLayout = el('select', '', l2);
+    this.duoLayout.dataset.testid = 'net-duo-layout';
+    for (const p of SPLIT_PREF_ORDER) el('option', '', this.duoLayout, esc(SPLIT_PREF_LABELS[p])).setAttribute('value', p);
+    this.duoLayout.value = getSplitPref();
+    this.duoLayout.addEventListener('change', () => setSplitPref(this.duoLayout.value as SplitPref));
+    el('p', 'net-tip', this.duoBox, 'Touches : J1 à gauche du clavier, J2 aux flèches (écran « Commandes ») ; 1re manette → J1, 2e → J2. Émotes : J1 <kbd>1</kbd>–<kbd>4</kbd>, J2 <kbd>7</kbd>–<kbd>0</kbd>.');
+    el('b', '', this.duoBox, 'Pilote de J2');
+    this.chars2Grid = el('div', 'net-chars net-chars2', this.duoBox);
+    this.chars2Grid.dataset.testid = 'net-chars2';
+    for (const c of CHARACTERS) this.charButtons2.set(c.id, this.makeCharButton(c, 1));
+    this.duoChk.addEventListener('change', () => {
+      this.duoBox.classList.toggle('hidden', !this.duoChk.checked);
+      this.session?.setDuo(this.duoChk.checked, this.duoName.value, load(CHAR2_KEY, ''));
+    });
+    this.duoName.addEventListener('change', () => {
+      save(NAME2_KEY, this.duoName.value.trim());
+      this.session?.setDuoName(this.duoName.value);
+    });
     const actions = el('div', 'net-row', this.room);
     this.launchBtn = el('button', 'net-btn primary', actions, 'Ouvrir la séance');
     this.launchBtn.dataset.testid = 'net-launch';
@@ -340,7 +391,7 @@ export class LobbyUI {
   private resetSolo(): void {
     if (this.soloConfirmTimer) clearTimeout(this.soloConfirmTimer);
     this.soloConfirmTimer = null;
-    this.soloBtn.textContent = 'Lancer seul·e contre les bots';
+    this.soloBtn.textContent = this.session?.me?.duo ? 'Lancer à deux (ce poste) contre les bots' : 'Lancer seul·e contre les bots';
     this.soloBtn.classList.remove('confirm');
   }
 
@@ -365,14 +416,14 @@ export class LobbyUI {
     this.topToastTimer = setTimeout(() => this.topToast.classList.add('hidden'), 4000);
   }
 
-  private makeCharButton(c: CharacterDef): HTMLButtonElement {
-    const b = el('button', `net-char${c.unlocked ? '' : ' locked'}`, this.charsGrid, esc(c.name));
+  private makeCharButton(c: CharacterDef, local = 0): HTMLButtonElement {
+    const b = el('button', `${local === 1 ? 'net-char2' : 'net-char'}${c.unlocked ? '' : ' locked'}`, local === 1 ? this.chars2Grid : this.charsGrid, esc(c.name));
     b.style.background = `linear-gradient(135deg, ${hexColor(c.colors.body)} 60%, ${hexColor(c.colors.accent)} 60%)`;
     b.dataset.char = c.id;
     b.addEventListener('click', () => {
       if (!c.unlocked || b.classList.contains('taken')) return;
-      save(CHAR_KEY, c.id);
-      this.session?.pick(c.id);
+      save(local === 1 ? CHAR2_KEY : CHAR_KEY, c.id);
+      this.session?.pick(c.id, local);
     });
     return b;
   }
@@ -528,6 +579,9 @@ export class LobbyUI {
         this.hide();
       };
       s.onGuestWaiting = (n) => this.showTopToast(`${n} attend dans le salon`);
+      s.onNotice = (t) => {
+        this.roomStatus.textContent = t;
+      };
       await s.start();
       this.roomCode.textContent = code;
       this.roomCode.title = '';
@@ -594,12 +648,13 @@ export class LobbyUI {
     const meId = s.selfId;
     // Joueurs
     this.playersList.innerHTML = '';
-    st.players.forEach((p, idx) => {
+    let seat = 0;
+    for (const p of st.players) {
       const c = CHARACTERS.find((x) => x.id === p.char);
       const li = el('li', `net-player${p.id === meId ? ' me' : ''}`, this.playersList);
       const pingCls = p.host ? '' : p.ping < NET_PING_WARN ? 'good' : p.ping < NET_PING_BAD ? 'warn' : 'bad';
       li.innerHTML = `<span class="net-swatch" style="background:${c ? hexColor(c.colors.body) : '#888'}"></span>
-        <span class="net-pname" style="color:${humanColor(idx)}">${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${p.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}</small></span>
+        <span class="net-pname" style="color:${humanColor(seat)}">${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${p.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}${p.duo ? ' · 👥 2 sur ce poste' : ''}</small></span>
         <span class="net-ready on">${p.host ? 'hôte' : 'joueur'}</span>
         <span class="net-ping ${pingCls}">${p.host ? '' : `${p.ping} ms`}</span>`;
       if (s.isHost && !p.host) {
@@ -607,9 +662,21 @@ export class LobbyUI {
         k.title = 'Exclure';
         k.addEventListener('click', () => s.kick(p.id));
       } else el('span', '', li);
-    });
+      seat++;
+      if (p.duo) {
+        // J2 du même poste : même ping, une place de plus.
+        const c2 = CHARACTERS.find((x) => x.id === p.duo?.char);
+        const li2 = el('li', `net-player net-player-duo${p.id === meId ? ' me' : ''}`, this.playersList);
+        li2.dataset.testid = 'net-player-duo';
+        li2.innerHTML = `<span class="net-swatch" style="background:${c2 ? hexColor(c2.colors.body) : '#888'}"></span>
+          <span class="net-pname" style="color:${humanColor(seat)}">↳ ${HUMAN_ICON} ${esc(p.duo.name)}${p.duo.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c2?.name ?? p.duo.char)} · J2 de ${esc(p.name)}</small></span>
+          <span class="net-ready on">J2</span><span class="net-ping"></span><span></span>`;
+        seat++;
+      }
+    }
+    const seats = seatCount(st.players);
     // Bots (complètent la grille) : distincts des joueurs.
-    const nBots = st.settings.bots ? Math.max(0, RACE_RACERS - st.players.length) : 0;
+    const nBots = st.settings.bots ? Math.max(0, RACE_RACERS - seats) : 0;
     if (nBots > 0) {
       const li = el('li', 'net-player net-bots', this.playersList);
       li.dataset.testid = 'net-bots';
@@ -617,12 +684,35 @@ export class LobbyUI {
     }
     this.refreshEmoteLabels();
     // Pilotes
-    const mine = st.players.find((p) => p.id === meId)?.char;
+    const meP = st.players.find((p) => p.id === meId);
+    const mine = meP?.char;
+    const mine2 = meP?.duo?.char;
+    /** Qui a pris le pilote `id` (pseudo), hors place locale `local` de ce poste. */
+    const ownerOf = (id: string, local: number): string | null => {
+      for (const p of st.players) {
+        if (p.char === id && !(p.id === meId && local === 0)) return p.name;
+        if (p.duo && p.duo.char === id && !(p.id === meId && local === 1)) return p.duo.name;
+      }
+      return null;
+    };
     for (const [id, b] of this.charButtons) {
-      const owner = st.players.find((p) => p.char === id);
+      const owner = ownerOf(id, 0);
       b.classList.toggle('mine', id === mine);
-      b.classList.toggle('taken', !!owner && owner.id !== meId);
-      b.title = owner && owner.id !== meId ? `Pris par ${owner.name}` : '';
+      b.classList.toggle('taken', owner !== null);
+      b.title = owner !== null ? `Pris par ${owner}` : '';
+    }
+    // 2 joueurs sur ce poste : interrupteur synchronisé sur l'état de l'hôte (refus si salon plein).
+    const duoOn = !!meP?.duo;
+    this.duoChk.checked = duoOn;
+    this.duoChk.disabled = st.inRace;
+    this.duoBox.classList.toggle('hidden', !duoOn);
+    if (duoOn && document.activeElement !== this.duoName) this.duoName.value = meP?.duo?.name ?? '';
+    this.duoRow.classList.toggle('hidden', this.touch);
+    for (const [id, b] of this.charButtons2) {
+      const owner = ownerOf(id, 1);
+      b.classList.toggle('mine', id === mine2);
+      b.classList.toggle('taken', owner !== null);
+      b.title = owner !== null ? `Pris par ${owner}` : '';
     }
     // Réglages
     this.settingsSet.disabled = !s.isHost;
@@ -634,12 +724,12 @@ export class LobbyUI {
     const others = st.players.length - 1;
     const alone = others === 0;
     // Hôte seul : bouton principal neutre et inactif ; le solo passe par le bouton secondaire (avec confirmation).
-    this.launchBtn.textContent = alone ? 'Attendre des joueurs…' : `Ouvrir la séance (${st.players.length} joueurs)`;
+    this.launchBtn.textContent = alone ? 'Attendre des joueurs…' : `Ouvrir la séance (${seats} joueurs)`;
     this.launchBtn.classList.toggle('primary', !alone);
     this.launchBtn.classList.toggle('waiting', alone);
     this.launchBtn.disabled = alone || !s.canLaunch();
     this.soloBtn.classList.toggle('hidden', !s.isHost || !alone || st.inRace);
-    if (!alone) this.resetSolo();
+    if (!alone || !this.soloConfirmTimer) this.resetSolo();
     // Invité arrivé pendant la course (ou revenu du tableau final avant l'hôte).
     const guestWaiting = !s.isHost && st.inRace && !s.inRaceLocal;
     this.raceWait.classList.toggle('hidden', !guestWaiting);
@@ -673,7 +763,7 @@ export class LobbyUI {
     this.hudPing.classList.remove('hidden');
     const p = s.ping;
     this.hudPing.className = `net-hud-ping ${s.isHost ? '' : p < NET_PING_WARN ? 'net-ping good' : p < NET_PING_BAD ? 'net-ping warn' : 'net-ping bad'}`;
-    this.hudPing.textContent = s.isHost ? `Hôte · ${s.state.players.length} député(s)` : `Ping ${p} ms`;
+    this.hudPing.textContent = s.isHost ? `Hôte · ${s.seats} député(s)` : `Ping ${p} ms`;
   }
 
   /** Sous-titre de l'émote (en haut, quelques secondes) ; la bulle au-dessus du kart est gérée par le jeu. */

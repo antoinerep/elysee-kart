@@ -152,6 +152,12 @@ export const MOAT_SHORTCUT = {
   halfWidth: 3,
   grip: 0.8,
   speedMult: 0.88,
+  /**
+   * Retour PO (turbos dans les passages secrets peu rentables, docs/SHORTCUTS.md) : pads de boost sur le
+   * chemin de halage (u = abscisse le long du tracé depuis l'embouchure d'entrée), en sortie du pied du
+   * bastion, dans la ligne droite vers le glacis. Un 2e pad (u = 28) portait le gain à 1,8 s : écarté.
+   */
+  pads: [{ u0: 92 }],
 } as const;
 
 // Pré-échantillonnage pour exprimer les éléments de gameplay par des repères monde.
@@ -247,6 +253,7 @@ export function createTrack(): TrackData {
     surface: 'dirt',
     grip: MOAT_SHORTCUT.grip,
     speedMult: MOAT_SHORTCUT.speedMult,
+    pads: MOAT_SHORTCUT.pads.map((p) => ({ ...p })),
   });
   const hints = buildShortcutHints(track, {
     entryT: MOAT_SHORTCUT.sIn / L,

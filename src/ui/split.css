@@ -39,11 +39,15 @@
 .hud-race.split .pw-card { top: 14%; transform: scale(0.8); transform-origin: top right; }
 .hud-race.split .pw-journal { bottom: 112px; font-size: 12px; }
 /* Badge J2 à gauche de la minimap (posée sur la jointure, à droite). */
-.hud.split-h .hud-race.split[data-player='2']::after { right: 170px; }
+.hud.split-h .hud-race.split[data-player='2']::after { right: 206px; }
 /* J1 (moitié haute) : la vitesse laisse la place à la minimap posée sur la jointure, à droite. */
-.hud.split-h .hud-race.split[data-player='1'] .hud-speed { right: 170px; }
-.hud.split-h .hud-minimap { left: auto; right: 10px; bottom: auto; top: 50%; transform: translateY(-50%) scale(0.75); transform-origin: right center; }
-.hud.split-v .hud-minimap { left: 50%; bottom: 10px; transform: translateX(-50%) scale(0.75); transform-origin: bottom center; }
+.hud.split-h .hud-race.split[data-player='1'] .hud-speed { right: 206px; }
+/* Minimap de l'écran partagé (retour PO « pas de minimap à 2 ») : taille réelle (180 px), cadre net, au-dessus des
+   deux vues ; haut/bas = à droite, à cheval sur la jointure ; gauche/droite = en bas au centre. J1 jaune, J2 cyan. */
+.hud.split-h .hud-minimap,
+.hud.split-v .hud-minimap { z-index: 3; background: rgba(16, 19, 42, 0.72); border: 2px solid rgba(255, 255, 255, 0.85); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); }
+.hud.split-h .hud-minimap { left: auto; right: 10px; bottom: auto; top: 50%; transform: translateY(-50%); transform-origin: right center; }
+.hud.split-v .hud-minimap { left: 50%; bottom: 10px; transform: translateX(-50%); transform-origin: bottom center; }
 .hud.split-h.minimap-on .hud-pos,
 .hud.split-v.minimap-on .hud-pos { bottom: 12px; }
 .hud.split-h .pw-subtitle,

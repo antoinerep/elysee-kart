@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import { characterGradient } from './builder';
+import { customLook, onCustomLookChange } from './customLooks';
 
 export type FaceExpression = 'neutral' | 'laugh' | 'ouch';
 export const FACE_EXPRESSIONS: readonly FaceExpression[] = ['neutral', 'laugh', 'ouch'];
@@ -64,8 +65,11 @@ export interface FaceSpec {
   /** Rides d'expression (0..1, purement graphiques). */
   lines: { smile?: number; forehead?: number; crow?: number; bags?: number };
   blush: number;
-  /** Barbe : 'stubble' = ombre de barbe ; 'saltPepper' = barbe courte bicolore (centre foncé, côtés gris). */
-  beard?: { kind: 'stubble' | 'saltPepper'; color: number; color2?: number };
+  /**
+   * Barbe : 'stubble' = ombre de barbe ; 'saltPepper' = barbe courte bicolore (centre foncé, côtés gris) ;
+   * Atelier : 'moustache' (moustache seule), 'full' (barbe fournie unie).
+   */
+  beard?: { kind: 'stubble' | 'saltPepper' | 'moustache' | 'full'; color: number; color2?: number };
 }
 
 const S = (w: number, h: number, d: number, jaw: number, chin: number, cheek: number, crown: number): HeadShape => ({
@@ -221,7 +225,7 @@ export const GENERIC_FACE: FaceSpec = {
 };
 
 export function faceSpecFor(id: string): FaceSpec {
-  return FACE_SPECS[id] ?? GENERIC_FACE;
+  return FACE_SPECS[id] ?? customLook(id)?.face ?? GENERIC_FACE;
 }
 
 // ───────────────────────────── Peinture ─────────────────────────────
@@ -389,7 +393,19 @@ function paintBeard(ctx: FaceCtx, f: FaceSpec, X: Map1, Y: Map1, L: Map1): void 
     }
     return;
   }
-  // Poivre et sel : côtés gris clair, moustache + bouc foncés, mouchetures des deux teintes.
+  if (b.kind === 'moustache') {
+    ctx.fillStyle = css(b.color);
+    ctx.beginPath();
+    ctx.moveTo(X(0), Y(-0.27));
+    ctx.quadraticCurveTo(X(0.2), Y(-0.22), X(0.34), Y(-0.36));
+    ctx.quadraticCurveTo(X(0.2), Y(-0.33), X(0), Y(-0.34));
+    ctx.quadraticCurveTo(X(-0.2), Y(-0.33), X(-0.34), Y(-0.36));
+    ctx.quadraticCurveTo(X(-0.2), Y(-0.22), X(0), Y(-0.27));
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  // Poivre et sel : côtés gris clair, moustache + bouc foncés, mouchetures des deux teintes (`full` : unie).
   const c2 = b.color2 ?? b.color;
   ctx.fillStyle = css(c2);
   lower();
@@ -692,6 +708,16 @@ function t0(t: THREE.Texture): void {
   t.wrapT = THREE.ClampToEdgeWrapping;
   t.name = 'face-atlas';
 }
+
+// Pilote perso modifié / supprimé : oublie son atlas et ses portraits (les instances existantes gardent leur texture).
+onCustomLookChange((id) => {
+  const a = atlasCache.get(id);
+  if (a) {
+    a.texture.dispose();
+    atlasCache.delete(id);
+  }
+  for (const k of [...portraitCache.keys()]) if (k.startsWith(id + '|')) portraitCache.delete(k);
+});
 
 /** Libère les atlas (changement d'écran lourd). */
 export function clearFaceAtlasCache(): void {

@@ -11,7 +11,7 @@ import type { Game } from '../core/Game';
 import type { MenuAction } from '../core/Input';
 import type { MenuSelection, MenuTrack } from '../ui/Menus';
 import type { ResultsChoice } from '../ui/Hud';
-import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
+import { findCharacter, getCharacter, pickOpponents } from '../data/characters';
 import { GP_LAPS, RACE_RACERS } from '../physics/tuning';
 import { CupMenu, PodiumOverlay, ScrutinScreen, type CupChoice, type RaceLine } from './GpScreens';
 import { GpStore } from './GpStore';
@@ -208,7 +208,7 @@ export class GrandPrixMode {
     this.lastTitle = title;
     const pct = votePercents(ranking)[rank - 1] ?? 0;
     const who = ranking[rank - 1];
-    const name = CHARACTERS.find((c) => c.id === who.characterId)?.name ?? who.characterId;
+    const name = findCharacter(who.characterId)?.name ?? who.characterId;
     const sub = `${gp.cup.name} : ${name} termine ${rank === 1 ? '1er' : `${rank}e`} avec ${who.points} pts (${pct.toFixed(1).replace('.', ',')} % des voix)`;
     this.podiumUi.show(title, sub, ranking, gp.state);
     g.audio.voice.reset();

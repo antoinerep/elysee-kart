@@ -601,20 +601,24 @@ export class RaceManager {
 
   /** Sens inverse de chaque concurrent (course seulement ; arrivés exclus). */
   private updateWrongWay(dt: number): void {
-    for (let i = 0; i < this.racers.length; i++) {
-      const r = this.racers[i];
-      const it = this.internals[i];
-      const k = it.kart;
-      if (r.finished) {
-        if (it.wrongWay.on) resetWrongWay(it.wrongWay);
-        r.wrongWay = false;
-        continue;
-      }
-      const tg = k.trackTangent;
-      const dot = Math.sin(k.yaw) * tg.x + Math.cos(k.yaw) * tg.z;
-      const frozen = k.airborne || k.trickActive || k.disabled;
-      r.wrongWay = updateWrongWay(it.wrongWay, dt, dot, k.speed, frozen, k.respawnTime > 0);
+    for (let i = 0; i < this.racers.length; i++) this.stepWrongWay(i, dt);
+  }
+
+  /** Sens inverse d'un concurrent pour un pas (aussi appelé par le client en ligne pour ses karts prédits). */
+  stepWrongWay(i: number, dt: number): void {
+    const r = this.racers[i];
+    const it = this.internals[i];
+    if (!r || !it) return;
+    const k = it.kart;
+    if (r.finished) {
+      if (it.wrongWay.on) resetWrongWay(it.wrongWay);
+      r.wrongWay = false;
+      return;
     }
+    const tg = k.trackTangent;
+    const dot = Math.sin(k.yaw) * tg.x + Math.cos(k.yaw) * tg.z;
+    const frozen = k.airborne || k.trickActive || k.disabled;
+    r.wrongWay = updateWrongWay(it.wrongWay, dt, dot, k.speed, frozen, k.respawnTime > 0);
   }
 
   private passGate(r: RacerState, it: RacerInternal, idx: number): void {

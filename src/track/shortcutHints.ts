@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import type { GroundHit, ShortcutInfo, TrackData, TrackProjection } from '../core/types';
 import { KART_RADIUS } from '../physics/tuning';
+import { appendShortcutPadMeshes, inShortcutPad, resolveShortcutPads, type ResolvedShortcutPad, type ShortcutPadSpec } from './shortcutPads';
 
 export type { ShortcutInfo } from '../core/types';
 
@@ -74,7 +75,7 @@ export interface ShortcutHints {
 const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   test: { name: "Chemin de l'épingle", text: 'Raccourci ?', sub: 'VOTEZ  TERRE' },
   lille: { name: 'Douves de la Citadelle', text: 'Par les douves', sub: 'GR Citadelle' },
-  paris: { name: 'Escaliers de la Butte', text: 'Escaliers de la Butte', sub: '18e Arrt' },
+  paris: { name: 'Galerie de la Madeleine', text: 'Galerie de la Madeleine', sub: '8e Arrt' },
   monistrol: { name: 'Lit du ruisseau', text: 'Par le ruisseau', sub: 'Sentier balisé' },
   lyon: { name: 'Traboule', text: 'Traboule', sub: 'Passage' },
   hambourg: { name: 'Abkürzung', text: 'Abkürzung', sub: 'Speicherstadt' },
@@ -768,6 +769,11 @@ export interface ShortcutCorridorSpec {
   surface?: GroundHit['surface'];
   grip?: number;
   speedMult?: number;
+  /**
+   * Pads de boost dans le couloir (repère local : u depuis l'entrée du tracé, v latéral + à droite) :
+   * surface 'boost' (grip 1, vmax ×1) et rendu fusionné au maillage `boostPads` (0 draw call de plus).
+   */
+  pads?: ShortcutPadSpec[];
 }
 
 /** Couloir résolu (exposé pour les tests). */
@@ -780,6 +786,10 @@ export interface ShortcutCorridor {
   readonly baseSample: (x: number, z: number) => GroundHit | null;
   /** Le point (x, z) est-il pris en charge par le couloir ? (remplit u, v) */
   captures(x: number, z: number, mainLat: number): boolean;
+  /** Pads de boost résolus (repère local du couloir). */
+  readonly pads: ReadonlyArray<ResolvedShortcutPad>;
+  /** Point de l'axe à l'abscisse u, décalé de v (+ à droite) ; y = hauteur de l'axe. */
+  pointAt(u: number, v: number, out: THREE.Vector3): THREE.Vector3;
   u: number;
   v: number;
 }
@@ -827,14 +837,27 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
   const m = hw + 4;
   let seg = 0;
   let segF = 0;
+  const pads = resolveShortcutPads(spec.pads);
   const corridor: ShortcutCorridor = {
     path: pts,
     halfWidth: hw,
     length: len,
     baseProject,
     baseSample,
+    pads,
     u: 0,
     v: 0,
+    pointAt(u: number, v: number, out: THREE.Vector3): THREE.Vector3 {
+      const uu = Math.max(0, Math.min(len, u));
+      let i = 0;
+      while (i < n - 2 && cum[i + 1] < uu) i++;
+      const l = cum[i + 1] - cum[i] || 1;
+      const f = (uu - cum[i]) / l;
+      const a = pts[i];
+      const b = pts[i + 1];
+      // droite = (−dz, dx)
+      return out.set(a.x + (b.x - a.x) * f - dz[i] * v, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f + dx[i] * v);
+    },
     captures(x: number, z: number, mainLat: number): boolean {
       if (x < minX - m || x > maxX + m || z < minZ - m || z > maxZ + m) return false;
       let bestD = Infinity;
@@ -886,6 +909,12 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
     if (corridor.captures(x, z, pr.lateral)) {
       hit.height = floorY();
       hit.normal.set(0, 1, 0);
+      if (pads.length > 0 && inShortcutPad(pads, corridor.u, corridor.v)) {
+        hit.surface = 'boost';
+        hit.grip = 1;
+        hit.speedMult = 1;
+        return hit;
+      }
       hit.surface = surface;
       hit.grip = grip;
       hit.speedMult = speedMult;
@@ -909,6 +938,7 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
     proj.lateral = latRep;
     return proj;
   };
+  appendShortcutPadMeshes(track, pads, (u, v, out) => corridor.pointAt(u, v, out));
   return corridor;
 }
 

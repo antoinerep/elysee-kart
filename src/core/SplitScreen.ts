@@ -88,6 +88,12 @@ export function viewportRects(layout: SplitLayout, width: number, height: number
   ];
 }
 
+/** Côté (px CSS) de la case objet d'une vue d'écran partagé de `w` × `h` px : proportionnel à la vue, borné. */
+export function splitItemSlot(w: number, h: number): number {
+  const ref = Math.min(h, (w * 9) / 16);
+  return Math.round(Math.max(T.SPLIT_ITEM_SLOT_MIN, Math.min(T.SPLIT_ITEM_SLOT_MAX, ref * T.SPLIT_ITEM_SLOT_FRAC)));
+}
+
 /** `inset` CSS de la couche HUD du joueur `p`. */
 export function hudInset(layout: SplitLayout, p: number): string | null {
   if (layout === 'horizontal') return p === 0 ? '0 0 50% 0' : '50% 0 0 0';
@@ -235,7 +241,8 @@ export class SplitScreen {
       renderer.setScissor(r.x, r.y, r.w, r.h);
       const op = this.opacity[p];
       const th = this.tagHidden[p];
-      const camPos = this.rigs[p].camera.position;
+      const cam = this.rigs[p].camera;
+      const camPos = cam.position;
       for (let i = 0; i < models.length; i++) {
         const m = models[i];
         const o = op[i] ?? 1;
@@ -244,7 +251,13 @@ export class SplitScreen {
         const d = i === p ? 0 : m.root.position.distanceTo(camPos);
         m.setLod(d > T.SPLIT_KART_FACE_LOD_DIST ? 2 : d > T.SPLIT_KART_WHEEL_LOD_DIST ? 1 : 0);
         const t = tags[i];
-        if (t) t.sprite.visible = !th[i] && d < T.SPLIT_TAG_DIST;
+        if (t) {
+          // Humains (👤 pseudo) visibles de loin dans chaque vue ; étiquette dimensionnée pour CETTE vue.
+          const far = t.kind === 'human' ? T.HUMAN_TAG_DIST : T.SPLIT_TAG_DIST;
+          const td = m.root.position.distanceTo(camPos);
+          t.sprite.visible = !th[i] && td < far;
+          if (t.sprite.visible) t.fit(td, r.h, cam.fov);
+        }
       }
       renderer.shadowMap.needsUpdate = p === 0;
       const before = renderer.info.render.calls;

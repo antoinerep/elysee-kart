@@ -395,17 +395,23 @@ function buildTrabouleSlabs(glow: GeometryBatch, trab: Traboule, P: (u: number, 
   const up = new THREE.Vector3(0, 1, 0);
   const cA = new THREE.Color(0xffc23a);
   const cB = new THREE.Color(0xff8a1f);
-  const len = trab.padU1 - trab.padU0;
-  // fond sombre sous les flèches
-  glow.quad(P(trab.padU0, -3.6, 0.05), P(trab.padU1, -3.6, 0.05), P(trab.padU1, 3.6, 0.05), P(trab.padU0, 3.6, 0.05), new THREE.Color(0x3a2a1a), up);
-  for (let k = 0; k < 3; k++) {
-    const u0 = trab.padU0 + 0.4 + (k * (len - 0.8)) / 3;
-    const u1 = u0 + (len - 0.8) / 3 - 0.3;
-    for (const vc of [-1.8, 1.8]) {
-      // chevron « > » pointant dans le sens du passage : deux bras
-      const c = k % 2 === 0 ? cA : cB;
-      glow.quad(P(u0, vc - 1.5, 0.08), P(u0 + 0.6, vc - 1.5, 0.08), P(u1, vc, 0.08), P(u1 - 0.6, vc, 0.08), c, up);
-      glow.quad(P(u1 - 0.6, vc, 0.08), P(u1, vc, 0.08), P(u0 + 0.6, vc + 1.5, 0.08), P(u0, vc + 1.5, 0.08), c, up);
+  // deux rangées : entrée (retour PO, docs/SHORTCUTS.md) et après le pilier (v0.3)
+  for (const [a, b] of [
+    [trab.entryPadU0, trab.entryPadU1],
+    [trab.padU0, trab.padU1],
+  ] as const) {
+    const len = b - a;
+    // fond sombre sous les flèches
+    glow.quad(P(a, -3.6, 0.05), P(b, -3.6, 0.05), P(b, 3.6, 0.05), P(a, 3.6, 0.05), new THREE.Color(0x3a2a1a), up);
+    for (let k = 0; k < 3; k++) {
+      const u0 = a + 0.4 + (k * (len - 0.8)) / 3;
+      const u1 = u0 + (len - 0.8) / 3 - 0.3;
+      for (const vc of [-1.8, 1.8]) {
+        // chevron « > » pointant dans le sens du passage : deux bras
+        const c = k % 2 === 0 ? cA : cB;
+        glow.quad(P(u0, vc - 1.5, 0.08), P(u0 + 0.6, vc - 1.5, 0.08), P(u1, vc, 0.08), P(u1 - 0.6, vc, 0.08), c, up);
+        glow.quad(P(u1 - 0.6, vc, 0.08), P(u1, vc, 0.08), P(u0 + 0.6, vc + 1.5, 0.08), P(u0, vc + 1.5, 0.08), c, up);
+      }
     }
   }
 }

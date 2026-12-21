@@ -1,8 +1,10 @@
 /**
  * Protocole réseau d'Élysée Kart (DESIGN §12.2.3). Messages binaires compacts (`ArrayBuffer` / `DataView`),
  * octet 0 = type :
- *  - INPUT    client → hôte (canal `fast`, 60 Hz) : tick + NET_INPUT_REDUNDANCY derniers inputs (4 o chacun) ;
- *  - SNAPSHOT hôte → client (canal `fast`, 30 Hz) : tick hôte, ack (dernier tick d'input appliqué pour ce client),
+ *  - INPUT    client → hôte (canal `fast`, 60 Hz) : tick + pour chaque kart local (1 ou 2 : écran partagé en ligne)
+ *             son id global et ses NET_INPUT_REDUNDANCY derniers inputs (4 o chacun) ;
+ *  - SNAPSHOT hôte → client (canal `fast`, 30 Hz) : tick hôte, ack PAR PAIR (dernier tick d'input appliqué pour ce
+ *             poste — ses karts partagent un même flux de ticks, donc un même ack),
  *             temps de course, phase, état de chaque kart (≈ 34 o), dangers en vol (8 o chacun) ;
  *  - PING / PONG (horloge, RTT) ;
  *  - JSON (canal `rel`) : salon, départ, événements de jeu, résultats, émotes (rares → JSON compact).
@@ -10,7 +12,7 @@
  * dans la boucle chaude hors JSON).
  */
 import type { ItemKind, KartInput, TrickKind } from '../core/types';
-import { NET_INPUT_REDUNDANCY, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT } from '../physics/tuning';
+import { NET_INPUT_REDUNDANCY, NET_LOCAL_PLAYERS_MAX, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT } from '../physics/tuning';
 
 export const MSG_INPUT = 1;
 export const MSG_SNAPSHOT = 2;
@@ -86,50 +88,100 @@ export function copyKartInput(dst: KartInput, src: KartInput): void {
   dst.trickDir = src.trickDir;
 }
 
-export const INPUT_PACKET_BYTES = 1 + 4 + 1 + 4 * NET_INPUT_REDUNDANCY;
+/** En-tête d'un paquet INPUT : type, tick, nombre de slots, nombre d'inputs par slot. */
+const INPUT_HEADER = 1 + 4 + 1 + 1;
+
+/** Taille max d'un paquet INPUT pour `slots` karts locaux (redondance complète). */
+export function inputPacketBytes(slots: number): number {
+  return INPUT_HEADER + slots * (1 + 4 * NET_INPUT_REDUNDANCY);
+}
+
+/** Paquet INPUT d'un poste à un seul joueur (redondance complète). */
+export const INPUT_PACKET_BYTES = inputPacketBytes(1);
 
 /**
- * Paquet INPUT : [type u8][tick u32 du plus récent][n u8][n × input] (plus récent d'abord).
- * `history(i)` renvoie l'input du tick `tick - i` (ou null s'il n'existe pas).
+ * Paquet INPUT (protocole v2, multi-karts) :
+ *   [type u8][tick u32 du plus récent][slots u8 (1..NET_LOCAL_PLAYERS_MAX)][n u8]
+ *   puis pour chaque slot : [id GLOBAL du kart u8][n × input 4 o] (plus récent d'abord).
+ * Les slots d'un même poste partagent le tick et la redondance (`n`) : un seul flux de ticks par pair.
+ * `history(slot, i)` renvoie l'input du slot au tick `tick - i` (ou null s'il n'existe pas : l'historique
+ * du slot 0 fixe `n`, un trou sur un autre slot est écrit neutre).
  */
-export function encodeInputs(buf: ArrayBuffer, tick: number, history: (i: number) => KartInput | null): number {
+export function encodeInputs(
+  buf: ArrayBuffer,
+  tick: number,
+  kartIds: readonly number[],
+  slots: number,
+  history: (slot: number, i: number) => KartInput | null,
+): number {
   const dv = new DataView(buf);
+  const ns = Math.max(1, Math.min(NET_LOCAL_PLAYERS_MAX, slots, kartIds.length));
   dv.setUint8(0, MSG_INPUT);
   dv.setUint32(1, tick >>> 0);
+  dv.setUint8(5, ns);
   let n = 0;
-  for (let i = 0; i < NET_INPUT_REDUNDANCY; i++) {
-    const inp = history(i);
-    if (!inp) break;
-    writeInput(dv, 6 + n * 4, inp);
-    n++;
+  while (n < NET_INPUT_REDUNDANCY && history(0, n)) n++;
+  dv.setUint8(6, n);
+  let o = INPUT_HEADER;
+  for (let s = 0; s < ns; s++) {
+    dv.setUint8(o, kartIds[s] & 255);
+    o++;
+    for (let i = 0; i < n; i++) {
+      writeInput(dv, o, history(s, i) ?? NEUTRAL_INPUT);
+      o += 4;
+    }
   }
-  dv.setUint8(5, n);
-  return 6 + n * 4;
+  return o;
 }
+
+const NEUTRAL_INPUT: KartInput = neutralInput();
 
 export interface DecodedInputs {
   tick: number;
+  /** Inputs par slot. */
   count: number;
-  /** inputs[i] = input du tick `tick - i`. */
-  inputs: KartInput[];
+  /** Nombre de slots (karts) du paquet. */
+  slots: number;
+  /** kartIds[s] = id GLOBAL du kart du slot `s`. */
+  kartIds: number[];
+  /** inputs[s][i] = input du slot `s` au tick `tick - i`. */
+  inputs: KartInput[][];
 }
 
 export function createDecodedInputs(): DecodedInputs {
-  const inputs: KartInput[] = [];
-  for (let i = 0; i < NET_INPUT_REDUNDANCY; i++) inputs.push(neutralInput());
-  return { tick: 0, count: 0, inputs };
+  const inputs: KartInput[][] = [];
+  const kartIds: number[] = [];
+  for (let s = 0; s < NET_LOCAL_PLAYERS_MAX; s++) {
+    const row: KartInput[] = [];
+    for (let i = 0; i < NET_INPUT_REDUNDANCY; i++) row.push(neutralInput());
+    inputs.push(row);
+    kartIds.push(0);
+  }
+  return { tick: 0, count: 0, slots: 0, kartIds, inputs };
 }
 
-/** Décode un paquet INPUT dans `out` ; false si mal formé. */
+/** Décode un paquet INPUT dans `out` ; false si mal formé (slots hors bornes, redondance excessive, tronqué). */
 export function decodeInputs(buf: ArrayBuffer, out: DecodedInputs): boolean {
-  if (buf.byteLength < 6) return false;
+  if (buf.byteLength < INPUT_HEADER) return false;
   const dv = new DataView(buf);
   if (dv.getUint8(0) !== MSG_INPUT) return false;
-  const n = dv.getUint8(5);
-  if (n > NET_INPUT_REDUNDANCY || buf.byteLength < 6 + n * 4) return false;
+  const ns = dv.getUint8(5);
+  const n = dv.getUint8(6);
+  if (ns < 1 || ns > NET_LOCAL_PLAYERS_MAX || n > NET_INPUT_REDUNDANCY) return false;
+  if (buf.byteLength < INPUT_HEADER + ns * (1 + 4 * n)) return false;
   out.tick = dv.getUint32(1);
   out.count = n;
-  for (let i = 0; i < n; i++) readInput(dv, 6 + i * 4, out.inputs[i]);
+  out.slots = ns;
+  let o = INPUT_HEADER;
+  for (let s = 0; s < ns; s++) {
+    out.kartIds[s] = dv.getUint8(o);
+    o++;
+    const row = out.inputs[s];
+    for (let i = 0; i < n; i++) {
+      readInput(dv, o, row[i]);
+      o += 4;
+    }
+  }
   return true;
 }
 
