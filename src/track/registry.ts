@@ -52,6 +52,7 @@ const PLANNED: TrackMeta[] = [
   { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' },
   { id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7' },
   { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7' },
+  { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7' },
 ];
 
 type CityModule = { meta?: TrackMeta; createTrack?: (opts?: TrackCreateOptions) => TrackData };
