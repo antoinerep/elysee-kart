@@ -42,7 +42,7 @@ for (const s of [
     await expect(panel).toBeVisible();
     const credits = panel.locator('[data-testid=about-credits]');
     await expect(credits).toContainText('antoinerep');
-    await expect(credits).toContainText('Sam, Pab et leur correspondant Juju');
+    await expect(credits).toContainText('Sam, Pab, Jojo et leur correspondant Juju');
     await expect(panel.locator('[data-testid=about-legal]')).toContainText('GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107');
     await expect(panel).toContainText('Une personne représentée souhaite un changement ? Écrivez-nous, ce sera fait rapidement.');
     await expect(panel).toContainText('PolyForm Noncommercial 1.0.0');

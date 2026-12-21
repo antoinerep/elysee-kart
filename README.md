@@ -8,7 +8,7 @@ Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3
 
 Élysée Kart est un projet personnel, fait pour rire, par **[antoinerep](https://github.com/antoinerep)**.
 
-Co-créateurs, direction artistique, game design et bêta-testeurs : **Sam**, **Pab** et leur correspondant **Juju**. Merci à eux !
+Co-créateurs, direction artistique, game design et bêta-testeurs : **Sam**, **Pab**, **Jojo** et leur correspondant **Juju**. Merci à eux !
 
 ## Que du second degré
 

@@ -78,7 +78,7 @@ export class AboutPanel {
     who.dataset.testid = 'about-credits';
     el('h3', '', who, 'Qui sommes-nous ?');
     rich('p', who, ['Un projet personnel, fait pour rire, par ', { text: 'antoinerep', href: 'https://github.com/antoinerep' }, '.']);
-    el('p', '', who, 'Co-créateurs, direction artistique, game design et bêta-testeurs : Sam, Pab et leur correspondant Juju. Merci à eux !');
+    el('p', '', who, 'Co-créateurs, direction artistique, game design et bêta-testeurs : Sam, Pab, Jojo et leur correspondant Juju. Merci à eux !');
 
     const satire = el('section', 'about-sec', left);
     el('h3', '', satire, 'Que du second degré');
