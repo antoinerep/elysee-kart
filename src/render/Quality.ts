@@ -210,13 +210,18 @@ export class GraphicsQuality {
     return GRAPHICS_PRESETS[this.preset];
   }
 
-  /** pixelRatio visé (préréglage, palier dynamique, devicePixelRatio). */
-  targetPixelRatio(dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1): number {
+  /** pixelRatio de la course (préréglage, palier dynamique, devicePixelRatio), hors plafond passager. */
+  racePixelRatio(dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1): number {
     const s = this.settings;
-    if (!this.managed) return Math.min(dpr, this.externalRatio, this.ratioCap);
+    if (!this.managed) return Math.min(dpr, this.externalRatio);
     const cap = s.dynamic ? Math.min(s.maxPixelRatio, this.dyn.current.pixelRatio) : s.maxPixelRatio;
     // Écran non Retina : jamais au-dessus de 1 sauf palier < 1 (0,85).
-    return Math.min(dpr, cap, this.ratioCap);
+    return Math.min(dpr, cap);
+  }
+
+  /** pixelRatio à appliquer maintenant. */
+  targetPixelRatio(dpr?: number): number {
+    return Math.min(this.racePixelRatio(dpr), this.ratioCap);
   }
 
   setPreset(p: GraphicsPreset, persist = true): void {

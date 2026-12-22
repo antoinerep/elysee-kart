@@ -78,3 +78,57 @@ contre 7,7 / 17,5 ms à pixelRatio 1,5 : c'est le scénario « ça lagge » d'un
 - Allocations restantes (~65 Ko/frame) : liaisons WebGL de Chrome (`uniformMatrix4fv`), tri des objets transparents de
   three, `BotDriver.update` (src/ai), `Kart.step` (nombres flottants en boîte) ; GC mineurs < 1 ms.
 - DESIGN.md (§ boucle, § mobile) mentionne encore `MAX_STEPS_PER_FRAME = 8` → à mettre à jour par agent-game-designer.
+
+# Énergie, passe 1 : cadence et écrans calmes (22/12/2026)
+
+Retour PO : « ça rame un peu, ça fait chuter la batterie, ça fait chauffer les appareils ». L'indicateur n'est plus le
+temps par image mais le **temps occupé par seconde réelle** : (CPU + GPU par image) × images par seconde.
+
+## Mesure
+- Apple M2, Chrome headless (ANGLE Metal), 1440×900 à DPR 2 ; mobile : iPhone 13 paysage émulé, CPU ralenti ×4.
+- GPU : `EXT_disjoint_timer_query_webgl2` autour de chaque `render()` de la scène (hors aperçu du pilote et composition).
+  CPU : durée de `runFrame` et `TaskDuration` du fil principal (CDP). Chrome entier : somme des `cpuTime`
+  (`SystemInfo.getProcessInfo`), y compris services et processus GPU.
+- 3 passages de 8 s par état, versions alternées (ordre inversé un passage sur deux) sur une machine partagée :
+  charge de 6 à 71. Médiane [min-max]. Le CPU varie du simple au double selon la charge et la fréquence du processeur ;
+  le GPU est bien plus stable. Un écart de CPU inférieur à la dispersion n'est pas un résultat.
+- Écran 120 Hz **simulé** (rAF remplacé par une minuterie alignée sur 8,33 ms) : aucun écran 120 Hz sur la machine.
+- Mobile : le ralentissement ×4 occupe lui-même le processeur, la colonne « Chrome entier » n'y est pas exploitable.
+- La batterie d'un vrai téléphone n'est pas mesurée.
+
+## Avant / après (ms par seconde réelle)
+| État | images/s | GPU | fil principal | Chrome entier |
+|---|---|---|---|---|
+| Titre | 60 → 30 | 209 [205-239] → 58 [48-101] | 65 [48-92] → 52 [50-68] | 190 [143-280] → 163 [157-209] |
+| Choix du pilote | 60 → 30 | 210 [209-230] → 53 [51-66] | 96 [80-122] → 57 [47-60] | 341 [286-424] → 213 [172-217] |
+| Salon en ligne | 60 → 0 | 212 [209-313] → 0 [0-0] | 94 [69-142] → 4 [4-4] | 281 [208-380] → 20 [16-21] |
+| Course Lyon | 60 → 59 | 252 [248-262] → 258 [239-270] | 164 [111-181] → 155 [76-194] | 524 [363-660] → 528 [284-650] |
+| Course Marseille | 60 → 60 | 231 [179-235] → 227 [223-229] | 126 [69-193] → 138 [67-200] | 450 [274-638] → 469 [244-666] |
+| Course Monistrol | 59 → 60 | 246 [229-254] → 254 [254-277] | 143 [137-237] → 128 [122-234] | 499 [475-779] → 456 [413-827] |
+| Pause | 60 → 0 | 229 [227-266] → 0 [0-0] | 63 [59-157] → 4 [3-6] | 200 [191-444] → 17 [16-19] |
+| Écran partagé (Lyon) | 60 → 60 | 239 [234-239] → 238 [227-241] | 157 [121-256] → 164 [126-253] | 493 [393-810] → 548 [421-774] |
+| Titre, 120 Hz simulé | 120 → 30 | 437 [355-477] → 58 [58-71] | 113 [68-244] → 45 [26-82] | 305 [198-617] → 146 [80-238] |
+| Course Lyon, 120 Hz simulé | 120 → 60 | 501 [487-515] → 245 [244-262] | 172 [98-345] → 114 [86-222] | 490 [312-950] → 402 [274-765] |
+| Mobile ×4, titre | 60 → 30 | 72 [70-72] → 29 [28-29] | 199 [102-391] → 182 [174-239] | 952 [877-1099] → 945 [940-1004] |
+| Mobile ×4, course Lyon | 60 → 60 | 111 [111-112] → 110 [110-110] | 530 [453-642] → 522 [398-675] | 1177 [1118-1306] → 1195 [1064-1270] |
+
+En course sur un écran 60 Hz, rien ne change encore : c'est l'objet de la passe 2 (qualité automatique avec marge, rendu).
+
+## Livré
+1. **Limiteur** (`src/core/FrameLimiter.ts`) : une image sur N rafraîchissements, N entier, donc jamais d'alternance.
+   60 Hz → 60, 120 → 60, 240 → 60, 144 → 48, 90 → 45, 75 → 37,5 : la limite n'est pas dépassée, au prix d'une
+   cadence plus basse sur les écrans non multiples de 60 (`CAP_SLACK` pour en décider autrement ; « Sans limite » en
+   réglage). Graphismes › Images par seconde, mémorisé (`elysee-kart.fpsCap`). Physique à pas fixe inchangée.
+   Les seuils de la résolution dynamique et du repli mobile suivent la cadence visée.
+2. **Écrans calmes** (`src/core/framePlan.ts`) : menus et tableau final à 30 images par seconde, démo à pixelRatio 1 ;
+   démo figée sous un panneau (salon en ligne, Atelier, réglages, Grand Prix) ou après 60 s sans action ; pause et
+   téléphone en portrait : aucun dessin. Une action ou un réglage redessine pendant 0,35 s.
+   Quand rien n'est dessiné, la boucle passe sur une minuterie : un rAF en attente force Chrome à préparer une image
+   vide à chaque rafraîchissement (60 « commits » par seconde mesurés en pause, 0 ensuite).
+3. **Onglet masqué** : contexte audio suspendu, voix coupées ; l'hôte en ligne simule sans calcul visuel et garde son
+   contexte audio.
+- Corrigé au passage : en écran partagé, un changement de palier dynamique relevait le pixelRatio au-dessus de 1.
+
+## À suivre (passe 2)
+- Qualité automatique avec marge, départ mobile plus bas, économie de batterie ; ombres, HUD, minimap, saccades.
+- En écran partagé, un changement de palier dynamique remet encore la carte d'ombres à la taille du solo.
