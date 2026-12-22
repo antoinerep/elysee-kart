@@ -28,7 +28,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
 | 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
 | 17 | **Nouveau circuit très dur** : montée étroite qui serpente, sans barrières, avec des sauts ; en cas de chute, retour au départ de la course. À prévoir : bots capables de tenir la piste, règle de chute en ligne et à 2 joueurs, difficulté affichée dans le menu | basse | fort | à faire (demande du PO, non prioritaire) ; commencer par le tracé et les règles (game designer) |
-| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | (a) en cours |
+| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | (a) fait → `docs/research-pilotes-2.md` ; (b) en deux lots : d’abord les 6 noms demandés, puis les autres au choix du PO |
 
 ## Phase 0 — Recherche & cadrage
 - [x] Rapport de recherche technique, roster 2027, repères des 4 villes, DA → `docs/RESEARCH.md` (agent-researcher)
