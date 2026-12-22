@@ -11,8 +11,12 @@ import * as T from './tuning';
 export interface GlideSimOptions {
   difficulty?: Difficulty;
   stats?: KartStats;
-  /** Vitesse au pied du tremplin (× vmax du kart). Défaut 1. */
+  /** Vitesse au pied du tremplin (× vmax du kart, bonus de pièces compris). Défaut 1. */
   entrySpeed?: number;
+  /** Pièces portées (0..COIN_MAX) : même bonus que `CoinSystem`. Défaut 0. */
+  coins?: number;
+  /** Boost déjà actif au pied du tremplin (durée s, multiplicateur). Défaut : aucun. */
+  boost?: { duration: number; mult: number };
   /** Écart latéral au centre du tremplin (m, + à droite). Défaut 0. */
   lateral?: number;
   /** Posture tenue, ou décidée à chaque pas. Défaut 0. */
@@ -52,7 +56,9 @@ export function simulateGlide(track: TrackData, rampIndex: number, o: GlideSimOp
   start.x += -f.z * (o.lateral ?? 0);
   start.z += f.x * (o.lateral ?? 0);
   k.reset(start, Math.atan2(f.x, f.z));
-  const v = k.vmax * (o.entrySpeed ?? 1);
+  k.coinSpeedMult = 1 + T.COIN_SPEED_PER_COIN * Math.min(T.COIN_MAX, o.coins ?? 0);
+  if (o.boost) k.setBoost(o.boost.duration, o.boost.mult);
+  const v = k.vmax * k.coinSpeedMult * (o.entrySpeed ?? 1);
   k.velocity.set(f.x * v, 0, f.z * v);
   const inp: KartInput = { steer: 0, throttle: 1, brake: 0, drift: false, trick: false, useItem: false };
   const r: GlideSimResult = { outcome: 'none', time: 0, glideTime: 0, distance: 0, landT: 0, pastLanding: 0, lateral: 0, landSpeed: 0, offroad: false, aligned: false, rings: 0, apex: 0 };

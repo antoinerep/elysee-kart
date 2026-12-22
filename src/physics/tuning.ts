@@ -118,6 +118,8 @@ export const GLIDE_STICK_THRESHOLD = 0.6;
 export const GLIDE_STICK_RATIO = 1.2;
 /** Un boost n'accélère pas le vol au-delà de ce multiplicateur. */
 export const GLIDE_BOOST_MULT_MAX = 1.2;
+/** Part du bonus de vitesse des pièces conservée du décollage au sol (0 = un vol identique avec 0 ou 10 pièces). */
+export const GLIDE_COIN_SPEED_SHARE = 0;
 /** Atterrissage aligné : écart max (rad) cap ↔ vitesse et cap ↔ sens de la piste… */
 export const GLIDE_LAND_ALIGN_VELOCITY = 0.26;
 export const GLIDE_LAND_ALIGN_TRACK = 0.6;

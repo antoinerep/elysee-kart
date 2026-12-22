@@ -451,7 +451,13 @@ export class Kart implements KartControl {
     const ramp = this.track.ramps[this.lastRamp];
     if (!ramp?.glide) return;
     const v = Math.hypot(this.velocity.x, this.velocity.z);
-    if (this.velocity.x * ramp.forward.x + this.velocity.z * ramp.forward.z >= v * T.GLIDE_RAMP_MIN_DOT) this.armGlide();
+    if (this.velocity.x * ramp.forward.x + this.velocity.z * ramp.forward.z >= v * T.GLIDE_RAMP_MIN_DOT && this.armGlide())
+      this.velocity.multiplyScalar(this.glideCoinMult() / this.coinSpeedMult);
+  }
+
+  /** Bonus de vitesse des pièces en vol. Retiré aussi de l'élan au décollage : les réceptions sont réglées sans pièces. */
+  private glideCoinMult(): number {
+    return 1 + (this.coinSpeedMult - 1) * T.GLIDE_COIN_SPEED_SHARE;
   }
 
   /** Initialise un vol depuis le tremplin `lastRamp`. */
@@ -802,7 +808,7 @@ export class Kart implements KartControl {
     const base =
       this.vmax *
       this.externalSpeedMult *
-      this.coinSpeedMult *
+      (this.glideFlight ? this.glideCoinMult() : this.coinSpeedMult) *
       this.surfaceSpeedMult *
       (this.slowTime > 0 ? this.slowMult : 1) *
       (this.slipstreamActive ? T.SLIPSTREAM_VMAX_MULT : 1);

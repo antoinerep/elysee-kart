@@ -74,6 +74,24 @@ describe('vol plané en ligne', () => {
     expect(r.snaps).toBeLessThanOrEqual(1);
   });
 
+  it('10 pièces : bonus retiré au décollage chez l’hôte comme chez l’invité, sans recalage de plus', () => {
+    const mult = 1 + T.COIN_MAX * T.COIN_SPEED_PER_COIN;
+    let gap = 0;
+    let fastest = 0;
+    const r = session(24, 50, (h, c) => {
+      h.karts[1].coinSpeedMult = c.karts[0].coinSpeedMult = mult;
+      if (!h.karts[1].gliding || !c.karts[0].gliding) return;
+      gap = Math.max(gap, Math.abs(h.karts[1].position.y - c.karts[0].position.y));
+      if (h.karts[1].boostTime <= 0 && h.karts[1].glideTime > 1) fastest = Math.max(fastest, h.karts[1].speed);
+    });
+    expect(r.client.karts[0].glideLandCount).toBeGreaterThan(0);
+    expect(r.client.karts[0].glideLandCount).toBe(r.host.karts[1].glideLandCount);
+    expect(fastest).toBeGreaterThan(0);
+    expect(fastest).toBeLessThan(r.host.karts[1].vmax * 1.02);
+    expect(gap).toBeLessThan(3);
+    expect(r.snaps).toBeLessThanOrEqual(1);
+  });
+
   it('un choc décidé par l’hôte ferme aussi le parachute chez l’invité', () => {
     let hit = -1;
     let step = 0;
