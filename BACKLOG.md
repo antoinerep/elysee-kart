@@ -16,14 +16,14 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | haute | faible | **fait** : les pièces ne comptent plus en vol |
 | 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | **publié le 2026-12-22 (v0.5.0)** |
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit et assemblé, en test avant publication |
-| 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | écrit, en test avec le mobile |
-| 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | écrit, sort avec le mobile |
+| 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | **publié le 2026-12-22** |
+| 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | **publié le 2026-12-22** |
 | 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | en cours |
-| 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | en cours |
+| 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | écrit, dernières vérifications en ligne |
 | 25 | Test « À propos » instable (1 fois sur 2, déjà en 0.5) : panneau parfois encore ouvert après Entrée puis Échap, ou écran titre très lent ; vérifier si c'est un vrai défaut | moyenne | faible | à faire, après la passe énergie |
 | 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | en cours |
-| 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | à faire, dès qu'un agent se libère |
-| 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | avec 27 |
+| 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | en cours |
+| 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | en cours, avec 27 |
 | 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | à faire, un par un |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
