@@ -9,7 +9,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 
 | # | Sujet | Urgence | Effort | État |
 |---|---|---|---|---|
-| 1 | v0.4 : relais de secours en ligne, choix « 2 joueurs » visible | bloquant | — | écrit, en test avant publication |
+| 1 | v0.4 : relais de secours en ligne, choix « 2 joueurs » visible | — | — | **publié le 2026-12-22 (v0.4.0)**, essai par vrais relais publics réussi ; à confirmer chez les joueurs bloqués |
 | 2 | Mobile : voir le code qu'on tape pour rejoindre | bloquant | — | écrit, à vérifier et publier |
 | 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | en cours |
 | 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | en cours |
