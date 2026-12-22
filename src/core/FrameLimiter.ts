@@ -58,6 +58,12 @@ export class FrameLimiter {
     this.forced = true;
   }
 
+  /** La boucle est passée par une minuterie : le prochain intervalle ne mesure pas l'écran. */
+  interrupt(): void {
+    this.lastTick = -1;
+    this.lastFrame = -1;
+  }
+
   /** Durée visée entre deux images (ms) : sert de budget à la qualité automatique. */
   get budgetMs(): number {
     const base = 1000 / 60;

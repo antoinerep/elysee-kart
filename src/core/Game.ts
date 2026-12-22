@@ -48,6 +48,7 @@ import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecor
 import { formatTime } from './LapTimer';
 import { GraphicsQuality } from '../render/Quality';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
+import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from './framePlan';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
 import { AccessibilitySettings } from '../ui/AccessibilitySettings';
 import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
@@ -185,6 +186,20 @@ export class Game {
   /** Limite d'images par seconde choisie par le joueur (panneau Graphismes) et limiteur de la boucle. */
   fpsCap: FpsCap = loadFpsCap();
   readonly limiter = new FrameLimiter(this.fpsCap);
+  /** Régime de la boucle selon l'écran affiché (framePlan.ts) et dernière action du joueur. */
+  readonly activity = new Activity(window);
+  readonly plan: FramePlan = { fps: 0, demo: true, draw: true, previews: true };
+  private readonly loop: LoopState = { menu: true, paused: false, onlinePaused: false, results: false, covered: false, obscured: false, handling: false, idle: 0, awake: true };
+  /** Écrans ouverts par main.ts qui recouvrent la démo des menus (salon en ligne…). */
+  readonly covers: (() => boolean)[] = [];
+  /** Rien de la 3D n'est visible (téléphone en portrait), branché par src/mobile. */
+  obscured: (() => boolean) | null = null;
+  /** Appelé au début de chaque image calculée (src/mobile : contrôles tactiles, vibrations). */
+  beforeFrame: ((now: number) => void) | null = null;
+  /** Images par seconde mesurées en course (les menus et la pause tournent volontairement moins vite). */
+  raceFps = 0;
+  /** Images réellement calculées / dessinées (debug, tests). */
+  readonly frameCount = { run: 0, drawn: 0 };
   /** Panneau « Graphismes » (touche G). */
   readonly graphicsSettings: GraphicsSettings;
   /** Panneau « Accessibilité » (titre, pause) : aides à la conduite, mode daltonien, contraste, mouvements réduits. */
@@ -345,6 +360,8 @@ export class Game {
         if (this.track) this.split.scaleLods(this.track.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * s);
       },
     });
+    this.graphics.onChange = () => this.activity.wake();
+    this.activity.onWake = () => this.wakeUp();
     this.statusIcons = new StatusIcons(8);
     this.scene.add(this.statusIcons.root);
     this.telegraph = new Telegraph();
@@ -402,7 +419,7 @@ export class Game {
       this.input.clearEdges();
       if (open && this.mode === 'race' && !this.paused && !this.hud.resultsOpen) this.setPaused(true);
     };
-    this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.stats.fps);
+    this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.raceFps);
     this.graphicsSettings.onUiSound = (kind) => this.sfx(kind);
     this.graphicsSettings.onToggle = this.audioSettings.onToggle;
     this.a11ySettings = new AccessibilitySettings(hudRoot);
@@ -595,18 +612,13 @@ export class Game {
     this.applySplitLayout();
   }
 
-  /** Pixel ratio du solo, restauré en sortant de l'écran partagé. */
-  private soloPixelRatio = 0;
-
   /** Préréglage « Écran partagé » (DESIGN §12.1) : pixelRatio 1, shadow map 1024 / 80 m, brouillard × 0,75. */
   private applySplitQuality(on: boolean): void {
     const r = this.renderer;
     const sh = this.sun.shadow;
     const sc = sh.camera;
-    if (on) {
-      this.soloPixelRatio = r.getPixelRatio();
-      r.setPixelRatio(Math.min(this.soloPixelRatio, SPLIT_PIXEL_RATIO));
-    } else if (this.soloPixelRatio > 0) r.setPixelRatio(this.soloPixelRatio);
+    // Plafond (et non valeur) : la résolution dynamique ne peut plus remonter au-dessus en écran partagé.
+    this.graphics.setRatioCap(on ? SPLIT_PIXEL_RATIO : this.mode === 'menu' ? MENU_PIXEL_RATIO : Infinity);
     r.setSize(window.innerWidth, window.innerHeight);
     const size = on ? SPLIT_SHADOW_MAP : SOLO_SHADOW_MAP;
     const half = on ? SPLIT_SHADOW_HALF : SOLO_SHADOW_HALF;
@@ -774,6 +786,7 @@ export class Game {
     // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
     this.applyKeyLabels();
     this.applySplitLayout();
+    this.graphics.setRatioCap(opts.demo ? MENU_PIXEL_RATIO : this.split.layout !== 'none' ? SPLIT_PIXEL_RATIO : Infinity);
     this.minimap.bind(this.race, this.track, { trackId: this.trackId, localHumans: opts.demo ? 1 : this.localPlayers });
     this.acc = 0;
 
@@ -1256,7 +1269,7 @@ export class Game {
   /** Limite d'images par seconde (0 = sans limite), mémorisée. */
   setFpsCap(cap: FpsCap, persist = true): void {
     this.fpsCap = cap;
-    this.limiter.setLimit(cap);
+    this.updatePlan();
     if (persist) saveFpsCap(cap);
   }
 
@@ -1267,6 +1280,7 @@ export class Game {
 
   setPaused(v: boolean): void {
     this.paused = v;
+    this.activity.wake(WAKE_PAUSE_S);
     this.hud.showPause(v);
     this.audio.setPaused(v);
   }
@@ -1385,6 +1399,7 @@ export class Game {
   private handleMenuActions(): void {
     const input = this.input;
     for (let a = input.nextMenuAction(); a !== null; a = input.nextMenuAction()) {
+      this.activity.input(); // y compris à la manette, qui n'émet pas d'événement
       if (this.modalOpen()) continue; // panneau externe (ex. retour des joueurs) : il gère ses propres touches
       if (this.controls.open) {
         this.controls.nav(a);
@@ -1425,9 +1440,70 @@ export class Game {
   }
 
   private frame = (now: number): void => {
-    requestAnimationFrame(this.frame);
-    if (this.limiter.tick(now)) this.runFrame(now);
+    try {
+      if (this.limiter.tick(now)) this.runFrame(now);
+    } finally {
+      this.schedule(); // une erreur ponctuelle n'arrête pas la boucle
+    }
   };
+
+  /**
+   * Prochaine image. Rien à dessiner : simple minuterie, car un `requestAnimationFrame` en attente oblige le
+   * navigateur à préparer une image à chaque rafraîchissement, même vide. Un réveil (`Activity`) reprend aussitôt.
+   */
+  private schedule(): void {
+    if (this.plan.draw || this.activity.awake || document.hidden) {
+      requestAnimationFrame(this.frame);
+      return;
+    }
+    this.stillTimer = window.setTimeout(this.stillFrame, 1000 / CALM_FPS);
+  }
+
+  /** Temps simulé sans mise à jour du visuel (s). */
+  private visualLag = 0;
+  private stillTimer = 0;
+  private stillFrame = (): void => {
+    this.stillTimer = 0;
+    this.limiter.interrupt();
+    try {
+      this.runFrame(performance.now());
+    } finally {
+      this.schedule();
+    }
+  };
+
+  /** Action ou changement : image immédiate dans les écrans calmes ; en course, la cadence reste régulière. */
+  private wakeUp(): void {
+    if (this.plan.fps > 0) this.limiter.force();
+    if (!this.stillTimer) return;
+    window.clearTimeout(this.stillTimer);
+    this.stillTimer = 0;
+    requestAnimationFrame(this.frame);
+  }
+
+  /** Choisit le régime de l'image en cours et la cadence des suivantes. */
+  private updatePlan(): FramePlan {
+    const s = this.loop;
+    const podium = this.gp.podium !== null;
+    const replay = this.replay.playing || this.replay.photo.open;
+    s.menu = this.mode === 'menu';
+    s.paused = !s.menu && !replay && this.paused && !this.net;
+    s.onlinePaused = !s.menu && this.paused && this.net !== null;
+    // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
+    s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
+    s.covered = this.workshop.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
+    for (const c of this.covers) if (c()) s.covered = true;
+    s.obscured = this.obscured?.() ?? false;
+    s.handling = this.workshop.open || this.replay.photo.open;
+    s.idle = this.activity.idle;
+    s.awake = this.activity.awake;
+    const drew = this.plan.draw;
+    planFrame(s, this.plan);
+    // Animations CSS permanentes suspendues avec l'image (sinon le navigateur recompose l'écran sans arrêt).
+    if (drew !== this.plan.draw) document.documentElement.classList.toggle('still', !this.plan.draw);
+    this.limiter.setLimit(effectiveFps(this.fpsCap, this.plan.fps));
+    return this.plan;
+  }
 
   /** Onglet en arrière-plan (hôte en ligne) : le navigateur n'appelle plus `frame`, une minuterie prend la suite. */
   backgroundFrame(): void {
@@ -1436,6 +1512,8 @@ export class Game {
 
   private runFrame(now: number): void {
     const workStart = performance.now();
+    this.frameCount.run++;
+    this.beforeFrame?.(now);
     if (this.lastTime < 0) this.lastTime = now;
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
@@ -1443,10 +1521,12 @@ export class Game {
     if (rawDt > 0) {
       const inst = 1 / rawDt;
       this.stats.fps = this.stats.fps === 0 ? inst : this.stats.fps * 0.95 + inst * 0.05;
+      if (this.mode === 'race' && this.plan.fps === 0) this.raceFps = this.stats.fps;
       this.stats.frameMs = this.stats.frameMs * 0.95 + rawDt * 1000 * 0.05;
     }
     // Replay / mode photo : la course est suspendue, rendu dédié.
     if (this.replay.playing || this.replay.photo.open) {
+      this.updatePlan();
       this.replayFrame(dt);
       return;
     }
@@ -1491,6 +1571,15 @@ export class Game {
       if (this.startReplay(this.replay.promptActive ? this.replay.promptKind : 'finish')) return;
     }
     if (photoPressed && this.mode === 'race' && !this.gp.overlayOpen && this.openPhoto()) return;
+
+    const plan = this.updatePlan();
+    // Menus : démo recouverte par un panneau ou laissée sans action → figée, son image reste à l'écran.
+    if (this.mode === 'menu' && !plan.demo) {
+      this.updateAudio(dt, false);
+      this.renderPreviews(dt, plan);
+      if (plan.draw) this.drawScene();
+      return;
+    }
 
     const net = inRace ? this.net : null;
     const playing = (!this.paused || net !== null) && this.race === race; // en ligne : pas de pause
@@ -1565,6 +1654,20 @@ export class Game {
 
     // Tutoriel : validation des étapes (peut reconstruire la course : après tout usage de `race` ci-dessus).
     if (playing && inRace && this.tutorial.active) this.tutorial.update(dt);
+
+    // Rien à dessiner (pause, portrait, tableau final laissé seul) : la course avance si elle le doit, le visuel attend.
+    if (!plan.draw && this.mode === 'race' && !this.gp.podium) {
+      if (!this.gp.overlayOpen) {
+        this.hud.update(dt, this.race, this.stats.fps);
+        if (duo) this.hud2.update(dt, this.race, this.stats.fps);
+      }
+      this.battle?.update(dt, this.time, this.renderPos, this.allYaws, this.cameraRig.camera);
+      this.updateAudio(dt, playing);
+      if (playing) this.visualLag += dt;
+      return;
+    }
+    if (this.visualLag > 0.5) for (const rig of this.split.rigs) rig.snap(); // la caméra ne traverse pas le circuit pour rattraper
+    this.visualLag = 0;
 
     // Interpolation du visuel de tous les karts
     const cur = this.race;
@@ -1669,21 +1772,35 @@ export class Game {
     }
     if (this.mode === 'race' && this.battle) this.battle.update(dt, this.time, this.renderPos, this.allYaws, this.cameraRig.camera);
     this.updateAudio(dt, playing && this.mode === 'race');
-    if (this.mode === 'menu' && this.menus.screen === 'character') this.preview.render(dt);
-    if (this.workshop.open) this.workshop.render(dt);
+    this.renderPreviews(dt, plan);
     const podium = this.gp.podium;
     if (podium) {
       // Grand Prix : podium 3D (scène dédiée, décor de la dernière ville) à la place de la course.
-      podium.update(dt);
-      podium.render(this.renderer);
-    } else if (document.hidden) {
-      // Hôte en arrière-plan : on simule, on ne dessine pas.
-    } else if (splitView) this.split.render(this.renderer, this.scene, this.models, this.tags);
-    else this.renderer.render(this.scene, this.cameraRig.camera);
-    this.stats.drawCalls = this.renderer.info.render.calls;
-    this.stats.triangles = this.renderer.info.render.triangles;
+      if (plan.draw) {
+        podium.update(dt);
+        podium.render(this.renderer);
+        this.frameCount.drawn++;
+        this.stats.drawCalls = this.renderer.info.render.calls;
+        this.stats.triangles = this.renderer.info.render.triangles;
+      }
+    } else if (plan.draw && !document.hidden) this.drawScene(); // hôte en arrière-plan : on simule, on ne dessine pas
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
     if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart, this.limiter.budgetMs);
+  }
+
+  /** Aperçus 3D du pilote et de l'Atelier : seulement quand ils sont visibles. */
+  private renderPreviews(dt: number, plan: FramePlan): void {
+    if (!plan.previews) return;
+    if (this.workshop.open) this.workshop.render(dt);
+    else if (this.mode === 'menu' && this.menus.screen === 'character' && !this.loop.covered) this.preview.render(dt);
+  }
+
+  private drawScene(): void {
+    if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags);
+    else this.renderer.render(this.scene, this.cameraRig.camera);
+    this.frameCount.drawn++;
+    this.stats.drawCalls = this.renderer.info.render.calls;
+    this.stats.triangles = this.renderer.info.render.triangles;
   }
 
   // ───────────────────────── Replay instantané & mode photo (src/replay) ─────────────────────────
@@ -1955,6 +2072,8 @@ export class Game {
 }
 
 const NO_BOTS: BotEngineState[] = [];
+/** Démo derrière les menus, sous un voile : inutile de la dessiner en haute résolution. */
+const MENU_PIXEL_RATIO = 1;
 /** Ombres du solo (taille de la shadow map, demi-côté du frustum en m) — valeurs du constructeur. */
 const SOLO_SHADOW_MAP = 2048;
 const SOLO_SHADOW_HALF = 38;

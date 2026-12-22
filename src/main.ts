@@ -248,8 +248,6 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
 const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });
 attachGlideAudio(game); // sons du vol plané
 const mobile = setupMobile(game); // avant game.run() : la qualité s'applique avant la 1re compilation des matériaux
-// Perf : préréglage mobile (ou ?quality=…) actif → src/mobile pilote pixelRatio / ombres, la qualité desktop s'efface.
-if (mobile.quality !== 'high') game.graphics.setManaged(false);
 registerServiceWorker();
 // Nouveau déploiement : si un nouveau service worker prend la main peu après le chargement (la page affichée
 // vient de l'ancien cache), on recharge une fois pour servir la nouvelle version (jamais en pleine partie).
@@ -262,6 +260,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.serviceWor
 // En ligne : écran « Salon de l'Élysée » (titre → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
 const lobby = new LobbyUI(hudRoot, game, tracks);
 game.menus.onOnline = () => lobby.show();
+game.covers.push(() => lobby.open);
 // Mesure d'audience GA4 + bandeau de consentement (inerte sans ID de mesure) — avant joinFromUrl (événement online_join).
 const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
 void lobby.joinFromUrl();
@@ -291,7 +290,7 @@ const feedback = new FeedbackLauncher(hudRoot, () => {
     diff: inRace && !game.battle ? String(game.race.difficulty) : '',
     mode,
     dev: mobile.enabled ? 'mobile' : 'desktop',
-    fps: Math.max(0, Math.min(999, Math.round(game.stats.fps))),
+    fps: Math.max(0, Math.min(999, Math.round(game.raceFps || game.stats.fps))),
   };
 });
 game.modals.push(() => feedback.open);

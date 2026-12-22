@@ -87,6 +87,7 @@ export class DynamicResolution {
   private sumWork = 0;
   private count = 0;
   private winTime = 0;
+  private budget = DYN_REF_MS;
   private sinceChange = 0;
   private upBlock = 0;
   private upBlockLen = DYN_UP_BLOCK;
@@ -117,6 +118,11 @@ export class DynamicResolution {
    * (à 30 images par seconde, 33 ms par image n'est pas un retard).
    */
   push(frameMs: number, workMs = frameMs, budgetMs = DYN_REF_MS): boolean {
+    if (budgetMs !== this.budget) {
+      // Changement de cadence (pause, tableau final) : on ne mélange pas deux régimes dans la même moyenne.
+      if (Math.abs(budgetMs - this.budget) > 1) this.clearWindow();
+      this.budget = budgetMs;
+    }
     if (!(frameMs > 0) || frameMs > DYN_HITCH_MS) return false;
     const dt = frameMs / 1000;
     this.sinceChange += dt;
@@ -185,6 +191,10 @@ export class GraphicsQuality {
   readonly dyn = new DynamicResolution();
   /** false = un autre système (mobile) pilote pixelRatio / ombres ; on ne touche plus à rien. */
   managed = true;
+  /** pixelRatio maximal imposé par l'autre système quand `managed` est faux. */
+  externalRatio = 1.5;
+  /** Plafond passager (démo derrière les menus), appliqué quel que soit le système qui pilote. */
+  private ratioCap = Infinity;
   /** Changements de palier dynamiques (debug / tests). */
   dynChanges = 0;
   onChange: (() => void) | null = null;
@@ -203,9 +213,10 @@ export class GraphicsQuality {
   /** pixelRatio visé (préréglage, palier dynamique, devicePixelRatio). */
   targetPixelRatio(dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1): number {
     const s = this.settings;
+    if (!this.managed) return Math.min(dpr, this.externalRatio, this.ratioCap);
     const cap = s.dynamic ? Math.min(s.maxPixelRatio, this.dyn.current.pixelRatio) : s.maxPixelRatio;
     // Écran non Retina : jamais au-dessus de 1 sauf palier < 1 (0,85).
-    return Math.min(dpr, cap);
+    return Math.min(dpr, cap, this.ratioCap);
   }
 
   setPreset(p: GraphicsPreset, persist = true): void {
@@ -221,6 +232,18 @@ export class GraphicsQuality {
     this.apply();
   }
 
+  /** Plafonne la résolution (Infinity = aucun plafond). */
+  setRatioCap(cap: number): void {
+    if (cap === this.ratioCap) return;
+    this.ratioCap = cap;
+    this.applyRatio();
+  }
+
+  applyRatio(): void {
+    const pr = this.targetPixelRatio();
+    if (Math.abs(this.t.renderer.getPixelRatio() - pr) > 1e-3) this.t.renderer.setPixelRatio(pr);
+  }
+
   /** Laisse (false) ou reprend (true) la main sur le renderer. */
   setManaged(v: boolean): void {
     this.managed = v;
@@ -232,8 +255,7 @@ export class GraphicsQuality {
     if (!this.managed) return;
     const { renderer, scene, sun, particles } = this.t;
     const s = this.settings;
-    const pr = this.targetPixelRatio();
-    if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) renderer.setPixelRatio(pr);
+    this.applyRatio();
     const shadowSize = s.dynamic ? Math.min(s.shadowMapSize, this.dyn.current.shadowMapSize) : s.shadowMapSize;
     if (renderer.shadowMap.enabled !== s.shadows) {
       renderer.shadowMap.enabled = s.shadows;
