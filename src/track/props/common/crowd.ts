@@ -61,15 +61,15 @@ function personGeometry(): THREE.BufferGeometry {
     }
   };
   /** Tronc de pyramide sans dessous : base (wx, wz) à y0, sommet (tx, tz) à y1. */
-  const frustum = (cx: number, y0: number, y1: number, wx: number, wz: number, tx: number, tz: number, p: Part, w: (y: number) => [number, number], top: boolean, cz = 0): void => {
+  const frustum = (cx: number, y0: number, y1: number, wx: number, wz: number, tx: number, tz: number, p: Part, w: (y: number) => [number, number], top: boolean, cz = 0, skipIn = false): void => {
     const B = [[-wx, wz], [wx, wz], [wx, -wz], [-wx, -wz]].map(([x, z]) => [cx + x, y0, cz + z]);
     const T = [[-tx, tz], [tx, tz], [tx, -tz], [-tx, -tz]].map(([x, z]) => [cx + x, y1, cz + z]);
-    for (let i = 0; i < 4; i++) quad(B[i], B[(i + 1) % 4], T[(i + 1) % 4], T[i], p, w);
+    for (let i = 0; i < 4; i++) if (!(skipIn && i === (cx < 0 ? 1 : 3))) quad(B[i], B[(i + 1) % 4], T[(i + 1) % 4], T[i], p, w);
     if (top) quad(T[0], T[1], T[2], T[3], p, w);
   };
   const still = (): [number, number] => [0, 0];
   for (const s of [-1, 1]) {
-    frustum(s * 0.11, 0, 0.85, 0.08, 0.1, 0.11, 0.12, Part.Pants, (y) => [0, y < 0.1 ? s : 0], false);
+    frustum(s * 0.11, 0, 0.85, 0.08, 0.1, 0.11, 0.12, Part.Pants, (y) => [0, y < 0.1 ? s : 0], false, 0, true);
     // bras : une lame à deux faces, de l'épaule à la main
     const sh = [s * 0.25, 1.38, 0.02];
     const ha = [s * 0.38, 0.85, 0.06];

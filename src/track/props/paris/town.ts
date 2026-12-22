@@ -3,6 +3,7 @@
  * pignons à fenêtres, à lierre ou à vieille publicité), styles d'îlots et silhouettes de l'horizon.
  * Les publicités peintes sont inventées. Outils : src/track/props/common/ (facadeAtlas, cityBlocks, skyline).
  */
+import { mulberry32 } from '../../TrackBuilder';
 import type { BlockStyle } from '../common/cityBlocks';
 import { createFacadeAtlas, type AtlasCell, type FacadeAtlas, type FacadeBrush } from '../common/facadeAtlas';
 import type { SkylineLayer } from '../common/skyline';
@@ -94,10 +95,11 @@ function colonnade(p: FacadeBrush): void {
 /** Maison de Montmartre : 8 m × 9,5 m, crépi clair (teinté par maison), volets, commerce ou porte. */
 function village(p: FacadeBrush, shutter: string, kind: 'cafe' | 'porte' | 'atelier'): void {
   p.rect(0, 0, 8, 9.5, '#fbf4e4');
+  const rand = mulberry32(9);
   for (let k = 0; k < 40; k++) {
-    const x = (k * 37) % 79;
-    const y = (k * 53) % 95;
-    p.rect(x / 10, y / 10, x / 10 + 0.5, y / 10 + 0.12, 'rgba(140,112,76,0.12)');
+    const x = rand() * 7.6;
+    const y = rand() * 9.3;
+    p.rect(x, y, x + 0.5, y + 0.12, 'rgba(140,112,76,0.12)');
   }
   p.rect(0, 0, 8, 0.7, '#cdbfa4');
   if (kind === 'cafe') {
@@ -140,10 +142,11 @@ function village(p: FacadeBrush, shutter: string, kind: 'cafe' | 'porte' | 'atel
 
 /** Fond de pignon : crépi patiné, conduits de cheminée. */
 function gableBase(p: FacadeBrush): void {
+  const rand = mulberry32(3);
   p.rect(0, 0, p.mw, p.mh, '#e9dcc2');
   for (let k = 0; k < 60; k++) {
-    const x = ((k * 61) % 97) / 97;
-    const y = ((k * 43) % 89) / 89;
+    const x = rand();
+    const y = rand();
     p.rect(x * p.mw, y * p.mh, x * p.mw + 0.7, y * p.mh + 0.2, k % 2 ? 'rgba(120,96,62,0.13)' : 'rgba(255,250,236,0.4)');
   }
   p.rect(p.mw * 0.9, 0, p.mw * 0.94, p.mh, 'rgba(110,86,56,0.3)');
@@ -151,6 +154,7 @@ function gableBase(p: FacadeBrush): void {
 
 function gableAd(p: FacadeBrush, lines: ReadonlyArray<string>, bg: string, fg: string, accent: string): void {
   gableBase(p);
+  const rand = mulberry32(11);
   const { mw, mh } = p;
   p.rect(mw * 0.08, mh * 0.3, mw * 0.86, mh * 0.92, accent);
   p.rect(mw * 0.11, mh * 0.325, mw * 0.83, mh * 0.895, bg);
@@ -159,8 +163,8 @@ function gableAd(p: FacadeBrush, lines: ReadonlyArray<string>, bg: string, fg: s
   p.text(lines[2], mw * 0.47, mh * 0.42, mh * 0.08, mw * 0.62, fg, 'italic');
   // patine : la peinture s'efface
   for (let k = 0; k < 70; k++) {
-    const x = ((k * 71) % 101) / 101;
-    const y = ((k * 37) % 103) / 103;
+    const x = rand();
+    const y = rand();
     p.rect(mw * (0.08 + x * 0.76), mh * (0.3 + y * 0.6), mw * (0.1 + x * 0.76), mh * (0.315 + y * 0.6), 'rgba(233,220,194,0.55)');
   }
 }
@@ -202,10 +206,11 @@ const CELLS: Record<string, AtlasCell> = {
     paint: (p) => {
       gableBase(p);
       p.window(7.2, 6.6, 1, 1.4, '#d9c9a6');
+      const rand = mulberry32(5);
       const tones = ['#3f6b33', '#4f8240', '#5d9449', '#35592c'];
-      for (let k = 0; k < 520; k++) {
-        const u = ((k * 61) % 199) / 199;
-        const v = ((k * 97) % 211) / 211;
+      for (let k = 0; k < 700; k++) {
+        const u = rand();
+        const v = rand();
         const top = 8.6 - Math.abs(u - 0.35) * 7.5 + Math.sin(u * 19) * 0.9;
         if (v * 10 > top) continue;
         p.rect(u * 9.6, v * 10, u * 9.6 + 0.55, v * 10 + 0.45, tones[k % 4]);

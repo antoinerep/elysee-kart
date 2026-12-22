@@ -14,11 +14,12 @@ import {
   carGeometry,
   lampGeometry,
 } from './instances';
-import { createGroundDetail, dropTriangles, type GroundKind } from '../common/groundDetail';
+import { createGroundDetail, dropUndersides, keepTriangles, trackCoords, type GroundKind } from '../common/groundDetail';
 import { addPigeons } from '../common/crowd';
 import { topiary, treeClipped, treeRound } from '../common/trees';
 import { ParisVille, SOL } from './ville';
 import { VILLAGE_STYLE } from './town';
+import { weldStrips } from '../common/simplify';
 import { ParisLife, addEasel, addScooters, addSentryBox, addStairs, addVineyard, addWindmill } from './vie';
 import {
   addAgencyPanelFrame,
@@ -660,8 +661,13 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     const sc = { x: h.x - 58, z: h.z };
     kit.put(ground, frameAt(sc.x, 0, sc.z), kit.cyl12, 0, (yTop - 0.05 + groundY - 1) / 2, 0, 28, yTop - 0.05 - (groundY - 1), 28, PARIS.lawn);
     kit.put(ground, frameAt(sc.x, yTop - 0.02, sc.z), kit.box, 0, 0, 0, 34, 0.04, 34, PARIS.pave);
-    addSacreCoeur(kit, props, frameAt(sc.x - 2, yTop - 0.05, sc.z, Math.PI / 2));
+    // la basilique domine : terrasse de 3 m, grand escalier et ifs face à l'épingle
+    kit.put(ground, frameAt(sc.x - 2, yTop - 0.05, sc.z), kit.box, 0, 1.5, 0, 36, 3, 36, PARIS.stoneShade);
+    addSacreCoeur(kit, props, frameAt(sc.x - 5, yTop + 2.95, sc.z, Math.PI / 2));
+    addStairs(kit, props, frameAt(sc.x + 23, yTop - 0.05, sc.z, Math.PI / 2), 12, 9);
+    for (const dz of [-14, -10, 10, 14]) treeSpots.push([sc.x + 20, yTop - 0.05, sc.z + dz, 1, 2]);
     exclusions.push({ x: sc.x, z: sc.z, r: 34 });
+    occ.markPolygon([[sc.x - 30, sc.z - 32], [h.x, sc.z - 26], [h.x, sc.z + 26], [sc.x - 30, sc.z + 32]]);
     // la Butte : vigne, moulin, escaliers, place du Tertre et ses peintres
     {
       const ok = (x: number, z: number): boolean => clear(x, z, 3) && !occ.at(x, z);
@@ -904,15 +910,17 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     const S = ctx.s;
     // départ : tribunes debout des deux côtés, puis tremplins
     for (const side of [-1, 1] as const) {
-      life.fans(S('concordeIn', 12), S('concordeIn', 12) + 95, side, 26);
-      life.fans(S('quaiRamp', 22), S('quaiRamp', 52), side, 9);
-      life.fans(S('butteLegB', 4), S('descent', 26), side, 14);
-      life.strollers(S('champs', 8), S('etoileIn', -8), side, 24, W + 2, W + 22);
+      life.fans(S('concordeIn', 12), S('concordeIn', 12) + 95, side, 36);
+      life.fans(S('champs', 6), S('champs', 60), side, 12);
+      life.fans(S('quaiRamp', 18), S('quaiRamp', 54), side, 14);
+      life.strollers(S('champs', 8), S('etoileIn', -8), side, 27, W + 1.6, W + 14);
       life.strollers(S('iena', 0), S('trocaderoOut', 30), side, 7, W + 1.8, W + 6);
       life.strollers(S('descent', 28), S('faubourg', 0), side, 9, W + 1.8, W + 6);
       life.strollers(S('montmartre', 8), S('mm4', 34), side, 8, W + 1.8, W + 5);
       life.fans(S('guichets', 34), S('montmartre', 12), side, 5);
     }
+    life.fans(S('butteLegB', 4), S('descent', 30), -1, 20);
+    life.fans(S('descent', 6), S('descent', 34), 1, 10);
     for (let k = 0; k < 10; k++) {
       // tour de la place : spectateurs entre les arbres
       life.fans(S('etoile', 12 + k * 19), S('etoile', 20 + k * 19), 1, 2, 17);
@@ -969,6 +977,8 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     for (let i = 0; i < nApron; i++) {
       if (apron[side < 0 ? 0 : 1][i]) continue;
       const sm = (i + 0.5) * APRON;
+      // intérieur de l'épingle : pelouse en pente (talus d'origine), pas de trottoir
+      if (side > 0 && wrap(sm - ctx.s('butteIn', 10)) < wrap(ctx.s('crest', 12) - ctx.s('butteIn', 10))) continue;
       const loop = spline.wrapDelta(sm - ctx.s('notreDame', 40)) ** 2 < 50 ** 2 && side < 0;
       const palace = side > 0 && Math.abs(spline.wrapDelta(sm - ctx.s('elysee', 52))) < 33;
       sidewalk(i * APRON, (i + 1) * APRON, side, loop ? 8 : palace ? 2 : 12, SOL.trottoir, 0.05);
@@ -990,7 +1000,10 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     track.decor.add(mesh);
     return mesh;
   };
-  const groundMesh = add(ground.build(), track.materials.terrain, 'parisGround', false);
+  const groundGeo = ground.build();
+  dropUndersides(groundGeo, () => Infinity);
+  weldStrips(groundGeo, 40);
+  const groundMesh = add(groundGeo, track.materials.terrain, 'parisGround', false);
   {
     // Sols texturés : la route de TrackBuilder et les esplanades reçoivent bitume, pavés, dalles et gravier.
     const det = createGroundDetail();
@@ -999,32 +1012,35 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     ]);
     det.applyByColor(groundMesh, (hex) => kinds.get(hex) ?? 'none');
     const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
-    const tp = new THREE.Vector3();
-    dropTriangles(terrain.geometry, (x, y, z) => {
-      const pr = spline.project(tp.set(x, y, z));
-      const a = Math.abs(pr.lateral);
-      return a > W + 0.55 && a < W + spline.embankmentWidth && apron[pr.lateral < 0 ? 0 : 1][Math.floor((pr.t * L) / APRON) % nApron] === 1;
-    });
-    // pavés de Montmartre : la chaussée change de teinte et de motif
     const cobLen = wrap(ctx.s('crest', 0) - sCobA);
     const isCob = (s: number): boolean => wrap(s - sCobA) < cobLen;
-    const pos = terrain.geometry.getAttribute('position');
+    // une seule projection par triangle : tri des talus, pelouses restantes, pavés de Montmartre
+    const coords = trackCoords(terrain.geometry, spline);
+    const keep: number[] = [];
     const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
-    const cp = C(0xa79d8d);
-    for (let i = 0; i + 2 < pos.count; i += 3) {
-      tp.set((pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, 0, (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3);
-      const pr = spline.project(tp);
-      if (Math.abs(pr.lateral) > R - 1.2 || !isCob(pr.t * L)) continue;
-      for (let k = 0; k < 3; k++) col.setXYZ(i + k, cp.r, cp.g, cp.b);
+    const cc = new THREE.Color();
+    const lawn = C(PARIS.lawn);
+    const sett = C(0xa79d8d);
+    for (let k = 0; k < coords.lat.length; k++) {
+      const a = Math.abs(coords.lat[k]);
+      const bank = cc.fromBufferAttribute(col, k * 3).getHex() === SOL.talus;
+      if (bank && a > W + 0.55 && apron[coords.lat[k] < 0 ? 0 : 1][Math.floor(coords.s[k] / APRON) % nApron]) continue; // caché sous le trottoir
+      keep.push(k * 3);
+      const c = bank ? lawn : a < R - 1.2 && isCob(coords.s[k]) ? sett : null;
+      if (c) for (let v = 0; v < 3; v++) col.setXYZ(k * 3 + v, c.r, c.g, c.b);
     }
-    det.applyTrack(terrain, spline, (s) => (isCob(s) ? 'sett' : 'asphalt'));
+    keepTriangles(terrain.geometry, keep);
+    weldStrips(terrain.geometry);
+    det.applyTrack(terrain, spline, (s) => (isCob(s) ? 'sett' : 'asphalt'), () => 'slab', 1.2, PARIS.lawn);
   }
   {
     const town = blocks.build('parisVille');
     town.receiveShadow = false;
     track.decor.add(town);
   }
-  add(props.build(), track.materials.structure, 'parisProps', true);
+  const propsGeo = props.build();
+  dropUndersides(propsGeo, (x, z) => ville.field.height(x, z));
+  add(propsGeo, track.materials.structure, 'parisProps', true);
   add(
     water.build(),
     createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x1d3a44), emissiveIntensity: 0.6 }),
@@ -1088,12 +1104,16 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     finish(m);
   }
   {
-    const m = inst(lampGeometry(kit), lampSpots.length, 'lamps', false);
+    const lampG = lampGeometry(kit);
+    dropUndersides(lampG, () => 0);
+    const m = inst(lampG, lampSpots.length, 'lamps', false);
     lampSpots.forEach(([x, y, z], i) => setInstance(m, i, x, y, z, 0));
     finish(m);
   }
   {
-    const m = inst(bouquinisteGeometry(kit), bouquinistes.length, 'bouquinistes', false);
+    const boxG = bouquinisteGeometry(kit);
+    dropUndersides(boxG, () => 0, 3);
+    const m = inst(boxG, bouquinistes.length, 'bouquinistes', false);
     bouquinistes.forEach(([x, y, z, yaw], i) => setInstance(m, i, x, y, z, yaw));
     finish(m);
   }

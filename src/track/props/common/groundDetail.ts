@@ -120,7 +120,7 @@ export function createGroundMaterial(params: THREE.MeshToonMaterialParameters = 
 export interface GroundDetail {
   material: THREE.MeshToonMaterial;
   /** Route et bas-côtés de TrackBuilder. `road(s)` : revêtement de la chaussée ; `side(s)` : bas-côté. */
-  applyTrack(mesh: THREE.Mesh, spline: TrackSpline, road: (s: number) => GroundKind, side?: (s: number) => GroundKind, curbWidth?: number): void;
+  applyTrack(mesh: THREE.Mesh, spline: TrackSpline, road: (s: number) => GroundKind, side?: (s: number) => GroundKind, curbWidth?: number, bankHex?: number): void;
   /** Esplanades : motif choisi d'après la couleur (hexadécimale) des faces tournées vers le haut. */
   applyByColor(mesh: THREE.Mesh, kind: (hex: number) => GroundKind): void;
 }
@@ -134,7 +134,9 @@ export function createGroundDetail(): GroundDetail {
   };
   return {
     material,
-    applyTrack(mesh, spline, road, side = () => 'slab', curbWidth = 1.2) {
+    applyTrack(mesh, spline, road, side = () => 'slab', curbWidth = 1.2, bankHex = -1) {
+      const col = mesh.geometry.getAttribute('color');
+      const c = new THREE.Color();
       const pos = mesh.geometry.getAttribute('position');
       const n = pos.count;
       const uv = new Float32Array(n * 2);
@@ -148,6 +150,15 @@ export function createGroundDetail(): GroundDetail {
       const lat = [0, 0, 0];
       const ss = [0, 0, 0];
       for (let i = 0; i + 2 < n; i += 3) {
+        // talus, reconnus à leur couleur (dans une épingle, ils passent sous l'autre branche) : pelouse
+        if (bankHex >= 0 && c.fromBufferAttribute(col, i).getHex() === bankHex) {
+          for (let k = 0; k < 3; k++) {
+            uv[(i + k) * 2] = pos.getX(i + k) / TILE;
+            uv[(i + k) * 2 + 1] = pos.getZ(i + k) / TILE;
+            det[(i + k) * 4 + CHANNEL.grass] = 255;
+          }
+          continue;
+        }
         let far = false;
         for (let k = 0; k < 3; k++) {
           v.fromBufferAttribute(pos, i + k);
@@ -192,25 +203,28 @@ export function createGroundDetail(): GroundDetail {
   };
 }
 
-/**
- * Retire les triangles d'une géométrie non indexée pour lesquels `drop(x, y, z du centre)` est vrai (talus cachés
- * sous les trottoirs…). Renvoie le nombre de triangles retirés.
- */
-export function dropTriangles(geo: THREE.BufferGeometry, drop: (x: number, y: number, z: number) => boolean): number {
+/** Coordonnées de piste (latéral, abscisse) du centre de chaque triangle d'une géométrie non indexée. */
+export function trackCoords(geo: THREE.BufferGeometry, spline: TrackSpline): { lat: Float32Array; s: Float32Array } {
   const pos = geo.getAttribute('position');
-  const keep: number[] = [];
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
-    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
-    const z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
-    if (!drop(x, y, z)) keep.push(i);
+  const n = Math.floor(pos.count / 3);
+  const lat = new Float32Array(n);
+  const s = new Float32Array(n);
+  const v = new THREE.Vector3();
+  for (let k = 0; k < n; k++) {
+    const i = k * 3;
+    v.set((pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, 0, (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3);
+    const p = spline.project(v);
+    lat[k] = p.lateral;
+    s[k] = p.t * spline.length;
   }
-  const removed = pos.count / 3 - keep.length;
-  if (removed === 0) return 0;
-  for (const name of Object.keys(geo.attributes)) geo.setAttribute(name, pickTriangles(geo.getAttribute(name) as THREE.BufferAttribute, keep));
+  return { lat, s };
+}
+
+/** Ne garde que les triangles dont le premier sommet est dans `starts` (talus cachés sous les trottoirs…). */
+export function keepTriangles(geo: THREE.BufferGeometry, starts: ReadonlyArray<number>): void {
+  for (const name of Object.keys(geo.attributes)) geo.setAttribute(name, pickTriangles(geo.getAttribute(name) as THREE.BufferAttribute, starts));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
-  return removed;
 }
 
 /** Sous-ensemble d'un attribut : triangles dont le premier sommet est dans `starts`. */
@@ -224,4 +238,16 @@ export function pickTriangles(src: THREE.BufferAttribute, starts: ReadonlyArray<
     for (let j = 0; j < 3 * k; j++) to[i * 3 * k + j] = from[o + j];
   }
   return new THREE.BufferAttribute(to, k, src.normalized);
+}
+
+/** Retire les faces tournées vers le bas posées au sol (dessous des caisses, bancs, étals…) : jamais visibles. */
+export function dropUndersides(geo: THREE.BufferGeometry, groundAt: (x: number, z: number) => number, reach = 0.5): void {
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const keep: number[] = [];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    if (nor.getY(i) < -0.99 && nor.getY(i + 1) < -0.99 && pos.getY(i) < groundAt(pos.getX(i), pos.getZ(i)) + reach) continue;
+    keep.push(i);
+  }
+  keepTriangles(geo, keep);
 }

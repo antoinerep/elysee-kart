@@ -22,6 +22,9 @@ import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { weldStrips } from '../props/common/simplify';
+import { SOL } from '../props/paris/ville';
+import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
 
@@ -150,7 +153,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
       curbA: 0x1d4fbf,
       curbB: 0xf1ede4,
       offroad: 0xc4b89f,
-      grass: 0xa89f8c,
+      grass: SOL.talus,
       wallColors: [PARIS.stone, PARIS.stone, PARIS.zinc],
       wallTop: PARIS.stoneShade,
     },
@@ -246,7 +249,29 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';
     out.strike = buildParisStrike(out, buildParisLayout(false), layout);
   }
+  splitForCulling(out);
   return out;
+}
+
+/**
+ * Découpe finale en secteurs (en dernier : les raccourcis et la grève retouchent les maillages) : ce qui est
+ * derrière la caméra ou hors de la zone d'ombre n'est plus dessiné.
+ */
+function splitForCulling(track: BuiltTrack): void {
+  const merged: Record<string, number> = { terrain: 330, structures: 330, parisProps: 330, parisVille: 520 };
+  const instanced: Record<string, number> = { treesRound: 420, passants: 330 };
+  const walls = track.root.getObjectByName('structures') as THREE.Mesh | undefined;
+  if (walls) weldStrips(walls.geometry);
+  const list: THREE.Mesh[] = [];
+  track.root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
+  });
+  for (const m of list) {
+    const inst = m as THREE.InstancedMesh;
+    if (inst.isInstancedMesh) {
+      if (instanced[m.name]) splitInstances(inst, instanced[m.name], m.name === 'passants' ? 12 : 0);
+    } else if (merged[m.name]) splitIntoSectors(m, merged[m.name]);
+  }
 }
 
 /**

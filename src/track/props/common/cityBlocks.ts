@@ -126,7 +126,7 @@ export class CityBlocks {
     for (let i = 0; i < 4; i++) {
       const p = q[i];
       const r = q[(i + 1) % 4];
-      this.quad([[p[0], y - 1, p[1]], [r[0], y - 1, r[1]], [r[0], y + h, r[1]], [p[0], y + h, p[1]]], 'white', i % 2 ? color : color);
+      this.quad([[p[0], y - 1, p[1]], [r[0], y - 1, r[1]], [r[0], y + h, r[1]], [p[0], y + h, p[1]]], 'white', color);
     }
     this.cap(q, y + h, 0xd9824e); // rangée de mitrons, vue de loin
   }

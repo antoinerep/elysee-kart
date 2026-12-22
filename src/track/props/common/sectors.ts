@@ -62,3 +62,62 @@ export function splitIntoSectors(mesh: THREE.Mesh, cell: number, minTris = 400):
   mesh.geometry.dispose();
   return out;
 }
+
+/**
+ * Même découpe pour un InstancedMesh (géométrie, matériau et attributs par instance conservés). Les maillages mis à
+ * jour image par image (circulation…) ne doivent pas passer par ici.
+ */
+export function splitInstances(mesh: THREE.InstancedMesh, cell: number, boundsMargin = 0): THREE.InstancedMesh[] {
+  const parent = mesh.parent;
+  const groups = new Map<string, number[]>();
+  const e = mesh.instanceMatrix.array;
+  for (let i = 0; i < mesh.count; i++) {
+    const key = `${Math.floor(e[i * 16 + 12] / cell)},${Math.floor(e[i * 16 + 14] / cell)}`;
+    const g = groups.get(key);
+    if (g) g.push(i);
+    else groups.set(key, [i]);
+  }
+  if (!parent || groups.size < 2) return [mesh];
+  const src = mesh.geometry;
+  const instanced = Object.keys(src.attributes).filter((k) => (src.getAttribute(k) as THREE.InstancedBufferAttribute).isInstancedBufferAttribute);
+  const m4 = new THREE.Matrix4();
+  const c = new THREE.Color();
+  const out: THREE.InstancedMesh[] = [];
+  for (const list of groups.values()) {
+    let geo = src;
+    if (instanced.length > 0) {
+      // attributs de sommets partagés ; seuls les attributs par instance sont copiés
+      geo = new THREE.BufferGeometry();
+      for (const k of Object.keys(src.attributes)) {
+        const a = src.getAttribute(k) as THREE.BufferAttribute;
+        if (!instanced.includes(k)) geo.setAttribute(k, a);
+        else {
+          const arr = new Float32Array(list.length * a.itemSize);
+          list.forEach((i, j) => arr.set((a.array as Float32Array).subarray(i * a.itemSize, (i + 1) * a.itemSize), j * a.itemSize));
+          geo.setAttribute(k, new THREE.InstancedBufferAttribute(arr, a.itemSize));
+        }
+      }
+    }
+    const m = new THREE.InstancedMesh(geo, mesh.material, list.length);
+    m.name = mesh.name;
+    m.castShadow = mesh.castShadow;
+    m.receiveShadow = mesh.receiveShadow;
+    list.forEach((i, j) => {
+      mesh.getMatrixAt(i, m4);
+      m.setMatrixAt(j, m4);
+      if (mesh.instanceColor) {
+        mesh.getColorAt(i, c);
+        m.setColorAt(j, c);
+      }
+    });
+    m.computeBoundingSphere();
+    if (m.boundingSphere) m.boundingSphere.radius += boundsMargin;
+    out.push(m);
+  }
+  const at = parent.children.indexOf(mesh);
+  parent.remove(mesh);
+  parent.add(...out);
+  const added = parent.children.splice(parent.children.length - out.length, out.length);
+  parent.children.splice(at, 0, ...added);
+  return out;
+}

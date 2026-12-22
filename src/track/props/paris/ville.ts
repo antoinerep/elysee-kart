@@ -18,6 +18,8 @@ export const SOL = {
   trottoir: 0xb8ad9a,
   rue: 0x77756f,
   sable: 0xdccda6,
+  /** Talus de TrackBuilder (repéré par sa couleur, puis caché ou engazonné). */
+  talus: 0xa89f8c,
 } as const;
 
 /** Emprise de la ville (m, monde) : x0, z0, x1, z1. */

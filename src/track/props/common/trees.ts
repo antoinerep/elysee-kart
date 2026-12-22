@@ -42,7 +42,7 @@ export function treeRound(colors: Partial<TreeColors> = {}): THREE.BufferGeometr
   const c = { ...DEFAULTS, ...colors };
   const b = new GeometryBatch();
   trunk(b, 3.4, 0.28, c.trunk);
-  const ico = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
+  const ico = new THREE.IcosahedronGeometry(1, 0);
   const p = ico.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
