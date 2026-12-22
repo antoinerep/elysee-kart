@@ -404,6 +404,8 @@ v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus
 | **Grève Générale** *(v0.7, rattrapage)* | Offensif zone | Tous les karts devant le lanceur : vmax ×0,7 pendant 1,5 s. Pancarte « pause » au-dessus d'eux |
 | **Coalition Boost** | Boost | Boost 1,2 s ×1,35. +0,2 s par kart à moins de 15 m à l'activation (+0,6 s max). Bonus de queue (ci-dessous) |
 | **Remaniement** *(v0.7, rattrapage)* | Boost | Méga-boost 2,4 s ×1,5, hors-piste ignoré, **intouchable** (traverse les pièges, détruit les projectiles, esquive la Censure) ; bouscule les karts frôlés à < 2,4 m (vmax ×0,7 pendant 0,6 s, poussée 5 m/s). Traînée tricolore. Bonus de queue |
+| **Fusée Remontada** *(7e et 8e)* | Boost | Le kart suit la piste seul à 2,05 × vmax pendant 4 s visées (2,8 à 9 s), intouchable, puis rend la main en 0,6 s sur une portion sûre (sol, quasi droite, loin du vide et des tremplins) et reste protégé 0,8 s. Karts percutés : culbute 0,9 s, vitesse ×0,45 ; un bouclier encaisse. En vol plané, elle attend le retour au sol |
+| **Immunité étoilée** *(5e à 8e)* | Boost | 6 s : vitesse ×1,3, accélération ×1,6, hors-piste sans ralentir, intouchable. Karts touchés : culbute 1 s, vitesse ×0,35. Un même kart n'est culbuté qu'une fois toutes les 2 s, jamais en vol plané |
 | **Bouclier Européen** | Défense | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
 | **Langue de Bois** *(v0.7)* | Défense | Anneau de planches 8 s : **renvoie** le 1er projectile à son lanceur (il devient un Téléguidé verrouillé), ou absorbe un piège / un ralentissement (Référendum, Grève). Pas la Censure |
 
@@ -416,19 +418,21 @@ Une ligne par place (course à 8). « Faibles/défensifs » = Tract, Express, Bo
 
 | Objet (%) | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e |
 |---|---|---|---|---|---|---|---|---|
-| Tract Glissant | 30 | 22 | 15 | 10 | 6 | 3 | 2 | 0 |
-| Sondage Express | 20 | 22 | 20 | 15 | 10 | 6 | 4 | 2 |
-| Bouclier Européen | 22 | 15 | 10 | 8 | 6 | 4 | 3 | 2 |
-| Langue de Bois | 13 | 10 | 8 | 6 | 5 | 4 | 3 | 2 |
-| Promesse de Campagne | 15 | 12 | 10 | 8 | 6 | 3 | 2 | 0 |
-| Sondage-Téléguidé | 0 | 12 | 17 | 20 | 20 | 18 | 12 | 8 |
-| Coalition Boost | 0 | 7 | 12 | 18 | 20 | 20 | 18 | 16 |
-| Triple Sondage | 0 | 0 | 5 | 8 | 12 | 15 | 16 | 16 |
-| Référendum | 0 | 0 | 3 | 5 | 8 | 10 | 10 | 10 |
-| Grève Générale | 0 | 0 | 0 | 0 | 3 | 6 | 10 | 14 |
-| Remaniement | 0 | 0 | 0 | 0 | 0 | 5 | 10 | 16 |
-| Motion de Censure | 0 | 0 | 0 | 2 | 4 | 6 | 10 | 14 |
-| **Forts** | 0 | 19 | 37 | 53 | **67** | **80** | **86** | **94** |
+| Tract Glissant | 30 | 22 | 15 | 10 | 5 | 2 | 0 | 0 |
+| Sondage Express | 20 | 22 | 20 | 15 | 10 | 5 | 2 | 0 |
+| Bouclier Européen | 22 | 15 | 10 | 8 | 6 | 4 | 2 | 0 |
+| Langue de Bois | 13 | 10 | 8 | 6 | 5 | 4 | 2 | 0 |
+| Promesse de Campagne | 15 | 12 | 10 | 8 | 6 | 3 | 0 | 0 |
+| Sondage-Téléguidé | 0 | 12 | 17 | 20 | 19 | 17 | 10 | 4 |
+| Coalition Boost | 0 | 7 | 12 | 18 | 20 | 19 | 15 | 10 |
+| Triple Sondage | 0 | 0 | 5 | 8 | 12 | 14 | 15 | 12 |
+| Référendum | 0 | 0 | 3 | 5 | 8 | 10 | 9 | 6 |
+| Grève Générale | 0 | 0 | 0 | 0 | 3 | 6 | 10 | 9 |
+| Remaniement | 0 | 0 | 0 | 0 | 0 | 5 | 12 | 19 |
+| Motion de Censure | 0 | 0 | 0 | 2 | 4 | 6 | 8 | 8 |
+| **Fusée Remontada** | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 18 |
+| **Immunité étoilée** | 0 | 0 | 0 | 0 | 2 | 5 | 8 | 14 |
+| **Forts** | 0 | 19 | 37 | 53 | **68** | **82** | **94** | **100** |
 
 Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.ts`) :
 - **Ligne continue** = (rang − 1) ramené sur 8 places (`(rang−1)/(n−1)×7` si n karts) **+ recul d'écart** : `clamp((écart − 2 s) / 1,5 s, 0, 3)` lignes. On interpole entre les deux lignes voisines. Exemple : 3e à 6,5 s du leader ⇒ ligne 5 (« 6e »).
@@ -436,10 +440,13 @@ Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.t
 - **Dopage de rattrapage** : écart ≥ 6 s **et** ligne ≥ 5 (≈ 6e) ⇒ poids de rattrapage ×1,6 avant renormalisation (8e à 8 s : ≈ 70 % de rattrapage).
 - **Le 1er** reste en ligne 0 et n'a **jamais** d'objet de rattrapage, ni Référendum ni Grève. Le 2e n'a jamais de Référendum. Censure : jamais avant 30 s, une seule à la fois.
 - **Bonus de queue des boosts** : « queue » q = ligne/7 au moment du tirage (0 pour le 1er, 1 pour le 8e) ; Coalition et Remaniement : durée ×(1 + 0,35 q), multiplicateur + 0,06 q (8e : Remaniement 3,2 s ×1,56).
+- **Fusée** : jamais à moins de 5 s du leader, jamais en Bataille. **Étoile** : chances divisées par deux à moins de 3 s. Au 8e, un tirage sur deux donne fusée, étoile ou Remaniement dès 5 s de retard (35 % s'il est au contact).
 
 ### 5.3 Usage par les bots (v0.7)
 
 Langue de Bois : comme le Bouclier (tir en approche, sinon après 5 s, ×3 en tête) · Promesse : un rival colle derrière (< 20 m), sinon après 9 s (en tête : jusqu'à 18 s) · Triple Sondage : orbite tout de suite, puis un tir à chaque nouveau délai d'objet · Référendum : dès le 3e rang · Grève : dès le 2e rang · Remaniement : tout de suite, sauf en l'air ou déjà en boost.
+
+Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s.
 
 ### 5.4 Pictogrammes (v0.7)
 
@@ -1100,7 +1107,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 3 (v3 : vol plané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 4 (v3 : vol plané ; v4 : fusée et étoile), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1146,7 +1153,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 3, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 4, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1485,7 +1492,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 3 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 4 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
