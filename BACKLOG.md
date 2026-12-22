@@ -20,6 +20,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | écrit, sort avec le mobile |
 | 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | en cours |
 | 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | en cours |
+| 25 | Test « À propos » instable (1 fois sur 2, déjà en 0.5) : panneau parfois encore ouvert après Entrée puis Échap, ou écran titre très lent ; vérifier si c'est un vrai défaut | moyenne | faible | à faire, après la passe énergie |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | à faire, avant les nouveaux pilotes |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
