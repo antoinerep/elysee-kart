@@ -46,10 +46,12 @@ import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
-import { GraphicsQuality } from '../render/Quality';
+import { ECO_FPS, GraphicsQuality } from '../render/Quality';
+import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from './framePlan';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
+import { EcoPrompt } from '../ui/EcoPrompt';
 import { AccessibilitySettings } from '../ui/AccessibilitySettings';
 import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
 import { Assists } from './assists';
@@ -203,6 +205,10 @@ export class Game {
   raceFps = 0;
   /** Images réellement calculées / dessinées (debug, tests). */
   readonly frameCount = { run: 0, drawn: 0 };
+  /** Proposition d'économie de batterie (batterie basse, menus ou pause). */
+  readonly ecoPrompt: EcoPrompt;
+  /** Temps GPU de la scène, mesuré par sondage quand le navigateur le permet. */
+  readonly gpu: GpuTimer;
   /** Panneau « Graphismes » (touche G). */
   readonly graphicsSettings: GraphicsSettings;
   /** Panneau « Accessibilité » (titre, pause) : aides à la conduite, mode daltonien, contraste, mouvements réduits. */
@@ -331,6 +337,7 @@ export class Game {
     r.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(r.domElement);
     this.renderer = r;
+    this.gpu = new GpuTimer(r.getContext());
 
     const hemi = new THREE.HemisphereLight(0xdff1ff, 0x5b6b45, 1.4);
     this.scene.add(hemi);
@@ -502,9 +509,19 @@ export class Game {
       if (e.type === 'ring' && e.local && at) this.airRingView?.hit(at);
     });
     void initKeyboardLayout();
+    const graphics = this.graphics;
+    this.ecoPrompt = new EcoPrompt(hudRoot, {
+      get eco() {
+        return graphics.eco;
+      },
+      calm: () => this.mode === 'menu' || this.paused,
+      enable: () => this.setEco(true),
+    });
+    this.graphicsSettings.addToggle('Économie de batterie', () => this.graphics.eco, (v) => this.setEco(v), 'gs-eco');
+    this.hud.addPauseOption('pause-eco', () => `Économie de batterie : ${this.graphics.eco ? 'oui' : 'non'}`, () => this.setEco(!this.graphics.eco));
     this.graphicsSettings.addChoice(
       'Images par seconde',
-      () => FPS_CAP_LABELS[this.fpsCap],
+      () => (this.graphics.eco ? FPS_CAP_LABELS[ECO_FPS] : FPS_CAP_LABELS[this.fpsCap]),
       () => this.setFpsCap(FPS_CAP_ORDER[(FPS_CAP_ORDER.indexOf(this.fpsCap) + 1) % FPS_CAP_ORDER.length]),
       'gs-fps',
     );
@@ -1279,8 +1296,22 @@ export class Game {
   /** Limite d'images par seconde (0 = sans limite), mémorisée. */
   setFpsCap(cap: FpsCap, persist = true): void {
     this.fpsCap = cap;
+    if (this.graphics.eco) this.graphics.setEco(false, persist); // choisir une cadence quitte l'économie de batterie
     this.updatePlan();
     if (persist) saveFpsCap(cap);
+  }
+
+  /** Limite en vigueur : celle du joueur, ou celle de l'économie de batterie si elle est plus basse. */
+  private get playerFps(): number {
+    return this.graphics.eco ? effectiveFps(this.fpsCap, ECO_FPS) : this.fpsCap;
+  }
+
+  /** Économie de batterie : 30 images par seconde et qualité Basse, mémorisée. */
+  setEco(on: boolean): void {
+    this.graphics.setEco(on);
+    this.updatePlan();
+    this.graphicsSettings.refresh();
+    this.hud.refreshPauseOptions();
   }
 
   /** Raccourci de test (`__game.start()`) : course d'essai immédiate, sans menus ni compte à rebours, avec bots. */
@@ -1491,6 +1522,8 @@ export class Game {
     requestAnimationFrame(this.frame);
   }
 
+  private wasCalm = true;
+
   /** Choisit le régime de l'image en cours et la cadence des suivantes. */
   private updatePlan(): FramePlan {
     const s = this.loop;
@@ -1508,10 +1541,15 @@ export class Game {
     s.idle = this.activity.idle;
     s.awake = this.activity.awake;
     const drew = this.plan.draw;
+    const calm = this.wasCalm;
     planFrame(s, this.plan);
     // Animations CSS permanentes suspendues avec l'image (sinon le navigateur recompose l'écran sans arrêt).
+    if (calm !== (s.menu || this.paused)) {
+      this.wasCalm = !calm;
+      this.ecoPrompt.refresh();
+    }
     if (drew !== this.plan.draw) document.documentElement.classList.toggle('still', !this.plan.draw);
-    this.limiter.setLimit(effectiveFps(this.fpsCap, this.plan.fps));
+    this.limiter.setLimit(effectiveFps(this.playerFps, this.plan.fps));
     return this.plan;
   }
 
@@ -1794,7 +1832,7 @@ export class Game {
       }
     } else if (plan.draw) this.drawScene();
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
-    if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart, this.limiter.budgetMs);
+    if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart + this.gpu.ms, this.limiter.budgetMs);
   }
 
   /** Aperçus 3D du pilote et de l'Atelier : seulement quand ils sont visibles. */
@@ -1805,8 +1843,10 @@ export class Game {
   }
 
   private drawScene(): void {
+    this.gpu.begin();
     if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags);
     else this.renderer.render(this.scene, this.cameraRig.camera);
+    this.gpu.end();
     this.frameCount.drawn++;
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;

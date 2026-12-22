@@ -3,14 +3,16 @@
  *
  * - Le coût dominant mesuré sur Mac Retina est le remplissage GPU : à devicePixelRatio 2 le canvas fait
  *   4× les pixels d'un écran standard (+ MSAA + ombres). On plafonne donc le pixelRatio (1,5 en Auto/Haute).
- * - Auto : paliers de résolution dynamique (pixelRatio 1,5 → 1,25 → 1,0 → 0,85, ombres 2048 puis 1024 à
- *   partir du palier 1,0) pilotés par le temps de frame moyen sur 1 s (baisse > 17,5 ms, remonte < 12 ms,
- *   ou travail CPU+GPU bloquant < 8 ms sur un écran vsync 60 Hz), avec hystérésis (délai après changement,
- *   remontée bloquée de plus en plus longtemps si elle provoque une rechute).
+ * - Auto : paliers de résolution (1,5 → 1,25 → 1,0 → 0,85, ombres 1536 puis 1024) pilotés par deux signaux moyennés
+ *   sur 1 s : les images en retard (> 17,5 ms à 60 images par seconde) et la PART du temps occupée (processeur + GPU
+ *   quand on sait le mesurer). Tenir la cadence de justesse fait chauffer : au-delà de 62 % pendant 3 s, on descend ;
+ *   sous 36 % pendant 5 s, on remonte. L'écart entre les deux seuils dépasse le gain d'un palier : pas de yoyo.
+ * - Téléphone : mêmes règles, départ à 1,25, derniers paliers sans ombres.
+ * - Économie de batterie : qualité Basse et 30 images par seconde, sans effacer les autres choix.
  * - Haute / Moyenne / Basse : réglages fixes (pas de résolution dynamique).
  * Persisté dans localStorage (`elysee-kart.graphics`). Constantes de rendu (pas de gameplay) : vivent ici.
  *
- * Intégration mobile (src/mobile) : `setManaged(false)` laisse un autre système piloter pixelRatio/ombres.
+ * `?quality=…` (src/mobile) : `setManaged(false)` laisse un autre système piloter pixelRatio/ombres.
  */
 import * as THREE from 'three';
 import { SHADOW_MAP } from './shadowFocus';
@@ -45,10 +47,23 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
   low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
 };
 
+/** Téléphone : petites ombres, moins de particules. */
+export const MOBILE_GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
+  auto: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 1, dynamic: true },
+  high: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 1024, particleScale: 1, lodScale: 1, dynamic: false },
+  medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.75, dynamic: false },
+  low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
+};
+export const ECO_KEY = 'elysee-kart.eco';
+/** Cadence de l'économie de batterie. */
+export const ECO_FPS = 30;
+
 /** Paliers de la résolution dynamique (pixelRatio, taille de shadow map). */
 export interface DynLevel {
   pixelRatio: number;
   shadowMapSize: number;
+  /** false = ombres coupées à ce palier. */
+  shadows?: boolean;
 }
 export const DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.5, shadowMapSize: SHADOW_MAP },
@@ -56,17 +71,29 @@ export const DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.0, shadowMapSize: 1024 },
   { pixelRatio: 0.85, shadowMapSize: 1024 },
 ];
+export const MOBILE_DYN_LEVELS: readonly DynLevel[] = [
+  { pixelRatio: 1.5, shadowMapSize: 1024 },
+  { pixelRatio: 1.25, shadowMapSize: 1024 },
+  { pixelRatio: 1.0, shadowMapSize: 1024 },
+  { pixelRatio: 1.0, shadowMapSize: 1024, shadows: false },
+  { pixelRatio: 0.85, shadowMapSize: 1024, shadows: false },
+];
+/** Palier de départ sur téléphone. */
+export const MOBILE_START_LEVEL = 1;
 /** Budget de référence des seuils ci-dessous (ms) : 60 images par seconde. */
 export const DYN_REF_MS = 1000 / 60;
 /** Fenêtre de moyenne (s). */
 export const DYN_WINDOW = 1;
 /** Baisse d'un palier si le temps de frame moyen dépasse (ms). */
 export const DYN_DOWN_MS = 17.5;
-/** Remonte d'un palier si le temps de frame moyen est sous (ms)… */
-export const DYN_UP_MS = 12;
-/** …ou (écran vsync 60 Hz) si le travail mesuré de la frame est sous (ms) et le temps de frame ≤ DYN_VSYNC_MS. */
-export const DYN_UP_WORK_MS = 8;
+/** Cadence tenue : temps de frame moyen au plus égal à (ms). */
 export const DYN_VSYNC_MS = 17.2;
+/** Part du temps occupée (travail / budget) au-delà de laquelle on descend, et nombre de fenêtres consécutives. */
+export const DYN_HOT_SHARE = 0.62;
+export const DYN_HOT_WINDOWS = 3;
+/** Part sous laquelle on remonte, et nombre de fenêtres consécutives. */
+export const DYN_COOL_SHARE = 0.36;
+export const DYN_COOL_WINDOWS = 5;
 /** Délai minimal entre deux changements de palier (s). */
 export const DYN_COOLDOWN = 2;
 /** Remontée bloquée après une baisse (s), doublée à chaque rechute (max DYN_UP_BLOCK_MAX). */
@@ -93,6 +120,8 @@ export class DynamicResolution {
   private upBlock = 0;
   private upBlockLen = DYN_UP_BLOCK;
   private sinceUp = Infinity;
+  private hot = 0;
+  private cool = 0;
 
   constructor(readonly levels: readonly DynLevel[] = DYN_LEVELS) {}
 
@@ -103,6 +132,7 @@ export class DynamicResolution {
   reset(level = 0): void {
     this.level = Math.max(0, Math.min(this.levels.length - 1, level));
     this.clearWindow();
+    this.hot = this.cool = 0;
     this.sinceChange = 0;
   }
 
@@ -114,7 +144,7 @@ export class DynamicResolution {
   }
 
   /**
-   * Un échantillon : durée de la frame (ms, entre deux images rendues) et travail mesuré (ms, CPU + attente GPU).
+   * Un échantillon : durée de la frame (ms, entre deux images rendues) et travail mesuré (ms, processeur + GPU s'il est connu).
    * `budgetMs` = intervalle visé par le limiteur : les seuils, définis pour 60 images par seconde, s'y adaptent
    * (à 30 images par seconde, 33 ms par image n'est pas un retard).
    */
@@ -137,21 +167,26 @@ export class DynamicResolution {
     const mean = this.sumMs / this.count;
     const work = this.sumWork / this.count;
     this.clearWindow();
-    if (this.sinceChange < DYN_COOLDOWN) return false;
     const k = budgetMs / DYN_REF_MS;
-    if (mean > DYN_DOWN_MS * k && this.level < this.levels.length - 1) {
+    const share = work / budgetMs;
+    const late = mean > DYN_DOWN_MS * k;
+    this.hot = share > DYN_HOT_SHARE ? this.hot + 1 : 0;
+    this.cool = share < DYN_COOL_SHARE && mean <= DYN_VSYNC_MS * k ? this.cool + 1 : 0;
+    if (this.sinceChange < DYN_COOLDOWN) return false;
+    if ((late || this.hot >= DYN_HOT_WINDOWS) && this.level < this.levels.length - 1) {
       // rechute juste après une remontée : on bloque la remontée de plus en plus longtemps
       if (this.sinceUp < DYN_RELAPSE) this.upBlockLen = Math.min(DYN_UP_BLOCK_MAX, this.upBlockLen * 2);
       this.upBlock = this.upBlockLen;
       this.level++;
       this.sinceChange = 0;
+      this.hot = this.cool = 0;
       return true;
     }
-    const fast = mean < DYN_UP_MS || (mean <= DYN_VSYNC_MS * k && work < DYN_UP_WORK_MS);
-    if (fast && this.level > 0 && this.upBlock <= 0) {
+    if (this.cool >= DYN_COOL_WINDOWS && this.level > 0 && this.upBlock <= 0) {
       this.level--;
       this.sinceChange = 0;
       this.sinceUp = 0;
+      this.hot = this.cool = 0;
       return true;
     }
     return false;
@@ -165,6 +200,14 @@ export function loadGraphicsPreset(storage: Pick<Storage, 'getItem'> | null = sa
     return v === 'auto' || v === 'high' || v === 'medium' || v === 'low' ? v : 'auto';
   } catch {
     return 'auto';
+  }
+}
+
+export function loadEco(storage: Pick<Storage, 'getItem'> | null = safeStorage()): boolean {
+  try {
+    return storage?.getItem(ECO_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -189,7 +232,10 @@ export interface QualityControlTargets {
 /** Contrôleur de qualité branché sur le renderer du Game (`game.graphics`). */
 export class GraphicsQuality {
   preset: GraphicsPreset;
-  readonly dyn = new DynamicResolution();
+  dyn = new DynamicResolution();
+  /** Profil téléphone (préréglages et paliers dédiés). */
+  private mobile = false;
+  private ecoOn: boolean;
   /** false = un autre système (mobile) pilote pixelRatio / ombres ; on ne touche plus à rien. */
   managed = true;
   /** pixelRatio maximal imposé par l'autre système quand `managed` est faux. */
@@ -208,11 +254,43 @@ export class GraphicsQuality {
   constructor(targets: QualityControlTargets, preset: GraphicsPreset = loadGraphicsPreset()) {
     this.t = targets;
     this.preset = preset;
+    this.ecoOn = loadEco();
     this.apply();
   }
 
   get settings(): GraphicsSettings {
-    return GRAPHICS_PRESETS[this.preset];
+    return (this.mobile ? MOBILE_GRAPHICS_PRESETS : GRAPHICS_PRESETS)[this.ecoOn ? 'low' : this.preset];
+  }
+
+  /** Ombres affichées (préréglage et palier courant). */
+  get shadows(): boolean {
+    const s = this.settings;
+    return s.shadows && !(s.dynamic && this.dyn.current.shadows === false);
+  }
+
+  /** Téléphone : préréglages dédiés, départ plus bas. */
+  useMobileProfile(): void {
+    this.mobile = true;
+    this.dyn = new DynamicResolution(MOBILE_DYN_LEVELS);
+    this.dyn.reset(MOBILE_START_LEVEL);
+    this.apply();
+  }
+
+  /** Économie de batterie (mémorisée). */
+  get eco(): boolean {
+    return this.ecoOn;
+  }
+
+  setEco(v: boolean, persist = true): void {
+    this.ecoOn = v;
+    if (persist) {
+      try {
+        safeStorage()?.setItem(ECO_KEY, v ? '1' : '0');
+      } catch {
+        /* non mémorisé */
+      }
+    }
+    this.apply();
   }
 
   /** pixelRatio de la course (préréglage, palier dynamique, devicePixelRatio), hors plafond passager. */
@@ -231,7 +309,8 @@ export class GraphicsQuality {
 
   setPreset(p: GraphicsPreset, persist = true): void {
     this.preset = p;
-    this.dyn.reset(0);
+    if (this.ecoOn) this.setEco(false, persist); // choisir une qualité quitte l'économie de batterie
+    this.dyn.reset(this.mobile ? MOBILE_START_LEVEL : 0);
     if (persist) {
       try {
         safeStorage()?.setItem(GRAPHICS_PREFS_KEY, p);
@@ -283,8 +362,9 @@ export class GraphicsQuality {
     const { renderer, scene, particles } = this.t;
     const s = this.settings;
     this.applyRatio();
-    if (renderer.shadowMap.enabled !== s.shadows) {
-      renderer.shadowMap.enabled = s.shadows;
+    const shadows = this.shadows;
+    if (renderer.shadowMap.enabled !== shadows) {
+      renderer.shadowMap.enabled = shadows;
       scene.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
         if (!m) return;

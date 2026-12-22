@@ -109,8 +109,8 @@ export class GraphicsSettings {
     this.onUiSound?.('menuMove');
   }
 
-  private refresh(): void {
-    const cur = this.quality.preset;
+  refresh(): void {
+    const cur = this.quality.eco ? 'low' : this.quality.preset;
     this.rows.forEach((r, i) => {
       const on = GRAPHICS_PRESETS_ORDER[i] === cur;
       r.classList.toggle('selected', i === this.sel);
@@ -123,6 +123,6 @@ export class GraphicsSettings {
     const s = this.quality.settings;
     const pr = this.quality.racePixelRatio();
     const f = Math.round(this.fps());
-    this.info.textContent = `Résolution ×${pr.toFixed(2)} · ombres ${s.shadows ? s.shadowMapSize : 'off'}${f > 0 ? ` · ${f} FPS` : ''}`;
+    this.info.textContent = `Résolution ×${pr.toFixed(2)} · ombres ${this.quality.shadows ? s.shadowMapSize : 'non'}${f > 0 ? ` · ${f} FPS` : ''}`;
   }
 }

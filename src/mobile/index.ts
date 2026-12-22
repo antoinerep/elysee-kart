@@ -11,7 +11,7 @@ import './layout.css';
 import type { Game } from '../core/Game';
 import type { Kart } from '../physics/Kart';
 import { AudioResume, showSilentTipOnce } from './audioResume';
-import { AUTO_LOW_DELAY, AUTO_LOW_FPS, BTN_SIZE_STEPS, BTN_UP_STEPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
+import { BTN_SIZE_STEPS, BTN_UP_STEPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
 import { isIOS, isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
 import { setupTextEcho } from './textEcho';
@@ -168,16 +168,16 @@ export function setupMobile(game: Game): MobileDebug {
       game.graphics.applyRatio(); // plafond des menus conservé
     }
   };
-  // Préréglage mobile (ou ?quality=…) : src/mobile pilote pixelRatio et ombres, la qualité desktop s'efface.
-  if (quality !== 'high') {
+  // Téléphone : profil dédié de la qualité automatique. `?quality=…` : niveau imposé, la qualité automatique s'efface.
+  if (forcedQuality && forcedQuality !== 'high') {
     game.graphics.setManaged(false);
-    setLevel(quality);
-  }
+    setLevel(forcedQuality);
+  } else if (enabled && !forcedQuality) game.graphics.useMobileProfile();
 
   const api: MobileDebug = {
     enabled,
     get quality() {
-      return quality;
+      return game.graphics.managed && quality === 'mobile' && !game.graphics.shadows ? 'low' : quality;
     },
     get controlsVisible() {
       return controls?.isVisible ?? false;
@@ -214,6 +214,7 @@ export function setupMobile(game: Game): MobileDebug {
     },
     controls: null,
     setQuality(level) {
+      game.graphics.setManaged(false);
       setLevel(level);
     },
     setAutoAccel(v) {
@@ -312,9 +313,8 @@ export function setupMobile(game: Game): MobileDebug {
     window.setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
   });
 
-  // À chaque image : contrôles, vibrations, distance de rendu, dégradation auto de la qualité
+  // À chaque image : contrôles, vibrations, distance de rendu
   let last = -1;
-  let lowFor = 0;
   let kart: Kart | null = null;
   let mt = 0;
   let hits = 0;
@@ -344,11 +344,6 @@ export function setupMobile(game: Game): MobileDebug {
       }
     }
     updateFar(game.cameraRig.camera, game.scene, QUALITY_PRESETS[quality].maxFar);
-    if (!forcedQuality && quality === 'mobile' && game.mode === 'race' && !game.paused && game.stats.fps > 0) {
-      // seuil relatif à la cadence visée : à 30 images par seconde choisies, 30 n'est pas un signe de faiblesse
-      lowFor = game.stats.fps < AUTO_LOW_FPS * Math.min(1, 1000 / 60 / game.limiter.budgetMs) ? lowFor + dt : 0;
-      if (lowFor > AUTO_LOW_DELAY) api.setQuality('low');
-    }
   };
   game.beforeFrame = loop; // même cadence que le jeu : pas de seconde boucle
   return api;

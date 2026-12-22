@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DISK, cheaperPcf } from '../../src/render/shadowShader';
 import { LIGHT_OFFSET, SHADOW_HALF, SHADOW_MAP, focusShadow } from '../../src/render/shadowFocus';
+import { shouldOfferEco } from '../../src/ui/EcoPrompt';
 
 describe('ombres', () => {
   it('le code de three r187 est reconnu et remplacé (à revoir si three est mis à jour)', () => {
@@ -30,4 +31,12 @@ describe('ombres', () => {
     const steps = sun.target.position.clone().sub(p0).dot(right) / texel;
     expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-3);
   });
+});
+
+it('économie de batterie : proposée débranché et sous 30 %, une seule fois', () => {
+  expect(shouldOfferEco({ charging: false, level: 0.25 }, false, false)).toBe(true);
+  expect(shouldOfferEco({ charging: true, level: 0.25 }, false, false)).toBe(false);
+  expect(shouldOfferEco({ charging: false, level: 0.6 }, false, false)).toBe(false);
+  expect(shouldOfferEco({ charging: false, level: 0.25 }, true, false)).toBe(false);
+  expect(shouldOfferEco({ charging: false, level: 0.25 }, false, true)).toBe(false);
 });

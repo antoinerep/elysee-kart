@@ -24,10 +24,10 @@ function feed(d: DynamicResolution, sec: number, ms: number, work = ms): number 
 }
 
 /** Frames de `ms` jusqu'à atteindre `level` ; renvoie la durée (s). */
-function untilLevel(d: DynamicResolution, ms: number, level: number, maxSec: number): number {
+function untilLevel(d: DynamicResolution, ms: number, level: number, maxSec: number, work = ms): number {
   let t = 0;
   while (d.level !== level && t < maxSec) {
-    d.push(ms, ms);
+    d.push(ms, work);
     t += ms / 1000;
   }
   expect(d.level).toBe(level);
@@ -56,31 +56,31 @@ describe('Résolution dynamique', () => {
     expect(d.level).toBe(DYN_LEVELS.length - 1); // borné au dernier palier
   });
 
-  it('zone morte : 12–17,5 ms ne change rien', () => {
+  it('zone morte : entre 36 % et 62 % du temps occupé, rien ne change', () => {
     const d = new DynamicResolution();
     d.reset(1);
-    feed(d, 20, 15, 15);
+    feed(d, 20, 16.7, 8);
     expect(d.level).toBe(1);
   });
 
-  it('remonte si < 12 ms, mais pas pendant le blocage qui suit une baisse', () => {
+  it('remonte si peu de temps est occupé, mais pas pendant le blocage qui suit une baisse', () => {
     const d = new DynamicResolution();
     feed(d, 3.5, 25);
     expect(d.level).toBe(1);
-    feed(d, DYN_UP_BLOCK - 2, 8);
+    feed(d, DYN_UP_BLOCK - 2, 16.7, 4);
     expect(d.level).toBe(1); // remontée bloquée
-    feed(d, 6, 8);
+    feed(d, 6, 16.7, 4);
     expect(d.level).toBe(0);
   });
 
   it('vsync 60 Hz : remonte si le travail mesuré est faible même à 16,7 ms', () => {
     const d = new DynamicResolution();
     d.reset(2);
-    feed(d, 4, 16.7, 4);
+    feed(d, 7, 16.7, 4);
     expect(d.level).toBeLessThan(2);
     const e = new DynamicResolution();
     e.reset(2);
-    feed(e, 6, 16.7, 12); // travail élevé : on reste
+    feed(e, 10, 16.7, 8); // travail moyen : on reste
     expect(e.level).toBe(2);
   });
 
@@ -88,10 +88,10 @@ describe('Résolution dynamique', () => {
     const d = new DynamicResolution();
     feed(d, 3.5, 25); // ↓ niveau 1
     expect(d.level).toBe(1);
-    const t1 = untilLevel(d, 8, 0, 60); // ↑ après le blocage de base
+    const t1 = untilLevel(d, 16.7, 0, 60, 4); // ↑ après le blocage de base
     expect(t1).toBeGreaterThanOrEqual(DYN_UP_BLOCK - 2);
     untilLevel(d, 25, 1, 10); // rechute immédiate ↓
-    const t2 = untilLevel(d, 8, 0, 120); // bloqué ~2× plus longtemps
+    const t2 = untilLevel(d, 16.7, 0, 120, 4); // bloqué ~2× plus longtemps
     expect(t2).toBeGreaterThan(t1 + DYN_UP_BLOCK * 0.5);
   });
 
@@ -218,7 +218,55 @@ describe('budget du limiteur', () => {
   });
 });
 
-describe('écran partagé', () => {
+describe('marge de la qualité automatique', () => {
+  /** `load(level)` = travail par image (ms) à ce palier, à 60 images par seconde tenues. */
+  function simulate(d: DynamicResolution, sec: number, load: (level: number) => number): number {
+    let changes = 0;
+    for (let i = 0; i < sec * 60; i++) if (d.push(16.67, load(d.level))) changes++;
+    return changes;
+  }
+  const px = (l: number): number => DYN_LEVELS[l].pixelRatio ** 2 / 1.5 ** 2;
+
+  it('cadence tenue mais 75 % du temps occupé : on descend, puis on se stabilise sans yoyo', () => {
+    const d = new DynamicResolution();
+    expect(simulate(d, 2.5, () => 12.5)).toBe(0); // pas sur un simple pic
+    simulate(d, 60, (l) => 2 + 10.5 * px(l));
+    const settled = d.level;
+    expect(settled).toBeGreaterThan(0);
+    expect(simulate(d, 300, (l) => 2 + 10.5 * px(l))).toBe(0);
+    expect(d.level).toBe(settled);
+  });
+
+  it('aucune charge ne fait osciller la qualité, quelle que soit la part due aux pixels', () => {
+    for (let total = 2; total <= 16; total += 0.5) {
+      for (const share of [0.3, 0.6, 0.9, 1]) {
+        const d = new DynamicResolution();
+        const load = (l: number): number => total * (1 - share + share * px(l));
+        simulate(d, 120, load);
+        expect(simulate(d, 240, load), `${total} ms, ${share}`).toBe(0);
+      }
+    }
+  });
+
+  it('un pic bref ne change rien ; une charge légère laisse la pleine qualité', () => {
+    const d = new DynamicResolution();
+    simulate(d, 10, () => 5);
+    simulate(d, 1.5, () => 14);
+    simulate(d, 10, () => 5);
+    expect(d.level).toBe(0);
+  });
+
+  it('téléphone : départ à 1,25, ombres coupées seulement aux derniers paliers', () => {
+    const renderer = fakeRenderer();
+    const q = new GraphicsQuality({ renderer, scene: new THREE.Scene(), sun: new THREE.DirectionalLight(), particles: { densityScale: 1 } }, 'auto');
+    q.useMobileProfile();
+    expect(q.targetPixelRatio(3)).toBe(1.25);
+    expect(q.shadows).toBe(true);
+    for (let i = 0; i < 60 * 40; i++) q.update(25, 25);
+    expect(q.shadows).toBe(false);
+    expect(renderer.shadowMap.enabled).toBe(false);
+  });
+
   it('écran partagé : un changement de palier garde la petite carte d’ombres', () => {
     const sun = new THREE.DirectionalLight();
     const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun, particles: { densityScale: 1 } }, 'auto');
@@ -228,5 +276,16 @@ describe('écran partagé', () => {
     expect(sun.shadow.mapSize.x).toBe(1024);
     q.setShadowCap(Infinity);
     expect(sun.shadow.mapSize.x).toBe(1536);
+  });
+
+  it('économie de batterie : qualité Basse, choix d’origine retrouvé ; choisir une qualité la quitte', () => {
+    const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun: new THREE.DirectionalLight(), particles: { densityScale: 1 } }, 'high');
+    q.setEco(true, false);
+    expect(q.settings).toBe(GRAPHICS_PRESETS.low);
+    q.setEco(false, false);
+    expect(q.settings).toBe(GRAPHICS_PRESETS.high);
+    q.setEco(true, false);
+    q.setPreset('medium', false);
+    expect(q.eco).toBe(false);
   });
 });
