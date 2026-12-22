@@ -1,5 +1,6 @@
 /** Fusée et étoile en ligne : l'objet d'un invité, donné par l'hôte, s'active et se voit sur les deux postes, puis se termine. */
 import { expect, test, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 type Net = { players?: unknown[]; inRace?: boolean };
 type K = Record<string, number>;
@@ -17,7 +18,7 @@ test('fusée puis étoile de l’invité, vues par l’hôte et l’invité', as
   const errors: string[] = [];
   ctx.on('weberror', (e) => errors.push(e.error().message));
   const host = await open(ctx, '?net=loopback');
-  await host.locator('.online-btn').click();
+  await openFeature(host, 'online');
   await host.getByTestId('net-create').click();
   const code = (await host.getByTestId('net-room-code').textContent())!.trim();
   const guest = await open(ctx, `?net=loopback&room=${code}`);

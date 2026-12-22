@@ -302,3 +302,18 @@ test('« Rejouer » : Bataille à deux et contre-la-montre ; pilote ou circuit d
     await ctx.close();
   }
 });
+
+test('Entrée relâchée panneau ouvert : l’appui suivant compte', async ({ page }) => {
+  const errors = await load(page, '?mobile=0&nosw=1');
+  for (const [button, panel] of [['.about-btn', '[data-testid=about-panel]'], ['.feedback-btn', '[data-testid=fb-panel]']]) {
+    await page.locator(button).focus();
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.down('Enter');
+      await expect(page.locator(panel), `${button}, appui ${i + 1}`).toBeVisible({ timeout: 15_000 });
+      await page.keyboard.up('Enter'); // le focus est dans le panneau
+      await page.keyboard.press('Escape');
+      await expect(page.locator(panel)).toBeHidden();
+    }
+  }
+  expect(errors).toEqual([]);
+});

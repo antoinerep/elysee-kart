@@ -144,7 +144,8 @@ function save(key: string, v: string): void {
 }
 
 function stopKeys(e: HTMLElement): void {
-  for (const t of ['keydown', 'keyup'] as const) e.addEventListener(t, (ev) => ev.stopPropagation());
+  // Le relâchement (`keyup`) doit atteindre le jeu : sinon la touche qui a ouvert le panneau reste « enfoncée » et l'appui suivant est ignoré.
+  e.addEventListener('keydown', (ev) => ev.stopPropagation());
 }
 
 export class LobbyUI {

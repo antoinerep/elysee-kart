@@ -57,7 +57,8 @@ export class AboutPanel {
     this.root.setAttribute('aria-modal', 'true');
     this.root.setAttribute('aria-label', 'À propos');
     this.root.dataset.testid = 'about-panel';
-    for (const t of ['keydown', 'keyup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
+    // Le relâchement (`keyup`) doit atteindre le jeu : sinon la touche qui a ouvert le panneau reste « enfoncée » et l'appui suivant est ignoré.
+    this.root.addEventListener('keydown', (e) => e.stopPropagation());
     this.root.addEventListener('click', (e) => {
       if (e.target === this.root) this.hide();
     });

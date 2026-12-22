@@ -59,7 +59,8 @@ test.describe('Tutoriel interactif', () => {
     // 2. Drift maintenu.
     await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, steer: 1, drift: true }));
     await waitStep(page, 'charge', 10_000);
-    expect(await page.evaluate(() => window.__game!.tutorial.results)).toEqual({ drive: 'done', drift: 'done' });
+    // Le drift tenu peut déjà avoir validé « charge » : seules les deux premières étapes sont imposées.
+    expect(await page.evaluate(() => window.__game!.tutorial.results)).toMatchObject({ drive: 'done', drift: 'done' });
     await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
 
     // 3. « Passer » : touche Tab, bouton, puis option de la pause (l'index d'étape avance à chaque fois ; le kart,

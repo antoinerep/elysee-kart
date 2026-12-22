@@ -88,7 +88,8 @@ export class FeedbackPanel {
     this.root.setAttribute('aria-label', 'Retour des joueurs');
     this.root.dataset.testid = 'fb-panel';
     // Les touches tapées dans le panneau ne remontent pas au jeu (Échap est géré plus bas, en capture).
-    for (const t of ['keydown', 'keyup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
+    // Le relâchement (`keyup`) doit atteindre le jeu : sinon la touche qui a ouvert le panneau reste « enfoncée » et l'appui suivant est ignoré.
+    this.root.addEventListener('keydown', (e) => e.stopPropagation());
     this.root.addEventListener('click', (e) => {
       if (e.target === this.root) this.hide();
     });
