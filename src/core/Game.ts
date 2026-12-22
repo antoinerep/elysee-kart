@@ -414,7 +414,7 @@ export class Game {
       this.menus.setMuted(m);
       this.muteButton.setMuted(m);
     });
-    this.hud.addPauseOption('pause-keys', () => 'Commandes', () => this.controls.show());
+    this.hud.addPauseOption('pause-keys', () => 'Commandes', () => this.controls.show(), () => !document.documentElement.classList.contains('mk-mobile')); // touches du clavier : inutile au doigt
     this.hud.addPauseOption('pause-a11y', () => 'Accessibilité', () => this.a11ySettings.toggle(true));
     // Tutoriel interactif : bandeau de consigne juste au-dessus de la couche de course (sous pause / menus).
     const game = this; // accesseurs (race / paused) de l'hôte du tutoriel

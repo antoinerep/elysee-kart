@@ -63,7 +63,7 @@ export class ReplayOverlay {
     ensureStyle();
     this.hudRoot = hudRoot;
     this.root = div('rp-ui', hudRoot);
-    this.prompt = div('rp-prompt', this.root, '<kbd>R</kbd>revoir');
+    this.prompt = div('rp-prompt', this.root, '<kbd class="kb-only">R</kbd>revoir');
     this.prompt.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -74,7 +74,7 @@ export class ReplayOverlay {
     div('rp-bar bottom', this.cine);
     div('rp-label', this.cine, 'REPLAY');
     this.slow = div('rp-slow', this.cine, 'RALENTI ×0.4');
-    div('rp-hint', this.cine, '<b>Échap</b> / tap : quitter · <b>F</b> : photo');
+    div('rp-hint', this.cine, '<span class="kb-only"><b>Échap</b> / tap : quitter · <b>F</b> : photo</span><span class="touch-only">Touche l’écran pour quitter</span>');
     this.sub = div('rp-sub', this.cine);
     this.cine.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -88,7 +88,7 @@ export class ReplayOverlay {
 
   /** Invite « R : revoir » pendant `dur` secondes. */
   showPrompt(text: string, dur: number): void {
-    this.prompt.innerHTML = `<kbd>R</kbd>${text}`;
+    this.prompt.innerHTML = `<kbd class="kb-only">R</kbd>${text}`;
     this.promptTime = dur;
     this.prompt.classList.add('show');
   }
