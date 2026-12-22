@@ -1,6 +1,6 @@
 # DESIGN.md — Élysée Kart (Game Design Document vivant)
 
-_Propriétaire : `agent-game-designer`. Version 0.3.2 (2026-12-22 : **vol plané §15** (règles validées par le PO, chiffres à confirmer), Atelier §16, Repas présidentiel §7.9, raccourcis et turbos §7.0.1, surfaces de Monistrol §7.4, Galerie de la Madeleine §7.6, effets sonores §8.1, touches §9 et §12.1, 2 joueurs par poste en ligne §12.2.2, direction mobile §13.1). Version 0.3.1 (2026-12-21 : bots au contact des humains §6/§6.0/§6.4, terrasse « 1 000 bistrots » d'Attal §4.2, moment `hurt` et règle des citations §4.4, aide au choix du mode daltonien §8.2, notes visuelles v2 des circuits §7.x, retours joueurs et À propos §14, correction de la charge du drift §3.3 et du ducking §8.1). Version 0.3 (2026-12-20 ; rattrapage documentaire : mode Bataille §6.2, contre-la-montre §6.3, variantes §7.0, Berlin §7.8, mixage audio §8.1, écarts validés §12–§13, roadmap §11 ; v0.2.2 : ajout des §12 Multijoueur et §13 Mobile). Sources : `docs/RESEARCH.md`, `docs/party-colors.md`, avec les **décisions du product owner prioritaires** (Hambourg et Monistrol, drift v0.2, Paris et Rome, couleurs des partis, roster « sondés 2027 », Teddy Riner, répliques)._
+_Propriétaire : `agent-game-designer`. Version 0.3.2 (2026-12-22 : **vol plané §15** (développé, valeurs relevées dans le code), Atelier §16, Repas présidentiel §7.9, raccourcis et turbos §7.0.1, surfaces de Monistrol §7.4, Galerie de la Madeleine §7.6, effets sonores §8.1, touches §9 et §12.1, 2 joueurs par poste en ligne §12.2.2, direction mobile §13.1). Version 0.3.1 (2026-12-21 : bots au contact des humains §6/§6.0/§6.4, terrasse « 1 000 bistrots » d'Attal §4.2, moment `hurt` et règle des citations §4.4, aide au choix du mode daltonien §8.2, notes visuelles v2 des circuits §7.x, retours joueurs et À propos §14, correction de la charge du drift §3.3 et du ducking §8.1). Version 0.3 (2026-12-20 ; rattrapage documentaire : mode Bataille §6.2, contre-la-montre §6.3, variantes §7.0, Berlin §7.8, mixage audio §8.1, écarts validés §12–§13, roadmap §11 ; v0.2.2 : ajout des §12 Multijoueur et §13 Mobile). Sources : `docs/RESEARCH.md`, `docs/party-colors.md`, avec les **décisions du product owner prioritaires** (Hambourg et Monistrol, drift v0.2, Paris et Rome, couleurs des partis, roster « sondés 2027 », Teddy Riner, répliques)._
 _Toute valeur chiffrée de gameplay vit dans `src/physics/tuning.ts` sous le nom de constante indiqué. Unités : m, s, rad (degrés pour lecture)._
 _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recommandé (valeur actuelle → cible) ; 🆕 = constante à créer._
 
@@ -67,7 +67,7 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
 | A15 | Mode bataille « Débat télévisé » (arène « Plateau TV ») | 3 ballons « points de sondage » par kart, manche de 180 s, mort subite 60 s max (règles §6.2, `src/battle/battleTuning.ts`) | ✅ Fait (initialement rejeté hors périmètre v0.5, livré en pré-version) | M5/M6 |
 | A16 | Déblocables (Bardella ; Tondelier en co-pilote) | Bardella : finir la Coupe de France ; Tondelier : finir le Tour d'Europe (§6.1) | 🟡 Optionnel | M4 (avec les Grands Prix) |
 | A17 | **Minimap** | Tracé 2D de la spline en coin bas-gauche (`MINIMAP_SIZE` = 180 px), médaillons avec le visage des pilotes, joueurs locaux plus gros et cerclés ; nord fixe ; raccourcis découverts en pointillés dorés. Touche N, avec **deux préférences séparées** : solo (`elysee-kart.minimap`) et 2 joueurs sur un poste (`elysee-kart.minimap.split`), voir §12.1 | ✅ Fait | M4 |
-| A18 | **Vol plané « Parachute doré »** | Tremplins de vol dédiés, 2 à 4 s de vol dirigé, deux lignes par zone (§15) | 🟡 Règles validées par le PO, essai en cours sur 3 circuits | Jalon « Vol plané » |
+| A18 | **Vol plané « Parachute doré »** | Tremplins de vol dédiés, 2 à 4 s de vol dirigé (1,5 à 2 s en piqué complet), deux lignes par zone (§15) | 🟡 Développé sur 3 circuits ; validation QA et essai du PO à faire | Jalon « Vol plané » |
 
 ---
 
@@ -189,6 +189,7 @@ Ce qu'on lit dans ce tableau :
 | `CAMERA_FOV_BOOST` | +6° | 🆕 | Pendant tout boost, plafonné à 90° |
 | `CAMERA_DRIFT_OFFSET` / `_ROLL` | 1,3 m / 0,06 rad | ✅ | — |
 | `CAMERA_AIR_EXTRA_DISTANCE` / `_HEIGHT` | 2,2 / 1,0 m | ✅ | On voit où l'on va atterrir |
+| `CAMERA_GLIDE_*` | §15.8 | ✅ | Vol plané : s'ajoute aux valeurs « en l'air » |
 | `SHAKE_MAX_OFFSET` | 0,35 m | ✅ | Curseur d'accessibilité en M5 |
 
 ### 3.7 Affichage
@@ -689,7 +690,7 @@ Référence : `docs/SHORTCUTS.md` (méthode, essais, décisions des bots). Mesur
 | Venise | Calle stretta | 1,36 s | — |
 | Repas présidentiel | Sous la baguette | 1,12 s | 2 dalles |
 
-**Exception de Marseille.** Le plafond de 2,0 s est dépassé de 0,40 s. Sans pad assez long, le passage faisait perdre du temps à un expert (−0,52 s en Élysée) ; avec, il lui rapporte +0,21 s. À Monistrol, l'expert passe de −0,13 à +0,53 s. Un pad de raccourci suit les mêmes règles qu'un pad de piste (§3.5). Politique de prise par les bots : §6.0.
+**Exception de Marseille.** Le plafond de 2,0 s est dépassé de 0,40 s. Sans pad assez long, le passage faisait perdre du temps à un expert (−0,52 s en Élysée) ; avec, il lui rapporte +0,21 s. **Exception conservée** avec le vol plané, qui se joue bien avant sur le tour. À Monistrol, l'expert passe de −0,13 à +0,53 s. Au Repas présidentiel, la baguette lui rapporte +1,19 s. Un pad de raccourci suit les mêmes règles qu'un pad de piste (§3.5). Politique de prise par les bots : §6.0.
 
 **Fiches manquantes** : Marseille, Bruxelles, Londres et Venise sont publiés sans fiche ici. En attendant, la référence est l'en-tête de `src/track/cities/<id>.ts`.
 
@@ -743,14 +744,14 @@ Tracé : **Elbphilharmonie** (départ et arrivée) → Speicherstadt (canaux, po
 
 Corrections du product owner, prioritaires sur RESEARCH.md : **pas de pont sur la Loire ni d'épingles du Velay dans le tracé**. Course « vieille ville + gorges » sur ≈ 37 m de dénivelé. _Section réalignée sur le code le 2026-12-22 (`src/track/props/monistrol/layout.ts`)._
 
-Tracé : place de la Victoire et église Saint-Marcellin (départ, en haut du bourg) → descente en lacets doux dans les ruelles → plongée sous-bois → **gorges du Bilhard** (route encaissée, deux ponts de pierre, cascades, méandre) → grand saut de la **Marmite de Géants** → remontée raide par les prés → cour du **Château des Évêques** (sommet) → place.
+Tracé : place de la Victoire et église Saint-Marcellin (départ, en haut du bourg) → descente en lacets doux dans les ruelles → plongée sous-bois → **gorges du Bilhard** (route encaissée, deux ponts de pierre, cascades, méandre) → vol plané au-dessus de la **Marmite de Géants** → remontée raide par les prés → cour du **Château des Évêques** (sommet) → place.
 
 | Élément | Détail |
 |---|---|
 | Monuments | **Château des Évêques** (pierre beige-gris, tours rondes, porche en arc brisé) : monument héros. Église Saint-Marcellin (clocher carré, pierre volcanique alternée). **Marmite de Géants** : vasque rocheuse ronde creusée par l'eau, en basalte sombre, avec une eau turquoise |
 | Surfaces | Retour PO « du bitume en dehors du centre-ville ». **Pavés** dans le centre ancien seulement (`MONISTROL_COBBLE_RANGE` : du château au dos-d'âne des ruelles, en passant par la place) : grip ×0,92, vitesse inchangée. **Bitume** partout ailleurs, gorges comprises : route normale. L'eau ne reste que dans le lit du raccourci et la Marmite (grip ×0,7, vmax ×0,6 dans la vasque) |
 | Signature | **Gorges du Bilhard** sur ≈ 500 m : route entre falaises de granit d'environ 20 m, le long du ruisseau, avec cascades, vasques et brume. Courbes douces et enchaînées, propices aux drifts orange en série |
-| Tremplins | **Grand saut de la Marmite** (`MARMITE_JUMP_LAUNCH_UP` = 26, vol ≈ 1,8 s) : ×3 figures possibles. Dos-d'âne pavé des ruelles (11), deux ponts de pierre en dos-d'âne (6,5). Le grand saut est la zone d'essai du vol plané (§15.6) |
+| Tremplins | **Tremplin de vol de la Marmite** (`MARMITE_JUMP_LAUNCH_UP` = 21, au lieu de 26) : vol plané de 2 à 4 s, **une seule figure** avant l'ouverture (et non plus trois), détail au §15.6. Dos-d'âne pavé des ruelles (11), deux ponts de pierre en dos-d'âne (6,5) |
 | Raccourci | **Lit du ruisseau** : on coupe le méandre par l'eau peu profonde (`STREAM_SHORTCUT` : vmax **×0,75**, grip ×0,7, 6 m de large, deux rochers solides) avec un turbo à mi-parcours. 93 m au lieu de 170 m : **gagnant même sans boost**, 1,59 s sans drift et +0,53 s pour un expert Élysée (§7.0.1). _Corrigé le 2026-12-22 : ce document indiquait ×0,6 et « perte de temps sans boost »._ |
 | Danger | Descente des ruelles à ≈ 8 %, remontée à ≈ 10 % ; rochers du lit ; porches du château en goulet |
 | Palette | Pierre beige `#CBB89D`, basalte `#3B3A3C`, vert prairie `#6FA34A`, tuiles `#B4522F`, eau du ruisseau `#4FA3A5`, terre du sentier `#8A6A45` |
@@ -856,26 +857,26 @@ Pavés : grip 0,95, vitesse ×0,98. Garde-fous §1 : guérite et Mur évoqués p
 
 ### 7.9 Repas présidentiel — Palais de l'Élysée (M7), ≈ 1,5 km
 
-Code : `src/track/cities/repas.ts`, `src/track/props/repas/`. Les karts, minuscules, font la course sur la nappe d'un grand dîner d'État (1 cm réel ≈ 0,6 m de jeu). La table est un U ouvert, dans une salle dorée à lustres et rideaux rouges, le parquet 45 m plus bas. Demi-largeur de route 8 m, murs à 11 m. Variante miroir seulement. Musique : thème de repli `campaign`.
+Code : `src/track/cities/repas.ts`, `src/track/props/repas/`. Les karts, minuscules, font la course sur la nappe d'un grand dîner d'État (1 cm réel ≈ 0,6 m de jeu). La table est un U ouvert, dans une salle dorée à lustres et rideaux rouges, le parquet 45 m plus bas. Demi-largeur de route 8 m, murs à 11 m. Variante miroir seulement. Musique : « Valse du banquet » (`banquet`, 156 BPM, §8.1).
 
 | # | Séquence | Détail |
 |---|---|---|
 | 1 | **Table d'honneur** (départ) | Devant l'hôte ; boîtes en début de branche est |
 | 2 | **Allée extérieure est** | Bouteille couchée en tunnel ; détour du plateau de fromages, tache de vin à la corde ; assiette plate dont le rebord fait tremplin (4,5) ; verre-pilier |
 | 3 | **Assiette creuse** | Épingle relevée, R 22,5 m |
-| 4 | **Allée intérieure est**, puis **grand saut** | Virage à gauche, pad, tremplin (12) sur toute la largeur, par-dessus le vide de 18 m entre les deux branches |
-| 5 | **Allée intérieure ouest** | Pad, flaque de la saucière, puis épingle relevée de la pièce montée |
+| 4 | **Allée intérieure est**, puis **vol plané** | Virage à gauche, pad, tremplin de vol (`REPAS_LAUNCH_UP_GLIDE` = 15) sur toute la largeur. Traversée **en biais de 20°** du vide de 18 m entre les deux branches, puis grand virage de réception à gauche (R ≈ 62 m) |
+| 5 | **Allée intérieure ouest** | Boîtes, pad et flaque de la saucière, tous après la réception ; puis épingle relevée de la pièce montée |
 | 6 | **Allée extérieure ouest** | Serviette en tremplin (6,5), pont-couteau, slalom, tache de vin, seconde assiette plate |
 
 | Élément | Détail |
 |---|---|
 | Surfaces | Nappe = route ; taches de vin et de sauce : grip 0,62, vitesse ×0,93 ; miettes = hors-piste |
 | Saut trop court | Le kart retombe sur un **plateau de service incliné** (jusqu'à 6 m sous la nappe, grip 0,85, vitesse ×0,8) et remonte sur la table d'en face |
-| Raccourci | **Sous la baguette** : tout droit dans les miettes, couloir de 6,4 m, 2 dalles turbo ; 1,12 s (§7.0.1) |
+| Raccourci | **Sous la baguette** : tout droit dans les miettes, couloir de 6,4 m, 2 dalles turbo ; 1,12 s sans drift, +1,19 s pour un expert Élysée (§7.0.1) |
 | Danger | Trois verres posés sur la piste (piliers solides) |
 | Convives | Bustes géants de dirigeants caricaturés, qui suivent la course du regard. Décor non jouable, sans drapeau ni symbole ; caricature de leurs attitudes publiques, selon les garde-fous du §1. _Exception à la règle « aucun personnage » du §7, propre à ce circuit._ |
 
-Le grand saut est la zone d'essai du vol plané (§15.6).
+Zone de vol plané détaillée au §15.6.
 
 ---
 
@@ -938,6 +939,7 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 | Navigation | ↑↓←→ déplacer, Entrée choisir, Échap revenir |
 - **Jingles** (`src/audio/score/jingles.ts`) : `start` (au vert, transposé dans la tonalité du thème de la ville), `victory` (arrivée 1er), `finish` (arrivée hors 1re place) et `podium` (enchaîné à la coupure du thème si le joueur finit dans le top 3). Le choix du jingle d'arrivée attend un court délai pour que le classement soit stabilisé.
 - Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
+- **« Valse du banquet »** (`banquet`, `src/audio/score/banquet.ts`), propre au Repas présidentiel : composition originale en fa majeur, trois temps à **156 BPM**. Clarinette guindée, verres de cristal, tuba sur le premier temps, guitare sur les deux autres : une réception un peu trop solennelle.
 - Écran partagé : l'écoute (position de l'écouteur, priorités) suit **J1** (écart validé, §12.1).
 
 ---
@@ -1098,7 +1100,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 2, échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 3 (v3 : vol plané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1144,7 +1146,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 2, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 3, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1314,7 +1316,7 @@ Référence : `README.md` (sections « Qui sommes-nous ? », « Que du second de
 
 ## 15. Vol plané — le Parachute doré (2026-12-22)
 
-**État : règles validées par le PO, développement en cours, aucune valeur fine arrêtée.** Tout ce qui porte ⏳ est **à confirmer** : `agent-engine-dev` mesure, puis ce document est mis à jour. Les noms de constantes sont des propositions pour `src/physics/tuning.ts`.
+**État : développé sur Monistrol, Marseille et le Repas présidentiel. Reste la validation QA et l'essai du PO (§15.9).** Les valeurs ci-dessous sont celles du code au 2026-12-22 : constantes `GLIDE_*` de `src/physics/tuning.ts`, formules dans `src/physics/glide.ts`, réglages de zone dans les fichiers de circuit.
 
 ### 15.1 Intention
 
@@ -1324,98 +1326,129 @@ Le gag : en politique comme ailleurs, il y a toujours un parachute doré. Tous l
 
 ### 15.2 Déroulé d'un vol
 
-| Phase | Règle validée | Constante proposée |
+| Phase | Règle | Valeur |
 |---|---|---|
-| 1. Décollage | **Seuls les tremplins de vol** ouvrent un parachute. Ils se distinguent des tremplins ordinaires au premier coup d'œil : couleur dorée, arche avec pictogramme de parachute, manche à air | `RampInfo.glide` (contrat `types.ts`, nom ⏳) |
-| 2. Figure | **≈ 0,5 s** pour placer une figure, comme sur tout tremplin | `GLIDE_OPEN_DELAY` ≈ 0,5 s (exact ⏳) |
-| 3. Ouverture | **Automatique**, sans touche. Une figure en cours se termine d'abord (⏳) | — |
-| 4. Vol | **2 à 4 s** selon le pilotage. Plus aucune figure après l'ouverture : flèches et stick ne servent qu'à voler | `GLIDE_MIN_TIME`, `GLIDE_MAX_TIME` ⏳ |
-| 5. Atterrissage | Kart **aligné** avec la piste ⇒ boost court. Mal aligné ⇒ pas de boost, sans autre punition | `GLIDE_LAND_ANGLE`, `GLIDE_LAND_BOOST_TIME`, `GLIDE_LAND_BOOST_MULT` ⏳ |
+| 1. Décollage | **Seuls les tremplins de vol** (`RampInfo.glide`) ouvrent un parachute, pris dans le bon sens. Ils se distinguent au premier coup d'œil : couleur dorée, arche avec pictogramme de parachute, manches à air | `GLIDE_LAUNCH_UP` = 19 m/s par défaut ; 15 ou 21 selon la zone (§15.6) |
+| 2. Figure | **Une seule figure**, à placer avant l'ouverture | `GLIDE_OPEN_DELAY` = 0,5 s, `GLIDE_TRICK_MAX` = 1 |
+| 3. Ouverture | **Automatique**, sans touche. Une figure en cours se termine d'abord, ce qui retarde l'ouverture | Titre « PARACHUTE DORÉ ! » : `GLIDE_TITLE_TIME` = 1 s |
+| 4. Vol | **2 à 4 s** en tout, du décollage au sol, en neutre ou redressé. **Un piqué complet peut durer moins de 2 s (environ 1,5 à 2 s) : accepté**, c'est le choix du joueur pressé. Plus aucune figure après l'ouverture | `GLIDE_MAX_TIME` = 4 s parachute ouvert, réduit par zone si besoin |
+| 5. Atterrissage | Kart **aligné** ⇒ boost court. Mal aligné ⇒ pas de boost, sans autre punition | Boost `GLIDE_LAND_BOOST_DURATION` = 0,8 s à `GLIDE_LAND_BOOST_MULT` = ×1,3. Écart maximal de 0,26 rad (15°) avec la vitesse (`GLIDE_LAND_ALIGN_VELOCITY`) et de 0,6 rad (34°) avec la piste (`GLIDE_LAND_ALIGN_TRACK`), après 0,4 s de vol (`GLIDE_LAND_MIN_TIME`) |
 
 Le boost d'atterrissage suit la règle générale : les boosts ne s'additionnent pas, on garde le meilleur (§3.3). Figure réussie et atterrissage aligné ne donnent donc pas deux boosts.
 
 ### 15.3 Commandes en vol
 
-| Action | Clavier et tactile | Manette | Effet | Constante proposée |
-|---|---|---|---|---|
-| Diriger | Gauche / droite | Stick gauche / droite | Tourne et incline le kart | `GLIDE_TURN_RATE` ⏳ |
-| **Piquer** | **Drift maintenu** | Drift, ou stick avant | Plus rapide, descend plus vite | `GLIDE_DIVE_SPEED_MULT`, `GLIDE_DIVE_SINK` ⏳ |
-| **Se redresser** | **Frein maintenu** | Frein, ou stick arrière | Plus lent, va plus loin | `GLIDE_FLARE_SPEED_MULT`, `GLIDE_FLARE_SINK` ⏳ |
-| Ne rien faire | — | — | Vol neutre : suffit pour réussir la ligne sûre | `GLIDE_SPEED_MULT`, `GLIDE_SINK` ⏳ |
+| Action | Clavier et tactile | Manette | Vitesse visée (× vmax) | Chute (m/s) | Lacet maximal (rad/s) |
+|---|---|---|---|---|---|
+| Ne rien faire : suffit pour réussir la ligne sûre | — | — | ×1 (`GLIDE_SPEED_MULT`) | 3,4 (`GLIDE_SINK`) | 1,0 (`GLIDE_TURN_RATE`) |
+| **Piquer** : plus rapide, descend plus vite, tourne moins | **Drift maintenu** | Drift, ou stick avant | ×1,15 (`GLIDE_SPEED_MULT_DIVE`) | 8,5 (`GLIDE_SINK_DIVE`) | 0,75 (`GLIDE_TURN_MULT_DIVE` = 0,75) |
+| **Se redresser** : plus lent, va plus loin, tourne plus | **Frein maintenu** | Frein, ou stick arrière | ×0,82 (`GLIDE_SPEED_MULT_PULL`) | 2,3 (`GLIDE_SINK_PULL`) | 1,15 (`GLIDE_TURN_MULT_PULL` = 1,15) |
+
+Gauche et droite dirigent dans les trois cas. La chute est donnée pour une vmax de 28 m/s ; la moitié de l'écart de vmax s'y répercute (`GLIDE_SINK_SPEED_SHARE` = 0,5), pour que le vol garde une durée proche du 50cc à l'Élysée. La trajectoire suit le nez avec un léger retard (`GLIDE_LATERAL_GRIP` = 2,6 /s).
+
+| Réglage fin | Valeur |
+|---|---|
+| Accélération / décélération vers la vitesse visée (`GLIDE_ACCEL` / `GLIDE_DECEL`) | 9 / 8 m/s² |
+| Passage d'une posture à l'autre (`GLIDE_PITCH_RATE`) | 6 /s |
+| Freinage de la chute à l'ouverture (`GLIDE_VERTICAL_RATE`) | 3,5 /s |
+| Stick : course minimale et rapport vertical / horizontal (`GLIDE_STICK_THRESHOLD`, `_RATIO`) | 0,6 et 1,2 : tourner à fond ne fait pas piquer |
+| Frein minimal pour se redresser (`GLIDE_PULL_BRAKE_MIN`) | 0,3 |
+| Plafond d'un boost en vol (`GLIDE_BOOST_MULT_MAX`) | ×1,2 |
 
 **Pourquoi pas l'accélérateur pour piquer ?** On le garde enfoncé en permanence, et il est automatique sur mobile. Il ne peut donc pas porter un choix. Le drift et le frein sont libres en l'air et tombent déjà sous les doigts.
 
-Points d'attention pour le moteur :
-- L'appui sur drift qui lance une figure ne doit pas faire piquer par surprise à l'ouverture. Proposition : exiger un nouvel appui (⏳).
-- Le coup de stick avant/arrière déclenche aujourd'hui une figure en l'air (`Input.ts`) : à neutraliser après l'ouverture.
-- Drift et frein ensemble : vol neutre (⏳).
+Règles de détail :
+- Un drift déjà tenu à l'ouverture (celui de la figure) ne fait pas piquer : il faut relâcher, puis appuyer de nouveau.
+- Après l'ouverture, le stick avant / arrière ne lance plus de figure.
+- Drift et frein ensemble : vol neutre.
+- Au premier vol, une aide affiche les deux touches (`GLIDE_HINT_TIME` = 3 s).
 
 ### 15.4 Risque, objets et anti-triche
 
 | Sujet | Règle |
 |---|---|
-| **Touché par un objet** | Le parachute se **ferme**, le kart tombe. Il finit sa chute sur la piste, ou est replacé s'il n'y a rien dessous. Un bouclier actif absorbe le coup et garde le parachute ouvert |
-| Tirer en vol | Autorisé. Les pièges posés en vol tombent au sol (⏳) |
-| **Portes dans l'ordre** | Chaque zone a des portes de vol qui forment un couloir. **Les deux lignes passent par les mêmes portes.** Les checkpoints du circuit restent obligatoires. Une porte manquée ⇒ replacement |
-| **Vol plafonné** | Hauteur et durée limitées (`GLIDE_MAX_HEIGHT`, `GLIDE_MAX_TIME` ⏳). Un boost au décollage allonge un peu le vol, mais ne fait jamais sauter une section |
-| **Chute** | Replacement (§3.7 : 1,2 s, 40 % de vmax) au dernier point valide **avant** la chute, jamais plus loin. Tomber ne doit jamais faire gagner de temps |
+| **Choc avec perte de contrôle** (culbute, glissade) | **Seul cas où un objet ferme le parachute** : le kart tombe, la figure est perdue. Il finit sa chute sur la piste, ou est replacé s'il n'y a rien dessous. Touché avant l'ouverture, le parachute ne s'ouvre pas. Un bouclier qui absorbe le coup le garde ouvert |
+| **Ralentissement** (Censure, Référendum, Grève) | Le kart ralentit, **le parachute reste ouvert**. Les parades sont celles du §5 : le Bouclier n'arrête toujours pas la Censure |
+| Tirer en vol | Autorisé. Les pièges posés en vol tombent au sol |
+| **Portes dans l'ordre** | Pas de portes propres au vol : ce sont les checkpoints du circuit, communs aux deux lignes et toujours obligatoires. Le couloir de vol, lui, a des bords (`glide.halfWidth`) : on glisse le long, mais un choc de face à plus de 9 m/s (`GLIDE_WALL_CRASH_SPEED`) ou un poser hors des murs ⇒ replacement |
+| **Vol plafonné** | Durée : 4 s ouvert au plus. Distance : fermeture 60 m après le début de la réception (`GLIDE_OVERSHOOT_MAX`). Pas de plafond de hauteur : la vitesse verticale du tremplin suffit. Un boost allonge un peu le vol, sans jamais sauter une section |
+| **Chute** | Replacement (§3.7 : 1,2 s, 40 % de vmax) **25 m avant le tremplin** (`GLIDE_RESPAWN_BACK`), jamais plus loin. Déclenché 5 m sous le plus bas du départ et de l'arrivée (`GLIDE_FALL_DEPTH`). Tomber ne fait jamais gagner de temps |
 | Aspiration, drift | Inactifs en vol |
 
 ### 15.5 Une zone de vol : gabarit commun
 
 - **Deux lignes.** *Sûre* : au centre, large, réussie en vol neutre, avec des pièces. *Risquée* : plus étroite ou plus basse, avec des **anneaux de boost** et davantage de pièces ; elle demande de piquer ou de se redresser au bon moment.
-- **Anneaux** : boost court en vol (`GLIDE_RING_BOOST_TIME`, `GLIDE_RING_BOOST_MULT` ⏳). Même langage visuel que les pads.
-- **Pièces en l'air** : mêmes règles que le §5.1 (10 au plus), alignées pour dessiner la trajectoire.
-- **Équilibre** : la ligne sûre ne fait pas perdre de temps face à la route. La ligne risquée rapporte un gain net mais modeste (⏳), **inférieur à celui du raccourci du même circuit** (§7.0.1).
+- **Anneaux** : boost de 0,7 s à ×1,2 (`GLIDE_RING_BOOST_DURATION`, `GLIDE_RING_BOOST_MULT`), une fois par anneau et par vol. Rayon 2,6 m par défaut (`GLIDE_RING_RADIUS`), plus 0,6 m de tolérance (`GLIDE_RING_MARGIN`).
+- **Pièces en l'air** : mêmes règles que le §5.1 (10 au plus), alignées pour dessiner la trajectoire. Elles augmentent la vmax, donc **allongent un peu le vol**.
+- **Équilibre** : la ligne sûre ne fait pas perdre de temps face à la route. La ligne risquée rapporte un gain net mais modeste, **inférieur à celui du raccourci du même circuit** (§7.0.1).
 - **Le raccourci secret reste utile** : la zone de vol est ailleurs sur le tour. Les deux gains s'ajoutent, ils ne se remplacent pas.
-- **Réception** : longue, droite et dégagée, sans boîte, flaque, tremplin ni obstacle au point de chute.
+- **Réception** : longue et dégagée, sans boîte, flaque, tremplin ni obstacle au point de chute.
+
+#### Dimensionner une future zone
+
+À vérifier avec `predictGlide` (`src/physics/glide.ts`) et `simulateGlide` (`src/physics/glideSim.ts`), aux 4 cylindrées, dans les 3 postures, avec et sans boost.
+
+| Élément | Règle |
+|---|---|
+| Décollage | 15 m/s si la route descend ou reste plate, 21 si elle remonte face au kart, 19 sinon. Pad d'élan avant le tremplin |
+| **Vide** | Il finit au moins **8 m avant le poser le plus court** (piqué en 50cc). Repère du Repas : fin du vide à ≈ 30 m du pied, poser le plus court à ≈ 38 m. Sinon, prévoir un rattrapage plus lent, comme le plateau de service |
+| **Réception** | Dégagée du poser le plus court au poser le plus long, **plus 10 à 16 m de marge** pour un kart chargé de pièces. Compter 70 m environ. Si la place manque, baisser `maxTime` ou le décollage |
+| **Virage** | Préférer une réception droite. Sinon, rayon d'**au moins 60 m**. À fond, un kart à 28 m/s tourne sur 28 m en neutre et sur ≈ 43 m en piqué : il faut garder du braquage pour s'aligner |
+| **Anneaux** | 3 ou 4, espacés de **18 m au plus** pour que le boost ne retombe pas entre deux |
+| **Draw calls** | Décor de zone fusionné dans les lots existants : **0 de plus**. Anneaux : 1 pour tout le circuit. Parachutes : 1 par kart en vol, soit 8 au pire. Prévoir donc **9 de marge** sous la limite de 150 |
 
 ### 15.6 Les trois zones d'essai
 
-Repères tirés du tracé réel (`src/track/cities/`, `src/track/props/*/layout.ts`). Distances indicatives, à caler avec la vitesse réelle du vol (⏳).
+Sources : `src/track/props/{monistrol,marseille,repas}/`, `src/track/cities/`. Latéraux : − = gauche, + = droite du sens de la course. Durées et gains : bornes vérifiées par les tests des circuits (`tests/unit/track-*-glide.test.ts`, `track-marseille-flight.test.ts`).
 
 #### Monistrol — « Au-dessus des gorges du Bilhard »
 
 | | |
 |---|---|
 | Intention | Sortir des gorges par le haut : l'eau et le granit dessous, le Château des Évêques en vue |
-| Moment existant | **Enrichit le grand saut de la Marmite de Géants** (t 0,585), déjà le plus long du jeu (≈ 1,8 s) |
-| Décollage | Le grand tremplin devient un tremplin de vol. Il fait 11 m de large sur une route de 17 m : on peut encore passer à côté, par la route |
-| Ligne sûre | Au centre, au-dessus de la Marmite puis de la route. Une rangée de pièces |
-| Ligne risquée | Près de la falaise, en frôlant la grande cascade : piquer sous le rebord pour les anneaux, puis se redresser, car **la route remonte** et vient à la rencontre du kart |
-| Atterrissage | Au pied de la remontée des prés, à 60–130 m du tremplin, avant le pad de t 0,705 et le grand virage à gauche |
-| Risque | Atterrir trop court en piquant, ou toucher la paroi. Chute ⇒ retour avant le tremplin |
+| Moment existant | Remplace le grand saut de la Marmite de Géants (t 0,585). **Une seule figure** au lieu de trois |
+| Décollage | `MARMITE_JUMP_LAUNCH_UP` = 21, `MARMITE_GLIDE_MAX_TIME` = 3,3 s. Tremplin de 11 m sur une route de 17 m : on peut encore passer à côté, par la route |
+| Durée | Environ 2 s en piqué, 4 s redressé |
+| Ligne sûre | Au centre, au-dessus de la Marmite puis de la route : 6 pièces |
+| Ligne risquée | **À droite, contre la haute falaise et sa cascade** : 3 anneaux à 28, 43 et 58 m après la lèvre (latéral +5 à +7,2 m, hauteur 9,8 à 3,8 m) et 8 pièces. Partir à droite, piquer, puis se redresser, car **la route remonte** à la rencontre du kart |
+| Atterrissage | À 55–100 m après la lèvre, au pied de la remontée des prés (`MARMITE_LANDING_T` = 0,628), avant le pad de t 0,705 |
+| Gain | Ligne risquée : 0,15 à 0,53 s de mieux que la sûre. **À surveiller : les anneaux n'apportent que 0,07 à 0,09 s de plus qu'un simple piqué**, un peu faible pour le risque. Pistes : anneaux plus serrés, ou boost d'anneau plus fort |
+| Risque | Toucher la paroi de face. Vol raté ⇒ retour avant le tremplin |
 | Raccourci | Le lit du ruisseau se termine à t 0,527, environ 90 m **avant** le tremplin : intact, et les deux s'enchaînent |
 
 #### Marseille — « De la Bonne Mère au Vieux-Port »
 
 | | |
 |---|---|
-| Intention | Quitter la Bonne Mère, survoler la mer et arriver à l'entrée du Vieux-Port |
-| Contrainte du tracé | Un vol direct de la basilique aux quais est **impossible sans tricher** : le quai de Rive-Neuve est *avant* la montée (on reculerait) et le quai des Belges est l'arrivée (on sauterait la Corniche et le Panier). Proposition : partir de la **descente de la Bonne Mère**, dans le dos, et viser la **passe**, l'entrée du port |
-| Moment existant | **Remplace le grand tremplin du Vallon des Auffes**, sur la Corniche |
-| Décollage | À l'emplacement du grand tremplin, après la grande courbe et son pad d'élan. Il fait 9 m de large : la route reste possible à côté |
-| Ligne sûre | Au-dessus du viaduc et de la Corniche, pièces au centre |
-| Ligne risquée | À gauche, **au-dessus de la mer**, au ras des cabanons et des pointus : anneaux côté large, puis retour sur la route avant la passe |
-| Atterrissage | Ligne droite de la Corniche, à 90–120 m du tremplin, **avant** le petit tremplin du pont de la passe |
+| Intention | La Bonne Mère dans le dos, survoler la mer et arriver à l'entrée du Vieux-Port |
+| Contrainte du tracé | Un vol direct de la basilique aux quais est **impossible sans tricher** : le quai de Rive-Neuve est *avant* la montée et le quai des Belges est l'arrivée. On décolle donc **aux Auffes**, face à la passe |
+| Moment existant | Remplace le grand tremplin du **Vallon des Auffes**, sur la Corniche |
+| Décollage | `AUFFES_FLIGHT` : `launchUp` = 15 (la route descend), `maxTime` = 3,2 s, couloir de ±26 m jusqu'au-dessus de la mer. Tremplin de 9 m, après la grande courbe et son pad d'élan : la route reste possible à côté |
+| Durée | À partir de 1,6 s en piqué ; 3,2 à 4,3 s en neutre ou redressé |
+| Ligne sûre | Au centre, au-dessus du viaduc : 4 pièces |
+| Ligne risquée | **À gauche, côté mer**, au-dessus de la crique et des pointus : **4 anneaux** tous les 18 m, de 26 à 80 m du pied (latéral −6 à −12,2 m, hauteur 6,4 à 3,2 m) et 6 pièces. Elle passe le muret au 3e anneau : il faut encore revenir sur la route |
+| Atterrissage | Ligne droite de la Corniche, à partir de 72 m du pied, dégagée jusqu'à 138 m, **avant** le petit tremplin de la passe (144 m) |
+| Gain | Ligne risquée : environ 0,3 s de mieux qu'un piqué au centre, moins de 1 s de mieux que la ligne sûre |
 | Risque | Rester trop longtemps au large et finir à l'eau |
-| À déplacer | La rangée de 4 boîtes de la Corniche est sous le vol : à avancer avant le tremplin ou à reculer après la réception. Vérifier la hauteur libre sous la passerelle du MuCEM si un vol dépasse la passe |
-| Raccourci | Les Escaliers du Panier sont bien plus loin : inchangés. Leur gain est déjà haut (2,40 s) : ne pas ajouter d'aide entre les deux |
+| Déplacé | La rangée de 4 boîtes est passée avant la grande courbe : aucune sous le vol ni à la réception |
+| Raccourci | Les Escaliers du Panier sont bien plus loin : inchangés, exception au plafond de 2 s conservée (2,40 s, §7.0.1). Ne pas ajouter d'aide entre les deux |
 
 #### Repas présidentiel — « D'une table à l'autre »
 
 | | |
 |---|---|
 | Intention | Un kart minuscule plane sous les lustres, sous le regard des convives |
-| Moment existant | **Enrichit le grand saut** au-dessus du vide entre les deux branches du U |
-| Décollage | Le grand tremplin, au bord de la branche est, avec son pad d'élan. Il prend **toute la largeur** : tout le monde vole |
-| Contrainte du tracé | La ligne droite n'offre qu'environ 40 m après le tremplin, puis la piste tourne à gauche (R 20 m). Le vol est donc **un virage à gauche piloté**, qui se termine dans l'allée intérieure ouest. C'est la zone la plus technique |
-| Ligne sûre | Large, au-dessus du virage, pièces en arc de cercle |
-| Ligne risquée | À la corde, en rasant la vaisselle : anneaux serrés, il faut piquer tôt et tourner fort |
-| Atterrissage | Allée intérieure ouest, avant la flaque de la saucière (grip 0,62). Boîtes, pad et flaque de cette allée sont à repositionner pour dégager la réception |
-| Risque | Trop court : le **plateau de service** rattrape le kart et le ramène sur la table, plus lentement (règle actuelle conservée). Hors du couloir : chute vers le parquet, donc replacement |
-| Hauteur | Les lustres sont à 95 m au-dessus de la nappe : décor seulement, aucun risque de collision |
-| Raccourci | La baguette est sur l'autre branche, au début du tour : inchangée |
+| Moment existant | Remplace le grand saut au-dessus du vide entre les deux branches du U |
+| Décollage | `REPAS_LAUNCH_UP_GLIDE` = 15, au bord de la branche est, avec son pad d'élan. Le tremplin prend **toute la largeur** : tout le monde vole |
+| Tracé refait | Traversée **en biais de 20°** (`REPAS.jumpDeg`), puis **virage de réception à gauche d'environ 62 m de rayon** (au lieu de 20 m). Le vol reste un virage piloté : c'est la zone la plus technique |
+| Durée | Moins de 4 s ; plus de 2 s en neutre ou redressé, parfois moins en piqué |
+| Ligne sûre | Au centre, au-dessus du virage : 4 pièces |
+| Ligne risquée | **À gauche, à la corde** : 3 anneaux étroits (rayon 2 m) à 28, 37 et 46 m du pied (latéral −6,6 à −7,2 m, hauteur 5,6 à 2,6 m) et 6 pièces. Viser la corde dès l'ouverture, et piquer |
+| Atterrissage | De 42 à 114 m du pied (`REPAS_LANDING`), dans le virage puis l'allée intérieure ouest. Boîtes, pad, verre et flaque de la saucière sont tous après |
+| Gain | Ligne risquée : 0,2 à 1 s de mieux que la sûre, moins que la baguette |
+| Risque | Trop court : le **plateau de service** rattrape le kart et le ramène sur la table, plus lentement. Hors du plateau : chute vers le parquet, donc replacement |
+| Hauteur | Deux lustres descendus au-dessus du vol : on passe dessous (bas à 24 m au moins, vol sous 9 m), aucune collision |
+| Raccourci | La baguette est sur l'autre branche, au début du tour : inchangée, +1,19 s pour un expert (§7.0.1) |
 
 ### 15.7 Un parachute par pilote
 
@@ -1445,28 +1478,48 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 
 | Système | Règle |
 |---|---|
-| Bots | Ils volent aussi. Ligne sûre par défaut ; ligne risquée selon le niveau et la personnalité, sur le modèle des raccourcis (§6.0) : jamais en 50cc, presque toujours en Élysée (taux ⏳). Un bot qui attend un humain garde la ligne sûre |
-| Son | Ouverture = « flop » de toile, vol = souffle doux qui monte en piqué, anneau = ding, atterrissage aligné = petite fanfare. Palette du §8.1 |
-| Caméra | Recul et légère plongée pour voir la réception (⏳) |
-| Aides | L'assistance de conduite peut corriger l'alignement à l'atterrissage (⏳) |
-| Variantes | Le miroir doit retourner portes, anneaux et pièces |
-| En ligne | L'état du vol entre dans les snapshots ; changement de `NET_PROTOCOL_VERSION` |
-| Contre-la-montre | Les fantômes et records des trois circuits datent d'avant le vol : conservation ou remise à zéro **à arbitrer** |
-| Rendu | Marseille et Monistrol ont été mesurés à 134 draw calls au plus, pour une limite de 150. Les 8 parachutes et les anneaux doivent donc être instanciés ou fusionnés |
+| Bots | Ils volent avec les mêmes commandes que le joueur, sans aide physique. Détail ci-dessous et dans `docs/BOTS-PACK.md` |
+| Son | Voir ci-dessous (`src/audio/glideAudio.ts`) |
+| Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
+| Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
+| Variantes | Le miroir retourne tremplins, anneaux et pièces |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 3 (§12.2.1) |
+| Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
+| Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
+
+**Bots** (`AI_GLIDE_*` dans `src/ai/aiTuning.ts`, `src/ai/glidePlan.ts`). Le bot simule plusieurs vols et garde le plus rapide qui se pose sur la piste.
+
+| Niveau | Envie d'anneaux | Figure au décollage | Erreur de visée | Cherche la posture la plus rapide |
+|---|---|---|---|---|
+| 50cc | 0 | 0,30 | 1,5 m | Non |
+| 100cc | 0,15 | 0,55 | 1 m | Non |
+| 150cc | 0,65 | 0,85 | 0,5 m | Oui |
+| Élysée | 0,95 | 1 | 0,15 m | Oui |
+
+- Personnalité : envie d'anneaux × (1 + 0,4 × (agressivité − prudence)), 0,98 au plus.
+- Les anneaux ne sont suivis que s'ils coûtent au plus 0,05 s de plus que la meilleure ligne sûre.
+- Un bot qui attend un humain garde la ligne sûre. En vol, un bot n'utilise que les objets qui ont un sens en l'air.
+
+**Sons.** Palette du §8.1 ; ils suivent le volume Effets.
+- Ouverture : claquement de toile, doux et sourd. Fermeture : bref froissement.
+- Vol : vent plus fort et plus aigu en piqué ; plus grave en redressé, avec la toile qui bat. Le moteur descend à 35 % (`GLIDE_ENGINE_DUCK`).
+- Anneaux : une note qui **monte à chaque anneau** du même vol.
+- Atterrissage aligné : fanfare de trois notes. De travers : « pouf » mou. Vol raté : sifflet à coulisse descendant.
+- Adversaires : audibles à moins de 45 m, à 40 % du niveau.
 
 ### 15.9 Réussite de l'essai et extension
 
 **L'essai est réussi si :**
 1. une personne qui découvre le jeu réussit la ligne sûre en 3 essais au plus, sans explication orale ;
 2. elle comprend seule comment piquer et se redresser, avec la seule aide à l'écran ;
-3. chaque vol dure de 2 à 4 s, du 50cc à l'Élysée, au clavier, à la manette et au tactile ;
+3. un vol neutre ou redressé dure de 2 à 4 s environ, du 50cc à l'Élysée, au clavier, à la manette et au tactile ; un piqué complet peut descendre vers 1,5 s ;
 4. la ligne risquée gagne sur la sûre, mais moins que le raccourci du circuit ;
-5. aucune chute ni porte manquée ne fait gagner du temps (test automatique) ;
+5. aucune chute ni vol raté ne fait gagner du temps (test automatique) ;
 6. les bots terminent chaque zone sans blocage, dans les deux sens (normal et miroir) ;
 7. 60 FPS et au plus 150 draw calls en solo, 220 en écran partagé ;
 8. **le PO et ses neveux ont envie d'y retourner.** C'est le critère qui tranche.
 
-**Extension aux autres circuits**, seulement si les huit points sont validés, que les valeurs ⏳ sont figées ici et que le PO donne son accord. Ensuite : un circuit à la fois, une seule zone par circuit, placée sur un moment existant et à distance du raccourci. Si un seul des trois essais échoue, on corrige ou on retire cette zone sans bloquer les autres.
+**Extension aux autres circuits**, seulement si les huit points sont validés et que le PO donne son accord. Ensuite : un circuit à la fois, selon les règles de dimensionnement du §15.5, une seule zone par circuit, placée sur un moment existant et à distance du raccourci. Si un seul des trois essais échoue, on corrige ou on retire cette zone sans bloquer les autres.
 
 ---
 

@@ -3,6 +3,30 @@
 Légende : `[ ]` à faire · `[x]` validé par `agent-qa-tester` · (agent) = propriétaire.
 Chaque milestone se termine par `npm run test:all` vert puis **revue humaine** avant de passer au suivant.
 
+## File de travail (mise à jour : 2026-12-22)
+Règles du PO : **une tâche par agent**, 2 agents au plus et un seul qui lance des tests lourds ; publier chaque sujet dès qu'il est vert.
+Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau retour s'ajoute ici avant d'être lancé.
+
+| # | Sujet | Urgence | Effort | État |
+|---|---|---|---|---|
+| 1 | v0.4 : relais de secours en ligne, choix « 2 joueurs » visible | bloquant | — | écrit, en test avant publication |
+| 2 | Mobile : voir le code qu'on tape pour rejoindre | bloquant | — | écrit, à vérifier et publier |
+| 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | en cours |
+| 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | en cours |
+| 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit, à vérifier et publier |
+| 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | moyenne | faible | en pause (1155 tests unitaires verts) |
+| 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | moyenne | moyen | en pause |
+| 7 | Anglais | moyenne | moyen | commencé, en pause |
+| 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
+| 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
+| 10 | Tests unitaires plus rapides : garder l'essentiel, retirer les redondants, mesurer avant/après | basse | moyen | à faire (demande du PO, non prioritaire) |
+| 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) |
+| 11 | Pilotes de l'Atelier visibles en ligne | basse | moyen | à faire |
+| 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
+| 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
+| 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
+| 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
+
 ## Phase 0 — Recherche & cadrage
 - [x] Rapport de recherche technique, roster 2027, repères des 4 villes, DA → `docs/RESEARCH.md` (agent-researcher)
 - [x] GDD initial + auto-critique & améliorations → `DESIGN.md` (agent-game-designer)
