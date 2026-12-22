@@ -7,6 +7,7 @@
  * Migration v1 → v2 : les anciens réglages n'avaient pas de curseur Moteur (le moteur suivait les Effets,
  * nettement trop fort) → Moteur 35 % ; une musique restée au défaut d'alors (50 %) passe à 70 %.
  */
+import { addPanelBack } from './panelBack';
 import type { MenuAction } from '../core/Input';
 import { DEFAULT_ENGINE_VOLUME, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_VOICE_VOLUME } from '../audio/audioMath';
 import { VOICE_MODES, VOICE_MODE_LABELS, type VoiceMode } from '../audio/Voice';
@@ -123,6 +124,7 @@ export class AudioSettings {
       <p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> régler · <kbd>Entrée</kbd> muet · <kbd class="as-key">${keyLabel('KeyM')}</kbd>/<kbd>Échap</kbd> fermer</p>
     </div>`;
     root.appendChild(this.panel);
+    addPanelBack(this.panel, () => this.toggle(false));
     this.panel.querySelectorAll<HTMLElement>('.as-row').forEach((r) => {
       this.rows.push(r);
       this.rowKinds.push((r.dataset.row ?? 'mute') as Row);

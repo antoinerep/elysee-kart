@@ -15,96 +15,204 @@
     calc(max(clamp(6px, 2dvh, 24px), env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px))
     max(clamp(8px, 2vw, 24px), env(safe-area-inset-left, 0px));
 }
+/* Deux colonnes : logo et pilotes en vedette, puis les entrées ; pied de page discret. */
+#hud .overlay.title { background: linear-gradient(100deg, rgba(0, 35, 149, 0.28), rgba(10, 10, 40, 0.78) 68%); }
 .overlay.title .title-box {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template: 'head buttons' auto 'stars buttons' minmax(0, 1fr) 'foot foot' auto / minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(8px, 2.6dvh, 26px);
-  width: min(980px, 100%);
+  gap: clamp(6px, 1.6dvh, 16px) clamp(12px, 3vw, 48px);
+  width: min(1180px, 100%);
   max-width: none;
-  padding: 0;
+  height: 100%;
+  max-height: 760px;
+  padding: 0 8px; /* place du bouton sélectionné, légèrement agrandi */
+  box-sizing: border-box;
 }
+.overlay.title .title-head { grid-area: head; align-self: end; padding-top: clamp(0px, 4dvh, 40px); }
 .overlay.title .title-box h1 {
-  font-size: clamp(30px, min(10.5dvh, 8vw), 84px);
+  font-size: clamp(30px, min(13dvh, 7vw), 92px);
   line-height: 1;
+  white-space: nowrap;
   -webkit-text-stroke-width: clamp(1.5px, 0.35dvh, 3px);
   text-shadow: 0.07em 0.07em 0 #ef4135, -0.07em -0.07em 0 #0055a4;
 }
-.overlay.title .title-box .subtitle { font-size: clamp(12px, 2.4dvh, 20px); margin: 0.35em 0 0; }
+.overlay.title .title-box h1 span { font-size: 0.26em; margin-left: -0.3em; }
+.overlay.title .title-box .subtitle { font-size: clamp(12px, 2.6dvh, 20px); margin: 0.5em 0 0; }
+.overlay.title .title-stars {
+  grid-area: stars;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.4s;
+  background: radial-gradient(closest-side, rgba(5, 8, 30, 0.55), transparent) 50% 82% / 92% 30% no-repeat;
+}
+.overlay.title .title-stars.ready { opacity: 1; }
 .overlay.title .title-buttons {
+  grid-area: buttons;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.8dvh, 14px);
+  width: min(430px, 100%);
+  margin: 44px auto 0; /* sous le bouton du son */
+}
+.overlay.title .title-buttons button { width: 100%; min-height: 44px; line-height: 1.1; }
+.overlay.title .title-main .menu-btn {
+  font-size: clamp(28px, 7.4dvh, 54px);
+  padding: 0.32em 0.6em;
+  border-width: 4px;
+  background: #ef4135;
+  box-shadow: 0 6px 0 #7d1812;
+}
+.overlay.title .title-entries { display: flex; flex-direction: column; gap: inherit; margin-top: clamp(0px, 1.6dvh, 14px); }
+.overlay.title .title-entries .menu-btn { font-size: clamp(16px, 3.4dvh, 25px); padding: 0.5em 0.8em; background: rgba(31, 42, 102, 0.94); }
+/* « Jouer » reste rouge : la sélection se voit partout au même cadre jaune. */
+.overlay.title .menu-btn.selected,
+.overlay.hub .menu-btn.selected { border-color: #ffd23f; transform: scale(1.03); }
+.overlay.title .title-entries .menu-btn.selected,
+.overlay.hub .hub-card.selected { background: #2f45a8; }
+.overlay.title button:focus-visible,
+.overlay.menu button:focus-visible,
+.as-back:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+/* Sous « Jouer » : tutoriel (1re visite) ou « Rejouer » (ensuite), plus discrets que « Jouer ». */
+.overlay.title .title-tuto { padding: clamp(6px, 1.4dvh, 12px); border-radius: 12px; background: rgba(0, 85, 164, 0.9); border: 2px solid #ffd23f; font: 700 clamp(13px, 2.2dvh, 16px) / 1.25 system-ui, sans-serif; }
+.overlay.title .title-tuto.hidden,
+.overlay.title .title-replay.hidden,
+.overlay.menu .menu-btn.hidden { display: none; }
+.overlay.title .title-tuto-btns { display: flex; gap: 8px; margin-top: clamp(4px, 1dvh, 8px); }
+.tuto-prompt-btn {
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: rgba(16, 19, 42, 0.6);
+  color: #fff;
+  font: 800 clamp(13px, 2.2dvh, 16px) / 1.1 system-ui, sans-serif;
+  padding: 0.4em 0.6em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tuto-prompt-btn.tuto-yes { flex: 1.6; background: #ffd23f; color: #10132a; }
+.tuto-prompt-btn.tuto-later { flex: 1; }
+.tuto-prompt-btn.selected { outline: 3px solid #fff; outline-offset: 1px; }
+.replay-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  background: rgba(16, 19, 42, 0.72);
+  color: #fff;
+  font: 600 clamp(12px, 2.1dvh, 15px) / 1.2 system-ui, sans-serif;
+  padding: 0.4em 0.9em;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.replay-btn b { flex: none; font-size: 1.12em; font-style: italic; color: #ffd23f; }
+.replay-info { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.replay-btn.selected { border-color: #ffd23f; background: #2f45a8; }
+
+/* Pied de page */
+.overlay.title .title-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 clamp(4px, 1.6vw, 22px); }
+.overlay.title .title-foot button {
+  min-height: 44px;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.8;
+  font: 600 clamp(11px, 1.9dvh, 14px) / 1.2 system-ui, sans-serif;
+  text-decoration: underline dotted;
+  text-shadow: 0 1px 2px #10132a;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.overlay.title .title-foot .satire-link { font-style: italic; }
+.overlay.title .title-foot button:hover,
+.overlay.title .title-foot button.selected { opacity: 1; color: #ffd23f; }
+
+/* ───────── Sous-menus (mode, à plusieurs, options) ───────── */
+.overlay.hub { background: rgba(8, 12, 44, 0.62); }
+.overlay.menu .hub-box { width: min(980px, 100%); box-sizing: border-box; padding-bottom: clamp(10px, 2.4dvh, 22px); }
+.overlay.hub h2 { padding: 0 120px; }
+.overlay.menu .menu-back { min-height: 44px; }
+.hub-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1.8dvh, 16px); padding: 4px; }
+.overlay.hub .hub-card {
+  --per-row: 3;
+  flex: 0 0 calc((100% - (var(--per-row) - 1) * clamp(6px, 1.8dvh, 16px)) / var(--per-row));
   display: flex;
   flex-direction: column;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: clamp(8px, 1.8dvh, 16px);
-  margin: 0;
-  width: 100%;
+  justify-content: center;
+  gap: 0.25em;
+  min-width: 0;
+  min-height: clamp(76px, 22dvh, 170px);
+  padding: 0.4em 0.5em;
+  font-size: clamp(15px, 3.4dvh, 25px);
+  line-height: 1.1;
 }
-.overlay.title .title-row { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1.4dvh, 12px) clamp(6px, 1vw, 12px); }
-.overlay.title .title-row .menu-btn { min-height: 44px; line-height: 1.1; }
-/* Gros bouton « Jouer » */
-.overlay.title .title-main .menu-btn {
-  font-size: clamp(24px, 5.4dvh, 42px);
-  padding: 0.3em 2.4em;
-  border-width: 4px;
-  box-shadow: 0 5px 0 #0a0f2a;
-}
-.overlay.title .title-main .menu-btn small { display: block; font-size: 0.4em; font-weight: 700; opacity: 0.85; letter-spacing: 0.04em; }
-/* Modes */
-.overlay.title .title-modes .menu-btn { font-size: clamp(15px, 2.7dvh, 21px); padding: 0.45em 1.05em; }
-/* Secondaires : plus petits, plus discrets */
-.overlay.title .title-secondary .menu-btn {
-  font: 700 clamp(12px, 1.9dvh, 15px) / 1.1 system-ui, sans-serif;
-  font-style: normal;
-  padding: 0.35em 0.95em;
-  min-height: 34px;
-  border-width: 2px;
-  background: rgba(16, 19, 42, 0.62);
-  box-shadow: 0 2px 0 #0a0f2a;
-  text-shadow: none;
-}
-.overlay.title .title-secondary .menu-btn.selected { background: #ef4135; transform: scale(1.04); }
-.overlay.title .title-secondary .menu-btn.hidden { display: none; }
-/* Une seule ligne d'astuce (tournante) */
-.overlay.title .title-tip {
-  margin: 0;
-  max-width: min(760px, 94vw);
-  min-height: 1.35em;
-  font-size: clamp(11px, 1.9dvh, 14px);
-  line-height: 1.35;
-}
-.overlay.title .title-tip kbd { font-size: 0.85em; }
+.overlay.hub-party .hub-card { --per-row: 2; }
+.overlay.hub-options .hub-card { --per-row: 4; min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
+.hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
+.hub-card b { font-weight: 900; }
+.hub-card small { font: 500 clamp(11px, 1.9dvh, 14px) / 1.25 system-ui, sans-serif; opacity: 0.85; text-shadow: none; }
+.hub-play .solo-btn { background: #ef4135; }
+.overlay.hub .solo-btn.selected { background: #ef4135; }
+.hub-tip { margin: clamp(6px, 1.6dvh, 14px) auto 0; min-height: 1.35em; font-size: clamp(11px, 1.9dvh, 14px); line-height: 1.35; }
 
-/* Écran court ou téléphone en paysage : 2 colonnes (logo + astuce à gauche, boutons à droite). */
-@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
-  .overlay.title .title-box {
-    display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
-    grid-template-areas: 'head buttons' 'tip buttons';
-    grid-template-rows: auto auto;
-    align-items: center;
-    align-content: center;
-    column-gap: clamp(10px, 3vw, 28px);
-    row-gap: 10px;
-    width: 100%;
-  }
-  .overlay.title .title-head { grid-area: head; align-self: end; }
-  .overlay.title .title-buttons { grid-area: buttons; gap: 8px; }
-  .overlay.title .title-tip { grid-area: tip; align-self: start; }
-  .overlay.title .title-box h1 { font-size: clamp(30px, min(11dvh, 6vw), 52px); }
-  .overlay.title .title-box h1 span { display: block; font-size: 0.42em; margin-top: 0.2em; }
-  .overlay.title .title-main .menu-btn { font-size: clamp(22px, 7dvh, 30px); padding: 0.25em 2em; }
-  .overlay.title .title-row { gap: 6px; }
-  .overlay.title .title-modes .menu-btn { font-size: clamp(13px, 4dvh, 16px); padding: 0.3em 0.75em; }
-  .overlay.title .title-secondary .menu-btn { font-size: clamp(11px, 3.4dvh, 13px); padding: 0.3em 0.7em; }
+/* « ← Retour » des panneaux Son, Graphismes, Accessibilité */
+.as-back { float: left; position: sticky; top: 0; z-index: 2; min-height: 44px; font-size: 16px; padding: 4px 12px; }
+.as-box > h3 { line-height: 44px; padding-right: 100px; }
+
+/* Écran court ou téléphone en paysage : les trois entrées sur une ligne. */
+@media (max-height: 500px) {
+  .overlay.title .title-box { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); row-gap: 4px; }
+  /* Le bouton du son garde sa colonne : jamais sur « Jouer ». */
+  .overlay.title .title-buttons { width: auto; margin: 0 52px 0 0; }
+  #hud .overlay.title .mute-btn { right: max(8px, env(safe-area-inset-right, 0px)); }
+  html:not(.mk-mobile) #hud .overlay.title .mute-btn { top: 26px; } /* sous le compteur FPS */
+  .overlay.title .title-head { padding-top: 6px; }
+  .overlay.title .title-box h1 { font-size: clamp(24px, min(13dvh, 5vw), 46px); }
+  .overlay.title .title-box .subtitle { font-size: 12px; margin: 5px 0 0; }
+  .overlay.title .title-main .menu-btn { font-size: clamp(26px, 9dvh, 36px); padding: 0.22em 0.6em; }
+  .overlay.title .title-entries { flex-direction: row; margin-top: 0; }
+  .overlay.title .title-entries .menu-btn { flex: 1 1 auto; width: auto; font-size: clamp(14px, 4.2dvh, 17px); padding: 0.3em 0.5em; white-space: nowrap; }
+  .overlay.title .title-tuto { padding: 4px 8px 5px; font-size: 12px; }
+  .overlay.hub .hub-card { font-size: 16px; gap: 1px; }
+  .overlay.hub-options .hub-card { font-size: 15px; }
+  html.mk-mobile .overlay.hub-options .hub-card { --per-row: 3; } /* six cartes : pas de « Commandes » au doigt */
+  .hub-card i { font-size: 1.3em; }
+  .hub-tip { display: none; }
+  /* Réglages sur deux colonnes, pour tenir sans défiler. */
+  .as-box:not(.cvd-pick) { max-height: calc(100dvh - 8px); overflow-y: auto; box-sizing: border-box; padding: 4px 12px; width: min(640px, calc(100vw - 16px)); }
+  .as-box:not(.cvd-pick),
+  .a11y-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0 10px; }
+  .as-box > :is(h3, p, .a11y-rows) { grid-column: 1 / -1; }
+  .as-box > h3 { grid-row: 1; margin: 0; padding: 0; font-size: 22px; }
+  .as-back { grid-area: 1 / 1; justify-self: start; }
+  #hud .as-box > .as-row, #hud .a11y-rows .as-row { padding: 3px 10px; min-height: 42px; box-sizing: border-box; }
+  .as-row { font-size: 13px; }
+  .as-row > span { text-align: left; }
+  .as-row > b { white-space: nowrap; }
+  .as-row input[type='range'] { width: 130px; }
+  #hud .as-box :is(.gs-info, .a11y-info) { margin: 2px 0; font-size: 11px; max-width: none; }
 }
-/* Écran tactile : toutes les cibles du titre ≥ 44 px. */
-@media (pointer: coarse) {
-  .overlay.title .title-row .menu-btn { min-height: 44px; }
+@media (max-height: 340px) {
+  .overlay.title .title-buttons { gap: 5px; }
+  .overlay.title .title-main .menu-btn { padding-top: 0.12em; padding-bottom: 0.12em; }
+  .overlay.title .menu-btn.selected { transform: none; }
 }
-html.mk-mobile .overlay.title .title-row .menu-btn { min-height: 44px; }
+/* Fenêtre plus haute que large : une seule colonne. */
+@media (max-aspect-ratio: 1/1) {
+  .overlay.title .title-box { grid-template: 'head' auto 'stars' minmax(0, 1fr) 'buttons' auto 'foot' auto / minmax(0, 1fr); }
+  .overlay.hub .hub-card { --per-row: 2; }
+}
+/* Bandeau iPhone « écran d'accueil » : il ne recouvre pas le pied de page. */
+html:has(.mk-a2hs:not(.hidden)) #hud .overlay.title { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 54px); }
 /* Au doigt : pas de clavier → ni bouton « Commandes » ni rappel des touches à l'écran pilote. */
-html.mk-mobile .overlay.title .keys-btn,
+html.mk-mobile .hub-options .keys-btn,
 html.mk-mobile .char-keys { display: none; }
 
 /* ───────── Écrans de sélection (pilote, circuit, bataille, records) ───────── */
@@ -194,8 +302,7 @@ html.mk-mobile .char-keys { display: none; }
 }
 
 /* ───────── Bouton 🔊/🔇 (coupe tout le son) ───────── */
-.overlay.title .title-secondary .mute-btn { min-width: 44px; padding-left: 0.5em; padding-right: 0.5em; font-size: clamp(15px, 2.4dvh, 18px); }
-.overlay.title .title-secondary .mute-btn.muted { border-color: #ffd23f; }
+.overlay.title .mute-btn,
 .mute-corner {
   position: fixed;
   z-index: 70; /* au-dessus du salon en ligne (60) et du bandeau cookies (50) */
@@ -214,8 +321,8 @@ html.mk-mobile .char-keys { display: none; }
   touch-action: manipulation;
   box-shadow: 0 2px 0 #0a0f2a;
 }
-.mute-corner:hover, .mute-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
-.mute-corner.muted { border-color: #ffd23f; }
+.mute-btn:hover, .mute-btn.selected, .mute-corner:hover, .mute-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
+.mute-btn.muted, .mute-corner.muted { border-color: #ffd23f; }
 .mute-corner.hidden { display: none; }
 
 /* ───────── Au doigt : « Choisir » en haut de l'écran pilote (1er appui = consulter, 2e appui ou ce bouton = valider) ───────── */

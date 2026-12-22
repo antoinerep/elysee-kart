@@ -7,6 +7,7 @@
 import { existsSync } from 'node:fs';
 import { test, expect, devices } from '@playwright/test';
 import { webkit } from 'playwright-core';
+import { openFeature } from './helpers/menu';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 14 landscape'];
@@ -30,7 +31,7 @@ test.describe('WebKit iPhone', () => {
     expect(await page.evaluate(() => window.__game!.mobile.enabled)).toBe(true);
     await expect(page.locator('.mk-a2hs')).toBeVisible();
 
-    await page.locator('.overlay.title .menu-btn').first().tap();
+    await openFeature(page, 'race', 'tap');
     await page.locator('.char-card:not(.locked)').first().tap();
     await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();
@@ -57,7 +58,7 @@ test.describe('WebKit iPhone', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/?nosw=1&net=loopback');
     await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-    await page.locator('.online-btn').tap();
+    await openFeature(page, 'online', 'tap');
     await page.getByTestId('net-code-input').tap();
     for (const c of 'KLMNP') await page.locator('.code-pad-key', { hasText: c }).tap();
     await expect(page.locator('.code-pad-cells')).toHaveText('KLMNP');

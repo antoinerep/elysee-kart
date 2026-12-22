@@ -259,7 +259,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.serviceWor
 }
 // En ligne : écran « Salon de l'Élysée » (titre → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
 const lobby = new LobbyUI(hudRoot, game, tracks);
-game.menus.onOnline = () => lobby.show();
+game.menus.onOnline = () => {
+  lobby.returnTo = 'party';
+  lobby.show();
+};
 game.covers.push(() => lobby.open);
 // Mesure d'audience GA4 + bandeau de consentement (inerte sans ID de mesure) — avant joinFromUrl (événement online_join).
 const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
@@ -294,6 +297,12 @@ const feedback = new FeedbackLauncher(hudRoot, () => {
   };
 });
 game.modals.push(() => feedback.open);
+// Une touche tapée panneau ouvert ne doit pas agir sur le menu si le panneau se ferme avant l'image suivante.
+const onModal = (open: boolean): void => {
+  game.input.clearEdges();
+  if (!open) game.menus.refocus();
+};
+feedback.onToggle = onModal;
 game.menus.onFeedback = () => void feedback.show();
 game.hud.addPauseOption('pause-feedback', () => '💬 Retour', () => void feedback.show());
 game.hud.onResultsShown = () => feedback.onResultsShown(game.hud.resultsExtra);
@@ -307,6 +316,7 @@ const about = new AboutPanel(hudRoot, {
   },
 });
 game.modals.push(() => about.isOpen);
+about.onToggle = onModal;
 game.menus.onAbout = () => about.show();
 game.hud.addPauseOption('pause-about', () => 'ℹ️ À propos', () => about.show());
 

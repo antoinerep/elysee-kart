@@ -4,6 +4,7 @@
  *  - `?net=loopback-rtc` : vrai WebRTC signalé par BroadcastChannel → valide le canal `fast` pré-négocié.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 // WebRTC entre deux onglets sans STUN : candidats ICE en IP locale (pas d'obfuscation mDNS).
 test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -52,7 +53,7 @@ async function autopilot(p: Page): Promise<void> {
 }
 
 async function createRoom(host: Page, name: string): Promise<string> {
-  await host.locator('.online-btn').click();
+  await openFeature(host, 'online');
   await expect(host.locator('[data-testid=net-lobby]')).toBeVisible();
   await host.locator('[data-testid=net-name]').fill(name);
   await host.locator('[data-testid=net-create]').click();

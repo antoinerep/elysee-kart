@@ -32,6 +32,7 @@ import { Workshop } from '../ui/Workshop';
 import { registerCustomDrivers } from '../custom/store';
 import { AudioEngine, type AudioEventType, type BotEngineState, type PlayerAudioState } from '../audio/AudioEngine';
 import { AudioSettings } from '../ui/AudioSettings';
+import { scheduleTitleStars } from '../render/titleStars';
 import { CharacterPreview } from '../render/CharacterPreview';
 import type { MenuAction } from './Input';
 import { StatusIcons } from '../render/StatusIcons';
@@ -525,6 +526,7 @@ export class Game {
     });
 
     this.preview = new CharacterPreview(this.menus.previewCanvas);
+    scheduleTitleStars(this.menus.starsCanvas, this.preview, () => this.menus.lastPilot);
     this.menus.onCharacterChange = (def) => this.preview.setCharacter(def);
     // Atelier : pilotes perso enregistrés (localStorage) → jouables + cartes de l'écran pilote.
     this.workshop = new Workshop(hudRoot);
@@ -1244,7 +1246,7 @@ export class Game {
   }
 
   /** En ligne — affiche un écran des menus solo (null = aucun). */
-  showMenu(screen: 'title' | null): void {
+  showMenu(screen: 'title' | 'party' | null): void {
     this.menus.show(screen);
   }
 

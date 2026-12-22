@@ -3,6 +3,7 @@
  * objet/signature via `__game`, tableau final et « Rejouer ».
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeatureByKeys } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -15,7 +16,7 @@ async function load(page: Page): Promise<string[]> {
 test.describe('Milestone 2 — Course, Bots & Objets', () => {
   test('roster v0.2.1 : Riner présent, Bertrand absent, réplique affichée', async ({ page }) => {
     const errors = await load(page);
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-card')).toHaveCount(16);
     await expect(page.locator('.char-card .char-name', { hasText: 'Bertrand' })).toHaveCount(0);
     const riner = page.locator('.char-card', { hasText: 'Teddy Riner' });
@@ -30,7 +31,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
   test('menus clavier : titre → pilote → circuit → course avec feux', async ({ page }) => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title')).toBeVisible();
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-card')).toHaveCount(16);
     await expect(page.locator('.char-card.locked')).toHaveCount(1);
     await page.keyboard.press('ArrowRight');
@@ -75,7 +76,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
 
   test('Macron : popup « EN MÊME TEMPS — FOR SURE ! » à la signature, réplique au menu', async ({ page }) => {
     await load(page);
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     const idx = await page.locator('.char-card .char-name').allTextContents();
     const macron = idx.findIndex((n) => n.includes('Macron'));
     await page.locator('.char-card').nth(macron).hover();

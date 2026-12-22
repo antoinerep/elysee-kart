@@ -3,6 +3,7 @@
  * (préréglages J2, réattribution, conflit, sauvegarde) — agent-engine-dev.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -122,7 +123,7 @@ test.describe('Commandes à 2 joueurs', () => {
 
   test('écran Commandes (titre) : préréglage flèches, réattribution, conflit, sauvegarde', async ({ page }) => {
     const errors = await load(page);
-    await page.locator('.title-buttons .keys-btn').click();
+    await openFeature(page, 'keys');
     const scr = page.locator('.controls-screen');
     await expect(scr).toBeVisible();
     await expect(scr.locator('.kb-key.p1')).not.toHaveCount(0);

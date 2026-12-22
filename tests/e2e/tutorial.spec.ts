@@ -4,6 +4,7 @@
  * pause), mini-course contre 3 bots lents, écran de fin sans erreur et hors records.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page, query = ''): Promise<string[]> {
   const errors: string[] = [];
@@ -29,7 +30,7 @@ test.describe('Tutoriel interactif', () => {
     await expect(prompt).toBeVisible();
     await expect(prompt).toContainText('Première fois');
     await expect(page.locator('.overlay.title .menu-btn').first()).toContainText('Jouer');
-    await expect(page.locator('.overlay.title .title-secondary .tuto-btn')).toBeVisible();
+    await expect(page.locator('.title-replay')).toBeHidden(); // un seul des deux : tutoriel ou « Rejouer »
     await prompt.locator('.tuto-yes').click();
 
     await expect.poll(() => page.evaluate(() => window.__game!.tutorial.active)).toBe(true);
@@ -144,7 +145,7 @@ test.describe('Tutoriel interactif', () => {
     await expect(page.locator('.overlay.title .title-tuto')).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('elysee-kart.tutorial.v1'))).toBe('later');
     await expect(page.locator('.overlay.title')).toBeVisible();
-    await page.locator('.overlay.title .title-secondary .tuto-btn').click();
+    await openFeature(page, 'tutorial');
     await expect.poll(() => page.evaluate(() => window.__game!.tutorial.step)).toBe('drive');
     // Pause → Menu : le tutoriel s'arrête proprement.
     await page.keyboard.press('Escape');

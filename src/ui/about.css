@@ -25,23 +25,3 @@
 @media (max-width: 720px) {
   .about-cols { grid-template-columns: 1fr; }
 }
-/* Ligne « Œuvre satirique » du titre : discrète, sert de lien vers « À propos ». */
-.overlay.title .title-satire { margin: 0; font-size: clamp(10px, 1.8dvh, 13px); opacity: 0.7; }
-.overlay.title .title-satire button {
-  background: none;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline dotted;
-  cursor: pointer;
-  padding: 2px 4px;
-}
-@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
-  .overlay.title .title-box { grid-template-areas: 'head buttons' 'tip buttons' 'satire buttons'; }
-  .overlay.title .title-satire { grid-area: satire; align-self: start; }
-  /* Téléphone en paysage : « 💬 » et « ℹ️ » sans libellé pour garder la rangée secondaire au-dessus du bandeau cookies. */
-  .overlay.title .title-secondary .sec-label { display: none; }
-  .overlay.title .title-secondary .feedback-btn,
-  .overlay.title .title-secondary .about-btn { min-width: 44px; }
-}
-.overlay.title .title-satire button:hover { opacity: 1; color: #9fc3ff; }

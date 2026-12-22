@@ -11,6 +11,7 @@
  * `applyA11y()` répercute les préférences sur le rendu : classes sur <html> (`a11y-cb`, `a11y-cb-<mode>`, `a11y-hc`,
  * `a11y-reduced-motion`), palettes des étincelles de drift, couleurs / formes des familles d'objets, tremblements caméra.
  */
+import { addPanelBack } from './panelBack';
 import type { MenuAction } from '../core/Input';
 import { getKeyConfig, setKeyConfig } from '../core/keyBindings';
 import { DRIFT_COLORS } from '../fx/Particles';
@@ -90,6 +91,7 @@ export class AccessibilitySettings {
       '<p class="a11y-info">Aides à la conduite : courses marquées « assisté » (records, icône en ligne). Le joueur garde toujours la main.</p>' +
       '<p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>←</kbd><kbd>→</kbd>/<kbd>Entrée</kbd> changer · <kbd>Échap</kbd> fermer</p></div>';
     root.appendChild(this.panel);
+    addPanelBack(this.panel, () => this.toggle(false));
     const list = this.panel.querySelector('.a11y-rows') as HTMLElement;
 
     for (let pl = 0; pl < 2; pl++) {

@@ -4,6 +4,7 @@
  * 1280×720 et en paysage mobile. Captures dans docs/screenshots/ (atelier + 3 créations).
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature, openFeatureByKeys } from './helpers/menu';
 
 async function load(page: Page, query = '?mobile=0&nosw=1'): Promise<string[]> {
   const errors: string[] = [];
@@ -17,7 +18,7 @@ test('créer, enregistrer, recharger, choisir son pilote perso et courir', async
   test.setTimeout(120_000);
   const errors = await load(page);
   // Titre → « Atelier » (petit bouton de la rangée des modes)
-  await page.locator('.overlay.title .workshop-btn').click();
+  await openFeature(page, 'workshop');
   const ws = page.locator('.overlay.workshop');
   await expect(ws).toBeVisible();
   expect(await page.evaluate(() => window.__game!.workshop.open)).toBe(true);
@@ -59,7 +60,7 @@ test('créer, enregistrer, recharger, choisir son pilote perso et courir', async
   await page.reload();
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
   expect(await page.evaluate(() => window.__game!.workshop.characters)).toEqual([{ id, name: 'Capitaine Quiche', custom: true }]);
-  await page.keyboard.press('Enter');
+  await openFeatureByKeys(page, 'race');
   await expect(page.locator('.char-card')).toHaveCount(16);
   const card = page.getByTestId('perso-card');
   await expect(card).toHaveCount(1);

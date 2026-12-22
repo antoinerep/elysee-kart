@@ -33,7 +33,7 @@ import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lo
 /** Ce que l'écran en ligne utilise en plus de la session (menus du jeu). */
 export interface OnlineGameApi extends NetGameApi {
   /** Affiche un écran des menus solo (null = aucun). */
-  showMenu(screen: 'title' | null): void;
+  showMenu(screen: 'title' | 'party' | null): void;
   /** Appelé par le jeu quand le joueur quitte une course en ligne (tableau final, pause → menu). */
   onNetLeave: (() => void) | null;
   /** Hôte : « Relancer une course » depuis le tableau final. */
@@ -544,6 +544,10 @@ export class LobbyUI {
     const list = [...this.root.querySelectorAll<HTMLElement>('button, input, select, summary')].filter((e) => e.offsetParent !== null && !(e as HTMLButtonElement).disabled && !e.matches('fieldset:disabled *'));
     const cur = document.activeElement as HTMLElement | null;
     if (!cur || !list.includes(cur)) {
+      if (a === 'back' && !this.session) {
+        this.close(); // rien n'a encore le focus : « retour » doit agir dès le premier appui
+        return true;
+      }
       (list.find((e) => e.classList.contains('net-seat-card') && e.classList.contains('on')) ?? list[0])?.focus();
       return true;
     }
@@ -722,11 +726,15 @@ export class LobbyUI {
     }
   }
 
-  /** Retour au titre (accueil uniquement). */
+  /** Menu retrouvé en quittant l'écran en ligne : celui d'où l'on vient (titre après un lien d'invitation). */
+  returnTo: 'title' | 'party' = 'title';
+
+  /** Retour au menu (accueil uniquement). */
   close(): void {
     this.leave();
     this.hide();
-    this.game.showMenu('title');
+    this.game.showMenu(this.returnTo);
+    this.returnTo = 'title';
   }
 
   private setStatus(t: string, error = false): void {

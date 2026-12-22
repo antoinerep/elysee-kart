@@ -4,6 +4,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import type { AirRing } from '../../src/core/types';
+import { openFeature } from './helpers/menu';
 
 test.setTimeout(120_000);
 
@@ -158,7 +159,7 @@ for (const [trackId, rampIndex] of [['test', 0], ['marseille', 0], ['monistrol',
 test('salon : les touches affichées pour J1 et J2 sont celles réellement configurées', async ({ page }) => {
   await page.goto('/?net=loopback');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
-  await page.locator('.online-btn').click();
+  await openFeature(page, 'online');
   await page.locator('[data-testid=net-create]').click();
   await page.locator('[data-testid=net-duo]').check();
   const tip = page.locator('[data-testid=net-duo-keys]');

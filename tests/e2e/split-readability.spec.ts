@@ -7,6 +7,7 @@
  * `READABILITY_BEFORE=1` : seulement les captures (build d'avant), suffixe « avant ».
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeatureByKeys } from './helpers/menu';
 
 const BEFORE = process.env.READABILITY_BEFORE === '1';
 const SUFFIX = BEFORE ? 'avant' : 'apres';
@@ -133,18 +134,11 @@ interface Box {
   height: number;
 }
 
-/** Titre → « 2 joueurs » → J1 → partage `pref` (touche V, sur l'écran pilote) → J2 → premier circuit → course. */
+/** Titre → « À plusieurs » → « 2 joueurs » → J1 → partage `pref` (touche V, sur l'écran pilote) → J2 → premier circuit → course. */
 async function startTwoPlayersFromMenus(page: Page, pref: 'auto' | Layout): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
-  const selected = page.locator('.overlay.title .menu-btn.selected');
-  for (let i = 0; i < 10; i++) {
-    if (((await selected.textContent()) ?? '').includes('2 joueurs')) break;
-    await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(120);
-  }
-  await expect(selected).toContainText('2 joueurs');
-  await page.keyboard.press('Enter');
+  await openFeatureByKeys(page, 'duo');
   await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 1');
   for (let i = 0; i < 3; i++) {
     if ((await page.locator('.split-btn.selected').getAttribute('data-pref')) === pref) break;

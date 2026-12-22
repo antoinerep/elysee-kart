@@ -17,6 +17,14 @@ const SWING_SPEED = 0.7;
 const HEAD_COMPENSATION = 0.85;
 /** Durée du rire à la sélection (s). */
 const SELECT_LAUGH = 1.2;
+/** Photo de groupe de l'écran titre : largeur (px CSS), format, places (le premier devant, au centre). */
+const GROUP_WIDTH = 620;
+const GROUP_ASPECT = 1.75;
+const GROUP_POSES = [
+  { x: 0, z: 1.1, yaw: -0.22 },
+  { x: -2.05, z: -0.9, yaw: 0.42 },
+  { x: 2.05, z: -0.9, yaw: -0.5 },
+] as const;
 
 export class CharacterPreview {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -38,7 +46,7 @@ export class CharacterPreview {
     this.camera.lookAt(0, 0.75, 0);
   }
 
-  setCharacter(def: CharacterDef): void {
+  private model(def: CharacterDef): CharacterKart {
     // Clé = id + révision d'apparence (un pilote perso modifié dans l'Atelier est reconstruit).
     const key = `${def.id}#${lookRevision(def.id)}`;
     let m = this.models.get(key);
@@ -46,6 +54,68 @@ export class CharacterPreview {
       m = buildCharacterKart(def, { outline: true, castShadow: false });
       this.models.set(key, m);
     }
+    return m;
+  }
+
+  /** Crée le renderer à la première utilisation ; null si WebGL est indisponible. */
+  private ensureRenderer(): THREE.WebGLRenderer | null {
+    if (this.renderer || this.failed) return this.renderer;
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    } catch {
+      this.failed = true;
+    }
+    return this.renderer;
+  }
+
+  /**
+   * Photo de groupe (le premier au centre, devant), copiée dans le canvas 2D `out`. Un seul rendu.
+   * L'aperçu retrouve sa taille et son pilote au rendu suivant.
+   */
+  photograph(defs: readonly CharacterDef[], out: HTMLCanvasElement): boolean {
+    const r = this.ensureRenderer();
+    const g = out.getContext('2d');
+    if (!r || !g) return false;
+    const pr = r.getPixelRatio();
+    const w = Math.round(GROUP_WIDTH * pr);
+    const h = Math.round(w / GROUP_ASPECT);
+    r.setSize(w / pr, h / pr, false);
+    const cam = new THREE.PerspectiveCamera(26, GROUP_ASPECT, 0.1, 50);
+    cam.position.set(0, 2.1, 9.6);
+    cam.lookAt(0, 0.78, 0);
+    const group = new THREE.Group();
+    const used = defs.slice(0, GROUP_POSES.length).map((d) => this.model(d));
+    this.turntable.visible = false;
+    this.scene.add(group);
+    used.forEach((m, i) => {
+      const p = GROUP_POSES[i];
+      const slot = new THREE.Group();
+      slot.position.set(p.x, 0, p.z);
+      slot.rotation.y = p.yaw;
+      slot.add(m.root);
+      m.headLook.rotation.y = -p.yaw * HEAD_COMPENSATION;
+      m.face.setExpression('laugh');
+      group.add(slot);
+    });
+    r.render(this.scene, cam);
+    out.width = r.domElement.width;
+    out.height = r.domElement.height;
+    g.drawImage(r.domElement, 0, 0);
+    this.scene.remove(group);
+    this.turntable.visible = true;
+    for (const m of used) {
+      m.headLook.rotation.y = 0;
+      m.face.setExpression('neutral');
+      m.root.removeFromParent();
+    }
+    if (this.current) this.turntable.add(this.current.root);
+    return true;
+  }
+
+  setCharacter(def: CharacterDef): void {
+    const m = this.model(def);
     if (this.current === m) return;
     if (this.current) {
       this.current.face.setExpression('neutral');
@@ -59,21 +129,11 @@ export class CharacterPreview {
 
   /** Avance la rotation et rend l'aperçu (à appeler seulement quand l'écran est visible). */
   render(dt: number): void {
-    if (this.failed) return;
-    if (!this.renderer) {
-      try {
-        this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-      } catch {
-        this.failed = true;
-        return;
-      }
-    }
+    const r = this.ensureRenderer();
+    if (!r) return;
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (w === 0 || h === 0) return;
-    const r = this.renderer;
     const c = r.domElement;
     const pr = r.getPixelRatio();
     if (c.width !== Math.floor(w * pr) || c.height !== Math.floor(h * pr)) {

@@ -4,6 +4,7 @@
  * rechargement ; reprise d'une coupe interrompue.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -28,7 +29,7 @@ const gp = (page: Page): Promise<GpDebug> => page.evaluate(() => window.__game!.
 /** Titre → Grand Prix → Coupe de France (difficulté 150cc) → pilote par défaut. */
 async function startFrance(page: Page): Promise<void> {
   await page.evaluate(() => localStorage.setItem('elysee-kart.difficulty', '150cc'));
-  await page.locator('.gp-btn').click();
+  await openFeature(page, 'gp');
   await expect(page.locator('.gp-menu')).toBeVisible();
   await page.locator('.gp-cup-france').click();
   await expect(page.locator('.char-grid')).toBeVisible();
@@ -50,31 +51,31 @@ test.describe('Grand Prix', () => {
     { nom: 'MacBook', width: 1440, height: 900 },
     { nom: 'téléphone en paysage', width: 844, height: 390 },
   ]) {
-    test(`Menu Grand Prix : retour au menu général (${vp.nom})`, async ({ page }) => {
+    test(`Menu Grand Prix : retour au choix du mode (${vp.nom})`, async ({ page }) => {
       await page.setViewportSize(vp);
       const errors = await load(page);
-      const title = page.locator('.overlay.title');
+      const modes = page.locator('.hub-play');
       const menu = page.locator('.gp-menu');
       const back = menu.locator('.menu-back');
-      await page.locator('.gp-btn').click();
+      await openFeature(page, 'gp');
       await expect(back).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: `test-results/gp-retour-${vp.width}.png` });
       // Au clic, puis avec Échap.
       await back.click();
       await expect(menu).toBeHidden();
-      await expect(title).toBeVisible();
-      await page.locator('.gp-btn').click();
+      await expect(modes).toBeVisible();
+      await openFeature(page, 'gp');
       await expect(menu).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
-      await expect(title).toBeVisible();
-      // Écran pilote → retour à la coupe → retour au menu général.
-      await page.locator('.gp-btn').click();
+      await expect(modes).toBeVisible();
+      // Écran pilote → retour à la coupe → retour au choix du mode.
+      await openFeature(page, 'gp');
       await page.locator('.gp-cup-france').click();
       await page.locator('.overlay.menu:not(.hidden) .menu-back').click();
       await expect(menu).toBeVisible();
       await back.click();
-      await expect(title).toBeVisible();
+      await expect(modes).toBeVisible();
       expect(errors).toEqual([]);
     });
   }
@@ -132,7 +133,7 @@ test.describe('Grand Prix', () => {
     // Rechargement : le trophée est toujours là
     await page.reload();
     await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
-    await page.locator('.gp-btn').click();
+    await openFeature(page, 'gp');
     await expect(page.locator('.gp-cup-france .gp-cup-best')).toHaveAttribute('data-trophy', 'gold');
     await expect(page.locator('.gp-cup-europe .gp-cup-best')).toHaveAttribute('data-trophy', '');
     expect(errors).toEqual([]);
@@ -151,7 +152,7 @@ test.describe('Grand Prix', () => {
     await expect(page.locator('.gp-menu')).toBeVisible();
     await page.reload();
     await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
-    await page.locator('.gp-btn').click();
+    await openFeature(page, 'gp');
     await expect(page.locator('.gp-resume')).toBeVisible();
     await expect(page.locator('.gp-resume')).toContainText('course 2/3');
     await page.locator('.gp-resume').click();
@@ -167,7 +168,7 @@ test.describe('Grand Prix', () => {
   test('2 joueurs (écran partagé) : classement commun, podium en vue solo', async ({ page }) => {
     const errors = await load(page);
     await page.evaluate(() => localStorage.removeItem('elysee-kart.gp.v1'));
-    await page.locator('.gp-btn').click();
+    await openFeature(page, 'gp');
     await page.locator('.gp-player-btn').nth(1).click();
     await page.locator('.gp-cup-france').click();
     await page.locator('.char-card', { hasText: 'Édouard Philippe' }).click();

@@ -3,6 +3,7 @@
  * aucune requête Google avant / sans acceptation, gtag.js demandé après acceptation, bandeau absent en course.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page, query: string): Promise<{ gtm: string[]; errors: string[] }> {
   const gtm: string[] = [];
@@ -63,8 +64,8 @@ test('Accepter : gtag.js demandé une fois ; « Paramètres des cookies » rouvr
   const d = await page.evaluate(() => window.__game!.analytics);
   expect(d.consent).toBe('granted');
   expect(d.scriptLoaded).toBe(true);
-  // Le lien du titre rouvre le bandeau sans lancer la partie.
-  await page.locator('.ek-consent-link').click({ timeout: 5000 });
+  // Options → « Cookies » rouvre le bandeau sans lancer la partie.
+  await openFeature(page, 'cookies');
   await expect(page.locator('#consent-banner')).toBeVisible();
   expect(await page.evaluate(() => window.__game!.game.mode)).toBe('menu');
   await page.getByRole('button', { name: 'Refuser' }).click();

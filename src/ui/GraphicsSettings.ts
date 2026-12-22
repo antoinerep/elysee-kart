@@ -4,6 +4,7 @@
  * Entrée/Échap/G fermer. Réutilise le style du panneau Son (`.audio-settings`).
  */
 import type { MenuAction } from '../core/Input';
+import { addPanelBack } from './panelBack';
 import { GRAPHICS_PRESETS_ORDER, GRAPHICS_PRESET_LABELS, type GraphicsQuality } from '../render/Quality';
 
 export class GraphicsSettings {
@@ -27,6 +28,7 @@ export class GraphicsSettings {
     const rows = GRAPHICS_PRESETS_ORDER.map((p) => `<div class="as-row gs-row" data-preset="${p}"><span>${GRAPHICS_PRESET_LABELS[p]}</span><b class="gs-check"></b></div>`).join('');
     this.panel.innerHTML = `<div class="as-box"><h3>Graphismes</h3>${rows}<p class="gs-info"></p><p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd>/<kbd>G</kbd>/<kbd>Échap</kbd> fermer</p></div>`;
     root.appendChild(this.panel);
+    addPanelBack(this.panel, () => this.toggle(false));
     this.panel.querySelectorAll<HTMLElement>('.gs-row').forEach((r, i) => {
       this.rows.push(r);
       r.addEventListener('click', () => {

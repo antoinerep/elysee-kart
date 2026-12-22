@@ -4,6 +4,7 @@
  * déborde en 1280×720 et en paysage mobile 844×390 ; option « À propos » de la pause.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page, query: string): Promise<void> {
   await page.goto('/' + query);
@@ -37,7 +38,7 @@ for (const s of [
     const satire = page.locator('[data-testid=title-satire]');
     await expect(satire).toHaveText('Œuvre satirique — personnages caricaturés, rien de sérieux.');
     await expect(satire).toBeInViewport({ ratio: 1 });
-    await page.locator('.overlay.title .about-btn').click();
+    await openFeature(page, 'about');
     const panel = page.locator('[data-testid=about-panel]');
     await expect(panel).toBeVisible();
     const credits = panel.locator('[data-testid=about-credits]');
@@ -65,6 +66,15 @@ for (const s of [
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     expect(await page.evaluate(() => [window.__game!.game.menus.screen, window.__game!.game.mode])).toEqual(['title', 'menu']);
+    // Même chose quand les deux touches arrivent dans la même image : le panneau ne se rouvre pas (défaut corrigé).
+    await openFeature(page, 'about');
+    await page.evaluate(() => {
+      for (const code of ['Enter', 'Escape']) {
+        for (const type of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { key: code, code, bubbles: true, cancelable: true }));
+      }
+    });
+    await page.waitForTimeout(400);
+    await expect(panel).toBeHidden();
     // La ligne « Œuvre satirique » ouvre aussi le panneau (sans lancer « Jouer »).
     await satire.click();
     await expect(panel).toBeVisible();

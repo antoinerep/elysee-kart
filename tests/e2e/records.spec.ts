@@ -3,6 +3,7 @@
  * temps total ; après rechargement de la page, ils sont toujours affichés (écran circuit + écran Records).
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -79,7 +80,7 @@ test.describe('Records & têtes sur la minimap', () => {
 
     // ── Écran Records depuis le titre ──
     await page.evaluate(() => window.__game!.game.menus.show('title'));
-    await page.locator('.overlay.title .records-btn').click();
+    await openFeature(page, 'records');
     await expect(page.locator('.overlay.records')).toBeVisible();
     await expect(page.locator('.records-body')).toContainText('Meilleur tour');
     await expect(page.locator('.records-body')).toContainText('Merkel');

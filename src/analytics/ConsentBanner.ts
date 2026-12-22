@@ -32,14 +32,17 @@ export class ConsentBanner {
     (el.querySelector('.ek-consent-text') as HTMLElement).textContent = CONSENT_TEXT;
     this.status = el.querySelector('.ek-consent-status') as HTMLParagraphElement;
     // Les touches / clics du bandeau ne pilotent pas les menus du jeu.
-    el.addEventListener('keydown', (e) => e.stopPropagation());
+    el.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      // Rouvert depuis les Options, choix déjà fait : Échap referme sans rien changer.
+      if (e.key === 'Escape' && this.analytics.consent) this.close();
+    });
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       const t = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-choice]');
       if (!t) return;
       this.analytics.setConsent(t.dataset.choice === 'granted' ? 'granted' : 'denied');
-      this.wanted = false;
-      this.refresh();
+      this.close();
     });
     parent.appendChild(el);
     this.el = el;
@@ -64,6 +67,14 @@ export class ConsentBanner {
     if (!this.analytics.enabled) return;
     this.wanted = true;
     this.refresh();
+    this.el.querySelector('button')?.focus({ preventScroll: true }); // au clavier, le choix est tout de suite accessible
+  }
+
+  private close(): void {
+    this.wanted = false;
+    this.refresh();
+    // Le focus ne reste pas sur un bouton masqué : la touche suivante serait perdue pour les menus.
+    if (this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }
 
   /** En course : bandeau masqué (réaffiché au retour dans les menus si aucun choix). */

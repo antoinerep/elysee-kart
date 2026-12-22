@@ -2,6 +2,7 @@
  * Intégration v0.2 (agent-engine-dev) : modèles des 16 pilotes dans la course + AudioEngine.
  */
 import { test, expect } from '@playwright/test';
+import { openFeatureByKeys } from './helpers/menu';
 
 test.describe('Intégration v0.2 — pilotes 3D + audio', () => {
   test('course Macron : 8 karts, < 150 draw calls, audio branché, aucune erreur', async ({ page }) => {
@@ -57,7 +58,7 @@ test.describe('Intégration v0.2 — pilotes 3D + audio', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
     await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 20_000 });
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     await expect(page.locator('canvas.char-preview')).toBeVisible();
     await page.keyboard.press('KeyM');
     await expect(page.locator('.audio-settings:not(.graphics-settings)')).toBeVisible();

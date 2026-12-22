@@ -3,6 +3,7 @@
  * voit le nom dans la liste puis en course ; saisie conservée, clavier, manette et téléphone.
  */
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 test.setTimeout(120_000);
 test.use({ actionTimeout: 15_000 });
@@ -19,7 +20,7 @@ async function open(ctx: BrowserContext, query: string): Promise<Page> {
 async function salon(browser: Browser, opts: Parameters<Browser['newContext']>[0] = {}, query = '?net=loopback'): Promise<{ ctx: BrowserContext; host: Page; guest: Page }> {
   const ctx = await browser.newContext(opts);
   const host = await open(ctx, query);
-  await host.locator('.online-btn').click();
+  await openFeature(host, 'online');
   await host.getByTestId('net-name').fill('Hôtesse');
   await host.getByTestId('net-public').uncheck();
   await host.getByTestId('net-create').click();

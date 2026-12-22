@@ -4,6 +4,7 @@
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { startMiniBroker, type MiniBroker } from './helpers/miniBroker';
+import { openFeature } from './helpers/menu';
 
 test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 
@@ -42,7 +43,7 @@ async function open(browser: Browser, query: string, ctx?: BrowserContext): Prom
 }
 
 async function createRoom(p: Page): Promise<string> {
-  await p.locator('.online-btn').click();
+  await openFeature(p, 'online');
   await p.locator('[data-testid=net-name]').fill('Hôte');
   await p.locator('[data-testid=net-public]').uncheck();
   await p.locator('[data-testid=net-create]').click();

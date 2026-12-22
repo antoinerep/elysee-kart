@@ -1,5 +1,6 @@
 /** Menus au doigt (retour joueur « on ne peut pas consulter les stats d'un pilote, ça l'ouvre »). */
 import { test, expect, devices, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13 landscape'];
@@ -22,7 +23,7 @@ for (const vp of [
   test(`pilote : un appui montre les stats, le deuxième valide (${vp.width}×${vp.height})`, async ({ page }) => {
     await page.setViewportSize(vp);
     await load(page);
-    await page.locator('.overlay.title .menu-btn').first().tap();
+    await openFeature(page, 'race', 'tap');
     const cards = page.locator('.char-card:not(.locked)');
     for (const i of [0, 5]) {
       const name = await cards.nth(i).locator('.char-name').innerText();
@@ -74,7 +75,7 @@ for (const vp of [
 
 test('pilote verrouillé consultable mais jamais validé, « + Mon pilote » en un appui', async ({ page }) => {
   await load(page);
-  await page.locator('.overlay.title .menu-btn').first().tap();
+  await openFeature(page, 'race', 'tap');
   const locked = page.locator('.char-card.locked').first();
   await locked.tap();
   await expect(page.locator('.cd-lock')).toBeAttached();
@@ -89,7 +90,7 @@ test('souris : un clic valide toujours, pas de bouton « Choisir »', async ({ b
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
   const page = await ctx.newPage();
   await load(page, '?mobile=0&nosw=1');
-  await page.locator('.overlay.title .menu-btn').first().click();
+  await openFeature(page, 'race');
   await expect(page.locator('.pick-btn')).toBeHidden();
   await page.locator('.char-card:not(.locked)').nth(3).click();
   expect(await screen(page)).toBe('track');

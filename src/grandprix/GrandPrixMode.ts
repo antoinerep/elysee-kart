@@ -45,7 +45,7 @@ export class GrandPrixMode {
     this.cupMenu.onBack = () => {
       this.cupMenu.hide();
       this.game.menus.gpPick = null;
-      this.game.menus.show('title');
+      this.game.menus.show('play');
     };
     this.cupMenu.onChoose = (c) => this.pickDrivers(c);
     this.cupMenu.onResume = () => this.resume();
