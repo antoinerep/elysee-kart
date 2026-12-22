@@ -143,6 +143,9 @@ body .net-emote-pop { top: 13%; font-size: 22px; }
 /* Gauche/droite : la minimap est au centre en bas, la vitesse de J1 et la position de J2 s'écartent. */
 #hud.split-v .hud-race.split[data-player='1'] .hud-speed { right: 104px; }
 #hud.split-v .hud-race.split[data-player='2'] .hud-pos { left: 104px; }
+/* Vol plané en gauche/droite : titre et aide au-dessus de la vitesse (colonne trop étroite pour les mettre à côté). */
+#hud.split-v .hud-race.split .hud-glide-hint { bottom: 108px; }
+#hud.split-v .hud-race.split .hud-trick-live { bottom: 136px; }
 
 /* ═════════ Mobile (?mobile=1) : zone libre ≈ 260×260 px en bas à droite pour les boutons ═════════ */
 html.mk-mobile #hud .hud-items { transform: translateX(-50%) scale(0.72); transform-origin: top center; top: 4px; }

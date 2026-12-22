@@ -163,6 +163,8 @@ test('salon : les touches affichées pour J1 et J2 sont celles réellement confi
   await page.locator('[data-testid=net-duo]').check();
   const tip = page.locator('[data-testid=net-duo-keys]');
   await expect(tip).toBeVisible();
-  await expect(tip).toContainText('J2 : IJKL');
+  // Une ligne par joueur, touches en <kbd> (libellés AZERTY, comme sur le Mac du PO)
+  await expect(tip).toContainText(/Touches J1\s*ZQSD\s*·\s*drift\s*Espace/);
+  await expect(tip).toContainText(/Touches J2\s*IJKL\s*·\s*drift\s*M/);
   await expect(tip).not.toContainText('flèches');
 });
