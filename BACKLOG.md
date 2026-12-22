@@ -16,7 +16,8 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | haute | faible | **fait** : les pièces ne comptent plus en vol |
 | 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | en cours, puis publication en **v0.5** (demande du PO) |
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit et assemblé, en test avant publication |
-| 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | en cours |
+| 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | écrit, tests à terminer ; sort avec ou juste après la v0.5 |
+| 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | à faire, avant les nouveaux pilotes |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
@@ -28,7 +29,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
 | 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
 | 17 | **Nouveau circuit très dur** : montée étroite qui serpente, sans barrières, avec des sauts ; en cas de chute, retour au départ de la course. À prévoir : bots capables de tenir la piste, règle de chute en ligne et à 2 joueurs, difficulté affichée dans le menu | basse | fort | à faire (demande du PO, non prioritaire) ; commencer par le tracé et les règles (game designer) |
-| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | (a) fait → `docs/research-pilotes-2.md` ; (b) en cours. **Lot 1** : les 6 noms demandés. **Lot 2** (validé par le PO) : Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan |
+| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | (a) fait → `docs/research-pilotes-2.md` ; (b) fait → `docs/pilotes-2.md`. **Lot 1** : les 6 noms demandés. **Lot 2** (validé par le PO) : Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan |
 | 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 |
 
 ## Phase 0 — Recherche & cadrage
