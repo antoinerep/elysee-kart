@@ -1,0 +1,99 @@
+/** Menus au doigt (retour joueur « on ne peut pas consulter les stats d'un pilote, ça l'ouvre »). */
+import { test, expect, devices, type Page } from '@playwright/test';
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13 landscape'];
+test.use({ ...iphone });
+
+async function load(page: Page, query = '?mobile=1&nosw=1'): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('elysee-kart.a2hs-dismissed', '1');
+    localStorage.setItem('elysee-kart.silent-tip', '1');
+  });
+  await page.goto('/' + query);
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
+}
+const screen = (page: Page) => page.evaluate(() => window.__game!.game.menus.screen);
+
+for (const vp of [
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+]) {
+  test(`pilote : un appui montre les stats, le deuxième valide (${vp.width}×${vp.height})`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await load(page);
+    await page.locator('.overlay.title .menu-btn').first().tap();
+    const cards = page.locator('.char-card:not(.locked)');
+    for (const i of [0, 5]) {
+      const name = await cards.nth(i).locator('.char-name').innerText();
+      await cards.nth(i).tap();
+      await page.waitForTimeout(200);
+      expect(await screen(page)).toBe('character');
+      await expect(page.locator('.char-detail .cd-head b')).toHaveText(name);
+    }
+    // Aucun pilote n'a de fiche coupée : stats, pouvoir et « Choisir » dans l'écran, sans défiler.
+    const all = page.locator('.char-card');
+    for (let i = 0; i < (await all.count()); i++) {
+      await all.nth(i).tap();
+      const cut = await page.locator('.char-detail .stat, .char-detail .cd-sig > div:not(.cd-quote), .pick-btn, .char-preview').evaluateAll((l) =>
+        l.filter((e) => {
+          const b = e.getBoundingClientRect();
+          const box = e.closest('.menu-box')?.getBoundingClientRect() ?? { bottom: innerHeight, right: innerWidth };
+          return b.top < 0 || b.bottom > Math.min(innerHeight, box.bottom) + 1 || b.right > Math.min(innerWidth, box.right) + 1;
+        }).map((e) => e.className || e.textContent),
+      );
+      expect(cut, `fiche ${i}`).toEqual([]);
+      expect(await screen(page)).toBe('character');
+    }
+    const pick = (await page.locator('.pick-btn').boundingBox())!;
+    expect(pick.height).toBeGreaterThanOrEqual(44);
+    for (const sel of ['.mute-corner', '.menu-back:visible', '.menu-box:visible h2']) {
+      const b = await page.locator(sel).first().evaluate((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const q = (e.tagName === 'H2' ? r : e).getBoundingClientRect();
+        return { x: q.x, y: q.y, r: q.right, b: q.bottom };
+      });
+      expect(b.r <= pick.x + 1 || b.x >= pick.x + pick.width - 1 || b.b <= pick.y || b.y >= pick.y + pick.height, `« Choisir » recouvre ${sel}`).toBe(true);
+    }
+    await cards.nth(5).tap();
+    await page.screenshot({ path: `test-results/pilote-${vp.width}.png` });
+    await cards.nth(5).tap();
+    expect(await screen(page)).toBe('track');
+
+    // Circuit : même règle (variante et difficulté restent réglables après avoir choisi).
+    const track = page.locator('.track-card:not(.soon)').nth(1);
+    await track.tap();
+    await page.waitForTimeout(200);
+    expect(await screen(page)).toBe('track');
+    await expect(track).toHaveClass(/selected/);
+    await track.tap();
+    await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
+  });
+}
+
+test('pilote verrouillé consultable mais jamais validé, « + Mon pilote » en un appui', async ({ page }) => {
+  await load(page);
+  await page.locator('.overlay.title .menu-btn').first().tap();
+  const locked = page.locator('.char-card.locked').first();
+  await locked.tap();
+  await expect(page.locator('.cd-lock')).toBeAttached();
+  await expect(page.locator('.pick-btn')).toBeDisabled();
+  await locked.tap();
+  expect(await screen(page)).toBe('character');
+  await page.getByTestId('perso-new').tap();
+  await expect(page.locator('.workshop')).toBeVisible();
+});
+
+test('souris : un clic valide toujours, pas de bouton « Choisir »', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
+  const page = await ctx.newPage();
+  await load(page, '?mobile=0&nosw=1');
+  await page.locator('.overlay.title .menu-btn').first().click();
+  await expect(page.locator('.pick-btn')).toBeHidden();
+  await page.locator('.char-card:not(.locked)').nth(3).click();
+  expect(await screen(page)).toBe('track');
+  await page.locator('.track-card:not(.soon)').first().click();
+  await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
+  await ctx.close();
+});

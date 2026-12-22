@@ -32,7 +32,9 @@ test.describe('WebKit iPhone', () => {
 
     await page.locator('.overlay.title .menu-btn').first().tap();
     await page.locator('.char-card:not(.locked)').first().tap();
+    await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();
+    await page.locator('.go-btn:visible').tap();
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 15_000 });
     await expect(page.locator('.mk-touch')).toBeVisible();
 
