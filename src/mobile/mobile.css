@@ -19,10 +19,6 @@ body.mk-mobile .as-box {
 
 /* ─────────────── Contrôles tactiles ─────────────── */
 .mk-touch {
-  --sl: env(safe-area-inset-left, 0px);
-  --sr: env(safe-area-inset-right, 0px);
-  --st: env(safe-area-inset-top, 0px);
-  --sb: env(safe-area-inset-bottom, 0px);
   position: fixed;
   inset: 0;
   z-index: 20; /* au-dessus du HUD, sous les overlays (pause, résultats) qui masquent de toute façon les contrôles */
@@ -49,11 +45,7 @@ body.mk-mobile .as-box {
   border: 2px solid rgba(255, 255, 255, 0.45);
   pointer-events: none;
 }
-.mk-stick-base.idle {
-  left: calc(var(--sl) + 110px);
-  top: calc(100% - var(--sb) - 110px);
-  opacity: 0.4;
-}
+.mk-stick-base.idle { opacity: 0.4; } /* position : layout.css */
 .mk-stick-knob {
   position: absolute;
   left: 50%;
@@ -69,8 +61,7 @@ body.mk-mobile .as-box {
   position: absolute;
   left: 0;
   right: 0;
-  top: 100%;
-  margin-top: 6px;
+  bottom: 16px;
   text-align: center;
   font: 800 11px/1 system-ui, sans-serif;
   color: #fff;
@@ -88,7 +79,7 @@ body.mk-mobile .as-box {
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.8);
   color: #fff;
-  font: 900 14px/1.05 system-ui, sans-serif;
+  font: 900 14px/1.05 system-ui, sans-serif; /* tailles et positions : layout.css */
   text-shadow: 0 2px 0 rgba(16, 19, 42, 0.8);
   box-shadow: 0 4px 0 rgba(16, 19, 42, 0.55);
   padding: 0;
@@ -96,54 +87,18 @@ body.mk-mobile .as-box {
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.06s;
 }
-.mk-btn small { font-size: 9px; font-weight: 700; opacity: 0.9; margin-top: 3px; }
+.mk-btn small { font-weight: 700; opacity: 0.9; margin-top: 3px; }
 .mk-btn.down { transform: scale(0.92); filter: brightness(1.35); box-shadow: 0 1px 0 rgba(16, 19, 42, 0.55); }
 .mk-btn.hidden { display: none; }
-.mk-drift {
-  width: 112px;
-  height: 112px;
-  right: calc(var(--sr) + 22px);
-  bottom: calc(var(--sb) + 22px);
-  background: rgba(63, 169, 255, 0.55);
-  font-size: 18px;
-}
-.mk-item {
-  width: 84px;
-  height: 84px;
-  right: calc(var(--sr) + 148px);
-  bottom: calc(var(--sb) + 18px);
-  background: rgba(255, 210, 63, 0.55);
-}
-.mk-sig {
-  width: 78px;
-  height: 78px;
-  right: calc(var(--sr) + 40px);
-  bottom: calc(var(--sb) + 150px);
-  background: rgba(225, 50, 80, 0.6);
-  font-size: 12px;
-}
-.mk-brake {
-  width: 58px;
-  height: 58px;
-  right: calc(var(--sr) + 246px);
-  bottom: calc(var(--sb) + 16px);
-  background: rgba(40, 40, 60, 0.6);
-  font-size: 11px;
-}
-.mk-gas {
-  width: 84px;
-  height: 84px;
-  right: calc(var(--sr) + 140px);
-  bottom: calc(var(--sb) + 116px);
-  background: rgba(80, 220, 120, 0.55);
-}
+.mk-drift { background: rgba(63, 169, 255, 0.55); }
+.mk-item { background: rgba(255, 210, 63, 0.55); }
+.mk-sig { background: rgba(225, 50, 80, 0.6); }
+.mk-brake { background: rgba(40, 40, 60, 0.6); }
+.mk-gas { background: rgba(80, 220, 120, 0.55); }
 
 .mk-top {
   position: absolute;
-  top: calc(var(--st) + 8px);
-  right: calc(var(--sr) + 10px);
   display: flex;
-  gap: 8px;
 }
 .mk-chip {
   min-width: 44px;
@@ -194,33 +149,12 @@ body.mk-mobile .as-box {
 /* ─────────────── HUD compact sur petit écran (CSS seulement, classes du HUD inchangées) ─────────────── */
 body.mk-mobile .hud-help-hint,
 body.mk-mobile .hud-help { display: none; }
-body.mk-mobile .hud-timer { top: calc(env(safe-area-inset-top, 0px) + 6px); left: calc(env(safe-area-inset-left, 0px) + 12px); }
-body.mk-mobile .hud-speed {
-  right: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
-  text-align: center;
-}
-body.mk-mobile .hud-pos { left: calc(env(safe-area-inset-left, 0px) + 190px); bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 4px); }
 body.mk-mobile .pw-journal { display: none; }
-body.mk-mobile .hud-feed { top: calc(env(safe-area-inset-top, 0px) + 56px); right: calc(env(safe-area-inset-right, 0px) + 12px); }
 
 @media (max-height: 500px) {
   body.mk-mobile .hud-laptime { font-size: 26px; }
-  body.mk-mobile .hud-speed-num { font-size: 40px; -webkit-text-stroke-width: 2px; }
-  body.mk-mobile .hud-speed-unit { font-size: 13px; }
-  body.mk-mobile .hud-pos-num { font-size: 44px; }
   body.mk-mobile .hud-ranking { display: none; }
   body.mk-mobile .hud-lights i { width: 32px; height: 32px; }
-  body.mk-mobile .hud-feed { font-size: 12px; }
-  body.mk-mobile .pw-card { width: 220px; font-size: 12px; top: 22%; }
-  body.mk-mobile .pw-banners { top: 96px; }
-  body.mk-mobile .mk-drift { width: 96px; height: 96px; }
-  body.mk-mobile .mk-item { width: 72px; height: 72px; right: calc(var(--sr) + 128px); }
-  body.mk-mobile .mk-sig { width: 66px; height: 66px; bottom: calc(var(--sb) + 128px); right: calc(var(--sr) + 34px); }
-  body.mk-mobile .mk-brake { right: calc(var(--sr) + 212px); }
-  body.mk-mobile .mk-gas { width: 72px; height: 72px; right: calc(var(--sr) + 122px); bottom: calc(var(--sb) + 100px); }
   body.mk-mobile .overlay { font-size: 0.85em; }
 }
 
@@ -231,7 +165,10 @@ body.mk-mobile .overlay {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 body.mk-mobile .overlay > * { margin: auto; }
-body.mk-mobile .menu-hint kbd,
+/* Aides clavier des menus (« ← → choisir · Entrée valider »), compteur FPS : inutiles au doigt. */
+body.mk-mobile .menu-hint:has(kbd),
+body.mk-mobile .cvd-hint,
+body.mk-mobile .hud-fps,
 body.mk-mobile .title-box table { display: none; }
 
 @media (max-height: 500px) {
@@ -283,8 +220,6 @@ body.mk-mobile .title-box table { display: none; }
 html.mk-mobile, body.mk-mobile { height: 100%; height: 100dvh; }
 .mk-gyro-ask {
   position: absolute;
-  top: calc(var(--st) + 8px);
-  right: calc(var(--sr) + 70px);
   height: 40px;
   padding: 0 14px;
   border-radius: 20px;
@@ -340,16 +275,6 @@ html.mk-mobile, body.mk-mobile { height: 100%; height: 100dvh; }
   touch-action: manipulation;
 }
 
-/* En ligne : bouton d'émotes sous « pause » et « se replacer » (il chevauchait la pause), roue à sa gauche. */
-html.mk-mobile .net-emote-fab {
-  top: calc(env(safe-area-inset-top, 0px) + 102px);
-  right: calc(env(safe-area-inset-right, 0px) + 10px);
-}
-html.mk-mobile .net-emote-wheel {
-  top: calc(env(safe-area-inset-top, 0px) + 112px);
-  right: calc(env(safe-area-inset-right, 0px) + 126px);
-}
-
 /* ─────────────── Saisie de texte : bande de rappel en haut de la zone visible (textEcho.ts) ─────────────── */
 .mk-echo {
   position: fixed; left: 0; top: 0; z-index: 900; box-sizing: border-box; width: 100%;
@@ -375,3 +300,20 @@ html.mk-mobile textarea { font-size: 16px !important; }
   color: #fff; font: 600 13px/1.3 system-ui, sans-serif; text-align: center; pointer-events: none;
 }
 .mk-a2hs:not(.hidden) ~ .mk-tip { bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); }
+/* Course lancée ou pavé de code ouvert avant la fin de l'astuce : elle s'efface (elle couvrirait FREIN ou des touches). */
+html:has(.mk-touch:not(.hidden)) .mk-tip,
+html:has(.code-pad:not(.hidden)) .mk-tip { display: none; }
+
+/* Mode photo : panneau plus haut que l'écran d'un téléphone → il défile (« Quitter » reste accessible). */
+html.mk-mobile .rp-photo-panel { top: calc(var(--st) + 6px); right: calc(var(--sr) + 6px); max-height: calc(var(--vh) - var(--st) - var(--sb) - 12px); overflow-y: auto; touch-action: pan-y; box-sizing: border-box; }
+html.mk-mobile .rp-photo-panel button { min-height: 40px; min-width: 40px; }
+
+/* Pause sur petit écran : les réglages tactiles tiennent sans que le titre ni « Reprendre » sortent de l'écran. */
+@media (max-height: 500px) {
+  html.mk-mobile #hud .overlay.pause .title-box { padding: 4px 8px; }
+  html.mk-mobile #hud .overlay.pause h1 { font-size: 30px; }
+  html.mk-mobile #hud .overlay.pause p { display: none; }
+  html.mk-mobile #hud .overlay.pause .menu-buttons { gap: 6px 8px; margin-top: 6px; }
+  html.mk-mobile #hud .overlay.pause .menu-btn { font-size: 15px; padding: 4px 12px; min-height: 40px; }
+  html.mk-mobile #hud .overlay.pause .pause-options .menu-btn { font-size: 13px; padding: 4px 10px; }
+}

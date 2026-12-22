@@ -84,3 +84,10 @@ export const WAKE_LOCK_RETRY_S = 10;
 export const AUDIO_STALL_CHECK_MS = 400;
 /** Durée d'affichage (ms) de l'astuce iOS « bouton silencieux ». */
 export const SILENT_TIP_MS = 7000;
+
+/** Taille des boutons (multiplicateur : petits / normaux / grands) ; bornée par la hauteur de l'écran (`--u`, layout.css). */
+export const BTN_SIZE_STEPS: readonly number[] = [0.85, 1, 1.15];
+export const BTN_SIZE_DEFAULT = 1;
+/** Hauteur des boutons au-dessus du bas de l'écran (px CSS en plus de la marge) : basse / moyenne / haute. */
+export const BTN_UP_STEPS: readonly number[] = [0, 14, 28];
+export const BTN_UP_DEFAULT = 0;

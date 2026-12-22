@@ -7,13 +7,15 @@
  * voir docs/MOBILE-IOS.md.
  */
 import './mobile.css';
+import './layout.css';
 import type { Game } from '../core/Game';
 import type { Kart } from '../physics/Kart';
 import { AudioResume, showSilentTipOnce } from './audioResume';
-import { AUTO_LOW_DELAY, AUTO_LOW_FPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
+import { AUTO_LOW_DELAY, AUTO_LOW_FPS, BTN_SIZE_STEPS, BTN_UP_STEPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
 import { isIOS, isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
 import { setupTextEcho } from './textEcho';
+import { PAUSE_TEXT } from './texts';
 import { nextSens, TouchControls, type GyroStatus } from './TouchControls';
 import { ScreenWakeLock, type WakeLockApi } from './wakeLock';
 
@@ -258,6 +260,11 @@ export function setupMobile(game: Game): MobileDebug {
     tc.recalibrateGyro();
     game.hud.toast('Gyroscope recalibré');
   }, () => tc.gyro);
+  // Disposition des commandes (mémorisée avec les autres préférences tactiles) et minimap (la touche N au clavier).
+  game.hud.addPauseOption('pause-btn-size', () => `${PAUSE_TEXT.size} : ${PAUSE_TEXT.sizes[BTN_SIZE_STEPS.indexOf(tc.buttonSize)]}`, () => tc.setButtonSize(nextSens(tc.buttonSize, BTN_SIZE_STEPS)));
+  game.hud.addPauseOption('pause-btn-height', () => `${PAUSE_TEXT.height} : ${PAUSE_TEXT.heights[BTN_UP_STEPS.indexOf(tc.buttonHeight)]}`, () => tc.setButtonHeight(nextSens(tc.buttonHeight, BTN_UP_STEPS)));
+  game.hud.addPauseOption('pause-hand', () => `${PAUSE_TEXT.hand} : ${tc.leftHanded ? PAUSE_TEXT.leftHanded : PAUSE_TEXT.rightHanded}`, () => tc.setLeftHanded(!tc.leftHanded));
+  game.hud.addPauseOption('pause-minimap', () => `${PAUSE_TEXT.minimap} : ${game.minimap.preference ? PAUSE_TEXT.shown : PAUSE_TEXT.hidden}`, () => game.minimap.toggle());
 
   // Premier geste : audio + plein écran (sur vrai tactile seulement, pas avec ?mobile=1 sur Mac)
   const realTouch = isTouchDevice();

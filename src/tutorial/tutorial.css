@@ -70,14 +70,13 @@ html.a11y-reduced-motion #hud .tuto-icon { animation: none !important; }
 #hud.tuto-practice .hud-ranking { display: none; }
 
 /* Mobile / petits écrans : bandeau plus compact, entre le chrono et les puces AUTO / GYRO / pause. */
-html.mk-mobile #hud .tuto-banner { width: min(460px, calc(100vw - 330px)); min-width: 250px; top: 4px; padding: 4px 8px; font-size: 13px; gap: 6px; }
+html.mk-mobile #hud .tuto-banner { min-width: 250px; padding: 4px 8px; font-size: 13px; gap: 6px; }
 html.mk-mobile #hud .tuto-icon { font-size: 24px; }
 html.mk-mobile #hud .tuto-title { font-size: 14px; }
 html.mk-mobile #hud .tuto-btn { min-height: 44px; }
 html.mk-mobile #hud .tuto-side { flex-direction: row; }
 html.mk-mobile #hud .tuto-banner { max-height: 84px; }
 html.mk-mobile #hud .tuto-bar { margin-top: 2px; }
-html.mk-mobile #hud.tuto-on .hud-items { top: 90px; }
 @media (max-height: 520px) {
   #hud .tuto-banner { font-size: 13px; }
   #hud .tuto-icon { font-size: 24px; }
