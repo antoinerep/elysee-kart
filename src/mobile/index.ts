@@ -159,7 +159,19 @@ export function setupMobile(game: Game): MobileDebug {
   const sound = new AudioResume(game.audio);
 
   const targets = () => ({ renderer: game.renderer, scene: game.scene, camera: game.cameraRig.camera, particles: game.particles });
-  if (quality !== 'high') applyQuality(targets(), quality);
+  const setLevel = (level: QualityLevel): void => {
+    quality = level;
+    applyQuality(targets(), level);
+    if (!game.graphics.managed) {
+      game.graphics.externalRatio = QUALITY_PRESETS[level].maxPixelRatio;
+      game.graphics.applyRatio(); // plafond des menus conservé
+    }
+  };
+  // Préréglage mobile (ou ?quality=…) : src/mobile pilote pixelRatio et ombres, la qualité desktop s'efface.
+  if (quality !== 'high') {
+    game.graphics.setManaged(false);
+    setLevel(quality);
+  }
 
   const api: MobileDebug = {
     enabled,
@@ -201,8 +213,7 @@ export function setupMobile(game: Game): MobileDebug {
     },
     controls: null,
     setQuality(level) {
-      quality = level;
-      applyQuality(targets(), level);
+      setLevel(level);
     },
     setAutoAccel(v) {
       controls?.setAutoAccel(v);
@@ -214,6 +225,8 @@ export function setupMobile(game: Game): MobileDebug {
   document.body.classList.add('mk-mobile');
 
   setupTextEcho();
+  const portrait = window.matchMedia('(orientation: portrait)');
+  game.obscured = () => portrait.matches; // écran « Tourne ton téléphone », opaque
 
   // Overlay portrait
   const rotate = document.createElement('div');
@@ -298,14 +311,13 @@ export function setupMobile(game: Game): MobileDebug {
     window.setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
   });
 
-  // Boucle : contrôles, vibrations, distance de rendu, dégradation auto de la qualité
+  // À chaque image : contrôles, vibrations, distance de rendu, dégradation auto de la qualité
   let last = -1;
   let lowFor = 0;
   let kart: Kart | null = null;
   let mt = 0;
   let hits = 0;
   const loop = (now: number): void => {
-    requestAnimationFrame(loop);
     const dt = last < 0 ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
     controls?.update(dt);
@@ -332,10 +344,11 @@ export function setupMobile(game: Game): MobileDebug {
     }
     updateFar(game.cameraRig.camera, game.scene, QUALITY_PRESETS[quality].maxFar);
     if (!forcedQuality && quality === 'mobile' && game.mode === 'race' && !game.paused && game.stats.fps > 0) {
-      lowFor = game.stats.fps < AUTO_LOW_FPS ? lowFor + dt : 0;
+      // seuil relatif à la cadence visée : à 30 images par seconde choisies, 30 n'est pas un signe de faiblesse
+      lowFor = game.stats.fps < AUTO_LOW_FPS * Math.min(1, 1000 / 60 / game.limiter.budgetMs) ? lowFor + dt : 0;
       if (lowFor > AUTO_LOW_DELAY) api.setQuality('low');
     }
   };
-  requestAnimationFrame(loop);
+  game.beforeFrame = loop; // même cadence que le jeu : pas de seconde boucle
   return api;
 }

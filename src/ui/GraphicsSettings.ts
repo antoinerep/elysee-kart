@@ -121,7 +121,7 @@ export class GraphicsSettings {
       (t.row.lastElementChild as HTMLElement).textContent = t.value();
     });
     const s = this.quality.settings;
-    const pr = this.quality.targetPixelRatio();
+    const pr = this.quality.racePixelRatio();
     const f = Math.round(this.fps());
     this.info.textContent = `Résolution ×${pr.toFixed(2)} · ombres ${s.shadows ? s.shadowMapSize : 'off'}${f > 0 ? ` · ${f} FPS` : ''}`;
   }

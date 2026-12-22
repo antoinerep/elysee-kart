@@ -396,3 +396,9 @@ html, body {
 .diff-card.diff-elysee { background: linear-gradient(135deg, #10132a, #3a1d6b); }
 .diff-card.diff-elysee.selected { background: linear-gradient(135deg, #ef4135, #8a1f5c); }
 .char-card, .track-card, .diff-btn, .menu-btn { touch-action: manipulation; }
+
+/* Image figée (pause, menus sans action) : plus d'animation permanente à recomposer. */
+html.still .blink,
+html.still .hud-race *,
+html.still .news-ticker *,
+html.still .mk-touch * { animation-play-state: paused !important; }

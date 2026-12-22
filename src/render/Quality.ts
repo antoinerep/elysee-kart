@@ -55,6 +55,8 @@ export const DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.0, shadowMapSize: 1024 },
   { pixelRatio: 0.85, shadowMapSize: 1024 },
 ];
+/** Budget de référence des seuils ci-dessous (ms) : 60 images par seconde. */
+export const DYN_REF_MS = 1000 / 60;
 /** Fenêtre de moyenne (s). */
 export const DYN_WINDOW = 1;
 /** Baisse d'un palier si le temps de frame moyen dépasse (ms). */
@@ -85,6 +87,7 @@ export class DynamicResolution {
   private sumWork = 0;
   private count = 0;
   private winTime = 0;
+  private budget = DYN_REF_MS;
   private sinceChange = 0;
   private upBlock = 0;
   private upBlockLen = DYN_UP_BLOCK;
@@ -109,8 +112,17 @@ export class DynamicResolution {
     this.winTime = 0;
   }
 
-  /** Un échantillon : durée de la frame (ms, entre deux rAF) et travail mesuré (ms, CPU + attente GPU). */
-  push(frameMs: number, workMs = frameMs): boolean {
+  /**
+   * Un échantillon : durée de la frame (ms, entre deux images rendues) et travail mesuré (ms, CPU + attente GPU).
+   * `budgetMs` = intervalle visé par le limiteur : les seuils, définis pour 60 images par seconde, s'y adaptent
+   * (à 30 images par seconde, 33 ms par image n'est pas un retard).
+   */
+  push(frameMs: number, workMs = frameMs, budgetMs = DYN_REF_MS): boolean {
+    if (budgetMs !== this.budget) {
+      // Changement de cadence (pause, tableau final) : on ne mélange pas deux régimes dans la même moyenne.
+      if (Math.abs(budgetMs - this.budget) > 1) this.clearWindow();
+      this.budget = budgetMs;
+    }
     if (!(frameMs > 0) || frameMs > DYN_HITCH_MS) return false;
     const dt = frameMs / 1000;
     this.sinceChange += dt;
@@ -125,7 +137,8 @@ export class DynamicResolution {
     const work = this.sumWork / this.count;
     this.clearWindow();
     if (this.sinceChange < DYN_COOLDOWN) return false;
-    if (mean > DYN_DOWN_MS && this.level < this.levels.length - 1) {
+    const k = budgetMs / DYN_REF_MS;
+    if (mean > DYN_DOWN_MS * k && this.level < this.levels.length - 1) {
       // rechute juste après une remontée : on bloque la remontée de plus en plus longtemps
       if (this.sinceUp < DYN_RELAPSE) this.upBlockLen = Math.min(DYN_UP_BLOCK_MAX, this.upBlockLen * 2);
       this.upBlock = this.upBlockLen;
@@ -133,7 +146,7 @@ export class DynamicResolution {
       this.sinceChange = 0;
       return true;
     }
-    const fast = mean < DYN_UP_MS || (mean <= DYN_VSYNC_MS && work < DYN_UP_WORK_MS);
+    const fast = mean < DYN_UP_MS || (mean <= DYN_VSYNC_MS * k && work < DYN_UP_WORK_MS);
     if (fast && this.level > 0 && this.upBlock <= 0) {
       this.level--;
       this.sinceChange = 0;
@@ -178,6 +191,10 @@ export class GraphicsQuality {
   readonly dyn = new DynamicResolution();
   /** false = un autre système (mobile) pilote pixelRatio / ombres ; on ne touche plus à rien. */
   managed = true;
+  /** pixelRatio maximal imposé par l'autre système quand `managed` est faux. */
+  externalRatio = 1.5;
+  /** Plafond passager (démo derrière les menus), appliqué quel que soit le système qui pilote. */
+  private ratioCap = Infinity;
   /** Changements de palier dynamiques (debug / tests). */
   dynChanges = 0;
   onChange: (() => void) | null = null;
@@ -193,12 +210,18 @@ export class GraphicsQuality {
     return GRAPHICS_PRESETS[this.preset];
   }
 
-  /** pixelRatio visé (préréglage, palier dynamique, devicePixelRatio). */
-  targetPixelRatio(dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1): number {
+  /** pixelRatio de la course (préréglage, palier dynamique, devicePixelRatio), hors plafond passager. */
+  racePixelRatio(dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1): number {
     const s = this.settings;
+    if (!this.managed) return Math.min(dpr, this.externalRatio);
     const cap = s.dynamic ? Math.min(s.maxPixelRatio, this.dyn.current.pixelRatio) : s.maxPixelRatio;
     // Écran non Retina : jamais au-dessus de 1 sauf palier < 1 (0,85).
     return Math.min(dpr, cap);
+  }
+
+  /** pixelRatio à appliquer maintenant. */
+  targetPixelRatio(dpr?: number): number {
+    return Math.min(this.racePixelRatio(dpr), this.ratioCap);
   }
 
   setPreset(p: GraphicsPreset, persist = true): void {
@@ -214,6 +237,18 @@ export class GraphicsQuality {
     this.apply();
   }
 
+  /** Plafonne la résolution (Infinity = aucun plafond). */
+  setRatioCap(cap: number): void {
+    if (cap === this.ratioCap) return;
+    this.ratioCap = cap;
+    this.applyRatio();
+  }
+
+  applyRatio(): void {
+    const pr = this.targetPixelRatio();
+    if (Math.abs(this.t.renderer.getPixelRatio() - pr) > 1e-3) this.t.renderer.setPixelRatio(pr);
+  }
+
   /** Laisse (false) ou reprend (true) la main sur le renderer. */
   setManaged(v: boolean): void {
     this.managed = v;
@@ -225,8 +260,7 @@ export class GraphicsQuality {
     if (!this.managed) return;
     const { renderer, scene, sun, particles } = this.t;
     const s = this.settings;
-    const pr = this.targetPixelRatio();
-    if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) renderer.setPixelRatio(pr);
+    this.applyRatio();
     const shadowSize = s.dynamic ? Math.min(s.shadowMapSize, this.dyn.current.shadowMapSize) : s.shadowMapSize;
     if (renderer.shadowMap.enabled !== s.shadows) {
       renderer.shadowMap.enabled = s.shadows;
@@ -248,9 +282,9 @@ export class GraphicsQuality {
   }
 
   /** À chaque frame de course active : alimente la résolution dynamique (Auto uniquement). */
-  update(frameMs: number, workMs: number): void {
+  update(frameMs: number, workMs: number, budgetMs = DYN_REF_MS): void {
     if (!this.managed || !this.settings.dynamic) return;
-    if (this.dyn.push(frameMs, workMs)) {
+    if (this.dyn.push(frameMs, workMs, budgetMs)) {
       this.dynChanges++;
       this.apply();
     }

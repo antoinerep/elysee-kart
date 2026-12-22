@@ -26,6 +26,7 @@ for (const trackId of ['paris', 'rome']) {
     const res = await page.evaluate(async (id) => {
       const g = window.__game!;
       g.setGraphicsPreset('high'); // résolution fixe : mesure reproductible (pas de palier dynamique)
+      g.setFpsCap(0); // mesure du coût par image : sans la limite de 60
       g.startRace({ trackId: id, skipCountdown: true });
       (g.race as unknown as { demo: boolean }).demo = true; // le joueur est piloté par l'autopilote
       await new Promise((r) => setTimeout(r, 2000));
