@@ -4,6 +4,7 @@
  * (temps intermédiaires) ; le lien `?ghost=` lance le contre-la-montre contre « le fantôme d'un ami ».
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page, path = '/'): Promise<string[]> {
   const errors: string[] = [];
@@ -50,8 +51,8 @@ test.describe('Contre-la-montre & fantôme', () => {
     });
 
     // ── Menu : titre → Contre-la-montre → pilote → circuit (rangée « Fantôme », pas de difficulté) ──
-    await expect(page.locator('.title-buttons .tt-btn')).toHaveText('Contre-la-montre');
-    await page.locator('.title-buttons .tt-btn').click();
+    await expect(page.locator('.tt-btn b')).toHaveText('Contre-la-montre');
+    await openFeature(page, 'timeTrial');
     await expect(page.locator('.char-grid')).toBeVisible();
     await page.evaluate(() => window.__game!.game.menus.nav('confirm'));
     await expect(page.locator('.ghost-row')).toBeVisible();

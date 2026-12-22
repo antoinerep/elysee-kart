@@ -13,6 +13,7 @@ const CSS = `
   background: rgba(10,14,30,.72); color: #fff; font: 700 17px/1.2 system-ui, sans-serif; border: 2px solid rgba(255,255,255,.35);
   cursor: pointer; opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; user-select: none; }
 .rp-prompt.show { opacity: 1; transform: none; }
+.rp-prompt:not(.show) { pointer-events: none; } /* invisible : ne capte pas les clics des menus */
 .rp-prompt kbd { background: #ffd23f; color: #222; border-radius: 6px; padding: 1px 7px; margin-right: 6px; font: 800 15px/1.3 system-ui; }
 .rp-cine { position: absolute; inset: 0; pointer-events: auto; display: none; cursor: pointer; }
 .rp-cine.on { display: block; }

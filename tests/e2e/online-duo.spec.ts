@@ -6,6 +6,7 @@
  * du poste à 2 (écran partagé, HUD ×2), étiquettes 👤, puis retour au salon après l'arrivée de tous les humains.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 type Net = Record<string, unknown> & {
   role: string;
@@ -51,7 +52,7 @@ async function autopilot(p: Page, player: number): Promise<void> {
 }
 
 async function createRoom(host: Page, name: string, two = false): Promise<string> {
-  await host.locator('.online-btn').click();
+  await openFeature(host, 'online');
   await expect(host.locator('[data-testid=net-lobby]')).toBeVisible();
   await host.locator('[data-testid=net-name]').fill(name);
   await host.locator('[data-testid=net-public]').uncheck();
@@ -243,7 +244,7 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     await p.waitForFunction(() => (window.__game!.net as Net).seats === 2);
     // Quitter puis revenir : l'accueil garde le choix, toujours en tête.
     await p.locator('[data-testid=net-leave]').click();
-    await p.locator('.online-btn').click();
+    await openFeature(p, 'online');
     await expect(two).toBeVisible();
     await expect(two).toBeChecked();
     await p.close();

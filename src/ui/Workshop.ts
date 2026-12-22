@@ -185,6 +185,8 @@ export class Workshop {
   private slot = -1;
   private draft: CustomDriverData;
   private dirty = false;
+  /** Nouveau pilote tiré au hasard, pas encore modifié : le quitter ne demande pas de confirmation. */
+  private untouched = false;
   private nameTouched = false;
   private tab: WorkshopTab = 'pilote';
   private lines: Line[] = [];
@@ -263,6 +265,7 @@ export class Workshop {
     this.draft = randomCustomDriver(Math.random, newCustomId());
     this.nameTouched = false;
     this.dirty = true;
+    this.untouched = true;
     this.previewDirty = true;
   }
 
@@ -277,6 +280,7 @@ export class Workshop {
 
   private changed(): void {
     this.dirty = true;
+    this.untouched = false;
     this.confirmLeave = false;
     this.confirmDelete = false;
     this.previewDirty = true;
@@ -842,7 +846,7 @@ export class Workshop {
   nav(a: MenuAction): void {
     if (!this.open) return;
     if (a === 'back') {
-      if (this.dirty && !this.confirmLeave) {
+      if (this.dirty && !this.untouched && !this.confirmLeave) {
         this.confirmLeave = true;
         this.setMessage('Modifications non enregistrées : « Enregistrer », ou Retour encore pour quitter sans enregistrer.', 'error');
         this.onUiSound?.('back');

@@ -4,6 +4,7 @@
  * Le vrai chemin Nostr est couvert par online-real.spec.ts (ONLINE_REAL=1).
  */
 import { test, expect } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 test('liste publique (loopback) : annonce, rejoindre, retrait', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -11,7 +12,7 @@ test('liste publique (loopback) : annonce, rejoindre, retrait', async ({ browser
   const host = await ctx.newPage();
   await host.goto('/?net=loopback');
   await host.waitForFunction(() => !!window.__game, null, { timeout: 30_000 });
-  await host.locator('.online-btn').click();
+  await openFeature(host, 'online');
   await host.locator('[data-testid=net-name]').fill('Hôtesse');
   await expect(host.locator('[data-testid=net-public]')).toBeChecked();
   await host.locator('[data-testid=net-create]').click();
@@ -23,7 +24,7 @@ test('liste publique (loopback) : annonce, rejoindre, retrait', async ({ browser
   const guest = await ctx.newPage();
   await guest.goto('/?net=loopback');
   await guest.waitForFunction(() => !!window.__game, null, { timeout: 30_000 });
-  await guest.locator('.online-btn').click();
+  await openFeature(guest, 'online');
   const row = guest.locator(`.net-public-room[data-code=${code}]`);
   await expect(row).toContainText(roomName, { timeout: 15_000 });
   await expect(row).toContainText('1/8');
@@ -37,7 +38,7 @@ test('liste publique (loopback) : annonce, rejoindre, retrait', async ({ browser
   const watcher = await ctx.newPage();
   await watcher.goto('/?net=loopback');
   await watcher.waitForFunction(() => !!window.__game, null, { timeout: 30_000 });
-  await watcher.locator('.online-btn').click();
+  await openFeature(watcher, 'online');
   const wrow = watcher.locator(`.net-public-room[data-code=${code}]`);
   await expect(wrow).toContainText('2/8', { timeout: 15_000 });
   await host.locator('[data-testid=net-leave]').click();

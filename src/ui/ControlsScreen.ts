@@ -1,5 +1,5 @@
 /**
- * Écran « Commandes » (titre → Commandes, pause → Commandes) : schéma du clavier (touches de J1 en jaune,
+ * Écran « Commandes » (Options → Commandes, pause → Commandes) : schéma du clavier (touches de J1 en jaune,
  * de J2 en cyan, réservées en gris), préréglage de J2 (« IJKL » / « flèches »), réattribution de chaque action
  * par joueur (« appuie sur une touche »), conflits signalés et résolus par échange, gaz automatique par joueur,
  * bouton « Par défaut ». Sauvegarde : localStorage `elysee-kart.keys.v1` (src/core/keyBindings.ts).
@@ -156,7 +156,7 @@ export class ControlsScreen {
     const btns = el('div', 'menu-buttons controls-buttons', box);
     const def = el('button', 'menu-btn ctl-default', btns, 'Par défaut');
     def.addEventListener('click', () => this.resetDefaults());
-    const close = el('button', 'menu-btn ctl-close', btns, 'Fermer<span class="kb-only"> (Échap)</span>');
+    const close = el('button', 'menu-btn ctl-close', btns, '← Retour<span class="kb-only"> (Échap)</span>');
     close.addEventListener('click', () => this.hide());
     this.root.addEventListener('click', (e) => e.stopPropagation());
     window.addEventListener('keydown', (e) => this.onKey(e), true);

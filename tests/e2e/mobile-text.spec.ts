@@ -3,6 +3,7 @@
  * système, bande de rappel pour les autres champs. Réseau : `?net=loopback` (BroadcastChannel, sans Internet).
  */
 import { test, expect, devices, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13 landscape'];
@@ -30,7 +31,7 @@ for (const vp of [
   test(`pavé de code : tout visible, cibles ≥ 40 px (${vp.width}×${vp.height})`, async ({ page }) => {
     await page.setViewportSize(vp);
     await load(page);
-    await page.locator('.online-btn').tap();
+    await openFeature(page, 'online', 'tap');
     const input = page.getByTestId('net-code-input');
     await expect(input).toHaveAttribute('readonly', '');
     await expect(input).toHaveAttribute('inputmode', 'none');
@@ -63,14 +64,14 @@ test('pavé de code : effacer, coller un lien, rejoindre un vrai salon', async (
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const host = await context.newPage();
   await load(host);
-  await host.locator('.online-btn').tap();
+  await openFeature(host, 'online', 'tap');
   await host.getByTestId('net-create').tap();
   await expect(host.getByTestId('net-room-code')).toHaveText(/^[A-HJ-NP-Z]{5}$/);
   const code = (await host.getByTestId('net-room-code').textContent())!;
 
   await page.bringToFront();
   await load(page);
-  await page.locator('.online-btn').tap();
+  await openFeature(page, 'online', 'tap');
   await page.getByTestId('net-code-input').tap();
   const cells = page.locator('.code-pad-cells');
   const join = page.getByTestId('code-pad-join');
@@ -101,7 +102,7 @@ test('lien d’invitation : le code est repris sans passer par le pavé', async 
 test('autres champs : le texte tapé reste visible au-dessus du clavier', async ({ page }) => {
   await load(page);
   const echo = page.locator('.mk-echo');
-  await page.locator('.online-btn').tap();
+  await openFeature(page, 'online', 'tap');
   await page.getByTestId('net-name').tap();
   await keyboard(page, 230);
   await page.keyboard.type('Marianne');
@@ -152,7 +153,7 @@ test('ordinateur : champ du code normal, ni pavé ni bande', async ({ browser })
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
   const page = await ctx.newPage();
   await load(page, '?mobile=0&nosw=1&net=loopback');
-  await page.locator('.online-btn').click();
+  await openFeature(page, 'online');
   await page.getByTestId('net-code-input').fill('abcde');
   await expect(page.getByTestId('net-code-input')).toHaveValue('abcde');
   await expect(page.locator('.code-pad, .mk-echo')).toHaveCount(0);

@@ -6,6 +6,7 @@
  * `ONLINE_REAL_URL` permet de viser le site publié (ex. https://antoinerep.github.io/elysee-kart/).
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 const REAL = process.env.ONLINE_REAL === '1';
 const BASE = process.env.ONLINE_REAL_URL ?? '/';
@@ -27,7 +28,7 @@ function withQuery(base: string, q: string): string {
 
 async function host(browser: Browser, query = ''): Promise<{ page: Page; code: string }> {
   const page = await fresh(browser, query ? withQuery(BASE, query) : BASE);
-  await page.locator('.online-btn').click();
+  await openFeature(page, 'online');
   await page.locator('[data-testid=net-name]').fill('Hôte réel');
   await page.locator('[data-testid=net-create]').click();
   await expect(page.locator('[data-testid=net-room-code]')).toHaveText(/^[A-HJ-NP-Z]{5}$/, { timeout: 30_000 });
@@ -63,7 +64,7 @@ test.describe('En ligne — réseau réel (ONLINE_REAL=1)', () => {
   test('saisie du code', async ({ browser }) => {
     const { page: h, code } = await host(browser);
     const g = await fresh(browser, BASE);
-    await g.locator('.online-btn').click();
+    await openFeature(g, 'online');
     await g.locator('[data-testid=net-code-input]').fill(code.toLowerCase());
     await g.locator('[data-testid=net-join]').click();
     await expectPaired(h, g);
@@ -81,7 +82,7 @@ test.describe('En ligne — réseau réel (ONLINE_REAL=1)', () => {
     const { page: h, code } = await host(browser);
     await h.waitForFunction(() => ((window.__game!.net as Net).log ?? []).some((l) => l.includes('Annonce publique publiée')), null, { timeout: 30_000 });
     const g = await fresh(browser, BASE);
-    await g.locator('.online-btn').click();
+    await openFeature(g, 'online');
     const join = g.locator(`.net-public-room[data-code=${code}] [data-testid=net-public-join]`);
     await join.waitFor({ timeout: 30_000 });
     await join.click();

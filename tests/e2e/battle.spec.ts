@@ -4,6 +4,7 @@
  * aucune erreur console, draw calls < 150 ; écran partagé 2J.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -19,7 +20,7 @@ async function load(page: Page): Promise<string[]> {
 test.describe('Mode Bataille « Débat télévisé »', () => {
   test('menu Bataille → pilote → manche ; hits forcés → éliminations → vainqueur et résultats', async ({ page }) => {
     const errors = await load(page);
-    await page.locator('.overlay.title .battle-btn').click();
+    await openFeature(page, 'battle');
     await expect(page.locator('.overlay.battle-setup')).toBeVisible();
     await page.locator('.battle-go').click();
     await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('pilote');

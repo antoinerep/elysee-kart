@@ -94,13 +94,3 @@ html.mk-mobile #hud .tuto-bar { margin-top: 2px; }
 #hud .tuto-recap small { opacity: 0.8; }
 #hud .tuto-end-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: auto; }
 
-/* Titre : proposition « Première fois ? » (une ligne, non bloquante). */
-.overlay.title .title-tuto { align-items: center; gap: 8px; font: 700 clamp(13px, 2.2dvh, 16px)/1.2 system-ui, sans-serif; }
-.overlay.title .title-tuto.hidden { display: none; }
-.overlay.title .title-tuto .tuto-prompt-btn {
-  min-height: 36px; padding: 0.3em 0.9em; border-radius: 10px; border: 2px solid #fff; cursor: pointer;
-  background: rgba(16, 19, 42, 0.6); color: #fff; font: 800 1em/1.1 system-ui, sans-serif;
-}
-.overlay.title .title-tuto .tuto-yes { background: #18a058; }
-.overlay.title .title-tuto .tuto-prompt-btn.selected { outline: 3px solid #ffd23f; transform: scale(1.04); }
-html.mk-mobile .overlay.title .title-tuto .tuto-prompt-btn { min-height: 44px; }

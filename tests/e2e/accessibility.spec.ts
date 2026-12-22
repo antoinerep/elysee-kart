@@ -3,6 +3,7 @@
  * mode daltonien / contraste élevé, puis course d'1 tour sans erreur en ne tenant QUE l'accélérateur.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -22,7 +23,7 @@ async function load(page: Page): Promise<string[]> {
 test.describe('Accessibilité', () => {
   test('panneau du titre : options activées, persistées, appliquées au HUD', async ({ page }) => {
     const errors = await load(page);
-    await page.locator('.a11y-btn').click();
+    await openFeature(page, 'a11y');
     const panel = page.locator('.a11y-settings');
     await expect(panel).toBeVisible();
     // J1 : aide Légère → Forte, drift auto ; mode daltonien ; contraste élevé.
@@ -45,7 +46,7 @@ test.describe('Accessibilité', () => {
 
   test('test daltonien à planches : parcours complet à la souris, résultat « Rouge faible », appliqué, sans débordement à 1280×720', async ({ page }) => {
     const errors = await load(page);
-    await page.locator('.a11y-btn').click();
+    await openFeature(page, 'a11y');
     const panel = page.locator('.a11y-settings');
     await panel.locator('[data-testid="a11y-cb-help"]').click();
     const pick = panel.locator('[data-testid="cvd-pick"]');

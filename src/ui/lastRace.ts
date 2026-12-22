@@ -1,0 +1,37 @@
+/** Dernière course lancée depuis les menus (localStorage), pour le bouton « Rejouer » du titre. */
+import type { MenuSelection } from './Menus';
+
+export const LAST_RACE_STORAGE_KEY = 'elysee-kart.last-race.v1';
+
+export function saveLastRace(sel: MenuSelection): void {
+  try {
+    localStorage.setItem(LAST_RACE_STORAGE_KEY, JSON.stringify(sel));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/** Contenu brut mémorisé (forme minimale vérifiée) ; `Menus` contrôle ensuite pilote, circuit et réglages. */
+export function loadLastRace(): MenuSelection | null {
+  try {
+    return parseLastRace(localStorage.getItem(LAST_RACE_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function parseLastRace(raw: string | null): MenuSelection | null {
+  if (!raw) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== 'object') return null;
+  const s = v as Partial<MenuSelection>;
+  if (typeof s.characterId !== 'string' || typeof s.trackId !== 'string' || typeof s.difficulty !== 'string') return null;
+  if (typeof s.laps !== 'number' || (s.players !== 1 && s.players !== 2)) return null;
+  if (s.players === 2 && (typeof s.characterId2 !== 'string' || s.characterId2 === s.characterId)) return null;
+  return s as MenuSelection;
+}

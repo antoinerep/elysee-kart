@@ -62,6 +62,7 @@ export class AboutPanel {
       if (e.target === this.root) this.hide();
     });
     const box = el('div', 'fb-box about-box', this.root);
+    box.tabIndex = -1; // reçoit le focus à l'ouverture : les touches vont au panneau, plus au bouton resté derrière
     const head = el('div', 'fb-head', box);
     el('h2', '', head, 'ℹ️ À propos d’Élysée Kart');
     const x = el('button', 'fb-x', head, '✕');
@@ -145,7 +146,9 @@ export class AboutPanel {
     const btn = this.cookiesLine.querySelector('button');
     if (btn) btn.hidden = !this.actions.cookies();
     this.root.classList.remove('hidden');
-    (this.root.querySelector('.about-box') as HTMLElement | null)?.scrollTo(0, 0);
+    const box = this.root.querySelector('.about-box') as HTMLElement | null;
+    box?.scrollTo(0, 0);
+    box?.focus({ preventScroll: true });
     this.onToggle?.(true);
   }
 

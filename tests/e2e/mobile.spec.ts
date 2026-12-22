@@ -4,6 +4,7 @@
  * overlay « Tourne ton téléphone » en portrait, PWA (manifest + sw.js).
  */
 import { test, expect, devices, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 // defaultBrowserType ne peut pas être surchargé dans un groupe : on garde Chrome (channel du config).
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -37,7 +38,7 @@ test('course lancée au doigt, contrôles visibles, tap Drift = drift', async ({
   await expect(page.locator('.mk-touch')).toBeHidden();
 
   // Titre → pilote → circuit, uniquement au doigt
-  await page.locator('.overlay.title .menu-btn').first().tap();
+  await openFeature(page, 'race', 'tap');
   await page.locator('.char-card:not(.locked)').first().tap();
   await page.locator('.pick-btn').tap();
   await page.locator('.track-card:not(.soon)').first().tap();
@@ -109,7 +110,7 @@ for (const vp of [
   test(`minimap visible, loin des pouces (${vp.width}×${vp.height})`, async ({ page }) => {
     await page.setViewportSize(vp);
     await load(page);
-    await page.locator('.overlay.title .menu-btn').first().tap();
+    await openFeature(page, 'race', 'tap');
     await page.locator('.char-card:not(.locked)').first().tap();
     await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();
@@ -144,7 +145,7 @@ for (const vp of [
 
 test('bouton « se replacer » au doigt', async ({ page }) => {
   await load(page);
-  await page.locator('.overlay.title .menu-btn').first().tap();
+  await openFeature(page, 'race', 'tap');
   await page.locator('.char-card:not(.locked)').first().tap();
   await page.locator('.pick-btn').tap();
   await page.locator('.track-card:not(.soon)').first().tap();
@@ -166,7 +167,7 @@ test('bouton « se replacer » au doigt', async ({ page }) => {
 
 test('fin du tutoriel au doigt : commandes masquées, « Menu » ramène au titre', async ({ page }) => {
   await load(page);
-  await page.locator('.overlay.title .title-secondary .tuto-btn').tap();
+  await openFeature(page, 'tutorial', 'tap');
   await page.waitForFunction(() => window.__game!.tutorial.active, null, { timeout: 15_000 });
   await expect(page.locator('.mk-touch')).toBeVisible({ timeout: 15_000 });
   const end = page.locator('.tuto-end');
@@ -190,7 +191,7 @@ test('fin du tutoriel au doigt : commandes masquées, « Menu » ramène au titr
 for (const cls of ['battle-results', 'gp-scrutin', 'gp-podium']) {
   test(`commandes tactiles masquées sous le panneau ${cls}`, async ({ page }) => {
     await load(page);
-    await page.locator('.overlay.title .menu-btn').first().tap();
+    await openFeature(page, 'race', 'tap');
     await page.locator('.char-card:not(.locked)').first().tap();
     await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();

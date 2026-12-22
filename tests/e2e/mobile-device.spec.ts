@@ -1,5 +1,6 @@
 /** Écran allumé en course et reprise du son (API simulées : ni veille ni bouton silencieux en émulation). */
 import { test, expect, devices } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13 landscape'];
@@ -29,7 +30,7 @@ test('écran allumé en course, rendu en pause ; son relancé au retour ; astuce
   const ctx = () => page.evaluate(() => window.__game!.audio.context?.state ?? null);
   expect(await lock()).toBe(false);
 
-  await page.locator('.overlay.title .menu-btn').first().tap();
+  await openFeature(page, 'race', 'tap');
   await expect(page.locator('.mk-tip')).toBeVisible();
   await expect.poll(ctx).toBe('running');
   await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', trackId: 'test', laps: 3, skipCountdown: true }));
@@ -57,7 +58,7 @@ test('écran allumé en course, rendu en pause ; son relancé au retour ; astuce
 
   await page.reload();
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  await page.locator('.overlay.title .menu-btn').first().tap();
+  await openFeature(page, 'race', 'tap');
   await page.waitForTimeout(500);
   await expect(page.locator('.mk-tip')).toHaveCount(0);
   expect(errors).toEqual([]);

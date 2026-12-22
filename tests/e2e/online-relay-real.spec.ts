@@ -4,6 +4,7 @@
  * Environ une minute de course par test : ne pas lancer en boucle (services gratuits, partagés).
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 type Net = { players?: unknown[]; peers?: { path: string; rtt: number; p50: number; p95: number }[]; log?: string[]; bytesInPerSec?: number; bytesOutPerSec?: number; signal?: { relay?: Record<string, unknown> }; race?: { snapshotsReceived: number; reconcileError: number; snaps: number; interpDelay?: number } | null };
 const net = (p: Page): Promise<Net> => p.evaluate(() => window.__game!.net as Net);
@@ -39,7 +40,7 @@ test.describe('Relais réel (ONLINE_REAL=1)', () => {
       const only = process.env.RELAY_CASE;
       test.skip(!!only && !name.includes(only));
       const h = await fresh(browser, `/?net=relay${extra}`);
-      await h.locator('.online-btn').click();
+      await openFeature(h, 'online');
       await h.locator('[data-testid=net-public]').uncheck();
       await h.locator('[data-testid=net-create]').click();
       await expect(h.locator('[data-testid=net-room-code]')).toHaveText(/^[A-HJ-NP-Z]{5}$/, { timeout: 30_000 });

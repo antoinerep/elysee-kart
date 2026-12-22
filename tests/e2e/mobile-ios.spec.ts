@@ -6,6 +6,7 @@
  * Le même parcours tourne dans WebKit (mobile-ios-webkit.spec.ts) si `npx playwright install webkit` a été fait.
  */
 import { test, expect, devices, type Page, type CDPSession } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 // defaultBrowserType ne peut pas être surchargé dans un fichier : on garde Chrome (channel du config).
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -61,7 +62,7 @@ async function load(page: Page, query = '?nosw=1'): Promise<void> {
 }
 
 async function startRace(page: Page): Promise<void> {
-  await page.locator('.overlay.title .menu-btn').first().tap();
+  await openFeature(page, 'race', 'tap');
   await page.locator('.char-card:not(.locked)').first().tap();
   await page.locator('.pick-btn').tap();
   await page.locator('.track-card:not(.soon)').first().tap();

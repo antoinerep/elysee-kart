@@ -1,5 +1,5 @@
 /**
- * Écrans M2.8 : titre → sélection du personnage (grille des 16, stats en barres, signature, verrou)
+ * Titre (Jouer · À plusieurs · Atelier · Options) → sous-menus (`play`, `party`, `options`) → sélection du personnage (grille des 16, stats en barres, signature, verrou)
  * → sélection du circuit (registre ; non livrés = « Bientôt », grisés) + difficulté (Détente 50cc / Campagne 100cc / Présidentielle 150cc / Élysée 200cc) + tours → course.
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
@@ -16,6 +16,30 @@ import { TT_LAPS } from '../physics/tuning';
 import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
 import { findCharacter } from '../data/characters';
 import { portraitElement } from './Workshop';
+import { MenuGroup } from './MenuGroup';
+import { loadLastRace, saveLastRace } from './lastRace';
+import {
+  BACK_LABEL,
+  GAME_SUBTITLE,
+  GAME_TITLE,
+  GAME_VERSION_LABEL,
+  HUB_KEYS_HINT,
+  keyboardTips,
+  MUTE_TEXTS,
+  OPTIONS_ENTRIES,
+  OPTIONS_TITLE,
+  PARTY_ENTRIES,
+  PARTY_TITLE,
+  PLAY_ENTRIES,
+  PLAY_TITLE,
+  REPLAY_LABEL,
+  REPLAY_TEXTS,
+  TITLE_ENTRIES,
+  TITLE_FOOTER,
+  TOUCH_TIPS,
+  TUTORIAL_PROMPT,
+  type EntryText,
+} from './menuTexts';
 
 /** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
 function luma(c: number): number {
@@ -27,7 +51,9 @@ function nameColor(body: number, accent: number): number {
   return luma(accent) >= luma(body) ? accent : body;
 }
 
-export type MenuScreen = 'title' | 'character' | 'track' | 'powers' | 'records' | 'battle';
+export type MenuScreen = 'title' | HubId | 'character' | 'track' | 'powers' | 'records' | 'battle';
+/** Sous-menus du titre. */
+export type HubId = 'play' | 'party' | 'options';
 
 export interface MenuTrack {
   id: string;
@@ -80,119 +106,11 @@ const GHOST_CHOICES: readonly { id: TimeTrialGhostChoice; label: string }[] = [
 /** Catégorie des records du contre-la-montre (cf. src/ghost/GhostDirector). */
 const TT_CATEGORY = 'tt';
 
-/**
- * Boutons du titre (index de navigation). Disposition compacte (retour PO « le menu ne tient pas à l'écran ») :
- *  - rangée 0 : gros bouton « Jouer » (1 joueur) ;
- *  - rangée 1 : modes (2 joueurs · En ligne · Grand Prix · Contre-la-montre · Bataille) ;
- *  - rangée 2 : secondaires, plus petits (Pouvoirs · Records · Commandes · Son · Graphismes · Cookies).
- * ←→ parcourt « Jouer » + modes (une seule boucle) ou la rangée secondaire ; ↑↓ change de rangée.
- */
-const TITLE_SOLO = 0;
-const TITLE_POWERS = 1;
-const TITLE_DUO = 2;
-const TITLE_ONLINE = 3;
-const TITLE_RECORDS = 4;
-const TITLE_GP = 5;
-const TITLE_TT = 6;
-const TITLE_BATTLE = 7;
-const TITLE_KEYS = 8;
-const TITLE_AUDIO = 9;
-const TITLE_GFX = 10;
-const TITLE_COOKIES = 11;
-/** Bouton 🔊/🔇 : coupe tout le son en un clic (persisté), à côté de « Son » (panneau détaillé). */
-const TITLE_MUTE = 12;
-/** Panneau « Accessibilité » (aides à la conduite, mode daltonien…), à côté de « Graphismes ». */
-const TITLE_A11Y = 13;
-/** Tutoriel interactif (src/tutorial), rangée secondaire (après « Accessibilité »). */
-const TITLE_TUTORIAL = 14;
-/** Proposition « Première fois ? » (1re visite) : Oui / Plus tard — rangée au-dessus de « Jouer ». */
-const TITLE_TUTO_YES = 15;
-const TITLE_TUTO_LATER = 16;
-const TITLE_PROMPT = [TITLE_TUTO_YES, TITLE_TUTO_LATER];
-/** « 💬 Retour » : formulaire de retour des joueurs (src/feedback), rangée secondaire. */
-const TITLE_FEEDBACK = 17;
-/** « ℹ️ À propos » : crédits, second degré, contact, licences, mentions légales (ui/AboutPanel). */
-const TITLE_ABOUT = 18;
-/** « Atelier » (src/ui/Workshop.ts) : petit bouton en fin de rangée des modes (pas `.menu-btn`). */
-const TITLE_WORKSHOP = 19;
-/** Rangée « proposition du tutoriel » (index logique, affichée en premier). */
-const ROW_PROMPT = 3;
-const TITLE_MODES = [TITLE_DUO, TITLE_ONLINE, TITLE_GP, TITLE_TT, TITLE_BATTLE, TITLE_WORKSHOP];
-/** Boucle ←→ de « Jouer » et des modes. */
-const TITLE_ROW1 = [TITLE_SOLO, ...TITLE_MODES];
-const TITLE_ROW2 = [TITLE_POWERS, TITLE_RECORDS, TITLE_KEYS, TITLE_AUDIO, TITLE_MUTE, TITLE_GFX, TITLE_A11Y, TITLE_TUTORIAL, TITLE_FEEDBACK, TITLE_ABOUT, TITLE_COOKIES];
-const TITLE_LABELS: Record<number, string> = {
-  [TITLE_SOLO]: 'Jouer <small>1 joueur</small>',
-  [TITLE_DUO]: '2 joueurs',
-  [TITLE_ONLINE]: 'En ligne',
-  [TITLE_GP]: 'Grand Prix',
-  [TITLE_TT]: 'Contre-la-montre',
-  [TITLE_BATTLE]: 'Bataille',
-  [TITLE_POWERS]: 'Pouvoirs',
-  [TITLE_TUTORIAL]: 'Tutoriel',
-  [TITLE_RECORDS]: 'Records',
-  [TITLE_KEYS]: 'Commandes',
-  [TITLE_AUDIO]: 'Son',
-  [TITLE_GFX]: 'Graphismes',
-  [TITLE_A11Y]: 'Accessibilité',
-  [TITLE_COOKIES]: 'Cookies',
-  [TITLE_MUTE]: muteIcon(false),
-  // Icône + libellé (le libellé disparaît sur téléphone en paysage, cf. ui/about.css ; aria-label posé plus bas).
-  [TITLE_FEEDBACK]: '<span aria-hidden="true">💬</span><span class="sec-label"> Retour</span>',
-  [TITLE_ABOUT]: '<span aria-hidden="true">ℹ️</span><span class="sec-label"> À propos</span>',
-  [TITLE_WORKSHOP]: '🔧 Atelier',
-};
-const TITLE_CLASSES: Record<number, string> = {
-  [TITLE_SOLO]: 'play-btn solo-btn',
-  [TITLE_DUO]: 'duo-btn',
-  [TITLE_ONLINE]: 'online-btn',
-  [TITLE_GP]: 'gp-btn',
-  [TITLE_TT]: 'tt-btn',
-  [TITLE_BATTLE]: 'battle-btn',
-  [TITLE_POWERS]: 'title-sec powers-btn',
-  [TITLE_TUTORIAL]: 'title-sec tuto-btn',
-  [TITLE_RECORDS]: 'title-sec records-btn',
-  [TITLE_KEYS]: 'title-sec keys-btn',
-  [TITLE_AUDIO]: 'title-sec audio-btn',
-  [TITLE_GFX]: 'title-sec gfx-btn',
-  [TITLE_A11Y]: 'title-sec a11y-btn',
-  [TITLE_MUTE]: 'title-sec mute-btn',
-  [TITLE_FEEDBACK]: 'title-sec feedback-btn',
-  [TITLE_ABOUT]: 'title-sec about-btn',
-  // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
-  [TITLE_COOKIES]: 'title-sec cookies-btn ek-consent-link hidden',
-  [TITLE_WORKSHOP]: 'workshop-btn',
-};
-const TITLE_HINTS: Record<number, string> = {
-  [TITLE_DUO]: 'Écran partagé sur un même clavier',
-  [TITLE_TUTORIAL]: 'Apprends à piloter en 2 minutes',
-  [TITLE_COOKIES]: 'Paramètres des cookies (mesure d’audience)',
-  [TITLE_MUTE]: 'Couper / rétablir le son',
-  [TITLE_FEEDBACK]: 'Signaler un bug, proposer une idée (publié publiquement, signé par ton pseudo)',
-  [TITLE_WORKSHOP]: 'Crée ton pilote et ton kart',
-};
-
 /** Libellé du bouton muet (icône seule, lisible par les lecteurs d'écran via aria-label). */
 export function muteIcon(muted: boolean): string {
   return muted ? '🔇' : '🔊';
 }
-/** Astuces du titre (une ligne, tournante) — clavier / tactile. */
-/** Astuces clavier : touches affichées selon la disposition réelle (« , » pour le son en AZERTY). */
-function titleTipsKb(): string[] {
-  return [
-    'Drift : braque vers l’intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
-    'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
-    `<kbd>${keyLabel('KeyM')}</kbd> son · <kbd>${keyLabel('KeyG')}</kbd> graphismes · <kbd>${keyLabel('KeyH')}</kbd> aide des touches en course`,
-    'Touches (et 2 joueurs sur un clavier) : menu « Commandes », avec un testeur de touches.',
-    'Jauge de signature pleine : chaque pilote a son coup spécial, voir « Pouvoirs ».',
-  ];
-}
-const TITLE_TIPS_TOUCH: readonly string[] = [
-  'Drift : maintiens « Drift » en braquant → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
-  'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
-  'Jauge de signature pleine : chaque pilote a son coup spécial, voir « Pouvoirs ».',
-];
-/** Période de rotation des astuces du titre (ms, hors boucle de jeu). */
+/** Période de rotation des astuces du choix de mode (ms, hors boucle de jeu). */
 const TITLE_TIP_MS = 6000;
 
 /** v0.2.3 — Choix « Tours » de l'écran circuit (défaut 3 = RACE_LAPS). */
@@ -287,8 +205,19 @@ export class Menus {
   /** Bouton actif (ligne 2) : 0 = Retour, 1 = Effacer ; en confirmation : 0 = Oui, 1 = Annuler. */
   private recBtn = 0;
   private recConfirm = false;
-  private readonly titleButtons: HTMLButtonElement[] = [];
-  private titleSel = 0;
+  /** Boutons du titre et de chaque sous-menu. */
+  private readonly titleGroup: MenuGroup;
+  private readonly hubs: Record<HubId, MenuGroup>;
+  private readonly muteButton: HTMLButtonElement;
+  private readonly cookiesButton: HTMLButtonElement;
+  private readonly replayRow: HTMLElement;
+  private readonly replayInfo: HTMLElement;
+  /** Dernière course rejouable (null = aucune, ou pilote / circuit disparu). */
+  private lastRace: MenuSelection | null = null;
+  /** Le Game propose le tutoriel (1re visite). */
+  private tutorialWanted = false;
+  /** Pilotes en vedette au titre : rendus une seule fois, à la première apparition. */
+  readonly starsCanvas: HTMLCanvasElement;
   private charSel: number;
   /** Joueurs locaux choisis au titre. */
   private players = 1;
@@ -305,9 +234,9 @@ export class Menus {
   /** Variantes (agent-track-artist) : ligne « Variante » (trackRow = VARIANT_ROW, entre circuits et difficulté). */
   private variantRow: HTMLElement | null = null;
   private variantChoice: Record<string, string> = loadVariants();
-  /** Contre-la-montre choisi au titre (écran circuit : ligne 1 = choix du fantôme, pas de difficulté ni de tours). */
+  /** Contre-la-montre choisi (écran circuit : ligne 1 = choix du fantôme, pas de difficulté ni de tours). */
   private ttMode = false;
-  /** Bataille choisie au titre : l'écran pilote lance directement la manche (pas d'écran circuit). */
+  /** Bataille choisie : l'écran pilote lance directement la manche (pas d'écran circuit). */
   private battleMode = false;
   private readonly battleScreen: HTMLElement;
   private readonly battlePlayerButtons: HTMLElement[] = [];
@@ -321,11 +250,11 @@ export class Menus {
   private readonly ghostButtons: HTMLElement[] = [];
 
   onStart: ((sel: MenuSelection) => void) | null = null;
-  /** En ligne (src/net) — bouton « En ligne » du titre. */
+  /** En ligne (src/net) — « À plusieurs » → « En ligne ». */
   onOnline: (() => void) | null = null;
-  /** Écran « Commandes » (réattribution des touches) — bouton du titre. */
+  /** Écran « Commandes » (réattribution des touches) — Options. */
   onControls: (() => void) | null = null;
-  /** Panneaux « Son » (touche M) et « Graphismes » (touche G) — boutons secondaires du titre. */
+  /** Panneaux « Son » (touche M) et « Graphismes » (touche G) — Options. */
   onAudio: (() => void) | null = null;
   onGraphics: (() => void) | null = null;
   /** Panneau « Accessibilité » (aides à la conduite, mode daltonien…). */
@@ -339,11 +268,11 @@ export class Menus {
   onMute: (() => void) | null = null;
   /** « 💬 Retour » (src/feedback). */
   onFeedback: (() => void) | null = null;
-  /** « ℹ️ À propos » (bouton secondaire + ligne « Œuvre satirique » du titre). */
+  /** « ℹ️ À propos » (bas du titre + ligne « Œuvre satirique »). */
   onAbout: (() => void) | null = null;
   /** « Cookies » — voir `setCookiesAction`. */
   private onCookies: (() => void) | null = null;
-  /** Grand Prix (src/grandprix) — bouton « Grand Prix » du titre. */
+  /** Grand Prix (src/grandprix) — « Jouer » → « Grand Prix ». */
   onGrandPrix: (() => void) | null = null;
   /**
    * Grand Prix — l'écran pilote est utilisé par le GP : valider (après J2 en écran partagé) appelle `onPick`
@@ -384,73 +313,99 @@ export class Menus {
       root,
       `<div class="title-box">
         <div class="title-head">
-          <h1>Élysée Kart <span>— v0.5</span></h1>
-          <p class="subtitle">Course, Bots &amp; Objets</p>
+          <h1>${GAME_TITLE} <span>— ${GAME_VERSION_LABEL}</span></h1>
+          <p class="subtitle">${GAME_SUBTITLE}</p>
         </div>
-        <div class="menu-buttons title-buttons">
-          <div class="title-row title-tuto hidden"><span>Première fois ? Apprends à piloter en 2 minutes</span></div>
-          <div class="title-row title-main"></div>
-          <div class="title-row title-modes"></div>
-          <div class="title-row title-secondary"></div>
+        <canvas class="title-stars" aria-hidden="true"></canvas>
+        <div class="title-buttons">
+          <div class="title-main"></div>
+          <div class="title-tuto hidden"><span>${TUTORIAL_PROMPT.text}</span><div class="title-tuto-btns"></div></div>
+          <div class="title-replay hidden"></div>
+          <div class="title-entries"></div>
         </div>
-        <p class="tip title-tip"></p>
-        <p class="title-satire"><button type="button" class="satire-link" data-testid="title-satire">Œuvre satirique — personnages caricaturés, rien de sérieux.</button></p>
+        <div class="title-foot"><button type="button" class="satire-link" data-testid="title-satire">${TITLE_FOOTER.satire}</button></div>
       </div>`,
     );
-    this.title.addEventListener('click', () => {
-      this.selectTitle(0);
-      this.nav('confirm');
-    });
-    const satire = this.title.querySelector('.satire-link') as HTMLElement;
-    satire.addEventListener('click', (ev) => {
-      ev.stopPropagation(); // le clic sur le fond du titre lance « Jouer »
-      this.onAbout?.();
-    });
-    const rows: [HTMLElement, number[]][] = [
-      [this.title.querySelector('.title-main') as HTMLElement, [TITLE_SOLO]],
-      [this.title.querySelector('.title-modes') as HTMLElement, TITLE_MODES],
-      [this.title.querySelector('.title-secondary') as HTMLElement, TITLE_ROW2],
-    ];
-    const made: HTMLButtonElement[] = [];
-    for (const [row, ids] of rows) for (const i of ids) {
-      const b = el('button', i === TITLE_WORKSHOP ? TITLE_CLASSES[i] : `menu-btn ${TITLE_CLASSES[i]}`, row, TITLE_LABELS[i]);
+    this.starsCanvas = this.title.querySelector('.title-stars') as HTMLCanvasElement;
+    const at = (cls: string): HTMLElement => this.title.querySelector(`.${cls}`) as HTMLElement;
+    this.titleGroup = new MenuGroup(this.title);
+    const button = (group: MenuGroup, id: string, parent: HTMLElement, cls: string, t: EntryText, run: () => void, html = t.label): HTMLButtonElement => {
+      const b = el('button', cls, parent, html);
       b.type = 'button';
-      if (TITLE_HINTS[i]) b.title = TITLE_HINTS[i];
-      if (i === TITLE_FEEDBACK) b.setAttribute('aria-label', 'Retour');
-      if (i === TITLE_ABOUT) b.setAttribute('aria-label', 'À propos');
-      made[i] = b;
-      b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        this.selectTitle(i);
-        this.nav('confirm');
-      });
-      b.addEventListener('mouseenter', () => this.selectTitle(i));
-      onPress(b, () => this.selectTitle(i));
-    }
-    // Proposition du tutoriel (1re visite) : boutons hors `.menu-btn` (« Jouer » reste le 1er bouton du titre).
-    this.tutoPrompt = this.title.querySelector('.title-tuto') as HTMLElement;
-    for (const [i, label, cls] of [
-      [TITLE_TUTO_YES, 'Oui', 'tuto-yes'],
-      [TITLE_TUTO_LATER, 'Plus tard', 'tuto-later'],
-    ] as const) {
-      const b = el('button', `tuto-prompt-btn ${cls}`, this.tutoPrompt, label);
-      b.type = 'button';
-      made[i] = b;
-      b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        this.selectTitle(i);
-        this.nav('confirm');
-      });
-      b.addEventListener('mouseenter', () => this.selectTitle(i));
-      onPress(b, () => this.selectTitle(i));
-    }
-    this.titleButtons.push(...made);
+      if (t.hint) b.title = t.hint;
+      group.add(id, b, run);
+      return b;
+    };
+    const tg = this.titleGroup;
+    button(tg, 'play', at('title-main'), 'menu-btn play-btn', TITLE_ENTRIES.play, () => this.openHub('play'));
+    // Même emplacement sous « Jouer » : tutoriel à la 1re visite, « Rejouer » ensuite.
+    this.tutoPrompt = at('title-tuto');
+    button(tg, 'tuto-yes', at('title-tuto-btns'), 'tuto-prompt-btn tuto-yes', { label: TUTORIAL_PROMPT.yes }, () => this.startTutorial());
+    button(tg, 'tuto-later', at('title-tuto-btns'), 'tuto-prompt-btn tuto-later', { label: TUTORIAL_PROMPT.later }, () => {
+      this.setTutorialPrompt(false);
+      this.titleGroup.restore();
+      this.onTutorialLater?.();
+    });
+    this.replayRow = at('title-replay');
+    const replay = button(tg, 'replay', this.replayRow, 'replay-btn', { label: REPLAY_LABEL }, () => this.replay(), `<b>↻ ${REPLAY_LABEL}</b><span class="replay-info"></span>`);
+    replay.dataset.testid = 'title-replay';
+    this.replayInfo = replay.querySelector('.replay-info') as HTMLElement;
+    button(tg, 'party', at('title-entries'), 'menu-btn party-btn', TITLE_ENTRIES.party, () => this.openHub('party'));
+    button(tg, 'workshop', at('title-entries'), 'menu-btn workshop-btn', TITLE_ENTRIES.workshop, () => this.onWorkshop?.(null));
+    button(tg, 'options', at('title-entries'), 'menu-btn options-btn', TITLE_ENTRIES.options, () => this.openHub('options'));
+    button(tg, 'about', at('title-foot'), 'title-link about-btn', TITLE_FOOTER.about, () => this.onAbout?.());
+    button(tg, 'feedback', at('title-foot'), 'title-link feedback-btn', TITLE_FOOTER.feedback, () => this.onFeedback?.());
+    at('satire-link').addEventListener('click', () => this.onAbout?.());
+    this.muteButton = button(tg, 'mute', this.title, 'mute-btn', { label: muteIcon(false), hint: MUTE_TEXTS.hint }, () => this.onMute?.());
+
+    // ── Sous-menus ──
+    const hub = (id: HubId, title: string): { group: MenuGroup; cards: HTMLElement; box: HTMLElement } => {
+      const screen = el('div', `overlay menu hub hub-${id} hidden`, root);
+      const box = el('div', 'menu-box hub-box', screen);
+      const group = new MenuGroup(screen);
+      this.backButton(box);
+      el('h2', '', box, title);
+      return { group, cards: el('div', 'hub-cards', box), box };
+    };
+    const card = (h: { group: MenuGroup; cards: HTMLElement }, id: string, cls: string, t: EntryText, run: () => void): HTMLButtonElement =>
+      button(h.group, id, h.cards, `menu-btn hub-card ${cls}`, { label: t.label }, run, `<i aria-hidden="true">${t.icon ?? ''}</i><b>${t.label}</b><small>${t.hint ?? ''}</small>`);
+
+    const play = hub('play', PLAY_TITLE);
+    card(play, 'race', 'solo-btn', PLAY_ENTRIES.race, () => this.pickDriver(1));
+    card(play, 'gp', 'gp-btn', PLAY_ENTRIES.gp, () => {
+      this.battleMode = this.ttMode = false;
+      this.onGrandPrix?.();
+    });
+    card(play, 'timeTrial', 'tt-btn', PLAY_ENTRIES.timeTrial, () => this.pickDriver(1, true));
+    card(play, 'battle', 'battle-btn', PLAY_ENTRIES.battle, () => {
+      this.battleMode = this.ttMode = false;
+      this.gpPick = null;
+      this.show('battle');
+    });
+    card(play, 'tutorial', 'tutorial-btn', PLAY_ENTRIES.tutorial, () => this.startTutorial());
     // Une seule ligne d'astuce, tournante (le tableau des commandes vit dans « Commandes » et l'aide H).
-    this.titleTip = this.title.querySelector('.title-tip') as HTMLElement;
+    this.playTip = el('p', 'tip hub-tip', play.box);
+
+    const party = hub('party', PARTY_TITLE);
+    card(party, 'duo', 'duo-btn', PARTY_ENTRIES.duo, () => this.pickDriver(2));
+    card(party, 'online', 'online-btn', PARTY_ENTRIES.online, () => this.onOnline?.());
+
+    const options = hub('options', OPTIONS_TITLE);
+    card(options, 'keys', 'keys-btn', OPTIONS_ENTRIES.keys, () => this.onControls?.());
+    card(options, 'audio', 'audio-btn', OPTIONS_ENTRIES.audio, () => this.onAudio?.());
+    card(options, 'graphics', 'gfx-btn', OPTIONS_ENTRIES.graphics, () => this.onGraphics?.());
+    card(options, 'a11y', 'a11y-btn', OPTIONS_ENTRIES.a11y, () => this.onAccessibility?.());
+    card(options, 'powers', 'powers-btn', OPTIONS_ENTRIES.powers, () => this.show('powers'));
+    card(options, 'records', 'records-btn', OPTIONS_ENTRIES.records, () => this.show('records'));
+    // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
+    this.cookiesButton = card(options, 'cookies', 'cookies-btn ek-consent-link hidden', OPTIONS_ENTRIES.cookies, () => this.onCookies?.());
+    for (const h of [play, party, options]) el('p', 'menu-hint', h.box, HUB_KEYS_HINT);
+    this.hubs = { play: play.group, party: party.group, options: options.group };
+
     // 1re astuce après l'initialisation du mode mobile (classe .mk-mobile posée juste après le Game).
     window.setTimeout(() => this.rotateTip(), 0);
     window.setInterval(() => {
-      if (this.screen === 'title') this.rotateTip();
+      if (this.screen === 'play') this.rotateTip();
     }, TITLE_TIP_MS);
     // Aide clavier de l'écran pilote (2 joueurs) : toujours les touches réellement attribuées.
     onKeysChange(() => {
@@ -465,6 +420,7 @@ export class Menus {
       this.battleScreen,
       '<h2>Bataille — Le Grand Débat</h2><p class="menu-hint">Plateau TV, 8 pilotes, 3 ballons « points de sondage » chacun. Touché = un ballon en moins. Dernier debout ou plus de ballons après 3 minutes !</p>',
     );
+    this.backButton(bbox);
     const prow = el('div', 'diff-row battle-players', bbox, '<span>Joueurs</span>');
     [1, 2].forEach((n, i) => {
       const b = el('div', 'diff-btn battle-players-btn', prow, n === 1 ? '1 joueur' : '2 joueurs (écran partagé)');
@@ -510,8 +466,8 @@ export class Menus {
         `<div class="pe-icon" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 36)}</div><div class="pe-body"><div class="pe-head"><b>${p.name}</b> <small style="color:${FAMILY_COLORS[p.family]}">${tag}</small></div><div class="pe-effect">${p.effect}</div><div class="pe-quote">${p.tirade}</div></div>`,
       );
     }
-    const back = el('button', 'menu-btn selected', pbox, 'Retour');
-    back.addEventListener('click', () => this.show('title'));
+    const back = el('button', 'menu-btn selected', pbox, BACK_LABEL);
+    back.addEventListener('click', () => this.show('options'));
     el('p', 'menu-hint', pbox, '<kbd>↑</kbd><kbd>↓</kbd> défiler · <kbd>Échap</kbd> / <kbd>Entrée</kbd> retour');
 
     // ── Records ──
@@ -554,9 +510,9 @@ export class Menus {
       padding: '4px',
     });
     const rbtns = el('div', 'menu-buttons rec-buttons', rbox);
-    this.recBack = el('button', 'menu-btn', rbtns, 'Retour');
+    this.recBack = el('button', 'menu-btn', rbtns, BACK_LABEL);
     this.recClear = el('button', 'menu-btn rec-clear', rbtns, 'Effacer les records');
-    this.recBack.addEventListener('click', () => this.show('title'));
+    this.recBack.addEventListener('click', () => this.show('options'));
     this.recClear.addEventListener('click', () => {
       this.recRow = 2;
       this.recBtn = 1;
@@ -578,11 +534,7 @@ export class Menus {
     this.charScreen = el('div', 'overlay menu hidden', root);
     const cbox = el('div', 'menu-box', this.charScreen);
     // Bouton « Retour » visible (au doigt, Échap n'existe pas).
-    const cback = el('button', 'menu-btn menu-back', cbox, '← Retour');
-    cback.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.nav('back');
-    });
+    this.backButton(cbox);
     this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
     // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide. Hors de la boîte : ne défile pas.
     this.pickButton = el('button', 'menu-btn pick-btn', this.charScreen, PICK_LABEL);
@@ -638,14 +590,10 @@ export class Menus {
     // ── Circuit + difficulté ──
     this.trackScreen = el('div', 'overlay menu hidden', root);
     const tbox = el('div', 'menu-box', this.trackScreen, '<h2>Choisis ton circuit</h2>');
-    const tback = el('button', 'menu-btn menu-back', tbox, '← Retour');
-    tback.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.nav('back');
-    });
+    this.backButton(tbox);
     const tlist = el('div', 'track-list', tbox);
-    // Grille sur 2 rangées (3 au-delà de 12 circuits) : l'écran tient sans défilement même avec les villes à venir.
-    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(6, Math.ceil(tracks.length / 2)))));
+    // Grille sur 2 rangées (3 au-delà de 14 circuits) : l'écran tient sans défilement même avec les villes à venir.
+    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(7, Math.ceil(tracks.length / 2)))));
     tracks.forEach((t, i) => {
       const card = el('div', `track-card${t.available ? '' : ' soon'}`, tlist);
       card.innerHTML = `<div class="track-city">${t.city}</div><div class="track-name">${t.name}</div>${
@@ -719,7 +667,8 @@ export class Menus {
     this.selectTrack(this.trackSel);
     this.selectDiff(this.diffSel);
     this.selectLaps(this.lapSel);
-    this.selectTitle(0);
+    this.titleGroup.select('play');
+    this.refreshTitleSlot();
   }
 
   get selection(): MenuSelection {
@@ -780,6 +729,7 @@ export class Menus {
     this.screen = s;
     this.tapped = '';
     this.title.classList.toggle('hidden', s !== 'title');
+    for (const id of ['play', 'party', 'options'] as const) this.hubs[id].root.classList.toggle('hidden', s !== id);
     this.charScreen.classList.toggle('hidden', s !== 'character');
     this.trackScreen.classList.toggle('hidden', s !== 'track');
     this.powersScreen.classList.toggle('hidden', s !== 'powers');
@@ -789,7 +739,10 @@ export class Menus {
       this.battleRow = 0;
       this.renderBattle();
     }
-    if (s === 'title') this.selectTitle(0);
+    if (s === 'title') {
+      this.refreshTitleSlot();
+      this.titleGroup.restore();
+    } else if (s === 'play' || s === 'party' || s === 'options') this.hubs[s].restore();
     if (s === 'track') {
       this.applyTimeTrialLayout();
       this.trackRow = 0;
@@ -812,63 +765,12 @@ export class Menus {
   nav(a: MenuAction): void {
     switch (this.screen) {
       case 'title':
-        // Disposition : [1 joueur] [2 joueurs] / [Pouvoirs] [En ligne]
-        if (a === 'left' || a === 'right') {
-          const row = TITLE_ROW2.includes(this.titleSel) ? this.titleRow(2) : TITLE_PROMPT.includes(this.titleSel) ? TITLE_PROMPT : TITLE_ROW1;
-          const j = Math.max(0, row.indexOf(this.titleSel));
-          this.selectTitle(row[(j + (a === 'left' ? row.length - 1 : 1)) % row.length]);
-        } else if (a === 'down' || a === 'up') {
-          // Rangées visuelles : Jouer → modes → secondaires (bouclage), colonne conservée au mieux.
-          // (+ proposition du tutoriel au-dessus de « Jouer » quand elle est affichée)
-          const order = this.tutoPromptVisible ? [ROW_PROMPT, 0, 1, 2] : [0, 1, 2];
-          const cur = this.titleSel === TITLE_SOLO ? 0 : TITLE_MODES.includes(this.titleSel) ? 1 : TITLE_PROMPT.includes(this.titleSel) ? ROW_PROMPT : 2;
-          const pos = Math.max(0, order.indexOf(cur));
-          const next = order[(pos + (a === 'down' ? 1 : order.length - 1)) % order.length];
-          const from = this.titleRow(cur);
-          const to = this.titleRow(next);
-          const k = Math.max(0, from.indexOf(this.titleSel));
-          const col = from.length > 1 ? k / (from.length - 1) : 0;
-          this.selectTitle(to[Math.round(col * (to.length - 1))] ?? TITLE_SOLO);
-        } else if (a === 'confirm') {
-          this.battleMode = false;
-          if (this.titleSel === TITLE_TUTORIAL || this.titleSel === TITLE_TUTO_YES) {
-            this.setTutorialPrompt(false);
-            this.onTutorial?.();
-          } else if (this.titleSel === TITLE_TUTO_LATER) {
-            this.setTutorialPrompt(false);
-            this.onTutorialLater?.();
-          } else if (this.titleSel === TITLE_AUDIO) this.onAudio?.();
-          else if (this.titleSel === TITLE_MUTE) this.onMute?.();
-          else if (this.titleSel === TITLE_GFX) this.onGraphics?.();
-          else if (this.titleSel === TITLE_A11Y) this.onAccessibility?.();
-          else if (this.titleSel === TITLE_COOKIES) this.onCookies?.();
-          else if (this.titleSel === TITLE_FEEDBACK) this.onFeedback?.();
-          else if (this.titleSel === TITLE_ABOUT) this.onAbout?.();
-          else if (this.titleSel === TITLE_WORKSHOP) this.onWorkshop?.(null);
-          else if (this.titleSel === TITLE_BATTLE) {
-            this.ttMode = false;
-            this.gpPick = null;
-            this.show('battle');
-          } else if (this.titleSel === TITLE_KEYS) this.onControls?.();
-          else if (this.titleSel === TITLE_POWERS) this.show('powers');
-          else if (this.titleSel === TITLE_RECORDS) this.show('records');
-          else if (this.titleSel === TITLE_ONLINE) {
-            if (this.onOnline) this.onOnline();
-          } else if (this.titleSel === TITLE_GP) {
-            this.ttMode = false;
-            if (this.onGrandPrix) this.onGrandPrix();
-          } else if (this.titleSel === TITLE_TT) {
-            this.gpPick = null;
-            this.ttMode = true;
-            this.setPlayers(1);
-            this.show('character');
-          } else {
-            this.ttMode = false;
-            this.gpPick = null;
-            this.setPlayers(this.titleSel === TITLE_DUO ? 2 : 1);
-            this.show('character');
-          }
-        }
+        this.titleGroup.nav(a);
+        break;
+      case 'play':
+      case 'party':
+      case 'options':
+        if (!this.hubs[this.screen].nav(a)) this.show('title');
         break;
       case 'records':
         this.recordsNav(a);
@@ -879,7 +781,7 @@ export class Menus {
       case 'powers': {
         const list = this.powersScreen.querySelector('.power-list');
         if (a === 'up' || a === 'down') list?.scrollBy({ top: a === 'up' ? -120 : 120 });
-        else if (a === 'back' || a === 'confirm') this.show('title');
+        else if (a === 'back' || a === 'confirm') this.show('options');
         break;
       }
       case 'character': {
@@ -900,7 +802,7 @@ export class Menus {
           else if (this.battleMode) {
             this.battleMode = false;
             this.show('battle');
-          } else this.show('title');
+          } else this.show(this.players > 1 ? 'party' : 'play');
         } else if (a === 'confirm' && this.charSel >= this.characters.length) {
           this.onWorkshop?.(null); // « + Mon pilote » → Atelier
         } else if (a === 'confirm') {
@@ -920,7 +822,7 @@ export class Menus {
               }
             }
           } else if (this.gpPick) this.gpPick.onPick(this.selection);
-          else if (this.battleMode) this.onStart?.(this.selection);
+          else if (this.battleMode) this.start(this.selection);
           else this.show('track');
         }
         break;
@@ -958,7 +860,111 @@ export class Menus {
       this.trackCards[this.trackSel]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
       return;
     }
-    this.onStart?.(this.selection);
+    this.start(this.selection);
+  }
+
+  private start(sel: MenuSelection): void {
+    saveLastRace(sel);
+    this.onStart?.(sel);
+  }
+
+  /** « ← Retour » : même effet qu'Échap. */
+  private backButton(box: HTMLElement): void {
+    const b = el('button', 'menu-btn menu-back', box, BACK_LABEL);
+    b.type = 'button';
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.nav('back');
+    });
+  }
+
+  /** Panneau fermé : le focus revient sur l'entrée sélectionnée du titre ou du sous-menu affiché. */
+  refocus(): void {
+    if (this.screen === 'title') this.titleGroup.restore();
+    else if (this.screen === 'play' || this.screen === 'party' || this.screen === 'options') this.hubs[this.screen].restore();
+  }
+
+  /** Sous-menu ouvert depuis le titre : première entrée sélectionnée (au retour d'un écran, la sélection est gardée). */
+  private openHub(id: HubId): void {
+    this.hubs[id].select('');
+    this.show(id);
+  }
+
+  private startTutorial(): void {
+    this.battleMode = this.ttMode = false; // la fin du tutoriel mène au choix du pilote d'une course simple
+    this.gpPick = null;
+    this.setPlayers(1);
+    this.setTutorialPrompt(false);
+    this.onTutorial?.();
+  }
+
+  /** Course ou contre-la-montre → choix du pilote. */
+  private pickDriver(players: number, timeTrial = false): void {
+    this.battleMode = false;
+    this.gpPick = null;
+    this.ttMode = timeTrial;
+    this.setPlayers(players);
+    this.show('character');
+  }
+
+  // ───────── « Rejouer » ─────────
+
+  /** Dernière course si elle est encore jouable telle quelle. */
+  private readLastRace(): MenuSelection | null {
+    const l = loadLastRace();
+    if (!l || !DIFFICULTIES.includes(l.difficulty) || !LAP_CHOICES.includes(l.laps)) return null;
+    const ok = (id: string | undefined): boolean => this.characters.some((c) => c.id === id && c.unlocked);
+    if (!ok(l.characterId) || (l.players > 1 && !ok(l.characterId2))) return null;
+    if (l.mode !== 'battle' && !this.tracks.some((t) => t.id === l.trackId && t.available)) return null;
+    return l;
+  }
+
+  private lastRaceSummary(l: MenuSelection): string {
+    const name = (id: string | undefined): string => this.characters.find((c) => c.id === id)?.name ?? '';
+    // À deux : sans les prénoms, pour que le résumé tienne sur un petit écran.
+    const short = (id: string | undefined): string => (this.characters.find((c) => c.id === id)?.custom ? name(id) : name(id).replace(/^\S+ /, ''));
+    const parts = [l.players > 1 ? `${short(l.characterId)} et ${short(l.characterId2)}` : name(l.characterId)];
+    if (l.mode === 'battle') parts.push(REPLAY_TEXTS.battle);
+    else {
+      const t = this.tracks.find((x) => x.id === l.trackId);
+      const v = l.variant && l.variant !== 'normal' ? t?.variants?.find((x) => x.id === l.variant)?.label : undefined;
+      parts.push(`${t?.city ?? ''}${v ? ` (${v})` : ''}`);
+    }
+    parts.push(l.timeTrial ? REPLAY_TEXTS.timeTrial : (DIFFICULTY_CHOICES.find((d) => d.id === l.difficulty)?.title ?? ''));
+    return parts.join(' · ');
+  }
+
+  /** Pilote de la dernière course (vedette du titre). */
+  get lastPilot(): CharacterDef | undefined {
+    return this.characters.find((c) => c.id === this.lastRace?.characterId);
+  }
+
+  /** Relance la dernière course ; les menus reprennent ses réglages (retour depuis la course). */
+  private replay(): void {
+    const l = this.lastRace;
+    if (!l) return;
+    this.gpPick = null;
+    this.battleMode = l.mode === 'battle';
+    this.ttMode = !!l.timeTrial;
+    this.setPlayers(l.players);
+    this.battlePlayers = l.players;
+    this.selectChar(this.characters.findIndex((c) => c.id === l.characterId));
+    if (l.mode !== 'battle') {
+      this.selectTrack(this.tracks.findIndex((t) => t.id === l.trackId));
+      this.selectVariant(l.variant ?? 'normal');
+      this.selectLaps(LAP_CHOICES.indexOf(l.laps));
+    }
+    this.selectDiff(DIFFICULTIES.indexOf(l.difficulty));
+    this.selectGhost(Math.max(0, GHOST_CHOICES.findIndex((g) => g.id === l.ghost)));
+    this.start(l);
+  }
+
+  /** Sous « Jouer » : tutoriel (jamais joué) ou « Rejouer », jamais les deux. */
+  private refreshTitleSlot(): void {
+    this.lastRace = this.readLastRace();
+    this.replayRow.classList.toggle('hidden', !this.lastRace);
+    if (this.lastRace) this.replayInfo.textContent = this.lastRaceSummary(this.lastRace);
+    this.tutoPrompt.classList.toggle('hidden', !this.tutorialWanted || !!this.lastRace);
   }
 
   private readonly pickButton: HTMLButtonElement;
@@ -1117,58 +1123,41 @@ export class Menus {
     }
   }
 
-  private selectTitle(i: number): void {
-    this.titleSel = i;
-    this.titleButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
-  }
-
-  /** Boutons visibles d'une rangée du titre (0 = Jouer, 1 = modes, 2 = secondaires). */
-  private titleRow(r: number): number[] {
-    const ids = r === 0 ? [TITLE_SOLO] : r === 1 ? TITLE_MODES : r === ROW_PROMPT ? TITLE_PROMPT : TITLE_ROW2;
-    return ids.filter((i) => !this.titleButtons[i]?.classList.contains('hidden'));
-  }
-
   private tipIndex = -1;
-  private readonly titleTip: HTMLElement;
+  private readonly playTip: HTMLElement;
 
-  /** Astuce suivante du titre (une ligne). */
+  /** Astuce suivante du choix de mode (une ligne). */
   private rotateTip(): void {
     const touch = document.documentElement.classList.contains('mk-mobile');
-    const tips = touch ? TITLE_TIPS_TOUCH : titleTipsKb();
+    const tips = touch ? TOUCH_TIPS : keyboardTips();
     this.tipIndex = (this.tipIndex + 1) % tips.length;
     // Clavier non reconnu (QWERTZ, Dvorak…) : le conseil remplace l'astuce.
     const advice = touch ? '' : adviceHtml();
-    this.titleTip.innerHTML = advice ? advice.replace(/^<p class="kb-advice">|<\/p>$/g, '') : tips[this.tipIndex];
+    this.playTip.innerHTML = advice ? advice.replace(/^<p class="kb-advice">|<\/p>$/g, '') : tips[this.tipIndex];
   }
 
   /** Proposition « Première fois ? » du titre (non bloquante ; « Jouer » reste sélectionné). */
   setTutorialPrompt(show: boolean): void {
-    this.tutoPrompt.classList.toggle('hidden', !show);
-    if (!show && TITLE_PROMPT.includes(this.titleSel)) this.selectTitle(TITLE_SOLO);
-  }
-
-  get tutoPromptVisible(): boolean {
-    return !this.tutoPrompt.classList.contains('hidden');
+    this.tutorialWanted = show;
+    this.refreshTitleSlot();
   }
 
   /** Affiche l'état du son sur le bouton 🔊/🔇 du titre. */
   setMuted(muted: boolean): void {
-    const b = this.titleButtons[TITLE_MUTE];
-    if (!b) return;
+    const b = this.muteButton;
     b.textContent = muteIcon(muted);
-    b.setAttribute('aria-label', muted ? 'Son coupé — rétablir le son' : 'Couper le son');
+    b.setAttribute('aria-label', muted ? MUTE_TEXTS.off : MUTE_TEXTS.on);
     b.setAttribute('aria-pressed', String(muted));
     b.classList.toggle('muted', muted);
   }
 
   /**
-   * Bouton « Cookies » du titre (rangée secondaire) : `fn` rouvre le bandeau de consentement (src/analytics).
+   * Bouton « Cookies » des Options : `fn` rouvre le bandeau de consentement (src/analytics).
    * null = masqué (mesure d'audience désactivée).
    */
   setCookiesAction(fn: (() => void) | null): void {
     this.onCookies = fn;
-    this.titleButtons[TITLE_COOKIES]?.classList.toggle('hidden', !fn);
-    if (!fn && this.titleSel === TITLE_COOKIES) this.selectTitle(TITLE_POWERS);
+    this.cookiesButton.classList.toggle('hidden', !fn);
   }
 
   /** Branche le carnet de records (Game) et rafraîchit les cartes de circuit. */
@@ -1246,6 +1235,7 @@ export class Menus {
     const j = want ? this.characters.findIndex((c) => c.id === want) : -1;
     this.selectChar(j >= 0 ? j : Math.min(this.charSel, this.characters.length - 1));
     this.refreshCharStep();
+    this.refreshTitleSlot(); // la dernière course peut utiliser un pilote perso
   }
 
   private recordTable(title: string, list: RecordEntry[]): string {
@@ -1304,7 +1294,7 @@ export class Menus {
       return;
     }
     if (a === 'back') {
-      this.show('title');
+      this.show('options');
       return;
     }
     if (a === 'up') this.recRow = Math.max(0, this.recRow - 1);
@@ -1319,7 +1309,7 @@ export class Menus {
     } else if (a === 'confirm') {
       if (this.recRow === 2) {
         if (this.recBtn === 0) {
-          this.show('title');
+          this.show('options');
           return;
         }
         if (!this.recClear.disabled) {
@@ -1334,7 +1324,7 @@ export class Menus {
   /** Écran Bataille : joueurs (1/2), difficulté, « Choisir les pilotes ». `direct` = clic sur le bouton. */
   private battleNav(a: MenuAction, direct = false): void {
     if (a === 'back') {
-      this.show('title');
+      this.show('play');
       return;
     }
     if (a === 'up') this.battleRow = Math.max(0, this.battleRow - 1);

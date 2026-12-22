@@ -3,6 +3,7 @@
  * contrôle indépendant au clavier (ZQSD vs IJKL, préréglage par défaut), HUD par moitié, course 1 tour complète, FPS / draw calls.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openFeatureByKeys } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -18,15 +19,7 @@ async function load(page: Page): Promise<string[]> {
 test.describe('Écran partagé 2 joueurs', () => {
   test('menu : 2 joueurs → J1 puis J2 (pilotes différents) → course à 2 viewports', async ({ page }) => {
     const errors = await load(page);
-    await expect(page.locator('.overlay.title .menu-btn', { hasText: '2 joueurs' })).toHaveCount(1);
-    // Flèches jusqu'au bouton « 2 joueurs » (la rangée du titre s'enrichit au fil des versions)
-    for (let i = 0; i < 8; i++) {
-      if (((await page.locator('.overlay.title .menu-btn.selected').textContent()) ?? '').includes('2 joueurs')) break;
-      await page.keyboard.press('ArrowRight');
-      await page.waitForTimeout(120); // la file de menu est traitée à la frame suivante
-    }
-    await expect(page.locator('.overlay.title .menu-btn.selected')).toContainText('2 joueurs');
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'duo'); // À plusieurs → « 2 joueurs sur cet écran »
     await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 1');
     await expect(page.locator('.char-keys')).toContainText('Espace');
     await page.keyboard.press('Enter'); // J1 = pilote surligné (Philippe)

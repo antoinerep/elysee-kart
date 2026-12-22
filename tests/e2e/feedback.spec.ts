@@ -6,6 +6,7 @@
  */
 import { test, expect, type BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { openFeature } from './helpers/menu';
 
 type Ev = { id: string; kind: number; tags: string[][] } & Record<string, unknown>;
 type Filter = { kinds?: number[]; '#t'?: string[] };
@@ -69,7 +70,7 @@ test('retour depuis le menu → publié (relais simulés) → visible et groupé
   await page.goto('/');
   await page.waitForFunction(() => !!window.__game, null, { timeout: 30_000 });
   await expect(page.locator('.pause-feedback')).toHaveCount(1); // option de la pause
-  await page.locator('.feedback-btn').click();
+  await openFeature(page, 'feedback');
   const panel = page.locator('[data-testid=fb-panel]');
   await expect(panel).toBeVisible({ timeout: 15_000 });
   await expect(panel.locator('[data-testid=fb-info]')).toContainText('ne pourra plus être modifié ni supprimé');

@@ -3,6 +3,7 @@
  * minimap, caméra, audio, menus. Pilotage dans la page via window.__game.
  */
 import { test, expect, type Page, type ConsoleMessage } from '@playwright/test';
+import { openFeatureByKeys } from './helpers/menu';
 
 const IGNORED = [/GPU stall due to ReadPixels/i, /Automatic fallback to software WebGL/i, /WebGL.*(performance|deprecated)/i, /\[\.WebGL-.*\]/i];
 const TRACKS = ['test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'rome'];
@@ -393,7 +394,7 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
   test('menus au clavier : titre → pilote (16, Bardella verrouillé, pas de Bertrand) → circuit (13) → course', async ({ page }) => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title')).toBeVisible();
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-card')).toHaveCount(16);
     await expect(page.locator('.char-card.locked')).toHaveCount(1);
     await expect(page.locator('.char-card.locked')).toContainText('Bardella');

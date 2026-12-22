@@ -3,6 +3,7 @@
  * conséquence, icônes d'état, télégraphe, fiche « Pouvoir », écran « Pouvoirs », journal, sous-titres).
  */
 import { test, expect, type Page, type ConsoleMessage } from '@playwright/test';
+import { openFeatureByKeys, selectedEntry } from './helpers/menu';
 
 const IGNORED = [/GPU stall due to ReadPixels/i, /Automatic fallback to software WebGL/i, /WebGL.*(performance|deprecated)/i, /\[\.WebGL-.*\]/i];
 
@@ -39,7 +40,7 @@ test.describe('v0.2.3 — mode 1 tour', () => {
   test('menu « Tours : 1 » persisté, HUD 1/1, course complète jusqu’au classement', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await load(page);
-    await page.keyboard.press('Enter'); // titre → pilote
+    await openFeatureByKeys(page, 'race');
     await page.keyboard.press('Enter'); // pilote → circuit
     await expect(page.locator('.lap-btn')).toHaveCount(3);
     await expect(page.locator('.lap-btn.selected')).toContainText('3 tours');
@@ -62,7 +63,7 @@ test.describe('v0.2.3 — mode 1 tour', () => {
     // persistance : rechargement → « 1 tour » présélectionné
     await page.reload();
     await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 20_000 });
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     await page.keyboard.press('Enter');
     await expect(page.locator('.lap-btn.selected')).toContainText('1 tour');
     expect(errors, errors.join('\n')).toEqual([]);
@@ -72,7 +73,7 @@ test.describe('v0.2.3 — mode 1 tour', () => {
 test.describe('v0.2.3 — difficulté', () => {
   test('4 niveaux visibles (Détente → Élysée 200cc), défaut Présidentielle, choix persisté, tap', async ({ page }) => {
     const errors = await load(page);
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
     await page.keyboard.press('Enter');
     await expect(page.locator('.diff-card')).toHaveCount(4);
     await expect(page.locator('.diff-card.selected')).toContainText('Présidentielle');
@@ -170,11 +171,8 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
 
   test('écran « Pouvoirs » depuis le titre : 30 entrées (14 objets + 16 signatures)', async ({ page }) => {
     const errors = await load(page);
-    // Titre : Jouer → (↓) modes → (↓) rangée secondaire, qui commence par « Pouvoirs ».
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('.overlay.title .menu-btn.selected')).toHaveText('Pouvoirs');
-    await page.keyboard.press('Enter');
+    // Titre → Options → « Pouvoirs », au clavier.
+    await openFeatureByKeys(page, 'powers');
     await expect(page.locator('.overlay.powers')).toBeVisible();
     await expect(page.locator('.power-entry')).toHaveCount(30);
     await expect(page.locator('.power-entry.item')).toHaveCount(14);
@@ -182,9 +180,13 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     await expect(page.locator('.power-entry', { hasText: 'Hologramme' })).toContainText('La République, c’est moi');
     await page.screenshot({ path: 'test-results/v023-powers-screen.png' });
     await page.keyboard.press('Escape');
+    // Retour là d'où l'on vient : les Options, « Pouvoirs » sélectionné ; puis le titre, et la course.
+    await expect(page.locator('.hub-options')).toBeVisible();
+    await expect(selectedEntry(page)).toContainText('Pouvoirs');
+    await page.keyboard.press('Escape');
     await expect(page.locator('.overlay.title')).toBeVisible();
-    // Entrée depuis le titre mène toujours au choix du pilote
-    await page.keyboard.press('Enter');
+    await openFeatureByKeys(page, 'race');
+    await expect(page.locator('.char-grid')).toBeVisible();
     await expect(page.locator('.char-card')).toHaveCount(16);
     expect(errors, errors.join('\n')).toEqual([]);
   });
