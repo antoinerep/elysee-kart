@@ -22,6 +22,9 @@ import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { weldStrips } from '../props/common/simplify';
+import { SOL } from '../props/paris/ville';
+import { bakeInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
 
@@ -145,12 +148,12 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     spawnBehind: 5,
     environment: { skyColor: 0xb9cde3, fogColor: 0xd9dfe8, fogNear: 220, fogFar: 900 },
     palette: {
-      asphalt: 0x56595f,
+      asphalt: 0x4d5057,
       roadLine: 0xf1ede4,
       curbA: 0x1d4fbf,
       curbB: 0xf1ede4,
-      offroad: 0xc9bd9f,
-      grass: 0x7fa65a,
+      offroad: 0xc4b89f,
+      grass: SOL.talus,
       wallColors: [PARIS.stone, PARIS.stone, PARIS.zinc],
       wallTop: PARIS.stoneShade,
     },
@@ -246,7 +249,26 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';
     out.strike = buildParisStrike(out, buildParisLayout(false), layout);
   }
+  splitForCulling(out);
   return out;
+}
+
+/**
+ * Dernière passe de rendu (les raccourcis et la grève retouchent les maillages avant) : murs soudés, petit mobilier
+ * fondu dans les props, props découpés en secteurs pour ne pas être redessinés en entier dans la passe d'ombres.
+ */
+function splitForCulling(track: BuiltTrack): void {
+  const merged: Record<string, number> = { parisProps: 330 };
+  const walls = track.root.getObjectByName('structures') as THREE.Mesh | undefined;
+  if (walls) weldStrips(walls.geometry);
+  const list: THREE.Mesh[] = [];
+  track.root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
+  });
+  const props = list.find((m) => m.name === 'parisProps');
+  const small = ['davioudBenches', 'topiary', 'bouquinistes', 'lamps'];
+  if (props) bakeInstances(props, list.filter((m): m is THREE.InstancedMesh => (m as THREE.InstancedMesh).isInstancedMesh && small.includes(m.name)));
+  for (const m of list) if (merged[m.name]) splitIntoSectors(m, merged[m.name]);
 }
 
 /**

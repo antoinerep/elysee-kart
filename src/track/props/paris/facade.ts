@@ -50,6 +50,7 @@ const U_FACADE: readonly [number, number] = [0, 0.375];
 const U_FACADE_B: readonly [number, number] = [0.375, 0.75];
 const U_RAIL: readonly [number, number] = [0.75, 1];
 const V_RAIL: readonly [number, number] = [0.875, 1];
+const V_GABLE: readonly [number, number] = [0.5, 0.87];
 const UV_WHITE: readonly [number, number] = [0.875, 0.25];
 
 // ---------------------------------------------------------------------------
@@ -81,6 +82,13 @@ class UVBatch {
     g.computeVertexNormals();
     let k = 0;
     this.push(g, color, () => U[k++]);
+  }
+
+  /** Triangle uni a-b-c. */
+  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: number): void {
+    const g = new THREE.BufferGeometry().setFromPoints([a, b, c]);
+    g.computeVertexNormals();
+    this.push(g, color, () => UV_WHITE);
   }
 
   private push(g: THREE.BufferGeometry, color: number, uv: UVFn): void {
@@ -189,6 +197,9 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
     // groupes de BoxGeometry : +x, −x, +y, −y, +z, −z (6 indices chacun) → on retire −y et −z
     shell.setIndex([...idx.slice(0, 18), ...idx.slice(24, 30)]);
   }
+  // dalle ou corniche filante : dessus, dessous et chant avant (bouts et dos noyés dans le mur voisin)
+  const ledge = new THREE.BoxGeometry(1, 1, 1);
+  ledge.setIndex(Array.from(ledge.index?.array ?? []).slice(12, 30));
   const w = FACADE_WIDTH / 2;
   const d = FACADE_DEPTH / 2;
   const c = CORNER_CUT;
@@ -237,9 +248,11 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
       if (flip) ub.quad(B, A, D, C, PARIS.white, [uvs[1], uvs[0], uvs[3], uvs[2]]);
       else ub.quad(A, B, C, D, PARIS.white, uvs);
     } else {
-      const uvs = [UV_WHITE, UV_WHITE, UV_WHITE, UV_WHITE];
-      if (flip) ub.quad(B, A, D, C, PARIS.stoneShade, uvs);
-      else ub.quad(A, B, C, D, PARIS.stoneShade, uvs);
+      // pignon et cour : crépi, jours de souffrance, lierre, publicité peinte (région libre de l'atlas)
+      const v0 = V_GABLE[0];
+      const uvs: Array<readonly [number, number]> = [[U_RAIL[0], v0], [U_RAIL[1], v0], [U_RAIL[1], V_GABLE[1]], [U_RAIL[0], V_GABLE[1]]];
+      if (flip) ub.quad(B, A, D, C, PARIS.white, uvs);
+      else ub.quad(A, B, C, D, PARIS.white, uvs);
     }
   }
 
@@ -252,7 +265,7 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
       [LV.fifth, 0.8],
     ] as const) {
       edgeFrame(e, y, F);
-      box(ub, unit, F, 0, -0.12, depth / 2, e.len + 0.1, 0.24, depth, PARIS.stoneLight);
+      box(ub, ledge, F, 0, -0.12, depth / 2, e.len + 0.1, 0.24, depth, PARIS.stoneLight);
       // garde-corps : quad texturé ajouré au bord de la dalle (double : vu depuis la rue et d'en haut)
       const hw = e.len / 2;
       const P = (x: number, yy: number): THREE.Vector3 => new THREE.Vector3(x, yy, depth - 0.04).applyMatrix4(F);
@@ -266,7 +279,7 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
     }
     // corniche à modillons (deux ressauts)
     edgeFrame(e, LV.cornice, F);
-    box(ub, unit, F, 0, 0.1, 0.3, e.len + 0.6, 0.6, 0.6, PARIS.stoneLight);
+    box(ub, ledge, F, 0, 0.1, 0.3, e.len + 0.6, 0.6, 0.6, PARIS.stoneLight);
     // stores bannes au rez-de-chaussée (façade principale seulement)
     if (e.len >= FACADE_WIDTH - 0.1) {
       const awn = variant === 0 ? 0x8e2a2e : 0x2f5d3a;
@@ -313,21 +326,28 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
   }
 
   // --- Lucarnes (une par travée sur les façades) : jouées en pierre, fenêtre, petit fronton zinc
-  const cap = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4);
   for (const e of edges) {
     if (!e.facade) continue;
     const n = Math.max(1, Math.round(e.len / (corner ? 4.2 : 3.75)));
     for (let k = 0; k < n; k++) {
       const x = -e.len / 2 + (e.len * (k + 0.5)) / n;
       edgeFrame(e, H, F);
-      box(ub, shell, F, x, 1.2, -0.55, 1.3, 1.9, 1.2, PARIS.stoneLight);
+      // devant, deux jouées, toit à deux pentes : 8 triangles
+      const Q = (px: number, py: number, pz: number): THREE.Vector3 => new THREE.Vector3(px, py, pz).applyMatrix4(F);
+      const W4 = [UV_WHITE, UV_WHITE, UV_WHITE, UV_WHITE];
+      ub.quad(Q(x - 0.65, 0.25, 0.05), Q(x + 0.65, 0.25, 0.05), Q(x + 0.65, 2.15, 0.05), Q(x - 0.65, 2.15, 0.05), PARIS.stoneLight, W4);
+      for (const s of [-1, 1]) {
+        const o = [Q(x + s * 0.65, 0.25, 0.05), Q(x + s * 0.65, 2.15, -1.1), Q(x + s * 0.65, 2.15, 0.05)];
+        if (s > 0) ub.tri(o[0], o[1], o[2], PARIS.stoneLight);
+        else ub.tri(o[0], o[2], o[1], PARIS.stoneLight);
+        const r = [Q(x + s * 0.75, 2.15, 0.12), Q(x, 2.75, 0.02), Q(x, 2.75, -1.4), Q(x + s * 0.75, 2.15, -1.2)];
+        if (s > 0) ub.quad(r[0], r[3], r[2], r[1], ZINC_DARK, W4);
+        else ub.quad(r[0], r[1], r[2], r[3], ZINC_DARK, W4);
+      }
       const P = (px: number, py: number): THREE.Vector3 => new THREE.Vector3(px, py, 0.07).applyMatrix4(F);
       ub.quad(P(x - 0.4, 0.45), P(x + 0.4, 0.45), P(x + 0.4, 1.6), P(x - 0.4, 1.6), 0x3a4655, [UV_WHITE, UV_WHITE, UV_WHITE, UV_WHITE]);
-      _m.compose(_p.set(x, 2.45, -0.55), _q.identity(), _s.set(1.5, 0.6, 1.35));
-      ub.add(cap, new THREE.Matrix4().multiplyMatrices(F, _m), ZINC_DARK);
     }
   }
-  cap.dispose();
 
   // --- Souches de cheminées en brique (murs mitoyens / arrière), rangées de mitrons orange
   const yC = H + ROOF_BRISIS + ROOF_TERRASSON;
@@ -348,6 +368,7 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
   }
 
   unit.dispose();
+  ledge.dispose();
   shell.dispose();
   return ub.build();
 }
@@ -465,6 +486,46 @@ function drawFacade(g: CanvasRenderingContext2D, x0: number, variant: 0 | 1): vo
   for (const y of [LV.noble, LV.fifth]) rect(0, y - 0.55, W, y - 0.4, 'rgba(90,75,55,0.18)');
 }
 
+/** Pignon : crépi usé, petites fenêtres, lierre au pied, vieille réclame peinte (marque inventée). */
+function drawGable(g: CanvasRenderingContext2D): void {
+  const x0 = AW * U_RAIL[0];
+  const w = AW * (U_RAIL[1] - U_RAIL[0]);
+  const y1 = AH * (1 - V_GABLE[0]);
+  const y0 = AH * (1 - V_GABLE[1]);
+  const h = y1 - y0;
+  const rect = (x: number, y: number, rw: number, rh: number, c: string): void => {
+    g.fillStyle = c;
+    g.fillRect(x0 + x * w, y0 + y * h, rw * w, rh * h);
+  };
+  rect(0, 0, 1, 1, '#d3c5a8');
+  let seed = 7;
+  const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 90; k++) rect(rnd() * 0.94, rnd() * 0.97, 0.03 + rnd() * 0.05, 0.012, rnd() < 0.5 ? 'rgba(120,100,70,0.12)' : 'rgba(255,250,235,0.18)');
+  for (const [x, y] of [[0.1, 0.1], [0.1, 0.32], [0.1, 0.54], [0.84, 0.16], [0.84, 0.4]]) {
+    rect(x - 0.012, y - 0.012, 0.084, 0.114, '#efe5d0');
+    rect(x, y, 0.06, 0.09, '#3a4756');
+    rect(x + 0.027, y, 0.006, 0.09, '#e9e2d2');
+  }
+  // réclame passée
+  rect(0.26, 0.1, 0.5, 0.42, '#8c4a3a');
+  rect(0.275, 0.12, 0.47, 0.38, '#a9634c');
+  g.fillStyle = '#ecdcb8';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `bold ${Math.round(h * 0.085)}px Georgia, serif`;
+  g.fillText('ÉLIXIR', x0 + w * 0.51, y0 + h * 0.21, w * 0.42);
+  g.fillText('DU PERCHOIR', x0 + w * 0.51, y0 + h * 0.31, w * 0.42);
+  g.font = `italic ${Math.round(h * 0.05)}px Georgia, serif`;
+  g.fillText('tonique, sans amendement', x0 + w * 0.51, y0 + h * 0.42, w * 0.42);
+  // lierre
+  for (let k = 0; k < 520; k++) {
+    const x = rnd();
+    const top = 0.62 + 0.25 * Math.abs(Math.sin(x * 7));
+    const y = top + rnd() * (1 - top);
+    rect(x - 0.01, y, 0.02 + rnd() * 0.012, 0.022, ['#4c7a3c', '#5d8f47', '#3e6a35'][k % 3]);
+  }
+}
+
 function drawRailing(g: CanvasRenderingContext2D): void {
   const x0 = AW * U_RAIL[0];
   const w = AW * (U_RAIL[1] - U_RAIL[0]);
@@ -506,6 +567,7 @@ export function facadeAtlas(): THREE.Texture | null {
   drawFacade(g, 0, 0);
   drawFacade(g, AW * 0.375, 1);
   drawRailing(g);
+  drawGable(g);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;

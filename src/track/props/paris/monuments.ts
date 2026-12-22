@@ -146,23 +146,26 @@ export function addPyramid(kit: ParisKit, b: GeometryBatch, water: GeometryBatch
   }
 }
 
-/** Aile du Louvre (long bâtiment à pavillons), longueur selon x, façade vers +z. */
-export function addLouvreWing(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, len: number): void {
-  kit.put(b, m, kit.box, 0, 7, 0, len, 14, 14, PARIS.stone);
-  const roof = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 14, 0));
-  kit.mansard(b, roof, len, 14, 4, 2.5, PARIS.zinc);
-  const n = Math.floor(len / 6);
+/** La Madeleine : temple à colonnade et fronton, au fond de la rue Royale (façade +z). */
+export function addMadeleine(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): void {
+  kit.put(b, m, kit.box, 0, 1.5, 0, 26, 3, 46, PARIS.stoneShade);
+  kit.put(b, m, kit.box, 0, 9.5, -2, 18, 13, 38, 0xb9ad94);
+  for (let k = 0; k < 8; k++) kit.put(b, m, kit.cyl, -10.5 + k * 3, 9, 20, 0.85, 12, 0.85, PARIS.stoneLight);
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) kit.put(b, m, kit.cyl, s * 10.5, 9, 14 - k * 6, 0.85, 12, 0.85, PARIS.stoneLight);
+  kit.put(b, m, kit.box, 0, 16, 0, 24, 2, 43, PARIS.stoneLight);
+  kit.gable(b, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 17, 0)), 25, 5, 44, PARIS.stoneShade);
+}
+
+/** Habille une face d'un monument (repère local, de gauche à droite vue de l'extérieur) d'une façade peinte. */
+export type FacePanel = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, bay: number) => void;
+
+/** Arc surbaissé en pierre au-dessus d'une ouverture (−hs..hs), de la naissance y0 au sommet y1, plaqué en z. */
+function archFront(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, hs: number, y0: number, y1: number, z: number, color: number): void {
+  const n = 10;
   for (let i = 0; i < n; i++) {
-    const x = -len / 2 + 3 + i * 6;
-    kit.put(b, m, kit.box, x, 3.5, 7.05, 2.2, 3.6, 0.1, PARIS.window);
-    kit.put(b, m, kit.box, x, 9.5, 7.05, 2, 3.4, 0.1, PARIS.window);
-    kit.put(b, m, kit.box, x + 3, 7, 7.2, 0.7, 13, 0.4, PARIS.stoneShade); // pilastres
-  }
-  // pavillons (avant-corps) aux extrémités et au centre
-  for (const px of [-len / 2 + 6, 0, len / 2 - 6]) {
-    kit.put(b, m, kit.box, px, 8.5, 1, 12, 17, 15, PARIS.stoneLight);
-    const pr = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(px, 17, 1));
-    kit.mansard(b, pr, 12, 15, 6, 3.5, PARIS.zincDark);
+    const x = -hs + (2 * hs * (i + 0.5)) / n;
+    const yb = y0 + (y1 - 0.35 - y0) * Math.sqrt(Math.max(0, 1 - (x / hs) ** 2));
+    kit.put(b, m, kit.box, x, (yb + y1) / 2, z, (2 * hs) / n + 0.02, y1 - yb, 0.6, color);
   }
 }
 
@@ -170,7 +173,7 @@ export function addLouvreWing(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4,
  * Guichets du Louvre : bâtiment-pont au-dessus de la route (passage couvert). Repère : x = travers
  * de la piste (centre de la route en 0), z = le long de la piste, y = 0 au niveau de la route.
  */
-export function addGuichets(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, halfSpan: number, len: number): void {
+export function addGuichets(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, halfSpan: number, len: number, panel: FacePanel): void {
   for (const sx of [-1, 1]) {
     kit.put(b, m, kit.box, sx * (halfSpan + 4), 8, 0, 8, 20, len, PARIS.stone);
     // arcades sombres sur la face côté route
@@ -184,9 +187,17 @@ export function addGuichets(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, h
   kit.put(b, m, kit.box, 0, 13.5, 0, 2 * halfSpan + 0.2, 9, len, PARIS.stone);
   kit.put(b, m, kit.box, 0, 9.2, 0, 2 * halfSpan + 0.4, 0.4, len + 0.4, PARIS.stoneShade);
   for (const sz of [-1, 1]) {
-    // grandes arches des guichets sur les deux façades
-    kit.put(b, m, kit.vault, 0, 6, sz * (len / 2 + 0.05), halfSpan * 0.95, 3.2, 0.2, PARIS.stoneShade);
-    for (let k = -3; k <= 3; k++) kit.put(b, m, kit.box, k * 4, 14, sz * (len / 2 + 0.05), 1.8, 3, 0.2, PARIS.window);
+    // arc du guichet, puis façades peintes : piles et étage noble
+    archFront(kit, b, m, halfSpan, 5.6, 9.2, sz * (len / 2 + 0.1), PARIS.stoneLight);
+    const z = sz * (len / 2 + 0.12);
+    const o = halfSpan + 8;
+    panel(-o * sz, z, o * sz, z, 9.4, 18, 7.4);
+    panel(-o * sz, z, (-halfSpan - 0.1) * sz, z, 0, 9.4, 8);
+    panel((halfSpan + 0.1) * sz, z, o * sz, z, 0, 9.4, 8);
+    // face latérale (x = ± o)
+    const x = sz * (o + 0.1);
+    panel(x, (sz * len) / 2, x, (-sz * len) / 2, 0, 9.2, 10);
+    panel(x, (sz * len) / 2, x, (-sz * len) / 2, 9.4, 18, 7.5);
   }
   const roof = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 18, 0));
   kit.mansard(b, roof, 2 * halfSpan + 16, len, 5, 3, PARIS.zinc);
@@ -200,11 +211,16 @@ export function addQuaiBridge(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4,
   kit.put(b, m, kit.box, 0, 8, 0, 2 * halfSpan + 30, 2.4, len, PARIS.stone);
   for (const sx of [-1, 1]) {
     kit.put(b, m, kit.box, sx * (halfSpan + 3), 3.5, 0, 6, 9, len, PARIS.stoneShade);
+    // appliques lumineuses sous la voûte
+    for (let k = -2; k <= 2; k++) kit.put(b, m, kit.box, sx * (halfSpan - 0.12), 4.6, k * 9, 0.2, 0.5, 1.6, 0xfff0bf);
     // parapets
     kit.put(b, m, kit.box, 0, 9.8, sx * (len / 2 - 0.4), 2 * halfSpan + 30, 1.2, 0.8, PARIS.stoneLight);
   }
   for (const sz of [-1, 1]) {
-    kit.put(b, m, kit.vault, 0, 3.2, sz * (len / 2 + 0.05), halfSpan + 0.5, 3.6, 0.3, PARIS.stoneShade);
+    archFront(kit, b, m, halfSpan, 3.6, 6.9, sz * (len / 2 + 0.1), PARIS.stoneLight);
+    // clé sculptée et médaillons
+    kit.put(b, m, kit.box, 0, 7.6, sz * (len / 2 + 0.2), 1.4, 2.2, 0.7, PARIS.stoneShade);
+    for (const sx of [-1, 1]) kit.put(b, m, kit.cyl12, sx * (halfSpan - 2.2), 7.9, sz * (len / 2 + 0.15), 0.9, 0.3, 0.9, PARIS.bronzeGreen, 0, Math.PI / 2);
     // réverbères sur le pont
     for (const sx of [-1, 1]) {
       kit.put(b, m, kit.cyl, sx * (halfSpan - 2), 12.5, sz * (len / 2 - 0.4), 0.12, 4, 0.12, PARIS.iron);
@@ -261,13 +277,17 @@ export function addSacreCoeur(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4)
 // ---------------------------------------------------------------------------
 
 /** Repère : façade sur rue en z = 0 (regarde +z, vers la piste), palais en −z. */
-export function addElysee(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): void {
+export function addElysee(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, panel: FacePanel): void {
   const S = PARIS.stone;
   const SLATE = 0x4d5560;
   // mur de rue + portail monumental
   for (const sx of [-1, 1]) {
-    kit.put(b, m, kit.box, sx * 21, 3.5, -0.5, 22, 7, 1.5, S);
-    kit.put(b, m, kit.box, sx * 21, 7.2, -0.5, 22.4, 0.4, 1.8, PARIS.stoneShade);
+    // mur bahut et grille : la cour se voit depuis la rue
+    kit.put(b, m, kit.box, sx * 19.5, 0.6, -0.5, 25.5, 1.2, 0.8, S);
+    kit.put(b, m, kit.box, sx * 19.5, 1.25, -0.5, 25.7, 0.15, 1, PARIS.stoneShade);
+    for (const y of [1.7, 3.7]) kit.put(b, m, kit.box, sx * 19.5, y, -0.5, 25.5, 0.09, 0.09, PARIS.iron);
+    for (let k = 0; k < 22; k++) kit.put(b, m, kit.cone4, sx * (7.6 + k * 1.15), 2.7, -0.5, 0.09, 3, 0.09, k % 4 ? PARIS.iron : PARIS.gold);
+    for (const k of [0, 1, 2]) kit.put(b, m, kit.box, sx * (15 + k * 8.4), 2.4, -0.5, 0.9, 4.8, 1, S);
     kit.put(b, m, kit.box, sx * 5.8, 5, -0.5, 1.6, 10, 1.8, S); // piliers du portail
     kit.put(b, m, kit.box, sx * 5.8, 10.4, -0.5, 2, 0.8, 2.2, PARIS.stoneShade);
   }
@@ -295,11 +315,14 @@ export function addElysee(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): vo
   for (let k = -2; k <= 2; k++) kit.put(b, m, kit.cyl, k * 3.2, 6, -35.2, 0.45, 9, 0.45, PARIS.stoneLight);
   const ped = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 15, -36.5));
   kit.gable(b, ped, 16.5, 3, 2.4, PARIS.stoneShade);
-  // fenêtres
-  for (let k = -7; k <= 7; k++) {
-    if (Math.abs(k) <= 2) continue;
-    kit.put(b, m, kit.box, k * 3.2, 4, -36.95, 1.6, 3.4, 0.1, PARIS.window);
-    kit.put(b, m, kit.box, k * 3.2, 10, -36.95, 1.6, 3, 0.1, PARIS.window);
+  // façades peintes : corps principal, ailes
+  panel(-26, -36.9, 26, -36.9, 0, 14, 10.4);
+  panel(26.1, -37, 26.1, -51, 0, 14, 12);
+  panel(-26.1, -51, -26.1, -37, 0, 14, 12);
+  for (const s of [-1, 1]) {
+    panel(s * 18.9, s > 0 ? -38 : -6, s * 18.9, s > 0 ? -6 : -38, 0, 12, 10.6);
+    panel(s * 27.1, s > 0 ? -6 : -38, s * 27.1, s > 0 ? -38 : -6, 0, 12, 10.6);
+    panel(s * 23 - 4, -5.9, s * 23 + 4, -5.9, 0, 12, 8);
   }
   // perron + garde-corps (balustrade)
   kit.put(b, m, kit.box, 0, 0.5, -34, 14, 1, 3, PARIS.stoneShade);
