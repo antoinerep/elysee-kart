@@ -2,7 +2,8 @@
  * Limiteur d'images : décide, à chaque `requestAnimationFrame`, si l'image doit être calculée.
  *
  * - Cadence régulière : on garde une image sur `divisor` (entier), jamais une alternance 1 / 2 rafraîchissements.
- *   L'écran à 120 Hz donne 60, 144 Hz donne 48, 90 Hz donne 45 : la limite n'est jamais dépassée.
+ *   L'écran à 120 Hz donne 60, 144 Hz donne 72, 90 Hz donne 45. Un dépassement d'un quart est toléré :
+ *   un écran à 75 Hz reste à 75, plutôt que de tomber à 37,5.
  * - La période de l'écran est estimée sur les intervalles entre rAF (les images sautées ne coûtent rien, leurs
  *   intervalles restent donc fidèles) ; la moyenne absorbe l'arrondi à 1 ms de Safari et Firefox.
  * - La décision porte sur le temps écoulé depuis la dernière image, à une demi-période près : ni la gigue ni un
@@ -16,8 +17,8 @@ export const FPS_CAP_LABELS: Record<FpsCap, string> = { 60: '60', 30: '30 (écon
 export const FPS_CAP_KEY = 'elysee-kart.fpsCap';
 export const FPS_CAP_DEFAULT: FpsCap = 60;
 
-/** Dépassement toléré de la limite : un écran « 60 Hz » mesuré à 61 ou 62 n'est pas divisé par deux. */
-const CAP_SLACK = 1.05;
+/** Dépassement toléré de la limite : 75 Hz n'est pas divisé par deux (saccadé), 144 Hz l'est une seule fois (72). */
+const CAP_SLACK = 1.26;
 /** Intervalles mesurés par estimation de la période de l'écran. */
 const SAMPLES = 24;
 /** Au-delà (ms) : chargement ou retour d'onglet, exclu de l'estimation. */

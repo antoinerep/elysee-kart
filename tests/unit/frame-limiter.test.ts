@@ -21,9 +21,10 @@ describe('FrameLimiter', () => {
     [60, 60, 60],
     [59.94, 60, 59.94],
     [60.3, 60, 60.3],
+    [75, 60, 75],
     [90, 60, 45],
     [120, 60, 60],
-    [144, 60, 48],
+    [144, 60, 72],
     [240, 60, 60],
     [60, 30, 30],
     [120, 30, 30],
@@ -85,12 +86,12 @@ describe('FrameLimiter', () => {
   it('budget : intervalle réellement visé ; un écran saturé à 60 Hz garde le budget de 16,7 ms', () => {
     const l = new FrameLimiter(60);
     run(l, 144, 1);
-    expect(l.budgetMs).toBeCloseTo(20.8, 1);
+    expect(l.budgetMs).toBeCloseTo(16.67, 1);
     const slow = new FrameLimiter(60);
     run(slow, 30, 2); // toutes les images ratent un rafraîchissement
     expect(slow.budgetMs).toBeCloseTo(16.67, 1);
     l.setLimit(30);
-    expect(l.budgetMs).toBeCloseTo(34.7, 1);
+    expect(l.budgetMs).toBeCloseTo(33.33, 1);
   });
 
   it('préférence mémorisée, 60 par défaut', () => {
