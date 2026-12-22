@@ -11,37 +11,6 @@ import { FACADE_DEPTH, FACADE_WIDTH } from './facade';
 export const HAUSS_WIDTH = FACADE_WIDTH;
 export const HAUSS_DEPTH = FACADE_DEPTH;
 
-/** Maison étroite de Montmartre (crépi teinté par instance, volets, toit zinc). Façade +z. */
-export function montmartreHouseGeometry(kit: ParisKit): THREE.BufferGeometry {
-  const b = new GeometryBatch();
-  const I = new THREE.Matrix4();
-  const w = 8;
-  const d = 9;
-  const H = 11;
-  kit.put(b, I, kit.box, 0, (H - 30) / 2, 0, w, H + 30, d, 0xffffff);
-  kit.put(b, I, kit.plane, 0, 1.5, d / 2 + 0.03, 3, 3, 1, 0x553a2a); // porte/vitrine
-  for (const y of [5, 8.4]) {
-    for (const x of [-2, 2]) {
-      kit.put(b, I, kit.plane, x, y, d / 2 + 0.03, 1.2, 1.8, 1, PARIS.window);
-      kit.put(b, I, kit.plane, x - 1, y, d / 2 + 0.04, 0.5, 1.9, 1, 0x3f6f4f); // volets
-      kit.put(b, I, kit.plane, x + 1, y, d / 2 + 0.04, 0.5, 1.9, 1, 0x3f6f4f);
-    }
-  }
-  const roof = new THREE.Matrix4().makeTranslation(0, H, 0);
-  kit.mansard(b, roof, w, d, 3, 1.6, PARIS.zinc);
-  kit.put(b, I, kit.box, 2, H + 3.4, -1, 0.9, 1.6, 0.9, 0xc88a6a);
-  return whiteVertexColors(b.build());
-}
-
-/** Arbre taillé en cube (Champs-Élysées) / platane (quais). Base à y = 0. */
-export function treeGeometry(kit: ParisKit): THREE.BufferGeometry {
-  const b = new GeometryBatch();
-  const I = new THREE.Matrix4();
-  kit.put(b, I, kit.box, 0, 1.7, 0, 0.5, 3.4, 0.5, PARIS.trunk, Math.PI / 4);
-  kit.put(b, I, kit.box, 0, 5.4, 0, 4.2, 4, 4.2, PARIS.foliage);
-  return whiteVertexColors(b.build());
-}
-
 /** Réverbère parisien (fonte noire, lanterne dorée). Base à y = 0. */
 export function lampGeometry(kit: ParisKit): THREE.BufferGeometry {
   const b = new GeometryBatch();
