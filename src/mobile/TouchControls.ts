@@ -224,13 +224,17 @@ export class TouchControls {
     const pause = el('button', 'mk-chip mk-pause', top, '<i></i><i></i>');
     pause.type = 'button';
     pause.setAttribute('aria-label', 'Pause');
+    const reset = el('button', 'mk-chip mk-reset', top, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M7.5 2.5v4.6h4.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    reset.type = 'button';
+    reset.setAttribute('aria-label', 'Se replacer sur la piste');
 
     this.autoBtn.addEventListener('click', () => this.setAutoAccel(!this.prefs.autoAccel));
     // Handlers synchrones : la demande de permission iOS doit partir dans le geste lui-même.
     this.gyroBtn.addEventListener('click', () => void this.setGyro(!this.prefs.gyro));
     this.gyroAskBtn.addEventListener('click', () => void this.setGyro(true));
     pause.addEventListener('click', () => host.input.pushPause());
-    for (const b of [this.autoBtn, this.gyroBtn, this.gyroAskBtn, pause]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    reset.addEventListener('click', () => host.input.pushReset());
+    for (const b of [this.autoBtn, this.gyroBtn, this.gyroAskBtn, pause, reset]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     root.addEventListener('pointerdown', this.onDown);
     root.addEventListener('pointermove', this.onMove);

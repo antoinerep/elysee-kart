@@ -99,3 +99,102 @@ test('PWA : manifest, icônes, service worker relatifs', async ({ page }) => {
   expect(sw).toContain('elysee-kart-');
   expect(sw).not.toMatch(/"\/assets/);
 });
+
+for (const vp of [
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+]) {
+  test(`minimap visible, loin des pouces (${vp.width}×${vp.height})`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await load(page);
+    await page.locator('.overlay.title .menu-btn').first().tap();
+    await page.locator('.char-card:not(.locked)').first().tap();
+    await page.locator('.track-card:not(.soon)').first().tap();
+    await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 10_000 });
+    await expect(page.locator('.hud-minimap')).toBeInViewport({ ratio: 0.99 });
+    await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 15_000 });
+    const map = (await page.locator('.hud-minimap').boundingBox())!;
+    expect(map.width).toBeGreaterThanOrEqual(90);
+    for (const sel of ['.mk-stick-base', '.mk-drift', '.mk-item', '.mk-sig', '.mk-brake', '.mk-pause', '.mk-reset', '.hud-sig', '.hud-item-slot']) {
+      const b = (await page.locator(sel).first().boundingBox())!;
+      const libre = map.x >= b.x + b.width || b.x >= map.x + map.width || map.y >= b.y + b.height || b.y >= map.y + map.height;
+      expect(libre, `la minimap recouvre ${sel}`).toBe(true);
+    }
+    // Bouton d'émotes (visible en ligne seulement) : ni sur la pause, ni sur « se replacer », ni sur la minimap.
+    const fab = await page.evaluate(() => {
+      const f = document.querySelector('.net-emote-fab')!;
+      f.classList.remove('hidden');
+      const r = f.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+    for (const sel of ['.mk-pause', '.mk-reset', '.hud-minimap']) {
+      const b = (await page.locator(sel).boundingBox())!;
+      const libre = fab.x >= b.x + b.width || b.x >= fab.x + fab.width || fab.y >= b.y + b.height || b.y >= fab.y + fab.height;
+      expect(libre, `le bouton d'émotes recouvre ${sel}`).toBe(true);
+    }
+    // Jamais dans la moitié gauche : c'est la zone du joystick, qui se pose sous le pouce.
+    expect(map.x).toBeGreaterThan(vp.width / 2);
+    await page.screenshot({ path: `test-results/minimap-mobile-${vp.width}.png` });
+  });
+}
+
+test('bouton « se replacer » au doigt', async ({ page }) => {
+  await load(page);
+  await page.locator('.overlay.title .menu-btn').first().tap();
+  await page.locator('.char-card:not(.locked)').first().tap();
+  await page.locator('.track-card:not(.soon)').first().tap();
+  await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 25_000 });
+  await page.evaluate(() => {
+    const k = window.__game!.kart as unknown as { resetToTrack: () => void };
+    const w = window as unknown as { __resets: number };
+    w.__resets = 0;
+    const orig = k.resetToTrack.bind(k);
+    k.resetToTrack = () => {
+      w.__resets++;
+      orig();
+    };
+  });
+  await page.locator('.mk-reset').tap();
+  await page.waitForFunction(() => (window as unknown as { __resets: number }).__resets === 1, null, { timeout: 5_000 });
+});
+
+test('fin du tutoriel au doigt : commandes masquées, « Menu » ramène au titre', async ({ page }) => {
+  await load(page);
+  await page.locator('.overlay.title .title-secondary .tuto-btn').tap();
+  await page.waitForFunction(() => window.__game!.tutorial.active, null, { timeout: 15_000 });
+  await expect(page.locator('.mk-touch')).toBeVisible({ timeout: 15_000 });
+  const end = page.locator('.tuto-end');
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.__game!.tutorial.skip());
+        return end.isVisible();
+      },
+      { timeout: 40_000 },
+    )
+    .toBe(true);
+  await expect(page.locator('.mk-touch')).toBeHidden();
+  await page.screenshot({ path: 'test-results/tuto-fin-mobile.png' });
+  await end.locator('.tuto-menu').tap();
+  await expect(page.locator('.overlay.title')).toBeVisible();
+  await expect(page.locator('.mk-touch')).toBeHidden();
+  expect(await page.evaluate(() => window.__game!.tutorial.active)).toBe(false);
+});
+
+for (const cls of ['battle-results', 'gp-scrutin', 'gp-podium']) {
+  test(`commandes tactiles masquées sous le panneau ${cls}`, async ({ page }) => {
+    await load(page);
+    await page.locator('.overlay.title .menu-btn').first().tap();
+    await page.locator('.char-card:not(.locked)').first().tap();
+    await page.locator('.track-card:not(.soon)').first().tap();
+    await expect(page.locator('.mk-touch')).toBeVisible({ timeout: 15_000 });
+    // Le panneau de la Bataille n'est créé qu'avec ce mode : on pose le même élément.
+    await page.evaluate((c) => {
+      const p = document.querySelector(`.overlay.${c}`) ?? document.getElementById('hud')!.appendChild(Object.assign(document.createElement('div'), { className: `overlay ${c} hidden` }));
+      p.classList.remove('hidden');
+    }, cls);
+    await expect(page.locator('.mk-touch')).toBeHidden();
+    await page.evaluate((c) => document.querySelector(`.overlay.${c}`)!.classList.add('hidden'), cls);
+    await expect(page.locator('.mk-touch')).toBeVisible();
+  });
+}

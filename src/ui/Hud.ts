@@ -307,7 +307,7 @@ export class Hud {
     const wwRow2 = el('div', 'ww-row2', this.wwEl);
     this.wwArrow = el('span', 'ww-arrow', wwRow2, WRONG_WAY_ARROW);
     el('span', 'ww-turn', wwRow2, 'demi-tour');
-    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch('<kbd>R</kbd> : se replacer', 'fais demi-tour'));
+    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch('<kbd>R</kbd> : se replacer', 'bouton ↺ : se replacer'));
     this.fpsEl = el('div', 'hud-fps', shared, '-- FPS');
     this.toastEl = el('div', 'hud-toast', shared);
 
@@ -447,7 +447,7 @@ export class Hud {
     this.keySig = sig;
     if (reset !== undefined && reset !== this.keyReset) {
       this.keyReset = reset;
-      this.wwTip.innerHTML = kbTouch(`<kbd>${reset}</kbd> : se replacer`, 'fais demi-tour');
+      this.wwTip.innerHTML = kbTouch(`<kbd>${reset}</kbd> : se replacer`, 'bouton ↺ : se replacer');
     }
     this.sigHintKey = '';
     this.sigKeyEl.innerHTML = kbTouch(`<kbd>${sig}</kbd> / Y`, 'bouton SIGNATURE');

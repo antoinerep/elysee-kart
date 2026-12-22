@@ -46,6 +46,39 @@ async function finishRace(page: Page): Promise<void> {
 }
 
 test.describe('Grand Prix', () => {
+  for (const vp of [
+    { nom: 'MacBook', width: 1440, height: 900 },
+    { nom: 'téléphone en paysage', width: 844, height: 390 },
+  ]) {
+    test(`Menu Grand Prix : retour au menu général (${vp.nom})`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      const errors = await load(page);
+      const title = page.locator('.overlay.title');
+      const menu = page.locator('.gp-menu');
+      const back = menu.locator('.menu-back');
+      await page.locator('.gp-btn').click();
+      await expect(back).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: `test-results/gp-retour-${vp.width}.png` });
+      // Au clic, puis avec Échap.
+      await back.click();
+      await expect(menu).toBeHidden();
+      await expect(title).toBeVisible();
+      await page.locator('.gp-btn').click();
+      await expect(menu).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+      await expect(title).toBeVisible();
+      // Écran pilote → retour à la coupe → retour au menu général.
+      await page.locator('.gp-btn').click();
+      await page.locator('.gp-cup-france').click();
+      await page.locator('.overlay.menu:not(.hidden) .menu-back').click();
+      await expect(menu).toBeVisible();
+      await back.click();
+      await expect(title).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('Coupe de France : 3 manches, scrutin, podium, trophée après rechargement', async ({ page }) => {
     const errors = await load(page);
     await page.evaluate(() => localStorage.removeItem('elysee-kart.gp.v1'));

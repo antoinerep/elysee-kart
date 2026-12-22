@@ -203,10 +203,13 @@ export function setupMobile(game: Game): MobileDebug {
   rotate.innerHTML = '<div class="mk-rotate-phone"></div><p>Tourne ton téléphone</p><small>Élysée Kart se joue en paysage</small>';
   document.body.appendChild(rotate);
 
+  // Tout panneau plein écran ouvert (fin du tutoriel, bilan de Bataille, scrutin, podium…) : les commandes tactiles,
+  // placées au-dessus du HUD, capteraient les touches à la place de ses boutons.
+  const panelOpen = (): boolean => document.querySelector('.overlay:not(.hidden)') !== null;
   controls = new TouchControls(document.getElementById('hud') ?? document.body, {
     input: game.input,
     // Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes).
-    controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open && game.localPlayers < 2,
+    controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open && game.localPlayers < 2 && !panelOpen(),
     phase: () => game.race?.phase ?? null,
     notify: (msg) => game.hud.toast(msg),
   });

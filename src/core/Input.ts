@@ -342,6 +342,11 @@ export class Input {
     s.resetEdge = false;
     return v;
   }
+  /** Bouton tactile « se replacer » : même effet que R pour J1. */
+  pushReset(): void {
+    const s = this.slots[0];
+    if (s) s.resetEdge = true;
+  }
   consumeHelp(): boolean {
     const v = this.helpEdge;
     this.helpEdge = false;

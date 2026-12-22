@@ -67,6 +67,12 @@ export class CupMenu {
   ) {
     this.root = el('div', 'overlay menu gp-menu hidden', parent);
     const box = el('div', 'menu-box', this.root, '<h2>Grand Prix</h2>');
+    // Bouton « Retour » visible (à la souris et au doigt, Échap ne suffit pas).
+    const back = el('button', 'menu-btn menu-back', box, '← Retour');
+    back.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.onBack?.();
+    });
     this.resumeBtn = el('button', 'menu-btn gp-resume hidden', box, 'Reprendre');
     this.resumeBtn.addEventListener('click', () => this.onResume?.());
     this.resumeBtn.addEventListener('mouseenter', () => this.setRow('resume'));
