@@ -83,7 +83,7 @@ export function groundDetailTexture(): THREE.DataTexture {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  t.anisotropy = 2; // le sol couvre la moitié de l'écran : chaque lecture compte
   t.needsUpdate = true;
   detailTex = t;
   return t;
@@ -92,7 +92,9 @@ export function groundDetailTexture(): THREE.DataTexture {
 /** Matériau toon à couleurs de sommets, modulé par les motifs de sol. */
 export function createGroundMaterial(params: THREE.MeshToonMaterialParameters = {}): THREE.MeshToonMaterial {
   const mat = createToonMaterial({ vertexColors: true, ...params });
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = (sh, renderer) => {
+    // qualité basse (ombres coupées, programme distinct) : motif seul, sans les grandes taches
+    const full = renderer.shadowMap.enabled;
     sh.uniforms.uGround = { value: groundDetailTexture() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aGuv;\nattribute vec4 aGdet;\nvarying vec2 vGuv;\nvarying vec4 vGdet;')
@@ -106,8 +108,10 @@ export function createGroundMaterial(params: THREE.MeshToonMaterialParameters = 
           '{',
           '  float gw = dot( vGdet, vec4( 1.0 ) );',
           '  float gd = dot( texture2D( uGround, vGuv ), vGdet ) + ( 1.0 - gw ) * 0.5;',
-          '  float gl = texture2D( uGround, vGuv * 0.123 ).r;', // grandes taches : casse la répétition
-          '  diffuseColor.rgb *= 2.0 * gd * mix( 1.0, 0.72 + 0.56 * gl, gw );',
+          // grandes taches (≈ 10 à 25 m) sans seconde lecture de texture : casse la répétition du motif
+          full ? '  vec2 gm = sin( vGuv * vec2( 1.7, 1.1 ) + 1.4 * sin( vGuv.yx * vec2( 0.63, 1.9 ) ) );' : '',
+          full ? '  gd *= 1.0 + 0.09 * gm.x * gm.y * gw;' : '',
+          '  diffuseColor.rgb *= 2.0 * gd;',
           '}',
         ].join('\n'),
       );

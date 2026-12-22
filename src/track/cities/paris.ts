@@ -24,7 +24,7 @@ import { PARIS } from '../props/paris/kit';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { weldStrips } from '../props/common/simplify';
 import { SOL } from '../props/paris/ville';
-import { splitInstances, splitIntoSectors } from '../props/common/sectors';
+import { bakeInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
 
@@ -254,24 +254,21 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
 }
 
 /**
- * Découpe finale en secteurs (en dernier : les raccourcis et la grève retouchent les maillages) : ce qui est
- * derrière la caméra ou hors de la zone d'ombre n'est plus dessiné.
+ * Dernière passe de rendu (les raccourcis et la grève retouchent les maillages avant) : murs soudés, petit mobilier
+ * fondu dans les props, props découpés en secteurs pour ne pas être redessinés en entier dans la passe d'ombres.
  */
 function splitForCulling(track: BuiltTrack): void {
-  const merged: Record<string, number> = { terrain: 330, structures: 330, parisProps: 330, parisVille: 520 };
-  const instanced: Record<string, number> = { treesRound: 420, passants: 330 };
+  const merged: Record<string, number> = { parisProps: 330 };
   const walls = track.root.getObjectByName('structures') as THREE.Mesh | undefined;
   if (walls) weldStrips(walls.geometry);
   const list: THREE.Mesh[] = [];
   track.root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
   });
-  for (const m of list) {
-    const inst = m as THREE.InstancedMesh;
-    if (inst.isInstancedMesh) {
-      if (instanced[m.name]) splitInstances(inst, instanced[m.name], m.name === 'passants' ? 12 : 0);
-    } else if (merged[m.name]) splitIntoSectors(m, merged[m.name]);
-  }
+  const props = list.find((m) => m.name === 'parisProps');
+  const small = ['davioudBenches', 'topiary', 'bouquinistes', 'lamps'];
+  if (props) bakeInstances(props, list.filter((m): m is THREE.InstancedMesh => (m as THREE.InstancedMesh).isInstancedMesh && small.includes(m.name)));
+  for (const m of list) if (merged[m.name]) splitIntoSectors(m, merged[m.name]);
 }
 
 /**

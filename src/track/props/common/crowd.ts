@@ -131,6 +131,9 @@ function crowdMaterial(time: { value: number }): THREE.MeshToonMaterial {
   return mat;
 }
 
+/** Part de la foule gardée en qualité basse. */
+const LOW_SHARE = 0.4;
+
 export class Crowd {
   private readonly items: Array<{ x: number; y: number; z: number; yaw: number; mode: CrowdMode; look: CrowdLook }> = [];
   constructor(
@@ -148,6 +151,8 @@ export class Crowd {
 
   build(name = 'crowd'): { mesh: THREE.InstancedMesh; update(time: number): void } {
     const n = this.items.length;
+    // personnages costumés d'abord, puis la foule mélangée : n'en dessiner que le début l'éclaircit partout pareil
+    const order = this.items.map((it, i) => ({ it, k: it.look.cloth !== undefined ? -1 : (i * 0.618034) % 1 })).sort((a, b) => a.k - b.k);
     const g = personGeometry();
     const time = { value: 0 };
     const mesh = new THREE.InstancedMesh(g, crowdMaterial(time), Math.max(1, n));
@@ -162,7 +167,7 @@ export class Crowd {
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     const pick = (a: ReadonlyArray<number>): number => a[Math.floor(this.rand() * a.length) % a.length];
-    this.items.forEach((it, i) => {
+    order.forEach(({ it }, i) => {
       const s = (it.look.scale ?? 1) * (0.94 + this.rand() * 0.14);
       m.compose(new THREE.Vector3(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), new THREE.Vector3(s, s, s));
       mesh.setMatrixAt(i, m);
@@ -180,6 +185,11 @@ export class Crowd {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 12; // marge du va-et-vient
+    // qualité basse (ombres coupées) : foule réduite
+    const few = Math.ceil(n * LOW_SHARE);
+    mesh.onBeforeRender = (renderer) => {
+      mesh.count = renderer.shadowMap.enabled ? n : few;
+    };
     return { mesh, update: (t) => void (time.value = t) };
   }
 }

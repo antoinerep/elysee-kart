@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 
-export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.012): void {
+export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003): void {
   const names = Object.keys(geo.attributes);
   const P = geo.getAttribute('position').array as Float32Array;
   const N = geo.getAttribute('normal').array as Float32Array;

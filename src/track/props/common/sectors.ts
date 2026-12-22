@@ -121,3 +121,47 @@ export function splitInstances(mesh: THREE.InstancedMesh, cell: number, boundsMa
   parent.children.splice(at, 0, ...added);
   return out;
 }
+
+/**
+ * Fond de petits InstancedMesh (bancs, ifs, étals : quelques dizaines d'exemplaires légers) dans un maillage fusionné
+ * de même matériau visuel (couleurs de sommets) : un draw call de moins par famille. À appeler avant la découpe.
+ */
+export function bakeInstances(target: THREE.Mesh, meshes: ReadonlyArray<THREE.InstancedMesh>): void {
+  const names = ['position', 'normal', 'color'] as const;
+  const extra: Record<(typeof names)[number], number[]> = { position: [], normal: [], color: [] };
+  const m = new THREE.Matrix4();
+  const nm = new THREE.Matrix3();
+  const v = new THREE.Vector3();
+  const tint = new THREE.Color(1, 1, 1);
+  for (const mesh of meshes) {
+    const g = mesh.geometry;
+    const at = g.index;
+    const n = at ? at.count : g.getAttribute('position').count;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      nm.getNormalMatrix(m);
+      if (mesh.instanceColor) mesh.getColorAt(i, tint);
+      else tint.setRGB(1, 1, 1);
+      for (let k = 0; k < n; k++) {
+        const j = at ? at.getX(k) : k;
+        v.fromBufferAttribute(g.getAttribute('position'), j).applyMatrix4(m);
+        extra.position.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(g.getAttribute('normal'), j).applyMatrix3(nm).normalize();
+        extra.normal.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(g.getAttribute('color'), j);
+        extra.color.push(v.x * tint.r, v.y * tint.g, v.z * tint.b);
+      }
+    }
+    mesh.removeFromParent();
+    g.dispose();
+  }
+  for (const name of names) {
+    const src = target.geometry.getAttribute(name).array as Float32Array;
+    const arr = new Float32Array(src.length + extra[name].length);
+    arr.set(src);
+    arr.set(extra[name], src.length);
+    target.geometry.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+  }
+  target.geometry.computeBoundingBox();
+  target.geometry.computeBoundingSphere();
+}
