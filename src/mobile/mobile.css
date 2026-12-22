@@ -367,3 +367,11 @@ html.mk-mobile .net-emote-wheel {
 /* Sous 16 px, Safari iOS zoome sur le champ au focus (et ne dézoome pas ensuite). */
 html.mk-mobile input:not([type='checkbox']):not([type='range']),
 html.mk-mobile textarea { font-size: 16px !important; }
+
+/* Astuce iOS « bouton silencieux » (audioResume.ts) : au-dessus du bandeau « écran d'accueil », sans capter les touchers. */
+.mk-tip {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); transform: translateX(-50%); z-index: 81; max-width: calc(100vw - 24px);
+  padding: 7px 14px; border-radius: 14px; background: rgba(13, 16, 32, 0.92); border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff; font: 600 13px/1.3 system-ui, sans-serif; text-align: center; pointer-events: none;
+}
+.mk-a2hs:not(.hidden) ~ .mk-tip { bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); }

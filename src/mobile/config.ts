@@ -77,3 +77,10 @@ export const AUTO_LOW_DELAY = 4;
 export const KEYBOARD_MIN_PX = 90;
 /** Rafraîchissement de secours (ms) de la bande tant qu'un champ a le focus (tous les navigateurs n'émettent pas `visualViewport.resize`). */
 export const TEXT_ECHO_POLL_MS = 250;
+
+/** Écran allumé en course : délai (s) avant un nouvel essai si le navigateur refuse (économie d'énergie). */
+export const WAKE_LOCK_RETRY_S = 10;
+/** Retour sur l'onglet : délai (ms) avant de vérifier que l'horloge audio avance vraiment (WebKit). */
+export const AUDIO_STALL_CHECK_MS = 400;
+/** Durée d'affichage (ms) de l'astuce iOS « bouton silencieux ». */
+export const SILENT_TIP_MS = 7000;
