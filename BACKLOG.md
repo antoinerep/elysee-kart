@@ -80,9 +80,9 @@ _Spécifications : DESIGN.md §12 (multijoueur) et §13 (mobile). Hébergement s
 - [ ] M6.15 Validation QA M6 : `npm run test:all`, essai réel à 2 machines sur 2 réseaux différents (4G + Wi-Fi), essai réel sur un iPhone et un Android (agent-qa-tester)
 
 ## Jalon « Vol plané — le Parachute doré »
-_Spécifications : DESIGN.md §15 (règles validées par le PO ; valeurs ⏳ à confirmer). Essai sur 3 circuits, puis revue du PO avant toute extension._
-- [ ] VP.1 Moteur : contrat `types.ts` (tremplin de vol, portes, anneaux), constantes `GLIDE_*` dans `tuning.ts`, décollage → figure → ouverture automatique → vol de 2 à 4 s, piquer (drift) / se redresser (frein), stick avant/arrière à la manette, boost si l'atterrissage est aligné. Les tremplins ordinaires ne changent pas (agent-engine-dev)
-- [ ] VP.2 Moteur : parachute fermé quand le kart est touché, portes dans l'ordre, vol plafonné, replacement sans gain de temps. Tests unitaires sur chaque règle (agent-engine-dev)
+_Spécifications : DESIGN.md §15 (règles validées par le PO, document à jour). Essai sur 3 circuits, puis revue du PO avant toute extension._
+- [x] VP.1 Moteur : contrat `types.ts` (tremplin de vol, portes, anneaux), constantes `GLIDE_*` dans `tuning.ts`, décollage → figure → ouverture automatique → vol de 2 à 4 s, piquer (drift) / se redresser (frein), stick avant/arrière à la manette, boost si l'atterrissage est aligné. Les tremplins ordinaires ne changent pas (agent-engine-dev)
+- [x] VP.2 Moteur : parachute fermé en cas de perte de contrôle, portes dans l'ordre, vol plafonné, replacement sans gain de temps. Tests unitaires sur chaque règle (agent-engine-dev)
 - [ ] VP.3 Rendu : tremplin de vol reconnaissable, 16 parachutes (DESIGN §15.7) et celui de l'Atelier, anneaux, caméra de vol, aide à l'écran ; parachutes et anneaux instanciés ou fusionnés (agent-engine-dev)
 - [ ] VP.4 En ligne et variantes : état du vol dans les snapshots, version de protocole, miroir, écran partagé, tactile (agent-engine-dev)
 - [ ] VP.5 Zone Monistrol : grand saut de la Marmite, deux lignes, réception au pied de la remontée (agent-track-artist)
@@ -93,6 +93,7 @@ _Spécifications : DESIGN.md §15 (règles validées par le PO ; valeurs ⏳ à 
 - [ ] VP.10 Sons : ouverture, souffle du vol, anneau, atterrissage aligné, dans la palette du DESIGN §8.1 (agent-ai-gameplay)
 - [ ] VP.11 Reporter les valeurs mesurées dans DESIGN §15 et retirer les ⏳ (agent-game-designer)
 - [ ] VP.12 QA : `npm run test:all`, critères du DESIGN §15.9 (durée de vol par niveau, gains sûre / risquée / raccourci, aucune chute gagnante, bots en normal et miroir, FPS et draw calls), puis essai du PO (agent-qa-tester)
+_QA du 2026-12-22 (en pause) : VP.1 et VP.2 vérifiés (Vitest 1155/1155, vol au clavier sur les 3 zones en normal et miroir ; stick de manette non essayé dans le jeu). Reste : portée avec pièces (VP.5 à VP.8), draw calls et temps d'image (VP.3, VP.9), tactile (VP.4), écoute des sons (VP.10)._
 
 ## Idées à arbitrer
 _Proposées, **non validées par le PO** : ne pas commencer sans son accord._

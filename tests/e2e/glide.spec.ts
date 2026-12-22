@@ -106,10 +106,16 @@ test('écran partagé : J1 et J2 volent en même temps', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-for (const [trackId, ramp] of [['test', 0], ['marseille', 0], ['monistrol', 0]] as const)
+// Repas : ses vrais anneaux et son tremplin de vol (index repéré sur le circuit).
+for (const [trackId, rampIndex] of [['test', 0], ['marseille', 0], ['monistrol', 0], ['repas', -1]] as const)
   test(`8 karts en vol sur ${trackId} : moins de 150 draw calls`, async ({ page }) => {
+    let ramp: number = rampIndex;
     const errors = await load(page);
-    await start(page, { trackId, ramp, bots: 7, rings: true, character: 'riner' });
+    if (ramp < 0) {
+      await page.evaluate((id) => window.__game!.startRace({ trackId: id, skipCountdown: true, bots: 0 }), trackId);
+      ramp = await page.evaluate(() => window.__game!.track.ramps.findIndex((r) => r.glide));
+    }
+    await start(page, { trackId, ramp, bots: 7, rings: trackId !== 'repas', character: 'riner' });
     const max = await page.evaluate(async (ri) => {
       const g = window.__game!;
       const r = g.track.ramps[ri];
