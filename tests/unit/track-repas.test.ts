@@ -1,6 +1,6 @@
 /**
- * Repas présidentiel : construction, contrat TrackData, tremplins (rebords d'assiette, serviette, grand saut
- * au-dessus du vide), surfaces (nappe, taches glissantes, plateau de service), verres-piliers, convives
+ * Repas présidentiel : construction, contrat TrackData, tremplins (rebords d'assiette, serviette, vol
+ * plané au-dessus du vide, détaillé dans track-repas-glide.test.ts), surfaces (nappe, taches glissantes, plateau de service), verres-piliers, convives
  * (un draw call, têtes qui suivent la course), budget de rendu, raccourci de la baguette (turbos, gain
  * 1–1,8 s), miroir et conduite par bots (tour complet, aucun mur traversé).
  */
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   REPAS_GAP_DROP,
-  REPAS_LAUNCH_UP_BIG,
+  REPAS_LAUNCH_UP_GLIDE,
   REPAS_LAUNCH_UP_NAPKIN,
   REPAS_LAUNCH_UP_RIM,
   REPAS_ROAD_HALF_WIDTH,
@@ -78,6 +78,7 @@ describe('circuit Repas présidentiel', () => {
       const { p, right } = frame(s);
       for (const lat of [-W, W]) {
         const q = p.clone().addScaledVector(right, lat);
+        if (Math.abs(q.x) < REPAS.voidHalf && Math.abs(s - (g0 + g1) / 2) < 30) continue; // bords du vide, franchis en biais
         expect(onTable(q.x, q.z), `s=${s.toFixed(0)}`).toBe(true);
       }
     }
@@ -92,13 +93,13 @@ describe('circuit Repas présidentiel', () => {
     }
   });
 
-  it('boîtes sur la nappe, 4 pads, 2 rebords d’assiette + 1 serviette + 1 grand saut', () => {
+  it('boîtes sur la nappe, 4 pads, 2 rebords d’assiette + 1 serviette + 1 vol plané', () => {
     const boxes = track.itemBoxes ?? [];
     expect(boxes.length).toBeGreaterThanOrEqual(16);
     for (const b of boxes) expect(Math.abs(track.project(b).lateral)).toBeLessThanOrEqual(R);
     expect(track.boostPads).toHaveLength(4);
     const ups = track.ramps.map((r) => r.launchUp).sort((a, b) => a - b);
-    expect(ups).toEqual([REPAS_LAUNCH_UP_RIM, REPAS_LAUNCH_UP_RIM, REPAS_LAUNCH_UP_NAPKIN, REPAS_LAUNCH_UP_BIG]);
+    expect(ups).toEqual([REPAS_LAUNCH_UP_RIM, REPAS_LAUNCH_UP_RIM, REPAS_LAUNCH_UP_NAPKIN, REPAS_LAUNCH_UP_GLIDE]);
   });
 
   it('assiettes plates : plateau surélevé, tremplin au rebord', () => {
@@ -116,12 +117,12 @@ describe('circuit Repas présidentiel', () => {
     }
   });
 
-  it('grand saut : tremplin puis vide entre les branches du U, plateau de service incliné dessous', () => {
+  it('zone de vol : tremplin puis vide entre les branches du U, plateau de service incliné dessous', () => {
     const [g0, g1] = track.features.gap;
     expect(g1 - g0).toBeGreaterThan(2 * REPAS.voidHalf - 1);
     const sJump = track.features.jumpT * L;
     expect(g0 - sJump).toBeGreaterThan(6);
-    expect(g0 - sJump).toBeLessThan(10);
+    expect(g0 - sJump).toBeLessThan(12);
     const a = frame(g0 + 1).p;
     const ha = track.sampleGround(a.x, a.z);
     expect(ha?.height).toBeLessThan(REPAS_GAP_DROP * 0.8);
@@ -289,7 +290,7 @@ describe('Repas présidentiel — raccourci sous la baguette', () => {
 });
 
 describe('Repas présidentiel — conduite (physique + bots)', () => {
-  it('4 bots bouclent un tour en 100 s : grand saut franchi, portes dans l’ordre, aucun mur traversé', async () => {
+  it('4 bots bouclent un tour en 100 s : vide franchi en vol, portes dans l’ordre, aucun mur traversé', async () => {
     const { Kart } = await import('../../src/physics/Kart');
     const T = await import('../../src/physics/tuning');
     const { createBotBrain } = await import('../../src/ai/BotDriver');

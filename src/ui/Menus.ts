@@ -382,7 +382,7 @@ export class Menus {
       root,
       `<div class="title-box">
         <div class="title-head">
-          <h1>Élysée Kart <span>— v0.4</span></h1>
+          <h1>Élysée Kart <span>— v0.5</span></h1>
           <p class="subtitle">Course, Bots &amp; Objets</p>
         </div>
         <div class="menu-buttons title-buttons">

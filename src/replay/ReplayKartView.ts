@@ -8,7 +8,7 @@ import type { SurfaceType, TrickKind } from '../core/types';
 import type { KartVisualState } from '../render/KartModel';
 import type { ParticleKart } from '../fx/Particles';
 import { TRICK_KINDS } from '../ghost/GhostData';
-import { F, FL_AIR, FL_BOOST, FL_DRIFT_L, FL_DRIFT_R, FL_OFFROAD, FL_SLIPSTREAM, FL_TRICK_MASK, FL_TRICK_SHIFT, STRIDE } from './ReplayBuffer';
+import { F, FL_AIR, FL_BOOST, FL_DRIFT_L, FL_DRIFT_R, FL_GLIDE, FL_OFFROAD, FL_SLIPSTREAM, FL_TRICK_MASK, FL_TRICK_SHIFT, STRIDE } from './ReplayBuffer';
 
 /** État physique lu à l'enregistrement (implémenté par `physics/Kart`). */
 export interface ReplaySource {
@@ -42,6 +42,7 @@ export interface ReplaySource {
   readonly slipstreamBoostCount: number;
   readonly spinoutTime: number;
   readonly slowTime: number;
+  readonly gliding?: boolean;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -86,6 +87,7 @@ export function writeSample(d: Float32Array, o: number, k: ReplaySource, shieldT
   if (k.airborne) fl |= FL_AIR;
   if (k.slipstreamActive) fl |= FL_SLIPSTREAM;
   if (k.onSurface === 'offroad') fl |= FL_OFFROAD;
+  if (k.gliding) fl |= FL_GLIDE;
   d[o + F.FLAGS] = fl;
   d[o + F.DRIFT_LVL] = k.driftLevel;
   d[o + F.MINI] = k.miniTurboCount;
@@ -123,6 +125,7 @@ export class ReplayKartView implements KartVisualState, ParticleKart {
   boostTime = 0;
   onSurface: SurfaceType = 'road';
   slipstreamActive = false;
+  gliding = false;
   landingBoostCount = 0;
   miniTurboCount = 0;
   lastMiniTurboLevel = 0;
@@ -167,6 +170,7 @@ export class ReplayKartView implements KartVisualState, ParticleKart {
     if (trick > 0) this.trickKind = TRICK_KINDS[trick - 1] ?? 'frontflip';
     this.trickProgress = s[F.TRICK_P];
     this.slipstreamActive = (fl & FL_SLIPSTREAM) !== 0;
+    this.gliding = (fl & FL_GLIDE) !== 0;
     this.onSurface = (fl & FL_OFFROAD) !== 0 ? 'offroad' : 'road';
     this.driftLevel = s[F.DRIFT_LVL] | 0;
     this.miniTurboCount = s[F.MINI];

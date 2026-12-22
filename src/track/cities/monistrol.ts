@@ -4,7 +4,7 @@
  * Course « vieille ville + gorges » sur ≈ 37 m de dénivelé : départ en haut du bourg (place de la
  * Victoire) → descente rapide en lacets doux dans les ruelles pavées → plongée sous-bois → gorges du
  * Bilhard (route pavée encaissée entre falaises de granit, ruisseau, ponts de pierre en dos-d'âne,
- * cascades, vasques, brume) → grand saut au-dessus de la Marmite de Géants → remontée raide par les
+ * cascades, vasques, brume) → vol plané au-dessus de la Marmite de Géants → remontée raide par les
  * prés → cour du Château des Évêques (sommet) → place. Pas de pont sur la Loire, pas d'épingles du
  * Velay (corrections PO).
  *
@@ -19,9 +19,12 @@ import type { TrackMeta } from '../registry';
 import { buildTrack, mulberry32, GeometryBatch, type BuiltTrack, type TrackSpline } from '../TrackBuilder';
 import {
   BRIDGE_RAMP_INDICES,
+  MARMITE_COINS_RISKY,
+  MARMITE_COINS_SAFE,
   MARMITE_OFFSET,
   MARMITE_RADIUS,
   MARMITE_RAMP_INDEX,
+  MARMITE_RINGS,
   MONISTROL_CHECKPOINTS,
   MONISTROL_ITEM_ROWS,
   MONISTROL_PADS,
@@ -38,6 +41,7 @@ import {
 import type { DecorCtx, MonistrolLayout } from '../props/monistrol/shared';
 import { addGroundOverlay } from '../props/monistrol/ground';
 import { addGorge } from '../props/monistrol/gorge';
+import { addFlightZone } from '../props/monistrol/flight';
 import { addChateau } from '../props/monistrol/chateau';
 import { addTown } from '../props/monistrol/town';
 import { addCountryside } from '../props/monistrol/countryside';
@@ -138,38 +142,6 @@ function wrapSampleGround(track: BuiltTrack, lay: MonistrolLayout): (x: number, 
 }
 
 /**
- * Grand saut de la Marmite : portique à chevrons au pied du tremplin (au-dessus des murs, hauteur 7 m)
- * et fanions tricolores le long de la zone de réception (hors murs). Fusionné dans `ctx.props`.
- */
-function addJumpMarkers(ctx: DecorCtx): void {
-  const big = MONISTROL_RAMPS[MARMITE_RAMP_INDEX];
-  const s0 = big.t * ctx.L;
-  const p = new THREE.Vector3();
-  const t = new THREE.Vector3();
-  const r = new THREE.Vector3();
-  const frame = (s: number): THREE.Matrix4 => {
-    ctx.spline.frameAt(s, p, t, r);
-    // z = −tangente : (right, up, tangente) serait indirect (faces inversées) ; les z locaux sont donc niés ci-dessous.
-    return new THREE.Matrix4().makeBasis(r, new THREE.Vector3(0, 1, 0), t.clone().negate()).setPosition(p);
-  };
-  const W = WALL_HALF_WIDTH;
-  // Portique au pied du tremplin
-  const g = frame(s0 - 2);
-  for (const sx of [-1, 1]) put(ctx.props, g, PRIM.box, sx * (W + 1), 3.6, 0, 0.5, 7.2, 0.5, PAL.basalt);
-  put(ctx.props, g, PRIM.box, 0, 7.4, 0, 2 * W + 3, 0.9, 0.4, PAL.basalt);
-  for (let k = -5; k <= 5; k++) put(ctx.props, g, PRIM.box, k * 2.2, 7.4, 0.22, 1.1, 0.7, 0.05, k % 2 === 0 ? 0xffd21f : 0x1b1b1b);
-  // Fanions de réception (bleu / blanc / rouge), tous les 8 m de +30 à +70 m
-  const cols = [0x1d4fbf, 0xf8f8f8, 0xe63946];
-  for (let k = 0; k < 6; k++) {
-    const f = frame(s0 + big.length + 30 + k * 8);
-    for (const sx of [-1, 1]) {
-      put(ctx.props, f, PRIM.cyl8, sx * (W + 1.2), 2, 0, 0.08, 4, 0.08, 0xdddddd);
-      put(ctx.props, f, PRIM.box, sx * (W + 1.2), 3.5, -0.6, 0.04, 0.9, 1.2, cols[k % 3]);
-    }
-  }
-}
-
-/**
  * Relève les pads du raccourci (derniers quads fusionnés dans `boostPads`, 8 tranches × 6 sommets) au-dessus du
  * ruban d'eau. Visuel seulement : la hauteur de roulage ne change pas.
  */
@@ -190,6 +162,8 @@ export function createTrack(): TrackData {
     groundY: -40,
     groundSize: 0.001,
     ramps: MONISTROL_RAMPS.map((r) => ({ ...r })),
+    airRings: MARMITE_RINGS.map((r) => ({ ...r })),
+    airCoins: [...MARMITE_COINS_SAFE, ...MARMITE_COINS_RISKY].map((c) => ({ ...c })),
     boostPads: MONISTROL_PADS.map((p) => ({ t: p.t, lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: MONISTROL_ITEM_ROWS.map((r) => ({ ...r })),
     checkpoints: [...MONISTROL_CHECKPOINTS],
@@ -207,7 +181,7 @@ export function createTrack(): TrackData {
       grass: 0x5f7f3c,
       wallColors: [0x9a8c88, 0x8b7f7b, 0xa89a92],
       wallTop: 0xb9aba2,
-      // Tremplins et ponts en dos-d'âne : pierre claire / granit (le grand saut a son portique).
+      // Tremplins et ponts en dos-d'âne : pierre claire / granit (le tremplin de vol est doré, cf. flight.ts).
       rampA: 0xd8c49a,
       rampB: 0x8c8174,
       rampSide: 0x6e625f,
@@ -252,7 +226,7 @@ export function createTrack(): TrackData {
   }
 
   addTerrain(ctx);
-  addJumpMarkers(ctx);
+  addFlightZone(ctx);
   addGroundOverlay(ctx);
   addChateau(ctx);
   addMonistrolDetails(ctx); // avant la ville et la campagne : ses zones passent dans ctx.keepOut

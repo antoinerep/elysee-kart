@@ -21,19 +21,21 @@ describe('Pièces — placement automatique', () => {
     it(`${e.meta.id} : 10–14 groupes de 4–6 pièces, dans les murs, au-dessus du sol, loin des boîtes, déterministe`, () => {
       const track = e.create!();
       const lay = placeCoins(track);
-      expect(lay.groups.length, e.meta.id).toBeGreaterThanOrEqual(T.COIN_GROUPS_MIN);
-      expect(lay.groups.length, e.meta.id).toBeLessThanOrEqual(T.COIN_GROUPS_MAX);
+      // Pièces en l'air posées par la ville (`airCoins`) : hors quota et hors règles de placement automatique.
+      const auto = lay.groups.filter((g) => g.kind !== 'air');
+      expect(auto.length, e.meta.id).toBeGreaterThanOrEqual(T.COIN_GROUPS_MIN);
+      expect(auto.length, e.meta.id).toBeLessThanOrEqual(T.COIN_GROUPS_MAX);
       let total = 0;
-      for (const g of lay.groups) {
+      for (const g of auto) {
         expect(g.count).toBeGreaterThanOrEqual(T.COIN_GROUP_MIN);
         expect(g.count).toBeLessThanOrEqual(T.COIN_GROUP_MAX);
         total += g.count;
       }
-      expect(lay.positions.length).toBe(total);
+      expect(lay.positions.length).toBe(total + (track.airCoins?.length ?? 0));
       if (track.ramps.length > 0) expect(lay.groups.some((g) => g.kind === 'ramp'), 'arc au-dessus d’un tremplin').toBe(true);
       if ((track.shortcuts ?? []).length > 0) expect(lay.groups.some((g) => g.kind === 'shortcut'), 'pièces sur le raccourci').toBe(true);
       const boxes = track.itemBoxes ?? [];
-      for (const p of lay.positions) {
+      for (const p of lay.positions.slice(0, total)) {
         const lat = track.project(p).lateral;
         expect(Math.abs(lat), `${e.meta.id} pièce dans le mur`).toBeLessThanOrEqual(track.wallHalfWidth - 1 + 1e-6);
         const g = track.sampleGround(p.x, p.z);

@@ -64,6 +64,7 @@ export const FL_TRICK_MASK = 7 << 3;
 export const FL_AIR = 64;
 export const FL_SLIPSTREAM = 128;
 export const FL_OFFROAD = 256;
+export const FL_GLIDE = 512;
 
 /** Événements rejoués. */
 export const EV_HIT = 1;

@@ -22,6 +22,7 @@
  * (Rouget de Lisle, 1792, domaine public) en ouverture du thème principal.
  */
 import { degreeToMidi } from './audioMath';
+import { BANQUET } from './score/banquet';
 import { BERLIN } from './score/berlin';
 import { CAMPAIGN } from './score/campaign';
 import { HAMBURG } from './score/hamburg';
@@ -34,7 +35,7 @@ export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
 import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
-export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin';
+export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium';
 
 export type InstrumentId =
@@ -145,11 +146,12 @@ export const THEMES: Readonly<Record<ThemeId, ThemeDef>> = {
   paris: PARIS,
   rome: ROME,
   berlin: BERLIN,
+  banquet: BANQUET,
 };
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
@@ -164,6 +166,7 @@ export function themeForTrack(idOrName: string | undefined): ThemeId {
   if (s.includes('paris') || s.includes('étoile') || s.includes('etoile')) return 'paris';
   if (s.includes('rome') || s.includes('colli')) return 'rome';
   if (s.includes('berlin') || s.includes('spree')) return 'berlin';
+  if (s.includes('repas') || s.includes('banquet')) return 'banquet';
   return 'campaign';
 }
 

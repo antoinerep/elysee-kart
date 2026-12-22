@@ -1,6 +1,6 @@
 /**
  * Raccourcis signalés — circuit d'essai, Lille, Paris, Monistrol (retour PO « des raccourcis avec des
- * indices pour les trouver ») + grand saut des gorges de Monistrol.
+ * indices pour les trouver ») + vol plané des gorges de Monistrol.
  *
  * Pour chaque circuit : indices installés (≤ 3 draw calls), tracé praticable (sol jouable, entre les
  * butées), kart simulé qui suit le tracé sans mur ni respawn, gain 0.8–2 s face au tracé principal
@@ -133,12 +133,12 @@ describe.each(CASES)('raccourci $id', ({ make, side, surface, id }) => {
   });
 });
 
-describe('Monistrol — grand saut des gorges du Bilhard', () => {
+describe('Monistrol — vol plané des gorges du Bilhard', () => {
   const track = createMonistrol() as BuiltTrack;
   const L = track.length;
   const big = track.resolvedRamps.reduce((a, b) => (b.launchUp > a.launchUp ? b : a));
 
-  it('vol ≥ 1.5 s (3 figures), réception sur la piste, sans respawn', () => {
+  it('vol de 2 à 4 s en 150cc sans rien faire, réception sur la piste, sans respawn', () => {
     expect(big.launchUp).toBe(MARMITE_JUMP_LAUNCH_UP);
     for (const v0 of [22, 28]) {
       let airStart = -1;
@@ -159,8 +159,8 @@ describe('Monistrol — grand saut des gorges du Bilhard', () => {
       });
       expect(r.respawns).toBe(0);
       expect(r.reached).toBe(true);
-      expect(longest).toBeGreaterThanOrEqual(1.5);
-      expect(longest).toBeLessThanOrEqual(2.2);
+      expect(longest).toBeGreaterThanOrEqual(2);
+      expect(longest).toBeLessThanOrEqual(4);
       const land = landing as unknown as THREE.Vector3;
       const g = track.sampleGround(land.x, land.z);
       expect(['cobbles', 'road']).toContain(g?.surface);

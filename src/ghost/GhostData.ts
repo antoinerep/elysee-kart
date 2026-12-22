@@ -42,7 +42,8 @@ export interface GhostData {
   uz: Float32Array;
   /** Lacet visuel de la carrosserie (drift), rad. */
   dvy: Float32Array;
-  /** Bits 0-1 : drift (0 aucun, 1 gauche −1, 2 droite +1) ; bit 2 : boost ; bits 3-5 : figure (0 aucune, 1..5) ; bit 6 : en l'air. */
+  /** Bits 0-1 : drift (0 aucun, 1 gauche −1, 2 droite +1) ; bit 2 : boost ; bits 3-5 : figure (0 aucune, 1..5) ; bit 6 : en l'air ;
+   *  bit 7 : parachute ouvert (vol plané ; toujours 0 dans les fantômes antérieurs, format inchangé). */
   flags: Uint8Array;
   /** Progression de la figure (0..100). */
   trick: Uint8Array;
@@ -51,6 +52,7 @@ export interface GhostData {
 export const TRICK_KINDS: readonly TrickKind[] = ['spin', 'frontflip', 'backflip', 'rollLeft', 'rollRight'];
 export const FLAG_BOOST = 4;
 export const FLAG_AIR = 64;
+export const FLAG_GLIDE = 128;
 
 /** État lu sur le kart à chaque pas (implémenté par `physics/Kart`). */
 export interface GhostSource {
@@ -67,6 +69,7 @@ export interface GhostSource {
   readonly trickKind: TrickKind;
   readonly trickProgress: number;
   readonly airborne: boolean;
+  readonly gliding?: boolean;
 }
 
 function wrapAngle(a: number): number {
@@ -82,6 +85,7 @@ export function packFlags(s: GhostSource): number {
   if (s.boostTime > 0) f |= FLAG_BOOST;
   if (s.trickActive) f |= (TRICK_KINDS.indexOf(s.trickKind) + 1) << 3;
   if (s.airborne) f |= FLAG_AIR;
+  if (s.gliding) f |= FLAG_GLIDE;
   return f;
 }
 

@@ -7,7 +7,7 @@
  * Repère carte : x = est, z = sud (le nord est vers −z). Grande table en U ouverte vers le sud :
  *  - le **haut** du U (table d'honneur, nord, z ∈ [BASE_Z0, BASE_Z1]) où l'hôte préside en bout de table ;
  *  - deux **branches** (est x ∈ [VOID_HALF, TABLE_HALF], ouest symétrique) jusqu'à TIP_Z ;
- *  - entre les branches, le **vide** (x ∈ [−VOID_HALF, VOID_HALF]) qu'on franchit d'un grand saut.
+ *  - entre les branches, le **vide** (x ∈ [−VOID_HALF, VOID_HALF]) qu'on franchit en vol plané.
  *
  * Sens de la course depuis t = 0 (cap est, devant l'hôte) :
  *  1. table d'honneur (départ), virage à droite vers la branche est ;
@@ -15,8 +15,10 @@
  *     fromages (tache de vin à la corde) — le **raccourci** file tout droit sous la **baguette** —,
  *     assiette plate (le rebord fait tremplin), verre-pilier ;
  *  3. épingle de l'**assiette creuse** (virage relevé) au bout de la branche est ;
- *  4. allée intérieure est (cap nord), virage à gauche puis **grand saut** par-dessus le vide (cap ouest) ;
- *  5. allée intérieure ouest (cap sud) : flaque de la saucière renversée ; épingle autour de la pièce montée ;
+ *  4. allée intérieure est (cap nord), virage à gauche puis **vol plané** par-dessus le vide, sous les lustres
+ *     (cap ouest-sud-ouest), et grand virage de réception à gauche (R ≈ 62 m) ;
+ *  5. allée intérieure ouest (cap sud) : boîtes, pad et flaque de la saucière après la réception ; épingle autour
+ *     de la pièce montée ;
  *  6. allée extérieure ouest (cap nord) : serviette pliée en tremplin, slalom, tache de vin, pont-couteau,
  *     seconde assiette plate ; virage à droite vers la table d'honneur.
  */
@@ -61,9 +63,15 @@ export const REPAS = {
   hairpinX: 72.5,
   hairpinZ: 200,
   hairpinR: 22.5,
-  /** Grand saut : allée z, pied du tremplin (x) et bord du vide. */
-  jumpZ: 40,
-  jumpFootX: 17,
+  /**
+   * Vol au-dessus du vide : z de la traversée en x = 0, cap (degrés vers le sud depuis l'ouest) et pied du
+   * tremplin (x). La traversée en biais laisse un virage de réception doux (R ≈ 62 m) jusqu'à l'allée ouest.
+   */
+  jumpZ: 28,
+  jumpDeg: 20,
+  jumpFootX: 19,
+  /** Début de la réception prévue (≈ 32 m après la lèvre, avant la portée du vol le plus court). */
+  landMark: [-20, 37] as XZ,
   /** Raccourci : corde x = shortcutX sous la baguette, entre les z de l'entrée et de la sortie (approx.). */
   shortcutX: 95,
   shortcutZ0: -100,
@@ -74,6 +82,25 @@ export const REPAS = {
   hallZ1: 430,
 } as const;
 
+const JUMP_A = (REPAS.jumpDeg * Math.PI) / 180;
+/** z de la ligne de vol (droite) à l'abscisse x. */
+export function jumpLineZ(x: number): number {
+  return REPAS.jumpZ - x * Math.tan(JUMP_A);
+}
+/** Virages qui encadrent le vol : centre z du virage est (R 20) ; rayon et z de fin du virage de réception. */
+export const JUMP = (() => {
+  const xEast = 30 - 20 * Math.sin(JUMP_A);
+  const landR = (REPAS.innerX - REPAS.voidHalf) / (1 - Math.sin(JUMP_A));
+  return {
+    eastZ: jumpLineZ(xEast) + 20 * Math.cos(JUMP_A),
+    landR,
+    landZ: jumpLineZ(-REPAS.voidHalf) + landR * Math.cos(JUMP_A),
+  } as const;
+})();
+
+/** Plateau de service sous le vol : demi-profondeur (z) autour de `jumpZ` (la piste le traverse en biais). */
+export const GAP_TRAY_HALF = 17;
+
 /** Assiettes plates traversées par la piste (centre monde) et rayon visuel. */
 export const PLATES: ReadonlyArray<{ c: XZ; r: number }> = [
   { c: [95, 100], r: 17 },
@@ -83,7 +110,7 @@ export const PLATES: ReadonlyArray<{ c: XZ; r: number }> = [
 /** Taches glissantes (vin, sauce) : centre, rayon, sorte. */
 export const STAINS: ReadonlyArray<{ c: XZ; r: number; kind: 'wine' | 'sauce' }> = [
   { c: [62, -24], r: 6.5, kind: 'wine' },
-  { c: [-50, 112], r: 7, kind: 'sauce' },
+  { c: [-53.5, 162], r: 5.5, kind: 'sauce' },
   { c: [-101, -2], r: 6, kind: 'wine' },
 ];
 
@@ -146,12 +173,12 @@ export const REPAS_POINTS: ReadonlyArray<P3 | P4> = [
   [50, 0, 150],
   [50, 0, 120],
   [50, 0, 90],
-  ...arc(30, 60, 20, 0, -90, 4),
-  // Grand saut par-dessus le vide (cap ouest)
-  [10, 0, R.jumpZ],
-  [0, 0, R.jumpZ],
-  [-10, 0, R.jumpZ],
-  ...arc(-30, 60, 20, -90, -180, 4),
+  [50, 0, 60],
+  ...arc(30, JUMP.eastZ, 20, 0, -90 - R.jumpDeg, 5),
+  // Vol en biais par-dessus le vide, puis grand virage de réception vers le sud
+  [R.jumpFootX - 4, 0, jumpLineZ(R.jumpFootX - 4)],
+  [2, 0, jumpLineZ(2)],
+  ...arc(-R.innerX + JUMP.landR, JUMP.landZ, JUMP.landR, -90 - R.jumpDeg, -180, 6),
   // 5. Allée intérieure ouest (cap sud)
   [-50, 0, 90],
   [-50, 0, 120],

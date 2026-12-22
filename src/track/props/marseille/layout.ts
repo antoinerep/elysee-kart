@@ -7,7 +7,7 @@
  *  3. Virage à gauche → **montée de la Bonne Mère** : ligne droite en pente, 2 épingles (R 18), point haut
  *     au pied du rocher de **Notre-Dame-de-la-Garde** (≈ 23 m).
  *  4. Descente vers la mer, grande courbe ouverte à droite → **Corniche** (cap nord, mer à gauche) :
- *     **grand tremplin** au-dessus du **Vallon des Auffes** (viaduc), puis pont sur la passe du port
+ *     **tremplin de vol plané** au-dessus du **Vallon des Auffes** (viaduc), puis pont sur la passe du port
  *     (**petit tremplin**), passage sous la passerelle **MuCEM ↔ fort Saint-Jean**.
  *  5. Virage à droite → **le Panier** (cap est) : boucle en U qui grimpe autour d'un pâté de maisons ;
  *     le **raccourci** est l'escalier qui coupe tout droit (corde z = PANIER.cordZ).
@@ -44,8 +44,8 @@ export const CITY_Y = 0.2;
 export const PORT = { x0: -185, x1: -19, z0: -75, z1: 23 } as const;
 /** Passe d'entrée du port, vers la mer (ouest). */
 export const CHANNEL = { x0: -400, x1: -185, z0: -55, z1: -15 } as const;
-/** Vallon des Auffes : petite crique sous le viaduc de la Corniche. */
-export const AUFFES = { x0: -420, x1: -334, z0: 96, z1: 126 } as const;
+/** Vallon des Auffes : crique sous le viaduc de la Corniche, survolée par la zone de vol plané (`flight.ts`). */
+export const AUFFES = { x0: -420, x1: -334, z0: 72, z1: 126 } as const;
 /** Trait de côte (x) en fonction de z : la mer est à l'ouest. */
 export function coastX(z: number): number {
   return -392 + 9 * Math.sin(z / 41) + 5 * Math.sin(z / 13 + 1.3) - (z > 300 ? (z - 300) * 0.35 : 0);
@@ -105,7 +105,7 @@ export const MARSEILLE_POINTS: ReadonlyArray<P3> = [
   // Grande courbe ouverte à droite (R 62) vers la Corniche (cap nord)
   ...arcY(-298, 194, 62, 90, 180, 6, 17.2, 13.4).slice(1),
   [-360, 12.4, 160],
-  // Vallon des Auffes (viaduc, grand tremplin)
+  // Vallon des Auffes (viaduc, tremplin de vol plané)
   [-360, 11.6, 132],
   [-360, 11.2, 110],
   [-360, 10.6, 88],

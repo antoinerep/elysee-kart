@@ -73,11 +73,19 @@ export class NameTag {
     return this.curH;
   }
 
+  /** Vol plané : remonte l'étiquette au-dessus du parachute (m). */
+  setLift(m: number): void {
+    if (m === this.lift) return;
+    this.lift = m;
+    this.sprite.position.y = TAG_BOTTOM_Y + this.curH / 2 + m;
+  }
+  private lift = 0;
+
   private setHeight(h: number): void {
     if (Math.abs(h - this.curH) < 1e-3) return;
     this.curH = h;
     this.sprite.scale.set(h * 4, h, 1);
-    this.sprite.position.set(0, TAG_BOTTOM_Y + h / 2, 0);
+    this.sprite.position.set(0, TAG_BOTTOM_Y + h / 2 + this.lift, 0);
   }
 
   /**

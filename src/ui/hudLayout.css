@@ -153,6 +153,7 @@ html.mk-mobile #hud .pw-card { top: calc(env(safe-area-inset-top, 0px) + 54px); 
 html.mk-mobile #hud .pw-card p:not(.pw-card-key) { display: none; }
 html.mk-mobile #hud .pw-subtitle { bottom: calc(env(safe-area-inset-bottom, 0px) + 2px); font-size: 12px; max-width: 40vw; }
 html.mk-mobile #hud .hud-trick-live { bottom: 110px; }
+html.mk-mobile #hud .hud-glide-hint { bottom: 76px; font-size: 13px; }
 /* Options tactiles (accélération auto, gyroscope) déplacées dans la pause : seule la pastille pause reste en haut. */
 html.mk-mobile .mk-top .mk-auto,
 html.mk-mobile .mk-top .mk-gyro { display: none; }

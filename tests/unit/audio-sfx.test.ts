@@ -131,6 +131,13 @@ const PLAY: Record<SfxId, (p: SfxPlayer, t: number) => boolean> = {
   shieldBlock: (p, t) => p.shieldBlock(t),
   signature: (p, t) => p.signature(t),
   lap: (p, t) => p.lap(t),
+  glideOpen: (p, t) => p.glideOpen(t),
+  glideClose: (p, t) => p.glideClose(t),
+  airRing: (p, t) => p.airRing(t, 2),
+  glideLand: (p, t) => p.glideLand(t),
+  glideMiss: (p, t) => p.glideMiss(t),
+  glideCrash: (p, t) => p.glideCrash(t),
+  glideRemote: (p, t) => p.glideOpen(t, 0.4, { ...p.T }),
 };
 
 describe('SFX — enveloppes ADSR', () => {
@@ -244,7 +251,7 @@ describe('SFX — polyphonie et répétition', () => {
     const p = new SfxPlayer(T);
     let played = 0;
     for (let i = 0; i < 200; i++) {
-      const id = (Object.keys(PLAY) as SfxId[])[i % 22];
+      const id = (Object.keys(PLAY) as SfxId[])[i % Object.keys(PLAY).length];
       if (PLAY[id](p, 1 + i * 0.001)) played++;
       expect(T.budget.active).toBeLessThanOrEqual(24);
     }

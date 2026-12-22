@@ -146,6 +146,12 @@ export class ControlsScreen {
     this.testHist = el('ol', 'ctl-test-log', tester);
     this.kb = el('div', 'controls-kb', box);
     this.table = el('table', 'controls-table', box);
+    el(
+      'p',
+      'controls-hint ctl-glide',
+      box,
+      'En vol (parachute doré) : <b>Drift</b> maintenu = piquer · <b>Freiner</b> = planer plus loin · manette : stick avant / arrière.',
+    );
     this.msg = el('p', 'controls-msg', box);
     const btns = el('div', 'menu-buttons controls-buttons', box);
     const def = el('button', 'menu-btn ctl-default', btns, 'Par défaut');

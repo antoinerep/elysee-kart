@@ -18,6 +18,8 @@ export interface GhostPose {
   driftDir: number;
   boosting: boolean;
   airborne: boolean;
+  /** Parachute ouvert (vol plané). */
+  gliding: boolean;
   trick: TrickKind | null;
   /** 0..1 */
   trickProgress: number;
@@ -28,7 +30,7 @@ export interface GhostPose {
 }
 
 export function createPose(): GhostPose {
-  return { x: 0, y: 0, z: 0, yaw: 0, ux: 0, uy: 1, uz: 0, dvy: 0, driftDir: 0, boosting: false, airborne: false, trick: null, trickProgress: 0, before: false, ended: false };
+  return { x: 0, y: 0, z: 0, yaw: 0, ux: 0, uy: 1, uz: 0, dvy: 0, driftDir: 0, boosting: false, airborne: false, gliding: false, trick: null, trickProgress: 0, before: false, ended: false };
 }
 
 function wrap(a: number): number {
@@ -73,6 +75,7 @@ export class GhostPlayback {
     out.driftDir = d === 1 ? -1 : d === 2 ? 1 : 0;
     out.boosting = (fl & 4) !== 0;
     out.airborne = (fl & 64) !== 0;
+    out.gliding = (fl & 128) !== 0;
     const tk = (fl >> 3) & 7;
     out.trick = tk >= 1 && tk <= TRICK_KINDS.length ? TRICK_KINDS[tk - 1] : null;
     // progression lissée entre les deux échantillons quand la même figure continue

@@ -128,7 +128,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
     wallHalfWidth: base.wallHalfWidth,
     length: base.length,
     spawn: { position: mx(base.spawn.position), forward: mx(base.spawn.forward) },
-    ramps: base.ramps.map((r) => ({ position: mx(r.position), forward: mx(r.forward), launchUp: r.launchUp })),
+    ramps: base.ramps.map((r) => ({ position: mx(r.position), forward: mx(r.forward), launchUp: r.launchUp, ...(r.glide ? { glide: { ...r.glide } } : {}) })),
     sampleGround,
     project,
     environment: base.environment,
@@ -143,8 +143,11 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
       b.position.set(-a.position.x, a.position.y, a.position.z);
       b.forward.set(-a.forward.x, a.forward.y, a.forward.z);
       b.launchUp = a.launchUp;
+      b.glide = a.glide; // vol plané : les paramètres t sont invariants par symétrie
     }
   };
+  if (base.airRings) out.airRings = base.airRings.map((r) => ({ position: mx(r.position), forward: mx(r.forward), radius: r.radius }));
+  if (base.airCoins) out.airCoins = base.airCoins.map(mx);
   if (base.itemBoxes) out.itemBoxes = base.itemBoxes.map(mx);
   if (base.checkpoints) out.checkpoints = base.checkpoints.slice();
   if (base.gridSlots) out.gridSlots = base.gridSlots.map((g) => ({ position: mx(g.position), forward: mx(g.forward) }));

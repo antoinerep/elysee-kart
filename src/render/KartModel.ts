@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import type { CharacterDef } from '../core/types';
 import { buildCharacterKart } from './characters';
 import { characterGradient } from './characters/builder';
+import { GlideCanopy } from './GlideCanopy';
 import { HeadLook, type HeadLookKart } from './HeadLook';
 import type { TrickKind } from '../core/types';
 
@@ -61,6 +62,9 @@ export interface KartVisualState extends HeadLookKart {
   readonly trickActive: boolean;
   readonly trickKind: TrickKind;
   readonly wheelSpin: number;
+  /** Vol plané : parachute ouvert et tangage −1 (redressé) … +1 (piqué). */
+  readonly gliding?: boolean;
+  readonly glidePitch?: number;
 }
 
 export interface KartModelOptions {
@@ -103,6 +107,8 @@ export class KartModel {
   opacity = 1;
   /** Niveau de détail (écran partagé) : 0 = complet, 1 = sans roues, 2 = sans roues ni visage. */
   private lod = 0;
+  /** Parachute doré (vol plané) : +1 draw call en vol seulement. */
+  readonly canopy: GlideCanopy;
   private readonly faceMesh: THREE.Object3D | null;
 
   constructor(def: CharacterDef, opts: KartModelOptions = {}) {
@@ -123,6 +129,8 @@ export class KartModel {
     // Le visage est une décalcomanie collée à la tête : son ombre est celle de la tête (−1 draw call d'ombre par kart).
     this.faceMesh = this.root.getObjectByName('driver-face') ?? null;
     if (this.faceMesh) this.faceMesh.castShadow = false;
+    this.canopy = new GlideCanopy(def);
+    this.root.add(this.canopy.mesh);
     this.prepareFade();
   }
 
@@ -188,6 +196,10 @@ export class KartModel {
     } else {
       this.body.rotation.z = kart.drifting ? kart.driftDir * 0.06 : 0;
     }
+    const cp = this.canopy;
+    cp.update(kart.gliding ?? false, kart.steer, kart.glidePitch ?? 0, dt);
+    this.body.rotation.z += cp.roll;
+    this.body.rotation.x = cp.pitch;
 
     const p = kart.trickProgress;
     const ang = kart.trickActive ? easeInOut(p) * Math.PI * 2 : 0;

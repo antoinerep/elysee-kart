@@ -3,6 +3,30 @@
 Légende : `[ ]` à faire · `[x]` validé par `agent-qa-tester` · (agent) = propriétaire.
 Chaque milestone se termine par `npm run test:all` vert puis **revue humaine** avant de passer au suivant.
 
+## File de travail (mise à jour : 2026-12-22)
+Règles du PO : **une tâche par agent**, 2 agents au plus et un seul qui lance des tests lourds ; publier chaque sujet dès qu'il est vert.
+Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau retour s'ajoute ici avant d'être lancé.
+
+| # | Sujet | Urgence | Effort | État |
+|---|---|---|---|---|
+| 1 | v0.4 : relais de secours en ligne, choix « 2 joueurs » visible | — | — | **publié le 2026-12-22 (v0.4.0)**, essai par vrais relais publics réussi ; à confirmer chez les joueurs bloqués |
+| 2 | Mobile : voir le code qu'on tape pour rejoindre | bloquant | — | écrit, à vérifier et publier |
+| 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | écrit, en test avant publication |
+| 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | écrit, en test avant publication |
+| 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | haute | faible | en cours |
+| 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | à la suite, puis publication en **v0.5** (demande du PO) |
+| 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit, à vérifier et publier |
+| 7 | Anglais | moyenne | moyen | commencé, en pause |
+| 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
+| 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
+| 10 | Tests unitaires plus rapides : garder l'essentiel, retirer les redondants, mesurer avant/après | basse | moyen | à faire (demande du PO, non prioritaire) |
+| 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) |
+| 11 | Pilotes de l'Atelier visibles en ligne | basse | moyen | à faire |
+| 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
+| 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
+| 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
+| 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
+
 ## Phase 0 — Recherche & cadrage
 - [x] Rapport de recherche technique, roster 2027, repères des 4 villes, DA → `docs/RESEARCH.md` (agent-researcher)
 - [x] GDD initial + auto-critique & améliorations → `DESIGN.md` (agent-game-designer)
@@ -78,6 +102,30 @@ _Spécifications : DESIGN.md §12 (multijoueur) et §13 (mobile). Hébergement s
 - [ ] M6.14 PWA et hébergement : `base: './'`, manifeste, icônes générées au build, service worker (solo hors ligne), workflow GitHub Pages et `.gitlab-ci.yml`. Test : Lighthouse « installable », jeu solo chargé hors ligne après une première visite (agent-engine-dev)
 - [x] M6.16 Perf « le jeu lagge » (Mac Retina) : profil par circuit (`docs/PERF.md`), pixelRatio plafonné à 1,5 + résolution dynamique (paliers 1,5/1,25/1,0/0,85), préréglages Graphismes Auto/Haute/Moyenne/Basse (touche G, `src/render/Quality.ts`, `src/ui/GraphicsSettings.ts`, localStorage), plus de re-sélection de programme par draw (matériaux partagés entre variantes, DoubleSide transparent, ombres instanciées), préchauffage des shaders (compile + rendu 1 px), pools de particules vides non dessinés, FPS HUD à 4 Hz, `MAX_STEPS_PER_FRAME` 8 → 5. Tests : `tests/unit/perf-quality.test.ts`, `tests/unit/perf-hud.test.ts`, e2e `tests/e2e/perf.spec.ts` (DPR 2, Paris/Rome, p95 rapporté) (agent-engine-dev)  <!-- QA v0.3 : e2e vert (2026-12-21) -->
 - [ ] M6.15 Validation QA M6 : `npm run test:all`, essai réel à 2 machines sur 2 réseaux différents (4G + Wi-Fi), essai réel sur un iPhone et un Android (agent-qa-tester)
+
+## Jalon « Vol plané — le Parachute doré »
+_Spécifications : DESIGN.md §15 (règles validées par le PO, document à jour). Essai sur 3 circuits, puis revue du PO avant toute extension._
+- [x] VP.1 Moteur : contrat `types.ts` (tremplin de vol, portes, anneaux), constantes `GLIDE_*` dans `tuning.ts`, décollage → figure → ouverture automatique → vol de 2 à 4 s, piquer (drift) / se redresser (frein), stick avant/arrière à la manette, boost si l'atterrissage est aligné. Les tremplins ordinaires ne changent pas (agent-engine-dev)
+- [x] VP.2 Moteur : parachute fermé en cas de perte de contrôle, portes dans l'ordre, vol plafonné, replacement sans gain de temps. Tests unitaires sur chaque règle (agent-engine-dev)
+- [ ] VP.3 Rendu : tremplin de vol reconnaissable, 16 parachutes (DESIGN §15.7) et celui de l'Atelier, anneaux, caméra de vol, aide à l'écran ; parachutes et anneaux instanciés ou fusionnés (agent-engine-dev)
+- [ ] VP.4 En ligne et variantes : état du vol dans les snapshots, version de protocole, miroir, écran partagé, tactile (agent-engine-dev)
+- [ ] VP.5 Zone Monistrol : grand saut de la Marmite, deux lignes, réception au pied de la remontée (agent-track-artist)
+- [ ] VP.6 Zone Marseille : du Vallon des Auffes à la passe du Vieux-Port, boîtes de la Corniche déplacées ; tracé à valider par le PO (agent-track-artist)
+- [ ] VP.7 Zone Repas présidentiel : vol en virage entre les deux branches de la table, réception dégagée dans l'allée intérieure ouest (agent-track-artist)
+- [ ] VP.8 Pièces en l'air sur les deux lignes de chaque zone (agent-engine-dev)
+- [ ] VP.9 Bots : pilotage du vol, choix de la ligne selon le niveau et la personnalité, ligne sûre quand ils attendent un humain (agent-ai-gameplay)
+- [ ] VP.10 Sons : ouverture, souffle du vol, anneau, atterrissage aligné, dans la palette du DESIGN §8.1 (agent-ai-gameplay)
+- [ ] VP.11 Reporter les valeurs mesurées dans DESIGN §15 et retirer les ⏳ (agent-game-designer)
+- [ ] VP.12 QA : `npm run test:all`, critères du DESIGN §15.9 (durée de vol par niveau, gains sûre / risquée / raccourci, aucune chute gagnante, bots en normal et miroir, FPS et draw calls), puis essai du PO (agent-qa-tester)
+_QA du 2026-12-22 (en pause) : VP.1 et VP.2 vérifiés (Vitest 1155/1155, vol au clavier sur les 3 zones en normal et miroir ; stick de manette non essayé dans le jeu). Reste : portée avec pièces (VP.5 à VP.8), draw calls et temps d'image (VP.3, VP.9), tactile (VP.4), écoute des sons (VP.10)._
+
+## Idées à arbitrer
+_Proposées, **non validées par le PO** : ne pas commencer sans son accord._
+- [ ] Défis et déblocages : objectifs par circuit ou par pilote, récompenses visuelles seulement
+- [ ] Pilotes de l'Atelier visibles en ligne : transmettre leur apparence aux autres postes, avec le même filtre de nom
+- [ ] Tutoriel étoffé : raccourcis, aspiration, signatures, vol plané
+- [ ] Courses en équipe : deux camps, points additionnés ; équipes à former sans opposer de vrais partis
+- [ ] Défi du jour : même circuit, même pilote et même tirage pour tous, sans serveur
 
 ## QA v0.3 (2026-12-21) — voir `docs/QA-v03.md`
 Vérifié : build/tsc, 729 tests unitaires, e2e 119 verts (hors `online-real`, volontairement désactivé), 12 circuits + 15 variantes (1 tour / 25 s, 8 karts, 0 erreur console, draw calls max 147, ~60 FPS headless).

@@ -10,6 +10,9 @@
  * Rentabilité (`estimateShortcut`, `shortcutGain`) : modèle de temps à pas fixe avec la même physique
  * longitudinale que `Kart` (surfaces, pads de boost, moteur, survitesse, lacet), et, pour un bot qui drifte, les
  * mini-turbos qu'il prend sur la ligne principale. La route évaluée est exactement celle que suit le bot.
+ * Vol plané : une ligne qui franchit la lèvre d'un tremplin `glide` est parcourue en vol jusqu'à l'atterrissage (mêmes
+ * formules que `physics/glide.ts`, posture neutre) : vitesse de vol, ni virage à freiner, ni drift, ni pad survolé,
+ * puis boost d'atterrissage. La route du raccourci subit la même règle si elle prend le tremplin.
  * Tout dépend du tracé conseillé et de `sampleGround` : un circuit refondu (pads, tracé) est réévalué sans
  * constante par circuit.
  */
@@ -19,6 +22,7 @@ import { getTrackSampler } from './trackSampler';
 import { getRacingLine, type RacingLine } from './racingLine';
 import * as A from './aiTuning';
 import * as P from '../physics/tuning';
+import { glideSink, stepGlideSpeed, stepGlideVertical } from '../physics/glide';
 
 /** Polyligne roulée (pas ≈ 1 m) : points lissés, abscisse cumulée, courbure absolue. */
 export interface BotRoute {
@@ -281,6 +285,23 @@ interface EvalPath {
   mult: Float64Array;
   offroad: Uint8Array;
   boost: Uint8Array;
+  /** Hauteur du sol (m ; NaN : vide) et, à la lèvre d'un tremplin de vol, vitesse verticale d'envol (m/s ; 0 ailleurs). */
+  height: Float64Array;
+  launch: Float64Array;
+}
+
+/** Vitesse d'envol si (x, z) vient de quitter un tremplin de vol (le plus proche, comme `Kart`), sinon 0. */
+function glideLaunch(track: TrackData, x: number, z: number, dx: number, dz: number): number {
+  let best = P.RAMP_SEARCH_RADIUS * P.RAMP_SEARCH_RADIUS;
+  let out = 0;
+  for (const r of track.ramps) {
+    const d = (r.position.x - x) ** 2 + (r.position.z - z) ** 2;
+    if (d >= best) continue;
+    best = d;
+    const fwd = dx * r.forward.x + dz * r.forward.z >= Math.hypot(dx, dz) * P.GLIDE_RAMP_MIN_DOT;
+    out = r.glide && fwd ? r.launchUp : 0;
+  }
+  return out;
 }
 
 /**
@@ -301,10 +322,17 @@ function profile(
   const mult = new Float64Array(m);
   const offroad = new Uint8Array(m);
   const boost = new Uint8Array(m);
+  const height = new Float64Array(m);
+  const launch = new Float64Array(m);
+  let onRamp = false;
   for (let i = 0; i < m; i++) {
     ds[i] = Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i]);
     c[i] = curv[i];
     let g = track.sampleGround(xs[i], zs[i]);
+    height[i] = g ? g.height : NaN;
+    const ramp = g !== null && g.surface === 'ramp';
+    if (onRamp && !ramp) launch[i] = glideLaunch(track, xs[i], zs[i], xs[i + 1] - xs[i], zs[i + 1] - zs[i]);
+    onRamp = ramp;
     if (padX && padZ && !Number.isNaN(padX[i])) {
       const gp = track.sampleGround(padX[i], padZ[i]);
       if (gp && gp.surface === 'boost') g = gp;
@@ -313,7 +341,7 @@ function profile(
     offroad[i] = g && g.surface === 'offroad' ? 1 : 0;
     boost[i] = g && g.surface === 'boost' ? 1 : 0;
   }
-  return { ds, curv: c, mult, offroad, boost };
+  return { ds, curv: c, mult, offroad, boost, height, launch };
 }
 
 /** Performances d'un kart utilisées par le modèle (stats publiques + difficulté + profil de pilotage). */
@@ -372,7 +400,8 @@ function pathTime(p: EvalPath, perf: KartPerf, v0: number, driftLevel: number, n
   const slope = (yawLow - perf.yaw) / perf.vmax;
   const pace = perf.pace ?? 1;
   for (let i = 0; i < m; i++) cap[i] = p.curv[i] > 1e-4 ? yawLow / (p.curv[i] + slope) : Infinity;
-  for (let i = m - 2; i >= 0; i--) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] * cap[i + 1] + 2 * A.AI_SHORTCUT_EVAL_BRAKE * p.ds[i]));
+  // Un virage situé après une lèvre de vol est survolé : il ne fait pas freiner avant l'envol.
+  for (let i = m - 2; i >= 0; i--) if (p.launch[i + 1] <= 0) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] * cap[i + 1] + 2 * A.AI_SHORTCUT_EVAL_BRAKE * p.ds[i]));
   const dt = A.AI_SHORTCUT_EVAL_DT;
   let i = 0;
   let along = 0;
@@ -387,7 +416,44 @@ function pathTime(p: EvalPath, perf: KartPerf, v0: number, driftLevel: number, n
   let cool = 0;
   const target = DRIFT_THRESH[Math.max(0, Math.min(3, driftLevel))];
   const minHeading = perf.driftMinHeading ?? 0.4;
+  let air = false;
+  let y = 0;
+  let vy = 0;
+  let airT = 0;
   while (i < m && t < 120) {
+    if (!air && p.launch[i] > 0) {
+      air = true;
+      drifting = false;
+      y = i > 0 ? p.height[i - 1] : p.height[i];
+      vy = p.launch[i];
+      airT = 0;
+    }
+    if (air) {
+      const open = airT >= P.GLIDE_OPEN_DELAY && airT < P.GLIDE_OPEN_DELAY + P.GLIDE_MAX_TIME;
+      if (open) {
+        v = stepGlideSpeed(v, perf.vmax * (boostT > 0 ? Math.min(boostMult, P.GLIDE_BOOST_MULT_MAX) : P.GLIDE_SPEED_MULT), dt);
+        vy = stepGlideVertical(vy, glideSink(0, perf.vmax), dt);
+      } else vy -= P.GRAVITY * dt;
+      y += vy * dt;
+      airT += dt;
+      t += dt;
+      boostT = Math.max(0, boostT - dt);
+      let step = v * dt;
+      // Une seule envolée à la fois : la lèvre est déjà franchie.
+      while (i < m && along + step >= p.ds[i]) {
+        step -= p.ds[i] - along;
+        along = 0;
+        i++;
+      }
+      along += step;
+      if (i < m && vy <= 0 && y <= p.height[i]) {
+        air = false;
+        onBoost = false;
+        boostMult = Math.max(boostT > 0 ? boostMult : 1, P.GLIDE_LAND_BOOST_MULT);
+        boostT = Math.max(boostT, P.GLIDE_LAND_BOOST_DURATION);
+      }
+      continue;
+    }
     const isBoost = p.boost[i] === 1;
     if (isBoost && !onBoost) {
       boostMult = boostT > 0 ? Math.max(boostMult, P.BOOST_PAD_MULT) : P.BOOST_PAD_MULT;

@@ -11,8 +11,9 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { PropKit, REP, repasMaterial } from './kit';
-import { KNIFE_BRIDGE, NAPKIN_RAMP, PARQUET_Y, PILLARS, PLATES, REPAS, STAINS } from './layout';
+import { GAP_TRAY_HALF, KNIFE_BRIDGE, NAPKIN_RAMP, PARQUET_Y, PILLARS, PLATES, REPAS, STAINS } from './layout';
 import { CONVIVES, CONVIVE_SCALE, buildConvives, type Convives } from './convives';
+import { buildRepasFlight } from './flight';
 import { fluteGeometry, forkGeometry, instanced, knifeGeometry, plateGeometry, spoonGeometry, wineGlassGeometry, type Placement } from './tableware';
 
 export interface RepasDecorSpec {
@@ -23,6 +24,8 @@ export interface RepasDecorSpec {
   turbos: Array<{ center: THREE.Vector3; length: number; half: number }>;
   bottle: { x: number; z0: number; z1: number; r: number };
   plateRise: number;
+  /** Zone de vol : pied du tremplin (abscisse) et réception (m depuis le pied). */
+  flight: { footS: number; landing: readonly [number, number] };
 }
 
 export interface RepasDecor {
@@ -209,16 +212,19 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   skirt(-VH, Z1, VH, Z1, 0, 1);
 
   // ══════════════════════════════════════════════════════════ Lustres et fanions
-  const chandeliers: Array<[number, number]> = [
+  const chandeliers: Array<[number, number, number?]> = [
     [0, -205],
     [-72, -60],
     [72, -60],
     [-72, 120],
     [72, 120],
-    [0, 70],
+    // Deux lustres descendus au-dessus du vol : on passe dessous (bas des pampilles ≥ 24 m, sans collision)
+    [-3, REPAS.jumpZ + 2, 36],
+    [-46, REPAS.jumpZ + 52, 38],
   ];
-  const CH_Y = 95;
-  for (const [cx, cz] of chandeliers) {
+  const HIGH_Y = 95;
+  for (const [cx, cz, low] of chandeliers) {
+    const CH_Y = low ?? HIGH_Y;
     room.prim('cyl6', cx, (CH_Y + CEIL) / 2 + 10, cz, 0.6, CEIL - CH_Y - 20, 0.6, REP.goldDark); // chaîne
     room.prim('cone8', cx, CH_Y + 18, cz, 5, 10, 5, REP.gold, 0, undefined, Math.PI); // coupe haute
     room.prim('cyl8', cx, CH_Y + 6, cz, 1.6, 24, 1.6, REP.gold); // fût
@@ -246,7 +252,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     for (let i = 0; i < n; i++) {
       const u0 = (i + 0.15) / n;
       const u1 = (i + 0.85) / n;
-      const sag = (u: number): number => CH_Y + 22 - 14 * Math.sin(Math.PI * u);
+      const sag = (u: number): number => HIGH_Y + 22 - 14 * Math.sin(Math.PI * u);
       const p0 = V(a[0] + (b[0] - a[0]) * u0, sag(u0), a[1] + (b[1] - a[1]) * u0);
       const p1 = V(a[0] + (b[0] - a[0]) * u1, sag(u1), a[1] + (b[1] - a[1]) * u1);
       const um = (u0 + u1) / 2;
@@ -261,8 +267,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   garland([0, -205], [-72, -60]);
   garland([72, -60], [72, 120]);
   garland([-72, -60], [-72, 120]);
-  garland([72, 120], [0, 70]);
-  garland([-72, 120], [0, 70]);
+  garland([72, 120], [-72, 120]);
 
   // ══════════════════════════════════════════════════════════ Grandes pièces de service
   // Bouteille couchée en tunnel (allée extérieure est)
@@ -383,26 +388,29 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     addGeo(props, new THREE.OctahedronGeometry(1.6, 0), REP.gold, cx, h + 2.5, cz);
   }
 
-  // Plateau de service incliné + desserte sous le grand saut
+  buildRepasFlight(props, { track, ...spec.flight });
+
+  // Plateau de service incliné + desserte sous le vol (traversé en biais : plus profond que la piste)
   {
     const z = REPAS.jumpZ;
     const drop = -6;
     const span = 2 * VH;
     const ang = Math.atan2(-drop, span);
     const L = Math.hypot(span, drop);
-    addGeo(props, new THREE.BoxGeometry(L, 0.4, 2 * W + 2), REP.silver, 0, drop / 2 - 0.25, z, 0, 0, -ang);
-    for (const s of [-1, 1]) addGeo(props, new THREE.BoxGeometry(L, 0.9, 0.5), REP.gold, 0, drop / 2 + 0.1, z + s * (W + 1), 0, 0, -ang);
+    const D = GAP_TRAY_HALF;
+    addGeo(props, new THREE.BoxGeometry(L, 0.4, 2 * D), REP.silver, 0, drop / 2 - 0.25, z, 0, 0, -ang);
+    for (const s of [-1, 1]) addGeo(props, new THREE.BoxGeometry(L, 0.9, 0.5), REP.gold, 0, drop / 2 + 0.1, z + s * D, 0, 0, -ang);
     for (const [lx, lz] of [
-      [-VH + 1, z - W],
-      [VH - 1, z - W],
-      [-VH + 1, z + W],
-      [VH - 1, z + W],
+      [-VH + 1, z - D + 1],
+      [VH - 1, z - D + 1],
+      [-VH + 1, z + D - 1],
+      [VH - 1, z + D - 1],
     ] as const) {
       const yTop = drop + ((VH - lx) / span) * -drop - 0.6;
       addGeo(props, new THREE.CylinderGeometry(0.5, 0.5, yTop - PARQUET_Y - 3, 6), REP.goldDark, lx, (yTop + PARQUET_Y + 3) / 2, lz);
       addGeo(props, new THREE.SphereGeometry(1.4, 8, 5), REP.black, lx, PARQUET_Y + 1.4, lz);
     }
-    addGeo(props, new THREE.BoxGeometry(span - 1, 0.6, 2 * W), REP.silverDark, 0, PARQUET_Y + 14, z);
+    addGeo(props, new THREE.BoxGeometry(span - 1, 0.6, 2 * D - 2), REP.silverDark, 0, PARQUET_Y + 14, z);
     addGeo(props, new THREE.CylinderGeometry(5, 6, 6, 10), REP.choux, 0, PARQUET_Y + 17.3, z); // gâteau de secours
   }
 
@@ -506,7 +514,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   const tryPlace = (fn: (x: number, z: number) => void, x: number, z: number, r: number): void => {
     if (clearOfTrack(x, z, r)) fn(x, z);
   };
-  tryPlace(candelabra, 30, 0, 5);
+  tryPlace(candelabra, 34, -18, 5);
   tryPlace(candelabra, -32, -10, 5);
   tryPlace(candelabra, -40, -228, 5);
   tryPlace(candelabra, 118, 20, 5);

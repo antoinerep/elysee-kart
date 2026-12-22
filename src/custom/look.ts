@@ -546,5 +546,5 @@ export function customKartBuilder(d: CustomDriverData): (b: PartBuilder, S: Shap
 /** Apparence complète à enregistrer dans render/characters (`registerCustomLook`). */
 export function buildCustomLook(d: CustomDriverData): CustomLook {
   const face = customFaceSpec(d);
-  return { face, driver: customDriverSpec(d, face), kart: customKartBuilder(d), wheel: d.wheels };
+  return { face, driver: customDriverSpec(d, face), kart: customKartBuilder(d), wheel: d.wheels, decal: d.decal };
 }

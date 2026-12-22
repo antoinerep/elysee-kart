@@ -196,9 +196,9 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ThemeId[];
-  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin'];
+  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet'];
 
-  it('menu + 8 thèmes de course (essai + 7 villes) + 4 jingles, couleur locale', () => {
+  it('menu + 9 thèmes de course (essai + 7 villes + banquet) + 4 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE, 'menu'].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
@@ -210,6 +210,7 @@ describe('Bande-son composée (partitions)', () => {
     expect(THEMES.lille.instruments.lead).toBe('brass');
     expect(THEMES.campaign.instruments.lead).toBe('synth');
     expect(THEMES.berlin.instruments.bass).toBe('synthbass');
+    expect(THEMES.banquet.meter.stepsPerBar).toBe(12);
     expect(THEMES.berlin.bpm).toBeGreaterThanOrEqual(130);
     expect(THEMES.berlin.bpm).toBeLessThanOrEqual(136);
   });
@@ -340,6 +341,8 @@ describe('Bande-son composée (partitions)', () => {
     expect(themeForTrack('lyon')).toBe('lyon');
     expect(themeForTrack('Spree Express')).toBe('berlin');
     expect(themeForTrack('berlin')).toBe('berlin');
+    expect(themeForTrack('Repas présidentiel')).toBe('banquet');
+    expect(themeForTrack('repas')).toBe('banquet');
     expect(themeForTrack("Circuit d'essai")).toBe('campaign');
   });
 });

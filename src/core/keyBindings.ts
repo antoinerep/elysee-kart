@@ -831,6 +831,7 @@ export function splitControlsHtml(player: 0 | 1): string {
   return `<table class="split-keys">
 <tr><td>Piloter</td><td>${dirsHtml(b)}${gas}</td></tr>
 <tr><td>Drift / saut</td><td>${kbdList(b.drift)}</td></tr>
+<tr><td>En vol</td><td>${kbdList(b.drift, 1)} piquer · ${kbdList(b.down, 1)} planer</td></tr>
 <tr><td>Objet</td><td>${kbdList(b.item)}</td></tr>
 <tr><td>Signature</td><td>${kbdList(b.signature)}</td></tr>
 <tr><td>Replacer</td><td>${kbdList(b.reset, 1)}</td></tr>
@@ -849,6 +850,7 @@ export function soloControlsHtml(): string {
 <tr><td>Tourner</td><td>${kbdList(b.left)} · ${kbdList(b.right)} · stick gauche</td></tr>
 <tr><td>Saut / Drift</td><td>maintenir ${kbdList(b.drift)} + direction · RB / LB</td></tr>
 <tr><td>Figure (en l'air)</td><td>${kbdList(b.drift, 1)} ou une direction · RB/LB ou coup de stick</td></tr>
+<tr><td>Parachute doré</td><td>maintenir ${kbdList(b.drift, 1)} : piquer · ${kbdList(b.down, 1)} : planer plus loin · stick avant / arrière</td></tr>
 <tr><td>Objet</td><td>${kbdList(b.item)} · X</td></tr>
 <tr><td>Signature</td><td>${kbdList(b.signature)} · Y</td></tr>
 <tr><td>Replacer le kart</td><td>${kbdList(b.reset, 1)} · Back / Select</td></tr>

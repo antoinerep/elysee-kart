@@ -148,7 +148,7 @@ référence. L'écart est au plus de 0,23 s sur les 13 circuits et toutes leurs 
 | Bruxelles | 1,37 | 1,28 | −1,25 | +0,23 | +0,32 | −0,23 | +0,85 |
 | Londres | 1,51 | 1,50 | −1,4 | +0,53 | +0,16 | +0,53 | +0,63 |
 | Venise | 1,36 | 1,23 | −1,1 | −0,28 | +0,59 | −0,40 | +1,28 |
-| Repas présidentiel | 1,12 | 1,10 | — | +1,62 | +1,27 | +1,58 | +1,52 |
+| Repas présidentiel (vol plané, 2026-12-22) | 1,12 | 1,10 | — | +0,95 | +1,19 | +1,25 | +1,15 |
 
 « Mesuré » et « Estimé » : 150cc sans drift. Ces valeurs sont identiques en miroir. « Décision » : gain estimé
 par un bot de ce niveau, de 70 m avant l'entrée à 70 m après la sortie, avec ses mini-turbos sur la ligne

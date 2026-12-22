@@ -33,6 +33,7 @@ import {
   inRange,
   isCobbleT,
 } from './layout';
+import { addLandingMarks } from './flight';
 import { STREAM_SHORTCUT } from './stream';
 import type { DecorCtx } from './shared';
 
@@ -430,6 +431,8 @@ export function addGroundOverlay(ctx: DecorCtx): void {
       }
     }
   }
+
+  addLandingMarks(ctx, walks); // réception du vol plané
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

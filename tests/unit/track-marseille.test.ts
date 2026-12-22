@@ -90,7 +90,7 @@ describe('circuit de Marseille — Corniche de la Bonne Mère', () => {
     }
   });
 
-  it('3 rangées de boîtes sur la chaussée, 4 pads, 2 tremplins (grand + petit) au-dessus de l’eau', () => {
+  it('3 rangées de boîtes sur la chaussée, 4 pads, 2 tremplins (vol plané + petit) au-dessus de l’eau', () => {
     const boxes = track.itemBoxes ?? [];
     expect(boxes.length).toBeGreaterThanOrEqual(12);
     for (const b of boxes) expect(Math.abs(track.project(b).lateral)).toBeLessThanOrEqual(R);
@@ -288,6 +288,7 @@ describe('Marseille — conduite (physique + bots)', () => {
     const rampS = [t.features.rampT * t.length, t.features.smallRampT * t.length];
     const jumps = karts.map(() => [0, 0]);
     let maxLat = 0;
+    let maxFlightLat = 0;
     const dt = T.FIXED_DT;
     let time = 0;
     for (let step = 0; step < 110 * 120; step++) {
@@ -307,7 +308,9 @@ describe('Marseille — conduite (physique + bots)', () => {
         racers[i].progress = dist[i] * t.length;
         expect(Number.isFinite(k.position.y)).toBe(true);
         const pr = t.project(k.position);
-        maxLat = Math.max(maxLat, Math.abs(pr.lateral));
+        // en vol plané, le couloir s'élargit au-dessus de la mer (ligne risquée)
+        if (k.glideFlight) maxFlightLat = Math.max(maxFlightLat, Math.abs(pr.lateral));
+        else maxLat = Math.max(maxLat, Math.abs(pr.lateral));
         for (let r = 0; r < 2; r++) {
           const ds = t.spline.wrapDelta(pr.t * t.length - rampS[r]);
           if (k.airborne && ds > 0 && ds < 40) jumps[i][r]++;
@@ -324,5 +327,7 @@ describe('Marseille — conduite (physique + bots)', () => {
     for (const j of jumps) expect(j[0]).toBeGreaterThan(0);
     for (const g of gates) expect(g.passed).toBeGreaterThanOrEqual((t.checkpoints ?? []).length);
     expect(maxLat).toBeLessThanOrEqual(W);
+    expect(maxFlightLat).toBeLessThanOrEqual(t.ramps[0].glide!.halfWidth!);
+    for (const k of karts) expect(k.glideCrashCount).toBe(0);
   }, 120_000);
 });

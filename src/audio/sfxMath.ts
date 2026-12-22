@@ -86,7 +86,14 @@ export type SfxId =
   | 'hitGiven'
   | 'shieldBlock'
   | 'signature'
-  | 'lap';
+  | 'lap'
+  | 'glideOpen'
+  | 'glideClose'
+  | 'airRing'
+  | 'glideLand'
+  | 'glideMiss'
+  | 'glideCrash'
+  | 'glideRemote';
 
 export interface SfxRule {
   /** Instances simultanées max de cet effet. */
@@ -122,6 +129,13 @@ export const SFX_RULES: Readonly<Record<SfxId, SfxRule>> = {
   shieldBlock: { max: 1, gap: 0.15, len: 0.5, voices: 3 },
   signature: { max: 1, gap: 0.5, len: 0.9, voices: 5 },
   lap: { max: 1, gap: 0.5, len: 0.7, voices: 4 },
+  glideOpen: { max: 2, gap: 0.1, len: 0.5, voices: 4 },
+  glideClose: { max: 2, gap: 0.1, len: 0.25, voices: 2 },
+  airRing: { max: 3, gap: 0.06, len: 0.4, voices: 3 },
+  glideLand: { max: 2, gap: 0.2, len: 0.6, voices: 4 },
+  glideMiss: { max: 1, gap: 0.2, len: 0.45, voices: 3 },
+  glideCrash: { max: 1, gap: 0.3, len: 0.6, voices: 2 },
+  glideRemote: { max: 2, gap: 0.12, len: 0.5, voices: 4 },
 };
 
 /** Plus grand `max` de la table (taille des anneaux préalloués). */

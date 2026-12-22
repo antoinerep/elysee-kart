@@ -9,8 +9,8 @@
  *  - **Montée de la Bonne Mère** : rampe, 2 épingles (R 18), point haut ≈ 23 m sous le rocher de
  *    **Notre-Dame-de-la-Garde** (bandes blanc/vert, clocher carré, Vierge dorée émissive).
  *  - Descente vers la mer (pad), grande courbe ouverte → **Corniche** (cap nord, mer à gauche, long banc
- *    blanc, château d'If au large) : **grand tremplin** au-dessus du **Vallon des Auffes** (viaduc à
- *    arches, pointus, cabanons), boîtes 2, **petit tremplin** sur le pont de la passe (la sardine géante
+ *    blanc, château d'If au large) : boîtes 2 avant la courbe, **tremplin de vol plané** doré au-dessus du
+ *    **Vallon des Auffes** (viaduc à arches, pointus, cabanons ; réglages dans `flight.ts`), **petit tremplin** sur le pont de la passe (la sardine géante
  *    bouche le port), passage sous la passerelle **MuCEM ↔ fort Saint-Jean**.
  *  - **Le Panier** (cap est) : boucle en U qui grimpe autour d'un pâté de maisons pastel (linge au-dessus
  *    de la route) ; **raccourci** : l'escalier qui coupe tout droit (couloir pavé de 7 m, −≈1 s).
@@ -34,6 +34,7 @@ import {
   ROAD_HALF_WIDTH,
   WALL_HALF_WIDTH,
 } from '../props/marseille/layout';
+import { AUFFES_FLIGHT, flightCoins, flightRings, gildFlightRamp } from '../props/marseille/flight';
 import { buildMarseilleTerrain, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
 
@@ -43,8 +44,8 @@ export const MARSEILLE_ROAD_HALF_WIDTH = ROAD_HALF_WIDTH;
 export const MARSEILLE_WALL_HALF_WIDTH = WALL_HALF_WIDTH;
 const SAMPLES = 2000;
 
-/** Tremplins : grand (Vallon des Auffes) et petit (pont de la passe). */
-export const MARSEILLE_LAUNCH_UP_BIG = 15;
+/** Tremplins : vol plané (Vallon des Auffes) et petit (pont de la passe). */
+export const MARSEILLE_LAUNCH_UP_BIG = AUFFES_FLIGHT.launchUp;
 export const MARSEILLE_LAUNCH_UP_SMALL = 9;
 const BIG_RAMP_FOOT: readonly [number, number] = [-360, 138];
 const SMALL_RAMP_FOOT: readonly [number, number] = [-360, -6];
@@ -66,12 +67,12 @@ export const MARSEILLE_SHORTCUT = {
 const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
   { at: [-84, 38], lateral: 3 }, // Rive-Neuve
   { at: [-214, 256], lateral: 0 }, // descente de la Bonne Mère
-  { at: [-360, 178], lateral: 0 }, // élan du grand tremplin
+  { at: [-360, 178], lateral: 0 }, // élan du tremplin de vol
   { at: [-76, -140], lateral: -3 }, // sortie du Panier
 ];
 const ITEM_ANCHORS: Array<{ at: readonly [number, number]; count: number }> = [
   { at: [-128, 38], count: 5 },
-  { at: [-360, 62], count: 4 },
+  { at: [-262, 256], count: 4 }, // avant la grande courbe : aucune boîte sous le vol ni à la réception
   { at: [-306, -140], count: 4 },
 ];
 /** Portes de checkpoint (ancres monde → t). Aucune dans la boucle du Panier (raccourci légal). */
@@ -96,7 +97,7 @@ export interface MarseilleFeatures {
   /** Abscisses (m) des ponts : viaduc des Auffes, pont de la passe. */
   auffes: [number, number];
   passe: [number, number];
-  /** t du grand et du petit tremplin. */
+  /** t du tremplin de vol et du petit tremplin. */
   rampT: number;
   smallRampT: number;
   corridor: ShortcutCorridor;
@@ -165,9 +166,11 @@ export function createMarseilleTrack(): MarseilleTrack {
     groundY: BUILDER_GROUND_Y,
     groundSize: 2600,
     ramps: [
-      { t: rampT, lateral: 0, halfWidth: 4.5, length: 6, height: 1.8, launchUp: MARSEILLE_LAUNCH_UP_BIG },
+      { t: rampT, lateral: 0, halfWidth: 4.5, length: 6, height: 1.8, launchUp: MARSEILLE_LAUNCH_UP_BIG, glide: { landingT: rampT + AUFFES_FLIGHT.landing / Lp, maxTime: AUFFES_FLIGHT.maxTime, halfWidth: AUFFES_FLIGHT.halfWidth } },
       { t: smallRampT, lateral: 0, halfWidth: 4, length: 5, height: 1.1, launchUp: MARSEILLE_LAUNCH_UP_SMALL },
     ],
+    airRings: flightRings(rampT * Lp, Lp),
+    airCoins: flightCoins(rampT * Lp, Lp),
     boostPads: PAD_ANCHORS.map((p) => ({ t: tAt(p.at[0], p.at[1]), lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
@@ -208,6 +211,8 @@ export function createMarseilleTrack(): MarseilleTrack {
     if (Math.abs(pr.lateral) <= W + 0.4) return true;
     return !inBridge(pr.t * L);
   });
+
+  gildFlightRamp(track, 0);
 
   // ------------------------------------------------------------------ Escaliers du Panier (corde z = cordZ)
   const cordZ = PANIER.cordZ;
@@ -253,7 +258,7 @@ export function createMarseilleTrack(): MarseilleTrack {
   water.receiveShadow = true;
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildMarseilleDecor({ track, terrain, auffes, passe, stairs });
+  const decor = buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs });
   track.decor.add(ground, water, ...decor.meshes);
 
   // ------------------------------------------------------------------ Couloir physique du raccourci
