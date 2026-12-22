@@ -116,7 +116,7 @@ En course sur un écran 60 Hz, rien ne change encore : c'est l'objet de la passe
 
 ## Livré
 1. **Limiteur** (`src/core/FrameLimiter.ts`) : une image sur N rafraîchissements, N entier, donc jamais d'alternance.
-   60 Hz → 60, 120 → 60, 240 → 60, 144 → 72, 75 → 75, 90 → 45 : un dépassement d'un quart est toléré (`CAP_SLACK`), pour ne pas
+   60 Hz → 60, 120 → 60, 240 → 60, 144 → 72, 75 → 75, 90 → 45 : un dépassement de 30 % est toléré (`CAP_SLACK`), pour ne pas
    tomber à 37 images par seconde sur un écran 75 Hz ; « Sans limite » en réglage. Graphismes › Images par seconde, mémorisé (`elysee-kart.fpsCap`). Physique à pas fixe inchangée.
    Les seuils de la résolution dynamique et du repli mobile suivent la cadence visée.
 2. **Écrans calmes** (`src/core/framePlan.ts`) : menus et tableau final à 30 images par seconde, démo à pixelRatio 1 ;
