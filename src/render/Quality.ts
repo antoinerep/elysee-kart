@@ -13,6 +13,7 @@
  * Intégration mobile (src/mobile) : `setManaged(false)` laisse un autre système piloter pixelRatio/ombres.
  */
 import * as THREE from 'three';
+import { SHADOW_MAP } from './shadowFocus';
 
 export type GraphicsPreset = 'auto' | 'high' | 'medium' | 'low';
 export const GRAPHICS_PRESETS_ORDER: readonly GraphicsPreset[] = ['auto', 'high', 'medium', 'low'];
@@ -38,8 +39,8 @@ export interface GraphicsSettings {
 }
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
-  auto: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 2048, particleScale: 1, lodScale: 1, dynamic: true },
-  high: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 2048, particleScale: 1, lodScale: 1, dynamic: false },
+  auto: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: SHADOW_MAP, particleScale: 1, lodScale: 1, dynamic: true },
+  high: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: SHADOW_MAP, particleScale: 1, lodScale: 1, dynamic: false },
   medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.7, lodScale: 0.75, dynamic: false },
   low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
 };
@@ -50,8 +51,8 @@ export interface DynLevel {
   shadowMapSize: number;
 }
 export const DYN_LEVELS: readonly DynLevel[] = [
-  { pixelRatio: 1.5, shadowMapSize: 2048 },
-  { pixelRatio: 1.25, shadowMapSize: 2048 },
+  { pixelRatio: 1.5, shadowMapSize: SHADOW_MAP },
+  { pixelRatio: 1.25, shadowMapSize: SHADOW_MAP },
   { pixelRatio: 1.0, shadowMapSize: 1024 },
   { pixelRatio: 0.85, shadowMapSize: 1024 },
 ];
@@ -193,6 +194,10 @@ export class GraphicsQuality {
   managed = true;
   /** pixelRatio maximal imposé par l'autre système quand `managed` est faux. */
   externalRatio = 1.5;
+  /** Carte d'ombres de l'autre système quand `managed` est faux. */
+  externalShadowMap = 1024;
+  /** Plafond de la carte d'ombres (écran partagé). */
+  private shadowCap = Infinity;
   /** Plafond passager (démo derrière les menus), appliqué quel que soit le système qui pilote. */
   private ratioCap = Infinity;
   /** Changements de palier dynamiques (debug / tests). */
@@ -244,6 +249,23 @@ export class GraphicsQuality {
     this.applyRatio();
   }
 
+  /** Plafonne la carte d'ombres (Infinity = aucun plafond). */
+  setShadowCap(cap: number): void {
+    this.shadowCap = cap;
+    this.applyShadowMap();
+  }
+
+  private applyShadowMap(): void {
+    const s = this.settings;
+    const own = !this.managed ? this.externalShadowMap : s.dynamic ? Math.min(s.shadowMapSize, this.dyn.current.shadowMapSize) : s.shadowMapSize;
+    const size = Math.min(own, this.shadowCap);
+    const sh = this.t.sun.shadow;
+    if (sh.mapSize.x === size) return;
+    sh.mapSize.set(size, size);
+    sh.map?.dispose();
+    sh.map = null;
+  }
+
   applyRatio(): void {
     const pr = this.targetPixelRatio();
     if (Math.abs(this.t.renderer.getPixelRatio() - pr) > 1e-3) this.t.renderer.setPixelRatio(pr);
@@ -258,10 +280,9 @@ export class GraphicsQuality {
   /** Applique pixelRatio, ombres, particules, LOD (idempotent ; recompile seulement si les ombres basculent). */
   apply(): void {
     if (!this.managed) return;
-    const { renderer, scene, sun, particles } = this.t;
+    const { renderer, scene, particles } = this.t;
     const s = this.settings;
     this.applyRatio();
-    const shadowSize = s.dynamic ? Math.min(s.shadowMapSize, this.dyn.current.shadowMapSize) : s.shadowMapSize;
     if (renderer.shadowMap.enabled !== s.shadows) {
       renderer.shadowMap.enabled = s.shadows;
       scene.traverse((o) => {
@@ -271,11 +292,7 @@ export class GraphicsQuality {
         else m.needsUpdate = true;
       });
     }
-    if (sun.shadow.mapSize.x !== shadowSize) {
-      sun.shadow.mapSize.set(shadowSize, shadowSize);
-      sun.shadow.map?.dispose();
-      sun.shadow.map = null;
-    }
+    this.applyShadowMap();
     particles.densityScale = s.particleScale;
     this.t.onLodScale?.(s.lodScale);
     this.onChange?.();

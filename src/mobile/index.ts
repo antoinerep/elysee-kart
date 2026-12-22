@@ -164,6 +164,7 @@ export function setupMobile(game: Game): MobileDebug {
     applyQuality(targets(), level);
     if (!game.graphics.managed) {
       game.graphics.externalRatio = QUALITY_PRESETS[level].maxPixelRatio;
+      game.graphics.externalShadowMap = QUALITY_PRESETS[level].shadowMapSize;
       game.graphics.applyRatio(); // plafond des menus conservé
     }
   };

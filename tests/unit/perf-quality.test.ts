@@ -35,9 +35,9 @@ function untilLevel(d: DynamicResolution, ms: number, level: number, maxSec: num
 }
 
 describe('Résolution dynamique', () => {
-  it('paliers 1,5 → 1,25 → 1,0 → 0,85 (ombres 2048 puis 1024)', () => {
+  it('paliers 1,5 → 1,25 → 1,0 → 0,85 (ombres 1536 puis 1024)', () => {
     expect(DYN_LEVELS.map((l) => l.pixelRatio)).toEqual([1.5, 1.25, 1, 0.85]);
-    expect(DYN_LEVELS.map((l) => l.shadowMapSize)).toEqual([2048, 2048, 1024, 1024]);
+    expect(DYN_LEVELS.map((l) => l.shadowMapSize)).toEqual([1536, 1536, 1024, 1024]);
   });
 
   it('baisse d’un palier quand la moyenne > 17,5 ms sur 1 s, au plus un palier par délai', () => {
@@ -215,5 +215,18 @@ describe('budget du limiteur', () => {
     expect(d.level).toBe(0);
     for (let i = 0; i < 300; i++) d.push(45, 45, 33.3);
     expect(d.level).toBeGreaterThan(0);
+  });
+});
+
+describe('écran partagé', () => {
+  it('écran partagé : un changement de palier garde la petite carte d’ombres', () => {
+    const sun = new THREE.DirectionalLight();
+    const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun, particles: { densityScale: 1 } }, 'auto');
+    q.setShadowCap(1024);
+    q.dyn.reset(1);
+    q.apply();
+    expect(sun.shadow.mapSize.x).toBe(1024);
+    q.setShadowCap(Infinity);
+    expect(sun.shadow.mapSize.x).toBe(1536);
   });
 });

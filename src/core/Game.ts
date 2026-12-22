@@ -55,6 +55,8 @@ import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
 import { Assists } from './assists';
 import { MuteButton } from '../ui/MuteButton';
 import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
+import { installCheaperShadows } from '../render/shadowShader';
+import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { warmupShaders } from '../render/warmup';
 import { BattleMode } from '../battle/BattleMode';
@@ -73,7 +75,6 @@ import { Tutorial } from '../tutorial/Tutorial';
 import { setTutorialMark, shouldPromptTutorial } from '../tutorial/storage';
 import { TUTORIAL_BOT_SPEED_MULT, TUTORIAL_PRACTICE_DIFFICULTY, TUTORIAL_PRACTICE_LAPS, TUTORIAL_RACE_BOTS, TUTORIAL_RACE_DIFFICULTY, TUTORIAL_RACE_LAPS } from '../physics/tuning';
 
-const LIGHT_OFFSET = new THREE.Vector3(28, 46, 18);
 /** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
 const FX_NEAR = 35;
 const FX_FAR = 90;
@@ -137,6 +138,8 @@ export interface GameDeps {
   /** Dangers actifs publiés par src/items (minimap), optionnel. */
   hazards?: HazardLookup;
 }
+
+installCheaperShadows(); // avant toute compilation de matériau
 
 const _camPos = new THREE.Vector3();
 const _shadowMid = new THREE.Vector3();
@@ -334,12 +337,12 @@ export class Game {
     this.hemi = hemi;
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(SOLO_SHADOW_MAP, SOLO_SHADOW_MAP);
+    sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
     const sc = sun.shadow.camera;
-    sc.left = -SOLO_SHADOW_HALF;
-    sc.right = SOLO_SHADOW_HALF;
-    sc.top = SOLO_SHADOW_HALF;
-    sc.bottom = -SOLO_SHADOW_HALF;
+    sc.left = -SHADOW_HALF;
+    sc.right = SHADOW_HALF;
+    sc.top = SHADOW_HALF;
+    sc.bottom = -SHADOW_HALF;
     sc.near = 1;
     sc.far = 140;
     sun.shadow.bias = -0.0006;
@@ -632,13 +635,8 @@ export class Game {
     // Plafond (et non valeur) : la résolution dynamique ne peut plus remonter au-dessus en écran partagé.
     this.graphics.setRatioCap(on ? SPLIT_PIXEL_RATIO : this.mode === 'menu' ? MENU_PIXEL_RATIO : Infinity);
     r.setSize(window.innerWidth, window.innerHeight);
-    const size = on ? SPLIT_SHADOW_MAP : SOLO_SHADOW_MAP;
-    const half = on ? SPLIT_SHADOW_HALF : SOLO_SHADOW_HALF;
-    if (sh.mapSize.x !== size) {
-      sh.map?.dispose();
-      sh.map = null;
-      sh.mapSize.set(size, size);
-    }
+    const half = on ? SPLIT_SHADOW_HALF : SHADOW_HALF;
+    this.graphics.setShadowCap(on ? SPLIT_SHADOW_MAP : Infinity);
     sc.left = sc.bottom = -half;
     sc.right = sc.top = half;
     sc.updateProjectionMatrix();
@@ -1769,8 +1767,7 @@ export class Game {
 
     // Une seule passe d'ombres : en écran partagé, centrée sur le barycentre de J1 et J2 (DESIGN §12.1).
     const shadowAt = splitView ? _shadowMid.lerpVectors(pPos, this.renderPos[1], 0.5) : (this.renderPos[this.camFollow[0]] ?? pPos);
-    this.sun.position.copy(shadowAt).add(LIGHT_OFFSET);
-    this.sun.target.position.copy(shadowAt);
+    focusShadow(this.sun, shadowAt, splitView ? null : this.cameraRig.camera.getWorldDirection(_camFwd));
 
     if (this.mode === 'race' && !this.gp.overlayOpen) {
       this.hud.gamepad = splitView ? this.input.padOf(0) !== null : this.input.gamepadName !== '';
@@ -1939,8 +1936,7 @@ export class Game {
     }
     const p = this.renderPos[0];
     if (p) {
-      this.sun.position.copy(p).add(LIGHT_OFFSET);
-      this.sun.target.position.copy(p);
+      focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));
     }
     this.renderer.render(this.scene, this.cameraRig.camera);
     this.stats.drawCalls = this.renderer.info.render.calls;
@@ -2086,9 +2082,6 @@ export class Game {
 const NO_BOTS: BotEngineState[] = [];
 /** Démo derrière les menus, sous un voile : inutile de la dessiner en haute résolution. */
 const MENU_PIXEL_RATIO = 1;
-/** Ombres du solo (taille de la shadow map, demi-côté du frustum en m) — valeurs du constructeur. */
-const SOLO_SHADOW_MAP = 2048;
-const SOLO_SHADOW_HALF = 38;
 
 /** Ligne du résumé des records (tableau final) pour un humain. */
 function resultsLine(f: FinishRecordResult, duo: boolean, laps: number): string {
