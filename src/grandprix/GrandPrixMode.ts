@@ -1,5 +1,5 @@
 /**
- * Mode Grand Prix (DESIGN §6.1) : titre → « Grand Prix » (coupe, difficulté, joueurs) → pilote(s) → 3 ou 6 courses
+ * Mode Grand Prix (DESIGN §6.1) : Jouer → « Grand Prix » (coupe, difficulté, joueurs) → pilote(s) → 3 ou 6 courses
  * de 3 tours contre les mêmes adversaires → entre deux courses « Résultats du scrutin » → podium 3D + trophée.
  * Sauvegarde (`GpStore`) : meilleur résultat par coupe × difficulté, reprise d'une coupe interrompue.
  *
@@ -65,7 +65,7 @@ export class GrandPrixMode {
     else if (this.cupMenu.open) this.cupMenu.nav(a);
   }
 
-  /** Titre → « Grand Prix ». */
+  /** Jouer → « Grand Prix ». */
   openMenu(): void {
     this.game.menus.show(null);
     this.cupMenu.show();

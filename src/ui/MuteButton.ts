@@ -1,7 +1,7 @@
 /**
  * Bouton 🔊/🔇 en coin haut-droit (menus, salon en ligne, pause, tableau final) : coupe tout le son en un clic.
  * État persisté par `AudioSettings` (clé `elysee-kart.audio`, champ `muted`, lu au démarrage avant toute lecture).
- * Masqué en course (hors pause) et sur l'écran titre (qui a son propre bouton dans la rangée secondaire).
+ * Masqué en course (hors pause) et sur l'écran titre (qui a son propre bouton).
  */
 import { muteIcon } from './Menus';
 

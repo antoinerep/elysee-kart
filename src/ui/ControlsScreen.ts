@@ -1,5 +1,5 @@
 /**
- * Écran « Commandes » (titre → Commandes, pause → Commandes) : schéma du clavier (touches de J1 en jaune,
+ * Écran « Commandes » (Options → Commandes, pause → Commandes) : schéma du clavier (touches de J1 en jaune,
  * de J2 en cyan, réservées en gris), préréglage de J2 (« IJKL » / « flèches »), réattribution de chaque action
  * par joueur (« appuie sur une touche »), conflits signalés et résolus par échange, gaz automatique par joueur,
  * bouton « Par défaut ». Sauvegarde : localStorage `elysee-kart.keys.v1` (src/core/keyBindings.ts).

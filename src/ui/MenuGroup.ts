@@ -88,14 +88,6 @@ export class MenuGroup {
     this.current ||= id;
   }
 
-  get selected(): string {
-    return this.current;
-  }
-
-  button(id: string): HTMLElement | undefined {
-    return this.entries.find((e) => e.id === id)?.button;
-  }
-
   select(id: string): void {
     this.current = id;
     for (const e of this.entries) e.button.classList.toggle('selected', e.id === id);

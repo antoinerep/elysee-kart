@@ -1,5 +1,5 @@
 /**
- * Panneau « Son » (touche M ou bouton du titre) : muet / musique / effets / moteur / voix (volume),
+ * Panneau « Son » (touche M ou Options) : muet / musique / effets / moteur / voix (volume),
  * persisté dans localStorage ; ligne « Mode des voix » (synthèse / cartoon / sous-titres seuls,
  * clé `elysee-kart.voice`, cf. audio/Voice.ts). Navigation : ↑↓ ligne, ←→ régler, Entrée bascule muet, Échap/M ferme.
  *

@@ -921,7 +921,9 @@ export class Menus {
 
   private lastRaceSummary(l: MenuSelection): string {
     const name = (id: string | undefined): string => this.characters.find((c) => c.id === id)?.name ?? '';
-    const parts = [l.players > 1 ? `${name(l.characterId)} et ${name(l.characterId2)}` : name(l.characterId)];
+    // À deux : sans les prénoms, pour que le résumé tienne sur un petit écran.
+    const short = (id: string | undefined): string => (this.characters.find((c) => c.id === id)?.custom ? name(id) : name(id).replace(/^\S+ /, ''));
+    const parts = [l.players > 1 ? `${short(l.characterId)} et ${short(l.characterId2)}` : name(l.characterId)];
     if (l.mode === 'battle') parts.push(REPLAY_TEXTS.battle);
     else {
       const t = this.tracks.find((x) => x.id === l.trackId);

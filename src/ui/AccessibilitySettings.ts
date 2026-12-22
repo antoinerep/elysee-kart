@@ -1,5 +1,5 @@
 /**
- * Panneau « Accessibilité » (bouton du titre, option de la pause) — réglages persistés `elysee-kart.a11y.v1`
+ * Panneau « Accessibilité » (Options, option de la pause) — réglages persistés `elysee-kart.a11y.v1`
  * (src/ui/a11yPrefs.ts) :
  * - par joueur (J1 / J2) : aide à la direction Off / Légère / Forte, drift automatique, gaz automatique
  *   (ce dernier reste stocké dans la config des touches, `keyBindings.ts`) ;

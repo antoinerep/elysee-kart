@@ -281,7 +281,7 @@ test('« Rejouer » : absent la 1re fois, puis relance la dernière course en un
 
 test('« Rejouer » : Bataille à deux et contre-la-montre ; pilote ou circuit disparu : pas de bouton', async ({ browser }) => {
   for (const [last, text] of [
-    [{ ...lastRace, mode: 'battle', players: 2, characterId2: 'macron' }, 'Angela Merkel et Emmanuel Macron · Bataille · Campagne'],
+    [{ ...lastRace, mode: 'battle', players: 2, characterId2: 'macron' }, 'Merkel et Macron · Bataille · Campagne'],
     [{ ...lastRace, timeTrial: true, ghost: 'none' }, 'Angela Merkel · Lyon · Contre-la-montre'],
     [{ ...lastRace, characterId: 'perso-00000000' }, ''],
     [{ ...lastRace, trackId: 'atlantide' }, ''],

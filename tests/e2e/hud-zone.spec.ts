@@ -177,7 +177,7 @@ test.describe('HUD — zone de vision protégée', () => {
     await page.keyboard.press('KeyV');
     await expect(page.locator('.split-btn.split-auto')).toHaveClass(/selected/);
     await page.locator('.overlay.menu:not(.hidden) .menu-back').click();
-    await expect.poll(() => page.evaluate(() => window.__game!.game.menus.screen)).toBe('title');
+    await expect.poll(() => page.evaluate(() => window.__game!.game.menus.screen)).toBe('party'); // « À plusieurs », d'où l'on vient
     expect(errors, errors.join('\n')).toEqual([]);
   });
 

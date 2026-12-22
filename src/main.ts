@@ -257,7 +257,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.serviceWor
     if (performance.now() - loadedAt < 15_000 && !lobby.session) location.reload();
   });
 }
-// En ligne : écran « Salon de l'Élysée » (titre → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
+// En ligne : écran « Salon de l'Élysée » (À plusieurs → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
 const lobby = new LobbyUI(hudRoot, game, tracks);
 game.menus.onOnline = () => {
   lobby.returnTo = 'party';
