@@ -327,7 +327,9 @@ describe('relais — bascule et salon', () => {
     const h = await post('host', 'H', [b0, b1]);
     const g = await post('client', 'G', [b0, b1]);
     FakeDirect.link(h.direct, g.direct);
-    await wait(150); // échange des clés
+    // Échange des clés : sa durée dépend de la charge de la machine, on attend le résultat.
+    const keyed = (p: Post): boolean => [...(p.t as unknown as { peers: Map<string, { key: unknown }> }).peers.values()].every((x) => !!x.key);
+    await until(() => keyed(h) && keyed(g), 15_000);
     h.t.send(null, 'rel', json('direct'));
     await until(() => g.got.length === 1);
     expect(b0.sent.length + b1.sent.length).toBe(0);
@@ -393,7 +395,7 @@ describe('relais — bascule et salon', () => {
     for (const s of up) bus.publish(s.topic, s.frame);
     await wait(300);
     expect(h.joined).toEqual(['G']);
-  });
+  }, 20_000);
 
   it('usurpation : un tiers qui connaît le code ne prend pas l’id d’un joueur en direct', async () => {
     const bus = new Bus();

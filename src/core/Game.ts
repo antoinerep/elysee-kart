@@ -378,7 +378,7 @@ export class Game {
       const pauseChoice = this.hud.onPauseChoice;
       const resultsChoice = this.hud.onResultsChoice;
       this.hud.onPauseChoice = (c) => (c === 'review' ? this.startReplay('last') : c === 'photo' ? this.openPhoto() : pauseChoice(c));
-      this.hud.onResultsChoice = (c) => (c === 'review' ? this.startReplay('finish') : resultsChoice(c));
+      this.hud.onResultsChoice = (c) => (c === 'review' ? (this.net ? this.onNetWatch?.() : this.startReplay('finish')) : resultsChoice(c));
     }
     this.replay.overlay.onPrompt = () => this.startReplay(this.replay.promptKind);
     this.replay.overlay.onTapExit = () => this.stopReplay();
@@ -1119,9 +1119,32 @@ export class Game {
     return res.url;
   }
 
+  /** En ligne, joueur arrivé : « Regarder la course » (src/net/FinishUI.ts). */
+  onNetWatch: (() => void) | null = null;
+  /** Kart suivi par la caméra des joueurs arrivés de ce poste (null = le leur). */
+  private netWatch: number | null = null;
+
+  /** Suit le kart `id` et masque le classement ; null = retour au classement. */
+  watchRacer(id: number | null): void {
+    this.netWatch = id;
+    if (!this.net) return;
+    this.hud.suppressResults = id !== null;
+    if (id !== null) this.hud.hideResults();
+  }
+
+  setNetRacing(racing: boolean): void {
+    if (this.net) this.hud.setResultsOnline(this.net.role, racing);
+  }
+
+  /** Kart montré au joueur local `p`. */
+  private netFollow(p: number): number {
+    return this.netWatch !== null && this.race.racers[p]?.finished && this.race.karts[this.netWatch] ? this.netWatch : p;
+  }
+
   private disposeNet(): void {
     this.net?.dispose();
     this.net = null;
+    this.netWatch = null;
     this.hud.setResultsOnline('off');
   }
 
@@ -1360,6 +1383,15 @@ export class Game {
 
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    this.runFrame(now);
+  };
+
+  /** Onglet en arrière-plan (hôte en ligne) : le navigateur n'appelle plus `frame`, une minuterie prend la suite. */
+  backgroundFrame(): void {
+    if (document.hidden && this.mode === 'race' && this.net?.role === 'host') this.runFrame(performance.now());
+  }
+
+  private runFrame(now: number): void {
     const workStart = performance.now();
     if (this.lastTime < 0) this.lastTime = now;
     const rawDt = (now - this.lastTime) / 1000;
@@ -1402,7 +1434,7 @@ export class Game {
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo ? input.getInput(1) : null;
-    if (inRace && pausePressed && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.controls.open && !this.modalOpen()) {
+    if (inRace && pausePressed && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.controls.open && !this.modalOpen()) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
@@ -1521,9 +1553,9 @@ export class Game {
     // Bataille : un joueur éliminé suit le leader (caméra spectateur) ; karts éliminés grisés.
     const bt = this.mode === 'race' ? this.battle : null;
     if (splitView) {
-      if (bt) {
+      if (bt || this.net) {
         for (let p = 0; p < 2; p++) {
-          const f = bt.followOf(p);
+          const f = bt ? bt.followOf(p) : this.netFollow(p);
           if (f !== this.camFollow[p]) {
             this.camFollow[p] = f;
             this.split.rigs[p].attach(cur.karts[f]);
@@ -1534,7 +1566,7 @@ export class Game {
         }
         this.split.updateCameras(dt, this.camKarts, this.camPos, this.camYaws);
       } else this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
-      this.split.updateOcclusion(dt, this.renderPos);
+      this.split.updateOcclusion(dt, this.renderPos, this.camFollow);
       if (bt) {
         for (let p = 0; p < 2; p++) {
           const op = this.split.opacity[p];
@@ -1542,7 +1574,7 @@ export class Game {
         }
       }
     } else {
-      const f = bt ? bt.followOf(0) : 0;
+      const f = bt ? bt.followOf(0) : this.net ? this.netFollow(0) : 0;
       if (f !== this.camFollow[0]) {
         this.camFollow[0] = f;
         this.cameraRig.attach(cur.karts[f]);
@@ -1593,13 +1625,15 @@ export class Game {
       // Grand Prix : podium 3D (scène dédiée, décor de la dernière ville) à la place de la course.
       podium.update(dt);
       podium.render(this.renderer);
+    } else if (document.hidden) {
+      // Hôte en arrière-plan : on simule, on ne dessine pas.
     } else if (splitView) this.split.render(this.renderer, this.scene, this.models, this.tags);
     else this.renderer.render(this.scene, this.cameraRig.camera);
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
-    if (playing && this.mode === 'race') this.graphics.update(rawDt * 1000, performance.now() - workStart);
-  };
+    if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart);
+  }
 
   // ───────────────────────── Replay instantané & mode photo (src/replay) ─────────────────────────
 
@@ -1750,13 +1784,14 @@ export class Game {
   private updateOcclusion(dt: number): void {
     const cam = this.cameraRig.camera.position;
     const look = this.cameraRig.lookTarget;
-    _pCenter.copy(this.renderPos[0]);
+    const me = this.camFollow[0]; // kart regardé (le sien, ou celui d'un autre en spectateur)
+    _pCenter.copy(this.renderPos[me] ?? this.renderPos[0]);
     _pCenter.y += KART_CENTER_Y;
     const blend = 1 - Math.exp(-CAMERA_OCCLUSION_FADE_RATE * dt);
-    for (let i = 1; i < this.models.length; i++) {
+    for (let i = 0; i < this.models.length; i++) {
       _kCenter.copy(this.renderPos[i]);
       _kCenter.y += KART_CENTER_Y;
-      const occ = isOccluding(cam, _pCenter, look, _kCenter);
+      const occ = i !== me && isOccluding(cam, _pCenter, look, _kCenter);
       const m = this.models[i];
       const target = occ ? CAMERA_OCCLUSION_OPACITY : 1;
       let o = m.opacity + (target - m.opacity) * blend;

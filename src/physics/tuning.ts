@@ -728,3 +728,12 @@ export const NET_RELAY_UPGRADE_BACKOFF = 6;
 /** Salon relayé : ping et rappel de l'état moins fréquents (s). */
 export const NET_RELAY_PING_INTERVAL = 2;
 export const NET_RELAY_STATE_INTERVAL = 5;
+
+// ───────────────────────────── Fin de course en ligne (docs/ONLINE.md § Fin de course) ─────────────────────────────
+/** Joueur immobile alors qu'un autre est déjà arrivé : avertissement après NET_IDLE_WARN s sans progrès, un bot prend le volant à NET_IDLE_LIMIT s. */
+export const NET_IDLE_WARN = 45;
+export const NET_IDLE_LIMIT = 60;
+/** Progression (m), accélérateur enfoncé, qui remet le compteur à zéro : un joueur lent qui avance finit toujours. */
+export const NET_IDLE_PROGRESS = 3;
+/** Onglet de l'hôte en arrière-plan : période (ms) de la minuterie qui continue la simulation. */
+export const NET_BACKGROUND_TICK_MS = 33;

@@ -209,6 +209,7 @@ export class Hud {
   private pauseSel = 0;
   private resultsSel = 0;
   private readonly resultsNote: HTMLElement;
+  private resultsRacing = false;
   /** Emplacement libre sous le classement (proposition « Un avis ? » de src/feedback). */
   readonly resultsExtra: HTMLElement;
   /** Appelé à chaque affichage du tableau final. */
@@ -371,7 +372,10 @@ export class Hud {
     resDefs.forEach(([label, c], i) => {
       const b = el('button', 'menu-btn', rbtn, label);
       b.addEventListener('click', () => this.onResultsChoice?.(c));
-      b.addEventListener('mouseenter', () => this.selectResults(i));
+      // Vrai mouvement seulement : un pointeur immobile sous le tableau qui s'ouvre ne choisit rien.
+      b.addEventListener('mousemove', (e) => {
+        if (e.movementX !== 0 || e.movementY !== 0) this.selectResults(i);
+      });
       this.resultsButtons.push(b);
     });
     this.selectPause(0);
@@ -590,26 +594,34 @@ export class Hud {
 
   /**
    * Boutons du tableau final en ligne : hôte = « Relancer une course » + « Revenir au salon » ; invité = « Revenir au salon ».
+   * `racing` : des joueurs roulent encore → « Regarder la course », et chez l'hôte « Terminer pour tout le monde » remplace les deux autres.
    * 'off' rétablit les boutons solo (Rejouer / Revoir l'arrivée / Menu).
    */
-  setResultsOnline(mode: 'off' | 'host' | 'client'): void {
-    if (mode === this.resultsOnline) return;
+  setResultsOnline(mode: 'off' | 'host' | 'client', racing = false): void {
+    if (mode === this.resultsOnline && racing === this.resultsRacing) return;
     const b = this.resultsButtons;
     if (mode === 'off') {
       b[0].textContent = 'Rejouer';
+      if (b.length > 2) b[1].textContent = 'Revoir l’arrivée (R)';
       b[b.length - 1].textContent = 'Menu';
       for (const x of b) x.classList.remove('hidden');
     } else {
-      b[0].textContent = 'Relancer une course';
+      const last = b[b.length - 1];
+      b[0].textContent = racing ? 'Terminer pour tout le monde' : 'Relancer une course';
       b[0].classList.toggle('hidden', mode !== 'host');
-      b[0].dataset.testid = 'results-relaunch';
-      for (let i = 1; i < b.length - 1; i++) b[i].classList.add('hidden');
+      b[0].dataset.testid = racing ? 'results-end-all' : 'results-relaunch';
+      b[1].textContent = 'Regarder la course';
+      b[1].dataset.testid = 'results-watch';
+      b[1].classList.toggle('hidden', !racing);
+      last.classList.toggle('hidden', racing && mode === 'host');
       b[b.length - 1].textContent = 'Revenir au salon';
       b[b.length - 1].dataset.testid = 'results-lobby';
     }
+    if (mode !== this.resultsOnline) this.setResultsNote('');
     this.resultsOnline = mode;
-    this.setResultsNote('');
-    this.selectResults(this.firstVisibleResult());
+    this.resultsRacing = racing;
+    // Sélection par défaut : jamais « Terminer pour tout le monde ».
+    this.selectResults(racing ? 1 : this.firstVisibleResult());
   }
 
   /** Ligne sous le classement (en ligne : « Retour au salon dans 8 s ») ; '' = masquée. */
@@ -966,7 +978,7 @@ export class Hud {
       if (!this.resultsShown) {
         this.resultsShown = true;
         this.results.classList.remove('hidden');
-        this.selectResults(this.firstVisibleResult());
+        this.selectResults(this.resultsRacing ? 1 : this.firstVisibleResult());
         this.resultsTimer = 0;
         this.onResultsShown?.();
       }

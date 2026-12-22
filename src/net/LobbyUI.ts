@@ -12,7 +12,7 @@ import { DIFFICULTY_CHOICES } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
 import { NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
-import { NetSession, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
+import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { EMOTE_COUNT, emoteLabels } from './emotes';
 import { buildTurnConfig } from './turn';
@@ -20,6 +20,8 @@ import { BOT_ICON, HUMAN_ICON, humanColor } from '../core/humans';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { seatCount } from './seats';
+import { FinishUI } from './FinishUI';
+import { startBackgroundTicker } from './backgroundTicker';
 import { shouldUseMobile } from '../mobile/detect';
 import type { MenuAction } from '../core/Input';
 import { bindingsFor, keyLabel, onKeysChange, type KeyBindings } from '../core/keyBindings';
@@ -34,6 +36,13 @@ export interface OnlineGameApi extends NetGameApi {
   onNetLeave: (() => void) | null;
   /** Hôte : « Relancer une course » depuis le tableau final. */
   onNetRelaunch: (() => void) | null;
+  /** « Regarder la course » du classement provisoire. */
+  onNetWatch: (() => void) | null;
+  /** Kart suivi par la caméra (null = classement). */
+  watchRacer(id: number | null): void;
+  /** Un pas de jeu quand l'onglet de l'hôte est masqué. */
+  backgroundFrame(): void;
+  setPaused(v: boolean): void;
   /** Actions de menu (manette) quand le salon est ouvert. */
   menuDelegate?: ((a: MenuAction) => boolean) | null;
 }
@@ -162,6 +171,7 @@ export class LobbyUI {
   private readonly charButtons2 = new Map<string, HTMLButtonElement>();
   /** Poste tactile : pas de 2 joueurs sur le même écran. */
   private readonly touch: boolean;
+  private readonly finish: FinishUI;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Mode de transport (`?net=loopback` pour les tests). */
   private readonly netMode: string | null;
@@ -426,10 +436,23 @@ export class LobbyUI {
     this.diagLog = el('pre', 'net-diag-log', diag);
 
     this.renderSeats();
-    game.menuDelegate = (a) => this.nav(a);
-    game.onNetLeave = () => this.backToRoom();
-    game.onNetRelaunch = () => {
-      if (this.session?.isHost) this.session.relaunch();
+    this.finish = new FinishUI(parent, () => game.race, (id) => game.watchRacer(id));
+    startBackgroundTicker(() => game.backgroundFrame());
+    game.menuDelegate = (a) => this.finish.nav(a) || this.nav(a);
+    // L'hôte fait tourner la course des autres : il ne la coupe jamais sans confirmation.
+    const guarded = (then: () => void): void => {
+      const s = this.session;
+      if (!s?.isHost || s.othersRacing === 0) return then();
+      this.finish.confirmEnd(s.othersRacing, () => {
+        game.setPaused(false);
+        s.endForAll();
+      });
+    };
+    game.onNetLeave = () => guarded(() => this.backToRoom());
+    game.onNetRelaunch = () => guarded(() => this.session?.isHost && this.session.relaunch());
+    game.onNetWatch = () => {
+      const s = this.session;
+      if (s?.driver) this.finish.watch(s.driver.localCount);
     };
   }
 
@@ -460,10 +483,10 @@ export class LobbyUI {
     this.duoBox.classList.toggle('hidden', !this.duoWanted);
     if (this.session) return;
     // Accueil : pas encore d'hôte pour arbitrer, on montre les préférences du poste.
-    const want = load(CHAR2_KEY, '');
+    const want = firstFreeCharacter(load(CHAR2_KEY, ''), new Set([load(CHAR_KEY, 'philippe')]));
     const first = load(CHAR_KEY, 'philippe');
     for (const [id, b] of this.charButtons2) {
-      b.classList.toggle('mine', id === want && id !== first);
+      b.classList.toggle('mine', id === want);
       b.classList.toggle('taken', id === first);
       b.title = '';
     }
@@ -727,9 +750,11 @@ export class LobbyUI {
       // La course démarre : le salon (plein écran, z-index au-dessus du HUD) doit disparaître, sinon il masque
       // la course et intercepte les clics du tableau final.
       s.onRaceStart = () => {
+        this.finish.reset();
         this.resetSolo();
         this.hide();
       };
+      s.onIdle = (local, left) => this.finish.idle(s.driver && s.driver.localCount > 1 ? `J${local + 1} : ` : '', left);
       s.onGuestWaiting = (n) => this.showTopToast(`${n} attend dans le salon`);
       s.onNotice = (t) => {
         this.roomStatus.textContent = t;
@@ -919,6 +944,7 @@ export class LobbyUI {
     if (s && !s.inRaceLocal && s.racedThisRound && s.returnIn > 0 && !this.raceWait.classList.contains('hidden')) this.render(s.state);
     const racing = !!s && s.inRaceLocal;
     this.emoteFab.classList.toggle('hidden', !racing);
+    if (racing && s.driver) this.finish.update(s.driver.waiting());
     if (!racing) this.emoteWheel.classList.add('hidden');
     if (!s || !s.inRaceLocal) {
       this.hudPing.classList.add('hidden');
@@ -942,6 +968,7 @@ export class LobbyUI {
   private backToRoom(): void {
     const s = this.session;
     if (!s) return;
+    this.finish.reset();
     if (s.inRaceLocal) s.leaveRace();
     if (this.game.net) this.game.toMenu();
     this.topToast.classList.add('hidden');
@@ -951,6 +978,7 @@ export class LobbyUI {
   }
 
   leave(): void {
+    this.finish.reset();
     this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
@@ -965,6 +993,7 @@ export class LobbyUI {
   }
 
   private onClosed(reason: string): void {
+    this.finish.reset();
     this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;

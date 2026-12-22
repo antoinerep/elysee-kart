@@ -190,21 +190,22 @@ export class SplitScreen {
     }
   }
 
-  /** Occlusion par joueur : rivaux entre SA caméra et SON kart estompés, étiquettes masquées. */
-  updateOcclusion(dt: number, pos: readonly THREE.Vector3[]): void {
+  /** Occlusion par joueur : rivaux entre SA caméra et le kart qu'elle suit (`follow`, le sien par défaut) estompés, étiquettes masquées. */
+  updateOcclusion(dt: number, pos: readonly THREE.Vector3[], follow?: readonly number[]): void {
     const blend = 1 - Math.exp(-T.CAMERA_OCCLUSION_FADE_RATE * dt);
     for (let p = 0; p < this.players; p++) {
       const rig = this.rigs[p];
       const cam = rig.camera.position;
       const look = rig.lookTarget;
-      _pc.copy(pos[p]);
+      const f = follow?.[p] ?? p;
+      _pc.copy(pos[f] ?? pos[p]);
       _pc.y += KART_CENTER_Y;
       const op = this.opacity[p];
       const th = this.tagHidden[p];
       for (let i = 0; i < pos.length; i++) {
-        if (i === p) {
+        if (i === f) {
           op[i] = 1;
-          th[i] = true; // sa propre étiquette n'est jamais affichée dans sa vue
+          th[i] = true; // l'étiquette du kart suivi n'est jamais affichée dans sa vue
           continue;
         }
         _kc.copy(pos[i]);

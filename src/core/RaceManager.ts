@@ -177,6 +177,10 @@ export class RaceManager {
    * est arrivé (le tableau final attend tout le monde).
    */
   playerFinishTime = -1;
+  /** En ligne, hôte : les joueurs de ce poste sont arrivés, d'autres roulent encore → classement provisoire affiché. */
+  provisional = false;
+  /** Humains qui ne comptent plus pour la fin de course (déconnectés, inactifs) : un bot finit à leur place. */
+  private readonly withdrawn = new Set<number>();
   /** Ids des concurrents humains (0..n-1, toujours `[0]` en solo). Base commune écran partagé / en ligne. */
   readonly humanIds: number[] = [];
   /** Course lancée sans compte à rebours (tests / `__game.start()`). */
@@ -370,7 +374,7 @@ export class RaceManager {
   private readonly forcedAutopilot: boolean[] = [];
   /** Le tableau final peut être affiché (joueur arrivé depuis RESULTS_DELAY, ou course terminée). */
   get resultsVisible(): boolean {
-    return this.playerFinishTime >= 0 && (this.ctx.phase === 'finished' || this.ctx.raceTime - this.playerFinishTime >= T.RESULTS_DELAY);
+    return this.provisional || (this.playerFinishTime >= 0 && (this.ctx.phase === 'finished' || this.ctx.raceTime - this.playerFinishTime >= T.RESULTS_DELAY));
   }
   lapStartOf(id: number): number {
     return this.internals[id].lapStart;
@@ -380,6 +384,10 @@ export class RaceManager {
   }
   lastLapOf(id: number): number {
     return this.internals[id].lastLap;
+  }
+  /** Résultat reçu de l'hôte : ce temps est une estimation. */
+  markEstimated(id: number): void {
+    this.internals[id].estimated = true;
   }
   isEstimated(id: number): boolean {
     return this.internals[id].estimated;
@@ -712,13 +720,26 @@ export class RaceManager {
       this.internals[i].estimated = true;
       if (r.isPlayer && this.playerFinishTime < 0 && this.allHumansFinished()) this.playerFinishTime = ctx.raceTime;
     }
+    if (this.playerFinishTime < 0) this.playerFinishTime = ctx.raceTime;
     this.updateRanks();
     ctx.phase = 'finished';
   }
 
   private allHumansFinished(): boolean {
-    for (let h = 0; h < this.humanIds.length; h++) if (!this.racers[h].finished) return false;
+    for (let h = 0; h < this.humanIds.length; h++) if (this.isRacing(h)) return false;
     return true;
+  }
+
+  /** L'humain `h` roule-t-il encore (ni arrivé, ni retiré) ? */
+  isRacing(h: number): boolean {
+    return !this.racers[h].finished && !this.withdrawn.has(h);
+  }
+
+  /** L'humain `h` n'est plus attendu ; si tous les autres sont arrivés, la course se termine normalement. */
+  withdraw(h: number): void {
+    if (!this.isHuman(h) || !this.isRacing(h)) return;
+    this.withdrawn.add(h);
+    if (this.playerFinishTime < 0 && this.ctx.phase === 'racing' && this.allHumansFinished()) this.playerFinishTime = this.ctx.raceTime;
   }
 
   /** Classement (copie) du 1er au dernier. */

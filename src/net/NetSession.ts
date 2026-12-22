@@ -47,6 +47,8 @@ export interface NetGameApi {
   showEmote?(racerId: number, text: string): void;
   /** Ligne d'info du tableau final (compte à rebours du retour au salon) ; '' = masquée. */
   setNetResultsNote?(text: string): void;
+  /** Des joueurs roulent-ils encore ? (boutons du classement provisoire) */
+  setNetRacing?(racing: boolean): void;
 }
 
 /** Infos d'une émote reçue. */
@@ -149,6 +151,8 @@ export class NetSession {
 
   onState: (s: LobbyState) => void = () => {};
   onError: (msg: string) => void = () => {};
+  /** Joueur `local` de ce poste immobile : secondes avant qu'un bot prenne le volant ; 0 = reparti ; -1 = remplacé. */
+  onIdle: (local: number, left: number) => void = () => {};
   /** Retour au salon (fin de course, hôte revenu…). */
   onBackToLobby: () => void = () => {};
   /** Session terminée (hôte parti, exclu, quitté). */
@@ -435,6 +439,11 @@ export class NetSession {
         if (lim.allow(this.now() / 1000)) this.relayEmote(me, m.i, m.s === 1 ? 1 : 0);
         return;
       }
+      case 'quitRace': {
+        // Retour anticipé au salon : le joueur reste dans la session, sa course ne retient personne.
+        if (me && this.driver instanceof HostRaceDriver && this.driver.peerLeft(id) > 0) this.game.notify(`${me.name} est revenu au salon, un stagiaire prend le volant`);
+        return;
+      }
       case 'leave':
         this.peerLeft(id, 'parti');
         return;
@@ -556,6 +565,7 @@ export class NetSession {
       s.trackId,
       (race) => {
         const d = new HostRaceDriver(race, slots, link, startAt, this.game.createBotBrain);
+        d.onIdle = (id, left) => this.idle(id, left);
         this.driver = d;
         return d;
       },
@@ -583,6 +593,28 @@ export class NetSession {
     this.state.inRace = true;
     this.broadcastState();
     return true;
+  }
+
+  /** Hôte : prévient le joueur du kart `id` (immobile, reparti ou remplacé). */
+  private idle(id: number, left: number): void {
+    const [peer, local] = (this.raceSlots[id] ?? '').split('#');
+    if (peer === this.selfId) this.onIdle(Number(local), left);
+    else if (peer) this.sendJson(peer, { t: 'idle', s: Number(local), left: Math.round(left) });
+    if (left < 0) this.game.notify(`${this.game.race.racers[id]?.displayName ?? 'Un joueur'} est inactif, un stagiaire prend le volant`);
+  }
+
+  /** Humains encore en course, hors joueurs de ce poste (hôte : ce que « Revenir au salon » couperait). */
+  get othersRacing(): number {
+    const d = this.driver;
+    if (!d || !this.inRaceLocal) return 0;
+    let mine = 0;
+    for (let i = 0; i < d.localCount; i++) if (this.game.race.isRacing(i)) mine++;
+    return Math.max(0, d.waiting() - mine);
+  }
+
+  /** Hôte, après confirmation : termine la course de tout le monde ; le retour au salon suit normalement. */
+  endForAll(): void {
+    if (this.isHost && this.driver instanceof HostRaceDriver) this.driver.endForAll();
   }
 
   /** Fin de course côté hôte : retour au salon pour tout le monde. */
@@ -716,6 +748,9 @@ export class NetSession {
         return;
       }
       case 'toLobby':
+        return;
+      case 'idle':
+        if (typeof m.left === 'number') this.onIdle(m.s === 1 ? 1 : 0, m.left);
         return;
       case 'ev':
       case 'results':
@@ -861,6 +896,7 @@ export class NetSession {
 
   /** Le joueur local quitte la course (tableau final / menu pause) et revient au salon. */
   leaveRace(): void {
+    if (!this.isHost && this.inRaceLocal && this.state.inRace) this.sendJson(this.hostPeer || null, { t: 'quitRace' });
     this.inRaceLocal = false;
     this.driver = null;
     this.game.setNetResultsNote?.('');
@@ -923,7 +959,12 @@ export class NetSession {
         this.onBackToLobby();
       }
     }
-    if (this.inRaceLocal && this.returnAt > 0) this.game.setNetResultsNote?.(`Retour au salon dans ${this.returnIn} s`);
+    if (this.inRaceLocal && this.driver) {
+      const n = this.driver.waiting();
+      this.game.setNetRacing?.(n > 0);
+      if (this.returnAt > 0) this.game.setNetResultsNote?.(`Retour au salon dans ${this.returnIn} s`);
+      else this.game.setNetResultsNote?.(n > 0 ? `Classement provisoire — en attente de ${n} joueur${n > 1 ? 's' : ''}…` : '');
+    }
     // Délais d'expiration
     if (this.isHost) {
       for (const p of this.state.players.slice()) {

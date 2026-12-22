@@ -324,3 +324,15 @@
 .net-emotes-chk { font-size: 13px; }
 /* Relais de secours : mention discrète à côté du ping. */
 .net-relay { font-size: 11px; opacity: 0.8; white-space: nowrap; }
+/* Fin de course en ligne : spectateur, confirmation de l'hôte, joueur immobile. */
+.net-watch { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 42; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 3px solid #10132a; background: rgba(16, 19, 42, 0.88); color: #fff; pointer-events: auto; }
+.net-watch.hidden, .net-confirm.hidden, .net-idle.hidden { display: none; }
+.net-watch-text { text-align: center; min-width: 250px; white-space: nowrap; }
+.net-watch-text b { display: block; color: #ffd23f; font-size: 17px; }
+.net-watch-text small { font-size: 12px; opacity: 0.85; }
+.net-confirm { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 16, 0.7); pointer-events: auto; }
+.net-confirm-box { width: min(520px, 92vw); padding: 20px 24px; border-radius: 18px; border: 3px solid #ffd23f; background: #12152e; color: #fff; text-align: center; font-size: 18px; }
+.net-confirm-box p { margin: 0 0 14px; }
+.net-confirm-box .net-row { justify-content: center; }
+.net-confirm .net-btn.sel { outline: 4px solid #3fd1ff; outline-offset: 2px; }
+.net-idle { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 43; max-width: 90vw; padding: 10px 18px; border-radius: 14px; border: 3px solid #fff; background: #d7263d; color: #fff; font-weight: 800; font-size: 20px; text-align: center; pointer-events: none; }
