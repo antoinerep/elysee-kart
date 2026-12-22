@@ -251,6 +251,8 @@ html.mk-mobile, body.mk-mobile { height: 100%; height: 100dvh; }
   pointer-events: auto;
 }
 .mk-a2hs.hidden { display: none; }
+/* Écran titre seulement : ailleurs il couvrirait « Lancer la course » et les boutons du bas. */
+html:not(:has(.overlay.title:not(.hidden))) .mk-a2hs { display: none; }
 .mk-a2hs b { color: #ffd23f; }
 .mk-share {
   display: inline-block;

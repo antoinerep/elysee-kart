@@ -233,6 +233,7 @@ test('finitions : pas de FPS ni de touche clavier au doigt, photo utilisable à 
   await page.locator('.mk-pause').tap();
   const kb = /\((F|R|N|H|X|Échap|Entrée)\)|touche [A-Z]\b/;
   const pause = page.locator('.overlay.pause');
+  await expect(pause).toBeVisible({ timeout: 20_000 });
   expect(await pause.evaluate((e) => (e as HTMLElement).innerText)).not.toMatch(kb);
   await expect(pause.locator('.pause-keys')).toBeHidden();
   await pause.locator('.menu-btn', { hasText: 'Mode photo' }).tap();
