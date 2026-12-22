@@ -95,3 +95,26 @@ test.describe('téléphone', () => {
     expect((await rates(page, 1000)).drawn).toBeGreaterThan(5);
   });
 });
+
+test('onglet masqué : son suspendu, repris au retour ; la pause du jeu reste muette', async ({ page }) => {
+  await load(page);
+  await page.keyboard.press('ArrowDown'); // débloque l'audio
+  const audio = (): Promise<string | undefined> => page.evaluate(() => window.__game!.audio.context?.state);
+  await expect.poll(audio).toBe('running');
+  const hide = (v: boolean): Promise<void> =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, v);
+  await hide(true);
+  await expect.poll(audio).toBe('suspended');
+  await hide(false);
+  await expect.poll(audio).toBe('running');
+  await page.evaluate(() => window.__game!.start());
+  await page.keyboard.press('Escape');
+  await expect.poll(audio).toBe('suspended');
+  await hide(true);
+  await hide(false);
+  await page.waitForTimeout(300);
+  expect(await audio()).toBe('suspended');
+});

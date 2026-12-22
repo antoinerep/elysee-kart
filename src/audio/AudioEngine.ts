@@ -209,6 +209,7 @@ export class AudioEngine {
   private goDone = false;
   private muted = false;
   private suspended = false;
+  private tabHidden = false;
   private pendingTheme: ThemeId | null = null;
   private finalLap = false;
   private surface = '';
@@ -314,14 +315,33 @@ export class AudioEngine {
     for (const e of events) target.addEventListener(e, handler, true);
   }
 
-  /** Suspend / reprend tout le son (pause du jeu, onglet caché). */
+  /** Suspend / reprend tout le son (pause du jeu). */
   setPaused(paused: boolean): void {
     this.suspended = paused;
-    this.voice.setPaused(paused);
+    this.applySuspension();
+  }
+
+  /** Onglet ou fenêtre masqués : son suspendu, sans toucher à la pause du jeu. */
+  setHidden(hidden: boolean): void {
+    if (hidden === this.tabHidden) return;
+    this.tabHidden = hidden;
+    this.applySuspension();
+  }
+
+  private applySuspension(): void {
+    const quiet = this.suspended || this.tabHidden;
+    this.voice.setPaused(quiet);
     const ctx = this.g?.ctx;
     if (!ctx) return;
-    if (paused && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
-    else if (!paused && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+    if (quiet && ctx.state === 'running')
+      void ctx.suspend().then(
+        () => {
+          // réveil demandé pendant la suspension (onglet quitté puis repris aussitôt)
+          if (!this.suspended && !this.tabHidden && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+        },
+        () => undefined,
+      );
+    else if (!quiet && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   }
 
   /* ───────────────────────────── Volumes ───────────────────────────── */

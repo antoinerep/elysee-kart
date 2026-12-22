@@ -547,6 +547,8 @@ export class Game {
     this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
 
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.onVisibility();
   }
 
   /** Ouvre l'Atelier (null = nouveau pilote) ; à la fermeture, retour à l'écran d'origine. */
@@ -562,6 +564,16 @@ export class Game {
   get kart(): Kart {
     return this.race.playerKart;
   }
+
+  /**
+   * Onglet ou fenêtre masqués : le navigateur arrête les images, le son est suspendu. Exception : l'hôte en ligne,
+   * dont la course continue (minuterie), garde son contexte audio, qui évite au navigateur de ralentir l'onglet.
+   */
+  private onVisibility = (): void => {
+    const hosting = this.mode === 'race' && this.net?.role === 'host';
+    this.audio.setHidden(document.hidden && !hosting);
+    if (!document.hidden) this.activity.wake();
+  };
 
   private onResize = (): void => {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1655,8 +1667,8 @@ export class Game {
     // Tutoriel : validation des étapes (peut reconstruire la course : après tout usage de `race` ci-dessus).
     if (playing && inRace && this.tutorial.active) this.tutorial.update(dt);
 
-    // Rien à dessiner (pause, portrait, tableau final laissé seul) : la course avance si elle le doit, le visuel attend.
-    if (!plan.draw && this.mode === 'race' && !this.gp.podium) {
+    // Rien à dessiner (pause, portrait, tableau final laissé seul, hôte en arrière-plan) : la course avance si elle le doit, le visuel attend.
+    if ((!plan.draw || document.hidden) && this.mode === 'race' && !this.gp.podium) {
       if (!this.gp.overlayOpen) {
         this.hud.update(dt, this.race, this.stats.fps);
         if (duo) this.hud2.update(dt, this.race, this.stats.fps);
@@ -1783,7 +1795,7 @@ export class Game {
         this.stats.drawCalls = this.renderer.info.render.calls;
         this.stats.triangles = this.renderer.info.render.triangles;
       }
-    } else if (plan.draw && !document.hidden) this.drawScene(); // hôte en arrière-plan : on simule, on ne dessine pas
+    } else if (plan.draw) this.drawScene();
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
     if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart, this.limiter.budgetMs);
   }
