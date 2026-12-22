@@ -277,3 +277,5 @@
 .net-emote-pop.self { color: #fff; }
 .net-bots { opacity: 0.7; font-size: 13px; display: block; }
 .net-emotes-chk { font-size: 13px; }
+/* Relais de secours : mention discrète à côté du ping. */
+.net-relay { font-size: 11px; opacity: 0.8; white-space: nowrap; }

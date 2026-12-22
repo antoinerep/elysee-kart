@@ -682,3 +682,49 @@ export const CUSTOM_HEAVY_MIN_WEIGHT = 4;
 export const CUSTOM_MAX_DRIVERS = 4;
 /** Longueur maximale du nom (caractères). */
 export const CUSTOM_NAME_MAX = 16;
+
+// ───────────────────────────── Relais de secours en ligne (docs/ONLINE.md § Relais, src/net/relay*) ─────────────────────────────
+/** Invité sans hôte joint en direct après ce délai (s) → relais ; avec un TURN configuré, on lui laisse NET_RELAY_TURN_EXTRA s de plus. */
+export const NET_RELAY_DELAY = 6;
+export const NET_RELAY_TURN_EXTRA = 8;
+/** Écart minimal entre deux messages d'un poste (ms) : ≤ 11 messages/s sur MQTT, 5/s sur les relais Nostr (dernier recours). */
+export const NET_RELAY_GAP_MS = 90;
+export const NET_RELAY_GAP_NOSTR_MS = 200;
+/** Un instantané identique au précédent n'est répété que toutes les NET_RELAY_SAME_MS ms. */
+export const NET_RELAY_SAME_MS = 500;
+/** Demandes de raccord : période (ms), nombre avant de déclarer l'échec, attente d'un relais mieux classé (ms), ajout de Nostr (ms). */
+export const NET_RELAY_KNOCK_MS = 1500;
+export const NET_RELAY_KNOCK_MAX = 8;
+export const NET_RELAY_CHOICE_MS = 400;
+export const NET_RELAY_NOSTR_AFTER_MS = 4000;
+/** Canal fiable : première réémission (ms, doublée à chaque essai) et plafond (ms) ; messages en attente au plus. */
+export const NET_RELAY_RTO_MS = 500;
+export const NET_RELAY_RTO_MAX_MS = 2000;
+export const NET_RELAY_UNACKED_MAX = 300;
+/** Tailles max (octets) : un message, une trame chiffrée ; remplissage visé d'une trame. */
+export const NET_RELAY_MSG_MAX = 16_384;
+export const NET_RELAY_FRAME_MAX = 24_576;
+export const NET_RELAY_FRAME_TARGET = 6_144;
+/** Ticks d'entrées répétés dans chaque trame (couvre plusieurs trames perdues). */
+export const NET_RELAY_INPUT_SPAN = 24;
+/** Hôte : file d'entrées d'un pair relayé (ticks max), marge ajoutée au tampon de lecture, excès toléré avant rattrapage, maintien (s). */
+export const NET_RELAY_INPUT_QUEUE = 45;
+export const NET_RELAY_INPUT_MARGIN = 3;
+export const NET_RELAY_INPUT_SLACK = 8;
+export const NET_RELAY_INPUT_HOLD = 0.6;
+/** Client relayé : retard d'interpolation adaptatif (bornes, s), extrapolation max (s), lissage (s) et saut (m) de réconciliation. */
+export const NET_RELAY_INTERP_MIN = 0.18;
+export const NET_RELAY_INTERP_MAX = 0.5;
+export const NET_RELAY_EXTRAPOLATE_MAX = 0.3;
+export const NET_RELAY_SMOOTH_TIME = 0.25;
+export const NET_RELAY_SNAP_DIST = 8;
+/** Silence toléré (s) d'un pair relayé, d'un pair direct en cours de reprise par relais, et seuil de silence qui déclenche la reprise. */
+export const NET_RELAY_TIMEOUT = 8;
+export const NET_RELAY_RECOVER = 6;
+export const NET_RELAY_SILENCE = 2.2;
+/** Retour au direct : la liaison WebRTC doit tenir ce temps (s) ; × NET_RELAY_UPGRADE_BACKOFF si elle a déjà lâché. */
+export const NET_RELAY_UPGRADE = 5;
+export const NET_RELAY_UPGRADE_BACKOFF = 6;
+/** Salon relayé : ping et rappel de l'état moins fréquents (s). */
+export const NET_RELAY_PING_INTERVAL = 2;
+export const NET_RELAY_STATE_INTERVAL = 5;

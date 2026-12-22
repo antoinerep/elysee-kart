@@ -20,9 +20,10 @@
  * pour les connexions suivantes. En mode `always`, TURN dès le départ.
  */
 import type { Room } from 'trystero';
-import { NET_SIGNAL_TIMEOUT } from '../physics/tuning';
+import { NET_RELAY_DELAY, NET_SIGNAL_TIMEOUT } from '../physics/tuning';
 import { MQTT_BROKERS, NOSTR_RELAYS, TRYSTERO_APP_ID } from './relays';
-import { createFastChannel, iceServers, type IceSettings, type NetChannel, type NetTransport, type TransportDiag, type TransportStats } from './transport';
+import { createFastChannel, iceServers, type IceSettings, type NetChannel, type NetTransport, type PeerPath, type TransportDiag, type TransportStats } from './transport';
+import { blockedPeerConnection, probedPeerConnection } from './rtcProbe';
 import { NO_TURN_MSG, TURN_BLOCKED_MSG, TURN_FAILED_MSG, resolveTurnServers, type TurnConfig } from './turn';
 
 const noop = (): void => {};
@@ -75,12 +76,18 @@ export class TrysteroTransport implements NetTransport {
   private turnState: 'off' | 'ready' | 'active';
   private turnRetrying = false;
   private connectFailReported = false;
+  private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private pathTimer: ReturnType<typeof setInterval> | null = null;
+  /** Pairs dont la liaison WebRTC passe par un serveur TURN. */
+  private readonly viaTurn = new Set<string>();
 
   constructor(
     private readonly ice: IceSettings,
     private readonly role: 'host' | 'client',
     private readonly mode: TrysteroMode = 'auto',
     private readonly turn: TurnConfig | null = null,
+    /** Test (`?net=relay`) : WebRTC neutralisé, la signalisation reste réelle. */
+    private readonly blockRtc = false,
   ) {
     this.rtcConfig = { iceServers: iceServers(ice) };
     this.turnState = turn ? 'ready' : 'off';
@@ -142,6 +149,7 @@ export class TrysteroTransport implements NetTransport {
     if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
     this.fallbackTimer = null;
     this.onLog('Nouvel essai de connexion via TURN…');
+    if (this.mode === 'auto' && !names.includes('mqtt')) names.push('mqtt');
     for (const n of names.length > 0 ? names : ['nostr' as LegName]) await this.addLeg(n).catch((e: unknown) => this.onLog(`Relance ${n} impossible : ${String(e)}`));
   }
 
@@ -152,6 +160,13 @@ export class TrysteroTransport implements NetTransport {
   async join(roomId: string): Promise<void> {
     this.roomId = roomId;
     if (this.turn?.mode === 'always') await this.activateTurn();
+    this.pathTimer = setInterval(() => void this.refreshPaths(), 5000);
+    if (this.role === 'client' && this.turnState === 'ready') {
+      // Trystero ne signale l'échec qu'après ~23 s : le TURN est essayé dès que le direct tarde.
+      this.turnTimer = setTimeout(() => {
+        if (this.peerLeg.size === 0 && !this.turnRetrying) void this.onConnectFailed();
+      }, NET_RELAY_DELAY * 1000);
+    }
     const first: LegName = this.mode === 'mqtt' ? 'mqtt' : 'nostr';
     await this.addLeg(first);
     if (this.mode !== 'auto') return;
@@ -180,6 +195,8 @@ export class TrysteroTransport implements NetTransport {
         // Identité éphémère : deux onglets du même navigateur restent deux joueurs distincts.
         identity: 'none',
         rtcConfig: this.rtcConfig,
+        // Même API que le navigateur, avec le relevé (anonyme) des candidats ICE dans le journal en cas d'échec.
+        rtcPolyfill: this.blockRtc ? blockedPeerConnection() : probedPeerConnection((l) => this.onLog(l)),
         relayConfig: { urls: [...relays], warnOnRelayFailure: false },
       },
       this.roomId,
@@ -311,6 +328,32 @@ export class TrysteroTransport implements NetTransport {
     return this.fast.get(peer)?.readyState === 'open';
   }
 
+  path(peer: string): PeerPath {
+    return this.viaTurn.has(peer) ? 'turn' : 'direct';
+  }
+
+  /** Relève, par pair, si la paire de candidats retenue passe par TURN. */
+  private async refreshPaths(): Promise<void> {
+    for (const [id, leg] of this.peerLeg) {
+      const pc = leg.room.getPeers()[id]?.connection;
+      if (!pc) continue;
+      try {
+        const st = await pc.getStats();
+        let pair: { localCandidateId?: string; remoteCandidateId?: string } | null = null;
+        st.forEach((r: { type: string; nominated?: boolean; state?: string; localCandidateId?: string; remoteCandidateId?: string }) => {
+          if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r;
+        });
+        const sel = pair as { localCandidateId?: string; remoteCandidateId?: string } | null;
+        if (!sel) continue;
+        const kind = (cid?: string): string => (cid ? ((st.get(cid) as { candidateType?: string } | undefined)?.candidateType ?? '') : '');
+        if (kind(sel.localCandidateId) === 'relay' || kind(sel.remoteCandidateId) === 'relay') this.viaTurn.add(id);
+        else this.viaTurn.delete(id);
+      } catch {
+        /* connexion fermée entre-temps */
+      }
+    }
+  }
+
   diag(): TransportDiag {
     let open = 0;
     let total = 0;
@@ -332,6 +375,8 @@ export class TrysteroTransport implements NetTransport {
     this.closed = true;
     if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
     this.fallbackTimer = null;
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    if (this.pathTimer) clearInterval(this.pathTimer);
     for (const dc of this.fast.values()) dc.close();
     this.fast.clear();
     for (const leg of this.legs) void leg.room.leave();

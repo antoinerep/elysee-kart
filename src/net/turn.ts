@@ -101,3 +101,6 @@ export const TURN_FAILED_MSG =
   'Votre réseau bloque la connexion directe, même via le relais. Essayez un autre réseau (partage de connexion, Wi-Fi maison).';
 export const NO_TURN_MSG =
   'Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN (En ligne → Réseau avancé).';
+/** Ni liaison directe, ni relais : dernier message, court. */
+export const RELAY_FAILED_MSG =
+  'Hôte injoignable, même par relais. Vérifiez le code et que l’hôte est toujours là, ou essayez un autre réseau (partage de connexion).';

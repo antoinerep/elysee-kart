@@ -218,7 +218,7 @@ export class LobbyUI {
     // Réseau (TURN optionnel)
     const ice = loadIceSettings();
     const adv = el('details', 'net-adv', this.home, '<summary>Réseau (avancé)</summary>');
-    el('p', 'net-tip', adv, 'STUN publics (Google, Cloudflare) par défaut. Sur un réseau d’entreprise ou en 4G, la connexion directe peut échouer : renseignez un serveur TURN (ex. Metered Open Relay avec votre clé).');
+    el('p', 'net-tip', adv, 'STUN publics (Google, Cloudflare) par défaut. Si la connexion directe échoue, le jeu passe tout seul par un relais public chiffré. Un serveur TURN (facultatif) réduit la latence dans ce cas.');
     const turnRow = el('div', 'net-row', adv);
     const turnUrl = el('input', '', turnRow);
     turnUrl.type = 'text';
@@ -599,6 +599,10 @@ export class LobbyUI {
     }
   }
 
+  private setRoomInfo(t: string): void {
+    if (this.roomStatus.textContent !== t) this.roomStatus.textContent = t;
+  }
+
   private startDiag(): void {
     if (this.diagTimer) clearInterval(this.diagTimer);
     this.diagTimer = setInterval(() => this.updateDiag(), 500);
@@ -618,10 +622,19 @@ export class LobbyUI {
     const d = s.transport.diag();
     const peers = s.debugInfo().peers as { fast: boolean }[];
     const fast = peers.some((p) => p.fast);
+    const me = s.isHost ? '' : String(s.debugInfo().hostId ?? '');
+    const relayState = d.relay?.state ?? '';
+    if (!s.isHost && !me) {
+      // Pas encore d'hôte : dire ce qui se passe, sans message d'erreur tant que le relais cherche.
+      if (relayState === 'searching') this.setRoomInfo('Liaison directe impossible : connexion par relais…');
+      else if (s.error) this.setRoomInfo(s.error);
+    }
+    const relayed = s.relayed;
     const parts = [
       `Relais ${d.relaysOpen}/${d.relaysTotal} (${d.strategies.join(' + ') || '—'})`,
       peers.length > 0 ? `${peers.length} pair(s)` : 'aucun pair',
-      fast ? 'canal direct ouvert' : peers.length > 0 ? 'canal direct en cours' : '',
+      relayed ? `connexion relayée (${d.relay?.link ?? ''})` : '',
+      fast ? 'canal direct ouvert' : peers.length > 0 && !relayed ? 'canal direct en cours' : '',
       s.ping > 0 ? `ping ${s.ping} ms` : '',
     ].filter(Boolean);
     const text = `Réseau : ${parts.join(' · ')}`;
@@ -656,7 +669,7 @@ export class LobbyUI {
       li.innerHTML = `<span class="net-swatch" style="background:${c ? hexColor(c.colors.body) : '#888'}"></span>
         <span class="net-pname" style="color:${humanColor(seat)}">${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${p.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}${p.duo ? ' · 👥 2 sur ce poste' : ''}</small></span>
         <span class="net-ready on">${p.host ? 'hôte' : 'joueur'}</span>
-        <span class="net-ping ${pingCls}">${p.host ? '' : `${p.ping} ms`}</span>`;
+        <span class="net-ping ${pingCls}">${p.host ? '' : `${p.relay ? '<span class="net-relay" title="Connexion relayée">⇄ relayé</span> ' : ''}${p.ping} ms`}</span>`;
       if (s.isHost && !p.host) {
         const k = el('button', 'net-kick', li, '✕');
         k.title = 'Exclure';
@@ -747,7 +760,7 @@ export class LobbyUI {
           : 'Tout le monde est là ? Ouvrez la séance !'
         : s.me
           ? 'En attente du Président·e de séance…'
-          : 'Connexion à l’hôte…';
+          : s.error || 'Connexion à l’hôte…';
   }
 
   private updatePing(): void {
@@ -763,7 +776,7 @@ export class LobbyUI {
     this.hudPing.classList.remove('hidden');
     const p = s.ping;
     this.hudPing.className = `net-hud-ping ${s.isHost ? '' : p < NET_PING_WARN ? 'net-ping good' : p < NET_PING_BAD ? 'net-ping warn' : 'net-ping bad'}`;
-    this.hudPing.textContent = s.isHost ? `Hôte · ${s.seats} député(s)` : `Ping ${p} ms`;
+    this.hudPing.textContent = s.isHost ? `Hôte · ${s.seats} député(s)` : s.relayed ? `Connexion relayée · ${p} ms` : `Ping ${p} ms`;
   }
 
   /** Sous-titre de l'émote (en haut, quelques secondes) ; la bulle au-dessus du kart est gérée par le jeu. */

@@ -14,6 +14,8 @@ import {
   NET_NAME_MAX,
   NET_PING_INTERVAL,
   NET_PROTOCOL_VERSION,
+  NET_RELAY_PING_INTERVAL,
+  NET_RELAY_STATE_INTERVAL,
   NET_RETURN_DELAY,
   NET_START_DELAY,
   NET_TIMEOUT,
@@ -71,6 +73,8 @@ export interface LobbyPlayer {
   assist?: boolean;
   /** Second joueur sur ce poste (« 👥 2 joueurs sur ce poste ») : le poste compte pour 2 places. */
   duo?: SeatDuo | null;
+  /** Joint par le relais de secours (posé par l'hôte, affichage). */
+  relay?: boolean;
 }
 
 export interface LobbySettings {
@@ -93,6 +97,9 @@ interface PeerRuntime {
   lastHeard: number;
   rtt: number;
   bad: number;
+  lastPing: number;
+  /** Dernières latences brutes (ms) : médiane et p95 du diagnostic. */
+  samples: number[];
 }
 
 type Json = { t?: unknown; [k: string]: unknown };
@@ -160,6 +167,7 @@ export class NetSession {
   private hostPeer = '';
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastPing = 0;
+  private lastRelayState = 0;
   private readonly pingBuf = new ArrayBuffer(32);
   private closed = false;
   private bytesWindow: { t: number; out: number; inb: number } = { t: 0, out: 0, inb: 0 };
@@ -236,6 +244,7 @@ export class NetSession {
       this.onError(m);
     };
     t.onLog = (l) => this.addLog(l);
+    t.onPath = (id) => this.pathChanged(id);
     this.addLog(`${this.isHost ? 'Création' : 'Recherche'} du salon ${this.code} (${t.kind})`);
     await t.join(roomId(this.code));
     if (this.isHost) {
@@ -265,8 +274,24 @@ export class NetSession {
 
   /* ───────────────────────── Pairs ───────────────────────── */
 
+  /** Le pair a changé de chemin (direct ↔ relais) : on oublie l'ancienne erreur et on lui redonne l'état du salon. */
+  private pathChanged(id: string): void {
+    this.error = '';
+    const p = this.peers.get(id);
+    if (p) p.lastHeard = this.now();
+    if (this.isHost && this.state.players.some((x) => x.id === id)) this.broadcastState();
+    else this.onState(this.state);
+  }
+
+  /** Ce poste passe-t-il par le relais (invité), ou l'un de ses invités (hôte) ? */
+  get relayed(): boolean {
+    const t = this.transport;
+    if (!this.isHost) return t.path?.(this.hostPeer) === 'relay';
+    return this.state.players.some((p) => !p.host && t.path?.(p.id) === 'relay');
+  }
+
   private peerJoined(id: string): void {
-    this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0 });
+    this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0, lastPing: 0, samples: [] });
     if (!this.isHost) this.sendHello(id); // au cas où l'hôte n'aurait pas reçu le premier
   }
 
@@ -296,7 +321,7 @@ export class NetSession {
     }
     const p = this.peers.get(id);
     if (p) p.lastHeard = this.now();
-    else this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0 });
+    else this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0, lastPing: 0, samples: [] });
     const type = msgType(data);
     if (type === MSG_PING) {
       if (data.byteLength < 9) return;
@@ -314,6 +339,8 @@ export class NetSession {
       const pr = this.peers.get(id);
       if (pr) {
         if (pr.rtt === 0) this.addLog(`Premier ping : ${Math.round(rtt)} ms`);
+        pr.samples.push(Math.round(rtt));
+        if (pr.samples.length > 64) pr.samples.shift();
         pr.rtt = pr.rtt === 0 ? rtt : pr.rtt * 0.7 + rtt * 0.3;
       }
       if (!this.isHost && id === this.hostPeer) this.clock.onPong(t0, tr, this.now());
@@ -416,8 +443,26 @@ export class NetSession {
     }
   }
 
+  /**
+   * Rappel périodique de l'état du salon. Un invité relayé ne le reçoit que s'il a changé (hors pings) ou après
+   * NET_RELAY_STATE_INTERVAL s : rien ne circule inutilement sur les services publics.
+   */
+  private remindState(): void {
+    const t = this.transport;
+    const relayed = this.state.players.filter((p) => !p.host && t.path?.(p.id) === 'relay');
+    if (relayed.length === 0) return this.broadcastState();
+    const now = this.now();
+    if (now - this.lastRelayState >= NET_RELAY_STATE_INTERVAL * 1000) {
+      this.lastRelayState = now;
+      return this.broadcastState();
+    }
+    for (const p of this.state.players) if (!p.host && !relayed.includes(p)) this.sendJson(p.id, { t: 'lobby', s: this.state });
+    this.onState(this.state);
+  }
+
   broadcastState(): void {
     if (!this.isHost) return;
+    for (const p of this.state.players) if (!p.host) p.relay = this.transport.path?.(p.id) === 'relay' || undefined;
     this.sendJson(null, { t: 'lobby', s: this.state });
     this.onState(this.state);
     if (this.directory) {
@@ -628,7 +673,9 @@ export class NetSession {
         this.sendHello(id);
       }
       if (!this.hostPeer) this.addLog(`Hôte joint : état du salon reçu (${s.players.length} joueur·s)`);
+      if (this.hostPeer !== id) this.transport.setHost?.(id);
       this.hostPeer = id;
+      this.error = '';
       const wasInRace = this.state.inRace;
       this.state = s;
       if (!s.inRace) this.racedThisRound = false;
@@ -826,14 +873,16 @@ export class NetSession {
     return {
       sendFast: (peer, buf, len) => this.transport.send(peer ?? (this.isHost ? null : this.hostPeer || null), 'fast', buf, len),
       sendJson: (peer, msg) => this.sendJson(peer, msg),
-      rtt: () => (this.isHost ? this.maxRtt() : this.hostRtt()),
+      rtt: () => (this.isHost ? this.maxRtt(true) : this.hostRtt()),
+      relayGap: (peer) => this.transport.relayGap?.(peer ?? this.hostPeer) ?? 0,
       now: () => this.now(),
     };
   }
 
-  private maxRtt(): number {
+  /** `directOnly` : la latence d'un pair relayé ne doit pas ralentir les envois aux autres. */
+  private maxRtt(directOnly = false): number {
     let m = 0;
-    for (const p of this.state.players) if (!p.host) m = Math.max(m, this.peers.get(p.id)?.rtt ?? 0);
+    for (const p of this.state.players) if (!p.host && !(directOnly && p.relay)) m = Math.max(m, this.peers.get(p.id)?.rtt ?? 0);
     return m;
   }
 
@@ -842,16 +891,26 @@ export class NetSession {
     return Math.round(this.isHost ? this.maxRtt() : this.hostRtt());
   }
 
+  private timeoutMs(id: string): number {
+    return (this.transport.timeout?.(id) ?? NET_TIMEOUT) * 1000;
+  }
+
   private tick(): void {
     if (this.closed) return;
     const now = this.now();
     if (now - this.lastPing >= NET_PING_INTERVAL * 1000) {
       this.lastPing = now;
       const len = encodePing(this.pingBuf, now);
-      if (this.isHost) for (const p of this.state.players) if (!p.host) this.transport.send(p.id, 'fast', this.pingBuf, len);
-      if (!this.isHost && this.hostPeer) this.transport.send(this.hostPeer, 'fast', this.pingBuf, len);
+      const ping = (id: string): void => {
+        const pr = this.peers.get(id);
+        if (pr && this.transport.path?.(id) === 'relay' && now - pr.lastPing < NET_RELAY_PING_INTERVAL * 1000 - 300) return;
+        if (pr) pr.lastPing = now;
+        this.transport.send(id, 'fast', this.pingBuf, len);
+      };
+      if (this.isHost) for (const p of this.state.players) if (!p.host) ping(p.id);
+      if (!this.isHost && this.hostPeer) ping(this.hostPeer);
       if (!this.isHost && !this.hostPeer) this.sendHello(null);
-      if (this.isHost && !this.state.inRace) this.broadcastState();
+      if (this.isHost && !this.state.inRace) this.remindState();
     }
     // Fin de course : l'hôte lance le compte à rebours quand le dernier humain est arrivé, puis ramène tout le monde au salon.
     if (this.isHost && this.inRaceLocal && this.state.inRace) {
@@ -870,11 +929,11 @@ export class NetSession {
       for (const p of this.state.players.slice()) {
         if (p.host) continue;
         const pr = this.peers.get(p.id);
-        if (!pr || now - pr.lastHeard > NET_TIMEOUT * 1000) this.peerLeft(p.id, 'délai dépassé');
+        if (!pr || now - pr.lastHeard > this.timeoutMs(p.id)) this.peerLeft(p.id, 'délai dépassé');
       }
     } else if (this.hostPeer) {
       const pr = this.peers.get(this.hostPeer);
-      if (!pr || now - pr.lastHeard > NET_TIMEOUT * 1000) this.close('Dissolution ! Le Président de séance a quitté la partie.');
+      if (!pr || now - pr.lastHeard > this.timeoutMs(this.hostPeer)) this.close('Dissolution ! Le Président de séance a quitté la partie.');
     }
     // Débit
     const st = this.transport.stats;
@@ -913,7 +972,7 @@ export class NetSession {
 
   /** Infos de debug (`window.__game.net`). */
   debugInfo(): Record<string, unknown> {
-    const peers = [...this.peers.entries()].map(([id, p]) => ({ id, rtt: Math.round(p.rtt), fast: this.transport.fastOpen(id) }));
+    const peers = [...this.peers.entries()].map(([id, p]) => ({ id, rtt: Math.round(p.rtt), fast: this.transport.fastOpen(id), path: this.transport.path?.(id) ?? 'direct', p50: percentile(p.samples, 0.5), p95: percentile(p.samples, 0.95) }));
     return {
       role: this.role,
       code: this.code,
@@ -940,6 +999,12 @@ export class NetSession {
       closed: this.closed,
     };
   }
+}
+
+function percentile(v: readonly number[], q: number): number {
+  if (v.length === 0) return 0;
+  const s = v.slice().sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(s.length * q))];
 }
 
 function round3(v: number): number {

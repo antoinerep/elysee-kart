@@ -3,7 +3,7 @@
  * échantillonné à `now − NET_INTERP_DELAY`. Au-delà du dernier état : extrapolation linéaire bornée à
  * NET_EXTRAPOLATE_MAX, puis le kart se fige. Aucune allocation après construction.
  */
-import { NET_EXTRAPOLATE_MAX } from '../physics/tuning';
+import { NET_EXTRAPOLATE_MAX, NET_RELAY_INTERP_MAX, NET_RELAY_INTERP_MIN } from '../physics/tuning';
 
 export interface PoseSample {
   t: number;
@@ -69,12 +69,12 @@ export class PoseBuffer {
   }
 
   /** Échantillonne au temps `t` dans `out`. Renvoie false si le tampon est vide. */
-  sample(t: number, out: PoseSample): boolean {
+  sample(t: number, out: PoseSample, ahead = NET_EXTRAPOLATE_MAX): boolean {
     if (this.count === 0) return false;
     const first = this.at(0);
     if (t <= first.t || this.count === 1) {
       copy(out, first);
-      if (t > first.t) extrapolate(out, first, t);
+      if (t > first.t) extrapolate(out, first, t, ahead);
       out.t = t;
       return true;
     }
@@ -96,7 +96,7 @@ export class PoseBuffer {
     }
     const last = this.at(this.count - 1);
     copy(out, last);
-    extrapolate(out, last, t);
+    extrapolate(out, last, t, ahead);
     out.t = t;
     return true;
   }
@@ -112,8 +112,8 @@ function copy(out: PoseSample, s: PoseSample): void {
   out.vz = s.vz;
 }
 
-function extrapolate(out: PoseSample, s: PoseSample, t: number): void {
-  const dt = Math.min(NET_EXTRAPOLATE_MAX, Math.max(0, t - s.t));
+function extrapolate(out: PoseSample, s: PoseSample, t: number, ahead: number): void {
+  const dt = Math.min(ahead, Math.max(0, t - s.t));
   out.x = s.x + s.vx * dt;
   out.y = s.y + s.vy * dt;
   out.z = s.z + s.vz * dt;
@@ -155,5 +155,55 @@ export class HostTimeEstimator {
 
   get ready(): boolean {
     return this.initialized;
+  }
+}
+
+/** Marge (s) ajoutée au retard mesuré ; vitesse max d'ajustement de l'horloge ; oubli (1/s) des retards passés. */
+const JITTER_MARGIN = 0.02;
+const JITTER_SLEW = 0.1;
+const JITTER_FORGET = 0.05;
+/** Écart (s) au-delà duquel l'horloge saute (premier instantané, longue coupure). */
+const JITTER_JUMP = 0.6;
+
+/**
+ * Horloge d'affichage d'une liaison à gigue (relais) : calée sur les instantanés arrivés le plus vite, en retard
+ * d'un intervalle plus le retard maximal récent. Elle accélère ou ralentit de 10 % au plus : pas d'à-coups.
+ */
+export class JitterClock {
+  /** Retard courant sur l'hôte (s). */
+  delay = NET_RELAY_INTERP_MIN;
+  private local = 0;
+  private offset = 0;
+  private late = 0;
+  private interval = 0.1;
+  private lastT = 0;
+  private value = 0;
+  private ready = false;
+
+  onSnapshot(hostTime: number): void {
+    const off = hostTime - this.local;
+    if (!this.ready || hostTime < this.lastT) {
+      this.ready = true;
+      this.offset = off;
+      this.late = 0;
+      this.value = hostTime - this.delay;
+    } else {
+      this.interval += (Math.min(0.5, hostTime - this.lastT) - this.interval) * 0.1;
+      this.offset = Math.max(this.offset, off);
+      this.late = Math.max(this.late, this.offset - off);
+    }
+    this.lastT = hostTime;
+  }
+
+  advance(dt: number): number {
+    if (!this.ready) return this.value;
+    this.local += dt;
+    // Oubli lent : la référence suit une latence qui augmente, le retard maximal redescend.
+    this.offset -= dt * 0.002;
+    this.late *= 1 - Math.min(1, dt * JITTER_FORGET);
+    this.delay = Math.min(NET_RELAY_INTERP_MAX, Math.max(NET_RELAY_INTERP_MIN, this.interval + this.late + JITTER_MARGIN));
+    const err = this.local + this.offset - this.delay - (this.value + dt);
+    this.value += dt + (Math.abs(err) > JITTER_JUMP ? err : Math.max(-dt * JITTER_SLEW, Math.min(dt * JITTER_SLEW, err)));
+    return this.value;
   }
 }

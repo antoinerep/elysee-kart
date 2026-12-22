@@ -7,6 +7,7 @@
  * Deux canaux par pair : `rel` (fiable, ordonné) et `fast` (non ordonné, maxRetransmits 0 ; repli sur `rel`).
  */
 import type { TurnConfig } from './turn';
+import { RELAY_ENDPOINTS, type RelayEndpoint } from './relays';
 
 export type NetChannel = 'rel' | 'fast';
 
@@ -30,7 +31,19 @@ export interface NetTransport {
   fastOpen(peer: string): boolean;
   close(): void;
   readonly stats: TransportStats;
+  /** Chemin suivi vers ce pair (absent = direct). */
+  path?(peer: string): PeerPath;
+  /** Pair relayé : écart entre deux envois (ms) ; 0 = liaison directe. */
+  relayGap?(peer: string): number;
+  /** Silence toléré avant de considérer le pair parti (s). */
+  timeout?(peer: string): number;
+  /** Invité : la session a reconnu l'hôte. */
+  setHost?(peer: string): void;
+  /** Le chemin vers ce pair a changé en cours de session (relais ↔ direct). */
+  onPath?: (peer: string) => void;
 }
+
+export type PeerPath = 'direct' | 'turn' | 'relay';
 
 export interface TransportDiag {
   /** Stratégies de signalisation actives (`nostr`, `mqtt`, `loopback`…). */
@@ -39,6 +52,8 @@ export interface TransportDiag {
   relaysTotal: number;
   /** Relais TURN : 'off' (non configuré), 'ready' (secours prêt), 'active', 'manuel'. */
   turn?: string;
+  /** Relais de secours : état, service utilisé, compteurs de trames. */
+  relay?: { state: string; link: string; open: number; total: number } & Record<string, unknown>;
 }
 
 export interface TransportStats {
@@ -349,13 +364,56 @@ export class LoopbackRtcTransport implements NetTransport {
   }
 }
 
-/** Fabrique selon `?net=` : `loopback`, `loopback-rtc`, `mqtt` (MQTT seul), sinon Trystero (Nostr + secours MQTT). */
-export async function createTransport(mode: string | null, ice: IceSettings, role: 'host' | 'client' = 'client', turn: TurnConfig | null = null): Promise<NetTransport> {
-  if (mode === 'loopback') {
-    const params = new URLSearchParams(location.search);
-    return new LoopbackTransport(Number(params.get('lag') ?? 0) || 0, Number(params.get('loss') ?? 0) || 0);
+/** Transport sans liaison directe possible (tests du relais sans Internet : `?net=relay-local`). */
+export class NullTransport implements NetTransport {
+  readonly kind = 'none';
+  selfId = randomId();
+  onPeerJoin: (peerId: string) => void = noop;
+  onPeerLeave: (peerId: string) => void = noop;
+  onMessage: (peerId: string, data: ArrayBuffer, ch: NetChannel) => void = noop;
+  onError: (message: string) => void = noop;
+  onLog: (line: string) => void = noop;
+  readonly stats: TransportStats = { bytesOut: 0, bytesIn: 0, packetsOut: 0, packetsIn: 0 };
+  join(): Promise<void> {
+    return Promise.resolve();
   }
-  if (mode === 'loopback-rtc') return new LoopbackRtcTransport();
+  diag(): TransportDiag {
+    return { strategies: [this.kind], relaysOpen: 0, relaysTotal: 0 };
+  }
+  send(): void {}
+  fastOpen(): boolean {
+    return false;
+  }
+  close(): void {}
+}
+
+/**
+ * Services de relais de cette page. `?relay=ws://127.0.0.1:<port>[,…]` les remplace pour les tests — uniquement vers
+ * ce poste : un lien d'invitation piégé ne peut pas détourner les joueurs. `?ports=443` et `?relayKind=nostr` restreignent la liste.
+ */
+export function relayEndpoints(search: string): RelayEndpoint[] {
+  const q = new URLSearchParams(search);
+  const local = (q.get('relay') ?? '').split(',').filter((u) => /^ws:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(u));
+  if (local.length > 0) return local.map((url, i) => ({ kind: 'mqtt', name: `local${i + 1}`, url }));
+  const ports = q.get('ports');
+  const kind = q.get('relayKind');
+  return RELAY_ENDPOINTS.filter((e) => (!ports || ports.split(',').includes(new URL(e.url).port || '443')) && (!kind || e.kind === kind));
+}
+
+/**
+ * Fabrique selon `?net=` : `loopback`, `loopback-rtc`, `relay-local` (relais seul, tests hors ligne), `mqtt` / `nostr`
+ * (une seule signalisation), `relay` (vraie signalisation, WebRTC neutralisé), sinon Trystero (Nostr + secours MQTT).
+ * Hors `loopback`, le relais de secours (`HybridTransport`) prend le relais quand WebRTC n'aboutit pas.
+ */
+export async function createTransport(mode: string | null, ice: IceSettings, role: 'host' | 'client' = 'client', turn: TurnConfig | null = null): Promise<NetTransport> {
+  const params = new URLSearchParams(location.search);
+  if (mode === 'loopback') return new LoopbackTransport(Number(params.get('lag') ?? 0) || 0, Number(params.get('loss') ?? 0) || 0);
+  if (mode === 'loopback-rtc' && !params.has('relay')) return new LoopbackRtcTransport();
+  const { HybridTransport } = await import('./hybridTransport');
+  const ends = relayEndpoints(location.search);
+  if (mode === 'loopback-rtc') return new HybridTransport(new LoopbackRtcTransport(), role, ends);
+  if (mode === 'relay-local') return new HybridTransport(new NullTransport(), role, ends);
   const mod = await import('./trysteroTransport');
-  return new mod.TrysteroTransport(ice, role, mode === 'mqtt' ? 'mqtt' : mode === 'nostr' ? 'nostr' : 'auto', turn);
+  const inner = new mod.TrysteroTransport(ice, role, mode === 'mqtt' ? 'mqtt' : mode === 'nostr' ? 'nostr' : 'auto', turn, mode === 'relay');
+  return new HybridTransport(inner, role, ends, (turn !== null && turn.mode === 'fallback') || ice.turnUrl.trim() !== '');
 }

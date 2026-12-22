@@ -30,6 +30,11 @@ import {
   NET_SNAPSHOT_HZ,
   NET_SNAPSHOT_HZ_LOW,
   NET_TICK_STEPS,
+  NET_RELAY_EXTRAPOLATE_MAX,
+  NET_RELAY_INPUT_HOLD,
+  NET_RELAY_INPUT_MARGIN,
+  NET_RELAY_INPUT_QUEUE,
+  NET_RELAY_INPUT_SLACK,
   FIXED_DT,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
@@ -58,7 +63,7 @@ import {
   type KartSnap,
   type Snapshot,
 } from './protocol';
-import { HostTimeEstimator, PoseBuffer, type PoseSample } from './interp';
+import { HostTimeEstimator, JitterClock, PoseBuffer, type PoseSample } from './interp';
 import { Reconciler, type Correction } from './reconcile';
 import { HazardView } from './HazardView';
 import { localPermutation } from './seats';
@@ -79,6 +84,8 @@ export interface NetLink {
   /** RTT courant (ms) vers l'hôte (client) ou max des clients (hôte). */
   rtt(): number;
   now(): number;
+  /** Pair joint par le relais de secours : écart entre ses envois (ms) ; 0 = direct. `null` = l'hôte. */
+  relayGap?(peer: string | null): number;
 }
 
 /** Contrat d'intégration avec `Game` (cf. Game.startNetRace). */
@@ -105,6 +112,8 @@ export interface NetRaceDebug {
   corrections: number;
   snaps: number;
   started: boolean;
+  /** Retard d'interpolation courant (s). */
+  interpDelay?: number;
 }
 
 export interface NetSlot {
@@ -170,6 +179,8 @@ interface RemoteHuman {
   ack: number;
   current: KartInput;
   hold: number;
+  /** Pair relayé : la lecture attend que le tampon d'entrées soit garni. */
+  filling: boolean;
   bot: BotBrain | null;
 }
 
@@ -216,7 +227,7 @@ export class HostRaceDriver implements NetRaceDriver {
       }
       const pool: KartInput[] = [];
       for (let i = 0; i < NET_INPUT_QUEUE_MAX * 4; i++) pool.push(neutralInput());
-      const rh: RemoteHuman = { id: h, peerId: s.peerId, queue: [], queueTicks: [], pool, lastQueuedTick: -1, ack: 0, current: neutralInput(), hold: 0, bot: null };
+      const rh: RemoteHuman = { id: h, peerId: s.peerId, queue: [], queueTicks: [], pool, lastQueuedTick: -1, ack: 0, current: neutralInput(), hold: 0, filling: true, bot: null };
       this.remotes.push(rh);
       let peer = this.peers.find((p) => p.peerId === s.peerId);
       if (!peer) this.peers.push((peer = { peerId: s.peerId, karts: [] }));
@@ -239,6 +250,7 @@ export class HostRaceDriver implements NetRaceDriver {
     if (!peer) return true;
     const d = this.decoded;
     if (!decodeInputs(data, d)) return false;
+    const queueMax = this.relayGap(peerId) > 0 ? NET_RELAY_INPUT_QUEUE : NET_INPUT_QUEUE_MAX;
     for (let s = 0; s < d.slots; s++) {
       let rh: RemoteHuman | null = null;
       for (const k of peer.karts) if (k.id === d.kartIds[s]) rh = k;
@@ -255,7 +267,7 @@ export class HostRaceDriver implements NetRaceDriver {
         rh.lastQueuedTick = t;
       }
       // Rattrapage : file trop longue (rafale après un trou) → on jette les plus anciens.
-      while (rh.queue.length > NET_INPUT_QUEUE_MAX) {
+      while (rh.queue.length > queueMax) {
         const old = rh.queue.shift();
         rh.queueTicks.shift();
         if (old) rh.pool.push(old);
@@ -291,10 +303,39 @@ export class HostRaceDriver implements NetRaceDriver {
     return false;
   }
 
+  private relayGap(peerId: string): number {
+    return this.link.relayGap?.(peerId) ?? 0;
+  }
+
+  /**
+   * Prochaine entrée d'un pair. Relayé : ses entrées arrivent par paquets ; un petit tampon les étale à 60 Hz, et un
+   * excès durable est résorbé en sautant un tick de temps en temps (sans perdre un appui).
+   */
+  private nextInput(rh: RemoteHuman, gap: number): KartInput | undefined {
+    if (gap === 0) return rh.queue.shift();
+    const want = Math.ceil(gap / 1000 / TICK_DT) + NET_RELAY_INPUT_MARGIN;
+    if (rh.queue.length === 0) rh.filling = true;
+    else if (rh.queue.length >= want) rh.filling = false;
+    if (rh.filling) return undefined;
+    const next = rh.queue.shift();
+    if (next && rh.queue.length > want + NET_RELAY_INPUT_SLACK && this.tick % 4 === 0) {
+      const after = rh.queue[0];
+      after.trick ||= next.trick;
+      after.trickDir ??= next.trickDir;
+      after.useItem ||= next.useItem;
+      after.useSignature ||= next.useSignature;
+      rh.queueTicks.shift();
+      rh.pool.push(next);
+      return rh.queue.shift();
+    }
+    return next;
+  }
+
   private consumeTick(): void {
     for (const rh of this.remotes) {
       if (rh.bot) continue;
-      const next = rh.queue.shift();
+      const gap = this.relayGap(rh.peerId);
+      const next = this.nextInput(rh, gap);
       if (next) {
         rh.ack = rh.queueTicks.shift() ?? rh.ack;
         copyKartInput(rh.current, next);
@@ -306,7 +347,7 @@ export class HostRaceDriver implements NetRaceDriver {
         rh.current.trick = false;
         rh.current.useItem = false;
         rh.current.useSignature = false;
-        if (rh.hold > NET_INPUT_HOLD) copyKartInput(rh.current, NEUTRAL);
+        if (rh.hold > (gap > 0 ? NET_RELAY_INPUT_HOLD : NET_INPUT_HOLD)) copyKartInput(rh.current, NEUTRAL);
       }
       this.others[rh.id - 1] = rh.current;
     }
@@ -436,6 +477,9 @@ export class ClientRaceDriver implements NetRaceDriver {
   private readonly buffers: PoseBuffer[] = [];
   private readonly latest: KartSnap[] = [];
   private readonly hostTime = new HostTimeEstimator();
+  /** Hôte joint par relais : horloge et retard d'interpolation adaptés à la gigue. */
+  private readonly jitter = new JitterClock();
+  private relayed = false;
   /** Un réconciliateur, un historique d'inputs et un verrou d'effets PAR kart local. */
   readonly reconcilers: Reconciler[] = [];
   private readonly history: KartInput[][] = [];
@@ -564,7 +608,9 @@ export class ClientRaceDriver implements NetRaceDriver {
     }
 
     // Autres karts : interpolation au temps hôte − NET_INTERP_DELAY.
-    const ht = this.hostTime.advance(dt) - NET_INTERP_DELAY;
+    const direct = this.hostTime.advance(dt) - NET_INTERP_DELAY;
+    const smooth = this.jitter.advance(dt);
+    const ht = this.relayed ? smooth : direct;
     for (let i = 0; i < race.karts.length; i++) if (!(i < L && this.predicted[i])) this.applyPuppet(i, ht);
 
     resolveKartCollisions(race.karts);
@@ -596,7 +642,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     const g = this.toGlobal[local];
     const buf = this.buffers[g];
     const k = this.race.karts[local];
-    if (!buf.sample(t, _pose)) return;
+    if (!buf.sample(t, _pose, this.relayed ? NET_RELAY_EXTRAPOLATE_MAX : undefined)) return;
     k.prevPosition.copy(k.position);
     k.prevYaw = k.yaw;
     k.position.set(_pose.x, _pose.y, _pose.z);
@@ -684,6 +730,10 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.debug.snapshotsReceived++;
     const t = s.tick * TICK_DT;
     this.hostTime.onSnapshot(t);
+    this.jitter.onSnapshot(t);
+    this.relayed = (this.link.relayGap?.(null) ?? 0) > 0;
+    for (const r of this.reconcilers) r.relayed = this.relayed;
+    this.debug.interpDelay = this.relayed ? this.jitter.delay : NET_INTERP_DELAY;
     for (let g = 0; g < s.kartCount && g < this.buffers.length; g++) {
       const k = s.karts[g];
       this.buffers[g].push(t, k.x, k.y, k.z, k.yaw, k.vx, k.vy, k.vz);

@@ -116,6 +116,7 @@ export class AboutPanel {
       { text: 'Réglage des cookies', action: () => this.openCookies(), testid: 'about-cookies' },
     ]);
     el('li', '', lg, 'Retours des joueurs : publiés volontairement, signés par pseudo, sur des relais publics Nostr ; ils ne peuvent plus être modifiés ni supprimés.');
+    el('li', '', lg, 'Jeu en ligne : mise en relation par des relais publics (Nostr, MQTT). Si la liaison directe échoue, la partie, chiffrée, passe par un service public (shiftr.io, HiveMQ, EMQX ou Nostr), qui voit votre adresse IP.');
     el('p', 'fb-small', right, 'Jeu gratuit, sans publicité et sans revenu.');
 
     const bar = el('div', 'fb-actions', box);

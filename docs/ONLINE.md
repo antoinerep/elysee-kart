@@ -7,20 +7,66 @@
 4. L'hôte règle circuit / tours / difficulté / bots puis **Ouvrir la séance** (jusqu'à 8 humains, bots pour compléter). En course : pas de pause, ping en haut à droite. Chaque humain a une étiquette **👤 pseudo** à sa couleur (J1 jaune, J2 cyan, puis une couleur par joueur, mêmes couleurs chez tous) au-dessus du kart, dans le mini-classement, le tableau final et la minimap (halo) ; les bots gardent le nom du pilote avec un **🤖** discret.
 5. **Émotes** : touches **1–4** (ou bouton **💬** en haut à droite → roue de 4 choix, pensé pour le tactile). 1–2 = deux répliques du pilote (tirées de `src/data/voiceLines.ts`, déjà vérifiées), 3 = « Bravo ! », 4 = « Hein ?! Ha ha ! ». Bulle au-dessus du kart chez tous + sous-titre + voix si activée. Anti-spam : 1 toutes les 3 s, 3 max par 15 s (vérifié chez l'émetteur et chez l'hôte). Seul un index circule (le texte est recalculé chez chacun : rien d'injectable). Salon → case **« Émotes des autres : afficher »** pour les masquer.
 6. **Fin de course** : tableau final en ligne avec **Revenir au salon** (tous) et, pour l'hôte, **Relancer une course** (même joueurs, mêmes réglages, invités en attente inclus, sans repasser par le salon). Retour automatique au salon pour tous **12 s après l'arrivée du dernier humain** (compte à rebours sur le tableau final et dans le salon). **Quitter le salon** ferme la session et ramène au menu principal.
-7. **Diagnostic** : dans le salon, la ligne « Réseau : Relais N/M · pair(s) · canal direct · ping » (cliquer pour le journal horodaté). Même contenu dans `window.__game.net.log` / `.signal`.
+7. **Diagnostic** : dans le salon, la ligne « Réseau : Relais N/M · pair(s) · canal direct · ping » (cliquer pour le journal horodaté). Même contenu dans `window.__game.net.log` / `.signal` ; chemin de chaque pair (`direct`, `turn`, `relay`), médiane et p95 dans `.peers`.
 
 ## Comment c'est fait (`src/net/`)
 - **Où le salon est créé** : nulle part sur un serveur. « Créer » tire un code (`roomCode.ts`), puis le navigateur de l'hôte rejoint la « room » Trystero `elysee-kart/v1/<CODE>` (appId `antoinerep/elysee-kart`, `relays.ts`). L'hôte fait tourner toute la course (hôte autoritaire, `NetSession.ts` / `NetRace.ts`).
 - **Comment l'invité le trouve** : il rejoint la même room. Trystero publie sur des **relais publics Nostr** (6 relais explicites vérifiés : nos.lol, relay.primal.net, relay.snort.social, relay.damus.io, nostr.data.haus, relay.mostro.network) une annonce chiffrée « je suis dans cette room » + l'offre WebRTC ; les deux navigateurs échangent ainsi leurs adresses (signalisation), puis ouvrent une **connexion WebRTC directe**.
 - **Secours MQTT** (`trysteroTransport.ts`) : l'hôte écoute aussi via des brokers MQTT publics (HiveMQ, EMQX, Mosquitto). Un invité qui ne voit personne via Nostr en 8 s (`NET_SIGNAL_TIMEOUT`) essaie MQTT, puis ferme la stratégie inutile. `?net=mqtt` force MQTT, `?net=nostr` force Nostr.
-- **Ce qui transite par les relais publics** : seulement la mise en relation (quelques messages chiffrés au début) et, pour la liste publique, l'annonce du salon. **Ce qui passe en direct** (WebRTC, chiffré DTLS) : tout le jeu — salon, entrées, snapshots 30 Hz, ping. Canal `rel` (fiable) = action Trystero ; canal `fast` (non fiable, pré-négocié id 42) pour inputs/snapshots.
+- **Ce qui transite par les relais publics** : sauf secours (§ Relais de secours), seulement la mise en relation (quelques messages chiffrés au début) et, pour la liste publique, l'annonce du salon. **Ce qui passe en direct** (WebRTC, chiffré DTLS) : tout le jeu — salon, entrées, snapshots 30 Hz, ping. Canal `rel` (fiable) = action Trystero ; canal `fast` (non fiable, pré-négocié id 42) pour inputs/snapshots.
 - **Liste publique des salons** (`lobbyAnnounce.ts`, `lobbyDirectory.ts`) : l'hôte d'un salon public publie toutes les 20 s une annonce Nostr kind 30078 (tag `d` = code, `t` = `elysee-kart-lobby-v1`, expiration NIP-40 à 60 s), signée par une clé éphémère (aucun compte). Contenu en liste blanche : `{v, code, name, host, track, players, max, state, build}` ; le nom est **généré** (« Commission du Perchoir 42 »), jamais saisi ; les lecteurs valident chaque champ (pilote et circuit connus, nom généré, build identique, < 45 s) et affichent en `textContent`. À la fermeture, l'annonce est remplacée par une version « fermée ». nostr-tools (`/pure` + `/pool`) est chargé seulement à l'ouverture de l'écran En ligne (≈ 45 ko, 17 ko gzip).
+- **Échec du direct** : Trystero ne le signale qu'après ≈ 24 s et refait seul une connexion neuve ensuite (plus fort qu'un redémarrage ICE) ; le relais n'attend donc pas ce signal, et la partie revient en direct si une tentative aboutit. Un échec **entre deux invités** ne concerne pas le joueur (seul l'hôte compte) : il n'affiche plus d'erreur.
 - **Service worker** : page en network-first sans cache HTTP (`cache: 'no-cache'`, GitHub Pages sert `index.html` avec `max-age=600`), anciens caches purgés à l'activation, rechargement automatique si un nouveau SW prend la main dans les 15 s qui suivent le chargement.
 
-## Relais TURN de secours (à configurer par le PO)
-**Pourquoi** : 10–20 % des connexions directes échouent (4G/5G à NAT symétrique, réseau d'entreprise, VPN). Un relais TURN fait transiter le trafic quand le direct est impossible.
+## Relais de secours (automatique, sans compte ni réglage)
+**Quand** : l'invité n'a pas joint l'hôte en direct au bout de 6 s (`NET_RELAY_DELAY`), WebRTC signale un échec, ou la liaison directe se tait en pleine course (2,2 s). Avec un TURN configuré, il est essayé avant (+8 s). Par paire : dans un même salon, un invité peut être en direct et un autre relayé. L'écran affiche « Connexion relayée · 140 ms », sans message d'erreur ; un message n'apparaît que si tout échoue.
 
-**Comportement** (`src/net/turn.ts`, `trysteroTransport.ts`) : sans configuration, rien ne change. Avec configuration, en mode `fallback` (défaut) on tente d'abord le direct ; si le pair est vu mais la connexion échoue (`peer-connect-failed`), le joueur voit « Votre réseau bloque la connexion directe : nouvel essai via un relais TURN… », l'invité rejoint de nouveau la room avec TURN et l'hôte ajoute TURN pour les connexions suivantes. En mode `always`, TURN est proposé dès le départ (ICE choisit quand même le direct s'il marche). Un TURN saisi à la main dans **En ligne → Réseau (avancé)** reste prioritaire. Diagnostic : `window.__game.net.signal.turn` (`off` / `ready` / `active` / `manuel`) + journal.
+**Comment** (`src/net/`) :
+| Fichier | Rôle |
+|---|---|
+| `hybridTransport.ts` | un pair = un seul id quel que soit le chemin ; bascule direct → relais → direct, sans perte de message fiable au retour en direct |
+| `relayLeg.ts` | raccord (appel / réponse), choix du service, reprise si un service tombe, envoi groupé |
+| `relayWire.ts` | canal fiable (séquence, acquittement, réémission, dédoublonnage), entrées regroupées |
+| `relayCrypto.ts` | chiffrement, signature, anti-rejeu |
+| `relayLinks.ts` | client MQTT 3.1.1 minimal et événements éphémères Nostr, sur WebSocket |
+| `rtcProbe.ts` | en cas d'échec WebRTC, écrit dans le journal les types de candidats et si les deux postes ont la même adresse publique (aucune adresse n'est écrite) |
+
+- **Se retrouver** : l'hôte écoute tous les services dès l'ouverture du salon, sans rien publier. L'invité appelle sur ceux qu'il atteint et garde le mieux classé, plus un en réserve. Si le service tombe, il rappelle sur les autres : même flux, même joueur.
+- **Débit** : l'hôte publie **une** trame pour tous ses invités relayés (une par service, s'ils n'atteignent pas le même). Au plus 11 trames/s par poste (5/s sur Nostr) ; instantanés ≈ 10 Hz ; entrées 60 Hz regroupées ; état inchangé non répété ; tout s'arrête quand l'invité quitte le relais ou le salon.
+- **Confort** : retard d'affichage des autres karts adapté à la gigue (180 à 500 ms, `JitterClock`), petit tampon d'entrées chez l'hôte, corrections plus douces. Votre kart répond toujours tout de suite ; objets et chocs sont confirmés par l'hôte, donc avec la latence du relais.
+
+**Services** (`src/net/relays.ts`, essais réels du 2026-12-22, depuis un seul poste en France) :
+| Service | Port | Écho brut (médiane / max) | Conditions affichées par l'exploitant |
+|---|---|---|---|
+| `public.cloud.shiftr.io` | **443** | 44 / 163 ms | instance publique avec accès `public:public` publié sur shiftr.io/try, « to quickly test the system » ; aucune limite de débit trouvée |
+| `broker.hivemq.com` | 8884 | 31 / 101 ms | public, sans compte ; pour tests et essais, « not intended for private or production data » |
+| `broker.emqx.io` | 8084 | 305 / 386 ms | public, sans compte ; « prototype, learn, and test » ; messages visibles des autres |
+| Nostr `relay.primal.net`, `nos.lol` (dernier recours) | **443** | 153 / 158 ms (p95 ≈ 300-345) | relais ouverts ; événements éphémères acceptés, 64/64 reçus à 8 par seconde |
+
+Écartés ce jour-là : `mqtt.eclipseprojects.io` (443) et `test.mosquitto.org` (8081), connexion sans réponse. HiveMQ, EMQX et Mosquitto n'écoutent pas en 443.
+
+**À savoir** : ces services sont offerts pour des essais, sans garantie de disponibilité. L'usage du jeu (non commercial, débit plafonné, seulement en secours) reste modeste, mais un exploitant peut couper ou limiter l'accès à tout moment. Pour un usage régulier par beaucoup de joueurs, un compte à soi est préférable (TURN ci-dessous).
+
+**Mesures en jeu par Internet** (deux navigateurs sur le même Mac très chargé, WebRTC neutralisé, 55 s de course, hôte + 1 invité) :
+| | shiftr (443 seul) | Nostr seul |
+|---|---|---|
+| Aller-retour complet vu par le jeu, médiane / p95 | 329 / 529 ms | 300 / 476 ms |
+| Instantanés reçus | 10,4 /s | 4,9 /s |
+| Émis par l'hôte / par l'invité | 4,5 / 1,8 ko/s | 2,3 / 0,9 ko/s |
+| Trames perdues | 0 sur 590 | 0 sur 286 |
+
+L'aller-retour comprend l'attente d'envoi (jusqu'à 90 ms, ou 200 ms sur Nostr, à chaque bout), le chiffrement et la charge de la machine : il dépasse donc nettement l'écho brut.
+
+### Confidentialité du relais
+- **Contenu** : AES-GCM 256, clé dérivée du code du salon (PBKDF2 200 000 tours + HKDF). Chaque trame est signée par une clé éphémère du poste (ECDSA P-256) : ni le service, ni un autre participant ne peut se faire passer pour l'hôte ou pour un joueur déjà raccordé. Trames rejouées, malformées ou de plus de 24 ko : ignorées.
+- **Sujets** : dérivés du code, sans donnée personnelle. Le service voit les **adresses IP**, les horaires et le volume.
+- **Limites** : le code n'a que 5 lettres (≈ 8 millions de combinaisons). Quelqu'un qui enregistre le trafic pourrait le retrouver avec du calcul. C'est suffisant pour une partie de kart, pas pour des secrets (il ne circule que pseudos, pilotes, positions et émotes).
+- **Salon public** : le code est visible dans la liste, donc **le contenu n'est pas confidentiel** (tout le monde peut entrer ou lire). La signature protège encore les joueurs déjà raccordés contre l'usurpation, mais pas contre quelqu'un qui répondrait à la place de l'hôte au tout premier contact par relais.
+
+## Relais TURN (facultatif, à configurer par le PO)
+**Pourquoi** : le relais ci-dessus suffit pour jouer. Un TURN donne une latence plus basse et des conditions d'usage claires (compte à vous). Il passe avant le relais.
+
+**Comportement** (`src/net/turn.ts`, `trysteroTransport.ts`) : sans configuration, rien ne change. Avec configuration, en mode `fallback` (défaut) on tente d'abord le direct ; sans liaison au bout de 6 s, ou sur `peer-connect-failed`, l'invité rejoint de nouveau la room avec TURN et l'hôte ajoute TURN pour les connexions suivantes. En mode `always`, TURN est proposé dès le départ (ICE choisit quand même le direct s'il marche). Un TURN saisi à la main dans **En ligne → Réseau (avancé)** reste prioritaire. Diagnostic : `window.__game.net.signal.turn` (`off` / `ready` / `active` / `manuel`) + journal.
 
 **Options gratuites sans serveur à nous** (recherche du 2026-12-20, faite sans accès web : **à vérifier** sur les sites avant de choisir) :
 | Offre | Coût | Utilisable sans serveur ? | Remarque |
@@ -48,10 +94,11 @@ Trystero 0.27 livre les messages binaires en `Uint8Array` ; le code n'acceptait 
 
 ## Tests
 - Hors ligne : `?net=loopback` (BroadcastChannel), `?net=loopback-rtc` (vrai WebRTC signalé localement), options `&lag=80&loss=0.05` ; `tests/e2e/online.spec.ts` (salon sans « Prêt », étiquettes 👤/🤖, émotes + anti-spam + roue, tableau final en ligne, retour auto au salon, relance par l'hôte), `tests/e2e/online-public.spec.ts` (liste publique en loopback). Unitaires : `tests/unit/net-emotes-turn.test.ts`.
+- **Relais** : `tests/unit/net-relay.test.ts` ; `tests/e2e/online-relay.spec.ts` (broker local : `?net=relay-local&relay=ws://127.0.0.1:<port>`, adresses de ce poste uniquement) ; réel : `ONLINE_REAL=1 npx playwright test tests/e2e/online-relay-real.spec.ts` (`?net=relay` neutralise WebRTC, `&ports=443` ne garde que ce port).
 - **Réel, via Internet** (optionnel, deux contextes navigateur distincts) : `ONLINE_REAL=1 npx playwright test tests/e2e/online-real.spec.ts` (ajouter `ONLINE_REAL_URL=https://antoinerep.github.io/elysee-kart/` pour viser le site publié) : lien, code, MQTT, liste publique + course.
 
 ## Limites
-- L'hôte simule toute la course : s'il quitte, « Dissolution ! » ; son onglet doit rester au premier plan. Un client déconnecté est remplacé par un bot « stagiaire ».
-- Sans TURN configuré (§ Relais TURN), ~10–20 % des connexions échouent (réseau d'entreprise, 4G/5G à NAT symétrique, certains VPN) : message « Votre réseau bloque la connexion directe… » et `peer-connect-failed` dans le journal. Le joueur peut aussi saisir son propre TURN dans **En ligne → Réseau (avancé)**.
+- L'hôte simule toute la course : s'il quitte, « Dissolution ! » (immédiat s'il ferme l'onglet ; jusqu'à 7 s après un plantage, le temps d'essayer le relais) ; son onglet doit rester au premier plan. Un client déconnecté est remplacé par un bot « stagiaire ».
+- Quand le direct échoue (même Wi-Fi isolé, réseau d'entreprise, 4G/5G à NAT symétrique, certains VPN), la partie passe par le relais : latence plus haute. Si le réseau bloque aussi les WebSocket vers ces services, le jeu en ligne est impossible. Le joueur peut aussi saisir son propre TURN dans **En ligne → Réseau (avancé)**.
 - Relais et brokers publics : gratuits, sans garantie (un relais peut tomber ou limiter le débit) ; 6 relais Nostr + 3 brokers MQTT donnent de la marge. Les relais voient l'adresse IP des joueurs (pas le contenu du jeu).
 - Liste publique : contenu non modéré par un tiers, d'où l'absence totale de texte libre. Un salon fermé brutalement disparaît au plus tard en 45–60 s.

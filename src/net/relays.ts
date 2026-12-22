@@ -18,3 +18,27 @@ export const MQTT_BROKERS: readonly string[] = ['wss://broker.hivemq.com:8884/mq
 
 /** Identifiant d'application Trystero (doit être identique chez tous les joueurs). */
 export const TRYSTERO_APP_ID = 'antoinerep/elysee-kart';
+
+/** Service public qui transporte les données de jeu chiffrées quand WebRTC échoue (docs/ONLINE.md § Relais). */
+export interface RelayEndpoint {
+  kind: 'mqtt' | 'nostr';
+  /** Nom court affiché dans le diagnostic. */
+  name: string;
+  url: string;
+  /** Identifiants PUBLICS publiés par l'exploitant pour son instance ouverte (aucun compte). */
+  username?: string;
+  password?: string;
+}
+
+/**
+ * Par ordre de préférence. Essais réels du 2026-12-22 (docs/ONLINE.md) : shiftr.io est le seul broker MQTT public
+ * joignable en 443 ce jour-là (accès `public:public` affiché sur https://www.shiftr.io/try) ; les relais Nostr (443)
+ * ne servent qu'en dernier recours, à débit réduit.
+ */
+export const RELAY_ENDPOINTS: readonly RelayEndpoint[] = [
+  { kind: 'mqtt', name: 'shiftr', url: 'wss://public.cloud.shiftr.io:443/mqtt', username: 'public', password: 'public' },
+  { kind: 'mqtt', name: 'hivemq', url: 'wss://broker.hivemq.com:8884/mqtt' },
+  { kind: 'mqtt', name: 'emqx', url: 'wss://broker.emqx.io:8084/mqtt' },
+  { kind: 'nostr', name: 'nostr-primal', url: 'wss://relay.primal.net' },
+  { kind: 'nostr', name: 'nostr-nos', url: 'wss://nos.lol' },
+];
