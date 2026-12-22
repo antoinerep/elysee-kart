@@ -1,0 +1,46 @@
+/** Fusée et étoile en ligne : l'objet d'un invité, donné par l'hôte, s'active et se voit sur les deux postes, puis se termine. */
+import { expect, test, type Page } from '@playwright/test';
+
+type Net = { players?: unknown[]; inRace?: boolean };
+type K = Record<string, number>;
+
+async function open(ctx: import('@playwright/test').BrowserContext, query: string): Promise<Page> {
+  const page = await ctx.newPage();
+  await page.goto(`/${query}`);
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
+  return page;
+}
+
+test('fusée puis étoile de l’invité, vues par l’hôte et l’invité', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const ctx = await browser.newContext();
+  const errors: string[] = [];
+  ctx.on('weberror', (e) => errors.push(e.error().message));
+  const host = await open(ctx, '?net=loopback');
+  await host.locator('.online-btn').click();
+  await host.getByTestId('net-create').click();
+  const code = (await host.getByTestId('net-room-code').textContent())!.trim();
+  const guest = await open(ctx, `?net=loopback&room=${code}`);
+  for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 20_000 });
+  await host.getByTestId('net-track').selectOption('test');
+  await host.getByTestId('net-launch').click();
+  for (const p of [host, guest]) await p.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 40_000 });
+  const char = await guest.evaluate(() => window.__game!.race.racers[0].character.id);
+  const idx = (p: Page): Promise<number> => p.evaluate((c) => window.__game!.race.racers.findIndex((r) => r.character.id === c), char);
+  const [onHost, onGuest] = [await idx(host), await idx(guest)];
+  for (const [kind, field] of [['fusee', 'rocketTime'], ['etoile', 'starTime']] as const) {
+    await host.evaluate(([i, k]) => window.__game!.giveItem(i as number, k as never), [onHost, kind]);
+    await guest.waitForFunction(([i, k]) => window.__game!.race.racers[i as number].item === k, [onGuest, kind], { timeout: 10_000 });
+    await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true }));
+    const active = ([i, f]: (string | number)[]): boolean => (window.__game!.race.racers[i as number].kart as unknown as K)[f] > 0;
+    await Promise.all([host.waitForFunction(active, [onHost, field], { timeout: 10_000 }), guest.waitForFunction(active, [onGuest, field], { timeout: 10_000 })]);
+    await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+    const over = ([i, f]: (string | number)[]): boolean => !((window.__game!.race.racers[i as number].kart as unknown as K)[f] > 0);
+    await Promise.all([host.waitForFunction(over, [onHost, field], { timeout: 20_000 }), guest.waitForFunction(over, [onGuest, field], { timeout: 20_000 })]);
+    await guest.waitForTimeout(700);
+    const pos = (p: Page, i: number): Promise<number[]> => p.evaluate((n) => window.__game!.race.racers[n].kart.position.toArray(), i);
+    const [a, b] = await Promise.all([pos(host, onHost), pos(guest, onGuest)]);
+    expect(Math.hypot(a[0] - b[0], a[2] - b[2]), `${kind} : même endroit chez l'hôte et l'invité`).toBeLessThan(8);
+  }
+  expect(errors).toEqual([]);
+});
