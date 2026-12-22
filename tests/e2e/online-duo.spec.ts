@@ -50,11 +50,23 @@ async function autopilot(p: Page, player: number): Promise<void> {
   }, player);
 }
 
-async function createRoom(host: Page, name: string): Promise<string> {
+async function createRoom(host: Page, name: string, two = false): Promise<string> {
   await host.locator('.online-btn').click();
   await expect(host.locator('[data-testid=net-lobby]')).toBeVisible();
   await host.locator('[data-testid=net-name]').fill(name);
   await host.locator('[data-testid=net-public]').uncheck();
+  // Cartes « 1 joueur » / « 2 joueurs » : visibles d'emblée, au-dessus de « Créer » et « Rejoindre ».
+  await expect(host.locator('[data-testid=net-solo]')).toBeChecked();
+  const top = (id: string): Promise<number> => host.locator(`[data-testid=${id}]`).evaluate((e) => e.getBoundingClientRect().top);
+  expect(await top('net-duo')).toBeLessThan(await top('net-create'));
+  expect(await top('net-duo')).toBeLessThan(await top('net-join'));
+  if (two) {
+    await host.locator('[data-testid=net-duo]').click();
+    await expect(host.locator('[data-testid=net-duo]')).toBeChecked();
+    await expect(host.locator('[data-testid=net-duo-name]')).toBeVisible();
+    await expect(host.locator('[data-testid=net-duo-keys] kbd').first()).toBeVisible();
+    await host.screenshot({ path: 'test-results/online-duo-home.png' });
+  }
   await host.locator('[data-testid=net-create]').click();
   const code = (await host.locator('[data-testid=net-room-code]').textContent())?.trim() ?? '';
   expect(code).toMatch(/^[A-HJ-NP-Z]{5}$/);
@@ -137,9 +149,9 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
 
   test('hôte à 2 joueurs (écran partagé) + invité distant à 1 joueur', async ({ browser }) => {
     const { page: host, errors: e1 } = await open(browser, '?net=loopback');
-    const code = await createRoom(host, 'Duo');
-    // Interrupteur « 2 joueurs sur ce poste » : J2 avec pseudo par défaut et pilote unique.
-    await host.locator('[data-testid=net-duo]').check();
+    const code = await createRoom(host, 'Duo', true);
+    // Choisi à l'accueil, gardé dans le salon : J2 avec pseudo par défaut et pilote unique.
+    await expect(host.locator('[data-testid=net-duo]')).toBeChecked();
     await host.waitForFunction(() => ((window.__game!.net as Net).seats ?? 0) === 2, null, { timeout: 5000 });
     let hn = await net(host);
     expect(hn.players![0].duo!.name).toBe('Duo (J2)');
@@ -198,5 +210,42 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     expect(e2).toEqual([]);
     await host.close();
     await guest.close();
+  });
+
+  test('cartes 1 / 2 joueurs : clavier, manette, tenue à l’écran, état dans le salon', async ({ browser }) => {
+    const { page: p } = await open(browser, '?net=loopback');
+    await p.setViewportSize({ width: 1440, height: 789 }); // MacBook Air 13", Chrome
+    await createRoom(p, 'Clavier');
+    const one = p.locator('[data-testid=net-solo]');
+    const two = p.locator('[data-testid=net-duo]');
+    await one.focus();
+    await p.keyboard.press('ArrowRight');
+    await expect(two).toBeChecked();
+    await expect(two).toBeFocused();
+    await p.waitForFunction(() => (window.__game!.net as Net).seats === 2);
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: 'test-results/online-duo-macbook.png' });
+    // Le bouton de lancement reste visible sans défiler.
+    const bottom = await p.locator('[data-testid=net-leave]').evaluate((e) => e.getBoundingClientRect().bottom);
+    expect(bottom).toBeLessThanOrEqual(789);
+    await p.keyboard.press('ArrowLeft');
+    await p.waitForFunction(() => (window.__game!.net as Net).seats === 1);
+    await expect(p.locator('[data-testid=net-duo-box]')).toBeHidden();
+    // Manette : les actions de menu déplacent le focus et valident.
+    const pad = (a: string): Promise<void> => p.evaluate((x) => (window.__game!.game as unknown as { input: { pushMenuAction(a: string): void } }).input.pushMenuAction(x), a);
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await pad('down'); // premier appui : la carte choisie prend le focus
+    await expect(one).toBeFocused();
+    await pad('right');
+    await expect(two).toBeFocused();
+    await pad('confirm');
+    await expect(two).toBeChecked();
+    await p.waitForFunction(() => (window.__game!.net as Net).seats === 2);
+    // Quitter puis revenir : l'accueil garde le choix, toujours en tête.
+    await p.locator('[data-testid=net-leave]').click();
+    await p.locator('.online-btn').click();
+    await expect(two).toBeVisible();
+    await expect(two).toBeChecked();
+    await p.close();
   });
 });

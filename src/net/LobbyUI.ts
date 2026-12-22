@@ -21,6 +21,8 @@ import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { seatCount } from './seats';
 import { shouldUseMobile } from '../mobile/detect';
+import type { MenuAction } from '../core/Input';
+import { bindingsFor, keyLabel, onKeysChange, type KeyBindings } from '../core/keyBindings';
 import { SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, getSplitPref, setSplitPref, type SplitPref } from '../core/SplitScreen';
 import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
 
@@ -32,6 +34,33 @@ export interface OnlineGameApi extends NetGameApi {
   onNetLeave: (() => void) | null;
   /** Hôte : « Relancer une course » depuis le tableau final. */
   onNetRelaunch: (() => void) | null;
+  /** Actions de menu (manette) quand le salon est ouvert. */
+  menuDelegate?: ((a: MenuAction) => boolean) | null;
+}
+
+/** Textes du choix « 1 ou 2 joueurs sur ce poste » (regroupés pour la traduction). */
+const DUO_TEXT = {
+  title: 'Combien de joueurs sur cet ordinateur ?',
+  one: '1 joueur',
+  oneHelp: 'Vous jouez seul·e devant cet écran',
+  two: '2 joueurs sur ce poste',
+  twoHelp: 'Écran partagé, vous jouez ensemble en ligne',
+  chosen: 'Choisi',
+  name: 'Pseudo de J2',
+  screen: 'Écran',
+  pilot: 'Pilote de J2',
+  keys1: 'Touches J1',
+  keys2: 'Touches J2',
+  drift: 'drift',
+  item: 'objet',
+  signature: 'signature',
+  pads: 'ou manettes : 1re → J1, 2e → J2',
+} as const;
+
+/** « ↑ ← ↓ → · drift X · objet Y · signature Z », touches réellement attribuées. */
+function keysText(b: KeyBindings): string {
+  const k = (c: readonly string[]): string => `<kbd>${esc(keyLabel(c[0]))}</kbd>`;
+  return `${k(b.up)}${k(b.left)}${k(b.down)}${k(b.right)} · ${DUO_TEXT.drift} ${k(b.drift)} · ${DUO_TEXT.item} ${k(b.item)} · ${DUO_TEXT.signature} ${k(b.signature)}`;
 }
 
 const NAME_KEY = 'elysee-kart.net.name';
@@ -119,7 +148,13 @@ export class LobbyUI {
   private readonly charButtons = new Map<string, HTMLButtonElement>();
   /** « 👥 2 joueurs sur ce poste » : interrupteur, pseudo et pilote du J2, disposition de l'écran partagé. */
   private readonly duoRow: HTMLElement;
-  private readonly duoChk: HTMLInputElement;
+  private readonly oneCard: HTMLButtonElement;
+  private readonly duoCard: HTMLButtonElement;
+  private readonly duoKeys: HTMLElement;
+  /** Emplacement des cartes dans le salon. */
+  private readonly duoSlot: HTMLElement;
+  /** Choix du poste (gardé de l'accueil au salon, puis réglé sur l'état de l'hôte). */
+  private duoWanted = false;
   private readonly duoBox: HTMLElement;
   private readonly duoName: HTMLInputElement;
   private readonly duoLayout: HTMLSelectElement;
@@ -176,6 +211,60 @@ export class LobbyUI {
     this.home = el('div', 'net-box net-home', this.root);
     el('h2', '', this.home, 'En ligne');
     el('p', 'net-sub', this.home, "Jouez entre amis, sans serveur : le navigateur du Président·e de séance fait tourner la course.");
+    // ── 1 ou 2 joueurs sur ce poste : en tête de l'accueil, puis du salon (même élément déplacé) ; masqué sur mobile ──
+    this.touch = shouldUseMobile();
+    this.duoRow = el('div', `net-duo${this.touch ? ' hidden' : ''}`, this.home);
+    this.duoRow.dataset.testid = 'net-duo-row';
+    const cards = el('div', 'net-seat-cards', this.duoRow);
+    cards.setAttribute('role', 'radiogroup');
+    cards.setAttribute('aria-label', DUO_TEXT.title);
+    const card = (icon: string, title: string, help: string, two: boolean): HTMLButtonElement => {
+      const c = el('button', 'net-seat-card', cards, `<span class="net-seat-icon">${icon}</span><span class="net-seat-text"><b>${title}</b><small>${help}</small></span><span class="net-seat-mark">✓ ${DUO_TEXT.chosen}</span>`);
+      c.type = 'button';
+      c.setAttribute('role', 'radio');
+      c.addEventListener('click', () => this.chooseSeats(two));
+      c.addEventListener('keydown', (e) => {
+        if (!e.key.startsWith('Arrow')) return;
+        e.preventDefault();
+        const to = two ? this.oneCard : this.duoCard;
+        to.focus();
+        to.click();
+      });
+      return c;
+    };
+    this.oneCard = card('👤', DUO_TEXT.one, DUO_TEXT.oneHelp, false);
+    this.oneCard.dataset.testid = 'net-solo';
+    this.duoCard = card('👥', DUO_TEXT.two, DUO_TEXT.twoHelp, true);
+    this.duoCard.dataset.testid = 'net-duo';
+    this.duoBox = el('div', 'net-duo-box hidden', this.duoRow);
+    this.duoBox.dataset.testid = 'net-duo-box';
+    const fields = el('div', 'net-duo-fields', this.duoBox);
+    const n2 = el('label', '', fields, DUO_TEXT.name);
+    this.duoName = el('input', '', n2);
+    this.duoName.type = 'text';
+    this.duoName.maxLength = 12;
+    this.duoName.placeholder = 'J2';
+    this.duoName.dataset.testid = 'net-duo-name';
+    this.duoName.value = load(NAME2_KEY, '');
+    const l2 = el('label', '', fields, DUO_TEXT.screen);
+    this.duoLayout = el('select', '', l2);
+    this.duoLayout.dataset.testid = 'net-duo-layout';
+    for (const p of SPLIT_PREF_ORDER) el('option', '', this.duoLayout, esc(SPLIT_PREF_LABELS[p])).setAttribute('value', p);
+    this.duoLayout.value = getSplitPref();
+    this.duoLayout.addEventListener('change', () => setSplitPref(this.duoLayout.value as SplitPref));
+    const pilots = el('div', 'net-duo-pilots', this.duoBox);
+    el('span', 'net-duo-label', pilots, DUO_TEXT.pilot);
+    this.chars2Grid = el('div', 'net-chars net-chars2', pilots);
+    this.chars2Grid.dataset.testid = 'net-chars2';
+    for (const c of CHARACTERS) this.charButtons2.set(c.id, this.makeCharButton(c, 1));
+    this.duoKeys = el('p', 'net-duo-keys', this.duoBox);
+    this.duoKeys.dataset.testid = 'net-duo-keys';
+    onKeysChange(() => this.renderKeys());
+    this.renderKeys();
+    this.duoName.addEventListener('change', () => {
+      save(NAME2_KEY, this.duoName.value.trim());
+      this.session?.setDuoName(this.duoName.value);
+    });
     const nameRow = el('div', 'net-row', this.home, '<label for="net-name">Pseudo</label>');
     this.nameInput = el('input', '', nameRow);
     this.nameInput.type = 'text';
@@ -251,6 +340,7 @@ export class LobbyUI {
     const copy = el('button', 'net-btn', codeRow, 'Copier le lien');
     copy.addEventListener('click', () => void this.copyLink());
     this.roomLink = el('div', 'net-link', this.room);
+    this.duoSlot = el('div', 'net-duo-slot', this.room);
     // Invité arrivé pendant une course : bandeau explicite.
     this.raceWait = el('p', 'net-race-wait hidden', this.room);
     this.raceWait.dataset.testid = 'net-race-wait';
@@ -308,42 +398,7 @@ export class LobbyUI {
     this.charsGrid = el('div', 'net-chars', right);
     this.charsGrid.dataset.testid = 'net-chars';
     for (const c of CHARACTERS) this.charButtons.set(c.id, this.makeCharButton(c));
-    // ── 2 joueurs sur ce poste (écran partagé en ligne ; masqué sur mobile) ──
-    this.touch = shouldUseMobile();
-    this.duoRow = el('div', `net-duo${this.touch ? ' hidden' : ''}`, right);
-    this.duoRow.dataset.testid = 'net-duo-row';
-    const duoLabel = el('label', 'net-public-chk net-duo-chk', this.duoRow);
-    this.duoChk = el('input', '', duoLabel);
-    this.duoChk.type = 'checkbox';
-    this.duoChk.dataset.testid = 'net-duo';
-    duoLabel.append(' 👥 2 joueurs sur ce poste (écran partagé)');
-    this.duoBox = el('div', 'net-duo-box hidden', this.duoRow);
-    const n2 = el('label', '', this.duoBox, 'Pseudo de J2');
-    this.duoName = el('input', '', n2);
-    this.duoName.type = 'text';
-    this.duoName.maxLength = 12;
-    this.duoName.dataset.testid = 'net-duo-name';
-    this.duoName.value = load(NAME2_KEY, '');
-    const l2 = el('label', '', this.duoBox, 'Écran');
-    this.duoLayout = el('select', '', l2);
-    this.duoLayout.dataset.testid = 'net-duo-layout';
-    for (const p of SPLIT_PREF_ORDER) el('option', '', this.duoLayout, esc(SPLIT_PREF_LABELS[p])).setAttribute('value', p);
-    this.duoLayout.value = getSplitPref();
-    this.duoLayout.addEventListener('change', () => setSplitPref(this.duoLayout.value as SplitPref));
-    el('p', 'net-tip', this.duoBox, 'Touches : J1 à gauche du clavier, J2 aux flèches (écran « Commandes ») ; 1re manette → J1, 2e → J2. Émotes : J1 <kbd>1</kbd>–<kbd>4</kbd>, J2 <kbd>7</kbd>–<kbd>0</kbd>.');
-    el('b', '', this.duoBox, 'Pilote de J2');
-    this.chars2Grid = el('div', 'net-chars net-chars2', this.duoBox);
-    this.chars2Grid.dataset.testid = 'net-chars2';
-    for (const c of CHARACTERS) this.charButtons2.set(c.id, this.makeCharButton(c, 1));
-    this.duoChk.addEventListener('change', () => {
-      this.duoBox.classList.toggle('hidden', !this.duoChk.checked);
-      this.session?.setDuo(this.duoChk.checked, this.duoName.value, load(CHAR2_KEY, ''));
-    });
-    this.duoName.addEventListener('change', () => {
-      save(NAME2_KEY, this.duoName.value.trim());
-      this.session?.setDuoName(this.duoName.value);
-    });
-    const actions = el('div', 'net-row', this.room);
+    const actions = el('div', 'net-row net-actions', this.room);
     this.launchBtn = el('button', 'net-btn primary', actions, 'Ouvrir la séance');
     this.launchBtn.dataset.testid = 'net-launch';
     this.launchBtn.addEventListener('click', () => {
@@ -370,10 +425,105 @@ export class LobbyUI {
     this.diagSummary.dataset.testid = 'net-diag-summary';
     this.diagLog = el('pre', 'net-diag-log', diag);
 
+    this.renderSeats();
+    game.menuDelegate = (a) => this.nav(a);
     game.onNetLeave = () => this.backToRoom();
     game.onNetRelaunch = () => {
       if (this.session?.isHost) this.session.relaunch();
     };
+  }
+
+  /** Choix « 1 joueur » / « 2 joueurs sur ce poste » (accueil ou salon). */
+  private chooseSeats(two: boolean): void {
+    if (this.touch || this.duoCard.disabled || two === this.duoWanted) return;
+    this.duoWanted = two;
+    this.renderSeats();
+    this.session?.setDuo(two, this.duoName.value, load(CHAR2_KEY, ''));
+  }
+
+  /** Les cartes suivent l'écran affiché (accueil ou salon), toujours avant les actions. */
+  private placeSeats(): void {
+    if (this.session) this.duoSlot.appendChild(this.duoRow);
+    else {
+      this.home.insertBefore(this.duoRow, this.nameInput.parentElement);
+      this.oneCard.disabled = this.duoCard.disabled = false;
+    }
+    this.renderSeats();
+  }
+
+  private renderSeats(): void {
+    for (const [c, on] of [[this.oneCard, !this.duoWanted], [this.duoCard, this.duoWanted]] as const) {
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-checked', String(on));
+      c.tabIndex = on ? 0 : -1;
+    }
+    this.duoBox.classList.toggle('hidden', !this.duoWanted);
+    if (this.session) return;
+    // Accueil : pas encore d'hôte pour arbitrer, on montre les préférences du poste.
+    const want = load(CHAR2_KEY, '');
+    const first = load(CHAR_KEY, 'philippe');
+    for (const [id, b] of this.charButtons2) {
+      b.classList.toggle('mine', id === want && id !== first);
+      b.classList.toggle('taken', id === first);
+      b.title = '';
+    }
+  }
+
+  private renderKeys(): void {
+    this.duoKeys.innerHTML = `<span><b>${DUO_TEXT.keys1}</b> ${keysText(bindingsFor('p1'))}</span><span><b>${DUO_TEXT.keys2}</b> ${keysText(bindingsFor('p2'))}</span><span>${DUO_TEXT.pads}</span>`;
+  }
+
+  /** Manette (ou clavier sans élément actif) : déplace le focus vers le contrôle le plus proche dans la direction. */
+  nav(a: MenuAction): boolean {
+    if (!this.open) return false;
+    this.root.classList.add('pad');
+    const list = [...this.root.querySelectorAll<HTMLElement>('button, input, select, summary')].filter((e) => e.offsetParent !== null && !(e as HTMLButtonElement).disabled && !e.matches('fieldset:disabled *'));
+    const cur = document.activeElement as HTMLElement | null;
+    if (!cur || !list.includes(cur)) {
+      (list.find((e) => e.classList.contains('net-seat-card') && e.classList.contains('on')) ?? list[0])?.focus();
+      return true;
+    }
+    if (a === 'back') {
+      if (!this.session) this.close();
+      return true;
+    }
+    if (a === 'confirm') {
+      if (cur instanceof HTMLSelectElement) this.stepSelect(cur, 1);
+      else cur.click();
+      return true;
+    }
+    if (cur instanceof HTMLSelectElement && (a === 'left' || a === 'right')) {
+      this.stepSelect(cur, a === 'left' ? -1 : 1);
+      return true;
+    }
+    const c = cur.getBoundingClientRect();
+    let best: HTMLElement | null = null;
+    let score = Infinity;
+    for (const e of list) {
+      if (e === cur) continue;
+      const r = e.getBoundingClientRect();
+      const dx = (r.left + r.right - c.left - c.right) / 2;
+      const dy = (r.top + r.bottom - c.top - c.bottom) / 2;
+      // Écart hors alignement : nul si les deux contrôles partagent une bande (même ligne / même colonne).
+      const offX = Math.max(0, r.left - c.right, c.left - r.right);
+      const offY = Math.max(0, r.top - c.bottom, c.top - r.bottom);
+      const lateral = a === 'left' || a === 'right';
+      const ahead = a === 'up' ? -dy : a === 'down' ? dy : a === 'left' ? -dx : dx;
+      if (ahead < 6 || (lateral && offY > 0)) continue;
+      const v = ahead + (lateral ? Math.abs(dy) : offX * 2 + Math.abs(dx) * 0.2);
+      if (v < score) {
+        score = v;
+        best = e;
+      }
+    }
+    best?.focus();
+    best?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+
+  private stepSelect(s: HTMLSelectElement, d: number): void {
+    s.selectedIndex = (s.selectedIndex + d + s.options.length) % s.options.length;
+    s.dispatchEvent(new Event('change'));
   }
 
   /** Libellés des émotes (lobby + roue) selon mon pilote. */
@@ -423,7 +573,8 @@ export class LobbyUI {
     b.addEventListener('click', () => {
       if (!c.unlocked || b.classList.contains('taken')) return;
       save(local === 1 ? CHAR2_KEY : CHAR_KEY, c.id);
-      this.session?.pick(c.id, local);
+      if (this.session) this.session.pick(c.id, local);
+      else this.renderSeats();
     });
     return b;
   }
@@ -439,6 +590,7 @@ export class LobbyUI {
     const s = this.session;
     this.home.classList.toggle('hidden', !!s);
     this.room.classList.toggle('hidden', !s);
+    this.placeSeats();
     if (!s) this.startWatch();
   }
 
@@ -582,6 +734,7 @@ export class LobbyUI {
       s.onNotice = (t) => {
         this.roomStatus.textContent = t;
       };
+      if (this.duoWanted) s.setDuo(true, this.duoName.value, load(CHAR2_KEY, ''));
       await s.start();
       this.roomCode.textContent = code;
       this.roomCode.title = '';
@@ -714,13 +867,11 @@ export class LobbyUI {
       b.classList.toggle('taken', owner !== null);
       b.title = owner !== null ? `Pris par ${owner}` : '';
     }
-    // 2 joueurs sur ce poste : interrupteur synchronisé sur l'état de l'hôte (refus si salon plein).
-    const duoOn = !!meP?.duo;
-    this.duoChk.checked = duoOn;
-    this.duoChk.disabled = st.inRace;
-    this.duoBox.classList.toggle('hidden', !duoOn);
-    if (duoOn && document.activeElement !== this.duoName) this.duoName.value = meP?.duo?.name ?? '';
-    this.duoRow.classList.toggle('hidden', this.touch);
+    // 1 ou 2 joueurs sur ce poste : cartes synchronisées sur l'état de l'hôte (refus si salon plein).
+    if (meP) this.duoWanted = !!meP.duo;
+    this.oneCard.disabled = this.duoCard.disabled = st.inRace;
+    this.renderSeats();
+    if (meP?.duo && document.activeElement !== this.duoName) this.duoName.value = meP.duo.name;
     for (const [id, b] of this.charButtons2) {
       const owner = ownerOf(id, 1);
       b.classList.toggle('mine', id === mine2);
@@ -809,6 +960,7 @@ export class LobbyUI {
     s?.close();
     this.home.classList.remove('hidden');
     this.room.classList.add('hidden');
+    this.placeSeats();
     if (this.open) this.startWatch();
   }
 
@@ -823,6 +975,7 @@ export class LobbyUI {
     this.root.classList.remove('hidden');
     this.home.classList.remove('hidden');
     this.room.classList.add('hidden');
+    this.placeSeats();
     this.game.showMenu(null);
     this.setStatus(reason, true);
     this.startWatch();

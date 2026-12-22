@@ -1308,6 +1308,9 @@ export class Game {
    */
   readonly modals: (() => boolean)[] = [];
 
+  /** Écran hors menus (salon en ligne) qui traite lui-même les actions de menu (manette) ; vrai = traité. */
+  menuDelegate: ((a: MenuAction) => boolean) | null = null;
+
   private modalOpen(): boolean {
     for (const m of this.modals) if (m()) return true;
     return false;
@@ -1327,6 +1330,8 @@ export class Game {
         this.a11ySettings.nav(a);
       } else if (this.workshop.open) {
         this.workshop.nav(a); // sons joués par l'Atelier
+      } else if (this.menuDelegate?.(a)) {
+        this.sfx(menuSound(a));
       } else if (this.gp.overlayOpen) {
         this.sfx(menuSound(a));
         this.gp.nav(a);

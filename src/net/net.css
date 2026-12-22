@@ -106,11 +106,56 @@
 .net-char.taken, .net-char2.taken { opacity: 0.35; cursor: not-allowed; }
 .net-char.locked, .net-char2.locked { opacity: 0.2; cursor: not-allowed; }
 /* 2 joueurs sur ce poste (J2 en cyan, comme en écran partagé) */
-.net-duo { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.net-duo-chk { font-weight: 700; }
-.net-duo-box { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid #3fd1ff; padding-left: 8px; }
-.net-duo-box > label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
-.net-duo-box > b { color: #3fd1ff; }
+/* « 1 joueur » / « 2 joueurs sur ce poste » : deux grandes cartes, puis les réglages de J2. */
+.net-duo { margin: 4px 0 10px; }
+.net-seat-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.net-seat-card {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-height: 72px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 4px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+}
+.net-seat-card:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.6); }
+.net-seat-card:disabled { cursor: not-allowed; opacity: 0.6; }
+.net-seat-icon { font-size: 34px; line-height: 1; }
+.net-seat-text { flex: 1; min-width: 0; }
+.net-seat-text b { display: block; font-size: 20px; line-height: 1.15; }
+.net-seat-text small { display: block; font-size: 13px; opacity: 0.85; }
+.net-seat-mark { visibility: hidden; font-size: 13px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: #10132a; color: #ffd23f; white-space: nowrap; }
+.net-seat-card.on { background: #ffd23f; border-color: #fff; color: #10132a; box-shadow: 0 4px 0 #10132a; }
+.net-seat-card.on .net-seat-mark { visibility: visible; }
+.net-lobby :focus-visible, .net-lobby.pad :focus { outline: 4px solid #3fd1ff; outline-offset: 2px; }
+.net-duo-box { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; border: 2px solid #3fd1ff; background: rgba(63, 209, 255, 0.08); }
+.net-duo-box.hidden { display: none; }
+.net-duo-fields { display: flex; flex-direction: column; gap: 6px; }
+.net-duo-fields label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
+.net-duo-fields input, .net-duo-fields select { width: 100%; box-sizing: border-box; }
+.net-duo-label { display: block; font-size: 12px; margin-bottom: 3px; }
+.net-duo-keys { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 13px; }
+.net-duo-keys kbd { display: inline-block; min-width: 1.1em; padding: 0 4px; margin: 0 1px; text-align: center; border-radius: 5px; background: #f4f1e8; color: #10132a; font: 700 12px/1.5 system-ui, sans-serif; }
+@media (max-height: 820px) and (min-height: 501px) {
+  .net-room > h2 { font-size: 22px; margin-bottom: 0; }
+  .net-room .net-code { font-size: 32px; }
+  .net-room .net-row { margin: 4px 0; }
+  .net-room .net-seat-card { min-height: 54px; padding: 4px 12px; }
+  .net-room .net-seat-text b { font-size: 17px; }
+  .net-room .net-seat-icon { font-size: 26px; }
+  .net-room .net-col .net-tip { display: none; }
+  .net-room .net-emotes .net-btn { font-size: 13px; min-height: 34px; padding: 4px 10px; }
+  .net-room .net-link { display: none; }
+}
+/* Lancer / quitter : toujours visibles, même si le salon défile. */
+@media (min-height: 501px) {
+  .net-room > .net-actions { position: sticky; bottom: -18px; z-index: 1; margin: 6px -22px 0; padding: 8px 22px; background: #12152e; }
+}
 .net-player-duo { opacity: 0.95; }
 .net-settings label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
 .net-settings fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
