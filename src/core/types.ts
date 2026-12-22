@@ -259,7 +259,7 @@ export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
 /**
  * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
- * `tripleSondage`, `referendum`, `greve`, `remaniement`.
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`.
  */
 export type ItemKind =
   | 'tract'
@@ -273,7 +273,9 @@ export type ItemKind =
   | 'tripleSondage'
   | 'referendum'
   | 'greve'
-  | 'remaniement';
+  | 'remaniement'
+  | 'fusee'
+  | 'etoile';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 export interface CharacterDef {
@@ -414,6 +416,19 @@ export interface KartControl {
   readonly glideToLanding?: number;
   /** Vitesse verticale (m/s, + vers le haut). `velocity` est horizontale. */
   readonly verticalVel?: number;
+  // ── Fusée « Remontada » et « Immunité étoilée » (ajout agent-ai-gameplay, optionnel ; toujours fournis par physics/Kart) ──
+  /** Temps écoulé en fusée (s), remise en main comprise ; 0 = pilotage normal. */
+  readonly rocketTime?: number;
+  /** Remise en main en cours. */
+  readonly rocketExiting?: boolean;
+  /** Temps restant d'invincibilité étoilée (s). */
+  readonly starTime?: number;
+  /** Devient une fusée qui suit la piste (`elapsed` : temps déjà écoulé, réseau). false si impossible (replacement, vol plané). */
+  startRocket?(elapsed?: number): boolean;
+  /** Commence la remise en main (l'appelant garantit que la suite de la piste s'y prête). */
+  endRocket?(): void;
+  /** Invincibilité étoilée pendant `duration` s. */
+  startStar?(duration: number): void;
 }
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */
@@ -468,6 +483,8 @@ export interface RaceContext {
   /** Temps de course (s) depuis le feu vert ; < 0 pendant le compte à rebours. */
   raceTime: number;
   phase: 'countdown' | 'racing' | 'finished';
+  /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : arène ouverte, pas de Fusée au tirage. */
+  arena?: boolean;
   /** Notifie un événement de jeu au HUD/caméra/audio (ex. 'hit', 'itemGet', 'signature'). */
   emit(event: GameEvent): void;
 }

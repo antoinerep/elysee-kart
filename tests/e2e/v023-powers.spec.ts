@@ -168,7 +168,7 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('écran « Pouvoirs » depuis le titre : 28 entrées (12 objets + 16 signatures)', async ({ page }) => {
+  test('écran « Pouvoirs » depuis le titre : 30 entrées (14 objets + 16 signatures)', async ({ page }) => {
     const errors = await load(page);
     // Titre : Jouer → (↓) modes → (↓) rangée secondaire, qui commence par « Pouvoirs ».
     await page.keyboard.press('ArrowDown');
@@ -176,8 +176,8 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     await expect(page.locator('.overlay.title .menu-btn.selected')).toHaveText('Pouvoirs');
     await page.keyboard.press('Enter');
     await expect(page.locator('.overlay.powers')).toBeVisible();
-    await expect(page.locator('.power-entry')).toHaveCount(28);
-    await expect(page.locator('.power-entry.item')).toHaveCount(12);
+    await expect(page.locator('.power-entry')).toHaveCount(30);
+    await expect(page.locator('.power-entry.item')).toHaveCount(14);
     await expect(page.locator('.power-entry', { hasText: 'Douane !' })).toContainText('0,8 s');
     await expect(page.locator('.power-entry', { hasText: 'Hologramme' })).toContainText('La République, c’est moi');
     await page.screenshot({ path: 'test-results/v023-powers-screen.png' });

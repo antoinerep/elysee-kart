@@ -252,6 +252,8 @@ export const ITEM_FAMILY: Readonly<Record<ItemKind, ItemFamily>> = {
   coalition: 'boost',
   remaniement: 'boost',
   promesse: 'boost',
+  fusee: 'zone',
+  etoile: 'defense',
   bouclier: 'defense',
   langueDeBois: 'defense',
   censure: 'zone',
@@ -484,6 +486,20 @@ export class SfxPlayer {
         const up = [60, 64, 67, 72];
         for (let i = 0; i < up.length; i++) tone(T, at + i * 0.05, { wave: 'toy', f0: m2f(up[i]), env: ENV.toy, hold: 0.05, peak: P * 0.55, lp: 2400 });
         noise(T, at, { filter: 'lowpass', f0: 500, f1: 1600, q: 0.7, env: ENV.whoosh, hold: 0.4, peak: P * 0.5 });
+        return true;
+      }
+      case 'fusee': {
+        // Allumage grave qui monte, puis trois notes d'appel (entendu par tous : elle arrive).
+        noise(T, at, { filter: 'lowpass', f0: 260, f1: 1500, q: 0.7, env: ENV.whoosh, hold: 0.75, peak: P * 0.7 });
+        tone(T, at, { wave: 'soft', f0: 85 * k, f1: 250 * k, glide: 0.8, env: ENV.whoosh, hold: 0.6, peak: P * 0.7, lp: 1100 });
+        const call = [62, 69, 74];
+        for (let i = 0; i < call.length; i++) tone(T, at + 0.3 + i * 0.11, { wave: 'toy', f0: m2f(call[i]), env: ENV.toy, hold: i === 2 ? 0.22 : 0.05, peak: P * 0.5, lp: 2400 });
+        return true;
+      }
+      case 'etoile': {
+        // Éclat cristallin montant (la musique dédiée prend la suite).
+        const up = [77, 84, 89];
+        for (let i = 0; i < up.length; i++) ding(T, at + i * 0.055, m2f(up[i]), P * 0.5);
         return true;
       }
       case 'promesse': {

@@ -201,6 +201,8 @@ export const ITEM_CODES: readonly ItemKind[] = [
   'referendum',
   'greve',
   'remaniement',
+  'fusee',
+  'etoile',
 ];
 export const ITEM_ROULETTE = 255;
 
@@ -219,6 +221,9 @@ export const F_BOT = 1024;
 export const F_GLIDE_FLIGHT = 2048;
 export const F_GLIDE = 4096;
 export const F_GLIDE_SPENT = 8192;
+/** Fusée « Remontada » et « Immunité étoilée » en cours (deux derniers bits libres, taille inchangée). */
+export const F_ROCKET = 16384;
+export const F_STAR = 32768;
 
 export interface KartSnap {
   x: number;

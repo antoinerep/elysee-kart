@@ -180,6 +180,8 @@ export function itemFromLabel(label: string | undefined): ItemKind | null {
   if (l.includes('référendum') || l.includes('referendum')) return 'referendum';
   if (l.includes('grève') || l.includes('greve')) return 'greve';
   if (l.includes('remaniement')) return 'remaniement';
+  if (l.includes('remontada')) return 'fusee';
+  if (l.includes('immunité')) return 'etoile';
   if (l.includes('téléguid') || l.includes('teleguid')) return 'sondageGuide';
   if (l.includes('sondage')) return 'sondageExpress';
   if (l.includes('coalition')) return 'coalition';

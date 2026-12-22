@@ -210,6 +210,19 @@ export class Kart implements KartControl {
   /** Dernier tremplin trouvé par `rampLaunchUp`. */
   private lastRamp = -1;
 
+  // ── Fusée « Remontada » et « Immunité étoilée » (règles : src/items) ──
+  /** Temps écoulé en fusée (s), remise en main comprise ; 0 = pilotage normal. */
+  rocketTime = 0;
+  /** Remise en main : temps restant (s) ; 0 = pas commencée. */
+  rocketExit = 0;
+  /** Fusées terminées. */
+  rocketEndCount = 0;
+  /** Temps restant d'invincibilité étoilée (s). */
+  starTime = 0;
+  /** Fusée : dans un raccourci (la piste y fournit un repère local) ; hauteur de la ligne suivie. */
+  private rocketInShortcut = false;
+  private rocketLineY = 0;
+
   // ── Drift interne ──
   private hopActive = false;
   private driftHeld = false;
@@ -270,6 +283,13 @@ export class Kart implements KartControl {
   get disabled(): boolean {
     return this.spinoutTime > 0 || this.slipTime > 0;
   }
+  /** Fusée ou étoile : aucun choc, aucun ralentissement. */
+  get untouchable(): boolean {
+    return this.rocketTime > 0 || this.starTime > 0;
+  }
+  get rocketExiting(): boolean {
+    return this.rocketExit > 0;
+  }
   get maxSpeed(): number {
     return this.currentMaxSpeed;
   }
@@ -290,6 +310,7 @@ export class Kart implements KartControl {
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
   }
   applySpinout(duration: number, speedMult: number): void {
+    if (this.untouchable) return;
     this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.spinoutTime = Math.max(this.spinoutTime, d);
@@ -303,6 +324,7 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlip(duration: number, speedMult: number): void {
+    if (this.untouchable) return;
     this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.slipTime = Math.max(this.slipTime, d);
@@ -312,6 +334,7 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlow(duration: number, vmaxMult: number): void {
+    if (this.untouchable) return;
     const d = duration * this.effectMult;
     this.slowMult = this.slowTime > 0 ? Math.min(this.slowMult, vmaxMult) : vmaxMult;
     this.slowTime = Math.max(this.slowTime, d);
@@ -371,6 +394,7 @@ export class Kart implements KartControl {
     this.slipstreamActive = false;
     this.endGlide('respawn');
     this.glideTime = 0;
+    this.rocketTime = this.rocketExit = this.starTime = 0;
   }
 
   /**
@@ -391,6 +415,162 @@ export class Kart implements KartControl {
     this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));
     this.respawnTime = T.RESPAWN_TIME;
     this.respawnCount++;
+  }
+
+  // ───────────────────────── Fusée et étoile ─────────────────────────
+
+  startStar(duration: number): void {
+    this.starTime = Math.max(this.starTime, duration);
+    this.clearAilments();
+  }
+
+  private clearAilments(): void {
+    this.spinoutTime = this.slipTime = this.slowTime = this.gripTime = this.stallTime = this.wobbleTime = 0;
+    this.slowMult = this.gripMult = 1;
+  }
+
+  startRocket(elapsed = 0): boolean {
+    if (this.respawnTime > 0 || this.glideFlight) return false;
+    if (this.rocketTime > 0) return true;
+    this.rocketTime = Math.max(1e-6, elapsed);
+    this.rocketExit = 0;
+    this.clearAilments();
+    this.endDrift();
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+    this.trickActive = false;
+    this.freeGround();
+    this.rocketLocate();
+    return true;
+  }
+
+  endRocket(): void {
+    if (this.rocketTime > 0 && this.rocketExit <= 0) {
+      const mean = (this.speed + this.vmax * T.ROCKET_EXIT_SPEED_MULT) / 2;
+      this.rocketExit = Math.min(T.ROCKET_EXIT_TIME, T.ROCKET_EXIT_DIST / Math.max(1, mean));
+    }
+  }
+
+  /** Réseau : kart distant (interpolé) en fusée ou non. */
+  syncRocket(on: boolean): void {
+    this.rocketTime = on ? 1e-6 : 0;
+    this.rocketExit = 0;
+  }
+
+  /** Rend la main tout de suite, là où il est (fin normale, ou départ prédit que l'hôte n'a pas confirmé). */
+  stopRocket(): void {
+    if (this.rocketTime <= 0) return;
+    this.rocketTime = this.rocketExit = 0;
+    this.rocketEndCount++;
+    this.freeGround();
+  }
+
+  /** Roues au sol, sans saut ni drift en attente. */
+  private freeGround(): void {
+    this.grounded = true;
+    this.hopActive = this.driftHeld = false;
+    this.verticalVel = this.slopeVel = this.airTime = 0;
+    this.trickEligible = this.launchedFromRamp = false;
+    this.tricksStarted = this.trickCount = 0;
+    this.queuedTrick = null;
+    this.stuckTime = 0;
+  }
+
+  /** Projection sur la piste ; repère si le kart est dans un raccourci (repère local loin de la ligne centrale). */
+  private rocketLocate(): void {
+    const p = this.track.project(this.position);
+    this.trackT = p.t;
+    this.trackTangent.copy(p.tangent);
+    this.lateral = p.lateral;
+    this.rocketLineY = p.point.y;
+    this.track.centerline.getPointAt(clamp(p.t, 0, 1), _tmp);
+    const dx = _tmp.x - p.point.x;
+    const dz = _tmp.z - p.point.z;
+    this.rocketInShortcut = dx * dx + dz * dz > T.ROCKET_SHORTCUT_DIST * T.ROCKET_SHORTCUT_DIST;
+  }
+
+  /**
+   * Un pas de fusée : le kart suit la tangente de la piste (ou du raccourci où il se trouve) en revenant vers le
+   * couloir central, au-dessus du sol ou, au-dessus du vide, à la hauteur de la ligne centrale. Les portes de
+   * checkpoint sont franchies comme en roulant.
+   */
+  private rocketStep(dt: number): void {
+    this.rocketTime += dt;
+    if (this.rocketTime >= T.ROCKET_TIME_LIMIT) this.endRocket();
+    const exiting = this.rocketExit > 0;
+    const v0 = Math.hypot(this.velocity.x, this.velocity.z);
+    let v: number;
+    if (exiting) {
+      // Freinage régulier jusqu'à la vitesse rendue.
+      const out = this.vmax * T.ROCKET_EXIT_SPEED_MULT;
+      v = v0 + (out - v0) * Math.min(1, dt / this.rocketExit);
+    } else v = Math.min(this.vmax * T.ROCKET_SPEED_MULT, v0 + T.ROCKET_ACCEL * dt);
+    this.currentMaxSpeed = v;
+
+    // Direction : tangente + rappel latéral.
+    const tan = this.trackTangent;
+    const limit = this.track.wallHalfWidth - T.KART_RADIUS;
+    const lane = this.rocketInShortcut ? limit - T.KART_RADIUS * 0.5 : this.track.roadHalfWidth * T.ROCKET_LANE_FRAC;
+    const back = clamp(((clamp(this.lateral, -lane, lane) - this.lateral) * T.ROCKET_LANE_RATE) / Math.max(v, 5), -T.ROCKET_LANE_SLOPE, T.ROCKET_LANE_SLOPE);
+    _tmp.set(tan.x - tan.z * back, 0, tan.z + tan.x * back).normalize().multiplyScalar(v);
+    const k = 1 - Math.exp(-T.ROCKET_STEER_RATE * dt);
+    this.velocity.lerp(_tmp, k);
+    this.velocity.y = 0;
+    const l = Math.hypot(this.velocity.x, this.velocity.z);
+    if (l > 1e-3) this.velocity.multiplyScalar(v / l);
+    this.position.addScaledVector(this.velocity, dt);
+
+    this.rocketLocate();
+    // Bords : la fusée glisse le long, sans perdre de vitesse.
+    if (Math.abs(this.lateral) > limit) {
+      const lat = clamp(this.lateral, -limit, limit);
+      this.position.x += -tan.z * (lat - this.lateral);
+      this.position.z += tan.x * (lat - this.lateral);
+      this.lateral = lat;
+    }
+
+    // Cap : celui du déplacement.
+    let dy = Math.atan2(this.velocity.x, this.velocity.z) - this.yaw;
+    dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+    this.yaw += dy * k;
+    if (this.yaw > Math.PI) {
+      this.yaw -= Math.PI * 2;
+      this.prevYaw -= Math.PI * 2;
+    } else if (this.yaw < -Math.PI) {
+      this.yaw += Math.PI * 2;
+      this.prevYaw += Math.PI * 2;
+    }
+
+    // Hauteur.
+    const g = this.track.sampleGround(this.position.x, this.position.z);
+    const solid = g !== null && g.height > this.rocketLineY - T.ROCKET_VOID_DROP;
+    if (exiting) this.rocketExit = Math.max(1e-6, this.rocketExit - dt);
+    const hover = T.ROCKET_HOVER * (exiting ? this.rocketExit / T.ROCKET_EXIT_TIME : 1);
+    this.position.y = damp(this.position.y, (g && solid ? g.height : this.rocketLineY) + hover, exiting ? T.ROCKET_LAND_RATE : T.ROCKET_CLIMB_RATE, dt);
+    if (g && this.position.y < g.height) this.position.y = g.height;
+
+    this.speed = this.velocity.x * Math.sin(this.yaw) + this.velocity.z * Math.cos(this.yaw);
+    this.speedKmh = Math.abs(this.speed) * 3.6 * T.SPEED_DISPLAY_FACTOR;
+    this.steer = damp(this.steer, 0, T.STEER_RESPONSE, dt);
+    this.driftVisualYaw = damp(this.driftVisualYaw, 0, 9, dt);
+    this.suspension = this.suspensionVel = 0;
+    this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
+    this.onSurface = 'road';
+    if (g && solid) _tmp.copy(g.normal);
+    else _tmp.copy(UP);
+    this.visualUp.lerp(_tmp, 1 - Math.exp(-T.VISUAL_ALIGN_RATE * dt)).normalize();
+    this.lastGroundY = this.position.y;
+    if (this.starTime > 0) this.starTime = Math.max(0, this.starTime - dt);
+
+    // Roues posées : la main est rendue (jamais sans sol dessous).
+    if (g && solid && exiting && this.rocketExit <= 1e-6 && this.position.y - g.height < 0.35) {
+      this.position.y = g.height;
+      this.onSurface = g.surface;
+      this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSpeedMult = g.speedMult ?? 1;
+      this.stopRocket();
+    }
   }
 
   private respawnStep(dt: number): void {
@@ -715,6 +895,12 @@ export class Kart implements KartControl {
       this.respawnStep(dt);
       return;
     }
+    if (this.rocketTime > 0) {
+      this.prevDriftBtn = input.drift;
+      this.prevTrickBtn = input.trick;
+      this.rocketStep(dt);
+      return;
+    }
 
     const driftPressed = input.drift && !this.prevDriftBtn;
     const trickPressed = input.trick && !this.prevTrickBtn;
@@ -729,7 +915,8 @@ export class Kart implements KartControl {
     let fwdSpeed = this.velocity.dot(_fwd);
     let latSpeed = this.velocity.dot(_right);
     const absSpeed = Math.abs(fwdSpeed);
-    const offroad = this.onSurface === 'offroad' && !(this.boostIgnoreOffroad && this.boostTime > 0);
+    const star = this.starTime > 0;
+    const offroad = this.onSurface === 'offroad' && !star && !(this.boostIgnoreOffroad && this.boostTime > 0);
 
     // ── Drift : hop, démarrage, charge, relâchement ──
     if (this.grounded) {
@@ -809,7 +996,8 @@ export class Kart implements KartControl {
       this.vmax *
       this.externalSpeedMult *
       (this.glideFlight ? this.glideCoinMult() : this.coinSpeedMult) *
-      this.surfaceSpeedMult *
+      (star ? Math.max(1, this.surfaceSpeedMult) : this.surfaceSpeedMult) *
+      (star && !this.glideFlight ? T.STAR_SPEED_MULT : 1) *
       (this.slowTime > 0 ? this.slowMult : 1) *
       (this.slipstreamActive ? T.SLIPSTREAM_VMAX_MULT : 1);
     const target = boosting
@@ -833,7 +1021,7 @@ export class Kart implements KartControl {
         fwdSpeed = Math.max(-T.REVERSE_MAX_SPEED, fwdSpeed - T.REVERSE_ACCEL * brake * dt);
       } else if (throttle > 0.05 && fwdSpeed > -0.5) {
         const u = clamp(fwdSpeed / target, 0, 1);
-        fwdSpeed = Math.min(target, fwdSpeed + this.accel * throttle * (1 - u * u) * dt);
+        fwdSpeed = Math.min(target, fwdSpeed + this.accel * (star ? T.STAR_ACCEL_MULT : 1) * throttle * (1 - u * u) * dt);
       } else if (throttle > 0.05) {
         // en marche arrière : on freine d'abord
         fwdSpeed = Math.min(0, fwdSpeed + T.BRAKE_DECEL * throttle * dt);
@@ -842,7 +1030,7 @@ export class Kart implements KartControl {
         fwdSpeed = s * Math.max(0, Math.abs(fwdSpeed) - T.COAST_DECEL * dt);
       }
       let grip = this.drift === 'drifting' ? T.LATERAL_GRIP_DRIFT : offroad ? T.LATERAL_GRIP_OFFROAD : T.LATERAL_GRIP_ROAD;
-      grip *= this.surfaceGrip;
+      grip *= star ? Math.max(1, this.surfaceGrip) : this.surfaceGrip;
       if (this.gripTime > 0) grip *= this.gripMult;
       if (this.slipTime > 0) grip *= T.SLIP_GRIP_MULT;
       latSpeed *= Math.exp(-grip * dt);
@@ -1021,6 +1209,7 @@ export class Kart implements KartControl {
       if (this.gripTime === 0) this.gripMult = 1;
     }
     if (this.stallTime > 0) this.stallTime = Math.max(0, this.stallTime - dt);
+    if (star) this.starTime = Math.max(0, this.starTime - dt);
     if (this.boostTime > 0) {
       this.boostTime = Math.max(0, this.boostTime - dt);
       if (this.boostTime === 0) {

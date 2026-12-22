@@ -43,6 +43,7 @@ import {
   FIXED_DT,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
+import { ETOILE_TIME, FUSEE_TIME } from '../items/itemTuning';
 import {
   F_AIR,
   F_BOT,
@@ -54,8 +55,10 @@ import {
   F_DRIFT_RIGHT,
   F_FINISHED,
   F_RESPAWN,
+  F_ROCKET,
   F_SHIELD,
   F_SIG_ACTIVE,
+  F_STAR,
   F_TRICK,
   HAZARD_KINDS,
   SNAP_ACK_OFFSET,
@@ -151,6 +154,8 @@ function setKartSnap(s: KartSnap, race: RaceManager, i: number, bot: boolean): v
   if (r.shieldTime > 0) f |= F_SHIELD;
   if (r.signatureActiveTime > 0) f |= F_SIG_ACTIVE;
   if (bot) f |= F_BOT;
+  if (k.rocketTime > 0) f |= F_ROCKET;
+  if (k.starTime > 0) f |= F_STAR;
   if (k.glideFlight) f |= F_GLIDE_FLIGHT | (k.gliding ? F_GLIDE : 0) | (k.glideClosed ? F_GLIDE_SPENT : 0);
   s.flags = f;
   s.lap = r.lap;
@@ -539,6 +544,22 @@ interface EffectLatch {
   slow: number;
 }
 
+/** Fusée / étoile d'un kart local : départ prédit à l'appui, confirmé (ou annulé) par l'hôte. */
+interface PowerSync {
+  /** Appui « objet » du pas précédent. */
+  press: boolean;
+  /** Tick du départ prédit, en attente de confirmation (−1 = aucun). */
+  rocketAt: number;
+  starAt: number;
+  /** Fusée finie chez nous : dernier tick où elle volait (−1 = elle vole ou n'a jamais volé). */
+  rocketEnd: number;
+  /** Dernier état reçu de l'hôte. */
+  hostRocket: boolean;
+  hostStar: boolean;
+}
+/** Ticks laissés à l'hôte après l'accusé de réception avant d'annuler un départ prédit ou de relancer une fusée. */
+const POWER_CONFIRM_TICKS = 6;
+
 const _corr: Correction = { x: 0, y: 0, z: 0, yaw: 0 };
 const _pose: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
 const _clientNoUse: KartInput[] = [neutralInput(), neutralInput()];
@@ -565,6 +586,7 @@ export class ClientRaceDriver implements NetRaceDriver {
   readonly reconcilers: Reconciler[] = [];
   private readonly history: KartInput[][] = [];
   private readonly latch: EffectLatch[] = [];
+  private readonly power: PowerSync[] = [];
   private readonly pendingTrick: boolean[] = [];
   private readonly predicted: boolean[] = [];
   private readonly inputBuf = new ArrayBuffer(64);
@@ -606,6 +628,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       this.history.push(h);
       this.reconcilers.push(new Reconciler());
       this.latch.push({ spinout: 0, slip: 0, boost: 0, slow: 0 });
+      this.power.push({ press: false, rocketAt: -1, starAt: -1, rocketEnd: -1, hostRocket: false, hostStar: false });
       this.pendingTrick.push(false);
       this.predicted.push(true);
     }
@@ -707,7 +730,10 @@ export class ClientRaceDriver implements NetRaceDriver {
     }
     race.items.update(dt, ctx);
     if (racing) race.coins.update(dt, race.karts, ctx);
-    for (let s = 0; s < L; s++) copyKartInput(race.racers[s].input, _clientNoUse[s]);
+    for (let s = 0; s < L; s++) {
+      copyKartInput(race.racers[s].input, _clientNoUse[s]);
+      this.predictPower(s, this.history[s][this.tick % HISTORY].useItem && ctx.phase === 'racing');
+    }
     this.applyRacerState();
     // Sens inverse : calculé localement pour les karts prédits (alerte par vue).
     if (ctx.phase === 'racing') for (let s = 0; s < L; s++) race.stepWrongWay(s, dt);
@@ -718,6 +744,51 @@ export class ClientRaceDriver implements NetRaceDriver {
         const k = race.karts[s];
         this.reconcilers[s].record(this.tick, k.position.x, k.position.y, k.position.z, k.yaw);
       }
+  }
+
+  /** Appui sur « objet » avec une fusée ou une étoile en main : elle part tout de suite ici aussi (même tick que chez l'hôte). */
+  private predictPower(s: number, press: boolean): void {
+    const w = this.power[s];
+    const k = this.race.karts[s];
+    if (k.rocketTime > 0) w.rocketEnd = -1;
+    else if (w.rocketEnd < 0) w.rocketEnd = this.tick;
+    const front = press && !w.press;
+    w.press = press;
+    if (!front || !this.predicted[s] || k.disabled) return;
+    const item = this.race.racers[s].item;
+    if (item === 'fusee' && k.rocketTime <= 0 && k.startRocket()) w.rocketAt = this.tick;
+    else if (item === 'etoile' && k.starTime <= 0) {
+      k.startStar(ETOILE_TIME);
+      w.starAt = this.tick;
+    }
+  }
+
+  /** Fusée et étoile d'un kart local : l'hôte décide ; son état (daté de l'accusé `ack`) confirme, lance ou arrête. */
+  private syncPower(l: number, flags: number): void {
+    const w = this.power[l];
+    const k = this.race.karts[l];
+    const ack = this.snap.ack;
+    const late = Math.max(0, (this.tick - ack) * TICK_DT);
+    if ((flags & F_ROCKET) !== 0) {
+      w.rocketAt = -1;
+      if (k.rocketTime <= 0) {
+        // Départ non prédit (fusée armée en vol) ; ou finie trop tôt ici : elle reprend jusqu'au prochain endroit sûr.
+        if (!w.hostRocket) k.startRocket(late);
+        else if (ack > w.rocketEnd + POWER_CONFIRM_TICKS) k.startRocket(FUSEE_TIME);
+      }
+    } else if (k.rocketTime > 0 && (w.rocketAt < 0 || ack > w.rocketAt + POWER_CONFIRM_TICKS)) {
+      w.rocketAt = -1;
+      k.stopRocket();
+    }
+    w.hostRocket = (flags & F_ROCKET) !== 0;
+    if ((flags & F_STAR) !== 0) {
+      w.starAt = -1;
+      if (k.starTime <= 0 && !w.hostStar) k.startStar(Math.max(0.2, ETOILE_TIME - late));
+    } else if (k.starTime > 0 && (w.starAt < 0 || ack > w.starAt + POWER_CONFIRM_TICKS)) {
+      w.starAt = -1;
+      k.starTime = 0;
+    }
+    w.hostStar = (flags & F_STAR) !== 0;
   }
 
   private applyPuppet(local: number, t: number): void {
@@ -743,6 +814,8 @@ export class ClientRaceDriver implements NetRaceDriver {
     k.trickActive = (f & F_TRICK) !== 0;
     k.trickKind = TRICK_KINDS[s.trickKind] ?? 'frontflip';
     k.syncGlide((f & F_GLIDE_FLIGHT) !== 0, (f & F_GLIDE) !== 0, (f & F_GLIDE_SPENT) !== 0, s.glideTime, s.glidePitch, s.glideRamp);
+    k.syncRocket((f & F_ROCKET) !== 0);
+    k.starTime = (f & F_STAR) !== 0 ? 2 : 0;
     k.boostTime = s.boost;
     k.boostMult = s.boostMult;
     if (s.spinout > 0 && k.spinoutTime <= 0) k.spinoutDuration = s.spinout;
@@ -870,6 +943,7 @@ export class ClientRaceDriver implements NetRaceDriver {
         k.grounded = (s.flags & F_AIR) === 0;
       }
     }
+    if (this.predicted[l]) this.syncPower(l, s.flags);
     // Effets subis (objets de l'hôte) : adoptés sur front montant de la minuterie de l'hôte.
     const L = this.latch[l];
     if (s.spinout > L.spinout + 0.05 && k.spinoutTime < s.spinout - 0.1) k.applySpinout(s.spinout / Math.max(0.01, k.effectMult), 1);

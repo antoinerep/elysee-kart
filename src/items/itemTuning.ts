@@ -35,29 +35,41 @@ export const ITEM_ORDER: readonly ItemKind[] = [
   'greve',
   'remaniement',
   'censure',
+  'fusee',
+  'etoile',
 ];
 
 /** Objets « forts » (tout ce qui n'est pas faible/défensif). Sert aux tests et au bilan d'équilibrage. */
-export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure'];
+export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile'];
+/** Objets « très forts » : au moins un tirage sur deux pour un 8e distancé. */
+export const TOP_ITEMS: readonly ItemKind[] = ['fusee', 'etoile', 'remaniement'];
 /** Objets de « rattrapage » : jamais pour le 1er, dopés quand on est loin du leader. */
-export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 'remaniement', 'censure'];
+export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 'remaniement', 'censure', 'fusee', 'etoile'];
 
 /**
  * Probabilités (%) par rang (§5.2) : une ligne par place, 1er → 8e (course à 8).
  * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100.
- * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 7e–8e : rattrapage en masse.
+ * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 8e : plus aucun objet faible.
  */
 export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
-  //tract expr bouc ldb prom guide coal trip refe grev rema cens
-  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0], // 1er
-  [22, 22, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0], // 2e
-  [15, 20, 10, 8, 10, 17, 12, 5, 3, 0, 0, 0], // 3e
-  [10, 15, 8, 6, 8, 20, 18, 8, 5, 0, 0, 2], // 4e
-  [6, 10, 6, 5, 6, 20, 20, 12, 8, 3, 0, 4], // 5e
-  [3, 6, 4, 4, 3, 18, 20, 15, 10, 6, 5, 6], // 6e
-  [2, 4, 3, 3, 2, 12, 18, 16, 10, 10, 10, 10], // 7e
-  [0, 2, 2, 2, 0, 8, 16, 16, 10, 14, 16, 14], // 8e
+  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi
+  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
+  [22, 22, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0], // 2e
+  [15, 20, 10, 8, 10, 17, 12, 5, 3, 0, 0, 0, 0, 0], // 3e
+  [10, 15, 8, 6, 8, 20, 18, 8, 5, 0, 0, 2, 0, 0], // 4e
+  [5, 10, 6, 5, 6, 19, 20, 12, 8, 3, 0, 4, 0, 2], // 5e
+  [2, 5, 4, 4, 3, 17, 19, 14, 10, 6, 5, 6, 0, 5], // 6e
+  [0, 2, 2, 2, 0, 10, 15, 15, 9, 10, 12, 8, 7, 8], // 7e
+  [0, 0, 0, 0, 0, 4, 10, 12, 6, 9, 19, 8, 18, 14], // 8e
 ];
+
+/** Fusée : seulement à partir de cette place (sur 8, ramenée au nombre de karts) et de cet écart au leader (s). */
+export const ITEM_FUSEE_MIN_RANK = 7;
+export const ITEM_FUSEE_MIN_GAP = 5;
+/** Étoile : seulement à partir de cette place ; poids réduit pour qui est encore au contact du leader (écart en s). */
+export const ITEM_ETOILE_MIN_RANK = 5;
+export const ITEM_ETOILE_NEAR_GAP = 3;
+export const ITEM_ETOILE_NEAR_MULT = 0.5;
 
 /** Vitesse de référence (m/s) pour convertir l'écart de progression au leader en secondes. */
 export const ITEM_GAP_REF_SPEED = 24;
@@ -82,10 +94,15 @@ export const ITEM_TAIL_BOOST_MULT = 0.06;
  * Ligne de tirage continue (0 = 1er … 7 = 8e) : rang ramené sur 8 places, puis recul selon l'écart au leader.
  * Le 1er reste toujours en ligne 0.
  */
+/** Place ramenée sur 8 karts : 1 = premier … 8 = dernier. */
+export function rankOutOf8(rank: number, racerCount = 8): number {
+  const n = Math.max(2, racerCount);
+  return 1 + ((Math.min(Math.max(rank, 1), n) - 1) / (n - 1)) * 7;
+}
+
 export function drawRow(rank: number, gapSeconds: number, racerCount = 8): number {
   if (rank <= 1) return 0;
-  const n = Math.max(2, racerCount);
-  const base = ((Math.min(rank, n) - 1) / (n - 1)) * 7;
+  const base = rankOutOf8(rank, racerCount) - 1;
   const shift = Math.min(ITEM_GAP_SHIFT_MAX, Math.max(0, (gapSeconds - ITEM_GAP_SHIFT_START) / ITEM_GAP_SHIFT_PER_ROW));
   return Math.min(7, base + shift);
 }
@@ -104,6 +121,8 @@ export const ITEM_LABELS: Readonly<Record<ItemKind, string>> = {
   referendum: 'Référendum',
   greve: 'Grève Générale',
   remaniement: 'Remaniement',
+  fusee: 'Fusée Remontada',
+  etoile: 'Immunité étoilée',
 };
 
 // ───────────────────────────── Effets subis ─────────────────────────────
@@ -211,6 +230,47 @@ export const REMANIEMENT_BUMP_RADIUS = 2.4;
 export const REMANIEMENT_BUMP_TIME = 0.6;
 export const REMANIEMENT_BUMP_MULT = 0.7;
 export const REMANIEMENT_BUMP_PUSH = 5;
+
+// ───────────────────────────── Cadeaux des derniers : fusée et étoile (vitesses : physics/tuning.ts) ─────────────────────────────
+/**
+ * Fusée « Remontada » : le kart suit la piste tout seul, intouchable. La main est rendue à partir de FUSEE_TIME s, dès
+ * que la suite est sûre (table `rocketExit.ts`) : FUSEE_EXIT_CLEAR m presque droits, ou, si rien de tel n'arrive avant
+ * FUSEE_TIME + FUSEE_EXIT_PATIENCE s, FUSEE_EXIT_CLEAR_RELAXED m de courbe douce. Dès FUSEE_TIME_MIN s, elle rend la
+ * main plus tôt s'il n'y a plus d'endroit sûr dans ce délai (lacets, zone de vol).
+ */
+export const FUSEE_TIME_MIN = 2.8;
+export const FUSEE_TIME = 4;
+export const FUSEE_EXIT_PATIENCE = 1.5;
+/** Distance (m) de freinage, encore pilotée par la fusée : la courbure n'y compte pas. */
+export const FUSEE_EXIT_BRAKING = 12;
+/** Distance (m) sûre exigée devant (idéale, acceptable) ; courbure max (1/m) idéale et acceptable ; marge (m) après un tremplin ou un poser. */
+export const FUSEE_EXIT_CLEAR = 60;
+export const FUSEE_EXIT_CLEAR_RELAXED = 40;
+export const FUSEE_EXIT_CURV = 1 / 50;
+export const FUSEE_EXIT_CURV_RELAXED = 1 / 28;
+export const FUSEE_EXIT_LANDING = 12;
+/** Obstacle mobile à moins de cette distance (m) devant, dans ce demi-couloir (m) : la remise en main attend. */
+export const FUSEE_EXIT_OBSTACLE_DIST = 45;
+export const FUSEE_EXIT_OBSTACLE_HALF_WIDTH = 5;
+/** Protection gardée après la remise en main (s). */
+export const FUSEE_GUARD = 0.8;
+/** Kart percuté par la fusée : rayon (m), culbute (s), vitesse conservée, poussée de côté (m/s). */
+export const FUSEE_HIT_RADIUS = 2.4;
+export const FUSEE_HIT_SPIN = 0.9;
+export const FUSEE_HIT_SPEED_MULT = 0.45;
+export const FUSEE_HIT_PUSH = 6;
+/** Immunité étoilée : durée (s) ; kart touché : rayon (m), culbute (s), vitesse conservée, poussée (m/s). */
+export const ETOILE_TIME = 6;
+export const ETOILE_HIT_RADIUS = 2.2;
+export const ETOILE_HIT_SPIN = 1.0;
+export const ETOILE_HIT_SPEED_MULT = 0.35;
+export const ETOILE_HIT_PUSH = 5;
+/** Un même kart n'est culbuté qu'une fois par intervalle (s), toutes fusées et étoiles confondues. */
+export const BLAST_HIT_COOLDOWN = 2;
+/** Étoile : tours de couleur par seconde (lent : aucun clignotement brusque), étoiles en orbite, rayon du halo (m). */
+export const ETOILE_COLOR_RATE = 0.45;
+export const ETOILE_ORBIT_STARS = 5;
+export const ETOILE_HALO_RADIUS = 1.75;
 
 // ───────────────────────────── Signatures (§4.2) ─────────────────────────────
 /**

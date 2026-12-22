@@ -292,6 +292,23 @@ class BotDriver implements BotBrain {
       return;
     }
 
+    // ── Fusée : la piste conduit. Raccourci et drift en cours oubliés, on repart proprement à la remise en main ──
+    if ((kart.rocketTime ?? 0) > 0) {
+      inp.steer = 0;
+      inp.throttle = 1;
+      inp.brake = 0;
+      inp.drift = false;
+      this.endDrift();
+      this.sc = null;
+      this.scIdx = -1;
+      this.scTake = false;
+      this.stuckTimer = 0;
+      this.wallTimer = 0;
+      this.hasPrevAlpha = false;
+      this.prevY = pos.y;
+      return;
+    }
+
     // ── Vol plané : pilotage dédié du décollage au sol ──
     if (kart.glideFlight) {
       this.fly(dt, racer, ctx, s, hm);
@@ -324,7 +341,8 @@ class BotDriver implements BotBrain {
     const baseNow = w * rl.offsetAt(s) + (1 - w) * personal;
     this.avoidOffset = damp(
       this.avoidOffset,
-      this.computeAvoid(racer, ctx, fx, fz, rx, rz, v, baseNow + this.noise + this.seekOffset),
+      // Étoilé : on ne contourne plus personne.
+      (kart.starTime ?? 0) > 0 ? 0 : this.computeAvoid(racer, ctx, fx, fz, rx, rz, v, baseNow + this.noise + this.seekOffset),
       A.AI_AVOID_RATE,
       dt,
     );
@@ -1204,6 +1222,12 @@ class BotDriver implements BotBrain {
       case 'remaniement':
         // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
         return (!racer.kart.airborne && !racer.kart.boosting) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+      case 'fusee':
+        // Tout de suite, roues au sol.
+        return racer.kart.airborne ? 0 : 1;
+      case 'etoile':
+        // Dès qu'il y a des karts à bousculer devant ; sinon après un court délai.
+        return !racer.kart.airborne && (held > A.AI_ETOILE_HOLD || this.rivalWithin(racer, ctx, 2, A.AI_ETOILE_RANGE)) ? 1 : 0;
     }
     return 0;
   }

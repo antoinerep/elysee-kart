@@ -17,11 +17,11 @@ import * as T from '../../src/physics/tuning';
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
 
 describe('catalogue des pouvoirs', () => {
-  it('28 entrées (12 objets + 16 signatures), clés uniques, textes renseignés', () => {
+  it('30 entrées (14 objets + 16 signatures), clés uniques, textes renseignés', () => {
     const all = allPowers(CHARACTERS);
-    expect(all).toHaveLength(28);
-    expect(all.filter((p) => p.kind === 'item')).toHaveLength(12);
-    expect(new Set(all.map((p) => p.key)).size).toBe(28);
+    expect(all).toHaveLength(30);
+    expect(all.filter((p) => p.kind === 'item')).toHaveLength(14);
+    expect(new Set(all.map((p) => p.key)).size).toBe(30);
     for (const p of all) {
       expect(p.name.length).toBeGreaterThan(2);
       expect(p.effect.length).toBeGreaterThan(10);

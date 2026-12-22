@@ -14,6 +14,10 @@ export interface CollidableKart {
   bumpCount: number;
   /** Vol plané en cours : passe au-dessus des obstacles (GLIDE_OBSTACLE_MAX_DY). */
   readonly glideFlight?: boolean;
+  /** Fusée ou étoile : le choc est décidé par src/items (culbute de l'autre), pas de rebond physique. */
+  readonly untouchable?: boolean;
+  /** Fusée : traverse les obstacles mobiles. */
+  readonly rocketTime?: number;
 }
 
 /**
@@ -29,7 +33,7 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
     if (a.respawnTime > 0) continue;
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
-      if (b.respawnTime > 0) continue;
+      if (b.respawnTime > 0 || a.untouchable || b.untouchable) continue;
       const dx = b.position.x - a.position.x;
       const dz = b.position.z - a.position.z;
       const d2 = dx * dx + dz * dz;
@@ -98,7 +102,7 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
   let contacts = 0;
   for (let i = 0; i < karts.length; i++) {
     const k = karts[i];
-    if (k.respawnTime > 0) continue;
+    if (k.respawnTime > 0 || (k.rocketTime ?? 0) > 0) continue;
     for (let j = 0; j < obstacles.length; j++) {
       const o = obstacles[j];
       const rr = o.radius + T.KART_COLLISION_RADIUS;

@@ -27,9 +27,18 @@ export interface HazardProjectile {
   targetId: number;
 }
 
+/** Kart en fusée ou étoilé (minimap). */
+export interface HazardBlast {
+  kind: 'none' | 'fusee' | 'etoile';
+  x: number;
+  z: number;
+}
+
 export interface HazardView {
   readonly traps: readonly HazardTrap[];
   readonly projectiles: readonly HazardProjectile[];
+  /** Index = kart. */
+  readonly blasts?: readonly HazardBlast[];
 }
 
 const registry = new WeakMap<TrackData, HazardView>();

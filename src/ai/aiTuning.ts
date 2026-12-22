@@ -111,6 +111,9 @@ export const AI_STRAIGHT_LOOK = 45;
 export const AI_STRAIGHT_HEADING = 0.25;
 /** Délai max (s) avant d'utiliser un objet quoi qu'il arrive. */
 export const AI_ITEM_MAX_HOLD = 9;
+/** Étoile : rival à moins de cette distance (m) devant → tout de suite ; sinon après ce délai (s). */
+export const AI_ETOILE_RANGE = 45;
+export const AI_ETOILE_HOLD = 3;
 /** Signature : délai aléatoire (s) après recharge (DESIGN §4.2). */
 export const AI_SIGNATURE_DELAY_MAX = 4;
 /** Ippon (Riner) : déclenche si un rival est à ≤ 5 m dans le cône de saisie (demi-angle 100°). */
