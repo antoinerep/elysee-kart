@@ -53,13 +53,13 @@ describe('Objets — roulette pondérée par rang (§5)', () => {
     for (let i = 0; i < 5000; i++) expect(rollItem(7, 10, false, Math.random())).not.toBe('censure');
   });
 
-  it('distribution empirique conforme au tableau (rang 8, 60 s) et rien d’interdit au 1er', () => {
+  it('distribution empirique conforme au tableau (rang 8, 60 s, à 5 s du leader) et rien d’interdit au 1er', () => {
     const counts: Record<string, number> = {};
     const N = 40000;
     let x = 1;
     for (let i = 0; i < N; i++) {
       x = (x * 16807) % 2147483647;
-      const k = rollItem(8, 60, false, x / 2147483647);
+      const k = rollItem(8, 60, false, x / 2147483647, 5);
       counts[k] = (counts[k] ?? 0) + 1;
     }
     const row = I.ITEM_WEIGHTS_BY_RANK[7];

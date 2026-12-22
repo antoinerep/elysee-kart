@@ -37,6 +37,8 @@ export const GO_TIMEOUT = 4.2;
 const FADE = 0.4;
 /** Fenêtre de planification des jingles (s). */
 const JINGLE_LOOKAHEAD = 0.2;
+/** Niveau du thème pendant une musique dédiée (étoile), jouée par-dessus. */
+const FEATURE_DUCK = 0.08;
 /** Fraction de la durée nominale réellement tenue (léger détaché). */
 const GATE_LEAD = 0.92;
 const GATE_OTHER = 0.9;
@@ -208,6 +210,17 @@ export class Music {
       return;
     }
     this.startJingle(id, tr, now + 0.03);
+  }
+
+  /** Musique dédiée à un pouvoir : transposée dans la tonalité du thème, qui s'efface le temps qu'elle dure. */
+  playFeature(id: JingleId): void {
+    this.playJingle(id, { matchTheme: true });
+    if (!this.ctx || !this.bus) return;
+    const now = this.ctx.currentTime;
+    const g = this.bus.gain;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(FEATURE_DUCK, now, 0.08);
+    g.setTargetAtTime(1, Math.max(now + 0.3, this.jEnd - 0.15), 0.3);
   }
 
   private startJingle(id: JingleId, transpose: number, at: number): void {

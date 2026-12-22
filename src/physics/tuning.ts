@@ -347,6 +347,34 @@ export const SLIP_WOBBLE_RATE = 2.2;
 /** Glissade : multiplicateur de grip latéral. */
 export const SLIP_GRIP_MULT = 0.35;
 
+// ───────────────────────────── Fusée « Remontada » et « Immunité étoilée » (objets, règles : items/itemTuning.ts) ─────────────────────────────
+/** Fusée : vitesse = vmax du kart × ce facteur (pièces et rubber-banding ignorés), accélération pour l'atteindre (m/s²). */
+export const ROCKET_SPEED_MULT = 2.05;
+export const ROCKET_ACCEL = 60;
+/** Fusée : réactivité de la direction (1/s) ; rappel latéral (1/s, borné à ROCKET_LANE_SLOPE m par m) vers le couloir central. */
+export const ROCKET_STEER_RATE = 16;
+export const ROCKET_LANE_RATE = 1.6;
+export const ROCKET_LANE_SLOPE = 0.4;
+/** Fusée : le couloir central couvre cette part de la demi-largeur de route (deux fusées ne se superposent pas). */
+export const ROCKET_LANE_FRAC = 0.4;
+/** Fusée : hauteur de vol (m), lissage vertical (1/s). Un sol à plus de ROCKET_VOID_DROP m sous la ligne centrale compte comme du vide. */
+export const ROCKET_HOVER = 0.7;
+export const ROCKET_CLIMB_RATE = 12;
+export const ROCKET_VOID_DROP = 1.5;
+/** Fusée : le même rappel pendant la remise en main (colle au sol, même en descente). */
+export const ROCKET_LAND_RATE = 30;
+/** Fusée : écart (m) entre le repère local et la ligne centrale au-delà duquel le kart est dans un raccourci : il en suit le tracé. */
+export const ROCKET_SHORTCUT_DIST = 4;
+/** Fusée : durée max (s) et distance max (m) de la remise en main, vitesse rendue (× vmax). */
+export const ROCKET_EXIT_TIME = 0.6;
+export const ROCKET_EXIT_DIST = 20;
+export const ROCKET_EXIT_SPEED_MULT = 1.12;
+/** Garde-fou : la remise en main est demandée au plus tard après ce temps (s). */
+export const ROCKET_TIME_LIMIT = 9;
+/** Immunité étoilée : vmax × (sans effet pendant un vol plané), accélération moteur ×. */
+export const STAR_SPEED_MULT = 1.3;
+export const STAR_ACCEL_MULT = 1.6;
+
 // ───────────────────────────── Collisions kart-kart (M2.7) ─────────────────────────────
 /** Rayon de la sphère de collision kart-kart (m). */
 export const KART_COLLISION_RADIUS = KART_RADIUS;

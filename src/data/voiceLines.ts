@@ -326,6 +326,8 @@ export const ANNOUNCER_LINES = {
   referendum: ['Référendum ! Le premier et le deuxième ralentissent.'],
   greve: ['Grève générale ! Tout le monde devant s’arrête !'],
   remaniement: ['Remaniement ! Méga-boost, tu es intouchable !'],
+  fusee: ['Remontada ! La fusée pilote, accroche-toi !'],
+  etoile: ['Immunité étoilée ! Plus rien ne peut t’atteindre !'],
   startBoost: ['Départ turbo !', 'Quel départ !'],
   lap: ['Tour {n} !'],
   finalLap: ['Dernier tour !', 'Dernier tour, on s’accroche !'],
@@ -355,4 +357,6 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Référendum !': 'le Référendum',
   'Grève Générale !': 'la Grève Générale',
   'Remaniement !': 'le Remaniement',
+  'Fusée Remontada !': 'la Fusée Remontada',
+  'Immunité étoilée !': 'l’Immunité étoilée',
 };

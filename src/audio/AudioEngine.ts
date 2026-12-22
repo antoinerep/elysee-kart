@@ -670,9 +670,10 @@ export class AudioEngine {
         break;
       case 'itemUse': {
         const item = e.item ?? itemFromLabel(e.label);
-        // Objets « de zone » (Censure, Grève, Référendum) : entendus par tous.
-        const global = item === 'censure' || item === 'greve' || item === 'referendum';
+        // Objets « de zone » (Censure, Grève, Référendum) et Fusée : entendus par tous.
+        const global = item === 'censure' || item === 'greve' || item === 'referendum' || item === 'fusee';
         if (e.racerId === me || global) S.item(t, item, e.racerId === me ? 1 : 0.6);
+        if (e.racerId === me && item === 'etoile') this.musicPlayer?.playFeature('immunite');
         break;
       }
       case 'hit':

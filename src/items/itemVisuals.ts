@@ -213,6 +213,38 @@ export function makeStarGeometry(outer: number, depth: number, color: number): T
   return mergeColored([{ geo: g, color }]);
 }
 
+/**
+ * Fusée « Remontada » (nez vers +Z, posée sur le kart, tête du pilote à l'air) : fuselage tricolore, nez rouge,
+ * quatre ailerons, hublots, tuyère.
+ */
+export function makeRocketGeometry(): THREE.BufferGeometry {
+  const X = Math.PI / 2;
+  const B = 0x0055a4;
+  const W = 0xffffff;
+  const RED = 0xef4135;
+  const y = 0.72;
+  const parts = [
+    { geo: tr(new THREE.CylinderGeometry(0.86, 0.74, 0.9, 14), 0, y, -1.15, X), color: B },
+    { geo: tr(new THREE.CylinderGeometry(0.86, 0.86, 1.1, 14), 0, y, -0.15, X), color: W },
+    { geo: tr(new THREE.CylinderGeometry(0.72, 0.86, 0.75, 14), 0, y, 0.775, X), color: RED },
+    { geo: tr(new THREE.ConeGeometry(0.72, 1.35, 14), 0, y, 1.825, X), color: RED },
+    { geo: tr(new THREE.SphereGeometry(0.13, 8, 6), 0, y, 2.5), color: 0xffd23f },
+    { geo: tr(new THREE.CylinderGeometry(0.5, 0.66, 0.35, 12), 0, y, -1.75, X), color: 0x30343f },
+  ];
+  for (let i = 0; i < 4; i++) {
+    // Ailerons en croix de Saint-André (rien au-dessus du pilote).
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    const g = tr(new THREE.BoxGeometry(0.1, 0.75, 0.9), 0, 1.05, -1.3);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationZ(a));
+    g.translate(0, y, 0);
+    parts.push({ geo: g, color: i % 2 ? RED : W });
+  }
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 2; i++) parts.push({ geo: tr(new THREE.SphereGeometry(0.17, 8, 6), sx * 0.8, y + 0.12, -0.4 + i * 0.5), color: 0x7fd4ff });
+  }
+  return mergeColored(parts);
+}
+
 /** Feu rouge géant (Sifflet de l'Ordre) : boîtier noir, feu rouge allumé, mât. */
 export function makeSirenGeometry(): THREE.BufferGeometry {
   return mergeColored([
@@ -434,6 +466,9 @@ export interface ItemMeshes {
   ballots: THREE.InstancedMesh;
   /** Attal : terrasse de bistrot vide (clin d'œil visuel), 1 par pilote au plus. */
   bistrots: THREE.InstancedMesh;
+  /** Fusée « Remontada » et halo de l'« Immunité étoilée » (couleur par instance). */
+  rockets: THREE.InstancedMesh;
+  halos: THREE.InstancedMesh;
   dispose(): void;
 }
 
@@ -457,6 +492,8 @@ export function createItemMeshes(opts: {
   trailPoints: number;
   maxRacers: number;
   starsPerRacer: number;
+  /** Étoiles en orbite de l'« Immunité étoilée » par kart, en plus (défaut 0). */
+  immunityStars?: number;
   maxDecoys: number;
   /** Points de l'arc de projection Ippon par kart (défaut 8). */
   arcPoints?: number;
@@ -484,7 +521,8 @@ export function createItemMeshes(opts: {
   const douaneArms = inst(makeDouaneArmGeometry(), props, opts.maxTraps, 'douaneArms');
   const douaneBooths = inst(makeDouaneBoothGeometry(), [props, douaneLabel], opts.maxTraps, 'douaneBooths');
   const douanePosts = inst(makeDouanePostGeometry(), props, opts.maxTraps * 2, 'douanePosts');
-  const emtCount = opts.maxRacers * 2 * (opts.emtTrailPoints ?? 10);
+  // + 2 par kart : flamme de la fusée.
+  const emtCount = opts.maxRacers * 2 * ((opts.emtTrailPoints ?? 10) + 1);
   const emtTrails = inst(new THREE.IcosahedronGeometry(0.32, 0), emtMat, emtCount, 'emtTrails');
   emtTrails.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, emtCount) * 3), 3);
   const sondages = inst(makeSondageGeometry(), props, opts.maxProjectiles + (opts.orbitSondages ?? 0), 'sondages');
@@ -492,7 +530,7 @@ export function createItemMeshes(opts: {
   const censure = inst(makeStarGeometry(0.9, 0.35, 0x9b30ff), props, 2, 'censure');
   const bubbles = inst(new THREE.IcosahedronGeometry(1, 2), bubbleMat, opts.maxRacers, 'shields');
   const rautes = inst(new THREE.OctahedronGeometry(1, 0), rauteMat, opts.maxRacers, 'rautes');
-  const stars = inst(makeStarGeometry(0.28, 0.1, 0xffd700), props, opts.maxRacers * opts.starsPerRacer, 'euStars');
+  const stars = inst(makeStarGeometry(0.28, 0.1, 0xffd700), props, opts.maxRacers * (opts.starsPerRacer + (opts.immunityStars ?? 0)), 'euStars');
   const decoys = inst(makeDecoyGeometry(), decoyMat, opts.maxDecoys, 'decoys');
   const sirens = inst(makeSirenGeometry(), props, opts.maxRacers, 'sirens');
   const ipponArcs = inst(new THREE.IcosahedronGeometry(0.32, 0), glow, opts.maxRacers * (opts.arcPoints ?? 8), 'ipponArcs');
@@ -503,9 +541,15 @@ export function createItemMeshes(opts: {
   const strikeSigns = inst(makeStrikeSignGeometry(), props, opts.maxRacers, 'greveSigns');
   const ballots = inst(makeBallotGeometry(), props, opts.maxRacers, 'referendumBallots');
   const bistrots = inst(makeBistrotGeometry(), [props, slateLabel], opts.maxRacers, 'attalBistrots');
+  const rockets = inst(makeRocketGeometry(), props, opts.maxRacers, 'fusees');
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
+  materials.push(haloMat);
+  const halos = inst(new THREE.IcosahedronGeometry(1, 2), haloMat, opts.maxRacers, 'immunites');
+  halos.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(opts.maxRacers * 3).fill(1), 3);
   const all = [
     boxes, questions, tracts, douaneArms, douaneBooths, douanePosts, emtTrails, sondages, trails, censure, bubbles, rautes, stars,
     decoys, sirens, ipponArcs, ipponRings, fakeBoxes, fakeQuestions, ldbRings, strikeSigns, ballots, bistrots,
+    rockets, halos,
   ];
   for (const m of all) root.add(m);
   // Hologramme : couleur par instance.
@@ -536,6 +580,8 @@ export function createItemMeshes(opts: {
     strikeSigns,
     ballots,
     bistrots,
+    rockets,
+    halos,
     dispose() {
       root.parent?.remove(root);
       for (const m of all) m.geometry.dispose();

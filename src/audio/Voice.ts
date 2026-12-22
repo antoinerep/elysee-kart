@@ -636,6 +636,8 @@ export class VoiceEngine {
           else if (/référendum/i.test(label)) this.announce('referendum');
           else if (/grève/i.test(label)) this.announce('greve');
           else if (/remaniement/i.test(label)) this.announce('remaniement');
+          else if (/remontada/i.test(label)) this.announce('fusee');
+          else if (/immunité/i.test(label)) this.announce('etoile');
         } else if (/censure/i.test(label) && this.rankOf(me) === 1) this.announce('censureIncoming');
         break;
       case 'boost':

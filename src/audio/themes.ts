@@ -36,7 +36,7 @@ import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
 export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet';
-export type JingleId = 'start' | 'victory' | 'finish' | 'podium';
+export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
 
 export type InstrumentId =
   | 'square'

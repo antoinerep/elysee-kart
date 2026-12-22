@@ -198,9 +198,9 @@ describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ThemeId[];
   const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet'];
 
-  it('menu + 9 thèmes de course (essai + 7 villes + banquet) + 4 jingles, couleur locale', () => {
+  it('menu + 9 thèmes de course (essai + 7 villes + banquet) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE, 'menu'].sort());
-    expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'podium', 'start', 'victory']);
+    expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
     expect(THEMES.lyon.instruments.lead).toBe('accordion');
     expect(THEMES.rome.instruments.lead).toBe('mandolin');

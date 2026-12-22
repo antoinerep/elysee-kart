@@ -5,6 +5,7 @@
  *  - victory : fanfare de victoire (1er).
  *  - finish  : arrivée hors victoire — trombone « wah-wah-wah-waaah » chromatique, puis petit « ta-da » consolateur.
  *  - podium  : marche républicaine courte sur le tableau final (top 3).
+ *  - immunite : « Immunité étoilée » (objet), 6 s = durée de l'invincibilité. Marche de cirque syncopée, composée pour le jeu.
  */
 import type { JingleDef, JingleId } from '../themes';
 import { METER_4_4, SCALES } from './common';
@@ -55,6 +56,24 @@ export const JINGLES: Readonly<Record<JingleId, JingleDef>> = {
       { instrument: 'flute', octave: 12, notes: '. . . . . . . . | . . . . . . . . | 0 _ 7 _ 12 _ _ _', velocity: 0.55 },
     ],
     drums: { snare: '................................x...x...', kick: '................................X...X...' },
+  },
+  immunite: {
+    id: 'immunite',
+    title: 'Immunité étoilée',
+    bpm: 160,
+    root: 60,
+    scale: SCALES.major,
+    meter: METER_4_4,
+    voices: [
+      { instrument: 'flute', octave: 12, notes: '4 . 2 4 _ 5 4 2 | 3 . 1 3 _ 4 3 1 | 2 4 _ 7 6 _ 4 5 | 6 _ 4 1 0 _ 7 .', velocity: 0.8 },
+      { instrument: 'brass', octave: 0, notes: '. 2 . 2 . 2 . 2 | . 3 . 3 . 3 . 3 | . 4 . 4 . 5 . 5 | . 3 . 3 2 _ 4 .', velocity: 0.45 },
+      { instrument: 'tuba', octave: -12, notes: '0 . 4 . 0 . 4 . | -3 . 1 . -3 . 1 . | 0 . 4 . 3 . 0 . | 1 . -3 . 0 _ 0 .', velocity: 0.8 },
+    ],
+    drums: {
+      kick: 'X...x...X...x...X...x...X...x...X...x...X...x...X...x...X...X...',
+      hat: '..x...x...x...x...x...x...x...x...x...x...x...x...x...x...x.....',
+      snare: '....x.......x.......x.......x.......x.......x.......x.xxX...X...',
+    },
   },
   podium: {
     id: 'podium',

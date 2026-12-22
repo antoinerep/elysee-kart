@@ -44,6 +44,8 @@ const HALO_DUO = ['#ffd23f', '#3fd1ff'];
 export interface MinimapHazards {
   readonly traps: readonly { active: boolean; x: number; z: number }[];
   readonly projectiles: readonly { active: boolean; x: number; z: number }[];
+  /** Index = kart : fusée ou étoile en cours. */
+  readonly blasts?: readonly { kind: 'none' | 'fusee' | 'etoile' }[];
 }
 export type HazardLookup = (track: TrackData) => MinimapHazards | undefined;
 
@@ -451,6 +453,31 @@ export class Minimap {
         g.beginPath();
         g.arc(mapX(proj, p.x), mapY(proj, p.z), 2 * d, 0, Math.PI * 2);
         g.fill();
+      }
+    }
+
+    // Kart en fusée (rouge) ou étoilé (or) : grande étoile sous son médaillon.
+    const blasts = hz?.blasts;
+    if (blasts) {
+      for (let i = 0; i < blasts.length && i < positions.length; i++) {
+        const b = blasts[i];
+        if (b.kind === 'none') continue;
+        const x = mapX(proj, positions[i].x);
+        const y = mapY(proj, positions[i].z);
+        const R = ((this.medalSide[i] ?? 12) * 0.5 + 7) * d;
+        g.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          const r = k % 2 === 0 ? R : R * 0.62;
+          if (k === 0) g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+          else g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        }
+        g.closePath();
+        g.fillStyle = b.kind === 'fusee' ? '#ff4b2b' : '#ffd23f';
+        g.strokeStyle = '#1a1a1a';
+        g.lineWidth = 1.2 * d;
+        g.fill();
+        g.stroke();
       }
     }
 

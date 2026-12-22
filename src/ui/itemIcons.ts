@@ -29,6 +29,8 @@ export const ITEM_FAMILY: Record<ItemKind, PowerFamily> = {
   greve: 'special',
   coalition: 'boost',
   remaniement: 'boost',
+  fusee: 'boost',
+  etoile: 'defense',
   bouclier: 'defense',
   langueDeBois: 'defense',
 };
@@ -111,6 +113,17 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
     `<path d="M8 26A16 16 0 0 0 37 35" fill="none" stroke="${K}" stroke-width="8" stroke-linecap="round"/><path d="M8 26A16 16 0 0 0 37 35" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="M43 40l-8 0 0-9z" fill="${c}" ${O}/>` +
     `<path d="M27 12l-9 13h6l-3 11 10-14h-6z" fill="${W}" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>`,
+  // Boost : fusée qui remonte vers le haut à droite, bandes claires, flamme.
+  fusee: (c) =>
+    `<g transform="rotate(45 24 24)"><path d="M18 36l6 13 6-13z" fill="#ff5a2a" ${O}/>` +
+    `<path d="M15 24L6 35v6l10-5zM33 24l9 11v6l-10-5z" fill="#2f6bff" ${O}/>` +
+    `<path d="M24-3c7 6 10 14 10 22 0 7-2 12-4 17H18c-2-5-4-10-4-17 0-8 3-16 10-22z" fill="${c}" ${O}/>` +
+    `<path d="M24-3c4 3.5 6.5 7.5 8 12H16c1.5-4.5 4-8.5 8-12z" fill="#ff3b3b" ${O}/><circle cx="24" cy="20" r="5" fill="${W}" stroke="${K}" stroke-width="2.6"/></g>`,
+  // Défense : grande étoile qui porte l'écharpe tricolore (l'immunité), éclats autour.
+  etoile: () =>
+    `<path d="M24 2l6.6 14 15.4 2-11.3 10.6L37.6 44 24 36.4 10.4 44l2.9-15.4L2 18l15.4-2z" fill="#ffd23f" ${O}/>` +
+    `<path d="M15 19l18 15" stroke="${K}" stroke-width="11"/><path d="M16.5 16.8l18 15" stroke="#2f6bff" stroke-width="3"/><path d="M15 19l18 15" stroke="${W}" stroke-width="3"/><path d="M13.5 21.2l18 15" stroke="#ff3b3b" stroke-width="3"/>` +
+    `<path d="M5 4v7M1.5 7.5h7M43 38v7M39.5 41.5h7" stroke="${W}" stroke-width="2.6" stroke-linecap="round"/>`,
   // Défense : bouclier frappé d'un cercle d'étoiles.
   bouclier: (c) =>
     `<path d="M24 3l18 6v12c0 12-8 20-18 24C14 41 6 33 6 21V9z" fill="${c}" ${O}/>` +

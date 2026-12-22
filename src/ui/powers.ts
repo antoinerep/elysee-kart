@@ -1,11 +1,12 @@
 /**
- * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 12 objets communs (v0.7) + 16 signatures.
+ * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 14 objets communs + 16 signatures.
  * Source unique pour les bandeaux d'action / de conséquence, la fiche « Pouvoir », l'écran « Pouvoirs »,
  * le journal et le télégraphe au sol. Les chiffres viennent de `items/itemTuning.ts` (lecture seule) ou,
  * pour les signatures pas encore codées par src/items, de DESIGN §4.2.
  */
 import type { CharacterDef, GameEffect, ItemKind } from '../core/types';
 import * as I from '../items/itemTuning';
+import { ROCKET_EXIT_TIME, STAR_SPEED_MULT } from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
 import { FAMILY_COLORS, itemIconSvg, type PowerFamily } from './itemIcons';
 
@@ -171,6 +172,26 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
     effect: `Rattrapage : méga-boost ${fmtS(I.REMANIEMENT_TIME)} ×${I.REMANIEMENT_MULT.toString().replace('.', ',')}, hors-piste ignoré, intouchable ; bouscule les karts frôlés (−${pct(I.REMANIEMENT_BUMP_MULT)} ${fmtS(I.REMANIEMENT_BUMP_TIME)}). Plus long en queue de peloton.`,
     action: `méga-boost intouchable ${fmtS(I.REMANIEMENT_TIME)}`,
     tirade: '« Nouveau gouvernement, nouvelle vitesse ! »',
+  },
+  fusee: {
+    key: 'fusee',
+    kind: 'item',
+    name: 'Fusée Remontada',
+    family: 'boost',
+    glyph: '▲',
+    effect: `Ton kart devient une fusée : il suit la piste tout seul environ ${fmtS(I.FUSEE_TIME + ROCKET_EXIT_TIME)}, intouchable, et fait culbuter les karts percutés. Lâche tout, tu reprends la main en ligne droite. En vol plané, elle part au poser.`,
+    action: 'elle pilote, lâche tout !',
+    tirade: '« Donné perdant à 20 heures… en tête à 20 h 05 ! »',
+  },
+  etoile: {
+    key: 'etoile',
+    kind: 'item',
+    name: 'Immunité étoilée',
+    family: 'defense',
+    glyph: '●',
+    effect: `${fmtS(I.ETOILE_TIME)} d'invincibilité : +${Math.round((STAR_SPEED_MULT - 1) * 100)} % de vitesse, l'herbe ne ralentit plus, et tout kart touché part en culbute. En vol plané, elle protège sans accélérer.`,
+    action: `intouchable ${fmtS(I.ETOILE_TIME)}, fonce !`,
+    tirade: '« Les poursuites ? Quelles poursuites ? »',
   },
 };
 

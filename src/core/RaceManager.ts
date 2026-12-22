@@ -232,6 +232,7 @@ export class RaceManager {
       difficulty: opts.difficulty,
       raceTime: skip ? 0 : -T.COUNTDOWN_LIGHTS * T.COUNTDOWN_STEP,
       phase: skip ? 'racing' : 'countdown',
+      ...(this.rules ? { arena: true } : {}),
       emit: (e) => this.onEvent(e),
     };
 
