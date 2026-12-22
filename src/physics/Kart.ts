@@ -4,7 +4,8 @@
  * Le visuel (KartModel) lit l'état exposé ici.
  */
 import { Vector3 } from 'three';
-import type { Difficulty, KartControl, KartInput, KartStats, SurfaceType, TrackData, TrickKind } from '../core/types';
+import type { Difficulty, GlideCloseReason, GlidePosture, KartControl, KartInput, KartStats, SurfaceType, TrackData, TrickKind } from '../core/types';
+import { glidePosture, glideSink, glideSpeedMult, glideTurnMult, stepGlidePitch, stepGlideSpeed, stepGlideVertical } from './glide';
 import * as T from './tuning';
 
 const _fwd = new Vector3();
@@ -47,6 +48,12 @@ export function deriveKartParams(stats: KartStats, difficulty: Difficulty = '150
     mass: 1 + (stats.weight - 3) * T.STAT_WEIGHT_STEP,
     effectMult: 1 - (stats.weight - 3) * T.STAT_WEIGHT_EFFECT_STEP,
   };
+}
+
+/** Copie complète de l'état d'un kart (`Kart.getState`) : objet simple, clonable, sans référence au kart. */
+export interface KartState {
+  readonly scalars: Readonly<Record<string, number | boolean | string | null>>;
+  readonly vectors: Readonly<Record<string, readonly [number, number, number]>>;
 }
 
 export type DriftState = 'none' | 'drifting';
@@ -167,6 +174,42 @@ export class Kart implements KartControl {
   /** Le saut en cours vient d'un tremplin. */
   launchedFromRamp = false;
 
+  // ── Vol plané « Parachute doré » (DESIGN §15) ──
+  /** Vol issu d'un tremplin « vol » : du décollage à l'atterrissage (figure, parachute, chute). */
+  glideFlight = false;
+  /** Parachute ouvert. */
+  gliding = false;
+  /** Temps parachute ouvert (s) : vol en cours, ou dernier vol. */
+  glideTime = 0;
+  /** Posture demandée et tangage lissé (−1 redressé … +1 piqué). */
+  glidePosture: GlidePosture = 0;
+  glidePitch = 0;
+  /** Distance (m, le long du tracé) jusqu'au début de l'atterrissage prévu ; négatif = au-delà, 0 hors vol. */
+  glideToLanding = 0;
+  /** Tremplin du vol en cours ou du dernier vol (index dans `track.ramps`, −1 = aucun). */
+  glideRamp = -1;
+  /** Compteurs : ouvertures, fermetures, atterrissages (dont alignés), anneaux, vols ratés (replacement). */
+  glideOpenCount = 0;
+  glideCloseCount = 0;
+  glideLandCount = 0;
+  glideAlignedCount = 0;
+  airRingCount = 0;
+  glideCrashCount = 0;
+  lastGlideClose: GlideCloseReason = 'land';
+  lastGlideAligned = false;
+  /** Fermé pour de bon jusqu'à l'atterrissage. */
+  private glideSpent = false;
+  /** Drift relâché depuis l'ouverture : un nouvel appui fait piquer. */
+  private glideArmed = false;
+  private glideMax = 0;
+  private glideStartT = 0;
+  private glideStartDist = 0;
+  private glideFloorY = 0;
+  /** Anneaux déjà pris pendant ce vol (bits). */
+  private ringMask = 0;
+  /** Dernier tremplin trouvé par `rampLaunchUp`. */
+  private lastRamp = -1;
+
   // ── Drift interne ──
   private hopActive = false;
   private driftHeld = false;
@@ -230,6 +273,10 @@ export class Kart implements KartControl {
   get maxSpeed(): number {
     return this.currentMaxSpeed;
   }
+  /** Temps restant avant la fermeture forcée du parachute (s), 0 si fermé. */
+  get glideTimeLeft(): number {
+    return this.gliding ? Math.max(0, this.glideMax - this.glideTime) : 0;
+  }
   /** Angle visuel de culbute (rad), 0 hors culbute. */
   get spinAngle(): number {
     if (this.spinoutTime <= 0 || this.spinoutDuration <= 0) return 0;
@@ -243,6 +290,7 @@ export class Kart implements KartControl {
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
   }
   applySpinout(duration: number, speedMult: number): void {
+    this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.spinoutTime = Math.max(this.spinoutTime, d);
     this.spinoutDuration = this.spinoutTime;
@@ -255,6 +303,7 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlip(duration: number, speedMult: number): void {
+    this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.slipTime = Math.max(this.slipTime, d);
     this.velocity.multiplyScalar(speedMult);
@@ -320,15 +369,24 @@ export class Kart implements KartControl {
     this.lastGroundY = this.position.y;
     this.slipstreamCharge = this.slipstreamCooldown = 0;
     this.slipstreamActive = false;
+    this.endGlide('respawn');
+    this.glideTime = 0;
   }
 
   /**
    * Respawn (« drone de presse ») : le kart est reposé sur la ligne centrale la plus proche, face au
    * sens de course, en RESPAWN_TIME s, puis relâché à RESPAWN_SPEED_FRAC × vmax.
+   * Pendant un vol plané : reposé avant le tremplin, jamais plus loin (aucun gain de temps possible).
    */
   resetToTrack(): void {
+    const ramp = this.glideFlight ? this.track.ramps[this.glideRamp] : undefined;
+    if (ramp) {
+      this.glideCrashCount++;
+      this.position.copy(ramp.position).addScaledVector(ramp.forward, -T.GLIDE_RESPAWN_BACK);
+    }
     const p = this.track.project(this.position);
     _tmp.copy(p.point);
+    this.trackT = p.t;
     this.trackTangent.copy(p.tangent);
     this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));
     this.respawnTime = T.RESPAWN_TIME;
@@ -383,12 +441,211 @@ export class Kart implements KartControl {
     this.tricksStarted = 0;
     this.trickCount = 0;
     this.queuedTrick = null;
+    if (fromRamp) this.startGlideFlight();
+  }
+
+  // ───────────────────────── Vol plané ─────────────────────────
+
+  /** Au décollage d'un tremplin : arme le vol si le tremplin est marqué « vol » et pris dans le bon sens. */
+  private startGlideFlight(): void {
+    const ramp = this.track.ramps[this.lastRamp];
+    if (!ramp?.glide) return;
+    const v = Math.hypot(this.velocity.x, this.velocity.z);
+    if (this.velocity.x * ramp.forward.x + this.velocity.z * ramp.forward.z >= v * T.GLIDE_RAMP_MIN_DOT) this.armGlide();
+  }
+
+  /** Initialise un vol depuis le tremplin `lastRamp`. */
+  private armGlide(): boolean {
+    const ramp = this.track.ramps[this.lastRamp];
+    const glide = ramp?.glide;
+    if (!ramp || !glide) return false;
+    this.glideFlight = true;
+    this.glideSpent = false;
+    this.glideTime = 0;
+    this.glidePitch = 0;
+    this.glidePosture = 0;
+    this.glideRamp = this.lastRamp;
+    this.glideMax = Math.min(T.GLIDE_MAX_TIME, glide.maxTime ?? T.GLIDE_MAX_TIME);
+    this.glideStartT = this.trackT;
+    const d = glide.landingT - this.trackT;
+    // Distance signée (|d| ≤ un demi-tour) : un kart distant peut être armé après le début de l'atterrissage.
+    this.glideStartDist = this.glideToLanding = (d - Math.round(d)) * this.track.length;
+    this.track.centerline.getPointAt(clamp(glide.landingT, 0, 1), _tmp);
+    this.glideFloorY = Math.min(ramp.position.y, _tmp.y) - T.GLIDE_FALL_DEPTH;
+    this.ringMask = 0;
+    return true;
+  }
+
+  /** Le tremplin le plus proche est-il un tremplin « vol » ? */
+  private onGlideRamp(): boolean {
+    this.rampLaunchUp();
+    return !!this.track.ramps[this.lastRamp]?.glide;
+  }
+
+  private openGlide(driftHeld: boolean): void {
+    this.gliding = true;
+    this.glideArmed = !driftHeld;
+    this.endDrift();
+    this.driftHeld = false;
+    this.trickEligible = false;
+    this.queuedTrick = null;
+    this.glideOpenCount++;
+  }
+
+  private closeGlide(reason: GlideCloseReason): void {
+    this.glideSpent = true;
+    this.glidePosture = 0;
+    if (!this.gliding) return;
+    this.gliding = false;
+    this.lastGlideClose = reason;
+    this.glideCloseCount++;
+  }
+
+  /** Parachute refermé avant le sol (choc, durée max, dépassement). */
+  get glideClosed(): boolean {
+    return this.glideFlight && this.glideSpent;
+  }
+
+  /** Réseau : adopte l'état de vol de l'hôte (kart distant, ou kart prédit recalé). Compteurs mis à jour sur les fronts. */
+  syncGlide(flight: boolean, open: boolean, spent: boolean, time: number, pitch: number, ramp: number): void {
+    if (!flight) {
+      if (this.glideFlight) {
+        if (this.grounded && this.respawnTime <= 0) this.glideLandCount++;
+        this.endGlide('sync');
+      }
+      return;
+    }
+    if (!this.glideFlight || this.glideRamp !== ramp) {
+      this.lastRamp = ramp;
+      if (!this.armGlide()) return;
+    }
+    if (open && !this.gliding) this.openGlide(true);
+    else if (!open && this.gliding) this.closeGlide('sync');
+    this.glideSpent = spent;
+    this.glideTime = time;
+    this.glidePitch = pitch;
+  }
+
+  /** Fin du vol (sol ou replacement). */
+  private endGlide(reason: GlideCloseReason): void {
+    if (!this.glideFlight) return;
+    this.closeGlide(reason);
+    this.glideFlight = false;
+    this.glideToLanding = 0;
+    this.glidePitch = 0;
+  }
+
+  /** Perte de contrôle en vol : le parachute se ferme (ou ne s'ouvrira pas) et la figure est perdue. */
+  private glideHit(): void {
+    if (!this.glideFlight) return;
+    this.closeGlide('hit');
+    this.trickCount = 0;
+  }
+
+  /** Parachute ouvert : posture, vitesse, lacet. La trajectoire suit le nez avec un léger retard. */
+  private glideMove(dt: number, input: KartInput, base: number): void {
+    if (!input.drift) this.glideArmed = true;
+    this.glidePosture = glidePosture(input.drift, input.brake, this.glideArmed);
+    this.glidePitch = stepGlidePitch(this.glidePitch, this.glidePosture, dt);
+    this.yaw -= this.steer * T.GLIDE_TURN_RATE * glideTurnMult(this.glidePitch) * dt;
+    _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    _right.set(-_fwd.z, 0, _fwd.x);
+    const mult = glideSpeedMult(this.glidePitch);
+    const target = base * (this.boostTime > 0 ? Math.max(mult, Math.min(this.boostMult, T.GLIDE_BOOST_MULT_MAX)) : mult);
+    this.currentMaxSpeed = target;
+    const lat = this.velocity.dot(_right) * Math.exp(-T.GLIDE_LATERAL_GRIP * dt);
+    const v = stepGlideSpeed(this.velocity.dot(_fwd), target, dt);
+    this.velocity.copy(_fwd).multiplyScalar(v).addScaledVector(_right, lat);
+  }
+
+  /** Anneaux traversés entre `prevPosition` et `position` (une fois par vol et par anneau). */
+  private checkAirRings(): void {
+    const rings = this.track.airRings;
+    if (!rings) return;
+    const a = this.prevPosition;
+    const b = this.position;
+    for (let i = 0; i < rings.length && i < T.GLIDE_RINGS_MAX; i++) {
+      if (this.ringMask & (1 << i)) continue;
+      const { position: c, forward: f, radius } = rings[i];
+      const ya = a.y + T.GLIDE_RING_KART_Y - c.y;
+      const yb = b.y + T.GLIDE_RING_KART_Y - c.y;
+      const d0 = (a.x - c.x) * f.x + ya * f.y + (a.z - c.z) * f.z;
+      const d1 = (b.x - c.x) * f.x + yb * f.y + (b.z - c.z) * f.z;
+      if (d0 >= 0 || d1 < 0) continue;
+      const k = d0 / (d0 - d1);
+      const x = a.x + (b.x - a.x) * k - c.x;
+      const y = ya + (yb - ya) * k;
+      const z = a.z + (b.z - a.z) * k - c.z;
+      const r = radius + T.GLIDE_RING_MARGIN;
+      if (x * x + y * y + z * z > r * r) continue;
+      this.ringMask |= 1 << i;
+      this.airRingCount++;
+      this.setBoost(T.GLIDE_RING_BOOST_DURATION, T.GLIDE_RING_BOOST_MULT);
+    }
+  }
+
+  /**
+   * Après la projection sur la piste : distance à l'atterrissage, dépassement, changement de portion.
+   * Renvoie true si le vol est raté (replacement à faire).
+   */
+  private glideProgress(prevT: number): boolean {
+    const L = this.track.length;
+    let step = this.trackT - prevT;
+    step -= Math.round(step);
+    let d = this.trackT - this.glideStartT;
+    d -= Math.round(d);
+    this.glideToLanding = this.glideStartDist - d * L;
+    const past = -this.glideToLanding;
+    if (Math.abs(step) * L > T.GLIDE_MAX_STEP_DIST && (past > T.GLIDE_OVERSHOOT_MAX || past < -this.glideStartDist - T.GLIDE_MAX_STEP_DIST)) return true;
+    if (past > T.GLIDE_OVERSHOOT_MAX) this.closeGlide('overshoot');
+    return false;
+  }
+
+  /** Atterrissage d'un vol : boost si le nez suit la vitesse et la piste. Le meilleur boost l'emporte (setBoost). */
+  private landGlide(): void {
+    const closed = this.glideSpent && !this.gliding ? this.lastGlideClose : 'land';
+    const flew = this.glideTime >= T.GLIDE_LAND_MIN_TIME && (closed === 'land' || closed === 'timeout');
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const v = Math.hypot(this.velocity.x, this.velocity.z);
+    const tan = this.trackTangent;
+    this.lastGlideAligned =
+      flew &&
+      this.spinoutTime <= 0 &&
+      this.slipTime <= 0 &&
+      this.velocity.x * fx + this.velocity.z * fz >= v * Math.cos(T.GLIDE_LAND_ALIGN_VELOCITY) &&
+      tan.x * fx + tan.z * fz >= Math.cos(T.GLIDE_LAND_ALIGN_TRACK) * Math.hypot(tan.x, tan.z);
+    this.glideLandCount++;
+    if (this.lastGlideAligned) {
+      this.glideAlignedCount++;
+      this.setBoost(T.GLIDE_LAND_BOOST_DURATION, T.GLIDE_LAND_BOOST_MULT);
+    }
+    this.endGlide('land');
+  }
+
+  /** Instantané complet (tests, outils). Alloue : hors boucle chaude. */
+  getState(): KartState {
+    const scalars: Record<string, number | boolean | string | null> = {};
+    const vectors: Record<string, readonly [number, number, number]> = {};
+    for (const [k, v] of Object.entries(this)) {
+      if (v instanceof Vector3) vectors[k] = [v.x, v.y, v.z];
+      else if (v === null || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') scalars[k] = v;
+    }
+    return { scalars, vectors };
+  }
+
+  /** Restaure un instantané pris sur un kart de mêmes stats et du même circuit. */
+  setState(s: KartState): void {
+    const self = this as unknown as Record<string, unknown>;
+    for (const k in s.vectors) (self[k] as Vector3).set(...s.vectors[k]);
+    for (const k in s.scalars) self[k] = s.scalars[k];
   }
 
   private rampLaunchUp(): number {
     let best = T.RAMP_DEFAULT_LAUNCH_UP;
     let bestD = T.RAMP_SEARCH_RADIUS * T.RAMP_SEARCH_RADIUS;
     const ramps = this.track.ramps;
+    this.lastRamp = -1;
     for (let i = 0; i < ramps.length; i++) {
       const r = ramps[i];
       const dx = r.position.x - this.position.x;
@@ -397,6 +654,7 @@ export class Kart implements KartControl {
       if (d < bestD) {
         bestD = d;
         best = r.launchUp;
+        this.lastRamp = i;
       }
     }
     return best;
@@ -429,6 +687,7 @@ export class Kart implements KartControl {
       this.trickScore += this.trickCount;
       this.landingBoostCount++;
     }
+    if (this.glideFlight) this.landGlide();
     this.verticalVel = 0;
     this.slopeVel = 0;
     this.airTime = 0;
@@ -468,7 +727,7 @@ export class Kart implements KartControl {
 
     // ── Drift : hop, démarrage, charge, relâchement ──
     if (this.grounded) {
-      if (driftPressed && this.drift === 'none' && !this.hopActive) {
+      if (driftPressed && this.drift === 'none' && !this.hopActive && !(this.onSurface === 'ramp' && this.onGlideRamp())) {
         this.hopActive = true;
         this.driftHeld = true;
         this.grounded = false;
@@ -513,10 +772,11 @@ export class Kart implements KartControl {
     }
 
     // ── Figures ──
-    if (!this.grounded && trickPressed && this.trickEligible && this.tricksStarted < T.TRICK_MAX_CHAIN) {
+    const maxTricks = this.glideFlight ? T.GLIDE_TRICK_MAX : T.TRICK_MAX_CHAIN;
+    if (!this.grounded && trickPressed && this.trickEligible && this.tricksStarted < maxTricks) {
       const kind = this.resolveTrickKind(input);
       if (!this.trickActive) this.startTrick(kind);
-      else if (this.queuedTrick === null && this.trickTime >= T.TRICK_DURATION * T.TRICK_CHAIN_WINDOW) this.queuedTrick = kind;
+      else if (this.queuedTrick === null && this.tricksStarted < maxTricks && this.trickTime >= T.TRICK_DURATION * T.TRICK_CHAIN_WINDOW) this.queuedTrick = kind;
     }
     this.sinceTrickEnd += dt;
     if (this.trickActive) {
@@ -525,13 +785,17 @@ export class Kart implements KartControl {
         this.trickActive = false;
         this.trickCount++;
         this.sinceTrickEnd = 0;
-        if (this.queuedTrick !== null && this.tricksStarted < T.TRICK_MAX_CHAIN) {
+        if (this.queuedTrick !== null && this.tricksStarted < maxTricks) {
           const q = this.queuedTrick;
           this.queuedTrick = null;
           this.startTrick(q);
         }
       }
     }
+
+    // ── Vol plané : ouverture automatique, une fois la figure terminée ──
+    if (this.glideFlight && !this.glideSpent && !this.gliding && !this.trickActive && this.airTime >= T.GLIDE_OPEN_DELAY - 1e-9)
+      this.openGlide(input.drift);
 
     // ── Longitudinal ──
     const boosting = this.boostTime > 0;
@@ -594,8 +858,8 @@ export class Kart implements KartControl {
       yawRate += Math.sin(this.slipPhase) * T.SLIP_WOBBLE_RATE * speedFactor;
     }
     if (!this.grounded) yawRate *= 0.5;
-    const dYaw = yawRate * dt;
-    this.yaw += dYaw;
+    if (this.gliding) this.glideMove(dt, input, base);
+    else this.yaw += yawRate * dt;
     if (this.yaw > Math.PI) {
       this.yaw -= Math.PI * 2;
       this.prevYaw -= Math.PI * 2;
@@ -607,7 +871,9 @@ export class Kart implements KartControl {
     // Recompose la vitesse dans le repère après rotation (le kart « emporte » sa vitesse : arcade).
     _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     _right.set(-_fwd.z, 0, _fwd.x);
-    if (this.grounded) {
+    if (this.gliding) {
+      // déjà fait par glideMove
+    } else if (this.grounded) {
       this.velocity.copy(_fwd).multiplyScalar(fwdSpeed).addScaledVector(_right, latSpeed);
     } else {
       // En l'air : on garde la quantité de mouvement, la rotation ne fait que tourner le visuel/cap.
@@ -646,11 +912,28 @@ export class Kart implements KartControl {
         }
       }
     } else {
-      this.verticalVel -= T.GRAVITY * dt;
+      if (this.gliding) {
+        this.verticalVel = stepGlideVertical(this.verticalVel, glideSink(this.glidePitch, this.vmax), dt);
+        this.glideTime += dt;
+        if (this.glideTime >= this.glideMax - 1e-9) this.closeGlide('timeout');
+      } else this.verticalVel -= T.GRAVITY * dt;
       this.position.y += this.verticalVel * dt;
       this.airTime += dt;
-      if (!this.trickEligible && !this.hopActive && this.airTime >= T.TRICK_MIN_AIRTIME) this.trickEligible = true;
-      if (g && this.position.y <= g.height && this.verticalVel <= 0) {
+      if (this.glideFlight) {
+        this.checkAirRings();
+        // Face d'un palier, atterrissage hors des murs, chute dans le vide : vol raté.
+        const wall = this.track.wallHalfWidth - T.KART_RADIUS + T.GLIDE_LAND_WALL_MARGIN;
+        const failed = g
+          ? this.position.y < g.height && (this.position.y < g.height - T.GLIDE_STEP_UP_MAX || Math.abs(this.lateral) > wall)
+          : this.position.y < this.glideFloorY;
+        if (failed) {
+          this.resetToTrack();
+          return;
+        }
+      }
+      if (!this.trickEligible && !this.hopActive && !this.glideFlight && this.airTime >= T.TRICK_MIN_AIRTIME) this.trickEligible = true;
+      const snapped = this.hopActive && !!g && g.surface === 'ramp' && this.position.y <= g.height + T.GLIDE_RAMP_SNAP && this.onGlideRamp();
+      if (g && (snapped || (this.position.y <= g.height && this.verticalVel <= 0))) {
         this.onSurface = g.surface;
         this.surfaceGrip = g.grip ?? 1;
         this.surfaceSpeedMult = g.speedMult ?? 1;
@@ -659,7 +942,7 @@ export class Kart implements KartControl {
           this.setBoost(T.BOOST_PAD_DURATION, T.BOOST_PAD_MULT);
           this.boostPadCount++;
         }
-      } else if (this.position.y < -60 || (!g && this.position.y < this.lastGroundY - T.OOB_FALL_DEPTH)) {
+      } else if (this.position.y < -60 || (!g && !this.glideFlight && this.position.y < this.lastGroundY - T.OOB_FALL_DEPTH)) {
         // Hors-limites (DESIGN §6) : chute hors du monde → drone de presse.
         this.resetToTrack();
         return;
@@ -668,20 +951,29 @@ export class Kart implements KartControl {
 
     // ── Murs ──
     const proj = this.track.project(this.position);
+    const prevT = this.trackT;
     this.trackT = proj.t;
     this.trackTangent.copy(proj.tangent);
+    if (this.glideFlight && this.glideProgress(prevT)) {
+      this.resetToTrack();
+      return;
+    }
     _right.set(-proj.tangent.z, 0, proj.tangent.x);
     _tmp.subVectors(this.position, proj.point);
     _tmp.y = 0;
     const lat = _tmp.dot(_right);
     this.lateral = lat;
-    const limit = this.track.wallHalfWidth - T.KART_RADIUS;
+    const limit = ((this.glideFlight && this.track.ramps[this.glideRamp]?.glide?.halfWidth) || this.track.wallHalfWidth) - T.KART_RADIUS;
     const wallContact = Math.abs(lat) >= limit - T.OOB_WALL_TOUCH;
     if (Math.abs(lat) > limit) {
       const side = lat > 0 ? 1 : -1;
       this.lateral = limit * side;
       this.position.addScaledVector(_right, (limit - Math.abs(lat)) * side);
       const vn = this.velocity.dot(_right) * side;
+      if (this.glideFlight && vn > T.GLIDE_WALL_CRASH_SPEED) {
+        this.resetToTrack();
+        return;
+      }
       // Le nez « glisse » le long du mur au lieu de rester planté dedans (arcade).
       const fx = Math.sin(this.yaw);
       const fz = Math.cos(this.yaw);

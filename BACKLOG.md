@@ -79,6 +79,29 @@ _Spécifications : DESIGN.md §12 (multijoueur) et §13 (mobile). Hébergement s
 - [x] M6.16 Perf « le jeu lagge » (Mac Retina) : profil par circuit (`docs/PERF.md`), pixelRatio plafonné à 1,5 + résolution dynamique (paliers 1,5/1,25/1,0/0,85), préréglages Graphismes Auto/Haute/Moyenne/Basse (touche G, `src/render/Quality.ts`, `src/ui/GraphicsSettings.ts`, localStorage), plus de re-sélection de programme par draw (matériaux partagés entre variantes, DoubleSide transparent, ombres instanciées), préchauffage des shaders (compile + rendu 1 px), pools de particules vides non dessinés, FPS HUD à 4 Hz, `MAX_STEPS_PER_FRAME` 8 → 5. Tests : `tests/unit/perf-quality.test.ts`, `tests/unit/perf-hud.test.ts`, e2e `tests/e2e/perf.spec.ts` (DPR 2, Paris/Rome, p95 rapporté) (agent-engine-dev)  <!-- QA v0.3 : e2e vert (2026-12-21) -->
 - [ ] M6.15 Validation QA M6 : `npm run test:all`, essai réel à 2 machines sur 2 réseaux différents (4G + Wi-Fi), essai réel sur un iPhone et un Android (agent-qa-tester)
 
+## Jalon « Vol plané — le Parachute doré »
+_Spécifications : DESIGN.md §15 (règles validées par le PO ; valeurs ⏳ à confirmer). Essai sur 3 circuits, puis revue du PO avant toute extension._
+- [ ] VP.1 Moteur : contrat `types.ts` (tremplin de vol, portes, anneaux), constantes `GLIDE_*` dans `tuning.ts`, décollage → figure → ouverture automatique → vol de 2 à 4 s, piquer (drift) / se redresser (frein), stick avant/arrière à la manette, boost si l'atterrissage est aligné. Les tremplins ordinaires ne changent pas (agent-engine-dev)
+- [ ] VP.2 Moteur : parachute fermé quand le kart est touché, portes dans l'ordre, vol plafonné, replacement sans gain de temps. Tests unitaires sur chaque règle (agent-engine-dev)
+- [ ] VP.3 Rendu : tremplin de vol reconnaissable, 16 parachutes (DESIGN §15.7) et celui de l'Atelier, anneaux, caméra de vol, aide à l'écran ; parachutes et anneaux instanciés ou fusionnés (agent-engine-dev)
+- [ ] VP.4 En ligne et variantes : état du vol dans les snapshots, version de protocole, miroir, écran partagé, tactile (agent-engine-dev)
+- [ ] VP.5 Zone Monistrol : grand saut de la Marmite, deux lignes, réception au pied de la remontée (agent-track-artist)
+- [ ] VP.6 Zone Marseille : du Vallon des Auffes à la passe du Vieux-Port, boîtes de la Corniche déplacées ; tracé à valider par le PO (agent-track-artist)
+- [ ] VP.7 Zone Repas présidentiel : vol en virage entre les deux branches de la table, réception dégagée dans l'allée intérieure ouest (agent-track-artist)
+- [ ] VP.8 Pièces en l'air sur les deux lignes de chaque zone (agent-engine-dev)
+- [ ] VP.9 Bots : pilotage du vol, choix de la ligne selon le niveau et la personnalité, ligne sûre quand ils attendent un humain (agent-ai-gameplay)
+- [ ] VP.10 Sons : ouverture, souffle du vol, anneau, atterrissage aligné, dans la palette du DESIGN §8.1 (agent-ai-gameplay)
+- [ ] VP.11 Reporter les valeurs mesurées dans DESIGN §15 et retirer les ⏳ (agent-game-designer)
+- [ ] VP.12 QA : `npm run test:all`, critères du DESIGN §15.9 (durée de vol par niveau, gains sûre / risquée / raccourci, aucune chute gagnante, bots en normal et miroir, FPS et draw calls), puis essai du PO (agent-qa-tester)
+
+## Idées à arbitrer
+_Proposées, **non validées par le PO** : ne pas commencer sans son accord._
+- [ ] Défis et déblocages : objectifs par circuit ou par pilote, récompenses visuelles seulement
+- [ ] Pilotes de l'Atelier visibles en ligne : transmettre leur apparence aux autres postes, avec le même filtre de nom
+- [ ] Tutoriel étoffé : raccourcis, aspiration, signatures, vol plané
+- [ ] Courses en équipe : deux camps, points additionnés ; équipes à former sans opposer de vrais partis
+- [ ] Défi du jour : même circuit, même pilote et même tirage pour tous, sans serveur
+
 ## QA v0.3 (2026-12-21) — voir `docs/QA-v03.md`
 Vérifié : build/tsc, 729 tests unitaires, e2e 119 verts (hors `online-real`, volontairement désactivé), 12 circuits + 15 variantes (1 tour / 25 s, 8 karts, 0 erreur console, draw calls max 147, ~60 FPS headless).
 Livré hors backlog (vérifié par la QA ou par e2e) :

@@ -12,6 +12,8 @@ export interface CollidableKart {
   readonly mass: number;
   respawnTime: number;
   bumpCount: number;
+  /** Vol plané en cours : passe au-dessus des obstacles (GLIDE_OBSTACLE_MAX_DY). */
+  readonly glideFlight?: boolean;
 }
 
 /**
@@ -104,7 +106,7 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
       const dz = k.position.z - o.position.z;
       const d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr) continue;
-      if (Math.abs(k.position.y - o.position.y) > T.OBSTACLE_MAX_DY) continue;
+      if (Math.abs(k.position.y - o.position.y) > (k.glideFlight ? T.GLIDE_OBSTACLE_MAX_DY : T.OBSTACLE_MAX_DY)) continue;
       contacts++;
       const d = Math.sqrt(d2);
       const nx = d < 1e-5 ? 1 : dx / d;

@@ -20,6 +20,7 @@ import { BOT_ICON, HUMAN_ICON, humanColor } from '../core/humans';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { seatCount } from './seats';
+import { bindingsFor, dirsHtml, kbdList, onKeysChange } from '../core/keyBindings';
 import { shouldUseMobile } from '../mobile/detect';
 import { SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, getSplitPref, setSplitPref, type SplitPref } from '../core/SplitScreen';
 import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
@@ -330,7 +331,18 @@ export class LobbyUI {
     for (const p of SPLIT_PREF_ORDER) el('option', '', this.duoLayout, esc(SPLIT_PREF_LABELS[p])).setAttribute('value', p);
     this.duoLayout.value = getSplitPref();
     this.duoLayout.addEventListener('change', () => setSplitPref(this.duoLayout.value as SplitPref));
-    el('p', 'net-tip', this.duoBox, 'Touches : J1 à gauche du clavier, J2 aux flèches (écran « Commandes ») ; 1re manette → J1, 2e → J2. Émotes : J1 <kbd>1</kbd>–<kbd>4</kbd>, J2 <kbd>7</kbd>–<kbd>0</kbd>.');
+    const keysTip = el('p', 'net-tip', this.duoBox);
+    keysTip.dataset.testid = 'net-duo-keys';
+    // Touches réellement attribuées (écran « Commandes »), relues à chaque changement.
+    const renderKeys = (): void => {
+      const [k1, k2] = (['p1', 'p2'] as const).map((s) => {
+        const b = bindingsFor(s);
+        return `${dirsHtml(b)}, drift ${kbdList(b.drift, 1)}, objet ${kbdList(b.item, 1)}`;
+      });
+      keysTip.innerHTML = `J1 : ${k1}. J2 : ${k2} (à changer dans « Commandes »). 1re manette → J1, 2e → J2. Émotes : J1 <kbd>1</kbd>–<kbd>4</kbd>, J2 <kbd>7</kbd>–<kbd>0</kbd>.`;
+    };
+    renderKeys();
+    onKeysChange(renderKeys);
     el('b', '', this.duoBox, 'Pilote de J2');
     this.chars2Grid = el('div', 'net-chars net-chars2', this.duoBox);
     this.chars2Grid.dataset.testid = 'net-chars2';

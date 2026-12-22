@@ -16,7 +16,7 @@
  *  - t 0.20 → 0.30 : plongée sous-bois dans la tranchée qui mène aux gorges (15 → 3 m)
  *  - t 0.30 → 0.635 : gorges du Bilhard (fond ≈ 3 → 8 m, falaises de granit de 20 m) : ruisseau,
  *    deux ponts de pierre en dos-d'âne, cascades, vasques, méandre + raccourci par le lit du
- *    ruisseau, grand saut au-dessus de la Marmite de Géants (t 0.585)
+ *    ruisseau, tremplin de vol plané au-dessus de la Marmite de Géants (t 0.585, réception t 0.628)
  *  - t 0.635 → 0.86 : remontée raide (8 → 40 m, ≈ 10 %) par les prés et les murets, vaches Aubrac
  *  - t 0.86 → 0.90 : cour du Château des Évêques (sommet, y ≈ 40), porche ogival en goulet
  *  - t 0.90 → 0.94 : descente douce vers la place devant la tour de l'Arbret
@@ -76,23 +76,66 @@ export const WALL_HALF_WIDTH = 12;
 /** Bordure de pierre (caniveau) de chaque côté de la chaussée pavée (m). */
 export const CURB_WIDTH = 1.2;
 
-/** Vitesse verticale (m/s) du grand saut de la Marmite : vol ≈ 1.8 s (g = 30, lèvre à 2.6 m). */
-export const MARMITE_JUMP_LAUNCH_UP = 26;
+/**
+ * Vol plané (DESIGN §15.6) : le grand saut de la Marmite est un tremplin « vol ». Vitesse verticale au décollage
+ * (m/s) : vol de 2,0 s (piqué) à 4 s (redressé), réception 55–100 m après la lèvre, sur la montée face au pilote.
+ */
+export const MARMITE_JUMP_LAUNCH_UP = 21;
+/** Début de l'atterrissage prévu (t) : ≈ 57 m après la lèvre, là où se pose un piqué complet. */
+export const MARMITE_LANDING_T = 0.628;
+/** Durée max parachute ouvert (s) : ne raccourcit que les vols entièrement redressés en 50cc. */
+export const MARMITE_GLIDE_MAX_TIME = 3.3;
 
 /**
  * Tremplins : dos-d'âne pavé des ruelles (11), deux ponts de pierre en dos-d'âne dans les gorges
- * (petites bosses qui font décoller légèrement, toute la largeur) et grand saut de la Marmite.
+ * (petites bosses qui font décoller légèrement, toute la largeur) et tremplin de vol de la Marmite.
  */
 export const MONISTROL_RAMPS = [
   { t: 0.11, lateral: 0, halfWidth: 4.5, length: 5, height: 1.2, launchUp: 11 },
   { t: 0.343, lateral: 0, halfWidth: ROAD_HALF_WIDTH, length: 4, height: 0.55, launchUp: 6.5 },
   { t: 0.395, lateral: 0, halfWidth: ROAD_HALF_WIDTH, length: 4, height: 0.55, launchUp: 6.5 },
-  // Grand saut des gorges : vol ≈ 1.8 s, apex ≈ +10 m au-dessus de la Marmite et de sa cascade,
-  // réception longue sur la ligne droite (≥ 40 m sans virage serré ni mur).
-  { t: 0.585, lateral: 0, halfWidth: 5.5, length: 8, height: 2.6, launchUp: MARMITE_JUMP_LAUNCH_UP },
+  // Vol plané des gorges : 11 m de large sur 17 m de chaussée, on peut passer à côté par la route.
+  {
+    t: 0.585,
+    lateral: 0,
+    halfWidth: 5.5,
+    length: 8,
+    height: 2.6,
+    launchUp: MARMITE_JUMP_LAUNCH_UP,
+    glide: { landingT: MARMITE_LANDING_T, maxTime: MARMITE_GLIDE_MAX_TIME },
+  },
 ] as const;
 /** Indice du grand tremplin dans MONISTROL_RAMPS. */
 export const MARMITE_RAMP_INDEX = 3;
+/**
+ * Vol plané : anneaux de la ligne risquée, à droite, le long de la haute falaise et de sa cascade. Le premier se prend en
+ * partant à droite ; les deux suivants descendent plus vite que le vol neutre : il faut piquer, puis se redresser.
+ * 28, 43 et 58 m après la lèvre du tremplin ; hauteur au-dessus de la ligne centrale.
+ */
+export const MARMITE_RINGS = [
+  { t: 0.6087, lateral: 5, height: 9.8 },
+  { t: 0.6186, lateral: 6.4, height: 6.6 },
+  { t: 0.6285, lateral: 7.2, height: 3.8 },
+] as const;
+/** Vol plané : pièces en l'air, sur la trajectoire du vol neutre au centre (ligne sûre), puis le long des anneaux. */
+export const MARMITE_COINS_SAFE = [
+  { t: 0.61, lateral: 0.6, height: 10.3 },
+  { t: 0.6153, lateral: 1.2, height: 9.5 },
+  { t: 0.6206, lateral: 1.6, height: 8.4 },
+  { t: 0.6259, lateral: 1.4, height: 7.4 },
+  { t: 0.6311, lateral: 0.8, height: 6.2 },
+  { t: 0.6364, lateral: 0, height: 4.8 },
+] as const;
+export const MARMITE_COINS_RISKY = [
+  { t: 0.6061, lateral: 5, height: 10.2 },
+  { t: 0.6133, lateral: 6.6, height: 8.4 },
+  { t: 0.616, lateral: 7.4, height: 7.2 },
+  { t: 0.6232, lateral: 8.7, height: 4.9 },
+  { t: 0.6259, lateral: 9, height: 4.2 },
+  { t: 0.6331, lateral: 8.4, height: 2.6 },
+  { t: 0.6357, lateral: 7.5, height: 2.1 },
+  { t: 0.6384, lateral: 6.4, height: 1.6 },
+] as const;
 /** Indices des ponts en dos-d'âne. */
 export const BRIDGE_RAMP_INDICES = [1, 2] as const;
 
@@ -147,6 +190,8 @@ export const MONISTROL_ZONES = {
 /** Marmite de Géants : centre à cette distance (m) après la fin du grand tremplin ; rayon de la vasque. */
 export const MARMITE_OFFSET = 12;
 export const MARMITE_RADIUS = 6.5;
+/** Cascade de la haute falaise (côté droit), longée par le vol : distance (m) après le centre de la Marmite. */
+export const GREAT_FALL_OFFSET = 34;
 export const CHATEAU_GATE_OFFSET = 26;
 /** Demi-ouverture des porches du château (goulet, m). */
 export const CHATEAU_GATE_HALF = 7.5;

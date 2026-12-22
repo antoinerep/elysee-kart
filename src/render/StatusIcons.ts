@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import type { RacerState } from '../core/types';
 import type { Kart } from '../physics/Kart';
+import { GLIDE_VISUAL_TAG_LIFT } from '../physics/tuning';
 import { FAMILY_COLORS } from '../ui/powers';
 
 export type KartStatus = 'none' | 'spinout' | 'slip' | 'slow' | 'shield' | 'boost';
@@ -198,7 +199,7 @@ export class StatusIcons {
       const mat = this.materials.get(st) as THREE.SpriteMaterial;
       if (sp.material !== mat) sp.material = mat;
       const y = r.isPlayer ? ICON_Y_PLAYER : bubbleActive(i) ? ICON_Y_BUBBLE : ICON_Y_RIVAL;
-      sp.position.set(pos.x, pos.y + y, pos.z);
+      sp.position.set(pos.x, pos.y + y + (k.gliding ? GLIDE_VISUAL_TAG_LIFT : 0), pos.z);
       sp.scale.set(ICON_SIZE * pulse, ICON_SIZE * pulse, 1);
       // halo au sol
       _p.set(pos.x, pos.y + 0.12, pos.z);

@@ -26,6 +26,7 @@ import type { WorkshopDebug } from './ui/Workshop';
 import type { CustomDriverData } from './core/types';
 import { customDriverToCode, encodeCustomDriver } from './custom/codec';
 import { customCharacterList } from './data/characters';
+import { attachGlideAudio } from './audio/glideAudio';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -98,6 +99,8 @@ export interface GameDebugApi {
   showSubtitle(speaker: string, text: string, dur?: number): void;
   /** Voix branchée (AudioEngine.voice → sous-titres du HUD). */
   readonly voice: boolean;
+  /** Vol plané : état du kart `player` (0 = J1) et compteurs ; `at(i)` pour un autre concurrent. */
+  readonly glide: GlideDebug & { at(i: number): GlideDebug | null };
   /** Pièces « 1 € RF » : compteurs par kart, ramassées au total, pièces visibles (positions), groupes posés. */
   readonly coins: {
     counts: number[];
@@ -133,6 +136,55 @@ export interface GameDebugApi {
   feedbackUi: FeedbackLauncher;
   /** Panneau « ℹ️ À propos » (`about.isOpen`, `about.show()`). */
   about: AboutPanel;
+}
+
+export interface GlideDebug {
+  flight: boolean;
+  open: boolean;
+  closed: boolean;
+  time: number;
+  timeLeft: number;
+  posture: number;
+  pitch: number;
+  toLanding: number;
+  ramp: number;
+  opens: number;
+  closes: number;
+  lands: number;
+  aligned: number;
+  rings: number;
+  crashes: number;
+  lastClose: string;
+  lastAligned: boolean;
+  /** Parachute visible à l'écran (0 replié … 1 ouvert) et recul de caméra (0..1). */
+  canopy: number;
+  camera: number;
+}
+
+function glideDebug(i: number): GlideDebug | null {
+  const k = game.race.karts[i];
+  if (!k) return null;
+  return {
+    flight: k.glideFlight,
+    open: k.gliding,
+    closed: k.glideClosed,
+    time: k.glideTime,
+    timeLeft: k.glideTimeLeft,
+    posture: k.glidePosture,
+    pitch: k.glidePitch,
+    toLanding: k.glideToLanding,
+    ramp: k.glideRamp,
+    opens: k.glideOpenCount,
+    closes: k.glideCloseCount,
+    lands: k.glideLandCount,
+    aligned: k.glideAlignedCount,
+    rings: k.airRingCount,
+    crashes: k.glideCrashCount,
+    lastClose: k.lastGlideClose,
+    lastAligned: k.lastGlideAligned,
+    canopy: game.canopyOpenness(i),
+    camera: game.cameraRig.glideBlend,
+  };
 }
 
 export interface A11yDebug {
@@ -192,6 +244,7 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
 }));
 
 const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });
+attachGlideAudio(game); // sons du vol plané
 const mobile = setupMobile(game); // avant game.run() : la qualité s'applique avant la 1re compilation des matériaux
 // Perf : préréglage mobile (ou ?quality=…) actif → src/mobile pilote pixelRatio / ombres, la qualité desktop s'efface.
 if (mobile.quality !== 'high') game.graphics.setManaged(false);
@@ -385,6 +438,9 @@ window.__game = {
   },
   showSubtitle: (sp, text, dur) => game.hud.showSubtitle(sp, text, dur),
   voice: true,
+  get glide() {
+    return { ...(glideDebug(0) as GlideDebug), at: glideDebug };
+  },
   get coins() {
     return game.race.coins.debug();
   },

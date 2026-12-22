@@ -404,3 +404,69 @@ export const BOT_PACK_FINAL_TIGHT = 3;
 export const BOT_PACK_DRIFT_STEP = 0.5;
 /** Pilotage : poids de la ligne optimale ajouté (effort > 0) ou retiré (effort < 0) à effort ±1. */
 export const BOT_PACK_LINE_GAIN = 0.25;
+
+// ───────────────────────────── Vol plané (src/ai/glidePlan.ts, DESIGN §15) ─────────────────────────────
+/** Profil de vol d'un niveau (aucun avantage physique : mêmes commandes que le joueur). */
+export interface AiGlideLevel {
+  /** Probabilité, par vol, d'envisager les anneaux (avant personnalité ; pris seulement s'ils sont rentables). */
+  ringChance: number;
+  /** Probabilité de tenter une figure au décollage (avant personnalité). */
+  trickChance: number;
+  /** Erreur (m) sur la ligne d'atterrissage visée, tirée une fois par vol. */
+  aimError: number;
+  /** Délai (s) entre deux décisions de posture et de trajectoire. */
+  replan: number;
+  /** Cherche la posture la plus rapide ; sinon vol neutre tant qu'il suffit. */
+  optimize: boolean;
+}
+export const AI_GLIDE_LEVELS: Readonly<Record<Difficulty, AiGlideLevel>> = {
+  '50cc': { ringChance: 0, trickChance: 0.3, aimError: 1.5, replan: 0.4, optimize: false },
+  '100cc': { ringChance: 0.15, trickChance: 0.55, aimError: 1, replan: 0.3, optimize: false },
+  '150cc': { ringChance: 0.65, trickChance: 0.85, aimError: 0.5, replan: 0.25, optimize: true },
+  elysee: { ringChance: 0.95, trickChance: 1, aimError: 0.15, replan: 0.18, optimize: true },
+};
+/** Personnalité : chances d'anneaux et de figure × (1 + gain × (agressivité − prudence)), anneaux bornés à CHANCE_MAX. */
+export const AI_GLIDE_PERSONA_GAIN = 0.4;
+export const AI_GLIDE_CHANCE_MAX = 0.98;
+/** Sel du flux aléatoire des décisions de vol (séparé du bruit de pilotage). */
+export const AI_GLIDE_RNG_SALT = 0x61de;
+/** Approche : début de l'alignement sur le tremplin et alignement complet (m avant le pied) ; plus de drift en deçà de NO_DRIFT. */
+export const AI_GLIDE_APPROACH = 70;
+export const AI_GLIDE_APPROACH_FULL = 30;
+export const AI_GLIDE_NO_DRIFT = 30;
+/** Approche : marge (m) au bord du tremplin ; écart latéral atteignable = base (m) + pente × distance. */
+export const AI_GLIDE_RAMP_MARGIN = 1.5;
+export const AI_GLIDE_REACH_BASE = 1;
+export const AI_GLIDE_REACH_SLOPE = 0.3;
+/** Point visé en vol : temps devant (s) par défaut, et autres essais quand la trajectoire prévue échoue. */
+export const AI_GLIDE_LOOK = 1.1;
+export const AI_GLIDE_LOOK_ALT: readonly number[] = [0.7, 1.7, 2.4];
+/** Braquage max pendant les dernières SETTLE_TIME s : au-delà, la vitesse ne suit plus le nez (atterrissage non aligné). */
+export const AI_GLIDE_SETTLE_TIME = 0.5;
+export const AI_GLIDE_SETTLE_STEER = 0.45;
+/** Prédiction : pas (s) et durée max (s). */
+export const AI_GLIDE_SIM_DT = 1 / 24;
+export const AI_GLIDE_SIM_MAX = 7;
+/** Coûts (s) d'une prédiction : vol raté, hors-piste, par mètre trop près du bord, réception trop près du vide, avant landingT (par m). */
+export const AI_GLIDE_COST_FAIL = 100;
+export const AI_GLIDE_COST_OFFROAD = 1;
+export const AI_GLIDE_COST_EDGE = 0.3;
+export const AI_GLIDE_COST_GAP = 2;
+export const AI_GLIDE_COST_SHORT = 0.03;
+/** Marges (m) : bord de route et bord aval du vide. */
+export const AI_GLIDE_EDGE_MARGIN = 1.5;
+export const AI_GLIDE_GAP_MARGIN = 4;
+/** Coût d'une fermeture avant le sol (durée max, dépassement) et d'un frottement de mur (s). */
+export const AI_GLIDE_COST_CLOSED = 0.6;
+export const AI_GLIDE_COST_WALL = 1;
+/** Niveaux simples : une posture n'est changée que si le vol neutre coûte au moins ceci de plus (s). */
+export const AI_GLIDE_KEEP_MARGIN = 0.5;
+/** Anneaux : pris s'ils ne coûtent pas plus que ceci (s) face à la meilleure ligne sûre ; un choix en cours garde ce bonus (s). */
+export const AI_GLIDE_RING_TOLERANCE = 0.05;
+export const AI_GLIDE_RING_STICKY = 0.06;
+/** Anneaux : temps visé devant (s), essais ; distance (m) pour revenir du dernier anneau à la ligne d'atterrissage. */
+export const AI_GLIDE_RING_LOOK: readonly number[] = [0.45, 0.8];
+export const AI_GLIDE_RING_EXIT = 35;
+/** Ligne d'atterrissage : part de la ligne de course et part de la ligne perso du bot. */
+export const AI_GLIDE_LAND_LINE = 0.4;
+export const AI_GLIDE_LAND_PERSONAL = 0.9;

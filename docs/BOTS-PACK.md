@@ -125,6 +125,32 @@ l'effort passe sous ce seuil avant la bascule sur la route. Le tirage de raccour
 séparé : une décision « non » ne modifie pas le pilotage, donc les simulations restent comparables
 (docs/SHORTCUTS.md § Bots).
 
+## Vol plané
+
+_Code : `src/ai/glidePlan.ts` (zones, prédiction, choix de ligne), `src/ai/BotDriver.ts` (élan, vol), constantes `AI_GLIDE_*` dans `src/ai/aiTuning.ts`. Tests : `tests/unit/ai-glide.test.ts`._
+
+Un bot n'agit que par `KartInput` : direction, drift (piquer), frein (se redresser), figure. Aucune aide physique.
+
+1. **Élan** (70 m avant le tremplin) : il s'aligne sur sa propre ligne, ne lance plus de drift à moins de 30 m. L'envie d'anneaux est tirée une fois par passage ; s'il en veut, il décolle du côté du premier.
+2. **Décollage** : une figure au plus, seulement si elle se termine avant l'ouverture.
+3. **Vol** : il simule plusieurs vols (postures, visées, anneaux) avec les formules du moteur et garde le moins coûteux en temps qui se pose sur la piste. Il recalcule régulièrement et finit nez dans l'axe.
+4. **Anneaux** : suivis seulement si la ligne ne coûte pas plus de 0,05 s face à la meilleure ligne sûre.
+
+| Niveau | Envie d'anneaux | Figure | Erreur de visée | Nouveau calcul | Piqué / redressé optimisés |
+|---|---|---|---|---|---|
+| 50cc | 0 | 0,30 | 1,5 m | 0,40 s | non |
+| 100cc | 0,15 | 0,55 | 1,0 m | 0,30 s | non |
+| 150cc | 0,65 | 0,85 | 0,5 m | 0,25 s | oui |
+| Élysée | 0,95 | 1 | 0,15 m | 0,18 s | oui |
+
+L'envie d'anneaux est multipliée par 1 + 0,4 × (agressivité − prudence), plafonnée à 0,98.
+
+**Peloton.** Un bot qui lève le pied (effort < −0,1) renonce aux anneaux et garde la ligne sûre, comme pour les raccourcis.
+
+**Raccourcis.** L'estimation du gain parcourt en vol toute ligne qui franchit un tremplin `glide` : ni freinage pour un virage survolé, ni drift, ni pad survolé, puis boost d'atterrissage. Écart avec un vrai kart : au plus 0,4 s dans les tests.
+
+**Objets en vol.** Seulement ceux qui ont un sens en l'air : bouclier (si un projectile menace), langue de bois, sondages téléguidés, censure, grève, référendum. Les autres attendent l'atterrissage.
+
 ## Limites
 
 - **Autorité bornée (voulu).** Un humain « lent » (87 %) en 150cc ou en Élysée reste seul 54 à 85 % du temps : même avec −8 % de vmax et le lever de pied, les lièvres ne peuvent pas l'attendre sans un ralentissement visible. Les niveaux restent ainsi marqués.

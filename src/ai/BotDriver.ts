@@ -13,6 +13,8 @@
  * - Raccourcis (`track.shortcuts`, docs/SHORTCUTS.md § Bots) : décision une fois par passage — rentable selon le
  *   modèle de temps (`shortcutGain`), probabilité du niveau × personnalité, bien placé, sans piège gardé en
  *   défense, porte dégagée, pas en train de lever le pied (contrôle de peloton) — puis approche et suivi du tracé.
+ * - Vol plané (`glidePlan.ts`, DESIGN §15) : alignement sur le tremplin, une figure si elle finit avant l'ouverture,
+ *   puis plan de vol prédit (posture, trajectoire, anneaux rentables selon niveau et personnalité), réception alignée.
  * - Objets / signature : règles simples (50/100cc) ou tactiques (150cc/Élysée) ; personnalité par pilote.
  * - Coincé : marche arrière brève (vitesse nulle, ou nez contre un mur).
  * Aucun accès aux champs privés de Kart : seulement `KartControl` et les données publiques du personnage.
@@ -26,6 +28,8 @@ import { createRng } from './rng';
 import { getTrackSampler } from './trackSampler';
 import { getRacingLine } from './racingLine';
 import { getBotShortcuts, shortcutGain, type BotShortcut } from './shortcutPaths';
+import { FlightState, GlidePlan, choosePlan, command, flightPolicy, getGlideZones, locate, loopDelta, type GlideZone } from './glidePlan';
+import { glideSpeedMult } from '../physics/glide';
 import { getPersonality, type Personality } from './personality';
 
 export interface BotOptions {
@@ -63,6 +67,21 @@ export interface BotShortcutStats {
   /** Prises annulées avant la bascule (porte encombrée, peloton). */
   cancelled: number;
 }
+
+/** Compteurs de vol d'un bot (tests, debug). */
+export interface BotGlideStats {
+  /** Vols pilotés, figures tentées au décollage. */
+  flights: number;
+  tricks: number;
+  /** Vols où le bot voulait des anneaux, et vols où il a choisi leur ligne. */
+  ringsWanted: number;
+  ringsChosen: number;
+}
+
+/** Objets utiles en l'air : protections, tirs guidés, objets de zone. Boosts, pièges et tirs droits attendent le sol. */
+const AIR_ITEMS: readonly ItemKind[] = ['bouclier', 'langueDeBois', 'sondageGuide', 'tripleSondage', 'censure', 'greve', 'referendum'];
+/** Signatures utiles en l'air : zone ou défense. */
+const AIR_SIGNATURES: readonly string[] = ['retailleau', 'melenchon', 'glucksmann', 'merkel'];
 
 const _target = new Vector3();
 const DRIFT_LEVELS = [0, P.DRIFT_LEVEL1, P.DRIFT_LEVEL2, P.DRIFT_LEVEL3];
@@ -146,6 +165,25 @@ class BotDriver implements BotBrain {
     cancelled: 0,
   };
 
+  // Vol plané
+  private readonly glideLevel: A.AiGlideLevel;
+  private readonly glideRng: () => number;
+  private readonly flight = new FlightState();
+  private readonly glidePlan = new GlidePlan();
+  private zone: GlideZone | null = null;
+  /** Temps avant la prochaine décision de vol (s) et instant prévu de la figure (s après le décollage ; −1 : aucune). */
+  private replanIn = 0;
+  private glideTrickAt = -1;
+  private glideAir = 0;
+  private glideRings = false;
+  private glideRingsUsed = false;
+  private glideLandLat = 0;
+  /** Vitesse visée en vol neutre (m/s), mesurée hors boost. */
+  private glideBase = 0;
+  /** Vol en cours ou tout juste fini : vitesses des obstacles à réinitialiser. */
+  private obsStale = false;
+  readonly glideStats: BotGlideStats = { flights: 0, tricks: 0, ringsWanted: 0, ringsChosen: 0 };
+
   // Coincé
   private stuckTimer = 0;
   private wallTimer = 0;
@@ -171,6 +209,8 @@ class BotDriver implements BotBrain {
     this.skill = clamp(this.level.skill ?? opts.skill, 0, 1);
     this.rng = createRng(opts.seed);
     this.scRng = createRng((opts.seed ^ A.AI_SHORTCUT_RNG_SALT) >>> 0);
+    this.glideLevel = A.AI_GLIDE_LEVELS[this.profile] ?? A.AI_GLIDE_LEVELS['150cc'];
+    this.glideRng = createRng((opts.seed ^ A.AI_GLIDE_RNG_SALT) >>> 0);
     // Départ (A1) : un bon pilote tente la fenêtre turbo, sinon réagit au vert.
     const r = this.rng();
     this.launchAt =
@@ -252,6 +292,19 @@ class BotDriver implements BotBrain {
       return;
     }
 
+    // ── Vol plané : pilotage dédié du décollage au sol ──
+    if (kart.glideFlight) {
+      this.fly(dt, racer, ctx, s, hm);
+      if (!racer.finished) {
+        if (racer.item === null || AIR_ITEMS.includes(racer.item)) {
+          this.updateItem(dt, racer, ctx, s, fx, fz, rx, rz);
+        }
+        if (AIR_SIGNATURES.includes(racer.character.signature.id)) this.updateSignature(dt, racer, ctx, s, fx, fz);
+      }
+      return;
+    }
+    this.zone = null;
+
     // ── Bruit de trajectoire lissé (erreurs humaines) ──
     this.noiseTimer -= dt;
     if (this.noiseTimer <= 0) {
@@ -280,6 +333,10 @@ class BotDriver implements BotBrain {
     else if (this.level.seekPads) seek = this.computeSeek(rl, s, v, lat);
     this.seekOffset = damp(this.seekOffset, seek, A.AI_SEEK_RATE, dt);
 
+    // ── Tremplin de vol en vue : alignement (tous niveaux), pas de drift juste avant ──
+    const rampD = this.sc === null ? this.updateRunUp(s, lat, personal, rl) : Infinity;
+    if (rampD < A.AI_GLIDE_NO_DRIFT) this.endDrift();
+
     let alpha: number;
     let ld: number;
     let onPath = false;
@@ -290,7 +347,12 @@ class BotDriver implements BotBrain {
       // _target déjà rempli par pathTarget.
     } else {
       const lineAt = w * rl.offsetAt(s + look) + (1 - w) * personal;
-      const latTarget = clamp(lineAt + this.noise + this.avoidOffset + this.seekOffset, -rhw + 0.6, rhw - 0.6);
+      let latTarget = lineAt + this.noise + this.avoidOffset + this.seekOffset;
+      if (rampD < A.AI_GLIDE_APPROACH) {
+        const k = clamp((A.AI_GLIDE_APPROACH - rampD) / (A.AI_GLIDE_APPROACH - A.AI_GLIDE_APPROACH_FULL), 0, 1);
+        latTarget += (this.runUpLat + 0.5 * this.avoidOffset - latTarget) * k;
+      }
+      latTarget = clamp(latTarget, -rhw + 0.6, rhw - 0.6);
       smp.pointAt(s + look, latTarget, _target);
     }
     const dx = _target.x - pos.x;
@@ -359,6 +421,7 @@ class BotDriver implements BotBrain {
         !onPath &&
         scApproach === null &&
         this.scExitTime <= 0 &&
+        rampD >= A.AI_GLIDE_NO_DRIFT &&
         this.driftCooldown <= 0 &&
         !kart.airborne &&
         v > P.MAX_SPEED * A.AI_DRIFT_MIN_SPEED_FRAC * this.speedScale(kart)
@@ -414,7 +477,8 @@ class BotDriver implements BotBrain {
       // Lever de pied (effort < 0) : virages abordés plus prudemment (marge de lacet réduite).
       const cornerEase = this.packEffort < 0 ? this.packEffort * this.packLevel.cornerDrop : 0;
       const yaw = P.TURN_RATE_HIGH * hm * (this.level.turnSafety - 0.04 * (persona.caution - 0.5) + cornerEase);
-      const horizon = 10 + 1.2 * v;
+      // Le virage survolé ne compte pas : on ne freine que pour ce qui précède la lèvre.
+      const horizon = Math.min(10 + 1.2 * v, Math.max(2, rampD));
       const vAllowed = onPath ? this.pathAllowed(v, yaw) : rl.allowedSpeed(s, horizon, yaw, A.AI_BRAKE_DECEL);
       if (v > vAllowed + A.AI_COAST_MARGIN * 0.5) throttle = 0;
       if (v > vAllowed + A.AI_BRAKE_MARGIN * 0.75) brake = A.AI_BRAKE_AMOUNT;
@@ -442,6 +506,169 @@ class BotDriver implements BotBrain {
     if (!racer.finished) {
       this.updateItem(dt, racer, ctx, s, fx, fz, rx, rz);
       this.updateSignature(dt, racer, ctx, s, fx, fz);
+    }
+  }
+
+  /** Latéral visé sur le tremplin de vol (m), posé par `updateRunUp`. */
+  private runUpLat = 0;
+
+  /**
+   * Course d'élan : distance (m) au pied du prochain tremplin de vol, ou Infinity s'il est loin ou hors d'atteinte
+   * latéralement (le bot reste alors sur la route). Chaque bot garde son côté du tremplin.
+   */
+  private updateRunUp(s: number, lat: number, personal: number, rl: ReturnType<typeof getRacingLine>): number {
+    const zones = getGlideZones(this.trackRef);
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const d = loopDelta(s, z.footS, rl.length);
+      if (d > A.AI_GLIDE_APPROACH || loopDelta(s, z.lipS, rl.length) < 0) continue;
+      const lim = Math.max(0, z.rampHalf - A.AI_GLIDE_RAMP_MARGIN);
+      if (this.runUpZone !== z) this.decideRings(z, this.persona ?? getPersonality(''));
+      // Envie d'anneaux : on décolle du côté du premier.
+      const target = clamp(this.glideRings ? z.rings[0].lat : personal, z.rampLat - lim, z.rampLat + lim);
+      if (Math.abs(lat - target) > z.rampHalf + A.AI_GLIDE_REACH_BASE + A.AI_GLIDE_REACH_SLOPE * Math.max(0, d)) return Infinity;
+      this.runUpLat = target;
+      // Pad d'élan avant le tremplin : on le prend d'abord.
+      if (this.level.seekPads && d > 0) {
+        const n = Math.floor(d / rl.ds);
+        const i0 = rl.index(s);
+        for (let q = 1; q < n; q++) {
+          const pad = rl.padLat[(i0 + q) % rl.n];
+          if (!Number.isNaN(pad) && Math.abs(pad - lat) <= A.AI_SEEK_REACH_BASE + A.AI_SEEK_REACH_SLOPE * q * rl.ds) {
+            this.runUpLat = pad;
+            break;
+          }
+        }
+      }
+      return Math.max(0, d);
+    }
+    return Infinity;
+  }
+
+  /** Tremplin de vol pour lequel l'envie d'anneaux est déjà tirée (une fois par passage). */
+  private runUpZone: GlideZone | null = null;
+
+  /** Envie d'anneaux pour ce passage : tirage du niveau × personnalité ; un bot qui attend un humain garde la ligne sûre. */
+  private decideRings(zone: GlideZone, p: Readonly<Personality>): void {
+    const nerve = 1 + A.AI_GLIDE_PERSONA_GAIN * (p.aggression - p.caution);
+    const wants = this.glideRng() < Math.min(A.AI_GLIDE_CHANCE_MAX, this.glideLevel.ringChance * nerve);
+    this.glideRings = wants && zone.rings.length > 0 && this.packEffort >= A.AI_SHORTCUT_PACK_MIN_EFFORT;
+    this.runUpZone = zone;
+  }
+
+  /** Début d'un vol : zone, ligne d'atterrissage du bot, envie d'anneaux, figure éventuelle. */
+  private startFlight(racer: RacerState, s: number): void {
+    const track = this.trackRef;
+    const zones = getGlideZones(track);
+    const L = track.length;
+    let zone: GlideZone | null = null;
+    let best = Infinity;
+    for (let i = 0; i < zones.length; i++) {
+      const d = Math.abs(loopDelta(zones[i].lipS, s, L));
+      if (d < best) {
+        best = d;
+        zone = zones[i];
+      }
+    }
+    this.zone = zone;
+    if (!zone) return;
+    const p = this.persona ?? getPersonality(racer.character.id);
+    const g = this.glideLevel;
+    const nerve = 1 + A.AI_GLIDE_PERSONA_GAIN * (p.aggression - p.caution);
+    this.endDrift();
+    this.sc = null;
+    this.scTake = false;
+    this.glideStats.flights++;
+    this.glideAir = 0;
+    this.replanIn = 0;
+    this.glidePlan.rings = false;
+    this.glideRingsUsed = false;
+    this.glideBase = this.vmaxEst * racer.kart.externalSpeedMult;
+    const lim = Math.max(0, track.roadHalfWidth - A.AI_GLIDE_EDGE_MARGIN - 0.5);
+    this.glideLandLat = clamp(
+      A.AI_GLIDE_LAND_LINE * getRacingLine(track).offsetAt(zone.lipS + zone.landD) +
+        A.AI_GLIDE_LAND_PERSONAL * (this.lineOffset + p.lineBias) +
+        (this.glideRng() * 2 - 1) * g.aimError,
+      -lim,
+      lim,
+    );
+    if (this.runUpZone !== zone) this.decideRings(zone, p);
+    this.runUpZone = null;
+    if (this.glideRings) this.glideStats.ringsWanted++;
+    // Une seule figure, lancée tôt ou pas du tout : elle doit finir avant l'ouverture.
+    const trick = this.glideRng() < g.trickChance * nerve;
+    const at = A.AI_TRICK_DELAY + this.glideRng() * 0.12 * (1 - this.skill);
+    this.glideTrickAt = trick && at + P.TRICK_DURATION + A.AI_TRICK_AIR_MARGIN <= P.GLIDE_OPEN_DELAY ? at : -1;
+  }
+
+  /** Vol plané : copie l'état du kart, (re)choisit un plan, applique la politique de vol. */
+  private fly(dt: number, racer: RacerState, ctx: RaceContext, s: number, hm: number): void {
+    const kart = racer.kart;
+    const inp = racer.input;
+    const smp = getTrackSampler(ctx.track);
+    inp.throttle = 1;
+    inp.brake = 0;
+    inp.drift = false;
+    inp.steer = 0;
+    this.prevY = kart.position.y;
+    this.wasAir = true;
+    this.hasPrevAlpha = false;
+    this.stuckTimer = this.wallTimer = 0;
+    this.obsStale = true;
+    if (this.zone === null) {
+      this.startFlight(racer, s);
+      this.flight.idx = Math.floor(smp.wrap(s) / smp.ds) % smp.n;
+    }
+    const zone = this.zone;
+    if (!zone) return;
+    this.glideAir += dt;
+    const f = this.flight;
+    f.x = kart.position.x;
+    f.y = kart.position.y;
+    f.z = kart.position.z;
+    f.yaw = kart.yaw;
+    f.vx = kart.velocity.x;
+    f.vz = kart.velocity.z;
+    f.vy = kart.verticalVel ?? 0;
+    f.steer = this.kartSteer;
+    f.pitch = kart.glidePitch ?? 0;
+    const open = !!kart.gliding;
+    const wasOpen = f.left > 0 && f.toOpen <= 0;
+    f.closed = !open && this.glideAir > dt * 1.5 && wasOpen;
+    f.toOpen = open || f.closed ? 0 : Math.max(dt, P.GLIDE_OPEN_DELAY - this.glideAir);
+    f.left = open ? (kart.glideTimeLeft ?? 0) : f.closed ? 1e-6 : zone.maxTime;
+    f.open = kart.glideTime ?? 0;
+    f.boostT = kart.boosting ? P.GLIDE_RING_BOOST_DURATION * 0.5 : 0;
+    f.vmax = this.vmaxEst;
+    if (open && !kart.boosting && f.open > 0) this.glideBase = kart.maxSpeed / glideSpeedMult(f.pitch);
+    f.base = this.glideBase;
+    f.turn = P.TURN_RATE_HIGH * hm;
+    if (this.glideAir <= dt * 1.5) f.next = 0;
+    locate(f, smp, zone);
+
+    const plan = this.glidePlan;
+    this.replanIn -= dt;
+    if (this.replanIn <= 0 && !f.closed) {
+      this.replanIn = this.glideLevel.replan;
+      choosePlan(ctx.track, zone, f, plan, this.glideLandLat, this.glideLevel.optimize, this.glideRings && this.packEffort >= A.AI_SHORTCUT_PACK_MIN_EFFORT);
+      if (plan.rings && !this.glideRingsUsed) {
+        this.glideRingsUsed = true;
+        this.glideStats.ringsChosen++;
+      }
+    }
+    flightPolicy(f, plan, zone, smp);
+    if (open && plan.t0 > 0) plan.t0 -= dt;
+    const reactivity = A.AI_STEER_RATE_MIN + (A.AI_STEER_RATE_MAX - A.AI_STEER_RATE_MIN) * this.skill;
+    this.steerOut = damp(this.steerOut, command.steer, reactivity, dt);
+    inp.steer = this.steerOut;
+    this.kartSteer = damp(this.kartSteer, this.steerOut, P.STEER_RESPONSE, dt);
+    // Drift relâché pendant le premier pas après l'ouverture : le piqué demande un nouvel appui.
+    inp.drift = command.posture === 1 && f.open > dt * 1.5;
+    if (command.posture === -1) inp.brake = 1;
+    if (this.glideTrickAt >= 0 && this.glideAir >= this.glideTrickAt) {
+      this.glideTrickAt = -1;
+      inp.trick = true;
+      this.glideStats.tricks++;
     }
   }
 
@@ -751,6 +978,13 @@ class BotDriver implements BotBrain {
         }
       }
       const prev = this.obsPrev;
+      if (this.obsStale) {
+        for (let i = 0; i < obs.length; i++) {
+          prev[i * 2] = obs[i].position.x;
+          prev[i * 2 + 1] = obs[i].position.z;
+        }
+      }
+      this.obsStale = false;
       const ahead = (A.AI_AVOID_AHEAD_OBSTACLE + A.AI_AVOID_OBSTACLE_TIME * v) * (0.8 + 0.4 * caution);
       for (let i = 0; i < obs.length; i++) {
         const o = obs[i];
@@ -871,7 +1105,9 @@ class BotDriver implements BotBrain {
     }
     this.itemHeld += dt;
     if (this.itemHeld < this.itemDelay) return;
-    const decision = this.wantsToUse(item, racer, ctx, s, fx, fz, rx, rz);
+    let decision = this.wantsToUse(item, racer, ctx, s, fx, fz, rx, rz);
+    // En vol, une protection attend un tir : elle garde le parachute ouvert.
+    if (racer.kart.glideFlight && (item === 'bouclier' || item === 'langueDeBois') && !this.projectileThreat(racer, ctx)) decision = 0;
     if (decision === 0) return;
     racer.input.useItem = true;
     // Tract lancé devant : bouton saut/drift tenu hors drift au moment de l'appui (règle ItemSystem).
@@ -1116,6 +1352,11 @@ class BotDriver implements BotBrain {
 /** Compteurs de décisions de raccourci d'un cerveau créé par `createBotBrain` (null : autre implémentation). */
 export function getBotShortcutStats(brain: BotBrain): Readonly<BotShortcutStats> | null {
   return brain instanceof BotDriver ? brain.shortcutStats : null;
+}
+
+/** Compteurs de vol d'un cerveau créé par `createBotBrain` (null : autre implémentation). */
+export function getBotGlideStats(brain: BotBrain): Readonly<BotGlideStats> | null {
+  return brain instanceof BotDriver ? brain.glideStats : null;
 }
 
 /** Crée le cerveau d'un bot. `lineOffset` est borné à roadHalfWidth − 2 à l'usage. */

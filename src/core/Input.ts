@@ -20,6 +20,7 @@
  * 2e = J2 ; une seule → J2. Option « gaz automatique » par joueur (accélère tant que « freiner » n'est pas maintenu).
  */
 import type { KartInput, TrickKind } from './types';
+import { GLIDE_STICK_RATIO, GLIDE_STICK_THRESHOLD } from '../physics/tuning';
 import { anyHeld, bindingsFor, getKeyConfig, isModifierCode, learnKeyFromEvent, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
 
 const DEADZONE = 0.15;
@@ -89,12 +90,21 @@ function dirToTrick(d: Dir): TrickKind {
   }
 }
 
+/** Stick en vol plané : 1 = piquer (vers l'avant, y < 0), −1 = se redresser, 0 = neutre. */
+export function glideStick(x: number, y: number): -1 | 0 | 1 {
+  const m = Math.abs(y);
+  if (m < GLIDE_STICK_THRESHOLD || m < Math.abs(x) * GLIDE_STICK_RATIO) return 0;
+  return y < 0 ? 1 : -1;
+}
+
 /** État d'entrée d'un joueur local (clavier + manette assignée). */
 interface PlayerSlot {
   scheme: KeyScheme;
   keys: KeyBindings;
   readonly out: KartInput;
   airborne: boolean;
+  /** Parachute ouvert : aucune figure, stick avant / arrière = piquer / se redresser. */
+  gliding: boolean;
   pendingTrick: TrickKind | null;
   /** Index Gamepad API assigné (null = aucune). */
   pad: number | null;
@@ -112,6 +122,7 @@ function makeSlot(scheme: KeyScheme): PlayerSlot {
     keys: bindingsFor(scheme),
     out: { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false },
     airborne: false,
+    gliding: false,
     pendingTrick: null,
     pad: null,
     autoGas: false,
@@ -241,6 +252,14 @@ export class Input {
     if (s) s.airborne = v;
   }
 
+  /** Parachute ouvert (ou vol terminé) : directions et drift ne lancent plus de figure. */
+  setGliding(v: boolean, i = 0): void {
+    const s = this.slots[i];
+    if (!s) return;
+    s.gliding = v;
+    if (v) s.pendingTrick = null;
+  }
+
   private heldDir(s: PlayerSlot): Dir | null {
     const b = s.keys;
     const l = anyHeld(this.keys, b.left);
@@ -293,7 +312,7 @@ export class Input {
       const s = this.slots[i];
       const b = s.keys;
       if (b.reset.includes(e.code)) s.resetEdge = true;
-      if (!s.airborne) continue;
+      if (!s.airborne || s.gliding) continue;
       if (b.drift.includes(e.code)) {
         const d = this.heldDir(s);
         s.pendingTrick = d ? dirToTrick(d) : 'frontflip';
@@ -363,7 +382,7 @@ export class Input {
   /** Figure demandée par une source externe (geste tactile, joueur 1) ; ignorée au sol. */
   pushTrick(kind: TrickKind): void {
     const s = this.slots[0];
-    if (s.airborne) s.pendingTrick = kind;
+    if (s.airborne && !s.gliding) s.pendingTrick = kind;
   }
 
   /** Pause demandée par une source externe (bouton tactile). */
@@ -460,7 +479,14 @@ export class Input {
       if (this.padPressed(pad, 8) && !prev[8]) s.resetEdge = true;
       this.padMenu(pad, prev, sx, sy);
 
-      if (s.airborne) {
+      if (s.gliding) {
+        // Stick (ou croix) vertical franc → mêmes booléens que Drift / Frein ; tourner à fond ne déclenche rien.
+        const y = this.padPressed(pad, 12) ? -1 : this.padPressed(pad, 13) ? 1 : sy;
+        const pitch = glideStick(sx, y);
+        if (pitch > 0) drift = true;
+        else if (pitch < 0) brake = 1;
+        s.prevStickMag = 1; // pas de figure par le stick resté incliné à l'atterrissage
+      } else if (s.airborne) {
         const rawMag = Math.hypot(sx, sy);
         if (padDrift && !s.prevPadDrift) {
           s.pendingTrick =
@@ -535,7 +561,7 @@ export class Input {
     const t = this.touch;
     if (t.active) {
       // Appui Drift en l'air = figure (direction du joystick, avant par défaut), comme RB à la manette.
-      if (s0.airborne && t.drift && !this.prevTouchDrift && s0.pendingTrick === null) {
+      if (s0.airborne && !s0.gliding && t.drift && !this.prevTouchDrift && s0.pendingTrick === null) {
         s0.pendingTrick = t.steer < -0.5 ? 'rollLeft' : t.steer > 0.5 ? 'rollRight' : 'frontflip';
         s0.out.trick = true;
         s0.out.trickDir = s0.pendingTrick;

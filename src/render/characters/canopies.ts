@@ -1,0 +1,394 @@
+/**
+ * « Parachute doré » — un parachute par pilote (DESIGN §15.7), géométrie fusionnée à couleurs de sommet :
+ * 1 draw call par parachute, visible seulement en vol, sans ombre. Suspentes et ourlet dorés pour tous.
+ * Motifs maison : aucun logo ni slogan réel. Purement visuel. Construction hors boucle chaude, mise en cache par pilote.
+ *
+ * Repère : celui du kart (+Z devant, +X à gauche, y = 0 au sol). `u` ∈ [−1, 1] d'un bout à l'autre, `v` ∈ [0, 1] de
+ * l'avant vers l'arrière.
+ */
+import * as THREE from 'three';
+import type { CharacterDef } from '../../core/types';
+import { PartBuilder, GOLD, WHITE, DARK, CHROME, characterGradient } from './builder';
+import { customLook, lookRevision, onCustomLookChange } from './customLooks';
+
+type Paint = (u: number, v: number, i: number, j: number) => number;
+
+interface Cloth {
+  /** Envergure et profondeur (m), hauteur du sommet, ouverture de l'arc (rad, 0 = plat), centre. */
+  w: number;
+  d: number;
+  y: number;
+  arc: number;
+  x?: number;
+  z?: number;
+  /** Avant relevé (rad). */
+  tilt?: number;
+  nu: number;
+  nv: number;
+  /** Largeur relative à la profondeur v (forme de la voile). Défaut 1. */
+  taper?: (v: number) => number;
+  hem?: boolean;
+}
+
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _col = new THREE.Color();
+
+/** Point de la toile ; `lift` = écart au-dessus de la surface (motifs posés). */
+function point(c: Cloth, u: number, v: number, out: THREE.Vector3, lift = 0): THREE.Vector3 {
+  const half = (c.w / 2) * (c.taper ? c.taper(v) : 1);
+  let x: number;
+  let y: number;
+  if (c.arc > 0.01) {
+    const R = half / Math.sin(c.arc);
+    const a = u * c.arc;
+    x = Math.sin(a) * (R + lift);
+    y = Math.cos(a) * (R + lift) - R;
+  } else {
+    x = u * half;
+    y = lift;
+  }
+  const z = (0.5 - v) * c.d;
+  const t = c.tilt ?? 0.4;
+  return out.set(x + (c.x ?? 0), c.y + y + z * Math.sin(t), z * Math.cos(t) + (c.z ?? -0.1));
+}
+
+/** Quadrilatères colorés → BufferGeometry (position, normal, color). */
+class Quads {
+  private readonly pos: number[] = [];
+  private readonly nor: number[] = [];
+  private readonly col: number[] = [];
+  quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: number): void {
+    _n.subVectors(b, a).cross(_col3.subVectors(d, a)).normalize();
+    if (_n.y < 0) _n.negate();
+    _col.setHex(color);
+    for (const p of [a, b, c, a, c, d]) {
+      this.pos.push(p.x, p.y, p.z);
+      this.nor.push(_n.x, _n.y, _n.z);
+      this.col.push(_col.r, _col.g, _col.b);
+    }
+  }
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    return g;
+  }
+}
+const _col3 = new THREE.Vector3();
+
+/** Toile peinte cellule par cellule, ourlet doré devant et derrière. */
+function cloth(b: PartBuilder, c: Cloth, paint: Paint): void {
+  const q = new Quads();
+  const cell = (u0: number, u1: number, v0: number, v1: number, color: number): void =>
+    q.quad(point(c, u0, v0, _a), point(c, u1, v0, _b), point(c, u1, v1, _c), point(c, u0, v1, _d), color);
+  for (let i = 0; i < c.nu; i++) {
+    const u0 = -1 + (2 * i) / c.nu;
+    const u1 = -1 + (2 * (i + 1)) / c.nu;
+    for (let j = 0; j < c.nv; j++) cell(u0, u1, j / c.nv, (j + 1) / c.nv, paint((u0 + u1) / 2, (j + 0.5) / c.nv, i, j));
+    if (c.hem !== false) {
+      const h = 0.07 / c.d;
+      cell(u0, u1, -h, 0, GOLD);
+      cell(u0, u1, 1, 1 + h, GOLD);
+    }
+  }
+  b.addRaw(q.build());
+}
+
+/** Rectangle posé sur la toile (motifs, lettres). */
+function patch(q: Quads, c: Cloth, u0: number, u1: number, v0: number, v1: number, color: number, lift = 0.025): void {
+  q.quad(point(c, u0, v0, _a, lift), point(c, u1, v0, _b, lift), point(c, u1, v1, _c, lift), point(c, u0, v1, _d, lift), color);
+}
+
+/** Étoile à 5 branches posée sur la toile, centrée en (u, v), rayon en mètres. */
+function star(q: Quads, c: Cloth, u: number, v: number, r: number, color: number): void {
+  const P = (k: number, rad: number, out: THREE.Vector3): THREE.Vector3 => {
+    const a = Math.PI / 2 + (k * Math.PI) / 5;
+    return point(c, u + (Math.cos(a) * rad * 2) / c.w, v - (Math.sin(a) * rad) / c.d, out, 0.03);
+  };
+  for (let k = 0; k < 5; k++)
+    q.quad(P(2 * k - 1, r * 0.42, _a), P(2 * k, r, _b), P(2 * k + 1, r * 0.42, _c), point(c, u, v, _d, 0.03), color);
+}
+
+/** Suspentes dorées, du kart vers les points (u, v) de la toile. */
+function lines(b: PartBuilder, c: Cloth, us: readonly number[], color = GOLD, r = 0.022): void {
+  for (const u of us)
+    for (const v of [0.12, 0.88]) {
+      const p = point(c, u, v, new THREE.Vector3());
+      b.limb(color, r, Math.sign(u) * 0.42, 1.05, v < 0.5 ? 0.35 : -0.55, p.x, p.y, p.z, 4);
+    }
+}
+
+/** Police 3×5 : lignes de haut en bas, bits de gauche à droite. */
+const FONT: Readonly<Record<string, readonly number[]>> = {
+  A: [2, 5, 7, 5, 5], E: [7, 4, 6, 4, 7], G: [7, 4, 5, 5, 7], I: [7, 2, 2, 2, 7], L: [4, 4, 4, 4, 7],
+  M: [5, 7, 7, 5, 5], N: [6, 5, 5, 5, 5], R: [6, 5, 6, 5, 5], V: [5, 5, 5, 5, 2], "'": [2, 2, 0, 0, 0], ',': [0, 0, 0, 2, 4],
+};
+
+/** Texte lisible depuis l'arrière du kart (+X = gauche du pilote). */
+function text(q: Quads, c: Cloth, s: string, v0: number, v1: number, uMax: number, color: number, accent = -1): void {
+  const step = (2 * uMax) / (s.length * 4 - 1);
+  for (let k = 0; k < s.length; k++) {
+    const glyph = FONT[s[k]];
+    if (!glyph) continue;
+    // Accent de la lettre `accent` : petite barre au-dessus.
+    if (k === accent) patch(q, c, uMax - (k * 4 + 2) * step, uMax - (k * 4 + 1) * step, v0 - (v1 - v0) * 0.28, v0 - (v1 - v0) * 0.08, color);
+    for (let row = 0; row < 5; row++)
+      for (let col = 0; col < 3; col++) {
+        if (!(glyph[row] & (4 >> col))) continue;
+        const u = uMax - (k * 4 + col) * step;
+        patch(q, c, u - step, u, v0 + ((v1 - v0) * row) / 5, v0 + ((v1 - v0) * (row + 1)) / 5, color);
+      }
+  }
+}
+
+const WING: Cloth = { w: 3.7, d: 1.7, y: 3.75, arc: 0.95, nu: 12, nv: 5 };
+const SHROUDS = [-0.9, 0.9] as const;
+
+/** Mélange deux couleurs hexadécimales. */
+function mix(a: number, b: number, k: number): number {
+  return new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
+}
+
+type CanopyBuilder = (b: PartBuilder, def: CharacterDef) => void;
+
+const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
+  // Trois pales d'éolienne en toile, bleu marine et blanc
+  lepen(b) {
+    const hub = new THREE.Vector3(0, 3.55, -0.1);
+    for (let k = 0; k < 3; k++) {
+      const q = new PartBuilder();
+      cloth(q, { w: 0.78, d: 2.05, y: 0, arc: 0.5, z: -1.15, tilt: 0.06, nu: 4, nv: 6, taper: (v) => 0.45 + 0.55 * Math.sin(Math.PI * (0.25 + v * 0.7)) }, (_u, v) =>
+        v > 0.68 && v < 0.84 ? 0x0d378a : WHITE,
+      );
+      const g = q.build();
+      g.rotateY((k * 2 * Math.PI) / 3 + Math.PI / 6);
+      g.translate(hub.x, hub.y, hub.z);
+      b.addRaw(g);
+      const a = (k * 2 * Math.PI) / 3 + Math.PI / 6;
+      b.limb(GOLD, 0.024, Math.sign(-Math.sin(a) || 1) * 0.35, 1.05, -0.1, hub.x - Math.sin(a) * 1.7, hub.y, hub.z - Math.cos(a) * 1.7, 4);
+    }
+    b.cyl(0x0d378a, 0.2, 0.26, 0.22, 8, hub.x, hub.y + 0.04, hub.z);
+    b.limb(GOLD, 0.05, 0, 1.6, -0.55, hub.x, hub.y, hub.z, 5);
+  },
+  // Écran de téléphone géant, tenu par une perche à selfie
+  bardella(b) {
+    const c: Cloth = { ...WING, w: 3.4, d: 1.75, arc: 0.55, nu: 10, nv: 6 };
+    cloth(b, c, (u, v) => (Math.abs(u) > 0.88 || v < 0.1 || v > 0.9 ? DARK : mix(0x2e5fbf, 0x9ec5ff, v)));
+    const q = new Quads();
+    // Cadre de visée du selfie + bouton rond (icônes génériques)
+    for (const [u0, u1, v0, v1] of [[-0.5, -0.46, 0.22, 0.45], [-0.5, -0.36, 0.22, 0.26], [0.46, 0.5, 0.22, 0.45], [0.36, 0.5, 0.22, 0.26], [-0.5, -0.46, 0.55, 0.78], [-0.5, -0.36, 0.74, 0.78], [0.46, 0.5, 0.55, 0.78], [0.36, 0.5, 0.74, 0.78]])
+      patch(q, c, u0, u1, v0, v1, WHITE);
+    patch(q, c, -0.07, 0.07, 0.42, 0.6, 0xff4d5e);
+    b.addRaw(q.build());
+    lines(b, c, SHROUDS);
+    b.limb(DARK, 0.05, 0, 1.3, -0.5, 0, 3.7, -0.15, 6);
+  },
+  // Voile de port bleu et jaune, bouées aux suspentes
+  philippe(b) {
+    cloth(b, WING, (_u, _v, i) => (i % 4 < 2 ? 0x0000ba : 0xffc83d));
+    lines(b, WING, SHROUDS);
+    for (const s of [-1, 1]) {
+      b.torus(0xff6a2b, 0.2, 0.075, 5, 8, s * 0.95, 2.05, 0.05, 0, Math.PI / 2, 0);
+      b.torus(WHITE, 0.2, 0.08, 5, 3, s * 0.95, 2.05, 0.05, 0, Math.PI / 2, 0);
+    }
+  },
+  // Store de bistrot rayé jaune et marine, lambrequin festonné
+  attal(b) {
+    cloth(b, { ...WING, arc: 0.6, tilt: 0.42 }, (_u, _v, i) => (i % 2 ? 0x0a2d6e : 0xffd600));
+    const c: Cloth = { ...WING, arc: 0.6, tilt: 0.42 };
+    for (let i = 0; i < 12; i++) {
+      const p = point(c, -1 + (i + 0.5) / 6, 1.02, _a);
+      b.cyl(i % 2 ? 0x0a2d6e : 0xffd600, 0.15, 0.15, 0.03, 8, p.x, p.y - 0.06, p.z, Math.PI / 2);
+    }
+    lines(b, c, SHROUDS);
+  },
+  // Voile de char à voile bleue, liseré rouge
+  retailleau(b) {
+    const c: Cloth = { ...WING, d: 2.1, arc: 0.7, nu: 12, nv: 7, taper: (v) => 0.35 + 0.65 * v };
+    cloth(b, c, (u, v, _i, j) => (Math.abs(u) > 0.84 || v > 0.86 ? 0xe1000f : j % 3 === 2 ? 0x0b7ae0 : 0x0066cc));
+    lines(b, c, SHROUDS);
+    b.limb(CHROME, 0.035, 0, 1.4, -0.4, 0, 3.75, -0.1, 5);
+  },
+  // Parasol de plage turquoise et orange
+  lisnard(b) {
+    const q = new Quads();
+    const top = new THREE.Vector3(0, 3.95, -0.1);
+    for (let k = 0; k < 12; k++) {
+      const P = (a: number, r: number, y: number): THREE.Vector3 => new THREE.Vector3(Math.sin((a * Math.PI) / 6) * r, y, top.z + Math.cos((a * Math.PI) / 6) * r * 0.8);
+      const color = k % 2 ? 0xff8a00 : 0x00a0b0;
+      q.quad(top, P(k, 0.95, 3.72), P(k + 0.5, 0.97, 3.72), P(k + 1, 0.95, 3.72), color);
+      q.quad(P(k, 0.95, 3.72), P(k, 1.8, 3.2), P(k + 1, 1.8, 3.2), P(k + 1, 0.95, 3.72), color);
+      q.quad(P(k, 1.8, 3.2), P(k, 1.82, 3.08), P(k + 1, 1.82, 3.08), P(k + 1, 1.8, 3.2), GOLD);
+    }
+    b.addRaw(q.build());
+    b.limb(WHITE, 0.045, 0, 1.4, -0.5, 0, 3.95, -0.1, 6);
+    b.sphere(GOLD, 0.1, 0, 4.0, -0.1, 1, 1, 1, 6, 4);
+    for (const s of [-1, 1]) b.limb(GOLD, 0.022, s * 0.42, 1.05, -0.2, s * 1.75, 3.15, -0.1, 4);
+  },
+  // Hologramme : toile pâle à lignes de balayage, doublée d'un reflet décalé
+  melenchon(b) {
+    cloth(b, WING, (_u, _v, i, j) => ((i + j) % 2 ? 0xb9a6e8 : 0xd9ccff));
+    cloth(b, { ...WING, w: 3.3, d: 1.5, y: 4.12, x: 0.28, z: -0.3, nv: 7, hem: false }, (_u, _v, _i, j) => (j % 2 ? 0x8fe6ff : 0xc9b8ff));
+    lines(b, WING, SHROUDS);
+  },
+  // Toile rose, cercle de 12 étoiles
+  glucksmann(b) {
+    const c: Cloth = { ...WING, d: 1.9, arc: 0.75 };
+    cloth(b, c, (u) => (Math.abs(u) > 0.82 ? 0x8a1f5c : 0xff8080));
+    const q = new Quads();
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      star(q, c, (Math.sin(a) * 0.68 * 2) / c.w, 0.5 - (Math.cos(a) * 0.68) / c.d, 0.14, 0xffe45c);
+    }
+    b.addRaw(q.build());
+    lines(b, c, SHROUDS);
+  },
+  // Nappe à carreaux rouges et blancs, cloche à fromage en lest
+  roussel(b) {
+    cloth(b, { ...WING, nu: 14, nv: 6 }, (_u, _v, i, j) => (i % 2 && j % 2 ? 0xdd0000 : i % 2 || j % 2 ? 0xf08a8a : WHITE));
+    lines(b, WING, SHROUDS);
+    b.limb(GOLD, 0.02, 0, 3.7, -0.85, 0, 2.6, -1.05, 4);
+    b.cyl(0xffd23f, 0.2, 0.2, 0.1, 8, 0, 2.32, -1.05);
+    b.add(new THREE.SphereGeometry(0.3, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xdff1ff, 0, 2.3, -1.05);
+    b.cyl(0x8b5a2b, 0.33, 0.33, 0.05, 10, 0, 2.26, -1.05);
+  },
+  // Grand livre ouvert, bleu nuit
+  zemmour(b) {
+    for (const s of [-1, 1]) {
+      const g = new PartBuilder();
+      g.box(0x170066, 1.9, 0.07, 1.85, s * 0.95, -0.06, 0);
+      g.box(0xf5edd6, 1.78, 0.08, 1.7, s * 0.9, 0.02, 0);
+      for (let k = 0; k < 6; k++) g.box(0x8d86a8, 1.3, 0.02, 0.06, s * 0.92, 0.07, 0.62 - k * 0.24);
+      g.box(GOLD, 0.07, 0.09, 1.87, s * 1.88, -0.05, 0);
+      const m = g.build();
+      m.rotateZ(s * 0.3);
+      m.rotateX(-0.4);
+      m.translate(0, 3.35, -0.1);
+      b.addRaw(m);
+      b.limb(GOLD, 0.022, s * 0.42, 1.05, 0.3, s * 1.5, 3.95, 0.5, 4);
+      b.limb(GOLD, 0.022, s * 0.42, 1.05, -0.5, s * 1.5, 3.5, -0.8, 4);
+    }
+  },
+  // Long parchemin de discours, filets or
+  villepin(b) {
+    const c: Cloth = { ...WING, w: 3.0, d: 1.45, arc: 0.7, nu: 10, nv: 5 };
+    cloth(b, c, (u) => (Math.abs(u) > 0.88 ? 0xe2cf9d : 0xf6ecd0));
+    const q = new Quads();
+    for (let k = 0; k < 6; k++) patch(q, c, -0.72, k === 5 ? 0.1 : 0.72, 0.12 + k * 0.14, 0.16 + k * 0.14, k === 0 ? 0xc9a24b : 0x4a4a5a);
+    b.addRaw(q.build());
+    for (const s of [-1, 1]) {
+      const p = point(c, s, 0.5, _a).clone();
+      b.cyl(0xe2cf9d, 0.17, 0.17, 1.5, 8, p.x, p.y, p.z, Math.PI / 2 - 0.4);
+      b.cyl(0xc9a24b, 0.09, 0.09, 1.8, 6, p.x, p.y, p.z, Math.PI / 2 - 0.4);
+    }
+    lines(b, c, SHROUDS);
+  },
+  // Banderole rouge (blague de jeu, aucun slogan réel)
+  arthaud(b) {
+    const c: Cloth = { ...WING, w: 4.0, d: 1.6, arc: 0.5, tilt: 0.5, nu: 10, nv: 4 };
+    cloth(b, c, () => 0xc00000);
+    const q = new Quads();
+    text(q, c, 'EN GREVE,', 0.14, 0.48, 0.8, WHITE, 5);
+    text(q, c, "MEME EN L'AIR", 0.62, 0.9, 0.86, WHITE, 1);
+    b.addRaw(q.build());
+    for (const s of [-1, 1]) {
+      const p = point(c, s * 0.98, 0.5, _a).clone();
+      b.cyl(0x8b5a2b, 0.05, 0.05, 1.9, 5, p.x, p.y, p.z, Math.PI / 2 - 0.5);
+    }
+    lines(b, c, SHROUDS);
+  },
+  // « En même temps » : deux petites voiles jumelles, une rouge, une bleue
+  macron(b) {
+    for (const s of [-1, 1]) {
+      const c: Cloth = { ...WING, w: 1.85, x: s * 1.02, y: 3.6, arc: 0.8, nu: 8 };
+      cloth(b, c, (u) => (Math.abs(u) < 0.3 ? WHITE : s > 0 ? 0x1f3fb0 : 0xe1000f));
+      for (const u of [-0.9, 0.9]) {
+        const p = point(c, u, 0.5, _a).clone();
+        b.limb(GOLD, 0.022, s * 0.4, 1.05, -0.1, p.x, p.y, p.z, 4);
+      }
+    }
+  },
+  // Losange turquoise parfait
+  merkel(b) {
+    const c: Cloth = { ...WING, w: 3.6, d: 2.3, arc: 0.45, nu: 10, nv: 8, taper: (v) => Math.max(0.04, 1 - Math.abs(v - 0.5) * 2) };
+    cloth(b, c, (u, v) => (Math.abs(u) > 0.78 ? GOLD : v < 0.5 ? 0x25bdae : 0x1fa89a));
+    lines(b, { ...c, taper: undefined, w: 2.0 }, [-0.7, 0.7]);
+  },
+  // Aile orange à damier noir, petite hélice
+  merz(b) {
+    cloth(b, { ...WING, w: 4.0, d: 1.35, arc: 0.45, nu: 16, nv: 5 }, (u, _v, i, j) => (Math.abs(u) > 0.6 && (i + j) % 2 ? 0x151518 : 0xff8c00));
+    lines(b, { ...WING, w: 4.0, d: 1.35, arc: 0.45 }, SHROUDS);
+    b.cone(0x151518, 0.13, 0.3, 8, 0, 3.92, 0.85, Math.PI / 2);
+    b.box(CHROME, 1.0, 0.1, 0.03, 0, 3.92, 0.9, 0, 0, 0.5);
+    b.box(CHROME, 1.0, 0.1, 0.03, 0, 3.92, 0.9, 0, 0, 0.5 + Math.PI / 2);
+  },
+  // Grande veste de judogi blanche, ceinture noire en suspente
+  riner(b) {
+    const c: Cloth = { ...WING, w: 3.9, d: 1.9, arc: 0.8, nu: 14, nv: 6, taper: (v) => (v < 0.42 ? 1 : 0.62) };
+    cloth(b, c, (u, v) => (v > 0.68 && v < 0.84 ? 0x111114 : Math.abs(u) > 0.92 ? 0xd9dde6 : 0xfafafa));
+    const q = new Quads();
+    // Revers croisés
+    for (let k = 0; k < 5; k++) for (const s of [-1, 1]) patch(q, c, s * (0.3 - k * 0.07) - 0.05, s * (0.3 - k * 0.07) + 0.05, k * 0.13, (k + 1) * 0.13, 0xc9cfdb);
+    patch(q, c, -0.08, 0.08, 0.64, 0.88, 0x2a2a30, 0.05);
+    b.addRaw(q.build());
+    lines(b, c, [-0.85, 0.85], 0x111114, 0.05);
+    for (const s of [-1, 1]) b.box(GOLD, 0.13, 0.14, 0.13, s * 0.42, 1.12, -0.5);
+  },
+};
+
+/** Pilote de l'Atelier (ou inconnu) : les deux couleurs du kart et le motif du capot. */
+function generic(b: PartBuilder, def: CharacterDef): void {
+  const { body, accent } = def.colors;
+  const decal = customLook(def.id)?.decal ?? 0;
+  const c: Cloth = { ...WING, nu: 14, nv: 6 };
+  cloth(b, c, (u, _v, i, j) => {
+    if (decal === 4) return (i + j) % 2 ? accent : body; // damier
+    if (decal === 5) return i % 4 < 2 ? body : accent; // bandes
+    if (decal === 7) return i % 3 === 1 && j % 2 === 1 ? accent : body; // pois
+    return Math.abs(u) > 0.7 ? accent : body;
+  });
+  const q = new Quads();
+  if (decal === 2) star(q, c, 0, 0.5, 0.55, accent);
+  else if (decal === 1) patch(q, c, -0.08, 0.08, 0.15, 0.85, accent);
+  else if (decal === 3) for (let k = 0; k < 4; k++) patch(q, c, 0.12 - k * 0.09, 0.26 - k * 0.09, 0.1 + k * 0.2, 0.32 + k * 0.2, accent);
+  else if (decal === 6) [[1, 2, 4, 5], [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [2, 3, 4], [3]].forEach((r, y) => r.forEach((x) => patch(q, c, (x - 3.5) * 0.08, (x - 2.5) * 0.08, 0.18 + y * 0.13, 0.31 + y * 0.13, accent)));
+  if (decal === 1 || decal === 2 || decal === 3 || decal === 6) b.addRaw(q.build());
+  lines(b, WING, SHROUDS);
+}
+
+const cache = new Map<string, THREE.BufferGeometry>();
+onCustomLookChange((id) => {
+  for (const [k, g] of cache)
+    if (k.startsWith(`${id}|`)) {
+      g.dispose();
+      cache.delete(k);
+    }
+});
+
+/** Géométrie du parachute d'un pilote (cache par pilote, partagée : ne pas libérer). */
+export function canopyGeometry(def: CharacterDef): THREE.BufferGeometry {
+  const key = `${def.id}|${lookRevision(def.id)}|${def.colors.body}|${def.colors.accent}`;
+  let g = cache.get(key);
+  if (!g) {
+    const b = new PartBuilder();
+    (BUILDERS[def.id] ?? generic)(b, def);
+    g = b.build();
+    cache.set(key, g);
+  }
+  return g;
+}
+
+/** Pilotes ayant un parachute dédié (tests). */
+export const CANOPY_IDS: readonly string[] = Object.keys(BUILDERS);
+
+let mat: THREE.MeshToonMaterial | null = null;
+/** Toile vue des deux côtés : un seul matériau pour tous les parachutes. */
+export function canopyMaterial(): THREE.MeshToonMaterial {
+  mat ??= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: characterGradient(), side: THREE.DoubleSide });
+  return mat;
+}

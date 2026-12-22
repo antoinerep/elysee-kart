@@ -9,8 +9,9 @@
  *  - nappe = route ; bord brodé et miettes = hors-piste ; taches de vin / flaque de la saucière = glissant
  *    (surface 'water', grip réduit) ; porcelaine des assiettes = route ;
  *  - assiettes plates : le rebord fait tremplin (petit saut) ; assiettes creuses : épingles relevées ;
- *  - serviette pliée en tremplin ; **grand saut** au-dessus du vide entre les deux branches du U (un kart
- *    trop lent retombe sur le plateau de service incliné et remonte sur la table d'en face) ;
+ *  - serviette pliée en tremplin ; **vol plané** (« Parachute doré ») au-dessus du vide entre les deux branches
+ *    du U, sous les lustres : plateau doré, virage à gauche piloté, anneaux à la corde. Un kart qui tombe trop tôt
+ *    retombe sur le plateau de service incliné et remonte sur la table d'en face, plus lentement ;
  *  - verres posés sur la nappe = piliers solides (obstacles fixes) ;
  *  - raccourci : la corde du détour du plateau de fromages, sous une baguette (miettes, 'dirt'), avec
  *    deux dalles turbo (gain visé 1–1,8 s).
@@ -23,7 +24,7 @@ import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { REP, filterTriangles, recolorTriangles } from '../props/repas/kit';
-import { BOTTLE, NAPKIN_RAMP, PLATES, PLATE_RISE, REPAS, REPAS_POINTS, STAINS } from '../props/repas/layout';
+import { BOTTLE, GAP_TRAY_HALF, NAPKIN_RAMP, PLATES, PLATE_RISE, REPAS, REPAS_POINTS, STAINS, jumpLineZ } from '../props/repas/layout';
 import { buildRepasDecor, type RepasDecor } from '../props/repas/decor';
 
 export const meta: TrackMeta = { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7' };
@@ -38,15 +39,48 @@ const SAMPLES = 2000;
 /** Taches de vin / sauce : glissant (grip réduit), à peine ralenti. */
 export const REPAS_STAIN_GRIP = 0.62;
 export const REPAS_STAIN_SPEED = 0.93;
-/** Plateau de service incliné sous le grand saut : on y retombe si le saut est trop court. */
+/** Plateau de service incliné sous le vol : on y retombe si le saut est trop court. */
 export const REPAS_GAP_DROP = -6;
 export const REPAS_GAP_GRIP = 0.85;
 export const REPAS_GAP_SPEED = 0.8;
 
-/** Tremplins : rebord d'assiette (petit), serviette pliée (moyen), grand saut au-dessus du vide. */
+/** Tremplins : rebord d'assiette (petit), serviette pliée (moyen), plateau doré du vol au-dessus du vide. */
 export const REPAS_LAUNCH_UP_RIM = 4.5;
 export const REPAS_LAUNCH_UP_NAPKIN = 6.5;
-export const REPAS_LAUNCH_UP_BIG = 12;
+export const REPAS_LAUNCH_UP_GLIDE = 15;
+/**
+ * Couloir de vol (demi-largeur, m) : la butée retient le kart au bord de la zone où l'on a le droit de se poser
+ * (|lat| ≤ W − 0,9 + 0,5). Frôler le bord ralentit ; y entrer trop de face (> 9 m/s) = replacement.
+ */
+export const REPAS_GLIDE_HALF_WIDTH = 11.4;
+const FLY_RAMP = { length: 7, height: 1.6 } as const;
+/** Réception du vol (m depuis le pied du tremplin) : du poser le plus court (piqué 50cc) au plus long. */
+export const REPAS_LANDING: readonly [number, number] = [42, 114];
+/**
+ * Ligne risquée, à la corde du virage : anneaux (u = m depuis le pied, latéral − = intérieur, hauteur). Il faut
+ * viser la corde dès l'ouverture et piquer : la ligne sûre passe 7 m plus à droite.
+ */
+export const REPAS_RINGS: ReadonlyArray<{ u: number; lateral: number; height: number }> = [
+  { u: 28, lateral: -6.8, height: 5.6 },
+  { u: 37, lateral: -7.2, height: 4.4 },
+  { u: 46, lateral: -6.6, height: 2.6 },
+];
+export const REPAS_RING_RADIUS = 2;
+/** Pièces du vol (même repère que les anneaux), à une hauteur prise en 50cc comme en Élysée. */
+export const REPAS_COINS_SAFE: ReadonlyArray<{ u: number; lateral: number; height: number }> = [
+  { u: 30, lateral: -0.4, height: 5.7 },
+  { u: 36, lateral: -0.4, height: 5.4 },
+  { u: 42, lateral: 0.1, height: 4.9 },
+  { u: 48, lateral: 0.9, height: 4.3 },
+];
+export const REPAS_COINS_RISKY: ReadonlyArray<{ u: number; lateral: number; height: number }> = [
+  { u: 28, lateral: -6.2, height: 5.7 },
+  { u: 32, lateral: -6.9, height: 5.4 },
+  { u: 36, lateral: -7.3, height: 4.9 },
+  { u: 40, lateral: -7.5, height: 4.4 },
+  { u: 44, lateral: -7.5, height: 3.75 },
+  { u: 48, lateral: -7.3, height: 3.1 },
+];
 const RIM_RAMP = { length: 4.5, height: 0.35 } as const;
 
 /** Raccourci : couloir de miettes sous la baguette (6,4 m), deux dalles turbo. */
@@ -58,14 +92,14 @@ export const REPAS_SHORTCUT_TURBO_HALF = 2.2;
 
 const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
   { at: [50, 142], lateral: 0 }, // allée intérieure est
-  { at: [29, REPAS.jumpZ], lateral: 0 }, // élan du grand saut
-  { at: [-50, 72], lateral: 2 }, // réception, allée intérieure ouest
+  { at: [28, jumpLineZ(28)], lateral: 0 }, // élan du vol
+  { at: [-50, 134], lateral: 0 }, // allée intérieure ouest, après la réception du vol
   { at: [-96, -44], lateral: -2.5 }, // sortie du slalom ouest
 ];
 const ITEM_ANCHORS: Array<{ at: readonly [number, number]; count: number }> = [
   { at: [95, -92], count: 5 },
   { at: [50, 108], count: 4 },
-  { at: [-50, 92], count: 4 },
+  { at: [-50, 114], count: 4 },
   { at: [-94, 84], count: 5 },
   { at: [-95, -146], count: 4 },
 ];
@@ -77,8 +111,8 @@ const CHECKPOINT_ANCHORS: Array<readonly [number, number]> = [
   [95, 150],
   [72.5, 222.5],
   [50, 140],
-  [22, REPAS.jumpZ],
-  [-22, REPAS.jumpZ],
+  [22, jumpLineZ(22)],
+  [-22, jumpLineZ(-22)],
   [-50, 110],
   [-72.5, 222.5],
   [-95, 140],
@@ -132,7 +166,7 @@ export function createRepasTrack(): RepasTrack {
     return tAt(p.c[0], p.c[1] - dir * 16);
   });
   const napkinT = tAt(NAPKIN_RAMP[0], NAPKIN_RAMP[1]);
-  const jumpT = tAt(REPAS.jumpFootX, REPAS.jumpZ);
+  const jumpT = tAt(REPAS.jumpFootX, jumpLineZ(REPAS.jumpFootX));
   const hairpinT = [tAt(REPAS.hairpinX, REPAS.hairpinZ + REPAS.hairpinR), tAt(-REPAS.hairpinX, REPAS.hairpinZ + REPAS.hairpinR)];
 
   const track = buildTrack({
@@ -146,13 +180,15 @@ export function createRepasTrack(): RepasTrack {
     groundSize: 200,
     bank: {
       factor: 0.8,
-      flat: [...plateT.map((t) => span(t, 30, 30)), span(napkinT, 10, 20), span(jumpT, 14, 40)],
+      flat: [...plateT.map((t) => span(t, 30, 30)), span(napkinT, 10, 20), span(jumpT, 14, 175)],
     },
     ramps: [
       ...rimT.map((t) => ({ t, lateral: 0, halfWidth: R, length: RIM_RAMP.length, height: RIM_RAMP.height, launchUp: REPAS_LAUNCH_UP_RIM })),
       { t: napkinT, lateral: 0, halfWidth: 5, length: 5, height: 0.9, launchUp: REPAS_LAUNCH_UP_NAPKIN },
-      { t: jumpT, lateral: 0, halfWidth: R, length: 7, height: 1.6, launchUp: REPAS_LAUNCH_UP_BIG },
+      { t: jumpT, lateral: 0, halfWidth: R, length: FLY_RAMP.length, height: FLY_RAMP.height, launchUp: REPAS_LAUNCH_UP_GLIDE, glide: { landingT: tAt(REPAS.landMark[0], REPAS.landMark[1]), halfWidth: REPAS_GLIDE_HALF_WIDTH } },
     ],
+    airRings: REPAS_RINGS.map((a) => ({ t: jumpT + a.u / Lp, lateral: a.lateral, height: a.height, radius: REPAS_RING_RADIUS })),
+    airCoins: [...REPAS_COINS_SAFE, ...REPAS_COINS_RISKY].map((c) => ({ t: jumpT + c.u / Lp, lateral: c.lateral, height: c.height })),
     boostPads: PAD_ANCHORS.map((p) => ({ t: tAt(p.at[0], p.at[1]), lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
@@ -189,29 +225,30 @@ export function createRepasTrack(): RepasTrack {
   const sAt = (x: number, z: number): number => spline.project(_v.set(x, 0, z)).t * L;
 
   // ------------------------------------------------------------------ Zones (abscisses)
-  const gap: [number, number] = [sAt(REPAS.voidHalf, REPAS.jumpZ), sAt(-REPAS.voidHalf, REPAS.jumpZ)];
+  const gap: [number, number] = [sAt(REPAS.voidHalf, jumpLineZ(REPAS.voidHalf)), sAt(-REPAS.voidHalf, jumpLineZ(-REPAS.voidHalf))];
   const plates: Array<[number, number]> = PLATES.map((p, i) => {
     const dir = i === 0 ? 1 : -1;
     return [sAt(p.c[0], p.c[1] - dir * 14), sAt(p.c[0], p.c[1] + dir * 14)];
   });
   const bowls: Array<[number, number]> = hairpinT.map((t) => [t * L - 38, t * L + 38]);
+  /** Au-dessus du vide entre les branches (bords droits x = ±voidHalf, piste en biais). */
+  const overVoid = (x: number, z: number): boolean => Math.abs(x) < REPAS.voidHalf && z > REPAS.baseZ1;
   const inRange = (s: number, r: readonly [number, number]): boolean => s >= r[0] && s <= r[1];
 
   // ------------------------------------------------------------------ Requête de sol enrichie
   const baseSample = track.sampleGround;
   const probe = new THREE.Vector3();
-  const gapLen = gap[1] - gap[0];
   const sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = baseSample(x, z);
     if (!hit) return null;
     if (hit.surface === 'ramp' || hit.surface === 'boost') return hit;
-    const pr = spline.project(probe.set(x, 0, z));
-    const s = pr.t * L;
-    if (Math.abs(pr.lateral) <= W + REPAS_EMBANKMENT && inRange(s, gap)) {
-      // Plateau de service incliné : remonte de REPAS_GAP_DROP jusqu'à la nappe d'en face.
-      const k = -REPAS_GAP_DROP / gapLen;
-      hit.height = REPAS_GAP_DROP + (s - gap[0]) * k;
-      hit.normal.set(-pr.tangent.x * k, 1, -pr.tangent.z * k).normalize();
+    if (overVoid(x, z)) {
+      // Hors du plateau : le vide. Un vol raté y tombe (replacement avant le tremplin).
+      if (Math.abs(z - REPAS.jumpZ) > GAP_TRAY_HALF) return null;
+      // Plateau de service incliné : remonte vers l'ouest, de REPAS_GAP_DROP jusqu'à la nappe d'en face.
+      const k = REPAS_GAP_DROP / (2 * REPAS.voidHalf);
+      hit.height = (x + REPAS.voidHalf) * k;
+      hit.normal.set(-k, 1, 0).normalize();
       hit.surface = 'road';
       hit.grip = REPAS_GAP_GRIP;
       hit.speedMult = REPAS_GAP_SPEED;
@@ -237,16 +274,39 @@ export function createRepasTrack(): RepasTrack {
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
   const sOf = (x: number, z: number): number => spline.project(probe.set(x, 0, z)).t * L;
+  const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
+    Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
   filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
     if (area > 2000) return false; // sol plat du builder : remplacé par la nappe et le parquet du décor
-    if (Math.abs(cx) < REPAS.voidHalf - 0.05 && Math.abs(cz - REPAS.jumpZ) < W + 3) return false;
-    return true;
+    return !(overVoid(cx, cz) && Math.abs(cz - REPAS.jumpZ) < 40);
   });
+  // La piste franchit le bord de la table en biais : les triangles de rive sont ramenés au droit du bord.
+  {
+    const pos = terrain.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      if (overVoid(x, pos.getZ(i)) && Math.abs(pos.getZ(i) - REPAS.jumpZ) < 40) pos.setX(i, x < 0 ? -REPAS.voidHalf : REPAS.voidHalf);
+    }
+  }
   filterTriangles(structures.geometry, (cx, _cy, cz) => {
-    if (Math.abs(cz - REPAS.jumpZ) > W + 3) return true;
-    if (Math.abs(cx) >= REPAS.voidHalf + 0.3) return true;
-    return Math.abs(spline.lateralOf(cx, cz)) < R; // murs ôtés au-dessus du vide (le tremplin reste)
+    if (Math.abs(cz - REPAS.jumpZ) > 40 || Math.abs(cx) >= REPAS.voidHalf + 0.3) return true;
+    return cx > 0 && Math.abs(spline.lateralOf(cx, cz)) < R; // murs ôtés au-dessus du vide (le tremplin reste)
   });
+  // Tremplin de vol : plateau doré (les autres tremplins sont en porcelaine et rouge).
+  {
+    const footS = jumpT * L;
+    const gold = new THREE.Color(REP.gold);
+    const goldPale = new THREE.Color(REP.champagne);
+    const goldDark = new THREE.Color(REP.goldDark);
+    const rampA = new THREE.Color(REP.porcelain);
+    const rampB = new THREE.Color(REP.napkinRed);
+    const side = new THREE.Color(REP.clothShade);
+    recolorTriangles(structures.geometry, (cx, _cy, cz, r, g, b) => {
+      const s = sOf(cx, cz);
+      if (s < footS - 0.2 || s > footS + FLY_RAMP.length + 0.2 || Math.abs(spline.lateralOf(cx, cz)) > R + 0.1) return null;
+      return same(r, g, b, rampA) ? goldPale : same(r, g, b, rampB) ? gold : same(r, g, b, side) ? goldDark : null;
+    });
+  }
 
   // Nappe : plis légers, porcelaine des assiettes et des assiettes creuses, taches de vin et de sauce.
   const cloth = new THREE.Color(REP.cloth);
@@ -256,8 +316,6 @@ export function createRepasTrack(): RepasTrack {
   const goldFilet = new THREE.Color(REP.gold);
   const wine = new THREE.Color(REP.wine);
   const sauce = new THREE.Color(REP.sauce);
-  const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
-    Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
   recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
     if (!same(r, g, b, cloth)) return null;
     for (const st of STAINS) {
@@ -339,6 +397,7 @@ export function createRepasTrack(): RepasTrack {
     turbos: shortcutTurbos.map((p) => ({ center: p, length: REPAS_SHORTCUT_TURBO_LENGTH, half: REPAS_SHORTCUT_TURBO_HALF })),
     bottle: BOTTLE,
     plateRise: PLATE_RISE,
+    flight: { footS: jumpT * L, landing: REPAS_LANDING },
   });
   track.addUpdater((dt, time) => decor.update(dt, time));
 

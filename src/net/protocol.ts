@@ -12,7 +12,7 @@
  * dans la boucle chaude hors JSON).
  */
 import type { ItemKind, KartInput, TrickKind } from '../core/types';
-import { NET_INPUT_REDUNDANCY, NET_LOCAL_PLAYERS_MAX, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT } from '../physics/tuning';
+import { NET_GLIDE_TIME_QUANT, NET_INPUT_REDUNDANCY, NET_LOCAL_PLAYERS_MAX, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT } from '../physics/tuning';
 
 export const MSG_INPUT = 1;
 export const MSG_SNAPSHOT = 2;
@@ -215,6 +215,10 @@ export const F_RESPAWN = 128;
 export const F_SHIELD = 256;
 export const F_SIG_ACTIVE = 512;
 export const F_BOT = 1024;
+/** Vol plané (v3) : vol en cours, parachute ouvert, parachute refermé avant le sol. */
+export const F_GLIDE_FLIGHT = 2048;
+export const F_GLIDE = 4096;
+export const F_GLIDE_SPENT = 8192;
 
 export interface KartSnap {
   x: number;
@@ -243,12 +247,17 @@ export interface KartSnap {
   slow: number;
   slowMult: number;
   trickKind: number;
+  /** Vol plané (v3) : temps parachute ouvert (s), tangage −1..1, tremplin (−1 = aucun). */
+  glideTime: number;
+  glidePitch: number;
+  glideRamp: number;
 }
 
 export function createKartSnap(): KartSnap {
   return {
     x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, flags: 0, lap: 1, nextCheckpoint: 0, rank: 1, item: null, roulette: false,
     sigCharge: 0, progress: 0, coins: 0, spinout: 0, slip: 0, boost: 0, boostMult: 1, slow: 0, slowMult: 1, trickKind: 0,
+    glideTime: 0, glidePitch: 0, glideRamp: -1,
   };
 }
 
@@ -328,9 +337,9 @@ export function encodeSnapshot(buf: ArrayBuffer, s: Snapshot, ox: number, oy: nu
     dv.setUint8(o + 28, u8(k.slow, 20));
     dv.setUint8(o + 29, u8(k.slowMult, 255));
     dv.setUint8(o + 30, k.trickKind & 255);
-    // 31..33 : réservé
-    dv.setUint8(o + 31, 0);
-    dv.setUint16(o + 32, 0);
+    dv.setUint8(o + 31, u8(k.glideTime, 1 / NET_GLIDE_TIME_QUANT));
+    dv.setInt8(o + 32, Math.round(Math.max(-1, Math.min(1, k.glidePitch)) * 127));
+    dv.setUint8(o + 33, k.glideRamp >= 0 && k.glideRamp < 255 ? k.glideRamp : 255);
     o += KART_SNAP_BYTES;
   }
   const hn = Math.min(s.hazardCount, NET_MAX_PROJECTILES);
@@ -387,6 +396,10 @@ export function decodeSnapshot(buf: ArrayBuffer, out: Snapshot, ox: number, oy: 
     k.slow = dv.getUint8(o + 28) / 20;
     k.slowMult = dv.getUint8(o + 29) / 255;
     k.trickKind = dv.getUint8(o + 30);
+    k.glideTime = dv.getUint8(o + 31) * NET_GLIDE_TIME_QUANT;
+    k.glidePitch = Math.max(-1, dv.getInt8(o + 32) / 127);
+    const gr = dv.getUint8(o + 33);
+    k.glideRamp = gr === 255 ? -1 : gr;
     o += KART_SNAP_BYTES;
   }
   const hn = Math.min(dv.getUint8(o), out.hazards.length);

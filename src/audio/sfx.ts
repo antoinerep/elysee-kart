@@ -259,6 +259,8 @@ export const ITEM_FAMILY: Readonly<Record<ItemKind, ItemFamily>> = {
 };
 
 const m2f = midiToFreq;
+/** Notes des anneaux d'un même vol (mi pentatonique, sous 1,8 kHz). */
+export const AIR_RING_NOTES: readonly number[] = [76, 78, 80, 83, 85, 88, 90, 92];
 /** Fenêtre (s) et plafond (en demi-tons) de la série de pièces. */
 const COIN_STREAK_WINDOW = 0.5;
 const COIN_STREAK_MAX = 4;
@@ -575,6 +577,68 @@ export class SfxPlayer {
   lap(at: number): boolean {
     if (!this.admit('lap', at)) return false;
     this.fanfare(at, [67, 72, 76], 0.09, 0.28);
+    return true;
+  }
+
+  /* ── Vol plané (src/audio/glideAudio.ts) — `T` : sortie spatialisée d'un adversaire (défaut : le joueur) ── */
+
+  /** Ouverture : la toile claque en douceur (deux battements de tissu sourds) puis se gonfle. */
+  glideOpen(at: number, vol = 1, T: SfxTarget = this.T): boolean {
+    if (!this.admit(T === this.T ? 'glideOpen' : 'glideRemote', at)) return false;
+    const k = this.j(50);
+    const P = SFX_PEAK.impact * 0.8 * vol;
+    noise(T, at, { filter: 'lowpass', f0: 1100 * k, f1: 320, q: 0.6, env: { a: 0.012, d: 0.07, s: 0.25, r: 0.12 }, hold: 0.03, peak: P });
+    tone(T, at, { wave: 'sine', f0: 150 * k, f1: 78 * k, glide: 0.12, env: ENV.thud, hold: 0.02, peak: P * 0.6 });
+    noise(T, at + 0.1, { filter: 'lowpass', f0: 800 * k, f1: 300, q: 0.6, env: { a: 0.015, d: 0.06, s: 0.2, r: 0.12 }, hold: 0.02, peak: P * 0.55 });
+    noise(T, at + 0.08, { filter: 'bandpass', f0: 320, f1: 850, q: 0.9, env: ENV.whoosh, hold: 0.1, peak: P * 0.4, lp: 1800 });
+    return true;
+  }
+
+  /** Fermeture : la toile se replie (froissement bref, descendant). */
+  glideClose(at: number): boolean {
+    if (!this.admit('glideClose', at)) return false;
+    const T = this.T;
+    const k = this.j(50);
+    noise(T, at, { filter: 'bandpass', f0: 950 * k, f1: 350, q: 0.9, env: { a: 0.01, d: 0.06, s: 0.3, r: 0.1 }, hold: 0.05, peak: SFX_PEAK.whoosh * 0.75, lp: 1800 });
+    tone(T, at, { wave: 'soft', f0: 260 * k, f1: 170 * k, glide: 0.1, env: ENV.click, hold: 0.03, peak: SFX_PEAK.whoosh * 0.3, lp: 900 });
+    return true;
+  }
+
+  /** Anneau : note claire ; `step` (0 = premier du vol) la fait monter sur une gamme pentatonique. */
+  airRing(at: number, step: number, vol = 1, T: SfxTarget = this.T): boolean {
+    if (!this.admit(T === this.T ? 'airRing' : 'glideRemote', at)) return false;
+    const f = m2f(AIR_RING_NOTES[Math.max(0, Math.min(AIR_RING_NOTES.length - 1, step))]);
+    tone(T, at, { wave: 'toy', f0: f * 0.5, env: ENV.toy, hold: 0.04, peak: SFX_PEAK.chime * 0.45 * vol, lp: 2400 });
+    return ding(T, at, f, SFX_PEAK.chime * vol, 0.05);
+  }
+
+  /** Atterrissage aligné : petite fanfare de trois notes (le choc au sol est joué par `landing`). */
+  glideLand(at: number, vol = 1, T: SfxTarget = this.T): boolean {
+    if (!this.admit(T === this.T ? 'glideLand' : 'glideRemote', at)) return false;
+    const notes = [72, 79, 84];
+    for (let i = 0; i < notes.length; i++) {
+      const last = i === notes.length - 1;
+      tone(T, at + 0.03 + i * 0.075, { wave: 'toy', f0: m2f(notes[i]), env: ENV.toy, hold: last ? 0.16 : 0.03, peak: SFX_PEAK.chime * 0.85 * vol, lp: 2600, vib: last ? [5.5, 9] : undefined });
+    }
+    return true;
+  }
+
+  /** Atterrissage de travers : « pouf » mou, sans punition sonore. */
+  glideMiss(at: number): boolean {
+    if (!this.admit('glideMiss', at)) return false;
+    const T = this.T;
+    const k = this.j(30);
+    tone(T, at + 0.02, { wave: 'soft', f0: 290 * k, f1: 175 * k, glide: 0.25, env: ENV.toy, hold: 0.14, peak: SFX_PEAK.item * 0.6, lp: 1100, vib: [10, 45] });
+    noise(T, at, { filter: 'lowpass', f0: 650, f1: 220, q: 0.6, env: ENV.thud, hold: 0.03, peak: SFX_PEAK.impact * 0.45 });
+    return true;
+  }
+
+  /** Vol raté (replacement) : sifflet à coulisse qui descend. */
+  glideCrash(at: number): boolean {
+    if (!this.admit('glideCrash', at)) return false;
+    const T = this.T;
+    tone(T, at, { wave: 'soft', f0: 640, f1: 170, glide: 0.42, env: ENV.whoosh, hold: 0.22, peak: SFX_PEAK.item * 0.7, lp: 1500 });
+    noise(T, at, { filter: 'bandpass', f0: 800, f1: 280, q: 0.9, env: ENV.whoosh, hold: 0.18, peak: SFX_PEAK.whoosh * 0.35, lp: 1600 });
     return true;
   }
 }

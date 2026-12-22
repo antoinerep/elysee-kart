@@ -75,6 +75,95 @@ export const RAMP_SEARCH_RADIUS = 30;
 /** Temps en l'air minimum (s) pour autoriser une figure hors tremplin. */
 export const TRICK_MIN_AIRTIME = 0.35;
 
+// ───────────────────────────── Vol plané « Parachute doré » (DESIGN §15, src/physics/glide.ts) ─────────────────────────────
+// Seuls les tremplins marqués `RampInfo.glide` ouvrent le parachute.
+/** Vitesse verticale conseillée au décollage d'un tremplin « vol » (m/s) ; défaut du constructeur de circuits. */
+export const GLIDE_LAUNCH_UP = 19;
+/** Phase balistique avant l'ouverture (s) : fenêtre pour lancer UNE figure. Une figure en cours retarde l'ouverture. */
+export const GLIDE_OPEN_DELAY = 0.5;
+/** Figures max pendant la phase balistique d'un vol. */
+export const GLIDE_TRICK_MAX = 1;
+/** Durée max parachute ouvert (s) : plafond absolu (`RampInfo.glide.maxTime` ne peut que le réduire), puis chute. */
+export const GLIDE_MAX_TIME = 4;
+/** Distance max parachute ouvert au-delà de `landingT` (m) : fermeture, on ne saute pas la suite du circuit. */
+export const GLIDE_OVERSHOOT_MAX = 60;
+/** Taux de chute stabilisé (m/s, pour un kart de vmax MAX_SPEED) : neutre, piqué (drift maintenu), redressé (frein maintenu). */
+export const GLIDE_SINK = 3.4;
+export const GLIDE_SINK_DIVE = 8.5;
+export const GLIDE_SINK_PULL = 2.3;
+/** Part du taux de chute qui suit la vmax du kart (0 = même durée partout, 1 = même portée partout). */
+export const GLIDE_SINK_SPEED_SHARE = 0.5;
+/** Vitesse avant visée (× vmax) : neutre, piqué, redressé. */
+export const GLIDE_SPEED_MULT = 1;
+export const GLIDE_SPEED_MULT_DIVE = 1.15;
+export const GLIDE_SPEED_MULT_PULL = 0.82;
+/** Amortissement de la vitesse verticale vers le taux de chute (1/s) : freinage de l'ouverture. */
+export const GLIDE_VERTICAL_RATE = 3.5;
+/** Accélération / décélération vers la vitesse visée (m/s²) ; l'accélérateur n'agit pas en vol. */
+export const GLIDE_ACCEL = 9;
+export const GLIDE_DECEL = 8;
+/** Vitesse de passage d'une posture à l'autre (1/s). */
+export const GLIDE_PITCH_RATE = 6;
+/** Lacet à plein braquage (rad/s) et multiplicateurs en piqué / redressé. */
+export const GLIDE_TURN_RATE = 1.0;
+export const GLIDE_TURN_MULT_DIVE = 0.75;
+export const GLIDE_TURN_MULT_PULL = 1.15;
+/** Alignement de la vitesse sur le nez (1/s) : faible = la trajectoire suit avec retard. */
+export const GLIDE_LATERAL_GRIP = 2.6;
+/** Frein minimal (0..1) pour se redresser. */
+export const GLIDE_PULL_BRAKE_MIN = 0.3;
+/** Stick de manette / joystick tactile : course verticale (0..1) à partir de laquelle on pique ou se redresse… */
+export const GLIDE_STICK_THRESHOLD = 0.6;
+/** …et rapport vertical/horizontal minimal, pour ne rien déclencher en tournant à fond. */
+export const GLIDE_STICK_RATIO = 1.2;
+/** Un boost n'accélère pas le vol au-delà de ce multiplicateur. */
+export const GLIDE_BOOST_MULT_MAX = 1.2;
+/** Atterrissage aligné : écart max (rad) cap ↔ vitesse et cap ↔ sens de la piste… */
+export const GLIDE_LAND_ALIGN_VELOCITY = 0.26;
+export const GLIDE_LAND_ALIGN_TRACK = 0.6;
+/** …après au moins ce temps parachute ouvert (s)… */
+export const GLIDE_LAND_MIN_TIME = 0.4;
+/** …donne ce boost (s, × vmax). Avec un boost de figure : le plus long et le plus fort des deux, jamais la somme. */
+export const GLIDE_LAND_BOOST_DURATION = 0.8;
+export const GLIDE_LAND_BOOST_MULT = 1.3;
+/** Mur en vol : au-delà de cette vitesse normale (m/s) → replacement avant le tremplin ; en dessous on glisse le long. */
+export const GLIDE_WALL_CRASH_SPEED = 9;
+/** Se poser au-delà des murs de plus de cette marge (m) → replacement (couloir de vol plus large que la piste). */
+export const GLIDE_LAND_WALL_MARGIN = 0.5;
+/** Face d'un palier : sol plus haut que le kart de plus de cette hauteur (m) → replacement. */
+export const GLIDE_STEP_UP_MAX = 1.2;
+/** Chute hors zone (sol absent) : replacement à cette profondeur (m) sous le plus bas du départ et de l'arrivée. */
+export const GLIDE_FALL_DEPTH = 5;
+/** Avance (ou recul) max le long du tracé en un pas (m) pendant un vol : au-delà, changement de portion → replacement. */
+export const GLIDE_MAX_STEP_DIST = 12;
+/** Replacement d'un vol raté : distance avant le pied du tremplin (m), pour reprendre assez d'élan. */
+export const GLIDE_RESPAWN_BACK = 25;
+/** Le kart doit rouler dans le sens du tremplin (cosinus) pour que le vol s'arme. */
+export const GLIDE_RAMP_MIN_DOT = 0.5;
+/** Kart en vol ↔ obstacle mobile : écart vertical max (m) d'un contact (au sol : OBSTACLE_MAX_DY). */
+export const GLIDE_OBSTACLE_MAX_DY = 1.6;
+/** Petit saut de drift au-dessus d'un tremplin « vol » : reposé dessus sous cette hauteur (m), pour ne jamais rater l'envol. */
+export const GLIDE_RAMP_SNAP = 1;
+/** Anneaux aériens (`TrackData.airRings`) : boost (s, × vmax), marge de passage (m), rayon par défaut (m), nombre max. */
+export const GLIDE_RING_BOOST_DURATION = 0.7;
+export const GLIDE_RING_BOOST_MULT = 1.2;
+export const GLIDE_RING_MARGIN = 0.6;
+export const GLIDE_RING_RADIUS = 2.6;
+export const GLIDE_RINGS_MAX = 32;
+/** Centre du kart au-dessus de ses roues (m), comparé au centre de l'anneau. */
+export const GLIDE_RING_KART_Y = 0.7;
+/** Rendu : ouverture / fermeture du parachute (s), roulis et tangage max (rad). */
+export const GLIDE_VISUAL_OPEN_TIME = 0.28;
+export const GLIDE_VISUAL_CLOSE_TIME = 0.18;
+export const GLIDE_VISUAL_ROLL = 0.32;
+export const GLIDE_VISUAL_PITCH = 0.3;
+/** Étiquette, bulle et icône d'état remontées au-dessus de la voile ouverte (m). */
+export const GLIDE_VISUAL_TAG_LIFT = 2;
+/** HUD : durée d'affichage de l'indication du premier vol (s). */
+export const GLIDE_HINT_TIME = 3;
+/** HUD : durée du titre « PARACHUTE DORÉ ! » à l'ouverture (s). */
+export const GLIDE_TITLE_TIME = 1;
+
 // ───────────────────────────── Drift / mini-turbo ─────────────────────────────
 /** Vitesse minimale (fraction de vmax) pour démarrer un drift. */
 export const DRIFT_MIN_SPEED_FRAC = 0.4;
@@ -158,6 +247,13 @@ export const CAMERA_HEIGHT = 2.6;
 /** Recul supplémentaire en l'air (m). */
 export const CAMERA_AIR_EXTRA_DISTANCE = 2.2;
 export const CAMERA_AIR_EXTRA_HEIGHT = 1.0;
+/** Vol plané (s'ajoute aux valeurs « en l'air ») : recul, hauteur, point visé plus loin et plus bas (m), FOV (°), lissage (1/s). */
+export const CAMERA_GLIDE_EXTRA_DISTANCE = 2.2;
+export const CAMERA_GLIDE_EXTRA_HEIGHT = 0.6;
+export const CAMERA_GLIDE_LOOK_AHEAD = 10;
+export const CAMERA_GLIDE_LOOK_DOWN = 1.4;
+export const CAMERA_GLIDE_FOV = 3;
+export const CAMERA_GLIDE_BLEND_RATE = 3;
 /** Point visé devant le kart (m). */
 export const CAMERA_LOOK_AHEAD = 4;
 /** Fréquence du ressort critique de la caméra (rad/s). */
@@ -395,8 +491,11 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
 /**
  * Version du protocole réseau (annoncée dans `hello`, l'état du salon et la liste publique). v2 : INPUT multi-karts
  * (2 joueurs sur un même poste). Un pair d'une autre version est refusé avec « rechargez la page ».
+ * v3 : vol plané (bits F_GLIDE* et octets réservés du SNAPSHOT, physique différente).
  */
-export const NET_PROTOCOL_VERSION = 2;
+export const NET_PROTOCOL_VERSION = 3;
+/** Quantification du temps de vol plané (s) dans un SNAPSHOT (1 octet). */
+export const NET_GLIDE_TIME_QUANT = 0.02;
 /**
  * Espace de noms des rooms (`elysee-kart/v<N>/<CODE>`), volontairement FIGÉ à 1 : deux versions du protocole se
  * rencontrent dans la même room et peuvent ainsi s'afficher un message clair (au lieu d'un salon introuvable).

@@ -16,6 +16,8 @@ export interface CustomLook {
   kart: KartBuilderFn;
   /** Type de roues (0 standard, 1 larges, 2 jantes dorées). */
   wheel: number;
+  /** Motif du capot (indice de DECALS), repris sur le parachute (vol plané). */
+  decal?: number;
 }
 
 const looks = new Map<string, CustomLook>();

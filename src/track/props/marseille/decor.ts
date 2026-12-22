@@ -22,6 +22,7 @@ import {
 import { AUFFES, CHANNEL, CITY_Y, MARSEILLE, PORT, SEA_Y, coastX } from './layout';
 import { calanques, chateauIf, fortSaintJean, frioul, laMajor, mucem, notreDameDeLaGarde, ombriere, reformes, saintNicolas } from './monuments';
 import type { MarseilleTerrain, StairBand } from './terrain';
+import { FLIGHT_POINTUS, flightSigns } from './flight';
 
 export interface MarseilleDecorInput {
   track: BuiltTrack;
@@ -29,6 +30,8 @@ export interface MarseilleDecorInput {
   /** Ponts : plages d'abscisse [s0, s1] (viaduc des Auffes, pont de la passe). */
   auffes: [number, number];
   passe: [number, number];
+  /** Abscisse (m) du pied du tremplin de vol plané. */
+  flightRampS: number;
   stairs: StairBand;
 }
 
@@ -308,6 +311,8 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     pointus.push({ x, y: SEA_Y, z, yaw: Math.PI / 2 + (rand() - 0.5) * 0.4, sx: 1, sy: 1, sz: 1, color: pick(HULLS) });
   }
 
+  FLIGHT_POINTUS.forEach(([x, z, yaw], i) => pointus.push({ x, y: SEA_Y, z, yaw, sx: 1, sy: 1, sz: 1, color: HULLS[i % HULLS.length] }));
+
   // ------------------------------------------------------------------ Ponts : viaduc des Auffes, pont de la passe
   const bridge = (range: [number, number], arches: number, stone: boolean): void => {
     const [s0, s1] = range;
@@ -350,7 +355,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
       }
     }
   };
-  bridge(input.auffes, 3, true);
+  bridge(input.auffes, 5, true);
   bridge(input.passe, 2, false);
   // Cabanons du Vallon des Auffes
   {
@@ -367,6 +372,9 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     // quais de la crique
     k.box(AUFFES.x1 + 3, SEA_Y - 1, (AUFFES.z0 + AUFFES.z1) / 2, 6, 1.9, AUFFES.z1 - AUFFES.z0, MRS.quay);
   }
+
+  // ------------------------------------------------------------------ Vol plané : portique, réception
+  flightSigns(k, gold, spline, input.flightRampS, hAt);
 
   // ------------------------------------------------------------------ Corniche : le « plus long banc du monde »
   {

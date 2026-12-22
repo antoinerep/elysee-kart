@@ -2,14 +2,14 @@
  * Gorges du Bilhard (v2) : la route pavée est encaissée entre des falaises de granit (relief de
  * terrain.ts + dalles rocheuses instanciées), le ruisseau court sur le replat au pied des falaises et
  * passe sous deux ponts de pierre en dos-d'âne, cascades qui tombent du rebord des falaises (UV
- * défilants), chapelet de vasques en escalier, Marmite de Géants sous le grand saut, passerelles de
+ * défilants), chapelet de vasques en escalier, Marmite de Géants sous le vol plané, passerelles de
  * pierre sur le ruisseau, brume légère au fond des gorges.
  *
  * Draw calls : eau (1) + cascades (1) + écume (1, instancié) + rochers (1, instancié) + brume (1).
  */
 import * as THREE from 'three';
 import { createToonMaterial, GeometryBatch } from '../../TrackBuilder';
-import { CHATEAU_NOTCH, MARMITE_RADIUS, ROAD_HALF_WIDTH, TERRAIN_PROFILE, WALL_HALF_WIDTH } from './layout';
+import { CHATEAU_NOTCH, GREAT_FALL_OFFSET, MARMITE_RADIUS, ROAD_HALF_WIDTH, TERRAIN_PROFILE, WALL_HALF_WIDTH } from './layout';
 import { STREAM_DEPTH, STREAM_HALF, STREAM_OUT } from './stream';
 import { PAL, PRIM, UvBatch, isKeptOut, put, trackFrame, type DecorCtx } from './shared';
 
@@ -334,7 +334,8 @@ export function addGorge(ctx: DecorCtx): void {
     // grande cascade du rebord jusqu'au ruisseau (côté ruisseau), visible pendant le saut
     const sd = Math.sign(ctx.stream.lateralAt(lay.marmiteS)) || 1;
     cascade(lay.marmiteS - 4, sd, rim, STREAM_OUT, 3.6);
-    cascade(lay.marmiteS + 10, -sd, rim - 2, W + 4, 2.0);
+    // cascade du rebord de la haute falaise (≈ 20 m), frôlée par la ligne risquée du vol plané
+    cascade(lay.marmiteS + GREAT_FALL_OFFSET, -sd, rim - 1, W + 7, 5.5);
   }
 
   // --- Falaises : dalles de granit plaquées sur les parois, blocs au pied, éboulis sur le replat

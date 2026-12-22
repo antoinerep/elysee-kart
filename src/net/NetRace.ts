@@ -23,6 +23,7 @@ import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/col
 import {
   COUNTDOWN_LIGHTS,
   COUNTDOWN_STEP,
+  NET_GLIDE_TIME_QUANT,
   NET_INPUT_HOLD,
   NET_INPUT_QUEUE_MAX,
   NET_LOCAL_PLAYERS_MAX,
@@ -36,6 +37,9 @@ import { getHazards } from '../items/hazards';
 import {
   F_AIR,
   F_BOT,
+  F_GLIDE,
+  F_GLIDE_FLIGHT,
+  F_GLIDE_SPENT,
   F_DRIFT,
   F_DRIFT_LV_SHIFT,
   F_DRIFT_RIGHT,
@@ -132,6 +136,7 @@ function setKartSnap(s: KartSnap, race: RaceManager, i: number, bot: boolean): v
   if (r.shieldTime > 0) f |= F_SHIELD;
   if (r.signatureActiveTime > 0) f |= F_SIG_ACTIVE;
   if (bot) f |= F_BOT;
+  if (k.glideFlight) f |= F_GLIDE_FLIGHT | (k.gliding ? F_GLIDE : 0) | (k.glideClosed ? F_GLIDE_SPENT : 0);
   s.flags = f;
   s.lap = r.lap;
   s.nextCheckpoint = r.nextCheckpoint;
@@ -148,6 +153,9 @@ function setKartSnap(s: KartSnap, race: RaceManager, i: number, bot: boolean): v
   s.slow = k.slowTime;
   s.slowMult = k.slowMult;
   s.trickKind = Math.max(0, TRICK_KINDS.indexOf(k.trickKind));
+  s.glideTime = k.glideTime;
+  s.glidePitch = k.glidePitch;
+  s.glideRamp = k.glideFlight ? k.glideRamp : -1;
 }
 
 /** Origine de quantification : centre de la boîte englobante de la ligne centrale (identique des deux côtés). */
@@ -614,6 +622,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     k.driftDir = (f & F_DRIFT_RIGHT) !== 0 ? 1 : -1;
     k.trickActive = (f & F_TRICK) !== 0;
     k.trickKind = TRICK_KINDS[s.trickKind] ?? 'frontflip';
+    k.syncGlide((f & F_GLIDE_FLIGHT) !== 0, (f & F_GLIDE) !== 0, (f & F_GLIDE_SPENT) !== 0, s.glideTime, s.glidePitch, s.glideRamp);
     k.boostTime = s.boost;
     k.boostMult = s.boostMult;
     if (s.spinout > 0 && k.spinoutTime <= 0) k.spinoutDuration = s.spinout;
@@ -724,6 +733,12 @@ export class ClientRaceDriver implements NetRaceDriver {
       k.prevYaw = k.yaw;
       k.velocity.set(s.vx, 0, s.vz);
       k.verticalVel = s.vy;
+      // Vol plané : même phase que l'hôte (le temps de vol suit la position recalée).
+      const flight = (s.flags & F_GLIDE_FLIGHT) !== 0;
+      if (flight || k.glideFlight) {
+        k.syncGlide(flight, (s.flags & F_GLIDE) !== 0, (s.flags & F_GLIDE_SPENT) !== 0, s.glideTime, s.glidePitch, s.glideRamp);
+        k.grounded = (s.flags & F_AIR) === 0;
+      }
     }
     // Effets subis (objets de l'hôte) : adoptés sur front montant de la minuterie de l'hôte.
     const L = this.latch[l];
@@ -731,6 +746,10 @@ export class ClientRaceDriver implements NetRaceDriver {
     if (s.slip > L.slip + 0.05 && k.slipTime < s.slip - 0.1) k.applySlip(s.slip / Math.max(0.01, k.effectMult), 1);
     if (s.slow > L.slow + 0.05 && k.slowTime < s.slow - 0.1) k.applySlow(s.slow / Math.max(0.01, k.effectMult), s.slowMult);
     if (s.boost > L.boost + 0.05 && k.boostTime < s.boost - 0.1) k.applyBoost(s.boost, s.boostMult);
+    // Vol plané : l'hôte a refermé ce parachute sans choc reçu ici (paquet perdu, durée max) → on le referme aussi.
+    if (res !== 'snap' && k.gliding && (s.flags & F_GLIDE_SPENT) !== 0 && s.glideRamp === k.glideRamp && s.glideTime < k.glideTime - NET_GLIDE_TIME_QUANT) {
+      k.syncGlide(true, false, true, k.glideTime, 0, k.glideRamp);
+    }
     L.spinout = s.spinout;
     L.slip = s.slip;
     L.slow = s.slow;

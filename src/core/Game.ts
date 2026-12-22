@@ -13,7 +13,7 @@ import { RaceManager, type RaceOptions } from './RaceManager';
 import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { Kart } from '../physics/Kart';
-import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, MAX_STEPS_PER_FRAME } from '../physics/tuning';
+import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME } from '../physics/tuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import { Minimap, type HazardLookup } from '../ui/Minimap';
 import { KartModel } from '../render/KartModel';
@@ -21,6 +21,8 @@ import { NameTag } from '../render/NameTag';
 import { SpeechBubble } from '../render/SpeechBubble';
 import { CameraRig } from '../render/CameraRig';
 import { KartFx, Particles } from '../fx/Particles';
+import { AirRingRenderer } from '../render/AirRings';
+import { GlideWatcher, type GlideListener } from './glideEvents';
 import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
 import { Hud } from '../ui/Hud';
@@ -244,6 +246,9 @@ export class Game {
   private powerBoost: boolean[] = [];
   /** Pièces « 1 € RF » : InstancedMesh unique (src/coins). */
   coinView: CoinRenderer | null = null;
+  /** Vol plané : anneaux aériens du circuit (null si aucun) et événements (`onGlide`). */
+  airRingView: AirRingRenderer | null = null;
+  readonly glideEvents = new GlideWatcher();
   /** Désabonnement des sous-titres de voix. */
   readonly unsubscribeSubtitles: () => void;
   private readonly bubbleActive = (i: number): boolean => this.bubbles[i]?.active ?? false;
@@ -468,6 +473,10 @@ export class Game {
     );
     // Touches affichées dans le HUD (objet / signature / replacer) : suivent la réattribution et la disposition.
     onKeysChange(() => this.applyKeyLabels());
+    this.glideEvents.on((e) => {
+      const at = this.renderPos[e.racerId];
+      if (e.type === 'ring' && e.local && at) this.airRingView?.hit(at);
+    });
     void initKeyboardLayout();
     this.graphicsSettings.addToggle(
       'Fantôme du record (course solo)',
@@ -670,6 +679,14 @@ export class Game {
   }
 
   /** (Re)crée la course et ses visuels. */
+  /**
+   * Vol plané : abonne un consommateur aux événements `open`, `close`, `land`, `ring`, `crash` de tous les karts
+   * (l'événement est réutilisé : ne pas le conserver). Renvoie la fonction de désabonnement.
+   */
+  onGlide(fn: GlideListener): () => void {
+    return this.glideEvents.on(fn);
+  }
+
   private buildRace(opts: RaceOptions, itemFactory?: ItemSystemFactory): void {
     if (!opts.rules) this.endBattle();
     this.camFollow[0] = 0;
@@ -695,6 +712,10 @@ export class Game {
     this.coinView?.dispose();
     this.coinView = new CoinRenderer(this.race.coins);
     this.scene.add(this.coinView.mesh);
+    this.airRingView?.dispose();
+    this.airRingView = this.track.airRings?.length ? new AirRingRenderer(this.track.airRings) : null;
+    if (this.airRingView) this.scene.add(this.airRingView.mesh);
+    this.glideEvents.bind(this.race.karts);
     this.models = [];
     this.tags = [];
     this.bubbles = [];
@@ -1236,6 +1257,11 @@ export class Game {
     return this.models[i]?.opacity ?? 1;
   }
 
+  /** Ouverture visuelle du parachute du kart i (0..1, tests). */
+  canopyOpenness(i: number): number {
+    return this.models[i]?.canopy.openness ?? 0;
+  }
+
   /** Étiquette de nom du kart `i` visible ? (false pour le joueur, qui n'en a pas). */
   tagVisible(i: number): boolean {
     const t = this.tags[i];
@@ -1279,11 +1305,11 @@ export class Game {
     if (this.localPlayers > 1) {
       const b1 = bindingsFor('p1', cfg);
       const b2 = bindingsFor('p2', cfg);
-      this.hud.setKeyLabels(keyLabel(b1.item[0]), keyLabel(b1.signature[0]), keyLabel(b1.reset[0]));
-      this.hud2.setKeyLabels(keyLabel(b2.item[0]), keyLabel(b2.signature[0]), keyLabel(b2.reset[0]));
+      this.hud.setKeyLabels(keyLabel(b1.item[0]), keyLabel(b1.signature[0]), keyLabel(b1.reset[0]), keyLabel(b1.drift[0]), keyLabel(b1.down[0]));
+      this.hud2.setKeyLabels(keyLabel(b2.item[0]), keyLabel(b2.signature[0]), keyLabel(b2.reset[0]), keyLabel(b2.drift[0]), keyLabel(b2.down[0]));
     } else {
       const b = bindingsFor('solo', cfg);
-      this.hud.setKeyLabels(keyLabel(b.item[0]), keyLabel(b.signature[0]), keyLabel(b.reset[0]));
+      this.hud.setKeyLabels(keyLabel(b.item[0]), keyLabel(b.signature[0]), keyLabel(b.reset[0]), keyLabel(b.drift[0]), keyLabel(b.down[0]));
     }
   }
 
@@ -1392,6 +1418,8 @@ export class Game {
     const duo = inRace && this.localPlayers > 1;
     input.setAirborne(race.playerKart.airborne);
     if (duo) input.setAirborne(race.karts[1].airborne, 1);
+    input.setGliding(race.playerKart.gliding || race.playerKart.glideClosed);
+    if (duo) input.setGliding(race.karts[1].gliding || race.karts[1].glideClosed, 1);
     const virtual = inRace ? this.virtualInput : null;
     const virtual2 = duo ? this.virtualInput2 : null;
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
@@ -1466,6 +1494,7 @@ export class Game {
         if ((e.type === 'signature' || (e.type === 'itemUse' && (e.power === 'coalition' || e.label?.startsWith(ITEM_POWERS.coalition.name)))) && (race.karts[e.racerId]?.boostTime ?? 0) > 0)
           this.powerBoost[e.racerId] = true;
       });
+      this.glideEvents.update(race.karts, inRace ? this.localPlayers : 0);
       this.updateWrongWayVoice();
       // Records : un humain repris par l'IA avant l'arrivée (autopilote forcé, déconnexion) ne compte plus.
       const rs = this.recordSession;
@@ -1507,8 +1536,12 @@ export class Game {
       const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
       if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
       const tag = this.tags[i];
-      if (tag) tag.setRank(cur.racers[i].rank);
-      this.bubbles[i].update(vdt);
+      const lift = m.canopy.openness * GLIDE_VISUAL_TAG_LIFT;
+      if (tag) {
+        tag.setRank(cur.racers[i].rank);
+        tag.setLift(lift);
+      }
+      this.bubbles[i].update(vdt, lift);
     }
     this.particles.update(vdt);
     const pk = cur.playerKart;
@@ -1562,6 +1595,7 @@ export class Game {
     this.track.update?.(vdt, this.time);
     cur.items.render?.(alpha, this.time);
     this.coinView?.render(this.time);
+    this.airRingView?.render(this.time);
     this.ghosts.render(cur, alpha, vdt);
 
     // Une seule passe d'ombres : en écran partagé, centrée sur le barycentre de J1 et J2 (DESIGN §12.1).

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { CharacterDef } from '../core/types';
 import { buildCharacterKart } from '../render/characters';
+import { GlideCanopy } from '../render/GlideCanopy';
 import { GHOST_OPACITY, GHOST_TINT, GHOST_TINT_COLOR } from '../physics/tuning';
 import type { GhostPose } from './GhostPlayback';
 
@@ -28,6 +29,7 @@ export class GhostModel {
   private readonly tagTex: THREE.CanvasTexture | null = null;
   private readonly tagMat: THREE.SpriteMaterial | null = null;
   readonly tag: THREE.Sprite | null = null;
+  private readonly canopy: GlideCanopy;
   private spin = 0;
   private readonly prev = new THREE.Vector3();
   private hasPrev = false;
@@ -39,6 +41,8 @@ export class GhostModel {
     this.body = k.body;
     this.trickPivot = k.trickPivot;
     this.wheels = k.wheels;
+    this.canopy = new GlideCanopy(def);
+    this.root.add(this.canopy.mesh);
     const tint = new THREE.Color(GHOST_TINT_COLOR);
     const byOrig = new Map<THREE.Material, THREE.Material>();
     this.root.traverse((o) => {
@@ -105,6 +109,7 @@ export class GhostModel {
     _qAlign.setFromUnitVectors(UP, _up);
     r.quaternion.multiplyQuaternions(_qAlign, _qYaw);
     this.body.rotation.y = p.dvy;
+    this.canopy.update(p.gliding, 0, 0, dt);
     this.body.rotation.z = p.driftDir * 0.06;
     const tp = this.trickPivot;
     tp.rotation.set(0, 0, 0);

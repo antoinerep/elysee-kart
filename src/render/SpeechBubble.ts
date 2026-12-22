@@ -64,7 +64,8 @@ export class SpeechBubble {
     this.sprite.visible = true;
   }
 
-  update(dt: number): void {
+  /** `lift` : remontée au-dessus du parachute en vol plané (m). */
+  update(dt: number, lift = 0): void {
     if (!this.sprite.visible) return;
     this.time += dt;
     if (this.time >= this.duration) {
@@ -75,7 +76,7 @@ export class SpeechBubble {
     const t = this.time;
     const pop = t < 0.12 ? (t / 0.12) * 1.15 : t < 0.22 ? 1.15 - ((t - 0.12) / 0.1) * 0.15 : 1;
     this.sprite.scale.set(BASE_SCALE_X * pop, BASE_SCALE_Y * pop, 1);
-    this.sprite.position.y = 3.4 + Math.abs(Math.sin(t * 7)) * 0.12 * Math.max(0, 1 - t);
+    this.sprite.position.y = 3.4 + lift + Math.abs(Math.sin(t * 7)) * 0.12 * Math.max(0, 1 - t);
     const mat = this.sprite.material as THREE.SpriteMaterial;
     mat.opacity = Math.min(1, (this.duration - t) / 0.2);
   }

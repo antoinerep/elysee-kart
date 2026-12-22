@@ -10,11 +10,12 @@
  * Volumes par défaut : Musique 70 %, Effets 80 %, Voix 80 %, Moteur 35 % (la musique domine, le moteur reste discret).
  *
  * Budget de polyphonie (MAX_VOICES = 64 sources) :
- *   14 persistantes (moteur 4, drift 4, vent, roulement 2, 3 bots) + 16 musique + 10 jingles + 24 SFX.
+ *   15 persistantes (moteur 4, drift 4, vent, roulement 2, toile, 3 bots) + 16 musique + 10 jingles + 23 SFX.
+ * Vol plané : voir glideAudio.ts (`attachGlideAudio(game)`).
  *
  * Sans AudioContext (Node, navigateur sans Web Audio) : mode silencieux, toutes les méthodes sont des no-op.
  */
-import type { GameEvent, ItemKind, SurfaceType } from '../core/types';
+import type { GameEvent, GlideEvent, ItemKind, SurfaceType } from '../core/types';
 import {
   BOT_ENGINE_LEVEL,
   DRIFT_LEVEL_GAIN,
@@ -39,6 +40,7 @@ import {
   rumbleParams,
   volumeToGain,
 } from './audioMath';
+import { GLIDE_ENGINE_DUCK, GlideAudio, type GlideKartState } from './glideAudio';
 import { Music } from './Music';
 import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
 import { driftToneFrequency, reverbImpulse, softClipCurve } from './sfxMath';
@@ -99,7 +101,7 @@ export interface AudioEvent {
 export type AudioInputEvent = (GameEvent & { item?: ItemKind }) | AudioEvent;
 
 /** Quotas de voix (somme = MAX_VOICES). */
-const PERSISTENT_VOICES = 11 + MAX_BOT_ENGINES;
+const PERSISTENT_VOICES = 12 + MAX_BOT_ENGINES;
 const MUSIC_VOICES = 16;
 const JINGLE_VOICES = 10;
 const SFX_VOICES = MAX_VOICES - PERSISTENT_VOICES - MUSIC_VOICES - JINGLE_VOICES;
@@ -227,6 +229,8 @@ export class AudioEngine {
    * (`voice.setContext({ playerId, racers })`) et afficher les sous-titres (`voice.onSubtitle`).
    */
   readonly voice: VoiceEngine;
+  /** Sons du vol plané (src/audio/glideAudio.ts). */
+  readonly glide = new GlideAudio();
 
   constructor(opts: AudioEngineOptions = {}) {
     this.playerId = opts.playerId ?? 0;
@@ -468,6 +472,9 @@ export class AudioEngine {
       if (this.finishTimer < 0) this.resolveFinish();
     }
     this.engineTarget = engineTargetGain(player.speed, player.maxSpeed, player.throttle, this.raceActive);
+    // Parachute ouvert : moteur en retrait, vent de la toile au premier plan.
+    const gliding = this.raceActive && player.airborne && this.glide.isGliding(0);
+    if (gliding) this.engineTarget *= GLIDE_ENGINE_DUCK;
 
     const g = this.g;
     if (!g || g.ctx.state !== 'running') return;
@@ -497,7 +504,7 @@ export class AudioEngine {
     this.prevDriftLevel = lv;
 
     // ── Vent en l'air (et un souffle léger en boost)
-    const wind = player.airborne ? 0.08 + 0.14 * Math.min(1, ratio) : player.boosting ? 0.05 : 0;
+    const wind = gliding ? 0.04 : player.airborne ? 0.08 + 0.14 * Math.min(1, ratio) : player.boosting ? 0.05 : 0;
     setParam(g.windGain.gain, wind, t, 0.12);
     setParam(g.windFilter.frequency, 350 + 650 * Math.min(1.3, ratio), t, 0.1);
 
@@ -519,6 +526,8 @@ export class AudioEngine {
     this.updateListener(ctx, listener, t);
     // ── Bots proches
     this.updateBots(g, t);
+    // ── Vol plané : hors course ou course figée (J1 sans vitesse ni gaz), tout retombe à zéro
+    this.glide.update(t, this.listenerPos, this.raceActive && (player.airborne || player.throttle > 0 || Math.abs(player.speed) > 0.1));
     // ── Roulette
     this.updateRoulette(g, t);
   }
@@ -582,7 +591,9 @@ export class AudioEngine {
       setParam(v.osc.frequency, f, t, jump ? 0.005 : ENGINE_PITCH_TC);
       setParam(v.filter.frequency, Math.min(f * 4, 700), t);
       const moving = Math.abs(b.speed) > 0.5 ? 1 : 0;
-      setParam(v.gain.gain, BOT_ENGINE_LEVEL * botEngineAttenuation(dist) * moving, t, 0.2);
+      // `botList[i]` est le kart i + 1.
+      const duck = this.glide.isGliding(idx + 1) ? GLIDE_ENGINE_DUCK : 1;
+      setParam(v.gain.gain, BOT_ENGINE_LEVEL * botEngineAttenuation(dist) * moving * duck, t, 0.2);
     }
   }
 
@@ -689,6 +700,18 @@ export class AudioEngine {
     const t = g.ctx.currentTime + 0.005;
     if (loss) g.player.coinLoss(t);
     else g.player.coin(t);
+  }
+
+  /** Karts lus pour les sons du vol (null : débranché) et nombre de joueurs locaux (premiers karts). */
+  setGlideSource(karts: (() => readonly GlideKartState[]) | null, locals?: () => number): void {
+    this.glide.setSource(karts, locals);
+  }
+
+  /** Événement de vol (`Game.onGlide`). L'objet est réutilisé par l'émetteur : rien n'est conservé. */
+  onGlide(e: GlideEvent): void {
+    const g = this.g;
+    if (!g || g.ctx.state !== 'running' || !this.raceActive || this.muted) return;
+    this.glide.onEvent(e, g.player, g.ctx.currentTime + 0.005, this.listenerPos);
   }
 
   /* ───────────────────────────── Roulette ───────────────────────────── */
@@ -874,7 +897,8 @@ export class AudioEngine {
     windFilter.Q.value = 0.7;
     const windGain = ctx.createGain();
     windGain.gain.value = 0;
-    loopNoise(0.5).connect(windFilter).connect(windGain).connect(sfxGain);
+    const windNoise = loopNoise(0.5);
+    windNoise.connect(windFilter).connect(windGain).connect(sfxGain);
 
     // ── Roulement : bruit → filtre par surface → passe-bas → gain → AM « cahots » (triangle : pas de marches).
     const rumbleFilter = ctx.createBiquadFilter();
@@ -925,6 +949,7 @@ export class AudioEngine {
     bumpOsc.start();
 
     const sfx: SfxTarget = { ctx, out: sfxGain, budget: sfxBudget, rnd: Math.random };
+    this.glide.build(ctx, windNoise, sfxGain, sfx);
     this.g = {
       ctx,
       master,
@@ -964,6 +989,7 @@ export class AudioEngine {
   /** Libère le contexte audio. */
   dispose(): void {
     this.voice.reset();
+    this.glide.dispose();
     const g = this.g;
     this.g = null;
     this.musicPlayer = null;

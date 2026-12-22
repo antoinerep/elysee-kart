@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { GroundHit, RampInfo, TrackData, TrackProjection } from '../core/types';
+import type { AirRing, GlideSpec, GroundHit, RampInfo, TrackData, TrackProjection } from '../core/types';
 import * as T from '../physics/tuning';
 
 // ---------------------------------------------------------------------------
@@ -176,8 +176,32 @@ export interface RampSpec {
   length?: number;
   /** Hauteur au bord de fuite (m). Défaut 1.4. */
   height?: number;
-  /** Vitesse verticale au décollage (m/s). Défaut 7. */
+  /** Vitesse verticale au décollage (m/s). Défaut 7 (GLIDE_LAUNCH_UP pour un tremplin « vol »). */
   launchUp?: number;
+  /** Vol plané : ce tremplin ouvre le « Parachute doré » ; `landingT` = t du début de l'atterrissage prévu. */
+  glide?: GlideSpec;
+}
+
+/** Anneau de boost aérien, placé par rapport à la ligne centrale (axe = tangente de la piste). */
+export interface AirRingSpec {
+  /** Paramètre normalisé [0,1). */
+  t: number;
+  /** Décalage latéral (m, + à droite). Défaut 0. */
+  lateral?: number;
+  /** Hauteur du centre au-dessus de la ligne centrale (m). */
+  height: number;
+  /** Rayon de passage (m). Défaut GLIDE_RING_RADIUS. */
+  radius?: number;
+}
+
+/** Pièce en l'air, placée par rapport à la ligne centrale. */
+export interface AirCoinSpec {
+  /** Paramètre normalisé [0,1). */
+  t: number;
+  /** Décalage latéral (m, + à droite). Défaut 0. */
+  lateral?: number;
+  /** Hauteur du centre de la pièce au-dessus de la ligne centrale (m). */
+  height: number;
 }
 
 export interface BoostPadSpec {
@@ -240,6 +264,10 @@ export interface TrackSpec {
   roadHalfWidth: number;
   wallHalfWidth: number;
   ramps: RampSpec[];
+  /** Vol plané : anneaux de boost aériens (facultatif). */
+  airRings?: AirRingSpec[];
+  /** Pièces en l'air (facultatif), en plus du placement automatique. */
+  airCoins?: AirCoinSpec[];
   boostPads: BoostPadSpec[];
   /** Nombre d'échantillons précalculés (défaut 2000). */
   samples?: number;
@@ -913,15 +941,33 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     spline.frameAt(s0, pos, fwd, right);
     const lateral = r.lateral ?? 0;
     pos.addScaledVector(right, lateral);
+    const launchUp = r.launchUp ?? (r.glide ? T.GLIDE_LAUNCH_UP : 7);
     return {
       s0,
       lateral,
       halfWidth: r.halfWidth ?? 4.5,
       length: r.length ?? 6,
       height: r.height ?? 1.4,
-      launchUp: r.launchUp ?? 7,
-      info: { position: pos, forward: fwd, launchUp: r.launchUp ?? 7 },
+      launchUp,
+      info: { position: pos, forward: fwd, launchUp, ...(r.glide ? { glide: { ...r.glide } } : {}) },
     };
+  });
+  const airRings: AirRing[] | undefined = spec.airRings?.map((r) => {
+    const position = new THREE.Vector3();
+    const forward = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    spline.frameAt((((r.t % 1) + 1) % 1) * L, position, forward, right);
+    position.addScaledVector(right, r.lateral ?? 0);
+    position.y += r.height;
+    return { position, forward, radius: r.radius ?? T.GLIDE_RING_RADIUS };
+  });
+  const airCoins: THREE.Vector3[] | undefined = spec.airCoins?.map((c) => {
+    const position = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    spline.frameAt((((c.t % 1) + 1) % 1) * L, position, new THREE.Vector3(), right);
+    position.addScaledVector(right, c.lateral ?? 0);
+    position.y += c.height;
+    return position;
   });
   const pads: ResolvedPad[] = spec.boostPads.map((p) => ({
     s0: (((p.t % 1) + 1) % 1) * L,
@@ -1239,6 +1285,8 @@ export function buildTrack(spec: TrackSpec): BuiltTrack {
     length: L,
     spawn: { position: spawnPos, forward: spawnFwd },
     ramps: resolvedRamps.map((r) => r.info),
+    ...(airRings ? { airRings } : {}),
+    ...(airCoins ? { airCoins } : {}),
     itemBoxes,
     checkpoints,
     gridSlots,

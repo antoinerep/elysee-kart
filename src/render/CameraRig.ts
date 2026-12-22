@@ -44,6 +44,8 @@ export class CameraRig {
   private readonly lookVel = new THREE.Vector3();
   private camYaw = 0;
   private airBlend = 0;
+  /** 0..1 : recul du vol plané (lu par les tests). */
+  glideBlend = 0;
   private driftBlend = 0;
   private roll = 0;
   private trauma = 0;
@@ -133,21 +135,23 @@ export class CameraRig {
     else this.camYaw = wrapAngle(this.camYaw + wrapAngle(kartYaw - this.camYaw) * (1 - Math.exp(-7 * dt)));
 
     this.airBlend = damp(this.airBlend, kart.airborne && kart.airTime > 0.25 ? 1 : 0, 3.5, dt);
+    this.glideBlend = damp(this.glideBlend, kart.gliding ? 1 : 0, T.CAMERA_GLIDE_BLEND_RATE, dt);
+    const gl = this.glideBlend;
     this.driftBlend = damp(this.driftBlend, kart.drifting ? kart.driftDir : 0, 4, dt);
 
     _fwd.set(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
     _right.set(-_fwd.z, 0, _fwd.x);
     this.tailgateBlend = damp(this.tailgateBlend, this.tailgate ? 1 : 0, T.CAMERA_OCCLUSION_BLEND_RATE, dt);
     const tg = this.tailgateBlend;
-    const dist = T.CAMERA_DISTANCE + T.CAMERA_AIR_EXTRA_DISTANCE * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_DISTANCE * tg;
-    const height = T.CAMERA_HEIGHT + T.CAMERA_AIR_EXTRA_HEIGHT * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_HEIGHT * tg;
+    const dist = T.CAMERA_DISTANCE + T.CAMERA_AIR_EXTRA_DISTANCE * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_DISTANCE * tg + T.CAMERA_GLIDE_EXTRA_DISTANCE * gl;
+    const height = T.CAMERA_HEIGHT + T.CAMERA_AIR_EXTRA_HEIGHT * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_HEIGHT * tg + T.CAMERA_GLIDE_EXTRA_HEIGHT * gl;
     _desired
       .copy(kartPos)
       .addScaledVector(_fwd, -dist)
       .addScaledVector(_right, -this.driftBlend * T.CAMERA_DRIFT_OFFSET);
     _desired.y += height;
-    _look.copy(kartPos).addScaledVector(_fwd, T.CAMERA_LOOK_AHEAD);
-    _look.y += 1.0;
+    _look.copy(kartPos).addScaledVector(_fwd, T.CAMERA_LOOK_AHEAD + (T.CAMERA_GLIDE_LOOK_AHEAD - T.CAMERA_LOOK_AHEAD) * gl);
+    _look.y += 1.0 - T.CAMERA_GLIDE_LOOK_DOWN * gl;
 
     if (!this.initialized || this.pos.distanceToSquared(_desired) > 40 * 40) {
       this.pos.copy(_desired);
@@ -196,7 +200,8 @@ export class CameraRig {
     const fovTarget = Math.min(
       T.CAMERA_FOV_CAP,
       T.CAMERA_FOV_MIN + (T.CAMERA_FOV_MAX - T.CAMERA_FOV_MIN) * k + (kart.boostTime > 0 ? T.CAMERA_FOV_BOOST : 0) +
-        (kart.slipstreamActive ? T.CAMERA_FOV_SLIPSTREAM : 0),
+        (kart.slipstreamActive ? T.CAMERA_FOV_SLIPSTREAM : 0) +
+        T.CAMERA_GLIDE_FOV * gl,
     );
     let fovGoal = fovTarget;
     if (this.fovRefAspect > 0 && cam.aspect > this.fovRefAspect) {

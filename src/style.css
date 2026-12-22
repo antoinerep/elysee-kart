@@ -109,6 +109,20 @@ html, body {
   -webkit-text-stroke: 1.5px var(--stroke);
 }
 
+/* Indication du premier vol plané : bas de l'écran, sous le nom de la figure (hors zone protégée). */
+.hud-glide-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 62px;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  border-radius: 9px;
+  background: rgba(16, 19, 42, 0.6);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.hud-race.split .hud-glide-hint { bottom: 36px; font-size: 13px; }
+
 /* Divers */
 .hud-fps {
   position: absolute;

@@ -6,13 +6,14 @@
  *  - à l'intérieur des virages serrés (apex) ;
  *  - sur la ligne idéale des lignes droites (côté extérieur du virage suivant).
  * Jamais hors des murs, jamais à moins de COIN_ITEMBOX_CLEARANCE m d'une boîte à objets, hauteur = sol + COIN_HEIGHT.
+ * Les pièces en l'air du circuit (`track.airCoins`) s'ajoutent à la fin, à leur position exacte (groupe 'air', hors quota).
  * Pur (aucun rendu) : testable en Node.
  */
 import * as THREE from 'three';
 import type { TrackData } from '../core/types';
 import * as T from '../physics/tuning';
 
-export type CoinGroupKind = 'ramp' | 'shortcut' | 'corner' | 'line';
+export type CoinGroupKind = 'ramp' | 'shortcut' | 'corner' | 'line' | 'air';
 
 export interface CoinGroup {
   kind: CoinGroupKind;
@@ -155,7 +156,8 @@ export function placeCoins(track: TrackData): CoinLayout {
     const g0 = track.sampleGround(_q.x, _q.z);
     const lipH = g0 ? g0.height : ramp.position.y;
     const v0 = Math.max(4, ramp.launchUp);
-    const tf = (2 * v0) / T.GRAVITY;
+    // Tremplin « vol » : la gerbe s'arrête à l'ouverture du parachute (les pièces du vol sont posées par la ville).
+    const tf = ramp.glide ? T.GLIDE_OPEN_DELAY * 1.2 : (2 * v0) / T.GRAVITY;
     const n = 5;
     const pts: THREE.Vector3[] = [];
     for (let j = 0; j < n; j++) {
@@ -260,5 +262,9 @@ export function placeCoins(track: TrackData): CoinLayout {
   };
   fill(T.COIN_GROUP_MIN_GAP, T.COIN_GROUPS_TARGET);
   if (groups.length < T.COIN_GROUPS_MIN) fill(T.COIN_GROUP_MIN_GAP / 2, T.COIN_GROUPS_MIN);
+
+  // ── 5. Pièces en l'air posées par le circuit : position exacte, après les groupes automatiques (inchangés) ──
+  const air = track.airCoins;
+  if (air?.length) commit('air', air.map((p) => p.clone()), track.project(air[air.length >> 1]).t, false);
   return { positions, groups };
 }

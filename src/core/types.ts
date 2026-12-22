@@ -30,6 +30,55 @@ export interface RampInfo {
   forward: THREE.Vector3;
   /** Vitesse verticale donnée au décollage (m/s), en plus de la vitesse. */
   launchUp: number;
+  /**
+   * Vol plané « Parachute doré » (ajout agent-engine-dev, optionnel) — présent = ce tremplin déclenche un vol.
+   * Absent = saut ordinaire, strictement inchangé. Dimensionnement : `predictGlide` (physics/glide.ts) et `simulateGlide` (physics/glideSim.ts).
+   */
+  glide?: GlideSpec;
+}
+
+/** Vol plané — atterrissage prévu d'un tremplin « vol ». */
+export interface GlideSpec {
+  /** Paramètre t [0,1) du DÉBUT de l'atterrissage prévu (après le vide éventuel), en aval du tremplin. */
+  landingT: number;
+  /** Durée max parachute ouvert (s) ; ne peut que réduire GLIDE_MAX_TIME. */
+  maxTime?: number;
+  /**
+   * Demi-largeur (m) du couloir de vol autour de la ligne centrale, à la place de `wallHalfWidth` tant que le kart
+   * est en l'air (survol de la mer, du vide…). Se poser au-delà des murs de la piste = replacement.
+   */
+  halfWidth?: number;
+}
+
+/** Vol plané — anneau de boost aérien : petit boost, une fois par vol et par anneau (GLIDE_RINGS_MAX par circuit). */
+export interface AirRing {
+  /** Centre (monde). */
+  position: THREE.Vector3;
+  /** Axe de l'anneau (unitaire), dans le sens du passage. */
+  forward: THREE.Vector3;
+  /** Rayon de passage (m), GLIDE_RING_RADIUS conseillé. */
+  radius: number;
+}
+
+/** Posture en vol : 1 = pique (drift maintenu), 0 = neutre, −1 = se redresse (frein maintenu). */
+export type GlidePosture = -1 | 0 | 1;
+
+/** Raison de la fermeture du parachute. `sync` = correction réseau. */
+export type GlideCloseReason = 'land' | 'hit' | 'timeout' | 'overshoot' | 'respawn' | 'sync';
+
+/**
+ * Vol plané — événement dérivé des compteurs de chaque kart, émis au plus une fois par frame et par type
+ * via `Game.onGlide` (audio, effets). Objet RÉUTILISÉ : ne pas le conserver.
+ */
+export interface GlideEvent {
+  type: 'open' | 'close' | 'land' | 'ring' | 'crash';
+  racerId: number;
+  /** Joueur local (J1, J2). */
+  local: boolean;
+  /** `close` : raison. */
+  reason: GlideCloseReason;
+  /** `land` : atterrissage aligné (boost obtenu). */
+  aligned: boolean;
 }
 
 /** Point le plus proche sur la ligne centrale. */
@@ -61,6 +110,13 @@ export interface TrackData {
   spawn: { position: THREE.Vector3; forward: THREE.Vector3 };
   /** Tremplins. */
   ramps: RampInfo[];
+  /** Vol plané (ajout agent-engine-dev, optionnel) — anneaux de boost aériens : détection et rendu par le moteur. */
+  airRings?: AirRing[];
+  /**
+   * Pièces posées en l'air par le circuit (ajout agent-engine-dev, optionnel) : centre de chaque pièce, en coordonnées
+   * monde, jamais recollé au sol. Mêmes règles que les autres pièces ; s'ajoutent au placement automatique (`placeCoins`).
+   */
+  airCoins?: THREE.Vector3[];
   /** Requête de sol sous (x, z) ; `null` si hors du monde. */
   sampleGround(x: number, z: number): GroundHit | null;
   /** Projection d'un point sur la ligne centrale (rapide, précalculée). */
@@ -343,6 +399,21 @@ export interface KartControl {
   push(impulse: THREE.Vector3): void;
   /** Multiplicateur de vmax externe permanent (rubber-banding des bots, défaut 1). */
   externalSpeedMult: number;
+  // ── Vol plané (ajout agent-engine-dev, optionnel, rétro-compatible ; toujours fournis par physics/Kart) ──
+  /** Vol issu d'un tremplin « vol » : du décollage à l'atterrissage (figure, parachute ouvert, chute). */
+  readonly glideFlight?: boolean;
+  /** Parachute ouvert. */
+  readonly gliding?: boolean;
+  /** Temps écoulé parachute ouvert (s) et temps restant avant la fermeture forcée (s, 0 si fermé). */
+  readonly glideTime?: number;
+  readonly glideTimeLeft?: number;
+  /** Posture demandée et tangage lissé (−1 redressé … +1 piqué). */
+  readonly glidePosture?: GlidePosture;
+  readonly glidePitch?: number;
+  /** Distance restante (m, le long du tracé) jusqu'à `landingT` ; négatif = au-delà, 0 hors vol. */
+  readonly glideToLanding?: number;
+  /** Vitesse verticale (m/s, + vers le haut). `velocity` est horizontale. */
+  readonly verticalVel?: number;
 }
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */

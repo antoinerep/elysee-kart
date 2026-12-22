@@ -144,6 +144,16 @@ function freshCache(): HudCache {
   };
 }
 
+/** Le joueur a déjà piqué ou plané une fois : plus d'indication en vol. */
+export const GLIDE_HINT_KEY = 'elysee-kart.glideHint';
+function glideHintSeen(): boolean {
+  try {
+    return localStorage.getItem(GLIDE_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export class Hud {
   private readonly raceLayer: HTMLElement;
   private readonly speedNum: HTMLElement;
@@ -156,6 +166,12 @@ export class Hud {
   private readonly driftFill: HTMLElement;
   private readonly driftLabel: HTMLElement;
   private readonly trickLive: HTMLElement;
+  /** Indication du premier vol plané (« Drift : piquer · Frein : planer »), bas de l'écran. */
+  private readonly glideHint: HTMLElement;
+  private glideHintTime = 0;
+  private glideHintDone = false;
+  private keyDrift = 'Maj';
+  private keyBrake = 'S';
   private readonly popupEl: HTMLElement;
   private readonly fpsEl: HTMLElement;
   private readonly help: HTMLElement;
@@ -297,6 +313,7 @@ export class Hud {
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
     this.trickLive = el('div', 'hud-trick-live', layer);
+    this.glideHint = el('div', 'hud-glide-hint hidden', layer);
     this.popupEl = el('div', 'hud-popup', layer);
     // Sens inverse : en haut (bande hors zone de vision protégée), par-dessus la grappe objet / signature.
     this.wwEl = el('div', 'hud-wrongway hidden', layer);
@@ -442,8 +459,34 @@ export class Hud {
   /** Touche clavier de signature affichée (solo « C » ; écran partagé : celle du joueur). */
   private keySig = 'C';
 
+  /** Premier vol plané : rappelle comment piquer et planer, jusqu'à ce que le joueur l'ait fait une fois. */
+  private updateGlideHint(dt: number, kart: RaceManager['karts'][number]): void {
+    if (kart.gliding && kart.glidePosture !== 0 && !this.glideHintDone) {
+      this.glideHintDone = true;
+      try {
+        localStorage.setItem(GLIDE_HINT_KEY, '1');
+      } catch {
+        /* stockage indisponible */
+      }
+    }
+    if (kart.glideFlight && !this.glideHintDone && this.glideHintTime <= 0) {
+      this.glideHintTime = T.GLIDE_HINT_TIME;
+      const [d, b] = isTouchUi() ? ['DRIFT', 'FREIN'] : this.gamepad ? ['RB ou stick avant', 'LT ou stick arrière'] : [this.keyDrift, this.keyBrake];
+      this.glideHint.innerHTML = `<kbd>${d}</kbd> : piquer · <kbd>${b}</kbd> : planer`;
+      this.glideHint.classList.remove('hidden');
+    } else if (this.glideHintTime > 0) {
+      this.glideHintTime -= dt;
+      if (this.glideHintTime <= 0) {
+        if (kart.glideFlight) this.glideHintTime = 0.05;
+        else this.glideHint.classList.add('hidden');
+      }
+    }
+  }
+
   /** Touches clavier affichées pour l'objet / la signature (écran partagé : propres à chaque joueur). */
-  setKeyLabels(item: string, sig: string, reset?: string): void {
+  setKeyLabels(item: string, sig: string, reset?: string, drift?: string, brake?: string): void {
+    if (drift) this.keyDrift = drift;
+    if (brake) this.keyBrake = brake;
     this.keySig = sig;
     if (reset !== undefined && reset !== this.keyReset) {
       this.keyReset = reset;
@@ -625,6 +668,9 @@ export class Hud {
 
   /** Associe une nouvelle course : réinitialise caches, classement et tableau final. */
   bind(race: RaceManager): void {
+    this.glideHintTime = 0;
+    this.glideHint.classList.add('hidden');
+    this.glideHintDone = glideHintSeen();
     this.lapDeltaTimer = 0;
     this.lapDeltaEl.classList.add('hidden');
     this.lastRecordBanner = '';
@@ -831,8 +877,10 @@ export class Hud {
     if (w !== c.driftW) this.driftFill.style.width = c.driftW = w;
 
     // Figures en l'air
-    const tr = kart.airborne && (kart.trickCount > 0 || kart.trickActive) ? `FIGURE ×${kart.trickCount + (kart.trickActive ? 1 : 0)}` : '';
+    const tr = kart.gliding && kart.glideTime < T.GLIDE_TITLE_TIME ? 'PARACHUTE DORÉ !' : kart.airborne && (kart.trickCount > 0 || kart.trickActive) ? `FIGURE ×${kart.trickCount + (kart.trickActive ? 1 : 0)}` : '';
     if (tr !== c.trick) this.trickLive.textContent = c.trick = tr;
+
+    this.updateGlideHint(dt, kart);
 
     // Slot d'objet + roulette
     let itemKey = '';
