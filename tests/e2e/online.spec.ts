@@ -81,6 +81,10 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await guest.locator(`.net-char[data-char="${chars[0]}"]`).click();
     await guest.waitForTimeout(400);
     expect((await net(host)).players![1].char).not.toBe(chars[0]);
+    // Salon neuf : circuit tiré au hasard (jamais le circuit d'essai), le même affiché chez l'invité.
+    const drawn = await host.locator('[data-testid=net-track]').inputValue();
+    expect(drawn).not.toBe('test');
+    await expect(guest.locator('[data-testid=net-track]')).toHaveValue(drawn);
     // L'hôte règle 1 tour sur le circuit d'essai. Plus de bouton « Prêt » : un invité présent est prêt, l'hôte lance quand il veut.
     await host.locator('[data-testid=net-track]').selectOption('test');
     await host.locator('[data-testid=net-laps]').selectOption('1');

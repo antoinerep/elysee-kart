@@ -14,6 +14,7 @@ import { CHARACTERS } from '../data/characters';
 import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
+import { randomTrackId } from './randomTrack';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { EMOTE_COUNT, emoteLabels } from './emotes';
 import { buildTurnConfig } from './turn';
@@ -744,6 +745,7 @@ export class LobbyUI {
 
   async create(): Promise<void> {
     if (this.session) return;
+    this.trackSel.value = randomTrackId(this.tracks);
     this.lapsSel.value = '3';
     this.diffSel.value = '150cc';
     await this.connect('host', generateRoomCode());
