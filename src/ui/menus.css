@@ -217,3 +217,15 @@ html.mk-mobile .char-keys { display: none; }
 .mute-corner:hover, .mute-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
 .mute-corner.muted { border-color: #ffd23f; }
 .mute-corner.hidden { display: none; }
+
+/* ───────── Au doigt : « Choisir » en haut de l'écran pilote (1er appui = consulter, 2e appui ou ce bouton = valider) ───────── */
+.pick-btn { display: none; }
+html.mk-mobile #hud .pick-btn {
+  display: block; position: absolute; z-index: 2; min-height: 44px; padding: 4px 18px; font-size: 18px; background: #ef4135;
+  top: calc(max(4px, env(safe-area-inset-top, 0px)) + 6px); right: calc(max(8px, env(safe-area-inset-right, 0px)) + 108px); /* à gauche du bouton du son */
+}
+html.mk-mobile .menu-box:has(.char-grid) h2 { justify-content: flex-start; padding: 0 230px 0 104px; text-align: left; white-space: nowrap; }
+@media (max-height: 500px) {
+  html.mk-mobile .cd-sig { flex: 1; min-width: 0; line-height: 1.25; }
+  html.mk-mobile #hud .split-row { display: none; } /* réglable en pause ; libère la hauteur des stats */
+}

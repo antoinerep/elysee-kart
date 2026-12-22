@@ -7,12 +7,17 @@
  * voir docs/MOBILE-IOS.md.
  */
 import './mobile.css';
+import './layout.css';
 import type { Game } from '../core/Game';
 import type { Kart } from '../physics/Kart';
-import { AUTO_LOW_DELAY, AUTO_LOW_FPS, GYRO_SENS_STEPS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
-import { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
+import { AudioResume, showSilentTipOnce } from './audioResume';
+import { AUTO_LOW_DELAY, AUTO_LOW_FPS, BTN_SIZE_STEPS, BTN_UP_STEPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
+import { isIOS, isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
+import { setupTextEcho } from './textEcho';
+import { PAUSE_TEXT } from './texts';
 import { nextSens, TouchControls, type GyroStatus } from './TouchControls';
+import { ScreenWakeLock, type WakeLockApi } from './wakeLock';
 
 export { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 
@@ -37,6 +42,9 @@ export interface MobileDebug {
   readonly fullscreenRequests: number;
   /** Nombre de vibrations demandées (tests). */
   readonly vibrations: number;
+  /** Écran maintenu allumé (course en cours) ? Relances du son au retour / au toucher. */
+  readonly wakeLock: boolean;
+  readonly audioResumes: number;
   controls: TouchControls | null;
   setQuality(level: QualityLevel): void;
   setAutoAccel(v: boolean): void;
@@ -147,6 +155,8 @@ export function setupMobile(game: Game): MobileDebug {
   let controls: TouchControls | null = null;
   let homeBanner = false;
   let fsRequests = 0;
+  const wakeLock = new ScreenWakeLock((navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock, () => document.visibilityState === 'visible');
+  const sound = new AudioResume(game.audio);
 
   const targets = () => ({ renderer: game.renderer, scene: game.scene, camera: game.cameraRig.camera, particles: game.particles });
   if (quality !== 'high') applyQuality(targets(), quality);
@@ -183,6 +193,12 @@ export function setupMobile(game: Game): MobileDebug {
     get vibrations() {
       return vibrations;
     },
+    get wakeLock() {
+      return wakeLock.held;
+    },
+    get audioResumes() {
+      return sound.resumes;
+    },
     controls: null,
     setQuality(level) {
       quality = level;
@@ -196,6 +212,8 @@ export function setupMobile(game: Game): MobileDebug {
 
   document.documentElement.classList.add('mk-mobile');
   document.body.classList.add('mk-mobile');
+
+  setupTextEcho();
 
   // Overlay portrait
   const rotate = document.createElement('div');
@@ -242,16 +260,30 @@ export function setupMobile(game: Game): MobileDebug {
     tc.recalibrateGyro();
     game.hud.toast('Gyroscope recalibré');
   }, () => tc.gyro);
+  // Disposition des commandes (mémorisée avec les autres préférences tactiles) et minimap (la touche N au clavier).
+  game.hud.addPauseOption('pause-btn-size', () => `${PAUSE_TEXT.size} : ${PAUSE_TEXT.sizes[BTN_SIZE_STEPS.indexOf(tc.buttonSize)]}`, () => tc.setButtonSize(nextSens(tc.buttonSize, BTN_SIZE_STEPS)));
+  game.hud.addPauseOption('pause-btn-height', () => `${PAUSE_TEXT.height} : ${PAUSE_TEXT.heights[BTN_UP_STEPS.indexOf(tc.buttonHeight)]}`, () => tc.setButtonHeight(nextSens(tc.buttonHeight, BTN_UP_STEPS)));
+  game.hud.addPauseOption('pause-hand', () => `${PAUSE_TEXT.hand} : ${tc.leftHanded ? PAUSE_TEXT.leftHanded : PAUSE_TEXT.rightHanded}`, () => tc.setLeftHanded(!tc.leftHanded));
+  game.hud.addPauseOption('pause-minimap', () => `${PAUSE_TEXT.minimap} : ${game.minimap.preference ? PAUSE_TEXT.shown : PAUSE_TEXT.hidden}`, () => game.minimap.toggle());
 
   // Premier geste : audio + plein écran (sur vrai tactile seulement, pas avec ?mobile=1 sur Mac)
   const realTouch = isTouchDevice();
+  let silentTipDue = isIOS();
   const firstGesture = (): void => {
     setPlaybackAudioSession();
-    void game.audio.unlock();
+    sound.gesture();
+    if (silentTipDue && game.mode === 'menu' && !game.audio.isMuted) {
+      silentTipDue = false;
+      showSilentTipOnce(SILENT_TIP_MS);
+    }
     if (realTouch && goFullscreen()) fsRequests++;
   };
   window.addEventListener('touchend', firstGesture, { passive: true });
   window.addEventListener('pointerup', firstGesture, { passive: true });
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? sound.visible() : sound.hidden()));
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) sound.visible(); // retour par le cache de navigation
+  });
   // Pas de zoom par pincement / double tap (iOS ignore user-scalable=no)
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
@@ -278,6 +310,7 @@ export function setupMobile(game: Game): MobileDebug {
     last = now;
     controls?.update(dt);
     const inRace = game.mode === 'race';
+    wakeLock.update(inRace && !game.paused && !game.hud.resultsOpen, dt);
     if (banner && inRace !== bannerInRace) {
       bannerInRace = inRace;
       banner.classList.toggle('hidden', inRace);

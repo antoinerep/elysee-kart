@@ -1,6 +1,7 @@
 /**
  * Contrôles tactiles (DOM par-dessus le canvas, multi-touch via Pointer Events, `touch-action: none`).
  *
+ * Droitier (défaut) ; en gaucher (`html.mk-left`), les deux moitiés sont échangées par src/mobile/layout.css.
  * - Moitié gauche : joystick virtuel flottant (la base apparaît sous le doigt) → braquage analogique.
  * - Droite : Drift/Saut (maintenir ; appui en l'air = figure), Objet, Signature, Frein (+ Gaz si
  *   l'accélération automatique est coupée). Glisser vers le haut/bas/côté sur la zone droite en l'air = figure.
@@ -21,6 +22,10 @@
 import type { Input } from '../core/Input';
 import type { RaceContext } from '../core/types';
 import {
+  BTN_SIZE_DEFAULT,
+  BTN_SIZE_STEPS,
+  BTN_UP_DEFAULT,
+  BTN_UP_STEPS,
   GYRO_DEADZONE_DEG,
   GYRO_EXPO,
   GYRO_NO_DATA_S,
@@ -95,6 +100,10 @@ interface TouchPrefs {
   steerSens: number;
   /** Sensibilité du gyroscope, multiplicateur parmi GYRO_SENS_STEPS. */
   gyroSens: number;
+  /** Taille des boutons (BTN_SIZE_STEPS), hauteur (BTN_UP_STEPS, px), commandes en miroir pour gaucher. */
+  btnSize: number;
+  btnUp: number;
+  leftHanded: boolean;
 }
 
 /** Ramène une valeur sauvegardée sur le pas autorisé le plus proche (défaut si invalide). */
@@ -121,12 +130,23 @@ export function loadTouchPrefs(): TouchPrefs {
         gyro: p.gyro === true,
         steerSens: snapSens(p.steerSens, STEER_SENS_STEPS, STEER_SENS_DEFAULT),
         gyroSens: snapSens(p.gyroSens, GYRO_SENS_STEPS, GYRO_SENS_DEFAULT),
+        btnSize: snapSens(p.btnSize, BTN_SIZE_STEPS, BTN_SIZE_DEFAULT),
+        btnUp: snapSens(p.btnUp, BTN_UP_STEPS, BTN_UP_DEFAULT),
+        leftHanded: p.leftHanded === true,
       };
     }
   } catch {
     /* stockage indisponible */
   }
-  return { autoAccel: true, gyro: false, steerSens: STEER_SENS_DEFAULT, gyroSens: GYRO_SENS_DEFAULT };
+  return {
+    autoAccel: true,
+    gyro: false,
+    steerSens: STEER_SENS_DEFAULT,
+    gyroSens: GYRO_SENS_DEFAULT,
+    btnSize: BTN_SIZE_DEFAULT,
+    btnUp: BTN_UP_DEFAULT,
+    leftHanded: false,
+  };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
@@ -296,6 +316,34 @@ export class TouchControls {
     this.savePrefs();
   }
 
+  get buttonSize(): number {
+    return this.prefs.btnSize;
+  }
+  get buttonHeight(): number {
+    return this.prefs.btnUp;
+  }
+  get leftHanded(): boolean {
+    return this.prefs.leftHanded;
+  }
+
+  setButtonSize(v: number): void {
+    this.prefs.btnSize = snapSens(v, BTN_SIZE_STEPS, BTN_SIZE_DEFAULT);
+    this.savePrefs();
+    this.refreshPrefs();
+  }
+
+  setButtonHeight(v: number): void {
+    this.prefs.btnUp = snapSens(v, BTN_UP_STEPS, BTN_UP_DEFAULT);
+    this.savePrefs();
+    this.refreshPrefs();
+  }
+
+  setLeftHanded(v: boolean): void {
+    this.prefs.leftHanded = v;
+    this.savePrefs();
+    this.refreshPrefs();
+  }
+
   setAutoAccel(v: boolean): void {
     this.prefs.autoAccel = v;
     this.savePrefs();
@@ -394,6 +442,11 @@ export class TouchControls {
     this.gyroBtn.classList.toggle('on', this.prefs.gyro);
     this.gasBtn.classList.toggle('hidden', this.prefs.autoAccel);
     this.root.classList.toggle('gyro', this.prefs.gyro);
+    // Disposition : lue par src/mobile/layout.css (le HUD suit les boutons).
+    const html = document.documentElement;
+    html.style.setProperty('--mk-size', String(this.prefs.btnSize));
+    html.style.setProperty('--mk-up', `${this.prefs.btnUp}px`);
+    html.classList.toggle('mk-left', this.prefs.leftHanded);
   }
 
   // ─────────────────────────── Pointeurs ───────────────────────────

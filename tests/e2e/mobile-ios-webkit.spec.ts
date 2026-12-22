@@ -32,7 +32,9 @@ test.describe('WebKit iPhone', () => {
 
     await page.locator('.overlay.title .menu-btn').first().tap();
     await page.locator('.char-card:not(.locked)').first().tap();
+    await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();
+    await page.locator('.go-btn:visible').tap();
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 15_000 });
     await expect(page.locator('.mk-touch')).toBeVisible();
 
@@ -47,6 +49,40 @@ test.describe('WebKit iPhone', () => {
     await page.waitForFunction(() => window.__game!.input.touch.steer > 0.5);
     await zone.dispatchEvent('pointerup', { ...ev, clientX: sx + 60 });
     await page.waitForFunction(() => window.__game!.input.touch.steer === 0);
+    expect(errors).toEqual([]);
+  });
+
+  test('pavé du code, bande de rappel, gaucher', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/?nosw=1&net=loopback');
+    await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
+    await page.locator('.online-btn').tap();
+    await page.getByTestId('net-code-input').tap();
+    for (const c of 'KLMNP') await page.locator('.code-pad-key', { hasText: c }).tap();
+    await expect(page.locator('.code-pad-cells')).toHaveText('KLMNP');
+    await expect(page.getByTestId('code-pad-join')).toBeEnabled();
+    await expect(page.locator('.mk-tip')).toBeHidden();
+    await page.screenshot({ path: 'test-results/webkit-code-pad.png' });
+    await page.getByTestId('code-pad-close').tap();
+    await page.getByTestId('net-name').tap();
+    await page.keyboard.type('Marianne');
+    await expect(page.locator('.mk-echo-text')).toHaveText('Marianne');
+    await page.locator('.mk-echo-done').tap();
+    await expect(page.locator('.mk-echo')).toBeHidden();
+    await page.evaluate(() => {
+      window.__game!.lobby.close();
+      window.__game!.mobile.controls!.setLeftHanded(true);
+      window.__game!.startRace({ characterId: 'macron', trackId: 'test', laps: 3, skipCountdown: true });
+    });
+    await expect(page.locator('.mk-drift')).toBeVisible();
+    const half = page.viewportSize()!.width / 2;
+    for (const sel of ['.mk-drift', '.mk-pause', '.hud-minimap']) {
+      const b = (await page.locator(sel).boundingBox())!;
+      expect(b.width).toBeGreaterThan(40);
+      expect(b.x + b.width).toBeLessThan(half);
+    }
+    await page.screenshot({ path: 'test-results/webkit-gaucher.png' });
     expect(errors).toEqual([]);
   });
 });

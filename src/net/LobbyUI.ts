@@ -13,6 +13,7 @@ import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
 import { NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
+import { attachCodePad } from './CodePad';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { EMOTE_COUNT, emoteLabels } from './emotes';
 import { buildTurnConfig } from './turn';
@@ -307,6 +308,7 @@ export class LobbyUI {
     this.codeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') void this.join(this.codeInput.value);
     });
+    attachCodePad(this.root, this.codeInput, (code) => void this.join(code)); // mobile : pavé intégré, sans clavier système
     // Liste publique des salons (annonces Nostr, sans serveur)
     const pub = el('div', 'net-public', this.home);
     el('b', '', pub, 'Salons publics');

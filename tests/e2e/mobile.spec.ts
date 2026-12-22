@@ -39,7 +39,9 @@ test('course lancée au doigt, contrôles visibles, tap Drift = drift', async ({
   // Titre → pilote → circuit, uniquement au doigt
   await page.locator('.overlay.title .menu-btn').first().tap();
   await page.locator('.char-card:not(.locked)').first().tap();
+  await page.locator('.pick-btn').tap();
   await page.locator('.track-card:not(.soon)').first().tap();
+  await page.locator('.go-btn:visible').tap();
   await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 10_000 });
   await expect(page.locator('.mk-touch')).toBeVisible();
   await expect(page.locator('.mk-drift')).toBeVisible();
@@ -109,7 +111,9 @@ for (const vp of [
     await load(page);
     await page.locator('.overlay.title .menu-btn').first().tap();
     await page.locator('.char-card:not(.locked)').first().tap();
+    await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();
+    await page.locator('.go-btn:visible').tap();
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 10_000 });
     await expect(page.locator('.hud-minimap')).toBeInViewport({ ratio: 0.99 });
     await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 15_000 });
@@ -142,7 +146,9 @@ test('bouton « se replacer » au doigt', async ({ page }) => {
   await load(page);
   await page.locator('.overlay.title .menu-btn').first().tap();
   await page.locator('.char-card:not(.locked)').first().tap();
+  await page.locator('.pick-btn').tap();
   await page.locator('.track-card:not(.soon)').first().tap();
+  await page.locator('.go-btn:visible').tap();
   await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 25_000 });
   await page.evaluate(() => {
     const k = window.__game!.kart as unknown as { resetToTrack: () => void };
@@ -186,7 +192,9 @@ for (const cls of ['battle-results', 'gp-scrutin', 'gp-podium']) {
     await load(page);
     await page.locator('.overlay.title .menu-btn').first().tap();
     await page.locator('.char-card:not(.locked)').first().tap();
+    await page.locator('.pick-btn').tap();
     await page.locator('.track-card:not(.soon)').first().tap();
+    await page.locator('.go-btn:visible').tap();
     await expect(page.locator('.mk-touch')).toBeVisible({ timeout: 15_000 });
     // Le panneau de la Bataille n'est créé qu'avec ce mode : on pose le même élément.
     await page.evaluate((c) => {

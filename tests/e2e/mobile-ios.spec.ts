@@ -63,7 +63,9 @@ async function load(page: Page, query = '?nosw=1'): Promise<void> {
 async function startRace(page: Page): Promise<void> {
   await page.locator('.overlay.title .menu-btn').first().tap();
   await page.locator('.char-card:not(.locked)').first().tap();
+  await page.locator('.pick-btn').tap();
   await page.locator('.track-card:not(.soon)').first().tap();
+  await page.locator('.go-btn:visible').tap();
   await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 10_000 });
 }
 

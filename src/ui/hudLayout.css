@@ -144,20 +144,13 @@ body .net-emote-pop { top: 13%; font-size: 22px; }
 #hud.split-v .hud-race.split[data-player='1'] .hud-speed { right: 104px; }
 #hud.split-v .hud-race.split[data-player='2'] .hud-pos { left: 104px; }
 
-/* ═════════ Mobile (?mobile=1) : zone libre ≈ 260×260 px en bas à droite pour les boutons ═════════ */
-html.mk-mobile #hud .hud-items { transform: translateX(-50%) scale(0.72); transform-origin: top center; top: 4px; }
-html.mk-mobile #hud .hud-popup { top: 19%; font-size: 26px; }
-html.mk-mobile #hud .pw-banners { top: calc(env(safe-area-inset-top, 0px) + 112px); left: calc(env(safe-area-inset-left, 0px) + 12px); right: auto; align-items: flex-start; max-width: 32vw; }
+/* ═════════ Mobile : positions en course dans src/mobile/layout.css ═════════ */
+html.mk-mobile #hud .hud-items { transform: translateX(-50%) scale(0.72); transform-origin: top center; }
 html.mk-mobile #hud .pw-banner { font-size: 12px; }
-html.mk-mobile #hud .pw-card { top: calc(env(safe-area-inset-top, 0px) + 54px); right: calc(env(safe-area-inset-right, 0px) + 64px); width: min(210px, calc(33vw - 66px)); font-size: 11px; }
 html.mk-mobile #hud .pw-card p:not(.pw-card-key) { display: none; }
-html.mk-mobile #hud .pw-subtitle { bottom: calc(env(safe-area-inset-bottom, 0px) + 2px); font-size: 12px; max-width: 40vw; }
-html.mk-mobile #hud .hud-trick-live { bottom: 110px; }
 /* Options tactiles (accélération auto, gyroscope) déplacées dans la pause : seule la pastille pause reste en haut. */
 html.mk-mobile .mk-top .mk-auto,
 html.mk-mobile .mk-top .mk-gyro { display: none; }
-/* Pause et « se replacer » l'un sous l'autre, dans le coin. */
-html.mk-mobile .mk-top { flex-direction: column; }
 /* Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes). */
 html.mk-mobile #hud.split-h .mk-touch,
 html.mk-mobile #hud.split-v .mk-touch { display: none; }
@@ -177,13 +170,6 @@ html.mk-mobile #hud .menu-back { top: 6px; left: 8px; font-size: 14px; padding: 
 #hud .split-btn { font-size: 15px; padding: 4px 14px; }
 #hud .split-btn.selected { background: #ef4135; }
 
-/* Mobile : minimap en haut à droite, à gauche de la pause (retour PO : en bas à gauche, le pouce du joystick la cachait).
- * Écran partagé : pas de contrôles tactiles, elle garde sa place sur la jointure (split.css). */
-html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-minimap {
-  left: auto; right: calc(env(safe-area-inset-right, 0px) + 62px);
-  top: calc(env(safe-area-inset-top, 0px) + 6px); bottom: auto;
-  transform: scale(0.56); transform-origin: top right;
-}
 /* La fiche « 1re fois » (brève) occupe ce coin : la minimap s'efface le temps de la lire. */
 html.mk-mobile #hud:not(.split-h):not(.split-v):has(.pw-card:not(.hidden)) .hud-minimap { visibility: hidden; }
 /* Ligne « RECORD » masquée sur petit écran. */
@@ -192,13 +178,5 @@ html.mk-mobile #hud:not(.split-h):not(.split-v):has(.pw-card:not(.hidden)) .hud-
   /* La fiche « 1re fois » explique déjà la signature : pas d'infobulle sous la jauge sur petit écran. */
   html.mk-mobile #hud .hud-sig-hint { display: none; }
 }
-/* Mobile : pas de bandeau info → pas de réserve en bas ; vitesse en haut (à gauche de l'objet), hors zone protégée. */
+/* Mobile : pas de bandeau info → pas de réserve en bas. */
 html.mk-mobile #hud.news-on > .hud-race:not(.split) { bottom: 0; }
-html.mk-mobile #hud .hud-speed {
-  left: auto; right: calc(50% + 48px); top: calc(env(safe-area-inset-top, 0px) + 2px); bottom: auto;
-  transform: none; text-align: right;
-}
-html.mk-mobile #hud .hud-speed-num { font-size: 30px; -webkit-text-stroke-width: 1.5px; }
-html.mk-mobile #hud .hud-speed-unit { font-size: 11px; }
-html.mk-mobile #hud .hud-boost { font-size: 11px; }
-html.mk-mobile #hud .hud-coins { font-size: 13px !important; }

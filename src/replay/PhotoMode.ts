@@ -183,9 +183,10 @@ export class PhotoMode {
     this.buildPanel();
   }
 
+  /** `label` en HTML : la touche clavier est dans `.kb-only`, masquée au doigt. */
   private button(parent: HTMLElement, label: string, onClick: () => void, cls = ''): HTMLButtonElement {
     const b = document.createElement('button');
-    b.textContent = label;
+    b.innerHTML = label;
     if (cls) b.className = cls;
     b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -198,7 +199,7 @@ export class PhotoMode {
   /** Bouton maintenu (tactile / souris) : `axis` += dir tant qu'il est enfoncé. */
   private holdButton(parent: HTMLElement, label: string, axis: keyof PhotoMode['hold'], dir: number): void {
     const b = document.createElement('button');
-    b.textContent = label;
+    b.innerHTML = label;
     const up = (): void => {
       this.hold[axis] = 0;
     };
@@ -227,7 +228,7 @@ export class PhotoMode {
     const p = this.panel;
     const mini = document.createElement('div');
     mini.className = 'mini';
-    mini.innerHTML = '<b>H</b> : panneau';
+    mini.innerHTML = '<span class="kb-only"><b>H</b> : panneau</span><span class="touch-only">☰ Réglages</span>';
     mini.style.cursor = 'pointer';
     mini.addEventListener('click', () => this.togglePanel());
     p.appendChild(mini);
@@ -235,10 +236,10 @@ export class PhotoMode {
     h.textContent = 'MODE PHOTO';
     p.appendChild(h);
     const fr = this.row('Filtre');
-    PHOTO_FILTERS.forEach((f, i) => this.filterBtns.push(this.button(fr, `${i + 1} ${FILTER_LABEL[f]}`, () => this.setFilter(f))));
+    PHOTO_FILTERS.forEach((f, i) => this.filterBtns.push(this.button(fr, `<span class="kb-only">${i + 1} </span>${FILTER_LABEL[f]}`, () => this.setFilter(f))));
     const ar = this.row('Affiche');
-    this.frameBtn = this.button(ar, 'V Cadre', () => this.setFrame(!this.frame));
-    this.button(ar, 'T Slogan', () => this.nextSlogan());
+    this.frameBtn = this.button(ar, '<span class="kb-only">V </span>Cadre', () => this.setFrame(!this.frame));
+    this.button(ar, '<span class="kb-only">T </span>Slogan', () => this.nextSlogan());
     const cam = this.row('Orbite');
     this.holdButton(cam, '◀', 'yaw', -1);
     this.holdButton(cam, '▶', 'yaw', 1);
@@ -248,19 +249,19 @@ export class PhotoMode {
     this.holdButton(zr, '+', 'zoom', -1);
     this.holdButton(zr, '−', 'zoom', 1);
     const fv = this.row('FOV');
-    this.holdButton(fv, '[ −', 'fov', -1);
-    this.holdButton(fv, '] +', 'fov', 1);
+    this.holdButton(fv, '<span class="kb-only">[ </span>−', 'fov', -1);
+    this.holdButton(fv, '<span class="kb-only">] </span>+', 'fov', 1);
     const rl = this.row('Roulis');
-    this.holdButton(rl, ', ↺', 'roll', -1);
-    this.holdButton(rl, '. ↻', 'roll', 1);
+    this.holdButton(rl, '<span class="kb-only">, </span>↺', 'roll', -1);
+    this.holdButton(rl, '<span class="kb-only">. </span>↻', 'roll', 1);
     const hr = this.row('HUD');
     this.hudBtn = this.button(hr, 'masqué', () => this.setHudHidden(!this.hudHidden));
-    this.button(hr, 'H panneau', () => this.togglePanel());
+    this.button(hr, '<span class="kb-only">H panneau</span><span class="touch-only">Réduire</span>', () => this.togglePanel());
     const act = this.row('');
-    this.button(act, 'Photo PNG (Entrée)', () => void this.save(), 'big');
-    this.button(act, 'Quitter (Échap)', () => this.onExit?.());
+    this.button(act, 'Photo PNG<span class="kb-only"> (Entrée)</span>', () => void this.save(), 'big');
+    this.button(act, 'Quitter<span class="kb-only"> (Échap)</span>', () => this.onExit?.());
     const keys = document.createElement('div');
-    keys.className = 'keys';
+    keys.className = 'keys kb-only';
     keys.textContent = 'Souris : glisser = orbite, molette = zoom · Flèches / ZQSD · + / − zoom · [ ] FOV · , . roulis';
     p.appendChild(keys);
   }
