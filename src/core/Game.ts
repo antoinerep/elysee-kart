@@ -47,6 +47,7 @@ import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
 import { GraphicsQuality } from '../render/Quality';
+import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
 import { AccessibilitySettings } from '../ui/AccessibilitySettings';
 import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
@@ -181,6 +182,9 @@ export class Game {
   readonly stats: GameStats = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0 };
   /** Perf — qualité graphique (préréglages + résolution dynamique, `render/Quality.ts`). */
   readonly graphics: GraphicsQuality;
+  /** Limite d'images par seconde choisie par le joueur (panneau Graphismes) et limiteur de la boucle. */
+  fpsCap: FpsCap = loadFpsCap();
+  readonly limiter = new FrameLimiter(this.fpsCap);
   /** Panneau « Graphismes » (touche G). */
   readonly graphicsSettings: GraphicsSettings;
   /** Panneau « Accessibilité » (titre, pause) : aides à la conduite, mode daltonien, contraste, mouvements réduits. */
@@ -478,6 +482,12 @@ export class Game {
       if (e.type === 'ring' && e.local && at) this.airRingView?.hit(at);
     });
     void initKeyboardLayout();
+    this.graphicsSettings.addChoice(
+      'Images par seconde',
+      () => FPS_CAP_LABELS[this.fpsCap],
+      () => this.setFpsCap(FPS_CAP_ORDER[(FPS_CAP_ORDER.indexOf(this.fpsCap) + 1) % FPS_CAP_ORDER.length]),
+      'gs-fps',
+    );
     this.graphicsSettings.addToggle(
       'Fantôme du record (course solo)',
       () => this.ghosts.recordGhostInRace,
@@ -1243,6 +1253,13 @@ export class Game {
     requestAnimationFrame(this.frame);
   }
 
+  /** Limite d'images par seconde (0 = sans limite), mémorisée. */
+  setFpsCap(cap: FpsCap, persist = true): void {
+    this.fpsCap = cap;
+    this.limiter.setLimit(cap);
+    if (persist) saveFpsCap(cap);
+  }
+
   /** Raccourci de test (`__game.start()`) : course d'essai immédiate, sans menus ni compte à rebours, avec bots. */
   start(): void {
     this.startRace({ characterId: 'philippe', difficulty: '150cc', skipCountdown: true, trackId: 'test' });
@@ -1409,7 +1426,7 @@ export class Game {
 
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
-    this.runFrame(now);
+    if (this.limiter.tick(now)) this.runFrame(now);
   };
 
   /** Onglet en arrière-plan (hôte en ligne) : le navigateur n'appelle plus `frame`, une minuterie prend la suite. */
@@ -1666,7 +1683,7 @@ export class Game {
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
-    if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart);
+    if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart, this.limiter.budgetMs);
   }
 
   // ───────────────────────── Replay instantané & mode photo (src/replay) ─────────────────────────

@@ -113,7 +113,9 @@ export interface GameDebugApi {
   /** Mode mobile (contrôles tactiles, qualité) — `enabled` false sur desktop sans `?mobile=1`. */
   mobile: MobileDebug;
   /** Perf — qualité graphique : préréglage, pixelRatio courant, palier de résolution dynamique, piloté ou non. */
-  readonly graphics: { preset: string; pixelRatio: number; dynLevel: number; dynChanges: number; managed: boolean; programs: number };
+  readonly graphics: { preset: string; pixelRatio: number; dynLevel: number; dynChanges: number; managed: boolean; programs: number; fpsCap: number; refreshMs: number; divisor: number };
+  /** Limite d'images par seconde (0 = sans limite), non mémorisée. */
+  setFpsCap(cap: 0 | 30 | 60): void;
   setGraphicsPreset(p: 'auto' | 'high' | 'medium' | 'low'): void;
   /** Mode Bataille « Débat télévisé » : état (ballons, éliminés, vainqueur…), null hors bataille. */
   readonly battle: BattleDebug | null;
@@ -454,8 +456,12 @@ window.__game = {
       dynChanges: g.dynChanges,
       managed: g.managed,
       programs: game.renderer.info.programs?.length ?? 0,
+      fpsCap: game.fpsCap,
+      refreshMs: game.limiter.period,
+      divisor: game.limiter.divisor,
     };
   },
+  setFpsCap: (cap) => game.setFpsCap(cap, false),
   setGraphicsPreset: (p) => game.graphics.setPreset(p),
   get battle() {
     return game.battle?.debug() ?? null;

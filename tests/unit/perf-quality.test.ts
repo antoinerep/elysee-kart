@@ -207,3 +207,13 @@ describe('Passes de rendu sans re-sélection de programme', () => {
     expect(optimizeRenderPasses(root)).toBe(0); // idempotent
   });
 });
+
+describe('budget du limiteur', () => {
+  it('30 images par seconde choisies : 33 ms par image ne font pas baisser la qualité', () => {
+    const d = new DynamicResolution();
+    for (let i = 0; i < 300; i++) d.push(33.3, 6, 33.3);
+    expect(d.level).toBe(0);
+    for (let i = 0; i < 300; i++) d.push(45, 45, 33.3);
+    expect(d.level).toBeGreaterThan(0);
+  });
+});

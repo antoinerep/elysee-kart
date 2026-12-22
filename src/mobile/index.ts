@@ -332,7 +332,8 @@ export function setupMobile(game: Game): MobileDebug {
     }
     updateFar(game.cameraRig.camera, game.scene, QUALITY_PRESETS[quality].maxFar);
     if (!forcedQuality && quality === 'mobile' && game.mode === 'race' && !game.paused && game.stats.fps > 0) {
-      lowFor = game.stats.fps < AUTO_LOW_FPS ? lowFor + dt : 0;
+      // seuil relatif à la cadence visée : à 30 images par seconde choisies, 30 n'est pas un signe de faiblesse
+      lowFor = game.stats.fps < AUTO_LOW_FPS * Math.min(1, 1000 / 60 / game.limiter.budgetMs) ? lowFor + dt : 0;
       if (lowFor > AUTO_LOW_DELAY) api.setQuality('low');
     }
   };

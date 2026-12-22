@@ -55,6 +55,8 @@ export const DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.0, shadowMapSize: 1024 },
   { pixelRatio: 0.85, shadowMapSize: 1024 },
 ];
+/** Budget de référence des seuils ci-dessous (ms) : 60 images par seconde. */
+export const DYN_REF_MS = 1000 / 60;
 /** Fenêtre de moyenne (s). */
 export const DYN_WINDOW = 1;
 /** Baisse d'un palier si le temps de frame moyen dépasse (ms). */
@@ -109,8 +111,12 @@ export class DynamicResolution {
     this.winTime = 0;
   }
 
-  /** Un échantillon : durée de la frame (ms, entre deux rAF) et travail mesuré (ms, CPU + attente GPU). */
-  push(frameMs: number, workMs = frameMs): boolean {
+  /**
+   * Un échantillon : durée de la frame (ms, entre deux images rendues) et travail mesuré (ms, CPU + attente GPU).
+   * `budgetMs` = intervalle visé par le limiteur : les seuils, définis pour 60 images par seconde, s'y adaptent
+   * (à 30 images par seconde, 33 ms par image n'est pas un retard).
+   */
+  push(frameMs: number, workMs = frameMs, budgetMs = DYN_REF_MS): boolean {
     if (!(frameMs > 0) || frameMs > DYN_HITCH_MS) return false;
     const dt = frameMs / 1000;
     this.sinceChange += dt;
@@ -125,7 +131,8 @@ export class DynamicResolution {
     const work = this.sumWork / this.count;
     this.clearWindow();
     if (this.sinceChange < DYN_COOLDOWN) return false;
-    if (mean > DYN_DOWN_MS && this.level < this.levels.length - 1) {
+    const k = budgetMs / DYN_REF_MS;
+    if (mean > DYN_DOWN_MS * k && this.level < this.levels.length - 1) {
       // rechute juste après une remontée : on bloque la remontée de plus en plus longtemps
       if (this.sinceUp < DYN_RELAPSE) this.upBlockLen = Math.min(DYN_UP_BLOCK_MAX, this.upBlockLen * 2);
       this.upBlock = this.upBlockLen;
@@ -133,7 +140,7 @@ export class DynamicResolution {
       this.sinceChange = 0;
       return true;
     }
-    const fast = mean < DYN_UP_MS || (mean <= DYN_VSYNC_MS && work < DYN_UP_WORK_MS);
+    const fast = mean < DYN_UP_MS || (mean <= DYN_VSYNC_MS * k && work < DYN_UP_WORK_MS);
     if (fast && this.level > 0 && this.upBlock <= 0) {
       this.level--;
       this.sinceChange = 0;
@@ -248,9 +255,9 @@ export class GraphicsQuality {
   }
 
   /** À chaque frame de course active : alimente la résolution dynamique (Auto uniquement). */
-  update(frameMs: number, workMs: number): void {
+  update(frameMs: number, workMs: number, budgetMs = DYN_REF_MS): void {
     if (!this.managed || !this.settings.dynamic) return;
-    if (this.dyn.push(frameMs, workMs)) {
+    if (this.dyn.push(frameMs, workMs, budgetMs)) {
       this.dynChanges++;
       this.apply();
     }
