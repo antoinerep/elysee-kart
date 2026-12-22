@@ -14,9 +14,11 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | écrit et assemblé, en test avant publication |
 | 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | **publié le 2026-12-22** |
 | 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | haute | faible | **fait** : les pièces ne comptent plus en vol |
-| 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | en cours, puis publication en **v0.5** (demande du PO) |
+| 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | **publié le 2026-12-22 (v0.5.0)** |
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit et assemblé, en test avant publication |
-| 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | écrit, tests à terminer ; sort avec ou juste après la v0.5 |
+| 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | écrit, en test avec le mobile |
+| 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | écrit, sort avec le mobile |
+| 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | en cours |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | à faire, avant les nouveaux pilotes |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
