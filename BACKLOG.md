@@ -18,6 +18,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit et assemblé, en test avant publication |
 | 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | écrit, en test avec le mobile |
 | 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | écrit, sort avec le mobile |
+| 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | en cours |
 | 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | en cours |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | à faire, avant les nouveaux pilotes |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
