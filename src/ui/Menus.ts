@@ -235,6 +235,8 @@ function loadDifficulty(): number {
 function onPress(e: HTMLElement, fn: () => void): void {
   e.addEventListener('pointerdown', fn);
 }
+/** Au doigt : bouton de validation de l'écran pilote (texte regroupé pour la traduction). */
+const PICK_LABEL = 'Choisir';
 const GRID_COLS = 8;
 /** Variantes (agent-track-artist) — index de la ligne « Variante » de l'écran circuit (hors 0..3 existants). */
 const VARIANT_ROW = 4;
@@ -582,6 +584,13 @@ export class Menus {
       this.nav('back');
     });
     this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
+    // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide. Hors de la boîte : ne défile pas.
+    this.pickButton = el('button', 'menu-btn pick-btn', this.charScreen, PICK_LABEL);
+    this.pickButton.addEventListener('click', () => {
+      this.tapped = '';
+      this.nav('confirm');
+    });
+    window.addEventListener('pointerdown', (e) => (this.lastPointer = e.pointerType), true);
     const grid = el('div', 'char-grid', cbox);
     characters.forEach((c, i) => {
       const card = el('div', `char-card${c.unlocked ? '' : ' locked'}`, grid);
@@ -592,7 +601,7 @@ export class Menus {
       onPress(card, () => this.selectChar(i));
       card.addEventListener('click', () => {
         this.selectChar(i);
-        this.nav('confirm');
+        if (this.tapConfirms(`char${i}`)) this.nav('confirm');
       });
       this.charCards.push(card);
     });
@@ -651,7 +660,7 @@ export class Menus {
       onPress(card, hover);
       card.addEventListener('click', () => {
         this.selectTrack(i);
-        if (t.available) this.launch();
+        if (this.tapConfirms(`track${i}`) && t.available) this.launch();
       });
       this.trackCards.push(card);
     });
@@ -769,6 +778,7 @@ export class Menus {
 
   show(s: MenuScreen | null): void {
     this.screen = s;
+    this.tapped = '';
     this.title.classList.toggle('hidden', s !== 'title');
     this.charScreen.classList.toggle('hidden', s !== 'character');
     this.trackScreen.classList.toggle('hidden', s !== 'track');
@@ -951,8 +961,24 @@ export class Menus {
     this.onStart?.(this.selection);
   }
 
+  private readonly pickButton: HTMLButtonElement;
+  /** Type du dernier pointeur : au doigt il n'y a pas de survol, le 1er appui sert à consulter. */
+  private lastPointer = '';
+  private tapped = '';
+
+  /** Ce clic valide-t-il la carte `key` ? Souris : toujours. Doigt : seulement au 2e appui sur la même carte. */
+  private tapConfirms(key: string): boolean {
+    if (this.lastPointer !== 'touch' || this.tapped === key) {
+      this.tapped = '';
+      return true;
+    }
+    this.tapped = key;
+    return false;
+  }
+
   private selectChar(i: number): void {
     this.charSel = i;
+    this.pickButton.disabled = i < this.characters.length && (!this.characters[i].unlocked || (this.players > 1 && this.charStep === 1 && i === this.p1Char));
     this.allCharCards().forEach((c, j) => c.classList.toggle('selected', j === i));
     if (i >= this.characters.length) {
       this.charDetail.innerHTML = `<div class="cd-head"><b style="color:#ffd23f">+ Mon pilote</b> <small>Atelier</small></div>
@@ -1210,7 +1236,7 @@ export class Menus {
       onPress(card, () => this.selectChar(i));
       card.addEventListener('click', () => {
         this.selectChar(i);
-        this.nav('confirm');
+        if (this.tapConfirms(`char${i}`)) this.nav('confirm');
       });
       grid?.insertBefore(card, this.plusCard);
       this.persoCards.push(card);

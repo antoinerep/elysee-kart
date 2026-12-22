@@ -11,15 +11,16 @@ import type { MenuTrack } from '../ui/Menus';
 import { DIFFICULTY_CHOICES } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
-import { NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
+import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
+import { attachCodePad } from './CodePad';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { EMOTE_COUNT, emoteLabels } from './emotes';
 import { buildTurnConfig } from './turn';
 import { BOT_ICON, HUMAN_ICON, humanColor } from '../core/humans';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
-import { seatCount } from './seats';
+import { defaultDuoName, seatCount } from './seats';
 import { FinishUI } from './FinishUI';
 import { startBackgroundTicker } from './backgroundTicker';
 import { shouldUseMobile } from '../mobile/detect';
@@ -65,6 +66,38 @@ const DUO_TEXT = {
   signature: 'signature',
   pads: 'ou manettes : 1re → J1, 2e → J2',
 } as const;
+
+/** Textes du changement de pseudo dans le salon (regroupés pour la traduction). */
+const RENAME_TEXT = {
+  edit: ['Changer mon pseudo', 'Changer le pseudo de J2'],
+  field: ['Votre pseudo', 'Pseudo de J2'],
+  ok: 'Valider le pseudo',
+  placeholder: 'Député·e',
+} as const;
+
+/** Contenu d'une ligne de la liste des joueurs. */
+interface RowParts {
+  swatch: string;
+  color: string;
+  name: string;
+  ready: string;
+  pingCls: string;
+  ping: string;
+}
+
+/**
+ * Ligne d'un joueur de CE poste : gardée d'un rendu à l'autre (l'état du salon arrive chaque seconde), pour ne perdre
+ * ni la saisie en cours, ni le focus.
+ */
+interface OwnRow {
+  li: HTMLLIElement;
+  swatch: HTMLElement;
+  name: HTMLElement;
+  ready: HTMLElement;
+  ping: HTMLElement;
+  input: HTMLInputElement;
+  btn: HTMLButtonElement;
+}
 
 /** « ↑ ← ↓ → · drift X · objet Y · signature Z », touches réellement attribuées. */
 function keysText(b: KeyBindings): string {
@@ -124,6 +157,10 @@ export class LobbyUI {
   private readonly roomCode: HTMLElement;
   private readonly roomLink: HTMLElement;
   private readonly playersList: HTMLElement;
+  /** Mes lignes de la liste (J1, J2), avec leur crayon et leur champ de pseudo. */
+  private readonly ownRows: readonly OwnRow[];
+  /** Pseudo en cours de saisie : 0 = J1, 1 = J2, -1 = aucun. */
+  private editing = -1;
   private readonly charsGrid: HTMLElement;
   private readonly settingsSet: HTMLFieldSetElement;
   private readonly trackSel: HTMLSelectElement;
@@ -252,7 +289,7 @@ export class LobbyUI {
     const n2 = el('label', '', fields, DUO_TEXT.name);
     this.duoName = el('input', '', n2);
     this.duoName.type = 'text';
-    this.duoName.maxLength = 12;
+    this.duoName.maxLength = NET_NAME_MAX;
     this.duoName.placeholder = 'J2';
     this.duoName.dataset.testid = 'net-duo-name';
     this.duoName.value = load(NAME2_KEY, '');
@@ -273,16 +310,17 @@ export class LobbyUI {
     this.renderKeys();
     this.duoName.addEventListener('change', () => {
       save(NAME2_KEY, this.duoName.value.trim());
-      this.session?.setDuoName(this.duoName.value);
+      this.session?.setName(this.duoName.value, 1);
     });
-    const nameRow = el('div', 'net-row', this.home, '<label for="net-name">Pseudo</label>');
+    const nameRow = el('div', 'net-row net-name-row', this.home, '<label for="net-name">Pseudo</label>');
     this.nameInput = el('input', '', nameRow);
     this.nameInput.type = 'text';
     this.nameInput.id = 'net-name';
-    this.nameInput.maxLength = 12;
+    this.nameInput.maxLength = NET_NAME_MAX;
     this.nameInput.value = load(NAME_KEY, '');
     this.nameInput.placeholder = 'Député·e';
     this.nameInput.dataset.testid = 'net-name';
+    this.nameInput.addEventListener('change', () => save(NAME_KEY, this.nameInput.value.trim()));
     const createRow = el('div', 'net-row', this.home);
     const createBtn = el('button', 'net-btn primary', createRow, 'Créer un salon');
     createBtn.dataset.testid = 'net-create';
@@ -307,6 +345,7 @@ export class LobbyUI {
     this.codeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') void this.join(this.codeInput.value);
     });
+    attachCodePad(this.root, this.codeInput, (code) => void this.join(code)); // mobile : pavé intégré, sans clavier système
     // Liste publique des salons (annonces Nostr, sans serveur)
     const pub = el('div', 'net-public', this.home);
     el('b', '', pub, 'Salons publics');
@@ -359,6 +398,7 @@ export class LobbyUI {
     el('b', '', left, 'Députés présents');
     this.playersList = el('ul', 'net-players', left);
     this.playersList.dataset.testid = 'net-players';
+    this.ownRows = [this.makeOwnRow(0), this.makeOwnRow(1)];
     const emotes = el('div', 'net-emotes', left);
     emotes.dataset.testid = 'net-emotes';
     for (let i = 0; i < EMOTE_COUNT; i++) {
@@ -506,6 +546,10 @@ export class LobbyUI {
       (list.find((e) => e.classList.contains('net-seat-card') && e.classList.contains('on')) ?? list[0])?.focus();
       return true;
     }
+    if (this.editing >= 0 && cur === this.ownRows[this.editing].input && (a === 'back' || a === 'confirm')) {
+      this.endEdit(a === 'confirm', true);
+      return true;
+    }
     if (a === 'back') {
       if (!this.session) this.close();
       return true;
@@ -618,6 +662,7 @@ export class LobbyUI {
   }
 
   hide(): void {
+    this.endEdit(false);
     this.root.classList.add('hidden');
     this.stopWatching();
   }
@@ -833,38 +878,169 @@ export class LobbyUI {
     }
   }
 
+  /* ───────────── Changer de pseudo dans le salon ───────────── */
+
+  private makeOwnRow(local: number): OwnRow {
+    const li = el('li', `net-player me${local === 1 ? ' net-player-duo' : ''}`, null);
+    if (local === 1) li.dataset.testid = 'net-player-duo';
+    const swatch = el('span', 'net-swatch', li);
+    const name = el('span', 'net-pname', li);
+    const input = el('input', 'net-rename-input', li);
+    input.type = 'text';
+    input.maxLength = NET_NAME_MAX;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.enterKeyHint = 'done';
+    input.setAttribute('aria-label', RENAME_TEXT.field[local]);
+    input.dataset.testid = local === 1 ? 'net-rename-input2' : 'net-rename-input';
+    const ready = el('span', 'net-ready on', li);
+    const ping = el('span', 'net-ping', li);
+    const btn = el('button', 'net-rename', li, '✏️');
+    btn.type = 'button';
+    btn.title = RENAME_TEXT.edit[local];
+    btn.setAttribute('aria-label', RENAME_TEXT.edit[local]);
+    btn.dataset.testid = local === 1 ? 'net-rename2' : 'net-rename';
+    // Le bouton ne prend pas le focus au champ : sinon la perte de focus validerait, puis le clic rouvrirait la saisie.
+    btn.addEventListener('mousedown', (e) => {
+      if (this.editing === local) e.preventDefault();
+    });
+    btn.addEventListener('click', () => {
+      if (this.editing === local) this.endEdit(true, true);
+      else this.startEdit(local);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+      e.preventDefault(); // sinon « Entrée » actionne aussi le crayon, qui reçoit le focus
+      this.endEdit(e.key === 'Enter', true);
+    });
+    input.addEventListener('blur', () => {
+      // Changement d'onglet : le champ reste l'élément actif, la saisie continue au retour.
+      if (this.editing === local && document.activeElement !== input) this.endEdit(true);
+    });
+    return { li, swatch, name, ready, ping, input, btn };
+  }
+
+  private localName(local: number): string {
+    const me = this.session?.me;
+    return (local === 1 ? me?.duo?.name : me?.name) ?? '';
+  }
+
+  private startEdit(local: number): void {
+    if (!this.session?.canRename) return;
+    this.endEdit(true);
+    const r = this.ownRows[local];
+    const me = this.session.me;
+    this.editing = local;
+    r.input.value = this.localName(local);
+    r.input.placeholder = local === 1 ? defaultDuoName(me?.name ?? '') : RENAME_TEXT.placeholder;
+    r.li.classList.add('editing');
+    r.btn.textContent = '✓';
+    r.btn.title = RENAME_TEXT.ok;
+    r.btn.setAttribute('aria-label', RENAME_TEXT.ok);
+    r.input.focus(); // dans le geste de l'utilisateur : ouvre le clavier du téléphone
+    r.input.select();
+  }
+
+  /** Ferme la saisie du pseudo (validée ou non) ; `refocus` : rend le focus au crayon (clavier, manette). */
+  private endEdit(commit: boolean, refocus = false): void {
+    const local = this.editing;
+    if (local < 0) return;
+    this.editing = -1;
+    const r = this.ownRows[local];
+    r.li.classList.remove('editing');
+    r.btn.textContent = '✏️';
+    r.btn.title = RENAME_TEXT.edit[local];
+    r.btn.setAttribute('aria-label', RENAME_TEXT.edit[local]);
+    if (refocus) r.btn.focus();
+    else r.input.blur();
+    const v = r.input.value.trim();
+    if (!commit || v === this.localName(local) || !this.session?.setName(v, local)) return;
+    // Mémorisé comme à l'accueil (mêmes clés), et repris dans ses champs.
+    save(local === 1 ? NAME2_KEY : NAME_KEY, v);
+    if (local === 0) this.nameInput.value = v;
+  }
+
+  /** Lignes des joueurs : les miennes restent en place dans la page, les autres sont reconstruites autour. */
+  private renderPlayers(s: NetSession, st: LobbyState): void {
+    const list = this.playersList;
+    const me = s.me;
+    const keep = [!!me, !!me?.duo];
+    if (this.editing >= 0 && (!keep[this.editing] || !s.canRename)) this.endEdit(false);
+    for (const n of [...list.children]) if (!this.ownRows.some((r, i) => keep[i] && r.li === n)) n.remove();
+    let cursor = list.firstChild;
+    const place = (li: HTMLElement): void => {
+      if (li === cursor) cursor = li.nextSibling;
+      else list.insertBefore(li, cursor);
+    };
+    const own = (local: number, r: RowParts): void => {
+      const o = this.ownRows[local];
+      o.swatch.style.background = r.swatch;
+      o.name.style.color = r.color;
+      o.name.innerHTML = r.name;
+      o.ready.textContent = r.ready;
+      o.ping.className = `net-ping ${r.pingCls}`;
+      o.ping.innerHTML = r.ping;
+      o.btn.classList.toggle('off', !s.canRename);
+      o.btn.disabled = !s.canRename;
+      place(o.li);
+    };
+    const other = (cls: string, r: RowParts): HTMLLIElement => {
+      const li = el('li', `net-player${cls}`, null, `<span class="net-swatch" style="background:${r.swatch}"></span>
+        <span class="net-pname" style="color:${r.color}">${r.name}</span>
+        <span class="net-ready on">${r.ready}</span>
+        <span class="net-ping ${r.pingCls}">${r.ping}</span>`);
+      place(li);
+      return li;
+    };
+    const badge = (on: boolean | undefined): string => (on ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : '');
+    const charOf = (id: string): CharacterDef | undefined => CHARACTERS.find((x) => x.id === id);
+    let seat = 0;
+    for (const p of st.players) {
+      const mine = p === me;
+      const c = charOf(p.char);
+      const row: RowParts = {
+        swatch: c ? hexColor(c.colors.body) : '#888',
+        color: humanColor(seat++),
+        name: `${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${badge(p.assist)}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}${p.duo ? ' · 👥 2 sur ce poste' : ''}</small>`,
+        ready: p.host ? 'hôte' : 'joueur',
+        pingCls: p.host ? '' : p.ping < NET_PING_WARN ? 'good' : p.ping < NET_PING_BAD ? 'warn' : 'bad',
+        ping: p.host ? '' : `${p.relay ? '<span class="net-relay" title="Connexion relayée">⇄ relayé</span> ' : ''}${p.ping} ms`,
+      };
+      if (mine) own(0, row);
+      else {
+        const li = other('', row);
+        if (s.isHost && !p.host) {
+          const k = el('button', 'net-kick', li, '✕');
+          k.title = 'Exclure';
+          k.addEventListener('click', () => s.kick(p.id));
+        } else el('span', '', li);
+      }
+      if (p.duo) {
+        // J2 du même poste : même ping, une place de plus.
+        const c2 = charOf(p.duo.char);
+        const row2: RowParts = {
+          swatch: c2 ? hexColor(c2.colors.body) : '#888',
+          color: humanColor(seat++),
+          name: `↳ ${HUMAN_ICON} ${esc(p.duo.name)}${badge(p.duo.assist)}<small>${esc(c2?.name ?? p.duo.char)} · J2 de ${esc(p.name)}</small>`,
+          ready: 'J2',
+          pingCls: '',
+          ping: '',
+        };
+        if (mine) own(1, row2);
+        else {
+          const li = other(' net-player-duo', row2);
+          li.dataset.testid = 'net-player-duo';
+          el('span', '', li);
+        }
+      }
+    }
+  }
+
   private render(st: LobbyState): void {
     const s = this.session;
     if (!s) return;
     const meId = s.selfId;
-    // Joueurs
-    this.playersList.innerHTML = '';
-    let seat = 0;
-    for (const p of st.players) {
-      const c = CHARACTERS.find((x) => x.id === p.char);
-      const li = el('li', `net-player${p.id === meId ? ' me' : ''}`, this.playersList);
-      const pingCls = p.host ? '' : p.ping < NET_PING_WARN ? 'good' : p.ping < NET_PING_BAD ? 'warn' : 'bad';
-      li.innerHTML = `<span class="net-swatch" style="background:${c ? hexColor(c.colors.body) : '#888'}"></span>
-        <span class="net-pname" style="color:${humanColor(seat)}">${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${p.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}${p.duo ? ' · 👥 2 sur ce poste' : ''}</small></span>
-        <span class="net-ready on">${p.host ? 'hôte' : 'joueur'}</span>
-        <span class="net-ping ${pingCls}">${p.host ? '' : `${p.relay ? '<span class="net-relay" title="Connexion relayée">⇄ relayé</span> ' : ''}${p.ping} ms`}</span>`;
-      if (s.isHost && !p.host) {
-        const k = el('button', 'net-kick', li, '✕');
-        k.title = 'Exclure';
-        k.addEventListener('click', () => s.kick(p.id));
-      } else el('span', '', li);
-      seat++;
-      if (p.duo) {
-        // J2 du même poste : même ping, une place de plus.
-        const c2 = CHARACTERS.find((x) => x.id === p.duo?.char);
-        const li2 = el('li', `net-player net-player-duo${p.id === meId ? ' me' : ''}`, this.playersList);
-        li2.dataset.testid = 'net-player-duo';
-        li2.innerHTML = `<span class="net-swatch" style="background:${c2 ? hexColor(c2.colors.body) : '#888'}"></span>
-          <span class="net-pname" style="color:${humanColor(seat)}">↳ ${HUMAN_ICON} ${esc(p.duo.name)}${p.duo.assist ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : ''}<small>${esc(c2?.name ?? p.duo.char)} · J2 de ${esc(p.name)}</small></span>
-          <span class="net-ready on">J2</span><span class="net-ping"></span><span></span>`;
-        seat++;
-      }
-    }
+    this.renderPlayers(s, st);
     const seats = seatCount(st.players);
     // Bots (complètent la grille) : distincts des joueurs.
     const nBots = st.settings.bots ? Math.max(0, RACE_RACERS - seats) : 0;
@@ -896,7 +1072,12 @@ export class LobbyUI {
     if (meP) this.duoWanted = !!meP.duo;
     this.oneCard.disabled = this.duoCard.disabled = st.inRace;
     this.renderSeats();
-    if (meP?.duo && document.activeElement !== this.duoName) this.duoName.value = meP.duo.name;
+    if (meP?.duo && document.activeElement !== this.duoName) {
+      // Pseudo par défaut : montré en filigrane, pour qu'il continue de suivre celui de J1.
+      const def = defaultDuoName(meP.name);
+      this.duoName.placeholder = def;
+      this.duoName.value = meP.duo.name === def ? '' : meP.duo.name;
+    }
     for (const [id, b] of this.charButtons2) {
       const owner = ownerOf(id, 1);
       b.classList.toggle('mine', id === mine2);
@@ -978,6 +1159,7 @@ export class LobbyUI {
   }
 
   leave(): void {
+    this.endEdit(false);
     this.finish.reset();
     this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
@@ -993,6 +1175,7 @@ export class LobbyUI {
   }
 
   private onClosed(reason: string): void {
+    this.endEdit(false);
     this.finish.reset();
     this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);

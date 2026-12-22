@@ -1,0 +1,168 @@
+/*
+ * Disposition des commandes tactiles et du HUD en course sur téléphone (568×320 → 932×430, encoche comprise).
+ *
+ *   côté DIRECTION (S)                    centre                        côté BOUTONS (B)
+ *  ┌ chrono   position ── objet · signature ─────────────── minimap · pause ┐
+ *  │          vitesse        feux, GO !                               ↺       │
+ *  │ bandeaux pièces                                                  💬 (en ligne) │
+ *  │ joystick        sous-titre · jauge de drift    FREIN · OBJET (GAZ) · DRIFT (SIGNATURE) │
+ *
+ * Chaque élément donne seulement sa distance `--x` au bord de son côté ; `html.mk-left` (gaucher) échange les côtés :
+ * la minimap et la pause suivent les boutons, jamais du côté du joystick (qui se pose sous le pouce, n'importe où).
+ * Réglages du joueur (pause) : `--mk-size` (taille) et `--mk-up` (hauteur), posés par TouchControls.
+ * Écran partagé (manettes) : aucun contrôle tactile, sa propre mise en page (split.css) s'applique.
+ */
+html.mk-mobile {
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --vh: 100vh;
+  --mk-size: 1;
+  --mk-up: 0px;
+  --m: 14px; /* marge des commandes au bord */
+  --chips: 140px; /* pause + ↺ + émotes, empilés dans le coin : SIGNATURE reste dessous */
+  /* Unité des boutons (≈ 1 px) : la taille choisie, réduite si DRIFT + SIGNATURE ne tiennent pas sous les pastilles. */
+  --px: 1px;
+  --u: min(var(--mk-size) * var(--px), (var(--vh) - var(--st) - var(--sb) - var(--chips) - var(--m) - 8px - var(--mk-up)) / 162);
+  --stick: 1; /* échelle du joystick au repos */
+  --map: 0.56; /* échelle de la minimap (180 px) */
+  --x2: 156px; /* 2e colonne du côté S : position, vitesse, pièces */
+  /* Couloir de la jauge de drift, entre le joystick au repos et FREIN. */
+  --gauge-s: calc(var(--m) + 160px * var(--stick) + 10px);
+  --gauge-b: calc(var(--m) + 226 * var(--u) + 30px);
+}
+@supports (height: 100dvh) { html.mk-mobile { --vh: 100dvh; } }
+@media (min-height: 501px) { html.mk-mobile { --px: 1.16px; } } /* tablette */
+@media (max-width: 640px) { html.mk-mobile { --stick: 0.7; --map: 0.5; --x2: 128px; } }
+
+/* ───── Côtés ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) :is(.hud-timer, .hud-pos, .hud-speed, .pw-banners, .battle-board, .battle-clock, .mk-gyro-ask) { left: calc(var(--sl) + var(--x)); right: auto; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) :is(.hud-timer, .hud-pos, .hud-speed, .pw-banners, .battle-board, .battle-clock, .mk-gyro-ask) { left: auto; right: calc(var(--sr) + var(--x)); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) :is(.mk-btn, .mk-top, .hud-minimap, .pw-card, .net-emote-fab, .net-emote-wheel, .net-hud-ping, .rp-prompt) { left: auto; right: calc(var(--sr) + var(--x)); }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) :is(.mk-btn, .mk-top, .hud-minimap, .pw-card, .net-emote-fab, .net-emote-wheel, .net-hud-ping, .rp-prompt) { left: calc(var(--sl) + var(--x)); right: auto; }
+
+/* ───── Joystick et zones de toucher ───── */
+html.mk-left .mk-zone-left { left: auto; right: 0; }
+html.mk-left .mk-zone-right { left: 0; right: auto; }
+.mk-stick-base.idle {
+  left: calc(var(--sl) + var(--m) + 80px * var(--stick));
+  top: calc(100% - var(--sb) - var(--m) - 80px * var(--stick));
+  transform: scale(var(--stick));
+}
+html.mk-left .mk-stick-base.idle { left: calc(100% - var(--sr) - var(--m) - 80px * var(--stick)); }
+
+/* ───── Boutons (en unités --u) ───── */
+.mk-btn { width: calc(var(--d) * var(--u)); height: calc(var(--d) * var(--u)); font-size: calc(var(--f) * var(--u)); bottom: calc(var(--sb) + var(--mk-up) + var(--y)); }
+.mk-btn small { font-size: calc(9 * var(--u)); }
+.mk-drift { --d: 96; --f: 18; --x: var(--m); --y: var(--m); }
+.mk-item { --d: 72; --f: 14; --x: calc(var(--m) + 96 * var(--u) + 10px); --y: var(--m); }
+.mk-brake { --d: 58; --f: 12; --x: calc(var(--m) + 168 * var(--u) + 20px); --y: var(--m); }
+.mk-sig { --d: 66; --f: 11; --x: calc(var(--m) + 15 * var(--u)); --y: calc(var(--m) + 96 * var(--u) + 8px); }
+.mk-gas { --d: 72; --f: 14; --x: calc(var(--m) + 96 * var(--u) + 10px); --y: calc(var(--m) + 72 * var(--u) + 10px); }
+
+/* ───── Coin : pause, ↺, émotes ; minimap à côté ───── */
+.mk-top { --x: 8px; top: calc(var(--st) + 6px); flex-direction: column; gap: 4px; }
+html.mk-mobile #hud .net-emote-fab { --x: 8px; top: calc(var(--st) + 94px); width: 44px; height: 40px; border-radius: 20px; }
+html.mk-mobile #hud .net-emote-wheel { --x: 110px; top: calc(var(--st) + 112px); }
+html.mk-mobile #hud .net-hud-ping { --x: 60px; top: calc(var(--st) + 112px); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-minimap { --x: 56px; top: calc(var(--st) + 6px); bottom: auto; transform: scale(var(--map)); transform-origin: top right; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .hud-minimap { transform-origin: top left; }
+.mk-gyro-ask { --x: 12px; top: calc(var(--st) + 122px); }
+
+/* ───── Chrono, position, vitesse, pièces ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-timer { --x: 12px; top: calc(var(--st) + 6px); display: flex; flex-direction: column; align-items: flex-start; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .hud-timer { align-items: flex-end; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-laptime { font-size: 24px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-best { font-size: 13px; white-space: nowrap; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-pos { --x: var(--x2); top: calc(var(--st) + 2px); bottom: auto; white-space: nowrap; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-pos-num { font-size: 40px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-pos-total { font-size: 20px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-speed { --x: var(--x2); top: calc(var(--st) + 42px); bottom: auto; transform: none; text-align: left; white-space: nowrap; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) :is(.hud-timer, .hud-speed, .hud-pos) { text-align: right; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-speed-num { font-size: 26px; line-height: 1; -webkit-text-stroke-width: 1.5px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-speed-unit { font-size: 11px; margin-left: 3px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-coins { font-size: 13px !important; margin-top: 0 !important; line-height: 1.15 !important; }
+/* « BOOST » : pas la place d'une ligne de plus, le chiffre de la vitesse vire à l'orange. */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-boost { display: none; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-speed:has(.hud-boost.on) .hud-speed-num { color: #ff9a1f; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-lap-delta { font-size: 15px !important; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-record-banner { font-size: 11px; line-height: 1.15; margin-top: 1px; padding: 1px 6px; white-space: normal; max-width: calc(var(--x2) - 20px); }
+@media (max-width: 640px) {
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-laptime { font-size: 19px; }
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-best { font-size: 11px; }
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-lap-delta { font-size: 13px !important; }
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-pos-num { font-size: 32px; }
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-pos-total { font-size: 16px; }
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-speed { top: calc(var(--st) + 35px); }
+  html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-speed-num { font-size: 22px; }
+}
+
+/* ───── Objet + signature : la jauge part au ras de la case, vers la minimap ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-items { top: calc(var(--st) + 4px); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-sig { left: calc(50% + 36px); right: auto; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .hud-sig { left: auto; right: calc(50% + 36px); }
+@media (max-width: 700px) { html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-sig { width: 130px; } }
+
+/* ───── Feux, « GO ! » et messages courts : sous la grappe de l'objet, donc sous les pièces ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) { --low: 64px; }
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) { --low: 90px; } /* sous le bandeau de consigne */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-lights { top: calc(var(--st) + var(--low)); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-popup { top: calc(var(--st) + var(--low) + 21px); font-size: clamp(18px, 3.3vw, 26px); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-race:has(.hud-lights:not(.hidden)) .hud-popup { top: calc(var(--st) + var(--low) + 52px); }
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-race:has(.hud-lights:not(.hidden)) .hud-items { visibility: hidden; }
+html.mk-mobile #hud .hud-toast { top: calc(var(--st) + 8px); width: max-content; max-width: 60vw; text-align: center; font-size: 14px; }
+html.mk-mobile #hud .hud-toast:not(.show) { transform: translate(-50%, calc(-100% - 60px)); }
+
+/* ───── Bandeaux d'action, fiche « 1re fois » (elle prend la place de la minimap et de la jauge) ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-banners { --x: 12px; top: calc(var(--st) + 122px); align-items: flex-start; max-width: 32vw; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .pw-banners { align-items: flex-end; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card { --x: 56px; top: calc(var(--st) + 6px); width: min(210px, 33.3vw - max(var(--sl), var(--sr)) - 58px); max-height: 130px; overflow: hidden; animation: none; padding: 6px 8px; font-size: 11px; line-height: 1.25; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card-head { gap: 6px; padding-bottom: 3px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card-head b { font-size: 13px; line-height: 1.1; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card p { margin-top: 3px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v):has(.pw-card:not(.hidden)) .hud-sig { visibility: hidden; }
+
+/* ───── Jauge de drift et sous-titre : dans le couloir entre le joystick et FREIN ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) :is(.hud-drift, .pw-subtitle) { left: calc(var(--sl) + var(--gauge-s)); right: calc(var(--sr) + var(--gauge-b)); margin-inline: auto; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) :is(.hud-drift, .pw-subtitle) { left: calc(var(--sl) + var(--gauge-b)); right: calc(var(--sr) + var(--gauge-s)); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-drift { width: auto; max-width: 320px; height: 18px; bottom: calc(var(--sb) + 40px); transform: skewX(-12deg); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-drift-label { top: -24px; font-size: 15px; white-space: nowrap; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-trick-live { bottom: calc(var(--sb) + max(90px, var(--m) + var(--mk-up) + 58 * var(--u) + 6px)); font-size: 22px; white-space: nowrap; }
+/* Vol plané : l'aide prend la place de la jauge de drift (sans objet en l'air), dans le même couloir. */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-glide-hint { left: calc(var(--sl) + var(--gauge-s)); right: calc(var(--sr) + var(--gauge-b)); margin-inline: auto; width: fit-content; transform: none; bottom: calc(var(--sb) + 40px); font-size: 13px; text-align: center; white-space: normal; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .hud-glide-hint { left: calc(var(--sl) + var(--gauge-b)); right: calc(var(--sr) + var(--gauge-s)); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-race:has(.hud-glide-hint:not(.hidden)) .hud-drift { visibility: hidden; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle {
+  bottom: calc(var(--sb) + 2px); width: fit-content; max-width: 40vw; transform: none; padding: 1px 8px; font-size: 11px; line-height: 1.25;
+  white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle.hidden { display: none; }
+
+/* ───── Contre-la-montre : à la place de l'objet, entre la vitesse et la minimap ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-tt { top: calc(var(--st) + 4px); left: calc(50% - 26px); transform: none; width: min(240px, 50vw + 26px - var(--sr) - 66px - 180px * var(--map)); font-size: 12px; line-height: 1.2; }
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .hud-tt { left: auto; right: calc(50% - 26px); width: min(240px, 50vw + 26px - var(--sl) - 66px - 180px * var(--map)); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-tt-boosts { font-size: 13px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-tt-ghost { font-size: 11px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-tt-split { font-size: 22px; }
+html.mk-mobile #hud .rp-prompt { --x: 60px; top: calc(var(--st) + 110px); bottom: auto; padding: 4px 12px; font-size: 13px; }
+
+/* ───── Tutoriel : chrono et position masqués à l'entraînement, le bandeau prend le haut ───── */
+html.mk-mobile #hud.tuto-on .hud-pos { display: none; }
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-speed { --x: 12px; top: calc(var(--st) + 82px); }
+html.mk-mobile #hud.tuto-practice:not(.split-h):not(.split-v) .hud-speed { top: calc(var(--st) + 6px); }
+html.mk-mobile #hud .tuto-banner { width: min(460px, 100vw - 2 * max(var(--sl), var(--sr)) - 330px); top: calc(var(--st) + 4px); }
+html.mk-mobile #hud.tuto-on .hud-items { top: calc(var(--st) + 90px); }
+
+/* ───── Bataille : tableau des ballons sur 2 colonnes (médaillon + ballons), chrono à côté ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-board { --x: 8px; top: calc(var(--st) + 6px); display: grid; grid-template-columns: auto auto; gap: 3px 4px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-row { min-width: 0; padding: 1px 6px 1px 1px; gap: 3px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-name { display: none; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-medal { width: 20px; height: 20px; font-size: 8px; border-width: 1px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-balloons { gap: 1px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-balloons i { width: 8px; height: 11px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-clock { --x: var(--x2); top: calc(var(--st) + 5px); padding: 2px 8px; border-radius: 8px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-clock-label { display: none; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-clock-time { font-size: 20px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-banner { top: calc(var(--st) + 80px); font-size: clamp(14px, 2.8vw, 22px); padding: 3px 12px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-spectator { bottom: calc(var(--sb) + 84px); font-size: 13px; padding: 4px 10px; }

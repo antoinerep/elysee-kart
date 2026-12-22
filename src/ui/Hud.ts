@@ -347,7 +347,7 @@ export class Hud {
       ['Reprendre', 'resume'],
       ['Recommencer', 'restart'],
       ['Revoir (replay)', 'review'],
-      ['Mode photo (F)', 'photo'],
+      [`Mode photo${kbTouch(' (F)', '')}`, 'photo'],
       ['Menu', 'menu'],
     ];
     pauseDefs.forEach(([label, c]) => {
@@ -383,7 +383,7 @@ export class Hud {
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
       ['Rejouer', 'replay'],
-      ['Revoir l’arrivée (R)', 'review'],
+      [`Revoir l’arrivée${kbTouch(' (R)', '')}`, 'review'],
       ['Menu', 'menu'],
     ];
     resDefs.forEach(([label, c], i) => {
@@ -549,7 +549,7 @@ export class Hud {
 
   /** Boosts « Petit Turbo de campagne » restants. */
   setTtBoosts(n: number): void {
-    if (this.ttBoostsEl) this.ttBoostsEl.innerHTML = `Petit Turbo de campagne ${'▲'.repeat(Math.max(0, n))}${'△'.repeat(Math.max(0, T.TT_BOOSTS - n))} <small>(<kbd>X</kbd>)</small>`;
+    if (this.ttBoostsEl) this.ttBoostsEl.innerHTML = `Petit Turbo de campagne ${'▲'.repeat(Math.max(0, n))}${'△'.repeat(Math.max(0, T.TT_BOOSTS - n))} <small class="kb-only">(<kbd>X</kbd>)</small>`;
   }
 
   /** Écart au fantôme à une porte : vert si en avance (négatif), rouge sinon. */

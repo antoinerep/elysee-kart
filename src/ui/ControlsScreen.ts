@@ -156,7 +156,7 @@ export class ControlsScreen {
     const btns = el('div', 'menu-buttons controls-buttons', box);
     const def = el('button', 'menu-btn ctl-default', btns, 'Par défaut');
     def.addEventListener('click', () => this.resetDefaults());
-    const close = el('button', 'menu-btn ctl-close', btns, 'Fermer (Échap)');
+    const close = el('button', 'menu-btn ctl-close', btns, 'Fermer<span class="kb-only"> (Échap)</span>');
     close.addEventListener('click', () => this.hide());
     this.root.addEventListener('click', (e) => e.stopPropagation());
     window.addEventListener('keydown', (e) => this.onKey(e), true);

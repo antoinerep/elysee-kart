@@ -111,7 +111,24 @@ export function sanitizeName(raw: string): string {
   return s.length >= 2 ? s : `Député·e n°${1 + Math.floor(Math.random() * 577)}`;
 }
 
-/** Premier pilote débloqué libre en partant de `want`. */
+/**
+ * Pose un pseudo reçu (place `local` : 0 = J1, 1 = J2) avec les règles habituelles. Le J2 encore au pseudo par
+ * défaut « <pseudo> (J2) » suit le J1. Renvoie faux si la demande est invalide (rien n'est modifié).
+ */
+export function renamePlayer(p: Pick<LobbyPlayer, 'name' | 'duo'>, raw: unknown, local: unknown = 0): boolean {
+  if (typeof raw !== 'string') return false;
+  if (local === 1) {
+    if (!p.duo) return false;
+    p.duo.name = sanitizeDuoName(raw, p.name);
+    return true;
+  }
+  if (local !== 0) return false;
+  const follows = !!p.duo && p.duo.name === defaultDuoName(p.name);
+  p.name = sanitizeName(raw);
+  if (p.duo && follows) p.duo.name = defaultDuoName(p.name);
+  return true;
+}
+
 /**
  * Message affiché quand deux versions du protocole se rencontrent dans un salon. `theirs` = version de l'autre pair.
  * Toujours « rechargez la page » pour celui qui est en retard.
@@ -122,6 +139,7 @@ export function versionMismatchText(theirs: number, ours = NET_PROTOCOL_VERSION)
     : 'Ce salon utilise une ancienne version d’Élysée Kart : l’hôte doit mettre à jour (recharger la page).';
 }
 
+/** Premier pilote débloqué libre en partant de `want`. */
 export function firstFreeCharacter(want: string, taken: Set<string>): string {
   const ok = CHARACTERS.find((c) => c.id === want && c.unlocked && !taken.has(c.id));
   if (ok) return ok.id;
@@ -427,6 +445,13 @@ export class NetSession {
         if (duo && !canAddDuo(players, id)) this.sendJson(id, { t: 'notice', text: 'Salon complet : pas de place pour un 2e joueur sur votre poste.' });
         else this.applyDuo(me, duo);
         this.broadcastState();
+        return;
+      }
+      case 'name': {
+        // Un invité ne renomme que son propre poste (`id` vient du transport), et seulement au salon.
+        if (!me || this.state.inRace) return;
+        if (renamePlayer(me, m.name, m.s ?? 0)) this.broadcastState();
+        else this.malformed(id);
         return;
       }
       case 'ready':
@@ -877,9 +902,29 @@ export class NetSession {
     } else this.sendJson(this.hostPeer || null, { t: 'duo', on: !!this.wantDuo, duo: this.wantDuo });
   }
 
-  /** Pseudo du J2 (renommage). */
-  setDuoName(name: string): void {
-    if (this.me?.duo || this.wantDuo) this.setDuo(true, name);
+  /** Peut-on changer de pseudo ? (au salon seulement, jamais pendant une course) */
+  get canRename(): boolean {
+    return !!this.me && !this.state.inRace && !this.inRaceLocal;
+  }
+
+  /**
+   * Change le pseudo du joueur local `local` (0 = J1, 1 = J2 ; vide pour J2 = pseudo par défaut). Affiché tout de
+   * suite ici ; côté invité, l'hôte valide et rediffuse l'état du salon (qui fait foi).
+   */
+  setName(name: string, local = 0): boolean {
+    const me = this.me;
+    if (!me || !this.canRename) return false;
+    // Nettoyé une seule fois : un pseudo trop court devient un « Député·e n°… » tiré au sort, le même pour tous.
+    const clean = local === 1 ? sanitizeDuoName(name, me.name) : sanitizeName(name);
+    if (!renamePlayer(me, clean, local)) return false;
+    this.myName = me.name;
+    if (this.wantDuo && me.duo) this.wantDuo.name = me.duo.name;
+    if (this.isHost) this.broadcastState();
+    else {
+      this.sendJson(this.hostPeer || null, { t: 'name', name: clean, s: local });
+      this.onState(this.state);
+    }
+    return true;
   }
 
   /** Avertissement de l'hôte (ex. pas de place pour un J2). */

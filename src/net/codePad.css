@@ -1,0 +1,32 @@
+/* Pavé de saisie du code de salon (src/net/CodePad.ts) — tient en entier dès 568×320, cibles ≥ 40 px. */
+.code-pad {
+  position: fixed; inset: 0; z-index: 70; display: flex; background: #080a18; touch-action: manipulation;
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  overflow-y: auto; text-shadow: none; font-style: normal; letter-spacing: 0;
+}
+.code-pad.hidden { display: none; }
+.code-pad-box { margin: auto; width: min(640px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.code-pad-head { position: relative; display: flex; justify-content: center; }
+.code-pad-cells { display: flex; gap: 8px; }
+.code-pad-cell {
+  width: 52px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 10px;
+  border: 3px solid rgba(255, 255, 255, 0.45); background: #f4f1e8; color: #10132a; font: 900 34px/1 system-ui, sans-serif;
+}
+.code-pad-cell.next { border-color: #ffd23f; box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.45); }
+.code-pad button {
+  min-width: 40px; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 2px solid #10132a; background: #2a3372; color: #fff;
+  font: 800 16px/1 system-ui, sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.code-pad button:active { filter: brightness(1.5); }
+.code-pad .code-pad-close { position: absolute; right: 0; top: 0; width: 48px; padding: 0; font-size: 20px; }
+.code-pad-keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.code-pad .code-pad-key { padding: 0; font-size: 22px; }
+.code-pad-foot { display: flex; gap: 8px; }
+.code-pad .code-pad-erase { flex: 0 0 64px; font-size: 22px; }
+.code-pad .code-pad-join { flex: 1; background: #ffd23f; color: #10132a; font-size: 18px; }
+.code-pad .code-pad-join:disabled { opacity: 0.4; }
+.code-pad-note { margin: 0; text-align: center; font: 600 13px/1.3 system-ui, sans-serif; color: #ffd23f; }
+.code-pad-note:empty { display: none; }
+/* Pavé ouvert : rien par-dessus (bandeau « écran d'accueil », bouton du son). */
+html:has(.net-lobby:not(.hidden) .code-pad:not(.hidden)) .mk-a2hs,
+html:has(.net-lobby:not(.hidden) .code-pad:not(.hidden)) .mute-corner { display: none; }

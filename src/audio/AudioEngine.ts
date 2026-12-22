@@ -208,6 +208,7 @@ export class AudioEngine {
   /** Feu vert déjà traité pour la course courante. */
   private goDone = false;
   private muted = false;
+  private suspended = false;
   private pendingTheme: ThemeId | null = null;
   private finalLap = false;
   private surface = '';
@@ -253,6 +254,11 @@ export class AudioEngine {
 
   get isMuted(): boolean {
     return this.muted;
+  }
+
+  /** Silence voulu par le jeu (pause, replay, photo) : src/mobile ne doit pas relancer le contexte. */
+  get isPaused(): boolean {
+    return this.suspended;
   }
 
   /**
@@ -310,6 +316,7 @@ export class AudioEngine {
 
   /** Suspend / reprend tout le son (pause du jeu, onglet caché). */
   setPaused(paused: boolean): void {
+    this.suspended = paused;
     this.voice.setPaused(paused);
     const ctx = this.g?.ctx;
     if (!ctx) return;
