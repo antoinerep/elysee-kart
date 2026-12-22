@@ -12,6 +12,7 @@ import type { Kart } from '../physics/Kart';
 import { AUTO_LOW_DELAY, AUTO_LOW_FPS, GYRO_SENS_STEPS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
 import { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
+import { setupTextEcho } from './textEcho';
 import { nextSens, TouchControls, type GyroStatus } from './TouchControls';
 
 export { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
@@ -196,6 +197,8 @@ export function setupMobile(game: Game): MobileDebug {
 
   document.documentElement.classList.add('mk-mobile');
   document.body.classList.add('mk-mobile');
+
+  setupTextEcho();
 
   // Overlay portrait
   const rotate = document.createElement('div');

@@ -349,3 +349,21 @@ html.mk-mobile .net-emote-wheel {
   top: calc(env(safe-area-inset-top, 0px) + 112px);
   right: calc(env(safe-area-inset-right, 0px) + 126px);
 }
+
+/* ─────────────── Saisie de texte : bande de rappel en haut de la zone visible (textEcho.ts) ─────────────── */
+.mk-echo {
+  position: fixed; left: 0; top: 0; z-index: 900; box-sizing: border-box; width: 100%;
+  display: flex; align-items: center; gap: 10px; min-height: 50px;
+  padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px));
+  background: #ffd23f; color: #10132a; border-bottom: 3px solid #10132a; font: 700 18px/1.3 system-ui, sans-serif;
+}
+.mk-echo.hidden { display: none; }
+.mk-echo:not(.hidden) ~ .mk-a2hs { display: none; }
+.mk-echo-label { flex: none; max-width: 24%; font-size: 12px; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-echo-text { position: relative; flex: 1; min-width: 0; max-height: 2.6em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mk-echo-text i { display: inline-block; width: 2px; height: 1.1em; margin: 0 1px -0.2em; background: #ef4135; animation: mk-caret 1s steps(1, end) infinite; }
+@keyframes mk-caret { 50% { opacity: 0; } }
+.mk-echo-done { flex: none; min-width: 56px; min-height: 42px; border: none; border-radius: 10px; background: #10132a; color: #fff; font: 800 16px/1 system-ui, sans-serif; touch-action: manipulation; }
+/* Sous 16 px, Safari iOS zoome sur le champ au focus (et ne dézoome pas ensuite). */
+html.mk-mobile input:not([type='checkbox']):not([type='range']),
+html.mk-mobile textarea { font-size: 16px !important; }

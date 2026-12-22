@@ -72,3 +72,8 @@ export const MOBILE_MAX_FAR = 420;
 /** Dégradation automatique : FPS moyen sous ce seuil pendant AUTO_LOW_DELAY s ⇒ préréglage « low ». */
 export const AUTO_LOW_FPS = 40;
 export const AUTO_LOW_DELAY = 4;
+
+/** Rappel du texte saisi : au-delà de cette hauteur masquée (px CSS), le clavier est considéré ouvert (≠ barre du navigateur). */
+export const KEYBOARD_MIN_PX = 90;
+/** Rafraîchissement de secours (ms) de la bande tant qu'un champ a le focus (tous les navigateurs n'émettent pas `visualViewport.resize`). */
+export const TEXT_ECHO_POLL_MS = 250;
