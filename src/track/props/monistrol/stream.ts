@@ -29,6 +29,10 @@ export const STREAM_SHORTCUT = {
     [0.4, 2.0, 0.6],
     [0.62, -2.0, 0.6],
   ] as ReadonlyArray<readonly [number, number, number]>,
+  /** Turbo (m le long du lit) : 8 m à mi-parcours, entre les deux rochers (docs/SHORTCUTS.md). */
+  pads: [{ u0: 44 }],
+  /** Surélévation visuelle (m) du pad : le ruban d'eau est dessiné 1 cm au-dessus des pads standards. */
+  padLift: 0.05,
 } as const;
 
 /**

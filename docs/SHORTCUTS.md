@@ -1,7 +1,8 @@
 # Raccourcis signalés : gains mesurés et turbos
 
 Demande du PO (2026-12-21) : « sur toutes les maps, mets des turbos dans les passages secrets qui ne
-raccourcissent pas beaucoup ». Paris et Monistrol sont traités à part et ne figurent pas ici.
+raccourcissent pas beaucoup ». Paris est traité à part. Marseille et Monistrol ont reçu un turbo le 2026-12-22
+(section dédiée plus bas).
 
 ## Méthode de mesure
 
@@ -35,13 +36,44 @@ fourchette de 0,8 à 2 s.
 | Lille | Douves de la Citadelle | 230 m | 173 m | **0,80 s** | 1 pad (8 × 4 m) en sortie du pied du bastion (u = 92 m) | **1,29 s** | miroir 1,29 |
 | Rome | Forum de Trajan | 126 m | 86 m | **0,83 s** | 1 pad (8 × 4 m) en sortie du tour de la colonne (24 m avant la brèche de sortie, v = −0,8) | **1,31 s** | miroir 1,31 |
 | Berlin | Passage du Checkpoint | 181 m | 125 m | 1,51 s | — | 1,51 s | miroir 1,51 |
-| Marseille | Escaliers du Panier | 164 m | 87 m | 1,68 s | — | 1,68 s | miroir 1,68 |
+| Marseille | Escaliers du Panier | 164 m | 87 m | 1,68 s | 1 pad (10 × 4 m) au dernier tiers des escaliers (u = 61 m) | **2,40 s** (au-dessus de 2 s, voir plus bas) | miroir 2,40 |
+| Monistrol | Lit du ruisseau | 170 m | 93 m | 1,02 s | 1 pad (8 × 4 m) à mi-parcours, entre les deux rochers (u = 44 m) | **1,59 s** | miroir 1,59 |
 | Bruxelles | Galeries royales Saint-Hubert | 197 m | 126 m | 1,37 s | — | 1,37 s | miroir 1,37 |
 | Londres | Mews Shortcut | 181 m | 125 m | 1,51 s | — | 1,51 s | miroir 1,51 |
 | Venise | Calle stretta | 199 m | 134 m | 1,36 s | — | 1,36 s | miroir 1,36 |
 
-Aucun raccourci ne dépasse 2 s. Lille a d'abord été essayé avec 2 pads (u = 28 m et 92 m), ce qui donnait
+Aucun raccourci ne dépasse 2 s sans drift, sauf Marseille (2,40 s, choix expliqué ci-dessous). Lille a d'abord été essayé avec 2 pads (u = 28 m et 92 m), ce qui donnait
 1,78 s : trop près du plafond, donc on n'en a gardé qu'un.
+
+## Marseille et Monistrol : turbos pour les experts (2026-12-22)
+
+Ces deux raccourcis gagnaient du temps sans drift, mais en faisaient perdre à un expert qui enchaîne les
+mini-turbos sur la route. Cibles : gain réel Élysée (banc A/B) de +0,2 à +0,8 s, et au plus 2,0 s sans drift.
+
+| Circuit | Sans drift avant → après | Expert Élysée avant → après | Cibles |
+|---|---|---|---|
+| Marseille | 1,68 → **2,40 s** | −0,52 → **+0,21 s** | expert tenue, plafond sans drift dépassé de 0,40 s |
+| Monistrol | 1,02 → **1,59 s** | −0,13 → **+0,53 s** | les deux tenues |
+
+À Marseille, les deux cibles sont incompatibles avec des pads seuls : l'écart entre les deux mesures est de
+2,2 s sans pad, et un pad les fait monter presque autant l'une que l'autre. Configurations essayées :
+
+| Pads à Marseille | Sans drift | Expert |
+|---|---|---|
+| 1 pad de 8 m, u = 20 | 2,18 s | −0,03 s |
+| 1 pad de 8 m, u = 60 | 2,27 s | +0,12 s |
+| 1 pad de 8 m, u = 68 | 2,38 s | +0,18 s |
+| **1 pad de 10 m, u = 61 (retenu)** | **2,40 s** | **+0,21 s** |
+| 2 pads de 8 m, u = 4 et 16 | 2,42 s | +0,21 s |
+| 2 pads de 8 m, u = 48 et 64 | 2,65 s | +0,45 s |
+
+On a retenu le plus petit dépassement qui atteint +0,2 s pour l'expert. Le plafond du test passe à 2,5 s pour
+Marseille seulement.
+
+Rendu : les nez de marche (Marseille) et le ruban d'eau (Monistrol) sont dessinés plus haut que les pads
+standards. Le pad y est donc relevé de 6 et 5 cm, visuellement seulement. La surface `'boost'` est prioritaire
+sur `'cobbles'` et `'water'`. Captures : `docs/screenshots/marseille-raccourci-turbo.png` et
+`docs/screenshots/monistrol-raccourci-turbo.png`.
 
 ## Implémentation
 
@@ -51,7 +83,7 @@ Aucun raccourci ne dépasse 2 s. Lille a d'abord été essayé avec 2 pads (u = 
   à la géométrie du maillage `boostPads`** du TrackBuilder, avec le même matériau à chevrons et les mêmes
   UV. Résultat : **0 draw call de plus**.
 - Couloir commun `installShortcutCorridor` (`src/track/shortcutHints.ts`) : nouvelle option `pads`
-  (utilisée par Lille, disponible pour tous les couloirs). `corridor.pointAt(u, v)` est exposé.
+  (utilisée par Lille, Marseille et Monistrol, disponible pour tous les couloirs). `corridor.pointAt(u, v)` est exposé.
 - Lyon (traboule) : `TRABOULE.entryPadU` dans `props/lyon/layout.ts`. Les dalles d'entrée sont dessinées
   dans le lot des lumières, comme la rangée v0.3 (0 draw call).
 - Rome (Forum) : `ROME_FORUM_CUT_PADS` et `forumCutPads(cut)` dans `cities/rome.ts`.
@@ -61,7 +93,7 @@ Aucun raccourci ne dépasse 2 s. Lille a d'abord été essayé avec 2 pads (u = 
 ## Budget de rendu (e2e `all-tracks`, 8 karts, preset high, 2026-12-21)
 
 Draw calls max : essai 126 / miroir 121 · Lyon 129 / 135 / nuit 139 · Hambourg 130 / 128 / pluie 129 ·
-Lille 128 / 128 · Rome 138 / 133 · Berlin 120 / 123 · Marseille 137 / 131 · Bruxelles 125 / 122 ·
+Lille 128 / 128 · Rome 138 / 133 · Berlin 120 / 123 · Marseille 134 / 128 et Monistrol 131 / 134 (2026-12-22) · Bruxelles 125 / 122 ·
 Londres 129 / 121 · Venise 140 / 128. Tous sous 150, avec 0 erreur console et environ 59 FPS de moyenne.
 
 ## Bots
@@ -107,12 +139,12 @@ référence. L'écart est au plus de 0,23 s sur les 13 circuits et toutes leurs 
 | Essai | 1,73 | 1,80 | +0,5 | +0,95 | +0,76 | +0,83 | +0,88 |
 | Lyon (miroir, nuit identiques) | 1,24 | 1,47 | −1,8 | +0,88 | +1,03 | +1,53 | +1,43 |
 | Hambourg (pluie 1,54 / 1,47) | 1,52 | 1,47 | −0,5 | +0,78 | +0,40 | +0,83 | +0,95 |
-| Monistrol | 1,02 | 0,90 | — | +0,08 | −0,13 | −0,12 | +0,23 |
+| Monistrol (turbo, 2026-12-22) | 1,59 | 1,47 | — | +0,63 | +0,53 | +0,55 | +0,87 |
 | Lille | 1,29 | 1,18 | −1,1 | −0,28 | +0,24 | +0,37 | +1,07 |
 | Paris (grève 1,17 / 1,15) | 1,15 | 1,15 | ≈ −0,87 | +0,97 | +0,59 | +1,07 | +1,10 |
 | Rome | 1,31 | 1,45 | −0,6 | +0,53 | +0,37 | +0,62 | +0,68 |
 | Berlin | 1,51 | 1,50 | −1,4 | +0,57 | +0,56 | +0,55 | +0,65 |
-| Marseille | 1,68 | 1,50 | −1,2 | −0,52 | −0,52 | −0,92 | −0,85 |
+| Marseille (turbo, 2026-12-22) | 2,40 | 2,22 | −1,2 | +0,23 | +0,21 | −0,10 | −0,12 |
 | Bruxelles | 1,37 | 1,28 | −1,25 | +0,23 | +0,32 | −0,23 | +0,85 |
 | Londres | 1,51 | 1,50 | −1,4 | +0,53 | +0,16 | +0,53 | +0,63 |
 | Venise | 1,36 | 1,23 | −1,1 | −0,28 | +0,59 | −0,40 | +1,28 |
@@ -121,11 +153,12 @@ référence. L'écart est au plus de 0,23 s sur les 13 circuits et toutes leurs 
 « Mesuré » et « Estimé » : 150cc sans drift. Ces valeurs sont identiques en miroir. « Décision » : gain estimé
 par un bot de ce niveau, de 70 m avant l'entrée à 70 m après la sortie, avec ses mini-turbos sur la ligne
 principale. « Banc A/B » : un vrai bot Élysée, raccourci forcé contre raccourci interdit, départ 150 m avant
-l'entrée. L'écart moyen entre ce banc et le modèle sur la même fenêtre est de 0,26 s ; le pire cas est Venise,
+l'entrée. L'écart moyen entre ce banc et le modèle sur la même fenêtre est de 0,27 s ; le pire cas est Venise,
 à 0,9 s, parce que le modèle surestime les mini-turbos sur la ligne principale.
 
-Lecture : un bot Élysée qui enchaîne les mini-turbos violets gagne bien moins qu'un pilote sans drift. À
-Marseille (escaliers pavés ×0,86) et à Monistrol, le raccourci lui fait **perdre** du temps. À Lille et à
+Lecture : un bot Élysée qui enchaîne les mini-turbos violets gagne bien moins qu'un pilote sans drift. Depuis
+l'ajout des turbos, Marseille et Monistrol lui font gagner du temps. À Marseille, le passage reste jugé non
+rentable en 150cc et en 100cc. À Lille et à
 Venise, le gain réel est positif mais faible, et le modèle le juge légèrement négatif. Les raccourcis restent
 « rentables surtout en boost » (DESIGN §7) : avec un Coalition Boost en poche, le bot ajoute 0,5 s à
 l'estimation et garde l'objet pour la partie « tracé ».
@@ -153,10 +186,13 @@ le niveau) :
 
 | Niveau | Circuits rentables | Taux |
 |---|---|---|
-| Élysée | essai, Lyon, Hambourg, Paris, Rome, Berlin, Bruxelles, Londres, Repas (9/13) | 84 % (108/128) |
-| 150cc | essai, Lyon, Hambourg, Lille, Paris, Rome, Berlin, Londres, Repas | 41 % (78/192) |
+| Élysée | essai, Lyon, Hambourg, Monistrol, Paris, Rome, Berlin, Marseille, Bruxelles, Londres, Repas (11/13) | 84 % (108/128) |
+| 150cc | essai, Lyon, Hambourg, Monistrol, Lille, Paris, Rome, Berlin, Londres, Repas | 41 % (78/192) |
 | 100cc | tous sauf Marseille | 12 % (17/144) |
 | 50cc | — | 0 % |
+
+Mesure ciblée du 2026-12-22 (16 pilotes × 2 graines, identique en miroir) : Marseille, Élysée 27/32 (84 %),
+150cc et 100cc 0/32. Monistrol, Élysée 27/32 (84 %), 150cc 12/32 (38 %), 100cc 3/32 (9 %). Aucun mur ni respawn.
 
 **Traversée** : un bot Élysée engagé traverse chaque raccourci des 13 circuits, ainsi que les miroirs, Lyon de
 nuit, Hambourg sous la pluie et Paris en grève. Il le fait sans mur ni respawn, et franchit les portes de

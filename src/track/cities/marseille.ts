@@ -50,7 +50,18 @@ const BIG_RAMP_FOOT: readonly [number, number] = [-360, 138];
 const SMALL_RAMP_FOOT: readonly [number, number] = [-360, -6];
 
 /** Raccourci des escaliers du Panier : couloir pavé de 7 m le long de la corde z = PANIER.cordZ. */
-export const MARSEILLE_SHORTCUT = { halfWidth: 3.5, grip: 0.86, speedMult: 0.86 } as const;
+export const MARSEILLE_SHORTCUT = {
+  halfWidth: 3.5,
+  grip: 0.86,
+  speedMult: 0.86,
+  /**
+   * Turbo au dernier tiers des escaliers (ligne droite, 16 m avant la sortie), cf. docs/SHORTCUTS.md.
+   * 10 m au lieu de 8 : c'est le plus petit pad qui rend le passage rentable de 0,2 s pour un expert.
+   */
+  pads: [{ u0: 61, length: 10 }],
+  /** Surélévation visuelle (m) du pad : les nez de marche dépassent du sol de 7 cm. */
+  padLift: 0.06,
+} as const;
 
 const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
   { at: [-84, 38], lateral: 3 }, // Rive-Neuve
@@ -103,6 +114,15 @@ export interface MarseilleTrack extends BuiltTrack {
 }
 
 const _v = new THREE.Vector3();
+
+/**
+ * Relève les pads du raccourci (derniers quads fusionnés dans `boostPads`, 8 tranches × 6 sommets) au-dessus des nez
+ * de marche. Visuel seulement : la hauteur de roulage ne change pas.
+ */
+function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
+  const pos = (track.root.getObjectByName('boostPads') as THREE.Mesh).geometry.getAttribute('position');
+  for (let i = pos.count - count * 8 * 6; i < pos.count; i++) pos.setY(i, pos.getY(i) + dy);
+}
 
 /** Aucune variante spéciale : le registre applique le miroir générique. */
 export function createTrack(opts: TrackCreateOptions = {}): MarseilleTrack {
@@ -247,7 +267,9 @@ export function createMarseilleTrack(): MarseilleTrack {
     surface: 'cobbles',
     grip: MARSEILLE_SHORTCUT.grip,
     speedMult: MARSEILLE_SHORTCUT.speedMult,
+    pads: MARSEILLE_SHORTCUT.pads.map((p) => ({ ...p })),
   });
+  liftShortcutPads(track, corridor.pads.length, MARSEILLE_SHORTCUT.padLift);
 
   // ------------------------------------------------------------------ Animation : ferry-boat du Vieux-Port
   const fp = decor.ferryPath;

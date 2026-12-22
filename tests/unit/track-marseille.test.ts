@@ -1,6 +1,6 @@
 /**
  * Marseille — « Corniche de la Bonne Mère » : construction, contrat TrackData, relief, tremplins, ponts,
- * budget de rendu, raccourci des escaliers du Panier (gain 0,8–2 s), conduite par bots (tour complet,
+ * budget de rendu, raccourci des escaliers du Panier (gain 2–2,5 s sans drift, turbo compris), conduite par bots (tour complet,
  * tremplin franchi, aucun mur traversé) et variante miroir.
  */
 import { describe, expect, it } from 'vitest';
@@ -199,11 +199,17 @@ describe('Marseille — raccourci des escaliers du Panier', () => {
     expect(Math.abs(track.project(wall).lateral)).toBeGreaterThan(limit);
     expect(track.touchShortcuts?.(mid)).toBe(0);
     expect(track.touchShortcuts?.(track.spawn.position)).toBe(-1);
+    // turbo : surface boost dans les escaliers, loin de la chaussée principale
+    const pad = track.features.corridor.pads[0];
+    expect(track.features.corridor.pads).toHaveLength(1);
+    const c = track.features.corridor.pointAt((pad.u0 + pad.u1) / 2, pad.v, mid.clone());
+    expect(track.sampleGround(c.x, c.z)?.surface).toBe('boost');
+    expect(Math.abs(track.spline.lateralOf(c.x, c.z))).toBeGreaterThan(W + 5);
     // les escaliers descendent (le Panier est en pente)
     expect(sc.path[0].y).toBeGreaterThan(sc.path[sc.path.length - 1].y + 0.5);
   });
 
-  it('un kart qui suit le tracé passe sans mur, portes franchies, gain 0,8–2 s', () => {
+  it('un kart qui suit le tracé passe sans mur, portes franchies, gain 2–2,5 s (turbo)', () => {
     if (!sc) throw new Error('pas de raccourci');
     const sIn = sc.entryT * L;
     const sOut = sc.exitT * L;
@@ -229,8 +235,10 @@ describe('Marseille — raccourci des escaliers du Panier', () => {
     expect(cut.maxTJump).toBeLessThan(CHECKPOINT_MAX_STEP_T / 10);
     expect(gates.expected).toBeGreaterThan(0);
     expect(gates.passed).toBe(gates.expected);
-    expect(gain).toBeGreaterThanOrEqual(0.8);
-    expect(gain).toBeLessThanOrEqual(2);
+    expect(cut.surfaces.has('boost')).toBe(true);
+    // Au-delà de 2 s, assumé (docs/SHORTCUTS.md) : sans cela le passage reste perdant pour un expert qui drifte.
+    expect(gain).toBeGreaterThanOrEqual(2);
+    expect(gain).toBeLessThanOrEqual(2.5);
   }, 30_000);
 });
 

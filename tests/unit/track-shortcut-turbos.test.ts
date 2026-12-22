@@ -1,13 +1,13 @@
 /**
  * Retour PO : « sur toutes les maps, des turbos dans les passages secrets qui ne raccourcissent pas
- * beaucoup » (docs/SHORTCUTS.md). Pour chaque circuit (hors Paris et Monistrol, traités à part) :
+ * beaucoup » (docs/SHORTCUTS.md). Pour chaque circuit (hors Paris, traité à part) :
  *  - gain réel du raccourci (kart 150cc, meilleur pilote simulé, cf. helpers/shortcutGain) dans
- *    [1,0 ; 1,8] s (tolérance ±0,1 s), raccourci jamais dominant (< 2 s) ;
+ *    [1,0 ; 1,8] s (tolérance ±0,1 s), raccourci jamais dominant (< 2 s), sauf Marseille (plafond 2,5 s, voir CASES) ;
  *  - pads de boost présents sur le tracé conseillé là où ils ont été ajoutés (essai : aucun, etc.) ;
  *  - passage sans mur ni respawn, portes de checkpoint franchies dans l'ordre (pads hors portes) ;
  *  - mêmes garanties sur le miroir, Lyon de nuit et Hambourg sous la pluie ;
  *  - les pads de raccourci n'ajoutent aucun draw call (géométrie fusionnée au maillage `boostPads`) ;
- *  - Lyon, Lille, Rome : le tracé suivi par un bot engagé dans le raccourci passe sur les pads, et un bot
+ *  - Lyon, Lille, Rome, Marseille, Monistrol : le tracé suivi par un bot engagé dans le raccourci passe sur les pads, et un bot
  *    Élysée traverse la zone sans mur ni respawn.
  */
 import { describe, expect, it } from 'vitest';
@@ -20,6 +20,7 @@ import { createTrack as createLille } from '../../src/track/cities/lille';
 import { createTrack as createRome } from '../../src/track/cities/rome';
 import { createTrack as createBerlin } from '../../src/track/cities/berlin';
 import { createTrack as createMarseille } from '../../src/track/cities/marseille';
+import { createTrack as createMonistrol } from '../../src/track/cities/monistrol';
 import { createTrack as createBruxelles } from '../../src/track/cities/bruxelles';
 import { createTrack as createLondres } from '../../src/track/cities/londres';
 import { createTrack as createVenise } from '../../src/track/cities/venise';
@@ -38,6 +39,8 @@ interface Case {
   pads: boolean;
   /** Variantes spéciales construites par la ville. */
   special?: TrackVariantId;
+  /** Plafond de gain propre au circuit (défaut GAIN_MAX). */
+  gainMax?: number;
 }
 
 const CASES: Case[] = [
@@ -47,7 +50,10 @@ const CASES: Case[] = [
   { id: 'lille', make: () => createLille(), pads: true },
   { id: 'rome', make: () => createRome(), pads: true },
   { id: 'berlin', make: () => createBerlin(), pads: false },
-  { id: 'marseille', make: () => createMarseille(), pads: false },
+  // 2,40 s sans drift : au-dessus du plafond commun, pour que le passage soit gagnant (+0,21 s) face à un expert
+  // qui enchaîne les mini-turbos sur la route (docs/SHORTCUTS.md § Marseille et Monistrol).
+  { id: 'marseille', make: () => createMarseille(), pads: true, gainMax: 2.5 },
+  { id: 'monistrol', make: () => createMonistrol(), pads: true },
   { id: 'bruxelles', make: () => createBruxelles(), pads: false },
   { id: 'londres', make: () => createLondres(), pads: false },
   { id: 'venise', make: () => createVenise(), pads: false },
@@ -57,7 +63,7 @@ const CASES: Case[] = [
 const GAIN_MIN = 0.9;
 const GAIN_MAX = 1.9;
 
-function check(id: string, track: TrackData, pads: boolean): void {
+function check(id: string, track: TrackData, pads: boolean, gainMax = GAIN_MAX): void {
   const m = measureShortcut(track);
   // eslint-disable-next-line no-console
   console.log(
@@ -70,7 +76,7 @@ function check(id: string, track: TrackData, pads: boolean): void {
   expect(m.gates.expected).toBeGreaterThan(0);
   expect(m.gates.passed).toBe(m.gates.expected);
   expect(m.gain).toBeGreaterThanOrEqual(GAIN_MIN);
-  expect(m.gain).toBeLessThanOrEqual(GAIN_MAX);
+  expect(m.gain).toBeLessThanOrEqual(gainMax);
   if (pads) {
     expect(m.padSamples).toBeGreaterThan(0);
     expect(m.cut.surfaces.has('boost')).toBe(true);
@@ -79,18 +85,18 @@ function check(id: string, track: TrackData, pads: boolean): void {
   }
 }
 
-describe.each(CASES)('turbos des passages secrets — $id', ({ id, make, pads, special }) => {
+describe.each(CASES)('turbos des passages secrets — $id', ({ id, make, pads, special, gainMax }) => {
   it('normal : gain 1,0–1,8 s, pads présents si ajoutés, portes dans l’ordre', () => {
-    check(id, make(), pads);
+    check(id, make(), pads, gainMax);
   }, 60_000);
 
   it('miroir : mêmes garanties', () => {
-    check(`${id}:mirror`, mirrorTrack(make()), pads);
+    check(`${id}:mirror`, mirrorTrack(make()), pads, gainMax);
   }, 60_000);
 
   if (special) {
     it(`variante ${special} : mêmes garanties`, () => {
-      check(`${id}:${special}`, make(special), pads);
+      check(`${id}:${special}`, make(special), pads, gainMax);
     }, 60_000);
   }
 });
@@ -117,6 +123,8 @@ describe('bots Élysée : pads sur le tracé suivi, passage de la zone sans inci
     { id: 'lyon', make: () => createLyon() },
     { id: 'lille', make: () => createLille() },
     { id: 'rome', make: () => createRome() },
+    { id: 'marseille', make: () => createMarseille() },
+    { id: 'monistrol', make: () => createMonistrol() },
   ];
   it.each(BOT_CASES)('$id', ({ id, make }) => {
     const track = make();

@@ -169,6 +169,15 @@ function addJumpMarkers(ctx: DecorCtx): void {
   }
 }
 
+/**
+ * Relève les pads du raccourci (derniers quads fusionnés dans `boostPads`, 8 tranches × 6 sommets) au-dessus du
+ * ruban d'eau. Visuel seulement : la hauteur de roulage ne change pas.
+ */
+function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
+  const pos = (track.root.getObjectByName('boostPads') as THREE.Mesh).geometry.getAttribute('position');
+  for (let i = pos.count - count * 8 * 6; i < pos.count; i++) pos.setY(i, pos.getY(i) + dy);
+}
+
 export function createTrack(): TrackData {
   const track = buildTrack({
     name: 'Monistrol-sur-Loire — Sentiers du Bilhard',
@@ -268,7 +277,9 @@ export function createTrack(): TrackData {
     surface: 'water',
     grip: STREAM_SHORTCUT.grip,
     speedMult: STREAM_SHORTCUT.speedMult,
+    pads: STREAM_SHORTCUT.pads.map((p) => ({ ...p })),
   });
+  liftShortcutPads(track, corridor.pads.length, STREAM_SHORTCUT.padLift);
   const hints = buildShortcutHints(track, {
     entryT: STREAM_SHORTCUT.sIn / L,
     exitT: STREAM_SHORTCUT.sOut / L,

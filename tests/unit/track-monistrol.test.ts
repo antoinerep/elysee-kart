@@ -207,10 +207,18 @@ describe('Monistrol — Sentiers du Bilhard', () => {
         expect(surfaceAt(b + 1.5, lat).surface).toBe(after);
       }
     }
-    // raccourci du ruisseau inchangé : 'water' dans le lit
+    // raccourci du ruisseau : 'water' dans le lit, sauf sur le turbo à mi-parcours ('boost' prioritaire)
     const bed = monistrolStreamPath(track.spline);
     const mid = bed[Math.floor(bed.length / 2)];
-    expect(track.sampleGround(mid.x, mid.z)?.surface).toBe('water');
+    const onPad = track.sampleGround(mid.x, mid.z);
+    expect(onPad?.surface).toBe('boost');
+    expect(onPad?.speedMult).toBe(1);
+    expect(onPad?.grip).toBe(1);
+    expect(Math.abs(track.spline.lateralOf(mid.x, mid.z))).toBeGreaterThan(WALL_HALF_WIDTH + 5);
+    for (const f of [0.3, 0.75]) {
+      const q = bed[Math.floor(bed.length * f)];
+      expect(track.sampleGround(q.x, q.z)?.surface).toBe('water');
+    }
     expect(STREAM_SHORTCUT.sIn).toBe(630);
     // bas-côtés : offroad (gravier / herbe, murets)
     expect(surfaceAt(0.45 * L, ROAD_HALF_WIDTH + 1.5).surface).toBe('offroad');
@@ -302,13 +310,16 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     expect(tris).toBeLessThan(150_000);
   });
 
-  it('raccourci du lit du ruisseau : gain réel 1,0–1,8 s en 150cc (sans pad : gain mesuré ≥ 1 s), portes franchies', () => {
+  it('raccourci du lit du ruisseau : gain réel 1,0–1,8 s en 150cc (un turbo dans le lit), portes franchies', () => {
     const g = measureShortcut(track as SplineTrack);
     // eslint-disable-next-line no-console
     console.info(`[monistrol] raccourci « ${g.name} » : ${g.cutTime.toFixed(2)} s vs ${g.mainTime.toFixed(2)} s ⇒ gain ${g.gain.toFixed(2)} s · pads ${g.padSamples} · murs ${g.cut.wallHits}`);
     expect(g.cut.reached).toBe(true);
     expect(g.cut.respawns).toBe(0);
+    expect(g.cut.wallHits).toBe(0);
     expect(g.cut.surfaces.has('water')).toBe(true);
+    expect(g.cut.surfaces.has('boost')).toBe(true);
+    expect(g.padSamples).toBeGreaterThan(0);
     expect(g.gates.passed).toBe(g.gates.expected);
     expect(g.gain).toBeGreaterThanOrEqual(1.0);
     expect(g.gain).toBeLessThanOrEqual(1.8);

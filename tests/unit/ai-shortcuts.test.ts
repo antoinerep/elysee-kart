@@ -126,6 +126,12 @@ describe('bots Élysée : modèle de décision contre banc A/B, traversée propr
     expect(a.respawns).toBe(0);
     expect(a.gates.expected).toBeGreaterThan(0);
     expect(a.gates.passed).toBe(a.gates.expected);
+    // Turbos ajoutés à Marseille et Monistrol : gagnants pour un expert, et jugés rentables par le bot.
+    if (c.id === 'marseille' || c.id === 'monistrol') {
+      expect(n.time - a.time).toBeGreaterThanOrEqual(0.2);
+      expect(n.time - a.time).toBeLessThanOrEqual(0.8);
+      expect(est).toBeGreaterThan(A.AI_SHORTCUT_MIN_GAIN);
+    }
   }, 60_000);
 
   it('miroir et variantes : traversée propre', () => {
