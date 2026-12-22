@@ -11,11 +11,11 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 |---|---|---|---|---|
 | 1 | v0.4 : relais de secours en ligne, choix « 2 joueurs » visible | — | — | **publié le 2026-12-22 (v0.4.0)**, essai par vrais relais publics réussi ; à confirmer chez les joueurs bloqués |
 | 2 | Mobile : voir le code qu'on tape pour rejoindre | bloquant | — | écrit, à vérifier et publier |
-| 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | en cours |
-| 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | en cours |
+| 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | écrit, en test avant publication |
+| 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | écrit, en test avant publication |
+| 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | haute | faible | en cours |
+| 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | à la suite, puis publication en **v0.5** (demande du PO) |
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit, à vérifier et publier |
-| 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | moyenne | faible | en pause (1155 tests unitaires verts) |
-| 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | moyenne | moyen | en pause |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
