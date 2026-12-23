@@ -12,6 +12,7 @@ import { DIFFICULTY_CHOICES } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
 import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
+import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
 import { randomTrackId } from './randomTrack';
@@ -163,7 +164,8 @@ export class LobbyUI {
   private readonly ownRows: readonly OwnRow[];
   /** Pseudo en cours de saisie : 0 = J1, 1 = J2, -1 = aucun. */
   private editing = -1;
-  private readonly charsGrid: HTMLElement;
+  /** Choix du pilote de J1 et de J2 (même grille que l'écran « Choisis ton pilote »). */
+  private readonly pickers: DriverPicker[] = [];
   private readonly settingsSet: HTMLFieldSetElement;
   private readonly trackSel: HTMLSelectElement;
   private readonly lapsSel: HTMLSelectElement;
@@ -193,7 +195,6 @@ export class LobbyUI {
   private directory: LobbyDirectory | null = null;
   private stopWatch: (() => void) | null = null;
   private publicRooms: PublicRoom[] = [];
-  private readonly charButtons = new Map<string, HTMLButtonElement>();
   /** « 👥 2 joueurs sur ce poste » : interrupteur, pseudo et pilote du J2, disposition de l'écran partagé. */
   private readonly duoRow: HTMLElement;
   private readonly oneCard: HTMLButtonElement;
@@ -206,8 +207,6 @@ export class LobbyUI {
   private readonly duoBox: HTMLElement;
   private readonly duoName: HTMLInputElement;
   private readonly duoLayout: HTMLSelectElement;
-  private readonly chars2Grid: HTMLElement;
-  private readonly charButtons2 = new Map<string, HTMLButtonElement>();
   /** Poste tactile : pas de 2 joueurs sur le même écran. */
   private readonly touch: boolean;
   private readonly finish: FinishUI;
@@ -303,9 +302,7 @@ export class LobbyUI {
     this.duoLayout.addEventListener('change', () => setSplitPref(this.duoLayout.value as SplitPref));
     const pilots = el('div', 'net-duo-pilots', this.duoBox);
     el('span', 'net-duo-label', pilots, DUO_TEXT.pilot);
-    this.chars2Grid = el('div', 'net-chars net-chars2', pilots);
-    this.chars2Grid.dataset.testid = 'net-chars2';
-    for (const c of CHARACTERS) this.charButtons2.set(c.id, this.makeCharButton(c, 1));
+    this.makePicker(pilots, 1);
     this.duoKeys = el('p', 'net-duo-keys', this.duoBox);
     this.duoKeys.dataset.testid = 'net-duo-keys';
     onKeysChange(() => this.renderKeys());
@@ -446,10 +443,9 @@ export class LobbyUI {
         bots: this.botsChk.checked,
       });
     for (const s of [this.trackSel, this.lapsSel, this.diffSel, this.botsChk]) s.addEventListener('change', onSettings);
-    el('b', '', right, 'Votre pilote');
-    this.charsGrid = el('div', 'net-chars', right);
-    this.charsGrid.dataset.testid = 'net-chars';
-    for (const c of CHARACTERS) this.charButtons.set(c.id, this.makeCharButton(c));
+    const pilot = el('div', 'net-pilot', this.room);
+    el('b', '', pilot, 'Votre pilote');
+    this.makePicker(pilot, 0);
     const actions = el('div', 'net-row net-actions', this.room);
     this.launchBtn = el('button', 'net-btn primary', actions, 'Ouvrir la séance');
     this.launchBtn.dataset.testid = 'net-launch';
@@ -523,15 +519,16 @@ export class LobbyUI {
       c.tabIndex = on ? 0 : -1;
     }
     this.duoBox.classList.toggle('hidden', !this.duoWanted);
+    // Portraits et colonnes à la première apparition seulement : `render` passe ici à chaque message de l'hôte.
+    if (this.duoWanted && this.open && !this.pickers[1].shown) this.pickers[1].open();
+    if (this.session && this.open && !this.pickers[0].shown) this.pickers[0].open();
     if (this.session) return;
     // Accueil : pas encore d'hôte pour arbitrer, on montre les préférences du poste.
     const want = firstFreeCharacter(load(CHAR2_KEY, ''), new Set([load(CHAR_KEY, 'philippe')]));
     const first = load(CHAR_KEY, 'philippe');
-    for (const [id, b] of this.charButtons2) {
-      b.classList.toggle('mine', id === want);
-      b.classList.toggle('taken', id === first);
-      b.title = '';
-    }
+    this.pickers[1].setMine(want);
+    this.pickers[1].setTaken((c) => (c.id === first ? 'J1' : null));
+    this.showMine(1, want);
   }
 
   private renderKeys(): void {
@@ -639,17 +636,71 @@ export class LobbyUI {
     this.topToastTimer = setTimeout(() => this.topToast.classList.add('hidden'), 4000);
   }
 
-  private makeCharButton(c: CharacterDef, local = 0): HTMLButtonElement {
-    const b = el('button', `${local === 1 ? 'net-char2' : 'net-char'}${c.unlocked ? '' : ' locked'}`, local === 1 ? this.chars2Grid : this.charsGrid, esc(c.name));
-    b.style.background = `linear-gradient(135deg, ${hexColor(c.colors.body)} 60%, ${hexColor(c.colors.accent)} 60%)`;
-    b.dataset.char = c.id;
-    b.addEventListener('click', () => {
-      if (!c.unlocked || b.classList.contains('taken')) return;
-      save(local === 1 ? CHAR2_KEY : CHAR_KEY, c.id);
-      if (this.session) this.session.pick(c.id, local);
-      else this.renderSeats();
+  /** Grille + fiche d'une place de ce poste. Ici le choix est immédiat : la carte validée est aussitôt « à moi ». */
+  private makePicker(parent: HTMLElement, local: number): void {
+    const wrap = el('div', `net-chars${local === 1 ? ' net-chars2' : ''}`, parent);
+    wrap.dataset.testid = local === 1 ? 'net-chars2' : 'net-chars';
+    const picker = new DriverPicker(wrap, {
+      tag: 'button',
+      cardClass: local === 1 ? 'net-char2' : 'net-char',
+      columns: (n) => (window.innerWidth < 760 ? 7 : wideColumns(n)),
+      onSelect: (i) => this.view(local, i),
+      onPick: (i) => this.pickDriver(local, i),
     });
-    return b;
+    const sheet = el('div', 'net-sheet', wrap);
+    const detail = el('div', 'net-detail', sheet);
+    const pick = el('button', 'net-btn primary net-pick', sheet, 'Choisir');
+    pick.type = 'button';
+    pick.addEventListener('click', () => this.pickDriver(local, this.viewed[local]));
+    this.pickers[local] = picker;
+    this.sheets[local] = { detail, pick };
+    wrap.addEventListener('mouseleave', () => this.view(local, this.mineAt[local]));
+    picker.setDrivers(CHARACTERS);
+  }
+
+  /** Fiche et bouton « Choisir » de chaque grille ; pilote montré et pilote retenu (indices). */
+  private readonly sheets: { detail: HTMLElement; pick: HTMLButtonElement }[] = [];
+  private readonly viewed: number[] = [-1, -1];
+  private readonly mineAt: number[] = [-1, -1];
+
+  /** Montre la fiche d'un pilote (survol, focus, 1er appui, « Au hasard »). */
+  private view(local: number, i: number): void {
+    const p = this.pickers[local];
+    const c = p?.list[i];
+    if (!c) return;
+    p.select(i);
+    const s = this.sheets[local];
+    if (this.viewed[local] !== i) s.detail.innerHTML = driverSheetHtml(c);
+    this.viewed[local] = i;
+    s.pick.disabled = i === this.mineAt[local] || !p.available(i);
+  }
+
+  /** Le pilote retenu a changé (réponse de l'hôte, préférence) : la fiche le montre. */
+  private showMine(local: number, id: string | undefined): void {
+    const i = this.pickers[local].list.findIndex((c) => c.id === id);
+    const changed = i !== this.mineAt[local];
+    this.mineAt[local] = i;
+    if (changed || this.viewed[local] < 0) this.view(local, i);
+    else this.view(local, this.viewed[local]); // le pilote montré vient peut-être d'être pris
+  }
+
+  private pickDriver(local: number, i: number): void {
+    const p = this.pickers[local];
+    if (!p.available(i)) {
+      p.shake(i);
+      return;
+    }
+    const id = p.list[i].id;
+    save(local === 1 ? CHAR2_KEY : CHAR_KEY, id);
+    if (this.session) this.session.pick(id, local);
+    else this.renderSeats();
+  }
+
+  /** Tests : autre liste de pilotes à l'écran (28 cartes). */
+  setRoster(base: readonly CharacterDef[]): void {
+    this.pickers.forEach((p) => p.setDrivers(base));
+    if (this.session) this.render(this.session.state);
+    else this.renderSeats();
   }
 
   get open(): boolean {
@@ -1073,12 +1124,9 @@ export class LobbyUI {
       }
       return null;
     };
-    for (const [id, b] of this.charButtons) {
-      const owner = ownerOf(id, 0);
-      b.classList.toggle('mine', id === mine);
-      b.classList.toggle('taken', owner !== null);
-      b.title = owner !== null ? `Pris par ${owner}` : '';
-    }
+    this.pickers[0].setMine(mine);
+    this.pickers[0].setTaken((c) => ownerOf(c.id, 0));
+    this.showMine(0, mine);
     // 1 ou 2 joueurs sur ce poste : cartes synchronisées sur l'état de l'hôte (refus si salon plein).
     if (meP) this.duoWanted = !!meP.duo;
     this.oneCard.disabled = this.duoCard.disabled = st.inRace;
@@ -1089,11 +1137,10 @@ export class LobbyUI {
       this.duoName.placeholder = def;
       this.duoName.value = meP.duo.name === def ? '' : meP.duo.name;
     }
-    for (const [id, b] of this.charButtons2) {
-      const owner = ownerOf(id, 1);
-      b.classList.toggle('mine', id === mine2);
-      b.classList.toggle('taken', owner !== null);
-      b.title = owner !== null ? `Pris par ${owner}` : '';
+    if (meP?.duo) {
+      this.pickers[1].setMine(mine2);
+      this.pickers[1].setTaken((c) => ownerOf(c.id, 1));
+      this.showMine(1, mine2);
     }
     // Réglages
     this.settingsSet.disabled = !s.isHost;

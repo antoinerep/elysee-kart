@@ -65,8 +65,6 @@
 .results-table tr.me-p2 { background: rgba(63, 209, 255, 0.28); }
 
 /* Menus : choix 1 / 2 joueurs, pilote J1 puis J2 */
-.char-card.taken { opacity: 0.45; position: relative; }
-.char-card .pick-badge { position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-style: normal; font-weight: 900; color: #10132a; background: #ffd23f; text-shadow: none; }
 .menu-player { font-size: 0.8em; }
 .char-keys { margin: 4px auto 0; font-size: 13px; font-weight: 600; font-style: normal; text-shadow: none; }
 .char-keys.hidden { display: none; }

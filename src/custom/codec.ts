@@ -1,16 +1,18 @@
 /**
  * Atelier — encodage binaire compact et de TAILLE FIXE d'un pilote perso (partage par code, future synchro en ligne).
  *
- * Disposition (v1, `CUSTOM_CODE_BYTES` = 36 octets, bits de poids fort d'abord) :
+ * Disposition (v2, `CUSTOM_CODE_BYTES` = 36 octets, bits de poids fort d'abord) :
  *   octet 0      : version du format (CUSTOM_CODE_VERSION)
  *   octets 1..4  : id (8 chiffres hexadécimaux de `perso-xxxxxxxx`)
- *   champs       : un champ indexé = FIELD_BITS bits (4, `decalNumber` 7), ordre `INDEXED_FIELDS`
+ *   champs       : un champ indexé = FIELD_BITS bits (4, `decalNumber` 7, `signature` 6), ordre `INDEXED_FIELDS`
  *   stats        : 4 × 3 bits (vitesse, accélération, maniabilité, poids)
  *   nom          : 16 × 7 bits (indice dans NAME_ALPHABET + 1 ; 0 = fin de chaîne)
  *   bourrage     : zéros jusqu'à l'avant-dernier octet
  *   dernier octet: CRC-8 (polynôme 0x07) des octets précédents
  * Chaîne de partage : base64url sans remplissage (48 caractères).
- * Les largeurs de champ laissent de la marge (16 options) : ajouter une option ne change pas le format.
+ * Les largeurs de champ laissent de la marge (16 options, 64 pouvoirs) : ajouter une option ne change pas le format.
+ * v1 (jusqu'en décembre 2026) : `signature` sur 4 bits, même taille. Toujours lue (codes partagés, pilotes enregistrés) ;
+ * on n'écrit que la v2.
  */
 import type { CustomDriverData, KartStats } from '../core/types';
 import { CUSTOM_NAME_MAX } from '../physics/tuning';
@@ -18,17 +20,23 @@ import { INDEXED_FIELDS, type IndexedField } from './options';
 import { cloneCustomDriver, CUSTOM_ID_PREFIX, STAT_KEYS, validateCustomDriver } from './model';
 import { checkCustomName, DEFAULT_CUSTOM_NAME, NAME_ALPHABET } from './nameFilter';
 
-export const CUSTOM_CODE_VERSION = 1;
-/** Bits par champ indexé. */
-const FIELD_BITS: Readonly<Partial<Record<IndexedField, number>>> = { decalNumber: 7 };
+export const CUSTOM_CODE_VERSION = 2;
+/** Bits par champ indexé, par version du format. */
+const FIELD_BITS: Readonly<Record<number, Readonly<Partial<Record<IndexedField, number>>>>> = {
+  1: { decalNumber: 7 },
+  2: { decalNumber: 7, signature: 6 },
+};
 const DEFAULT_FIELD_BITS = 4;
+const fieldBits = (version: number, f: IndexedField): number => FIELD_BITS[version]?.[f] ?? DEFAULT_FIELD_BITS;
+/** Nombre de pouvoirs que le format peut désigner. */
+export const CUSTOM_SIGNATURE_CAPACITY = 1 << fieldBits(CUSTOM_CODE_VERSION, 'signature');
 const STAT_BITS = 3;
 const NAME_CHAR_BITS = 7;
 const ID_BYTES = 4;
 
 const PAYLOAD_BITS =
-  8 + ID_BYTES * 8 + INDEXED_FIELDS.reduce((a, f) => a + (FIELD_BITS[f] ?? DEFAULT_FIELD_BITS), 0) + STAT_KEYS.length * STAT_BITS + CUSTOM_NAME_MAX * NAME_CHAR_BITS;
-/** Taille fixe d'un pilote encodé (octets, CRC compris). */
+  8 + ID_BYTES * 8 + INDEXED_FIELDS.reduce((a, f) => a + fieldBits(CUSTOM_CODE_VERSION, f), 0) + STAT_KEYS.length * STAT_BITS + CUSTOM_NAME_MAX * NAME_CHAR_BITS;
+/** Taille fixe d'un pilote encodé (octets, CRC compris), identique en v1 et v2. */
 export const CUSTOM_CODE_BYTES = Math.ceil(PAYLOAD_BITS / 8) + 1;
 
 const NAME_CHARS = [...NAME_ALPHABET];
@@ -79,7 +87,7 @@ export function encodeCustomDriver(d: CustomDriverData): Uint8Array {
   w.write(CUSTOM_CODE_VERSION, 8);
   const hex = d.id.slice(CUSTOM_ID_PREFIX.length);
   for (let i = 0; i < ID_BYTES; i++) w.write(parseInt(hex.slice(i * 2, i * 2 + 2), 16), 8);
-  for (const f of INDEXED_FIELDS) w.write(d[f], FIELD_BITS[f] ?? DEFAULT_FIELD_BITS);
+  for (const f of INDEXED_FIELDS) w.write(d[f], fieldBits(CUSTOM_CODE_VERSION, f));
   for (const k of STAT_KEYS) w.write(d.stats[k], STAT_BITS);
   const chars = [...d.name];
   for (let i = 0; i < CUSTOM_NAME_MAX; i++) w.write(i < chars.length ? NAME_CHARS.indexOf(chars[i]) + 1 : 0, NAME_CHAR_BITS);
@@ -95,11 +103,12 @@ export function decodeCustomDriver(bytes: Uint8Array): CustomDriverData | null {
   if (!(bytes instanceof Uint8Array) || bytes.length !== CUSTOM_CODE_BYTES) return null;
   if (crc8(bytes, CUSTOM_CODE_BYTES - 1) !== bytes[CUSTOM_CODE_BYTES - 1]) return null;
   const r = new BitReader(bytes);
-  if (r.read(8) !== CUSTOM_CODE_VERSION) return null;
+  const version = r.read(8);
+  if (!(version in FIELD_BITS)) return null;
   let hex = '';
   for (let i = 0; i < ID_BYTES; i++) hex += r.read(8).toString(16).padStart(2, '0');
   const d = { id: CUSTOM_ID_PREFIX + hex, name: '' } as CustomDriverData;
-  for (const f of INDEXED_FIELDS) d[f] = r.read(FIELD_BITS[f] ?? DEFAULT_FIELD_BITS);
+  for (const f of INDEXED_FIELDS) d[f] = r.read(fieldBits(version, f));
   const stats = {} as KartStats;
   for (const k of STAT_KEYS) stats[k] = r.read(STAT_BITS);
   d.stats = stats;
@@ -144,8 +153,9 @@ export function fromBase64Url(s: string): Uint8Array | null {
   return new Uint8Array(out);
 }
 
-/** Préfixe lisible des codes de partage (« EK1. »), toléré absent à l'import. */
-export const SHARE_CODE_PREFIX = 'EK1.';
+/** Préfixe lisible des codes de partage. À l'import, « EK1. » (v1) ou l'absence de préfixe sont acceptés : l'octet 0 fait foi. */
+export const SHARE_CODE_PREFIX = `EK${CUSTOM_CODE_VERSION}.`;
+const ANY_PREFIX = /^EK\d\./i;
 
 /** Code de partage (≈ 52 caractères). */
 export function customDriverToCode(d: CustomDriverData): string {
@@ -154,8 +164,7 @@ export function customDriverToCode(d: CustomDriverData): string {
 
 /** Pilote depuis un code de partage (null si invalide). Espaces / retours à la ligne ignorés. */
 export function customDriverFromCode(code: string): CustomDriverData | null {
-  let s = code.replace(/\s+/g, '');
-  if (s.toUpperCase().startsWith(SHARE_CODE_PREFIX)) s = s.slice(SHARE_CODE_PREFIX.length);
+  const s = code.replace(/\s+/g, '').replace(ANY_PREFIX, '');
   const bytes = fromBase64Url(s);
   return bytes ? decodeCustomDriver(bytes) : null;
 }

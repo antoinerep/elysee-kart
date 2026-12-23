@@ -1,10 +1,14 @@
 /**
+ * Ajouter un pilote : une entrée ici avec `group` (jamais 'candidat' pour qui ne se présente pas en 2027), et
+ * `NET_PROTOCOL_VERSION` + 1 (tirage des adversaires en ligne). Grille, filtres et adversaires suivent la liste.
+ *
  * Roster des 16 pilotes (DESIGN.md §4.2, couleurs §4.3, répliques §4.4). Stats 1..5, total 12 pour tous.
  * `signature.id` = id du pilote (utilisé par src/items).
  * `kartShape` = variante de silhouette procédurale lue par render/KartModel :
  *   'gros' (berline/carré), 'long' (allongé/limousine), 'fin' (compact/léger), 'haut' (tribune/camionnette), 'standard'.
  */
 import type { CharacterDef } from '../core/types';
+import { mulberry32 } from '../core/rng';
 
 export type KartShape = 'gros' | 'long' | 'fin' | 'haut' | 'standard';
 
@@ -12,6 +16,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'lepen',
     name: 'Marine Le Pen',
+    group: 'candidat',
     status: 'Déclarée (RN)',
     category: 'lourd',
     stats: { speed: 4, acceleration: 2, handling: 2, weight: 4 },
@@ -34,6 +39,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'bardella',
     name: 'Jordan Bardella',
+    group: 'candidat',
     status: 'Pressenti (RN), déblocable',
     category: 'léger',
     stats: { speed: 3, acceleration: 4, handling: 4, weight: 1 },
@@ -52,6 +58,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'philippe',
     name: 'Édouard Philippe',
+    group: 'candidat',
     status: 'Déclaré (Horizons)',
     category: 'moyen',
     stats: { speed: 3, acceleration: 3, handling: 3, weight: 3 },
@@ -70,6 +77,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'attal',
     name: 'Gabriel Attal',
+    group: 'candidat',
     status: 'Déclaré (Renaissance)',
     category: 'léger',
     stats: { speed: 2, acceleration: 5, handling: 3, weight: 2 },
@@ -88,6 +96,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'retailleau',
     name: 'Bruno Retailleau',
+    group: 'candidat',
     status: 'Déclaré (LR)',
     category: 'lourd',
     stats: { speed: 3, acceleration: 2, handling: 3, weight: 4 },
@@ -106,6 +115,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'lisnard',
     name: 'David Lisnard',
+    group: 'candidat',
     status: 'Déclaré (Nouvelle Énergie)',
     category: 'léger',
     stats: { speed: 3, acceleration: 3, handling: 4, weight: 2 },
@@ -124,6 +134,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'melenchon',
     name: 'Jean-Luc Mélenchon',
+    group: 'candidat',
     status: 'Déclaré (LFI)',
     category: 'lourd',
     stats: { speed: 4, acceleration: 3, handling: 1, weight: 4 },
@@ -143,6 +154,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'glucksmann',
     name: 'Raphaël Glucksmann',
+    group: 'candidat',
     status: 'Déclaré (Place publique, primaire PS)',
     category: 'moyen',
     stats: { speed: 3, acceleration: 2, handling: 4, weight: 3 },
@@ -161,6 +173,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'roussel',
     name: 'Fabien Roussel',
+    group: 'candidat',
     status: 'Déclaré (PCF)',
     category: 'lourd',
     stats: { speed: 3, acceleration: 3, handling: 1, weight: 5 },
@@ -179,6 +192,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'zemmour',
     name: 'Éric Zemmour',
+    group: 'candidat',
     status: 'Déclaré (Reconquête)',
     category: 'léger',
     stats: { speed: 3, acceleration: 4, handling: 3, weight: 2 },
@@ -198,6 +212,8 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'villepin',
     name: 'Dominique de Villepin',
+    shortName: 'Villepin',
+    group: 'candidat',
     status: 'Déclaré (La France humaniste)',
     category: 'moyen',
     stats: { speed: 4, acceleration: 2, handling: 3, weight: 3 },
@@ -216,6 +232,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'arthaud',
     name: 'Nathalie Arthaud',
+    group: 'candidat',
     status: 'Déclarée (LO)',
     category: 'léger',
     stats: { speed: 2, acceleration: 4, handling: 5, weight: 1 },
@@ -234,6 +251,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'riner',
     name: 'Teddy Riner',
+    group: 'candidat',
     status: 'Déclaré (indépendant)',
     category: 'lourd',
     stats: { speed: 4, acceleration: 2, handling: 1, weight: 5 },
@@ -254,6 +272,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'macron',
     name: 'Emmanuel Macron',
+    group: 'invite',
     status: 'Invité — Président, ne se représente pas',
     category: 'moyen',
     stats: { speed: 4, acceleration: 3, handling: 2, weight: 3 },
@@ -274,6 +293,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'merkel',
     name: 'Angela Merkel',
+    group: 'invite',
     status: 'Invitée — retraitée de la politique',
     category: 'lourd',
     stats: { speed: 3, acceleration: 2, handling: 2, weight: 5 },
@@ -292,6 +312,7 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'merz',
     name: 'Friedrich Merz',
+    group: 'invite',
     status: 'Invité — Chancelier fédéral',
     category: 'lourd',
     stats: { speed: 5, acceleration: 1, handling: 2, weight: 4 },
@@ -309,7 +330,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
 ];
 
-/** Roster M2 par défaut (DESIGN §4.2), prioritaire pour les bots. */
+/** Roster par défaut (DESIGN §4.2) : adversaires d'une course sans graine (bancs de mesure, tests). */
 export const DEFAULT_ROSTER_IDS: readonly string[] = [
   'lepen',
   'philippe',
@@ -355,12 +376,33 @@ export function getCharacter(id: string): CharacterDef {
   throw new Error(`Personnage inconnu : ${id}`);
 }
 
-/** 7 adversaires : roster par défaut d'abord (hors joueur), puis les autres débloqués. */
-export function pickOpponents(playerId: string, count: number): CharacterDef[] {
-  const ids: string[] = [];
-  for (const id of DEFAULT_ROSTER_IDS) if (id !== playerId) ids.push(id);
-  for (const c of CHARACTERS) if (c.unlocked && c.id !== playerId && !ids.includes(c.id)) ids.push(c.id);
-  return ids.slice(0, count).map(getCharacter);
+/** Nom de famille d'un pilote (cartes, listes courtes). Pilote perso : son nom entier. */
+export function familyName(c: CharacterDef): string {
+  return c.shortName ?? (c.custom ? c.name : c.name.replace(/^\S+\s+/, ''));
+}
+
+/** Décale la graine du tirage pour ne pas rejouer la suite utilisée par le reste de la course. */
+const OPPONENTS_SEED_SALT = 0x5eed1e;
+
+/**
+ * Adversaires de l'ordinateur : pilotes débloqués, sans doublon, hors `exclude` (humains, adversaires imposés).
+ * Avec `seed` : tirage au sort parmi tous, reproductible ; le résultat ne dépend pas de l'ordre de `exclude`
+ * (en ligne, chaque poste place ses propres joueurs en premier). Sans `seed` : roster par défaut d'abord, ordre fixe.
+ */
+export function pickOpponents(exclude: string | readonly string[], count: number, seed?: number): CharacterDef[] {
+  const out = typeof exclude === 'string' ? [exclude] : exclude;
+  const pool = CHARACTERS.filter((c) => c.unlocked);
+  if (seed === undefined) {
+    const rank = (c: CharacterDef): number => (DEFAULT_ROSTER_IDS.includes(c.id) ? DEFAULT_ROSTER_IDS.indexOf(c.id) : DEFAULT_ROSTER_IDS.length);
+    pool.sort((a, b) => rank(a) - rank(b));
+  } else {
+    const rnd = mulberry32(seed ^ OPPONENTS_SEED_SALT);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+  }
+  return pool.filter((c) => !out.includes(c.id)).slice(0, Math.max(0, count));
 }
 
 export type BubbleReason = 'signature' | 'overtake' | 'finish';

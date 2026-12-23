@@ -230,13 +230,7 @@ html.mk-mobile .char-keys { display: none; }
 .diff-btn { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .go-btn { margin-top: clamp(6px, 1.8dvh, 18px); }
 
-/* Pilote */
-.char-grid { gap: clamp(4px, 1dvh, 8px); }
-.char-card { padding: clamp(3px, 0.8dvh, 6px); }
-.char-swatch { height: clamp(20px, 6dvh, 54px); }
-.char-name { min-height: 2.3em; }
-.char-bottom { margin-top: clamp(6px, 1.6dvh, 14px); }
-.char-preview { width: clamp(140px, 30dvh, 240px); height: clamp(96px, 21dvh, 170px); }
+/* Pilote : driverPicker.css */
 /* 2 joueurs : commandes du joueur en une à deux lignes au lieu d'un tableau vertical. */
 .char-keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; margin-top: clamp(4px, 1dvh, 8px); }
 .char-keys .split-keys,
@@ -276,12 +270,6 @@ html.mk-mobile .char-keys { display: none; }
   .diff-row { margin-top: 3px; padding: 2px 6px; gap: 6px; }
   .diff-row > span { font-size: 14px; }
   .diff-btn { padding: 4px 12px; font-size: 14px; }
-  /* Pilote */
-  .char-name { font-size: 10px; min-height: 0; }
-  .char-cat { display: none; }
-  .char-swatch { height: 18px; }
-  .char-preview { width: 130px; height: 92px; }
-  .cd-quote { font-size: 13px; padding: 2px 10px; margin-top: 4px; }
   .char-keys { font-size: 11px; }
   /* Circuit : cartes denses, difficulté sur une ligne */
   .track-name { display: none; }
@@ -324,15 +312,3 @@ html.mk-mobile .char-keys { display: none; }
 .mute-btn:hover, .mute-btn.selected, .mute-corner:hover, .mute-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
 .mute-btn.muted, .mute-corner.muted { border-color: #ffd23f; }
 .mute-corner.hidden { display: none; }
-
-/* ───────── Au doigt : « Choisir » en haut de l'écran pilote (1er appui = consulter, 2e appui ou ce bouton = valider) ───────── */
-.pick-btn { display: none; }
-html.mk-mobile #hud .pick-btn {
-  display: block; position: absolute; z-index: 2; min-height: 44px; padding: 4px 18px; font-size: 18px; background: #ef4135;
-  top: calc(max(4px, env(safe-area-inset-top, 0px)) + 6px); right: calc(max(8px, env(safe-area-inset-right, 0px)) + 108px); /* à gauche du bouton du son */
-}
-html.mk-mobile .menu-box:has(.char-grid) h2 { justify-content: flex-start; padding: 0 230px 0 104px; text-align: left; white-space: nowrap; }
-@media (max-height: 500px) {
-  html.mk-mobile .cd-sig { flex: 1; min-width: 0; line-height: 1.25; }
-  html.mk-mobile #hud .split-row { display: none; } /* réglable en pause ; libère la hauteur des stats */
-}

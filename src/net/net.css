@@ -98,25 +98,28 @@
 /* Accueil : le pseudo se voit d'emblée. */
 .net-name-row label { font-weight: 800; font-size: 18px; color: #ffd23f; }
 .net-lobby #net-name { font-weight: 700; border-color: #ffd23f; }
-.net-chars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-@media (max-width: 760px) { .net-chars { grid-template-columns: repeat(4, 1fr); } }
-.net-char,
-.net-char2 {
-  font: inherit;
-  font-size: 11px;
-  padding: 4px 2px;
-  min-height: 48px;
-  border-radius: 8px;
-  border: 2px solid #10132a;
-  color: #fff;
-  cursor: pointer;
-  text-shadow: 0 1px 2px #000;
-  overflow: hidden;
-}
-.net-char.mine { outline: 3px solid #ffd23f; }
-.net-char2.mine { outline: 3px solid #3fd1ff; }
-.net-char.taken, .net-char2.taken { opacity: 0.35; cursor: not-allowed; }
-.net-char.locked, .net-char2.locked { opacity: 0.2; cursor: not-allowed; }
+.net-pilot { margin-top: 10px; }
+.net-pilot > b { display: block; margin-bottom: 6px; }
+/* Grille et fiche : src/ui/driverPicker.css. Ici le pilote retenu garde un cadre plein, le pilote montré un cadre clair. */
+.net-chars .dp-grid { --card-h: 78px; min-height: 0; }
+.net-chars .dp-grid > .selected { border-color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.16); box-shadow: none; }
+.net-chars .dp-grid > .mine { border-color: #ffd23f; background: rgba(255, 210, 63, 0.25); }
+.net-chars2 .dp-grid > .mine { border-color: #3fd1ff; background: rgba(63, 209, 255, 0.25); }
+.net-chars .dp-grid > :focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.net-sheet { box-sizing: border-box; min-height: 82px; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+.net-detail { flex: 1; min-width: 0; font-size: 13px; }
+.net-sheet .cd-head b { font-size: 18px; }
+.net-sheet .cd-body { display: flex; align-items: center; gap: 18px; margin-top: 4px; }
+.net-sheet .cd-stats { flex: none; display: grid; grid-template-columns: auto auto; gap: 2px 16px; }
+.net-sheet .cd-sig { flex: 1; min-width: 0; }
+.net-sheet .stat { margin: 0; gap: 6px; }
+.net-sheet .stat span { width: 84px; }
+.net-sheet .stat-bar i { width: 12px; height: 9px; }
+.net-sheet :is(.cd-quote, .cd-sig-name, .cd-sig-long) { display: none; }
+.net-chars2 .net-sheet { min-height: 98px; }
+@media (max-width: 760px) { .net-sheet .cd-body { flex-direction: column; align-items: flex-start; gap: 4px; } }
+.net-pick { flex: none; }
+.net-pick:disabled { visibility: hidden; }
 /* 2 joueurs sur ce poste (J2 en cyan, comme en écran partagé) */
 /* « 1 joueur » / « 2 joueurs sur ce poste » : deux grandes cartes, puis les réglages de J2. */
 .net-duo { margin: 4px 0 10px; }
@@ -283,8 +286,11 @@
   .net-settings fieldset { flex-wrap: nowrap; }
   .net-settings select { max-width: 7.6em; font-size: 13px; padding: 4px 6px; }
   .net-settings label:has(select[data-testid='net-laps']) select { max-width: 3.6em; }
-  .net-chars { grid-template-columns: repeat(8, 1fr); gap: 4px; }
-  .net-char, .net-char2 { font-size: 9px; line-height: 1.05; min-height: 36px; padding: 2px 1px; }
+  .net-chars .dp-grid { --card-h: 66px; }
+  .net-chars .dp-chip { min-height: 44px; }
+  /* La fiche reste visible pendant qu'on parcourt la grille. */
+  .net-sheet { position: sticky; bottom: 0; z-index: 2; gap: 8px; padding: 6px 8px; background: #232845; box-shadow: 0 -6px 14px rgba(5, 6, 16, 0.6); }
+  .net-sheet .cd-sig-short { margin: 0; }
   .net-race-wait { margin: 4px 0; padding: 6px 10px; }
   .net-diag { margin-top: 2px; font-size: 12px; }
 }

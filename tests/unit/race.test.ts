@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import type { KartInput } from '../../src/core/types';
 import { RaceManager } from '../../src/core/RaceManager';
-import { CHARACTERS, DEFAULT_ROSTER_IDS, bubbleLines, getCharacter, pickOpponents } from '../../src/data/characters';
+import { CHARACTERS, DEFAULT_ROSTER_IDS, bubbleLines, familyName, getCharacter, pickOpponents } from '../../src/data/characters';
 import * as T from '../../src/physics/tuning';
 import { BOT_PACK_LEVELS } from '../../src/ai/aiTuning';
 import { ringTrack } from './helpers/ringTrack';
@@ -30,7 +30,47 @@ describe('Roster', () => {
     expect(DEFAULT_ROSTER_IDS.length).toBe(8);
   });
 
-  it('adversaires : roster par défaut d’abord, jamais le joueur ni un verrouillé', () => {
+  it('familles : aucun invité présenté comme candidat, nom de famille lisible', () => {
+    for (const c of CHARACTERS) {
+      expect(c.group, c.id).toBeDefined();
+      expect(c.group === 'candidat', c.id).toBe(/^(Déclaré|Pressenti)/.test(c.status));
+    }
+    expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz']);
+    expect(['lepen', 'villepin', 'melenchon', 'riner'].map((id) => familyName(getCharacter(id)))).toEqual(['Le Pen', 'Villepin', 'Mélenchon', 'Riner']);
+  });
+
+  it('adversaires tirés au sort : reproductibles, sans doublon, variés, tous les pilotes débloqués y passent', () => {
+    const ids = (seed: number, out: string | string[] = 'philippe', n = 7): string[] => pickOpponents(out, n, seed).map((c) => c.id);
+    const seen = new Set<string>();
+    const lists = new Set<string>();
+    for (let s = 0; s < 200; s++) {
+      const o = ids(s);
+      expect(new Set(o).size).toBe(7);
+      expect(o).not.toContain('philippe');
+      expect(o).not.toContain('bardella');
+      expect(ids(s)).toEqual(o);
+      o.forEach((id) => seen.add(id));
+      lists.add(o.join());
+    }
+    expect([...seen].sort()).toEqual(CHARACTERS.filter((c) => c.unlocked && c.id !== 'philippe').map((c) => c.id).sort());
+    expect(lists.size).toBeGreaterThan(190);
+    // En ligne : chaque poste met ses joueurs en tête, la liste des bots reste la même.
+    for (let s = 0; s < 50; s++) expect(ids(s, ['attal', 'merkel', 'lepen'], 5)).toEqual(ids(s, ['lepen', 'attal', 'merkel'], 5));
+  });
+
+  it('course avec graine : mêmes bots quel que soit l’ordre des humains, sans doublon avec eux', () => {
+    const bots = (p: string, co: string[], seed: number): string[] => {
+      const rm = new RaceManager(new Scene(), ringTrack(), { playerCharacterId: p, coPlayerCharacterIds: co, difficulty: '150cc', seed, skipCountdown: true });
+      const l = rm.racers.map((r) => r.character.id);
+      rm.dispose();
+      expect(new Set(l).size).toBe(8);
+      return l.slice(1 + co.length);
+    };
+    expect(bots('lepen', ['merz', 'attal'], 99)).toEqual(bots('attal', ['merz', 'lepen'], 99));
+    expect(bots('lepen', [], 1)).not.toEqual(bots('lepen', [], 2));
+  });
+
+  it('adversaires sans graine (bancs de mesure) : roster par défaut d’abord, jamais le joueur ni un verrouillé', () => {
     const o = pickOpponents('philippe', 7).map((c) => c.id);
     expect(o).toEqual(['lepen', 'attal', 'retailleau', 'melenchon', 'glucksmann', 'macron', 'merkel']);
     const z = pickOpponents('zemmour', 7).map((c) => c.id);

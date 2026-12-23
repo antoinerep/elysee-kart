@@ -381,7 +381,7 @@ export class Workshop {
   private importCode(code: string): void {
     const d = customDriverFromCode(code);
     if (!d) {
-      this.setMessage('Code invalide : vérifie qu’il est complet (il commence par EK1.).', 'error');
+      this.setMessage('Code invalide : vérifie qu’il est complet (il commence par EK2. ou EK1.).', 'error');
       return;
     }
     const keepId = this.draft.id;
@@ -685,7 +685,7 @@ export class Workshop {
     copy.addEventListener('click', () => this.copyCode(code, out));
     const im = el('div', 'ws-row ws-import', r, '<span class="ws-label">Importer</span>');
     const inp = el('input', 'ws-code ws-code-in', im);
-    inp.placeholder = 'EK1.…';
+    inp.placeholder = 'EK2.…';
     inp.autocomplete = 'off';
     inp.spellcheck = false;
     inp.dataset.testid = 'ws-import-code';

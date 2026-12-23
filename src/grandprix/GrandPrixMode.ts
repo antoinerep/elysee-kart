@@ -90,10 +90,7 @@ export class GrandPrixMode {
     this.game.menus.gpPick = null;
     const humans = [sel.characterId];
     if (c.players > 1 && sel.characterId2 && sel.characterId2 !== sel.characterId) humans.push(sel.characterId2);
-    const opponents = pickOpponents(humans[0], RACE_RACERS + 1)
-      .map((d) => d.id)
-      .filter((id) => !humans.includes(id))
-      .slice(0, RACE_RACERS - humans.length);
+    const opponents = pickOpponents(humans, RACE_RACERS - humans.length, Math.floor(Math.random() * 1e9)).map((d) => d.id);
     this.gp = GrandPrix.create(c.cupId, c.difficulty, humans, opponents);
     this.store.setResume(this.gp.state);
     this.runRace();

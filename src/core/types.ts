@@ -278,9 +278,16 @@ export type ItemKind =
   | 'etoile';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
+/** Famille d'un pilote : filtres de l'écran de choix (`src/ui/driverPicker.ts`). Seul `candidat` désigne un candidat 2027. */
+export type CharacterGroup = 'candidat' | 'ancien' | 'invite';
+
 export interface CharacterDef {
   id: string;
   name: string;
+  /** Nom de famille affiché sur la carte (optionnel ; défaut : `name` sans son premier mot, voir `familyName`). */
+  shortName?: string;
+  /** Famille (optionnel) : candidat 2027, ancien candidat ou président, invité. Absent = visible seulement dans « Tous ». */
+  group?: CharacterGroup;
   /** Ex. « Déclarée (RN) », « Invité ». */
   status: string;
   category: 'léger' | 'moyen' | 'lourd';

@@ -254,27 +254,6 @@ html, body {
 /* Écrans de sélection */
 .menu-box { width: min(1100px, 94vw); padding: 20px 24px; border-radius: 18px; background: rgba(10, 12, 32, 0.82); text-align: center; }
 .menu-box h2 { margin: 0 0 14px; font-size: 40px; -webkit-text-stroke: 1.5px var(--stroke); }
-.char-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
-.char-card { padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); border: 3px solid transparent; cursor: pointer; font-style: normal; }
-.char-card.selected { border-color: #ffd23f; background: rgba(255, 210, 63, 0.18); transform: translateY(-3px); }
-.char-card.locked { filter: grayscale(0.85); opacity: 0.6; }
-.char-swatch { height: 54px; border-radius: 8px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; }
-.char-swatch .lock { font-size: 10px; background: #000a; padding: 2px 4px; border-radius: 4px; }
-.char-name { font-size: 12px; font-weight: 800; margin-top: 4px; line-height: 1.15; min-height: 28px; }
-.char-cat { font-size: 11px; opacity: 0.7; font-weight: 500; }
-.char-detail { margin-top: 14px; text-align: left; font-style: normal; font-weight: 600; text-shadow: none; }
-.cd-head b { font-size: 26px; font-style: italic; text-shadow: 0 2px 0 #10132a; }
-.cd-head small { opacity: 0.8; }
-.cd-body { display: flex; gap: 24px; margin-top: 8px; }
-.cd-stats { min-width: 300px; }
-.stat { display: flex; align-items: center; gap: 10px; margin: 3px 0; }
-.stat span { width: 110px; color: #ffd23f; }
-.stat-bar { display: flex; gap: 3px; }
-.stat-bar i { width: 26px; height: 12px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); }
-.stat-bar i.on { background: #3fa9ff; }
-.cd-sig { flex: 1; }
-.cd-sig-name { color: #e0b3ff; font-size: 18px; font-style: italic; font-weight: 900; }
-.cd-lock { color: #ff7a7a; margin-top: 6px; }
 .menu-hint { font-size: 13px; font-style: normal; font-weight: 500; opacity: 0.8; margin-top: 14px; }
 .track-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 6px; border-radius: 12px; }
 .track-card { padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); border: 3px solid transparent; cursor: pointer; font-style: normal; }
@@ -289,12 +268,7 @@ html, body {
 .diff-btn.selected { background: #ef4135; }
 .row-active { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 2px rgba(255, 210, 63, 0.6); }
 .go-btn { margin-top: 18px; }
-.cd-quote { margin-top: 8px; font-size: 20px; font-style: italic; font-weight: 900; color: #fff; background: #ef4135; display: inline-block; padding: 4px 14px; border-radius: 14px; box-shadow: 0 3px 0 #10132a; }
 
-/* Aperçu 3D du pilote (écran de sélection) */
-.char-bottom { display: flex; gap: 16px; align-items: stretch; margin-top: 14px; }
-.char-bottom .char-detail { margin-top: 0; flex: 1; }
-.char-preview { width: 240px; height: 170px; flex: none; border-radius: 12px; background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02)); }
 
 /* Panneau Son (touche M) */
 .audio-settings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 20, 0.55); pointer-events: auto; z-index: 50; }
@@ -333,8 +307,6 @@ html, body {
   padding: 3px 10px;
   white-space: nowrap;
 }
-.cd-sig-short { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: 800; color: #fff; }
-.cd-sig-short .sig-icon { flex: none; color: #fff; }
 
 /* ═════════════ v0.2.3 — lisibilité des pouvoirs ═════════════ */
 .pw-banners { position: absolute; top: 196px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(860px, 92vw); }
@@ -395,7 +367,7 @@ html, body {
 .diff-card.selected { background: #ef4135; border-color: #fff; transform: translateY(-2px); box-shadow: 0 0 16px rgba(239, 65, 53, 0.6); }
 .diff-card.diff-elysee { background: linear-gradient(135deg, #10132a, #3a1d6b); }
 .diff-card.diff-elysee.selected { background: linear-gradient(135deg, #ef4135, #8a1f5c); }
-.char-card, .track-card, .diff-btn, .menu-btn { touch-action: manipulation; }
+.track-card, .diff-btn, .menu-btn { touch-action: manipulation; }
 
 /* Image figée (pause, menus sans action) : plus d'animation permanente à recomposer. */
 html.still .blink,

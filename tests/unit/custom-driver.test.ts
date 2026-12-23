@@ -14,7 +14,9 @@ import {
   categoryOf,
   checkCustomName,
   checkStats,
+  crc8,
   CUSTOM_CODE_BYTES,
+  CUSTOM_SIGNATURE_CAPACITY,
   CUSTOM_SIGNATURE_IDS,
   customDriverFromCode,
   customDriverToCode,
@@ -35,6 +37,7 @@ import {
 import { CUSTOM_SPEED_ACCEL_MAX, CUSTOM_STAT_BUDGET, CUSTOM_STAT_PRESETS } from '../../src/physics/tuning';
 import { buildCharacterKart, lookRevision } from '../../src/render/characters';
 import { KartModel } from '../../src/render/KartModel';
+import v1Codes from './fixtures/custom-codes-v1.json';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0 || 1;
@@ -74,7 +77,7 @@ describe('Atelier — encodage', () => {
       expect(decodeCustomDriver(bytes)).toEqual(d);
       const code = customDriverToCode(d);
       expect(code.length).toBeLessThan(100);
-      expect(code).toMatch(/^EK1\.[A-Za-z0-9_-]+$/);
+      expect(code).toMatch(/^EK2\.[A-Za-z0-9_-]+$/);
       expect(customDriverFromCode(code)).toEqual(d);
     }
   }, 60_000);
@@ -99,6 +102,34 @@ describe('Atelier — encodage', () => {
     expect(customDriverFromCode('')).toBeNull();
     const bad = { ...d, hat: 99 };
     expect(() => encodeCustomDriver(bad)).toThrow();
+  });
+});
+
+describe('Atelier — versions du code', () => {
+  it('anciens codes v1 (vrais codes d’avant la v2) : lus à l’identique, avec ou sans préfixe', () => {
+    for (const { code, driver } of v1Codes) {
+      expect(customDriverFromCode(code)).toEqual(driver);
+      expect(customDriverFromCode(code.slice(4))).toEqual(driver);
+      const again = customDriverToCode(driver);
+      expect(again).toMatch(/^EK2\./);
+      expect(customDriverFromCode(again)).toEqual(driver);
+    }
+  });
+  it('pilotes enregistrés en v1 : tous rechargés, puis réécrits en v2 sans perte', () => {
+    const st = new MemStorage();
+    st.setItem(CUSTOM_STORAGE_KEY, JSON.stringify({ version: 1, drivers: v1Codes.map((c) => c.code.slice(4)) }));
+    const drivers = loadCustomDrivers(st);
+    expect(drivers).toEqual(v1Codes.map((c) => c.driver));
+    expect(saveCustomDrivers(drivers, st)).toBe(true);
+    expect(loadCustomDrivers(st)).toEqual(drivers);
+  });
+  it('place pour au moins 32 pouvoirs ; version future refusée', () => {
+    expect(CUSTOM_SIGNATURE_CAPACITY).toBeGreaterThanOrEqual(32);
+    expect(CUSTOM_SIGNATURE_IDS.length).toBeLessThanOrEqual(CUSTOM_SIGNATURE_CAPACITY);
+    const bytes = encodeCustomDriver(defaultCustomDriver('perso-0123abcd'));
+    bytes[0] = 3;
+    bytes[CUSTOM_CODE_BYTES - 1] = crc8(bytes, CUSTOM_CODE_BYTES - 1);
+    expect(decodeCustomDriver(bytes)).toBeNull();
   });
 });
 
