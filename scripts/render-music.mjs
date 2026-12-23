@@ -130,7 +130,7 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error('[page]', e.message));
   await page.goto(`http://127.0.0.1:${port}/`);

@@ -2,15 +2,15 @@
  * Lyon — sol de la ville : quartiers plats (pavés clairs) découpés par le Rhône et la Saône (quais hauts,
  * bas-ports, eau), collines de Fourvière et de la Croix-Rousse (grilles de hauteurs qui épousent la
  * piste : remblai côté aval, déblai côté amont, crête au-dessus du tunnel), place Bellecour, et les
- * calques posés sur la route (pavés, flaques, sol de la traboule).
+ * calques posés sur la route (flaques, sol de la traboule).
  */
 import * as THREE from 'three';
 import { GeometryBatch, mulberry32, type TrackSpline } from '../../TrackBuilder';
+import type { GroundKind } from '../common/groundDetail';
 import { PAL } from './kit';
 import {
   BELLECOUR,
   CITY_Y,
-  COBBLES,
   LOW_QUAI_WIDTH,
   LOW_QUAI_Y,
   PUDDLES,
@@ -73,6 +73,8 @@ interface HillSpec {
   step: number;
   height: (x: number, z: number) => number;
   colors: number[];
+  /** Case à laisser ouverte (bouche de tunnel) : le relief n'y est pas dessiné. */
+  open?: (x: number, z: number) => boolean;
 }
 
 /** Interaction relief ↔ piste : chaussée calée sous la route, remblai (aval) et déblai (amont) bornés. */
@@ -95,6 +97,8 @@ function fitToTrack(spline: TrackSpline, x: number, z: number, base: number, tmp
 }
 
 const BURIED = -0.3;
+/** Verts des pentes, proches l'un de l'autre : pas de damier. */
+const HILL_GREENS = [0x7a9f52, 0x74994e, 0x80a556] as const;
 
 function buildHill(batch: GeometryBatch, spec: HillSpec, rand: () => number): Float32Array {
   const nx = Math.ceil((spec.x1 - spec.x0) / spec.step);
@@ -127,6 +131,7 @@ function buildHill(batch: GeometryBatch, spec: HillSpec, rand: () => number): Fl
       if (h00 <= BURIED && h10 <= BURIED && h01 <= BURIED && h11 <= BURIED) continue;
       const x = spec.x0 + i * spec.step;
       const z = spec.z0 + j * spec.step;
+      if (spec.open?.(x + spec.step / 2, z + spec.step / 2)) continue;
       const avg = (h00 + h10 + h01 + h11) / 4;
       const col = avg < 1.2 ? PAL.ground : spec.colors[Math.floor(rand() * spec.colors.length)];
       c.setHex(col);
@@ -155,6 +160,12 @@ function sampleGrid(spec: HillSpec, H: Float32Array, x: number, z: number): numb
     h(i, j) * (1 - u) * (1 - w) + h(i + 1, j) * u * (1 - w) + h(i, j + 1) * (1 - u) * w + h(i + 1, j + 1) * u * w
   );
 }
+
+/** Couleurs de sol, associées à un motif (dalles, pavés, herbe ou sable). */
+const KINDS = new Map<number, GroundKind>([
+  [PAL.ground, 'slab'], [PAL.quaiLow, 'sett'], [PAL.bellecour, 'grass'], ...HILL_GREENS.map((h) => [h, 'grass'] as const),
+]);
+export const groundKind = (hex: number): GroundKind => KINDS.get(hex) ?? 'none';
 
 export interface TerrainResult extends HeightField {
   ground: THREE.BufferGeometry;
@@ -195,7 +206,7 @@ export function buildLyonTerrain(spline: TrackSpline, trab: Traboule): TerrainRe
     z0: -275,
     z1: 45,
     step: 4,
-    colors: [PAL.green, PAL.greenDark, PAL.green, PAL.greenLight],
+    colors: [HILL_GREENS[0], HILL_GREENS[1], HILL_GREENS[0], HILL_GREENS[2]],
     height: (x, z) => {
       const base =
         Math.min(24, Math.max(0, (20 - z) * 0.17)) * step(-97, -165, x) * step(-345, -292, x) * step(-275, -222, z);
@@ -211,7 +222,14 @@ export function buildLyonTerrain(spline: TrackSpline, trab: Traboule): TerrainRe
     z0: -250,
     z1: -32,
     step: 5,
-    colors: [0xa7a56c, 0x8fa060, 0xb3a477],
+    colors: [HILL_GREENS[0], HILL_GREENS[2]],
+    // La grille passe du niveau de la rue à la crête (11,5 m) en une seule case : sans cette ouverture, ce pan de talus
+    // bouchait l'entrée du tunnel. Le portail de pierre (± 29 m, haut de 15 m) couvre le bord du trou.
+    open: (x, z) => {
+      const pr = spline.project(tmp.set(x, 0, z));
+      const s = pr.t * L;
+      return Math.abs(pr.lateral) < W + 4.5 && ((s > TUNNEL.s0 - 7 && s < TUNNEL.s0 + 4) || (s > TUNNEL.s1 - 4 && s < TUNNEL.s1 + 7));
+    },
     height: (x, z) => {
       const r = Math.hypot((x - 68) / 72, (z + 138) / 92);
       const base = 22 * smooth01((1 - r) / 0.45);
@@ -231,7 +249,7 @@ export function buildLyonTerrain(spline: TrackSpline, trab: Traboule): TerrainRe
   const water = new GeometryBatch();
   for (const b of banks) flatRect(water, b.west, b.east, -h, h, WATER_Y, b.r.color);
 
-  // --- Calques sur la route : pavés du Vieux-Lyon, flaques, sol de la traboule, allées de Bellecour
+  // --- Calques sur la route : flaques, sol de la traboule, allées de Bellecour
   const ov = new GeometryBatch();
   const cA = new THREE.Color(PAL.cobbleA);
   const cB = new THREE.Color(PAL.cobbleB);
@@ -246,22 +264,6 @@ export function buildLyonTerrain(spline: TrackSpline, trab: Traboule): TerrainRe
   const q1 = new THREE.Vector3();
   const q2 = new THREE.Vector3();
   const q3 = new THREE.Vector3();
-  {
-    const R = spline.roadHalfWidth - 1.2;
-    const cols = 8;
-    const ds = 1.1;
-    for (let s = COBBLES.s0, j = 0; s < COBBLES.s1; s += ds, j++) {
-      for (let c = 0; c < cols; c++) {
-        const la = -R + (2 * R * c) / cols;
-        const lb = la + (2 * R) / cols;
-        corner(s, la, 0.045, q0);
-        corner(s + ds, la, 0.045, q1);
-        corner(s + ds, lb, 0.045, q2);
-        corner(s, lb, 0.045, q3);
-        ov.quad(q0, q1, q2, q3, (c + j) % 2 === 0 ? cA : cB, UP);
-      }
-    }
-  }
   for (const pd of PUDDLES) {
     const n = 14;
     for (const [scale, dy, col] of [

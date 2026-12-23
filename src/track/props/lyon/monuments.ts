@@ -101,6 +101,15 @@ function basilica(kit: Kit, hf: HeightField): void {
   kit.put(kit.box, 0, 1, 0, 30, 2, 60, 0xd9d2c3, 0, m);
   kit.put(kit.box, 0, 9.5, 0, 20, 15, 44, W, 0, m);
   kit.gable(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 17, 0)), 20.6, 4, 44, roof);
+  // flancs de la nef : hautes baies en plein cintre (sous le plan des projections de la nuit)
+  for (const g of [-1, 1])
+    for (let k = 0; k < 5; k++) {
+      const z = -13 + k * 6.6;
+      kit.put(kit.box, g * 10.02, 9, z, 0.1, 9.4, 3, 0xe4dccb, 0, m);
+      kit.put(kit.box, g * 10.05, 9, z, 0.12, 8, 1.8, PAL.window, 0, m);
+      kit.put(kit.cyl8, g * 10.05, 13, z, 0.9, 0.12, 0.9, PAL.window, 0, m, 0, Math.PI / 2);
+      kit.put(kit.box, g * 10.06, 9, z, 0.13, 8.6, 0.18, 0xf2eee4, 0, m);
+    }
   // façade + fronton + portique
   kit.put(kit.box, 0, 12, 22, 22, 20, 3, W, 0, m);
   kit.gable(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 22, 22)), 22.4, 5, 3.2, W);

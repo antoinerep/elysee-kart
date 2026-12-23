@@ -7,7 +7,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
 // WebRTC entre deux onglets sans STUN : candidats ICE en IP locale (pas d'obfuscation mDNS).
-test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
+test.use({ launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 
 type Net = Record<string, unknown> & {
   role: string;

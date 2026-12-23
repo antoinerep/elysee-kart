@@ -6,7 +6,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 import { startMiniBroker } from './helpers/miniBroker';
 
-test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
+test.use({ launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 test.setTimeout(150_000);
 
 type Net = { role: string; seats?: number; inRace?: boolean; log?: string[]; race?: { started: boolean; snapshotsReceived: number } | null };

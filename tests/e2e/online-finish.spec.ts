@@ -6,7 +6,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import { startMiniBroker } from './helpers/miniBroker';
 import { openFeature } from './helpers/menu';
 
-test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } });
+test.use({ launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } });
 
 type Net = Record<string, unknown> & { seats?: number; inRace?: boolean; lobbyInRace?: boolean; race?: { started: boolean } | null };
 

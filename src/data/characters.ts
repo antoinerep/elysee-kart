@@ -55,7 +55,7 @@ export const CHARACTERS: CharacterDef[] = [
       short: 'Selfie-flash — éblouit les karts devant pendant 1 s',
       icon: 'phoneFlash',
     },
-    unlocked: false,
+    unlocked: true,
   },
   {
     id: 'philippe',

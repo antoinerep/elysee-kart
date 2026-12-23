@@ -10,7 +10,7 @@ test.use({
   viewport: { width: 1600, height: 1000 },
   deviceScaleFactor: 2,
   launchOptions: {
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
+    args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
   },
 });
 

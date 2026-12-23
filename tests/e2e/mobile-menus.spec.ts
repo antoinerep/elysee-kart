@@ -73,17 +73,21 @@ for (const vp of [
   });
 }
 
-test('pilote verrouillé consultable mais jamais validé, « + Mon pilote » en un appui', async ({ page }) => {
+test('Bardella jouable en deux appuis, « + Mon pilote » en un appui', async ({ page }) => {
   await load(page);
   await openFeature(page, 'race', 'tap');
-  const locked = page.locator('.char-card.locked').first();
-  await locked.tap();
-  await expect(page.locator('.char-detail .cd-lock')).toBeAttached();
-  await expect(page.locator('.pick-btn')).toBeDisabled();
-  await locked.tap();
+  await expect(page.locator('.char-card.locked')).toHaveCount(0);
+  const card = page.locator('.char-card', { hasText: 'Bardella' });
+  await card.tap();
+  await expect(page.locator('.pick-btn')).toBeEnabled();
   expect(await screen(page)).toBe('character');
   await page.getByTestId('perso-new').tap();
   await expect(page.locator('.workshop')).toBeVisible();
+  await load(page);
+  await openFeature(page, 'race', 'tap');
+  await card.tap();
+  await card.tap();
+  expect(await screen(page)).toBe('track');
 });
 
 test('souris : un clic valide toujours, pas de bouton « Choisir »', async ({ browser }) => {

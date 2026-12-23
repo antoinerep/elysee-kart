@@ -263,3 +263,51 @@ for (const mode of ['battle', 'timeTrial'] as const) {
     }
   });
 }
+
+/** Pose le kart du joueur le long du circuit jusqu'à l'arrivée (1 tour). */
+async function finishRace(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 30_000 });
+  await page.evaluate(() => {
+    const g = window.__game!;
+    const race = g.race;
+    const tr = g.track;
+    const k = race.karts[0];
+    let t = tr.project(k.position).t;
+    const tick = (): void => {
+      if (g.race !== race || race.racers[0].finished) return;
+      t = (t + 0.012) % 1;
+      const p = tr.centerline.getPointAt(t);
+      const tan = tr.centerline.getTangentAt(t);
+      k.position.set(p.x, (tr.sampleGround(p.x, p.z)?.height ?? p.y) + 0.05, p.z);
+      k.prevPosition.copy(k.position);
+      k.velocity.set(tan.x * 20, 0, tan.z * 20);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.waitForFunction(() => window.__game!.racers[0].finished, null, { timeout: 40_000 });
+  await expect(page.locator('.overlay.results')).toBeVisible({ timeout: 10_000 });
+}
+
+for (const s of SCREENS) {
+  test(`tableau final : classement visible, boutons atteignables ${s.w}×${s.h}`, async ({ page }) => {
+    await page.setViewportSize({ width: s.w, height: s.h });
+    await race(page, { laps: 1 });
+    await notch(page, s.side, s.bottom);
+    await finishRace(page);
+    await expect(page.locator('.results-table tr').first()).toBeVisible();
+    expect(await page.locator('.results-table tbody tr').count()).toBeGreaterThanOrEqual(8);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/resultats-${s.w}.png` });
+    await expect(page.locator('.rp-prompt')).toBeHidden();
+    // Tout tient à l'écran sans défiler : titre, 8 lignes et boutons.
+    const out = await page.evaluate(() =>
+      [...document.querySelectorAll('.overlay.results h1, .results-table tr, .overlay.results .menu-buttons > *')]
+        .filter((e) => (e as HTMLElement).offsetParent !== null)
+        .map((e) => ({ t: e.textContent?.slice(0, 20), r: e.getBoundingClientRect() }))
+        .filter(({ r }) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
+        .map(({ t }) => t),
+    );
+    expect(out).toEqual([]);
+  });
+}

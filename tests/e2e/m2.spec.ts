@@ -33,7 +33,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-card')).toHaveCount(28);
-    await expect(page.locator('.char-card.locked')).toHaveCount(1);
+    await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.char-card.selected .char-name')).toContainText('Attal');
     await page.keyboard.press('Enter');

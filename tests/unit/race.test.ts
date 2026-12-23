@@ -15,7 +15,7 @@ function steps(race: RaceManager, seconds: number, inp: KartInput = IDLE): void 
 }
 
 describe('Roster', () => {
-  it('28 pilotes, ids attendus, total de stats = 12, seul Bardella verrouillé', () => {
+  it('28 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
     expect(CHARACTERS.length).toBe(28);
     const ids = CHARACTERS.map((c) => c.id).sort();
     expect(ids).toEqual(
@@ -25,7 +25,7 @@ describe('Roster', () => {
       const s = c.stats;
       expect(s.speed + s.acceleration + s.handling + s.weight, c.id).toBe(12);
       expect(c.signature.id).toBe(c.id);
-      expect(c.unlocked).toBe(c.id !== 'bardella');
+      expect(c.unlocked).toBe(true);
     }
     expect(DEFAULT_ROSTER_IDS.length).toBe(8);
   });
@@ -50,7 +50,6 @@ describe('Roster', () => {
       const o = ids(s);
       expect(new Set(o).size).toBe(7);
       expect(o).not.toContain('philippe');
-      expect(o).not.toContain('bardella');
       expect(ids(s)).toEqual(o);
       o.forEach((id) => seen.add(id));
       lists.add(o.join());
@@ -79,7 +78,6 @@ describe('Roster', () => {
     const z = pickOpponents('zemmour', 7).map((c) => c.id);
     expect(z.length).toBe(7);
     expect(z).not.toContain('zemmour');
-    expect(z).not.toContain('bardella');
   });
 });
 
