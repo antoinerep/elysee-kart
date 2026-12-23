@@ -4,7 +4,8 @@
  * Fourvière), pignons, tuiles, pierre dorée, enseignes inventées, styles de rangées et horizon. Outils : props/common/.
  *
  * Chaque cellule se peint deux fois avec la même recette (`Ink`) : couleurs de jour, puis, pour la Fête des Lumières, un
- * atlas jumeau tout noir où seules brillent fenêtres, vitrines et projections (carte émissive, aucun draw call de plus).
+ * atlas jumeau tout noir où brillent surtout les lumignons des rebords, puis quelques fenêtres et vitrines tamisées (carte
+ * émissive, aucun draw call de plus). Les projections animées sont dans fete.ts.
  */
 import * as THREE from 'three';
 import { mulberry32 } from '../../TrackBuilder';
@@ -17,7 +18,14 @@ const SHADE = 'rgba(92,62,40,0.4)';
 const GLASS = '#3a4650';
 const IRON = '#2c3034';
 const WOOD = '#6f4630';
-const WARM = ['#ffc56a', '#ffb04c', '#ffd890', '#ff9f4a'] as const;
+/** Fenêtres et vitrines de nuit : tamisées, elles laissent la vedette aux lumignons. */
+const WARM = ['#7a5426', '#6e451c', '#80683a', '#6a3f1c'] as const;
+/** Part des fenêtres éclairées (0..1). */
+export const LIT_WINDOWS = 0.2;
+/** Verres des lumignons : rouge, bleu, vert, jaune, violet. */
+export const LUMIGNONS = [0xff2438, 0x2a74ff, 0x22e060, 0xffc81e, 0xae3cff] as const;
+/** Écart (m) entre deux lumignons d'un rebord. */
+const SILL_STEP = 0.52;
 type P2 = readonly [number, number];
 
 /** Pinceau de jour ou de nuit : de nuit, seuls `glow` et `text` laissent une trace. */
@@ -57,6 +65,26 @@ class Ink {
   /** Lumière, de nuit seulement. */
   glow(x0: number, y0: number, x1: number, y1: number, c: string): void {
     if (this.night) this.p.rect(x0, y0, x1, y1, c);
+  }
+  /** Rangée de lumignons sur un rebord de fenêtre, de nuit seulement. */
+  sill(x0: number, x1: number, y: number): void {
+    if (!this.night) return;
+    const { g } = this.p;
+    const n = Math.max(2, Math.round((x1 - x0) / SILL_STEP));
+    const r = this.p.X(0.42) - this.p.X(0);
+    for (let i = 0; i < n; i++) {
+      const c = `#${LUMIGNONS[(i + Math.round(x0 * 3 + y * 2)) % 5].toString(16).padStart(6, '0')}`;
+      const [x, z] = [this.p.X(x0 + ((x1 - x0) * (i + 0.5)) / n), this.p.Y(y + 0.18)];
+      g.fillStyle = c;
+      g.globalAlpha = 0.3;
+      g.beginPath();
+      g.arc(x, z, r, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+      g.beginPath();
+      g.arc(x, z, r * 0.5, 0, Math.PI * 2);
+      g.fill();
+    }
   }
   text(s: string, cx: number, y: number, h: number, maxW: number, c: string, font = 'bold', family = 'serif'): void {
     this.p.text(s, cx, y, h, maxW, c, font, family);
@@ -98,7 +126,7 @@ interface Win {
   panes?: boolean;
 }
 
-/** Fenêtre : base `y`, largeur `w`, hauteur `h`. De nuit, trois sur cinq sont éclairées. */
+/** Fenêtre : base `y`, largeur `w`, hauteur `h`. De nuit, une sur cinq est éclairée ; toutes portent des lumignons. */
 function win(p: Ink, cx: number, y: number, w: number, h: number, rand: () => number, o: Win = {}): void {
   const f = o.frame ?? STONE;
   const [a, b] = [cx - w / 2, cx + w / 2];
@@ -107,11 +135,12 @@ function win(p: Ink, cx: number, y: number, w: number, h: number, rand: () => nu
   p.rect(a, y, b, y + h, GLASS);
   p.rect(a, y + h * 0.48, b, y + h, 'rgba(160,190,208,0.4)');
   if (rand() < 0.5) for (const x of [a, b - w * 0.24]) p.rect(x, y, x + w * 0.24, y + h, 'rgba(250,240,216,0.72)'); // rideaux
-  if (lit < 0.62) {
-    p.glow(a, y, b, y + h, WARM[Math.floor(lit * 6) % 4]);
+  if (lit < LIT_WINDOWS) {
+    p.glow(a, y, b, y + h, WARM[Math.floor(lit * 20) % 4]);
     p.glow(cx - 0.05, y, cx + 0.05, y + h, '#000000');
     p.glow(a, y + h * 0.62, b, y + h * 0.62 + 0.09, '#000000');
   }
+  p.sill(a - 0.1, b + 0.1, y);
   if (o.cross) {
     p.rect(cx - 0.1, y, cx + 0.1, y + h, f);
     p.rect(a, y + h * 0.6, b, y + h * 0.6 + 0.17, f);
@@ -172,6 +201,7 @@ function shop(p: Ink, x0: number, x1: number, color: string, name: string, seed:
   p.rect(xd, 0.05, x1 - 0.18, h - 1, '#46505a');
   p.rect(xd + 0.1, 0.7, x1 - 0.28, h - 1.1, 'rgba(255,226,170,0.6)');
   p.glow(xd + 0.1, 0.7, x1 - 0.28, h - 1.1, WARM[1]);
+  p.sill(x0 + 0.3, x1 - 0.3, h + 0.14);
   p.text(name, (x0 + x1) / 2, h - 0.47, 0.6, x1 - x0 - 0.4, '#fff1cc');
 }
 
@@ -189,7 +219,7 @@ function bouchonFront(p: Ink, x0: number, x1: number, wood: string, name: string
       for (let j = 0; j < 4; j++) {
         const c = (i + j) % 2 ? '#ffffff' : '#c8202f';
         p.rect(x, 0.75 + j * 0.2, Math.min(b, x + 0.2), 0.95 + j * 0.2, c);
-        p.glow(x, 0.75 + j * 0.2, Math.min(b, x + 0.2), 0.95 + j * 0.2, (i + j) % 2 ? '#c89a5a' : '#8a1a14');
+        p.glow(x, 0.75 + j * 0.2, Math.min(b, x + 0.2), 0.95 + j * 0.2, (i + j) % 2 ? '#80623a' : '#6a1410');
       }
     p.rect(a, 1.55, b, 1.6, '#c9a13a');
   }
@@ -248,7 +278,8 @@ function saint(p: Ink, wall: string, seed: number, o: { shop?: Shop; bouchon?: S
       for (let i = 0; i < 3; i++) {
         p.arch(0.45 + i * 2.3, y - 0.2, 2.45 + i * 2.3, y + 2.35, DORE);
         p.arch(0.65 + i * 2.3, y + 0.5, 2.25 + i * 2.3, y + 2.15, '#4a382c');
-        p.glow(0.65 + i * 2.3, y + 0.5, 2.25 + i * 2.3, y + 1.6, WARM[(i + f) % 4]);
+        if ((i + f) % 3 === 0) p.glow(0.65 + i * 2.3, y + 0.5, 2.25 + i * 2.3, y + 1.6, WARM[(i + f) % 4]);
+        p.sill(0.65 + i * 2.3, 2.25 + i * 2.3, y + 0.5);
       }
     else for (const [i, x] of [1.95, 5.55].entries()) win(p, x, y, 1.45, f === 2 ? 1.45 : 1.95, rand, { cross: true, frame: DORE, bloom: o.bloom && (i + f) % 2 === 0 ? o.bloom : undefined });
   }
@@ -495,6 +526,38 @@ export function lyonNightTexture(): THREE.Texture | null {
   return a.texture;
 }
 
+/** Noms des façades peintes de l'atlas (motifs de la Fête des Lumières). */
+export const CELL_NAMES: ReadonlyArray<string> = Object.keys(CELLS);
+
+/** Rebord de fenêtre : bornes et hauteur (m, coin bas gauche de la façade peinte). */
+export interface Sill {
+  x0: number;
+  x1: number;
+  y: number;
+}
+
+/** Relève les rebords au lieu de peindre : la même recette donne la place exacte des lumignons en volume. */
+class SillFinder extends Ink {
+  readonly found: Sill[] = [];
+  constructor(mw: number, mh: number) {
+    super({ mw, mh, rect: () => undefined } as unknown as FacadeBrush, true);
+  }
+  override glow(): void {}
+  override text(): void {}
+  override wash(): void {}
+  override sill(x0: number, x1: number, y: number): void {
+    this.found.push({ x0, x1, y });
+  }
+}
+
+/** Rebords de fenêtre d'une façade peinte, avec ses dimensions peintes (m). */
+export function facadeSills(cell: string): { mw: number; mh: number; sills: ReadonlyArray<Sill> } {
+  const { mw, mh, paint } = CELLS[cell];
+  const s = new SillFinder(mw, mh);
+  paint(s);
+  return { mw, mh, sills: s.found };
+}
+
 export interface TownStyle {
   facades: ReadonlyArray<string>;
   /** Largeur visée d'une maison, hauteurs, toit à deux pans, profondeur (m). */
@@ -565,8 +628,11 @@ export const lyonSkyline = (night: boolean): ReadonlyArray<SkylineLayer> => [
     paint: (g, w, h, rand) => {
       if (!night) return roofs(g, w, h, rand, ['#ecd3ae', '#e4bd9a', '#f0e0c2', '#dfb08a'], ['#c0704a', '#b5623e', '#cb7d56'], 50, '#8d7d6e');
       roofs(g, w, h, rand, ['#1c2240', '#20264a', '#181e3a'], ['#141a34', '#181e3c'], 50, '#10142a');
-      g.fillStyle = '#ffc46a';
-      for (let k = 0; k < 700; k++) g.fillRect(Math.floor(rand() * w), h - 3 - Math.floor(rand() * 44), 3, 4);
+      const glass = ['#8a6a3a', '#d83a4a', '#3a78e0', '#30b85a', '#e0b030', '#9a48d8'];
+      for (let k = 0; k < 620; k++) {
+        g.fillStyle = glass[k % 6];
+        g.fillRect(Math.floor(rand() * w), h - 3 - Math.floor(rand() * 44), 3, 3);
+      }
     },
   },
 ];

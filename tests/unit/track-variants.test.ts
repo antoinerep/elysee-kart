@@ -252,14 +252,9 @@ describe('Lyon de nuit — Fête des Lumières', { timeout: SLOW }, () => {
     const info = t.lyon.night!;
     expect(info.lumignons).toBeGreaterThan(300);
     expect(info.lampPools).toBeGreaterThan(10);
-    expect(info.projectionQuads).toBe(4);
     expect(info.litWindows).toBeGreaterThan(0);
-    expect(t.root.getObjectByName('lyon:night:projections')).toBeTruthy();
-    const proj = t.root.getObjectByName('lyon:night:projections') as THREE.Mesh;
-    const mat = proj.material as THREE.MeshBasicMaterial;
-    const o0 = mat.map!.offset.x;
-    t.update(0.5, 1);
-    expect(mat.map!.offset.x).not.toBe(o0);
+    expect(info.animatedFacades).toBeGreaterThan(100);
+    expect(t.root.getObjectByName('lyon:night:faisceaux')).toBeTruthy();
   });
 });
 

@@ -215,7 +215,7 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
     lampSpots: decor.lampSpots,
     facadeMaterial,
   };
-  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, { lampSpots: decor.lampSpots, facadeMaterial, facadeCount: decor.ville.maisons.length });
+  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, { lampSpots: decor.lampSpots, facadeMaterial, ville: decor.ville });
   return out;
 }
 

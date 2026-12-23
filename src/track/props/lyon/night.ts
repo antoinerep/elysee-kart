@@ -1,107 +1,111 @@
 /**
  * Lyon de nuit — Fête des Lumières (variante `'night'`).
  *
- * - Ciel nuit, brouillard bleu nuit, soleil faible bleuté (lune) + hémisphérique sombre (Game via `environment.light`).
- * - Phares des karts (`environment.headlights` → `variants/headlights.ts`, 1 draw call / kart).
- * - Façades illuminées : fenêtres, vitrines et enseignes s'allument (atlas émissif jumeau, town.ts), structures légèrement
- *   émissives (éclairage de façade chaud).
- * - Lumignons (bougies en verre) sur le haut des murs : 1 InstancedMesh.
+ * - Ciel nuit, brouillard bleu nuit, lune faible (Game via `environment.light`), phares des karts (`headlights.ts`).
+ * - Lumignons rouges, bleus, verts, jaunes et violets sur les murets et les rebords de fenêtre, lampions et ballons des
+ *   passants, ampoules de la grande roue : un seul nuage de points (lumignons.ts).
+ * - Façades et monuments animés, reflets sur les fleuves : programmes des matériaux existants (fete.ts), 0 draw call.
+ * - Projecteurs qui balaient le ciel depuis Fourvière et Bellecour : 1 maillage additif.
  * - Halos des réverbères au sol : 1 InstancedMesh additif.
- * - Projections colorées animées sur la basilique de Fourvière, la primatiale Saint-Jean et l'Opéra : 1 maillage additif, texture à UV défilants.
- * Pas de bloom (coût d'un post-traitement plein écran) : couleurs émissives / additives uniquement.
- * Draw calls ajoutés : 3 (+ 1 par kart pour les phares).
+ * Pas de post-traitement. Draw calls ajoutés : 3, moins 1 (bougies de jour retirées), plus 1 par kart pour les phares.
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { mulberry32 } from '../../TrackBuilder';
-import { placeMatrix } from './kit';
-import { OPERA_POS, CITY_Y, TUNNEL } from './layout';
-import { BASILICA_SCALE, basilicaMatrix } from './monuments';
-import { lyonNightTexture } from './town';
-import { CATHEDRAL } from './vieuxLyon';
+import { placeY } from '../hambourg/kit';
+import { ROUE, lightUp, lightWater, tagMonuments, tagTown } from './fete';
+import { BASILICA_POS, STATUE_POS, TUNNEL } from './layout';
+import { LIGHT, LightField, skyBeams, type Beam } from './lumignons';
+import { CELL_NAMES, LUMIGNONS, facadeSills, lyonNightTexture } from './town';
 import type { HeightField } from './terrain';
 import type { Traboule } from './surfaces';
+import type { LyonVille } from './ville';
 
 export interface LyonNightInfo {
+  /** Lumignons en volume : murets et rebords de fenêtre. */
   lumignons: number;
+  windowLumignons: number;
+  /** Lampions et ballons portés par les passants. */
+  carried: number;
   lampPools: number;
-  projectionQuads: number;
-  /** Façades dont la carte émissive allume fenêtres et vitrines. */
+  beams: number;
+  animatedFacades: number;
+  /** Triangles éclairés par motif de monument (`MOTIF`). */
+  stages: ReadonlyMap<number, number>;
+  /** Façades dont la carte émissive porte lumignons, fenêtres et vitrines. */
   litWindows: number;
 }
 
-/** Texture des projections : bandes diagonales multicolores + pois (64×64, répétée). */
-function projectionTexture(): THREE.DataTexture {
-  const n = 64;
-  const data = new Uint8Array(n * n * 4);
-  const hues = [0xff3fa4, 0x34d6ff, 0xffd23f, 0x8a5bff, 0x3dffa0, 0xff7a2f];
-  const c = new THREE.Color();
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const band = Math.floor(((x + y) / n) * 3) % hues.length;
-      c.setHex(hues[(band + Math.floor(y / 16)) % hues.length]);
-      const dx = (x % 16) - 8;
-      const dy = (y % 16) - 8;
-      const dot = dx * dx + dy * dy < 12;
-      const stripe = ((x + y) % 16) < 9;
-      const k = dot ? 1 : stripe ? 0.75 : 0.18;
-      const o = (y * n + x) * 4;
-      data[o] = Math.round(c.r * 255 * k);
-      data[o + 1] = Math.round(c.g * 255 * k);
-      data[o + 2] = Math.round(c.b * 255 * k);
-      data[o + 3] = 255;
+type City = { lampSpots: readonly THREE.Vector3[]; facadeMaterial: THREE.MeshToonMaterial; ville: LyonVille };
+
+/** Écart (m) entre deux lumignons sur le muret, taille (m) du halo au bord de la piste et aux fenêtres. */
+const WALL_STEP = 1.5;
+const WALL_SIZE = 1.4;
+const SILL_SIZE = 1.1;
+/** Au-delà de cette distance de la piste (m), les lumignons peints dans la carte émissive suffisent. */
+const SILL_REACH = 46;
+
+/** Lumignons en volume sur les rebords de fenêtre des façades proches de la piste. */
+function windowLights(field: LightField, ville: LyonVille): number {
+  const cache = new Map<string, ReturnType<typeof facadeSills>>();
+  let n = 0;
+  for (const h of ville.maisons) {
+    const [sx, cx] = [Math.sin(h.yaw), Math.cos(h.yaw)];
+    const [fx, fz] = [h.x + sx * (h.d / 2 + 0.14), h.z + cx * (h.d / 2 + 0.14)];
+    if (ville.dist(fx, fz) > SILL_REACH || ville.dist(fx, fz) > ville.dist(h.x, h.z)) continue; // façade tournée vers la piste
+    let c = cache.get(h.cell);
+    if (!c) cache.set(h.cell, (c = facadeSills(h.cell)));
+    for (const [k, s] of c.sills.entries()) {
+      const m = Math.max(2, Math.round((s.x1 - s.x0) / 0.62));
+      for (let i = 0; i < m; i++) {
+        const u = ((s.x0 + ((s.x1 - s.x0) * (i + 0.5)) / m) / c.mw - 0.5) * h.w;
+        field.add(LIGHT.verre, fx + cx * u, h.y + ((s.y + 0.2) / c.mh) * h.h, fz - sx * u, SILL_SIZE, LUMIGNONS[(i + k * 2 + n) % 5], (n * 0.618) % 1, i % 2 === 1);
+        n++;
+      }
     }
   }
-  const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  return n;
 }
 
-/** Plans de projection (repère local du monument, face vers +z local sauf `nx`). */
-interface ProjPlane {
-  m: THREE.Matrix4;
-  /** Centre local, normale locale, largeur (x local ou z local), hauteur. */
-  c: [number, number, number];
-  n: [number, number, number];
-  w: number;
-  h: number;
+/** Lampions et ballons tenus par les passants : ils suivent leur marche. */
+function carriedLights(field: LightField, root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.InstancedMesh;
+    if (!mesh.isInstancedMesh || !mesh.name.startsWith('passants:')) return;
+    const anim = mesh.geometry.getAttribute('iAnim');
+    const e = mesh.instanceMatrix.array;
+    const few = mesh.count * 0.4; // foule gardée en qualité basse (common/crowd.ts)
+    for (let i = 0; i < mesh.count; i++) {
+      if (i % 5 > 1) continue;
+      const mode = anim.getX(i);
+      const [dx, dz] = [e[i * 16 + 8], e[i * 16 + 10]]; // +z local, à l'échelle
+      const range = anim.getZ(i);
+      const walk = mode > 1.5 ? { dx: dx * range, dz: dz * range, w: anim.getW(i) / Math.max(range, 0.1), phase: anim.getY(i) } : undefined;
+      const balloon = i % 15 === 0;
+      const [x, y, z] = [e[i * 16 + 12] - dz * 0.4, e[i * 16 + 13], e[i * 16 + 14] + dx * 0.4];
+      const color = LUMIGNONS[(i / 5 + (i % 5) * 2 + 0.01) % 5 | 0];
+      if (balloon) field.add(LIGHT.ballon, x, y + 2.2, z, 1.9, color, (i * 0.37) % 1, i >= few, walk);
+      else field.add(LIGHT.lampion, x, y + 1.35, z, 0.95, color, (i * 0.37) % 1, i >= few, walk);
+    }
+  });
 }
 
-function addPlane(pos: number[], uv: number[], pl: ProjPlane): void {
-  const c = new THREE.Vector3(...pl.c).applyMatrix4(pl.m);
-  const n = new THREE.Vector3(...pl.n).transformDirection(pl.m);
-  const up = new THREE.Vector3(0, 1, 0);
-  const r = new THREE.Vector3().crossVectors(n.clone().negate(), up).normalize();
-  const hw = pl.w / 2;
-  const hh = pl.h / 2;
-  const P = (sx: number, sy: number): THREE.Vector3 => c.clone().addScaledVector(r, sx * hw).addScaledVector(up, sy * hh);
-  const q = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
-  const t = [
-    [0, 0],
-    [pl.w / 8, 0],
-    [pl.w / 8, pl.h / 8],
-    [0, pl.h / 8],
-  ];
-  const e1 = q[1].clone().sub(q[0]);
-  const e2 = q[2].clone().sub(q[0]);
-  const order = e1.cross(e2).dot(n) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-  for (const k of order) {
-    pos.push(q[k].x, q[k].y, q[k].z);
-    uv.push(t[k][0], t[k][1]);
-  }
+/** Ampoules de la grande roue : jante et rayons, couleurs qui tournent. */
+function wheelLights(field: LightField): void {
+  const m = placeY(ROUE.x, 0, ROUE.z, ROUE.yaw);
+  const p = new THREE.Vector3();
+  const put = (a: number, r: number): void => {
+    p.set(Math.cos(a) * r, ROUE.cy + Math.sin(a) * r, 0).applyMatrix4(m);
+    field.add(LIGHT.ampoule, p.x, p.y, p.z, 0.95, 0xffffff, (a / (Math.PI * 2)) * 2 + r * 0.045, false);
+  };
+  for (let i = 0; i < 42; i++) put((i / 42) * Math.PI * 2, ROUE.r + 0.35);
+  for (let i = 0; i < 14; i++) for (const r of [2.6, 4.6, 6.6, 8.6]) put((i / 14) * Math.PI * 2, r);
 }
 
 export function applyLyonNight(
   track: BuiltTrack,
   hf: HeightField,
   trab: Traboule,
-  city: { lampSpots: readonly THREE.Vector3[]; facadeMaterial: THREE.MeshToonMaterial; facadeCount: number },
+  city: City,
 ): LyonNightInfo {
   const spline = track.spline;
   const L = track.length;
@@ -129,12 +133,33 @@ export function applyLyonNight(
   city.facadeMaterial.emissiveMap = lit;
   city.facadeMaterial.needsUpdate = true;
 
-  // --- Lumignons sur le haut des murs (hors tunnel et brèche de la traboule)
+  // --- Façades et monuments : motifs animés, projetés sur les volumes par les matériaux existants
+  const time = { value: 0 };
+  const towns: THREE.Mesh[] = [];
+  const shared: THREE.Mesh[] = [];
+  track.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.name === 'lyon:town') towns.push(mesh);
+    else if (mesh.material === track.materials.structure) shared.push(mesh);
+  });
+  let shows = 0;
+  for (const mesh of towns) shows += tagTown(mesh, city.ville.atlas, CELL_NAMES);
+  const stages = tagMonuments(shared, hf);
+  lightUp(city.facadeMaterial, time, 0, 0.5);
+  lightUp(track.materials.structure, time, 0.16, 0.95);
+  const water = track.root.getObjectByName('lyon:water') as THREE.Mesh;
+  lightWater(water.material as THREE.MeshToonMaterial, time);
+
+  // --- Lumignons sur les deux murets (hors tunnel et brèche de la traboule), aux fenêtres, dans les mains
+  track.root.getObjectByName('lyon:details:flames')?.removeFromParent(); // bougies du jour : remplacées
+  const field = new LightField();
   const p = new THREE.Vector3();
   const t = new THREE.Vector3();
   const r = new THREE.Vector3();
-  const spots: THREE.Vector3[] = [];
-  for (let s = 2; s < L; s += 4) {
+  const m = new THREE.Matrix4();
+  let along = 0;
+  for (let s = 1; s < L; s += WALL_STEP) {
     if (s > TUNNEL.s0 - 4 && s < TUNNEL.s1 + 4) continue;
     spline.frameAt(s, p, t, r);
     for (const side of [-1, 1]) {
@@ -142,26 +167,13 @@ export function applyLyonNight(
       const z = p.z + r.z * side * (W + 0.25);
       trab.locate(x, z);
       if (trab.u > -3 && trab.u < trab.len + 3 && Math.abs(trab.v) <= trab.halfWidth + 1) continue;
-      spots.push(new THREE.Vector3(x, p.y + 0.9, z));
+      field.add(LIGHT.verre, x, spline.surfaceY(s, side * W) + 1.17, z, WALL_SIZE, LUMIGNONS[along % 5], (along * 0.618) % 1, along % 4 > 1);
+      along++;
     }
   }
-  const candleGeo = new THREE.CylinderGeometry(0.12, 0.13, 0.22, 4, 1, true).translate(0, 0.11, 0);
-  const candleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const candles = new THREE.InstancedMesh(candleGeo, candleMat, Math.max(1, spots.length));
-  candles.name = 'lyon:night:lumignons';
-  const rnd = mulberry32(812);
-  const m = new THREE.Matrix4();
-  const cc = new THREE.Color();
-  spots.forEach((v, i) => {
-    m.makeTranslation(v.x, v.y, v.z);
-    candles.setMatrixAt(i, m);
-    cc.setHSL(0.08 + rnd() * 0.05, 1, 0.55 + rnd() * 0.15);
-    candles.setColorAt(i, cc);
-  });
-  candles.count = spots.length;
-  candles.instanceMatrix.needsUpdate = true;
-  if (candles.instanceColor) candles.instanceColor.needsUpdate = true;
-  candles.computeBoundingSphere();
+  const sills = windowLights(field, city.ville);
+  carriedLights(field, track.root);
+  wheelLights(field);
 
   // --- Halos des réverbères au sol (positions reprises des lanternes)
   const poolSeg = 12;
@@ -204,46 +216,23 @@ export function applyLyonNight(
   pools.computeBoundingSphere();
   pools.renderOrder = 4;
 
-  // --- Projections (Fête des Lumières) : basilique (façade + flancs de la nef) et Opéra (façade)
-  const projPos: number[] = [];
-  const projUv: number[] = [];
-  // basilique (façade + flanc sud, côté ville), primatiale Saint-Jean (façade), Opéra (façade)
-  const mb = basilicaMatrix(hf);
-  const k = BASILICA_SCALE;
-  const mo = placeMatrix(OPERA_POS.x, CITY_Y, OPERA_POS.z, -Math.PI / 2);
-  const mj = placeMatrix(CATHEDRAL.x, CITY_Y, CATHEDRAL.z, CATHEDRAL.yaw);
-  const planes: ProjPlane[] = [
-    { m: mb, c: [0, 12, 23.65], n: [0, 0, 1], w: 21.6 * k, h: 19.6 * k },
-    { m: mb, c: [-10.15, 9.6, 0], n: [-1, 0, 0], w: 36 * k, h: 14.8 * k },
-    { m: mj, c: [0, 12.6, 0.45], n: [0, 0, 1], w: 22, h: 24.4 },
-    { m: mo, c: [0, 7.2, 12.75], n: [0, 0, 1], w: 34, h: 13.6 },
-  ];
-  for (const pl of planes) addPlane(projPos, projUv, pl);
-  const projGeo = new THREE.BufferGeometry();
-  projGeo.setAttribute('position', new THREE.Float32BufferAttribute(projPos, 3));
-  projGeo.setAttribute('uv', new THREE.Float32BufferAttribute(projUv, 2));
-  projGeo.computeVertexNormals();
-  const projTex = projectionTexture();
-  const projMat = new THREE.MeshBasicMaterial({
-    map: projTex,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  const proj = new THREE.Mesh(projGeo, projMat);
-  proj.name = 'lyon:night:projections';
-  proj.renderOrder = 3;
+  // --- Projecteurs : quatre à Bellecour autour de la statue, cinq à Fourvière derrière la basilique
+  const beams: Beam[] = [];
+  const hill = hf.heightAt(BASILICA_POS.x, BASILICA_POS.z);
+  const tones = [0x66a8ff, 0xff5fb0, 0xffd070, 0x9a6bff, 0x59f0c0];
+  for (const [i, [dx, dz]] of ([[-9, -9], [9, -9], [9, 9], [-9, 9]] as const).entries())
+    beams.push({ x: STATUE_POS.x + dx, y: 0.6, z: STATUE_POS.z + dz, az: Math.atan2(dx, dz), swing: 0.7, el: 1.12, len: 210, color: tones[i], phase: i * 0.25 });
+  for (let i = 0; i < 5; i++)
+    beams.push({ x: BASILICA_POS.x - 34, y: hill + 3, z: BASILICA_POS.z - 24 + i * 12, az: Math.PI / 2 + (2 - i) * 0.42, swing: 0.4, el: 0.95 + (i % 2) * 0.2, len: 260, color: tones[(i + 1) % 5], phase: i * 0.21 });
+  for (const b of beams) field.add(LIGHT.ampoule, b.x, b.y, b.z, 1.6, b.color, b.phase);
+  const sky = skyBeams(beams, time);
 
-  track.decor.add(candles, pools, proj);
-  track.addUpdater((dt, time) => {
-    projTex.offset.x = (projTex.offset.x + dt * 0.11) % 1;
-    projTex.offset.y = (projTex.offset.y + dt * 0.045) % 1;
-    projMat.color.setHSL((time * 0.05) % 1, 0.55, 0.62 + 0.12 * Math.sin(time * 1.7));
-    candleMat.color.setScalar(0.88 + 0.12 * Math.sin(time * 9.3) * Math.sin(time * 5.1));
+  track.decor.add(field.build(time), pools, sky);
+  track.addUpdater((_dt, now) => {
+    time.value = now;
   });
-  return { lumignons: spots.length, lampPools: nHeads, projectionQuads: planes.length, litWindows: city.facadeCount };
+  return {
+    lumignons: field.counts[LIGHT.verre], windowLumignons: sills, carried: field.counts[LIGHT.lampion] + field.counts[LIGHT.ballon],
+    lampPools: nHeads, beams: beams.length, animatedFacades: shows, stages, litWindows: city.ville.maisons.length,
+  };
 }
