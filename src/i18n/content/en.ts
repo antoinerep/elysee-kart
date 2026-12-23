@@ -654,6 +654,22 @@ export const content: Content = {
     'Une belle arrivée, et sans notes.': 'A fine finish, and without notes.',
     'Je ne suis encartée dans aucun parti.': 'I am not a member of any party.',
     'Je reprends mon propos.': 'Let me pick up where I left off.',
+    // Sylvain Durif
+    'Décollage en douceur.': 'A gentle take-off.',
+    'Vague de paix ! On pose les objets !': 'Wave of Peace! Put the items down!',
+    'Je passe en musique.': 'Passing by, with music.',
+    'Une petite note de flûte !': 'A little flute note!',
+    'Ma flûte !': 'My flute!',
+    'Bonne journée à tous !': 'Have a lovely day, everyone!',
+    // Jean-Marie Le Pen
+    'Encore fallait-il que je partisse !': 'Well, one had to get going!',
+    'Encore candidat, n’est-ce pas !': 'Running again, you see!',
+    'Il fallait bien que je passasse !': 'It was only proper that I should pass!',
+    'Je passe, n’est-ce pas ?': 'I’m coming through, you see!',
+    'J’eusse aimé que vous freinassiez.': 'Would that you had braked!',
+    'Jeanne, au secours !': 'Joan, help!',
+    'Encore eût-il fallu que je le visse !': 'Had I but seen it coming!',
+    'Un second tour que je gagne, n’est-ce pas ? Enfin !': 'A final round I actually win, isn’t it? At last!',
     // Pilotes perso
     'Pardon, je passe !': 'Excuse me, coming through!',
     'Coucou, c’est moi !': 'Hi there, it’s me!',

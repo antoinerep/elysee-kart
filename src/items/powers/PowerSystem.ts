@@ -97,6 +97,9 @@ export class PowerSystem implements PowerHost {
   readonly dazzleTime: number[] = [];
   readonly ghostTime: number[] = [];
   readonly liftHeight: number[] = [];
+  readonly truceTime: number[] = [];
+  /** Invité : trêve décidée par l'hôte (les positions des autres karts sont en retard ici, donc pas de calcul local). */
+  readonly hostTruce: boolean[] = [];
   /** À ajouter sous la racine des objets. */
   readonly root = new THREE.Group();
   private readonly batches: Batch[] = [];
@@ -277,6 +280,7 @@ export class PowerSystem implements PowerHost {
       this.dazzleTime[i] = Math.max(0, (this.dazzleTime[i] ?? 0) - dt);
       this.ghostTime[i] = Math.max(0, (this.ghostTime[i] ?? 0) - dt);
       this.liftHeight[i] = 0;
+      this.truceTime[i] = this.hostTruce[i] ? dt : 0;
     }
     for (const e of this.entities) {
       if (!e.active) continue;
@@ -398,6 +402,11 @@ export class PowerSystem implements PowerHost {
 
   extinguish(r: RacerState): void {
     for (const e of this.entities) if (e.active && e.ownerId === r.id && POWERS[e.power].traits?.boostOnly) e.active = false;
+  }
+
+  truce(r: RacerState, left: number): void {
+    const i = this.ctx.racers.indexOf(r);
+    this.truceTime[i] = Math.max(this.truceTime[i] ?? 0, left);
   }
 
   lift(r: RacerState, height: number): void {

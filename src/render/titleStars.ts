@@ -3,14 +3,14 @@
  * quand le titre est à l'écran et le navigateur au repos. Aucun coût ensuite.
  */
 import type { CharacterDef } from '../core/types';
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, drawable } from '../data/characters';
 import type { CharacterPreview } from './CharacterPreview';
 
 export const TITLE_STARS = 3;
 
 /** `favourite` au centre (dernier pilote joué), les autres tirés au hasard parmi les pilotes jouables. */
 export function pickStars(favourite: CharacterDef | undefined, pool: readonly CharacterDef[] = CHARACTERS, random: () => number = Math.random): CharacterDef[] {
-  const rest = pool.filter((c) => c.unlocked && c.id !== favourite?.id);
+  const rest = pool.filter((c) => drawable(c) && c.id !== favourite?.id);
   const out = favourite ? [favourite] : [];
   while (out.length < TITLE_STARS && rest.length > 0) out.push(...rest.splice(Math.floor(random() * rest.length), 1));
   return out;

@@ -85,6 +85,8 @@ export interface PowerHost {
   ghost(r: RacerState, duration: number): void;
   /** Éteint les entités `boostOnly` d'un kart dont le boost vient d'être coupé (barque, pédale). */
   extinguish(r: RacerState): void;
+  /** Vague de paix : objets et pouvoirs du kart retenus pendant ce pas ; `left` = temps restant (s), affiché. */
+  truce(r: RacerState, left: number): void;
   /** Soulève un kart de `height` m pour ce pas (visuel seul). */
   lift(r: RacerState, height: number): void;
   /** Retire pièges et entités posées dans le cône (m, cosinus du demi-angle). Coalitions : épargne ceux du camp de `by`. */

@@ -1,14 +1,14 @@
 /**
  * Grille de choix du pilote, commune à l'écran « Choisis ton pilote » (1 ou 2 joueurs) et au salon en ligne :
  * portraits sur la couleur du kart, filtres par famille, « Au hasard », pilotes pris grisés avec une étiquette.
- * Prévue pour 36 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16, DESIGN §4).
+ * Prévue pour 38 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16, DESIGN §4).
  *
  * Les pilotes sont désignés par leur indice : `base` puis `customs`, puis la carte « + Mon pilote » (`plusIndex`).
  * Au doigt : le 1er appui montre, le 2e sur la même carte valide. Tout passe par `click` : un défilement ne choisit rien.
  */
 import type { CharacterDef, CharacterGroup } from '../core/types';
 import type { MenuAction } from '../core/Input';
-import { familyName } from '../data/characters';
+import { drawable, familyName } from '../data/characters';
 import { campOf } from '../core/teams';
 import { CAMP_LABELS } from './teamTexts';
 import { driverPortrait } from './driverPortrait';
@@ -382,9 +382,9 @@ export class DriverPicker {
     this.cards[i]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
   }
 
-  /** « Au hasard » : montre un autre pilote libre parmi ceux affichés ; il reste à valider. */
+  /** « Au hasard » : montre un autre pilote libre parmi ceux affichés (hors `neverDrawn`) ; il reste à valider. */
   random(): void {
-    const pool = this.rows.flat().filter((i) => i !== this.sel && this.available(i));
+    const pool = this.rows.flat().filter((i) => i !== this.sel && this.available(i) && drawable(this.list[i]));
     if (pool.length === 0) return;
     const i = pool[Math.floor(Math.random() * pool.length)];
     this.tapped = -1;

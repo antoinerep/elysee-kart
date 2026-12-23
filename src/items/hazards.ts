@@ -51,6 +51,13 @@ export interface HazardView {
   readonly ghost?: readonly number[];
   /** Index = kart : soulèvement affiché (Gravité lunaire, m), sans effet physique. */
   readonly lift?: readonly number[];
+  /** Index = kart : temps restant dans la Vague de paix (s, 0 dès qu'il en sort). Objets et pouvoirs y sont retenus. */
+  readonly truce?: readonly number[];
+}
+
+/** Kart n° `index` retenu par la Vague de paix : rien ne part. */
+export function truced(track: TrackData, index: number): boolean {
+  return (registry.get(track)?.truce?.[index] ?? 0) > 0;
 }
 
 const registry = new WeakMap<TrackData, HazardView>();

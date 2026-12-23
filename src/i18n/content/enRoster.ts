@@ -218,4 +218,16 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Standing Firm — hits last 3 times less',
     description: 'For 6 s, any hits you take last three times less.',
   },
+  durif: {
+    status: 'Declared (no party)',
+    sig: 'Wave of Peace',
+    short: 'Wave of Peace — no items fired around you',
+    description: '4 s truce: around you, no item or power can be launched.',
+  },
+  jmlepen: {
+    status: 'Former candidate (five times, 1974-2007)',
+    sig: 'Running Again!',
+    short: 'Running Again! — get your speed back after a hit',
+    description: 'For 8 s, after a hit you get your speed straight back.',
+  },
 };

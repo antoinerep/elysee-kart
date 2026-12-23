@@ -131,6 +131,8 @@ export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
   'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan',
   'tondelier', 'joly',
   'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira',
+  // Pas `jmlepen` : l'Atelier tire un pouvoir au hasard, et lui n'est jamais tiré au sort.
+  'durif',
 ];
 
 /** Nombre d'options de chaque champ indexé de `CustomDriverData` (validation, encodage, aléatoire). */

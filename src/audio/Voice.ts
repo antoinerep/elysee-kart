@@ -535,7 +535,7 @@ export class VoiceEngine {
   say(characterId: string, kind: VoiceKind, opts: { racerId?: number; priority?: number } = {}): boolean {
     const lines = VOICE_LINES[characterId]?.[kind];
     if (!lines || lines.length === 0) return false;
-    const text = this.pickLine(characterId + ':' + kind, lines);
+    const text = this.pickLine(characterId + ':' + kind, lines, VOICE_LINES[characterId].favourite?.[kind]);
     const lang = VOICE_LINES[characterId]?.lang?.[text] ?? profileFor(characterId).lang;
     return this.sayText(characterId, text, { kind, racerId: opts.racerId ?? -1, priority: opts.priority ?? VOICE_PRIORITY.player, lang });
   }
@@ -579,8 +579,10 @@ export class VoiceEngine {
     return ok;
   }
 
-  private pickLine(key: string, lines: readonly string[]): string {
+  /** `favourite` : part des tirages réservée à la première phrase. */
+  private pickLine(key: string, lines: readonly string[], favourite?: number): string {
     if (lines.length === 1) return lines[0];
+    if (favourite !== undefined) return this.rnd() < favourite ? lines[0] : lines[1 + Math.min(lines.length - 2, Math.floor(this.rnd() * (lines.length - 1)))];
     const last = this.lastText.get(key);
     let i = Math.min(lines.length - 1, Math.floor(this.rnd() * lines.length));
     if (lines[i] === last) i = (i + 1) % lines.length;

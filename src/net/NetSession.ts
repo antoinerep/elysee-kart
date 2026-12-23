@@ -7,7 +7,7 @@
 import type { Difficulty, TeamChoice } from '../core/types';
 import type { RaceManager, RaceOptions } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
-import { CHARACTERS, getCharacter } from '../data/characters';
+import { CHARACTERS, drawable, getCharacter } from '../data/characters';
 import {
   NET_HOST_GRACE,
   NET_LOCAL_PLAYERS_MAX,
@@ -165,7 +165,7 @@ export function versionMismatchText(theirs: number, ours = NET_PROTOCOL_VERSION)
 export function firstFreeCharacter(want: string, taken: Set<string>): string {
   const ok = CHARACTERS.find((c) => c.id === want && c.unlocked && !taken.has(c.id));
   if (ok) return ok.id;
-  return CHARACTERS.find((c) => c.unlocked && !taken.has(c.id))?.id ?? want;
+  return CHARACTERS.find((c) => drawable(c) && !taken.has(c.id))?.id ?? want;
 }
 
 export class NetSession {

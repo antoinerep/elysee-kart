@@ -114,6 +114,8 @@ export class Kart implements KartControl {
   slipTime = 0;
   slowTime = 0;
   slowMult = 1;
+  /** Le ralentissement en cours est une Motion de Censure (`opts.full`). */
+  slowFull = false;
   gripTime = 0;
   gripMult = 1;
   /** Calage (départ raté) : pas d'accélération. */
@@ -403,11 +405,24 @@ export class Kart implements KartControl {
     if (this.untouchable) return;
     const d = duration * (opts?.full ? this.weightEffectMult : this.effectMult);
     this.slowMult = this.slowTime > 0 ? Math.min(this.slowMult, vmaxMult) : vmaxMult;
+    this.slowFull = !!opts?.full || (this.slowTime > 0 && this.slowFull);
     this.slowTime = Math.max(this.slowTime, d);
   }
   applyGripMult(duration: number, mult: number): void {
     this.gripMult = this.gripTime > 0 ? Math.min(this.gripMult, mult) : mult;
     this.gripTime = Math.max(this.gripTime, duration * this.resistMult);
+  }
+  resumeSpeed(v: number): boolean {
+    if (this.respawnTime > 0 || this.untouchable) return false;
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const add = v - (this.velocity.x * fx + this.velocity.z * fz);
+    if (add > 0) {
+      this.velocity.x += fx * add;
+      this.velocity.z += fz * add;
+      this.speed = v;
+    }
+    return true;
   }
   push(impulse: Vector3): void {
     this.velocity.x += impulse.x;
@@ -452,6 +467,7 @@ export class Kart implements KartControl {
     this.spinoutTime = this.spinoutDuration = this.slipTime = 0;
     this.slowTime = this.gripTime = this.stallTime = 0;
     this.slowMult = this.gripMult = 1;
+    this.slowFull = false;
     this.surfaceGrip = g?.grip ?? 1;
     this.surfaceSpeedMult = g?.speedMult ?? 1;
     this.stuckTime = 0;
@@ -495,6 +511,7 @@ export class Kart implements KartControl {
   private clearAilments(): void {
     this.spinoutTime = this.slipTime = this.slowTime = this.gripTime = this.stallTime = this.wobbleTime = 0;
     this.slowMult = this.gripMult = 1;
+    this.slowFull = false;
   }
 
   startRocket(elapsed = 0): boolean {
@@ -1282,7 +1299,10 @@ export class Kart implements KartControl {
     if (this.slipTime > 0) this.slipTime = Math.max(0, this.slipTime - dt);
     if (this.slowTime > 0) {
       this.slowTime = Math.max(0, this.slowTime - dt);
-      if (this.slowTime === 0) this.slowMult = 1;
+      if (this.slowTime === 0) {
+        this.slowMult = 1;
+        this.slowFull = false;
+      }
     }
     if (this.gripTime > 0) {
       this.gripTime = Math.max(0, this.gripTime - dt);

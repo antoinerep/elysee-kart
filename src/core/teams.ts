@@ -3,7 +3,7 @@
  * les pouvoirs, les bots et les chocs. Hors de ce mode aucun kart n'a de `team` : tous les tests répondent « non ».
  */
 import type { Camp, CharacterDef, RacerState, TeamChoice, TeamId } from './types';
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, drawable } from '../data/characters';
 import { TEAM_LEAD_HOLD, TEAM_LEAD_MSG_GAP, TEAM_LEAD_MSG_START, TEAM_POINTS, TEAM_SIZE } from '../physics/tuning';
 import { mulberry32 } from './rng';
 
@@ -61,7 +61,7 @@ export function composeTeams(humans: readonly CharacterDef[], choices: readonly 
   wish.forEach((w, i) => w === 'auto' && join(i, least()));
 
   const taken = new Set(humans.map((c) => c.id));
-  const pool = roster.filter((c) => c.unlocked && !c.custom && !taken.has(c.id));
+  const pool = roster.filter((c) => drawable(c) && !c.custom && !taken.has(c.id));
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];

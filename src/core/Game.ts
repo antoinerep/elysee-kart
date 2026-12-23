@@ -33,7 +33,7 @@ import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
 import { Hud, type ResultsChoice } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
-import { CHARACTERS, bubbleLines, customCharacterList } from '../data/characters';
+import { CHARACTERS, bubbleLines, cheerCatchphrase, customCharacterList, drawable } from '../data/characters';
 import { Workshop } from '../ui/Workshop';
 import { registerCustomDrivers } from '../custom/store';
 import { AudioEngine, type AudioEventType, type BotEngineState, type PlayerAudioState } from '../audio/AudioEngine';
@@ -948,7 +948,7 @@ export class Game {
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
-    const p2 = duo && !relais ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
+    const p2 = duo && !relais ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => drawable(c) && c.id !== p1)?.id) : undefined;
     const opts: RaceOptions = {
       playerCharacterId: p1,
       difficulty: o.difficulty ?? '150cc',
@@ -1132,7 +1132,7 @@ export class Game {
     this.setTrack(ARENA_ID);
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
-    const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
+    const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => drawable(c) && c.id !== p1)?.id) : undefined;
     const opts: RaceOptions = {
       playerCharacterId: p1,
       difficulty: o.difficulty ?? '150cc',
@@ -2136,7 +2136,7 @@ export class Game {
     const r = this.race.racers[0];
     if (!m || !r) return false;
     const yaw = this.replay.playing ? this.replay.views[0].yaw : this.race.playerKart.yaw;
-    this.replay.photo.enter({ root: m.root, yaw, name: r.character.name, catchphrase: r.character.catchphrase });
+    this.replay.photo.enter({ root: m.root, yaw, name: r.character.name, catchphrase: cheerCatchphrase(r.character) });
     HeadLook.setCamera(this.cameraRig.camera);
     this.audio.setPaused(true);
     this.input.clearEdges();

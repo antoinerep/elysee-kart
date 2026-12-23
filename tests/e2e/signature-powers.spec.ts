@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
 const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
@@ -34,6 +34,8 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   cope: { t: 0.8, rivals: [[10, 2.5]] },
   hue: { t: 0.9, rivals: [[10, 2.5]] },
   taubira: { t: 0.8, rivals: [[10, -2.5]] },
+  durif: { t: 1.2, rivals: [[9, 2.5], [12, -2.5]] },
+  jmlepen: { t: 0.7, rivals: [[10, -2.5]] },
 };
 
 async function load(page: Page): Promise<string[]> {
@@ -224,6 +226,7 @@ const DUELS: { host: string; guest: string }[] = [
   { host: 'bove', guest: 'besancenot' },
   { host: 'laguiller', guest: 'cope' },
   { host: 'hue', guest: 'taubira' },
+  { host: 'durif', guest: 'jmlepen' },
 ];
 interface Peek {
   slow: number;
@@ -404,6 +407,55 @@ for (const pair of DUELS)
       await cast(1, -8, 2);
       await until(guest, 0, 'taubira', (s) => s.entities.length === 1 && s.resist < 0.4 && s.boost > 1.2);
       await shots('taubira');
+    } else if (pair.host === 'durif') {
+      const held = (p: Page): Promise<unknown> => p.evaluate(() => { const r = window.__game!.race.racers[0]; return [r.item, r.signatureCharge]; });
+      const pose = await host.evaluate(() => { const k = window.__game!.race.racers[0].kart as unknown as { position: { x: number; y: number; z: number }; yaw: number; velocity: { x: number; z: number } }; return [k.position.x, k.position.y, k.position.z, k.yaw, k.velocity.x, k.velocity.z]; });
+      // L'invité, à 9 m, appuie pendant la trêve : rien ne part, rien n'est perdu, et son écran le dit.
+      await host.evaluate(() => { const r = window.__game!.race.racers[1]; r.item = 'bouclier'; r.signatureCharge = 1; });
+      await guest.waitForFunction(() => window.__game!.race.racers[0].item === 'bouclier', null, { timeout: 5000 });
+      await cast(0, 9, 2);
+      await host.evaluate(() => { window.__game!.race.racers[1].signatureCharge = 1; });
+      await until(guest, 1, 'durif', (s) => s.entities.length === 1);
+      await expect(guest.locator('.hud-race.truced .hud-truce')).toBeVisible();
+      await expect(host.locator('.hud-race.truced .hud-truce')).toBeVisible();
+      await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true, useSignature: true }));
+      await expect(guest.locator('.hud-popup').filter({ hasText: 'Trêve' })).toBeVisible();
+      await shots('durif');
+      expect(await held(guest)).toEqual(['bouclier', 1]);
+      expect(await host.evaluate(() => window.__game!.race.racers[1].item)).toBe('bouclier');
+      await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+      await expect(guest.locator('.hud-race.truced')).toHaveCount(0, { timeout: 8000 });
+      // Sorti des 15 m ou non, la vague elle-même doit être finie avant la suite.
+      await until(host, 0, 'durif', (st) => st.entities.length === 0);
+      await until(guest, 1, 'durif', (st) => st.entities.length === 0);
+      // La trêve finie, le même objet part.
+      await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true }));
+      await guest.waitForFunction(() => window.__game!.race.racers[0].item === null, null, { timeout: 5000 });
+      await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+      await host.evaluate(() => { window.__game!.race.racers[1].shieldTime = 0; });
+      await host.waitForTimeout(1500);
+      // Retour en pleine ligne droite : ni mur ni sortie de piste ne doivent compter comme un coup.
+      await host.evaluate((p) => {
+        window.__game!.race.racers.forEach((q, i) => {
+          const k = q.kart as unknown as { position: { x: number; y: number; z: number }; prevPosition: { copy(v: unknown): void }; yaw: number; prevYaw: number; velocity: { x: number; z: number } };
+          const d = i * 8;
+          Object.assign(k.position, { x: p[0] + Math.sin(p[3]) * d, y: p[1] + 0.1, z: p[2] + Math.cos(p[3]) * d });
+          k.prevPosition.copy(k.position);
+          k.yaw = k.prevYaw = p[3];
+          Object.assign(k.velocity, { x: p[4], z: p[5] });
+        });
+      }, pose);
+      await host.waitForTimeout(400);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'jmlepen', (s) => s.entities.length === 1);
+      await shots('jmlepen');
+      // Coup reçu : la vitesse d'avant revient aussi chez l'invité.
+      const at = (p: Page, i: number): Promise<number> => p.evaluate((n) => window.__game!.race.racers[n].kart.speed, i);
+      const before = await at(guest, 0);
+      const beforeHost = await at(host, 1);
+      await host.evaluate(() => window.__game!.race.racers[1].kart.applySpinout(1.2, 0.5));
+      await guest.waitForFunction(() => window.__game!.race.racers[0].kart.disabled, null, { timeout: 5000, polling: 30 });
+      await guest.waitForFunction((v) => !window.__game!.race.racers[0].kart.disabled && window.__game!.race.racers[0].kart.speed > v * 0.8, before, { timeout: 3000, polling: 30 });
     } else if (pair.host === 'hamon') {
       await cast(0, 7, 2);
       await until(guest, 0, 'hamon', (s) => s.boost > 1.1 && s.boost < 1.2 && s.entities.length >= 2);

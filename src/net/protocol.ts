@@ -252,6 +252,8 @@ export interface KartSnap {
   slow: number;
   slowMult: number;
   trickKind: number;
+  /** Retenu par la Vague de paix (v13 : bit haut de l'octet `trickKind`, taille inchangée) : l'hôte seul en décide. */
+  truce: boolean;
   /** Vol plané (v3) : temps parachute ouvert (s), tangage −1..1, tremplin (−1 = aucun). */
   glideTime: number;
   glidePitch: number;
@@ -261,7 +263,7 @@ export interface KartSnap {
 export function createKartSnap(): KartSnap {
   return {
     x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, flags: 0, lap: 1, nextCheckpoint: 0, rank: 1, item: null, roulette: false,
-    sigCharge: 0, progress: 0, coins: 0, spinout: 0, slip: 0, boost: 0, boostMult: 1, slow: 0, slowMult: 1, trickKind: 0,
+    sigCharge: 0, progress: 0, coins: 0, spinout: 0, slip: 0, boost: 0, boostMult: 1, slow: 0, slowMult: 1, trickKind: 0, truce: false,
     glideTime: 0, glidePitch: 0, glideRamp: -1,
   };
 }
@@ -341,7 +343,7 @@ export function encodeSnapshot(buf: ArrayBuffer, s: Snapshot, ox: number, oy: nu
     dv.setUint8(o + 27, u8(k.boostMult - 1, 200));
     dv.setUint8(o + 28, u8(k.slow, 20));
     dv.setUint8(o + 29, u8(k.slowMult, 255));
-    dv.setUint8(o + 30, k.trickKind & 255);
+    dv.setUint8(o + 30, (k.trickKind & 127) | (k.truce ? 128 : 0));
     dv.setUint8(o + 31, u8(k.glideTime, 1 / NET_GLIDE_TIME_QUANT));
     dv.setInt8(o + 32, Math.round(Math.max(-1, Math.min(1, k.glidePitch)) * 127));
     dv.setUint8(o + 33, k.glideRamp >= 0 && k.glideRamp < 255 ? k.glideRamp : 255);
@@ -400,7 +402,8 @@ export function decodeSnapshot(buf: ArrayBuffer, out: Snapshot, ox: number, oy: 
     k.boostMult = 1 + dv.getUint8(o + 27) / 200;
     k.slow = dv.getUint8(o + 28) / 20;
     k.slowMult = dv.getUint8(o + 29) / 255;
-    k.trickKind = dv.getUint8(o + 30);
+    k.trickKind = dv.getUint8(o + 30) & 127;
+    k.truce = (dv.getUint8(o + 30) & 128) !== 0;
     k.glideTime = dv.getUint8(o + 31) * NET_GLIDE_TIME_QUANT;
     k.glidePitch = Math.max(-1, dv.getInt8(o + 32) / 127);
     const gr = dv.getUint8(o + 33);

@@ -81,6 +81,10 @@ const ICONS: Record<string, string> = {
   butterfly: `<path d="M15 15C11 5 2 4 2 10c0 5 5 7 12 7-6 1-9 4-7 8 2 3 7 0 8-7zM17 15c4-10 13-11 13-5 0 5-5 7-12 7 6 1 9 4 7 8-2 3-7 0-8-7z" fill="currentColor"/><circle cx="7.500" cy="10.500" r="2.300" fill="${A}"/><circle cx="24.500" cy="10.500" r="2.300" fill="${A}"/><path d="M16 10v17" stroke="${A}" stroke-width="2.800" stroke-linecap="round"/><path d="M16 10l-3-6M16 10l3-6" stroke="${A}" stroke-width="1.500"/>`,
   // Plume qui écrit, devant un bouclier esquissé
   quill: `<path d="M28 2C16 3 9 10 8 21l3 1C20 20 27 14 28 2z" fill="currentColor"/><path d="M25 5C17 10 11 17 6 28" stroke="${A}" stroke-width="2" fill="none"/><path d="M3 29h16" stroke="${A}" stroke-width="2.600" stroke-linecap="round"/><path d="M14 13l6 1M11 17.500l6 .500" stroke="#10132a" stroke-width="1.300" opacity=".5"/>`,
+  // Flûte de pan et ondes calmes
+  peaceWave: `<path d="M9 9v17M13.500 9v14M18 9v11M22.500 9v8" stroke="currentColor" stroke-width="3.600" stroke-linecap="round"/><path d="M7 13.500h18" stroke="${A}" stroke-width="2.600" stroke-linecap="round"/><path d="M19 27c3-1 5.500-3 7-6M23.500 30.500c3-1.500 5-4 6.500-7.500" stroke="${A}" stroke-width="2.200" stroke-linecap="round" fill="none"/>`,
+  // Boomerang et flèche de retour
+  boomerang: `<path d="M5 26L14 9c1-2 3-2 4 0l3 5.500-3.500 2L16 14 9.500 28c-2 2-5.500.500-4.500-2z" fill="currentColor"/><path d="M17.500 16.500l3.500-2 6 10c1 2.500-2 4-3.800 2.300z" fill="currentColor"/><path d="M20 4c6 0 9.500 5 8.500 11M24.800 13.200l3.600 2.600 2.800-3.400" stroke="${A}" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */

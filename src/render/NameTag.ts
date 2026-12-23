@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { CharacterDef, TeamId } from '../core/types';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { NAME_TAG_HUMAN_MIN_PX, NAME_TAG_MAX_SCALE, NAME_TAG_MIN_PX } from '../physics/tuning';
+import { lastNameOf } from '../data/characters';
 import { drawTeamChip } from './teamChip';
 
 /** Repère de dessin (logique) ; la texture est rendue à RES × ce repère. */
@@ -52,8 +53,7 @@ export class NameTag {
     this.canvas = document.createElement('canvas');
     this.canvas.width = W * RES;
     this.canvas.height = H * RES;
-    const parts = def.name.split(' ');
-    const short = parts.length > 1 ? parts.slice(1).join(' ') : def.name;
+    const short = lastNameOf(def.name);
     this.kind = opts.human ? 'human' : opts.bot ? 'bot' : 'rival';
     this.label = opts.human ? opts.human.name : short;
     this.color = `#${def.colors.body.toString(16).padStart(6, '0')}`;

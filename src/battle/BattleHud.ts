@@ -8,6 +8,7 @@ import type { RaceManager } from '../core/RaceManager';
 import type { CharacterDef } from '../core/types';
 import type { BattleAnnouncement, BattleRules } from './BattleRules';
 import { BATTLE_BALLOONS } from './battleTuning';
+import { cheerCatchphrase, lastNameOf } from '../data/characters';
 import { t } from '../i18n';
 import { quoted } from '../i18n/lines';
 import { playerTag } from '../i18n/names';
@@ -28,11 +29,6 @@ function hex(c: number): string {
 }
 
 /** Nom court (nom de famille). */
-export function lastName(name: string): string {
-  const parts = name.split(' ');
-  return parts.length > 1 ? parts.slice(1).join(' ') : name;
-}
-
 function initials(name: string): string {
   return name
     .split(/[\s-]+/)
@@ -52,13 +48,13 @@ export function announcementText(a: BattleAnnouncement, chars: readonly Characte
   const who = a.racerId >= 0 ? (chars[a.racerId]?.name ?? '?') : '';
   switch (a.kind) {
     case 'eliminated':
-      return a.by >= 0 && a.by !== a.racerId ? t('battle.outBy', { name: lastName(who), by: lastName(chars[a.by]?.name ?? '?') }) : t('battle.out', { name: lastName(who) });
+      return a.by >= 0 && a.by !== a.racerId ? t('battle.outBy', { name: lastNameOf(who), by: lastNameOf(chars[a.by]?.name ?? '?') }) : t('battle.out', { name: lastNameOf(who) });
     case 'suddenDeath':
       return t('battle.suddenBang');
     case 'timeUp':
       return t('battle.timeUp');
     case 'winner':
-      return t('battle.wins', { name: lastName(who) });
+      return t('battle.wins', { name: lastNameOf(who) });
     default:
       return null;
   }
@@ -139,7 +135,7 @@ export class BattleHud {
       const c = r.character;
       const tag = humans > 1 && r.id < humans ? ` <small>${playerTag(r.id)}</small>` : '';
       el('span', 'battle-medal', row, initials(c.name)).style.background = `linear-gradient(135deg, ${hex(c.colors.body)} 55%, ${hex(c.colors.accent)} 55%)`;
-      el('span', 'battle-name', row, `${lastName(c.name)}${tag}`);
+      el('span', 'battle-name', row, `${lastNameOf(c.name)}${tag}`);
       const bal = el('span', 'battle-balloons', row);
       const dots: HTMLElement[] = [];
       for (let b = 0; b < BATTLE_BALLOONS; b++) {
@@ -232,7 +228,7 @@ export class BattleHud {
         for (let p = 0; p < spectating.length; p++) {
           if (spectating[p] < 0) continue;
           const who = this.humans > 1 ? t('battle.playerOut', { who: playerTag(p) }) : t('battle.youOut');
-          parts.push(t('battle.camera', { who, name: lastName(this.chars[spectating[p]]?.name ?? '?') }));
+          parts.push(t('battle.camera', { who, name: lastNameOf(this.chars[spectating[p]]?.name ?? '?') }));
         }
         this.spectator.textContent = parts.join(' · ');
       }
@@ -246,7 +242,8 @@ export class BattleHud {
       this.selectResults(0);
     }
     const w = rules.winnerId >= 0 ? race.racers[rules.winnerId] : null;
-    this.resultsWinner.textContent = w ? `${t('battle.winner', { name: w.character.name })}${w.character.catchphrase ? ` — ${quoted(w.character.catchphrase)}` : ''}` : '';
+    const line = w ? cheerCatchphrase(w.character) : null;
+    this.resultsWinner.textContent = w ? `${t('battle.winner', { name: w.character.name })}${line ? ` — ${quoted(line)}` : ''}` : '';
     let html = '';
     for (let i = 0; i < race.order.length; i++) {
       const id = race.order[i];

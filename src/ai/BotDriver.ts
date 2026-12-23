@@ -24,7 +24,7 @@ import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState } from '..
 import * as P from '../physics/tuning';
 import * as A from './aiTuning';
 import { allied, alliedIds, opponentsAhead } from '../core/teams';
-import { getHazards } from '../items/hazards';
+import { getHazards, truced } from '../items/hazards';
 import { COALITION_RADIUS } from '../items/itemTuning';
 import { applyDazzle, POWER_TACTICS, type TacticState } from './powerTactics';
 import { createRng } from './rng';
@@ -1219,7 +1219,7 @@ class BotDriver implements BotBrain {
       return;
     }
     this.itemHeld += dt;
-    if (this.itemHeld < this.itemDelay) return;
+    if (this.itemHeld < this.itemDelay || truced(ctx.track, ctx.racers.indexOf(racer))) return;
     let decision = this.wantsToUse(item, racer, ctx, s, fx, fz, rx, rz);
     // En vol, une protection attend un tir : elle garde le parachute ouvert.
     if (racer.kart.glideFlight && (item === 'bouclier' || item === 'langueDeBois') && !this.projectileThreat(racer, ctx)) decision = 0;
@@ -1415,6 +1415,7 @@ class BotDriver implements BotBrain {
       this.sigWait = -1;
       return;
     }
+    if (truced(ctx.track, ctx.racers.indexOf(racer))) return; // Vague de paix
     const sigId = racer.character.signature.id;
     const tactic = POWER_TACTICS[sigId];
     if (tactic) {

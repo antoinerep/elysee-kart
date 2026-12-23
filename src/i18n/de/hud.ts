@@ -7,6 +7,7 @@ export default {
   'hud.newsOff': 'ÉLYSÉE-INFO-Ticker ausgeblendet (B)',
   'hud.best': 'BESTZEIT',
   'hud.record': 'REKORD',
+  'hud.truce': 'FRIEDEN',
   'hud.sigButton': 'Knopf SPEZIAL',
   'hud.wrongWay': 'FALSCHE RICHTUNG!',
   'hud.resetHint': '<kbd>{key}</kbd>: zurücksetzen',

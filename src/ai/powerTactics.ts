@@ -74,6 +74,17 @@ function rivalsAround(r: RacerState, ctx: RaceContext, radius: number): number {
   return n;
 }
 
+/** Un rival à `radius` m ou moins peut lancer tout de suite un objet ou son pouvoir. */
+function armedNear(r: RacerState, ctx: RaceContext, radius: number): boolean {
+  const racers = ctx.racers;
+  for (let i = 0; i < racers.length; i++) {
+    const o = racers[i];
+    if (o === r || o.finished || allied(o, r) || ctx.isOut?.(o.id) || (o.item === null && o.signatureCharge < 1)) continue;
+    if (o.kart.position.distanceToSquared(r.kart.position) <= radius * radius) return true;
+  }
+  return false;
+}
+
 /** Un tir adverse le vise ou arrive sur lui, à moins de `range` m. */
 function shotIncoming(r: RacerState, ctx: RaceContext, range: number): boolean {
   const list = getHazards(ctx.track)?.projectiles;
@@ -201,6 +212,10 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   },
   // Un coup arrive, ou du monde autour ; sinon l'élan seul, en ligne droite.
   taubira: (r, ctx, st) => !r.kart.boosting && (shotIncoming(r, ctx, A.AI_TENIR_SHOT) || trapAhead(r, ctx) || (st.clear && (st.held > A.AI_TENIR_PATIENCE || rivalsAround(r, ctx, A.AI_TENIR_AROUND) >= 2))),
+  // Un voisin prêt à tirer ; à la longue, un simple voisin suffit. Il pose d'abord son propre objet.
+  durif: (r, ctx, st) => (r.item === null || st.held > A.AI_PAIX_PATIENCE) && (armedNear(r, ctx, A.AI_PAIX_RANGE) || (st.held > A.AI_PAIX_PATIENCE && rivalsAround(r, ctx, A.AI_PAIX_RANGE) > 0)),
+  // Un coup arrive, ou du monde autour ; sinon le boost final seul, en ligne droite.
+  jmlepen: (r, ctx, st) => shotIncoming(r, ctx, A.AI_ENCORE_SHOT) || trapAhead(r, ctx) || rivalsAround(r, ctx, A.AI_ENCORE_AROUND) >= 2 || (st.held > A.AI_ENCORE_PATIENCE && st.clear && !r.kart.boosting),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

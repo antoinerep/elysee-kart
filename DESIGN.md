@@ -214,7 +214,7 @@ Ce qu'on lit dans ce tableau :
 
 ---
 
-## 4. Roster (36 pilotes)
+## 4. Roster (38 pilotes)
 
 Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle entre comme **ancienne candidate**, avec Eva Joly, à la demande du PO (2026-12-23, `docs/pilotes-3.md`). Six anciens candidats s'y ajoutent (`docs/pilotes-4.md`) : Bové, Besancenot, Laguiller, Copé, Hue, Taubira. Lassalle et Dupont-Aignan sont **déclarés pour 2027** (groupe `candidat`) ; Bardella ne l'est pas : il passe dans le groupe `ancien` avec son statut exact, « Président du RN », et reste jouable par tous (§9.2 de la même fiche). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
 
@@ -268,11 +268,13 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Jean-François Copé** _(ancien)_ | Maire de Meaux (LR), ancien ministre | Léger | 4 | 3 | 3 | 2 | **Meule de brie** couchée sur un plat bleu `#2457C5`, une part découpée devant et posée en aileron ; aucune étiquette | **Décomplexé** : 5 s pendant lesquelles ses mini-turbos chargent 2 fois plus vite | 26 s |
 | **Robert Hue** _(ancien)_ | Ancien candidat (1995, 2002) | Lourd | 3 | 1 | 4 | 4 | **La Chrysalide** : petit bus rond rouge brique `#A8322D` à trois anneaux de chenille, antennes, ailes de papillon repliées sur les flancs | **La Mutation** : 6 s avec les qualités du kart classé juste devant (en tête : du deuxième), et un élan 0,5 s ×1,3 | 28 s |
 | **Christiane Taubira** _(ancien)_ | Ancienne ministre de la Justice, candidate en 2002 | Léger | 5 | 1 | 4 | 2 | **La Plume** : grand livre ouvert bleu nuit `#283A8F`, nez en bec de plume doré, plume en aileron, encrier | **Tenir bon** : boost 0,8 s ×1,3, puis 6 s pendant lesquelles les coups reçus durent 3 fois moins | 28 s |
+| **Sylvain Durif** | Candidat déclaré | Léger | 4 | 1 | 5 | 2 | **Flûte de pan à roues** : longs tuyaux dorés en éventail devant et en aileron, châssis violet, étoiles ; allongé | **Vague de paix** : 4 s, à moins de 15 m de lui (lui compris), aucun objet ni pouvoir ne part ; rien n'est perdu | 28 s |
+| **Jean-Marie Le Pen** _(ancien, jamais tiré au sort)_ | Ancien candidat (cinq fois, 1974-2007) | Lourd | 3 | 4 | 1 | 4 | **Chalutier à roues** sarcelle `#1F6F73`, petite cabine, bouées orange, casiers à l'arrière | **Encore candidat !** : 8 s ; à la fin du premier coup reçu, il retrouve sa vitesse d'avant ; aucun coup : boost 0,6 s ×1,3 | 26 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
 
-**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 41 cartes (36 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720, sur 13 colonnes. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
+**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 43 cartes (38 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 
 **Adversaires.** Tirés au sort parmi tous les pilotes débloqués, sans doublon, avec la graine de course. En Grand Prix, un seul tirage pour toute la coupe. En ligne, même liste pour tous.
 
@@ -294,6 +296,11 @@ Tous les pilotes totalisent 12 points. Répartition (recomptée) : 5 légers (Ba
 - **La Mutation** (`SIG_MUTATION_*`) : qualités lues une fois, au déclenchement. L'apparence, le poids des chocs en Coalitions et le modèle copié ne sont pas modifiés. Au Relais, elle s'arrête au passage du témoin.
 - **Tenir bon** (`SIG_TENIR_*`) : culbutes, glissades, ralentissements, pertes d'adhérence et éblouissements durent 3 fois moins ; seule la Censure garde sa durée. Aucun coup n'est évité : un ballon ou des pièces se perdent comme d'habitude.
 - **Bots** (`src/ai/aiTuning.ts`) : chacun a sa règle dans `powerTactics.ts` ; tous visent le passage que laisse le troupeau.
+
+**Pouvoirs de Durif et de Jean-Marie Le Pen** (`docs/pilotes-4.md` §4, `docs/pilotes-5.md`)
+- **Vague de paix** (`SIG_PAIX_*`) : la zone suit Durif et vaut pour tous, alliés compris. Un appui retenu ne consomme ni objet ni jauge ; une fusée armée attend. Ce qui est déjà lancé continue. Retour visuel : pastille TRÊVE sur l'objet, jauge grisée, message à l'appui. En ligne, l'hôte seul dit qui est retenu (bit haut de l'octet `trickKind` de l'instantané).
+- **Encore candidat !** (`SIG_ENCORE_*`) : le coup garde sa durée, seule la relance est effacée. La vitesse rendue exclut le boost en cours. La Motion de Censure n'est ni effacée ni comptée ; une remise en piste ne rend rien. S'arrête au passage du témoin.
+- **Jamais tiré au sort** : `neverDrawn` dans `CharacterDef`, lu par `drawable()`. Jean-Marie Le Pen n'est ni bot (course, démo, Grand Prix, en ligne, Coalitions, Relais), ni proposé par « Au hasard », ni sur l'écran titre ; son pouvoir n'est pas dans l'Atelier. Il n'apparaît que si un joueur le choisit.
 
 **Équilibrage des deux signatures revues (v0.2)**
 - **Douane ! (Le Pen)** contre **Grève (Arthaud)** : la Grève est un mur court (3 m) qu'on doit contourner. La Douane est une barrière large (50 % de la piste) mais molle : elle ralentit (×0,6, 0,8 s) au lieu de bloquer. Les deux restent des pièges posés derrière, utiles surtout en tête. Le Pen, lourde et peu maniable, s'en sert pour défendre sa place, pas pour remonter.
@@ -339,6 +346,8 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `cope` | UMP, LR | `#2457C5` | `#F5E6B8` | `#1C2238` | non (ancien) |
 | `hue` | PCF | `#A8322D` | `#FFD9A0` | `#46424F` | non (ancien) |
 | `taubira` | PRG, sans étiquette | `#283A8F` | `#E8B93B` | `#7B2D5E` | non (ancienne) |
+| `durif` | Sans étiquette | `#3D2A6D` | `#F2C94C` | `#F4F1E8` | oui |
+| `jmlepen` | FN | `#1F6F73` | `#F28C28` | `#2B2B3A` | non (ancien) |
 | `macron` | Renaissance | `#1F2A6B` | `#FFD600` | `#0A1030` | invité |
 | `merkel` | CDU | `#1F1F23` | `#1FA89A` | `#1FA89A` | invitée |
 | `merz` | CDU | `#FF8C00` | `#151518` | `#6B6F78` | invité |
@@ -361,6 +370,8 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `cope` | Décomplexé — mini-turbos deux fois plus rapides | Roue et gerbe d'étincelles |
 | `hue` | La Mutation — copie le kart devant pendant 6 s | Papillon |
 | `taubira` | Tenir bon — les coups durent 3 fois moins | Plume qui écrit |
+| `durif` | Vague de paix — trêve des objets autour de toi | Flûte de pan et ondes |
+| `jmlepen` | Encore candidat ! — après un coup, ta vitesse revient | Boomerang et flèche de retour |
 | `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
@@ -1236,7 +1247,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 12 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 13 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1282,7 +1293,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 12, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 13, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1631,6 +1642,8 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Jean-François Copé | Nappe à petits carreaux bleus, une meule de brie au milieu | Le plateau reste à l'horizontale |
 | Robert Hue | Deux ailes de papillon rouge brique | La mutation est terminée |
 | Christiane Taubira | Page géante réglée, plume dorée en travers | Une page qui se tourne en l'air |
+| Sylvain Durif | Ciel étoilé violet, étoiles dorées | Une nuit claire pour la sieste |
+| Jean-Marie Le Pen | Filet de pêche sarcelle bordé de bouées orange et crème | Le chalutier remonte son filet |
 
 ### 15.8 Autres systèmes
 
@@ -1641,7 +1654,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 12 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 13 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
@@ -1723,8 +1736,8 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Camp | Pilotes | Nombre |
 |---|---|---|
 | **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon, Tondelier, Joly, Bové, Besancenot, Laguiller, Hue, Taubira | 15 |
-| **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan, Copé | 10 |
-| **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* | 11 |
+| **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan, Copé, Jean-Marie Le Pen *(jamais bot)* | 11 |
+| **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* ; Durif *(sans étiquette)* | 12 |
 | **Sans boussole** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
 
 **Choix du joueur**
@@ -1736,7 +1749,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 2. Humains « Peu importe », dans l'ordre de leur id : camp qui a le moins d'humains ; à égalité, la graine décide.
 3. Bots : on mélange tous les pilotes débloqués non pris et on les parcourt. Un pilote de gauche ou de droite entre si son camp a une place, sinon on le saute. Un pilote libre rejoint le camp le moins rempli ; à égalité, la graine décide. On s'arrête à 8.
 
-**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez (15 pilotes à gauche ; 9 à droite sans Bardella).
+**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez (15 pilotes à gauche ; 9 à droite sans Bardella ni Jean-Marie Le Pen).
 
 **Grille** : places 1 à 8 = camps **A B B A A B B A**. Les deux camps ont la même somme de places (18).
 - Les humains sont pris dans l'ordre actuel (§6 : tirage par la graine s'ils sont plusieurs). A = camp du premier.
@@ -1833,7 +1846,8 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Pécresse : Deux tiers, un tiers | Idem |
 | Poutou : Photo sans moi | Pour lui seul ; inchangé |
 | Hamon : Revenu universel | **Aide tout le monde**, comme aujourd'hui, adversaires compris |
-| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware · Tondelier : Sous la pédale (selon sa place réelle, pas celle de son camp) · Besancenot : Tournée du facteur · Copé : Décomplexé · Hue : La Mutation · Taubira : Tenir bon | Pour eux seuls ; inchangé |
+| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware · Tondelier : Sous la pédale (selon sa place réelle, pas celle de son camp) · Besancenot : Tournée du facteur · Copé : Décomplexé · Hue : La Mutation · Taubira : Tenir bon · Jean-Marie Le Pen : Encore candidat ! | Pour eux seuls ; inchangé |
+| Durif : Vague de paix | Retient tout le monde, alliés et lui compris |
 | Laguiller : Tous ensemble | S'accroche au kart le plus proche devant, allié ou non, sans le gêner |
 
 **Contacts et croisements**
@@ -1921,14 +1935,14 @@ Le bandeau passe sur une ligne courte `‹ 21 – 18 ›` sur téléphone et en 
 | Affichage | Deux colonnes, gauche et droite, et une ligne « Peu importe » |
 | Limite | 4 humains au plus par camp. Camp plein : ses pilotes et son bouton sont grisés, « Rive complète ». L'hôte arbitre, premier arrivé, premier servi |
 | Équilibrage | Les « Peu importe » sont répartis au lancement (§17.1). Comme il y a 8 places et 4 par camp, une solution existe toujours |
-| Passage en Coalitions avec un camp à plus de 4 | On garde les 4 premiers arrivés. Parmi les suivants, un pilote libre passe en « Peu importe » ; un pilote à camp imposé reçoit un pilote libre non pris (11 disponibles) en « Peu importe », et « Prêt » est décoché. Message : « Rive complète : on vous a trouvé un pilote sans boussole. » |
+| Passage en Coalitions avec un camp à plus de 4 | On garde les 4 premiers arrivés. Parmi les suivants, un pilote libre passe en « Peu importe » ; un pilote à camp imposé reçoit un pilote libre non pris (12 disponibles) en « Peu importe », et « Prêt » est décoché. Message : « Rive complète : on vous a trouvé un pilote sans boussole. » |
 | Deux joueurs sur un poste | Deux places, deux choix de camp indépendants |
 | Départ dans le salon | Sa place se libère ; personne n'est déplacé |
 | Départ en course | Le stagiaire (§12.2.4) garde le kart, **le camp** et la place ; ses points comptent |
 | Départ de l'hôte | « Dissolution ! », score marqué « provisoire », **aucun camp déclaré vainqueur** |
 | Retour au salon et « Relancer une course » | Mode et choix de camp conservés |
 
-**Protocole** : `NET_PROTOCOL_VERSION` = 12 (la 9 est prise par Tondelier et Joly).
+**Protocole** : `NET_PROTOCOL_VERSION` = 13 (la 9 est prise par Tondelier et Joly).
 
 | Donnée | Ajout |
 |---|---|
@@ -2003,7 +2017,7 @@ Ordre : A, puis B, puis C. B et C ne dépendent que de A. Tant qu'une tâche n'e
 
 ### 17.15 Écarts retenus à l'étape C (2026-12-23)
 
-Protocole : `NET_PROTOCOL_VERSION` = 12.
+Protocole : `NET_PROTOCOL_VERSION` = 13.
 
 1. Rien à décocher au passage en Coalitions : « Prêt » n'existe plus dans le salon.
 2. Le message `results` porte aussi le **rang** de chaque kart. L'invité fige ces rangs dès réception : un instantané plus ancien, arrivé après, ne peut plus changer le score ni le vainqueur.
