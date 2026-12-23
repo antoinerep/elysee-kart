@@ -19,13 +19,18 @@
  * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`), rien de spécial ici.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { VEN, filterTriangles, recolorTriangles } from '../props/venise/kit';
-import { FORD_Y, RIALTO_RISE, RII, RIO_HALF, VENISE, VENISE_POINTS, LAGOON_Z, inChannel } from '../props/venise/layout';
-import { buildVeniseDecor, type VeniseDecor } from '../props/venise/decor';
+import { FORD_Y, RIALTO_RISE, RII, RIO_HALF, VENISE, VENISE_POINTS } from '../props/venise/layout';
+import { buildVeniseDecor, groundPaving, type VeniseDecor } from '../props/venise/decor';
+import { PAVING, pavingMaterial } from '../props/venise/ground';
+import { createGroundDetail, keepTriangles, type GroundKind } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
 import { SplashSystem } from '../props/venise/water';
 
 export const meta: TrackMeta = { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7' };
@@ -33,9 +38,8 @@ export const meta: TrackMeta = { id: 'venise', name: 'Gran Premio dei Canali', c
 export const VENISE_ROAD_HALF_WIDTH = 8.5;
 export const VENISE_WALL_HALF_WIDTH = 12;
 export const VENISE_EMBANKMENT = 3;
-/** Fond (sous l'eau) et niveau de l'eau. La ville est posée sur la lagune. */
+/** Pied des talus du constructeur (ôtés : la ville est posée sur l'eau, cf. `props/venise/ground.ts`). */
 export const VENISE_GROUND_Y = -1.2;
-export const VENISE_WATER_Y = -0.9;
 const SAMPLES = 2000;
 
 /** Surfaces : dalles des places et des ponts (pavés), acqua alta, rio du grand saut. */
@@ -274,44 +278,39 @@ export function createVeniseTrack(): VeniseTrack {
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
   const sOf = (x: number, z: number): number => spline.project(probe.set(x, 0, z)).t * L;
-  filterTriangles(terrain.geometry, (cx, cy, cz, area) => {
-    if (area > 400) return true; // fond géant
-    const s = sOf(cx, cz);
-    if (inRange(s, gap)) return false;
-    // talus au-dessus des canaux (sous les ponts) : ôté, l'eau passe sous l'arche
-    const lat = Math.abs(spline.lateralOf(cx, cz));
-    if (inChannel(cx, cz, 0.5)) return lat <= W + 0.6;
-    // talus caché sous les fondamenta du décor (chaussée au niveau 0, pas d'eau voisine) : ôté
-    if (lat > W + 0.55 && cy < 0 && !inChannel(cx, cz, 9) && !(cz > LAGOON_Z - 9 && cx > 20)) return false;
-    return true;
+  filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
+    if (area > 400) return false; // fond géant : l'eau translucide laisse voir les reflets
+    if (inRange(sOf(cx, cz), gap)) return false;
+    return Math.abs(spline.lateralOf(cx, cz)) < W + 0.55; // talus remplacés par le terre-plein et les murs de quai
   });
   filterTriangles(structures.geometry, (cx, _cy, cz) => {
     const s = sOf(cx, cz);
     if (!inRange(s, [gap[0] - 0.4, gap[1] + 0.4])) return true;
     return Math.abs(spline.lateralOf(cx, cz)) < R; // murs ôtés au-dessus du rio (le tremplin reste)
   });
-  // Dalles de la chaussée : bandes alternées (masegni) + liserés de pierre d'Istrie sur la place
+  // Teintes de la chaussée par quartier ; l'appareillage (dalles, chevrons, filets) vient de la texture des sols
   const asphalt = new THREE.Color(VEN.masegni);
-  const dark = new THREE.Color(VEN.masegniDark);
-  const piazzaA = new THREE.Color(0xa59a8a);
-  const istria = new THREE.Color(VEN.istria);
-  const fordCol = new THREE.Color(0x6f8f88);
+  const verge = new THREE.Color(VEN.quay);
+  const fordCol = new THREE.Color(0x7f9a90);
   const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
     Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
-  const piazzaS: [number, number] = [wrapS(sAt(-50, 0)), sAt(60, 0)];
+  const piazzaS: [number, number] = [wrapS(sAt(-50, 0)), sAt(85, 46)];
+  const calliS: ReadonlyArray<readonly [number, number]> = [[sAt(465, 74), sAt(462, -50)], [sAt(326, -115), sAt(208, -118)], [sAt(26, -128), sAt(14, -179)]];
+  const stoneS: ReadonlyArray<readonly [number, number]> = [rialto, ...bridgeCrests.slice(0, 3).map((s) => [s - 14, s + 14] as const)];
   const woodS = bridgeCrests[bridgeCrests.length - 1];
+  const inWood = (s: number): boolean => Math.abs(s - woodS) < 17.5;
+  const onPiazza = (s: number): boolean => s >= piazzaS[0] || s <= piazzaS[1];
+  const paved = (s: number): keyof typeof PAVING => (onPiazza(s) ? 'piazza' : calliS.some((r) => inRange(s, r)) ? 'chevrons' : stoneS.some((r) => inRange(s, r)) ? 'istria' : 'masegni');
+  const ROAD: Record<keyof typeof PAVING, THREE.Color> = { piazza: new THREE.Color(0xa1968a), chevrons: new THREE.Color(0xa8765f), istria: new THREE.Color(0xb9b0a1), masegni: new THREE.Color(0x928d8a) };
   const woodA = new THREE.Color(VEN.woodLight);
   const woodB = new THREE.Color(0x96683f);
   recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
-    const road = same(r, g, b, asphalt);
     const s = sOf(cx, cz);
     // pont de bois : planches sur toute la chaussée (vibreurs compris)
-    if (Math.abs(s - woodS) < 17.5 && Math.abs(spline.lateralOf(cx, cz)) <= R) return Math.floor(s / 0.9) % 2 === 0 ? woodA : woodB;
-    if (!road) return null;
-    if (inRange(s, ford)) return fordCol;
-    const onPiazza = s >= piazzaS[0] || s <= piazzaS[1];
-    if (onPiazza) return Math.floor(s / 6) % 3 === 0 ? istria : piazzaA;
-    return Math.floor(s / 1.5) % 2 === 0 ? asphalt : dark;
+    if (inWood(s) && Math.abs(spline.lateralOf(cx, cz)) <= R) return Math.floor(s / 0.9) % 2 === 0 ? woodA : woodB;
+    if (same(r, g, b, verge)) return onPiazza(s) ? new THREE.Color(VEN.piazza) : null;
+    if (!same(r, g, b, asphalt)) return null;
+    return inRange(s, ford) ? fordCol : ROAD[paved(s)];
   });
 
   // ------------------------------------------------------------------ Raccourci : calle stretta (z = N)
@@ -353,6 +352,13 @@ export function createVeniseTrack(): VeniseTrack {
     corridor: { x0: xOut, x1: xIn, z: N, half: VENISE_SHORTCUT.halfWidth },
     rialtoRise: RIALTO_RISE,
   });
+  // au bord de l'eau, le mur bas est dessiné en garde-corps à colonnettes (même place, même hauteur) : l'eau se voit au travers
+  filterTriangles(structures.geometry, (cx, _cy, cz) => {
+    const lat = spline.lateralOf(cx, cz);
+    if (Math.abs(lat) < W - 0.05) return true;
+    const s = sOf(cx, cz);
+    return !decor.waterSides.some((w) => w.side * lat > 0 && s > w.s0 && s < w.s1);
+  });
   splash.mesh.name = 'veniseSplash';
   track.decor.add(splash.mesh);
   track.addUpdater((dt, time) => {
@@ -375,6 +381,7 @@ export function createVeniseTrack(): VeniseTrack {
     pathColors: [0x9a948c, 0x86817a],
   });
   installShortcutHints(track, [hints]);
+  finishMeshes(track, decor, (s) => (inWood(s) ? 'none' : PAVING[paved(s)]), (s) => (inWood(s) ? 'none' : onPiazza(s) ? PAVING.piazza : PAVING.istria));
 
   track.movingObstacles = decor.obstacles;
   track.features = {
@@ -390,4 +397,44 @@ export function createVeniseTrack(): VeniseTrack {
     decor,
   };
   return track;
+}
+
+/**
+ * Dernière passe de rendu, une fois les murs retouchés par le raccourci : bandes soudées, appareillages de sol, terre-plein de
+ * la ville versé avec la chaussée, décor fixe avec les murs, puis découpe en secteurs. Rien ici ne touche au sol de conduite.
+ */
+function finishMeshes(track: BuiltTrack, decor: VeniseDecor, road: (s: number) => GroundKind, side: (s: number) => GroundKind): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const terrain = mesh('terrain');
+  weldStrips(terrain.geometry, 24, 0.009);
+  const det = createGroundDetail();
+  det.applyTrack(terrain, track.spline, road, side);
+  weldStrips(decor.ground, 40, 0.02);
+  const land = new THREE.Mesh(decor.ground);
+  det.applyByColor(land, (hex) => {
+    const p = groundPaving(hex);
+    return p ? PAVING[p] : 'none';
+  });
+  absorb(terrain, land.geometry);
+  terrain.material = pavingMaterial();
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  const p = walls.geometry.getAttribute('position');
+  const solid: number[] = [];
+  for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
+  keepTriangles(walls.geometry, solid); // mur ouvert à l'entrée et à la sortie de la calle
+  weldStrips(walls.geometry, 24, 0.01);
+  absorb(walls, decor.props);
+  splitIntoSectors(walls, 300); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  splitIntoSectors(mesh('venise:town'), 340, 1500);
+}
+
+/** Verse `from` dans la géométrie de `into` (mêmes attributs). */
+function absorb(into: THREE.Mesh, from: THREE.BufferGeometry): void {
+  const g = mergeGeometries([into.geometry, from], false);
+  if (!g) throw new Error(`Venise : géométrie incompatible avec ${into.name}`);
+  into.geometry.dispose();
+  from.dispose();
+  into.geometry = g;
 }
