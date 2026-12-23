@@ -118,3 +118,28 @@ test('onglet masqué : son suspendu, repris au retour ; la pause du jeu reste mu
   await page.waitForTimeout(300);
   expect(await audio()).toBe('suspended');
 });
+
+test('économie de batterie : proposée à batterie basse, jamais imposée, mémorisée, réversible', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getBattery', { value: () => Promise.resolve({ charging: false, level: 0.2, addEventListener: () => undefined }) });
+  });
+  await load(page);
+  const eco = (): Promise<boolean> => page.evaluate(() => window.__game!.game.graphics.eco);
+  await expect(page.locator('.eco-prompt')).toBeVisible();
+  expect(await eco()).toBe(false);
+  await page.evaluate(() => window.__game!.start());
+  await expect(page.locator('.eco-prompt')).toBeHidden(); // rien pendant la course
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await page.locator('.eco-prompt .eco-yes').click();
+  expect(await eco()).toBe(true);
+  await expect(page.locator('.eco-prompt')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  expect((await rates(page, 2000)).drawn).toBeLessThan(33);
+  expect(await page.evaluate(() => window.__game!.game.renderer.shadowMap.enabled)).toBe(false);
+  await load(page);
+  expect(await eco()).toBe(true);
+  await page.evaluate(() => window.__game!.game.setEco(false));
+  expect(await page.evaluate(() => window.__game!.game.renderer.shadowMap.enabled)).toBe(true);
+});
