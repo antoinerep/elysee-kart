@@ -254,8 +254,8 @@ function finishMeshes(track: BuiltTrack, heightAt: (x: number, z: number) => num
   dropUndersides(decor.statics, heightAt, 0.4);
   absorb(walls, mesh('lyon:structures'));
   absorb(walls, new THREE.Mesh(decor.statics, walls.material));
-  splitIntoSectors(walls, 200); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
-  splitIntoSectors(mesh('lyon:town'), 240, 1500);
+  splitIntoSectors(walls, 300); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  splitIntoSectors(mesh('lyon:town'), 340, 1500);
 }
 
 /** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau) et retire `from`. */
