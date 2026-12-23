@@ -8,7 +8,8 @@ _Tout choix qui attend le PO vit ici, et nulle part ailleurs. Le retirer dès la
 
 | Sujet | Proposition du lead |
 |---|---|
-| _(rien en attente)_ | |
+| Tracé de « La Chambre » (`docs/circuit-chambre.md`, `docs/plan-chambre.png`) | construire tel quel : lit-tiroir, vol plané obligatoire, panneau « ? » gardé, musique originale, nuit plus tard, hors coupe |
+| Date de publication des Coalitions en ligne (protocole 10) | après le test en famille |
 
 **Tranché le 2026-12-23** : voix françaises avec sous-titres traduits, Merkel et Merz en allemand. Défi du jour, défis à débloquer et tutoriel étoffé non retenus à ce stade : ne pas les reproposer. Seconde passe de ressemblance : attendre les retours des bêta-testeurs.
 
