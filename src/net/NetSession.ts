@@ -9,6 +9,7 @@ import type { RaceManager, RaceOptions } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
 import { CHARACTERS, getCharacter } from '../data/characters';
 import {
+  NET_HOST_GRACE,
   NET_LOCAL_PLAYERS_MAX,
   NET_MAX_HUMANS,
   NET_NAME_MAX,
@@ -104,6 +105,16 @@ interface PeerRuntime {
   /** Dernières latences brutes (ms) : médiane et p95 du diagnostic. */
   samples: number[];
 }
+
+/** Textes d'absence et de retour, regroupés pour la traduction. */
+const TEXT = {
+  hostSilent: 'L’hôte ne répond plus, on l’attend…',
+  hostBack: 'L’hôte est de retour',
+  dissolved: 'Dissolution ! Le Président de séance a quitté la partie.',
+  guestBack: (name: string): string => `${name} est de retour et reprend le volant`,
+  youAreBack: 'Vous revoilà : à vous le volant !',
+  tooLate: 'Trop tard pour reprendre le volant : un stagiaire finit votre course',
+} as const;
 
 type Json = { t?: unknown; [k: string]: unknown };
 
@@ -204,6 +215,12 @@ export class NetSession {
   private readonly peerEmotes = new Map<string, EmoteLimiter>();
   /** Hôte : ids réseau des humains de la course en cours, dans l'ordre des karts (global). */
   private raceSlots: string[] = [];
+  /** Course en cours (graine) : un invité revenu prouve ainsi qu'il est encore dans celle-ci. */
+  private raceSeed = 0;
+  /** Hôte : joueurs disparus pendant la course (pilote et J2 à leur rendre). */
+  private readonly gone = new Map<string, LobbyPlayer>();
+  /** Invité : depuis quand l'hôte, toujours connecté, ne répond plus (ms ; 0 = il répond). */
+  private hostSilentAt = 0;
   /** Invité : ids globaux de mes karts dans la course en cours (J1, J2 éventuel). */
   private myGlobals: number[] = [];
   /** Invité : permutation global → local de la course en cours. */
@@ -293,7 +310,7 @@ export class NetSession {
   }
 
   private sendHello(peer: string | null): void {
-    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), duo: this.wantDuo });
+    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), duo: this.wantDuo, race: this.inRaceLocal ? this.raceSeed : undefined });
   }
 
   /* ───────────────────────── Pairs ───────────────────────── */
@@ -305,6 +322,8 @@ export class NetSession {
     if (p) p.lastHeard = this.now();
     if (this.isHost && this.state.players.some((x) => x.id === id)) this.broadcastState();
     else this.onState(this.state);
+    // L'hôte nous a peut-être retirés pendant la coupure : on se représente (sans effet sinon).
+    if (!this.isHost && this.inRaceLocal && id === this.hostPeer) this.sendHello(id);
   }
 
   /** Ce poste passe-t-il par le relais (invité), ou l'un de ses invités (hôte) ? */
@@ -319,21 +338,23 @@ export class NetSession {
     if (!this.isHost) this.sendHello(id); // au cas où l'hôte n'aurait pas reçu le premier
   }
 
-  private peerLeft(id: string, why: string): void {
+  /** `quit` : départ voulu ou exclusion, sans retour possible dans la course. */
+  private peerLeft(id: string, why: string, quit = false): void {
+    const heard = this.peers.get(id)?.lastHeard;
     this.peers.delete(id);
     if (this.isHost) {
       const p = this.state.players.find((x) => x.id === id);
       if (!p) return;
+      this.addLog(`${p.name} retiré : ${why}${heard === undefined ? '' : ` (silence ${((this.now() - heard) / 1000).toFixed(1)} s)`}`);
       this.state.players = this.state.players.filter((x) => x.id !== id);
       if (this.driver instanceof HostRaceDriver && this.inRaceLocal) {
-        const kid = this.driver.peerLeft(id);
+        if (!quit) this.gone.set(id, p);
+        const kid = this.driver.peerLeft(id, quit);
         if (kid >= 0) this.game.notify(`${p.name} a quitté l'hémicycle, un stagiaire prend le volant`);
         else this.game.notify(`${p.name} a quitté le salon (${why})`);
       } else this.game.notify(`${p.name} a quitté le salon (${why})`);
       this.broadcastState();
-    } else if (id === this.hostPeer) {
-      this.close('Dissolution ! Le Président de séance a quitté la partie.');
-    }
+    } else if (id === this.hostPeer) this.close(TEXT.dissolved);
   }
 
   /* ───────────────────────── Réception ───────────────────────── */
@@ -352,6 +373,8 @@ export class NetSession {
       const t0 = new DataView(data).getFloat64(1);
       const len = encodePong(this.pingBuf, t0, this.now());
       this.transport.send(id, 'fast', this.pingBuf, len);
+      // Retiré pendant une absence, il l'ignore encore : cet état du salon l'amène à se représenter.
+      if (this.isHost && this.state.inRace && !this.state.players.some((x) => x.id === id)) this.sendJson(id, { t: 'lobby', s: this.state });
       return;
     }
     if (type === MSG_PONG) {
@@ -420,18 +443,25 @@ export class NetSession {
           this.sendJson(id, { t: 'refused', reason: `Salon complet (${NET_MAX_HUMANS} députés maximum).` });
           return;
         }
+        // Encore dans la course en cours : c'est un retour, pas une arrivée.
+        const racing = this.state.inRace && typeof m.race === 'number';
+        const gone = racing && m.race === this.raceSeed ? this.gone.get(id) : undefined;
+        this.gone.delete(id);
         const taken = takenChars(players);
         const name = sanitizeName(String(m.name ?? ''));
-        this.addLog(`Invité accepté : ${name}${this.state.inRace ? ' (course en cours : attend la suivante)' : ''}`);
+        this.addLog(`Invité ${gone ? 'revenu' : 'accepté'} : ${name}${this.state.inRace && !gone ? ' (course en cours : attend la suivante)' : ''}`);
         // Prêt par défaut : l'hôte peut lancer dès qu'un invité est là (il peut repasser « Pas prêt »).
-        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true };
+        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(gone?.char ?? String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true };
         players.push(pl);
-        const duo = parseDuo(m.duo);
+        const duo = gone ? (gone.duo ?? null) : parseDuo(m.duo);
         if (duo) {
           if (canAddDuo(players, id)) this.applyDuo(pl, duo);
           else this.sendJson(id, { t: 'notice', text: 'Salon presque complet : pas de place pour un 2e joueur sur votre poste.' });
         }
         this.broadcastState();
+        if (gone && this.guestBack(pl)) return;
+        // Il roule encore dans une course qui n'est plus la nôtre : retour au salon.
+        if (racing) this.sendJson(id, { t: 'toLobby', late: true });
         if (this.state.inRace) this.onGuestWaiting(pl.duo ? `${name} (+ J2)` : name);
         return;
       }
@@ -468,15 +498,26 @@ export class NetSession {
       }
       case 'quitRace': {
         // Retour anticipé au salon : le joueur reste dans la session, sa course ne retient personne.
-        if (me && this.driver instanceof HostRaceDriver && this.driver.peerLeft(id) > 0) this.game.notify(`${me.name} est revenu au salon, un stagiaire prend le volant`);
+        if (me && this.driver instanceof HostRaceDriver && this.driver.peerLeft(id, true) > 0) this.game.notify(`${me.name} est revenu au salon, un stagiaire prend le volant`);
         return;
       }
       case 'leave':
-        this.peerLeft(id, 'parti');
+        this.peerLeft(id, 'parti', true);
         return;
       default:
         if (this.driver instanceof HostRaceDriver) return; // rien d'autre attendu en course
     }
+  }
+
+  /** Hôte : un invité disparu est revenu dans la course en cours. Faux s'il n'a rien à y reprendre. */
+  private guestBack(p: LobbyPlayer): boolean {
+    if (!(this.driver instanceof HostRaceDriver)) return false;
+    const res = this.driver.peerBack(p.id);
+    if (res === 'none') return false;
+    if (res === 'back') this.game.notify(TEXT.guestBack(p.name));
+    if (res !== 'done') this.sendJson(p.id, { t: 'notice', text: res === 'back' ? TEXT.youAreBack : TEXT.tooLate });
+    if (this.returnAt > 0) this.sendJson(p.id, { t: 'end', ms: Math.max(0, this.returnAt - this.now()) });
+    return true;
   }
 
   /**
@@ -554,7 +595,7 @@ export class NetSession {
   kick(id: string): void {
     if (!this.isHost || id === this.selfId) return;
     this.sendJson(id, { t: 'kick' });
-    this.peerLeft(id, 'exclu');
+    this.peerLeft(id, 'exclu', true);
   }
 
   canLaunch(): boolean {
@@ -574,6 +615,8 @@ export class NetSession {
     const slots: NetSlot[] = seats.map((p) => ({ peerId: p.peerId === self ? null : p.peerId, name: p.name }));
     const localCount = seats.filter((p) => p.peerId === self).length;
     this.raceSlots = seats.map((p) => seatKey(p.peerId, p.local));
+    this.raceSeed = seed;
+    this.gone.clear();
     this.returnAt = 0;
     this.game.setNetResultsNote?.('');
     const opts: RaceOptions = {
@@ -775,6 +818,14 @@ export class NetSession {
         return;
       }
       case 'toLobby':
+        // `late` : revenu après la fin de sa course ; sinon l'état du salon qui suit fait foi.
+        if (m.late === true && this.inRaceLocal) {
+          this.inRaceLocal = this.racedThisRound = false;
+          this.driver = null;
+          this.game.setNetResultsNote?.('');
+          this.onBackToLobby();
+          this.onState(this.state);
+        }
         return;
       case 'idle':
         if (typeof m.left === 'number') this.onIdle(m.s === 1 ? 1 : 0, m.left);
@@ -811,6 +862,7 @@ export class NetSession {
       seed: Number(m.seed) || 1,
       skipCountdown: false,
     };
+    this.raceSeed = Number(m.seed);
     this.myGlobals = mine;
     this.toLocal = drvPerm.toLocal;
     this.returnAt = 0;
@@ -986,7 +1038,35 @@ export class NetSession {
     const gap = this.lastTick > 0 ? now - this.lastTick : 0;
     this.lastTick = now;
     if (gap < NET_STALL_MIN * 1000) return;
+    if (this.hostSilentAt > 0) this.hostSilentAt += gap;
     for (const p of this.peers.values()) p.lastHeard = Math.min(now, p.lastHeard + gap);
+  }
+
+  /** L'invité attend encore l'hôte, muet mais toujours connecté. */
+  get hostSilent(): boolean {
+    return this.hostSilentAt > 0;
+  }
+
+  /**
+   * Invité : silence de l'hôte. Liaison perdue → partie finie à l'expiration du délai. Liaison intacte → sa page est
+   * figée (chargement, machine chargée) : se fermer nous exclurait de la course à son réveil, on l'attend NET_HOST_GRACE s.
+   */
+  private watchHost(now: number, silence: number): void {
+    if (silence <= this.timeoutMs(this.hostPeer)) {
+      if (this.hostSilentAt > 0) this.tell(TEXT.hostBack);
+      this.hostSilentAt = 0;
+    } else if (this.transport.alive?.(this.hostPeer) !== true || (this.hostSilentAt > 0 && now - this.hostSilentAt > NET_HOST_GRACE * 1000)) {
+      this.close(TEXT.dissolved);
+    } else if (this.hostSilentAt === 0) {
+      this.hostSilentAt = now;
+      this.addLog(`Hôte muet depuis ${(silence / 1000).toFixed(1)} s, liaison ouverte : attente`);
+      this.tell(TEXT.hostSilent);
+    }
+  }
+
+  private tell(text: string): void {
+    this.game.notify(text);
+    this.onNotice(text);
   }
 
   private tick(): void {
@@ -1033,7 +1113,9 @@ export class NetSession {
       }
     } else if (this.hostPeer) {
       const pr = this.peers.get(this.hostPeer);
-      if (!pr || now - pr.lastHeard > this.timeoutMs(this.hostPeer)) this.close('Dissolution ! Le Président de séance a quitté la partie.');
+      if (!pr) this.close(TEXT.dissolved);
+      else this.watchHost(now, now - pr.lastHeard);
+      if (this.closed) return;
     }
     // Débit
     const st = this.transport.stats;

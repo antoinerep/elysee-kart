@@ -1,13 +1,13 @@
 /**
- * Médaillons de la minimap : visage cartoon du pilote (portrait `facePortrait`, même rendu qu'en jeu) recadré
- * en rond, coiffure (couleur / coupe de `DRIVER_SPECS`) et lunettes en surimpression, bordure couleur du parti,
+ * Médaillons de la minimap : visage cartoon du pilote (même tête que le portrait de la carte, `portraitHead.ts`)
+ * dans un disque, bordure couleur du parti,
  * liseré épais pour les joueurs humains locaux. Pré-rendus UNE fois par (pilote, expression, taille, liseré)
  * puis mis en cache : la minimap ne fait qu'un `drawImage` par kart et par frame.
  */
 import type { CharacterDef } from '../core/types';
-import { facePortrait, faceSpecFor, type FaceExpression } from '../render/characters/faces';
+import { facePortrait, faceSpecFor, mixHex, type FaceExpression } from '../render/characters/faces';
 import { driverSpecFor } from '../render/characters/drivers';
-import { paintHeadband, paintTricorne } from './portraitHat';
+import { paintHairBack, paintHead, type HeadView } from './portraitHead';
 import { onCustomLookChange } from '../render/characters/customLooks';
 
 /** Diamètre CSS d'un médaillon de rival / de joueur (px). */
@@ -16,6 +16,9 @@ export const MEDAL_SIZE_PLAYER = 28;
 /** Épaisseur CSS de la bordure couleur du parti / du liseré joueur (px). */
 const RING = 2.5;
 const HALO = 2.5;
+/** Rayon de la tête dans le disque, et épaisseur des traits fins (lisibles à 22 px). */
+const HEAD_FILL = 0.84;
+const BOLD = 1.5;
 
 const medalCache = new Map<string, HTMLCanvasElement>();
 // Pilote perso modifié (Atelier) : ses médaillons sont repeints au prochain affichage.
@@ -73,90 +76,25 @@ export function medallion(ch: CharacterDef, expr: FaceExpression, diameter: numb
   g.beginPath();
   g.arc(m, m, ir, 0, Math.PI * 2);
   g.clip();
-  const face = facePortrait(ch.id, expr);
-  if (face) g.drawImage(face, m - ir, m - ir, 2 * ir, 2 * ir);
-  else {
-    g.fillStyle = hex(faceSpecFor(ch.id).skin);
-    g.fillRect(m - ir, m - ir, 2 * ir, 2 * ir);
+  // Fond clair à la couleur du parti : la silhouette de la coiffure se détache.
+  g.fillStyle = hex(mixHex(ch.colors.body, 0xffffff, 0.55));
+  g.fillRect(m - ir, m - ir, 2 * ir, 2 * ir);
+  const spec = driverSpecFor(ch.id);
+  const f = faceSpecFor(ch.id);
+  const R = ir * HEAD_FILL;
+  const head: HeadView = { g, spec, face: f, cx: m, cy: m + ir * 0.1, R, bold: BOLD };
+  paintHairBack(head);
+  paintHead(head, facePortrait(ch.id, expr));
+  if (spec.hat === 'bubble') {
+    g.strokeStyle = '#a9dcf2';
+    g.lineWidth = ir * 0.14;
+    g.beginPath();
+    g.arc(m, m, ir * 0.93, Math.PI * 0.8, Math.PI * 2.2);
+    g.stroke();
   }
-  paintHairAndGlasses(g, ch.id, m, m, ir);
   g.restore();
   medalCache.set(key, c);
   return c;
-}
-
-/** Coiffure (calotte) et lunettes simplifiées par-dessus le visage, dans un disque de rayon `R` centré (cx, cy). */
-function paintHairAndGlasses(g: CanvasRenderingContext2D, id: string, cx: number, cy: number, R: number): void {
-  const d = driverSpecFor(id);
-  const f = faceSpecFor(id);
-  const style = d.hairStyle;
-  g.fillStyle = hex(d.hair);
-  // Hauteur de la frange (fraction du rayon sous le centre… négatif = au-dessus)
-  let fringe = -0.5;
-  if (style === 'shaved') fringe = -0.92;
-  else if (style === 'receding' || style === 'highForehead') fringe = -0.72;
-  else if (style === 'bob' || style === 'long' || style === 'tousled') fringe = -0.42;
-  if (style === 'shaved') {
-    g.globalAlpha = 0.5;
-  }
-  const tilt = (d.hairTilt ?? 0) * R;
-  g.beginPath();
-  g.moveTo(cx - R * 1.1, cy - R * 1.1);
-  g.lineTo(cx + R * 1.1, cy - R * 1.1);
-  g.lineTo(cx + R * 1.1, cy + fringe * R * 0.6 - tilt);
-  g.quadraticCurveTo(cx, cy + fringe * R + R * 0.12, cx - R * 1.1, cy + fringe * R * 0.6 + tilt);
-  g.closePath();
-  g.fill();
-  if (style === 'bob' || style === 'long') {
-    // Mèches latérales
-    const low = style === 'long' ? 1.1 : 0.55;
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(cx + s * R * 1.1, cy - R * 0.4);
-      g.lineTo(cx + s * R * 0.72, cy - R * 0.4);
-      g.quadraticCurveTo(cx + s * R * 0.62, cy + R * low * 0.5, cx + s * R * 0.78, cy + R * low);
-      g.lineTo(cx + s * R * 1.1, cy + R * low);
-      g.closePath();
-      g.fill();
-    }
-  }
-  g.globalAlpha = 1;
-  if (style === 'powdered')
-    for (const s of [-1, 1])
-      for (const y of [0.05, 0.42]) {
-        g.beginPath();
-        g.arc(cx + s * R * 0.9, cy + y * R, R * 0.2, 0, Math.PI * 2);
-        g.fill();
-      }
-  if (d.hat === 'tricorne') paintTricorne(g, cx, cy + R * 0.12, R * 0.8);
-  else if (d.hat === 'headband') paintHeadband(g, cx, cy, R * 1.08);
-  else if (d.hat === 'bubble') {
-    g.strokeStyle = '#a9dcf2';
-    g.lineWidth = R * 0.16;
-    g.beginPath();
-    g.arc(cx, cy, R * 0.92, Math.PI * 0.8, Math.PI * 2.2);
-    g.stroke();
-  }
-  if (d.glasses) {
-    // Yeux : (±eyeGap, ~0.08) en unités de sphère ; portrait = ±0.86 unité sur le rayon.
-    const ex = (f.eyeGap / 0.86) * R;
-    const ey = cy - ((0.08 - 0.06) / 0.86) * R;
-    const lr = R * 0.2;
-    g.lineWidth = Math.max(1, R * 0.07);
-    g.strokeStyle = d.glasses === 'sun' ? '#111' : '#2a2a2a';
-    g.fillStyle = 'rgba(20,20,20,0.85)';
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      if (d.glasses === 'rect') g.rect(cx + s * ex - lr, ey - lr * 0.7, 2 * lr, 1.4 * lr);
-      else g.arc(cx + s * ex, ey, lr, 0, Math.PI * 2);
-      if (d.glasses === 'sun') g.fill();
-      g.stroke();
-    }
-    g.beginPath();
-    g.moveTo(cx - ex + lr, ey);
-    g.lineTo(cx + ex - lr, ey);
-    g.stroke();
-  }
 }
 
 /** Nombre de médaillons en cache (tests). */

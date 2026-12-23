@@ -1192,7 +1192,7 @@ export class LobbyUI {
     this.hudPing.classList.remove('hidden');
     const p = s.ping;
     this.hudPing.className = `net-hud-ping ${s.isHost ? '' : p < NET_PING_WARN ? 'net-ping good' : p < NET_PING_BAD ? 'net-ping warn' : 'net-ping bad'}`;
-    this.hudPing.textContent = s.isHost ? `Hôte · ${s.seats} député(s)` : s.relayed ? `Connexion relayée · ${p} ms` : `Ping ${p} ms`;
+    this.hudPing.textContent = s.isHost ? `Hôte · ${s.seats} député(s)` : s.hostSilent ? 'Hôte muet…' : s.relayed ? `Connexion relayée · ${p} ms` : `Ping ${p} ms`;
   }
 
   /** Sous-titre de l'émote (en haut, quelques secondes) ; la bulle au-dessus du kart est gérée par le jeu. */

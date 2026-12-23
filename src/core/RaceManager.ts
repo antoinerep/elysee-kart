@@ -733,6 +733,12 @@ export class RaceManager {
     if (this.playerFinishTime < 0 && this.ctx.phase === 'racing' && this.allHumansFinished()) this.playerFinishTime = this.ctx.raceTime;
   }
 
+  /** L'humain `h`, retiré, revient en course. Faux si la course ne l'attend plus (arrivé, ou fin déjà décidée). */
+  rejoin(h: number): boolean {
+    if (!this.withdrawn.has(h) || this.racers[h].finished || this.playerFinishTime >= 0 || this.ctx.phase === 'finished') return false;
+    return this.withdrawn.delete(h);
+  }
+
   /** Classement (copie) du 1er au dernier. */
   standings(): RacerState[] {
     return this.order.map((i) => this.racers[i]);

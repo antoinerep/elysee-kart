@@ -30,6 +30,7 @@ import {
   NET_INPUT_HOLD,
   NET_INPUT_QUEUE_MAX,
   NET_LOCAL_PLAYERS_MAX,
+  NET_RESUME_MAX,
   NET_INTERP_DELAY,
   NET_SNAPSHOT_HZ,
   NET_SNAPSHOT_HZ_LOW,
@@ -201,6 +202,8 @@ interface RemoteHuman {
   /** Pair relayé : la lecture attend que le tampon d'entrées soit garni. */
   filling: boolean;
   bot: BotBrain | null;
+  /** Remplacé pour inactivité : le stagiaire garde le volant même si le joueur revient. */
+  idle: boolean;
 }
 
 /** Un poste distant et ses karts (1, ou 2 en écran partagé). */
@@ -208,8 +211,14 @@ interface RemotePeer {
   peerId: string;
   /** Parti ou revenu au salon : plus d'instantanés pour lui. */
   left: boolean;
+  leftAt: number;
+  /** Départ voulu (retour au salon, exclusion) : pas de reprise. */
+  quit: boolean;
   karts: RemoteHuman[];
 }
+
+/** Retour d'un poste : il reconduit, un stagiaire garde son kart (`late`), il est déjà arrivé (`done`), ou rien à reprendre. */
+export type ResumeResult = 'back' | 'late' | 'done' | 'none';
 
 export class HostRaceDriver implements NetRaceDriver {
   readonly role = 'host' as const;
@@ -253,10 +262,10 @@ export class HostRaceDriver implements NetRaceDriver {
       }
       const pool: KartInput[] = [];
       for (let i = 0; i < NET_INPUT_QUEUE_MAX * 4; i++) pool.push(neutralInput());
-      const rh: RemoteHuman = { id: h, peerId: s.peerId, queue: [], queueTicks: [], pool, lastQueuedTick: -1, ack: 0, current: neutralInput(), hold: 0, filling: true, bot: null };
+      const rh: RemoteHuman = { id: h, peerId: s.peerId, queue: [], queueTicks: [], pool, lastQueuedTick: -1, ack: 0, current: neutralInput(), hold: 0, filling: true, bot: null, idle: false };
       this.remotes.push(rh);
       let peer = this.peers.find((p) => p.peerId === s.peerId);
-      if (!peer) this.peers.push((peer = { peerId: s.peerId, left: false, karts: [] }));
+      if (!peer) this.peers.push((peer = { peerId: s.peerId, left: false, leftAt: 0, quit: false, karts: [] }));
       peer.karts.push(rh);
     }
     this.localCount = local;
@@ -302,14 +311,54 @@ export class HostRaceDriver implements NetRaceDriver {
     return true;
   }
 
-  /** Un client est parti : un « stagiaire » (bot) prend le volant de chacun de ses karts. Renvoie le nombre de karts repris. */
-  peerLeft(peerId: string): number {
+  /** Un client est parti : un « stagiaire » (bot) prend le volant de chacun de ses karts. Renvoie le nombre de karts repris. `quit` : départ voulu. */
+  peerLeft(peerId: string, quit = false): number {
     const peer = this.peerOf(peerId);
     if (!peer) return -1;
+    if (!peer.left) peer.leftAt = this.link.now();
     peer.left = true;
+    peer.quit ||= quit;
     let n = 0;
     for (const rh of peer.karts) if (this.replace(rh)) n++;
     return n > 0 ? n : -1;
+  }
+
+  /** Un poste disparu est revenu : il reprend ses karts là où le stagiaire les a menés (NET_RESUME_MAX s au plus). */
+  peerBack(peerId: string): ResumeResult {
+    const peer = this.peerOf(peerId);
+    if (!peer || peer.quit) return 'none';
+    const inTime = this.link.now() - peer.leftAt <= NET_RESUME_MAX * 1000;
+    peer.left = false; // au pire, il regarde la fin de la course
+    if (this.resultsSent) this.sendResults(peerId);
+    let res: ResumeResult = 'done';
+    for (const rh of peer.karts) {
+      if (!rh.bot || this.race.racers[rh.id].finished) continue;
+      if (!inTime || rh.idle || !this.race.rejoin(rh.id)) {
+        if (res === 'done') res = 'late';
+        continue;
+      }
+      rh.bot = null;
+      for (const old of rh.queue) rh.pool.push(old);
+      rh.queue.length = rh.queueTicks.length = 0;
+      rh.hold = 0;
+      rh.filling = true;
+      copyKartInput(rh.current, NEUTRAL);
+      const it = this.idle[rh.id];
+      if (it) {
+        it.best = this.race.racers[rh.id].progress;
+        it.time = 0;
+        it.left = -1;
+      }
+      res = 'back';
+    }
+    return res;
+  }
+
+  private sendResults(peerId: string | null): void {
+    this.link.sendJson(peerId, {
+      t: 'results',
+      list: this.race.racers.map((r) => ({ id: r.id, time: r.finishTime, est: this.race.isEstimated(r.id) })),
+    });
   }
 
   /** Un bot finit la course de ce kart, que plus personne n'attend. Faux s'il est déjà arrivé ou déjà remplacé. */
@@ -372,8 +421,10 @@ export class HostRaceDriver implements NetRaceDriver {
         this.onIdle(h, it.left);
       } else if ((it.left -= dt) <= 0) {
         const rh = this.remotes.find((r) => r.id === h);
-        if (rh) this.replace(rh);
-        else {
+        if (rh) {
+          rh.idle = true;
+          this.replace(rh);
+        } else {
           race.setAutopilot(h, true);
           race.withdraw(h);
         }
@@ -463,10 +514,7 @@ export class HostRaceDriver implements NetRaceDriver {
     this.watchFinish(dt * NET_TICK_STEPS);
     if (!this.resultsSent && this.race.phase === 'finished') {
       this.resultsSent = true;
-      this.link.sendJson(null, {
-        t: 'results',
-        list: this.race.racers.map((r) => ({ id: r.id, time: r.finishTime, est: this.race.isEstimated(r.id) })),
-      });
+      this.sendResults(null);
     }
   }
 

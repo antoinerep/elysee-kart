@@ -24,7 +24,7 @@ export const FACE_FRAME = 256;
 export const FACE_UV_SCALE = 0.46;
 
 export type EyeShape = 'round' | 'almond' | 'hooded' | 'smiling';
-export type MouthKind = 'smirk' | 'smile' | 'grin' | 'subtle' | 'firm' | 'orator';
+export type MouthKind = 'smirk' | 'smile' | 'grin' | 'subtle' | 'firm' | 'orator' | 'teeth';
 
 export interface HeadShape {
   /** Échelles du crâne (largeur, hauteur, profondeur), 1 = sphère. */
@@ -67,9 +67,10 @@ export interface FaceSpec {
   blush: number;
   /**
    * Barbe : 'stubble' = ombre de barbe ; 'saltPepper' = barbe courte bicolore (centre foncé, côtés gris) ;
+   * 'short' = barbe courte et nette, joues dégagées ;
    * Atelier : 'moustache' (moustache seule), 'full' (barbe fournie unie).
    */
-  beard?: { kind: 'stubble' | 'saltPepper' | 'moustache' | 'full'; color: number; color2?: number };
+  beard?: { kind: 'stubble' | 'saltPepper' | 'moustache' | 'full' | 'short'; color: number; color2?: number };
 }
 
 const S = (w: number, h: number, d: number, jaw: number, chin: number, cheek: number, crown: number): HeadShape => ({
@@ -85,7 +86,7 @@ const NOSE = { w: 1, l: 1, p: 1 };
 const LIP = 0xb8625c;
 
 export const FACE_SPECS: Record<string, FaceSpec> = {
-  // Carré blond, grand sourire, yeux clairs.
+  // Carré long blond aux pointes relevées (drivers.ts), grand sourire, yeux clairs.
   lepen: {
     skin: 0xf3cdb0, shape: S(1.04, 1.0, 0.98, 0.9, 1.0, 0.07, 0.96),
     eyeColor: 0x5f8fb8, eyeSize: 1.0, eyeGap: 0.34, eyeShape: 'almond',
@@ -101,14 +102,13 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 0.9, l: 1, p: 1 }, ears: 1,
     lines: {}, blush: 0.1,
   },
-  // Visage long, sourcils marqués, barbe courte poivre et sel bicolore (centre foncé, côtés gris).
+  // Visage long rasé de près, yeux clairs derrière des lunettes rondes fines, léger sourire.
   philippe: {
-    skin: 0xefc6a4, shape: S(0.9, 1.1, 0.98, 0.86, 1.06, 0.04, 0.94),
-    eyeColor: 0x4e3624, eyeSize: 0.95, eyeGap: 0.32, eyeShape: 'hooded',
-    browColor: 0x2b2522, browThick: 0.055, browTilt: 0.0, browFrown: 0.25,
+    skin: 0xf0c6a8, shape: S(0.93, 1.1, 0.98, 0.88, 1.05, 0.04, 0.95),
+    eyeColor: 0x6a8496, eyeSize: 0.95, eyeGap: 0.32, eyeShape: 'almond',
+    browColor: 0x7a6a5c, browThick: 0.03, browTilt: 0.0, browFrown: 0,
     mouth: 'subtle', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.15, p: 1.05 }, ears: 1,
-    lines: { smile: 0.3, crow: 0.25 }, blush: 0.08,
-    beard: { kind: 'saltPepper', color: 0x34302d, color2: 0xb9b4ae },
+    lines: { smile: 0.35, crow: 0.2 }, blush: 0.08,
   },
   // Jeune, grands yeux bruns, sourire.
   attal: {
@@ -118,43 +118,44 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'smile', mouthW: 0.95, lip: LIP, nose: NOSE, ears: 1,
     lines: {}, blush: 0.12,
   },
-  // Cheveux gris, lunettes rectangulaires (géométrie), bouche ferme.
+  // Visage allongé, sourcils bruns, lunettes rondes foncées (drivers.ts), bouche ferme.
   retailleau: {
-    skin: 0xf0c7a6, shape: S(0.98, 1.05, 0.98, 0.9, 1.02, 0.04, 0.95),
+    skin: 0xf0c7a6, shape: S(0.94, 1.09, 0.98, 0.86, 1.04, 0.05, 0.95),
     eyeColor: 0x5a4532, eyeSize: 0.92, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x8f8f8f, browThick: 0.032, browTilt: 0.0, browFrown: 0.3,
+    browColor: 0x6a5644, browThick: 0.042, browTilt: 0.0, browFrown: 0.3,
     mouth: 'firm', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.1, p: 1 }, ears: 1,
     lines: { forehead: 0.3, smile: 0.4, crow: 0.3 }, blush: 0.06,
   },
-  // Teint hâlé de la Croisette, lunettes de soleil (géométrie), sourire large.
+  // Teint hâlé de la Croisette, sourcils bruns, yeux rieurs, sourire tranquille.
   lisnard: {
-    skin: 0xe3b089, shape: S(0.95, 1.02, 0.98, 0.86, 1.0, 0.06, 0.95),
-    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x6e6e6e, browThick: 0.035, browTilt: 0.05, browFrown: 0,
-    mouth: 'grin', mouthW: 1.0, lip: LIP, nose: NOSE, ears: 1,
-    lines: { smile: 0.4 }, blush: 0.1,
+    skin: 0xe3b089, shape: S(0.93, 1.07, 0.98, 0.88, 1.03, 0.06, 0.95),
+    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'smiling',
+    browColor: 0x3f2f24, browThick: 0.045, browTilt: 0.05, browFrown: 0,
+    mouth: 'smile', mouthW: 1.1, lip: LIP, nose: NOSE, ears: 1,
+    lines: { smile: 0.55, crow: 0.4 }, blush: 0.1,
   },
-  // Cheveux blancs plaqués en arrière, sourcils froncés épais, verbe haut.
+  // Visage large, sourcils épais, regard vif derrière des lunettes fines (drivers.ts), verbe haut.
   melenchon: {
     skin: 0xf0c4a2, shape: S(1.08, 1.02, 1.0, 0.95, 0.96, 0.09, 0.98),
     eyeColor: 0x5a4a3a, eyeSize: 0.9, eyeGap: 0.34, eyeShape: 'hooded',
-    browColor: 0x6e6a66, browThick: 0.06, browTilt: -0.04, browFrown: 0.95,
+    browColor: 0x5f5a56, browThick: 0.052, browTilt: -0.04, browFrown: 0.45,
     mouth: 'orator', mouthW: 1.0, lip: LIP, nose: { w: 1.1, l: 1, p: 1.05 }, ears: 1.05,
-    lines: { smile: 0.7, forehead: 0.5, bags: 0.3 }, blush: 0.15,
+    lines: { smile: 0.7, forehead: 0.3 }, blush: 0.15,
   },
-  // Visage allongé, rasé de près, yeux bleu-gris, sourcils bruns (cheveux bruns ondulés : drivers.ts).
+  // Visage allongé, yeux gris-bleu, sourcils bruns, barbe de quelques jours poivre et sel.
   glucksmann: {
     skin: 0xf1c9a9, shape: S(0.92, 1.08, 0.98, 0.84, 1.04, 0.05, 0.95),
     eyeColor: 0x6a8aa6, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x3a2618, browThick: 0.04, browTilt: 0.08, browFrown: 0,
+    browColor: 0x43352b, browThick: 0.046, browTilt: 0.03, browFrown: 0,
     mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 0.95, l: 1.1, p: 1 }, ears: 1,
-    lines: { smile: 0.25 }, blush: 0.08,
+    lines: { smile: 0.3, crow: 0.2 }, blush: 0.08,
+    beard: { kind: 'stubble', color: 0x5a5049 },
   },
-  // Visage rond et jovial, grand sourire, joues roses.
+  // Visage plein et jovial, sourcils gris foncé, grand sourire, joues roses.
   roussel: {
-    skin: 0xf0c4a0, shape: S(1.08, 0.98, 1.0, 0.96, 0.96, 0.1, 0.97),
-    eyeColor: 0x3e2a1c, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'smiling',
-    browColor: 0x2e2a28, browThick: 0.045, browTilt: 0.04, browFrown: 0,
+    skin: 0xf0c4a0, shape: S(1.03, 1.04, 1.0, 0.96, 1.0, 0.08, 0.97),
+    eyeColor: 0x4a5a60, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'smiling',
+    browColor: 0x5c5650, browThick: 0.045, browTilt: 0.04, browFrown: 0,
     mouth: 'grin', mouthW: 1.15, lip: LIP, nose: { w: 1.1, l: 1, p: 1 }, ears: 1,
     lines: { smile: 0.5, crow: 0.5 }, blush: 0.26,
   },
@@ -167,21 +168,21 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'firm', mouthW: 0.8, lip: LIP, nose: { w: 0.95, l: 1.1, p: 1.05 }, ears: 1,
     lines: { smile: 0.4, forehead: 0.3, bags: 0.5 }, blush: 0.05,
   },
-  // Chevelure argentée abondante, visage long, sourire de tribun.
+  // Visage long, sourcils gris, sourire de tribun sous une chevelure blanche.
   villepin: {
     skin: 0xebbd98, shape: S(0.97, 1.1, 0.98, 0.9, 1.04, 0.06, 0.96),
     eyeColor: 0x5b4636, eyeSize: 0.95, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x8b8780, browThick: 0.045, browTilt: 0.1, browFrown: 0,
+    browColor: 0x8b8780, browThick: 0.045, browTilt: 0.05, browFrown: 0,
     mouth: 'smile', mouthW: 1.1, lip: LIP, nose: { w: 1, l: 1.1, p: 1.05 }, ears: 1,
-    lines: { smile: 0.5, forehead: 0.3, crow: 0.4 }, blush: 0.08,
+    lines: { smile: 0.5, crow: 0.4 }, blush: 0.08,
   },
-  // Cheveux châtains mi-longs, sourire franc (lunettes fines : drivers.ts).
+  // Visage ovale, sourcils bruns, sourire franc sous des lunettes foncées (drivers.ts).
   arthaud: {
-    skin: 0xf2cbab, shape: S(0.96, 1.0, 0.98, 0.86, 1.0, 0.05, 0.96),
-    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.34, eyeShape: 'almond',
-    browColor: 0x5a3d26, browThick: 0.03, browTilt: 0.04, browFrown: 0,
+    skin: 0xf2cbab, shape: S(0.94, 1.05, 0.98, 0.84, 1.02, 0.06, 0.96),
+    eyeColor: 0x5a3a22, eyeSize: 1.0, eyeGap: 0.34, eyeShape: 'smiling',
+    browColor: 0x33271f, browThick: 0.036, browTilt: 0.02, browFrown: 0,
     mouth: 'smile', mouthW: 0.95, lip: 0xbf6a6a, nose: { w: 0.9, l: 0.95, p: 0.95 }, ears: 0.9,
-    lines: {}, blush: 0.14,
+    lines: { smile: 0.3, crow: 0.2 }, blush: 0.14,
   },
   // Sourire en coin, yeux bleus, raie sur le côté.
   macron: {
@@ -191,52 +192,52 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'smirk', mouthW: 0.95, lip: LIP, nose: { w: 0.95, l: 1.05, p: 1 }, ears: 1.12,
     lines: { crow: 0.3, smile: 0.3 }, blush: 0.1,
   },
-  // Carré blond à frange droite, yeux bleus, sourire discret.
+  // Visage doux et plein, yeux bleus, sourire discret.
   merkel: {
     skin: 0xf3cfb2, shape: S(1.06, 0.98, 1.0, 0.95, 0.97, 0.06, 0.97),
     eyeColor: 0x5b88b0, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'hooded',
-    browColor: 0xb8975a, browThick: 0.026, browTilt: 0.0, browFrown: 0,
+    browColor: 0x9a7a4e, browThick: 0.026, browTilt: 0.0, browFrown: 0,
     mouth: 'subtle', mouthW: 0.9, lip: 0xc0736c, nose: NOSE, ears: 0.9,
     lines: { smile: 0.5, bags: 0.4 }, blush: 0.12,
   },
-  // Crâne rasé, très large sourire, carrure de champion.
+  // Crâne presque rasé, barbe courte, très large sourire, carrure de champion.
   riner: {
     skin: 0x7a4b2e, shape: S(1.08, 1.04, 1.0, 1.0, 1.0, 0.08, 0.98),
     eyeColor: 0x2a1a10, eyeSize: 1.0, eyeGap: 0.35, eyeShape: 'smiling',
     browColor: 0x1c1714, browThick: 0.045, browTilt: 0.04, browFrown: 0,
     mouth: 'grin', mouthW: 1.25, lip: 0x8a4a3a, nose: { w: 1.1, l: 1, p: 1 }, ears: 1.05,
     lines: { smile: 0.35 }, blush: 0,
+    beard: { kind: 'short', color: 0x1c1714 },
   },
-  // Grand front dégarni, lunettes fines (géométrie), visage long.
+  // Grand front, lunettes rondes foncées (drivers.ts), visage long, sourire.
   merz: {
     skin: 0xf0c8a8, shape: S(0.9, 1.12, 0.98, 0.85, 1.05, 0.04, 0.95),
     eyeColor: 0x6a8fb0, eyeSize: 0.95, eyeGap: 0.32, eyeShape: 'almond',
-    browColor: 0x9a9a9a, browThick: 0.03, browTilt: 0.02, browFrown: 0.1,
-    mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.15, p: 1.05 }, ears: 1,
+    browColor: 0x8a7f74, browThick: 0.03, browTilt: 0.02, browFrown: 0.1,
+    mouth: 'teeth', mouthW: 1.1, lip: LIP, nose: { w: 1, l: 1.15, p: 1.05 }, ears: 1,
     lines: { forehead: 0.5, smile: 0.4, crow: 0.3 }, blush: 0.08,
   },
-  // Visage rond et bonhomme, joues roses, yeux rieurs derrière des lunettes fines.
+  // Visage rond et bonhomme, joues roses, yeux rieurs derrière des lunettes fines arrondies.
   hollande: {
-    skin: 0xf3c8a8, shape: S(1.09, 0.98, 1.0, 0.98, 0.96, 0.1, 0.96),
+    skin: 0xf3c8a8, shape: S(1.06, 1.02, 1.0, 0.97, 0.98, 0.09, 0.97),
     eyeColor: 0x4a3524, eyeSize: 0.92, eyeGap: 0.33, eyeShape: 'smiling',
     browColor: 0x4a3426, browThick: 0.036, browTilt: 0.0, browFrown: -0.35,
     mouth: 'smile', mouthW: 0.85, lip: LIP, nose: NOSE, ears: 1,
     lines: { smile: 0.35 }, blush: 0.3,
   },
-  // Visage fin, barbe de trois jours, sourire franc.
+  // Visage fin, rasé, yeux noisette, pattes d’oie, sourire malicieux.
   poutou: {
     skin: 0xecc09a, shape: S(0.93, 1.06, 0.98, 0.84, 1.03, 0.05, 0.95),
-    eyeColor: 0x4d6a78, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x453223, browThick: 0.048, browTilt: 0.03, browFrown: 0,
-    mouth: 'grin', mouthW: 0.95, lip: LIP, nose: NOSE, ears: 1,
-    lines: { smile: 0.4, crow: 0.4 }, blush: 0.08,
-    beard: { kind: 'stubble', color: 0x4a3a30 },
+    eyeColor: 0x5a4636, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'smiling',
+    browColor: 0x5a4c42, browThick: 0.036, browTilt: 0.03, browFrown: 0,
+    mouth: 'smile', mouthW: 1.15, lip: LIP, nose: NOSE, ears: 1,
+    lines: { smile: 0.7, crow: 0.5, forehead: 0.2 }, blush: 0.14,
   },
-  // Visage doux, yeux clairs, sourire net.
+  // Visage rond et doux, yeux noisette derrière des lunettes rectangulaires foncées, sourire net.
   boutin: {
-    skin: 0xf5d0b6, shape: S(1.02, 1.0, 0.98, 0.88, 0.99, 0.08, 0.97),
-    eyeColor: 0x5e8a86, eyeSize: 1.02, eyeGap: 0.34, eyeShape: 'almond',
-    browColor: 0xa98a5c, browThick: 0.03, browTilt: 0.07, browFrown: 0,
+    skin: 0xf5d0b6, shape: S(1.06, 1.0, 1.0, 0.94, 0.98, 0.08, 0.98),
+    eyeColor: 0x5f5a3c, eyeSize: 1.02, eyeGap: 0.34, eyeShape: 'almond',
+    browColor: 0x4a2e24, browThick: 0.03, browTilt: 0.03, browFrown: 0,
     mouth: 'smile', mouthW: 1.05, lip: 0xcf4f62, nose: NOSE, ears: 0.9,
     lines: { smile: 0.35, crow: 0.25 }, blush: 0.22,
   },
@@ -250,7 +251,7 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
   },
   // Visage ovale de conférencier, regard clair et curieux, sourire léger.
   cheminade: {
-    skin: 0xf0caac, shape: S(0.95, 1.07, 0.98, 0.86, 1.02, 0.05, 0.96),
+    skin: 0xf0caac, shape: S(1.0, 1.05, 0.98, 0.92, 1.0, 0.06, 0.97),
     eyeColor: 0x55789a, eyeSize: 1.05, eyeGap: 0.33, eyeShape: 'round',
     browColor: 0xb9b6b0, browThick: 0.044, browTilt: 0.08, browFrown: -0.3,
     mouth: 'smile', mouthW: 0.85, lip: LIP, nose: NOSE, ears: 1,
@@ -264,13 +265,13 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'firm', mouthW: 0.95, lip: 0xb5605a, nose: NOSE, ears: 0.9,
     lines: { smile: 0.4 }, blush: 0.28,
   },
-  // Visage ovale, pommettes hautes, yeux bruns, sourire franc et posé.
+  // Visage ovale, pommettes hautes, yeux clairs, sourire franc.
   royal: {
     skin: 0xf3ccb0, shape: S(0.96, 1.04, 0.98, 0.84, 1.02, 0.09, 0.96),
-    eyeColor: 0x5a3b26, eyeSize: 1.06, eyeGap: 0.34, eyeShape: 'almond',
+    eyeColor: 0x6a7f88, eyeSize: 1.06, eyeGap: 0.34, eyeShape: 'almond',
     browColor: 0x4a3022, browThick: 0.032, browTilt: 0.03, browFrown: -0.25,
-    mouth: 'smile', mouthW: 1.12, lip: 0xc2405c, nose: { w: 0.92, l: 1, p: 0.95 }, ears: 0.9,
-    lines: { smile: 0.25 }, blush: 0.2,
+    mouth: 'teeth', mouthW: 1.2, lip: 0xc2405c, nose: { w: 0.92, l: 1, p: 0.95 }, ears: 0.9,
+    lines: { smile: 0.35, crow: 0.2 }, blush: 0.2,
   },
   // Regard vif, sourcils mobiles et bien dessinés, sourire en coin.
   sarkozy: {
@@ -280,11 +281,11 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'smirk', mouthW: 1.05, lip: LIP, nose: { w: 1, l: 1.1, p: 1.05 }, ears: 1.05,
     lines: { smile: 0.4, forehead: 0.2, crow: 0.3 }, blush: 0.12,
   },
-  // Visage plein et tranquille, bons yeux, léger sourire.
+  // Visage plein et tranquille, sourcils gris, bons yeux, léger sourire.
   bayrou: {
     skin: 0xefc3a0, shape: S(1.04, 1.03, 1.0, 0.95, 1.0, 0.08, 0.98),
     eyeColor: 0x5a6f7c, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'smiling',
-    browColor: 0x6b5a4a, browThick: 0.046, browTilt: 0.02, browFrown: -0.2,
+    browColor: 0x8d8680, browThick: 0.04, browTilt: 0.02, browFrown: -0.2,
     mouth: 'subtle', mouthW: 1.05, lip: LIP, nose: NOSE, ears: 1.1,
     lines: { smile: 0.5, forehead: 0.25, crow: 0.4 }, blush: 0.2,
   },
@@ -292,26 +293,25 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
   pecresse: {
     skin: 0xf4cfb4, shape: S(0.97, 1.05, 0.98, 0.88, 1.02, 0.06, 0.96),
     eyeColor: 0x6b5a34, eyeSize: 1.02, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x9a7440, browThick: 0.034, browTilt: 0.07, browFrown: 0,
+    browColor: 0x9a7440, browThick: 0.034, browTilt: 0.03, browFrown: 0,
     mouth: 'smile', mouthW: 1.05, lip: 0xc95a68, nose: { w: 0.95, l: 1.05, p: 1 }, ears: 0.9,
     lines: { smile: 0.3 }, blush: 0.16,
   },
-  // Visage ouvert, yeux bruns rieurs, barbe de quelques jours très légère.
+  // Visage ouvert, rasé de près, yeux bruns rieurs, sourire en coin.
   hamon: {
-    skin: 0xefc4a2, shape: S(1.0, 1.02, 0.98, 0.9, 1.0, 0.07, 0.96),
+    skin: 0xefc4a2, shape: S(0.96, 1.05, 0.98, 0.88, 1.01, 0.06, 0.95),
     eyeColor: 0x4a2f1e, eyeSize: 1.05, eyeGap: 0.34, eyeShape: 'smiling',
-    browColor: 0x32241b, browThick: 0.048, browTilt: 0.02, browFrown: -0.3,
-    mouth: 'smile', mouthW: 1.15, lip: LIP, nose: NOSE, ears: 1.05,
+    browColor: 0x32241b, browThick: 0.048, browTilt: 0.0, browFrown: -0.3,
+    mouth: 'smirk', mouthW: 1.15, lip: LIP, nose: NOSE, ears: 1.2,
     lines: { smile: 0.35, crow: 0.3 }, blush: 0.14,
-    beard: { kind: 'stubble', color: 0x54402f },
   },
-  // Mâchoire nette, regard direct, bouche ferme.
+  // Mâchoire nette, yeux plissés, grand sourire.
   dupontaignan: {
     skin: 0xeec4a4, shape: S(0.95, 1.08, 0.98, 0.94, 1.03, 0.04, 0.96),
-    eyeColor: 0x5f86a0, eyeSize: 0.98, eyeGap: 0.33, eyeShape: 'almond',
-    browColor: 0x5f4f42, browThick: 0.044, browTilt: 0.02, browFrown: 0,
-    mouth: 'firm', mouthW: 1.0, lip: LIP, nose: { w: 1, l: 1.08, p: 1 }, ears: 1,
-    lines: { smile: 0.35, forehead: 0.3, crow: 0.25 }, blush: 0.08,
+    eyeColor: 0x5f86a0, eyeSize: 0.98, eyeGap: 0.33, eyeShape: 'smiling',
+    browColor: 0x7a6f66, browThick: 0.038, browTilt: 0.02, browFrown: 0,
+    mouth: 'teeth', mouthW: 1.2, lip: LIP, nose: { w: 1, l: 1.08, p: 1 }, ears: 1,
+    lines: { smile: 0.6, crow: 0.6 }, blush: 0.08,
   },
 };
 
@@ -491,6 +491,23 @@ function paintBeard(ctx: FaceCtx, f: FaceSpec, X: Map1, Y: Map1, L: Map1): void 
     }
     return;
   }
+  if (b.kind === 'short') {
+    ctx.fillStyle = css(b.color, 0.7);
+    ctx.beginPath();
+    ctx.moveTo(X(-1.05), Y(0.1));
+    ctx.quadraticCurveTo(X(-0.8), Y(-0.05), X(-0.68), Y(-0.34));
+    ctx.quadraticCurveTo(X(-0.5), Y(-0.56), X(-0.38), Y(-0.4));
+    ctx.quadraticCurveTo(X(-0.32), Y(-0.24), X(-0.14), Y(-0.25));
+    ctx.quadraticCurveTo(X(0), Y(-0.29), X(0.14), Y(-0.25));
+    ctx.quadraticCurveTo(X(0.32), Y(-0.24), X(0.38), Y(-0.4));
+    ctx.quadraticCurveTo(X(0.5), Y(-0.56), X(0.68), Y(-0.34));
+    ctx.quadraticCurveTo(X(0.8), Y(-0.05), X(1.05), Y(0.1));
+    ctx.lineTo(X(1.05), Y(-1.1));
+    ctx.lineTo(X(-1.05), Y(-1.1));
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
   if (b.kind === 'moustache') {
     ctx.fillStyle = css(b.color);
     ctx.beginPath();
@@ -636,7 +653,7 @@ function paintBrows(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y:
 }
 
 function paintMouth(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y: Map1, L: Map1, mw: number): void {
-  const my = -0.44;
+  let my = -0.44;
   const ink = css(0x3a1714);
   const inside = css(0x5a1c1c);
   const teeth = css(0xfbfaf4);
@@ -703,6 +720,21 @@ function paintMouth(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y:
     case 'grin':
       openMouth(mw * 1.05, 0.04, 0.17, 0.05, 0.07);
       return;
+    case 'teeth': {
+      // Large sourire, dents du haut visibles
+      const w = mw * 1.05;
+      ctx.beginPath();
+      ctx.moveTo(X(-w), Y(my + 0.09));
+      ctx.quadraticCurveTo(X(0), Y(my - 0.04), X(w), Y(my + 0.09));
+      ctx.quadraticCurveTo(X(w * 0.55), Y(my - 0.1), X(0), Y(my - 0.1));
+      ctx.quadraticCurveTo(X(-w * 0.55), Y(my - 0.1), X(-w), Y(my + 0.09));
+      ctx.closePath();
+      ctx.fillStyle = teeth;
+      ctx.fill();
+      ctx.lineWidth = L(0.02);
+      ctx.stroke();
+      break;
+    }
     case 'orator':
       // Bouche entrouverte de tribun
       ctx.beginPath();
@@ -747,7 +779,8 @@ function paintMouth(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y:
       ctx.stroke();
       break;
   }
-  // Lèvre inférieure
+  // Lèvre inférieure (plus bas sous un sourire à dents)
+  if (f.mouth === 'teeth') my -= 0.045;
   ctx.strokeStyle = lip;
   ctx.lineWidth = L(0.03);
   ctx.beginPath();
