@@ -8,7 +8,6 @@ _Tout choix qui attend le PO vit ici, et nulle part ailleurs. Le retirer dès la
 
 | Sujet | Proposition du lead |
 |---|---|
-| Tracé de « La Chambre » (`docs/circuit-chambre.md`, `docs/plan-chambre.png`) | construire tel quel : lit-tiroir, vol plané obligatoire, panneau « ? » gardé, musique originale, nuit plus tard, hors coupe |
 | Date de publication des Coalitions en ligne (protocole 10) | après le test en famille |
 
 **Tranché le 2026-12-23** : voix françaises avec sous-titres traduits, Merkel et Merz en allemand. Défi du jour, défis à débloquer et tutoriel étoffé non retenus à ce stade : ne pas les reproposer. Seconde passe de ressemblance : attendre les retours des bêta-testeurs.
@@ -37,7 +36,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille, Berlin, Hambourg et Lyon **publiées** ; Venise **publiée le 2026-12-23** |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | Coupe des Capitales (Londres, Bruxelles, Berlin) et Coupe du Banquet (Marseille, Venise, Repas) : **publiées le 2026-12-23** |
-| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | étapes A (seul) et B (camps visibles, à deux) **publiées en v0.7** ; reste C (en ligne) ; étape C (en ligne) **en cours** (branche `coalitions-ligne`) |
+| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | étapes A (seul) et B (camps visibles, à deux) **publiées en v0.7** ; reste C (en ligne) ; étape C **prête et testée**, à publier après le test en famille |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | **publié le 2026-12-23** |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
@@ -63,7 +62,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
 | 17 | **Nouveau circuit très dur** : montée étroite qui serpente, sans barrières, avec des sauts ; en cas de chute, retour au départ de la course. À prévoir : bots capables de tenir la piste, règle de chute en ligne et à 2 joueurs, difficulté affichée dans le menu | basse | fort | à faire (demande du PO, non prioritaire) ; commencer par le tracé et les règles (game designer) |
 | 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | **publiés en v0.6 le 2026-12-23** (12 pilotes, 28 au total) |
-| 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 |
+| 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 ; plan **validé par le PO le 2026-12-23** (`docs/circuit-chambre.md`), construction **en cours** (branche `chambre`) |
 
 ## Phase 0 — Recherche & cadrage
 - [x] Rapport de recherche technique, roster 2027, repères des 4 villes, DA → `docs/RESEARCH.md` (agent-researcher)
