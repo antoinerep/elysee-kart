@@ -214,7 +214,7 @@ Ce qu'on lit dans ce tableau :
 
 ---
 
-## 4. Roster (16 pilotes)
+## 4. Roster (22 pilotes)
 
 Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle sera au mieux co-pilote bonus (A16). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
 
@@ -249,6 +249,12 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Angela Merkel** _(invitée)_ | Retraitée de la politique | Lourd | 3 | 2 | 2 | 5 | Chancellerie-mobile noir doux `#1F1F23`, panneaux turquoise `#1FA89A` ; pilote en blazer turquoise (variantes de blazer en skin M5) | **Raute** : bouclier en losange pendant 5 s qui renvoie le 1er projectile à son lanceur ; s'il expire intact, boost « Wir schaffen das » de 0,8 s | 30 s |
 | **Friedrich Merz** _(invité)_ | Chancelier fédéral | Lourd | 5 | 1 | 2 | 4 | Kart orange `#FF8C00` très allongé, damier noir `#151518`, ailerons et hélice | **Coucou du Sauerland** : petit avion qui largue une caisse sur le kart le plus proche devant (≤ 80 m), 1,3 s après ; culbute 0,8 s. Personne à portée : boost « Rückenwind ! » de 0,6 s ×1,30 | 30 s |
 | **Teddy Riner** | Déclaré (indépendant, 9/11/2026 ; « La France qu'on veut ») ; sondé 1 à 4,5 % | Lourd | 4 | 2 | 1 | 5 | **Tatami roulant** : kart bleu judo `#1F4FA8` bordé de blanc ; pilote en judogi blanc, ceinture noire `#111111`, médailles d'or autour du cou | **Ippon** : saisit le kart le plus proche à ≤ 6 m, devant ou à côté (pas derrière), et le projette : culbute 1,0 s puis vmax ×0,6 pendant 1,0 s. Si aucun kart à portée : boost « Hajime ! » de 0,6 s ×1,30. Réplique : **« Ippon ! »** | 28 s |
+| **François Hollande** _(ancien)_ | Ancien président (2012-2017) | Moyen | 2 | 3 | 4 | 3 | Rose `#E75480`, blanc (apparence de repli) | **Courbe inversée** : après 1,5 s, boost 1 s ×1,3 ; le kart classé juste devant (≤ 40 m) ×0,75 pendant 1 s. En vol plané, l'attente se prolonge | 28 s |
+| **Philippe Poutou** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 2 | 4 | 4 | 2 | Gris `#5C6470`, rouge (repli) | **Photo sans moi** : intouchable 3,5 s, sauf Motion de Censure et chocs entre karts ; aucun boost | 24 s |
+| **Christine Boutin** _(ancien)_ | Ancienne ministre, candidate en 2002 | Moyen | 2 | 4 | 3 | 3 | Crème `#FFF1DA`, bleu ciel (repli) | **Maison à 15 €** : maisonnette de 4 m, 6 m derrière, 8 s ; ×0,6 pendant 0,8 s, une fois par rival ; 4 m libres garantis | 26 s |
+| **Jean Lassalle** _(ancien)_ | Ancien candidat (2017, 2022) | Lourd | 3 | 3 | 2 | 4 | Vert `#4E8B3A`, laine (repli) | **Se canto** : tous les karts à 14 m, ×0,7 pendant 1,2 s | 28 s |
+| **Jacques Cheminade** _(ancien)_ | Ancien candidat (1995, 2012, 2017) | Léger | 5 | 2 | 3 | 2 | Blanc `#DDE3EE`, rouge martien (repli) | **Gravité lunaire** : karts au sol à 15 m, adhérence ×0,55 pendant 1,2 s : ils glissent vers l'extérieur sans perdre de vitesse | 28 s |
+| **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | Bois `#7A5230`, sable (repli) | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 33 cartes tiennent en 1280×720. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 
@@ -297,6 +303,12 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `macron` | Renaissance | `#1F2A6B` | `#FFD600` | `#0A1030` | invité |
 | `merkel` | CDU | `#1F1F23` | `#1FA89A` | `#1FA89A` | invitée |
 | `merz` | CDU | `#FF8C00` | `#151518` | `#6B6F78` | invité |
+| `hollande` | Courbe inversée — le kart devant freine, toi tu files | Courbe qui descend puis remonte |
+| `poutou` | Photo sans moi — intouchable pendant 3,5 s | Cadre photo vide |
+| `boutin` | Maison à 15 € — une maisonnette gêne derrière toi | Maisonnette |
+| `lassalle` | Se canto — ton chant ralentit tous les karts proches | Notes de musique |
+| `cheminade` | Gravité lunaire — les karts proches glissent | Lune |
+| `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
 - **Le Pen / Bardella (RN)** : Le Pen = marine foncé `#0D378A` + blanc, flamme sur le capot. Bardella = bleu vif `#2E5FBF` + blanc, chevrons. Écart par la luminosité et le motif.
@@ -359,6 +371,7 @@ Les blagues associées (« Tournée générale… il y a quelqu'un ? », « Lang
 - Les bots la déclenchent avec un délai aléatoire de 0 à 4 s après la recharge.
 - Garde-fous : jamais de culbute de plus de 1,2 s, jamais de vol d'objet.
 - Les pouvoirs de `src/items/powers` demandés en vol plané partent au poser. Ils ne touchent jamais un kart en vol plané, en fusée, en étoile ou arrivé. Le bot attend une situation utile (cible à portée, poursuivant proche, ligne droite) après son délai aléatoire.
+- Adhérence réduite (`Kart.applyGripMult`) : le kart garde son élan au lieu de l'emporter dans sa rotation ; il glisse vers l'extérieur sans être freiné. Seule Gravité lunaire l'utilise.
 - **Lisibilité** : l'effet d'une signature doit se comprendre en moins de 1 s, sans lire de texte. Une seule touche, un seul effet principal ; au plus un effet secondaire, s'il se voit sur le kart (bouclier, traînée).
 - Noms des objets communs repris de l'énoncé : *Sondage-Téléguidé*, *Tract Glissant*, *Motion de Censure*, *Coalition Boost*, *Bouclier Européen* (§5). *49.3 Turbo* est la signature de Philippe.
 
@@ -1038,7 +1051,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 - Le TODO de `src/items/ItemSystem.ts` qui cite encore `bertrand` est à nettoyer (signalé par le lead).
 
 **`agent-ui` + données des personnages — lisibilité des signatures (M2)** — voir §4.6
-- `signature` dans `src/data/characters.ts` : ajouter **`short: string`** (≤ 60 caractères, texte du tableau §4.6) et **`icon: string`** (id de pictogramme). Le champ `description` existant reste la version longue (écran de sélection, aide H). Test : `short.length <= 60` pour les 16 pilotes.
+- `signature` dans `src/data/characters.ts` : ajouter **`short: string`** (≤ 60 caractères, texte du tableau §4.6) et **`icon: string`** (id de pictogramme). Le champ `description` existant reste la version longue (écran de sélection, aide H). Test : `short.length <= 60` pour tous les pilotes.
 - Écran de sélection : pictogramme + `short` sous la fiche.
 - HUD : pictogramme permanent à côté de la jauge (gris en recharge, couleur quand pleine) ; quand la jauge est pleine, afficher « C : <short> » pendant `SIG_READY_HINT_TIME` = 3 s 🆕 (« Y » si manette active).
 - `catchphrase` : `lepen` → « Contrôle ! ».
@@ -1114,7 +1127,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 6 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 7 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1160,7 +1173,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 6, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 7, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 3 s, `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1230,7 +1243,7 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 | Lisibilité | Texte d'au moins 14 px CSS ; vitesse et position à 1,25 × leur taille desktop. Minimap réduite à 96 px, en haut à gauche, masquable. Pas de compteur FPS ni d'aide clavier. Les bulles BD et les bandeaux restent affichés |
 | Disposition | Position et tour en haut au centre ; objet et signature dans les boutons ; jauge de drift au-dessus du bouton Drift |
 | Portrait | Le jeu se met en pause. Un écran plein affiche une icône de rotation et le texte « **Tournez votre téléphone : l'Élysée se gouverne à l'horizontale.** ». `screen.orientation.lock('landscape')` est tenté en plein écran sur Android (iOS ne le permet pas) |
-| Menus | Navigation **au toucher** : on touche une carte pour la choisir, puis le bouton « Valider ». Les 16 pilotes s'affichent en grille 8 × 2 (cartes de 64 px) avec la fiche à côté. Bouton « Retour » en haut à gauche, tous les boutons font au moins 48 px. Aucun écran ne demande de clavier, sauf la saisie du pseudo et du code de salon (champ natif, en majuscules) |
+| Menus | Navigation **au toucher** : on touche une carte pour la choisir, puis le bouton « Valider ». Les pilotes s'affichent en grille défilante de 5 colonnes avec la fiche à côté. Bouton « Retour » en haut à gauche, tous les boutons font au moins 48 px. Aucun écran ne demande de clavier, sauf la saisie du pseudo et du code de salon (champ natif, en majuscules) |
 | Plein écran | Bouton « Plein écran » au titre (Fullscreen API, sur Android et iPad). Sur iPhone, le plein écran passe par la PWA installée (§13.4). Une astuce « Ajouter à l'écran d'accueil » s'affiche une seule fois |
 
 ### 13.3 Préréglage qualité « Mobile »
@@ -1499,7 +1512,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 6 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 7 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
@@ -1550,7 +1563,7 @@ Code : `src/custom/`, `src/ui/Workshop.ts`. Accès : carte « + Mon pilote » de
 | Kart | 6 châssis, 2 couleurs parmi 16, roues, aileron, échappement, motif de capot et numéro, fanion | idem |
 | Stats | **12 points**, de 1 à 5 par stat, comme le roster. Vitesse + Accélération ≤ 7 : pas de combinaison que le roster n'a pas. Trois gabarits prêts : léger, moyen, lourd | `CUSTOM_STAT_BUDGET` = 12, `CUSTOM_SPEED_ACCEL_MAX` = 7, `CUSTOM_STAT_PRESETS` |
 | Signature | Une parmi 5 existantes : 49.3 Turbo, Turbo Jeunesse, Sifflet de l'Ordre, Hologramme, Étoiles d'Europe. Aucun pouvoir nouveau | `CUSTOM_SIGNATURE_IDS` |
-| Nom | 16 caractères au plus. Grossièretés, termes haineux et **noms des 16 pilotes** refusés : un pilote perso n'est jamais une personne réelle | `CUSTOM_NAME_MAX` = 16, `nameFilter.ts` |
+| Nom | 16 caractères au plus. Grossièretés, termes haineux et **noms des pilotes** refusés : un pilote perso n'est jamais une personne réelle | `CUSTOM_NAME_MAX` = 16, `nameFilter.ts` |
 | Partage | Un code court à copier ; le contenu importé est entièrement revalidé | `codec.ts` |
 | Hasard | Bouton de tirage complet (« Tonton Cassoulet », « Mamie Turbo »…) | — |
 | Limites | Jamais utilisé par les bots. **Absent du jeu en ligne** (idée à arbitrer, `BACKLOG.md`) | — |
