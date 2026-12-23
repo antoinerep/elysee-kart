@@ -8,16 +8,17 @@ import './codePad.css';
 import { NET_ROOM_ALPHABET, NET_ROOM_CODE_LEN } from '../physics/tuning';
 import { screenBar } from '../ui/screenBar';
 import { normalizeRoomCode, roomFromUrl } from './roomCode';
+import { t } from '../i18n';
 
 /** Textes du pavé (regroupés pour la traduction). */
 export const CODE_PAD_TEXT = {
-  title: 'Code du salon',
-  erase: 'Effacer la dernière lettre',
-  clear: 'Tout effacer',
-  paste: 'Coller',
-  join: 'Rejoindre',
-  pasteBad: 'Pas de code de salon dans le presse-papiers',
-  pasteDenied: 'Le navigateur a refusé l’accès au presse-papiers',
+  title: t('net.pad.title'),
+  erase: t('net.pad.erase'),
+  clear: t('net.pad.clear'),
+  paste: t('net.pad.paste'),
+  join: t('net.join'),
+  pasteBad: t('net.pad.bad'),
+  pasteDenied: t('net.pad.denied'),
 } as const;
 
 /** Garde les lettres de l'alphabet des codes, au plus 5. */

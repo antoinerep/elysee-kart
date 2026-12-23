@@ -10,6 +10,8 @@
  * - Contraste élevé du HUD.
  * - Mouvements réduits : Auto (suit `prefers-reduced-motion`) / Oui / Non.
  */
+import { t } from '../i18n';
+
 
 export type SteerAssistLevel = 'off' | 'light' | 'strong';
 export type ColorBlindMode = 'off' | 'deuteranopia' | 'protanopia' | 'tritanopia';
@@ -31,16 +33,16 @@ export interface A11yPrefs {
 export const A11Y_STORAGE_KEY = 'elysee-kart.a11y.v1';
 
 export const STEER_ASSIST_ORDER: readonly SteerAssistLevel[] = ['off', 'light', 'strong'];
-export const STEER_ASSIST_LABELS: Record<SteerAssistLevel, string> = { off: 'Non', light: 'Légère', strong: 'Forte' };
+export const STEER_ASSIST_LABELS: Record<SteerAssistLevel, string> = { off: t('ui.no'), light: t('a11y.steer.light'), strong: t('a11y.steer.strong') };
 export const COLOR_BLIND_ORDER: readonly ColorBlindMode[] = ['off', 'deuteranopia', 'protanopia', 'tritanopia'];
 export const COLOR_BLIND_LABELS: Record<ColorBlindMode, string> = {
-  off: 'Non',
-  deuteranopia: 'Deutéranopie',
-  protanopia: 'Protanopie',
-  tritanopia: 'Tritanopie',
+  off: t('ui.no'),
+  deuteranopia: t('a11y.deuteranopia'),
+  protanopia: t('a11y.protanopia'),
+  tritanopia: t('a11y.tritanopia'),
 };
 export const REDUCED_MOTION_ORDER: readonly ReducedMotionPref[] = ['auto', 'on', 'off'];
-export const REDUCED_MOTION_LABELS: Record<ReducedMotionPref, string> = { auto: 'Auto (système)', on: 'Oui', off: 'Non' };
+export const REDUCED_MOTION_LABELS: Record<ReducedMotionPref, string> = { auto: t('a11y.motion.auto'), on: t('ui.yes'), off: t('ui.no') };
 
 export function defaultA11yPrefs(): A11yPrefs {
   return {

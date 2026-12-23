@@ -4,6 +4,7 @@
  * Masqué en course (hors pause) et sur l'écran titre (qui a son propre bouton).
  */
 import { muteIcon } from './Menus';
+import { t } from '../i18n';
 
 export class MuteButton {
   readonly el: HTMLButtonElement;
@@ -13,7 +14,7 @@ export class MuteButton {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'mute-corner hidden';
-    b.title = 'Couper / rétablir le son';
+    b.title = t('title.muteHint');
     b.addEventListener('click', (e) => {
       e.stopPropagation(); // un clic sur le titre lancerait la partie
       onClick();
@@ -26,7 +27,7 @@ export class MuteButton {
 
   setMuted(muted: boolean): void {
     this.el.textContent = muteIcon(muted);
-    this.el.setAttribute('aria-label', muted ? 'Son coupé — rétablir le son' : 'Couper le son');
+    this.el.setAttribute('aria-label', muted ? t('title.muted') : t('title.mute'));
     this.el.setAttribute('aria-pressed', String(muted));
     this.el.classList.toggle('muted', muted);
   }

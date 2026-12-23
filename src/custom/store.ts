@@ -16,6 +16,9 @@ import { registerCustomLook, unregisterCustomLook } from '../render/characters/c
 import { decodeCustomDriver, encodeCustomDriver, fromBase64Url, toBase64Url } from './codec';
 import { buildCustomLook } from './look';
 import { cloneCustomDriver, customToCharacterDef, validateCustomDriver } from './model';
+import { getLang, t } from '../i18n';
+import { addSubtitle } from '../i18n/lines';
+import { sigName } from '../i18n/names';
 
 export const CUSTOM_STORAGE_KEY = 'elysee-kart.custom-drivers';
 export const CUSTOM_STORAGE_VERSION = 1;
@@ -85,9 +88,15 @@ const VOICE_TIMBRES: readonly VoiceProfile[] = [
 
 /** Répliques génériques d'un pilote perso (bon enfant, aucune citation). */
 function genericLines(def: CharacterDef): CharacterVoiceLines {
+  // Voix en français ; le sous-titre est traduit.
   const sig = def.signature.name;
+  const mine = [`${sig} ! À moi de jouer !`, `${sig} ! Place aux nouveaux !`];
+  if (getLang() !== 'fr') {
+    addSubtitle(mine[0], t('custom.sig1', { sig: sigName(def) }));
+    addSubtitle(mine[1], t('custom.sig2', { sig: sigName(def) }));
+  }
   return {
-    signature: [`${sig} ! À moi de jouer !`, `${sig} ! Place aux nouveaux !`],
+    signature: mine,
     overtake: ['Pardon, je passe !', 'Coucou, c’est moi !', 'On ne m’attendait pas, hein ?'],
     hit: ['Oups, pas fait exprès !', 'Bien visé !', 'C’est la campagne !'],
     win: ['Élu·e au premier tour !', 'Merci, merci, merci !'],

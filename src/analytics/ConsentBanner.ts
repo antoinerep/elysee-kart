@@ -5,9 +5,10 @@
  */
 import type { Analytics } from './Analytics';
 import './consent.css';
+import { t } from '../i18n';
 
 export const CONSENT_TEXT =
-  'Élysée Kart mesure son audience (nombre de visiteurs, provenance, parties jouées) avec Google Analytics, à des fins statistiques uniquement. Aucune publicité.';
+  t('consent.text');
 
 /** Marge entre le bandeau (bas d'écran) et le contenu des menus (px, cf. consent.css `bottom`). */
 const CONSENT_GAP_PX = 16;
@@ -26,9 +27,9 @@ export class ConsentBanner {
     el.id = 'consent-banner';
     el.className = 'ek-consent hidden';
     el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'Mesure d’audience');
+    el.setAttribute('aria-label', t('consent.label'));
     el.innerHTML = `<p class="ek-consent-text"></p><p class="ek-consent-status"></p>
-      <div class="ek-consent-actions"><button type="button" class="ek-consent-btn" data-choice="granted">Accepter</button><button type="button" class="ek-consent-btn" data-choice="denied">Refuser</button></div>`;
+      <div class="ek-consent-actions"><button type="button" class="ek-consent-btn" data-choice="granted">${t('consent.accept')}</button><button type="button" class="ek-consent-btn" data-choice="denied">${t('consent.refuse')}</button></div>`;
     (el.querySelector('.ek-consent-text') as HTMLElement).textContent = CONSENT_TEXT;
     this.status = el.querySelector('.ek-consent-status') as HTMLParagraphElement;
     // Les touches / clics du bandeau ne pilotent pas les menus du jeu.
@@ -86,7 +87,7 @@ export class ConsentBanner {
 
   private refresh(): void {
     const c = this.analytics.consent;
-    this.status.textContent = c === 'granted' ? 'Choix actuel : accepté.' : c === 'denied' ? 'Choix actuel : refusé.' : '';
+    this.status.textContent = c === 'granted' ? t('consent.granted') : c === 'denied' ? t('consent.denied') : '';
     this.el.classList.toggle('hidden', !(this.wanted && !this.suppressed && this.analytics.enabled));
     this.publishHeight();
   }
@@ -97,7 +98,7 @@ export class ConsentBanner {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'ek-consent-link';
-    b.textContent = 'Paramètres des cookies';
+    b.textContent = t('consent.settings');
     b.addEventListener('click', (e) => {
       e.stopPropagation(); // le clic sur l'écran titre lance la partie
       this.open();

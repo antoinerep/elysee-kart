@@ -84,6 +84,8 @@ import { track, type PlayMode } from '../analytics';
 import { Tutorial } from '../tutorial/Tutorial';
 import { setTutorialMark, shouldPromptTutorial } from '../tutorial/storage';
 import { TUTORIAL_BOT_SPEED_MULT, TUTORIAL_PRACTICE_DIFFICULTY, TUTORIAL_PRACTICE_LAPS, TUTORIAL_RACE_BOTS, TUTORIAL_RACE_DIFFICULTY, TUTORIAL_RACE_LAPS } from '../physics/tuning';
+import { t } from '../i18n';
+import { wireText } from '../i18n/wire';
 
 /** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
 const FX_NEAR = 35;
@@ -530,7 +532,7 @@ export class Game {
     this.menus.setTutorialPrompt(shouldPromptTutorial(window.location.search, navigator.webdriver === true));
     this.hud.addPauseOption(
       'pause-tuto-skip',
-      () => 'Passer l’étape',
+      () => t('pause.skipStep'),
       () => {
         this.setPaused(false);
         this.tutorial.skip();
@@ -553,22 +555,22 @@ export class Game {
       calm: () => this.mode === 'menu' || this.paused,
       enable: () => this.setEco(true),
     });
-    this.graphicsSettings.addToggle('Économie de batterie', () => this.graphics.eco, (v) => this.setEco(v), 'gs-eco');
+    this.graphicsSettings.addToggle(t('gfx.eco'), () => this.graphics.eco, (v) => this.setEco(v), 'gs-eco');
     this.graphicsSettings.addChoice(
-      'Images par seconde',
+      t('gfx.fps'),
       () => (this.graphics.eco ? FPS_CAP_LABELS[ECO_FPS] : FPS_CAP_LABELS[this.fpsCap]),
       () => this.setFpsCap(FPS_CAP_ORDER[(FPS_CAP_ORDER.indexOf(this.fpsCap) + 1) % FPS_CAP_ORDER.length]),
       'gs-fps',
     );
     this.graphicsSettings.addToggle(
-      'Fantôme du record (course solo)',
+      t('gfx.ghostRecord'),
       () => this.ghosts.recordGhostInRace,
       (v) => (this.ghosts.recordGhostInRace = v),
       'gs-ghost',
     );
     // Densité des messages du HUD (zone de vision protégée, src/ui/hudPrefs.ts).
     this.graphicsSettings.addChoice(
-      'Messages',
+      t('gfx.messages'),
       () => HUD_MESSAGES_LABELS[getHudMessages()],
       () => setHudMessages(nextHudMessages()),
       'gs-messages',
@@ -1323,7 +1325,7 @@ export class Game {
 
   /** En ligne — message court (toast HUD). */
   notify(text: string): void {
-    this.hud.toast(text);
+    this.hud.toast(wireText(text));
   }
 
   /** En ligne — affiche un écran des menus solo (null = aucun). */

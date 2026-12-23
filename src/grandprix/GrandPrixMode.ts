@@ -19,6 +19,7 @@ import { GrandPrix } from './GrandPrix';
 import { Podium } from './Podium';
 import { podiumTitle, votePercents, type RaceFinish } from './scoring';
 import { track } from '../analytics';
+import { fmtFixed, fmtPercent, ordinal, t } from '../i18n';
 
 export class GrandPrixMode {
   readonly store = new GpStore();
@@ -130,11 +131,11 @@ export class GrandPrixMode {
       const id = st.humans[h];
       const rank = gp.rankOf(id);
       const pts = st.standings.find((s) => s.characterId === id)?.points ?? 0;
-      return `GP · course ${st.raceIndex + 1}/${n}${first ? '' : ` · Général : ${rank === 1 ? '1er' : `${rank}e`} (${pts} pts)`}`;
+      return `${t('gp.info', { i: st.raceIndex + 1, n })}${first ? '' : ` · ${t('gp.general', { rank: ordinal(rank), pts })}`}`;
     };
     this.game.hud.setGpInfo(info(0));
     this.game.hud2.setGpInfo(st.humans.length > 1 ? info(1) : null);
-    this.game.hud.setResultsLabels('Résultats du scrutin', 'Quitter');
+    this.game.hud.setResultsLabels(t('gp.ballot'), t('gp.quit'));
   }
 
   /** Bouton du tableau final pendant une manche : « Résultats du scrutin » ou « Quitter » (reprise possible). */
@@ -206,7 +207,7 @@ export class GrandPrixMode {
     const pct = votePercents(ranking)[rank - 1] ?? 0;
     const who = ranking[rank - 1];
     const name = findCharacter(who.characterId)?.name ?? who.characterId;
-    const sub = `${gp.cup.name} : ${name} termine ${rank === 1 ? '1er' : `${rank}e`} avec ${who.points} pts (${pct.toFixed(1).replace('.', ',')} % des voix)`;
+    const sub = t('gp.sub', { cup: gp.cup.name, name, rank: ordinal(rank), pts: who.points, pct: fmtPercent(fmtFixed(pct, 1)) });
     this.podiumUi.show(title, sub, ranking, gp.state);
     g.audio.voice.reset();
     g.audio.stopMusic();

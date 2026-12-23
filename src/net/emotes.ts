@@ -7,6 +7,8 @@
  */
 import { VOICE_LINES, subtitleFor } from '../data/voiceLines';
 import { NET_EMOTE_GAP, NET_EMOTE_MAX, NET_EMOTE_WINDOW } from '../physics/tuning';
+import { getLang } from '../i18n';
+import { subtitleText } from '../i18n/lines';
 
 export const EMOTE_COUNT = 4;
 /** Émotes génériques (index 2 et 3). */
@@ -18,13 +20,13 @@ export function pilotEmotes(charId: string): [string, string] {
   const a = v?.overtake[0] ?? 'Allez !';
   const b = v?.win.find((x) => x !== a) ?? v?.overtake[1] ?? 'Et voilà !';
   // Affichées, pas dites : en français, même pour un pilote qui parle une autre langue.
-  return [subtitleFor(charId, a), subtitleFor(charId, b)];
+  return getLang() === 'fr' ? [subtitleFor(charId, a), subtitleFor(charId, b)] : [subtitleText(a), subtitleText(b)];
 }
 
 /** Texte de l'émote `i` (0..3) pour le pilote `charId` ; '' si index invalide. */
 export function emoteText(charId: string, i: number): string {
   if (!Number.isInteger(i) || i < 0 || i >= EMOTE_COUNT) return '';
-  return i < 2 ? pilotEmotes(charId)[i] : GENERIC_EMOTES[i - 2];
+  return i < 2 ? pilotEmotes(charId)[i] : subtitleText(GENERIC_EMOTES[i - 2]);
 }
 
 /** Les 4 libellés (boutons, roue) pour le pilote `charId`. */

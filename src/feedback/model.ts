@@ -29,6 +29,7 @@ import {
   categoryLabel,
   type FeedbackCategory,
 } from './config';
+import { t as tr } from '../i18n';
 
 /** Événement Nostr signé (forme JSON brute, telle que stockée dans l'archive). */
 export interface SignedEvent {
@@ -119,14 +120,14 @@ export function cleanNick(s: string): string {
 export function validateNick(raw: string): string | null {
   const s = cleanNick(raw);
   const n = [...s].length;
-  if (n < NICK_MIN || n > NICK_MAX) return `Pseudo : ${NICK_MIN} à ${NICK_MAX} caractères.`;
-  if (!/^[\p{L}\p{N} ._'’-]+$/u.test(s)) return 'Pseudo : lettres, chiffres, espace, point, tiret ou apostrophe.';
-  if ((s.match(/[\p{L}\p{N}]/gu) ?? []).length < NICK_MIN) return 'Pseudo : au moins 2 lettres ou chiffres.';
-  if (URL_RE.test(s)) return 'Pas de lien dans le pseudo.';
+  if (n < NICK_MIN || n > NICK_MAX) return tr('fb.e.nickLen', { min: NICK_MIN, max: NICK_MAX });
+  if (!/^[\p{L}\p{N} ._'’-]+$/u.test(s)) return tr('fb.e.nickChars');
+  if ((s.match(/[\p{L}\p{N}]/gu) ?? []).length < NICK_MIN) return tr('fb.e.nickTwo');
+  if (URL_RE.test(s)) return tr('fb.e.nickLink');
   const norm = normalizeText(s);
   const words = norm.split(' ');
   const glued = norm.replace(/ /g, '');
-  if (words.some((w) => BAD_WORDS.includes(w)) || BAD_STEMS.some((b) => glued.includes(b))) return 'Pseudo refusé : reste bon enfant !';
+  if (words.some((w) => BAD_WORDS.includes(w)) || BAD_STEMS.some((b) => glued.includes(b))) return tr('fb.e.nickBad');
   return null;
 }
 
@@ -134,10 +135,10 @@ export function validateNick(raw: string): string | null {
 export function validateText(raw: string): string | null {
   const s = raw.trim();
   const n = [...s].length;
-  if (n < TEXT_MIN) return `Texte : au moins ${TEXT_MIN} caractères.`;
-  if (n > TEXT_MAX) return `Texte : ${TEXT_MAX} caractères maximum.`;
-  if (URL_RE.test(s)) return 'Pas de lien dans le texte (anti-spam) : décris plutôt la page ou l’écran.';
-  if (new Set(normalizeText(s).replace(/ /g, '')).size < 5) return 'Texte trop répétitif.';
+  if (n < TEXT_MIN) return tr('fb.e.textMin', { n: TEXT_MIN });
+  if (n > TEXT_MAX) return tr('fb.e.textMax', { n: TEXT_MAX });
+  if (URL_RE.test(s)) return tr('fb.e.textLink');
+  if (new Set(normalizeText(s).replace(/ /g, '')).size < 5) return tr('fb.e.repeat');
   return null;
 }
 
@@ -421,7 +422,7 @@ export function cleanReason(s: string): string {
 
 /** Action d'admin à signer : masquer / rétablir un retour (`e`) ou un auteur (`p`). */
 export function buildModTemplate(target: { type: 'e' | 'p'; value: string }, action: ModActionKind, reason: string, nowSec: number): EventTemplateLike {
-  if (!/^[0-9a-f]{64}$/.test(target.value)) throw new Error('Cible de modération invalide.');
+  if (!/^[0-9a-f]{64}$/.test(target.value)) throw new Error(tr('ad.badTarget'));
   const r = cleanReason(reason);
   const content: { v: 1; action: ModActionKind; reason?: string } = { v: 1, action };
   if (r) content.reason = r;
@@ -740,7 +741,7 @@ export function groupClusters(clusters: readonly Cluster[], sort: SortMode): Cat
     for (const c of mine) {
       const t = c.primary.ctx.track;
       let g = byTrack.get(t);
-      if (!g) byTrack.set(t, (g = { track: t, name: t ? c.primary.ctx.trackName || t : 'Général (hors circuit)', clusters: [] }));
+      if (!g) byTrack.set(t, (g = { track: t, name: t ? c.primary.ctx.trackName || t : tr('fb.general'), clusters: [] }));
       g.clusters.push(c);
     }
     const tracks = [...byTrack.values()];

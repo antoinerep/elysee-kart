@@ -14,21 +14,23 @@ import {
   hexNum,
   type ColorBlindMode,
 } from './a11yPrefs';
+import { t } from '../i18n';
+import { playerTag } from '../i18n/names';
 
 /** Accès direct aux modes (« je connais déjà mon mode »), dans l'ordre affiché. */
 export const CVD_MODE_ORDER: readonly ColorBlindMode[] = ['off', 'protanopia', 'deuteranopia', 'tritanopia'];
 
 /** Nom savant, affiché en petit sous le nom simple. */
 export const CVD_MODE_SCIENCE: Record<ColorBlindMode, string> = {
-  off: 'vision habituelle',
-  protanopia: 'protanopie',
-  deuteranopia: 'deutéranopie',
-  tritanopia: 'tritanopie',
+  off: t('cvd.science.off'),
+  protanopia: t('cvd.science.protanopia'),
+  deuteranopia: t('cvd.science.deuteranopia'),
+  tritanopia: t('cvd.science.tritanopia'),
 };
 
-export const CVD_QUESTION = 'Quel numéro vois-tu dans le cercle ?';
+export const CVD_QUESTION = t('cvd.question');
 
-export const CVD_TEST_DISCLAIMER = 'Ce n’est pas un test médical : en cas de doute, demande à un ophtalmologiste.';
+export const CVD_TEST_DISCLAIMER = t('cvd.disclaimer');
 
 // ───────────────────────────── Échantillon dessiné ─────────────────────────────
 
@@ -182,6 +184,6 @@ export function drawCvdSample(ctx: CanvasRenderingContext2D, palette: ColorBlind
 
   // Karts J1 / J2.
   const pl = PLAYER_PALETTES[palette];
-  kart(ctx, 70, 98, pl[0], 'J1', hints ? 'circle' : null);
-  kart(ctx, 160, 98, pl[1], 'J2', hints ? 'square' : null);
+  kart(ctx, 70, 98, pl[0], playerTag(0), hints ? 'circle' : null);
+  kart(ctx, 160, 98, pl[1], playerTag(1), hints ? 'square' : null);
 }

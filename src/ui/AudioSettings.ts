@@ -11,8 +11,9 @@ import { screenBar } from './screenBar';
 import { closePanel, openPanel } from './screenStack';
 import type { MenuAction } from '../core/Input';
 import { DEFAULT_ENGINE_VOLUME, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_VOICE_VOLUME } from '../audio/audioMath';
-import { VOICE_MODES, VOICE_MODE_LABELS, type VoiceMode } from '../audio/Voice';
+import { VOICE_MODES, type VoiceMode } from '../audio/Voice';
 import { keyLabel, onKeysChange } from '../core/keyBindings';
+import { t } from '../i18n';
 
 export interface AudioSettingsTarget {
   mute(b: boolean): void;
@@ -115,14 +116,14 @@ export class AudioSettings {
     this.panel = document.createElement('div');
     this.panel.className = 'audio-settings hidden';
     this.panel.innerHTML = `<div class="as-box">
-      <h3>Son</h3>
-      <label class="as-row" data-row="mute"><span>Muet</span><input type="checkbox" class="as-mute"></label>
-      <label class="as-row" data-row="music"><span>Musique</span><input type="range" min="0" max="1" step="0.05" class="as-music"></label>
-      <label class="as-row" data-row="sfx"><span>Effets</span><input type="range" min="0" max="1" step="0.05" class="as-sfx"></label>
-      <label class="as-row" data-row="engine"><span>Moteur</span><input type="range" min="0" max="1" step="0.05" class="as-engine"></label>
-      <label class="as-row" data-row="voice"><span>Voix</span><input type="range" min="0" max="1" step="0.05" class="as-voice-vol"></label>
-      ${target.voice ? `<label class="as-row" data-row="voiceMode"><span>Mode des voix</span><select class="as-voice">${VOICE_MODES.map((m) => `<option value="${m}">${VOICE_MODE_LABELS[m]}</option>`).join('')}</select></label>` : ''}
-      <p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> régler · <kbd>Entrée</kbd> muet · <kbd class="as-key">${keyLabel('KeyM')}</kbd>/<kbd>Échap</kbd> fermer</p>
+      <h3>${t('title.sound')}</h3>
+      <label class="as-row" data-row="mute"><span>${t('audio.mute')}</span><input type="checkbox" class="as-mute"></label>
+      <label class="as-row" data-row="music"><span>${t('audio.music')}</span><input type="range" min="0" max="1" step="0.05" class="as-music"></label>
+      <label class="as-row" data-row="sfx"><span>${t('audio.sfx')}</span><input type="range" min="0" max="1" step="0.05" class="as-sfx"></label>
+      <label class="as-row" data-row="engine"><span>${t('audio.engine')}</span><input type="range" min="0" max="1" step="0.05" class="as-engine"></label>
+      <label class="as-row" data-row="voice"><span>${t('audio.voice')}</span><input type="range" min="0" max="1" step="0.05" class="as-voice-vol"></label>
+      ${target.voice ? `<label class="as-row" data-row="voiceMode"><span>${t('audio.voiceMode')}</span><select class="as-voice">${VOICE_MODES.map((m) => `<option value="${m}">${t(`audio.voiceMode.${m}`)}</option>`).join('')}</select></label>` : ''}
+      <p class="menu-hint">${t('audio.hint', { key: keyLabel('KeyM') })}</p>
     </div>`;
     root.appendChild(this.panel);
     const box = this.panel.firstElementChild as HTMLElement;

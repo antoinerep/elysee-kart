@@ -30,6 +30,8 @@
  * jamais attribuées à un joueur (`GLOBAL_KEYS`). Réattribution par joueur : écran « Commandes »
  * (src/ui/ControlsScreen.ts), sauvegardée dans localStorage `elysee-kart.keys.v1`.
  */
+import { getLang, t } from '../i18n';
+
 
 export interface KeyBindings {
   left: readonly string[];
@@ -50,14 +52,14 @@ export type P2Preset = 'ijkl' | 'arrows';
 /** Actions dans l'ordre d'affichage + libellés. */
 export const KEY_ACTIONS: readonly KeyAction[] = ['up', 'down', 'left', 'right', 'drift', 'item', 'signature', 'reset'];
 export const KEY_ACTION_LABELS: Record<KeyAction, string> = {
-  up: 'Accélérer',
-  down: 'Freiner / reculer',
-  left: 'Gauche',
-  right: 'Droite',
-  drift: 'Drift / saut',
-  item: 'Objet',
-  signature: 'Signature',
-  reset: 'Se replacer',
+  up: t('key.up'),
+  down: t('key.down'),
+  left: t('key.left'),
+  right: t('key.right'),
+  drift: t('key.drift'),
+  item: t('key.item'),
+  signature: t('key.signature'),
+  reset: t('key.reset'),
 };
 
 export const SOLO_KEYS: KeyBindings = {
@@ -117,7 +119,7 @@ const LEGACY_ARROWS: KeyBindings = {
 };
 
 export const P2_PRESETS: Record<P2Preset, KeyBindings> = { ijkl: P2_KEYS_IJKL, arrows: P2_KEYS_ARROWS };
-export const P2_PRESET_LABELS: Record<P2Preset, string> = { ijkl: 'J2 sur I J K L', arrows: 'J2 aux flèches' };
+export const P2_PRESET_LABELS: Record<P2Preset, string> = { ijkl: t('key.presetIjkl'), arrows: t('key.presetArrows') };
 export const DEFAULT_P2_PRESET: P2Preset = 'ijkl';
 /** Préréglage J2 par défaut (compatibilité). */
 export const P2_KEYS: KeyBindings = P2_KEYS_IJKL;
@@ -146,26 +148,26 @@ export const GLOBAL_KEYS: readonly string[] = [
   'Digit0',
 ];
 const GLOBAL_LABELS: Record<string, string> = {
-  Escape: 'pause',
-  KeyP: 'pause',
-  KeyH: 'aide',
-  KeyN: 'minimap',
-  KeyM: 'réglages du son',
-  KeyF: 'mode photo',
-  KeyG: 'graphismes',
-  KeyB: 'bandeau info',
-  KeyV: 'partage d’écran',
-  Enter: 'valider',
-  NumpadEnter: 'valider',
-  Tab: 'navigateur',
-  Digit1: 'émotes en ligne',
-  Digit2: 'émotes en ligne',
-  Digit3: 'émotes en ligne',
-  Digit4: 'émotes en ligne',
-  Digit7: 'émotes en ligne (J2)',
-  Digit8: 'émotes en ligne (J2)',
-  Digit9: 'émotes en ligne (J2)',
-  Digit0: 'émotes en ligne (J2)',
+  Escape: t('key.g.pause'),
+  KeyP: t('key.g.pause'),
+  KeyH: t('key.g.help'),
+  KeyN: t('key.g.map'),
+  KeyM: t('key.g.sound'),
+  KeyF: t('key.g.photo'),
+  KeyG: t('key.g.gfx'),
+  KeyB: t('key.g.news'),
+  KeyV: t('key.g.split'),
+  Enter: t('key.g.ok'),
+  NumpadEnter: t('key.g.ok'),
+  Tab: t('key.g.browser'),
+  Digit1: t('key.g.emote'),
+  Digit2: t('key.g.emote'),
+  Digit3: t('key.g.emote'),
+  Digit4: t('key.g.emote'),
+  Digit7: t('key.g.emote2'),
+  Digit8: t('key.g.emote2'),
+  Digit9: t('key.g.emote2'),
+  Digit0: t('key.g.emote2'),
 };
 
 /** Touche modificatrice / système (interdite : raccourcis du navigateur et de macOS). */
@@ -341,10 +343,10 @@ export interface RebindResult {
 
 /** Pourquoi une touche ne peut pas être attribuée (null = autorisée). */
 export function rejectReason(code: string): string | null {
-  if (!code || code === 'Unidentified') return 'touche non identifiée par le navigateur';
-  if (isModifierCode(code)) return 'touche modificatrice (raccourcis système)';
-  if (isDeadKey(code)) return 'touche morte (accent : elle se combine avec la touche suivante)';
-  if (GLOBAL_KEYS.includes(code)) return `réservée (${GLOBAL_LABELS[code] ?? 'jeu'})`;
+  if (!code || code === 'Unidentified') return t('key.r.unknown');
+  if (isModifierCode(code)) return t('key.r.modifier');
+  if (isDeadKey(code)) return t('key.r.dead');
+  if (GLOBAL_KEYS.includes(code)) return t('key.r.reserved', { what: GLOBAL_LABELS[code] ?? t('key.g.game') });
   return null;
 }
 
@@ -410,35 +412,35 @@ export function bindingsFor(scheme: KeyScheme, c: KeyConfig = config): KeyBindin
 // ───────────────────────── Libellés (disposition réelle) ─────────────────────────
 
 const SPECIAL: Record<string, string> = {
-  Space: 'Espace',
-  ShiftLeft: 'Maj gauche',
-  ShiftRight: 'Maj droite',
-  ControlLeft: 'Ctrl',
-  ControlRight: 'Ctrl droit',
-  AltLeft: 'Option',
-  AltRight: 'Option droite',
+  Space: t('key.space'),
+  ShiftLeft: t('key.shiftL'),
+  ShiftRight: t('key.shiftR'),
+  ControlLeft: t('key.ctrl'),
+  ControlRight: t('key.ctrlR'),
+  AltLeft: t('key.alt'),
+  AltRight: t('key.altR'),
   ArrowLeft: '←',
   ArrowRight: '→',
   ArrowUp: '↑',
   ArrowDown: '↓',
   Backspace: '⌫',
-  Enter: 'Entrée',
-  Escape: 'Échap',
+  Enter: t('key.enter'),
+  Escape: t('key.esc'),
   Tab: 'Tab',
-  Numpad0: '0 pavé',
-  Numpad1: '1 pavé',
-  Numpad2: '2 pavé',
-  Numpad3: '3 pavé',
-  Numpad4: '4 pavé',
-  Numpad5: '5 pavé',
-  Numpad6: '6 pavé',
-  Numpad7: '7 pavé',
-  Numpad8: '8 pavé',
-  Numpad9: '9 pavé',
-  NumpadDecimal: ', pavé',
-  NumpadEnter: 'Entrée pavé',
-  NumpadAdd: '+ pavé',
-  NumpadSubtract: '- pavé',
+  Numpad0: t('key.pad', { k: '0' }),
+  Numpad1: t('key.pad', { k: '1' }),
+  Numpad2: t('key.pad', { k: '2' }),
+  Numpad3: t('key.pad', { k: '3' }),
+  Numpad4: t('key.pad', { k: '4' }),
+  Numpad5: t('key.pad', { k: '5' }),
+  Numpad6: t('key.pad', { k: '6' }),
+  Numpad7: t('key.pad', { k: '7' }),
+  Numpad8: t('key.pad', { k: '8' }),
+  Numpad9: t('key.pad', { k: '9' }),
+  NumpadDecimal: t('key.pad', { k: getLang() === 'fr' ? ',' : '.' }),
+  NumpadEnter: t('key.pad', { k: t('key.enter') }),
+  NumpadAdd: t('key.pad', { k: '+' }),
+  NumpadSubtract: t('key.pad', { k: '-' }),
 };
 
 /**
@@ -615,10 +617,10 @@ export function layoutSource(): LayoutSource {
 /** Libellé lisible de la disposition (écran Commandes). */
 export function layoutDisplayName(): string {
   const l = keyboardLayoutName();
-  const name = l === 'autre' ? 'non reconnue' : l.toUpperCase();
+  const name = l === 'autre' ? t('key.lay.unknown') : l.toUpperCase();
   const mac = isMacPlatform() && l !== 'autre' ? ' Mac' : '';
   const src = layoutSource();
-  return `${name}${mac} (${src === 'navigateur' ? 'lue par le navigateur' : src === 'frappe' ? 'vérifiée sur tes frappes' : 'supposée d’après la langue'})`;
+  return `${name}${mac} (${src === 'navigateur' ? t('key.lay.browser') : src === 'frappe' ? t('key.lay.typed') : t('key.lay.lang')})`;
 }
 
 /**
@@ -630,15 +632,15 @@ export function layoutAdvice(): { level: 'warn' | 'info'; text: string } | null 
   if (l === 'autre')
     return {
       level: 'warn',
-      text: 'Clavier non reconnu (ni AZERTY ni QWERTY : Dvorak, BÉPO, Colemak…). Les commandes suivent la POSITION des touches (celles de ZQSD / WASD) : vérifie-les avec le testeur de l’écran « Commandes », ou réattribue-les.',
+      text: t('key.adv.unknown'),
     };
   if (l === 'qwertz')
     return {
       level: 'warn',
-      text: 'Clavier QWERTZ détecté : les commandes suivent la position des touches (W A S D d’un QWERTY). Vérifie-les avec le testeur de l’écran « Commandes », ou réattribue-les.',
+      text: t('key.adv.qwertz'),
     };
   if (layoutSource() === 'langue')
-    return { level: 'info', text: `Disposition ${l.toUpperCase()} supposée d’après la langue du navigateur : appuie sur une touche pour la vérifier.` };
+    return { level: 'info', text: t('key.adv.guess', { l: l.toUpperCase() }) };
   return null;
 }
 
@@ -752,18 +754,18 @@ export function keyLabel(code: string): string {
 
 /** Rôle de chaque touche dans les menus, pour le testeur de touches. */
 const MENU_LABELS: Record<string, string> = {
-  ArrowUp: 'monter',
-  ArrowDown: 'descendre',
-  ArrowLeft: 'gauche',
-  ArrowRight: 'droite',
-  KeyW: 'monter',
-  KeyS: 'descendre',
-  KeyA: 'gauche',
-  KeyD: 'droite',
-  Space: 'valider',
-  Enter: 'valider',
-  NumpadEnter: 'valider',
-  Escape: 'retour',
+  ArrowUp: t('key.m.up'),
+  ArrowDown: t('key.m.down'),
+  ArrowLeft: t('key.m.left'),
+  ArrowRight: t('key.m.right'),
+  KeyW: t('key.m.up'),
+  KeyS: t('key.m.down'),
+  KeyA: t('key.m.left'),
+  KeyD: t('key.m.right'),
+  Space: t('key.g.ok'),
+  Enter: t('key.g.ok'),
+  NumpadEnter: t('key.g.ok'),
+  Escape: t('key.m.back'),
   Backspace: 'retour',
 };
 
@@ -791,13 +793,13 @@ function actionsOf(b: KeyBindings, code: string): KeyAction[] {
 /** Décrit la touche `code` pour la configuration courante (et le caractère reçu `char`). */
 export function describeKey(code: string, char: string | null = null, c: KeyConfig = config): KeyDescription {
   const warnings: string[] = [];
-  if (!code || code === 'Unidentified') warnings.push('Le navigateur ne donne pas la position de cette touche : elle ne peut pas servir au jeu.');
+  if (!code || code === 'Unidentified') warnings.push(t('key.w.nopos'));
   else if (/^Meta|^OS/.test(code))
-    warnings.push('⌘ Cmd : raccourcis macOS. Tant qu’elle est enfoncée, macOS n’envoie plus les relâchements des autres touches : le jeu relâche tout.');
-  else if (/^Control/.test(code)) warnings.push('Ctrl : réservée à macOS (Ctrl + flèches = Mission Control / changer de bureau). Ignorée par le jeu.');
-  else if (isModifierCode(code)) warnings.push('Touche modificatrice : non attribuable (raccourcis système).');
-  if (/^Numpad/.test(code)) warnings.push('Pavé numérique : absent des MacBook, aucune commande par défaut ne l’utilise.');
-  if (code && isDeadKey(code)) warnings.push('Touche morte (accent) : elle se combine avec la touche suivante, non attribuable.');
+    warnings.push(t('key.w.cmd'));
+  else if (/^Control/.test(code)) warnings.push(t('key.w.ctrl'));
+  else if (isModifierCode(code)) warnings.push(t('key.w.modifier'));
+  if (/^Numpad/.test(code)) warnings.push(t('key.w.numpad'));
+  if (code && isDeadKey(code)) warnings.push(t('key.w.dead'));
   return {
     code,
     label: code ? keyLabel(code) : '?',
@@ -827,37 +829,37 @@ export function dirsHtml(b: KeyBindings): string {
 /** Tableau HTML des commandes d'un joueur en écran partagé (touches réellement attribuées). */
 export function splitControlsHtml(player: 0 | 1): string {
   const b = player === 0 ? config.p1 : config.p2;
-  const gas = config.autoGas[player] ? ' <small>(gaz auto)</small>' : '';
+  const gas = config.autoGas[player] ? ` <small>${t('help.autoGas')}</small>` : '';
   return `<table class="split-keys">
-<tr><td>Piloter</td><td>${dirsHtml(b)}${gas}</td></tr>
-<tr><td>Drift / saut</td><td>${kbdList(b.drift)}</td></tr>
-<tr><td>En vol</td><td>${kbdList(b.drift, 1)} piquer · ${kbdList(b.down, 1)} planer</td></tr>
-<tr><td>Objet</td><td>${kbdList(b.item)}</td></tr>
-<tr><td>Signature</td><td>${kbdList(b.signature)}</td></tr>
-<tr><td>Replacer</td><td>${kbdList(b.reset, 1)}</td></tr>
-<tr><td>Manette</td><td>${player === 0 ? '1re manette (si 2 branchées)' : '2e manette, ou la seule branchée'}</td></tr>
+<tr><td>${t('help.steerAll')}</td><td>${dirsHtml(b)}${gas}</td></tr>
+<tr><td>${t('key.drift')}</td><td>${kbdList(b.drift)}</td></tr>
+<tr><td>${t('help.flight')}</td><td>${t('help.flightHow', { drift: kbdList(b.drift, 1), down: kbdList(b.down, 1) })}</td></tr>
+<tr><td>${t('key.item')}</td><td>${kbdList(b.item)}</td></tr>
+<tr><td>${t('key.signature')}</td><td>${kbdList(b.signature)}</td></tr>
+<tr><td>${t('help.reset')}</td><td>${kbdList(b.reset, 1)}</td></tr>
+<tr><td>${t('help.pad')}</td><td>${player === 0 ? t('help.pad1') : t('help.pad2')}</td></tr>
 </table>`;
 }
 
 /** Tableau HTML des commandes en solo (aide H, écran titre). */
 export function soloControlsHtml(): string {
   const b = soloBindings(config.p1);
-  const gas = config.autoGas[0] ? ' <small>(gaz auto activé)</small>' : '';
+  const gas = config.autoGas[0] ? ` <small>${t('help.autoGasOn')}</small>` : '';
   return `
 <table>
-<tr><td>Accélérer</td><td>${kbdList(b.up)}${gas} · manette RT / A</td></tr>
-<tr><td>Freiner / reculer</td><td>${kbdList(b.down)} · LT / B</td></tr>
-<tr><td>Tourner</td><td>${kbdList(b.left)} · ${kbdList(b.right)} · stick gauche</td></tr>
-<tr><td>Saut / Drift</td><td>maintenir ${kbdList(b.drift)} + direction · RB / LB</td></tr>
-<tr><td>Figure (en l'air)</td><td>${kbdList(b.drift, 1)} ou une direction · RB/LB ou coup de stick</td></tr>
-<tr><td>Parachute doré</td><td>maintenir ${kbdList(b.drift, 1)} : piquer · ${kbdList(b.down, 1)} : planer plus loin · stick avant / arrière</td></tr>
-<tr><td>Objet</td><td>${kbdList(b.item)} · X</td></tr>
-<tr><td>Signature</td><td>${kbdList(b.signature)} · Y</td></tr>
-<tr><td>Replacer le kart</td><td>${kbdList(b.reset, 1)} · Back / Select</td></tr>
-<tr><td>Minimap</td><td><kbd>${keyLabel('KeyN')}</kbd> afficher / masquer</td></tr>
-<tr><td>Pause / Aide</td><td><kbd>Échap</kbd> <kbd>${keyLabel('KeyP')}</kbd> / <kbd>${keyLabel('KeyH')}</kbd> · Start</td></tr>
-<tr><td>Son / graphismes</td><td><kbd>${keyLabel('KeyM')}</kbd> / <kbd>${keyLabel('KeyG')}</kbd></td></tr>
-<tr><td>Commandes</td><td>menu « Commandes » (titre ou pause) : réattribuer, tester les touches</td></tr>
+<tr><td>${t('key.up')}</td><td>${kbdList(b.up)}${gas} · ${t('help.padKeys', { k: 'RT / A' })}</td></tr>
+<tr><td>${t('key.down')}</td><td>${kbdList(b.down)} · LT / B</td></tr>
+<tr><td>${t('help.turn')}</td><td>${kbdList(b.left)} · ${kbdList(b.right)} · ${t('help.leftStick')}</td></tr>
+<tr><td>${t('help.jumpDrift')}</td><td>${t('help.holdDrift', { k: kbdList(b.drift) })} · RB / LB</td></tr>
+<tr><td>${t('help.trick')}</td><td>${t('help.trickHow', { k: kbdList(b.drift, 1) })}</td></tr>
+<tr><td>${t('help.glide')}</td><td>${t('help.glideHow', { drift: kbdList(b.drift, 1), down: kbdList(b.down, 1) })}</td></tr>
+<tr><td>${t('key.item')}</td><td>${kbdList(b.item)} · X</td></tr>
+<tr><td>${t('key.signature')}</td><td>${kbdList(b.signature)} · Y</td></tr>
+<tr><td>${t('help.resetKart')}</td><td>${kbdList(b.reset, 1)} · Back / Select</td></tr>
+<tr><td>Minimap</td><td>${t('help.mapHow', { k: `<kbd>${keyLabel('KeyN')}</kbd>` })}</td></tr>
+<tr><td>${t('help.pauseHelp')}</td><td><kbd>${t('key.esc')}</kbd> <kbd>${keyLabel('KeyP')}</kbd> / <kbd>${keyLabel('KeyH')}</kbd> · Start</td></tr>
+<tr><td>${t('help.soundGfx')}</td><td><kbd>${keyLabel('KeyM')}</kbd> / <kbd>${keyLabel('KeyG')}</kbd></td></tr>
+<tr><td>${t('title.controls')}</td><td>${t('help.controlsHow')}</td></tr>
 </table>${adviceHtml()}`;
 }
 

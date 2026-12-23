@@ -7,6 +7,7 @@ import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { decode as nip19Decode, nsecEncode } from 'nostr-tools/nip19';
 import { FEEDBACK_PER_DAY, FEEDBACK_STORAGE_KEY } from './config';
 import { cleanNick, isNearDuplicate, textFingerprint, validateNick } from './model';
+import { t } from '../i18n';
 
 export interface KeyValueStore {
   getItem(k: string): string | null;
@@ -174,9 +175,9 @@ export class FeedbackIdentity {
 
   /** null si l'envoi est permis, sinon la raison (limite quotidienne, doublon d'un envoi précédent). */
   canSend(text: string, nowSec: number): string | null {
-    if (this.sentToday(nowSec) >= FEEDBACK_PER_DAY) return `Limite atteinte : ${FEEDBACK_PER_DAY} retours par jour. Merci, reviens demain !`;
+    if (this.sentToday(nowSec) >= FEEDBACK_PER_DAY) return t('fb.e.limit', { n: FEEDBACK_PER_DAY });
     const h = textFingerprint(text);
-    for (const e of this.load()?.sent ?? []) if (e.h === h || (e.s && isNearDuplicate(e.s, text))) return 'Tu as déjà envoyé ce retour (ou un retour très proche).';
+    for (const e of this.load()?.sent ?? []) if (e.h === h || (e.s && isNearDuplicate(e.s, text))) return t('fb.e.already');
     return null;
   }
 

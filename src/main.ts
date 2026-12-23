@@ -28,6 +28,7 @@ import type { CharacterDef, CustomDriverData } from './core/types';
 import { customDriverToCode, encodeCustomDriver } from './custom/codec';
 import { customCharacterList } from './data/characters';
 import { attachGlideAudio } from './audio/glideAudio';
+import { cityName, trackName, variantName } from './i18n/names';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -238,13 +239,13 @@ const hudRoot = document.getElementById('hud') ?? document.body;
 
 const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   id: e.meta.id,
-  name: e.meta.name,
-  city: e.meta.city,
+  name: trackName(e.meta.id, e.meta.name),
+  city: cityName(e.meta.id, e.meta.city),
   milestone: e.meta.milestone,
   available: e.create !== null,
   create: e.create,
   // Variantes (agent-track-artist) : Normal, Miroir + variante spéciale de la ville.
-  variants: trackVariants(e.meta).map((v) => ({ id: v, label: VARIANT_LABELS[v] })),
+  variants: trackVariants(e.meta).map((v) => ({ id: v, label: variantName(v, VARIANT_LABELS[v]) })),
 }));
 
 const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });

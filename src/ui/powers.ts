@@ -5,6 +5,9 @@
  * pour les signatures pas encore codées par src/items, de DESIGN §4.2.
  */
 import type { CharacterDef, GameEffect, ItemKind } from '../core/types';
+import { fmtNumber, fmtPercent, t } from '../i18n';
+import { quoted } from '../i18n/lines';
+import { sigDescription, sigName, sigShort } from '../i18n/names';
 import * as I from '../items/itemTuning';
 import { ROCKET_EXIT_TIME, STAR_SPEED_MULT } from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
@@ -13,11 +16,11 @@ import { FAMILY_COLORS, itemIconSvg, type PowerFamily } from './itemIcons';
 /** Familles d'objets (DESIGN §5) : couleur + forme — définies avec les pictogrammes (`itemIcons.ts`). */
 export { FAMILY_COLORS, type PowerFamily };
 export const FAMILY_LABELS: Record<PowerFamily, string> = {
-  piege: 'Piège',
-  projectile: 'Projectile',
-  boost: 'Boost',
-  defense: 'Défense',
-  special: 'Spécial',
+  piege: t('fam.piege'),
+  projectile: t('fam.projectile'),
+  boost: t('fam.boost'),
+  defense: t('fam.defense'),
+  special: t('fam.special'),
 };
 
 /** Aperçu au sol (repère local du kart : +Z = avant, mètres). */
@@ -47,151 +50,151 @@ export interface PowerInfo {
   telegraph?: TelegraphShape;
 }
 
-const pct = (m: number): string => `${Math.round((1 - m) * 100)} %`;
-export const fmtS = (s: number): string => `${(Math.round(s * 10) / 10).toString().replace('.', ',')} s`;
+const pct = (m: number): string => fmtPercent(Math.round((1 - m) * 100));
+export const fmtS = (s: number): string => `${fmtNumber(Math.round(s * 10) / 10)} s`;
 
 export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
   tract: {
     key: 'tract',
     kind: 'item',
-    name: 'Tract Glissant',
+    name: t('item.tract'),
     family: 'piege',
     glyph: '■',
-    effect: `Posé derrière toi (ou lancé ${I.TRACT_THROW_DIST} m devant en tenant Saut). Au contact : glissade ${fmtS(I.TRACT_SLIP_TIME)}, vitesse −${pct(I.TRACT_SPEED_MULT)}.`,
-    action: `posé derrière toi : qui roule dessus glisse ${fmtS(I.TRACT_SLIP_TIME)}`,
-    tirade: '« Lisez mon programme ! »',
+    effect: t('item.tract.fx', { m: I.TRACT_THROW_DIST, s: fmtS(I.TRACT_SLIP_TIME), p: pct(I.TRACT_SPEED_MULT) }),
+    action: t('item.tract.act', { s: fmtS(I.TRACT_SLIP_TIME) }),
+    tirade: t('item.tract.say'),
   },
   sondageExpress: {
     key: 'sondageExpress',
     kind: 'item',
-    name: 'Sondage Express',
+    name: t('item.sondageExpress'),
     family: 'projectile',
     glyph: '◆',
-    effect: `Tir droit devant (${I.EXPRESS_SPEED} m/s, ${I.EXPRESS_BOUNCES} rebonds). Touché : culbute ${fmtS(I.PROJECTILE_SPIN_TIME)}, vitesse −${pct(I.PROJECTILE_SPEED_MULT)}.`,
-    action: `tir droit devant : culbute ${fmtS(I.PROJECTILE_SPIN_TIME)} pour qui est touché`,
-    tirade: '« Sondage du jour : tu perds ! »',
+    effect: t('item.sondageExpress.fx', { v: I.EXPRESS_SPEED, n: I.EXPRESS_BOUNCES, s: fmtS(I.PROJECTILE_SPIN_TIME), p: pct(I.PROJECTILE_SPEED_MULT) }),
+    action: t('item.sondageExpress.act', { s: fmtS(I.PROJECTILE_SPIN_TIME) }),
+    tirade: t('item.sondageExpress.say'),
   },
   sondageGuide: {
     key: 'sondageGuide',
     kind: 'item',
-    name: 'Sondage-Téléguidé',
+    name: t('item.sondageGuide'),
     family: 'projectile',
     glyph: '◆',
-    effect: `Suit la piste puis fonce sur le kart juste devant. Culbute ${fmtS(I.PROJECTILE_SPIN_TIME)}. Gardé en main, il bloque 1 tir arrivant de derrière.`,
-    action: `traque le kart juste devant toi : culbute ${fmtS(I.PROJECTILE_SPIN_TIME)}`,
-    tirade: '« Ce sondage vous suit partout. »',
+    effect: t('item.sondageGuide.fx', { s: fmtS(I.PROJECTILE_SPIN_TIME) }),
+    action: t('item.sondageGuide.act', { s: fmtS(I.PROJECTILE_SPIN_TIME) }),
+    tirade: t('item.sondageGuide.say'),
   },
   coalition: {
     key: 'coalition',
     kind: 'item',
-    name: 'Coalition Boost',
+    name: t('item.coalition'),
     family: 'boost',
     glyph: '▲',
-    effect: `Boost ${fmtS(I.COALITION_BOOST_TIME)} ×${I.COALITION_BOOST_MULT.toString().replace('.', ',')}, +${fmtS(I.COALITION_PER_KART)} par kart à moins de ${I.COALITION_RADIUS} m (max +${fmtS(I.COALITION_MAX_BONUS)}). Jusqu'à +35 % de durée quand on le tire en queue de peloton.`,
-    action: `boost ${fmtS(I.COALITION_BOOST_TIME)}, plus long si des karts t'entourent`,
-    tirade: '« L’union fait la force ! »',
+    effect: t('item.coalition.fx', { s: fmtS(I.COALITION_BOOST_TIME), x: I.COALITION_BOOST_MULT, k: fmtS(I.COALITION_PER_KART), r: I.COALITION_RADIUS, max: fmtS(I.COALITION_MAX_BONUS) }),
+    action: t('item.coalition.act', { s: fmtS(I.COALITION_BOOST_TIME) }),
+    tirade: t('item.coalition.say'),
     telegraph: { type: 'ring', radius: I.COALITION_RADIUS },
   },
   bouclier: {
     key: 'bouclier',
     kind: 'item',
-    name: 'Bouclier Européen',
+    name: t('item.bouclier'),
     family: 'defense',
     glyph: '●',
-    effect: `Bulle étoilée ${fmtS(I.SHIELD_TIME)} qui absorbe 1 coup (sauf la Motion de Censure).`,
-    action: `tu encaisses le prochain coup (${fmtS(I.SHIELD_TIME)})`,
-    tirade: '« Protégé par Bruxelles ! »',
+    effect: t('item.bouclier.fx', { s: fmtS(I.SHIELD_TIME) }),
+    action: t('item.bouclier.act', { s: fmtS(I.SHIELD_TIME) }),
+    tirade: t('item.bouclier.say'),
   },
   censure: {
     key: 'censure',
     kind: 'item',
-    name: 'Motion de Censure',
+    name: t('item.censure'),
     family: 'special',
     glyph: '★',
-    effect: `Vole vers le 1er. Impact ${I.CENSURE_IMPACT_RADIUS} m : vitesse max −${pct(I.CENSURE_VMAX_MULT)} pendant ${fmtS(I.CENSURE_SLOW_TIME)}. Esquivable en boost.`,
-    action: `vole vers le 1er : −${pct(I.CENSURE_VMAX_MULT)} de vitesse ${fmtS(I.CENSURE_SLOW_TIME)}`,
-    tirade: '« Le gouvernement est renversé ! »',
+    effect: t('item.censure.fx', { r: I.CENSURE_IMPACT_RADIUS, p: pct(I.CENSURE_VMAX_MULT), s: fmtS(I.CENSURE_SLOW_TIME) }),
+    action: t('item.censure.act', { p: pct(I.CENSURE_VMAX_MULT), s: fmtS(I.CENSURE_SLOW_TIME) }),
+    tirade: t('item.censure.say'),
   },
   langueDeBois: {
     key: 'langueDeBois',
     kind: 'item',
-    name: 'Langue de Bois',
+    name: t('item.langueDeBois'),
     family: 'defense',
     glyph: '●',
-    effect: `Bulle de planches ${fmtS(I.LDB_TIME)} : renvoie le 1er projectile à son lanceur, ou absorbe un piège / un ralentissement (pas la Motion de Censure).`,
-    action: `le prochain tir repart chez son lanceur (${fmtS(I.LDB_TIME)})`,
-    tirade: '« Je ne répondrai pas à cette question. »',
+    effect: t('item.langueDeBois.fx', { s: fmtS(I.LDB_TIME) }),
+    action: t('item.langueDeBois.act', { s: fmtS(I.LDB_TIME) }),
+    tirade: t('item.langueDeBois.say'),
   },
   promesse: {
     key: 'promesse',
     kind: 'item',
-    name: 'Promesse de Campagne',
+    name: t('item.promesse'),
     family: 'piege',
     glyph: '■',
-    effect: `Fausse boîte « ? » posée ${I.PROMESSE_DROP_BACK} m derrière toi (le « ? » est à l'envers). Au contact : glissade ${fmtS(I.PROMESSE_SLIP_TIME)}, vitesse −${pct(I.PROMESSE_SPEED_MULT)}.`,
-    action: `fausse boîte derrière toi : qui la prend glisse ${fmtS(I.PROMESSE_SLIP_TIME)}`,
-    tirade: '« Demain, on rase gratis ! »',
+    effect: t('item.promesse.fx', { m: I.PROMESSE_DROP_BACK, s: fmtS(I.PROMESSE_SLIP_TIME), p: pct(I.PROMESSE_SPEED_MULT) }),
+    action: t('item.promesse.act', { s: fmtS(I.PROMESSE_SLIP_TIME) }),
+    tirade: t('item.promesse.say'),
   },
   tripleSondage: {
     key: 'tripleSondage',
     kind: 'item',
-    name: 'Triple Sondage',
+    name: t('item.tripleSondage'),
     family: 'projectile',
     glyph: '◆',
-    effect: `1er appui : ${I.TRIPLE_COUNT} sondages en orbite (chacun bloque 1 tir). Appuis suivants : un Téléguidé vers le kart devant (culbute ${fmtS(I.PROJECTILE_SPIN_TIME)}).`,
-    action: `${I.TRIPLE_COUNT} sondages en orbite, puis un tir téléguidé par appui`,
-    tirade: '« Trois sondages valent mieux qu’un ! »',
+    effect: t('item.tripleSondage.fx', { n: I.TRIPLE_COUNT, s: fmtS(I.PROJECTILE_SPIN_TIME) }),
+    action: t('item.tripleSondage.act', { n: I.TRIPLE_COUNT }),
+    tirade: t('item.tripleSondage.say'),
     telegraph: { type: 'ring', radius: I.TRIPLE_ORBIT_RADIUS },
   },
   referendum: {
     key: 'referendum',
     kind: 'item',
-    name: 'Référendum',
+    name: t('item.referendum'),
     family: 'special',
     glyph: '★',
-    effect: `Le 1er et le 2e : vitesse max −${pct(I.REFERENDUM_VMAX_MULT)} pendant ${fmtS(I.REFERENDUM_SLOW_TIME)}, sans culbute. Paré par un bouclier.`,
-    action: `le 1er et le 2e ralentis ${fmtS(I.REFERENDUM_SLOW_TIME)}`,
-    tirade: '« Le peuple a tranché : freinez ! »',
+    effect: t('item.referendum.fx', { p: pct(I.REFERENDUM_VMAX_MULT), s: fmtS(I.REFERENDUM_SLOW_TIME) }),
+    action: t('item.referendum.act', { s: fmtS(I.REFERENDUM_SLOW_TIME) }),
+    tirade: t('item.referendum.say'),
   },
   greve: {
     key: 'greve',
     kind: 'item',
-    name: 'Grève Générale',
+    name: t('item.greve'),
     family: 'special',
     glyph: '★',
-    effect: `Rattrapage : TOUS les karts devant toi : vitesse max −${pct(I.GREVE_VMAX_MULT)} pendant ${fmtS(I.GREVE_SLOW_TIME)}. Paré par un bouclier.`,
-    action: `tous les karts devant toi ralentis ${fmtS(I.GREVE_SLOW_TIME)}`,
-    tirade: '« Tout le monde s’arrête… sauf moi ! »',
+    effect: t('item.greve.fx', { p: pct(I.GREVE_VMAX_MULT), s: fmtS(I.GREVE_SLOW_TIME) }),
+    action: t('item.greve.act', { s: fmtS(I.GREVE_SLOW_TIME) }),
+    tirade: t('item.greve.say'),
   },
   remaniement: {
     key: 'remaniement',
     kind: 'item',
-    name: 'Remaniement',
+    name: t('item.remaniement'),
     family: 'boost',
     glyph: '▲',
-    effect: `Rattrapage : méga-boost ${fmtS(I.REMANIEMENT_TIME)} ×${I.REMANIEMENT_MULT.toString().replace('.', ',')}, hors-piste ignoré, intouchable ; bouscule les karts frôlés (−${pct(I.REMANIEMENT_BUMP_MULT)} ${fmtS(I.REMANIEMENT_BUMP_TIME)}). Plus long en queue de peloton.`,
-    action: `méga-boost intouchable ${fmtS(I.REMANIEMENT_TIME)}`,
-    tirade: '« Nouveau gouvernement, nouvelle vitesse ! »',
+    effect: t('item.remaniement.fx', { s: fmtS(I.REMANIEMENT_TIME), x: I.REMANIEMENT_MULT, p: pct(I.REMANIEMENT_BUMP_MULT), b: fmtS(I.REMANIEMENT_BUMP_TIME) }),
+    action: t('item.remaniement.act', { s: fmtS(I.REMANIEMENT_TIME) }),
+    tirade: t('item.remaniement.say'),
   },
   fusee: {
     key: 'fusee',
     kind: 'item',
-    name: 'Fusée Remontada',
+    name: t('item.fusee'),
     family: 'boost',
     glyph: '▲',
-    effect: `Ton kart devient une fusée : il suit la piste tout seul environ ${fmtS(I.FUSEE_TIME + ROCKET_EXIT_TIME)}, intouchable, et fait culbuter les karts percutés. Lâche tout, tu reprends la main en ligne droite. En vol plané, elle part au poser.`,
-    action: 'elle pilote, lâche tout !',
-    tirade: '« Donné perdant à 20 heures… en tête à 20 h 05 ! »',
+    effect: t('item.fusee.fx', { s: fmtS(I.FUSEE_TIME + ROCKET_EXIT_TIME) }),
+    action: t('item.fusee.act'),
+    tirade: t('item.fusee.say'),
   },
   etoile: {
     key: 'etoile',
     kind: 'item',
-    name: 'Immunité étoilée',
+    name: t('item.etoile'),
     family: 'defense',
     glyph: '●',
-    effect: `${fmtS(I.ETOILE_TIME)} d'invincibilité : +${Math.round((STAR_SPEED_MULT - 1) * 100)} % de vitesse, l'herbe ne ralentit plus, et tout kart touché part en culbute. En vol plané, elle protège sans accélérer.`,
-    action: `intouchable ${fmtS(I.ETOILE_TIME)}, fonce !`,
-    tirade: '« Les poursuites ? Quelles poursuites ? »',
+    effect: t('item.etoile.fx', { s: fmtS(I.ETOILE_TIME), p: fmtPercent(Math.round((STAR_SPEED_MULT - 1) * 100)) }),
+    action: t('item.etoile.act', { s: fmtS(I.ETOILE_TIME) }),
+    tirade: t('item.etoile.say'),
   },
 };
 
@@ -206,174 +209,174 @@ interface SigExtra {
 const SIG_EXTRA: Record<string, SigExtra> = {
   lepen: {
     family: 'piege',
-    action: `barrière ${I.SIG_DOUANE_DROP_BACK} m derrière toi : qui la touche perd ${pct(I.SIG_DOUANE_SPEED_MULT)} de vitesse`,
-    tirade: '« Contrôle ! »',
+    action: t('sig.lepen.act', { m: I.SIG_DOUANE_DROP_BACK, p: pct(I.SIG_DOUANE_SPEED_MULT) }),
+    tirade: t('sig.lepen.say'),
     telegraph: { type: 'rect', z0: -I.SIG_DOUANE_DROP_BACK - 1, z1: -I.SIG_DOUANE_DROP_BACK + 1, width: I.SIG_DOUANE_MAX_WIDTH },
   },
   bardella: {
     family: 'special',
-    action: `éblouit ${fmtS(I.SIG_SELFIE_DAZZLE)} les karts devant toi (${I.SIG_SELFIE_RANGE} m)`,
-    tirade: '« Souriez, vous êtes filmés ! »',
+    action: t('sig.bardella.act', { s: fmtS(I.SIG_SELFIE_DAZZLE), m: I.SIG_SELFIE_RANGE }),
+    tirade: t('sig.bardella.say'),
     telegraph: { type: 'sector', radius: I.SIG_SELFIE_RANGE, halfAngleDeg: I.SIG_SELFIE_HALF_ANGLE },
   },
   philippe: {
     family: 'boost',
-    action: `boost ${fmtS(I.SIG_493_TIME)}, le hors-piste ne te ralentit plus`,
-    tirade: '« Adopté sans vote ! »',
+    action: t('sig.philippe.act', { s: fmtS(I.SIG_493_TIME) }),
+    tirade: t('sig.philippe.say'),
   },
   attal: {
     family: 'boost',
-    action: `boost éclair ${fmtS(I.SIG_ATTAL_TIME)}, recharge rapide`,
-    tirade: '« Plus vite que mon ombre ! »',
+    action: t('sig.attal.act', { s: fmtS(I.SIG_ATTAL_TIME) }),
+    tirade: t('sig.attal.say'),
   },
   retailleau: {
     family: 'special',
-    action: `les karts jusqu'à ${I.SIFFLET_RANGE} m devant : −${pct(I.SIFFLET_VMAX_MULT)} pendant ${fmtS(I.SIFFLET_SLOW_TIME)}`,
-    tirade: '« L’ordre, l’ordre, l’ordre ! »',
+    action: t('sig.retailleau.act', { m: I.SIFFLET_RANGE, p: pct(I.SIFFLET_VMAX_MULT), s: fmtS(I.SIFFLET_SLOW_TIME) }),
+    tirade: t('sig.retailleau.say'),
     telegraph: { type: 'rect', z0: I.SIFFLET_MIN_AHEAD, z1: I.SIFFLET_RANGE, width: 6 },
   },
   lisnard: {
     family: 'boost',
-    action: `boost ${fmtS(I.SIG_TAPIS_BOOST_TIME)} pour tous ceux qui roulent dessus`,
-    tirade: '« Bienvenue sur la Croisette ! »',
+    action: t('sig.lisnard.act', { s: fmtS(I.SIG_TAPIS_BOOST_TIME) }),
+    tirade: t('sig.lisnard.say'),
     telegraph: { type: 'rect', z0: I.SIG_TAPIS_START, z1: I.SIG_TAPIS_START + I.SIG_TAPIS_LENGTH, width: I.SIG_TAPIS_WIDTH },
   },
   melenchon: {
     family: 'defense',
-    action: `un clone te suit ${fmtS(I.HOLO_LIFE)} : il attire les tirs et encaisse 1 coup`,
-    tirade: '« La République, c’est moi ! »',
+    action: t('sig.melenchon.act', { s: fmtS(I.HOLO_LIFE) }),
+    tirade: quoted('La République, c’est moi !'),
     telegraph: { type: 'disc', z: -I.HOLO_BACK, radius: 1.3 },
   },
   glucksmann: {
     family: 'defense',
-    action: `${I.STARS_COUNT} étoiles bloquent ${I.STARS_BLOCKS} tirs et bousculent au contact`,
-    tirade: '« L’Europe vous protège ! »',
+    action: t('sig.glucksmann.act', { n: I.STARS_COUNT, b: I.STARS_BLOCKS }),
+    tirade: t('sig.glucksmann.say'),
     telegraph: { type: 'ring', radius: I.STARS_BUMP_RADIUS },
   },
   roussel: {
     family: 'piege',
-    action: `3 flaques derrière toi : −${pct(I.SIG_FONDUE_SPEED_MULT)} de vitesse dedans`,
-    tirade: '« À table, camarades ! »',
+    action: t('sig.roussel.act', { p: pct(I.SIG_FONDUE_SPEED_MULT) }),
+    tirade: t('sig.roussel.say'),
     telegraph: { type: 'rect', z0: -I.SIG_FONDUE_SPOTS[2][0] - I.SIG_FONDUE_RADIUS, z1: -I.SIG_FONDUE_SPOTS[0][0] + I.SIG_FONDUE_RADIUS, width: 7.6 },
   },
   zemmour: {
     family: 'projectile',
-    action: `tombe ${I.SIG_PAVE_RANGE} m devant : culbute ${fmtS(I.SIG_PAVE_TUMBLE)}`,
-    tirade: '« Hein ? »',
+    action: t('sig.zemmour.act', { m: I.SIG_PAVE_RANGE, s: fmtS(I.SIG_PAVE_TUMBLE) }),
+    tirade: t('sig.zemmour.say'),
     telegraph: { type: 'disc', z: I.SIG_PAVE_RANGE, radius: I.SIG_PAVE_RADIUS },
   },
   villepin: {
     family: 'special',
-    action: `écarte les karts devant et balaie les pièges`,
-    tirade: '« Et c’est un vieux pays qui vous parle ! »',
+    action: t('sig.villepin.act'),
+    tirade: t('sig.villepin.say'),
     telegraph: { type: 'sector', radius: I.SIG_TIRADE_RANGE, halfAngleDeg: I.SIG_TIRADE_HALF_ANGLE },
   },
   arthaud: {
     family: 'piege',
-    action: `un mur derrière toi pendant ${fmtS(I.SIG_PIQUET_LIFE)}`,
-    tirade: '« Tous ensemble, grève générale ! »',
+    action: t('sig.arthaud.act', { s: fmtS(I.SIG_PIQUET_LIFE) }),
+    tirade: t('sig.arthaud.say'),
     telegraph: { type: 'rect', z0: -I.SIG_PIQUET_BACK - 0.6, z1: -I.SIG_PIQUET_BACK + 0.6, width: I.SIG_PIQUET_WIDTH },
   },
   riner: {
     family: 'special',
-    action: `projette le kart à ${I.SIG_IPPON_RANGE} m (culbute ${fmtS(I.SIG_IPPON_TUMBLE_TIME)}) ; sinon boost`,
-    tirade: '« Ippon ! »',
+    action: t('sig.riner.act', { m: I.SIG_IPPON_RANGE, s: fmtS(I.SIG_IPPON_TUMBLE_TIME) }),
+    tirade: t('sig.riner.say'),
     telegraph: { type: 'sector', radius: I.SIG_IPPON_RANGE, halfAngleDeg: I.SIG_IPPON_HALF_ANGLE },
   },
   macron: {
     family: 'defense',
-    action: `boost ${fmtS(I.SIG_EMT_BOOST_TIME)} ET bouclier ${fmtS(I.SIG_EMT_SHIELD_TIME)}, en même temps`,
-    tirade: '« En même temps… For Sure ! »',
+    action: t('sig.macron.act', { s: fmtS(I.SIG_EMT_BOOST_TIME), b: fmtS(I.SIG_EMT_SHIELD_TIME) }),
+    tirade: t('sig.macron.say'),
   },
   merkel: {
     family: 'defense',
-    action: `bouclier ${fmtS(I.RAUTE_LIFE)} qui renvoie le 1er tir ; intact, boost`,
-    tirade: '« Wir schaffen das ! »',
+    action: t('sig.merkel.act', { s: fmtS(I.RAUTE_LIFE) }),
+    tirade: quoted('Wir schaffen das !'),
   },
   merz: {
     family: 'projectile',
-    action: `une caisse sur le kart devant (culbute ${fmtS(I.SIG_COUCOU_TUMBLE)}) ; sinon boost`,
-    tirade: '« Achtung, livraison ! »',
+    action: t('sig.merz.act', { s: fmtS(I.SIG_COUCOU_TUMBLE) }),
+    tirade: t('sig.merz.say'),
   },
   // Lot « anciens et invités » : entre guillemets, seulement une citation de VERIFIED_QUOTES (data/voiceLines.ts).
   hollande: {
     family: 'boost',
-    action: `dans ${fmtS(I.SIG_COURBE_DELAY)}, le kart devant ralentit et tu accélères`,
-    tirade: '« Oui, cela va mieux. »',
+    action: t('sig.hollande.act', { s: fmtS(I.SIG_COURBE_DELAY) }),
+    tirade: quoted('Oui, cela va mieux.'),
     telegraph: { type: 'rect', z0: 1, z1: I.SIG_COURBE_RANGE, width: 6 },
   },
   poutou: {
     family: 'defense',
-    action: `ni piège, ni tir, ni ralentissement pendant ${fmtS(I.SIG_PHOTO_TIME)}`,
-    tirade: '« Ce t-shirt, je le mets tout le temps. »',
+    action: t('sig.poutou.act', { s: fmtS(I.SIG_PHOTO_TIME) }),
+    tirade: quoted('Ce t-shirt, je le mets tout le temps.'),
   },
   boutin: {
     family: 'piege',
-    action: `une maisonnette derrière toi : qui la touche perd ${pct(I.SIG_MAISON_SPEED_MULT)} de vitesse`,
-    tirade: '« Quand on me cherche, on me trouve »',
+    action: t('sig.boutin.act', { p: pct(I.SIG_MAISON_SPEED_MULT) }),
+    tirade: quoted('Quand on me cherche, on me trouve'),
     telegraph: { type: 'rect', z0: -I.SIG_MAISON_DROP_BACK - I.SIG_MAISON_DEPTH / 2, z1: -I.SIG_MAISON_DROP_BACK + I.SIG_MAISON_DEPTH / 2, width: I.SIG_MAISON_WIDTH },
   },
   lassalle: {
     family: 'special',
-    action: `tous les karts à ${I.SIG_CANTO_RADIUS} m : −${pct(I.SIG_CANTO_VMAX_MULT)} pendant ${fmtS(I.SIG_CANTO_SLOW_TIME)}`,
-    tirade: '« Je vais les attaquer au Tourmalet… »',
+    action: t('sig.lassalle.act', { m: I.SIG_CANTO_RADIUS, p: pct(I.SIG_CANTO_VMAX_MULT), s: fmtS(I.SIG_CANTO_SLOW_TIME) }),
+    tirade: quoted('Je vais les attaquer au Tourmalet…'),
     telegraph: { type: 'ring', radius: I.SIG_CANTO_RADIUS },
   },
   cheminade: {
     family: 'special',
-    action: `les karts à ${I.SIG_LUNE_RADIUS} m glissent pendant ${fmtS(I.SIG_LUNE_GRIP_TIME)}`,
-    tirade: '« Ça porte bonheur ! »',
+    action: t('sig.cheminade.act', { m: I.SIG_LUNE_RADIUS, s: fmtS(I.SIG_LUNE_GRIP_TIME) }),
+    tirade: quoted('Ça porte bonheur !'),
     telegraph: { type: 'ring', radius: I.SIG_LUNE_RADIUS },
   },
   washington: {
     family: 'boost',
-    action: `boost ${fmtS(I.SIG_DELAWARE_TIME)}, ni l'herbe ni les pièges ne t'arrêtent`,
+    action: t('sig.washington.act', { s: fmtS(I.SIG_DELAWARE_TIME) }),
     // Blague de jeu : sans guillemets.
-    tirade: 'Ramez, messieurs !',
+    tirade: t('sig.washington.say'),
   },
   // Lot 2 : aucune citation vérifiée, donc des blagues de jeu, sans guillemets.
   royal: {
     family: 'defense',
-    action: `bouclier ${fmtS(I.SIG_BRAVITUDE_TIME)}, boost si touché`,
-    tirade: 'Touchez-moi, et je repars plus vite !',
+    action: t('sig.royal.act', { s: fmtS(I.SIG_BRAVITUDE_TIME) }),
+    tirade: t('sig.royal.say'),
   },
   sarkozy: {
     family: 'boost',
-    action: `${I.SIG_JOGGING_COUNT} boosts de ${fmtS(I.SIG_JOGGING_TIME)}`,
-    tirade: 'Une, deux, trois foulées, et je file !',
+    action: t('sig.sarkozy.act', { n: I.SIG_JOGGING_COUNT, s: fmtS(I.SIG_JOGGING_TIME) }),
+    tirade: t('sig.sarkozy.say'),
   },
   bayrou: {
     family: 'boost',
-    action: `boost ${fmtS(I.SIG_TRACTEUR_TIME)}, écarte les rivaux`,
-    tirade: 'Poussez-vous un peu, je laboure au centre !',
+    action: t('sig.bayrou.act', { s: fmtS(I.SIG_TRACTEUR_TIME) }),
+    tirade: t('sig.bayrou.say'),
     telegraph: { type: 'ring', radius: I.SIG_TRACTEUR_BUMP_RADIUS },
   },
   pecresse: {
     family: 'defense',
-    action: `bouclier ${fmtS(I.SIG_TIERS_SHIELD_TIME)}, puis boost ${fmtS(I.SIG_TIERS_BOOST_TIME)}`,
-    tirade: 'D’abord je me protège, ensuite je fonce !',
+    action: t('sig.pecresse.act', { s: fmtS(I.SIG_TIERS_SHIELD_TIME), b: fmtS(I.SIG_TIERS_BOOST_TIME) }),
+    tirade: t('sig.pecresse.say'),
   },
   hamon: {
     family: 'boost',
-    action: `boost pour tous, plus fort pour toi`,
-    tirade: 'Un boost pour chacun, et un peu plus pour moi !',
+    action: t('sig.hamon.act'),
+    tirade: t('sig.hamon.say'),
   },
   dupontaignan: {
     family: 'boost',
-    action: `boost, fauteuil glissant derrière`,
-    tirade: 'Je file, et je vous laisse le fauteuil !',
+    action: t('sig.dupontaignan.act'),
+    tirade: t('sig.dupontaignan.say'),
     telegraph: { type: 'disc', z: -I.SIG_PLATEAU_DROP_BACK, radius: I.TRACT_RADIUS },
   },
   // Écologistes : la tirade est leur `catchphrase`, une citation vérifiée.
   tondelier: {
     family: 'boost',
-    action: `boost de ${fmtS(I.SIG_PEDALE_TIME_FIRST)} à ${fmtS(I.SIG_PEDALE_TIME_LAST)}`,
-    tirade: '« J’en ai encore sous la pédale, sachez le ! »',
+    action: t('sig.tondelier.act', { a: fmtS(I.SIG_PEDALE_TIME_FIRST), b: fmtS(I.SIG_PEDALE_TIME_LAST) }),
+    tirade: quoted('J’en ai encore sous la pédale, sachez le !'),
   },
   joly: {
     family: 'special',
-    action: `${fmtS(I.SIG_SOBRIETE_TIME)} : boosts coupés devant toi`,
-    tirade: '« Je ne suis que la petite voix de la raison. »',
+    action: t('sig.joly.act', { s: fmtS(I.SIG_SOBRIETE_TIME) }),
+    tirade: quoted('Je ne suis que la petite voix de la raison.'),
   },
 };
 
@@ -384,11 +387,11 @@ export function signaturePower(c: CharacterDef): PowerInfo {
   return {
     key: `sig:${s.id}`,
     kind: 'signature',
-    name: s.name,
+    name: sigName(c),
     family: x?.family ?? 'special',
-    effect: s.description,
-    action: x?.action ?? (s.short?.split('—')[1]?.trim() || s.description),
-    tirade: x?.tirade ?? (c.catchphrase ? `« ${c.catchphrase} »` : `« ${s.name} »`),
+    effect: sigDescription(c),
+    action: x?.action ?? (sigShort(c).split('—')[1]?.trim() || sigDescription(c)),
+    tirade: x?.tirade ?? quoted(c.catchphrase ?? sigName(c)),
     ownerId: c.id,
     sigIcon: s.icon,
     telegraph: x?.telegraph,
@@ -409,7 +412,7 @@ export function powerByKey(key: string | undefined, characters: readonly Charact
 /** Retrouve un objet commun d'après un libellé d'événement (« Sondage Express ! », « Tract Glissant (lancé) »). */
 export function itemFromLabel(label: string | undefined): ItemKind | null {
   if (!label) return null;
-  for (const k of Object.keys(ITEM_POWERS) as ItemKind[]) if (label.startsWith(ITEM_POWERS[k].name)) return k;
+  for (const k of Object.keys(ITEM_POWERS) as ItemKind[]) if (label.startsWith(I.ITEM_LABELS[k])) return k;
   return null;
 }
 
@@ -419,23 +422,25 @@ export function powerIconHtml(p: PowerInfo, size = 32): string {
   return itemIconSvg(p.key, size);
 }
 
+const speed = (e: GameEffect): string => (e.mult !== undefined ? t('fx.speed', { p: pct(e.mult) }) : '');
+
 /** Texte d'un effet subi (« culbute 1,2 s, vitesse −80 % », « −40 % de vitesse pendant 0,8 s »). */
 export function effectText(e: GameEffect): string {
   switch (e.kind) {
     case 'spinout':
-      return `culbute ${fmtS(e.duration)}${e.mult !== undefined ? `, vitesse −${pct(e.mult)}` : ''}`;
+      return t('fx.spinout', { s: fmtS(e.duration) }) + speed(e);
     case 'slip':
-      return `glissade ${fmtS(e.duration)}${e.mult !== undefined ? `, vitesse −${pct(e.mult)}` : ''}`;
+      return t('fx.slip', { s: fmtS(e.duration) }) + speed(e);
     case 'slow':
-      return `−${pct(e.mult ?? 1)} de vitesse pendant ${fmtS(e.duration)}`;
+      return t('fx.slow', { p: pct(e.mult ?? 1), s: fmtS(e.duration) });
     case 'push':
-      return 'bousculé';
+      return t('fx.push');
     case 'dazzle':
-      return `ébloui ${fmtS(e.duration)}`;
+      return t('fx.dazzle', { s: fmtS(e.duration) });
     case 'grip':
-      return `adhérence −${pct(e.mult ?? 1)} pendant ${fmtS(e.duration)}`;
+      return t('fx.grip', { p: pct(e.mult ?? 1), s: fmtS(e.duration) });
     case 'boostCut':
-      return 'boost coupé';
+      return t('fx.boostCut');
   }
 }
 

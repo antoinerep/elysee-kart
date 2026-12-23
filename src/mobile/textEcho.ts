@@ -7,9 +7,10 @@
  * ne s'efface sans perte de focus que si l'on a vu le clavier s'ouvrir puis se fermer (bouton « retour » d'Android).
  */
 import { KEYBOARD_MIN_PX, TEXT_ECHO_POLL_MS } from './config';
+import { t } from '../i18n';
 
 /** Textes de la bande (regroupés pour la traduction). */
-export const TEXT_ECHO_TEXT = { done: 'OK', doneLabel: 'Fermer le clavier' } as const;
+export const TEXT_ECHO_TEXT = { done: 'OK', doneLabel: t('touch.echoClose') } as const;
 
 const TEXT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'number', 'password']);
 export type TextField = HTMLInputElement | HTMLTextAreaElement;

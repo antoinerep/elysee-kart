@@ -30,6 +30,7 @@ import './wrongWay.css';
 import './hudLayout.css';
 import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
 import { driftLevelColor } from './a11yPrefs';
+import { t } from '../i18n';
 
 /** Durée d'un message court (GO !, tour, mini-turbo…) — retour PO : bref, ≤ 1 s. */
 export const POPUP_TIME = 0.95;
@@ -376,7 +377,7 @@ export class Hud {
       'div',
       'overlay pause hidden',
       shared,
-      `<div class="title-box"><h1>PAUSE</h1><p>${kbTouch('<kbd>Échap</kbd> / <kbd>P</kbd> pour reprendre · <kbd>R</kbd> replacer le kart', 'Touche « Reprendre » pour repartir')}</p></div>`,
+      `<div class="title-box"><h1>PAUSE</h1><p>${kbTouch(t('pause.kb'), t('pause.touch'))}</p></div>`,
     );
     const pbox = this.pause.firstElementChild as HTMLElement;
     this.pauseGroup = new MenuGroup(this.pause);

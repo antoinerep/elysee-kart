@@ -34,6 +34,33 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
+/**
+ * Le jeu est importé dynamiquement après le choix de la langue (`src/boot.ts`) : on le précharge depuis le HTML pour
+ * ne pas ajouter un aller-retour réseau.
+ */
+function preloadGamePlugin(): Plugin {
+  const entries: Record<string, string> = { 'index.html': 'src/main.ts', 'feedback.html': 'src/feedback/page.ts' };
+  return {
+    name: 'elysee-kart-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const entry = entries[ctx.path.replace(/^\//, '')];
+        const chunks = Object.values(ctx.bundle ?? {}).filter((c) => c.type === 'chunk');
+        const main = chunks.find((c) => entry && c.facadeModuleId?.endsWith(entry));
+        if (!main) return [];
+        const files = new Set([main.fileName, ...main.imports]);
+        const css = (main as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata?.importedCss ?? [];
+        return [
+          ...[...css].map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'style', crossorigin: true, href: `./${f}` }, injectTo: 'head' as const })),
+          ...[...files].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `./${f}` }, injectTo: 'head' as const })),
+        ];
+      },
+    },
+  };
+}
+
 /** Version jointe aux retours des joueurs (src/feedback) : `package.json` + commit court (CI ou git local). */
 function gameVersion(): string {
   let v = '0.0.0';
@@ -54,7 +81,7 @@ function gameVersion(): string {
 
 export default defineConfig({
   base: './',
-  plugins: [serviceWorkerPlugin()],
+  plugins: [serviceWorkerPlugin(), preloadGamePlugin()],
   define: { __EK_VERSION__: JSON.stringify(gameVersion()) },
   build: {
     target: 'es2022',

@@ -14,6 +14,7 @@
  * Tout le hasard vient d'un générateur à graine (`mulberry32`) : même graine = mêmes planches, mêmes pastilles.
  */
 import { CVD_MATRICES, type ColorBlindMode } from './a11yPrefs';
+import { t } from '../i18n';
 
 export type CvdType = Exclude<ColorBlindMode, 'off'>;
 export type CvdPlateKind = 'control' | CvdType;
@@ -228,10 +229,10 @@ export function buildCvdPlates(seed: number): CvdPlate[] {
 
 /** Noms simples des modes, comme proposés à la fin du test. */
 export const CVD_MODE_NAMES: Record<ColorBlindMode, string> = {
-  off: 'Normal',
-  protanopia: 'Rouge faible',
-  deuteranopia: 'Vert faible',
-  tritanopia: 'Bleu faible',
+  off: t('cvd.mode.off'),
+  protanopia: t('cvd.mode.protanopia'),
+  deuteranopia: t('cvd.mode.deuteranopia'),
+  tritanopia: t('cvd.mode.tritanopia'),
 };
 
 export interface CvdDiagnosis {
@@ -267,20 +268,20 @@ export function diagnoseCvd(plates: readonly CvdPlate[], answers: readonly strin
       sure: false,
       controlOk,
       misses,
-      text: 'Le premier numéro, que tout le monde voit, n’a pas été trouvé : refais le test avec un écran bien lumineux.',
+      text: t('cvd.r.control'),
     };
   }
   const total = misses.protanopia + misses.deuteranopia + misses.tritanopia;
   if (total === 0) {
-    return { mode: 'off', sure: true, controlOk, misses, text: 'Tu as lu tous les numéros : le mode Normal te convient.' };
+    return { mode: 'off', sure: true, controlOk, misses, text: t('cvd.r.normal') };
   }
   const max = Math.max(misses.protanopia, misses.deuteranopia, misses.tritanopia);
   const mode = TYPE_PRIORITY.find((t) => misses[t] === max) ?? 'deuteranopia';
   const name = CVD_MODE_NAMES[mode];
   if (total === 1) {
-    return { mode, sure: false, controlOk, misses, text: `Un seul numéro t’a échappé : essaie le mode «\u00a0${name}\u00a0», ou refais le test pour confirmer.` };
+    return { mode, sure: false, controlOk, misses, text: t('cvd.r.one', { mode: name }) };
   }
-  return { mode, sure: true, controlOk, misses, text: `Certains numéros t’ont échappé : le mode «\u00a0${name}\u00a0» devrait t’aider.` };
+  return { mode, sure: true, controlOk, misses, text: t('cvd.r.some', { mode: name }) };
 }
 
 // ───────────────────────────── Police des chiffres (traits) ─────────────────────────────

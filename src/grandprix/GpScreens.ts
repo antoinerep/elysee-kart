@@ -14,6 +14,8 @@ import { CUPS, cupUnlocked, getCup, type CupId } from './cups';
 import type { GpStore } from './GpStore';
 import { trophyFor, votePercents, type GpStanding } from './scoring';
 import type { GpState } from './GrandPrix';
+import { fmtFixed, fmtPercent, ordinal, t } from '../i18n';
+import { cityName, playerTag } from '../i18n/names';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -30,10 +32,7 @@ function charColor(id: string): string {
   const c = findCharacter(id);
   return hexColor(c ? c.colors.body : 0x888888);
 }
-function ordinal(n: number): string {
-  return n === 1 ? '1er' : `${n}e`;
-}
-const TROPHY_LABEL = { gold: 'Or', silver: 'Argent', bronze: 'Bronze' } as const;
+const TROPHY_LABEL = { gold: t('gp.gold'), silver: t('gp.silver'), bronze: t('gp.bronze') } as const;
 const shake = [{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }];
 
 export interface CupChoice {
@@ -69,7 +68,7 @@ export class CupMenu {
     this.root = el('div', 'overlay menu gp-menu hidden', parent);
     const box = el('div', 'menu-box', this.root, '<h2>Grand Prix</h2>');
     screenBar(this.root, box, box.querySelector('h2'), () => this.onBack?.(), 'menu-back');
-    this.resumeBtn = el('button', 'menu-btn gp-resume hidden', box, 'Reprendre');
+    this.resumeBtn = el('button', 'menu-btn gp-resume hidden', box, t('pause.resume'));
     this.resumeBtn.addEventListener('click', () => this.onResume?.());
     this.resumeBtn.addEventListener('mouseenter', () => this.setRow('resume'));
     const list = el('div', 'gp-cups', box);
@@ -88,7 +87,7 @@ export class CupMenu {
       });
       this.cards.push(card);
     });
-    const drow = el('div', 'diff-row gp-diffs', box, '<span>Difficulté</span>');
+    const drow = el('div', 'diff-row gp-diffs', box, `<span>${t('ui.difficulty')}</span>`);
     DIFFICULTY_CHOICES.forEach((d, i) => {
       const b = el('div', 'diff-btn gp-diff-btn', drow, `${d.title} <small>${d.tag}</small>`);
       b.addEventListener('click', () => {
@@ -97,8 +96,8 @@ export class CupMenu {
       });
       this.diffBtns.push(b);
     });
-    const prow = el('div', 'diff-row gp-players', box, '<span>Joueurs</span>');
-    ['1 joueur', '2 joueurs (écran partagé)'].forEach((label, i) => {
+    const prow = el('div', 'diff-row gp-players', box, `<span>${t('ui.players')}</span>`);
+    [t('ui.onePlayer'), t('bsetup.duo')].forEach((label, i) => {
       const b = el('div', 'diff-btn gp-player-btn', prow, label);
       b.addEventListener('click', () => {
         this.setRow('players');
@@ -106,18 +105,18 @@ export class CupMenu {
       });
       this.playerBtns.push(b);
     });
-    el('p', 'menu-hint', box, '3 courses de 3 tours (6 pour le Tour d\u2019Europe) · barème 15-12-10-8-6-4-2-1 · les mêmes 7 adversaires toute la coupe');
-    this.goBtn = el('button', 'menu-btn go-btn gp-go', box, 'Choisir le pilote');
+    el('p', 'menu-hint', box, t('gp.rules'));
+    this.goBtn = el('button', 'menu-btn go-btn gp-go', box, t('gp.go'));
     this.goBtn.addEventListener('click', () => this.choose());
     this.goBtn.addEventListener('mouseenter', () => this.setRow('go'));
-    el('p', 'menu-hint', box, '<kbd>←</kbd><kbd>→</kbd> choisir · <kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
+    el('p', 'menu-hint', box, t('gp.hint'));
     this.rowEls = { resume: this.resumeBtn, cups: list, diff: drow, players: prow, go: this.goBtn };
     this.selectCup(0);
     this.selectPlayers(0);
   }
 
   private city(id: string): string {
-    return this.tracks.find((t) => t.id === id)?.city.replace('-sur-Loire', '') ?? id;
+    return cityName(id, this.tracks.find((x) => x.id === id)?.city ?? id).replace('-sur-Loire', '');
   }
 
   get open(): boolean {
@@ -138,7 +137,7 @@ export class CupMenu {
     if (res) {
       const cup = getCup(res.cupId);
       const diff = DIFFICULTY_CHOICES.find((x) => x.id === res.difficulty);
-      this.resumeBtn.innerHTML = `Reprendre : ${cup?.name ?? res.cupId} <small>(${diff?.title ?? res.difficulty} · course ${res.raceIndex + 1}/${cup?.tracks.length ?? 3} · ${res.humans.map(charName).join(' & ')})</small>`;
+      this.resumeBtn.innerHTML = t('gp.resumeCup', { cup: cup?.name ?? res.cupId, diff: diff?.title ?? res.difficulty, i: res.raceIndex + 1, n: cup?.tracks.length ?? 3, names: res.humans.map(charName).join(' & ') });
     }
     this.root.classList.remove('hidden');
     this.setRow(res ? 'resume' : 'cups');
@@ -180,17 +179,17 @@ export class CupMenu {
       const lock = card.querySelector('.gp-cup-lock') as HTMLElement;
       lock.classList.toggle('hidden', !locked && missing.length === 0);
       lock.textContent = locked
-        ? `Verrouillé : terminer ${cup.requires.map((r) => getCup(r)?.name ?? r).join(' et ')}`
+        ? t('gp.locked', { cups: cup.requires.map((r) => getCup(r)?.name ?? r).join(t('gp.and')) })
         : missing.length
-          ? `Bientôt : ${missing.map((id) => this.city(id)).join(', ')}`
+          ? t('gp.soon', { cities: missing.map((id) => this.city(id)).join(', ') })
           : '';
       const best = this.store.best(cup.id, diff);
       const box = card.querySelector('.gp-cup-best') as HTMLElement;
       const tr = best ? trophyFor(best.rank) : null;
       box.dataset.trophy = tr ?? (best ? 'none' : '');
       box.innerHTML = best
-        ? `${tr ? `<i class="gp-trophy ${tr}" title="${TROPHY_LABEL[tr]}"></i><b>${TROPHY_LABEL[tr]}</b>` : ''} <span>Meilleur : ${ordinal(best.rank)} (${best.points} pts, ${charName(best.characterId)})</span>`
-        : '<span style="opacity:.6">Pas encore de trophée</span>';
+        ? `${tr ? `<i class="gp-trophy ${tr}" title="${TROPHY_LABEL[tr]}"></i><b>${TROPHY_LABEL[tr]}</b>` : ''} <span>${t('gp.best', { rank: ordinal(best.rank), pts: best.points, name: charName(best.characterId) })}</span>`
+        : `<span style="opacity:.6">${t('gp.noTrophy')}</span>`;
     });
   }
 
@@ -272,13 +271,13 @@ export class ScrutinScreen {
   constructor(parent: HTMLElement) {
     this.root = el('div', 'overlay menu gp-scrutin hidden', parent);
     const box = el('div', 'menu-box', this.root);
-    this.head = el('h2', '', box, 'Résultats du scrutin');
+    this.head = el('h2', '', box, t('gp.ballot'));
     const cols = el('div', 'gp-cols', box);
     this.raceCol = el('div', 'gp-col gp-race', cols);
     this.voteCol = el('div', 'gp-col gp-votes', cols);
-    el('p', 'gp-source', box, 'Source : Institut Élysée-Kart, estimation réalisée auprès de 8 pilotes. Marge d\u2019erreur : ± 1 drift.');
+    el('p', 'gp-source', box, t('gp.source'));
     const bb = el('div', 'menu-buttons', box);
-    this.btn = el('button', 'menu-btn selected gp-continue', bb, 'Continuer');
+    this.btn = el('button', 'menu-btn selected gp-continue', bb, t('gp.continue'));
     this.btn.addEventListener('click', () => this.onContinue?.());
   }
 
@@ -289,23 +288,23 @@ export class ScrutinScreen {
   show(state: GpState, ranking: GpStanding[], race: RaceLine[], city: string, final: boolean): void {
     const cup = getCup(state.cupId);
     const n = cup?.tracks.length ?? 3;
-    this.head.innerHTML = `Résultats du scrutin<small>${cup?.name ?? ''} · course ${state.raceIndex}/${n} : ${city} · ${final ? 'résultats définitifs' : 'estimation à 20 h'}</small>`;
-    let rh = `<h3>Bureau de vote de ${city}</h3>`;
+    this.head.innerHTML = `${t('gp.ballot')}<small>${t('gp.raceLine', { cup: cup?.name ?? '', i: state.raceIndex, n, city })} · ${final ? t('gp.final') : t('gp.estimate')}</small>`;
+    let rh = `<h3>${t('gp.station', { city })}</h3>`;
     for (const r of race) {
-      const t = `${r.estimated ? '~' : ''}${formatTime(r.time)}`;
-      rh += `<div class="gp-race-row${r.human >= 0 ? ' me' : ''}" data-char="${r.characterId}"><span>${ordinal(r.rank)}</span><span><i class="gp-dot" style="background:${charColor(r.characterId)}"></i>${charName(r.characterId)}${humanTag(r.human, state)} <small style="opacity:.6">${t}</small></span><span class="pts">+${r.gained}</span></div>`;
+      const time = `${r.estimated ? '~' : ''}${formatTime(r.time)}`;
+      rh += `<div class="gp-race-row${r.human >= 0 ? ' me' : ''}" data-char="${r.characterId}"><span>${ordinal(r.rank)}</span><span><i class="gp-dot" style="background:${charColor(r.characterId)}"></i>${charName(r.characterId)}${humanTag(r.human, state)} <small style="opacity:.6">${time}</small></span><span class="pts">+${r.gained}</span></div>`;
     }
     this.raceCol.innerHTML = rh;
     const pcts = votePercents(ranking);
     const max = Math.max(0.1, ...pcts);
-    let vh = '<h3>Intentions de vote — cumul</h3>';
+    let vh = `<h3>${t('gp.votes')}</h3>`;
     this.lastPercents = [];
     ranking.forEach((s, i) => {
       this.lastPercents.push({ characterId: s.characterId, pct: pcts[i], points: s.points });
-      vh += `<div class="gp-vote${s.human >= 0 ? ' me' : ''}" data-char="${s.characterId}"><span>${i + 1}.</span><span>${charName(s.characterId)}${humanTag(s.human, state)}</span><div class="bar"><i style="background:${charColor(s.characterId)}" data-w="${((pcts[i] / max) * 100).toFixed(1)}"></i></div><span class="pct">${pcts[i].toFixed(1).replace('.', ',')} % <small>${s.points} pts</small></span></div>`;
+      vh += `<div class="gp-vote${s.human >= 0 ? ' me' : ''}" data-char="${s.characterId}"><span>${i + 1}.</span><span>${charName(s.characterId)}${humanTag(s.human, state)}</span><div class="bar"><i style="background:${charColor(s.characterId)}" data-w="${((pcts[i] / max) * 100).toFixed(1)}"></i></div><span class="pct">${fmtPercent(fmtFixed(pcts[i], 1))} <small>${t('gp.pts', { n: s.points })}</small></span></div>`;
     });
     this.voteCol.innerHTML = vh;
-    this.btn.textContent = final ? 'Proclamation des résultats' : 'Continuer';
+    this.btn.textContent = final ? t('gp.announce') : t('gp.continue');
     this.root.classList.remove('hidden');
     // Barres animées : largeur 0 puis largeur cible au frame suivant (transition CSS).
     const bars = this.voteCol.querySelectorAll<HTMLElement>('.bar i');
@@ -326,7 +325,7 @@ export class ScrutinScreen {
 }
 
 function humanTag(human: number, state: GpState): string {
-  return human >= 0 && state.humans.length > 1 ? ` <span class="ptag p${human + 1}">J${human + 1}</span>` : human >= 0 ? ' <small style="color:#ffd23f">(vous)</small>' : '';
+  return human >= 0 && state.humans.length > 1 ? ` <span class="ptag p${human + 1}">${playerTag(human)}</span>` : human >= 0 ? ` <small style="color:#ffd23f">${t('gp.you')}</small>` : '';
 }
 
 /** Bandeau du podium final : titre humoristique, place, bouton de retour. */
@@ -345,7 +344,7 @@ export class PodiumOverlay {
     this.sub = el('div', 'gp-podium-sub', box);
     this.list = el('div', 'gp-podium-list', box);
     const bb = el('div', 'menu-buttons', box);
-    this.btn = el('button', 'menu-btn selected gp-done', bb, 'Retour aux Grands Prix');
+    this.btn = el('button', 'menu-btn selected gp-done', bb, t('gp.back'));
     this.btn.addEventListener('click', () => this.onDone?.());
   }
 
@@ -359,7 +358,7 @@ export class PodiumOverlay {
     const pcts = votePercents(ranking);
     this.list.innerHTML = ranking
       .slice(0, 3)
-      .map((s, i) => `${ordinal(i + 1)} ${charName(s.characterId)}${humanTag(s.human, state)} — ${pcts[i].toFixed(1).replace('.', ',')} %`)
+      .map((s, i) => `${ordinal(i + 1)} ${charName(s.characterId)}${humanTag(s.human, state)} — ${fmtPercent(fmtFixed(pcts[i], 1))}`)
       .join(' · ');
     this.root.classList.remove('hidden');
   }

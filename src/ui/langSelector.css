@@ -1,0 +1,14 @@
+/* Choix de la langue de la page des retours (cibles ≥ 44 px). */
+.lang-row { display: flex; gap: 6px; margin: 8px 0; }
+.lang-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 10px;
+  background: rgba(16, 19, 42, 0.7);
+  color: #fff;
+  font: 800 14px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.lang-btn[aria-pressed='true'] { background: #fff; color: #10132a; border-color: #fff; }
+.lang-btn:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }

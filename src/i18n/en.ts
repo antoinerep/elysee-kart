@@ -1,0 +1,22 @@
+import type { Messages } from './core';
+import feedback from './en/feedback';
+import keys from './en/keys';
+import menu from './en/menu';
+import modes from './en/modes';
+import net from './en/net';
+import options from './en/options';
+import powers from './en/powers';
+import settings from './en/settings';
+import workshop from './en/workshop';
+
+export const en: Messages = {
+  ...feedback,
+  ...keys,
+  ...menu,
+  ...modes,
+  ...net,
+  ...options,
+  ...powers,
+  ...settings,
+  ...workshop,
+};

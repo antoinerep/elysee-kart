@@ -3,6 +3,8 @@
  * script d'archive `scripts/feedback-digest.mjs`. Ce ne sont pas des constantes de gameplay (rien ici ne
  * touche à la course) : elles vivent donc avec le module et non dans `physics/tuning.ts`.
  */
+import { t } from '../i18n';
+
 
 /**
  * Kind Nostr des retours : **1078**, kind « régulier » (plage 1000–9999, NIP-01) donc NON remplaçable :
@@ -66,11 +68,11 @@ export const FEEDBACK_STORAGE_KEY = 'elysee-kart.feedback.v1';
 export const FEEDBACK_RAW_BASE = 'https://raw.githubusercontent.com/antoinerep/elysee-kart/main/feedback/';
 
 export const CATEGORIES = [
-  { id: 'bug', label: 'Bug', icon: '🐞' },
-  { id: 'idea', label: 'Idée', icon: '💡' },
-  { id: 'track', label: 'Circuit', icon: '🛣️' },
-  { id: 'balance', label: 'Pilote / équilibrage', icon: '⚖️' },
-  { id: 'other', label: 'Autre', icon: '💬' },
+  { id: 'bug', label: t('fb.cat.bug'), icon: '🐞' },
+  { id: 'idea', label: t('fb.cat.idea'), icon: '💡' },
+  { id: 'track', label: t('fb.cat.track'), icon: '🛣️' },
+  { id: 'balance', label: t('fb.cat.balance'), icon: '⚖️' },
+  { id: 'other', label: t('fb.cat.other'), icon: '💬' },
 ] as const;
 export type FeedbackCategory = (typeof CATEGORIES)[number]['id'];
 

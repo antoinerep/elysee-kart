@@ -14,17 +14,20 @@ import { CAMP_LABELS } from './teamTexts';
 import { driverPortrait } from './driverPortrait';
 import { signatureIconSvg } from './sigIcons';
 import './driverPicker.css';
+import { t } from '../i18n';
+import { quoted } from '../i18n/lines';
+import { categoryName, characterStatus, sigDescription, sigName, sigShort } from '../i18n/names';
 
 export type DriverFilter = 'all' | CharacterGroup;
 const FILTERS: readonly { id: DriverFilter; label: string }[] = [
-  { id: 'all', label: 'Tous' },
+  { id: 'all', label: t('filter.all') },
   { id: 'candidat', label: '2027' },
-  { id: 'ancien', label: 'Anciens' },
-  { id: 'invite', label: 'Invités' },
+  { id: 'ancien', label: t('filter.past') },
+  { id: 'invite', label: t('filter.guests') },
 ];
-/** Citation plus longue que cela (caractères) : écrite plus petit, pour rester dans la colonne des stats. */
-const QUOTE_LONG = 30;
-const RANDOM_LABEL = 'Au hasard';
+/** Citation plus longue que cela (caractères, guillemets compris) : écrite plus petit, pour rester dans la colonne des stats. */
+const QUOTE_LONG = 34;
+const RANDOM_LABEL = t('menu.random');
 /** Au-delà de ce nombre de cartes (hors pilotes perso), la grille passe à 10 colonnes, puis à 11 : toujours 3 rangées, jusqu'à 33 cartes. */
 const COMPACT_MAX_CARDS = 18;
 const DENSE_MAX_CARDS = 30;
@@ -35,10 +38,10 @@ export function wideColumns(n: number): number {
 }
 
 const STAT_LABELS: readonly [keyof CharacterDef['stats'], string][] = [
-  ['speed', 'Vitesse'],
-  ['acceleration', 'Accélération'],
-  ['handling', 'Maniabilité'],
-  ['weight', 'Poids'],
+  ['speed', t('stat.speed')],
+  ['acceleration', t('stat.acceleration')],
+  ['handling', t('stat.handling')],
+  ['weight', t('stat.weight')],
 ];
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
@@ -61,16 +64,17 @@ export function driverSheetHtml(c: CharacterDef): string {
   let bars = '';
   for (const [k, label] of STAT_LABELS) {
     const v = c.stats[k];
-    bars += `<div class="stat"><span>${label}</span><div class="stat-bar" role="img" aria-label="${v} sur 5">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</div></div>`;
+    bars += `<div class="stat"><span>${label}</span><div class="stat-bar" role="img" aria-label="${t('menu.outOf5', { n: v })}">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</div></div>`;
   }
+  const quote = c.catchphrase ? quoted(c.catchphrase) : '';
   return `
-    <div class="cd-head"><b style="color:${hex(luma(accent) >= luma(body) ? accent : body)}">${esc(c.name)}</b> <small>${esc(c.status)} · ${c.category}</small></div>
+    <div class="cd-head"><b style="color:${hex(luma(accent) >= luma(body) ? accent : body)}">${esc(c.name)}</b> <small>${esc(characterStatus(c))} · ${categoryName(c.category)}</small></div>
     <div class="cd-body">
-      <div class="cd-stats">${bars}${c.catchphrase ? `<div class="cd-quote${c.catchphrase.length > QUOTE_LONG ? ' long' : ''}">« ${esc(c.catchphrase)} »</div>` : ''}</div>
-      <div class="cd-sig"><div class="cd-sig-name">${c.signature.name} <small>· recharge ${c.signature.cooldown} s</small></div>
-      <div class="cd-sig-short">${signatureIconSvg(c.signature.icon, 32)}<span>${c.signature.short ?? c.signature.name}</span></div>
-      <div class="cd-sig-long">${c.signature.description}</div>
-      ${c.unlocked ? '' : '<div class="cd-lock">Verrouillé : à débloquer plus tard.</div>'}</div>
+      <div class="cd-stats">${bars}${quote ? `<div class="cd-quote${quote.length > QUOTE_LONG ? ' long' : ''}">${esc(quote)}</div>` : ''}</div>
+      <div class="cd-sig"><div class="cd-sig-name">${sigName(c)} <small>${t('menu.recharge', { s: c.signature.cooldown })}</small></div>
+      <div class="cd-sig-short">${signatureIconSvg(c.signature.icon, 32)}<span>${sigShort(c)}</span></div>
+      <div class="cd-sig-long">${sigDescription(c)}</div>
+      ${c.unlocked ? '' : `<div class="cd-lock">${t('menu.lockedLong')}</div>`}</div>
     </div>`;
 }
 
@@ -214,7 +218,7 @@ export class DriverPicker {
       card.dataset.testid = 'perso-card';
       card.dataset.id = c.id;
     }
-    card.setAttribute('aria-label', c.unlocked ? c.name : `${c.name} (verrouillé)`);
+    card.setAttribute('aria-label', c.unlocked ? c.name : t('menu.lockedName', { name: c.name }));
     const name = familyName(c);
     card.style.setProperty('--len', textEm(name));
     // Téléphone : un nom composé passe à la ligne, seul son plus long morceau doit tenir.
@@ -226,9 +230,9 @@ export class DriverPicker {
   private plusCard(): HTMLElement {
     const card = this.card(this.plusIndex, 'perso-card perso-new');
     card.dataset.testid = 'perso-new';
-    card.style.setProperty('--len', textEm('Mon pilote'));
-    card.style.setProperty('--word', textEm('pilote'));
-    card.innerHTML = '<div class="dp-face">+</div><div class="char-name">Mon pilote</div>';
+    card.style.setProperty('--len', textEm(t('menu.myDriver')));
+    card.style.setProperty('--word', textEm(t('menu.myDriver').split(' ')[1]));
+    card.innerHTML = `<div class="dp-face">+</div><div class="char-name">${t('menu.myDriver')}</div>`;
     return card;
   }
 
@@ -325,7 +329,7 @@ export class DriverPicker {
   }
 
   /** Pilotes pris : étiquette (« J1 », pseudo) ou null. `title` : infobulle de l'étiquette. */
-  setTaken(label: (c: CharacterDef) => string | null, title: (label: string) => string = (t) => `Pris par ${t}`): void {
+  setTaken(label: (c: CharacterDef) => string | null, title: (label: string) => string = (name) => t('menu.takenBy', { name })): void {
     this.list.forEach((c, i) => {
       const t = label(c);
       if ((this.taken[i] ?? null) === t) return;

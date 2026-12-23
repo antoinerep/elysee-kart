@@ -4,6 +4,8 @@
  * validation triviale (borne = longueur de la table), aucune couleur ni texte libre hormis le nom.
  * Règle de contenu : personnages FICTIFS uniquement, aucun logo ni symbole de parti réel.
  */
+import { t } from '../i18n';
+
 
 /** Une option : libellé court affiché dans l'Atelier. */
 export interface OptionDef {
@@ -19,104 +21,104 @@ const opts = (...labels: string[]): readonly OptionDef[] => labels.map((label) =
 
 /** Teints (palette de peaux réalistes, du plus clair au plus foncé). */
 export const SKIN_TONES: readonly ColorDef[] = [
-  { label: 'Porcelaine', hex: 0xf6d5bd },
-  { label: 'Clair', hex: 0xf0c8a0 },
-  { label: 'Rosé', hex: 0xefbfa6 },
-  { label: 'Doré', hex: 0xe3b089 },
-  { label: 'Olive', hex: 0xc99a6e },
-  { label: 'Caramel', hex: 0xa8714a },
-  { label: 'Brun', hex: 0x7a4b2e },
-  { label: 'Ébène', hex: 0x553220 },
+  { label: t('opt.skin.0'), hex: 0xf6d5bd },
+  { label: t('opt.skin.1'), hex: 0xf0c8a0 },
+  { label: t('opt.skin.2'), hex: 0xefbfa6 },
+  { label: t('opt.skin.3'), hex: 0xe3b089 },
+  { label: t('opt.skin.4'), hex: 0xc99a6e },
+  { label: t('opt.skin.5'), hex: 0xa8714a },
+  { label: t('opt.skin.6'), hex: 0x7a4b2e },
+  { label: t('opt.skin.7'), hex: 0x553220 },
 ];
 
 /** Couleurs de cheveux / sourcils. */
 export const HAIR_COLORS: readonly ColorDef[] = [
-  { label: 'Noir', hex: 0x1c1714 },
-  { label: 'Brun', hex: 0x3a2a1e },
-  { label: 'Châtain', hex: 0x6b4a2e },
-  { label: 'Roux', hex: 0xb5542a },
-  { label: 'Blond', hex: 0xe0c072 },
-  { label: 'Poivre et sel', hex: 0x8c8a86 },
-  { label: 'Blanc', hex: 0xe8e8ec },
-  { label: 'Bleu fantaisie', hex: 0x3f7fd8 },
-  { label: 'Rose fantaisie', hex: 0xe2609a },
-  { label: 'Vert fantaisie', hex: 0x3fae6a },
+  { label: t('opt.hairColor.0'), hex: 0x1c1714 },
+  { label: t('opt.hairColor.1'), hex: 0x3a2a1e },
+  { label: t('opt.hairColor.2'), hex: 0x6b4a2e },
+  { label: t('opt.hairColor.3'), hex: 0xb5542a },
+  { label: t('opt.hairColor.4'), hex: 0xe0c072 },
+  { label: t('opt.hairColor.5'), hex: 0x8c8a86 },
+  { label: t('opt.hairColor.6'), hex: 0xe8e8ec },
+  { label: t('opt.hairColor.7'), hex: 0x3f7fd8 },
+  { label: t('opt.hairColor.8'), hex: 0xe2609a },
+  { label: t('opt.hairColor.9'), hex: 0x3fae6a },
 ];
 
 /** Couleurs des yeux. */
 export const EYE_COLORS: readonly ColorDef[] = [
-  { label: 'Marron', hex: 0x4a2e1c },
-  { label: 'Noisette', hex: 0x7a5a2e },
-  { label: 'Vert', hex: 0x4f8a4a },
-  { label: 'Bleu', hex: 0x3f86c8 },
-  { label: 'Gris', hex: 0x7f8c96 },
-  { label: 'Noir', hex: 0x1f1714 },
+  { label: t('opt.eyeColor.0'), hex: 0x4a2e1c },
+  { label: t('opt.eyeColor.1'), hex: 0x7a5a2e },
+  { label: t('opt.eyeColor.2'), hex: 0x4f8a4a },
+  { label: t('opt.eyeColor.3'), hex: 0x3f86c8 },
+  { label: t('opt.eyeColor.4'), hex: 0x7f8c96 },
+  { label: t('opt.eyeColor.5'), hex: 0x1f1714 },
 ];
 
 /** Palette commune tenue + kart (16 teintes vives et neutres). */
 export const PAINT_COLORS: readonly ColorDef[] = [
-  { label: 'Rouge', hex: 0xd7263d },
-  { label: 'Orange', hex: 0xf28c28 },
-  { label: 'Jaune', hex: 0xf6d02f },
-  { label: 'Citron vert', hex: 0x9ccc3a },
-  { label: 'Vert', hex: 0x2e9e5b },
-  { label: 'Turquoise', hex: 0x1fb5ad },
-  { label: 'Bleu ciel', hex: 0x4aa8e8 },
-  { label: 'Bleu', hex: 0x2b59c3 },
-  { label: 'Marine', hex: 0x1c2a48 },
-  { label: 'Violet', hex: 0x7a3fb8 },
-  { label: 'Rose', hex: 0xf07aa8 },
-  { label: 'Bordeaux', hex: 0x7a1f35 },
-  { label: 'Marron', hex: 0x7a5232 },
-  { label: 'Blanc', hex: 0xf2f2f2 },
-  { label: 'Gris', hex: 0x8a8f98 },
-  { label: 'Noir', hex: 0x1d1d22 },
+  { label: t('opt.paint.0'), hex: 0xd7263d },
+  { label: t('opt.paint.1'), hex: 0xf28c28 },
+  { label: t('opt.paint.2'), hex: 0xf6d02f },
+  { label: t('opt.paint.3'), hex: 0x9ccc3a },
+  { label: t('opt.paint.4'), hex: 0x2e9e5b },
+  { label: t('opt.paint.5'), hex: 0x1fb5ad },
+  { label: t('opt.paint.6'), hex: 0x4aa8e8 },
+  { label: t('opt.paint.7'), hex: 0x2b59c3 },
+  { label: t('opt.paint.8'), hex: 0x1c2a48 },
+  { label: t('opt.paint.9'), hex: 0x7a3fb8 },
+  { label: t('opt.paint.10'), hex: 0xf07aa8 },
+  { label: t('opt.paint.11'), hex: 0x7a1f35 },
+  { label: t('opt.paint.12'), hex: 0x7a5232 },
+  { label: t('opt.paint.13'), hex: 0xf2f2f2 },
+  { label: t('opt.paint.14'), hex: 0x8a8f98 },
+  { label: t('opt.paint.15'), hex: 0x1d1d22 },
 ];
 
 /** Forme du visage. */
-export const FACE_SHAPES = opts('Rond', 'Ovale', 'Carré', 'Allongé', 'Cœur', 'Poire');
+export const FACE_SHAPES = opts(t('opt.face.0'), t('opt.face.1'), t('opt.face.2'), t('opt.face.3'), t('opt.face.4'), t('opt.face.5'));
 /** Coiffures (10). */
-export const HAIR_STYLES = opts('Courte', 'Raie sur le côté', 'Ébouriffée', 'Ondulée', 'Crinière', 'Carré', 'Longue', 'Rasée', 'Chignon', 'Afro');
+export const HAIR_STYLES = opts(t('opt.hair.0'), t('opt.hair.1'), t('opt.hair.2'), t('opt.hair.3'), t('opt.hair.4'), t('opt.hair.5'), t('opt.hair.6'), t('opt.hair.7'), t('opt.hair.8'), t('opt.hair.9'));
 /** Sourcils. */
-export const BROWS = opts('Fins', 'Épais', 'Froncés', 'Arqués');
+export const BROWS = opts(t('opt.brows.0'), t('opt.brows.1'), t('opt.brows.2'), t('opt.brows.3'));
 /** Forme des yeux. */
-export const EYES = opts('Ronds', 'En amande', 'Paupières lourdes', 'Rieurs');
+export const EYES = opts(t('opt.eyes.0'), t('opt.eyes.1'), t('opt.eyes.2'), t('opt.eyes.3'));
 /** Nez. */
-export const NOSES = opts('Petit', 'Standard', 'Long', 'Fort');
+export const NOSES = opts(t('opt.nose.0'), t('opt.nose.1'), t('opt.nose.2'), t('opt.nose.3'));
 /** Bouche / expression. */
-export const MOUTHS = opts('Sourire', 'Grand sourire', 'Sourire en coin', 'Discrète', 'Déterminée', 'Tribun');
+export const MOUTHS = opts(t('opt.mouth.0'), t('opt.mouth.1'), t('opt.mouth.2'), t('opt.mouth.3'), t('opt.mouth.4'), t('opt.mouth.5'));
 /** Pilosité faciale. */
-export const FACIAL_HAIR = opts('Aucune', 'Barbe de 3 jours', 'Moustache', 'Barbe courte', 'Barbe fournie');
+export const FACIAL_HAIR = opts(t('opt.beard.0'), t('opt.beard.1'), t('opt.beard.2'), t('opt.beard.3'), t('opt.beard.4'));
 /** Lunettes. */
-export const GLASSES = opts('Aucune', 'Rondes', 'Rectangulaires', 'Fines', 'Soleil');
+export const GLASSES = opts(t('opt.glasses.0'), t('opt.glasses.1'), t('opt.glasses.2'), t('opt.glasses.3'), t('opt.glasses.4'));
 /** Couvre-chef. */
-export const HATS = opts('Aucun', 'Casque', 'Béret', 'Casquette', 'Chapeau melon', 'Haut-de-forme', 'Canotier');
+export const HATS = opts(t('opt.hat.0'), t('opt.hat.1'), t('opt.hat.2'), t('opt.hat.3'), t('opt.hat.4'), t('opt.hat.5'), t('opt.hat.6'));
 /** Tenue (2 couleurs : principale + secondaire). */
-export const OUTFITS = opts('Costume-cravate', 'Survêtement', 'Bleu de travail', 'Écharpe d’élu', 'Tailleur', 'Col roulé');
+export const OUTFITS = opts(t('opt.outfit.0'), t('opt.outfit.1'), t('opt.outfit.2'), t('opt.outfit.3'), t('opt.outfit.4'), t('opt.outfit.5'));
 /** Accessoire. */
-export const ACCESSORIES = opts('Aucun', 'Rosette', 'Micro', 'Parapluie', 'Baguette', 'Fleur à la boutonnière');
+export const ACCESSORIES = opts(t('opt.accessory.0'), t('opt.accessory.1'), t('opt.accessory.2'), t('opt.accessory.3'), t('opt.accessory.4'), t('opt.accessory.5'));
 /** Timbre du babillage. */
-export const VOICES = opts('Grave', 'Moyenne', 'Aiguë');
+export const VOICES = opts(t('opt.voice.0'), t('opt.voice.1'), t('opt.voice.2'));
 
 /** Châssis (6) → silhouette de base (`kartShape` lu par render/characters). */
 export const CHASSIS: readonly (OptionDef & { shape: 'standard' | 'haut' | 'gros' | 'fin' | 'long' })[] = [
-  { label: 'Classique', shape: 'standard' },
-  { label: 'Tribune', shape: 'haut' },
-  { label: 'Camionnette', shape: 'gros' },
-  { label: 'Cabriolet', shape: 'fin' },
-  { label: 'Péniche', shape: 'long' },
-  { label: 'Bolide', shape: 'fin' },
+  { label: t('opt.chassis.0'), shape: 'standard' },
+  { label: t('opt.chassis.1'), shape: 'haut' },
+  { label: t('opt.chassis.2'), shape: 'gros' },
+  { label: t('opt.chassis.3'), shape: 'fin' },
+  { label: t('opt.chassis.4'), shape: 'long' },
+  { label: t('opt.chassis.5'), shape: 'fin' },
 ];
 /** Roues (3 types). */
-export const WHEELS = opts('Standard', 'Larges', 'Jantes dorées');
+export const WHEELS = opts(t('opt.wheels.0'), t('opt.wheels.1'), t('opt.wheels.2'));
 /** Aileron. */
-export const SPOILERS = opts('Aucun', 'Simple', 'Double', 'Grand GT');
+export const SPOILERS = opts(t('opt.spoiler.0'), t('opt.spoiler.1'), t('opt.spoiler.2'), t('opt.spoiler.3'));
 /** Pot d'échappement. */
-export const EXHAUSTS = opts('Double', 'Gros unique', 'Quadruple chromé', 'Latéraux');
+export const EXHAUSTS = opts(t('opt.exhaust.0'), t('opt.exhaust.1'), t('opt.exhaust.2'), t('opt.exhaust.3'));
 /** Décor du capot (motifs générés, aucun logo réel). */
-export const DECALS = opts('Aucun', 'Numéro', 'Étoile', 'Éclair', 'Damier', 'Bandes', 'Cœur', 'Pois');
+export const DECALS = opts(t('opt.decal.0'), t('opt.decal.1'), t('opt.decal.2'), t('opt.decal.3'), t('opt.decal.4'), t('opt.decal.5'), t('opt.decal.6'), t('opt.decal.7'));
 /** Fanion. */
-export const PENNANTS = opts('Aucun', 'Triangle', 'Rectangle', 'Double', 'Queue d’aronde');
+export const PENNANTS = opts(t('opt.pennant.0'), t('opt.pennant.1'), t('opt.pennant.2'), t('opt.pennant.3'), t('opt.pennant.4'));
 
 /**
  * Signatures proposées : celles de src/items, réutilisées telles quelles via `signature.id`.

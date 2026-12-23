@@ -1,10 +1,11 @@
 /** Textes de l'écran titre et de ses sous-menus, regroupés pour la traduction. */
 import { keyLabel } from '../core/keyBindings';
+import { t } from '../i18n';
 
 export const GAME_TITLE = 'Élysée Kart';
 export const GAME_VERSION_LABEL = 'v0.8';
-export const GAME_SUBTITLE = 'La course à l’Élysée';
-export const BACK_LABEL = '← Retour';
+export const GAME_SUBTITLE = t('title.subtitle');
+export const BACK_LABEL = t('ui.backArrow');
 
 export interface EntryText {
   label: string;
@@ -15,88 +16,90 @@ export interface EntryText {
 
 /** Les quatre entrées du titre. */
 export const TITLE_ENTRIES = {
-  play: { label: 'Jouer', hint: 'Course, Grand Prix, défis' },
-  party: { label: 'À plusieurs', hint: 'Sur cet écran ou en ligne' },
-  workshop: { label: 'Atelier', hint: 'Crée ton pilote et ton kart' },
-  options: { label: 'Options', hint: 'Commandes, son, graphismes, records…' },
+  play: { label: t('title.play'), hint: t('title.playHint') },
+  party: { label: t('title.party'), hint: t('title.partyHint') },
+  workshop: { label: t('title.workshop'), hint: t('title.workshopHint') },
+  options: { label: t('title.options'), hint: t('title.optionsHint') },
 } satisfies Record<string, EntryText>;
 
 export const TITLE_FOOTER = {
-  satire: 'Œuvre satirique — personnages caricaturés, rien de sérieux.',
-  about: { label: 'À propos', hint: 'Crédits, contact, licences' },
-  feedback: { label: 'Donner son avis', hint: 'Signaler un bug, proposer une idée (publié publiquement, signé par ton pseudo)' },
+  satire: t('title.satire'),
+  about: { label: t('title.about'), hint: t('title.aboutHint') },
+  feedback: { label: t('title.feedback'), hint: t('title.feedbackHint') },
+  lang: { label: t('lang.other'), hint: t('lang.otherHint') },
 };
 
 export const TUTORIAL_PROMPT = {
-  text: 'Première fois ? Apprends en 2 minutes.',
-  yes: 'Faire le tutoriel',
-  later: 'Plus tard',
+  text: t('title.firstTime'),
+  yes: t('title.tutoYes'),
+  later: t('ui.later'),
 };
 
-export const REPLAY_LABEL = 'Rejouer';
-export const REPLAY_TEXTS = { duo: '2 joueurs', timeTrial: 'Contre-la-montre', battle: 'Bataille', teams: 'Coalitions' };
+export const REPLAY_LABEL = t('title.replay');
+export const REPLAY_TEXTS = { duo: t('ui.twoPlayers'), timeTrial: t('title.tt'), battle: t('title.battle'), teams: t('teams.name') };
 
-export const PLAY_TITLE = 'Choisis ton mode';
+export const PLAY_TITLE = t('play.title');
 export const PLAY_ENTRIES = {
-  race: { label: 'Course', hint: 'Un circuit, 8 pilotes, tous les coups permis', icon: '🏁' },
-  gp: { label: 'Grand Prix', hint: 'Une coupe en plusieurs courses, un podium', icon: '🏆' },
-  timeTrial: { label: 'Contre-la-montre', hint: 'Seul en piste contre ton fantôme', icon: '⏱️' },
-  battle: { label: 'Bataille', hint: 'Plateau télé : crève les ballons des autres', icon: '🎈' },
-  teams: { label: 'Coalitions', hint: '4 contre 4 : chaque place compte.', icon: '🗳️' },
-  tutorial: { label: 'Tutoriel', hint: 'Apprends à piloter en 2 minutes', icon: '🎓' },
+  race: { label: t('play.race'), hint: t('play.raceHint'), icon: '🏁' },
+  gp: { label: t('title.gp'), hint: t('play.gpHint'), icon: '🏆' },
+  timeTrial: { label: t('title.tt'), hint: t('play.ttHint'), icon: '⏱️' },
+  battle: { label: t('title.battle'), hint: t('play.battleHint'), icon: '🎈' },
+  teams: { label: t('teams.name'), hint: t('play.teamsHint'), icon: '🗳️' },
+  tutorial: { label: t('title.tutorial'), hint: t('title.tutorialHint'), icon: '🎓' },
 } satisfies Record<string, EntryText>;
 
-export const PARTY_TITLE = 'À plusieurs';
+export const PARTY_TITLE = t('title.party');
 export const PARTY_ENTRIES = {
-  duo: { label: '2 joueurs sur cet écran', hint: 'Écran partagé, clavier ou manettes', icon: '👥' },
-  teams: { label: 'Coalitions à deux', hint: 'Alliés ou adversaires, sur cet écran', icon: '🗳️' },
-  online: { label: 'En ligne', hint: 'Avec un code entre amis, ou dans un salon public', icon: '🌍' },
+  duo: { label: t('party.duo'), hint: t('party.duoHint'), icon: '👥' },
+  teams: { label: t('party.teams'), hint: t('party.teamsHint'), icon: '🗳️' },
+  online: { label: t('title.online'), hint: t('party.onlineHint'), icon: '🌍' },
 } satisfies Record<string, EntryText>;
 
-export const OPTIONS_TITLE = 'Options';
+export const OPTIONS_TITLE = t('title.options');
 export const OPTIONS_ENTRIES = {
-  keys: { label: 'Commandes', hint: 'Touches et manette', icon: '🎮' },
-  audio: { label: 'Son', hint: 'Musique, effets, voix', icon: '🔊' },
-  graphics: { label: 'Graphismes et batterie', hint: 'Qualité, images par seconde', icon: '🖥️' },
-  touch: { label: 'Commandes tactiles', hint: 'Boutons, joystick, gyroscope', icon: '👆' },
-  a11y: { label: 'Accessibilité', hint: 'Aides, couleurs, contraste', icon: '♿' },
-  powers: { label: 'Pouvoirs', hint: 'Objets et coups spéciaux', icon: '⚡' },
-  records: { label: 'Records', hint: 'Tes meilleurs temps', icon: '🥇' },
-  cookies: { label: 'Cookies', hint: 'Mesure d’audience', icon: '🍪' },
+  keys: { label: t('title.controls'), hint: t('opts.keysHint'), icon: '🎮' },
+  audio: { label: t('title.sound'), hint: t('opts.audioHint'), icon: '🔊' },
+  graphics: { label: t('opts.graphics'), hint: t('opts.graphicsHint'), icon: '🖥️' },
+  touch: { label: t('opts.touch'), hint: t('opts.touchHint'), icon: '👆' },
+  a11y: { label: t('title.a11y'), hint: t('opts.a11yHint'), icon: '♿' },
+  powers: { label: t('title.powers'), hint: t('opts.powersHint'), icon: '⚡' },
+  records: { label: t('title.records'), hint: t('opts.recordsHint'), icon: '🥇' },
+  cookies: { label: t('title.cookies'), hint: t('opts.cookiesHint'), icon: '🍪' },
+  lang: { label: t('lang.card'), hint: t('lang.cardHint'), icon: '🌐' },
 } satisfies Record<string, EntryText>;
 
 /** Réglages ouverts depuis la pause : les mêmes panneaux que dans « Options », plus le partage de l'écran à deux. */
-export const SETTINGS_TITLE = 'Réglages';
-export const SPLIT_ENTRY: EntryText = { label: 'Partage de l’écran', icon: '🔲' };
+export const SETTINGS_TITLE = t('pause.settings');
+export const SPLIT_ENTRY: EntryText = { label: t('pause.split'), icon: '🔲' };
 
 /** Menu de pause. */
 export const PAUSE_ENTRIES = {
-  resume: 'Reprendre',
-  restart: 'Recommencer',
+  resume: t('pause.resume'),
+  restart: t('pause.restart'),
   settings: SETTINGS_TITLE,
-  menu: 'Quitter la course',
-  review: 'Revoir',
-  photo: 'Mode photo',
+  menu: t('pause.quit'),
+  review: t('pause.review'),
+  photo: t('pause.photo'),
   feedback: TITLE_FOOTER.feedback.label,
 } as const;
 
-export const HUB_KEYS_HINT = '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour';
+export const HUB_KEYS_HINT = t('hint.grid');
 
 /** Bouton 🔊/🔇. */
-export const MUTE_TEXTS = { hint: 'Couper / rétablir le son', on: 'Couper le son', off: 'Son coupé — rétablir le son' };
+export const MUTE_TEXTS = { hint: t('title.muteHint'), on: t('title.mute'), off: t('title.muted') };
 
 /** Astuces (choix du mode), une ligne, tournante. Touches affichées selon la disposition réelle (« , » pour le son en AZERTY). */
 export function keyboardTips(): string[] {
   return [
-    'Drift : braque vers l’intérieur → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
-    'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
-    `<kbd>${keyLabel('KeyM')}</kbd> son · <kbd>${keyLabel('KeyG')}</kbd> graphismes · <kbd>${keyLabel('KeyH')}</kbd> aide des touches en course`,
-    'Touches (et 2 joueurs sur un clavier) : Options → « Commandes », avec un testeur de touches.',
-    'Jauge de signature pleine : chaque pilote a son coup spécial, voir Options → « Pouvoirs ».',
+    t('tip.drift'),
+    t('tip.start'),
+    t('tip.keys', { sound: keyLabel('KeyM'), gfx: keyLabel('KeyG'), help: keyLabel('KeyH') }),
+    t('tip.controls'),
+    t('tip.signature'),
   ];
 }
 export const TOUCH_TIPS: readonly string[] = [
-  'Drift : maintiens « Drift » en braquant → étincelles bleues, orange puis violettes. Relâche pour le mini-turbo !',
-  'Départ turbo : accélère juste avant le feu vert… mais pas trop tôt.',
-  'Jauge de signature pleine : chaque pilote a son coup spécial, voir Options → « Pouvoirs ».',
+  t('tip.driftTouch'),
+  t('tip.start'),
+  t('tip.signature'),
 ];

@@ -7,6 +7,7 @@
  * - Jamais pendant une pause du jeu, un replay ou une photo : le silence y est voulu (`audio.isPaused`).
  */
 import { AUDIO_STALL_CHECK_MS } from './config';
+import { t } from '../i18n';
 
 interface AudioCtx {
   readonly state: string;
@@ -64,7 +65,7 @@ export class AudioResume {
 }
 
 /** Texte de l'astuce (regroupé pour la traduction). */
-export const SILENT_TIP_TEXT = 'Pas de son ? Vérifie le bouton silencieux de ton iPhone ou iPad.';
+export const SILENT_TIP_TEXT = t('touch.noSound');
 const SILENT_TIP_KEY = 'elysee-kart.silent-tip';
 
 /** Astuce iOS, une seule fois : bande discrète qui ne capte aucun toucher et disparaît d'elle-même. */

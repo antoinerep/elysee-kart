@@ -4,6 +4,7 @@
  * Présentation « intentions de vote » : points / total des points × 100, arrondi à 0,1 %.
  */
 import { GP_LANDSLIDE_GAP, GP_POINTS } from '../physics/tuning';
+import { t } from '../i18n';
 
 /** Ligne du classement général. */
 export interface GpStanding {
@@ -73,12 +74,12 @@ export function votePercents(list: readonly { points: number }[]): number[] {
 
 /** Titre humoristique selon la place finale (et l'écart au 2e pour le vainqueur). */
 export function podiumTitle(rank: number, gapToSecond = 0): string {
-  if (rank === 1) return gapToSecond >= GP_LANDSLIDE_GAP ? 'Élu au premier tour !' : 'Élu au second tour, sur le fil !';
-  if (rank === 2) return 'Ballottage favorable';
-  if (rank === 3) return 'Il y aura un second tour';
-  if (rank <= 5) return 'Défaite honorable';
-  if (rank <= 7) return 'Score à deux chiffres… presque';
-  return 'Frais de campagne non remboursés';
+  if (rank === 1) return gapToSecond >= GP_LANDSLIDE_GAP ? t('gp.t.landslide') : t('gp.t.close');
+  if (rank === 2) return t('gp.t.second');
+  if (rank === 3) return t('gp.t.third');
+  if (rank <= 5) return t('gp.t.fifth');
+  if (rank <= 7) return t('gp.t.seventh');
+  return t('gp.t.last');
 }
 
 /** Trophée d'une place finale. */

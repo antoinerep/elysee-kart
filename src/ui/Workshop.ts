@@ -64,13 +64,15 @@ import { facePortrait } from '../render/characters/faces';
 import { signatureIconSvg } from './sigIcons';
 import './workshop.css';
 import { screenBar } from './screenBar';
+import { t } from '../i18n';
+import { categoryName, sigName, sigShort } from '../i18n/names';
 
 export type WorkshopTab = 'pilote' | 'kart' | 'stats' | 'partage';
 const TABS: readonly { id: WorkshopTab; label: string }[] = [
-  { id: 'pilote', label: 'Pilote' },
-  { id: 'kart', label: 'Kart' },
-  { id: 'stats', label: 'Stats & pouvoir' },
-  { id: 'partage', label: 'Partager' },
+  { id: 'pilote', label: t('ws.tab.driver') },
+  { id: 'kart', label: t('ws.tab.kart') },
+  { id: 'stats', label: t('ws.tab.stats') },
+  { id: 'partage', label: t('ws.tab.share') },
 ];
 
 interface FieldRow {
@@ -83,40 +85,40 @@ interface FieldRow {
 }
 
 const PILOT_ROWS: readonly FieldRow[] = [
-  { field: 'faceShape', label: 'Visage', options: FACE_SHAPES },
-  { field: 'skin', label: 'Teint', colors: SKIN_TONES },
-  { field: 'hairStyle', label: 'Coiffure', options: HAIR_STYLES },
-  { field: 'hairColor', label: 'Cheveux', colors: HAIR_COLORS },
-  { field: 'brows', label: 'Sourcils', options: BROWS },
-  { field: 'eyes', label: 'Yeux', options: EYES },
-  { field: 'eyeColor', label: 'Couleur des yeux', colors: EYE_COLORS },
-  { field: 'nose', label: 'Nez', options: NOSES },
-  { field: 'mouth', label: 'Expression', options: MOUTHS },
-  { field: 'facialHair', label: 'Pilosité', options: FACIAL_HAIR },
-  { field: 'glasses', label: 'Lunettes', options: GLASSES },
-  { field: 'hat', label: 'Couvre-chef', options: HATS },
-  { field: 'outfit', label: 'Tenue', options: OUTFITS },
-  { field: 'outfitColor1', label: 'Tenue : couleur 1', colors: PAINT_COLORS },
-  { field: 'outfitColor2', label: 'Tenue : couleur 2', colors: PAINT_COLORS },
-  { field: 'accessory', label: 'Accessoire', options: ACCESSORIES },
-  { field: 'voice', label: 'Voix', options: VOICES },
+  { field: 'faceShape', label: t('ws.f.face'), options: FACE_SHAPES },
+  { field: 'skin', label: t('ws.f.skin'), colors: SKIN_TONES },
+  { field: 'hairStyle', label: t('ws.f.hair'), options: HAIR_STYLES },
+  { field: 'hairColor', label: t('ws.f.hairColor'), colors: HAIR_COLORS },
+  { field: 'brows', label: t('ws.f.brows'), options: BROWS },
+  { field: 'eyes', label: t('ws.f.eyes'), options: EYES },
+  { field: 'eyeColor', label: t('ws.f.eyeColor'), colors: EYE_COLORS },
+  { field: 'nose', label: t('ws.f.nose'), options: NOSES },
+  { field: 'mouth', label: t('ws.f.mouth'), options: MOUTHS },
+  { field: 'facialHair', label: t('ws.f.beard'), options: FACIAL_HAIR },
+  { field: 'glasses', label: t('ws.f.glasses'), options: GLASSES },
+  { field: 'hat', label: t('ws.f.hat'), options: HATS },
+  { field: 'outfit', label: t('ws.f.outfit'), options: OUTFITS },
+  { field: 'outfitColor1', label: t('ws.f.outfit1'), colors: PAINT_COLORS },
+  { field: 'outfitColor2', label: t('ws.f.outfit2'), colors: PAINT_COLORS },
+  { field: 'accessory', label: t('ws.f.accessory'), options: ACCESSORIES },
+  { field: 'voice', label: t('ws.f.voice'), options: VOICES },
 ];
 const KART_ROWS: readonly FieldRow[] = [
-  { field: 'chassis', label: 'Châssis', options: CHASSIS },
-  { field: 'kartColor1', label: 'Couleur principale', colors: PAINT_COLORS },
-  { field: 'kartColor2', label: 'Couleur secondaire', colors: PAINT_COLORS },
-  { field: 'wheels', label: 'Roues', options: WHEELS },
-  { field: 'spoiler', label: 'Aileron', options: SPOILERS },
-  { field: 'exhaust', label: 'Échappement', options: EXHAUSTS },
-  { field: 'decal', label: 'Capot', options: DECALS },
-  { field: 'decalNumber', label: 'Numéro', when: (d) => d.decal === 1 },
-  { field: 'pennant', label: 'Fanion', options: PENNANTS },
+  { field: 'chassis', label: t('ws.f.chassis'), options: CHASSIS },
+  { field: 'kartColor1', label: t('ws.f.color1'), colors: PAINT_COLORS },
+  { field: 'kartColor2', label: t('ws.f.color2'), colors: PAINT_COLORS },
+  { field: 'wheels', label: t('ws.f.wheels'), options: WHEELS },
+  { field: 'spoiler', label: t('ws.f.spoiler'), options: SPOILERS },
+  { field: 'exhaust', label: t('ws.f.exhaust'), options: EXHAUSTS },
+  { field: 'decal', label: t('ws.f.decal'), options: DECALS },
+  { field: 'decalNumber', label: t('ws.f.number'), when: (d) => d.decal === 1 },
+  { field: 'pennant', label: t('ws.f.pennant'), options: PENNANTS },
 ];
 const STAT_ROWS: readonly { key: keyof KartStats; label: string }[] = [
-  { key: 'speed', label: 'Vitesse' },
-  { key: 'acceleration', label: 'Accélération' },
-  { key: 'handling', label: 'Maniabilité' },
-  { key: 'weight', label: 'Poids' },
+  { key: 'speed', label: t('stat.speed') },
+  { key: 'acceleration', label: t('stat.acceleration') },
+  { key: 'handling', label: t('stat.handling') },
+  { key: 'weight', label: t('stat.weight') },
 ];
 
 /** Une ligne navigable (clavier / manette). */
@@ -209,7 +211,7 @@ export class Workshop {
     this.root.dataset.testid = 'workshop';
     const box = el('div', 'ws-box', this.root);
     const head = el('div', 'ws-head', box);
-    this.titleEl = el('h2', 'ws-title', head, 'Atelier');
+    this.titleEl = el('h2', 'ws-title', head, t('title.workshop'));
     screenBar(this.root, box, this.titleEl, () => this.nav('back'), 'ws-back').dataset.testid = 'ws-done';
     this.slotsEl = el('div', 'ws-slots', head);
     const main = el('div', 'ws-main', box);
@@ -244,7 +246,7 @@ export class Workshop {
     this.tab = 'pilote';
     this.focus = 0;
     this.confirmLeave = false;
-    this.setMessage(this.slot < 0 ? 'Nouveau pilote : personnalise-le puis « Enregistrer ».' : '');
+    this.setMessage(this.slot < 0 ? t('ws.new') : '');
     this.rebuild();
   }
 
@@ -329,12 +331,12 @@ export class Workshop {
     }
     const v = validateCustomDriver(this.draft);
     if (!v.ok) {
-      this.setMessage(`Pilote invalide (${v.errors.join(', ')}).`, 'error');
+      this.setMessage(t('ws.invalid', { errors: v.errors.join(', ') }), 'error');
       return false;
     }
     if (this.slot < 0) {
       if (this.drivers.length >= CUSTOM_MAX_DRIVERS) {
-        this.setMessage(`${CUSTOM_MAX_DRIVERS} pilotes au maximum : supprime-en un d’abord.`, 'error');
+        this.setMessage(t('ws.max', { n: CUSTOM_MAX_DRIVERS }), 'error');
         return false;
       }
       this.drivers.push(cloneCustomDriver(this.draft));
@@ -344,7 +346,7 @@ export class Workshop {
     registerCustomDrivers(this.drivers);
     this.dirty = false;
     this.confirmLeave = false;
-    this.setMessage(stored ? `« ${this.draft.name} » enregistré ! Il t’attend à l’écran « Choisis ton pilote ».` : 'Enregistré pour cette session (stockage indisponible).', 'ok');
+    this.setMessage(stored ? t('ws.saved', { name: this.draft.name }) : t('ws.savedSession'), 'ok');
     this.onSaved?.();
     this.onUiSound?.('confirm');
     this.renderSlots();
@@ -356,7 +358,7 @@ export class Workshop {
     if (this.slot < 0) return;
     if (!this.confirmDelete) {
       this.confirmDelete = true;
-      this.setMessage(`Supprimer « ${this.drivers[this.slot].name} » ? Valide encore « Supprimer » pour confirmer.`, 'error');
+      this.setMessage(t('ws.confirmDelete', { name: this.drivers[this.slot].name }), 'error');
       this.renderActions();
       return;
     }
@@ -367,21 +369,21 @@ export class Workshop {
     this.onSaved?.();
     if (this.drivers.length > 0) this.loadSlot(Math.min(this.slot, this.drivers.length - 1));
     else this.newDriver();
-    this.setMessage(`« ${name} » supprimé.`);
+    this.setMessage(t('ws.deleted', { name }));
     this.rebuild();
   }
 
   private importCode(code: string): void {
     const d = customDriverFromCode(code);
     if (!d) {
-      this.setMessage('Code invalide : vérifie qu’il est complet (il commence par EK2. ou EK1.).', 'error');
+      this.setMessage(t('ws.badCode'), 'error');
       return;
     }
     const keepId = this.draft.id;
     this.draft = { ...d, id: keepId };
     this.nameTouched = true;
     this.changed();
-    this.setMessage(`Pilote « ${d.name} » importé : « Enregistrer » pour le garder.`, 'ok');
+    this.setMessage(t('ws.imported', { name: d.name }), 'ok');
     this.rebuild();
   }
 
@@ -410,12 +412,12 @@ export class Workshop {
       b.addEventListener('click', () => this.pickSlot(i));
     });
     if (this.drivers.length < CUSTOM_MAX_DRIVERS) {
-      const b = el('button', `ws-slot ws-new${this.slot < 0 ? ' selected' : ''}`, s, `<span>${this.slot < 0 ? `+ ${esc(this.draft.name)}${this.dirty ? ' •' : ''}` : '+ Nouveau'}</span>`);
+      const b = el('button', `ws-slot ws-new${this.slot < 0 ? ' selected' : ''}`, s, `<span>${this.slot < 0 ? `+ ${esc(this.draft.name)}${this.dirty ? ' •' : ''}` : t('ws.newSlot')}</span>`);
       b.type = 'button';
       b.dataset.testid = 'ws-new';
       b.addEventListener('click', () => this.pickSlot(-1));
     }
-    this.titleEl.textContent = `Atelier — ${this.drivers.length}/${CUSTOM_MAX_DRIVERS}`;
+    this.titleEl.textContent = `${t('title.workshop')} — ${this.drivers.length}/${CUSTOM_MAX_DRIVERS}`;
   }
 
   private pickSlot(i: number): void {
@@ -437,17 +439,17 @@ export class Workshop {
       b.addEventListener('click', fn);
       return b;
     };
-    mk('ws-rot-l', '◀', () => this.preview.rotate(-1), 'Tourner à gauche');
-    const r = mk('ws-random', '🎲 Aléatoire', () => this.randomize(), 'Aléatoire');
+    mk('ws-rot-l', '◀', () => this.preview.rotate(-1), t('ws.left'));
+    const r = mk('ws-random', `🎲 ${t('ws.random')}`, () => this.randomize(), t('ws.random'));
     r.dataset.testid = 'ws-random';
-    mk('ws-rot-r', '▶', () => this.preview.rotate(1), 'Tourner à droite');
+    mk('ws-rot-r', '▶', () => this.preview.rotate(1), t('ws.right'));
   }
 
   private renderTabs(): void {
-    const t = this.tabsEl;
-    t.textContent = '';
+    const box = this.tabsEl;
+    box.textContent = '';
     for (const tab of TABS) {
-      const b = el('button', `ws-tab${tab.id === this.tab ? ' selected' : ''}`, t, tab.label);
+      const b = el('button', `ws-tab${tab.id === this.tab ? ' selected' : ''}`, box, tab.label);
       b.type = 'button';
       b.dataset.tab = tab.id;
       b.addEventListener('click', () => {
@@ -474,14 +476,14 @@ export class Workshop {
     this.nameInput = null;
     this.importInput = null;
     if (this.tab === 'pilote') {
-      const row = el('div', 'ws-row ws-name-row', r, `<span class="ws-label">Nom</span>`);
+      const row = el('div', 'ws-row ws-name-row', r, `<span class="ws-label">${t('ws.name')}</span>`);
       const inp = el('input', 'ws-name', row);
       inp.type = 'text';
       inp.maxLength = CUSTOM_NAME_MAX * 2;
       inp.value = this.draft.name;
       inp.autocomplete = 'off';
       inp.spellcheck = false;
-      inp.setAttribute('aria-label', 'Nom du pilote');
+      inp.setAttribute('aria-label', t('ws.nameLabel'));
       inp.dataset.testid = 'ws-name';
       const hint = el('small', 'ws-name-hint', row);
       const check = (): void => {
@@ -498,10 +500,10 @@ export class Workshop {
         check();
       });
       inp.addEventListener('blur', () => {
-        const t = this.draft.name.trim();
-        if (t !== this.draft.name) {
-          this.draft.name = t;
-          inp.value = t;
+        const name = this.draft.name.trim();
+        if (name !== this.draft.name) {
+          this.draft.name = name;
+          inp.value = name;
           check();
         }
       });
@@ -528,11 +530,11 @@ export class Workshop {
     el('span', 'ws-label', row, f.label);
     const prev = el('button', 'ws-arrow', row, '‹');
     prev.type = 'button';
-    prev.setAttribute('aria-label', `${f.label} : précédent`);
+    prev.setAttribute('aria-label', t('ws.prev', { label: f.label }));
     el('span', 'ws-value', row);
     const next = el('button', 'ws-arrow', row, '›');
     next.type = 'button';
-    next.setAttribute('aria-label', `${f.label} : suivant`);
+    next.setAttribute('aria-label', t('ws.next', { label: f.label }));
     const n = f.options?.length ?? f.colors?.length ?? 100;
     prev.addEventListener('click', () => this.cycle(f.field, n, -1));
     next.addEventListener('click', () => this.cycle(f.field, n, 1));
@@ -574,9 +576,9 @@ export class Workshop {
 
   private statsRows(): void {
     const r = this.rowsEl;
-    const presets = el('div', 'ws-row ws-presets', r, '<span class="ws-label">Gabarit</span>');
+    const presets = el('div', 'ws-row ws-presets', r, `<span class="ws-label">${t('ws.build')}</span>`);
     for (const p of CUSTOM_STAT_PRESETS) {
-      const b = el('button', 'ws-btn ws-preset', presets, p.id);
+      const b = el('button', 'ws-btn ws-preset', presets, categoryName(p.id));
       b.type = 'button';
       b.dataset.preset = p.id;
       b.addEventListener('click', () => this.applyPreset(p.id));
@@ -598,14 +600,14 @@ export class Workshop {
     el('p', 'ws-note ws-stat-note', r);
     const sig = el('div', 'ws-row ws-field ws-sig-row', r);
     sig.dataset.field = 'signature';
-    el('span', 'ws-label', sig, 'Pouvoir');
+    el('span', 'ws-label', sig, t('ws.power'));
     const prev = el('button', 'ws-arrow', sig, '‹');
     prev.type = 'button';
-    prev.setAttribute('aria-label', 'Pouvoir précédent');
+    prev.setAttribute('aria-label', t('ws.powerPrev'));
     el('span', 'ws-value', sig);
     const next = el('button', 'ws-arrow', sig, '›');
     next.type = 'button';
-    next.setAttribute('aria-label', 'Pouvoir suivant');
+    next.setAttribute('aria-label', t('ws.powerNext'));
     prev.addEventListener('click', () => this.cycleSignature(-1));
     next.addEventListener('click', () => this.cycleSignature(1));
     el('p', 'ws-note ws-sig-desc', r);
@@ -630,7 +632,7 @@ export class Workshop {
     const before = this.draft.stats;
     const after = adjustStat(before, key, dir);
     if (after === before) {
-      this.setMessage(dir > 0 ? 'Impossible : budget de points ou plafond Vitesse + Accélération (7) atteint.' : 'Minimum atteint.', 'error');
+      this.setMessage(dir > 0 ? t('ws.cap') : t('ws.min'), 'error');
       return;
     }
     this.draft.stats = after;
@@ -652,37 +654,37 @@ export class Workshop {
     });
     const note = this.rowsEl.querySelector('.ws-stat-note');
     if (note)
-      note.innerHTML = `Gabarit <b>${categoryOf(st)}</b> · points restants : <b>${statPointsLeft(st)}</b>. Budget fixe de 12 points comme tous les pilotes : un point gagné ici est perdu ailleurs (Vitesse + Accélération ≤ 7).`;
+      note.innerHTML = t('ws.note', { cat: categoryName(categoryOf(st)), left: statPointsLeft(st) });
     const sigId = CUSTOM_SIGNATURE_IDS[this.draft.signature];
     const src = CHARACTERS.find((c) => c.id === sigId);
     const val = this.rowsEl.querySelector<HTMLElement>('.ws-sig-row .ws-value');
-    if (val && src) val.innerHTML = `${signatureIconSvg(src.signature.icon, 22)}<span>${src.signature.name}</span>`;
+    if (val && src) val.innerHTML = `${signatureIconSvg(src.signature.icon, 22)}<span>${sigName(src)}</span>`;
     const desc = this.rowsEl.querySelector('.ws-sig-desc');
-    if (desc && src) desc.textContent = `${src.signature.short ?? src.signature.name} (recharge ${src.signature.cooldown} s).`;
+    if (desc && src) desc.textContent = t('ws.sigDesc', { text: sigShort(src), s: src.signature.cooldown });
   }
 
   private shareRows(): void {
     const r = this.rowsEl;
     const valid = validateCustomDriver(this.draft).ok;
     const code = valid ? customDriverToCode(this.draft) : '';
-    el('p', 'ws-note', r, 'Partage ton pilote avec un code compact : ton ami le colle ici dans son Atelier. (En ligne, un pilote perso s’affiche pour l’instant comme un pilote par défaut.)');
-    const ex = el('div', 'ws-row ws-export', r, '<span class="ws-label">Mon code</span>');
+    el('p', 'ws-note', r, t('ws.share'));
+    const ex = el('div', 'ws-row ws-export', r, `<span class="ws-label">${t('ws.myCode')}</span>`);
     const out = el('input', 'ws-code', ex);
     out.readOnly = true;
-    out.value = valid ? code : 'Corrige le nom pour obtenir un code';
+    out.value = valid ? code : t('ws.fixName');
     out.dataset.testid = 'ws-export-code';
-    out.setAttribute('aria-label', 'Code de partage');
-    const copy = el('button', 'ws-btn ws-copy', ex, 'Copier');
+    out.setAttribute('aria-label', t('ws.codeLabel'));
+    const copy = el('button', 'ws-btn ws-copy', ex, t('ws.copy'));
     copy.type = 'button';
     copy.disabled = !valid;
     copy.addEventListener('click', () => this.copyCode(code, out));
-    const im = el('div', 'ws-row ws-import', r, '<span class="ws-label">Importer</span>');
+    const im = el('div', 'ws-row ws-import', r, `<span class="ws-label">${t('ws.import')}</span>`);
     const inp = el('input', 'ws-code ws-code-in', im);
     inp.placeholder = 'EK2.…';
     inp.autocomplete = 'off';
     inp.spellcheck = false;
     inp.dataset.testid = 'ws-import-code';
-    inp.setAttribute('aria-label', 'Code à importer');
+    inp.setAttribute('aria-label', t('ws.importLabel'));
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -692,7 +694,7 @@ export class Workshop {
         inp.blur();
       }
     });
-    const go = el('button', 'ws-btn ws-import-go', im, 'Importer');
+    const go = el('button', 'ws-btn ws-import-go', im, t('ws.import'));
     go.type = 'button';
     go.dataset.testid = 'ws-import-go';
     go.addEventListener('click', () => this.importCode(inp.value));
@@ -701,13 +703,13 @@ export class Workshop {
 
   private copyCode(code: string, out: HTMLInputElement): void {
     out.select();
-    const done = (): void => this.setMessage('Code copié !', 'ok');
+    const done = (): void => this.setMessage(t('ws.copied'), 'ok');
     try {
       const clip = navigator.clipboard;
-      if (clip) void clip.writeText(code).then(done, () => this.setMessage('Sélectionne le code et copie-le (⌘C / Ctrl+C).'));
-      else this.setMessage('Sélectionne le code et copie-le (⌘C / Ctrl+C).');
+      if (clip) void clip.writeText(code).then(done, () => this.setMessage(t('ws.copyHand')));
+      else this.setMessage(t('ws.copyHand'));
     } catch {
-      this.setMessage('Sélectionne le code et copie-le (⌘C / Ctrl+C).');
+      this.setMessage(t('ws.copyHand'));
     }
   }
 
@@ -720,9 +722,9 @@ export class Workshop {
       b.addEventListener('click', fn);
       return b;
     };
-    const save = mk('ws-save', 'Enregistrer', () => this.save());
+    const save = mk('ws-save', t('ws.save'), () => this.save());
     save.dataset.testid = 'ws-save';
-    if (this.slot >= 0) mk('ws-delete', this.confirmDelete ? 'Confirmer la suppression' : 'Supprimer', () => this.remove()).dataset.testid = 'ws-delete';
+    if (this.slot >= 0) mk('ws-delete', this.confirmDelete ? t('ws.deleteSure') : t('ws.delete'), () => this.remove()).dataset.testid = 'ws-delete';
     if (this.lines.length) this.collectLines();
   }
 
@@ -838,7 +840,7 @@ export class Workshop {
     if (a === 'back') {
       if (this.dirty && !this.untouched && !this.confirmLeave) {
         this.confirmLeave = true;
-        this.setMessage('Modifications non enregistrées : « Enregistrer », ou « ← Retour » encore pour quitter sans enregistrer.', 'error');
+        this.setMessage(t('ws.leave'), 'error');
         this.onUiSound?.('back');
         return;
       }

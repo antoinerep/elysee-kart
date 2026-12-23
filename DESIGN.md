@@ -1036,6 +1036,16 @@ Constat et captures : `docs/REVUE-ECRANS.md`. Tout nouvel écran les suit (`src/
 
 En ligne, « ← Retour » du salon ramène à « En ligne ». Si l'hôte n'est pas seul, un second appui dans les 4 s confirme, car le salon ferme pour tous.
 
+### 8.4 Langues : français et anglais (2026-12-23)
+- **Choix** : à la première visite, français pour un navigateur `fr*`, anglais pour tout le reste. Bouton discret 🌐 au pied du titre et carte dans « Options » : ils affichent l'autre langue, la mémorisent (`elysee-kart.lang`) et rechargent la page. Rien en pause ni en course. `<html lang>` suit. `?lang=en` sert aux tests et aux liens. L'allemand n'est ni proposé ni détecté.
+- **Source** : le français. `t('clé', { n })` (`src/i18n/`) est typé sur le dictionnaire français, embarqué et repli ; l'anglais est chargé à la demande, avant les modules du jeu. Aucun texte n'est cherché dans la boucle de jeu.
+- **Ton anglais** : britannique, drôle, compris sans connaître la politique française ; jamais plus dur que le français. Noms des pilotes et des circuits gardés ; villes sous leur nom anglais (London, Rome…).
+- **Répliques** : une vraie citation reste en français, suivie de « (translation: …) », jamais une traduction entre guillemets. Une blague inventée est simplement traduite.
+- **Textes légaux et cookies** : traduction fidèle, avec la mention que la version française fait foi.
+- **En ligne** : le protocole ne change pas. Avis de l'hôte, pseudos par défaut et noms de salons circulent en français et sont traduits à l'affichage (`wire.ts`, `content/enWire.ts`) : Français et Anglais jouent ensemble.
+- **Fiches des pilotes** : `src/data/characters.ts` fait foi ; tout changement de statut, de signature ou de valeur se reporte dans `content/enRoster.ts` (nombres comparés par `tests/unit/i18n.test.ts`).
+- **Étape 2 (à faire)** : affichage en course, bandeau d'info, sous-titres, tutoriel, noms de lieux.
+
 ---
 
 ## 9. Contrôles

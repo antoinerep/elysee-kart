@@ -10,6 +10,7 @@ import { npubEncode, nsecEncode } from 'nostr-tools/nip19';
 import { ADMIN_STORAGE_KEY } from './config';
 import { parseSecretKey, type KeyValueStore } from './identity';
 import { buildModTemplate, type ModActionKind, type SignedEvent } from './model';
+import { t } from '../i18n';
 
 function toHex(b: Uint8Array): string {
   let s = '';
@@ -98,7 +99,7 @@ export class AdminKey {
 
   /** Signe une action de modération (masquer / rétablir un retour `e` ou un auteur `p`). */
   signAction(target: { type: 'e' | 'p'; value: string }, action: ModActionKind, reason: string, nowSec = Math.floor(Date.now() / 1000)): SignedEvent {
-    if (!this.sk) throw new Error('Aucune clé d’admin sur cet appareil.');
+    if (!this.sk) throw new Error(t('ad.noKey'));
     const e = finalizeEvent(buildModTemplate(target, action, reason, nowSec), fromHex(this.sk));
     return { id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig };
   }

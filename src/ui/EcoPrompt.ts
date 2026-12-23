@@ -2,6 +2,8 @@
  * Proposition d'économie de batterie : appareil débranché et batterie basse, quand le navigateur donne l'information
  * (Chrome, Android ; ni Safari ni Firefox). Jamais imposée, jamais pendant une course, une seule fois par visite.
  */
+import { t } from '../i18n';
+
 export interface BatteryLike {
   readonly charging: boolean;
   readonly level: number;
@@ -32,7 +34,7 @@ export class EcoPrompt {
     this.el.className = 'eco-prompt hidden';
     this.el.setAttribute('role', 'status');
     this.text = document.createElement('span');
-    this.el.append(this.text, this.button('Activer', 'eco-yes', true), this.button('Non merci', 'eco-no', false));
+    this.el.append(this.text, this.button(t('eco.yes'), 'eco-yes', true), this.button(t('eco.no'), 'eco-no', false));
     root.appendChild(this.el);
     const get = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
     if (typeof get === 'function') void get.call(navigator).then((b) => this.bind(b), () => undefined);
@@ -49,7 +51,7 @@ export class EcoPrompt {
   refresh(): void {
     const b = this.battery;
     const show = b !== null && this.host.calm() && shouldOfferEco(b, this.host.eco, this.answered);
-    if (show && b) this.text.textContent = `Batterie à ${Math.round(b.level * 100)} % : passer en économie de batterie ? (30 images/s, qualité basse)`;
+    if (show && b) this.text.textContent = t('eco.ask', { n: Math.round(b.level * 100) });
     this.el.classList.toggle('hidden', !show);
   }
 

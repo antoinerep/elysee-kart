@@ -14,6 +14,7 @@ import { backButton } from './screenBar';
 import { getA11yPrefs, updateA11yPrefs, type ColorBlindMode } from './a11yPrefs';
 import { CVD_MODE_ORDER, CVD_MODE_SCIENCE, CVD_QUESTION, CVD_SAMPLE_H, CVD_SAMPLE_W, CVD_TEST_DISCLAIMER, drawCvdSample } from './cvdHelp';
 import { CVD_MODE_NAMES, CVD_NOTHING, buildCvdPlates, diagnoseCvd, drawCvdPlate, type CvdDiagnosis, type CvdPlate } from './cvdPlates';
+import { t } from '../i18n';
 
 /** Facteur de résolution des canvas (net sur écran Retina). */
 const CANVAS_SCALE = 2;
@@ -83,7 +84,7 @@ export class ColorBlindPicker {
     this.root.dataset.testid = 'cvd-pick';
 
     const top = el('div', 'cvd-top');
-    top.appendChild(el('h3', 'ek-title', 'Mode daltonien : le petit test'));
+    top.appendChild(el('h3', 'ek-title', t('cvd.title')));
     this.progressEl = el('span', 'cvd-progress');
     this.progressEl.dataset.testid = 'cvd-progress';
     top.appendChild(this.progressEl);
@@ -114,7 +115,7 @@ export class ColorBlindPicker {
     this.plateStep.appendChild(el('p', 'cvd-q', CVD_QUESTION));
     const pad = el('div', 'cvd-pad');
     for (let i = 0; i < 4; i++) {
-      const b = button(i === 3 ? 'cvd-choice cvd-nothing' : 'cvd-choice', i === 3 ? 'Je ne vois rien' : '', `cvd-choice-${i}`);
+      const b = button(i === 3 ? 'cvd-choice cvd-nothing' : 'cvd-choice', i === 3 ? t('cvd.nothing') : '', `cvd-choice-${i}`);
       if (i === 3) b.dataset.value = CVD_NOTHING;
       pad.appendChild(b);
       this.choiceBtns.push(b);
@@ -130,15 +131,15 @@ export class ColorBlindPicker {
     this.previewCap = el('p', 'cvd-cap');
     this.resultStep.appendChild(this.previewCap);
     const actions = el('div', 'cvd-actions');
-    this.applyBtn = button('cvd-apply', 'Appliquer', 'cvd-apply');
-    this.redoBtn = button('cvd-redo', 'Refaire', 'cvd-redo');
+    this.applyBtn = button('cvd-apply', t('cvd.apply'), 'cvd-apply');
+    this.redoBtn = button('cvd-redo', t('cvd.redo'), 'cvd-redo');
     actions.append(this.applyBtn, this.redoBtn);
     this.resultStep.appendChild(actions);
     side.appendChild(this.resultStep);
 
     // ── Accès direct aux 4 modes ──
     const direct = el('div', 'cvd-direct');
-    direct.appendChild(el('span', 'cvd-direct-label', 'Je connais déjà mon mode :'));
+    direct.appendChild(el('span', 'cvd-direct-label', t('cvd.direct')));
     const modes = el('div', 'cvd-modes');
     for (const m of CVD_MODE_ORDER) {
       const b = button('cvd-mode', '', `cvd-mode-${m}`);
@@ -152,7 +153,7 @@ export class ColorBlindPicker {
     side.appendChild(direct);
     side.appendChild(el('p', 'cvd-disclaimer', CVD_TEST_DISCLAIMER));
 
-    this.root.appendChild(el('p', 'menu-hint cvd-hint', '↑ ↓ ← → choisir · Entrée valider · Échap revenir'));
+    this.root.appendChild(el('p', 'menu-hint cvd-hint', t('cvd.hint')));
 
     // Souris / doigt.
     this.choiceBtns.forEach((b) => this.bindClick(b, () => this.answer(b.dataset.value ?? '')));
@@ -204,8 +205,8 @@ export class ColorBlindPicker {
     this.resultStep.classList.add('hidden');
     this.plateCanvas.classList.remove('hidden');
     this.previewCanvas.classList.add('hidden');
-    this.progressEl.textContent = `Planche ${this.index + 1} / ${this.plates.length}`;
-    this.plateCanvas.setAttribute('aria-label', `Planche ${this.index + 1} sur ${this.plates.length} : un cercle de pastilles de couleur`);
+    this.progressEl.textContent = t('cvd.progress', { i: this.index + 1, n: this.plates.length });
+    this.plateCanvas.setAttribute('aria-label', t('cvd.plateLabel', { i: this.index + 1, n: this.plates.length }));
     this.plateCanvas.dataset.kind = p.kind;
     const ctx = this.plateCanvas.getContext('2d');
     if (ctx) {
@@ -234,12 +235,12 @@ export class ColorBlindPicker {
     this.resultStep.classList.remove('hidden');
     this.plateCanvas.classList.add('hidden');
     this.previewCanvas.classList.remove('hidden');
-    this.progressEl.textContent = 'Résultat';
+    this.progressEl.textContent = t('cvd.result');
     this.resultEl.textContent = r.text;
     this.resultEl.dataset.mode = r.mode;
     const name = CVD_MODE_NAMES[r.mode];
-    this.previewCap.textContent = `Aperçu : le jeu en mode «\u00a0${name}\u00a0».`;
-    this.previewCanvas.setAttribute('aria-label', `Aperçu du jeu en mode ${name}`);
+    this.previewCap.textContent = t('cvd.preview', { mode: name });
+    this.previewCanvas.setAttribute('aria-label', t('cvd.previewLabel', { mode: name }));
     this.previewCanvas.dataset.mode = r.mode;
     const ctx = this.previewCanvas.getContext('2d');
     if (ctx) {
@@ -317,7 +318,7 @@ export class ColorBlindPicker {
       b.classList.toggle('suggested', !!this.result && this.result.mode === m);
     }
     const done = this.applied && !!this.result && cur === this.result.mode;
-    this.applyBtn.textContent = this.result ? (done ? `Mode «\u00a0${CVD_MODE_NAMES[this.result.mode]}\u00a0» appliqué ✓` : `Appliquer «\u00a0${CVD_MODE_NAMES[this.result.mode]}\u00a0»`) : 'Appliquer';
+    this.applyBtn.textContent = this.result ? t(done ? 'cvd.applied' : 'cvd.applyMode', { mode: CVD_MODE_NAMES[this.result.mode] }) : t('cvd.apply');
     this.applyBtn.classList.toggle('done', done);
     const all = [...this.choiceBtns, this.applyBtn, this.redoBtn, ...this.modeBtns.values()];
     for (const b of all) b.classList.remove('selected');

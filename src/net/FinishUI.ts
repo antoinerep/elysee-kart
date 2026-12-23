@@ -5,19 +5,20 @@
  */
 import type { MenuAction } from '../core/Input';
 import type { RaceManager } from '../core/RaceManager';
+import { t } from '../i18n';
 
 /** Textes regroupés pour la traduction. */
 const TEXT = {
-  watching: (name: string): string => `Vous regardez ${name}`,
-  help: '← → : changer · Entrée : classement',
-  standings: 'Classement',
-  prev: 'Joueur précédent',
-  next: 'Joueur suivant',
-  confirm: (n: number): string => (n > 1 ? `${n} joueurs roulent encore. Terminer la course pour tout le monde ?` : 'Un joueur roule encore. Terminer la course pour tout le monde ?'),
-  keep: 'Les laisser finir',
-  end: 'Terminer pour tout le monde',
-  idle: (who: string, s: number): string => `${who}Avancez ! Sans mouvement, un stagiaire prend le volant dans ${s} s`,
-  replaced: (who: string): string => `${who}Vous étiez immobile : un stagiaire finit la course`,
+  watching: (name: string): string => t('net.fin.watching', { name }),
+  help: t('net.fin.help'),
+  standings: t('net.fin.standings'),
+  prev: t('net.fin.prev'),
+  next: t('net.fin.next'),
+  confirm: (n: number): string => (n > 1 ? t('net.fin.confirm', { n }) : t('net.fin.confirm1')),
+  keep: t('net.fin.keep'),
+  end: t('net.fin.end'),
+  idle: (who: string, s: number): string => t('net.fin.idle', { who, s }),
+  replaced: (who: string): string => t('net.fin.replaced', { who }),
 } as const;
 
 function el(tag: string, cls: string, parent: HTMLElement, text = ''): HTMLElement {

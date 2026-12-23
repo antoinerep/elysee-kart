@@ -5,7 +5,7 @@
  */
 import type { CharacterDef, Difficulty, TeamChoice, TrackVariantId } from '../core/types';
 import { campOf, duoAllied, resolveChoice, TEAM_CHOICES } from '../core/teams';
-import { TEAM_CHEVRONS, TEAM_NAMES, TEAM_TEXTS, teamChip } from './teamTexts';
+import { TEAM_NAMES, TEAM_SIDES, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { MenuAction } from '../core/Input';
 import './menus.css';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
@@ -42,6 +42,8 @@ import {
   TUTORIAL_PROMPT,
   type EntryText,
 } from './menuTexts';
+import { fmtDate, otherLang, switchLang, t } from '../i18n';
+import { playerTag } from '../i18n/names';
 
 export type MenuScreen = 'title' | HubId | 'character' | 'track' | 'powers' | 'records' | 'battle';
 /** Sous-menus du titre. */
@@ -95,9 +97,9 @@ export interface MenuSelection {
 /** Contre-la-montre — fantôme affronté. */
 export type TimeTrialGhostChoice = 'lap' | 'race' | 'none';
 const GHOST_CHOICES: readonly { id: TimeTrialGhostChoice; label: string }[] = [
-  { id: 'lap', label: 'Fantôme du meilleur tour' },
-  { id: 'race', label: 'Fantôme de la meilleure course' },
-  { id: 'none', label: 'Aucun fantôme' },
+  { id: 'lap', label: t('ghost.lap') },
+  { id: 'race', label: t('ghost.race') },
+  { id: 'none', label: t('ghost.none') },
 ];
 /** Catégorie des records du contre-la-montre (cf. src/ghost/GhostDirector). */
 const TT_CATEGORY = 'tt';
@@ -127,10 +129,10 @@ function loadLaps(): number {
  * parallèle : cast local tant que le contrat n'est pas fusionné.
  */
 export const DIFFICULTY_CHOICES: readonly { id: Difficulty; title: string; tag: string; hint: string }[] = [
-  { id: '50cc', title: 'Détente', tag: '50cc', hint: 'Pour découvrir : bots tranquilles' },
-  { id: '100cc', title: 'Campagne', tag: '100cc', hint: 'Les bots driftent et se battent' },
-  { id: '150cc', title: 'Présidentielle', tag: '150cc', hint: 'Rapide, bots affûtés' },
-  { id: 'elysee' as Difficulty, title: 'Élysée', tag: '200cc', hint: 'Les bots ne pardonnent rien' },
+  { id: '50cc', title: t('diff.50cc'), tag: '50cc', hint: t('diff.50cc.hint') },
+  { id: '100cc', title: t('diff.100cc'), tag: '100cc', hint: t('diff.100cc.hint') },
+  { id: '150cc', title: t('diff.150cc'), tag: '150cc', hint: t('diff.150cc.hint') },
+  { id: 'elysee' as Difficulty, title: t('diff.elysee'), tag: '200cc', hint: t('diff.elysee.hint') },
 ];
 const DIFFICULTIES: Difficulty[] = DIFFICULTY_CHOICES.map((d) => d.id);
 export const DIFFICULTY_STORAGE_KEY = 'elysee-kart.difficulty';
@@ -149,9 +151,9 @@ function loadDifficulty(): number {
 function onPress(e: HTMLElement, fn: () => void): void {
   e.addEventListener('pointerdown', fn);
 }
-/** Au doigt : bouton de validation de l'écran pilote (texte regroupé pour la traduction). */
-const PICK_LABEL = 'Choisir';
-const TAP_AGAIN = 'Touche encore pour choisir';
+/** Au doigt : bouton de validation de l'écran pilote. */
+const PICK_LABEL = t('menu.pick');
+const TAP_AGAIN = t('menu.tapAgain');
 /** Téléphone en paysage : grille de 5 colonnes à gauche, fiche fixe à droite (même seuil que `driverPicker.css`). */
 const PHONE_QUERY = '(max-height: 500px)';
 const PHONE_COLS = 5;
@@ -339,10 +341,10 @@ export class Menus {
     this.starsCanvas = this.title.querySelector('.title-stars') as HTMLCanvasElement;
     const at = (cls: string): HTMLElement => this.title.querySelector(`.${cls}`) as HTMLElement;
     this.titleGroup = new MenuGroup(this.title);
-    const button = (group: MenuGroup, id: string, parent: HTMLElement, cls: string, t: EntryText, run: () => void, html = t.label): HTMLButtonElement => {
+    const button = (group: MenuGroup, id: string, parent: HTMLElement, cls: string, text: EntryText, run: () => void, html = text.label): HTMLButtonElement => {
       const b = el('button', cls, parent, html);
       b.type = 'button';
-      if (t.hint) b.title = t.hint;
+      if (text.hint) b.title = text.hint;
       group.add(id, b, run);
       return b;
     };
@@ -365,6 +367,7 @@ export class Menus {
     button(tg, 'options', at('title-entries'), 'menu-btn options-btn', TITLE_ENTRIES.options, () => this.openHub('options'));
     button(tg, 'about', at('title-foot'), 'title-link about-btn', TITLE_FOOTER.about, () => this.onAbout?.());
     button(tg, 'feedback', at('title-foot'), 'title-link feedback-btn', TITLE_FOOTER.feedback, () => this.onFeedback?.());
+    button(tg, 'lang', at('title-foot'), 'title-link lang-link', TITLE_FOOTER.lang, () => switchLang(otherLang()), `<span aria-hidden="true">🌐</span> <span class="lang-word">${TITLE_FOOTER.lang.label}</span><span class="lang-code">${otherLang().toUpperCase()}</span>`).lang = otherLang();
     at('satire-link').addEventListener('click', () => this.onAbout?.());
     this.muteButton = button(tg, 'mute', this.title, 'mute-btn', { label: muteIcon(false), hint: MUTE_TEXTS.hint }, () => this.onMute?.());
 
@@ -376,8 +379,8 @@ export class Menus {
       this.bar(screen, box, el('h2', '', box, title));
       return { group, cards: el('div', 'hub-cards', box), box };
     };
-    const card = (h: { group: MenuGroup; cards: HTMLElement }, id: string, cls: string, t: EntryText, run: () => void): HTMLButtonElement =>
-      hubCard(h.group, h.cards, id, cls, t, run);
+    const card = (h: { group: MenuGroup; cards: HTMLElement }, id: string, cls: string, text: EntryText, run: () => void): HTMLButtonElement =>
+      hubCard(h.group, h.cards, id, cls, text, run);
 
     const play = hub('play', PLAY_TITLE);
     card(play, 'race', 'solo-btn', PLAY_ENTRIES.race, () => this.pickDriver(1));
@@ -411,6 +414,7 @@ export class Menus {
     card(options, 'records', 'records-btn', OPTIONS_ENTRIES.records, () => this.show('records'));
     // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
     this.cookiesButton = card(options, 'cookies', 'cookies-btn ek-consent-link hidden', OPTIONS_ENTRIES.cookies, () => this.onCookies?.());
+    card(options, 'lang', 'lang-card', OPTIONS_ENTRIES.lang, () => switchLang(otherLang()));
     for (const h of [play, party, options]) el('p', 'menu-hint', h.box, HUB_KEYS_HINT);
     this.hubs = { play: play.group, party: party.group, options: options.group };
 
@@ -430,12 +434,12 @@ export class Menus {
       'div',
       'menu-box battle-box',
       this.battleScreen,
-      '<h2>Bataille — Le Grand Débat</h2><p class="menu-hint">Plateau TV, 8 pilotes, 3 ballons « points de sondage » chacun. Touché = un ballon en moins. Dernier debout ou plus de ballons après 3 minutes !</p>',
+      `<h2>${t('bsetup.title')}</h2><p class="menu-hint">${t('bsetup.text')}</p>`,
     );
     this.bar(this.battleScreen, bbox, bbox.querySelector('h2'));
-    const prow = el('div', 'diff-row battle-players', bbox, '<span>Joueurs</span>');
+    const prow = el('div', 'diff-row battle-players', bbox, `<span>${t('ui.players')}</span>`);
     [1, 2].forEach((n, i) => {
-      const b = el('div', 'diff-btn battle-players-btn', prow, n === 1 ? '1 joueur' : '2 joueurs (écran partagé)');
+      const b = el('div', 'diff-btn battle-players-btn', prow, n === 1 ? t('ui.onePlayer') : t('bsetup.duo'));
       b.addEventListener('click', () => {
         this.battleRow = 0;
         this.battlePlayers = n;
@@ -443,7 +447,7 @@ export class Menus {
       });
       this.battlePlayerButtons[i] = b;
     });
-    const brow = el('div', 'diff-row battle-diffs', bbox, '<span>Difficulté</span>');
+    const brow = el('div', 'diff-row battle-diffs', bbox, `<span>${t('ui.difficulty')}</span>`);
     DIFFICULTY_CHOICES.forEach((d, i) => {
       const b = el('div', 'diff-btn battle-diff-btn', brow, `${d.title} <small>${d.tag}</small>`);
       b.addEventListener('click', () => {
@@ -453,17 +457,17 @@ export class Menus {
       });
       this.battleDiffButtons.push(b);
     });
-    this.battleGo = el('button', 'menu-btn battle-go', bbox, 'Choisir les pilotes');
+    this.battleGo = el('button', 'menu-btn battle-go', bbox, t('bsetup.go'));
     this.battleGo.addEventListener('click', () => this.battleNav('confirm', true));
-    el('p', 'menu-hint', bbox, '<kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
+    el('p', 'menu-hint', bbox, t('hint.rows'));
 
     // ── Pouvoirs (6 objets + 16 signatures) ──
     this.powersScreen = el('div', 'overlay menu powers hidden', root);
-    const pbox = el('div', 'menu-box powers-box', this.powersScreen, '<h2>Pouvoirs</h2><p class="menu-hint powers-keys"></p>');
+    const pbox = el('div', 'menu-box powers-box', this.powersScreen, `<h2>${t('title.powers')}</h2><p class="menu-hint powers-keys"></p>`);
     const powersKeys = (): void => {
       const b = bindingsFor('solo');
       const k = pbox.querySelector('.powers-keys');
-      if (k) k.innerHTML = `Objets communs (boîtes « ? », touche <kbd>${keyLabel(b.item[0] ?? 'KeyX')}</kbd>) puis signatures (jauge pleine, touche <kbd>${keyLabel(b.signature[0] ?? 'KeyC')}</kbd>).`;
+      if (k) k.innerHTML = t('powers.keys', { item: keyLabel(b.item[0] ?? 'KeyX'), sig: keyLabel(b.signature[0] ?? 'KeyC') });
     };
     powersKeys();
     onKeysChange(powersKeys);
@@ -479,18 +483,18 @@ export class Menus {
       );
     }
     this.bar(this.powersScreen, pbox, pbox.querySelector('h2'));
-    el('p', 'menu-hint', pbox, '<kbd>↑</kbd><kbd>↓</kbd> défiler · <kbd>Échap</kbd> / <kbd>Entrée</kbd> retour');
+    el('p', 'menu-hint', pbox, t('hint.scroll'));
 
     // ── Records ──
     this.recordsScreen = el('div', 'overlay menu records hidden', root);
-    const rbox = el('div', 'menu-box records-box', this.recordsScreen, '<h2>Records</h2>');
+    const rbox = el('div', 'menu-box records-box', this.recordsScreen, `<h2>${t('title.records')}</h2>`);
     this.bar(this.recordsScreen, rbox, rbox.querySelector('h2'));
-    this.recTrackRow = el('div', 'diff-row rec-tracks', rbox, '<span>Circuit</span>');
-    this.recDiffRow = el('div', 'diff-row rec-diffs', rbox, '<span>Difficulté</span>');
+    this.recTrackRow = el('div', 'diff-row rec-tracks', rbox, `<span>${t('ui.track')}</span>`);
+    this.recDiffRow = el('div', 'diff-row rec-diffs', rbox, `<span>${t('ui.difficulty')}</span>`);
     this.recTrackIds = tracks.filter((t) => t.available).map((t) => t.id);
     this.recTrackIds.forEach((id, i) => {
-      const t = tracks.find((x) => x.id === id);
-      const b = el('div', 'diff-btn rec-track-btn', this.recTrackRow, t ? t.city : id);
+      const tr = tracks.find((x) => x.id === id);
+      const b = el('div', 'diff-btn rec-track-btn', this.recTrackRow, tr?.city ?? id);
       b.addEventListener('click', () => {
         this.recRow = 0;
         this.recTrack = i;
@@ -505,7 +509,7 @@ export class Menus {
         this.renderRecords();
       });
     });
-    const ttTab = el('div', 'diff-btn rec-diff-btn rec-tt-btn', this.recDiffRow, 'Contre-la-montre <small>150cc</small>');
+    const ttTab = el('div', 'diff-btn rec-diff-btn rec-tt-btn', this.recDiffRow, `${t('title.tt')} <small>150cc</small>`);
     ttTab.addEventListener('click', () => {
       this.recRow = 1;
       this.recDiff = DIFFICULTIES.length;
@@ -513,29 +517,29 @@ export class Menus {
     });
     this.recBody = el('div', 'records-body', rbox);
     const rbtns = el('div', 'menu-buttons rec-buttons', rbox);
-    this.recClear = el('button', 'menu-btn rec-clear', rbtns, 'Effacer les records');
+    this.recClear = el('button', 'menu-btn rec-clear', rbtns, t('rec.clear'));
     this.recClear.addEventListener('click', () => {
       this.recRow = 2;
       this.recBtn = 1; // « Annuler » par défaut
       this.recConfirm = true;
       this.renderRecords();
     });
-    this.recConfirmBox = el('div', 'rec-confirm hidden', rbox, '<p><b>Effacer TOUS les records ?</b> Cette action est définitive.</p>');
+    this.recConfirmBox = el('div', 'rec-confirm hidden', rbox, `<p>${t('rec.confirm')}</p>`);
     const cb = el('div', 'menu-buttons', this.recConfirmBox);
-    this.recYes = el('button', 'menu-btn rec-yes', cb, 'Oui, effacer');
-    this.recNo = el('button', 'menu-btn rec-no', cb, 'Annuler');
+    this.recYes = el('button', 'menu-btn rec-yes', cb, t('rec.yes'));
+    this.recNo = el('button', 'menu-btn rec-no', cb, t('ui.cancel'));
     this.recYes.addEventListener('click', () => this.clearRecords());
     this.recNo.addEventListener('click', () => {
       this.recConfirm = false;
       this.renderRecords();
     });
-    el('p', 'menu-hint', rbox, '<kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
+    el('p', 'menu-hint', rbox, t('hint.rows'));
 
     // ── Personnage ──
     this.charScreen = el('div', 'overlay menu hidden', root);
     const cbox = el('div', 'menu-box char-box', this.charScreen);
     this.charBox = cbox;
-    this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
+    this.charTitle = el('h2', '', cbox, t('menu.pickDriver'));
     this.bar(this.charScreen, cbox, this.charTitle);
     window.addEventListener('pointerdown', (e) => (this.lastPointer = e.pointerType), true);
     this.picker = new DriverPicker(cbox, {
@@ -556,15 +560,14 @@ export class Menus {
     this.teamRow = el('div', 'team-row', bottom);
     this.teamRow.dataset.testid = 'team-row';
     this.teamLabel = el('span', '', this.teamRow);
-    for (const t of TEAM_CHOICES) {
-      const text = t === 'auto' ? TEAM_TEXTS.auto : t === 'gauche' ? `${TEAM_CHEVRONS.gauche} Gauche` : `Droite ${TEAM_CHEVRONS.droite}`;
-      const b = el('button', `team-btn ${t}`, this.teamRow, text);
+    for (const team of TEAM_CHOICES) {
+      const b = el('button', `team-btn ${team}`, this.teamRow, team === 'auto' ? TEAM_TEXTS.auto : TEAM_SIDES[team]);
       b.type = 'button';
       b.tabIndex = -1; // flèches et Entrée passent par `nav`
-      b.dataset.team = t;
+      b.dataset.team = team;
       b.addEventListener('click', () => {
         const go = this.teamStep;
-        this.selectTeam(t);
+        this.selectTeam(team);
         this.teamChosen = true;
         b.blur();
         if (go) this.confirmChar();
@@ -579,7 +582,7 @@ export class Menus {
     this.pickButton.addEventListener('click', () => this.confirmChar());
     this.charKeys = el('div', 'char-keys hidden', cbox);
     // 2 joueurs : partage de l'écran (haut/bas, gauche/droite, auto) — persisté, aussi réglable en pause.
-    this.splitRow = el('div', 'diff-row split-row hidden', cbox, '<span>Partage <small class="kb-only">(<kbd>V</kbd>)</small></span>');
+    this.splitRow = el('div', 'diff-row split-row hidden', cbox, `<span>${t('menu.split')}</span>`);
     SPLIT_PREF_ORDER.forEach((p) => {
       const b = el('div', `diff-btn split-btn split-${p}`, this.splitRow, SPLIT_PREF_LABELS[p]);
       b.dataset.pref = p;
@@ -593,19 +596,19 @@ export class Menus {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && this.screen === 'character' && this.players > 1) setSplitPref(nextSplitPref()); // ⌘V = coller
     });
-    el('p', 'menu-hint', cbox, '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour');
+    el('p', 'menu-hint', cbox, t('hint.grid'));
 
     // ── Circuit + difficulté ──
     this.trackScreen = el('div', 'overlay menu hidden', root);
-    const tbox = el('div', 'menu-box', this.trackScreen, '<h2>Choisis ton circuit</h2>');
+    const tbox = el('div', 'menu-box', this.trackScreen, `<h2>${t('menu.pickTrack')}</h2>`);
     this.bar(this.trackScreen, tbox, tbox.querySelector('h2'));
     const tlist = el('div', 'track-list', tbox);
     // Grille sur 2 rangées (3 au-delà de 14 circuits) : l'écran tient sans défilement même avec les villes à venir.
     tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(7, Math.ceil(tracks.length / 2)))));
-    tracks.forEach((t, i) => {
-      const card = el('div', `track-card${t.available ? '' : ' soon'}`, tlist);
-      card.innerHTML = `<div class="track-city">${t.city}</div><div class="track-name">${t.name}</div>${
-        t.available ? '<div class="track-rec"></div>' : `<div class="track-soon">Bientôt (${t.milestone})</div>`
+    tracks.forEach((tr, i) => {
+      const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
+      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${
+        tr.available ? '<div class="track-rec"></div>' : `<div class="track-soon">${t('menu.soon', { m: tr.milestone })}</div>`
       }`;
       const hover = (): void => {
         this.trackRow = 0;
@@ -616,12 +619,12 @@ export class Menus {
       onPress(card, hover);
       card.addEventListener('click', () => {
         this.selectTrack(i);
-        if (this.tapConfirms(`track${i}`) && t.available) this.launch();
+        if (this.tapConfirms(`track${i}`) && tr.available) this.launch();
       });
       this.trackCards.push(card);
     });
-    this.variantRow = el('div', 'diff-row variant-row', tbox, '<span>Variante</span>');
-    const drow = el('div', 'diff-row diff-levels', tbox, '<span>Difficulté</span>');
+    this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span>`);
+    const drow = el('div', 'diff-row diff-levels', tbox, `<span>${t('ui.difficulty')}</span>`);
     DIFFICULTY_CHOICES.forEach((d, i) => {
       const b = el(
         'div',
@@ -638,9 +641,9 @@ export class Menus {
       onPress(b, pick);
       this.diffButtons.push(b);
     });
-    const lrow = el('div', 'diff-row laps-row', tbox, '<span>Tours</span>');
+    const lrow = el('div', 'diff-row laps-row', tbox, `<span>${t('ui.laps')}</span>`);
     LAP_CHOICES.forEach((n, i) => {
-      const b = el('div', 'diff-btn lap-btn', lrow, n === 1 ? '1 tour' : `${n} tours`);
+      const b = el('div', 'diff-btn lap-btn', lrow, t('ui.lapCount', { n }));
       const pick = (): void => {
         this.trackRow = 2;
         this.selectLaps(i);
@@ -650,7 +653,7 @@ export class Menus {
       onPress(b, pick);
       this.lapButtons.push(b);
     });
-    this.ghostRow = el('div', 'diff-row ghost-row hidden', tbox, '<span>Fantôme</span>');
+    this.ghostRow = el('div', 'diff-row ghost-row hidden', tbox, `<span>${t('ui.ghost')}</span>`);
     GHOST_CHOICES.forEach((g, i) => {
       const b = el('div', 'diff-btn ghost-btn', this.ghostRow as HTMLElement, g.label);
       const pick = (): void => {
@@ -663,13 +666,13 @@ export class Menus {
       this.ghostButtons.push(b);
     });
     this.selectGhost(0);
-    this.goButton = el('button', 'menu-btn go-btn', tbox, 'Lancer la course');
+    this.goButton = el('button', 'menu-btn go-btn', tbox, t('menu.go'));
     this.goButton.addEventListener('click', () => this.launch());
     this.goButton.addEventListener('mouseenter', () => {
       this.trackRow = 3;
       this.refreshTrackRows();
     });
-    el('p', 'menu-hint', tbox, '<kbd>←</kbd><kbd>→</kbd> choisir · <kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>Entrée</kbd> lancer · <kbd>Échap</kbd> retour');
+    el('p', 'menu-hint', tbox, t('hint.track'));
 
     this.picker.setDrivers(characters);
     this.selectLastDriver(0);
@@ -739,15 +742,15 @@ export class Menus {
   private refreshCharStep(): void {
     const duo = this.players > 1;
     this.charTitle.innerHTML = !duo
-      ? 'Choisis ton pilote'
-      : `<span class="menu-player p${this.charStep + 1}">Joueur ${this.charStep + 1}</span> : choisis ton pilote`;
+      ? t('menu.pickDriver')
+      : t('menu.pickDriverDuo', { n: this.charStep + 1 });
     this.charKeys.classList.toggle('hidden', !duo);
     this.splitRow.classList.toggle('hidden', !duo);
-    if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">Commandes du joueur ${this.charStep + 1}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
+    if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">${t('menu.playerControls', { n: this.charStep + 1 })}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
     this.charBox.classList.toggle('duo', duo);
     this.charBox.classList.toggle('first-pick', !this.lastDrivers[0]);
     const p1 = duo && this.charStep === 1 ? this.characters[this.p1Char] : undefined;
-    this.picker.setTaken((c) => (c === p1 ? 'J1' : null));
+    this.picker.setTaken((c) => (c === p1 ? playerTag(0) : null));
   }
 
   show(s: MenuScreen | null): void {
@@ -992,7 +995,7 @@ export class Menus {
     if (on === this.teamStep) return;
     this.teamStep = on;
     this.teamRow.classList.toggle('active', on);
-    if (on && this.players > 1) this.charTitle.innerHTML = `<span class="menu-player p${this.charStep + 1}">Joueur ${this.charStep + 1}</span> : choisis ton camp`;
+    if (on && this.players > 1) this.charTitle.innerHTML = t('menu.pickCampDuo', { n: this.charStep + 1 });
     else if (on) this.charTitle.textContent = TEAM_TEXTS.campTitle;
     else this.refreshCharStep();
   }
@@ -1002,7 +1005,7 @@ export class Menus {
     const camp = campOf(c);
     const free = camp === 'sans-boussole';
     this.teamRow.classList.toggle('free', free);
-    this.teamLabel.innerHTML = free ? TEAM_TEXTS.freeCamp : `${TEAM_TEXTS.campOf} : ${teamChip(camp)} ${TEAM_NAMES[camp]}`;
+    this.teamLabel.innerHTML = free ? TEAM_TEXTS.freeCamp : TEAM_TEXTS.campOf(`${teamChip(camp)} ${TEAM_NAMES[camp]}`);
     for (const b of this.teamButtons) b.classList.toggle('hidden', !free);
     this.selectTeam(this.teamSel);
   }
@@ -1026,7 +1029,7 @@ export class Menus {
       const c = this.characters.find((x) => x.id === id);
       return c ? familyName(c) : '';
     };
-    const parts = [l.players > 1 ? `${short(l.characterId)} et ${short(l.characterId2)}` : name(l.characterId)];
+    const parts = [l.players > 1 ? t('menu.pairNames', { a: short(l.characterId), b: short(l.characterId2) }) : name(l.characterId)];
     if (l.mode === 'battle') parts.push(REPLAY_TEXTS.battle);
     else {
       const t = this.tracks.find((x) => x.id === l.trackId);
@@ -1095,15 +1098,15 @@ export class Menus {
     window.clearTimeout(this.previewTimer);
     this.charBox.classList.toggle('on-plus', i >= this.characters.length);
     if (i >= this.characters.length) {
-      this.charDetail.innerHTML = `<div class="cd-head"><b style="color:#ffd23f">+ Mon pilote</b> <small>Atelier</small></div>
-        <div class="cd-body"><div class="cd-plus">Crée ton propre personnage (visage, coiffure, tenue, accessoire) et ton kart (châssis, couleurs, roues, aileron, capot, fanion), répartis tes points de stats et choisis ton pouvoir. Jusqu’à 4 pilotes perso.</div></div>`;
+      this.charDetail.innerHTML = `<div class="cd-head"><b style="color:#ffd23f">+ ${t('menu.myDriver')}</b> <small>${t('title.workshop')}</small></div>
+        <div class="cd-body"><div class="cd-plus">${t('menu.myDriverText')}</div></div>`;
       return;
     }
     const c = this.characters[i];
     this.charDetail.innerHTML = driverSheetHtml(c);
     this.refreshTeamRow(c);
     if (c.custom) {
-      const edit = el('button', 'diff-btn perso-edit', this.charDetail.querySelector('.cd-head') as HTMLElement, '🔧 Modifier');
+      const edit = el('button', 'diff-btn perso-edit', this.charDetail.querySelector('.cd-head') as HTMLElement, `🔧 ${t('menu.edit')}`);
       edit.dataset.testid = 'perso-edit';
       edit.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1270,27 +1273,27 @@ export class Menus {
     if (!book || !this.trackCards) return;
     const diff: string = this.ttMode ? TT_CATEGORY : DIFFICULTIES[this.diffSel];
     const laps = this.ttMode ? TT_LAPS : (LAP_CHOICES[this.lapSel] ?? 3);
-    this.tracks.forEach((t, i) => {
+    this.tracks.forEach((tr, i) => {
       const box = this.trackCards[i]?.querySelector('.track-rec');
       if (!box) return;
       if (this.teamMode) {
         box.innerHTML = ''; // Coalitions : aucun record
         return;
       }
-      const key = recordTrackKey(t.id, this.variantOf(t)); // records séparés par variante (agent-track-artist)
+      const key = recordTrackKey(tr.id, this.variantOf(tr)); // records séparés par variante (agent-track-artist)
       const lap = book.bestLap(key, diff);
       const tot = book.bestTotal(key, diff, laps);
       box.innerHTML =
         lap || tot
-          ? `<div>Tour : <b>${lap ? formatTime(lap.time) : '—'}</b></div><div>Total ${laps} t. : <b>${tot ? formatTime(tot.time) : '—'}</b></div>`
-          : '<div style="opacity:.6">Aucun record</div>';
+          ? `<div>${t('menu.recLap', { time: lap ? formatTime(lap.time) : '—' })}</div><div>${t('menu.recTotal', { n: laps, time: tot ? formatTime(tot.time) : '—' })}</div>`
+          : `<div style="opacity:.6">${t('menu.noRecord')}</div>`;
     });
   }
 
   private charName(id: string): string {
     const c = findCharacter(id);
     // Pilote perso : marqué « perso » (supprimé depuis : « Pilote perso »).
-    if (id.startsWith('perso-')) return `${c?.name ?? 'Pilote perso'}<small class="rec-perso">perso</small>`;
+    if (id.startsWith('perso-')) return `${c?.name ?? t('menu.customDriver')}<small class="rec-perso">${t('menu.custom')}</small>`;
     return c?.name ?? id;
   }
 
@@ -1325,10 +1328,10 @@ export class Menus {
     let rows = '';
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      const date = new Date(e.date).toLocaleDateString('fr-FR');
-      rows += `<tr><td>${i + 1}.</td><td><b>${formatTime(e.time)}</b></td><td>${this.charName(e.characterId)}${e.assisted ? ' <small class="rec-assisted" title="Aide à la conduite active">assisté</small>' : ''}</td><td style="opacity:.65">${date}</td></tr>`;
+      const date = fmtDate(new Date(e.date));
+      rows += `<tr><td>${i + 1}.</td><td><b>${formatTime(e.time)}</b></td><td>${this.charName(e.characterId)}${e.assisted ? ` <small class="rec-assisted" title="${t('ui.assistedHint')}">${t('ui.assisted')}</small>` : ''}</td><td style="opacity:.65">${date}</td></tr>`;
     }
-    if (!rows) rows = '<tr><td colspan="4" style="opacity:.6">Aucun temps</td></tr>';
+    if (!rows) rows = `<tr><td colspan="4" style="opacity:.6">${t('rec.noTime')}</td></tr>`;
     return `<div class="rec-cat" style="background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px"><div style="font-weight:800;color:#ffd23f">${title}</div><table class="rec-table" style="width:100%;font-size:14px">${rows}</table></div>`;
   }
 
@@ -1343,9 +1346,9 @@ export class Menus {
     const book = this.records;
     let html = '';
     if (book) {
-      html += this.recordTable('Meilleur tour', book.top(trackId, diff, 'lap'));
+      html += this.recordTable(t('rec.bestLap'), book.top(trackId, diff, 'lap'));
       const counts = new Set<number>([...LAP_CHOICES, ...book.totalLapCounts(trackId, diff)]);
-      for (const n of [...counts].sort((a, b) => a - b)) html += this.recordTable(`Course — ${n === 1 ? '1 tour' : `${n} tours`}`, book.top(trackId, diff, 'total', n));
+      for (const n of [...counts].sort((a, b) => a - b)) html += this.recordTable(t('rec.race', { n }), book.top(trackId, diff, 'total', n));
     }
     this.recBody.innerHTML = html;
     this.recConfirmBox.classList.toggle('hidden', !this.recConfirm);
@@ -1459,10 +1462,10 @@ export class Menus {
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt);
     this.ghostRow?.classList.toggle('hidden', !tt);
     const h = this.trackScreen.querySelector('h2');
-    if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : this.teamMode ? (this.players > 1 ? TEAM_TEXTS.duoTrack : TEAM_TEXTS.trackTitle) : 'Choisis ton circuit';
+    if (h) h.textContent = tt ? t('menu.pickTrackTt') : this.teamMode ? (this.players > 1 ? TEAM_TEXTS.duoTrack : TEAM_TEXTS.trackTitle) : t('menu.pickTrack');
     const duo = this.duoLine();
     if (h && duo) el('small', 'team-duo-line', h, duo);
-    this.goButton.textContent = tt ? 'Lancer le contre-la-montre' : 'Lancer la course';
+    this.goButton.textContent = tt ? t('menu.goTt') : t('menu.go');
     this.refreshTrackRecords();
   }
 

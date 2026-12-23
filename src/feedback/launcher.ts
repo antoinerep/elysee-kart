@@ -5,6 +5,7 @@
 import type { FeedbackContext } from './model';
 import type { FeedbackPanel, FeedbackPanelDebug, FeedbackView } from './FeedbackPanel';
 import { noteRaceFinished } from './prompt';
+import { t } from '../i18n';
 
 /** Version affichée dans le contexte joint (définie par vite.config.ts : package.json + commit court). */
 declare const __EK_VERSION__: string | undefined;
@@ -66,10 +67,10 @@ export class FeedbackLauncher {
       p.className = 'fb-results-prompt';
       p.dataset.testid = 'fb-results-prompt';
       Object.assign(p.style, { textAlign: 'center', margin: '4px 0 2px', font: '600 14px/1.4 system-ui, sans-serif', opacity: '0.9' });
-      p.append('Un avis sur le jeu ? ');
+      p.append(`${t('fb.prompt')} `);
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = 'Donner son avis';
+      b.textContent = t('title.feedback');
       Object.assign(b.style, { background: 'none', border: '0', color: '#9fc3ff', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' });
       b.addEventListener('click', () => void this.show('form'));
       p.append(b);

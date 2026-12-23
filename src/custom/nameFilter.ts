@@ -8,13 +8,14 @@
  * - noms réservés : les personnalités du roster (un pilote perso est un personnage FICTIF, jamais une personne réelle).
  */
 import { CUSTOM_NAME_MAX } from '../physics/tuning';
+import { t } from '../i18n';
 
 /** Alphabet du nom ; l'indice 0 est réservé (fin de chaîne) dans l'encodage. */
 export const NAME_ALPHABET =
   " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-'.!?&àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆñÑß";
 
 /** Nom par défaut (aussi utilisé quand un code importé porte un nom refusé). */
-export const DEFAULT_CUSTOM_NAME = 'Pilote perso';
+export const DEFAULT_CUSTOM_NAME = t('menu.customDriver');
 
 /** Racines interdites (forme normalisée : a-z seulement), recherchées comme sous-chaînes du nom collé. */
 const BANNED_SUBSTRINGS: readonly string[] = [
@@ -69,11 +70,11 @@ export type NameProblem = 'empty' | 'tooLong' | 'charset' | 'banned' | 'reserved
 
 /** Message affiché pour chaque refus. */
 export const NAME_PROBLEM_LABELS: Readonly<Record<NameProblem, string>> = {
-  empty: 'Donne un nom à ton pilote.',
-  tooLong: `${CUSTOM_NAME_MAX} caractères au maximum.`,
-  charset: 'Lettres, chiffres, espaces et - \' . ! ? & seulement.',
-  banned: 'Ce nom n’est pas autorisé. Reste bon enfant !',
-  reserved: 'Pas de vraie personnalité : invente un personnage !',
+  empty: t('name.empty'),
+  tooLong: t('name.long', { n: CUSTOM_NAME_MAX }),
+  charset: t('name.chars'),
+  banned: t('name.banned'),
+  reserved: t('name.real'),
 };
 
 /** Vérifie un nom (déjà nettoyé ou non) : null si accepté, sinon la raison du refus. */

@@ -11,6 +11,7 @@ import type { NameTag } from '../render/NameTag';
 import type { Kart } from '../physics/Kart';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import * as T from '../physics/tuning';
+import { t } from '../i18n';
 
 export type SplitLayout = 'none' | 'horizontal' | 'vertical';
 
@@ -26,9 +27,9 @@ export interface ViewRect {
 export type SplitPref = 'auto' | 'horizontal' | 'vertical';
 export const SPLIT_PREF_ORDER: readonly SplitPref[] = ['auto', 'horizontal', 'vertical'];
 export const SPLIT_PREF_LABELS: Record<SplitPref, string> = {
-  auto: 'auto',
-  horizontal: 'horizontal (haut/bas)',
-  vertical: 'vertical (gauche/droite)',
+  auto: t('splitpref.auto'),
+  horizontal: t('splitpref.horizontal'),
+  vertical: t('splitpref.vertical'),
 };
 export const SPLIT_PREF_KEY = 'elysee-kart.splitLayout';
 

@@ -9,6 +9,7 @@ import './about.css';
 import { TITLE_FOOTER } from './menuTexts';
 import { screenBar } from './screenBar';
 import { closePanel, openPanel } from './screenStack';
+import { getLang, t } from '../i18n';
 
 const REPO = 'https://github.com/antoinerep/elysee-kart';
 
@@ -58,7 +59,7 @@ export class AboutPanel {
     this.root = el('div', 'fb-overlay about-overlay hidden', parent);
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
-    this.root.setAttribute('aria-label', 'À propos');
+    this.root.setAttribute('aria-label', t('title.about'));
     this.root.dataset.testid = 'about-panel';
     // Le relâchement (`keyup`) doit atteindre le jeu : sinon la touche qui a ouvert le panneau reste « enfoncée » et l'appui suivant est ignoré.
     this.root.addEventListener('keydown', (e) => e.stopPropagation());
@@ -67,7 +68,7 @@ export class AboutPanel {
     });
     const box = el('div', 'fb-box about-box', this.root);
     box.tabIndex = -1; // reçoit le focus à l'ouverture : les touches vont au panneau, plus au bouton resté derrière
-    screenBar(this.root, box, el('h2', '', box, 'À propos d’Élysée Kart'), () => this.hide()).dataset.testid = 'about-close';
+    screenBar(this.root, box, el('h2', '', box, t('about.title')), () => this.hide()).dataset.testid = 'about-close';
 
     const cols = el('div', 'about-cols', box);
     const left = el('div', 'about-col', cols);
@@ -75,48 +76,50 @@ export class AboutPanel {
 
     const who = el('section', 'about-sec', left);
     who.dataset.testid = 'about-credits';
-    el('h3', '', who, 'Qui sommes-nous ?');
-    rich('p', who, ['Un projet personnel, fait pour rire, par ', { text: 'antoinerep', href: 'https://github.com/antoinerep' }, '.']);
-    el('p', '', who, 'Co-créateurs, direction artistique, game design et bêta-testeurs : Sam, Pab, Jojo et leur correspondant Juju. Merci à eux !');
+    el('h3', '', who, t('about.who'));
+    rich('p', who, [t('about.who1'), { text: 'antoinerep', href: 'https://github.com/antoinerep' }, '.']);
+    el('p', '', who, t('about.who2'));
 
     const satire = el('section', 'about-sec', left);
-    el('h3', '', satire, 'Que du second degré');
+    el('h3', '', satire, t('about.satire'));
     el(
       'p',
       '',
       satire,
-      'Élysée Kart est une œuvre satirique et parodique. Les personnalités publiques qui y apparaissent sont des caricatures de leur rôle public, dans l’esprit des marionnettes et des dessins de presse. Rien n’y est sérieux : les répliques inventées sont des blagues de jeu, pas des citations ; le jeu ne soutient ni ne combat aucun parti ou candidat : tout le monde en prend pour son grade, avec bienveillance.',
+      t('about.satireText'),
     );
-    el('p', 'about-strong', satire, 'Une personne représentée souhaite un changement ? Écrivez-nous, ce sera fait rapidement.');
+    el('p', 'about-strong', satire, t('about.change'));
 
     const contact = el('section', 'about-sec', left);
-    el('h3', '', contact, 'Contact');
+    el('h3', '', contact, t('about.contact'));
     const ul = el('ul', 'about-list', contact);
-    rich('li', ul, [{ text: 'Discussions', href: `${REPO}/discussions` }, ' : idées, questions, demandes de retrait']);
-    rich('li', ul, [{ text: 'Issues', href: `${REPO}/issues` }, ' : bugs']);
-    rich('li', ul, ['Dans le jeu : ', { text: TITLE_FOOTER.feedback.label, action: () => this.openFeedback(), testid: 'about-feedback' }]);
-    el('li', '', ul, 'Joignable sur les réseaux si besoin, via le profil GitHub.');
+    rich('li', ul, [{ text: 'Discussions', href: `${REPO}/discussions` }, t('about.discussions')]);
+    rich('li', ul, [{ text: 'Issues', href: `${REPO}/issues` }, t('about.issues')]);
+    rich('li', ul, [t('about.inGame'), { text: TITLE_FOOTER.feedback.label, action: () => this.openFeedback(), testid: 'about-feedback' }]);
+    el('li', '', ul, t('about.social'));
 
     const lic = el('section', 'about-sec', right);
-    el('h3', '', lic, 'Licences');
+    el('h3', '', lic, t('about.licences'));
     const ll = el('ul', 'about-list', lic);
-    rich('li', ll, ['Code : ', { text: 'PolyForm Noncommercial 1.0.0', href: `${REPO}/blob/main/LICENSE.md` }, ' — fork libre, sans usage commercial.']);
-    rich('li', ll, ['Contenus : ', { text: 'CC BY-NC-SA 4.0', href: `${REPO}/blob/main/LICENSE-CONTENT.md` }, ' — crédit, pas d’usage commercial, partage à l’identique.']);
-    el('li', '', ll, 'Aucun droit sur le nom ou l’image des personnes réelles caricaturées.');
+    rich('li', ll, [t('about.code'), { text: 'PolyForm Noncommercial 1.0.0', href: `${REPO}/blob/main/LICENSE.md` }, t('about.codeText')]);
+    rich('li', ll, [t('about.content'), { text: 'CC BY-NC-SA 4.0', href: `${REPO}/blob/main/LICENSE-CONTENT.md` }, t('about.contentText')]);
+    el('li', '', ll, t('about.noRights'));
+    if (getLang() !== 'fr') el('li', '', ll, t('about.licenceNote'));
 
     const legal = el('section', 'about-sec', right);
     legal.dataset.testid = 'about-legal';
-    el('h3', '', legal, 'Mentions légales');
+    el('h3', '', legal, t('about.legal'));
     const lg = el('ul', 'about-list', legal);
-    el('li', '', lg, 'Éditeur : antoinerep (particulier, site non professionnel).');
-    el('li', '', lg, 'Hébergeur : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.');
+    el('li', '', lg, t('about.editor'));
+    el('li', '', lg, t('about.host'));
     this.cookiesLine = rich('li', lg, [
-      'Mesure d’audience Google Tag Manager / Google Analytics, uniquement après acceptation du bandeau cookies (durée du choix : 13 mois). ',
-      { text: 'Réglage des cookies', action: () => this.openCookies(), testid: 'about-cookies' },
+      t('about.cookies'),
+      { text: t('about.cookiesBtn'), action: () => this.openCookies(), testid: 'about-cookies' },
     ]);
-    el('li', '', lg, 'Avis des joueurs : publiés volontairement, signés par pseudo, sur des relais publics Nostr ; ils ne peuvent plus être modifiés ni supprimés.');
-    el('li', '', lg, 'Jeu en ligne : mise en relation par des relais publics (Nostr, MQTT). Si la liaison directe échoue, la partie, chiffrée, passe par un service public (shiftr.io, HiveMQ, EMQX ou Nostr), qui voit votre adresse IP.');
-    el('p', 'fb-small', right, 'Jeu gratuit, sans publicité et sans revenu.');
+    el('li', '', lg, t('about.feedback'));
+    el('li', '', lg, t('about.online'));
+    if (getLang() !== 'fr') el('li', '', lg, t('about.prevails'));
+    el('p', 'fb-small', right, t('about.free'));
 
     window.addEventListener(
       'keydown',

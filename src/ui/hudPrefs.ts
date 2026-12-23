@@ -6,9 +6,11 @@
  * Dans tous les modes, aucun texte persistant dans la zone de vision protégée (`PROTECTED_ZONE`).
  * La classe `msg-<mode>` est posée sur la racine du HUD ; persistance localStorage.
  */
+import { t } from '../i18n';
+
 export type HudMessages = 'full' | 'compact' | 'minimum';
 export const HUD_MESSAGES_ORDER: readonly HudMessages[] = ['full', 'compact', 'minimum'];
-export const HUD_MESSAGES_LABELS: Record<HudMessages, string> = { full: 'complets', compact: 'compacts', minimum: 'minimum' };
+export const HUD_MESSAGES_LABELS: Record<HudMessages, string> = { full: t('gfx.messages.full'), compact: t('gfx.messages.compact'), minimum: t('gfx.messages.minimum') };
 export const HUD_MESSAGES_KEY = 'elysee-kart.hudMessages';
 
 /**

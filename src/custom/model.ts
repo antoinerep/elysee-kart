@@ -16,6 +16,7 @@ import {
 } from '../physics/tuning';
 import { CHASSIS, CUSTOM_SIGNATURE_IDS, FIELD_COUNTS, INDEXED_FIELDS, PAINT_COLORS, type IndexedField } from './options';
 import { checkCustomName, DEFAULT_CUSTOM_NAME, sanitizeCustomName } from './nameFilter';
+import { t } from '../i18n';
 
 /** Préfixe des ids de pilotes perso. */
 export const CUSTOM_ID_PREFIX = 'perso-';
@@ -211,11 +212,11 @@ export function customToCharacterDef(d: CustomDriverData, signatureSource: (id: 
   const src = signatureSource(sigId);
   const signature = src
     ? { ...src.signature }
-    : { id: sigId, name: 'Signature', description: 'Pouvoir spécial.', cooldown: 30 };
+    : { id: sigId, name: t('ui.signature'), description: t('custom.sigFallback'), cooldown: 30 };
   return {
     id: d.id,
     name: d.name,
-    status: 'Pilote perso',
+    status: t('menu.customDriver'),
     category: categoryOf(d.stats),
     stats: { ...d.stats },
     colors: {

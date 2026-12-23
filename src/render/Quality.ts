@@ -16,14 +16,15 @@
  */
 import * as THREE from 'three';
 import { SHADOW_MAP } from './shadowFocus';
+import { t } from '../i18n';
 
 export type GraphicsPreset = 'auto' | 'high' | 'medium' | 'low';
 export const GRAPHICS_PRESETS_ORDER: readonly GraphicsPreset[] = ['auto', 'high', 'medium', 'low'];
 export const GRAPHICS_PRESET_LABELS: Record<GraphicsPreset, string> = {
-  auto: 'Auto (adaptative)',
-  high: 'Haute',
-  medium: 'Moyenne',
-  low: 'Basse',
+  auto: t('gfx.auto'),
+  high: t('gfx.high'),
+  medium: t('gfx.medium'),
+  low: t('gfx.low'),
 };
 export const GRAPHICS_PREFS_KEY = 'elysee-kart.graphics';
 

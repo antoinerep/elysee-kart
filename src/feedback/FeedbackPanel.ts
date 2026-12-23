@@ -8,12 +8,14 @@ import './feedback.css';
 import { TITLE_FOOTER } from '../ui/menuTexts';
 import { screenBar } from '../ui/screenBar';
 import { closePanel, openPanel } from '../ui/screenStack';
-import { CATEGORIES, FEEDBACK_PER_DAY, FEEDBACK_RAW_BASE, NICK_MAX, TEXT_MAX, TEXT_MIN, type FeedbackCategory } from './config';
+import { CATEGORIES, FEEDBACK_PER_DAY, FEEDBACK_RAW_BASE, NICK_MAX, NICK_MIN, TEXT_MAX, TEXT_MIN, type FeedbackCategory } from './config';
 import { FeedbackIdentity } from './identity';
 import { displayName, validateNick, validateText, type FeedbackContext, type Credit } from './model';
 import { FeedbackRelayClient } from './relayClient';
 import { loadCredits } from './remote';
 import { FeedbackSender } from './send';
+import { t, tIf } from '../i18n';
+import { trackLabel } from '../i18n/names';
 
 export type FeedbackView = 'form' | 'thanks' | 'identity';
 
@@ -29,11 +31,9 @@ export interface FeedbackPanelDebug {
   credits: number;
 }
 
-const VIEW_TITLES: Record<FeedbackView, string> = { form: TITLE_FOOTER.feedback.label, thanks: 'Remerciements', identity: 'Mon identité' };
-const INFO =
-  'Ton avis sera publié publiquement et ne pourra plus être modifié ni supprimé. Il est signé par ton pseudo. N’y mets aucune donnée personnelle.';
-const INFO_NET =
-  'Comme pour le jeu en ligne, les relais publics Nostr qui le reçoivent voient ton adresse IP. Aucun cookie : rien n’est envoyé tant que tu ne cliques pas « Envoyer ».';
+const VIEW_TITLES: Record<FeedbackView, string> = { form: TITLE_FOOTER.feedback.label, thanks: t('fb.thanks'), identity: t('fb.identity') };
+const INFO = t('fb.info');
+const INFO_NET = t('fb.infoNet');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement | null, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -108,17 +108,17 @@ export class FeedbackPanel {
     el('p', 'fb-info', form, INFO).dataset.testid = 'fb-info';
     el('p', 'fb-info fb-small', form, INFO_NET);
     const nickRow = el('label', 'fb-row', form);
-    el('span', 'fb-label', nickRow, 'Pseudo');
+    el('span', 'fb-label', nickRow, t('fb.nick'));
     this.nick = el('input', 'fb-input', nickRow);
     this.nick.maxLength = NICK_MAX;
     this.nick.setAttribute('autocomplete', 'nickname');
-    this.nick.placeholder = '2 à 20 caractères';
+    this.nick.placeholder = t('fb.nickHint', { min: NICK_MIN, max: NICK_MAX });
     this.nick.dataset.testid = 'fb-nick';
     this.tag = el('span', 'fb-tag', nickRow);
-    this.tag.title = 'Les 4 premiers caractères de ta clé : personne ne peut signer à ta place sous ce pseudo.';
+    this.tag.title = t('fb.tagHint');
     const catRow = el('div', 'fb-row fb-cats', form);
     catRow.setAttribute('role', 'radiogroup');
-    catRow.setAttribute('aria-label', 'Catégorie');
+    catRow.setAttribute('aria-label', t('fb.category'));
     for (const c of CATEGORIES) {
       const b = button('fb-chip', catRow, `${c.icon} ${c.label}`, `fb-cat-${c.id}`);
       b.setAttribute('role', 'radio');
@@ -126,17 +126,17 @@ export class FeedbackPanel {
       this.catButtons.push(b);
     }
     const rateRow = el('div', 'fb-row fb-rating', form);
-    el('span', 'fb-label', rateRow, 'Note (facultative)');
+    el('span', 'fb-label', rateRow, t('fb.rating'));
     for (let i = 1; i <= 5; i++) {
       const b = button('fb-star', rateRow, '★', `fb-rate-${i}`);
-      b.setAttribute('aria-label', `${i} sur 5`);
+      b.setAttribute('aria-label', t('fb.ratingOf', { n: i }));
       b.addEventListener('click', () => this.setRating(this.rating === i ? null : i));
       this.rateButtons.push(b);
     }
     this.text = el('textarea', 'fb-text', form);
     this.text.maxLength = TEXT_MAX;
     this.text.rows = 5;
-    this.text.placeholder = `Décris le bug, l’idée, le circuit… (${TEXT_MIN} à ${TEXT_MAX} caractères)`;
+    this.text.placeholder = t('fb.textHint', { min: TEXT_MIN, max: TEXT_MAX });
     this.text.dataset.testid = 'fb-text';
     this.text.addEventListener('input', () => this.refreshCount());
     this.count = el('div', 'fb-count', form);
@@ -145,20 +145,20 @@ export class FeedbackPanel {
     this.status.setAttribute('aria-live', 'polite');
     this.status.dataset.testid = 'fb-status';
     const actions = el('div', 'fb-actions', form);
-    this.sendBtn = button('menu-btn fb-send', actions, 'Envoyer', 'fb-send');
+    this.sendBtn = button('menu-btn fb-send', actions, t('fb.send'), 'fb-send');
     this.sendBtn.addEventListener('click', () => void this.submit());
     const links = el('div', 'fb-links', form);
-    const community = el('a', 'fb-link', links, 'Avis de la communauté ↗');
+    const community = el('a', 'fb-link', links, t('fb.community'));
     community.href = './feedback.html';
     community.target = '_blank';
     community.rel = 'noopener';
     community.dataset.testid = 'fb-community';
-    button('fb-link', links, 'Remerciements', 'fb-thanks-btn').addEventListener('click', () => this.show('thanks'));
-    button('fb-link', links, 'Mon identité', 'fb-identity-btn').addEventListener('click', () => this.show('identity'));
+    button('fb-link', links, t('fb.thanks'), 'fb-thanks-btn').addEventListener('click', () => this.show('thanks'));
+    button('fb-link', links, t('fb.identity'), 'fb-identity-btn').addEventListener('click', () => this.show('identity'));
 
     /* ── Remerciements ── */
     const thanks = el('div', 'fb-view fb-thanks hidden', box);
-    el('p', 'fb-small', thanks, 'Ces joueuses et joueurs ont proposé des idées retenues ou signalé des bugs corrigés. Merci !');
+    el('p', 'fb-small', thanks, t('fb.thanksText'));
     this.creditsList = el('ul', 'fb-credits', thanks);
     this.creditsList.dataset.testid = 'fb-credits';
 
@@ -169,25 +169,25 @@ export class FeedbackPanel {
       'p',
       'fb-small',
       idv,
-      'Ton pseudo est lié à une clé créée sur cet appareil. Pour garder la même identité ailleurs (et tes remerciements), exporte la clé ici puis importe-la sur l’autre appareil.',
+      t('fb.identityText'),
     );
-    const exp = button('menu-btn', idv, 'Exporter ma clé', 'fb-export');
+    const exp = button('menu-btn', idv, t('fb.export'), 'fb-export');
     this.exportBox = el('div', 'fb-export hidden', idv);
-    el('p', 'fb-warn', this.exportBox, 'Ce code est ta clé secrète : quiconque le possède peut signer à ta place. Ne le partage avec personne.');
+    el('p', 'fb-warn', this.exportBox, t('fb.secret'));
     this.exportField = el('input', 'fb-input fb-code', this.exportBox);
     this.exportField.readOnly = true;
     this.exportField.dataset.testid = 'fb-export-code';
-    button('fb-link', this.exportBox, 'Copier').addEventListener('click', () => {
+    button('fb-link', this.exportBox, t('ws.copy')).addEventListener('click', () => {
       this.exportField.select();
       void navigator.clipboard?.writeText(this.exportField.value).catch(() => {});
     });
     exp.addEventListener('click', () => this.toggleExport());
     const imp = el('div', 'fb-row', idv);
     this.importField = el('input', 'fb-input fb-code', imp);
-    this.importField.placeholder = 'Coller un code nsec1… pour importer';
+    this.importField.placeholder = t('fb.importHint');
     this.importField.autocomplete = 'off';
     this.importField.dataset.testid = 'fb-import-code';
-    button('fb-link', imp, 'Importer', 'fb-import').addEventListener('click', () => this.importKey());
+    button('fb-link', imp, t('ws.import'), 'fb-import').addEventListener('click', () => this.importKey());
     this.idStatus = el('p', 'fb-status', idv);
 
     this.views = { form, thanks, identity: idv };
@@ -216,8 +216,8 @@ export class FeedbackPanel {
       this.refreshTag();
       this.refreshCount();
       const c = this.ctx;
-      const parts = [`version ${c.ver}`, c.trackName, c.diff, c.mode, c.dev === 'mobile' ? 'mobile' : 'ordinateur', `${c.fps} FPS`].filter(Boolean);
-      this.ctxLine.textContent = `Joint automatiquement : ${parts.join(' · ')}. Rien de personnel.`;
+      const parts = [t('fb.version', { v: c.ver }), c.track ? trackLabel(c.track, c.trackName) : '', c.diff, tIf(`fb.mode.${c.mode}`) ?? c.mode, c.dev === 'mobile' ? t('fb.mobile') : t('fb.computer'), `${c.fps} FPS`].filter(Boolean);
+      this.ctxLine.textContent = t('fb.attached', { parts: parts.join(' · ') });
       if (!this.busy && !wasOpen) this.setStatus('');
     } else if (view === 'thanks') void this.renderCredits();
     else this.refreshIdentity();
@@ -275,7 +275,7 @@ export class FeedbackPanel {
 
   private async submit(): Promise<void> {
     if (this.busy) return;
-    const err = !this.cat ? 'Choisis une catégorie.' : (validateNick(this.nick.value) ?? validateText(this.text.value));
+    const err = !this.cat ? t('fb.pickCat') : (validateNick(this.nick.value) ?? validateText(this.text.value));
     if (err || !this.cat) {
       this.setStatus(err ?? '', 'error');
       return;
@@ -287,7 +287,7 @@ export class FeedbackPanel {
       const res = await this.sender.send(
         { cat: this.cat, nick: this.nick.value, text: this.text.value, rating: this.rating },
         this.ctx ?? this.getContext(),
-        (p) => this.setStatus(p === 'pow' ? 'Preuve anti-spam en cours (1 à 3 s)…' : 'Publication sur les relais…'),
+        (p) => this.setStatus(p === 'pow' ? t('fb.pow') : t('fb.publishing')),
         this.abort.signal,
       );
       this.refreshTag();
@@ -295,7 +295,7 @@ export class FeedbackPanel {
       this.setRating(null);
       this.refreshCount();
       const left = FEEDBACK_PER_DAY - this.identity.sentToday(Math.floor(Date.now() / 1000));
-      this.setStatus(`Merci ${displayName(this.identity.nick, this.identity.pubkey)} ! Avis publié sur ${res.ok}/${res.total} relais. (${left} envoi(s) restant(s) aujourd’hui)`, 'ok');
+      this.setStatus(t('fb.sent', { name: displayName(this.identity.nick, this.identity.pubkey), ok: res.ok, total: res.total, left }), 'ok');
     } catch (e) {
       if (this.isOpen) this.setStatus(e instanceof Error ? e.message : String(e), 'error');
     } finally {
@@ -307,7 +307,7 @@ export class FeedbackPanel {
 
   private async renderCredits(): Promise<void> {
     if (!this.credits) {
-      this.creditsList.replaceChildren(el('li', 'fb-small', null, 'Chargement…'));
+      this.creditsList.replaceChildren(el('li', 'fb-small', null, t('fb.loading')));
       this.credits = await loadCredits(this.dataBase);
     }
     const items = this.credits.map((c) => {
@@ -317,19 +317,19 @@ export class FeedbackPanel {
       if (c.date) el('small', '', li, ` (${c.date})`);
       return li;
     });
-    this.creditsList.replaceChildren(...(items.length ? items : [el('li', 'fb-small', null, 'Pas encore de remerciements : la première idée retenue apparaîtra ici !')]));
+    this.creditsList.replaceChildren(...(items.length ? items : [el('li', 'fb-small', null, t('fb.noThanks'))]));
   }
 
   private refreshIdentity(): void {
     const pk = this.identity.pubkey;
-    this.idLine.textContent = pk ? `Tu signes en tant que ${displayName(this.identity.nick || '(sans pseudo)', pk)}.` : 'Pas encore d’identité : elle sera créée à ton premier envoi.';
+    this.idLine.textContent = pk ? t('fb.signAs', { name: displayName(this.identity.nick || t('fb.noNick'), pk) }) : t('fb.noIdentity');
     this.idStatus.textContent = '';
   }
 
   private toggleExport(): void {
     const code = this.identity.exportKey();
     if (!code) {
-      this.idStatus.textContent = 'Rien à exporter : aucune clé sur cet appareil.';
+      this.idStatus.textContent = t('fb.nothingToExport');
       return;
     }
     const hidden = this.exportBox.classList.toggle('hidden');
@@ -339,7 +339,7 @@ export class FeedbackPanel {
   private importKey(): void {
     const ok = this.identity.importKey(this.importField.value);
     this.importField.value = '';
-    this.idStatus.textContent = ok ? 'Clé importée : tes prochains avis seront signés avec elle.' : 'Code invalide (attendu : nsec1… ou 64 caractères hexadécimaux).';
+    this.idStatus.textContent = ok ? t('fb.imported') : t('fb.badKey');
     this.refreshIdentity();
     this.refreshTag();
   }

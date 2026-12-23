@@ -58,6 +58,7 @@ import {
   swipeToTrick,
   tiltToSteer,
 } from './touchMath';
+import { t } from '../i18n';
 
 export type RacePhase = RaceContext['phase'];
 
@@ -80,7 +81,9 @@ export type GyroStatus = 'off' | 'needs-permission' | 'pending' | 'on' | 'denied
 
 /** Message affiché si iOS refuse l'accès au mouvement. */
 export const GYRO_DENIED_MSG =
-  'Gyroscope refusé : Réglages › Safari › Mouvement et orientation (ou ferme puis rouvre Safari), puis réessaie';
+  t('mob.gyroDenied');
+
+const GYRO_SILENT_MSG = t('mob.gyroSilent');
 
 type Act = 'stick' | 'drift' | 'item' | 'sig' | 'brake' | 'gas' | 'zone';
 
@@ -219,7 +222,7 @@ export class TouchControls {
     el('div', 'mk-zone mk-zone-right', root).dataset.act = 'zone';
     this.stickBase = el('div', 'mk-stick-base idle', root);
     this.stickKnob = el('div', 'mk-stick-knob', this.stickBase);
-    el('div', 'mk-stick-hint', this.stickBase, 'DIRECTION');
+    el('div', 'mk-stick-hint', this.stickBase, t('touch.steer'));
 
     const btn = (act: Act, cls: string, html: string): HTMLButtonElement => {
       const b = el('button', `mk-btn ${cls}`, root, html);
@@ -228,27 +231,27 @@ export class TouchControls {
       this.buttons[act] = b;
       return b;
     };
-    btn('drift', 'mk-drift', '<b>DRIFT</b><small>saut · figure</small>');
-    btn('item', 'mk-item', '<b>OBJET</b>');
-    btn('sig', 'mk-sig', '<b>SIGNA&shy;TURE</b>');
-    btn('brake', 'mk-brake', '<b>FREIN</b>');
-    this.gasBtn = btn('gas', 'mk-gas', '<b>GAZ</b>');
+    btn('drift', 'mk-drift', `<b>${t('touch.drift')}</b><small>${t('touch.driftSub')}</small>`);
+    btn('item', 'mk-item', `<b>${t('touch.item')}</b>`);
+    btn('sig', 'mk-sig', `<b>${t('touch.signature').replace('SIGNATURE', 'SIGNA&shy;TURE')}</b>`);
+    btn('brake', 'mk-brake', `<b>${t('touch.brake')}</b>`);
+    this.gasBtn = btn('gas', 'mk-gas', `<b>${t('touch.gas')}</b>`);
 
     const top = el('div', 'mk-top', root);
     this.autoBtn = el('button', 'mk-chip mk-auto', top, 'AUTO');
     this.autoBtn.type = 'button';
-    this.autoBtn.title = 'Accélération automatique';
+    this.autoBtn.title = t('mob.autoTitle');
     this.gyroBtn = el('button', 'mk-chip mk-gyro', top, 'GYRO');
     this.gyroBtn.type = 'button';
-    this.gyroBtn.title = 'Diriger en inclinant le téléphone';
-    this.gyroAskBtn = el('button', 'mk-gyro-ask hidden', root, 'Activer le gyroscope');
+    this.gyroBtn.title = t('mob.gyroTitle');
+    this.gyroAskBtn = el('button', 'mk-gyro-ask hidden', root, t('mob.gyroOn'));
     this.gyroAskBtn.type = 'button';
     const pause = el('button', 'mk-chip mk-pause', top, '<i></i><i></i>');
     pause.type = 'button';
     pause.setAttribute('aria-label', 'Pause');
     const reset = el('button', 'mk-chip mk-reset', top, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M7.5 2.5v4.6h4.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>');
     reset.type = 'button';
-    reset.setAttribute('aria-label', 'Se replacer sur la piste');
+    reset.setAttribute('aria-label', t('touch.respawn'));
 
     this.autoBtn.addEventListener('click', () => this.setAutoAccel(!this.prefs.autoAccel));
     // Handlers synchrones : la demande de permission iOS doit partir dans le geste lui-même.
@@ -364,7 +367,7 @@ export class TouchControls {
     const DOE = orientationApi();
     if (!DOE) {
       this.applyGyro(false, 'unsupported');
-      this.host.notify?.('Gyroscope indisponible sur cet appareil');
+      this.host.notify?.(t('mob.gyroNone'));
       return Promise.resolve(false);
     }
     if (typeof DOE.requestPermission !== 'function' || this.gyroGranted) {
@@ -599,7 +602,7 @@ export class TouchControls {
       this.gyroWait += dt;
       if (this.gyroWait > GYRO_NO_DATA_S) {
         this.gyroState = 'nodata';
-        if (show) this.host.notify?.('Gyroscope muet : touche « Activer le gyroscope »');
+        if (show) this.host.notify?.(GYRO_SILENT_MSG);
       }
     }
     const ask = show && this.prefs.gyro && (this.gyroState === 'needs-permission' || this.gyroState === 'nodata');

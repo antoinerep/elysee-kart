@@ -10,10 +10,12 @@
  *   rafraîchissement manqué ne décalent la suite.
  * La physique garde son pas fixe : elle rattrape le temps écoulé entre deux images rendues.
  */
+import { t } from '../i18n';
+
 export type FpsCap = 30 | 60 | 0;
 /** Ordre de défilement dans le panneau Graphismes (0 = sans limite). */
 export const FPS_CAP_ORDER: readonly FpsCap[] = [60, 30, 0];
-export const FPS_CAP_LABELS: Record<FpsCap, string> = { 60: '60', 30: '30 (économie)', 0: 'Sans limite' };
+export const FPS_CAP_LABELS: Record<FpsCap, string> = { 60: '60', 30: t('gfx.fpsEco'), 0: t('gfx.fpsNone') };
 export const FPS_CAP_KEY = 'elysee-kart.fpsCap';
 export const FPS_CAP_DEFAULT: FpsCap = 60;
 

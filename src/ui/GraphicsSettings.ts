@@ -8,6 +8,7 @@ import { OPTIONS_ENTRIES } from './menuTexts';
 import { screenBar } from './screenBar';
 import { closePanel, openPanel } from './screenStack';
 import { GRAPHICS_PRESETS_ORDER, GRAPHICS_PRESET_LABELS, type GraphicsQuality } from '../render/Quality';
+import { t } from '../i18n';
 
 export class GraphicsSettings {
   private readonly panel: HTMLElement;
@@ -28,7 +29,7 @@ export class GraphicsSettings {
     this.panel = document.createElement('div');
     this.panel.className = 'audio-settings graphics-settings hidden';
     const rows = GRAPHICS_PRESETS_ORDER.map((p) => `<div class="as-row gs-row" data-preset="${p}"><span>${GRAPHICS_PRESET_LABELS[p]}</span><b class="gs-check"></b></div>`).join('');
-    this.panel.innerHTML = `<div class="as-box"><h3>${OPTIONS_ENTRIES.graphics.label}</h3>${rows}<p class="gs-info"></p><p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd>/<kbd>G</kbd>/<kbd>Échap</kbd> fermer</p></div>`;
+    this.panel.innerHTML = `<div class="as-box"><h3>${OPTIONS_ENTRIES.graphics.label}</h3>${rows}<p class="gs-info"></p><p class="menu-hint">${t('gfx.hint')}</p></div>`;
     root.appendChild(this.panel);
     const box = this.panel.firstElementChild as HTMLElement;
     screenBar(this.panel, box, box.querySelector('h3'), () => this.toggle(false), 'as-back');
@@ -73,7 +74,7 @@ export class GraphicsSettings {
 
   /** Ajoute une option Oui/Non (Entrée ou clic : bascule). */
   addToggle(label: string, get: () => boolean, set: (v: boolean) => void, cls = ''): void {
-    this.addChoice(label, () => (get() ? 'Oui' : 'Non'), () => set(!get()), cls);
+    this.addChoice(label, () => (get() ? t('ui.yes') : t('ui.no')), () => set(!get()), cls);
   }
 
   /** Ajoute une option à valeurs multiples (Entrée ou clic : valeur suivante ; `value` = libellé affiché). */
@@ -128,6 +129,6 @@ export class GraphicsSettings {
     const s = this.quality.settings;
     const pr = this.quality.racePixelRatio();
     const f = Math.round(this.fps());
-    this.info.textContent = `Résolution ×${pr.toFixed(2)} · ombres ${this.quality.shadows ? s.shadowMapSize : 'non'}${f > 0 ? ` · ${f} FPS` : ''}${this.quality.antialiasPending ? ' · lissage des contours : au prochain lancement' : ''}`;
+    this.info.textContent = `${t('gfx.info', { ratio: pr.toFixed(2), shadows: this.quality.shadows ? s.shadowMapSize : t('gfx.off') })}${f > 0 ? ` · ${f} FPS` : ''}${this.quality.antialiasPending ? ` · ${t('gfx.aaPending')}` : ''}`;
   }
 }

@@ -38,6 +38,8 @@ import {
 } from './a11yPrefs';
 import { ColorBlindPicker, type CvdPickerDebug } from './ColorBlindPicker';
 import './accessibility.css';
+import { t } from '../i18n';
+import { playerTag } from '../i18n/names';
 
 function cycle<T>(list: readonly T[], v: T, d: number): T {
   const i = Math.max(0, list.indexOf(v));
@@ -88,37 +90,37 @@ export class AccessibilitySettings {
     this.panel = document.createElement('div');
     this.panel.className = 'a11y-settings hidden';
     this.panel.innerHTML =
-      '<div class="as-box"><h3>Accessibilité</h3><div class="a11y-rows"></div>' +
-      '<p class="a11y-info">Aides à la conduite : courses marquées « assisté » (records, icône en ligne). Le joueur garde toujours la main.</p>' +
-      '<p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>←</kbd><kbd>→</kbd>/<kbd>Entrée</kbd> changer · <kbd>Échap</kbd> fermer</p></div>';
+      `<div class="as-box"><h3>${t('title.a11y')}</h3><div class="a11y-rows"></div>` +
+      `<p class="a11y-info">${t('a11y.info')}</p>` +
+      `<p class="menu-hint">${t('a11y.hint')}</p></div>`;
     root.appendChild(this.panel);
     const box = this.panel.firstElementChild as HTMLElement;
     screenBar(this.panel, box, box.querySelector('h3'), () => this.toggle(false), 'as-back');
     const list = this.panel.querySelector('.a11y-rows') as HTMLElement;
 
     for (let pl = 0; pl < 2; pl++) {
-      const who = pl === 0 ? 'J1' : 'J2';
-      this.addRow(list, `${who} · Aide à la direction`, `a11y-steer-p${pl + 1}`, () => STEER_ASSIST_LABELS[getA11yPrefs().players[pl].steer], (d) =>
+      const who = playerTag(pl);
+      this.addRow(list, t('a11y.steer', { who }), `a11y-steer-p${pl + 1}`, () => STEER_ASSIST_LABELS[getA11yPrefs().players[pl].steer], (d) =>
         updateA11yPrefs((p) => (p.players[pl].steer = cycle(STEER_ASSIST_ORDER, p.players[pl].steer, d || 1))),
       );
-      this.addRow(list, `${who} · Drift automatique`, `a11y-drift-p${pl + 1}`, () => (getA11yPrefs().players[pl].autoDrift ? 'Oui' : 'Non'), () =>
+      this.addRow(list, t('a11y.drift', { who }), `a11y-drift-p${pl + 1}`, () => (getA11yPrefs().players[pl].autoDrift ? t('ui.yes') : t('ui.no')), () =>
         updateA11yPrefs((p) => (p.players[pl].autoDrift = !p.players[pl].autoDrift)),
       );
-      this.addRow(list, `${who} · Gaz automatique`, `a11y-gas-p${pl + 1}`, () => (getKeyConfig().autoGas[pl] ? 'Oui' : 'Non'), () => {
+      this.addRow(list, t('a11y.gas', { who }), `a11y-gas-p${pl + 1}`, () => (getKeyConfig().autoGas[pl] ? t('ui.yes') : t('ui.no')), () => {
         const c = getKeyConfig();
         const ag: [boolean, boolean] = [c.autoGas[0], c.autoGas[1]];
         ag[pl] = !ag[pl];
         setKeyConfig({ ...c, autoGas: ag });
       });
     }
-    this.addRow(list, 'Mode daltonien', 'a11y-cb', () => COLOR_BLIND_LABELS[getA11yPrefs().colorBlind], (d) =>
+    this.addRow(list, t('a11y.colorBlind'), 'a11y-cb', () => COLOR_BLIND_LABELS[getA11yPrefs().colorBlind], (d) =>
       updateA11yPrefs((p) => (p.colorBlind = cycle(COLOR_BLIND_ORDER, p.colorBlind, d || 1))),
     );
-    this.addRow(list, 'Mode daltonien · m’aider à choisir', 'a11y-cb-help', () => 'Voir ›', () => this.openPicker());
-    this.addRow(list, 'Contraste élevé du HUD', 'a11y-hc', () => (getA11yPrefs().highContrast ? 'Oui' : 'Non'), () =>
+    this.addRow(list, t('a11y.colorBlindHelp'), 'a11y-cb-help', () => t('a11y.see'), () => this.openPicker());
+    this.addRow(list, t('a11y.contrast'), 'a11y-hc', () => (getA11yPrefs().highContrast ? t('ui.yes') : t('ui.no')), () =>
       updateA11yPrefs((p) => (p.highContrast = !p.highContrast)),
     );
-    this.addRow(list, 'Mouvements réduits', 'a11y-motion', () => REDUCED_MOTION_LABELS[getA11yPrefs().reducedMotion], (d) =>
+    this.addRow(list, t('a11y.motion'), 'a11y-motion', () => REDUCED_MOTION_LABELS[getA11yPrefs().reducedMotion], (d) =>
       updateA11yPrefs((p) => (p.reducedMotion = cycle(REDUCED_MOTION_ORDER, p.reducedMotion, d || 1))),
     );
 

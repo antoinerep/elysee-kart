@@ -9,6 +9,7 @@ import type { FeedbackIdentity } from './identity';
 import { buildFeedbackTemplate, buildReactionTemplate, textFingerprint, validateText, type FeedbackContext, type FeedbackInput, type SignedEvent } from './model';
 import { minePowAsync } from './pow';
 import type { FeedbackRelayClient, PublishResult } from './relayClient';
+import { t } from '../i18n';
 
 export type SendPhase = 'pow' | 'publish';
 
@@ -48,7 +49,7 @@ export class FeedbackSender {
     }
     onPhase('publish');
     const res = await this.relays.publish(ev);
-    if (res.ok === 0) throw new Error(`Aucun relais n’a accepté le retour (${res.errors[0] ?? 'réseau indisponible'}). Réessaie plus tard : il sera renvoyé tel quel.`);
+    if (res.ok === 0) throw new Error(t('fb.e.refused', { why: res.errors[0] ?? t('fb.e.noNet') }));
     this.identity.recordSent(input.text, ev.created_at);
     this.pending = null;
     this.lastEvent = ev;
@@ -63,13 +64,13 @@ export class FeedbackSender {
 
   /** « +1 » sur un retour (un seul par clé et par retour). */
   async plusOne(target: { id: string; pubkey: string }): Promise<PublishResult & { event: SignedEvent }> {
-    if (this.identity.hasVoted(target.id)) throw new Error('Déjà soutenu.');
+    if (this.identity.hasVoted(target.id)) throw new Error(t('fb.e.voted'));
     const pk = this.identity.pubkey || this.pubkeyAfterKey();
-    if (pk === target.pubkey) throw new Error('C’est ton propre retour.');
+    if (pk === target.pubkey) throw new Error(t('fb.e.own'));
     const mined = await minePowAsync(buildReactionTemplate(target, nowSec()), pk, REACTION_POW);
     const event = this.sign(mined);
     const res = await this.relays.publish(event);
-    if (res.ok === 0) throw new Error('Aucun relais joignable.');
+    if (res.ok === 0) throw new Error(t('fb.e.noRelay'));
     this.identity.recordVote(target.id);
     return { ...res, event };
   }

@@ -9,6 +9,7 @@ export default defineConfig({
     headless: true,
     launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
     viewport: { width: 1280, height: 720 },
+    locale: 'fr-FR', // les tests lisent le jeu en français ; l'anglais est couvert par languages.spec.ts (hérité par `browser.newContext()`)
   },
   webServer: {
     command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort',

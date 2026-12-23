@@ -18,6 +18,7 @@ import { setupTextEcho } from './textEcho';
 import { TOUCH_TEXT } from './texts';
 import { nextSens, TouchControls, type GyroStatus } from './TouchControls';
 import { ScreenWakeLock, type WakeLockApi } from './wakeLock';
+import { fmtPercent, t } from '../i18n';
 
 export { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 
@@ -110,8 +111,8 @@ function setupHomeScreenBanner(onChange: (shown: boolean) => void): HTMLElement 
   bar.className = 'mk-a2hs';
   bar.setAttribute('role', 'note');
   bar.innerHTML =
-    '<span>Pour jouer en plein écran : <b>Partager</b> <i class="mk-share" aria-hidden="true"></i> › <b>Sur l’écran d’accueil</b></span>' +
-    '<button type="button" class="mk-a2hs-close" aria-label="Fermer">✕</button>';
+    `<span>${t('mob.fullscreen')}</span>` +
+    `<button type="button" class="mk-a2hs-close" aria-label="${t('ui.close')}">✕</button>`;
   const close = bar.querySelector('button') as HTMLButtonElement;
   const stop = (e: Event): void => e.stopPropagation();
   bar.addEventListener('pointerdown', stop);
@@ -235,7 +236,7 @@ export function setupMobile(game: Game): MobileDebug {
   // Overlay portrait
   const rotate = document.createElement('div');
   rotate.className = 'mk-rotate';
-  rotate.innerHTML = '<div class="mk-rotate-phone"></div><p>Tourne ton téléphone</p><small>Élysée Kart se joue en paysage</small>';
+  rotate.innerHTML = `<div class="mk-rotate-phone"></div><p>${t('mob.rotate')}</p><small>${t('mob.landscape')}</small>`;
   document.body.appendChild(rotate);
 
   // Tout panneau plein écran ouvert (fin du tutoriel, bilan de Bataille, scrutin, podium…) : les commandes tactiles,
@@ -262,7 +263,7 @@ export function setupMobile(game: Game): MobileDebug {
   const yesNo = (v: boolean): string => (v ? X.yes : X.no);
   panel.add('pause-auto', X.auto, () => yesNo(tc.autoAccel), () => tc.setAutoAccel(!tc.autoAccel));
   // Sensibilités : un tap = pas suivant (50 → 75 → 100 → 125 → 150 % → 50…), mémorisé dans localStorage.
-  const sens = (v: number): string => `${Math.round(v * 100)} % (${v < 0.9 ? X.soft : v > 1.1 ? X.strong : X.medium})`;
+  const sens = (v: number): string => `${fmtPercent(Math.round(v * 100))} (${v < 0.9 ? X.soft : v > 1.1 ? X.strong : X.medium})`;
   panel.add('pause-steer-sens', X.steerSens, () => sens(tc.steerSensitivity), () => tc.setSteerSensitivity(nextSens(tc.steerSensitivity, STEER_SENS_STEPS)));
   const gyroPending = (): boolean => tc.gyro && (tc.gyroStatus === 'needs-permission' || tc.gyroStatus === 'nodata');
   panel.add('pause-gyro', X.gyro, () => (gyroPending() ? X.gyroAsk : yesNo(tc.gyro)), () => {

@@ -16,6 +16,9 @@ import { displayName, FeedbackStore, type Cluster, type FeedbackItem, type ModAc
 import { FeedbackRelayClient } from './relayClient';
 import { loadAdmins, loadArchive, loadCredits, loadHidden } from './remote';
 import { FeedbackSender } from './send';
+import { fmtDate as fmtDay, fmtTimeOfDay, t, tIf } from '../i18n';
+import { trackLabel } from '../i18n/names';
+import { addPageLang } from '../ui/LangSelector';
 
 export interface FeedbackPageDebug {
   ready: boolean;
@@ -64,14 +67,12 @@ window.__feedbackPage = dbg;
 
 /* ── Squelette ── */
 const head = el('header', 'fp-head', root);
-el('h1', '', head, '💬 Élysée Kart — Avis de la communauté');
+el('h1', '', head, t('fp.title'));
 const intro = el('p', 'fp-intro', head);
-intro.append(
-  'Avis envoyés depuis le jeu (bouton « Donner son avis »). Chacun est signé par la clé de son auteur et ne peut plus être modifié : ',
-  'le pseudo est suivi des 4 premiers caractères de sa clé (« Pseudo#abcd ») pour qu’on ne puisse pas l’usurper. ',
-);
-const back = el('a', '', intro, '← Retour au jeu');
+intro.append(`${t('fp.intro1')} `);
+const back = el('a', '', intro, t('fp.back'));
 back.href = './';
+addPageLang(head);
 
 const adminEl = el('section', 'fp-admin', root);
 adminEl.id = 'admin';
@@ -79,44 +80,39 @@ adminEl.dataset.testid = 'fp-admin';
 adminEl.hidden = true;
 
 const controls = el('div', 'fp-controls', root);
-const sortSel = el('select', '', el('label', '', controls, 'Tri '));
-option(sortSel, 'recent', 'Plus récents');
-option(sortSel, 'votes', 'Plus soutenus (+1)');
-const catSel = el('select', '', el('label', '', controls, 'Catégorie '));
+const sortSel = el('select', '', el('label', '', controls, `${t('fp.sort')} `));
+option(sortSel, 'recent', t('fp.recent'));
+option(sortSel, 'votes', t('fp.votes'));
+const catSel = el('select', '', el('label', '', controls, `${t('fb.category')} `));
 catSel.dataset.testid = 'fp-cat';
-option(catSel, '', 'Toutes');
+option(catSel, '', t('fp.all'));
 for (const c of CATEGORIES) option(catSel, c.id, `${c.icon} ${c.label}`);
-const periodSel = el('select', '', el('label', '', controls, 'Période '));
-option(periodSel, '0', 'Depuis le début');
-option(periodSel, '7', '7 derniers jours');
-option(periodSel, '30', '30 derniers jours');
-option(periodSel, '90', '90 derniers jours');
-const whoInput = el('input', '', el('label', '', controls, 'Pseudo '));
-whoInput.placeholder = 'Pseudo ou #abcd';
+const periodSel = el('select', '', el('label', '', controls, `${t('fp.period')} `));
+option(periodSel, '0', t('fp.sinceStart'));
+option(periodSel, '7', t('fp.days', { n: 7 }));
+option(periodSel, '30', t('fp.days', { n: 30 }));
+option(periodSel, '90', t('fp.days', { n: 90 }));
+const whoInput = el('input', '', el('label', '', controls, `${t('fb.nick')} `));
+whoInput.placeholder = t('fp.whoHint');
 whoInput.dataset.testid = 'fp-who';
 const showHiddenLabel = el('label', 'fp-admin-only', controls);
 const showHidden = el('input', '', showHiddenLabel);
 showHidden.type = 'checkbox';
 showHidden.dataset.testid = 'fp-show-hidden';
-showHiddenLabel.append(' Afficher les masqués (admin)');
+showHiddenLabel.append(` ${t('fp.showHidden')}`);
 showHiddenLabel.hidden = true;
 
 const status = el('p', 'fp-status', root);
 status.dataset.testid = 'fp-status';
 const groupsEl = el('main', 'fp-groups', root);
 groupsEl.dataset.testid = 'fp-groups';
-const contribHead = el('h2', '', root, '🏅 Contributeurs');
+const contribHead = el('h2', '', root, t('fp.contributors'));
 contribHead.id = 'contributeurs';
 const contribTable = el('table', 'fp-contrib', root);
 contribTable.dataset.testid = 'fp-contrib';
 const foot = el('footer', 'fp-foot', root);
-foot.append(
-  `Technique : événements Nostr kind ${FEEDBACK_KIND} (non remplaçables) et « +1 » kind 7 (NIP-25), avec preuve de travail NIP-13 (${FEEDBACK_POW} bits pour un retour, ${REACTION_POW} pour un +1), lus sur des relais publics. `,
-  'Les retours ignorés : signature invalide, preuve de travail insuffisante, texte hors limites, au-delà de 5 par auteur et par jour. ',
-  'Une archive quotidienne signée est conservée dans le dépôt (feedback/archive.jsonl). ',
-  `Modération : actions signées kind ${MOD_KIND} des seules clés listées dans feedback/admins.json. `,
-);
-const adminLink = el('a', 'fp-admin-link', foot, 'Admin');
+foot.append(t('fp.foot', { kind: FEEDBACK_KIND, pow: FEEDBACK_POW, pow1: REACTION_POW, mod: MOD_KIND }));
+const adminLink = el('a', 'fp-admin-link', foot, t('ad.link'));
 adminLink.href = '#admin';
 adminLink.dataset.testid = 'fp-admin-link';
 
@@ -143,7 +139,7 @@ function btn(parent: HTMLElement, label: string, testid: string, onClick: () => 
 async function publishMod(target: { type: 'e' | 'p'; value: string }, action: ModActionKind, reason: string): Promise<void> {
   if (!isAdmin() || publishing) return;
   publishing = true;
-  adminMsg = 'Publication de l’action signée…';
+  adminMsg = t('ad.publishing');
   render();
   try {
     // « Dernière action gagne » à la seconde près : une action doit être strictement plus récente que la
@@ -154,11 +150,11 @@ async function publishMod(target: { type: 'e' | 'p'; value: string }, action: Mo
     const r = await relays.publish(ev);
     if (r.ok > 0) {
       store.add(ev);
-      adminMsg = `${action === 'hide' ? 'Masquage' : 'Rétablissement'} publié sur ${r.ok}/${r.total} relais.`;
+      adminMsg = t(action === 'hide' ? 'ad.didHide' : 'ad.didRestore', { ok: r.ok, total: r.total });
       draft = null;
-    } else adminMsg = `Échec : aucun relais n’a accepté l’action (${r.errors[0] ?? 'réseau'}). Réessaie.`;
+    } else adminMsg = t('ad.failRelay', { why: r.errors[0] ?? t('ad.net') });
   } catch (e) {
-    adminMsg = `Échec : ${e instanceof Error ? e.message : String(e)}`;
+    adminMsg = t('ad.fail', { why: e instanceof Error ? e.message : String(e) });
   } finally {
     publishing = false;
     render();
@@ -185,52 +181,52 @@ function renderAdmin(): void {
   const nodes: HTMLElement[] = [];
   const box = el('div', 'fp-admin-box', null);
   nodes.push(box);
-  el('h2', '', box, '🔐 Administration — modération des retours');
+  el('h2', '', box, t('ad.title'));
   el(
     'p',
     'fp-admin-help',
     box,
-    'Le droit de modérer = posséder une clé privée d’admin dont la clé publique figure dans feedback/admins.json (dépôt GitHub). Ce panneau ne contient aucun secret : sans clé listée, il ne donne aucun pouvoir.',
+    t('ad.help'),
   );
 
   // État
   const st = el('p', 'fp-admin-status', box);
   st.dataset.testid = 'fp-admin-status';
-  if (!admin.hasKey) st.textContent = 'Aucune clé d’admin sur cet appareil.';
-  else if (adminsStatus === 'loading') st.textContent = 'Vérification de feedback/admins.json…';
-  else if (adminsStatus === 'error') st.textContent = 'feedback/admins.json injoignable : impossible de vérifier la clé (réessaie plus tard). ❌';
-  else if (isAdmin()) st.textContent = 'Clé reconnue comme admin ✅';
-  else st.textContent = 'Clé non listée dans feedback/admins.json ❌';
+  if (!admin.hasKey) st.textContent = t('ad.noKey');
+  else if (adminsStatus === 'loading') st.textContent = t('ad.checking');
+  else if (adminsStatus === 'error') st.textContent = t('ad.unreachable');
+  else if (isAdmin()) st.textContent = t('ad.ok');
+  else st.textContent = t('ad.notListed');
   st.classList.toggle('ok', isAdmin());
 
   if (admin.hasKey) {
     const pk = el('div', 'fp-admin-key', box);
-    el('span', '', pk, 'Ta clé publique (à transmettre, sans risque) : ');
+    el('span', '', pk, t('ad.pubkey'));
     const code = el('code', '', pk, admin.npub);
     code.dataset.testid = 'fp-admin-npub';
-    const copy = btn(pk, 'Copier', 'fp-admin-copy', () =>
+    const copy = btn(pk, t('ws.copy'), 'fp-admin-copy', () =>
       copyText(admin.npub, (ok) => {
-        copy.textContent = ok ? 'Copié ✓' : 'Sélectionne et copie à la main';
+        copy.textContent = ok ? t('ad.copied') : t('ad.copyHand');
       }),
     );
     if (adminsStatus === 'ok' && !isAdmin()) {
       const how = el('ol', 'fp-admin-how', box);
-      el('li', '', how, 'Sur GitHub, ouvre le fichier feedback/admins.json du dépôt (crayon « Edit »).');
-      el('li', '', how, 'Ajoute ta clé publique entre guillemets dans la liste « pubkeys » : "pubkeys": ["npub1…"].');
-      el('li', '', how, 'Valide le commit (« Commit changes »). Recharge cette page dans ~5 minutes (cache de GitHub).');
+      el('li', '', how, t('ad.how1'));
+      el('li', '', how, t('ad.how2'));
+      el('li', '', how, t('ad.how3'));
     }
-    const warn = el('p', 'fp-admin-warn', box, '⚠️ Sauvegarde ta clé privée (bouton Exporter) dans ton gestionnaire de mots de passe. Ne la donne jamais.');
+    const warn = el('p', 'fp-admin-warn', box, t('ad.backup'));
     warn.dataset.testid = 'fp-admin-warn';
     const row = el('div', 'fp-admin-row', box);
-    btn(row, exportShown ? 'Masquer la clé privée' : 'Exporter (afficher la clé privée)', 'fp-admin-export', () => {
+    btn(row, exportShown ? t('ad.hideKey') : t('ad.export'), 'fp-admin-export', () => {
       exportShown = !exportShown;
       render();
     });
-    btn(row, 'Oublier la clé sur cet appareil', 'fp-admin-forget', () => {
-      if (!window.confirm('Oublier la clé d’admin sur cet appareil ? Sans sauvegarde (Exporter), elle sera perdue.')) return;
+    btn(row, t('ad.forget'), 'fp-admin-forget', () => {
+      if (!window.confirm(t('ad.forgetSure'))) return;
       admin.forget();
       exportShown = false;
-      adminMsg = 'Clé oubliée sur cet appareil.';
+      adminMsg = t('ad.forgotten');
       render();
     });
     if (exportShown) {
@@ -239,21 +235,21 @@ function renderAdmin(): void {
     }
   } else {
     const row = el('div', 'fp-admin-row', box);
-    btn(row, 'Créer ma clé d’admin', 'fp-admin-create', () => {
+    btn(row, t('ad.create'), 'fp-admin-create', () => {
       admin.create();
       exportShown = false;
-      adminMsg = 'Clé créée. Transmets la clé publique ci-dessous et sauvegarde la clé privée (Exporter).';
+      adminMsg = t('ad.created');
       render();
     });
     const imp = el('div', 'fp-admin-import', box);
     const input = el('input', '', imp);
     input.type = 'password';
     input.autocomplete = 'off';
-    input.placeholder = 'nsec1… (clé privée d’admin sauvegardée)';
+    input.placeholder = t('ad.importHint');
     input.dataset.testid = 'fp-admin-import-input';
-    btn(imp, 'Importer une clé d’admin', 'fp-admin-import', () => {
-      if (admin.importKey(input.value)) adminMsg = 'Clé importée.';
-      else adminMsg = 'Code invalide : colle la clé privée nsec1… exportée sur l’autre appareil.';
+    btn(imp, t('ad.import'), 'fp-admin-import', () => {
+      if (admin.importKey(input.value)) adminMsg = t('ad.imported');
+      else adminMsg = t('ad.badKey');
       input.value = '';
       render();
     });
@@ -268,17 +264,17 @@ function renderAdmin(): void {
   const actions = store.adminActions();
   if (actions.length) {
     const d = el('details', 'fp-admin-log', box);
-    el('summary', '', d, `Journal de modération (${actions.length})`);
+    el('summary', '', d, t('ad.log', { n: actions.length }));
     const ul = el('ul', '', d);
     for (const a of actions.slice(0, 50)) {
       const item = a.target.type === 'e' ? store.getItem(a.target.value) : undefined;
       const what =
         a.target.type === 'p'
-          ? `auteur #${a.target.value.slice(0, 4)}`
+          ? t('ad.author', { id: a.target.value.slice(0, 4) })
           : item
-            ? `« ${item.text.slice(0, 60)}${item.text.length > 60 ? '…' : ''} »`
-            : `événement ${a.target.value.slice(0, 12)}`;
-      el('li', '', ul, `${fmtDate(a.at)} · ${a.action === 'hide' ? 'masqué' : 'rétabli'} · ${what}${a.reason ? ` · motif : ${a.reason}` : ''} · par ${a.pubkey.slice(0, 8)}`);
+            ? t('line.quote', { text: `${item.text.slice(0, 60)}${item.text.length > 60 ? '…' : ''}` })
+            : t('ad.event', { id: a.target.value.slice(0, 12) });
+      el('li', '', ul, `${fmtDate(a.at)} · ${a.action === 'hide' ? t('ad.hidden') : t('ad.restored')} · ${what}${a.reason ? ` · ${t('ad.reasonIs', { r: a.reason })}` : ''} · ${t('ad.by', { id: a.pubkey.slice(0, 8) })}`);
     }
   }
   adminEl.replaceChildren(...nodes);
@@ -304,35 +300,35 @@ function modControls(f: FeedbackItem, parent: HTMLElement): void {
       form,
       action === 'hide'
         ? type === 'e'
-          ? 'Masquer ce retour pour tout le monde ? (il reste dans l’archive signée)'
-          : `Masquer TOUS les retours et +1 de ${displayName(f.nick, f.pubkey)} ?`
+          ? t('ad.hideOne')
+          : t('ad.hideAll', { name: displayName(f.nick, f.pubkey) })
         : type === 'e'
-          ? 'Rétablir ce retour ?'
-          : `Rétablir tous les retours de ${displayName(f.nick, f.pubkey)} ?`,
+          ? t('ad.restoreOne')
+          : t('ad.restoreAll', { name: displayName(f.nick, f.pubkey) }),
     );
     const reason = el('input', '', form);
-    reason.placeholder = 'Motif (facultatif)';
+    reason.placeholder = t('ad.reason');
     reason.maxLength = 200;
     reason.value = draft.reason;
     reason.dataset.testid = 'fp-mod-reason';
     reason.addEventListener('input', () => {
       if (draft) draft.reason = reason.value;
     });
-    const ok = btn(form, publishing ? 'Publication…' : 'Confirmer', 'fp-mod-ok', () => void publishMod({ type, value: type === 'e' ? f.id : f.pubkey }, action, reason.value));
+    const ok = btn(form, publishing ? t('ad.publishingBtn') : t('ad.confirm'), 'fp-mod-ok', () => void publishMod({ type, value: type === 'e' ? f.id : f.pubkey }, action, reason.value));
     ok.disabled = publishing;
-    btn(form, 'Annuler', 'fp-mod-cancel', () => {
+    btn(form, t('ui.cancel'), 'fp-mod-cancel', () => {
       draft = null;
       render();
     });
   };
   if (cause.byFile || cause.byId || cause.byAuthor) {
-    const why = [cause.byId ? 'ce retour' : '', cause.byAuthor ? 'son auteur' : '', cause.byFile ? 'hidden.json (à retirer du fichier)' : ''].filter(Boolean).join(' + ');
-    el('span', 'fp-hidden-badge', bar, `Masqué : ${why}`);
-    if (cause.byId) ask('unhide', 'e', 'Rétablir');
-    if (cause.byAuthor) ask('unhide', 'p', 'Rétablir l’auteur');
+    const why = [cause.byId ? t('ad.thisOne') : '', cause.byAuthor ? t('ad.itsAuthor') : '', cause.byFile ? t('ad.file') : ''].filter(Boolean).join(' + ');
+    el('span', 'fp-hidden-badge', bar, t('ad.hiddenBadge', { why }));
+    if (cause.byId) ask('unhide', 'e', t('ad.restore'));
+    if (cause.byAuthor) ask('unhide', 'p', t('ad.restoreAuthor'));
   } else {
-    ask('hide', 'e', 'Masquer');
-    ask('hide', 'p', 'Masquer tous les retours de cet auteur');
+    ask('hide', 'e', t('ad.hide'));
+    ask('hide', 'p', t('ad.hideAuthor'));
   }
 }
 
@@ -345,7 +341,7 @@ function stars(n: number | null): string {
 
 function fmtDate(sec: number): string {
   const d = new Date(sec * 1000);
-  return `${d.toLocaleDateString('fr-FR')} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${fmtDay(d)} ${fmtTimeOfDay(d)}`;
 }
 
 function card(c: Cluster): HTMLElement {
@@ -354,17 +350,17 @@ function card(c: Cluster): HTMLElement {
   a.dataset.id = f.id;
   const h = el('div', 'fp-card-head', a);
   const who = el('b', 'fp-who', h, displayName(f.nick, f.pubkey));
-  who.title = `Clé publique : ${f.pubkey}`;
-  if (store.isCredited(f.pubkey)) el('span', 'fp-star', h, '⭐').title = 'Contributeur remercié';
+  who.title = t('fp.pubkey', { key: f.pubkey });
+  if (store.isCredited(f.pubkey)) el('span', 'fp-star', h, '⭐').title = t('fp.credited');
   el('time', '', h, fmtDate(f.at));
   if (f.rating) el('span', 'fp-rating', h, stars(f.rating)).title = `${f.rating}/5`;
   el('p', 'fp-text', a, f.text);
-  const meta = [f.ctx.diff, f.ctx.mode, f.ctx.dev === 'mobile' ? 'mobile' : 'ordinateur', f.ctx.ver ? `v${f.ctx.ver}` : '', f.ctx.fps ? `${f.ctx.fps} FPS` : ''].filter(Boolean).join(' · ');
+  const meta = [f.ctx.diff, tIf(`fb.mode.${f.ctx.mode}`) ?? f.ctx.mode, f.ctx.dev === 'mobile' ? t('fb.mobile') : t('fb.computer'), f.ctx.ver ? `v${f.ctx.ver}` : '', f.ctx.fps ? `${f.ctx.fps} FPS` : ''].filter(Boolean).join(' · ');
   const ft = el('div', 'fp-card-foot', a);
   el('span', 'fp-meta', ft, meta);
   if (c.items.length > 1) {
     const d = el('details', 'fp-dupes', a);
-    el('summary', '', d, `Aussi signalé par ${c.items.length - 1} autre(s) retour(s)`);
+    el('summary', '', d, t('fp.dupes', { n: c.items.length - 1 }));
     for (const o of c.items.slice(1)) el('p', 'fp-dupe', d, `${displayName(o.nick, o.pubkey)} (${fmtDate(o.at)}) : ${o.text}`);
   }
   if (isAdmin()) {
@@ -373,7 +369,7 @@ function card(c: Cluster): HTMLElement {
   }
   const plus = el('button', 'fp-plus', ft, `+1 · ${c.supporters.size}`);
   plus.type = 'button';
-  plus.title = 'Soutenir ce retour (signé par ta clé locale, un seul +1 par retour)';
+  plus.title = t('fp.plusHint');
   if (sender.identity.hasVoted(f.id)) {
     plus.disabled = true;
     plus.classList.add('voted');
@@ -419,32 +415,32 @@ function render(): void {
     sec.dataset.cat = g.cat;
     el('h2', '', sec, `${CATEGORIES.find((c) => c.id === g.cat)?.icon ?? ''} ${g.label} (${g.count})`);
     const dg: FeedbackPageDebug['groups'][number] = { cat: g.cat, tracks: [] };
-    for (const t of g.tracks) {
+    for (const tr of g.tracks) {
       const ts = el('div', 'fp-track', sec);
-      ts.dataset.track = t.track;
-      el('h3', '', ts, `${t.name} (${t.clusters.reduce((s, c) => s + c.items.length, 0)})`);
-      for (const c of t.clusters) ts.appendChild(card(c));
+      ts.dataset.track = tr.track;
+      el('h3', '', ts, `${trackLabel(tr.track, tr.name)} (${tr.clusters.reduce((s, c) => s + c.items.length, 0)})`);
+      for (const c of tr.clusters) ts.appendChild(card(c));
       dg.tracks.push({
-        name: t.name,
-        clusters: t.clusters.map((c) => ({ text: c.primary.text, who: displayName(c.primary.nick, c.primary.pubkey), dupes: c.items.length - 1, support: c.supporters.size })),
+        name: tr.name,
+        clusters: tr.clusters.map((c) => ({ text: c.primary.text, who: displayName(c.primary.nick, c.primary.pubkey), dupes: c.items.length - 1, support: c.supporters.size })),
       });
     }
     dbg.groups.push(dg);
     nodes.push(sec);
   }
-  if (!nodes.length) nodes.push(el('p', 'fp-empty', null, dbg.eose || dbg.archive >= 0 ? 'Aucun retour ne correspond.' : 'Chargement des retours…'));
+  if (!nodes.length) nodes.push(el('p', 'fp-empty', null, dbg.eose || dbg.archive >= 0 ? t('fp.none') : t('fp.loading')));
   groupsEl.replaceChildren(...nodes);
 
   const contributors = store.contributors();
   dbg.contributors = contributors.map((c) => ({ name: c.name, count: c.count, plusOnes: c.plusOnes, credited: c.credits.length > 0 }));
   const rows: HTMLElement[] = [];
   const hr = el('tr', '', null);
-  for (const h of ['Pseudo', 'Retours', '+1 reçus', 'Remerciements']) el('th', '', hr, h);
+  for (const h of [t('fb.nick'), t('fp.th.count'), t('fp.th.plus'), t('fb.thanks')]) el('th', '', hr, h);
   rows.push(hr);
   for (const c of contributors) {
     const tr = el('tr', '', null);
     const td = el('td', '', tr, c.name + (c.credits.length ? ' ⭐' : ''));
-    td.title = `Clé publique : ${c.pubkey}`;
+    td.title = t('fp.pubkey', { key: c.pubkey });
     el('td', 'num', tr, String(c.count));
     el('td', 'num', tr, String(c.plusOnes));
     el('td', '', tr, c.credits.map((k) => k.note).join(' ; '));
@@ -464,7 +460,7 @@ function render(): void {
     lastMessage: adminMsg,
   };
   if (focused) groupsEl.querySelector<HTMLInputElement>('[data-testid=fp-mod-reason]')?.focus();
-  const parts = [`${dbg.items} retour(s) visible(s)`, dbg.eose ? 'relais : historique reçu, suivi en direct' : 'relais : connexion…', dbg.archive >= 0 ? `archive du dépôt : ${dbg.archive} événement(s)` : 'archive du dépôt : indisponible'];
+  const parts = [t('fp.visible', { n: dbg.items }), dbg.eose ? t('fp.relayOk') : t('fp.relayWait'), dbg.archive >= 0 ? t('fp.archive', { n: dbg.archive }) : t('fp.noArchive')];
   if (lastPlusOneError) parts.push(`+1 : ${lastPlusOneError}`);
   status.textContent = parts.join(' · ');
 }

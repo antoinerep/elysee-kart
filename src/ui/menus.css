@@ -130,6 +130,13 @@
   touch-action: manipulation;
 }
 .overlay.title .title-foot .satire-link { font-style: italic; }
+/* Petit téléphone : pied de titre déjà plein en français, le choix de langue (« 🌐 EN ») passe sous le bouton du son. */
+.overlay.title .lang-code { display: none; }
+@media (max-width: 620px) {
+  .overlay.title .lang-word { display: none; }
+  .overlay.title .lang-code { display: inline; }
+  .overlay.title .title-foot .lang-link { position: fixed; top: calc(56px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); padding: 0; min-width: 48px; }
+}
 .overlay.title .title-foot button:hover,
 .overlay.title .title-foot button.selected { opacity: 1; color: #ffd23f; }
 
