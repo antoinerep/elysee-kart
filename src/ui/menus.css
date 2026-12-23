@@ -158,7 +158,10 @@
   font-size: clamp(15px, 3.4dvh, 25px);
   line-height: 1.1;
 }
-.overlay.hub-party .hub-card { --per-row: 3; }
+.overlay.hub-play .hub-card { --per-row: 4; } /* sept cartes : 4 + 3 */
+.overlay.hub-party .hub-card { --per-row: 2; }
+html.mk-mobile .overlay.hub-party .hub-card { --per-row: 3; }
+html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux : ordinateur seulement */
 .overlay:is(.hub-options, .hub-settings) .hub-card { --per-row: 4; min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
 .hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
 .hub-card b { font-weight: 900; }
@@ -210,7 +213,7 @@
 /* Fenêtre plus haute que large : une seule colonne. */
 @media (max-aspect-ratio: 1/1) {
   .overlay.title .title-box { grid-template: 'head' auto 'stars' minmax(0, 1fr) 'buttons' auto 'foot' auto / minmax(0, 1fr); }
-  .overlay.hub .hub-card { --per-row: 2; }
+  .overlay.hub .hub-card, html.mk-mobile .overlay.hub-party .hub-card { --per-row: 2; }
 }
 /* Bandeau iPhone « écran d'accueil » : il ne recouvre pas le pied de page. */
 html:has(.mk-a2hs:not(.hidden)) #hud .overlay.title { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 54px); }
@@ -326,7 +329,7 @@ html.mk-mobile .char-keys { display: none; }
 
 /* ───────── Bouton 🔊/🔇 (coupe tout le son) ───────── */
 .overlay.title .mute-btn,
-.mute-corner {
+.mute-corner, .gear-corner {
   position: fixed;
   z-index: 70; /* au-dessus du salon en ligne (60) et du bandeau cookies (50) */
   top: max(6px, env(safe-area-inset-top, 0px));
@@ -344,9 +347,10 @@ html.mk-mobile .char-keys { display: none; }
   touch-action: manipulation;
   box-shadow: 0 2px 0 #0a0f2a;
 }
-.mute-btn:hover, .mute-btn.selected, .mute-corner:hover, .mute-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
+.mute-btn:hover, .mute-btn.selected, .mute-corner:hover, .mute-corner:focus-visible, .gear-corner:hover, .gear-corner:focus-visible { background: rgba(63, 169, 255, 0.55); outline: none; }
 .mute-btn.muted, .mute-corner.muted { border-color: #ffd23f; }
-.mute-corner.hidden { display: none; }
+.mute-corner.hidden, .gear-corner.hidden { display: none; }
+.gear-corner { right: calc(max(8px, env(safe-area-inset-right, 0px)) + 108px); }
 
 /* Très petit téléphone : sept cartes dans « Options », sans la ligne d'explication. */
 @media (max-height: 350px) {

@@ -290,9 +290,11 @@ const feedback = new FeedbackLauncher(hudRoot, () => {
             ? 'grand prix'
             : game.race.teams
               ? 'coalitions'
-              : game.localPlayers > 1
-                ? '2 joueurs'
-                : 'course';
+              : game.race.relais
+                ? 'relais'
+                : game.localPlayers > 1
+                  ? '2 joueurs'
+                  : 'course';
   return {
     track: inRace && entry ? base : '',
     trackName: inRace && entry ? entry.name : '',

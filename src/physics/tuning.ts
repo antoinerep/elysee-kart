@@ -911,3 +911,31 @@ export const TEAM_LEAD_MSG_GAP = 12;
 export const TEAM_LEAD_MSG_START = 10;
 /** Durée d'affichage d'un message d'équipe (s) : une phrase, plus longue à lire que « MINI-TURBO ! ». */
 export const TEAM_MSG_TIME = 1.8;
+
+// ───────────────────────────── Mode Relais (docs/mode-relais.md §9, src/core/relais.ts) ─────────────────────────────
+/** Pilotes par équipe : un tour chacun, à tour de rôle. */
+export const RELAIS_TEAM_SIZE = 2;
+/** Tours proposés (toujours pairs : le pilote 2 finit la course) et choix par défaut. */
+export const RELAIS_LAP_CHOICES: readonly number[] = [2, 4];
+export const RELAIS_LAPS_DEFAULT = 4;
+/** Temps avant la ligne (s, à la vitesse du moment) : annonce, ouverture de la zone de témoin, refermeture au-delà. */
+export const RELAIS_ANNOUNCE_TIME = 4;
+export const RELAIS_ZONE_TIME = 1.5;
+export const RELAIS_ZONE_EXIT_TIME = 3;
+/** Vitesse plancher (m/s) de ce calcul. */
+export const RELAIS_MIN_SPEED = 8;
+/** Fenêtre réussie (s) : avant et après la ligne. La zone se ferme à la fin de la seconde. */
+export const RELAIS_WINDOW_BEFORE = 0.45;
+export const RELAIS_WINDOW_AFTER = 0.2;
+/** Turbo d'un témoin réussi, et attente maximale (s) s'il est retenu (kart en l'air, en culbute…). */
+export const RELAIS_BOOST_DURATION = 1;
+export const RELAIS_BOOST_MULT = 1.35;
+export const RELAIS_BOOST_HOLD_MAX = 3;
+/** Chance qu'un bot réussisse son passage. */
+export const RELAIS_BOT_SUCCESS: Readonly<Record<'50cc' | '100cc' | '150cc' | 'elysee', number>> = { '50cc': 0.25, '100cc': 0.45, '150cc': 0.65, elysee: 0.85 };
+/** À deux : reprise en main (s) et direction à partir de laquelle le nouveau conducteur prend la main. */
+export const RELAIS_TAKEOVER_TIME = 1;
+export const RELAIS_TAKEOVER_STEER = 0.15;
+/** Durées (s) : messages de passage, confettis du changement. */
+export const RELAIS_MSG_TIME = 1.8;
+export const RELAIS_SWAP_FX_TIME = 0.4;

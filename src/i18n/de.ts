@@ -4,6 +4,7 @@ import hud from './de/hud';
 import keys from './de/keys';
 import menu from './de/menu';
 import modes from './de/modes';
+import relais from './de/relais';
 import net from './de/net';
 import options from './de/options';
 import powers from './de/powers';
@@ -16,6 +17,7 @@ export const de: Messages = {
   ...keys,
   ...menu,
   ...modes,
+  ...relais,
   ...net,
   ...options,
   ...powers,

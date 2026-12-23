@@ -196,6 +196,7 @@ export class Minimap {
     this.medalsOuch = [];
     this.medalSide = [];
     this.ouchUntil = [];
+    this.spares = [];
     for (let i = 0; i < total; i++) {
       const ch = race.racers[i].character;
       const local = i < this.humans;
@@ -208,6 +209,11 @@ export class Minimap {
       this.medalsOuch.push(medallion(ch, 'ouch', d, this.dpr, halo, team) ?? m);
       this.medalSide.push(m && !team ? m.width / this.dpr : team ? d + MEDAL_HALO * 2 : d);
       this.ouchUntil.push(0);
+      const next = race.racers[i].relais?.drivers[1];
+      if (next) {
+        const medal = medallion(next, 'neutral', d, this.dpr, halo);
+        this.spares.push({ medal, ouch: medallion(next, 'ouch', d, this.dpr, halo) ?? medal });
+      }
     }
     // Raccourcis découverts (persistés par circuit)
     this.shortcutKey = opts.trackId ?? track.name;
@@ -215,6 +221,22 @@ export class Minimap {
     const list = track.shortcuts ?? [];
     this.discovered = list.map((s) => names.includes(s.name));
     this.rebuildShortcutLayer();
+    this.lastDraw = -Infinity;
+  }
+
+  /** Relais : médaillons du pilote en réserve de chaque kart, prêts d'avance. */
+  private spares: { medal: HTMLCanvasElement | null; ouch: HTMLCanvasElement | null }[] = [];
+
+  /** Relais : le kart `i` change de pilote. */
+  swapDriver(i: number): void {
+    const s = this.spares[i];
+    if (!s) return;
+    const { medal, ouch } = s;
+    s.medal = this.medals[i];
+    s.ouch = this.medalsOuch[i];
+    this.medals[i] = medal;
+    this.medalsOuch[i] = ouch;
+    this.ouchUntil[i] = 0;
     this.lastDraw = -Infinity;
   }
 

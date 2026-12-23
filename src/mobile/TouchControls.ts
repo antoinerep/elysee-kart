@@ -21,6 +21,7 @@
  */
 import type { Input } from '../core/Input';
 import type { RaceContext } from '../core/types';
+import { RELAIS_TEXTS } from '../ui/relaisTexts';
 import {
   BTN_SIZE_DEFAULT,
   BTN_SIZE_STEPS,
@@ -68,6 +69,8 @@ export interface TouchHost {
   /** Les contrôles de course doivent-ils être affichés (course en cours, pas de pause / tableau final) ? */
   controlsVisible(): boolean;
   phase(): RacePhase | null;
+  /** Relais : zone de témoin ouverte, le bouton Objet devient celui du témoin. */
+  baton?(): boolean;
   /** Message court à l'écran (toast du HUD) : permission refusée, gyroscope muet… */
   notify?(msg: string): void;
 }
@@ -84,6 +87,8 @@ export const GYRO_DENIED_MSG =
   t('mob.gyroDenied');
 
 const GYRO_SILENT_MSG = t('mob.gyroSilent');
+
+const ITEM_HTML = `<b>${t('touch.item')}</b>`;
 
 type Act = 'stick' | 'drift' | 'item' | 'sig' | 'brake' | 'gas' | 'zone';
 
@@ -210,6 +215,7 @@ export class TouchControls {
   /** Temps (s) écoulé depuis l'activation sans mesure reçue. */
   private gyroWait = 0;
   private lastPhase: RacePhase | null = null;
+  private batonShown = false;
   /** Horloge des gestes (s), avancée par update(). */
   private clock = 0;
 
@@ -232,7 +238,7 @@ export class TouchControls {
       return b;
     };
     btn('drift', 'mk-drift', `<b>${t('touch.drift')}</b><small>${t('touch.driftSub')}</small>`);
-    btn('item', 'mk-item', `<b>${t('touch.item')}</b>`);
+    btn('item', 'mk-item', ITEM_HTML);
     btn('sig', 'mk-sig', `<b>${t('touch.signature').replace('SIGNATURE', 'SIGNA&shy;TURE')}</b>`);
     btn('brake', 'mk-brake', `<b>${t('touch.brake')}</b>`);
     this.gasBtn = btn('gas', 'mk-gas', `<b>${t('touch.gas')}</b>`);
@@ -591,6 +597,13 @@ export class TouchControls {
       this.visible = show;
       this.root.classList.toggle('hidden', !show);
       if (!show) this.releaseAll();
+    }
+    const baton = this.host.baton?.() ?? false;
+    if (baton !== this.batonShown) {
+      this.batonShown = baton;
+      const b = this.buttons.item;
+      b?.classList.toggle('baton', baton);
+      if (b) b.innerHTML = baton ? `<b>${RELAIS_TEXTS.touch}</b>` : ITEM_HTML;
     }
     const phase = this.host.phase();
     // Calibrage du neutre du gyroscope au départ (feux) : la position de jeu, pas celle du menu.

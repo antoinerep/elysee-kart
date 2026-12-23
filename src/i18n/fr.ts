@@ -6,6 +6,7 @@ import hud from './fr/hud';
 import keys from './fr/keys';
 import menu from './fr/menu';
 import modes from './fr/modes';
+import relais from './fr/relais';
 import net from './fr/net';
 import options from './fr/options';
 import powers from './fr/powers';
@@ -18,6 +19,7 @@ export const fr = {
   ...keys,
   ...menu,
   ...modes,
+  ...relais,
   ...net,
   ...options,
   ...powers,

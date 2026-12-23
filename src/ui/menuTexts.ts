@@ -1,6 +1,7 @@
 /** Textes de l'écran titre et de ses sous-menus, regroupés pour la traduction. */
 import { keyLabel } from '../core/keyBindings';
 import { LANG_NAMES, getLang, t } from '../i18n';
+import { RELAIS_TEXTS } from './relaisTexts';
 
 export const GAME_TITLE = 'Élysée Kart';
 export const GAME_VERSION_LABEL = 'v0.8';
@@ -45,6 +46,7 @@ export const PLAY_ENTRIES = {
   timeTrial: { label: t('title.tt'), hint: t('play.ttHint'), icon: '⏱️' },
   battle: { label: t('title.battle'), hint: t('play.battleHint'), icon: '🎈' },
   teams: { label: t('teams.name'), hint: t('play.teamsHint'), icon: '🗳️' },
+  relais: RELAIS_TEXTS.card,
   tutorial: { label: t('title.tutorial'), hint: t('title.tutorialHint'), icon: '🎓' },
 } satisfies Record<string, EntryText>;
 
@@ -52,6 +54,7 @@ export const PARTY_TITLE = t('title.party');
 export const PARTY_ENTRIES = {
   duo: { label: t('party.duo'), hint: t('party.duoHint'), icon: '👥' },
   teams: { label: t('party.teams'), hint: t('party.teamsHint'), icon: '🗳️' },
+  relais: RELAIS_TEXTS.cardDuo,
   online: { label: t('title.online'), hint: t('party.onlineHint'), icon: '🌍' },
 } satisfies Record<string, EntryText>;
 

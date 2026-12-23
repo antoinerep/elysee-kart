@@ -40,7 +40,7 @@ async function backBox(page: Page, what: string): Promise<string> {
   return r.pos;
 }
 
-const SCREENS: Exclude<Feature, 'tutorial' | 'cookies' | 'keys'>[] = ['race', 'gp', 'timeTrial', 'battle', 'teams', 'duo', 'teamsDuo', 'online', 'workshop', 'audio', 'graphics', 'a11y', 'powers', 'records', 'about', 'feedback'];
+const SCREENS: Exclude<Feature, 'tutorial' | 'cookies' | 'keys'>[] = ['race', 'gp', 'timeTrial', 'battle', 'teams', 'relais', 'duo', 'teamsDuo', 'online', 'workshop', 'audio', 'graphics', 'a11y', 'powers', 'records', 'about', 'feedback'];
 const HOME: Record<string, string> = { '.play-btn': '.hub-play', '.party-btn': '.hub-party', '.options-btn': '.hub-options', '': '.overlay.title' };
 
 for (const [w, h] of [[844, 390], [568, 320], [1280, 720]]) {
@@ -127,6 +127,41 @@ for (const [w, h] of [[844, 390], [568, 320], [1280, 720]]) {
     await page.context().close();
   });
 }
+
+test('⚙️ avant la course : sensibilité réglée depuis le pilote, le circuit et le salon en ligne', async ({ browser }) => {
+  const { page, errors } = await load(browser, 844, 390);
+  const gear = page.getByTestId('gear');
+  const hub = page.locator('.hub-settings');
+  const back = () => page.locator('.ek-back:visible').click();
+  const visit = async (from: string, expected: RegExp): Promise<void> => {
+    await gear.click();
+    await expect(hub).toBeVisible();
+    await expect(gear).toBeHidden();
+    await page.locator('.set-touch').click();
+    await page.locator('.pause-steer-sens').click();
+    await expect(page.locator('.pause-steer-sens')).toContainText(expected);
+    await back();
+    await back();
+    await expect(page.locator(from)).toBeVisible();
+  };
+  await expect(gear).toBeHidden(); // titre : c'est le rôle d'Options
+  await openFeature(page, 'race');
+  await visit('.char-grid', /125/);
+  await page.locator('.char-card').first().click();
+  if (await page.locator('.pick-btn').isVisible()) await page.locator('.pick-btn').click();
+  await visit('.track-list', /150/);
+  await back();
+  await back();
+  await back();
+  await openFeature(page, 'online');
+  await page.getByTestId('net-create').click();
+  await visit('.net-room', /50 %/);
+  expect(await page.evaluate(() => localStorage.getItem('elysee-kart.touch') ?? JSON.stringify(localStorage))).toContain('0.5');
+  await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', trackId: 'test', laps: 3, skipCountdown: true }));
+  await expect(gear).toBeHidden();
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
 
 for (const [w, h] of [[844, 390], [568, 320]]) {
   test(`pause au téléphone : 7 boutons au plus, visibles, ≥ 40 px, rien de recouvert (${w}×${h})`, async ({ browser }) => {

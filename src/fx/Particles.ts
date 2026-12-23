@@ -186,6 +186,8 @@ export class KartFx {
   }
 }
 
+const CONFETTI_COLORS: readonly number[] = [0xffd23f, 0xff5a5a, 0x3fa9ff, 0xffffff, 0x58c97a];
+
 /**
  * Particules de tous les karts : 5 pools partagés (≤ 5 draw calls, pools vides masqués, ≈ 2 760 particules max).
  * `emitFor` par kart (densité réduite pour les karts lointains), puis `update` une fois par frame.
@@ -212,6 +214,16 @@ export class Particles {
       const a = Math.random() * Math.PI * 2;
       const s = speed * (0.5 + Math.random() * 0.5);
       this.burst.emit(p.x, p.y + 0.4, p.z, Math.cos(a) * s, 2 + Math.random() * 4, Math.sin(a) * s, 0.5 + Math.random() * 0.4, color);
+    }
+  }
+
+  /** Relais : petit nuage de confettis autour du kart, qui disparaît en `life` secondes. */
+  confetti(p: THREE.Vector3, life: number): void {
+    const n = Math.round(36 * this.densityScale);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 1.5 + Math.random() * 3.5;
+      this.burst.emit(p.x + Math.cos(a) * 0.8, p.y + 0.4 + Math.random(), p.z + Math.sin(a) * 0.8, Math.cos(a) * s, 1.5 + Math.random() * 3, Math.sin(a) * s, life * (0.75 + Math.random() * 0.25), CONFETTI_COLORS[i % CONFETTI_COLORS.length]);
     }
   }
 

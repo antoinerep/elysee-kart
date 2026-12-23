@@ -1,7 +1,7 @@
 /**
- * « Réglages » de la pause : les mêmes panneaux que dans « Options » (Son, Graphismes et batterie, Accessibilité,
+ * « Réglages » de la pause et des écrans d'avant-course (bouton ⚙️) : les mêmes panneaux que dans « Options » (Son, Graphismes et batterie, Accessibilité,
  * Commandes ou Commandes tactiles), plus les options propres au mode en cours (partage de l'écran à deux).
- * Échap ou « ← Retour » : pause.
+ * Échap ou « ← Retour » : écran d'où l'on vient.
  */
 import type { MenuAction } from '../core/Input';
 import { hubCard } from './hubCard';
@@ -81,4 +81,24 @@ export class SettingsHub {
   nav(a: MenuAction): void {
     if (!this.group.nav(a)) this.hide();
   }
+}
+
+/** Bouton ⚙️ en haut à droite, à gauche du son. Mêmes précautions que `MuteButton` : ni départ de course, ni touche de jeu. */
+export function gearButton(parent: HTMLElement, onClick: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'gear-corner hidden';
+  b.dataset.testid = 'gear';
+  b.textContent = '⚙️';
+  b.title = SETTINGS_TITLE;
+  b.setAttribute('aria-label', SETTINGS_TITLE);
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    b.blur();
+    onClick();
+  });
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  b.addEventListener('keydown', (e) => e.stopPropagation());
+  parent.appendChild(b);
+  return b;
 }

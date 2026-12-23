@@ -252,6 +252,7 @@ export function setupMobile(game: Game): MobileDebug {
     // Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes).
     controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open && game.localPlayers < 2 && !panelOpen(),
     phase: () => game.race?.phase ?? null,
+    baton: () => game.mode === 'race' && (game.race?.handoffOf(0)?.zone ?? false),
     notify: (msg) => game.hud.toast(msg),
   });
   api.controls = controls;

@@ -69,7 +69,9 @@ export class Telegraph {
   private readonly mat: THREE.MeshBasicMaterial;
   private sigGeo: THREE.BufferGeometry | null = null;
   private itemGeo: THREE.BufferGeometry | null = null;
+  private spareGeo: THREE.BufferGeometry | null = null;
   private sigColor = new THREE.Color();
+  private spareColor = new THREE.Color();
   private itemColor = new THREE.Color();
   /** Forme affichée : 'sig' | 'item' | '' (lu par les tests). */
   showing: '' | 'sig' | 'item' = '';
@@ -101,6 +103,20 @@ export class Telegraph {
     this.sigGeo = shape ? telegraphGeometry(shape) : null;
     this.sigColor.set(color);
   }
+  /** Relais : forme du second pilote, prête d'avance ; `swapSignature` échange les deux. */
+  setSpare(shape: TelegraphShape | undefined, color: string): void {
+    this.spareGeo?.dispose();
+    this.spareGeo = shape ? telegraphGeometry(shape) : null;
+    this.spareColor.set(color);
+  }
+  swapSignature(): void {
+    const g = this.sigGeo;
+    this.sigGeo = this.spareGeo;
+    this.spareGeo = g;
+    const c = this.sigColor;
+    this.sigColor = this.spareColor;
+    this.spareColor = c;
+  }
   setItem(shape: TelegraphShape | undefined, color: string): void {
     this.itemGeo?.dispose();
     this.itemGeo = shape ? telegraphGeometry(shape) : null;
@@ -125,6 +141,7 @@ export class Telegraph {
 
   dispose(): void {
     this.sigGeo?.dispose();
+    this.spareGeo?.dispose();
     this.itemGeo?.dispose();
     this.mat.dispose();
     this.mesh.removeFromParent();

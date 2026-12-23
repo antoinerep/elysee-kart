@@ -154,6 +154,13 @@ export class HeadLook {
     return this.lookTime > 0;
   }
 
+  /** Relais : pilote en réserve. Hors du registre, et les coups reçus pendant ce temps par le kart ne le font pas grimacer. */
+  park(): void {
+    this.dispose();
+    this.prevHits = -1;
+    this.lookTime = 0;
+  }
+
   /** Retire l'instance du registre. */
   dispose(): void {
     const list = HeadLook.instances;
