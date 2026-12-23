@@ -178,12 +178,12 @@ export class ParisVille {
     this.occ.markPolygon(rectPoly(x0 - 2, z0 - 2, x1 + 2, z1 + 2));
   }
 
-  /** Sol de la ville entre les immeubles. */
-  ground(batch: GeometryBatch): void {
+  /** Sol de la ville entre les immeubles, sauf là où `hole` répond oui (esplanade posée à part). */
+  ground(batch: GeometryBatch, hole: (x: number, z: number) => boolean = () => false): void {
     const nd = this.layout.centers.notreDame;
     const clearWater = this.seineHalf + 11.5;
     addCityGround(batch, this.field, this.track.spline, [BOUNDS[0] + 16, BOUNDS[1] + 16, BOUNDS[2] - 16, BOUNDS[3] - 48], 16, 0.16, (x, z) => {
-      if (this.seineDistance(x, z) < clearWater) return null;
+      if (this.seineDistance(x, z) < clearWater || hole(x, z)) return null;
       const d = this.field.distance(x, z);
       if (d > 170 && !(x > nd.x && Math.abs(z - nd.z) < 150)) return null;
       return SOL.rue;

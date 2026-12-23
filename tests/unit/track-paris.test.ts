@@ -184,7 +184,7 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     if (Math.abs(pr.lateral) < track.roadHalfWidth) expect(v.dot(pr.tangent)).toBeGreaterThan(0);
   });
 
-  it('budget : < 90 draw calls et ≤ 150 k triangles', () => {
+  it('budget : < 90 draw calls et ≤ 155 k triangles (dont ≈ 5 k pour le Louvre)', () => {
     let calls = 0;
     let tris = 0;
     const count = (o: THREE.Object3D): void => {
@@ -204,7 +204,7 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     count(track.root);
     console.info(`[paris] longueur ${L.toFixed(0)} m, draw calls ${calls}, triangles ${Math.round(tris)}`);
     expect(calls).toBeLessThan(90);
-    expect(tris).toBeLessThanOrEqual(150_000);
+    expect(tris).toBeLessThanOrEqual(155_000);
   });
 
   it('géométries d’InstancedMesh avec attribut color (sinon rendu noir)', () => {

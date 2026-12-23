@@ -117,9 +117,9 @@ describe('Paris — Tour Eiffel et îlots haussmanniens', () => {
     expect(tri(facadeModuleGeometry(0, true))).toBeLessThan(480);
   });
 
-  it('budget du circuit complet : ≤ 150 k triangles', () => {
+  it('budget du circuit complet : ≤ 155 k triangles', () => {
     const b = budget(track.root);
-    expect(b.tris).toBeLessThanOrEqual(150_000);
+    expect(b.tris).toBeLessThanOrEqual(155_000);
     expect(b.calls).toBeLessThan(90);
   });
 });
