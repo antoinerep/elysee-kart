@@ -388,16 +388,16 @@ describe('10. bots', () => {
 
 describe('11. à deux sur un kart', () => {
   const inp = (o: Partial<KartInput> = {}): KartInput => ({ ...NEUTRAL, ...o });
-  it('chacun son rôle : le conducteur ne lance pas l’objet, l’autre ne dirige pas', () => {
+  it('chacun son rôle : le conducteur ne lance ni objet ni pouvoir, l’autre ne dirige pas', () => {
     const c = new RelaisCrew();
     c.combine(inp(), inp(), 0, false, DT);
-    const o = c.combine(inp({ steer: 0.5, throttle: 1, useItem: true }), inp({ steer: -1, brake: 1, drift: true, useSignature: true }), 0, false, DT);
+    const o = c.combine(inp({ steer: 0.5, throttle: 1, useItem: true, useSignature: true }), inp({ steer: -1, brake: 1, drift: true }), 0, false, DT);
     expect(o).toMatchObject({ steer: 0.5, throttle: 1, brake: 0, drift: false, useItem: false, useSignature: false });
     expect(c.blocked).toBe(true);
     c.combine(inp(), inp(), 0, false, DT);
     c.combine(inp({ useItem: true }), inp(), 0, false, DT);
     expect(c.blocked).toBe(false); // une fois par course
-    expect(c.combine(inp(), inp({ useItem: true }), 0, false, DT).useItem).toBe(true);
+    expect(c.combine(inp(), inp({ useItem: true, useSignature: true }), 0, false, DT)).toMatchObject({ useItem: true, useSignature: true });
   });
   it('après la ligne : gaz tenus 1 s, l’ancien dirige jusqu’à la première action du nouveau', () => {
     const c = new RelaisCrew();
@@ -429,6 +429,16 @@ describe('11. à deux sur un kart', () => {
     expect(c.combine(inp({ useItem: true }), inp(), 1, false, DT).useItem).toBe(false);
     c.combine(inp(), inp(), 1, false, DT);
     expect(c.combine(inp({ useItem: true }), inp(), 1, false, DT).useItem).toBe(true);
+  });
+  it('le pouvoir change de main avec l’objet, sur un nouvel appui', () => {
+    const c = new RelaisCrew();
+    const p = inp({ useSignature: true });
+    c.combine(inp(), inp(), 0, true, DT);
+    expect(c.combine(inp(), p, 1, true, DT).useSignature).toBe(true);
+    expect(c.combine(p, inp(), 1, false, DT).useSignature).toBe(false);
+    c.combine(inp(), inp(), 1, false, DT);
+    expect(c.combine(p, inp(), 1, false, DT).useSignature).toBe(true);
+    expect(c.combine(inp(), p, 1, false, DT).useSignature).toBe(false);
   });
   it('dans une course : un nouveau conducteur sans action ne fait pas ralentir le kart', () => {
     const slowest = (idle: boolean): number => {

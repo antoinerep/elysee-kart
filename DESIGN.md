@@ -1968,7 +1968,7 @@ Protocole : `NET_PROTOCOL_VERSION` = 10.
 
 ## 18. Mode Relais (2026-12-23)
 
-Règles, textes, cas limites et critères : `docs/mode-relais.md`, qui fait foi. En bref : 8 équipes de deux pilotes, un seul kart par équipe, 4 tours (ou 2) ; le pilote change à chaque passage de la ligne. Un appui sur la touche Objet entre 0,45 s avant la ligne et 0,20 s après donne un turbo de 1,0 s (×1,35). Seul, ou à deux sur le même kart en plein écran : l'un conduit, l'autre tient l'objet et le témoin. Hors ligne seulement.
+Règles, textes, cas limites et critères : `docs/mode-relais.md`, qui fait foi. En bref : 8 équipes de deux pilotes, un seul kart par équipe, 4 tours (ou 2) ; le pilote change à chaque passage de la ligne. Un appui sur la touche Objet entre 0,45 s avant la ligne et 0,20 s après donne un turbo de 1,0 s (×1,35). Seul, ou à deux sur le même kart en plein écran : l'un conduit, l'autre lance l'objet et le pouvoir, et prend le témoin. Hors ligne seulement.
 
 Constantes : `RELAIS_*` dans `src/physics/tuning.ts`. Règles pures : `src/core/relais.ts`. Duos : `src/data/relaisDuos.ts`. Textes : `src/ui/relaisTexts.ts`.
 

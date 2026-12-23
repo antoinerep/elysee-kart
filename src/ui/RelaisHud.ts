@@ -128,6 +128,7 @@ export class RelaisHud {
     setText(this.note, text);
     this.note.dataset.kind = kind;
     this.note.classList.toggle('hidden', text === '');
+    this.layer.classList.toggle('rl-noting', text !== '');
   }
 
   update(dt: number, race: RaceManager, crew: RelaisCrew | null): void {

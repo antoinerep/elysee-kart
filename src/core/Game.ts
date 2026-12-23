@@ -1176,10 +1176,11 @@ export class Game {
     const race = this.race;
     const active = race.player.relais?.active ?? 0;
     const was = crew.driver;
+    const held = crew.holder;
     const zone = race.handoffOf(0)?.zone ?? false;
     const raw = crew.combine(a, b, active, zone, FIXED_DT, this.input.autoGasOn(active));
     if (crew.blocked) this.hud.relais?.blocked();
-    if (crew.driver !== was) this.applyKeyLabels();
+    if (crew.driver !== was || crew.holder !== held) this.applyKeyLabels();
     if (race.isAutopilot(0)) return raw;
     return this.assists.apply(crew.driver, raw, race.karts[0], getA11yPrefs().players[crew.driver], FIXED_DT);
   }
@@ -1525,10 +1526,10 @@ export class Game {
     const cfg = getKeyConfig();
     const crew = this.crew;
     if (crew) {
-      // Une seule vue : touches de celui qui conduit ; la touche Objet de chacun est montrée par RelaisHud.
+      // Une seule vue : objet et pouvoir du copilote, le reste au conducteur ; la touche Objet de chacun est montrée par RelaisHud.
       const b = [bindingsFor('p1', cfg), bindingsFor('p2', cfg)];
       const d = b[crew.driver];
-      this.hud.setKeyLabels(keyLabel(b[crew.holder].item[0]), keyLabel(d.signature[0]), keyLabel(d.reset[0]), keyLabel(d.drift[0]), keyLabel(d.down[0]));
+      this.hud.setKeyLabels(keyLabel(b[crew.holder].item[0]), keyLabel(b[crew.holder].signature[0]), keyLabel(d.reset[0]), keyLabel(d.drift[0]), keyLabel(d.down[0]));
       if (this.hud.relais) for (let p = 0; p < 2; p++) this.hud.relais.keys[p] = keyLabel(b[p].item[0]);
     } else if (this.localPlayers > 1) {
       const b1 = bindingsFor('p1', cfg);

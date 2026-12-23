@@ -8,7 +8,7 @@ Statut : à coder. Identifiant du mode, des fichiers et des constantes : **`rela
 2. La course fait 4 tours (ou 2 pour aller vite) : les deux pilotes se relaient à chaque tour, à la ligne d'arrivée.
 3. Juste avant la ligne, on appuie sur la touche Objet : au bon moment, on gagne un turbo ; sinon le témoin passe quand même, sans rien perdre.
 4. Au passage, le kart continue sans s'arrêter : le pilote, son kart, ses qualités et son pouvoir changent ; l'objet, les pièces et la jauge restent.
-5. Seul, tu conduis tes deux pilotes ; à deux sur l'ordinateur, vous êtes coéquipiers en plein écran : l'un conduit, l'autre lance les objets, puis vous échangez.
+5. Seul, tu conduis tes deux pilotes ; à deux sur l'ordinateur, vous êtes coéquipiers en plein écran : l'un conduit, l'autre lance les objets et les pouvoirs, puis vous échangez.
 6. Les adversaires sont quinze duos comiques, comme « Les Loups de mer » (Philippe et Washington) ; pas de jeu en ligne dans cette première version.
 
 ## 2. Règles de course
@@ -78,13 +78,13 @@ Les deux joueurs sont **coéquipiers**, sur **un seul kart et en plein écran**.
 
 | Moment | Celui qui conduit | L'autre |
 |---|---|---|
-| Pendant le tour | Dirige, accélère, drifte, fait les figures et lance le **pouvoir** | Lance l'**objet** avec sa propre touche Objet : c'est son rôle utile |
+| Pendant le tour | Dirige, accélère, drifte et fait les figures | Lance l'**objet** et le **pouvoir** avec ses propres touches (demande du product owner, 2026-12-23) |
 | Zone de témoin | Continue à conduire | **Prend le témoin** avec sa touche Objet : c'est lui qui part |
-| Après la ligne | Devient le copilote et tient l'objet | Conduit |
+| Après la ligne | Devient le copilote : objet et pouvoir | Conduit |
 
-**Reprise en main** : pendant 1,0 s après la ligne, l'accélérateur est tenu automatiquement, sauf si le nouveau conducteur freine. L'ancien garde la direction et le drift jusqu'à la première action du nouveau (direction au-delà de 0,15, accélérateur, frein ou drift). Au bout de 1,0 s, seul le nouveau conduit. La touche Objet change de main à la fermeture de la zone.
+**Reprise en main** : pendant 1,0 s après la ligne, l'accélérateur est tenu automatiquement, sauf si le nouveau conducteur freine. L'ancien garde la direction et le drift jusqu'à la première action du nouveau (direction au-delà de 0,15, accélérateur, frein ou drift). Au bout de 1,0 s, seul le nouveau conduit. Les touches Objet et Pouvoir changent de main à la fermeture de la zone.
 
-**À l'écran** : en haut au centre, une ligne « J1 conduit · J2 tient l'objet », avec le jaune de J1 et le cyan de J2. Elle s'inverse au passage. La case objet porte la pastille et la touche de celui qui la tient. L'un ou l'autre peut mettre en pause.
+**À l'écran** : en haut au centre, une ligne « J1 conduit · J2 lance objets et pouvoirs », avec le jaune de J1 et le cyan de J2. Elle s'inverse au passage. La case objet porte la pastille et la touche de celui qui la tient. L'un ou l'autre peut mettre en pause.
 
 **Téléphone** : la carte « Relais à deux » est masquée en mode mobile ; le Relais s'y joue seul.
 
@@ -135,7 +135,7 @@ Réussi : même boost que le joueur. Raté : pas de boost. Dans la zone, un bot 
 | Moment | Texte |
 |---|---|
 | Carte « Jouer » | **Relais** — « Deux pilotes, un témoin : un tour chacun » (icône 🤝) |
-| Carte « À plusieurs » | **Relais à deux** — « Même équipe : l'un conduit, l'autre lance les objets » |
+| Carte « À plusieurs » | **Relais à deux** — « Même équipe : l'un conduit, l'autre lance objets et pouvoirs » |
 | Choix du pilote, seul | « Relais : ton 1er pilote », puis « Relais : ton 2e pilote » |
 | Choix du pilote, à deux | « Joueur 1 : tu pars en premier », puis « Joueur 2 : tu prends le relais » |
 | Choix du circuit | « Relais : choisis ton circuit » ; à deux : « Relais : choisissez votre circuit » |
@@ -147,7 +147,7 @@ Réussi : même boost que le joueur. Raté : pas de boost. Dans la zone, un bot 
 | Réussi | « Passation réussie ! » |
 | Trop tôt | « Un peu tôt… le témoin est passé quand même. » |
 | Sans appui | « Témoin passé. À {Nom} ! » |
-| Le conducteur appuie sur Objet, à deux (une fois par course) | « C'est ton équipier qui tient l'objet ! » |
+| Le conducteur appuie sur Objet ou Pouvoir, à deux (une fois par course) | « C'est ton équipier qui lance objets et pouvoirs ! » |
 | Résultat : 1re place | « Passation de pouvoirs réussie ! » |
 | Résultat : 2e ou 3e | « Belle cohabitation ! » |
 | Résultat : 4e à 8e | « Le témoin est arrivé, c'est l'essentiel. » |

@@ -230,17 +230,25 @@ test('à deux sur un kart : plein écran, rôles inversés à chaque passage, 4 
   await racing(page);
   expect(await mine(page)).toMatchObject({ drivers: ['philippe', 'washington'], views: 1, two: true, laps: 4 });
   const roles = page.locator('.rl-roles');
-  await expect(roles).toHaveText('J1 conduit · J2 tient l’objet');
+  await expect(roles).toHaveText('J1 conduit · J2 lance objets et pouvoirs');
   await go(page);
   await page.evaluate(() => window.__game!.giveItem(0, 'bouclier'));
   // Le conducteur (J1, touche X) ne peut pas lancer l'objet ; J2 ne dirige pas (J = gauche).
   await page.keyboard.press('KeyX', { delay: 80 });
-  await expect(page.getByTestId('relais-note')).toHaveText('C’est ton équipier qui tient l’objet !');
+  await expect(page.getByTestId('relais-note')).toHaveText('C’est ton équipier qui lance objets et pouvoirs !');
   await page.keyboard.down('KeyJ');
   await page.waitForTimeout(150);
   expect(await page.evaluate(() => window.__game!.race.player.input.steer)).toBe(0);
   await page.keyboard.up('KeyJ');
   expect((await mine(page)).item).toBe('bouclier');
+  // Pouvoir : pas pour le conducteur (J1, touche E), seulement pour J2 (touche O, affichée sous la jauge).
+  const charge = () => page.evaluate(() => window.__game!.race.player.signatureCharge);
+  await page.evaluate(() => { window.__game!.race.player.signatureCharge = 1; });
+  await expect(page.locator('.hud-sig-key').first()).toContainText('O');
+  await page.keyboard.press('KeyE', { delay: 80 });
+  expect(await charge()).toBe(1);
+  await page.keyboard.press('KeyO', { delay: 80 });
+  await expect.poll(charge).toBeLessThan(0.5);
   await nearLine(page, 3.5);
   await expect(page.getByTestId('relais-note')).toContainText(/^J2, à toi ! Touche U sur la ligne !$/);
   await inWindow(page);
@@ -248,7 +256,7 @@ test('à deux sur un kart : plein écran, rôles inversés à chaque passage, 4 
   await page.keyboard.down('KeyU');
   await passed(page, 1);
   await page.keyboard.up('KeyU');
-  await expect(roles).toHaveText('J2 conduit · J1 tient l’objet');
+  await expect(roles).toHaveText('J2 conduit · J1 lance objets et pouvoirs');
   expect(await mine(page)).toMatchObject({ pilot: 'washington', success: 1, item: 'bouclier' });
   await page.evaluate(() => window.__game!.race.setAutopilot(0, false));
   await page.waitForTimeout(1100);

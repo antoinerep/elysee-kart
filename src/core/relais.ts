@@ -168,19 +168,20 @@ export class RelaisHandoff {
 }
 
 /**
- * À deux sur un kart : l'un conduit, l'autre tient l'objet et prend le témoin. Fond les deux entrées en une seule,
+ * À deux sur un kart : l'un conduit, l'autre lance l'objet et le pouvoir, et prend le témoin. Fond les deux entrées en une seule,
  * celle que reçoit la course.
  */
 export class RelaisCrew {
   driver: 0 | 1 = 0;
-  /** Celui qui tient l'objet ; change de main à la fermeture de la zone de témoin. */
+  /** Celui qui lance l'objet et le pouvoir ; change de main à la fermeture de la zone de témoin. */
   holder: 0 | 1 = 1;
-  /** Le conducteur vient d'appuyer sur Objet pour la première fois de la course (vrai pendant un pas). */
+  /** Le conducteur vient d'appuyer sur Objet ou Pouvoir pour la première fois de la course (vrai pendant un pas). */
   blocked = false;
   private told = false;
   private takeover = 0;
   private acted = true;
   private holderLock = false;
+  private powerLock = false;
   private driverKey = true;
   private readonly out: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false };
 
@@ -200,7 +201,7 @@ export class RelaisCrew {
     const holder = active === 0 ? 1 : 0;
     if (!zone && holder !== this.holder) {
       this.holder = holder;
-      this.holderLock = true;
+      this.holderLock = this.powerLock = true;
     }
     const o = this.out;
     if (!this.acted && (Math.abs(cur.steer) > T.RELAIS_TAKEOVER_STEER || (cur.throttle > 0.05 && !auto) || cur.brake > 0.05 || cur.drift)) this.acted = true;
@@ -213,15 +214,19 @@ export class RelaisCrew {
     o.trickDir = src.trickDir;
     o.brake = cur.brake;
     o.throttle = this.takeover > 0 && cur.brake <= 0.05 ? 1 : cur.throttle;
-    o.useSignature = cur.useSignature ?? false;
 
-    const key = (this.holder === 0 ? a : b).useItem;
+    const mate = this.holder === 0 ? a : b;
+    const key = mate.useItem;
+    const power = mate.useSignature ?? false;
     if (!key) this.holderLock = false;
+    if (!power) this.powerLock = false;
     o.useItem = key && !this.holderLock;
-    const wrong = this.driver !== this.holder && cur.useItem;
+    o.useSignature = power && !this.powerLock;
+    const tried = cur.useItem || (cur.useSignature ?? false);
+    const wrong = this.driver !== this.holder && tried;
     this.blocked = wrong && !this.driverKey && !zone && !this.told;
     if (this.blocked) this.told = true;
-    this.driverKey = cur.useItem;
+    this.driverKey = tried;
     return o;
   }
 }

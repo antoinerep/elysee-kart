@@ -23,7 +23,7 @@ export const DUO_NAMES: Readonly<Record<RelaisDuoId, string>> = {
 
 export const RELAIS_TEXTS = {
   card: { label: 'Relais', hint: 'Deux pilotes, un témoin : un tour chacun', icon: '🤝' },
-  cardDuo: { label: 'Relais à deux', hint: 'Même équipe : l’un conduit, l’autre lance les objets', icon: '🤝' },
+  cardDuo: { label: 'Relais à deux', hint: 'Même équipe : l’un conduit, l’autre lance objets et pouvoirs', icon: '🤝' },
   pickSolo: ['Relais : ton 1er pilote', 'Relais : ton 2e pilote'],
   pickDuo: ['Joueur 1 : tu pars en premier', 'Joueur 2 : tu prends le relais'],
   /** Marque du 1er pilote sur sa carte, pendant le choix du 2e. */
@@ -34,7 +34,7 @@ export const RELAIS_TEXTS = {
   next: 'Prochain :',
   ok: 'Passation réussie !',
   early: 'Un peu tôt… le témoin est passé quand même.',
-  blocked: 'C’est ton équipier qui tient l’objet !',
+  blocked: 'C’est ton équipier qui lance objets et pouvoirs !',
   replay: 'Nouveau relais',
   driver: 'Changer de pilotes',
   /** Bouton tactile Objet pendant la zone. */
@@ -69,8 +69,8 @@ export function passedText(name: string): string {
   return `Témoin passé. À ${name} !`;
 }
 
-/** Rôles à deux : « J1 conduit » et « J2 tient l'objet » (pastilles à la couleur des joueurs). */
-export const ROLE_TEXTS = { drives: 'conduit', holds: 'tient l’objet' };
+/** Rôles à deux : « J1 conduit » et « J2 lance objets et pouvoirs » (pastilles à la couleur des joueurs). */
+export const ROLE_TEXTS = { drives: 'conduit', holds: 'lance objets et pouvoirs' };
 
 /** Titre du tableau final, selon la place de l'équipe humaine. */
 export function resultTitle(rank: number): string {
