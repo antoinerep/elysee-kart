@@ -11,6 +11,7 @@ export const FEATURES = {
   gp: [PLAY, '.gp-btn'],
   timeTrial: [PLAY, '.tt-btn'],
   battle: [PLAY, '.battle-btn'],
+  teams: [PLAY, '.teams-btn'],
   tutorial: [PLAY, '.tutorial-btn'],
   duo: [PARTY, '.duo-btn'],
   online: [PARTY, '.online-btn'],

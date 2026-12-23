@@ -9,7 +9,7 @@ import { resolveMeasurementId } from './config';
 export { Analytics } from './Analytics';
 export type { AnalyticsParams, ConsentChoice } from './Analytics';
 
-export type PlayMode = 'solo' | 'split' | 'online' | 'gp' | 'timetrial' | 'battle';
+export type PlayMode = 'solo' | 'split' | 'online' | 'gp' | 'timetrial' | 'battle' | 'teams';
 
 function browserEnv(): AnalyticsEnv | null {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;

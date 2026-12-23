@@ -34,7 +34,7 @@ export const TUTORIAL_PROMPT = {
 };
 
 export const REPLAY_LABEL = 'Rejouer';
-export const REPLAY_TEXTS = { duo: '2 joueurs', timeTrial: 'Contre-la-montre', battle: 'Bataille' };
+export const REPLAY_TEXTS = { duo: '2 joueurs', timeTrial: 'Contre-la-montre', battle: 'Bataille', teams: 'Coalitions' };
 
 export const PLAY_TITLE = 'Choisis ton mode';
 export const PLAY_ENTRIES = {
@@ -42,6 +42,7 @@ export const PLAY_ENTRIES = {
   gp: { label: 'Grand Prix', hint: 'Une coupe en plusieurs courses, un podium', icon: '🏆' },
   timeTrial: { label: 'Contre-la-montre', hint: 'Seul en piste contre ton fantôme', icon: '⏱️' },
   battle: { label: 'Bataille', hint: 'Plateau télé : crève les ballons des autres', icon: '🎈' },
+  teams: { label: 'Coalitions', hint: '4 contre 4 : chaque place compte.', icon: '🗳️' },
   tutorial: { label: 'Tutoriel', hint: 'Apprends à piloter en 2 minutes', icon: '🎓' },
 } satisfies Record<string, EntryText>;
 

@@ -9,6 +9,8 @@
 import type { CharacterDef, CharacterGroup } from '../core/types';
 import type { MenuAction } from '../core/Input';
 import { familyName } from '../data/characters';
+import { campOf } from '../core/teams';
+import { CAMP_LABELS } from './teamTexts';
 import { driverPortrait } from './driverPortrait';
 import { signatureIconSvg } from './sigIcons';
 import './driverPicker.css';
@@ -133,6 +135,8 @@ export class DriverPicker {
   private pointer = '';
   /** Dernière position de la souris : l'écran qui s'ouvre (ou défile) sous une souris immobile ne change pas le pilote montré. */
   private mouseAt = '';
+  /** Mode Coalitions : camp affiché sur chaque carte. */
+  private teams = false;
   /** Déjà affichée au moins une fois (portraits demandés). */
   shown = false;
 
@@ -170,6 +174,7 @@ export class DriverPicker {
     // Ordre affiché : pilotes, « + Mon pilote », puis les pilotes perso sur leur propre rangée.
     const order = [...this.cards.slice(0, base.length), ...this.cards.slice(base.length + customs.length), ...this.cards.slice(base.length, base.length + customs.length)];
     this.grid.replaceChildren(...order);
+    this.badges();
     this.buildBar();
     this.setFilter(this.filter);
     this.select(Math.min(this.sel, this.cards.length - 1));
@@ -332,6 +337,24 @@ export class DriverPicker {
       b.textContent = t;
       b.style.setProperty('--len', textEm(t));
       card.appendChild(b);
+    });
+  }
+
+  /** Mode Coalitions : affiche (ou retire) le camp de chaque pilote. */
+  setTeams(on: boolean): void {
+    if (on === this.teams) return;
+    this.teams = on;
+    this.badges();
+  }
+
+  private badges(): void {
+    this.list.forEach((c, i) => {
+      this.cards[i].querySelector('.team-badge')?.remove();
+      if (!this.teams) return;
+      const b = document.createElement('span');
+      b.className = `team-badge ${campOf(c)}`;
+      b.textContent = CAMP_LABELS[campOf(c)];
+      this.cards[i].firstElementChild?.appendChild(b);
     });
   }
 

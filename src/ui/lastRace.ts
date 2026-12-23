@@ -33,5 +33,10 @@ export function parseLastRace(raw: string | null): MenuSelection | null {
   if (typeof s.characterId !== 'string' || typeof s.trackId !== 'string' || typeof s.difficulty !== 'string') return null;
   if (typeof s.laps !== 'number' || (s.players !== 1 && s.players !== 2)) return null;
   if (s.players === 2 && (typeof s.characterId2 !== 'string' || s.characterId2 === s.characterId)) return null;
+  if (s.mode === 'teams') {
+    // Coalitions : seul pour l'instant ; un choix de camp illisible redevient « Peu importe ».
+    if (s.players !== 1) return null;
+    if (s.team !== 'gauche' && s.team !== 'droite') s.team = 'auto';
+  }
   return s as MenuSelection;
 }

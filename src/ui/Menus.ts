@@ -3,7 +3,9 @@
  * → sélection du circuit (registre ; non livrés = « Bientôt », grisés) + difficulté (Détente 50cc / Campagne 100cc / Présidentielle 150cc / Élysée 200cc) + tours → course.
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
-import type { CharacterDef, Difficulty, TrackVariantId } from '../core/types';
+import type { CharacterDef, Difficulty, TeamChoice, TrackVariantId } from '../core/types';
+import { campOf, TEAM_CHOICES } from '../core/teams';
+import { TEAM_CHEVRONS, TEAM_NAMES, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { MenuAction } from '../core/Input';
 import './menus.css';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
@@ -82,7 +84,9 @@ export interface MenuSelection {
   timeTrial?: boolean;
   ghost?: TimeTrialGhostChoice;
   /** Mode Bataille « Débat télévisé » (src/battle) : arène, ballons ; circuit et tours ignorés. */
-  mode?: 'race' | 'battle';
+  mode?: 'race' | 'battle' | 'teams';
+  /** Coalitions : camp choisi (`'auto'` = « Peu importe ») ; sans effet pour un pilote à camp imposé. */
+  team?: TeamChoice;
 }
 
 /** Contre-la-montre — fantôme affronté. */
@@ -226,6 +230,16 @@ export class Menus {
   private ttMode = false;
   /** Bataille choisie : l'écran pilote lance directement la manche (pas d'écran circuit). */
   private battleMode = false;
+  /** Coalitions choisi (DESIGN §17) : camp affiché, sélecteur pour un pilote sans boussole. */
+  private teamMode = false;
+  private teamSel: TeamChoice = 'auto';
+  /** Le sélecteur de camp a la main (pilote sans boussole validé). */
+  private teamStep = false;
+  /** Camp déjà touché à la souris ou au doigt : valider le pilote suffit. */
+  private teamChosen = false;
+  private readonly teamRow: HTMLElement;
+  private readonly teamLabel: HTMLElement;
+  private readonly teamButtons: HTMLButtonElement[] = [];
   private readonly battleScreen: HTMLElement;
   private readonly battlePlayerButtons: HTMLElement[] = [];
   private readonly battleDiffButtons: HTMLElement[] = [];
@@ -361,15 +375,16 @@ export class Menus {
     const play = hub('play', PLAY_TITLE);
     card(play, 'race', 'solo-btn', PLAY_ENTRIES.race, () => this.pickDriver(1));
     card(play, 'gp', 'gp-btn', PLAY_ENTRIES.gp, () => {
-      this.battleMode = this.ttMode = false;
+      this.battleMode = this.ttMode = this.teamMode = false;
       this.onGrandPrix?.();
     });
-    card(play, 'timeTrial', 'tt-btn', PLAY_ENTRIES.timeTrial, () => this.pickDriver(1, true));
+    card(play, 'timeTrial', 'tt-btn', PLAY_ENTRIES.timeTrial, () => this.pickDriver(1, 'timeTrial'));
     card(play, 'battle', 'battle-btn', PLAY_ENTRIES.battle, () => {
-      this.battleMode = this.ttMode = false;
+      this.battleMode = this.ttMode = this.teamMode = false;
       this.gpPick = null;
       this.show('battle');
     });
+    card(play, 'teams', 'teams-btn', PLAY_ENTRIES.teams, () => this.pickDriver(1, 'teams'));
     card(play, 'tutorial', 'tutorial-btn', PLAY_ENTRIES.tutorial, () => this.startTutorial());
     // Une seule ligne d'astuce, tournante (le tableau des commandes vit dans « Commandes » et l'aide H).
     this.playTip = el('p', 'tip hub-tip', play.box);
@@ -532,12 +547,33 @@ export class Menus {
       gridClass: 'char-grid',
       plus: true,
       columns: (n) => (window.matchMedia(PHONE_QUERY).matches ? PHONE_COLS : wideColumns(n)),
-      onSelect: (i) => this.selectChar(i),
+      onSelect: (i) => {
+        if (!this.teamStep) this.selectChar(i); // choix du camp : la souris survole les cartes sans changer de pilote
+      },
       onPick: () => this.confirmChar(),
     });
+    this.picker.root.addEventListener('pointerdown', () => this.setTeamStep(false), true);
     const bottom = el('div', 'char-bottom', cbox);
     this.previewCanvas = el('canvas', 'char-preview', bottom);
     this.charDetail = el('div', 'char-detail', bottom);
+    this.teamRow = el('div', 'team-row', bottom);
+    this.teamRow.dataset.testid = 'team-row';
+    this.teamLabel = el('span', '', this.teamRow);
+    for (const t of TEAM_CHOICES) {
+      const text = t === 'auto' ? TEAM_TEXTS.auto : t === 'gauche' ? `${TEAM_CHEVRONS.gauche} Gauche` : `Droite ${TEAM_CHEVRONS.droite}`;
+      const b = el('button', `team-btn ${t}`, this.teamRow, text);
+      b.type = 'button';
+      b.tabIndex = -1; // flèches et Entrée passent par `nav`
+      b.dataset.team = t;
+      b.addEventListener('click', () => {
+        const go = this.teamStep;
+        this.selectTeam(t);
+        this.teamChosen = true;
+        b.blur();
+        if (go) this.confirmChar();
+      });
+      this.teamButtons.push(b);
+    }
     // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide.
     const pick = el('div', 'char-pick', bottom, `<span class="char-pick-help">${TAP_AGAIN}</span>`);
     this.pickButton = el('button', 'menu-btn pick-btn', pick, PICK_LABEL);
@@ -655,6 +691,7 @@ export class Menus {
       players: this.players,
       ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
       ...(this.battleMode ? { mode: 'battle' as const } : {}),
+      ...(this.teamMode ? { mode: 'teams' as const, team: this.teamSel } : {}),
       characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
       ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
@@ -724,7 +761,13 @@ export class Menus {
     this.powersScreen.classList.toggle('hidden', s !== 'powers');
     this.recordsScreen.classList.toggle('hidden', s !== 'records');
     this.battleScreen.classList.toggle('hidden', s !== 'battle');
-    if (s === 'character') this.picker.open();
+    this.setTeamStep(false);
+    if (s === 'character') {
+      this.teamChosen = false;
+      this.picker.setTeams(this.teamMode);
+      this.charBox.classList.toggle('teams', this.teamMode);
+      this.picker.open();
+    }
     if (s === 'battle') {
       this.battleRow = 0;
       this.renderBattle();
@@ -775,6 +818,13 @@ export class Menus {
         break;
       }
       case 'character': {
+        if (this.teamStep) {
+          const i = TEAM_CHOICES.indexOf(this.teamSel);
+          if (a === 'left' || a === 'right') this.selectTeam(TEAM_CHOICES[Math.max(0, Math.min(TEAM_CHOICES.length - 1, i + (a === 'left' ? -1 : 1)))]);
+          else if (a === 'confirm') this.confirmChar();
+          else this.setTeamStep(false);
+          break;
+        }
         if (this.picker.nav(a)) break;
         if (a === 'confirm') this.confirmChar();
         else if (a === 'back') {
@@ -829,6 +879,10 @@ export class Menus {
     }
     if (!this.picker.available(i)) {
       this.picker.shake(i);
+      return;
+    }
+    if (this.teamMode && !this.teamStep && !this.teamChosen && campOf(this.characters[i]) === 'sans-boussole') {
+      this.setTeamStep(true);
       return;
     }
     this.rememberDriver(this.players > 1 ? this.charStep : 0);
@@ -888,20 +942,50 @@ export class Menus {
   }
 
   private startTutorial(): void {
-    this.battleMode = this.ttMode = false; // la fin du tutoriel mène au choix du pilote d'une course simple
+    this.battleMode = this.ttMode = this.teamMode = false; // la fin du tutoriel mène au choix du pilote d'une course simple
     this.gpPick = null;
     this.setPlayers(1);
     this.setTutorialPrompt(false);
     this.onTutorial?.();
   }
 
-  /** Course ou contre-la-montre → choix du pilote. */
-  private pickDriver(players: number, timeTrial = false): void {
+  /** Course, contre-la-montre ou Coalitions → choix du pilote. */
+  private pickDriver(players: number, mode: 'race' | 'timeTrial' | 'teams' = 'race'): void {
     this.battleMode = false;
     this.gpPick = null;
-    this.ttMode = timeTrial;
+    this.ttMode = mode === 'timeTrial';
+    this.teamMode = mode === 'teams';
+    this.teamSel = 'auto';
     this.setPlayers(players);
     this.show('character');
+  }
+
+  // ───────── Coalitions : choix du camp ─────────
+
+  private selectTeam(t: TeamChoice): void {
+    this.teamSel = t;
+    for (const b of this.teamButtons) {
+      b.classList.toggle('selected', b.dataset.team === t);
+      b.setAttribute('aria-pressed', String(b.dataset.team === t));
+    }
+  }
+
+  private setTeamStep(on: boolean): void {
+    if (on === this.teamStep) return;
+    this.teamStep = on;
+    this.teamRow.classList.toggle('active', on);
+    if (on) this.charTitle.textContent = TEAM_TEXTS.campTitle;
+    else this.refreshCharStep();
+  }
+
+  /** Ligne du camp sous la fiche : imposé, ou sélecteur pour un pilote sans boussole. */
+  private refreshTeamRow(c: CharacterDef): void {
+    const camp = campOf(c);
+    const free = camp === 'sans-boussole';
+    this.teamRow.classList.toggle('free', free);
+    this.teamLabel.innerHTML = free ? TEAM_TEXTS.freeCamp : `${TEAM_TEXTS.campOf} : ${teamChip(camp)} ${TEAM_NAMES[camp]}`;
+    for (const b of this.teamButtons) b.classList.toggle('hidden', !free);
+    this.selectTeam(this.teamSel);
   }
 
   // ───────── « Rejouer » ─────────
@@ -930,6 +1014,7 @@ export class Menus {
       const v = l.variant && l.variant !== 'normal' ? t?.variants?.find((x) => x.id === l.variant)?.label : undefined;
       parts.push(`${t?.city ?? ''}${v ? ` (${v})` : ''}`);
     }
+    if (l.mode === 'teams') parts.push(REPLAY_TEXTS.teams);
     parts.push(l.timeTrial ? REPLAY_TEXTS.timeTrial : (DIFFICULTY_CHOICES.find((d) => d.id === l.difficulty)?.title ?? ''));
     return parts.join(' · ');
   }
@@ -946,6 +1031,8 @@ export class Menus {
     this.gpPick = null;
     this.battleMode = l.mode === 'battle';
     this.ttMode = !!l.timeTrial;
+    this.teamMode = l.mode === 'teams';
+    this.teamSel = l.team ?? 'auto';
     this.setPlayers(l.players);
     this.battlePlayers = l.players;
     this.selectChar(this.characters.findIndex((c) => c.id === l.characterId));
@@ -995,6 +1082,7 @@ export class Menus {
     }
     const c = this.characters[i];
     this.charDetail.innerHTML = driverSheetHtml(c);
+    this.refreshTeamRow(c);
     if (c.custom) {
       const edit = el('button', 'diff-btn perso-edit', this.charDetail.querySelector('.cd-head') as HTMLElement, '🔧 Modifier');
       edit.dataset.testid = 'perso-edit';
@@ -1166,6 +1254,10 @@ export class Menus {
     this.tracks.forEach((t, i) => {
       const box = this.trackCards[i]?.querySelector('.track-rec');
       if (!box) return;
+      if (this.teamMode) {
+        box.innerHTML = ''; // Coalitions : aucun record
+        return;
+      }
       const key = recordTrackKey(t.id, this.variantOf(t)); // records séparés par variante (agent-track-artist)
       const lap = book.bestLap(key, diff);
       const tot = book.bestTotal(key, diff, laps);
@@ -1354,7 +1446,7 @@ export class Menus {
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt);
     this.ghostRow?.classList.toggle('hidden', !tt);
     const h = this.trackScreen.querySelector('h2');
-    if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : 'Choisis ton circuit';
+    if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : this.teamMode ? TEAM_TEXTS.trackTitle : 'Choisis ton circuit';
     this.goButton.textContent = tt ? 'Lancer le contre-la-montre' : 'Lancer la course';
     this.refreshTrackRecords();
   }

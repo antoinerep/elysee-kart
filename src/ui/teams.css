@@ -1,0 +1,98 @@
+/* Mode Coalitions (DESIGN §17) : bandeau de score, puces, choix du camp, tableau final.
+   `--team-gauche` / `--team-droite` viennent de TEAM_COLORS (src/physics/tuning.ts). La forme (chevron) double toujours la couleur. */
+.tm-chip {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 1.35em; height: 1.35em; padding-bottom: 0.16em;
+  border: 2px solid #fff; border-radius: 5px; color: #fff; font: 900 1em/1 system-ui, sans-serif; text-shadow: none; vertical-align: middle;
+}
+.tm-chip.gauche, .tm-side.gauche { background: var(--team-gauche); }
+.tm-chip.droite, .tm-side.droite { background: var(--team-droite); }
+
+/* ───── Bandeau de score : sous la case de l'objet, au-dessus de la zone de vision protégée ───── */
+#hud .hud-teams { position: absolute; top: 95px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; font: 900 15px/1 system-ui, sans-serif; color: #fff; text-shadow: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#hud .hud-teams.hidden { display: none; }
+.tm-side { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 23px; padding: 0 8px; border: 2px solid #fff; border-radius: 7px; }
+.tm-side .tm-chev { font-size: 1.25em; line-height: 0.8; padding-bottom: 0.16em; }
+.tm-side .tm-score { min-width: 1.2em; text-align: center; font-size: 1.1em; }
+.tm-side.mine .tm-name, .tm-side.mine .tm-score { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.tm-dash { text-shadow: 0 1px 3px #10132a; }
+/* Aucun record dans ce mode (§17.9). */
+#hud .hud-race.teams .hud-record { display: none; }
+/* Messages courts : juste dessous (course par équipes seulement). */
+#hud .hud-race.teams .hud-popup { top: max(13%, 121px); }
+#hud .hud-race.teams .hud-rank-row .tm-chip { font-size: 11px; width: 15px; height: 15px; border-width: 1px; border-radius: 4px; }
+#hud .hud-race.teams .hud-rank-row { min-width: 150px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-teams { top: calc(var(--st, 0px) + 64px); font-size: 12px; gap: 3px; }
+html.mk-mobile #hud .tm-side { height: 18px; padding: 0 5px; gap: 4px; border-width: 1.5px; border-radius: 6px; }
+html.mk-mobile #hud .tm-side .tm-name { display: none; }
+
+/* ───── Choix du pilote : camp sur chaque carte, sélecteur sous la fiche ───── */
+.team-badge {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; font: 800 clamp(8px, 13cqi, 11px) / 1.1 system-ui, sans-serif; letter-spacing: -0.02em; white-space: nowrap;
+  color: #fff; background: rgba(16, 19, 42, 0.82); text-shadow: none;
+}
+.team-badge.gauche { background: var(--team-gauche); }
+.team-badge.droite { background: var(--team-droite); }
+.team-row { display: none; }
+.char-box.teams { --rest: 414px; }
+.char-box.teams .char-bottom { flex-wrap: wrap; align-content: space-between; height: 220px; }
+.char-box.teams .char-pick { order: 1; }
+.char-box.teams .team-row {
+  order: 2; flex: 0 0 100%; box-sizing: border-box; height: 38px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 2px solid transparent; border-radius: 11px; font: 800 15px/1 system-ui, sans-serif; text-shadow: none;
+}
+.char-box.teams .team-row > span { opacity: 0.85; }
+.char-box.teams.on-plus .team-row { visibility: hidden; }
+.team-row.active { border-color: #ffd23f !important; background: rgba(255, 210, 63, 0.14); }
+.team-btn {
+  box-sizing: border-box; height: 32px; padding: 0 16px; border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 9px; background: rgba(255, 255, 255, 0.08);
+  color: #fff; font: inherit; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+.team-btn.selected { border-color: #fff; background: #5a6072; }
+.team-btn.gauche.selected { background: var(--team-gauche); }
+.team-btn.droite.selected { background: var(--team-droite); }
+.team-row.active .team-btn.selected { outline: 3px solid #ffd23f; outline-offset: 1px; }
+@media (max-height: 500px) {
+  /* carte étroite : « Sans / boussole » sur deux lignes plutôt que coupé */
+  .team-badge.sans-boussole { white-space: normal; font-size: 9px; line-height: 1; }
+  .char-box.teams .char-bottom { height: auto; grid-template: 'head head' auto 'face stats' auto 'sig sig' minmax(0, 1fr) 'team team' auto 'pick pick' auto / minmax(0, 1fr) auto; }
+  .char-box.teams .team-row { grid-area: team; height: 44px; gap: 4px; border: 0; font-size: 12px; }
+  .char-box.teams .team-row.free > span { display: none; }
+  .char-box.teams .team-row .team-btn { flex: 1 1 auto; height: 44px; padding: 0 2px; font-size: clamp(11px, 1.7vw, 14px); }
+  .char-box.teams .char-bottom .char-preview { height: clamp(48px, 17dvh, 78px); }
+  .char-box.teams .char-pick-help { display: none; }
+}
+
+/* ───── Tableau final ───── */
+.team-results.hidden, .results-box.teams .results-table { display: none; }
+.results-box.teams { max-width: min(1080px, 96vw); }
+.results-box.teams h1 { font-size: clamp(24px, min(7.4dvh, 5vw), 52px); }
+.tm-line { margin: 6px 0 0; font: italic 800 clamp(13px, 2.8dvh, 20px) / 1.25 system-ui, sans-serif; color: #ffd23f; }
+.tm-line.tm-lost { margin-top: 2px; color: #fff; }
+.tm-cols { display: flex; gap: clamp(8px, 1.6vw, 20px); margin-top: clamp(6px, 2dvh, 16px); }
+.tm-col { flex: 1 1 0; min-width: 0; padding: clamp(4px, 1.2dvh, 10px) clamp(6px, 1vw, 14px); border: 3px solid var(--team-gauche); border-radius: 12px; background: rgba(10, 12, 32, 0.82); font-style: normal; text-shadow: none; }
+.tm-col.droite { border-color: var(--team-droite); }
+.tm-col.won { border-color: #ffd23f; box-shadow: 0 0 18px rgba(255, 210, 63, 0.4); }
+.tm-col h2 { margin: 0 0 4px; font: 900 clamp(14px, 3dvh, 22px) / 1.2 system-ui, sans-serif; -webkit-text-stroke: 0; text-align: left; }
+/* `display` : mobile.css masque les tableaux des `.title-box` au téléphone. */
+.overlay.results .results-box.teams .tm-col table { display: table; }
+.tm-col table { width: 100%; margin: 0; border-collapse: collapse; font: 700 clamp(12px, 2.4dvh, 17px) / 1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.tm-col td { padding: clamp(1px, 0.7dvh, 5px) 4px; text-align: right; white-space: nowrap; }
+.tm-col td:first-child { width: 2.2em; text-align: left; }
+.tm-col .tm-driver { text-align: left; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tm-family { display: none; }
+@media (max-width: 760px) { /* colonnes étroites : nom de famille entier plutôt que nom coupé */
+  .tm-full { display: none; }
+  .tm-family { display: inline; }
+}
+.tm-col tr.me td { color: #ffd23f; }
+.tm-col tfoot td { border-top: 2px solid rgba(255, 255, 255, 0.35); font-size: 1.15em; font-weight: 900; }
+.results-box.teams .menu-buttons { flex-wrap: wrap; }
+@media (max-height: 500px) {
+  .overlay.results .results-box.teams { padding: 2px 8px; }
+  /* La minimap est dessinée au-dessus du tableau : masquée, sinon elle couvre la colonne de droite. */
+  #hud:has(.overlay.results:not(.hidden) > .results-box.teams) .hud-minimap { visibility: hidden; }
+  .overlay.results .results-box.teams h1 { font-size: clamp(20px, 7.2dvh, 32px); line-height: 1.1; margin: 0; }
+  .results-box.teams .tm-line { margin-top: 1px; line-height: 1.15; }
+  .results-box.teams .menu-buttons { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
+  .overlay.results .results-box.teams .menu-btn { min-width: 0; min-height: 44px; padding: 4px clamp(6px, 1.4vw, 14px); font-size: clamp(13px, 2.3vw, 18px); white-space: nowrap; }
+}

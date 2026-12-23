@@ -5,6 +5,9 @@
  * Les écritures DOM ne se font que si la valeur affichée change.
  */
 import { setText } from './dom';
+import { teamPoints } from '../core/teams';
+import { TeamBand, teamResults } from './TeamHud';
+import { TEAM_TEXTS, teamChip } from './teamTexts';
 import type { GameEvent, ItemKind } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { MenuAction } from '../core/Input';
@@ -109,7 +112,8 @@ function shortName(name: string): string {
 /** `review` = replay des 10 dernières s, `photo` = mode photo (src/replay). */
 export type PauseChoice = 'resume' | 'restart' | 'menu' | 'review' | 'photo';
 /** `replay` = rejouer la course ; `review` = revoir l'arrivée (replay, src/replay). */
-export type ResultsChoice = 'replay' | 'menu' | 'review';
+/** `driver` : « Changer de pilote » (Coalitions). */
+export type ResultsChoice = 'replay' | 'menu' | 'review' | 'driver';
 
 interface HudCache {
   speed: string;
@@ -148,6 +152,9 @@ function freshCache(): HudCache {
     rankKey: '#',
   };
 }
+
+/** Titre du tableau final (course sans équipes). */
+const RESULTS_TITLE = 'Classement';
 
 /** Le joueur a déjà piqué ou plané une fois : plus d'indication en vol. */
 export const GLIDE_HINT_KEY = 'elysee-kart.glideHint';
@@ -212,6 +219,13 @@ export class Hud {
   private readonly ranking: HTMLElement;
   private readonly rankRows: HTMLElement[] = [];
   private readonly results: HTMLElement;
+  /** Mode Coalitions : bandeau de score, tableau final sur deux colonnes, bouton « Changer de pilote ». */
+  private readonly teamBand: TeamBand;
+  private readonly resultsBox: HTMLElement;
+  private readonly resultsTitle: HTMLElement;
+  private readonly teamTable: HTMLElement;
+  private readonly driverButton: HTMLButtonElement;
+  private teams = false;
   private readonly resultsBody: HTMLElement;
   private readonly resultsButtons: HTMLButtonElement[] = [];
   /** Records : record du tour sous le chrono, écart du dernier tour, bandeau, résumé du tableau final. */
@@ -324,6 +338,7 @@ export class Hud {
     this.veil = new DazzleVeil(layer);
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
+    this.teamBand = new TeamBand(layer);
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.glideHint = el('div', 'hud-glide-hint hidden', layer);
     this.popupEl = el('div', 'hud-popup', layer);
@@ -381,7 +396,10 @@ export class Hud {
       );
 
     this.results = el('div', 'overlay results hidden', shared);
-    const rb = el('div', 'title-box results-box', this.results, '<h1>Classement</h1>');
+    const rb = (this.resultsBox = el('div', 'title-box results-box', this.results));
+    this.resultsTitle = el('h1', '', rb, RESULTS_TITLE);
+    this.teamTable = el('div', 'team-results hidden', rb);
+    this.teamTable.dataset.testid = 'team-results';
     const table = el('table', 'results-table', rb);
     this.resultsBody = el('tbody', '', table);
     this.resultsRecords = el('div', 'results-records', rb);
@@ -395,6 +413,7 @@ export class Hud {
     const resDefs: [string, ResultsChoice][] = [
       ['Rejouer', 'replay'],
       [`Revoir l’arrivée${kbTouch(' (R)', '')}`, 'review'],
+      [TEAM_TEXTS.driver, 'driver'],
       ['Menu', 'menu'],
     ];
     resDefs.forEach(([label, c], i) => {
@@ -406,6 +425,8 @@ export class Hud {
       });
       this.resultsButtons.push(b);
     });
+    this.driverButton = this.resultsButtons[2];
+    this.driverButton.classList.add('hidden');
     this.selectPause(0);
     this.selectResults(0);
     this.rootEl = root;
@@ -658,7 +679,7 @@ export class Hud {
       b[0].textContent = 'Rejouer';
       if (b.length > 2) b[1].textContent = 'Revoir l’arrivée (R)';
       b[b.length - 1].textContent = 'Menu';
-      for (const x of b) x.classList.remove('hidden');
+      for (const x of b) x.classList.toggle('hidden', x === this.driverButton && !this.teams);
     } else {
       const last = b[b.length - 1];
       b[0].textContent = racing ? 'Terminer pour tout le monde' : 'Relancer une course';
@@ -667,6 +688,7 @@ export class Hud {
       b[1].textContent = 'Regarder la course';
       b[1].dataset.testid = 'results-watch';
       b[1].classList.toggle('hidden', !racing);
+      this.driverButton.classList.add('hidden');
       last.classList.toggle('hidden', racing && mode === 'host');
       b[b.length - 1].textContent = 'Revenir au salon';
       b[b.length - 1].dataset.testid = 'results-lobby';
@@ -711,6 +733,16 @@ export class Hud {
     for (let i = 0; i < race.racers.length; i++) this.rankRows.push(el('div', 'hud-rank-row', this.ranking));
     this.powers.reset();
     this.posTotal.textContent = ` / ${race.racers.length}`;
+    if (this.teams !== race.teams) {
+      this.teams = race.teams;
+      this.raceLayer.classList.toggle('teams', race.teams);
+      this.resultsBox.classList.toggle('teams', race.teams);
+      this.teamTable.classList.toggle('hidden', !race.teams);
+      this.driverButton.classList.toggle('hidden', !race.teams);
+      if (!race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
+      if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = race.teams ? TEAM_TEXTS.replay : 'Rejouer';
+    }
+    this.teamBand.bind(race.racers[this.pid]?.team);
     const sig = (race.racers[this.pid] ?? race.player).character.signature;
     this.splitHelp = race.humanIds.length > 1;
     this.sigName.textContent = sig.name;
@@ -887,7 +919,10 @@ export class Hud {
     const ln = race.laps === 1 ? 'TOUR UNIQUE 1/1' : `TOUR ${Math.min(player.lap, race.laps)}/${race.laps}`;
     if (ln !== c.lapN) setText(this.lapNum, (c.lapN = ln));
     const pos = ordinal(player.rank);
-    if (pos !== c.pos) setText(this.posNum, (c.pos = pos));
+    if (pos !== c.pos) {
+      setText(this.posNum, (c.pos = pos));
+      if (this.teams) setText(this.posTotal, ` · ${teamPoints(player.rank)} pt${teamPoints(player.rank) > 1 ? 's' : ''}`);
+    }
 
     // Compteur FPS rafraîchi à 4 Hz (sinon une écriture DOM par frame pour une valeur illisible).
     this.fpsTimer -= dt;
@@ -976,6 +1011,8 @@ export class Hud {
       for (let i = 0; i < 3; i++) this.lightEls[i].classList.toggle('on', lights === 4 || i < lights);
     }
 
+    if (this.teams) this.teamBand.update(dt, race.racers, lights < 0);
+
     // Mini-classement
     const o = race.order;
     let key = '';
@@ -987,7 +1024,7 @@ export class Hud {
         const row = this.rankRows[i];
         if (this.rankShown[i] === o[i]) continue;
         this.rankShown[i] = o[i];
-        row.innerHTML = `<b>${i + 1}</b><i style="background:${hexColor(r.character.colors.body)}"></i>${shortName(r.character.name)}${humanTag(race, r.id)}`;
+        row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${shortName(r.character.name)}${humanTag(race, r.id)}`;
         row.classList.toggle('me', r.isPlayer);
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
       }
@@ -1072,6 +1109,12 @@ export class Hud {
   }
 
   private renderResults(race: RaceManager): void {
+    if (this.teams) {
+      const t = teamResults(race, race.racers[this.pid]?.team);
+      setText(this.resultsTitle, t.title);
+      this.teamTable.innerHTML = t.html;
+      return;
+    }
     let html = '';
     const o = race.order;
     for (let i = 0; i < o.length; i++) {
