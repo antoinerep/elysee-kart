@@ -328,6 +328,11 @@ export class TrysteroTransport implements NetTransport {
     return this.fast.get(peer)?.readyState === 'open';
   }
 
+  /** ICE continue de répondre quand la page d'en face est figée ; après un plantage il passe à `disconnected` en ~5 s. */
+  alive(peer: string): boolean {
+    return this.peerLeg.get(peer)?.room.getPeers()[peer]?.connection?.connectionState === 'connected';
+  }
+
   path(peer: string): PeerPath {
     return this.viaTurn.has(peer) ? 'turn' : 'direct';
   }

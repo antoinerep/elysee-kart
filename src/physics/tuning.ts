@@ -577,6 +577,10 @@ export const NET_EXTRAPOLATE_MAX = 0.15;
 export const NET_TIMEOUT = 7;
 /** Au-delà de ce trou (s) entre deux vérifications, c'est notre page qui était figée, pas l'autre poste. */
 export const NET_STALL_MIN = 1;
+/** Hôte muet mais toujours connecté (page figée) : l'invité l'attend encore NET_HOST_GRACE s après NET_TIMEOUT. Liaison coupée : aucun sursis. */
+export const NET_HOST_GRACE = 20;
+/** Invité disparu puis revenu dans la même course : il reprend son kart au stagiaire pendant NET_RESUME_MAX s. */
+export const NET_RESUME_MAX = 60;
 /** Départ synchronisé : feux lancés NET_START_DELAY s après l'ordre de l'hôte (horloge de l'hôte). */
 export const NET_START_DELAY = 2;
 /** Ping : période (s), seuils d'affichage (ms). */

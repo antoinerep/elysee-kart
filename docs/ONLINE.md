@@ -102,6 +102,12 @@ Aucun identifiant n'est inventé ni livré dans le dépôt : sans ces variables,
 ## Panne corrigée le 2026-12-20
 Trystero 0.27 livre les messages binaires en `Uint8Array` ; le code n'acceptait que des `ArrayBuffer` et **jetait tous les messages** : les pairs se voyaient (signalisation OK, canal ouvert) mais l'invité restait sur « Connexion à l'hôte… ». Corrigé (`toArrayBuffer`), plus : relais explicites, identité éphémère (deux onglets = deux joueurs), journal de diagnostic, secours MQTT.
 
+## Absence et retour en course
+- **Hôte muet** : à `NET_TIMEOUT` (7 s), l'invité regarde si la liaison tient encore (`NetTransport.alive`). Liaison perdue (plantage, réseau) : « Dissolution ! » aussitôt. Liaison ouverte (page figée) : « Hôte muet… », attente de `NET_HOST_GRACE` (20 s) au plus. Par le relais, rien ne distingue les deux cas : pas d'attente.
+- **Invité disparu** : un stagiaire prend le volant après le même délai qu'avant. S'il revient dans la même page en moins de `NET_RESUME_MAX` (60 s), il reprend son kart là où il est ; plus tard, il regarde le stagiaire finir. Son `hello` porte la graine de la course (`race`, facultatif). Pas de reprise après un retour voulu au salon, une exclusion ou un remplacement pour inactivité.
+- **Réseau coupé sur ce poste** (`navigator.onLine` faux) : l'invité ne déclare pas l'hôte parti tant que la coupure dure, dans la limite ci-dessus.
+- Tests : `tests/unit/net-return.test.ts`, `tests/e2e/online-return.spec.ts`.
+
 ## Tests
 - Hors ligne : `?net=loopback` (BroadcastChannel), `?net=loopback-rtc` (vrai WebRTC signalé localement), options `&lag=80&loss=0.05` ; `tests/e2e/online.spec.ts` (salon sans « Prêt », étiquettes 👤/🤖, émotes + anti-spam + roue, tableau final en ligne, retour auto au salon, relance par l'hôte), `tests/e2e/online-public.spec.ts` (liste publique en loopback). Unitaires : `tests/unit/net-emotes-turn.test.ts`.
 - **Relais** : `tests/unit/net-relay.test.ts` ; `tests/e2e/online-relay.spec.ts` (broker local : `?net=relay-local&relay=ws://127.0.0.1:<port>`, adresses de ce poste uniquement) ; réel : `ONLINE_REAL=1 npx playwright test tests/e2e/online-relay-real.spec.ts` (`?net=relay` neutralise WebRTC, `&ports=443` ne garde que ce port).
