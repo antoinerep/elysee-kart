@@ -8,6 +8,9 @@
  *   crowd.add(x, y, z, yaw, 'cheer');            // spectateur, regarde +z local (yaw)
  *   crowd.add(x, y, z, yaw, 'walk', { range: 8 }); // va-et-vient de 8 m le long de yaw
  *   const { mesh, update } = crowd.build(); decor.add(mesh); track.addUpdater((_d, t) => update(t));
+ *
+ * Pluie : `new Crowd(rand, undefined, { share: 0.6, colors: […] })` donne un parapluie à une part des passants
+ * (≈ 16 triangles de plus par personne, programme à part). Sans cette option, géométrie et shader sont inchangés.
  */
 import * as THREE from 'three';
 import { createToonMaterial, GeometryBatch } from '../../TrackBuilder';
@@ -31,6 +34,12 @@ export interface CrowdPalette {
   skin: ReadonlyArray<number>;
 }
 
+/** Parapluies : part des gens équipés (0..1) et couleurs des toiles. */
+export interface CrowdUmbrellas {
+  share: number;
+  colors: ReadonlyArray<number>;
+}
+
 const PALETTE: CrowdPalette = {
   cloth: [0xc8443c, 0x2f6db3, 0xe9b949, 0x3f8f6b, 0xf1ede4, 0x7a4b8c, 0xe07a5f, 0x24323f, 0x8fb8d0, 0xb5546f],
   pants: [0x2c3440, 0x4a5a78, 0x6b5a48, 0x23262b, 0x8a8071],
@@ -44,16 +53,19 @@ const enum Part {
   Cloth = 1,
   Pants = 2,
   Hair = 3,
+  /** Manche et toile du parapluie. */
+  Pole = 4,
+  Canopy = 5,
 }
 
-function personGeometry(): THREE.BufferGeometry {
+function personGeometry(umbrella = false): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   /** x : partie ; y : main (0..1, bras levé) ; z : jambe (−1/+1 au pied). */
   const part: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[], p: Part, w: (y: number) => [number, number]): void => {
     const n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize();
-    for (const v of [a, b, c, a, c, d]) {
+    for (const v of c === d ? [a, b, c] : [a, b, c, a, c, d]) {
       pos.push(...v);
       nor.push(n.x, n.y, n.z);
       const [arm, leg] = w(v[1]);
@@ -81,6 +93,19 @@ function personGeometry(): THREE.BufferGeometry {
   frustum(0, 0.8, 1.45, 0.2, 0.15, 0.27, 0.15, Part.Cloth, still, true);
   frustum(0, 1.45, 1.72, 0.13, 0.13, 0.15, 0.15, Part.Skin, still, false);
   frustum(0, 1.68, 1.84, 0.17, 0.17, 0.12, 0.12, Part.Hair, still, true, -0.02);
+  if (umbrella) {
+    const X = 0.2;
+    const Z = 0.12;
+    quad([X - 0.03, 1, Z], [X + 0.03, 1, Z], [X + 0.03, 2.3, Z], [X - 0.03, 2.3, Z], Part.Pole, still);
+    quad([X + 0.03, 1, Z], [X - 0.03, 1, Z], [X - 0.03, 2.3, Z], [X + 0.03, 2.3, Z], Part.Pole, still);
+    const N = 6;
+    const rim = (k: number): number[] => [X + Math.cos((k * Math.PI * 2) / N) * 0.72, 2.02, Z + Math.sin((k * Math.PI * 2) / N) * 0.72];
+    const tip = [X, 2.42, Z];
+    for (let k = 0; k < N; k++) {
+      quad(rim(k + 1), rim(k), tip, tip, Part.Canopy, still); // dessus
+      quad(rim(k), rim(k + 1), tip, tip, Part.Canopy, still); // dessous
+    }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -89,7 +114,7 @@ function personGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-function crowdMaterial(time: { value: number }): THREE.MeshToonMaterial {
+function crowdMaterial(time: { value: number }, umbrella = false): THREE.MeshToonMaterial {
   const mat = createToonMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uCrowdT = time;
@@ -125,8 +150,15 @@ function crowdMaterial(time: { value: number }): THREE.MeshToonMaterial {
         '  transformed.x += sin( ct * 1.3 ) * 0.025 * transformed.y;',
         '}',
       ].join('\n'));
+    if (umbrella) {
+      // iUmb : couleur de la toile ; rouge négatif = personne sans parapluie (toile et manche réduits à un point)
+      sh.vertexShader = sh.vertexShader
+        .replace('attribute vec4 iAnim;', 'attribute vec4 iAnim;\nattribute vec3 iUmb;')
+        .replace('aPart.x < 2.5 ? iPants : iHair;', 'aPart.x < 2.5 ? iPants : aPart.x < 3.5 ? iHair : aPart.x < 4.5 ? vec3( 0.03 ) : iUmb;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( aPart.x > 3.5 && iUmb.x < 0.0 ) transformed = vec3( 0.0 );');
+    }
   };
-  mat.customProgramCacheKey = () => 'ek-crowd';
+  mat.customProgramCacheKey = () => (umbrella ? 'ek-crowd-umbrella' : 'ek-crowd');
   mat.name = 'crowd';
   return mat;
 }
@@ -139,6 +171,7 @@ export class Crowd {
   constructor(
     private readonly rand: () => number,
     private readonly palette: CrowdPalette = PALETTE,
+    private readonly umbrellas: CrowdUmbrellas | null = null,
   ) {}
 
   get count(): number {
@@ -153,15 +186,17 @@ export class Crowd {
     const n = this.items.length;
     // personnages costumés d'abord, puis la foule mélangée : n'en dessiner que le début l'éclaircit partout pareil
     const order = this.items.map((it, i) => ({ it, k: it.look.cloth !== undefined ? -1 : (i * 0.618034) % 1 })).sort((a, b) => a.k - b.k);
-    const g = personGeometry();
+    const umb = this.umbrellas;
+    const g = personGeometry(umb !== null);
     const time = { value: 0 };
-    const mesh = new THREE.InstancedMesh(g, crowdMaterial(time), Math.max(1, n));
+    const mesh = new THREE.InstancedMesh(g, crowdMaterial(time, umb !== null), Math.max(1, n));
     mesh.count = n;
     mesh.name = name;
     mesh.receiveShadow = false;
     const attr = (k: number): Float32Array => new Float32Array(Math.max(1, n) * k);
     const cols = { iCloth: attr(3), iPants: attr(3), iHair: attr(3), iSkin: attr(3) };
     const anim = attr(4);
+    const iUmb = umb ? attr(3) : null;
     const c = new THREE.Color();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -175,12 +210,17 @@ export class Crowd {
       c.setHex(it.look.pants ?? pick(this.palette.pants)).toArray(cols.iPants, i * 3);
       c.setHex(it.look.hair ?? pick(this.palette.hair)).toArray(cols.iHair, i * 3);
       c.setHex(it.look.skin ?? pick(this.palette.skin)).toArray(cols.iSkin, i * 3);
+      if (umb && iUmb) {
+        if (this.rand() < umb.share) c.setHex(pick(umb.colors)).toArray(iUmb, i * 3);
+        else iUmb[i * 3] = -1;
+      }
       anim[i * 4] = it.mode === 'walk' ? 2 : it.mode === 'cheer' ? 1 : 0;
       anim[i * 4 + 1] = this.rand() * 4;
       anim[i * 4 + 2] = it.look.range ?? 6;
       anim[i * 4 + 3] = 1.1 + this.rand() * 0.5;
     });
     for (const [k, a] of Object.entries(cols)) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, 3));
+    if (iUmb) g.setAttribute('iUmb', new THREE.InstancedBufferAttribute(iUmb, 3));
     g.setAttribute('iAnim', new THREE.InstancedBufferAttribute(anim, 4));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
