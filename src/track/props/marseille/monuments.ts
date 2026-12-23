@@ -6,30 +6,31 @@
  * Tout est fusionné dans le décor statique (`k`) ; l'or dans un lot émissif à part (`gold`).
  */
 import * as THREE from 'three';
-import { MRS, PropKit, placeY } from './kit';
+import type { Skin } from '../bruxelles/skin';
+import type { PropKit } from '../londres/kit';
+import { MRS, placeY } from './kit';
 import { MARSEILLE } from './layout';
 
-/** Empilement de bandes horizontales alternées (style romano-byzantin blanc / vert). */
-function bandedBox(
-  k: PropKit,
-  m: THREE.Matrix4,
-  x: number,
-  y: number,
-  z: number,
-  sx: number,
-  h: number,
-  sz: number,
-  band: number,
-  c0: number = MRS.white,
-  c1: number = MRS.green,
-): void {
-  const n = Math.max(1, Math.round(h / band));
-  const bh = h / n;
-  for (let i = 0; i < n; i++) k.box(x, y + i * bh, z, sx, bh, sz, i % 2 === 0 ? c0 : c1, 0, m);
+/** Pierre verte patinée des coupoles et des toits. */
+const LEAF = 0x7c9a88;
+
+/**
+ * Corps de bâtiment habillé de travées peintes (assises blanches et vertes, baies en plein cintre) sur ses quatre
+ * faces ; `rows` : nombre d'étages de travées.
+ */
+function clad(k: PropKit, skin: Skin, m: THREE.Matrix4, x: number, y: number, z: number, sx: number, h: number, sz: number, bay: number, rows = 1, cell = 'nef'): void {
+  k.box(x, y, z, sx, h, sz, MRS.white, 0, m);
+  for (let q = 0; q < 4; q++) {
+    const w = q % 2 ? sz : sx;
+    const d = (q % 2 ? sx : sz) / 2 + 0.05;
+    const f = new THREE.Matrix4().makeRotationY((q * Math.PI) / 2).setPosition(x, 0, z).premultiply(m);
+    const n = Math.max(1, Math.round(w / bay));
+    for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) skin.panel(f, -w / 2 + (w * i) / n, -w / 2 + (w * (i + 1)) / n, y + (h * r) / rows, y + (h * (r + 1)) / rows, d, cell);
+  }
 }
 
 /** Notre-Dame-de-la-Garde sur son rocher. `ground` = altitude du parvis. */
-export function notreDameDeLaGarde(k: PropKit, gold: PropKit, ground: number): void {
+export function notreDameDeLaGarde(k: PropKit, skin: Skin, gold: PropKit, ground: number): void {
   const g = MARSEILLE.garde;
   // orientation : clocher à l'ouest (vers la mer), nef vers l'est
   const rockM = placeY(g.x, ground, g.z, Math.PI / 2 + 0.15);
@@ -40,17 +41,19 @@ export function notreDameDeLaGarde(k: PropKit, gold: PropKit, ground: number): v
   // la basilique est légèrement agrandie (×1,25) : silhouette lisible depuis tout le circuit
   const m = rockM.clone().multiply(new THREE.Matrix4().makeScale(1.25, 1.25, 1.25));
   // Nef (bandes)
-  bandedBox(k, m, 0, 0, 4, 11, 12, 30, 1.5);
-  k.gable(m, 0, 12, 4, 11.6, 3.2, 30.4, MRS.green);
+  clad(k, skin, m, 0, 0, 4, 11, 12, 30, 6);
+  for (const s of [-1, 1]) for (let i = 0; i <= 5; i++) k.box(s * 5.75, 0, -11 + i * 6, 0.7, 11.4, 0.9, MRS.white, 0, m); // contreforts
+  k.gable(m, 0, 12, 4, 11.6, 3.2, 30.4, LEAF);
   // Coupole (tambour + dôme) à la croisée, abside
-  bandedBox(k, m, 0, 12, 13, 8, 4, 8, 1);
+  clad(k, skin, m, 0, 12, 13, 8, 4, 8, 2.7);
   k.dome(0, 16, 13, 4.6, 4.6, MRS.white, m);
   k.cone(0, 20.4, 13, 0.6, 2, MRS.gold, m);
   k.prim('cyl8', 0, 6, 20.5, 5.2, 12, 5.2, MRS.white, 0, m);
-  k.dome(0, 12, 20.5, 5.2, 3, MRS.green, m);
+  k.dome(0, 12, 20.5, 5.2, 3, LEAF, m);
   // Clocher carré à l'ouest
   const tz = -15;
-  bandedBox(k, m, 0, 0, tz, 10, 27, 10, 2.25);
+  clad(k, skin, m, 0, 0, tz, 10, 27, 10, 10, 2);
+  for (const y of [13.2, 26.6]) k.box(0, y, tz, 10.6, 0.6, 10.6, MRS.white, 0, m);
   // étage du beffroi : plus étroit, baies sombres
   k.box(0, 27, tz, 8.6, 9, 8.6, MRS.white, 0, m);
   for (const s of [-1, 1]) {
@@ -59,7 +62,7 @@ export function notreDameDeLaGarde(k: PropKit, gold: PropKit, ground: number): v
     k.box(-4.35, 29, tz + s * 2, 0.1, 5, 1.4, MRS.black, 0, m);
     k.box(4.35, 29, tz + s * 2, 0.1, 5, 1.4, MRS.black, 0, m);
   }
-  for (const [cx, cz] of [[-4.3, -4.3], [4.3, -4.3], [-4.3, 4.3], [4.3, 4.3]] as const) k.cone(cx, 36, tz + cz, 0.7, 2.6, MRS.green, m);
+  for (const [cx, cz] of [[-4.3, -4.3], [4.3, -4.3], [-4.3, 4.3], [4.3, 4.3]] as const) k.cone(cx, 36, tz + cz, 0.7, 2.6, LEAF, m);
   // Piédestal (cylindrique) puis la Vierge dorée (≈ 11 m), émissive : un point d'or visible de partout
   k.box(0, 36, tz, 6.4, 1.6, 6.4, MRS.limestoneShade, 0, m);
   k.prim('cyl8', 0, 41, tz, 2.4, 7, 2.4, MRS.white, 0, m);
@@ -152,30 +155,46 @@ export function fortSaintJean(k: PropKit, y: number): number {
 }
 
 /** Cathédrale de la Major : nef à bandes, coupoles néo-byzantines, deux tours de façade. */
-export function laMajor(k: PropKit, y: number): void {
+export function laMajor(k: PropKit, skin: Skin, y: number): void {
   const mj = MARSEILLE.major;
   const m = placeY(mj.x, y, mj.z, 0.1);
-  bandedBox(k, m, 0, -3, 0, 46, 19, 14, 1.6);
-  k.gable(m, 0, 16, 0, 14.4, 3.4, 46.4, MRS.green, Math.PI / 2);
+  clad(k, skin, m, 0, 0, 0, 46, 16, 14, 7);
+  k.box(0, -4, 0, 46.6, 4.2, 14.6, MRS.limestoneShade, 0, m);
+  // bas-côtés
+  for (const s of [-1, 1]) {
+    clad(k, skin, m, 0, 0, s * 9.4, 38, 8.6, 5, 5.4);
+    k.box(0, 8.6, s * 9.4, 38.6, 0.5, 5.6, LEAF, 0, m);
+  }
+  k.gable(m, 0, 16, 0, 14.4, 3.4, 46.4, LEAF, Math.PI / 2);
   // coupole principale (croisée) + tambour
   k.prim('cyl8', 8, 22, 0, 8, 9, 8, MRS.white, 0, m);
-  bandedBox(k, m, 8, 17.5, 0, 12, 3, 12, 1);
-  k.dome(8, 26.5, 0, 8, 8, MRS.green, m);
+  clad(k, skin, m, 8, 16.5, 0, 12, 4, 12, 3);
+  k.dome(8, 26.5, 0, 8, 8, LEAF, m);
+  for (let i = 0; i < 8; i++) k.box(8 + 8.05 * Math.cos(i * 0.785), 18.6, 8.05 * Math.sin(i * 0.785), 1.1, 6.4, 1.1, MRS.window, -i * 0.785, m);
   k.cone(8, 34.3, 0, 1, 3, MRS.white, m);
   // coupoles secondaires
   for (const dx of [-8, 20]) {
     k.prim('cyl8', dx, 18, 0, 4.2, 4, 4.2, MRS.white, 0, m);
-    k.dome(dx, 20, 0, 4.2, 4.2, MRS.green, m);
+    k.dome(dx, 20, 0, 4.2, 4.2, LEAF, m);
   }
   // deux tours de façade (ouest) à petites coupoles
   for (const s of [-1, 1]) {
-    bandedBox(k, m, -25, -3, s * 5, 6, 29, 6, 1.6);
-    k.prim('cyl8', -25, 27.5, s * 5, 2.4, 3, 2.4, MRS.white, 0, m);
-    k.dome(-25, 29, s * 5, 2.6, 3.2, MRS.green, m);
+    clad(k, skin, m, -25, 0, s * 6.6, 6, 26, 6, 6, 2);
+    k.box(-25, -4, s * 6.6, 6.6, 4.2, 6.6, MRS.limestoneShade, 0, m);
+    k.prim('cyl8', -25, 27.5, s * 6.6, 2.4, 3, 2.4, MRS.white, 0, m);
+    k.dome(-25, 29, s * 6.6, 2.6, 3.2, LEAF, m);
+  }
+  // porche monumental entre les tours, perron
+  {
+    const f = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-25, 0, 0).premultiply(m);
+    k.box(-24.4, 0, 0, 4, 19, 7.4, MRS.white, 0, m);
+    skin.panel(f, -3.7, 3.7, 0, 19, 1.5, 'parvis');
+    k.gable(f, 0, 19, -0.5, 7.6, 2.4, 4, LEAF);
+    for (let i = 0; i < 4; i++) k.box(0, -4, 5.5 - i * 1.2, 22 - i * 1.4, 2.7 + i * 0.42, 9, i % 2 ? MRS.limestone : MRS.quay, 0, f);
   }
   // abside
   k.prim('cyl8', 23, 4.5, 0, 7, 15, 7, MRS.white, 0, m);
-  k.dome(23, 12, 0, 7, 4, MRS.green, m);
+  k.dome(23, 12, 0, 7, 4, LEAF, m);
 }
 
 /** Ombrière de Foster : grand toit plat miroir sur piliers fins, au-dessus de la grille de départ. */
@@ -248,14 +267,62 @@ export function saintNicolas(k: PropKit, y: number): void {
   k.box(-12, 9, 0, 10, 6, 10, 0xd9a888, 0, m);
 }
 
-/** Calanques : falaises blanches découpées plongeant dans l'eau turquoise (au sud, décor lointain). */
+/**
+ * Calanques : massif de calcaire blanc au sud, du bord de mer aux crêtes, entaillé de vallons et taché de pins, qui
+ * s'avance en cap dans la mer. Un seul relief à mailles brisées (≈ 700 triangles), hors de portée des ombres.
+ */
 export function calanques(k: PropKit, coast: (z: number) => number): void {
-  for (let i = 0; i < 9; i++) {
-    const z = 420 + i * 62;
-    const x = coast(z) - 6;
-    const h = 26 + ((i * 37) % 5) * 7;
-    k.prim('cone4', x - 8, h / 2 - 4, z, 30, h, 22, i % 2 ? MRS.rock : MRS.limestone, 0.5 + i * 0.7);
-    k.prim('cone4', x - 30, h * 0.3 - 4, z + 22, 18, h * 0.6, 14, MRS.rockShade, 0.2 + i);
-    k.prim('cyl6', x + 26, h * 0.25, z - 10, 26, h * 0.5, 22, MRS.pine, 0.3 * i);
+  const NX = 26;
+  const NZ = 13;
+  const Z0 = 455;
+  const DZ = 34;
+  const noise = (a: number, b: number): number => {
+    const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const rows: THREE.Vector3[][] = [];
+  for (let j = 0; j <= NZ; j++) {
+    const z = Z0 + j * DZ;
+    const west = coast(z) - 14 - 85 * Math.exp(-(((z - 690) / 90) ** 2)) - 46 * Math.exp(-(((z - 545) / 32) ** 2));
+    const row: THREE.Vector3[] = [];
+    for (let i = 0; i <= NX; i++) {
+      const u = i / NX;
+      const x = west + (230 - west) * u ** 1.35;
+      // montée raide depuis la mer, crêtes aiguës, vallons tous les 120 m
+      const shore = Math.min(1, i / 3.2);
+      const ridge = 0.45 + 0.55 * Math.abs(Math.sin(z * 0.021 + x * 0.006)) + 0.35 * (noise(i, j) - 0.5);
+      const front = Math.min(1, j / 3.5);
+      const h = i === 0 ? -2.5 : (34 + 62 * Math.min(1, j / NZ + 0.25)) * ridge * shore * (0.25 + 0.75 * front);
+      row.push(new THREE.Vector3(x + (noise(j, i) - 0.5) * 9, j === 0 ? -1 : h, z + (noise(i + 9, j) - 0.5) * 16));
+    }
+    rows.push(row);
+  }
+  const up = new THREE.Vector3(0, 1, 0);
+  const n = new THREE.Vector3();
+  const e = new THREE.Vector3();
+  const tones = [0xf3eee0, 0xe4dcc8, 0xd3cab6].map((c) => new THREE.Color(c));
+  const pines = [0x8aa05a, 0x78924e].map((c) => new THREE.Color(c));
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, seed: number): void => {
+    n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
+    const low = Math.min(a.y, b.y, c.y);
+    const flat = Math.abs(n.y);
+    k.batch.tri(a, b, c, flat > 0.72 && low > 3 && seed % 3 ? pines[seed % 2] : tones[seed % 3], up);
+  };
+  for (let j = 0; j < NZ; j++)
+    for (let i = 0; i < NX; i++) {
+      const [a, b, c, d] = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]];
+      const s = i * 7 + j * 13;
+      if ((i + j) % 2) {
+        tri(a, b, c, s);
+        tri(a, c, d, s + 1);
+      } else {
+        tri(a, b, d, s);
+        tri(b, c, d, s + 1);
+      }
+    }
+  // aiguilles et îlots au pied du cap
+  for (const [x, z, r, h] of [[-505, 560, 9, 17], [-545, 640, 16, 21], [-590, 700, 24, 28], [-660, 730, 34, 22], [-470, 500, 7, 10]] as const) {
+    k.prim('cyl6', x, h * 0.2 - 2, z, r, h * 0.55, r * 0.8, MRS.rock, x);
+    k.cone(x, h * 0.4 - 2, z, r * 0.72, h * 0.75, MRS.limestone, undefined, true, z);
   }
 }
