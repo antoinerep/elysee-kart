@@ -2,16 +2,18 @@
 
 Date de la recherche : 23 décembre 2026. Ce document n'est pas un avis juridique.
 
+> **Décision du PO, 23 décembre 2026 : les deux pilotes écologistes sont Marine Tondelier (§1) et Eva Joly (§1 bis). Yannick Jadot n'est pas retenu ; sa section (§2) et ses répliques sont gardées comme archive, à ne pas intégrer au jeu.**
+
 ## Légende et limites
 
 - **[L]** : lu dans la page citée le jour même. L'extraction passe par un outil automatique : relire la page avant de sous-titrer, la ponctuation peut varier. Aucune vidéo ni bande audio n'a été écoutée.
 - **[R]** : vu seulement dans un résumé de recherche, page non ouverte ou inaccessible. À confirmer.
 - **[P]** : pressenti (connaissance générale, non revérifiée).
 - **[NV]** : non vérifié. Ne pas présenter comme une citation.
-- **Aucune photo n'a été regardée** (ni téléchargée) : les traits physiques viennent de textes. L'artiste doit contrôler chaque visage sur les images indiquées.
+- **Aucune photo n'a été regardée** (ni téléchargée) pour les §1 à §3 : les traits physiques viennent de textes. Voir le contrôle sur photos au §7.
 - Les blagues, pouvoirs et karts sont des **inventions de jeu**. Jamais entre guillemets comme des propos réels.
 
-## Recommandation
+## Recommandation initiale (remplacée par la décision du PO ci-dessus)
 
 1. **Marine Tondelier** (veste verte : silhouette immédiatement lisible).
 2. **Yannick Jadot** (ancien candidat, en rupture avec elle depuis novembre 2026 : rivalité prête à jouer).
@@ -54,11 +56,63 @@ Date de la recherche : 23 décembre 2026. Ce document n'est pas un avis juridiqu
 - Kart : un vélo-cargo à quatre roues, peint en vert, avec la veste qui flotte en fanion (sans logo).
 - Blagues : deuxième veste en « roue de secours » ; le HUD annonce « veste repérée ».
 
+**Contrôle des doublons (23 décembre 2026, contre `DESIGN.md` §4.2 et `docs/pilotes-2.md`)**
+- **Sous la pédale** : pas de doublon. Aucune signature n'est déclenchée par la place au classement. À régler sous le plafond de 56 m par minute (`pilotes-2.md`).
+- **Veste fluo** : **doublon partiel**. Les rivaux assombris ressemblent à Selfie-flash (Bardella, écran blanchi) ; la tête chercheuse détournée ressemble à l'Hologramme (Mélenchon) et à Photo sans moi (Poutou). Trois effets en un, contre la règle « un effet principal ». Non conseillé.
+- **Kart** : le vélo-cargo est **déjà pris** par Nathalie Arthaud (`DESIGN.md` §4.2). Remplacement proposé : un kart-terril miniature ou une brouette-potager verte.
+
 **À éviter** : grossesse, enfant, famille ; santé ; son physique ; insulte subie d'un responsable syndical ; affaires internes au parti ; marque de la veste.
 
 ---
 
-## 2. Yannick Jadot
+## 1 bis. Eva Joly
+
+**Situation au 23 décembre 2026**
+- Députée européenne écologiste de 2009 au 1er juillet 2019 ; avocate au barreau de Paris depuis 2015 [L] https://fr.wikipedia.org/wiki/Eva_Joly
+- **Aucun mandat actuel ni candidature 2027 trouvés**, aucune position trouvée sur la coalition avec LFI [NV : absence de résultat, pas une preuve]. La présenter comme « ancienne candidate (2012) ».
+- Candidate d'EELV désignée le 12 juillet 2011 avec 58,16 % face à Nicolas Hulot [L] (Wikipédia ; discours du soir sur https://www.lejdd.fr/Politique/Primaire-ecologiste-Eva-Joly-designee-candidate-d-EELV-a-la-presidentielle-par-58-des-votants-357143-3113018 )
+- Premier tour 2012 : 2,31 % [L] https://fr.wikipedia.org/wiki/Eva_Joly
+
+**Citations**
+| Texte exact | Date et contexte | Niveau et URL |
+|---|---|---|
+| « Oui, je les garde! Je ne peux plus changer de couleur. » | entretien publié le 25 mai 2011 ; réponse sur ses lunettes rouges | [L] https://www.lejdd.fr/Politique/Eva-Joly-Le-temps-ou-l-on-pouvait-baiser-les-soubrettes-en-toute-impunite-est-revolu-interview-319857-3111284 |
+| « Les gens me reconnaissent dans la rue grâce à mes lunettes : je suis devenue la verte aux lunettes rouges. » | même réponse (autodérision) | [L] même page |
+| « Je suis la candidate de l'écologie, c'est à dire la candidate du possible et du nécessaire. » | 18 avril 2012, dernier meeting de campagne | [L] https://www.lesauvage.org/2012/04/le-discours-de-campagne-deva-joly-du-18-avril/ |
+| « Mon sens éthique est plus développé que mon sens tactique, je le concède. » | même discours (autodérision) | [L] même page |
+| « Préparez vous à tenir bon. Voici venu le temps de la vérité et du courage. » | même discours ; graphie de la source. Parle d'attaques spéculatives attendues | [L] même page |
+| « Je ne suis que la petite voix de la raison. » | 28 mars 2012, meeting de Bordeaux | [L] https://archives.eelv.fr/legislatives2012/christianvalade.eelv-legislatives.fr/bordeaux-meeting-eva-joly-28-mars-2012/index.html |
+| « la douceur n'est pas une qualité présidentielle » (fragment) | publié le 21 août 2011, journées d'été à Clermont-Ferrand (AFP) | [L] https://www.france24.com/fr/20110821-eva-joly-campagne-presidentielle-2012-politique-francaise-parti-socialiste-europe-ecologie-verts-eelv |
+
+Le titre de l'entretien du JDD porte sur un autre sujet, sans rapport avec le jeu : ne reprendre que la réponse sur les lunettes.
+
+**Non confirmées ou écartées, à ne pas utiliser**
+- « Je n'ai pas une goutte de sang français… » : site de citations sans source [NV] ; touche à l'origine.
+- « Moi, je ne descends pas de mon drakkar. » (2007, Wikiquote) : réelle mais liée à l'origine.
+- Formules sur la binationalité, François Hollande, Nicolas Sarkozy ou la finance visant des personnes : hors champ.
+- Aucune réplique trouvée où elle plaisante sur ses lunettes **vertes** [NV].
+
+**Lunettes**
+- Rouges d'habitude, **vertes sur l'affiche officielle** mise en ligne le 5 avril 2012, « couleur symbolique de son mouvement » [L] franceinfo : https://www.franceinfo.fr/politique/le-tournage-du-clip-officiel-d-eva-joly-est-compromis-par-son-oeil-au-beurre-noir-selon-rtl_265143.html (le reste de l'article, santé, est hors champ).
+- Rouges confirmées par elle-même en mai 2011 [L] (JDD ci-dessus).
+- Photo de 2012 (§7) : petites lunettes rondes vert vif.
+- Recoupement : https://www.slate.fr/france/52939/affiche-officielle-eva-joly [R, erreur 403].
+- La marque de la monture n'est pas reprise.
+
+**Apparence** : cheveux blonds courts, petites lunettes rondes vert vif portées bas sur le nez (§7, contrôle sur photo de 2012). L'apparence actuelle n'a pas été cherchée : dessiner la version « campagne 2012 ».
+
+**Idées de jeu (inventions)**
+- Pouvoir **Sobriété** (conseillé) : tous les boosts en cours des karts devant elle s'arrêtent net. Aucun ralentissement au-delà, aucune culbute. Aucun pouvoir existant n'annule un boost. Repère : deux cercles verts qui se referment sur les flammes. Prévoir un boost de repli court si personne n'est en boost.
+- Pouvoir **Vu de près** : ses lunettes virent du rouge au vert et elle échange l'objet qu'elle tient (ou rien) contre celui du kart juste devant. Aucun pouvoir existant ne prend un objet. À ne nommer ni « saisie » ni « perquisition ».
+- Kart **Monture** : châssis en forme de paire de lunettes géante, deux roues avant cerclées de vert, pilote assise entre les verres ; les montures passent du rouge au vert au boost.
+- Kart **Serre roulante** : petite serre de potager sur roues, plants qui plient avec la vitesse, arrosoir en pot d'échappement.
+- Blagues : *J'ai mis mes lunettes vertes : la piste est écologique, maintenant.* / *Une petite voix ? Attendez mon klaxon.* / *Rouge, vert... je passe toujours au vert.*
+
+**À éviter** : accent, origine, binationalité ; polémique du 14 juillet ; chute, santé, physique ; famille ; affaires judiciaires et personnes visées (donc aucun gag de juge, de dossier ou de perquisition) ; logos et marques.
+
+---
+
+## 2. Yannick Jadot (archive : non retenu par le PO)
 
 **Situation au 23 décembre 2026**
 - Sénateur de Paris depuis 2023 [L] https://fr.wikipedia.org/wiki/Yannick_Jadot
@@ -102,7 +156,7 @@ Date de la recherche : 23 décembre 2026. Ce document n'est pas un avis juridiqu
 
 | Nom | Repère vérifié | Avis |
 |---|---|---|
-| **Eva Joly** (remplaçante) | Candidate 2012 : 2,31 % [L] https://en.wikipedia.org/wiki/2012_French_presidential_election . Lunettes rouges, puis vertes sur l'affiche [R] https://www.slate.fr/france/52939/affiche-officielle-eva-joly | Meilleur gag visuel. Mais citations utilisables encore à trouver. Ne pas moquer l'accent ni l'origine, pas d'affaires judiciaires (ancienne juge) |
+| **Eva Joly** (retenue, voir §1 bis) | Candidate 2012 : 2,31 % [L] https://en.wikipedia.org/wiki/2012_French_presidential_election . Lunettes rouges, puis vertes sur l'affiche [L] (§1 bis) | Meilleur gag visuel. Ne pas moquer l'accent ni l'origine, pas d'affaires judiciaires (ancienne juge) |
 | **José Bové** | Moustache emblématique [R] https://cafebabel.com/en/article/the-dissenting-farmer-5ae00796f723b35a145e2198/ . Citation : « Si l'on ne construit pas un monde de partage des richesses, c'est un monde de conflits multilatéraux qui nous attend. » (L'Express, 15 novembre 2001) [L] https://fr.wikiquote.org/wiki/Jos%C3%A9_Bov%C3%A9 | Silhouette excellente (moustache, tracteur), mais son image est liée à des actions jugées en justice, à exclure |
 | **Sandrine Rousseau** | Députée de Paris, finaliste de la primaire 2021 (48,97 %) [R] | Très connue, mais ses formules les plus célèbres sont très clivantes : risque de caricature agressive |
 | **Noël Mamère** | Candidat 2002 : 5,25 % [L] https://en.wikipedia.org/wiki/2002_French_presidential_election | Retiré du Parlement depuis 2017 [R]. Peu de gimmick actuel |
@@ -112,7 +166,7 @@ Date de la recherche : 23 décembre 2026. Ce document n'est pas un avis juridiqu
 
 ## 4. Répliques proposées (format `docs/voice-lines.md`)
 
-Seuls des textes [L] sont proposés. Un fragment reste un fragment : ne pas le compléter.
+Seuls des textes [L] sont proposés. Un fragment reste un fragment : ne pas le compléter. Les lignes `jadot` sont des archives.
 
 | id | moment | texte exact | source |
 |---|---|---|---|
@@ -120,27 +174,37 @@ Seuls des textes [L] sont proposés. Un fragment reste un fragment : ne pas le c
 | tondelier | dépassement | J'en ai encore sous la pédale, sachez le ! | Society, 18 juillet 2024 (Wikiquote) |
 | tondelier | touché | j'ai un peu la pression | Europe 1, juillet 2024 |
 | tondelier | victoire | Ensemble, nous pouvons gagner | Sud Radio, 15 décembre 2026 |
+| joly | départ | Oui, je les garde! Je ne peux plus changer de couleur. | JDD, 25 mai 2011 |
+| joly | signature | Je suis la candidate de l'écologie… | Le Sauvage, discours du 18 avril 2012 |
+| joly | dépassement | Préparez vous à tenir bon. | même discours |
+| joly | touche un rival | la douceur n'est pas une qualité présidentielle | France 24 / AFP, 21 août 2011 |
+| joly | touché | Mon sens éthique est plus développé que mon sens tactique, je le concède. | discours du 18 avril 2012 |
+| joly | victoire | Voici venu le temps de la vérité et du courage. | même discours |
 | jadot | signature | il n'y aura pas le climat dans le prochain quinquennat | franceinfo, 7 avril 2022 |
 | jadot | dépassement | On ne vient pas pour témoigner mais pour gagner | Public Sénat, 28 septembre 2021 |
 | jadot | touché | aujourd'hui c'est un fiasco | LCP, 19 novembre 2026 |
 | jadot | victoire | Car l'écologie c'est la République | Natura Sciences, 10 avril 2022 |
 
+Tondelier n'a pas de réplique « touche un rival », moment obligatoire d'après `pilotes-2.md` : prévoir une blague de jeu.
+
 ---
 
 ## 5. Points à trancher par le PO
 
-1. **Deux écologistes opposés** : Tondelier avec Mélenchon, Jadot avec Glucksmann. Jouer la rivalité (gentiment) ou l'ignorer ?
-2. **Étiquette de Jadot** : « Écologistes et démocrates », pas « Les Écologistes ».
+1. ~~Deux écologistes opposés~~ : réglé, Jadot écarté.
+2. ~~Étiquette de Jadot~~ : sans objet.
 3. **Déblocable** : `DESIGN.md` (A16) prévoit Tondelier en co-pilote à débloquer. La passer pilote jouable change cette règle ; que devient la récompense du Tour d'Europe ?
-4. **Eva Joly** : l'ajouter comme troisième, ou la garder en réserve ?
+4. ~~Eva Joly~~ : réglé, retenue.
 5. **Visages** : valider les lunettes et la coiffure des deux pilotes sur photos avant modélisation.
-6. **Voix** : synthèses parodiques seulement, jamais présentées comme les vraies voix.
+6. **Voix** : synthèses parodiques seulement, jamais présentées comme les vraies voix. Pour Joly, aucun accent imité.
+7. **Pouvoirs** : voir les conseils des §1 et §1 bis.
 
 ## 6. Ce qui n'a pas été vérifié
 
-- Lunettes, barbe, coiffure détaillée des deux pilotes (aucune photo regardée).
 - Vidéos et bandes audio des citations.
-- Pages Reporterre (erreurs 503).
+- Pages Reporterre (erreurs 503), Slate (403).
+- Activité d'Eva Joly après 2019 au-delà de Wikipédia.
+- Équilibre et faisabilité des pouvoirs proposés : jamais joués ni simulés ; absence de doublon contrôlée sur les tableaux de signatures, pas sur tout le code.
 - `docs/RESEARCH.md` date le retrait de Tondelier du 13 décembre : c'est la date du vote ; l'accord a été annoncé le 30 novembre. Le fichier n'a pas été modifié.
 
 ## 7. Contrôle sur photos légendées (Wikipédia, 23 décembre 2026)
