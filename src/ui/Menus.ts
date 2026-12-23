@@ -4,7 +4,7 @@
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
 import type { CharacterDef, Difficulty, TeamChoice, TrackVariantId } from '../core/types';
-import { campOf, TEAM_CHOICES } from '../core/teams';
+import { campOf, duoAllied, resolveChoice, TEAM_CHOICES } from '../core/teams';
 import { TEAM_CHEVRONS, TEAM_NAMES, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { MenuAction } from '../core/Input';
 import './menus.css';
@@ -87,6 +87,8 @@ export interface MenuSelection {
   mode?: 'race' | 'battle' | 'teams';
   /** Coalitions : camp choisi (`'auto'` = « Peu importe ») ; sans effet pour un pilote à camp imposé. */
   team?: TeamChoice;
+  /** Coalitions à deux sur un écran : camp de J2. */
+  team2?: TeamChoice;
 }
 
 /** Contre-la-montre — fantôme affronté. */
@@ -233,12 +235,16 @@ export class Menus {
   /** Coalitions choisi (DESIGN §17) : camp affiché, sélecteur pour un pilote sans boussole. */
   private teamMode = false;
   private teamSel: TeamChoice = 'auto';
+  /** À deux : camp validé par J1 (`teamSel` est alors celui de J2). */
+  private teamSel1: TeamChoice = 'auto';
   /** Le sélecteur de camp a la main (pilote sans boussole validé). */
   private teamStep = false;
   /** Camp déjà touché à la souris ou au doigt : valider le pilote suffit. */
   private teamChosen = false;
   private readonly teamRow: HTMLElement;
   private readonly teamLabel: HTMLElement;
+  /** À deux, J2 : « vous voilà alliés » ou « débat en direct ». */
+  private readonly teamDuo: HTMLElement;
   private readonly teamButtons: HTMLButtonElement[] = [];
   private readonly battleScreen: HTMLElement;
   private readonly battlePlayerButtons: HTMLElement[] = [];
@@ -391,6 +397,7 @@ export class Menus {
 
     const party = hub('party', PARTY_TITLE);
     card(party, 'duo', 'duo-btn', PARTY_ENTRIES.duo, () => this.pickDriver(2));
+    card(party, 'teams', 'teams-duo-btn', PARTY_ENTRIES.teams, () => this.pickDriver(2, 'teams'));
     card(party, 'online', 'online-btn', PARTY_ENTRIES.online, () => this.onOnline?.());
 
     const options = hub('options', OPTIONS_TITLE);
@@ -574,6 +581,8 @@ export class Menus {
       });
       this.teamButtons.push(b);
     }
+    this.teamDuo = el('em', 'team-duo hidden', this.teamRow);
+    this.teamDuo.dataset.testid = 'team-duo';
     // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide.
     const pick = el('div', 'char-pick', bottom, `<span class="char-pick-help">${TAP_AGAIN}</span>`);
     this.pickButton = el('button', 'menu-btn pick-btn', pick, PICK_LABEL);
@@ -691,7 +700,7 @@ export class Menus {
       players: this.players,
       ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
       ...(this.battleMode ? { mode: 'battle' as const } : {}),
-      ...(this.teamMode ? { mode: 'teams' as const, team: this.teamSel } : {}),
+      ...(this.teamMode ? { mode: 'teams' as const, ...(this.players > 1 && this.p1Char >= 0 ? { team: this.teamSel1, team2: this.teamSel } : { team: this.teamSel }) } : {}),
       characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
       ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
@@ -833,6 +842,8 @@ export class Menus {
             const p1 = this.p1Char;
             this.charStep = 0;
             this.p1Char = -1;
+            this.teamSel = this.teamSel1;
+            this.teamChosen = false;
             this.refreshCharStep();
             if (p1 >= 0) this.selectChar(p1);
           } else if (this.gpPick) this.gpPick.onBack();
@@ -889,6 +900,10 @@ export class Menus {
     if (this.players > 1 && this.charStep === 0) {
       this.p1Char = i;
       this.charStep = 1;
+      this.setTeamStep(false);
+      this.teamSel1 = this.teamSel;
+      this.teamSel = 'auto';
+      this.teamChosen = false;
       this.picker.setFilter('all');
       this.refreshCharStep();
       // J2 : son dernier pilote, sinon le suivant disponible.
@@ -955,12 +970,27 @@ export class Menus {
     this.gpPick = null;
     this.ttMode = mode === 'timeTrial';
     this.teamMode = mode === 'teams';
-    this.teamSel = 'auto';
+    this.teamSel = this.teamSel1 = 'auto';
     this.setPlayers(players);
     this.show('character');
   }
 
+  /** Coalitions à deux, « Changer de pilote » : on reprend au choix de J1, camps gardés. */
+  restartDrivers(): void {
+    this.teamSel = this.teamSel1;
+    this.setPlayers(2);
+    this.show('character');
+  }
+
   // ───────── Coalitions : choix du camp ─────────
+
+  /** Phrase « alliés » ou « adversaires » à deux ; '' tant que J2 n'a pas la main. */
+  private duoLine(): string {
+    if (!this.teamMode || this.players < 2 || this.p1Char < 0) return '';
+    const c2 = this.characters[this.charSel];
+    if (!c2) return '';
+    return duoAllied(resolveChoice(this.characters[this.p1Char], this.teamSel1), resolveChoice(c2, this.teamSel)) ? TEAM_TEXTS.duoSame : TEAM_TEXTS.duoOpposed;
+  }
 
   private selectTeam(t: TeamChoice): void {
     this.teamSel = t;
@@ -968,13 +998,17 @@ export class Menus {
       b.classList.toggle('selected', b.dataset.team === t);
       b.setAttribute('aria-pressed', String(b.dataset.team === t));
     }
+    const line = this.duoLine();
+    this.teamDuo.textContent = line;
+    this.teamDuo.classList.toggle('hidden', line === '');
   }
 
   private setTeamStep(on: boolean): void {
     if (on === this.teamStep) return;
     this.teamStep = on;
     this.teamRow.classList.toggle('active', on);
-    if (on) this.charTitle.textContent = TEAM_TEXTS.campTitle;
+    if (on && this.players > 1) this.charTitle.innerHTML = `<span class="menu-player p${this.charStep + 1}">Joueur ${this.charStep + 1}</span> : choisis ton camp`;
+    else if (on) this.charTitle.textContent = TEAM_TEXTS.campTitle;
     else this.refreshCharStep();
   }
 
@@ -1032,7 +1066,7 @@ export class Menus {
     this.battleMode = l.mode === 'battle';
     this.ttMode = !!l.timeTrial;
     this.teamMode = l.mode === 'teams';
-    this.teamSel = l.team ?? 'auto';
+    this.teamSel = this.teamSel1 = l.team ?? 'auto';
     this.setPlayers(l.players);
     this.battlePlayers = l.players;
     this.selectChar(this.characters.findIndex((c) => c.id === l.characterId));
@@ -1446,7 +1480,9 @@ export class Menus {
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt);
     this.ghostRow?.classList.toggle('hidden', !tt);
     const h = this.trackScreen.querySelector('h2');
-    if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : this.teamMode ? TEAM_TEXTS.trackTitle : 'Choisis ton circuit';
+    if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : this.teamMode ? (this.players > 1 ? TEAM_TEXTS.duoTrack : TEAM_TEXTS.trackTitle) : 'Choisis ton circuit';
+    const duo = this.duoLine();
+    if (h && duo) el('small', 'team-duo-line', h, duo);
     this.goButton.textContent = tt ? 'Lancer le contre-la-montre' : 'Lancer la course';
     this.refreshTrackRecords();
   }

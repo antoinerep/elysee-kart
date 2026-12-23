@@ -117,10 +117,12 @@ export interface StartRaceOptions {
   opponentIds?: string[];
   /** Manche de Grand Prix (sinon, le GP en cours est quitté). */
   grandPrix?: boolean;
-  /** Mode de jeu : course (défaut), Bataille « Débat télévisé » (src/battle, arène, ballons) ou Coalitions (4 contre 4, DESIGN §17, seul). */
+  /** Mode de jeu : course (défaut), Bataille « Débat télévisé » (src/battle, arène, ballons) ou Coalitions (4 contre 4, DESIGN §17, seul ou à deux sur un écran). */
   mode?: 'race' | 'battle' | 'teams';
   /** Coalitions : camp choisi par le joueur (défaut « Peu importe » ; ignoré si son pilote a un camp). */
   team?: TeamChoice;
+  /** Coalitions à deux : camp choisi par J2. */
+  team2?: TeamChoice;
   /**
    * Course du tutoriel (src/tutorial) : ni records, ni fantôme, ni événements de course de la mesure d'audience,
    * pas de tableau final (écran de fin du tutoriel). `botSpeedMult` : bots ralentis de la mini-course.
@@ -789,7 +791,7 @@ export class Game {
     const sp = signaturePower(this.race.player.character);
     this.telegraph.setSignature(opts.demo ? undefined : sp.telegraph, FAMILY_COLORS[sp.family]);
     for (const r of this.race.racers) {
-      const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo });
+      const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo, team: r.team });
       if (this.track.environment?.headlights) attachHeadlights(m.root); // Variantes (agent-track-artist) : nuit
       // Écran partagé : tout le monde a une étiquette (celle d'un joueur est masquée dans SA vue seulement).
       // Plusieurs humains (écran partagé / en ligne) : pseudo + 👤 à la couleur du joueur ; bots : 🤖 discret.
@@ -800,6 +802,7 @@ export class Game {
           : new NameTag(r.character, {
               human: multi && r.isPlayer && r.displayName ? { name: r.displayName, color: r.displayColor ?? '#fff' } : undefined,
               bot: multi && !r.isPlayer,
+              team: r.team,
             });
       if (tag) m.root.add(tag.sprite);
       const bubble = new SpeechBubble();
@@ -887,7 +890,7 @@ export class Game {
     const teams = o.mode === 'teams';
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
     const p1 = o.characterId ?? 'philippe';
-    const duo = (o.players ?? 1) >= 2 && !teams;
+    const duo = (o.players ?? 1) >= 2;
     const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
     const opts: RaceOptions = {
       playerCharacterId: p1,
@@ -899,7 +902,7 @@ export class Game {
       coPlayerCharacterIds: p2 ? [p2] : undefined,
       opponentIds: o.opponentIds,
       botSpeedMult: o.botSpeedMult,
-      teams: teams ? [o.team ?? 'auto'] : undefined,
+      teams: teams ? (p2 ? [o.team ?? 'auto', o.team2 ?? 'auto'] : [o.team ?? 'auto']) : undefined,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(this.localPlayers);
@@ -988,15 +991,18 @@ export class Game {
       opponentIds: o.opponentIds,
       grandPrix: this.gp.racing,
       // « Nouveau scrutin » : mêmes camps (un « Peu importe » garde celui qu'il a reçu), bots et graine retirés au sort.
-      ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team } : {}),
+      ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team, team2: this.race.racers[1]?.team } : {}),
     });
   }
 
   /** Sortie du tableau final. Coalitions : « Changer de pilote » ouvre le choix du pilote, « Menu » celui du mode. */
   private leaveResults(c: ResultsChoice): void {
-    const modes = this.race.teams && c === 'menu';
+    const teams = this.race.teams;
+    const duo = this.localPlayers > 1;
     this.toMenu();
-    if (modes) this.menus.show('play');
+    if (!teams) return;
+    if (c === 'menu') this.menus.show(duo ? 'party' : 'play');
+    else if (duo) this.menus.restartDrivers();
   }
 
   /**

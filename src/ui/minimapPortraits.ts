@@ -4,7 +4,9 @@
  * liseré épais pour les joueurs humains locaux. Pré-rendus UNE fois par (pilote, expression, taille, liseré)
  * puis mis en cache : la minimap ne fait qu'un `drawImage` par kart et par frame.
  */
-import type { CharacterDef } from '../core/types';
+import type { CharacterDef, TeamId } from '../core/types';
+import { TEAM_COLORS } from '../physics/tuning';
+import { drawTeamChip } from '../render/teamChip';
 import { facePortrait, faceSpecFor, mixHex, type FaceExpression } from '../render/characters/faces';
 import { driverSpecFor } from '../render/characters/drivers';
 import { paintHairBack, paintHead, type HeadView } from './portraitHead';
@@ -16,6 +18,10 @@ export const MEDAL_SIZE_PLAYER = 28;
 /** Épaisseur CSS de la bordure couleur du parti / du liseré joueur (px). */
 const RING = 2.5;
 const HALO = 2.5;
+export const MEDAL_HALO = HALO;
+/** Mode Coalitions : côté de la puce de camp (px CSS), posée en bas du côté de son camp, et marge qu'elle demande. */
+const CHIP = 13;
+const CHIP_PAD = 4;
 /** Rayon de la tête dans le disque, et épaisseur des traits fins (lisibles à 22 px). */
 const HEAD_FILL = 0.84;
 const BOLD = 1.5;
@@ -35,13 +41,15 @@ function hex(c: number): string {
 /**
  * Médaillon (canvas carré de côté `Math.ceil((d + 2 × halo) × dpr)`), ou null sans DOM.
  * `halo` = couleur du liseré des joueurs humains locaux (null pour les autres).
+ * `team` (mode Coalitions) : puce à chevron ; bordure blanche pour un bot (son halo est à la couleur du camp), couleur du
+ * camp pour un joueur local (son halo reste jaune ou cyan).
  */
-export function medallion(ch: CharacterDef, expr: FaceExpression, diameter: number, dpr: number, halo: string | null): HTMLCanvasElement | null {
-  const key = `${ch.id}|${expr}|${diameter}|${dpr}|${halo ?? ''}`;
+export function medallion(ch: CharacterDef, expr: FaceExpression, diameter: number, dpr: number, halo: string | null, team?: TeamId): HTMLCanvasElement | null {
+  const key = `${ch.id}|${expr}|${diameter}|${dpr}|${halo ?? ''}|${team ?? ''}`;
   const hit = medalCache.get(key);
   if (hit) return hit;
   if (typeof document === 'undefined') return null;
-  const pad = halo ? HALO : 0.75;
+  const pad = team ? HALO + CHIP_PAD : halo ? HALO : 0.75;
   const side = Math.ceil((diameter + 2 * pad) * dpr);
   const c = document.createElement('canvas');
   c.width = side;
@@ -65,7 +73,7 @@ export function medallion(ch: CharacterDef, expr: FaceExpression, diameter: numb
     g.fill();
   }
   // Bordure couleur du parti
-  g.fillStyle = hex(ch.colors.body);
+  g.fillStyle = team ? (halo === TEAM_COLORS[team] ? '#fff' : TEAM_COLORS[team]) : hex(ch.colors.body);
   g.beginPath();
   g.arc(m, m, r, 0, Math.PI * 2);
   g.fill();
@@ -93,6 +101,7 @@ export function medallion(ch: CharacterDef, expr: FaceExpression, diameter: numb
     g.stroke();
   }
   g.restore();
+  if (team) drawTeamChip(g, team, m + (team === 'gauche' ? -1 : 1) * r * 0.86, m + r * 0.72, CHIP * dpr);
   medalCache.set(key, c);
   return c;
 }

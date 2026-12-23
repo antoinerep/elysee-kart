@@ -49,6 +49,7 @@ export const PLAY_ENTRIES = {
 export const PARTY_TITLE = 'À plusieurs';
 export const PARTY_ENTRIES = {
   duo: { label: '2 joueurs sur cet écran', hint: 'Écran partagé, clavier ou manettes', icon: '👥' },
+  teams: { label: 'Coalitions à deux', hint: 'Alliés ou adversaires, sur cet écran', icon: '🗳️' },
   online: { label: 'En ligne', hint: 'Avec un code entre amis, ou dans un salon public', icon: '🌍' },
 } satisfies Record<string, EntryText>;
 

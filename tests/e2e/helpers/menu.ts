@@ -14,6 +14,7 @@ export const FEATURES = {
   teams: [PLAY, '.teams-btn'],
   tutorial: [PLAY, '.tutorial-btn'],
   duo: [PARTY, '.duo-btn'],
+  teamsDuo: [PARTY, '.teams-duo-btn'],
   online: [PARTY, '.online-btn'],
   workshop: ['', '.workshop-btn'],
   keys: [OPTIONS, '.keys-btn'],

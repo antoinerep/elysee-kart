@@ -354,7 +354,7 @@ export class DriverPicker {
       const b = document.createElement('span');
       b.className = `team-badge ${campOf(c)}`;
       b.textContent = CAMP_LABELS[campOf(c)];
-      this.cards[i].firstElementChild?.appendChild(b);
+      this.cards[i].firstElementChild?.after(b); // entre le portrait et le nom : ne cache pas le visage
     });
   }
 

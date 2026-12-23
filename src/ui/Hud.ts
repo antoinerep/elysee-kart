@@ -6,9 +6,9 @@
  */
 import { setText } from './dom';
 import { teamPoints } from '../core/teams';
-import { TeamBand, teamResults } from './TeamHud';
+import { TeamBand, TeamBoard, TeamNotices } from './TeamHud';
 import { TEAM_TEXTS, teamChip } from './teamTexts';
-import type { GameEvent, ItemKind } from '../core/types';
+import type { GameEvent, ItemKind, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
@@ -220,7 +220,12 @@ export class Hud {
   private readonly rankRows: HTMLElement[] = [];
   private readonly results: HTMLElement;
   /** Mode Coalitions : bandeau de score, tableau final sur deux colonnes, bouton « Changer de pilote ». */
-  private readonly teamBand: TeamBand;
+  private readonly teamBand: TeamBand | null;
+  private readonly teamNotices: TeamNotices;
+  private readonly teamBoard: TeamBoard;
+  private readonly root: HTMLElement;
+  /** Temps restant (s) du message court affiché : les messages d'équipe attendent leur tour. */
+  private popupLeft = 0;
   private readonly resultsBox: HTMLElement;
   private readonly resultsTitle: HTMLElement;
   private readonly teamTable: HTMLElement;
@@ -338,7 +343,10 @@ export class Hud {
     this.veil = new DazzleVeil(layer);
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
-    this.teamBand = new TeamBand(layer);
+    this.root = root;
+    // Un seul bandeau de score, même à deux sur un écran : celui du HUD principal.
+    this.teamBand = secondary ? null : new TeamBand(layer);
+    this.teamNotices = new TeamNotices(layer, (text, time) => this.popup(text, '#ffffff', time));
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.glideHint = el('div', 'hud-glide-hint hidden', layer);
     this.popupEl = el('div', 'hud-popup', layer);
@@ -400,6 +408,7 @@ export class Hud {
     this.resultsTitle = el('h1', '', rb, RESULTS_TITLE);
     this.teamTable = el('div', 'team-results hidden', rb);
     this.teamTable.dataset.testid = 'team-results';
+    this.teamBoard = new TeamBoard(this.results, this.resultsTitle, this.teamTable);
     const table = el('table', 'results-table', rb);
     this.resultsBody = el('tbody', '', table);
     this.resultsRecords = el('div', 'results-records', rb);
@@ -541,6 +550,7 @@ export class Hud {
   /** Affiche/masque la couche de course (masquée dans les menus). */
   showRace(v: boolean): void {
     this.raceLayer.classList.toggle('hidden', !v);
+    if (!v) this.teamBand?.show(false);
   }
 
   // ── Contre-la-montre (src/ghost) : boosts restants, fantôme affronté, écart intermédiaire ──
@@ -608,6 +618,11 @@ export class Hud {
     l.classList.toggle('split', layout !== 'none');
     l.classList.toggle('split-h', layout === 'horizontal');
     l.classList.toggle('split-v', layout === 'vertical');
+    // Le bandeau de score unique passe au-dessus des deux vues ; seul, il reste dans la sienne.
+    if (this.teamBand) {
+      if (layout === 'none') l.insertBefore(this.teamBand.root, this.trickLive);
+      else this.root.insertBefore(this.teamBand.root, this.fpsEl);
+    }
   }
 
   /** Record du tour affiché sous le chrono (null = aucun record). */
@@ -742,7 +757,9 @@ export class Hud {
       if (!race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
       if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = race.teams ? TEAM_TEXTS.replay : 'Rejouer';
     }
-    this.teamBand.bind(race.racers[this.pid]?.team);
+    this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
+    this.teamNotices.bind(race, this.pid);
+    this.popupLeft = 0;
     const sig = (race.racers[this.pid] ?? race.player).character.signature;
     this.splitHelp = race.humanIds.length > 1;
     this.sigName.textContent = sig.name;
@@ -812,8 +829,9 @@ export class Hud {
     } else if (a === 'confirm') this.resultsButtons[this.resultsSel].click();
   }
 
-  popup(text: string, color = '#ffd23f'): void {
+  popup(text: string, color = '#ffd23f', time = POPUP_TIME): void {
     const p = this.popupEl;
+    this.popupLeft = time;
     p.textContent = text;
     p.style.color = color;
     p.getAnimations().forEach((a) => a.cancel());
@@ -824,7 +842,7 @@ export class Hud {
         { transform: 'translate(-50%, 0) scale(1)', opacity: 0.85, offset: 0.7 },
         { transform: 'translate(-50%, -10px) scale(1)', opacity: 0 },
       ],
-      { duration: POPUP_TIME * 1000, easing: 'ease-out', fill: 'forwards' },
+      { duration: time * 1000, easing: 'ease-out', fill: 'forwards' },
     );
   }
 
@@ -1011,7 +1029,11 @@ export class Hud {
       for (let i = 0; i < 3; i++) this.lightEls[i].classList.toggle('on', lights === 4 || i < lights);
     }
 
-    if (this.teams) this.teamBand.update(dt, race.racers, lights < 0);
+    if (this.popupLeft > 0) this.popupLeft -= dt;
+    if (this.teams) {
+      this.teamBand?.update(dt, race.racers, lights < 0 && !this.resultsShown);
+      this.teamNotices.update(race, player, this.popupLeft <= 0);
+    }
 
     // Mini-classement
     const o = race.order;
@@ -1110,9 +1132,7 @@ export class Hud {
 
   private renderResults(race: RaceManager): void {
     if (this.teams) {
-      const t = teamResults(race, race.racers[this.pid]?.team);
-      setText(this.resultsTitle, t.title);
-      this.teamTable.innerHTML = t.html;
+      this.teamBoard.render(race, this.localRacers(race));
       return;
     }
     let html = '';
@@ -1127,8 +1147,14 @@ export class Hud {
     this.resultsBody.innerHTML = html;
   }
 
+  /** Joueurs de ce poste (mode Coalitions, hors ligne : tous les humains de la course). */
+  private localRacers(race: RaceManager): RacerState[] {
+    return race.racers.filter((r) => r.isPlayer);
+  }
+
   hideResults(): void {
     this.resultsShown = false;
+    this.teamBoard.reset();
     this.results.classList.add('hidden');
   }
 }

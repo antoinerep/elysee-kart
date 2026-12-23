@@ -1,5 +1,5 @@
 /**
- * Mode Coalitions (DESIGN §17), seul contre les bots : menu → pilote et camp → course → tableau final → « Nouveau scrutin »,
+ * Mode Coalitions (DESIGN §17), seul contre les bots puis à deux sur un écran : menu → pilote et camp → course → tableau final → « Nouveau scrutin »,
  * au clavier, à la souris et au doigt ; aucun record ni fantôme ; « Rejouer » retrouve le mode et le choix de camp.
  */
 import { test, expect, devices, type Page } from '@playwright/test';
@@ -96,6 +96,7 @@ test('au clavier : camp choisi, course, tableau final, « Nouveau scrutin », au
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   await expect(row.locator('.team-btn.selected')).toHaveText('Droite ›');
+  expect(await badgeProblems(page)).toEqual([]);
   await page.screenshot({ path: 'test-results/coalitions-pilote-1280.png' });
   await page.keyboard.press('Enter');
   await expect(page.locator('.overlay.menu:not(.hidden) h2')).toHaveText('Coalitions : choisis ton circuit');
@@ -124,6 +125,8 @@ test('au clavier : camp choisi, course, tableau final, « Nouveau scrutin », au
   await finishRace(page);
   const title = page.locator('.results-box h1');
   if (await page.evaluate(() => window.__game!.race.phase !== 'finished')) {
+    await expect(page.locator('.tm-line')).toHaveText(/^Vote enregistré : \d+ pts?\. On attend les autres bulletins\.$/);
+    await expect(page.locator('.tm-face')).toHaveCount(0);
     await expect(title).toHaveText('Dépouillement en cours…');
     await expect(page.locator('.tm-col.won')).toHaveCount(0);
     await page.screenshot({ path: 'test-results/coalitions-depouillement-1280.png' });
@@ -136,7 +139,8 @@ test('au clavier : camp choisi, course, tableau final, « Nouveau scrutin », au
   await expect(page.locator('.tm-col tbody tr')).toHaveCount(8);
   await expect(page.locator('.tm-col.droite tr.me')).toHaveCount(1);
   await expect(page.locator('.results-table')).toBeHidden();
-  expect(await layoutProblems(page, '.results-box h1, .tm-line, .tm-col, .results .menu-btn')).toEqual([]);
+  expect(await layoutProblems(page, '.results-box h1, .tm-face, .tm-line, .tm-col, .results .menu-btn')).toEqual([]);
+  await expect(page.locator('.tm-faces.droite .tm-face, .tm-faces.gauche .tm-face')).toHaveCount(4);
   await page.screenshot({ path: 'test-results/coalitions-final-1280.png' });
   expect(await page.evaluate(([r, g]) => [localStorage.getItem(r), localStorage.getItem(g)], [RECORDS, GHOSTS])).toEqual([null, null]);
 
@@ -229,8 +233,7 @@ test.describe('téléphone', () => {
       await page.waitForTimeout(600);
       expect(await layoutProblems(page, '.char-bottom .cd-head, .char-preview, .cd-stats, .cd-sig, .team-btn, .pick-btn')).toEqual([]);
       for (const b of await row.locator('.team-btn').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const cut = await page.locator('.team-badge').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-      expect(cut).toEqual([]);
+      expect(await badgeProblems(page)).toEqual([]);
       await shot('pilote');
       await page.locator('.pick-btn').tap();
       await expect(page.locator('.track-list')).toBeVisible();
@@ -257,7 +260,9 @@ test.describe('téléphone', () => {
       await page.waitForTimeout(300);
       await expect(page.locator('.tm-col tbody tr').last()).toBeVisible();
       await expect(page.getByTestId('team-total-droite')).toBeVisible();
-      expect(await layoutProblems(page, '.results-box h1, .tm-line, .tm-col, .results .menu-btn, .hud-minimap')).toEqual([]);
+      expect(await layoutProblems(page, '.results-box h1, .tm-face, .tm-line, .tm-col, .results .menu-btn, .hud-minimap')).toEqual([]);
+      const fit = await page.locator('.results-box').evaluate((e) => [e.scrollHeight - e.clientHeight, document.documentElement.scrollHeight - innerHeight]);
+      expect(Math.max(...fit), 'le tableau tient sans défiler').toBeLessThanOrEqual(1);
       await shot('final');
       await page.locator('.results .menu-btn', { hasText: 'Nouveau scrutin' }).tap();
       await page.waitForFunction(() => window.__game!.race.phase === 'countdown');
@@ -267,12 +272,150 @@ test.describe('téléphone', () => {
   }
 });
 
-test('à plusieurs : le mode n’est pas proposé', async ({ page }) => {
+/** Portraits recouverts par l'étiquette de camp, ou étiquettes sur deux lignes ou coupées. */
+const badgeProblems = (page: Page): Promise<string[]> =>
+  page.locator('.char-card:has(.team-badge)').evaluateAll((cards) =>
+    cards.flatMap((c) => {
+      const b = c.querySelector<HTMLElement>('.team-badge')!;
+      const f = c.querySelector('.dp-face')!.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      const n = b.textContent ?? '';
+      return [
+        ...(r.top < f.bottom - 0.5 ? [`sur le visage : ${n}`] : []),
+        ...(r.height > 17 ? [`deux lignes : ${n}`] : []),
+        ...(b.scrollWidth > b.clientWidth + 1 ? [`coupé : ${n}`] : []),
+        ...(f.height < 26 ? [`portrait trop petit : ${f.height}`] : []),
+      ];
+    }),
+  );
+
+const DUO_HUD =
+  '#hud > .hud-teams, .hud-race .hud-item-slot, .hud-race .hud-item-name, .hud-race .hud-sig, .hud-race .hud-timer, .hud-race .hud-pos, .hud-race .hud-speed-num, .hud-race .hud-drift, .hud-minimap';
+
+for (const layout of ['horizontal', 'vertical'] as const) {
+  test(`à deux, partage ${layout} : camps de chacun, alliés puis adversaires, bandeau unique, tableau`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript((l) => localStorage.setItem('elysee-kart.splitLayout', l), layout);
+    const errors = await load(page, '?mobile=0&nosw=1');
+    await openFeature(page, 'teamsDuo');
+    const row = page.getByTestId('team-row');
+    const title = page.locator('.char-box h2');
+    const duo = page.getByTestId('team-duo');
+    await expect(title).toHaveText('Joueur 1 : choisis ton pilote');
+    await page.waitForTimeout(500);
+    expect(await badgeProblems(page)).toEqual([]);
+    // J1 : Merkel, rive gauche. J2 : Macron, rive gauche → alliés.
+    await page.locator('.char-card[data-char=merkel]').click();
+    await expect(title).toHaveText('Joueur 1 : choisis ton camp');
+    await expect(duo).toBeHidden();
+    await row.locator('.team-btn.gauche').click();
+    await expect(title).toHaveText('Joueur 2 : choisis ton pilote');
+    await expect(row.locator('.team-btn.selected')).toHaveText('Peu importe'); // le choix de J1 ne passe pas à J2
+    await page.locator('.char-card[data-char=macron]').click();
+    await expect(duo).toHaveText('Camps opposés : débat en direct.'); // « Peu importe » va en face
+    await page.keyboard.press('ArrowLeft');
+    await expect(duo).toHaveText('Même camp : vous voilà alliés.');
+    expect(await layoutProblems(page, '.char-box .team-row, .char-box .char-keys, .char-box .split-row, .char-bottom .char-preview')).toEqual([]);
+    await page.screenshot({ path: `test-results/coalitions-duo-pilote-${layout}.png` });
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.team-duo-line')).toHaveText('Même camp : vous voilà alliés.');
+    await page.locator('.overlay.menu:not(.hidden) .go-btn').click();
+    await racing(page);
+    const duoState = () =>
+      page.evaluate(() => {
+        const g = window.__game!;
+        return { pilots: g.racers.slice(0, 2).map((r) => r.character.id), teams: g.racers.slice(0, 2).map((r) => r.team), left: g.racers.filter((r) => r.team === 'gauche').length, grid: g.racers.slice(0, 2).map((r) => r.rank).sort(), layout: g.split.layout };
+      });
+    expect(await duoState()).toEqual({ pilots: ['merkel', 'macron'], teams: ['gauche', 'gauche'], left: 4, grid: [5, 8], layout });
+    await expect(page.locator('.hud-team-note:not(.hidden)')).toHaveText(['Vous roulez pour Rive gauche.', 'Vous roulez pour Rive gauche.']);
+
+    // Adversaires : bandeau unique au centre, pastilles J1 et J2, rien de recouvert.
+    await page.evaluate(() => {
+      const g = window.__game!;
+      g.startRace({ mode: 'teams', players: 2, characterId: 'melenchon', characterId2: 'lepen', trackId: 'test', skipCountdown: true });
+      g.race.setAutopilot(0, true);
+      g.race.setAutopilot(1, true);
+    });
+    expect(await duoState()).toMatchObject({ teams: ['gauche', 'droite'], left: 4, grid: [7, 8] });
+    await page.waitForFunction(() => window.__game!.race.raceTime > 5, null, { timeout: 40_000 });
+    await page.evaluate(() => {
+      window.__game!.giveItem(0, 'censure');
+      window.__game!.giveItem(1, 'censure');
+    });
+    const band = page.getByTestId('team-band');
+    await expect(band).toHaveCount(1);
+    await expect(band).toHaveText(/^J1‹GAUCHE\d+–\d+DROITE›J2$/);
+    const b = (await band.boundingBox())!;
+    expect(Math.abs(b.x + b.width / 2 - 640)).toBeLessThan(12);
+    expect(Math.abs(b.y + b.height / 2 - 360)).toBeLessThan(3);
+    expect(await layoutProblems(page, DUO_HUD)).toEqual([]);
+    await page.screenshot({ path: `test-results/coalitions-duo-course-${layout}.png` });
+    await page.evaluate(() => window.__game!.race.finalize());
+    await expect(page.locator('.results-box h1')).toHaveText(/^Majorité pour/);
+    await expect(band).toBeHidden();
+    await expect(page.locator('.tm-faces .tm-face')).toHaveCount(4);
+    await expect(page.locator('.tm-lost')).toHaveText(/^J[12] : Place à l’opposition constructive\.$/);
+    await expect(page.locator('.tm-col .ptag')).toHaveText(['J1', 'J2']);
+    await expect(page.locator('.hud-minimap')).toBeHidden();
+    expect(await layoutProblems(page, '.results-box h1, .tm-face, .tm-line, .tm-col, .results .menu-btn')).toEqual([]);
+    await page.screenshot({ path: `test-results/coalitions-duo-final-${layout}.png` });
+    // Mêmes humains, mêmes camps ; puis « Changer de pilote » reprend au choix de J1, et une course simple n'a plus de bandeau.
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game!.race.phase === 'countdown');
+    expect(await duoState()).toMatchObject({ pilots: ['melenchon', 'lepen'], teams: ['gauche', 'droite'] });
+    await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 30_000 });
+    await page.evaluate(() => window.__game!.race.finalize());
+    await page.locator('.results .menu-btn', { hasText: 'Changer de pilote' }).click();
+    await expect(title).toHaveText('Joueur 1 : choisis ton pilote');
+    await page.evaluate(() => window.__game!.startRace({ skipCountdown: true, trackId: 'test', players: 2 }));
+    await page.waitForTimeout(400);
+    await expect(band).toBeHidden();
+    await expect(page.locator('.hud-team-note:not(.hidden)')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('à deux : « Rejouer » retrouve les deux choix de camp', async ({ page }) => {
+  await page.addInitScript(
+    (k) => localStorage.setItem(k, JSON.stringify({ mode: 'teams', players: 2, characterId: 'merkel', characterId2: 'macron', team: 'droite', team2: 'droite', trackId: 'test', difficulty: '100cc', laps: 1 })),
+    LAST_RACE,
+  );
   await load(page, '?mobile=0&nosw=1');
-  await page.locator('.party-btn').click();
-  await expect(page.locator('.hub-party .hub-card')).toHaveText([/2 joueurs|écran/i, /ligne/i]);
-  await page.locator('.duo-btn').click();
-  await expect(page.locator('.char-grid')).toBeVisible();
-  await expect(page.locator('.team-badge')).toHaveCount(0);
-  await expect(page.getByTestId('team-row')).toBeHidden();
+  await page.getByTestId('title-replay').click();
+  await racing(page);
+  expect(await page.evaluate(() => window.__game!.racers.slice(0, 2).map((r) => `${r.character.id} ${r.team}`))).toEqual(['merkel droite', 'macron droite']);
+});
+
+test('marques de camp : au plus deux draw calls, et moins de 150 à Paris et à Lyon de nuit', async ({ page }) => {
+  test.setTimeout(120_000);
+  await load(page, '?mobile=0&nosw=1');
+  for (const [trackId, variant] of [['paris', 'normal'], ['lyon', 'night']] as const) {
+    const calls = await page.evaluate(
+      async ([id, v]) => {
+        const g = window.__game!;
+        g.startRace({ mode: 'teams', trackId: id, variant: v as 'normal', characterId: 'merkel', team: 'gauche', skipCountdown: true });
+        await new Promise((r) => setTimeout(r, 1500));
+        g.game.setPaused(true); // image figée : seule la présence des marques change
+        const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+        const scene = (g.game as unknown as { scene: { getObjectByName(n: string): { visible: boolean } | undefined } }).scene;
+        const draw = async (): Promise<number> => {
+          (g.game as unknown as { drawScene(): void }).drawScene();
+          await frames();
+          return g.stats.drawCalls;
+        };
+        const marks = scene.getObjectByName('kart-teams')!;
+        const on = await draw();
+        marks.visible = false;
+        const off = await draw();
+        marks.visible = true;
+        g.game.setPaused(false);
+        return { on, off };
+      },
+      [trackId, variant],
+    );
+    console.log(`[coalitions] ${trackId} ${variant} : ${calls.on} draw calls, ${calls.off} sans les marques`);
+    expect(calls.on - calls.off).toBeGreaterThan(0);
+    expect(calls.on - calls.off).toBeLessThanOrEqual(2);
+    expect(calls.on).toBeLessThan(150);
+  }
 });

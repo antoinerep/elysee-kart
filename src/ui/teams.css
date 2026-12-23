@@ -15,6 +15,26 @@
 .tm-side .tm-score { min-width: 1.2em; text-align: center; font-size: 1.1em; }
 .tm-side.mine .tm-name, .tm-side.mine .tm-score { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .tm-dash { text-shadow: 0 1px 3px #10132a; }
+/* À deux sur un écran : un seul bandeau, au centre, au-dessus des deux vues ; J1 et J2 bordent leur camp. */
+#hud:is(.split-h, .split-v) > .hud-teams { top: 50%; transform: translate(-50%, -50%); z-index: 1; font-size: 14px; gap: 3px; }
+#hud:is(.split-h, .split-v) .tm-side { height: 21px; padding: 0 5px; gap: 4px; }
+#hud:is(.split-h, .split-v) .tm-side .tm-name { display: none; }
+.tm-players { display: inline-flex; gap: 2px; }
+.tm-players i { padding: 0 5px; border-radius: 5px; font: 900 13px/19px system-ui, sans-serif; color: #10132a; background: #ffd23f; box-shadow: 0 0 0 1.5px #10132a; }
+.tm-players .p2 { background: #3fd1ff; }
+/* Haut/bas : la jauge de drift de J1 et la case d'objet de J2 s'écartent de la jointure ; le sous-titre passe à droite du bandeau. */
+#hud .hud-race.teams.split-h[data-player='1'] .hud-drift { bottom: 26px; }
+#hud .hud-race.teams.split-h[data-player='1'] .hud-trick-live { bottom: 74px; }
+#hud .hud-race.teams.split-h[data-player='2'] .hud-items { top: 17px; }
+#hud.split-h:has(> .hud-race.teams) .pw-subtitle { left: calc(50% + 84px); transform: translateY(-50%); max-width: calc(50vw - 84px - 212px); box-sizing: border-box; }
+/* Phrase posée : camp au départ (sous les feux), vote enregistré à l'arrivée. */
+.hud-team-note { position: absolute; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(520px, 88%); padding: 4px 14px; border-radius: 10px; background: rgba(16, 19, 42, 0.72); color: #fff; text-align: center; text-shadow: none; font: 800 clamp(14px, 2.9vh, 21px) / 1.25 system-ui, sans-serif; }
+#hud .hud-team-note { top: max(13%, 124px); }
+#hud .hud-team-note[data-kind='start'] { top: calc(11% + 70px); }
+#hud .hud-race.split .hud-team-note { top: 34%; font-size: 15px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-team-note { top: calc(var(--st, 0px) + 92px); max-width: 44vw; font-size: 14px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-team-note[data-kind='start'] { top: calc(var(--st, 0px) + 122px); }
+#hud.msg-min .hud-team-note { display: none; }
 /* Aucun record dans ce mode (§17.9). */
 #hud .hud-race.teams .hud-record { display: none; }
 /* Messages courts : juste dessous (course par équipes seulement). */
@@ -22,19 +42,28 @@
 #hud .hud-race.teams .hud-rank-row .tm-chip { font-size: 11px; width: 15px; height: 15px; border-width: 1px; border-radius: 4px; }
 #hud .hud-race.teams .hud-rank-row { min-width: 150px; }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-teams { top: calc(var(--st, 0px) + 64px); font-size: 12px; gap: 3px; }
+@media (max-width: 640px) { html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-race.teams .hud-popup { font-size: 16px; } } /* une phrase entière sans toucher la minimap */
 html.mk-mobile #hud .tm-side { height: 18px; padding: 0 5px; gap: 4px; border-width: 1.5px; border-radius: 6px; }
 html.mk-mobile #hud .tm-side .tm-name { display: none; }
 
 /* ───── Choix du pilote : camp sur chaque carte, sélecteur sous la fiche ───── */
+/* Entre le portrait et le nom : une ligne, qui ne cache jamais le visage. */
 .team-badge {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; font: 800 clamp(8px, 13cqi, 11px) / 1.1 system-ui, sans-serif; letter-spacing: -0.02em; white-space: nowrap;
+  flex: none; margin-top: 2px; padding: 1px 0 2px; border-radius: 4px; font: 800 clamp(7.5px, 13cqi, 11px) / 1.1 system-ui, sans-serif; letter-spacing: -0.02em; white-space: nowrap;
   color: #fff; background: rgba(16, 19, 42, 0.82); text-shadow: none;
 }
+.char-box.teams .dp-face { border-bottom-width: 2px; }
+.char-box.teams .char-name { margin-top: 0; }
 .team-badge.gauche { background: var(--team-gauche); }
 .team-badge.droite { background: var(--team-droite); }
 .team-row { display: none; }
+.team-duo { font-style: normal; color: #ffd23f; white-space: nowrap; }
+.menu-box h2 .team-duo-line { display: block; margin-top: 2px; font: 800 0.5em/1.2 system-ui, sans-serif; color: #ffd23f; -webkit-text-stroke: 0; text-shadow: none; }
 .char-box.teams { --rest: 414px; }
 .char-box.teams .char-bottom { flex-wrap: wrap; align-content: space-between; height: 220px; }
+.char-box.duo.teams { --rest: 450px; }
+.char-box.duo.teams .char-keys { margin-top: 8px; }
+.char-box.duo.teams .char-bottom { height: 202px; row-gap: 8px; }
 .char-box.teams .char-pick { order: 1; }
 .char-box.teams .team-row {
   order: 2; flex: 0 0 100%; box-sizing: border-box; height: 38px; display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -52,17 +81,38 @@ html.mk-mobile #hud .tm-side .tm-name { display: none; }
 .team-btn.droite.selected { background: var(--team-droite); }
 .team-row.active .team-btn.selected { outline: 3px solid #ffd23f; outline-offset: 1px; }
 @media (max-height: 500px) {
-  /* carte étroite : « Sans / boussole » sur deux lignes plutôt que coupé */
-  .team-badge.sans-boussole { white-space: normal; font-size: 9px; line-height: 1; }
+  /* carte étroite : le texte va d'un bord à l'autre, et la carte gagne la hauteur de l'étiquette */
+  .char-box.teams .team-badge { margin: 1px 0 0; padding: 1px 0; border-radius: 0; line-height: 1.15; }
+  .char-box.teams .team-badge.sans-boussole { margin-inline: -2px; font-size: clamp(7.5px, 14.2cqi, 11px); letter-spacing: -0.06em; }
+  .char-box.teams .dp-grid { --card-h: clamp(72px, 22dvh, 86px); }
   .char-box.teams .char-bottom { height: auto; grid-template: 'head head' auto 'face stats' auto 'sig sig' minmax(0, 1fr) 'team team' auto 'pick pick' auto / minmax(0, 1fr) auto; }
   .char-box.teams .team-row { grid-area: team; height: 44px; gap: 4px; border: 0; font-size: 12px; }
-  .char-box.teams .team-row.free > span { display: none; }
+  .char-box.teams .team-row.free > span, .char-box.teams .team-duo { display: none; }
+  .menu-box h2:has(.team-duo-line) { flex-direction: column; font-size: 16px; }
+  .menu-box h2 .team-duo-line { margin: 0; font-size: 13px; }
   .char-box.teams .team-row .team-btn { flex: 1 1 auto; height: 44px; padding: 0 2px; font-size: clamp(11px, 1.7vw, 14px); }
   .char-box.teams .char-bottom .char-preview { height: clamp(48px, 17dvh, 78px); }
   .char-box.teams .char-pick-help { display: none; }
 }
 
 /* ───── Tableau final ───── */
+.tm-head { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: clamp(4px, 1.4dvh, 12px); }
+.tm-faces { display: flex; gap: clamp(4px, 1vw, 12px); }
+.tm-face { width: clamp(40px, 11dvh, 88px); aspect-ratio: 1; overflow: hidden; border: 3px solid #fff; border-radius: 12px; box-sizing: border-box; }
+.tm-faces.gauche .tm-face { background: var(--team-gauche); }
+.tm-faces.droite .tm-face { background: var(--team-droite); }
+.tm-face canvas { display: block; width: 100%; height: 100%; }
+/* La minimap est dessinée au-dessus du tableau : masquée, sinon elle couvre la colonne de droite. */
+#hud:has(.overlay.results:not(.hidden) > .results-box.teams) .hud-minimap { visibility: hidden; }
+.results-box.teams { position: relative; }
+.tm-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.tm-confetti i { position: absolute; top: -30px; width: 10px; height: 16px; border-radius: 2px; background: #fff; font: 900 26px/16px system-ui, sans-serif; text-shadow: none; animation: tm-fall var(--t) var(--d) cubic-bezier(0.3, 0.2, 0.7, 1) both; }
+.tm-confetti.gauche i:nth-child(odd) { background: var(--team-gauche); }
+.tm-confetti.droite i:nth-child(odd) { background: var(--team-droite); }
+.tm-confetti i:not(:empty) { width: auto; height: auto; background: none !important; -webkit-text-stroke: 2px #fff; paint-order: stroke fill; }
+.tm-confetti.gauche i:not(:empty) { color: var(--team-gauche); }
+.tm-confetti.droite i:not(:empty) { color: var(--team-droite); }
+@keyframes tm-fall { from { transform: none; opacity: 1; } 85% { opacity: 1; } to { transform: translate(var(--x), calc(100dvh + 40px)) rotate(var(--r)); opacity: 0; } }
 .team-results.hidden, .results-box.teams .results-table { display: none; }
 .results-box.teams { max-width: min(1080px, 96vw); }
 .results-box.teams h1 { font-size: clamp(24px, min(7.4dvh, 5vw), 52px); }
@@ -82,17 +132,21 @@ html.mk-mobile #hud .tm-side .tm-name { display: none; }
 .tm-family { display: none; }
 @media (max-width: 760px) { /* colonnes étroites : nom de famille entier plutôt que nom coupé */
   .tm-full { display: none; }
-  .tm-family { display: inline; }
+  .tm-family { display: inline; letter-spacing: -0.02em; }
+  .tm-col td { padding-inline: 2px; letter-spacing: 0; }
 }
 .tm-col tr.me td { color: #ffd23f; }
+.tm-col tr.me-2 td { color: #3fd1ff; }
 .tm-col tfoot td { border-top: 2px solid rgba(255, 255, 255, 0.35); font-size: 1.15em; font-weight: 900; }
 .results-box.teams .menu-buttons { flex-wrap: wrap; }
 @media (max-height: 500px) {
   .overlay.results .results-box.teams { padding: 2px 8px; }
-  /* La minimap est dessinée au-dessus du tableau : masquée, sinon elle couvre la colonne de droite. */
-  #hud:has(.overlay.results:not(.hidden) > .results-box.teams) .hud-minimap { visibility: hidden; }
   .overlay.results .results-box.teams h1 { font-size: clamp(20px, 7.2dvh, 32px); line-height: 1.1; margin: 0; }
   .results-box.teams .tm-line { margin-top: 1px; line-height: 1.15; }
+  /* Portraits à gauche des phrases, sur une seule rangée. */
+  .tm-head { flex-direction: row; justify-content: center; gap: 12px; margin-top: 2px; }
+  .tm-faces { gap: 4px; }
+  .tm-face { width: clamp(34px, 11.5dvh, 46px); border-width: 2px; border-radius: 8px; }
   .results-box.teams .menu-buttons { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
   .overlay.results .results-box.teams .menu-btn { min-width: 0; min-height: 44px; padding: 4px clamp(6px, 1.4vw, 14px); font-size: clamp(13px, 2.3vw, 18px); white-space: nowrap; }
 }
