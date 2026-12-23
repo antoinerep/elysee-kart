@@ -1,0 +1,1563 @@
+Mode Conjugaison : fichier de référence, à relire par une personne (docs/mode-conjugaison.md, §12, test 1).
+
+Une ligne par verbe et par temps, au niveau où des formes nouvelles sont demandées.
+Entre crochets : personne jamais demandée à ce niveau (elle peut servir de fausse réponse).
+Après « = » : variante juste aussi, jamais comptée comme une faute.
+Ne pas corriger ce fichier pour faire passer un test : vérifier d'abord le français.
+
+=== CE2 ===
+
+être | présent | je suis, tu es, il est, nous sommes, vous êtes, ils sont
+être | futur | je serai, tu seras, il sera, nous serons, vous serez, ils seront
+être | imparfait | j'étais, tu étais, il était, nous étions, vous étiez, ils étaient
+être | passé composé | j'ai été, tu as été, il a été, nous avons été, vous avez été, ils ont été
+
+avoir | présent | j'ai, tu as, il a, nous avons, vous avez, ils ont
+avoir | futur | j'aurai, tu auras, il aura, nous aurons, vous aurez, ils auront
+avoir | imparfait | j'avais, tu avais, il avait, nous avions, vous aviez, ils avaient
+avoir | passé composé | j'ai eu, tu as eu, il a eu, nous avons eu, vous avez eu, ils ont eu
+
+aller | présent | je vais, tu vas, il va, nous allons, vous allez, ils vont
+aller | futur | j'irai, tu iras, il ira, nous irons, vous irez, ils iront
+aller | imparfait | j'allais, tu allais, il allait, nous allions, vous alliez, ils allaient
+aller | passé composé | [je suis allé], [tu es allé], il est allé, [elle est allée], [nous sommes allés], [vous êtes allés], [ils sont allés], [elles sont allées]
+
+faire | présent | je fais, tu fais, il fait, nous faisons, vous faites, ils font
+faire | futur | je ferai, tu feras, il fera, nous ferons, vous ferez, ils feront
+faire | imparfait | je faisais, tu faisais, il faisait, nous faisions, vous faisiez, ils faisaient
+faire | passé composé | j'ai fait, tu as fait, il a fait, nous avons fait, vous avez fait, ils ont fait
+
+dire | présent | je dis, tu dis, il dit, nous disons, vous dites, ils disent
+dire | futur | je dirai, tu diras, il dira, nous dirons, vous direz, ils diront
+dire | imparfait | je disais, tu disais, il disait, nous disions, vous disiez, ils disaient
+dire | passé composé | j'ai dit, tu as dit, il a dit, nous avons dit, vous avez dit, ils ont dit
+
+venir | présent | je viens, tu viens, il vient, nous venons, vous venez, ils viennent
+venir | futur | je viendrai, tu viendras, il viendra, nous viendrons, vous viendrez, ils viendront
+venir | imparfait | je venais, tu venais, il venait, nous venions, vous veniez, ils venaient
+venir | passé composé | [je suis venu], [tu es venu], il est venu, [elle est venue], [nous sommes venus], [vous êtes venus], [ils sont venus], [elles sont venues]
+
+pouvoir | présent | je peux = puis, tu peux, il peut, nous pouvons, vous pouvez, ils peuvent
+pouvoir | futur | je pourrai, tu pourras, il pourra, nous pourrons, vous pourrez, ils pourront
+pouvoir | imparfait | je pouvais, tu pouvais, il pouvait, nous pouvions, vous pouviez, ils pouvaient
+pouvoir | passé composé | j'ai pu, tu as pu, il a pu, nous avons pu, vous avez pu, ils ont pu
+
+voir | présent | je vois, tu vois, il voit, nous voyons, vous voyez, ils voient
+voir | futur | je verrai, tu verras, il verra, nous verrons, vous verrez, ils verront
+voir | imparfait | je voyais, tu voyais, il voyait, nous voyions, vous voyiez, ils voyaient
+voir | passé composé | j'ai vu, tu as vu, il a vu, nous avons vu, vous avez vu, ils ont vu
+
+vouloir | présent | je veux, tu veux, il veut, nous voulons, vous voulez, ils veulent
+vouloir | futur | je voudrai, tu voudras, il voudra, nous voudrons, vous voudrez, ils voudront
+vouloir | imparfait | je voulais, tu voulais, il voulait, nous voulions, vous vouliez, ils voulaient
+vouloir | passé composé | j'ai voulu, tu as voulu, il a voulu, nous avons voulu, vous avez voulu, ils ont voulu
+
+prendre | présent | je prends, tu prends, il prend, nous prenons, vous prenez, ils prennent
+prendre | futur | je prendrai, tu prendras, il prendra, nous prendrons, vous prendrez, ils prendront
+prendre | imparfait | je prenais, tu prenais, il prenait, nous prenions, vous preniez, ils prenaient
+prendre | passé composé | j'ai pris, tu as pris, il a pris, nous avons pris, vous avez pris, ils ont pris
+
+jouer | présent | je joue, tu joues, il joue, nous jouons, vous jouez, ils jouent
+jouer | futur | je jouerai, tu joueras, il jouera, nous jouerons, vous jouerez, ils joueront
+jouer | imparfait | je jouais, tu jouais, il jouait, nous jouions, vous jouiez, ils jouaient
+jouer | passé composé | j'ai joué, tu as joué, il a joué, nous avons joué, vous avez joué, ils ont joué
+
+parler | présent | je parle, tu parles, il parle, nous parlons, vous parlez, ils parlent
+parler | futur | je parlerai, tu parleras, il parlera, nous parlerons, vous parlerez, ils parleront
+parler | imparfait | je parlais, tu parlais, il parlait, nous parlions, vous parliez, ils parlaient
+parler | passé composé | j'ai parlé, tu as parlé, il a parlé, nous avons parlé, vous avez parlé, ils ont parlé
+
+chanter | présent | je chante, tu chantes, il chante, nous chantons, vous chantez, ils chantent
+chanter | futur | je chanterai, tu chanteras, il chantera, nous chanterons, vous chanterez, ils chanteront
+chanter | imparfait | je chantais, tu chantais, il chantait, nous chantions, vous chantiez, ils chantaient
+chanter | passé composé | j'ai chanté, tu as chanté, il a chanté, nous avons chanté, vous avez chanté, ils ont chanté
+
+danser | présent | je danse, tu danses, il danse, nous dansons, vous dansez, ils dansent
+danser | futur | je danserai, tu danseras, il dansera, nous danserons, vous danserez, ils danseront
+danser | imparfait | je dansais, tu dansais, il dansait, nous dansions, vous dansiez, ils dansaient
+danser | passé composé | j'ai dansé, tu as dansé, il a dansé, nous avons dansé, vous avez dansé, ils ont dansé
+
+regarder | présent | je regarde, tu regardes, il regarde, nous regardons, vous regardez, ils regardent
+regarder | futur | je regarderai, tu regarderas, il regardera, nous regarderons, vous regarderez, ils regarderont
+regarder | imparfait | je regardais, tu regardais, il regardait, nous regardions, vous regardiez, ils regardaient
+regarder | passé composé | j'ai regardé, tu as regardé, il a regardé, nous avons regardé, vous avez regardé, ils ont regardé
+
+écouter | présent | j'écoute, tu écoutes, il écoute, nous écoutons, vous écoutez, ils écoutent
+écouter | futur | j'écouterai, tu écouteras, il écoutera, nous écouterons, vous écouterez, ils écouteront
+écouter | imparfait | j'écoutais, tu écoutais, il écoutait, nous écoutions, vous écoutiez, ils écoutaient
+écouter | passé composé | j'ai écouté, tu as écouté, il a écouté, nous avons écouté, vous avez écouté, ils ont écouté
+
+aimer | présent | j'aime, tu aimes, il aime, nous aimons, vous aimez, ils aiment
+aimer | futur | j'aimerai, tu aimeras, il aimera, nous aimerons, vous aimerez, ils aimeront
+aimer | imparfait | j'aimais, tu aimais, il aimait, nous aimions, vous aimiez, ils aimaient
+aimer | passé composé | j'ai aimé, tu as aimé, il a aimé, nous avons aimé, vous avez aimé, ils ont aimé
+
+donner | présent | je donne, tu donnes, il donne, nous donnons, vous donnez, ils donnent
+donner | futur | je donnerai, tu donneras, il donnera, nous donnerons, vous donnerez, ils donneront
+donner | imparfait | je donnais, tu donnais, il donnait, nous donnions, vous donniez, ils donnaient
+donner | passé composé | j'ai donné, tu as donné, il a donné, nous avons donné, vous avez donné, ils ont donné
+
+gagner | présent | je gagne, tu gagnes, il gagne, nous gagnons, vous gagnez, ils gagnent
+gagner | futur | je gagnerai, tu gagneras, il gagnera, nous gagnerons, vous gagnerez, ils gagneront
+gagner | imparfait | je gagnais, tu gagnais, il gagnait, nous gagnions, vous gagniez, ils gagnaient
+gagner | passé composé | j'ai gagné, tu as gagné, il a gagné, nous avons gagné, vous avez gagné, ils ont gagné
+
+rouler | présent | je roule, tu roules, il roule, nous roulons, vous roulez, ils roulent
+rouler | futur | je roulerai, tu rouleras, il roulera, nous roulerons, vous roulerez, ils rouleront
+rouler | imparfait | je roulais, tu roulais, il roulait, nous roulions, vous rouliez, ils roulaient
+rouler | passé composé | j'ai roulé, tu as roulé, il a roulé, nous avons roulé, vous avez roulé, ils ont roulé
+
+chercher | présent | je cherche, tu cherches, il cherche, nous cherchons, vous cherchez, ils cherchent
+chercher | futur | je chercherai, tu chercheras, il cherchera, nous chercherons, vous chercherez, ils chercheront
+chercher | imparfait | je cherchais, tu cherchais, il cherchait, nous cherchions, vous cherchiez, ils cherchaient
+chercher | passé composé | j'ai cherché, tu as cherché, il a cherché, nous avons cherché, vous avez cherché, ils ont cherché
+
+trouver | présent | je trouve, tu trouves, il trouve, nous trouvons, vous trouvez, ils trouvent
+trouver | futur | je trouverai, tu trouveras, il trouvera, nous trouverons, vous trouverez, ils trouveront
+trouver | imparfait | je trouvais, tu trouvais, il trouvait, nous trouvions, vous trouviez, ils trouvaient
+trouver | passé composé | j'ai trouvé, tu as trouvé, il a trouvé, nous avons trouvé, vous avez trouvé, ils ont trouvé
+
+inviter | présent | j'invite, tu invites, il invite, nous invitons, vous invitez, ils invitent
+inviter | futur | j'inviterai, tu inviteras, il invitera, nous inviterons, vous inviterez, ils inviteront
+inviter | imparfait | j'invitais, tu invitais, il invitait, nous invitions, vous invitiez, ils invitaient
+inviter | passé composé | j'ai invité, tu as invité, il a invité, nous avons invité, vous avez invité, ils ont invité
+
+voter | présent | je vote, tu votes, il vote, nous votons, vous votez, ils votent
+voter | futur | je voterai, tu voteras, il votera, nous voterons, vous voterez, ils voteront
+voter | imparfait | je votais, tu votais, il votait, nous votions, vous votiez, ils votaient
+voter | passé composé | j'ai voté, tu as voté, il a voté, nous avons voté, vous avez voté, ils ont voté
+
+arriver | présent | j'arrive, tu arrives, il arrive, nous arrivons, vous arrivez, ils arrivent
+arriver | futur | j'arriverai, tu arriveras, il arrivera, nous arriverons, vous arriverez, ils arriveront
+arriver | imparfait | j'arrivais, tu arrivais, il arrivait, nous arrivions, vous arriviez, ils arrivaient
+arriver | passé composé | [je suis arrivé], [tu es arrivé], il est arrivé, [elle est arrivée], [nous sommes arrivés], [vous êtes arrivés], [ils sont arrivés], [elles sont arrivées]
+
+rester | présent | je reste, tu restes, il reste, nous restons, vous restez, ils restent
+rester | futur | je resterai, tu resteras, il restera, nous resterons, vous resterez, ils resteront
+rester | imparfait | je restais, tu restais, il restait, nous restions, vous restiez, ils restaient
+rester | passé composé | [je suis resté], [tu es resté], il est resté, [elle est restée], [nous sommes restés], [vous êtes restés], [ils sont restés], [elles sont restées]
+
+=== CM1-CM2 ===
+
+être | impératif | sois, soyons, soyez
+être | conditionnel présent | je serais, tu serais, il serait, nous serions, vous seriez, ils seraient
+être | passé simple | [je fus], [tu fus], il fut, [nous fûmes], [vous fûtes], ils furent
+
+avoir | impératif | aie, ayons, ayez
+avoir | conditionnel présent | j'aurais, tu aurais, il aurait, nous aurions, vous auriez, ils auraient
+avoir | passé simple | [j'eus], [tu eus], il eut, [nous eûmes], [vous eûtes], ils eurent
+
+aller | passé composé | [je suis allé], [tu es allé], il est allé, elle est allée, [nous sommes allés], [vous êtes allés], ils sont allés, elles sont allées
+aller | impératif | va, allons, allez
+aller | conditionnel présent | j'irais, tu irais, il irait, nous irions, vous iriez, ils iraient
+aller | passé simple | [j'allai], [tu allas], il alla, [nous allâmes], [vous allâtes], ils allèrent
+
+faire | impératif | fais, faisons, faites
+faire | conditionnel présent | je ferais, tu ferais, il ferait, nous ferions, vous feriez, ils feraient
+faire | passé simple | [je fis], [tu fis], il fit, [nous fîmes], [vous fîtes], ils firent
+
+dire | impératif | dis, disons, dites
+dire | conditionnel présent | je dirais, tu dirais, il dirait, nous dirions, vous diriez, ils diraient
+dire | passé simple | [je dis], [tu dis], il dit, [nous dîmes], [vous dîtes], ils dirent
+
+venir | passé composé | [je suis venu], [tu es venu], il est venu, elle est venue, [nous sommes venus], [vous êtes venus], ils sont venus, elles sont venues
+venir | impératif | viens, venons, venez
+venir | conditionnel présent | je viendrais, tu viendrais, il viendrait, nous viendrions, vous viendriez, ils viendraient
+venir | passé simple | [je vins], [tu vins], il vint, [nous vînmes], [vous vîntes], ils vinrent
+
+pouvoir | conditionnel présent | je pourrais, tu pourrais, il pourrait, nous pourrions, vous pourriez, ils pourraient
+pouvoir | passé simple | [je pus], [tu pus], il put, [nous pûmes], [vous pûtes], ils purent
+
+voir | impératif | vois, voyons, voyez
+voir | conditionnel présent | je verrais, tu verrais, il verrait, nous verrions, vous verriez, ils verraient
+voir | passé simple | [je vis], [tu vis], il vit, [nous vîmes], [vous vîtes], ils virent
+
+vouloir | conditionnel présent | je voudrais, tu voudrais, il voudrait, nous voudrions, vous voudriez, ils voudraient
+vouloir | passé simple | [je voulus], [tu voulus], il voulut, [nous voulûmes], [vous voulûtes], ils voulurent
+
+prendre | impératif | prends, prenons, prenez
+prendre | conditionnel présent | je prendrais, tu prendrais, il prendrait, nous prendrions, vous prendriez, ils prendraient
+prendre | passé simple | [je pris], [tu pris], il prit, [nous prîmes], [vous prîtes], ils prirent
+
+jouer | impératif | joue, jouons, jouez
+jouer | conditionnel présent | je jouerais, tu jouerais, il jouerait, nous jouerions, vous joueriez, ils joueraient
+jouer | passé simple | [je jouai], [tu jouas], il joua, [nous jouâmes], [vous jouâtes], ils jouèrent
+
+parler | impératif | parle, parlons, parlez
+parler | conditionnel présent | je parlerais, tu parlerais, il parlerait, nous parlerions, vous parleriez, ils parleraient
+parler | passé simple | [je parlai], [tu parlas], il parla, [nous parlâmes], [vous parlâtes], ils parlèrent
+
+chanter | impératif | chante, chantons, chantez
+chanter | conditionnel présent | je chanterais, tu chanterais, il chanterait, nous chanterions, vous chanteriez, ils chanteraient
+chanter | passé simple | [je chantai], [tu chantas], il chanta, [nous chantâmes], [vous chantâtes], ils chantèrent
+
+danser | impératif | danse, dansons, dansez
+danser | conditionnel présent | je danserais, tu danserais, il danserait, nous danserions, vous danseriez, ils danseraient
+danser | passé simple | [je dansai], [tu dansas], il dansa, [nous dansâmes], [vous dansâtes], ils dansèrent
+
+regarder | impératif | regarde, regardons, regardez
+regarder | conditionnel présent | je regarderais, tu regarderais, il regarderait, nous regarderions, vous regarderiez, ils regarderaient
+regarder | passé simple | [je regardai], [tu regardas], il regarda, [nous regardâmes], [vous regardâtes], ils regardèrent
+
+écouter | impératif | écoute, écoutons, écoutez
+écouter | conditionnel présent | j'écouterais, tu écouterais, il écouterait, nous écouterions, vous écouteriez, ils écouteraient
+écouter | passé simple | [j'écoutai], [tu écoutas], il écouta, [nous écoutâmes], [vous écoutâtes], ils écoutèrent
+
+aimer | impératif | aime, aimons, aimez
+aimer | conditionnel présent | j'aimerais, tu aimerais, il aimerait, nous aimerions, vous aimeriez, ils aimeraient
+aimer | passé simple | [j'aimai], [tu aimas], il aima, [nous aimâmes], [vous aimâtes], ils aimèrent
+
+donner | impératif | donne, donnons, donnez
+donner | conditionnel présent | je donnerais, tu donnerais, il donnerait, nous donnerions, vous donneriez, ils donneraient
+donner | passé simple | [je donnai], [tu donnas], il donna, [nous donnâmes], [vous donnâtes], ils donnèrent
+
+gagner | impératif | gagne, gagnons, gagnez
+gagner | conditionnel présent | je gagnerais, tu gagnerais, il gagnerait, nous gagnerions, vous gagneriez, ils gagneraient
+gagner | passé simple | [je gagnai], [tu gagnas], il gagna, [nous gagnâmes], [vous gagnâtes], ils gagnèrent
+
+rouler | impératif | roule, roulons, roulez
+rouler | conditionnel présent | je roulerais, tu roulerais, il roulerait, nous roulerions, vous rouleriez, ils rouleraient
+rouler | passé simple | [je roulai], [tu roulas], il roula, [nous roulâmes], [vous roulâtes], ils roulèrent
+
+chercher | impératif | cherche, cherchons, cherchez
+chercher | conditionnel présent | je chercherais, tu chercherais, il chercherait, nous chercherions, vous chercheriez, ils chercheraient
+chercher | passé simple | [je cherchai], [tu cherchas], il chercha, [nous cherchâmes], [vous cherchâtes], ils cherchèrent
+
+trouver | impératif | trouve, trouvons, trouvez
+trouver | conditionnel présent | je trouverais, tu trouverais, il trouverait, nous trouverions, vous trouveriez, ils trouveraient
+trouver | passé simple | [je trouvai], [tu trouvas], il trouva, [nous trouvâmes], [vous trouvâtes], ils trouvèrent
+
+inviter | impératif | invite, invitons, invitez
+inviter | conditionnel présent | j'inviterais, tu inviterais, il inviterait, nous inviterions, vous inviteriez, ils inviteraient
+inviter | passé simple | [j'invitai], [tu invitas], il invita, [nous invitâmes], [vous invitâtes], ils invitèrent
+
+voter | impératif | vote, votons, votez
+voter | conditionnel présent | je voterais, tu voterais, il voterait, nous voterions, vous voteriez, ils voteraient
+voter | passé simple | [je votai], [tu votas], il vota, [nous votâmes], [vous votâtes], ils votèrent
+
+arriver | passé composé | [je suis arrivé], [tu es arrivé], il est arrivé, elle est arrivée, [nous sommes arrivés], [vous êtes arrivés], ils sont arrivés, elles sont arrivées
+arriver | impératif | arrive, arrivons, arrivez
+arriver | conditionnel présent | j'arriverais, tu arriverais, il arriverait, nous arriverions, vous arriveriez, ils arriveraient
+arriver | passé simple | [j'arrivai], [tu arrivas], il arriva, [nous arrivâmes], [vous arrivâtes], ils arrivèrent
+
+rester | passé composé | [je suis resté], [tu es resté], il est resté, elle est restée, [nous sommes restés], [vous êtes restés], ils sont restés, elles sont restées
+rester | impératif | reste, restons, restez
+rester | conditionnel présent | je resterais, tu resterais, il resterait, nous resterions, vous resteriez, ils resteraient
+rester | passé simple | [je restai], [tu restas], il resta, [nous restâmes], [vous restâtes], ils restèrent
+
+gouverner | présent | je gouverne, tu gouvernes, il gouverne, nous gouvernons, vous gouvernez, ils gouvernent
+gouverner | futur | je gouvernerai, tu gouverneras, il gouvernera, nous gouvernerons, vous gouvernerez, ils gouverneront
+gouverner | imparfait | je gouvernais, tu gouvernais, il gouvernait, nous gouvernions, vous gouverniez, ils gouvernaient
+gouverner | passé composé | j'ai gouverné, tu as gouverné, il a gouverné, nous avons gouverné, vous avez gouverné, ils ont gouverné
+gouverner | impératif | gouverne, gouvernons, gouvernez
+gouverner | conditionnel présent | je gouvernerais, tu gouvernerais, il gouvernerait, nous gouvernerions, vous gouverneriez, ils gouverneraient
+gouverner | passé simple | [je gouvernai], [tu gouvernas], il gouverna, [nous gouvernâmes], [vous gouvernâtes], ils gouvernèrent
+
+proposer | présent | je propose, tu proposes, il propose, nous proposons, vous proposez, ils proposent
+proposer | futur | je proposerai, tu proposeras, il proposera, nous proposerons, vous proposerez, ils proposeront
+proposer | imparfait | je proposais, tu proposais, il proposait, nous proposions, vous proposiez, ils proposaient
+proposer | passé composé | j'ai proposé, tu as proposé, il a proposé, nous avons proposé, vous avez proposé, ils ont proposé
+proposer | impératif | propose, proposons, proposez
+proposer | conditionnel présent | je proposerais, tu proposerais, il proposerait, nous proposerions, vous proposeriez, ils proposeraient
+proposer | passé simple | [je proposai], [tu proposas], il proposa, [nous proposâmes], [vous proposâtes], ils proposèrent
+
+discuter | présent | je discute, tu discutes, il discute, nous discutons, vous discutez, ils discutent
+discuter | futur | je discuterai, tu discuteras, il discutera, nous discuterons, vous discuterez, ils discuteront
+discuter | imparfait | je discutais, tu discutais, il discutait, nous discutions, vous discutiez, ils discutaient
+discuter | passé composé | j'ai discuté, tu as discuté, il a discuté, nous avons discuté, vous avez discuté, ils ont discuté
+discuter | impératif | discute, discutons, discutez
+discuter | conditionnel présent | je discuterais, tu discuterais, il discuterait, nous discuterions, vous discuteriez, ils discuteraient
+discuter | passé simple | [je discutai], [tu discutas], il discuta, [nous discutâmes], [vous discutâtes], ils discutèrent
+
+décider | présent | je décide, tu décides, il décide, nous décidons, vous décidez, ils décident
+décider | futur | je déciderai, tu décideras, il décidera, nous déciderons, vous déciderez, ils décideront
+décider | imparfait | je décidais, tu décidais, il décidait, nous décidions, vous décidiez, ils décidaient
+décider | passé composé | j'ai décidé, tu as décidé, il a décidé, nous avons décidé, vous avez décidé, ils ont décidé
+décider | impératif | décide, décidons, décidez
+décider | conditionnel présent | je déciderais, tu déciderais, il déciderait, nous déciderions, vous décideriez, ils décideraient
+décider | passé simple | [je décidai], [tu décidas], il décida, [nous décidâmes], [vous décidâtes], ils décidèrent
+
+freiner | présent | je freine, tu freines, il freine, nous freinons, vous freinez, ils freinent
+freiner | futur | je freinerai, tu freineras, il freinera, nous freinerons, vous freinerez, ils freineront
+freiner | imparfait | je freinais, tu freinais, il freinait, nous freinions, vous freiniez, ils freinaient
+freiner | passé composé | j'ai freiné, tu as freiné, il a freiné, nous avons freiné, vous avez freiné, ils ont freiné
+freiner | impératif | freine, freinons, freinez
+freiner | conditionnel présent | je freinerais, tu freinerais, il freinerait, nous freinerions, vous freineriez, ils freineraient
+freiner | passé simple | [je freinai], [tu freinas], il freina, [nous freinâmes], [vous freinâtes], ils freinèrent
+
+déraper | présent | je dérape, tu dérapes, il dérape, nous dérapons, vous dérapez, ils dérapent
+déraper | futur | je déraperai, tu déraperas, il dérapera, nous déraperons, vous déraperez, ils déraperont
+déraper | imparfait | je dérapais, tu dérapais, il dérapait, nous dérapions, vous dérapiez, ils dérapaient
+déraper | passé composé | j'ai dérapé, tu as dérapé, il a dérapé, nous avons dérapé, vous avez dérapé, ils ont dérapé
+déraper | impératif | dérape, dérapons, dérapez
+déraper | conditionnel présent | je déraperais, tu déraperais, il déraperait, nous déraperions, vous déraperiez, ils déraperaient
+déraper | passé simple | [je dérapai], [tu dérapas], il dérapa, [nous dérapâmes], [vous dérapâtes], ils dérapèrent
+
+laisser | présent | je laisse, tu laisses, il laisse, nous laissons, vous laissez, ils laissent
+laisser | futur | je laisserai, tu laisseras, il laissera, nous laisserons, vous laisserez, ils laisseront
+laisser | imparfait | je laissais, tu laissais, il laissait, nous laissions, vous laissiez, ils laissaient
+laisser | passé composé | j'ai laissé, tu as laissé, il a laissé, nous avons laissé, vous avez laissé, ils ont laissé
+laisser | impératif | laisse, laissons, laissez
+laisser | conditionnel présent | je laisserais, tu laisserais, il laisserait, nous laisserions, vous laisseriez, ils laisseraient
+laisser | passé simple | [je laissai], [tu laissas], il laissa, [nous laissâmes], [vous laissâtes], ils laissèrent
+
+durer | présent | il dure, ils durent
+durer | futur | il durera, ils dureront
+durer | imparfait | il durait, ils duraient
+durer | passé composé | il a duré, ils ont duré
+durer | conditionnel présent | il durerait, ils dureraient
+durer | passé simple | il dura, ils durèrent
+
+oublier | présent | j'oublie, tu oublies, il oublie, nous oublions, vous oubliez, ils oublient
+oublier | futur | j'oublierai, tu oublieras, il oubliera, nous oublierons, vous oublierez, ils oublieront
+oublier | imparfait | j'oubliais, tu oubliais, il oubliait, nous oubliions, vous oubliiez, ils oubliaient
+oublier | passé composé | j'ai oublié, tu as oublié, il a oublié, nous avons oublié, vous avez oublié, ils ont oublié
+oublier | impératif | oublie, oublions, oubliez
+oublier | conditionnel présent | j'oublierais, tu oublierais, il oublierait, nous oublierions, vous oublieriez, ils oublieraient
+oublier | passé simple | [j'oubliai], [tu oublias], il oublia, [nous oubliâmes], [vous oubliâtes], ils oublièrent
+
+étudier | présent | j'étudie, tu étudies, il étudie, nous étudions, vous étudiez, ils étudient
+étudier | futur | j'étudierai, tu étudieras, il étudiera, nous étudierons, vous étudierez, ils étudieront
+étudier | imparfait | j'étudiais, tu étudiais, il étudiait, nous étudiions, vous étudiiez, ils étudiaient
+étudier | passé composé | j'ai étudié, tu as étudié, il a étudié, nous avons étudié, vous avez étudié, ils ont étudié
+étudier | impératif | étudie, étudions, étudiez
+étudier | conditionnel présent | j'étudierais, tu étudierais, il étudierait, nous étudierions, vous étudieriez, ils étudieraient
+étudier | passé simple | [j'étudiai], [tu étudias], il étudia, [nous étudiâmes], [vous étudiâtes], ils étudièrent
+
+négocier | présent | je négocie, tu négocies, il négocie, nous négocions, vous négociez, ils négocient
+négocier | futur | je négocierai, tu négocieras, il négociera, nous négocierons, vous négocierez, ils négocieront
+négocier | imparfait | je négociais, tu négociais, il négociait, nous négociions, vous négociiez, ils négociaient
+négocier | passé composé | j'ai négocié, tu as négocié, il a négocié, nous avons négocié, vous avez négocié, ils ont négocié
+négocier | impératif | négocie, négocions, négociez
+négocier | conditionnel présent | je négocierais, tu négocierais, il négocierait, nous négocierions, vous négocieriez, ils négocieraient
+négocier | passé simple | [je négociai], [tu négocias], il négocia, [nous négociâmes], [vous négociâtes], ils négocièrent
+
+manger | présent | je mange, tu manges, il mange, nous mangeons, vous mangez, ils mangent
+manger | futur | je mangerai, tu mangeras, il mangera, nous mangerons, vous mangerez, ils mangeront
+manger | imparfait | je mangeais, tu mangeais, il mangeait, nous mangions, vous mangiez, ils mangeaient
+manger | passé composé | j'ai mangé, tu as mangé, il a mangé, nous avons mangé, vous avez mangé, ils ont mangé
+manger | impératif | mange, mangeons, mangez
+manger | conditionnel présent | je mangerais, tu mangerais, il mangerait, nous mangerions, vous mangeriez, ils mangeraient
+manger | passé simple | [je mangeai], [tu mangeas], il mangea, [nous mangeâmes], [vous mangeâtes], ils mangèrent
+
+voyager | présent | je voyage, tu voyages, il voyage, nous voyageons, vous voyagez, ils voyagent
+voyager | futur | je voyagerai, tu voyageras, il voyagera, nous voyagerons, vous voyagerez, ils voyageront
+voyager | imparfait | je voyageais, tu voyageais, il voyageait, nous voyagions, vous voyagiez, ils voyageaient
+voyager | passé composé | j'ai voyagé, tu as voyagé, il a voyagé, nous avons voyagé, vous avez voyagé, ils ont voyagé
+voyager | impératif | voyage, voyageons, voyagez
+voyager | conditionnel présent | je voyagerais, tu voyagerais, il voyagerait, nous voyagerions, vous voyageriez, ils voyageraient
+voyager | passé simple | [je voyageai], [tu voyageas], il voyagea, [nous voyageâmes], [vous voyageâtes], ils voyagèrent
+
+partager | présent | je partage, tu partages, il partage, nous partageons, vous partagez, ils partagent
+partager | futur | je partagerai, tu partageras, il partagera, nous partagerons, vous partagerez, ils partageront
+partager | imparfait | je partageais, tu partageais, il partageait, nous partagions, vous partagiez, ils partageaient
+partager | passé composé | j'ai partagé, tu as partagé, il a partagé, nous avons partagé, vous avez partagé, ils ont partagé
+partager | impératif | partage, partageons, partagez
+partager | conditionnel présent | je partagerais, tu partagerais, il partagerait, nous partagerions, vous partageriez, ils partageraient
+partager | passé simple | [je partageai], [tu partageas], il partagea, [nous partageâmes], [vous partageâtes], ils partagèrent
+
+avancer | présent | j'avance, tu avances, il avance, nous avançons, vous avancez, ils avancent
+avancer | futur | j'avancerai, tu avanceras, il avancera, nous avancerons, vous avancerez, ils avanceront
+avancer | imparfait | j'avançais, tu avançais, il avançait, nous avancions, vous avanciez, ils avançaient
+avancer | passé composé | j'ai avancé, tu as avancé, il a avancé, nous avons avancé, vous avez avancé, ils ont avancé
+avancer | impératif | avance, avançons, avancez
+avancer | conditionnel présent | j'avancerais, tu avancerais, il avancerait, nous avancerions, vous avanceriez, ils avanceraient
+avancer | passé simple | [j'avançai], [tu avanças], il avança, [nous avançâmes], [vous avançâtes], ils avancèrent
+
+annoncer | présent | j'annonce, tu annonces, il annonce, nous annonçons, vous annoncez, ils annoncent
+annoncer | futur | j'annoncerai, tu annonceras, il annoncera, nous annoncerons, vous annoncerez, ils annonceront
+annoncer | imparfait | j'annonçais, tu annonçais, il annonçait, nous annoncions, vous annonciez, ils annonçaient
+annoncer | passé composé | j'ai annoncé, tu as annoncé, il a annoncé, nous avons annoncé, vous avez annoncé, ils ont annoncé
+annoncer | impératif | annonce, annonçons, annoncez
+annoncer | conditionnel présent | j'annoncerais, tu annoncerais, il annoncerait, nous annoncerions, vous annonceriez, ils annonceraient
+annoncer | passé simple | [j'annonçai], [tu annonças], il annonça, [nous annonçâmes], [vous annonçâtes], ils annoncèrent
+
+commencer | présent | je commence, tu commences, il commence, nous commençons, vous commencez, ils commencent
+commencer | futur | je commencerai, tu commenceras, il commencera, nous commencerons, vous commencerez, ils commenceront
+commencer | imparfait | je commençais, tu commençais, il commençait, nous commencions, vous commenciez, ils commençaient
+commencer | passé composé | j'ai commencé, tu as commencé, il a commencé, nous avons commencé, vous avez commencé, ils ont commencé
+commencer | impératif | commence, commençons, commencez
+commencer | conditionnel présent | je commencerais, tu commencerais, il commencerait, nous commencerions, vous commenceriez, ils commenceraient
+commencer | passé simple | [je commençai], [tu commenças], il commença, [nous commençâmes], [vous commençâtes], ils commencèrent
+
+nettoyer | présent | je nettoie, tu nettoies, il nettoie, nous nettoyons, vous nettoyez, ils nettoient
+nettoyer | futur | je nettoierai, tu nettoieras, il nettoiera, nous nettoierons, vous nettoierez, ils nettoieront
+nettoyer | imparfait | je nettoyais, tu nettoyais, il nettoyait, nous nettoyions, vous nettoyiez, ils nettoyaient
+nettoyer | passé composé | j'ai nettoyé, tu as nettoyé, il a nettoyé, nous avons nettoyé, vous avez nettoyé, ils ont nettoyé
+nettoyer | impératif | nettoie, nettoyons, nettoyez
+nettoyer | conditionnel présent | je nettoierais, tu nettoierais, il nettoierait, nous nettoierions, vous nettoieriez, ils nettoieraient
+nettoyer | passé simple | [je nettoyai], [tu nettoyas], il nettoya, [nous nettoyâmes], [vous nettoyâtes], ils nettoyèrent
+
+employer | présent | j'emploie, tu emploies, il emploie, nous employons, vous employez, ils emploient
+employer | futur | j'emploierai, tu emploieras, il emploiera, nous emploierons, vous emploierez, ils emploieront
+employer | imparfait | j'employais, tu employais, il employait, nous employions, vous employiez, ils employaient
+employer | passé composé | j'ai employé, tu as employé, il a employé, nous avons employé, vous avez employé, ils ont employé
+employer | impératif | emploie, employons, employez
+employer | conditionnel présent | j'emploierais, tu emploierais, il emploierait, nous emploierions, vous emploieriez, ils emploieraient
+employer | passé simple | [j'employai], [tu employas], il employa, [nous employâmes], [vous employâtes], ils employèrent
+
+appuyer | présent | j'appuie, tu appuies, il appuie, nous appuyons, vous appuyez, ils appuient
+appuyer | futur | j'appuierai, tu appuieras, il appuiera, nous appuierons, vous appuierez, ils appuieront
+appuyer | imparfait | j'appuyais, tu appuyais, il appuyait, nous appuyions, vous appuyiez, ils appuyaient
+appuyer | passé composé | j'ai appuyé, tu as appuyé, il a appuyé, nous avons appuyé, vous avez appuyé, ils ont appuyé
+appuyer | impératif | appuie, appuyons, appuyez
+appuyer | conditionnel présent | j'appuierais, tu appuierais, il appuierait, nous appuierions, vous appuieriez, ils appuieraient
+appuyer | passé simple | [j'appuyai], [tu appuyas], il appuya, [nous appuyâmes], [vous appuyâtes], ils appuyèrent
+
+acheter | présent | j'achète, tu achètes, il achète, nous achetons, vous achetez, ils achètent
+acheter | futur | j'achèterai, tu achèteras, il achètera, nous achèterons, vous achèterez, ils achèteront
+acheter | imparfait | j'achetais, tu achetais, il achetait, nous achetions, vous achetiez, ils achetaient
+acheter | passé composé | j'ai acheté, tu as acheté, il a acheté, nous avons acheté, vous avez acheté, ils ont acheté
+acheter | impératif | achète, achetons, achetez
+acheter | conditionnel présent | j'achèterais, tu achèterais, il achèterait, nous achèterions, vous achèteriez, ils achèteraient
+acheter | passé simple | [j'achetai], [tu achetas], il acheta, [nous achetâmes], [vous achetâtes], ils achetèrent
+
+mener | présent | je mène, tu mènes, il mène, nous menons, vous menez, ils mènent
+mener | futur | je mènerai, tu mèneras, il mènera, nous mènerons, vous mènerez, ils mèneront
+mener | imparfait | je menais, tu menais, il menait, nous menions, vous meniez, ils menaient
+mener | passé composé | j'ai mené, tu as mené, il a mené, nous avons mené, vous avez mené, ils ont mené
+mener | impératif | mène, menons, menez
+mener | conditionnel présent | je mènerais, tu mènerais, il mènerait, nous mènerions, vous mèneriez, ils mèneraient
+mener | passé simple | [je menai], [tu menas], il mena, [nous menâmes], [vous menâtes], ils menèrent
+
+appeler | présent | j'appelle, tu appelles, il appelle, nous appelons, vous appelez, ils appellent
+appeler | futur | j'appellerai, tu appelleras, il appellera, nous appellerons, vous appellerez, ils appelleront
+appeler | imparfait | j'appelais, tu appelais, il appelait, nous appelions, vous appeliez, ils appelaient
+appeler | passé composé | j'ai appelé, tu as appelé, il a appelé, nous avons appelé, vous avez appelé, ils ont appelé
+appeler | impératif | appelle, appelons, appelez
+appeler | conditionnel présent | j'appellerais, tu appellerais, il appellerait, nous appellerions, vous appelleriez, ils appelleraient
+appeler | passé simple | [j'appelai], [tu appelas], il appela, [nous appelâmes], [vous appelâtes], ils appelèrent
+
+jeter | présent | je jette, tu jettes, il jette, nous jetons, vous jetez, ils jettent
+jeter | futur | je jetterai, tu jetteras, il jettera, nous jetterons, vous jetterez, ils jetteront
+jeter | imparfait | je jetais, tu jetais, il jetait, nous jetions, vous jetiez, ils jetaient
+jeter | passé composé | j'ai jeté, tu as jeté, il a jeté, nous avons jeté, vous avez jeté, ils ont jeté
+jeter | impératif | jette, jetons, jetez
+jeter | conditionnel présent | je jetterais, tu jetterais, il jetterait, nous jetterions, vous jetteriez, ils jetteraient
+jeter | passé simple | [je jetai], [tu jetas], il jeta, [nous jetâmes], [vous jetâtes], ils jetèrent
+
+créer | présent | je crée, tu crées, il crée, nous créons, vous créez, ils créent
+créer | futur | je créerai, tu créeras, il créera, nous créerons, vous créerez, ils créeront
+créer | imparfait | je créais, tu créais, il créait, nous créions, vous créiez, ils créaient
+créer | passé composé | j'ai créé, tu as créé, il a créé, nous avons créé, vous avez créé, ils ont créé
+créer | impératif | crée, créons, créez
+créer | conditionnel présent | je créerais, tu créerais, il créerait, nous créerions, vous créeriez, ils créeraient
+créer | passé simple | [je créai], [tu créas], il créa, [nous créâmes], [vous créâtes], ils créèrent
+
+finir | présent | je finis, tu finis, il finit, nous finissons, vous finissez, ils finissent
+finir | futur | je finirai, tu finiras, il finira, nous finirons, vous finirez, ils finiront
+finir | imparfait | je finissais, tu finissais, il finissait, nous finissions, vous finissiez, ils finissaient
+finir | passé composé | j'ai fini, tu as fini, il a fini, nous avons fini, vous avez fini, ils ont fini
+finir | impératif | finis, finissons, finissez
+finir | conditionnel présent | je finirais, tu finirais, il finirait, nous finirions, vous finiriez, ils finiraient
+finir | passé simple | [je finis], [tu finis], il finit, [nous finîmes], [vous finîtes], ils finirent
+
+choisir | présent | je choisis, tu choisis, il choisit, nous choisissons, vous choisissez, ils choisissent
+choisir | futur | je choisirai, tu choisiras, il choisira, nous choisirons, vous choisirez, ils choisiront
+choisir | imparfait | je choisissais, tu choisissais, il choisissait, nous choisissions, vous choisissiez, ils choisissaient
+choisir | passé composé | j'ai choisi, tu as choisi, il a choisi, nous avons choisi, vous avez choisi, ils ont choisi
+choisir | impératif | choisis, choisissons, choisissez
+choisir | conditionnel présent | je choisirais, tu choisirais, il choisirait, nous choisirions, vous choisiriez, ils choisiraient
+choisir | passé simple | [je choisis], [tu choisis], il choisit, [nous choisîmes], [vous choisîtes], ils choisirent
+
+réussir | présent | je réussis, tu réussis, il réussit, nous réussissons, vous réussissez, ils réussissent
+réussir | futur | je réussirai, tu réussiras, il réussira, nous réussirons, vous réussirez, ils réussiront
+réussir | imparfait | je réussissais, tu réussissais, il réussissait, nous réussissions, vous réussissiez, ils réussissaient
+réussir | passé composé | j'ai réussi, tu as réussi, il a réussi, nous avons réussi, vous avez réussi, ils ont réussi
+réussir | impératif | réussis, réussissons, réussissez
+réussir | conditionnel présent | je réussirais, tu réussirais, il réussirait, nous réussirions, vous réussiriez, ils réussiraient
+réussir | passé simple | [je réussis], [tu réussis], il réussit, [nous réussîmes], [vous réussîtes], ils réussirent
+
+réfléchir | présent | je réfléchis, tu réfléchis, il réfléchit, nous réfléchissons, vous réfléchissez, ils réfléchissent
+réfléchir | futur | je réfléchirai, tu réfléchiras, il réfléchira, nous réfléchirons, vous réfléchirez, ils réfléchiront
+réfléchir | imparfait | je réfléchissais, tu réfléchissais, il réfléchissait, nous réfléchissions, vous réfléchissiez, ils réfléchissaient
+réfléchir | passé composé | j'ai réfléchi, tu as réfléchi, il a réfléchi, nous avons réfléchi, vous avez réfléchi, ils ont réfléchi
+réfléchir | impératif | réfléchis, réfléchissons, réfléchissez
+réfléchir | conditionnel présent | je réfléchirais, tu réfléchirais, il réfléchirait, nous réfléchirions, vous réfléchiriez, ils réfléchiraient
+réfléchir | passé simple | [je réfléchis], [tu réfléchis], il réfléchit, [nous réfléchîmes], [vous réfléchîtes], ils réfléchirent
+
+applaudir | présent | j'applaudis, tu applaudis, il applaudit, nous applaudissons, vous applaudissez, ils applaudissent
+applaudir | futur | j'applaudirai, tu applaudiras, il applaudira, nous applaudirons, vous applaudirez, ils applaudiront
+applaudir | imparfait | j'applaudissais, tu applaudissais, il applaudissait, nous applaudissions, vous applaudissiez, ils applaudissaient
+applaudir | passé composé | j'ai applaudi, tu as applaudi, il a applaudi, nous avons applaudi, vous avez applaudi, ils ont applaudi
+applaudir | impératif | applaudis, applaudissons, applaudissez
+applaudir | conditionnel présent | j'applaudirais, tu applaudirais, il applaudirait, nous applaudirions, vous applaudiriez, ils applaudiraient
+applaudir | passé simple | [j'applaudis], [tu applaudis], il applaudit, [nous applaudîmes], [vous applaudîtes], ils applaudirent
+
+ralentir | présent | je ralentis, tu ralentis, il ralentit, nous ralentissons, vous ralentissez, ils ralentissent
+ralentir | futur | je ralentirai, tu ralentiras, il ralentira, nous ralentirons, vous ralentirez, ils ralentiront
+ralentir | imparfait | je ralentissais, tu ralentissais, il ralentissait, nous ralentissions, vous ralentissiez, ils ralentissaient
+ralentir | passé composé | j'ai ralenti, tu as ralenti, il a ralenti, nous avons ralenti, vous avez ralenti, ils ont ralenti
+ralentir | impératif | ralentis, ralentissons, ralentissez
+ralentir | conditionnel présent | je ralentirais, tu ralentirais, il ralentirait, nous ralentirions, vous ralentiriez, ils ralentiraient
+ralentir | passé simple | [je ralentis], [tu ralentis], il ralentit, [nous ralentîmes], [vous ralentîtes], ils ralentirent
+
+unir | présent | j'unis, tu unis, il unit, nous unissons, vous unissez, ils unissent
+unir | futur | j'unirai, tu uniras, il unira, nous unirons, vous unirez, ils uniront
+unir | imparfait | j'unissais, tu unissais, il unissait, nous unissions, vous unissiez, ils unissaient
+unir | passé composé | j'ai uni, tu as uni, il a uni, nous avons uni, vous avez uni, ils ont uni
+unir | impératif | unis, unissons, unissez
+unir | conditionnel présent | j'unirais, tu unirais, il unirait, nous unirions, vous uniriez, ils uniraient
+unir | passé simple | [j'unis], [tu unis], il unit, [nous unîmes], [vous unîtes], ils unirent
+
+élargir | présent | j'élargis, tu élargis, il élargit, nous élargissons, vous élargissez, ils élargissent
+élargir | futur | j'élargirai, tu élargiras, il élargira, nous élargirons, vous élargirez, ils élargiront
+élargir | imparfait | j'élargissais, tu élargissais, il élargissait, nous élargissions, vous élargissiez, ils élargissaient
+élargir | passé composé | j'ai élargi, tu as élargi, il a élargi, nous avons élargi, vous avez élargi, ils ont élargi
+élargir | impératif | élargis, élargissons, élargissez
+élargir | conditionnel présent | j'élargirais, tu élargirais, il élargirait, nous élargirions, vous élargiriez, ils élargiraient
+élargir | passé simple | [j'élargis], [tu élargis], il élargit, [nous élargîmes], [vous élargîtes], ils élargirent
+
+savoir | présent | je sais, tu sais, il sait, nous savons, vous savez, ils savent
+savoir | futur | je saurai, tu sauras, il saura, nous saurons, vous saurez, ils sauront
+savoir | imparfait | je savais, tu savais, il savait, nous savions, vous saviez, ils savaient
+savoir | passé composé | j'ai su, tu as su, il a su, nous avons su, vous avez su, ils ont su
+savoir | impératif | sache, sachons, sachez
+savoir | conditionnel présent | je saurais, tu saurais, il saurait, nous saurions, vous sauriez, ils sauraient
+savoir | passé simple | [je sus], [tu sus], il sut, [nous sûmes], [vous sûtes], ils surent
+
+devoir | présent | je dois, tu dois, il doit, nous devons, vous devez, ils doivent
+devoir | futur | je devrai, tu devras, il devra, nous devrons, vous devrez, ils devront
+devoir | imparfait | je devais, tu devais, il devait, nous devions, vous deviez, ils devaient
+devoir | passé composé | j'ai dû, tu as dû, il a dû, nous avons dû, vous avez dû, ils ont dû
+devoir | conditionnel présent | je devrais, tu devrais, il devrait, nous devrions, vous devriez, ils devraient
+devoir | passé simple | [je dus], [tu dus], il dut, [nous dûmes], [vous dûtes], ils durent
+
+mettre | présent | je mets, tu mets, il met, nous mettons, vous mettez, ils mettent
+mettre | futur | je mettrai, tu mettras, il mettra, nous mettrons, vous mettrez, ils mettront
+mettre | imparfait | je mettais, tu mettais, il mettait, nous mettions, vous mettiez, ils mettaient
+mettre | passé composé | j'ai mis, tu as mis, il a mis, nous avons mis, vous avez mis, ils ont mis
+mettre | impératif | mets, mettons, mettez
+mettre | conditionnel présent | je mettrais, tu mettrais, il mettrait, nous mettrions, vous mettriez, ils mettraient
+mettre | passé simple | [je mis], [tu mis], il mit, [nous mîmes], [vous mîtes], ils mirent
+
+tenir | présent | je tiens, tu tiens, il tient, nous tenons, vous tenez, ils tiennent
+tenir | futur | je tiendrai, tu tiendras, il tiendra, nous tiendrons, vous tiendrez, ils tiendront
+tenir | imparfait | je tenais, tu tenais, il tenait, nous tenions, vous teniez, ils tenaient
+tenir | passé composé | j'ai tenu, tu as tenu, il a tenu, nous avons tenu, vous avez tenu, ils ont tenu
+tenir | impératif | tiens, tenons, tenez
+tenir | conditionnel présent | je tiendrais, tu tiendrais, il tiendrait, nous tiendrions, vous tiendriez, ils tiendraient
+tenir | passé simple | [je tins], [tu tins], il tint, [nous tînmes], [vous tîntes], ils tinrent
+
+partir | présent | je pars, tu pars, il part, nous partons, vous partez, ils partent
+partir | futur | je partirai, tu partiras, il partira, nous partirons, vous partirez, ils partiront
+partir | imparfait | je partais, tu partais, il partait, nous partions, vous partiez, ils partaient
+partir | passé composé | [je suis parti], [tu es parti], il est parti, elle est partie, [nous sommes partis], [vous êtes partis], ils sont partis, elles sont parties
+partir | impératif | pars, partons, partez
+partir | conditionnel présent | je partirais, tu partirais, il partirait, nous partirions, vous partiriez, ils partiraient
+partir | passé simple | [je partis], [tu partis], il partit, [nous partîmes], [vous partîtes], ils partirent
+
+sortir | présent | je sors, tu sors, il sort, nous sortons, vous sortez, ils sortent
+sortir | futur | je sortirai, tu sortiras, il sortira, nous sortirons, vous sortirez, ils sortiront
+sortir | imparfait | je sortais, tu sortais, il sortait, nous sortions, vous sortiez, ils sortaient
+sortir | impératif | sors, sortons, sortez
+sortir | conditionnel présent | je sortirais, tu sortirais, il sortirait, nous sortirions, vous sortiriez, ils sortiraient
+sortir | passé simple | [je sortis], [tu sortis], il sortit, [nous sortîmes], [vous sortîtes], ils sortirent
+
+courir | présent | je cours, tu cours, il court, nous courons, vous courez, ils courent
+courir | futur | je courrai, tu courras, il courra, nous courrons, vous courrez, ils courront
+courir | imparfait | je courais, tu courais, il courait, nous courions, vous couriez, ils couraient
+courir | passé composé | j'ai couru, tu as couru, il a couru, nous avons couru, vous avez couru, ils ont couru
+courir | impératif | cours, courons, courez
+courir | conditionnel présent | je courrais, tu courrais, il courrait, nous courrions, vous courriez, ils courraient
+courir | passé simple | [je courus], [tu courus], il courut, [nous courûmes], [vous courûtes], ils coururent
+
+lire | présent | je lis, tu lis, il lit, nous lisons, vous lisez, ils lisent
+lire | futur | je lirai, tu liras, il lira, nous lirons, vous lirez, ils liront
+lire | imparfait | je lisais, tu lisais, il lisait, nous lisions, vous lisiez, ils lisaient
+lire | passé composé | j'ai lu, tu as lu, il a lu, nous avons lu, vous avez lu, ils ont lu
+lire | impératif | lis, lisons, lisez
+lire | conditionnel présent | je lirais, tu lirais, il lirait, nous lirions, vous liriez, ils liraient
+lire | passé simple | [je lus], [tu lus], il lut, [nous lûmes], [vous lûtes], ils lurent
+
+écrire | présent | j'écris, tu écris, il écrit, nous écrivons, vous écrivez, ils écrivent
+écrire | futur | j'écrirai, tu écriras, il écrira, nous écrirons, vous écrirez, ils écriront
+écrire | imparfait | j'écrivais, tu écrivais, il écrivait, nous écrivions, vous écriviez, ils écrivaient
+écrire | passé composé | j'ai écrit, tu as écrit, il a écrit, nous avons écrit, vous avez écrit, ils ont écrit
+écrire | impératif | écris, écrivons, écrivez
+écrire | conditionnel présent | j'écrirais, tu écrirais, il écrirait, nous écririons, vous écririez, ils écriraient
+écrire | passé simple | [j'écrivis], [tu écrivis], il écrivit, [nous écrivîmes], [vous écrivîtes], ils écrivirent
+
+boire | présent | je bois, tu bois, il boit, nous buvons, vous buvez, ils boivent
+boire | futur | je boirai, tu boiras, il boira, nous boirons, vous boirez, ils boiront
+boire | imparfait | je buvais, tu buvais, il buvait, nous buvions, vous buviez, ils buvaient
+boire | passé composé | j'ai bu, tu as bu, il a bu, nous avons bu, vous avez bu, ils ont bu
+boire | impératif | bois, buvons, buvez
+boire | conditionnel présent | je boirais, tu boirais, il boirait, nous boirions, vous boiriez, ils boiraient
+boire | passé simple | [je bus], [tu bus], il but, [nous bûmes], [vous bûtes], ils burent
+
+croire | présent | je crois, tu crois, il croit, nous croyons, vous croyez, ils croient
+croire | futur | je croirai, tu croiras, il croira, nous croirons, vous croirez, ils croiront
+croire | imparfait | je croyais, tu croyais, il croyait, nous croyions, vous croyiez, ils croyaient
+croire | passé composé | j'ai cru, tu as cru, il a cru, nous avons cru, vous avez cru, ils ont cru
+croire | impératif | crois, croyons, croyez
+croire | conditionnel présent | je croirais, tu croirais, il croirait, nous croirions, vous croiriez, ils croiraient
+croire | passé simple | [je crus], [tu crus], il crut, [nous crûmes], [vous crûtes], ils crurent
+
+connaître | présent | je connais, tu connais, il connaît = connait, nous connaissons, vous connaissez, ils connaissent
+connaître | futur | je connaîtrai = connaitrai, tu connaîtras = connaitras, il connaîtra = connaitra, nous connaîtrons = connaitrons, vous connaîtrez = connaitrez, ils connaîtront = connaitront
+connaître | imparfait | je connaissais, tu connaissais, il connaissait, nous connaissions, vous connaissiez, ils connaissaient
+connaître | passé composé | j'ai connu, tu as connu, il a connu, nous avons connu, vous avez connu, ils ont connu
+connaître | impératif | connais, connaissons, connaissez
+connaître | conditionnel présent | je connaîtrais = connaitrais, tu connaîtrais = connaitrais, il connaîtrait = connaitrait, nous connaîtrions = connaitrions, vous connaîtriez = connaitriez, ils connaîtraient = connaitraient
+connaître | passé simple | [je connus], [tu connus], il connut, [nous connûmes], [vous connûtes], ils connurent
+
+=== Collège ===
+
+être | passé simple | je fus, tu fus, il fut, nous fûmes, vous fûtes, ils furent
+être | subjonctif présent | que je sois, que tu sois, qu'il soit, que nous soyons, que vous soyez, qu'ils soient
+être | plus-que-parfait | j'avais été, tu avais été, il avait été, nous avions été, vous aviez été, ils avaient été
+
+avoir | passé simple | j'eus, tu eus, il eut, nous eûmes, vous eûtes, ils eurent
+avoir | subjonctif présent | que j'aie, que tu aies, qu'il ait, que nous ayons, que vous ayez, qu'ils aient
+avoir | plus-que-parfait | j'avais eu, tu avais eu, il avait eu, nous avions eu, vous aviez eu, ils avaient eu
+
+aller | passé simple | j'allai, tu allas, il alla, nous allâmes, vous allâtes, ils allèrent
+aller | subjonctif présent | que j'aille, que tu ailles, qu'il aille, que nous allions, que vous alliez, qu'ils aillent
+aller | plus-que-parfait | [j'étais allé], [tu étais allé], il était allé, elle était allée, [nous étions allés], [vous étiez allés], ils étaient allés, elles étaient allées
+
+faire | passé simple | je fis, tu fis, il fit, nous fîmes, vous fîtes, ils firent
+faire | subjonctif présent | que je fasse, que tu fasses, qu'il fasse, que nous fassions, que vous fassiez, qu'ils fassent
+faire | plus-que-parfait | j'avais fait, tu avais fait, il avait fait, nous avions fait, vous aviez fait, ils avaient fait
+
+dire | passé simple | je dis, tu dis, il dit, nous dîmes, vous dîtes, ils dirent
+dire | subjonctif présent | que je dise, que tu dises, qu'il dise, que nous disions, que vous disiez, qu'ils disent
+dire | plus-que-parfait | j'avais dit, tu avais dit, il avait dit, nous avions dit, vous aviez dit, ils avaient dit
+
+venir | passé simple | je vins, tu vins, il vint, nous vînmes, vous vîntes, ils vinrent
+venir | subjonctif présent | que je vienne, que tu viennes, qu'il vienne, que nous venions, que vous veniez, qu'ils viennent
+venir | plus-que-parfait | [j'étais venu], [tu étais venu], il était venu, elle était venue, [nous étions venus], [vous étiez venus], ils étaient venus, elles étaient venues
+
+pouvoir | passé simple | je pus, tu pus, il put, nous pûmes, vous pûtes, ils purent
+pouvoir | subjonctif présent | que je puisse, que tu puisses, qu'il puisse, que nous puissions, que vous puissiez, qu'ils puissent
+pouvoir | plus-que-parfait | j'avais pu, tu avais pu, il avait pu, nous avions pu, vous aviez pu, ils avaient pu
+
+voir | passé simple | je vis, tu vis, il vit, nous vîmes, vous vîtes, ils virent
+voir | subjonctif présent | que je voie, que tu voies, qu'il voie, que nous voyions, que vous voyiez, qu'ils voient
+voir | plus-que-parfait | j'avais vu, tu avais vu, il avait vu, nous avions vu, vous aviez vu, ils avaient vu
+
+vouloir | passé simple | je voulus, tu voulus, il voulut, nous voulûmes, vous voulûtes, ils voulurent
+vouloir | subjonctif présent | que je veuille, que tu veuilles, qu'il veuille, que nous voulions = veuillions, que vous vouliez = veuilliez, qu'ils veuillent
+vouloir | plus-que-parfait | j'avais voulu, tu avais voulu, il avait voulu, nous avions voulu, vous aviez voulu, ils avaient voulu
+
+prendre | passé simple | je pris, tu pris, il prit, nous prîmes, vous prîtes, ils prirent
+prendre | subjonctif présent | que je prenne, que tu prennes, qu'il prenne, que nous prenions, que vous preniez, qu'ils prennent
+prendre | plus-que-parfait | j'avais pris, tu avais pris, il avait pris, nous avions pris, vous aviez pris, ils avaient pris
+
+jouer | passé simple | je jouai, tu jouas, il joua, nous jouâmes, vous jouâtes, ils jouèrent
+jouer | subjonctif présent | que je joue, que tu joues, qu'il joue, que nous jouions, que vous jouiez, qu'ils jouent
+jouer | plus-que-parfait | j'avais joué, tu avais joué, il avait joué, nous avions joué, vous aviez joué, ils avaient joué
+
+parler | passé simple | je parlai, tu parlas, il parla, nous parlâmes, vous parlâtes, ils parlèrent
+parler | subjonctif présent | que je parle, que tu parles, qu'il parle, que nous parlions, que vous parliez, qu'ils parlent
+parler | plus-que-parfait | j'avais parlé, tu avais parlé, il avait parlé, nous avions parlé, vous aviez parlé, ils avaient parlé
+
+chanter | passé simple | je chantai, tu chantas, il chanta, nous chantâmes, vous chantâtes, ils chantèrent
+chanter | subjonctif présent | que je chante, que tu chantes, qu'il chante, que nous chantions, que vous chantiez, qu'ils chantent
+chanter | plus-que-parfait | j'avais chanté, tu avais chanté, il avait chanté, nous avions chanté, vous aviez chanté, ils avaient chanté
+
+danser | passé simple | je dansai, tu dansas, il dansa, nous dansâmes, vous dansâtes, ils dansèrent
+danser | subjonctif présent | que je danse, que tu danses, qu'il danse, que nous dansions, que vous dansiez, qu'ils dansent
+danser | plus-que-parfait | j'avais dansé, tu avais dansé, il avait dansé, nous avions dansé, vous aviez dansé, ils avaient dansé
+
+regarder | passé simple | je regardai, tu regardas, il regarda, nous regardâmes, vous regardâtes, ils regardèrent
+regarder | subjonctif présent | que je regarde, que tu regardes, qu'il regarde, que nous regardions, que vous regardiez, qu'ils regardent
+regarder | plus-que-parfait | j'avais regardé, tu avais regardé, il avait regardé, nous avions regardé, vous aviez regardé, ils avaient regardé
+
+écouter | passé simple | j'écoutai, tu écoutas, il écouta, nous écoutâmes, vous écoutâtes, ils écoutèrent
+écouter | subjonctif présent | que j'écoute, que tu écoutes, qu'il écoute, que nous écoutions, que vous écoutiez, qu'ils écoutent
+écouter | plus-que-parfait | j'avais écouté, tu avais écouté, il avait écouté, nous avions écouté, vous aviez écouté, ils avaient écouté
+
+aimer | passé simple | j'aimai, tu aimas, il aima, nous aimâmes, vous aimâtes, ils aimèrent
+aimer | subjonctif présent | que j'aime, que tu aimes, qu'il aime, que nous aimions, que vous aimiez, qu'ils aiment
+aimer | plus-que-parfait | j'avais aimé, tu avais aimé, il avait aimé, nous avions aimé, vous aviez aimé, ils avaient aimé
+
+donner | passé simple | je donnai, tu donnas, il donna, nous donnâmes, vous donnâtes, ils donnèrent
+donner | subjonctif présent | que je donne, que tu donnes, qu'il donne, que nous donnions, que vous donniez, qu'ils donnent
+donner | plus-que-parfait | j'avais donné, tu avais donné, il avait donné, nous avions donné, vous aviez donné, ils avaient donné
+
+gagner | passé simple | je gagnai, tu gagnas, il gagna, nous gagnâmes, vous gagnâtes, ils gagnèrent
+gagner | subjonctif présent | que je gagne, que tu gagnes, qu'il gagne, que nous gagnions, que vous gagniez, qu'ils gagnent
+gagner | plus-que-parfait | j'avais gagné, tu avais gagné, il avait gagné, nous avions gagné, vous aviez gagné, ils avaient gagné
+
+rouler | passé simple | je roulai, tu roulas, il roula, nous roulâmes, vous roulâtes, ils roulèrent
+rouler | subjonctif présent | que je roule, que tu roules, qu'il roule, que nous roulions, que vous rouliez, qu'ils roulent
+rouler | plus-que-parfait | j'avais roulé, tu avais roulé, il avait roulé, nous avions roulé, vous aviez roulé, ils avaient roulé
+
+chercher | passé simple | je cherchai, tu cherchas, il chercha, nous cherchâmes, vous cherchâtes, ils cherchèrent
+chercher | subjonctif présent | que je cherche, que tu cherches, qu'il cherche, que nous cherchions, que vous cherchiez, qu'ils cherchent
+chercher | plus-que-parfait | j'avais cherché, tu avais cherché, il avait cherché, nous avions cherché, vous aviez cherché, ils avaient cherché
+
+trouver | passé simple | je trouvai, tu trouvas, il trouva, nous trouvâmes, vous trouvâtes, ils trouvèrent
+trouver | subjonctif présent | que je trouve, que tu trouves, qu'il trouve, que nous trouvions, que vous trouviez, qu'ils trouvent
+trouver | plus-que-parfait | j'avais trouvé, tu avais trouvé, il avait trouvé, nous avions trouvé, vous aviez trouvé, ils avaient trouvé
+
+inviter | passé simple | j'invitai, tu invitas, il invita, nous invitâmes, vous invitâtes, ils invitèrent
+inviter | subjonctif présent | que j'invite, que tu invites, qu'il invite, que nous invitions, que vous invitiez, qu'ils invitent
+inviter | plus-que-parfait | j'avais invité, tu avais invité, il avait invité, nous avions invité, vous aviez invité, ils avaient invité
+
+voter | passé simple | je votai, tu votas, il vota, nous votâmes, vous votâtes, ils votèrent
+voter | subjonctif présent | que je vote, que tu votes, qu'il vote, que nous votions, que vous votiez, qu'ils votent
+voter | plus-que-parfait | j'avais voté, tu avais voté, il avait voté, nous avions voté, vous aviez voté, ils avaient voté
+
+arriver | passé simple | j'arrivai, tu arrivas, il arriva, nous arrivâmes, vous arrivâtes, ils arrivèrent
+arriver | subjonctif présent | que j'arrive, que tu arrives, qu'il arrive, que nous arrivions, que vous arriviez, qu'ils arrivent
+arriver | plus-que-parfait | [j'étais arrivé], [tu étais arrivé], il était arrivé, elle était arrivée, [nous étions arrivés], [vous étiez arrivés], ils étaient arrivés, elles étaient arrivées
+
+rester | passé simple | je restai, tu restas, il resta, nous restâmes, vous restâtes, ils restèrent
+rester | subjonctif présent | que je reste, que tu restes, qu'il reste, que nous restions, que vous restiez, qu'ils restent
+rester | plus-que-parfait | [j'étais resté], [tu étais resté], il était resté, elle était restée, [nous étions restés], [vous étiez restés], ils étaient restés, elles étaient restées
+
+gouverner | passé simple | je gouvernai, tu gouvernas, il gouverna, nous gouvernâmes, vous gouvernâtes, ils gouvernèrent
+gouverner | subjonctif présent | que je gouverne, que tu gouvernes, qu'il gouverne, que nous gouvernions, que vous gouverniez, qu'ils gouvernent
+gouverner | plus-que-parfait | j'avais gouverné, tu avais gouverné, il avait gouverné, nous avions gouverné, vous aviez gouverné, ils avaient gouverné
+
+proposer | passé simple | je proposai, tu proposas, il proposa, nous proposâmes, vous proposâtes, ils proposèrent
+proposer | subjonctif présent | que je propose, que tu proposes, qu'il propose, que nous proposions, que vous proposiez, qu'ils proposent
+proposer | plus-que-parfait | j'avais proposé, tu avais proposé, il avait proposé, nous avions proposé, vous aviez proposé, ils avaient proposé
+
+discuter | passé simple | je discutai, tu discutas, il discuta, nous discutâmes, vous discutâtes, ils discutèrent
+discuter | subjonctif présent | que je discute, que tu discutes, qu'il discute, que nous discutions, que vous discutiez, qu'ils discutent
+discuter | plus-que-parfait | j'avais discuté, tu avais discuté, il avait discuté, nous avions discuté, vous aviez discuté, ils avaient discuté
+
+décider | passé simple | je décidai, tu décidas, il décida, nous décidâmes, vous décidâtes, ils décidèrent
+décider | subjonctif présent | que je décide, que tu décides, qu'il décide, que nous décidions, que vous décidiez, qu'ils décident
+décider | plus-que-parfait | j'avais décidé, tu avais décidé, il avait décidé, nous avions décidé, vous aviez décidé, ils avaient décidé
+
+freiner | passé simple | je freinai, tu freinas, il freina, nous freinâmes, vous freinâtes, ils freinèrent
+freiner | subjonctif présent | que je freine, que tu freines, qu'il freine, que nous freinions, que vous freiniez, qu'ils freinent
+freiner | plus-que-parfait | j'avais freiné, tu avais freiné, il avait freiné, nous avions freiné, vous aviez freiné, ils avaient freiné
+
+déraper | passé simple | je dérapai, tu dérapas, il dérapa, nous dérapâmes, vous dérapâtes, ils dérapèrent
+déraper | subjonctif présent | que je dérape, que tu dérapes, qu'il dérape, que nous dérapions, que vous dérapiez, qu'ils dérapent
+déraper | plus-que-parfait | j'avais dérapé, tu avais dérapé, il avait dérapé, nous avions dérapé, vous aviez dérapé, ils avaient dérapé
+
+laisser | passé simple | je laissai, tu laissas, il laissa, nous laissâmes, vous laissâtes, ils laissèrent
+laisser | subjonctif présent | que je laisse, que tu laisses, qu'il laisse, que nous laissions, que vous laissiez, qu'ils laissent
+laisser | plus-que-parfait | j'avais laissé, tu avais laissé, il avait laissé, nous avions laissé, vous aviez laissé, ils avaient laissé
+
+durer | subjonctif présent | qu'il dure, qu'ils durent
+durer | plus-que-parfait | il avait duré, ils avaient duré
+
+oublier | passé simple | j'oubliai, tu oublias, il oublia, nous oubliâmes, vous oubliâtes, ils oublièrent
+oublier | subjonctif présent | que j'oublie, que tu oublies, qu'il oublie, que nous oubliions, que vous oubliiez, qu'ils oublient
+oublier | plus-que-parfait | j'avais oublié, tu avais oublié, il avait oublié, nous avions oublié, vous aviez oublié, ils avaient oublié
+
+étudier | passé simple | j'étudiai, tu étudias, il étudia, nous étudiâmes, vous étudiâtes, ils étudièrent
+étudier | subjonctif présent | que j'étudie, que tu étudies, qu'il étudie, que nous étudiions, que vous étudiiez, qu'ils étudient
+étudier | plus-que-parfait | j'avais étudié, tu avais étudié, il avait étudié, nous avions étudié, vous aviez étudié, ils avaient étudié
+
+négocier | passé simple | je négociai, tu négocias, il négocia, nous négociâmes, vous négociâtes, ils négocièrent
+négocier | subjonctif présent | que je négocie, que tu négocies, qu'il négocie, que nous négociions, que vous négociiez, qu'ils négocient
+négocier | plus-que-parfait | j'avais négocié, tu avais négocié, il avait négocié, nous avions négocié, vous aviez négocié, ils avaient négocié
+
+manger | passé simple | je mangeai, tu mangeas, il mangea, nous mangeâmes, vous mangeâtes, ils mangèrent
+manger | subjonctif présent | que je mange, que tu manges, qu'il mange, que nous mangions, que vous mangiez, qu'ils mangent
+manger | plus-que-parfait | j'avais mangé, tu avais mangé, il avait mangé, nous avions mangé, vous aviez mangé, ils avaient mangé
+
+voyager | passé simple | je voyageai, tu voyageas, il voyagea, nous voyageâmes, vous voyageâtes, ils voyagèrent
+voyager | subjonctif présent | que je voyage, que tu voyages, qu'il voyage, que nous voyagions, que vous voyagiez, qu'ils voyagent
+voyager | plus-que-parfait | j'avais voyagé, tu avais voyagé, il avait voyagé, nous avions voyagé, vous aviez voyagé, ils avaient voyagé
+
+partager | passé simple | je partageai, tu partageas, il partagea, nous partageâmes, vous partageâtes, ils partagèrent
+partager | subjonctif présent | que je partage, que tu partages, qu'il partage, que nous partagions, que vous partagiez, qu'ils partagent
+partager | plus-que-parfait | j'avais partagé, tu avais partagé, il avait partagé, nous avions partagé, vous aviez partagé, ils avaient partagé
+
+avancer | passé simple | j'avançai, tu avanças, il avança, nous avançâmes, vous avançâtes, ils avancèrent
+avancer | subjonctif présent | que j'avance, que tu avances, qu'il avance, que nous avancions, que vous avanciez, qu'ils avancent
+avancer | plus-que-parfait | j'avais avancé, tu avais avancé, il avait avancé, nous avions avancé, vous aviez avancé, ils avaient avancé
+
+annoncer | passé simple | j'annonçai, tu annonças, il annonça, nous annonçâmes, vous annonçâtes, ils annoncèrent
+annoncer | subjonctif présent | que j'annonce, que tu annonces, qu'il annonce, que nous annoncions, que vous annonciez, qu'ils annoncent
+annoncer | plus-que-parfait | j'avais annoncé, tu avais annoncé, il avait annoncé, nous avions annoncé, vous aviez annoncé, ils avaient annoncé
+
+commencer | passé simple | je commençai, tu commenças, il commença, nous commençâmes, vous commençâtes, ils commencèrent
+commencer | subjonctif présent | que je commence, que tu commences, qu'il commence, que nous commencions, que vous commenciez, qu'ils commencent
+commencer | plus-que-parfait | j'avais commencé, tu avais commencé, il avait commencé, nous avions commencé, vous aviez commencé, ils avaient commencé
+
+nettoyer | passé simple | je nettoyai, tu nettoyas, il nettoya, nous nettoyâmes, vous nettoyâtes, ils nettoyèrent
+nettoyer | subjonctif présent | que je nettoie, que tu nettoies, qu'il nettoie, que nous nettoyions, que vous nettoyiez, qu'ils nettoient
+nettoyer | plus-que-parfait | j'avais nettoyé, tu avais nettoyé, il avait nettoyé, nous avions nettoyé, vous aviez nettoyé, ils avaient nettoyé
+
+employer | passé simple | j'employai, tu employas, il employa, nous employâmes, vous employâtes, ils employèrent
+employer | subjonctif présent | que j'emploie, que tu emploies, qu'il emploie, que nous employions, que vous employiez, qu'ils emploient
+employer | plus-que-parfait | j'avais employé, tu avais employé, il avait employé, nous avions employé, vous aviez employé, ils avaient employé
+
+appuyer | passé simple | j'appuyai, tu appuyas, il appuya, nous appuyâmes, vous appuyâtes, ils appuyèrent
+appuyer | subjonctif présent | que j'appuie, que tu appuies, qu'il appuie, que nous appuyions, que vous appuyiez, qu'ils appuient
+appuyer | plus-que-parfait | j'avais appuyé, tu avais appuyé, il avait appuyé, nous avions appuyé, vous aviez appuyé, ils avaient appuyé
+
+acheter | passé simple | j'achetai, tu achetas, il acheta, nous achetâmes, vous achetâtes, ils achetèrent
+acheter | subjonctif présent | que j'achète, que tu achètes, qu'il achète, que nous achetions, que vous achetiez, qu'ils achètent
+acheter | plus-que-parfait | j'avais acheté, tu avais acheté, il avait acheté, nous avions acheté, vous aviez acheté, ils avaient acheté
+
+mener | passé simple | je menai, tu menas, il mena, nous menâmes, vous menâtes, ils menèrent
+mener | subjonctif présent | que je mène, que tu mènes, qu'il mène, que nous menions, que vous meniez, qu'ils mènent
+mener | plus-que-parfait | j'avais mené, tu avais mené, il avait mené, nous avions mené, vous aviez mené, ils avaient mené
+
+appeler | passé simple | j'appelai, tu appelas, il appela, nous appelâmes, vous appelâtes, ils appelèrent
+appeler | subjonctif présent | que j'appelle, que tu appelles, qu'il appelle, que nous appelions, que vous appeliez, qu'ils appellent
+appeler | plus-que-parfait | j'avais appelé, tu avais appelé, il avait appelé, nous avions appelé, vous aviez appelé, ils avaient appelé
+
+jeter | passé simple | je jetai, tu jetas, il jeta, nous jetâmes, vous jetâtes, ils jetèrent
+jeter | subjonctif présent | que je jette, que tu jettes, qu'il jette, que nous jetions, que vous jetiez, qu'ils jettent
+jeter | plus-que-parfait | j'avais jeté, tu avais jeté, il avait jeté, nous avions jeté, vous aviez jeté, ils avaient jeté
+
+créer | passé simple | je créai, tu créas, il créa, nous créâmes, vous créâtes, ils créèrent
+créer | subjonctif présent | que je crée, que tu crées, qu'il crée, que nous créions, que vous créiez, qu'ils créent
+créer | plus-que-parfait | j'avais créé, tu avais créé, il avait créé, nous avions créé, vous aviez créé, ils avaient créé
+
+finir | passé simple | je finis, tu finis, il finit, nous finîmes, vous finîtes, ils finirent
+finir | subjonctif présent | que je finisse, que tu finisses, qu'il finisse, que nous finissions, que vous finissiez, qu'ils finissent
+finir | plus-que-parfait | j'avais fini, tu avais fini, il avait fini, nous avions fini, vous aviez fini, ils avaient fini
+
+choisir | passé simple | je choisis, tu choisis, il choisit, nous choisîmes, vous choisîtes, ils choisirent
+choisir | subjonctif présent | que je choisisse, que tu choisisses, qu'il choisisse, que nous choisissions, que vous choisissiez, qu'ils choisissent
+choisir | plus-que-parfait | j'avais choisi, tu avais choisi, il avait choisi, nous avions choisi, vous aviez choisi, ils avaient choisi
+
+réussir | passé simple | je réussis, tu réussis, il réussit, nous réussîmes, vous réussîtes, ils réussirent
+réussir | subjonctif présent | que je réussisse, que tu réussisses, qu'il réussisse, que nous réussissions, que vous réussissiez, qu'ils réussissent
+réussir | plus-que-parfait | j'avais réussi, tu avais réussi, il avait réussi, nous avions réussi, vous aviez réussi, ils avaient réussi
+
+réfléchir | passé simple | je réfléchis, tu réfléchis, il réfléchit, nous réfléchîmes, vous réfléchîtes, ils réfléchirent
+réfléchir | subjonctif présent | que je réfléchisse, que tu réfléchisses, qu'il réfléchisse, que nous réfléchissions, que vous réfléchissiez, qu'ils réfléchissent
+réfléchir | plus-que-parfait | j'avais réfléchi, tu avais réfléchi, il avait réfléchi, nous avions réfléchi, vous aviez réfléchi, ils avaient réfléchi
+
+applaudir | passé simple | j'applaudis, tu applaudis, il applaudit, nous applaudîmes, vous applaudîtes, ils applaudirent
+applaudir | subjonctif présent | que j'applaudisse, que tu applaudisses, qu'il applaudisse, que nous applaudissions, que vous applaudissiez, qu'ils applaudissent
+applaudir | plus-que-parfait | j'avais applaudi, tu avais applaudi, il avait applaudi, nous avions applaudi, vous aviez applaudi, ils avaient applaudi
+
+ralentir | passé simple | je ralentis, tu ralentis, il ralentit, nous ralentîmes, vous ralentîtes, ils ralentirent
+ralentir | subjonctif présent | que je ralentisse, que tu ralentisses, qu'il ralentisse, que nous ralentissions, que vous ralentissiez, qu'ils ralentissent
+ralentir | plus-que-parfait | j'avais ralenti, tu avais ralenti, il avait ralenti, nous avions ralenti, vous aviez ralenti, ils avaient ralenti
+
+unir | passé simple | j'unis, tu unis, il unit, nous unîmes, vous unîtes, ils unirent
+unir | subjonctif présent | que j'unisse, que tu unisses, qu'il unisse, que nous unissions, que vous unissiez, qu'ils unissent
+unir | plus-que-parfait | j'avais uni, tu avais uni, il avait uni, nous avions uni, vous aviez uni, ils avaient uni
+
+élargir | passé simple | j'élargis, tu élargis, il élargit, nous élargîmes, vous élargîtes, ils élargirent
+élargir | subjonctif présent | que j'élargisse, que tu élargisses, qu'il élargisse, que nous élargissions, que vous élargissiez, qu'ils élargissent
+élargir | plus-que-parfait | j'avais élargi, tu avais élargi, il avait élargi, nous avions élargi, vous aviez élargi, ils avaient élargi
+
+savoir | passé simple | je sus, tu sus, il sut, nous sûmes, vous sûtes, ils surent
+savoir | subjonctif présent | que je sache, que tu saches, qu'il sache, que nous sachions, que vous sachiez, qu'ils sachent
+savoir | plus-que-parfait | j'avais su, tu avais su, il avait su, nous avions su, vous aviez su, ils avaient su
+
+devoir | passé simple | je dus, tu dus, il dut, nous dûmes, vous dûtes, ils durent
+devoir | subjonctif présent | que je doive, que tu doives, qu'il doive, que nous devions, que vous deviez, qu'ils doivent
+devoir | plus-que-parfait | j'avais dû, tu avais dû, il avait dû, nous avions dû, vous aviez dû, ils avaient dû
+
+mettre | passé simple | je mis, tu mis, il mit, nous mîmes, vous mîtes, ils mirent
+mettre | subjonctif présent | que je mette, que tu mettes, qu'il mette, que nous mettions, que vous mettiez, qu'ils mettent
+mettre | plus-que-parfait | j'avais mis, tu avais mis, il avait mis, nous avions mis, vous aviez mis, ils avaient mis
+
+tenir | passé simple | je tins, tu tins, il tint, nous tînmes, vous tîntes, ils tinrent
+tenir | subjonctif présent | que je tienne, que tu tiennes, qu'il tienne, que nous tenions, que vous teniez, qu'ils tiennent
+tenir | plus-que-parfait | j'avais tenu, tu avais tenu, il avait tenu, nous avions tenu, vous aviez tenu, ils avaient tenu
+
+partir | passé simple | je partis, tu partis, il partit, nous partîmes, vous partîtes, ils partirent
+partir | subjonctif présent | que je parte, que tu partes, qu'il parte, que nous partions, que vous partiez, qu'ils partent
+partir | plus-que-parfait | [j'étais parti], [tu étais parti], il était parti, elle était partie, [nous étions partis], [vous étiez partis], ils étaient partis, elles étaient parties
+
+sortir | passé simple | je sortis, tu sortis, il sortit, nous sortîmes, vous sortîtes, ils sortirent
+sortir | subjonctif présent | que je sorte, que tu sortes, qu'il sorte, que nous sortions, que vous sortiez, qu'ils sortent
+
+courir | passé simple | je courus, tu courus, il courut, nous courûmes, vous courûtes, ils coururent
+courir | subjonctif présent | que je coure, que tu coures, qu'il coure, que nous courions, que vous couriez, qu'ils courent
+courir | plus-que-parfait | j'avais couru, tu avais couru, il avait couru, nous avions couru, vous aviez couru, ils avaient couru
+
+lire | passé simple | je lus, tu lus, il lut, nous lûmes, vous lûtes, ils lurent
+lire | subjonctif présent | que je lise, que tu lises, qu'il lise, que nous lisions, que vous lisiez, qu'ils lisent
+lire | plus-que-parfait | j'avais lu, tu avais lu, il avait lu, nous avions lu, vous aviez lu, ils avaient lu
+
+écrire | passé simple | j'écrivis, tu écrivis, il écrivit, nous écrivîmes, vous écrivîtes, ils écrivirent
+écrire | subjonctif présent | que j'écrive, que tu écrives, qu'il écrive, que nous écrivions, que vous écriviez, qu'ils écrivent
+écrire | plus-que-parfait | j'avais écrit, tu avais écrit, il avait écrit, nous avions écrit, vous aviez écrit, ils avaient écrit
+
+boire | passé simple | je bus, tu bus, il but, nous bûmes, vous bûtes, ils burent
+boire | subjonctif présent | que je boive, que tu boives, qu'il boive, que nous buvions, que vous buviez, qu'ils boivent
+boire | plus-que-parfait | j'avais bu, tu avais bu, il avait bu, nous avions bu, vous aviez bu, ils avaient bu
+
+croire | passé simple | je crus, tu crus, il crut, nous crûmes, vous crûtes, ils crurent
+croire | subjonctif présent | que je croie, que tu croies, qu'il croie, que nous croyions, que vous croyiez, qu'ils croient
+croire | plus-que-parfait | j'avais cru, tu avais cru, il avait cru, nous avions cru, vous aviez cru, ils avaient cru
+
+connaître | passé simple | je connus, tu connus, il connut, nous connûmes, vous connûtes, ils connurent
+connaître | subjonctif présent | que je connaisse, que tu connaisses, qu'il connaisse, que nous connaissions, que vous connaissiez, qu'ils connaissent
+connaître | plus-que-parfait | j'avais connu, tu avais connu, il avait connu, nous avions connu, vous aviez connu, ils avaient connu
+
+recevoir | présent | je reçois, tu reçois, il reçoit, nous recevons, vous recevez, ils reçoivent
+recevoir | futur | je recevrai, tu recevras, il recevra, nous recevrons, vous recevrez, ils recevront
+recevoir | imparfait | je recevais, tu recevais, il recevait, nous recevions, vous receviez, ils recevaient
+recevoir | passé composé | j'ai reçu, tu as reçu, il a reçu, nous avons reçu, vous avez reçu, ils ont reçu
+recevoir | impératif | reçois, recevons, recevez
+recevoir | conditionnel présent | je recevrais, tu recevrais, il recevrait, nous recevrions, vous recevriez, ils recevraient
+recevoir | passé simple | je reçus, tu reçus, il reçut, nous reçûmes, vous reçûtes, ils reçurent
+recevoir | subjonctif présent | que je reçoive, que tu reçoives, qu'il reçoive, que nous recevions, que vous receviez, qu'ils reçoivent
+recevoir | plus-que-parfait | j'avais reçu, tu avais reçu, il avait reçu, nous avions reçu, vous aviez reçu, ils avaient reçu
+
+envoyer | présent | j'envoie, tu envoies, il envoie, nous envoyons, vous envoyez, ils envoient
+envoyer | futur | j'enverrai, tu enverras, il enverra, nous enverrons, vous enverrez, ils enverront
+envoyer | imparfait | j'envoyais, tu envoyais, il envoyait, nous envoyions, vous envoyiez, ils envoyaient
+envoyer | passé composé | j'ai envoyé, tu as envoyé, il a envoyé, nous avons envoyé, vous avez envoyé, ils ont envoyé
+envoyer | impératif | envoie, envoyons, envoyez
+envoyer | conditionnel présent | j'enverrais, tu enverrais, il enverrait, nous enverrions, vous enverriez, ils enverraient
+envoyer | passé simple | j'envoyai, tu envoyas, il envoya, nous envoyâmes, vous envoyâtes, ils envoyèrent
+envoyer | subjonctif présent | que j'envoie, que tu envoies, qu'il envoie, que nous envoyions, que vous envoyiez, qu'ils envoient
+envoyer | plus-que-parfait | j'avais envoyé, tu avais envoyé, il avait envoyé, nous avions envoyé, vous aviez envoyé, ils avaient envoyé
+
+vivre | présent | je vis, tu vis, il vit, nous vivons, vous vivez, ils vivent
+vivre | futur | je vivrai, tu vivras, il vivra, nous vivrons, vous vivrez, ils vivront
+vivre | imparfait | je vivais, tu vivais, il vivait, nous vivions, vous viviez, ils vivaient
+vivre | passé composé | j'ai vécu, tu as vécu, il a vécu, nous avons vécu, vous avez vécu, ils ont vécu
+vivre | impératif | vis, vivons, vivez
+vivre | conditionnel présent | je vivrais, tu vivrais, il vivrait, nous vivrions, vous vivriez, ils vivraient
+vivre | passé simple | je vécus, tu vécus, il vécut, nous vécûmes, vous vécûtes, ils vécurent
+vivre | subjonctif présent | que je vive, que tu vives, qu'il vive, que nous vivions, que vous viviez, qu'ils vivent
+vivre | plus-que-parfait | j'avais vécu, tu avais vécu, il avait vécu, nous avions vécu, vous aviez vécu, ils avaient vécu
+
+suivre | présent | je suis, tu suis, il suit, nous suivons, vous suivez, ils suivent
+suivre | futur | je suivrai, tu suivras, il suivra, nous suivrons, vous suivrez, ils suivront
+suivre | imparfait | je suivais, tu suivais, il suivait, nous suivions, vous suiviez, ils suivaient
+suivre | passé composé | j'ai suivi, tu as suivi, il a suivi, nous avons suivi, vous avez suivi, ils ont suivi
+suivre | impératif | suis, suivons, suivez
+suivre | conditionnel présent | je suivrais, tu suivrais, il suivrait, nous suivrions, vous suivriez, ils suivraient
+suivre | passé simple | je suivis, tu suivis, il suivit, nous suivîmes, vous suivîtes, ils suivirent
+suivre | subjonctif présent | que je suive, que tu suives, qu'il suive, que nous suivions, que vous suiviez, qu'ils suivent
+suivre | plus-que-parfait | j'avais suivi, tu avais suivi, il avait suivi, nous avions suivi, vous aviez suivi, ils avaient suivi
+
+battre | présent | je bats, tu bats, il bat, nous battons, vous battez, ils battent
+battre | futur | je battrai, tu battras, il battra, nous battrons, vous battrez, ils battront
+battre | imparfait | je battais, tu battais, il battait, nous battions, vous battiez, ils battaient
+battre | passé composé | j'ai battu, tu as battu, il a battu, nous avons battu, vous avez battu, ils ont battu
+battre | impératif | bats, battons, battez
+battre | conditionnel présent | je battrais, tu battrais, il battrait, nous battrions, vous battriez, ils battraient
+battre | passé simple | je battis, tu battis, il battit, nous battîmes, vous battîtes, ils battirent
+battre | subjonctif présent | que je batte, que tu battes, qu'il batte, que nous battions, que vous battiez, qu'ils battent
+battre | plus-que-parfait | j'avais battu, tu avais battu, il avait battu, nous avions battu, vous aviez battu, ils avaient battu
+
+répondre | présent | je réponds, tu réponds, il répond, nous répondons, vous répondez, ils répondent
+répondre | futur | je répondrai, tu répondras, il répondra, nous répondrons, vous répondrez, ils répondront
+répondre | imparfait | je répondais, tu répondais, il répondait, nous répondions, vous répondiez, ils répondaient
+répondre | passé composé | j'ai répondu, tu as répondu, il a répondu, nous avons répondu, vous avez répondu, ils ont répondu
+répondre | impératif | réponds, répondons, répondez
+répondre | conditionnel présent | je répondrais, tu répondrais, il répondrait, nous répondrions, vous répondriez, ils répondraient
+répondre | passé simple | je répondis, tu répondis, il répondit, nous répondîmes, vous répondîtes, ils répondirent
+répondre | subjonctif présent | que je réponde, que tu répondes, qu'il réponde, que nous répondions, que vous répondiez, qu'ils répondent
+répondre | plus-que-parfait | j'avais répondu, tu avais répondu, il avait répondu, nous avions répondu, vous aviez répondu, ils avaient répondu
+
+défendre | présent | je défends, tu défends, il défend, nous défendons, vous défendez, ils défendent
+défendre | futur | je défendrai, tu défendras, il défendra, nous défendrons, vous défendrez, ils défendront
+défendre | imparfait | je défendais, tu défendais, il défendait, nous défendions, vous défendiez, ils défendaient
+défendre | passé composé | j'ai défendu, tu as défendu, il a défendu, nous avons défendu, vous avez défendu, ils ont défendu
+défendre | impératif | défends, défendons, défendez
+défendre | conditionnel présent | je défendrais, tu défendrais, il défendrait, nous défendrions, vous défendriez, ils défendraient
+défendre | passé simple | je défendis, tu défendis, il défendit, nous défendîmes, vous défendîtes, ils défendirent
+défendre | subjonctif présent | que je défende, que tu défendes, qu'il défende, que nous défendions, que vous défendiez, qu'ils défendent
+défendre | plus-que-parfait | j'avais défendu, tu avais défendu, il avait défendu, nous avions défendu, vous aviez défendu, ils avaient défendu
+
+ouvrir | présent | j'ouvre, tu ouvres, il ouvre, nous ouvrons, vous ouvrez, ils ouvrent
+ouvrir | futur | j'ouvrirai, tu ouvriras, il ouvrira, nous ouvrirons, vous ouvrirez, ils ouvriront
+ouvrir | imparfait | j'ouvrais, tu ouvrais, il ouvrait, nous ouvrions, vous ouvriez, ils ouvraient
+ouvrir | passé composé | j'ai ouvert, tu as ouvert, il a ouvert, nous avons ouvert, vous avez ouvert, ils ont ouvert
+ouvrir | impératif | ouvre, ouvrons, ouvrez
+ouvrir | conditionnel présent | j'ouvrirais, tu ouvrirais, il ouvrirait, nous ouvririons, vous ouvririez, ils ouvriraient
+ouvrir | passé simple | j'ouvris, tu ouvris, il ouvrit, nous ouvrîmes, vous ouvrîtes, ils ouvrirent
+ouvrir | subjonctif présent | que j'ouvre, que tu ouvres, qu'il ouvre, que nous ouvrions, que vous ouvriez, qu'ils ouvrent
+ouvrir | plus-que-parfait | j'avais ouvert, tu avais ouvert, il avait ouvert, nous avions ouvert, vous aviez ouvert, ils avaient ouvert
+
+dormir | présent | je dors, tu dors, il dort, nous dormons, vous dormez, ils dorment
+dormir | futur | je dormirai, tu dormiras, il dormira, nous dormirons, vous dormirez, ils dormiront
+dormir | imparfait | je dormais, tu dormais, il dormait, nous dormions, vous dormiez, ils dormaient
+dormir | passé composé | j'ai dormi, tu as dormi, il a dormi, nous avons dormi, vous avez dormi, ils ont dormi
+dormir | impératif | dors, dormons, dormez
+dormir | conditionnel présent | je dormirais, tu dormirais, il dormirait, nous dormirions, vous dormiriez, ils dormiraient
+dormir | passé simple | je dormis, tu dormis, il dormit, nous dormîmes, vous dormîtes, ils dormirent
+dormir | subjonctif présent | que je dorme, que tu dormes, qu'il dorme, que nous dormions, que vous dormiez, qu'ils dorment
+dormir | plus-que-parfait | j'avais dormi, tu avais dormi, il avait dormi, nous avions dormi, vous aviez dormi, ils avaient dormi
+
+servir | présent | je sers, tu sers, il sert, nous servons, vous servez, ils servent
+servir | futur | je servirai, tu serviras, il servira, nous servirons, vous servirez, ils serviront
+servir | imparfait | je servais, tu servais, il servait, nous servions, vous serviez, ils servaient
+servir | passé composé | j'ai servi, tu as servi, il a servi, nous avons servi, vous avez servi, ils ont servi
+servir | impératif | sers, servons, servez
+servir | conditionnel présent | je servirais, tu servirais, il servirait, nous servirions, vous serviriez, ils serviraient
+servir | passé simple | je servis, tu servis, il servit, nous servîmes, vous servîtes, ils servirent
+servir | subjonctif présent | que je serve, que tu serves, qu'il serve, que nous servions, que vous serviez, qu'ils servent
+servir | plus-que-parfait | j'avais servi, tu avais servi, il avait servi, nous avions servi, vous aviez servi, ils avaient servi
+
+naître | présent | je nais, tu nais, il naît = nait, nous naissons, vous naissez, ils naissent
+naître | futur | je naîtrai = naitrai, tu naîtras = naitras, il naîtra = naitra, nous naîtrons = naitrons, vous naîtrez = naitrez, ils naîtront = naitront
+naître | imparfait | je naissais, tu naissais, il naissait, nous naissions, vous naissiez, ils naissaient
+naître | passé composé | [je suis né], [tu es né], il est né, elle est née, [nous sommes nés], [vous êtes nés], ils sont nés, elles sont nées
+naître | conditionnel présent | je naîtrais = naitrais, tu naîtrais = naitrais, il naîtrait = naitrait, nous naîtrions = naitrions, vous naîtriez = naitriez, ils naîtraient = naitraient
+naître | passé simple | je naquis, tu naquis, il naquit, nous naquîmes, vous naquîtes, ils naquirent
+naître | subjonctif présent | que je naisse, que tu naisses, qu'il naisse, que nous naissions, que vous naissiez, qu'ils naissent
+naître | plus-que-parfait | [j'étais né], [tu étais né], il était né, elle était née, [nous étions nés], [vous étiez nés], ils étaient nés, elles étaient nées
+
+craindre | présent | je crains, tu crains, il craint, nous craignons, vous craignez, ils craignent
+craindre | futur | je craindrai, tu craindras, il craindra, nous craindrons, vous craindrez, ils craindront
+craindre | imparfait | je craignais, tu craignais, il craignait, nous craignions, vous craigniez, ils craignaient
+craindre | passé composé | j'ai craint, tu as craint, il a craint, nous avons craint, vous avez craint, ils ont craint
+craindre | impératif | crains, craignons, craignez
+craindre | conditionnel présent | je craindrais, tu craindrais, il craindrait, nous craindrions, vous craindriez, ils craindraient
+craindre | passé simple | je craignis, tu craignis, il craignit, nous craignîmes, vous craignîtes, ils craignirent
+craindre | subjonctif présent | que je craigne, que tu craignes, qu'il craigne, que nous craignions, que vous craigniez, qu'ils craignent
+craindre | plus-que-parfait | j'avais craint, tu avais craint, il avait craint, nous avions craint, vous aviez craint, ils avaient craint
+
+conduire | présent | je conduis, tu conduis, il conduit, nous conduisons, vous conduisez, ils conduisent
+conduire | futur | je conduirai, tu conduiras, il conduira, nous conduirons, vous conduirez, ils conduiront
+conduire | imparfait | je conduisais, tu conduisais, il conduisait, nous conduisions, vous conduisiez, ils conduisaient
+conduire | passé composé | j'ai conduit, tu as conduit, il a conduit, nous avons conduit, vous avez conduit, ils ont conduit
+conduire | impératif | conduis, conduisons, conduisez
+conduire | conditionnel présent | je conduirais, tu conduirais, il conduirait, nous conduirions, vous conduiriez, ils conduiraient
+conduire | passé simple | je conduisis, tu conduisis, il conduisit, nous conduisîmes, vous conduisîtes, ils conduisirent
+conduire | subjonctif présent | que je conduise, que tu conduises, qu'il conduise, que nous conduisions, que vous conduisiez, qu'ils conduisent
+conduire | plus-que-parfait | j'avais conduit, tu avais conduit, il avait conduit, nous avions conduit, vous aviez conduit, ils avaient conduit
+
+rire | présent | je ris, tu ris, il rit, nous rions, vous riez, ils rient
+rire | futur | je rirai, tu riras, il rira, nous rirons, vous rirez, ils riront
+rire | imparfait | je riais, tu riais, il riait, nous riions, vous riiez, ils riaient
+rire | passé composé | j'ai ri, tu as ri, il a ri, nous avons ri, vous avez ri, ils ont ri
+rire | impératif | ris, rions, riez
+rire | conditionnel présent | je rirais, tu rirais, il rirait, nous ririons, vous ririez, ils riraient
+rire | passé simple | je ris, tu ris, il rit, nous rîmes, vous rîtes, ils rirent
+rire | subjonctif présent | que je rie, que tu ries, qu'il rie, que nous riions, que vous riiez, qu'ils rient
+rire | plus-que-parfait | j'avais ri, tu avais ri, il avait ri, nous avions ri, vous aviez ri, ils avaient ri
+
+valoir | présent | je vaux, tu vaux, il vaut, nous valons, vous valez, ils valent
+valoir | futur | je vaudrai, tu vaudras, il vaudra, nous vaudrons, vous vaudrez, ils vaudront
+valoir | imparfait | je valais, tu valais, il valait, nous valions, vous valiez, ils valaient
+valoir | passé composé | j'ai valu, tu as valu, il a valu, nous avons valu, vous avez valu, ils ont valu
+valoir | conditionnel présent | je vaudrais, tu vaudrais, il vaudrait, nous vaudrions, vous vaudriez, ils vaudraient
+valoir | passé simple | je valus, tu valus, il valut, nous valûmes, vous valûtes, ils valurent
+valoir | subjonctif présent | que je vaille, que tu vailles, qu'il vaille, que nous valions, que vous valiez, qu'ils vaillent
+valoir | plus-que-parfait | j'avais valu, tu avais valu, il avait valu, nous avions valu, vous aviez valu, ils avaient valu
+
+élire | présent | j'élis, tu élis, il élit, nous élisons, vous élisez, ils élisent
+élire | futur | j'élirai, tu éliras, il élira, nous élirons, vous élirez, ils éliront
+élire | imparfait | j'élisais, tu élisais, il élisait, nous élisions, vous élisiez, ils élisaient
+élire | passé composé | j'ai élu, tu as élu, il a élu, nous avons élu, vous avez élu, ils ont élu
+élire | impératif | élis, élisons, élisez
+élire | conditionnel présent | j'élirais, tu élirais, il élirait, nous élirions, vous éliriez, ils éliraient
+élire | passé simple | j'élus, tu élus, il élut, nous élûmes, vous élûtes, ils élurent
+élire | subjonctif présent | que j'élise, que tu élises, qu'il élise, que nous élisions, que vous élisiez, qu'ils élisent
+élire | plus-que-parfait | j'avais élu, tu avais élu, il avait élu, nous avions élu, vous aviez élu, ils avaient élu
+
+promettre | présent | je promets, tu promets, il promet, nous promettons, vous promettez, ils promettent
+promettre | futur | je promettrai, tu promettras, il promettra, nous promettrons, vous promettrez, ils promettront
+promettre | imparfait | je promettais, tu promettais, il promettait, nous promettions, vous promettiez, ils promettaient
+promettre | passé composé | j'ai promis, tu as promis, il a promis, nous avons promis, vous avez promis, ils ont promis
+promettre | impératif | promets, promettons, promettez
+promettre | conditionnel présent | je promettrais, tu promettrais, il promettrait, nous promettrions, vous promettriez, ils promettraient
+promettre | passé simple | je promis, tu promis, il promit, nous promîmes, vous promîtes, ils promirent
+promettre | subjonctif présent | que je promette, que tu promettes, qu'il promette, que nous promettions, que vous promettiez, qu'ils promettent
+promettre | plus-que-parfait | j'avais promis, tu avais promis, il avait promis, nous avions promis, vous aviez promis, ils avaient promis
+
+=== Académie ===
+
+être | futur antérieur | j'aurai été, tu auras été, il aura été, nous aurons été, vous aurez été, ils auront été
+être | conditionnel passé | j'aurais été = eusse été, tu aurais été = eusses été, il aurait été = eût été, nous aurions été = eussions été, vous auriez été = eussiez été, ils auraient été = eussent été
+être | subjonctif imparfait | qu'il fût, qu'ils fussent
+
+avoir | futur antérieur | j'aurai eu, tu auras eu, il aura eu, nous aurons eu, vous aurez eu, ils auront eu
+avoir | conditionnel passé | j'aurais eu = eusse eu, tu aurais eu = eusses eu, il aurait eu = eût eu, nous aurions eu = eussions eu, vous auriez eu = eussiez eu, ils auraient eu = eussent eu
+avoir | subjonctif imparfait | qu'il eût, qu'ils eussent
+
+aller | futur antérieur | [je serai allé], [tu seras allé], il sera allé, elle sera allée, [nous serons allés], [vous serez allés], ils seront allés, elles seront allées
+aller | conditionnel passé | [je serais allé = fusse allé], [tu serais allé = fusses allé], il serait allé = fût allé, elle serait allée = fût allée, [nous serions allés = fussions allés], [vous seriez allés = fussiez allés], ils seraient allés = fussent allés, elles seraient allées = fussent allées
+aller | subjonctif imparfait | qu'il allât, qu'ils allassent
+
+faire | futur antérieur | j'aurai fait, tu auras fait, il aura fait, nous aurons fait, vous aurez fait, ils auront fait
+faire | conditionnel passé | j'aurais fait = eusse fait, tu aurais fait = eusses fait, il aurait fait = eût fait, nous aurions fait = eussions fait, vous auriez fait = eussiez fait, ils auraient fait = eussent fait
+faire | subjonctif imparfait | qu'il fît, qu'ils fissent
+
+dire | futur antérieur | j'aurai dit, tu auras dit, il aura dit, nous aurons dit, vous aurez dit, ils auront dit
+dire | conditionnel passé | j'aurais dit = eusse dit, tu aurais dit = eusses dit, il aurait dit = eût dit, nous aurions dit = eussions dit, vous auriez dit = eussiez dit, ils auraient dit = eussent dit
+dire | subjonctif imparfait | qu'il dît, qu'ils dissent
+
+venir | futur antérieur | [je serai venu], [tu seras venu], il sera venu, elle sera venue, [nous serons venus], [vous serez venus], ils seront venus, elles seront venues
+venir | conditionnel passé | [je serais venu = fusse venu], [tu serais venu = fusses venu], il serait venu = fût venu, elle serait venue = fût venue, [nous serions venus = fussions venus], [vous seriez venus = fussiez venus], ils seraient venus = fussent venus, elles seraient venues = fussent venues
+venir | subjonctif imparfait | qu'il vînt, qu'ils vinssent
+
+pouvoir | futur antérieur | j'aurai pu, tu auras pu, il aura pu, nous aurons pu, vous aurez pu, ils auront pu
+pouvoir | conditionnel passé | j'aurais pu = eusse pu, tu aurais pu = eusses pu, il aurait pu = eût pu, nous aurions pu = eussions pu, vous auriez pu = eussiez pu, ils auraient pu = eussent pu
+pouvoir | subjonctif imparfait | qu'il pût, qu'ils pussent
+
+voir | futur antérieur | j'aurai vu, tu auras vu, il aura vu, nous aurons vu, vous aurez vu, ils auront vu
+voir | conditionnel passé | j'aurais vu = eusse vu, tu aurais vu = eusses vu, il aurait vu = eût vu, nous aurions vu = eussions vu, vous auriez vu = eussiez vu, ils auraient vu = eussent vu
+voir | subjonctif imparfait | qu'il vît, qu'ils vissent
+
+vouloir | futur antérieur | j'aurai voulu, tu auras voulu, il aura voulu, nous aurons voulu, vous aurez voulu, ils auront voulu
+vouloir | conditionnel passé | j'aurais voulu = eusse voulu, tu aurais voulu = eusses voulu, il aurait voulu = eût voulu, nous aurions voulu = eussions voulu, vous auriez voulu = eussiez voulu, ils auraient voulu = eussent voulu
+vouloir | subjonctif imparfait | qu'il voulût, qu'ils voulussent
+
+prendre | futur antérieur | j'aurai pris, tu auras pris, il aura pris, nous aurons pris, vous aurez pris, ils auront pris
+prendre | conditionnel passé | j'aurais pris = eusse pris, tu aurais pris = eusses pris, il aurait pris = eût pris, nous aurions pris = eussions pris, vous auriez pris = eussiez pris, ils auraient pris = eussent pris
+prendre | subjonctif imparfait | qu'il prît, qu'ils prissent
+
+jouer | futur antérieur | j'aurai joué, tu auras joué, il aura joué, nous aurons joué, vous aurez joué, ils auront joué
+jouer | conditionnel passé | j'aurais joué = eusse joué, tu aurais joué = eusses joué, il aurait joué = eût joué, nous aurions joué = eussions joué, vous auriez joué = eussiez joué, ils auraient joué = eussent joué
+jouer | subjonctif imparfait | qu'il jouât, qu'ils jouassent
+
+parler | futur antérieur | j'aurai parlé, tu auras parlé, il aura parlé, nous aurons parlé, vous aurez parlé, ils auront parlé
+parler | conditionnel passé | j'aurais parlé = eusse parlé, tu aurais parlé = eusses parlé, il aurait parlé = eût parlé, nous aurions parlé = eussions parlé, vous auriez parlé = eussiez parlé, ils auraient parlé = eussent parlé
+parler | subjonctif imparfait | qu'il parlât, qu'ils parlassent
+
+chanter | futur antérieur | j'aurai chanté, tu auras chanté, il aura chanté, nous aurons chanté, vous aurez chanté, ils auront chanté
+chanter | conditionnel passé | j'aurais chanté = eusse chanté, tu aurais chanté = eusses chanté, il aurait chanté = eût chanté, nous aurions chanté = eussions chanté, vous auriez chanté = eussiez chanté, ils auraient chanté = eussent chanté
+chanter | subjonctif imparfait | qu'il chantât, qu'ils chantassent
+
+danser | futur antérieur | j'aurai dansé, tu auras dansé, il aura dansé, nous aurons dansé, vous aurez dansé, ils auront dansé
+danser | conditionnel passé | j'aurais dansé = eusse dansé, tu aurais dansé = eusses dansé, il aurait dansé = eût dansé, nous aurions dansé = eussions dansé, vous auriez dansé = eussiez dansé, ils auraient dansé = eussent dansé
+danser | subjonctif imparfait | qu'il dansât, qu'ils dansassent
+
+regarder | futur antérieur | j'aurai regardé, tu auras regardé, il aura regardé, nous aurons regardé, vous aurez regardé, ils auront regardé
+regarder | conditionnel passé | j'aurais regardé = eusse regardé, tu aurais regardé = eusses regardé, il aurait regardé = eût regardé, nous aurions regardé = eussions regardé, vous auriez regardé = eussiez regardé, ils auraient regardé = eussent regardé
+regarder | subjonctif imparfait | qu'il regardât, qu'ils regardassent
+
+écouter | futur antérieur | j'aurai écouté, tu auras écouté, il aura écouté, nous aurons écouté, vous aurez écouté, ils auront écouté
+écouter | conditionnel passé | j'aurais écouté = eusse écouté, tu aurais écouté = eusses écouté, il aurait écouté = eût écouté, nous aurions écouté = eussions écouté, vous auriez écouté = eussiez écouté, ils auraient écouté = eussent écouté
+écouter | subjonctif imparfait | qu'il écoutât, qu'ils écoutassent
+
+aimer | futur antérieur | j'aurai aimé, tu auras aimé, il aura aimé, nous aurons aimé, vous aurez aimé, ils auront aimé
+aimer | conditionnel passé | j'aurais aimé = eusse aimé, tu aurais aimé = eusses aimé, il aurait aimé = eût aimé, nous aurions aimé = eussions aimé, vous auriez aimé = eussiez aimé, ils auraient aimé = eussent aimé
+aimer | subjonctif imparfait | qu'il aimât, qu'ils aimassent
+
+donner | futur antérieur | j'aurai donné, tu auras donné, il aura donné, nous aurons donné, vous aurez donné, ils auront donné
+donner | conditionnel passé | j'aurais donné = eusse donné, tu aurais donné = eusses donné, il aurait donné = eût donné, nous aurions donné = eussions donné, vous auriez donné = eussiez donné, ils auraient donné = eussent donné
+donner | subjonctif imparfait | qu'il donnât, qu'ils donnassent
+
+gagner | futur antérieur | j'aurai gagné, tu auras gagné, il aura gagné, nous aurons gagné, vous aurez gagné, ils auront gagné
+gagner | conditionnel passé | j'aurais gagné = eusse gagné, tu aurais gagné = eusses gagné, il aurait gagné = eût gagné, nous aurions gagné = eussions gagné, vous auriez gagné = eussiez gagné, ils auraient gagné = eussent gagné
+gagner | subjonctif imparfait | qu'il gagnât, qu'ils gagnassent
+
+rouler | futur antérieur | j'aurai roulé, tu auras roulé, il aura roulé, nous aurons roulé, vous aurez roulé, ils auront roulé
+rouler | conditionnel passé | j'aurais roulé = eusse roulé, tu aurais roulé = eusses roulé, il aurait roulé = eût roulé, nous aurions roulé = eussions roulé, vous auriez roulé = eussiez roulé, ils auraient roulé = eussent roulé
+rouler | subjonctif imparfait | qu'il roulât, qu'ils roulassent
+
+chercher | futur antérieur | j'aurai cherché, tu auras cherché, il aura cherché, nous aurons cherché, vous aurez cherché, ils auront cherché
+chercher | conditionnel passé | j'aurais cherché = eusse cherché, tu aurais cherché = eusses cherché, il aurait cherché = eût cherché, nous aurions cherché = eussions cherché, vous auriez cherché = eussiez cherché, ils auraient cherché = eussent cherché
+chercher | subjonctif imparfait | qu'il cherchât, qu'ils cherchassent
+
+trouver | futur antérieur | j'aurai trouvé, tu auras trouvé, il aura trouvé, nous aurons trouvé, vous aurez trouvé, ils auront trouvé
+trouver | conditionnel passé | j'aurais trouvé = eusse trouvé, tu aurais trouvé = eusses trouvé, il aurait trouvé = eût trouvé, nous aurions trouvé = eussions trouvé, vous auriez trouvé = eussiez trouvé, ils auraient trouvé = eussent trouvé
+trouver | subjonctif imparfait | qu'il trouvât, qu'ils trouvassent
+
+inviter | futur antérieur | j'aurai invité, tu auras invité, il aura invité, nous aurons invité, vous aurez invité, ils auront invité
+inviter | conditionnel passé | j'aurais invité = eusse invité, tu aurais invité = eusses invité, il aurait invité = eût invité, nous aurions invité = eussions invité, vous auriez invité = eussiez invité, ils auraient invité = eussent invité
+inviter | subjonctif imparfait | qu'il invitât, qu'ils invitassent
+
+voter | futur antérieur | j'aurai voté, tu auras voté, il aura voté, nous aurons voté, vous aurez voté, ils auront voté
+voter | conditionnel passé | j'aurais voté = eusse voté, tu aurais voté = eusses voté, il aurait voté = eût voté, nous aurions voté = eussions voté, vous auriez voté = eussiez voté, ils auraient voté = eussent voté
+voter | subjonctif imparfait | qu'il votât, qu'ils votassent
+
+arriver | futur antérieur | [je serai arrivé], [tu seras arrivé], il sera arrivé, elle sera arrivée, [nous serons arrivés], [vous serez arrivés], ils seront arrivés, elles seront arrivées
+arriver | conditionnel passé | [je serais arrivé = fusse arrivé], [tu serais arrivé = fusses arrivé], il serait arrivé = fût arrivé, elle serait arrivée = fût arrivée, [nous serions arrivés = fussions arrivés], [vous seriez arrivés = fussiez arrivés], ils seraient arrivés = fussent arrivés, elles seraient arrivées = fussent arrivées
+arriver | subjonctif imparfait | qu'il arrivât, qu'ils arrivassent
+
+rester | futur antérieur | [je serai resté], [tu seras resté], il sera resté, elle sera restée, [nous serons restés], [vous serez restés], ils seront restés, elles seront restées
+rester | conditionnel passé | [je serais resté = fusse resté], [tu serais resté = fusses resté], il serait resté = fût resté, elle serait restée = fût restée, [nous serions restés = fussions restés], [vous seriez restés = fussiez restés], ils seraient restés = fussent restés, elles seraient restées = fussent restées
+rester | subjonctif imparfait | qu'il restât, qu'ils restassent
+
+gouverner | futur antérieur | j'aurai gouverné, tu auras gouverné, il aura gouverné, nous aurons gouverné, vous aurez gouverné, ils auront gouverné
+gouverner | conditionnel passé | j'aurais gouverné = eusse gouverné, tu aurais gouverné = eusses gouverné, il aurait gouverné = eût gouverné, nous aurions gouverné = eussions gouverné, vous auriez gouverné = eussiez gouverné, ils auraient gouverné = eussent gouverné
+gouverner | subjonctif imparfait | qu'il gouvernât, qu'ils gouvernassent
+
+proposer | futur antérieur | j'aurai proposé, tu auras proposé, il aura proposé, nous aurons proposé, vous aurez proposé, ils auront proposé
+proposer | conditionnel passé | j'aurais proposé = eusse proposé, tu aurais proposé = eusses proposé, il aurait proposé = eût proposé, nous aurions proposé = eussions proposé, vous auriez proposé = eussiez proposé, ils auraient proposé = eussent proposé
+proposer | subjonctif imparfait | qu'il proposât, qu'ils proposassent
+
+discuter | futur antérieur | j'aurai discuté, tu auras discuté, il aura discuté, nous aurons discuté, vous aurez discuté, ils auront discuté
+discuter | conditionnel passé | j'aurais discuté = eusse discuté, tu aurais discuté = eusses discuté, il aurait discuté = eût discuté, nous aurions discuté = eussions discuté, vous auriez discuté = eussiez discuté, ils auraient discuté = eussent discuté
+discuter | subjonctif imparfait | qu'il discutât, qu'ils discutassent
+
+décider | futur antérieur | j'aurai décidé, tu auras décidé, il aura décidé, nous aurons décidé, vous aurez décidé, ils auront décidé
+décider | conditionnel passé | j'aurais décidé = eusse décidé, tu aurais décidé = eusses décidé, il aurait décidé = eût décidé, nous aurions décidé = eussions décidé, vous auriez décidé = eussiez décidé, ils auraient décidé = eussent décidé
+décider | subjonctif imparfait | qu'il décidât, qu'ils décidassent
+
+freiner | futur antérieur | j'aurai freiné, tu auras freiné, il aura freiné, nous aurons freiné, vous aurez freiné, ils auront freiné
+freiner | conditionnel passé | j'aurais freiné = eusse freiné, tu aurais freiné = eusses freiné, il aurait freiné = eût freiné, nous aurions freiné = eussions freiné, vous auriez freiné = eussiez freiné, ils auraient freiné = eussent freiné
+freiner | subjonctif imparfait | qu'il freinât, qu'ils freinassent
+
+déraper | futur antérieur | j'aurai dérapé, tu auras dérapé, il aura dérapé, nous aurons dérapé, vous aurez dérapé, ils auront dérapé
+déraper | conditionnel passé | j'aurais dérapé = eusse dérapé, tu aurais dérapé = eusses dérapé, il aurait dérapé = eût dérapé, nous aurions dérapé = eussions dérapé, vous auriez dérapé = eussiez dérapé, ils auraient dérapé = eussent dérapé
+déraper | subjonctif imparfait | qu'il dérapât, qu'ils dérapassent
+
+laisser | futur antérieur | j'aurai laissé, tu auras laissé, il aura laissé, nous aurons laissé, vous aurez laissé, ils auront laissé
+laisser | conditionnel passé | j'aurais laissé = eusse laissé, tu aurais laissé = eusses laissé, il aurait laissé = eût laissé, nous aurions laissé = eussions laissé, vous auriez laissé = eussiez laissé, ils auraient laissé = eussent laissé
+laisser | subjonctif imparfait | qu'il laissât, qu'ils laissassent
+
+durer | futur antérieur | il aura duré, ils auront duré
+durer | conditionnel passé | il aurait duré = eût duré, ils auraient duré = eussent duré
+durer | subjonctif imparfait | qu'il durât, qu'ils durassent
+
+oublier | futur antérieur | j'aurai oublié, tu auras oublié, il aura oublié, nous aurons oublié, vous aurez oublié, ils auront oublié
+oublier | conditionnel passé | j'aurais oublié = eusse oublié, tu aurais oublié = eusses oublié, il aurait oublié = eût oublié, nous aurions oublié = eussions oublié, vous auriez oublié = eussiez oublié, ils auraient oublié = eussent oublié
+oublier | subjonctif imparfait | qu'il oubliât, qu'ils oubliassent
+
+étudier | futur antérieur | j'aurai étudié, tu auras étudié, il aura étudié, nous aurons étudié, vous aurez étudié, ils auront étudié
+étudier | conditionnel passé | j'aurais étudié = eusse étudié, tu aurais étudié = eusses étudié, il aurait étudié = eût étudié, nous aurions étudié = eussions étudié, vous auriez étudié = eussiez étudié, ils auraient étudié = eussent étudié
+étudier | subjonctif imparfait | qu'il étudiât, qu'ils étudiassent
+
+négocier | futur antérieur | j'aurai négocié, tu auras négocié, il aura négocié, nous aurons négocié, vous aurez négocié, ils auront négocié
+négocier | conditionnel passé | j'aurais négocié = eusse négocié, tu aurais négocié = eusses négocié, il aurait négocié = eût négocié, nous aurions négocié = eussions négocié, vous auriez négocié = eussiez négocié, ils auraient négocié = eussent négocié
+négocier | subjonctif imparfait | qu'il négociât, qu'ils négociassent
+
+manger | futur antérieur | j'aurai mangé, tu auras mangé, il aura mangé, nous aurons mangé, vous aurez mangé, ils auront mangé
+manger | conditionnel passé | j'aurais mangé = eusse mangé, tu aurais mangé = eusses mangé, il aurait mangé = eût mangé, nous aurions mangé = eussions mangé, vous auriez mangé = eussiez mangé, ils auraient mangé = eussent mangé
+manger | subjonctif imparfait | qu'il mangeât, qu'ils mangeassent
+
+voyager | futur antérieur | j'aurai voyagé, tu auras voyagé, il aura voyagé, nous aurons voyagé, vous aurez voyagé, ils auront voyagé
+voyager | conditionnel passé | j'aurais voyagé = eusse voyagé, tu aurais voyagé = eusses voyagé, il aurait voyagé = eût voyagé, nous aurions voyagé = eussions voyagé, vous auriez voyagé = eussiez voyagé, ils auraient voyagé = eussent voyagé
+voyager | subjonctif imparfait | qu'il voyageât, qu'ils voyageassent
+
+partager | futur antérieur | j'aurai partagé, tu auras partagé, il aura partagé, nous aurons partagé, vous aurez partagé, ils auront partagé
+partager | conditionnel passé | j'aurais partagé = eusse partagé, tu aurais partagé = eusses partagé, il aurait partagé = eût partagé, nous aurions partagé = eussions partagé, vous auriez partagé = eussiez partagé, ils auraient partagé = eussent partagé
+partager | subjonctif imparfait | qu'il partageât, qu'ils partageassent
+
+avancer | futur antérieur | j'aurai avancé, tu auras avancé, il aura avancé, nous aurons avancé, vous aurez avancé, ils auront avancé
+avancer | conditionnel passé | j'aurais avancé = eusse avancé, tu aurais avancé = eusses avancé, il aurait avancé = eût avancé, nous aurions avancé = eussions avancé, vous auriez avancé = eussiez avancé, ils auraient avancé = eussent avancé
+avancer | subjonctif imparfait | qu'il avançât, qu'ils avançassent
+
+annoncer | futur antérieur | j'aurai annoncé, tu auras annoncé, il aura annoncé, nous aurons annoncé, vous aurez annoncé, ils auront annoncé
+annoncer | conditionnel passé | j'aurais annoncé = eusse annoncé, tu aurais annoncé = eusses annoncé, il aurait annoncé = eût annoncé, nous aurions annoncé = eussions annoncé, vous auriez annoncé = eussiez annoncé, ils auraient annoncé = eussent annoncé
+annoncer | subjonctif imparfait | qu'il annonçât, qu'ils annonçassent
+
+commencer | futur antérieur | j'aurai commencé, tu auras commencé, il aura commencé, nous aurons commencé, vous aurez commencé, ils auront commencé
+commencer | conditionnel passé | j'aurais commencé = eusse commencé, tu aurais commencé = eusses commencé, il aurait commencé = eût commencé, nous aurions commencé = eussions commencé, vous auriez commencé = eussiez commencé, ils auraient commencé = eussent commencé
+commencer | subjonctif imparfait | qu'il commençât, qu'ils commençassent
+
+nettoyer | futur antérieur | j'aurai nettoyé, tu auras nettoyé, il aura nettoyé, nous aurons nettoyé, vous aurez nettoyé, ils auront nettoyé
+nettoyer | conditionnel passé | j'aurais nettoyé = eusse nettoyé, tu aurais nettoyé = eusses nettoyé, il aurait nettoyé = eût nettoyé, nous aurions nettoyé = eussions nettoyé, vous auriez nettoyé = eussiez nettoyé, ils auraient nettoyé = eussent nettoyé
+nettoyer | subjonctif imparfait | qu'il nettoyât, qu'ils nettoyassent
+
+employer | futur antérieur | j'aurai employé, tu auras employé, il aura employé, nous aurons employé, vous aurez employé, ils auront employé
+employer | conditionnel passé | j'aurais employé = eusse employé, tu aurais employé = eusses employé, il aurait employé = eût employé, nous aurions employé = eussions employé, vous auriez employé = eussiez employé, ils auraient employé = eussent employé
+employer | subjonctif imparfait | qu'il employât, qu'ils employassent
+
+appuyer | futur antérieur | j'aurai appuyé, tu auras appuyé, il aura appuyé, nous aurons appuyé, vous aurez appuyé, ils auront appuyé
+appuyer | conditionnel passé | j'aurais appuyé = eusse appuyé, tu aurais appuyé = eusses appuyé, il aurait appuyé = eût appuyé, nous aurions appuyé = eussions appuyé, vous auriez appuyé = eussiez appuyé, ils auraient appuyé = eussent appuyé
+appuyer | subjonctif imparfait | qu'il appuyât, qu'ils appuyassent
+
+acheter | futur antérieur | j'aurai acheté, tu auras acheté, il aura acheté, nous aurons acheté, vous aurez acheté, ils auront acheté
+acheter | conditionnel passé | j'aurais acheté = eusse acheté, tu aurais acheté = eusses acheté, il aurait acheté = eût acheté, nous aurions acheté = eussions acheté, vous auriez acheté = eussiez acheté, ils auraient acheté = eussent acheté
+acheter | subjonctif imparfait | qu'il achetât, qu'ils achetassent
+
+mener | futur antérieur | j'aurai mené, tu auras mené, il aura mené, nous aurons mené, vous aurez mené, ils auront mené
+mener | conditionnel passé | j'aurais mené = eusse mené, tu aurais mené = eusses mené, il aurait mené = eût mené, nous aurions mené = eussions mené, vous auriez mené = eussiez mené, ils auraient mené = eussent mené
+mener | subjonctif imparfait | qu'il menât, qu'ils menassent
+
+appeler | futur antérieur | j'aurai appelé, tu auras appelé, il aura appelé, nous aurons appelé, vous aurez appelé, ils auront appelé
+appeler | conditionnel passé | j'aurais appelé = eusse appelé, tu aurais appelé = eusses appelé, il aurait appelé = eût appelé, nous aurions appelé = eussions appelé, vous auriez appelé = eussiez appelé, ils auraient appelé = eussent appelé
+appeler | subjonctif imparfait | qu'il appelât, qu'ils appelassent
+
+jeter | futur antérieur | j'aurai jeté, tu auras jeté, il aura jeté, nous aurons jeté, vous aurez jeté, ils auront jeté
+jeter | conditionnel passé | j'aurais jeté = eusse jeté, tu aurais jeté = eusses jeté, il aurait jeté = eût jeté, nous aurions jeté = eussions jeté, vous auriez jeté = eussiez jeté, ils auraient jeté = eussent jeté
+jeter | subjonctif imparfait | qu'il jetât, qu'ils jetassent
+
+créer | futur antérieur | j'aurai créé, tu auras créé, il aura créé, nous aurons créé, vous aurez créé, ils auront créé
+créer | conditionnel passé | j'aurais créé = eusse créé, tu aurais créé = eusses créé, il aurait créé = eût créé, nous aurions créé = eussions créé, vous auriez créé = eussiez créé, ils auraient créé = eussent créé
+créer | subjonctif imparfait | qu'il créât, qu'ils créassent
+
+finir | futur antérieur | j'aurai fini, tu auras fini, il aura fini, nous aurons fini, vous aurez fini, ils auront fini
+finir | conditionnel passé | j'aurais fini = eusse fini, tu aurais fini = eusses fini, il aurait fini = eût fini, nous aurions fini = eussions fini, vous auriez fini = eussiez fini, ils auraient fini = eussent fini
+finir | subjonctif imparfait | qu'il finît, qu'ils finissent
+
+choisir | futur antérieur | j'aurai choisi, tu auras choisi, il aura choisi, nous aurons choisi, vous aurez choisi, ils auront choisi
+choisir | conditionnel passé | j'aurais choisi = eusse choisi, tu aurais choisi = eusses choisi, il aurait choisi = eût choisi, nous aurions choisi = eussions choisi, vous auriez choisi = eussiez choisi, ils auraient choisi = eussent choisi
+choisir | subjonctif imparfait | qu'il choisît, qu'ils choisissent
+
+réussir | futur antérieur | j'aurai réussi, tu auras réussi, il aura réussi, nous aurons réussi, vous aurez réussi, ils auront réussi
+réussir | conditionnel passé | j'aurais réussi = eusse réussi, tu aurais réussi = eusses réussi, il aurait réussi = eût réussi, nous aurions réussi = eussions réussi, vous auriez réussi = eussiez réussi, ils auraient réussi = eussent réussi
+réussir | subjonctif imparfait | qu'il réussît, qu'ils réussissent
+
+réfléchir | futur antérieur | j'aurai réfléchi, tu auras réfléchi, il aura réfléchi, nous aurons réfléchi, vous aurez réfléchi, ils auront réfléchi
+réfléchir | conditionnel passé | j'aurais réfléchi = eusse réfléchi, tu aurais réfléchi = eusses réfléchi, il aurait réfléchi = eût réfléchi, nous aurions réfléchi = eussions réfléchi, vous auriez réfléchi = eussiez réfléchi, ils auraient réfléchi = eussent réfléchi
+réfléchir | subjonctif imparfait | qu'il réfléchît, qu'ils réfléchissent
+
+applaudir | futur antérieur | j'aurai applaudi, tu auras applaudi, il aura applaudi, nous aurons applaudi, vous aurez applaudi, ils auront applaudi
+applaudir | conditionnel passé | j'aurais applaudi = eusse applaudi, tu aurais applaudi = eusses applaudi, il aurait applaudi = eût applaudi, nous aurions applaudi = eussions applaudi, vous auriez applaudi = eussiez applaudi, ils auraient applaudi = eussent applaudi
+applaudir | subjonctif imparfait | qu'il applaudît, qu'ils applaudissent
+
+ralentir | futur antérieur | j'aurai ralenti, tu auras ralenti, il aura ralenti, nous aurons ralenti, vous aurez ralenti, ils auront ralenti
+ralentir | conditionnel passé | j'aurais ralenti = eusse ralenti, tu aurais ralenti = eusses ralenti, il aurait ralenti = eût ralenti, nous aurions ralenti = eussions ralenti, vous auriez ralenti = eussiez ralenti, ils auraient ralenti = eussent ralenti
+ralentir | subjonctif imparfait | qu'il ralentît, qu'ils ralentissent
+
+unir | futur antérieur | j'aurai uni, tu auras uni, il aura uni, nous aurons uni, vous aurez uni, ils auront uni
+unir | conditionnel passé | j'aurais uni = eusse uni, tu aurais uni = eusses uni, il aurait uni = eût uni, nous aurions uni = eussions uni, vous auriez uni = eussiez uni, ils auraient uni = eussent uni
+unir | subjonctif imparfait | qu'il unît, qu'ils unissent
+
+élargir | futur antérieur | j'aurai élargi, tu auras élargi, il aura élargi, nous aurons élargi, vous aurez élargi, ils auront élargi
+élargir | conditionnel passé | j'aurais élargi = eusse élargi, tu aurais élargi = eusses élargi, il aurait élargi = eût élargi, nous aurions élargi = eussions élargi, vous auriez élargi = eussiez élargi, ils auraient élargi = eussent élargi
+élargir | subjonctif imparfait | qu'il élargît, qu'ils élargissent
+
+savoir | futur antérieur | j'aurai su, tu auras su, il aura su, nous aurons su, vous aurez su, ils auront su
+savoir | conditionnel passé | j'aurais su = eusse su, tu aurais su = eusses su, il aurait su = eût su, nous aurions su = eussions su, vous auriez su = eussiez su, ils auraient su = eussent su
+savoir | subjonctif imparfait | qu'il sût, qu'ils sussent
+
+devoir | futur antérieur | j'aurai dû, tu auras dû, il aura dû, nous aurons dû, vous aurez dû, ils auront dû
+devoir | conditionnel passé | j'aurais dû = eusse dû, tu aurais dû = eusses dû, il aurait dû = eût dû, nous aurions dû = eussions dû, vous auriez dû = eussiez dû, ils auraient dû = eussent dû
+devoir | subjonctif imparfait | qu'il dût, qu'ils dussent
+
+mettre | futur antérieur | j'aurai mis, tu auras mis, il aura mis, nous aurons mis, vous aurez mis, ils auront mis
+mettre | conditionnel passé | j'aurais mis = eusse mis, tu aurais mis = eusses mis, il aurait mis = eût mis, nous aurions mis = eussions mis, vous auriez mis = eussiez mis, ils auraient mis = eussent mis
+mettre | subjonctif imparfait | qu'il mît, qu'ils missent
+
+tenir | futur antérieur | j'aurai tenu, tu auras tenu, il aura tenu, nous aurons tenu, vous aurez tenu, ils auront tenu
+tenir | conditionnel passé | j'aurais tenu = eusse tenu, tu aurais tenu = eusses tenu, il aurait tenu = eût tenu, nous aurions tenu = eussions tenu, vous auriez tenu = eussiez tenu, ils auraient tenu = eussent tenu
+tenir | subjonctif imparfait | qu'il tînt, qu'ils tinssent
+
+partir | futur antérieur | [je serai parti], [tu seras parti], il sera parti, elle sera partie, [nous serons partis], [vous serez partis], ils seront partis, elles seront parties
+partir | conditionnel passé | [je serais parti = fusse parti], [tu serais parti = fusses parti], il serait parti = fût parti, elle serait partie = fût partie, [nous serions partis = fussions partis], [vous seriez partis = fussiez partis], ils seraient partis = fussent partis, elles seraient parties = fussent parties
+partir | subjonctif imparfait | qu'il partît, qu'ils partissent
+
+sortir | subjonctif imparfait | qu'il sortît, qu'ils sortissent
+
+courir | futur antérieur | j'aurai couru, tu auras couru, il aura couru, nous aurons couru, vous aurez couru, ils auront couru
+courir | conditionnel passé | j'aurais couru = eusse couru, tu aurais couru = eusses couru, il aurait couru = eût couru, nous aurions couru = eussions couru, vous auriez couru = eussiez couru, ils auraient couru = eussent couru
+courir | subjonctif imparfait | qu'il courût, qu'ils courussent
+
+lire | futur antérieur | j'aurai lu, tu auras lu, il aura lu, nous aurons lu, vous aurez lu, ils auront lu
+lire | conditionnel passé | j'aurais lu = eusse lu, tu aurais lu = eusses lu, il aurait lu = eût lu, nous aurions lu = eussions lu, vous auriez lu = eussiez lu, ils auraient lu = eussent lu
+lire | subjonctif imparfait | qu'il lût, qu'ils lussent
+
+écrire | futur antérieur | j'aurai écrit, tu auras écrit, il aura écrit, nous aurons écrit, vous aurez écrit, ils auront écrit
+écrire | conditionnel passé | j'aurais écrit = eusse écrit, tu aurais écrit = eusses écrit, il aurait écrit = eût écrit, nous aurions écrit = eussions écrit, vous auriez écrit = eussiez écrit, ils auraient écrit = eussent écrit
+écrire | subjonctif imparfait | qu'il écrivît, qu'ils écrivissent
+
+boire | futur antérieur | j'aurai bu, tu auras bu, il aura bu, nous aurons bu, vous aurez bu, ils auront bu
+boire | conditionnel passé | j'aurais bu = eusse bu, tu aurais bu = eusses bu, il aurait bu = eût bu, nous aurions bu = eussions bu, vous auriez bu = eussiez bu, ils auraient bu = eussent bu
+boire | subjonctif imparfait | qu'il bût, qu'ils bussent
+
+croire | futur antérieur | j'aurai cru, tu auras cru, il aura cru, nous aurons cru, vous aurez cru, ils auront cru
+croire | conditionnel passé | j'aurais cru = eusse cru, tu aurais cru = eusses cru, il aurait cru = eût cru, nous aurions cru = eussions cru, vous auriez cru = eussiez cru, ils auraient cru = eussent cru
+croire | subjonctif imparfait | qu'il crût, qu'ils crussent
+
+connaître | futur antérieur | j'aurai connu, tu auras connu, il aura connu, nous aurons connu, vous aurez connu, ils auront connu
+connaître | conditionnel passé | j'aurais connu = eusse connu, tu aurais connu = eusses connu, il aurait connu = eût connu, nous aurions connu = eussions connu, vous auriez connu = eussiez connu, ils auraient connu = eussent connu
+connaître | subjonctif imparfait | qu'il connût, qu'ils connussent
+
+recevoir | futur antérieur | j'aurai reçu, tu auras reçu, il aura reçu, nous aurons reçu, vous aurez reçu, ils auront reçu
+recevoir | conditionnel passé | j'aurais reçu = eusse reçu, tu aurais reçu = eusses reçu, il aurait reçu = eût reçu, nous aurions reçu = eussions reçu, vous auriez reçu = eussiez reçu, ils auraient reçu = eussent reçu
+recevoir | subjonctif imparfait | qu'il reçût, qu'ils reçussent
+
+envoyer | futur antérieur | j'aurai envoyé, tu auras envoyé, il aura envoyé, nous aurons envoyé, vous aurez envoyé, ils auront envoyé
+envoyer | conditionnel passé | j'aurais envoyé = eusse envoyé, tu aurais envoyé = eusses envoyé, il aurait envoyé = eût envoyé, nous aurions envoyé = eussions envoyé, vous auriez envoyé = eussiez envoyé, ils auraient envoyé = eussent envoyé
+envoyer | subjonctif imparfait | qu'il envoyât, qu'ils envoyassent
+
+vivre | futur antérieur | j'aurai vécu, tu auras vécu, il aura vécu, nous aurons vécu, vous aurez vécu, ils auront vécu
+vivre | conditionnel passé | j'aurais vécu = eusse vécu, tu aurais vécu = eusses vécu, il aurait vécu = eût vécu, nous aurions vécu = eussions vécu, vous auriez vécu = eussiez vécu, ils auraient vécu = eussent vécu
+vivre | subjonctif imparfait | qu'il vécût, qu'ils vécussent
+
+suivre | futur antérieur | j'aurai suivi, tu auras suivi, il aura suivi, nous aurons suivi, vous aurez suivi, ils auront suivi
+suivre | conditionnel passé | j'aurais suivi = eusse suivi, tu aurais suivi = eusses suivi, il aurait suivi = eût suivi, nous aurions suivi = eussions suivi, vous auriez suivi = eussiez suivi, ils auraient suivi = eussent suivi
+suivre | subjonctif imparfait | qu'il suivît, qu'ils suivissent
+
+battre | futur antérieur | j'aurai battu, tu auras battu, il aura battu, nous aurons battu, vous aurez battu, ils auront battu
+battre | conditionnel passé | j'aurais battu = eusse battu, tu aurais battu = eusses battu, il aurait battu = eût battu, nous aurions battu = eussions battu, vous auriez battu = eussiez battu, ils auraient battu = eussent battu
+battre | subjonctif imparfait | qu'il battît, qu'ils battissent
+
+répondre | futur antérieur | j'aurai répondu, tu auras répondu, il aura répondu, nous aurons répondu, vous aurez répondu, ils auront répondu
+répondre | conditionnel passé | j'aurais répondu = eusse répondu, tu aurais répondu = eusses répondu, il aurait répondu = eût répondu, nous aurions répondu = eussions répondu, vous auriez répondu = eussiez répondu, ils auraient répondu = eussent répondu
+répondre | subjonctif imparfait | qu'il répondît, qu'ils répondissent
+
+défendre | futur antérieur | j'aurai défendu, tu auras défendu, il aura défendu, nous aurons défendu, vous aurez défendu, ils auront défendu
+défendre | conditionnel passé | j'aurais défendu = eusse défendu, tu aurais défendu = eusses défendu, il aurait défendu = eût défendu, nous aurions défendu = eussions défendu, vous auriez défendu = eussiez défendu, ils auraient défendu = eussent défendu
+défendre | subjonctif imparfait | qu'il défendît, qu'ils défendissent
+
+ouvrir | futur antérieur | j'aurai ouvert, tu auras ouvert, il aura ouvert, nous aurons ouvert, vous aurez ouvert, ils auront ouvert
+ouvrir | conditionnel passé | j'aurais ouvert = eusse ouvert, tu aurais ouvert = eusses ouvert, il aurait ouvert = eût ouvert, nous aurions ouvert = eussions ouvert, vous auriez ouvert = eussiez ouvert, ils auraient ouvert = eussent ouvert
+ouvrir | subjonctif imparfait | qu'il ouvrît, qu'ils ouvrissent
+
+dormir | futur antérieur | j'aurai dormi, tu auras dormi, il aura dormi, nous aurons dormi, vous aurez dormi, ils auront dormi
+dormir | conditionnel passé | j'aurais dormi = eusse dormi, tu aurais dormi = eusses dormi, il aurait dormi = eût dormi, nous aurions dormi = eussions dormi, vous auriez dormi = eussiez dormi, ils auraient dormi = eussent dormi
+dormir | subjonctif imparfait | qu'il dormît, qu'ils dormissent
+
+servir | futur antérieur | j'aurai servi, tu auras servi, il aura servi, nous aurons servi, vous aurez servi, ils auront servi
+servir | conditionnel passé | j'aurais servi = eusse servi, tu aurais servi = eusses servi, il aurait servi = eût servi, nous aurions servi = eussions servi, vous auriez servi = eussiez servi, ils auraient servi = eussent servi
+servir | subjonctif imparfait | qu'il servît, qu'ils servissent
+
+naître | futur antérieur | [je serai né], [tu seras né], il sera né, elle sera née, [nous serons nés], [vous serez nés], ils seront nés, elles seront nées
+naître | conditionnel passé | [je serais né = fusse né], [tu serais né = fusses né], il serait né = fût né, elle serait née = fût née, [nous serions nés = fussions nés], [vous seriez nés = fussiez nés], ils seraient nés = fussent nés, elles seraient nées = fussent nées
+naître | subjonctif imparfait | qu'il naquît, qu'ils naquissent
+
+craindre | futur antérieur | j'aurai craint, tu auras craint, il aura craint, nous aurons craint, vous aurez craint, ils auront craint
+craindre | conditionnel passé | j'aurais craint = eusse craint, tu aurais craint = eusses craint, il aurait craint = eût craint, nous aurions craint = eussions craint, vous auriez craint = eussiez craint, ils auraient craint = eussent craint
+craindre | subjonctif imparfait | qu'il craignît, qu'ils craignissent
+
+conduire | futur antérieur | j'aurai conduit, tu auras conduit, il aura conduit, nous aurons conduit, vous aurez conduit, ils auront conduit
+conduire | conditionnel passé | j'aurais conduit = eusse conduit, tu aurais conduit = eusses conduit, il aurait conduit = eût conduit, nous aurions conduit = eussions conduit, vous auriez conduit = eussiez conduit, ils auraient conduit = eussent conduit
+conduire | subjonctif imparfait | qu'il conduisît, qu'ils conduisissent
+
+rire | futur antérieur | j'aurai ri, tu auras ri, il aura ri, nous aurons ri, vous aurez ri, ils auront ri
+rire | conditionnel passé | j'aurais ri = eusse ri, tu aurais ri = eusses ri, il aurait ri = eût ri, nous aurions ri = eussions ri, vous auriez ri = eussiez ri, ils auraient ri = eussent ri
+rire | subjonctif imparfait | qu'il rît, qu'ils rissent
+
+valoir | futur antérieur | j'aurai valu, tu auras valu, il aura valu, nous aurons valu, vous aurez valu, ils auront valu
+valoir | conditionnel passé | j'aurais valu = eusse valu, tu aurais valu = eusses valu, il aurait valu = eût valu, nous aurions valu = eussions valu, vous auriez valu = eussiez valu, ils auraient valu = eussent valu
+valoir | subjonctif imparfait | qu'il valût, qu'ils valussent
+
+élire | futur antérieur | j'aurai élu, tu auras élu, il aura élu, nous aurons élu, vous aurez élu, ils auront élu
+élire | conditionnel passé | j'aurais élu = eusse élu, tu aurais élu = eusses élu, il aurait élu = eût élu, nous aurions élu = eussions élu, vous auriez élu = eussiez élu, ils auraient élu = eussent élu
+élire | subjonctif imparfait | qu'il élût, qu'ils élussent
+
+promettre | futur antérieur | j'aurai promis, tu auras promis, il aura promis, nous aurons promis, vous aurez promis, ils auront promis
+promettre | conditionnel passé | j'aurais promis = eusse promis, tu aurais promis = eusses promis, il aurait promis = eût promis, nous aurions promis = eussions promis, vous auriez promis = eussiez promis, ils auraient promis = eussent promis
+promettre | subjonctif imparfait | qu'il promît, qu'ils promissent
+
+convaincre | présent | je convaincs, tu convaincs, il convainc, nous convainquons, vous convainquez, ils convainquent
+convaincre | futur | je convaincrai, tu convaincras, il convaincra, nous convaincrons, vous convaincrez, ils convaincront
+convaincre | imparfait | je convainquais, tu convainquais, il convainquait, nous convainquions, vous convainquiez, ils convainquaient
+convaincre | passé composé | j'ai convaincu, tu as convaincu, il a convaincu, nous avons convaincu, vous avez convaincu, ils ont convaincu
+convaincre | impératif | convaincs, convainquons, convainquez
+convaincre | conditionnel présent | je convaincrais, tu convaincrais, il convaincrait, nous convaincrions, vous convaincriez, ils convaincraient
+convaincre | passé simple | je convainquis, tu convainquis, il convainquit, nous convainquîmes, vous convainquîtes, ils convainquirent
+convaincre | subjonctif présent | que je convainque, que tu convainques, qu'il convainque, que nous convainquions, que vous convainquiez, qu'ils convainquent
+convaincre | plus-que-parfait | j'avais convaincu, tu avais convaincu, il avait convaincu, nous avions convaincu, vous aviez convaincu, ils avaient convaincu
+convaincre | futur antérieur | j'aurai convaincu, tu auras convaincu, il aura convaincu, nous aurons convaincu, vous aurez convaincu, ils auront convaincu
+convaincre | conditionnel passé | j'aurais convaincu = eusse convaincu, tu aurais convaincu = eusses convaincu, il aurait convaincu = eût convaincu, nous aurions convaincu = eussions convaincu, vous auriez convaincu = eussiez convaincu, ils auraient convaincu = eussent convaincu
+convaincre | subjonctif imparfait | qu'il convainquît, qu'ils convainquissent
+
+résoudre | présent | je résous, tu résous, il résout, nous résolvons, vous résolvez, ils résolvent
+résoudre | futur | je résoudrai, tu résoudras, il résoudra, nous résoudrons, vous résoudrez, ils résoudront
+résoudre | imparfait | je résolvais, tu résolvais, il résolvait, nous résolvions, vous résolviez, ils résolvaient
+résoudre | passé composé | j'ai résolu, tu as résolu, il a résolu, nous avons résolu, vous avez résolu, ils ont résolu
+résoudre | impératif | résous, résolvons, résolvez
+résoudre | conditionnel présent | je résoudrais, tu résoudrais, il résoudrait, nous résoudrions, vous résoudriez, ils résoudraient
+résoudre | passé simple | je résolus, tu résolus, il résolut, nous résolûmes, vous résolûtes, ils résolurent
+résoudre | subjonctif présent | que je résolve, que tu résolves, qu'il résolve, que nous résolvions, que vous résolviez, qu'ils résolvent
+résoudre | plus-que-parfait | j'avais résolu, tu avais résolu, il avait résolu, nous avions résolu, vous aviez résolu, ils avaient résolu
+résoudre | futur antérieur | j'aurai résolu, tu auras résolu, il aura résolu, nous aurons résolu, vous aurez résolu, ils auront résolu
+résoudre | conditionnel passé | j'aurais résolu = eusse résolu, tu aurais résolu = eusses résolu, il aurait résolu = eût résolu, nous aurions résolu = eussions résolu, vous auriez résolu = eussiez résolu, ils auraient résolu = eussent résolu
+résoudre | subjonctif imparfait | qu'il résolût, qu'ils résolussent
+
+acquérir | présent | j'acquiers, tu acquiers, il acquiert, nous acquérons, vous acquérez, ils acquièrent
+acquérir | futur | j'acquerrai, tu acquerras, il acquerra, nous acquerrons, vous acquerrez, ils acquerront
+acquérir | imparfait | j'acquérais, tu acquérais, il acquérait, nous acquérions, vous acquériez, ils acquéraient
+acquérir | passé composé | j'ai acquis, tu as acquis, il a acquis, nous avons acquis, vous avez acquis, ils ont acquis
+acquérir | impératif | acquiers, acquérons, acquérez
+acquérir | conditionnel présent | j'acquerrais, tu acquerrais, il acquerrait, nous acquerrions, vous acquerriez, ils acquerraient
+acquérir | passé simple | j'acquis, tu acquis, il acquit, nous acquîmes, vous acquîtes, ils acquirent
+acquérir | subjonctif présent | que j'acquière, que tu acquières, qu'il acquière, que nous acquérions, que vous acquériez, qu'ils acquièrent
+acquérir | plus-que-parfait | j'avais acquis, tu avais acquis, il avait acquis, nous avions acquis, vous aviez acquis, ils avaient acquis
+acquérir | futur antérieur | j'aurai acquis, tu auras acquis, il aura acquis, nous aurons acquis, vous aurez acquis, ils auront acquis
+acquérir | conditionnel passé | j'aurais acquis = eusse acquis, tu aurais acquis = eusses acquis, il aurait acquis = eût acquis, nous aurions acquis = eussions acquis, vous auriez acquis = eussiez acquis, ils auraient acquis = eussent acquis
+acquérir | subjonctif imparfait | qu'il acquît, qu'ils acquissent
+
+coudre | présent | je couds, tu couds, il coud, nous cousons, vous cousez, ils cousent
+coudre | futur | je coudrai, tu coudras, il coudra, nous coudrons, vous coudrez, ils coudront
+coudre | imparfait | je cousais, tu cousais, il cousait, nous cousions, vous cousiez, ils cousaient
+coudre | passé composé | j'ai cousu, tu as cousu, il a cousu, nous avons cousu, vous avez cousu, ils ont cousu
+coudre | impératif | couds, cousons, cousez
+coudre | conditionnel présent | je coudrais, tu coudrais, il coudrait, nous coudrions, vous coudriez, ils coudraient
+coudre | passé simple | je cousis, tu cousis, il cousit, nous cousîmes, vous cousîtes, ils cousirent
+coudre | subjonctif présent | que je couse, que tu couses, qu'il couse, que nous cousions, que vous cousiez, qu'ils cousent
+coudre | plus-que-parfait | j'avais cousu, tu avais cousu, il avait cousu, nous avions cousu, vous aviez cousu, ils avaient cousu
+coudre | futur antérieur | j'aurai cousu, tu auras cousu, il aura cousu, nous aurons cousu, vous aurez cousu, ils auront cousu
+coudre | conditionnel passé | j'aurais cousu = eusse cousu, tu aurais cousu = eusses cousu, il aurait cousu = eût cousu, nous aurions cousu = eussions cousu, vous auriez cousu = eussiez cousu, ils auraient cousu = eussent cousu
+coudre | subjonctif imparfait | qu'il cousît, qu'ils cousissent
+
+moudre | présent | je mouds, tu mouds, il moud, nous moulons, vous moulez, ils moulent
+moudre | futur | je moudrai, tu moudras, il moudra, nous moudrons, vous moudrez, ils moudront
+moudre | imparfait | je moulais, tu moulais, il moulait, nous moulions, vous mouliez, ils moulaient
+moudre | passé composé | j'ai moulu, tu as moulu, il a moulu, nous avons moulu, vous avez moulu, ils ont moulu
+moudre | impératif | mouds, moulons, moulez
+moudre | conditionnel présent | je moudrais, tu moudrais, il moudrait, nous moudrions, vous moudriez, ils moudraient
+moudre | passé simple | je moulus, tu moulus, il moulut, nous moulûmes, vous moulûtes, ils moulurent
+moudre | subjonctif présent | que je moule, que tu moules, qu'il moule, que nous moulions, que vous mouliez, qu'ils moulent
+moudre | plus-que-parfait | j'avais moulu, tu avais moulu, il avait moulu, nous avions moulu, vous aviez moulu, ils avaient moulu
+moudre | futur antérieur | j'aurai moulu, tu auras moulu, il aura moulu, nous aurons moulu, vous aurez moulu, ils auront moulu
+moudre | conditionnel passé | j'aurais moulu = eusse moulu, tu aurais moulu = eusses moulu, il aurait moulu = eût moulu, nous aurions moulu = eussions moulu, vous auriez moulu = eussiez moulu, ils auraient moulu = eussent moulu
+moudre | subjonctif imparfait | qu'il moulût, qu'ils moulussent
+
+bouillir | présent | je bous, tu bous, il bout, nous bouillons, vous bouillez, ils bouillent
+bouillir | futur | je bouillirai, tu bouilliras, il bouillira, nous bouillirons, vous bouillirez, ils bouilliront
+bouillir | imparfait | je bouillais, tu bouillais, il bouillait, nous bouillions, vous bouilliez, ils bouillaient
+bouillir | passé composé | j'ai bouilli, tu as bouilli, il a bouilli, nous avons bouilli, vous avez bouilli, ils ont bouilli
+bouillir | impératif | bous, bouillons, bouillez
+bouillir | conditionnel présent | je bouillirais, tu bouillirais, il bouillirait, nous bouillirions, vous bouilliriez, ils bouilliraient
+bouillir | passé simple | je bouillis, tu bouillis, il bouillit, nous bouillîmes, vous bouillîtes, ils bouillirent
+bouillir | subjonctif présent | que je bouille, que tu bouilles, qu'il bouille, que nous bouillions, que vous bouilliez, qu'ils bouillent
+bouillir | plus-que-parfait | j'avais bouilli, tu avais bouilli, il avait bouilli, nous avions bouilli, vous aviez bouilli, ils avaient bouilli
+bouillir | futur antérieur | j'aurai bouilli, tu auras bouilli, il aura bouilli, nous aurons bouilli, vous aurez bouilli, ils auront bouilli
+bouillir | conditionnel passé | j'aurais bouilli = eusse bouilli, tu aurais bouilli = eusses bouilli, il aurait bouilli = eût bouilli, nous aurions bouilli = eussions bouilli, vous auriez bouilli = eussiez bouilli, ils auraient bouilli = eussent bouilli
+bouillir | subjonctif imparfait | qu'il bouillît, qu'ils bouillissent
+
+accueillir | présent | j'accueille, tu accueilles, il accueille, nous accueillons, vous accueillez, ils accueillent
+accueillir | futur | j'accueillerai, tu accueilleras, il accueillera, nous accueillerons, vous accueillerez, ils accueilleront
+accueillir | imparfait | j'accueillais, tu accueillais, il accueillait, nous accueillions, vous accueilliez, ils accueillaient
+accueillir | passé composé | j'ai accueilli, tu as accueilli, il a accueilli, nous avons accueilli, vous avez accueilli, ils ont accueilli
+accueillir | impératif | accueille, accueillons, accueillez
+accueillir | conditionnel présent | j'accueillerais, tu accueillerais, il accueillerait, nous accueillerions, vous accueilleriez, ils accueilleraient
+accueillir | passé simple | j'accueillis, tu accueillis, il accueillit, nous accueillîmes, vous accueillîtes, ils accueillirent
+accueillir | subjonctif présent | que j'accueille, que tu accueilles, qu'il accueille, que nous accueillions, que vous accueilliez, qu'ils accueillent
+accueillir | plus-que-parfait | j'avais accueilli, tu avais accueilli, il avait accueilli, nous avions accueilli, vous aviez accueilli, ils avaient accueilli
+accueillir | futur antérieur | j'aurai accueilli, tu auras accueilli, il aura accueilli, nous aurons accueilli, vous aurez accueilli, ils auront accueilli
+accueillir | conditionnel passé | j'aurais accueilli = eusse accueilli, tu aurais accueilli = eusses accueilli, il aurait accueilli = eût accueilli, nous aurions accueilli = eussions accueilli, vous auriez accueilli = eussiez accueilli, ils auraient accueilli = eussent accueilli
+accueillir | subjonctif imparfait | qu'il accueillît, qu'ils accueillissent
+
+conclure | présent | je conclus, tu conclus, il conclut, nous concluons, vous concluez, ils concluent
+conclure | futur | je conclurai, tu concluras, il conclura, nous conclurons, vous conclurez, ils concluront
+conclure | imparfait | je concluais, tu concluais, il concluait, nous concluions, vous concluiez, ils concluaient
+conclure | passé composé | j'ai conclu, tu as conclu, il a conclu, nous avons conclu, vous avez conclu, ils ont conclu
+conclure | impératif | conclus, concluons, concluez
+conclure | conditionnel présent | je conclurais, tu conclurais, il conclurait, nous conclurions, vous concluriez, ils concluraient
+conclure | passé simple | je conclus, tu conclus, il conclut, nous conclûmes, vous conclûtes, ils conclurent
+conclure | subjonctif présent | que je conclue, que tu conclues, qu'il conclue, que nous concluions, que vous concluiez, qu'ils concluent
+conclure | plus-que-parfait | j'avais conclu, tu avais conclu, il avait conclu, nous avions conclu, vous aviez conclu, ils avaient conclu
+conclure | futur antérieur | j'aurai conclu, tu auras conclu, il aura conclu, nous aurons conclu, vous aurez conclu, ils auront conclu
+conclure | conditionnel passé | j'aurais conclu = eusse conclu, tu aurais conclu = eusses conclu, il aurait conclu = eût conclu, nous aurions conclu = eussions conclu, vous auriez conclu = eussiez conclu, ils auraient conclu = eussent conclu
+conclure | subjonctif imparfait | qu'il conclût, qu'ils conclussent
+
+peindre | présent | je peins, tu peins, il peint, nous peignons, vous peignez, ils peignent
+peindre | futur | je peindrai, tu peindras, il peindra, nous peindrons, vous peindrez, ils peindront
+peindre | imparfait | je peignais, tu peignais, il peignait, nous peignions, vous peigniez, ils peignaient
+peindre | passé composé | j'ai peint, tu as peint, il a peint, nous avons peint, vous avez peint, ils ont peint
+peindre | impératif | peins, peignons, peignez
+peindre | conditionnel présent | je peindrais, tu peindrais, il peindrait, nous peindrions, vous peindriez, ils peindraient
+peindre | passé simple | je peignis, tu peignis, il peignit, nous peignîmes, vous peignîtes, ils peignirent
+peindre | subjonctif présent | que je peigne, que tu peignes, qu'il peigne, que nous peignions, que vous peigniez, qu'ils peignent
+peindre | plus-que-parfait | j'avais peint, tu avais peint, il avait peint, nous avions peint, vous aviez peint, ils avaient peint
+peindre | futur antérieur | j'aurai peint, tu auras peint, il aura peint, nous aurons peint, vous aurez peint, ils auront peint
+peindre | conditionnel passé | j'aurais peint = eusse peint, tu aurais peint = eusses peint, il aurait peint = eût peint, nous aurions peint = eussions peint, vous auriez peint = eussiez peint, ils auraient peint = eussent peint
+peindre | subjonctif imparfait | qu'il peignît, qu'ils peignissent
+
+joindre | présent | je joins, tu joins, il joint, nous joignons, vous joignez, ils joignent
+joindre | futur | je joindrai, tu joindras, il joindra, nous joindrons, vous joindrez, ils joindront
+joindre | imparfait | je joignais, tu joignais, il joignait, nous joignions, vous joigniez, ils joignaient
+joindre | passé composé | j'ai joint, tu as joint, il a joint, nous avons joint, vous avez joint, ils ont joint
+joindre | impératif | joins, joignons, joignez
+joindre | conditionnel présent | je joindrais, tu joindrais, il joindrait, nous joindrions, vous joindriez, ils joindraient
+joindre | passé simple | je joignis, tu joignis, il joignit, nous joignîmes, vous joignîtes, ils joignirent
+joindre | subjonctif présent | que je joigne, que tu joignes, qu'il joigne, que nous joignions, que vous joigniez, qu'ils joignent
+joindre | plus-que-parfait | j'avais joint, tu avais joint, il avait joint, nous avions joint, vous aviez joint, ils avaient joint
+joindre | futur antérieur | j'aurai joint, tu auras joint, il aura joint, nous aurons joint, vous aurez joint, ils auront joint
+joindre | conditionnel passé | j'aurais joint = eusse joint, tu aurais joint = eusses joint, il aurait joint = eût joint, nous aurions joint = eussions joint, vous auriez joint = eussiez joint, ils auraient joint = eussent joint
+joindre | subjonctif imparfait | qu'il joignît, qu'ils joignissent
+
+fuir | présent | je fuis, tu fuis, il fuit, nous fuyons, vous fuyez, ils fuient
+fuir | futur | je fuirai, tu fuiras, il fuira, nous fuirons, vous fuirez, ils fuiront
+fuir | imparfait | je fuyais, tu fuyais, il fuyait, nous fuyions, vous fuyiez, ils fuyaient
+fuir | passé composé | j'ai fui, tu as fui, il a fui, nous avons fui, vous avez fui, ils ont fui
+fuir | impératif | fuis, fuyons, fuyez
+fuir | conditionnel présent | je fuirais, tu fuirais, il fuirait, nous fuirions, vous fuiriez, ils fuiraient
+fuir | passé simple | je fuis, tu fuis, il fuit, nous fuîmes, vous fuîtes, ils fuirent
+fuir | subjonctif présent | que je fuie, que tu fuies, qu'il fuie, que nous fuyions, que vous fuyiez, qu'ils fuient
+fuir | plus-que-parfait | j'avais fui, tu avais fui, il avait fui, nous avions fui, vous aviez fui, ils avaient fui
+fuir | futur antérieur | j'aurai fui, tu auras fui, il aura fui, nous aurons fui, vous aurez fui, ils auront fui
+fuir | conditionnel passé | j'aurais fui = eusse fui, tu aurais fui = eusses fui, il aurait fui = eût fui, nous aurions fui = eussions fui, vous auriez fui = eussiez fui, ils auraient fui = eussent fui
+fuir | subjonctif imparfait | qu'il fuît, qu'ils fuissent
+
+émouvoir | présent | j'émeus, tu émeus, il émeut, nous émouvons, vous émouvez, ils émeuvent
+émouvoir | futur | j'émouvrai, tu émouvras, il émouvra, nous émouvrons, vous émouvrez, ils émouvront
+émouvoir | imparfait | j'émouvais, tu émouvais, il émouvait, nous émouvions, vous émouviez, ils émouvaient
+émouvoir | passé composé | j'ai ému, tu as ému, il a ému, nous avons ému, vous avez ému, ils ont ému
+émouvoir | impératif | émeus, émouvons, émouvez
+émouvoir | conditionnel présent | j'émouvrais, tu émouvrais, il émouvrait, nous émouvrions, vous émouvriez, ils émouvraient
+émouvoir | passé simple | j'émus, tu émus, il émut, nous émûmes, vous émûtes, ils émurent
+émouvoir | subjonctif présent | que j'émeuve, que tu émeuves, qu'il émeuve, que nous émouvions, que vous émouviez, qu'ils émeuvent
+émouvoir | plus-que-parfait | j'avais ému, tu avais ému, il avait ému, nous avions ému, vous aviez ému, ils avaient ému
+émouvoir | futur antérieur | j'aurai ému, tu auras ému, il aura ému, nous aurons ému, vous aurez ému, ils auront ému
+émouvoir | conditionnel passé | j'aurais ému = eusse ému, tu aurais ému = eusses ému, il aurait ému = eût ému, nous aurions ému = eussions ému, vous auriez ému = eussiez ému, ils auraient ému = eussent ému
+émouvoir | subjonctif imparfait | qu'il émût, qu'ils émussent
