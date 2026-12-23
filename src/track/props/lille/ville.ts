@@ -75,6 +75,8 @@ export class LilleVille {
     private readonly kit: PropKit,
     private readonly moatPath: ReadonlyArray<THREE.Vector3>,
     private readonly rand: () => number,
+    /** Braderie : les chineurs remplacent la plupart des spectateurs accoudés, fanions plus hauts et plus longs. */
+    private readonly fete = false,
   ) {
     this.W = track.wallHalfWidth;
     this.lat = trackDistance(track.spline);
@@ -89,8 +91,13 @@ export class LilleVille {
     }
   }
 
+  /** Vrai sur une maison, un monument ou une baraque. */
+  blocked(x: number, z: number): boolean {
+    return this.solid.at(x, z);
+  }
+
   /** Hauteur du terrain (sol plat au-delà du talus). */
-  private h(x: number, z: number): number {
+  h(x: number, z: number): number {
     const sp = this.track.spline;
     return this.lat(x, z) > this.W + sp.embankmentWidth ? sp.groundY : sp.terrainHeight(x, z);
   }
@@ -498,6 +505,7 @@ export class LilleVille {
 
   /** `n` spectateurs entre s0 et s1, accoudés au muret (`rows` rangs si le trottoir est large). */
   private fans(crowd: Crowd, s0: number, s1: number, side: 1 | -1, n: number, rows = 1): void {
+    if (this.fete) n = Math.ceil(n * 0.25);
     const sp = this.track.spline;
     for (let i = 0; i < n; i++) {
       const s = s0 + ((s1 - s0) * (i + this.rand() * 0.8)) / n;
@@ -672,17 +680,25 @@ export class LilleVille {
   }
 
   /** Guirlandes de fanions tendues d'une façade à l'autre (au-dessus de 7 m : jamais dans le champ de la caméra). */
-  bunting(s: number): void {
-    const f = this.frame(s, -(this.W + 1));
-    const span = 2 * this.W + 2;
+  bunting(s: number, kit: PropKit = this.kit): void {
+    const out = this.fete ? 5 : 1;
+    const f = this.frame(s, -(this.W + out));
+    const span = 2 * (this.W + out);
     const cols = [0xd7263d, 0xf0c419, 0xf7f3ea, 0x2e62b5].map((c) => new THREE.Color(c));
-    const n = 22;
-    const y = (u: number): number => 9.6 - 1.5 * Math.sin(u * Math.PI);
+    const n = this.fete ? 30 : 22;
+    let top = 9.6;
+    if (this.fete) {
+      // plus de 8 m au-dessus du point le plus haut de la chaussée, virage relevé compris
+      const sp = this.track.spline;
+      top = 10.6;
+      for (let lat = -this.W; lat <= this.W; lat += 2) top = Math.max(top, 10.6 + sp.surfaceY(s, lat) - f.elements[13]);
+    }
+    const y = (u: number): number => top - 1.5 * Math.sin(u * Math.PI);
     for (let k = 0; k < n; k++) {
       const u = (k + 0.5) / n;
       const P = (dz: number, dy: number): THREE.Vector3 => new THREE.Vector3(0, y(u) + dy, u * span + dz).applyMatrix4(f);
       const nrm = new THREE.Vector3(1, 0, 0).transformDirection(f);
-      for (const g of [1, -1]) this.kit.batch.tri(P(-0.45, 0), P(0.45, 0), P(0, -0.85), cols[k % 4], nrm.clone().multiplyScalar(g));
+      for (const g of [1, -1]) kit.batch.tri(P(-0.45, 0), P(0.45, 0), P(0, -0.85), cols[k % 4], nrm.clone().multiplyScalar(g));
     }
   }
 

@@ -296,6 +296,30 @@ describe('file à priorité et cooldowns', () => {
     v.update(0.016, c);
     expect(VOICE_LINES.lepen.overtake).toContain(subs[0]?.text);
   });
+
+  it('Marine et Jean-Marie Le Pen : une pique chacun par course quand l’un double l’autre, à portée du joueur', () => {
+    const race = (x: number): { said: string[]; again: () => string[] } => {
+      const { v, subs } = engine();
+      const racers = ['macron', 'lepen', 'jmlepen', 'attal'].map((id, i) => ({ id: i, isPlayer: i === 0, rank: i === 0 ? 4 : i, character: { id, name: id }, kart: { position: { x: i ? x + i : 0, y: 0, z: 0 } } }));
+      const c = { playerId: 0, racers };
+      const swap = (): void => {
+        [racers[1].rank, racers[2].rank] = [racers[2].rank, racers[1].rank];
+        for (let t = 0; t < 12; t += 0.25) v.update(0.25, c);
+      };
+      const run = (): string[] => {
+        subs.length = 0;
+        v.update(0.016, c);
+        for (let i = 0; i < 4; i++) swap();
+        return subs.map((s) => s.text);
+      };
+      return { said: run(), again: () => (v.reset(), run()) };
+    };
+    const both = [VOICE_LINES.jmlepen.versus!.lepen, VOICE_LINES.lepen.versus!.jmlepen];
+    const near = race(10);
+    expect(near.said).toEqual(both);
+    expect(near.again()).toEqual(both); // course suivante
+    expect(race(500).said).toEqual([]); // trop loin
+  });
 });
 
 describe('réglage et intégration AudioEngine', () => {

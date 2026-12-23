@@ -30,6 +30,7 @@ import type { CharacterDef, CustomDriverData } from './core/types';
 import { customDriverToCode, encodeCustomDriver } from './custom/codec';
 import { customCharacterList } from './data/characters';
 import { attachGlideAudio } from './audio/glideAudio';
+import { attachOrchestraAudio } from './audio/orchestra/orchestraAudio';
 import { cityName, trackName, variantName } from './i18n/names';
 import { t } from './i18n';
 
@@ -255,6 +256,7 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
 
 const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });
 attachGlideAudio(game); // sons du vol plané
+attachOrchestraAudio(game); // orchestre de rue (Paris en grève)
 const mobile = setupMobile(game); // avant game.run() : la qualité s'applique avant la 1re compilation des matériaux
 registerServiceWorker();
 // Nouveau déploiement : si un nouveau service worker prend la main peu après le chargement (la page affichée

@@ -762,7 +762,44 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `mirror` (Miroir) | Tous, y compris les futurs | Symétrie gauche/droite complète (tracé, grille, tremplins, boîtes, raccourcis, obstacles mobiles) ; textes des panneaux remis à l'endroit. Longueur et checkpoints identiques | — |
 | `rain` (sous la pluie) | Hambourg | Ciel gris, brouillard dense. Grip ×0,85 sur tout le circuit ; flaques supplémentaires (surface eau) : grip 0,7 et vitesse max ×0,95, puis ×0,85 global | `VARIANT_RAIN_GRIP_MULT` = 0,85, `VARIANT_RAIN_PUDDLE_GRIP` = 0,7, `VARIANT_RAIN_PUDDLE_SPEED` = 0,95 |
 | `night` (Fête des Lumières) | Lyon | Nuit. Lumignons multicolores sur les murets et les fenêtres, façades et monuments animés (Fourvière, Saint-Jean, Opéra, grande roue), faisceaux lents dans le ciel, lampions des passants, reflets dans les fleuves. 20 % des fenêtres éclairées. Motifs ≤ 0,5 Hz, jamais de clignotement au-dessus de 2 Hz. Qualité basse : fondus de couleur à la place des motifs, moitié des faisceaux, moins de lumignons. Purement visuel | — |
-| `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. Satire du rituel, pas des grévistes : barrières et banderoles génériques, **aucun personnage** (§1) | — |
+| `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. **Grande manif joyeuse** : 11 cortèges sur la chaussée (banderole de tête en deux moitiés, pancartes, drapeaux à motifs), foule aux trottoirs, CRS bon enfant, camions sono, ballons géants, fumigènes, Orchestre du Nouveau Monde à la Concorde. Purement visuel. Exception à la règle « aucun figurant » (§1) : personnages génériques, aucun nom, parti ni syndicat, aucune violence. Détail en §7.0.0 | Visuelles : `MARCH`, `SMOKE`, `MANIF_VIEW` |
+| `braderie` (Braderie) | Lille | Tracé inchangé. Tas de moules géants devant les brasseries, près d'un kilomètre d'étals, chineurs, fanfare, géant d'osier, fanions, grand soleil. **Six petits tas de coquilles sur la chaussée** : on les traverse, léger ralentissement. Détail en §7.0.0 bis | `BRADERIE_HEAP_*` |
+
+#### 7.0.0 Le cortège de Paris en grève
+
+Code : `src/track/props/paris/manif*.ts` et `orchestre.ts`. Aucun effet sur la physique, les bots ni le réseau.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Ouverture de la haie | commence à 50 m devant un kart, complète à 15 m | La foule s'écarte bien avant le contact |
+| Fermeture | commence 7 m derrière, complète à 30 m | Le cortège se reforme |
+| Passage libre | ≥ 4,4 m de chaque côté de l'axe **et** ≥ 2,6 m entre un kart et la personne la plus proche | On ne touche jamais personne, même sur le bas-côté |
+| Avance | 0,4 m/s face aux karts, sur 10 à 60 m, puis le groupe danse sur place | La banderole se lit de face |
+| Hauteur sur la chaussée | < 5 m | Laisse la place aux portiques du mode Conjugaison |
+| Fumigènes | derrière les murets, dérive vers l'extérieur, vie 10 s, sans clignotement | La trajectoire reste dégagée |
+| Distance d'affichage | 230 m ; qualité basse 130 m, moitié des cortèges et des volutes | Fluidité |
+| Mouvements réduits | gestes à 25 %, moitié des volutes, plus lentes | Accessibilité (§ options) |
+
+Les positions sont une fonction pure du temps de course et des karts : tous les joueurs en ligne voient le même cortège, sans message réseau. La position de l'orchestre est dans `track.orchestra` (nom, position, direction, rayon), pour y placer la musique.
+
+#### 7.0.0 bis La Braderie de Lille
+
+Code : `src/track/props/lille/braderie*.ts`. Tout le décor est derrière les murets : les façades reculent de 4,4 m (`BRADERIE_SETBACK`) pour laisser la place aux étals.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Tas sur la chaussée | 6 par tour, ellipse de 4,4 × 2,5 m (`BRADERIE_HEAP_HALF_LENGTH` = 2,2, `BRADERIE_HEAP_HALF_WIDTH` = 1,25) | On les voit venir et on choisit |
+| Passage libre | au moins 8,5 m d'un côté et 4 m de l'autre | Jamais obligatoires |
+| Effet | sol traité comme le bas-côté : environ −12 km/h à pleine vitesse. Ni choc, ni tête-à-queue ; adhérence du bas-côté ×1,2 (`BRADERIE_HEAP_GRIP`). Aucun effet en l'air ; l'étoile l'annule, comme sur le bas-côté | Petite punition, gros plaisir |
+| Coquilles | volent à 1,5 m au plus, retombent, puis le tas se reforme 5 s après le dernier passage (`BRADERIE_HEAP_REFORM_DELAY`) | Visuel seulement : le ralentissement est permanent |
+| Bots | leur ligne de course contourne les tas, sans code dédié | Contact exceptionnel (1 passage sur 432 en simulation) |
+| En ligne | l'effet ne dépend que de la position : identique pour tous, aucun message réseau | Équité |
+| Tas de décor | environ 165, dont une cinquantaine de 3 à 5,6 m | La vedette, visible de partout |
+| Fanions | plus de 8 m au-dessus de la chaussée, virages relevés compris | Laisse la place aux portiques |
+| Qualité basse | étals à 105 m au lieu de 210, bric-à-brac à 20 m au lieu de 70, 38 % des coquilles, 40 % de la foule | Fluidité sur téléphone |
+| Mouvements réduits | coquilles deux fois moins vives | Accessibilité |
+
+Enseignes inventées, en français, sans marque ni personne réelle ; bière en gobelets sans marque. Personnages génériques, jamais sur la chaussée.
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
@@ -1063,6 +1100,19 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 - Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
 - **« Valse du banquet »** (`banquet`, `src/audio/score/banquet.ts`), propre au Repas présidentiel : composition originale en fa majeur, trois temps à **156 BPM**. Clarinette guindée, verres de cristal, tuba sur le premier temps, guitare sur les deux autres : une réception un peu trop solennelle.
 - **« Le ressort s'emballe »** (`chambre`, `src/audio/score/chambre.ts`), propre à La Chambre : composition originale en ré majeur, 4/4 à **144 BPM**, boucle de 80 s. Une boîte à musique d'abord sage (A), rejointe par le xylophone jouet et le petit tambour (A2) ; au piano d'enfant, on remonte la clé (C) ; puis tout s'emballe (B, D, B2). Le dernier tour saute en B et enchaîne ces trois sections. Timbres propres en sinus filtrés sous 3,5 kHz (`musicbox`, `xylo`, `toypiano`, `roundbass`) et percussions jouets (`kit: 'toy'`).
+- **Orchestre du Nouveau Monde** (Paris, « Jour de grève » seulement, `src/audio/orchestra/`) : l'orchestre de la Concorde joue la **Symphonie n° 9 « Du Nouveau Monde » de Dvořák** (1893, domaine public), 4e mouvement, mesures 10 à 25, noire = 152 : le thème des cors et des trompettes, puis sa reprise avec la première trompette à l'octave. Notes relevées sur la partition Simrock de 1894 (gravure Mutopia-2011/10/03-1793) ; seul ajout : une nappe de cordes en trémolo, très douce, sur l'harmonie de chaque mesure.
+  - **Son** : cuivres, cordes, bois, timbales et salle entièrement synthétisés, rendus **une fois** par le navigateur (OfflineAudioContext, en tranches d'une mesure) au début de la première course, puis lus comme un seul buffer (≈ 7 Mo en mémoire). Tant que le rendu n'est pas prêt, la course continue avec sa musique.
+
+| Réglage (`orchestraAudio.ts`) | Valeur | Rôle |
+|---|---|---|
+| Départ du thème | à 116 m (`TRIGGER_M`) | Toujours la première note, ≈ 5 s avant l'estrade ; au premier tour, après le jingle de départ |
+| Volume | plein jusqu'à 31 m (3 × le rayon), −6 dB à 116 m, muet à 230 m (`RANGE_M`) | S'entend ≈ 12 s par passage à 28 m/s |
+| Musique du circuit | −24 dB (`THEME_DUCK` = 0,06) ; descend en 0,35 s, revient en 0,8 s (constantes de temps) | Pas de cacophonie ; les jingles n'y passent pas |
+| Foule | 0,075 au plus près (`CROWD_GAIN`) | Murmure sans paroles et sifflets lointains, sous l'orchestre |
+| Arrivée du joueur, menu | fondu de 0,15 s | Laisse la place au jingle d'arrivée |
+
+  L'orchestre suit le volume **Musique**, la baisse pendant les répliques, la coupure et la pause. À deux, le niveau suit le joueur le plus proche et l'image sonore reste presque au centre.
+
 - Écran partagé : l'écoute (position de l'écouteur, priorités) suit **J1** (écart validé, §12.1).
 
 ### 8.3 Écrans et menus : six règles communes (2026-12-23)
@@ -1247,7 +1297,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 13 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 14 (v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 

@@ -131,6 +131,7 @@ export default {
   'variant.night': 'Nuit — Fête des Lumières',
   'variant.rain': 'Sous la pluie',
   'variant.strike': 'Jour de grève',
+  'variant.braderie': 'Braderie',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

@@ -688,6 +688,8 @@ export const content: Content = {
     'Ma flûte !': 'Meine Flöte!',
     'Bonne journée à tous !': 'Einen schönen Tag euch allen!',
     // Jean-Marie Le Pen
+    'Encore eût-il fallu que tu m’attendisses !': 'Du hättest ruhig auf mich warten können!',
+    'Papa, tu n’es plus sur la liste !': 'Papa, du stehst nicht mehr auf der Liste!',
     'Encore fallait-il que je partisse !': 'Man müsste ja erst einmal losfahren!',
     'Encore candidat, n’est-ce pas !': 'Schon wieder Kandidat, nicht wahr?',
     'Il fallait bien que je passasse !': 'Es ziemte sich, dass ich vorbeizöge!',

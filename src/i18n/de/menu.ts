@@ -131,6 +131,7 @@ export default {
   'variant.night': 'Nacht — Lichterfest',
   'variant.rain': 'Im Regen',
   'variant.strike': 'Streiktag',
+  'variant.braderie': 'Braderie-Flohmarkt',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',

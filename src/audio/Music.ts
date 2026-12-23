@@ -39,6 +39,9 @@ const FADE = 0.4;
 const JINGLE_LOOKAHEAD = 0.2;
 /** Niveau du thème pendant une musique dédiée (étoile), jouée par-dessus. */
 const FEATURE_DUCK = 0.08;
+/** Thème qui s'efface devant une musique du décor (orchestre de rue), puis revient (constantes de temps, s). */
+const BACKGROUND_DOWN = 0.35;
+const BACKGROUND_UP = 0.8;
 /** Fraction de la durée nominale réellement tenue (léger détaché). */
 const GATE_LEAD = 0.92;
 const GATE_OTHER = 0.9;
@@ -50,6 +53,9 @@ function isDrum(p: Part): p is 'kick' | 'snare' | 'hat' | 'crash' {
 export class Music {
   private readonly ctx: AudioContext | null;
   private readonly bus: GainNode | null = null;
+  /** Niveau du thème face à l'orchestre de rue (les jingles n'y passent pas). */
+  private readonly backBus: GainNode | null = null;
+  private background = 1;
   /** Bus de la mélodie, modulé par un LFO persistant (trémolo accordéon / orgue). */
   private readonly leadBus: GainNode | null = null;
   private readonly jingleBus: GainNode | null = null;
@@ -86,7 +92,9 @@ export class Music {
     if (!ctx || !destination) return;
     this.bus = ctx.createGain();
     this.bus.gain.value = 1;
-    this.bus.connect(destination);
+    this.backBus = ctx.createGain();
+    this.backBus.gain.value = 1;
+    this.bus.connect(this.backBus).connect(destination);
     this.leadBus = ctx.createGain();
     this.leadBus.gain.value = 1;
     this.leadBus.connect(this.bus);
@@ -112,6 +120,18 @@ export class Music {
 
   get isFinalLap(): boolean {
     return this.finalLap;
+  }
+
+  /** true pendant un jingle. */
+  get jinglePlaying(): boolean {
+    return !!this.ctx && this.ctx.currentTime < this.jEnd;
+  }
+
+  /** Baisse du thème (0..1) face à une musique du décor ; sans effet si la valeur ne change pas. */
+  setBackground(level: number): void {
+    if (!this.ctx || !this.backBus || Math.abs(level - this.background) < (level === 1 ? 1e-6 : 0.01)) return;
+    this.backBus.gain.setTargetAtTime(level, this.ctx.currentTime, level < this.background ? BACKGROUND_DOWN : BACKGROUND_UP);
+    this.background = level;
   }
 
   /** true tant qu'un thème armé attend le feu vert. */

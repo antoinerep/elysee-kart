@@ -532,9 +532,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v11 : pause commune (messages `pause` et `pauseNo`) : un invité plus ancien roulerait pendant que les autres sont figés.
  * v12 : six pilotes de plus (Bové, Besancenot, Laguiller, Copé, Hue, Taubira) et leurs pouvoirs ; un invité plus ancien ne copierait pas les qualités de La Mutation.
  * v13 : deux pilotes de plus (Durif, Jean-Marie Le Pen) et leurs pouvoirs ; un invité plus ancien ne verrait pas la Vague de paix retenir ses objets.
+ * v14 : variante « Braderie » de Lille ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 13;
+export const NET_PROTOCOL_VERSION = 14;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -712,6 +713,17 @@ export const VARIANT_RAIN_GRIP_MULT = 0.85;
 /** Hambourg sous la pluie : flaques supplémentaires — grip (aquaplaning) et vmax sur la flaque (avant ×VARIANT_RAIN_GRIP_MULT). */
 export const VARIANT_RAIN_PUDDLE_GRIP = 0.7;
 export const VARIANT_RAIN_PUDDLE_SPEED = 0.95;
+/**
+ * Lille, braderie : petits tas de coquilles sur la chaussée (ellipse). On les traverse comme un bout de bas-côté
+ * (OFFROAD_* : environ −12 km/h à pleine vitesse), sans choc ni perte de contrôle. Demi-longueur le long de la piste
+ * et demi-largeur (m).
+ */
+export const BRADERIE_HEAP_HALF_LENGTH = 2.2;
+export const BRADERIE_HEAP_HALF_WIDTH = 1.25;
+/** Multiplicateur de LATERAL_GRIP_OFFROAD sur un tas : rend de l'adhérence, le kart garde son cap. */
+export const BRADERIE_HEAP_GRIP = 1.2;
+/** Temps (s) après le dernier passage avant que le tas se reforme (visuel seulement). */
+export const BRADERIE_HEAP_REFORM_DELAY = 5;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)

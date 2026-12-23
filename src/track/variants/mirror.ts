@@ -157,6 +157,17 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
     const touch = base.touchShortcuts.bind(base);
     out.touchShortcuts = (p: THREE.Vector3): number => touch(q.set(-p.x, p.y, p.z));
   }
+  if (base.orchestra) out.orchestra = { ...base.orchestra, position: mx(base.orchestra.position), facing: mx(base.orchestra.facing) };
+  if (base.updateCrowd) {
+    const crowd = base.updateCrowd.bind(base);
+    const pts: THREE.Vector3[] = [];
+    out.updateCrowd = (raceTime: number, karts: readonly THREE.Vector3[], count: number): void => {
+      const n = Math.min(count, karts.length);
+      while (pts.length < n) pts.push(new THREE.Vector3()); // une fois, au premier appel
+      for (let i = 0; i < n; i++) pts[i].set(-karts[i].x, karts[i].y, karts[i].z);
+      crowd(raceTime, pts, n);
+    };
+  }
   out.update = (dt: number, time: number): void => {
     base.update?.(dt, time);
     syncObstacles();

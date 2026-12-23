@@ -12,6 +12,7 @@
  * Budget de polyphonie (MAX_VOICES = 64 sources) :
  *   15 persistantes (moteur 4, drift 4, vent, roulement 2, toile, 3 bots) + 16 musique + 10 jingles + 23 SFX.
  * Vol plané : voir glideAudio.ts (`attachGlideAudio(game)`).
+ * Orchestre de rue (Paris en grève) : voir orchestra/orchestraAudio.ts (`attachOrchestraAudio(game)`).
  *
  * Sans AudioContext (Node, navigateur sans Web Audio) : mode silencieux, toutes les méthodes sont des no-op.
  */
@@ -42,6 +43,7 @@ import {
 } from './audioMath';
 import { GLIDE_ENGINE_DUCK, GlideAudio, type GlideKartState } from './glideAudio';
 import { Music } from './Music';
+import { OrchestraAudio, type OrchestraFrame } from './orchestra/orchestraAudio';
 import { POWER_SOUNDS } from './powerSfx';
 import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
 import { driftToneFrequency, reverbImpulse, softClipCurve } from './sfxMath';
@@ -236,6 +238,8 @@ export class AudioEngine {
   readonly voice: VoiceEngine;
   /** Sons du vol plané (src/audio/glideAudio.ts). */
   readonly glide = new GlideAudio();
+  /** Orchestre de rue spatialisé (src/audio/orchestra/), muet sur les circuits qui n'en ont pas. */
+  readonly orchestra = new OrchestraAudio();
 
   constructor(opts: AudioEngineOptions = {}) {
     this.playerId = opts.playerId ?? 0;
@@ -435,6 +439,7 @@ export class AudioEngine {
     const id = isThemeId(themeOrTrack) ? themeOrTrack : themeForTrack(themeOrTrack);
     // Changement d'écran (course ↔ menu) : la voix oublie la course précédente.
     this.voice.reset();
+    this.orchestra.reset();
     this.pendingTheme = id;
     this.finalLap = false;
     this.finishTimer = -1;
@@ -558,6 +563,13 @@ export class AudioEngine {
     this.updateBots(g, t);
     // ── Vol plané : hors course ou course figée (J1 sans vitesse ni gaz), tout retombe à zéro
     this.glide.update(t, this.listenerPos, this.raceActive && (player.airborne || player.throttle > 0 || Math.abs(player.speed) > 0.1));
+    // ── Orchestre de rue : la musique du circuit s'efface devant lui ; il se tait à l'arrivée du joueur (jingles).
+    _orch.listener = this.listenerPos;
+    _orch.forward = listener.forward;
+    _orch.live = this.raceActive && this.finishTimer < 0 && this.finishRank === 0;
+    _orch.jingle = !!this.musicPlayer?.jinglePlaying;
+    _orch.hold = _orch.jingle && this.lastJingleId === 'start';
+    this.musicPlayer?.setBackground(this.orchestra.update(t, _orch));
     // ── Roulette
     this.updateRoulette(g, t);
   }
@@ -1028,6 +1040,7 @@ export class AudioEngine {
       player: new SfxPlayer(sfx),
     };
     this.applyVolumes();
+    this.orchestra.build(ctx, musicGain);
     this.musicPlayer = new Music(ctx, musicGain, musicBudget, new VoiceBudget(JINGLE_VOICES));
     if (this.pendingTheme) {
       this.musicPlayer.play(this.pendingTheme);
@@ -1039,6 +1052,7 @@ export class AudioEngine {
   dispose(): void {
     this.voice.reset();
     this.glide.dispose();
+    this.orchestra.dispose();
     const g = this.g;
     this.g = null;
     this.musicPlayer = null;
@@ -1047,6 +1061,8 @@ export class AudioEngine {
 }
 
 const NO_BOTS: readonly BotEngineState[] = [];
+/** Trame de l'orchestre, réutilisée à chaque frame. */
+const _orch: OrchestraFrame = { listener: { x: 0, y: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 }, live: false, hold: false, jingle: false };
 
 /**
  * Sélectionne les `out.length` bots les plus proches de `p` (indices dans `list`, -1 si absent).
