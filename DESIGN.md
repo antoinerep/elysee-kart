@@ -214,9 +214,9 @@ Ce qu'on lit dans ce tableau :
 
 ---
 
-## 4. Roster (28 pilotes)
+## 4. Roster (30 pilotes)
 
-Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle sera au mieux co-pilote bonus (A16). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
+Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle entre comme **ancienne candidate**, avec Eva Joly, à la demande du PO (2026-12-23, `docs/pilotes-3.md`). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
 
 ### 4.1 Effet des stats (1..5, total = 12 pour tous)
 
@@ -260,15 +260,23 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Valérie Pécresse** _(ancien)_ | Ancienne candidate (2022) | Moyen | 4 | 1 | 4 | 3 | **Berline** décapotée, deux tiers pervenche `#5B6FB5` à gauche, un tiers blanc à droite, jauge à trois cases à l'arrière | **Deux tiers, un tiers** : bouclier 4 s (1 coup, sauf Motion de Censure), puis boost 2 s ×1,25 même s'il a servi ; une culbute ou une glissade annule la suite | 28 s |
 | **Benoît Hamon** _(ancien)_ | Ancien candidat (2017), ancien ministre | Léger | 3 | 3 | 5 | 1 | **Petit kart vert** `#17A673`, distributeur de pièces rond à l'arrière avec manette et bac, cœur rouge | **Revenu universel** : boost 1,4 s ×1,35 pour lui, 0,6 s ×1,15 pour tous les autres karts en course | 28 s |
 | **Nicolas Dupont-Aignan** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 4 | 3 | 4 | 1 | **Plateau de télévision** violet `#5A55D6`, pupitre, panneau arrière à flèche de sortie, deux projecteurs jaunes | **Sortie de plateau** : boost 0,9 s ×1,3 ; fauteuil 3 m derrière, 12 s : le premier rival qui le touche glisse 0,8 s, vitesse ×0,5 | 26 s |
+| **Marine Tondelier** _(ancien)_ | Secrétaire nationale des Écologistes | Moyen | 2 | 5 | 2 | 3 | **Brouette-potager** vert anis `#9BE02F` pleine de terre : salades, fanes de carottes, trois poireaux dressés, brancards en bois, petite roue à l'avant ; une veste verte de rechange sur un cintre, à gauche | **Sous la pédale** : boost ×1,3, durée fixée au déclenchement selon la place ramenée sur 8 : 0,6 s en tête, 2,2 s en dernière place | 28 s |
+| **Eva Joly** _(ancien)_ | Ancienne candidate (2012) | Léger | 3 | 2 | 5 | 2 | **La Monture** : lunettes géantes vert vif `#14C84B` sur coque menthe `#BFF0CF`, deux cercles devant les roues avant, pont sur le capot, branches recourbées à l'arrière | **Sobriété** : pendant 1,5 s, coupe les boosts des karts à 60 m devant, une fois par kart, sans culbute ni ralentissement ; rien à couper : boost 0,8 s ×1,3 | 26 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
-**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 33 cartes tiennent en 1280×720. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
+**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 35 cartes (30 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720, sur 11 colonnes. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 
 **Adversaires.** Tirés au sort parmi tous les pilotes débloqués, sans doublon, avec la graine de course. En Grand Prix, un seul tirage pour toute la coupe. En ligne, même liste pour tous.
 
 **Code de partage de l'Atelier.** Version 2, préfixe `EK2.`, pouvoir sur 6 bits (64 choix) ; les codes v1 sont toujours lus. Un nouveau pouvoir s'ajoute à la fin de `CUSTOM_SIGNATURE_IDS`.
 
 Tous les pilotes totalisent 12 points. Répartition (recomptée) : 5 légers (Bardella, Attal, Lisnard, Zemmour, Arthaud), 4 moyens (Philippe, Glucksmann, Villepin, Macron), 7 lourds (Le Pen, Retailleau, Mélenchon, Roussel, Merkel, Merz, Riner). Bertrand (moyen) remplacé par Riner (lourd) ; à surveiller au QA M3. Riner est **le plus lourd du jeu** (Poids 5, comme Roussel et Merkel) avec la pire maniabilité : il gagne les chocs mais paie chaque épingle. Son Ippon a une portée très courte (6 m) : puissant au contact, inutile en tête isolée, d'où le boost de repli. Roster M2 par défaut (8), inchangé : Le Pen, Philippe, Attal, Retailleau, Mélenchon, Glucksmann, Macron, Merkel.
+
+**Pouvoirs des deux écologistes** (`docs/pilotes-3.md`, constantes dans `src/items/itemTuning.ts`)
+- **Sous la pédale** : durée = `SIG_PEDALE_TIME_FIRST` 0,6 + (`SIG_PEDALE_TIME_LAST` 2,2 − 0,6) × (place sur 8 − 1) / 7, boost `SIG_PEDALE_MULT` ×1,3. Aucune protection ; le hors-piste freine normalement. Une pédale et une jauge à 8 crans derrière le kart, un cran par place.
+- **Sobriété** : fenêtre `SIG_SOBRIETE_TIME` 1,5 s, portée `SIG_SOBRIETE_RANGE` 60 m ; un boost à qui il reste moins de `SIG_SOBRIETE_MIN_BOOST` 0,3 s est ignoré. Un bouclier est consommé et le boost continue, mais seulement si le kart booste. Fusée, étoile, vol plané et intouchables : ignorés. Aucune pièce ni aucun ballon perdus. Repli `SIG_SOBRIETE_FALLBACK_TIME` 0,8 s ×1,3 : tout de suite si personne n'est devant, sinon en fin de fenêtre si rien n'a été coupé ; une culbute l'annule.
+- **Bots** (`src/ai/aiTuning.ts`) : Tondelier tire en ligne droite si elle est 5e sur 8 ou plus loin, sinon après 6 s de jauge pleine. Joly tire si un rival à 50 m devant a encore 0,5 s de boost, sinon après 6 s, en ligne droite.
+- **En ligne** : l'hôte décide. L'événement `hit` coupe le boost chez l'invité, qui ignore ensuite les hausses de boost des instantanés pendant `NET_BOOST_CUT_GRACE` 0,25 s.
 
 **Équilibrage des deux signatures revues (v0.2)**
 - **Douane ! (Le Pen)** contre **Grève (Arthaud)** : la Grève est un mur court (3 m) qu'on doit contourner. La Douane est une barrière large (50 % de la piste) mais molle : elle ralentit (×0,6, 0,8 s) au lieu de bloquer. Les deux restent des pièges posés derrière, utiles surtout en tête. Le Pen, lourde et peu maniable, s'en sert pour défendre sa place, pas pour remonter.
@@ -306,6 +314,8 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `villepin` | La France humaniste | `#1A3755` | `#C9A24B` | `#C8CCD4` | à revérifier |
 | `arthaud` | LO | `#AA0000` | `#FFFFFF` | `#5A1A1A` | à revérifier |
 | `riner` | Indépendant (candidat) | `#1F4FA8` | `#FFFFFF` | `#FFFFFF` (judogi ; ceinture `#111111`) | oui (1-4,5 %) |
+| `tondelier` | Les Écologistes | `#9BE02F` | `#5A3A22` | `#1FA34A` | non (ancienne) |
+| `joly` | EELV (2012) | `#BFF0CF` | `#14C84B` | `#2F3E46` | non (ancienne) |
 | `macron` | Renaissance | `#1F2A6B` | `#FFD600` | `#0A1030` | invité |
 | `merkel` | CDU | `#1F1F23` | `#1FA89A` | `#1FA89A` | invitée |
 | `merz` | CDU | `#FF8C00` | `#151518` | `#6B6F78` | invité |
@@ -320,6 +330,8 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `pecresse` | Deux tiers, un tiers — bouclier, puis boost | Disque aux deux tiers |
 | `hamon` | Revenu universel — boost pour tous, plus fort pour toi | Pièce à cœur partagée |
 | `dupontaignan` | Sortie de plateau — boost, et un fauteuil reste derrière | Fauteuil vide |
+| `tondelier` | Sous la pédale — boost plus long si tu es mal classé | Pédale et jauge à crans |
+| `joly` | Sobriété — coupe les boosts des karts devant toi | Deux cercles verts autour d'une flamme barrée |
 | `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
@@ -1142,7 +1154,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 8 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 9 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut`), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1188,7 +1200,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 8, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 9, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1529,6 +1541,8 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Valérie Pécresse | Toile aux deux tiers pervenche, un tiers blanche, une case par tiers | Même en vol, le compte est bon |
 | Benoît Hamon | Pièce verte géante à cœur rouge | Le revenu universel tombe du ciel |
 | Nicolas Dupont-Aignan | Rideau de scène bleu-violet entrouvert, festons dorés | Il quitte le plateau par le haut |
+| Marine Tondelier | Grande feuille de salade nervurée, bord frisé | Le potager prend l'air |
+| Eva Joly | Deux coupoles claires cerclées de vert, reliées par un pont | Une paire de lunettes, vue d'en haut |
 
 ### 15.8 Autres systèmes
 
@@ -1539,7 +1553,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 8 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 9 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
@@ -1616,11 +1630,11 @@ Hors de ce mode, aucun kart n'a de camp et rien ne change dans le jeu.
 
 ### 17.1 Camps et composition
 
-Classement d'après les partis et candidatures connus, sans jugement. Au moindre doute, le pilote est **« Sans boussole »** (libellé affiché, choisi par le PO ; dans la suite, « pilote libre » en est le raccourci et ne s'affiche jamais). Donnée à ajouter à chaque fiche de `src/data/characters.ts` : `camp: 'gauche' | 'droite' | 'sans-boussole'`. Des pilotes écologistes, demandés par le PO, rejoindront la gauche : aucun effectif ne doit être codé en dur.
+Classement d'après les partis et candidatures connus, sans jugement. Au moindre doute, le pilote est **« Sans boussole »** (libellé affiché, choisi par le PO ; dans la suite, « pilote libre » en est le raccourci et ne s'affiche jamais). Donnée à ajouter à chaque fiche de `src/data/characters.ts` : `camp: 'gauche' | 'droite' | 'sans-boussole'`. Aucun effectif n'est codé en dur.
 
 | Camp | Pilotes | Nombre |
 |---|---|---|
-| **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon | 8 |
+| **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon, Tondelier, Joly | 10 |
 | **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan | 9 |
 | **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* | 11 |
 | **Sans boussole** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
@@ -1634,7 +1648,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 2. Humains « Peu importe », dans l'ordre de leur id : camp qui a le moins d'humains ; à égalité, la graine décide.
 3. Bots : on mélange tous les pilotes débloqués non pris et on les parcourt. Un pilote de gauche ou de droite entre si son camp a une place, sinon on le saute. Un pilote libre rejoint le camp le moins rempli ; à égalité, la graine décide. On s'arrête à 8.
 
-**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez. Vrai aussi à droite sans Bardella (8 pilotes débloqués).
+**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez (10 pilotes à gauche ; 8 à droite sans Bardella).
 
 **Grille** : places 1 à 8 = camps **A B B A A B B A**. Les deux camps ont la même somme de places (18).
 - Les humains sont pris dans l'ordre actuel (§6 : tirage par la graine s'ils sont plusieurs). A = camp du premier.
@@ -1701,7 +1715,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Bouclier Européen | Un coup allié ne le consomme pas |
 | Langue de Bois | Ne renvoie pas un tir allié et n'est pas consommée : il passe |
 
-**Pouvoirs (28)**
+**Pouvoirs (30)**
 
 | Pilote : pouvoir | Avec un allié |
 |---|---|
@@ -1721,6 +1735,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Cheminade : Gravité lunaire | L'allié garde son adhérence |
 | Bayrou : Tracteur | L'allié n'est ni écarté ni ralenti |
 | Dupont-Aignan : Sortie de plateau | L'allié traverse le fauteuil, qui reste en place |
+| Joly : Sobriété | Le boost de l'allié n'est pas coupé et son bouclier n'est pas consommé. Seulement des alliés devant : boost de repli tout de suite |
 | Glucksmann : Étoiles d'Europe | Laissent passer les tirs alliés ; ne bousculent pas les alliés |
 | Mélenchon : Hologramme | N'attire et n'absorbe que les tirs adverses |
 | Merkel : Raute | Un tir allié passe sans la consommer |
@@ -1729,7 +1744,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Pécresse : Deux tiers, un tiers | Idem |
 | Poutou : Photo sans moi | Pour lui seul ; inchangé |
 | Hamon : Revenu universel | **Aide tout le monde**, comme aujourd'hui, adversaires compris |
-| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware | Pour eux seuls ; inchangé |
+| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware · Tondelier : Sous la pédale (selon sa place réelle, pas celle de son camp) | Pour eux seuls ; inchangé |
 
 **Contacts et croisements**
 
@@ -1823,7 +1838,7 @@ Le bandeau passe sur une ligne courte `‹ 21 – 18 ›` sur téléphone et en 
 | Départ de l'hôte | « Dissolution ! », score marqué « provisoire », **aucun camp déclaré vainqueur** |
 | Retour au salon et « Relancer une course » | Mode et choix de camp conservés |
 
-**Protocole** : `NET_PROTOCOL_VERSION` 8 → **9** (ou la suivante si elle est déjà prise).
+**Protocole** : `NET_PROTOCOL_VERSION` augmente d'un cran (la 9 est prise par Tondelier et Joly).
 
 | Donnée | Ajout |
 |---|---|
