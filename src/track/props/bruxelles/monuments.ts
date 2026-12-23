@@ -17,7 +17,7 @@ const L = (m: THREE.Matrix4, x: number, y: number, z: number, out: THREE.Vector3
 /** Sphère plus fine que le dôme du kit (Atomium, lanternes). */
 const SPHERE = new THREE.SphereGeometry(1, 14, 10);
 /** Petite sphère (statues, cloches). */
-const SPHERE_S = new THREE.SphereGeometry(1, 8, 5);
+const SPHERE_S = new THREE.SphereGeometry(1, 6, 4);
 /** Cylindre à 12 pans (tambours, colonnes). */
 const CYL12 = new THREE.CylinderGeometry(1, 1, 1, 12);
 
@@ -59,7 +59,8 @@ export function townHall(k: PropKit, m: THREE.Matrix4, w: number): number {
   for (let i = 0; i < nArc; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / nArc;
     if (Math.abs(x - towerX) < 4) continue;
-    rectZ(k, m, x - 1.3, 0, x + 1.3, 3.4, zf + 0.04, BXP.black, 1.2);
+    rectZ(k, m, x - 1.5, 0, x + 1.5, 3.5, zf + 0.03, SS, 1.5);
+    rectZ(k, m, x - 1.25, 0, x + 1.25, 3.4, zf + 0.05, 0x5a4634, 1.2);
     k.box(x + w / nArc / 2, 0, zf + 0.25, 0.6, 4.6, 0.5, SS, 0, m);
   }
   // étages : baies géminées, statues de niches (bandes), bandeaux
@@ -157,11 +158,12 @@ export function kingHouse(k: PropKit, m: THREE.Matrix4, w: number): void {
   const n = Math.floor(w / 4);
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / n;
-    k.box(x, 0, zf + 0.04, 2.6, 3.2, 0.1, BXP.black, 0, m);
-    k.prim('cone4', x, 3.8, zf + 0.05, 1.84, 1.2, 0.08, BXP.black, Math.PI / 4, m);
+    rectZ(k, m, x - 1.5, 0, x + 1.5, 3.1, zf + 0.03, SS, 1.4);
+    rectZ(k, m, x - 1.25, 0, x + 1.25, 3, zf + 0.05, 0x5a4634, 1.1);
     for (let f = 0; f < 2; f++) {
-      k.box(x, 6 + f * 4, zf + 0.04, 1.6, 2.6, 0.08, BXP.window, 0, m);
-      k.prim('cone4', x, 8.6 + f * 4 + 0.35, zf + 0.05, 1.13, 0.7, 0.06, BXP.window, Math.PI / 4, m);
+      const y = 6 + f * 4.4;
+      rectZ(k, m, x - 1.25, y - 0.2, x + 1.25, y + 2.5, zf + 0.03, 0xf0e6cc, 1.1);
+      for (const q of [-0.55, 0.55]) rectZ(k, m, x + q - 0.42, y, x + q + 0.42, y + 2.4, zf + 0.05, BXP.window, 0.6);
     }
   }
   k.box(0, 5, zf + 0.1, w, 0.4, 0.8, SS, 0, m); // balcon
@@ -249,35 +251,6 @@ export function atomium(k: PropKit, m: THREE.Matrix4): { top: number; centers: T
   k.box(0, 0.4, 5.02, 12, 2.2, 0.1, BXP.glassDark, 0, m);
   k.box(0, 3.2, 0, 14.6, 0.4, 10.6, SS, 0, m);
   return { top: top.y + r, centers: all, radius: r };
-}
-
-/**
- * Berlaymont : bâtiment en croix (4 ailes en X autour d'un noyau), verre bleuté à brise-soleil
- * horizontaux clairs, toit technique. Base y = 0.
- */
-export function berlaymont(k: PropKit, m: THREE.Matrix4): void {
-  const h = 34;
-  const wing = 22;
-  const wd = 9;
-  const core = 0xb9c3cc;
-  k.cyl(0, 0, 0, 7, h + 2, core, m, 8);
-  const lens = [wing, wing * 0.9, wing, wing * 0.8];
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2 + (i % 2 === 0 ? 0.08 : -0.08);
-    const len = lens[i];
-    const cx = Math.sin(a) * (len / 2 + 2);
-    const cz = Math.cos(a) * (len / 2 + 2);
-    k.prim('box', cx, h / 2, cz, wd, h, len, BXP.glass, a, m);
-    for (let y = 2; y < h; y += 2.6) k.prim('box', cx, y, cz, wd + 0.3, 0.55, len + 0.2, 0xe4e9ee, a, m); // brise-soleil
-    k.prim('box', cx, h + 0.4, cz, wd + 0.4, 0.8, len + 0.4, 0xd5dbe1, a, m);
-    // extrémité arrondie
-    const ex = Math.sin(a) * (len + 2);
-    const ez = Math.cos(a) * (len + 2);
-    k.cyl(ex, 0, ez, wd / 2, h, BXP.glass, m, 8);
-    k.cyl(ex, h, ez, wd / 2 + 0.2, 0.8, 0xd5dbe1, m, 8);
-  }
-  k.box(0, h + 2, 0, 9, 3, 9, 0x9aa6b1, 0, m); // édicule technique
-  k.cyl(0, 0, 0, 30, 0.3, 0xcfd6dc, m, 8); // parvis
 }
 
 /**
@@ -509,7 +482,7 @@ export function palaisJustice(k: PropKit, m: THREE.Matrix4): void {
   const SS = 0xa79e8a;
   k.box(0, 0, 0, 110, 24, 90, S, 0, m);
   k.box(0, 24, 0, 112, 2, 92, SS, 0, m);
-  for (const sz of [-1, 1]) for (let i = 0; i < 14; i++) k.cyl(-45 + i * 7, 2, sz * 46, 1.2, 20, S, m);
+  for (let i = 0; i < 14; i++) k.cyl(-45 + i * 7, 2, 46, 1.2, 20, S, m, 6);
   k.box(0, 26, 0, 60, 18, 50, S, 0, m);
   k.box(0, 44, 0, 62, 2, 52, SS, 0, m);
   _m.compose(_a.set(0, 46 + 9, 0), _q.identity(), _s.set(18, 18, 18)).premultiply(m);

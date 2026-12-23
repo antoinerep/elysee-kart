@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { addPigeons } from '../common/crowd';
+import { dropUndersides } from '../common/groundDetail';
 import { cullBeyond, splitIntoSectors } from '../common/sectors';
 import { treeRound } from '../common/trees';
 import { PropKit } from '../londres/kit';
@@ -16,7 +17,7 @@ import { bench, flowerBed, stall } from '../londres/street';
 import { makeInstanced } from '../rome/instanced';
 import { BXP, placeY } from './kit';
 import { BXL } from './layout';
-import { atomium, berlaymont, carillon, cinquantenaire, kingHouse, mannekenPis, palaisJustice, placeRoyaleChurch, townHall } from './monuments';
+import { atomium, carillon, cinquantenaire, kingHouse, mannekenPis, palaisJustice, placeRoyaleChurch, townHall } from './monuments';
 import { friterie, gaufres, kiosk, lamp, mast, praline, shelter, tram, tub } from './street';
 import { BxlVille, CENTRE, EUROPE, GUILDES, ILOT, LAND_DROP, NOUVEAU, ROYAL, SOL, rect } from './ville';
 
@@ -83,7 +84,14 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
 
   const sc = BXL.schuman;
   const islandR = BXL.schumanR - W - 1.2;
-  berlaymont(k, placeY(sc[0], upperY - 0.1, sc[1], 0.2));
+  // Berlaymont : quatre ailes vitrées en croix autour d'un noyau
+  for (let i = 0; i < 4; i++) {
+    const a = 0.98 + (i * PI) / 2 + (i % 2 ? -0.1 : 0.1);
+    const len = [22, 19, 22, 18][i];
+    ville.tower(sc[0] + Math.sin(a) * (len / 2 + 2), sc[1] + Math.cos(a) * (len / 2 + 2), 10, len, 36, a, 'lames');
+  }
+  k.cyl(sc[0], upperY - 1, sc[1], 7.5, 39, 0xc9d3d9);
+  k.box(sc[0], upperY + 38, sc[1], 7, 3, 7, 0xa9b4bb);
   ville.reserveDisk(sc[0], sc[1], islandR);
 
   cinquantenaire(k, placeY(BXL.cinqX, 0, BXL.cinqZ, 0), 1);
@@ -445,7 +453,9 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   track.decor.add(town);
   splitIntoSectors(town, 200);
 
-  const statics = new THREE.Mesh(k.build(), track.materials.structure);
+  const propsGeo = k.build();
+  dropUndersides(propsGeo, (x, z) => ville.landY(x, z), 0.4);
+  const statics = new THREE.Mesh(propsGeo, track.materials.structure);
   statics.name = 'bxlProps';
   track.decor.add(statics);
 

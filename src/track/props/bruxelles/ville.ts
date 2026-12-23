@@ -495,7 +495,7 @@ export class BxlVille {
       if (style.chimneys > 0 && index % 2 === 0) {
         const m = f.clone().multiply(new THREE.Matrix4().makeTranslation(l * 0.34, h, -4.2));
         ledge(this.kit, m, -0.35, 0.35, 0, gabled ? 3.6 : style.roofHeight + 1.6, -0.8, 0.8, style.chimneyColor ?? 0xa85c42);
-        for (const q of [-0.4, 0.4]) this.kit.box(0, gabled ? 3.6 : style.roofHeight + 1.6, q, 0.3, 0.5, 0.3, 0xd08a58, 0, m);
+        if (index % 4 === 0) ledge(this.kit, m, -0.16, 0.16, gabled ? 3.6 : style.roofHeight + 1.6, (gabled ? 3.6 : style.roofHeight + 1.6) + 0.5, -0.5, 0.5, 0xd08a58);
       }
     }
     this.maisons.push({ x: (F[0] + B[0]) / 2, y, z: (F[1] + B[1]) / 2, rotY: Math.atan2(nx, nz), w: l, h, d: Math.hypot(F[0] - B[0], F[1] - B[1]), cell });

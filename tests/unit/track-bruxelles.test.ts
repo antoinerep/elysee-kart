@@ -164,16 +164,77 @@ describe('circuit de Bruxelles — Rallye de la Grand-Place', () => {
     expect(gal.roofY).toBeGreaterThan(8);
   });
 
-  it('budget de rendu : ≤ 25 maillages, < 150 k triangles, aucun InstancedMesh sans couleurs', () => {
+  it('budget de rendu : ≤ 46 maillages, < 170 k triangles, aucun InstancedMesh sans couleurs', () => {
     const { calls, triangles, meshes } = renderStats(track.root);
     const st = track.features.decor.stats;
     // eslint-disable-next-line no-console
     console.log(`[bruxelles] longueur ${L.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · maisons ${st.houses} · arbres ${st.trees} · réverbères ${st.lamps} · drapeaux ${st.flags}`);
-    expect(calls).toBeLessThanOrEqual(25);
-    expect(triangles).toBeLessThan(150_000);
+    // ville continue : façades et mobilier découpés en secteurs de 200 m (26 maillages, dont une dizaine à l'écran) et une
+    // foule par quartier ; le plafond qui compte, 110 draw calls à 8 karts, est mesuré dans le jeu
+    expect(calls).toBeLessThanOrEqual(46);
+    expect(triangles).toBeLessThan(170_000);
     for (const m of meshes) {
       const mat = m.material as THREE.Material & { vertexColors?: boolean };
       if (mat.vertexColors) expect(m.geometry.getAttribute('color'), m.name).toBeDefined();
+    }
+  });
+});
+
+describe('Bruxelles — ville continue', () => {
+  const { ville, stats } = track.features.decor;
+
+  it('façades, arbres et passants derrière les murs de piste', () => {
+    expect(stats.houses).toBeGreaterThan(350);
+    expect(stats.people).toBeGreaterThan(400);
+    for (const h of ville.maisons) {
+      const [c, s] = [Math.cos(h.rotY), Math.sin(h.rotY)];
+      for (const u of [-0.45, 0, 0.45])
+        for (const v of [-0.45, 0.45]) expect(ville.dist(h.x + u * h.w * c + v * h.d * s, h.z - u * h.w * s + v * h.d * c), h.cell).toBeGreaterThan(W + 1);
+    }
+    for (const t of ville.trees) expect(ville.dist(t.x, t.z)).toBeGreaterThan(W + 2);
+  });
+
+  it('couloir du raccourci libre : aucune maison, aucun arbre à moins de 5 m de l’axe', () => {
+    for (const p of track.features.shortcutPath) {
+      for (const h of ville.maisons) expect(Math.hypot(h.x - p.x, h.z - p.z)).toBeGreaterThan(5 + Math.min(h.w, h.d) / 2);
+      for (const t of ville.trees) expect(Math.hypot(t.x - p.x, t.z - p.z)).toBeGreaterThan(5);
+    }
+  });
+
+  it('rues fermées : à 97 % des abscisses, une façade, un monument ou le parc de l’Atomium à moins de 90 m de chaque côté', () => {
+    // monuments et parc de l'Atomium : centre et demi-emprise
+    const landmarks = [[-53, -8, 35], [51, -12, 16], [0, -170, 36], [215, -350, 17], [310, -355, 16], [380, -275, 26], [300, 232, 100]] as const;
+    let shut = 0;
+    let n = 0;
+    for (let s = 0; s < L; s += 12)
+      for (const side of [-1, 1]) {
+        n++;
+        for (let lat = W + 5; lat < 90; lat += 3) {
+          const [x, z] = ville.at(s, side * lat);
+          if (ville.maisons.some((h) => Math.hypot(h.x - x, h.z - z) < Math.max(h.w, h.d) / 2 + 1) || landmarks.some(([a, b, r]) => Math.hypot(a - x, b - z) < r)) {
+            shut++;
+            break;
+          }
+        }
+      }
+    expect(shut / n).toBeGreaterThan(0.97);
+  });
+
+  it('rien au-dessus de la chaussée sous 8 m', () => {
+    const p = new THREE.Vector3();
+    for (const name of ['bxlTown', 'structures']) {
+      track.root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || o.name !== name) return;
+        const pos = o.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) {
+          p.fromBufferAttribute(pos, i);
+          if (ville.dist(p.x, p.z) < W - 0.5) {
+            const y = p.y - track.spline.baseY(track.project(p).t * L);
+            if (y < 0.06 || (y < 2 && Math.abs(track.project(p).lateral) < 5)) continue; // dallage du passage, tremplins
+            expect(y, `${name} ${p.toArray().map(Math.round)}`).toBeGreaterThan(8);
+          }
+        }
+      });
     }
   });
 });
