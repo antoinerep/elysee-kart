@@ -2,12 +2,14 @@
  * Paris un jour de grève (variante `'strike'`) — décor de la descente barrée et du détour.
  *
  * Ton bon enfant : barrières de type Vauban, banderoles génériques (« GRÈVE », « EN LUTTE »), pancartes
- * humoristiques, poubelles débordantes stylisées. Aucun logo syndical réel, aucun personnage.
- * Draw calls : 1 maillage structure (rue barrée, barrières, poteaux, poubelles) + 1 maillage texte (atlas canvas).
+ * humoristiques, poubelles débordantes stylisées. Aucun logo syndical réel. La manifestation elle-même (cortèges,
+ * CRS, orchestre, fumigènes) est dans `manif.ts` ; ses volumes fixes rejoignent le maillage structure d'ici.
+ * Draw calls : 1 maillage structure (rue barrée, barrières, poubelles, camions, estrade) + 1 maillage texte (atlas canvas).
  */
 import * as THREE from 'three';
 import { GeometryBatch, mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import type { LayoutResult } from './layout';
+import { buildManif, type ManifInfo } from './manif';
 import { PARIS, ParisKit, parisMaterial } from './kit';
 
 /** Textes de l'atlas (2 colonnes × 4 lignes de 512×128 px ; quads au format 4:1). */
@@ -117,6 +119,8 @@ export interface ParisStrikeInfo {
   barriers: number;
   bins: number;
   placards: number;
+  /** La manifestation (cortèges, CRS, orchestre…). */
+  manif: ManifInfo;
 }
 
 /**
@@ -254,6 +258,19 @@ export function buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike
   const funny = [3, 4, 5, 6, 7];
   for (let k = 0; k < funny.length; k++) placard(sIn + (span * (k + 0.7)) / (funny.length + 0.5), k % 2 ? 1 : -1, funny[k]);
 
+  // --- La manifestation
+  const manif = buildManif(
+    track,
+    kit,
+    batch,
+    (name, off = 0) => {
+      const m = strike.markers[name];
+      if (!m) throw new Error(`Paris en grève : repère inconnu ${name}`);
+      return sOf(m.x, m.z) + off;
+    },
+    { x: xFirst + 1.5, y: yAt(xFirst), z },
+  );
+
   // --- Maillages
   const mesh = new THREE.Mesh(batch.build(), track.materials.structure);
   mesh.name = 'paris:strike';
@@ -267,5 +284,5 @@ export function buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike
   textMesh.name = 'paris:strikeTexts';
   track.decor.add(mesh, textMesh);
   kit.dispose();
-  return { x0: xFirst, x1: xLast, z, barriers, bins, placards };
+  return { x0: xFirst, x1: xLast, z, barriers, bins, placards, manif };
 }

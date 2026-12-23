@@ -751,7 +751,24 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `mirror` (Miroir) | Tous, y compris les futurs | Symétrie gauche/droite complète (tracé, grille, tremplins, boîtes, raccourcis, obstacles mobiles) ; textes des panneaux remis à l'endroit. Longueur et checkpoints identiques | — |
 | `rain` (sous la pluie) | Hambourg | Ciel gris, brouillard dense. Grip ×0,85 sur tout le circuit ; flaques supplémentaires (surface eau) : grip 0,7 et vitesse max ×0,95, puis ×0,85 global | `VARIANT_RAIN_GRIP_MULT` = 0,85, `VARIANT_RAIN_PUDDLE_GRIP` = 0,7, `VARIANT_RAIN_PUDDLE_SPEED` = 0,95 |
 | `night` (Fête des Lumières) | Lyon | Nuit. Lumignons multicolores sur les murets et les fenêtres, façades et monuments animés (Fourvière, Saint-Jean, Opéra, grande roue), faisceaux lents dans le ciel, lampions des passants, reflets dans les fleuves. 20 % des fenêtres éclairées. Motifs ≤ 0,5 Hz, jamais de clignotement au-dessus de 2 Hz. Qualité basse : fondus de couleur à la place des motifs, moitié des faisceaux, moins de lumignons. Purement visuel | — |
-| `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. Satire du rituel, pas des grévistes : barrières et banderoles génériques, **aucun personnage** (§1) | — |
+| `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. **Grande manif joyeuse** : 11 cortèges sur la chaussée (banderole de tête en deux moitiés, pancartes, drapeaux à motifs), foule aux trottoirs, CRS bon enfant, camions sono, ballons géants, fumigènes, Orchestre du Nouveau Monde à la Concorde. Purement visuel. Exception à la règle « aucun figurant » (§1) : personnages génériques, aucun nom, parti ni syndicat, aucune violence. Détail en §7.0.0 | Visuelles : `MARCH`, `SMOKE`, `MANIF_VIEW` |
+
+#### 7.0.0 Le cortège de Paris en grève
+
+Code : `src/track/props/paris/manif*.ts` et `orchestre.ts`. Aucun effet sur la physique, les bots ni le réseau.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Ouverture de la haie | commence à 50 m devant un kart, complète à 15 m | La foule s'écarte bien avant le contact |
+| Fermeture | commence 7 m derrière, complète à 30 m | Le cortège se reforme |
+| Passage libre | ≥ 4,4 m de chaque côté de l'axe **et** ≥ 2,6 m entre un kart et la personne la plus proche | On ne touche jamais personne, même sur le bas-côté |
+| Avance | 0,4 m/s face aux karts, sur 10 à 60 m, puis le groupe danse sur place | La banderole se lit de face |
+| Hauteur sur la chaussée | < 5 m | Laisse la place aux portiques du mode Conjugaison |
+| Fumigènes | derrière les murets, dérive vers l'extérieur, vie 10 s, sans clignotement | La trajectoire reste dégagée |
+| Distance d'affichage | 230 m ; qualité basse 130 m, moitié des cortèges et des volutes | Fluidité |
+| Mouvements réduits | gestes à 25 %, moitié des volutes, plus lentes | Accessibilité (§ options) |
+
+Les positions sont une fonction pure du temps de course et des karts : tous les joueurs en ligne voient le même cortège, sans message réseau. La position de l'orchestre est dans `track.orchestra` (nom, position, direction, rayon), pour y placer la musique.
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
