@@ -557,7 +557,12 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     kit.put(ground, frameAt(ix1 + 4, y - 0.02, c.z), kit.cyl12, 0, 0, 0, 26, 0.04, 26, PARIS.lawn);
     for (const dz of [-27, 27]) kit.put(ground, frameAt((ix0 + ix1) / 2 + 10, y - 0.02, c.z + dz), kit.box, 0, 0, 0, ix1 - ix0 - 30, 0.04, 6, PARIS.lawn);
     // passerelle reliant la boucle du parvis à l'île (sur le bras de Seine)
-    kit.put(ground, frameAt(c.x + 34, 0, c.z), kit.box, 0, (y - 0.05 + groundY - 1) / 2, 0, 18, islandH, 30, PARIS.stoneShade);
+    // (en lamelles qui suivent le muret : une dalle qui déborde sur la chaussée serait relevée avec le virage)
+    for (let k = -6; k < 6; k++) {
+      const z0 = k * 2.5;
+      const x0 = Math.sqrt((c.r + W + 0.45) ** 2 - Math.min(Math.abs(z0), Math.abs(z0 + 2.5)) ** 2);
+      kit.put(ground, frameAt(c.x + (x0 + 43) / 2, 0, c.z + z0 + 1.25), kit.box, 0, (y - 0.05 + groundY - 1) / 2, 0, 43 - x0, islandH, 2.5, PARIS.stoneShade);
+    }
     // quais des deux bras et de la pointe est
     for (const [x0, z0, x1, z1] of [
       [c.x + 46, c.z - 78, c.x + 236, c.z - 52],
