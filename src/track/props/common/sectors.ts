@@ -203,6 +203,9 @@ function hilbert(x: number, y: number): number {
   return d;
 }
 
+/** Trou (sommets) à partir duquel un second draw call vaut la peine : 1 000 triangles. */
+const MIN_GAP = 3000;
+
 const _vp = new THREE.Matrix4();
 const _frustum = new THREE.Frustum();
 const _ball = new THREE.Sphere();
@@ -211,8 +214,12 @@ const _ball = new THREE.Sphere();
  * Trie les triangles d'un gros maillage par cases de `cell` mètres, puis ne dessine que la plage qui va de la première
  * à la dernière case visible. Le choix est refait avant chaque passe (chaque caméra, et la petite zone d'ombre) : bien
  * moins de triangles, sans draw call de plus ni allocation. Hors rendu, la géométrie reste entière.
+ *
+ * `twice` : la plage est coupée en deux au plus grand trou (ce qui est derrière la caméra), pour un draw call de plus
+ * quand le trou dépasse `MIN_GAP`. La seconde moitié est dessinée par un maillage jumeau, sur la même géométrie.
+ * Renvoie `mesh`, puis son jumeau s'il existe.
  */
-export function cullByRange(mesh: THREE.Mesh, cell = 40): void {
+export function cullByRange(mesh: THREE.Mesh, cell = 40, twice = false): THREE.Mesh[] {
   const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
   const pos = geo.getAttribute('position');
   const cells = new Map<number, number[]>();
@@ -225,7 +232,7 @@ export function cullByRange(mesh: THREE.Mesh, cell = 40): void {
     if (list) list.push(i);
     else cells.set(key, [i]);
   }
-  if (cells.size < 2) return;
+  if (cells.size < 2) return [mesh];
   const parts = [...cells.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
   const order = parts.flat();
   const sorted = new THREE.BufferGeometry();
@@ -248,27 +255,52 @@ export function cullByRange(mesh: THREE.Mesh, cell = 40): void {
     box.getBoundingSphere(_ball);
     balls.set([_ball.center.x, _ball.center.y, _ball.center.z, _ball.radius], k * 4);
   });
-  const select = (camera: THREE.Camera): void => {
+  const select = (m: THREE.Mesh, half: number, camera: THREE.Camera): void => {
     _frustum.setFromProjectionMatrix(_vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     let first = -1;
     let last = -1;
+    // plus grand trou entre deux cases visibles
+    let gap = twice ? MIN_GAP : Infinity;
+    let from = -1;
+    let to = -1;
     for (let k = 0; k < n; k++) {
       _ball.center.set(balls[k * 4], balls[k * 4 + 1], balls[k * 4 + 2]);
       _ball.radius = balls[k * 4 + 3];
-      if (!_frustum.intersectsSphere(_ball.applyMatrix4(mesh.matrixWorld))) continue;
+      if (!_frustum.intersectsSphere(_ball.applyMatrix4(m.matrixWorld))) continue;
       if (first < 0) first = k;
+      else if (ends[k] - ends[last + 1] > gap) {
+        gap = ends[k] - ends[last + 1];
+        from = last + 1;
+        to = k;
+      }
       last = k;
     }
-    const range = mesh.geometry.drawRange;
-    range.start = first < 0 ? 0 : ends[first];
-    range.count = first < 0 ? 0 : ends[last + 1] - ends[first];
+    const range = m.geometry.drawRange;
+    const a = half ? to : first;
+    const b = half || from < 0 ? last + 1 : from;
+    range.start = a < 0 ? 0 : ends[a];
+    range.count = a < 0 ? -1 : ends[b] - ends[a]; // −1 : Three.js n'émet aucun appel
   };
-  const reset = (): void => {
-    mesh.geometry.drawRange.start = 0;
-    mesh.geometry.drawRange.count = Infinity;
-  };
-  mesh.onBeforeRender = (_r, _s, camera) => select(camera);
-  mesh.onAfterRender = reset;
-  mesh.onBeforeShadow = (_r, _o, _camera, shadowCamera) => select(shadowCamera);
-  mesh.onAfterShadow = reset;
+  const out = [mesh];
+  if (twice && mesh.parent) {
+    const twin = new THREE.Mesh(sorted, mesh.material);
+    twin.name = `${mesh.name}:suite`;
+    twin.castShadow = mesh.castShadow;
+    twin.receiveShadow = mesh.receiveShadow;
+    twin.renderOrder = mesh.renderOrder;
+    Object.assign(twin.userData, mesh.userData);
+    mesh.parent.add(twin);
+    out.push(twin);
+  }
+  out.forEach((m, half) => {
+    const reset = (): void => {
+      m.geometry.drawRange.start = 0;
+      m.geometry.drawRange.count = Infinity;
+    };
+    m.onBeforeRender = (_r, _s, camera) => select(m, half, camera);
+    m.onAfterRender = reset;
+    m.onBeforeShadow = (_r, _o, _camera, shadowCamera) => select(m, half, shadowCamera);
+    m.onAfterShadow = reset;
+  });
+  return out;
 }

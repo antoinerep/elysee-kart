@@ -21,6 +21,7 @@ function budget(t: TrackData): { meshes: number; tris: number } {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.visible) return;
     meshes++;
+    if (m.name.endsWith(':suite')) return; // seconde plage d'un maillage déjà compté (cullByRange)
     const g = m.geometry;
     const per = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
     tris += per * ((o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1);
@@ -84,12 +85,12 @@ describe('Lille v2 — rendu', () => {
   });
 
   // 170 k et non 150 k depuis la ville continue : le temps de rendu, lui, reste à moins de 10 % de l'ancien décor
-  it('budgets : ≤ 16 maillages et < 170 k triangles (normal et miroir)', () => {
+  it('budgets : ≤ 20 maillages et < 170 k triangles (normal et miroir)', () => {
     const a = budget(track);
     const b = budget(mirrorTrack(createTrack()));
     console.log(`[lille-v2] L=${track.length.toFixed(1)} m — normal ${a.meshes} maillages / ${Math.round(a.tris)} tri ; miroir ${b.meshes} / ${Math.round(b.tris)}`);
     for (const r of [a, b]) {
-      expect(r.meshes).toBeLessThanOrEqual(16);
+      expect(r.meshes).toBeLessThanOrEqual(20);
       expect(r.tris).toBeLessThan(170000);
     }
   });

@@ -258,3 +258,22 @@ Chrome 1280×720, qualité Auto, 8 karts, tour complet par pas de 20 m. Triangle
 - Gros maillages (`cullByRange`) : triangles triés par cases de 40 m, seule la plage visible est dessinée, dans l'image comme dans la zone d'ombre.
 - Textures : un atlas pour la ville, le Louvre et les enseignes ; façades haussmanniennes à 33 px par mètre ; pancartes en masque à un canal (deux couleurs par pancarte, même finesse). Les outils qui comptent 4 octets par pixel affichent 29,7 Mo pour la grève.
 - Pas de réduction des textures propre au téléphone : aucun mécanisme n'existe dans `src/track/`.
+
+## Lille et la Braderie allégés (2026-12-24)
+
+Mêmes conditions que pour Paris : Chrome 1280×720, qualité Auto, 8 karts regroupés devant la caméra, tour complet par pas de 20 m, ombres et karts compris (± 10k selon les rivaux).
+
+| | Lille avant | Lille après | Braderie avant | Braderie après |
+|---|---|---|---|---|
+| Triangles au départ | 286k | 129k | 373k | 187k |
+| Triangles, pire endroit du tour | 315k | 223k | 413k | 271k |
+| Triangles, moyenne du tour | 292k | 143k | 352k | 175k |
+| Appels, pire endroit | 46 | 53 | 96 | 82 |
+| Géométrie (Mo) | 15,2 | 7,8 | 37,9 | 17,5 |
+| Textures du circuit (Mo, mipmaps compris) | 9,1 | 9,1 | 20,2 | 11,9 |
+
+- Géométrie : les coquilles étaient déjà instanciées ; le poids venait des étals (21 Mo, 10 000 petites formes fusionnées). `compactMesh` range normale et couleur sur 4 octets et partage les sommets identiques, sans appel de plus. À appeler en dernier.
+- `cullByRange(mesh, cell, true)` : deux plages au lieu d'une, le plus grand trou hors champ est sauté. Le maillage jumeau (`:suite`) partage la géométrie : un outil qui additionne les triangles par maillage compte ces lots deux fois.
+- Étals : un triangle disparaît quand son plus long côté passe sous 3 pixels ; dessous des tables retirés. Coquilles et chineurs : de moins en moins nombreux avec la distance, sans palier.
+- Enseignes : masque à deux couleurs, quatre quarts dans les quatre canaux d'une texture 2048 × 256, même finesse.
+- Construction : environ 0,1 s de plus pour Lille, 0,2 s pour la Braderie (mesure bruitée, machine chargée).
