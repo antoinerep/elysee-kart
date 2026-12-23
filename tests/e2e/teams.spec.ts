@@ -353,6 +353,7 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await page.evaluate(() => window.__game!.race.finalize());
     await expect(page.locator('.results-box h1')).toHaveText(/^Majorité pour/);
     await expect(band).toBeHidden();
+    await expect(page.locator('.results .menu-btn').first()).toHaveText('Nouveau scrutin'); // même après une 2e course d'affilée
     await expect(page.locator('.tm-faces .tm-face')).toHaveCount(4);
     await expect(page.locator('.tm-lost')).toHaveText(/^J[12] : Place à l’opposition constructive\.$/);
     await expect(page.locator('.tm-col .ptag')).toHaveText(['J1', 'J2']);

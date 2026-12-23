@@ -676,7 +676,7 @@ export class Hud {
   }
 
   /** Libellés des 2 boutons du tableau final (Grand Prix : « Résultats du scrutin » / « Quitter »). */
-  setResultsLabels(first = 'Rejouer', second = 'Menu'): void {
+  setResultsLabels(first: string = this.teams ? TEAM_TEXTS.replay : 'Rejouer', second = 'Menu'): void {
     this.resultsButtons[0].textContent = first;
     // « second » = bouton Menu (dernier) — un bouton intermédiaire (« Revoir l'arrivée ») peut s'intercaler.
     this.resultsButtons[this.resultsButtons.length - 1].textContent = second;
