@@ -1,12 +1,11 @@
-/* Panneau « 💬 Retour » (src/feedback/FeedbackPanel.ts) — au-dessus des menus, du salon et du bandeau cookies. */
+/* Panneau « Donner son avis » (src/feedback/FeedbackPanel.ts) — au-dessus des menus, du salon et du bandeau cookies. */
 .fb-overlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 65; /* sous le bouton du son (70) */
   display: flex;
-  align-items: center;
   justify-content: center;
-  background: rgba(5, 6, 20, 0.6);
+  background: rgba(8, 12, 44, 0.62);
   pointer-events: auto;
   font: 500 15px/1.4 system-ui, -apple-system, sans-serif;
   color: #f4f4ff;
@@ -15,7 +14,8 @@
 .fb-overlay .hidden { display: none !important; }
 .fb-box {
   width: min(560px, calc(100vw - 20px));
-  max-height: calc(100dvh - 20px);
+  max-height: 100%;
+  box-sizing: border-box;
   overflow: auto;
   background: rgba(13, 16, 32, 0.97);
   border: 2px solid #2b3a8c;
@@ -23,10 +23,6 @@
   padding: 14px 18px 12px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
-.fb-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.fb-head h2 { margin: 0; font-size: 21px; }
-.fb-box h3 { margin: 4px 0 8px; }
-.fb-x { background: none; border: 0; color: inherit; font-size: 20px; cursor: pointer; min-width: 40px; min-height: 40px; }
 .fb-info { margin: 8px 0 4px; padding: 8px 10px; background: rgba(255, 210, 63, 0.12); border-left: 3px solid #ffd23f; border-radius: 6px; }
 .fb-small { font-size: 12.5px; opacity: 0.82; }
 .fb-info.fb-small { background: none; border: 0; padding: 0 10px; margin: 0 0 6px; }

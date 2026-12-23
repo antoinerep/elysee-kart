@@ -11,7 +11,8 @@
  * `applyA11y()` répercute les préférences sur le rendu : classes sur <html> (`a11y-cb`, `a11y-cb-<mode>`, `a11y-hc`,
  * `a11y-reduced-motion`), palettes des étincelles de drift, couleurs / formes des familles d'objets, tremblements caméra.
  */
-import { addPanelBack } from './panelBack';
+import { screenBar } from './screenBar';
+import { closePanel, openPanel } from './screenStack';
 import type { MenuAction } from '../core/Input';
 import { getKeyConfig, setKeyConfig } from '../core/keyBindings';
 import { DRIFT_COLORS } from '../fx/Particles';
@@ -91,7 +92,8 @@ export class AccessibilitySettings {
       '<p class="a11y-info">Aides à la conduite : courses marquées « assisté » (records, icône en ligne). Le joueur garde toujours la main.</p>' +
       '<p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>←</kbd><kbd>→</kbd>/<kbd>Entrée</kbd> changer · <kbd>Échap</kbd> fermer</p></div>';
     root.appendChild(this.panel);
-    addPanelBack(this.panel, () => this.toggle(false));
+    const box = this.panel.firstElementChild as HTMLElement;
+    screenBar(this.panel, box, box.querySelector('h3'), () => this.toggle(false), 'as-back');
     const list = this.panel.querySelector('.a11y-rows') as HTMLElement;
 
     for (let pl = 0; pl < 2; pl++) {
@@ -119,7 +121,6 @@ export class AccessibilitySettings {
     this.addRow(list, 'Mouvements réduits', 'a11y-motion', () => REDUCED_MOTION_LABELS[getA11yPrefs().reducedMotion], (d) =>
       updateA11yPrefs((p) => (p.reducedMotion = cycle(REDUCED_MOTION_ORDER, p.reducedMotion, d || 1))),
     );
-    this.addRow(list, 'Fermer', 'a11y-close', () => '', () => this.toggle(false));
 
     this.picker = new ColorBlindPicker(this.panel);
     this.picker.onUiSound = (k) => this.onUiSound?.(k);
@@ -182,12 +183,12 @@ export class AccessibilitySettings {
 
   toggle(v = !this.open): void {
     if (v === this.open) return;
-    this.panel.classList.toggle('hidden', !v);
     if (!v && this.picker.isOpen) this.picker.close();
     if (v) {
       this.sel = 0;
       this.refresh();
-    }
+      openPanel(this.panel);
+    } else closePanel(this.panel);
     this.onToggle?.(v);
   }
 

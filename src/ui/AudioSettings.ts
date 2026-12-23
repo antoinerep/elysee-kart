@@ -7,7 +7,8 @@
  * Migration v1 → v2 : les anciens réglages n'avaient pas de curseur Moteur (le moteur suivait les Effets,
  * nettement trop fort) → Moteur 35 % ; une musique restée au défaut d'alors (50 %) passe à 70 %.
  */
-import { addPanelBack } from './panelBack';
+import { screenBar } from './screenBar';
+import { closePanel, openPanel } from './screenStack';
 import type { MenuAction } from '../core/Input';
 import { DEFAULT_ENGINE_VOLUME, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_VOICE_VOLUME } from '../audio/audioMath';
 import { VOICE_MODES, VOICE_MODE_LABELS, type VoiceMode } from '../audio/Voice';
@@ -124,7 +125,8 @@ export class AudioSettings {
       <p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> régler · <kbd>Entrée</kbd> muet · <kbd class="as-key">${keyLabel('KeyM')}</kbd>/<kbd>Échap</kbd> fermer</p>
     </div>`;
     root.appendChild(this.panel);
-    addPanelBack(this.panel, () => this.toggle(false));
+    const box = this.panel.firstElementChild as HTMLElement;
+    screenBar(this.panel, box, box.querySelector('h3'), () => this.toggle(false), 'as-back');
     this.panel.querySelectorAll<HTMLElement>('.as-row').forEach((r) => {
       this.rows.push(r);
       this.rowKinds.push((r.dataset.row ?? 'mute') as Row);
@@ -182,11 +184,11 @@ export class AudioSettings {
 
   toggle(v = !this.open): void {
     if (v === this.open) return;
-    this.panel.classList.toggle('hidden', !v);
     if (v) {
       this.row = 0;
       this.refresh();
-    }
+      openPanel(this.panel);
+    } else closePanel(this.panel);
     this.onToggle?.(v);
   }
 

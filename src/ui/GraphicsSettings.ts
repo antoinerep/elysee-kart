@@ -1,10 +1,12 @@
 /**
- * Panneau « Graphismes » (touche G) : préréglage de qualité Auto / Haute / Moyenne / Basse (persisté par
+ * Panneau « Graphismes et batterie » (touche G) : préréglage de qualité Auto / Haute / Moyenne / Basse (persisté par
  * `render/Quality.ts`), avec rappel de la résolution de rendu et des FPS. Navigation : ←→/↑↓ choisir,
  * Entrée/Échap/G fermer. Réutilise le style du panneau Son (`.audio-settings`).
  */
 import type { MenuAction } from '../core/Input';
-import { addPanelBack } from './panelBack';
+import { OPTIONS_ENTRIES } from './menuTexts';
+import { screenBar } from './screenBar';
+import { closePanel, openPanel } from './screenStack';
 import { GRAPHICS_PRESETS_ORDER, GRAPHICS_PRESET_LABELS, type GraphicsQuality } from '../render/Quality';
 
 export class GraphicsSettings {
@@ -26,9 +28,10 @@ export class GraphicsSettings {
     this.panel = document.createElement('div');
     this.panel.className = 'audio-settings graphics-settings hidden';
     const rows = GRAPHICS_PRESETS_ORDER.map((p) => `<div class="as-row gs-row" data-preset="${p}"><span>${GRAPHICS_PRESET_LABELS[p]}</span><b class="gs-check"></b></div>`).join('');
-    this.panel.innerHTML = `<div class="as-box"><h3>Graphismes</h3>${rows}<p class="gs-info"></p><p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd>/<kbd>G</kbd>/<kbd>Échap</kbd> fermer</p></div>`;
+    this.panel.innerHTML = `<div class="as-box"><h3>${OPTIONS_ENTRIES.graphics.label}</h3>${rows}<p class="gs-info"></p><p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd>/<kbd>G</kbd>/<kbd>Échap</kbd> fermer</p></div>`;
     root.appendChild(this.panel);
-    addPanelBack(this.panel, () => this.toggle(false));
+    const box = this.panel.firstElementChild as HTMLElement;
+    screenBar(this.panel, box, box.querySelector('h3'), () => this.toggle(false), 'as-back');
     this.panel.querySelectorAll<HTMLElement>('.gs-row').forEach((r, i) => {
       this.rows.push(r);
       r.addEventListener('click', () => {
@@ -53,11 +56,11 @@ export class GraphicsSettings {
 
   toggle(v = !this.open): void {
     if (v === this.open) return;
-    this.panel.classList.toggle('hidden', !v);
     if (v) {
       this.sel = Math.max(0, GRAPHICS_PRESETS_ORDER.indexOf(this.quality.preset));
       this.refresh();
-    }
+      openPanel(this.panel);
+    } else closePanel(this.panel);
     this.onToggle?.(v);
   }
 

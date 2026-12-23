@@ -179,11 +179,8 @@ body.mk-mobile .title-box:not(.results-box) table { display: none; }
   body.mk-mobile .tip { font-size: 11px; }
   body.mk-mobile .menu-btn { font-size: 18px; padding: 8px 20px; }
   body.mk-mobile .menu-box { padding: 8px 12px; width: 96vw; }
-  body.mk-mobile .menu-box h2 { font-size: 22px; margin: 0 0 6px; }
   body.mk-mobile .menu-hint { display: none; }
   body.mk-mobile .track-list { gap: 6px; padding: 2px; }
-  body.mk-mobile .track-card { padding: 6px; }
-  body.mk-mobile .track-city { font-size: 15px; }
   body.mk-mobile .track-name { font-size: 11px; }
   body.mk-mobile .diff-row { margin-top: 6px; gap: 6px; }
   body.mk-mobile .diff-card { min-width: 100px; padding: 4px 6px; }
@@ -294,16 +291,6 @@ html:has(.code-pad:not(.hidden)) .mk-tip { display: none; }
 /* Mode photo : panneau plus haut que l'écran d'un téléphone → il défile (« Quitter » reste accessible). */
 html.mk-mobile .rp-photo-panel { top: calc(var(--st) + 6px); right: calc(var(--sr) + 6px); max-height: calc(var(--vh) - var(--st) - var(--sb) - 12px); overflow-y: auto; touch-action: pan-y; box-sizing: border-box; }
 html.mk-mobile .rp-photo-panel button { min-height: 40px; min-width: 40px; }
-
-/* Pause sur petit écran : les réglages tactiles tiennent sans que le titre ni « Reprendre » sortent de l'écran. */
-@media (max-height: 500px) {
-  html.mk-mobile #hud .overlay.pause .title-box { padding: 4px 8px; }
-  html.mk-mobile #hud .overlay.pause h1 { font-size: 30px; }
-  html.mk-mobile #hud .overlay.pause p { display: none; }
-  html.mk-mobile #hud .overlay.pause .menu-buttons { gap: 6px 8px; margin-top: 6px; }
-  html.mk-mobile #hud .overlay.pause .menu-btn { font-size: 15px; padding: 4px 12px; min-height: 40px; }
-  html.mk-mobile #hud .overlay.pause .pause-options .menu-btn { font-size: 13px; padding: 4px 10px; }
-}
 
 /* Tableau final : 8 lignes et les boutons sans défiler, dès 568×320. */
 @media (max-height: 400px) {

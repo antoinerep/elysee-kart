@@ -63,6 +63,7 @@ import { WorkshopPreview } from '../render/WorkshopPreview';
 import { facePortrait } from '../render/characters/faces';
 import { signatureIconSvg } from './sigIcons';
 import './workshop.css';
+import { screenBar } from './screenBar';
 
 export type WorkshopTab = 'pilote' | 'kart' | 'stats' | 'partage';
 const TABS: readonly { id: WorkshopTab; label: string }[] = [
@@ -208,10 +209,8 @@ export class Workshop {
     this.root.dataset.testid = 'workshop';
     const box = el('div', 'ws-box', this.root);
     const head = el('div', 'ws-head', box);
-    const back = el('button', 'menu-btn ws-back', head, '← Retour');
-    back.type = 'button';
-    back.addEventListener('click', () => this.nav('back'));
     this.titleEl = el('h2', 'ws-title', head, 'Atelier');
+    screenBar(this.root, box, this.titleEl, () => this.nav('back'), 'ws-back').dataset.testid = 'ws-done';
     this.slotsEl = el('div', 'ws-slots', head);
     const main = el('div', 'ws-main', box);
     const stage = el('div', 'ws-stage', main);
@@ -354,13 +353,7 @@ export class Workshop {
   }
 
   private remove(): void {
-    if (this.slot < 0) {
-      // Brouillon jamais enregistré : on repart d'un pilote enregistré ou d'un nouveau.
-      if (this.drivers.length > 0) this.loadSlot(0);
-      else this.newDriver();
-      this.rebuild();
-      return;
-    }
+    if (this.slot < 0) return;
     if (!this.confirmDelete) {
       this.confirmDelete = true;
       this.setMessage(`Supprimer « ${this.drivers[this.slot].name} » ? Valide encore « Supprimer » pour confirmer.`, 'error');
@@ -417,7 +410,7 @@ export class Workshop {
       b.addEventListener('click', () => this.pickSlot(i));
     });
     if (this.drivers.length < CUSTOM_MAX_DRIVERS) {
-      const b = el('button', `ws-slot ws-new${this.slot < 0 ? ' selected' : ''}`, s, this.slot < 0 ? `+ ${esc(this.draft.name)}${this.dirty ? ' •' : ''}` : '+ Nouveau');
+      const b = el('button', `ws-slot ws-new${this.slot < 0 ? ' selected' : ''}`, s, `<span>${this.slot < 0 ? `+ ${esc(this.draft.name)}${this.dirty ? ' •' : ''}` : '+ Nouveau'}</span>`);
       b.type = 'button';
       b.dataset.testid = 'ws-new';
       b.addEventListener('click', () => this.pickSlot(-1));
@@ -729,10 +722,7 @@ export class Workshop {
     };
     const save = mk('ws-save', 'Enregistrer', () => this.save());
     save.dataset.testid = 'ws-save';
-    const del = mk('ws-delete', this.confirmDelete ? 'Confirmer la suppression' : this.slot < 0 ? 'Annuler' : 'Supprimer', () => this.remove());
-    del.dataset.testid = 'ws-delete';
-    const done = mk('ws-done', 'Terminé', () => this.nav('back'));
-    done.dataset.testid = 'ws-done';
+    if (this.slot >= 0) mk('ws-delete', this.confirmDelete ? 'Confirmer la suppression' : 'Supprimer', () => this.remove()).dataset.testid = 'ws-delete';
     if (this.lines.length) this.collectLines();
   }
 
@@ -848,7 +838,7 @@ export class Workshop {
     if (a === 'back') {
       if (this.dirty && !this.untouched && !this.confirmLeave) {
         this.confirmLeave = true;
-        this.setMessage('Modifications non enregistrées : « Enregistrer », ou Retour encore pour quitter sans enregistrer.', 'error');
+        this.setMessage('Modifications non enregistrées : « Enregistrer », ou « ← Retour » encore pour quitter sans enregistrer.', 'error');
         this.onUiSound?.('back');
         return;
       }

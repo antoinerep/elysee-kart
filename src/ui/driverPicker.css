@@ -74,11 +74,10 @@
 .on-plus .char-preview { visibility: hidden; }
 
 /* ───────── Écran « Choisis ton pilote », ordinateur et tablette : fiche sous la grille ───────── */
-.char-box { --rest: 366px; }
-.char-box.duo { --rest: 396px; }
+.char-box { --rest: 374px; }
+.char-box.duo { --rest: 404px; }
 .char-box.duo .char-bottom, .char-box.duo .char-preview { height: 156px; }
 .char-box.duo .menu-hint { display: none; } /* place pour les touches du joueur et le partage de l'écran */
-.menu-box.char-box h2 { margin-bottom: 8px; }
 .char-bottom { display: flex; gap: 18px; align-items: stretch; height: 172px; margin-top: 10px; }
 .char-bottom .char-preview { width: 230px; height: 172px; }
 .char-bottom .char-detail { flex: 1; min-width: 0; }
@@ -98,9 +97,8 @@ html.mk-mobile .dp-chip { min-height: 44px; }
 @media (max-height: 500px) {
   .overlay.menu .menu-box.char-box {
     height: 100%; box-sizing: border-box; overflow: hidden; display: grid; gap: 4px 12px;
-    grid-template: 'title title' auto 'grid sheet' minmax(0, 1fr) / minmax(0, 1fr) clamp(184px, 36vw - 14px, 330px);
+    grid-template: 'grid sheet' minmax(0, 1fr) / minmax(0, 1fr) clamp(184px, 36vw - 14px, 330px);
   }
-  .menu-box.char-box h2 { grid-area: title; margin: 0; }
   .char-box .driver-picker { grid-area: grid; min-height: 0; display: flex; flex-direction: column; }
   .char-box .dp-bar { flex: none; justify-content: flex-start; gap: 6px; margin-bottom: 6px; }
   .char-box .dp-chip { flex: 1 1 auto; min-height: 44px; padding: 0 6px; font-size: 13px; }
@@ -116,6 +114,8 @@ html.mk-mobile .dp-chip { min-height: 44px; }
     grid-area: sheet; height: auto; min-height: 0; margin: 0; display: grid; gap: 4px 8px; align-content: space-between;
     grid-template: 'head head' auto 'face stats' auto 'sig sig' minmax(0, 1fr) 'pick pick' auto / minmax(0, 1fr) auto;
   }
+  .char-box.duo .char-bottom { height: auto; }
+  .char-box.duo .char-bottom .char-preview { height: 78px; }
   .char-box .char-detail, .char-box .char-detail .cd-body { display: contents; }
   .char-box .cd-head { grid-area: head; line-height: 1.15; }
   .char-box .cd-head b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; }

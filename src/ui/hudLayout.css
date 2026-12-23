@@ -158,15 +158,7 @@ html.mk-mobile .mk-top .mk-gyro { display: none; }
 html.mk-mobile #hud.split-h .mk-touch,
 html.mk-mobile #hud.split-v .mk-touch { display: none; }
 
-/* Pause : options (partage, tactile) sur une 2e rangée, plus petites. */
-#hud .pause-options { margin-top: 10px; flex-wrap: wrap; }
-#hud .pause-options .menu-btn { font-size: 17px; padding: 7px 16px; }
-#hud .pause-options .menu-btn.selected { background: #ef4135; }
-
-/* Menus pilote / circuit : bouton « Retour » toujours visible (au doigt, Échap n'existe pas). */
 #hud .menu-box { position: relative; }
-#hud .menu-back { position: absolute; top: 12px; left: 14px; font-size: 16px; padding: 6px 14px; z-index: 1; }
-html.mk-mobile #hud .menu-back { top: 6px; left: 8px; font-size: 14px; padding: 6px 12px; min-height: 40px; }
 /* Écran pilote à 2 : choix du partage d'écran. */
 #hud .split-row { margin-top: 8px; }
 #hud .split-row span small { font-size: 12px; opacity: 0.8; }

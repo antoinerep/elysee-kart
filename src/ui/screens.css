@@ -1,0 +1,81 @@
+/*
+ * Règles communes des écrans (DESIGN.md § 8.3, docs/REVUE-ECRANS.md) :
+ * barre fixe « ← Retour » (gauche) · titre blanc centré · son (droite), panneaux qui remplacent, menu de pause.
+ * `.has-bar` : écran qui réserve la hauteur de la barre ; `.ek-back` / `.ek-title` : posés par `screenBar.ts`.
+ */
+:root {
+  --bar-top: max(14px, env(safe-area-inset-top, 0px));
+  --bar-side: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --bar-h: calc(var(--bar-top) + 58px);
+}
+@media (max-height: 500px) {
+  :root {
+    --bar-top: max(6px, env(safe-area-inset-top, 0px));
+    --bar-side: max(8px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --bar-h: calc(var(--bar-top) + 50px);
+  }
+}
+
+/* ───────── Barre ───────── */
+#hud .ek-back {
+  position: fixed; z-index: 3; top: var(--bar-top); left: var(--bar-side); margin: 0;
+  box-sizing: border-box; width: 106px; height: 44px; min-width: 0; min-height: 0; padding: 0;
+  font: italic 900 16px/1 system-ui, sans-serif; white-space: nowrap; letter-spacing: 0; color: #fff; background: #1f2a66;
+  border: 3px solid #fff; border-radius: 12px; box-shadow: 0 4px 0 #0a0f2a; text-shadow: 0 2px 0 #10132a; transform: none; touch-action: manipulation;
+}
+#hud .ek-back:hover { background: #2f45a8; }
+#hud .ek-title {
+  position: fixed; z-index: 2; top: var(--bar-top); left: calc(var(--bar-side) + 116px); right: calc(var(--bar-side) + 116px); height: 44px; margin: 0; padding: 0;
+  align-content: center; text-align: center; pointer-events: none; overflow: hidden;
+  font: italic 900 clamp(20px, 4.8dvh, 36px) / 1.08 system-ui, sans-serif; color: #fff; letter-spacing: 0;
+  -webkit-text-stroke: 1.5px #10132a; paint-order: stroke fill; text-shadow: 0 2px 4px rgba(10, 12, 32, 0.7);
+}
+@media (max-width: 640px) { #hud .ek-title { font-size: 17px; } }
+
+#hud .has-bar { align-items: flex-start; padding-top: var(--bar-h); }
+#hud .has-bar > * { margin: auto; }
+#hud .has-bar::before {
+  content: ''; position: fixed; inset: 0 0 auto; height: var(--bar-h); pointer-events: none;
+  background: linear-gradient(rgba(8, 12, 44, 0.7), rgba(8, 12, 44, 0));
+}
+#hud .has-bar:is(.audio-settings, .a11y-settings, .option-panel, .fb-overlay, .controls-screen) {
+  padding: var(--bar-h) max(8px, env(safe-area-inset-right, 0px)) calc(max(8px, env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  overflow: hidden; box-sizing: border-box;
+}
+#hud .has-bar > :is(.as-box, .fb-box, .controls-box) { max-height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
+#hud .overlay.menu.has-bar { padding-top: var(--bar-h); }
+/* Téléphone : le bouton du son au coin, comme au titre (pas de compteur FPS à côté). */
+html.mk-mobile #hud .mute-corner { right: var(--bar-side); }
+
+/* ───────── Un panneau ouvert remplace l'écran ───────── */
+html.panel-open #hud > :not(.ek-panel, .mute-corner, .hud-fps, .hud-toast),
+#hud .covered { visibility: hidden; }
+html.panel-open .mk-a2hs { display: none; }
+
+/* ───────── Action principale : rouge, une par écran ; la sélection se voit au cadre jaune ───────── */
+#hud .menu-btn:is(.go-btn, .battle-go, .pause-resume, .fb-send) { background: #ef4135; }
+#hud .menu-btn:is(.go-btn, .battle-go).selected { border-color: #ffd23f; }
+
+/* ───────── Pause ───────── */
+.pause .title-box { padding: 12px; }
+.pause-main { display: grid; gap: 12px; width: min(360px, 90vw); margin: 20px auto 0; }
+.pause-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.pause-more .menu-btn { font-size: 15px; padding: 6px 16px; min-height: 40px; border-width: 2px; background: rgba(31, 42, 102, 0.75); }
+.pause .menu-btn.hidden { display: none; }
+#hud .pause .menu-btn.selected { border-color: #ffd23f; transform: scale(1.03); }
+#hud .pause .menu-btn.selected:not(.pause-resume) { background: #2f45a8; }
+/* Dès l'ouverture (la couche tactile ne se retire d'elle-même qu'à l'image suivante). */
+.overlay.pause:not(.hidden) ~ .mk-touch { display: none; }
+/* Le bouton du son ne recouvre rien : la minimap s'efface ; au téléphone, tout l'affichage de course. */
+.overlay.pause:not(.hidden) ~ .hud-minimap,
+html.mk-mobile #hud:has(> .overlay.pause:not(.hidden)) > :is(.hud-race, .tuto-banner, .pw-subtitle) { visibility: hidden; }
+@media (max-height: 500px) {
+  #hud .overlay.pause .title-box { width: min(520px, 100%); box-sizing: border-box; padding: 4px 8px; }
+  #hud .overlay.pause h1 { font-size: 34px; }
+  #hud .overlay.pause p { display: none; }
+  .pause-main { width: auto; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  #hud .pause-main .menu-btn { min-height: 54px; padding: 4px 10px; font-size: 18px; }
+  .pause-main .pause-tuto-skip { grid-column: 1 / -1; }
+  .pause-more { flex-wrap: nowrap; gap: 8px; margin-top: 16px; }
+  #hud .pause-more .menu-btn { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; font-size: 14px; white-space: nowrap; }
+}

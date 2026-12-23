@@ -36,6 +36,8 @@ import {
   type P2Preset,
 } from '../core/keyBindings';
 import './controls.css';
+import { screenBar } from './screenBar';
+import { closePanel, openPanel } from './screenStack';
 
 /** Schéma d'un clavier MacBook (positions physiques, ordre ANSI / PC). */
 const KEYBOARD_ROWS: readonly (readonly string[])[] = [
@@ -129,7 +131,7 @@ export class ControlsScreen {
   constructor(parent: HTMLElement) {
     this.root = el('div', 'overlay controls-screen hidden', parent);
     const box = el('div', 'menu-box controls-box', this.root);
-    el('h2', '', box, 'Commandes');
+    screenBar(this.root, box, el('h2', '', box, 'Commandes'), () => this.hide(), 'ctl-close');
     this.layoutEl = el('p', 'controls-hint', box);
     const presets = el('div', 'controls-presets', box, '<span>Écran partagé :</span>');
     (['ijkl', 'arrows'] as P2Preset[]).forEach((p) => {
@@ -156,8 +158,6 @@ export class ControlsScreen {
     const btns = el('div', 'menu-buttons controls-buttons', box);
     const def = el('button', 'menu-btn ctl-default', btns, 'Par défaut');
     def.addEventListener('click', () => this.resetDefaults());
-    const close = el('button', 'menu-btn ctl-close', btns, '← Retour<span class="kb-only"> (Échap)</span>');
-    close.addEventListener('click', () => this.hide());
     this.root.addEventListener('click', (e) => e.stopPropagation());
     window.addEventListener('keydown', (e) => this.onKey(e), true);
     window.addEventListener(
@@ -185,7 +185,7 @@ export class ControlsScreen {
     this.listening = null;
     this.sel = 0;
     this.say('Clique sur une case (ou Entrée) puis appuie sur la nouvelle touche.');
-    this.root.classList.remove('hidden');
+    openPanel(this.root);
     this.render();
     this.onToggle?.(true);
   }
@@ -195,7 +195,7 @@ export class ControlsScreen {
     this.open = false;
     this.listening = null;
     this.setTesting(false);
-    this.root.classList.add('hidden');
+    closePanel(this.root);
     this.onToggle?.(false);
   }
 
@@ -455,7 +455,7 @@ export class ControlsScreen {
       ...this.root.querySelectorAll<HTMLElement>('.ctl-preset'),
       ...this.root.querySelectorAll<HTMLElement>('.ctl-test, .ctl-test-copy'),
       ...this.table.querySelectorAll<HTMLElement>('.ctl-cell, .ctl-gas'),
-      ...this.root.querySelectorAll<HTMLElement>('.ctl-default, .ctl-close'),
+      ...this.root.querySelectorAll<HTMLElement>('.ctl-default'),
     ];
     this.select(Math.min(this.sel, this.items.length - 1));
   }

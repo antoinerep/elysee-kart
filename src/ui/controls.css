@@ -1,8 +1,7 @@
 /* Écran « Commandes » (src/ui/ControlsScreen.ts) : J1 jaune, J2 cyan, réservées en gris, conflit en rouge. */
-.controls-screen { z-index: 55; overflow-y: auto; }
+.controls-screen { z-index: 55; }
 .controls-screen.hidden { display: none; }
 .controls-box { max-width: 980px; padding: 14px 20px; font: 600 14px/1.35 system-ui, sans-serif; }
-.controls-box h2 { margin: 0 0 4px; }
 .controls-hint { margin: 0 0 8px; font-size: 13px; opacity: 0.9; }
 .controls-screen .p1 { color: #ffd23f; }
 .controls-screen .p2 { color: #3fd1ff; }

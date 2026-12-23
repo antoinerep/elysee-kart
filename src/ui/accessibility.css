@@ -3,24 +3,20 @@
  *  a11y-cb (+ a11y-cb-<mode>) : mode daltonien → feux numérotés, feu vert remplacé par un blanc « GO » ;
  *  a11y-hc : contraste élevé du HUD ; a11y-reduced-motion : clignotements et animations en boucle coupés.
  */
-.a11y-settings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 20, 0.55); pointer-events: auto; z-index: 50; }
-.a11y-settings.hidden { display: none; }
-.a11y-settings .as-box { max-height: 94vh; overflow-y: auto; min-width: min(440px, 94vw); }
+.a11y-settings .as-box { min-width: min(440px, 94vw); }
 .a11y-settings .as-row { padding: 6px 10px; }
 .a11y-settings .a11y-info { margin: 8px 0 2px; font-size: 13px; opacity: 0.8; max-width: 420px; }
-.a11y-settings .a11y-close { justify-content: center; }
 
 /* ── Aide au choix du mode daltonien (src/ui/ColorBlindPicker.ts) : planche numérotée + pavé de 4 grands boutons ── */
 .a11y-settings.picking > .as-box:not(.cvd-pick) { display: none; }
 .a11y-settings .cvd-pick.hidden, .cvd-pick .hidden { display: none; }
 .a11y-settings .cvd-pick {
-  --plate: min(calc(100vh - 150px), 44vw, 460px);
-  width: min(1000px, 96vw); min-width: 0; max-height: 96vh; box-sizing: border-box; padding: 12px 18px; overflow: hidden;
+  --plate: min(calc(100vh - var(--bar-h) - 90px), 44vw, 460px);
+  width: min(1000px, 96vw); min-width: 0; max-height: 100%; box-sizing: border-box; padding: 12px 18px; overflow: hidden;
   background: #0b0d24; /* opaque : le menu derrière ne doit pas brouiller les planches */
 }
 .cvd-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.cvd-pick h3 { margin: 0; font-size: 24px; text-align: left; }
-.cvd-progress { margin-left: auto; font-weight: 800; font-size: 15px; opacity: 0.85; white-space: nowrap; }
+.cvd-progress { margin: 0 auto; font-weight: 800; font-size: 15px; opacity: 0.85; white-space: nowrap; }
 .cvd-main { display: flex; gap: 18px; align-items: center; justify-content: center; text-align: left; }
 .cvd-visual { flex: 0 0 var(--plate); display: flex; align-items: center; justify-content: center; }
 .cvd-plate { display: block; width: var(--plate); height: var(--plate); }
@@ -50,14 +46,11 @@
 .cvd-mode.active b::after { content: ' ✓'; color: #3fd1ff; }
 .cvd-mode.suggested { box-shadow: inset 0 -4px 0 #ffd23f; }
 .cvd-disclaimer { margin: 0; font-size: 12px; line-height: 1.25; opacity: 0.75; font-style: italic; }
-.cvd-back { margin-left: 4px; padding: 6px 16px; font-weight: 800; font-size: 15px; border-width: 2px; border-radius: 10px; }
 .cvd-pick .cvd-hint { margin: 8px 0 0; font-size: 11px; }
 @media (max-height: 460px) {
-  .a11y-settings .cvd-pick { --plate: min(calc(100vh - 92px), 40vw); padding: 8px 12px; }
+  .a11y-settings .cvd-pick { --plate: min(calc(100vh - var(--bar-h) - 52px), 40vw); padding: 8px 12px; }
   .cvd-top { margin-bottom: 4px; }
-  .cvd-pick h3 { font-size: 17px; }
-  .cvd-progress, .cvd-back { font-size: 13px; }
-  .cvd-back { padding: 4px 12px; }
+  .cvd-progress { font-size: 13px; }
   .cvd-main { gap: 12px; }
   .cvd-side, .cvd-step-plate, .cvd-step-result { gap: 6px; }
   .cvd-q, .cvd-result { font-size: 15px; }
@@ -108,3 +101,8 @@ html.a11y-reduced-motion #hud .hud-wrongway .ww-arrow { transition: none; }
 html.a11y-reduced-motion #hud *,
 html.a11y-reduced-motion .blink { animation-iteration-count: 1 !important; }
 html.a11y-reduced-motion #hud .hud-item-slot.rolling .hud-item-icon { animation: none; }
+
+@media (max-height: 500px) and (max-width: 700px) {
+  .cvd-mode { padding: 5px 1px; }
+  .cvd-mode b { font-size: 10.5px; letter-spacing: -0.03em; }
+}

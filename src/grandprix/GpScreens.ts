@@ -9,6 +9,7 @@ import { DIFFICULTY_CHOICES, DIFFICULTY_STORAGE_KEY, type MenuTrack } from '../u
 import { hexColor } from '../ui/Hud';
 import { findCharacter } from '../data/characters';
 import { formatTime } from '../core/LapTimer';
+import { screenBar } from '../ui/screenBar';
 import { CUPS, cupUnlocked, getCup, type CupId } from './cups';
 import type { GpStore } from './GpStore';
 import { trophyFor, votePercents, type GpStanding } from './scoring';
@@ -67,12 +68,7 @@ export class CupMenu {
   ) {
     this.root = el('div', 'overlay menu gp-menu hidden', parent);
     const box = el('div', 'menu-box', this.root, '<h2>Grand Prix</h2>');
-    // Bouton « Retour » visible (à la souris et au doigt, Échap ne suffit pas).
-    const back = el('button', 'menu-btn menu-back', box, '← Retour');
-    back.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.onBack?.();
-    });
+    screenBar(this.root, box, box.querySelector('h2'), () => this.onBack?.(), 'menu-back');
     this.resumeBtn = el('button', 'menu-btn gp-resume hidden', box, 'Reprendre');
     this.resumeBtn.addEventListener('click', () => this.onResume?.());
     this.resumeBtn.addEventListener('mouseenter', () => this.setRow('resume'));

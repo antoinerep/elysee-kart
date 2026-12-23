@@ -24,7 +24,7 @@ Le jeu est gratuit, sans publicité et sans revenu. Si une personne représenté
 GitHub n'a pas de messagerie privée. Pour me joindre :
 - **Discussions** du dépôt : https://github.com/antoinerep/elysee-kart/discussions (idées, questions, demandes de retrait) ;
 - **Issues** du dépôt : https://github.com/antoinerep/elysee-kart/issues (bugs) ;
-- dans le jeu, le bouton **💬 Retour** ;
+- dans le jeu, le bouton **Donner son avis** ;
 - et je suis joignable sur les réseaux si besoin, via mon profil GitHub.
 
 ## Licences

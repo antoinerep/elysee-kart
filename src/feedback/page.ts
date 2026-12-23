@@ -64,10 +64,10 @@ window.__feedbackPage = dbg;
 
 /* ── Squelette ── */
 const head = el('header', 'fp-head', root);
-el('h1', '', head, '💬 Élysée Kart — Retours de la communauté');
+el('h1', '', head, '💬 Élysée Kart — Avis de la communauté');
 const intro = el('p', 'fp-intro', head);
 intro.append(
-  'Retours envoyés depuis le jeu (bouton « 💬 Retour »). Chacun est signé par la clé de son auteur et ne peut plus être modifié : ',
+  'Avis envoyés depuis le jeu (bouton « Donner son avis »). Chacun est signé par la clé de son auteur et ne peut plus être modifié : ',
   'le pseudo est suivi des 4 premiers caractères de sa clé (« Pseudo#abcd ») pour qu’on ne puisse pas l’usurper. ',
 );
 const back = el('a', '', intro, '← Retour au jeu');

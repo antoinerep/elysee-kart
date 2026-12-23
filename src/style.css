@@ -271,10 +271,11 @@ html, body {
 
 
 /* Panneau Son (touche M) */
-.audio-settings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 20, 0.55); pointer-events: auto; z-index: 50; }
-.audio-settings.hidden { display: none; }
+:is(.audio-settings, .a11y-settings, .option-panel) { position: absolute; inset: 0; display: flex; justify-content: center; background: rgba(8, 12, 44, 0.62); pointer-events: auto; z-index: 50; }
+:is(.audio-settings, .a11y-settings, .option-panel).hidden { display: none; }
+button.as-row { width: 100%; font: inherit; font-weight: 700; color: inherit; background: none; text-align: left; }
+.as-row.hidden { display: none; }
 .as-box { min-width: 340px; padding: 18px 24px; border-radius: 16px; background: rgba(10, 12, 32, 0.92); text-align: center; font-style: normal; }
-.as-box h3 { margin: 0 0 10px; font-size: 30px; font-style: italic; }
 .as-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 10px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; font-weight: 700; }
 .as-row.selected { border-color: #ffd23f; background: rgba(255, 210, 63, 0.12); }
 .as-row input[type='range'] { width: 180px; accent-color: #ffd23f; }
@@ -347,7 +348,7 @@ html, body {
 /* Titre : Jouer / Pouvoirs */
 .title-buttons { margin: 10px 0 4px; pointer-events: auto; }
 /* Écran « Pouvoirs » */
-.powers-box { max-height: 92vh; display: flex; flex-direction: column; }
+.powers-box { display: flex; flex-direction: column; }
 .power-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; overflow-y: auto; text-align: left; padding: 4px; min-height: 0; }
 .power-entry { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); font-style: normal; font-weight: 600; text-shadow: none; }
 .power-entry.item { background: rgba(255, 210, 63, 0.09); }
@@ -356,7 +357,6 @@ html, body {
 .pe-head small { font-size: 12px; margin-left: 4px; }
 .pe-effect { font-size: 13px; opacity: 0.92; margin-top: 2px; }
 .pe-quote { font-size: 13px; font-style: italic; color: #ffd23f; margin-top: 2px; }
-.powers-box .menu-btn { align-self: center; margin-top: 10px; pointer-events: auto; }
 
 /* v0.2.3 — difficulté très visible (4 niveaux) */
 .diff-levels { flex-wrap: wrap; align-items: stretch; }
