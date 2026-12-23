@@ -1080,6 +1080,19 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 - Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
 - **« Valse du banquet »** (`banquet`, `src/audio/score/banquet.ts`), propre au Repas présidentiel : composition originale en fa majeur, trois temps à **156 BPM**. Clarinette guindée, verres de cristal, tuba sur le premier temps, guitare sur les deux autres : une réception un peu trop solennelle.
 - **« Le ressort s'emballe »** (`chambre`, `src/audio/score/chambre.ts`), propre à La Chambre : composition originale en ré majeur, 4/4 à **144 BPM**, boucle de 80 s. Une boîte à musique d'abord sage (A), rejointe par le xylophone jouet et le petit tambour (A2) ; au piano d'enfant, on remonte la clé (C) ; puis tout s'emballe (B, D, B2). Le dernier tour saute en B et enchaîne ces trois sections. Timbres propres en sinus filtrés sous 3,5 kHz (`musicbox`, `xylo`, `toypiano`, `roundbass`) et percussions jouets (`kit: 'toy'`).
+- **Orchestre du Nouveau Monde** (Paris, « Jour de grève » seulement, `src/audio/orchestra/`) : l'orchestre de la Concorde joue la **Symphonie n° 9 « Du Nouveau Monde » de Dvořák** (1893, domaine public), 4e mouvement, mesures 10 à 25, noire = 152 : le thème des cors et des trompettes, puis sa reprise avec la première trompette à l'octave. Notes relevées sur la partition Simrock de 1894 (gravure Mutopia-2011/10/03-1793) ; seul ajout : une nappe de cordes en trémolo, très douce, sur l'harmonie de chaque mesure.
+  - **Son** : cuivres, cordes, bois, timbales et salle entièrement synthétisés, rendus **une fois** par le navigateur (OfflineAudioContext, en tranches d'une mesure) au début de la première course, puis lus comme un seul buffer (≈ 7 Mo en mémoire). Tant que le rendu n'est pas prêt, la course continue avec sa musique.
+
+| Réglage (`orchestraAudio.ts`) | Valeur | Rôle |
+|---|---|---|
+| Départ du thème | à 116 m (`TRIGGER_M`) | Toujours la première note, ≈ 5 s avant l'estrade ; au premier tour, après le jingle de départ |
+| Volume | plein jusqu'à 31 m (3 × le rayon), −6 dB à 116 m, muet à 230 m (`RANGE_M`) | S'entend ≈ 12 s par passage à 28 m/s |
+| Musique du circuit | −24 dB (`THEME_DUCK` = 0,06) ; descend en 0,35 s, revient en 0,8 s (constantes de temps) | Pas de cacophonie ; les jingles n'y passent pas |
+| Foule | 0,075 au plus près (`CROWD_GAIN`) | Murmure sans paroles et sifflets lointains, sous l'orchestre |
+| Arrivée du joueur, menu | fondu de 0,15 s | Laisse la place au jingle d'arrivée |
+
+  L'orchestre suit le volume **Musique**, la baisse pendant les répliques, la coupure et la pause. À deux, le niveau suit le joueur le plus proche et l'image sonore reste presque au centre.
+
 - Écran partagé : l'écoute (position de l'écouteur, priorités) suit **J1** (écart validé, §12.1).
 
 ### 8.3 Écrans et menus : six règles communes (2026-12-23)
