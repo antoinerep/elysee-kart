@@ -177,12 +177,13 @@ describe('circuit de Berlin — Spree Express', () => {
     expect(track.movingObstacles.length).toBe(track.features.gateObstacles.length);
   });
 
-  it('budget de rendu : ≤ 25 maillages, < 150 k triangles, aucun InstancedMesh sans couleurs', () => {
+  it('budget de rendu : ≤ 46 maillages, ≤ 170 k triangles, aucun InstancedMesh sans couleurs', () => {
     const { calls, triangles, meshes } = renderStats(track.root);
     // eslint-disable-next-line no-console
-    console.log(`[berlin] longueur ${L.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · immeubles ${track.features.decor.stats.buildings} · arbres ${track.features.decor.stats.trees}`);
-    expect(calls).toBeLessThanOrEqual(25);
-    expect(triangles).toBeLessThan(150_000);
+    console.log(`[berlin] longueur ${L.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · maisons ${track.features.decor.stats.houses} · arbres ${track.features.decor.stats.trees}`);
+    // ville continue découpée en secteurs de 200 m : au plus ~50 appels à l'écran, ombres comprises
+    expect(calls).toBeLessThanOrEqual(46);
+    expect(triangles).toBeLessThanOrEqual(170_000);
     for (const m of meshes) {
       const mat = m.material as THREE.Material & { vertexColors?: boolean };
       if (mat.vertexColors) expect(m.geometry.getAttribute('color'), m.name).toBeDefined();
