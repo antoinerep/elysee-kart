@@ -26,8 +26,12 @@ const OPP = ['lepen', 'attal', 'retailleau', 'melenchon', 'glucksmann', 'macron'
 const finishOf = (ids: string[]): { characterId: string; time: number }[] => ids.map((id, i) => ({ characterId: id, time: 100 + i }));
 
 describe('Grands Prix — coupes', () => {
-  it('3 coupes conformes à DESIGN §6.1', () => {
-    expect(CUPS.map((c) => c.id)).toEqual(['france', 'europe', 'tour']);
+  it('5 coupes conformes à DESIGN §6.1', () => {
+    expect(CUPS.map((c) => c.id)).toEqual(['france', 'europe', 'capitales', 'banquet', 'tour']);
+    // Les 12 circuits du jeu sont tous dans une coupe de trois courses, une seule fois.
+    const three = CUPS.filter((c) => c.tracks.length === 3).flatMap((c) => c.tracks);
+    expect(new Set(three).size).toBe(12);
+    expect(three).toHaveLength(12);
     expect(getCup('france')!.tracks).toEqual(['lille', 'monistrol', 'lyon']);
     expect(getCup('europe')!.tracks).toEqual(['hambourg', 'rome', 'paris']);
     expect(getCup('tour')!.tracks).toEqual(['lille', 'monistrol', 'lyon', 'hambourg', 'rome', 'paris']);

@@ -1,7 +1,7 @@
 /**
- * Les trois Grands Prix (DESIGN §6.1) : courses dans l'ordre, confettis, condition de déblocage.
+ * Les cinq Grands Prix (DESIGN §6.1) : courses dans l'ordre, confettis, condition de déblocage.
  */
-export type CupId = 'france' | 'europe' | 'tour';
+export type CupId = 'france' | 'europe' | 'capitales' | 'banquet' | 'tour';
 
 export interface CupDef {
   id: CupId;
@@ -31,6 +31,22 @@ export const CUPS: readonly CupDef[] = [
     tagline: 'Le second tour se joue à Paris',
     tracks: ['hambourg', 'rome', 'paris'],
     confetti: [0x003399, 0xffcc00, 0x003399, 0xffe680],
+    requires: [],
+  },
+  {
+    id: 'capitales',
+    name: 'Coupe des Capitales',
+    tagline: 'Trois sommets, zéro communiqué commun',
+    tracks: ['londres', 'bruxelles', 'berlin'],
+    confetti: [0xc8102e, 0xffffff, 0xffcc00, 0x1a1a1a],
+    requires: [],
+  },
+  {
+    id: 'banquet',
+    name: 'Coupe du Banquet',
+    tagline: 'Du Vieux-Port à la table des grands',
+    tracks: ['marseille', 'venise', 'repas'],
+    confetti: [0xd4af37, 0xffffff, 0x8e1b3a, 0x2f7fb5],
     requires: [],
   },
   {

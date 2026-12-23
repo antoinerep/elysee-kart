@@ -554,16 +554,18 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
 
 ### 6.1 Grands Prix (M4)
 
-Six villes, trois Grands Prix. **Barème inchangé** : de la 1re à la 8e place, **15, 12, 10, 8, 6, 4, 2, 1** points. En cas d'égalité : meilleure place sur la **dernière course** du Grand Prix, puis temps cumulé. Podium avec confettis aux couleurs de la coupe.
+Douze circuits, cinq Grands Prix. **Barème inchangé** : de la 1re à la 8e place, **15, 12, 10, 8, 6, 4, 2, 1** points. En cas d'égalité : meilleure place sur la **dernière course** du Grand Prix, puis temps cumulé. Podium avec confettis aux couleurs de la coupe.
 
 | Grand Prix | Courses (dans l'ordre) | Durée ≈ | Déblocage | Récompense |
 |---|---|---|---|---|
 | **Coupe de France** | Lille → Monistrol → Lyon | 9 min | Disponible d'emblée | Confettis tricolores |
 | **Sommet Européen** | Hambourg → Rome → **Paris** | 12 min | Disponible d'emblée | Confettis bleu et or étoilés |
-| **Tour d'Europe** | Lille → Monistrol → Lyon → Hambourg → Rome → **Paris** | 21 min | Finir les deux coupes (podium non requis) | Tondelier en co-pilote (A16) ; trophée « Élysée » |
+| **Coupe des Capitales** | Londres → Bruxelles → **Berlin** | à mesurer | Disponible d'emblée | Confettis rouge, or et noir |
+| **Coupe du Banquet** | Marseille → Venise → **Repas présidentiel** | à mesurer | Disponible d'emblée | Confettis or et bordeaux |
+| **Tour d'Europe** | Lille → Monistrol → Lyon → Hambourg → Rome → **Paris** | 21 min | Finir la Coupe de France et le Sommet Européen (podium non requis) | Trophée « Élysée » |
 
 **Pourquoi ce format plutôt que 4 + 2 revisites**
-- **Deux coupes de 3 courses, sans doublon.** Chaque circuit apparaît une seule fois par coupe. Proposer Paris dans la Coupe de France obligeait à remplir la Coupe d'Europe avec deux revisites.
+- **Des coupes de 3 courses, sans doublon.** Chaque circuit apparaît une seule fois par coupe. Proposer Paris dans la Coupe de France obligeait à remplir la Coupe d'Europe avec deux revisites.
 - **Pas de circuits en sens inverse ni de variantes.** Un sens inverse n'est pas gratuit : tremplins, pads, raccourcis, checkpoints et panneaux sont orientés. Il faudrait refaire l'équilibrage de chaque circuit, en plein M4 déjà chargé (Paris, Rome, minimap, ghost). On pourra en faire des variantes « miroir » en M5 si le temps le permet.
 - **Une progression de difficulté dans chaque coupe.**
   - Coupe de France : Lille (boulevards larges, un seul danger) → Monistrol (sentier étroit, gués) → Lyon (tunnel, lacets, traboule).
@@ -571,7 +573,7 @@ Six villes, trois Grands Prix. **Barème inchangé** : de la 1re à la 8e place,
 - **Paris en finale du Sommet et du Tour d'Europe.** La course finit devant l'Élysée, thème du jeu : « le second tour se joue à Paris ». C'est aussi la capitale qui accueille le sommet, ce qui justifie sa place dans la coupe européenne.
 - **Sessions courtes.** Deux coupes de 9 à 12 minutes (≈ 25 m/s de moyenne, 3 tours) pour jouer vite, un Tour d'Europe d'environ 21 minutes pour le défi complet.
 
-Les courses simples et le contre-la-montre restent accessibles sur tous les circuits du registre (`src/track/registry.ts` : 12 circuits plus le circuit d'essai) ; M3 n'a pas de Grand Prix. **Berlin, Marseille, Bruxelles, Londres, Venise et le Repas présidentiel n'appartiennent à aucune coupe** pour l'instant : les intégrer impliquerait une 3e coupe ou de revoir le Tour d'Europe (décision PO à venir).
+Les courses simples et le contre-la-montre restent accessibles sur tous les circuits du registre (`src/track/registry.ts` : 12 circuits plus le circuit d'essai) ; M3 n'a pas de Grand Prix. Les six circuits ajoutés après coup ont leurs deux coupes (décision PO du 2026-12-23) : chaque circuit est dans une et une seule coupe de trois courses. Le Tour d'Europe garde ses six villes d'origine.
 
 **Constantes (`physics/tuning.ts`, code `src/grandprix/`)**
 

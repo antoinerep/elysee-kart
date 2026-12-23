@@ -26,12 +26,13 @@ type GpDebug = {
 };
 const gp = (page: Page): Promise<GpDebug> => page.evaluate(() => window.__game!.gp as unknown as GpDebug);
 
-/** Titre → Grand Prix → Coupe de France (difficulté 150cc) → pilote par défaut. */
-async function startFrance(page: Page): Promise<void> {
+/** Titre → Grand Prix → coupe (difficulté 150cc) → pilote par défaut. */
+const startFrance = (page: Page): Promise<void> => startCup(page, 'france');
+async function startCup(page: Page, cup: string): Promise<void> {
   await page.evaluate(() => localStorage.setItem('elysee-kart.difficulty', '150cc'));
   await openFeature(page, 'gp');
   await expect(page.locator('.gp-menu')).toBeVisible();
-  await page.locator('.gp-cup-france').click();
+  await page.locator(`.gp-cup-${cup}`).click();
   await expect(page.locator('.char-grid')).toBeVisible();
   await page.locator('.char-card', { hasText: 'Philippe' }).click();
   await page.waitForFunction(() => (window.__game!.gp as { racing: boolean }).racing, null, { timeout: 20_000 });
@@ -76,6 +77,42 @@ test.describe('Grand Prix', () => {
       await expect(menu).toBeVisible();
       await back.click();
       await expect(modes).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const vp of [{ width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    test(`cinq coupes lisibles sans débordement ${vp.width}×${vp.height}`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await load(page);
+      await openFeature(page, 'gp');
+      await expect(page.locator('.gp-cup')).toHaveCount(5);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `test-results/gp-coupes-${vp.width}.png` });
+      const bad = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.gp-cup')].filter((c) => {
+          const r = c.getBoundingClientRect();
+          return r.left < 0 || r.right > innerWidth || c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1;
+        }).map((c) => c.dataset.cup),
+      );
+      expect(bad).toEqual([]);
+      await expect(page.locator('.gp-go')).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  for (const [cup, tracks] of [['capitales', ['londres', 'bruxelles', 'berlin']], ['banquet', ['marseille', 'venise', 'repas']]] as const) {
+    test(`coupe ${cup} : trois manches jusqu'au podium`, async ({ page }) => {
+      const errors = await load(page);
+      await page.evaluate(() => localStorage.removeItem('elysee-kart.gp.v1'));
+      await startCup(page, cup);
+      for (let i = 0; i < 3; i++) {
+        await page.waitForFunction((n) => (window.__game!.gp as { racing: boolean; raceIndex: number }).racing && (window.__game!.gp as { raceIndex: number }).raceIndex === n, i);
+        expect((await gp(page)).trackId).toBe(tracks[i]);
+        await finishRace(page);
+        await expect(page.locator('.gp-scrutin .gp-vote')).toHaveCount(8);
+        await page.locator('.gp-continue').click();
+      }
+      await expect(page.locator('.gp-podium')).toBeVisible();
       expect(errors).toEqual([]);
     });
   }
