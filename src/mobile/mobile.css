@@ -169,7 +169,7 @@ body.mk-mobile .overlay > * { margin: auto; }
 body.mk-mobile .menu-hint:has(kbd),
 body.mk-mobile .cvd-hint,
 body.mk-mobile .hud-fps,
-body.mk-mobile .title-box table { display: none; }
+body.mk-mobile .title-box:not(.results-box) table { display: none; }
 
 @media (max-height: 500px) {
   body.mk-mobile .title-box { padding: 10px; }
@@ -304,3 +304,15 @@ html.mk-mobile .rp-photo-panel button { min-height: 40px; min-width: 40px; }
   html.mk-mobile #hud .overlay.pause .menu-btn { font-size: 15px; padding: 4px 12px; min-height: 40px; }
   html.mk-mobile #hud .overlay.pause .pause-options .menu-btn { font-size: 13px; padding: 4px 10px; }
 }
+
+/* Tableau final : 8 lignes et les boutons sans défiler, dès 568×320. */
+@media (max-height: 400px) {
+  body.mk-mobile .results-box { padding: 6px 14px; }
+  body.mk-mobile .results-box h1 { font-size: 24px; margin: 0 0 2px; }
+  body.mk-mobile .results-table { margin: 0 auto; font-size: 13px; }
+  body.mk-mobile .results-table td { padding: 1px 8px; line-height: 1.25; }
+  body.mk-mobile .results-box .results-records { margin: 2px 0 0 !important; font-size: 12px !important; line-height: 1.25 !important; }
+  body.mk-mobile .results-box .menu-buttons { margin-top: 4px; gap: 8px; }
+}
+/* Le bouton « Revoir l’arrivée » du tableau suffit : l'étiquette recouvrirait le classement. */
+body.mk-mobile:has(.overlay.results:not(.hidden)) .rp-prompt { display: none !important; }

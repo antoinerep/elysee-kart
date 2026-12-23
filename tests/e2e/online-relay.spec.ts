@@ -6,7 +6,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import { startMiniBroker, type MiniBroker } from './helpers/miniBroker';
 import { openFeature } from './helpers/menu';
 
-test.use({ launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
+test.use({ launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 
 type Net = Record<string, unknown> & {
   players?: { name: string }[];
