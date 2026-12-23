@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { mulberry32, type GeometryBatch } from '../../TrackBuilder';
 import { CityBlocks } from '../common/cityBlocks';
-import { createFacadeAtlas, type AtlasCell, type FacadeAtlas, type FacadeBrush } from '../common/facadeAtlas';
+import { parisAtlas } from './atlas';
+import { type AtlasCell, type FacadeAtlas, type FacadeBrush } from '../common/facadeAtlas';
 import type { CrowdMode } from '../common/crowd';
 import type { XZ } from '../common/occupancy';
 import { PARIS, UP, frameAt, parisMaterial, type ParisKit } from './kit';
@@ -270,7 +271,7 @@ function oculus(p: FacadeBrush): void {
   p.rect(0, 4.1, 4, 4.3, SHADE);
 }
 
-const CELLS: Record<string, AtlasCell> = {
+export const LOUVRE_CELLS: Record<string, AtlasCell> = {
   pavilion: { w: 432, h: 600, mw: 18, mh: PAV_H, paint: pavilion },
   noble: { w: 280, h: 308, mw: 10, mh: 11, paint: noble },
   arcade: { w: 280, h: 213, mw: 10, mh: ARCADE, paint: arcade },
@@ -501,7 +502,7 @@ const SMALL_ROWS = 6;
 /** Face de verre : reflets du ciel, losanges aux teintes légèrement différentes, meneaux clairs. Sans DOM : null. */
 function glassTexture(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
-  const S = 1024;
+  const S = 512; // une seule face, répétée : 15 px par mètre
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d');
@@ -551,8 +552,8 @@ function glassTexture(): THREE.Texture | null {
     }
     g.stroke();
   };
-  line(6, 'rgba(84,112,130,0.85)');
-  line(2.4, 'rgba(240,247,250,1)');
+  line(3, 'rgba(84,112,130,0.85)');
+  line(1.3, 'rgba(240,247,250,1)');
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -642,7 +643,7 @@ const BASINS = [[1, 0, 12.5], [-1, 0, 12.5], [0, -1, 12.5], [0, 1, 4.6]] as cons
 export function buildLouvre(c: LouvreContext): LouvreResult {
   const { kit, props, ground, water, y } = c;
   const L = LOUVRE;
-  const atlas = createFacadeAtlas(CELLS);
+  const atlas = parisAtlas();
   const blocks = new CityBlocks(atlas, mulberry32(1793));
   const palace = new Palace(blocks, atlas);
   const footprints: XZ[][] = [];

@@ -24,7 +24,7 @@ import { PARIS } from '../props/paris/kit';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { weldStrips } from '../props/common/simplify';
 import { SOL } from '../props/paris/ville';
-import { bakeInstances, splitIntoSectors } from '../props/common/sectors';
+import { bakeInstances, cullByRange, splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
 
@@ -253,12 +253,30 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   return out;
 }
 
+/** Distance (m) au-delà de laquelle un quartier de passants (moins de 8 px de haut) n'est plus dessiné. */
+const CROWD_VIEW = 160;
+
+/** Foule réduite en qualité basse (ombres coupées), comme dans common/crowd.ts (instances déjà mélangées) ; rien au loin. */
+function thinCrowd(m: THREE.InstancedMesh): void {
+  const n = m.count;
+  const few = Math.ceil(n * 0.4);
+  const ball = m.boundingSphere as THREE.Sphere;
+  m.onBeforeRender = (renderer, _scene, camera) => {
+    const e = camera.matrixWorld.elements;
+    const dx = e[12] - ball.center.x * m.matrixWorld.elements[0]; // miroir : x symétrisé
+    const dz = e[14] - ball.center.z;
+    const reach = CROWD_VIEW + ball.radius;
+    m.count = dx * dx + dz * dz > reach * reach ? 0 : renderer.shadowMap.enabled ? n : few;
+  };
+}
+
 /**
- * Dernière passe de rendu (les raccourcis et la grève retouchent les maillages avant) : murs soudés, petit mobilier
- * fondu dans les props, props découpés en secteurs pour ne pas être redessinés en entier dans la passe d'ombres.
+ * Dernière passe de rendu (les raccourcis et la grève retouchent les maillages avant) : murs soudés, arbres et petit
+ * mobilier fondus dans les props, props et passants découpés en secteurs, et gros maillages triés pour ne dessiner que
+ * la partie visible (image et zone d'ombre).
  */
 function splitForCulling(track: BuiltTrack): void {
-  const merged: Record<string, number> = { parisProps: 330 };
+  const merged: Record<string, number> = { parisProps: 300 };
   const walls = track.root.getObjectByName('structures') as THREE.Mesh | undefined;
   if (walls) weldStrips(walls.geometry);
   const list: THREE.Mesh[] = [];
@@ -266,9 +284,15 @@ function splitForCulling(track: BuiltTrack): void {
     if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
   });
   const props = list.find((m) => m.name === 'parisProps');
-  const small = ['davioudBenches', 'topiary', 'bouquinistes', 'lamps'];
+  const small = ['treesClipped', 'treesRound', 'davioudBenches', 'topiary', 'bouquinistes', 'lamps'];
   if (props) bakeInstances(props, list.filter((m): m is THREE.InstancedMesh => (m as THREE.InstancedMesh).isInstancedMesh && small.includes(m.name)));
-  for (const m of list) if (merged[m.name]) splitIntoSectors(m, merged[m.name]);
+  const whole = ['terrain', 'parisVille', 'parisGround', 'structures', 'paris:strike'];
+  for (const m of list) {
+    if (merged[m.name]) for (const part of splitIntoSectors(m, merged[m.name])) cullByRange(part);
+    else if (whole.includes(m.name)) cullByRange(m);
+  }
+  const people = list.find((m) => m.name === 'passants') as THREE.InstancedMesh | undefined;
+  if (people) for (const m of splitInstances(people, 400, 12)) thinCrowd(m);
 }
 
 /**

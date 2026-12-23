@@ -240,3 +240,21 @@ Draw calls à 8 karts, téléphone émulé : Paris 146 → 55 en moyenne (79 au 
 ## Téléphone en ligne (2026-12-23)
 
 Retour du product owner : ça lague. En ligne sur téléphone, Auto part de la qualité Basse (résolution 1, sans ombres, moitié moins de particules, détails coupés plus tôt) au lieu d'attendre les saccades, et peut descendre à 0,85. Haute ou Moyenne choisies à la main sont respectées. Hors ligne, rien ne change. Effet sur un vrai téléphone : non mesuré.
+
+## Paris allégé (2026-12-24)
+
+Chrome 1280×720, qualité Auto, 8 karts, tour complet par pas de 20 m. Triangles affichés, ombres et karts compris (les 7 rivaux tirés au sort font varier le total de ± 10k). Un kart qui lance son pouvoir ajoute des appels.
+
+| | Paris avant | Paris après | Grève avant | Grève après |
+|---|---|---|---|---|
+| Triangles au départ | 255k | 169k | 456k | 260k |
+| Triangles, pire endroit du tour | 273k | 201k | 503k | 276k |
+| Triangles, moyenne du tour | 247k | 148k | 370k | 204k |
+| Appels, pire endroit | 76 | 77 | 104 | 92 |
+| Textures du circuit (Mo, mipmaps compris) | 33,1 | 15,7 | 47,1 | 19,2 |
+| Géométrie (Mo) | 12,5 | 13,8 | 16,6 | 17,6 |
+
+- Manifestants : trois silhouettes (158, 60, 30 triangles) dans les mêmes tampons ; la plage dessinée est choisie avant chaque rendu, donc pour chaque caméra. Ombres : silhouette moyenne.
+- Gros maillages (`cullByRange`) : triangles triés par cases de 40 m, seule la plage visible est dessinée, dans l'image comme dans la zone d'ombre.
+- Textures : un atlas pour la ville, le Louvre et les enseignes ; façades haussmanniennes à 33 px par mètre ; pancartes en masque à un canal (deux couleurs par pancarte, même finesse). Les outils qui comptent 4 octets par pixel affichent 29,7 Mo pour la grève.
+- Pas de réduction des textures propre au téléphone : aucun mécanisme n'existe dans `src/track/`.

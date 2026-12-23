@@ -8,7 +8,7 @@
  * (balcons filants à garde-corps ajouré, corniche, stores, toit).
  *
  * Deux façades (A/B : devantures et frontons différents) + un module d'angle à pans coupés (balcons qui
- * font le tour de l'angle, comme aux carrefours en étoile). Atlas 2048 × 1024 :
+ * font le tour de l'angle, comme aux carrefours en étoile). Atlas 1312 × 656 :
  *   u ∈ [0, 0,375] façade A · [0,375, 0,75] façade B · [0,75, 1] × v ∈ [0,875, 1] garde-corps ajouré ·
  *   [0,75, 1] × v ∈ [0, 0,5] blanc (parties teintées par couleurs de sommets : toit, cheminées…).
  * Repère local : façade principale vers +z, base au trottoir (y = 0).
@@ -377,8 +377,10 @@ export function facadeModuleGeometry(variant: 0 | 1, corner: boolean): THREE.Buf
 // Atlas (canvas)
 // ---------------------------------------------------------------------------
 
-const AW = 2048;
-const AH = 1024;
+const AW = 1312; // 33 px par mètre
+const AH = 656;
+/** Épaisseurs de trait, dessinées à l'origine pour 2048 px de large. */
+const LINE = AW / 2048;
 const PXM = (AW * 0.375) / FACADE_WIDTH; // px par mètre (horizontal)
 const PYM = AH / FACADE_HEIGHT;
 
@@ -448,7 +450,7 @@ function drawFacade(g: CanvasRenderingContext2D, x0: number, variant: 0 | 1): vo
       rect(cx - ww / 2 - 0.1, ry, cx + ww / 2 + 0.1, ry + 0.06, '#1b1d22');
       for (let x = cx - ww / 2; x <= cx + ww / 2 + 0.01; x += 0.12) rect(x - 0.015, ry, x + 0.015, ry + 0.9, '#1b1d22');
       g.strokeStyle = '#1b1d22';
-      g.lineWidth = 2;
+      g.lineWidth = 2 * LINE;
       for (let x = cx - ww / 2 + 0.17; x < cx + ww / 2; x += 0.34) {
         g.beginPath();
         g.arc(X(x), Y(ry + 0.45), 0.13 * PXM, 0, Math.PI * 2);
@@ -541,7 +543,7 @@ function drawRailing(g: CanvasRenderingContext2D): void {
     const x = x0 + i * step;
     g.fillRect(x - 1.5, 0, 3, h);
     // volutes en fer forgé
-    g.lineWidth = 2.5;
+    g.lineWidth = 2.5 * LINE;
     g.beginPath();
     g.ellipse(x + step / 2, h * 0.58, step * 0.36, h * 0.26, 0, 0, Math.PI * 2);
     g.stroke();

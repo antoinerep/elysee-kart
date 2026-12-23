@@ -36,7 +36,8 @@ import {
   buildArcLow,
 } from './monuments';
 import { facadeMaterial, facadeModuleGeometry } from './facade';
-import { PARIS_PASSAGE, buildPassageDecor, createPassageSigns } from './passage';
+import { PARIS_PASSAGE, buildPassageDecor, passageSigns } from './passage';
+import { buildSigns, type SignSpec } from './agency';
 import { LOUVRE, LOUVRE_VISITORS, buildLouvre } from './louvre';
 import { buildNotreDame } from './notreDame';
 import { buildEiffelGeometry, eiffelLatticeMaterial } from './eiffel';
@@ -131,6 +132,8 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   const C = (hex: number): THREE.Color => new THREE.Color(hex);
   const wrap = (s: number): number => ((s % L) + L) % L;
   const centers = layout.centers;
+  /** Enseignes peintes dans l'atlas de la ville (un seul maillage). */
+  const signs: SignSpec[] = [];
 
   /** La position (x, z) est-elle hors de toute route (marge en m au-delà des murs) ? */
   const clear = (x: number, z: number, margin: number): boolean => Math.abs(spline.lateralOf(x, z)) >= W + margin;
@@ -730,10 +733,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     // panneau d'agence (bon enfant) devant la grille
     const panel = trackFrame(track, ctx.s('elysee', 36), W + 2.4, 'facing', -0.05);
     addAgencyPanelFrame(kit, props, panel);
-    const signMesh = createAgencySign();
-    signMesh.matrixAutoUpdate = false;
-    signMesh.matrix.multiplyMatrices(panel, new THREE.Matrix4().makeTranslation(0, 3.2, 0.0));
-    track.decor.add(signMesh);
+    signs.push({ cell: 'agency', w: 4, h: 2.2, at: new THREE.Matrix4().multiplyMatrices(panel, new THREE.Matrix4().makeTranslation(0, 3.2, 0)) });
     // drapeau tricolore animé sur le toit du palais
     const flag = new GeometryBatch();
     const fm = new THREE.Matrix4();
@@ -765,8 +765,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       },
       ctx.passage.pillars,
     );
-    const signs = createPassageSigns(pd.portals);
-    if (signs) track.decor.add(signs);
+    signs.push(...passageSigns(pd.portals));
   }
 
   // -------------------------------------------------------------------------
@@ -1037,6 +1036,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     false,
   );
   for (const h of heroes) track.decor.add(h);
+  track.decor.add(buildSigns(signs));
 
   // -------------------------------------------------------------------------
   // InstancedMesh : immeubles, maisons, arbres, réverbères, bouquinistes, voitures
@@ -1122,48 +1122,4 @@ function finish(m: THREE.InstancedMesh): void {
   m.instanceMatrix.needsUpdate = true;
   if (m.instanceColor) m.instanceColor.needsUpdate = true;
   m.computeBoundingSphere();
-}
-
-/**
- * Affiche d'agence immobilière (clin d'œil bon enfant, DESIGN §7.6). Texte en CanvasTexture si un
- * DOM est disponible ; sinon (tests Node) simple panneau coloré.
- */
-function createAgencySign(): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(4, 2.2);
-  let mat: THREE.Material;
-  if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas');
-    cv.width = 512;
-    cv.height = 280;
-    const g = cv.getContext('2d');
-    if (g) {
-      g.fillStyle = '#fbf8f0';
-      g.fillRect(0, 0, 512, 280);
-      g.fillStyle = '#c8323c';
-      g.fillRect(0, 0, 512, 78);
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 54px sans-serif';
-      g.textAlign = 'center';
-      g.fillText('À LOUER', 256, 58);
-      g.fillStyle = '#1d2a4a';
-      g.font = 'bold 34px sans-serif';
-      g.fillText('Bail de 5 ans à pourvoir.', 256, 140);
-      g.font = '30px sans-serif';
-      g.fillText('Visites en avril-mai 2027.', 256, 192);
-      g.fillStyle = '#1d4fbf';
-      g.fillRect(0, 250, 171, 30);
-      g.fillStyle = '#ffffff';
-      g.fillRect(171, 250, 170, 30);
-      g.fillStyle = '#e63946';
-      g.fillRect(341, 250, 171, 30);
-    }
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    mat = new THREE.MeshBasicMaterial({ map: tex });
-  } else {
-    mat = new THREE.MeshBasicMaterial({ color: 0xfbf8f0 });
-  }
-  const m = new THREE.Mesh(geo, mat);
-  m.name = 'agencySign';
-  return m;
 }

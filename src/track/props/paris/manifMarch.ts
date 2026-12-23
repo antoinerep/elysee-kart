@@ -137,7 +137,9 @@ export interface MarchGroup {
   people: MarchSlot[];
   panels: MarchSlot[];
   figures: FigureSet;
+  /** Pancartes de TOUS les groupes (un seul maillage) et rang de chacune de celles de ce groupe. */
   texts: THREE.InstancedMesh;
+  textAt: Uint16Array;
   /** Longueur du groupe (m). */
   length: number;
   /** Dernier pas d'attente écrit (−1 : un kart était là). */
@@ -193,6 +195,9 @@ function writeUpright(a: Float32Array, i: number, x: number, y: number, z: numbe
   a[o + 14] = z;
 }
 
+/** Rayon (m) du groupe autour de son milieu : rangs serrés, ou haies ouvertes jusqu'aux murets. */
+export const GROUP_RADIUS = { closed: 18, open: 25 } as const;
+
 export class March {
   readonly groups: MarchGroup[] = [];
   readonly rows: EdgeRow[] = [];
@@ -217,11 +222,14 @@ export class March {
         gr.idle = step;
         head = headAt(gr, step * IDLE_STEP);
       }
-      this.place(gr.people, gr.figures.mesh, head, gr.figures.open);
-      this.place(gr.panels, gr.texts, head, null);
+      this.place(gr.people, gr.figures.mesh, head, gr.figures.open, null);
+      this.place(gr.panels, gr.texts, head, null, gr.textAt);
       this.spline.frameAt(head + gr.length / 2, _p, _t, _r);
-      gr.figures.mesh.boundingSphere?.center.copy(_p);
-      gr.texts.boundingSphere?.center.copy(_p);
+      const ball = gr.figures.mesh.boundingSphere;
+      if (ball) {
+        ball.center.copy(_p);
+        ball.radius = gr.idle === -1 ? GROUP_RADIUS.open : GROUP_RADIUS.closed;
+      }
     }
     for (let k = 0; k < this.rows.length; k++) {
       const row = this.rows[k];
@@ -246,7 +254,7 @@ export class March {
     return this.spline.surfaceY(s, lat > W ? W : lat < -W ? -W : lat) + 0.02;
   }
 
-  private place(slots: readonly MarchSlot[], mesh: THREE.InstancedMesh, head: number, open: THREE.InstancedBufferAttribute | null): void {
+  private place(slots: readonly MarchSlot[], mesh: THREE.InstancedMesh, head: number, open: THREE.InstancedBufferAttribute | null, at: Uint16Array | null): void {
     const a = mesh.instanceMatrix.array as Float32Array;
     const o = open ? (open.array as Float32Array) : null;
     for (let i = 0; i < slots.length; i++) {
@@ -258,7 +266,7 @@ export class March {
       // face aux karts (−tangente), puis on se tourne vers la chaussée à mesure que la haie s'ouvre
       const away = Math.atan2(-_t.x, -_t.z);
       const yaw = away + p.turn - p.side * p.face * _e.open;
-      writeUpright(a, i, _p.x + _r.x * lat - _t.x * p.lead, this.groundY(s, lat), _p.z + _r.z * lat - _t.z * p.lead, yaw, p.scale);
+      writeUpright(a, at ? at[i] : i, _p.x + _r.x * lat - _t.x * p.lead, this.groundY(s, lat), _p.z + _r.z * lat - _t.z * p.lead, yaw, p.scale);
       if (o) o[i] = _e.open;
     }
     mesh.instanceMatrix.needsUpdate = true;

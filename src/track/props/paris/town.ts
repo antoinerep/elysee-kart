@@ -5,7 +5,7 @@
  */
 import { mulberry32 } from '../../TrackBuilder';
 import type { BlockStyle } from '../common/cityBlocks';
-import { createFacadeAtlas, type AtlasCell, type FacadeAtlas, type FacadeBrush } from '../common/facadeAtlas';
+import { type AtlasCell, type FacadeBrush } from '../common/facadeAtlas';
 import type { SkylineLayer } from '../common/skyline';
 
 const STONE = '#eee3cb';
@@ -183,7 +183,7 @@ function roof(p: FacadeBrush, base: string, seam: string, dormers: boolean): voi
   }
 }
 
-const CELLS: Record<string, AtlasCell> = {
+export const TOWN_CELLS: Record<string, AtlasCell> = {
   haussA: { w: 256, h: 384, mw: 12, mh: 18, paint: (p) => haussmann(p, ['#5f2226', 'porte', '#23405e', '#355036'], STONE) },
   haussB: { w: 256, h: 384, mw: 12, mh: 18, paint: (p) => haussmann(p, ['#2d4a3c', '#7a4a20', 'porte', '#3b2f52'], '#f1e8d6') },
   haussC: { w: 256, h: 384, mw: 12, mh: 18, paint: (p) => haussmann(p, ['porte', '#8a2f2f', '#274a52', '#5b3f2a'], '#e6d8bb') },
@@ -220,10 +220,6 @@ const CELLS: Record<string, AtlasCell> = {
   roofZinc: { w: 256, h: 96, mw: 12, mh: 3.4, paint: (p) => roof(p, '#eef2f5', 'rgba(60,76,92,0.35)', true) },
   roofPlain: { w: 256, h: 96, mw: 12, mh: 3.4, paint: (p) => roof(p, '#f3f5f6', 'rgba(60,76,92,0.3)', false) },
 };
-
-export function parisAtlas(): FacadeAtlas {
-  return createFacadeAtlas(CELLS);
-}
 
 const ZINCS = [0x8c9cab, 0x8293a3, 0x97a5b1];
 

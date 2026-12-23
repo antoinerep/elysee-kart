@@ -77,36 +77,78 @@ export interface FacadeAtlas {
   uv(cell: string): readonly [number, number, number, number];
 }
 
-export function createFacadeAtlas(cells: Record<string, AtlasCell>, size = 1024): FacadeAtlas {
+/** Atlas rectangulaire à rangement serré (chaque cellule va dans le premier trou, le plus haut possible). */
+export interface DenseAtlas {
+  width: number;
+  height: number;
+}
+
+/** Coin haut gauche de chaque cellule, dans l'ordre `names` ; null si tout ne tient pas. */
+function packDense(names: readonly string[], cells: Record<string, AtlasCell>, W: number, H: number): Map<string, [number, number]> | null {
+  let free: Array<[number, number, number, number]> = [[0, 0, W, H]];
+  const at = new Map<string, [number, number]>();
+  for (const n of names) {
+    const { w, h } = cells[n];
+    let best: [number, number, number, number] | null = null;
+    for (const f of free) if (f[2] >= w && f[3] >= h && (!best || f[1] < best[1] || (f[1] === best[1] && f[0] < best[0]))) best = f;
+    if (!best) return null;
+    const [x, y] = best;
+    at.set(n, [x, y]);
+    free = free.flatMap((f): Array<[number, number, number, number]> => {
+      const [fx, fy, fw, fh] = f;
+      if (x >= fx + fw || x + w <= fx || y >= fy + fh || y + h <= fy) return [f];
+      const cut: Array<[number, number, number, number]> = [
+        [fx, fy, x - fx, fh],
+        [x + w, fy, fx + fw - x - w, fh],
+        [fx, fy, fw, y - fy],
+        [fx, y + h, fw, fy + fh - y - h],
+      ];
+      return cut.filter((c) => c[2] > 0 && c[3] > 0);
+    });
+  }
+  return at;
+}
+
+/** `size` : côté de l'atlas carré, rangé en étagères ; ou un atlas rectangulaire serré. */
+export function createFacadeAtlas(cells: Record<string, AtlasCell>, size: number | DenseAtlas = 1024): FacadeAtlas {
+  const dense = typeof size === 'number' ? null : size;
+  const W = typeof size === 'number' ? size : size.width;
+  const H = typeof size === 'number' ? size : size.height;
   const all: Record<string, AtlasCell> = {
     ...cells,
     white: { w: 32, h: 32, mw: 1, mh: 1, paint: (p) => p.rect(0, 0, 1, 1, '#ffffff') },
   };
   // rangement en étagères, des plus hautes aux plus basses
-  const names = Object.keys(all).sort((a, b) => all[b].h - all[a].h);
+  const names = Object.keys(all).sort((a, b) => all[b].h - all[a].h || (dense ? all[b].w - all[a].w : 0));
   const uv = new Map<string, readonly [number, number, number, number]>();
-  const at = new Map<string, [number, number]>();
+  const packed = dense && packDense(names, all, W, H);
+  if (dense && !packed) throw new Error(`Atlas de façades : les cellules ne tiennent pas dans ${W} × ${H} px`);
+  const at = packed ?? new Map<string, [number, number]>();
   let x = 0;
   let y = 0;
   let shelf = 0;
   for (const n of names) {
     const c = all[n];
-    if (x + c.w > size) {
-      x = 0;
-      y += shelf;
-      shelf = 0;
+    if (packed) [x, y] = packed.get(n) as [number, number];
+    else {
+      if (x + c.w > W) {
+        x = 0;
+        y += shelf;
+        shelf = 0;
+      }
+      if (y + c.h > H) throw new Error(`Atlas de façades : la cellule ${n} ne tient pas dans ${W} px`);
+      at.set(n, [x, y]);
     }
-    if (y + c.h > size) throw new Error(`Atlas de façades : la cellule ${n} ne tient pas dans ${size} px`);
-    at.set(n, [x, y]);
     const m = n === 'white' ? 12 : 1; // marge contre le débordement des mipmaps
-    uv.set(n, [(x + m) / size, 1 - (y + c.h - m) / size, (x + c.w - m) / size, 1 - (y + m) / size]);
+    uv.set(n, [(x + m) / W, 1 - (y + c.h - m) / H, (x + c.w - m) / W, 1 - (y + m) / H]);
     x += c.w;
     shelf = Math.max(shelf, c.h);
   }
   let texture: THREE.Texture | null = null;
   if (typeof document !== 'undefined') {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = size;
+    cv.width = W;
+    cv.height = H;
     const g = cv.getContext('2d');
     if (g) {
       for (const n of names) {
