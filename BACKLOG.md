@@ -41,7 +41,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | étapes A (seul) et B (camps visibles, à deux) **publiées en v0.7** ; reste C (en ligne) ; étape C **prête et testée** avec La Chambre ; **publié en v0.8 le 2026-12-23** |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | **publié le 2026-12-23** |
 | 7 | Anglais | moyenne | moyen | **en cours** (branche `anglais`, reprise sur la v0.8) : 1. système de langues, menus, réglages, salon ; 2. course, pouvoirs, sous-titres, circuits |
-| 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
+| 8 | Allemand (relecture par Juju) | moyenne | moyen | **en cours** (branche `allemand`, en parallèle de l’anglais à la demande du PO) |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
 | 10 | Tests unitaires plus rapides : garder l'essentiel, retirer les redondants, mesurer avant/après | basse | moyen | à faire (demande du PO, non prioritaire) |
 | 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) ; **fait** (courbe 2,5, montée 2,8/s) ; **publié en v0.8 le 2026-12-23** |
@@ -60,7 +60,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 44 | **Lyon, Fête des Lumières** (demande du PO) : lumignons multicolores aux fenêtres et le long de la piste, plus présents que les fenêtres éclairées ; façades et monuments illuminés avec des animations multicolores ; projecteurs balayant le ciel | haute | moyen | **publiée le 2026-12-23** |
 | 45 | Gyroscope : sans doute trop vif lui aussi (32 % de braquage à mi-inclinaison) et lié par erreur à la sensibilité du joystick ; attendre les retours du test en famille | moyenne | faible | à faire |
 | 46 | **Rangement des écrans** (demande du PO) : menu de pause mobile trop chargé ; bouton « Retour » du salon en ligne mobile placé autrement que les autres ; chercher les autres écrans en désordre et les écarts de cohérence | haute | moyen | revue faite (`docs/REVUE-ECRANS.md`), corrections **faites** ; **publié en v0.8 le 2026-12-23** |
-| 47 | **Mode relais** (demande du PO, non prioritaire) : par équipes de deux, chacun court à son tour ; règles à écrire et à montrer au PO avant de coder | basse | moyen | à faire |
+| 47 | **Mode relais** (demande du PO, non prioritaire) : par équipes de deux, chacun court à son tour ; règles à écrire et à montrer au PO avant de coder | moyenne | moyen | **en cours** à la demande du PO (branche `relais`) : règles, puis code |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
