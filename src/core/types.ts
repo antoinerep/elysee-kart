@@ -171,6 +171,11 @@ export interface TrackData {
    */
   updateCrowd?(raceTime: number, karts: readonly THREE.Vector3[], count: number): void;
   /**
+   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille). Appelé par `RaceManager`
+   * au début de chaque course : retiré en Conjugaison, où une bonne voie ne doit jamais freiner.
+   */
+  setRoadHazards?(on: boolean): void;
+  /**
    * Orchestre de rue du circuit (ajout agent-track-artist, optionnel) — source sonore à spatialiser. Fixe pendant la
    * course ; déjà symétrisé en miroir. Présent sur Paris en grève : « Orchestre du Nouveau Monde ».
    */

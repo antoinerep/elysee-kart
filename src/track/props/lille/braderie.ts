@@ -106,6 +106,7 @@ function shellsByRange(mesh: THREE.InstancedMesh): void {
 /** Zone de sol des tas de la chaussée : seul effet de jeu de la variante. */
 export function installRoadHeaps(track: BuiltTrack, heaps: RoadHeaps): void {
   const base = track.sampleGround.bind(track);
+  track.setRoadHazards = (on) => heaps.setEnabled(on);
   track.sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = base(x, z);
     if (hit && (hit.surface === 'road' || hit.surface === 'cobbles') && heaps.contains(x, z)) {

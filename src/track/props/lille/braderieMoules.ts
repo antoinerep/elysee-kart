@@ -206,6 +206,8 @@ gl_Position = projectionMatrix * mvPosition;
 
 export class RoadHeaps {
   readonly mesh: THREE.InstancedMesh;
+  /** Faux : tas retirés de la chaussée (mode Conjugaison). */
+  private enabled = true;
   /** Centre (monde), direction de la piste. */
   readonly centers: ReadonlyArray<{ x: number; y: number; z: number; tx: number; tz: number }>;
   /** Nombre de passages vus par tas (tests, son). */
@@ -299,7 +301,13 @@ export class RoadHeaps {
     return this.at(x, z, 0) >= 0;
   }
 
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    this.mesh.visible = on;
+  }
+
   private at(x: number, z: number, margin: number): number {
+    if (!this.enabled) return -1;
     const A = T.BRADERIE_HEAP_HALF_LENGTH + margin;
     const B = T.BRADERIE_HEAP_HALF_WIDTH + margin;
     const cs = this.centers;

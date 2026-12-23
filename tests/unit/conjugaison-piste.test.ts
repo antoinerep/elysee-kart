@@ -17,6 +17,7 @@ import { CONJ_RETRY_GAP, type Outcome, type Question } from '../../src/conjugais
 import { CONJ_LEVELS, type ConjLevel } from '../../src/conjugaison/verbs';
 import * as T from '../../src/physics/tuning';
 import { TRACK_REGISTRY, trackVariants } from '../../src/track/registry';
+import type { LilleTrack } from '../../src/track/cities/lille';
 import { straightTrack } from './aiHelpers';
 import { decorIn } from './helpers/gateClearance';
 import { ringTrack } from './helpers/ringTrack';
@@ -36,6 +37,7 @@ const built: Built[] = [];
 beforeAll(() => {
   for (const e of TRACK_REGISTRY)
     if (e.create) for (const v of trackVariants(e.meta)) built.push({ id: e.meta.id, variant: v, track: e.create({ variant: v }) });
+  for (const b of built) b.track.setRoadHazards?.(false); // comme RaceManager en Conjugaison
 }, 300_000);
 const trackOf = (id: string): TrackData => (built.find((b) => b.id === id && b.variant === 'normal') as Built).track;
 
@@ -90,6 +92,15 @@ describe('conjugaison : placement des portiques (test 6)', () => {
       if (groups.length > 0) expected[`${id}:${variant}`] = groups;
     }
     expect(short).toEqual(expected);
+  });
+
+  it('retire les tas de moules de la chaussée en Conjugaison, et les rend aux autres courses', () => {
+    const t = (built.find((b) => b.id === 'lille' && b.variant === 'braderie') as Built).track as LilleTrack;
+    const { x, z } = (t.braderie as NonNullable<LilleTrack['braderie']>).heaps.centers[0];
+    expect(t.sampleGround(x, z)?.surface).not.toBe('offroad');
+    t.setRoadHazards?.(true);
+    expect(t.sampleGround(x, z)?.surface).toBe('offroad');
+    t.setRoadHazards?.(false);
   });
 
   it('donne deux fois le même calcul, et le même en miroir', () => {

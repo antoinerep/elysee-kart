@@ -784,6 +784,8 @@ Les positions sont une fonction pure du temps de course et des karts : tous les 
 
 #### 7.0.0 bis La Braderie de Lille
 
+En mode Conjugaison, les six tas de la chaussée sont retirés (`TrackData.setRoadHazards(false)`) : une bonne voie ne doit jamais freiner. Ceux du décor restent.
+
 Code : `src/track/props/lille/braderie*.ts`. Tout le décor est derrière les murets : les façades reculent de 4,4 m (`BRADERIE_SETBACK`) pour laisser la place aux étals.
 
 | Réglage | Valeur | Rôle |

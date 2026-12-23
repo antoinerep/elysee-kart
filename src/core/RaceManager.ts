@@ -393,6 +393,7 @@ export class RaceManager {
     this.updateProgress();
     this.updateRanks();
     this.items = makeItems(this.ctx);
+    track.setRoadHazards?.(!opts.conjugaison);
     this.conjugaison = opts.conjugaison
       ? new ConjugaisonMode(opts.conjugaison, track, this.racers, this.karts, this.laps, opts.difficulty, seed, (e) => this.onEvent(e))
       : null;
