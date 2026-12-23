@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import type { Difficulty, ItemKind, RacerState, TrackData } from '../../src/core/types';
 import { RaceManager } from '../../src/core/RaceManager';
+import { pickOpponents } from '../../src/data/characters';
 import { createBotBrain } from '../../src/ai/BotDriver';
 import { getTrackSampler } from '../../src/ai/trackSampler';
 import { createItemSystem } from '../../src/items/ItemSystem';
@@ -311,7 +312,7 @@ describe('Immunité étoilée', () => {
 describe('En course (RaceManager)', () => {
   it('fusée à cheval sur la ligne d’arrivée : tour compté une fois, portes validées, 8 karts sans incident', () => {
     const track = TRACK_REGISTRY.find((e) => e.meta.id === 'berlin')!.create!();
-    const rm = new RaceManager(new Scene(), track, { playerCharacterId: 'philippe', difficulty: '150cc', laps: 2, seed: 5, skipCountdown: true, demo: true }, { createBotBrain, createItemSystem });
+    const rm = new RaceManager(new Scene(), track, { playerCharacterId: 'philippe', difficulty: '150cc', laps: 2, seed: 5, skipCountdown: true, demo: true, opponentIds: pickOpponents('philippe', 7).map((c) => c.id) }, { createBotBrain, createItemSystem });
     let used = false;
     let laps = 0;
     for (let i = 0; i < 200 / DT && rm.phase !== 'finished'; i++) {

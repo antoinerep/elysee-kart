@@ -10,6 +10,7 @@ import { Scene } from 'three';
 import type { BotBrain, Difficulty, RaceContext, RacerState, TrackData } from '../../../src/core/types';
 import { RaceManager } from '../../../src/core/RaceManager';
 import { createBotBrain } from '../../../src/ai/BotDriver';
+import { pickOpponents } from '../../../src/data/characters';
 import { FIXED_DT } from '../../../src/physics/tuning';
 
 /** Humain scripté : expert bridé à `pace` × vmax courante. */
@@ -80,7 +81,9 @@ function sec(dm: number, vref: number): number {
 export function runPackRace(track: TrackData, diff: Difficulty, opts: PackSimOptions = {}): PackSimResult {
   const humans = opts.humans ?? 1;
   const co = ['attal', 'glucksmann', 'merkel'].slice(0, humans - 1);
-  const raceOpts: Record<string, unknown> = { playerCharacterId: 'philippe', difficulty: diff, laps: opts.laps ?? 3, seed: opts.seed ?? 7, coPlayerCharacterIds: co };
+  const raceOpts: Record<string, unknown> = { playerCharacterId: 'philippe', difficulty: diff, laps: opts.laps ?? 3, seed: opts.seed ?? 7, coPlayerCharacterIds: co,
+    // Peloton de référence (celui du calibrage) : le tirage au sort ne doit pas déplacer les mesures.
+    opponentIds: pickOpponents(['philippe', ...co], 7).map((c) => c.id) };
   if (opts.packControl !== undefined) raceOpts.packControl = opts.packControl;
   const rm = new RaceManager(new Scene(), track, raceOpts as unknown as ConstructorParameters<typeof RaceManager>[2], { createBotBrain });
   const drivers: BotBrain[] = [];

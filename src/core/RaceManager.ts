@@ -24,6 +24,7 @@ import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/col
 import { updateSlipstream } from '../physics/slipstream';
 import * as T from '../physics/tuning';
 import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
+import { mulberry32 } from './rng';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
 import { CoinSystem } from '../coins/CoinSystem';
 import { humanColor } from './humans';
@@ -56,6 +57,7 @@ export interface RaceOptions {
    * d'une course à l'autre. Les humains sont ignorés ; complété par `pickOpponents` s'il en manque.
    */
   opponentIds?: string[];
+  /** Graine de la course (bots, objets, tirage des adversaires). Absente = roster par défaut, dans l'ordre (tests). */
   seed?: number;
   /**
    * Mode Bataille (src/battle) — règles remplaçant tours / checkpoints / classement / arrivée et le rubber-banding.
@@ -113,17 +115,6 @@ interface RacerInternal {
 }
 
 const NEUTRAL: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false };
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function wrapT(d: number): number {
   if (d > 0.5) return d - 1;
@@ -250,11 +241,8 @@ export class RaceManager {
     const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.bots ?? T.RACE_RACERS - humans));
     const humanSet = new Set(humanChars.map((c) => c.id));
     const forced = (opts.opponentIds ?? []).filter((id, i, a) => !humanSet.has(id) && a.indexOf(id) === i && CHARACTERS.some((c) => c.id === id)).map(getCharacter);
-    const forcedSet = new Set(forced.map((c) => c.id));
-    const opponents = [
-      ...forced,
-      ...pickOpponents(player.id, T.RACE_RACERS + humans).filter((c) => !humanSet.has(c.id) && !forcedSet.has(c.id)),
-    ].slice(0, botCount);
+    // Tirage : graine de la course + ensemble des humains (jamais leur ordre), donc la même liste sur tous les postes en ligne.
+    const opponents = [...forced, ...pickOpponents([...humanSet, ...forced.map((c) => c.id)], botCount, opts.seed)].slice(0, botCount);
     const total = botCount + humans;
     const grid = track.gridSlots && track.gridSlots.length >= total ? track.gridSlots : computeFallbackGrid(track, total);
     // Plusieurs humains : ils partent en dernier, dans un ordre tiré au sort (DESIGN §12.1). Solo : aucun tirage.

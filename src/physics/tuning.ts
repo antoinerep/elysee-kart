@@ -524,8 +524,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v3 : vol plané (bits F_GLIDE* et octets réservés du SNAPSHOT, physique différente).
  * v4 : fusée et étoile (bits F_ROCKET / F_STAR, deux codes d'objets de plus).
  * v5 : pouvoirs de src/items/powers (événement `signature` avec `fx`) : un invité plus ancien ne verrait ni piquet ni fondue.
+ * v6 : adversaires tirés au sort avec la graine de la course : un invité plus ancien afficherait d'autres bots.
+ * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 5;
+export const NET_PROTOCOL_VERSION = 6;
 /** Quantification du temps de vol plané (s) dans un SNAPSHOT (1 octet). */
 export const NET_GLIDE_TIME_QUANT = 0.02;
 /**
