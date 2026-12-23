@@ -1,0 +1,57 @@
+/** Mode Fluide : le décor s'allège, la piste et ce qui compte pour jouer restent. */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { FluidDecor, fluidRule, type FluidTier } from '../../src/render/FluidDecor';
+import { TRACK_REGISTRY, trackVariants } from '../../src/track/registry';
+
+const triangles = (root: THREE.Object3D): number => {
+  let n = 0;
+  root.traverse((o) => {
+    const m = o as THREE.InstancedMesh;
+    if (!m.isMesh || o.layers.mask === 0) return;
+    n += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1);
+  });
+  return n;
+};
+
+describe('règles', () => {
+  it('ce qui compte pour jouer n’est jamais retiré', () => {
+    for (const n of ['lille:braderie:tas', 'etoileTraffic', 'parisGround', 'paves', 'scooters', 'berlinTram', 'bxlTram', 'fiat500', 'vespa', 'drawbridge-deck', 'towerBridgeLeaf', 'marseille:water', 'veniseWater', 'terrain', 'structures', 'houses', 'straddle-carriers', 'chambreToys'])
+      expect(fluidRule(n), n).toBe('keep');
+    expect(fluidRule('passants:kiez')).toBe('everywhere');
+    expect(fluidRule('paris:cortege')).toBe('crowd');
+    expect(fluidRule('lille:braderie:etals:4')).toBe('sector');
+  });
+});
+
+describe('sur les vrais circuits', () => {
+  for (const [id, variant, target] of [['paris', 'strike', 0.45], ['lille', 'braderie', 0.55], ['hambourg', 'hafenfest', 0.8]] as const)
+    it(`${id}:${variant} : le dernier palier garde au plus ${target * 100} % des triangles, puis tout revient`, () => {
+      const e = TRACK_REGISTRY.find((x) => x.meta.id === id)!;
+      const track = e.create!({ variant });
+      const f = new FluidDecor(track.root);
+      const full = triangles(track.root);
+      const fixed = triangles(track.root) - triangles(track.root.getObjectByName('decor')!);
+      const at = (t: FluidTier): number => {
+        f.setTier(t);
+        f.update(track.spawn.position);
+        return triangles(track.root);
+      };
+      const n = [at(1), at(2), at(3)];
+      expect(n[0]).toBeLessThan(full);
+      expect(n[1]).toBeLessThan(n[0]);
+      expect(n[2]).toBeLessThanOrEqual(n[1]);
+      expect(n[2] / full).toBeLessThan(target);
+      expect(triangles(track.root) - triangles(track.root.getObjectByName('decor')!)).toBe(fixed);
+      f.setTier(0);
+      expect(triangles(track.root)).toBe(full);
+    }, 60_000);
+
+  it('chaque ville a un groupe `decor` que le mode peut alléger', () => {
+    for (const e of TRACK_REGISTRY) {
+      if (!e.create || e.meta.id === 'test') continue;
+      expect(trackVariants(e.meta).length).toBeGreaterThan(0);
+      expect(new FluidDecor(e.create().root).size, e.meta.id).toBeGreaterThan(0);
+    }
+  }, 120_000);
+});

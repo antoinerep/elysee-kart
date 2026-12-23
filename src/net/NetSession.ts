@@ -9,6 +9,8 @@ import type { RaceManager, RaceOptions } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
 import { CHARACTERS, drawable, getCharacter } from '../data/characters';
 import {
+  FIXED_DT,
+  NET_TICK_STEPS,
   NET_HOST_GRACE,
   NET_LOCAL_PLAYERS_MAX,
   NET_MAX_HUMANS,
@@ -36,6 +38,8 @@ import { teamScore } from '../core/teams';
 import { provisionalLine, TEAM_LOBBY_TEXTS } from '../ui/teamTexts';
 import { isAssisted } from '../ui/a11yPrefs';
 import type { NetTransport } from './transport';
+import { LagMonitor, devicePower, parsePower, type DevicePower } from './health';
+import { shouldUseMobile } from '../mobile/detect';
 import { roomId } from './roomCode';
 import { parseVariantTrackId } from '../track/variants/ids';
 import type { LobbyDirectory } from './lobbyDirectory';
@@ -57,6 +61,11 @@ export interface NetGameApi {
   setNetResultsNote?(text: string): void;
   /** Des joueurs roulent-ils encore ? (boutons du classement provisoire) */
   setNetRacing?(racing: boolean): void;
+  /** Appelé à chaque image de course : durée et intervalle visé (ms). */
+  onNetFrame?: ((ms: number, budgetMs: number) => void) | null;
+  /** Cadence de la dernière course sur ce poste (0 = aucune) et limite choisie. */
+  readonly raceFps?: number;
+  readonly fpsCap?: number;
 }
 
 /** Infos d'une émote reçue. */
@@ -85,6 +94,8 @@ export interface LobbyPlayer {
   duo?: SeatDuo | null;
   /** Coalitions : choix de camp du J1 du poste (celui du J2 est dans `duo`). Sans effet si son pilote a un camp. */
   team?: TeamChoice;
+  /** Puissance du poste (`src/net/health.ts`) : sert à conseiller un autre hôte. Absent = version plus ancienne. */
+  power?: DevicePower;
   /** Joint par le relais de secours (posé par l'hôte, affichage). */
   relay?: boolean;
 }
@@ -309,14 +320,52 @@ export class NetSession {
     await t.join(roomId(this.code));
     if (this.isHost) {
       this.state.hostId = this.selfId;
-      this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true, assist: isAssisted(0), team: this.wantedTeam });
+      this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true, assist: isAssisted(0), team: this.wantedTeam, power: this.power });
       if (this.wantDuo) this.applyDuo(this.state.players[0], this.wantDuo);
       this.onState(this.state);
     } else {
       this.sendHello(null);
     }
     this.timer = setInterval(() => this.tick(), 250);
+    this.game.onNetFrame = (ms, budget) => this.lag.frame(ms, budget);
     window.addEventListener('keydown', this.emoteKeys);
+  }
+
+  /** Puissance de ce poste, revue après chaque course. */
+  private get power(): DevicePower {
+    return devicePower(shouldUseMobile(), typeof navigator === 'undefined' ? undefined : navigator.hardwareConcurrency, this.game.raceFps, this.game.fpsCap);
+  }
+
+  /** Origine du lag en course ('' = aucun) ; mesurée une fois par seconde. */
+  readonly lag = new LagMonitor();
+  private lagAt = 0;
+  private lagTick = -1;
+  private hostSaysSlow = false;
+
+  private watchLag(now: number): void {
+    const dt = (now - this.lagAt) / 1000;
+    if (dt < 1) return;
+    this.lagAt = now;
+    const d = this.driver;
+    if (!d || !this.inRaceLocal || d.freeze.frozen || !d.debug.started || dt > NET_STALL_MIN + 1) {
+      this.lag.reset();
+      this.lagTick = -1;
+      return;
+    }
+    const tick = d.debug.hostTick ?? -1;
+    const t = this.transport;
+    const changed = this.lag.second({
+      rtt: this.isHost ? this.maxRtt(true) : this.hostRtt(),
+      jitter: d.debug.jitter ?? 0,
+      hostRate: this.isHost || this.lagTick < 0 ? -1 : ((tick - this.lagTick) * FIXED_DT * NET_TICK_STEPS) / dt,
+      hostSaysSlow: this.hostSaysSlow,
+      relayed: !this.isHost && this.relayed,
+      clogged: this.isHost ? this.state.players.some((p) => !p.host && t.clogged?.(p.id)) : (t.clogged?.(this.hostPeer) ?? false),
+    });
+    this.lagTick = tick;
+    if (!changed) return;
+    this.addLog(`Lag : ${this.lag.cause || 'terminé'}`);
+    if (this.isHost) this.sendJson(null, { t: 'hostLag', on: this.lag.cause === 'device' });
   }
 
   private now(): number {
@@ -329,7 +378,7 @@ export class NetSession {
   }
 
   private sendHello(peer: string | null): void {
-    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), team: this.wantedTeam, duo: this.wantDuo, race: this.inRaceLocal ? this.raceSeed : undefined });
+    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), team: this.wantedTeam, duo: this.wantDuo, power: this.power, race: this.inRaceLocal ? this.raceSeed : undefined });
   }
 
   /* ───────────────────────── Pairs ───────────────────────── */
@@ -472,7 +521,7 @@ export class NetSession {
         const name = sanitizeName(String(m.name ?? ''));
         this.addLog(`Invité ${gone ? 'revenu' : 'accepté'} : ${name}${this.state.inRace && !gone ? ' (course en cours : attend la suivante)' : ''}`);
         // Prêt par défaut : l'hôte peut lancer dès qu'un invité est là (il peut repasser « Pas prêt »).
-        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(gone?.char ?? String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true, team: gone ? gone.team : parseTeam(m.team) };
+        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(gone?.char ?? String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true, team: gone ? gone.team : parseTeam(m.team), power: parsePower(m.power) };
         this.fit(pl, id, 0, taken);
         players.push(pl);
         const duo = gone ? (gone.duo ?? null) : parseDuo(m.duo);
@@ -898,6 +947,8 @@ export class NetSession {
     this.endPause();
     this.game.setNetResultsNote?.('');
     this.sendJson(null, { t: 'toLobby' });
+    const me = this.me;
+    if (me) me.power = this.power; // la course a montré ce que ce poste sait tenir
     this.broadcastState();
   }
 
@@ -1043,6 +1094,9 @@ export class NetSession {
       case 'idle':
         if (typeof m.left === 'number') this.onIdle(m.s === 1 ? 1 : 0, m.left);
         return;
+      case 'hostLag':
+        this.hostSaysSlow = m.on === true;
+        return;
       case 'ev':
       case 'results':
         if (this.driver instanceof ClientRaceDriver) this.driver.onJson(m);
@@ -1079,6 +1133,7 @@ export class NetSession {
       ...(lineup ? { fixedTeams: drvPerm.toGlobal.map((g) => lineup.teams[g]), opponentIds: lineup.bots } : {}),
     };
     this.raceSeed = Number(m.seed);
+    this.hostSaysSlow = false;
     this.myGlobals = mine;
     this.toLocal = drvPerm.toLocal;
     this.endPause();
@@ -1231,6 +1286,8 @@ export class NetSession {
       sendFast: (peer, buf, len) => this.transport.send(peer ?? (this.isHost ? null : this.hostPeer || null), 'fast', buf, len),
       sendJson: (peer, msg) => this.sendJson(peer, msg),
       rtt: () => (this.isHost ? this.maxRtt(true) : this.hostRtt()),
+      rttOf: (peer) => (this.transport.path?.(peer) === 'relay' ? 0 : (this.peers.get(peer)?.rtt ?? 0)),
+      clogged: (peer) => this.transport.clogged?.(peer) ?? false,
       relayGap: (peer) => this.transport.relayGap?.(peer ?? this.hostPeer) ?? 0,
       now: () => this.now(),
     };
@@ -1295,6 +1352,7 @@ export class NetSession {
     if (this.closed) return;
     const now = this.now();
     this.forgiveStall(now);
+    this.watchLag(now);
     if (now - this.lastPing >= NET_PING_INTERVAL * 1000) {
       this.lastPing = now;
       const len = encodePing(this.pingBuf, now);
@@ -1364,6 +1422,7 @@ export class NetSession {
     this.directory?.unannounce();
     this.directory = null;
     if (this.timer) clearInterval(this.timer);
+    this.game.onNetFrame = null;
     window.removeEventListener('keydown', this.emoteKeys);
     this.transport.close();
     const wasRacing = this.inRaceLocal;
@@ -1405,6 +1464,7 @@ export class NetSession {
       frozen: this.driver?.freeze.frozen ?? false,
       peers,
       ping: this.ping,
+      lag: this.lag.cause,
       clockOffset: Math.round(this.clock.offset),
       bytesOutPerSec: this.rate.out,
       bytesInPerSec: this.rate.in,

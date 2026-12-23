@@ -51,7 +51,7 @@ describe('retour en course — pilote de l’hôte', () => {
     expect(s.race.racers[1].input.throttle).toBeGreaterThan(0.9);
     expect(s.fast).toContain('A');
     // Plus rien reçu : neutre, donc plus de stagiaire aux commandes.
-    s.run(T.NET_INPUT_HOLD + 0.2);
+    s.run(T.NET_INPUT_QUEUE_MAX / 60 + T.NET_INPUT_HOLD + 0.1);
     expect(s.race.racers[1].input.throttle).toBe(0);
   });
 

@@ -14,7 +14,7 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
-import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
+import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
 import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
@@ -59,7 +59,7 @@ import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
-import { ECO_FPS, GraphicsQuality, wantsAntialias } from '../render/Quality';
+import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MIN, FLUID_FX_FAR } from '../render/Quality';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from './framePlan';
@@ -76,7 +76,11 @@ import { OPTIONS_ENTRIES, SPLIT_ENTRY } from '../ui/menuTexts';
 import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
 import { installCheaperShadows } from '../render/shadowShader';
 import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
+import { ShadowPause } from '../render/ShadowPause';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
+import { shouldUseMobile } from '../mobile/detect';
+import { FluidDecor } from '../render/FluidDecor';
+import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, releaseTrack, staleTracks } from './trackMemory';
 import { warmupShaders } from '../render/warmup';
 import { BattleMode } from '../battle/BattleMode';
 import { ARENA_ID, createArena, type ArenaTrack } from '../battle/arena';
@@ -421,6 +425,14 @@ export class Game {
         this.lodQuality = s;
         if (this.track) this.split.scaleLods(this.track.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * s);
       },
+      onFluid: (tier, fog) => {
+        this.fluidFog = fog;
+        if (tier > 0) this.fluidDecor ??= new FluidDecor(this.track.root);
+        this.fluidDecor?.setTier(tier);
+        if (this.track) this.applyFog();
+        if (tier < 2) for (const m of this.models) m.setLod(0);
+      },
+      onShadowPass: (on) => this.shadowPause.set(!on),
     });
     this.graphics.onChange = () => this.activity.wake();
     this.activity.onWake = () => this.wakeUp();
@@ -765,7 +777,11 @@ export class Game {
 
   private loadTrack(id: string): TrackData {
     const cached = this.trackCache.get(id);
-    if (cached) return cached;
+    if (cached) {
+      this.trackCache.delete(id); // le plus récent passe en dernier
+      this.trackCache.set(id, cached);
+      return cached;
+    }
     // Variantes (agent-track-artist) : identifiant composite `lyon:mirror` → circuit `lyon`, variante `mirror`.
     const pv = parseVariantTrackId(id);
     const entry = this.deps.tracks.find((t) => t.id === pv.trackId && t.create) ?? this.deps.tracks.find((t) => t.create);
@@ -779,10 +795,46 @@ export class Game {
     return tr;
   }
 
+  /** En ligne (src/net) : durée et intervalle visé de chaque image de course. */
+  onNetFrame: ((ms: number, budgetMs: number) => void) | null = null;
+
+  /** Mode Fluide (en ligne) : décor allégé du circuit courant, brouillard rapproché, passe d'ombres suspendue. */
+  private fluidDecor: FluidDecor | null = null;
+  private fluidFog = 1;
+  private readonly shadowPause = new ShadowPause();
+
+  /** Brouillard du circuit, rapproché en écran partagé et en mode Fluide. */
+  private applyFog(): void {
+    const fog = this.scene.fog;
+    if (!(fog instanceof THREE.Fog)) return;
+    const env = this.track.environment;
+    const near = env?.fogNear ?? 120;
+    const far = env?.fogFar ?? 520;
+    const split = this.split.layout !== 'none';
+    fog.far = far * (split ? SPLIT_FOG_MULT : 1);
+    if (this.fluidFog < 1) fog.far = Math.min(fog.far, Math.max(FLUID_FOG_MIN, fog.far * this.fluidFog));
+    fog.near = split ? Math.min(near, fog.far * 0.5) : this.fluidFog < 1 ? Math.min(near, fog.far * 0.4) : near;
+  }
+
+  /** Libère les circuits joués il y a le plus longtemps (`trackMemory.ts`). */
+  private forgetTracks(): void {
+    for (const key of staleTracks(this.trackCache, shouldUseMobile() ? TRACKS_KEPT_MOBILE : TRACKS_KEPT, this.track)) {
+      const old = this.trackCache.get(key);
+      this.trackCache.delete(key);
+      if (!old) continue;
+      const alive: THREE.Object3D[] = [this.scene];
+      for (const t of this.trackCache.values()) alive.push(t.root);
+      releaseTrack(old.root, alive);
+      this.minimap.forget(old);
+      if (old === this.battleArena) this.battleArena = null;
+    }
+  }
+
   private applyEnvironment(): void {
     const env = this.track.environment ?? { skyColor: 0x9fd4ff, fogColor: 0xbfe3ff, fogNear: 120, fogFar: 520 };
     this.scene.background = new THREE.Color(env.skyColor);
     this.scene.fog = new THREE.Fog(env.fogColor, env.fogNear, env.fogFar);
+    if (this.fluidFog < 1) this.applyFog();
     // Variantes (agent-track-artist) : éclairage du circuit (nuit, pluie), sinon valeurs par défaut.
     const l = env.light;
     this.sun.color.setHex(l ? l.sunColor : 0xfff3dc);
@@ -797,9 +849,14 @@ export class Game {
     const next = this.loadTrack(id);
     if (next === this.track) return;
     this.scene.remove(this.track.root);
+    const tier = this.graphics.fluidTier;
+    this.fluidDecor?.setTier(0); // rend au circuit gardé en mémoire tout son décor
+    this.fluidDecor = tier > 0 ? new FluidDecor(next.root) : null;
+    this.fluidDecor?.setTier(tier);
     this.track = next;
     this.trackId = id;
     this.scene.add(next.root);
+    this.forgetTracks();
     this.applyEnvironment();
     this.split.scaleLods(next.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * this.lodQuality);
   }
@@ -1482,7 +1539,7 @@ export class Game {
 
   /** Limite en vigueur : celle du joueur, ou celle de l'économie de batterie si elle est plus basse. */
   private get playerFps(): number {
-    return this.graphics.eco ? effectiveFps(this.fpsCap, ECO_FPS) : this.fpsCap;
+    return effectiveFps(this.fpsCap, this.graphics.eco ? ECO_FPS : this.graphics.fpsCap);
   }
 
   /** Économie de batterie : 30 images par seconde et qualité Basse, mémorisée. */
@@ -1887,9 +1944,10 @@ export class Game {
       const inp = virtual ?? polled;
       const inp2 = virtual2 ?? polled2;
       this.otherInputs[0] = inp2;
-      this.acc += dt;
+      this.acc += net ? Math.min(rawDt, NET_CATCHUP_MAX) : dt;
       let steps = 0;
-      while (this.acc >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
+      // En ligne : le retard se rattrape, dans la limite d'un temps de calcul par image (voir NET_CATCHUP_MAX).
+      while (this.acc >= FIXED_DT && (steps < MAX_STEPS_PER_FRAME || (net !== null && performance.now() - workStart < NET_STEP_BUDGET_MS))) {
         // Accessibilité : aides à la conduite appliquées à l'input (aussi envoyé tel quel en ligne).
         const ain = crew && inp2 ? this.crewInput(crew, inp, inp2) : this.assistInput(0, inp);
         if (duo) this.otherInputs[0] = inp2 ? this.assistInput(1, inp2) : null;
@@ -1911,7 +1969,8 @@ export class Game {
           inp2.trick = false;
         }
       }
-      if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+      if (net) this.acc = Math.min(this.acc, NET_CATCHUP_MAX);
+      else if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
       race.conjugaison?.prepare(); // la question suivante se tire entre deux images, jamais dans un pas
       if (inRace && this.readQuestions) this.readConjugaison();
       net?.frame(dt);
@@ -1972,11 +2031,12 @@ export class Game {
 
     // Interpolation du visuel de tous les karts
     const cur = this.race;
-    const alpha = playing || net ? this.acc / FIXED_DT : 1;
+    const alpha = playing || net ? Math.min(1, this.acc / FIXED_DT) : 1;
     const vdt = playing ? dt : 0;
     const camPos = _camPos.copy(this.cameraRig.camera.position);
     const splitView = this.split.layout !== 'none';
-    const fxFar = splitView ? SPLIT_FX_FAR : FX_FAR;
+    const tier = this.graphics.fluidTier;
+    const fxFar = Math.min(splitView ? SPLIT_FX_FAR : FX_FAR, tier >= 2 ? FLUID_FX_FAR : Infinity);
     let playerYaw = 0;
     const hz = getHazards(cur.track);
     for (let i = 0; i < cur.karts.length; i++) {
@@ -1995,6 +2055,7 @@ export class Game {
       const m = this.models[i];
       m.update(k, rp, yaw, vdt);
       const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
+      if (tier >= 2 && !splitView) m.setLod(d > FLUID_FACE_DIST ? 2 : 0);
       if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
       const tag = this.tags[i];
       const lift = m.canopy.openness * GLIDE_VISUAL_TAG_LIFT;
@@ -2058,7 +2119,8 @@ export class Game {
     const sigReady = live && me.signatureCharge >= 1 && me.signatureActiveTime <= 0 && this.telegraph.hasSignatureShape;
     this.telegraph.update(sigReady ? 'sig' : live && me.item === 'coalition' ? 'item' : '', pPos, playerYaw, this.time);
     this.track.update?.(vdt, this.time);
-    this.track.updateCrowd?.(cur.raceTime, this.renderPos, cur.karts.length); // cortège de Paris en grève (visuel)
+    this.fluidDecor?.update(this.cameraRig.camera.position, splitView ? this.split.rigs[1].camera.position : null);
+    if (tier < 2) this.track.updateCrowd?.(cur.raceTime, this.renderPos, cur.karts.length); // cortège de Paris en grève (visuel)
     this.track.updateShow?.(cur.raceTime, leadLaps(cur, this.track.length), cur.laps); // fête du port de Hambourg (visuel)
     cur.items.render?.(alpha, this.time);
     this.coinView?.render(this.time);
@@ -2100,6 +2162,7 @@ export class Game {
       }
     } else if (plan.draw) this.drawScene();
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
+    if (net && playing && !document.hidden) this.onNetFrame?.(rawDt * 1000, this.limiter.budgetMs);
     if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart + this.gpu.ms, this.limiter.budgetMs);
   }
 
@@ -2119,6 +2182,7 @@ export class Game {
   }
 
   private drawScene(): void {
+    this.split.shadowPass = this.shadowPause.apply(this.renderer, this.sun);
     this.emptyPools?.sync();
     this.gpu.begin();
     if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags);
@@ -2297,6 +2361,7 @@ export class Game {
     // Conjugaison : aucun nom devant les réponses tant qu'une question ou son résultat est affiché.
     const conj = this.race.conjugaison;
     const noTags = conj !== null && (conj.visible || conj.messageTime > 0);
+    const fluid = this.graphics.fluidTier >= 2;
     for (let i = 0; i < this.models.length; i++) {
       _kCenter.copy(this.renderPos[i]);
       _kCenter.y += KART_CENTER_Y;
@@ -2306,7 +2371,7 @@ export class Game {
       let o = m.opacity + (target - m.opacity) * blend;
       if (Math.abs(o - target) < 0.01) o = target;
       if (o !== m.opacity) m.setOpacity(o);
-      const hide = noTags || shouldHideTag(cam, _pCenter, _kCenter, occ);
+      const hide = noTags || (fluid && this.tags[i]?.kind === 'bot') || shouldHideTag(cam, _pCenter, _kCenter, occ);
       const tag = this.tags[i];
       if (tag && hide !== this.tagHidden[i]) {
         this.tagHidden[i] = hide;
