@@ -14,6 +14,7 @@ import { CHARACTERS } from '../data/characters';
 import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS, TEAM_SIZE } from '../physics/tuning';
 import { screenBar } from '../ui/screenBar';
 import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
+import { betterHost } from './health';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
 import { randomTrackId } from './randomTrack';
@@ -60,6 +61,8 @@ export interface OnlineGameApi extends NetGameApi, PauseHost {
   /** Actions de menu (manette) quand le salon est ouvert. */
   menuDelegate?: ((a: MenuAction) => boolean) | null;
 }
+
+const LAG_KEYS = { device: 'net.lagDevice', host: 'net.lagHost', network: 'net.lagNetwork' } as const;
 
 /** Textes du choix « 1 ou 2 joueurs sur ce poste » (regroupés pour la traduction). */
 const DUO_TEXT = {
@@ -207,6 +210,7 @@ export class LobbyUI {
   private readonly topToast: HTMLElement;
   private topToastTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly roomStatus: HTMLElement;
+  private readonly hostAdvice: HTMLElement;
   private readonly hudPing: HTMLElement;
   private readonly diagSummary: HTMLElement;
   private readonly diagLog: HTMLElement;
@@ -500,6 +504,8 @@ export class LobbyUI {
     this.soloBtn.addEventListener('click', () => this.soloClick());
     this.roomStatus = el('p', 'net-status', this.room);
     this.roomStatus.dataset.testid = 'net-room-status';
+    this.hostAdvice = el('p', 'net-host-advice hidden', this.room);
+    this.hostAdvice.dataset.testid = 'net-host-advice';
     el('p', 'net-tip', this.room, tr('net.hostTip'));
     // Diagnostic réseau (relais N/M, pair détecté, canal ouvert, ping) + journal.
     const diag = el('details', 'net-diag', this.room);
@@ -1279,6 +1285,7 @@ export class LobbyUI {
   }
 
   private render(st: LobbyState): void {
+    this.renderAdvice(st);
     const s = this.session;
     if (!s) return;
     const meId = s.selfId;
@@ -1376,6 +1383,13 @@ export class LobbyUI {
           : wireText(s.error) || tr('net.connecting');
   }
 
+  /** Hôte peu puissant : qui devrait créer le salon ? Simple conseil, personne n'est déplacé. */
+  private renderAdvice(st: LobbyState): void {
+    const who = st.players.length > 1 ? betterHost(st.players) : null;
+    this.hostAdvice.classList.toggle('hidden', who === null);
+    if (who !== null) this.hostAdvice.textContent = who ? tr('net.betterHost', { name: playerName(who) }) : tr('net.phoneHost');
+  }
+
   private updatePing(): void {
     const s = this.session;
     if (s && !s.inRaceLocal && s.racedThisRound && s.returnIn > 0 && !this.raceWait.classList.contains('hidden')) this.render(s.state);
@@ -1391,6 +1405,11 @@ export class LobbyUI {
     const p = s.ping;
     this.hudPing.className = `net-hud-ping ${s.isHost ? '' : p < NET_PING_WARN ? 'net-ping good' : p < NET_PING_BAD ? 'net-ping warn' : 'net-ping bad'}`;
     this.hudPing.textContent = s.isHost ? tr('net.hudHost', { n: s.seats }) : s.hostSilent ? tr('net.hudSilent') : s.relayed ? tr('net.hudRelayed', { n: p }) : tr('net.ping', { n: p });
+    // Seulement en cas de gêne : d'où vient le lag (le joueur sait quoi changer, et nous quoi corriger).
+    const lag = s.lag.cause;
+    if (!lag || s.hostSilent) return;
+    this.hudPing.className = 'net-hud-ping net-ping bad';
+    this.hudPing.textContent = `⚠ ${tr(LAG_KEYS[lag])}${lag === 'network' ? ` · ${p} ms` : ''}`;
   }
 
   /** Sous-titre de l'émote (en haut, quelques secondes) ; la bulle au-dessus du kart est gérée par le jeu. */

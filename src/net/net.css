@@ -397,6 +397,8 @@
 #hud:has(> .overlay.pause:not(.hidden)) > .net-hud-ping { visibility: hidden; }
 
 /* ───────── Coalitions dans le salon (DESIGN §17.8) : deux colonnes, puis « Peu importe » ; choix du camp près du pilote. ───────── */
+.net-host-advice { margin: 6px 0 0; color: #ffd23f; font-weight: 700; }
+.net-host-advice.hidden { display: none; }
 .net-notice { position: sticky; top: 0; z-index: 3; margin: 0 0 8px; padding: 8px 14px; border-radius: 12px; border: 2px solid #ffd23f; background: #3a3420; color: #ffd23f; font-weight: 800; }
 .net-notice.hidden, .net-team-row.hidden, .net-team-row .team-btn.hidden { display: none; }
 .net-grid2.teams { grid-template-rows: auto auto; row-gap: 8px; }
