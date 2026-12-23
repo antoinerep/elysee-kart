@@ -38,7 +38,7 @@
 .dp-face canvas { height: 116%; aspect-ratio: 1; }
 .dp-face canvas.fresh { animation: dp-in 0.18s ease-out; } /* 1re apparition seulement, pas à chaque changement de filtre */
 @keyframes dp-in { from { opacity: 0; } }
-.dp-grid .char-name { flex: none; margin-top: 2px; font-family: system-ui, sans-serif; font-size: clamp(8px, calc(100cqi / var(--len)), 13px); font-weight: 800; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-grid .char-name { flex: none; margin: 2px -2px 0; /* 11 colonnes : 16 lettres à 8 px */ font-family: system-ui, sans-serif; font-size: clamp(8px, calc(100cqi / var(--len)), 13px); font-weight: 800; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dp-grid .locked { opacity: 0.6; }
 .dp-grid .locked .dp-face canvas { filter: grayscale(1); }
 .dp-face .lock { position: absolute; right: 3px; bottom: 1px; font-size: 15px; }

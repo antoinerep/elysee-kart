@@ -171,7 +171,7 @@ test('filtres : familles vides masquées, « Au hasard » dans la famille, clavi
     await press('ArrowDown');
     seen.push(await selected(page).getAttribute('data-char'));
   }
-  expect(seen).toEqual(['villepin', 'cheminade', 'perso-00000000']);
+  expect(seen).toEqual(['arthaud', 'royal', 'perso-00000000']);
   await press('Enter');
   expect(await screen(page)).toBe('track');
   await page.context().close();

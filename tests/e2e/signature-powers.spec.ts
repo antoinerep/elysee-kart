@@ -214,6 +214,7 @@ const DUELS: { host: string; guest: string }[] = [
   { host: 'dupontaignan', guest: 'royal' },
   { host: 'bayrou', guest: 'sarkozy' },
   { host: 'hamon', guest: 'pecresse' },
+  { host: 'joly', guest: 'tondelier' },
 ];
 interface Peek {
   slow: number;
@@ -326,6 +327,25 @@ for (const pair of DUELS)
         return items.powers.entities.some((e) => e.active && e.power === 'sarkozy' && e.part === 0 && e.mask === 3) && window.__game!.race.racers[0].kart.boostTime > 0;
       }, null, { timeout: 5000, polling: 30 });
       await shots('sarkozy');
+    } else if (pair.host === 'joly') {
+      await cast(1, -8, 2);
+      await until(guest, 0, 'tondelier', (s) => s.boost > 1.25 && s.entities.length === 1);
+      await shots('tondelier');
+      // Relevé dans la page de l'invité : boost et pédale au moment où les cercles de la coupure apparaissent chez lui.
+      const cut = guest.waitForFunction(() => {
+        const items = window.__game!.race.items as unknown as { powers: { entities: { active: boolean; power: string; part: number }[] } };
+        const on = items.powers.entities.filter((e) => e.active);
+        return on.some((e) => e.power === 'joly' && e.part === 2) ? { boost: window.__game!.race.racers[0].kart.boostTime, pedal: on.some((e) => e.power === 'tondelier') } : null;
+      }, null, { timeout: 15_000, polling: 'raf' });
+      await host.evaluate(() => {
+        const race = window.__game!.race;
+        race.racers[1].kart.applyBoost(3, 1.3);
+        race.racers[0].signatureActiveTime = 0;
+        race.racers[0].signatureCharge = 1;
+        race.forceUse(0, 'signature');
+      });
+      expect(await (await cut).jsonValue()).toEqual({ boost: 0, pedal: false });
+      await shots('joly');
     } else if (pair.host === 'hamon') {
       await cast(0, 7, 2);
       await until(guest, 0, 'hamon', (s) => s.boost > 1.1 && s.boost < 1.2 && s.entities.length >= 2);

@@ -367,7 +367,7 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   // Écologistes : la tirade est leur `catchphrase`, une citation vérifiée.
   tondelier: {
     family: 'boost',
-    action: `boost de ${fmtS(I.SIG_PEDALE_TIME_FIRST)} à ${fmtS(I.SIG_PEDALE_TIME_LAST)} selon ta place`,
+    action: `boost de ${fmtS(I.SIG_PEDALE_TIME_FIRST)} à ${fmtS(I.SIG_PEDALE_TIME_LAST)}`,
     tirade: '« J’en ai encore sous la pédale, sachez le ! »',
   },
   joly: {
