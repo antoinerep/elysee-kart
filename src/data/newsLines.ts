@@ -320,6 +320,8 @@ export interface NewsTrackInfo {
 }
 
 export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
+  /** Circuit non répertorié : texte neutre, jamais le lieu d'un autre circuit. */
+  inconnu: { city: 'sur le circuit', zones: [[0, 'dans un virage']] },
   test: { city: 'au rond-point de la République', zones: [[0, 'sur le rond-point de la République']] },
   hambourg: {
     city: 'à Hambourg',
@@ -407,9 +409,105 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.88, 'au Circo Massimo'],
     ],
   },
+  berlin: {
+    city: 'à Berlin',
+    zones: [
+      [0, 'devant la Porte de Brandebourg'],
+      [0.055, 'devant le Reichstag'],
+      [0.145, 'dans le Tiergarten'],
+      [0.235, 'autour de la Colonne de la Victoire'],
+      [0.335, 'sur la Potsdamer Platz'],
+      [0.45, 'à Checkpoint Charlie'],
+      [0.61, 'le long de l’East Side Gallery'],
+      [0.77, 'sur l’Oberbaumbrücke'],
+      [0.84, 'au pied de la tour de télévision'],
+      [0.895, 'sur l’île aux Musées'],
+      [0.955, 'sur Unter den Linden'],
+    ],
+  },
+  marseille: {
+    city: 'à Marseille',
+    zones: [
+      [0, 'sur le quai des Belges'],
+      [0.05, 'sur le Vieux-Port'],
+      [0.145, 'dans la montée de la Bonne Mère'],
+      [0.435, 'sur la Corniche'],
+      [0.556, 'au-dessus du vallon des Auffes'],
+      [0.6, 'sur la Corniche'],
+      [0.66, 'devant le Mucem'],
+      [0.71, 'dans le Panier'],
+      [0.945, 'sur le quai des Belges'],
+    ],
+  },
+  bruxelles: {
+    city: 'à Bruxelles',
+    zones: [
+      [0, 'sur la Grand-Place'],
+      [0.04, 'près des Galeries Saint-Hubert'],
+      [0.22, 'au mont des Arts'],
+      [0.4, 'au rond-point Schuman'],
+      [0.57, 'sous les arcades du Cinquantenaire'],
+      [0.69, 'face à l’Atomium'],
+      [0.81, 'devant le Manneken-Pis'],
+      [0.94, 'sur la Grand-Place'],
+    ],
+  },
+  londres: {
+    city: 'à Londres',
+    zones: [
+      [0, 'devant Big Ben'],
+      [0.14, 'sur le pont de Westminster'],
+      [0.2, 'sur la South Bank'],
+      [0.51, 'sur Tower Bridge'],
+      [0.58, 'dans la City'],
+      [0.89, 'à Piccadilly Circus'],
+      [0.975, 'devant Big Ben'],
+    ],
+  },
+  venise: {
+    city: 'à Venise',
+    zones: [
+      [0, 'sur la place Saint-Marc'],
+      [0.1, 'sur la Riva degli Schiavoni'],
+      [0.31, 'dans les ruelles'],
+      [0.77, 'sur le pont du Rialto'],
+      [0.825, 'le long du Grand Canal'],
+      [0.97, 'sur la place Saint-Marc'],
+    ],
+  },
+  repas: {
+    city: 'à la table de l’Élysée',
+    zones: [
+      [0, 'entre les assiettes'],
+      [0.13, 'près du plateau de fromages'],
+      [0.245, 'entre les assiettes'],
+      [0.5, 'sous les lustres'],
+      [0.6, 'entre les verres'],
+      [0.735, 'sur la serviette pliée'],
+      [0.8, 'entre les assiettes'],
+    ],
+  },
+  // « Chambre d’enfant » écarté : « enfant » est dans `NEWS_FORBIDDEN`.
+  chambre: {
+    city: 'dans la Chambre',
+    zones: [
+      [0, 'sur le tapis'],
+      [0.16, 'sur la règle graduée'],
+      [0.265, 'sur le bureau'],
+      [0.398, 'entre le bureau et le lit'],
+      [0.43, 'sur l’oreiller'],
+      [0.545, 'sur la couette'],
+      [0.635, 'au pied du lit'],
+      [0.895, 'sur l’étagère'],
+      [0.945, 'sur le tapis'],
+    ],
+  },
 };
 
-/** Identifiant de circuit déduit du nom de `TrackData` (« Hambourg — Hafen Grand Prix » → 'hambourg'). */
+/**
+ * Identifiant de circuit déduit du nom de `TrackData` (« Hambourg — Hafen Grand Prix » → 'hambourg'), suffixe de variante
+ * accepté ; `'inconnu'` si le circuit n'est pas répertorié.
+ */
 export function newsTrackKey(trackName: string): string {
   const n = trackName.toLowerCase();
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
@@ -418,12 +516,20 @@ export function newsTrackKey(trackName: string): string {
   if (n.includes('lille') || n.includes('pavés du nord')) return 'lille';
   if (n.includes('paris') || n.includes('étoile')) return 'paris';
   if (n.includes('rome') || n.includes('sette colli')) return 'rome';
-  return 'test';
+  if (n.includes('berlin') || n.includes('spree express')) return 'berlin';
+  if (n.includes('marseille') || n.includes('bonne mère')) return 'marseille';
+  if (n.includes('bruxelles') || n.includes('grand-place')) return 'bruxelles';
+  if (n.includes('londres') || n.includes('thames')) return 'londres';
+  if (n.includes('venise') || n.includes('canali')) return 'venise';
+  if (n.includes('repas présidentiel')) return 'repas';
+  if (n.includes('la chambre')) return 'chambre';
+  if (n.includes('rond-point de la république')) return 'test';
+  return 'inconnu';
 }
 
 /** Complément de lieu à la position `t` (0..1) du circuit. */
 export function zoneAt(trackKey: string, t: number): string {
-  const info = NEWS_TRACKS[trackKey] ?? NEWS_TRACKS.test;
+  const info = NEWS_TRACKS[trackKey] ?? NEWS_TRACKS.inconnu;
   const z = info.zones;
   const tt = t - Math.floor(t);
   let label = z[0][1];
