@@ -107,6 +107,8 @@ export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
   cornrows: { line: [[0, 0.225], [24, 0.215], [44, 0.26], [60, 0.37], [74, 0.47], [90, 0.52], [130, 0.6], [180, 0.68]], vol: 0.042, top: 0.02, back: 0.03, rows: true },
   // Couronne de cheveux autour d'un crâne dégarni.
   horseshoe: { line: [[0, 0.2], [44, 0.2], [54, 0.27], [64, 0.42], [76, 0.52], [90, 0.555], [130, 0.6], [180, 0.67]], vol: 0.05, side: 0.05, back: 0.03, wave: 0.014, freq: 11, from: 0.24 },
+  // Grand front dégagé, cheveux fins et longs qui moussent sur les côtés.
+  wispy: { line: [[0, 0.13], [24, 0.11], [42, 0.15], [55, 0.3], [67, 0.47], [79, 0.57], [90, 0.63], [130, 0.71], [180, 0.77]], vol: 0.04, top: 0.03, side: 0.17, back: 0.07, wave: 0.06, freq: 13, fine: true, sweep: 0.2 },
 };
 
 const DEG = Math.PI / 180;

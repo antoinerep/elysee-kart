@@ -1,5 +1,5 @@
 /**
- * Visages caricaturaux procéduraux des 36 pilotes (style cartoon « bobblehead » affectueux).
+ * Visages caricaturaux procéduraux des 38 pilotes (style cartoon « bobblehead » affectueux).
  *
  * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
  *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
@@ -379,6 +379,22 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     browColor: 0x2a1c16, browThick: 0.03, browTilt: -0.02, browFrown: -0.3,
     mouth: 'teeth', mouthW: 1.05, lip: 0x9c4448, nose: NOSE, ears: 0.95,
     lines: { smile: 0.3 }, blush: 0.06,
+  },
+  // Visage long au teint clair, yeux clairs, sourcils blonds, sourire paisible.
+  durif: {
+    skin: 0xf0bf9f, shape: S(0.93, 1.1, 0.98, 0.86, 1.04, 0.05, 0.95),
+    eyeColor: 0x6b8794, eyeSize: 0.98, eyeGap: 0.33, eyeShape: 'round',
+    browColor: 0xb08254, browThick: 0.032, browTilt: 0.0, browFrown: -0.35,
+    mouth: 'smile', mouthW: 0.95, lip: 0xc26e62, nose: { w: 1, l: 1.12, p: 1.05 }, ears: 1.05,
+    lines: { smile: 0.15 }, blush: 0.24,
+  },
+  // Visage large, yeux clairs identiques, grand sourire de tribun.
+  jmlepen: {
+    skin: 0xf1c2a4, shape: S(1.03, 1.09, 1.0, 0.97, 1.04, 0.09, 0.95),
+    eyeColor: 0x5f7f96, eyeSize: 0.96, eyeGap: 0.335, eyeShape: 'almond',
+    browColor: 0xb5a68f, browThick: 0.046, browTilt: 0.02, browFrown: -0.15,
+    mouth: 'teeth', mouthW: 1.15, lip: LIP, nose: { w: 1.12, l: 1.08, p: 1.1 }, ears: 1.1,
+    lines: { smile: 0.4 }, blush: 0.2,
   },
 };
 

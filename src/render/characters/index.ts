@@ -1,5 +1,5 @@
 /**
- * Modèles 3D stylisés des 36 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
+ * Modèles 3D stylisés des 38 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
  *
  * Hiérarchie (identique à render/KartModel) :
  *   root (au sol, orienté par yaw/normale)

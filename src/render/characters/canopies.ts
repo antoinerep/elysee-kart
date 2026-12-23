@@ -788,6 +788,36 @@ const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
     b.sphere(0x283a8f, 0.06, p0.x, p0.y, p0.z, 1, 1, 1, 6, 4);
     lines(b, c, SHROUDS);
   },
+  // Ciel étoilé : nuit violette plus claire vers l'arrière, étoiles dorées et crème
+  durif(b) {
+    const c: Cloth = { ...WING, w: 3.8, d: 1.95, arc: 0.95, nu: 14, nv: 6 };
+    const night = [0x1b1440, 0x261b57, 0x32246c, 0x3f2f84, 0x51409b, 0x6654b2];
+    cloth(b, c, (_u, _v, _i, j) => night[j]);
+    const q = new Quads();
+    for (const [u, v, r, col] of [[0, 0.5, 0.42, GOLD], [-0.52, 0.3, 0.24, GOLD], [0.5, 0.68, 0.26, GOLD], [-0.4, 0.78, 0.15, 0xf4f1e8], [0.36, 0.22, 0.16, 0xf4f1e8], [-0.82, 0.62, 0.17, 0xf4f1e8], [0.8, 0.32, 0.18, GOLD], [-0.2, 0.14, 0.1, 0xf4f1e8], [0.24, 0.86, 0.1, 0xf4f1e8], [0.68, 0.12, 0.09, 0xf4f1e8], [-0.68, 0.1, 0.09, GOLD], [-0.62, 0.92, 0.08, GOLD]]) star(q, c, u, v, r, col);
+    b.addRaw(q.build());
+    lines(b, c, SHROUDS);
+  },
+  // Filet de pêche sarcelle à mailles en losange, bouées orange tout autour
+  jmlepen(b) {
+    const c: Cloth = { ...WING, w: 3.6, d: 1.95, arc: 0.85, nu: 12, nv: 6, hem: false };
+    cloth(b, c, (_u, _v, i, j) => ((i + j) % 2 ? 0x1f6f73 : 0x2a8286));
+    const q = new Quads();
+    const N = 12;
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < 6; j++) {
+        const [u0, u1, v0, v1] = [-1 + (2 * i) / N, -1 + (2 * (i + 1)) / N, j / 6, (j + 1) / 6];
+        const [a, e] = (i + j) % 2 ? [v0, v1] : [v1, v0];
+        q.quad(point(c, u0, a - 0.012, _a, 0.03), point(c, u1, e - 0.012, _b, 0.03), point(c, u1, e + 0.012, _c, 0.03), point(c, u0, a + 0.012, _d, 0.03), 0xf3e2bd);
+      }
+    b.addRaw(q.build());
+    for (const v of [0, 1])
+      for (let i = 0; i <= 6; i++) {
+        const p = point(c, -1 + i / 3, v, new THREE.Vector3());
+        b.sphere(i % 2 ? WHITE : 0xf28c28, 0.13, p.x, p.y, p.z, 1, 1, 1, 8, 5);
+      }
+    lines(b, c, SHROUDS);
+  },
 };
 
 /** Pilote de l'Atelier (ou inconnu) : les deux couleurs du kart et le motif du capot. */

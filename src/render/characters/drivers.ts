@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 36 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 38 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -304,6 +304,24 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
       for (const s of [-1, 1]) b.sphere(GOLD, 0.02, s * 0.375, 0.235, 0.0, 1, 1, 1, 5, 4);
     },
   },
+  // T-shirt blanc à col en V, manches courtes ; cheveux clairs, fins et longs sur les côtés.
+  durif: {
+    hair: 0xb98250,
+    hairStyle: 'wispy',
+    hairTop: 0xd3a277,
+    shirt: 0xe9b894,
+    collar: 'open',
+    rolledSleeves: true,
+    trousers: 0x4a3d78,
+    build: 0.94,
+    bodyAccessory: (b) => {
+      // Petite flûte de pan en sautoir.
+      for (let i = 0; i < 5; i++) b.cyl(GOLD, 0.017, 0.017, 0.13 - i * 0.018, 5, -0.05 + i * 0.026, 0.25 + i * 0.009, 0.185);
+      b.box(0x3d2a6d, 0.14, 0.02, 0.03, 0.002, 0.29, 0.188);
+    },
+  },
+  // Costume sombre et cravate (campagne de 2002). Ni insigne ni pochette.
+  jmlepen: { hair: 0xd9d4ca, hairStyle: 'receded', hairSide: 0xc3bdb2, shirt: 0xeaf1f8, collar: 'tie', tie: 0x3f5f9c, build: 1.14 },
 };
 
 export const GENERIC_DRIVER: DriverSpec = { hair: 0x3a2a1e, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: DARK };
