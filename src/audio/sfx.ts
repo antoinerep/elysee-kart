@@ -11,6 +11,7 @@
  */
 import type { ItemKind } from '../core/types';
 import { midiToFreq, type VoiceBudget } from './audioMath';
+import { POWER_SOUNDS } from './powerSfx';
 import { ENV, SFX_RULES, SfxGate, envDuration, jitter, type Adsr, type SfxId } from './sfxMath';
 
 /* ───────────────────────────── Formes d'onde ───────────────────────────── */
@@ -587,6 +588,15 @@ export class SfxPlayer {
   signature(at: number): boolean {
     if (!this.admit('signature', at)) return false;
     this.fanfare(at, [67, 72, 76, 79], 0.085, 0.32);
+    return true;
+  }
+
+  /** Pouvoir de src/items/powers : son propre au personnage, entendu aussi des karts proches (`vol` < 1). */
+  power(at: number, id: string, vol = 1): boolean {
+    const play = POWER_SOUNDS[id];
+    if (!play) return this.signature(at);
+    if (!this.admit('power', at)) return false;
+    play(this.T, at, vol);
     return true;
   }
 

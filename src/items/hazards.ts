@@ -27,6 +27,11 @@ export interface HazardProjectile {
   targetId: number;
 }
 
+/** Entité d'un pouvoir (src/items/powers). `avoid` : l'IA la contourne. Transmise en ligne par événement, pas par l'instantané. */
+export interface HazardPower extends HazardTrap {
+  avoid: boolean;
+}
+
 /** Kart en fusée ou étoilé (minimap). */
 export interface HazardBlast {
   kind: 'none' | 'fusee' | 'etoile';
@@ -39,6 +44,9 @@ export interface HazardView {
   readonly projectiles: readonly HazardProjectile[];
   /** Index = kart. */
   readonly blasts?: readonly HazardBlast[];
+  readonly powers?: readonly HazardPower[];
+  /** Index = kart : temps restant d'éblouissement (Selfie-flash, s). Les bots éblouis zigzaguent. */
+  readonly dazzle?: readonly number[];
 }
 
 const registry = new WeakMap<TrackData, HazardView>();

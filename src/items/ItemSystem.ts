@@ -2,7 +2,7 @@
  * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 14 objets
  * communs (DESIGN §5 ; v0.7 : Langue de Bois, Promesse de Campagne, Triple Sondage, Référendum, Grève Générale,
  * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée),
- * 8 signatures du roster par défaut + Ippon (Riner) (DESIGN §4.2) + repli générique, visuels procéduraux.
+ * signatures (DESIGN §4.2) : les 9 premières ici, les suivantes dans `powers/` (un fichier par pouvoir), visuels procéduraux.
  * Le Pen — « Douane ! » : barrière de poste-frontière posée derrière (objets uniquement, aucune personne, §1).
  * Macron — « En même temps » : boost ET bouclier à la fois, deux traînées rouge/bleue.
  *
@@ -17,7 +17,7 @@
  * - Pools préalloués, aucune allocation dans `update`/`render`.
  */
 import * as THREE from 'three';
-import type { ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
+import type { GameEvent, ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
 import { FIXED_DT, KART_RADIUS } from '../physics/tuning';
 import { createRng } from '../ai/rng';
 import { getTrackSampler, type TrackSampler } from '../ai/trackSampler';
@@ -27,6 +27,8 @@ import { drawRow } from './itemTuning';
 import { prepareRocketExits, rocketExitAhead, rocketExitGrade } from './rocketExit';
 import { publishHazards, unpublishHazards, type HazardBlast, type HazardProjectile, type HazardTrap, type HazardView } from './hazards';
 import { createItemMeshes, type ItemMeshes } from './itemVisuals';
+import { POWERS } from './powers';
+import { PowerSystem } from './powers/PowerSystem';
 
 type TrapKind = 'tract' | 'douane' | 'promesse';
 type ProjKind = 'express' | 'guided' | 'censure';
@@ -128,6 +130,8 @@ interface RacerFx {
   remanTime: number;
   /** Fusée demandée en vol plané : elle part au poser. */
   rocketArmed: boolean;
+  /** Pouvoir de `powers/` demandé en vol plané : il part au poser. */
+  sigArmed: boolean;
   /** Fusée / étoile déclenchée ici (hôte, hors ligne) : décide des chocs. Un client en ligne ne le pose jamais. */
   blast: 'none' | 'fusee' | 'etoile';
   /** Protection restante après la fusée (s) ; délai avant de pouvoir être culbuté de nouveau (s). */
@@ -202,6 +206,7 @@ class ItemSystem implements ItemSystemApi {
   private readonly blasts: HazardBlast[] = [];
   private readonly hazards: HazardView;
   private readonly meshes: ItemMeshes;
+  private readonly powers: PowerSystem;
   private time = 0;
 
   constructor(ctx: RaceContext, seed: number) {
@@ -227,7 +232,14 @@ class ItemSystem implements ItemSystemApi {
       this.decoys.push({ active: false, kind: 'holo', ownerId: -1, side: 0, back: 0, life: 0, x: 0, y: 0, z: 0 });
     }
     this.ensureFx(ctx.racers.length);
-    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts };
+    this.powers = new PowerSystem(ctx, this.smp, {
+      guard: (target, sourceId, trap) => this.guard(target, sourceId, trap, false),
+      immune: (r) => this.untouchable(r) || this.fx[this.ctx.racers.indexOf(r)].remanTime > 0,
+      sweepTraps: (inside) => {
+        for (const t of this.traps) if (t.active && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
+      },
+    });
+    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
     this.meshes = createItemMeshes({
@@ -244,6 +256,7 @@ class ItemSystem implements ItemSystemApi {
       arcPoints: IPPON_ARC_POINTS,
       emtTrailPoints: I.SIG_EMT_TRAIL_POINTS,
     });
+    this.meshes.root.add(this.powers.root);
     ctx.scene.add(this.meshes.root);
   }
 
@@ -254,7 +267,7 @@ class ItemSystem implements ItemSystemApi {
         ipponSlowDelay: 0, ipponFxTime: 0, ipponFromX: 0, ipponFromY: 0, ipponFromZ: 0,
         emtTime: 0, emtShield: false, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
         itemTail: 0, rolledItem: null, ldbTime: 0, orbitCount: 0, orbitDeployed: false, orbitCooldown: 0, remanTime: 0,
-        rocketArmed: false, blast: 'none', rocketGuard: 0, blastCooldown: 0,
+        rocketArmed: false, sigArmed: false, blast: 'none', rocketGuard: 0, blastCooldown: 0,
         strikeFxTime: 0, ballotFxTime: 0, bistrotTime: 0, bistrotX: 0, bistrotY: 0, bistrotZ: 0, bistrotYaw: 0,
       });
       this.blasts.push({ kind: 'none', x: 0, z: 0 });
@@ -273,6 +286,7 @@ class ItemSystem implements ItemSystemApi {
     for (let i = 0; i < racers.length; i++) this.tickRacer(dt, racers[i], this.fx[i], racing);
     this.updateBoxes(dt, racing);
     this.updateDecoys(dt);
+    this.powers.update(dt, ctx);
     this.updateTraps(dt);
     this.updateProjectiles(dt);
     this.updateStars();
@@ -354,7 +368,17 @@ class ItemSystem implements ItemSystemApi {
       return;
     }
     if (usePressed && !rouletteConsumedPress && r.item !== null && !r.kart.disabled) this.useItem(r);
-    if (sigPressed && r.signatureCharge >= 1 && r.signatureActiveTime <= 0 && !r.kart.disabled) this.fireSignature(r, fx);
+    if (r.signatureCharge < 1) fx.sigArmed = false;
+    if ((sigPressed || fx.sigArmed) && r.signatureCharge >= 1 && r.signatureActiveTime <= 0 && !r.kart.disabled) {
+      if (r.kart.glideFlight && r.character.signature.id in POWERS) {
+        // Flaque, tapis, livre… : ils se posent au sol. L'appui est retenu jusqu'au poser (comme la fusée).
+        if (!fx.sigArmed) this.ctx.emit({ type: 'boost', racerId: r.id, label: 'Pouvoir armé : il part au poser !' });
+        fx.sigArmed = true;
+      } else {
+        fx.sigArmed = false;
+        this.fireSignature(r, fx);
+      }
+    }
   }
 
   /** Fusée ou étoile en cours, ou fusée tout juste finie : rien ne touche ce kart. */
@@ -809,11 +833,19 @@ class ItemSystem implements ItemSystemApi {
         }
         break;
       }
-      default:
-        // Signatures pas encore dédiées : repli boost (voir DESIGN §4.2 pour la liste à jour).
+      default: {
+        const power = POWERS[sig.id];
+        if (power) {
+          const res = this.powers.fire(power, r);
+          r.signatureActiveTime = res.active;
+          this.ctx.emit({ type: 'signature', racerId: r.id, label: res.label ?? label, power: `sig:${sig.id}`, fx: res.fx });
+          return;
+        }
+        // Filet de sécurité : aucun pilote du jeu ne passe ici (tests/unit/signature-powers.test.ts).
+        console.error(`[items] pouvoir sans code : ${sig.id}`);
         k.applyBoost(I.SIG_FALLBACK_TIME, I.SIG_FALLBACK_MULT);
-        label += ' (version brouillon)';
         break;
+      }
     }
     r.signatureActiveTime = active;
     this.ctx.emit({ type: 'signature', racerId: r.id, label, power: `sig:${sig.id}` });
@@ -975,23 +1007,19 @@ class ItemSystem implements ItemSystemApi {
   // ─────────────────────────────────────────── Coups ───────────────────────────────────────────
 
   /**
-   * Applique un coup à `target`. Ordre de protection : 49.3 (pièges), leurre, bouclier,
-   * Téléguidé détenu (projectile par l'arrière). Renvoie true si l'effet a été appliqué ou bloqué
-   * (l'objet est alors consommé), false si le coup a été ignoré (l'objet reste).
+   * Protections communes à tous les coups, dans l'ordre : intouchable, 49.3 (pièges), Remaniement, leurre, bouclier,
+   * Langue de Bois. Consomme la protection et l'annonce. HIT_APPLIED : rien n'arrête le coup.
    */
-  private hitRacer(target: RacerState, kind: HitKind, sourceId: number, vx: number, vz: number, label: string, projPower?: ItemKind): number {
-    const k = target.kart;
-    const sig = target.character.signature.id;
-    const tfx0 = this.fx[this.ctx.racers.indexOf(target)];
-    const trap = kind === 'tract' || kind === 'douane' || kind === 'promesse';
+  private guard(target: RacerState, sourceId: number, trap: boolean, blast: boolean): number {
+    const tfx = this.fx[this.ctx.racers.indexOf(target)];
     if (this.untouchable(target)) {
-      if (trap || kind === 'fusee' || kind === 'etoile') return HIT_IGNORED;
+      if (trap || blast) return HIT_IGNORED;
       this.emitUntouchable(target, sourceId);
       return HIT_BLOCKED;
     }
-    if (trap && sig === 'philippe' && target.signatureActiveTime > 0) return HIT_IGNORED;
+    if (trap && target.character.signature.id === 'philippe' && target.signatureActiveTime > 0) return HIT_IGNORED;
     // Remaniement : intouchable — traverse les pièges, détruit les projectiles.
-    if (tfx0 && tfx0.remanTime > 0) {
+    if (tfx && tfx.remanTime > 0) {
       if (trap) return HIT_IGNORED;
       this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Remaniement : intouchable !', power: 'remaniement' });
       return HIT_BLOCKED;
@@ -1002,18 +1030,30 @@ class ItemSystem implements ItemSystemApi {
     }
     if (target.shieldTime > 0) {
       target.shieldTime = 0;
-      const tfx = this.fx[this.ctx.racers.indexOf(target)];
       const emt = !!tfx && tfx.emtShield;
       if (tfx) tfx.emtShield = false;
       this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: emt ? 'En même temps… paré !' : 'Bouclier Européen !' });
       return HIT_BLOCKED;
     }
-    if (tfx0 && tfx0.ldbTime > 0) {
+    if (tfx && tfx.ldbTime > 0) {
       // Langue de Bois (pièges, Ippon ; les projectiles sont renvoyés dans collideProjectile).
-      tfx0.ldbTime = 0;
+      tfx.ldbTime = 0;
       this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Langue de Bois !', power: 'langueDeBois' });
       return HIT_BLOCKED;
     }
+    return HIT_APPLIED;
+  }
+
+  /**
+   * Applique un coup à `target`. Ordre de protection : 49.3 (pièges), leurre, bouclier,
+   * Téléguidé détenu (projectile par l'arrière). Renvoie true si l'effet a été appliqué ou bloqué
+   * (l'objet est alors consommé), false si le coup a été ignoré (l'objet reste).
+   */
+  private hitRacer(target: RacerState, kind: HitKind, sourceId: number, vx: number, vz: number, label: string, projPower?: ItemKind): number {
+    const k = target.kart;
+    const tfx0 = this.fx[this.ctx.racers.indexOf(target)];
+    const guarded = this.guard(target, sourceId, kind === 'tract' || kind === 'douane' || kind === 'promesse', kind === 'fusee' || kind === 'etoile');
+    if (guarded !== HIT_APPLIED) return guarded;
     if (kind === 'projectile' && target.item === 'sondageGuide') {
       const fromBehind = vx * Math.sin(k.yaw) + vz * Math.cos(k.yaw) > 0;
       if (fromBehind) {
@@ -1523,6 +1563,7 @@ class ItemSystem implements ItemSystemApi {
   render(alpha: number, time: number): void {
     const m = this.meshes;
     const back = (1 - alpha) * FIXED_DT;
+    this.powers.render(alpha, time);
 
     // Boîtes
     let n = 0;
@@ -1917,7 +1958,12 @@ class ItemSystem implements ItemSystemApi {
     }
   }
 
+  applyRemote(e: GameEvent, age: number): void {
+    this.powers.applyRemote(e, age);
+  }
+
   dispose(): void {
+    this.powers.dispose();
     unpublishHazards(this.ctx.track, this.hazards);
     this.meshes.dispose();
   }

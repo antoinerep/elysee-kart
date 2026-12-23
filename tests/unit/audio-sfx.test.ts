@@ -1,3 +1,4 @@
+import { POWER_SOUNDS } from '../../src/audio/powerSfx';
 import { describe, expect, it } from 'vitest';
 import { VoiceBudget } from '../../src/audio/audioMath';
 import { ITEM_FAMILY, SFX_PEAK, SfxPlayer, WAVES, applyEnvelope, type SfxTarget } from '../../src/audio/sfx';
@@ -130,6 +131,7 @@ const PLAY: Record<SfxId, (p: SfxPlayer, t: number) => boolean> = {
   hitGiven: (p, t) => p.hitGiven(t),
   shieldBlock: (p, t) => p.shieldBlock(t),
   signature: (p, t) => p.signature(t),
+  power: (p, t) => p.power(t, 'villepin'),
   lap: (p, t) => p.lap(t),
   glideOpen: (p, t) => p.glideOpen(t),
   glideClose: (p, t) => p.glideClose(t),
@@ -280,9 +282,13 @@ describe('SFX — timbre et niveaux', () => {
   });
 
   it('niveaux internes modérés : la somme des crêtes simultanées d’un effet reste sous 1 (pas d’écrêtage du bus)', () => {
-    for (const id of Object.keys(PLAY) as SfxId[]) {
+    const all: [string, (p: SfxPlayer, t: number) => boolean][] = [
+      ...Object.entries(PLAY),
+      ...Object.keys(POWER_SOUNDS).map((id): [string, (p: SfxPlayer, t: number) => boolean] => [`power:${id}`, (p, t) => p.power(t, id)]),
+    ];
+    for (const [id, play] of all) {
       const { T, f } = target(64);
-      PLAY[id](new SfxPlayer(T), 0.5);
+      play(new SfxPlayer(T), 0.5);
       // intervalle de vie [début, fin] et crête de chaque voix enveloppée
       const voices = f.gains
         .map((g) => g.gain.events as Ev[])

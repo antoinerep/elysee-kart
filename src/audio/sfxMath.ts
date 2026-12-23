@@ -86,6 +86,7 @@ export type SfxId =
   | 'hitGiven'
   | 'shieldBlock'
   | 'signature'
+  | 'power'
   | 'lap'
   | 'glideOpen'
   | 'glideClose'
@@ -128,6 +129,7 @@ export const SFX_RULES: Readonly<Record<SfxId, SfxRule>> = {
   hitGiven: { max: 2, gap: 0.12, len: 0.3, voices: 2 },
   shieldBlock: { max: 1, gap: 0.15, len: 0.5, voices: 3 },
   signature: { max: 1, gap: 0.5, len: 0.9, voices: 5 },
+  power: { max: 2, gap: 0.12, len: 1.5, voices: 6 },
   lap: { max: 1, gap: 0.5, len: 0.7, voices: 4 },
   glideOpen: { max: 2, gap: 0.1, len: 0.5, voices: 4 },
   glideClose: { max: 2, gap: 0.1, len: 0.25, voices: 2 },

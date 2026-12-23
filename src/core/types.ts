@@ -485,6 +485,8 @@ export interface RaceContext {
   phase: 'countdown' | 'racing' | 'finished';
   /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : arène ouverte, pas de Fusée au tirage. */
   arena?: boolean;
+  /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : ce kart est éliminé, il ne compte plus comme cible. */
+  isOut?(id: number): boolean;
   /** Notifie un événement de jeu au HUD/caméra/audio (ex. 'hit', 'itemGet', 'signature'). */
   emit(event: GameEvent): void;
 }
@@ -512,11 +514,31 @@ export interface GameEvent {
    * Absent → le HUD lit l'état du kart touché.
    */
   effect?: GameEffect;
+  /**
+   * Pouvoirs de src/items/powers (ajout agent-ai-gameplay, optionnel) — entités posées par un événement `signature` :
+   * l'hôte les joint, l'invité les rejoue (`ItemSystemApi.applyRemote`). Aucun effet hors ligne.
+   */
+  fx?: PowerSpawn[];
+}
+
+/** État de départ d'une entité de pouvoir (positions en m, arrondies au cm). `t` : kart visé. */
+export interface PowerSpawn {
+  p: number;
+  l: number;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  a: number;
+  b: number;
+  c: number;
+  t?: number;
 }
 
 /** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
 export interface GameEffect {
-  kind: 'spinout' | 'slip' | 'slow' | 'push';
+  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. */
+  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle';
   duration: number;
   mult?: number;
 }
@@ -527,6 +549,8 @@ export interface ItemSystemApi {
   update(dt: number, ctx: RaceContext): void;
   /** Interpolation/animations visuelles (appelé au rendu). */
   render?(alpha: number, time: number): void;
+  /** En ligne, invité (ajout agent-ai-gameplay, optionnel) : rejoue les entités d'un événement de l'hôte, vieilles de `age` s. */
+  applyRemote?(e: GameEvent, age: number): void;
   dispose(): void;
 }
 

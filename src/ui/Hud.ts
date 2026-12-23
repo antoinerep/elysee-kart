@@ -18,6 +18,7 @@ import { CHARACTERS } from '../data/characters';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
+import { DazzleVeil } from './DazzleVeil';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
@@ -199,6 +200,8 @@ export class Hud {
   private readonly lightEls: HTMLElement[] = [];
   /** v0.2.3 — bandeaux d'action/conséquence, fiche « Pouvoir », journal, sous-titres. */
   readonly powers: PowerHud;
+  /** Selfie-flash subi : voile blanc de cette vue. */
+  private readonly veil: DazzleVeil;
   private readonly ranking: HTMLElement;
   private readonly rankRows: HTMLElement[] = [];
   private readonly results: HTMLElement;
@@ -311,6 +314,7 @@ export class Hud {
     this.lights = el('div', 'hud-lights hidden', layer);
     for (let i = 0; i < 3; i++) this.lightEls.push(el('i', '', this.lights));
 
+    this.veil = new DazzleVeil(layer);
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
     this.trickLive = el('div', 'hud-trick-live', layer);
@@ -680,6 +684,7 @@ export class Hud {
 
   /** Associe une nouvelle course : réinitialise caches, classement et tableau final. */
   bind(race: RaceManager): void {
+    this.veil.clear();
     this.glideHintTime = 0;
     this.glideHint.classList.add('hidden');
     this.glideHintDone = glideHintSeen();
@@ -806,7 +811,8 @@ export class Hud {
         if (e.label === 'GO !') this.popup(race.laps === 1 ? 'GO ! TOUR UNIQUE' : 'GO !', '#3fd16b');
         break;
       case 'hit':
-        if (e.targetId === this.pid) this.popup('TOUCHÉ !', '#ff5a5a');
+        if (e.targetId === this.pid && e.effect?.kind === 'dazzle') this.veil.start(e.effect.duration);
+        else if (e.targetId === this.pid) this.popup('TOUCHÉ !', '#ff5a5a');
         break;
       case 'shieldBlock':
         // racerId = kart protégé, targetId = source du coup
@@ -833,6 +839,7 @@ export class Hud {
 
   update(dt: number, race: RaceManager, fps: number): void {
     this.powers.update(dt, race);
+    this.veil.update(dt);
     this.news?.update(dt, race);
     const c = this.cache;
     const pid = race.racers[this.pid] ? this.pid : 0;

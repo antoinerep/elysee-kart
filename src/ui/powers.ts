@@ -212,9 +212,9 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   },
   bardella: {
     family: 'special',
-    action: 'flash devant toi : les karts éblouis 1 s',
+    action: `flash devant toi : les karts à moins de ${I.SIG_SELFIE_RANGE} m sont éblouis ${fmtS(I.SIG_SELFIE_DAZZLE)}`,
     tirade: '« Souriez, vous êtes filmés ! »',
-    telegraph: { type: 'sector', radius: 25, halfAngleDeg: 15 },
+    telegraph: { type: 'sector', radius: I.SIG_SELFIE_RANGE, halfAngleDeg: I.SIG_SELFIE_HALF_ANGLE },
   },
   philippe: {
     family: 'boost',
@@ -234,9 +234,9 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   },
   lisnard: {
     family: 'boost',
-    action: 'tapis rouge devant : boost pour tous ceux qui roulent dessus',
+    action: `tapis rouge devant : boost ${fmtS(I.SIG_TAPIS_BOOST_TIME)} pour tous ceux qui roulent dessus`,
     tirade: '« Bienvenue sur la Croisette ! »',
-    telegraph: { type: 'rect', z0: 2, z1: 17, width: 3 },
+    telegraph: { type: 'rect', z0: I.SIG_TAPIS_START, z1: I.SIG_TAPIS_START + I.SIG_TAPIS_LENGTH, width: I.SIG_TAPIS_WIDTH },
   },
   melenchon: {
     family: 'defense',
@@ -252,27 +252,27 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   },
   roussel: {
     family: 'piege',
-    action: 'fondue derrière toi : qui roule dedans est ralenti',
+    action: `3 flaques de fondue derrière toi : qui roule dedans perd ${pct(I.SIG_FONDUE_SPEED_MULT)} de vitesse`,
     tirade: '« À table, camarades ! »',
-    telegraph: { type: 'disc', z: -7, radius: 4 },
+    telegraph: { type: 'rect', z0: -I.SIG_FONDUE_SPOTS[2][0] - I.SIG_FONDUE_RADIUS, z1: -I.SIG_FONDUE_SPOTS[0][0] + I.SIG_FONDUE_RADIUS, width: 7.6 },
   },
   zemmour: {
     family: 'projectile',
-    action: 'livre géant lancé à 35 m : culbute à l’impact',
+    action: `livre géant lancé à ${I.SIG_PAVE_RANGE} m : culbute ${fmtS(I.SIG_PAVE_TUMBLE)} à l’impact`,
     tirade: '« Hein ? »',
-    telegraph: { type: 'disc', z: 35, radius: 3 },
+    telegraph: { type: 'disc', z: I.SIG_PAVE_RANGE, radius: I.SIG_PAVE_RADIUS },
   },
   villepin: {
     family: 'special',
-    action: 'onde de choc devant : repousse les karts de 3 m',
+    action: `onde de choc devant : écarte les karts de ${I.SIG_TIRADE_PUSH} m, les freine et balaie les pièges`,
     tirade: '« Et c’est un vieux pays qui vous parle ! »',
-    telegraph: { type: 'sector', radius: 12, halfAngleDeg: 30 },
+    telegraph: { type: 'sector', radius: I.SIG_TIRADE_RANGE, halfAngleDeg: I.SIG_TIRADE_HALF_ANGLE },
   },
   arthaud: {
     family: 'piege',
-    action: 'piquet de grève derrière toi : un mur pendant 6 s',
+    action: `piquet de grève derrière toi : un mur pendant ${fmtS(I.SIG_PIQUET_LIFE)}`,
     tirade: '« Tous ensemble, grève générale ! »',
-    telegraph: { type: 'rect', z0: -4, z1: -2.5, width: 3 },
+    telegraph: { type: 'rect', z0: -I.SIG_PIQUET_BACK - 0.6, z1: -I.SIG_PIQUET_BACK + 0.6, width: I.SIG_PIQUET_WIDTH },
   },
   riner: {
     family: 'special',
@@ -292,7 +292,7 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   },
   merz: {
     family: 'projectile',
-    action: 'un avion largue une caisse sur le kart devant : culbute',
+    action: `un avion largue une caisse sur le kart devant : culbute ${fmtS(I.SIG_COUCOU_TUMBLE)}. Personne ? Il te remorque`,
     tirade: '« Achtung, livraison ! »',
   },
 };
@@ -350,6 +350,8 @@ export function effectText(e: GameEffect): string {
       return `−${pct(e.mult ?? 1)} de vitesse pendant ${fmtS(e.duration)}`;
     case 'push':
       return 'bousculé';
+    case 'dazzle':
+      return `ébloui ${fmtS(e.duration)}`;
   }
 }
 

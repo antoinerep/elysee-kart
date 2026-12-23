@@ -24,6 +24,7 @@ import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState } from '..
 import * as P from '../physics/tuning';
 import * as A from './aiTuning';
 import { getHazards } from '../items/hazards';
+import { applyDazzle, POWER_TACTICS, type TacticState } from './powerTactics';
 import { createRng } from './rng';
 import { getTrackSampler } from './trackSampler';
 import { getRacingLine } from './racingLine';
@@ -198,6 +199,9 @@ class BotDriver implements BotBrain {
   private sigTimer = 0;
   /** Temps passé jauge pleine (signatures tactiques). */
   private sigHeld = 0;
+  /** Pouvoirs de src/items/powers : délai de réaction après la recharge (−1 : pas encore tiré). */
+  private sigWait = -1;
+  private readonly tactic: TacticState = { held: 0, clear: false };
 
   constructor(opts: BotOptions) {
     this.difficulty = opts.difficulty;
@@ -524,6 +528,7 @@ class BotDriver implements BotBrain {
     if (!racer.finished) {
       this.updateItem(dt, racer, ctx, s, fx, fz, rx, rz);
       this.updateSignature(dt, racer, ctx, s, fx, fz);
+      if (applyDazzle(racer, ctx, inp)) this.endDrift();
     }
   }
 
@@ -1054,6 +1059,27 @@ class BotDriver implements BotBrain {
         best = along;
         result = side > 0 ? -A.AI_AVOID_OFFSET : A.AI_AVOID_OFFSET;
       }
+      const powers = hz.powers;
+      if (powers) {
+        for (let i = 0; i < powers.length; i++) {
+          const t = powers[i];
+          if (!t.active || !t.avoid) continue;
+          const dx = t.x - pos.x;
+          const dz = t.z - pos.z;
+          const along = dx * fx + dz * fz;
+          if (along <= 0 || along > ahead || along >= best) continue;
+          const side = dx * rx + dz * rz;
+          const need = t.radius + P.KART_RADIUS + 0.5;
+          if (Math.abs(side) > need) continue;
+          best = along;
+          // Du côté le plus court, sauf s'il sort de la route.
+          const lim = ctx.track.roadHalfWidth - 0.6;
+          const left = side - need;
+          const right = side + need;
+          const leftOk = line + left >= -lim;
+          result = leftOk && (line + right > lim || -left < right) ? left : right;
+        }
+      }
     }
     return result;
   }
@@ -1308,9 +1334,21 @@ class BotDriver implements BotBrain {
     if (racer.signatureCharge < 1 || racer.signatureActiveTime > 0) {
       this.sigArmed = false;
       this.sigHeld = 0;
+      this.sigWait = -1;
       return;
     }
     const sigId = racer.character.signature.id;
+    const tactic = POWER_TACTICS[sigId];
+    if (tactic) {
+      if (this.sigWait < 0) this.sigWait = this.rng() * A.AI_SIGNATURE_DELAY_MAX * (this.level.tactical ? 0.25 : 1);
+      this.sigHeld += dt;
+      if (racer.kart.disabled || racer.kart.airborne || this.sigHeld < this.sigWait) return;
+      const st = this.tactic;
+      st.held = this.sigHeld;
+      st.clear = !this.driftOn && Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
+      if (tactic(racer, ctx, st)) racer.input.useSignature = true;
+      return;
+    }
     if (sigId === 'riner') {
       // Ippon : saisie au contact ; sinon, après 4 s, boost « Hajime ! » en ligne droite.
       this.sigHeld += dt;

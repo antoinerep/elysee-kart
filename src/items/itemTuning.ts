@@ -391,7 +391,89 @@ export const SIG_IPPON_FX_TIME = 0.6;
 export const SIG_IPPON_ARC_HEIGHT = 2.6;
 export const SIG_IPPON_RING_RADIUS = 3;
 
-/** Repli générique pour les signatures non implémentées (TODO M3) : boost 1.0 s ×1.3. */
+/**
+ * Bardella — Selfie-flash : karts dans un cône de 25 m / 30° devant, éblouis 1,0 s (joueur : voile blanc sur les
+ * bords de l'image, la route reste lisible ; bot : zigzag et accélérateur à moitié). Ni culbute ni ralentissement direct.
+ */
+export const SIG_SELFIE_RANGE = 25;
+export const SIG_SELFIE_HALF_ANGLE = 15;
+export const SIG_SELFIE_DAZZLE = 1.0;
+/** Durée (s) du téléphone et du faisceau. */
+export const SIG_SELFIE_FX_TIME = 0.7;
+/** Voile : opacité au bord et au centre de l'image ; bord en « mouvements réduits » ; montée (s), une seule fois. */
+export const SELFIE_VEIL_EDGE = 0.7;
+export const SELFIE_VEIL_CENTER = 0.3;
+export const SELFIE_VEIL_REDUCED = 0.35;
+export const SELFIE_VEIL_RISE = 0.12;
+
+/** Lisnard — Tapis Rouge : 15 m × 3 m déroulés devant en 0,35 s, 8 s ; boost 0,7 s ×1,35 à chaque passage, pour tous. */
+export const SIG_TAPIS_START = 2;
+export const SIG_TAPIS_LENGTH = 15;
+export const SIG_TAPIS_WIDTH = 3;
+export const SIG_TAPIS_LIFE = 8;
+export const SIG_TAPIS_UNROLL = 0.35;
+export const SIG_TAPIS_BOOST_TIME = 0.7;
+export const SIG_TAPIS_BOOST_MULT = 1.35;
+/** Morceaux de tapis dessinés (le tapis suit la courbe et le relief). */
+export const SIG_TAPIS_SEGMENTS = 5;
+
+/** Roussel — Plateau de Fromages : 3 flaques de fondue (4 m de diamètre) derrière, 10 s ; vmax ×0,6 dedans et 0,5 s après. */
+export const SIG_FONDUE_SPOTS: readonly (readonly [back: number, side: number])[] = [
+  [4.5, -1.8],
+  [8.5, 1.8],
+  [12.5, -0.6],
+];
+export const SIG_FONDUE_RADIUS = 2;
+export const SIG_FONDUE_LIFE = 10;
+/** La flaque s'étale pendant ce temps (s) avant de coller. */
+export const SIG_FONDUE_SPREAD = 0.25;
+export const SIG_FONDUE_SPEED_MULT = 0.6;
+export const SIG_FONDUE_STICK = 0.5;
+
+/** Zemmour — Pavé : livre en cloche, retombe 35 m devant après 0,9 s ; zone de 3 m de rayon, culbute 1,0 s. */
+export const SIG_PAVE_RANGE = 35;
+export const SIG_PAVE_FLIGHT = 0.9;
+export const SIG_PAVE_HEIGHT = 7;
+export const SIG_PAVE_RADIUS = 3;
+export const SIG_PAVE_TUMBLE = 1.0;
+export const SIG_PAVE_SPEED_MULT = 0.35;
+/** Livre ouvert au sol après l'impact (s, visuel seul). */
+export const SIG_PAVE_REST = 0.7;
+
+/** Villepin — Tirade : onde de 12 m / 60° devant ; karts écartés de 3 m sur le côté, vmax ×0,7 pendant 0,8 s ; objets posés balayés. */
+export const SIG_TIRADE_RANGE = 12;
+export const SIG_TIRADE_HALF_ANGLE = 30;
+/** L'onde met ce temps (s) à parcourir sa portée. */
+export const SIG_TIRADE_SPREAD = 0.3;
+export const SIG_TIRADE_FX_TIME = 0.6;
+export const SIG_TIRADE_PUSH = 3;
+export const SIG_TIRADE_PUSH_TIME = 0.35;
+export const SIG_TIRADE_SLOW_TIME = 0.8;
+export const SIG_TIRADE_SPEED_MULT = 0.7;
+
+/** Arthaud — Grève : piquet de 3 m de large posé 3 m derrière, 6 s, solide comme un mur (elle comprise, après 1 s). */
+export const SIG_PIQUET_BACK = 3;
+export const SIG_PIQUET_WIDTH = 3;
+export const SIG_PIQUET_LIFE = 6;
+export const SIG_PIQUET_ACTIVE_AT = 0.2;
+export const SIG_PIQUET_THICKNESS = 0.35;
+/** Rebond contre le piquet et glissement (m/s) vers son bout le plus proche : personne n'y reste coincé. */
+export const SIG_PIQUET_BOUNCE = 0.2;
+export const SIG_PIQUET_SLIDE = 4;
+
+/** Merz — Coucou du Sauerland : caisse sur le kart le plus proche devant (≤ 80 m), 1,3 s après l'appel ; culbute 0,8 s. */
+export const SIG_COUCOU_RANGE = 80;
+export const SIG_COUCOU_DROP_AT = 0.9;
+export const SIG_COUCOU_HIT_AT = 1.3;
+export const SIG_COUCOU_FX_TIME = 2.2;
+export const SIG_COUCOU_TUMBLE = 0.8;
+export const SIG_COUCOU_SPEED_MULT = 0.4;
+export const SIG_COUCOU_ALTITUDE = 6;
+/** Personne devant : l'avion remorque Merz (boost « Rückenwind ! »). */
+export const SIG_COUCOU_TOW_TIME = 0.6;
+export const SIG_COUCOU_TOW_MULT = 1.3;
+
+/** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;
 
@@ -399,4 +481,6 @@ export const SIG_FALLBACK_MULT = 1.3;
 export const MAX_TRAPS = 32;
 export const MAX_PROJECTILES = 24;
 export const MAX_DECOYS = 16;
+/** Entités des pouvoirs « un fichier par pouvoir » (src/items/powers). */
+export const MAX_POWER_ENTITIES = 48;
 export const TRAIL_POINTS = 6;

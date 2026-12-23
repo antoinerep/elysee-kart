@@ -15,6 +15,7 @@ import type { BotBrain, RaceContext, RacerState } from '../core/types';
 import type { BotBrainFactory } from '../core/fallbacks';
 import type { BattleRules } from './BattleRules';
 import * as B from './battleTuning';
+import { applyDazzle, POWER_TACTICS, type TacticState } from '../ai/powerTactics';
 
 const _q = new Vector3();
 
@@ -52,6 +53,7 @@ class BattleBot implements BotBrain {
   private prevSig = false;
   private holdItem = 0;
   private drifting = false;
+  private readonly tactic: TacticState = { held: 0, clear: true };
 
   constructor(
     private readonly getRules: () => BattleRules | null,
@@ -218,9 +220,14 @@ class BattleBot implements BotBrain {
 
     // Signature : adversaire proche (devant de préférence), ou fuite
     let sig = false;
-    if (racer.signatureCharge >= 1 && racer.signatureActiveTime <= 0 && nearD2 < B.BBOT_SIG_RANGE * B.BBOT_SIG_RANGE) sig = this.rand() < 0.08;
+    const tactic = POWER_TACTICS[racer.character.signature.id];
+    if (tactic) {
+      this.tactic.held = racer.signatureCharge >= 1 ? this.tactic.held + dt : 0;
+      sig = racer.signatureCharge >= 1 && racer.signatureActiveTime <= 0 && tactic(racer, ctx, this.tactic) && this.rand() < 0.3;
+    } else if (racer.signatureCharge >= 1 && racer.signatureActiveTime <= 0 && nearD2 < B.BBOT_SIG_RANGE * B.BBOT_SIG_RANGE) sig = this.rand() < 0.08;
     inp.useSignature = sig && !this.prevSig;
     this.prevSig = inp.useSignature;
+    applyDazzle(racer, ctx, inp);
   }
 
   private choose(racer: RacerState, ctx: RaceContext, rules: BattleRules, near: number, nearD2: number): void {

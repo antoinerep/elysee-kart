@@ -128,6 +128,29 @@ export const AI_DOUANE_FOLLOW_HALF_WIDTH = 8;
 /** Signatures « tactiques » (Douane, En même temps) : utilisées quoi qu'il arrive après ce délai jauge pleine (s). */
 export const AI_SIG_TACTICAL_MAX_HOLD = 10;
 
+// Pouvoirs de src/items/powers (`powerTactics.ts`) : distances en m, durées en s.
+/** Selfie-flash : portée utile (< 25 m) et pente du faisceau (< tan 15°). */
+export const AI_SELFIE_RANGE = 23;
+export const AI_SELFIE_SLOPE = 0.2;
+/** Tapis Rouge : au-delà de ce délai, tant pis si un rival devant en profite. */
+export const AI_TAPIS_PATIENCE = 4;
+/** Fondue et piquet : un rival derrière entre ces distances. */
+export const AI_FONDUE_FOLLOW = 30;
+export const AI_FONDUE_MIN = 9;
+export const AI_PIQUET_FOLLOW = 22;
+export const AI_PIQUET_MIN = 6;
+/** Pavé : écart toléré entre le point de chute et le rival attendu. */
+export const AI_PAVE_AIM = 2.2;
+/** Tirade : portée utile (< 12 m). */
+export const AI_TIRADE_RANGE = 11;
+/** Coucou : sans cible, délai avant de s'en servir comme remorque. */
+export const AI_COUCOU_PATIENCE = 6;
+/** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
+export const AI_DAZZLE_STEER_KEEP = 0.5;
+export const AI_DAZZLE_WOBBLE = 0.45;
+export const AI_DAZZLE_WOBBLE_RATE = 7;
+export const AI_DAZZLE_THROTTLE = 0.5;
+
 // ───────────────────────────── Départ (A1) ─────────────────────────────
 /** Fenêtre de départ turbo : accélérer entre −0.55 et −0.25 s avant le vert. */
 export const AI_START_WINDOW_EARLY = -0.5;

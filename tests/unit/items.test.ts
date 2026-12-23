@@ -341,14 +341,6 @@ describe('Objets — signatures', () => {
     expect(karts[2].log.filter((l) => l.startsWith('slow'))).toHaveLength(0);
   });
 
-  it('signature non encore dédiée : repli boost 1.0 s ×1.3', () => {
-    const { karts, racers, ctx, sys } = setup(1, ['zemmour']);
-    racers[0].signatureCharge = 1;
-    racers[0].input.useSignature = true;
-    sys.update(DT, ctx);
-    expect(karts[0].log).toEqual(['boost:1.00:1.3']);
-  });
-
   it('Ippon (Riner) : projette le kart le plus proche (culbute 1.0 s puis vmax ×0.6 pendant 1.0 s)', () => {
     const { karts, racers, ctx, sys } = setup(3, ['riner', 'attal', 'attal']);
     karts[1].place(2, 104, 0, 0); // ~4.5 m devant-côté

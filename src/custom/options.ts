@@ -119,10 +119,13 @@ export const DECALS = opts('Aucun', 'Numéro', 'Étoile', 'Éclair', 'Damier', '
 export const PENNANTS = opts('Aucun', 'Triangle', 'Rectangle', 'Double', 'Queue d’aronde');
 
 /**
- * Signatures proposées : signatures GÉNÉRIQUES déjà implémentées par src/items (réutilisées telles quelles via
- * `signature.id`, aucune nouvelle). Ordre = indice `CustomDriverData.signature`.
+ * Signatures proposées : celles de src/items, réutilisées telles quelles via `signature.id`.
+ * Ordre = indice `CustomDriverData.signature`, enregistré et partagé : n'ajouter qu'à la fin. 16 au plus (4 bits).
  */
-export const CUSTOM_SIGNATURE_IDS: readonly string[] = ['philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann'];
+export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
+  'philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann',
+  'bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz',
+];
 
 /** Nombre d'options de chaque champ indexé de `CustomDriverData` (validation, encodage, aléatoire). */
 export const FIELD_COUNTS = {

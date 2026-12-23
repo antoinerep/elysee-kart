@@ -85,6 +85,8 @@ export interface RaceRules {
   onEvent(e: GameEvent): void;
   beforePhysics(dt: number): void;
   step(dt: number): void;
+  /** Concurrent éliminé (cibles des pouvoirs). */
+  isOut?(id: number): boolean;
 }
 
 export interface RaceDeps {
@@ -232,7 +234,7 @@ export class RaceManager {
       difficulty: opts.difficulty,
       raceTime: skip ? 0 : -T.COUNTDOWN_LIGHTS * T.COUNTDOWN_STEP,
       phase: skip ? 'racing' : 'countdown',
-      ...(this.rules ? { arena: true } : {}),
+      ...(this.rules ? { arena: true, isOut: (id: number) => this.rules?.isOut?.(id) ?? false } : {}),
       emit: (e) => this.onEvent(e),
     };
 

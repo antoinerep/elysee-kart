@@ -42,7 +42,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'bardella',
       name: 'Selfie-flash',
-      description: 'Un flash vers l’avant (25 m) qui éblouit les rivaux pendant 1 s.',
+      description: 'Un flash devant toi (cône de 25 m) éblouit les rivaux pendant 1 s : ils voient mal la route.',
       cooldown: 24,
       short: 'Selfie-flash — éblouit les karts devant pendant 1 s',
       icon: 'phoneFlash',
@@ -114,7 +114,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'lisnard',
       name: 'Tapis Rouge',
-      description: 'Déroule 15 m de tapis rouge devant : boost pour TOUS ceux qui l’empruntent.',
+      description: 'Déroule 15 m de tapis rouge devant pendant 8 s : boost 0,7 s ×1,35 pour TOUS ceux qui l’empruntent.',
       cooldown: 26,
       short: 'Tapis Rouge — tapis boost devant, pour tout le monde',
       icon: 'carpet',
@@ -169,7 +169,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'roussel',
       name: 'Plateau de Fromages',
-      description: '3 flaques de fondue de 4 m pendant 10 s : vitesse max ×0,6 dedans.',
+      description: '3 flaques de fondue de 4 m derrière toi pendant 10 s : vitesse max ×0,6 dedans et 0,5 s après.',
       cooldown: 24,
       short: 'Plateau de Fromages — 3 flaques de fondue derrière',
       icon: 'cheese',
@@ -187,7 +187,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'zemmour',
       name: 'Pavé',
-      description: 'Un livre géant lancé en cloche à 35 m : culbute 1 s dans une zone de 3 m.',
+      description: 'Un livre géant lancé en cloche retombe 35 m devant : culbute 1 s à moins de 3 m du point de chute.',
       cooldown: 28,
       short: 'Pavé — livre géant en cloche, fait culbuter',
       icon: 'book',
@@ -206,7 +206,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'villepin',
       name: 'Tirade',
-      description: 'Une onde de choc oratoire devant : repousse les karts de 3 m et balaie les objets posés.',
+      description: 'Une onde de choc oratoire (12 m devant) écarte les karts de 3 m, les freine (×0,7, 0,8 s) et balaie les objets posés.',
       cooldown: 26,
       short: 'Tirade — onde de choc qui repousse devant',
       icon: 'lectern',
@@ -224,7 +224,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'arthaud',
       name: 'Grève',
-      description: 'Pose derrière soi une barrière de piquets de 3 m pendant 6 s.',
+      description: 'Un piquet de grève de 3 m de large, posé derrière toi pendant 6 s : on s’y cogne comme dans un mur.',
       cooldown: 24,
       short: 'Grève — piquet derrière, bloque comme un mur',
       icon: 'megaphone',
@@ -300,7 +300,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'merz',
       name: 'Coucou du Sauerland',
-      description: 'Un petit avion largue une caisse sur le kart le plus proche devant (80 m) : culbute 0,8 s.',
+      description: 'Un petit avion largue une caisse sur le kart le plus proche devant (80 m) : culbute 0,8 s. Personne ? Il te remorque : boost 0,6 s.',
       cooldown: 30,
       short: 'Coucou du Sauerland — avion qui largue une caisse devant',
       icon: 'plane',

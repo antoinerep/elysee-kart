@@ -42,6 +42,7 @@ import {
 } from './audioMath';
 import { GLIDE_ENGINE_DUCK, GlideAudio, type GlideKartState } from './glideAudio';
 import { Music } from './Music';
+import { POWER_SOUNDS } from './powerSfx';
 import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
 import { driftToneFrequency, reverbImpulse, softClipCurve } from './sfxMath';
 import { isThemeId, themeForTrack, type JingleId, type ThemeId } from './themes';
@@ -116,6 +117,8 @@ const ENGINE_FADE_TC = 0.25;
 const SMOOTH = 0.04;
 /** Durée max de la roulette sonore si aucun itemGet n'arrive (s). */
 const ROULETTE_MAX = 1.5;
+/** Distance (m) au-delà de laquelle le pouvoir d'un rival ne s'entend plus. */
+const POWER_HEARD_AT = 60;
 const ROULETTE_TICK = 0.075;
 
 interface BotVoice {
@@ -704,7 +707,7 @@ export class AudioEngine {
         if (e.racerId === me) S.shieldBlock(t);
         break;
       case 'signature':
-        if (e.racerId === me) S.signature(t);
+        this.onSignature(S, t, e.racerId, e.power);
         break;
       case 'boost':
         if (e.racerId === me) S.boost(t);
@@ -716,6 +719,19 @@ export class AudioEngine {
         // Jingle d'arrivée géré par resolveFinish() (classement stabilisé).
         break;
     }
+  }
+
+  /** Le sien : à plein volume. Celui d'un kart proche (il vise peut-être le joueur) : atténué par la distance. */
+  private onSignature(S: SfxPlayer, t: number, racerId: number, power: string | undefined): void {
+    const id = power?.startsWith('sig:') ? power.slice(4) : '';
+    if (racerId === this.playerId) {
+      S.power(t, id);
+      return;
+    }
+    const p = this.botList[racerId - 1]?.position; // `botList[i]` est le kart i + 1
+    if (!p || !(id in POWER_SOUNDS)) return;
+    const d = Math.hypot(p.x - this.listenerPos.x, p.z - this.listenerPos.z);
+    if (d < POWER_HEARD_AT) S.power(t, id, 0.6 * (1 - d / POWER_HEARD_AT));
   }
 
   /**
