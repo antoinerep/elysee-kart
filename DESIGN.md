@@ -1874,3 +1874,13 @@ Grand Prix ou Bataille par équipes, podium 3D d'équipe, échange d'objets, ord
 | **C. En ligne** | Salon, limites, équilibrage, protocole, départs, règle entre alliés chez l'invité (`remote`, prédiction des chocs) | Mode jouable en ligne |
 
 Ordre : A, puis B, puis C. B et C ne dépendent que de A. Tant qu'une tâche n'est pas livrée, le mode n'est pas proposé là où il manque : ni à deux avant B, ni en ligne avant C. Dans A, les contrats de `src/core/types.ts` passent en premier, puis les objets et bots (`agent-ai-gameplay`) et le reste (`agent-engine-dev`).
+
+### 17.13 Écarts retenus à l'étape A (2026-12-23)
+
+1. Bandeau de score **au-dessus** des messages courts, sous le nom de l'objet : plus bas, il entrerait dans la zone de vision protégée.
+2. Valider un pilote « Sans boussole » ouvre l'étape « Choisis ton camp », sauf si un camp a déjà été choisi.
+3. « Revoir l'arrivée » est conservé dans le tableau final.
+4. Sous-titres : `TEAM_GAP_CLOSE` = 3 et `TEAM_GAP_WIDE` = 10.
+5. La Tirade de Villepin épargne aussi ses propres objets dans ce mode.
+6. Banc de 100 courses (150cc, 13 circuits) : gauche 44, droite 56 ; aucune touche entre alliés.
+
