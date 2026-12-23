@@ -27,7 +27,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille et Berlin **publiées** ; Hambourg terminée, à tester ; Lyon en cours ; reste Venise |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
-| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | règles écrites (DESIGN §17) ; camps à valider par le PO avant de coder |
+| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | règles et camps **validés par le PO** (« Sans boussole » au lieu de « Libre ») ; étape A (seul) en cours, puis B (à deux), puis C (en ligne) |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | **publié le 2026-12-23** |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
@@ -41,6 +41,8 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 36 | En course, le bouton du son recouvre la fin des bandeaux de pouvoir en haut à droite ; bandeaux longs coupés par « … » | moyenne | faible | à faire |
 | 37 | **Ressemblance des pilotes** (demande du PO) : les 28 visages comparés à des photos publiques ; à corriger surtout Boutin, Poutou, Bayrou, Dupont-Aignan, Hamon, Philippe, Glucksmann, Roussel, Lisnard, Arthaud | haute | moyen | **publiée en v0.6 le 2026-12-23** ; second passage possible : Villepin, Lassalle, Attal, Bardella, Macron |
 | 38 | **En ligne : un invité peut être déclaré parti en pleine course** et remplacé par un bot (vu une fois en test, machine chargée) ; trouver la cause, et rendre son kart à un joueur qui revient | haute | moyen | corrigé (hôte figé attendu 20 s, joueur revenu en moins de 60 s reprend son kart), en test avant publication |
+| 39 | **Pilotes écologistes** pour compléter la gauche (demande du PO). Étapes : (a) recherche sourcée, (b) fiches et pouvoirs, (c) visages d'après photos, karts et voix | moyenne | moyen | (a) en cours |
+| 40 | Hambourg sous la pluie : il pleut aussi dans l'Elbtunnel | basse | faible | à faire |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
@@ -146,7 +148,6 @@ _Proposées, **non validées par le PO** : ne pas commencer sans son accord._
 - [ ] Défis et déblocages : objectifs par circuit ou par pilote, récompenses visuelles seulement
 - [ ] Pilotes de l'Atelier visibles en ligne : transmettre leur apparence aux autres postes, avec le même filtre de nom
 - [ ] Tutoriel étoffé : raccourcis, aspiration, signatures, vol plané
-- [ ] Courses en équipe : deux camps, points additionnés ; équipes à former sans opposer de vrais partis
 - [ ] Défi du jour : même circuit, même pilote et même tirage pour tous, sans serveur
 
 ## QA v0.3 (2026-12-21) — voir `docs/QA-v03.md`
