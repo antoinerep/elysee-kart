@@ -11,17 +11,18 @@
  *
  * Aucun texte, aucune marque. Pas de collision (rien n'est ajouté à `movingObstacles`).
  *
- * Draw calls : 3 — props statiques fusionnés (1, matériau `structure`) · Barkassen (1, instancié) ·
- * mouettes (1, instancié). Animations sans allocation (objets temporaires de module).
+ * Draw calls : 2 — Barkassen (instancié) · mouettes (instancié) ; les props fixes sont versés dans le lot du
+ * décor. Animations sans allocation (objets temporaires de module).
  *
- * Le placement est générique (`Occupancy` + `Placer`) : la grille d'occupation est rastérisée depuis
- * le décor existant, puis chaque prop au sol vérifie que son empreinte est libre et à
- * |latéral| ≥ W + marge (donc toujours derrière le mur, jamais sur la chaussée).
- * À FACTORISER (candidat pour TrackBuilder) : `Occupancy`, `Placer` — réutilisés par Rome.
+ * Placement : plan d'occupation de `HambourgVille` (toujours derrière le mur, jamais sur la chaussée ni dans
+ * un immeuble). `Occupancy` et `Placer` ci-dessous restent utilisés par Rome.
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { PropKit, inRect, type Rect } from './kit';
+import { PropKit, type Rect } from './kit';
+import type { HambourgVille } from './ville';
+import type { PropKit as StreetKit } from '../londres/kit';
+import { stall } from '../londres/street';
 
 // ===================================================================================== Placement
 
@@ -405,7 +406,9 @@ function instanced(name: string, geo: THREE.BufferGeometry, mat: THREE.Material,
 // ===================================================================================== Assemblage
 
 export interface HambourgDetailsInput {
-  water: Rect[];
+  ville: HambourgVille;
+  /** Lot du décor fixe : les étals y sont fusionnés (aucun draw call de plus). */
+  kit: StreetKit;
   waterY: number;
   rand: () => number;
 }
@@ -446,159 +449,97 @@ const BOAT_PATHS: BoatPath[] = [
   // Bassin de HafenCity, au large de l'Elbphilharmonie (v2 : le bâtiment est en (134, −112)).
   { cx: 180, cz: -188, rx: 80, rz: 18, w: 4 / 47, phase: 0 },
   { cx: 180, cz: -188, rx: 80, rz: 18, w: 4 / 47, phase: Math.PI },
-  { cx: -235, cz: 455, rx: 85, rz: 9, w: -4 / 47, phase: 0.6 },
-  { cx: -235, cz: 455, rx: 85, rz: 9, w: -4 / 47, phase: 0.6 + Math.PI },
+  // Elbe, entre les pontons et le cargo à quai.
+  { cx: 10, cz: 486, rx: 90, rz: 12, w: -4 / 47, phase: 0.6 },
+  { cx: 10, cz: 486, rx: 90, rz: 12, w: -4 / 47, phase: 0.6 + Math.PI },
 ];
 /** Vols de mouettes : (centre, altitude, rayon, nombre). */
 const GULL_FLOCKS: Array<{ x: number; z: number; y: number; r: number; n: number }> = [
   { x: 40, z: 352, y: 17, r: 22, n: 6 },
   { x: 70, z: -32, y: 13, r: 18, n: 5 },
   { x: -235, z: 398, y: 24, r: 30, n: 5 },
-  { x: 150, z: 112, y: 15, r: 14, n: 4 },
+  { x: 150, z: 112, y: 25, r: 14, n: 4 },
+  { x: -200, z: -40, y: 27, r: 16, n: 3 },
 ];
 
 const _o = new THREE.Object3D();
 /** Strandkörbe agrandis pour rester lisibles à vitesse de course. */
 const STRANDKORB_SCALE = new THREE.Vector3(1.25, 1.25, 1.25);
 
+const STALL_SCALE = new THREE.Vector3(1.12, 1.1, 1.12);
+const STALL_TONES = [0x2f8fc0, 0xc8232c, 0x2f8a6a, 0xf2b84a] as const;
+
+/** Pose les étals et kiosques (avant les passants), puis bateaux et mouettes animés. */
 export function buildHambourgDetails(track: BuiltTrack, inp: HambourgDetailsInput): HambourgDetails {
+  const { ville, kit, rand } = inp;
   const sp = track.spline;
   const L = track.length;
-  const rand = inp.rand;
-  const bounds: Rect = { x0: -520, x1: 320, z0: -170, z1: 520 };
-  const occ = buildOccupancy(track.decor, bounds, 0.35);
-  // Obstacles fixes et mobiles (cavaliers, pieds de portique) : rayon de sécurité de 22 m.
-  const obstacles = track.movingObstacles ?? [];
-  const blocked = (x: number, z: number): boolean => {
-    for (const r of inp.water) if (inRect(r, x, z, 1)) return true;
-    for (const o of obstacles) if ((o.position.x - x) ** 2 + (o.position.z - z) ** 2 < 22 * 22) return true;
-    return false;
-  };
-  const placer = new Placer(track, occ, 0.6, blocked);
-  const kit = new PropKit();
-  const m = new THREE.Matrix4();
+  const W = track.wallHalfWidth;
   const _p = new THREE.Vector3();
   const sAt = (x: number, z: number): number => sp.project(_p.set(x, 0, z)).t * L;
+  const footprints: Footprint[] = [];
 
-  /** Socle de pavés sous un prop posé sur le talus (y = point le plus haut de l'empreinte). */
-  const site = (kind: string, x: number, z: number, w: number, d: number, ry: number): number => {
-    let yMax = -Infinity;
-    let yMin = Infinity;
-    for (const [a, b] of [
-      [-w / 2, -d / 2],
-      [w / 2, -d / 2],
-      [w / 2, d / 2],
-      [-w / 2, d / 2],
-      [0, 0],
-    ]) {
-      const px = x + a * Math.cos(ry) + b * Math.sin(ry);
-      const pz = z - a * Math.sin(ry) + b * Math.cos(ry);
-      const h = placer.groundY(px, pz);
-      yMax = Math.max(yMax, h);
-      yMin = Math.min(yMin, h);
-    }
-    const y = yMax + 0.05;
-    kit.box(0, yMin - 0.3, 0, w + 0.4, y - yMin + 0.3, d + 0.4, C.pavement, 0, placeAt(x, 0, z, ry, m));
-    placer.claim(kind, x, z, w, d, ry, y);
-    return y;
+  /** Pose un prop de w × d m au latéral `lat` (centre), +z vers la piste ; faux si la place est prise. */
+  const site = (kind: string, s: number, lat: number, w: number, d: number, build: (m: THREE.Matrix4) => void, turn = 0): boolean => {
+    const m = ville.frame(s, lat, turn);
+    for (const a of [-0.5, 0, 0.5])
+      for (const b of [-0.5, 0, 0.5]) {
+        _p.set(a * w, 0, b * d).applyMatrix4(m);
+        if (!ville.clear(_p.x, _p.z, 0.8)) return false;
+      }
+    const [x, z] = [m.elements[12], m.elements[14]];
+    build(m);
+    const at = (a: number, b: number): readonly [number, number] => {
+      _p.set(a * w, 0, b * d).applyMatrix4(m);
+      return [_p.x, _p.z];
+    };
+    ville.reserve([at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5)]);
+    footprints.push({ kind, x, z, radius: Math.hypot(w, d) / 2, y: m.elements[13] });
+    return true;
+  };
+  const stand = (m: THREE.Matrix4): void => {
+    fischbroetchenStand(kit, m);
+    kit.box(0, 2.6, 1.32, 3.5, 0.95, 0.08, C.red, 0, m);
+    ville.skin.panel(m, -1.7, 1.7, 2.63, 3.5, 1.38, 'fischbrot');
   };
 
-  // ---------------------------------------------------------------- Fischmarkt + Fischbrötchen (Landungsbrücken)
+  // ---------------------------------------------------------------- Fischmarkt devant les Landungsbrücken
   let stalls = 0;
   let stands = 0;
   {
     const s0 = sAt(96, 320);
-    const s1 = sAt(-20, 320);
-    // Les Landungsbrücken sont du côté de l'Elbe : signe du latéral d'un point au nord du tracé.
+    const s1 = sAt(-14, 320);
     const side = Math.sign(sp.lateralOf(40, 345)) || -1;
-    const spot: Spot = { x: 0, z: 0, ry: 0, s: 0, tx: 0, tz: 1 };
-    let s = s0;
-    let k = 0;
-    while (s < s1 && stalls + stands < 12) {
-      const isStand = k % 5 === 2;
-      const w = isStand ? 3.8 : 4.6;
-      const d = isStand ? 4.8 : 3.0;
-      let placed = false;
-      for (const l of [3.2, 5, 7]) {
-        placer.spotAt(s + w / 2, side * (track.wallHalfWidth + l + d / 2), spot);
-        if (!placer.fits(spot.x, spot.z, w, d, spot.ry)) continue;
-        const y = site(isStand ? 'fischbroetchen' : 'fischmarkt', spot.x, spot.z, w, d, spot.ry);
-        placeAt(spot.x, y, spot.z, spot.ry, m);
-        if (isStand) {
-          fischbroetchenStand(kit, m);
-          stands++;
-        } else {
-          marketStall(kit, m, stalls);
-          stalls++;
-        }
-        placed = true;
-        break;
+    for (let s = s0 + 3, k = 0; s < s1; k++) {
+      const isStand = k % 4 === 1;
+      const ok = isStand ? site('fischbroetchen', s, side * (W + 6.5), 3.8, 4.8, stand) : site('fischmarkt', s, side * (W + 6), 4.6, 3, (m) => (k % 4 === 0 ? marketStall(kit, m, k) : stall(kit, m.scale(STALL_SCALE), STALL_TONES[k % 4], rand)));
+      if (ok) {
+        if (isStand) stands++;
+        else stalls++;
       }
-      k++;
-      s += placed ? w + 1.2 : 3;
+      s += k % 4 === 3 ? 9 : 6;
     }
+    // second rang, dos à dos, tourné vers les arcades
+    for (let s = s0 + 9, k = 0; s < s1 - 6; s += 8.5, k++) if (site('fischmarkt', s, side * (W + 13.5), 4.6, 3, (m) => stall(kit, m.scale(STALL_SCALE), STALL_TONES[k % 4], rand), Math.PI)) stalls++;
   }
 
-  // ---------------------------------------------------------------- Départ : stand, Strandkörbe, boulangerie
+  // ---------------------------------------------------------------- Départ : stand, Strandkörbe, boulangeries
   let strandkoerbe = 0;
   let bakeries = 0;
   {
-    const harbourSide = Math.sign(sp.lateralOf(60, -30)) || 1;
-    const sA = sAt(5, 0);
-    const sB = sAt(92, 0);
-    // Stand de Fischbrötchen côté port
-    const st = placer.search(sA + 18, sB, 4, harbourSide, [3, 6, 9], 3.8, 4.8);
-    if (st) {
-      const y = site('fischbroetchen', st.x, st.z, 3.8, 4.8, st.ry);
-      fischbroetchenStand(kit, placeAt(st.x, y, st.z, st.ry, m));
-      stands++;
-    }
-    // Strandkörbe sur la berge du port (dos à la piste, face à l'eau), sur un banc de sable
+    const port = Math.sign(sp.lateralOf(60, -30)) || 1;
+    for (const x of [30, 92]) if (site('fischbroetchen', sAt(x, 0), port * (W + 9), 3.8, 4.8, stand)) stands++;
     const stripes = [C.blue, C.red, C.green, C.blue, 0xf2c230, C.red, C.blue, C.green];
-    const spot: Spot = { x: 0, z: 0, ry: 0, s: 0, tx: 0, tz: 1 };
-    const beachLat = harbourSide * (track.wallHalfWidth + 21);
-    let first: Spot | null = null;
-    let last: Spot | null = null;
-    for (let s = sAt(74, 0); s < sB + 60 && strandkoerbe < 8; s += 3.1) {
-      placer.spotAt(s, beachLat, spot);
-      const ry = spot.ry + Math.PI + (rand() - 0.5) * 0.4; // ouverture vers l'eau
-      if (!placer.fits(spot.x, spot.z, 2.4, 2.0, ry)) continue;
-      const y = placer.groundY(spot.x, spot.z);
-      placer.claim('strandkorb', spot.x, spot.z, 2.4, 2.0, ry, y);
-      strandkorb(kit, placeAt(spot.x, y + 0.05, spot.z, ry, m).scale(STRANDKORB_SCALE), stripes[strandkoerbe % stripes.length]);
-      if (!first) first = { ...spot };
-      last = { ...spot };
-      strandkoerbe++;
+    // plage de ville : banc de sable, fauteuils tournés vers l'eau
+    for (let x = 44; x < 88; x += 3.7) {
+      const s = sAt(x, 0);
+      if (site('strandkorb', s, port * (W + 22 + ((strandkoerbe * 7) % 3)), 2.4, 2, (m) => strandkorb(kit, m.scale(STRANDKORB_SCALE), stripes[strandkoerbe % 8]), Math.PI + (rand() - 0.5) * 0.5)) strandkoerbe++;
     }
-    if (first && last) {
-      // banc de sable continu sous la rangée
-      const cx = (first.x + last.x) / 2;
-      const cz = (first.z + last.z) / 2;
-      const len = Math.hypot(last.x - first.x, last.z - first.z) + 4.5;
-      const y = placer.groundY(cx, cz);
-      kit.box(0, y - 0.25, 0, len, 0.3, 4.2, C.sand, 0, placeAt(cx, 0, cz, Math.atan2(last.z - first.z, first.x - last.x) + Math.PI, m));
-    }
-    // Boulangerie : Reeperbahn d'abord, sinon autour de la ligne de départ
-    const tries: Array<[number, number, number]> = [
-      [sAt(-300, -10), sAt(-90, -3), 1],
-      [sAt(-300, -10), sAt(-90, -3), -1],
-      [sA, sB, -harbourSide],
-      [sA, sB, harbourSide],
-    ];
-    for (const [a, b, side] of tries) {
-      if (bakeries >= 1) break;
-      const bk = placer.search(a, b, 5, side, [0.8, 2, 4, 7], 4.2, 4.2);
-      if (!bk) continue;
-      const y = site('baeckerei', bk.x, bk.z, 4.2, 4.2, bk.ry);
-      bakeryKiosk(kit, placeAt(bk.x, y, bk.z, bk.ry, m));
-      bakeries++;
-    }
+    for (const [x, z, lat] of [[-300, -10, 1], [-96, -4, -1], [10, 0, port]] as const) if (site('baeckerei', sAt(x, z), lat * (W + (x > 0 ? 8 : 3.4)), 4.2, 3.4, (m) => {
+      bakeryKiosk(kit, m);
+      ville.skin.panel(m, -1.7, 1.7, 2.3, 2.88, 1.16, 'franz');
+    })) bakeries++;
   }
-
-  const staticMesh = new THREE.Mesh(kit.build(), track.materials.structure);
-  staticMesh.name = 'hamburg-details';
-  staticMesh.castShadow = false; // décor de détail : pas d'ombre portée (budget ombres)
-  staticMesh.receiveShadow = true;
 
   // ---------------------------------------------------------------- Barkassen + mouettes (instanciés, animés)
   const boats = instanced('barkassen', barkasseGeometry(), track.materials.structure, BOAT_PATHS.length);
@@ -654,18 +595,18 @@ export function buildHambourgDetails(track: BuiltTrack, inp: HambourgDetailsInpu
 
   const root = new THREE.Group();
   root.name = 'hamburg-local-details';
-  root.add(staticMesh, boats, gulls);
+  root.add(boats, gulls);
   track.decor.add(root);
 
   return {
     root,
-    footprints: placer.footprints,
+    footprints,
     boats,
     gulls,
     boatPaths: BOAT_PATHS,
     stats: {
-      drawCalls: 3,
-      triangles: meshTriangles(staticMesh) + meshTriangles(boats) + meshTriangles(gulls),
+      drawCalls: 2,
+      triangles: meshTriangles(boats) + meshTriangles(gulls),
       stands,
       stalls,
       bakeries,
