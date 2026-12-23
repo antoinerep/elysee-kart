@@ -444,3 +444,4 @@
   html.mk-mobile .net-code { font-size: 21px; letter-spacing: 3px; }
   html.mk-mobile .net-room :is(.net-pilot-head > b, .dp-random-text, .net-sheet .cd-stats, .net-sheet small) { display: none; }
 }
+.net-settings label.hidden { display: none; }

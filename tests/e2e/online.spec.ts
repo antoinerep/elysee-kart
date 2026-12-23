@@ -65,6 +65,32 @@ async function createRoom(host: Page, name: string): Promise<string> {
 test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
   test.setTimeout(240_000);
 
+  test('variante au salon : Lille en Braderie, la même course chez les deux joueurs', async ({ browser }) => {
+    const { page: host, errors: e1 } = await open(browser, '?net=loopback');
+    const code = await createRoom(host, 'Hôtesse');
+    const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
+    await guest.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
+    const pick = host.locator('[data-testid=net-variant]');
+    await host.locator('[data-testid=net-track]').selectOption('paris');
+    await pick.selectOption('strike');
+    await expect(guest.locator('[data-testid=net-variant]')).toHaveValue('strike');
+    // Changer de ville repart du circuit normal.
+    await host.locator('[data-testid=net-track]').selectOption('lille');
+    await expect(pick).toHaveValue('normal');
+    await pick.selectOption('braderie');
+    await expect(guest.locator('[data-testid=net-track]')).toHaveValue('lille');
+    await expect(guest.locator('[data-testid=net-variant]')).toHaveValue('braderie');
+    await expect(guest.locator('[data-testid=net-variant]')).toBeDisabled();
+    await host.screenshot({ path: 'test-results/online-variant.png' });
+    await host.locator('[data-testid=net-launch]').click();
+    for (const p of [host, guest]) {
+      await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 30_000 });
+      expect(await p.evaluate(() => (window.__game!.game as unknown as { trackId: string }).trackId)).toBe('lille:braderie');
+      await p.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 30_000 });
+    }
+    expect([...e1, ...e2]).toEqual([]);
+  });
+
   test('salon, jonction par lien, course 1 tour complète, hôte qui part', async ({ browser }) => {
     const { page: host, errors: e1 } = await open(browser, '?net=loopback');
     const code = await createRoom(host, 'Hôtesse');

@@ -17,6 +17,7 @@ import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
 import { randomTrackId } from './randomTrack';
+import { parseVariantTrackId, variantTrackId } from '../track/variants/ids';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { EMOTE_COUNT, emoteLabels } from './emotes';
 import { buildTurnConfig } from './turn';
@@ -36,7 +37,7 @@ import { bindingsFor, keyLabel, onKeysChange, type KeyBindings } from '../core/k
 import { SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, getSplitPref, setSplitPref, type SplitPref } from '../core/SplitScreen';
 import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
 import { t as tr } from '../i18n';
-import { playerTag } from '../i18n/names';
+import { playerTag, variantName } from '../i18n/names';
 import { playerName, roomName, wireText } from '../i18n/wire';
 
 /** Ce que l'écran en ligne utilise en plus de la session (menus du jeu). */
@@ -179,6 +180,8 @@ export class LobbyUI {
   private readonly pickers: DriverPicker[] = [];
   private readonly settingsSet: HTMLFieldSetElement;
   private readonly trackSel: HTMLSelectElement;
+  private readonly variantSel: HTMLSelectElement;
+  private readonly variantLabel: HTMLElement;
   private readonly lapsSel: HTMLSelectElement;
   private readonly diffSel: HTMLSelectElement;
   private readonly botsChk: HTMLInputElement;
@@ -453,6 +456,11 @@ export class LobbyUI {
     this.trackSel = el('select', '', lt);
     this.trackSel.dataset.testid = 'net-track';
     for (const t of tracks.filter((x) => x.available)) el('option', '', this.trackSel, esc(`${t.city} — ${t.name}`)).setAttribute('value', t.id);
+    this.variantLabel = el('label', '', this.settingsSet, tr('ui.variant'));
+    this.variantSel = el('select', '', this.variantLabel);
+    this.variantSel.dataset.testid = 'net-variant';
+    // Avant `onSettings` : changer de ville repart du circuit normal.
+    this.trackSel.addEventListener('change', () => this.fillVariants(this.trackSel.value, 'normal'));
     const ll = el('label', '', this.settingsSet, tr('net.laps'));
     this.lapsSel = el('select', '', ll);
     this.lapsSel.dataset.testid = 'net-laps';
@@ -467,12 +475,12 @@ export class LobbyUI {
     this.botsChk.dataset.testid = 'net-bots-chk';
     const onSettings = (): void =>
       this.session?.setSettings({
-        trackId: this.trackSel.value,
+        trackId: variantTrackId(this.trackSel.value, this.variantSel.value),
         laps: Number(this.lapsSel.value),
         difficulty: this.diffSel.value as Difficulty,
         ...(this.botsChk.disabled ? {} : { bots: this.botsChk.checked }), // Coalitions : bots imposés, le choix de l'hôte est gardé
       });
-    for (const s of [this.trackSel, this.lapsSel, this.diffSel, this.botsChk]) s.addEventListener('change', onSettings);
+    for (const s of [this.trackSel, this.variantSel, this.lapsSel, this.diffSel, this.botsChk]) s.addEventListener('change', onSettings);
     const pilot = el('div', 'net-pilot', this.room);
     const pilotHead = el('div', 'net-pilot-head', pilot);
     el('b', '', pilotHead, tr('net.yourDriver'));
@@ -904,6 +912,18 @@ export class LobbyUI {
     this.status.classList.toggle('net-error', error);
   }
 
+  /** Variantes de la ville choisie (nuit, grève, braderie, miroir…) ; ligne masquée s'il n'y en a pas. */
+  private fillVariants(city: string, current: string): void {
+    const list = this.tracks.find((t) => t.id === city)?.variants ?? [];
+    if (this.variantSel.dataset.city !== city) {
+      this.variantSel.dataset.city = city;
+      this.variantSel.replaceChildren();
+      for (const v of list) el('option', '', this.variantSel, esc(variantName(v.id, v.label))).setAttribute('value', v.id);
+    }
+    this.variantLabel.classList.toggle('hidden', list.length < 2);
+    this.variantSel.value = list.some((v) => v.id === current) ? current : 'normal';
+  }
+
   private settingsFromUi(): LobbySettings {
     return {
       trackId: this.trackSel.value || this.tracks.find((t) => t.available)?.id || 'test',
@@ -917,6 +937,7 @@ export class LobbyUI {
   async create(): Promise<void> {
     if (this.session) return;
     this.trackSel.value = randomTrackId(this.tracks);
+    this.fillVariants(this.trackSel.value, 'normal');
     this.lapsSel.value = '3';
     this.diffSel.value = '150cc';
     await this.connect('host', generateRoomCode());
@@ -1316,7 +1337,9 @@ export class LobbyUI {
     }
     // Réglages
     this.settingsSet.disabled = !s.isHost;
-    this.trackSel.value = st.settings.trackId;
+    const place = parseVariantTrackId(st.settings.trackId);
+    this.trackSel.value = place.trackId;
+    this.fillVariants(place.trackId, place.variant);
     this.lapsSel.value = String(st.settings.laps);
     this.diffSel.value = st.settings.difficulty;
     this.botsChk.checked = st.settings.bots || teams;
