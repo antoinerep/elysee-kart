@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
 const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
@@ -26,6 +26,8 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   pecresse: { t: 2.6, rivals: [[12, 2.5]] },
   hamon: { t: 0.32, rivals: [[9, 2.5], [11, -2.5], [6, 0]] },
   dupontaignan: { t: 0.4, rivals: [[-13, 1.8], [18, -3], [22, 3], [26, -3], [30, 3], [34, -3], [38, 3]] },
+  tondelier: { t: 0.2, rivals: [[9, 2.5], [13, -2.5]] },
+  joly: { t: 0.35, rivals: [[9, 2], [14, -2.5]] },
 };
 
 async function load(page: Page): Promise<string[]> {
@@ -85,6 +87,8 @@ test.describe('pouvoirs', () => {
       await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
       await page.waitForTimeout(1600);
       const who = await page.evaluate((c) => window.__game!.race.racers.findIndex((r) => r.character.id === c), id);
+      // Sobriété : il faut des boosts à couper.
+      if (id === 'joly') await page.evaluate(() => window.__game!.race.racers.filter((r) => r.character.id !== 'joly').forEach((r) => r.kart.applyBoost(3, 1.3)));
       await stage(page, who, SHOT[id].t, SHOT[id].rivals);
       const st = await page.evaluate(() => {
         const root = window.__game!.race.ctx.scene.getObjectByName('powers')!;

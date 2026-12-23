@@ -17,11 +17,11 @@ import * as T from '../../src/physics/tuning';
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
 
 describe('catalogue des pouvoirs', () => {
-  it('42 entrées (14 objets + 28 signatures), clés uniques, textes renseignés', () => {
+  it('44 entrées (14 objets + 30 signatures), clés uniques, textes renseignés', () => {
     const all = allPowers(CHARACTERS);
-    expect(all).toHaveLength(42);
+    expect(all).toHaveLength(44);
     expect(all.filter((p) => p.kind === 'item')).toHaveLength(14);
-    expect(new Set(all.map((p) => p.key)).size).toBe(42);
+    expect(new Set(all.map((p) => p.key)).size).toBe(44);
     for (const p of all) {
       expect(p.name.length).toBeGreaterThan(2);
       expect(p.effect.length).toBeGreaterThan(10);
@@ -35,6 +35,7 @@ describe('catalogue des pouvoirs', () => {
   it('effets chiffrés en clair (Douane : −40 % pendant 0,8 s)', () => {
     expect(effectText({ kind: 'slow', duration: 0.8, mult: 0.6 })).toBe('−40 % de vitesse pendant 0,8 s');
     expect(effectText({ kind: 'spinout', duration: 1.2, mult: 0.2 })).toBe('culbute 1,2 s, vitesse −80 %');
+    expect(effectText({ kind: 'boostCut', duration: 0 })).toBe('boost coupé');
     expect(signaturePower(CHARACTERS.find((c) => c.id === 'philippe')!).action).toMatch(/hors-piste/);
     expect(powerByKey('sig:lepen', CHARACTERS)?.name).toBe('Douane !');
     expect(itemFromLabel('Tract Glissant (lancé)')).toBe('tract');

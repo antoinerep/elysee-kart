@@ -175,10 +175,10 @@ describe('Atelier — validation et stats', () => {
 
 describe('Atelier — nom', () => {
   it('accepte les noms bon enfant, refuse insultes, vraies personnalités et hors alphabet', () => {
-    for (const ok of ['Capitaine Quiche', 'Hercule', 'Conrad', 'Technique 2000', 'Député Pistache', 'Mme Rillettes', 'Philippe', 'Zoé-Lou !', 'Chamonix', 'Kart Royal']) expect(checkCustomName(ok), ok).toBeNull();
+    for (const ok of ['Capitaine Quiche', 'Hercule', 'Conrad', 'Technique 2000', 'Député Pistache', 'Mme Rillettes', 'Philippe', 'Zoé-Lou !', 'Chamonix', 'Jolyne', 'Kart Royal']) expect(checkCustomName(ok), ok).toBeNull();
     for (const bad of ['merde', 'Gros Connard', 'C0NNARD', 'p u t a i n', 'con', 'Nazi Kart', 'fuck it']) expect(checkCustomName(bad), bad).toBe('banned');
     expect(checkCustomName('Macron 2')).toBe('reserved');
-    for (const n of ['Hollande', 'Super Poutou', 'Boutin', 'Lassalle', 'Cheminade 2', 'Washington', 'Ségolène Royal', 'Sarkozy', 'Super Bayrou', 'Pécresse', 'Hamon', 'Dupont-Aignan']) expect(checkCustomName(n), n).toBe('reserved');
+    for (const n of ['Hollande', 'Super Poutou', 'Boutin', 'Lassalle', 'Cheminade 2', 'Washington', 'Ségolène Royal', 'Sarkozy', 'Super Bayrou', 'Pécresse', 'Hamon', 'Dupont-Aignan', 'Super Tondelier', 'Eva Joly', 'Joly']) expect(checkCustomName(n), n).toBe('reserved');
     expect(checkCustomName('Le Pen Junior')).toBe('reserved');
     expect(checkCustomName('')).toBe('empty');
     expect(checkCustomName('   ')).toBe('empty');
