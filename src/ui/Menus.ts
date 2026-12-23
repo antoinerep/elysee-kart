@@ -19,8 +19,9 @@ import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
 import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
+import { hubCard } from './hubCard';
+import { screenBar } from './screenBar';
 import {
-  BACK_LABEL,
   GAME_SUBTITLE,
   GAME_TITLE,
   GAME_VERSION_LABEL,
@@ -186,7 +187,6 @@ export class Menus {
   private readonly recTrackRow: HTMLElement;
   private readonly recDiffRow: HTMLElement;
   private readonly recBody: HTMLElement;
-  private readonly recBack: HTMLButtonElement;
   private readonly recClear: HTMLButtonElement;
   private readonly recConfirmBox: HTMLElement;
   private readonly recYes: HTMLButtonElement;
@@ -194,9 +194,9 @@ export class Menus {
   private readonly recTrackIds: string[];
   private recTrack = 0;
   private recDiff = 0;
-  /** Ligne active de l'écran Records : 0 = circuit, 1 = difficulté, 2 = boutons. */
+  /** Ligne active de l'écran Records : 0 = circuit, 1 = difficulté, 2 = « Effacer les records ». */
   private recRow = 0;
-  /** Bouton actif (ligne 2) : 0 = Retour, 1 = Effacer ; en confirmation : 0 = Oui, 1 = Annuler. */
+  /** Confirmation de l'effacement : 0 = Oui, 1 = Annuler. */
   private recBtn = 0;
   private recConfirm = false;
   /** Boutons du titre et de chaque sous-menu. */
@@ -265,6 +265,8 @@ export class Menus {
   /** Panneaux « Son » (touche M) et « Graphismes » (touche G) — Options. */
   onAudio: (() => void) | null = null;
   onGraphics: (() => void) | null = null;
+  /** Panneau « Commandes tactiles » (téléphone, tablette) — Options. */
+  onTouch: (() => void) | null = null;
   /** Panneau « Accessibilité » (aides à la conduite, mode daltonien…). */
   onAccessibility: (() => void) | null = null;
   /** Tutoriel interactif (bouton « Tutoriel » ou « Oui » de la proposition de 1re visite). */
@@ -274,7 +276,7 @@ export class Menus {
   private readonly tutoPrompt: HTMLElement;
   /** Bouton 🔊/🔇 du titre (le Game bascule le son ; état affiché via `setMuted`). */
   onMute: (() => void) | null = null;
-  /** « 💬 Retour » (src/feedback). */
+  /** « Donner son avis » (src/feedback). */
   onFeedback: (() => void) | null = null;
   /** « ℹ️ À propos » (bas du titre + ligne « Œuvre satirique »). */
   onAbout: (() => void) | null = null;
@@ -371,12 +373,11 @@ export class Menus {
       const screen = el('div', `overlay menu hub hub-${id} hidden`, root);
       const box = el('div', 'menu-box hub-box', screen);
       const group = new MenuGroup(screen);
-      this.backButton(box);
-      el('h2', '', box, title);
+      this.bar(screen, box, el('h2', '', box, title));
       return { group, cards: el('div', 'hub-cards', box), box };
     };
     const card = (h: { group: MenuGroup; cards: HTMLElement }, id: string, cls: string, t: EntryText, run: () => void): HTMLButtonElement =>
-      button(h.group, id, h.cards, `menu-btn hub-card ${cls}`, { label: t.label }, run, `<i aria-hidden="true">${t.icon ?? ''}</i><b>${t.label}</b><small>${t.hint ?? ''}</small>`);
+      hubCard(h.group, h.cards, id, cls, t, run);
 
     const play = hub('play', PLAY_TITLE);
     card(play, 'race', 'solo-btn', PLAY_ENTRIES.race, () => this.pickDriver(1));
@@ -404,6 +405,7 @@ export class Menus {
     card(options, 'keys', 'keys-btn', OPTIONS_ENTRIES.keys, () => this.onControls?.());
     card(options, 'audio', 'audio-btn', OPTIONS_ENTRIES.audio, () => this.onAudio?.());
     card(options, 'graphics', 'gfx-btn', OPTIONS_ENTRIES.graphics, () => this.onGraphics?.());
+    card(options, 'touch', 'touch-btn', OPTIONS_ENTRIES.touch, () => this.onTouch?.());
     card(options, 'a11y', 'a11y-btn', OPTIONS_ENTRIES.a11y, () => this.onAccessibility?.());
     card(options, 'powers', 'powers-btn', OPTIONS_ENTRIES.powers, () => this.show('powers'));
     card(options, 'records', 'records-btn', OPTIONS_ENTRIES.records, () => this.show('records'));
@@ -430,7 +432,7 @@ export class Menus {
       this.battleScreen,
       '<h2>Bataille — Le Grand Débat</h2><p class="menu-hint">Plateau TV, 8 pilotes, 3 ballons « points de sondage » chacun. Touché = un ballon en moins. Dernier debout ou plus de ballons après 3 minutes !</p>',
     );
-    this.backButton(bbox);
+    this.bar(this.battleScreen, bbox, bbox.querySelector('h2'));
     const prow = el('div', 'diff-row battle-players', bbox, '<span>Joueurs</span>');
     [1, 2].forEach((n, i) => {
       const b = el('div', 'diff-btn battle-players-btn', prow, n === 1 ? '1 joueur' : '2 joueurs (écran partagé)');
@@ -476,13 +478,13 @@ export class Menus {
         `<div class="pe-icon" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 36)}</div><div class="pe-body"><div class="pe-head"><b>${p.name}</b> <small style="color:${FAMILY_COLORS[p.family]}">${tag}</small></div><div class="pe-effect">${p.effect}</div><div class="pe-quote">${p.tirade}</div></div>`,
       );
     }
-    const back = el('button', 'menu-btn selected', pbox, BACK_LABEL);
-    back.addEventListener('click', () => this.show('options'));
+    this.bar(this.powersScreen, pbox, pbox.querySelector('h2'));
     el('p', 'menu-hint', pbox, '<kbd>↑</kbd><kbd>↓</kbd> défiler · <kbd>Échap</kbd> / <kbd>Entrée</kbd> retour');
 
     // ── Records ──
     this.recordsScreen = el('div', 'overlay menu records hidden', root);
     const rbox = el('div', 'menu-box records-box', this.recordsScreen, '<h2>Records</h2>');
+    this.bar(this.recordsScreen, rbox, rbox.querySelector('h2'));
     this.recTrackRow = el('div', 'diff-row rec-tracks', rbox, '<span>Circuit</span>');
     this.recDiffRow = el('div', 'diff-row rec-diffs', rbox, '<span>Difficulté</span>');
     this.recTrackIds = tracks.filter((t) => t.available).map((t) => t.id);
@@ -510,22 +512,11 @@ export class Menus {
       this.renderRecords();
     });
     this.recBody = el('div', 'records-body', rbox);
-    Object.assign(this.recBody.style, {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(2, 1fr)',
-      gap: '10px',
-      overflowY: 'auto',
-      minHeight: '0',
-      textAlign: 'left',
-      padding: '4px',
-    });
     const rbtns = el('div', 'menu-buttons rec-buttons', rbox);
-    this.recBack = el('button', 'menu-btn', rbtns, BACK_LABEL);
     this.recClear = el('button', 'menu-btn rec-clear', rbtns, 'Effacer les records');
-    this.recBack.addEventListener('click', () => this.show('options'));
     this.recClear.addEventListener('click', () => {
       this.recRow = 2;
-      this.recBtn = 1;
+      this.recBtn = 1; // « Annuler » par défaut
       this.recConfirm = true;
       this.renderRecords();
     });
@@ -544,9 +535,8 @@ export class Menus {
     this.charScreen = el('div', 'overlay menu hidden', root);
     const cbox = el('div', 'menu-box char-box', this.charScreen);
     this.charBox = cbox;
-    // Bouton « Retour » visible (au doigt, Échap n'existe pas).
-    this.backButton(cbox);
     this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
+    this.bar(this.charScreen, cbox, this.charTitle);
     window.addEventListener('pointerdown', (e) => (this.lastPointer = e.pointerType), true);
     this.picker = new DriverPicker(cbox, {
       tag: 'div',
@@ -608,7 +598,7 @@ export class Menus {
     // ── Circuit + difficulté ──
     this.trackScreen = el('div', 'overlay menu hidden', root);
     const tbox = el('div', 'menu-box', this.trackScreen, '<h2>Choisis ton circuit</h2>');
-    this.backButton(tbox);
+    this.bar(this.trackScreen, tbox, tbox.querySelector('h2'));
     const tlist = el('div', 'track-list', tbox);
     // Grille sur 2 rangées (3 au-delà de 14 circuits) : l'écran tient sans défilement même avec les villes à venir.
     tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(7, Math.ceil(tracks.length / 2)))));
@@ -935,13 +925,8 @@ export class Menus {
   }
 
   /** « ← Retour » : même effet qu'Échap. */
-  private backButton(box: HTMLElement): void {
-    const b = el('button', 'menu-btn menu-back', box, BACK_LABEL);
-    b.type = 'button';
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.nav('back');
-    });
+  private bar(screen: HTMLElement, box: HTMLElement, title: HTMLElement | null): void {
+    screenBar(screen, box, title, () => this.nav('back'), 'menu-back');
   }
 
   /** Panneau fermé : le focus revient sur l'entrée sélectionnée du titre ou du sous-menu affiché. */
@@ -1365,8 +1350,7 @@ export class Menus {
     this.recBody.innerHTML = html;
     this.recConfirmBox.classList.toggle('hidden', !this.recConfirm);
     const onBtns = this.recRow === 2 && !this.recConfirm;
-    this.recBack.classList.toggle('selected', onBtns && this.recBtn === 0);
-    this.recClear.classList.toggle('selected', onBtns && this.recBtn === 1);
+    this.recClear.classList.toggle('selected', onBtns);
     this.recYes.classList.toggle('selected', this.recConfirm && this.recBtn === 0);
     this.recNo.classList.toggle('selected', this.recConfirm && this.recBtn === 1);
     this.recClear.disabled = !book || book.empty;
@@ -1403,13 +1387,8 @@ export class Menus {
         const n = Math.max(1, this.recTrackIds.length);
         this.recTrack = (this.recTrack + d + n) % n;
       } else if (this.recRow === 1) this.recDiff = Math.max(0, Math.min(DIFFICULTIES.length, this.recDiff + d));
-      else this.recBtn = 1 - this.recBtn;
     } else if (a === 'confirm') {
       if (this.recRow === 2) {
-        if (this.recBtn === 0) {
-          this.show('options');
-          return;
-        }
         if (!this.recClear.disabled) {
           this.recConfirm = true;
           this.recBtn = 1; // « Annuler » par défaut

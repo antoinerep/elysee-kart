@@ -1,10 +1,23 @@
-/** Textes des réglages tactiles ajoutés à la pause (regroupés pour la traduction). */
-export const PAUSE_TEXT = {
+/** Textes du panneau « Commandes tactiles » (regroupés pour la traduction). */
+export const TOUCH_TEXT = {
+  yes: 'oui',
+  no: 'non',
+  auto: 'Accélération automatique',
+  steerSens: 'Sensibilité de la direction',
+  soft: 'douce',
+  medium: 'moyenne',
+  strong: 'forte',
+  gyro: 'Gyroscope',
+  gyroAsk: 'à activer (toucher)',
+  gyroSens: 'Sensibilité du gyroscope',
+  calib: 'Position neutre du gyroscope',
+  calibDo: 'recalibrer',
+  calibDone: 'recalibrée ✓',
   size: 'Taille des boutons',
   sizes: ['petits', 'normaux', 'grands'],
   height: 'Hauteur des boutons',
   heights: ['basse', 'moyenne', 'haute'],
-  hand: 'Commandes',
+  hand: 'Main',
   rightHanded: 'droitier',
   leftHanded: 'gaucher',
   minimap: 'Minimap',

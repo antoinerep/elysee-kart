@@ -27,7 +27,7 @@ const SHOWN: Record<Exclude<Feature, 'tutorial'>, string> = {
   teams: '.char-grid',
   online: '[data-testid=net-lobby]',
   workshop: '.workshop',
-  keys: '.ctl-close',
+  keys: '.controls-screen',
   audio: '.audio-settings:not(.graphics-settings)',
   graphics: '.graphics-settings',
   a11y: '.a11y-settings',
@@ -169,8 +169,6 @@ test.describe('au doigt', () => {
       audio: '.audio-settings:not(.graphics-settings) .as-back',
       graphics: '.graphics-settings .as-back',
       a11y: '.a11y-settings .as-back',
-      powers: '.powers-box > .menu-btn',
-      records: '.rec-buttons .menu-btn >> nth=0',
       battle: '.battle-box .menu-back',
       about: '[data-testid=about-close]',
       feedback: '[data-testid=fb-close]',
@@ -183,10 +181,7 @@ test.describe('au doigt', () => {
       await expect(shown, f).toBeVisible({ timeout: 15_000 });
       if (f === 'cookies') await page.getByRole('button', { name: 'Refuser' }).tap();
       else if (f === 'online') await page.getByRole('button', { name: /Retour/ }).first().tap();
-      else if (f === 'feedback') {
-        await page.locator('.mk-echo-done').tap(); // referme d'abord la saisie de texte
-        await page.locator(back[f]!).tap();
-      } else await page.locator(back[f] ?? '.overlay.menu:not(.hidden) .menu-back').tap();
+      else await page.locator(back[f] ?? '.overlay.menu:not(.hidden) .menu-back').tap();
       await expect(shown, f).toBeHidden();
       await expect(page.locator(HOME[entry]), f).toBeVisible();
       if (entry) await page.locator(`${HOME[entry]} .menu-back`).tap();

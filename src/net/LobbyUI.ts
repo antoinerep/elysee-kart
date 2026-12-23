@@ -12,6 +12,7 @@ import { DIFFICULTY_CHOICES } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
 import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS, TEAM_SIZE } from '../physics/tuning';
+import { screenBar } from '../ui/screenBar';
 import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
@@ -110,6 +111,7 @@ function keysText(b: KeyBindings): string {
   return `${k(b.up)}${k(b.left)}${k(b.down)}${k(b.right)} · ${DUO_TEXT.drift} ${k(b.drift)} · ${DUO_TEXT.item} ${k(b.item)} · ${DUO_TEXT.signature} ${k(b.signature)}`;
 }
 
+const LEAVE_CONFIRM = 'D’autres joueurs sont là : appuyez encore sur « ← Retour » pour fermer le salon.';
 const NAME_KEY = 'elysee-kart.net.name';
 const CHAR_KEY = 'elysee-kart.net.char';
 /** J2 d'un poste à 2 joueurs : pseudo et pilote préférés. */
@@ -189,6 +191,8 @@ export class LobbyUI {
   private showOthers: boolean;
   private readonly launchBtn: HTMLButtonElement;
   private readonly soloBtn: HTMLButtonElement;
+  private readonly leaveBtn: HTMLButtonElement;
+  private leaveConfirmTimer: ReturnType<typeof setTimeout> | null = null;
   private soloConfirmTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly raceWait: HTMLElement;
   private readonly topToast: HTMLElement;
@@ -267,7 +271,7 @@ export class LobbyUI {
 
     // ── Accueil ──
     this.home = el('div', 'net-box net-home', this.root);
-    el('h2', '', this.home, 'En ligne');
+    screenBar(this.root, this.home, el('h2', '', this.home, 'En ligne'), () => this.close());
     el('p', 'net-sub', this.home, "Jouez entre amis, sans serveur : le navigateur du Président·e de séance fait tourner la course.");
     // ── 1 ou 2 joueurs sur ce poste : en tête de l'accueil, puis du salon (même élément déplacé) ; masqué sur mobile ──
     this.touch = shouldUseMobile();
@@ -387,13 +391,11 @@ export class LobbyUI {
     this.status.dataset.testid = 'net-status';
     this.homeDiag = el('pre', 'net-diag-log hidden', this.home);
     this.homeDiag.dataset.testid = 'net-home-diag';
-    const backRow = el('div', 'net-row', this.home);
-    const back = el('button', 'net-btn ghost', backRow, 'Retour');
-    back.addEventListener('click', () => this.close());
 
     // ── Salon ──
     this.room = el('div', 'net-box net-room hidden', this.root);
-    el('h2', '', this.room, "Salon de l'Élysée");
+    this.leaveBtn = screenBar(this.root, this.room, el('h2', '', this.room, 'Salon de l’Élysée'), () => this.leaveClick());
+    this.leaveBtn.dataset.testid = 'net-leave';
     this.notice = el('p', 'net-notice hidden', this.room);
     this.notice.dataset.testid = 'net-notice';
     this.notice.setAttribute('role', 'status');
@@ -481,10 +483,6 @@ export class LobbyUI {
     this.soloBtn = el('button', 'net-btn ghost hidden', actions, 'Lancer seul·e contre les bots');
     this.soloBtn.dataset.testid = 'net-launch-solo';
     this.soloBtn.addEventListener('click', () => this.soloClick());
-    const leave = el('button', 'net-btn danger', actions, 'Quitter le salon');
-    leave.dataset.testid = 'net-leave';
-    // Quitter le salon : session fermée proprement, retour au menu principal.
-    leave.addEventListener('click', () => this.close());
     this.roomStatus = el('p', 'net-status', this.room);
     this.roomStatus.dataset.testid = 'net-room-status';
     el('p', 'net-tip', this.room, 'Hôte : gardez cet onglet au premier plan, et hébergez depuis le Wi-Fi ou la fibre plutôt qu’en 4G.');
@@ -573,7 +571,7 @@ export class LobbyUI {
         this.close(); // rien n'a encore le focus : « retour » doit agir dès le premier appui
         return true;
       }
-      (list.find((e) => e.classList.contains('net-seat-card') && e.classList.contains('on')) ?? list[0])?.focus();
+      (list.find((e) => e.classList.contains('net-seat-card') && e.classList.contains('on')) ?? list.find((e) => !e.classList.contains('ek-back')) ?? list[0])?.focus();
       return true;
     }
     if (this.editing >= 0 && cur === this.ownRows[this.editing].input && (a === 'back' || a === 'confirm')) {
@@ -716,7 +714,8 @@ export class LobbyUI {
     const picker = new DriverPicker(wrap, {
       tag: 'button',
       cardClass: local === 1 ? 'net-char2' : 'net-char',
-      columns: (n) => (window.innerWidth < 760 ? 7 : wideColumns(n)),
+      // Au doigt, en paysage : la grille occupe la moitié droite du salon (net.css).
+      columns: (n) => (window.innerHeight <= 500 && document.documentElement.classList.contains('mk-mobile') ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n)),
       onSelect: (i) => this.view(local, i),
       onPick: (i) => this.pickDriver(local, i),
     });
@@ -854,7 +853,24 @@ export class LobbyUI {
   /** Menu retrouvé en quittant l'écran en ligne : celui d'où l'on vient (titre après un lien d'invitation). */
   returnTo: 'title' | 'party' = 'title';
 
-  /** Retour au menu (accueil uniquement). */
+  /**
+   * « ← Retour » du salon : quitte la séance et revient à « En ligne ». L'hôte ferme le salon de tous : s'il n'est pas
+   * seul, un second appui dans les 4 s confirme.
+   */
+  private leaveClick(): void {
+    const s = this.session;
+    if (s?.isHost && s.state.players.length > 1 && !this.leaveConfirmTimer) {
+      this.showNotice(LEAVE_CONFIRM);
+      this.leaveConfirmTimer = setTimeout(() => (this.leaveConfirmTimer = null), 4000);
+      return;
+    }
+    if (this.leaveConfirmTimer) clearTimeout(this.leaveConfirmTimer);
+    this.leaveConfirmTimer = null;
+    this.leave();
+    this.setStatus('');
+  }
+
+  /** Retour au menu. */
   close(): void {
     this.leave();
     this.hide();

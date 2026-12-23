@@ -8,8 +8,9 @@ _Tout choix qui attend le PO vit ici, et nulle part ailleurs. Le retirer dès la
 
 | Sujet | Proposition du lead |
 |---|---|
-| Tracé de « La Chambre » (`docs/circuit-chambre.md`, `docs/plan-chambre.png`) | construire tel quel : lit-tiroir, vol plané obligatoire, panneau « ? » gardé, musique originale, nuit plus tard, hors coupe |
-| Date de publication des Coalitions en ligne (protocole 10) | après le test en famille |
+| _(rien en attente)_ | |
+
+**Tranché le 2026-12-23** : Coalitions en ligne et « La Chambre » publiées ensemble, en version **0.8** avec notes de version sur GitHub.
 
 **Tranché le 2026-12-23** : voix françaises avec sous-titres traduits, Merkel et Merz en allemand. Défi du jour, défis à débloquer et tutoriel étoffé non retenus à ce stade : ne pas les reproposer. Seconde passe de ressemblance : attendre les retours des bêta-testeurs.
 
@@ -37,13 +38,13 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille, Berlin, Hambourg et Lyon **publiées** ; Venise **publiée le 2026-12-23** |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | Coupe des Capitales (Londres, Bruxelles, Berlin) et Coupe du Banquet (Marseille, Venise, Repas) : **publiées le 2026-12-23** |
-| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | étapes A (seul) et B (camps visibles, à deux) **publiées en v0.7** ; reste C (en ligne) ; étape C (en ligne) **en cours** (branche `coalitions-ligne`) |
+| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | étapes A (seul) et B (camps visibles, à deux) **publiées en v0.7** ; reste C (en ligne) ; étape C **prête et testée**, publication en v0.8 avec La Chambre |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | **publié le 2026-12-23** |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
 | 10 | Tests unitaires plus rapides : garder l'essentiel, retirer les redondants, mesurer avant/après | basse | moyen | à faire (demande du PO, non prioritaire) |
-| 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) |
+| 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) ; **fait** (courbe 2,5, montée 2,8/s), publication en v0.8 |
 | 11 | Pilotes de l'Atelier visibles en ligne | basse | moyen | à faire |
 | 33 | Atelier : élargir le champ « pouvoir » du code de partage (16 choix au plus, 12 utilisés) avant les 12 nouveaux pilotes, sans casser les anciens codes | moyenne | faible | **publié le 2026-12-23** |
 | 34 | En ligne : l'invité ne voit pas les visuels propres des neuf anciens pouvoirs | moyenne | moyen | à faire |
@@ -57,13 +58,16 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 42 | Mobile : le tableau final n'affichait pas le classement (déjà en ligne) | haute | faible | **publié le 2026-12-23** |
 | 43 | Mobile, course d'un tour : « TOUR UNIQUE 1/1 » chevauche la position | moyenne | faible | **corrigé** (« TOUR 1/1 »), publié le 2026-12-23 |
 | 44 | **Lyon, Fête des Lumières** (demande du PO) : lumignons multicolores aux fenêtres et le long de la piste, plus présents que les fenêtres éclairées ; façades et monuments illuminés avec des animations multicolores ; projecteurs balayant le ciel | haute | moyen | **publiée le 2026-12-23** |
+| 45 | Gyroscope : sans doute trop vif lui aussi (32 % de braquage à mi-inclinaison) et lié par erreur à la sensibilité du joystick ; attendre les retours du test en famille | moyenne | faible | à faire |
+| 46 | **Rangement des écrans** (demande du PO) : menu de pause mobile trop chargé ; bouton « Retour » du salon en ligne mobile placé autrement que les autres ; chercher les autres écrans en désordre et les écarts de cohérence | haute | moyen | revue faite (`docs/REVUE-ECRANS.md`), corrections **en cours** (branche `ecrans`) |
+| 47 | **Mode relais** (demande du PO, non prioritaire) : par équipes de deux, chacun court à son tour ; règles à écrire et à montrer au PO avant de coder | basse | moyen | à faire |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
 | 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
 | 17 | **Nouveau circuit très dur** : montée étroite qui serpente, sans barrières, avec des sauts ; en cas de chute, retour au départ de la course. À prévoir : bots capables de tenir la piste, règle de chute en ligne et à 2 joueurs, difficulté affichée dans le menu | basse | fort | à faire (demande du PO, non prioritaire) ; commencer par le tracé et les règles (game designer) |
 | 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | **publiés en v0.6 le 2026-12-23** (12 pilotes, 28 au total) |
-| 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 |
+| 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 ; plan **validé par le PO le 2026-12-23** (`docs/circuit-chambre.md`), construction **en cours** (branche `chambre`) |
 
 ## Phase 0 — Recherche & cadrage
 - [x] Rapport de recherche technique, roster 2027, repères des 4 villes, DA → `docs/RESEARCH.md` (agent-researcher)

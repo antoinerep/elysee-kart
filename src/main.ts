@@ -22,6 +22,7 @@ import type { TutorialDebug } from './tutorial/Tutorial';
 import { FeedbackLauncher, type FeedbackDebug } from './feedback/launcher';
 import { parseVariantTrackId } from './track/variants/ids';
 import { AboutPanel } from './ui/AboutPanel';
+import { TITLE_FOOTER } from './ui/menuTexts';
 import type { WorkshopDebug } from './ui/Workshop';
 import type { CharacterDef, CustomDriverData } from './core/types';
 import { customDriverToCode, encodeCustomDriver } from './custom/codec';
@@ -269,7 +270,7 @@ game.covers.push(() => lobby.open);
 const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
 void lobby.joinFromUrl();
 
-// Retours des joueurs (docs/FEEDBACK.md) : « 💬 Retour » au titre et en pause, proposition discrète sur le
+// Retours des joueurs (docs/FEEDBACK.md) : « Donner son avis » au titre et en pause, proposition discrète sur le
 // tableau final (1 course sur 5 au plus). Contexte joint : version, circuit, difficulté, mode, appareil, FPS.
 const feedback = new FeedbackLauncher(hudRoot, () => {
   const inRace = game.mode === 'race' && !game.race.demo;
@@ -307,7 +308,7 @@ const onModal = (open: boolean): void => {
 };
 feedback.onToggle = onModal;
 game.menus.onFeedback = () => void feedback.show();
-game.hud.addPauseOption('pause-feedback', () => '💬 Retour', () => void feedback.show());
+game.hud.addPauseOption('pause-feedback', () => TITLE_FOOTER.feedback.label, () => void feedback.show());
 game.hud.onResultsShown = () => feedback.onResultsShown(game.hud.resultsExtra);
 
 // « ℹ️ À propos » (crédits, second degré, contact, licences, mentions légales — textes du README.md).
@@ -321,7 +322,6 @@ const about = new AboutPanel(hudRoot, {
 game.modals.push(() => about.isOpen);
 about.onToggle = onModal;
 game.menus.onAbout = () => about.show();
-game.hud.addPauseOption('pause-about', () => 'ℹ️ À propos', () => about.show());
 
 /** Lien `?ghost=<…>` : contre-la-montre immédiat sur le circuit du fantôme, contre « le fantôme d'un ami ». */
 async function ghostFromUrl(): Promise<void> {

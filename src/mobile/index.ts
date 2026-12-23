@@ -15,12 +15,14 @@ import { BTN_SIZE_STEPS, BTN_UP_STEPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SEN
 import { isIOS, isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 import { applyQuality, parseQuality, QUALITY_PRESETS, updateFar, type QualityLevel } from './quality';
 import { setupTextEcho } from './textEcho';
-import { PAUSE_TEXT } from './texts';
+import { TOUCH_TEXT } from './texts';
 import { nextSens, TouchControls, type GyroStatus } from './TouchControls';
 import { ScreenWakeLock, type WakeLockApi } from './wakeLock';
 
 export { isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
 
+/** « Recalibrer » affiche « fait » pendant ce temps (ms). */
+const CALIB_DONE_MS = 3000;
 /** Bandeau iPhone « écran d'accueil » fermé une fois pour toutes. */
 const A2HS_KEY = 'elysee-kart.a2hs-dismissed';
 
@@ -253,38 +255,31 @@ export function setupMobile(game: Game): MobileDebug {
   });
   api.controls = controls;
 
-  // Options tactiles dans le menu pause (au lieu des pastilles en haut à droite, masquées en CSS par src/ui/hudLayout.css).
+  // Panneau « Commandes tactiles » : ouvert depuis Options (titre) et depuis Réglages (pause).
   const tc = controls;
-  const yesNo = (v: boolean): string => (v ? 'oui' : 'non');
-  game.hud.addPauseOption('pause-auto', () => `Accélération auto : ${yesNo(tc.autoAccel)}`, () => tc.setAutoAccel(!tc.autoAccel));
-  const gyroPending = (): boolean => tc.gyro && (tc.gyroStatus === 'needs-permission' || tc.gyroStatus === 'nodata');
-  game.hud.addPauseOption('pause-gyro', () => `Gyroscope : ${gyroPending() ? 'à activer (toucher)' : yesNo(tc.gyro)}`, () => {
-    // Synchrone dans le click : iOS n'accorde la permission que dans le geste lui-même.
-    void tc.setGyro(gyroPending() || !tc.gyro).then(() => game.hud.refreshPauseOptions());
-  });
+  const panel = game.touchSettings;
+  const X = TOUCH_TEXT;
+  const yesNo = (v: boolean): string => (v ? X.yes : X.no);
+  panel.add('pause-auto', X.auto, () => yesNo(tc.autoAccel), () => tc.setAutoAccel(!tc.autoAccel));
   // Sensibilités : un tap = pas suivant (50 → 75 → 100 → 125 → 150 % → 50…), mémorisé dans localStorage.
-  const pct = (v: number): string => `${Math.round(v * 100)} %`;
-  const sensWord = (v: number): string => (v < 0.9 ? 'douce' : v > 1.1 ? 'forte' : 'moyenne');
-  game.hud.addPauseOption(
-    'pause-steer-sens',
-    () => `Sensibilité de la direction : ${pct(tc.steerSensitivity)} (${sensWord(tc.steerSensitivity)})`,
-    () => tc.setSteerSensitivity(nextSens(tc.steerSensitivity, STEER_SENS_STEPS)),
-  );
-  game.hud.addPauseOption(
-    'pause-gyro-sens',
-    () => `Sensibilité du gyroscope : ${pct(tc.gyroSensitivity)} (${sensWord(tc.gyroSensitivity)})`,
-    () => tc.setGyroSensitivity(nextSens(tc.gyroSensitivity, GYRO_SENS_STEPS)),
-    () => tc.gyro,
-  );
-  game.hud.addPauseOption('pause-calib', () => 'Recalibrer le gyroscope', () => {
+  const sens = (v: number): string => `${Math.round(v * 100)} % (${v < 0.9 ? X.soft : v > 1.1 ? X.strong : X.medium})`;
+  panel.add('pause-steer-sens', X.steerSens, () => sens(tc.steerSensitivity), () => tc.setSteerSensitivity(nextSens(tc.steerSensitivity, STEER_SENS_STEPS)));
+  const gyroPending = (): boolean => tc.gyro && (tc.gyroStatus === 'needs-permission' || tc.gyroStatus === 'nodata');
+  panel.add('pause-gyro', X.gyro, () => (gyroPending() ? X.gyroAsk : yesNo(tc.gyro)), () => {
+    // Synchrone dans le click : iOS n'accorde la permission que dans le geste lui-même.
+    void tc.setGyro(gyroPending() || !tc.gyro).then(() => panel.refresh());
+  });
+  let calibratedAt = -Infinity;
+  panel.add('pause-calib', X.calib, () => (performance.now() - calibratedAt < CALIB_DONE_MS ? X.calibDone : X.calibDo), () => {
     tc.recalibrateGyro();
-    game.hud.toast('Gyroscope recalibré');
+    calibratedAt = performance.now();
   }, () => tc.gyro);
+  panel.add('pause-gyro-sens', X.gyroSens, () => sens(tc.gyroSensitivity), () => tc.setGyroSensitivity(nextSens(tc.gyroSensitivity, GYRO_SENS_STEPS)), () => tc.gyro);
   // Disposition des commandes (mémorisée avec les autres préférences tactiles) et minimap (la touche N au clavier).
-  game.hud.addPauseOption('pause-btn-size', () => `${PAUSE_TEXT.size} : ${PAUSE_TEXT.sizes[BTN_SIZE_STEPS.indexOf(tc.buttonSize)]}`, () => tc.setButtonSize(nextSens(tc.buttonSize, BTN_SIZE_STEPS)));
-  game.hud.addPauseOption('pause-btn-height', () => `${PAUSE_TEXT.height} : ${PAUSE_TEXT.heights[BTN_UP_STEPS.indexOf(tc.buttonHeight)]}`, () => tc.setButtonHeight(nextSens(tc.buttonHeight, BTN_UP_STEPS)));
-  game.hud.addPauseOption('pause-hand', () => `${PAUSE_TEXT.hand} : ${tc.leftHanded ? PAUSE_TEXT.leftHanded : PAUSE_TEXT.rightHanded}`, () => tc.setLeftHanded(!tc.leftHanded));
-  game.hud.addPauseOption('pause-minimap', () => `${PAUSE_TEXT.minimap} : ${game.minimap.preference ? PAUSE_TEXT.shown : PAUSE_TEXT.hidden}`, () => game.minimap.toggle());
+  panel.add('pause-btn-size', X.size, () => X.sizes[BTN_SIZE_STEPS.indexOf(tc.buttonSize)], () => tc.setButtonSize(nextSens(tc.buttonSize, BTN_SIZE_STEPS)));
+  panel.add('pause-btn-height', X.height, () => X.heights[BTN_UP_STEPS.indexOf(tc.buttonHeight)], () => tc.setButtonHeight(nextSens(tc.buttonHeight, BTN_UP_STEPS)));
+  panel.add('pause-hand', X.hand, () => (tc.leftHanded ? X.leftHanded : X.rightHanded), () => tc.setLeftHanded(!tc.leftHanded));
+  panel.add('pause-minimap', X.minimap, () => (game.minimap.preference ? X.shown : X.hidden), () => game.minimap.toggle());
 
   // Premier geste : audio + plein écran (sur vrai tactile seulement, pas avec ?mobile=1 sur Mac)
   const realTouch = isTouchDevice();

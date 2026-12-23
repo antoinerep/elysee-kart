@@ -6,12 +6,12 @@
  */
 import './codePad.css';
 import { NET_ROOM_ALPHABET, NET_ROOM_CODE_LEN } from '../physics/tuning';
+import { screenBar } from '../ui/screenBar';
 import { normalizeRoomCode, roomFromUrl } from './roomCode';
 
 /** Textes du pavé (regroupés pour la traduction). */
 export const CODE_PAD_TEXT = {
   title: 'Code du salon',
-  close: 'Fermer',
   erase: 'Effacer la dernière lettre',
   clear: 'Tout effacer',
   paste: 'Coller',
@@ -74,13 +74,11 @@ export class CodePad {
     this.root.setAttribute('aria-label', CODE_PAD_TEXT.title);
     const box = add('div', 'code-pad-box', this.root);
 
+    screenBar(this.root, this.root, add('h2', '', box, CODE_PAD_TEXT.title), () => this.close()).dataset.testid = 'code-pad-close';
     const head = add('div', 'code-pad-head', box);
     const cells = add('div', 'code-pad-cells', head);
     cells.setAttribute('aria-live', 'polite');
     for (let i = 0; i < NET_ROOM_CODE_LEN; i++) this.boxes.push(add('span', 'code-pad-cell', cells));
-    const close = this.button('code-pad-close', head, '✕', 'code-pad-close');
-    close.setAttribute('aria-label', CODE_PAD_TEXT.close);
-    close.addEventListener('click', () => this.close());
 
     const keys = add('div', 'code-pad-keys', box);
     for (const c of NET_ROOM_ALPHABET) this.press(this.button('code-pad-key', keys, c), () => this.type(c));

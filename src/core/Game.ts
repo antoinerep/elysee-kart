@@ -41,7 +41,7 @@ import type { MenuAction } from './Input';
 import { StatusIcons } from '../render/StatusIcons';
 import { Telegraph } from '../render/Telegraph';
 import { FAMILY_COLORS, ITEM_POWERS, signaturePower } from '../ui/powers';
-import { SplitScreen, hudInset, onSplitPrefChange, type SplitLayout, type ViewRect } from './SplitScreen';
+import { SplitScreen, getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABELS, hudInset, onSplitPrefChange, type SplitLayout, type ViewRect } from './SplitScreen';
 import { getHudMessages, HUD_MESSAGES_LABELS, nextHudMessages, setHudMessages } from '../ui/hudPrefs';
 import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
 import type { RacerState } from './types';
@@ -60,6 +60,10 @@ import { AccessibilitySettings } from '../ui/AccessibilitySettings';
 import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
 import { Assists } from './assists';
 import { MuteButton } from '../ui/MuteButton';
+import { OptionPanel } from '../ui/OptionPanel';
+import { SettingsHub } from '../ui/SettingsHub';
+import { anyPanelOpen } from '../ui/screenStack';
+import { OPTIONS_ENTRIES, SPLIT_ENTRY } from '../ui/menuTexts';
 import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
 import { installCheaperShadows } from '../render/shadowShader';
 import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
@@ -225,6 +229,9 @@ export class Game {
   readonly assists = new Assists();
   /** Bouton 🔊/🔇 en coin (menus hors titre, pause, tableau final). */
   readonly muteButton: MuteButton;
+  /** « Réglages » de la pause, et panneau « Commandes tactiles » (rempli par src/mobile). */
+  readonly settingsHub: SettingsHub;
+  readonly touchSettings: OptionPanel;
   /** Écran « Commandes » (réattribution des touches, titre et pause). */
   readonly controls: ControlsScreen;
   /** Tutoriel interactif (titre → « Tutoriel », proposition de 1re visite). */
@@ -411,10 +418,13 @@ export class Game {
     this.menus.setRecords(this.records);
     this.hud.onPauseChoice = (c) => {
       if (c === 'resume') this.setPaused(false);
+      else if (c === 'settings') this.settingsHub.show();
       else if (this.net) this.onNetLeave?.(); // en ligne : pas de « recommencer », retour au salon
       else if (c === 'restart') this.restartRace();
       else this.toMenu();
     };
+    // Replay et photo : course solo. En ligne : pas de « Recommencer », « Quitter la course » ramène au salon.
+    this.hud.pauseAvailable = (c) => (c === 'review' || c === 'photo' ? this.canReplay() : c === 'restart' ? !this.net : true);
     this.hud.onResultsChoice = (c) =>
       this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.leaveResults(c);
     // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
@@ -438,6 +448,7 @@ export class Game {
     this.audioSettings.onToggle = (open) => {
       this.input.clearEdges();
       if (open && this.mode === 'race' && !this.paused && !this.hud.resultsOpen) this.setPaused(true);
+      if (!open) this.panelClosed();
     };
     this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.raceFps);
     this.graphicsSettings.onUiSound = (kind) => this.sfx(kind);
@@ -448,6 +459,22 @@ export class Game {
     this.controls = new ControlsScreen(hudRoot);
     this.controls.onUiSound = (kind) => this.sfx(kind);
     this.controls.onToggle = this.audioSettings.onToggle;
+    this.touchSettings = new OptionPanel(hudRoot, OPTIONS_ENTRIES.touch.label, 'touch-settings');
+    this.touchSettings.onUiSound = (kind) => this.sfx(kind);
+    this.touchSettings.onToggle = this.audioSettings.onToggle;
+    this.menus.onTouch = () => this.touchSettings.toggle(true);
+    this.settingsHub = new SettingsHub(hudRoot);
+    this.settingsHub.onToggle = () => this.input.clearEdges();
+    {
+      const touch = (): boolean => document.documentElement.classList.contains('mk-mobile');
+      const hub = this.settingsHub;
+      hub.add('set-audio', OPTIONS_ENTRIES.audio, () => this.audioSettings.toggle(true));
+      hub.add('set-graphics', OPTIONS_ENTRIES.graphics, () => this.graphicsSettings.toggle(true));
+      hub.add('set-a11y', OPTIONS_ENTRIES.a11y, () => this.a11ySettings.toggle(true));
+      hub.add('set-keys', OPTIONS_ENTRIES.keys, () => this.controls.show(), () => !touch()); // touches du clavier : inutile au doigt
+      hub.add('set-touch', OPTIONS_ENTRIES.touch, () => this.touchSettings.toggle(true), touch);
+      hub.add('pause-split', SPLIT_ENTRY, () => setSplitPref(nextSplitPref()), () => this.localPlayers > 1, () => SPLIT_PREF_LABELS[getSplitPref()]);
+    }
     this.menus.onControls = () => this.controls.show();
     this.menus.onAudio = () => this.audioSettings.toggle(true);
     this.menus.onGraphics = () => this.graphicsSettings.toggle(true);
@@ -460,8 +487,6 @@ export class Game {
       this.menus.setMuted(m);
       this.muteButton.setMuted(m);
     });
-    this.hud.addPauseOption('pause-keys', () => 'Commandes', () => this.controls.show(), () => !document.documentElement.classList.contains('mk-mobile')); // touches du clavier : inutile au doigt
-    this.hud.addPauseOption('pause-a11y', () => 'Accessibilité', () => this.a11ySettings.toggle(true));
     // Tutoriel interactif : bandeau de consigne juste au-dessus de la couche de course (sous pause / menus).
     const game = this; // accesseurs (race / paused) de l'hôte du tutoriel
     this.tutorial = new Tutorial(
@@ -511,6 +536,7 @@ export class Game {
         this.tutorial.skip();
       },
       () => this.tutorial.active && !this.tutorial.endOpen,
+      'main',
     );
     // Touches affichées dans le HUD (objet / signature / replacer) : suivent la réattribution et la disposition.
     onKeysChange(() => this.applyKeyLabels());
@@ -528,7 +554,6 @@ export class Game {
       enable: () => this.setEco(true),
     });
     this.graphicsSettings.addToggle('Économie de batterie', () => this.graphics.eco, (v) => this.setEco(v), 'gs-eco');
-    this.hud.addPauseOption('pause-eco', () => `Économie de batterie : ${this.graphics.eco ? 'oui' : 'non'}`, () => this.setEco(!this.graphics.eco));
     this.graphicsSettings.addChoice(
       'Images par seconde',
       () => (this.graphics.eco ? FPS_CAP_LABELS[ECO_FPS] : FPS_CAP_LABELS[this.fpsCap]),
@@ -921,6 +946,7 @@ export class Game {
     this.mode = 'race';
     this.started = true;
     this.paused = false;
+    this.closeSettings();
     this.hud.showPause(false);
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
@@ -1027,6 +1053,7 @@ export class Game {
     this.mode = 'race';
     this.started = true;
     this.paused = false;
+    this.closeSettings();
     this.hud.showPause(false);
     this.hud.hideResults();
     this.hud.showRace(true);
@@ -1089,6 +1116,7 @@ export class Game {
     this.trackRaceStart('battle');
     this.started = true;
     this.paused = false;
+    this.closeSettings();
     this.hud.showPause(false);
     this.hud.showRace(true);
     this.minimap.setRaceActive(false);
@@ -1311,6 +1339,7 @@ export class Game {
     this.disposeNet();
     this.mode = 'menu';
     this.paused = false;
+    this.closeSettings();
     this.hud.showPause(false);
     this.hud.hideResults();
     this.hud.showRace(false);
@@ -1351,7 +1380,6 @@ export class Game {
     this.graphics.setEco(on);
     this.updatePlan();
     this.graphicsSettings.refresh();
-    this.hud.refreshPauseOptions();
   }
 
   /** Raccourci de test (`__game.start()`) : course d'essai immédiate, sans menus ni compte à rebours, avec bots. */
@@ -1359,8 +1387,26 @@ export class Game {
     this.startRace({ characterId: 'philippe', difficulty: '150cc', skipCountdown: true, trackId: 'test' });
   }
 
+  /** Un panneau se ferme : le focus revient à « Réglages » ou au menu d'où l'on vient. */
+  private panelClosed(): void {
+    if (this.settingsHub.open) this.settingsHub.refocus();
+    else if (this.mode === 'menu') this.menus.refocus();
+  }
+
+  /** « Réglages » ouvert depuis une pause qui se termine (reprise, départ en ligne, retour au salon) : tout se referme. */
+  private closeSettings(): void {
+    if (!this.settingsHub.open) return;
+    this.settingsHub.hide();
+    this.audioSettings.toggle(false);
+    this.graphicsSettings.toggle(false);
+    this.a11ySettings.toggle(false);
+    this.touchSettings.toggle(false);
+    this.controls.hide();
+  }
+
   setPaused(v: boolean): void {
     this.paused = v;
+    if (!v) this.closeSettings();
     this.activity.wake(WAKE_PAUSE_S);
     this.hud.showPause(v);
     this.audio.setPaused(v);
@@ -1490,6 +1536,11 @@ export class Game {
         this.graphicsSettings.nav(a);
       } else if (this.a11ySettings.open) {
         this.a11ySettings.nav(a);
+      } else if (this.touchSettings.open) {
+        this.touchSettings.nav(a);
+      } else if (this.settingsHub.open) {
+        this.sfx(menuSound(a));
+        this.settingsHub.nav(a);
       } else if (this.workshop.open) {
         this.workshop.nav(a); // sons joués par l'Atelier
       } else if (this.menuDelegate?.(a)) {
@@ -1574,7 +1625,7 @@ export class Game {
     s.onlinePaused = !s.menu && this.paused && this.net !== null;
     // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
     s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
-    s.covered = this.workshop.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
+    s.covered = this.workshop.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
     for (const c of this.covers) if (c()) s.covered = true;
     s.obscured = this.obscured?.() ?? false;
     s.handling = this.workshop.open || this.replay.photo.open;
@@ -1620,7 +1671,7 @@ export class Game {
     }
 
     this.muteButton.setVisible(
-      this.mode === 'menu' ? this.menus.screen !== 'title' && !this.workshop.open : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen,
+      anyPanelOpen() || (this.mode === 'menu' ? this.menus.screen !== 'title' && !this.workshop.open : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen),
     );
     const input = this.input;
     if (input.consumeHelp()) this.hud.toggleHelp();
@@ -1647,7 +1698,7 @@ export class Game {
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo ? input.getInput(1) : null;
-    if (inRace && pausePressed && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.controls.open && !this.modalOpen()) {
+    if (inRace && pausePressed && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.touchSettings.open && !this.settingsHub.open && !this.controls.open && !this.modalOpen()) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }

@@ -148,9 +148,9 @@ test.describe('Tutoriel interactif', () => {
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeature(page, 'tutorial');
     await expect.poll(() => page.evaluate(() => window.__game!.tutorial.step)).toBe('drive');
-    // Pause → Menu : le tutoriel s'arrête proprement.
+    // Pause → Quitter la course : le tutoriel s'arrête proprement.
     await page.keyboard.press('Escape');
-    await page.locator('.pause .menu-btn', { hasText: /^Menu$/ }).first().click();
+    await page.locator('.pause .menu-btn', { hasText: 'Quitter la course' }).first().click();
     await expect.poll(() => page.evaluate(() => window.__game!.tutorial.active)).toBe(false);
     await expect(page.locator('.tuto-banner')).toBeHidden();
     expect(errors, errors.join('\n')).toEqual([]);

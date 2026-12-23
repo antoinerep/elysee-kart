@@ -69,7 +69,7 @@ export class FeedbackLauncher {
       p.append('Un avis sur le jeu ? ');
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = '💬 Donner mon avis';
+      b.textContent = 'Donner son avis';
       Object.assign(b.style, { background: 'none', border: '0', color: '#9fc3ff', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' });
       b.addEventListener('click', () => void this.show('form'));
       p.append(b);

@@ -1,7 +1,7 @@
 /**
  * Écran « ℹ️ À propos » (src/ui/AboutPanel.ts) + ligne « Œuvre satirique » du titre : ouverture par le bouton
  * secondaire et par la ligne du titre, crédits, hébergeur, liens externes sûrs, Échap ferme, rien ne
- * déborde en 1280×720 et en paysage mobile 844×390 ; option « À propos » de la pause.
+ * déborde en 1280×720 et en paysage mobile 844×390 ; « À propos » n'est plus dans la pause.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
@@ -81,7 +81,7 @@ for (const s of [
     await panel.locator('[data-testid=about-close]').click();
     await expect(panel).toBeHidden();
     expect(await page.evaluate(() => window.__game!.game.menus.screen)).toBe('title');
-    // Lien « 💬 Retour » du panneau → formulaire de retour.
+    // Lien « Donner son avis » du panneau → formulaire.
     await satire.click();
     await panel.locator('[data-testid=about-feedback]').click();
     await expect(page.locator('[data-testid=fb-panel]')).toBeVisible({ timeout: 15_000 });
@@ -89,15 +89,19 @@ for (const s of [
   });
 }
 
-test('pause → « ℹ️ À propos », Échap ferme le panneau sans reprendre la course', async ({ page }) => {
+test('panneau ouvert depuis la pause : Échap le ferme sans reprendre la course ; « À propos » reste au titre', async ({ page }) => {
   await load(page, '?mobile=0&nosw=1');
   await page.evaluate(() => window.__game!.start());
   await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
   await page.evaluate(() => window.__game!.game.setPaused(true));
-  await page.locator('.pause-about').click();
-  await expect(page.locator('[data-testid=about-panel]')).toBeVisible();
+  await expect(page.locator('.overlay.pause')).not.toContainText('À propos');
+  await page.locator('.pause-feedback').click();
+  const panel = page.locator('[data-testid=fb-panel]');
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.overlay.pause')).toBeHidden(); // remplacé, pas recouvert
   await page.keyboard.press('Escape');
-  await expect(page.locator('[data-testid=about-panel]')).toBeHidden();
+  await expect(panel).toBeHidden();
+  await expect(page.locator('.overlay.pause')).toBeVisible();
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__game!.game.paused)).toBe(true);
 });

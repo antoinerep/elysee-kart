@@ -1,11 +1,14 @@
 /**
- * Panneau « ℹ️ À propos » (titre, pause, ligne « Œuvre satirique » du titre) : qui sommes-nous, second degré,
+ * Panneau « ℹ️ À propos » (titre, ligne « Œuvre satirique » du titre) : qui sommes-nous, second degré,
  * contact, licences, mentions légales. Textes repris du README.md (version courte). Même modèle que
  * `feedback/FeedbackPanel.ts` : texte statique via `textContent`, liens en nouvel onglet (`rel="noopener"`),
  * touches isolées du jeu, Échap ferme.
  */
 import '../feedback/feedback.css';
 import './about.css';
+import { TITLE_FOOTER } from './menuTexts';
+import { screenBar } from './screenBar';
+import { closePanel, openPanel } from './screenStack';
 
 const REPO = 'https://github.com/antoinerep/elysee-kart';
 
@@ -40,7 +43,7 @@ function rich(tag: 'p' | 'li', parent: HTMLElement, parts: Part[], cls = ''): HT
 }
 
 export interface AboutActions {
-  /** Ouvre le formulaire « 💬 Retour ». */
+  /** Ouvre le formulaire « Donner son avis ». */
   feedback: () => void;
   /** Rouvre le réglage des cookies (null = mesure d'audience désactivée). */
   cookies: () => (() => void) | null;
@@ -64,13 +67,7 @@ export class AboutPanel {
     });
     const box = el('div', 'fb-box about-box', this.root);
     box.tabIndex = -1; // reçoit le focus à l'ouverture : les touches vont au panneau, plus au bouton resté derrière
-    const head = el('div', 'fb-head', box);
-    el('h2', '', head, 'ℹ️ À propos d’Élysée Kart');
-    const x = el('button', 'fb-x', head, '✕');
-    x.type = 'button';
-    x.dataset.testid = 'about-close';
-    x.setAttribute('aria-label', 'Fermer');
-    x.addEventListener('click', () => this.hide());
+    screenBar(this.root, box, el('h2', '', box, 'À propos d’Élysée Kart'), () => this.hide()).dataset.testid = 'about-close';
 
     const cols = el('div', 'about-cols', box);
     const left = el('div', 'about-col', cols);
@@ -97,7 +94,7 @@ export class AboutPanel {
     const ul = el('ul', 'about-list', contact);
     rich('li', ul, [{ text: 'Discussions', href: `${REPO}/discussions` }, ' : idées, questions, demandes de retrait']);
     rich('li', ul, [{ text: 'Issues', href: `${REPO}/issues` }, ' : bugs']);
-    rich('li', ul, ['Dans le jeu : ', { text: '💬 Retour', action: () => this.openFeedback(), testid: 'about-feedback' }]);
+    rich('li', ul, ['Dans le jeu : ', { text: TITLE_FOOTER.feedback.label, action: () => this.openFeedback(), testid: 'about-feedback' }]);
     el('li', '', ul, 'Joignable sur les réseaux si besoin, via le profil GitHub.');
 
     const lic = el('section', 'about-sec', right);
@@ -117,14 +114,9 @@ export class AboutPanel {
       'Mesure d’audience Google Tag Manager / Google Analytics, uniquement après acceptation du bandeau cookies (durée du choix : 13 mois). ',
       { text: 'Réglage des cookies', action: () => this.openCookies(), testid: 'about-cookies' },
     ]);
-    el('li', '', lg, 'Retours des joueurs : publiés volontairement, signés par pseudo, sur des relais publics Nostr ; ils ne peuvent plus être modifiés ni supprimés.');
+    el('li', '', lg, 'Avis des joueurs : publiés volontairement, signés par pseudo, sur des relais publics Nostr ; ils ne peuvent plus être modifiés ni supprimés.');
     el('li', '', lg, 'Jeu en ligne : mise en relation par des relais publics (Nostr, MQTT). Si la liaison directe échoue, la partie, chiffrée, passe par un service public (shiftr.io, HiveMQ, EMQX ou Nostr), qui voit votre adresse IP.');
     el('p', 'fb-small', right, 'Jeu gratuit, sans publicité et sans revenu.');
-
-    const bar = el('div', 'fb-actions', box);
-    const close = el('button', 'menu-btn', bar, 'Fermer');
-    close.type = 'button';
-    close.addEventListener('click', () => this.hide());
 
     window.addEventListener(
       'keydown',
@@ -146,7 +138,7 @@ export class AboutPanel {
     if (this.isOpen) return;
     const btn = this.cookiesLine.querySelector('button');
     if (btn) btn.hidden = !this.actions.cookies();
-    this.root.classList.remove('hidden');
+    openPanel(this.root);
     const box = this.root.querySelector('.about-box') as HTMLElement | null;
     box?.scrollTo(0, 0);
     box?.focus({ preventScroll: true });
@@ -155,7 +147,7 @@ export class AboutPanel {
 
   hide(): void {
     if (!this.isOpen) return;
-    this.root.classList.add('hidden');
+    closePanel(this.root);
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.onToggle?.(false);
   }

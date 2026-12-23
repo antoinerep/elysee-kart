@@ -1,10 +1,13 @@
 /**
- * Formulaire « 💬 Retour » (menu titre, pause, tableau final) + vues « Remerciements » et « Mon identité ».
+ * Formulaire « Donner son avis » (menu titre, pause, tableau final) + vues « Remerciements » et « Mon identité ».
  * Chargé à la demande par `launcher.ts` (embarque nostr-tools). Tout texte venant d'un joueur ou d'un
  * fichier est affiché via `textContent` ; le HTML statique ci-dessous ne contient aucune donnée externe.
  * Les touches tapées dans le panneau ne remontent pas au jeu (pas de pause / navigation de menu parasite).
  */
 import './feedback.css';
+import { TITLE_FOOTER } from '../ui/menuTexts';
+import { screenBar } from '../ui/screenBar';
+import { closePanel, openPanel } from '../ui/screenStack';
 import { CATEGORIES, FEEDBACK_PER_DAY, FEEDBACK_RAW_BASE, NICK_MAX, TEXT_MAX, TEXT_MIN, type FeedbackCategory } from './config';
 import { FeedbackIdentity } from './identity';
 import { displayName, validateNick, validateText, type FeedbackContext, type Credit } from './model';
@@ -26,8 +29,9 @@ export interface FeedbackPanelDebug {
   credits: number;
 }
 
+const VIEW_TITLES: Record<FeedbackView, string> = { form: TITLE_FOOTER.feedback.label, thanks: 'Remerciements', identity: 'Mon identité' };
 const INFO =
-  'Ton retour sera publié publiquement et ne pourra plus être modifié ni supprimé. Il est signé par ton pseudo. N’y mets aucune donnée personnelle.';
+  'Ton avis sera publié publiquement et ne pourra plus être modifié ni supprimé. Il est signé par ton pseudo. N’y mets aucune donnée personnelle.';
 const INFO_NET =
   'Comme pour le jeu en ligne, les relais publics Nostr qui le reçoivent voient ton adresse IP. Aucun cookie : rien n’est envoyé tant que tu ne cliques pas « Envoyer ».';
 
@@ -48,6 +52,7 @@ function button(cls: string, parent: HTMLElement, text: string, testid = ''): HT
 
 export class FeedbackPanel {
   readonly root: HTMLElement;
+  private readonly title: HTMLElement;
   private view: FeedbackView = 'form';
   private readonly views: Record<FeedbackView, HTMLElement>;
   private readonly identity = new FeedbackIdentity();
@@ -85,7 +90,7 @@ export class FeedbackPanel {
     this.root = el('div', 'fb-overlay hidden', parent);
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
-    this.root.setAttribute('aria-label', 'Retour des joueurs');
+    this.root.setAttribute('aria-label', TITLE_FOOTER.feedback.label);
     this.root.dataset.testid = 'fb-panel';
     // Les touches tapées dans le panneau ne remontent pas au jeu (Échap est géré plus bas, en capture).
     // Le relâchement (`keyup`) doit atteindre le jeu : sinon la touche qui a ouvert le panneau reste « enfoncée » et l'appui suivant est ignoré.
@@ -94,10 +99,9 @@ export class FeedbackPanel {
       if (e.target === this.root) this.hide();
     });
     const box = el('div', 'fb-box', this.root);
-    const head = el('div', 'fb-head', box);
-    el('h2', '', head, '💬 Ton retour sur le jeu');
-    button('fb-x', head, '✕', 'fb-close').addEventListener('click', () => this.hide());
-    head.lastElementChild?.setAttribute('aria-label', 'Fermer');
+    this.title = el('h2', '', box);
+    // Même effet qu'Échap : « Remerciements » et « Mon identité » reviennent au formulaire.
+    screenBar(this.root, box, this.title, () => this.escape()).dataset.testid = 'fb-close';
 
     /* ── Formulaire ── */
     const form = el('div', 'fb-view fb-form', box);
@@ -143,9 +147,8 @@ export class FeedbackPanel {
     const actions = el('div', 'fb-actions', form);
     this.sendBtn = button('menu-btn fb-send', actions, 'Envoyer', 'fb-send');
     this.sendBtn.addEventListener('click', () => void this.submit());
-    button('menu-btn fb-cancel', actions, 'Fermer').addEventListener('click', () => this.hide());
     const links = el('div', 'fb-links', form);
-    const community = el('a', 'fb-link', links, 'Retours de la communauté ↗');
+    const community = el('a', 'fb-link', links, 'Avis de la communauté ↗');
     community.href = './feedback.html';
     community.target = '_blank';
     community.rel = 'noopener';
@@ -155,15 +158,12 @@ export class FeedbackPanel {
 
     /* ── Remerciements ── */
     const thanks = el('div', 'fb-view fb-thanks hidden', box);
-    el('h3', '', thanks, '⭐ Remerciements');
     el('p', 'fb-small', thanks, 'Ces joueuses et joueurs ont proposé des idées retenues ou signalé des bugs corrigés. Merci !');
     this.creditsList = el('ul', 'fb-credits', thanks);
     this.creditsList.dataset.testid = 'fb-credits';
-    button('menu-btn', el('div', 'fb-actions', thanks), 'Retour').addEventListener('click', () => this.show('form'));
 
     /* ── Identité ── */
     const idv = el('div', 'fb-view fb-identity hidden', box);
-    el('h3', '', idv, '🔑 Mon identité');
     this.idLine = el('p', 'fb-id-line', idv);
     el(
       'p',
@@ -189,7 +189,6 @@ export class FeedbackPanel {
     this.importField.dataset.testid = 'fb-import-code';
     button('fb-link', imp, 'Importer', 'fb-import').addEventListener('click', () => this.importKey());
     this.idStatus = el('p', 'fb-status', idv);
-    button('menu-btn', el('div', 'fb-actions', idv), 'Retour').addEventListener('click', () => this.show('form'));
 
     this.views = { form, thanks, identity: idv };
     window.addEventListener('keydown', (e) => {
@@ -207,6 +206,7 @@ export class FeedbackPanel {
   show(view: FeedbackView = 'form'): void {
     const wasOpen = this.isOpen;
     this.view = view;
+    this.title.textContent = VIEW_TITLES[view];
     for (const [k, v] of Object.entries(this.views)) v.classList.toggle('hidden', k !== view);
     this.exportBox.classList.add('hidden');
     this.exportField.value = '';
@@ -221,17 +221,18 @@ export class FeedbackPanel {
       if (!this.busy && !wasOpen) this.setStatus('');
     } else if (view === 'thanks') void this.renderCredits();
     else this.refreshIdentity();
-    this.root.classList.remove('hidden');
+    openPanel(this.root);
     if (!wasOpen) {
       this.onToggle?.(true);
-      if (view === 'form') (this.identity.nick ? this.text : this.nick).focus({ preventScroll: true });
+      // Au doigt, pas de focus d'office : le clavier (et la bande du texte saisi) couvrirait « ← Retour ».
+      if (view === 'form' && !document.documentElement.classList.contains('mk-mobile')) (this.identity.nick ? this.text : this.nick).focus({ preventScroll: true });
     }
   }
 
   hide(): void {
     if (!this.isOpen) return;
     this.abort?.abort();
-    this.root.classList.add('hidden');
+    closePanel(this.root);
     this.exportField.value = '';
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.onToggle?.(false);
@@ -294,7 +295,7 @@ export class FeedbackPanel {
       this.setRating(null);
       this.refreshCount();
       const left = FEEDBACK_PER_DAY - this.identity.sentToday(Math.floor(Date.now() / 1000));
-      this.setStatus(`Merci ${displayName(this.identity.nick, this.identity.pubkey)} ! Retour publié sur ${res.ok}/${res.total} relais. (${left} envoi(s) restant(s) aujourd’hui)`, 'ok');
+      this.setStatus(`Merci ${displayName(this.identity.nick, this.identity.pubkey)} ! Avis publié sur ${res.ok}/${res.total} relais. (${left} envoi(s) restant(s) aujourd’hui)`, 'ok');
     } catch (e) {
       if (this.isOpen) this.setStatus(e instanceof Error ? e.message : String(e), 'error');
     } finally {
@@ -338,7 +339,7 @@ export class FeedbackPanel {
   private importKey(): void {
     const ok = this.identity.importKey(this.importField.value);
     this.importField.value = '';
-    this.idStatus.textContent = ok ? 'Clé importée : tes prochains retours seront signés avec elle.' : 'Code invalide (attendu : nsec1… ou 64 caractères hexadécimaux).';
+    this.idStatus.textContent = ok ? 'Clé importée : tes prochains avis seront signés avec elle.' : 'Code invalide (attendu : nsec1… ou 64 caractères hexadécimaux).';
     this.refreshIdentity();
     this.refreshTag();
   }

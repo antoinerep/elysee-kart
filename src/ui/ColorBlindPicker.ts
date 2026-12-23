@@ -10,6 +10,7 @@
  * une nouvelle série (graine suivante) ; les planches ne sont dessinées qu'à l'affichage, jamais pendant la course.
  */
 import type { MenuAction } from '../core/Input';
+import { backButton } from './screenBar';
 import { getA11yPrefs, updateA11yPrefs, type ColorBlindMode } from './a11yPrefs';
 import { CVD_MODE_ORDER, CVD_MODE_SCIENCE, CVD_QUESTION, CVD_SAMPLE_H, CVD_SAMPLE_W, CVD_TEST_DISCLAIMER, drawCvdSample } from './cvdHelp';
 import { CVD_MODE_NAMES, CVD_NOTHING, buildCvdPlates, diagnoseCvd, drawCvdPlate, type CvdDiagnosis, type CvdPlate } from './cvdPlates';
@@ -65,7 +66,6 @@ export class ColorBlindPicker {
   private readonly applyBtn: HTMLButtonElement;
   private readonly redoBtn: HTMLButtonElement;
   private readonly modeBtns = new Map<ColorBlindMode, HTMLButtonElement>();
-  private readonly backBtn: HTMLButtonElement;
   private seed = FIRST_SEED;
   private plates: CvdPlate[] = [];
   private answers: string[] = [];
@@ -83,13 +83,12 @@ export class ColorBlindPicker {
     this.root.dataset.testid = 'cvd-pick';
 
     const top = el('div', 'cvd-top');
-    top.appendChild(el('h3', '', 'Mode daltonien : le petit test'));
+    top.appendChild(el('h3', 'ek-title', 'Mode daltonien : le petit test'));
     this.progressEl = el('span', 'cvd-progress');
     this.progressEl.dataset.testid = 'cvd-progress';
     top.appendChild(this.progressEl);
-    this.backBtn = button('cvd-back', 'Retour', 'cvd-back');
-    top.appendChild(this.backBtn);
     this.root.appendChild(top);
+    backButton(this.root, () => this.nav('back'), 'cvd-back').dataset.testid = 'cvd-back';
 
     const main = el('div', 'cvd-main');
     this.root.appendChild(main);
@@ -160,7 +159,6 @@ export class ColorBlindPicker {
     this.bindClick(this.applyBtn, () => this.apply());
     this.bindClick(this.redoBtn, () => this.restart(this.seed + 1));
     for (const [m, b] of this.modeBtns) this.bindClick(b, () => this.setMode(m));
-    this.bindClick(this.backBtn, () => this.close());
 
     host.appendChild(this.root);
   }
@@ -255,7 +253,7 @@ export class ColorBlindPicker {
   }
 
   private commonRows(): FocusItem[][] {
-    return [CVD_MODE_ORDER.map((m) => this.item(this.modeBtns.get(m)!, () => this.setMode(m))), [this.item(this.backBtn, () => this.close())]];
+    return [CVD_MODE_ORDER.map((m) => this.item(this.modeBtns.get(m)!, () => this.setMode(m)))];
   }
 
   private item(b: HTMLElement, activate: () => void): FocusItem {
@@ -321,7 +319,7 @@ export class ColorBlindPicker {
     const done = this.applied && !!this.result && cur === this.result.mode;
     this.applyBtn.textContent = this.result ? (done ? `Mode «\u00a0${CVD_MODE_NAMES[this.result.mode]}\u00a0» appliqué ✓` : `Appliquer «\u00a0${CVD_MODE_NAMES[this.result.mode]}\u00a0»`) : 'Appliquer';
     this.applyBtn.classList.toggle('done', done);
-    const all = [...this.choiceBtns, this.applyBtn, this.redoBtn, ...this.modeBtns.values(), this.backBtn];
+    const all = [...this.choiceBtns, this.applyBtn, this.redoBtn, ...this.modeBtns.values()];
     for (const b of all) b.classList.remove('selected');
     this.grid[this.fr]?.[this.fc]?.el.classList.add('selected');
   }

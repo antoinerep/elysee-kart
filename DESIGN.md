@@ -1025,6 +1025,17 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 - **« Le ressort s'emballe »** (`chambre`, `src/audio/score/chambre.ts`), propre à La Chambre : composition originale en ré majeur, 4/4 à **144 BPM**, boucle de 80 s. Une boîte à musique d'abord sage (A), rejointe par le xylophone jouet et le petit tambour (A2) ; au piano d'enfant, on remonte la clé (C) ; puis tout s'emballe (B, D, B2). Le dernier tour saute en B et enchaîne ces trois sections. Timbres propres en sinus filtrés sous 3,5 kHz (`musicbox`, `xylo`, `toypiano`, `roundbass`) et percussions jouets (`kit: 'toy'`).
 - Écran partagé : l'écoute (position de l'écouteur, priorités) suit **J1** (écart validé, §12.1).
 
+### 8.3 Écrans et menus : six règles communes (2026-12-23)
+Constat et captures : `docs/REVUE-ECRANS.md`. Tout nouvel écran les suit (`src/ui/screenBar.ts`, `screenStack.ts`, `screens.css`) ; `tests/e2e/screens.spec.ts` les vérifie.
+1. **« ← Retour »** : toujours en haut à gauche de l'écran (zones sûres du téléphone comprises), même taille, même style, même place. Un seul par écran, et il ramène à l'écran précédent. Échap et B font de même, sauf dans un salon en ligne, où ils ne quittent pas la séance.
+2. **Titre** blanc, centré en haut. **Action principale** rouge, en bas ou à droite, une seule par écran.
+3. **Un panneau ouvert remplace** l'écran précédent ; il ne se pose pas dessus.
+4. **« Retour » ne veut dire que « revenir »**. Les avis s'appellent « Donner son avis » partout.
+5. **Le bouton du son** garde le coin haut droit et ne recouvre rien (minimap masquée en pause).
+6. **Pause** : « Reprendre », « Recommencer », « Réglages », « Quitter la course » ; en plus petit : « Revoir », « Mode photo », « Donner son avis ». Tout le reste va dans « Réglages » : Son, Graphismes et batterie, Accessibilité, puis Commandes (clavier) ou Commandes tactiles (téléphone), soit les mêmes panneaux que dans « Options », plus le partage de l'écran à deux. Une entrée sans effet dans le mode en cours est masquée (« Recommencer » en ligne, « Revoir » et « Mode photo » à deux ou en ligne). Le tutoriel ajoute « Passer l'étape ».
+
+En ligne, « ← Retour » du salon ramène à « En ligne ». Si l'hôte n'est pas seul, un second appui dans les 4 s confirme, car le salon ferme pour tous.
+
 ---
 
 ## 9. Contrôles
@@ -1381,7 +1392,7 @@ La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour qu
 ### 14.1 Retours des joueurs
 
 Référence complète : `docs/FEEDBACK.md` (code `src/feedback/`). Résumé côté design :
-- **Accès** : Titre → « 💬 Retour », Pause → « 💬 Retour », et une ligne discrète « Un avis sur le jeu ? » sous le tableau final, au plus une course terminée sur 5. Jamais pendant la course.
+- **Accès** : Titre → « Donner son avis », Pause → « Donner son avis », et une ligne discrète « Un avis sur le jeu ? » sous le tableau final, au plus une course terminée sur 5. Jamais pendant la course.
 - **Formulaire** : pseudo, catégorie (Bug, Idée, Circuit, Pilote / équilibrage, Autre), note 1–5 facultative, texte de 10 à 500 caractères ; contexte joint automatiquement, sans donnée personnelle (version, circuit, difficulté, mode, appareil, FPS moyen).
 - **Publication** : publique, **signée** par un pseudo lié à une clé (« Pseudo#abcd »), **non modifiable** après envoi, archivée chaque jour dans le dépôt (`feedback/archive.jsonl`, en ajout seul). Aucun serveur à nous, aucune notification : le PO consulte quand il veut la page publique (`feedback.html`, regroupée par catégorie puis par circuit, doublons fusionnés) ou `feedback/DIGEST.md`.
 - **Anti-spam** : preuve de travail calculée en arrière-plan, 5 retours par jour et par clé, doublons refusés ; masquage sans altération via `feedback/hidden.json`.

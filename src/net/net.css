@@ -4,13 +4,12 @@
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: center;
   justify-content: center;
   background: radial-gradient(ellipse at center, rgba(16, 19, 42, 0.82), rgba(5, 6, 16, 0.94));
   color: #fff;
   font-family: inherit;
   pointer-events: auto;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: var(--bar-h) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   /* Place du bandeau cookies (src/analytics/ConsentBanner.ts) : il ne masque aucun bouton. */
   padding-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--ek-consent-h, 0px));
   overflow-y: auto;
@@ -26,7 +25,6 @@
   box-shadow: 0 8px 0 #10132a, 0 0 40px rgba(0, 0, 0, 0.5);
   padding: 18px 22px;
 }
-.net-box h2 { margin: 0 0 6px; font-size: 30px; color: #ffd23f; text-shadow: 0 3px 0 #10132a; }
 .net-box .net-sub { margin: 0 0 14px; opacity: 0.85; font-size: 14px; }
 .net-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
 .net-col { display: flex; flex-direction: column; gap: 8px; }
@@ -58,7 +56,7 @@
 }
 .net-btn:hover { filter: brightness(1.1); }
 .net-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #10132a; }
-.net-btn.primary { background: #ffd23f; color: #10132a; }
+.net-btn.primary { background: #ef4135; }
 .net-btn.danger { background: #d7263d; }
 .net-btn.ghost { background: transparent; }
 .net-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -119,6 +117,7 @@
 .net-chars2 .net-sheet { min-height: 98px; }
 @media (max-width: 760px) { .net-sheet .cd-body { flex-direction: column; align-items: flex-start; gap: 4px; } }
 .net-pick { flex: none; }
+.net-btn.net-pick { background: #3a86ff; } /* l'action principale du salon est le lancement */
 .net-pick:disabled { visibility: hidden; }
 /* 2 joueurs sur ce poste (J2 en cyan, comme en écran partagé) */
 /* « 1 joueur » / « 2 joueurs sur ce poste » : deux grandes cartes, puis les réglages de J2. */
@@ -157,7 +156,6 @@
 .net-duo-keys { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 13px; }
 .net-duo-keys kbd { display: inline-block; min-width: 1.1em; padding: 0 4px; margin: 0 1px; text-align: center; border-radius: 5px; background: #f4f1e8; color: #10132a; font: 700 12px/1.5 system-ui, sans-serif; }
 @media (max-height: 820px) and (min-height: 501px) {
-  .net-room > h2 { font-size: 22px; margin-bottom: 0; }
   .net-room .net-code { font-size: 32px; }
   .net-room .net-row { margin: 4px 0; }
   .net-room .net-seat-card { min-height: 54px; padding: 4px 12px; }
@@ -255,9 +253,8 @@
 
 /* ───────── Téléphone en paysage / fenêtre basse : salon compact (retour PO « ne tient pas à l'écran ») ───────── */
 @media (max-height: 500px) {
-  .net-lobby { padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(6px, env(safe-area-inset-bottom)) + var(--ek-consent-h, 0px)) max(8px, env(safe-area-inset-left)); }
+  .net-lobby { padding: var(--bar-h) max(8px, env(safe-area-inset-right)) calc(max(6px, env(safe-area-inset-bottom)) + var(--ek-consent-h, 0px)) max(8px, env(safe-area-inset-left)); }
   .net-box { position: relative; padding: 8px 12px; border-radius: 14px; box-shadow: 0 4px 0 #10132a; }
-  .net-box h2 { font-size: 20px; margin: 0 0 2px; min-height: 40px; display: flex; align-items: center; }
   .net-box .net-sub { font-size: 11px; margin: 0 0 4px; }
   .net-row { margin: 4px 0; gap: 8px; }
   .net-lobby input[type='text'], .net-lobby input[type='password'], .net-lobby select { font-size: 14px; padding: 6px 8px; min-height: 40px; }
@@ -265,32 +262,69 @@
   .net-btn.primary:not(:disabled) { font-size: 15px; padding: 6px 16px; }
   .net-tip { display: none; }
   .net-status { margin: 2px 0; font-size: 12px; min-height: 0; }
-  /* Accueil : pseudo · créer · code sur des lignes partagées ; « Retour » en haut à droite. */
+  /* Accueil : pseudo · créer · code sur des lignes partagées. */
   .net-home { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
-  .net-home > h2, .net-home > .net-sub, .net-home > .net-public, .net-home > .net-adv, .net-home > .net-status, .net-home > .net-diag-log { flex-basis: 100%; }
-  .net-home > .net-row:last-child { position: absolute; top: 6px; right: 112px; margin: 0; }
+  .net-home > .net-sub, .net-home > .net-public, .net-home > .net-adv, .net-home > .net-status, .net-home > .net-diag-log { flex-basis: 100%; }
   .net-public { margin: 4px 0; padding: 6px 10px; }
   .net-public-list { max-height: 104px; margin-top: 4px; }
   .net-adv { margin-top: 2px; font-size: 12px; }
-  /* Salon : code + lien sur une ligne, deux colonnes même en 667 px, grille de pilotes dense. */
-  .net-room > h2 { position: absolute; top: 8px; right: 112px; /* coin droit : bouton 🔊/🔇 */ min-height: 0; font-size: 15px; opacity: 0.85; }
+  /*
+   * Salon au doigt : à gauche, dans l'ordre, le code, les joueurs, les réglages et le lancement (toujours visible) ; à droite le
+   * choix du pilote, sur toute la hauteur. Seule la colonne de gauche défile, avec le salon.
+   */
+  html.mk-mobile .net-lobby { overflow: hidden; }
+  html.mk-mobile .net-room:not(.hidden) { --room-h: calc(100dvh - var(--bar-h) - max(6px, env(safe-area-inset-bottom)) - var(--ek-consent-h, 0px)); box-sizing: border-box; width: 100%; height: var(--room-h); padding-block: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-auto-rows: min-content; column-gap: 12px; }
+  html.mk-mobile .net-room > * { grid-column: 1; }
+  html.mk-mobile .net-room > .net-pilot { grid-column: 2; grid-row: 1 / span 13; position: sticky; top: 0; align-self: start; box-sizing: border-box; height: var(--room-h); margin: 0; padding: 6px 0; display: flex; flex-direction: column; }
+  html.mk-mobile .net-room .net-pilot-head { flex: none; margin-bottom: 4px; }
+  html.mk-mobile .net-room > .net-pilot > .net-chars { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.mk-mobile .net-room > .net-pilot .driver-picker { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.mk-mobile .net-room > .net-pilot .dp-bar { flex: none; gap: 5px; margin-bottom: 5px; }
+  html.mk-mobile .net-room > .net-pilot .dp-bar { flex-wrap: nowrap; justify-content: flex-start; }
+  html.mk-mobile .net-room > .net-pilot .dp-chip { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 12.5px; margin: 0; }
+  html.mk-mobile .net-room > .net-pilot .dp-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  html.mk-mobile .net-room > .net-actions { position: sticky; bottom: 0; z-index: 2; margin: 4px 0 0; padding: 5px 0; background: #12152e; }
+  html.mk-mobile .net-room > .net-actions { flex-wrap: nowrap; }
+  html.mk-mobile .net-room > .net-actions .net-btn.ghost { border: 2px solid rgba(255, 255, 255, 0.6); }
+  html.mk-mobile .net-room > .net-actions .net-btn { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: 13px; line-height: 1.1; }
   .net-code { font-size: 26px; letter-spacing: 6px; }
   .net-link { display: none; }
-  .net-grid2 { grid-template-columns: 1fr 1.25fr; gap: 12px; }
+  html:not(.mk-mobile) .net-grid2 { grid-template-columns: 1fr 1.25fr; gap: 12px; }
+  html.mk-mobile .net-room .net-grid2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; }
+  html.mk-mobile .net-room .net-grid2.teams > .net-settings { grid-column: 1; grid-row: auto; }
+  /* Colonne étroite : les rives l'une sous l'autre (l'ordre du document est déjà le bon). */
+  html.mk-mobile .net-room .net-players.teams { grid-template-columns: minmax(0, 1fr); }
+  html.mk-mobile .net-room .net-players.teams > li { grid-area: auto !important; }
+  html.mk-mobile .net-room .net-camp { flex-wrap: wrap; gap: 1px 6px; white-space: normal; }
+  html.mk-mobile .net-room .net-team-row { flex-wrap: wrap; }
+  html.mk-mobile .net-room .net-team-row .team-btn { flex: 1 1 auto; padding: 0 6px; }
   .net-col { gap: 4px; }
   .net-player { padding: 3px 8px; font-size: 14px; }
   .net-pname small { font-size: 10px; }
   .net-emotes .net-btn { font-size: 12px; min-height: 32px; padding: 3px 8px; }
   .net-settings fieldset { gap: 6px; }
   .net-settings label { font-size: 11px; gap: 2px; }
-  .net-settings fieldset { flex-wrap: nowrap; }
-  .net-settings select { max-width: 7.6em; font-size: 13px; padding: 4px 6px; }
+  .net-settings select { max-width: 11em; font-size: 13px; padding: 4px 6px; }
   .net-settings label:has(select[data-testid='net-laps']) select { max-width: 3.6em; }
   .net-chars .dp-grid { --card-h: 66px; }
   .net-chars .dp-chip { min-height: 44px; }
   /* La fiche reste visible pendant qu'on parcourt la grille. */
-  .net-sheet { position: sticky; bottom: 0; z-index: 2; gap: 8px; padding: 6px 8px; background: #232845; box-shadow: 0 -6px 14px rgba(5, 6, 16, 0.6); }
+  .net-sheet { gap: 8px; margin-top: 5px; padding: 6px 8px; background: #232845; }
+  html:not(.mk-mobile) .net-sheet { position: sticky; bottom: 0; z-index: 2; }
   .net-sheet .cd-sig-short { margin: 0; }
+  html.mk-mobile .net-room .net-sheet { flex: none; min-height: 0; }
+  html.mk-mobile .net-room .net-sheet .cd-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.mk-mobile .net-room .net-sheet .cd-head b { font-size: 15px; }
+  html.mk-mobile .net-room .net-sheet .net-detail { flex: 1; min-width: 0; }
+  html.mk-mobile .net-room .net-sheet .cd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin-top: 2px; }
+  html.mk-mobile .net-room .net-sheet .cd-stats { gap: 1px 10px; }
+  html.mk-mobile .net-room .net-sheet .stat { font-size: 11px; }
+  html.mk-mobile .net-room .net-sheet .stat span { width: 72px; }
+  html.mk-mobile .net-room .net-sheet .stat-bar i { width: 9px; height: 7px; }
+  html.mk-mobile .net-room .net-sheet .cd-sig-short { margin: 0; font-size: 11.5px; line-height: 1.15; }
+  html.mk-mobile .net-room .net-sheet .cd-sig-short .sig-icon { width: 20px; height: 20px; }
+  html.mk-mobile .net-room .net-sheet .net-pick { padding: 4px 8px; }
+  html.mk-mobile .net-room .net-emotes-chk { font-size: 12px; }
   .net-race-wait { margin: 4px 0; padding: 6px 10px; }
   .net-diag { margin-top: 2px; font-size: 12px; }
 }
@@ -398,6 +432,8 @@
   .net-settings select[data-testid='net-mode'] { max-width: 9em; }
 }
 @media (max-height: 500px) and (max-width: 760px) {
-  .net-settings fieldset { flex-wrap: wrap; } /* cinq réglages : deux rangées */
-  .net-team-row { flex: 1 0 100%; } /* à gauche : le bouton du son flotte en haut à droite */
+  .net-team-row { flex: 1 0 100%; }
+  html.mk-mobile .net-room .net-row { flex-wrap: nowrap; }
+  html.mk-mobile .net-code { font-size: 21px; letter-spacing: 3px; }
+  html.mk-mobile .net-room :is(.net-pilot-head > b, .dp-random-text, .net-sheet .cd-stats, .net-sheet small) { display: none; }
 }

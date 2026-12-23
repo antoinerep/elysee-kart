@@ -5,6 +5,8 @@
  * Les écritures DOM ne se font que si la valeur affichée change.
  */
 import { setText } from './dom';
+import { MenuGroup } from './MenuGroup';
+import { PAUSE_ENTRIES } from './menuTexts';
 import { teamPoints } from '../core/teams';
 import { TeamBand, TeamBoard, TeamNotices } from './TeamHud';
 import { TEAM_TEXTS, teamChip } from './teamTexts';
@@ -28,7 +30,6 @@ import './wrongWay.css';
 import './hudLayout.css';
 import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
 import { driftLevelColor } from './a11yPrefs';
-import { getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABELS } from '../core/SplitScreen';
 
 /** Durée d'un message court (GO !, tour, mini-turbo…) — retour PO : bref, ≤ 1 s. */
 export const POPUP_TIME = 0.95;
@@ -110,7 +111,8 @@ function shortName(name: string): string {
 }
 
 /** `review` = replay des 10 dernières s, `photo` = mode photo (src/replay). */
-export type PauseChoice = 'resume' | 'restart' | 'menu' | 'review' | 'photo';
+export type PauseChoice = 'resume' | 'restart' | 'settings' | 'menu' | 'review' | 'photo';
+export type PausePlace = 'main' | 'more';
 /** `replay` = rejouer la course ; `review` = revoir l'arrivée (replay, src/replay). */
 /** `driver` : « Changer de pilote » (Coalitions). */
 export type ResultsChoice = 'replay' | 'menu' | 'review' | 'driver';
@@ -188,7 +190,6 @@ export class Hud {
   private readonly fpsEl: HTMLElement;
   private readonly help: HTMLElement;
   private readonly pause: HTMLElement;
-  private readonly pauseButtons: HTMLButtonElement[] = [];
   private readonly toastEl: HTMLElement;
   private readonly boostEl: HTMLElement;
   /** Pièces « 1 € RF » : compteur « 🪙 × n/10 » sous la vitesse (clignote à la perte). */
@@ -253,7 +254,6 @@ export class Hud {
   private fpsTimer = 0;
   private rouletteTick = 0;
   private rouletteIdx = 0;
-  private pauseSel = 0;
   private resultsSel = 0;
   private readonly resultsNote: HTMLElement;
   private resultsRacing = false;
@@ -378,32 +378,15 @@ export class Hud {
       shared,
       `<div class="title-box"><h1>PAUSE</h1><p>${kbTouch('<kbd>Échap</kbd> / <kbd>P</kbd> pour reprendre · <kbd>R</kbd> replacer le kart', 'Touche « Reprendre » pour repartir')}</p></div>`,
     );
-    const pb = el('div', 'menu-buttons', this.pause.firstElementChild as HTMLElement);
-    const pauseDefs: [string, PauseChoice][] = [
-      ['Reprendre', 'resume'],
-      ['Recommencer', 'restart'],
-      ['Revoir (replay)', 'review'],
-      [`Mode photo${kbTouch(' (F)', '')}`, 'photo'],
-      ['Menu', 'menu'],
-    ];
-    pauseDefs.forEach(([label, c]) => {
-      const b = el('button', 'menu-btn', pb, label);
-      b.addEventListener('click', () => this.onPauseChoice?.(c));
-      // pointerenter souris seulement : sur iPhone, un `mouseenter` qui modifie l'affichage peut transformer le 1er tap en simple survol (pas de click).
-      b.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'mouse') this.selectPause(this.pauseButtons.indexOf(b));
-      });
-      this.pauseButtons.push(b);
-    });
-    // Options de la pause (2e rangée) : partage d'écran (2 joueurs), options tactiles (src/mobile)…
-    this.pauseOptions = el('div', 'menu-buttons pause-options', this.pause.firstElementChild as HTMLElement);
-    if (!secondary)
-      this.addPauseOption(
-        'pause-split',
-        () => `Partage : ${SPLIT_PREF_LABELS[getSplitPref()]}`,
-        () => setSplitPref(nextSplitPref()),
-        () => this.splitHelp,
-      );
+    const pbox = this.pause.firstElementChild as HTMLElement;
+    this.pauseGroup = new MenuGroup(this.pause);
+    this.pauseMain = el('div', 'pause-main', pbox);
+    this.pauseMore = el('div', 'pause-more', pbox);
+    const choice = (c: PauseChoice, place: PausePlace, label: string = PAUSE_ENTRIES[c]): void =>
+      this.addPauseOption(`pause-${c}`, () => label, () => this.onPauseChoice?.(c), () => this.pauseAvailable?.(c) ?? true, place);
+    for (const c of ['resume', 'restart', 'settings', 'menu'] as const) choice(c, 'main');
+    choice('review', 'more');
+    choice('photo', 'more', `${PAUSE_ENTRIES.photo}${kbTouch(' (F)', '')}`);
 
     this.results = el('div', 'overlay results hidden', shared);
     const rb = (this.resultsBox = el('div', 'title-box results-box', this.results));
@@ -438,7 +421,6 @@ export class Hud {
     });
     this.driverButton = this.resultsButtons[2];
     this.driverButton.classList.add('hidden');
-    this.selectPause(0);
     this.selectResults(0);
     this.rootEl = root;
     this.applyMessages(getHudMessages());
@@ -446,8 +428,12 @@ export class Hud {
   }
 
   private rootEl: HTMLElement;
-  private readonly pauseOptions: HTMLElement;
-  private readonly pauseOptionDefs: { btn: HTMLButtonElement; label: () => string; visible: () => boolean }[] = [];
+  private readonly pauseGroup: MenuGroup;
+  private readonly pauseMain: HTMLElement;
+  private readonly pauseMore: HTMLElement;
+  private readonly pauseOptionDefs: { btn: HTMLButtonElement; visible: () => boolean }[] = [];
+  /** Entrée de la pause utile dans la course en cours ? (Game : pas de replay à deux, pas de « Recommencer » en ligne…) */
+  pauseAvailable: ((c: PauseChoice) => boolean) | null = null;
   /** Densité des messages courante (Graphismes) ; posée en classe `msg-<mode>` sur la racine du HUD. */
   messages: HudMessages = 'compact';
 
@@ -461,30 +447,19 @@ export class Hud {
   }
 
   /**
-   * Ajoute une option à la pause (bouton dont le libellé est recalculé à chaque ouverture / clic).
-   * `visible` : affichée seulement si vrai (ex. partage d'écran à 2 joueurs, options tactiles en mobile).
+   * Ajoute une entrée à la pause : `main` = grande (4 au plus hors tutoriel), `more` = petite. Un réglage n'a rien à
+   * faire ici : il va dans « Réglages » (`SettingsHub`). `visible` : entrée propre à un mode.
    */
-  addPauseOption(cls: string, label: () => string, action: () => void, visible: () => boolean = () => true): void {
-    const b = el('button', `menu-btn pause-opt ${cls}`, this.pauseOptions, label());
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      action();
-      this.refreshPauseOptions();
-    });
-    b.addEventListener('pointerenter', (e) => {
-      if (e.pointerType === 'mouse') this.selectPause(this.pauseButtons.indexOf(b));
-    });
-    this.pauseButtons.push(b);
-    this.pauseOptionDefs.push({ btn: b, label, visible });
-    this.refreshPauseOptions();
+  addPauseOption(cls: string, label: () => string, action: () => void, visible: () => boolean = () => true, place: PausePlace = 'more'): void {
+    const b = el('button', `menu-btn pause-opt ${cls} hidden`, place === 'main' ? this.pauseMain : this.pauseMore);
+    b.type = 'button';
+    b.innerHTML = label();
+    this.pauseGroup.add(cls, b, action);
+    this.pauseOptionDefs.push({ btn: b, visible });
   }
 
-  /** Recalcule libellés / visibilité des options de la pause. */
-  refreshPauseOptions(): void {
-    for (const o of this.pauseOptionDefs) {
-      o.btn.textContent = o.label();
-      o.btn.classList.toggle('hidden', !o.visible());
-    }
+  private refreshPauseOptions(): void {
+    for (const o of this.pauseOptionDefs) o.btn.classList.toggle('hidden', !o.visible());
   }
 
   private renderHelp(): void {
@@ -788,7 +763,7 @@ export class Hud {
     this.pause.classList.toggle('hidden', !v);
     if (v) {
       this.refreshPauseOptions();
-      this.selectPause(0);
+      this.pauseGroup.select('pause-resume');
     }
   }
   toggleHelp(): void {
@@ -799,27 +774,14 @@ export class Hud {
   /** Course à plusieurs humains : l'aide H montre les commandes J1/J2. */
   private splitHelp = false;
 
-  private selectPause(i: number): void {
-    this.pauseSel = i;
-    this.pauseButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
-  }
   private selectResults(i: number): void {
     this.resultsSel = i;
     this.resultsButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
   }
 
-  /** Navigation clavier/manette dans le menu pause. */
+  /** Navigation clavier / manette dans le menu pause. */
   pauseNav(a: MenuAction): void {
-    const n = this.pauseButtons.length;
-    if (a === 'up' || a === 'left' || a === 'down' || a === 'right') {
-      const d = a === 'up' || a === 'left' ? n - 1 : 1;
-      let i = this.pauseSel;
-      for (let k = 0; k < n; k++) {
-        i = (i + d) % n;
-        if (!this.pauseButtons[i].classList.contains('hidden')) break;
-      }
-      this.selectPause(i);
-    } else if (a === 'confirm') this.pauseButtons[this.pauseSel].click();
+    this.pauseGroup.nav(a);
   }
   /** Navigation dans le tableau final. */
   resultsNav(a: MenuAction): void {

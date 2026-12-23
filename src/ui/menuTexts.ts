@@ -57,12 +57,28 @@ export const OPTIONS_TITLE = 'Options';
 export const OPTIONS_ENTRIES = {
   keys: { label: 'Commandes', hint: 'Touches et manette', icon: '🎮' },
   audio: { label: 'Son', hint: 'Musique, effets, voix', icon: '🔊' },
-  graphics: { label: 'Graphismes', hint: 'Qualité, images par seconde', icon: '🖥️' },
+  graphics: { label: 'Graphismes et batterie', hint: 'Qualité, images par seconde', icon: '🖥️' },
+  touch: { label: 'Commandes tactiles', hint: 'Boutons, joystick, gyroscope', icon: '👆' },
   a11y: { label: 'Accessibilité', hint: 'Aides, couleurs, contraste', icon: '♿' },
   powers: { label: 'Pouvoirs', hint: 'Objets et coups spéciaux', icon: '⚡' },
   records: { label: 'Records', hint: 'Tes meilleurs temps', icon: '🥇' },
   cookies: { label: 'Cookies', hint: 'Mesure d’audience', icon: '🍪' },
 } satisfies Record<string, EntryText>;
+
+/** Réglages ouverts depuis la pause : les mêmes panneaux que dans « Options », plus le partage de l'écran à deux. */
+export const SETTINGS_TITLE = 'Réglages';
+export const SPLIT_ENTRY: EntryText = { label: 'Partage de l’écran', icon: '🔲' };
+
+/** Menu de pause. */
+export const PAUSE_ENTRIES = {
+  resume: 'Reprendre',
+  restart: 'Recommencer',
+  settings: SETTINGS_TITLE,
+  menu: 'Quitter la course',
+  review: 'Revoir',
+  photo: 'Mode photo',
+  feedback: TITLE_FOOTER.feedback.label,
+} as const;
 
 export const HUB_KEYS_HINT = '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour';
 

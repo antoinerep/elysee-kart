@@ -165,7 +165,7 @@ test.describe('En ligne — tout le monde finit sa course', () => {
     await host.waitForTimeout(8000);
     // En pleine course, le menu pause demande confirmation au lieu de couper.
     await host.keyboard.press('Escape');
-    await host.locator('.overlay.pause button', { hasText: /Menu|salon/i }).first().click();
+    await host.locator('.overlay.pause button', { hasText: 'Quitter la course' }).first().click();
     await expect(host.locator('[data-testid=net-confirm]')).toBeVisible();
     await host.locator('[data-testid=net-confirm-keep]').click();
     await host.keyboard.press('Escape');
