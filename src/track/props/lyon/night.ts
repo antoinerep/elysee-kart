@@ -3,7 +3,7 @@
  *
  * - Ciel nuit, brouillard bleu nuit, soleil faible bleuté (lune) + hémisphérique sombre (Game via `environment.light`).
  * - Phares des karts (`environment.headlights` → `variants/headlights.ts`, 1 draw call / kart).
- * - Façades illuminées : une partie des fenêtres et vitrines s'allume (uniforme du shader facades.ts), structures légèrement
+ * - Façades illuminées : fenêtres, vitrines et enseignes s'allument (atlas émissif jumeau, town.ts), structures légèrement
  *   émissives (éclairage de façade chaud).
  * - Lumignons (bougies en verre) sur le haut des murs : 1 InstancedMesh.
  * - Halos des réverbères au sol : 1 InstancedMesh additif.
@@ -15,9 +15,9 @@ import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { mulberry32 } from '../../TrackBuilder';
 import { placeMatrix } from './kit';
-import { setFacadeNight } from './facades';
 import { OPERA_POS, CITY_Y, TUNNEL } from './layout';
 import { BASILICA_SCALE, basilicaMatrix } from './monuments';
+import { lyonNightTexture } from './town';
 import { CATHEDRAL } from './vieuxLyon';
 import type { HeightField } from './terrain';
 import type { Traboule } from './surfaces';
@@ -26,8 +26,8 @@ export interface LyonNightInfo {
   lumignons: number;
   lampPools: number;
   projectionQuads: number;
-  /** Façades dont le shader allume fenêtres et vitrines (instances d'immeubles). */
-  litWindowsVerts: number;
+  /** Façades dont la carte émissive allume fenêtres et vitrines. */
+  litWindows: number;
 }
 
 /** Texture des projections : bandes diagonales multicolores + pois (64×64, répétée). */
@@ -101,7 +101,7 @@ export function applyLyonNight(
   track: BuiltTrack,
   hf: HeightField,
   trab: Traboule,
-  city: { lampSpots: readonly THREE.Vector3[]; facadeMaterial: THREE.Material },
+  city: { lampSpots: readonly THREE.Vector3[]; facadeMaterial: THREE.MeshToonMaterial; facadeCount: number },
 ): LyonNightInfo {
   const spline = track.spline;
   const L = track.length;
@@ -119,11 +119,15 @@ export function applyLyonNight(
 
   // --- Éclairage de façade : structures un peu émissives (chaud), sol un peu bleuté
   track.materials.structure.emissive = new THREE.Color(0x24170a);
-  track.materials.terrain.emissive = new THREE.Color(0x070a16);
+  const terrain = track.root.getObjectByName('terrain') as THREE.Mesh | undefined;
+  if (terrain) (terrain.material as THREE.MeshToonMaterial).emissive = new THREE.Color(0x070a16);
 
-  // --- Fenêtres et vitrines allumées : uniforme du shader des façades (facades.ts), sans géométrie en plus
-  setFacadeNight(city.facadeMaterial, true);
-  const litWindowsVerts = (track.root.getObjectByName('lyon:buildings') as THREE.InstancedMesh | undefined)?.count ?? 0;
+  // --- Fenêtres, vitrines et enseignes allumées : carte émissive, même maillage et même draw call
+  const lit = lyonNightTexture();
+  city.facadeMaterial.emissive = new THREE.Color(lit ? 0xffffff : 0x24170a);
+  city.facadeMaterial.emissiveIntensity = lit ? 0.95 : 1;
+  city.facadeMaterial.emissiveMap = lit;
+  city.facadeMaterial.needsUpdate = true;
 
   // --- Lumignons sur le haut des murs (hors tunnel et brèche de la traboule)
   const p = new THREE.Vector3();
@@ -141,7 +145,7 @@ export function applyLyonNight(
       spots.push(new THREE.Vector3(x, p.y + 0.9, z));
     }
   }
-  const candleGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.22, 6).translate(0, 0.11, 0);
+  const candleGeo = new THREE.CylinderGeometry(0.12, 0.13, 0.22, 4, 1, true).translate(0, 0.11, 0);
   const candleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const candles = new THREE.InstancedMesh(candleGeo, candleMat, Math.max(1, spots.length));
   candles.name = 'lyon:night:lumignons';
@@ -191,7 +195,7 @@ export function applyLyonNight(
   for (let i = 0; i < nHeads; i++) {
     hp.copy(city.lampSpots[i]);
     const g = track.sampleGround(hp.x, hp.z);
-    const y = (g ? g.height : hp.y) + 0.06;
+    const y = (g ? g.height : hp.y - 3.9) + 0.06; // hors piste : pied du réverbère
     m.makeTranslation(hp.x, y, hp.z);
     pools.setMatrixAt(i, m);
   }
@@ -241,5 +245,5 @@ export function applyLyonNight(
     projMat.color.setHSL((time * 0.05) % 1, 0.55, 0.62 + 0.12 * Math.sin(time * 1.7));
     candleMat.color.setScalar(0.88 + 0.12 * Math.sin(time * 9.3) * Math.sin(time * 5.1));
   });
-  return { lumignons: spots.length, lampPools: nHeads, projectionQuads: planes.length, litWindowsVerts };
+  return { lumignons: spots.length, lampPools: nHeads, projectionQuads: planes.length, litWindows: city.facadeCount };
 }

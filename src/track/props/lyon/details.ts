@@ -28,7 +28,7 @@ export const LYON_DETAILS_NAME = 'lyon:details';
  * Emprise au sol du bouchon (repère de la piste) : abscisse s au milieu de la traboule, côté
  * extérieur (latéral négatif). `latOffset` = distance au-delà du mur (W) où la façade est posée ;
  * terrasse jusqu'à ~W + 0,5, salle jusqu'à ~W + 7,4 ; 10 m de large le long de la piste.
- * Utilisée par `city.ts` pour ne pas y poser d'immeubles.
+ * Utilisée par `ville.ts` pour ne pas y poser d'immeubles.
  */
 export const BOUCHON_SPOT = {
   s: (TRABOULE.sA + TRABOULE.sB) / 2,
