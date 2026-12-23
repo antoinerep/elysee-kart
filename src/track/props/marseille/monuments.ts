@@ -37,6 +37,23 @@ export function notreDameDeLaGarde(k: PropKit, skin: Skin, gold: PropKit, ground
   // Rocher + fortifications (soubassement)
   k.prim('cyl8', 0, -9, 0, 30, 20, 24, MRS.rock, 0.2, rockM);
   k.prim('cyl8', 0, -1.2, 0, 25, 2.6, 20, MRS.limestoneShade, 0.2, rockM);
+  // parement de l'ancien fort : moellons clairs sur les huit pans du soubassement
+  {
+    const corner = (i: number): THREE.Vector3 => {
+      const a = (i * Math.PI) / 4;
+      const [x, z] = [30.1 * Math.sin(a), 24.1 * Math.cos(a)];
+      return new THREE.Vector3(x * Math.cos(0.2) + z * Math.sin(0.2), 0, z * Math.cos(0.2) - x * Math.sin(0.2)).applyMatrix4(rockM);
+    };
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = [corner(i), corner(i + 1)];
+      for (let j = 0; j < 3; j++)
+        for (let r = 0; r < 4; r++) {
+          const [p, q] = [a.clone().lerp(b, j / 3), a.clone().lerp(b, (j + 1) / 3)];
+          const [y0, y1] = [ground - 19 + r * 5, ground - 14 + r * 5];
+          skin.quad([p.x, y0, p.z], [q.x, y0, q.z], [q.x, y1, q.z], [p.x, y1, p.z], 'calcaire');
+        }
+    }
+  }
   for (const [bx, bz] of [[-22, 0], [20, 10], [16, -12], [-8, 17]] as const) k.box(bx, -6, bz, 9, 7.5, 9, MRS.limestoneShade, 0.4, rockM);
   // la basilique est légèrement agrandie (×1,25) : silhouette lisible depuis tout le circuit
   const m = rockM.clone().multiply(new THREE.Matrix4().makeScale(1.25, 1.25, 1.25));

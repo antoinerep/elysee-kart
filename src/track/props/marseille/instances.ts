@@ -37,7 +37,8 @@ export function umbrellaPineGeometry(): THREE.BufferGeometry {
   put(b, BOX, 0.5, 2.6, 0, 0.42, 5.6, 0.42, MRS.trunk, 0, 0, -0.18);
   put(b, BOX, 1.7, 5.6, 0.2, 0.26, 2.2, 0.26, MRS.trunk, 0, 0, -0.75);
   put(b, CYL6, 0.9, 6.7, 0, 2.9, 1.1, 2.6, 0x5c8238, 0.4);
-  put(b, CYL6, 2.9, 6.3, 0.5, 1.9, 0.85, 1.9, 0x4f7332, 1.1);
+  put(b, CONE6, 2.9, 6.5, 0.5, 2.1, 0.9, 2.1, 0x5c8238, 1.1);
+  put(b, CONE6, 2.9, 5.75, 0.5, 2.1, -0.6, 2.1, 0x466a2d, 1.1);
   put(b, CONE4, 1, 7.6, 0, 2.3, 0.8, 2.1, 0x6f9744, Math.PI / 8);
   return b.build();
 }

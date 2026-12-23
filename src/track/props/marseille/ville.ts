@@ -101,7 +101,7 @@ export class MarseilleVille {
       o.markPolygon(rect(PORT.x0 - 6, PORT.z0 - m, PORT.x1 + 6.8, PORT.z1 + 3));
       o.markPolygon(rect(CHANNEL.x0, CHANNEL.z0 - 6, CHANNEL.x1, CHANNEL.z1 + 6));
       o.markPolygon(rect(AUFFES.x0, AUFFES.z0 - 0.5, AUFFES.x1, AUFFES.z1 + 0.5));
-      for (let z = -340; z < 460; z += 10) o.markPolygon(rect(-479, z, coastX(z + 5) + (o === this.occ ? 22 : 3), z + 10));
+      for (let z = -340; z < 460; z += 10) o.markPolygon(rect(coastX(z + 5) - 26, z, coastX(z + 5) + (o === this.occ ? 22 : 3), z + 10));
       // escalier du raccourci et ses deux bouches
       o.markPolygon(rect(stairs.x0 - 14, stairs.z - stairs.half - 1.3, stairs.x1 + 14, stairs.z + stairs.half + 1.3));
     }
@@ -410,9 +410,12 @@ export class MarseilleVille {
   /** Arbre, si le terrain s'y prête (ni sur la piste, ni dans l'eau, ni dans un mur, ni sous le vol, ni collé à un autre). */
   tree(kind: TreeKind, x: number, z: number, s: number, margin = 2.6): boolean {
     if (this.dist(x, z) < this.W + margin || this.terrain.isWater(x, z) || this.solid.at(x, z) || this.underFlight(x, z)) return false;
+    // ni sur une rupture de pente : le pied serait enterré ou en l'air
+    const h = [this.y(x + 2.5, z), this.y(x - 2.5, z), this.y(x, z + 2.5), this.y(x, z - 2.5)];
+    if (Math.max(...h) - Math.min(...h) > 1.6) return false;
     const gap = kind === 'pines' ? 26 : 9;
     for (const l of Object.values(this.trees)) if (l.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < gap)) return false;
-    this.trees[kind].push({ x, y: this.y(x, z) - 0.2, z, s, yaw: this.rand() * Math.PI * 2 });
+    this.trees[kind].push({ x, y: Math.min(this.y(x, z), ...h) - 0.1, z, s, yaw: this.rand() * Math.PI * 2 });
     return true;
   }
 

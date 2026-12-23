@@ -561,8 +561,7 @@ function massif(g: CanvasRenderingContext2D, w: number, h: number, base: number,
 }
 
 export const MARSEILLE_SKYLINE: ReadonlyArray<SkylineLayer> = [
-  { radius: 1150, y0: -8, y1: 170, repeat: 1, paint: (g, w, h) => massif(g, w, h, 58, 34, 11, '#d3dde2', '#b9c9d4', '#b3c4c4') },
-  { radius: 980, y0: -8, y1: 118, repeat: 1, paint: (g, w, h) => massif(g, w, h, 46, 34, 5, '#e6e3d6', '#c6c9c4', '#a5b596') },
+  { radius: 1100, y0: -8, y1: 150, repeat: 1, paint: (g, w, h) => massif(g, w, h, 46, 34, 5, '#e6e3d6', '#c6c9c4', '#a5b596') },
   {
     radius: 620,
     y0: -8,

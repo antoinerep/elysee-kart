@@ -290,15 +290,21 @@ export function buildMarseilleTerrain(
     const t = new THREE.Vector3();
     const r = new THREE.Vector3();
     const rows: THREE.Vector3[][] = [];
-    const reach = VERGE[VERGE.length - 1];
     const lats = [...VERGE.map((o) => -(W + o)).reverse(), ...VERGE.map((o) => W + o)];
     for (let i = 0; i <= nS; i++) {
       const s = ((i * L) / nS) % L;
       spline.frameAt(s, p, t, r);
       rows.push(
         lats.map((lat) => {
-          const x = p.x + r.x * lat;
-          const z = p.z + r.z * lat;
+          let x = p.x + r.x * lat;
+          let z = p.z + r.z * lat;
+          // entre deux portions voisines : la bande s'arrête juste après la ligne médiane
+          const over = Math.abs(lat) - Math.abs(locate(x, z).lat);
+          if (over > 1) {
+            const l = lat - Math.sign(lat) * Math.max(0, over / 2 - 0.4);
+            x = p.x + r.x * l;
+            z = p.z + r.z * l;
+          }
           return new THREE.Vector3(x, heightAt(x, z), z);
         }),
       );
@@ -309,11 +315,8 @@ export function buildMarseilleTerrain(
       const B = rows[i + 1];
       for (let k = 0; k < lats.length - 1; k++) {
         if (k === half - 1) continue; // la route (builder)
-        // chacun son côté : la bande s'arrête là où une autre portion de piste est plus proche
-        const off = Math.abs(lats[k] + lats[k + 1]) / 2;
-        const mx = (A[k].x + B[k + 1].x) / 2;
-        const mz = (A[k].z + B[k + 1].z) / 2;
-        if (off > W + 1 && off < W + reach && Math.abs(locate(mx, mz).lat) < off - 2.2) continue;
+        // bande repliée au-delà de la ligne médiane : rien à dessiner
+        if (Math.hypot(A[k].x - A[k + 1].x, A[k].z - A[k + 1].z) < 0.3 && Math.hypot(B[k].x - B[k + 1].x, B[k].z - B[k + 1].z) < 0.3) continue;
         quad(A[k], B[k], B[k + 1], A[k + 1]);
       }
     }

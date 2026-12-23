@@ -39,7 +39,7 @@ import { AUFFES_FLIGHT, flightCoins, flightRings, gildFlightRamp } from '../prop
 import { createGroundDetail, keepTriangles } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
-import { buildMarseilleTerrain, groundKind, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
+import { buildMarseilleTerrain, groundKind, trackLocator, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
 
 export const meta: TrackMeta = { id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7' };
@@ -208,12 +208,13 @@ export function createMarseilleTrack(): MarseilleTrack {
 
   // ------------------------------------------------------------------ Ponts : talus du builder retiré
   const probe = new THREE.Vector3();
+  const locate = trackLocator(spline);
   const terrainMesh = track.root.getObjectByName('terrain') as THREE.Mesh;
   filterTriangles(terrainMesh.geometry, (cx, _cy, cz, area) => {
     if (area > 400) return true;
-    const pr = spline.project(probe.set(cx, 0, cz));
-    if (Math.abs(pr.lateral) <= W + 0.4) return true;
-    return !inBridge(pr.t * L);
+    const pr = locate(cx, cz);
+    if (Math.abs(pr.lat) <= W + 0.4) return true;
+    return !inBridge(pr.s);
   });
 
   gildFlightRamp(track, 0);
@@ -332,7 +333,7 @@ function finishMeshes(track: MarseilleTrack, land: MarseilleTerrain, decor: Mars
   const det = createGroundDetail();
   const panier = [spline.project(_v.set(-300, 0, PANIER.cordZ)).t, spline.project(_v.set(-60, 0, PANIER.cordZ)).t].map((q) => q * spline.length);
   det.applyTrack(terrain, spline, () => 'asphalt', (s) => (s > panier[0] && s < panier[1] ? 'sett' : 'slab'));
-  weldStrips(land.ground, 40);
+  weldStrips(land.ground, 40, 0.02);
   const ground = new THREE.Mesh(land.ground, terrain.material);
   det.applyByColor(ground, groundKind);
   absorb(terrain, ground);

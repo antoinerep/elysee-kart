@@ -238,7 +238,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     quaySlab(x, Math.min(PORT.x1, x + 12), PORT.z0 - 9, PORT.z0);
     quaySlab(x, Math.min(PORT.x1, x + 12), PORT.z1, PORT.z1 + 3.2);
   }
-  for (let z = PORT.z0; z < PORT.z1; z += 12) quaySlab(PORT.x1, PORT.x1 + 6.8, z, Math.min(PORT.z1, z + 12));
+  for (let z = PORT.z0; z < PORT.z1; z += 12) quaySlab(PORT.x1, PORT.x1 + (z > 8 ? 2.6 : 6.8), z, Math.min(PORT.z1, z + 12)); // plus étroit à la corde du virage
   // rives de la passe (jusqu'au pied de la Corniche)
   for (let x = -335; x < CHANNEL.x1; x += 12) {
     quaySlab(x, x + 12, CHANNEL.z0 - 6, CHANNEL.z0);
@@ -337,7 +337,8 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
       k.gable(m, 0, 4.2, 0, 5.7, 1.3, 6.2, MRS.terracotta, Math.PI / 2);
       ville.solid.markDisk(x, z, 3.6);
     };
-    for (let x = AUFFES.x1 + 3; x > -346; x -= 6.1) {
+    for (let x = AUFFES.x1 + 5; x < AUFFES.x1 + 24; x += 6.1) { // hors du couloir de vol (28 m), même pour un kart qui tombe
+
       cabanon(x, AUFFES.z0 - 4.6, 0);
       cabanon(x, AUFFES.z1 + 4.6, Math.PI);
     }
@@ -391,8 +392,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
       k.prim('box', x + 0.55, y(x) - 0.02, stairs.z, 0.35, 0.18, 2 * stairs.half - 0.4, i % 2 ? 0xc9b896 : 0xbfae8c);
     }
     for (let x = stairs.x0 + 6; x < stairs.x1 - 4; x += 4) {
-      if (trackDist(x, stairs.z) < W + 1.5) continue;
-      for (const sd of [-1, 1]) k.box(x, y(x) - 0.4, stairs.z + sd * (stairs.half + 0.4), 4.05, 1.2, 0.5, 0xd8c4a0);
+      for (const sd of [-1, 1]) if (trackDist(x, stairs.z + sd * (stairs.half + 0.4)) > W + 2.6) k.box(x, y(x) - 0.4, stairs.z + sd * (stairs.half + 0.4), 4.05, 1.2, 0.5, 0xd8c4a0);
     }
     // pots fleuris sur les murets, linge entre les façades
     for (let x = stairs.x0 + 18, i = 0; x < stairs.x1 - 14; x += 8, i++) {
@@ -483,6 +483,16 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     ville.walkers('port', [[-180, 82], [-142, 83]], 7, 2.4);
   }
 
+  // ------------------------------------------------------------------ Belvédère de la deuxième épingle : guinguette, réverbères
+  {
+    const [sa, sb] = [sAt(-166, 134), sAt(-132, 122)];
+    for (let i = 0; i < 5; i++) {
+      const [x, z] = ville.at(sa + ((sb - sa) * (i + 0.5)) / 5, -(W + 5));
+      if (!ville.solid.at(x, z)) table(x, z, [MRS.azure, MRS.white, 0xf2c94c][i % 3], 'corniche');
+    }
+    for (let i = 0; i < 4; i++) lamp(k, ville.frame(sa + ((sb - sa) * (i + 0.02)) / 3, -(W + 2.6)));
+  }
+
   // ------------------------------------------------------------------ Panier : savonnerie, four à navettes
   {
     const [sx, sz] = [-291, -157];
@@ -571,8 +581,8 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   retaining(sAt(-130, 194), sAt(-133, 236), -1, 3.2, 4, 'calcaire', 7);
   {
     const yaw = -2.3;
-    const [x, z] = [-130 + W + 4, 183];
-    const m = placeY(x, hAt(x, z) + 0.6, z, yaw);
+    const [x, z] = [-130 + W + 8.6, 183];
+    const m = placeY(x, hAt(x, z) + 1.8, z, yaw);
     for (const sd of [-1, 1]) k.box(sd * 11.2, -5, -0.12, 0.26, 8.4, 0.26, MRS.steel, 0, m);
     k.box(0, 0.2, -0.1, 22, 2.75, 0.08, MRS.white, 0, m);
     ville.sign(m, 0, 0.2, 0.02, 22, 2.75, 'banderole');
@@ -585,6 +595,8 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     ville.tree('pines', g.x + Math.cos(a) * r, g.z + Math.sin(a) * r, 0.7 + rand() * 0.4, 3.5);
   }
   for (let s = sAt(-196, 184); s < sAt(-130, 180); s += 9) ville.tree('pines', ...ville.at(s, (s % 2 < 1 ? 1 : -1) * (W + 6.5)), 0.62 + rand() * 0.2, 5);
+  // cyprès au bord de la branche haute, au-dessus de la fresque
+  for (let z = 124, i = 0; z < 160; z += 7, i++) ville.trees.cypresses.push({ x: -180.4, y: hAt(-180.4, z) - 0.3, z, s: 0.55 + (i % 3) * 0.1, yaw: i });
   ville.grove('pines', -186, 104, -110, 124, 5, 6);
   ville.grove('pines', -326, 40, -214, 240, 34, 5);
   ville.grove('pines', -350, 272, 40, 400, 34, 5);
@@ -627,7 +639,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     const x = stairs.x0 + 22 + i * 10;
     const sd = i % 2 ? 1 : -1;
     const y = stairs.y0 + ((stairs.y1 - stairs.y0) * (x - stairs.x0)) / (stairs.x1 - stairs.x0);
-    ville.crowds.panier.add(x, y, stairs.z + sd * (stairs.half + 1), sd > 0 ? Math.PI : 0, 'cheer');
+    if (trackDist(x, stairs.z + sd * (stairs.half + 1)) > W + 1) ville.crowds.panier.add(x, y, stairs.z + sd * (stairs.half + 1), sd > 0 ? Math.PI : 0, 'cheer');
   }
   // jardinières le long des façades, pigeons du quai
   for (let s = s0 + 6, i = 0; s < sAt(-60, -140); s += 13, i++) {
