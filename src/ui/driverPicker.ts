@@ -22,6 +22,8 @@ const FILTERS: readonly { id: DriverFilter; label: string }[] = [
   { id: 'ancien', label: 'Anciens' },
   { id: 'invite', label: 'Invités' },
 ];
+/** Citation plus longue que cela (caractères) : écrite plus petit, pour rester dans la colonne des stats. */
+const QUOTE_LONG = 30;
 const RANDOM_LABEL = 'Au hasard';
 /** Au-delà de ce nombre de cartes (hors pilotes perso), la grille passe à 10 colonnes, puis à 11 : toujours 3 rangées, jusqu'à 33 cartes. */
 const COMPACT_MAX_CARDS = 18;
@@ -64,7 +66,7 @@ export function driverSheetHtml(c: CharacterDef): string {
   return `
     <div class="cd-head"><b style="color:${hex(luma(accent) >= luma(body) ? accent : body)}">${esc(c.name)}</b> <small>${esc(c.status)} · ${c.category}</small></div>
     <div class="cd-body">
-      <div class="cd-stats">${bars}${c.catchphrase ? `<div class="cd-quote">« ${esc(c.catchphrase)} »</div>` : ''}</div>
+      <div class="cd-stats">${bars}${c.catchphrase ? `<div class="cd-quote${c.catchphrase.length > QUOTE_LONG ? ' long' : ''}">« ${esc(c.catchphrase)} »</div>` : ''}</div>
       <div class="cd-sig"><div class="cd-sig-name">${c.signature.name} <small>· recharge ${c.signature.cooldown} s</small></div>
       <div class="cd-sig-short">${signatureIconSvg(c.signature.icon, 32)}<span>${c.signature.short ?? c.signature.name}</span></div>
       <div class="cd-sig-long">${c.signature.description}</div>
