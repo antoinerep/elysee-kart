@@ -206,7 +206,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'villepin',
       name: 'Tirade',
-      description: 'Une onde de choc oratoire (12 m devant) écarte les karts de 3 m, les freine (×0,7, 0,8 s) et balaie les objets posés.',
+      description: 'Une onde de choc oratoire (12 m devant) écarte les karts de 3 m, les freine (×0,6, 1 s) et balaie les objets posés.',
       cooldown: 26,
       short: 'Tirade — onde de choc qui repousse devant',
       icon: 'lectern',

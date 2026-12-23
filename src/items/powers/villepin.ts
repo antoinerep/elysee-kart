@@ -77,6 +77,8 @@ export const villepin: PowerDef = {
       const v = (I.SIG_TIRADE_PUSH / I.SIG_TIRADE_PUSH_TIME) * dt;
       t.kart.position.x += e.a * v;
       t.kart.position.z += e.b * v;
+      // Freiné une fois écarté : freiné devant lui, il deviendrait un obstacle pour Villepin.
+      if (e.age + dt >= e.life) t.kart.applySlow(I.SIG_TIRADE_SLOW_TIME, I.SIG_TIRADE_SPEED_MULT);
       return;
     }
     const me = h.racer(e.ownerId);
@@ -102,7 +104,6 @@ export const villepin: PowerDef = {
       if (d > range || d < 1e-3 || (dx * fx + dz * fz) / d < COS || Math.abs(o.kart.position.y - e.y) > 3) continue;
       e.mask |= 1 << i;
       if (h.touch(e, o, TOUCH) !== TOUCH_APPLIED) continue;
-      o.kart.applySlow(I.SIG_TIRADE_SLOW_TIME, I.SIG_TIRADE_SPEED_MULT);
       // Écarté de côté (droite = (−fz, fx)), du côté où il se trouve : jamais poussé vers l'avant.
       const side = dx * -fz + dz * fx >= 0 ? 1 : -1;
       const s = h.spawn(me, 'villepin', I.SIG_TIRADE_PUSH_TIME);

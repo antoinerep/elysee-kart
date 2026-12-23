@@ -440,7 +440,7 @@ export const SIG_PAVE_SPEED_MULT = 0.35;
 /** Livre ouvert au sol après l'impact (s, visuel seul). */
 export const SIG_PAVE_REST = 0.7;
 
-/** Villepin — Tirade : onde de 12 m / 60° devant ; karts écartés de 3 m sur le côté, vmax ×0,7 pendant 0,8 s ; objets posés balayés. */
+/** Villepin — Tirade : onde de 12 m / 60° devant ; karts écartés de 3 m sur le côté, puis vmax ×0,6 pendant 1 s ; objets posés balayés. */
 export const SIG_TIRADE_RANGE = 12;
 export const SIG_TIRADE_HALF_ANGLE = 30;
 /** L'onde met ce temps (s) à parcourir sa portée. */
@@ -448,8 +448,8 @@ export const SIG_TIRADE_SPREAD = 0.3;
 export const SIG_TIRADE_FX_TIME = 0.6;
 export const SIG_TIRADE_PUSH = 3;
 export const SIG_TIRADE_PUSH_TIME = 0.35;
-export const SIG_TIRADE_SLOW_TIME = 0.8;
-export const SIG_TIRADE_SPEED_MULT = 0.7;
+export const SIG_TIRADE_SLOW_TIME = 1;
+export const SIG_TIRADE_SPEED_MULT = 0.6;
 
 /** Arthaud — Grève : piquet de 3 m de large posé 3 m derrière, 6 s, solide comme un mur (elle comprise, après 1 s). */
 export const SIG_PIQUET_BACK = 3;
@@ -459,7 +459,7 @@ export const SIG_PIQUET_ACTIVE_AT = 0.2;
 export const SIG_PIQUET_THICKNESS = 0.35;
 /** Rebond contre le piquet et glissement (m/s) vers son bout le plus proche : personne n'y reste coincé. */
 export const SIG_PIQUET_BOUNCE = 0.2;
-export const SIG_PIQUET_SLIDE = 4;
+export const SIG_PIQUET_SLIDE = 10;
 
 /** Merz — Coucou du Sauerland : caisse sur le kart le plus proche devant (≤ 80 m), 1,3 s après l'appel ; culbute 0,8 s. */
 export const SIG_COUCOU_RANGE = 80;
