@@ -281,6 +281,13 @@ export type ItemKind =
 /** Famille d'un pilote : filtres de l'écran de choix (`src/ui/driverPicker.ts`). Seul `candidat` désigne un candidat 2027. */
 export type CharacterGroup = 'candidat' | 'ancien' | 'invite';
 
+/** Camp d'un kart en mode Coalitions (DESIGN §17). */
+export type TeamId = 'gauche' | 'droite';
+/** Camp d'une fiche ; `'sans-boussole'` = hors camp, le joueur choisit. */
+export type Camp = TeamId | 'sans-boussole';
+/** Choix d'un joueur en mode Coalitions : `'auto'` = « Peu importe ». */
+export type TeamChoice = TeamId | 'auto';
+
 export interface CharacterDef {
   id: string;
   name: string;
@@ -288,6 +295,8 @@ export interface CharacterDef {
   shortName?: string;
   /** Famille (optionnel) : candidat 2027, ancien candidat ou président, invité. Absent = visible seulement dans « Tous ». */
   group?: CharacterGroup;
+  /** Mode Coalitions (ajout agent-engine-dev) — camp. Absent = « Sans boussole » (fiches de test) ; lire via `campOf`. */
+  camp?: Camp;
   /** Ex. « Déclarée (RN) », « Invité ». */
   status: string;
   category: 'léger' | 'moyen' | 'lourd';
@@ -445,6 +454,8 @@ export interface RacerState {
   /** Humain (J1, J2 en écran partagé, joueurs distants en ligne) — plus seulement l'id 0. */
   isPlayer: boolean;
   character: CharacterDef;
+  /** Mode Coalitions (ajout agent-engine-dev, optionnel) — camp du kart, fixe pendant la course. Absent = pas d'équipes. */
+  team?: TeamId;
   kart: KartControl;
   /** Input courant (le joueur : Input ; un bot : écrit par BotBrain). */
   input: KartInput;

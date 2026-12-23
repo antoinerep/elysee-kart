@@ -3,6 +3,7 @@
  * (BotDriver) et à la Bataille (battleBot). Aucune allocation, aucun accès aux entrées : la règle dit oui ou non.
  */
 import type { KartInput, RaceContext, RacerState } from '../core/types';
+import { allied, alliedIds } from '../core/teams';
 import { getHazards } from '../items/hazards';
 import * as I from '../items/itemTuning';
 import { courbeTarget } from '../items/powers/hollande';
@@ -25,7 +26,7 @@ function rivalIn(r: RacerState, ctx: RaceContext, minAlong: number, maxAlong: nu
   const fx = Math.sin(k.yaw);
   const fz = Math.cos(k.yaw);
   for (const o of ctx.racers) {
-    if (o === r || o.finished || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
     const dx = o.kart.position.x - k.position.x;
     const dz = o.kart.position.z - k.position.z;
     const along = dx * fx + dz * fz;
@@ -46,7 +47,7 @@ function trapAhead(r: RacerState, ctx: RaceContext): boolean {
     const list = n === 0 ? hz.traps : (hz.powers ?? hz.traps);
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
-      if (!t.active || t.ownerId === r.id || (n === 1 && t.radius <= 0)) continue;
+      if (!t.active || t.ownerId === r.id || alliedIds(ctx.racers, t.ownerId, r.id) || (n === 1 && t.radius <= 0)) continue;
       const dx = t.x - k.position.x;
       const dz = t.z - k.position.z;
       const along = dx * fx + dz * fz;
@@ -63,7 +64,7 @@ function rivalsAround(r: RacerState, ctx: RaceContext, radius: number): number {
   let n = 0;
   for (let i = 0; i < racers.length; i++) {
     const o = racers[i];
-    if (o === r || o.finished || o.kart.airborne || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || o.kart.airborne || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
     const q = o.kart.position;
     if (Math.hypot(q.x - p.x, q.z - p.z) <= radius && Math.abs(q.y - p.y) < 3) n++;
   }
@@ -77,7 +78,7 @@ function shotIncoming(r: RacerState, ctx: RaceContext, range: number): boolean {
   const pos = r.kart.position;
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
-    if (!s.active || s.ownerId === r.id) continue;
+    if (!s.active || s.ownerId === r.id || alliedIds(ctx.racers, s.ownerId, r.id)) continue;
     const dx = pos.x - s.x;
     const dz = pos.z - s.z;
     if (dx * dx + dz * dz > range * range) continue;
@@ -109,7 +110,7 @@ function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const s0 = mine.t * smp.length;
   const lat = mine.lateral;
   for (const o of ctx.racers) {
-    if (o === r || o.finished || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
     const dx = o.kart.position.x - k.position.x;
     const dz = o.kart.position.z - k.position.z;
     if (dx * dx + dz * dz > I.SIG_PAVE_RANGE * I.SIG_PAVE_RANGE) continue;

@@ -83,8 +83,8 @@ export interface PowerHost {
   ghost(r: RacerState, duration: number): void;
   /** Soulève un kart de `height` m pour ce pas (visuel seul). */
   lift(r: RacerState, height: number): void;
-  /** Retire pièges et entités posées dans le cône (m, cosinus du demi-angle). */
-  sweep(x: number, z: number, yaw: number, range: number, cos: number): void;
+  /** Retire pièges et entités posées dans le cône (m, cosinus du demi-angle). Coalitions : épargne ceux du camp de `by`. */
+  sweep(by: RacerState, x: number, z: number, yaw: number, range: number, cos: number): void;
 }
 
 /** Lot d'instances d'une même géométrie (1 draw call, 0 si vide). */

@@ -1,0 +1,131 @@
+/**
+ * Mode Coalitions (DESIGN §17) — camps, composition, grille, points, et le test « alliés ? » partagé par les objets,
+ * les pouvoirs, les bots et les chocs. Hors de ce mode aucun kart n'a de `team` : tous les tests répondent « non ».
+ */
+import type { Camp, CharacterDef, RacerState, TeamChoice, TeamId } from './types';
+import { CHARACTERS } from '../data/characters';
+import { TEAM_POINTS, TEAM_SIZE } from '../physics/tuning';
+import { mulberry32 } from './rng';
+
+export const TEAM_IDS: readonly TeamId[] = ['gauche', 'droite'];
+export const TEAM_CHOICES: readonly TeamChoice[] = ['gauche', 'auto', 'droite'];
+
+/** Décale la graine : le tirage des camps ne rejoue pas la suite des bots ni celle des objets. */
+const TEAM_SEED_SALT = 0x7ea35;
+
+export function campOf(c: CharacterDef): Camp {
+  return c.camp ?? 'sans-boussole';
+}
+
+export function otherTeam(t: TeamId): TeamId {
+  return t === 'gauche' ? 'droite' : 'gauche';
+}
+
+/** Deux karts différents du même camp. Aucune allocation : appelé dans la boucle chaude. */
+export function allied(a: { readonly team?: TeamId } | null | undefined, b: { readonly team?: TeamId } | null | undefined): boolean {
+  return !!a && !!b && a !== b && a.team !== undefined && a.team === b.team;
+}
+
+/** Même test à partir des ids de course (−1 ou inconnu : jamais allié). */
+export function alliedIds(racers: readonly RacerState[], a: number, b: number): boolean {
+  return a !== b && allied(racers[a], racers[b]);
+}
+
+/** Camp effectif d'un joueur : celui du pilote s'il en a un, sinon son choix. */
+export function resolveChoice(c: CharacterDef, choice: TeamChoice | undefined): TeamChoice {
+  const camp = campOf(c);
+  return camp === 'sans-boussole' ? (choice ?? 'auto') : camp;
+}
+
+export interface TeamLineup {
+  /** Camp de chaque kart, par id (humains d'abord, puis bots). */
+  teams: TeamId[];
+  /** Pilotes des bots, dans l'ordre de tirage. */
+  bots: CharacterDef[];
+}
+
+/** Composition 4 contre 4 (DESIGN §17.1) ; même graine et mêmes humains = même résultat. */
+export function composeTeams(humans: readonly CharacterDef[], choices: readonly TeamChoice[], seed: number, roster: readonly CharacterDef[] = CHARACTERS): TeamLineup {
+  const rnd = mulberry32(seed ^ TEAM_SEED_SALT);
+  const count: Record<TeamId, number> = { gauche: 0, droite: 0 };
+  const least = (): TeamId => (count.gauche === count.droite ? (rnd() < 0.5 ? 'gauche' : 'droite') : count.gauche < count.droite ? 'gauche' : 'droite');
+  const teams: TeamId[] = [];
+  const join = (id: number, t: TeamId): void => {
+    // Camp plein : ne peut venir que d'un appelant qui n'a pas appliqué la limite de TEAM_SIZE humains par camp.
+    const to = count[t] < TEAM_SIZE ? t : otherTeam(t);
+    teams[id] = to;
+    count[to]++;
+  };
+  const wish = humans.map((c, i) => resolveChoice(c, choices[i]));
+  wish.forEach((w, i) => w !== 'auto' && join(i, w));
+  wish.forEach((w, i) => w === 'auto' && join(i, least()));
+
+  const taken = new Set(humans.map((c) => c.id));
+  const pool = roster.filter((c) => c.unlocked && !c.custom && !taken.has(c.id));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const bots: CharacterDef[] = [];
+  for (const c of pool) {
+    if (teams.length >= TEAM_SIZE * 2) break;
+    const camp = campOf(c);
+    if (camp !== 'sans-boussole' && count[camp] >= TEAM_SIZE) continue;
+    join(teams.length, camp === 'sans-boussole' ? least() : camp);
+    bots.push(c);
+  }
+  return { teams, bots };
+}
+
+/**
+ * Place de grille (0 = pole) de chaque id : camps A B B A A B B A, A = camp du premier humain de `humanOrder`.
+ * Chaque humain prend la place libre la plus reculée de son camp, les bots remplissent le reste depuis la pole.
+ */
+export function teamGrid(teams: readonly TeamId[], humanOrder: readonly number[]): number[] {
+  const n = teams.length;
+  const a = teams[humanOrder[0] ?? 0];
+  const camp: TeamId[] = [];
+  for (let s = 0; s < n; s++) camp.push(s % 4 === 0 || s % 4 === 3 ? a : otherTeam(a));
+  const slots = new Array<number>(n).fill(-1);
+  const free = new Array<boolean>(n).fill(true);
+  const take = (id: number, slot: number): void => {
+    slots[id] = slot;
+    free[slot] = false;
+  };
+  for (const id of humanOrder) {
+    for (let s = n - 1; s >= 0; s--)
+      if (free[s] && camp[s] === teams[id]) {
+        take(id, s);
+        break;
+      }
+  }
+  for (let id = 0; id < n; id++) {
+    if (slots[id] >= 0) continue;
+    take(id, camp.findIndex((c, s) => free[s] && c === teams[id]));
+  }
+  return slots;
+}
+
+/** Rang de `o` parmi les seuls adversaires de `r` (1 = le mieux classé). Mode Coalitions uniquement. */
+export function opponentRank(racers: readonly RacerState[], r: RacerState, o: RacerState): number {
+  let n = 1;
+  for (let i = 0; i < racers.length; i++) if (racers[i].team !== r.team && racers[i].rank < o.rank) n++;
+  return n;
+}
+
+/** Nombre d'adversaires classés devant `r` ; sans équipes, tous ceux qui le précèdent. */
+export function opponentsAhead(racers: readonly RacerState[], r: RacerState): number {
+  return r.team === undefined ? r.rank - 1 : opponentRank(racers, r, r) - 1;
+}
+
+/** Points d'une place (1..8). */
+export function teamPoints(rank: number): number {
+  return TEAM_POINTS[rank - 1] ?? 0;
+}
+
+/** Score d'un camp d'après les places actuelles. */
+export function teamScore(racers: readonly RacerState[], team: TeamId): number {
+  let s = 0;
+  for (let i = 0; i < racers.length; i++) if (racers[i].team === team) s += teamPoints(racers[i].rank);
+  return s;
+}

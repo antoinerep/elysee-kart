@@ -878,3 +878,16 @@ export const NET_IDLE_LIMIT = 60;
 export const NET_IDLE_PROGRESS = 3;
 /** Onglet de l'hôte en arrière-plan : période (ms) de la minuterie qui continue la simulation. */
 export const NET_BACKGROUND_TICK_MS = 33;
+
+// ───────────────────────────── Mode Coalitions (DESIGN §17, src/core/teams.ts) ─────────────────────────────
+/** Karts par camp ; deux camps remplissent la grille (RACE_RACERS). */
+export const TEAM_SIZE = 4;
+/** Points de chaque place, du 1er au 8e : total impair (39), donc jamais d'égalité. */
+export const TEAM_POINTS: readonly number[] = [10, 8, 6, 5, 4, 3, 2, 1];
+/** Couleurs des camps (toujours accompagnées du chevron ou du nom). */
+export const TEAM_COLORS: Readonly<Record<'gauche' | 'droite', string>> = { gauche: '#E64980', droite: '#1F3FBF' };
+/** Période de mise à jour du score affiché (s). */
+export const TEAM_SCORE_REFRESH = 0.25;
+/** Sous-titre du tableau final : écart « serré » jusqu'à, écart « net » à partir de (points). */
+export const TEAM_GAP_CLOSE = 3;
+export const TEAM_GAP_WIDE = 10;

@@ -225,6 +225,7 @@ export function customToCharacterDef(d: CustomDriverData, signatureSource: (id: 
     },
     kartShape: CHASSIS[d.chassis].shape,
     signature,
+    camp: 'sans-boussole',
     unlocked: true,
     catchphrase: null,
     accessories: [],
