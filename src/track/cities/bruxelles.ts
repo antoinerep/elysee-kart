@@ -18,13 +18,18 @@
  * Variantes : aucune spéciale ; le miroir est appliqué par le registre (`variants/mirror.ts`).
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { BXP, recolorTriangles } from '../props/bruxelles/kit';
+import { BXP } from '../props/bruxelles/kit';
 import { BXL, BXL_POINTS, UPPER_Y } from '../props/bruxelles/layout';
 import { buildBruxellesDecor, type BruxellesDecor } from '../props/bruxelles/decor';
+import { groundKind } from '../props/bruxelles/ville';
+import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
 
 export const meta: TrackMeta = { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' };
 
@@ -32,6 +37,8 @@ export const BXL_ROAD_HALF_WIDTH = 9;
 export const BXL_WALL_HALF_WIDTH = 13;
 export const BXL_EMBANKMENT = 8;
 export const BXL_GROUND_Y = -0.4;
+/** Couleur repère des talus et de la nappe de TrackBuilder. */
+const BXL_VERGE = 0x948b7c;
 const SAMPLES = 2000;
 
 /** Surfaces : pavés de la Grand-Place et du petit centre (grip réduit). */
@@ -140,7 +147,7 @@ export function createBruxellesTrack(): BruxellesTrack {
       curbA: BXP.beRed,
       curbB: BXP.beYellow,
       offroad: 0xb3aa9a, // trottoirs en pierre bleue claire
-      grass: 0x948b7c, // pavage urbain (talus + sol)
+      grass: BXL_VERGE, // talus et nappe d'origine, retirés par finishMeshes
       wallColors: [0xd8ccb2, BXP.brick],
       wallTop: 0xe8dfcb,
       padGlow: BXP.gold,
@@ -180,31 +187,6 @@ export function createBruxellesTrack(): BruxellesTrack {
     return hit;
   };
   track.sampleGround = sampleGround;
-
-  // ------------------------------------------------------------------ Terrain : pavés, jardins du Mont des Arts
-  const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
-  const asphalt = new THREE.Color(BXP.asphalt);
-  const grass = new THREE.Color(0x948b7c);
-  const offroad = new THREE.Color(0xb3aa9a);
-  const cobA = new THREE.Color(BXP.cobble);
-  const cobB = new THREE.Color(BXP.cobbleDark);
-  const lawn = new THREE.Color(BXP.lawn);
-  const lawnDark = new THREE.Color(BXP.lawnDark);
-  const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
-    Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
-  const inMontGarden = (x: number, z: number): boolean => x > BXL.montX0 - 10 && x < BXL.montX1 + 30 && z > BXL.montZ - 40 && z < BXL.montZ + 40;
-  recolorTriangles(terrain.geometry, (cx, cy, cz, r, g, b) => {
-    if (same(r, g, b, asphalt)) {
-      const s = spline.project(probe.set(cx, 0, cz)).t * L;
-      if (!inCobbles(s)) return null;
-      return Math.floor(s / 1.2) % 2 === 0 ? cobA : cobB;
-    }
-    // talus du Mont des Arts : jardins en terrasses (bandes de hauteur)
-    if (inMontGarden(cx, cz) && (same(r, g, b, grass) || same(r, g, b, offroad)) && cy > BXL_GROUND_Y + 0.5) {
-      return Math.floor(cy / 1.3) % 2 === 0 ? lawn : lawnDark;
-    }
-    return null;
-  });
 
   // ------------------------------------------------------------------ Raccourci des Galeries (axe x = galX)
   const gx = BXL.galX;
@@ -262,7 +244,65 @@ export function createBruxellesTrack(): BruxellesTrack {
     dirtPath: false, // sol dallé propre (damier de marbre) posé par le décor des Galeries
   });
   installShortcutHints(track, [hints]);
+  finishMeshes(track, decor, inCobbles);
 
   track.features = { cobbles, mont, corridor, shortcutPath, rampSmallT, rampBigT, decor };
   return track;
+}
+
+/**
+ * Dernière passe de rendu, une fois les murs retouchés par le raccourci : talus de TrackBuilder retirés (la ville a son
+ * sol), bandes soudées, motifs de pavés, de bitume et de dalles, puis fusion de ce qui partage un matériau. La nappe
+ * d'origine, loin dessous, reste en filet de sécurité. Rien ici ne touche au sol de conduite (`sampleGround`).
+ */
+function finishMeshes(track: BruxellesTrack, decor: BruxellesDecor, inCobbles: (s: number) => boolean): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const { spline } = track;
+  const terrain = mesh('terrain');
+  const coords = trackCoords(terrain.geometry, spline);
+  const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const pos = terrain.geometry.getAttribute('position');
+  const c = new THREE.Color();
+  const sett = new THREE.Color(0x9b9184);
+  const keep: number[] = [];
+  for (let k = 0; k < coords.lat.length; k++) {
+    const i = k * 3;
+    if (c.fromBufferAttribute(col, i).getHex() === BXL_VERGE) {
+      if (Math.hypot(pos.getX(i + 1) - pos.getX(i), pos.getZ(i + 1) - pos.getZ(i)) < 100) continue;
+      for (let v = 0; v < 3; v++) pos.setY(i + v, -6);
+    } else if (Math.abs(coords.lat[k]) < spline.roadHalfWidth - 1.2 && inCobbles(coords.s[k])) {
+      for (let v = 0; v < 3; v++) col.setXYZ(i + v, sett.r, sett.g, sett.b);
+    }
+    keep.push(i);
+  }
+  keepTriangles(terrain.geometry, keep);
+  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. BxlVille.underlay)
+  const det = createGroundDetail();
+  det.applyTrack(terrain, spline, (s) => (inCobbles(s) ? 'sett' : 'asphalt'), () => 'slab');
+  const landGeo = decor.ville.ground.build();
+  weldStrips(landGeo, 40);
+  const land = new THREE.Mesh(landGeo, terrain.material);
+  det.applyByColor(land, groundKind);
+  absorb(terrain, land);
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  const p = walls.geometry.getAttribute('position');
+  const solid: number[] = [];
+  for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
+  keepTriangles(walls.geometry, solid); // mur ouvert au passage du raccourci
+  weldStrips(walls.geometry, 24, 0.01);
+  const props = mesh('bxlProps');
+  props.removeFromParent();
+  absorb(walls, props);
+  splitIntoSectors(walls, 200);
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Bruxelles : maillages ${into.name} et ${from.name} incompatibles`);
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
 }
