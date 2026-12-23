@@ -142,3 +142,9 @@ Seuls des textes [L] sont proposés. Un fragment reste un fragment : ne pas le c
 - Vidéos et bandes audio des citations.
 - Pages Reporterre (erreurs 503).
 - `docs/RESEARCH.md` date le retrait de Tondelier du 13 décembre : c'est la date du vote ; l'accord a été annoncé le 30 novembre. Le fichier n'a pas été modifié.
+
+## 7. Contrôle sur photos légendées (Wikipédia, 23 décembre 2026)
+
+- **Tondelier** (2023) : cheveux châtain foncé, lisses, sous les épaules, raie sur le côté ; sans lunettes ; haut vert.
+- **Jadot** (2021) : cheveux châtain clair cendré, courts et ébouriffés ; sans lunettes, rasé ; veste bleu marine, chemise blanche ouverte. Grisonnement actuel à contrôler.
+- **Joly** (2012) : cheveux blonds courts ; petites lunettes rondes vert vif portées bas sur le nez.
