@@ -116,7 +116,7 @@ export class NewsDesk {
   /** Dernières dépêches rédigées (mises en file, affichées ou non), la plus récente en dernier. */
   readonly wire: string[] = [];
   private race: NewsRaceView | null = null;
-  private trackKey = 'test';
+  private trackKey = 'inconnu';
   private readonly queue: Slot[] = [];
   private readonly lastIdx = new Map<string, number>();
   private readonly lastAt = new Map<NewsKind, number>();
@@ -198,7 +198,7 @@ export class NewsDesk {
   }
 
   private get city(): string {
-    return (NEWS_TRACKS[this.trackKey] ?? NEWS_TRACKS.test).city;
+    return (NEWS_TRACKS[this.trackKey] ?? NEWS_TRACKS.inconnu).city;
   }
 
   private ready(kind: NewsKind): boolean {
