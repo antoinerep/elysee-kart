@@ -166,7 +166,7 @@ export function themeForTrack(idOrName: string | undefined): ThemeId {
   if (s.includes('paris') || s.includes('étoile') || s.includes('etoile')) return 'paris';
   if (s.includes('rome') || s.includes('colli')) return 'rome';
   if (s.includes('berlin') || s.includes('spree')) return 'berlin';
-  if (s.includes('repas') || s.includes('banquet')) return 'banquet';
+  if (s.includes('repas') || s.includes('banquet') || s.includes('chambre')) return 'banquet'; // chambre : en attendant sa berceuse
   return 'campaign';
 }
 
