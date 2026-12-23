@@ -10,7 +10,7 @@ const IDS = [
   'glucksmann', 'roussel', 'zemmour', 'villepin', 'arthaud', 'riner', 'macron', 'merkel', 'merz',
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
   'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly',
-  'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira',
+  'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen',
 ];
 /** Budget kart + pilote (DESIGN §8 révisé pour les visages : ≤ ~4,5 k). */
 const TRI_BUDGET = 4500;
@@ -77,7 +77,7 @@ describe('modèles pilotes + karts (M3.6)', () => {
   });
 
   it('lots 1 à 3 : vue de la caméra de course, rien devant la tête ; côté droit libre pour les pouvoirs', () => {
-    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira']) {
+    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen']) {
       const k = buildCharacterKart(CHARACTERS.find((c) => c.id === id)!);
       k.root.updateMatrixWorld(true);
       const kart = k.root.getObjectByName('kart-body') as Mesh;

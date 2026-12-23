@@ -132,5 +132,5 @@ test('bouton 🔊/🔇 : coupe tout le son, persistant après rechargement ; coi
   await corner.click();
   await expect(corner).toHaveText('🔊');
   expect(await page.evaluate(() => window.__game!.audio.getVolumes().muted)).toBe(false);
-  await expect(page.locator('.overlay.menu:not(.hidden) .char-card')).toHaveCount(36); // toujours à l'écran pilote
+  await expect(page.locator('.overlay.menu:not(.hidden) .char-card')).toHaveCount(38); // toujours à l'écran pilote
 });
