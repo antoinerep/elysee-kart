@@ -1,5 +1,6 @@
 /** Textes de l'écran titre et de ses sous-menus, regroupés pour la traduction. */
 import { keyLabel } from '../core/keyBindings';
+import { RELAIS_TEXTS } from './relaisTexts';
 
 export const GAME_TITLE = 'Élysée Kart';
 export const GAME_VERSION_LABEL = 'v0.8';
@@ -43,6 +44,7 @@ export const PLAY_ENTRIES = {
   timeTrial: { label: 'Contre-la-montre', hint: 'Seul en piste contre ton fantôme', icon: '⏱️' },
   battle: { label: 'Bataille', hint: 'Plateau télé : crève les ballons des autres', icon: '🎈' },
   teams: { label: 'Coalitions', hint: '4 contre 4 : chaque place compte.', icon: '🗳️' },
+  relais: RELAIS_TEXTS.card,
   tutorial: { label: 'Tutoriel', hint: 'Apprends à piloter en 2 minutes', icon: '🎓' },
 } satisfies Record<string, EntryText>;
 
@@ -50,6 +52,7 @@ export const PARTY_TITLE = 'À plusieurs';
 export const PARTY_ENTRIES = {
   duo: { label: '2 joueurs sur cet écran', hint: 'Écran partagé, clavier ou manettes', icon: '👥' },
   teams: { label: 'Coalitions à deux', hint: 'Alliés ou adversaires, sur cet écran', icon: '🗳️' },
+  relais: RELAIS_TEXTS.cardDuo,
   online: { label: 'En ligne', hint: 'Avec un code entre amis, ou dans un salon public', icon: '🌍' },
 } satisfies Record<string, EntryText>;
 

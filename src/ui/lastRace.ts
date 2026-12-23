@@ -1,4 +1,5 @@
 /** Dernière course lancée depuis les menus (localStorage), pour le bouton « Rejouer » du titre. */
+import { relaisLaps } from '../core/relais';
 import type { MenuSelection } from './Menus';
 
 export const LAST_RACE_STORAGE_KEY = 'elysee-kart.last-race.v1';
@@ -33,6 +34,11 @@ export function parseLastRace(raw: string | null): MenuSelection | null {
   if (typeof s.characterId !== 'string' || typeof s.trackId !== 'string' || typeof s.difficulty !== 'string') return null;
   if (typeof s.laps !== 'number' || (s.players !== 1 && s.players !== 2)) return null;
   if (s.players === 2 && (typeof s.characterId2 !== 'string' || s.characterId2 === s.characterId)) return null;
+  if (s.mode === 'relais') {
+    // Relais : deux pilotes même à un joueur, et un nombre de tours pair.
+    if (typeof s.characterId2 !== 'string' || s.characterId2 === s.characterId) return null;
+    s.laps = relaisLaps(s.laps);
+  }
   if (s.mode === 'teams') {
     // Coalitions : un choix de camp illisible redevient « Peu importe ».
     if (s.team !== 'gauche' && s.team !== 'droite') s.team = 'auto';
