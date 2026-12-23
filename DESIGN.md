@@ -249,12 +249,12 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Angela Merkel** _(invitée)_ | Retraitée de la politique | Lourd | 3 | 2 | 2 | 5 | Chancellerie-mobile noir doux `#1F1F23`, panneaux turquoise `#1FA89A` ; pilote en blazer turquoise (variantes de blazer en skin M5) | **Raute** : bouclier en losange pendant 5 s qui renvoie le 1er projectile à son lanceur ; s'il expire intact, boost « Wir schaffen das » de 0,8 s | 30 s |
 | **Friedrich Merz** _(invité)_ | Chancelier fédéral | Lourd | 5 | 1 | 2 | 4 | Kart orange `#FF8C00` très allongé, damier noir `#151518`, ailerons et hélice | **Coucou du Sauerland** : petit avion qui largue une caisse sur le kart le plus proche devant (≤ 80 m), 1,3 s après ; culbute 0,8 s. Personne à portée : boost « Rückenwind ! » de 0,6 s ×1,30 | 30 s |
 | **Teddy Riner** | Déclaré (indépendant, 9/11/2026 ; « La France qu'on veut ») ; sondé 1 à 4,5 % | Lourd | 4 | 2 | 1 | 5 | **Tatami roulant** : kart bleu judo `#1F4FA8` bordé de blanc ; pilote en judogi blanc, ceinture noire `#111111`, médailles d'or autour du cou | **Ippon** : saisit le kart le plus proche à ≤ 6 m, devant ou à côté (pas derrière), et le projette : culbute 1,0 s puis vmax ×0,6 pendant 1,0 s. Si aucun kart à portée : boost « Hajime ! » de 0,6 s ×1,30. Réplique : **« Ippon ! »** | 28 s |
-| **François Hollande** _(ancien)_ | Ancien président (2012-2017) | Moyen | 2 | 3 | 4 | 3 | Rose `#E75480`, blanc (apparence de repli) | **Courbe inversée** : après 1,5 s, boost 1 s ×1,3 ; le kart classé juste devant (≤ 40 m) ×0,75 pendant 1 s. En vol plané, l'attente se prolonge | 28 s |
-| **Philippe Poutou** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 2 | 4 | 4 | 2 | Gris `#5C6470`, rouge (repli) | **Photo sans moi** : intouchable 3,5 s, sauf Motion de Censure et chocs entre karts ; aucun boost | 24 s |
-| **Christine Boutin** _(ancien)_ | Ancienne ministre, candidate en 2002 | Moyen | 2 | 4 | 3 | 3 | Crème `#FFF1DA`, bleu ciel (repli) | **Maison à 15 €** : maisonnette de 4 m, 6 m derrière, 8 s ; ×0,6 pendant 0,8 s, une fois par rival ; 4 m libres garantis | 26 s |
-| **Jean Lassalle** _(ancien)_ | Ancien candidat (2017, 2022) | Lourd | 3 | 3 | 2 | 4 | Vert `#4E8B3A`, laine (repli) | **Se canto** : tous les karts à 14 m, ×0,7 pendant 1,2 s | 28 s |
-| **Jacques Cheminade** _(ancien)_ | Ancien candidat (1995, 2012, 2017) | Léger | 5 | 2 | 3 | 2 | Blanc `#DDE3EE`, rouge martien (repli) | **Gravité lunaire** : karts au sol à 15 m, adhérence ×0,55 pendant 1,2 s : ils glissent vers l'extérieur sans perdre de vitesse | 28 s |
-| **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | Bois `#7A5230`, sable (repli) | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
+| **François Hollande** _(ancien)_ | Ancien président (2012-2017) | Moyen | 2 | 3 | 4 | 3 | **Pédalo à roues** : deux flotteurs roses `#E75480`, pont blanc, pédalier, roue à aubes à l'arrière, petit nuage gris sur une tige à gauche | **Courbe inversée** : après 1,5 s, boost 1 s ×1,3 ; le kart classé juste devant (≤ 40 m) ×0,75 pendant 1 s. En vol plané, l'attente se prolonge | 28 s |
+| **Philippe Poutou** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 2 | 4 | 4 | 2 | **Chariot d'atelier** en tôle grise `#5C6470`, caisse à outils rouge `#E2231A`, clé plate géante en aileron, « 8 » peint à la main | **Photo sans moi** : intouchable 3,5 s, sauf Motion de Censure et chocs entre karts ; aucun boost | 24 s |
+| **Christine Boutin** _(ancien)_ | Ancienne ministre, candidate en 2002 | Moyen | 2 | 4 | 3 | 3 | **Maisonnette** crème `#FFF1DA` : toit bleu à deux pans derrière elle, volets `#7CC4EE`, cheminée, boîte aux lettres, barrière blanche | **Maison à 15 €** : maisonnette de 4 m, 6 m derrière, 8 s ; ×0,6 pendant 0,8 s, une fois par rival ; 4 m libres garantis | 26 s |
+| **Jean Lassalle** _(ancien)_ | Ancien candidat (2017, 2022) | Lourd | 3 | 3 | 2 | 4 | **Charrette de berger** en bois et vert `#4E8B3A`, roues à rayons, deux cloches, bâton, mouton tourné vers les poursuivants | **Se canto** : tous les karts à 14 m, ×0,7 pendant 1,2 s | 28 s |
+| **Jacques Cheminade** _(ancien)_ | Ancien candidat (1995, 2012, 2017) | Léger | 5 | 2 | 3 | 2 | **Fusée couchée** blanche `#DDE3EE`, cône et trois ailerons rouge martien `#C1440E`, hublots, tuyère | **Gravité lunaire** : karts au sol à 15 m, adhérence ×0,55 pendant 1,2 s : ils glissent vers l'extérieur sans perdre de vitesse | 28 s |
+| **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 33 cartes tiennent en 1280×720. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 
@@ -1502,6 +1502,12 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Friedrich Merz | Aile orange à damier noir, petite hélice | Le seul qui a l'air d'avoir déjà piloté |
 | Teddy Riner | Grande veste de judogi blanche, ceinture noire en suspente | Atterrissage : ippon |
 | Pilote de l'Atelier | Toile aux deux couleurs du kart, avec le motif du capot | Rien à choisir en plus, donc aucun changement des codes de partage (§16) |
+| François Hollande | Grand parapluie rose et blanc | La pluie des cérémonies |
+| Philippe Poutou | Grand t-shirt gris, manches en suspentes | Le t-shirt du débat |
+| Christine Boutin | Toit bleu à deux pans, avec cheminée | La maison à 15 € s'envole |
+| Jean Lassalle | Toile de laine crème bordée de cloches | Le troupeau n'est pas loin |
+| Jacques Cheminade | Coupole de capsule rouge et blanche | Retour sur Terre |
+| George Washington | Voile carrée chamois à treize étoiles | Les treize premiers États |
 
 ### 15.8 Autres systèmes
 
