@@ -287,7 +287,7 @@ Ces constantes vont dans `src/track/cities/chambre.ts`, comme celles du Repas. R
 | Repères | Bords de piste contrastés : la nappe trop claire du Repas a été critiquée | Étoiles phosphorescentes au plafond, veilleuse, points lumineux au bord de la piste, phares des karts |
 | Jeu | — | **Identique** : purement visuel, comme Lyon de nuit |
 
-- **Musique** : une berceuse de boîte à musique qui s'emballe. Composition originale, clochettes, xylophone et basse ronde, 144 BPM. En attendant : « Valse du banquet ».
+- **Musique** : une berceuse de boîte à musique qui s'emballe. Composition originale, clochettes, xylophone et basse ronde, 144 BPM. Musique livrée : « Le ressort s’emballe ».
 - **Sons** : réveil au passage du premier, ressort du matelas. Sous le lit, un écho étouffé serait un plus facultatif.
 - Le miroir est automatique, comme pour tous les circuits.
 
