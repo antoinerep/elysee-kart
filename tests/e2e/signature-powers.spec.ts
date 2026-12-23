@@ -179,87 +179,95 @@ test('en ligne : l’invité voit les flaques et le piquet de l’hôte, au mêm
   expect(errors).toEqual([]);
 });
 
-test('en ligne, lot « anciens et invités » : l’invité voit les six pouvoirs de l’hôte et subit le même effet', async ({ browser }) => {
-  test.setTimeout(150_000);
-  const errors: string[] = [];
-  const { host, guest } = await duel(browser, errors, 'boutin', 'philippe');
-  for (const p of [host, guest]) await p.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
-  await host.waitForTimeout(3000);
-  const me = await guest.evaluate(() => window.__game!.race.racers.findIndex((r) => r.isPlayer));
-  type Peek = { slow: number; grip: number; ghost: number; boost: number; grass: boolean; entities: [number, number, number][] };
-  const peek = (p: Page, id: number, power: string): Promise<Peek> =>
-    p.evaluate(
-      ([i, c]) => {
-        const items = window.__game!.race.items as unknown as { powers: { ghostTime: ArrayLike<number>; entities: { active: boolean; power: string; x: number; z: number; part: number }[] } };
-        const k = window.__game!.race.racers[i as number].kart;
-        return {
-          slow: k.slowTime > 0 ? k.slowMult : 1,
-          grip: k.gripTime > 0 ? k.gripMult : 1,
-          ghost: items.powers.ghostTime[i as number] ?? 0,
-          boost: k.boostTime > 0 ? k.boostMult : 1,
-          grass: k.boostIgnoreOffroad,
-          entities: items.powers.entities.filter((e) => e.active && e.power === c).map((e) => [e.part, e.x, e.z] as [number, number, number]),
-        };
-      },
-      [id, power] as const,
-    );
-  /** `who` (0 = hôte, sinon l'invité) lance `id` ; `other` est placé `ahead` m devant lui. */
-  const cast = async (id: string, who: number, other: number, ahead: number): Promise<void> => {
-    await host.evaluate(
-      ([c, w, o, d]) => {
-        const race = window.__game!.race;
-        const r = race.racers[w as number];
-        const k = r.kart;
-        const t = race.racers[o as number].kart as typeof k & { velocity: { copy(v: unknown): void } };
-        const side = { x: -Math.cos(k.yaw) * 2, z: Math.sin(k.yaw) * 2 };
-        for (const q of race.racers) for (const f of ['slowTime', 'boostTime', 'spinoutTime', 'slipTime'] as const) (q.kart as unknown as Record<string, number>)[f] = 0;
-        t.position.set(k.position.x + Math.sin(k.yaw) * (d as number) + side.x, k.position.y + 0.1, k.position.z + Math.cos(k.yaw) * (d as number) + side.z);
-        t.prevPosition.copy(t.position);
-        t.yaw = t.prevYaw = k.yaw;
-        t.velocity.copy(k.velocity);
-        r.character = { ...r.character, signature: { ...r.character.signature, id: c as string } };
-        r.signatureActiveTime = 0;
-        r.signatureCharge = 1;
-        race.forceUse(w as number, 'signature');
-      },
-      [id, who, other, ahead] as const,
-    );
-  };
-  const until = (id: string, racer: number, ok: (s: Peek) => boolean): Promise<void> =>
-    expect.poll(async () => ok(await peek(guest, racer, id)), { timeout: 6000, intervals: [30], message: `${id} chez l’invité` }).toBe(true);
-  const shots = (id: string): Promise<unknown> => Promise.all([host.screenshot({ path: `test-results/power-net-${id}-hote.png` }), guest.screenshot({ path: `test-results/power-net-${id}-invite.png` })]);
+/** Lot « anciens et invités » : l'hôte et l'invité jouent chacun un de ces pilotes. Numéros locaux : chacun est le 0 chez lui, l'autre est le 1. */
+const DUELS: { host: string; guest: string }[] = [
+  { host: 'cheminade', guest: 'hollande' },
+  { host: 'lassalle', guest: 'washington' },
+  { host: 'boutin', guest: 'poutou' },
+];
+interface Peek {
+  slow: number;
+  grip: number;
+  ghost: number;
+  boost: number;
+  grass: boolean;
+  entities: [number, number, number][];
+}
 
-  await cast('cheminade', 0, me, 7);
-  await until('cheminade', me, (s) => s.grip === 0.55 && s.entities.length >= 2);
-  await shots('cheminade');
-  await host.waitForTimeout(2500);
+for (const pair of DUELS)
+  test(`en ligne, ${pair.host} et ${pair.guest} : l’invité voit les deux pouvoirs et subit le même effet`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    const { host, guest } = await duel(browser, errors, pair.host, pair.guest);
+    for (const p of [host, guest]) await p.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+    await host.waitForTimeout(3000);
+    const peek = (p: Page, id: number, power: string): Promise<Peek> =>
+      p.evaluate(
+        ([i, c]) => {
+          const items = window.__game!.race.items as unknown as { powers: { ghostTime: ArrayLike<number>; entities: { active: boolean; power: string; x: number; z: number; part: number }[] } };
+          const k = window.__game!.race.racers[i as number].kart;
+          return {
+            slow: k.slowTime > 0 ? k.slowMult : 1,
+            grip: k.gripTime > 0 ? k.gripMult : 1,
+            ghost: items.powers.ghostTime[i as number] ?? 0,
+            boost: k.boostTime > 0 ? k.boostMult : 1,
+            grass: k.boostIgnoreOffroad,
+            entities: items.powers.entities.filter((e) => e.active && e.power === c).map((e) => [e.part, e.x, e.z] as [number, number, number]),
+          };
+        },
+        [id, power] as const,
+      );
+    /** Chez l'hôte : `who` lance son pouvoir, l'autre joueur est placé `ahead` m devant et `side` m à droite. */
+    const cast = (who: 0 | 1, ahead: number, side: number): Promise<void> =>
+      host.evaluate(
+        ([w, d, sd]) => {
+          const race = window.__game!.race;
+          const r = race.racers[w];
+          const k = r.kart;
+          const t = race.racers[1 - w].kart as typeof k & { velocity: { copy(v: unknown): void } };
+          for (const q of race.racers) for (const f of ['slowTime', 'boostTime', 'spinoutTime', 'slipTime'] as const) (q.kart as unknown as Record<string, number>)[f] = 0;
+          t.position.set(k.position.x + Math.sin(k.yaw) * d - Math.cos(k.yaw) * sd, k.position.y + 0.1, k.position.z + Math.cos(k.yaw) * d + Math.sin(k.yaw) * sd);
+          t.prevPosition.copy(t.position);
+          t.yaw = t.prevYaw = k.yaw;
+          t.velocity.copy((k as typeof t).velocity);
+          r.signatureActiveTime = 0;
+          r.signatureCharge = 1;
+          race.forceUse(w, 'signature');
+        },
+        [who, ahead, side] as const,
+      );
+    const until = (p: Page, racer: number, power: string, ok: (s: Peek) => boolean): Promise<void> =>
+      expect.poll(async () => ok(await peek(p, racer, power)), { timeout: 6000, intervals: [30], message: `${power} chez ${p === host ? 'l’hôte' : 'l’invité'}` }).toBe(true);
+    const shots = (id: string): Promise<unknown> => Promise.all([host.screenshot({ path: `test-results/power-net-${id}-hote.png` }), guest.screenshot({ path: `test-results/power-net-${id}-invite.png` })]);
 
-  await cast('lassalle', 0, me, 7);
-  await until('lassalle', me, (s) => s.slow === 0.7 && s.entities.length >= 2);
-  await shots('lassalle');
-  await host.waitForTimeout(2500);
-
-  await cast('poutou', me, 0, -8);
-  await until('poutou', me, (s) => s.ghost > 1 && s.entities.length === 1);
-  await shots('poutou');
-  await host.waitForTimeout(4500);
-
-  await cast('washington', me, 0, -8);
-  await until('washington', me, (s) => s.boost > 1.15 && s.grass && s.entities.length === 1);
-  await shots('washington');
-  await host.waitForTimeout(3500);
-
-  await cast('boutin', 0, me, -14);
-  await until('boutin', me, (s) => s.entities.length === 1);
-  const [a, b] = await Promise.all([peek(host, me, 'boutin'), peek(guest, me, 'boutin')]);
-  expect(b.entities).toEqual(a.entities.map((e) => [e[0], expect.closeTo(e[1], 1), expect.closeTo(e[2], 1)]));
-  await shots('boutin');
-  await host.waitForTimeout(1500);
-
-  // Un concurrent quelconque ralentit chez l'invité quand la courbe de l'hôte tombe sur lui.
-  await cast('hollande', 0, me, 12);
-  await until('hollande', 0, (s) => s.entities.length === 1);
-  await shots('hollande');
-  await until('hollande', 0, (s) => s.boost > 1.25);
-  expect(errors).toEqual([]);
-});
+    if (pair.host === 'cheminade') {
+      await cast(0, 7, 2);
+      await until(guest, 0, 'cheminade', (s) => s.grip === 0.55 && s.entities.length >= 2);
+      await shots('cheminade');
+      await host.waitForTimeout(2500);
+      await cast(1, 14, 2);
+      await until(guest, 0, 'hollande', (s) => s.entities.length === 1);
+      await shots('hollande');
+      await until(guest, 0, 'hollande', (s) => s.boost > 1.25);
+    } else if (pair.host === 'lassalle') {
+      await cast(0, 7, 2);
+      await until(guest, 0, 'lassalle', (s) => s.slow > 0.69 && s.slow < 0.71 && s.entities.length >= 2);
+      await shots('lassalle');
+      await host.waitForTimeout(2500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'washington', (s) => s.boost > 1.15 && s.grass && s.entities.length === 1);
+      await shots('washington');
+    } else {
+      await cast(0, -16, 0);
+      await until(guest, 1, 'boutin', (s) => s.entities.length === 1);
+      const [a, b] = await Promise.all([peek(host, 1, 'boutin'), peek(guest, 0, 'boutin')]);
+      expect(b.entities).toEqual(a.entities.map((e) => [e[0], expect.closeTo(e[1], 1), expect.closeTo(e[2], 1)]));
+      await until(guest, 0, 'boutin', (s) => s.slow > 0.59 && s.slow < 0.61);
+      await shots('boutin');
+      await host.waitForTimeout(2500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'poutou', (s) => s.ghost > 1 && s.entities.length === 1);
+      await shots('poutou');
+    }
+    expect(errors).toEqual([]);
+  });
