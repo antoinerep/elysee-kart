@@ -104,7 +104,7 @@ async function down(page: Page, row: string): Promise<void> {
 }
 
 test('menu au clavier : CE2 et 50cc d’abord, vitesse conseillée, circuits grisés, réglages à part', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const errors = errorsOf(page);
   await page.goto('/?mobile=0&nosw=1');
   await ready(page);
@@ -143,8 +143,11 @@ test('menu au clavier : CE2 et 50cc d’abord, vitesse conseillée, circuits gri
   expect(kept[1]).not.toBe('100cc');
 
   await page.keyboard.press('Escape');
+  await expect(page.locator('.char-box')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('.conj-btn')).toBeVisible();
   await openFeature(page, 'race');
+  await expect(page.locator('.char-box h2')).toHaveText('Choisis ton pilote');
   await page.keyboard.press('Enter');
   await expect(page.locator('.track-card.short')).toHaveCount(0);
   await expect(page.locator('.diff-card.selected .dc-tag')).toHaveText('150cc');

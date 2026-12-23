@@ -439,6 +439,7 @@ export class Game {
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
     this.menus.canRead = () => this.audio.voice.canReadFrench;
+    this.audio.voice.onVoices = () => this.menus.refreshConj();
     this.menus.onStart = (sel) => this.startRace({ ...sel, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
     this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
     this.menus.onGrandPrix = () => this.gp.openMenu();

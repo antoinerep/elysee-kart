@@ -1137,7 +1137,7 @@ export class Menus {
   }
 
   /** Niveau choisi, circuits grisés et ligne d'aide : circuit trop court, sinon vitesse élevée, sinon record du niveau. */
-  private refreshConj(): void {
+  refreshConj(): void {
     if (!this.trackCards.length || !this.conjNote) return;
     const on = this.conjMode;
     this.levelButtons.forEach((b, i) => b.classList.toggle('selected', i === this.levelSel));

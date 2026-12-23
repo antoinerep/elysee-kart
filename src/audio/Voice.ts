@@ -423,6 +423,8 @@ export class VoiceEngine {
   private paused = false;
   /** Mode Conjugaison : ni répliques ni annonces en course, sauf l'arrivée du joueur ; `readAloud` reste permis. */
   quiet = false;
+  /** Les voix du système viennent d'arriver (Chrome les donne après le chargement). */
+  onVoices: (() => void) | null = null;
   private busyUntil = 0;
   private currentPriority = 0;
   private nextGlobal = 0;
@@ -446,7 +448,10 @@ export class VoiceEngine {
     this.modeValue = opts.mode ?? loadVoiceMode(this.storage);
     this.loadVoices();
     try {
-      this.speech?.addEventListener?.('voiceschanged', () => this.loadVoices());
+      this.speech?.addEventListener?.('voiceschanged', () => {
+        this.loadVoices();
+        this.onVoices?.();
+      });
     } catch {
       /* navigateur sans événement */
     }

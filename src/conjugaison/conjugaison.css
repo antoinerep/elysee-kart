@@ -28,7 +28,7 @@
 }
 .cj-shape { flex: none; width: var(--icon); height: var(--icon); }
 .cj-shape svg { display: block; width: 100%; height: 100%; fill: #fff; }
-.cj-text { font-size: min(var(--a), (100cqw / var(--lanes, 2) - var(--side)) / (var(--word, 8) * 0.56)); line-height: 1.1; overflow-wrap: normal; }
+.cj-text { font-size: min(var(--a), (100cqw / var(--lanes, 2) - var(--side)) / (var(--word, 8) * 0.62)); line-height: 1.1; overflow-wrap: normal; }
 .cj-kart { display: block; width: 34px; height: 17px; margin: 1px auto 0; fill: #ffd23f; visibility: hidden; }
 .cj-answer.here .cj-face { border: 5px solid #ffd23f; padding: 0 1px; background: #2b3673; }
 .cj-answer.here .cj-kart { visibility: visible; }
@@ -72,10 +72,11 @@ html.mk-mobile .cj-banner[data-group='autres'] { --q: 20px; --a: 18px; --icon: 1
 html.mk-mobile .cj-banner:has(.cj-note:not(.hidden)) .cj-head { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: center; gap: 8px; }
 html.mk-mobile .cj-note { flex: none; font-size: 12px; }
 html.mk-mobile .cj-banner:has(.cj-note:not(.hidden)) .cj-question { font-size: min(var(--q), 100cqw / (var(--len, 20) * 0.53 + 12)); }
-html.mk-mobile .cj-banner.sentence .cj-head { display: block; }
+html.mk-mobile .cj-banner.sentence:has(.cj-note:not(.hidden)) .cj-head { display: block; }
 html.mk-mobile .cj-banner[data-group='autres'] .cj-note { font-size: 11px; line-height: 1; }
-html.mk-mobile .cj-banner.sentence:has(.cj-note) .cj-question { font-size: min(18px, 100cqw / (var(--len, 20) * 0.53)); line-height: 1.1; }
+html.mk-mobile .cj-banner.sentence:has(.cj-note:not(.hidden)) .cj-question { font-size: min(18px, 100cqw / (var(--len, 20) * 0.53)); line-height: 1.1; }
 html.mk-mobile .cj-banner.phrases[data-group='autres'] { --q: 19px; --a: 16px; }
+html.mk-mobile .cj-banner.phrases[data-group='autres'] .cj-answer:is(.right, .wrong) .cj-text { white-space: normal; font-size: min(var(--a), (100cqw / var(--lanes, 2) - var(--side)) / (var(--word, 8) * 0.62)); }
 html.mk-mobile .cj-banner.phrases[data-group='autres'] .cj-question { line-height: 1.1; }
 html.mk-mobile .cj-bar { height: 4px; margin: 1px 0 2px; }
 html.mk-mobile .cj-answers { gap: 6px; }
@@ -143,10 +144,10 @@ html.mk-mobile .cj-help { top: calc(var(--cj-low) + 46px); max-width: 44vw; padd
   .menu-box.conj-menu > .variant-row { flex: 0 0 auto; }
   .menu-box.conj-menu > .laps-row { order: 0; }
   .menu-box.conj-menu > :is(.conj-row, .conj-note) { order: 1; }
-  .menu-box.conj-menu > .diff-levels { order: 2; }
+  #hud .menu-box.conj-menu > .diff-levels { order: 2; gap: 5px; }
   .menu-box.conj-menu > .diff-levels { flex: 0 1 auto; }
-  #hud .overlay.menu .menu-box.conj-menu > .go-btn { order: 2; margin-block: 2px; }
-  .menu-box.conj-menu .diff-card { min-width: 0; padding: 4px 9px; }
+  #hud .overlay.menu .menu-box.conj-menu > .go-btn { order: 2; margin-block: 2px; padding: 6px 12px; font-size: 16px; }
+  #hud .menu-box.conj-menu .diff-card { min-width: 0; padding: 4px 7px; }
 }
 
 /* ───── Menu : niveau, lecture à voix haute, circuits trop courts ───── */
@@ -165,6 +166,10 @@ html.mk-mobile .cj-help { top: calc(var(--cj-low) + 46px); max-width: 44vw; padd
 @media (max-height: 350px) {
   /* Très petit téléphone : la raison s'affiche sous les réglages quand on touche la ville grisée. */
   .track-card.short .track-rec { display: none; }
-  #hud .menu-box.conj-menu .diff-btn { padding: 3px 9px; font-size: 13px; }
+  #hud .menu-box.conj-menu .diff-row { gap: 4px; }
+  #hud .menu-box.conj-menu .diff-btn { padding: 4px 5px; border-width: 2px; font-size: 11.5px; white-space: nowrap; }
+  #hud .menu-box.conj-menu .diff-card .dc-title { font-size: 12px; }
+  #hud .overlay.menu .menu-box.conj-menu > .go-btn { padding: 4px 8px; font-size: 14px; }
   .menu-box.conj-menu .track-card { min-height: 0; padding: 2px; }
+  #hud .menu-box.conj-menu { row-gap: 1px; }
 }
