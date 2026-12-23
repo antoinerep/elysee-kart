@@ -3,6 +3,7 @@
  * Les seuils portent sur des nombres d'images, pas sur des durées : ils ne dépendent pas de la charge de la machine.
  */
 import { test, expect, devices, type Page } from '@playwright/test';
+import { openFeature } from './helpers/menu';
 
 async function load(page: Page, query = '?nosw'): Promise<void> {
   await page.goto('/' + query);
@@ -127,6 +128,9 @@ test('économie de batterie : proposée à batterie basse, jamais imposée, mém
   const eco = (): Promise<boolean> => page.evaluate(() => window.__game!.game.graphics.eco);
   await expect(page.locator('.eco-prompt')).toBeVisible();
   expect(await eco()).toBe(false);
+  await openFeature(page, 'race');
+  await expect(page.locator('.char-card').first()).toBeVisible();
+  await expect(page.locator('.eco-prompt')).toBeHidden(); // ne recouvre pas les cartes à choisir
   await page.evaluate(() => window.__game!.start());
   await expect(page.locator('.eco-prompt')).toBeHidden(); // rien pendant la course
   await page.waitForTimeout(500);

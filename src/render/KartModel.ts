@@ -1,6 +1,6 @@
 /**
  * Visuel d'un kart en course : maillages construits par `render/characters` (kart personnalisé +
- * pilote caricatural « bobblehead » des 28 personnages), animés ici à partir de l'état physique
+ * pilote caricatural « bobblehead » des 30 personnages), animés ici à partir de l'état physique
  * (roues, braquage, roulis/dérive, wobble, figures via `trickPivot`, dodelinement de la tête).
  *
  * Estompage (occlusion caméra, v0.2.2) : les matériaux sont PARTAGÉS entre tous les karts ; chaque modèle
@@ -11,10 +11,11 @@
  * Hors lot, ou kart estompé : kart + corps + tête (3, + 3 ombres) + 4 roues ; contour (+3) pour le joueur seulement.
  */
 import * as THREE from 'three';
-import type { CharacterDef } from '../core/types';
+import type { CharacterDef, TeamId } from '../core/types';
 import { buildCharacterKart } from './characters';
 import { characterGradient } from './characters/builder';
 import { GlideCanopy } from './GlideCanopy';
+import { buildTeamMarks } from './TeamMarks';
 import { HeadLook, type HeadLookKart } from './HeadLook';
 import type { TrickKind } from '../core/types';
 
@@ -71,6 +72,8 @@ export interface KartVisualState extends HeadLookKart {
 export interface KartModelOptions {
   /** Contour « inverted hull » (joueur seulement : +3 draw calls). */
   outline?: boolean;
+  /** Mode Coalitions : marques de camp (dessinées par `KartBatch`, +1 draw call pour tous les karts). */
+  team?: TeamId;
 }
 
 export class KartModel {
@@ -115,6 +118,8 @@ export class KartModel {
   /** Pièces dessinées par le lot commun (`KartBatch`). */
   readonly bodyParts: readonly THREE.Mesh[];
   readonly wheelParts: readonly THREE.Mesh[];
+  /** Mode Coalitions : plaques et liseré de camp (vide sinon). */
+  readonly markParts: readonly THREE.Mesh[] = [];
   private batched = false;
 
   constructor(def: CharacterDef, opts: KartModelOptions = {}) {
@@ -140,6 +145,12 @@ export class KartModel {
     this.canopy = new GlideCanopy(def);
     this.root.add(this.canopy.mesh);
     this.prepareFade();
+    if (opts.team) {
+      const m = buildTeamMarks(this.bodyParts[0].geometry, opts.team);
+      this.bodyParts[0].parent?.add(m.plates);
+      this.root.add(m.ring);
+      this.markParts = [m.plates, m.ring];
+    }
     this.freezeStatic();
   }
 
@@ -217,6 +228,8 @@ export class KartModel {
     const mask = this.batched && !this.faded ? 0 : 1;
     for (let i = 0; i < this.bodyParts.length; i++) this.bodyParts[i].layers.mask = mask;
     for (let i = 0; i < this.wheelParts.length; i++) this.wheelParts[i].layers.mask = mask;
+    // Kart estompé : ses plaques s'effacent (couche qu'aucune caméra ne voit), le liseré reste au sol.
+    if (this.markParts.length > 0) this.markParts[0].layers.mask = this.faded ? 2 : 0;
   }
 
   /** Synchronise le visuel avec l'état (position/yaw interpolés fournis par le Game). */

@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
 const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
@@ -26,6 +26,8 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   pecresse: { t: 2.6, rivals: [[12, 2.5]] },
   hamon: { t: 0.32, rivals: [[9, 2.5], [11, -2.5], [6, 0]] },
   dupontaignan: { t: 0.4, rivals: [[-13, 1.8], [18, -3], [22, 3], [26, -3], [30, 3], [34, -3], [38, 3]] },
+  tondelier: { t: 0.2, rivals: [[9, 2.5], [13, -2.5]] },
+  joly: { t: 0.35, rivals: [[9, 2], [14, -2.5]] },
 };
 
 async function load(page: Page): Promise<string[]> {
@@ -85,6 +87,8 @@ test.describe('pouvoirs', () => {
       await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
       await page.waitForTimeout(1600);
       const who = await page.evaluate((c) => window.__game!.race.racers.findIndex((r) => r.character.id === c), id);
+      // Sobriété : il faut des boosts à couper.
+      if (id === 'joly') await page.evaluate(() => window.__game!.race.racers.filter((r) => r.character.id !== 'joly').forEach((r) => r.kart.applyBoost(3, 1.3)));
       await stage(page, who, SHOT[id].t, SHOT[id].rivals);
       const st = await page.evaluate(() => {
         const root = window.__game!.race.ctx.scene.getObjectByName('powers')!;
@@ -210,6 +214,7 @@ const DUELS: { host: string; guest: string }[] = [
   { host: 'dupontaignan', guest: 'royal' },
   { host: 'bayrou', guest: 'sarkozy' },
   { host: 'hamon', guest: 'pecresse' },
+  { host: 'joly', guest: 'tondelier' },
 ];
 interface Peek {
   slow: number;
@@ -322,6 +327,25 @@ for (const pair of DUELS)
         return items.powers.entities.some((e) => e.active && e.power === 'sarkozy' && e.part === 0 && e.mask === 3) && window.__game!.race.racers[0].kart.boostTime > 0;
       }, null, { timeout: 5000, polling: 30 });
       await shots('sarkozy');
+    } else if (pair.host === 'joly') {
+      await cast(1, -8, 2);
+      await until(guest, 0, 'tondelier', (s) => s.boost > 1.25 && s.entities.length === 1);
+      await shots('tondelier');
+      // Relevé dans la page de l'invité : boost et pédale au moment où les cercles de la coupure apparaissent chez lui.
+      const cut = guest.waitForFunction(() => {
+        const items = window.__game!.race.items as unknown as { powers: { entities: { active: boolean; power: string; part: number }[] } };
+        const on = items.powers.entities.filter((e) => e.active);
+        return on.some((e) => e.power === 'joly' && e.part === 2) ? { boost: window.__game!.race.racers[0].kart.boostTime, pedal: on.some((e) => e.power === 'tondelier') } : null;
+      }, null, { timeout: 15_000, polling: 'raf' });
+      await host.evaluate(() => {
+        const race = window.__game!.race;
+        race.racers[1].kart.applyBoost(3, 1.3);
+        race.racers[0].signatureActiveTime = 0;
+        race.racers[0].signatureCharge = 1;
+        race.forceUse(0, 'signature');
+      });
+      expect(await (await cut).jsonValue()).toEqual({ boost: 0, pedal: false });
+      await shots('joly');
     } else if (pair.host === 'hamon') {
       await cast(0, 7, 2);
       await until(guest, 0, 'hamon', (s) => s.boost > 1.1 && s.boost < 1.2 && s.entities.length >= 2);

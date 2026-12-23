@@ -364,6 +364,17 @@ const SIG_EXTRA: Record<string, SigExtra> = {
     tirade: 'Je file, et je vous laisse le fauteuil !',
     telegraph: { type: 'disc', z: -I.SIG_PLATEAU_DROP_BACK, radius: I.TRACT_RADIUS },
   },
+  // Écologistes : la tirade est leur `catchphrase`, une citation vérifiée.
+  tondelier: {
+    family: 'boost',
+    action: `boost de ${fmtS(I.SIG_PEDALE_TIME_FIRST)} à ${fmtS(I.SIG_PEDALE_TIME_LAST)}`,
+    tirade: '« J’en ai encore sous la pédale, sachez le ! »',
+  },
+  joly: {
+    family: 'special',
+    action: `${fmtS(I.SIG_SOBRIETE_TIME)} : boosts coupés devant toi`,
+    tirade: '« Je ne suis que la petite voix de la raison. »',
+  },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */
@@ -423,6 +434,8 @@ export function effectText(e: GameEffect): string {
       return `ébloui ${fmtS(e.duration)}`;
     case 'grip':
       return `adhérence −${pct(e.mult ?? 1)} pendant ${fmtS(e.duration)}`;
+    case 'boostCut':
+      return 'boost coupé';
   }
 }
 

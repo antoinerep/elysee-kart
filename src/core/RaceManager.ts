@@ -17,6 +17,7 @@ import type {
   KartInput,
   RaceContext,
   RacerState,
+  TeamChoice,
   TrackData,
 } from './types';
 import { Kart } from '../physics/Kart';
@@ -25,6 +26,7 @@ import { updateSlipstream } from '../physics/slipstream';
 import * as T from '../physics/tuning';
 import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
 import { mulberry32 } from './rng';
+import { composeTeams, teamGrid } from './teams';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
 import { CoinSystem } from '../coins/CoinSystem';
 import { humanColor } from './humans';
@@ -74,6 +76,11 @@ export interface RaceOptions {
    * `botSpeedMult` est fourni (tutoriel : rubber-banding historique inchangé). `false` : rubber-banding historique.
    */
   packControl?: boolean;
+  /**
+   * Mode Coalitions (DESIGN §17, src/core/teams.ts) — choix de camp de chaque humain, par id. Présent = 4 contre 4 :
+   * camps, bots et grille viennent de `composeTeams` (`bots` et `opponentIds` ignorés). Absent = aucun camp.
+   */
+  teams?: readonly TeamChoice[];
 }
 
 /**
@@ -194,6 +201,8 @@ export class RaceManager {
   readonly botSpeedMult: number;
   /** Bots au contact des humains (null : rubber-banding historique — tutoriel, `packControl: false`). */
   readonly pack: PackController | null;
+  /** Mode Coalitions : chaque concurrent a un `team`. */
+  readonly teams: boolean;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
     this.track = track;
@@ -238,11 +247,13 @@ export class RaceManager {
     }
     const humans = humanChars.length;
     for (let h = 0; h < humans; h++) this.humanIds.push(h);
-    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.bots ?? T.RACE_RACERS - humans));
+    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.teams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
+    const lineup = opts.teams ? composeTeams(humanChars, opts.teams, seed) : null;
+    this.teams = lineup !== null;
     const humanSet = new Set(humanChars.map((c) => c.id));
     const forced = (opts.opponentIds ?? []).filter((id, i, a) => !humanSet.has(id) && a.indexOf(id) === i && CHARACTERS.some((c) => c.id === id)).map(getCharacter);
     // Tirage : graine de la course + ensemble des humains (jamais leur ordre), donc la même liste sur tous les postes en ligne.
-    const opponents = [...forced, ...pickOpponents([...humanSet, ...forced.map((c) => c.id)], botCount, opts.seed)].slice(0, botCount);
+    const opponents = lineup ? lineup.bots : [...forced, ...pickOpponents([...humanSet, ...forced.map((c) => c.id)], botCount, opts.seed)].slice(0, botCount);
     const total = botCount + humans;
     const grid = track.gridSlots && track.gridSlots.length >= total ? track.gridSlots : computeFallbackGrid(track, total);
     // Plusieurs humains : ils partent en dernier, dans un ordre tiré au sort (DESIGN §12.1). Solo : aucun tirage.
@@ -256,29 +267,34 @@ export class RaceManager {
         humanSlot[j] = t;
       }
     }
+    // Coalitions : même tirage des humains (le dernier de la grille d'abord), places alternées entre les camps.
+    const slots = lineup ? teamGrid(lineup.teams, [...this.humanIds].sort((a, b) => humanSlot[b] - humanSlot[a])) : null;
+    const slotOf = (id: number): number => slots?.[id] ?? (id < humans ? humanSlot[id] : id - humans);
     const baseSkill = opts.difficulty === '50cc' ? 0.35 : opts.difficulty === '100cc' ? 0.6 : (opts.difficulty as string) === 'elysee' ? 1 : 0.85;
 
     const chars: CharacterDef[] = [...humanChars, ...opponents];
     for (let id = 0; id < total; id++) {
       const ch = chars[id];
       const human = id < humans;
-      const slot = human ? grid[humanSlot[id]] : grid[id - humans];
+      const slot = grid[slotOf(id)];
       const kart = new Kart(track, { stats: ch.stats, difficulty: opts.difficulty });
       _pos.copy(slot.position);
       _fwd.copy(slot.forward);
       kart.reset(_pos, Math.atan2(_fwd.x, _fwd.z));
+      if (lineup) kart.team = lineup.teams[id];
       const label = human ? (opts.humanLabels?.[id] ?? (humans > 1 ? { name: `J${id + 1}`, color: humanColor(id) } : undefined)) : undefined;
       const racer: RacerState = {
         id,
         isPlayer: human,
         ...(label ? { displayName: label.name, displayColor: label.color } : {}),
         character: ch,
+        ...(lineup ? { team: lineup.teams[id] } : {}),
         kart,
         input: { ...NEUTRAL },
         lap: 1,
         nextCheckpoint: 0,
         progress: 0,
-        rank: human ? humanSlot[id] + 1 : id - humans + 1,
+        rank: slotOf(id) + 1,
         finished: false,
         finishTime: 0,
         item: null,

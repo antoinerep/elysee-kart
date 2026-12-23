@@ -37,7 +37,7 @@ export interface CharacterVoiceLines {
 
 /**
  * Citations réelles VÉRIFIÉES reprises mot pour mot dans les répliques (source unique :
- * docs/research-attal-riner.md, et docs/research-pilotes-2.md pour les pilotes du lot 1, niveau [L] seulement).
+ * docs/research-attal-riner.md, et docs/research-pilotes-2.md pour les pilotes du lot 1 et docs/research-ecologistes.md pour Tondelier et Joly, niveau [L] seulement).
  * Une citation coupée finit par « … » dans la réplique, à la fin d'un groupe de mots. `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
  * peut seulement capitaliser la 1re lettre, utiliser l'apostrophe typographique et ajouter une ponctuation finale.
  * Tout le reste des répliques est inventé (blagues de jeu), jamais présenté comme citation.
@@ -96,6 +96,49 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
   { speaker: 'washington', quote: 'Knowledge is in every country the surest basis of publick happiness.', date: '1790-01-08', source: 'Premier message annuel, 8/01/1790 (Avalon Project, Yale)' },
   { speaker: 'washington', quote: 'It is our true policy to steer clear of permanent alliances', date: '1796', source: 'Discours d’adieu, 1796 (Avalon Project, Yale)' },
   { speaker: 'washington', quote: 'Observe good faith and justice towards all nations', date: '1796', source: 'Discours d’adieu, 1796 (Avalon Project, Yale)' },
+  // Écologistes : docs/research-ecologistes.md, niveau [L].
+  {
+    speaker: 'tondelier',
+    quote: "Au milieu des vestes sombres, on ne voyait que moi",
+    date: '2024-07-11',
+    source: 'La Libre, 11/07/2024',
+  },
+  {
+    speaker: 'tondelier',
+    quote: "J'en ai encore sous la pédale, sachez le !",
+    date: '2024-07-18',
+    source: 'Society n° 236, 18/07/2024, p. 20 (via Wikiquote, graphie de la source)',
+  },
+  {
+    speaker: 'tondelier',
+    quote: "Ensemble, nous pouvons gagner",
+    date: '2026-12-15',
+    source: 'Sud Radio, meeting de Lille, 15/12/2026',
+  },
+  {
+    speaker: 'joly',
+    quote: "Préparez vous à tenir bon",
+    date: '2012-04-18',
+    source: 'Le Sauvage, discours du 18/04/2012 (graphie de la source)',
+  },
+  {
+    speaker: 'joly',
+    quote: "la douceur n'est pas une qualité présidentielle",
+    date: '2011-08-21',
+    source: 'France 24 / AFP, 21/08/2011 (fragment)',
+  },
+  {
+    speaker: 'joly',
+    quote: "Mon sens éthique est plus développé que mon sens tactique, je le concède.",
+    date: '2012-04-18',
+    source: 'Le Sauvage, discours du 18/04/2012',
+  },
+  {
+    speaker: 'joly',
+    quote: "Je ne suis que la petite voix de la raison.",
+    date: '2012-03-28',
+    source: 'Meeting de Bordeaux, 28/03/2012 (archives EELV)',
+  },
 ];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
@@ -458,6 +501,23 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     win: ['Cette fois, je reste !'], // blague
     hurt: ['Dans ces conditions, je repars !'], // blague
   },
+  // ── Écologistes ── « citation » = texte exact de VERIFIED_QUOTES ; le reste est inventé.
+  tondelier: {
+    start: ['Au milieu des vestes sombres, on ne voyait que moi', 'Une veste, un casque, on y va !'], // citation, blague
+    signature: ['Sous la pédale ! Plus je suis derrière, plus ma réserve dure !'], // blague
+    overtake: ['J’en ai encore sous la pédale, sachez le !', 'Attention, brouette prioritaire !'], // citation, blague
+    hit: ['Une poignée de compost, c’est cadeau !'], // blague
+    win: ['Ensemble, nous pouvons gagner', 'Première ! Et les poireaux n’ont pas bougé.'], // citation, blague
+    hurt: ['Mes salades ! Elles étaient bien rangées !'], // blague
+  },
+  joly: {
+    start: ['Lunettes ajustées, contact !'], // blague
+    signature: ['Sobriété ! Devant moi, on coupe les boosts !'], // blague
+    overtake: ['Préparez vous à tenir bon…', 'Je passe au vert.'], // citation coupée, blague
+    hit: ['la douceur n’est pas une qualité présidentielle', 'Boost coupé : on éteint en sortant !'], // citation (fragment), blague
+    win: ['Je ne suis que la petite voix de la raison.', 'Première, et sans gaspiller une goutte !'], // citation, blague
+    hurt: ['Mon sens éthique est plus développé que mon sens tactique, je le concède.', 'Attention à ma monture !'], // citation, blague
+  },
 };
 
 /** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
@@ -522,6 +582,8 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   pecresse: { lang: 'fr-FR', gender: 'f', pitch: 1.0, rate: 1.05, voiceHints: ['Amélie', 'Shelley', 'Audrey'], babble: { base: 208, wave: 'triangle', sylRate: 7.5, wobble: 0.15 } },
   hamon: { lang: 'fr-FR', gender: 'm', pitch: 1.05, rate: 1.08, voiceHints: ['Thomas', 'Eddy', 'Reed'], babble: { base: 138, wave: 'triangle', sylRate: 8, wobble: 0.25 } },
   dupontaignan: { lang: 'fr-FR', gender: 'm', pitch: 0.95, rate: 1.12, voiceHints: ['Reed', 'Jacques', 'Thomas'], babble: { base: 122, wave: 'sawtooth', sylRate: 8.5, wobble: 0.2 } },
+  tondelier: { lang: 'fr-FR', gender: 'f', pitch: 1.1, rate: 1.12, voiceHints: ['Sandy', 'Audrey', 'Flo'], babble: { base: 222, wave: 'triangle', sylRate: 8.5, wobble: 0.25 } },
+  joly: { lang: 'fr-FR', gender: 'f', pitch: 0.92, rate: 0.9, voiceHints: ['Audrey', 'Shelley', 'Flo'], babble: { base: 196, wave: 'triangle', sylRate: 6, wobble: 0.12 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
@@ -585,4 +647,5 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Gravité lunaire !': 'la Gravité lunaire',
   'Tracteur !': 'le Tracteur',
   'Sortie de plateau !': 'le fauteuil de la Sortie de plateau',
+  'Sobriété !': 'la Sobriété',
 };

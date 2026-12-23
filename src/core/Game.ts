@@ -7,7 +7,7 @@
  * Audio : AudioEngine (moteurs, SFX relayés depuis les GameEvent + compteurs du kart joueur, musique).
  */
 import * as THREE from 'three';
-import type { Difficulty, GameEvent, KartInput, TrackCreateOptions, TrackData, TrackVariantId } from './types';
+import type { Difficulty, GameEvent, KartInput, TeamChoice, TrackCreateOptions, TrackData, TrackVariantId } from './types';
 import { Input } from './Input';
 import { RaceManager, type RaceOptions } from './RaceManager';
 import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
@@ -28,7 +28,7 @@ import { AirRingRenderer } from '../render/AirRings';
 import { GlideWatcher, type GlideListener } from './glideEvents';
 import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
-import { Hud } from '../ui/Hud';
+import { Hud, type ResultsChoice } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
 import { CHARACTERS, bubbleLines, customCharacterList } from '../data/characters';
 import { Workshop } from '../ui/Workshop';
@@ -117,8 +117,12 @@ export interface StartRaceOptions {
   opponentIds?: string[];
   /** Manche de Grand Prix (sinon, le GP en cours est quitté). */
   grandPrix?: boolean;
-  /** Mode de jeu : course (défaut) ou Bataille « Débat télévisé » (src/battle, arène, ballons). */
-  mode?: 'race' | 'battle';
+  /** Mode de jeu : course (défaut), Bataille « Débat télévisé » (src/battle, arène, ballons) ou Coalitions (4 contre 4, DESIGN §17, seul ou à deux sur un écran). */
+  mode?: 'race' | 'battle' | 'teams';
+  /** Coalitions : camp choisi par le joueur (défaut « Peu importe » ; ignoré si son pilote a un camp). */
+  team?: TeamChoice;
+  /** Coalitions à deux : camp choisi par J2. */
+  team2?: TeamChoice;
   /**
    * Course du tutoriel (src/tutorial) : ni records, ni fantôme, ni événements de course de la mesure d'audience,
    * pas de tableau final (écran de fin du tutoriel). `botSpeedMult` : bots ralentis de la mini-course.
@@ -412,7 +416,7 @@ export class Game {
       else this.toMenu();
     };
     this.hud.onResultsChoice = (c) =>
-      this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.toMenu();
+      this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.leaveResults(c);
     // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
     this.replay = new ReplaySystem(hudRoot, { renderer: r, scene: this.scene, camera: this.cameraRig.camera });
     this.replayCtx = { models: [], renderPos: [], particles: this.particles, camera: this.cameraRig.camera, track: null as unknown as TrackData };
@@ -787,7 +791,7 @@ export class Game {
     const sp = signaturePower(this.race.player.character);
     this.telegraph.setSignature(opts.demo ? undefined : sp.telegraph, FAMILY_COLORS[sp.family]);
     for (const r of this.race.racers) {
-      const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo });
+      const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo, team: r.team });
       if (this.track.environment?.headlights) attachHeadlights(m.root); // Variantes (agent-track-artist) : nuit
       // Écran partagé : tout le monde a une étiquette (celle d'un joueur est masquée dans SA vue seulement).
       // Plusieurs humains (écran partagé / en ligne) : pseudo + 👤 à la couleur du joueur ; bots : 🤖 discret.
@@ -798,6 +802,7 @@ export class Game {
           : new NameTag(r.character, {
               human: multi && r.isPlayer && r.displayName ? { name: r.displayName, color: r.displayColor ?? '#fff' } : undefined,
               bot: multi && !r.isPlayer,
+              team: r.team,
             });
       if (tag) m.root.add(tag.sprite);
       const bubble = new SpeechBubble();
@@ -882,6 +887,7 @@ export class Game {
     if (!o.tutorial) this.tutorial.stop();
     const tt = o.timeTrial ?? null;
     if (tt) o = { ...o, players: 1, bots: 0, laps: TT_LAPS, difficulty: TT_DIFFICULTY, trackId: tt.friendGhost?.trackId ?? o.trackId };
+    const teams = o.mode === 'teams';
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
@@ -896,6 +902,7 @@ export class Game {
       coPlayerCharacterIds: p2 ? [p2] : undefined,
       opponentIds: o.opponentIds,
       botSpeedMult: o.botSpeedMult,
+      teams: teams ? (p2 ? [o.team ?? 'auto', o.team2 ?? 'auto'] : [o.team ?? 'auto']) : undefined,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(this.localPlayers);
@@ -908,8 +915,8 @@ export class Game {
       this.hud.setLapRecord(null);
       this.assists.reset();
     } else {
-      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1, this.hud);
-      this.beginRecords(this.localPlayers);
+      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1 && !teams, this.hud);
+      this.beginRecords(this.localPlayers, !teams);
     }
     this.mode = 'race';
     this.started = true;
@@ -924,7 +931,7 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
-    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
   }
 
   /** Course du tutoriel : entraînement seul sur le circuit d'essai, ou mini-course d'un tour contre 3 bots lents. */
@@ -983,7 +990,19 @@ export class Game {
       characterId2: o.coPlayerCharacterIds?.[0],
       opponentIds: o.opponentIds,
       grandPrix: this.gp.racing,
+      // « Nouveau scrutin » : mêmes camps (un « Peu importe » garde celui qu'il a reçu), bots et graine retirés au sort.
+      ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team, team2: this.race.racers[1]?.team } : {}),
     });
+  }
+
+  /** Sortie du tableau final. Coalitions : « Changer de pilote » ouvre le choix du pilote, « Menu » celui du mode. */
+  private leaveResults(c: ResultsChoice): void {
+    const teams = this.race.teams;
+    const duo = this.localPlayers > 1;
+    this.toMenu();
+    if (!teams) return;
+    if (c === 'menu') this.menus.show(duo ? 'party' : 'play');
+    else if (duo) this.menus.restartDrivers();
   }
 
   /**
@@ -1098,7 +1117,8 @@ export class Game {
     return k ? this.assists.apply(i, raw, k, getA11yPrefs().players[i], FIXED_DT) : raw;
   }
 
-  private beginRecords(humans: number): void {
+  /** `keep` faux (Coalitions) : aides signalées, mais aucun record lu ni écrit (DESIGN §17.9). */
+  private beginRecords(humans: number, keep = true): void {
     const race = this.race;
     const list: { racerId: number; characterId: string; assisted?: boolean }[] = [];
     this.assists.reset();
@@ -1106,6 +1126,11 @@ export class Game {
       // Accessibilité : humain local avec aide → icône à côté du nom + records marqués « assisté ».
       race.assisted[i] = isAssisted(i);
       list.push({ racerId: i, characterId: race.racers[i].character.id, assisted: race.assisted[i] });
+    }
+    if (!keep) {
+      this.hud.setLapRecord(null);
+      this.hud2.setLapRecord(null);
+      return;
     }
     this.recordSession = new RaceRecordSession(this.records, { trackId: this.trackId, difficulty: this.ghosts.timeTrial ? TT_RECORD_CATEGORY : race.difficulty, laps: race.laps, humans: list });
     const rec = this.recordSession.currentLapRecord;

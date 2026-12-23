@@ -81,10 +81,12 @@ export interface PowerHost {
   dazzle(r: RacerState, duration: number): void;
   /** Rend un kart intouchable pendant `duration` s (Photo sans moi) : kart translucide, pièges, tirs et ralentissements ignorés. */
   ghost(r: RacerState, duration: number): void;
+  /** Éteint les entités `boostOnly` d'un kart dont le boost vient d'être coupé (barque, pédale). */
+  extinguish(r: RacerState): void;
   /** Soulève un kart de `height` m pour ce pas (visuel seul). */
   lift(r: RacerState, height: number): void;
-  /** Retire pièges et entités posées dans le cône (m, cosinus du demi-angle). */
-  sweep(x: number, z: number, yaw: number, range: number, cos: number): void;
+  /** Retire pièges et entités posées dans le cône (m, cosinus du demi-angle). Coalitions : épargne ceux du camp de `by`. */
+  sweep(by: RacerState, x: number, z: number, yaw: number, range: number, cos: number): void;
 }
 
 /** Lot d'instances d'une même géométrie (1 draw call, 0 si vide). */
@@ -129,13 +131,16 @@ export interface PowerDef {
   readonly id: string;
   /**
    * Propriétés communes à toutes ses entités : rayon (m), contournée par l'IA, balayée par la Tirade ;
-   * `single` : disparaît au premier contact (chez l'invité, quand l'hôte l'annonce).
+   * `single` : disparaît au premier contact (chez l'invité, quand l'hôte l'annonce) ;
+   * `boostOnly` : n'accompagne que le boost de son porteur, s'éteint s'il est coupé (Sobriété).
    */
-  readonly traits?: { radius?: number; avoid?: boolean; posed?: boolean; single?: boolean };
+  readonly traits?: { radius?: number; avoid?: boolean; posed?: boolean; single?: boolean; boostOnly?: boolean };
   /** Déclenche le pouvoir : pose les entités, renvoie la durée active (s) et un libellé éventuel. */
   fire(h: PowerHost, r: RacerState): { active: number; label?: string };
   /** Un pas fixe de vie d'une entité (`e.age` déjà avancé). */
   step?(h: PowerHost, e: PowerEntity, dt: number): void;
+  /** Chez l'invité : l'hôte annonce que ce pouvoir, lancé par `by`, vient de toucher `victim`. */
+  remoteHit?(h: PowerHost, by: RacerState, victim: RacerState): void;
   /** Le bouclier (`shieldTime`) du porteur vient d'encaisser un coup pendant que l'entité vit. Renvoie le libellé de la parade (null : ce bouclier n'est pas le sien). */
   absorbed?(e: PowerEntity): string | null;
   /** Crée les meshes (une fois, si un pilote de la course a ce pouvoir) et renvoie la fonction de dessin. */

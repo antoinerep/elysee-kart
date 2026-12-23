@@ -3,7 +3,8 @@
  * un invité. Aucune allocation dans `update` / `render` ; seuls les déclenchements (rares) en font.
  */
 import * as THREE from 'three';
-import type { GameEvent, PowerSpawn, RaceContext, RacerState } from '../../core/types';
+import type { GameEvent, PowerSpawn, RaceContext, RacerState, TeamId } from '../../core/types';
+import { alliedIds } from '../../core/teams';
 import type { TrackSampler } from '../../ai/trackSampler';
 import { FIXED_DT } from '../../physics/tuning';
 import { createToonMaterial } from '../../track/TrackBuilder';
@@ -31,7 +32,7 @@ export interface PowerHooks {
   immune(r: RacerState): boolean;
   /** Traverse les pièges posés (49.3, Traversée du Delaware). */
   trapProof(r: RacerState): boolean;
-  sweepTraps(inside: (x: number, z: number) => boolean): void;
+  sweepTraps(inside: (x: number, z: number) => boolean, spares: (ownerId: number) => boolean): void;
 }
 
 const _p = new THREE.Vector3();
@@ -109,6 +110,7 @@ export class PowerSystem implements PowerHost {
   private sfz = 0;
   private srange = 0;
   private scos = 0;
+  private sweepTeam: TeamId | undefined;
 
   constructor(
     public ctx: RaceContext,
@@ -217,6 +219,11 @@ export class PowerSystem implements PowerHost {
     const ownerId = hit ? ev.racerId : ev.targetId;
     const victim = this.racer((hit ? ev.targetId : ev.racerId) ?? -1);
     if (!victim) return;
+    if (hit && ev.power?.startsWith('sig:')) {
+      const id = ev.power.slice(4);
+      const by = this.racer(ownerId ?? -1);
+      if (by && this.draws.has(id)) POWERS[id].remoteHit?.(this, by, victim);
+    }
     const p = victim.kart.position;
     let best: PowerEntity | null = null;
     let bestD = hit ? Infinity : REMOTE_USED_RANGE;
@@ -362,6 +369,7 @@ export class PowerSystem implements PowerHost {
   touch(e: PowerEntity, r: RacerState, o: TouchOptions): number {
     // Arrivé, éliminé ou en vol plané : jamais touché (pas de culbute en l'air).
     if (r.finished || r.kart.glideFlight || this.ctx.isOut?.(r.id)) return TOUCH_IGNORED;
+    if (alliedIds(this.ctx.racers, e.ownerId, r.id)) return TOUCH_IGNORED;
     if (e.remote) return this.hooks.immune(r) || (o.trap && this.hooks.trapProof(r)) ? TOUCH_IGNORED : r.shieldTime > 0 ? TOUCH_BLOCKED : TOUCH_APPLIED;
     const res = this.hooks.guard(r, e.ownerId, !!o.trap);
     if (res === TOUCH_APPLIED) this.ctx.emit({ type: 'hit', racerId: e.ownerId, targetId: r.id, label: o.label, power: `sig:${e.power}`, effect: o.effect });
@@ -378,6 +386,10 @@ export class PowerSystem implements PowerHost {
     this.ghostTime[i] = Math.max(this.ghostTime[i] ?? 0, duration);
   }
 
+  extinguish(r: RacerState): void {
+    for (const e of this.entities) if (e.active && e.ownerId === r.id && POWERS[e.power].traits?.boostOnly) e.active = false;
+  }
+
   lift(r: RacerState, height: number): void {
     this.liftHeight[this.ctx.racers.indexOf(r)] = height;
   }
@@ -389,15 +401,19 @@ export class PowerSystem implements PowerHost {
     return d <= this.srange && (d < 1e-3 || (dx * this.sfx + dz * this.sfz) / d >= this.scos);
   };
 
-  sweep(x: number, z: number, yaw: number, range: number, cos: number): void {
+  /** Coalitions : le balayage épargne les objets de son propre camp. */
+  private readonly spares = (ownerId: number): boolean => this.sweepTeam !== undefined && this.racer(ownerId)?.team === this.sweepTeam;
+
+  sweep(by: RacerState, x: number, z: number, yaw: number, range: number, cos: number): void {
+    this.sweepTeam = by.team;
     this.sx = x;
     this.sz = z;
     this.sfx = Math.sin(yaw);
     this.sfz = Math.cos(yaw);
     this.srange = range;
     this.scos = cos;
-    this.hooks.sweepTraps(this.inSweep);
-    for (const e of this.entities) if (e.active && e.posed && this.inSweep(e.x, e.z)) e.active = false;
+    this.hooks.sweepTraps(this.inSweep, this.spares);
+    for (const e of this.entities) if (e.active && e.posed && !this.spares(e.ownerId) && this.inSweep(e.x, e.z)) e.active = false;
   }
 
   // ─────────────────────────────────────────── Rendu ───────────────────────────────────────────

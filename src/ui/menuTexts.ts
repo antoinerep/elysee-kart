@@ -2,7 +2,7 @@
 import { keyLabel } from '../core/keyBindings';
 
 export const GAME_TITLE = 'Élysée Kart';
-export const GAME_VERSION_LABEL = 'v0.6';
+export const GAME_VERSION_LABEL = 'v0.7';
 export const GAME_SUBTITLE = 'La course à l’Élysée';
 export const BACK_LABEL = '← Retour';
 
@@ -34,7 +34,7 @@ export const TUTORIAL_PROMPT = {
 };
 
 export const REPLAY_LABEL = 'Rejouer';
-export const REPLAY_TEXTS = { duo: '2 joueurs', timeTrial: 'Contre-la-montre', battle: 'Bataille' };
+export const REPLAY_TEXTS = { duo: '2 joueurs', timeTrial: 'Contre-la-montre', battle: 'Bataille', teams: 'Coalitions' };
 
 export const PLAY_TITLE = 'Choisis ton mode';
 export const PLAY_ENTRIES = {
@@ -42,12 +42,14 @@ export const PLAY_ENTRIES = {
   gp: { label: 'Grand Prix', hint: 'Une coupe en plusieurs courses, un podium', icon: '🏆' },
   timeTrial: { label: 'Contre-la-montre', hint: 'Seul en piste contre ton fantôme', icon: '⏱️' },
   battle: { label: 'Bataille', hint: 'Plateau télé : crève les ballons des autres', icon: '🎈' },
+  teams: { label: 'Coalitions', hint: '4 contre 4 : chaque place compte.', icon: '🗳️' },
   tutorial: { label: 'Tutoriel', hint: 'Apprends à piloter en 2 minutes', icon: '🎓' },
 } satisfies Record<string, EntryText>;
 
 export const PARTY_TITLE = 'À plusieurs';
 export const PARTY_ENTRIES = {
   duo: { label: '2 joueurs sur cet écran', hint: 'Écran partagé, clavier ou manettes', icon: '👥' },
+  teams: { label: 'Coalitions à deux', hint: 'Alliés ou adversaires, sur cet écran', icon: '🗳️' },
   online: { label: 'En ligne', hint: 'Avec un code entre amis, ou dans un salon public', icon: '🌍' },
 } satisfies Record<string, EntryText>;
 

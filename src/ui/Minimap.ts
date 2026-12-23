@@ -16,7 +16,8 @@ import type * as THREE from 'three';
 import type { TrackData } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import { boundsOf, computeMinimapProjection, mapX, mapY, type MinimapProjection } from './minimapProjection';
-import { MEDAL_SIZE, MEDAL_SIZE_PLAYER, medallion } from './minimapPortraits';
+import { TEAM_COLORS } from '../physics/tuning';
+import { MEDAL_HALO, MEDAL_SIZE, MEDAL_SIZE_PLAYER, medallion } from './minimapPortraits';
 import { getA11yPrefs, PLAYER_PALETTES } from './a11yPrefs';
 
 /** Taille CSS de la minimap (px). */
@@ -198,13 +199,14 @@ export class Minimap {
     for (let i = 0; i < total; i++) {
       const ch = race.racers[i].character;
       const local = i < this.humans;
+      const team = race.racers[i].team; // Coalitions : halo et puce du camp
       const d = local ? MEDAL_SIZE_PLAYER : MEDAL_SIZE;
       // Humains distants (en ligne) : halo à leur couleur joueur ; bots : sans halo.
-      const halo = local ? (duo ? HALO_DUO[i % 2] : HALO_SOLO) : (race.racers[i].displayColor ?? null);
-      const m = medallion(ch, 'neutral', d, this.dpr, halo);
+      const halo = local ? (duo ? HALO_DUO[i % 2] : HALO_SOLO) : team ? TEAM_COLORS[team] : (race.racers[i].displayColor ?? null);
+      const m = medallion(ch, 'neutral', d, this.dpr, halo, team);
       this.medals.push(m);
-      this.medalsOuch.push(medallion(ch, 'ouch', d, this.dpr, halo) ?? m);
-      this.medalSide.push(m ? m.width / this.dpr : d);
+      this.medalsOuch.push(medallion(ch, 'ouch', d, this.dpr, halo, team) ?? m);
+      this.medalSide.push(m && !team ? m.width / this.dpr : team ? d + MEDAL_HALO * 2 : d);
       this.ouchUntil.push(0);
     }
     // Raccourcis découverts (persistés par circuit)

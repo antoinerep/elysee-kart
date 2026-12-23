@@ -3,9 +3,11 @@
  * (BotDriver) et à la Bataille (battleBot). Aucune allocation, aucun accès aux entrées : la règle dit oui ou non.
  */
 import type { KartInput, RaceContext, RacerState } from '../core/types';
+import { allied, alliedIds } from '../core/teams';
 import { getHazards } from '../items/hazards';
 import * as I from '../items/itemTuning';
 import { courbeTarget } from '../items/powers/hollande';
+import { sobrieteAhead } from '../items/powers/joly';
 import { coucouTarget } from '../items/powers/merz';
 import * as A from './aiTuning';
 import { getTrackSampler } from './trackSampler';
@@ -25,7 +27,7 @@ function rivalIn(r: RacerState, ctx: RaceContext, minAlong: number, maxAlong: nu
   const fx = Math.sin(k.yaw);
   const fz = Math.cos(k.yaw);
   for (const o of ctx.racers) {
-    if (o === r || o.finished || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
     const dx = o.kart.position.x - k.position.x;
     const dz = o.kart.position.z - k.position.z;
     const along = dx * fx + dz * fz;
@@ -46,7 +48,7 @@ function trapAhead(r: RacerState, ctx: RaceContext): boolean {
     const list = n === 0 ? hz.traps : (hz.powers ?? hz.traps);
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
-      if (!t.active || t.ownerId === r.id || (n === 1 && t.radius <= 0)) continue;
+      if (!t.active || t.ownerId === r.id || alliedIds(ctx.racers, t.ownerId, r.id) || (n === 1 && t.radius <= 0)) continue;
       const dx = t.x - k.position.x;
       const dz = t.z - k.position.z;
       const along = dx * fx + dz * fz;
@@ -63,7 +65,7 @@ function rivalsAround(r: RacerState, ctx: RaceContext, radius: number): number {
   let n = 0;
   for (let i = 0; i < racers.length; i++) {
     const o = racers[i];
-    if (o === r || o.finished || o.kart.airborne || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || o.kart.airborne || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
     const q = o.kart.position;
     if (Math.hypot(q.x - p.x, q.z - p.z) <= radius && Math.abs(q.y - p.y) < 3) n++;
   }
@@ -77,7 +79,7 @@ function shotIncoming(r: RacerState, ctx: RaceContext, range: number): boolean {
   const pos = r.kart.position;
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
-    if (!s.active || s.ownerId === r.id) continue;
+    if (!s.active || s.ownerId === r.id || alliedIds(ctx.racers, s.ownerId, r.id)) continue;
     const dx = pos.x - s.x;
     const dz = pos.z - s.z;
     if (dx * dx + dz * dz > range * range) continue;
@@ -98,6 +100,17 @@ function calmAhead(r: RacerState, ctx: RaceContext, from: number, dist: number):
   return Math.abs(smp.headingChange(ctx.track.project(r.kart.position).t * smp.length + from, dist)) < A.AI_CALM_HEADING;
 }
 
+/** Un adversaire devant, en plein boost, que la Sobriété peut couper. */
+function boostAhead(r: RacerState, ctx: RaceContext): boolean {
+  const racers = ctx.racers;
+  for (let i = 0; i < racers.length; i++) {
+    const k = racers[i].kart;
+    if ((k.boostTime ?? 0) < A.AI_SOBRIETE_MIN_BOOST || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0) continue;
+    if (sobrieteAhead(ctx, r, racers[i], A.AI_SOBRIETE_RANGE)) return true;
+  }
+  return false;
+}
+
 /** Le Pavé retombe-t-il sur quelqu'un ? Rival projeté à l'instant de l'impact, comparé au point de chute. */
 function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const T = I.SIG_PAVE_FLIGHT;
@@ -109,7 +122,7 @@ function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const s0 = mine.t * smp.length;
   const lat = mine.lateral;
   for (const o of ctx.racers) {
-    if (o === r || o.finished || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
     const dx = o.kart.position.x - k.position.x;
     const dz = o.kart.position.z - k.position.z;
     if (dx * dx + dz * dz > I.SIG_PAVE_RANGE * I.SIG_PAVE_RANGE) continue;
@@ -163,6 +176,10 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   hamon: (r, _ctx, st) => !r.kart.boosting && st.clear,
   // Un poursuivant dans l'axe : le boost et le fauteuil servent tous les deux.
   dupontaignan: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_PLATEAU_PATIENCE || rivalIn(r, ctx, -A.AI_PLATEAU_FOLLOW, -A.AI_PLATEAU_MIN, A.AI_PLATEAU_HALF)),
+  // Loin derrière, le boost dure ; bien placé, il attend un peu puis s'en contente. Toujours en ligne droite.
+  tondelier: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_PEDALE_PATIENCE || I.rankOutOf8(r.rank, ctx.racers.length) >= A.AI_PEDALE_RANK),
+  // Un boost à couper devant ; à la longue, le repli, en ligne droite.
+  joly: (r, ctx, st) => boostAhead(r, ctx) || (st.held > A.AI_SOBRIETE_PATIENCE && st.clear && !r.kart.boosting),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

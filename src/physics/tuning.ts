@@ -527,9 +527,15 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v6 : adversaires tirés au sort avec la graine de la course : un invité plus ancien afficherait d'autres bots.
  * v7 : six pilotes de plus (Hollande, Poutou, Boutin, Lassalle, Cheminade, Washington) et leurs pouvoirs.
  * v8 : six pilotes de plus (Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan) et leurs pouvoirs.
+ * v9 : deux pilotes de plus (Tondelier, Joly) et leurs pouvoirs ; un invité plus ancien garderait un boost coupé par la Sobriété.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 8;
+export const NET_PROTOCOL_VERSION = 9;
+/**
+ * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
+ * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
+ */
+export const NET_BOOST_CUT_GRACE = 0.25;
 /** Quantification du temps de vol plané (s) dans un SNAPSHOT (1 octet). */
 export const NET_GLIDE_TIME_QUANT = 0.02;
 /**
@@ -798,7 +804,7 @@ export const TUTORIAL_BOT_SPEED_MULT = 0.85;
 
 // ───────────────────────── Atelier : pilotes personnels (src/custom, DESIGN §atelier) ─────────────────────────
 /**
- * Budget de stats d'un pilote perso : exactement la somme des 28 pilotes du roster (12). À somme égale, aucun
+ * Budget de stats d'un pilote perso : exactement la somme des 30 pilotes du roster (12). À somme égale, aucun
  * pilote perso ne peut être meilleur partout qu'un pilote du roster (il faudrait une somme > 12).
  */
 export const CUSTOM_STAT_BUDGET = 12;
@@ -878,3 +884,29 @@ export const NET_IDLE_LIMIT = 60;
 export const NET_IDLE_PROGRESS = 3;
 /** Onglet de l'hôte en arrière-plan : période (ms) de la minuterie qui continue la simulation. */
 export const NET_BACKGROUND_TICK_MS = 33;
+
+// ───────────────────────────── Mode Coalitions (DESIGN §17, src/core/teams.ts) ─────────────────────────────
+/** Karts par camp ; deux camps remplissent la grille (RACE_RACERS). */
+export const TEAM_SIZE = 4;
+/** Points de chaque place, du 1er au 8e : total impair (39), donc jamais d'égalité. */
+export const TEAM_POINTS: readonly number[] = [10, 8, 6, 5, 4, 3, 2, 1];
+/** Couleurs des camps (toujours accompagnées du chevron ou du nom). */
+export const TEAM_COLORS: Readonly<Record<'gauche' | 'droite', string>> = { gauche: '#E64980', droite: '#1F3FBF' };
+/** Période de mise à jour du score affiché (s). */
+export const TEAM_SCORE_REFRESH = 0.25;
+/** Sous-titre du tableau final : écart « serré » jusqu'à, écart « net » à partir de (points). */
+export const TEAM_GAP_CLOSE = 3;
+export const TEAM_GAP_WIDE = 10;
+/** Aspiration derrière un allié : durée de charge (s), au lieu de SLIPSTREAM_FILL_TIME. */
+export const TEAM_DRAFT_FILL_TIME = 1;
+/** Coalition partagée : boost (s, × vmax) offert aux alliés à moins de COALITION_RADIUS. */
+export const TEAM_COALITION_ALLY_TIME = 0.6;
+export const TEAM_COALITION_ALLY_MULT = 1.15;
+/** Bot : attend un allié à portée au plus ce temps (s) avant d'utiliser Coalition Boost. */
+export const TEAM_BOT_COALITION_WAIT = 3;
+/** « {camp} prend la majorité ! » : avance tenue (s), écart mini entre deux messages (s), silence du départ (s de course). */
+export const TEAM_LEAD_HOLD = 1.5;
+export const TEAM_LEAD_MSG_GAP = 12;
+export const TEAM_LEAD_MSG_START = 10;
+/** Durée d'affichage d'un message d'équipe (s) : une phrase, plus longue à lire que « MINI-TURBO ! ». */
+export const TEAM_MSG_TIME = 1.8;

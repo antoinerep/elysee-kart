@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { DARK, PartBuilder } from './builder';
 import type { DriverSpec } from './driver';
-import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, type HairShape } from './hair';
+import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, strandPath, type HairShape } from './hair';
 import { FACE_EXPRESSIONS, FACE_UV_SCALE, mixHex, type FaceSpec, type HeadShape } from './faces';
 
 export const HEAD_CY = 0.32;
@@ -321,6 +321,25 @@ function shapedHair(b: PartBuilder, s: HeadShape, h: HairShape, spec: DriverSpec
     ig.setAttribute('position', new THREE.Float32BufferAttribute(inner, 3));
     b.add(ig, mixHex(spec.hair, 0x000000, 0.35), 0, 0, 0);
   }
+  if (h.strands)
+    for (const sx of [-1, 1]) {
+      const path = strandPath(h.strands, sx, s.w);
+      const N = 7;
+      const at = (i: number, k: number, out: number[]): void => {
+        const [x, y, z, rx, rz] = path[i];
+        const a = (k / N) * 2 * PI;
+        out.push(x + Math.sin(a) * rx, HEAD_CY + y, z + Math.cos(a) * rz);
+      };
+      // Une facette sur deux plus sombre : mèches lisses.
+      for (const odd of [0, 1]) {
+        const p: number[] = [];
+        for (let i = 0; i < path.length - 1; i++)
+          for (let k = odd; k < N; k += 2) for (const [a, c] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) at(i + a, k + c, p);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        b.add(g, mixHex(spec.hair, 0x000000, odd * 0.1), 0, 0, 0);
+      }
+    }
   if (h.kick) {
     // Pointes en virgule, tournées vers le haut
     for (const sx of [-1, 1])
@@ -522,20 +541,30 @@ function buildGlasses(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
   const g = f.eyeGap;
   const p = new THREE.Vector3();
   const up = spec.glassesUp ? 0.6 : 0; // relevées sur le front
-  const lens: THREE.Vector3[] = [-1, 1].map((sx) => facePoint(s, sx * g * (up ? 0.85 : 1), 0.08 + up, new THREE.Vector3(), up ? 0.1 : 0.07));
-  const bridge = facePoint(s, 0, 0.1 + up, new THREE.Vector3(), up ? 0.12 : 0.08);
+  // Petites lunettes portées bas sur le nez (Joly) : on regarde par-dessus.
+  const drop = spec.glassesDrop ?? 0;
+  const size = spec.glassesScale ?? 1;
+  const lens: THREE.Vector3[] = [-1, 1].map((sx) => facePoint(s, sx * g * (up ? 0.85 : 1), 0.08 + up - drop, new THREE.Vector3(), up ? 0.1 : 0.07));
+  const bridge = facePoint(s, 0, 0.1 + up - drop, new THREE.Vector3(), up ? 0.12 : 0.08);
   const temple = (sx: number) => headPoint(s, sx * 0.97, 0.1 + up * 0.35, 0.1, p, 0.04);
   switch (spec.glasses) {
     case 'round':
     case 'roundThin': {
-      const t = spec.glasses === 'round' ? 0.01 : 0.007;
+      const t = (spec.glasses === 'round' ? 0.01 : 0.007) * (drop ? 1.5 : 1); // basses : petite monture épaisse
       const col = spec.glassesColor ?? DARK;
-      for (const l of lens) b.add(new THREE.TorusGeometry(0.074, t, 3, 12), col, l.x, l.y, l.z, 0, 0, 0, 1.08, 0.94, 1);
-      b.box(col, 0.07, t * 1.3, t * 1.3, bridge.x, bridge.y, bridge.z);
+      for (const l of lens) b.add(new THREE.TorusGeometry(0.074, t, 3, 12), col, l.x, l.y, l.z, 0, 0, 0, 1.08 * size, 0.94 * size, 1);
+      b.box(col, 0.07 + 0.148 * (1 - size), t * 1.3, t * 1.3, bridge.x, bridge.y, bridge.z);
       for (const sx of [-1, 1]) {
         const tp = temple(sx);
         const l = lens[sx < 0 ? 0 : 1];
-        b.limb(col, t * 0.8, l.x + sx * 0.076, l.y + 0.01, l.z - 0.015, tp.x, tp.y, tp.z, 3);
+        const from = new THREE.Vector3(l.x + sx * 0.076 * size, l.y + 0.01, l.z - 0.015);
+        if (drop) {
+          // La branche contourne la joue au lieu de la traverser.
+          const m = headPoint(s, sx * 0.82, 0.03, 0.57, new THREE.Vector3(), 0.05);
+          b.limb(col, t * 0.8, from.x, from.y, from.z, m.x, m.y, m.z, 4);
+          from.copy(m);
+        }
+        b.limb(col, t * 0.8, from.x, from.y, from.z, tp.x, tp.y, tp.z, drop ? 4 : 3);
       }
       break;
     }

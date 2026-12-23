@@ -91,7 +91,7 @@ export const villepin: PowerDef = {
     e.yaw = k.yaw;
     if (e.age > I.SIG_TIRADE_SPREAD + dt) return;
     const range = I.SIG_TIRADE_RANGE * clamp01(e.age / I.SIG_TIRADE_SPREAD);
-    h.sweep(e.x, e.z, e.yaw, range, COS);
+    h.sweep(me, e.x, e.z, e.yaw, range, COS);
     const fx = Math.sin(e.yaw);
     const fz = Math.cos(e.yaw);
     const racers = h.ctx.racers;

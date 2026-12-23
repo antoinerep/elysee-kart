@@ -4,7 +4,7 @@
  * Le visuel (KartModel) lit l'état exposé ici.
  */
 import { Vector3 } from 'three';
-import type { Difficulty, GlideCloseReason, GlidePosture, KartControl, KartInput, KartStats, SurfaceType, TrackData, TrickKind } from '../core/types';
+import type { Difficulty, GlideCloseReason, GlidePosture, KartControl, KartInput, KartStats, SurfaceType, TeamId, TrackData, TrickKind } from '../core/types';
 import { glidePosture, glideSink, glideSpeedMult, glideTurnMult, stepGlidePitch, stepGlideSpeed, stepGlideVertical } from './glide';
 import * as T from './tuning';
 
@@ -283,6 +283,8 @@ export class Kart implements KartControl {
   get disabled(): boolean {
     return this.spinoutTime > 0 || this.slipTime > 0;
   }
+  /** Mode Coalitions : camp du kart (posé par le RaceManager), lu par les chocs. */
+  team?: TeamId;
   /** Fusée ou étoile : aucun choc, aucun ralentissement. */
   get untouchable(): boolean {
     return this.rocketTime > 0 || this.starTime > 0;
@@ -308,6 +310,12 @@ export class Kart implements KartControl {
   applyBoost(duration: number, mult: number, opts?: { ignoreOffroad?: boolean }): void {
     this.setBoost(duration, mult);
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
+  }
+  cancelBoost(): void {
+    if (this.untouchable) return;
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
   }
   applySpinout(duration: number, speedMult: number): void {
     if (this.untouchable) return;

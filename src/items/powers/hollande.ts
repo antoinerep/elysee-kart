@@ -4,6 +4,7 @@ import * as I from '../itemTuning';
 import { box, clamp01, merge, part, popScale, target } from './geo';
 import { TOUCH_APPLIED, type PowerDef } from './types';
 import type { RaceContext, RacerState } from '../../core/types';
+import { allied } from '../../core/teams';
 
 const TOUCH = { label: 'Courbe inversée !', effect: { kind: 'slow' as const, duration: I.SIG_COURBE_SLOW_TIME, mult: I.SIG_COURBE_SLOW_MULT } };
 const LIFE = I.SIG_COURBE_DELAY + I.SIG_COURBE_BOOST_TIME;
@@ -20,7 +21,7 @@ export function courbeTarget(ctx: RaceContext, r: RacerState, range = I.SIG_COUR
   const racers = ctx.racers;
   for (let i = 0; i < racers.length; i++) {
     const o = racers[i];
-    if (o === r || o.finished || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || allied(o, r) || ctx.isOut?.(o.id)) continue;
     let d = o.progress - r.progress;
     if (ctx.arena) {
       const dx = o.kart.position.x - k.position.x;

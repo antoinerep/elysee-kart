@@ -281,6 +281,13 @@ export type ItemKind =
 /** Famille d'un pilote : filtres de l'écran de choix (`src/ui/driverPicker.ts`). Seul `candidat` désigne un candidat 2027. */
 export type CharacterGroup = 'candidat' | 'ancien' | 'invite';
 
+/** Camp d'un kart en mode Coalitions (DESIGN §17). */
+export type TeamId = 'gauche' | 'droite';
+/** Camp d'une fiche ; `'sans-boussole'` = hors camp, le joueur choisit. */
+export type Camp = TeamId | 'sans-boussole';
+/** Choix d'un joueur en mode Coalitions : `'auto'` = « Peu importe ». */
+export type TeamChoice = TeamId | 'auto';
+
 export interface CharacterDef {
   id: string;
   name: string;
@@ -288,6 +295,8 @@ export interface CharacterDef {
   shortName?: string;
   /** Famille (optionnel) : candidat 2027, ancien candidat ou président, invité. Absent = visible seulement dans « Tous ». */
   group?: CharacterGroup;
+  /** Mode Coalitions (ajout agent-engine-dev) — camp. Absent = « Sans boussole » (fiches de test) ; lire via `campOf`. */
+  camp?: Camp;
   /** Ex. « Déclarée (RN) », « Invité ». */
   status: string;
   category: 'léger' | 'moyen' | 'lourd';
@@ -388,6 +397,10 @@ export interface KartControl {
   readonly maxSpeed: number;
   readonly airborne: boolean;
   readonly boosting: boolean;
+  /** Force du boost en cours (× vmax ; 1 = aucun). Ajout agent-engine-dev, optionnel ; toujours fourni par physics/Kart. */
+  readonly boostMult?: number;
+  /** Temps restant du boost en cours (s, 0 = aucun). Optionnel ; toujours fourni par physics/Kart. */
+  readonly boostTime?: number;
   readonly drifting: boolean;
   /** true pendant une culbute / perte de contrôle. */
   readonly disabled: boolean;
@@ -396,6 +409,8 @@ export interface KartControl {
    * M2 (agent-engine-dev, rétro-compatible) : `opts.ignoreOffroad` → pendant ce boost, le hors-piste ne ralentit pas (49.3 Turbo).
    */
   applyBoost(duration: number, mult: number, opts?: { ignoreOffroad?: boolean }): void;
+  /** Coupe net le boost en cours (Sobriété) : retour à la vitesse normale, sans compter comme un coup. */
+  cancelBoost?(): void;
   /** Culbute : perte de contrôle + vitesse × speedMult immédiatement. */
   applySpinout(duration: number, speedMult: number): void;
   /** Glissade (Tract) : perte de contrôle partielle + vitesse × speedMult. */
@@ -445,6 +460,8 @@ export interface RacerState {
   /** Humain (J1, J2 en écran partagé, joueurs distants en ligne) — plus seulement l'id 0. */
   isPlayer: boolean;
   character: CharacterDef;
+  /** Mode Coalitions (ajout agent-engine-dev, optionnel) — camp du kart, fixe pendant la course. Absent = pas d'équipes. */
+  team?: TeamId;
   kart: KartControl;
   /** Input courant (le joueur : Input ; un bot : écrit par BotBrain). */
   input: KartInput;
@@ -544,8 +561,8 @@ export interface PowerSpawn {
 
 /** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
 export interface GameEffect {
-  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. */
-  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip';
+  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. `boostCut` (Sobriété) : boost arrêté, rien d'autre. */
+  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip' | 'boostCut';
   duration: number;
   mult?: number;
 }

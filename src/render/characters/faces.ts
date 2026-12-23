@@ -1,5 +1,5 @@
 /**
- * Visages caricaturaux procéduraux des 28 pilotes (style cartoon « bobblehead » affectueux).
+ * Visages caricaturaux procéduraux des 30 pilotes (style cartoon « bobblehead » affectueux).
  *
  * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
  *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
@@ -312,6 +312,22 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     browColor: 0x7a6f66, browThick: 0.038, browTilt: 0.02, browFrown: 0,
     mouth: 'teeth', mouthW: 1.2, lip: LIP, nose: { w: 1, l: 1.08, p: 1 }, ears: 1,
     lines: { smile: 0.6, crow: 0.6 }, blush: 0.08,
+  },
+  // Visage plein et doux, yeux verts, sourcils bruns bien dessinés, sourire franc.
+  tondelier: {
+    skin: 0xf2c8a9, shape: S(0.98, 1.04, 0.98, 0.9, 1.0, 0.07, 0.96),
+    eyeColor: 0x5f8f5a, eyeSize: 1.04, eyeGap: 0.335, eyeShape: 'almond',
+    browColor: 0x33221a, browThick: 0.04, browTilt: 0.045, browFrown: 0,
+    mouth: 'teeth', mouthW: 1.05, lip: 0xc4646c, nose: NOSE, ears: 1,
+    lines: { smile: 0.25 }, blush: 0.2,
+  },
+  // Visage rond, regard par-dessus des lunettes basses (drivers.ts), sourire discret.
+  joly: {
+    skin: 0xf2c9ae, shape: S(1.0, 1.02, 0.98, 0.92, 1.0, 0.07, 0.97),
+    eyeColor: 0x6f8796, eyeSize: 0.95, eyeGap: 0.335, eyeShape: 'almond',
+    browColor: 0xb0905a, browThick: 0.032, browTilt: 0.02, browFrown: 0,
+    mouth: 'subtle', mouthW: 1.05, lip: 0xc05f72, nose: NOSE, ears: 1,
+    lines: { smile: 0.35, crow: 0.2 }, blush: 0.2,
   },
 };
 

@@ -23,6 +23,7 @@ import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/col
 import {
   COUNTDOWN_LIGHTS,
   COUNTDOWN_STEP,
+  NET_BOOST_CUT_GRACE,
   NET_GLIDE_TIME_QUANT,
   NET_IDLE_LIMIT,
   NET_IDLE_PROGRESS,
@@ -590,6 +591,8 @@ interface EffectLatch {
   slip: number;
   boost: number;
   slow: number;
+  /** Boost coupé (Sobriété) : tick jusqu'auquel un boost annoncé par l'hôte est ignoré. */
+  cutUntil: number;
 }
 
 /** Fusée / étoile d'un kart local : départ prédit à l'appui, confirmé (ou annulé) par l'hôte. */
@@ -675,7 +678,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       for (let i = 0; i < HISTORY; i++) h.push(neutralInput());
       this.history.push(h);
       this.reconcilers.push(new Reconciler());
-      this.latch.push({ spinout: 0, slip: 0, boost: 0, slow: 0 });
+      this.latch.push({ spinout: 0, slip: 0, boost: 0, slow: 0, cutUntil: -1 });
       this.power.push({ press: false, rocketAt: -1, starAt: -1, rocketEnd: -1, hostRocket: false, hostStar: false });
       this.pendingTrick.push(false);
       this.predicted.push(true);
@@ -997,7 +1000,9 @@ export class ClientRaceDriver implements NetRaceDriver {
     if (s.spinout > L.spinout + 0.05 && k.spinoutTime < s.spinout - 0.1) k.applySpinout(s.spinout / Math.max(0.01, k.effectMult), 1);
     if (s.slip > L.slip + 0.05 && k.slipTime < s.slip - 0.1) k.applySlip(s.slip / Math.max(0.01, k.effectMult), 1);
     if (s.slow > L.slow + 0.05 && k.slowTime < s.slow - 0.1) k.applySlow(s.slow / Math.max(0.01, k.effectMult), s.slowMult);
-    if (s.boost > L.boost + 0.05 && k.boostTime < s.boost - 0.1) k.applyBoost(s.boost, s.boostMult);
+    // Juste après une coupure, un instantané parti avant elle annonce encore l'ancien boost.
+    const cut = this.tick < L.cutUntil;
+    if (!cut && s.boost > L.boost + 0.05 && k.boostTime < s.boost - 0.1) k.applyBoost(s.boost, s.boostMult);
     // Vol plané : l'hôte a refermé ce parachute sans choc reçu ici (paquet perdu, durée max) → on le referme aussi.
     if (res !== 'snap' && k.gliding && (s.flags & F_GLIDE_SPENT) !== 0 && s.glideRamp === k.glideRamp && s.glideTime < k.glideTime - NET_GLIDE_TIME_QUANT) {
       k.syncGlide(true, false, true, k.glideTime, 0, k.glideRamp);
@@ -1005,7 +1010,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     L.spinout = s.spinout;
     L.slip = s.slip;
     L.slow = s.slow;
-    L.boost = s.boost;
+    L.boost = cut ? Math.min(L.boost, s.boost) : s.boost;
     return res === 'unknown' ? 0 : rec.lastError;
   }
 
@@ -1033,6 +1038,9 @@ export class ClientRaceDriver implements NetRaceDriver {
         this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
       }
       // Contact décidé par l'hôte : un objet à usage unique (fauteuil) disparaît ici aussi.
+      if (e.type === 'hit' && e.effect?.kind === 'boostCut' && e.targetId !== undefined && e.targetId < this.localCount) {
+        this.latch[e.targetId].cutUntil = this.tick + Math.ceil(NET_BOOST_CUT_GRACE / TICK_DT);
+      }
       if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
       this.inject(e);
     } else if (msg.t === 'results' && Array.isArray(msg.list)) {

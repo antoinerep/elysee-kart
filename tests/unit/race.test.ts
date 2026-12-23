@@ -15,11 +15,11 @@ function steps(race: RaceManager, seconds: number, inp: KartInput = IDLE): void 
 }
 
 describe('Roster', () => {
-  it('28 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
-    expect(CHARACTERS.length).toBe(28);
+  it('30 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
+    expect(CHARACTERS.length).toBe(30);
     const ids = CHARACTERS.map((c) => c.id).sort();
     expect(ids).toEqual(
-      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'].sort(),
+      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'].sort(),
     );
     for (const c of CHARACTERS) {
       const s = c.stats;
@@ -36,7 +36,7 @@ describe('Roster', () => {
       expect(c.group === 'candidat', c.id).toBe(/^(Déclaré|Pressenti)/.test(c.status));
     }
     expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz', 'washington']);
-    expect(CHARACTERS.filter((c) => c.group === 'ancien').map((c) => c.id)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan']);
+    expect(CHARACTERS.filter((c) => c.group === 'ancien').map((c) => c.id)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly']);
     for (const c of CHARACTERS) if (c.group === 'ancien') expect(c.status, c.id).not.toMatch(/2027/);
     expect(['lepen', 'villepin', 'melenchon', 'riner'].map((id) => familyName(getCharacter(id)))).toEqual(['Le Pen', 'Villepin', 'Mélenchon', 'Riner']);
     expect(familyName(getCharacter('dupontaignan'))).toBe('D.-Aignan'); // le nom entier est coupé dans le salon en ligne
