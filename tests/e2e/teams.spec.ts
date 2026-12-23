@@ -358,6 +358,8 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await expect(page.locator('.tm-lost')).toHaveText(/^J[12] : Place à l’opposition constructive\.$/);
     await expect(page.locator('.tm-col .ptag')).toHaveText(['J1', 'J2']);
     await expect(page.locator('.hud-minimap')).toBeHidden();
+    await page.evaluate(() => window.__game!.showSubtitle('Speaker', 'Victoire !', 3));
+    await expect(page.locator('.pw-subtitle').first()).toBeHidden(); // sinon posé sur les colonnes
     expect(await layoutProblems(page, '.results-box h1, .tm-face, .tm-line, .tm-col, .results .menu-btn')).toEqual([]);
     await page.screenshot({ path: `test-results/coalitions-duo-final-${layout}.png` });
     // Mêmes humains, mêmes camps ; puis « Changer de pilote » reprend au choix de J1, et une course simple n'a plus de bandeau.

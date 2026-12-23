@@ -104,6 +104,8 @@ html.mk-mobile #hud .tm-side .tm-name { display: none; }
 .tm-face canvas { display: block; width: 100%; height: 100%; }
 /* La minimap est dessinée au-dessus du tableau : masquée, sinon elle couvre la colonne de droite. */
 #hud:has(.overlay.results:not(.hidden) > .results-box.teams) .hud-minimap { visibility: hidden; }
+/* À deux, les sous-titres sont au milieu de l'écran, donc sur les colonnes. */
+#hud:is(.split-h, .split-v):has(.overlay.results:not(.hidden) > .results-box.teams) .pw-subtitle { visibility: hidden; }
 .results-box.teams { position: relative; }
 .tm-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .tm-confetti i { position: absolute; top: -30px; width: 10px; height: 16px; border-radius: 2px; background: #fff; font: 900 26px/16px system-ui, sans-serif; text-shadow: none; animation: tm-fall var(--t) var(--d) cubic-bezier(0.3, 0.2, 0.7, 1) both; }
