@@ -40,6 +40,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 35 | En ligne : un joueur dont la page se fige 3 s ou plus est expulsé à tort | haute | faible | **publié le 2026-12-23** (délai de 7 s, temps figé non compté) |
 | 36 | En course, le bouton du son recouvre la fin des bandeaux de pouvoir en haut à droite ; bandeaux longs coupés par « … » | moyenne | faible | à faire |
 | 37 | **Ressemblance des pilotes** (demande du PO) : les 28 visages comparés à des photos publiques ; à corriger surtout Boutin, Poutou, Bayrou, Dupont-Aignan, Hamon, Philippe, Glucksmann, Roussel, Lisnard, Arthaud | haute | moyen | faite, en test avant publication ; encore moyens : Villepin, Lassalle, Attal, Bardella, Macron |
+| 38 | **En ligne : un invité peut être déclaré parti en pleine course** et remplacé par un bot (vu une fois en test, machine chargée) ; trouver la cause, et rendre son kart à un joueur qui revient | haute | moyen | en cours |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
