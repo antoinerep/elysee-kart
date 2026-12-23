@@ -714,8 +714,8 @@ export class LobbyUI {
     const picker = new DriverPicker(wrap, {
       tag: 'button',
       cardClass: local === 1 ? 'net-char2' : 'net-char',
-      // Téléphone en paysage : la grille occupe la moitié droite du salon (net.css).
-      columns: (n) => (window.innerHeight <= 500 ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n)),
+      // Au doigt, en paysage : la grille occupe la moitié droite du salon (net.css).
+      columns: (n) => (window.innerHeight <= 500 && document.documentElement.classList.contains('mk-mobile') ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n)),
       onSelect: (i) => this.view(local, i),
       onPick: (i) => this.pickDriver(local, i),
     });

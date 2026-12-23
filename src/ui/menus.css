@@ -307,7 +307,10 @@ html.mk-mobile .char-keys { display: none; }
   .menu-box:has(> .go-btn) > :is(.track-list, .gp-cups) { flex: 1 0 100%; box-sizing: border-box; }
   .menu-box:has(> .go-btn) > .diff-row > span { display: none; }
   .diff-btn { padding: 4px 9px; font-size: 13px; }
-  #hud .overlay.menu .menu-box > .go-btn { flex: 0 0 auto; margin-inline: 20%; box-shadow: 0 0 0 4px #10132a; }
+  .ghost-row { flex-wrap: nowrap; padding-inline: 0; }
+  .ghost-btn { padding: 5px 6px; font-size: 11px; white-space: nowrap; }
+  #hud .overlay.menu .menu-box > .go-btn { flex: 0 0 auto; order: 2; margin-block: 3px; box-shadow: 0 0 0 4px #10132a; }
+  .menu-box:has(> .go-btn) > .diff-levels { order: 1; } /* variante et tours sur la même ligne */
 }
 
 /* ───────── Bouton 🔊/🔇 (coupe tout le son) ───────── */

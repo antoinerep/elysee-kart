@@ -296,6 +296,12 @@ test('camp complet : pilotes et bouton grisés ; passage en Coalitions avec un c
   await expect(c.getByTestId('net-team-row').locator('[data-team=gauche]')).toBeDisabled();
   await expect(c.locator('.net-char[data-char=hollande]')).toContainText('Rive complète');
   await shots(c, 'complet');
+  // Le même salon sur un téléphone : colonnes et choix du pilote propres au tactile.
+  const { page: m } = await open(browser, `?mobile=1&nosw=1&net=loopback&room=${code}`);
+  await seats(m, 6);
+  await shots(m, 'telephone');
+  await m.close();
+  await seats(host, 5);
   await host.getByTestId('net-mode').selectOption('race');
   await expect(c.getByTestId('net-mode')).toHaveValue('race');
   await pick(c, 'hollande');

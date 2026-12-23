@@ -269,28 +269,35 @@
   .net-public-list { max-height: 104px; margin-top: 4px; }
   .net-adv { margin-top: 2px; font-size: 12px; }
   /*
-   * Salon : à gauche, dans l'ordre, le code, les joueurs, les réglages et le lancement (toujours visible) ; à droite le
+   * Salon au doigt : à gauche, dans l'ordre, le code, les joueurs, les réglages et le lancement (toujours visible) ; à droite le
    * choix du pilote, sur toute la hauteur. Seule la colonne de gauche défile, avec le salon.
    */
-  .net-lobby { overflow: hidden; }
-  .net-room:not(.hidden) { --room-h: calc(100dvh - var(--bar-h) - max(6px, env(safe-area-inset-bottom)) - var(--ek-consent-h, 0px)); box-sizing: border-box; width: 100%; height: var(--room-h); padding-block: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-auto-rows: min-content; column-gap: 12px; }
-  .net-room > * { grid-column: 1; }
-  .net-room > .net-pilot { grid-column: 2; grid-row: 1 / span 13; position: sticky; top: 0; align-self: start; box-sizing: border-box; height: var(--room-h); margin: 0; padding: 6px 0; display: flex; flex-direction: column; }
-  .net-room .net-pilot-head { flex: none; margin-bottom: 4px; }
-  .net-room > .net-pilot > .net-chars { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .net-room > .net-pilot .driver-picker { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .net-room > .net-pilot .dp-bar { flex: none; gap: 5px; margin-bottom: 5px; }
-  .net-room > .net-pilot .dp-bar { flex-wrap: nowrap; justify-content: flex-start; }
-  .net-room > .net-pilot .dp-chip { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 12.5px; margin: 0; }
-  .net-room > .net-pilot .dp-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .net-room > .net-actions { position: sticky; bottom: 0; z-index: 2; margin: 4px 0 0; padding: 5px 0; background: #12152e; }
-  .net-room > .net-actions { flex-wrap: nowrap; }
-  .net-room > .net-actions .net-btn.ghost { border: 2px solid rgba(255, 255, 255, 0.6); }
-  .net-room > .net-actions .net-btn { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: 13px; line-height: 1.1; }
+  html.mk-mobile .net-lobby { overflow: hidden; }
+  html.mk-mobile .net-room:not(.hidden) { --room-h: calc(100dvh - var(--bar-h) - max(6px, env(safe-area-inset-bottom)) - var(--ek-consent-h, 0px)); box-sizing: border-box; width: 100%; height: var(--room-h); padding-block: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-auto-rows: min-content; column-gap: 12px; }
+  html.mk-mobile .net-room > * { grid-column: 1; }
+  html.mk-mobile .net-room > .net-pilot { grid-column: 2; grid-row: 1 / span 13; position: sticky; top: 0; align-self: start; box-sizing: border-box; height: var(--room-h); margin: 0; padding: 6px 0; display: flex; flex-direction: column; }
+  html.mk-mobile .net-room .net-pilot-head { flex: none; margin-bottom: 4px; }
+  html.mk-mobile .net-room > .net-pilot > .net-chars { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.mk-mobile .net-room > .net-pilot .driver-picker { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.mk-mobile .net-room > .net-pilot .dp-bar { flex: none; gap: 5px; margin-bottom: 5px; }
+  html.mk-mobile .net-room > .net-pilot .dp-bar { flex-wrap: nowrap; justify-content: flex-start; }
+  html.mk-mobile .net-room > .net-pilot .dp-chip { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 12.5px; margin: 0; }
+  html.mk-mobile .net-room > .net-pilot .dp-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  html.mk-mobile .net-room > .net-actions { position: sticky; bottom: 0; z-index: 2; margin: 4px 0 0; padding: 5px 0; background: #12152e; }
+  html.mk-mobile .net-room > .net-actions { flex-wrap: nowrap; }
+  html.mk-mobile .net-room > .net-actions .net-btn.ghost { border: 2px solid rgba(255, 255, 255, 0.6); }
+  html.mk-mobile .net-room > .net-actions .net-btn { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: 13px; line-height: 1.1; }
   .net-code { font-size: 26px; letter-spacing: 6px; }
   .net-link { display: none; }
-  .net-room .net-grid2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; }
-  .net-room .net-grid2.teams > .net-settings { grid-column: 1; grid-row: auto; }
+  html:not(.mk-mobile) .net-grid2 { grid-template-columns: 1fr 1.25fr; gap: 12px; }
+  html.mk-mobile .net-room .net-grid2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; }
+  html.mk-mobile .net-room .net-grid2.teams > .net-settings { grid-column: 1; grid-row: auto; }
+  /* Colonne étroite : les rives l'une sous l'autre (l'ordre du document est déjà le bon). */
+  html.mk-mobile .net-room .net-players.teams { grid-template-columns: minmax(0, 1fr); }
+  html.mk-mobile .net-room .net-players.teams > li { grid-area: auto !important; }
+  html.mk-mobile .net-room .net-camp { flex-wrap: wrap; gap: 1px 6px; white-space: normal; }
+  html.mk-mobile .net-room .net-team-row { flex-wrap: wrap; }
+  html.mk-mobile .net-room .net-team-row .team-btn { flex: 1 1 auto; padding: 0 6px; }
   .net-col { gap: 4px; }
   .net-player { padding: 3px 8px; font-size: 14px; }
   .net-pname small { font-size: 10px; }
@@ -302,19 +309,22 @@
   .net-chars .dp-grid { --card-h: 66px; }
   .net-chars .dp-chip { min-height: 44px; }
   /* La fiche reste visible pendant qu'on parcourt la grille. */
-  .net-sheet { flex: none; min-height: 0; gap: 8px; margin-top: 5px; padding: 6px 8px; background: #232845; }
-  .net-room .net-sheet .cd-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .net-room .net-sheet .cd-head b { font-size: 15px; }
-  .net-room .net-sheet .net-detail { flex: 1; min-width: 0; }
-  .net-room .net-sheet .cd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin-top: 2px; }
-  .net-room .net-sheet .cd-stats { gap: 1px 10px; }
-  .net-room .net-sheet .stat { font-size: 11px; }
-  .net-room .net-sheet .stat span { width: 72px; }
-  .net-room .net-sheet .stat-bar i { width: 9px; height: 7px; }
-  .net-room .net-sheet .cd-sig-short { margin: 0; font-size: 11.5px; line-height: 1.15; }
-  .net-room .net-sheet .cd-sig-short .sig-icon { width: 20px; height: 20px; }
-  .net-room .net-sheet .net-pick { padding: 4px 8px; }
-  .net-room .net-emotes-chk { font-size: 12px; }
+  .net-sheet { gap: 8px; margin-top: 5px; padding: 6px 8px; background: #232845; }
+  html:not(.mk-mobile) .net-sheet { position: sticky; bottom: 0; z-index: 2; }
+  .net-sheet .cd-sig-short { margin: 0; }
+  html.mk-mobile .net-room .net-sheet { flex: none; min-height: 0; }
+  html.mk-mobile .net-room .net-sheet .cd-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.mk-mobile .net-room .net-sheet .cd-head b { font-size: 15px; }
+  html.mk-mobile .net-room .net-sheet .net-detail { flex: 1; min-width: 0; }
+  html.mk-mobile .net-room .net-sheet .cd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin-top: 2px; }
+  html.mk-mobile .net-room .net-sheet .cd-stats { gap: 1px 10px; }
+  html.mk-mobile .net-room .net-sheet .stat { font-size: 11px; }
+  html.mk-mobile .net-room .net-sheet .stat span { width: 72px; }
+  html.mk-mobile .net-room .net-sheet .stat-bar i { width: 9px; height: 7px; }
+  html.mk-mobile .net-room .net-sheet .cd-sig-short { margin: 0; font-size: 11.5px; line-height: 1.15; }
+  html.mk-mobile .net-room .net-sheet .cd-sig-short .sig-icon { width: 20px; height: 20px; }
+  html.mk-mobile .net-room .net-sheet .net-pick { padding: 4px 8px; }
+  html.mk-mobile .net-room .net-emotes-chk { font-size: 12px; }
   .net-race-wait { margin: 4px 0; padding: 6px 10px; }
   .net-diag { margin-top: 2px; font-size: 12px; }
 }
@@ -423,7 +433,7 @@
 }
 @media (max-height: 500px) and (max-width: 760px) {
   .net-team-row { flex: 1 0 100%; }
-  .net-room .net-row { flex-wrap: nowrap; }
-  .net-code { font-size: 21px; letter-spacing: 3px; }
-  .net-room > .net-pilot .net-pilot-head > b, .net-room .dp-random-text, .net-room .net-sheet .cd-stats, .net-room .net-sheet small { display: none; }
+  html.mk-mobile .net-room .net-row { flex-wrap: nowrap; }
+  html.mk-mobile .net-code { font-size: 21px; letter-spacing: 3px; }
+  html.mk-mobile .net-room :is(.net-pilot-head > b, .dp-random-text, .net-sheet .cd-stats, .net-sheet small) { display: none; }
 }
