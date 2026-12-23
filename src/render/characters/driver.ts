@@ -43,7 +43,10 @@ export type HairStyle =
   | 'flip'
   | 'longSwept'
   | 'longStraight'
-  | 'feathered';
+  | 'feathered'
+  | 'fringe'
+  | 'cornrows'
+  | 'horseshoe';
 /** `thin` = rectangulaires fines, `roundThin` = rondes fines. */
 export type Glasses = 'round' | 'rect' | 'thin' | 'sun' | 'roundThin';
 export type Collar = 'tie' | 'open' | 'mao' | 'blouse' | 'tee' | 'scarf' | 'jabot';

@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 30 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 36 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -230,6 +230,78 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
     bodyAccessory: (b) => {
       for (const s of [-1, 1]) b.box(0x465862, 0.055, 0.22, 0.025, s * 0.092, 0.4, 0.168, -0.05, 0, s * 0.42);
       for (const y of [0.25, 0.17]) b.sphere(0x1c272d, 0.018, 0, y, 0.172, 1, 1, 0.6, 5, 3);
+    },
+  },
+  // Veste de toile brune sur chemise bleu clair ouverte ; la moustache a du relief.
+  bove: {
+    hair: 0x7d6b5a,
+    hairStyle: 'brushed',
+    hairSide: 0xa79d90,
+    shirt: 0xa9cbe6,
+    collar: 'open',
+    build: 1.1,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) {
+        b.box(0x6d5740, 0.06, 0.22, 0.025, s * 0.1, 0.4, 0.168, -0.05, 0, s * 0.42);
+        b.box(0x4a3828, 0.1, 0.1, 0.03, s * 0.125, 0.2, 0.165, 0.05, s * 0.4);
+      }
+    },
+    headAccessory: (b) => {
+      for (const s of [-1, 1]) {
+        b.add(new THREE.SphereGeometry(1, 6, 4), 0xb8966a, s * 0.07, 0.176, 0.318, 0, s * 0.35, -s * 0.5, 0.095, 0.045, 0.036);
+        b.add(new THREE.SphereGeometry(1, 6, 4), 0xc6a981, s * 0.152, 0.092, 0.276, -0.15, s * 0.5, -s * 1.5, 0.075, 0.036, 0.028);
+      }
+    },
+  },
+  // Pull rouge à col en V sur t-shirt noir, sacoche en bandoulière.
+  besancenot: {
+    hair: 0x3a281c,
+    hairStyle: 'brushed',
+    shirt: 0x24242a,
+    collar: 'blouse',
+    trousers: 0x2c3a55,
+    build: 0.92,
+    bodyAccessory: (b) => {
+      b.limb(0x6b4a2e, 0.018, 0.17, 0.5, 0.1, -0.17, 0.16, 0.18, 4);
+      b.box(0x7d5634, 0.09, 0.17, 0.2, -0.24, 0.12, 0.04);
+    },
+  },
+  // Veste gris-bleu, haut rouge.
+  laguiller: {
+    hair: 0x2b211d,
+    hairStyle: 'fringe',
+    shirt: 0xe03127,
+    collar: 'blouse',
+    build: 0.92,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x9fadbb, 0.055, 0.2, 0.025, s * 0.09, 0.4, 0.168, -0.05, 0, s * 0.42);
+      b.add(new THREE.ConeGeometry(0.075, 0.2, 3), 0xe03127, 0, 0.42, 0.157, Math.PI, 0, 0, 1, 1, 0.3);
+      for (const y of [0.25, 0.17]) b.sphere(0x5d6b78, 0.018, 0, y, 0.172, 1, 1, 0.6, 5, 3);
+    },
+  },
+  cope: { hair: 0x54463b, hairStyle: 'receded', hairTop: 0x7d6754, hairSide: 0x6e6157, shirt: WHITE, collar: 'tie', tie: 0x2457c5, build: 0.94 },
+  hue: { hair: 0x9c9185, hairStyle: 'horseshoe', hairSide: 0xa89d90, glasses: 'round', glassesColor: 0xd9a02a, shirt: WHITE, collar: 'tie', tie: 0xa8322d, build: 1.12,
+    // Relief du collier sous le menton
+    headAccessory: (b) => b.sphere(0xa3968a, 0.1, 0, -0.005, 0.19, 1.6, 0.6, 0.95, 8, 5),
+  },
+  // Tresses tirées en arrière et nouées, veste prune, foulard clair.
+  taubira: {
+    hair: 0x3b3432,
+    hairStyle: 'cornrows',
+    hairSide: 0x57504d,
+    shirt: 0xf6ead2,
+    collar: 'scarf',
+    build: 0.95,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x93406f, 0.055, 0.2, 0.025, s * 0.115, 0.36, 0.165, -0.05, 0, s * 0.35);
+      b.sphere(GOLD, 0.02, 0, 0.2, 0.172, 1, 1, 0.6, 5, 3);
+    },
+    headAccessory: (b) => {
+      // Tresses nouées en chignon bas.
+      b.sphere(0x37302e, 0.13, 0, 0.27, -0.39, 1.1, 0.95, 0.8, 8, 5);
+      b.torus(0x57504d, 0.105, 0.03, 3, 9, 0, 0.27, -0.44, 0.1);
+      b.torus(0x2b2523, 0.05, 0.028, 3, 7, 0, 0.27, -0.475, 0.1);
+      for (const s of [-1, 1]) b.sphere(GOLD, 0.02, s * 0.375, 0.235, 0.0, 1, 1, 1, 5, 4);
     },
   },
 };

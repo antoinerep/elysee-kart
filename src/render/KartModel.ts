@@ -1,6 +1,6 @@
 /**
  * Visuel d'un kart en course : maillages construits par `render/characters` (kart personnalisé +
- * pilote caricatural « bobblehead » des 30 personnages), animés ici à partir de l'état physique
+ * pilote caricatural « bobblehead » des 36 personnages), animés ici à partir de l'état physique
  * (roues, braquage, roulis/dérive, wobble, figures via `trickPivot`, dodelinement de la tête).
  *
  * Estompage (occlusion caméra, v0.2.2) : les matériaux sont PARTAGÉS entre tous les karts ; chaque modèle

@@ -1,5 +1,5 @@
 /**
- * Visages caricaturaux procéduraux des 30 pilotes (style cartoon « bobblehead » affectueux).
+ * Visages caricaturaux procéduraux des 36 pilotes (style cartoon « bobblehead » affectueux).
  *
  * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
  *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
@@ -68,9 +68,10 @@ export interface FaceSpec {
   /**
    * Barbe : 'stubble' = ombre de barbe ; 'saltPepper' = barbe courte bicolore (centre foncé, côtés gris) ;
    * 'short' = barbe courte et nette, joues dégagées ;
+   * 'collar' = collier : mâchoire et menton, lèvre supérieure rasée ; 'droop' = grosse moustache tombante ;
    * Atelier : 'moustache' (moustache seule), 'full' (barbe fournie unie).
    */
-  beard?: { kind: 'stubble' | 'saltPepper' | 'moustache' | 'full' | 'short'; color: number; color2?: number };
+  beard?: { kind: 'stubble' | 'saltPepper' | 'moustache' | 'full' | 'short' | 'collar' | 'droop'; color: number; color2?: number };
 }
 
 const S = (w: number, h: number, d: number, jaw: number, chin: number, cheek: number, crown: number): HeadShape => ({
@@ -329,6 +330,56 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     mouth: 'subtle', mouthW: 1.05, lip: 0xc05f72, nose: NOSE, ears: 1,
     lines: { smile: 0.35, crow: 0.2 }, blush: 0.2,
   },
+  // Visage hâlé, yeux clairs, grosse moustache blonde et grise qui tombe.
+  bove: {
+    skin: 0xe2a57e, shape: S(0.97, 1.1, 0.99, 0.9, 1.03, 0.06, 0.95),
+    eyeColor: 0x6d8f9a, eyeSize: 0.92, eyeGap: 0.335, eyeShape: 'hooded',
+    browColor: 0x8a7054, browThick: 0.046, browTilt: 0.0, browFrown: 0.12,
+    mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 1.1, l: 1.12, p: 1.1 }, ears: 1.05,
+    lines: { forehead: 0.4, crow: 0.55 }, blush: 0.22,
+    beard: { kind: 'droop', color: 0xb8966a, color2: 0xe8dcc4 },
+  },
+  // Visage juvénile rasé de près, sourcils épais, yeux bruns.
+  besancenot: {
+    skin: 0xf0c7a6, shape: S(0.97, 1.03, 0.98, 0.86, 0.99, 0.06, 0.96),
+    eyeColor: 0x4a2f1c, eyeSize: 1.06, eyeGap: 0.335, eyeShape: 'round',
+    browColor: 0x2c1f17, browThick: 0.054, browTilt: 0.02, browFrown: -0.1,
+    mouth: 'smile', mouthW: 0.95, lip: LIP, nose: { w: 0.98, l: 1.02, p: 1 }, ears: 1.2,
+    lines: { smile: 0.15 }, blush: 0.2,
+  },
+  // Visage ovale et doux, yeux bruns, sourire tranquille.
+  laguiller: {
+    skin: 0xf2ccb0, shape: S(0.98, 1.05, 0.98, 0.88, 1.0, 0.07, 0.96),
+    eyeColor: 0x4f3524, eyeSize: 0.96, eyeGap: 0.335, eyeShape: 'round',
+    browColor: 0x33251d, browThick: 0.036, browTilt: 0.02, browFrown: -0.1,
+    mouth: 'smile', mouthW: 1.0, lip: 0xbf5a5c, nose: NOSE, ears: 0.95,
+    lines: { smile: 0.5, crow: 0.35, bags: 0.25 }, blush: 0.12,
+  },
+  // Visage étroit, sourcils sombres, yeux bruns, sourire retenu.
+  cope: {
+    skin: 0xecc09e, shape: S(0.92, 1.1, 0.98, 0.84, 1.03, 0.05, 0.95),
+    eyeColor: 0x3d2a1c, eyeSize: 0.96, eyeGap: 0.325, eyeShape: 'almond',
+    browColor: 0x3d3028, browThick: 0.046, browTilt: -0.02, browFrown: -0.25,
+    mouth: 'smile', mouthW: 1.05, lip: LIP, nose: { w: 1, l: 1.15, p: 1.08 }, ears: 1.1,
+    lines: { smile: 0.4, forehead: 0.3, crow: 0.25 }, blush: 0.08,
+  },
+  // Visage plein et bonhomme, collier de barbe, lunettes claires (drivers.ts).
+  hue: {
+    skin: 0xf0c3a0, shape: S(1.07, 1.02, 1.0, 0.98, 1.0, 0.08, 0.98),
+    eyeColor: 0x57707e, eyeSize: 0.96, eyeGap: 0.335, eyeShape: 'smiling',
+    browColor: 0x8d8074, browThick: 0.042, browTilt: 0.02, browFrown: -0.3,
+    mouth: 'smile', mouthW: 1.0, lip: LIP, nose: { w: 1.08, l: 1, p: 1.05 }, ears: 1.05,
+    lines: { smile: 0.4, crow: 0.4 }, blush: 0.26,
+    beard: { kind: 'collar', color: 0xa3968a, color2: 0xe6ded2 },
+  },
+  // Visage ovale, regard droit, sourcils fins, large sourire : proportions naturelles.
+  taubira: {
+    skin: 0xa86f4a, shape: S(0.99, 1.04, 0.98, 0.9, 1.0, 0.07, 0.97),
+    eyeColor: 0x2e1c12, eyeSize: 1.0, eyeGap: 0.335, eyeShape: 'almond',
+    browColor: 0x2a1c16, browThick: 0.03, browTilt: -0.02, browFrown: -0.3,
+    mouth: 'teeth', mouthW: 1.05, lip: 0x9c4448, nose: NOSE, ears: 0.95,
+    lines: { smile: 0.3 }, blush: 0.06,
+  },
 };
 
 export const GENERIC_FACE: FaceSpec = {
@@ -412,7 +463,7 @@ export function paintFace(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, ox: n
     }
   }
 
-  if (f.beard) paintBeard(ctx, f, X, Y, L);
+  if (f.beard && f.beard.kind !== 'droop') paintBeard(ctx, f, X, Y, L);
 
   // Rides d'expression
   const mw = 0.24 * f.mouthW;
@@ -460,6 +511,7 @@ export function paintFace(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, ox: n
   paintEyes(ctx, f, expr, X, Y, L, dark);
   paintBrows(ctx, f, expr, X, Y);
   paintMouth(ctx, f, expr, X, Y, L, mw);
+  if (f.beard?.kind === 'droop') paintBeard(ctx, f, X, Y, L); // par-dessus la bouche
 
   if (expr === 'ouch') {
     // Goutte de sueur sur la tempe (lisibilité : « aïe »)
@@ -522,6 +574,56 @@ function paintBeard(ctx: FaceCtx, f: FaceSpec, X: Map1, Y: Map1, L: Map1): void 
     ctx.lineTo(X(-1.05), Y(-1.1));
     ctx.closePath();
     ctx.fill();
+    return;
+  }
+  if (b.kind === 'collar') {
+    // Bord haut : favori, joue, puis autour de la bouche ; tout ce qui est dessous est barbu.
+    ctx.fillStyle = css(b.color, 0.97);
+    ctx.beginPath();
+    ctx.moveTo(X(-1.05), Y(0.14));
+    ctx.quadraticCurveTo(X(-0.8), Y(-0.02), X(-0.7), Y(-0.36));
+    ctx.quadraticCurveTo(X(-0.58), Y(-0.64), X(-0.3), Y(-0.63));
+    ctx.quadraticCurveTo(X(0), Y(-0.58), X(0.3), Y(-0.63));
+    ctx.quadraticCurveTo(X(0.58), Y(-0.64), X(0.7), Y(-0.36));
+    ctx.quadraticCurveTo(X(0.8), Y(-0.02), X(1.05), Y(0.14));
+    ctx.lineTo(X(1.05), Y(-1.1));
+    ctx.lineTo(X(-1.05), Y(-1.1));
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = L(0.014);
+    for (let i = 0; i < 90; i++) {
+      const x = -0.8 + r() * 1.6;
+      const y = -0.67 - r() * 0.3 + Math.max(0, Math.abs(x) - 0.55) * 1.2;
+      ctx.strokeStyle = css(r() < 0.6 ? (b.color2 ?? 0xffffff) : mixHex(b.color, 0x3a3028, 0.4), 0.6);
+      ctx.beginPath();
+      ctx.moveTo(X(x), Y(y));
+      ctx.lineTo(X(x * 0.97), Y(y - 0.05));
+      ctx.stroke();
+    }
+    return;
+  }
+  if (b.kind === 'droop') {
+    // Deux gros pans qui passent les coins de la bouche et tombent vers la mâchoire.
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = css(b.color);
+      ctx.beginPath();
+      ctx.moveTo(X(-s * 0.01), Y(-0.25));
+      ctx.quadraticCurveTo(X(s * 0.3), Y(-0.2), X(s * 0.42), Y(-0.42));
+      ctx.quadraticCurveTo(X(s * 0.49), Y(-0.6), X(s * 0.44), Y(-0.76));
+      ctx.quadraticCurveTo(X(s * 0.31), Y(-0.68), X(s * 0.28), Y(-0.52));
+      ctx.quadraticCurveTo(X(s * 0.2), Y(-0.41), X(-s * 0.01), Y(-0.42));
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = L(0.013);
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8;
+        ctx.strokeStyle = css(mixHex(b.color, i % 2 ? 0x4a3420 : (b.color2 ?? 0xffffff), 0.45), 0.8);
+        ctx.beginPath();
+        ctx.moveTo(X(s * (0.03 + t * 0.2)), Y(-0.27 - 0.02 * t));
+        ctx.quadraticCurveTo(X(s * (0.12 + t * 0.27)), Y(-0.35), X(s * (0.2 + t * 0.21)), Y(-0.42 - t * 0.22));
+        ctx.stroke();
+      }
+    }
     return;
   }
   if (b.kind === 'moustache') {

@@ -663,6 +663,131 @@ const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
     }
     b.add(new THREE.TorusGeometry(0.2, 0.08, 6, 10, Math.PI), 0x14c84b, 0, 3.52, -0.1);
   },
+  // Torchon de ferme à gros carreaux olive et paille, noué aux quatre coins
+  bove(b) {
+    const c: Cloth = { ...WING, w: 3.5, d: 2.1, arc: 0.85, nu: 8, nv: 5, hem: false };
+    cloth(b, c, (_u, _v, i, j) => ((i + j) % 2 ? 0x8a8f2a : 0xf3e2a4));
+    for (const u of [-1, 1])
+      for (const v of [0, 1]) {
+        const p = point(c, u, v, new THREE.Vector3());
+        b.sphere(GOLD, 0.13, p.x, p.y, p.z, 1, 1, 1, 7, 5);
+        b.cone(0x8a8f2a, 0.13, 0.36, 6, p.x + u * 0.2, p.y - 0.06, p.z + (0.5 - v) * 0.3, 0, 0, u * 1.9);
+        b.limb(GOLD, 0.022, u * 0.42, 1.05, v ? -0.55 : 0.35, p.x, p.y, p.z, 4);
+      }
+  },
+  // Enveloppe géante, rabat et cachet rouge
+  besancenot(b) {
+    const c: Cloth = { ...WING, w: 3.6, d: 2.05, arc: 0.6, tilt: 0.55, nu: 12, nv: 7 };
+    cloth(b, c, (u, v) => (Math.abs(u) > 0.92 || v < 0.08 || v > 0.93 ? 0xd7263d : v < 0.55 - Math.abs(u) * 0.5 ? 0xfffaf0 : 0xf2e6cb));
+    const q = new Quads();
+    // Plis : rabat en V, puis les deux plis du bas
+    const N = 10;
+    for (const s of [-1, 1])
+      for (let i = 0; i < N; i++) {
+        const [u0, u1] = [i / N, (i + 1) / N];
+        const f = (u: number): number => 0.62 - u * 0.52;
+        q.quad(point(c, s * u0 * 0.92, f(u0), _a, 0.03), point(c, s * u1 * 0.92, f(u1), _b, 0.03), point(c, s * u1 * 0.92, f(u1) + 0.045, _c, 0.03), point(c, s * u0 * 0.92, f(u0) + 0.045, _d, 0.03), 0xb39a6b);
+        const g = (u: number): number => 0.55 + (u - 0.35) * 0.62;
+        const [w0, w1] = [0.35 + u0 * 0.55, 0.35 + u1 * 0.55];
+        q.quad(point(c, s * w0, g(w0), _a, 0.028), point(c, s * w1, g(w1), _b, 0.028), point(c, s * w1, g(w1) + 0.035, _c, 0.028), point(c, s * w0, g(w0) + 0.035, _d, 0.028), 0xcdb98f);
+      }
+    b.addRaw(q.build());
+    const p = point(c, 0, 0.64, new THREE.Vector3(), 0.03);
+    b.cyl(0xd7263d, 0.26, 0.28, 0.07, 14, p.x, p.y, p.z, 0.55);
+    b.cyl(0xf0606e, 0.16, 0.17, 0.09, 12, p.x, p.y + 0.01, p.z, 0.55);
+    lines(b, c, SHROUDS);
+  },
+  // Grand tract : bandeau rouge, colonnes de lignes grises, coin corné (aucun texte)
+  laguiller(b) {
+    const c: Cloth = { ...WING, w: 3.0, d: 2.3, arc: 0.55, tilt: 0.55, nu: 10, nv: 8 };
+    cloth(b, c, () => 0xfffdf4);
+    const q = new Quads();
+    const bar = (u0: number, u1: number, v0: number, v1: number, col: number): void => {
+      const N = 6;
+      for (let i = 0; i < N; i++) patch(q, c, u0 + ((u1 - u0) * i) / N, u0 + ((u1 - u0) * (i + 1)) / N, v0, v1, col);
+    };
+    bar(-0.86, 0.86, 0.07, 0.25, 0xe03127);
+    bar(-0.6, 0.6, 0.31, 0.37, 0x1e1e1e);
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) bar(s * 0.45 - 0.38, s * 0.45 + (i === 5 ? 0.1 : 0.38), 0.45 + i * 0.085, 0.48 + i * 0.085, 0xa3a3a8);
+    q.quad(point(c, 0.72, 1.03, _a, 0.05), point(c, 1.0, 0.8, _b, 0.05), point(c, 0.84, 0.82, _c, 0.22), point(c, 0.72, 0.9, _d, 0.18), 0xe3dcc6);
+    b.addRaw(q.build());
+    lines(b, c, SHROUDS);
+  },
+  // Nappe de crémerie à petits carreaux bleus, une meule de brie posée au milieu
+  cope(b) {
+    const c: Cloth = { ...WING, w: 3.6, d: 1.95, arc: 0.8, nu: 18, nv: 9 };
+    cloth(b, c, (_u, _v, i, j) => (i % 2 && j % 2 ? 0x2457c5 : i % 2 || j % 2 ? 0x9db7ec : WHITE));
+    const g = new PartBuilder();
+    g.add(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 20, 1, false, 0.5, 2 * Math.PI - 0.6), 0xf7d879, 0, 0, 0);
+    g.add(new THREE.CylinderGeometry(0.51, 0.51, 0.04, 20, 1, false, 0.5, 2 * Math.PI - 0.6), 0xfffaec, 0, 0.08, 0);
+    const m = g.build();
+    const p = point(c, 0, 0.5, new THREE.Vector3(), 0.08);
+    m.rotateX(-0.4);
+    m.translate(p.x, p.y, p.z);
+    b.addRaw(m);
+    lines(b, c, SHROUDS);
+  },
+  // Deux ailes de papillon rouge brique, ocelles et bord sombre
+  hue(b) {
+    const q = new Quads();
+    const at = (s: number, a: number, k: number, out: THREE.Vector3): THREE.Vector3 => {
+      // Contour d'une aile : grand lobe devant, petit derrière.
+      const r = (1.25 + 0.55 * Math.cos(a - 0.55) - 0.32 * Math.max(0, Math.cos(2 * a - 3.4))) * k;
+      const x = Math.max(0.02, 0.1 + Math.cos(a) * r * 1.05);
+      const z = Math.sin(a) * r * 0.92;
+      return out.set(s * x, 3.45 + x * 0.42 - x * x * 0.09 + z * 0.35, z - 0.1);
+    };
+    const N = 14;
+    for (const s of [-1, 1])
+      for (let i = 0; i < N; i++) {
+        const [a0, a1] = [-1.5 + (3 * i) / N, -1.5 + (3 * (i + 1)) / N];
+        const rows: [number, number, number][] = [[0, 0.42, 0xffd9a0], [0.42, 0.68, 0xf08a4e], [0.68, 0.9, 0xb93d36], [0.9, 1, 0x3a2430]];
+        for (const [k0, k1, col] of rows) q.quad(at(s, a0, k0, _a), at(s, a0, k1, _b), at(s, a1, k1, _c), at(s, a1, k0, _d), k0 === 0.9 && i % 2 ? 0xffd9a0 : col);
+      }
+    b.addRaw(q.build());
+    for (const s of [-1, 1]) {
+      for (const [a, k, r] of [[0.55, 0.68, 0.2], [-0.8, 0.62, 0.14]]) {
+        const p = at(s, a, k, new THREE.Vector3());
+        b.cyl(0x3a2430, r, r, 0.05, 12, p.x, p.y + 0.05, p.z, 0.36, 0, s * 0.25);
+        b.cyl(0xffd9a0, r * 0.55, r * 0.55, 0.07, 10, p.x, p.y + 0.055, p.z, 0.36, 0, s * 0.25);
+      }
+      for (const a of [0.75, -0.75]) {
+        const p = at(s, a, 0.85, new THREE.Vector3());
+        b.limb(GOLD, 0.022, s * 0.42, 1.05, a > 0 ? 0.35 : -0.55, p.x, p.y, p.z, 4);
+      }
+      b.limb(0x3a2430, 0.02, s * 0.05, 3.85, 0.95, s * 0.35, 4.15, 1.35, 4);
+      b.sphere(0x3a2430, 0.05, s * 0.35, 4.15, 1.35, 1, 1, 1, 6, 4);
+    }
+    b.add(new THREE.CapsuleGeometry(0.11, 1.6, 3, 8), 0x3a2430, 0, 3.5, -0.1, Math.PI / 2 - 0.36);
+  },
+  // Page géante : marge, lignes sans texte, grande plume dorée en travers
+  taubira(b) {
+    const c: Cloth = { ...WING, w: 3.5, d: 1.95, arc: 0.75, nu: 12, nv: 7 };
+    cloth(b, c, (u) => (Math.abs(u) > 0.9 ? 0x283a8f : 0xfbf3dc));
+    const q = new Quads();
+    const N = 8;
+    for (let k = 0; k < 6; k++)
+      for (let i = 0; i < N; i++) {
+        const u0 = -0.8 + (1.6 * i) / N;
+        if (k === 5 && i > 4) continue;
+        patch(q, c, u0, u0 + 1.6 / N, 0.14 + k * 0.14, 0.165 + k * 0.14, 0x9aa6d6);
+      }
+    patch(q, c, 0.62, 0.645, 0.04, 0.96, 0xc8506a);
+    b.addRaw(q.build());
+    // Plume : barbes de part et d'autre du tuyau, posée en diagonale
+    for (let i = 0; i < 11; i++) {
+      const t = i / 10;
+      const u = 0.42 - t * 0.95;
+      const v = 0.8 - t * 0.6;
+      const w = 0.09 + 0.17 * Math.sin(Math.min(1, t * 1.08) * Math.PI) ** 0.7;
+      const p = point(c, u, v, new THREE.Vector3(), 0.07);
+      if (i > 1) for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(1, 6, 4), i % 2 ? 0xe8b93b : 0xf6d271, p.x + s * w * 0.45, p.y + s * w * 0.12, p.z + s * w * 0.75, -0.35, s * 0.35 + 0.5, 0, 0.12, 0.03, w);
+    }
+    const [p0, p1] = [point(c, 0.52, 0.86, new THREE.Vector3(), 0.09), point(c, -0.55, 0.18, new THREE.Vector3(), 0.09)];
+    b.limb(0xfff3cf, 0.028, p0.x, p0.y, p0.z, p1.x, p1.y + 0.02, p1.z, 5);
+    b.sphere(0x283a8f, 0.06, p0.x, p0.y, p0.z, 1, 1, 1, 6, 4);
+    lines(b, c, SHROUDS);
+  },
 };
 
 /** Pilote de l'Atelier (ou inconnu) : les deux couleurs du kart et le motif du capot. */

@@ -96,8 +96,76 @@ function hairOutline(v: HeadView, h: HairShape): [number, number][] {
   return pts;
 }
 
+/** Couronne de cheveux (dessus du crâne nu) : une touffe de chaque côté, au-dessus des oreilles. */
+function sideHair(v: HeadView, h: HairShape, from: number): void {
+  const { g, spec, R } = v;
+  for (const s of [-1, 1]) {
+    const pts: [number, number][] = [];
+    const side = (s * PI) / 2;
+    const end = hairlineAt(h, side);
+    for (let i = 0; i <= 14; i++) {
+      const th = from + ((end - from) * i) / 14;
+      pts.push(project(v, th, side, hairVolumeAt(h, th, side) * Math.min(1, i / 3)));
+    }
+    for (let deg = 90; deg >= 54; deg -= 4) {
+      const ph = (s * deg * PI) / 180;
+      const th = Math.max(from, hairlineAt(h, ph));
+      pts.push(project(v, th, ph, hairVolumeAt(h, th, ph)));
+    }
+    g.fillStyle = hex(spec.hairSide ?? spec.hair);
+    polygon(g, pts);
+    g.fill();
+    g.save();
+    g.clip();
+    g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      g.globalAlpha = 0.4;
+      g.strokeStyle = hex(mixHex(spec.hair, i % 2 ? 0xffffff : 0x000000, 0.4));
+      g.lineWidth = 0.03 * R * v.bold;
+      const ph = (s * (60 + i * 6) * PI) / 180;
+      const th = Math.max(from, hairlineAt(h, ph));
+      const [x0, y0] = project(v, th * 0.96, ph, 0.05);
+      const [x1, y1] = project(v, from + 0.05, side, 0.05);
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0, (y0 + y1) / 2, x1, y1);
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+
+/** Nattes plaquées : tresses claires et raies sombres, du front vers le sommet. */
+function braidLines(v: HeadView, h: HairShape): void {
+  const { g, spec, R } = v;
+  g.lineCap = 'round';
+  for (let deg = -85, i = 0; deg <= 85; deg += 10, i++) {
+    const ph = (deg * PI) / 180;
+    const end = hairlineAt(h, ph);
+    for (const [c, w, dash] of [[mixHex(spec.hair, 0x000000, 0.55), 0.035, false], [mixHex(spec.hair, 0xffffff, 0.3), 0.055, true]] as const) {
+      g.globalAlpha = dash ? 0.75 : 0.9;
+      g.strokeStyle = hex(c);
+      g.lineWidth = w * R * v.bold;
+      if (dash) g.setLineDash([0.05 * R, 0.075 * R]);
+      g.beginPath();
+      for (let j = 0; j <= 8; j++) {
+        const th = end * (0.98 - 0.115 * j);
+        const [x, y] = project(v, th, ph + (dash ? 0.085 : 0), hairVolumeAt(h, th, ph) * 0.9);
+        if (j) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+      g.setLineDash([]);
+    }
+  }
+}
+
 function shapedHair(v: HeadView, h: HairShape): void {
   const { g, spec, cx, cy, R } = v;
+  if (h.from) {
+    sideHair(v, h, h.from * PI);
+    return;
+  }
   const hair = spec.hair;
   const out = hairOutline(v, h);
   g.fillStyle = hex(hair);
@@ -151,7 +219,8 @@ function shapedHair(v: HeadView, h: HairShape): void {
   // Mèches, de la racine vers le sommet.
   g.lineCap = 'round';
   const step = h.fine ? 9 : 12;
-  for (let deg = -84, i = 0; deg <= 84; deg += step, i++) {
+  if (h.rows) braidLines(v, h);
+  else for (let deg = -84, i = 0; deg <= 84; deg += step, i++) {
     const light = i % 3 === 1;
     g.globalAlpha = h.fine ? 0.22 : light ? 0.3 : 0.4;
     g.strokeStyle = hex(light ? mixHex(hair, 0xffffff, 0.45) : mixHex(hair, 0x000000, 0.4));

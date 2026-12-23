@@ -29,6 +29,10 @@ export interface HairShape {
   fine?: boolean;
   /** Boucles arrondies sur le pourtour. */
   curls?: boolean;
+  /** Nattes plaquées : sillons marqués de la racine vers l'arrière. */
+  rows?: boolean;
+  /** Dessus du crâne nu : les cheveux ne commencent qu'à cet angle depuis le sommet (fraction de π). */
+  from?: number;
 }
 
 export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
@@ -97,6 +101,12 @@ export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
     line: [[-180, 0.8], [-90, 0.795], [-62, 0.78], [-55, 0.6], [-47, 0.41], [-37, 0.3], [-26, 0.235], [-14, 0.205], [0, 0.225], [14, 0.265], [27, 0.325], [37, 0.42], [46, 0.57], [57, 0.78], [90, 0.795], [180, 0.8]],
     vol: 0.075, top: 0.075, side: 0.06, back: 0.04, hang: true, strands: 0.62, sweep: 0.6,
   },
+  // Court et lisse, petite frange droite sur le front, haut des oreilles couvert.
+  fringe: { line: [[0, 0.335], [20, 0.33], [38, 0.345], [50, 0.39], [62, 0.46], [74, 0.52], [90, 0.54], [130, 0.62], [180, 0.69]], vol: 0.07, top: 0.13, side: 0.0, back: 0.04, wave: 0.024, freq: 13, sweep: 0.2 },
+  // Nattes fines tirées en arrière, front et tempes dégagés.
+  cornrows: { line: [[0, 0.225], [24, 0.215], [44, 0.26], [60, 0.37], [74, 0.47], [90, 0.52], [130, 0.6], [180, 0.68]], vol: 0.042, top: 0.02, back: 0.03, rows: true },
+  // Couronne de cheveux autour d'un crâne dégarni.
+  horseshoe: { line: [[0, 0.2], [44, 0.2], [54, 0.27], [64, 0.42], [76, 0.52], [90, 0.555], [130, 0.6], [180, 0.67]], vol: 0.05, side: 0.05, back: 0.03, wave: 0.014, freq: 11, from: 0.24 },
 };
 
 const DEG = Math.PI / 180;
@@ -147,6 +157,7 @@ export function hairVolumeAt(h: HairShape, th: number, ph: number): number {
   const z = s * Math.cos(ph);
   const y = Math.cos(th);
   let v = h.vol + (h.top ?? 0) * Math.max(0, y) ** 1.5 + (h.side ?? 0) * x * x + (h.back ?? 0) * Math.max(0, -z);
+  if (h.rows) v += 0.02 * Math.abs(Math.sin(11 * ph)) * Math.min(1, 3 * s);
   if (h.wave) v += h.wave * Math.min(1, 3 * s) * Math.sin((h.freq ?? 7) * ph) * Math.sin((h.freq ?? 7) * th + 0.8 * Math.abs(ph));
   const t = th / hairlineAt(h, ph);
   if (h.hang) {
