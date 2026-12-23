@@ -13,7 +13,7 @@ import {
 } from '../../src/conjugaison/questions';
 import { READY_CE2, SENTENCES } from '../../src/conjugaison/sentences';
 import {
-  CLASSIC_MISTAKES, CONJ_LEVELS, CONJ_PERSONS, CONJ_TENSES, CONJ_TENSE_LABEL, VERBS, verbByName,
+  CLASSIC_MISTAKES, CONJ_LEVELS, CONJ_PERSONS, CONJ_TENSES, VERBS, tenseLabel, verbByName,
   type ConjLevel, type ConjPerson, type ConjTense,
 } from '../../src/conjugaison/verbs';
 
@@ -238,7 +238,7 @@ function referenceLine(infinitive: string, tense: ConjTense, level: ConjLevel): 
     const text = [withPronoun(form, tense, p), ...acceptedForms(verb, tense, p).slice(1)].join(' = ');
     return [isAskable(verb, tense, p, level) ? text : `[${text}]`];
   });
-  return `${infinitive} | ${CONJ_TENSE_LABEL[tense]} | ${cells.join(', ')}`;
+  return `${infinitive} | ${tenseLabel(tense, level)} | ${cells.join(', ')}`;
 }
 
 function renderReference(): string {
@@ -529,6 +529,27 @@ describe('conjugaison : déroulement', () => {
         }
         expect(back.size).toBeGreaterThan(5);
       }
+  });
+
+  it("dit « présent » jusqu'au CM2, « présent de l'indicatif » ensuite, dans la question, la consigne et l'aide", () => {
+    for (const level of CONJ_LEVELS) {
+      const full = level === 'college' || level === 'academie';
+      let courtes = 0;
+      let phrases = 0;
+      for (let seed = 0; seed < 40; seed++)
+        for (const q of play(level, seed, 20, () => 'ok')) {
+          for (const a of q.answers) if (a.hint?.startsWith('Présent')) expect(a.hint.startsWith("Présent de l'indicatif :"), a.hint).toBe(full);
+          if (q.tense !== 'present') continue;
+          expect(q.label.split(' · ')[1]).toBe(full ? "présent de l'indicatif" : 'présent');
+          if (q.instruction === undefined) courtes++;
+          else {
+            phrases++;
+            expect(q.instruction).toBe(`(${q.verb}, ${full ? "présent de l'indicatif" : 'présent'})`);
+          }
+        }
+      expect(courtes).toBeGreaterThan(0);
+      if (level !== 'ce2') expect(phrases).toBeGreaterThan(0);
+    }
   });
 
   it('ne fait rien revenir sans faute', () => {

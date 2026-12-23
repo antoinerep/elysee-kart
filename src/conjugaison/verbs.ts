@@ -18,6 +18,7 @@ export const CONJ_TENSES = [
 ] as const;
 export type ConjTense = (typeof CONJ_TENSES)[number];
 
+/** Noms des temps ; pour l'affichage, passer par `tenseLabel`. */
 export const CONJ_TENSE_LABEL: Readonly<Record<ConjTense, string>> = {
   present: 'présent',
   futur: 'futur',
@@ -32,6 +33,11 @@ export const CONJ_TENSE_LABEL: Readonly<Record<ConjTense, string>> = {
   conditionnelPasse: 'conditionnel passé',
   subjonctifImparfait: 'subjonctif imparfait',
 };
+
+/** Nom du temps affiché à ce niveau. Le subjonctif présent s'apprend au collège : à partir de là, le présent dit son mode. */
+export function tenseLabel(tense: ConjTense, level: ConjLevel): string {
+  return tense === 'present' && (level === 'college' || level === 'academie') ? "présent de l'indicatif" : CONJ_TENSE_LABEL[tense];
+}
 
 /** Niveau où chaque temps apparaît (§5). */
 export const CONJ_TENSE_LEVEL: Readonly<Record<ConjTense, ConjLevel>> = {

@@ -135,6 +135,8 @@ En 50cc au CE2, les bots ne gagnent donc presque rien aux portiques, et leur pil
 | Verbes | Liste A et 1er groupe « CE2 » | + liste B, 2e groupe, reste du 1er groupe | + liste C | + liste D |
 | Phrases à trou | **Jamais** | 1 question sur 3 | 1 sur 3 | 1 sur 3 |
 
+**Nom du présent** : « présent » au CE2 et en CM1-CM2, « présent de l'indicatif » au Collège et à l'Académie, où le subjonctif présent est aussi appris. Vaut pour la question, la consigne et l'aide du bilan.
+
 **Règles propres au CE2**
 - Question en trois éléments seulement : « Jouer · futur · nous ». 32 caractères au plus.
 - Répartition : présent 35 %, futur 25 %, imparfait 20 %, passé composé 20 %.
@@ -409,7 +411,7 @@ Deux lignes au plus, environ 50 caractères. Aucune personne, aucun parti réel 
 | Collège | Il faut que le rapport ___ sur dix pages. (tenir, subjonctif présent) | tienne | tient · tiendra |
 | Collège | Le discours ___ tard et chacun applaudit. (finir, passé simple) | finit | finis · finissait |
 | Collège | L'huissier ___ les clés sur la tribune. (oublier, plus-que-parfait) | avait oublié | avait oublier · avait oubliée |
-| Académie | Tu ___ le café de la séance de nuit. (moudre, présent) | mouds | moud · moules |
+| Académie | Tu ___ le café de la séance de nuit. (moudre, présent de l'indicatif) | mouds | moud · moules |
 | Académie | Ils ___ la question avant le dessert. (résoudre, futur) | résoudront | résoudraient · résolveront |
 | Académie | Quand vous ___ cette loi, il fera jour. (lire, futur antérieur) | aurez lu | auriez lu · avez lu |
 | Académie | On craignait que la séance ne ___ jamais. (finir, subjonctif imparfait) | finît | finit · finisse |

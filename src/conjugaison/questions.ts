@@ -6,7 +6,7 @@
  * portiques, jamais dans le pas de physique (il alloue).
  */
 import {
-  CONJ_PERSONS, CONJ_TENSES, CONJ_TENSE_LABEL, CONJ_TENSE_LEVEL, CLASSIC_MISTAKES, VERBS, verbByName,
+  CONJ_PERSONS, CONJ_TENSES, CONJ_TENSE_LEVEL, CLASSIC_MISTAKES, VERBS, tenseLabel, verbByName,
   type ConjLevel, type ConjPerson, type ConjTense, type Verb,
 } from './verbs';
 import {
@@ -106,13 +106,14 @@ function partners(couples: typeof CE2_COUPLES, verb: Verb, tense: ConjTense, per
 }
 
 /** Aide d'un couple de temps voisins, valable dans les deux sens. */
-function coupleHint(verb: Verb, a: ConjTense, b: ConjTense, person: ConjPerson): string {
+function coupleHint(verb: Verb, a: ConjTense, b: ConjTense, person: ConjPerson, level: ConjLevel): string {
   const slot = PERSON_SLOT[person];
   const has = (t: ConjTense): boolean => a === t || b === t;
   const futureEnd = `-r${FUTURE_ENDINGS[slot]}`;
   const imperfectEnd = `-${IMPERFECT_ENDINGS[slot]}`;
-  if (has('present') && has('futur')) return `Présent : maintenant. Futur (${futureEnd}) : plus tard.`;
-  if (has('present') && has('imparfait')) return `Présent : maintenant. Imparfait (${imperfectEnd}) : autrefois.`;
+  const present = capitalize(tenseLabel('present', level));
+  if (has('present') && has('futur')) return `${present} : maintenant. Futur (${futureEnd}) : plus tard.`;
+  if (has('present') && has('imparfait')) return `${present} : maintenant. Imparfait (${imperfectEnd}) : autrefois.`;
   if (has('futur') && has('conditionnel')) return `Futur : ${futureEnd}. Conditionnel : -r${IMPERFECT_ENDINGS[slot]}.`;
   if (has('imparfait') && has('passeSimple')) return `Imparfait : ${imperfectEnd}. Passé simple : -${pastEnding(verb, person)}.`;
   if (has('subjonctif')) {
@@ -124,7 +125,7 @@ function coupleHint(verb: Verb, a: ConjTense, b: ConjTense, person: ConjPerson):
     return 'Subjonctif imparfait : accent circonflexe. Passé simple : sans accent.';
   }
   const aux = (t: ConjTense): string => `« ${auxiliaryForm(verb.auxiliary, t, person)} »`;
-  return `${capitalize(CONJ_TENSE_LABEL[a])} : ${aux(a)}. ${capitalize(CONJ_TENSE_LABEL[b])} : ${aux(b)}.`;
+  return `${capitalize(tenseLabel(a, level))} : ${aux(a)}. ${capitalize(tenseLabel(b, level))} : ${aux(b)}.`;
 }
 
 /** Fausses réponses possibles, sans doublon, sans réponse juste. L'ordre suit les recettes, pas la priorité. */
@@ -160,7 +161,7 @@ export function wrongAnswers(verb: Verb, tense: ConjTense, person: ConjPerson, l
   const before = out.length;
   if (tense === 'imperatif') add(verb.infinitive, 'R2', "L'impératif se conjugue. L'infinitif, jamais.");
   const addNear = (couples: typeof CE2_COUPLES): void => {
-    for (const t of partners(couples, verb, tense, person, level)) add(conjugate(verb, t, person), 'R2', coupleHint(verb, tense, t, person));
+    for (const t of partners(couples, verb, tense, person, level)) add(conjugate(verb, t, person), 'R2', coupleHint(verb, tense, t, person, level));
   };
   if (level !== 'ce2') addNear(NEXT_COUPLES);
   // Couple pas encore vu, ou formes identiques (il vote, qu'il vote) : couples du CE2.
@@ -236,9 +237,9 @@ function mixRecipes(list: WrongAnswer[], random: Random): WrongAnswer[] {
 
 const personLabel = (tense: ConjTense, person: ConjPerson): string => (tense === 'imperatif' && person === 'tu' ? 'toi' : person);
 
-/** « Jouer · futur · nous ». */
-export function questionLabel(verb: string, tense: ConjTense, person: ConjPerson): string {
-  return `${capitalize(verb)} · ${CONJ_TENSE_LABEL[tense]} · ${personLabel(tense, person)}`;
+/** « Jouer · futur · nous ». Au Collège et à l'Académie : « Jouer · présent de l'indicatif · nous ». */
+export function questionLabel(verb: string, tense: ConjTense, person: ConjPerson, level: ConjLevel): string {
+  return `${capitalize(verb)} · ${tenseLabel(tense, level)} · ${personLabel(tense, person)}`;
 }
 
 /** Une question par verbe, temps et personne : « il » et « elle » comptent pour la même. */
@@ -345,8 +346,8 @@ export class QuestionSource {
       verb: draft.verb,
       tense: draft.tense,
       person: draft.person,
-      label: questionLabel(draft.verb, draft.tense, draft.person),
-      ...(draft.sentence !== undefined && { sentence: draft.sentence, instruction: instructionOf(draft) }),
+      label: questionLabel(draft.verb, draft.tense, draft.person, this.level),
+      ...(draft.sentence !== undefined && { sentence: draft.sentence, instruction: instructionOf(draft, this.level) }),
       answers,
       correctLane,
       full,
@@ -382,7 +383,7 @@ export class QuestionSource {
     const old = free.filter((s) => s.level !== this.level);
     const wantNew = this.random() < CONJ_NEW_SHARE;
     const list = (wantNew ? own : old).length > 0 ? (wantNew ? own : old) : free;
-    return readyDraft(pick(list, this.random));
+    return readyDraft(pick(list, this.random), this.level);
   }
 
   private tryDraw(wantNew: boolean): Draft | null {
@@ -391,7 +392,7 @@ export class QuestionSource {
     if (persons.length === 0) return null;
     const person = pick(pick(persons, this.random), this.random);
     if (this.seen.has(trioKey(verb.infinitive, tense, person))) return null;
-    if (this.level === 'ce2' && questionLabel(verb.infinitive, tense, person).length > CONJ_CE2_MAX_LENGTH) return null;
+    if (this.level === 'ce2' && questionLabel(verb.infinitive, tense, person, this.level).length > CONJ_CE2_MAX_LENGTH) return null;
     const right = conjugate(verb, tense, person);
     if (right === null) return null;
 
@@ -432,11 +433,13 @@ export class QuestionSource {
   private fallback(): Draft {
     const all = this.level === 'ce2' ? READY_CE2 : SENTENCES.filter((s) => isSeen(s.level, this.level));
     const free = all.filter((s) => !this.seen.has(trioKey(s.verb, s.tense, s.person)));
-    return readyDraft(pick(free.length > 0 ? free : all, this.random));
+    return readyDraft(pick(free.length > 0 ? free : all, this.random), this.level);
   }
 }
 
-function readyDraft(q: ReadyQuestion): Draft {
+/** `level` : niveau du joueur ; une phrase d'un niveau précédent prend les mots du sien. */
+function readyDraft(q: ReadyQuestion, level: ConjLevel): Draft {
+  const present = `${capitalize(tenseLabel('present', level))} :`;
   return {
     level: q.level,
     verb: q.verb,
@@ -444,13 +447,13 @@ function readyDraft(q: ReadyQuestion): Draft {
     person: q.person,
     sentence: q.sentence,
     right: q.right,
-    wrong: q.wrong.map(([text, hint]) => ({ text, recipe: 'ecrite', hint })),
+    wrong: q.wrong.map(([text, hint]) => ({ text, recipe: 'ecrite', hint: hint.replace(/^Présent :/, present) })),
     homophone: q.wrong.some(([text]) => soundsLike(text, q.right)),
   };
 }
 
 /** Consigne d'une phrase : « (voter, futur) ». À l'impératif, la personne est précisée. */
-function instructionOf(d: Draft): string {
+function instructionOf(d: Draft, level: ConjLevel): string {
   const who = d.tense === 'imperatif' ? `, ${personLabel(d.tense, d.person)}` : '';
-  return `(${d.verb}, ${CONJ_TENSE_LABEL[d.tense]}${who})`;
+  return `(${d.verb}, ${tenseLabel(d.tense, level)}${who})`;
 }
