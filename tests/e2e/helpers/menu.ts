@@ -63,3 +63,12 @@ export async function openFeatureByKeys(page: Page, f: Feature, key = 'ArrowRigh
   if (entry) await reach(page, `.overlay.title ${entry}`, key);
   await reach(page, button, key);
 }
+
+/** Carte d'un pilote, après avoir ouvert son onglet (« Principaux » ou « Bonus ») s'il est fermé. `root` : la grille voulue. */
+export async function driverCard(page: Page, id: string, how: 'click' | 'tap' = 'click', root = '.char-box'): Promise<Locator> {
+  const card = page.locator(`${root} [data-char="${id}"]`);
+  await expect(card).toBeAttached();
+  if (!(await card.isVisible())) await page.locator(`${root} .dp-tab:not(.on)`)[how]();
+  await expect(card).toBeVisible();
+  return card;
+}

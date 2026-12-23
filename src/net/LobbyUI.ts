@@ -744,7 +744,7 @@ export class LobbyUI {
       tag: 'button',
       cardClass: local === 1 ? 'net-char2' : 'net-char',
       // Au doigt, en paysage : la grille occupe la moitié droite du salon (net.css).
-      columns: (n) => (window.innerHeight <= 500 && document.documentElement.classList.contains('mk-mobile') ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n)),
+      columns: (n) => (window.innerHeight <= 500 && document.documentElement.classList.contains('mk-mobile') ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n, window.innerWidth < 1000 ? 3 : 2)),
       onSelect: (i) => this.view(local, i),
       onPick: (i) => this.pickDriver(local, i),
     });
@@ -755,7 +755,9 @@ export class LobbyUI {
     pick.addEventListener('click', () => this.pickDriver(local, this.viewed[local]));
     this.pickers[local] = picker;
     this.sheets[local] = { detail, pick };
-    wrap.addEventListener('mouseleave', () => this.view(local, this.mineAt[local]));
+    wrap.addEventListener('mouseleave', () => {
+      if (picker.shows(this.mineAt[local])) this.view(local, this.mineAt[local]); // sinon l'onglet consulté se refermerait
+    });
     picker.setDrivers(CHARACTERS);
   }
 

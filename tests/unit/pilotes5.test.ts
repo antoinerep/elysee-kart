@@ -5,7 +5,7 @@ import type { CharacterDef, KartInput, RacerState } from '../../src/core/types';
 import { RaceManager } from '../../src/core/RaceManager';
 import { composeRelais, relaisPartner } from '../../src/core/relais';
 import { composeTeams } from '../../src/core/teams';
-import { CHARACTERS, drawable, familyName, getCharacter, lastNameOf, pickOpponents } from '../../src/data/characters';
+import { CHARACTERS, castOf, drawable, familyName, getCharacter, lastNameOf, pickOpponents } from '../../src/data/characters';
 import { GUEST_IDS, shortName } from '../../src/data/newsLines';
 import { CUSTOM_SIGNATURE_IDS } from '../../src/custom/options';
 import { eventLabel } from '../../src/i18n/labels';
@@ -269,6 +269,16 @@ describe('noms et familles', () => {
     expect(lastNameOf('Zoé')).toBe('Zoé');
     const all = CHARACTERS.map((c) => lastNameOf(c.name));
     expect(new Set(all).size).toBe(CHARACTERS.length);
+  });
+
+  it('deux onglets : 24 principaux (tous les candidats 2027 et neuf figures), 14 bonus', () => {
+    for (const c of CHARACTERS) expect(['main', 'bonus'], c.id).toContain(c.cast);
+    const main = CHARACTERS.filter((c) => castOf(c) === 'main');
+    expect(main).toHaveLength(24);
+    expect(CHARACTERS.filter((c) => c.group === 'candidat' && c.cast !== 'main')).toEqual([]);
+    expect(main.filter((c) => c.group !== 'candidat').map((c) => c.id).sort()).toEqual(['bardella', 'bayrou', 'besancenot', 'hollande', 'laguiller', 'macron', 'royal', 'sarkozy', 'taubira']);
+    expect(castOf(getCharacter(JM))).toBe('bonus');
+    expect(castOf({ ...getCharacter('macron'), custom: true })).toBe('bonus'); // pilote de l'Atelier
   });
 
   it('Durif parmi les candidats de 2027, Jean-Marie Le Pen parmi les anciens', () => {

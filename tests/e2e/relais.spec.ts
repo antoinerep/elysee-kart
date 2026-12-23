@@ -3,7 +3,7 @@
  * final, seul puis à deux sur un kart, « Nouveau relais », « Rejouer », aucun record, rendu au passage.
  */
 import { test, expect, devices, type Page } from '@playwright/test';
-import { openFeature, openFeatureByKeys } from './helpers/menu';
+import { driverCard, openFeature, openFeatureByKeys } from './helpers/menu';
 
 const LAST_RACE = 'elysee-kart.last-race.v1';
 
@@ -225,7 +225,7 @@ test('à deux sur un kart : plein écran, rôles inversés à chaque passage, 4 
   await expect(page.locator('.split-row')).toBeHidden();
   await page.locator('.char-card[data-char=philippe]').click();
   await expect(title).toHaveText('Joueur 2 : tu prends le relais');
-  await page.locator('.char-card[data-char=washington]').click();
+  await (await driverCard(page, 'washington')).click();
   await expect(title).toHaveText('Relais : choisissez votre circuit');
   await page.locator('.track-card').first().click();
   await page.locator('.go-btn:not(.gp-go)').click();
@@ -343,7 +343,7 @@ test.describe('téléphone', () => {
       await page.locator('.overlay:not(.hidden) .menu-back').tap();
       await openFeature(page, 'relais', 'tap');
       for (const c of ['philippe', 'washington']) {
-        await page.locator(`.char-card[data-char=${c}]`).tap();
+        await (await driverCard(page, c, 'tap')).tap();
         await page.locator('.pick-btn').tap();
       }
       await expect(page.locator('.relais-lap-btn')).toHaveCount(2);

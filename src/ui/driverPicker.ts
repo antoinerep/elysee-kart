@@ -1,14 +1,14 @@
 /**
  * Grille de choix du pilote, commune à l'écran « Choisis ton pilote » (1 ou 2 joueurs) et au salon en ligne :
- * portraits sur la couleur du kart, filtres par famille, « Au hasard », pilotes pris grisés avec une étiquette.
+ * portraits sur la couleur du kart, onglets « Principaux » et « Bonus », « Au hasard », pilotes pris grisés avec une étiquette.
  * Prévue pour 38 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16, DESIGN §4).
  *
  * Les pilotes sont désignés par leur indice : `base` puis `customs`, puis la carte « + Mon pilote » (`plusIndex`).
  * Au doigt : le 1er appui montre, le 2e sur la même carte valide. Tout passe par `click` : un défilement ne choisit rien.
  */
-import type { CharacterDef, CharacterGroup } from '../core/types';
+import type { CharacterDef, DriverCast } from '../core/types';
 import type { MenuAction } from '../core/Input';
-import { drawable, familyName } from '../data/characters';
+import { castOf, drawable, familyName } from '../data/characters';
 import { campOf } from '../core/teams';
 import { CAMP_LABELS } from './teamTexts';
 import { driverPortrait } from './driverPortrait';
@@ -18,24 +18,20 @@ import { t } from '../i18n';
 import { quoted } from '../i18n/lines';
 import { categoryName, characterStatus, sigDescription, sigName, sigShort } from '../i18n/names';
 
-export type DriverFilter = 'all' | CharacterGroup;
-const FILTERS: readonly { id: DriverFilter; label: string }[] = [
-  { id: 'all', label: t('filter.all') },
-  { id: 'candidat', label: '2027' },
-  { id: 'ancien', label: t('filter.past') },
-  { id: 'invite', label: t('filter.guests') },
+const TABS: readonly { id: DriverCast; label: string }[] = [
+  { id: 'main', label: t('cast.main') },
+  { id: 'bonus', label: t('cast.bonus') },
 ];
 /** Citation plus longue que cela (caractères, guillemets compris) : écrite plus petit, pour rester dans la colonne des stats. */
 const QUOTE_LONG = 34;
 const RANDOM_LABEL = t('menu.random');
-/** Au-delà de ce nombre de cartes (hors pilotes perso), la grille passe à 10 colonnes, puis à 11 : toujours 3 rangées, jusqu'à 33 cartes. */
-const COMPACT_MAX_CARDS = 18;
-const DENSE_MAX_CARDS = 30;
-const FULL_MAX_CARDS = 33;
+/** Moins de colonnes que cela donnerait des cartes trop larges. */
+const MIN_WIDE_COLUMNS = 8;
+let pickerCount = 0;
 
-/** Colonnes de la grille sur ordinateur, pour `n` cartes hors pilotes perso. */
-export function wideColumns(n: number): number {
-  return n > FULL_MAX_CARDS ? 13 : n > DENSE_MAX_CARDS ? 11 : n > COMPACT_MAX_CARDS ? 10 : 9;
+/** Colonnes de la grille sur ordinateur, pour que l'onglet le plus rempli (`n` cartes) tienne en `rows` rangées. */
+export function wideColumns(n: number, rows = 3): number {
+  return Math.max(MIN_WIDE_COLUMNS, Math.ceil(n / rows));
 }
 
 const STAT_LABELS: readonly [keyof CharacterDef['stats'], string][] = [
@@ -115,7 +111,7 @@ export interface DriverPickerOptions {
   gridClass?: string;
   /** Carte « + Mon pilote » après le dernier pilote. */
   plus?: boolean;
-  /** Nombre de colonnes voulu pour `n` cartes (relu à chaque `layout()`). */
+  /** Nombre de colonnes voulu pour `n` cartes, celles de l'onglet le plus rempli hors pilotes perso (relu à chaque `layout()`). */
   columns: (n: number) => number;
   /** Pilote montré : survol, flèches, 1er appui, tirage. */
   onSelect: (i: number) => void;
@@ -130,13 +126,16 @@ export class DriverPicker {
   private base: CharacterDef[] = [];
   private customs: CharacterDef[] = [];
   private cards: HTMLElement[] = [];
+  /** Barre du haut, dans l'ordre : les deux onglets, puis « Au hasard ». */
   private chips: HTMLElement[] = [];
-  private filter: DriverFilter = 'all';
+  private tab: DriverCast = 'main';
+  /** Dernier pilote montré dans chaque onglet : on le retrouve en y revenant. */
+  private lastIn: Partial<Record<DriverCast, number>> = {};
   private cols = 1;
   /** Rangées de la grille visible (indices), dans l'ordre affiché. */
   private rows: number[][] = [];
   private sel = 0;
-  /** Curseur clavier dans la barre de filtres (-1 = dans la grille). */
+  /** Curseur clavier dans la barre du haut (-1 = dans la grille). */
   private barAt = -1;
   private taken: (string | null)[] = [];
   private tapped = -1;
@@ -155,6 +154,8 @@ export class DriverPicker {
     this.bar.className = 'dp-bar';
     this.grid = document.createElement('div');
     this.grid.className = `dp-grid ${o.gridClass ?? ''}`;
+    this.grid.id = `dp-grid-${++pickerCount}`;
+    this.grid.setAttribute('role', 'tabpanel');
     this.root.append(this.bar, this.grid);
     parent.appendChild(this.root);
     window.addEventListener('pointerdown', (e) => (this.pointer = e.pointerType), true);
@@ -177,6 +178,7 @@ export class DriverPicker {
     this.customs = [...customs];
     this.taken = [];
     this.tapped = -1;
+    this.lastIn = {};
     this.cards = this.list.map((c, i) => this.driverCard(c, i));
     if (this.o.plus) this.cards.push(this.plusCard());
     // Ordre affiché : pilotes, « + Mon pilote », puis les pilotes perso sur leur propre rangée.
@@ -184,7 +186,7 @@ export class DriverPicker {
     this.grid.replaceChildren(...order);
     this.badges();
     this.buildBar();
-    this.setFilter(this.filter);
+    this.showTab(this.tab);
     this.select(Math.min(this.sel, this.cards.length - 1));
     if (this.shown) this.paint();
   }
@@ -241,7 +243,10 @@ export class DriverPicker {
     const chip = (label: string, run: () => void, cls: string): HTMLElement => {
       const b: HTMLElement = document.createElement(this.o.tag);
       if (b instanceof HTMLButtonElement) b.type = 'button';
-      else b.setAttribute('role', 'button');
+      else {
+        b.setAttribute('role', 'button');
+        b.tabIndex = -1; // flèches et Entrée passent par `nav`
+      }
       b.className = `dp-chip ${cls}`;
       b.innerHTML = label;
       b.addEventListener('click', () => {
@@ -250,50 +255,91 @@ export class DriverPicker {
       });
       return b;
     };
-    this.chips = FILTERS.filter((f) => f.id === 'all' || this.base.some((c) => c.group === f.id)).map((f) => {
-      const b = chip(f.label, () => this.setFilter(f.id, true), 'dp-filter');
-      b.dataset.filter = f.id;
+    const tabs = document.createElement('div');
+    tabs.className = 'dp-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', t('menu.pickDriver'));
+    this.chips = TABS.map(({ id, label }, k) => {
+      const n = this.list.filter((c) => castOf(c) === id).length;
+      const b = chip(`${label} <span class="dp-count">${n}</span>`, () => this.showTab(id, true), 'dp-tab');
+      b.dataset.tab = id;
+      b.id = `${this.grid.id}-${id}`;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-label', t('cast.count', { name: label, n }));
+      b.setAttribute('aria-controls', this.grid.id);
+      if (this.o.tag === 'button')
+        b.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          const to = this.chips[1 - k];
+          to.focus();
+          to.click();
+        });
       return b;
     });
+    tabs.append(...this.chips);
     const dice = chip(`<span aria-hidden="true">🎲</span><span class="dp-random-text"> ${RANDOM_LABEL}</span>`, () => this.random(), 'dp-random');
     dice.setAttribute('aria-label', RANDOM_LABEL);
     dice.title = RANDOM_LABEL;
     this.chips.push(dice);
-    this.bar.replaceChildren(...this.chips);
+    this.bar.replaceChildren(tabs, dice);
   }
 
-  /** Affiche une famille. `follow` : si le pilote montré n'en fait pas partie, montre le premier de la famille. */
-  setFilter(f: DriverFilter, follow = false): void {
-    this.filter = f === 'all' || this.base.some((c) => c.group === f) ? f : 'all';
-    this.chips.forEach((b) => {
-      const on = b.dataset.filter === this.filter;
+  /** Affiche un onglet. `follow` : montre aussi un de ses pilotes, le dernier vu ici ou le premier libre. */
+  private showTab(id: DriverCast, follow = false): void {
+    this.tab = id;
+    for (const b of this.chips) {
+      if (!b.dataset.tab) continue;
+      const on = b.dataset.tab === id;
       b.classList.toggle('on', on);
-      if (b.dataset.filter) b.setAttribute('aria-pressed', String(on));
-    });
+      b.setAttribute('aria-selected', String(on));
+      if (this.o.tag === 'button') b.tabIndex = on ? 0 : -1;
+      if (on) this.grid.setAttribute('aria-labelledby', b.id);
+    }
     this.layout();
     this.grid.scrollTop = 0;
     const visible = this.rows.flat();
-    if (follow && !visible.includes(this.sel)) this.o.onSelect(visible[0]);
+    if (!follow || visible.length === 0 || visible.includes(this.sel)) return;
+    this.o.onSelect(this.lastIn[id] ?? visible.find((i) => this.available(i)) ?? visible[0]);
+  }
+
+  /** La carte `i` est dans l'onglet affiché. */
+  shows(i: number): boolean {
+    return this.rows.some((r) => r.includes(i));
+  }
+
+  /** Pilote libre suivant dans l'onglet affiché (proposition faite au joueur 2), -1 s'il n'y en a pas. Jamais un `neverDrawn`. */
+  nextFree(i: number): number {
+    const l = this.rows.flat();
+    const at = l.indexOf(i);
+    return [...l.slice(at + 1), ...l.slice(0, Math.max(0, at))].find((j) => this.available(j) && drawable(this.list[j])) ?? -1;
+  }
+
+  private tabOf(i: number): DriverCast {
+    const c = this.list[i];
+    return c ? castOf(c) : 'bonus'; // « + Mon pilote »
   }
 
   /** Colonnes et rangées : la même valeur sert à la grille CSS et aux flèches. */
   layout(): void {
     const plus = this.plusIndex;
-    const all = this.base.map((_, i) => i);
-    if (plus >= 0) all.push(plus);
+    const main: number[] = [];
+    const bonus: number[] = [];
+    this.base.forEach((c, i) => (castOf(c) === 'main' ? main : bonus).push(i));
+    if (plus >= 0) bonus.push(plus);
     const customs = this.customs.map((_, k) => this.base.length + k);
-    this.cols = Math.max(1, this.o.columns(all.length));
+    this.cols = Math.max(1, this.o.columns(Math.max(main.length, bonus.length)));
     const chunk = (l: number[]): number[][] => Array.from({ length: Math.ceil(l.length / this.cols) }, (_, r) => l.slice(r * this.cols, (r + 1) * this.cols));
-    const main = this.filter === 'all' ? all : this.base.flatMap((c, i) => (c.group === this.filter ? [i] : []));
-    this.rows = [...chunk(main), ...(this.filter === 'all' ? chunk(customs) : [])];
+    const tabs = { main: chunk(main), bonus: [...chunk(bonus), ...chunk(customs)] };
+    this.rows = tabs[this.tab];
     const visible = new Set(this.rows.flat());
     this.cards.forEach((c, i) => {
       c.classList.toggle('hidden', !visible.has(i));
       c.style.gridColumnStart = i === customs[0] ? '1' : '';
     });
     this.root.style.setProperty('--cols', String(this.cols));
-    // Hauteur calculée sur la grille complète : filtrer ne fait bouger ni les cartes ni la fiche.
-    this.root.style.setProperty('--rows', String(chunk(all).length + chunk(customs).length));
+    // Hauteur de l'onglet le plus haut : changer d'onglet ne fait bouger ni les cartes ni la fiche.
+    this.root.style.setProperty('--rows', String(Math.max(tabs.main.length, tabs.bonus.length)));
   }
 
   /** L'écran vient de s'afficher : grille recalculée, pilote montré visible, portraits manquants mis en file. */
@@ -312,9 +358,12 @@ export class DriverPicker {
     queuePortraits(order.map((i) => ({ driver: l[i], host: this.cards[i].firstElementChild as HTMLElement })).filter((j) => !j.host.querySelector('canvas')));
   }
 
-  /** Marque la carte montrée (sans rappeler `onSelect`). */
+  /** Marque la carte montrée (sans rappeler `onSelect`) et ouvre son onglet. */
   select(i: number): void {
     this.sel = i;
+    const tab = this.tabOf(i);
+    this.lastIn[tab] = i;
+    if (tab !== this.tab) this.showTab(tab);
     this.cards.forEach((c, j) => c.classList.toggle('selected', j === i));
     this.reveal();
   }
@@ -382,7 +431,7 @@ export class DriverPicker {
     this.cards[i]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
   }
 
-  /** « Au hasard » : montre un autre pilote libre parmi ceux affichés (hors `neverDrawn`) ; il reste à valider. */
+  /** « Au hasard » : montre un autre pilote libre de l'onglet affiché (hors `neverDrawn`) ; il reste à valider. */
   random(): void {
     const pool = this.rows.flat().filter((i) => i !== this.sel && this.available(i) && drawable(this.list[i]));
     if (pool.length === 0) return;
@@ -403,13 +452,12 @@ export class DriverPicker {
     if (a === 'back') return false;
     if (this.barAt >= 0) {
       const n = this.chips.length;
-      if (a === 'left' || a === 'right') this.setBar((this.barAt + (a === 'left' ? n - 1 : 1)) % n);
-      else if (a === 'confirm') {
-        const dice = this.barAt === n - 1;
-        const at = this.barAt;
-        this.chips[at].click();
-        if (!dice) this.setBar(at); // après « Au hasard », le curseur est sur le pilote tiré : Entrée le valide
-      } else {
+      if (a === 'left' || a === 'right') {
+        this.setBar((this.barAt + (a === 'left' ? n - 1 : 1)) % n);
+        const tab = TABS[this.barAt]; // undefined : « Au hasard »
+        if (tab) this.showTab(tab.id, true);
+      } else if (a === 'confirm') this.chips[this.barAt].click(); // le curseur revient sur le pilote montré ou tiré : Entrée le valide
+      else {
         const row = a === 'up' ? this.rows[this.rows.length - 1] : this.rows[0];
         this.setBar(-1);
         if (row && !row.includes(this.sel)) this.o.onSelect(row[Math.min(this.colOf(this.sel), row.length - 1)]);
@@ -424,7 +472,7 @@ export class DriverPicker {
       const r = this.rows.findIndex((row) => row.includes(this.sel)) + (a === 'up' ? -1 : 1);
       const row = this.rows[r];
       if (row) this.o.onSelect(row[Math.min(this.colOf(this.sel), row.length - 1)]);
-      else this.setBar(Math.max(0, this.chips.findIndex((b) => b.dataset.filter === this.filter)));
+      else this.setBar(TABS.findIndex((x) => x.id === this.tab));
     }
     return true;
   }

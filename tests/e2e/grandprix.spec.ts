@@ -4,7 +4,7 @@
  * rechargement ; reprise d'une coupe interrompue.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { openFeature } from './helpers/menu';
+import { driverCard, openFeature } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -209,7 +209,7 @@ test.describe('Grand Prix', () => {
     await page.locator('.gp-player-btn').nth(1).click();
     await page.locator('.gp-cup-france').click();
     await page.locator('.char-card', { hasText: 'Philippe' }).click();
-    await page.locator('.char-card', { hasText: 'Le Pen' }).click();
+    await (await driverCard(page, 'lepen')).click();
     await page.waitForFunction(() => (window.__game!.gp as { racing: boolean }).racing, null, { timeout: 20_000 });
     expect(await page.evaluate(() => window.__game!.split.players)).toBe(2);
     const d = await gp(page);

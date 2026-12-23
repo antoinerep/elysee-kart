@@ -40,7 +40,7 @@ async function open(browser: Browser, locale: string, [w, h]: readonly [number, 
 const problems = (page: Page, lang: Lang): Promise<string[]> =>
   page.evaluate((lang) => {
     // Pseudo tiré au hasard (`.ws-slot`), noms propres et phrases d'origine (vraies citations, suivies de leur traduction).
-    let names = 'Élysée|ÉLYSÉE|KARTINÉO|République|Nouvelle Énergie|Reconquête|La France humaniste|Les Écologistes|Édouard|Mélenchon|Raphaël|Éric|François|Ségolène|Valérie|Pécresse|Benoît|Français|Le Pen|de Villepin|Pavés du Nord|Monistrol-sur-Loire|Circuit des Deux Fleuves|Sentiers du Bilhard|Grand Prix de l’Étoile|Corniche de la Bonne Mère|Rallye de la Grand-Place|[“„][^”“]*[”“] \\((translation|Übersetzung): |[“„][^”“]*[”“] \\(gleichzeitig\\)';
+    let names = 'Élysée|ÉLYSÉE|KARTINÉO|République|Nouvelle Énergie|Reconquête|La France humaniste|Les Écologistes|Édouard|Mélenchon|Raphaël|Éric|François|Ségolène|Valérie|Pécresse|Benoît|José Bové|Bové|Copé|Français|Le Pen|de Villepin|Pavés du Nord|Monistrol-sur-Loire|Circuit des Deux Fleuves|Sentiers du Bilhard|Grand Prix de l’Étoile|Corniche de la Bonne Mère|Rallye de la Grand-Place|[“„][^”“]*[”“] \\((translation|Übersetzung): |[“„][^”“]*[”“] \\(gleichzeitig\\)';
     for (const x of window.__game!.racers) names += `|${x.character.name}|${x.character.name.split(' ').pop()}`;
     const proper = new RegExp(names, 'gi');
     const common = String.raw`\b(le|la|les|une|et|pour|avec|dans|sur|ton|tes|votre|vous|joueurs?|tours?|pilotes?|Fermer|Retour|Annuler|Jouer|Course|Choisir|aucun|TOUR|RECORD DU|Objet|Vitesse)\b|[àâçéèêëîïôùûœÀÂÇÉÈÊÎÔÛŒ«»]`;
@@ -94,6 +94,9 @@ for (const lang of Object.keys(LANGS) as Lang[]) for (const size of SIZES)
       await expect(page.locator('.ek-back:visible')).toHaveText(WORDS[lang].back);
       await check(f);
       if (f === 'race') {
+        await page.locator('.char-box [data-tab=bonus]').click();
+        await check('race, bonus');
+        await page.locator('.char-box [data-tab=main]').click();
         await page.locator('.char-card').nth(4).click();
         if (await page.locator('.pick-btn').isVisible()) await page.locator('.pick-btn').click();
         await expect(page.locator('.track-list')).toBeVisible();

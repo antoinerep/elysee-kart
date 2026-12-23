@@ -99,7 +99,7 @@
 .net-pilot { margin-top: 10px; }
 .net-pilot > b { display: block; margin-bottom: 6px; }
 /* Grille et fiche : src/ui/driverPicker.css. Ici le pilote retenu garde un cadre plein, le pilote montré un cadre clair. */
-.net-chars .dp-grid { --card-h: 78px; min-height: 0; }
+.net-chars .dp-grid { --card-h: 90px; min-height: 0; }
 .net-chars .dp-grid > .selected { border-color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.16); box-shadow: none; }
 .net-chars .dp-grid > .mine { border-color: #ffd23f; background: rgba(255, 210, 63, 0.25); }
 .net-chars2 .dp-grid > .mine { border-color: #3fd1ff; background: rgba(63, 209, 255, 0.25); }
@@ -281,7 +281,9 @@
   html.mk-mobile .net-room > .net-pilot .driver-picker { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   html.mk-mobile .net-room > .net-pilot .dp-bar { flex: none; gap: 5px; margin-bottom: 5px; }
   html.mk-mobile .net-room > .net-pilot .dp-bar { flex-wrap: nowrap; justify-content: flex-start; }
-  html.mk-mobile .net-room > .net-pilot .dp-chip { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 12.5px; margin: 0; }
+  html.mk-mobile .net-room > .net-pilot .dp-chip { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 13px; gap: 5px; }
+  html.mk-mobile .net-room > .net-pilot .dp-tabs { flex: 1; gap: 5px; }
+  html.mk-mobile .net-room > .net-pilot .dp-random { flex: none; min-width: 44px; padding: 0 8px; }
   html.mk-mobile .net-room > .net-pilot .dp-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   html.mk-mobile .net-room > .net-actions { position: sticky; bottom: 0; z-index: 2; margin: 4px 0 0; padding: 5px 0; background: #12152e; }
   html.mk-mobile .net-room > .net-actions { flex-wrap: nowrap; }
@@ -423,7 +425,7 @@
 .net-team-row .team-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .net-room.teams .dp-face { border-bottom-width: 2px; }
 .net-room.teams .dp-grid .char-name { margin-top: 0; line-height: 14px; }
-.net-room.teams .net-chars .dp-grid { --card-h: 84px; }
+.net-room.teams .net-chars .dp-grid { --card-h: 96px; }
 .net-room.teams .team-badge.sans-boussole { margin-inline: -2px; font-size: clamp(6.5px, 12.4cqi, 11px); letter-spacing: -0.05em; }
 @container (max-width: 52px) { .net-room.teams .team-badge.sans-boussole { white-space: normal; line-height: 1; font-size: 8px; } } /* 2 joueurs dans une petite fenêtre : sur deux lignes */
 @media (max-width: 760px) { .net-duo-box { grid-template-columns: minmax(0, 1fr); } .net-duo-fields { flex-direction: row; } }

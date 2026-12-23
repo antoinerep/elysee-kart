@@ -4,7 +4,7 @@
  *  - `?net=loopback-rtc` : vrai WebRTC signalé par BroadcastChannel → valide le canal `fast` pré-négocié.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { openFeature } from './helpers/menu';
+import { driverCard, openFeature } from './helpers/menu';
 
 // WebRTC entre deux onglets sans STUN : candidats ICE en IP locale (pas d'obfuscation mDNS).
 test.use({ launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -105,7 +105,7 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     const chars = hn.players!.map((p) => p.char);
     expect(new Set(chars).size).toBe(2);
     // Le client choisit un pilote déjà pris → refusé
-    await guest.locator(`.net-char[data-char="${chars[0]}"]`).click();
+    await (await driverCard(guest, chars[0], 'click', '[data-testid=net-chars]')).click();
     await guest.waitForTimeout(400);
     expect((await net(host)).players![1].char).not.toBe(chars[0]);
     // Salon neuf : circuit tiré au hasard (jamais le circuit d'essai), le même affiché chez l'invité.
