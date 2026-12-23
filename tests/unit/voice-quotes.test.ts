@@ -42,7 +42,7 @@ const core = (s: string): string => {
 
 function allLines(id: string): string[] {
   const v = VOICE_LINES[id];
-  return [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])];
+  return [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? []), ...Object.values(v.versus ?? {})];
 }
 
 describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pilotes-2.md, docs/research-ecologistes.md)', () => {
@@ -171,7 +171,7 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
     expect(v.hurt![0]).toBe(quote);
     for (const k of ['start', 'signature', 'overtake', 'hit', 'win'] as const) expect(v[k]).not.toContain(quote);
     // Tic de langage : environ une réplique inventée sur deux, jamais accolé à la citation.
-    const made = allLines('jmlepen').filter((l) => l !== quote);
+    const made = allLines('jmlepen').filter((l) => l !== quote && l !== v.versus!.lepen);
     const tic = made.filter((l) => l.includes('n’est-ce pas')).length / made.length;
     expect(tic).toBeGreaterThanOrEqual(0.4);
     expect(tic).toBeLessThanOrEqual(0.6);

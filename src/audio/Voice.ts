@@ -415,6 +415,8 @@ export class VoiceEngine {
   private readonly voiceCache = new Map<string, VoiceLike | null>();
   private ctx: VoiceContext | null = null;
   private readonly prevRanks = new Map<number, number>();
+  /** Pilotes ayant déjà dit leur réplique `versus` dans cette course. */
+  private readonly versusSaid = new Set<number>();
   private lastEvent: unknown = null;
   private time = 0;
   private paused = false;
@@ -517,6 +519,7 @@ export class VoiceEngine {
     this.speakerNext.clear();
     this.announceNext.clear();
     this.prevRanks.clear();
+    this.versusSaid.clear();
     if (clearContext) this.ctx = null;
     this.nextGlobal = 0;
   }
@@ -760,9 +763,27 @@ export class VoiceEngine {
     this.play(head);
   }
 
+  /** Répliques entre deux rivaux précis (`versus`) : une fois par course et par sens, à portée du joueur. */
+  private trackVersus(racers: readonly VoiceRacer[]): void {
+    for (const r of racers) {
+      const versus = VOICE_LINES[r.character.id]?.versus;
+      if (!versus || r.rank === undefined || this.versusSaid.has(r.id)) continue;
+      const before = this.prevRanks.get(r.id);
+      if (before === undefined) continue;
+      for (const v of racers) {
+        const text = versus[v.character.id];
+        const vBefore = this.prevRanks.get(v.id);
+        if (!text || v.rank === undefined || vBefore === undefined || before <= vBefore || r.rank >= v.rank) continue;
+        const priority = Math.max(this.priorityOf(r.id), this.priorityOf(v.id));
+        if (priority >= VOICE_PRIORITY.near && this.sayText(r.character.id, text, { kind: 'overtake', racerId: r.id, priority })) this.versusSaid.add(r.id);
+      }
+    }
+  }
+
   private trackOvertakes(): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    this.trackVersus(ctx.racers);
     const me = ctx.playerId;
     const p = this.racer(me);
     for (const r of ctx.racers) {

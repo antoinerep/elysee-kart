@@ -33,6 +33,8 @@ export interface CharacterVoiceLines {
   start?: string[];
   /** Optionnel : part (0..1) des tirages donnée à la PREMIÈRE phrase d'un moment ; elle peut alors se répéter. */
   favourite?: Partial<Record<VoiceKind, number>>;
+  /** Réplique propre à un rival (identifiant → phrase), dite une fois par course quand il le double. Blagues de jeu. */
+  versus?: Readonly<Record<string, string>>;
   lang?: Record<string, VoiceLang>;
   subtitles?: Record<string, string>;
 }
@@ -174,6 +176,7 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
   lepen: {
+    versus: { jmlepen: 'Papa, tu n’es plus sur la liste !' }, // blague
     signature: [
       'Douane ! Contrôle aux frontières : une barrière tombe derrière moi, ça ralentit !',
       'Contrôle ! Poste-frontière derrière moi : on ne passe pas sans ralentir !',
@@ -617,6 +620,7 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     win: ['Un second tour que je gagne, n’est-ce pas ? Enfin !'], // blague
     hurt: ['Jeanne, au secours !', 'Encore eût-il fallu que je le visse !'], // citation, blague
     favourite: { hurt: 0.75 },
+    versus: { lepen: 'Encore eût-il fallu que tu m’attendisses !' }, // blague
   },
 };
 

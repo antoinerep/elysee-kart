@@ -109,13 +109,13 @@ describe('fiches des pilotes', () => {
 });
 
 describe('répliques', () => {
-  const lines = Object.values(VOICE_LINES).flatMap((v) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])]);
+  const lines = Object.values(VOICE_LINES).flatMap((v) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? []), ...Object.values(v.versus ?? {})]);
 
   it('toutes les répliques, phrases des fiches et émotes sont traduites', () => {
     const shown = [...CHARACTERS.flatMap((x) => x.catchphrase ?? []), ...lines, ...GENERIC_EMOTES];
     for (const [l, c] of Object.entries(CONTENTS)) {
       // Pilote qui parle déjà la langue affichée : sa réplique telle quelle.
-      const spoken = Object.entries(VOICE_LINES).flatMap(([id, v]) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])].filter((x) => (v.lang?.[x] ?? VOICE_PROFILES[id].lang).startsWith(l)));
+      const spoken = Object.entries(VOICE_LINES).flatMap(([id, v]) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? []), ...Object.values(v.versus ?? {})].filter((x) => (v.lang?.[x] ?? VOICE_PROFILES[id].lang).startsWith(l)));
       expect(shown.filter((x) => !c.subtitles[x]?.trim() && !spoken.includes(x))).toEqual([]);
     }
   });
