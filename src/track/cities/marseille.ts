@@ -19,11 +19,12 @@
  * Variantes : `createTrack(opts)` ; le miroir est appliqué par le registre (`variants/mirror.ts`).
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { MRS, filterTriangles, inBox } from '../props/marseille/kit';
+import { MRS, inBox } from '../props/marseille/kit';
 import {
   AUFFES,
   BUILDER_GROUND_Y,
@@ -35,7 +36,10 @@ import {
   WALL_HALF_WIDTH,
 } from '../props/marseille/layout';
 import { AUFFES_FLIGHT, flightCoins, flightRings, gildFlightRamp } from '../props/marseille/flight';
-import { buildMarseilleTerrain, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
+import { createGroundDetail, keepTriangles } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
+import { buildMarseilleTerrain, groundKind, trackLocator, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
 
 export const meta: TrackMeta = { id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7' };
@@ -204,13 +208,21 @@ export function createMarseilleTrack(): MarseilleTrack {
 
   // ------------------------------------------------------------------ Ponts : talus du builder retiré
   const probe = new THREE.Vector3();
+  const locate = trackLocator(spline);
   const terrainMesh = track.root.getObjectByName('terrain') as THREE.Mesh;
-  filterTriangles(terrainMesh.geometry, (cx, _cy, cz, area) => {
-    if (area > 400) return true;
-    const pr = spline.project(probe.set(cx, 0, cz));
-    if (Math.abs(pr.lateral) <= W + 0.4) return true;
-    return !inBridge(pr.t * L);
-  });
+  {
+    const P = terrainMesh.geometry.getAttribute('position').array;
+    const keep: number[] = [];
+    for (let i = 0; i + 2 < P.length / 3; i += 3) {
+      const o = i * 3;
+      const [ax, ay, az] = [P[o], P[o + 1], P[o + 2]];
+      const [ux, uy, uz, vx, vy, vz] = [P[o + 3] - ax, P[o + 4] - ay, P[o + 5] - az, P[o + 6] - ax, P[o + 7] - ay, P[o + 8] - az];
+      const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      const pr = locate(ax + (ux + vx) / 3, az + (uz + vz) / 3);
+      if (area > 400 || Math.abs(pr.lat) <= W + 0.4 || !inBridge(pr.s)) keep.push(i);
+    }
+    keepTriangles(terrainMesh.geometry, keep);
+  }
 
   gildFlightRamp(track, 0);
 
@@ -249,17 +261,14 @@ export function createMarseilleTrack(): MarseilleTrack {
 
   // ------------------------------------------------------------------ Sol, eau
   const terrain = buildMarseilleTerrain(spline, [auffes, passe], stairs);
-  const ground = new THREE.Mesh(terrain.ground, track.materials.terrain);
-  ground.name = 'marseille:ground';
-  ground.receiveShadow = true;
   const waterMat = createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x0b3a5a), emissiveIntensity: 0.5 });
   const water = new THREE.Mesh(terrain.water, waterMat);
   water.name = 'marseille:water';
-  water.receiveShadow = true;
+  water.receiveShadow = false; // grande surface à l’écran, ombres (± 38 m) imperceptibles
 
   // ------------------------------------------------------------------ Décor
   const decor = buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs });
-  track.decor.add(ground, water, ...decor.meshes);
+  track.decor.add(water, decor.statics, ...decor.meshes);
 
   // ------------------------------------------------------------------ Couloir physique du raccourci
   const entryT = spline.project(_v.copy(shortcutPath[0])).t;
@@ -306,6 +315,7 @@ export function createMarseilleTrack(): MarseilleTrack {
     dirtPath: false,
   });
   installShortcutHints(track, [hints]);
+  finishMeshes(track, terrain, decor);
 
   let minY = Infinity;
   let maxY = -Infinity;
@@ -315,4 +325,44 @@ export function createMarseilleTrack(): MarseilleTrack {
   }
   track.features = { auffes, passe, rampT, smallRampT, corridor, shortcutPath, stairs, terrain, decor, minY, maxY };
   return track;
+}
+
+/**
+ * Dernière passe de rendu, une fois les murs retouchés par le raccourci : bandes soudées, motifs de bitume, de pavés et de
+ * dalles, sols de la ville versés avec la chaussée, décor fixe avec les murs, puis découpe en secteurs. Rien ici ne
+ * touche au sol de conduite (`sampleGround`).
+ */
+function finishMeshes(track: MarseilleTrack, land: MarseilleTerrain, decor: MarseilleDecor): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const { spline } = track;
+  const terrain = mesh('terrain');
+  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. terrain.ts)
+  const det = createGroundDetail();
+  const panier = [spline.project(_v.set(-300, 0, PANIER.cordZ)).t, spline.project(_v.set(-60, 0, PANIER.cordZ)).t].map((q) => q * spline.length);
+  det.applyTrack(terrain, spline, () => 'asphalt', (s) => (s > panier[0] && s < panier[1] ? 'sett' : 'slab'));
+  weldStrips(land.ground, 40, 0.02);
+  const ground = new THREE.Mesh(land.ground, terrain.material);
+  det.applyByColor(ground, groundKind);
+  absorb(terrain, ground);
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  const p = walls.geometry.getAttribute('position');
+  const solid: number[] = [];
+  for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
+  keepTriangles(walls.geometry, solid); // mur ouvert au passage du raccourci
+  weldStrips(walls.geometry, 24, 0.01);
+  decor.statics.removeFromParent();
+  absorb(walls, decor.statics);
+  splitIntoSectors(walls, 200); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  splitIntoSectors(mesh('marseille:town'), 260, 2000);
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Marseille : maillages ${into.name} et ${from.name} incompatibles`);
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
 }

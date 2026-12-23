@@ -158,13 +158,13 @@ describe('circuit de Marseille — Corniche de la Bonne Mère', () => {
     }
   });
 
-  it('budget de rendu : ≤ 25 maillages, < 150 k triangles, aucun InstancedMesh sans couleurs', () => {
+  it('budget de rendu : ≤ 40 maillages (murs et décor en secteurs), < 170 k triangles, aucun InstancedMesh sans couleurs', () => {
     const { calls, triangles, meshes } = renderStats(track.root);
     const st = track.features.decor.stats;
     // eslint-disable-next-line no-console
     console.log(`[marseille] longueur ${L.toFixed(1)} m · relief ${track.features.minY.toFixed(1)}→${track.features.maxY.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · bâtiments ${st.houses} · arbres ${st.trees} · bateaux ${st.boats}`);
-    expect(calls).toBeLessThanOrEqual(25);
-    expect(triangles).toBeLessThan(150_000);
+    expect(calls).toBeLessThanOrEqual(40);
+    expect(triangles).toBeLessThan(170_000);
     for (const m of meshes) {
       const mat = m.material as THREE.Material & { vertexColors?: boolean };
       if (mat.vertexColors) expect(m.geometry.getAttribute('color'), m.name).toBeDefined();
