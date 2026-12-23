@@ -1,5 +1,5 @@
 /**
- * Londres — mobilier et « petit centre » : maisons géorgiennes (géométries instanciées), pubs
+ * Londres — mobilier et « petit centre » : reliefs des façades (portiques, stores, enseignes, palans), pubs
  * génériques, cabines et boîtes aux lettres rouges, bus à impériale, taxis noirs, gardes à bonnet en
  * poil, fish & chips, théière géante, parapluies, balises Belisha, réverbères.
  * Aucune marque, aucun logo, aucun texte d'opérateur : tout est générique et caricatural.
@@ -8,46 +8,6 @@
  */
 import * as THREE from 'three';
 import { LON, PropKit, lowDome } from './kit';
-
-/** Maison géorgienne : 6 m de façade (x), 10 m de profondeur (z), façade en z = +5. */
-export const HOUSE = { w: 6, d: 10, h: 12.5 } as const;
-
-/**
- * Géométries d'une maison géorgienne en trois couches instanciées :
- *  - `body` : volume de brique en blanc (teinté par instance : brique brune ou jaune) ;
- *  - `trims` : fenêtres à guillotine, encadrements, rez-de-chaussée en stuc, toit d'ardoise,
- *    souches de cheminées et pots, grille noire, marches (couleurs fixes) ;
- *  - `door` : porte en blanc (teintée par instance : rouge, bleu, vert, noir, jaune…).
- */
-export function georgianHouseGeometries(): { body: THREE.BufferGeometry; trims: THREE.BufferGeometry; door: THREE.BufferGeometry } {
-  const { w, d, h } = HOUSE;
-  const fz = d / 2;
-  const body = new PropKit();
-  body.box(0, 0, 0, w, h + 0.9, d, 0xffffff); // volume + parapet
-  const t = new PropKit();
-  // rez-de-chaussée en stuc crème + corniche
-  t.box(0, 0, fz - 0.05, w + 0.02, 3.6, 0.2, LON.cream);
-  t.box(0, h - 0.3, fz + 0.02, w + 0.04, 0.35, 0.16, 0xf6f2e8);
-  // fenêtres à guillotine (vitre sombre) sur appuis blancs filants : 2 par étage × 3 étages + 1 au rez-de-chaussée
-  for (let f = 0; f < 3; f++) {
-    const y = 4.6 + f * 2.75;
-    const wh = f === 0 ? 2.2 : f === 1 ? 1.9 : 1.4;
-    t.box(0, y - 0.18, fz + 0.04, w - 1.2, 0.2, 0.16, 0xf6f4ee);
-    for (const x of [-1.4, 1.4]) t.box(x, y, fz + 0.05, 1.05, wh, 0.06, LON.window);
-  }
-  // encadrement de porte (pilastres + imposte), marches, grille noire
-  t.box(1.6, 0, fz + 0.1, 2.0, 3.1, 0.14, 0xf6f4ee);
-  t.box(1.6, -0.2, fz + 0.7, 1.8, 0.35, 1.0, 0xe9e6de);
-  t.box(-1.2, 0, fz + 1.6, 3.6, 1.0, 0.06, LON.black);
-  // toit d'ardoise à deux pans derrière le parapet
-  t.gable(new THREE.Matrix4(), 0, h + 0.2, -0.2, d - 1.6, 2.6, w - 0.3, LON.slate, Math.PI / 2);
-  // souche de cheminée sur le mur mitoyen + rangée de pots en terre cuite
-  t.box(-w / 2, h, -0.6, 1.0, 3.2, 2.6, 0x7a4a36);
-  t.box(-w / 2, h + 3.2, -0.6, 0.5, 0.55, 2.2, 0xc06a3c);
-  const door = new PropKit();
-  door.box(1.6, 0, fz + 0.14, 1.2, 2.3, 0.1, 0xffffff);
-  return { body: body.build(), trims: t.build(), door: door.build() };
-}
 
 /** Pub générique (rez-de-chaussée peint, bandeau doré vierge, grandes vitrines, enseigne suspendue
  * à pictogramme de chope, paniers fleuris) surmonté de deux étages de brique. Façade +z. */
@@ -207,27 +167,146 @@ export function belisha(k: PropKit, m: THREE.Matrix4): void {
 
 /** Réverbère de quai (fût noir orné, lanterne). */
 export function embankmentLamp(k: PropKit, m: THREE.Matrix4): void {
-  k.cyl(0, 0, 0, 0.28, 0.7, 0x22302a, m, 6);
-  k.cyl(0, 0.7, 0, 0.12, 3.6, 0x22302a, m, 6);
-  k.box(0, 4.3, 0, 0.5, 0.12, 0.5, 0x22302a, 0, m);
-  k.box(0, 4.42, 0, 0.36, 0.55, 0.36, 0xfff0c0, 0, m);
-  k.cone(0, 4.97, 0, 0.36, 0.35, 0x22302a, m, true, Math.PI / 4);
+  k.prim('cone4', 0, 2.2, 0, 0.26, 4.4, 0.26, 0x22302a, 0, m);
+  k.box(0, 4.2, 0, 0.36, 0.6, 0.36, 0xfff0c0, 0, m);
+  k.cone(0, 4.8, 0, 0.42, 0.42, 0x22302a, m, true, Math.PI / 4);
 }
 
-/** Platane de Londres (instancié) : fût clair tacheté, houppier en 2 masses. */
-export function planeTreeGeometry(): THREE.BufferGeometry {
-  const b = new PropKit();
-  b.cyl(0, 0, 0, 0.26, 3.4, 0x9c9580, undefined, 6);
-  lowDome(b, 0, 3.0, 0, 2.6, 3.4, LON.plane);
-  b.prim('cone8', 0, 2.6, 0, 2.6, 0.9, 2.6, 0x5e8740, 0, undefined, Math.PI);
-  return b.build();
+
+// ---------------------------------------------------------------------------
+// Reliefs de façade : repère au milieu de la façade, au sol, +z vers la rue, `w` largeur, `h` hauteur du mur
+// ---------------------------------------------------------------------------
+
+const _v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const _n = new THREE.Vector3();
+
+/** Boîte adossée à un mur : quatre faces visibles (avant, côtés, dessus) et dessous si `under` (surplombs). */
+export function ledge(k: PropKit, m: THREE.Matrix4, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: number, under = false): void {
+  const q = (a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], nx: number, ny: number, nz: number): void => {
+    [a, b, c, d].forEach((p, i) => _v[i].set(p[0], p[1], p[2]).applyMatrix4(m));
+    k.quad(_v[0], _v[1], _v[2], _v[3], color, _n.set(nx, ny, nz).transformDirection(m));
+  };
+  q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1);
+  q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], 0, 1, 0);
+  q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0);
+  q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], 1, 0, 0);
+  if (under) q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0);
 }
 
-/** Immeuble générique (bloc + bandeaux de fenêtres + corniche), base y = 0, hauteur 1 (instancié). */
-export function officeGeometry(): THREE.BufferGeometry {
-  const b = new PropKit();
-  b.box(0, 0, 0, 1, 1, 1, 0xffffff);
-  for (let i = 0; i < 3; i++) b.box(0, 0.2 + i * 0.26, 0, 1.01, 0.07, 1.01, 0x7d8894);
-  b.box(0, 0.985, 0, 1.03, 0.03, 1.03, 0x8a8478);
-  return b.build();
+/** Portique de stuc : perron, deux colonnes, entablement ; `x` : axe de la porte. */
+export function portico(k: PropKit, m: THREE.Matrix4, x: number): void {
+  ledge(k, m, x - 1.05, x + 1.05, 0, 0.18, 0, 1.5, 0xe4dfd2);
+  for (const s of [-1, 1]) k.cyl(x + s * 0.8, 0.18, 1.2, 0.15, 3.1, 0xffffff, m, 6);
+  ledge(k, m, x - 1.1, x + 1.1, 3.28, 3.75, 0, 1.5, 0xffffff, true);
+}
+
+/** Grille noire de part et d'autre de l'entrée (courette anglaise). */
+export function railings(k: PropKit, m: THREE.Matrix4, x0: number, x1: number, z = 1.5): void {
+  ledge(k, m, x0, x1, 1, 1.07, z - 0.05, z, LON.black);
+  ledge(k, m, x0, x1, 0.12, 0.17, z - 0.05, z, LON.black);
+  const n = Math.max(1, Math.round((x1 - x0) / 0.42));
+  const c = new THREE.Color(LON.black);
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    _v[0].set(x - 0.03, 0, z).applyMatrix4(m);
+    _v[1].set(x + 0.03, 0, z).applyMatrix4(m);
+    _v[2].set(x, 1.22, z).applyMatrix4(m);
+    k.batch.tri(_v[0], _v[1], _v[2], c, _n.set(0, 0, 1).transformDirection(m));
+  }
+}
+
+/** Store banne rayé, de x0 à x1, au-dessus de la vitrine. */
+export function awning(k: PropKit, m: THREE.Matrix4, x0: number, x1: number, tone: number, y = 2.95): void {
+  const n = Math.max(4, Math.round((x1 - x0) / 0.7));
+  for (let i = 0; i < n; i++) {
+    const a = x0 + ((x1 - x0) * i) / n;
+    const b = x0 + ((x1 - x0) * (i + 1)) / n;
+    const c = i % 2 ? 0xfbf6e8 : tone;
+    const P = (x: number, yy: number, z: number, o: THREE.Vector3): THREE.Vector3 => o.set(x, yy, z).applyMatrix4(m);
+    k.quad(P(a, y, 0.05, _v[0]), P(b, y, 0.05, _v[1]), P(b, y - 0.55, 1.25, _v[2]), P(a, y - 0.55, 1.25, _v[3]), c, _n.set(0, 1, 0.5).transformDirection(m));
+    k.quad(P(a, y - 0.55, 1.25, _v[0]), P(b, y - 0.55, 1.25, _v[1]), P(b, y - 0.8, 1.25, _v[2]), P(a, y - 0.8, 1.25, _v[3]), c, _n.set(0, 0, 1).transformDirection(m));
+  }
+}
+
+/** Enseigne suspendue en drapeau : potence, panneau, pictogramme (théière, livre, fleur…) en deux tons. */
+export function hangingSign(k: PropKit, m: THREE.Matrix4, x: number, tone: number, icon: number): void {
+  k.box(x, 4.35, 0.75, 0.07, 0.07, 1.5, LON.black, 0, m);
+  k.box(x, 3.3, 0.95, 0.09, 1, 0.95, tone, 0, m);
+  k.box(x, 3.5, 0.95, 0.13, 0.42, 0.42, icon, 0, m);
+  k.box(x, 3.92, 0.95, 0.13, 0.16, 0.2, icon, 0, m);
+}
+
+/** Panier fleuri suspendu ou posé. */
+export function basket(k: PropKit, m: THREE.Matrix4, x: number, y: number, z: number, tone: number): void {
+  lowDome(k, x, y, z, 0.42, 0.34, 0x4f8a3a, m, true);
+  lowDome(k, x, y + 0.16, z + 0.04, 0.36, 0.3, tone, m);
+}
+
+/** Palan d'entrepôt : poutre, moufle, ballot ; passerelle de fonte au niveau `y`. */
+export function hoist(k: PropKit, m: THREE.Matrix4, h: number, bale: number): void {
+  k.box(0, h - 2.6, 1.1, 0.28, 0.3, 2.4, 0x2f3438, 0, m);
+  k.box(0, h - 6.2, 2, 0.05, 3.6, 0.05, 0x2f3438, 0, m);
+  k.box(0, h - 7.4, 2, 1.1, 1.1, 0.9, bale, 0.3, m);
+  for (const y of [4.3, 7.4]) {
+    ledge(k, m, -1.4, 1.4, y, y + 0.14, 0, 1, 0x4a5054, true);
+    ledge(k, m, -1.4, 1.4, y + 0.85, y + 0.93, 0.92, 1, 0x2f3438);
+    for (const x of [-1.36, 0, 1.36]) k.box(x, y, 0.96, 0.06, 0.9, 0.06, 0x2f3438, 0, m);
+  }
+}
+
+/** Mât oblique et drapeau à croix (motif générique rouge, blanc, bleu). */
+export function flag(k: PropKit, m: THREE.Matrix4, y: number): void {
+  k.prim('cyl6', 0, y + 1.1, 0.95, 0.06, 2.9, 0.06, 0xf2efe4, 0, m, 0.75);
+  const f = new THREE.Matrix4().makeTranslation(0.05, y + 0.35, 1.75).premultiply(m);
+  k.box(0, 0, 0, 0.05, 1.5, 2.3, 0x1f3f8f, 0, f);
+  k.box(0, 0.5, 0, 0.09, 0.5, 2.3, 0xf6f3ea, 0, f);
+  k.box(0, 0, 0, 0.09, 1.5, 0.6, 0xf6f3ea, 0, f);
+  k.box(0, 0.61, 0, 0.12, 0.28, 2.3, 0xc8102e, 0, f);
+  k.box(0, 0, 0, 0.12, 1.5, 0.32, 0xc8102e, 0, f);
+}
+
+/** Étal de marché sous toile rayée : cageots de couleurs vives. */
+export function stall(k: PropKit, m: THREE.Matrix4, tone: number, rand: () => number): void {
+  ledge(k, m, -1.9, 1.9, 0, 0.85, -0.6, 0.6, tone);
+  const goods = [0xe2572b, 0xf2c53d, 0x5fa341, 0xc8304a, 0xf6efe0, 0x7a3f8c];
+  for (let i = 0; i < 6; i++) ledge(k, m, -1.8 + i * 0.6, -1.3 + i * 0.6, 0.85, 1.05 + rand() * 0.2, -0.5, 0.5, goods[Math.floor(rand() * goods.length)]);
+  for (const s of [-1, 1]) k.box(s * 1.95, 0, -0.55, 0.08, 2.5, 0.08, LON.black, 0, m);
+  awning(k, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.75)), -2.1, 2.1, tone, 2.75);
+}
+
+/** Banc public à lattes et accoudoirs de fonte. */
+export function bench(k: PropKit, m: THREE.Matrix4): void {
+  k.box(0, 0.42, 0, 1.9, 0.09, 0.5, 0x2f6b4f, 0, m);
+  k.box(0, 0.6, -0.24, 1.9, 0.42, 0.07, 0x2f6b4f, 0, m);
+  for (const s of [-1, 1]) k.box(s * 0.8, 0, 0, 0.08, 0.6, 0.46, LON.black, 0, m);
+}
+
+/** Massif fleuri bordé de buis. */
+export function flowerBed(k: PropKit, m: THREE.Matrix4, w: number, d: number, tones: ReadonlyArray<number>): void {
+  ledge(k, m, -w / 2, w / 2, 0, 0.32, -d / 2, d / 2, 0x4c7f38);
+  const n = Math.max(2, Math.round(w / 0.9));
+  for (let i = 0; i < n; i++) lowDome(k, -w / 2 + ((i + 0.5) * w) / n, 0.3, 0, w / n / 2.1, 0.36, tones[i % tones.length], m);
+}
+
+/** Péniche habitée (« narrowboat ») : coque peinte, cabine à hublots, pots de fleurs. Axe +z, flottaison y = 0. */
+export function narrowboat(k: PropKit, m: THREE.Matrix4, hull: number, cabin: number, len = 13): void {
+  k.box(0, -0.3, 0, 2.6, 1.15, len, hull, 0, m);
+  k.prim('cone4', 0, 0.28, len / 2 + 0.9, 1.84, 2, 0.82, hull, Math.PI / 4, m, Math.PI / 2);
+  k.box(0, 0.85, -0.6, 2.1, 1.15, len * 0.72, cabin, 0, m);
+  k.box(0, 2, -0.6, 2.3, 0.1, len * 0.74, 0xf2efe4, 0, m);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.box(s * 1.06, 1.2, -3.4 + i * 1.9, 0.05, 0.5, 0.8, 0x2f3842, 0, m);
+  basket(k, m, 0, 2.15, 1.6, 0xe2466f);
+  basket(k, m, 0, 2.15, -2.6, 0xf2c53d);
+}
+
+/** Camionnette de glaces (sans marque) : caisse crème et rose, auvent, cornet géant. Avant +z. */
+export function iceCreamVan(k: PropKit, m: THREE.Matrix4): void {
+  k.box(0, 0.4, -0.4, 2, 2, 4, 0xfdf3dc, 0, m);
+  k.box(0, 0.4, 2, 1.9, 1.1, 1, 0xf2a7bd, 0, m);
+  k.box(0, 0.4, -0.4, 2.06, 0.5, 4.06, 0xf2a7bd, 0, m);
+  k.box(1.02, 1.35, -0.4, 0.05, 0.8, 1.9, 0x3a4853, 0, m);
+  k.box(0, 1.5, 1.62, 1.7, 0.7, 0.06, 0x3a4853, 0, m);
+  k.cone(0, 2.4, -0.8, 0.45, 1.1, 0xd99a4a, m);
+  lowDome(k, 0, 3.4, -0.8, 0.55, 0.5, 0xffffff, m, true);
+  for (const s of [-1, 1]) for (const z of [-1.5, 1.5]) k.prim('cyl6', s * 0.92, 0.38, z, 0.38, 0.25, 0.38, 0x161616, 0, m, 0, Math.PI / 2);
 }

@@ -4,7 +4,7 @@ import { GeometryBatch, mulberry32 } from '../../src/track/TrackBuilder';
 import { cullBeyond, splitInstances, splitIntoSectors } from '../../src/track/props/common/sectors';
 import { weldStrips } from '../../src/track/props/common/simplify';
 import { Crowd } from '../../src/track/props/common/crowd';
-import { trackDistance } from '../../src/track/props/common/occupancy';
+import { Occupancy, inPolygon, trackDistance, type XZ } from '../../src/track/props/common/occupancy';
 import { createTrack as createLille } from '../../src/track/cities/lille';
 import type { BuiltTrack } from '../../src/track/TrackBuilder';
 
@@ -30,6 +30,36 @@ function area(g: THREE.BufferGeometry): number {
 }
 
 describe('outils communs des villes', () => {
+  it('Occupancy : le balayage par rangée couvre exactement les cases de inPolygon', () => {
+    const rand = mulberry32(5);
+    for (let k = 0; k < 40; k++) {
+      const poly: XZ[] = Array.from({ length: 3 + (k % 4) }, () => [rand() * 60 - 5, rand() * 60 - 5]);
+      const occ = new Occupancy(0, 0, 50, 50, 1);
+      occ.markPolygon(poly);
+      let diff = 0;
+      for (let x = 0.5; x < 50; x++) for (let z = 0.5; z < 50; z++) if (occ.at(x, z) !== inPolygon(poly, x, z)) diff++;
+      expect(diff).toBe(0);
+    }
+  });
+
+  it('Crowd : les parapluies sont une option ; sans elle, rien ne change', () => {
+    const build = (umb: boolean): THREE.InstancedMesh => {
+      const c = new Crowd(mulberry32(3), undefined, umb ? { share: 0.5, colors: [0xff0000, 0x00ff00] } : null);
+      for (let i = 0; i < 60; i++) c.add(i, 0, 0, 0, 'walk');
+      return c.build('foule').mesh;
+    };
+    const dry = build(false);
+    const wet = build(true);
+    expect(dry.geometry.getAttribute('iUmb')).toBeUndefined();
+    const u = wet.geometry.getAttribute('iUmb');
+    const open = Array.from({ length: 60 }, (_, i) => u.getX(i)).filter((x) => x >= 0).length;
+    expect(open).toBeGreaterThan(15);
+    expect(open).toBeLessThan(45);
+    expect(wet.geometry.getAttribute('position').count).toBeGreaterThan(dry.geometry.getAttribute('position').count);
+    const key = (m: THREE.InstancedMesh): string => (m.material as THREE.Material).customProgramCacheKey();
+    expect(key(wet)).not.toBe(key(dry));
+  });
+
   it('weldStrips : une bande plate se soude sans changer la surface, ni mélanger les couleurs', () => {
     const g = strip(20, () => 0);
     weldStrips(g, 30);

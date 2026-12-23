@@ -182,17 +182,67 @@ describe('circuit de Londres — Thames Tour', () => {
     track.update(0.016, 0);
   });
 
-  it('budget de rendu : ≤ 25 maillages, < 150 k triangles, aucun InstancedMesh sans couleurs', () => {
+  it('budget de rendu : ≤ 34 maillages (murs et décor découpés en secteurs, dessinés seulement s’ils sont visibles), < 170 k triangles comme Lille, aucun InstancedMesh sans couleurs', () => {
     const { calls, triangles, meshes } = renderStats(track.root);
     const st = track.features.decor.stats;
     // eslint-disable-next-line no-console
-    console.log(`[londres] longueur ${L.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · statique ${st.staticTriangles} · maisons ${st.houses} · immeubles ${st.offices} · arbres ${st.trees}`);
-    expect(calls).toBeLessThanOrEqual(25);
-    expect(triangles).toBeLessThan(150_000);
+    console.log(`[londres] longueur ${L.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · statique ${st.staticTriangles} · maisons ${st.houses} · îlots ${st.blocks} · arbres ${st.trees} · passants ${st.people}`);
+    expect(calls).toBeLessThanOrEqual(34);
+    expect(triangles).toBeLessThan(170_000);
     for (const m of meshes) {
       const mat = m.material as THREE.Material & { vertexColors?: boolean };
       if (mat.vertexColors) expect(m.geometry.getAttribute('color'), m.name).toBeDefined();
     }
+  });
+});
+
+describe('Londres — ville continue', () => {
+  const v = new THREE.Vector3();
+  const each = (name: string, fn: (x: number, y: number, z: number) => void): number => {
+    let n = 0;
+    track.root.updateMatrixWorld(true);
+    track.root.traverse((o) => {
+      const m = o as THREE.InstancedMesh;
+      if (!m.isMesh || !m.name.startsWith(name)) return;
+      n++;
+      if (m.isInstancedMesh) {
+        const e = m.instanceMatrix.array;
+        for (let i = 0; i < m.count; i++) {
+          v.set(e[i * 16 + 12], e[i * 16 + 13], e[i * 16 + 14]).applyMatrix4(m.matrixWorld);
+          fn(v.x, v.y, v.z);
+        }
+      } else {
+        const p = m.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++) fn(p.getX(i), p.getY(i), p.getZ(i));
+      }
+    });
+    return n;
+  };
+
+  it('façades, arbres et passants restent derrière les murs de piste', () => {
+    let town = Infinity;
+    // sommets au-dessus du sol : l’eau et ses quais passent sous les ponts
+    expect(each('londonTown', (x, y, z) => { if (y > 0.5) town = Math.min(town, Math.abs(track.spline.lateralOf(x, z))); })).toBe(1);
+    expect(town).toBeGreaterThan(W + 3.5);
+    let trees = Infinity;
+    each('londonTrees', (x, _y, z) => { trees = Math.min(trees, Math.abs(track.spline.lateralOf(x, z))); });
+    expect(trees).toBeGreaterThan(W + 2.5);
+    let people = Infinity;
+    let count = 0;
+    expect(each('passants:', (x, _y, z) => { count++; people = Math.min(people, Math.abs(track.spline.lateralOf(x, z))); })).toBe(4);
+    expect(people).toBeGreaterThan(W + 0.7);
+    expect(count).toBeGreaterThan(300);
+  });
+
+  it('le raccourci et son panneau restent dégagés', () => {
+    const { path, halfWidth: half } = track.features.corridor;
+    const x0 = path[0].x;
+    const x1 = path[path.length - 1].x;
+    const z = path[0].z;
+    expect(Math.abs(x1 - x0)).toBeGreaterThan(100);
+    let inside = 0;
+    each('londonTown', (x, y, zz) => { if (y > 0.5 && x > Math.min(x0, x1) && x < Math.max(x0, x1) && Math.abs(zz - z) < half + 1.5) inside++; });
+    expect(inside).toBe(0);
   });
 });
 

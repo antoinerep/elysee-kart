@@ -19,13 +19,18 @@
  * Variantes : aucune spéciale ; le miroir est appliqué par le registre.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, RampInfo, TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { LON, distToPolyline, filterTriangles, recolorTriangles } from '../props/londres/kit';
+import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
+import { LON, distToPolyline, filterTriangles } from '../props/londres/kit';
 import { LONDON, LONDON_POINTS, THAMES } from '../props/londres/layout';
 import { buildLondonDecor, type LondonDecor } from '../props/londres/decor';
+import { groundKind } from '../props/londres/ville';
 
 export const meta: TrackMeta = { id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7' };
 
@@ -35,6 +40,8 @@ export const LONDON_EMBANKMENT = 6;
 export const LONDON_GROUND_Y = -1.2;
 export const LONDON_WATER_Y = -0.95;
 const SAMPLES = 2000;
+/** Talus de TrackBuilder, repérés à cette couleur puis remplacés par les sols de la ville. */
+const LONDON_VERGE = 0x9a968c;
 
 /** Raccourci (mews pavé) : couloir de 7 m le long de la corde z = −340. */
 export const LONDON_SHORTCUT = { halfWidth: 3.5, grip: 0.9, speedMult: 1 } as const;
@@ -176,12 +183,12 @@ export function createLondonTrack(): LondonTrack {
       light: { sunColor: 0xf4e7d4, sunIntensity: 1.9, hemiSky: 0xd3d7dd, hemiGround: 0x6a5a50, hemiIntensity: 1.35 },
     },
     palette: {
-      asphalt: LON.asphalt,
+      asphalt: LON.asphaltWet,
       roadLine: 0xf2f0ea,
       curbA: 0xd8d4cc, // bordures de granit (pas de vibreurs rouges en ville)
       curbB: 0xb3aea4,
       offroad: LON.pavement, // trottoirs en dalles
-      grass: 0x9a968c,
+      grass: LONDON_VERGE,
       wallColors: [0x1c1d20, 0xc8102e],
       wallTop: 0x2a2b2f,
       padGlow: 0xffc400,
@@ -254,20 +261,6 @@ export function createLondonTrack(): LondonTrack {
     if (Math.abs(pr.lateral) < W - 1) return true; // tremplins
     return !inLeaves(pr.t * L);
   });
-  const asphalt = new THREE.Color(LON.asphalt);
-  const grass = new THREE.Color(0x9a968c);
-  const lawn = new THREE.Color(LON.lawn);
-  const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
-    Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
-  const wet = new THREE.Color(LON.asphaltWet);
-  recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
-    // chaussée légèrement mouillée (bruine) par bandes irrégulières
-    if (same(r, g, b, asphalt)) return (Math.floor(cx / 7) + Math.floor(cz / 9)) % 5 === 0 ? wet : null;
-    // pelouses (Victoria Tower Gardens, Jubilee Gardens)
-    if (same(r, g, b, grass) && ((cx > -135 && cx < -60 && cz > 30) || (cx > 10 && cx < 50 && cz > -140 && cz < -20))) return lawn;
-    return null;
-  });
-
   // ------------------------------------------------------------------ Raccourci : mews pavé le long de la corde z = −340
   const cordZ = LONDON.cordZ;
   let xIn: number = LONDON.cordX0;
@@ -352,6 +345,7 @@ export function createLondonTrack(): LondonTrack {
     pathColors: [0x8d8a84, 0x7a7771],
   });
   installShortcutHints(track, [hints]);
+  finishMeshes(track, decor);
 
   track.features = {
     westminster,
@@ -372,4 +366,56 @@ export function createLondonTrack(): LondonTrack {
     decor,
   };
   return track;
+}
+
+/**
+ * Dernière passe de rendu (le raccourci retouche les murs avant) : talus de TrackBuilder retirés, bandes soudées,
+ * motifs de bitume et de dalles, puis fusion de ce qui partage un matériau : décor fixe avec les murs, sols de la
+ * ville avec la chaussée. La nappe d'origine, loin dessous, reste en filet de sécurité.
+ */
+function finishMeshes(track: LondonTrack, decor: LondonDecor): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const terrain = mesh('terrain');
+  const { spline } = track;
+  const coords = trackCoords(terrain.geometry, spline);
+  const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const c = new THREE.Color();
+  const plain = new THREE.Color(0x6f716e);
+  const keep: number[] = [];
+  for (let k = 0; k < coords.lat.length; k++) {
+    if (c.fromBufferAttribute(col, k * 3).getHex() === LONDON_VERGE) {
+      if (Math.abs(coords.lat[k]) < 60 && !isPlain(terrain.geometry, k * 3)) continue;
+      for (let v = 0; v < 3; v++) col.setXYZ(k * 3 + v, plain.r, plain.g, plain.b);
+    }
+    keep.push(k * 3);
+  }
+  keepTriangles(terrain.geometry, keep);
+  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. LondonVille.underlay)
+  const det = createGroundDetail();
+  det.applyTrack(terrain, spline, () => 'asphalt', () => 'slab');
+  weldStrips(decor.land, 40);
+  const land = new THREE.Mesh(decor.land, terrain.material);
+  det.applyByColor(land, groundKind);
+  absorb(terrain, land);
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  weldStrips(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
+  absorb(walls, decor.statics);
+  splitIntoSectors(walls, 230); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+}
+
+/** Triangle de la nappe géante (plus de 100 m de côté). */
+function isPlain(geo: THREE.BufferGeometry, i: number): boolean {
+  const p = geo.getAttribute('position');
+  return Math.hypot(p.getX(i + 1) - p.getX(i), p.getZ(i + 1) - p.getZ(i)) > 100;
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Londres : maillages ${into.name} et ${from.name} incompatibles`);
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
 }

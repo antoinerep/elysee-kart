@@ -137,11 +137,24 @@ export class Occupancy {
     const i1 = Math.min(this.w - 1, Math.floor((bx - this.x0) / this.res));
     const k0 = Math.max(0, Math.floor((az - this.z0) / this.res));
     const k1 = Math.min(this.h - 1, Math.floor((bz - this.z0) / this.res));
-    for (let k = k0; k <= k1; k++)
-      for (let i = i0; i <= i1; i++) {
-        if (!inPolygon(poly, this.x0 + (i + 0.5) * this.res, this.z0 + (k + 0.5) * this.res)) continue;
-        if (!fn(k * this.w + i)) return false;
+    // mêmes calculs que `inPolygon`, mais les croisements de la rangée ne sont cherchés qu'une fois
+    const cross: number[] = [];
+    for (let k = k0; k <= k1; k++) {
+      const z = this.z0 + (k + 0.5) * this.res;
+      cross.length = 0;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i];
+        const [xj, zj] = poly[j];
+        if (zi > z !== zj > z) cross.push(((xj - xi) * (z - zi)) / (zj - zi) + xi);
       }
+      if (cross.length === 0) continue;
+      for (let i = i0; i <= i1; i++) {
+        const x = this.x0 + (i + 0.5) * this.res;
+        let inside = false;
+        for (const c of cross) if (x < c) inside = !inside;
+        if (inside && !fn(k * this.w + i)) return false;
+      }
+    }
     return true;
   }
 }
