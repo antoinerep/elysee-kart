@@ -84,7 +84,7 @@ function instanced(name: string, geo: THREE.BufferGeometry, mat: THREE.Material,
   });
   mesh.count = list.length;
   mesh.castShadow = shadow;
-  mesh.receiveShadow = true;
+  mesh.receiveShadow = shadow;
   mesh.computeBoundingSphere();
   return mesh;
 }
@@ -715,7 +715,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   const goldMat = marseilleMaterial({ emissive: new THREE.Color(0xb07a10), emissiveIntensity: 0.55 });
   const goldMesh = new THREE.Mesh(gold.build(), goldMat);
   goldMesh.name = 'marseille:gold';
-  goldMesh.castShadow = true;
+  goldMesh.castShadow = false; // dorures et anneaux du portique : une passe d’ombre de moins
 
   const mat = marseilleMaterial();
   const meshes: THREE.Object3D[] = [

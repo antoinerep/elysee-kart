@@ -264,7 +264,7 @@ export function createMarseilleTrack(): MarseilleTrack {
   const waterMat = createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x0b3a5a), emissiveIntensity: 0.5 });
   const water = new THREE.Mesh(terrain.water, waterMat);
   water.name = 'marseille:water';
-  water.receiveShadow = true;
+  water.receiveShadow = false; // grande surface à l’écran, ombres (± 38 m) imperceptibles
 
   // ------------------------------------------------------------------ Décor
   const decor = buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs });
