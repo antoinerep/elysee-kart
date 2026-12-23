@@ -28,6 +28,7 @@ import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { defaultDuoName, seatCount } from './seats';
 import { FinishUI } from './FinishUI';
+import { PauseUI, type PauseHost } from './PauseUI';
 import { startBackgroundTicker } from './backgroundTicker';
 import { shouldUseMobile } from '../mobile/detect';
 import type { MenuAction } from '../core/Input';
@@ -36,7 +37,7 @@ import { SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, getSplitPref, setSplitPref, type S
 import { generateRoomName, type AnnounceValidation, type PublicRoom } from './lobbyAnnounce';
 
 /** Ce que l'écran en ligne utilise en plus de la session (menus du jeu). */
-export interface OnlineGameApi extends NetGameApi {
+export interface OnlineGameApi extends NetGameApi, PauseHost {
   /** Affiche un écran des menus solo (null = aucun). */
   showMenu(screen: 'title' | 'party' | null): void;
   /** Appelé par le jeu quand le joueur quitte une course en ligne (tableau final, pause → menu). */
@@ -50,6 +51,8 @@ export interface OnlineGameApi extends NetGameApi {
   /** Un pas de jeu quand l'onglet de l'hôte est masqué. */
   backgroundFrame(): void;
   setPaused(v: boolean): void;
+  /** Pause ou reprise demandée sur ce poste (Échap, « Reprendre »). */
+  onNetPause: ((want: boolean) => void) | null;
   /** Actions de menu (manette) quand le salon est ouvert. */
   menuDelegate?: ((a: MenuAction) => boolean) | null;
 }
@@ -224,6 +227,7 @@ export class LobbyUI {
   /** Poste tactile : pas de 2 joueurs sur le même écran. */
   private readonly touch: boolean;
   private readonly finish: FinishUI;
+  private readonly pauseUi: PauseUI;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Mode de transport (`?net=loopback` pour les tests). */
   private readonly netMode: string | null;
@@ -433,7 +437,7 @@ export class LobbyUI {
       save(EMOTES_KEY, this.showOthers ? '1' : '0');
       if (this.session) this.session.showOthersEmotes = this.showOthers;
     });
-    el('p', 'net-tip', left, 'En course : touches <kbd>1</kbd>–<kbd>4</kbd> ou bouton 💬 pour les émotes. Pas de pause en ligne : « le pays ne s’arrête pas ».');
+    el('p', 'net-tip', left, 'En course : touches <kbd>1</kbd>–<kbd>4</kbd> ou bouton 💬 pour les émotes. La pause (<kbd>Échap</kbd>) arrête la course de tout le monde : 2 minutes au plus, 3 par course.');
     const right = el('div', 'net-col net-settings', grid);
     el('b', '', right, 'Réglages de la séance');
     this.settingsSet = el('fieldset', '', right);
@@ -496,6 +500,9 @@ export class LobbyUI {
 
     this.renderSeats();
     this.finish = new FinishUI(parent, () => game.race, (id) => game.watchRacer(id));
+    this.finish.held = () => !!this.session?.pause;
+    this.pauseUi = new PauseUI(parent, game, () => this.session?.pause ?? null);
+    game.onNetPause = (want) => this.askPause(want);
     startBackgroundTicker(() => game.backgroundFrame());
     game.menuDelegate = (a) => this.finish.nav(a) || this.nav(a);
     // L'hôte fait tourner la course des autres : il ne la coupe jamais sans confirmation.
@@ -513,6 +520,17 @@ export class LobbyUI {
       const s = this.session;
       if (s?.driver) this.finish.watch(s.driver.localCount);
     };
+  }
+
+  /** Échap ou « Reprendre » en course : la session décide, le menu s'ouvre tout de suite. */
+  private askPause(want: boolean): void {
+    const s = this.session;
+    if (!s) return this.game.setPaused(want);
+    const p = s.pause;
+    if (p?.goAt) return; // 3-2-1 : trop tard pour une pause
+    if (want && !p) this.pauseUi.asking();
+    if (!want && !p) this.game.netPauseMenu(null);
+    s.askPause(want);
   }
 
   /** Choix « 1 joueur » / « 2 joueurs sur ce poste » (accueil ou salon). */
@@ -948,10 +966,16 @@ export class LobbyUI {
       // la course et intercepte les clics du tableau final.
       s.onRaceStart = () => {
         this.finish.reset();
+        this.pauseUi.reset();
         this.resetSolo();
         this.hide();
       };
       s.onIdle = (local, left) => this.finish.idle(s.driver && s.driver.localCount > 1 ? `J${local + 1} : ` : '', left);
+      s.onPause = () => {
+        if (s.pause?.goAt) this.finish.dismiss();
+        this.pauseUi.sync();
+      };
+      s.onPauseRefused = (why) => this.pauseUi.refused(why);
       s.onGuestWaiting = (n) => this.showTopToast(`${n} attend dans le salon`);
       s.onNotice = (t) => {
         this.roomStatus.textContent = t;
@@ -1356,6 +1380,7 @@ export class LobbyUI {
     const s = this.session;
     if (!s) return;
     this.finish.reset();
+    this.pauseUi.reset();
     if (s.inRaceLocal) s.leaveRace();
     if (this.game.net) this.game.toMenu();
     this.topToast.classList.add('hidden');
@@ -1367,6 +1392,7 @@ export class LobbyUI {
   leave(): void {
     this.endEdit(false);
     this.finish.reset();
+    this.pauseUi.reset();
     this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
@@ -1383,6 +1409,7 @@ export class LobbyUI {
   private onClosed(reason: string): void {
     this.endEdit(false);
     this.finish.reset();
+    this.pauseUi.reset();
     this.stopDiag();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;

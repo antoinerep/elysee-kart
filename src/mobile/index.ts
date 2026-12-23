@@ -324,7 +324,7 @@ export function setupMobile(game: Game): MobileDebug {
     last = now;
     controls?.update(dt);
     const inRace = game.mode === 'race';
-    wakeLock.update(inRace && !game.paused && !game.hud.resultsOpen, dt);
+    wakeLock.update(inRace && (!game.paused || game.net !== null) && !game.hud.resultsOpen, dt);
     if (banner && inRace !== bannerInRace) {
       bannerInRace = inRace;
       banner.classList.toggle('hidden', inRace);

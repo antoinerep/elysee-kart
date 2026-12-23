@@ -64,6 +64,12 @@ html.panel-open .mk-a2hs { display: none; }
 .pause .menu-btn.hidden { display: none; }
 #hud .pause .menu-btn.selected { border-color: #ffd23f; transform: scale(1.03); }
 #hud .pause .menu-btn.selected:not(.pause-resume) { background: #2f45a8; }
+/* En ligne : qui a mis en pause, à la place du rappel des touches. */
+.pause.online .title-box > p { display: none; }
+.pause-note { margin: 10px auto 0; max-width: 90vw; color: #fff; font: 600 16px/1.35 system-ui, sans-serif; text-align: center; }
+.pause-note.hidden { display: none; }
+.pause-note b { display: block; color: #ffd23f; font-size: 22px; overflow-wrap: anywhere; }
+#hud .pause .menu-btn.locked { background: #3a3f5c; border-color: #6b7190; opacity: 0.75; cursor: default; }
 /* Dès l'ouverture (la couche tactile ne se retire d'elle-même qu'à l'image suivante). */
 .overlay.pause:not(.hidden) ~ .mk-touch { display: none; }
 /* Le bouton du son ne recouvre rien : la minimap s'efface ; au téléphone, tout l'affichage de course. */
@@ -73,6 +79,8 @@ html.mk-mobile #hud:has(> .overlay.pause:not(.hidden)) > :is(.hud-race, .tuto-ba
   #hud .overlay.pause .title-box { width: min(520px, 100%); box-sizing: border-box; padding: 4px 8px; }
   #hud .overlay.pause h1 { font-size: 34px; }
   #hud .overlay.pause p { display: none; }
+  .pause-note { margin-top: 4px; font-size: 14px; }
+  .pause-note b { font-size: 18px; }
   .pause-main { width: auto; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
   #hud .pause-main .menu-btn { min-height: 54px; padding: 4px 10px; font-size: 18px; }
   .pause-main .pause-tuto-skip { grid-column: 1 / -1; }

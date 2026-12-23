@@ -39,6 +39,8 @@ export class FinishUI {
   private onEnd: (() => void) | null = null;
   private target: number | null = null;
   private localCount = 1;
+  /** Pause commune : le compte à rebours d'inactivité attend. */
+  held: () => boolean = () => false;
   private idleTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -86,6 +88,11 @@ export class FinishUI {
     this.boxText.textContent = TEXT.confirm(others);
     this.box.classList.remove('hidden');
     this.select(0);
+  }
+
+  /** Ferme la confirmation sans rien couper. */
+  dismiss(): void {
+    this.answer(false);
   }
 
   private select(i: number): void {
@@ -174,6 +181,7 @@ export class FinishUI {
     this.warn.textContent = left < 0 ? TEXT.replaced(who) : TEXT.idle(who, s);
     if (left < 0) s = 5;
     this.idleTimer = setInterval(() => {
+      if (this.held()) return;
       s--;
       if (left > 0) this.warn.textContent = TEXT.idle(who, Math.max(0, s));
       else if (s <= 0) this.idle(who, 0);

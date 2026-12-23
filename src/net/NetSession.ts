@@ -13,6 +13,7 @@ import {
   NET_LOCAL_PLAYERS_MAX,
   NET_MAX_HUMANS,
   NET_NAME_MAX,
+  NET_PAUSE_MAX,
   NET_PING_INTERVAL,
   NET_PROTOCOL_VERSION,
   NET_RELAY_PING_INTERVAL,
@@ -28,6 +29,7 @@ import { ClockSync } from './clock';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
 import { canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, seatCount, takenChars, type SeatDuo } from './seats';
 import { chooseTeam, driverOpen, enterTeams, fitPlace, lobbyPlaces, parseLineup, parseMode, parseTeam, type NetMode, type TeamPlace } from './teamLobby';
+import { PAUSE_TEXT, PauseRules, type PauseRefusal, type PauseView, type ResumeReason } from './pause';
 import { EmoteLimiter, emoteText } from './emotes';
 import { humanColor, teamHumanColor } from '../core/humans';
 import { teamScore } from '../core/teams';
@@ -191,6 +193,10 @@ export class NetSession {
   onError: (msg: string) => void = () => {};
   /** Joueur `local` de ce poste immobile : secondes avant qu'un bot prenne le volant ; 0 = reparti ; -1 = remplacé. */
   onIdle: (local: number, left: number) => void = () => {};
+  /** La pause commune commence, change ou se termine (`pause`). */
+  onPause: () => void = () => {};
+  /** Demande de pause refusée par l'hôte. */
+  onPauseRefused: (why: PauseRefusal) => void = () => {};
   /** Retour au salon (fin de course, hôte revenu…). */
   onBackToLobby: () => void = () => {};
   /** Session terminée (hôte parti, exclu, quitté). */
@@ -228,6 +234,9 @@ export class NetSession {
   private raceSeed = 0;
   /** Hôte : joueurs disparus pendant la course (pilote et J2 à leur rendre). */
   private readonly gone = new Map<string, LobbyPlayer>();
+  /** Hôte : règles de la pause commune ; les deux : pause en cours vue d'ici. */
+  private readonly pauseRules = new PauseRules();
+  private pauseView: PauseView | null = null;
   /** Invité : depuis quand l'hôte, toujours connecté, ne répond plus (ms ; 0 = il répond). */
   private hostSilentAt = 0;
   /** Invité : ids globaux de mes karts dans la course en cours (J1, J2 éventuel). */
@@ -361,6 +370,7 @@ export class NetSession {
         const kid = this.driver.peerLeft(id, quit);
         if (kid >= 0) this.game.notify(`${p.name} a quitté l'hémicycle, un stagiaire prend le volant`);
         else this.game.notify(`${p.name} a quitté le salon (${why})`);
+        this.pauseLeft(id);
       } else this.game.notify(`${p.name} a quitté le salon (${why})`);
       this.broadcastState();
     } else if (id === this.hostPeer) this.close(TEXT.dissolved);
@@ -446,6 +456,7 @@ export class NetSession {
         }
         if (me) {
           this.broadcastState();
+          this.sendPause(id); // il s'est peut-être mis (ou remis) à jour pendant une coupure
           return;
         }
         if (seatCount(players) >= NET_MAX_HUMANS) {
@@ -515,6 +526,13 @@ export class NetSession {
       case 'quitRace': {
         // Retour anticipé au salon : le joueur reste dans la session, sa course ne retient personne.
         if (me && this.driver instanceof HostRaceDriver && this.driver.peerLeft(id, true) > 0) this.game.notify(`${me.name} est revenu au salon, un stagiaire prend le volant`);
+        this.pauseLeft(id);
+        return;
+      }
+      case 'pause': {
+        if (!me || !this.inRaceLocal) return;
+        if (m.on === true) this.hostPause(id);
+        else if (this.pauseRules.resume(id, false, this.now())) this.hostResume();
         return;
       }
       case 'leave':
@@ -532,6 +550,7 @@ export class NetSession {
     if (res === 'none') return false;
     if (res === 'back') this.game.notify(TEXT.guestBack(p.name));
     if (res !== 'done') this.sendJson(p.id, { t: 'notice', text: res === 'back' ? TEXT.youAreBack : TEXT.tooLate });
+    this.sendPause(p.id);
     if (this.returnAt > 0) this.sendJson(p.id, { t: 'end', ms: Math.max(0, this.returnAt - this.now()) });
     return true;
   }
@@ -685,6 +704,8 @@ export class NetSession {
     this.raceSlots = seats.map((p) => seatKey(p.peerId, p.local));
     this.raceSeed = seed;
     this.gone.clear();
+    this.pauseRules.reset();
+    this.endPause();
     this.returnAt = 0;
     this.game.setNetResultsNote?.('');
     const color = (i: number): string => (teams ? teamHumanColor(i, localCount) : humanColor(i));
@@ -756,7 +777,112 @@ export class NetSession {
 
   /** Hôte, après confirmation : termine la course de tout le monde ; le retour au salon suit normalement. */
   endForAll(): void {
-    if (this.isHost && this.driver instanceof HostRaceDriver) this.driver.endForAll();
+    if (!this.isHost || !(this.driver instanceof HostRaceDriver)) return;
+    this.driver.endForAll();
+    if (!this.pause) return;
+    // Plus rien à reprendre : la pause est levée aussitôt, sans 3-2-1.
+    this.pauseRules.clear();
+    this.driver.freeze.release(this.now());
+    this.sendPause(null);
+    this.endPause();
+  }
+
+  /* ───────────────────────── Pause commune ───────────────────────── */
+
+  /** Pause en cours (3-2-1 compris) ; null = la course roule. */
+  get pause(): PauseView | null {
+    const p = this.pauseView;
+    if (p && p.goAt > 0 && this.now() >= p.goAt) this.endPause();
+    return this.pauseView;
+  }
+
+  /** Ce poste demande la pause (`want`) ou la reprise ; l'hôte décide. */
+  askPause(want: boolean): void {
+    if (!this.inRaceLocal || !this.driver) return;
+    if (!this.isHost) this.sendJson(this.hostPeer || null, { t: 'pause', on: want });
+    else if (want) this.hostPause(this.selfId);
+    else if (this.pauseRules.resume(this.selfId, true, this.now())) this.hostResume();
+  }
+
+  private hostPause(peer: string): void {
+    const d = this.driver;
+    if (!(d instanceof HostRaceDriver)) return;
+    const race = this.game.race;
+    const kart = this.raceSlots.findIndex((k, i) => k.startsWith(`${peer}#`) && race.isRacing(i));
+    const now = this.now();
+    const no = this.pauseRules.request(peer, kart, race.phase, now);
+    if (no === 'busy') {
+      if (peer !== this.selfId) this.sendPause(peer);
+    } else if (no) {
+      if (peer === this.selfId) this.onPauseRefused(no);
+      else this.sendJson(peer, { t: 'pauseNo', why: no });
+    } else {
+      d.freeze.freeze(now);
+      this.addLog(`Pause demandée par ${this.racerName(kart)}`);
+      this.pauseChanged();
+    }
+  }
+
+  private hostResume(): void {
+    this.driver?.freeze.release(this.pauseRules.goAt);
+    this.pauseChanged();
+  }
+
+  /** Hôte : le poste `peer` ne roule plus. */
+  private pauseLeft(peer: string): void {
+    if (this.pauseRules.left(peer, this.now())) this.hostResume();
+  }
+
+  /** Hôte : diffuse l'état de la pause et l'applique ici. */
+  private pauseChanged(): void {
+    const r = this.pauseRules;
+    this.sendPause(null);
+    this.pauseView = { n: r.n, name: this.racerName(r.by), mine: r.peer === this.selfId, canResume: true, deadline: r.since + NET_PAUSE_MAX * 1000, goAt: r.goAt, reason: r.reason };
+    this.onPause();
+  }
+
+  /** Hôte : état de la pause. `ms` : depuis combien de temps ; `go` : durée totale, connue quand le 3-2-1 commence. */
+  private sendPause(peer: string | null): void {
+    const r = this.pauseRules;
+    if (!this.isHost || !this.inRaceLocal) return;
+    this.sendJson(peer, r.peer ? { t: 'pause', n: r.n, by: r.by, ms: Math.round(this.now() - r.since), go: r.goAt > 0 ? r.goAt - r.since : undefined, why: r.reason ?? undefined } : { t: 'pause', n: 0 });
+  }
+
+  /** Invité : état de la pause reçu de l'hôte. */
+  private clientPause(m: Json): void {
+    const d = this.driver;
+    if (!(d instanceof ClientRaceDriver) || !this.inRaceLocal) return;
+    if (typeof m.n !== 'number' || m.n <= 0) {
+      if (this.pauseView) d.freeze.release(this.now());
+      this.endPause();
+      return;
+    }
+    const max = (NET_PAUSE_MAX + 60) * 1000;
+    const ms = Number(m.ms);
+    const by = Number(m.by);
+    if (!(ms >= 0 && ms <= max) || !Number.isInteger(by)) return;
+    // Même durée figée que chez l'hôte, comptée depuis notre propre arrêt.
+    if (this.pauseView?.n !== m.n) d.freeze.freeze(this.now() - ms);
+    const from = d.freeze.from;
+    if (from < 0) return; // déjà reparti
+    const go = Number(m.go);
+    const goAt = go > 0 && go <= max ? from + go : 0;
+    if (goAt > 0) d.freeze.release(goAt);
+    const mine = this.myGlobals.includes(by);
+    const reason: ResumeReason | null = m.why === 'left' || m.why === 'time' ? m.why : null;
+    this.pauseView = { n: m.n, name: this.racerName(this.toLocal[by] ?? -1), mine, canResume: mine, deadline: from + NET_PAUSE_MAX * 1000, goAt, reason };
+    this.onPause();
+  }
+
+  private endPause(): void {
+    if (!this.pauseView) return;
+    this.pauseView = null;
+    this.onPause();
+  }
+
+  private racerName(id: number): string {
+    const r = this.game.race.racers[id];
+    return r ? (r.displayName ?? r.character.name) : PAUSE_TEXT.someone;
   }
 
   /** Fin de course côté hôte : retour au salon pour tout le monde. */
@@ -767,6 +893,8 @@ export class NetSession {
     this.driver = null;
     this.returnAt = 0;
     this.raceSlots = [];
+    this.pauseRules.clear();
+    this.endPause();
     this.game.setNetResultsNote?.('');
     this.sendJson(null, { t: 'toLobby' });
     this.broadcastState();
@@ -899,10 +1027,17 @@ export class NetSession {
         if (m.late === true && this.inRaceLocal) {
           this.inRaceLocal = this.racedThisRound = false;
           this.driver = null;
+          this.endPause();
           this.game.setNetResultsNote?.('');
           this.onBackToLobby();
           this.onState(this.state);
         }
+        return;
+      case 'pause':
+        this.clientPause(m);
+        return;
+      case 'pauseNo':
+        if (m.why === 'lights' || m.why === 'done' || m.why === 'limit') this.onPauseRefused(m.why);
         return;
       case 'idle':
         if (typeof m.left === 'number') this.onIdle(m.s === 1 ? 1 : 0, m.left);
@@ -945,6 +1080,7 @@ export class NetSession {
     this.raceSeed = Number(m.seed);
     this.myGlobals = mine;
     this.toLocal = drvPerm.toLocal;
+    this.endPause();
     this.returnAt = 0;
     this.game.setNetResultsNote?.('');
     const names = (m.names as unknown[] | undefined) ?? [];
@@ -1082,6 +1218,7 @@ export class NetSession {
     if (!this.isHost && this.inRaceLocal && this.state.inRace) this.sendJson(this.hostPeer || null, { t: 'quitRace' });
     this.inRaceLocal = false;
     this.driver = null;
+    this.endPause();
     this.game.setNetResultsNote?.('');
     if (this.isHost) this.hostBackToLobby();
   }
@@ -1171,6 +1308,7 @@ export class NetSession {
       if (!this.isHost && !this.hostPeer) this.sendHello(null);
       if (this.isHost && !this.state.inRace) this.remindState();
     }
+    if (this.isHost && this.inRaceLocal && this.pauseRules.tick(now)) this.hostResume();
     // Fin de course : l'hôte lance le compte à rebours quand le dernier humain est arrivé, puis ramène tout le monde au salon.
     if (this.isHost && this.inRaceLocal && this.state.inRace) {
       if (this.returnAt === 0 && this.game.race.playerFinishTime >= 0) {
@@ -1185,7 +1323,9 @@ export class NetSession {
     if (this.inRaceLocal && this.driver) {
       const n = this.driver.waiting();
       this.game.setNetRacing?.(n > 0);
-      if (this.returnAt > 0) this.game.setNetResultsNote?.(`Retour au salon dans ${this.returnIn} s`);
+      const p = this.pause;
+      if (p) this.game.setNetResultsNote?.(p.goAt > 0 ? PAUSE_TEXT.resuming : p.mine ? PAUSE_TEXT.mine : PAUSE_TEXT.by(p.name));
+      else if (this.returnAt > 0) this.game.setNetResultsNote?.(`Retour au salon dans ${this.returnIn} s`);
       else this.game.setNetResultsNote?.(n > 0 ? `Classement provisoire — en attente de ${n} joueur${n > 1 ? 's' : ''}…` : '');
     }
     // Délais d'expiration
@@ -1228,6 +1368,7 @@ export class NetSession {
     const wasRacing = this.inRaceLocal;
     this.inRaceLocal = false;
     this.driver = null;
+    this.endPause();
     // Coalitions : la course s'arrête sans résultat officiel, donc sans vainqueur.
     const race = wasRacing && reason === TEXT.dissolved ? this.game.race : null;
     if (race?.teams && race.phase !== 'finished') reason += ` ${provisionalLine(teamScore(race.racers, 'gauche'), teamScore(race.racers, 'droite'))}`;
@@ -1259,6 +1400,8 @@ export class NetSession {
       returnIn: this.returnIn,
       lobbyInRace: this.state.inRace,
       racedThisRound: this.racedThisRound,
+      pause: this.pause ? { ...this.pause } : null,
+      frozen: this.driver?.freeze.frozen ?? false,
       peers,
       ping: this.ping,
       clockOffset: Math.round(this.clock.offset),
