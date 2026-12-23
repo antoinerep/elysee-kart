@@ -572,7 +572,6 @@ export class Menus {
     this.charBox = cbox;
     this.charTitle = el('h2', '', cbox, t('menu.pickDriver'));
     this.bar(this.charScreen, cbox, this.charTitle);
-    window.addEventListener('pointerdown', (e) => (this.lastPointer = e.pointerType), true);
     this.picker = new DriverPicker(cbox, {
       tag: 'div',
       cardClass: 'char-card',
@@ -641,17 +640,15 @@ export class Menus {
       card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${
         tr.available ? '<div class="track-rec"></div>' : `<div class="track-soon">${t('menu.soon', { m: tr.milestone })}</div>`
       }`;
-      const hover = (): void => {
+      // Choisir une ville ne lance jamais la course (variante, difficulté et tours restent à régler) : seul le bouton
+      // du bas, ou Entrée, lance. Le survol ne choisit pas : descendre vers les réglages croiserait d'autres villes.
+      const pick = (): void => {
         this.trackRow = 0;
         this.selectTrack(i);
         this.refreshTrackRows();
       };
-      card.addEventListener('mouseenter', hover);
-      onPress(card, hover);
-      card.addEventListener('click', () => {
-        this.selectTrack(i);
-        if (this.tapConfirms(`track${i}`) && tr.available) this.launch();
-      });
+      card.addEventListener('click', pick);
+      onPress(card, pick);
       this.trackCards.push(card);
     });
     this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span>`);
@@ -801,7 +798,6 @@ export class Menus {
 
   show(s: MenuScreen | null): void {
     this.screen = s;
-    this.tapped = '';
     this.title.classList.toggle('hidden', s !== 'title');
     for (const id of HUB_IDS) this.hubs[id].root.classList.toggle('hidden', s !== id);
     this.charScreen.classList.toggle('hidden', s !== 'character');
@@ -1139,19 +1135,6 @@ export class Menus {
   }
 
   private readonly pickButton: HTMLButtonElement;
-  /** Type du dernier pointeur : au doigt il n'y a pas de survol, le 1er appui sert à consulter. */
-  private lastPointer = '';
-  private tapped = '';
-
-  /** Ce clic valide-t-il la carte `key` ? Souris : toujours. Doigt : seulement au 2e appui sur la même carte. */
-  private tapConfirms(key: string): boolean {
-    if (this.lastPointer !== 'touch' || this.tapped === key) {
-      this.tapped = '';
-      return true;
-    }
-    this.tapped = key;
-    return false;
-  }
 
   private selectChar(i: number): void {
     this.charSel = i;
