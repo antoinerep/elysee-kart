@@ -31,6 +31,8 @@ export interface ChambreDecor {
   stats: { books: number; dust: number; triangles: number };
 }
 
+/** Demi-largeur de la chaussée, vibreurs compris (m). */
+const CHAUSSEE = 8.2;
 /** Réveil : durée de la sonnerie et silence nécessaire avant la suivante (s). */
 const RING_TIME = 3.5;
 const RING_REST = 9;
@@ -125,7 +127,7 @@ function shelfBooks(kit: PropKit, list: THREE.Matrix4[], colors: THREE.Color[]):
   // Livre ouvert : pages en éventail de chaque côté du tremplin
   for (const s of [-1, 1])
     for (let i = 0; i < 4; i++) {
-      const m = placeY(BOOK_RAMP[0] - 2.4, SHELF_Y + 0.05, -60 + s * 9.5, 0);
+      const m = placeY(BOOK_RAMP[0] - 2.4, SHELF_Y + 0.05, -60 + s * 10.1, 0);
       kit.prim('box', 0, 0.5 + i * 0.28, 0, 5.6, 0.12, 2.8, i === 0 ? CH.red : CH.page, 0, m, 0, -0.16 - i * 0.09);
     }
 }
@@ -210,9 +212,9 @@ function secret(kit: PropKit, glow: PropKit, panels: PanelKit, dust: Array<reado
   }
   // Objets perdus, tous au bord : bille, pièce de puzzle, bulletin oublié, cartons, petite cuillère
   const at = (u: number, v: number): THREE.Vector3 => c.pointAt(u, v, q).clone();
-  const a1 = at(30, 6.4);
+  const a1 = at(30, 8.2);
   kit.box(a1.x, 0, a1.z, 6, 4.6, 5, 0x9a7a55, 0.4);
-  panels.wall('caution', a1.x - 2.6 * Math.sin(0.4 + 0.9), 2.4, a1.z + 2.9, 2.6, 2.6, 0.4);
+  panels.wall('caution', a1.x + 2.56 * Math.sin(0.4), 2.4, a1.z + 2.56 * Math.cos(0.4), 2.6, 2.6, 0.4);
   const a2 = at(44, -6.3);
   ball(kit, undefined, a2.x, 1.8, a2.z, 1.8, 1.8, 1.8, 0x5ad1ff, [0, 0, 0], 12);
   const a3 = at(58, 6.2);
@@ -224,7 +226,7 @@ function secret(kit: PropKit, glow: PropKit, panels: PanelKit, dust: Array<reado
   }
   const a4 = at(74, -6);
   panels.floor('ballot', a4.x, 0.02, a4.z, 6, 3.6, -2.3);
-  const a5 = at(88, 7);
+  const a5 = at(88, 8.8);
   kit.box(a5.x, 0, a5.z, 7, 3.8, 5, 0x8a6a48, -0.5);
   // Les yeux du monstre sous le lit : il attend juste qu'on lui dise bonne nuit
   const a6 = at(66, 13);
@@ -240,7 +242,7 @@ function secret(kit: PropKit, glow: PropKit, panels: PanelKit, dust: Array<reado
     c.pointAt(u, s * (5.6 + rnd() * 3.4), p);
     dust.push([p.x, 0.55, p.z, 0.8 + rnd() * 0.9, false]);
   }
-  for (const [u, v] of [[-13, 6.5], [-8, 5.6], [-3, 5.2], [2, 5.1], [2, -5.2], [6, 5], [9, -5.1], [len - 3, -5.2], [len + 2, 5.4]] as const) {
+  for (const [u, v] of [[-13, 6.5], [-8, 5.8], [-3, 5.6], [2, 5.4], [4, -5.4], [6, 5], [9, -5.1], [len - 7, -5.6], [len - 7, 5.6]] as const) {
     const d = c.pointAt(u < 0 ? 0 : u, v, p);
     if (u < 0) {
       const e = c.pointAt(1, v, q).sub(p);
@@ -250,7 +252,7 @@ function secret(kit: PropKit, glow: PropKit, panels: PanelKit, dust: Array<reado
   }
   // Chaussette rayée qui dépasse de l'entrée, en travers du bas-côté amont
   {
-    const e = at(3.5, 6.6);
+    const e = at(5, 12.5);
     const m = placeY(e.x, 0, e.z, -0.5);
     for (let i = 0; i < 9; i++) addGeo(kit, new THREE.CylinderGeometry(1.5, 1.5, 1.25, 10), i % 2 ? CH.white : CH.red, [0, 1.1, -5 + i * 1.2], [Math.PI / 2, 0, 0], [1, 1, 0.75], m);
     ball(kit, m, -1.4, 1.1, 6.2, 3, 1.15, 1.7, CH.red, [0, 0, 0], 10);
@@ -387,7 +389,10 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   flight(toys, glow, spec);
   urn(toys, glass, panels);
   const dust: Array<readonly [number, number, number, number, boolean]> = [];
-  secret(toys, glow, panels, dust, spec.corridor);
+  const lint: typeof dust = [];
+  secret(toys, glow, panels, lint, spec.corridor);
+  // Aucun mouton sur la chaussée (le passage longe la route à ses deux bouts)
+  for (const d of lint) if (Math.abs(track.spline.lateralOf(d[0], d[2])) - d[3] * 1.2 > CHAUSSEE) dust.push(d);
 
   pillowEdge(toys, track);
 

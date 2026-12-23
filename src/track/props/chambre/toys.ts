@@ -322,12 +322,12 @@ export function buildBedToys(kit: PropKit, small: PropKit, panels: PanelKit): vo
   const Y = BED_Y - 0.15;
   // Gros oreiller à l'extérieur du virage, calé contre la tête de lit
   {
-    const m = placeY(160.5, Y, -132.5, Math.PI / 4 + Math.PI / 2);
-    ball(kit, m, 0, 5.4, -1, 11, 6.4, 20, CH.pillow, [0, 0, 0], 14);
-    ball(kit, m, -1.5, 6.4, -1, 8.6, 6.4, 15.5, CH.pillowShade, [0, 0, 0], 12);
-    for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) ball(kit, m, a * 8, 3.6, -1 + b * 16, 4.4, 3.2, 5, CH.pillow, [0, 0, 0], 8);
+    const m = placeY(170.5, Y, -130.5, Math.PI / 4 + Math.PI / 2);
+    ball(kit, m, 0, 5.4, -1, 9.5, 6.4, 15.5, CH.pillow, [0, 0, 0], 14);
+    ball(kit, m, -1.5, 6.4, -1, 8.2, 6.4, 12, CH.pillowShade, [0, 0, 0], 12);
+    for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) ball(kit, m, a * 7, 3.6, -1 + b * 12, 4, 3.2, 4.4, CH.pillow, [0, 0, 0], 8);
   }
-  ball(kit, undefined, 169, Y + 5, -100, 5, 5.4, 11, CH.yellow, [0, 0, 0.25], 10);
+  ball(kit, undefined, 175, Y + 5, -100, 2.6, 5.4, 11, CH.yellow, [0, 0, 0.08], 10);
   // L'ours, au bord du lit : il regarde arriver les karts
   plush(kit, placeY(56, Y, -92, -1.15), 13, CH.fur, CH.furLight, false, true);
   // Meeting du Doudou (à la corde du virage) : pupitre tricolore, micro, foule de petites peluches

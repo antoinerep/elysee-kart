@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const CASES: { id: string; variant: string; full: boolean }[] = [];
-for (const id of ['test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'marseille', 'bruxelles', 'londres', 'venise', 'repas']) {
+for (const id of ['test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'marseille', 'bruxelles', 'londres', 'venise', 'repas', 'chambre']) {
   CASES.push({ id, variant: 'normal', full: true });
   CASES.push({ id, variant: 'mirror', full: false });
 }

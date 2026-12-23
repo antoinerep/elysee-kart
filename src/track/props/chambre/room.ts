@@ -155,8 +155,8 @@ function bed(kit: PropKit): void {
     }
   // Tête de lit : planche découpée en hémicycle, barreaux
   const hx = x1 + 4;
-  kit.box(hx, FLOOR_Y, (z0 + z1) / 2, 4, 22, z1 - z0 + 4, CH.frame);
-  addGeo(kit, new THREE.CylinderGeometry(30, 30, 4, 24, 1, false, 0, Math.PI), CH.frame, [hx, 21.6, (z0 + z1) / 2], [0, 0, Math.PI / 2]);
+  kit.box(hx, FLOOR_Y, (z0 + z1) / 2, 4, 22, z1 - z0 + 4, 0xffe9a8);
+  addGeo(kit, new THREE.CylinderGeometry(30, 30, 4, 24, 1, false, 0, Math.PI), 0xffe9a8, [hx, 21.6, (z0 + z1) / 2], [0, 0, Math.PI / 2]);
   for (let r = 0; r < 3; r++)
     for (let i = 0; i < 7 + r * 2; i++) {
       const a = Math.PI * ((i + 0.5) / (7 + r * 2));
@@ -194,7 +194,7 @@ function drawer(kit: PropKit): void {
   for (let z = z1 - 22; z > z0; z -= 4) edge.push(V(x0, 0, z));
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
-  const open = (p: THREE.Vector3): boolean => Math.hypot(p.x - SECRET.from[0] + 5, p.z - SECRET.from[1]) < 10.5 || Math.hypot(p.x - SECRET.to[0], p.z - SECRET.to[1] - 5) < 10;
+  const open = (p: THREE.Vector3): boolean => Math.hypot(p.x - SECRET.from[0] + 5, p.z - SECRET.from[1]) < 10.5 || Math.hypot(p.x - SECRET.to[0], p.z - SECRET.to[1] - 5) < 15;
   for (let i = 0; i < edge.length - 1; i++) {
     const a = edge[i];
     const b = edge[i + 1];

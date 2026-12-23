@@ -28,7 +28,7 @@ const finishOf = (ids: string[]): { characterId: string; time: number }[] => ids
 describe('Grands Prix — coupes', () => {
   it('5 coupes conformes à DESIGN §6.1', () => {
     expect(CUPS.map((c) => c.id)).toEqual(['france', 'europe', 'capitales', 'banquet', 'tour']);
-    // Les 12 circuits du jeu sont tous dans une coupe de trois courses, une seule fois.
+    // Douze circuits sont dans une coupe de trois courses, une seule fois (La Chambre est hors coupe).
     const three = CUPS.filter((c) => c.tracks.length === 3).flatMap((c) => c.tracks);
     expect(new Set(three).size).toBe(12);
     expect(three).toHaveLength(12);

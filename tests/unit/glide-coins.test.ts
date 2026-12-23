@@ -5,6 +5,7 @@ import { Kart } from '../../src/physics/Kart';
 import * as T from '../../src/physics/tuning';
 import { createTrack as monistrol } from '../../src/track/cities/monistrol';
 import { createTrack as marseille } from '../../src/track/cities/marseille';
+import { createTrack as chambre, CHAMBRE_LANDING } from '../../src/track/cities/chambre';
 import { createTrack as repas, REPAS_LANDING } from '../../src/track/cities/repas';
 import { AUFFES_FLIGHT } from '../../src/track/props/marseille/flight';
 import { mirrorTrack } from '../../src/track/variants/mirror';
@@ -17,11 +18,13 @@ const SAME = 2.5;
 const rampOf = (t: TrackData): number => t.ramps.findIndex((r) => r.glide);
 
 const rep = repas();
+const cha = chambre();
 /** `end` : fin de la réception prévue, en m après `landingT`. */
 const CITIES: Array<{ name: string; track: TrackData; end: number }> = [
   { name: 'monistrol', track: monistrol(), end: T.GLIDE_OVERSHOOT_MAX },
   { name: 'marseille', track: marseille(), end: AUFFES_FLIGHT.clearEnd - AUFFES_FLIGHT.landing },
   { name: 'repas', track: rep, end: rep.features.jumpT * rep.length + REPAS_LANDING[1] - rep.ramps[rampOf(rep)].glide!.landingT * rep.length },
+  { name: 'chambre', track: cha, end: cha.features.jumpT * cha.length + CHAMBRE_LANDING[1] - cha.ramps[rampOf(cha)].glide!.landingT * cha.length },
 ];
 
 for (const { name, track, end } of CITIES)
