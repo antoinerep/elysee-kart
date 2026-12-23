@@ -343,6 +343,7 @@ describe('Bande-son composée (partitions)', () => {
     expect(themeForTrack('berlin')).toBe('berlin');
     expect(themeForTrack('Repas présidentiel')).toBe('banquet');
     expect(themeForTrack('repas')).toBe('banquet');
+    expect(themeForTrack('chambre')).toBe('banquet'); // en attendant sa musique
     expect(themeForTrack("Circuit d'essai")).toBe('campaign');
   });
 });

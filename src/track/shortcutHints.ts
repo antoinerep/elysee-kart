@@ -84,6 +84,7 @@ const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   marseille: { name: 'Escaliers du Panier', text: 'Par les escaliers', sub: 'Le Panier' },
   bruxelles: { name: 'Galeries royales Saint-Hubert', text: 'Par les Galeries', sub: 'Passage couvert' },
   repas: { name: 'Sous la baguette', text: 'Par la baguette', sub: 'Miettes de l\u2019État' },
+  chambre: { name: 'Sous le lit', text: 'Sous le lit', sub: 'Chut !' },
 };
 
 /** Constantes visuelles (pas de gameplay). */
@@ -264,6 +265,7 @@ function createAtlas(theme: string, text: string, sub: string): THREE.Texture | 
     venise: { bg: '#f6f1e4', fg: '#1b1b1b', border: '#8c2f22', font: 'bold 46px serif' }, // nizioleto peint
     marseille: { bg: '#f7f4ec', fg: '#1d4f7c', border: '#2f9ad8', font: 'bold 46px sans-serif' },
     repas: { bg: '#fdfcf8', fg: '#7a1424', border: '#d9b45a', font: 'bold 48px serif' }, // carton de menu
+    chambre: { bg: '#ffffff', fg: '#23408e', border: '#d8323c', font: 'bold 56px cursive' }, // étiquette d'écolier
   };
   const st = styles[theme] ?? { bg: '#2a2f3a', fg: '#ffd21f', border: '#ffd21f', font: 'bold 50px sans-serif' };
   g.fillStyle = st.border;

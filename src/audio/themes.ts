@@ -160,6 +160,7 @@ export function isThemeId(s: string): s is ThemeId {
 export function themeForTrack(idOrName: string | undefined): ThemeId {
   const s = (idOrName ?? '').toLowerCase();
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
+  if (s.includes('chambre')) return 'banquet'; // en attendant sa propre musique ; avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen')) return 'hamburg';
   if (s.includes('monistrol') || s.includes('bilhard') || s.includes('velay')) return 'monistrol';
   if (s.includes('lille') || s.includes('nord')) return 'lille';
