@@ -155,19 +155,16 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
   { speaker: 'laguiller', quote: 'Tout a passé très très vite !', date: '2020-09-15', source: 'franceinfo, 15/09/2020' },
   { speaker: 'laguiller', quote: 'Eh bien oui, c\'est ce pouvoir-là qu\'il faut ôter au patronat !', date: '1999-06-06', source: 'Discours au Zénith, 6/06/1999 (lutte-ouvriere.org)' },
   { speaker: 'laguiller', quote: 'On nous dit que nous vivons en démocratie.', date: '1999-06-06', source: 'Discours au Zénith, 6/06/1999 (lutte-ouvriere.org)' },
-  { speaker: 'laguiller', quote: 'Ce n\'est pas négociable.', date: '2001-06-03', source: 'Débat à la fête de LO, 3/06/2001 (lutte-ouvriere.org)' },
-  { speaker: 'cope', quote: 'je crois bien plus à l\'incitation à l\'achat de véhicules propres', date: '2007-10-02', source: 'Assemblée nationale, 2/10/2007 (via Wikiquote)' },
-  { speaker: 'cope', quote: 'Il y a une loi un peu éternelle en politique', date: '2003-10-01', source: 'France 2, 1/10/2003 (via Wikiquote)' },
+  { speaker: 'laguiller', quote: 'Ce n\'est pas négociable.', date: '2001-06-03', source: 'Débat à la fête de LO, 3/06/2001 (marxists.org)' },
+  { speaker: 'cope', quote: 'je crois bien plus à l\'incitation à l\'achat de véhicules propres', date: '2007-10-03', source: 'Assemblée nationale, 3/10/2007 (via Wikiquote)' },
   { speaker: 'cope', quote: 'Personne n\'a de solution miracle', date: '2026-05-11', source: 'LCP, 11/05/2026' },
   { speaker: 'hue', quote: 'C\'est un choix raisonnable, c\'est un choix sérieux.', date: '2017-03-13', source: 'Public Sénat, 13/03/2017' },
   { speaker: 'hue', quote: 'le Parti communiste a changé, il change et il va encore changer', date: '1995', source: 'Réunions publiques de 1995 (via la Fondation Jean-Jaurès, jour inconnu)' },
-  { speaker: 'hue', quote: 'Ça, je peux vous l\'assurer.', date: '2002-06', source: 'WSWS, juin 2002' },
   { speaker: 'hue', quote: 'Il ne faut pas tomber dans ce piège.', date: '2009-11-16', source: 'Public Sénat, 16/11/2009' },
   { speaker: 'hue', quote: 'Je suis communiste autrement.', date: '2009-11-16', source: 'Public Sénat, 16/11/2009' },
   { speaker: 'taubira', quote: 'Il y a une urgence.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
-  { speaker: 'taubira', quote: 'Parfois, résister, c\'est rester.', date: '2022', source: 'Célestine, « Des vies de combat », 2022, p. 236 (via Wikiquote)' },
+  { speaker: 'taubira', quote: 'Parfois résister c’est rester, parfois résister c’est partir.', date: '2016-01-27', source: 'Message public du 27/01/2016, jour de sa démission (La Libre, Aleteia)' },
   { speaker: 'taubira', quote: 'L’urgent, ce n’est pas la gauche, ce sont les gens.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
-  { speaker: 'taubira', quote: 'Vous n’allez pas nous faire croire que vous vivez dans un igloo', date: '2012-12-19', source: 'Assemblée nationale, 19/12/2012 (via Wikiquote)' },
   { speaker: 'taubira', quote: 'les partis restent nécessaires et même indispensables à la démocratie', date: '2022-03-02', source: 'Public Sénat, 2/03/2022 (début de phrase coupé)' },
   { speaker: 'taubira', quote: 'Je ne suis encartée dans aucun parti.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
 ];
@@ -578,23 +575,23 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     start: ['Sans aucun complexe, on y va !'], // blague
     signature: ['Décomplexé ! Je drifte comme je veux !'], // blague
     overtake: ['… je crois bien plus à l’incitation à l’achat de véhicules propres…', 'Passage à droite, évidemment !'], // citation, blague
-    hit: ['Il y a une loi un peu éternelle en politique…', 'Sans rancune !'], // citation, blague
+    hit: ['Sans rancune !'], // blague
     win: ['Meaux sur la première marche !'], // blague
     hurt: ['Personne n’a de solution miracle…', 'Pas touche à la part de brie !'], // citation, blague
   },
   hue: {
     start: ['C’est un choix raisonnable, c’est un choix sérieux.', 'Allez, les amis !'], // citation, blague
     signature: ['La Mutation ! Je change de kart en roulant !', '… le Parti communiste a changé, il change et il va encore changer…'], // blague, citation
-    overtake: ['Ça, je peux vous l’assurer.', 'Je passe, tranquillement.'], // citation, blague
+    overtake: ['Je passe, tranquillement.'], // blague
     hit: ['Il ne faut pas tomber dans ce piège.', 'Un coup de mutation !'], // citation, blague
     win: ['Je suis communiste autrement.', 'Une victoire nouvelle formule !'], // citation, blague
     hurt: ['J’ai déjà muté pire.'], // blague
   },
   taubira: {
     start: ['Il y a une urgence.', 'Prenons la route.'], // citation, blague
-    signature: ['Tenir bon ! Rien ne m’arrêtera longtemps.', 'Parfois, résister, c’est rester.'], // blague, citation
+    signature: ['Tenir bon ! Rien ne m’arrêtera longtemps.', 'Parfois résister c’est rester, parfois résister c’est partir.'], // blague, citation
     overtake: ['L’urgent, ce n’est pas la gauche, ce sont les gens.', 'Permettez que je passe.'], // citation, blague
-    hit: ['Vous n’allez pas nous faire croire que vous vivez dans un igloo…', 'Argument imparable.'], // citation, blague
+    hit: ['Argument imparable.'], // blague
     win: ['… les partis restent nécessaires et même indispensables à la démocratie', 'Une belle arrivée, et sans notes.'], // citation, blague
     hurt: ['Je ne suis encartée dans aucun parti.', 'Je reprends mon propos.'], // citation, blague
   },

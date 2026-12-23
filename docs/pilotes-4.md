@@ -242,7 +242,7 @@ Sources :
 | Départ | « La reconquête commence aujourd'hui » (Q1, voir réserve) | *Sans aucun complexe, on y va !* |
 | Pouvoir | — | *Décomplexé ! Je drifte comme je veux !* |
 | Dépassement | « je crois bien plus à l'incitation à l'achat de véhicules propres » (Q2) | *Passage à droite, évidemment !* |
-| Touche un rival | « Il y a une loi un peu éternelle en politique » (Q3) | *Sans rancune !* |
+| Touche un rival | _(retirée à la relecture : non confirmée)_ | *Sans rancune !* |
 | Touché | « Personne n'a de solution miracle » (Q4) | *Bon, on recompte.* |
 | Victoire | « Personne n’a vu venir Emmanuel Macron. » (Q5, voir réserve) | *Meaux sur la première marche !* |
 
@@ -292,7 +292,7 @@ Cinq citations sont proposables sans Q1. `catchphrase` : Personne n'a de solutio
 |---|---|---|
 | Départ | « C'est un choix raisonnable, c'est un choix sérieux. » (Q1) | *Allez, les amis !* |
 | Pouvoir | « le Parti communiste a changé, il change et il va encore changer » (Q2) | *Mutation ! Je change de kart en roulant !* |
-| Dépassement | « Ça, je peux vous l'assurer. » (Q3) | *Je passe, tranquillement.* |
+| Dépassement | _(retirée à la relecture : contexte)_ | *Je passe, tranquillement.* |
 | Touche un rival | « Il ne faut pas tomber dans ce piège. » (Q4) | *Un coup de mutation !* |
 | Touché | « Je n'ai pas d'opinion. » (Q5) | *J'ai déjà muté pire.* |
 | Victoire | « Je suis communiste autrement. » (Q6) | *Une victoire nouvelle formule !* |
@@ -337,19 +337,19 @@ Sources :
 | Moment | Vraie citation | Blague de jeu |
 |---|---|---|
 | Départ | « Il y a une urgence. » (Q1) | *Prenons la route.* |
-| Pouvoir | « Parfois, résister, c'est rester. » (Q2) | *Tenir bon ! Rien ne m'arrêtera longtemps.* |
+| Pouvoir | « Parfois résister c'est rester, parfois résister c'est partir. » (Q2) | *Tenir bon ! Rien ne m'arrêtera longtemps.* |
 | Dépassement | « L’urgent, ce n’est pas la gauche, ce sont les gens. » (Q3) | *Permettez que je passe.* |
-| Touche un rival | « Vous n’allez pas nous faire croire que vous vivez dans un igloo… » (Q4) | *Argument imparable.* |
+| Touche un rival | _(retirée à la relecture : sujet interdit)_ | *Argument imparable.* |
 | Touché | « Je ne suis encartée dans aucun parti. » (Q5) | *Je reprends mon propos.* |
 | Victoire | « les partis restent nécessaires et même indispensables à la démocratie » (Q6, coupée au début) | *Une belle arrivée, et sans notes.* |
 
 Sources :
 - Q1, Q3, Q5 : [entretien à têtu·](https://tetu.com/2022/03/01/politique-election-presidentielle-2022-interview-ex-candidate-christiane-taubira-gauche/), 1er mars 2022.
-- Q2 : « Parfois, résister, c'est rester. Parfois, résister, c'est partir. », dans Audrey Célestine, « Des vies de combat », 2022, p. 236, via [Wikiquote](https://fr.wikiquote.org/wiki/Christiane_Taubira).
+- Q2 : « Parfois résister c'est rester, parfois résister c'est partir. », message public du 27/01/2016, jour de sa démission ([La Libre](https://www.lalibre.be/international/2016/01/27/france-la-ministre-de-la-justice-christiane-taubira-demissionne-JJXSGZSOEFHMTJVY4L5POGRPWY/), [Aleteia](https://fr.aleteia.org/2016/01/27/et-christiane-taubira-sen-alla/)). Phrase entière obligatoire : coupée, elle dit le contraire.
 - Q4 : réponse à un député, Assemblée nationale, 19 décembre 2012, via la même page Wikiquote.
 - Q6 : [Public Sénat](https://www.publicsenat.fr/actualites/politique/presidentielle-christiane-taubira-annonce-qu-elle-retire-sa-candidature-196538), 2 mars 2022, annonce du retrait.
 
-`catchphrase` : Parfois, résister, c'est rester.
+`catchphrase` : Parfois résister c'est rester, parfois résister c'est partir.
 
 **Dessin** : **aucune caricature physique.** Mêmes proportions et même style que les autres, aucun trait grossi. Coiffure et lunettes éventuelles relevées fidèlement sur photo, tenue élégante à couleurs franches. Validation visuelle par le PO avant publication. Kart : **grande plume sur roues** : fuselage en livre ouvert, plume d'écriture en aileron, encrier. De loin : la plume dorée. Parachute : page géante sans texte.
 
@@ -423,3 +423,7 @@ La répartition des « figures marquantes » est un jugement éditorial, à vali
 3. **Hue** : camp `gauche` (proposé) ou `sans-boussole`.
 4. **Copé** : kart brie de Meaux, sans pain au chocolat.
 5. Lassalle, Dupont-Aignan et Bardella : corriger `group` et `status`.
+
+## 11. Relecture des citations (2026-12-23)
+
+29 citations relues à la source : 25 confirmées, 1 corrigée (Taubira, phrase entière), 3 retirées (Hue « Ça, je peux vous l'assurer », Copé « loi éternelle », Taubira « igloo »). Une seule source secondaire pour Hue 1995.

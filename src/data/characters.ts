@@ -760,7 +760,7 @@ export const CHARACTERS: CharacterDef[] = [
       icon: 'quill',
     },
     unlocked: true,
-    catchphrase: 'Parfois, résister, c’est rester.',
+    catchphrase: 'Parfois résister c’est rester, parfois résister c’est partir.',
   },
 ];
 
