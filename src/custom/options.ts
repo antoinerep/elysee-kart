@@ -130,6 +130,7 @@ export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
   'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan',
   'tondelier', 'joly',
+  'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira',
 ];
 
 /** Nombre d'options de chaque champ indexé de `CustomDriverData` (validation, encodage, aléatoire). */

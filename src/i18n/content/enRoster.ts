@@ -9,7 +9,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     description: 'A checkpoint drops 6 m behind you and closes half the track (max 9 m) on your side for 5 s: on contact, top speed ×0.6 for 0.8 s.',
   },
   bardella: {
-    status: 'Tipped to run (RN), unlockable',
+    status: 'President of the RN',
     sig: 'Selfie Flash',
     short: 'Selfie Flash — dazzles the karts ahead for 1 s',
     description: 'A flash ahead of you (25 m cone) dazzles rivals for 1 s: they can barely see the road.',
@@ -117,7 +117,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     description: 'A little house, 4 m wide, lands behind you for 8 s: a rival who hits it slows down (×0.6, 0.8 s).',
   },
   lassalle: {
-    status: 'Former candidate (2017, 2022)',
+    status: 'Declared, also ran in 2017 and 2022',
     sig: 'Se canto',
     short: 'Se canto — your song slows every kart nearby',
     description: 'Your song slows every kart within 14 m, even behind you: ×0.7 for 1.2 s.',
@@ -165,7 +165,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     description: 'A boost for you (1.4 s ×1.35) and a small one for every other kart in the race (0.6 s ×1.15).',
   },
   dupontaignan: {
-    status: 'Former candidate (2012, 2017, 2022)',
+    status: 'Declared, also ran in 2012, 2017 and 2022',
     sig: 'Studio Walk-Out',
     short: 'Studio Walk-Out — boost, and an armchair stays behind',
     description: '0.9 s boost (×1.3), and an armchair stays 3 m behind you for 12 s: the first rival to touch it slides for 0.8 s.',
@@ -181,5 +181,41 @@ export const roster: Readonly<Record<string, RosterText>> = {
     sig: 'Energy Saving',
     short: 'Energy Saving — cuts the boosts of karts ahead',
     description: 'For 1.5 s, the boosts of karts ahead of you (60 m) are cut dead. None to cut? You get a boost.',
+  },
+  bove: {
+    status: 'Former candidate (2007)',
+    sig: 'Sheep Crossing',
+    short: 'Sheep Crossing — sheep cross the track ahead',
+    description: 'A flock crosses the track ahead of you for 6 s: go around it or slow down.',
+  },
+  besancenot: {
+    status: 'Former candidate (2002, 2007)',
+    sig: 'Mail Round',
+    short: 'Mail Round — an item is delivered to you',
+    description: 'You get an item right away. Already got one? A small boost.',
+  },
+  laguiller: {
+    status: 'Former candidate (6 times, 1974-2007)',
+    sig: 'All Together',
+    short: 'All Together — the kart ahead gives you a tow',
+    description: 'A tow line pulls you towards the kart ahead for 3 s.',
+  },
+  cope: {
+    status: 'Mayor of Meaux (LR), former minister',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
+  hue: {
+    status: 'Former candidate (1995, 2002)',
+    sig: 'The Mutation',
+    short: 'The Mutation — copies the kart ahead for 6 s',
+    description: 'For 6 s, your kart takes on the qualities of the one ahead of you.',
+  },
+  taubira: {
+    status: 'Former justice minister, 2002 candidate',
+    sig: 'Standing Firm',
+    short: 'Standing Firm — hits last 3 times less',
+    description: 'For 6 s, any hits you take last three times less.',
   },
 };

@@ -69,6 +69,18 @@ const ICONS: Record<string, string> = {
   pedalReserve: `<path d="M3 26L9 4h10l-4 22z" fill="currentColor"/><path d="M8.500 9h8M7.300 13.500h8M6.200 18h8" stroke="#10132a" stroke-width="2" opacity=".55"/><path d="M2 29h16" stroke="currentColor" stroke-width="2.500"/><path d="M22 27h8M22 22h8M22 17h8" stroke="${A}" stroke-width="3.200"/><path d="M22 12h8M22 7h8" stroke="currentColor" stroke-width="3.200" opacity=".4"/>`,
   // Deux cercles verts autour d'une flamme barrée
   sobriety: `<path d="M16 6c4 4 5 7 4 10a4.200 4.200 0 0 1-8 0c-.600-2 .5-3.500 1.500-4.500.5 1.500 1 2 1.500 2 .5-2.500-.500-4.500 1-7.500z" fill="${A}"/><circle cx="8.500" cy="16" r="6.500" fill="none" stroke="currentColor" stroke-width="2.800"/><circle cx="23.500" cy="16" r="6.500" fill="none" stroke="currentColor" stroke-width="2.800"/><path d="M6 28L26 4" stroke="#ff5a4d" stroke-width="2.600"/>`,
+  // Brebis de profil, tête claire
+  sheep: `<path d="M9 25v4M13 26v3M20 26v3M24 25v4" stroke="${A}" stroke-width="2.400"/><path d="M8 14a4 4 0 0 1 5-4 5 5 0 0 1 8 0 4.500 4.500 0 0 1 6 5 4.500 4.500 0 0 1-1 8 5 5 0 0 1-7 2 5 5 0 0 1-7 0 5 5 0 0 1-6-4z" fill="currentColor"/><ellipse cx="7" cy="14" rx="4.500" ry="3.600" fill="${A}" transform="rotate(20 7 14)"/><circle cx="6" cy="13" r=".900" fill="#10132a"/><path d="M10 10l3-3" stroke="${A}" stroke-width="2.600" stroke-linecap="round"/>`,
+  // Enveloppe cachetée et traits de vitesse
+  envelope: `<rect x="8" y="7" width="22" height="17" rx="1.500" fill="currentColor"/><path d="M8.500 8l10.500 9L29.500 8M8.500 23.500l7.500-8M29.500 23.500l-7.500-8" stroke="#10132a" stroke-width="1.800" opacity=".6" fill="none"/><circle cx="19" cy="17.500" r="3.200" fill="${A}"/><path d="M1 11h4M1 16h4M1 21h4" stroke="${A}" stroke-width="2.200"/>`,
+  // Deux karts reliés par une chaîne
+  tow: `<rect x="1" y="19" width="9" height="6" rx="1.500" fill="currentColor"/><rect x="22" y="19" width="9" height="6" rx="1.500" fill="currentColor"/><circle cx="3.500" cy="27" r="2.200" fill="currentColor"/><circle cx="8" cy="27" r="2.200" fill="currentColor"/><circle cx="24.500" cy="27" r="2.200" fill="currentColor"/><circle cx="29" cy="27" r="2.200" fill="currentColor"/><path d="M10 21.500h12" stroke="${A}" stroke-width="3" stroke-dasharray="3.200 1.400"/><path d="M11 10h9V6l7 6-7 6v-4h-9z" fill="${A}"/>`,
+  // Roue et gerbe d'étincelles, ×2
+  driftSparks: `<circle cx="10" cy="20" r="8.500" fill="currentColor"/><circle cx="10" cy="20" r="3.400" fill="#10132a" opacity=".5"/><path d="M19 22l10 5M20 17l11-1M17 12l8-8M20 27l5 3" stroke="${A}" stroke-width="2.600" stroke-linecap="round"/><path d="M27 7l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="${A}"/>`,
+  // Papillon
+  butterfly: `<path d="M15 15C11 5 2 4 2 10c0 5 5 7 12 7-6 1-9 4-7 8 2 3 7 0 8-7zM17 15c4-10 13-11 13-5 0 5-5 7-12 7 6 1 9 4 7 8-2 3-7 0-8-7z" fill="currentColor"/><circle cx="7.500" cy="10.500" r="2.300" fill="${A}"/><circle cx="24.500" cy="10.500" r="2.300" fill="${A}"/><path d="M16 10v17" stroke="${A}" stroke-width="2.800" stroke-linecap="round"/><path d="M16 10l-3-6M16 10l3-6" stroke="${A}" stroke-width="1.500"/>`,
+  // Plume qui écrit, devant un bouclier esquissé
+  quill: `<path d="M28 2C16 3 9 10 8 21l3 1C20 20 27 14 28 2z" fill="currentColor"/><path d="M25 5C17 10 11 17 6 28" stroke="${A}" stroke-width="2" fill="none"/><path d="M3 29h16" stroke="${A}" stroke-width="2.600" stroke-linecap="round"/><path d="M14 13l6 1M11 17.500l6 .500" stroke="#10132a" stroke-width="1.300" opacity=".5"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */

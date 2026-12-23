@@ -47,4 +47,7 @@ export default {
   'relais.duo.exRegionales': 'Les Ex-Régionales',
   'relais.duo.pyrenees': 'Les Pyrénées à fond',
   'relais.duo.sortieOrbite': 'Sortie d’orbite',
+  'relais.duo.camarades': 'Les Camarades',
+  'relais.duo.moustachePlume': 'La Moustache et la Plume',
+  'relais.duo.grandEcart': 'Le Grand Écart',
 } as const;

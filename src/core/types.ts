@@ -415,8 +415,11 @@ export interface KartControl {
   applySpinout(duration: number, speedMult: number): void;
   /** Glissade (Tract) : perte de contrôle partielle + vitesse × speedMult. */
   applySlip(duration: number, speedMult: number): void;
-  /** Ralentissement : vmax × vmaxMult pendant duration (pas de perte de contrôle). */
-  applySlow(duration: number, vmaxMult: number): void;
+  /**
+   * Ralentissement : vmax × vmaxMult pendant duration (pas de perte de contrôle).
+   * `opts.full` : durée non réduite par `resistHits` (Motion de Censure).
+   */
+  applySlow(duration: number, vmaxMult: number, opts?: { full?: boolean }): void;
   /** Multiplicateur de grip temporaire (ex. Pluie du Nord). */
   applyGripMult(duration: number, mult: number): void;
   /** Poussée latérale/instantanée (m/s ajoutés à la vélocité horizontale). */
@@ -451,6 +454,17 @@ export interface KartControl {
   endRocket?(): void;
   /** Invincibilité étoilée pendant `duration` s. */
   startStar?(duration: number): void;
+  // ── Pouvoirs du lot 4 (ajout agent-engine-dev, optionnel ; toujours fournis par physics/Kart) ──
+  /** Tenir bon : pendant `duration` s, les coups reçus durent × `mult`. */
+  resistHits?(duration: number, mult: number): void;
+  /** Facteur de durée des coups en ce moment (1 = normal). */
+  readonly resistMult?: number;
+  /** Décomplexé : pendant `duration` s, le mini-turbo charge × `mult`. */
+  boostDriftCharge?(duration: number, mult: number): void;
+  /** La Mutation : roule avec les qualités `stats` pendant `duration` s, sans toucher à la vitesse en cours. */
+  mimicStats?(stats: KartStats, duration: number): void;
+  /** Fin anticipée de `mimicStats`. */
+  restoreStats?(): void;
 }
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */

@@ -47,4 +47,7 @@ export default {
   'relais.duo.exRegionales': 'Die Ex-Regionalen',
   'relais.duo.pyrenees': 'Vollgas-Pyrenäen',
   'relais.duo.sortieOrbite': 'Raus aus dem Orbit',
+  'relais.duo.camarades': 'Die Genossen',
+  'relais.duo.moustachePlume': 'Schnurrbart und Feder',
+  'relais.duo.grandEcart': 'Der große Spagat',
 } as const;

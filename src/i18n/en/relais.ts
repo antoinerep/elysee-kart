@@ -47,4 +47,7 @@ export default {
   'relais.duo.exRegionales': 'The Ex-Regionals',
   'relais.duo.pyrenees': 'Pyrenees Flat Out',
   'relais.duo.sortieOrbite': 'Out of Orbit',
+  'relais.duo.camarades': 'The Comrades',
+  'relais.duo.moustachePlume': 'The Moustache and the Quill',
+  'relais.duo.grandEcart': 'The Splits',
 } as const;

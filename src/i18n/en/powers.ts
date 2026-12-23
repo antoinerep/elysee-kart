@@ -157,6 +157,12 @@ export default {
   'sig.dupontaignan.say': 'I’m off, and you can keep the armchair!',
   'sig.tondelier.act': 'boost lasting {a} to {b}',
   'sig.joly.act': '{s}: boosts cut off ahead of you',
+  'sig.bove.act': 'sheep cross the track for {s}',
+  'sig.besancenot.act': 'item delivered, or {s} boost',
+  'sig.laguiller.act': 'pulled towards the kart ahead for {s}',
+  'sig.cope.act': 'mini-turbos ×{n} for {s}',
+  'sig.hue.act': 'the kart ahead’s qualities for {s}',
+  'sig.taubira.act': 'boost, hits {n} times shorter for {s}',
   'fx.dazzle': 'dazzled for {s}',
   'fx.grip': '−{p} grip for {s}',
   'fx.boostCut': 'boost cut',
@@ -172,4 +178,5 @@ export default {
   'ev.lastThird': 'Final third: boost!',
   'ev.income': 'Universal Income: free boost!',
   'ev.sober': 'Energy Saving: boost for you!',
+  'ev.mail': 'Mail Round: small boost!',
 } satisfies Record<keyof typeof fr, string>;

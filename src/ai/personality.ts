@@ -82,6 +82,18 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   tondelier: { aggression: 0.6, caution: 0.4, lineBias: -1.0, itemStyle: 'balanced' },
   // Posée et précise : rien de trop.
   joly: { aggression: 0.4, caution: 0.6, lineBias: -0.8, itemStyle: 'defense' },
+  // Solide sur ses roues, à gauche, pas pressé.
+  bove: { aggression: 0.6, caution: 0.5, lineBias: -1.2, itemStyle: 'balanced' },
+  // En tournée : vif, serré, toujours en avance.
+  besancenot: { aggression: 0.75, caution: 0.3, lineBias: -1.5, itemStyle: 'attack' },
+  // Une ligne, et elle s'y tient.
+  laguiller: { aggression: 0.5, caution: 0.55, lineBias: -1.4, itemStyle: 'balanced' },
+  // Passe à droite.
+  cope: { aggression: 0.65, caution: 0.4, lineBias: 1.2, itemStyle: 'attack' },
+  // Débonnaire : laisse venir, puis s'adapte.
+  hue: { aggression: 0.4, caution: 0.6, lineBias: -0.7, itemStyle: 'balanced' },
+  // Assurée : elle tient sa trajectoire.
+  taubira: { aggression: 0.5, caution: 0.55, lineBias: -0.5, itemStyle: 'defense' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

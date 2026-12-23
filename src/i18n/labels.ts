@@ -33,6 +33,7 @@ const EXACT: Readonly<Record<string, () => string>> = {
   'Dernier tiers : boost !': () => t('ev.lastThird'),
   'Revenu universel : boost offert !': () => t('ev.income'),
   'Sobriété : boost pour toi !': () => t('ev.sober'),
+  'Tournée du facteur : petit boost !': () => t('ev.mail'),
   'PETIT TURBO !': () => t('ghost.boost'),
   'Contrôle !': () => t('sig.lepen.say').replace(/[«»“”„]/g, '').trim(),
 };

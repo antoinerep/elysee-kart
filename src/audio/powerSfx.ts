@@ -154,4 +154,38 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     tone(T, at + 0.26, { wave: 'soft', f0: m2f(60), f1: m2f(53), glide: 0.35, env: ENV.pad, hold: 0.3, peak: SFX_PEAK.item * 0.4 * v, lp: 1300 });
     noise(T, at + 0.24, { filter: 'lowpass', f0: 1300, f1: 260, q: 0.7, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1500 });
   },
+  // Deux bêlements chevrotants, clochettes de troupeau.
+  bove(T, at, v) {
+    [62, 58].forEach((n, i) => tone(T, at + 0.08 + i * 0.34, { wave: 'reed', f0: m2f(n), f1: m2f(n - 2), glide: 0.25, env: ENV.horn, hold: 0.16, peak: SFX_PEAK.item * 0.55 * v, lp: 1500, vib: [11, 60] }));
+    [81, 86, 79, 84].forEach((n, i) => tone(T, at + i * 0.16, { wave: 'toy', f0: m2f(n), env: ENV.ding, hold: 0.02, peak: SFX_PEAK.chime * 0.4 * v }));
+  },
+  // Sonnette de tricycle (deux coups), tampon, papier qui glisse.
+  besancenot(T, at, v) {
+    for (let i = 0; i < 2; i++) for (const n of [84, 91]) tone(T, at + i * 0.13, { wave: 'sine', f0: m2f(n), env: ENV.ding, hold: 0.03, peak: SFX_PEAK.chime * 0.45 * v });
+    noise(T, at + 0.3, { filter: 'bandpass', f0: 700, f1: 1700, q: 0.9, env: ENV.whoosh, hold: 0.12, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 2000 });
+    tone(T, at + 0.55, { wave: 'soft', f0: 190, f1: 90, glide: 0.05, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * 0.8 * v, lp: 1200 });
+  },
+  // Rouleau d'imprimerie (trois tours), crochet qui s'enclenche, corde qui se tend.
+  laguiller(T, at, v) {
+    for (let i = 0; i < 3; i++) noise(T, at + i * 0.1, { filter: 'bandpass', f0: 520 + i * 80, q: 1.4, env: ENV.click, hold: 0.04, peak: SFX_PEAK.impact * 0.6 * v, lp: 1500 });
+    tone(T, at + 0.32, { wave: 'soft', f0: 320, f1: 180, glide: 0.04, env: ENV.thud, hold: 0.01, peak: SFX_PEAK.impact * 0.8 * v, lp: 1500 });
+    tone(T, at + 0.36, { wave: 'soft', f0: m2f(48), f1: m2f(60), glide: 0.4, env: ENV.whoosh, hold: 0.3, peak: SFX_PEAK.item * 0.6 * v, lp: 1300 });
+  },
+  // Crissement court, puis trois crans d'étincelles de plus en plus hauts.
+  cope(T, at, v) {
+    noise(T, at, { filter: 'bandpass', f0: 1300, f1: 800, q: 2.2, env: ENV.whoosh, hold: 0.12, peak: SFX_PEAK.whoosh * 0.6 * v, lp: 1900 });
+    [67, 72, 79].forEach((n, i) => tone(T, at + 0.12 + i * 0.09, { wave: 'soft', f0: m2f(n), f1: m2f(n + 2), glide: 0.05, env: ENV.toy, hold: 0.04, peak: SFX_PEAK.chime * 0.6 * v, lp: 2000 }));
+  },
+  // Cocon qui s'ouvre : bulles graves, puis deux battements d'ailes et un accord clair.
+  hue(T, at, v) {
+    for (let i = 0; i < 3; i++) tone(T, at + i * 0.09, { wave: 'sine', f0: 160 + i * 50, f1: 260 + i * 70, glide: 0.07, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * 0.6 * v });
+    for (let i = 0; i < 2; i++) noise(T, at + 0.32 + i * 0.17, { filter: 'lowpass', f0: 380, f1: 900, q: 0.8, env: ENV.whoosh, hold: 0.05, peak: SFX_PEAK.whoosh * 0.8 * v, lp: 1400 });
+    [60, 67, 76].forEach((n, i) => tone(T, at + 0.34 + i * 0.06, { wave: 'soft', f0: m2f(n), env: ENV.pad, hold: 0.25, peak: SFX_PEAK.item * 0.35 * v, lp: 1700 }));
+  },
+  // Plume qui gratte le papier, puis deux notes tenues, posées.
+  taubira(T, at, v) {
+    for (let i = 0; i < 3; i++) noise(T, at + i * 0.1, { filter: 'bandpass', f0: 1500 - i * 150, q: 1.6, env: ENV.click, hold: 0.05, peak: SFX_PEAK.whoosh * 0.5 * v, lp: 2300 });
+    [50, 57, 62].forEach((n) => tone(T, at + 0.3, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold: 0.4, peak: SFX_PEAK.item * 0.3 * v, lp: 1300 }));
+    tone(T, at + 0.36, { wave: 'sine', f0: m2f(74), env: ENV.ding, hold: 0.06, peak: SFX_PEAK.chime * 0.5 * v });
+  },
 };

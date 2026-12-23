@@ -1,4 +1,4 @@
-/** Mode Relais (docs/mode-relais.md §6) : les 15 duos de bots, chaque pilote une seule fois. Noms affichés : `ui/relaisTexts.ts`. */
+/** Mode Relais (docs/mode-relais.md §6) : les 18 duos de bots, chaque pilote une seule fois. Noms affichés : `ui/relaisTexts.ts`. */
 export const RELAIS_DUOS = [
   { id: 'passation', drivers: ['hollande', 'macron'] },
   { id: 'chancellerie', drivers: ['merkel', 'merz'] },
@@ -15,6 +15,9 @@ export const RELAIS_DUOS = [
   { id: 'exRegionales', drivers: ['royal', 'pecresse'] },
   { id: 'pyrenees', drivers: ['lassalle', 'bayrou'] },
   { id: 'sortieOrbite', drivers: ['cheminade', 'dupontaignan'] },
+  { id: 'camarades', drivers: ['laguiller', 'besancenot'] },
+  { id: 'moustachePlume', drivers: ['bove', 'taubira'] },
+  { id: 'grandEcart', drivers: ['hue', 'cope'] },
 ] as const satisfies readonly { id: string; drivers: readonly [string, string] }[];
 
 export type RelaisDuoId = (typeof RELAIS_DUOS)[number]['id'];

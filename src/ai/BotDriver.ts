@@ -1133,6 +1133,12 @@ class BotDriver implements BotBrain {
           const dz = t.z - pos.z;
           const along = dx * fx + dz * fz;
           if (along <= 0 || along > ahead || along >= best) continue;
+          if (t.barrier) {
+            // Troupeau (Transhumance) : il bouge, on vise le passage qu'il laisse.
+            best = along;
+            result = t.freeLat - line;
+            continue;
+          }
           const side = dx * rx + dz * rz;
           const need = t.radius + P.KART_RADIUS + 0.5;
           if (Math.abs(side) > need) continue;
