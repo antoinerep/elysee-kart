@@ -794,7 +794,7 @@ export const TUTORIAL_BOT_SPEED_MULT = 0.85;
 
 // ───────────────────────── Atelier : pilotes personnels (src/custom, DESIGN §atelier) ─────────────────────────
 /**
- * Budget de stats d'un pilote perso : exactement la somme des 16 pilotes du roster (12). À somme égale, aucun
+ * Budget de stats d'un pilote perso : exactement la somme des 28 pilotes du roster (12). À somme égale, aucun
  * pilote perso ne peut être meilleur partout qu'un pilote du roster (il faudrait une somme > 12).
  */
 export const CUSTOM_STAT_BUDGET = 12;

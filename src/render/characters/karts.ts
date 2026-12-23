@@ -1,5 +1,5 @@
 /**
- * Carrosseries personnalisées des 22 karts (DESIGN §4.2, colonne « Kart »).
+ * Carrosseries personnalisées des 28 karts (DESIGN §4.2, colonne « Kart »).
  * Repère châssis identique à render/KartModel : avant = +Z, roues de rayon 0.32 centrées à y = 0.32,
  * plancher ≈ 0.38, assise du pilote en (0, 0.5, -0.32), volant en (0, 0.8, 0.42).
  */
@@ -63,7 +63,7 @@ function tub(b: PartBuilder, S: ShapeParams, body: number, side: number, bumperF
   for (const s of [-1, 1]) b.box(side, 0.2, 0.18, S.length * 0.66, s * (hw + 0.07), 0.42, 0.05);
 }
 
-// ───────────────────────────── 22 karts ─────────────────────────────
+// ───────────────────────────── 28 karts ─────────────────────────────
 // Teinte de parti = `c` (CharacterDef.colors, DESIGN §4.3). Les hex codés en dur ne servent qu'aux détails neutres
 // (pneus, vitres, chrome, bois, fromage…) ou aux emblèmes non partisans (Europe, tricolore, tatami).
 
@@ -670,11 +670,354 @@ const washington: KartBuilderFn = (b, S, c) => {
   }
 };
 
+/** Cœur extrudé, face vers +Z avant rotation ; `r` = demi-largeur. */
+function heart(b: PartBuilder, color: number, r: number, depth: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -r * 1.05);
+  sh.bezierCurveTo(-r * 1.6, 0, -r * 0.95, r * 1.25, 0, r * 0.5);
+  sh.bezierCurveTo(r * 0.95, r * 1.25, r * 1.6, 0, 0, -r * 1.05);
+  b.add(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 7 }).translate(0, 0, -depth / 2), color, x, y, z, rx, ry, rz);
+}
+
+/** Écu à pointe, face vers +Z avant rotation. */
+function escutcheon(b: PartBuilder, color: number, w: number, h: number, depth: number, x: number, y: number, z: number, rx = 0): void {
+  const sh = new THREE.Shape();
+  sh.moveTo(-w / 2, h / 2);
+  sh.lineTo(-w / 2, 0);
+  sh.quadraticCurveTo(-w / 2, -h * 0.33, 0, -h / 2);
+  sh.quadraticCurveTo(w / 2, -h * 0.33, w / 2, 0);
+  sh.lineTo(w / 2, h / 2);
+  sh.closePath();
+  b.add(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -depth / 2), color, x, y, z, rx);
+}
+
+/** Royal : roadster rose aux flancs et à la poupe crénelés, deux échauguettes à l'arrière, écu prune en proue. */
+const royal: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const light = 0xfcd6e4;
+  const joint = 0xdb8fae;
+  // Caisse et capot bombés
+  b.box(c.body, S.width, 0.3, S.length + 0.1, 0, 0.5, 0);
+  b.add(new THREE.CylinderGeometry(0.42, 0.5, 0.95, 12), c.body, 0, 0.6, 0.98, PI / 2, 0, 0, 1, 1, 0.55);
+  b.sphere(c.body, 0.42, 0, 0.6, 1.45, 1, 0.55, 0.45, 12, 6);
+  b.box(c.accent, 0.1, 0.03, 0.85, 0, 0.865, 0.92, 0.05); // filet du capot
+  for (const s of [-1, 1]) {
+    b.add(new THREE.CapsuleGeometry(0.13, 0.55, 3, 8), c.body, s * 0.4, 0.6, 1.02, PI / 2); // ailes
+    b.cyl(CHROME, 0.12, 0.1, 0.14, 10, s * 0.38, 0.66, 1.46, PI / 2);
+    b.cyl(0xfff6d8, 0.095, 0.095, 0.03, 10, s * 0.38, 0.66, 1.54, PI / 2);
+    // Muret du flanc
+    b.box(c.body, 0.1, 0.18, 1.2, s * 0.5, 0.72, -0.32);
+    b.box(joint, 0.11, 0.02, 1.2, s * 0.5, 0.72, -0.32);
+    for (let i = 0; i < 4; i++) b.box(light, 0.12, 0.13, 0.17, s * 0.5, 0.86, 0.17 - i * 0.31);
+    // Échauguette : cul-de-lampe, fût, couronne
+    const [tx, tz] = [s * 0.63, -1.08];
+    b.cyl(joint, 0.18, 0.05, 0.2, 9, tx, 0.62, tz);
+    b.cyl(c.body, 0.18, 0.18, 0.36, 9, tx, 0.9, tz);
+    b.box(c.accent, 0.05, 0.17, 0.03, tx, 0.92, tz - 0.175); // archère
+    b.cyl(light, 0.225, 0.19, 0.08, 9, tx, 1.11, tz);
+    for (let i = 0; i < 5; i++) {
+      const a = PI + (i * 2 * PI) / 5;
+      b.box(light, 0.12, 0.12, 0.07, tx + Math.sin(a) * 0.18, 1.2, tz + Math.cos(a) * 0.18, 0, a);
+    }
+  }
+  // Courtine arrière : assises de pierre, merlons, écu
+  const z = -hl - 0.13;
+  b.box(c.body, 1.1, 0.5, 0.14, 0, 0.7, z);
+  for (const y of [0.62, 0.8]) b.box(joint, 1.0, 0.02, 0.155, 0, y, z);
+  for (let i = 0; i < 4; i++) b.box(joint, 0.02, 0.17, 0.155, -0.36 + i * 0.24, i % 2 ? 0.53 : 0.71, z);
+  for (let i = 0; i < 3; i++) b.box(light, 0.18, 0.15, 0.17, (i - 1) * 0.3, 1.02, z);
+  escutcheon(b, WHITE, 0.36, 0.42, 0.05, 0, 0.7, z - 0.07);
+  escutcheon(b, c.accent, 0.29, 0.35, 0.07, 0, 0.7, z - 0.08);
+  for (const s of [-1, 1]) b.sphere(0xd8344a, 0.055, s * 0.34, 0.6, z - 0.07, 1, 1, 0.5, 7, 4);
+  // Pare-chocs crénelé et grand écu
+  b.box(light, 1.24, 0.14, 0.14, 0, 0.36, hl + 0.72);
+  for (let i = 0; i < 5; i++) b.box(light, 0.14, 0.12, 0.14, (i - 2) * 0.275, 0.48, hl + 0.72);
+  escutcheon(b, WHITE, 0.44, 0.52, 0.06, 0, 0.62, hl + 0.8, -0.2);
+  escutcheon(b, c.accent, 0.36, 0.44, 0.08, 0, 0.62, hl + 0.81, -0.2);
+  heart(b, light, 0.1, 0.1, 0, 0.64, hl + 0.815, -0.2);
+};
+
+/** Contour en plan de la basket : z, demi-largeur (du talon à la pointe). */
+const SHOE: readonly (readonly [number, number])[] = [
+  [-1.4, 0.16], [-1.32, 0.33], [-1.12, 0.46], [-0.7, 0.51], [-0.1, 0.49], [0.5, 0.52], [0.95, 0.57], [1.3, 0.52], [1.55, 0.38], [1.68, 0.18],
+];
+function shoeSole(b: PartBuilder, color: number, k: number, top: number, h: number): void {
+  const pts = [...SHOE.map(([z, w]) => new THREE.Vector2(w * k, z * k)), ...[...SHOE].reverse().map(([z, w]) => new THREE.Vector2(-w * k, z * k))];
+  b.add(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: h, bevelEnabled: false }).rotateX(PI / 2), color, 0, top, 0);
+}
+
+/** Sarkozy : grosse basket de course bleue sur roues, semelle et bout blancs, lacets noués, languette relevée, chronomètre. */
+const sarkozy: KartBuilderFn = (b, _S, c) => {
+  const deep = 0x2a6fc4;
+  const navy = 0x1b2740;
+  shoeSole(b, c.accent, 1.1, 0.52, 0.24);
+  shoeSole(b, 0x8cc4ff, 1.115, 0.41, 0.045);
+  // Tige : du laçage au talon, ouverte sur le pilote
+  const side = SHOE.filter(([z]) => z <= 0.5).reverse();
+  const top = (z: number): number => (z < -0.7 ? 0.86 + ((-0.7 - z) / 0.7) * 0.24 : 0.86 + Math.max(0, (z + 0.1) / 0.6) * 0.12);
+  const wall = (k: number, t: number, inset = 0): P3[] => {
+    const at = (s: number, [z, w]: readonly [number, number]): P3 => [s * (w * k - inset), 0.5 + (top(z) - 0.5) * t, z * k + (z < -1.2 ? inset : 0)];
+    return [...side.map((p) => at(1, p)), ...[...side].reverse().map((p) => at(-1, p))];
+  };
+  sheet(b, c.body, wall(1, 0), wall(1, 1));
+  sheet(b, navy, wall(1, 0, 0.09), wall(1, 1, 0.09), true);
+  // Contrefort du talon
+  const heel = side.filter(([z]) => z < -0.6);
+  const cup = (t: number): P3[] => {
+    const at = (s: number, [z, w]: readonly [number, number]): P3 => [s * (w * 1.04), 0.5 + (0.28 * Math.min(1, (-0.55 - z) * 1.6) + 0.02) * t, z * 1.03];
+    return [...heel.map((p) => at(1, p)), ...[...heel].reverse().map((p) => at(-1, p))];
+  };
+  sheet(b, deep, cup(0), cup(1));
+  // Bourrelet du col
+  const rim = wall(1, 1, 0.045);
+  for (let i = 1; i < rim.length; i++) b.limb(c.accent, 0.055, ...rim[i - 1], ...rim[i], 6);
+  // Empeigne bombée, bout blanc
+  const H: readonly (readonly [number, number, number])[] = [[0.5, 0.52, 0.98], [0.75, 0.545, 0.93], [1.0, 0.56, 0.84], [1.2, 0.545, 0.77], [1.42, 0.46, 0.71], [1.6, 0.28, 0.62], [1.68, 0.1, 0.54]];
+  const ring = ([z, w, y]: readonly [number, number, number]): P3[] => {
+    const out: P3[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const a = (k * PI) / 10;
+      out.push([Math.cos(a) * w, 0.5 + Math.sin(a) ** 0.75 * (y - 0.5), z]);
+    }
+    return out;
+  };
+  for (let i = 1; i < H.length; i++) sheet(b, i > 3 ? c.accent : c.body, ring(H[i - 1]), ring(H[i]));
+  b.add(new THREE.CircleGeometry(0.5, 12, 0, PI), navy, 0, 0.5, 0.52, 0, PI, 0, 1, 0.92, 1);
+  // Languette relevée
+  b.box(navy, 0.42, 0.06, 0.62, 0, 0.93, 0.82, 0.3);
+  b.box(deep, 0.44, 0.28, 0.07, 0, 1.03, 0.52, -0.3);
+  b.box(c.accent, 0.24, 0.07, 0.085, 0, 1.08, 0.505, -0.3);
+  // Lacets croisés et nœud
+  const row = (i: number): readonly [number, number] => [0.66 + i * 0.13, 1.015 - i * 0.042];
+  for (let i = 0; i < 4; i++) {
+    const [z, y] = row(i);
+    for (const s of [-1, 1]) {
+      b.sphere(navy, 0.035, s * 0.25, y - 0.015, z, 1, 0.7, 1, 6, 3);
+      if (i < 3) b.limb(c.accent, 0.03, s * 0.24, y, z, -s * 0.24, row(i + 1)[1] + 0.015, row(i + 1)[0], 5);
+    }
+  }
+  b.limb(c.accent, 0.03, -0.24, 0.89, 1.05, 0.24, 0.89, 1.05, 5);
+  for (const s of [-1, 1]) {
+    b.add(new THREE.TorusGeometry(0.1, 0.026, 4, 9), c.accent, s * 0.13, 1.1, 0.67, -0.5, s * 0.3, 0, 1.35, 0.8, 1);
+    b.limb(c.accent, 0.022, s * 0.03, 1.07, 0.68, s * 0.2, 0.96, 0.82, 4);
+  }
+  b.sphere(c.accent, 0.045, 0, 1.09, 0.68, 1, 1, 1, 6, 4);
+  // Aérations du flanc
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.cyl(navy, 0.028, 0.028, 0.03, 6, s * 0.505, 0.64 + (i % 2) * 0.1, -0.42 + i * 0.1, 0, 0, PI / 2);
+  // Talon : chronomètre et tirette tricolore
+  b.cyl(navy, 0.17, 0.17, 0.05, 14, 0, 0.79, -1.44, PI / 2);
+  b.cyl(c.accent, 0.135, 0.135, 0.06, 14, 0, 0.79, -1.45, PI / 2);
+  b.box(FR_RED, 0.022, 0.12, 0.02, -0.025, 0.83, -1.485, 0, 0, -0.5);
+  b.box(navy, 0.022, 0.08, 0.02, 0.03, 0.79, -1.485, 0, 0, PI / 2);
+  b.box(navy, 0.07, 0.05, 0.05, 0, 0.98, -1.44);
+  for (const [i, color] of [FR_BLUE, WHITE, FR_RED].entries()) b.box(color, 0.05, 0.17, 0.06, (1 - i) * 0.05, 1.14, -1.44);
+  // Second chronomètre, au tableau de bord
+  b.cyl(METAL, 0.12, 0.12, 0.05, 12, 0.3, 1.02, 0.5, PI / 2 + 0.35);
+  b.cyl(WHITE, 0.095, 0.095, 0.06, 12, 0.3, 1.02, 0.495, PI / 2 + 0.35);
+  b.box(FR_RED, 0.018, 0.08, 0.02, 0.315, 1.04, 0.46, 0.35, 0, 0.5);
+  b.box(METAL, 0.05, 0.05, 0.04, 0.3, 1.16, 0.545);
+};
+
+/** Bayrou : tracteur orange, capot étroit, calandre crème, cheminée verticale, phares ronds, grandes roues arrière, gerbe de blé. */
+const bayrou: KartBuilderFn = (b, S, c) => {
+  const grey = 0x3c3f46;
+  // Châssis et pont avant
+  b.box(grey, 0.42, 0.18, 2.3, 0, 0.42, 0.1);
+  b.limb(grey, 0.055, -S.trackF, 0.34, S.axleF, S.trackF, 0.34, S.axleF, 6);
+  b.limb(grey, 0.08, -S.trackR, 0.6, S.axleR, S.trackR, 0.6, S.axleR, 6);
+  // Capot
+  b.box(c.body, 0.62, 0.36, 1.0, 0, 0.7, 0.93);
+  b.add(new THREE.CylinderGeometry(0.31, 0.31, 1.0, 12, 1, false, 0, PI), c.body, 0, 0.88, 0.93, PI / 2, PI / 2, 0, 0.45, 1, 1);
+  for (const s of [-1, 1]) {
+    b.box(c.accent, 0.03, 0.07, 0.94, s * 0.315, 0.82, 0.93);
+    for (let i = 0; i < 3; i++) b.box(grey, 0.03, 0.14, 0.05, s * 0.315, 0.66, 0.68 + i * 0.13);
+  }
+  // Calandre
+  b.box(grey, 0.5, 0.36, 0.05, 0, 0.72, 1.45);
+  for (let i = 0; i < 5; i++) b.box(c.accent, 0.04, 0.34, 0.04, (i - 2) * 0.1, 0.72, 1.47);
+  // Phares ronds
+  for (const s of [-1, 1]) {
+    b.limb(grey, 0.025, s * 0.28, 0.8, 1.2, s * 0.45, 0.9, 1.25, 4);
+    b.add(new THREE.SphereGeometry(0.145, 10, 6), c.body, s * 0.46, 0.92, 1.21, 0, 0, 0, 1, 1, 0.9);
+    b.cyl(CHROME, 0.15, 0.15, 0.04, 12, s * 0.46, 0.92, 1.32, PI / 2);
+    b.cyl(0xfff6c8, 0.12, 0.12, 0.05, 12, s * 0.46, 0.92, 1.335, PI / 2);
+  }
+  // Cheminée, à gauche du capot : elle dépasse à côté de la tête, vue de derrière
+  b.limb(grey, 0.05, 0.28, 0.78, 1.02, 0.58, 0.86, 1.02, 6);
+  b.cyl(grey, 0.05, 0.05, 0.95, 8, 0.58, 1.3, 1.02);
+  b.cyl(CHROME, 0.09, 0.09, 0.34, 9, 0.58, 1.25, 1.02);
+  b.cyl(grey, 0.085, 0.05, 0.08, 8, 0.58, 1.76, 1.02);
+  b.box(grey, 0.15, 0.025, 0.15, 0.58, 1.85, 0.98, -0.5);
+  // Plancher, ailes, tableau arrière
+  b.box(grey, 0.95, 0.08, 1.15, 0, 0.44, -0.2);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const a = (0.03 + i * 0.165) * PI;
+      b.box(c.body, 0.42, 0.055, 0.4, s * S.trackR, 0.624 + Math.sin(a) * 0.7, S.axleR + Math.cos(a) * 0.7, PI / 2 - a);
+    }
+    b.add(new THREE.CylinderGeometry(0.69, 0.69, 0.06, 12, 1, false, 0, PI), c.body, s * 0.6, 0.6, S.axleR, 0, 0, PI / 2);
+    b.sphere(0xd8344a, 0.07, s * 0.84, 1.08, -1.4, 1, 1, 0.6, 8, 5);
+  }
+  b.box(c.body, 1.1, 0.42, 0.1, 0, 0.68, -1.02);
+  b.box(c.accent, 1.1, 0.06, 0.12, 0, 0.88, -1.02);
+  // Panneau triangulaire de véhicule lent
+  b.add(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 3), 0xd8344a, 0, 0.66, -1.09, -PI / 2, 0, 0);
+  b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 3), c.accent, 0, 0.66, -1.095, -PI / 2, 0, 0);
+  // Attelage
+  for (const s of [-1, 1]) b.limb(grey, 0.035, s * 0.2, 0.42, -1.0, s * 0.3, 0.36, -1.42, 5);
+  b.limb(METAL, 0.035, -0.34, 0.36, -1.42, 0.34, 0.36, -1.42, 5);
+  // Gerbe de blé couchée derrière le siège
+  for (let i = 0; i < 7; i++) {
+    const a = (i - 3) * 0.16;
+    b.limb(0xd9b04a, 0.018, a * 0.35, 0.8, -0.88, Math.sin(a) * 0.32, 1.06, -0.98, 3);
+    b.add(new THREE.SphereGeometry(0.05, 5, 4), i % 2 ? 0xf0cc62 : 0xe2b548, Math.sin(a) * 0.4, 1.12 + Math.cos(a) * 0.03, -1.0, 0.2, 0, -a, 0.75, 1.9, 0.75);
+  }
+};
+
+/** Pécresse : longue berline décapotée, deux tiers pervenche à gauche et un tiers blanc à droite, jauge à trois cases à l'arrière. */
+const pecresse: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const W = 1.2;
+  const cut = W / 2 - (2 * W) / 3; // −0,2 : la droite du pilote est à −X
+  const glass = 0xbfe2f7;
+  /** Pièce d'un bord à l'autre, coupée aux deux tiers. */
+  const split = (w: number, h: number, d: number, y: number, z: number, rx = 0): void => {
+    b.box(c.body, w / 2 - cut, h, d, (w / 2 + cut) / 2, y, z, rx);
+    b.box(c.accent, w / 2 + cut, h, d, (cut - w / 2) / 2, y, z, rx);
+  };
+  // Profil de berline extrudé en deux morceaux
+  const prof: readonly (readonly [number, number])[] = [
+    [-hl - 0.14, 0.34], [-hl - 0.18, 0.66], [-hl - 0.08, 0.86], [-0.98, 0.93], [-0.9, 0.6], [0.52, 0.6], [0.58, 0.9], [1.3, 0.82], [hl + 0.18, 0.7], [hl + 0.24, 0.52], [hl + 0.2, 0.34],
+  ];
+  for (const [x0, x1, color] of [[cut, W / 2, c.body], [-W / 2, cut, c.accent]] as const) {
+    const sh = new THREE.Shape(prof.map(([z, y]) => new THREE.Vector2(z, y)));
+    b.add(new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false }).rotateY(-PI / 2), color, x1, 0, 0);
+  }
+  // Portières, baguettes, poignées
+  for (const s of [-1, 1]) {
+    b.box(s > 0 ? c.body : c.accent, 0.11, 0.3, 1.5, s * (W / 2 - 0.055), 0.75, -0.19);
+    b.box(CHROME, 0.02, 0.03, S.length + 0.1, s * (W / 2 + 0.008), 0.66, 0);
+    b.box(CHROME, 0.03, 0.03, 0.14, s * (W / 2 + 0.012), 0.78, -0.45);
+    b.box(DARK, 0.012, 0.28, 0.02, s * (W / 2 + 0.004), 0.75, 0.42);
+    // Rétroviseurs
+    b.box(s > 0 ? c.body : c.accent, 0.12, 0.09, 0.08, s * (W / 2 + 0.06), 0.96, 0.52);
+  }
+  // Pare-brise bas et lunette arrière
+  for (const s of [-1, 1]) b.limb(CHROME, 0.022, s * 0.54, 0.88, 0.64, s * 0.48, 1.12, 0.5, 5);
+  b.limb(CHROME, 0.022, -0.48, 1.12, 0.5, 0.48, 1.12, 0.5, 5);
+  b.box(glass, 0.98, 0.09, 0.02, 0, 0.93, 0.62, -0.5);
+  split(1.02, 0.07, 0.1, 1.13, -0.98);
+  b.box(glass, 0.86, 0.2, 0.03, 0, 1.02, -1.04, 0.35);
+  for (const s of [-1, 1]) b.limb(s > 0 ? c.body : c.accent, 0.045, s * 0.49, 1.12, -0.98, s * 0.55, 0.88, -1.14, 5);
+  split(1.12, 0.05, 0.16, 0.92, -hl - 0.06, 0.2); // béquet
+  // Jauge à trois cases
+  const z = -hl - 0.18;
+  b.box(0x1c2340, 0.84, 0.25, 0.07, 0, 0.65, z);
+  for (let i = 0; i < 3; i++) b.box(i < 2 ? 0x7f98ff : 0xffffff, 0.22, 0.16, 0.05, 0.26 - i * 0.26, 0.65, z - 0.03);
+  for (const s of [-1, 1]) b.box(0xd8344a, 0.1, 0.2, 0.06, s * 0.52, 0.66, z);
+  b.box(CHROME, W + 0.12, 0.1, 0.14, 0, 0.42, z - 0.02);
+  // Avant : calandre, phares, pare-chocs
+  b.box(DARK, 0.56, 0.14, 0.05, 0, 0.58, hl + 0.22);
+  for (let i = 0; i < 3; i++) b.box(CHROME, 0.5, 0.018, 0.06, 0, 0.54 + i * 0.04, hl + 0.23);
+  for (const s of [-1, 1]) {
+    b.cyl(CHROME, 0.1, 0.1, 0.06, 12, s * 0.44, 0.6, hl + 0.21, PI / 2);
+    b.cyl(0xfff6d8, 0.08, 0.08, 0.07, 12, s * 0.44, 0.6, hl + 0.22, PI / 2);
+  }
+  b.box(CHROME, W + 0.16, 0.1, 0.16, 0, 0.4, hl + 0.28);
+};
+
+/** Hamon : petit kart vert tout rond, cœur rouge au capot, gros distributeur de pièces rond à l'arrière et son bac. */
+const hamon: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const mint = 0xb8f5d8;
+  const deep = 0x0f7f57;
+  b.box(c.body, S.width, 0.26, S.length - 0.1, 0, 0.47, 0);
+  b.sphere(c.body, 0.52, 0, 0.5, 0.85, 1, 0.62, 1.15, 14, 8); // capot rond
+  heart(b, c.accent, 0.2, 0.08, 0, 0.8, 0.98, -PI / 2 + 0.3);
+  for (const s of [-1, 1]) {
+    b.add(new THREE.CapsuleGeometry(0.1, 0.7, 3, 8), mint, s * 0.54, 0.46, -0.02, PI / 2);
+    b.box(c.body, 0.1, 0.2, 0.95, s * 0.46, 0.68, -0.25);
+    b.sphere(mint, 0.1, s * 0.3, 0.66, 1.26, 1, 1, 0.7, 9, 6);
+    b.sphere(0xfffbe6, 0.075, s * 0.3, 0.665, 1.31, 1, 1, 0.6, 8, 5);
+  }
+  b.add(new THREE.TorusGeometry(0.5, 0.07, 6, 12, PI), mint, 0, 0.36, 0.92, PI / 2, 0, 0, 1.1, 1.15, 1); // pare-chocs rond
+  // Distributeur : tambour, jante menthe, cœur, fente
+  const z = -hl - 0.18;
+  const y = 0.84;
+  const back = z - 0.17;
+  b.cyl(c.body, 0.46, 0.46, 0.34, 20, 0, y, z, PI / 2);
+  b.torus(mint, 0.45, 0.05, 5, 20, 0, y, back);
+  b.torus(deep, 0.35, 0.018, 3, 18, 0, y, back - 0.01);
+  b.torus(mint, 0.45, 0.04, 4, 18, 0, y, z + 0.17);
+  heart(b, c.accent, 0.19, 0.08, 0, y + 0.04, back - 0.02, 0, PI);
+  b.box(DARK, 0.16, 0.03, 0.03, 0, y + 0.29, back - 0.01);
+  // Manette à gauche
+  b.cyl(METAL, 0.05, 0.05, 0.12, 6, 0.5, y, z, 0, 0, PI / 2);
+  b.limb(METAL, 0.025, 0.55, y, z, 0.6, y + 0.2, z - 0.02, 5);
+  b.sphere(c.accent, 0.06, 0.6, y + 0.24, z - 0.02, 1, 1, 1, 8, 5);
+  // Goulotte et bac où tombent les pièces vertes
+  b.box(DARK, 0.3, 0.13, 0.04, 0, 0.51, back - 0.02);
+  b.box(deep, 0.64, 0.05, 0.3, 0, 0.36, back - 0.12);
+  b.box(deep, 0.64, 0.09, 0.04, 0, 0.4, back - 0.26);
+  for (const s of [-1, 1]) b.box(deep, 0.04, 0.12, 0.3, s * 0.31, 0.42, back - 0.12);
+  for (const [x, dz, rx, rz] of [[-0.17, 0.14, -0.6, 0.2], [0.03, 0.17, -0.8, -0.15], [0.19, 0.13, -0.6, -0.3], [-0.05, 0.08, -1.2, 0.1]]) {
+    b.cyl(0x7df0bd, 0.11, 0.11, 0.035, 10, x, 0.48, back - dz, rx, 0, rz);
+    b.cyl(c.body, 0.065, 0.065, 0.05, 8, x, 0.48, back - dz, rx, 0, rz);
+  }
+};
+
+/** Dupont-Aignan : plateau de télévision, estrade violette lumineuse, pupitre et micro, panneau à flèche de sortie, deux projecteurs jaunes. */
+const dupontaignan: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const night = 0x2a2766;
+  const lilac = 0x8f8bf0;
+  // Estrade à deux marches, liseré lumineux
+  b.box(night, 1.02, 0.1, S.length + 0.25, 0, 0.36, -0.02);
+  b.cyl(night, 0.51, 0.51, 0.1, 16, 0, 0.36, hl + 0.1);
+  b.box(c.accent, 1.06, 0.045, S.length + 0.25, 0, 0.43, -0.02);
+  b.cyl(c.accent, 0.53, 0.53, 0.045, 16, 0, 0.43, hl + 0.1);
+  b.box(c.body, 1.0, 0.1, S.length + 0.2, 0, 0.5, -0.02);
+  b.cyl(c.body, 0.5, 0.5, 0.1, 16, 0, 0.5, hl + 0.1);
+  // Pupitre arrondi
+  const desk = (r: number, h: number, y: number, color: number): void =>
+    b.add(new THREE.CylinderGeometry(r, r * 0.94, h, 12, 1, false, -PI / 2, PI), color, 0, y, 0.72, 0, 0, 0, 1, 1, 0.75);
+  desk(0.52, 0.3, 0.7, c.body);
+  desk(0.535, 0.05, 0.68, c.accent);
+  desk(0.6, 0.06, 0.88, 0xf2f1fb);
+  b.limb(DARK, 0.014, 0.16, 0.9, 0.92, 0.13, 1.06, 0.82, 4);
+  b.sphere(DARK, 0.04, 0.12, 1.09, 0.79, 1, 1, 1.3, 7, 5);
+  b.cyl(0xc9ecff, 0.04, 0.034, 0.12, 8, -0.26, 0.97, 0.92); // verre d'eau
+  b.box(WHITE, 0.17, 0.012, 0.13, -0.03, 0.917, 0.95, 0, 0.25);
+  // Panneau de fond et flèche de sortie
+  const z = -hl - 0.12;
+  b.box(night, 1.12, 0.56, 0.08, 0, 0.78, z);
+  for (const s of [-1, 1]) b.box(lilac, 0.05, 0.6, 0.1, s * 0.56, 0.79, z);
+  b.box(lilac, 1.17, 0.045, 0.1, 0, 1.07, z);
+  const sh = new THREE.Shape([[-0.3, 0.06], [0.05, 0.06], [0.05, 0.17], [0.32, 0], [0.05, -0.17], [0.05, -0.06], [-0.3, -0.06]].map(([x, y]) => new THREE.Vector2(x, y)));
+  b.add(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }), c.accent, 0, 0.79, z - 0.08);
+  // Deux projecteurs sur pied, tournés vers le pilote
+  for (const s of [-1, 1]) {
+    const [x, y, pz] = [s * 0.74, 1.5, -1.02];
+    b.limb(DARK, 0.026, s * 0.56, 0.5, pz, x, y - 0.16, pz, 5);
+    b.add(new THREE.TorusGeometry(0.19, 0.02, 4, 8, PI), DARK, x, y, pz, 0, 0, PI);
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.3, -s * 0.5, 0, 'YXZ')).setPosition(x, y, pz);
+    const bit = (g: THREE.BufferGeometry, color: number): void => b.addMatrix(g, color, m);
+    bit(new THREE.CylinderGeometry(0.17, 0.13, 0.3, 12).rotateX(PI / 2), c.accent);
+    bit(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10).rotateX(PI / 2).translate(0, 0, -0.16), DARK);
+    bit(new THREE.CylinderGeometry(0.175, 0.175, 0.04, 12).rotateX(PI / 2).translate(0, 0, 0.13), DARK);
+    bit(new THREE.CylinderGeometry(0.145, 0.145, 0.02, 12).rotateX(PI / 2).translate(0, 0, 0.16), 0xfffbe0);
+    for (const k of [-1, 1]) bit(new THREE.BoxGeometry(0.28, 0.02, 0.15).rotateX(-k * 0.45).translate(0, k * 0.2, 0.2), DARK);
+  }
+};
+
 /** Karts dont la caisse est une coque fermée : pas de plancher sombre dessous. */
-export const KART_HULLS: ReadonlySet<string> = new Set(['washington']);
+export const KART_HULLS: ReadonlySet<string> = new Set(['washington', 'sarkozy', 'bayrou']);
 
 /** Roues propres à un kart (voir `characterWheelGeometry`) ; absent = roues standard. */
-export const KART_WHEELS: Readonly<Record<string, number>> = { lassalle: 3, washington: 3 };
+export const KART_WHEELS: Readonly<Record<string, number>> = { lassalle: 3, washington: 3, bayrou: 4 };
+
+/** Échelle des roues arrière (défaut 1,25) : plus grandes, elles sont remontées d'autant. Visuel seul. */
+export const KART_REAR_WHEELS: Readonly<Record<string, number>> = { bayrou: 1.95 };
 
 /** Kart générique (id inconnu). */
 const generic: KartBuilderFn = (b, S, c) => {
@@ -707,6 +1050,12 @@ export const KART_BUILDERS: Record<string, KartBuilderFn> = {
   lassalle,
   cheminade,
   washington,
+  royal,
+  sarkozy,
+  bayrou,
+  pecresse,
+  hamon,
+  dupontaignan,
 };
 
 const TURBINE_WHITE = 0xf2f2f2;

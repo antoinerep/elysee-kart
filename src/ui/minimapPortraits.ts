@@ -7,7 +7,7 @@
 import type { CharacterDef } from '../core/types';
 import { facePortrait, faceSpecFor, type FaceExpression } from '../render/characters/faces';
 import { driverSpecFor } from '../render/characters/drivers';
-import { paintTricorne } from './portraitHat';
+import { paintHeadband, paintTricorne } from './portraitHat';
 import { onCustomLookChange } from '../render/characters/customLooks';
 
 /** Diamètre CSS d'un médaillon de rival / de joueur (px). */
@@ -129,6 +129,7 @@ function paintHairAndGlasses(g: CanvasRenderingContext2D, id: string, cx: number
         g.fill();
       }
   if (d.hat === 'tricorne') paintTricorne(g, cx, cy + R * 0.12, R * 0.8);
+  else if (d.hat === 'headband') paintHeadband(g, cx, cy, R * 1.08);
   else if (d.hat === 'bubble') {
     g.strokeStyle = '#a9dcf2';
     g.lineWidth = R * 0.16;

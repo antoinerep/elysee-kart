@@ -9,6 +9,7 @@ const IDS = [
   'lepen', 'bardella', 'philippe', 'attal', 'retailleau', 'lisnard', 'melenchon',
   'glucksmann', 'roussel', 'zemmour', 'villepin', 'arthaud', 'riner', 'macron', 'merkel', 'merz',
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
+  'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan',
 ];
 /** Budget kart + pilote (DESIGN §8 révisé pour les visages : ≤ ~4,5 k). */
 const TRI_BUDGET = 4500;
@@ -74,8 +75,8 @@ describe('modèles pilotes + karts (M3.6)', () => {
     for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
   });
 
-  it('lot 1 : vue de la caméra de course, rien devant la tête ; côté droit libre pour les pouvoirs', () => {
-    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington']) {
+  it('lots 1 et 2 : vue de la caméra de course, rien devant la tête ; côté droit libre pour les pouvoirs', () => {
+    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan']) {
       const k = buildCharacterKart(CHARACTERS.find((c) => c.id === id)!);
       k.root.updateMatrixWorld(true);
       const kart = k.root.getObjectByName('kart-body') as Mesh;
@@ -87,7 +88,7 @@ describe('modèles pilotes + karts (M3.6)', () => {
         const ray = new Raycaster(cam, to.clone().sub(cam).normalize(), 0, cam.distanceTo(to));
         expect(ray.intersectObject(kart, false).length, `${id} (${x}, ${y})`).toBe(0);
       }
-      // Droite du pilote = −X : le graphique et la Lune commencent à 1,1 m.
+      // Droite du pilote = −X : le graphique, la Lune et la jauge commencent à 1,1 m.
       expect(new Box3().setFromObject(kart).min.x, id).toBeGreaterThan(-1.1);
     }
   });

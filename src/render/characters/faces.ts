@@ -1,5 +1,5 @@
 /**
- * Visages caricaturaux procéduraux des 22 pilotes (style cartoon « bobblehead » affectueux).
+ * Visages caricaturaux procéduraux des 28 pilotes (style cartoon « bobblehead » affectueux).
  *
  * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
  *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
@@ -263,6 +263,55 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     browColor: 0x9a8f80, browThick: 0.04, browTilt: 0.03, browFrown: 0.15,
     mouth: 'firm', mouthW: 0.95, lip: 0xb5605a, nose: NOSE, ears: 0.9,
     lines: { smile: 0.4 }, blush: 0.28,
+  },
+  // Visage ovale, pommettes hautes, yeux bruns, sourire franc et posé.
+  royal: {
+    skin: 0xf3ccb0, shape: S(0.96, 1.04, 0.98, 0.84, 1.02, 0.09, 0.96),
+    eyeColor: 0x5a3b26, eyeSize: 1.06, eyeGap: 0.34, eyeShape: 'almond',
+    browColor: 0x4a3022, browThick: 0.032, browTilt: 0.03, browFrown: -0.25,
+    mouth: 'smile', mouthW: 1.12, lip: 0xc2405c, nose: { w: 0.92, l: 1, p: 0.95 }, ears: 0.9,
+    lines: { smile: 0.25 }, blush: 0.2,
+  },
+  // Regard vif, sourcils mobiles et bien dessinés, sourire en coin.
+  sarkozy: {
+    skin: 0xecc09c, shape: S(0.97, 1.05, 0.98, 0.84, 1.02, 0.06, 0.95),
+    eyeColor: 0x4d5a4a, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x33251c, browThick: 0.052, browTilt: 0.02, browFrown: -0.55,
+    mouth: 'smirk', mouthW: 1.05, lip: LIP, nose: { w: 1, l: 1.1, p: 1.05 }, ears: 1.05,
+    lines: { smile: 0.4, forehead: 0.2, crow: 0.3 }, blush: 0.12,
+  },
+  // Visage plein et tranquille, bons yeux, léger sourire.
+  bayrou: {
+    skin: 0xefc3a0, shape: S(1.04, 1.03, 1.0, 0.95, 1.0, 0.08, 0.98),
+    eyeColor: 0x5a6f7c, eyeSize: 0.95, eyeGap: 0.34, eyeShape: 'smiling',
+    browColor: 0x6b5a4a, browThick: 0.046, browTilt: 0.02, browFrown: -0.2,
+    mouth: 'subtle', mouthW: 1.05, lip: LIP, nose: NOSE, ears: 1.1,
+    lines: { smile: 0.5, forehead: 0.25, crow: 0.4 }, blush: 0.2,
+  },
+  // Visage ovale, yeux noisette, sourire net.
+  pecresse: {
+    skin: 0xf4cfb4, shape: S(0.97, 1.05, 0.98, 0.88, 1.02, 0.06, 0.96),
+    eyeColor: 0x6b5a34, eyeSize: 1.02, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x9a7440, browThick: 0.034, browTilt: 0.07, browFrown: 0,
+    mouth: 'smile', mouthW: 1.05, lip: 0xc95a68, nose: { w: 0.95, l: 1.05, p: 1 }, ears: 0.9,
+    lines: { smile: 0.3 }, blush: 0.16,
+  },
+  // Visage ouvert, yeux bruns rieurs, barbe de quelques jours très légère.
+  hamon: {
+    skin: 0xefc4a2, shape: S(1.0, 1.02, 0.98, 0.9, 1.0, 0.07, 0.96),
+    eyeColor: 0x4a2f1e, eyeSize: 1.05, eyeGap: 0.34, eyeShape: 'smiling',
+    browColor: 0x32241b, browThick: 0.048, browTilt: 0.02, browFrown: -0.3,
+    mouth: 'smile', mouthW: 1.15, lip: LIP, nose: NOSE, ears: 1.05,
+    lines: { smile: 0.35, crow: 0.3 }, blush: 0.14,
+    beard: { kind: 'stubble', color: 0x54402f },
+  },
+  // Mâchoire nette, regard direct, bouche ferme.
+  dupontaignan: {
+    skin: 0xeec4a4, shape: S(0.95, 1.08, 0.98, 0.94, 1.03, 0.04, 0.96),
+    eyeColor: 0x5f86a0, eyeSize: 0.98, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x5f4f42, browThick: 0.044, browTilt: 0.02, browFrown: 0,
+    mouth: 'firm', mouthW: 1.0, lip: LIP, nose: { w: 1, l: 1.08, p: 1 }, ears: 1,
+    lines: { smile: 0.35, forehead: 0.3, crow: 0.25 }, blush: 0.08,
   },
 };
 

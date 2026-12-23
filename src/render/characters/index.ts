@@ -1,5 +1,5 @@
 /**
- * Modèles 3D stylisés des 22 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
+ * Modèles 3D stylisés des 28 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
  *
  * Hiérarchie (identique à render/KartModel) :
  *   root (au sol, orienté par yaw/normale)
@@ -22,7 +22,7 @@ import { buildDriverBody, NECK_Y, SEAT } from './driver';
 import { buildDriverHead } from './head';
 import { faceSpecFor, FaceRig } from './faces';
 import { ACCESSORY_BUILDERS, driverSpecFor } from './drivers';
-import { baseChassis, characterShape, KART_ACCESSORY_BUILDERS, KART_HULLS, KART_WHEELS, kartBuilderFor } from './karts';
+import { baseChassis, characterShape, KART_ACCESSORY_BUILDERS, KART_HULLS, KART_REAR_WHEELS, KART_WHEELS, kartBuilderFor } from './karts';
 import { customLook, onCustomLookChange } from './customLooks';
 
 export { characterShape, KART_ACCESSORY_BUILDERS } from './karts';
@@ -176,6 +176,7 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   chassis.add(driver);
 
   const wg = characterWheelGeometry(customLook(def.id)?.wheel ?? KART_WHEELS[def.id] ?? 0);
+  const rear = KART_REAR_WHEELS[def.id] ?? 1.25;
   const wheels: THREE.Object3D[] = [];
   const frontWheels: THREE.Object3D[] = [];
   const wheelPos: [number, number, boolean][] = [
@@ -186,11 +187,11 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   ];
   for (const [x, z, front] of wheelPos) {
     const pivot = new THREE.Group();
-    pivot.position.set(x, 0.32, z);
+    pivot.position.set(x, front ? 0.32 : 0.32 * Math.max(1, rear / 1.25), z);
     chassis.add(pivot);
     const tire = new THREE.Mesh(wg, characterMaterial());
     tire.name = 'wheel';
-    if (!front) tire.scale.set(1.1, 1.25, 1.25);
+    if (!front) tire.scale.set(1.1, rear, rear);
     pivot.add(tire);
     wheels.push(tire);
     if (front) frontWheels.push(pivot);

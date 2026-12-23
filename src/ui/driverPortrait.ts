@@ -6,7 +6,7 @@
 import type { CharacterDef } from '../core/types';
 import type { DriverSpec, HairStyle } from '../render/characters/driver';
 import { driverSpecFor } from '../render/characters/drivers';
-import { paintTricorne } from './portraitHat';
+import { paintHeadband, paintTricorne } from './portraitHat';
 import { facePortrait, faceSpecFor, mixHex } from '../render/characters/faces';
 
 const SIDE = 128;
@@ -113,6 +113,21 @@ function shoulders(g: CanvasRenderingContext2D, spec: DriverSpec, suit: number):
       g.fill();
     }
   }
+}
+
+/** Micro-cravate au revers. */
+function lapelMic(g: CanvasRenderingContext2D): void {
+  g.strokeStyle = '#1a1a1f';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(CX + 18, 117);
+  g.quadraticCurveTo(CX + 22, 123, CX + 19, SIDE);
+  g.stroke();
+  g.fillStyle = '#9aa0aa';
+  g.fillRect(CX + 14, 116.5, 8, 2.5);
+  g.fillStyle = '#1a1a1f';
+  ellipse(g, CX + 18, 113.5, 3, 4);
+  g.fill();
 }
 
 /** Rouleaux poudrés de chaque côté du visage. */
@@ -229,6 +244,7 @@ export function driverPortrait(c: CharacterDef): HTMLCanvasElement | null {
     g.fill();
   }
   shoulders(g, spec, spec.suit ?? c.colors.driver);
+  if (spec.lapelMic) lapelMic(g);
   if (spec.hat === 'bubble') bubble(g);
   // Oreilles et cou.
   g.fillStyle = hex(mixHex(f.skin, 0x000000, 0.1));
@@ -265,6 +281,7 @@ export function driverPortrait(c: CharacterDef): HTMLCanvasElement | null {
   }
   if (spec.hairStyle === 'powdered') rolls(g, hair);
   if (spec.hat === 'tricorne') paintTricorne(g, CX, CY, R);
+  else if (spec.hat === 'headband') paintHeadband(g, CX, CY, R);
   glasses(g, spec, f.eyeGap);
   return out;
 }

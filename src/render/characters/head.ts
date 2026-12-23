@@ -396,6 +396,34 @@ function bubble(b: PartBuilder, s: HeadShape): void {
   b.sphere(0xc1440e, 0.035, R * s.w + 0.04, HEAD_CY + 0.36, -0.1, 1, 1, 1, 5, 3);
 }
 
+/** Bandeau de sport tricolore posé sur les cheveux, noué derrière. */
+function headband(b: PartBuilder, s: HeadShape): void {
+  const N = 20;
+  const top: Edge = { front: 0.3 * P, side: 0.34 * P, back: 0.4 * P };
+  const low: Edge = { front: 0.375 * P, side: 0.42 * P, back: 0.49 * P };
+  const d = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const at = (i: number, t: number): readonly number[] => {
+    const ph = -P + (2 * P * i) / N;
+    dirOf(edgeAt(top, ph) * (1 - t) + edgeAt(low, ph) * t, ph, d);
+    headPoint(s, d.x, d.y, d.z, v, 0.1);
+    return [v.x, v.y, v.z];
+  };
+  for (const [k, color] of [0x2458b8, 0xf6f6f6, 0xe23b3b].entries()) {
+    const pos: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const [p, q, r, t] = [at(i, k / 3), at(i, (k + 1) / 3), at(i + 1, (k + 1) / 3), at(i + 1, k / 3)];
+      pos.push(...p, ...q, ...r, ...p, ...r, ...t);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    b.add(g, color, 0, 0, 0);
+  }
+  const k = at(0, 0.5);
+  b.sphere(0xf6f6f6, 0.05, 0, k[1], k[2] - 0.02, 1.1, 1, 0.8, 6, 4);
+  for (const sx of [-1, 1]) b.box(sx < 0 ? 0x2458b8 : 0xe23b3b, 0.055, 0.17, 0.022, sx * 0.06, k[1] - 0.1, k[2] - 0.035, 0.15, 0, sx * 0.4);
+}
+
 function buildGlasses(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
   if (!spec.glasses) return;
   const s = f.shape;
@@ -465,6 +493,7 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
   buildGlasses(b, spec, f);
   if (spec.hat === 'tricorne') tricorne(b, s);
   else if (spec.hat === 'bubble') bubble(b, s);
+  else if (spec.hat === 'headband') headband(b, s);
   spec.headAccessory?.(b);
   return { head: b.build(), face };
 }

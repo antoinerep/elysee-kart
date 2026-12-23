@@ -360,7 +360,7 @@ export const AI_SHORTCUT_MIN_GAIN = 0.1;
 export const AI_SHORTCUT_BOOST_ITEM_CREDIT = 0.5;
 /**
  * Raccourci — personnalité : chance = shortcutChance du niveau × (1 + gain × (agressivité − prudence)), bornée
- * à AI_SHORTCUT_CHANCE_MAX. Écart agressivité − prudence des 16 pilotes : −0,5 (Merkel) à +0,7 (Mélenchon).
+ * à AI_SHORTCUT_CHANCE_MAX. Écart agressivité − prudence des 28 pilotes : −0,5 (Merkel) à +0,7 (Mélenchon).
  */
 export const AI_SHORTCUT_PERSONA_GAIN = 0.4;
 export const AI_SHORTCUT_CHANCE_MAX = 0.97;

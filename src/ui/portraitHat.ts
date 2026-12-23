@@ -21,3 +21,18 @@ export function paintTricorne(g: CanvasRenderingContext2D, cx: number, cy: numbe
   g.fill();
   g.stroke();
 }
+
+/** Bandeau de sport tricolore vu de face, noué derrière ; mêmes repères que `paintTricorne`. */
+export function paintHeadband(g: CanvasRenderingContext2D, cx: number, cy: number, R: number): void {
+  const w = R * 0.095;
+  g.lineWidth = w * 1.08;
+  g.lineCap = 'butt';
+  for (const [k, color] of ['#2458b8', '#f6f6f6', '#e23b3b'].entries()) {
+    const y = cy - R * 0.6 + k * w;
+    g.strokeStyle = color;
+    g.beginPath();
+    g.moveTo(cx - R * 1.01, y + R * 0.2);
+    g.quadraticCurveTo(cx, y - R * 0.16, cx + R * 1.01, y + R * 0.2);
+    g.stroke();
+  }
+}

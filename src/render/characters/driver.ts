@@ -26,8 +26,8 @@ export type HairStyle =
   | 'powdered';
 export type Glasses = 'round' | 'rect' | 'thin' | 'sun';
 export type Collar = 'tie' | 'open' | 'mao' | 'blouse' | 'tee' | 'scarf' | 'jabot';
-/** Coiffe dessinée en 3D (`head.ts`) et sur les portraits 2D : tricorne galonné, bulle d'astronaute ouverte. */
-export type Hat = 'tricorne' | 'bubble';
+/** Coiffe dessinée en 3D (`head.ts`) et sur les portraits 2D : tricorne galonné, bulle d'astronaute ouverte, bandeau de sport tricolore. */
+export type Hat = 'tricorne' | 'bubble' | 'headband';
 
 export interface DriverSpec {
   hair: number;
@@ -54,6 +54,8 @@ export interface DriverSpec {
   build?: number;
   /** Les mains forment un losange devant le buste au lieu de tenir le volant. */
   handsDiamond?: boolean;
+  /** Micro-cravate au revers (3D et portrait 2D). */
+  lapelMic?: boolean;
   /** Accessoire porté par le corps (repère pilote). */
   bodyAccessory?: (b: PartBuilder, suit: number) => void;
   /** Accessoire de tête (repère tête). */
@@ -139,6 +141,11 @@ export function buildDriverBody(b: PartBuilder, spec: DriverSpec, suit: number, 
       } else b.limb(suit, 0.065, s * sh, 0.44, 0, s * 0.16, 0.32, 0.62);
       b.sphere(skin, 0.065, s * 0.16, 0.32, 0.68, 1, 1, 1, 6, 4);
     }
+  }
+  if (spec.lapelMic) {
+    b.box(0x9aa0aa, 0.05, 0.02, 0.025, 0.11, 0.375, 0.178);
+    b.sphere(DARK, 0.026, 0.11, 0.405, 0.186, 1, 1.25, 1, 6, 4);
+    b.limb(DARK, 0.007, 0.11, 0.37, 0.182, 0.13, 0.2, 0.165, 3);
   }
   spec.bodyAccessory?.(b, suit);
 }

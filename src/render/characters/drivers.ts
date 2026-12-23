@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 22 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 28 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -133,6 +133,84 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
   lassalle: { hair: 0xaeada8, hairStyle: 'swept', shirt: WHITE, collar: 'open' },
   cheminade: { hair: 0xeeeeee, hairStyle: 'short', glasses: 'thin', glassesColor: 0x6d7078, shirt: WHITE, collar: 'tie', tie: 0xc1440e, hat: 'bubble' },
   washington: { hair: 0xf3f1ea, hairStyle: 'powdered', shirt: WHITE, collar: 'jabot', trousers: BUFF, hat: 'tricorne', bodyAccessory: uniform },
+  // Veste blanc cassé à revers, haut prune.
+  royal: {
+    hair: 0x4a2e20,
+    hairStyle: 'long',
+    hairTilt: 0.14,
+    shirt: 0x7a1f4b,
+    collar: 'blouse',
+    trousers: 0xe4ddd2,
+    build: 0.92,
+    bodyAccessory: (b) => {
+      b.add(new THREE.ConeGeometry(0.1, 0.2, 3), 0x7a1f4b, 0, 0.43, 0.152, Math.PI, 0, 0, 1, 1, 0.3);
+      for (const s of [-1, 1]) b.box(0xdcd5c8, 0.06, 0.22, 0.025, s * 0.082, 0.4, 0.172, -0.05, 0, s * 0.42);
+      for (const y of [0.27, 0.19]) b.sphere(0x7a1f4b, 0.02, 0, y, 0.172, 1, 1, 0.6, 5, 3);
+    },
+  },
+  sarkozy: { hair: 0x33251c, hairStyle: 'side', shirt: WHITE, collar: 'tie', tie: 0x3f86d8, hat: 'headband' },
+  // Veste de velours brune à coudières, gilet et chemise claire.
+  bayrou: {
+    hair: 0x85705c,
+    hairStyle: 'swept',
+    shirt: 0xf6efdc,
+    collar: 'tie',
+    tie: 0xc8561c,
+    build: 1.05,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) {
+        b.box(0x5f4c3b, 0.065, 0.22, 0.03, s * 0.1, 0.39, 0.166, -0.05, 0, s * 0.35);
+        b.sphere(0x9a7650, 0.07, s * 0.205, 0.385, 0.31, 0.6, 0.85, 1.2, 7, 5); // coudières
+      }
+    },
+  },
+  // Tailleur bleu, chemisier blanc, pochette aux deux tiers bleue.
+  pecresse: {
+    hair: 0xc99a58,
+    hairStyle: 'bob',
+    hairTilt: -0.1,
+    shirt: WHITE,
+    collar: 'open',
+    build: 0.92,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x3b4a88, 0.055, 0.22, 0.025, s * 0.095, 0.4, 0.168, -0.05, 0, s * 0.4);
+      b.box(0x8fa3ea, 0.06, 0.04, 0.02, 0.145, 0.345, 0.168);
+      b.box(WHITE, 0.03, 0.04, 0.02, 0.1, 0.345, 0.17);
+    },
+    // Longueurs jusqu'au menton, par-dessus les oreilles
+    headAccessory: (b) => {
+      for (const s of [-1, 1]) {
+        b.sphere(0xc99a58, 0.13, s * 0.345, 0.22, -0.02, 0.62, 1.85, 1.15, 7, 5);
+        b.sphere(0xb98848, 0.12, s * 0.2, 0.1, -0.24, 1.3, 1.2, 0.8, 7, 5);
+      }
+    },
+  },
+  hamon: {
+    hair: 0x32241b,
+    hairStyle: 'short',
+    hairTilt: 0.08,
+    shirt: 0xdcebf7,
+    collar: 'open',
+    // Mèche relevée au-dessus du front
+    headAccessory: (b) => {
+      b.sphere(0x32241b, 0.13, -0.09, 0.6, 0.2, 1.2, 0.5, 0.7, 8, 5);
+      b.sphere(0x32241b, 0.12, 0.09, 0.61, 0.19, 1.2, 0.5, 0.75, 8, 5);
+    },
+  },
+  // Invité de plateau : micro-cravate et oreillette.
+  dupontaignan: {
+    hair: 0x7c6a5a,
+    hairStyle: 'side',
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0x3d6fc4,
+    lapelMic: true,
+    headAccessory: (b) => {
+      b.sphere(DARK, 0.036, 0.4, 0.33, 0.0, 1, 1, 1, 6, 4);
+      b.limb(DARK, 0.012, 0.4, 0.31, -0.02, 0.35, 0.12, -0.12, 4);
+      b.limb(DARK, 0.012, 0.35, 0.12, -0.12, 0.17, -0.04, -0.14, 4);
+    },
+  },
 };
 
 export const GENERIC_DRIVER: DriverSpec = { hair: 0x3a2a1e, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: DARK };
