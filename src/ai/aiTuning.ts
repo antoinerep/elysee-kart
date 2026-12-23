@@ -88,6 +88,18 @@ export const AI_AVOID_RATE = 4;
 export const AI_STUCK_SPEED = 2;
 export const AI_STUCK_TIME = 1.5;
 export const AI_REVERSE_TIME = 0.8;
+/**
+ * Bloqué de nouveau hors route à moins de cette distance (m) : recul long (s, un peu plus que OOB_STUCK_TIME, donc il finit
+ * dehors ou reposé sur la piste), nez ramené dans l'axe (gain, 1/rad).
+ */
+export const AI_STUCK_NEAR = 6;
+export const AI_WEDGED_REVERSE_TIME = 4;
+export const AI_WALL_ALIGN = 3;
+/** Pincé entre le mur (à moins de cette marge, m) et une pile : sous cette vitesse (m/s) pendant ce délai (s), recul dans l'axe (s). */
+export const AI_WALL_ALONG = 0.6;
+export const AI_PINCH_SPEED = 3;
+export const AI_PINCH_TIME = 0.2;
+export const AI_PINCH_REVERSE_TIME = 1.3;
 /** 150cc / Élysée : bloqué reconnu plus vite (s). */
 export const AI_STUCK_TIME_EXPERT = 0.8;
 

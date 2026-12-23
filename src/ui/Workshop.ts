@@ -659,7 +659,7 @@ export class Workshop {
     });
     const note = this.rowsEl.querySelector('.ws-stat-note');
     if (note)
-      note.innerHTML = `Gabarit <b>${categoryOf(st)}</b> · points restants : <b>${statPointsLeft(st)}</b>. Budget fixe de 12 points comme les 16 pilotes : un point gagné ici est perdu ailleurs (Vitesse + Accélération ≤ 7).`;
+      note.innerHTML = `Gabarit <b>${categoryOf(st)}</b> · points restants : <b>${statPointsLeft(st)}</b>. Budget fixe de 12 points comme tous les pilotes : un point gagné ici est perdu ailleurs (Vitesse + Accélération ≤ 7).`;
     const sigId = CUSTOM_SIGNATURE_IDS[this.draft.signature];
     const src = CHARACTERS.find((c) => c.id === sigId);
     const val = this.rowsEl.querySelector<HTMLElement>('.ws-sig-row .ws-value');

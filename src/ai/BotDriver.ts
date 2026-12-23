@@ -190,6 +190,11 @@ class BotDriver implements BotBrain {
   private wallTimer = 0;
   private reverseTime = 0;
   private reverseSteer = 1;
+  /** Abscisse du dernier blocage ; `wedged` : bloqué de nouveau au même endroit, hors de la route. */
+  private stuckAt = -1e9;
+  private wedged = false;
+  /** Contre le mur, nez vers la piste, sans avancer (s) : une pile le bloque. */
+  private pinchTimer = 0;
 
   // Objets / signature
   private itemArmed = false;
@@ -388,12 +393,19 @@ class BotDriver implements BotBrain {
     this.hasPrevAlpha = true;
 
     // ── Marche arrière (coincé) ──
+    if (this.wedged && Math.abs(pr.lateral) < rhw * 0.5) {
+      // Reposé sur la piste : la manœuvre n'a plus d'objet.
+      this.wedged = false;
+      this.reverseTime = 0;
+    }
+    const align = clamp(-A.AI_WALL_ALIGN * Math.atan2(fx * pr.tangent.z - fz * pr.tangent.x, fx * pr.tangent.x + fz * pr.tangent.z), -1, 1);
     if (this.reverseTime > 0) {
       this.reverseTime -= dt;
       inp.throttle = 0;
       inp.brake = 1;
       inp.drift = false;
-      inp.steer = this.reverseSteer;
+      // Calé entre une pile et un mur : il recule dans l'axe, le long du mur, jusqu'à sortir ou être reposé (OOB_STUCK_TIME).
+      inp.steer = this.wedged ? align : this.reverseSteer;
       this.steerOut = 0;
       this.kartSteer = damp(this.kartSteer, inp.steer, P.STEER_RESPONSE, dt);
       this.prevY = pos.y;
@@ -411,11 +423,19 @@ class BotDriver implements BotBrain {
       if (sideLat > track.wallHalfWidth - P.KART_RADIUS - 0.4 && outward > A.AI_WALL_FACING_COS && v < A.AI_WALL_STUCK_SPEED) {
         this.wallTimer += dt;
       } else this.wallTimer = 0;
+      // Nez vers la piste et pourtant arrêté : coincé entre le mur et une pile. Il recule tout de suite dans l'axe, avant de s'y enfoncer.
+      if (sideLat > rhw && sideLat > track.wallHalfWidth - P.KART_RADIUS - A.AI_WALL_ALONG && outward < 0 && v < A.AI_PINCH_SPEED) this.pinchTimer += dt;
+      else this.pinchTimer = 0;
+      const pinched = this.pinchTimer > A.AI_PINCH_TIME;
       const stuckLimit = this.level.tactical ? A.AI_STUCK_TIME_EXPERT : A.AI_STUCK_TIME;
-      if (this.stuckTimer > stuckLimit || this.wallTimer > A.AI_WALL_STUCK_TIME) {
+      if (this.stuckTimer > stuckLimit || this.wallTimer > A.AI_WALL_STUCK_TIME || pinched) {
         this.stuckTimer = 0;
         this.wallTimer = 0;
-        this.reverseTime = A.AI_REVERSE_TIME;
+        const again = sideLat > rhw && Math.abs(smp.wrap(s - this.stuckAt + A.AI_STUCK_NEAR) - A.AI_STUCK_NEAR) < A.AI_STUCK_NEAR;
+        this.stuckAt = s;
+        this.wedged = pinched || again;
+        this.pinchTimer = 0;
+        this.reverseTime = again ? A.AI_WEDGED_REVERSE_TIME : pinched ? A.AI_PINCH_REVERSE_TIME : A.AI_REVERSE_TIME;
         // Braquage inverse : en reculant, le nez pivote vers la cible.
         this.reverseSteer = alpha >= 0 ? -1 : 1;
         this.endDrift();
