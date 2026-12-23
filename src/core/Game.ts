@@ -597,7 +597,10 @@ export class Game {
     if (!document.hidden) this.activity.wake();
   };
 
+  private viewH = window.innerHeight;
+
   private onResize = (): void => {
+    this.viewH = window.innerHeight;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.cameraRig.resize(window.innerWidth / window.innerHeight);
     this.applySplitLayout();
@@ -1992,7 +1995,7 @@ export class Game {
   /** Vue unique : étiquettes dimensionnées pour rester lisibles à distance (hauteur mini à l'écran). */
   private fitTags(): void {
     const cam = this.cameraRig.camera;
-    const vh = window.innerHeight;
+    const vh = this.viewH; // `innerHeight` forcerait une mise en page à chaque image
     for (let i = 0; i < this.tags.length; i++) {
       const t = this.tags[i];
       if (t && t.sprite.visible) t.fit(this.renderPos[i].distanceTo(cam.position), vh, cam.fov);

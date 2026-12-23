@@ -10,6 +10,7 @@
  * - Masquable (touche B, réglage persisté en localStorage), masqué en écran partagé et sur écran étroit (CSS).
  * - Debug : `__game.game.hud.news` (`wire` rédigées, `history` affichées, `current`, `visible`).
  */
+import { setText } from './dom';
 import type { GameEvent } from '../core/types';
 import { COIN_MAX } from '../physics/tuning';
 import {
@@ -597,7 +598,7 @@ export class NewsTicker {
       this.clockSec = sec;
       const m = Math.floor(sec / 60);
       const s = sec - m * 60;
-      this.clockEl.textContent = `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+      setText(this.clockEl, `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`);
     }
     // pause du jeu (chrono figé en course) → pause du défilement
     const frozen = race.phase === 'racing' && race.raceTime === this.lastRaceTime;

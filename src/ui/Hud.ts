@@ -4,6 +4,7 @@
  * tableau final (Rejouer / Menu), pause (Reprendre / Recommencer / Menu), aide.
  * Les écritures DOM ne se font que si la valeur affichée change.
  */
+import { setText } from './dom';
 import type { GameEvent, ItemKind } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { MenuAction } from '../core/Input';
@@ -79,6 +80,9 @@ export interface HudOptions {
   /** HUD d'un joueur supplémentaire : pas de pause / tableau final / aide / toast / sous-titres (portés par le HUD principal). */
   secondary?: boolean;
 }
+
+/** Pas du chrono affiché (s). */
+const LAP_REFRESH = 0.05;
 
 export function ordinal(n: number): string {
   return n === 1 ? '1er' : `${n}e`;
@@ -182,6 +186,9 @@ export class Hud {
   /** Pièces « 1 € RF » : compteur « 🪙 × n/10 » sous la vitesse (clignote à la perte). */
   private readonly coinEl: HTMLElement;
   private coinShown = -1;
+  /** Dernier temps écrit (−1 = à réécrire) et pilote affiché par ligne du mini-classement. */
+  private lapShown = -1;
+  private readonly rankShown: number[] = [];
   private readonly itemSlot: HTMLElement;
   private readonly itemIcon: HTMLElement;
   private readonly itemName: HTMLElement;
@@ -693,6 +700,7 @@ export class Hud {
     this.last = { mini: k.miniTurboCount, landing: k.landingBoostCount, pad: k.boostPadCount, fail: k.trickFailCount };
     this.cache = freshCache();
     this.ranking.innerHTML = '';
+    this.rankShown.length = 0;
     this.rankRows.length = 0;
     for (let i = 0; i < race.racers.length; i++) this.rankRows.push(el('div', 'hud-rank-row', this.ranking));
     this.powers.reset();
@@ -840,14 +848,14 @@ export class Hud {
     const player = race.racers[pid];
 
     const speed = Math.round(kart.speedKmh).toString();
-    if (speed !== c.speed) this.speedNum.textContent = c.speed = speed;
+    if (speed !== c.speed) setText(this.speedNum, (c.speed = speed));
     const boost = kart.boostTime > 0;
     if (boost !== c.boost) this.boostEl.classList.toggle('on', (c.boost = boost));
     const coins = player.coins ?? 0;
     if (coins !== this.coinShown) {
       const lost = this.coinShown >= 0 && coins < this.coinShown;
       this.coinShown = coins;
-      this.coinEl.textContent = `🪙 × ${coins}/${T.COIN_MAX}`;
+      setText(this.coinEl, `🪙 × ${coins}/${T.COIN_MAX}`);
       this.coinEl.classList.toggle('max', coins >= T.COIN_MAX);
       this.coinEl.getAnimations?.().forEach((a) => a.cancel());
       this.coinEl.animate?.(
@@ -858,21 +866,27 @@ export class Hud {
       );
     }
 
-    const lt = formatTime(race.phase === 'countdown' ? 0 : player.finished ? race.lastLapOf(pid) : race.currentLapTime(pid));
-    if (lt !== c.lap) this.lapTime.textContent = c.lap = lt;
+    // Chrono en marche : 20 écritures par seconde suffisent à l'œil ; arrêt, départ et nouveau tour sont immédiats.
+    const running = race.phase !== 'countdown' && !player.finished;
+    const t = race.phase === 'countdown' ? 0 : player.finished ? race.lastLapOf(pid) : race.currentLapTime(pid);
+    if (!running || t === null || !(t >= this.lapShown && t < this.lapShown + LAP_REFRESH)) {
+      this.lapShown = running && t !== null ? t : -1;
+      const lt = formatTime(t);
+      if (lt !== c.lap) setText(this.lapTime, (c.lap = lt));
+    }
     const bt = formatTime(race.bestLapOf(pid));
-    if (bt !== c.best) this.bestTime.textContent = c.best = bt;
+    if (bt !== c.best) setText(this.bestTime, (c.best = bt));
     const ln = race.laps === 1 ? 'TOUR UNIQUE 1/1' : `TOUR ${Math.min(player.lap, race.laps)}/${race.laps}`;
-    if (ln !== c.lapN) this.lapNum.textContent = c.lapN = ln;
+    if (ln !== c.lapN) setText(this.lapNum, (c.lapN = ln));
     const pos = ordinal(player.rank);
-    if (pos !== c.pos) this.posNum.textContent = c.pos = pos;
+    if (pos !== c.pos) setText(this.posNum, (c.pos = pos));
 
     // Compteur FPS rafraîchi à 4 Hz (sinon une écriture DOM par frame pour une valeur illisible).
     this.fpsTimer -= dt;
     if (this.fpsTimer <= 0) {
       this.fpsTimer = FPS_REFRESH;
       const f = `${Math.round(fps)} FPS`;
-      if (f !== c.fps) this.fpsEl.textContent = c.fps = f;
+      if (f !== c.fps) setText(this.fpsEl, (c.fps = f));
     }
 
     // Jauge de drift
@@ -890,7 +904,7 @@ export class Hud {
 
     // Figures en l'air
     const tr = kart.gliding && kart.glideTime < T.GLIDE_TITLE_TIME ? 'PARACHUTE DORÉ !' : kart.airborne && (kart.trickCount > 0 || kart.trickActive) ? `FIGURE ×${kart.trickCount + (kart.trickActive ? 1 : 0)}` : '';
-    if (tr !== c.trick) this.trickLive.textContent = c.trick = tr;
+    if (tr !== c.trick) setText(this.trickLive, (c.trick = tr));
 
     this.updateGlideHint(dt, kart);
 
@@ -963,6 +977,8 @@ export class Hud {
       for (let i = 0; i < o.length; i++) {
         const r = race.racers[o[i]];
         const row = this.rankRows[i];
+        if (this.rankShown[i] === o[i]) continue;
+        this.rankShown[i] = o[i];
         row.innerHTML = `<b>${i + 1}</b><i style="background:${hexColor(r.character.colors.body)}"></i>${shortName(r.character.name)}${humanTag(race, r.id)}`;
         row.classList.toggle('me', r.isPlayer);
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
