@@ -128,11 +128,11 @@ describe('Bandeau ÉLYSÉE INFO — textes', () => {
     expect(newsTrackKey('Hambourg — Hafen Grand Prix')).toBe('hambourg');
     expect(newsTrackKey('Monistrol-sur-Loire — Sentiers du Bilhard')).toBe('monistrol');
     expect(newsTrackKey('Paris — Grand Prix de l’Étoile')).toBe('paris');
-    expect(newsTrackKey('inconnu')).toBe('test');
+    expect(newsTrackKey('Ovale de repli')).toBe('inconnu');
     expect(zoneAt('hambourg', 0.1)).toBe('dans la Speicherstadt');
     expect(zoneAt('monistrol', 0.4)).toBe('dans les gorges du Bilhard');
     expect(zoneAt('hambourg', 1.1)).toBe('dans la Speicherstadt');
-    expect(zoneAt('nulle-part', 0.5)).toBe(NEWS_TRACKS.test.zones[0][1]);
+    expect(zoneAt('nulle-part', 0.5)).toBe(NEWS_TRACKS.inconnu.zones[0][1]);
   });
 });
 
