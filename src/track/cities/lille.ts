@@ -572,7 +572,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
       boat.update(time);
     });
     // foules : dessinées à l'approche de leur quartier (centre x, z et portée)
-    for (const [name, x, z, reach] of [['place', 30, -28, 215], ['vieux', -86, -148, 200], ['vauban', -150, 112, 215], ['parc', -290, -110, 228]] as const) {
+    for (const [name, x, z, reach] of [['place', 30, -28, 330], ['vieux', -86, -148, 270], ['vauban', -150, 112, 310], ['parc', -290, -110, 290]] as const) {
       const c = ville.crowds[name].build(`passants:${name}`);
       track.decor.add(cullBeyond(c.mesh, x, z, reach));
       track.addUpdater((_dt, time) => c.update(time));
