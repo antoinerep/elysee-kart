@@ -935,7 +935,7 @@ export class Hud {
     }
     const bt = formatTime(race.bestLapOf(pid));
     if (bt !== c.best) setText(this.bestTime, (c.best = bt));
-    const ln = race.laps === 1 ? 'TOUR UNIQUE 1/1' : `TOUR ${Math.min(player.lap, race.laps)}/${race.laps}`;
+    const ln = `TOUR ${Math.min(player.lap, race.laps)}/${race.laps}`;
     if (ln !== c.lapN) setText(this.lapNum, (c.lapN = ln));
     const pos = ordinal(player.rank);
     if (pos !== c.pos) {
