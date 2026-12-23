@@ -7,7 +7,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4173',
     channel: 'chrome', // utilise Google Chrome installé sur le Mac (pas de téléchargement)
     headless: true,
-    launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
+    launchOptions: { args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
     viewport: { width: 1280, height: 720 },
   },
   webServer: {
