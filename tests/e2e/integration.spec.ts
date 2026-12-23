@@ -69,7 +69,7 @@ test.describe('Intégration v0.2 — pilotes 3D + audio', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.audio-settings:not(.graphics-settings)')).toBeHidden();
     // l'écran pilote est toujours là (Échap a fermé le panneau, pas le menu)
-    await expect(page.locator('.char-card')).toHaveCount(30);
+    await expect(page.locator('.char-card')).toHaveCount(36);
     expect(errors).toEqual([]);
   });
 });

@@ -21,7 +21,7 @@ import { effectText, signaturePower } from '../../src/ui/powers';
 import { ringTrack } from './helpers/ringTrack';
 import { makeContext, makeInput, makeRacer, straightTrack } from './aiHelpers';
 
-const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'];
+const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira'];
 const STATS = { speed: 3, acceleration: 3, handling: 3, weight: 3 };
 
 /** Vrais karts sur une ligne droite : `at` = [côté droit (m), avance (m), vitesse (m/s)] par kart ; le kart 0 a le pouvoir. */
@@ -100,7 +100,7 @@ describe('un pouvoir dédié par pilote', () => {
     for (const id of CUSTOM_SIGNATURE_IDS) expect(hasDedicatedPower(id), id).toBe(true);
     expect(CUSTOM_SIGNATURE_IDS.slice(0, 5)).toEqual(['philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann']); // codes déjà partagés
     expect(CUSTOM_SIGNATURE_IDS.slice(5, 12)).toEqual(['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz']);
-    expect(CUSTOM_SIGNATURE_IDS.slice(12)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly']);
+    expect(CUSTOM_SIGNATURE_IDS.slice(12)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira']);
     let seed = 3;
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const id of NEW) {
@@ -904,6 +904,7 @@ const SETUPS: Record<string, [number, number, number][]> = {
   cheminade: [[0, 0, 20], [0, 8, 20]],
   bayrou: [[0, 0, 20], [2, 0.5, 20]],
   dupontaignan: [[0, 0, 22], [0.2, -20, 26]],
+  bove: [[5, 0, 0], [0, 25, 0]], // à l'arrêt au milieu : le troupeau passe sur lui
 };
 
 describe('protections', () => {

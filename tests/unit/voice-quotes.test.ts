@@ -12,6 +12,7 @@ import { signaturePower } from '../../src/ui/powers';
 import DOC from '../../docs/research-attal-riner.md?raw';
 import DOC2 from '../../docs/research-pilotes-2.md?raw';
 import DOC3 from '../../docs/research-ecologistes.md?raw';
+import DOC4 from '../../docs/pilotes-4.md?raw';
 
 /** Pilotes sourcés dans docs/research-pilotes-2.md, et leur section. */
 const LOT1: Record<string, string> = {
@@ -20,15 +21,21 @@ const LOT1: Record<string, string> = {
 };
 /** Pilotes sourcés dans docs/research-ecologistes.md. */
 const ECOLOS: Record<string, string> = { tondelier: '## 1. Marine Tondelier', joly: '## 1 bis. Eva Joly' };
+/** Pilotes sourcés dans docs/pilotes-4.md. */
+const LOT4: Record<string, string> = {
+  bove: '## 2. José Bové', besancenot: '## 3. Olivier Besancenot', laguiller: '## 5. Arlette Laguiller',
+  cope: '## 6. Jean-François Copé', hue: '## 7. Robert Hue', taubira: '## 8. Christiane Taubira',
+};
 /** Pilotes sans aucune citation [L] (docs/research-pilotes-2.md §7) : blagues de jeu seulement. */
 const LOT2 = ['royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
 /** Lignes de la section d'un pilote dans la recherche. */
 const section = (id: string): string[] => DOC2.slice(DOC2.indexOf(LOT1[id])).split(/\n(?=---|## \d)/)[0].split('\n');
 const section3 = (id: string): string[] => DOC3.slice(DOC3.indexOf(ECOLOS[id])).split(/\n(?=---|## \d)/)[0].split('\n');
+const section4 = (id: string): string => DOC4.slice(DOC4.indexOf(LOT4[id])).split(/\n(?=---|## \d)/)[0];
 const apos = (s: string): string => s.replace(/[’]/g, "'");
 /** Réplique → forme comparable : apostrophes droites, 1re lettre en minuscule, ponctuation finale retirée. */
 const core = (s: string): string => {
-  const t = apos(s).replace(/[\s.!?…]+$/u, '');
+  const t = apos(s).replace(/^…\s*/u, '').replace(/[\s.!?…]+$/u, '');
   return t.charAt(0).toLowerCase() + t.slice(1);
 };
 
@@ -41,7 +48,7 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
   it('chaque citation vérifiée figure mot pour mot dans le document de recherche', () => {
     expect(VERIFIED_QUOTES.length).toBeGreaterThanOrEqual(4);
     for (const q of VERIFIED_QUOTES) {
-      if (LOT1[q.speaker] || ECOLOS[q.speaker]) continue;
+      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker]) continue;
       expect(DOC.includes(`« ${q.quote} »`) || DOC.includes(`« ${q.quote}`), q.quote).toBe(true);
       expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(q.source.length).toBeGreaterThan(5);
@@ -107,6 +114,43 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
     expect(text('tondelier')).not.toMatch(/enceinte|grossesse|enfant|le pen|twitter|sexis|vélo|terril|candidate/);
     expect(text('joly')).not.toMatch(/juge|tribunal|marteau|dossier|perquisition|saisie|norv|accent|alcool|\bœil|\byeux|rouge|14 juillet|je suis la candidate/);
     expect(VOICE_PROFILES.joly.lang).toBe('fr-FR');
+  });
+
+  it('lot 4 : citations mot pour mot dans la fiche de leur auteur, coupures signalées, blagues sans guillemets', () => {
+    for (const id of Object.keys(LOT4)) {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      const quotes = VERIFIED_QUOTES.filter((q) => q.speaker === id);
+      expect(quotes.length, id).toBeGreaterThanOrEqual(3);
+      expect(DOC4.indexOf(LOT4[id]), id).toBeGreaterThan(0);
+      for (const q of quotes) {
+        expect(apos(section4(id)), q.quote).toContain(apos(q.quote));
+        expect(q.date).toMatch(/^\d{4}(-\d{2}){0,2}$/);
+        expect(q.source.length).toBeGreaterThan(5);
+        const line = allLines(id).find((l) => core(l) === core(q.quote))!;
+        // Début ou fin de phrase coupés : « … ».
+        if (/début de phrase coupé/.test(q.source)) expect(line.startsWith('…'), line).toBe(true);
+        else if (!/[.!?]$/.test(q.quote)) expect(line.endsWith('…'), line).toBe(true);
+      }
+      const known = (t: string): boolean => quotes.some((q) => core(q.quote) === core(t));
+      expect(known(c.catchphrase!), id).toBe(true);
+      const quoted = /^« (.+) »$/.exec(signaturePower(c).tirade);
+      if (quoted) expect(known(quoted[1]), id).toBe(true);
+      for (const l of allLines(id)) if (!known(l)) expect(l, id).not.toMatch(/[«»"“”]/);
+      expect(c.group, id).toBe('ancien');
+    }
+  });
+
+  it('lot 4 : sujets et phrases exclus', () => {
+    const text = (id: string): string => {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      return [...allLines(id), ...Object.values(VOICE_LINES[id].subtitles ?? {}), c.status, c.catchphrase ?? '', c.signature.name, c.signature.description, signaturePower(c).tirade, signaturePower(c).action].join(' ').toLowerCase();
+    };
+    for (const id of Object.keys(LOT4)) expect(text(id), id).not.toMatch(/2027|juge|procès|prison|tribunal|relig/);
+    expect(text('bove')).not.toMatch(/mcdo|millau|ogm|fauch|démont|hamburger|pipe/);
+    expect(text('besancenot')).not.toMatch(/la poste|jaune/);
+    expect(text('cope')).not.toMatch(/pain au chocolat|recompt|musul|ramadan|bygmalion|fillon/);
+    expect(text('taubira')).not.toMatch(/guyan|couleur|origine|singe|mariage|homosex/);
+    expect(CHARACTERS.some((c) => c.id === 'durif')).toBe(false);
   });
 
   it('lot 1 : entre guillemets à l’écran (bulle, fiche, tirade), seulement une citation vérifiée', () => {
