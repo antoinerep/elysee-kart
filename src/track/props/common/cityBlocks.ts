@@ -361,6 +361,8 @@ export interface FillOptions {
   /** N'installe rien là où c'est faux (trop loin de la piste, parc, perspective voulue…). */
   accept(x: number, z: number): boolean;
   rand: () => number;
+  /** Prolongement des murs sous le sol : calculé d'après la pente par défaut ; 0 sur un terrain plat (rien à cacher). */
+  under?: number;
 }
 
 /**
@@ -387,7 +389,7 @@ export function fillCity(blocks: CityBlocks, o: FillOptions): number {
       let lo = Infinity;
       for (const [x, z] of rect) lo = Math.min(lo, o.height(x, z));
       const y = o.height(cx, cz);
-      blocks.block(poly, y, h, d.style, { under: Math.max(1, y - lo + 1.5) });
+      blocks.block(poly, y, h, d.style, { under: o.under ?? Math.max(1, y - lo + 1.5) });
       occ.markPolygon(rect);
       n++;
       return;

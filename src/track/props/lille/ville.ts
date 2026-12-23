@@ -14,7 +14,7 @@ import {
   CANAL, CANAL_HALF, CITADEL, LAND_Y, SOL, WATER_Y, addBarge, addChurch, addCitadelle, addDuck, addTent, addWheelStand,
   gateAxis, inWater, polylineDistance, ribbonEdges, smoothLine, wheelGeometry,
 } from './citadelle';
-import { braderieStall, estaminet, friterie } from './details';
+import { estaminet, friterie } from './details';
 import { LILLE, PropKit } from './kit';
 import { FILATURE_STYLE, LILLE_SKYLINE, VAUBAN_STYLE, VIEUX_STYLE, lilleAtlas } from './town';
 
@@ -159,6 +159,22 @@ export class LilleVille {
         }
   }
 
+  /** Sous-couche sombre de la piste : cache les joints (≤ 1 cm) laissés par la soudure de la chaussée. À la
+   * hauteur sans dévers, donc toujours sous la surface relevée (une corde d'un bord à l'autre dépasserait à l'intérieur). */
+  private underlay(): void {
+    const sp = this.track.spline;
+    const L = sp.length;
+    const n = Math.round(L / 3);
+    const c = new THREE.Color(0x4c4b4b);
+    const P = (i: number, side: number): THREE.Vector3 => {
+      const s = ((i % n) * L) / n;
+      sp.frameAt(s, this.p, this.t, this.r);
+      const lat = side * (this.W + 0.2);
+      return new THREE.Vector3(this.p.x + this.r.x * lat, sp.baseY(s) - 0.08, this.p.z + this.r.z * lat);
+    };
+    for (let i = 0; i < n; i++) this.ground.quad(P(i, -1), P(i + 1, -1), P(i + 1, 1), P(i, 1), c, UP);
+  }
+
   /** Nappe de sol au-delà, en grandes dalles redécoupées près de l'eau et de la piste. */
   private plain(): void {
     const c = new THREE.Color();
@@ -248,6 +264,7 @@ export class LilleVille {
 
   buildGround(): void {
     this.strips();
+    this.underlay();
     this.plain();
     this.canal();
     for (const { line, half } of PATHS) this.ribbon(smoothLine(line, 6), half, SOL.sable, 0.05);
@@ -293,7 +310,7 @@ export class LilleVille {
       plant(x - ((x - CITADEL.x) / d) * 3.2, z - ((z - CITADEL.z) / d) * 3.2, 1 + rand() * 0.25, 2);
     });
     // bois : dense au sud-ouest et vers la ville, clairsemé entre la piste et les douves (la Citadelle reste visible)
-    for (let k = 0, n = 0; k < 2600 && n < 185; k++) {
+    for (let k = 0, n = 0; k < 2600 && n < 160; k++) {
       const x = -452 + rand() * 284;
       const z = -262 + rand() * 382;
       if (!inPark(x, z)) continue;
@@ -426,10 +443,11 @@ export class LilleVille {
     return fillCity(this.blocks, {
       occupancy: this.occ,
       height: () => LAND_Y,
+      under: 0,
       rand: this.rand,
       accept: (x, z) => {
         if (inPark(x, z)) return false;
-        if (this.lat(x, z) < 92) return true;
+        if (this.lat(x, z) < 80) return true;
         return x < -150 && polylineDistance(PARK_LOOP, x, z) < 44;
       },
       districts: [
@@ -448,10 +466,18 @@ export class LilleVille {
   // Vie : braderie, estaminets, passants
   // -------------------------------------------------------------------------
 
-  /** Étal de braderie sous une toile à deux pans. */
+  /** Étal de braderie sous une toile à deux pans : nappe, bric-à-brac, cagettes (≈ 170 triangles). */
   stall(f: THREE.Matrix4, tone: number, maroilles = false): void {
-    const { kit } = this;
-    braderieStall(kit, f, this.rand, maroilles);
+    const { kit, rand } = this;
+    kit.span(f, -2, 2, 0, 0.85, -0.55, 0.6, maroilles ? 0xe9d8b4 : 0xf7f3ea);
+    kit.span(f, -2.03, 2.03, 0.55, 0.66, -0.58, 0.63, tone);
+    const goods = [0xd7263d, 0x2e62b5, 0x2f6b45, LILLE.gold, 0x9fc4e0, 0xb8733a, 0xf0f0e6];
+    for (let k = 0; k < 7; k++) {
+      const x = -1.65 + k * 0.55;
+      const h = maroilles ? 0.16 : 0.18 + rand() * 0.42;
+      kit.span(f, x - 0.17, x + 0.17, 0.85, 0.85 + h, -0.2, 0.22, maroilles ? 0xe08a2e : goods[Math.floor(rand() * goods.length)]);
+    }
+    kit.span(f, -1.5, -0.5, 0, 0.35, 0.8, 1.3, 0x8a5a36);
     for (const s of [-1, 1]) kit.put(f, kit.box, s * 2.1, 1.25, -0.7, 0.08, 2.5, 0.08, LILLE.iron);
     const c = [new THREE.Color(tone), new THREE.Color(0xf7f3ea)];
     const P = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(f);
@@ -528,11 +554,11 @@ export class LilleVille {
       for (const [sx, sz] of [[x, -49], [x + 2, -37]]) this.solid.markPolygon([[sx - 2.5, sz - 1.3], [sx + 2.5, sz - 1.3], [sx + 2.5, sz + 1.3], [sx - 2.5, sz + 1.3]]);
     }
     const c = this.crowds.place;
-    this.walkers(c, [[-24, -43], [30, -43]], 26, 2.6);
-    this.walkers(c, [[-20, -31], [32, -32]], 14, 1.6);
-    this.walkers(c, [[-22, -55], [66, -55]], 24, 1.6);
-    this.walkers(c, [[52, -28], [62, -34], [66, -46], [60, -54]], 14, 3);
-    this.walkers(c, [[-18, -17.5], [54, -17.5]], 22, 1.2);
+    this.walkers(c, [[-24, -43], [30, -43]], 18, 2.6);
+    this.walkers(c, [[-20, -31], [32, -32]], 9, 1.6);
+    this.walkers(c, [[-22, -55], [66, -55]], 14, 1.6);
+    this.walkers(c, [[52, -28], [62, -34], [66, -46], [60, -54]], 8, 3);
+    this.walkers(c, [[-18, -17.5], [54, -17.5]], 16, 1.2);
     addPigeons(kit.batch, rand, 54, 0.03, -46, 8);
     addPigeons(kit.batch, rand, 36, 0.03, -29, 7);
   }
@@ -545,16 +571,16 @@ export class LilleVille {
     const K = this.crowds.parc;
     // départ et Grand-Place
     for (const side of [-1, 1] as const) {
-      this.fans(C, L - 62, L + 52, side, 46);
-      this.fans(C, 60, 190, side, side > 0 ? 40 : 34, side > 0 ? 1 : 2);
+      this.fans(C, L - 62, L + 52, side, 36);
+      this.fans(C, 60, 190, side, side > 0 ? 22 : 18, side > 0 ? 1 : 2);
       // Vieux-Lille
-      this.fans(X, at(-36, -82), at(-140, -200), side, 42);
+      this.fans(X, at(-36, -82), at(-140, -200), side, 30);
       // ligne du Beffroi, plus serrés au grand tremplin
-      this.fans(B, ramps[1] - 22, ramps[1] + 46, side, 34);
-      this.fans(C, at(-98, 78), L - 66, side, 22);
+      this.fans(B, ramps[1] - 22, ramps[1] + 46, side, 26);
+      this.fans(C, at(-98, 78), L - 66, side, 12);
       // remparts
-      this.fans(K, ramps[0] - 26, ramps[0] + 44, side, 30, 2);
-      this.fans(K, at(-182, -214), at(-311, -192), side, 20, 2);
+      this.fans(K, ramps[0] - 26, ramps[0] + 44, side, 22, 2);
+      this.fans(K, at(-182, -214), at(-311, -192), side, 12, 2);
     }
     // tremplin des remparts : buvette et étals
     const r0 = ramps[0];
@@ -567,17 +593,17 @@ export class LilleVille {
     const v0 = at(-216, 12);
     const v1 = at(-189, 134);
     for (const side of [-1, 1] as const) {
-      this.walkers(B, this.kerb(v0, v1, side * (this.W + 5.4)), 24, 1.6);
-      this.fans(B, v0, v1, side, 14);
+      this.walkers(B, this.kerb(v0, v1, side * (this.W + 5.4)), 17, 1.6);
+      this.fans(B, v0, v1, side, 8);
     }
-    this.fans(B, at(-186, 168), at(-114, 168), 1, 26);
+    this.fans(B, at(-186, 168), at(-114, 168), 1, 18);
     this.walkers(B, this.kerb(at(-186, 168), at(-114, 168), -(this.W + 3)), 8, 1);
     for (const [s, side, tone] of [[v0 + 30, 1, 0xd7263d], [v0 + 38, 1, 0x2f6b45], [v0 + 84, -1, 0x2e62b5], [v0 + 92, -1, 0xf0c419]] as const) this.stall(this.frame(s, side * (this.W + 5.2)), tone, tone === 0x2f6b45);
 
     // parc : allées, halage, foire, porte Royale
-    for (const { line, half } of PATHS) this.walkers(K, smoothLine(line, 8), Math.round(line.length * 4.5), half - 0.6);
-    this.walkers(K, this.towpath(), 34, 1.1);
-    for (const [x, z, n, sp] of [[-194, -146, 8, 6], [-194, -92, 8, 6], [-204, -104, 8, 4], [-188, -112, 6, 3]] as const) this.walkers(K, [[x - sp, z - 3], [x + sp, z + 3]], n, 3);
+    for (const { line, half } of PATHS) this.walkers(K, smoothLine(line, 8), Math.round(line.length * 3), half - 0.6);
+    this.walkers(K, this.towpath(), 20, 1.1);
+    for (const [x, z, n, sp] of [[-194, -146, 6, 6], [-194, -92, 6, 6], [-204, -104, 5, 4], [-188, -112, 4, 3]] as const) this.walkers(K, [[x - sp, z - 3], [x + sp, z + 3]], n, 3);
     const [gx, gz] = gateAxis(49);
     const [ux, uz] = [Math.sin(1.2217), -Math.cos(1.2217)];
     for (const s of [-1, 1]) this.addPerson(K, gx + ux * 4.4 * s, gz + uz * 4.4 * s, Math.PI / 2 - 1.2217, 'idle', { cloth: 0x24408e, pants: 0xf1ede4, hair: 0x1d2433, scale: 1.08 });

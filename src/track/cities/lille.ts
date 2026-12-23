@@ -610,7 +610,7 @@ function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDeta
     if (Math.abs(coords.lat[k]) < track.roadHalfWidth - 1.2 && inZones(coords.s[k] / L, zones)) for (let v = 0; v < 3; v++) col.setXYZ(k * 3 + v, sett.r, sett.g, sett.b);
   }
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry);
+  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. LilleVille.underlay)
   det.applyTrack(terrain, spline, (s) => (inZones(s / L, zones) ? 'sett' : 'asphalt'), () => 'slab');
 }
 
@@ -622,7 +622,7 @@ function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDeta
 function finishMeshes(track: BuiltTrack): void {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const walls = mesh('structures');
-  weldStrips(walls.geometry);
+  weldStrips(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
   bakeInstances(walls, [mesh('lamps') as THREE.InstancedMesh, mesh('treesClipped') as THREE.InstancedMesh]);
   absorb(walls, mesh('props'));
   absorb(mesh('terrain'), mesh('lilleGround'));

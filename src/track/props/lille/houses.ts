@@ -65,6 +65,8 @@ interface HouseSpec {
   rand: () => number;
   /** Rez-de-chaussée commerçant. */
   shop: boolean;
+  /** Rangée en retrait, vue d'au moins 15 m : ni croisillons ni harpes d'angle (≈ 60 triangles de moins). */
+  plain?: boolean;
 }
 
 const pick = <T>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length) % list.length];
@@ -167,14 +169,14 @@ function gabledHouse(fw: FacadeWriter, s: HouseSpec, kind: GableKind, base: numb
     // baie de pignon
     fw.window(0, h + gh * 0.4, 0.75, Math.min(1.3, gh * 0.3), 0, stone, HOUSE_COLORS.glass, false);
     // chaînes d'angle en pierre (harpes)
-    for (const sx of [-1, 1]) {
+    if (!s.plain) for (const sx of [-1, 1]) {
       for (let y = g + 0.4; y < h - 0.6; y += 1.2) fw.rect(sx > 0 ? w / 2 - 0.45 : -w / 2, sx > 0 ? w / 2 : -w / 2 + 0.45, y, y + 0.5, 0.016, stone);
     }
   }
   // bandeaux : soubassement + corniche
   fw.rect(-w / 2, w / 2, g - 0.3, g, 0.02, stone);
   fw.rect(-w / 2, w / 2, h - 0.32, h, 0.02, stone);
-  windowGrid(fw, w, g, h - 0.3, stone, HOUSE_COLORS.glass, true, volute ? null : HOUSE_COLORS.stoneWarm);
+  windowGrid(fw, w, g, h - 0.3, stone, HOUSE_COLORS.glass, !s.plain, volute ? null : HOUSE_COLORS.stoneWarm);
   groundFloor(fw, s, g - 0.3, stone, pick(rand, HOUSE_COLORS.shopfronts));
   if (rand() < 0.5) chimney(fw, (rand() - 0.5) * w * 0.3, h + gh * 0.6, -DEPTH * 0.6, base);
 }
@@ -412,7 +414,7 @@ export function addLilleHouses(
         m.makeBasis(xAxis, UP, zAxis).setPosition(fx, spline.terrainHeight(fx, fz), fz);
         fw.set(m);
         const shop = zone.style === 'grandplace' ? shopRoll < 0.8 : zone.style === 'vieux' ? shopRoll < 0.6 : zone.style === 'rang' ? false : shopRoll < 0.2;
-        buildHouse(fw, { style: zone.style, w: w - 0.04, h, rand, shop });
+        buildHouse(fw, { style: zone.style, w: w - 0.04, h, rand, shop, plain: (zone.setback ?? 0) > 2 });
         if (out) out.styles[zone.style]++;
         count++;
       }

@@ -206,7 +206,7 @@ export const VIEUX_STYLE: BlockStyle = {
   roofColors: SLATE,
   roofHeight: 4.4,
   tints: [0xffffff, 0xf6efe6, 0xfff6ea, 0xeee4da],
-  chimneys: 3,
+  chimneys: 2,
   chimneyColor: 0x9c4a34,
 };
 
