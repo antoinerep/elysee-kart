@@ -454,6 +454,21 @@ export interface KartControl {
 }
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */
+/** Mode Relais (docs/mode-relais.md) : équipe de deux pilotes sur un kart. */
+export interface RelaisState {
+  /** Id du duo (`src/data/relaisDuos.ts`), null si les deux pilotes n'en forment pas un. */
+  duo: string | null;
+  /** Pilote 1 (tours impairs), pilote 2 (tours pairs et arrivée). */
+  drivers: readonly [CharacterDef, CharacterDef];
+  active: 0 | 1;
+  /** Passages faits, et passages réussis. */
+  passes: number;
+  success: number;
+}
+
+/** Étapes du témoin d'un joueur : annonce, zone ouverte, réussi, trop tôt, sans appui. */
+export type RelaisStep = 'announce' | 'open' | 'ok' | 'early' | 'none';
+
 export interface RacerState {
   /** 0..7 ; le joueur (J1) est l'index 0. Multi-humains (écran partagé / en ligne) : humains = ids 0..n-1 (`RaceManager.humanIds`). */
   id: number;
@@ -462,6 +477,8 @@ export interface RacerState {
   character: CharacterDef;
   /** Mode Coalitions (ajout agent-engine-dev, optionnel) — camp du kart, fixe pendant la course. Absent = pas d'équipes. */
   team?: TeamId;
+  /** Mode Relais (ajout agent-engine-dev, optionnel) — les deux pilotes du kart ; `character` est toujours celui en piste. */
+  relais?: RelaisState;
   kart: KartControl;
   /** Input courant (le joueur : Input ; un bot : écrit par BotBrain). */
   input: KartInput;
@@ -516,13 +533,15 @@ export interface RaceContext {
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
    * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`).
    */
   count?: number;
+  /** Mode Relais (ajout agent-engine-dev, optionnel) — étape du témoin (`type: 'relais'`, humains seulement). */
+  relais?: RelaisStep;
   /** Texte court pour le HUD (ex. « 49.3 Turbo ! »). */
   label?: string;
   /** Id du racer touché/ciblé si pertinent. */
@@ -586,4 +605,6 @@ export interface BotBrain {
    * posé par le RaceManager avant `update`. Optionnel : un cerveau qui l'ignore garde son pilotage propre.
    */
   setPackEffort?(effort: number): void;
+  /** Mode Relais (ajout agent-engine-dev, optionnel) — ce cerveau prend le volant en pleine course ; `from` : celui qui conduisait (peut être lui-même). */
+  resume?(racer: RacerState, from: BotBrain | null): void;
 }

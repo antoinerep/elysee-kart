@@ -69,21 +69,21 @@ function damp(current: number, target: number, rate: number, dt: number): number
 
 export class Kart implements KartControl {
   readonly track: TrackData;
-  readonly stats: KartStats;
+  stats: KartStats;
   readonly difficulty: Difficulty;
 
   // ── Paramètres dérivés (stats + difficulté) ──
   /** vmax de base (stats × difficulté), sans effets. */
-  readonly vmax: number;
-  readonly accel: number;
-  readonly turnLow: number;
-  readonly turnHigh: number;
-  readonly driftBase: number;
-  readonly driftRange: number;
+  vmax = 0;
+  accel = 0;
+  turnLow = 0;
+  turnHigh = 0;
+  driftBase = 0;
+  driftRange = 0;
   /** Masse de collision kart-kart. */
-  readonly mass: number;
+  mass = 0;
   /** Multiplicateur de durée des effets subis (poids). */
-  readonly effectMult: number;
+  effectMult = 0;
 
   // ── KartControl : effets ──
   /** Multiplicateur de vmax externe (rubber-banding des bots), défaut 1. */
@@ -259,6 +259,17 @@ export class Kart implements KartControl {
     this.stats = opts.stats ?? { ...DEFAULT_STATS };
     this.difficulty = opts.difficulty ?? '150cc';
     const p = deriveKartParams(this.stats, this.difficulty);
+    this.setStats(this.stats, p);
+    this.currentMaxSpeed = p.vmax;
+    this.reset(track.spawn.position, Math.atan2(track.spawn.forward.x, track.spawn.forward.z));
+  }
+
+  /**
+   * Change les qualités en pleine course (Relais). `p` = `deriveKartParams(stats, difficulty)`, calculé d'avance.
+   * Rien d'autre ne bouge : la vitesse rejoint la nouvelle vmax par la physique normale.
+   */
+  setStats(stats: KartStats, p: KartParams): void {
+    this.stats = stats;
     this.vmax = p.vmax;
     this.accel = p.accel;
     this.turnLow = p.turnLow;
@@ -267,8 +278,6 @@ export class Kart implements KartControl {
     this.driftRange = p.driftRange;
     this.mass = p.mass;
     this.effectMult = p.effectMult;
-    this.currentMaxSpeed = p.vmax;
-    this.reset(track.spawn.position, Math.atan2(track.spawn.forward.x, track.spawn.forward.z));
   }
 
   get airborne(): boolean {

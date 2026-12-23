@@ -238,6 +238,49 @@ class BotDriver implements BotBrain {
     this.packEffort = Number.isFinite(effort) ? clamp(effort, -1, 1) : 0;
   }
 
+  /** Relais : reprend la conduite là où l'autre pilote la laisse ; objets et pouvoir repartent de zéro. Sans allocation. */
+  resume(_racer: RacerState, from: BotBrain | null): void {
+    this.persona = null; // le pilote a changé : personnalité et vitesses relues au prochain pas
+    this.vmaxEst = P.MAX_SPEED;
+    if (from === this || !(from instanceof BotDriver)) return;
+    this.packEffort = from.packEffort;
+    this.steerOut = from.steerOut;
+    this.kartSteer = from.kartSteer;
+    this.prevAlpha = from.prevAlpha;
+    this.hasPrevAlpha = false;
+    this.noise = from.noise;
+    this.noiseTarget = from.noiseTarget;
+    this.noiseTimer = from.noiseTimer;
+    this.avoidOffset = from.avoidOffset;
+    this.seekOffset = from.seekOffset;
+    this.obsPrev = from.obsPrev;
+    this.obsStale = true;
+    this.driftOn = from.driftOn;
+    this.driftStarted = from.driftStarted;
+    this.driftDir = from.driftDir;
+    this.driftTimer = from.driftTimer;
+    this.driftCooldown = from.driftCooldown;
+    this.overTime = from.overTime;
+    this.estCharge = from.estCharge;
+    this.wasAir = from.wasAir;
+    this.airTime = from.airTime;
+    this.prevY = from.prevY;
+    this.tricksWanted = from.tricksWanted;
+    this.tricksDone = from.tricksDone;
+    this.trickActiveT = from.trickActiveT;
+    this.sc = from.sc;
+    this.scIdx = from.scIdx;
+    this.scTake = from.scTake;
+    this.scDecidedFor = from.scDecidedFor;
+    this.scExitTime = from.scExitTime;
+    this.zone = this.runUpZone = null;
+    this.stuckTimer = this.wallTimer = this.reverseTime = this.pinchTimer = 0;
+    this.wedged = false;
+    this.itemArmed = this.sigArmed = false;
+    this.itemDelay = this.itemHeld = this.sigTimer = this.sigHeld = 0;
+    this.sigWait = -1;
+  }
+
   update(dt: number, racer: RacerState, ctx: RaceContext): void {
     const inp = racer.input;
     // Boutons « impulsion » : relâchés par défaut à chaque pas.

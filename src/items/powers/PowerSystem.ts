@@ -139,8 +139,8 @@ export class PowerSystem implements PowerHost {
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const mark = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
     this.materials.push(toon, glow, mark);
-    for (const r of this.ctx.racers) {
-      const def = POWERS[r.character.signature.id];
+    for (const c of this.ctx.racers.flatMap((r) => r.relais?.drivers ?? [r.character])) {
+      const def = POWERS[c.signature.id];
       if (!def || this.draws.has(def.id)) continue;
       this.draws.set(
         def.id,
