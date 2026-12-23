@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { GeometryBatch, mulberry32 } from '../../src/track/TrackBuilder';
-import { splitInstances, splitIntoSectors } from '../../src/track/props/common/sectors';
+import { cullBeyond, splitInstances, splitIntoSectors } from '../../src/track/props/common/sectors';
 import { weldStrips } from '../../src/track/props/common/simplify';
 import { Crowd } from '../../src/track/props/common/crowd';
+import { trackDistance } from '../../src/track/props/common/occupancy';
+import { createTrack as createLille } from '../../src/track/cities/lille';
+import type { BuiltTrack } from '../../src/track/TrackBuilder';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -59,5 +62,32 @@ describe('outils communs des villes', () => {
     expect(groups.length).toBeGreaterThan(1);
     expect(groups.reduce((s, m) => s + m.count, 0)).toBe(50);
     for (const m of groups) expect((m.geometry.getAttribute('iAnim') as THREE.InstancedBufferAttribute).count).toBe(m.count);
+  });
+
+  it('trackDistance : hors des murs, même distance à la piste que lateralOf à 5 cm près', () => {
+    const { spline } = createLille() as BuiltTrack;
+    const dist = trackDistance(spline);
+    const rand = mulberry32(7);
+    for (let i = 0; i < 300; i++) {
+      const x = -420 + rand() * 640;
+      const z = -340 + rand() * 640;
+      const exact = Math.abs(spline.lateralOf(x, z));
+      if (exact > 14) expect(Math.abs(dist(x, z) - exact)).toBeLessThan(0.05);
+    }
+  });
+
+  it('cullBeyond : objet à sa place, dessiné seulement à portée', () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    mesh.position.set(12, 0, 5);
+    const lod = cullBeyond(mesh, 10, 0, 100);
+    lod.updateMatrixWorld(true);
+    expect(mesh.getWorldPosition(new THREE.Vector3()).toArray()).toEqual([12, 0, 5]);
+    const cam = new THREE.PerspectiveCamera();
+    for (const [x, seen] of [[50, true], [200, false]] as const) {
+      cam.position.set(x, 0, 0);
+      cam.updateMatrixWorld(true);
+      lod.update(cam);
+      expect(lod.levels[0].object.visible).toBe(seen);
+    }
   });
 });

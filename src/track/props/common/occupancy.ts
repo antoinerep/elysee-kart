@@ -21,7 +21,8 @@ export function inPolygon(poly: ReadonlyArray<XZ>, x: number, z: number): boolea
 /**
  * Distance (m) à l'axe de la piste, pour les très nombreuses questions de la construction du décor : la piste est
  * découpée en tronçons à cercle englobant, on n'examine que ceux qui peuvent être plus proches (≈ 20 fois moins de
- * calcul que `TrackSpline.lateralOf` loin de la piste). Erreur < 3 cm.
+ * calcul que `TrackSpline.lateralOf` loin de la piste). Distance au point le plus
+ * proche (un tous les 1,6 m) : erreur < 3 cm à plus de 14 m de l'axe, jusqu'à 0,7 m sur l'axe ; à réserver au hors-piste.
  */
 export function trackDistance(spline: TrackSpline): (x: number, z: number) => number {
   const stride = Math.max(1, Math.round(1.6 / spline.ds));
