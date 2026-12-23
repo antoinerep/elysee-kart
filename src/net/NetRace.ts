@@ -43,6 +43,7 @@ import {
   NET_RELAY_INPUT_QUEUE,
   NET_RELAY_INPUT_SLACK,
   FIXED_DT,
+  NET_PAUSE_INPUT_QUEUE,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
 import { ETOILE_TIME, FUSEE_TIME } from '../items/itemTuning';
@@ -80,6 +81,7 @@ import { HostTimeEstimator, JitterClock, PoseBuffer, type PoseSample } from './i
 import { Reconciler, type Correction } from './reconcile';
 import { HazardView } from './HazardView';
 import { localPermutation } from './seats';
+import { FreezeClock } from './pause';
 
 export const TICK_DT = FIXED_DT * NET_TICK_STEPS;
 const TICK_HZ = Math.round(1 / TICK_DT);
@@ -108,6 +110,8 @@ export interface NetRaceDriver {
   step(dt: number, localInput: KartInput, localInput2?: KartInput | null): void;
   /** Nombre de joueurs locaux (karts 0..n-1 de la course locale). */
   readonly localCount: number;
+  /** Pause commune : `step` ne fait plus rien tant qu'elle dure. */
+  readonly freeze: FreezeClock;
   /** Événement drainé de la course (hôte : relayé aux clients). */
   onRaceEvent(e: GameEvent): void;
   /** Une fois par frame (visuels réseau). */
@@ -226,6 +230,7 @@ export class HostRaceDriver implements NetRaceDriver {
   readonly debug: NetRaceDebug = { tick: 0, snapshotsSent: 0, snapshotsReceived: 0, lastSnapshotBytes: 0, reconcileError: 0, corrections: 0, snaps: 0, started: false };
   /** Joueurs de l'hôte (ids 0..localCount-1). */
   readonly localCount: number;
+  readonly freeze: FreezeClock;
   private readonly remotes: RemoteHuman[] = [];
   private readonly peers: RemotePeer[] = [];
   private readonly others: (KartInput | null)[] = [];
@@ -250,6 +255,7 @@ export class HostRaceDriver implements NetRaceDriver {
     private readonly startAtLocal: number,
     private readonly makeBrain: BotBrainFactory | undefined,
   ) {
+    this.freeze = new FreezeClock(() => link.now());
     this.origin = trackOrigin(race);
     this.snap = createSnapshot(race.racers.length);
     let local = 1;
@@ -286,7 +292,8 @@ export class HostRaceDriver implements NetRaceDriver {
     if (!peer) return true;
     const d = this.decoded;
     if (!decodeInputs(data, d)) return false;
-    const queueMax = this.relayGap(peerId) > 0 ? NET_RELAY_INPUT_QUEUE : NET_INPUT_QUEUE_MAX;
+    // En pause, rien n'est lu : les entrées déjà en route attendent la reprise.
+    const queueMax = this.freeze.frozen ? NET_PAUSE_INPUT_QUEUE : this.relayGap(peerId) > 0 ? NET_RELAY_INPUT_QUEUE : NET_INPUT_QUEUE_MAX;
     for (let s = 0; s < d.slots; s++) {
       let rh: RemoteHuman | null = null;
       for (const k of peer.karts) if (k.id === d.kartIds[s]) rh = k;
@@ -316,7 +323,7 @@ export class HostRaceDriver implements NetRaceDriver {
   peerLeft(peerId: string, quit = false): number {
     const peer = this.peerOf(peerId);
     if (!peer) return -1;
-    if (!peer.left) peer.leftAt = this.link.now();
+    if (!peer.left) peer.leftAt = this.freeze.raceNow();
     peer.left = true;
     peer.quit ||= quit;
     let n = 0;
@@ -328,7 +335,7 @@ export class HostRaceDriver implements NetRaceDriver {
   peerBack(peerId: string): ResumeResult {
     const peer = this.peerOf(peerId);
     if (!peer || peer.quit) return 'none';
-    const inTime = this.link.now() - peer.leftAt <= NET_RESUME_MAX * 1000;
+    const inTime = this.freeze.raceNow() - peer.leftAt <= NET_RESUME_MAX * 1000;
     peer.left = false; // au pire, il regarde la fin de la course
     if (this.resultsSent) this.sendResults(peerId);
     let res: ResumeResult = 'done';
@@ -491,7 +498,7 @@ export class HostRaceDriver implements NetRaceDriver {
   }
 
   step(dt: number, localInput: KartInput, localInput2: KartInput | null = null): void {
-    if (this.link.now() < this.startAtLocal) return;
+    if (this.link.now() < this.startAtLocal || this.freeze.frozen) return;
     this.debug.started = true;
     // J2 de l'hôte (id 1) : input local, comme en écran partagé hors ligne.
     if (this.localCount > 1) this.others[0] = localInput2;
@@ -624,6 +631,7 @@ export class ClientRaceDriver implements NetRaceDriver {
   /** Ids GLOBAUX des karts de ce poste (J1, puis J2 éventuel) = ids locaux 0..localCount-1. */
   readonly mine: readonly number[];
   readonly localCount: number;
+  readonly freeze: FreezeClock;
   /** Permutation global → local et local → global. */
   readonly toLocal: readonly number[];
   readonly toGlobal: readonly number[];
@@ -663,6 +671,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     private readonly link: NetLink,
     private readonly startAtLocal: number,
   ) {
+    this.freeze = new FreezeClock(() => link.now());
     const ids = typeof mine === 'number' ? [mine] : mine.slice(0, NET_LOCAL_PLAYERS_MAX);
     this.mine = ids;
     this.localCount = Math.max(1, ids.length);
@@ -712,7 +721,7 @@ export class ClientRaceDriver implements NetRaceDriver {
   step(dt: number, localInput: KartInput, localInput2: KartInput | null = null): void {
     const race = this.race;
     const ctx = race.ctx;
-    if (this.link.now() < this.startAtLocal) return;
+    if (this.link.now() < this.startAtLocal || this.freeze.frozen) return;
     this.debug.started = true;
     const L = this.localCount;
     const tickStart = this.steps % NET_TICK_STEPS === 0;

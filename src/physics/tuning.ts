@@ -529,9 +529,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v8 : six pilotes de plus (Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan) et leurs pouvoirs.
  * v9 : deux pilotes de plus (Tondelier, Joly) et leurs pouvoirs ; un invité plus ancien garderait un boost coupé par la Sobriété.
  * v10 : mode Coalitions (mode du salon, camp de chaque place, camps et bots dans `start`, rangs dans `results`).
+ * v11 : pause commune (messages `pause` et `pauseNo`) : un invité plus ancien roulerait pendant que les autres sont figés.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 10;
+export const NET_PROTOCOL_VERSION = 11;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -885,6 +886,16 @@ export const NET_IDLE_LIMIT = 60;
 export const NET_IDLE_PROGRESS = 3;
 /** Onglet de l'hôte en arrière-plan : période (ms) de la minuterie qui continue la simulation. */
 export const NET_BACKGROUND_TICK_MS = 33;
+
+// ───────────────────────────── Pause commune en ligne (docs/ONLINE.md § Pause) ─────────────────────────────
+/** Durée max d'une pause (s), puis la course reprend seule : personne ne bloque un salon. */
+export const NET_PAUSE_MAX = 120;
+/** Pauses par poste et par course. */
+export const NET_PAUSE_LIMIT = 3;
+/** Compte à rebours de la reprise (s), le même chez tous. */
+export const NET_PAUSE_COUNTDOWN = 3;
+/** Hôte : entrées d'un invité gardées pendant la pause (celles qui étaient en route), en ticks. */
+export const NET_PAUSE_INPUT_QUEUE = 45;
 
 // ───────────────────────────── Mode Coalitions (DESIGN §17, src/core/teams.ts) ─────────────────────────────
 /** Karts par camp ; deux camps remplissent la grille (RACE_RACERS). */

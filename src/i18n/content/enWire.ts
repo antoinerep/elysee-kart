@@ -8,6 +8,7 @@ export const wire: Readonly<Record<string, string>> = {
   'Ce salon utilise une ancienne version d’Élysée Kart : l’hôte doit mettre à jour (recharger la page).': 'This room uses an older version of Élysée Kart: the host needs to update (reload the page).',
   'L’hôte ne répond plus, on l’attend…': 'The host has gone quiet, hang on…',
   'L’hôte est de retour': 'The host is back',
+  'Pause demandée par {name}': 'Paused by {name}',
   'Dissolution ! Le Président de séance a quitté la partie.': 'Parliament dissolved! The host has left the game.',
   'Score provisoire : {l} Gauche {a} – {b} Droite {r}, aucun camp n’est déclaré vainqueur.': 'Provisional score: {l} Left {a} – {b} Right {r}, neither side is declared the winner.',
   '{name} est de retour et reprend le volant': '{name} is back and takes the wheel again',

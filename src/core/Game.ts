@@ -12,6 +12,7 @@ import { Input } from './Input';
 import { RaceManager, type RaceOptions } from './RaceManager';
 import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
+import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
 import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
@@ -323,6 +324,8 @@ export class Game {
   net: NetRaceDriver | null = null;
   /** En ligne : le joueur quitte la course (tableau final / pause → menu) — branché par src/net/LobbyUI. */
   onNetLeave: (() => void) | null = null;
+  /** En ligne : pause ou reprise demandée ici, valable pour tous — branché par src/net/LobbyUI. */
+  onNetPause: ((want: boolean) => void) | null = null;
   /** En ligne (hôte) : « Relancer une course » du tableau final — branché par src/net/LobbyUI. */
   onNetRelaunch: (() => void) | null = null;
   private readonly otherInputs: (KartInput | null)[] = [null];
@@ -429,7 +432,7 @@ export class Game {
     this.menus.onGrandPrix = () => this.gp.openMenu();
     this.menus.setRecords(this.records);
     this.hud.onPauseChoice = (c) => {
-      if (c === 'resume') this.setPaused(false);
+      if (c === 'resume') this.askPause(false);
       else if (c === 'settings') this.settingsHub.show();
       else if (this.net) this.onNetLeave?.(); // en ligne : pas de « recommencer », retour au salon
       else if (c === 'restart') this.restartRace();
@@ -459,7 +462,7 @@ export class Game {
     this.audioSettings.onUiSound = (kind) => this.sfx(kind);
     this.audioSettings.onToggle = (open) => {
       this.input.clearEdges();
-      if (open && this.mode === 'race' && !this.paused && !this.hud.resultsOpen) this.setPaused(true);
+      if (open && this.mode === 'race' && !this.paused && !this.hud.resultsOpen) this.askPause(true);
       if (!open) this.panelClosed();
     };
     this.graphicsSettings = new GraphicsSettings(hudRoot, this.graphics, () => this.raceFps);
@@ -1458,6 +1461,30 @@ export class Game {
     this.controls.hide();
   }
 
+  /** Pause ou reprise voulue par le joueur : en ligne, elle concerne tout le monde. */
+  private askPause(v: boolean): void {
+    if (this.net && this.onNetPause) this.onNetPause(v);
+    else this.setPaused(v);
+  }
+
+  /** Pause en ligne (src/net/PauseUI) : ouvre ou met à jour le menu, `null` ferme tout. Faux : tableau final ou spectateur, pas de menu. */
+  netPauseMenu(info: PauseInfo | null): boolean {
+    if (!info) {
+      if (this.audioSettings.open) this.audioSettings.toggle(false); // ouvert par sa touche, hors « Réglages »
+      this.setPaused(false);
+      return false;
+    }
+    if (this.hud.resultsOpen) return true; // la ligne sous le classement le dit
+    if (this.netWatch !== null) return false;
+    this.hud.setPauseInfo(info);
+    if (!this.paused) this.setPaused(true);
+    return true;
+  }
+
+  pauseBeep(go: boolean): void {
+    this.audio.onEvent({ type: go ? 'countdownGo' : 'countdownBeep' });
+  }
+
   setPaused(v: boolean): void {
     this.paused = v;
     if (!v) this.closeSettings();
@@ -1686,8 +1713,8 @@ export class Game {
     const podium = this.gp.podium !== null;
     const replay = this.replay.playing || this.replay.photo.open;
     s.menu = this.mode === 'menu';
-    s.paused = !s.menu && !replay && this.paused && !this.net;
-    s.onlinePaused = !s.menu && this.paused && this.net !== null;
+    s.paused = !s.menu && !replay && this.paused && (!this.net || this.net.freeze.frozen);
+    s.onlinePaused = !s.menu && this.paused && this.net !== null; // pause refusée : menu par-dessus la course qui continue
     // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
     s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
     s.covered = this.workshop.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
@@ -1771,7 +1798,7 @@ export class Game {
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo || crew ? input.getInput(1) : null;
     if (inRace && pausePressed && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.touchSettings.open && !this.settingsHub.open && !this.controls.open && !this.modalOpen()) {
-      this.setPaused(!this.paused);
+      this.askPause(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
     this.handleMenuActions();
@@ -1793,7 +1820,7 @@ export class Game {
     }
 
     const net = inRace ? this.net : null;
-    const playing = (!this.paused || net !== null) && this.race === race; // en ligne : pas de pause
+    const playing = (net ? !net.freeze.frozen : !this.paused) && this.race === race; // en ligne : pause commune
     if (playing) {
       if (inRace && resetPressed && !race.playerAutopilot && net?.role !== 'client') this.resetKart();
       if (duo && reset2Pressed && !race.isAutopilot(1) && net?.role !== 'client') this.resetKart(1);
@@ -1882,7 +1909,7 @@ export class Game {
 
     // Interpolation du visuel de tous les karts
     const cur = this.race;
-    const alpha = playing ? this.acc / FIXED_DT : 1;
+    const alpha = playing || net ? this.acc / FIXED_DT : 1;
     const vdt = playing ? dt : 0;
     const camPos = _camPos.copy(this.cameraRig.camera.position);
     const splitView = this.split.layout !== 'none';

@@ -14,6 +14,7 @@ import { RelaisHud, relaisResults } from './RelaisHud';
 import { RELAIS_TEXTS } from './relaisTexts';
 import type { CharacterDef, GameEvent, ItemKind, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
+import type { PauseInfo } from '../net/pause';
 import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
 import * as T from '../physics/tuning';
@@ -388,6 +389,11 @@ export class Hud {
       `<div class="title-box"><h1>${t('hud.pause')}</h1><p>${kbTouch(t('pause.kb'), t('pause.touch'))}</p></div>`,
     );
     const pbox = this.pause.firstElementChild as HTMLElement;
+    this.pauseNote = el('div', 'pause-note hidden', pbox);
+    this.pauseNote.dataset.testid = 'pause-note';
+    this.pauseNoteText = el('b', '', this.pauseNote);
+    this.pauseNoteText.setAttribute('role', 'status'); // sans le décompte, qui serait relu chaque seconde
+    this.pauseNoteHint = el('span', '', this.pauseNote);
     this.pauseGroup = new MenuGroup(this.pause);
     this.pauseMain = el('div', 'pause-main', pbox);
     this.pauseMore = el('div', 'pause-more', pbox);
@@ -440,6 +446,9 @@ export class Hud {
 
   private rootEl: HTMLElement;
   private readonly pauseGroup: MenuGroup;
+  private readonly pauseNote: HTMLElement;
+  private readonly pauseNoteText: HTMLElement;
+  private readonly pauseNoteHint: HTMLElement;
   private readonly pauseMain: HTMLElement;
   private readonly pauseMore: HTMLElement;
   private readonly pauseOptionDefs: { btn: HTMLButtonElement; visible: () => boolean }[] = [];
@@ -795,8 +804,28 @@ export class Hud {
     this.pause.classList.toggle('hidden', !v);
     if (v) {
       this.refreshPauseOptions();
-      this.pauseGroup.select('pause-resume');
-    }
+      this.pauseGroup.select(this.pauseLocked ? 'pause-settings' : 'pause-resume');
+    } else this.setPauseInfo(null);
+  }
+
+  private pauseLocked = false;
+  /** Pause en ligne : qui l'a demandée, et si ce poste peut reprendre (null = pause hors ligne). */
+  setPauseInfo(info: PauseInfo | null): void {
+    const b = this.pauseOptionDefs[0].btn;
+    const put = (e: HTMLElement, t: string): void => {
+      if (e.textContent !== t) e.textContent = t;
+    };
+    put(this.pauseNoteText, info?.text ?? '');
+    put(this.pauseNoteHint, info?.hint ?? '');
+    put(b, info?.resume ?? PAUSE_ENTRIES.resume);
+    this.pause.classList.toggle('online', info !== null);
+    this.pauseNote.classList.toggle('hidden', info === null);
+    const locked = info?.locked === true;
+    if (locked === this.pauseLocked) return;
+    this.pauseLocked = locked;
+    b.classList.toggle('locked', locked);
+    b.setAttribute('aria-disabled', String(locked));
+    this.pauseGroup.select(locked ? 'pause-settings' : 'pause-resume');
   }
   toggleHelp(): void {
     const open = this.help.classList.contains('hidden') && this.help2.classList.contains('hidden');
