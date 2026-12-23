@@ -303,7 +303,8 @@ Médianes [min à max], 4 passages de 12 s par case, gigue 40 ± 40 ms, 3 % de p
 
 Deux postes rapides, même gigue (5 graines, 14 s, Paris) : à-coup des autres karts 0,18 → 0,04 m ; sauts francs du kart de l'invité 4 → 0
 sur l'ensemble ; à-coup de son kart inchangé (0,18 → 0,17 m). L'écart entre sa position et celle de l'hôte se résorbe un peu
-moins vite : c'est le prix du lissage.
+moins vite (P95 d'environ 0,8 m avant, 1,5 m après) : c'est le prix du lissage. Ces passages-là utilisaient
+`NET_SMOOTH_TIME_JITTER` = 0,22 s ; la valeur livrée, 0,14 s, corrige plus vite, mais ce cas n'a pas été remesuré avec elle.
 
 ## Mémoire : les circuits déjà joués
 `trackCache` ne libérait rien. Sept courses dans six villes, téléphone émulé, ramasse-miettes forcé : tas JavaScript 280 → 75 Mo,
