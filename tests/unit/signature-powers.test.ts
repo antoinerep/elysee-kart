@@ -210,7 +210,7 @@ describe('effets', () => {
     const traps = getHazards(w.track)!.traps;
     const before = traps.filter((t) => t.active).map((t) => t.z);
     expect(before).toHaveLength(2);
-    traps.filter((t) => t.active && t.z > 505).forEach((t) => ((t as { x: number; z: number }).z = 509));
+    traps.filter((t) => t.active && t.z > 500).forEach((t) => ((t as { x: number; z: number }).z = 505));
     const x1 = w.karts[1].position.x;
     const x2 = w.karts[2].position.x;
     w.fire();

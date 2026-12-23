@@ -6,6 +6,8 @@ import { TOUCH_APPLIED, type PowerDef } from './types';
 
 const HALF = (I.SIG_SELFIE_HALF_ANGLE * Math.PI) / 180;
 const COS = Math.cos(HALF);
+/** Décalage du téléphone vers la droite (m). */
+const PHONE_SIDE = 1.5;
 const PHONE = 0;
 const DAZZLED = 1;
 /** Éclats autour de la tête d'un pilote ébloui. */
@@ -68,12 +70,15 @@ export const bardella: PowerDef = {
         if (!p) return;
         const fx = Math.sin(p.yaw);
         const fz = Math.cos(p.yaw);
-        phones.put(p.x + fx * 0.5, p.y + 1.75, p.z + fz * 0.5, p.yaw, popScale(d.age, e.life, 0.08, 0.15));
+        // Téléphone tenu à bout de bras, sur la droite : il ne cache pas la route au pilote.
+        const x = p.x + fx * 0.5 - fz * PHONE_SIDE;
+        const z = p.z + fz * 0.5 + fx * PHONE_SIDE;
+        phones.put(x, p.y + 1.1, z, p.yaw, 0.7 * popScale(d.age, e.life, 0.08, 0.15));
         // Un seul éclair : montée immédiate puis extinction continue (aucun clignotement).
         const k = Math.max(0, 1 - d.age / e.life);
         beams.put(p.x + fx, p.y + 0.3, p.z + fz, p.yaw, I.SIG_SELFIE_RANGE);
         beams.tint(0xfff4c4, k * 0.75);
-        sparks.put(p.x + fx * 0.7, p.y + 3.2, p.z + fz * 0.7, p.yaw, 0.3 + 1.1 * k);
+        sparks.put(x + fx * 0.2, p.y + 2.1, z + fz * 0.2, p.yaw, 0.3 + 1.1 * k);
         sparks.tint(0xffffff, k);
         return;
       }

@@ -15,6 +15,8 @@ import { FIXED_DT } from '../../src/physics/tuning';
 import { benchTracks } from './helpers/aiBench';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+/** Sortie directe : Vitest masque la console des tests réussis dans cette configuration. */
+const log = (s: string): void => void (globalThis as unknown as { process: { stdout: { write(s: string): void } } }).process.stdout.write(`${s}\n`);
 const WINDOW = 8;
 const SEEDS = 6;
 const SUBJECTS = [1, 3, 5, 7];
@@ -60,7 +62,7 @@ function run(make: () => ReturnType<(typeof tracks)[number]['make']>, id: string
     if (fired >= 0 && n >= fired + WINDOW / FIXED_DT) {
       let sum = 0;
       for (const r of rm.racers) if (r !== me) sum += r.progress;
-      return { fireStep: fired, ahead: (me.progress - sum / 7) * rm.track.length, rank: me.rank };
+      return { fireStep: fired, ahead: me.progress - sum / 7, rank: me.rank };
     }
   }
   return null;
@@ -90,7 +92,7 @@ describe.runIf(env.POWERS_BENCH)('équilibrage des pouvoirs', () => {
       const sd = Math.sqrt(g.reduce((x, y) => x + (y - m) ** 2, 0) / (g.length - 1));
       const row = { id, s: m, se: sd / Math.sqrt(g.length), places: p.reduce((x, y) => x + y, 0) / p.length, used: g.length / total };
       rows.push(row);
-      console.info(`${id.padEnd(12)} ${row.s.toFixed(2)} s ± ${row.se.toFixed(2)}  ${row.places.toFixed(2)} places  utilisé ${(row.used * 100).toFixed(0)} %`);
+      log(`${id.padEnd(12)} ${row.s.toFixed(2)} s ± ${row.se.toFixed(2)}  ${row.places.toFixed(2)} places  utilisé ${(row.used * 100).toFixed(0)} %`);
     }
     if (only) return;
     const best = Math.max(...rows.filter((r) => BUILT_IN_POWERS.includes(r.id)).map((r) => r.s));

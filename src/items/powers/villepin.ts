@@ -1,7 +1,7 @@
 /** Villepin — Tirade : une onde de choc oratoire part du pupitre, écarte les karts et balaie les objets posés. */
 import * as THREE from 'three';
 import * as I from '../itemTuning';
-import { box, clamp01, merge, popScale, sector } from './geo';
+import { box, clamp01, merge, popScale } from './geo';
 import { TOUCH_APPLIED, type PowerDef } from './types';
 
 const HALF = (I.SIG_TIRADE_HALF_ANGLE * Math.PI) / 180;
@@ -21,6 +21,33 @@ function lectern(): THREE.BufferGeometry {
     box(0.04, 0.35, 0.04, 0x30343f, -0.3, 1.18, 0.12, 0.3),
     box(0.1, 0.12, 0.1, 0x30343f, -0.3, 1.36, 0.17),
   ]);
+}
+
+/** Front d'onde : ruban vertical en arc (rayon 1, hauteur 1), doré en bas, clair en haut. La caméra, basse, le voit de face. */
+function waveFront(half: number, seg = 14): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const low = new THREE.Color(0xffb800);
+  const high = new THREE.Color(0xfff0b8);
+  const v = (a: number, y: number): void => {
+    const c = y > 0 ? high : low;
+    pos.push(Math.sin(a), y, Math.cos(a));
+    col.push(c.r, c.g, c.b);
+  };
+  for (let i = 0; i < seg; i++) {
+    const a = -half + (2 * half * i) / seg;
+    const b = -half + (2 * half * (i + 1)) / seg;
+    v(a, 0);
+    v(b, 0);
+    v(b, 1);
+    v(a, 0);
+    v(b, 1);
+    v(a, 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
 }
 
 /** Paire de guillemets « » debout, face à la caméra. */
@@ -87,7 +114,7 @@ export const villepin: PowerDef = {
     }
   },
   view(kit) {
-    const arcs = kit.batch('tiradeArcs', sector(HALF, 0.86, 0x3a2a08, 0xffd769), kit.glow, 8 * ARCS, true);
+    const arcs = kit.batch('tiradeArcs', waveFront(HALF), kit.mark, 8 * ARCS);
     const desks = kit.batch('tiradeDesks', lectern(), kit.toon, 8);
     const marks = kit.batch('tiradeQuotes', quotes(), kit.toon, 8);
     return (e, d) => {
@@ -97,12 +124,13 @@ export const villepin: PowerDef = {
       const fx = Math.sin(p.yaw);
       const fz = Math.cos(p.yaw);
       const s = popScale(d.age, e.life, 0.08, 0.15);
-      desks.put(p.x + fx * 1.45, p.y + 0.35, p.z + fz * 1.45, p.yaw, s);
+      // Pupitre porté sur la droite, hors de la vue du pilote.
+      desks.put(p.x + fx * 0.8 - fz * 1.5, p.y + 0.1, p.z + fz * 0.8 + fx * 1.5, p.yaw, s);
       for (let i = 0; i < ARCS; i++) {
         const u = clamp01((d.age - i * 0.07) / I.SIG_TIRADE_SPREAD);
-        if (u <= 0) continue;
-        arcs.put(p.x, p.y + 0.35 + i * 0.3, p.z, p.yaw, Math.max(0.5, I.SIG_TIRADE_RANGE * u));
-        arcs.tint(0xffffff, clamp01((e.life - d.age) / 0.3));
+        if (u <= 0 || u >= 1) continue; // chaque arc part du kart et s'efface au bout
+        const R = Math.max(0.5, I.SIG_TIRADE_RANGE * u);
+        arcs.put(p.x, p.y + 0.1, p.z, p.yaw, R, 0.75 - i * 0.15, R);
       }
       const u = clamp01(d.age / I.SIG_TIRADE_SPREAD);
       const q = 2 + (I.SIG_TIRADE_RANGE - 3) * u;

@@ -16,7 +16,7 @@ export class DazzleVeil {
     this.el = document.createElement('div');
     this.el.className = 'hud-dazzle';
     Object.assign(this.el.style, { position: 'absolute', inset: '0', pointerEvents: 'none', opacity: '0', display: 'none' });
-    layer.prepend(this.el);
+    layer.insertBefore(this.el, layer.firstChild);
   }
 
   start(duration: number): void {
