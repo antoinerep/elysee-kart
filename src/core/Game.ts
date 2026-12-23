@@ -16,6 +16,7 @@ import type { Kart } from '../physics/Kart';
 import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME } from '../physics/tuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import { Minimap, type HazardLookup } from '../ui/Minimap';
+import { EmptyPools, KartBatch } from '../render/KartBatch';
 import { KartModel } from '../render/KartModel';
 import { NameTag } from '../render/NameTag';
 import { SpeechBubble } from '../render/SpeechBubble';
@@ -263,6 +264,8 @@ export class Game {
   private readonly deps: GameDeps;
   private readonly trackCache = new Map<string, TrackData>();
   private models: KartModel[] = [];
+  private kartBatch: KartBatch | null = null;
+  private emptyPools: EmptyPools | null = null;
   private tags: (NameTag | null)[] = [];
   private bubbles: SpeechBubble[] = [];
   private prevRanks: number[] = [];
@@ -810,6 +813,12 @@ export class Game {
       this.tagHidden.push(false);
       this.powerBoost.push(false);
     }
+    // Après les karts : le lot recopie leurs matrices une fois à jour.
+    this.kartBatch?.dispose();
+    this.kartBatch = new KartBatch(this.models);
+    this.scene.add(this.kartBatch.root);
+    this.emptyPools?.release();
+    this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.cameraRig.attach(this.race.playerKart);
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
@@ -1848,6 +1857,7 @@ export class Game {
   }
 
   private drawScene(): void {
+    this.emptyPools?.sync();
     this.gpu.begin();
     if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags);
     else this.renderer.render(this.scene, this.cameraRig.camera);
@@ -1983,6 +1993,7 @@ export class Game {
     if (p) {
       focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));
     }
+    this.emptyPools?.sync();
     this.renderer.render(this.scene, this.cameraRig.camera);
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;
