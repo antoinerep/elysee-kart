@@ -136,7 +136,8 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   await expect(page.locator('.relais-lap-btn.selected')).toHaveText('4 tours');
   await expect(page.locator('.laps-row')).toBeHidden();
   expect((await page.locator('.track-rec').allTextContents()).join('')).toBe('');
-  await page.locator('.track-card').first().click(); // circuit d'essai, le plus court ; à la souris le clic lance
+  await page.locator('.track-card').first().click(); // circuit d'essai, le plus court
+  await page.locator('.go-btn:not(.gp-go)').click();
   await racing(page);
   const first = await mine(page);
   expect(first).toMatchObject({ active: 0, passes: 0, laps: 4, n: 8, views: 1, two: false });
@@ -227,6 +228,7 @@ test('à deux sur un kart : plein écran, rôles inversés à chaque passage, 4 
   await page.locator('.char-card[data-char=washington]').click();
   await expect(title).toHaveText('Relais : choisissez votre circuit');
   await page.locator('.track-card').first().click();
+  await page.locator('.go-btn:not(.gp-go)').click();
   await racing(page);
   expect(await mine(page)).toMatchObject({ drivers: ['philippe', 'washington'], views: 1, two: true, laps: 4 });
   const roles = page.locator('.rl-roles');

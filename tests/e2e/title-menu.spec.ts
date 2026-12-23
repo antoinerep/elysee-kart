@@ -245,6 +245,7 @@ test('« Rejouer » : absent la 1re fois, puis relance la dernière course en un
   const card = page.locator('.track-card').nth(1);
   const city = (await card.locator('.track-city').innerText()).trim();
   await card.click();
+  await page.locator('.go-btn:not(.gp-go)').click();
   await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
   const race = () =>
     page.evaluate(() => {

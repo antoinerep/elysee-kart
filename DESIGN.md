@@ -264,6 +264,8 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Eva Joly** _(ancien)_ | Ancienne candidate (2012) | Léger | 3 | 2 | 5 | 2 | **La Monture** : lunettes géantes vert vif `#14C84B` sur coque menthe `#BFF0CF`, deux cercles devant les roues avant, pont sur le capot, branches recourbées à l'arrière | **Sobriété** : pendant 1,5 s, coupe les boosts des karts à 60 m devant, une fois par kart, sans culbute ni ralentissement ; rien à couper : boost 0,8 s ×1,3 | 26 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
+**Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
+
 **Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 35 cartes (30 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720, sur 11 colonnes. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 
 **Adversaires.** Tirés au sort parmi tous les pilotes débloqués, sans doublon, avec la graine de course. En Grand Prix, un seul tirage pour toute la coupe. En ligne, même liste pour tous.
