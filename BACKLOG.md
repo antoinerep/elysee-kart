@@ -146,7 +146,6 @@ _Proposées, **non validées par le PO** : ne pas commencer sans son accord._
 - [ ] Défis et déblocages : objectifs par circuit ou par pilote, récompenses visuelles seulement
 - [ ] Pilotes de l'Atelier visibles en ligne : transmettre leur apparence aux autres postes, avec le même filtre de nom
 - [ ] Tutoriel étoffé : raccourcis, aspiration, signatures, vol plané
-- [ ] Courses en équipe : deux camps, points additionnés ; équipes à former sans opposer de vrais partis
 - [ ] Défi du jour : même circuit, même pilote et même tirage pour tous, sans serveur
 
 ## QA v0.3 (2026-12-21) — voir `docs/QA-v03.md`

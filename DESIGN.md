@@ -1599,7 +1599,7 @@ Garde-fous : aucun logo ni symbole de parti dans les options ; répliques géné
 
 ## 17. Mode Coalitions — gauche contre droite (2026-12-23)
 
-**Statut : règles écrites, rien n'est codé.** Toutes les constantes `TEAM_*` sont 🆕, à créer dans `src/physics/tuning.ts`. Identifiant du mode : `'teams'` (`'coalition'` et `COALITION_*` désignent déjà l'objet Coalition Boost).
+**Statut : règles et camps validés par le PO le 2026-12-23, développement en cours.** Toutes les constantes `TEAM_*` sont 🆕, à créer dans `src/physics/tuning.ts`. Identifiant du mode : `'teams'` (`'coalition'` et `COALITION_*` désignent déjà l'objet Coalition Boost).
 
 **En une phrase** : une course normale à 8, en 4 contre 4 ; chaque place rapporte des points à son camp, et le camp qui en a le plus gagne, même sans le premier.
 
@@ -1614,14 +1614,14 @@ Hors de ce mode, aucun kart n'a de camp et rien ne change dans le jeu.
 
 ### 17.1 Camps et composition
 
-Classement d'après les partis et candidatures connus, sans jugement. Au moindre doute, le pilote est **libre**. Donnée à ajouter à chaque fiche de `src/data/characters.ts` : `camp: 'gauche' | 'droite' | 'libre'`.
+Classement d'après les partis et candidatures connus, sans jugement. Au moindre doute, le pilote est **« Sans boussole »** (libellé affiché, choisi par le PO ; dans la suite, « pilote libre » en est le raccourci et ne s'affiche jamais). Donnée à ajouter à chaque fiche de `src/data/characters.ts` : `camp: 'gauche' | 'droite' | 'sans-boussole'`. Des pilotes écologistes, demandés par le PO, rejoindront la gauche : aucun effectif ne doit être codé en dur.
 
 | Camp | Pilotes | Nombre |
 |---|---|---|
 | **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon | 8 |
 | **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan | 9 |
-| **Libre** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* | 11 |
-| **Libre** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
+| **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* | 11 |
+| **Sans boussole** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
 
 **Choix du joueur**
 - Pilote de gauche ou de droite : camp imposé, affiché sur sa fiche.
@@ -1761,7 +1761,7 @@ La Coalition partagée ignore un allié en l'air, en fusée, sous étoile ou arr
 
 **Menu** : entrée « Coalitions » dans les modes de jeu. Aide : « 4 contre 4 : chaque place compte. » Parcours : pilote → circuit et difficulté.
 
-**Choix du pilote** : chevron et nom du camp sur chaque carte ; « Libre » pour les autres. Pour un pilote libre, sélecteur sous la fiche : `‹ Gauche` · `Peu importe` · `Droite ›`, utilisable au clavier, à la manette et au toucher.
+**Choix du pilote** : chevron et nom du camp sur chaque carte ; « Sans boussole » pour les autres. Pour un pilote libre, sélecteur sous la fiche : `‹ Gauche` · `Peu importe` · `Droite ›`, utilisable au clavier, à la manette et au toucher.
 
 **HUD**
 
@@ -1814,7 +1814,7 @@ Le bandeau passe sur une ligne courte `‹ 21 – 18 ›` sur téléphone et en 
 | Affichage | Deux colonnes, gauche et droite, et une ligne « Peu importe » |
 | Limite | 4 humains au plus par camp. Camp plein : ses pilotes et son bouton sont grisés, « Rive complète ». L'hôte arbitre, premier arrivé, premier servi |
 | Équilibrage | Les « Peu importe » sont répartis au lancement (§17.1). Comme il y a 8 places et 4 par camp, une solution existe toujours |
-| Passage en Coalitions avec un camp à plus de 4 | On garde les 4 premiers arrivés. Parmi les suivants, un pilote libre passe en « Peu importe » ; un pilote à camp imposé reçoit un pilote libre non pris (11 disponibles) en « Peu importe », et « Prêt » est décoché. Message : « Rive complète : on vous a trouvé un siège libre. » |
+| Passage en Coalitions avec un camp à plus de 4 | On garde les 4 premiers arrivés. Parmi les suivants, un pilote libre passe en « Peu importe » ; un pilote à camp imposé reçoit un pilote libre non pris (11 disponibles) en « Peu importe », et « Prêt » est décoché. Message : « Rive complète : on vous a trouvé un pilote sans boussole. » |
 | Deux joueurs sur un poste | Deux places, deux choix de camp indépendants |
 | Départ dans le salon | Sa place se libère ; personne n'est déplacé |
 | Départ en course | Le stagiaire (§12.2.4) garde le kart, **le camp** et la place ; ses points comptent |
@@ -1845,7 +1845,7 @@ Grand Prix ou Bataille par équipes, podium 3D d'équipe, échange d'objets, ord
 
 | # | Test | Tâche |
 |---|---|---|
-| 1 | Les 28 pilotes ont un camp : 8 gauche, 9 droite, 11 libres ; un pilote de l'Atelier est libre | A |
+| 1 | Chaque pilote a un camp, au moins 8 à gauche et 8 à droite sans compter Bardella ; un pilote de l'Atelier est « Sans boussole » | A |
 | 2 | 1 000 graines × chaque pilote et chaque choix de camp : toujours 4 contre 4, sans doublon ; un pilote à camp imposé n'est jamais dans l'autre. Même essai avec 4 humains dans un camp | A |
 | 3 | Grille A B B A A B B A ; le joueur seul part 8e | A |
 | 4 | Les 70 répartitions possibles des places : total 39, jamais d'égalité ; {1, 6, 7, 8} perd 16 – 23 | A |
