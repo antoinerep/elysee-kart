@@ -17,7 +17,7 @@ const L = (m: THREE.Matrix4, x: number, y: number, z: number, out: THREE.Vector3
 /** Sphère plus fine que le dôme du kit (Atomium, lanternes). */
 const SPHERE = new THREE.SphereGeometry(1, 14, 10);
 /** Petite sphère (statues, cloches). */
-const SPHERE_S = new THREE.SphereGeometry(1, 8, 5);
+const SPHERE_S = new THREE.SphereGeometry(1, 6, 4);
 /** Cylindre à 12 pans (tambours, colonnes). */
 const CYL12 = new THREE.CylinderGeometry(1, 1, 1, 12);
 
@@ -41,96 +41,6 @@ function sphere(k: PropKit, m: THREE.Matrix4, x: number, y: number, z: number, r
   k.batch.add(r < 1.5 ? SPHERE_S : SPHERE, _m, color);
 }
 
-/** Pignon à volutes baroque (face +z à z = zf) : gradins + volutes dorées + fronton + statue. */
-function baroqueGable(k: PropKit, m: THREE.Matrix4, w: number, y0: number, zf: number, d: number, body: number, trim: number, style: number): number {
-  const G = BXP.gold;
-  let y = y0;
-  if (style === 1) {
-    // pignon à gradins (flamand), pinacles dorés
-    const steps = 5;
-    for (let i = 0; i < steps; i++) {
-      const ww = w * (1 - i / steps);
-      k.box(0, y, zf - d / 2, ww, 1.5, d, body, 0, m);
-      k.box(0, y + 1.5, zf + 0.05, ww + 0.3, 0.2, 0.3, trim, 0, m);
-      for (const sx of [-1, 1]) k.cone(sx * (ww / 2 - 0.2), y + 1.7, zf, 0.18, 0.7, G, m);
-      y += 1.5;
-    }
-    k.cyl(0, y, zf - 0.4, 0.25, 1.2, G, m, 6);
-    sphere(k, m, 0, y + 1.5, zf - 0.4, 0.45, G);
-    return y + 2;
-  }
-  if (style === 2) {
-    // pignon en poupe de navire (Maison des Bateliers) : trapèze + fenêtres de poupe dorées
-    k.box(0, y, zf - d / 2, w, 2.2, d, body, 0, m);
-    k.box(0, y + 2.2, zf - d / 2, w * 0.72, 2.2, d, body, 0, m);
-    k.box(0, y + 4.4, zf - d / 2, w * 0.5, 2, d, body, 0, m);
-    for (let i = 0; i < 3; i++) k.box(-w * 0.2 + i * w * 0.2, y + 2.6, zf + 0.04, 0.8, 1.2, 0.1, BXP.windowWarm, 0, m);
-    k.box(0, y + 2.1, zf + 0.06, w * 0.76, 0.25, 0.25, G, 0, m);
-    k.box(0, y + 4.3, zf + 0.06, w * 0.54, 0.25, 0.25, G, 0, m);
-    k.prim('box', 0, y + 7, zf - 0.3, 0.5, 2, 0.5, G, 0, m);
-    k.cone(0, y + 8, zf - 0.3, 0.6, 1.4, G, m);
-    return y + 9.4;
-  }
-  // volutes : registre rétréci flanqué de deux volutes, puis fronton cintré
-  k.box(0, y, zf - d / 2, w * 0.66, 3.2, d, body, 0, m);
-  for (const sx of [-1, 1]) {
-    k.prim('cyl8', sx * w * 0.36, y + 0.9, zf + 0.05, 0.9, 0.35, 0.9, G, 0, m, Math.PI / 2);
-    k.prim('box', sx * w * 0.42, y + 0.25, zf - 0.3, 0.6, 0.5, 0.6, G, 0, m);
-  }
-  k.box(0, y + 3.2, zf + 0.05, w * 0.7, 0.3, 0.35, G, 0, m);
-  k.box(0, y + 3.5, zf - d / 2, w * 0.44, 1.8, d, body, 0, m);
-  k.prim('cyl8', 0, y + 5.3, zf - d / 2, w * 0.24, d, w * 0.24, body, 0, m, Math.PI / 2);
-  k.prim('cyl8', 0, y + 5.3, zf + 0.08, w * 0.25, 0.2, w * 0.25, G, 0, m, Math.PI / 2);
-  k.prim('cyl8', 0, y + 5.3, zf + 0.12, w * 0.2, 0.2, w * 0.2, body, 0, m, Math.PI / 2);
-  // statue dorée au sommet
-  const ty = y + 5.3 + w * 0.24;
-  k.cone(0, ty, zf - 0.4, 0.45, 1.6, G, m);
-  sphere(k, m, 0, ty + 1.85, zf - 0.4, 0.32, G);
-  k.prim('box', 0.45, ty + 1.6, zf - 0.4, 0.12, 1.2, 0.12, G, 0, m, 0, -0.5);
-  void trim;
-  return ty + 2.2;
-}
-
-/**
- * Maison de corporation baroque (Grand-Place) : façade étroite +z, pilastres, fenêtres à cadres
- * dorés, bandeaux d'or, pignon (0 volutes, 1 gradins, 2 poupe). Renvoie la hauteur totale.
- */
-export function guildHouse(k: PropKit, m: THREE.Matrix4, w: number, h: number, d: number, body: number, style: number): number {
-  const G = BXP.gold;
-  const zf = d / 2;
-  k.box(0, -0.6, 0, w, h + 0.6, d, body, 0, m);
-  // rez-de-chaussée : arcades / vitrines chaudes
-  rectZ(k, m, -w / 2 + 0.6, 0, w / 2 - 0.6, 2.6, zf + 0.03, BXP.windowWarm);
-  for (let i = 0; i <= 2; i++) {
-    const x = -w / 2 + 0.4 + (i * (w - 0.8)) / 2;
-    rectZ(k, m, x - 0.3, 0, x + 0.3, 3, zf + 0.06, BXP.stoneDark);
-  }
-  const floors = Math.max(2, Math.floor((h - 3.4) / 3.2));
-  const cols = w > 8 ? 3 : 2;
-  for (let f = 0; f < floors; f++) {
-    const y = 3.6 + f * 3.2;
-    rectZ(k, m, -w / 2, y - 0.5, w / 2, y - 0.28, zf + 0.05, f % 2 === 0 ? G : BXP.stoneShade); // bandeau
-    for (let c = 0; c < cols; c++) {
-      const x = -w / 2 + ((c + 0.5) * w) / cols;
-      rectZ(k, m, x - 0.7, y + 2.2, x + 0.7, y + 2.45, zf + 0.04, G); // linteau doré
-      rectZ(k, m, x - 0.58, y + 0.2, x + 0.58, y + 2.3, zf + 0.05, BXP.window);
-    }
-  }
-  for (const sx of [-1, 1]) rectZ(k, m, sx * (w / 2 - 0.3) - 0.15, 3.1, sx * (w / 2 - 0.3) + 0.15, h - 0.2, zf + 0.06, BXP.stoneShade); // pilastres
-  k.box(0, h - 0.2, zf + 0.08, w + 0.4, 0.4, 0.5, G, 0, m); // corniche dorée
-  // arrière (vu depuis les rues voisines) : toit d'ardoise à pignon, fenêtres simples
-  k.gable(m, 0, h, -0.6, w, 3.6, d - 1.2, BXP.slate);
-  const back = _back.multiplyMatrices(m, ROT_PI);
-  for (let f = 0; f < floors; f++) {
-    const y = 3.6 + f * 3.2;
-    for (let c = 0; c < cols; c++) {
-      const x = -w / 2 + ((c + 0.5) * w) / cols;
-      rectZ(k, back, x - 0.5, y + 0.3, x + 0.5, y + 2.1, zf + 0.03, BXP.window);
-    }
-  }
-  return baroqueGable(k, m, w, h, zf, 1.2, body, BXP.stoneShade, style);
-}
-
 /**
  * Hôtel de ville (gothique, XVe) : longue façade +z à arcades, 3 étages de baies, balustrade à
  * pinacles, haut toit d'ardoise à lucarnes, tours d'angle, et flèche décalée (tour carrée →
@@ -149,7 +59,8 @@ export function townHall(k: PropKit, m: THREE.Matrix4, w: number): number {
   for (let i = 0; i < nArc; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / nArc;
     if (Math.abs(x - towerX) < 4) continue;
-    rectZ(k, m, x - 1.3, 0, x + 1.3, 3.4, zf + 0.04, BXP.black, 1.2);
+    rectZ(k, m, x - 1.5, 0, x + 1.5, 3.5, zf + 0.03, SS, 1.5);
+    rectZ(k, m, x - 1.25, 0, x + 1.25, 3.4, zf + 0.05, 0x5a4634, 1.2);
     k.box(x + w / nArc / 2, 0, zf + 0.25, 0.6, 4.6, 0.5, SS, 0, m);
   }
   // étages : baies géminées, statues de niches (bandes), bandeaux
@@ -247,11 +158,12 @@ export function kingHouse(k: PropKit, m: THREE.Matrix4, w: number): void {
   const n = Math.floor(w / 4);
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / n;
-    k.box(x, 0, zf + 0.04, 2.6, 3.2, 0.1, BXP.black, 0, m);
-    k.prim('cone4', x, 3.8, zf + 0.05, 1.84, 1.2, 0.08, BXP.black, Math.PI / 4, m);
+    rectZ(k, m, x - 1.5, 0, x + 1.5, 3.1, zf + 0.03, SS, 1.4);
+    rectZ(k, m, x - 1.25, 0, x + 1.25, 3, zf + 0.05, 0x5a4634, 1.1);
     for (let f = 0; f < 2; f++) {
-      k.box(x, 6 + f * 4, zf + 0.04, 1.6, 2.6, 0.08, BXP.window, 0, m);
-      k.prim('cone4', x, 8.6 + f * 4 + 0.35, zf + 0.05, 1.13, 0.7, 0.06, BXP.window, Math.PI / 4, m);
+      const y = 6 + f * 4.4;
+      rectZ(k, m, x - 1.25, y - 0.2, x + 1.25, y + 2.5, zf + 0.03, 0xf0e6cc, 1.1);
+      for (const q of [-0.55, 0.55]) rectZ(k, m, x + q - 0.42, y, x + q + 0.42, y + 2.4, zf + 0.05, BXP.window, 0.6);
     }
   }
   k.box(0, 5, zf + 0.1, w, 0.4, 0.8, SS, 0, m); // balcon
@@ -342,149 +254,117 @@ export function atomium(k: PropKit, m: THREE.Matrix4): { top: number; centers: T
 }
 
 /**
- * Berlaymont : bâtiment en croix (4 ailes en X autour d'un noyau), verre bleuté à brise-soleil
- * horizontaux clairs, toit technique. Base y = 0.
- */
-export function berlaymont(k: PropKit, m: THREE.Matrix4): void {
-  const h = 34;
-  const wing = 22;
-  const wd = 9;
-  const core = 0xb9c3cc;
-  k.cyl(0, 0, 0, 7, h + 2, core, m, 8);
-  const lens = [wing, wing * 0.9, wing, wing * 0.8];
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2 + (i % 2 === 0 ? 0.08 : -0.08);
-    const len = lens[i];
-    const cx = Math.sin(a) * (len / 2 + 2);
-    const cz = Math.cos(a) * (len / 2 + 2);
-    k.prim('box', cx, h / 2, cz, wd, h, len, BXP.glass, a, m);
-    for (let y = 2; y < h; y += 2.6) k.prim('box', cx, y, cz, wd + 0.3, 0.55, len + 0.2, 0xe4e9ee, a, m); // brise-soleil
-    k.prim('box', cx, h + 0.4, cz, wd + 0.4, 0.8, len + 0.4, 0xd5dbe1, a, m);
-    // extrémité arrondie
-    const ex = Math.sin(a) * (len + 2);
-    const ez = Math.cos(a) * (len + 2);
-    k.cyl(ex, 0, ez, wd / 2, h, BXP.glass, m, 8);
-    k.cyl(ex, h, ez, wd / 2 + 0.2, 0.8, 0xd5dbe1, m, 8);
-  }
-  k.box(0, h + 2, 0, 9, 3, 9, 0x9aa6b1, 0, m); // édicule technique
-  k.cyl(0, 0, 0, 30, 0.3, 0xcfd6dc, m, 8); // parvis
-}
-
-/** Drapeau européen générique (12 étoiles dorées en cercle) — géométrie pour InstancedMesh. */
-export function euFlag(k: PropKit, poleH: number): void {
-  k.cyl(0, 0, 0, 0.08, poleH, 0xe8e8e8, undefined, 6);
-  k.cyl(0, poleH, 0, 0.14, 0.2, BXP.gold, undefined, 6);
-  const fy = poleH - 1.6;
-  k.box(0.08 + 1.2, fy, 0, 2.4, 1.6, 0.06, BXP.euBlue);
-  const gold = new THREE.Color(BXP.euGold);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const sx = 1.28 + Math.cos(a) * 0.5;
-    const sy = fy + 0.8 + Math.sin(a) * 0.5;
-    for (const z of [0.04, -0.04]) {
-      const n = new THREE.Vector3(0, 0, Math.sign(z));
-      k.batch.tri(new THREE.Vector3(sx, sy + 0.1, z), new THREE.Vector3(sx - 0.09, sy - 0.07, z), new THREE.Vector3(sx + 0.09, sy - 0.07, z), gold, n);
-    }
-  }
-}
-
-/**
- * Arcades du Cinquantenaire : 3 baies (centrale 30 m praticable), piles à colonnes jumelées, attique,
- * quadrige de bronze, ailes à colonnade. Repère : x = travers de la route, z = le long ; base y = 0.
- * `under` : profondeur des fondations sous y = 0.
+ * Arcades du Cinquantenaire, allégées : baie centrale praticable (30 m), deux baies latérales presque aussi hautes, piles
+ * élancées à niche et colonnes engagées, attique mince, quadrige, et colonnades ouvertes (le parc se voit au travers).
+ * Repère : x = travers de la route, z = le long ; base y = 0. `under` : profondeur des fondations.
  */
 export function cinquantenaire(k: PropKit, m: THREE.Matrix4, under: number): void {
-  const S = 0xd9ceb5;
-  const SS = 0xb9ab8e;
-  const d = 10;
-  const top = 30;
-  const bronze = 0x4f5d48;
-  const piers: Array<[number, number]> = [
-    [-41, 8],
-    [-19, 8],
-    [19, 8],
-    [41, 8],
+  const S = 0xeadfc6;
+  const SS = 0xcdbf9f;
+  const NICHE = 0xb7a886;
+  const d = 6.4;
+  const top = 28.6;
+  const bronze = 0x4f6a58;
+  const zf = d / 2;
+  const bays: Array<[number, number, number]> = [
+    [0, 15, 12.4],
+    [-27.6, 8, 14],
+    [27.6, 8, 14],
   ];
-  for (const [x, w] of piers) {
+  // piles : [bord intérieur, bord extérieur]
+  for (const [a, b] of [[-19.6, -15], [15, 19.6], [-40, -35.6], [35.6, 40]] as const) {
+    const x = (a + b) / 2;
+    const w = b - a;
     k.box(x, -under, 0, w, top + under, d, S, 0, m);
+    k.box(x, 0, 0, w + 0.5, 1.3, d + 1.6, SS, 0, m);
     for (const sz of [-1, 1]) {
-      for (const dx of [-2.2, 2.2]) k.cyl(x + dx, 1.5, sz * (d / 2 + 0.7), 0.75, top - 4.5, S, m);
-      k.box(x, 0, sz * (d / 2 + 0.7), w, 1.5, 1.6, SS, 0, m);
-      k.box(x, top - 3, sz * (d / 2 + 0.7), w + 0.4, 1.2, 1.8, SS, 0, m);
+      for (const dx of [-1.55, 1.55]) k.cyl(x + dx, 1.3, sz * (zf + 0.35), 0.42, 10.6, 0xf6eedb, m, 6);
+      k.box(x, 11.9, sz * (zf + 0.3), w + 0.5, 0.7, 0.9, SS, 0, m);
+      const f = sz > 0 ? m : _back.multiplyMatrices(m, ROT_PI);
+      const fx = sz * x;
+      rectZ(k, f, fx - 0.85, 2.6, fx + 0.85, 7.6, zf + 0.03, NICHE, 0.9); // niche et statue
+      k.cone(fx, 2.7, zf + 0.5, 0.5, 3.4, bronze, f, true);
+      sphere(k, f, fx, 6.3, zf + 0.5, 0.36, bronze);
+      rectZ(k, f, fx - 1.1, 14, fx + 1.1, 21.5, zf + 0.03, NICHE);
+      rectZ(k, f, fx - 0.8, 14.3, fx + 0.8, 21.2, zf + 0.05, S);
+      sphere(k, f, fx, 24.6, zf, 0.9, BXP.gold);
+    }
+    // flancs (vus en passant dessous) : panneau et niche
+    for (const sx of [-1, 1]) {
+      const f = new THREE.Matrix4().makeRotationY((sx * Math.PI) / 2).setPosition(x, 0, 0).premultiply(m);
+      rectZ(k, f, -1.5, 2.4, 1.5, 8.2, w / 2 + 0.03, NICHE, 1.4);
+      rectZ(k, f, -1.15, 2.7, 1.15, 8, w / 2 + 0.05, 0x8f9a86, 1.1);
+      k.box(0, 11.6, w / 2, d + 0.6, 0.5, 0.5, SS, 0, f);
     }
   }
-  // arcs (intrados + tympans) : baie centrale R 15 (naissance 12), latérales R 7 (naissance 8)
-  const bays: Array<[number, number, number]> = [
-    [0, 15, 12],
-    [-30, 7, 8],
-    [30, 7, 8],
-  ];
   const c = new THREE.Color(S);
+  const light = new THREE.Color(0xf4ebd6);
   const cs = new THREE.Color(SS);
-  const N = 10;
+  const V = (x: number, y: number, z: number): THREE.Vector3 => L(m, x, y, z, new THREE.Vector3());
+  const N = 12;
   for (const [cx, r, spring] of bays) {
     for (let i = 0; i < N; i++) {
-      const a0 = Math.PI - (i / N) * Math.PI;
-      const a1 = Math.PI - ((i + 1) / N) * Math.PI;
-      const x0 = cx + Math.cos(a0) * r;
-      const y0 = spring + Math.sin(a0) * r;
-      const x1 = cx + Math.cos(a1) * r;
-      const y1 = spring + Math.sin(a1) * r;
+      const [a0, a1] = [Math.PI - (i / N) * Math.PI, Math.PI - ((i + 1) / N) * Math.PI];
+      const [c0, s0, c1, s1] = [Math.cos(a0), Math.sin(a0), Math.cos(a1), Math.sin(a1)];
+      const P = (R: number, q: number): [number, number] => (q ? [cx + c1 * R, spring + s1 * R] : [cx + c0 * R, spring + s0 * R]);
+      const [x0, y0] = P(r, 0);
+      const [x1, y1] = P(r, 1);
       for (const sz of [-1, 1]) {
-        const z = (sz * d) / 2;
+        const z = sz * zf;
         const n = new THREE.Vector3(0, 0, sz).transformDirection(m);
-        k.quad(L(m, x0, y0, z, new THREE.Vector3()), L(m, x1, y1, z, new THREE.Vector3()), L(m, x1, top, z, new THREE.Vector3()), L(m, x0, top, z, new THREE.Vector3()), c, n);
+        k.quad(V(x0, y0, z), V(x1, y1, z), V(x1, top, z), V(x0, top, z), c, n);
+        // archivolte
+        const [X0, Y0] = P(r + 0.9, 0);
+        const [X1, Y1] = P(r + 0.9, 1);
+        k.quad(V(x0, y0, z + sz * 0.08), V(x1, y1, z + sz * 0.08), V(X1, Y1, z + sz * 0.08), V(X0, Y0, z + sz * 0.08), i % 2 ? light : cs, n);
       }
-      // intrados
-      const nIn = new THREE.Vector3(-(Math.cos(a0) + Math.cos(a1)) / 2, -(Math.sin(a0) + Math.sin(a1)) / 2, 0).transformDirection(m);
-      k.quad(L(m, x0, y0, -d / 2, new THREE.Vector3()), L(m, x1, y1, -d / 2, new THREE.Vector3()), L(m, x1, y1, d / 2, new THREE.Vector3()), L(m, x0, y0, d / 2, new THREE.Vector3()), cs, nIn);
+      // intrados à caissons
+      const nIn = new THREE.Vector3(-(c0 + c1) / 2, -(s0 + s1) / 2, 0).transformDirection(m);
+      k.quad(V(x0, y0, -zf), V(x1, y1, -zf), V(x1, y1, zf), V(x0, y0, zf), i % 2 ? cs : c, nIn);
     }
-    // dessus du tympan
-    k.box(cx, top - 0.01, 0, 2 * r, 0.02, d, S, 0, m);
-    k.box(cx, spring + r - 0.6, (d / 2) + 0.2, 1.4, 2, 0.5, SS, 0, m); // clé de voûte
-    k.box(cx, spring + r - 0.6, -(d / 2) - 0.2, 1.4, 2, 0.5, SS, 0, m);
+    for (const sz of [-1, 1]) k.box(cx, spring + r - 0.3, sz * (zf + 0.2), 1.1, 1.8, 0.5, 0xf6eedb, 0, m);
   }
-  // entablement, attique, inscription (bandeau vierge)
-  k.box(0, top, 0, 90, 1.6, d + 3, SS, 0, m);
-  k.box(0, top + 1.6, 0, 86, 5, d + 1, S, 0, m);
-  k.box(0, top + 2.6, d / 2 + 0.55, 50, 2.2, 0.1, 0xc9bd9f, 0, m);
-  k.box(0, top + 6.6, 0, 88, 0.8, d + 2, SS, 0, m);
-  for (const x of [-41, 41]) {
-    // groupes sculptés d'angle
-    k.box(x, top + 7.4, 0, 4, 2, 4, SS, 0, m);
-    k.cone(x, top + 9.4, 0, 1.2, 3.6, bronze, m);
-    sphere(k, m, x, top + 13.3, 0, 0.6, bronze);
+  // entablement, attique mince à panneaux
+  k.box(0, top, 0, 81.4, 0.9, d + 1.8, SS, 0, m);
+  k.box(0, top + 0.9, 0, 79.6, 2.7, d - 0.6, S, 0, m);
+  for (const sz of [-1, 1]) {
+    const f = sz > 0 ? m : _back.multiplyMatrices(m, ROT_PI);
+    for (let i = 0; i < 13; i++) rectZ(k, f, -37.4 + i * 5.9, top + 1.4, -33 + i * 5.9, top + 3.1, zf - 0.27, i % 3 === 0 ? BXP.gold : NICHE);
+  }
+  k.box(0, top + 3.6, 0, 81, 0.5, d + 0.6, SS, 0, m);
+  for (const x of [-37.8, -17.3, 17.3, 37.8]) {
+    k.cone(x, top + 4.1, 0, 0.9, 3.2, bronze, m, true);
+    sphere(k, m, x, top + 7.6, 0, 0.5, bronze);
   }
   // Quadrige de bronze (Brabant) au centre
-  const qy = top + 7.4;
-  k.box(0, qy, 0, 14, 1.4, 7, SS, 0, m);
-  const qb = qy + 1.4;
+  const qy = top + 4.1;
+  k.box(0, qy, 0, 13, 1.2, 5.6, SS, 0, m);
+  const qb = qy + 1.2;
   for (let i = 0; i < 4; i++) {
     const hx = -3.3 + i * 2.2;
-    k.box(hx, qb + 1.6, 1.4, 1.1, 1.5, 3.2, bronze, 0, m);
-    for (const dz of [0.1, 2.7]) for (const dx of [-0.35, 0.35]) k.box(hx + dx, qb, dz, 0.25, 1.7, 0.25, bronze, 0, m);
-    k.prim('box', hx, qb + 3.5, 3.4, 0.7, 1.8, 0.8, bronze, 0, m, -0.6);
-    k.box(hx, qb + 4.1, 4.0, 0.55, 0.7, 1.3, bronze, 0, m);
+    k.box(hx, qb + 1.6, 1.2, 1.1, 1.5, 3.2, bronze, 0, m);
+    for (const dz of [-0.1, 2.5]) for (const dx of [-0.35, 0.35]) k.box(hx + dx, qb, dz, 0.25, 1.7, 0.25, bronze, 0, m);
+    k.prim('box', hx, qb + 3.5, 3.1, 0.7, 1.8, 0.8, bronze, 0, m, -0.6);
+    k.box(hx, qb + 4.1, 3.6, 0.55, 0.7, 1.3, bronze, 0, m);
   }
-  k.box(0, qb, -1.6, 5, 2.2, 2.4, bronze, 0, m);
+  k.box(0, qb, -1.6, 5, 2.2, 2.2, bronze, 0, m);
   k.cone(0, qb + 2.2, -1.6, 0.9, 3.2, bronze, m);
   sphere(k, m, 0, qb + 5.8, -1.6, 0.5, bronze);
   L(m, 0.6, qb + 4.4, -1.4, _a);
   L(m, 1.3, qb + 8.4, -1.0, _b);
   k.beam(_a, _b, 0.18, bronze, true);
-  // ailes à colonnade (de chaque côté, vers l'extérieur)
+  // colonnades ouvertes, terminées par un pavillon
   for (const sx of [-1, 1]) {
-    const x0 = sx * 46;
-    const x1 = sx * 96;
-    const mid = (x0 + x1) / 2;
-    const len = Math.abs(x1 - x0);
-    k.box(mid, -under, 0, len, under + 1, 9, SS, 0, m);
-    for (let i = 0; i <= 12; i++) {
-      const x = x0 + ((x1 - x0) * i) / 12;
-      k.cyl(x, 1, 3.6, 0.55, 12, S, m);
-    }
-    k.box(mid, 0, -2.2, len, 14, 3, S, 0, m); // mur de fond
-    k.box(mid, 13, 0.6, len + 1, 1.6, 9.4, SS, 0, m);
+    const mid = sx * 56;
+    k.box(mid, -under, 0, 32, under + 0.7, 6.4, SS, 0, m);
+    for (let i = 0; i < 9; i++) for (const z of [-2.2, 2.2]) k.cyl(sx * (42 + i * 3.4), 0.7, z, 0.42, 9.6, 0xf6eedb, m, 6);
+    k.box(mid, 10.3, 0, 32.6, 1.3, 6.2, S, 0, m);
+    k.box(mid, 11.6, 0, 33.4, 0.45, 7, SS, 0, m);
+    for (let i = 0; i < 9; i++) k.box(sx * (42 + i * 3.4), 12.05, 2.6, 0.5, 1, 0.5, 0xf6eedb, 0, m);
+    k.box(sx * 74, -under, 0, 5, 13.4 + under, 7.4, S, 0, m);
+    for (const f of [m, _back.multiplyMatrices(m, ROT_PI)]) for (const x of [-74, 74]) rectZ(k, f, x - 1.3, 0.8, x + 1.3, 7, 3.73, 0x4a5560, 1.4);
+    k.box(sx * 74, 13.4, 0, 5.8, 0.6, 8.2, SS, 0, m);
+    k.cone(sx * 74, 14, 0, 3.6, 2.6, BXP.slate, m, true, Math.PI / 4);
   }
 }
 
@@ -602,7 +482,7 @@ export function palaisJustice(k: PropKit, m: THREE.Matrix4): void {
   const SS = 0xa79e8a;
   k.box(0, 0, 0, 110, 24, 90, S, 0, m);
   k.box(0, 24, 0, 112, 2, 92, SS, 0, m);
-  for (const sz of [-1, 1]) for (let i = 0; i < 14; i++) k.cyl(-45 + i * 7, 2, sz * 46, 1.2, 20, S, m);
+  for (let i = 0; i < 14; i++) k.cyl(-45 + i * 7, 2, 46, 1.2, 20, S, m, 6);
   k.box(0, 26, 0, 60, 18, 50, S, 0, m);
   k.box(0, 44, 0, 62, 2, 52, SS, 0, m);
   _m.compose(_a.set(0, 46 + 9, 0), _q.identity(), _s.set(18, 18, 18)).premultiply(m);
