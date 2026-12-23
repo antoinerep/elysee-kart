@@ -288,13 +288,15 @@ for (const pair of DUELS)
       await until(guest, 0, 'washington', (s) => s.boost > 1.1 && s.grass && s.entities.length === 1);
       await shots('washington');
     } else if (pair.host === 'dupontaignan') {
+      // Relevé dans la page de l'invité, dès maintenant : la glissade (0,8 s) peut finir pendant les captures.
+      const slipped = guest.waitForFunction(() => window.__game!.race.racers[0].kart.slipTime > 0.2, null, { timeout: 12_000, polling: 30 });
       await cast(0, -16, 0);
       await until(guest, 1, 'dupontaignan', (s) => s.entities.length === 1);
       const [a, b] = await Promise.all([peek(host, 0, 'dupontaignan'), peek(guest, 0, 'dupontaignan')]);
       if (a.entities.length) expect(b.entities).toEqual(a.entities.map((e) => [e[0], expect.closeTo(e[1], 1), expect.closeTo(e[2], 1)]));
       await shots('dupontaignan');
       // Il glisse dessus, et le fauteuil disparaît aussi chez lui.
-      await until(guest, 0, 'dupontaignan', (s) => s.slip > 0.2);
+      await slipped;
       await until(guest, 0, 'dupontaignan', (s) => s.entities.length === 0);
       await host.waitForTimeout(2500);
       await cast(1, -8, 2);
