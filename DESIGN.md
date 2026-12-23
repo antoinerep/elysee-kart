@@ -709,7 +709,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `normal` | Tous | — | — |
 | `mirror` (Miroir) | Tous, y compris les futurs | Symétrie gauche/droite complète (tracé, grille, tremplins, boîtes, raccourcis, obstacles mobiles) ; textes des panneaux remis à l'endroit. Longueur et checkpoints identiques | — |
 | `rain` (sous la pluie) | Hambourg | Ciel gris, brouillard dense. Grip ×0,85 sur tout le circuit ; flaques supplémentaires (surface eau) : grip 0,7 et vitesse max ×0,95, puis ×0,85 global | `VARIANT_RAIN_GRIP_MULT` = 0,85, `VARIANT_RAIN_PUDDLE_GRIP` = 0,7, `VARIANT_RAIN_PUDDLE_SPEED` = 0,95 |
-| `night` (Fête des Lumières) | Lyon | Nuit, lumignons, projections sur les façades, flaques de lumière des lampadaires. Purement visuel | — |
+| `night` (Fête des Lumières) | Lyon | Nuit. Lumignons multicolores sur les murets et les fenêtres, façades et monuments animés (Fourvière, Saint-Jean, Opéra, grande roue), faisceaux lents dans le ciel, lampions des passants, reflets dans les fleuves. 20 % des fenêtres éclairées. Motifs ≤ 0,5 Hz, jamais de clignotement au-dessus de 2 Hz. Qualité basse : fondus de couleur à la place des motifs, moitié des faisceaux, moins de lumignons. Purement visuel | — |
 | `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. Satire du rituel, pas des grévistes : barrières et banderoles génériques, **aucun personnage** (§1) | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
