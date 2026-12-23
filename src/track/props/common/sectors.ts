@@ -123,6 +123,23 @@ export function splitInstances(mesh: THREE.InstancedMesh, cell: number, boundsMa
 }
 
 /**
+ * Ne dessine `object` (coordonnées monde) que si la caméra est à moins de `dist` m du point (x, z) : foule ou manège
+ * d'un quartier, cachés par les immeubles vus de l'autre bout du circuit. Le choix est fait par le moteur de rendu
+ * (THREE.LOD) : aucun code ni allocation par image. Renvoie l'objet à ajouter au décor.
+ */
+export function cullBeyond(object: THREE.Object3D, x: number, z: number, dist: number): THREE.LOD {
+  const lod = new THREE.LOD();
+  lod.name = `${object.name}:lod`;
+  lod.position.set(x, 0, z);
+  const inner = new THREE.Group();
+  inner.position.set(-x, 0, -z);
+  inner.add(object);
+  lod.addLevel(inner, 0);
+  lod.addLevel(new THREE.Object3D(), dist);
+  return lod;
+}
+
+/**
  * Fond de petits InstancedMesh (bancs, ifs, étals : quelques dizaines d'exemplaires légers) dans un maillage fusionné
  * de même matériau visuel (couleurs de sommets) : un draw call de moins par famille. À appeler avant la découpe.
  */

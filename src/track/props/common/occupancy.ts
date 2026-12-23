@@ -18,6 +18,55 @@ export function inPolygon(poly: ReadonlyArray<XZ>, x: number, z: number): boolea
   return inside;
 }
 
+/**
+ * Distance (m) à l'axe de la piste, pour les très nombreuses questions de la construction du décor : la piste est
+ * découpée en tronçons à cercle englobant, on n'examine que ceux qui peuvent être plus proches (≈ 20 fois moins de
+ * calcul que `TrackSpline.lateralOf` loin de la piste). Distance au point le plus
+ * proche (un tous les 1,6 m) : erreur < 3 cm à plus de 14 m de l'axe, jusqu'à 0,7 m sur l'axe ; à réserver au hors-piste.
+ */
+export function trackDistance(spline: TrackSpline): (x: number, z: number) => number {
+  const stride = Math.max(1, Math.round(1.6 / spline.ds));
+  const n = Math.floor(spline.n / stride);
+  const CH = 16;
+  const m = Math.ceil(n / CH);
+  const P = new Float64Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    P[i * 2] = spline.px[i * stride];
+    P[i * 2 + 1] = spline.pz[i * stride];
+  }
+  const C = new Float64Array(m * 3);
+  for (let c = 0; c < m; c++) {
+    const a = c * CH;
+    const b = Math.min(n, a + CH);
+    const mid = Math.floor((a + b) / 2);
+    let r = 0;
+    for (let i = a; i < b; i++) r = Math.max(r, Math.hypot(P[i * 2] - P[mid * 2], P[i * 2 + 1] - P[mid * 2 + 1]));
+    C.set([P[mid * 2], P[mid * 2 + 1], r], c * 3);
+  }
+  let last = 0;
+  return (x, z) => {
+    let best = Infinity;
+    let reach = Infinity;
+    const first = last;
+    for (let k = 0; k < m; k++) {
+      const c = first + k < m ? first + k : first + k - m;
+      const dx = C[c * 3] - x;
+      const dz = C[c * 3 + 1] - z;
+      const lim = reach + C[c * 3 + 2];
+      if (dx * dx + dz * dz >= lim * lim) continue;
+      for (let i = c * CH, e = Math.min(n, i + CH); i < e; i++) {
+        const d = (P[i * 2] - x) ** 2 + (P[i * 2 + 1] - z) ** 2;
+        if (d < best) {
+          best = d;
+          last = c;
+        }
+      }
+      reach = Math.sqrt(best);
+    }
+    return Math.sqrt(best);
+  };
+}
+
 export class Occupancy {
   private readonly w: number;
   private readonly h: number;

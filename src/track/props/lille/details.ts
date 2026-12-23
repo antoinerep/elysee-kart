@@ -67,7 +67,7 @@ function fryCone(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number
 }
 
 /** Baraque à frites : caravane, auvent rayé, comptoir, cornet géant sur le toit. Façade vers +Z. */
-function friterie(kit: PropKit, f: THREE.Matrix4): void {
+export function friterie(kit: PropKit, f: THREE.Matrix4): void {
   const w = 6;
   const d = 2.8;
   // caisse sur roues + timon
@@ -100,7 +100,7 @@ function friterie(kit: PropKit, f: THREE.Matrix4): void {
 }
 
 /** Table ronde de terrasse + 2 chaises, garnie selon `kind`. Centre local (x, z). */
-function bistroTable(kit: PropKit, f: THREE.Matrix4, x: number, z: number, cloth: number, kind: 'moules' | 'plain'): void {
+export function bistroTable(kit: PropKit, f: THREE.Matrix4, x: number, z: number, cloth: number, kind: 'moules' | 'plain'): void {
   kit.put(f, kit.box, x, 0.38, z, 0.12, 0.76, 0.12, C.black);
   kit.put(f, kit.cyl, x, 0.78, z, 0.55, 0.06, 0.55, cloth);
   for (const dx of [-0.85, 0.85]) {
@@ -144,7 +144,7 @@ function moulesFrites(kit: PropKit, f: THREE.Matrix4): void {
 }
 
 /** Estaminet : maison de brique à pignon à redents, devanture verte, enseigne potence. Façade +Z. */
-function estaminet(kit: PropKit, f: THREE.Matrix4): void {
+export function estaminet(kit: PropKit, f: THREE.Matrix4): void {
   const w = 8;
   const d = 7;
   kit.span(f, -w / 2, w / 2, -0.5, 8, -d / 2, d / 2, LILLE.brick);
@@ -189,7 +189,7 @@ function estaminet(kit: PropKit, f: THREE.Matrix4): void {
 }
 
 /** Étal de braderie : tréteaux + plateau + bric-à-brac aléatoire. Façade vers +Z. */
-function braderieStall(kit: PropKit, f: THREE.Matrix4, rand: () => number, maroilles: boolean): void {
+export function braderieStall(kit: PropKit, f: THREE.Matrix4, rand: () => number, maroilles: boolean): void {
   const w = 4;
   kit.put(f, kit.box, 0, 0.82, 0, w, 0.06, 1.2, rand() < 0.5 ? C.white : 0xe9d8b4);
   for (const x of [-1.6, 1.6]) {
@@ -300,7 +300,7 @@ export function addLilleDetails(track: BuiltTrack, opts: LilleDetailsOptions = {
     const r = new THREE.Vector3();
     const s = 0.705 * L;
     spline.frameAt(s, p, t, r);
-    const lat = -(track.wallHalfWidth + 7.5);
+    const lat = -(track.wallHalfWidth + 4.6);
     const x = p.x + r.x * lat;
     const z = p.z + r.z * lat;
     // +Z local regarde la route (direction +right), +X local = sens inverse de la course
@@ -309,7 +309,7 @@ export function addLilleDetails(track: BuiltTrack, opts: LilleDetailsOptions = {
     const f = new THREE.Matrix4().makeBasis(xAx, new THREE.Vector3(0, 1, 0), zAx).setPosition(x, spline.terrainHeight(x, z), z);
     kit.put(f, kit.box, 0, -0.25, 0.6, 8, 0.5, 5.6, LILLE.pave);
     friterie(kit, f);
-    bistroTable(kit, f, -2, 2.6, C.white, 'plain');
+    bistroTable(kit, f, -2, 2.4, C.white, 'plain');
   }
 
   const mesh = new THREE.Mesh(kit.build(), track.materials.structure);

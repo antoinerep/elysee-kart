@@ -167,7 +167,7 @@ describe('circuit de Lille — Pavés du Nord', () => {
     expect(roadLen - chord).toBeGreaterThan(18);
   });
 
-  it('budget : < 80 draw calls et < 150 k triangles', () => {
+  it('budget : < 80 draw calls et < 170 k triangles', () => {
     let meshes = 0;
     let tris = 0;
     track.root.traverse((o) => {
@@ -181,6 +181,6 @@ describe('circuit de Lille — Pavés du Nord', () => {
     });
     console.log(`[lille] L=${L.toFixed(1)} m, meshes=${meshes}, tris=${Math.round(tris)}`);
     expect(meshes).toBeLessThan(80);
-    expect(tris).toBeLessThan(150000);
+    expect(tris).toBeLessThan(170000);
   });
 });
