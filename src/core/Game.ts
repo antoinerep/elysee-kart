@@ -295,6 +295,8 @@ export class Game {
   private lastBubbleAt: number[] = [];
   private fx: KartFx[] = [];
   private renderPos: THREE.Vector3[] = [];
+  /** Positions des karts rejoués (replay, photo), pour la foule réactive du circuit. */
+  private readonly replayPos: THREE.Vector3[] = [];
   /** Étiquette de nom masquée par l'occlusion caméra (par kart). */
   private tagHidden: boolean[] = [];
   /** Boost en cours issu d'un pouvoir (pas d'un pad / mini-turbo), par kart. */
@@ -1997,6 +1999,7 @@ export class Game {
     const sigReady = live && me.signatureCharge >= 1 && me.signatureActiveTime <= 0 && this.telegraph.hasSignatureShape;
     this.telegraph.update(sigReady ? 'sig' : live && me.item === 'coalition' ? 'item' : '', pPos, playerYaw, this.time);
     this.track.update?.(vdt, this.time);
+    this.track.updateCrowd?.(cur.raceTime, this.renderPos, cur.karts.length); // cortège de Paris en grève (visuel)
     cur.items.render?.(alpha, this.time);
     this.coinView?.render(this.time);
     this.airRingView?.render(this.time);
@@ -2191,6 +2194,12 @@ export class Game {
     } else if (rp.playing) {
       if (photoKey) this.openPhoto();
       else if (back || !rp.frame(dt, this.replayContext)) this.stopReplay();
+    }
+    if (this.track.updateCrowd) {
+      // la foule s'écarte des karts rejoués, pas de ceux de la course en pause
+      while (this.replayPos.length < this.models.length) this.replayPos.push(new THREE.Vector3());
+      for (let i = 0; i < this.models.length; i++) this.replayPos[i].copy(this.models[i].root.position);
+      this.track.updateCrowd(this.race.raceTime, this.replayPos, this.models.length);
     }
     const p = this.renderPos[0];
     if (p) {

@@ -163,11 +163,34 @@ export interface TrackData {
    */
   touchShortcuts?(position: THREE.Vector3): number;
   /**
+   * Foule réactive (ajout agent-track-artist, optionnel, purement visuel) — place les figurants qui s'écartent des
+   * karts (cortège de Paris en grève). À appeler une fois par image affichée, avec le temps de course (partagé en
+   * ligne) et les `count` premières positions affichées. Fonction pure de ces valeurs ; n'alloue rien.
+   */
+  updateCrowd?(raceTime: number, karts: readonly THREE.Vector3[], count: number): void;
+  /**
+   * Orchestre de rue du circuit (ajout agent-track-artist, optionnel) — source sonore à spatialiser. Fixe pendant la
+   * course ; déjà symétrisé en miroir. Présent sur Paris en grève : « Orchestre du Nouveau Monde ».
+   */
+  orchestra?: TrackOrchestra;
+  /**
    * Grand Prix (ajout agent-engine-dev, optionnel) — Emplacement du podium de fin de coupe : centre au sol,
    * `facing` = direction horizontale vers laquelle regardent les pilotes (la caméra se place de ce côté, le
    * monument « héros » doit être derrière le podium). Absent → 16 m devant la ligne, tourné vers la grille.
    */
   podium?: { position: THREE.Vector3; facing: THREE.Vector3 };
+}
+
+/** Orchestre de rue : où il joue, vers où, et jusqu'où on l'entend. */
+export interface TrackOrchestra {
+  /** Nom affichable (français, comme les enseignes). */
+  name: string;
+  /** Centre de la formation, à hauteur des instruments (monde). */
+  position: THREE.Vector3;
+  /** Direction horizontale unitaire vers laquelle il joue (le public). */
+  facing: THREE.Vector3;
+  /** Rayon (m) de la formation : volume plein à l'intérieur, atténuation au-delà. */
+  radius: number;
 }
 
 /**
