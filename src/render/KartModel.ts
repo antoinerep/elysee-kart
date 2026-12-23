@@ -7,7 +7,8 @@
  * pré-alloue donc ses propres clones transparents à la construction et les permute seulement quand
  * l'opacité change d'état (aucune allocation par frame, les autres karts ne sont pas affectés).
  *
- * Budget draw calls : kart + corps + tête (3, + 3 ombres) + 4 roues ; contour (+3) pour le joueur seulement.
+ * Draw calls : en course, tout sauf le visage et le contour du joueur passe par `KartBatch` (3 pour tous les karts).
+ * Hors lot, ou kart estompé : kart + corps + tête (3, + 3 ombres) + 4 roues ; contour (+3) pour le joueur seulement.
  */
 import * as THREE from 'three';
 import type { CharacterDef } from '../core/types';
@@ -110,6 +111,10 @@ export class KartModel {
   /** Parachute doré (vol plané) : +1 draw call en vol seulement. */
   readonly canopy: GlideCanopy;
   private readonly faceMesh: THREE.Object3D | null;
+  /** Pièces dessinées par le lot commun (`KartBatch`). */
+  readonly bodyParts: readonly THREE.Mesh[];
+  readonly wheelParts: readonly THREE.Mesh[];
+  private batched = false;
 
   constructor(def: CharacterDef, opts: KartModelOptions = {}) {
     const k = buildCharacterKart(def, { outline: opts.outline ?? false, castShadow: true });
@@ -129,9 +134,22 @@ export class KartModel {
     // Le visage est une décalcomanie collée à la tête : son ombre est celle de la tête (−1 draw call d'ombre par kart).
     this.faceMesh = this.root.getObjectByName('driver-face') ?? null;
     if (this.faceMesh) this.faceMesh.castShadow = false;
+    this.bodyParts = ['kart-body', 'driver-body', 'driver-head'].map((n) => this.root.getObjectByName(n) as THREE.Mesh);
+    this.wheelParts = k.wheels as THREE.Mesh[];
     this.canopy = new GlideCanopy(def);
     this.root.add(this.canopy.mesh);
     this.prepareFade();
+    this.freezeStatic();
+  }
+
+  /** Pièces qui ne bougent pas dans leur parent : leur matrice locale est calculée une fois (12 des 26 nœuds d'un kart). */
+  private freezeStatic(): void {
+    const moving = new Set<THREE.Object3D>([this.root, this.body, this.trickPivot, this.head, this.look.pivot, this.canopy.mesh, ...this.frontPivots, ...this.wheelSpinners]);
+    this.root.traverse((o) => {
+      if (moving.has(o)) return;
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+    });
   }
 
   /** Collecte les maillages et crée un clone transparent par matériau distinct (construction uniquement). */
@@ -162,6 +180,7 @@ export class KartModel {
   setLod(level: number): void {
     if (level === this.lod) return;
     this.lod = level;
+    // Dans le lot, les roues ne coûtent rien de plus : seules celles d'un kart estompé suivent le niveau.
     for (let i = 0; i < this.wheelSpinners.length; i++) this.wheelSpinners[i].visible = level < 1;
     if (this.faceMesh) this.faceMesh.visible = level < 2;
   }
@@ -175,6 +194,19 @@ export class KartModel {
     this.faded = fade;
     const src = fade ? this.fadeClones : this.fadeOriginals;
     for (let i = 0; i < this.fadeMeshes.length; i++) this.fadeMeshes[i].material = src[i];
+    if (this.batched) this.applyLayers();
+  }
+
+  /** Confie le dessin des pièces au lot ; un kart estompé les dessine lui-même. */
+  setBatched(on: boolean): void {
+    this.batched = on;
+    this.applyLayers();
+  }
+
+  private applyLayers(): void {
+    const mask = this.batched && !this.faded ? 0 : 1;
+    for (let i = 0; i < this.bodyParts.length; i++) this.bodyParts[i].layers.mask = mask;
+    for (let i = 0; i < this.wheelParts.length; i++) this.wheelParts[i].layers.mask = mask;
   }
 
   /** Synchronise le visuel avec l'état (position/yaw interpolés fournis par le Game). */

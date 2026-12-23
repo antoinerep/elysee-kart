@@ -18,6 +18,7 @@ import { getHazards } from '../items/hazards';
 import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import { Minimap, type HazardLookup } from '../ui/Minimap';
+import { EmptyPools, KartBatch } from '../render/KartBatch';
 import { KartModel } from '../render/KartModel';
 import { NameTag } from '../render/NameTag';
 import { SpeechBubble } from '../render/SpeechBubble';
@@ -49,7 +50,7 @@ import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
-import { ECO_FPS, GraphicsQuality } from '../render/Quality';
+import { ECO_FPS, GraphicsQuality, wantsAntialias } from '../render/Quality';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from './framePlan';
@@ -265,6 +266,8 @@ export class Game {
   private readonly deps: GameDeps;
   private readonly trackCache = new Map<string, TrackData>();
   private models: KartModel[] = [];
+  private kartBatch: KartBatch | null = null;
+  private emptyPools: EmptyPools | null = null;
   private tags: (NameTag | null)[] = [];
   private bubbles: SpeechBubble[] = [];
   private prevRanks: number[] = [];
@@ -330,7 +333,7 @@ export class Game {
 
   constructor(container: HTMLElement, hudRoot: HTMLElement, deps: GameDeps) {
     this.deps = deps;
-    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const r = new THREE.WebGLRenderer({ antialias: wantsAntialias(), powerPreference: 'high-performance' });
     // Perf : pixelRatio plafonné (Retina ×2 = 4× les pixels) ; ajusté ensuite par `graphics` (préréglage / résolution dynamique).
     r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     r.setSize(window.innerWidth, window.innerHeight);
@@ -599,7 +602,10 @@ export class Game {
     if (!document.hidden) this.activity.wake();
   };
 
+  private viewH = window.innerHeight;
+
   private onResize = (): void => {
+    this.viewH = window.innerHeight;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.cameraRig.resize(window.innerWidth / window.innerHeight);
     this.applySplitLayout();
@@ -809,6 +815,11 @@ export class Game {
       this.tagHidden.push(false);
       this.powerBoost.push(false);
     }
+    // Après les karts : le lot recopie leurs matrices une fois à jour.
+    this.kartBatch?.dispose();
+    this.kartBatch = new KartBatch(this.scene, this.models);
+    this.emptyPools?.release();
+    this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.cameraRig.attach(this.race.playerKart);
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
@@ -1853,6 +1864,7 @@ export class Game {
   }
 
   private drawScene(): void {
+    this.emptyPools?.sync();
     this.gpu.begin();
     if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags);
     else this.renderer.render(this.scene, this.cameraRig.camera);
@@ -1988,6 +2000,7 @@ export class Game {
     if (p) {
       focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));
     }
+    this.emptyPools?.sync();
     this.renderer.render(this.scene, this.cameraRig.camera);
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;
@@ -2000,7 +2013,7 @@ export class Game {
   /** Vue unique : étiquettes dimensionnées pour rester lisibles à distance (hauteur mini à l'écran). */
   private fitTags(): void {
     const cam = this.cameraRig.camera;
-    const vh = window.innerHeight;
+    const vh = this.viewH; // `innerHeight` forcerait une mise en page à chaque image
     for (let i = 0; i < this.tags.length; i++) {
       const t = this.tags[i];
       if (t && t.sprite.visible) t.fit(this.renderPos[i].distanceTo(cam.position), vh, cam.fov);

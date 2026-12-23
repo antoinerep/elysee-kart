@@ -238,7 +238,12 @@ export function setupMobile(game: Game): MobileDebug {
 
   // Tout panneau plein écran ouvert (fin du tutoriel, bilan de Bataille, scrutin, podium…) : les commandes tactiles,
   // placées au-dessus du HUD, capteraient les touches à la place de ses boutons.
-  const panelOpen = (): boolean => document.querySelector('.overlay:not(.hidden)') !== null;
+  // Liste tenue à jour par le navigateur : `querySelector` parcourait les 1 900 éléments de la page à chaque image.
+  const overlays = document.getElementsByClassName('overlay');
+  const panelOpen = (): boolean => {
+    for (let i = 0; i < overlays.length; i++) if (!overlays[i].classList.contains('hidden')) return true;
+    return false;
+  };
   controls = new TouchControls(document.getElementById('hud') ?? document.body, {
     input: game.input,
     // Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes).

@@ -218,7 +218,6 @@ export class Particles {
   /** Émet les effets d'un kart. `density` ∈ ]0,1] réduit les taux (karts lointains). */
   emitFor(dt: number, kart: ParticleKart, model: KartModel, fx: KartFx, density = 1): void {
     density *= this.densityScale;
-    model.root.updateMatrixWorld(true);
     _back.set(-Math.sin(kart.yaw), 0, -Math.cos(kart.yaw));
     const vx = kart.velocity.x;
     const vz = kart.velocity.z;
