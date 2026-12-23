@@ -13,7 +13,22 @@ export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003):
   const K = geo.getAttribute('color').array as Float32Array;
   const n = Math.floor(P.length / 9);
   const same = (i: number, j: number): boolean => Math.abs(P[i * 3] - P[j * 3]) + Math.abs(P[i * 3 + 1] - P[j * 3 + 1]) + Math.abs(P[i * 3 + 2] - P[j * 3 + 2]) < 1e-4;
-  const key = (i: number): string => `${Math.round(P[i * 3] * 500)},${Math.round(P[i * 3 + 1] * 500)},${Math.round(P[i * 3 + 2] * 500)}`;
+  // sommets confondus (à 2 mm près) → même numéro ; clés entières, bien plus rapides que des chaînes
+  const columns = new Map<number, number[]>();
+  let ids = 0;
+  const key = (i: number): number => {
+    const xz = Math.round(P[i * 3] * 500) * 4194304 + Math.round(P[i * 3 + 2] * 500);
+    const y = Math.round(P[i * 3 + 1] * 500);
+    const col = columns.get(xz);
+    if (!col) {
+      columns.set(xz, [y, ids]);
+      return ids++;
+    }
+    for (let k = 0; k < col.length; k += 2) if (col[k] === y) return col[k + 1];
+    col.push(y, ids);
+    return ids++;
+  };
+  const edge = (a: number, b: number): number => a * 4194304 + b;
   /** Quads (indices de sommets dans l'ordre du contour) et triangles isolés. */
   const quads: number[][] = [];
   const out: number[] = [];
@@ -34,10 +49,10 @@ export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003):
     out.push(i, i + 1, i + 2);
   }
   // arête orientée → quad et côté : la voisine d'un quad porte la même arête en sens inverse
-  const edges = new Map<string, number>();
+  const edges = new Map<number, number>();
   const keys = quads.map((q) => q.map(key));
   quads.forEach((_, k) => {
-    for (let e = 0; e < 4; e++) edges.set(`${keys[k][e]}|${keys[k][(e + 1) % 4]}`, k * 4 + e);
+    for (let e = 0; e < 4; e++) edges.set(edge(keys[k][e], keys[k][(e + 1) % 4]), k * 4 + e);
   });
   const alike = (a: number, b: number): boolean =>
     Math.abs(K[a * 3] - K[b * 3]) + Math.abs(K[a * 3 + 1] - K[b * 3 + 1]) + Math.abs(K[a * 3 + 2] - K[b * 3 + 2]) < 1e-3 &&
@@ -67,7 +82,7 @@ export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003):
     let kb = keys[k][e];
     let kc = keys[k][(e + 1) % 4];
     for (;;) {
-      const hit = edges.get(`${kc}|${kb}`);
+      const hit = edges.get(edge(kc, kb));
       if (hit === undefined) break;
       const j = hit >> 2;
       const f = hit & 3;

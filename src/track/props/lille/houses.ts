@@ -339,8 +339,8 @@ export function addLilleHouses(
   exclusions: readonly Exclusion[],
   seed: number,
   out?: { styles: Record<QuarterStyle, number> },
-  /** Emprise au sol de chaque maison (plan d'occupation de la ville). */
-  onPlaced?: (foot: ReadonlyArray<readonly [number, number]>) => void,
+  /** Emprise au sol de chaque maison (avant gauche, avant droite, arrière droite, arrière gauche ; vue de la rue) et corniche. */
+  onPlaced?: (foot: ReadonlyArray<readonly [number, number]>, top: number) => void,
 ): number {
   const rand = mulberry32(seed);
   const fw = new FacadeWriter(batch);
@@ -404,6 +404,7 @@ export function addLilleHouses(
           ([[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]] as const).map(
             ([ax, az]) => [cx + xAxis.x * ax * w + zAxis.x * az * DEPTH, cz + xAxis.z * ax * w + zAxis.z * az * DEPTH] as const,
           ),
+          h,
         );
         // origine : milieu du pied de façade (z local = vers la route)
         const fx = cx + zAxis.x * (DEPTH / 2);

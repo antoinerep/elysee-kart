@@ -123,6 +123,16 @@ export class CityBlocks {
     }
   }
 
+  /** Dalle horizontale unie (eau, terrasse) : évite un maillage de plus pour quelques surfaces planes. */
+  floor(a: XZ, b: XZ, c: XZ, y: number, color: number): void {
+    const up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0;
+    const A = [a[0], y, a[1]] as const;
+    const B = [b[0], y, b[1]] as const;
+    const C = [c[0], y, c[1]] as const;
+    if (up) this.tri(A, B, C, color);
+    else this.tri(A, C, B, color);
+  }
+
   private chimney(x: number, y: number, z: number, along: readonly [number, number], color: number, h = 2): void {
     const [dx, dz] = along;
     const a = 1.5;

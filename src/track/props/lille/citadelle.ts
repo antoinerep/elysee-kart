@@ -145,14 +145,13 @@ function ring(b: GeometryBatch, inner: ReadonlyArray<XZ>, outer: ReadonlyArray<X
 export interface CitadelTargets {
   kit: PropKit;
   blocks: CityBlocks;
-  water: GeometryBatch;
   ground: GeometryBatch;
   rand: () => number;
 }
 
 /** Enceinte, douves, porte Royale et bâtiments intérieurs. */
 export function addCitadelle(o: CitadelTargets): void {
-  const { kit, blocks, water, ground } = o;
+  const { kit, blocks, ground } = o;
   const n = STAR.length;
   // rempart : l'extérieur est vu avec l'arête parcourue dans le sens des angles décroissants
   for (let i = 0; i < n; i++) {
@@ -177,7 +176,8 @@ export function addCitadelle(o: CitadelTargets): void {
   ring(kit.batch, crest, lip, RAMPART_H + 1.1, RAMPART_H, 0x76a24e);
   flat(kit.batch, crest, RAMPART_H + 1.1, 0x6b9647);
   // douves, berge maçonnée et chemin de ronde
-  flat(water, MOAT, WATER_Y, 0x4f7f8c);
+  const tris = THREE.ShapeUtils.triangulateShape(MOAT.map(([x, z]) => new THREE.Vector2(x, z)), []);
+  for (const [i, j, k] of tris) blocks.floor(MOAT[i], MOAT[j], MOAT[k], WATER_Y, 0x5c95a6);
   const m = MOAT.length;
   for (let i = 0; i < m; i++) {
     const a = MOAT[i];

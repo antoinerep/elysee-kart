@@ -131,6 +131,30 @@ function quai(p: FacadeBrush): void {
   p.rect(0, 1.65, 8, 2, '#dcd2bc');
 }
 
+/** Pignon latéral de brique : fenêtres rares ou réclame peinte (marque inventée). */
+function pignon(p: FacadeBrush, ad: boolean): void {
+  const { mw, mh } = p;
+  bricks(p, 0, 0, mw, mh, '#a5482f', 12);
+  if (ad) {
+    p.rect(mw * 0.09, mh * 0.36, mw * 0.91, mh * 0.93, '#d8b35a');
+    p.rect(mw * 0.12, mh * 0.385, mw * 0.88, mh * 0.905, '#22405c');
+    p.text('CHICORÉE', mw / 2, mh * 0.8, mh * 0.13, mw * 0.68, '#f3e7c4');
+    p.text('DU BEFFROI', mw / 2, mh * 0.64, mh * 0.11, mw * 0.68, '#e9c25a');
+    p.text('réveille même les bancs', mw / 2, mh * 0.48, mh * 0.07, mw * 0.68, '#f3e7c4', 'italic');
+    const rand = mulberry32(17);
+    for (let k = 0; k < 60; k++) {
+      const x = mw * (0.1 + rand() * 0.76);
+      const y = mh * (0.37 + rand() * 0.54);
+      p.rect(x, y, x + 0.45, y + 0.12, 'rgba(165,72,47,0.5)');
+    }
+  } else {
+    for (const y of [4.6, 7.6]) for (const x of [2.4, 6.4]) if (y > 5 || x > 3) p.window(x, y, 0.95, 1.6, STONE, GLASS);
+    p.rect(mw * 0.46, 0, mw * 0.54, mh, 'rgba(60,20,12,0.25)');
+  }
+  p.rect(0, 0, mw, 0.6, '#cfc4ac');
+  p.rect(0, mh - 0.3, mw, mh, STONE);
+}
+
 function slates(p: FacadeBrush, base: string, line: string): void {
   p.rect(0, 0, p.mw, p.mh, base);
   let r = 0;
@@ -158,6 +182,8 @@ const CELLS: Record<string, AtlasCell> = {
   caserne: { w: 192, h: 192, mw: 8, mh: 8, paint: caserne },
   filature: { w: 224, h: 224, mw: 12, mh: 12, paint: filature },
   rempart: { w: 384, h: 192, mw: 16, mh: 7.6, paint: rempart },
+  pignon: { w: 160, h: 192, mw: 9, mh: 11, paint: (p) => pignon(p, false) },
+  pignonPub: { w: 176, h: 192, mw: 9, mh: 11, paint: (p) => pignon(p, true) },
   quai: { w: 160, h: 64, mw: 8, mh: 2, paint: quai },
   ardoise: { w: 160, h: 96, mw: 6.4, mh: 4, paint: (p) => slates(p, '#f2f4f6', 'rgba(30,36,46,0.32)') },
 };

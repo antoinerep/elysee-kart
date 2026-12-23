@@ -26,10 +26,11 @@
  * arbres, réverbères, skyline, nuages, détails, raccourci = 13 meshes (≈ 135 k triangles).
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackData } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { RAMP_LAUNCH_UP_BIG, RAMP_LAUNCH_UP_SMALL } from '../../physics/tuning';
-import { GeometryBatch, TrackSpline, buildTrack, createToonMaterial, mulberry32, type BuiltTrack } from '../TrackBuilder';
+import { GeometryBatch, TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { LILLE, PropKit } from '../props/lille/kit';
 import {
   BOURSE_HALF_X,
@@ -48,9 +49,9 @@ import { CENTRE_DEPTH, addGrandPlaceCentre } from '../props/lille/centre';
 import { addLilleClouds } from '../props/lille/sky';
 import { addLilleDetails } from '../props/lille/details';
 import { CITADEL, SOL } from '../props/lille/citadelle';
-import { LilleVille, groundKind } from '../props/lille/ville';
+import { LilleVille, WHEEL, groundKind } from '../props/lille/ville';
 import { createGroundDetail, dropUndersides, keepTriangles, trackCoords } from '../props/common/groundDetail';
-import { bakeInstances, splitInstances, splitIntoSectors } from '../props/common/sectors';
+import { bakeInstances, cullBeyond } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { treeClipped, treeRound } from '../props/common/trees';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
@@ -464,6 +465,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
   const cob = LILLE_LAYOUT.cobbles[0];
   {
     const batch = new GeometryBatch();
+    const rows: Array<{ foot: ReadonlyArray<readonly [number, number]>; top: number }> = [];
     for (const k of Object.keys(LILLE_HOUSE_STATS.styles) as Array<keyof typeof LILLE_HOUSE_STATS.styles>) LILLE_HOUSE_STATS.styles[k] = 0;
     addLilleHouses(
       batch,
@@ -481,12 +483,17 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
       [...EXCLUSIONS, ...inns],
       1667,
       LILLE_HOUSE_STATS,
-      (foot) => ville.reserve(foot, true),
+      (foot, top) => {
+        ville.reserve(foot, true);
+        rows.push({ foot, top });
+      },
     );
+    ville.gables(rows);
     const houses = new THREE.Mesh(batch.build(), track.materials.structure);
     houses.name = 'houses';
     houses.castShadow = true;
     houses.receiveShadow = true;
+    houses.userData.bankAware = true; // jamais entre les murs : rien à draper sur les virages relevés
     track.decor.add(houses);
   }
 
@@ -498,18 +505,16 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
   for (const [x, z] of [[-60, -96], [-71, -132], [-74, -164], [-98, -188], [-132, -199]] as const) ville.bunting(tAt(x, z) * L);
   ville.fill();
   {
-    // alignements du boulevard Vauban et de la Porte de Paris
+    // alignements du boulevard Vauban
     const p = new THREE.Vector3();
     const t = new THREE.Vector3();
     const r = new THREE.Vector3();
-    for (let s = vauban0 * L + 4; s < 0.835 * L; s += 11) {
+    for (let s = vauban0 * L + 4; s < vauban1 * L; s += 11) {
       spline.frameAt(s, p, t, r);
       for (const side of [-1, 1]) {
-        const lat = side * (W + (s < vauban1 * L ? 2.9 : 1.9));
-        if (s > vauban1 * L && side < 0) continue;
-        const x = p.x + r.x * lat;
-        const z = p.z + r.z * lat;
-        if (s < vauban1 * L || Math.round(s / 11) % 2) ville.spots.clipped.push([new THREE.Vector3(x, h(x, z), z), s < vauban1 * L ? 0.95 : 0.7]);
+        const x = p.x + r.x * side * (W + 2.9);
+        const z = p.z + r.z * side * (W + 2.9);
+        ville.spots.clipped.push([new THREE.Vector3(x, h(x, z), z), 0.95]);
       }
     }
   }
@@ -553,24 +558,23 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
   dressTerrain(track, det);
 
   {
-    const water = new THREE.Mesh(ville.water.build(), createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x1b3640), emissiveIntensity: 0.6 }));
-    water.name = 'water';
-    track.decor.add(water);
     const town = ville.blocks.build('ville');
+    town.userData.bankAware = true;
     track.decor.add(town);
     const sky = ville.skyline();
     if (sky) track.decor.add(sky);
     const wheel = ville.wheel(track.materials.structure);
-    track.decor.add(wheel);
+    track.decor.add(cullBeyond(wheel, WHEEL.x, WHEEL.z, 235));
     const boat = ville.barge(track.materials.structure);
-    track.decor.add(boat.mesh);
+    track.decor.add(cullBeyond(boat.mesh, CITADEL.x, CITADEL.z, 235));
     track.addUpdater((_dt, time) => {
       wheel.rotation.z = time * 0.12;
       boat.update(time);
     });
-    for (const [name, crowd] of Object.entries(ville.crowds)) {
-      const c = crowd.build(`passants:${name}`);
-      track.decor.add(c.mesh);
+    // foules : dessinées à l'approche de leur quartier (centre x, z et portée)
+    for (const [name, x, z, reach] of [['place', 30, -28, 215], ['vieux', -86, -148, 200], ['vauban', -150, 112, 215], ['parc', -290, -110, 228]] as const) {
+      const c = ville.crowds[name].build(`passants:${name}`);
+      track.decor.add(cullBeyond(c.mesh, x, z, reach));
       track.addUpdater((_dt, time) => c.update(time));
     }
   }
@@ -582,7 +586,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
       cx += spline.px[i];
       cz += spline.pz[i];
     }
-    addLilleClouds(track.decor, cx / spline.n, cz / spline.n, 5962);
+    addLilleClouds(track.decor, cx / spline.n, cz / spline.n, 5962).userData.bankAware = true;
   }
 }
 
@@ -611,15 +615,25 @@ function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDeta
 }
 
 /**
- * Dernière passe de rendu (le raccourci retouche les murs avant) : murs soudés, réverbères fondus dans les props, gros
- * maillages découpés en secteurs pour ne dessiner, ombres comprises, que ce qui est proche ou devant la caméra.
+ * Dernière passe de rendu (le raccourci retouche les murs avant) : murs soudés, puis tout ce qui partage un matériau
+ * et se voit de partout est réuni — décor, réverbères et arbres taillés avec les murs, sols de la ville avec la
+ * chaussée. Un découpage en secteurs n'apporterait rien ici : leurs cercles englobants touchent tous la zone d'ombre.
  */
 function finishMeshes(track: BuiltTrack): void {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
-  weldStrips(mesh('structures').geometry);
-  const props = mesh('props');
-  bakeInstances(props, [mesh('lamps') as THREE.InstancedMesh]);
-  splitIntoSectors(props, 190);
-  splitIntoSectors(mesh('houses'), 170);
-  splitInstances(mesh('trees') as THREE.InstancedMesh, 220);
+  const walls = mesh('structures');
+  weldStrips(walls.geometry);
+  bakeInstances(walls, [mesh('lamps') as THREE.InstancedMesh, mesh('treesClipped') as THREE.InstancedMesh]);
+  absorb(walls, mesh('props'));
+  absorb(mesh('terrain'), mesh('lilleGround'));
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau) et retire `from`. */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Lille : maillages ${into.name} et ${from.name} incompatibles`);
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
+  from.removeFromParent();
 }

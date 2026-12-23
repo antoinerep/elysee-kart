@@ -8,7 +8,7 @@ import { GeometryBatch, type BuiltTrack } from '../../TrackBuilder';
 import { CityBlocks, fillCity } from '../common/cityBlocks';
 import { Crowd, addPigeons, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
-import { Occupancy, inPolygon, type XZ } from '../common/occupancy';
+import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
 import { createSkyline } from '../common/skyline';
 import {
   CANAL, CANAL_HALF, CITADEL, LAND_Y, SOL, WATER_Y, addBarge, addChurch, addCitadelle, addDuck, addTent, addWheelStand,
@@ -58,15 +58,17 @@ export class LilleVille {
   readonly occ = new Occupancy(-600, -400, 330, 380);
   readonly blocks: CityBlocks;
   readonly ground = new GeometryBatch();
-  readonly water = new GeometryBatch();
-  readonly crowds: Record<'centre' | 'parc', Crowd>;
+  /** Une foule par quartier : seules celles du champ de vision sont dessinées. */
+  readonly crowds: Record<'place' | 'vieux' | 'vauban' | 'parc', Crowd>;
   readonly spots: VilleSpots = { round: [], clipped: [] };
   private readonly W: number;
   private readonly p = new THREE.Vector3();
   private readonly t = new THREE.Vector3();
   private readonly r = new THREE.Vector3();
   /** Emprises pleines (maisons, baraques) : interdites aux passants. */
-  private readonly solid: XZ[][] = [];
+  private readonly solid = new Occupancy(-600, -400, 330, 380, 1);
+  /** Distance (m) à l'axe de la piste. */
+  private readonly lat: (x: number, z: number) => number;
 
   constructor(
     private readonly track: BuiltTrack,
@@ -75,8 +77,9 @@ export class LilleVille {
     private readonly rand: () => number,
   ) {
     this.W = track.wallHalfWidth;
+    this.lat = trackDistance(track.spline);
     this.blocks = new CityBlocks(lilleAtlas(), rand);
-    this.crowds = { centre: new Crowd(rand), parc: new Crowd(rand) };
+    this.crowds = { place: new Crowd(rand), vieux: new Crowd(rand), vauban: new Crowd(rand), parc: new Crowd(rand) };
     this.occ.markTrack(track.spline, 3);
     for (let i = 0; i + 1 < CANAL.length; i++) {
       const [ax, az] = CANAL[i];
@@ -86,18 +89,16 @@ export class LilleVille {
     }
   }
 
+  /** Hauteur du terrain (sol plat au-delà du talus). */
   private h(x: number, z: number): number {
-    return this.track.spline.terrainHeight(x, z);
-  }
-
-  private lat(x: number, z: number): number {
-    return Math.abs(this.track.spline.lateralOf(x, z));
+    const sp = this.track.spline;
+    return this.lat(x, z) > this.W + sp.embankmentWidth ? sp.groundY : sp.terrainHeight(x, z);
   }
 
   /** Réserve un rectangle ou un polygone (`solid` : les passants l'évitent aussi). */
   reserve(poly: ReadonlyArray<XZ>, solid = false): void {
     this.occ.markPolygon(poly);
-    if (solid) this.solid.push([...poly]);
+    if (solid) this.solid.markPolygon(poly);
   }
 
   rect(x0: number, z0: number, x1: number, z1: number, solid = false): void {
@@ -144,7 +145,10 @@ export class LilleVille {
             const z = this.p.z + this.r.z * side * bands[b];
             // une autre branche de la piste passe là, ou l'eau
             if (this.lat(x, z) < W + 0.35 || inWater(x, z)) ok = false;
-            q[j].set(x, this.h(x, z) - (b > 0 ? 0.02 : 0), z);
+            // talus : du niveau de la piste au sol plat (cf. TrackSpline.terrainHeight), sans nouvelle projection
+            const own = this.lat(x, z) > bands[b] - 0.1;
+            const y = own ? this.p.y + (sp.groundY - this.p.y) * Math.min(1, (bands[b] - W) / sp.embankmentWidth) : this.h(x, z);
+            q[j].set(x, y - (b > 0 ? 0.02 : 0), z);
             mx += x / 4;
             mz += z / 4;
           }
@@ -161,28 +165,23 @@ export class LilleVille {
     const y = LAND_Y - 0.05;
     const near = this.W + 22;
     const tile = (x: number, z: number, s: number): void => {
-      let hex = -2;
-      let mixed = false;
-      let wet = false;
-      const n = s > 40 ? 6 : 3;
-      for (let i = 0; i <= n && !(mixed && s > 8); i++)
-        for (let k = 0; k <= n; k++) {
-          const px = x + (s * i) / n;
-          const pz = z + (s * k) / n;
-          const w = inWater(px, pz);
-          wet ||= w;
-          const v = w ? -1 : this.lat(px, pz) < near ? 0 : this.colorAt(px, pz);
-          if (hex === -2) hex = v;
-          else if (v !== hex) mixed = true;
-        }
-      if (mixed && s > 8) {
+      const mx = x + s / 2;
+      const mz = z + s / 2;
+      const R = s * 0.7072; // demi-diagonale : une distance au centre suffit à trancher pour toute la dalle
+      const d = this.lat(mx, mz);
+      if (d + R < near) return;
+      const canal = polylineDistance(CANAL, mx, mz) - CANAL_HALF;
+      const moat = Math.hypot(mx - CITADEL.x, mz - CITADEL.z) - 60;
+      const wetEdge = canal < R || moat < R;
+      const parkEdge = polylineDistance(PARK_LOOP, mx, mz) < R;
+      const split = d - R < near || wetEdge ? s > 8 : s > 16 && (parkEdge || inPark(mx, mz));
+      if (split) {
         const q = s / 2;
         for (const dx of [0, q]) for (const dz of [0, q]) tile(x + dx, z + dz, q);
         return;
       }
-      const mx = x + s / 2;
-      const mz = z + s / 2;
-      if (wet || this.lat(mx, mz) < near) return;
+      if (d < near) return;
+      if (wetEdge && [[x, z], [x + s, z], [x, z + s], [x + s, z + s]].some(([px, pz]) => inWater(px, pz))) return;
       c.setHex(this.colorAt(mx, mz));
       this.ground.quad(new THREE.Vector3(x, y, z), new THREE.Vector3(x + s, y, z), new THREE.Vector3(x + s, y, z + s), new THREE.Vector3(x, y, z + s), c, UP);
     };
@@ -205,11 +204,16 @@ export class LilleVille {
     const line = smoothLine(CANAL, 9);
     const { left, right } = ribbonEdges(line, CANAL_HALF);
     // eau : trois filets de teintes voisines, alternées (reflets)
-    const tones = [0x4d7c8b, 0x568795, 0x47737f].map((t) => new THREE.Color(t));
-    const mix = (a: XZ, b: XZ, f: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * f, WATER_Y, a[1] + (b[1] - a[1]) * f);
+    const tones = [0x5b92a3, 0x659eae, 0x54899a];
+    const mix = (a: XZ, b: XZ, f: number): XZ => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
     for (let i = 0; i + 1 < line.length; i++)
-      for (let k = 0; k < 4; k++)
-        this.water.quad(mix(left[i], right[i], k / 4), mix(left[i + 1], right[i + 1], k / 4), mix(left[i + 1], right[i + 1], (k + 1) / 4), mix(left[i], right[i], (k + 1) / 4), tones[(i * 2 + k * k + (i % 3)) % 3], UP);
+      for (let k = 0; k < 4; k++) {
+        const tone = tones[(i * 2 + k * k + (i % 3)) % 3];
+        const p = mix(left[i], right[i], k / 4);
+        const q = mix(left[i + 1], right[i + 1], (k + 1) / 4);
+        this.blocks.floor(p, mix(left[i + 1], right[i + 1], k / 4), q, WATER_Y, tone);
+        this.blocks.floor(p, q, mix(left[i], right[i], (k + 1) / 4), WATER_Y, tone);
+      }
     // murs de quai (vus depuis l'eau) et berges
     for (const [edge, side] of [[left, -1], [right, 1]] as const) {
       const outer = ribbonEdges(line, CANAL_HALF + 12)[side < 0 ? 'left' : 'right'];
@@ -263,12 +267,12 @@ export class LilleVille {
   private freeGreen(x: number, z: number, m: number): boolean {
     if (this.lat(x, z) < this.W + m || inWater(x, z, m) || this.onPath(x, z, 1.2)) return false;
     for (const q of this.moatPath) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 49) return false;
-    return !this.solid.some((s) => inPolygon(s, x, z));
+    return !this.solid.at(x, z);
   }
 
   park(): void {
     const { kit, rand } = this;
-    addCitadelle({ kit, blocks: this.blocks, water: this.water, ground: this.ground, rand });
+    addCitadelle({ kit, blocks: this.blocks, ground: this.ground, rand });
     this.foire();
 
     const plant = (x: number, z: number, sc: number, m = 2.4): boolean => {
@@ -361,16 +365,16 @@ export class LilleVille {
   private foire(): void {
     const { kit } = this;
     addWheelStand(kit, kit.frame(WHEEL.x, LAND_Y, WHEEL.z, WHEEL.yaw), WHEEL.axle);
-    this.solid.push([[WHEEL.x - 8, WHEEL.z - 7], [WHEEL.x + 8, WHEEL.z - 7], [WHEEL.x + 8, WHEEL.z + 7], [WHEEL.x - 8, WHEEL.z + 7]]);
+    this.solid.markPolygon([[WHEEL.x - 8, WHEEL.z - 7], [WHEEL.x + 8, WHEEL.z - 7], [WHEEL.x + 8, WHEEL.z + 7], [WHEEL.x - 8, WHEEL.z + 7]]);
     const tents: ReadonlyArray<readonly [number, number, number, number, number]> = [
       [-204, -160, 5, 0xd7263d, 0xf7f3ea], [-181, -140, 4.2, 0x2e62b5, 0xf0c419], [-206, -84, 5.2, 0xf0c419, 0xd7263d], [-182, -92, 4.4, 0x2f6b45, 0xf7f3ea], [-183, -52, 4.6, 0xd7263d, 0xf0c419],
     ];
     for (const [x, z, r, a, b] of tents) {
       addTent(kit, kit.frame(x, this.h(x, z), z), r, a, b);
-      this.solid.push([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]);
+      this.solid.markPolygon([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]);
     }
     friterie(kit, kit.frame(-181, this.h(-181, -116), -116, -Math.PI / 2));
-    this.solid.push([[-184, -120], [-179, -120], [-179, -112], [-184, -112]]);
+    this.solid.markPolygon([[-184, -120], [-179, -120], [-179, -112], [-184, -112]]);
   }
 
   // -------------------------------------------------------------------------
@@ -461,7 +465,7 @@ export class LilleVille {
 
   private addPerson(crowd: Crowd, x: number, z: number, yaw: number, mode: CrowdMode, look: CrowdLook = {}): boolean {
     if (this.lat(x, z) < this.W + 0.75 || inWater(x, z, 0.6)) return false;
-    if (this.solid.some((s) => inPolygon(s, x, z))) return false;
+    if (this.solid.at(x, z)) return false;
     crowd.add(x, this.h(x, z), z, yaw, mode, look);
     return true;
   }
@@ -521,9 +525,9 @@ export class LilleVille {
       if (Math.abs(x - 42) < 11) continue;
       this.stall(kit.frame(x, 0.03, -49, 0), tones[k % 4], south);
       this.stall(kit.frame(x + 2, 0.03, -37, Math.PI), tones[(k + 2) % 4]);
-      for (const [sx, sz] of [[x, -49], [x + 2, -37]]) this.solid.push([[sx - 2.5, sz - 1.3], [sx + 2.5, sz - 1.3], [sx + 2.5, sz + 1.3], [sx - 2.5, sz + 1.3]]);
+      for (const [sx, sz] of [[x, -49], [x + 2, -37]]) this.solid.markPolygon([[sx - 2.5, sz - 1.3], [sx + 2.5, sz - 1.3], [sx + 2.5, sz + 1.3], [sx - 2.5, sz + 1.3]]);
     }
-    const c = this.crowds.centre;
+    const c = this.crowds.place;
     this.walkers(c, [[-24, -43], [30, -43]], 26, 2.6);
     this.walkers(c, [[-20, -31], [32, -32]], 14, 1.6);
     this.walkers(c, [[-22, -55], [66, -55]], 24, 1.6);
@@ -537,16 +541,16 @@ export class LilleVille {
   life(at: (x: number, z: number) => number, ramps: ReadonlyArray<number>): void {
     const { kit } = this;
     const L = this.track.spline.length;
-    const C = this.crowds.centre;
+    const { place: C, vieux: X, vauban: B } = this.crowds;
     const K = this.crowds.parc;
     // départ et Grand-Place
     for (const side of [-1, 1] as const) {
       this.fans(C, L - 62, L + 52, side, 46);
       this.fans(C, 60, 190, side, side > 0 ? 40 : 34, side > 0 ? 1 : 2);
       // Vieux-Lille
-      this.fans(C, at(-36, -82), at(-140, -200), side, 42);
+      this.fans(X, at(-36, -82), at(-140, -200), side, 42);
       // ligne du Beffroi, plus serrés au grand tremplin
-      this.fans(C, ramps[1] - 22, ramps[1] + 46, side, 34);
+      this.fans(B, ramps[1] - 22, ramps[1] + 46, side, 34);
       this.fans(C, at(-98, 78), L - 66, side, 22);
       // remparts
       this.fans(K, ramps[0] - 26, ramps[0] + 44, side, 30, 2);
@@ -563,11 +567,11 @@ export class LilleVille {
     const v0 = at(-216, 12);
     const v1 = at(-189, 134);
     for (const side of [-1, 1] as const) {
-      this.walkers(C, this.kerb(v0, v1, side * (this.W + 5.4)), 24, 1.6);
-      this.fans(C, v0, v1, side, 14);
+      this.walkers(B, this.kerb(v0, v1, side * (this.W + 5.4)), 24, 1.6);
+      this.fans(B, v0, v1, side, 14);
     }
-    this.fans(C, at(-186, 168), at(-114, 168), 1, 26);
-    this.walkers(C, this.kerb(at(-186, 168), at(-114, 168), -(this.W + 3)), 8, 1);
+    this.fans(B, at(-186, 168), at(-114, 168), 1, 26);
+    this.walkers(B, this.kerb(at(-186, 168), at(-114, 168), -(this.W + 3)), 8, 1);
     for (const [s, side, tone] of [[v0 + 30, 1, 0xd7263d], [v0 + 38, 1, 0x2f6b45], [v0 + 84, -1, 0x2e62b5], [v0 + 92, -1, 0xf0c419]] as const) this.stall(this.frame(s, side * (this.W + 5.2)), tone, tone === 0x2f6b45);
 
     // parc : allées, halage, foire, porte Royale
@@ -590,10 +594,13 @@ export class LilleVille {
     });
   }
 
+  private axis: XZ[] | null = null;
+
   private nearestCanal(x: number, z: number): XZ {
     let best: XZ = CANAL[0];
     let bd = Infinity;
-    for (const p of smoothLine(CANAL, 3)) {
+    this.axis ??= smoothLine(CANAL, 3);
+    for (const p of this.axis) {
       const d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
       if (d < bd) {
         bd = d;
@@ -601,6 +608,28 @@ export class LilleVille {
       }
     }
     return best;
+  }
+
+  /** Habille les murs latéraux restés à nu aux extrémités des rangées de maisons. */
+  gables(houses: ReadonlyArray<{ foot: ReadonlyArray<XZ>; top: number }>): void {
+    let n = 0;
+    for (const { foot, top } of houses) {
+      const [fl, fr, br, bl] = foot;
+      for (const [a, b, o] of [[fr, br, fl], [bl, fl, fr]] as const) {
+        const mx = (a[0] + b[0]) / 2;
+        const mz = (a[1] + b[1]) / 2;
+        const w = Math.hypot(fr[0] - fl[0], fr[1] - fl[1]);
+        const front = a === fr ? a : b;
+        const ux = (front[0] - o[0]) / w;
+        const uz = (front[1] - o[1]) / w;
+        const near = houses.filter((h) => Math.abs(h.foot[0][0] - mx) + Math.abs(h.foot[0][1] - mz) < 28);
+        const hit = (d: number): boolean => near.some((h) => inPolygon(h.foot, mx + ux * d, mz + uz * d));
+        if (hit(1.6)) continue;
+        const open = !hit(3) && !hit(6) && !hit(9);
+        const e = (p: XZ): XZ => [p[0] + ux * 0.06, p[1] + uz * 0.06];
+        this.blocks.panel(e(a), e(b), LAND_Y, top, open && n++ % 2 === 0 ? 'pignonPub' : 'pignon');
+      }
+    }
   }
 
   /** Estaminets posés sur l'alignement des maisons du boulevard. */
