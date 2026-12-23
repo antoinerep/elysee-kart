@@ -214,5 +214,11 @@ void main() {
   m.name = 'lyon:night:faisceaux';
   m.frustumCulled = false; // orientés dans le vertex shader
   m.renderOrder = 7;
+  // qualité basse : un faisceau sur deux (les premiers de la liste)
+  const all = beams.length * SEG * 6;
+  const few = Math.ceil(beams.length / 2) * SEG * 6;
+  m.onBeforeRender = (renderer) => {
+    g.drawRange.count = renderer.shadowMap.enabled ? all : few;
+  };
   return m;
 }

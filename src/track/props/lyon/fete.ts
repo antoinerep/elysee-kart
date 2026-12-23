@@ -156,11 +156,6 @@ vec3 feteMotif( vec2 p, float motif, float tint ) {
   return feteTeinte( 0.55 + p.y * 0.004 ) * ( 0.15 + 0.5 * w * w );
 #endif
 }
-#else
-vec3 feteMotif( vec2 p, float motif, float tint ) {
-  if ( motif > 7.5 && motif < 8.5 ) return vFeteA.rgb * 0.5 * exp( -p.y * 0.16 );
-  return feteTeinte( tint + ( motif > 19.0 ? 0.02 * p.y : 0.0 ) + 0.18 * sin( uFeteT * 0.4 + tint * 40.0 ) ) * 0.6;
-}
 #endif
 `;
 
@@ -170,21 +165,42 @@ const zeros = (n: number): THREE.BufferAttribute => new THREE.BufferAttribute(ne
 /** Projette les motifs sur un matériau toon ; les monuments ont une réflexion minimale (verre et pierre sombre). */
 export function lightUp(mat: THREE.MeshToonMaterial, time: FeteTime, monument: boolean): void {
   const [floor, gain] = monument ? [0.16, 0.95] : [0, 0.5];
+  // qualité haute : motif au pixel ; qualité basse (pas d'ombres) : fondu de teintes au sommet, sans calcul au pixel
+  const VARY = '#ifdef USE_SHADOWMAP\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n#else\nvarying vec3 vFeteL;\n#endif\n';
+  const foot = (k: string, y: string): string => `( ${k} > 7.5 ? 1.0 : 0.3 + 0.7 * smoothstep( 2.0, 6.0, ${y} ) )`; // les vitrines et la rue restent calmes
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uFeteT = time;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aFete;\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n' + LIB)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFete = aFete.xy;\nvFeteK = aFete.zw;\nvFeteA = vec4( feteTeinte( aFete.w ), feteHash( aFete.w * 91.7 ) );\nvFeteB = feteTeinte( aFete.w + 0.3 );');
+      .replace('#include <common>', `#include <common>\nattribute vec4 aFete;\n${VARY}${LIB}`)
+      .replace(
+        '#include <begin_vertex>',
+        [
+          '#include <begin_vertex>',
+          '#ifdef USE_SHADOWMAP',
+          'vFete = aFete.xy;',
+          'vFeteK = aFete.zw;',
+          'vFeteA = vec4( feteTeinte( aFete.w ), feteHash( aFete.w * 91.7 ) );',
+          'vFeteB = feteTeinte( aFete.w + 0.3 );',
+          '#else',
+          'vFeteL = vec3( 0.0 );',
+          'if ( aFete.z > 7.5 && aFete.z < 8.5 ) vFeteL = feteTeinte( aFete.w ) * 0.45 * exp( -aFete.y * 0.12 );',
+          'else if ( aFete.z > 0.5 ) vFeteL = feteTeinte( aFete.w + ( aFete.z > 19.0 ? aFete.z * 0.13 : 0.0 ) + 0.18 * sin( uFeteT * 0.4 + aFete.w * 40.0 ) ) * 0.6;',
+          `vFeteL *= ${foot('aFete.z', 'aFete.y')} * ${f(gain)};`,
+          '#endif',
+        ].join('\n'),
+      );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n${monument ? '#define FETE_MONUMENT\n' : ''}${LIB}${SHOW}`)
+      .replace('#include <common>', `#include <common>\n${VARY}${monument ? '#define FETE_MONUMENT\n' : ''}${LIB}${SHOW}`)
       .replace(
         '#include <emissivemap_fragment>',
         [
           '#include <emissivemap_fragment>',
-          'if ( vFeteK.x > 0.5 ) {',
-          `  float pied = vFeteK.x > 7.5 ? 1.0 : 0.3 + 0.7 * smoothstep( 2.0, 6.0, vFete.y );`, // les vitrines et la rue restent calmes
-          `  totalEmissiveRadiance += max( diffuseColor.rgb, vec3( ${f(floor)} ) ) * feteMotif( vFete, vFeteK.x, vFeteK.y ) * pied * ${f(gain)};`,
-          '}',
+          '#ifdef USE_SHADOWMAP',
+          'if ( vFeteK.x > 0.5 )',
+          `  totalEmissiveRadiance += max( diffuseColor.rgb, vec3( ${f(floor)} ) ) * feteMotif( vFete, vFeteK.x, vFeteK.y ) * ${foot('vFeteK.x', 'vFete.y')} * ${f(gain)};`,
+          '#else',
+          `totalEmissiveRadiance += max( diffuseColor.rgb, vec3( ${f(floor)} ) ) * vFeteL;`,
+          '#endif',
         ].join('\n'),
       );
   };
@@ -387,6 +403,10 @@ export function lightWater(mat: THREE.MeshToonMaterial, time: FeteTime): void {
       '#include <emissivemap_fragment>',
       [
         '#include <emissivemap_fragment>',
+        '#ifndef USE_SHADOWMAP', // qualité basse : bandes de couleur le long des quais, sans rayon réfléchi
+        `float bord = smoothstep( 5.0, 16.0, abs( vFeteP.x - ( vFeteP.x < 40.0 ? ${f(SAONE.x)} : ${f(RHONE.x)} ) ) );`,
+        'totalEmissiveRadiance += feteTeinte( floor( vFeteP.z * 0.1 ) * 0.37 ) * sin( 3.1416 * fract( vFeteP.z * 0.1 ) ) * bord * ( 0.2 + 0.08 * sin( vFeteP.x * 2.0 + vFeteP.z + uFeteT ) );',
+        '#else',
         '{',
         '  float t = uFeteT;',
         '  vec3 v = normalize( vFeteP - cameraPosition );',
@@ -403,6 +423,7 @@ export function lightWater(mat: THREE.MeshToonMaterial, time: FeteTime): void {
         '  vec3 light = wash * 0.9 + feteTeinte( floor( q.z ) * 0.2 ) * dots * 0.7;',
         '  totalEmissiveRadiance += light * bank * ( 0.3 + 0.7 * pow( 1.0 - clamp( -v.y, 0.0, 1.0 ), 3.0 ) );',
         '}',
+        '#endif',
       ].join('\n'),
     );
   };

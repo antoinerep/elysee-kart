@@ -226,7 +226,8 @@ export function applyLyonNight(
   for (let i = 0; i < 5; i++)
     beams.push({ x: BASILICA_POS.x - 34, y: hill + 3, z: BASILICA_POS.z - 24 + i * 12, az: Math.PI / 2 + (2 - i) * 0.42, swing: 0.4, el: 0.95 + (i % 2) * 0.2, len: 260, color: tones[(i + 1) % 5], phase: i * 0.21 });
   for (const b of beams) field.add(LIGHT.ampoule, b.x, b.y, b.z, 1.6, b.color, b.phase);
-  const sky = skyBeams(beams, time);
+  // un sur deux d'abord : la qualité basse n'en garde que la première moitié
+  const sky = skyBeams([...beams.filter((_, i) => i % 2 === 0), ...beams.filter((_, i) => i % 2 === 1)], time);
 
   track.decor.add(field.build(time), pools, sky);
   track.addUpdater((_dt, now) => {
