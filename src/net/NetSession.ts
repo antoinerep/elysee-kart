@@ -18,6 +18,7 @@ import {
   NET_RELAY_STATE_INTERVAL,
   NET_RETURN_DELAY,
   NET_START_DELAY,
+  NET_STALL_MIN,
   NET_TIMEOUT,
   RACE_RACERS,
 } from '../physics/tuning';
@@ -188,6 +189,7 @@ export class NetSession {
   private readonly peers = new Map<string, PeerRuntime>();
   private hostPeer = '';
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastTick = 0;
   private lastPing = 0;
   private lastRelayState = 0;
   private readonly pingBuf = new ArrayBuffer(32);
@@ -976,9 +978,21 @@ export class NetSession {
     return (this.transport.timeout?.(id) ?? NET_TIMEOUT) * 1000;
   }
 
+  /**
+   * Page figée (chargement, capture, veille) : les paquets reçus entre-temps attendent encore d'être lus.
+   * Ce temps n'est pas un silence de l'autre poste, on le retire du délai d'expiration.
+   */
+  private forgiveStall(now: number): void {
+    const gap = this.lastTick > 0 ? now - this.lastTick : 0;
+    this.lastTick = now;
+    if (gap < NET_STALL_MIN * 1000) return;
+    for (const p of this.peers.values()) p.lastHeard = Math.min(now, p.lastHeard + gap);
+  }
+
   private tick(): void {
     if (this.closed) return;
     const now = this.now();
+    this.forgiveStall(now);
     if (now - this.lastPing >= NET_PING_INTERVAL * 1000) {
       this.lastPing = now;
       const len = encodePing(this.pingBuf, now);
