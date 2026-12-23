@@ -3,52 +3,54 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LANGS, LANG_KEY, fmtFixed, fmtPercent, format, getLang, ordinal, resolveLang, setMessages, t, type Messages } from '../../src/i18n';
 import { fr } from '../../src/i18n/fr';
 import { en } from '../../src/i18n/en';
-import hudFr from '../../src/i18n/fr/hud';
-import hudEn from '../../src/i18n/en/hud';
+import { de } from '../../src/i18n/de';
 import { content as contentEn } from '../../src/i18n/content/en';
+import { content as contentDe } from '../../src/i18n/content/de';
 import { initLang } from '../../src/i18n/load';
-import { bubbleText, isRealQuote, quoted, subtitleText } from '../../src/i18n/lines';
+import { announcementSubtitle, bubbleText, isRealQuote, quoted, spokenSubtitle, subtitleText } from '../../src/i18n/lines';
 import { eventLabel } from '../../src/i18n/labels';
 import { playerName, roomName, wireText } from '../../src/i18n/wire';
 import { generateRoomName } from '../../src/net/lobbyAnnounce';
 import { GENERIC_EMOTES } from '../../src/net/emotes';
 import { TEAM_LOBBY_TEXTS, provisionalLine } from '../../src/ui/teamTexts';
-import { VERIFIED_QUOTES, VOICE_LINES } from '../../src/data/voiceLines';
-import { NEWS_LINES, NEWS_TRACKS, SIGNATURE_LINES, SIG_NAME_HIDDEN } from '../../src/data/newsLines';
+import { ANNOUNCER_LINES, HIT_LABEL_NAMES, VERIFIED_QUOTES, VOICE_LINES, VOICE_PROFILES } from '../../src/data/voiceLines';
+import { NEWS_LINES, NEWS_TRACKS, cityPlace, zoneAt, SIGNATURE_LINES, SIG_NAME_HIDDEN } from '../../src/data/newsLines';
 import { CHARACTERS } from '../../src/data/characters';
 import { ITEM_LABELS } from '../../src/items/itemTuning';
 import { TRACK_REGISTRY } from '../../src/track/registry';
 
-const FR: Readonly<Record<string, string>> = { ...fr, ...hudFr };
-const EN: Readonly<Record<string, string>> = { ...en, ...hudEn };
+const FR: Readonly<Record<string, string>> = fr;
+const EN: Readonly<Record<string, string>> = en;
+const DE: Readonly<Record<string, string>> = de;
+const OTHERS = { en: EN, de: DE };
+const CONTENTS = { en: contentEn, de: contentDe };
 const KEYS = Object.keys(FR).sort();
 const params = (s: string): string[] => [...new Set([...s.matchAll(/\{(\w+)/g)].map((m) => m[1]))].sort();
 const english = (): void => setMessages('en', en as Messages, contentEn);
+const german = (): void => setMessages('de', de, contentDe);
 
 afterEach(() => setMessages('fr'));
 
 describe('dictionnaires', () => {
-  it('mêmes clés et mêmes paramètres en français et en anglais, aucune valeur vide', () => {
-    expect(LANGS).toEqual(['fr', 'en']); // l'allemand n'est pas proposé
-    expect(Object.keys(EN).sort()).toEqual(KEYS);
-    for (const k of KEYS) {
-      expect(EN[k].trim(), k).not.toBe('');
-      expect(params(EN[k]), k).toEqual(params(FR[k]));
-    }
-  });
-
-  it('mêmes balises HTML (un texte traduit ne casse pas la page)', () => {
+  it.each(Object.entries(OTHERS))('%s : mêmes clés, mêmes paramètres, mêmes balises et mêmes listes qu’en français, aucune valeur vide', (_l, D) => {
+    expect(LANGS).toEqual(['fr', 'en', 'de']);
     const tags = (s: string): string[] => [...s.matchAll(/<\/?[a-z]+/g)].map((m) => m[0]).sort();
-    for (const k of KEYS) expect(tags(EN[k]), k).toEqual(tags(FR[k]));
+    expect(Object.keys(D).sort()).toEqual(KEYS);
+    for (const k of KEYS) {
+      expect(D[k].trim(), k).not.toBe('');
+      expect(params(D[k]), k).toEqual(params(FR[k]));
+      expect(tags(D[k]), k).toEqual(tags(FR[k])); // un texte traduit ne casse pas la page
+    }
+    for (const k of ['ws.rndA', 'ws.rndB']) expect(D[k].split('|').length, k).toBe(FR[k].split('|').length);
   });
 
-  it('anglais : ni guillemets français, ni espace avant « ! ? : »', () => {
-    for (const k of KEYS) expect(EN[k], k).not.toMatch(/[«»]|\w [!?:](?!\w)/);
+  it('ni guillemets français, ni espace avant « ! ? : »', () => {
+    for (const k of KEYS) for (const D of [EN, DE]) expect(D[k], k).not.toMatch(/[«»]|\w [!?:](?!\w)/);
   });
 
-  it('chaque circuit a un nom dans les deux langues', () => {
+  it('chaque circuit a un nom dans les trois langues', () => {
     for (const e of TRACK_REGISTRY)
-      expect(EN[`city.${e.meta.id}`], e.meta.id).toBeTruthy(); // `track.*` absent : nom propre gardé tel quel
+      for (const D of [EN, DE]) expect(D[`city.${e.meta.id}`], e.meta.id).toBeTruthy(); // `track.*` absent : nom propre gardé tel quel
     // Le français des écrans est celui des circuits, au caractère près.
     for (const e of TRACK_REGISTRY) expect([FR[`city.${e.meta.id}`], FR[`track.${e.meta.id}`] ?? e.meta.name]).toEqual([e.meta.city, e.meta.name]);
   });
@@ -70,12 +72,13 @@ describe('formats', () => {
 });
 
 describe('langue initiale', () => {
-  it('mémorisée, sinon ?lang=, sinon navigateur (français pour fr*, anglais pour tout le reste)', () => {
+  it('mémorisée, sinon ?lang=, sinon navigateur (français pour fr*, allemand pour de*, anglais pour tout le reste)', () => {
     expect(resolveLang('en', '?lang=fr', 'fr')).toBe('en');
     expect(resolveLang(null, '?lang=en', 'fr-FR')).toBe('en');
     expect(resolveLang('xx', '?lang=xx', 'fr-CA')).toBe('fr');
-    expect(resolveLang('de', '?lang=de', 'de-AT')).toBe('en');
-    for (const l of ['en-US', 'de-DE', 'es-ES', 'ja', 'fro', '']) expect(resolveLang(null, '', l), l).toBe('en');
+    expect(resolveLang('de', '?lang=en', 'fr')).toBe('de');
+    for (const l of ['de', 'de-DE', 'de-AT', 'de-CH']) expect(resolveLang(null, '', l), l).toBe('de');
+    for (const l of ['en-US', 'es-ES', 'ja', 'fro', 'den', '']) expect(resolveLang(null, '', l), l).toBe('en');
   });
 
   it('démarrage : langue mémorisée chargée, <html lang> et titre suivent', async () => {
@@ -93,31 +96,62 @@ describe('fiches des pilotes', () => {
   it('chaque pilote est traduit, avec les mêmes valeurs chiffrées', () => {
     // Un nombre écrit avec virgule ou point, « 15 € » ou « €15 » : seule la valeur compte.
     const nums = (s: string): string[] => [...s.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => m[0].replace(',', '.')).filter((n) => n !== '49.3').sort(); // 49.3 : article expliqué en anglais
-    expect(Object.keys(contentEn.roster).sort()).toEqual(CHARACTERS.map((c) => c.id).sort());
-    for (const c of CHARACTERS) {
-      const r = contentEn.roster[c.signature.id];
-      expect(nums(r.description), c.id).toEqual(nums(c.signature.description));
-      expect(nums(r.short), c.id).toEqual(nums(c.signature.short ?? ''));
-      expect(r.short.startsWith(`${r.sig} — `), c.id).toBe(true);
+    for (const content of [contentEn, contentDe]) {
+      expect(Object.keys(content.roster).sort()).toEqual(CHARACTERS.map((c) => c.id).sort());
+      for (const c of CHARACTERS) {
+        const r = content.roster[c.signature.id];
+        expect(nums(r.description), c.id).toEqual(nums(c.signature.description));
+        expect(nums(r.short), c.id).toEqual(nums(c.signature.short ?? ''));
+        expect(r.short.startsWith(`${r.sig} — `), c.id).toBe(true);
+      }
     }
   });
 });
 
 describe('répliques', () => {
-  const lines = Object.values(VOICE_LINES).flatMap((v) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? [])]);
+  const lines = Object.values(VOICE_LINES).flatMap((v) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])]);
 
-  it('phrases des fiches et émotes traduites (répliques de course : étape 2)', () => {
-    // Pilote anglophone : ses répliques sont déjà en anglais.
-    const spoken = Object.values(VOICE_LINES).flatMap((v) => Object.keys(v.subtitles ?? {}));
-    const shown = [...CHARACTERS.flatMap((x) => x.catchphrase ?? []), ...Object.values(VOICE_LINES).flatMap((v) => [v.overtake[0], ...v.win]), ...GENERIC_EMOTES];
-    expect(shown.filter((l) => !contentEn.subtitles[l]?.trim() && !spoken.includes(l))).toEqual([]);
+  it('toutes les répliques, phrases des fiches et émotes sont traduites', () => {
+    const shown = [...CHARACTERS.flatMap((x) => x.catchphrase ?? []), ...lines, ...GENERIC_EMOTES];
+    for (const [l, c] of Object.entries(CONTENTS)) {
+      // Pilote qui parle déjà la langue affichée : sa réplique telle quelle.
+      const spoken = Object.entries(VOICE_LINES).flatMap(([id, v]) => [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])].filter((x) => (v.lang?.[x] ?? VOICE_PROFILES[id].lang).startsWith(l)));
+      expect(shown.filter((x) => !c.subtitles[x]?.trim() && !spoken.includes(x))).toEqual([]);
+    }
+  });
+
+  it('sous-titres : la réplique traduite, ou telle quelle si elle est déjà dans la langue affichée', () => {
+    expect(spokenSubtitle('washington', 'Row, gentlemen!')).toBe('Ramez, messieurs !');
+    english();
+    expect(spokenSubtitle('washington', 'Row, gentlemen!')).toBe('Row, gentlemen!');
+    expect(spokenSubtitle('royal', 'Il fallait être brave !')).toBe('You had to be brave!');
+    german();
+    expect(spokenSubtitle('washington', 'Row, gentlemen!')).toBe('Rudern, meine Herren!');
+    expect(spokenSubtitle('merkel', 'Wir schaffen das !')).not.toContain('Übersetzung');
+  });
+
+  it('annonceur : une traduction par variante, tout ce qui touche le joueur est nommé', () => {
+    for (const c of Object.values(CONTENTS)) {
+      expect(Object.keys(c.announcer).sort()).toEqual(Object.keys(ANNOUNCER_LINES).sort());
+      for (const [k, v] of Object.entries(ANNOUNCER_LINES)) {
+        const mine = c.announcer[k as keyof typeof ANNOUNCER_LINES];
+        expect(mine.length, k).toBe(v.length);
+        v.forEach((x, i) => expect(params(mine[i]).map((p) => (p === 'ord' ? 'n' : p)), `${k} ${i}`).toEqual(params(x)));
+      }
+      for (const n of Object.values(HIT_LABEL_NAMES)) expect(c.hitNames[n], n).toBeTruthy();
+    }
+    expect(announcementSubtitle('podium', '{n}e place, sur le podium !', { n: 2 })).toBeNull();
+    english();
+    expect(announcementSubtitle('podium', '{n}e place, sur le podium !', { n: 2 })).toBe('2nd place, on the podium!');
+    expect(announcementSubtitle('hitBy', 'Touché par {what} de {who} !', { what: 'la Douane', who: 'Léa' })).toBe('Hit by Customs from Léa!');
+    german();
+    expect(announcementSubtitle('blocked', 'Paré ! {what}', { what: 'Raute : retour à l’envoyeur !' })).toBe('Abgewehrt! Raute: zurück zum Absender!');
   });
 
   it('une vraie citation garde l’original, la traduction est signalée', () => {
     expect(VERIFIED_QUOTES.every((q) => isRealQuote(q.quote))).toBe(true);
-    {
-      english();
-      const word = 'translation:';
+    for (const [use, word] of [[english, 'translation:'], [german, 'Übersetzung:']] as const) {
+      use();
       const real = lines.filter(isRealQuote);
       expect(real.length).toBeGreaterThan(20);
       for (const q of real) {
@@ -141,7 +175,7 @@ describe('répliques', () => {
 describe('dépêches', () => {
   it('mêmes types, mêmes jetons disponibles, mêmes zones', () => {
     const tokens = (a: readonly string[]): string[] => params(a.join(' '));
-    for (const c of [contentEn]) {
+    for (const c of Object.values(CONTENTS)) {
       expect(Object.keys(c.newsLines).sort()).toEqual(Object.keys(NEWS_LINES).sort());
       for (const [k, v] of Object.entries(NEWS_LINES)) {
         const mine = c.newsLines[k as keyof typeof NEWS_LINES];
@@ -150,17 +184,36 @@ describe('dépêches', () => {
       }
       expect(Object.keys(c.signatureLines).sort()).toEqual(Object.keys(SIGNATURE_LINES).sort());
       for (const [k, v] of Object.entries(SIGNATURE_LINES)) for (const x of tokens(c.signatureLines[k])) expect(tokens(v)).toContain(x);
-      for (const [k, v] of Object.entries(NEWS_TRACKS)) expect(c.newsPlaces[k].zones.length, k).toBe(v.zones.length);
+      // Lieux : mêmes circuits, une traduction par zone, dans le même ordre (un lieu revient sous le même nom).
+      expect(Object.keys(c.newsPlaces).sort()).toEqual(Object.keys(NEWS_TRACKS).sort());
+      for (const [k, v] of Object.entries(NEWS_TRACKS)) {
+        const zones = c.newsPlaces[k].zones;
+        expect(zones.length, k).toBe(v.zones.length);
+        const seen = new Map<string, string>();
+        v.zones.forEach(([, name], i) => {
+          expect(zones[i], `${k} ${name}`).toBe(seen.get(name) ?? zones[i]);
+          seen.set(name, zones[i]);
+        });
+        expect(new Set(zones).size, k).toBe(seen.size);
+      }
     }
   });
 
+  it('le lieu suit la position sur le circuit, dans la langue affichée', () => {
+    expect([zoneAt('berlin', 0.46), cityPlace('berlin')]).toEqual(['à Checkpoint Charlie', 'à Berlin']);
+    english();
+    expect([zoneAt('berlin', 0.46), cityPlace('berlin'), zoneAt('nulle part', 0.5)]).toEqual(['at Checkpoint Charlie', 'in Berlin', 'in a corner']);
+    german();
+    expect([zoneAt('marseille', 0.62), cityPlace('bruxelles'), cityPlace('nulle part')]).toEqual(['auf der Corniche', 'in Brüssel', 'auf der Strecke']);
+  });
+
   it('garde-fous : sujets exclus, pas de pronom genré, mesure de Le Pen jamais nommée', () => {
-    const all = [contentEn].flatMap((c) => [...Object.values(c.newsLines).flat(), ...Object.values(c.signatureLines).flat()]);
+    const all = Object.values(CONTENTS).flatMap((c) => [...Object.values(c.newsLines).flat(), ...Object.values(c.signatureLines).flat()]);
     for (const l of all) {
       expect(l).not.toMatch(/(?<!\p{L})(he|she|his|her|him|er|seine?[nmrs]?|ihre?[nmrs]?)(?!\p{L})/iu);
       expect(l).not.toMatch(/customs|border|migra|church|mosque|\bcourt\b|prison|\bzoll|\bgrenz|kirche|gericht|gefängnis|religio|famil|krank/i);
     }
-    for (const id of SIG_NAME_HIDDEN) for (const c of [contentEn]) for (const l of c.signatureLines[id]) expect(l).not.toContain('{sig}');
+    for (const id of SIG_NAME_HIDDEN) for (const c of Object.values(CONTENTS)) for (const l of c.signatureLines[id]) expect(l).not.toContain('{sig}');
   });
 });
 
@@ -174,6 +227,7 @@ describe('identifiants échangés → texte affiché', () => {
     expect(eventLabel('TOUR 2/3')).toBe('LAP 2/3');
     expect(eventLabel("Étoiles d'Europe !")).toBe('Stars of Europe!');
     expect(eventLabel('3')).toBe('3');
+    for (const l of ['Pouvoir armé : il part au poser !', 'Livraison du Coucou !', 'PETIT TURBO !']) expect(eventLabel(l)).not.toBe(l);
     for (const l of Object.values(ITEM_LABELS)) expect(eventLabel(`${l} !`)).toMatch(/\w!$/);
   });
 
@@ -195,10 +249,10 @@ describe('identifiants échangés → texte affiché', () => {
 
 // ───────────────────────── Textes français encore en dur ─────────────────────────
 
-/** Affichage en course (étape 2), données françaises traduites à l'affichage, ou fichiers sans texte d'interface. */
+/** Données françaises traduites à l'affichage, ou fichiers sans texte d'interface. */
 const PENDING = [
-  // étape 2 : textes de la course, tutoriel, bandeau d'info, bataille
-  'ui/Hud.ts', 'ui/PowerHud.ts', 'ui/NewsTicker.ts', 'ui/BattleHud.ts', 'ui/TeamHud.ts', 'core/Game.ts', 'core/RaceManager.ts', 'tutorial/', 'battle/', 'ghost/', 'replay/', 'render/', 'items/', 'glide/', 'coins/', 'main.ts',
+  // libellés d'événements (identifiants du réseau, traduits par `eventLabel`)
+  'core/RaceManager.ts', 'items/ItemSystem.ts', 'items/itemTuning.ts', 'items/powers/', 'ghost/TimeTrialItems.ts',
   // sources françaises (traduites par `content/` et `names.ts`) et sorties publiques en français
   'data/', 'net/NetSession.ts', 'net/NetRace.ts', 'net/hybridTransport.ts', 'net/lobbyAnnounce.ts', 'net/lobbyDirectory.ts', 'net/relayLeg.ts', 'net/relayLinks.ts', 'net/relayWire.ts', 'net/rtcProbe.ts', 'net/transport.ts', 'net/trysteroTransport.ts', 'net/turn.ts',
   'feedback/digest.ts', 'mobile/swTemplate.ts',
@@ -212,6 +266,10 @@ const ALLOWED: readonly RegExp[] = [
   /^[ÉÈÇÀ]$/, // touches du clavier
   /^(La République, c’est moi|Ce t-shirt, je le mets|Je vais les attaquer|Ça porte bonheur|J’en ai encore sous|Je ne suis que la petite voix)/, // vraies répliques, traduites par `quoted`
   /^ ?ABCDEFGHIJKLMNOPQRSTUVWXYZ/,
+  /^(BattleRules non attachées|ghost: .*|characters : fusion de géométrie impossible|\[Élysée Kart\] Lien du fantôme :)$/, // erreurs internes, console
+  /^Plateau TV — Le Grand Débat$/, // nom interne de l'arène, jamais affiché
+  /^2 joueurs$/, // mode joint à un retour de joueur (identifiant, cf. `fb.mode.*`)
+  /^Calé$/, // début d'un libellé d'événement, comparé
   /^annulé$/, // erreur interne, jamais affichée
   /^(Retour de joueur|Modération des retours) Élysée Kart$/, // champ technique `alt` des événements publics
   /^(Bravo|Hein \?! Ha ha|Allez|Et voilà) !$/, // émotes : sources françaises, traduites par `subtitleText`

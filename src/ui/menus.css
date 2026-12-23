@@ -130,7 +130,7 @@
   touch-action: manipulation;
 }
 .overlay.title .title-foot .satire-link { font-style: italic; }
-/* Petit téléphone : pied de titre déjà plein en français, le choix de langue (« 🌐 EN ») passe sous le bouton du son. */
+/* Petit téléphone : pied de titre déjà plein, le choix de langue (« 🌐 FR ») passe sous le bouton du son. */
 .overlay.title .lang-code { display: none; }
 @media (max-width: 620px) {
   .overlay.title .lang-word { display: none; }
@@ -163,6 +163,10 @@
 .hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
 .hub-card b { font-weight: 900; }
 .hub-card small { font: 500 clamp(11px, 1.9dvh, 14px) / 1.25 system-ui, sans-serif; opacity: 0.85; text-shadow: none; }
+/* Langue : trois cartes basses, celle de la page cochée. */
+.overlay.hub-lang .hub-card { min-height: clamp(56px, 16dvh, 110px); }
+.overlay.hub-lang .hub-card :is(i, small) { display: none; }
+.overlay.hub-lang .hub-card[aria-pressed='true'] b::before { content: '✓ '; color: #ffd23f; }
 .hub-play .solo-btn { background: #ef4135; }
 .overlay.hub .solo-btn.selected { background: #ef4135; }
 .hub-tip { margin: clamp(6px, 1.6dvh, 14px) auto 0; min-height: 1.35em; font-size: clamp(11px, 1.9dvh, 14px); line-height: 1.35; }

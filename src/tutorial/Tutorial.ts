@@ -13,10 +13,11 @@ import type { GameEvent, ItemKind } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import { track } from '../analytics';
 import { emptySnapshot, TUTORIAL_STEPS, TutorialMachine, type TutorialChange, type TutorialSnapshot, type TutorialStepId } from './steps';
-import { controlLabels, noteText, releasePraise, STEP_TEXTS, type ControlLabels, type ControlScheme } from './texts';
+import { controlLabels, noteText, releasePraise, STEP_TEXTS, type TutorialSpeech, type ControlLabels, type ControlScheme } from './texts';
 import { TutorialOverlay } from './TutorialOverlay';
 import { setTutorialMark } from './storage';
 import type { KeyBindings } from '../core/keyBindings';
+import { t } from '../i18n';
 
 /** Objet donné à l'étape « Utiliser l'objet » si le joueur n'en a pas (boost, sans cible requise). */
 const TUTORIAL_GIFT_ITEM: ItemKind = 'coalition';
@@ -28,7 +29,8 @@ export interface TutorialHost {
   /** (Re)lance la course du tutoriel : entraînement (`final` = false) ou mini-course contre 3 bots lents. */
   startTutorialRace(final: boolean): void;
   /** Voix de l'annonceur (sous-titrée). */
-  say(text: string): void;
+  /** Phrase de l'annonceur : dite en français, affichée dans la langue du joueur. */
+  say(key: TutorialSpeech): void;
   resetKart(): void;
   /** Quitte le tutoriel : `play` → écran des pilotes, `menu` → titre. */
   leave(to: 'play' | 'menu'): void;
@@ -184,9 +186,9 @@ export class Tutorial {
       if (!ch.entered && !ch.finished) {
         // Félicitation brève (la prochaine étape arrive après TUTORIAL_PRAISE_TIME).
         const skipped = ch.outcome === 'skipped';
-        const text = ch.completed === 'release' ? releasePraise(ch.level ?? 0) : STEP_TEXTS[ch.completed].praise;
-        this.overlay.praise(text, skipped);
-        if (!skipped) this.host.say(text);
+        const key = ch.completed === 'release' ? releasePraise(ch.level ?? 0) : (`tuto.${ch.completed}.praise` as const);
+        this.overlay.praise(t(key), skipped);
+        if (!skipped) this.host.say(key);
       }
     }
     if (ch.note && this.labels) this.overlay.setNote(noteText(ch.note, this.labels));
@@ -212,9 +214,9 @@ export class Tutorial {
     this.overlay.setPractice(id !== 'race');
     const c = this.host.controls();
     const k = (this.labels = controlLabels(c.scheme, c.bindings, c.label, c.autoGas));
-    const t = STEP_TEXTS[id];
-    this.overlay.setStep(this.machine.index, this.machine.total, id, t.title, t.text(k), t.icon, k.skip, k.scheme === 'touch');
-    this.host.say(chained && id === 'release' ? 'Violet ! Relâche !' : t.voice);
+    const st = STEP_TEXTS[id];
+    this.overlay.setStep(this.machine.index, this.machine.total, id, st.title, st.text(k), st.icon, k.skip, k.scheme === 'touch');
+    this.host.say(chained && id === 'release' ? 'tuto.release.now' : `tuto.${id}.voice`);
   }
 
   private finish(): void {
@@ -227,7 +229,7 @@ export class Tutorial {
       TUTORIAL_STEPS.map((id) => ({ id, title: STEP_TEXTS[id].title, outcome: m.results.get(id) ?? null })),
       this.time,
     );
-    this.host.say('Bravo ! Tu es prêt pour la campagne.');
+    this.host.say('tuto.bravo');
   }
 
   /** Instantané de l'état du joueur (objet réutilisé, aucune allocation). */

@@ -14,10 +14,11 @@
 import * as THREE from 'three';
 import { makeSlogan, type SloganParts } from './slogans';
 import { track } from '../analytics';
+import { t } from '../i18n';
 
 export type PhotoFilter = 'normal' | 'sepia' | 'bw' | 'sat';
 export const PHOTO_FILTERS: readonly PhotoFilter[] = ['normal', 'sepia', 'bw', 'sat'];
-const FILTER_LABEL: Record<PhotoFilter, string> = { normal: 'Normal', sepia: 'Affiche', bw: 'N & B', sat: 'Saturé' };
+const FILTER_LABEL: Record<PhotoFilter, string> = { normal: t('photo.normal'), sepia: t('photo.poster'), bw: t('photo.bw'), sat: t('photo.vivid') };
 const FILTER_CSS: Record<PhotoFilter, string> = {
   normal: '',
   sepia: 'sepia(0.85) contrast(1.08) saturate(1.1)',
@@ -228,41 +229,41 @@ export class PhotoMode {
     const p = this.panel;
     const mini = document.createElement('div');
     mini.className = 'mini';
-    mini.innerHTML = '<span class="kb-only"><b>H</b> : panneau</span><span class="touch-only">☰ Réglages</span>';
+    mini.innerHTML = `<span class="kb-only">${t('photo.panel')}</span><span class="touch-only">${t('photo.panelTouch')}</span>`;
     mini.style.cursor = 'pointer';
     mini.addEventListener('click', () => this.togglePanel());
     p.appendChild(mini);
     const h = document.createElement('h3');
-    h.textContent = 'MODE PHOTO';
+    h.textContent = t('photo.title');
     p.appendChild(h);
-    const fr = this.row('Filtre');
+    const fr = this.row(t('photo.filter'));
     PHOTO_FILTERS.forEach((f, i) => this.filterBtns.push(this.button(fr, `<span class="kb-only">${i + 1} </span>${FILTER_LABEL[f]}`, () => this.setFilter(f))));
-    const ar = this.row('Affiche');
-    this.frameBtn = this.button(ar, '<span class="kb-only">V </span>Cadre', () => this.setFrame(!this.frame));
-    this.button(ar, '<span class="kb-only">T </span>Slogan', () => this.nextSlogan());
-    const cam = this.row('Orbite');
+    const ar = this.row(t('photo.poster'));
+    this.frameBtn = this.button(ar, `<span class="kb-only">V </span>${t('photo.frame')}`, () => this.setFrame(!this.frame));
+    this.button(ar, `<span class="kb-only">T </span>${t('photo.slogan')}`, () => this.nextSlogan());
+    const cam = this.row(t('photo.orbit'));
     this.holdButton(cam, '◀', 'yaw', -1);
     this.holdButton(cam, '▶', 'yaw', 1);
     this.holdButton(cam, '▲', 'height', 1);
     this.holdButton(cam, '▼', 'height', -1);
-    const zr = this.row('Zoom');
+    const zr = this.row(t('photo.zoom'));
     this.holdButton(zr, '+', 'zoom', -1);
     this.holdButton(zr, '−', 'zoom', 1);
     const fv = this.row('FOV');
     this.holdButton(fv, '<span class="kb-only">[ </span>−', 'fov', -1);
     this.holdButton(fv, '<span class="kb-only">] </span>+', 'fov', 1);
-    const rl = this.row('Roulis');
+    const rl = this.row(t('photo.roll'));
     this.holdButton(rl, '<span class="kb-only">, </span>↺', 'roll', -1);
     this.holdButton(rl, '<span class="kb-only">. </span>↻', 'roll', 1);
     const hr = this.row('HUD');
-    this.hudBtn = this.button(hr, 'masqué', () => this.setHudHidden(!this.hudHidden));
-    this.button(hr, '<span class="kb-only">H panneau</span><span class="touch-only">Réduire</span>', () => this.togglePanel());
+    this.hudBtn = this.button(hr, t('photo.hidden'), () => this.setHudHidden(!this.hudHidden));
+    this.button(hr, `<span class="kb-only">${t('photo.panelKey')}</span><span class="touch-only">${t('photo.collapse')}</span>`, () => this.togglePanel());
     const act = this.row('');
-    this.button(act, 'Photo PNG<span class="kb-only"> (Entrée)</span>', () => void this.save(), 'big');
-    this.button(act, 'Quitter<span class="kb-only"> (Échap)</span>', () => this.onExit?.());
+    this.button(act, t('photo.save'), () => void this.save(), 'big');
+    this.button(act, t('photo.quit'), () => this.onExit?.());
     const keys = document.createElement('div');
     keys.className = 'keys kb-only';
-    keys.textContent = 'Souris : glisser = orbite, molette = zoom · Flèches / ZQSD · + / − zoom · [ ] FOV · , . roulis';
+    keys.textContent = t('photo.help');
     p.appendChild(keys);
   }
 
@@ -380,7 +381,7 @@ export class PhotoMode {
 
   setHudHidden(v: boolean): void {
     this.hudHidden = v;
-    this.hudBtn.textContent = v ? 'masqué' : 'affiché';
+    this.hudBtn.textContent = v ? t('photo.hidden') : t('photo.shown');
     this.hudBtn.classList.toggle('sel', !v);
     this.onHudChange?.(v);
   }

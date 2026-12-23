@@ -77,4 +77,6 @@ export default {
   'custom.sigFallback': 'Special power.',
   'custom.sig1': '{sig}! My turn!',
   'custom.sig2': '{sig}! Make way for the newcomers!',
+  'ws.rndA': 'Captain|Turbo|Mrs|Mr|Doctor|Super|Uncle|Granny|Baron|Lady|Kid|Prof',
+  'ws.rndB': 'Bolide|Pistachio|Pickle|Crumpet|Brioche|Trifle|Moustache|Paprika|Custard|Croissant|Waffle|Quiche|Comet|Pétanque',
 } satisfies Record<keyof typeof fr, string>;

@@ -11,6 +11,7 @@
  * (« à Hambourg »), {n} rang/quantité, {sig} nom de signature, {pct} {delta} sondage, {d} écart (s),
  * {time} chrono, {sc} nom du raccourci.
  */
+import { langContent } from '../i18n/core';
 
 export type NewsKind =
   | 'start'
@@ -527,17 +528,23 @@ export function newsTrackKey(trackName: string): string {
   return 'inconnu';
 }
 
-/** Complément de lieu à la position `t` (0..1) du circuit. */
+/** Complément de lieu de la ville, dans la langue affichée. */
+export function cityPlace(trackKey: string): string {
+  const key = NEWS_TRACKS[trackKey] ? trackKey : 'inconnu';
+  return langContent()?.newsPlaces[key]?.city ?? NEWS_TRACKS[key].city;
+}
+
+/** Complément de lieu à la position `t` (0..1) du circuit, dans la langue affichée. */
 export function zoneAt(trackKey: string, t: number): string {
-  const info = NEWS_TRACKS[trackKey] ?? NEWS_TRACKS.inconnu;
-  const z = info.zones;
+  const key = NEWS_TRACKS[trackKey] ? trackKey : 'inconnu';
+  const z = NEWS_TRACKS[key].zones;
   const tt = t - Math.floor(t);
-  let label = z[0][1];
+  let at = 0;
   for (let i = 0; i < z.length; i++) {
-    if (z[i][0] <= tt) label = z[i][1];
+    if (z[i][0] <= tt) at = i;
     else break;
   }
-  return label;
+  return langContent()?.newsPlaces[key]?.zones[at] ?? z[at][1];
 }
 
 /** Variables d'un gabarit (toutes optionnelles). */

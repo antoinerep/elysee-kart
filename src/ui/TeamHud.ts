@@ -13,6 +13,9 @@ import { reducedMotionActive } from './a11yPrefs';
 import { driverPortrait } from './driverPortrait';
 import { gapLine, leadLine, startLine, TEAM_CHEVRONS, TEAM_NAMES, TEAM_SHORT, TEAM_TEXTS, teamChip, voteLine, winTitle } from './teamTexts';
 import './teams.css';
+import { ordinal, t as tr } from '../i18n';
+import { playerTag } from '../i18n/names';
+import { playerName } from '../i18n/wire';
 
 for (const t of TEAM_IDS) if (typeof document !== 'undefined') document.documentElement?.style?.setProperty?.(`--team-${t}`, TEAM_COLORS[t]);
 
@@ -67,7 +70,7 @@ export class TeamBand {
     const duo = locals.length > 1;
     for (const t of TEAM_IDS) {
       this.sides[t].classList.toggle('mine', !duo && locals[0]?.team === t);
-      this.tags[t].innerHTML = duo ? locals.map((r, i) => (r.team === t ? `<i class="p${i + 1}">J${i + 1}</i>` : '')).join('') : '';
+      this.tags[t].innerHTML = duo ? locals.map((r, i) => (r.team === t ? `<i class="p${i + 1}">${playerTag(i)}</i>` : '')).join('') : '';
     }
     this.show(false);
   }
@@ -175,12 +178,12 @@ export function teamResults(race: RaceManager, locals: readonly RacerState[]): {
     if (!r.team) continue;
     if (r.finished) total[r.team] += teamPoints(r.rank);
     const j = locals.indexOf(r);
-    const tag = duo && j >= 0 ? ` <span class="ptag p${j + 1}">J${j + 1}</span>` : '';
+    const tag = duo && j >= 0 ? ` <span class="ptag p${j + 1}">${playerTag(j)}</span>` : '';
     // En ligne : nom de famille et pseudo pour les joueurs des autres postes.
     const family = esc(familyName(r.character));
-    const who = r.isPlayer && j < 0 && r.displayName ? `${family} <span class="tm-who">${esc(r.displayName)}</span>` : `<span class="tm-full">${esc(r.character.name)}</span><span class="tm-family">${family}</span>${tag}`;
-    const time = r.finished ? `${race.isEstimated(id) ? '~' : ''}${formatTime(r.finishTime)}` : 'en course…';
-    rows[r.team] += `<tr class="${j >= 0 ? `me${j > 0 ? ' me-2' : ''}` : ''}"><td>${r.rank === 1 ? '1er' : `${r.rank}e`}</td><td class="tm-driver">${who}</td><td>${time}</td><td>${r.finished ? teamPoints(r.rank) : '…'}</td></tr>`;
+    const who = r.isPlayer && j < 0 && r.displayName ? `${family} <span class="tm-who">${esc(playerName(r.displayName))}</span>` : `<span class="tm-full">${esc(r.character.name)}</span><span class="tm-family">${family}</span>${tag}`;
+    const time = r.finished ? `${race.isEstimated(id) ? '~' : ''}${formatTime(r.finishTime)}` : tr('hud.racing');
+    rows[r.team] += `<tr class="${j >= 0 ? `me${j > 0 ? ' me-2' : ''}` : ''}"><td>${ordinal(r.rank)}</td><td class="tm-driver">${who}</td><td>${time}</td><td>${r.finished ? teamPoints(r.rank) : '…'}</td></tr>`;
   }
   const won: TeamId = total.gauche > total.droite ? 'gauche' : 'droite';
   const lines: string[] = [];
@@ -188,7 +191,7 @@ export function teamResults(race: RaceManager, locals: readonly RacerState[]): {
     lines.push(`<p class="tm-line">${gapLine(total[won] - total[otherTeam(won)])}</p>`);
     const lost = locals.filter((r) => r.team !== won);
     // Deux adversaires sur le même écran : la consolation ne s'adresse qu'au battu.
-    if (lost.length > 0) lines.push(`<p class="tm-line tm-lost">${duo && lost.length === 1 ? `J${locals.indexOf(lost[0]) + 1} : ` : ''}${TEAM_TEXTS.lost}</p>`);
+    if (lost.length > 0) lines.push(`<p class="tm-line tm-lost">${duo && lost.length === 1 ? tr('net.fin.who', { tag: playerTag(locals.indexOf(lost[0])) }) : ''}${TEAM_TEXTS.lost}</p>`);
   } else if (locals.length > 0 && locals.every((r) => r.finished)) {
     lines.push(`<p class="tm-line">${voteLine(teamPoints(locals[0].rank), duo ? teamPoints(locals[1].rank) : undefined)}</p>`);
   }

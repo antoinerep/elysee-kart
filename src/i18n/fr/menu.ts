@@ -131,10 +131,6 @@ export default {
   'variant.night': 'Nuit — Fête des Lumières',
   'variant.rain': 'Sous la pluie',
   'variant.strike': 'Jour de grève',
-  'lang.other': 'English',
-  'lang.otherHint': 'Switch to English',
-  'lang.card': 'Langue / Language',
-  'lang.cardHint': 'Français · switch to English',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',
@@ -226,4 +222,6 @@ export default {
   'team.gapWide': 'Pas besoin de second tour.',
   'pause.kb': '<kbd>Échap</kbd> / <kbd>P</kbd> pour reprendre · <kbd>R</kbd> replacer le kart',
   'pause.touch': 'Touche « Reprendre » pour repartir',
+  'lang.title': 'Langue',
+  'lang.any': 'Langue / Language / Sprache',
 } as const;

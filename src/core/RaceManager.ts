@@ -34,6 +34,7 @@ import { humanColor } from './humans';
 import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState } from './wrongWay';
 import { PackController } from '../ai/packControl';
 import { BOT_PACK_GAP_SPEED_FRAC } from '../ai/aiTuning';
+import { playerTag } from '../i18n/names';
 
 export interface RaceOptions {
   playerCharacterId: string;
@@ -292,7 +293,7 @@ export class RaceManager {
       _fwd.copy(slot.forward);
       kart.reset(_pos, Math.atan2(_fwd.x, _fwd.z));
       if (lineup) kart.team = lineup.teams[id];
-      const label = human ? (opts.humanLabels?.[id] ?? (humans > 1 ? { name: `J${id + 1}`, color: humanColor(id) } : undefined)) : undefined;
+      const label = human ? (opts.humanLabels?.[id] ?? (humans > 1 ? { name: playerTag(id), color: humanColor(id) } : undefined)) : undefined;
       const racer: RacerState = {
         id,
         isPlayer: human,

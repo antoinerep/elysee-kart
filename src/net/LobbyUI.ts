@@ -308,7 +308,7 @@ export class LobbyUI {
     this.duoName = el('input', '', n2);
     this.duoName.type = 'text';
     this.duoName.maxLength = NET_NAME_MAX;
-    this.duoName.placeholder = 'J2';
+    this.duoName.placeholder = playerTag(1);
     this.duoName.dataset.testid = 'net-duo-name';
     this.duoName.value = load(NAME2_KEY, '');
     const l2 = el('label', '', fields, DUO_TEXT.screen);
@@ -555,7 +555,7 @@ export class LobbyUI {
     const want = firstFreeCharacter(load(CHAR2_KEY, ''), new Set([load(CHAR_KEY, 'philippe')]));
     const first = load(CHAR_KEY, 'philippe');
     this.pickers[1].setMine(want);
-    this.pickers[1].setTaken((c) => (c.id === first ? 'J1' : null));
+    this.pickers[1].setTaken((c) => (c.id === first ? playerTag(0) : null));
     this.showMine(1, want);
   }
 

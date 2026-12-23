@@ -16,11 +16,22 @@ export const GENERIC_EMOTES: readonly string[] = ['Bravo !', 'Hein ?! Ha ha !'];
 
 /** Les 2 répliques « émote » d'un pilote (1re réplique de dépassement, 1re de victoire différente). */
 export function pilotEmotes(charId: string): [string, string] {
+  const [a, b] = emotePair(charId);
+  // Affichées, pas dites : en français, même pour un pilote qui parle une autre langue.
+  return getLang() === 'fr' ? [subtitleFor(charId, a), subtitleFor(charId, b)] : [subtitleText(a), subtitleText(b)];
+}
+
+function emotePair(charId: string): [string, string] {
   const v = VOICE_LINES[charId];
   const a = v?.overtake[0] ?? 'Allez !';
   const b = v?.win.find((x) => x !== a) ?? v?.overtake[1] ?? 'Et voilà !';
-  // Affichées, pas dites : en français, même pour un pilote qui parle une autre langue.
-  return getLang() === 'fr' ? [subtitleFor(charId, a), subtitleFor(charId, b)] : [subtitleText(a), subtitleText(b)];
+  return [a, b];
+}
+
+/** Ce que la voix dit : la réplique d'origine (en français, le texte affiché, comme depuis toujours). */
+export function emoteSpoken(charId: string, i: number): string {
+  if (getLang() === 'fr') return emoteText(charId, i);
+  return i < 2 ? emotePair(charId)[i] : GENERIC_EMOTES[i - 2];
 }
 
 /** Texte de l'émote `i` (0..3) pour le pilote `charId` ; '' si index invalide. */

@@ -28,7 +28,7 @@ import { ClockSync } from './clock';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
 import { canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, seatCount, takenChars, type SeatDuo } from './seats';
 import { chooseTeam, driverOpen, enterTeams, fitPlace, lobbyPlaces, parseLineup, parseMode, parseTeam, type NetMode, type TeamPlace } from './teamLobby';
-import { EmoteLimiter, emoteText } from './emotes';
+import { EmoteLimiter, emoteSpoken, emoteText } from './emotes';
 import { humanColor, teamHumanColor } from '../core/humans';
 import { teamScore } from '../core/teams';
 import { provisionalLine, TEAM_LOBBY_TEXTS } from '../ui/teamTexts';
@@ -49,7 +49,7 @@ export interface NetGameApi {
   notify(text: string): void;
   readonly createBotBrain?: BotBrainFactory;
   /** Émote : bulle au-dessus du kart local `racerId` + voix (optionnel). */
-  showEmote?(racerId: number, text: string): void;
+  showEmote?(racerId: number, text: string, spoken: string): void;
   /** Ligne d'info du tableau final (compte à rebours du retour au salon) ; '' = masquée. */
   setNetResultsNote?(text: string): void;
   /** Des joueurs roulent-ils encore ? (boutons du classement provisoire) */
@@ -803,7 +803,7 @@ export class NetSession {
     if (!text || (!self && !this.showOthersEmotes)) return;
     // Id local du kart : hôte = global ; invité = permutation de la course (mes karts = 0, 1).
     const racerId = slot < 0 || !this.inRaceLocal ? -1 : this.isHost ? slot : (this.toLocal[slot] ?? -1);
-    if (racerId >= 0) this.game.showEmote?.(racerId, text);
+    if (racerId >= 0) this.game.showEmote?.(racerId, text, emoteSpoken(char, i));
     this.onEmote(name, text, { self, charId: char, racerId, index: i });
   }
 

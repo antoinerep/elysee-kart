@@ -3,6 +3,7 @@
  * des étapes (consigne courte, voix de l'annonceur, félicitation, remarques de réessai). Pur : testable.
  */
 import type { KeyBindings } from '../core/keyBindings';
+import { t } from '../i18n';
 import type { TutorialNote, TutorialStepId } from './steps';
 
 export type ControlScheme = 'keyboard' | 'gamepad' | 'touch';
@@ -30,12 +31,12 @@ export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | nul
   if (scheme === 'touch') {
     return {
       scheme,
-      accel: autoGas ? 'le gaz automatique' : kbd('GAZ'),
-      steer: 'le joystick',
-      drift: kbd('DRIFT'),
-      item: kbd('OBJET'),
-      signature: kbd('SIGNATURE'),
-      reset: kbd('↺ Replacer'),
+      accel: autoGas ? t('tuto.autoGas') : kbd(t('touch.gas')),
+      steer: t('tuto.joystick'),
+      drift: kbd(t('touch.drift')),
+      item: kbd(t('touch.item')),
+      signature: kbd(t('touch.signature')),
+      reset: kbd(t('touch.reset')),
       skip: '',
     };
   }
@@ -43,7 +44,7 @@ export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | nul
     return {
       scheme: 'gamepad',
       accel: kbd('RT') + ' / ' + kbd('A'),
-      steer: 'le stick gauche',
+      steer: t('tuto.leftStick'),
       drift: kbd('RB'),
       item: kbd('X'),
       signature: kbd('Y'),
@@ -54,7 +55,7 @@ export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | nul
   const first = (codes: readonly string[]): string => kbd(label(codes[0] ?? ''));
   return {
     scheme,
-    accel: autoGas ? 'le gaz automatique' : first(bindings.up),
+    accel: autoGas ? t('tuto.autoGas') : first(bindings.up),
     steer: first(bindings.left) + ' ' + first(bindings.right),
     drift: first(bindings.drift),
     item: first(bindings.item),
@@ -78,87 +79,87 @@ export interface StepText {
 
 export const STEP_TEXTS: Record<TutorialStepId, StepText> = {
   drive: {
-    title: 'Accélérer et tourner',
-    text: (k) => `Accélère avec ${k.accel} et tourne avec ${k.steer}.`,
-    voice: 'Bienvenue à l’Élysée ! Accélère et prends le volant.',
-    praise: 'Belle conduite !',
+    title: t('tuto.drive.title'),
+    text: (k) => t('tuto.drive.text', { accel: k.accel, steer: k.steer }),
+    voice: t('tuto.drive.voice'),
+    praise: t('tuto.drive.praise'),
     icon: '🏎️',
   },
   drift: {
-    title: 'Drift',
-    text: (k) => `En virage, <b>maintiens</b> ${k.drift} en tournant pour glisser.`,
-    voice: 'Maintenant, le drift : maintiens le bouton en tournant.',
-    praise: 'Ça glisse !',
+    title: t('tuto.drift.title'),
+    text: (k) => t('tuto.drift.text', { drift: k.drift }),
+    voice: t('tuto.drift.voice'),
+    praise: t('tuto.drift.praise'),
     icon: '💨',
   },
   charge: {
-    title: 'Charger le mini-turbo',
-    text: (k) => `Garde ${k.drift} : étincelles <b class="tuto-blue">bleues</b> → <b class="tuto-orange">orange</b> → <b class="tuto-violet">violettes</b>.`,
-    voice: 'Tiens le drift : bleu, orange, puis violet !',
-    praise: 'Violet !',
+    title: t('tuto.charge.title'),
+    text: (k) => t('tuto.charge.text', { drift: k.drift }),
+    voice: t('tuto.charge.voice'),
+    praise: t('tuto.charge.praise'),
     icon: '✨',
   },
   release: {
-    title: 'Relâcher !',
-    text: (k) => `Relâche ${k.drift} pour déclencher le mini-turbo.`,
-    voice: 'Relâche !',
-    praise: 'Mini-turbo !',
+    title: t('tuto.release.title'),
+    text: (k) => t('tuto.release.text', { drift: k.drift }),
+    voice: t('tuto.release.voice'),
+    praise: t('tuto.release.praise'),
     icon: '🚀',
   },
   pad: {
-    title: 'Pad de boost',
-    text: () => 'Roule sur un <b>pad turquoise</b> (flèches au sol) pour un coup de boost.',
-    voice: 'Vise les flèches turquoise au sol.',
-    praise: 'Boost !',
+    title: t('tuto.pad.title'),
+    text: () => t('tuto.pad.text'),
+    voice: t('tuto.pad.voice'),
+    praise: t('tuto.pad.praise'),
     icon: '⏩',
   },
   trick: {
-    title: 'Tremplin et figure',
-    text: (k) => `Saute d’un <b>tremplin</b> et appuie sur ${k.drift} en l’air pour une figure.`,
-    voice: 'Tremplin en vue : une figure en l’air !',
-    praise: 'Quelle figure !',
+    title: t('tuto.trick.title'),
+    text: (k) => t('tuto.trick.text', { drift: k.drift }),
+    voice: t('tuto.trick.voice'),
+    praise: t('tuto.trick.praise'),
     icon: '🤸',
   },
   landing: {
-    title: 'Atterrissage',
-    text: () => 'Termine la figure <b>avant</b> de toucher le sol : boost à l’atterrissage.',
-    voice: 'Et on atterrit proprement !',
-    praise: 'Atterrissage parfait !',
+    title: t('tuto.landing.title'),
+    text: () => t('tuto.landing.text'),
+    voice: t('tuto.landing.voice'),
+    praise: t('tuto.landing.praise'),
     icon: '🛬',
   },
   box: {
-    title: 'Boîte à objets',
-    text: () => 'Traverse une <b>boîte « ? »</b> pour tirer un objet.',
-    voice: 'Ramasse une boîte surprise.',
-    praise: 'Objet en poche !',
+    title: t('tuto.box.title'),
+    text: () => t('tuto.box.text'),
+    voice: t('tuto.box.voice'),
+    praise: t('tuto.box.praise'),
     icon: '❓',
   },
   item: {
-    title: 'Utiliser l’objet',
-    text: (k) => `Utilise ton objet avec ${k.item}.`,
-    voice: 'Utilise ton objet !',
-    praise: 'Bien joué !',
+    title: t('tuto.item.title'),
+    text: (k) => t('tuto.item.text', { item: k.item }),
+    voice: t('tuto.item.voice'),
+    praise: t('tuto.item.praise'),
     icon: '🎁',
   },
   signature: {
-    title: 'Signature',
-    text: (k) => `Ta jauge de signature est <b>pleine</b> : déclenche ton coup spécial avec ${k.signature}.`,
-    voice: 'Jauge pleine ! Lance ta signature.',
-    praise: 'Coup de maître !',
+    title: t('tuto.signature.title'),
+    text: (k) => t('tuto.signature.text', { signature: k.signature }),
+    voice: t('tuto.signature.voice'),
+    praise: t('tuto.signature.praise'),
     icon: '⭐',
   },
   reset: {
-    title: 'Se replacer',
-    text: (k) => `Perdu ou coincé ? ${k.reset} te replace sur la piste. Essaie !`,
-    voice: 'Coincé ? Replace-toi sur la piste.',
-    praise: 'Te revoilà !',
+    title: t('tuto.reset.title'),
+    text: (k) => t('tuto.reset.text', { reset: k.reset }),
+    voice: t('tuto.reset.voice'),
+    praise: t('tuto.reset.praise'),
     icon: '🚁',
   },
   race: {
-    title: 'Mini-course',
-    text: () => 'Un tour contre 3 rivaux tranquilles. Utilise tout ce que tu as appris !',
-    voice: 'Dernière épreuve : un tour contre trois rivaux. Bonne chance !',
-    praise: 'Arrivée !',
+    title: t('tuto.race.title'),
+    text: () => t('tuto.race.text'),
+    voice: t('tuto.race.voice'),
+    praise: t('tuto.race.praise'),
     icon: '🏁',
   },
 };
@@ -167,19 +168,22 @@ export const STEP_TEXTS: Record<TutorialStepId, StepText> = {
 export function noteText(n: TutorialNote, k: ControlLabels): string {
   switch (n) {
     case 'driftShort':
-      return `Presque ! Garde ${k.drift} enfoncé plus longtemps.`;
+      return t('tuto.note.driftShort', { drift: k.drift });
     case 'chargeShort':
-      return 'Pas encore violet : tiens le drift plus longtemps, ça repart.';
+      return t('tuto.note.chargeShort');
     case 'releaseLost':
-      return `Le drift s’est arrêté : recommence et relâche ${k.drift} au violet.`;
+      return t('tuto.note.releaseLost', { drift: k.drift });
     case 'trickMissing':
-      return `Pendant le saut, appuie sur ${k.drift} ! Prochain tremplin…`;
+      return t('tuto.note.trickMissing', { drift: k.drift });
     case 'trickFail':
-      return 'Figure pas finie à l’atterrissage : retente au prochain tremplin.';
+      return t('tuto.note.trickFail');
   }
 }
 
+/** Clés des phrases dites par l'annonceur. */
+export type TutorialSpeech = `tuto.${TutorialStepId}.${'voice' | 'praise'}` | `tuto.praise.${'ultra' | 'super' | 'mini'}` | 'tuto.release.now' | 'tuto.bravo';
+
 /** Félicitation du mini-turbo selon le niveau relâché. */
-export function releasePraise(level: number): string {
-  return level >= 3 ? 'Ultra mini-turbo !' : level === 2 ? 'Super mini-turbo !' : 'Mini-turbo ! (le violet dure plus longtemps)';
+export function releasePraise(level: number): TutorialSpeech {
+  return level >= 3 ? 'tuto.praise.ultra' : level === 2 ? 'tuto.praise.super' : 'tuto.praise.mini';
 }

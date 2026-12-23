@@ -8,6 +8,9 @@ import type { RaceManager } from '../core/RaceManager';
 import type { CharacterDef } from '../core/types';
 import type { BattleAnnouncement, BattleRules } from './BattleRules';
 import { BATTLE_BALLOONS } from './battleTuning';
+import { t } from '../i18n';
+import { quoted } from '../i18n/lines';
+import { playerTag } from '../i18n/names';
 import './battle.css';
 
 export type BattleResultsChoice = 'replay' | 'menu';
@@ -49,13 +52,13 @@ export function announcementText(a: BattleAnnouncement, chars: readonly Characte
   const who = a.racerId >= 0 ? (chars[a.racerId]?.name ?? '?') : '';
   switch (a.kind) {
     case 'eliminated':
-      return `${lastName(who)} éliminé${a.by >= 0 && a.by !== a.racerId ? ` par ${lastName(chars[a.by]?.name ?? '?')}` : ''} !`;
+      return a.by >= 0 && a.by !== a.racerId ? t('battle.outBy', { name: lastName(who), by: lastName(chars[a.by]?.name ?? '?') }) : t('battle.out', { name: lastName(who) });
     case 'suddenDeath':
-      return 'MORT SUBITE !';
+      return t('battle.suddenBang');
     case 'timeUp':
-      return 'FIN DU TEMPS DE PAROLE !';
+      return t('battle.timeUp');
     case 'winner':
-      return `${lastName(who)} remporte le débat !`;
+      return t('battle.wins', { name: lastName(who) });
     default:
       return null;
   }
@@ -89,7 +92,7 @@ export class BattleHud {
   constructor(root: HTMLElement) {
     this.layer = el('div', 'battle-hud hidden', root);
     this.clock = el('div', 'battle-clock', this.layer);
-    this.clockLabel = el('div', 'battle-clock-label', this.clock, 'TEMPS DE PAROLE');
+    this.clockLabel = el('div', 'battle-clock-label', this.clock, t('battle.speech'));
     this.clockTime = el('div', 'battle-clock-time', this.clock, '3:00');
     this.board = el('div', 'battle-board', this.layer);
     this.banner = el('div', 'battle-banner', this.layer);
@@ -100,16 +103,16 @@ export class BattleHud {
       'div',
       'title-box results-box',
       this.results,
-      '<h1>Résultats du débat</h1><p class="subtitle">Selon un sondage réalisé auprès de 8 pilotes, marge d\'erreur : un ballon.</p>',
+      `<h1>${t('battle.results')}</h1><p class="subtitle">${t('battle.poll')}</p>`,
     );
     this.resultsWinner = el('div', 'winner', box);
     const table = el('table', 'results-table', box);
-    el('thead', '', table, '<tr><td></td><td>Pilote</td><td>Ballons</td><td>Arguments</td><td>Statut</td></tr>');
+    el('thead', '', table, `<tr><td></td><td>${t('battle.col.driver')}</td><td>${t('battle.col.balloons')}</td><td>${t('battle.col.points')}</td><td>${t('battle.col.status')}</td></tr>`);
     this.resultsBody = el('tbody', '', table);
     const btns = el('div', 'menu-buttons', box);
     const defs: [string, BattleResultsChoice][] = [
-      ['Rejouer', 'replay'],
-      ['Menu', 'menu'],
+      [t('battle.replay'), 'replay'],
+      [t('ui.menu'), 'menu'],
     ];
     defs.forEach(([label, c], i) => {
       const b = el('button', 'menu-btn battle-res-btn', btns, label);
@@ -134,7 +137,7 @@ export class BattleHud {
       const row = el('div', `battle-row${r.isPlayer ? ' me' : ''}`, this.board);
       row.dataset.racer = String(r.id);
       const c = r.character;
-      const tag = humans > 1 && r.id < humans ? ` <small>J${r.id + 1}</small>` : '';
+      const tag = humans > 1 && r.id < humans ? ` <small>${playerTag(r.id)}</small>` : '';
       el('span', 'battle-medal', row, initials(c.name)).style.background = `linear-gradient(135deg, ${hex(c.colors.body)} 55%, ${hex(c.colors.accent)} 55%)`;
       el('span', 'battle-name', row, `${lastName(c.name)}${tag}`);
       const bal = el('span', 'battle-balloons', row);
@@ -168,7 +171,7 @@ export class BattleHud {
     if (ck !== this.clockKey) {
       this.clockKey = ck;
       this.clockTime.textContent = formatClock(rules.timeLeft);
-      this.clockLabel.textContent = sudden ? 'MORT SUBITE' : 'TEMPS DE PAROLE';
+      this.clockLabel.textContent = sudden ? t('battle.sudden') : t('battle.speech');
       this.clock.classList.toggle('sudden', sudden);
     }
     // Médaillons (ordre du classement)
@@ -205,8 +208,7 @@ export class BattleHud {
       if (this.bannerTime <= 0) this.banner.style.opacity = '0';
     }
     if (this.bannerTime <= 0.15 && this.bannerQueue.length > 0) {
-      const t = this.bannerQueue.shift() as string;
-      this.banner.textContent = t;
+      this.banner.textContent = this.bannerQueue.shift() as string;
       this.banner.getAnimations().forEach((an) => an.cancel());
       this.banner.animate(
         [
@@ -229,8 +231,8 @@ export class BattleHud {
         const parts: string[] = [];
         for (let p = 0; p < spectating.length; p++) {
           if (spectating[p] < 0) continue;
-          const who = this.humans > 1 ? `J${p + 1} éliminé` : 'Éliminé';
-          parts.push(`${who} — caméra sur ${lastName(this.chars[spectating[p]]?.name ?? '?')}`);
+          const who = this.humans > 1 ? t('battle.playerOut', { who: playerTag(p) }) : t('battle.youOut');
+          parts.push(t('battle.camera', { who, name: lastName(this.chars[spectating[p]]?.name ?? '?') }));
         }
         this.spectator.textContent = parts.join(' · ');
       }
@@ -244,16 +246,16 @@ export class BattleHud {
       this.selectResults(0);
     }
     const w = rules.winnerId >= 0 ? race.racers[rules.winnerId] : null;
-    this.resultsWinner.textContent = w ? `Vainqueur : ${w.character.name}${w.character.catchphrase ? ` — « ${w.character.catchphrase} »` : ''}` : '';
+    this.resultsWinner.textContent = w ? `${t('battle.winner', { name: w.character.name })}${w.character.catchphrase ? ` — ${quoted(w.character.catchphrase)}` : ''}` : '';
     let html = '';
     for (let i = 0; i < race.order.length; i++) {
       const id = race.order[i];
       const r = race.racers[id];
       const s = rules.state[id];
       const me = r.isPlayer ? ` class="me me-p${id + 1}"` : '';
-      const tag = this.humans > 1 && id < this.humans ? ` <span class="ptag p${id + 1}">J${id + 1}</span>` : '';
+      const tag = this.humans > 1 && id < this.humans ? ` <span class="ptag p${id + 1}">${playerTag(id)}</span>` : '';
       const status =
-        id === rules.winnerId ? 'Vainqueur' : s.eliminated ? `Éliminé à ${formatClock(Math.max(0, s.eliminatedAt))}` : 'Encore debout';
+        id === rules.winnerId ? t('battle.st.winner') : s.eliminated ? t('battle.st.out', { time: formatClock(Math.max(0, s.eliminatedAt)) }) : t('battle.st.standing');
       const bal = '●'.repeat(s.balloons) + '○'.repeat(Math.max(0, BATTLE_BALLOONS - s.balloons));
       html += `<tr${me} data-racer="${id}"><td>${i + 1}</td><td><i style="background:${hex(r.character.colors.body)}"></i>${r.character.name}${tag}</td><td class="bal">${bal}</td><td>${s.hitsDealt}</td><td>${status}</td></tr>`;
     }

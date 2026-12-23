@@ -14,6 +14,7 @@ import { GhostRecorder, formatGhostTime, type GhostData } from './GhostData';
 import { GhostModel } from './GhostModel';
 import { GhostPlayback, createPose, type GhostPose } from './GhostPlayback';
 import type { GhostStore, GhostSubmitResult } from './GhostStore';
+import { t } from '../i18n';
 
 /** Choix du fantôme au lancement d'un contre-la-montre. */
 export type GhostChoice = 'lap' | 'race' | 'none';
@@ -64,7 +65,7 @@ export class TimeTrial {
     this.recorder = opts.mode === 'timeTrial' ? new GhostRecorder() : null;
     const g = opts.ghost && opts.ghost.count >= 2 ? opts.ghost : null;
     this.playback = g ? new GhostPlayback(g) : null;
-    this.label = g ? `${opts.friend ? "Fantôme d'un ami" : 'Fantôme'} — ${formatGhostTime(g.time)}` : '';
+    this.label = g ? `${opts.friend ? t('ghost.friend') : t('ghost.name')} — ${formatGhostTime(g.time)}` : '';
     this.model = g ? new GhostModel(getCharacter(g.characterId), this.label) : null;
     if (this.model) {
       this.model.visible = false;

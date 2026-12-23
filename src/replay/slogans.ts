@@ -2,24 +2,26 @@
  * Mode photo — slogans d'« affiche de campagne » : « VOTEZ <PILOTE> » + une tirade de kart bon enfant.
  * Satire légère (jamais de contenu haineux) ; la réplique du pilote est parfois reprise.
  */
+import { t } from '../i18n';
+import { bubbleText } from '../i18n/lines';
 
 export const TIRADES: readonly string[] = [
-  'Le changement, c’est dans le prochain virage !',
-  'Un drift d’avance sur le programme',
-  'Plus rapide qu’une réforme des retraites',
-  'Ni à gauche, ni à droite : à fond !',
-  'Le mini-turbo pour tous',
-  'Promis, pas de 49.3 dans les chicanes',
-  'Ensemble, prenons la corde !',
-  'Un kart, une voix, zéro frein',
-  'La vitesse, c’est maintenant',
-  'Le seul programme qui tient ses virages',
-  'Pour une France qui dérape… avec style',
-  'Mes adversaires ? Dans mon rétroviseur',
-  'Je ne lâcherai rien (sauf des tracts)',
-  'Le pouvoir d’achat… de mini-turbos',
-  'Une majorité absolue au premier tour de piste',
-  'Ma ligne politique ? La trajectoire idéale',
+  t('slogan.0'),
+  t('slogan.1'),
+  t('slogan.2'),
+  t('slogan.3'),
+  t('slogan.4'),
+  t('slogan.5'),
+  t('slogan.6'),
+  t('slogan.7'),
+  t('slogan.8'),
+  t('slogan.9'),
+  t('slogan.10'),
+  t('slogan.11'),
+  t('slogan.12'),
+  t('slogan.13'),
+  t('slogan.14'),
+  t('slogan.15'),
 ];
 
 export interface SloganParts {
@@ -34,8 +36,8 @@ export interface SloganParts {
 export function makeSlogan(name: string, catchphrase?: string | null, index?: number): SloganParts {
   const n = TIRADES.length + (catchphrase ? 1 : 0);
   const i = index === undefined ? Math.floor(Math.random() * n) : ((index % n) + n) % n;
-  const tirade = catchphrase && i === TIRADES.length ? catchphrase : TIRADES[i % TIRADES.length];
-  return { title: `VOTEZ ${name.toUpperCase()}`, tirade };
+  const tirade = catchphrase && i === TIRADES.length ? bubbleText(catchphrase) : TIRADES[i % TIRADES.length];
+  return { title: t('photo.vote', { name: name.toUpperCase() }), tirade };
 }
 
 /** Texte complet « VOTEZ X — tirade ». */

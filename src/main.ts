@@ -29,6 +29,7 @@ import { customDriverToCode, encodeCustomDriver } from './custom/codec';
 import { customCharacterList } from './data/characters';
 import { attachGlideAudio } from './audio/glideAudio';
 import { cityName, trackName, variantName } from './i18n/names';
+import { t } from './i18n';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -333,11 +334,11 @@ async function ghostFromUrl(): Promise<void> {
   window.history.replaceState(null, '', url.toString());
   const g = await decodeGhostParam(param);
   if (!g || !tracks.some((t) => t.id === g.trackId && t.available)) {
-    game.notify('Lien de fantôme invalide');
+    game.notify(t('game.badGhost'));
     return;
   }
   game.startRace({ characterId: game.menus.selection.characterId, timeTrial: { friendGhost: g } });
-  game.notify("Contre-la-montre contre le fantôme d'un ami !");
+  game.notify(t('game.friendGhost'));
 }
 void ghostFromUrl();
 

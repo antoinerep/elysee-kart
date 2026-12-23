@@ -17,9 +17,9 @@ import {
   GUEST_IDS,
   NEWS_LINES,
   NEWS_PRIORITY,
-  NEWS_TRACKS,
   SIGNATURE_LINES,
   SIG_NAME_HIDDEN,
+  cityPlace,
   fillNews,
   newsTrackKey,
   shortName,
@@ -27,6 +27,8 @@ import {
   type NewsKind,
   type NewsVars,
 } from '../data/newsLines';
+import { shortcutName } from '../i18n/names';
+import { fmtFixed, langContent, ordinal, t } from '../i18n';
 import './newsTicker.css';
 
 /* ------------------------------------------------------------------ Réglages du bandeau (présentation) */
@@ -70,7 +72,7 @@ export interface NewsRaceView {
   readonly racers: readonly {
     readonly id: number;
     readonly isPlayer: boolean;
-    readonly character: { readonly id: string; readonly name: string; readonly signature: { readonly name: string } };
+    readonly character: { readonly id: string; readonly name: string; readonly signature: { readonly name: string; readonly id?: string } };
     readonly rank: number;
     readonly lap: number;
     readonly finished: boolean;
@@ -101,7 +103,11 @@ interface Slot {
   at: number;
 }
 
-const ORD = (n: number): string => (n === 1 ? '1re place' : `${n}e place`);
+/** Textes de la langue affichée (français : `src/data/newsLines.ts`). */
+const LINES = langContent()?.newsLines ?? NEWS_LINES;
+const SIG_LINES = langContent()?.signatureLines ?? SIGNATURE_LINES;
+
+const ORD = (n: number): string => (n === 1 ? t('news.first') : t('news.place', { ord: ordinal(n) }));
 
 function inArc(t: number, a: number, b: number): boolean {
   return a <= b ? t >= a && t <= b : t >= a || t <= b;
@@ -198,7 +204,7 @@ export class NewsDesk {
   }
 
   private get city(): string {
-    return (NEWS_TRACKS[this.trackKey] ?? NEWS_TRACKS.inconnu).city;
+    return cityPlace(this.trackKey);
   }
 
   private ready(kind: NewsKind): boolean {
@@ -217,7 +223,7 @@ export class NewsDesk {
   }
 
   /** Génère le texte d'une dépêche (public pour les tests). */
-  compose(kind: NewsKind, v: NewsVars, lines: readonly string[] = NEWS_LINES[kind], key: string = kind): string {
+  compose(kind: NewsKind, v: NewsVars, lines: readonly string[] = LINES[kind], key: string = kind): string {
     let text = fillNews(this.pick(key, lines), v);
     if (text === this.lastText && lines.length > 1) text = fillNews(this.pick(key, lines), v);
     return text;
@@ -288,28 +294,28 @@ export class NewsDesk {
         if (e.label === 'GO !') this.push('start', { city: this.city, n: String(race.racers.length) });
         break;
       case 'hit': {
-        const t = e.targetId;
-        if (t === undefined || t === e.racerId || !r) return;
-        const victim = race.racers[t];
+        const target = e.targetId;
+        if (target === undefined || target === e.racerId || !r) return;
+        const victim = race.racers[target];
         if (!victim) return;
         // Seuls les coups qui concernent la tête de course ou un humain font l'antenne.
         if (!(victim.rank <= 4 || r.rank <= 3 || victim.isPlayer || r.isPlayer)) return;
-        const v: NewsVars = { a: this.name(e.racerId), b: this.name(t), zone: this.zoneOf(t) };
+        const v: NewsVars = { a: this.name(e.racerId), b: this.name(target), zone: this.zoneOf(target) };
         const p = e.power ?? '';
         if (p === 'sig:riner' || r.character.id === 'riner') this.pushAs('hit', 'hitRiner', v);
         else if (p === 'censure') this.pushAs('hit', 'hitCensure', v);
         else if (p === 'tract') this.pushAs('hit', 'hitTract', v);
         else if (p === 'sondageExpress' || p === 'sondageGuide') this.pushAs('hit', 'hitSondage', v);
         else if (p.startsWith('sig:') && !SIG_NAME_HIDDEN.includes(r.character.id)) {
-          v.sig = sigName(r.character.signature.name);
+          v.sig = sigTitle(r.character.signature);
           this.pushAs('hit', 'hitSig', v);
         } else this.push('hit', v);
         break;
       }
       case 'signature': {
         if (!r) return;
-        const v: NewsVars = { a: this.name(e.racerId), zone: this.zoneOf(e.racerId), sig: sigName(r.character.signature.name) };
-        const own = SIGNATURE_LINES[r.character.id];
+        const v: NewsVars = { a: this.name(e.racerId), zone: this.zoneOf(e.racerId), sig: sigTitle(r.character.signature) };
+        const own = SIG_LINES[r.character.id];
         if (own) this.push('signature', v, own, `sig:${r.character.id}`);
         else if (!SIG_NAME_HIDDEN.includes(r.character.id)) this.push('signature', v);
         break;
@@ -328,7 +334,7 @@ export class NewsDesk {
           if (!this.lastLapDone && race.laps > 1 && r.lap === race.laps && r.rank === 1) {
             this.lastLapDone = true;
             const second = race.racers.find((o) => o.rank === 2);
-            this.push('lastLap', { a: this.name(r.id), b: second ? this.name(second.id) : 'le peloton', zone: this.zoneOf(r.id) });
+            this.push('lastLap', { a: this.name(r.id), b: second ? this.name(second.id) : t('news.pack'), zone: this.zoneOf(r.id) });
           }
         } else this.onFinish(r.id);
         break;
@@ -364,7 +370,7 @@ export class NewsDesk {
     if (!this.resultDone) {
       this.resultDone = true;
       const w = race.racers[this.winnerId];
-      const d = Math.max(0, r.finishTime - w.finishTime).toFixed(1).replace('.', ',');
+      const d = fmtFixed(Math.max(0, r.finishTime - w.finishTime), 1);
       const kind: NewsKind = GUEST_IDS.includes(w.character.id) ? 'finishGuest' : 'finish';
       this.push(kind, { a: this.name(w.id), b: this.name(id), d, city: this.city });
     }
@@ -445,7 +451,7 @@ export class NewsDesk {
         this.inShortcut[i] = -1;
         // sorti vers l'avant (juste après la sortie) → raccourci emprunté
         if (notable && inArc(k.trackT, scs[cur].exitT, scs[cur].exitT + 0.05))
-          this.push('shortcut', { a: this.name(i), sc: scs[cur].name, zone: this.zoneOf(i) });
+          this.push('shortcut', { a: this.name(i), sc: shortcutName(scs[cur].name), zone: this.zoneOf(i) });
       }
     }
   }
@@ -472,14 +478,15 @@ export class NewsDesk {
   }
 }
 
-function sigName(n: string): string {
-  return n.replace(/\s*!+\s*$/, '');
+/** Nom de la signature, sans « ! », dans la langue affichée. */
+function sigTitle(s: { readonly name: string; readonly id?: string }): string {
+  return ((s.id && langContent()?.roster[s.id]?.sig) || s.name).replace(/\s*!+\s*$/, '');
 }
 
-function formatLap(t: number): string {
-  const m = Math.floor(t / 60);
-  const s = t - m * 60;
-  const ss = s.toFixed(2).padStart(5, '0').replace('.', ',');
+function formatLap(time: number): string {
+  const m = Math.floor(time / 60);
+  const s = time - m * 60;
+  const ss = fmtFixed(s, 2).padStart(5, '0');
   return m > 0 ? `${m} min ${ss} s` : `${ss} s`;
 }
 
@@ -529,7 +536,7 @@ export class NewsTicker {
     el.className = 'news-ticker hidden';
     el.setAttribute('aria-live', 'off');
     el.innerHTML =
-      '<div class="news-brand"><span class="news-live">EN DIRECT</span><span class="news-name">ÉLYSÉE INFO <b>24/24</b></span>' +
+      `<div class="news-brand"><span class="news-live">${t('news.live')}</span><span class="news-name">ÉLYSÉE INFO <b>${t('news.allDay')}</b></span>` +
       '<span class="news-clock">00:00</span></div><div class="news-track"><span class="news-text"></span></div>';
     layer.appendChild(el);
     this.el = el;
@@ -538,8 +545,8 @@ export class NewsTicker {
     window.addEventListener('resize', () => (this.width = window.innerWidth));
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyB' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const field = e.target as HTMLElement | null;
+      if (field && (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA' || field.isContentEditable)) return;
       this.setEnabled(!this.enabled);
       this.onToggle?.(this.enabled);
     });

@@ -13,6 +13,8 @@
 import type { CharacterDef, GameEffect, GameEvent, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import { effectText, FAMILY_COLORS, FAMILY_LABELS, ITEM_POWERS, itemFromLabel, powerByKey, powerIconHtml, signaturePower, type PowerInfo } from './powers';
+import { t } from '../i18n';
+import { eventLabel } from '../i18n/labels';
 
 export const ACTION_BANNER_TIME = 1.8;
 export const HIT_BANNER_TIME = 2.2;
@@ -129,11 +131,12 @@ export class PowerHud {
 
   /** Sous-titre de voix (bas centre). `dur` en secondes. */
   showSubtitle(speaker: string, text: string, dur = 2.5): void {
-    this.subSpeaker.textContent = speaker ? `${speaker} :` : '';
+    const who = speaker ? t('pw.speaker', { who: speaker }) : '';
+    this.subSpeaker.textContent = who;
     this.subText.textContent = text;
     this.subtitle.classList.remove('hidden');
     this.subTime = Math.max(0.5, dur);
-    this.lastSubtitle = speaker ? `${speaker} : ${text}` : text;
+    this.lastSubtitle = who ? `${who} ${text}` : text;
   }
 
   /** Pouvoirs déjà présentés (fiche) — debug. */
@@ -181,10 +184,10 @@ export class PowerHud {
       /* stockage indisponible : la fiche réapparaîtra */
     }
     const touch = typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
-    const key = touch ? (p.kind === 'signature' ? 'SIGNATURE' : 'OBJET') : p.kind === 'signature' ? this.keyLabels.sig : this.keyLabels.item;
+    const key = touch ? (p.kind === 'signature' ? t('touch.signature') : t('touch.item')) : p.kind === 'signature' ? this.keyLabels.sig : this.keyLabels.item;
     this.card.innerHTML = `<div class="pw-card-head" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 40)}<div><small>${
-      p.kind === 'signature' ? 'Ta signature est prête !' : `Nouvel objet · ${FAMILY_LABELS[p.family]}`
-    }</small><b>${esc(p.name)}</b></div></div><p>${esc(p.effect)}</p><p class="pw-card-quote">${esc(p.tirade)}</p><p class="pw-card-key">${touch ? `bouton <b>${key}</b>` : `<kbd>${key}</kbd>`} pour l'utiliser</p>`;
+      p.kind === 'signature' ? t('pw.sigReady') : t('pw.newItem', { family: FAMILY_LABELS[p.family] })
+    }</small><b>${esc(p.name)}</b></div></div><p>${esc(p.effect)}</p><p class="pw-card-quote">${esc(p.tirade)}</p><p class="pw-card-key">${touch ? t('pw.useButton', { key }) : t('pw.useKey', { key })}</p>`;
     this.card.classList.remove('hidden');
     this.cardTime = POWER_CARD_TIME;
     this.lastCard = p.key;
@@ -231,7 +234,7 @@ export class PowerHud {
         this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
         if (e.racerId === this.pid) {
           // signature à variante (Ippon / Hajime, Tract lancé) : libellé de l'événement en complément
-          const extra = e.type === 'signature' && e.label && /hajime/i.test(e.label) ? ' (personne à portée : boost Hajime !)' : '';
+          const extra = e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : '';
           this.showAction(p, extra);
         }
         break;
@@ -240,18 +243,21 @@ export class PowerHud {
         const victim = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
         if (!victim) break;
         const p = this.powerOf(e, r);
-        const pname = p?.name ?? (e.label ?? 'Coup').replace(/\s*!$/, '');
+        const pname = p?.name ?? (e.label ? eventLabel(e.label) : t('pw.hit')).replace(/\s*!$/, '');
         const color = p ? FAMILY_COLORS[p.family] : '#ff5a5a';
         const eff = e.effect ?? effectFromKart(victim);
         const effTxt = eff ? effectText(eff) : '';
         const cap = effTxt ? ` ${effTxt.charAt(0).toUpperCase()}${effTxt.slice(1)}` : '';
         const me = this.pid;
         if (e.targetId === me && e.racerId !== me) {
-          this.showHit(`${pname} de ${r.character.name} !${cap}`, color);
+          this.showHit(`${t('pw.hitBy', { what: pname, who: r.character.name })}${cap}`, color);
         } else if (e.targetId === me && e.racerId === me) {
-          this.showHit(`Ton propre ${pname} !${cap}`, color);
+          this.showHit(`${t('pw.ownHit', { what: pname })}${cap}`, color);
         } else if (e.racerId === me && e.targetId !== me) {
-          this.showHit(`${/^(Fusée|Courbe|Maison|Gravité|Sortie|Sobriété)/.test(pname) ? 'Ta' : 'Ton'} ${pname} a touché ${victim.character.name} !${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
+          const names = { what: pname, who: victim.character.name };
+          // Noms féminins français (« Ta Fusée… ») ; les autres langues ont le même texte des deux côtés.
+          const txt = /^(Fusée|Courbe|Maison|Gravité|Sortie|Sobriété)/.test(pname) ? t('pw.youHitF', names) : t('pw.youHit', names);
+          this.showHit(`${txt}${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
         }
         this.journalLine(`${who} ✕ ${lastName(victim.character.name)} · ${pname}`, color);
         break;
@@ -259,10 +265,10 @@ export class PowerHud {
       case 'shieldBlock': {
         // racerId = protégé, targetId = source du coup
         const src = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
-        const what = (e.label ?? 'Paré').replace(/\s*!$/, '');
-        if (e.racerId === this.pid) this.showHit(`${what} : coup${src && src.id !== this.pid ? ` de ${src.character.name}` : ''} paré !`, FAMILY_COLORS.defense);
-        else if (src && src.id === this.pid) this.showHit(`${r.character.name} a paré ton tir (${what})`, FAMILY_COLORS.defense);
-        this.journalLine(`${who} pare · ${what}`, FAMILY_COLORS.defense);
+        const what = (e.label ? eventLabel(e.label) : t('pw.parried')).replace(/\s*!$/, '');
+        if (e.racerId === this.pid) this.showHit(src && src.id !== this.pid ? t('pw.blockedFrom', { what, who: src.character.name }) : t('pw.blocked', { what }), FAMILY_COLORS.defense);
+        else if (src && src.id === this.pid) this.showHit(t('pw.theyBlocked', { who: r.character.name, what }), FAMILY_COLORS.defense);
+        this.journalLine(t('pw.journalBlock', { who, what }), FAMILY_COLORS.defense);
         break;
       }
     }

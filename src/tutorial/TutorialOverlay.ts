@@ -6,6 +6,7 @@
 import './tutorial.css';
 import type { MenuAction } from '../core/Input';
 import type { StepOutcome, TutorialStepId } from './steps';
+import { t } from '../i18n';
 
 export interface RecapLine {
   id: TutorialStepId;
@@ -64,9 +65,9 @@ export class TutorialOverlay {
     const bar = el('div', 'tuto-bar', body);
     this.barEl = el('i', '', bar);
     const side = el('div', 'tuto-side', this.banner);
-    this.resetBtn = el('button', 'tuto-btn tuto-reset hidden', side, '↺ Replacer');
+    this.resetBtn = el('button', 'tuto-btn tuto-reset hidden', side, t('touch.reset'));
     this.resetBtn.type = 'button';
-    this.skipBtn = el('button', 'tuto-btn tuto-skip', side, 'Passer');
+    this.skipBtn = el('button', 'tuto-btn tuto-skip', side, t('tuto.skip'));
     this.skipBtn.type = 'button';
     for (const b of [this.resetBtn, this.skipBtn]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.skipBtn.addEventListener('click', (e) => {
@@ -79,7 +80,7 @@ export class TutorialOverlay {
     });
 
     this.end = el('div', 'overlay tuto-end hidden', root);
-    const box = el('div', 'title-box tuto-end-box', this.end, '<h1>Tutoriel terminé !</h1>');
+    const box = el('div', 'title-box tuto-end-box', this.end, `<h1>${t('tuto.end')}</h1>`);
     this.endSummary = el('p', 'tuto-end-summary', box);
     this.endList = el('ul', 'tuto-recap', box);
     const btns = el('div', 'menu-buttons tuto-end-buttons', box);
@@ -94,9 +95,9 @@ export class TutorialOverlay {
       b.addEventListener('mouseenter', () => this.selectEnd(i));
       this.endButtons.push(b);
     };
-    mk('play-btn tuto-play', 'Jouer maintenant', () => this.onPlayNow?.());
-    mk('tuto-again', 'Refaire le tutoriel', () => this.onReplay?.());
-    mk('tuto-menu', 'Menu', () => this.onMenu?.());
+    mk('play-btn tuto-play', t('tuto.playNow'), () => this.onPlayNow?.());
+    mk('tuto-again', t('tuto.again'), () => this.onReplay?.());
+    mk('tuto-menu', t('ui.menu'), () => this.onMenu?.());
   }
 
   /** Bandeau visible (course du tutoriel) ; `practice` masque chrono / position / classement. */
@@ -118,7 +119,7 @@ export class TutorialOverlay {
     this.titleEl.textContent = title;
     this.textEl.innerHTML = textHtml;
     this.iconEl.textContent = icon;
-    this.skipBtn.innerHTML = skipHint ? `Passer <small>${skipHint}</small>` : 'Passer';
+    this.skipBtn.innerHTML = skipHint ? `${t('tuto.skip')} <small>${skipHint}</small>` : t('tuto.skip');
     this.resetBtn.classList.toggle('hidden', !(id === 'reset' && touchReset));
     this.dots.classList.toggle('hidden', id !== 'charge' && id !== 'release');
     this.setNote(null);
@@ -152,7 +153,7 @@ export class TutorialOverlay {
     this.praising = true;
     this.banner.classList.toggle('praise', !skipped);
     this.banner.classList.toggle('skipped', skipped);
-    this.textEl.innerHTML = `<b>${skipped ? 'Étape passée' : '✔ ' + text}</b>`;
+    this.textEl.innerHTML = `<b>${skipped ? t('tuto.skipped') : '✔ ' + text}</b>`;
     this.setNote(null);
     this.setProgress(1);
     this.resetBtn.classList.add('hidden');
@@ -168,9 +169,9 @@ export class TutorialOverlay {
 
   showEnd(lines: RecapLine[], seconds: number): void {
     const done = lines.filter((l) => l.outcome === 'done').length;
-    this.endSummary.innerHTML = `<b>${done}/${lines.length}</b> étapes réussies en ${Math.max(1, Math.round(seconds))} s. Tu es prêt·e pour la campagne !`;
+    this.endSummary.innerHTML = t('tuto.summary', { done, n: lines.length, s: Math.max(1, Math.round(seconds)) });
     this.endList.innerHTML = lines
-      .map((l) => `<li class="${l.outcome ?? 'todo'}"><span>${l.outcome === 'done' ? '✔' : l.outcome === 'skipped' ? '↷' : '·'}</span>${l.title}${l.outcome === 'skipped' ? ' <small>passée</small>' : ''}</li>`)
+      .map((l) => `<li class="${l.outcome ?? 'todo'}"><span>${l.outcome === 'done' ? '✔' : l.outcome === 'skipped' ? '↷' : '·'}</span>${l.title}${l.outcome === 'skipped' ? ` <small>${t('tuto.skippedShort')}</small>` : ''}</li>`)
       .join('');
     this.end.classList.remove('hidden');
     this.selectEnd(0);

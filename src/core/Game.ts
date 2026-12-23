@@ -84,8 +84,10 @@ import { track, type PlayMode } from '../analytics';
 import { Tutorial } from '../tutorial/Tutorial';
 import { setTutorialMark, shouldPromptTutorial } from '../tutorial/storage';
 import { TUTORIAL_BOT_SPEED_MULT, TUTORIAL_PRACTICE_DIFFICULTY, TUTORIAL_PRACTICE_LAPS, TUTORIAL_RACE_BOTS, TUTORIAL_RACE_DIFFICULTY, TUTORIAL_RACE_LAPS } from '../physics/tuning';
-import { t } from '../i18n';
-import { wireText } from '../i18n/wire';
+import { getLang, ordinal, t, tFrench } from '../i18n';
+import { bubbleText } from '../i18n/lines';
+import { playerTag, sigName } from '../i18n/names';
+import { playerName, wireText } from '../i18n/wire';
 
 /** Au-delà de cette distance à la caméra, les particules d'un kart sont réduites / coupées (m). */
 const FX_NEAR = 35;
@@ -410,7 +412,7 @@ export class Game {
     this.hudRoot = hudRoot;
     this.input = new Input(window);
     this.input.onGamepadChange = (connected, name) =>
-      this.hud.toast(connected ? `Manette connectée : ${name.slice(0, 40)}` : 'Manette déconnectée');
+      this.hud.toast(connected ? t('game.padOn', { name: name.slice(0, 40) }) : t('game.padOff'));
     this.minimap = new Minimap(hudRoot);
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
@@ -500,11 +502,11 @@ export class Game {
           return game.paused;
         },
         startTutorialRace: (final) => this.startTutorialRace(final),
-        say: (text) => {
+        say: (key) => {
           // La consigne la plus récente remplace celles en attente (étapes passées en rafale).
           const v = this.audio.voice;
           v.reset();
-          v.sayText?.('announcer', text, { kind: 'announce:tutorial', priority: 4, lang: 'fr-FR' });
+          v.sayText?.('announcer', tFrench(key), { kind: 'announce:tutorial', priority: 4, lang: 'fr-FR', subtitle: t(key) });
         },
         resetKart: () => {
           if (this.mode === 'race' && !this.paused) this.resetKart();
@@ -675,7 +677,7 @@ export class Game {
    * du HUD solo est masquée et rien d'autre n'indiquerait qu'elle existe (retour PO « pas de minimap à 2 »).
    */
   private announceHiddenMinimap(): void {
-    if (this.minimap.isSplit && !this.minimap.preference) this.hud.toast('Minimap masquée — touche N pour l’afficher');
+    if (this.minimap.isSplit && !this.minimap.preference) this.hud.toast(t('game.mapHidden'));
   }
 
   /** Grand Prix (podium) : repasse en vue solo plein écran (viewport, HUD, caméra). */
@@ -827,7 +829,7 @@ export class Game {
         r.id === 0 && this.localPlayers < 2
           ? null
           : new NameTag(r.character, {
-              human: multi && r.isPlayer && r.displayName ? { name: r.displayName, color: r.displayColor ?? '#fff' } : undefined,
+              human: multi && r.isPlayer && r.displayName ? { name: playerName(r.displayName), color: r.displayColor ?? '#fff' } : undefined,
               bot: multi && !r.isPlayer,
               team: r.team,
             });
@@ -1190,7 +1192,7 @@ export class Game {
       const rec = s.currentLapRecord;
       this.hud.setLapRecord(rec);
       this.hud2.setLapRecord(rec);
-      if (res.newRecord && res.delta !== null) this.audio.voice.sayText?.('announcer', 'Nouveau record du tour !', { kind: 'announce:record', priority: 4, lang: 'fr-FR' });
+      if (res.newRecord && res.delta !== null) this.audio.voice.sayText?.('announcer', tFrench('game.newLap'), { kind: 'announce:record', priority: 4, lang: 'fr-FR', subtitle: t('game.newLap') });
     }
     if (e.type === 'finish') {
       const r = race.racers[id];
@@ -1218,7 +1220,7 @@ export class Game {
   private onTimeTrialFinish(): void {
     this.ttResultsHtml = this.ghosts.onPlayerFinish(this.race);
     // Accessibilité : fantôme / temps réalisés avec une aide à la conduite → mention « assisté ».
-    if (this.race.assisted[0] && this.ttResultsHtml) this.ttResultsHtml += '<div class="tt-assisted"><small class="rec-assisted">assisté</small> course réalisée avec une aide à la conduite</div>';
+    if (this.race.assisted[0] && this.ttResultsHtml) this.ttResultsHtml += `<div class="tt-assisted"><small class="rec-assisted">${t('hud.assisted')}</small> ${t('game.assistedNote')}</div>`;
     if (this.recordSession) this.updateResultsRecords();
     else {
       this.hud.setResultsRecords(this.ttResultsHtml);
@@ -1242,19 +1244,19 @@ export class Game {
   async copyGhostLink(): Promise<string | null> {
     const res = await this.ghosts.shareLink(this.trackId, window.location.href);
     if (!res) {
-      this.hud.toast('Aucun fantôme à partager sur ce circuit');
+      this.hud.toast(t('game.noGhost'));
       return null;
     }
     if (!res.ok) {
-      this.hud.toast('Fantôme trop long pour un lien');
+      this.hud.toast(t('game.ghostLong'));
       return null;
     }
     try {
       await navigator.clipboard.writeText(res.url);
-      this.hud.toast('Lien du fantôme copié !');
+      this.hud.toast(t('game.ghostCopied'));
       track('ghost_share');
     } catch {
-      this.hud.toast('Copie impossible : lien affiché dans la console');
+      this.hud.toast(t('game.ghostConsole'));
       console.info('[Élysée Kart] Lien du fantôme :', res.url);
     }
     return res.url;
@@ -1298,14 +1300,14 @@ export class Game {
    * Émote en ligne (src/net) : bulle au-dessus du kart `racerId` (local) + voix du pilote si la voix est activée.
    * Hors course (ou id inconnu) : rien (le sous-titre est affiché par le salon).
    */
-  showEmote(racerId: number, text: string): void {
+  showEmote(racerId: number, text: string, spoken = text): void {
     if (this.mode !== 'race' || !this.net) return;
     const r = this.race.racers[racerId];
     const b = this.bubbles[racerId];
     if (!r || !b) return;
     b.say([text]);
     this.lastBubbleAt[racerId] = this.race.raceTime;
-    this.audio.voice.sayText?.(r.character.id, text, { kind: 'emote', racerId, priority: 3 });
+    this.audio.voice.sayText?.(r.character.id, spoken, { kind: 'emote', racerId, priority: 3, subtitle: spoken === text ? undefined : text });
   }
 
   /** Étiquettes au-dessus des karts (tests e2e : `__game.game.nameTags()`). */
@@ -1478,7 +1480,7 @@ export class Game {
     const lines = bubbleLines(r.character, reason);
     if (lines.length === 0) return;
     if (reason === 'overtake' && b.active) return;
-    b.say(lines);
+    b.say(getLang() === 'fr' ? lines : lines.map((l) => (l === r.character.signature.name ? sigName(r.character) : bubbleText(l))));
     this.lastBubbleAt[id] = this.race.raceTime;
   }
 
@@ -1504,8 +1506,10 @@ export class Game {
       const on = this.mode === 'race' && !race.demo && h < n && race.phase === 'racing' && race.isWrongWay(h);
       if (on && !this.wrongWayPrev[h] && this.time - this.wrongWayVoiceAt[h] >= WRONG_WAY_VOICE_COOLDOWN) {
         this.wrongWayVoiceAt[h] = this.time;
-        const who = n > 1 ? `Joueur ${h + 1}, sens inverse !` : 'Sens inverse !';
-        this.audio.voice.sayText?.('announcer', who, { kind: 'announce:wrongway', priority: 4, lang: 'fr-FR' });
+        const duo = { n: h + 1 };
+        const said = n > 1 ? tFrench('game.wrongWayP', duo) : tFrench('game.wrongWay');
+        const subtitle = n > 1 ? t('game.wrongWayP', duo) : t('game.wrongWay');
+        this.audio.voice.sayText?.('announcer', said, { kind: 'announce:wrongway', priority: 4, lang: 'fr-FR', subtitle });
       }
       this.wrongWayPrev[h] = on;
     }
@@ -1680,7 +1684,7 @@ export class Game {
     if (input.consumeMinimap()) {
       this.minimap.toggle();
       // Préférence persistée : on l'annonce (sinon une minimap masquée par erreur semble « absente »).
-      if (this.mode === 'race') this.hud.toast(this.minimap.preference ? 'Minimap affichée (touche N)' : 'Minimap masquée — touche N pour la réafficher');
+      if (this.mode === 'race') this.hud.toast(this.minimap.preference ? t('game.mapOn') : t('game.mapOff'));
     }
     input.consumeStart();
     const pausePressed = input.consumePause();
@@ -1978,11 +1982,11 @@ export class Game {
   /** Lance un replay (`last` = 10 dernières s) ; la simulation est suspendue jusqu'à la fin. */
   startReplay(kind: ReplayKind): boolean {
     if (!this.canReplay()) {
-      this.hud.toast('Replay : course solo uniquement');
+      this.hud.toast(t('game.replaySolo'));
       return false;
     }
     if (!this.replay.start(kind, this.replayContext)) {
-      this.hud.toast('Rien à revoir pour l’instant');
+      this.hud.toast(t('game.replayNone'));
       return false;
     }
     this.statusIcons.root.visible = false;
@@ -2011,7 +2015,7 @@ export class Game {
   openPhoto(): boolean {
     if (this.replay.photo.open) return false;
     if (!this.canReplay()) {
-      this.hud.toast('Mode photo : course solo uniquement');
+      this.hud.toast(t('game.photoSolo'));
       return false;
     }
     const m = this.models[0];
@@ -2226,23 +2230,23 @@ const MENU_PIXEL_RATIO = 1;
 
 /** Ligne du résumé des records (tableau final) pour un humain. */
 function resultsLine(f: FinishRecordResult, duo: boolean, laps: number): string {
-  const who = duo ? `<span class="ptag p${f.racerId + 1}">J${f.racerId + 1}</span> ` : '';
+  const who = duo ? `<span class="ptag p${f.racerId + 1}">${playerTag(f.racerId)}</span> ` : '';
   const lapTxt = f.lapRecord
-    ? `<b style="color:#3fe07a">NOUVEAU RECORD DU TOUR !</b>${f.previousLapRecord !== null ? ` <small>(ancien ${formatTime(f.previousLapRecord)})</small>` : ''}`
+    ? `<b style="color:#3fe07a">${t('hud.newLapRecord')}</b>${f.previousLapRecord !== null ? ` <small>${t('game.formerRecord', { time: formatTime(f.previousLapRecord) })}</small>` : ''}`
     : f.previousLapRecord !== null
-      ? `<small>record : ${formatTime(f.previousLapRecord)}</small>`
+      ? `<small>${t('game.recordIs', { time: formatTime(f.previousLapRecord) })}</small>`
       : '';
   const medal = f.totalRank === 1 ? '🥇' : f.totalRank === 2 ? '🥈' : f.totalRank === 3 ? '🥉' : '';
   const totTxt =
     f.totalRank === 1
-      ? `<b style="color:#ffd23f">${medal} RECORD ${laps === 1 ? 'DU TOUR UNIQUE' : `${laps} TOURS`} !</b>`
+      ? `<b style="color:#ffd23f">${medal} ${laps === 1 ? t('game.recordSingle') : t('game.recordLaps', { n: laps })}</b>`
       : f.totalRank > 0
-        ? `${medal} <small>${f.totalRank}e du top 5${f.previousTotalRecord !== null ? ` · record ${formatTime(f.previousTotalRecord)}` : ''}</small>`
+        ? `${medal} <small>${t('game.topFive', { rank: ordinal(f.totalRank) })}${f.previousTotalRecord !== null ? ` · ${t('hud.recordShort')} ${formatTime(f.previousTotalRecord)}` : ''}</small>`
         : f.previousTotalRecord !== null
-          ? `<small>record : ${formatTime(f.previousTotalRecord)}</small>`
+          ? `<small>${t('game.recordIs', { time: formatTime(f.previousTotalRecord) })}</small>`
           : '';
-  const assisted = f.assisted ? ' <small class="rec-assisted" title="Aide à la conduite active">assisté</small>' : '';
-  return `<div class="rec-line" data-racer="${f.racerId}">${who}${assisted}Meilleur tour : <b>${formatTime(f.bestLap)}</b> ${lapTxt}<br/>Temps total : <b>${formatTime(f.totalTime)}</b> ${totTxt}</div>`;
+  const assisted = f.assisted ? ' <small class="rec-assisted" title="' + t('hud.assist') + '">' + t('hud.assisted') + '</small>' : '';
+  return `<div class="rec-line" data-racer="${f.racerId}">${who}${assisted}${t('game.bestLap')} <b>${formatTime(f.bestLap)}</b> ${lapTxt}<br/>${t('game.totalTime')} <b>${formatTime(f.totalTime)}</b> ${totTxt}</div>`;
 }
 /** Temps de vol (s) pour lequel le son d'atterrissage est à pleine intensité. */
 const LANDING_FULL_AIRTIME = 1.2;

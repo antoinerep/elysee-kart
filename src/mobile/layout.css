@@ -137,6 +137,8 @@ html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle {
   bottom: calc(var(--sb) + 2px); width: fit-content; max-width: 40vw; transform: none; padding: 1px 8px; font-size: 11px; line-height: 1.25;
   white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
+html:not([lang='fr']).mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle:not(.hidden) { line-height: 1.15; -webkit-line-clamp: 9; }
+@media (max-width: 700px) { html:not([lang='fr']).mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle:not(.hidden) { font-size: 10px; } }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle.hidden { display: none; }
 
 /* ───── Contre-la-montre : à la place de l'objet, entre la vitesse et la minimap ───── */
@@ -149,6 +151,7 @@ html.mk-mobile #hud .rp-prompt { --x: 60px; top: calc(var(--st) + 110px); bottom
 
 /* ───── Tutoriel : chrono et position masqués à l'entraînement, le bandeau prend le haut ───── */
 html.mk-mobile #hud.tuto-on .hud-pos { display: none; }
+html.mk-mobile #hud.tuto-practice:not(.split-h):not(.split-v) .hud-timer { display: none; }
 html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-speed { --x: 12px; top: calc(var(--st) + 82px); }
 html.mk-mobile #hud.tuto-practice:not(.split-h):not(.split-v) .hud-speed { top: calc(var(--st) + 6px); }
 html.mk-mobile #hud .tuto-banner { width: min(460px, 100vw - 2 * max(var(--sl), var(--sr)) - 330px); top: calc(var(--st) + 4px); }

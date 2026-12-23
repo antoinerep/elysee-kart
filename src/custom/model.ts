@@ -175,8 +175,9 @@ export function cloneCustomDriver(d: CustomDriverData): CustomDriverData {
 
 // ───────────────────────────── Aléatoire ─────────────────────────────
 
-const RANDOM_NAMES_A = ['Capitaine', 'Turbo', 'Mme', 'M.', 'Docteur', 'Super', 'Tonton', 'Mamie', 'Baron', 'Lady', 'Kid', 'Prof'];
-const RANDOM_NAMES_B = ['Bolide', 'Pistache', 'Rillettes', 'Cassoulet', 'Brioche', 'Clafoutis', 'Moustache', 'Paprika', 'Tartiflette', 'Croissant', 'Gaufre', 'Quiche', 'Comète', 'Pétanque'];
+/** Morceaux du pseudo tiré au hasard, dans la langue affichée. */
+const RANDOM_NAMES_A = t('ws.rndA').split('|');
+const RANDOM_NAMES_B = t('ws.rndB').split('|');
 
 /** Indice aléatoire pour un champ. */
 function pick(f: IndexedField, rnd: () => number): number {

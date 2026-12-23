@@ -1,6 +1,6 @@
-/** Textes allemands. `de/hud.ts` (affichage en course) est prêt mais pas branché, comme `fr/hud.ts` : l'ajouter ici en même temps que dans `fr.ts`. */
 import type { Messages } from './core';
 import feedback from './de/feedback';
+import hud from './de/hud';
 import keys from './de/keys';
 import menu from './de/menu';
 import modes from './de/modes';
@@ -12,6 +12,7 @@ import workshop from './de/workshop';
 
 export const de: Messages = {
   ...feedback,
+  ...hud,
   ...keys,
   ...menu,
   ...modes,

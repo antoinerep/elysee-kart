@@ -51,3 +51,8 @@ export function sigShort(c: CharacterDef): string {
 export function sigDescription(c: CharacterDef): string {
   return rosterText(c.signature.id)?.description ?? c.signature.description;
 }
+
+/** Nom d'un raccourci (dépêches) ; absent de la table = nom propre gardé tel quel. */
+export function shortcutName(name: string): string {
+  return langContent()?.shortcuts[name] ?? name;
+}

@@ -1,2 +1,2 @@
 export * from './core';
-export { LANG_KEY, asLang, otherLang, resolveLang, switchLang } from './choice';
+export { LANG_KEY, asLang, resolveLang, switchLang } from './choice';

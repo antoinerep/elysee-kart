@@ -5,8 +5,6 @@
 import type { ItemSystemApi, RaceContext } from '../core/types';
 import { TT_BOOSTS, TT_BOOST_DURATION, TT_BOOST_MULT } from '../physics/tuning';
 
-export const TT_BOOST_NAME = 'Petit Turbo de campagne';
-
 export interface TimeTrialItemsApi extends ItemSystemApi {
   /** Boosts restants du concurrent `id`. */
   boostsLeft(id: number): number;

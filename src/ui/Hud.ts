@@ -9,7 +9,7 @@ import { MenuGroup } from './MenuGroup';
 import { PAUSE_ENTRIES } from './menuTexts';
 import { teamPoints } from '../core/teams';
 import { TeamBand, TeamBoard, TeamNotices } from './TeamHud';
-import { TEAM_TEXTS, teamChip } from './teamTexts';
+import { pts, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { GameEvent, ItemKind, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { MenuAction } from '../core/Input';
@@ -22,7 +22,7 @@ import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS } from '../data/characters';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
-import { onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
+import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
 import { DazzleVeil } from './DazzleVeil';
 import './split.css';
@@ -30,7 +30,10 @@ import './wrongWay.css';
 import './hudLayout.css';
 import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
 import { driftLevelColor } from './a11yPrefs';
-import { t } from '../i18n';
+import { ordinal, t } from '../i18n';
+import { eventLabel } from '../i18n/labels';
+import { playerTag, sigName, sigShort } from '../i18n/names';
+import { playerName } from '../i18n/wire';
 
 /** Durée d'un message court (GO !, tour, mini-turbo…) — retour PO : bref, ≤ 1 s. */
 export const POPUP_TIME = 0.95;
@@ -51,14 +54,14 @@ const FPS_REFRESH = 0.25;
 /** Couleurs des niveaux de drift : palette du mode daltonien courant (src/ui/a11yPrefs.ts), chevrons en plus. */
 const levelColor = (lvl: number): string => (lvl <= 0 ? '#e8e8e8' : driftLevelColor(lvl));
 const LEVEL_CHEVRONS = ['', '›', '››', '›››'];
-const TURBO_POPUPS = ['', 'MINI-TURBO !', 'SUPER !', 'ULTRA !'];
+const TURBO_POPUPS = ['', t('hud.turbo1'), t('hud.turbo2'), t('hud.turbo3')];
 
 /**
  * Affichage des objets : famille = couleur + pictogramme SVG (DESIGN §5.4, A8).
  * v0.7 (agent-ai-gameplay) : contenu fourni par `itemIcons.ts` / `items/itemTuning.ts` (12 objets).
  */
 export const ITEM_INFO: Record<ItemKind, { name: string; icon: string; color: string }> = Object.fromEntries(
-  ITEM_ORDER.map((k) => [k, { name: ITEM_LABELS[k], icon: itemIconSvg(k, '1em'), color: FAMILY_COLORS[ITEM_FAMILY[k]] }]),
+  ITEM_ORDER.map((k) => [k, { name: eventLabel(ITEM_LABELS[k]), icon: itemIconSvg(k, '1em'), color: FAMILY_COLORS[ITEM_FAMILY[k]] }]),
 ) as Record<ItemKind, { name: string; icon: string; color: string }>;
 const ITEM_KINDS = ITEM_ORDER;
 
@@ -71,7 +74,7 @@ export const CONTROLS_HTML = controlsHtml();
 
 /** Aide en écran partagé : commandes de J1 et J2 côte à côte. */
 export function splitHelpHtml(): string {
-  return `<div class="split-help"><div><b class="p1">Joueur 1</b>${splitControlsHtml(0)}</div><div><b class="p2">Joueur 2</b>${splitControlsHtml(1)}</div></div><p class="tip"><kbd>Échap</kbd> / <kbd>P</kbd> pause commune · <kbd>N</kbd> minimap · <kbd>H</kbd> aide · menu « Commandes » pour réattribuer</p>`;
+  return `<div class="split-help"><div><b class="p1">${t('player.long', { n: 1 })}</b>${splitControlsHtml(0)}</div><div><b class="p2">${t('player.long', { n: 2 })}</b>${splitControlsHtml(1)}</div></div><p class="tip">${t('hud.splitTip')}</p>`;
 }
 export const SPLIT_CONTROLS_HTML = splitHelpHtml();
 
@@ -89,10 +92,6 @@ export interface HudOptions {
 
 /** Pas du chrono affiché (s). */
 const LAP_REFRESH = 0.05;
-
-export function ordinal(n: number): string {
-  return n === 1 ? '1er' : `${n}e`;
-}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -122,12 +121,12 @@ interface HudCache {
   speed: string;
   lap: string;
   best: string;
-  lapN: string;
+  lapN: number;
   pos: string;
   fps: string;
   drift: number;
   driftW: string;
-  trick: string;
+  trick: number;
   boost: boolean | null;
   item: string;
   sigW: string;
@@ -141,12 +140,12 @@ function freshCache(): HudCache {
     speed: '#',
     lap: '#',
     best: '#',
-    lapN: '#',
+    lapN: -1,
     pos: '#',
     fps: '#',
     drift: -99,
     driftW: '#',
-    trick: '#',
+    trick: -2,
     boost: null,
     item: '#',
     sigW: '#',
@@ -157,7 +156,7 @@ function freshCache(): HudCache {
 }
 
 /** Titre du tableau final (course sans équipes). */
-const RESULTS_TITLE = 'Classement';
+const RESULTS_TITLE = t('hud.standings');
 
 /** Le joueur a déjà piqué ou plané une fois : plus d'indication en vol. */
 export const GLIDE_HINT_KEY = 'elysee-kart.glideHint';
@@ -185,7 +184,7 @@ export class Hud {
   private readonly glideHint: HTMLElement;
   private glideHintTime = 0;
   private glideHintDone = false;
-  private keyDrift = 'Maj';
+  private keyDrift = keyLabel('ShiftLeft');
   private keyBrake = 'S';
   private readonly popupEl: HTMLElement;
   private readonly fpsEl: HTMLElement;
@@ -285,14 +284,14 @@ export class Hud {
     layer.dataset.player = String(this.pid + 1);
     this.raceLayer = layer;
     this.news = secondary ? null : new NewsTicker(layer, root);
-    if (this.news) this.news.onToggle = (on) => this.toast(on ? 'Bandeau ÉLYSÉE INFO affiché (B)' : 'Bandeau ÉLYSÉE INFO masqué (B)');
+    if (this.news) this.news.onToggle = (on) => this.toast(on ? t('hud.newsOn') : t('hud.newsOff'));
 
     const tl = el('div', 'hud-panel hud-timer', layer);
-    this.lapNum = el('div', 'hud-lapnum', tl, 'TOUR 1/3');
+    this.lapNum = el('div', 'hud-lapnum', tl, t('ev.lap', { n: 1, total: 3 }));
     this.lapTime = el('div', 'hud-laptime', tl, '00:00.000');
-    const bestRow = el('div', 'hud-best', tl, 'MEILLEUR ');
+    const bestRow = el('div', 'hud-best', tl, `${t('hud.best')} `);
     this.bestTime = el('span', '', bestRow, '--:--.---');
-    const recRow = el('div', 'hud-record', tl, 'RECORD ');
+    const recRow = el('div', 'hud-record', tl, `${t('hud.record')} `);
     Object.assign(recRow.style, { font: '700 13px/1.3 system-ui, sans-serif', color: '#ffd23f', opacity: '0.9' });
     this.recordTime = el('span', '', recRow, '--:--.---');
     // Grand Prix : rappel du rang au général (texte statique, posé au départ de chaque course).
@@ -304,7 +303,7 @@ export class Hud {
     this.recordBannerEl = el('div', 'hud-record-banner', tl);
 
     const pos = el('div', 'hud-pos', layer);
-    this.posNum = el('span', 'hud-pos-num', pos, '8e');
+    this.posNum = el('span', 'hud-pos-num', pos, ordinal(8));
     this.posTotal = el('span', 'hud-pos-total', pos, ' / 8');
 
     const sp = el('div', 'hud-speed', layer);
@@ -336,7 +335,7 @@ export class Hud {
     this.sigName = el('span', 'hud-sig-name', sigHead, '');
     const bar = el('div', 'hud-sig-bar', this.sigWrap);
     this.sigFill = el('div', 'hud-sig-fill', bar);
-    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, kbTouch('<kbd>C</kbd> / Y', 'bouton SIGNATURE'));
+    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, kbTouch('<kbd>C</kbd> / Y', t('hud.sigButton')));
     this.sigHint = el('div', 'hud-sig-hint hidden', this.sigWrap);
 
     // Feux de départ
@@ -358,11 +357,11 @@ export class Hud {
     this.wwEl.setAttribute('role', 'alert');
     const wwRow = el('div', 'ww-row', this.wwEl);
     el('span', 'ww-icon', wwRow, WRONG_WAY_ICON);
-    el('span', 'ww-text', wwRow, 'SENS INVERSE !');
+    el('span', 'ww-text', wwRow, t('hud.wrongWay'));
     const wwRow2 = el('div', 'ww-row2', this.wwEl);
     this.wwArrow = el('span', 'ww-arrow', wwRow2, WRONG_WAY_ARROW);
-    el('span', 'ww-turn', wwRow2, 'demi-tour');
-    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch('<kbd>R</kbd> : se replacer', 'bouton ↺ : se replacer'));
+    el('span', 'ww-turn', wwRow2, t('hud.turnBack'));
+    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch(t('hud.resetHint', { key: 'R' }), t('hud.resetTouch')));
     this.fpsEl = el('div', 'hud-fps', shared, '-- FPS');
     this.toastEl = el('div', 'hud-toast', shared);
 
@@ -371,13 +370,13 @@ export class Hud {
     this.renderHelp();
     // Réattribution (écran Commandes) ou disposition détectée : l'aide montre toujours les vraies touches.
     if (!secondary) onKeysChange(() => this.renderHelp());
-    if (!secondary) el('div', 'hud-help-hint', layer, kbTouch('<kbd>H</kbd> aide', ''));
+    if (!secondary) el('div', 'hud-help-hint', layer, kbTouch(t('hud.helpHint'), ''));
 
     this.pause = el(
       'div',
       'overlay pause hidden',
       shared,
-      `<div class="title-box"><h1>PAUSE</h1><p>${kbTouch(t('pause.kb'), t('pause.touch'))}</p></div>`,
+      `<div class="title-box"><h1>${t('hud.pause')}</h1><p>${kbTouch(t('pause.kb'), t('pause.touch'))}</p></div>`,
     );
     const pbox = this.pause.firstElementChild as HTMLElement;
     this.pauseGroup = new MenuGroup(this.pause);
@@ -406,10 +405,10 @@ export class Hud {
     this.resultsExtra = el('div', 'results-extra', rb);
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
-      ['Rejouer', 'replay'],
-      [`Revoir l’arrivée${kbTouch(' (R)', '')}`, 'review'],
+      [t('hud.playAgain'), 'replay'],
+      [`${t('hud.review')}${kbTouch(' (R)', '')}`, 'review'],
       [TEAM_TEXTS.driver, 'driver'],
-      ['Menu', 'menu'],
+      [t('ui.menu'), 'menu'],
     ];
     resDefs.forEach(([label, c], i) => {
       const b = el('button', 'menu-btn', rbtn, label);
@@ -464,8 +463,8 @@ export class Hud {
   }
 
   private renderHelp(): void {
-    this.help.innerHTML = `<h3>Commandes <small>(H pour masquer)</small></h3>${controlsHtml()}`;
-    this.help2.innerHTML = `<h3>Commandes à 2 <small>(H pour masquer)</small></h3>${splitHelpHtml()}`;
+    this.help.innerHTML = `<h3>${t('hud.controls')}</h3>${controlsHtml()}`;
+    this.help2.innerHTML = `<h3>${t('hud.controls2')}</h3>${splitHelpHtml()}`;
   }
 
   // ── Sens inverse ──
@@ -494,8 +493,8 @@ export class Hud {
     }
     if (kart.glideFlight && !this.glideHintDone && this.glideHintTime <= 0) {
       this.glideHintTime = T.GLIDE_HINT_TIME;
-      const [d, b] = isTouchUi() ? ['DRIFT', 'FREIN'] : this.gamepad ? ['RB ou stick avant', 'LT ou stick arrière'] : [this.keyDrift, this.keyBrake];
-      this.glideHint.innerHTML = `<kbd>${d}</kbd> : piquer · <kbd>${b}</kbd> : planer`;
+      const [d, b] = isTouchUi() ? [t('touch.drift'), t('touch.brake')] : this.gamepad ? [t('hud.glideDive'), t('hud.glideBrake')] : [this.keyDrift, this.keyBrake];
+      this.glideHint.innerHTML = t('hud.glideHint', { d, b });
       this.glideHint.classList.remove('hidden');
     } else if (this.glideHintTime > 0) {
       this.glideHintTime -= dt;
@@ -513,11 +512,11 @@ export class Hud {
     this.keySig = sig;
     if (reset !== undefined && reset !== this.keyReset) {
       this.keyReset = reset;
-      this.wwTip.innerHTML = kbTouch(`<kbd>${reset}</kbd> : se replacer`, 'bouton ↺ : se replacer');
+      this.wwTip.innerHTML = kbTouch(t('hud.resetHint', { key: reset }), t('hud.resetTouch'));
     }
     this.sigHintKey = '';
-    this.sigKeyEl.innerHTML = kbTouch(`<kbd>${sig}</kbd> / Y`, 'bouton SIGNATURE');
-    this.powers.keyLabels = { item: `${item} / X manette`, sig: `${sig} / Y` };
+    this.sigKeyEl.innerHTML = kbTouch(`<kbd>${sig}</kbd> / Y`, t('hud.sigButton'));
+    this.powers.keyLabels = { item: t('hud.padItem', { key: item }), sig: `${sig} / Y` };
   }
 
   /** Couche DOM de course de ce HUD (écran partagé : ordre d'empilement). */
@@ -562,14 +561,14 @@ export class Hud {
       this.ttSplitEl = el('div', 'hud-tt-split', this.ttBox);
     }
     this.ttBox.classList.remove('hidden');
-    if (this.ttGhostEl) this.ttGhostEl.textContent = info.ghost || 'Sans fantôme';
+    if (this.ttGhostEl) this.ttGhostEl.textContent = info.ghost || t('hud.noGhost');
     this.lastSplitText = '';
     this.setTtBoosts(info.boosts);
   }
 
   /** Boosts « Petit Turbo de campagne » restants. */
   setTtBoosts(n: number): void {
-    if (this.ttBoostsEl) this.ttBoostsEl.innerHTML = `Petit Turbo de campagne ${'▲'.repeat(Math.max(0, n))}${'△'.repeat(Math.max(0, T.TT_BOOSTS - n))} <small class="kb-only">(<kbd>X</kbd>)</small>`;
+    if (this.ttBoostsEl) this.ttBoostsEl.innerHTML = `${t('hud.ttBoost')} ${'▲'.repeat(Math.max(0, n))}${'△'.repeat(Math.max(0, T.TT_BOOSTS - n))} <small class="kb-only">(<kbd>X</kbd>)</small>`;
   }
 
   /** Écart au fantôme à une porte : vert si en avance (négatif), rouge sinon. */
@@ -620,7 +619,7 @@ export class Hud {
     e.style.color = '#ffffff';
     e.classList.remove('hidden');
     this.lapDeltaTimer = 4;
-    if (newRecord) this.recordBanner('NOUVEAU RECORD DU TOUR !');
+    if (newRecord) this.recordBanner(t('hud.newLapRecord'));
   }
 
   /** Bandeau doré (records). */
@@ -654,7 +653,7 @@ export class Hud {
   }
 
   /** Libellés des 2 boutons du tableau final (Grand Prix : « Résultats du scrutin » / « Quitter »). */
-  setResultsLabels(first: string = this.teams ? TEAM_TEXTS.replay : 'Rejouer', second = 'Menu'): void {
+  setResultsLabels(first: string = this.teams ? TEAM_TEXTS.replay : t('hud.playAgain'), second = t('ui.menu')): void {
     this.resultsButtons[0].textContent = first;
     // « second » = bouton Menu (dernier) — un bouton intermédiaire (« Revoir l'arrivée ») peut s'intercaler.
     this.resultsButtons[this.resultsButtons.length - 1].textContent = second;
@@ -669,21 +668,21 @@ export class Hud {
     if (mode === this.resultsOnline && racing === this.resultsRacing) return;
     const b = this.resultsButtons;
     if (mode === 'off') {
-      b[0].textContent = this.teams ? TEAM_TEXTS.replay : 'Rejouer';
-      if (b.length > 2) b[1].textContent = 'Revoir l’arrivée (R)';
-      b[b.length - 1].textContent = 'Menu';
+      b[0].textContent = this.teams ? TEAM_TEXTS.replay : t('hud.playAgain');
+      if (b.length > 2) b[1].textContent = t('hud.reviewFinish');
+      b[b.length - 1].textContent = t('ui.menu');
       for (const x of b) x.classList.toggle('hidden', x === this.driverButton && !this.teams);
     } else {
       const last = b[b.length - 1];
-      b[0].textContent = racing ? 'Terminer pour tout le monde' : 'Relancer une course';
+      b[0].textContent = racing ? t('hud.endAll') : t('hud.newRace');
       b[0].classList.toggle('hidden', mode !== 'host');
       b[0].dataset.testid = racing ? 'results-end-all' : 'results-relaunch';
-      b[1].textContent = 'Regarder la course';
+      b[1].textContent = t('hud.watch');
       b[1].dataset.testid = 'results-watch';
       b[1].classList.toggle('hidden', !racing);
       this.driverButton.classList.add('hidden');
       last.classList.toggle('hidden', racing && mode === 'host');
-      b[b.length - 1].textContent = 'Revenir au salon';
+      b[b.length - 1].textContent = t('hud.toLobby');
       b[b.length - 1].dataset.testid = 'results-lobby';
     }
     if (mode !== this.resultsOnline) this.setResultsNote('');
@@ -737,16 +736,16 @@ export class Hud {
       this.teamTable.classList.toggle('hidden', !race.teams);
       this.driverButton.classList.toggle('hidden', !race.teams || this.resultsOnline !== 'off');
       if (!race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
-      if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = race.teams ? TEAM_TEXTS.replay : 'Rejouer';
+      if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = race.teams ? TEAM_TEXTS.replay : t('hud.playAgain');
     }
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
     this.teamNotices.bind(race, this.pid);
     this.popupLeft = 0;
-    const sig = (race.racers[this.pid] ?? race.player).character.signature;
+    const me = (race.racers[this.pid] ?? race.player).character;
     this.splitHelp = race.humanIds.length > 1;
-    this.sigName.textContent = sig.name;
-    this.sigIcon.innerHTML = signatureIconSvg(sig.icon, 26);
-    this.sigHintText = sig.short ?? sig.name;
+    this.sigName.textContent = sigName(me);
+    this.sigIcon.innerHTML = signatureIconSvg(me.signature.icon, 26);
+    this.sigHintText = sigShort(me);
     this.sigHintKey = '';
     this.sigHintTime = 0;
     this.sigHint.classList.add('hidden');
@@ -836,30 +835,30 @@ export class Hud {
     const r = race.racers[e.racerId];
     switch (e.type) {
       case 'countdown':
-        if (e.label === 'GO !') this.popup(race.laps === 1 ? 'GO ! TOUR UNIQUE' : 'GO !', '#3fd16b');
+        if (e.label === 'GO !') this.popup(race.laps === 1 ? t('hud.goSingle') : t('ev.go'), '#3fd16b');
         break;
       case 'hit':
         if (e.targetId === this.pid && e.effect?.kind === 'dazzle') this.veil.start(e.effect.duration);
-        else if (e.targetId === this.pid && e.effect?.kind === 'boostCut') this.popup('BOOST COUPÉ !', '#19d24b');
-        else if (e.targetId === this.pid) this.popup('TOUCHÉ !', '#ff5a5a');
+        else if (e.targetId === this.pid && e.effect?.kind === 'boostCut') this.popup(t('hud.boostCut'), '#19d24b');
+        else if (e.targetId === this.pid) this.popup(t('hud.hit'), '#ff5a5a');
         break;
       case 'shieldBlock':
         // racerId = kart protégé, targetId = source du coup
-        if (e.racerId === this.pid) this.popup('BOUCLIER !', '#3fa9ff');
+        if (e.racerId === this.pid) this.popup(t('hud.shield'), '#3fa9ff');
         break;
       case 'signature': {
-        const label = e.label ?? r?.character.signature.name ?? 'Signature';
-        if (e.racerId === this.pid) this.popup(r?.character.id === 'macron' ? 'EN MÊME TEMPS — FOR SURE !' : label, '#c04bff');
+        const label = e.label ? eventLabel(e.label) : r ? sigName(r.character) : t('hud.signature');
+        if (e.racerId === this.pid) this.popup(r?.character.id === 'macron' ? t('hud.emt') : label, '#c04bff');
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(e.label, e.label.startsWith('Calé') ? '#ff5a5a' : '#7fffd4');
+        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') ? '#ff5a5a' : '#7fffd4');
         break;
       case 'lap':
-        if (e.racerId === this.pid) this.popup(e.label ?? 'TOUR', '#ffffff');
+        if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff');
         break;
       case 'finish':
-        if (e.racerId === this.pid) this.popup(`ARRIVÉE ! ${ordinal(race.racers[this.pid].rank)}`, '#ffd23f');
+        if (e.racerId === this.pid) this.popup(t('hud.finish', { rank: ordinal(race.racers[this.pid].rank) }), '#ffd23f');
         break;
     }
     this.powers.onEvent(e, race);
@@ -896,20 +895,23 @@ export class Hud {
 
     // Chrono en marche : 20 écritures par seconde suffisent à l'œil ; arrêt, départ et nouveau tour sont immédiats.
     const running = race.phase !== 'countdown' && !player.finished;
-    const t = race.phase === 'countdown' ? 0 : player.finished ? race.lastLapOf(pid) : race.currentLapTime(pid);
-    if (!running || t === null || !(t >= this.lapShown && t < this.lapShown + LAP_REFRESH)) {
-      this.lapShown = running && t !== null ? t : -1;
-      const lt = formatTime(t);
+    const lapTime = race.phase === 'countdown' ? 0 : player.finished ? race.lastLapOf(pid) : race.currentLapTime(pid);
+    if (!running || lapTime === null || !(lapTime >= this.lapShown && lapTime < this.lapShown + LAP_REFRESH)) {
+      this.lapShown = running && lapTime !== null ? lapTime : -1;
+      const lt = formatTime(lapTime);
       if (lt !== c.lap) setText(this.lapTime, (c.lap = lt));
     }
     const bt = formatTime(race.bestLapOf(pid));
     if (bt !== c.best) setText(this.bestTime, (c.best = bt));
-    const ln = `TOUR ${Math.min(player.lap, race.laps)}/${race.laps}`;
-    if (ln !== c.lapN) setText(this.lapNum, (c.lapN = ln));
+    const ln = Math.min(player.lap, race.laps) * 100 + race.laps;
+    if (ln !== c.lapN) {
+      c.lapN = ln;
+      setText(this.lapNum, t('ev.lap', { n: Math.min(player.lap, race.laps), total: race.laps }));
+    }
     const pos = ordinal(player.rank);
     if (pos !== c.pos) {
       setText(this.posNum, (c.pos = pos));
-      if (this.teams) setText(this.posTotal, ` · ${teamPoints(player.rank)} pt${teamPoints(player.rank) > 1 ? 's' : ''}`);
+      if (this.teams) setText(this.posTotal, ` · ${pts(teamPoints(player.rank))}`);
     }
 
     // Compteur FPS rafraîchi à 4 Hz (sinon une écriture DOM par frame pour une valeur illisible).
@@ -934,8 +936,12 @@ export class Hud {
     if (w !== c.driftW) this.driftFill.style.width = c.driftW = w;
 
     // Figures en l'air
-    const tr = kart.gliding && kart.glideTime < T.GLIDE_TITLE_TIME ? 'PARACHUTE DORÉ !' : kart.airborne && (kart.trickCount > 0 || kart.trickActive) ? `FIGURE ×${kart.trickCount + (kart.trickActive ? 1 : 0)}` : '';
-    if (tr !== c.trick) setText(this.trickLive, (c.trick = tr));
+    // -1 = parachute, sinon numéro de la figure en cours (0 = rien).
+    const tr = kart.gliding && kart.glideTime < T.GLIDE_TITLE_TIME ? -1 : kart.airborne ? kart.trickCount + (kart.trickActive ? 1 : 0) : 0;
+    if (tr !== c.trick) {
+      c.trick = tr;
+      setText(this.trickLive, tr < 0 ? t('hud.glide') : tr > 0 ? t('hud.trick', { n: tr }) : '');
+    }
 
     this.updateGlideHint(dt, kart);
 
@@ -979,10 +985,10 @@ export class Hud {
     }
     if (this.sigHintTime > 0) {
       this.sigHintTime = Math.max(0, this.sigHintTime - dt);
-      const key = isTouchUi() ? 'SIGNATURE' : this.gamepad ? 'Y' : this.keySig;
+      const key = isTouchUi() ? t('touch.signature') : this.gamepad ? 'Y' : this.keySig;
       if (key !== this.sigHintKey) {
         this.sigHintKey = key;
-        this.sigHint.textContent = `${key} : ${this.sigHintText}`;
+        this.sigHint.textContent = t('hud.sigHint', { key, text: this.sigHintText });
       }
     }
     const showHint = this.sigHintTime > 0;
@@ -1061,17 +1067,17 @@ export class Hud {
     if (kart.landingBoostCount !== l.landing) {
       l.landing = kart.landingBoostCount;
       this.popup(
-        kart.lastLandingPerfect ? `ATTERRISSAGE PARFAIT ! ×${kart.lastLandingTricks}` : `FIGURE ×${kart.lastLandingTricks} !`,
+        kart.lastLandingPerfect ? t('hud.perfect', { n: kart.lastLandingTricks }) : t('hud.trickDone', { n: kart.lastLandingTricks }),
         '#ffd23f',
       );
     }
     if (kart.boostPadCount !== l.pad) {
       l.pad = kart.boostPadCount;
-      this.popup('BOOST !', '#7fffd4');
+      this.popup(t('hud.boost'), '#7fffd4');
     }
     if (kart.trickFailCount !== l.fail) {
       l.fail = kart.trickFailCount;
-      this.popup('RATÉ…', '#ff5a5a');
+      this.popup(t('hud.missed'), '#ff5a5a');
     }
 
     // Tableau final
@@ -1109,7 +1115,7 @@ export class Hud {
     const o = race.order;
     for (let i = 0; i < o.length; i++) {
       const r = race.racers[o[i]];
-      const time = r.finished ? `${race.isEstimated(r.id) ? '~' : ''}${formatTime(r.finishTime)}` : 'en course…';
+      const time = r.finished ? `${race.isEstimated(r.id) ? '~' : ''}${formatTime(r.finishTime)}` : t('hud.racing');
       html += `<tr class="${r.isPlayer ? `me me-p${r.id + 1}` : race.humanIds.length > 1 ? 'bot' : ''}"><td>${ordinal(i + 1)}</td><td><i style="background:${hexColor(
         r.character.colors.body,
       )}"></i>${r.character.name}${humanTag(race, r.id)}</td><td>${time}</td><td class="res-coins">🪙 ${r.coins ?? 0}</td></tr>`;
@@ -1139,15 +1145,15 @@ function humanTag(race: RaceManager, id: number): string {
   if (n <= 1) return assist;
   const r = race.racers[id];
   if (id < n) {
-    const name = r?.displayName ?? `J${id + 1}`;
+    const name = playerName(r?.displayName ?? '') || playerTag(id);
     const color = r?.displayColor ? ` style="color:${escHtml(r.displayColor)}"` : '';
-    return ` <span class="ptag p${id + 1}"${color} title="Joueur">${HUMAN_ICON} ${escHtml(name)}</span>${assist}`;
+    return ` <span class="ptag p${id + 1}"${color} title="${t('hud.human')}">${HUMAN_ICON} ${escHtml(name)}</span>${assist}`;
   }
-  return ` <span class="bottag" title="Bot">${BOT_ICON}</span>`;
+  return ` <span class="bottag" title="${t('hud.bot')}">${BOT_ICON}</span>`;
 }
 
 /** Accessibilité : petite icône « aide à la conduite » à côté du nom (classements, tableau final). */
-const ASSIST_BADGE = ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>';
+const ASSIST_BADGE = ` <span class="assist-badge" title="${t('hud.assist')}" aria-label="${t('hud.assisted')}">\u{1F6DF}</span>`;
 
 function escHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);

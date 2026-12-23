@@ -1036,15 +1036,18 @@ Constat et captures : `docs/REVUE-ECRANS.md`. Tout nouvel écran les suit (`src/
 
 En ligne, « ← Retour » du salon ramène à « En ligne ». Si l'hôte n'est pas seul, un second appui dans les 4 s confirme, car le salon ferme pour tous.
 
-### 8.4 Langues : français et anglais (2026-12-23)
-- **Choix** : à la première visite, français pour un navigateur `fr*`, anglais pour tout le reste. Bouton discret 🌐 au pied du titre et carte dans « Options » : ils affichent l'autre langue, la mémorisent (`elysee-kart.lang`) et rechargent la page. Rien en pause ni en course. `<html lang>` suit. `?lang=en` sert aux tests et aux liens. L'allemand n'est ni proposé ni détecté.
-- **Source** : le français. `t('clé', { n })` (`src/i18n/`) est typé sur le dictionnaire français, embarqué et repli ; l'anglais est chargé à la demande, avant les modules du jeu. Aucun texte n'est cherché dans la boucle de jeu.
-- **Ton anglais** : britannique, drôle, compris sans connaître la politique française ; jamais plus dur que le français. Noms des pilotes et des circuits gardés ; villes sous leur nom anglais (London, Rome…).
-- **Répliques** : une vraie citation reste en français, suivie de « (translation: …) », jamais une traduction entre guillemets. Une blague inventée est simplement traduite.
+### 8.4 Langues : français, anglais et allemand (2026-12-23)
+- **Choix** : à la première visite, français pour un navigateur `fr*`, allemand pour `de*`, anglais pour tout le reste. Bouton discret 🌐 au pied du titre et carte dans « Options » : ils affichent la langue en cours et ouvrent un petit écran à trois cartes (Français, English, Deutsch). Le choix est mémorisé (`elysee-kart.lang`) et recharge la page. Rien en pause ni en course. `<html lang>` suit. `?lang=en|de` sert aux tests et aux liens.
+- **Source** : le français. `t('clé', { n })` (`src/i18n/`) est typé sur le dictionnaire français, embarqué et repli ; l'anglais et l'allemand sont chargés à la demande, avant les modules du jeu. En course, un texte n'est cherché qu'au changement d'état, jamais à chaque image.
+- **Ton** : anglais britannique et allemand naturels, drôles, compris sans connaître la politique française ; jamais plus durs que le français. Aucune allusion au nazisme en allemand. Noms des pilotes et des circuits gardés ; villes sous leur nom local (London, Rom, Brüssel…).
+- **Répliques** : une vraie citation reste en français, suivie de « (translation: …) » ou « (Übersetzung: …) », jamais une traduction entre guillemets. Une blague inventée est simplement traduite.
+- **Voix** : toujours françaises (ou dans la langue du pilote) ; seuls les sous-titres sont traduits (`content/*.ts` : `subtitles`, `announcer`, `hitNames`). Une réplique déjà dite dans la langue affichée est montrée telle quelle.
+- **Bandeau d'info** : `newsPlaces` suit exactement l'ordre et le nombre de zones de `NEWS_TRACKS` ; `tests/unit/i18n.test.ts` refuse tout écart. Une zone ajoutée en français se traduit donc dans la même livraison.
+- **Mise en page** : hors français, les bandeaux de pouvoir passent à deux lignes (quatre au plus sur téléphone), les sous-titres montrent la citation et sa traduction en entier.
 - **Textes légaux et cookies** : traduction fidèle, avec la mention que la version française fait foi.
-- **En ligne** : le protocole ne change pas. Avis de l'hôte, pseudos par défaut et noms de salons circulent en français et sont traduits à l'affichage (`wire.ts`, `content/enWire.ts`) : Français et Anglais jouent ensemble.
-- **Fiches des pilotes** : `src/data/characters.ts` fait foi ; tout changement de statut, de signature ou de valeur se reporte dans `content/enRoster.ts` (nombres comparés par `tests/unit/i18n.test.ts`).
-- **Étape 2 (à faire)** : affichage en course, bandeau d'info, sous-titres, tutoriel, noms de lieux.
+- **En ligne** : le protocole ne change pas. Avis de l'hôte, libellés d'événements, pseudos par défaut et noms de salons circulent en français et sont traduits à l'affichage (`labels.ts`, `wire.ts`) : chacun joue dans sa langue.
+- **Fiches des pilotes** : `src/data/characters.ts` fait foi ; tout changement de statut, de signature ou de valeur se reporte dans `content/enRoster.ts` et `de/roster.ts` (nombres comparés par `tests/unit/i18n.test.ts`).
+- **Reste en français** : voix, noms propres, textes peints sur les décors des circuits, mode Relais (à traduire après sa livraison).
 
 ---
 

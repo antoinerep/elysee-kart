@@ -7,6 +7,9 @@ export async function loadLang(lang: Lang, withContent: boolean): Promise<void> 
   if (lang === 'en') {
     const [m, c] = await Promise.all([import('./en'), withContent ? import('./content/en') : null]);
     setMessages('en', m.en, c?.content ?? null);
+  } else if (lang === 'de') {
+    const [m, c] = await Promise.all([import('./de'), withContent ? import('./content/de') : null]);
+    setMessages('de', m.de, c?.content ?? null);
   } else setMessages('fr');
 }
 

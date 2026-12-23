@@ -24,13 +24,14 @@ import {
   HIT_LABEL_NAMES,
   VOICE_LINES,
   VOICE_PROFILES,
-  subtitleFor,
   type AnnouncerKey,
   type BabbleProfile,
   type VoiceKind,
   type VoiceLang,
   type VoiceProfile,
 } from '../data/voiceLines';
+import { t } from '../i18n';
+import { announcementSubtitle, spokenSubtitle } from '../i18n/lines';
 
 /* ───────────────────────────── Réglages ───────────────────────────── */
 
@@ -380,6 +381,8 @@ interface QueuedLine {
   racerId: number;
   kind: string;
   text: string;
+  /** Texte affiché (défaut : `text`, traduit). */
+  subtitle?: string;
   lang: VoiceLang;
   profile: VoiceProfile;
   priority: number;
@@ -537,8 +540,8 @@ export class VoiceEngine {
     return this.sayText(characterId, text, { kind, racerId: opts.racerId ?? -1, priority: opts.priority ?? VOICE_PRIORITY.player, lang });
   }
 
-  /** Met en file une phrase libre d'un locuteur (pilote ou annonceur). */
-  sayText(speakerId: string, text: string, opts: { kind?: string; racerId?: number; priority?: number; lang?: VoiceLang } = {}): boolean {
+  /** Met en file une phrase libre d'un locuteur (pilote ou annonceur). `subtitle` : texte affiché, si ce n'est pas celui de `text`. */
+  sayText(speakerId: string, text: string, opts: { kind?: string; racerId?: number; priority?: number; lang?: VoiceLang; subtitle?: string } = {}): boolean {
     if (this.paused || !text) return false;
     const isAnnouncer = speakerId === ANNOUNCER_ID;
     if (!isAnnouncer && this.time < (this.speakerNext.get(speakerId) ?? 0)) return false;
@@ -553,6 +556,7 @@ export class VoiceEngine {
       racerId,
       kind: opts.kind ?? 'line',
       text,
+      subtitle: opts.subtitle,
       lang: opts.lang ?? profile.lang,
       profile,
       priority: opts.priority ?? VOICE_PRIORITY.player,
@@ -570,7 +574,7 @@ export class VoiceEngine {
     if (this.paused) return false;
     if (this.time < (this.announceNext.get(key) ?? 0)) return false;
     const tpl = this.pickLine('announcer:' + key, ANNOUNCER_LINES[key]);
-    const ok = this.sayText(ANNOUNCER_ID, fillAnnouncement(tpl, vars), { kind: 'announce:' + key, priority: VOICE_PRIORITY.announcer, lang: 'fr-FR' });
+    const ok = this.sayText(ANNOUNCER_ID, fillAnnouncement(tpl, vars), { kind: 'announce:' + key, priority: VOICE_PRIORITY.announcer, lang: 'fr-FR', subtitle: announcementSubtitle(key, tpl, vars) ?? undefined });
     if (ok && cooldown > 0) this.announceNext.set(key, this.time + cooldown);
     return ok;
   }
@@ -794,10 +798,10 @@ export class VoiceEngine {
     }
     this.history.push({ speakerId: line.speakerId, text: line.text, kind: line.kind, priority: line.priority, engine, duration, at: this.time });
     if (this.history.length > 8) this.history.shift();
-    const subtitle = subtitleFor(line.speakerId, line.text);
+    const subtitle = line.subtitle ?? spokenSubtitle(line.speakerId, line.text);
     for (const cb of this.subs) {
       try {
-        cb(line.speakerName, subtitle, duration, { speakerId: line.speakerId, racerId: line.racerId, kind: line.kind, priority: line.priority });
+        cb(isAnn ? t('hud.speaker') : line.speakerName, subtitle, duration, { speakerId: line.speakerId, racerId: line.racerId, kind: line.kind, priority: line.priority });
       } catch {
         /* un abonné défaillant ne coupe pas la voix */
       }

@@ -6,6 +6,7 @@
 import type { MenuAction } from '../core/Input';
 import type { RaceManager } from '../core/RaceManager';
 import { t } from '../i18n';
+import { playerName } from '../i18n/wire';
 
 /** Textes regroupés pour la traduction. */
 const TEXT = {
@@ -128,7 +129,7 @@ export class FinishUI {
     this.bar.classList.toggle('hidden', id === null);
     if (id !== null) {
       const r = this.race().racers[id];
-      this.barName.textContent = TEXT.watching(r.displayName ?? r.character.name);
+      this.barName.textContent = TEXT.watching(r.displayName ? playerName(r.displayName) : r.character.name);
     }
     this.follow(id);
   }

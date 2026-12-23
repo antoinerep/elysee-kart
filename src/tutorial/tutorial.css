@@ -81,6 +81,19 @@ html.mk-mobile #hud .tuto-bar { margin-top: 2px; }
   #hud .tuto-banner { font-size: 13px; }
   #hud .tuto-icon { font-size: 24px; }
 }
+/* Anglais, allemand sur téléphone : « se replacer » et « passer » l'un sous l'autre. */
+html:not([lang='fr']).mk-mobile #hud .tuto-side:has(.tuto-reset:not(.hidden)) { flex-direction: column; }
+html:not([lang='fr']).mk-mobile #hud .tuto-side:has(.tuto-reset:not(.hidden)) .tuto-btn { min-height: 34px; }
+/* Anglais, allemand sur petit téléphone : consigne plus longue, on lui laisse la largeur du dessin. */
+@media (max-width: 700px) {
+  html:not([lang='fr']).mk-mobile #hud .tuto-banner { font-size: 12px; line-height: 1.2; padding: 3px 6px; }
+  html:not([lang='fr']).mk-mobile #hud .tuto-icon { display: none; }
+  html:not([lang='fr']).mk-mobile #hud .tuto-title { font-size: 12px; }
+  html:not([lang='fr']).mk-mobile #hud .tuto-head { gap: 5px; }
+  html:not([lang='fr']).mk-mobile #hud .tuto-stepnum { font-size: 10px; }
+  html:not([lang='fr']).mk-mobile #hud .tuto-btn { padding: 4px 6px; font-size: 11px; }
+}
+
 
 /* Écran de fin : récap + « Jouer maintenant ». */
 #hud .tuto-end { z-index: 6; }
@@ -93,4 +106,10 @@ html.mk-mobile #hud .tuto-bar { margin-top: 2px; }
 #hud .tuto-recap li.skipped { opacity: 0.7; }
 #hud .tuto-recap small { opacity: 0.8; }
 #hud .tuto-end-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: auto; }
-
+/* Téléphone à l'horizontale : le bilan et ses boutons tiennent sans défiler. */
+@media (max-height: 400px) {
+  #hud .tuto-end-box h1 { font-size: 20px; margin: 0 0 2px; }
+  #hud .tuto-end-summary { margin: 0 0 4px; font-size: 13px; line-height: 1.25; }
+  #hud .tuto-recap { margin-bottom: 6px; font-size: 12px; line-height: 1.4; }
+  #hud .tuto-end-buttons .menu-btn { font-size: 15px; padding: 6px 12px; }
+}

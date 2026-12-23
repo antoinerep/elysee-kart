@@ -22,6 +22,18 @@ const EXACT: Readonly<Record<string, () => string>> = {
   'Motion rejetée !': () => t('ev.rejected'),
   'Raute : retour à l’envoyeur !': () => t('ev.rauteBack'),
   'Langue de Bois : retour à l’envoyeur !': () => t('ev.waffleBack'),
+  'Pouvoir armé : il part au poser !': () => t('ev.armed'),
+  'Fusée armée : mise à feu au sol !': () => t('ev.rocketArmed'),
+  'Piquet de grève !': () => t('ev.picket'),
+  'Livraison du Coucou !': () => t('ev.cuckoo'),
+  'Rückenwind !': () => t('ev.tailwind'),
+  'Fondue !': () => t('ev.fondue'),
+  'Hajime !': () => t('ev.hajime'),
+  'Bravitude : propulsion !': () => t('ev.bravery'),
+  'Dernier tiers : boost !': () => t('ev.lastThird'),
+  'Revenu universel : boost offert !': () => t('ev.income'),
+  'Sobriété : boost pour toi !': () => t('ev.sober'),
+  'PETIT TURBO !': () => t('ghost.boost'),
   'Contrôle !': () => t('sig.lepen.say').replace(/[«»“”„]/g, '').trim(),
 };
 

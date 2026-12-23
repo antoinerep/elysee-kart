@@ -75,4 +75,6 @@ export default {
   'custom.sigFallback': 'Spezialkraft.',
   'custom.sig1': '{sig}! Jetzt bin ich dran!',
   'custom.sig2': '{sig}! Platz für die Neuen!',
+  'ws.rndA': 'Kapitän|Turbo|Frau|Herr|Doktor|Super|Onkel|Oma|Baron|Lady|Kid|Prof',
+  'ws.rndB': 'Bolide|Pistazie|Leberwurst|Eintopf|Brioche|Streusel|Schnurrbart|Paprika|Kartoffel|Croissant|Waffel|Quiche|Komet|Boule',
 };

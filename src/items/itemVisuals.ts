@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { createToonMaterial } from '../track/TrackBuilder';
+import { t } from '../i18n';
 
 /** Fusionne des géométries (non indexées, position + normal + couleur) en une seule. */
 export function mergeColored(parts: Array<{ geo: THREE.BufferGeometry; color: number }>): THREE.BufferGeometry {
@@ -172,7 +173,7 @@ export function getDouaneLabelTexture(): THREE.CanvasTexture | null {
   ctx.font = '900 52px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('CONTRÔLE', canvas.width / 2, canvas.height / 2 + 2, canvas.width - 12);
+  ctx.fillText(t('prop.control'), canvas.width / 2, canvas.height / 2 + 2, canvas.width - 12);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -400,7 +401,7 @@ export function makeBistrotGeometry(): THREE.BufferGeometry {
 }
 
 /** Texte de l'ardoise (blague de jeu, pas une citation). */
-export const BISTROT_SLATE_LINES: readonly [string, string, string] = ['1 000 BISTROTS', 'Étape n° 1', 'Café : 1'];
+export const BISTROT_SLATE_LINES: readonly [string, string, string] = [t('prop.slate1'), t('prop.slate2'), t('prop.slate3')];
 
 let bistrotSlateTexture: THREE.CanvasTexture | null | undefined;
 /** Texture de l'ardoise (craie blanche sur ardoise), créée une fois. `null` sans DOM (Node, tests). */

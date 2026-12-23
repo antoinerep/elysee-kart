@@ -3,8 +3,9 @@
  * (sous-titres, bulles, citations des fiches) sont traduits. Une VRAIE citation garde toujours l'original, suivi de
  * sa traduction signalée comme telle : jamais une traduction présentée comme ses mots.
  */
-import { VERIFIED_QUOTES } from '../data/voiceLines';
-import { langContent, t } from './core';
+import { ANNOUNCER_LINES, VERIFIED_QUOTES, VOICE_LINES, VOICE_PROFILES, subtitleFor, type AnnouncerKey } from '../data/voiceLines';
+import { format, getLang, langContent, ordinal, t } from './core';
+import { eventLabel } from './labels';
 
 /** Slogans et formules réels (statut V ou P de docs/voice-lines.md) repris dans les répliques. */
 const REAL_LINES: readonly string[] = [
@@ -73,4 +74,26 @@ export function quoted(line: string): string {
   const text = translationOf(line);
   if (text && isRealQuote(line) && bare(text) !== bare(line)) return t('line.translated', { line: t('line.quote', { text: line }), text });
   return t('line.quote', { text: text ?? line });
+}
+
+/**
+ * Sous-titre d'une réplique dite par `speakerId` (la voix, elle, ne change pas). Phrase déjà dite dans la langue
+ * affichée (Washington en anglais) : telle quelle.
+ */
+export function spokenSubtitle(speakerId: string, line: string): string {
+  const fr = subtitleFor(speakerId, line);
+  if (getLang() === 'fr') return fr;
+  if (translationOf(line)) return subtitleText(line);
+  const spoken = VOICE_LINES[speakerId]?.lang?.[line] ?? VOICE_PROFILES[speakerId]?.lang;
+  return spoken?.startsWith(getLang()) ? line : subtitleText(fr);
+}
+
+/** Sous-titre d'une annonce dite en français (`spoken` = gabarit tiré dans `ANNOUNCER_LINES`) ; null en français. */
+export function announcementSubtitle(key: AnnouncerKey, spoken: string, vars: Readonly<Record<string, string | number>>): string | null {
+  const c = langContent();
+  if (!c) return null;
+  const v: Record<string, string | number> = { ...vars };
+  if (typeof vars.what === 'string') v.what = c.hitNames[vars.what] ?? eventLabel(vars.what);
+  if (vars.n !== undefined) v.ord = ordinal(Number(vars.n));
+  return format(c.announcer[key][(ANNOUNCER_LINES[key] as readonly string[]).indexOf(spoken)], v);
 }

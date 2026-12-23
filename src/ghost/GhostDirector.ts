@@ -15,6 +15,7 @@ import { GhostStore } from './GhostStore';
 import { TimeTrial, type GhostChoice, type TimeTrialFinish } from './TimeTrial';
 import { createTimeTrialItems, type TimeTrialItemsApi } from './TimeTrialItems';
 import { makeGhostLink, type GhostLinkResult } from './share';
+import { t } from '../i18n';
 
 /** Catégorie des records du contre-la-montre (src/records), distincte des difficultés de course. */
 export const TT_RECORD_CATEGORY = 'tt';
@@ -133,20 +134,20 @@ export class GhostDirector {
     if (!tt || !this.ttStart) return '';
     const f = tt.finish(race, this.store);
     this.lastFinish = f;
-    if (!f) return '<div class="tt-final">Temps non enregistré (pilote automatique).</div>';
+    if (!f) return `<div class="tt-final">${t('ghost.notSaved')}</div>`;
     const saved = (f.lap?.saved ?? false) || (f.race?.saved ?? false);
     const lines: string[] = [];
-    lines.push(`<div class="tt-final" style="font-size:18px">Temps : <b>${formatGhostTime(f.total)}</b> · meilleur tour <b>${formatGhostTime(f.bestLap)}</b></div>`);
+    lines.push(`<div class="tt-final" style="font-size:18px">${t('ghost.time', { time: formatGhostTime(f.total), lap: formatGhostTime(f.bestLap) })}</div>`);
     const prevRace = f.race?.previous ?? null;
     const prevLap = f.lap?.previous ?? null;
     if (prevRace !== null || prevLap !== null)
-      lines.push(`<div style="opacity:.8">Fantômes précédents : course ${prevRace !== null ? formatGhostTime(prevRace) : '—'} · tour ${prevLap !== null ? formatGhostTime(prevLap) : '—'}</div>`);
+      lines.push(`<div style="opacity:.8">${t('ghost.previous', { race: prevRace !== null ? formatGhostTime(prevRace) : '—', lap: prevLap !== null ? formatGhostTime(prevLap) : '—' })}</div>`);
     if (saved) {
-      const what = f.lap?.saved && f.race?.saved ? 'tour + course' : f.lap?.saved ? 'meilleur tour' : 'course';
-      lines.push(`<div class="tt-new-ghost" style="color:#7fc8ff;font-weight:900">Nouveau fantôme enregistré (${what}) !</div>`);
-      if (f.lap?.saved && !f.lap.persisted && !(f.race?.persisted ?? true)) lines.push('<div style="opacity:.7">(stockage plein : gardé pour cette session)</div>');
+      const what = f.lap?.saved && f.race?.saved ? t('ghost.whatBoth') : f.lap?.saved ? t('ghost.whatLap') : t('ghost.whatRace');
+      lines.push(`<div class="tt-new-ghost" style="color:#7fc8ff;font-weight:900">${t('ghost.saved', { what })}</div>`);
+      if (f.lap?.saved && !f.lap.persisted && !(f.race?.persisted ?? true)) lines.push(`<div style="opacity:.7">${t('ghost.full')}</div>`);
     }
-    lines.push('<button class="menu-btn ghost-share" type="button" style="margin-top:6px;font-size:15px">Copier le lien du fantôme</button>');
+    lines.push(`<button class="menu-btn ghost-share" type="button" style="margin-top:6px;font-size:15px">${t('ghost.copy')}</button>`);
     return lines.join('');
   }
 

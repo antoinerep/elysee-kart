@@ -75,4 +75,6 @@ export default {
   'custom.sigFallback': 'Pouvoir spécial.',
   'custom.sig1': '{sig} ! À moi de jouer !',
   'custom.sig2': '{sig} ! Place aux nouveaux !',
+  'ws.rndA': 'Capitaine|Turbo|Mme|M.|Docteur|Super|Tonton|Mamie|Baron|Lady|Kid|Prof',
+  'ws.rndB': 'Bolide|Pistache|Rillettes|Cassoulet|Brioche|Clafoutis|Moustache|Paprika|Tartiflette|Croissant|Gaufre|Quiche|Comète|Pétanque',
 } as const;

@@ -133,10 +133,6 @@ export default {
   'variant.night': 'Night — Festival of Lights',
   'variant.rain': 'In the rain',
   'variant.strike': 'Strike day',
-  'lang.other': 'Français',
-  'lang.otherHint': 'Passer en français',
-  'lang.card': 'Language / Langue',
-  'lang.cardHint': 'English · passer en français',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',
@@ -228,4 +224,6 @@ export default {
   'team.gapWide': 'No run-off needed.',
   'pause.kb': '<kbd>Esc</kbd> / <kbd>P</kbd> to resume · <kbd>R</kbd> to put the kart back',
   'pause.touch': 'Tap “Resume” to carry on',
+  'lang.title': 'Language',
+  'lang.any': 'Language / Langue / Sprache',
 } satisfies Record<keyof typeof fr, string>;

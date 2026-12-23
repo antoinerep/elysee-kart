@@ -57,6 +57,14 @@ html.mk-mobile .touch-only { display: inline; }
 #hud.msg-full .pw-banner { font-size: 16px; padding: 4px 12px; }
 #hud.msg-full .pw-banner-text { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
+/* Anglais, allemand : textes souvent plus longs, deux lignes (quatre sur téléphone) plutôt qu'une fin coupée. */
+html:not([lang='fr']) #hud .pw-banner-text { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; }
+html:not([lang='fr']).mk-mobile #hud .pw-banner-text { -webkit-line-clamp: 4; hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  html:not([lang='fr']).mk-mobile #hud .pw-banner { font-size: 10.5px; padding: 2px 5px; gap: 4px; }
+  html:not([lang='fr']).mk-mobile #hud .pw-banner-icon svg { width: 16px; height: 16px; }
+}
+
 /* ───── Fiche « 1re fois » : à droite (hors tiers central), réduite en compacts ───── */
 #hud .pw-card { top: 30%; right: 16px; width: 260px; padding: 8px 10px; background: rgba(16, 19, 42, 0.55); font-size: 12px; box-shadow: none; }
 #hud .pw-card-head b { font-size: 16px; }
@@ -75,6 +83,8 @@ html.mk-mobile .touch-only { display: inline; }
   font-size: 14px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #hud.msg-full .pw-subtitle { font-size: 16px; }
+/* Anglais, allemand : vraie citation suivie de sa traduction, donc plusieurs lignes, vers le haut. */
+html:not([lang='fr']):not(.mk-mobile) #hud:not(.split-h):not(.split-v) .pw-subtitle { white-space: normal; line-height: 1.25; }
 
 /* ───── Bandeau ÉLYSÉE INFO : tout en bas, fin ───── */
 #hud .news-ticker { bottom: -22px; height: 22px; font-size: 13px; line-height: 22px; background: rgba(12, 16, 40, 0.55); border-top-width: 1px; }

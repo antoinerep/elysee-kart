@@ -13,6 +13,7 @@ import { Balloons } from './Balloons';
 import { BattleHud, formatClock, lastName, type BattleResultsChoice } from './BattleHud';
 import type { ArenaScreen, ArenaTrack } from './arena';
 import * as B from './battleTuning';
+import { t } from '../i18n';
 
 export interface BattleModeOptions {
   hudRoot: HTMLElement;
@@ -147,7 +148,7 @@ export class BattleMode {
     g.font = '900 40px system-ui, sans-serif';
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    g.fillText(rules.phase === 'suddenDeath' ? 'MORT SUBITE' : 'SONDAGES EN DIRECT', 24, 34);
+    g.fillText(rules.phase === 'suddenDeath' ? t('battle.sudden') : t('battle.liveBoard'), 24, 34);
     g.textAlign = 'right';
     g.fillText(formatClock(rules.timeLeft), W - 24, 34);
     const rows = Math.ceil(race.order.length / 2);

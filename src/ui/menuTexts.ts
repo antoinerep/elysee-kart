@@ -1,6 +1,6 @@
 /** Textes de l'écran titre et de ses sous-menus, regroupés pour la traduction. */
 import { keyLabel } from '../core/keyBindings';
-import { t } from '../i18n';
+import { LANG_NAMES, getLang, t } from '../i18n';
 
 export const GAME_TITLE = 'Élysée Kart';
 export const GAME_VERSION_LABEL = 'v0.8';
@@ -26,7 +26,7 @@ export const TITLE_FOOTER = {
   satire: t('title.satire'),
   about: { label: t('title.about'), hint: t('title.aboutHint') },
   feedback: { label: t('title.feedback'), hint: t('title.feedbackHint') },
-  lang: { label: t('lang.other'), hint: t('lang.otherHint') },
+  lang: { label: LANG_NAMES[getLang()], hint: t('lang.any') },
 };
 
 export const TUTORIAL_PROMPT = {
@@ -65,7 +65,7 @@ export const OPTIONS_ENTRIES = {
   powers: { label: t('title.powers'), hint: t('opts.powersHint'), icon: '⚡' },
   records: { label: t('title.records'), hint: t('opts.recordsHint'), icon: '🥇' },
   cookies: { label: t('title.cookies'), hint: t('opts.cookiesHint'), icon: '🍪' },
-  lang: { label: t('lang.card'), hint: t('lang.cardHint'), icon: '🌐' },
+  lang: { label: t('lang.title'), hint: LANG_NAMES[getLang()], icon: '🌐' },
 } satisfies Record<string, EntryText>;
 
 /** Réglages ouverts depuis la pause : les mêmes panneaux que dans « Options », plus le partage de l'écran à deux. */

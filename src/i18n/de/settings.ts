@@ -121,7 +121,7 @@ export default {
   'touch.h.1': 'mittel',
   'touch.h.2': 'hoch',
   'touch.panel.auto': 'Automatisches Gas',
-  'touch.panel.steer': 'Lenkempfindlichkeit',
+  'touch.panel.steer': 'Lenkgefühl',
   'touch.panel.gyro': 'Gyroskop',
   'touch.panel.gyroSens': 'Gyroskop-Empfindlichkeit',
   'touch.panel.calib': 'Nullstellung des Gyroskops',

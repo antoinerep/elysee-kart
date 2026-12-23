@@ -1,20 +1,19 @@
 /**
- * Langues du jeu (français, anglais) — sans dépendance, utilisable sous Node (tests, scripts).
+ * Langues du jeu (français, anglais, allemand) — sans dépendance, utilisable sous Node (tests, scripts).
  *
  * Principe : la langue est choisie UNE fois, avant l'évaluation des modules du jeu (`src/boot.ts`,
  * `src/feedback/boot.ts`). Les constantes de module peuvent donc appeler `t()` : aucune recherche de texte ni
  * allocation dans la boucle chaude. Changer de langue = mémoriser le choix puis recharger la page (écran titre
  * ou Options), jamais pendant une course (cf. `choice.ts`).
  *
- * Le français est embarqué (langue source et repli) ; l'anglais est un morceau chargé à la demande.
- * L'allemand (`de*`) est un brouillon d'avant la v0.8 : ni proposé, ni détecté, ni chargé.
+ * Le français est embarqué (langue source et repli) ; l'anglais et l'allemand sont des morceaux chargés à la demande.
  */
 import { fr } from './fr';
 import type { Content } from './content/types';
 
 export type Lang = 'fr' | 'en' | 'de';
 /** Langues proposées (sélecteur, détection). */
-export const LANGS: readonly Lang[] = ['fr', 'en'];
+export const LANGS: readonly Lang[] = ['fr', 'en', 'de'];
 export const LANG_NAMES: Readonly<Record<Lang, string>> = { fr: 'Français', en: 'English', de: 'Deutsch' };
 
 export type MessageKey = keyof typeof fr;
@@ -113,7 +112,7 @@ export function tIf(key: string): string | null {
   return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key as MessageKey] : null;
 }
 
-/** Texte français d'une clé calculée : ce que les voix prononcent (identique dans toutes les langues). */
-export function tFrench(key: string): string | null {
-  return Object.prototype.hasOwnProperty.call(fr, key) ? fr[key as MessageKey] : null;
+/** Texte français d'une clé : ce que les voix prononcent (identique dans toutes les langues). */
+export function tFrench<K extends MessageKey>(key: K, ...args: Args<K>): string {
+  return format(fr[key], args[0] as Record<string, string | number> | undefined, 'fr');
 }

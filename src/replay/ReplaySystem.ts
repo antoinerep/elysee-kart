@@ -14,6 +14,7 @@ import { ReplayKartView, writeSample, type ReplaySource } from './ReplayKartView
 import { ReplayDirector, type ShotKind } from './ReplayDirector';
 import { ReplayOverlay } from './ReplayOverlay';
 import { PhotoMode, type PhotoHost } from './PhotoMode';
+import { t } from '../i18n';
 
 export type ReplayKind = 'finish' | 'hit' | 'last';
 
@@ -133,7 +134,7 @@ export class ReplaySystem {
   /** Propose « R : revoir » pendant PROMPT_TIME s. */
   offer(kind: ReplayKind): void {
     this.offerKind = kind;
-    this.overlay.showPrompt(kind === 'hit' ? 'revoir le coup' : 'revoir l’arrivée', REPLAY.PROMPT_TIME);
+    this.overlay.showPrompt(kind === 'hit' ? t('replay.watchHit') : t('replay.watchFinish'), REPLAY.PROMPT_TIME);
   }
 
   get promptActive(): boolean {
@@ -196,7 +197,7 @@ export class ReplaySystem {
       this.fx[i].sync(v);
       ctx.models[i]?.setOpacity(1);
     }
-    this.overlay.showCinema(true, this.kind === 'hit' ? 'Le coup du jour' : this.kind === 'finish' ? 'La ligne d’arrivée' : '10 dernières secondes');
+    this.overlay.showCinema(true, this.kind === 'hit' ? t('replay.bestHit') : this.kind === 'finish' ? t('replay.finishLine') : t('replay.last10'));
     return true;
   }
 

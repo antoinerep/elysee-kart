@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import type { GroundHit, RampInfo, TrackData, TrackProjection } from '../core/types';
 import { GeometryBatch, createToonMaterial } from '../track/TrackBuilder';
 import * as B from './battleTuning';
+import { t } from '../i18n';
 
 export const ARENA_ID = 'battle-arena';
 
@@ -556,9 +557,9 @@ export function drawScreenIdle(s: ArenaScreen): void {
   g.fillStyle = '#ffffff';
   g.font = '900 44px system-ui, sans-serif';
   g.textAlign = 'center';
-  g.fillText('LE GRAND DÉBAT', W / 2, 48);
+  g.fillText(t('battle.show'), W / 2, 48);
   g.font = '800 64px system-ui, sans-serif';
-  g.fillText('EN DIRECT', W / 2, H / 2 + 40);
+  g.fillText(t('battle.live'), W / 2, H / 2 + 40);
   s.texture.needsUpdate = true;
 }
 

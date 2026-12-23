@@ -42,12 +42,14 @@ import {
   TUTORIAL_PROMPT,
   type EntryText,
 } from './menuTexts';
-import { fmtDate, otherLang, switchLang, t } from '../i18n';
+import { LANGS, LANG_NAMES, fmtDate, getLang, switchLang, t } from '../i18n';
 import { playerTag } from '../i18n/names';
 
 export type MenuScreen = 'title' | HubId | 'character' | 'track' | 'powers' | 'records' | 'battle';
 /** Sous-menus du titre. */
-export type HubId = 'play' | 'party' | 'options';
+export type HubId = 'play' | 'party' | 'options' | 'lang';
+const HUB_IDS: readonly HubId[] = ['play', 'party', 'options', 'lang'];
+const isHub = (s: MenuScreen | null): s is HubId => HUB_IDS.includes(s as HubId);
 
 export interface MenuTrack {
   id: string;
@@ -367,7 +369,7 @@ export class Menus {
     button(tg, 'options', at('title-entries'), 'menu-btn options-btn', TITLE_ENTRIES.options, () => this.openHub('options'));
     button(tg, 'about', at('title-foot'), 'title-link about-btn', TITLE_FOOTER.about, () => this.onAbout?.());
     button(tg, 'feedback', at('title-foot'), 'title-link feedback-btn', TITLE_FOOTER.feedback, () => this.onFeedback?.());
-    button(tg, 'lang', at('title-foot'), 'title-link lang-link', TITLE_FOOTER.lang, () => switchLang(otherLang()), `<span aria-hidden="true">🌐</span> <span class="lang-word">${TITLE_FOOTER.lang.label}</span><span class="lang-code">${otherLang().toUpperCase()}</span>`).lang = otherLang();
+    button(tg, 'lang', at('title-foot'), 'title-link lang-link', TITLE_FOOTER.lang, () => this.openLang('title'), `<span aria-hidden="true">🌐</span> <span class="lang-word">${TITLE_FOOTER.lang.label}</span><span class="lang-code">${getLang().toUpperCase()}</span>`);
     at('satire-link').addEventListener('click', () => this.onAbout?.());
     this.muteButton = button(tg, 'mute', this.title, 'mute-btn', { label: muteIcon(false), hint: MUTE_TEXTS.hint }, () => this.onMute?.());
 
@@ -414,9 +416,17 @@ export class Menus {
     card(options, 'records', 'records-btn', OPTIONS_ENTRIES.records, () => this.show('records'));
     // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
     this.cookiesButton = card(options, 'cookies', 'cookies-btn ek-consent-link hidden', OPTIONS_ENTRIES.cookies, () => this.onCookies?.());
-    card(options, 'lang', 'lang-card', OPTIONS_ENTRIES.lang, () => switchLang(otherLang()));
-    for (const h of [play, party, options]) el('p', 'menu-hint', h.box, HUB_KEYS_HINT);
-    this.hubs = { play: play.group, party: party.group, options: options.group };
+    card(options, 'lang', 'lang-card', OPTIONS_ENTRIES.lang, () => this.openLang('options'));
+
+    // Trois langues, chacune sous son propre nom : lisible même arrivé dans la mauvaise.
+    const langs = hub('lang', t('lang.any'));
+    for (const l of LANGS) {
+      const c = card(langs, l, 'lang-choice', { label: LANG_NAMES[l] }, () => (l === getLang() ? this.nav('back') : switchLang(l)));
+      c.lang = l;
+      c.setAttribute('aria-pressed', String(l === getLang()));
+    }
+    for (const h of [play, party, options, langs]) el('p', 'menu-hint', h.box, HUB_KEYS_HINT);
+    this.hubs = { play: play.group, party: party.group, options: options.group, lang: langs.group };
 
     // 1re astuce après l'initialisation du mode mobile (classe .mk-mobile posée juste après le Game).
     window.setTimeout(() => this.rotateTip(), 0);
@@ -757,7 +767,7 @@ export class Menus {
     this.screen = s;
     this.tapped = '';
     this.title.classList.toggle('hidden', s !== 'title');
-    for (const id of ['play', 'party', 'options'] as const) this.hubs[id].root.classList.toggle('hidden', s !== id);
+    for (const id of HUB_IDS) this.hubs[id].root.classList.toggle('hidden', s !== id);
     this.charScreen.classList.toggle('hidden', s !== 'character');
     this.trackScreen.classList.toggle('hidden', s !== 'track');
     this.powersScreen.classList.toggle('hidden', s !== 'powers');
@@ -777,7 +787,7 @@ export class Menus {
     if (s === 'title') {
       this.refreshTitleSlot();
       this.titleGroup.restore();
-    } else if (s === 'play' || s === 'party' || s === 'options') this.hubs[s].restore();
+    } else if (isHub(s)) this.hubs[s].restore();
     if (s === 'track') {
       this.applyTimeTrialLayout();
       this.trackRow = 0;
@@ -806,6 +816,9 @@ export class Menus {
       case 'party':
       case 'options':
         if (!this.hubs[this.screen].nav(a)) this.show('title');
+        break;
+      case 'lang':
+        if (!this.hubs.lang.nav(a)) this.show(this.langFrom);
         break;
       case 'records':
         this.recordsNav(a);
@@ -935,7 +948,15 @@ export class Menus {
   /** Panneau fermé : le focus revient sur l'entrée sélectionnée du titre ou du sous-menu affiché. */
   refocus(): void {
     if (this.screen === 'title') this.titleGroup.restore();
-    else if (this.screen === 'play' || this.screen === 'party' || this.screen === 'options') this.hubs[this.screen].restore();
+    else if (isHub(this.screen)) this.hubs[this.screen].restore();
+  }
+
+  private langFrom: 'title' | 'options' = 'title';
+  /** Choix de la langue ; « Retour » ramène d'où l'on vient. */
+  private openLang(from: 'title' | 'options'): void {
+    this.langFrom = from;
+    this.show('lang');
+    this.hubs.lang.select(getLang());
   }
 
   /** Sous-menu ouvert depuis le titre : première entrée sélectionnée (au retour d'un écran, la sélection est gardée). */

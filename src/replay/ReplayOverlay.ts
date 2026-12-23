@@ -3,6 +3,7 @@
  * « REPLAY » clignotant, zone de tap pour quitter, et masquage des autres éléments du HUD pendant le replay/photo
  * (classes posées sur la racine du HUD : `rp-hide-all` = tout sauf `.rp-ui`, `rp-hide-overlays` = menus/pause).
  */
+import { t } from '../i18n';
 
 const STYLE_ID = 'rp-style';
 const CSS = `
@@ -63,7 +64,7 @@ export class ReplayOverlay {
     ensureStyle();
     this.hudRoot = hudRoot;
     this.root = div('rp-ui', hudRoot);
-    this.prompt = div('rp-prompt', this.root, '<kbd class="kb-only">R</kbd>revoir');
+    this.prompt = div('rp-prompt', this.root, '<kbd class="kb-only">R</kbd>' + t('replay.watch'));
     this.prompt.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -73,8 +74,8 @@ export class ReplayOverlay {
     div('rp-bar top', this.cine);
     div('rp-bar bottom', this.cine);
     div('rp-label', this.cine, 'REPLAY');
-    this.slow = div('rp-slow', this.cine, 'RALENTI ×0.4');
-    div('rp-hint', this.cine, '<span class="kb-only"><b>Échap</b> / tap : quitter · <b>F</b> : photo</span><span class="touch-only">Touche l’écran pour quitter</span>');
+    this.slow = div('rp-slow', this.cine, t('replay.slow'));
+    div('rp-hint', this.cine, `<span class="kb-only">${t('replay.hint')}</span><span class="touch-only">${t('replay.touchHint')}</span>`);
     this.sub = div('rp-sub', this.cine);
     this.cine.addEventListener('pointerdown', (e) => {
       e.preventDefault();
