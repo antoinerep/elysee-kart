@@ -30,6 +30,8 @@ export interface Maison {
   h: number;
   d: number;
   cell: string;
+  /** Les quatre coins au sol. */
+  lot: ReadonlyArray<XZ>;
   /** Au bord de la piste, ou les pieds dans l'eau. */
   front: boolean;
   wet: boolean;
@@ -75,7 +77,7 @@ export class VeniseVille {
     this.occ.markTrack(track.spline, 1);
     const { x0, z0, x1, z1, res } = this.occ;
     // l'eau, case par case ; loin de la piste, on ne bâtit pas
-    for (let z = z0 + res / 2; z < z1; z += res) for (let x = x0 + res / 2; x < x1; x += res) if (waterDist(x, z) < -0.5) this.occ.markDisk(x, z, res * 0.6);
+    for (let z = z0 + res / 2; z < z1; z += res) for (let x = x0 + res / 2; x < x1; x += res) if (waterDist(x, z) < 0) this.occ.markDisk(x, z, res * 0.6);
   }
 
   // ------------------------------------------------------------------ Repères
@@ -178,6 +180,9 @@ export class VeniseVille {
         const d = line(s, D);
         const i0 = Math.min(1, w * 0.2) / k;
         const folded = (cc[0] - d[0]) * (b[0] - a[0]) + (cc[1] - d[1]) * (b[1] - a[1]) < w * w * 0.3;
+        // un coin au-dessus de l'eau flotterait : seules les façades de canal y descendent
+        if (!o.wet && [a, b, cc, d].some(([x, z]) => waterDist(x, z) < 0)) return null;
+        if ([a, b, cc, d].some(([x, z]) => this.dist(x, z) < this.W + 0.9)) return null;
         return folded || !this.occ.isFree([line(s + i0, 0.9), line(e - i0, 0.9), line(e - i0, D - 0.9), line(s + i0, D - 0.9)]) ? null : { e, b, cc, d };
       };
       const lot = want >= 3.4 ? tryW(want) : null;
@@ -217,7 +222,7 @@ export class VeniseVille {
       const f0 = line((s + e) / 2, 0);
       const f1 = line((s + e) / 2, 1);
       const yaw = Math.atan2(f0[0] - f1[0], f0[1] - f1[1]);
-      const m: Maison = { x: (a[0] + b[0] + cc[0] + d[0]) / 4, z: (a[1] + b[1] + cc[1] + d[1]) / 4, yaw, w: Math.hypot(b[0] - a[0], b[1] - a[1]), h, d: D, cell, front: o.front === true, wet: o.wet === true };
+      const m: Maison = { x: (a[0] + b[0] + cc[0] + d[0]) / 4, z: (a[1] + b[1] + cc[1] + d[1]) / 4, yaw, w: Math.hypot(b[0] - a[0], b[1] - a[1]), h, d: D, cell, lot: [a, b, cc, d], front: o.front === true, wet: o.wet === true };
       if (o.dress && this.dist(m.x, m.z) < 46) this.dress(placeY((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, yaw), m, index);
       if (index % (o.front ? 2 : 3) === 0 && this.dist(m.x, m.z) < 80) flaredChimney(this.kit, placeY(m.x + Math.cos(yaw) * m.w * 0.27, h + roof - 0.9, m.z - Math.sin(yaw) * m.w * 0.27, yaw), 1 + (index % 3) * 0.2);
       this.maisons.push(m);
