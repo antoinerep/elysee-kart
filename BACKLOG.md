@@ -61,7 +61,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 45 | Gyroscope : sans doute trop vif lui aussi (32 % de braquage à mi-inclinaison) et lié par erreur à la sensibilité du joystick ; attendre les retours du test en famille | moyenne | faible | à faire |
 | 46 | **Rangement des écrans** (demande du PO) : menu de pause mobile trop chargé ; bouton « Retour » du salon en ligne mobile placé autrement que les autres ; chercher les autres écrans en désordre et les écarts de cohérence | haute | moyen | revue faite (`docs/REVUE-ECRANS.md`), corrections **faites** ; **publié en v0.8 le 2026-12-23** |
 | 47 | **Mode relais** (demande du PO, non prioritaire) : par équipes de deux, chacun court à son tour ; règles à écrire et à montrer au PO avant de coder | moyenne | moyen | **en cours** à la demande du PO (branche `relais`) : règles, puis code |
-| 48 | **Bandeau d'info : mauvais lieu** sur Berlin, Marseille, Bruxelles, Londres, Venise, Repas et La Chambre (« au rond-point de la République ») | haute | faible | **en cours** (branche `bandeau`) |
+| 48 | **Bandeau d'info : mauvais lieu** sur Berlin, Marseille, Bruxelles, Londres, Venise, Repas et La Chambre (« au rond-point de la République ») | haute | faible | **corrigé**, publication le 2026-12-23. À reprendre dans les traductions : listes de zones en et de alignées sur `NEWS_TRACKS`, nouvelle entrée `inconnu` |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
