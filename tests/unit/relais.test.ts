@@ -1,4 +1,5 @@
 /** Mode Relais (docs/mode-relais.md §10) : duos, tours, fenêtre du témoin, turbo, changement de pilote, bots, commandes à deux. */
+import { parseLastRace } from '../../src/ui/lastRace';
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
 import type { Difficulty, GameEvent, KartInput, RelaisStep } from '../../src/core/types';
@@ -446,5 +447,18 @@ describe('11. à deux sur un kart', () => {
       return min;
     };
     expect(slowest(true)).toBeCloseTo(slowest(false), 5);
+  });
+});
+
+describe('Relais : dernière course mémorisée', () => {
+  const parse = (o: object) => parseLastRace(JSON.stringify({ characterId: 'merkel', characterId2: 'merz', trackId: 'test', difficulty: '150cc', laps: 4, players: 1, mode: 'relais', ...o }));
+  it('garde les deux pilotes à un joueur comme à deux', () => {
+    for (const players of [1, 2]) expect(parse({ players })).toMatchObject({ mode: 'relais', players, characterId: 'merkel', characterId2: 'merz', laps: 4 });
+  });
+  it('nombre de tours impossible : 4 ; même pilote deux fois : rien à rejouer', () => {
+    expect(parse({ laps: 2 })?.laps).toBe(2);
+    expect(parse({ laps: 3 })?.laps).toBe(4);
+    expect(parse({ characterId2: 'merkel' })).toBeNull();
+    expect(parse({ characterId2: undefined })).toBeNull();
   });
 });
