@@ -712,6 +712,17 @@ export const VARIANT_RAIN_GRIP_MULT = 0.85;
 /** Hambourg sous la pluie : flaques supplémentaires — grip (aquaplaning) et vmax sur la flaque (avant ×VARIANT_RAIN_GRIP_MULT). */
 export const VARIANT_RAIN_PUDDLE_GRIP = 0.7;
 export const VARIANT_RAIN_PUDDLE_SPEED = 0.95;
+/**
+ * Lille, braderie : petits tas de coquilles sur la chaussée (ellipse). On les traverse comme un bout de bas-côté
+ * (OFFROAD_* : environ −12 km/h à pleine vitesse), sans choc ni perte de contrôle. Demi-longueur le long de la piste
+ * et demi-largeur (m).
+ */
+export const BRADERIE_HEAP_HALF_LENGTH = 2.2;
+export const BRADERIE_HEAP_HALF_WIDTH = 1.25;
+/** Multiplicateur de LATERAL_GRIP_OFFROAD sur un tas : rend de l'adhérence, le kart garde son cap. */
+export const BRADERIE_HEAP_GRIP = 1.2;
+/** Temps (s) après le dernier passage avant que le tas se reforme (visuel seulement). */
+export const BRADERIE_HEAP_REFORM_DELAY = 5;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)

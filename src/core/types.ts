@@ -164,7 +164,7 @@ export interface TrackData {
   touchShortcuts?(position: THREE.Vector3): number;
   /**
    * Foule réactive (ajout agent-track-artist, optionnel, purement visuel) — place les figurants qui s'écartent des
-   * karts (cortège de Paris en grève). À appeler une fois par image affichée, avec le temps de course (partagé en
+   * karts (cortège de Paris en grève) et les coquilles soulevées à leur passage (braderie de Lille). À appeler une fois par image affichée, avec le temps de course (partagé en
    * ligne) et les `count` premières positions affichées. Fonction pure de ces valeurs ; n'alloue rien.
    */
   updateCrowd?(raceTime: number, karts: readonly THREE.Vector3[], count: number): void;
@@ -196,9 +196,9 @@ export interface TrackOrchestra {
 /**
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
- * pluie), `'strike'` (Paris un jour de grève). `'normal'` = circuit d'origine.
+ * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

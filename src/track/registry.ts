@@ -21,7 +21,7 @@ export interface TrackMeta {
   country: 'FR' | 'DE' | 'IT' | 'BE' | 'GB';
   /** Milestone de livraison prévu. */
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
-  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`). Le miroir est implicite. */
+  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
 }
 
@@ -32,6 +32,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   night: 'Nuit — Fête des Lumières',
   rain: 'Sous la pluie',
   strike: 'Jour de grève',
+  braderie: 'Braderie',
 };
 
 export interface TrackEntry {

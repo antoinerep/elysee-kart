@@ -11,6 +11,8 @@
  *
  * Pluie : `new Crowd(rand, undefined, { share: 0.6, colors: […] })` donne un parapluie à une part des passants
  * (≈ 16 triangles de plus par personne, programme à part). Sans cette option, géométrie et shader sont inchangés.
+ *
+ * Chineurs : 4e argument `{ share, colors }`, un sac ou un cabas à la main (10 triangles de plus par personne).
  */
 import * as THREE from 'three';
 import { createToonMaterial, GeometryBatch } from '../../TrackBuilder';
@@ -56,9 +58,11 @@ const enum Part {
   /** Manche et toile du parapluie. */
   Pole = 4,
   Canopy = 5,
+  /** Sac tenu à la main. */
+  Bag = 6,
 }
 
-function personGeometry(umbrella = false): THREE.BufferGeometry {
+function personGeometry(umbrella = false, bag = false): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   /** x : partie ; y : main (0..1, bras levé) ; z : jambe (−1/+1 au pied). */
@@ -93,6 +97,7 @@ function personGeometry(umbrella = false): THREE.BufferGeometry {
   frustum(0, 0.8, 1.45, 0.2, 0.15, 0.27, 0.15, Part.Cloth, still, true);
   frustum(0, 1.45, 1.72, 0.13, 0.13, 0.15, 0.15, Part.Skin, still, false);
   frustum(0, 1.68, 1.84, 0.17, 0.17, 0.12, 0.12, Part.Hair, still, true, -0.02);
+  if (bag) frustum(0.42, 0.42, 0.82, 0.09, 0.2, 0.05, 0.16, Part.Bag, still, true, 0.06);
   if (umbrella) {
     const X = 0.2;
     const Z = 0.12;
@@ -114,7 +119,7 @@ function personGeometry(umbrella = false): THREE.BufferGeometry {
   return g;
 }
 
-function crowdMaterial(time: { value: number }, umbrella = false): THREE.MeshToonMaterial {
+function crowdMaterial(time: { value: number }, umbrella = false, bag = false): THREE.MeshToonMaterial {
   const mat = createToonMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uCrowdT = time;
@@ -150,6 +155,13 @@ function crowdMaterial(time: { value: number }, umbrella = false): THREE.MeshToo
         '  transformed.x += sin( ct * 1.3 ) * 0.025 * transformed.y;',
         '}',
       ].join('\n'));
+    if (bag) {
+      // iBag : couleur du sac ; rouge négatif = mains libres
+      sh.vertexShader = sh.vertexShader
+        .replace('attribute vec4 iAnim;', 'attribute vec4 iAnim;\nattribute vec3 iBag;')
+        .replace('aPart.x < 2.5 ? iPants : iHair;', 'aPart.x < 2.5 ? iPants : aPart.x < 3.5 ? iHair : iBag;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( aPart.x > 3.5 && iBag.x < 0.0 ) transformed = vec3( 0.0 );');
+    }
     if (umbrella) {
       // iUmb : couleur de la toile ; rouge négatif = personne sans parapluie (toile et manche réduits à un point)
       sh.vertexShader = sh.vertexShader
@@ -158,7 +170,7 @@ function crowdMaterial(time: { value: number }, umbrella = false): THREE.MeshToo
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( aPart.x > 3.5 && iUmb.x < 0.0 ) transformed = vec3( 0.0 );');
     }
   };
-  mat.customProgramCacheKey = () => (umbrella ? 'ek-crowd-umbrella' : 'ek-crowd');
+  mat.customProgramCacheKey = () => (umbrella ? 'ek-crowd-umbrella' : bag ? 'ek-crowd-bag' : 'ek-crowd');
   mat.name = 'crowd';
   return mat;
 }
@@ -172,6 +184,8 @@ export class Crowd {
     private readonly rand: () => number,
     private readonly palette: CrowdPalette = PALETTE,
     private readonly umbrellas: CrowdUmbrellas | null = null,
+    /** Sacs (jamais avec des parapluies). */
+    private readonly bags: CrowdUmbrellas | null = null,
   ) {}
 
   get count(): number {
@@ -187,9 +201,10 @@ export class Crowd {
     // personnages costumés d'abord, puis la foule mélangée : n'en dessiner que le début l'éclaircit partout pareil
     const order = this.items.map((it, i) => ({ it, k: it.look.cloth !== undefined ? -1 : (i * 0.618034) % 1 })).sort((a, b) => a.k - b.k);
     const umb = this.umbrellas;
-    const g = personGeometry(umb !== null);
+    const bags = umb ? null : this.bags;
+    const g = personGeometry(umb !== null, bags !== null);
     const time = { value: 0 };
-    const mesh = new THREE.InstancedMesh(g, crowdMaterial(time, umb !== null), Math.max(1, n));
+    const mesh = new THREE.InstancedMesh(g, crowdMaterial(time, umb !== null, bags !== null), Math.max(1, n));
     mesh.count = n;
     mesh.name = name;
     mesh.receiveShadow = false;
@@ -197,6 +212,7 @@ export class Crowd {
     const cols = { iCloth: attr(3), iPants: attr(3), iHair: attr(3), iSkin: attr(3) };
     const anim = attr(4);
     const iUmb = umb ? attr(3) : null;
+    const iBag = bags ? attr(3) : null;
     const c = new THREE.Color();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -214,12 +230,17 @@ export class Crowd {
         if (this.rand() < umb.share) c.setHex(pick(umb.colors)).toArray(iUmb, i * 3);
         else iUmb[i * 3] = -1;
       }
+      if (bags && iBag) {
+        if (this.rand() < bags.share) c.setHex(pick(bags.colors)).toArray(iBag, i * 3);
+        else iBag[i * 3] = -1;
+      }
       anim[i * 4] = it.mode === 'walk' ? 2 : it.mode === 'cheer' ? 1 : 0;
       anim[i * 4 + 1] = this.rand() * 4;
       anim[i * 4 + 2] = it.look.range ?? 6;
       anim[i * 4 + 3] = 1.1 + this.rand() * 0.5;
     });
     for (const [k, a] of Object.entries(cols)) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, 3));
+    if (iBag) g.setAttribute('iBag', new THREE.InstancedBufferAttribute(iBag, 3));
     if (iUmb) g.setAttribute('iUmb', new THREE.InstancedBufferAttribute(iUmb, 3));
     g.setAttribute('iAnim', new THREE.InstancedBufferAttribute(anim, 4));
     mesh.instanceMatrix.needsUpdate = true;
