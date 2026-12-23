@@ -41,6 +41,11 @@ test('liste publique (loopback) : annonce, rejoindre, retrait', async ({ browser
   await openFeature(watcher, 'online');
   const wrow = watcher.locator(`.net-public-room[data-code=${code}]`);
   await expect(wrow).toContainText('2/8', { timeout: 15_000 });
+  // Un invité est là : le premier appui prévient, le second ferme le salon.
   await host.locator('[data-testid=net-leave]').click();
+  await expect(host.locator('[data-testid=net-notice]')).toContainText('fermer le salon');
+  await expect(host.locator('.net-room')).toBeVisible();
+  await host.locator('[data-testid=net-leave]').click();
+  await expect(host.locator('.net-home')).toBeVisible();
   await expect(wrow).toHaveCount(0, { timeout: 15_000 });
 });

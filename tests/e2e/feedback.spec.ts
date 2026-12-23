@@ -1,7 +1,7 @@
 /**
  * E2E retours des joueurs (docs/FEEDBACK.md), SANS réseau réel : les relais Nostr sont simulés par
  * `routeWebSocket` (mini-relais en mémoire partagé par les 6 URL), le dépôt GitHub (archive, masquage,
- * remerciements) par `route`. Parcours : titre → « 💬 Retour » → envoi (PoW réelle en worker) → la page
+ * remerciements) par `route`. Parcours : titre → « Donner son avis » → envoi (PoW réelle en worker) → la page
  * `feedback.html` affiche le retour groupé avec l'archive, applique les remerciements, accepte un « +1 ».
  */
 import { test, expect, type BrowserContext } from '@playwright/test';
@@ -140,7 +140,7 @@ test('retour depuis le menu → publié (relais simulés) → visible et groupé
   await ctx.close();
 });
 
-test('pause → « 💬 Retour » : les touches tapées ne reprennent pas la course ; proposition du tableau final 1 fois sur 5', async ({ browser }) => {
+test('pause → « Donner son avis » : les touches tapées ne reprennent pas la course ; proposition du tableau final 1 fois sur 5', async ({ browser }) => {
   test.setTimeout(90_000);
   const ctx = await browser.newContext();
   await mockNostr(ctx);

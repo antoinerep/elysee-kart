@@ -49,9 +49,13 @@ test('écran allumé en course, rendu en pause ; son relancé au retour ; astuce
   await expect.poll(lock).toBe(false);
   await expect.poll(ctx).toBe('suspended');
   // Toucher un réglage ne relance pas le son pendant la pause.
-  await page.locator('.overlay.pause .pause-hand').tap();
+  await page.locator('.pause-settings').tap();
+  await page.locator('.set-touch').tap();
+  await page.locator('.touch-settings .pause-hand').tap();
   await page.waitForTimeout(500);
   expect(await ctx()).toBe('suspended');
+  await page.locator('.touch-settings .ek-back').tap();
+  await page.locator('.hub-settings .ek-back').tap();
   await page.locator('.overlay.pause .menu-btn', { hasText: 'Reprendre' }).tap();
   await expect.poll(lock).toBe(true);
   await expect.poll(ctx).toBe('running');

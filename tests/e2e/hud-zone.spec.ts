@@ -138,9 +138,10 @@ test.describe('HUD — zone de vision protégée', () => {
     ]);
     console.log('[hud-zone] split-v :', bad);
     expect(bad).toEqual([]);
-    // Option « Partage » dans la pause : bascule haut/bas puis retour gauche/droite
+    // « Partage de l'écran » dans les réglages de la pause : bascule haut/bas puis retour gauche/droite
     await page.keyboard.press('Escape');
-    const opt = page.locator('.overlay.pause .pause-split');
+    await page.locator('.pause-settings').click();
+    const opt = page.locator('.hub-settings .pause-split');
     await expect(opt).toBeVisible();
     await expect(opt).toContainText('vertical');
     await opt.click(); // vertical → auto
@@ -150,7 +151,10 @@ test.describe('HUD — zone de vision protégée', () => {
     await opt.click(); // horizontal → vertical
     await expect.poll(() => page.evaluate(() => window.__game!.split.layout)).toBe('vertical');
     expect(await page.evaluate(() => localStorage.getItem('elysee-kart.splitLayout'))).toBe('vertical');
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); // pause
+    await expect(page.locator('.overlay.pause')).toBeVisible();
+    await page.keyboard.press('Escape'); // course
+    await expect(page.locator('.overlay.pause')).toBeHidden();
     await page.evaluate(() => {
       const g = window.__game!;
       g.race.setAutopilot(0, true);
@@ -181,7 +185,7 @@ test.describe('HUD — zone de vision protégée', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('mobile (?mobile=1) : options tactiles dans la pause, zone dégagée', async ({ page }) => {
+  test('mobile (?mobile=1) : réglages tactiles depuis la pause, zone dégagée', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     const errors = await load(page, '/?mobile=1');
     await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', skipCountdown: true, trackId: 'test', laps: 3 }));
@@ -192,9 +196,11 @@ test.describe('HUD — zone de vision protégée', () => {
     expect(bad).toEqual([]);
     await expect(page.locator('.mk-top .mk-auto')).toBeHidden();
     await page.evaluate(() => window.__game!.input.pushPause());
-    await expect(page.locator('.overlay.pause .pause-auto')).toBeVisible();
+    await page.locator('.pause-settings').click();
+    await page.locator('.set-touch').click();
+    await expect(page.locator('.touch-settings .pause-auto')).toBeVisible();
     const before = await page.evaluate(() => window.__game!.mobile.autoAccel);
-    await page.locator('.overlay.pause .pause-auto').click();
+    await page.locator('.touch-settings .pause-auto').click();
     expect(await page.evaluate(() => window.__game!.mobile.autoAccel)).toBe(!before);
     expect(errors, errors.join('\n')).toEqual([]);
   });

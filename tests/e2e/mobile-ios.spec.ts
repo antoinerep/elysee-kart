@@ -183,13 +183,15 @@ test('iPhone : gyroscope mémorisé → bouton « Activer le gyroscope », permi
   expect(errors).toEqual([]);
 });
 
-test('iPhone : option Gyroscope du menu pause → permission dans le click ; refus ⇒ message Réglages', async ({ page }) => {
+test('iPhone : Gyroscope (pause → Réglages → Commandes tactiles) → permission dans le click ; refus ⇒ message Réglages', async ({ page }) => {
   const errors = trackErrors(page);
   await simulateIOSSafari(page, { answer: 'denied' });
   await load(page);
   await startRace(page);
   await page.locator('.mk-pause').tap();
   await page.waitForFunction(() => window.__game!.game.paused === true);
+  await page.locator('.pause-settings').tap();
+  await page.locator('.set-touch').tap();
   const opt = page.locator('.pause-gyro');
   await expect(opt).toContainText('non');
   await opt.tap();

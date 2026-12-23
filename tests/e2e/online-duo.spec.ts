@@ -227,7 +227,7 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     await p.waitForTimeout(400);
     await p.screenshot({ path: 'test-results/online-duo-macbook.png' });
     // Le bouton de lancement reste visible sans défiler.
-    const bottom = await p.locator('[data-testid=net-leave]').evaluate((e) => e.getBoundingClientRect().bottom);
+    const bottom = await p.locator('[data-testid=net-launch]').evaluate((e) => e.getBoundingClientRect().bottom);
     expect(bottom).toBeLessThanOrEqual(789);
     await p.keyboard.press('ArrowLeft');
     await p.waitForFunction(() => (window.__game!.net as Net).seats === 1);
@@ -244,6 +244,9 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     await p.waitForFunction(() => (window.__game!.net as Net).seats === 2);
     // Quitter puis revenir : l'accueil garde le choix, toujours en tête.
     await p.locator('[data-testid=net-leave]').click();
+    await expect(p.locator('.net-home')).toBeVisible(); // « ← Retour » : l'écran d'avant
+    await p.locator('.ek-back:visible').click();
+    await expect(p.locator('.hub-party')).toBeVisible();
     await openFeature(p, 'online');
     await expect(two).toBeVisible();
     await expect(two).toBeChecked();
