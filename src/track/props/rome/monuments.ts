@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import type { GeometryBatch } from '../../TrackBuilder';
-import { GEO, Kit, ROME, waterDisc } from './kit';
+import { GEO, Kit, ROME, placeY, waterDisc } from './kit';
 
 /** Colonne isolée pour l'InstancedMesh partagé (fût unitaire : rayon 1, hauteur 1). */
 export interface ColumnInstance {
@@ -41,14 +41,10 @@ function roundFountain(kit: Kit, water: GeometryBatch, m: THREE.Matrix4, x: numb
 
 export function buildTrevi(kit: Kit, water: GeometryBatch, m: THREE.Matrix4): void {
   const palazzo = 0xe8dcc0;
-  const cWin = new THREE.Color(ROME.window);
   // Palazzo Poli
   kit.block(m, 0, 0, -6, 52, 20, 12, palazzo);
   kit.block(m, 0, 20, -6, 53, 1.2, 12.8, ROME.travertine);
-  const face = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 0, 0.03));
-  for (const wx of [-23, -19.5, -16, -12.5, 12.5, 16, 19.5, 23]) {
-    for (const wy of [3, 8.5, 14]) kit.archDecal(face, wx, wy, 1.6, 2.4, cWin, 1);
-  }
+  // façade et flancs à fenêtres : posés par l'appelant (RomeVille.frontage / flanks)
   // Arc de triomphe central (marbre)
   kit.block(m, 0, 0, -4, 20, 26, 9, ROME.marble);
   kit.block(m, 0, 26, -4, 21, 4, 9.6, ROME.marble);
@@ -385,9 +381,34 @@ export function buildForum(kit: Kit, cols: ColumnInstance[], m: THREE.Matrix4, r
     kit.archDecal(fm, -7.3, 0, 3.4, 4.4, new THREE.Color(ROME.arch), 3);
     kit.archDecal(fm, 7.3, 0, 3.4, 4.4, new THREE.Color(ROME.arch), 3);
   }
-  // Curie (brique, toit à deux pans)
+  // flancs de l'arc : pilastres, niche et panneau, sur toute la hauteur
+  archFlanks(kit, m, -22, 0, 23, 11);
+  // Curie (brique, toit à deux pans) : contreforts, trois hautes fenêtres, arcs de décharge sur les flancs
   kit.block(m, 34, 0, 16, 18, 20, 24, ROME.brick);
   kit.gable(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(34, 20, 16)), 18.4, 4, 24.4, ROME.terracotta);
+  kit.block(m, 34, 19.2, 16, 19, 0.8, 25, T);
+  kit.block(m, 34, 0, 16, 18.6, 1.2, 24.6, ROME.travertineDark);
+  for (const [w, d, ry] of [[18, 24, 0], [18, 24, Math.PI], [24, 18, Math.PI / 2], [24, 18, -Math.PI / 2]] as const) {
+    const f = new THREE.Matrix4().multiplyMatrices(m, placeY(34, 0, 16, ry));
+    const face = new THREE.Matrix4().multiplyMatrices(f, new THREE.Matrix4().makeTranslation(0, 0, d / 2 + 0.05));
+    const over = new THREE.Matrix4().multiplyMatrices(f, new THREE.Matrix4().makeTranslation(0, 0, d / 2 + 0.1));
+    for (const x of [-w / 2 + 0.8, w / 2 - 0.8]) kit.block(f, x, 0, d / 2 + 0.2, 1.4, 19.2, 0.7, 0xb4694a);
+    const n = w > 20 ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 5;
+      kit.archDecal(face, x, 9.6, 3, 4.4, new THREE.Color(0xcb8a62), 5);
+      kit.archDecal(over, x, 10, 2.2, 4, new THREE.Color(ROME.arch), 5);
+      if (w > 20) {
+        kit.archDecal(face, x, 1.2, 3.4, 3.4, new THREE.Color(0xcb8a62), 5);
+        kit.archDecal(over, x, 1.2, 2.6, 3.1, new THREE.Color(0x7c4630), 5);
+      }
+    }
+    if (w < 20) {
+      kit.archDecal(face, 0, 1.2, 4, 4.6, new THREE.Color(T), 4);
+      kit.archDecal(over, 0, 1.2, 3, 4.2, new THREE.Color(0x4f6d5a), 4);
+    }
+    kit.block(f, 0, 7.6, d / 2 + 0.12, w - 3, 0.5, 0.4, T);
+  }
   // Basilique Julia : alignement de piliers bas
   for (let k = 0; k < 9; k++) kit.block(m, -40 + k * 6, 0, 22, 2, 2.5 + (k % 3) * 1.2, 2, ROME.travertineDark);
   // Murs bas de brique et tambours de colonnes épars
@@ -409,6 +430,22 @@ export function buildForum(kit: Kit, cols: ColumnInstance[], m: THREE.Matrix4, r
   }
 }
 
+/** Petits côtés d'un arc de triomphe (axe x) : pilastres, niche à statue, corniches et panneau d'attique. */
+export function archFlanks(kit: Kit, m: THREE.Matrix4, x: number, z: number, w: number, d: number): void {
+  kit.block(m, x, 15.9, z, w + 0.9, 0.7, d + 0.9, 0xf0e6cf);
+  kit.block(m, x, 0, z, w + 0.6, 1.4, d + 0.6, ROME.travertineDark);
+  kit.block(m, x, 20.6, z, w + 0.8, 0.7, d + 0.8, 0xf0e6cf);
+  for (const s of [-1, 1]) {
+    const f = new THREE.Matrix4().multiplyMatrices(m, placeY(x + s * (w / 2), 0, z, (s * Math.PI) / 2));
+    for (const px of [-d / 2 + 0.7, d / 2 - 0.7]) kit.block(f, px, 1.4, 0.15, 1.1, 14.5, 0.5, 0xeee6d4);
+    const face = new THREE.Matrix4().multiplyMatrices(f, new THREE.Matrix4().makeTranslation(0, 0, 0.05));
+    kit.archDecal(face, 0, 3.2, Math.min(3, d * 0.36), 4.4, new THREE.Color(ROME.travertineShade), 5);
+    kit.statue(f, 0, 3.2, 0.35, 4.2, 0xf4ecda);
+    kit.block(f, 0, 10.4, 0.1, d - 3.4, 3.4, 0.3, 0xcdbb94);
+    kit.block(f, 0, 17.4, 0.1, d - 2.6, 2.4, 0.3, 0xf0e6cf);
+  }
+}
+
 /** Colonne Trajane (spirale suggérée par des anneaux sombres) + statue de bronze. */
 export function buildTrajanColumn(kit: Kit, m: THREE.Matrix4): void {
   kit.block(m, 0, 0, 0, 6, 5, 6, ROME.travertine);
@@ -425,6 +462,15 @@ export function buildCircoTerraces(kit: Kit, m: THREE.Matrix4, length: number): 
   }
   kit.block(m, length / 2 - 4, -0.3, 4, 8, 16, 8, ROME.brick);
   kit.block(m, length / 2 - 4, 15.7, 4, 8.6, 1, 8.6, ROME.travertineDark);
+  // tour médiévale : baies cintrées, bandeaux de travertin
+  for (let q = 0; q < 4; q++) {
+    const f = new THREE.Matrix4().multiplyMatrices(m, placeY(length / 2 - 4, -0.3, 4, (q * Math.PI) / 2));
+    const face = new THREE.Matrix4().multiplyMatrices(f, new THREE.Matrix4().makeTranslation(0, 0, 4.05));
+    kit.archDecal(face, 0, 0, 2.6, 2.6, new THREE.Color(ROME.arch), 4);
+    for (const y of [6.4, 11]) for (const x of [-1.9, 1.9]) kit.archDecal(face, x, y, 1.5, 1.7, new THREE.Color(ROME.arch), 4);
+    for (const y of [5.2, 10]) kit.block(f, 0, y, 4, 8.2, 0.4, 0.3, ROME.travertine);
+    for (const x of [-3.2, -1.1, 1.1, 3.2]) kit.block(f, x, 17, 3.9, 1.2, 1.1, 0.7, ROME.brick);
+  }
   // Spina : alignement de blocs bas
   for (let k = 0; k < 8; k++) kit.block(m, -length / 2 + 15 + k * ((length - 30) / 7), -0.3, 1.5, 3, 1.1, 2, ROME.travertineDark);
 }
