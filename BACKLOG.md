@@ -3,7 +3,18 @@
 Légende : `[ ]` à faire · `[x]` validé par `agent-qa-tester` · (agent) = propriétaire.
 Chaque milestone se termine par `npm run test:all` vert puis **revue humaine** avant de passer au suivant.
 
-## File de travail (mise à jour : 2026-12-22)
+## À décider par le PO (mise à jour : 2026-12-23)
+_Tout choix qui attend le PO vit ici, et nulle part ailleurs. Le retirer dès la réponse._
+
+| Sujet | Proposition du lead |
+|---|---|
+| Bardella est verrouillé et rien ne le débloque | l'ouvrir à tous |
+| Six circuits sans Grand Prix (Berlin, Marseille, Bruxelles, Londres, Venise, Repas) | deux coupes de trois |
+| Voix en anglais et en allemand | voix françaises sous-titrées ; Merkel et Merz en allemand |
+| Défi du jour ; défis et déblocages ; tutoriel étoffé | aucun lancé sans accord |
+| Écologistes : Tondelier et Jadot ; rivalité jouée gentiment ou ignorée ; Eva Joly en plus ? | les deux, rivalité légère, Joly en réserve |
+
+## File de travail (mise à jour : 2026-12-23)
 Règles du PO : **une tâche par agent**, 2 agents au plus et un seul qui lance des tests lourds ; publier chaque sujet dès qu'il est vert.
 Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau retour s'ajoute ici avant d'être lancé.
 
@@ -41,7 +52,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 36 | En course, le bouton du son recouvre la fin des bandeaux de pouvoir en haut à droite ; bandeaux longs coupés par « … » | moyenne | faible | à faire |
 | 37 | **Ressemblance des pilotes** (demande du PO) : les 28 visages comparés à des photos publiques ; à corriger surtout Boutin, Poutou, Bayrou, Dupont-Aignan, Hamon, Philippe, Glucksmann, Roussel, Lisnard, Arthaud | haute | moyen | **publiée en v0.6 le 2026-12-23** ; second passage possible : Villepin, Lassalle, Attal, Bardella, Macron |
 | 38 | **En ligne : un invité peut être déclaré parti en pleine course** et remplacé par un bot (vu une fois en test, machine chargée) ; trouver la cause, et rendre son kart à un joueur qui revient | haute | moyen | corrigé (hôte figé attendu 20 s, joueur revenu en moins de 60 s reprend son kart), en test avant publication |
-| 39 | **Pilotes écologistes** pour compléter la gauche (demande du PO). Étapes : (a) recherche sourcée, (b) fiches et pouvoirs, (c) visages d'après photos, karts et voix | moyenne | moyen | (a) en cours |
+| 39 | **Pilotes écologistes** pour compléter la gauche (demande du PO). Étapes : (a) recherche sourcée, (b) fiches et pouvoirs, (c) visages d'après photos, karts et voix | moyenne | moyen | (a) faite (`docs/research-ecologistes.md`) ; (b) attend l'avis du PO |
 | 40 | Hambourg sous la pluie : il pleut aussi dans l'Elbtunnel | basse | faible | à faire |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
