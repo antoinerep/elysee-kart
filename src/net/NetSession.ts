@@ -333,7 +333,7 @@ export class NetSession {
 
   /** Puissance de ce poste, revue après chaque course. */
   private get power(): DevicePower {
-    return devicePower(shouldUseMobile(), navigator.hardwareConcurrency, this.game.raceFps, this.game.fpsCap);
+    return devicePower(shouldUseMobile(), typeof navigator === 'undefined' ? undefined : navigator.hardwareConcurrency, this.game.raceFps, this.game.fpsCap);
   }
 
   /** Origine du lag en course ('' = aucun) ; mesurée une fois par seconde. */
