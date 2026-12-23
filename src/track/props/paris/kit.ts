@@ -28,6 +28,8 @@ export const PARIS = {
   window: 0x3b4655,
   pave: 0x9d968a,
   paveDark: 0x837c71,
+  /** Cour Napoléon : pavés clairs. */
+  paveCour: 0xd6cbb4,
   pinkGranite: 0xc98f7e,
   foliage: 0x4f8a3c,
   foliageDark: 0x3f7232,
@@ -125,19 +127,6 @@ export class ParisKit {
     batch.quad(P(a, 0, -b), P(a, 0, b), P(ai, h, bi), P(ai, h, -bi), c, D(h, inset, 0));
     batch.quad(P(-a, 0, -b), P(-a, 0, b), P(-ai, h, bi), P(-ai, h, -bi), c, D(-h, inset, 0));
     batch.quad(P(-ai, h, -bi), P(ai, h, -bi), P(ai, h, bi), P(-ai, h, bi), c, D(0, 1, 0));
-  }
-
-  /** Pyramide à base carrée (côté w, hauteur h), base à y = 0. Faces colorées `face`. */
-  pyramid(batch: GeometryBatch, m: THREE.Matrix4, w: number, h: number, face: number): void {
-    const c = new THREE.Color(face);
-    const P = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(m);
-    const D = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).transformDirection(m);
-    const a = w / 2;
-    const top = P(0, h, 0);
-    batch.tri(P(-a, 0, a), P(a, 0, a), top, c, D(0, a, h));
-    batch.tri(P(a, 0, -a), P(-a, 0, -a), top, c, D(0, a, -h));
-    batch.tri(P(a, 0, a), P(a, 0, -a), top, c, D(h, a, 0));
-    batch.tri(P(-a, 0, -a), P(-a, 0, a), top, c, D(-h, a, 0));
   }
 
   dispose(): void {

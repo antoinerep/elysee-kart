@@ -25,12 +25,10 @@ import {
   addAgencyPanelFrame,
   addElysee,
   addFountain,
-  addGuichets,
   addIenaStatue,
   addMadeleine,
   addObelisk,
   addPeniche,
-  addPyramid,
   addQuaiBridge,
   addSacreCoeur,
   bouquinisteGeometry,
@@ -39,6 +37,7 @@ import {
 } from './monuments';
 import { facadeMaterial, facadeModuleGeometry } from './facade';
 import { PARIS_PASSAGE, buildPassageDecor, createPassageSigns } from './passage';
+import { LOUVRE, LOUVRE_VISITORS, buildLouvre } from './louvre';
 import { buildNotreDame } from './notreDame';
 import { buildEiffelGeometry, eiffelLatticeMaterial } from './eiffel';
 import {
@@ -601,48 +600,24 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   }
 
   // -------------------------------------------------------------------------
-  // 8. Louvre : cour Napoléon (pyramides), ailes, guichets
+  // 8. Louvre : cour Napoléon (pyramides, bassins), palais à pavillons, guichets (cf. louvre.ts)
   // -------------------------------------------------------------------------
-  {
-    const y = layout.markers.louvre.y;
-    const sMid = ctx.s('slalom2', 19.6);
-    const sCour = ctx.s('louvre', 45);
-    slab(sCour, W + 0.5, W + 66, 104, y - 0.05, PARIS.pave);
-    const pyr = trackFrame(track, sMid, W + 18, 'facing', -0.05);
-    pyr.elements[13] = y - 0.05;
-    addPyramid(kit, props, water, pyr, 21, 13);
-    for (const off of [-22, 22]) {
-      const sp = trackFrame(track, wrap(sMid + off), W + 10, 'facing', -0.05);
-      sp.elements[13] = y - 0.05;
-      addPyramid(kit, props, water, sp, 6, 4);
-    }
-    // ailes en U autour de la cour Napoléon, pavillons plus hauts aux angles
-    for (const [x0, z0, x1, z1, h] of [
-      [50, 170, 140, 184, 15],
-      [138, 184, 152, 222, 15],
-      [136, 168, 154, 186, 19],
-      [137, 214, 153, 230, 19],
-      [84, 168.5, 102, 186, 19],
-      [36, 168, 54, 186, 19],
-      [36, 186, 50, 214, 15],
-    ] as const)
-      ville.palace(x0, z0, x1, z1, y - 0.05, h);
-    occ.markPolygon([[36, 170], [154, 170], [154, 236], [36, 236]]);
-    track.spline.frameAt(sCour, _p, _t, _r);
-    exclusions.push({ x: _p.x + _r.x * 50, z: _p.z + _r.z * 50, r: 70 });
-    const sG = ctx.s('guichets', 15);
-    {
-      const gm = trackFrame(track, sG, 0, 'along');
-      const local = (x: number, z: number): [number, number] => {
-        const v = new THREE.Vector3(x, 0, z).applyMatrix4(gm);
-        return [v.x, v.z];
-      };
-      const gy = gm.elements[13];
-      addGuichets(kit, props, gm, W + 0.5, 30, (x0, z0, x1, z1, y0, y1, bay) => blocks.panel(local(x0, z0), local(x1, z1), gy + y0, gy + y1, 'palais', 0xffffff, bay));
-      occ.markPolygon([local(-25, -17), local(25, -17), local(25, 17), local(-25, 17)]);
-    }
+  const louvreY = layout.markers.louvre.y - 0.05;
+  const louvre = (() => {
+    const y = louvreY;
+    spline.frameAt(ctx.s('guichets', 15), _p, _t, _r);
+    const l = buildLouvre({ kit, props, ground, water, y, gate: { x: _p.x, z: _p.z, halfSpan: W + 0.5 } });
+    track.decor.add(l.palace, l.glass);
+    for (const poly of l.footprints) occ.markPolygon(poly);
+    const [x0, z0, x1, z1] = LOUVRE.court;
+    occ.markPolygon([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+    for (const x of [58, 118, 150]) exclusions.push({ x, z: 206, r: 50 });
+    // abords pavés comme la cour, réverbères le long de la route et dans la cour
+    for (const side of [-1, 1] as const) sidewalk(ctx.s('louvre', 0), ctx.s('guichets', 0), side, 12, PARIS.paveCour);
     addLamps(ctx.s('louvre', 0), ctx.s('guichets', 0), 20);
-  }
+    for (const [x, z] of [[60, 190], [109, 190], [130, 190], [48, 206], [141, 204], [138, 226]] as const) lampSpots.push([x, y, z]);
+    return l;
+  })();
 
   // -------------------------------------------------------------------------
   // 9-10. Montmartre : pavés, maisons étroites, Butte + Sacré-Cœur, escaliers
@@ -905,7 +880,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   // -------------------------------------------------------------------------
   // Passants et spectateurs, scènes de rue
   // -------------------------------------------------------------------------
-  const life = new ParisLife(spline, rand, (x, z) => clear(x, z, 0.7) && !wet(x, z, 0.5) && !excludedWalk(x, z));
+  const life = new ParisLife(spline, rand, (x, z) => clear(x, z, 0.7) && !wet(x, z, 0.5) && !excludedWalk(x, z) && !louvre.blocked(x, z));
   {
     const S = ctx.s;
     // départ : tribunes debout des deux côtés, puis tremplins
@@ -930,7 +905,9 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     life.fans(S('elysee', 26), S('elysee', 42), 1, 5);
     life.fans(S('notreDame', 4), S('notreDame', 76), 1, 9, 17);
     // Louvre : visiteurs autour des pyramides
-    life.strollers(S('louvre', 10), S('guichets', -6), 1, 14, W + 3, W + 34);
+    life.strollers(S('louvre', 2), S('guichets', -2), 1, 16, W + 1.8, W + 30);
+    // file à l'entrée de la pyramide, groupes qui posent pour la photo
+    for (const [x, z, yaw, mode] of LOUVRE_VISITORS) life.crowd.add(x, louvreY, z, yaw, mode);
     // Champ-de-Mars : promeneurs des allées
     const e = trackFrame(track, S('eiffel', 60), 0);
     for (let k = 0; k < 16; k++) {
@@ -943,7 +920,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     for (const [ds, lat] of [[-8.4, W + 3.6], [8.4, W + 3.6], [-3, W + 22], [3, W + 22], [-3, W + 30], [3, W + 30]] as const)
       life.at(sp0 + ds, lat, 'idle', 0, { cloth: 0x1f2f5c, pants: 0xf1ede4, hair: 0xb8322e, scale: 1.06 });
     // pigeons et trottinettes
-    for (const [name, off, lat] of [['concorde', 34, 19], ['concorde', 24, 21], ['champs', 60, 24], ['louvre', 40, 21], ['louvre', 52, 26], ['quais', 95, 19], ['eiffel', 62, 25]] as const) {
+    for (const [name, off, lat] of [['concorde', 34, 19], ['concorde', 24, 21], ['champs', 60, 24], ['louvre', 8, 20], ['louvre', 96, 20], ['quais', 95, 19], ['eiffel', 62, 25]] as const) {
       const m = trackFrame(track, S(name, off), lat, 'facing', -0.03);
       addPigeons(props, rand, m.elements[12], m.elements[13], m.elements[14], 6);
     }
@@ -985,7 +962,8 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     }
   ville.quays(ground, props, SEINE_Y);
   ville.fill();
-  ville.ground(ground);
+  // la nappe de la ville suit la montée voisine : elle passerait au-dessus de la cour du Louvre
+  ville.ground(ground, (x, z) => x > 36 && x < 160 && z > 172 && z < 250);
   const sky = ville.skyline();
   if (sky) track.decor.add(sky);
 
@@ -1008,7 +986,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     // Sols texturés : la route de TrackBuilder et les esplanades reçoivent bitume, pavés, dalles et gravier.
     const det = createGroundDetail();
     const kinds = new Map<number, GroundKind>([
-      [SOL.trottoir, 'slab'], [SOL.rue, 'asphalt'], [SOL.sable, 'grass'], [PARIS.pave, 'sett'], [PARIS.paveDark, 'sett'], [PARIS.lawn, 'grass'], [PARIS.stoneShade, 'slab'],
+      [SOL.trottoir, 'slab'], [SOL.rue, 'asphalt'], [SOL.sable, 'grass'], [PARIS.pave, 'sett'], [PARIS.paveDark, 'sett'], [PARIS.paveCour, 'sett'], [PARIS.lawn, 'grass'], [PARIS.stoneShade, 'slab'],
     ]);
     det.applyByColor(groundMesh, (hex) => kinds.get(hex) ?? 'none');
     const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
