@@ -22,6 +22,10 @@ import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
 import { hubCard } from './hubCard';
+import { CONJ_DIFFICULTY, CONJ_TRACKS_TOO_SHORT, conjGroup } from '../conjugaison/gates';
+import { loadConj, updateConj } from '../conjugaison/store';
+import { CONJ_LEVEL_LABEL, CONJ_TEXTS, recordText } from '../conjugaison/texts';
+import { CONJ_LEVELS, type ConjLevel } from '../conjugaison/verbs';
 import { screenBar } from './screenBar';
 import {
   GAME_SUBTITLE,
@@ -91,7 +95,9 @@ export interface MenuSelection {
   timeTrial?: boolean;
   ghost?: TimeTrialGhostChoice;
   /** Mode Bataille « Débat télévisé » (src/battle) : arène, ballons ; circuit et tours ignorés. */
-  mode?: 'race' | 'battle' | 'teams' | 'relais'; // relais : `characterId2` = second pilote, même à un joueur
+  mode?: 'race' | 'battle' | 'teams' | 'relais' | 'conjugaison'; // relais : `characterId2` = second pilote, même à un joueur
+  /** Conjugaison : niveau des questions. */
+  level?: ConjLevel;
   /** Coalitions : camp choisi (`'auto'` = « Peu importe ») ; sans effet pour un pilote à camp imposé. */
   team?: TeamChoice;
   /** Coalitions à deux sur un écran : camp de J2. */
@@ -175,6 +181,9 @@ const PHONE_COLS = 5;
 const PREVIEW_DELAY_MS = 120;
 /** Variantes (agent-track-artist) — index de la ligne « Variante » de l'écran circuit (hors 0..3 existants). */
 const VARIANT_ROW = 4;
+/** Conjugaison : lignes « Niveau » (juste après le circuit) et « Lire la question » (avant le bouton). */
+const LEVEL_ROW = 5;
+const READ_ROW = 6;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -254,6 +263,16 @@ export class Menus {
   private relaisMode = false;
   private relaisLapSel = Math.max(0, RELAIS_LAP_CHOICES.indexOf(loadRelaisLaps()));
   private readonly relaisLapButtons: HTMLElement[] = [];
+  /** Conjugaison (docs/mode-conjugaison.md §10) : niveau, vitesse, tours et lecture sont mémorisés à part (`conjugaison/store`). */
+  private conjMode = false;
+  private levelSel = 0;
+  private readOn = false;
+  private levelRow: HTMLElement | null = null;
+  private readonly levelButtons: HTMLElement[] = [];
+  private readonly readButton: HTMLElement;
+  private readonly conjNote: HTMLElement;
+  /** Une voix française est-elle installée ? (Game) Sinon la lecture n'est pas proposée. */
+  canRead: (() => boolean) | null = null;
   private get twoPicks(): boolean {
     return this.players > 1 || this.relaisMode;
   }
@@ -407,16 +426,19 @@ export class Menus {
     card(play, 'race', 'solo-btn', PLAY_ENTRIES.race, () => this.pickDriver(1));
     card(play, 'gp', 'gp-btn', PLAY_ENTRIES.gp, () => {
       this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false;
+      this.setConjMode(false);
       this.onGrandPrix?.();
     });
     card(play, 'timeTrial', 'tt-btn', PLAY_ENTRIES.timeTrial, () => this.pickDriver(1, 'timeTrial'));
     card(play, 'battle', 'battle-btn', PLAY_ENTRIES.battle, () => {
       this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false;
+      this.setConjMode(false);
       this.gpPick = null;
       this.show('battle');
     });
     card(play, 'teams', 'teams-btn', PLAY_ENTRIES.teams, () => this.pickDriver(1, 'teams'));
     card(play, 'relais', 'relais-btn', PLAY_ENTRIES.relais, () => this.pickDriver(1, 'relais'));
+    card(play, 'conjugaison', 'conj-btn', PLAY_ENTRIES.conjugaison, () => this.pickDriver(1, 'conjugaison'));
     card(play, 'tutorial', 'tutorial-btn', PLAY_ENTRIES.tutorial, () => this.startTutorial());
     // Une seule ligne d'astuce, tournante (le tableau des commandes vit dans « Commandes » et l'aide H).
     this.playTip = el('p', 'tip hub-tip', play.box);
@@ -652,6 +674,27 @@ export class Menus {
       this.trackCards.push(card);
     });
     this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span>`);
+    this.levelRow = el('div', 'diff-row conj-row hidden', tbox, `<span>${CONJ_TEXTS.level}</span>`);
+    this.levelRow.dataset.testid = 'conj-levels';
+    CONJ_LEVELS.forEach((l, i) => {
+      const b = el('div', 'diff-btn level-btn', this.levelRow as HTMLElement, CONJ_LEVEL_LABEL[l]);
+      b.dataset.level = l;
+      const pick = (): void => {
+        this.trackRow = LEVEL_ROW;
+        if (i !== this.levelSel) this.selectLevel(i);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+      this.levelButtons.push(b);
+    });
+    this.readButton = el('div', 'diff-btn conj-read hidden', this.levelRow, CONJ_TEXTS.read);
+    this.readButton.setAttribute('role', 'checkbox');
+    this.readButton.addEventListener('click', () => {
+      this.trackRow = READ_ROW;
+      this.selectRead(!this.readOn);
+      this.refreshTrackRows();
+    });
     const drow = el('div', 'diff-row diff-levels', tbox, `<span>${t('ui.difficulty')}</span>`);
     DIFFICULTY_CHOICES.forEach((d, i) => {
       const b = el(
@@ -707,6 +750,8 @@ export class Menus {
       this.ghostButtons.push(b);
     });
     this.selectGhost(0);
+    this.conjNote = el('p', 'conj-note hidden', tbox);
+    this.conjNote.setAttribute('role', 'status');
     this.goButton = el('button', 'menu-btn go-btn', tbox, t('menu.go'));
     this.goButton.addEventListener('click', () => this.launch());
     this.goButton.addEventListener('mouseenter', () => {
@@ -736,6 +781,7 @@ export class Menus {
       ...(this.battleMode ? { mode: 'battle' as const } : {}),
       ...(this.teamMode ? { mode: 'teams' as const, ...(this.players > 1 && this.p1Char >= 0 ? { team: this.teamSel1, team2: this.teamSel } : { team: this.teamSel }) } : {}),
       ...(this.relaisMode ? { mode: 'relais' as const } : {}),
+      ...(this.conjMode ? { mode: 'conjugaison' as const, level: this.level } : {}),
       characterId2: this.twoPicks && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
       ...(this.twoPicks && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
@@ -787,6 +833,7 @@ export class Menus {
       ? t('menu.pickDriver')
       : t('menu.pickDriverDuo', { n: this.charStep + 1 });
     if (this.relaisMode) this.charTitle.textContent = (duo ? RELAIS_TEXTS.pickDuo : RELAIS_TEXTS.pickSolo)[this.charStep];
+    if (this.conjMode) this.charTitle.textContent = CONJ_TEXTS.pick;
     this.charKeys.classList.toggle('hidden', !duo);
     this.splitRow.classList.toggle('hidden', !duo || this.relaisMode); // relais : un seul kart, en plein écran
     if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">${t('menu.playerControls', { n: this.charStep + 1 })}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
@@ -897,6 +944,9 @@ export class Menus {
           this.show('character');
           this.refreshCharStep();
         }
+        else if (this.navConj(a)) {
+          /* lignes de la Conjugaison */
+        }
         else if (this.navVariant(a)) {
           /* ligne « Variante » (agent-track-artist) */
         }
@@ -961,7 +1011,7 @@ export class Menus {
 
   private launch(): void {
     const t = this.tracks[this.trackSel];
-    if (!t || !t.available) {
+    if (!t || !t.available || this.tooShort(t.id)) {
       this.trackCards[this.trackSel]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
       return;
     }
@@ -999,6 +1049,7 @@ export class Menus {
   }
 
   private startTutorial(): void {
+    this.setConjMode(false);
     this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false; // la fin du tutoriel mène au choix du pilote d'une course simple
     this.gpPick = null;
     this.setPlayers(1);
@@ -1006,13 +1057,112 @@ export class Menus {
     this.onTutorial?.();
   }
 
-  /** Course, contre-la-montre, Coalitions ou Relais → choix du pilote. */
-  private pickDriver(players: number, mode: 'race' | 'timeTrial' | 'teams' | 'relais' = 'race'): void {
+  // ───────── Conjugaison : niveau, lecture, circuits trop courts ─────────
+
+  private get level(): ConjLevel {
+    return CONJ_LEVELS[this.levelSel];
+  }
+
+  /** Entre dans le mode ou en sort : vitesse et tours viennent de ses propres réglages, puis de ceux de la course simple. */
+  private setConjMode(on: boolean): void {
+    if (on === this.conjMode) return;
+    this.conjMode = on;
+    const s = loadConj();
+    if (on) {
+      this.levelSel = CONJ_LEVELS.indexOf(s.level);
+      this.readOn = s.read;
+    }
+    this.selectDiff(on ? DIFFICULTIES.indexOf(s.difficulty) : loadDifficulty());
+    this.selectLaps(Math.max(0, LAP_CHOICES.indexOf(on ? s.laps : loadLaps())));
+    this.selectTrack(this.trackSel);
+  }
+
+  /** Rouvre l'écran du circuit et du niveau (« Changer de niveau », à la fin d'une course). */
+  openConjugaison(level: ConjLevel): void {
+    this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false;
+    this.gpPick = null;
+    this.setConjMode(true);
+    this.setPlayers(1);
+    if (level !== this.level) this.selectLevel(CONJ_LEVELS.indexOf(level));
+    this.show('track');
+    this.trackRow = LEVEL_ROW;
+    this.refreshTrackRows();
+  }
+
+  /** Changer de niveau remet la vitesse conseillée ; elle reste modifiable. */
+  private selectLevel(i: number): void {
+    this.levelSel = i;
+    updateConj({ level: this.level });
+    this.selectDiff(DIFFICULTIES.indexOf(CONJ_DIFFICULTY[this.level]));
+    this.leaveShortTrack();
+  }
+
+  private selectRead(on: boolean): void {
+    this.readOn = on;
+    updateConj({ read: on });
+    this.refreshConj();
+  }
+
+  private tooShort(id: string): boolean {
+    return this.conjMode && CONJ_TRACKS_TOO_SHORT[conjGroup(this.level)].includes(id);
+  }
+
+  /** Circuit devenu trop court pour le niveau : on montre le premier qui convient. */
+  private leaveShortTrack(): void {
+    const id = this.tracks[this.trackSel]?.id;
+    const next = id !== undefined && this.tooShort(id) ? this.tracks.findIndex((x) => x.available && !this.tooShort(x.id)) : -1;
+    this.selectTrack(next >= 0 ? next : this.trackSel);
+  }
+
+  /** Lignes de l'écran dans l'ordre affiché ; gauche et droite des autres lignes passent par la navigation commune. */
+  private navConj(a: MenuAction): boolean {
+    if (!this.conjMode) return false;
+    if (a === 'up' || a === 'down') {
+      const rows = [0, ...(this.hasVariants() ? [VARIANT_ROW] : []), LEVEL_ROW, ...(this.canRead?.() ? [READ_ROW] : []), 1, 2, 3];
+      const i = rows.indexOf(this.trackRow) + (a === 'up' ? -1 : 1);
+      this.trackRow = rows[Math.max(0, Math.min(rows.length - 1, i))];
+      return true;
+    }
+    const side = a === 'left' || a === 'right';
+    if (this.trackRow === LEVEL_ROW && side) {
+      const i = Math.max(0, Math.min(CONJ_LEVELS.length - 1, this.levelSel + (a === 'left' ? -1 : 1)));
+      if (i !== this.levelSel) this.selectLevel(i);
+      return true;
+    }
+    if (this.trackRow === READ_ROW && (side || a === 'confirm')) {
+      this.selectRead(!this.readOn);
+      return true;
+    }
+    return false;
+  }
+
+  /** Niveau choisi, circuits grisés et ligne d'aide : circuit trop court, sinon vitesse élevée, sinon record du niveau. */
+  private refreshConj(): void {
+    if (!this.trackCards.length || !this.conjNote) return;
+    const on = this.conjMode;
+    this.levelButtons.forEach((b, i) => b.classList.toggle('selected', i === this.levelSel));
+    this.readButton.setAttribute('aria-checked', String(this.readOn));
+    this.readButton.classList.toggle('selected', this.readOn);
+    this.readButton.classList.toggle('hidden', !this.canRead?.());
+    this.conjNote.classList.toggle('hidden', !on);
+    this.tracks.forEach((tr, i) => this.trackCards[i].classList.toggle('short', this.tooShort(tr.id)));
+    const tr = this.tracks[this.trackSel];
+    this.goButton.disabled = !tr?.available || this.tooShort(tr.id);
+    if (!on) return;
+    const record = loadConj().records[this.level];
+    const faster = this.diffSel > DIFFICULTIES.indexOf(CONJ_DIFFICULTY[this.level]);
+    this.conjNote.textContent = tr && this.tooShort(tr.id) ? CONJ_TEXTS.shortNote : faster ? CONJ_TEXTS.faster : record ? recordText(record) : '';
+  }
+
+  /** Course, contre-la-montre, Coalitions, Relais ou Conjugaison → choix du pilote. */
+  private pickDriver(players: number, mode: 'race' | 'timeTrial' | 'teams' | 'relais' | 'conjugaison' = 'race'): void {
     this.battleMode = false;
     this.gpPick = null;
     this.ttMode = mode === 'timeTrial';
     this.teamMode = mode === 'teams';
     this.relaisMode = mode === 'relais';
+    this.setConjMode(mode === 'conjugaison');
+    if (this.conjMode) this.leaveShortTrack();
     this.teamSel = this.teamSel1 = 'auto';
     this.setPlayers(players);
     this.show('character');
@@ -1074,6 +1224,7 @@ export class Menus {
     const ok = (id: string | undefined): boolean => this.characters.some((c) => c.id === id && c.unlocked);
     if (!ok(l.characterId) || ((l.players > 1 || l.mode === 'relais') && !ok(l.characterId2))) return null;
     if (l.mode !== 'battle' && !this.tracks.some((t) => t.id === l.trackId && t.available)) return null;
+    if (l.mode === 'conjugaison' && (!l.level || CONJ_TRACKS_TOO_SHORT[conjGroup(l.level)].includes(l.trackId))) return null;
     return l;
   }
 
@@ -1093,6 +1244,7 @@ export class Menus {
     }
     if (l.mode === 'teams') parts.push(REPLAY_TEXTS.teams);
     if (l.mode === 'relais') parts.push((l.players > 1 ? PARTY_ENTRIES : PLAY_ENTRIES).relais.label);
+    if (l.mode === 'conjugaison' && l.level) parts.push(`${PLAY_ENTRIES.conjugaison.label} ${CONJ_LEVEL_LABEL[l.level]}`);
     parts.push(l.timeTrial ? REPLAY_TEXTS.timeTrial : (DIFFICULTY_CHOICES.find((d) => d.id === l.difficulty)?.title ?? ''));
     return parts.join(' · ');
   }
@@ -1111,6 +1263,8 @@ export class Menus {
     this.ttMode = !!l.timeTrial;
     this.teamMode = l.mode === 'teams';
     this.relaisMode = l.mode === 'relais';
+    this.setConjMode(l.mode === 'conjugaison');
+    if (l.level) this.selectLevel(CONJ_LEVELS.indexOf(l.level));
     this.teamSel = this.teamSel1 = l.team ?? 'auto';
     this.setPlayers(l.players);
     this.battlePlayers = l.players;
@@ -1165,7 +1319,7 @@ export class Menus {
   private selectTrack(i: number): void {
     this.trackSel = i;
     this.trackCards.forEach((c, j) => c.classList.toggle('selected', j === i));
-    this.goButton.disabled = !this.tracks[i]?.available;
+    this.refreshConj();
     this.refreshVariants();
   }
 
@@ -1250,6 +1404,11 @@ export class Menus {
     this.diffSel = i;
     this.diffButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
     this.refreshTrackRecords();
+    if (this.conjMode) {
+      updateConj({ difficulty: DIFFICULTIES[i] });
+      this.refreshConj();
+      return;
+    }
     try {
       localStorage.setItem(DIFFICULTY_STORAGE_KEY, DIFFICULTIES[i]);
     } catch {
@@ -1261,6 +1420,10 @@ export class Menus {
     this.lapSel = i;
     this.lapButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
     this.refreshTrackRecords();
+    if (this.conjMode) {
+      updateConj({ laps: LAP_CHOICES[i] });
+      return;
+    }
     try {
       localStorage.setItem(LAPS_STORAGE_KEY, String(LAP_CHOICES[i]));
     } catch {
@@ -1332,8 +1495,9 @@ export class Menus {
     this.tracks.forEach((tr, i) => {
       const box = this.trackCards[i]?.querySelector('.track-rec');
       if (!box) return;
-      if (this.teamMode || this.relaisMode) {
-        box.innerHTML = ''; // Coalitions, Relais : aucun record
+      if (this.teamMode || this.relaisMode || this.conjMode) {
+        // Coalitions, Relais : aucun record. Conjugaison : un record par niveau, pas par circuit.
+        box.textContent = this.tooShort(tr.id) ? CONJ_TEXTS.short : '';
         return;
       }
       const key = recordTrackKey(tr.id, this.variantOf(tr)); // records séparés par variante (agent-track-artist)
@@ -1502,6 +1666,7 @@ export class Menus {
   /** Passe l'écran circuit en mode contre-la-montre (tests, lien de fantôme) ou en course normale. */
   setTimeTrialMode(v: boolean): void {
     this.ttMode = v;
+    if (v) this.setConjMode(false);
     if (v) this.setPlayers(1);
     this.applyTimeTrialLayout();
   }
@@ -1521,6 +1686,12 @@ export class Menus {
     const h = this.trackScreen.querySelector('h2');
     if (h) h.textContent = tt ? t('menu.pickTrackTt') : this.teamMode ? (this.players > 1 ? TEAM_TEXTS.duoTrack : TEAM_TEXTS.trackTitle) : t('menu.pickTrack');
     if (h && this.relaisMode) h.textContent = this.players > 1 ? RELAIS_TEXTS.trackDuo : RELAIS_TEXTS.track;
+    if (h && this.conjMode) h.textContent = CONJ_TEXTS.track;
+    this.levelRow?.classList.toggle('hidden', !this.conjMode);
+    this.goButton.parentElement?.classList.toggle('conj-menu', this.conjMode);
+    const speed = this.trackScreen.querySelector('.diff-levels > span');
+    if (speed) speed.textContent = this.conjMode ? CONJ_TEXTS.speed : t('ui.difficulty');
+    this.refreshConj();
     const duo = this.duoLine();
     if (h && duo) el('small', 'team-duo-line', h, duo);
     this.goButton.textContent = tt ? t('menu.goTt') : t('menu.go');
@@ -1535,5 +1706,7 @@ export class Menus {
     this.trackScreen.querySelector('.relais-laps-row')?.classList.toggle('row-active', this.trackRow === 2);
     this.goButton.classList.toggle('selected', this.trackRow === 3);
     this.variantRow?.classList.toggle('row-active', this.trackRow === VARIANT_ROW);
+    this.levelRow?.classList.toggle('row-active', this.trackRow === LEVEL_ROW);
+    this.readButton.classList.toggle('row-active', this.trackRow === READ_ROW);
   }
 }

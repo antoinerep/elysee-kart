@@ -12,6 +12,8 @@ import { TeamBand, TeamBoard, TeamNotices } from './TeamHud';
 import { pts, TEAM_TEXTS, teamChip } from './teamTexts';
 import { RelaisHud, relaisResults } from './RelaisHud';
 import { RELAIS_TEXTS } from './relaisTexts';
+import { ConjugaisonHud, conjResults } from '../conjugaison/ConjugaisonHud';
+import { CONJ_TEXTS } from '../conjugaison/texts';
 import type { CharacterDef, GameEvent, ItemKind, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { PauseInfo } from '../net/pause';
@@ -235,6 +237,12 @@ export class Hud {
   private teams = false;
   /** Mode Relais : jauge, rôles, tableau final (HUD principal). */
   readonly relais: RelaisHud | null;
+  /** Conjugaison : bandeau de la question, score, bilan. */
+  private readonly conj: ConjugaisonHud | null;
+  private conjOn = false;
+  private readonly conjTable: HTMLElement;
+  /** Record du mode battu par la course affichée (posé par le Game à l'arrivée). */
+  conjRecord = false;
   private relaisOn = false;
   private readonly relaisTable: HTMLElement;
   /** Pilote dont le pouvoir est affiché : en relais, il change en course. */
@@ -358,6 +366,7 @@ export class Hud {
     this.teamBand = secondary ? null : new TeamBand(layer);
     this.teamNotices = new TeamNotices(layer, (text, time) => this.popup(text, '#ffffff', time));
     this.relais = secondary ? null : new RelaisHud(layer, items, this.itemSlot);
+    this.conj = secondary ? null : new ConjugaisonHud(layer, pos);
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.glideHint = el('div', 'hud-glide-hint hidden', layer);
     this.popupEl = el('div', 'hud-popup', layer);
@@ -410,6 +419,8 @@ export class Hud {
     this.teamBoard = new TeamBoard(this.results, this.resultsTitle, this.teamTable);
     this.relaisTable = el('div', 'relais-results hidden', rb);
     this.relaisTable.dataset.testid = 'relais-results';
+    this.conjTable = el('div', 'conj-results hidden', rb);
+    this.conjTable.dataset.testid = 'conj-results';
     const table = el('table', 'results-table', rb);
     this.resultsBody = el('tbody', '', table);
     this.resultsRecords = el('div', 'results-records', rb);
@@ -694,7 +705,7 @@ export class Hud {
       b[0].textContent = this.replayLabel;
       if (b.length > 2) b[1].textContent = t('hud.reviewFinish');
       b[b.length - 1].textContent = t('ui.menu');
-      for (const x of b) x.classList.toggle('hidden', (x === this.driverButton && !this.teams && !this.relaisOn) || (x === b[1] && this.relaisOn));
+      for (const x of b) x.classList.toggle('hidden', (x === this.driverButton && !this.teams && !this.relaisOn && !this.conjOn) || (x === b[1] && (this.relaisOn || this.conjOn)));
     } else {
       const last = b[b.length - 1];
       b[0].textContent = racing ? t('hud.endAll') : t('hud.newRace');
@@ -750,7 +761,6 @@ export class Hud {
     this.lapShown = -1;
     this.rankRows.length = 0;
     for (let i = 0; i < race.racers.length; i++) this.rankRows.push(el('div', 'hud-rank-row', this.ranking));
-    this.raceLayer.classList.toggle('conj-mode', race.conjugaison !== null);
     this.powers.reset();
     this.posTotal.textContent = ` / ${race.racers.length}`;
     if (this.teams !== race.teams) {
@@ -772,6 +782,7 @@ export class Hud {
       if (!race.relais && !race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
       if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = this.replayLabel;
     }
+    this.bindConj(race);
     this.relais?.bind(race, crewed);
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
     this.teamNotices.bind(race, this.pid);
@@ -781,6 +792,30 @@ export class Hud {
     this.sigHintTime = 0;
     this.sigHint.classList.add('hidden');
     this.hideResults();
+  }
+
+  /** Mode Conjugaison : ses boutons de fin, son bilan, et le silence de tout ce qui distrairait de la question. */
+  private bindConj(race: RaceManager): void {
+    const on = race.conjugaison !== null;
+    this.conjRecord = false;
+    if (on !== this.conjOn) {
+      this.conjOn = on;
+      this.raceLayer.classList.toggle('conj-mode', on);
+      this.root.classList.toggle('conj-on', on);
+      if (this.news) this.news.muted = on;
+      this.resultsBox.classList.toggle('conj', on);
+      this.conjTable.classList.toggle('hidden', !on);
+      const offline = this.resultsOnline === 'off';
+      this.resultsButtons[1].classList.toggle('hidden', on || race.relais || !offline);
+      this.driverButton.classList.toggle('hidden', !(on || race.teams || race.relais) || !offline);
+      if (on) this.driverButton.textContent = CONJ_TEXTS.driver;
+      else {
+        this.driverButton.textContent = race.relais ? RELAIS_TEXTS.driver : TEAM_TEXTS.driver;
+        if (!race.relais && !race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
+      }
+      if (offline) this.resultsButtons[0].textContent = this.replayLabel;
+    }
+    this.conj?.bind(race);
   }
 
   /** Nom et pictogramme du pouvoir (au départ, puis à chaque relais). */
@@ -847,6 +882,11 @@ export class Hud {
   /** Navigation dans le tableau final. */
   resultsNav(a: MenuAction): void {
     const n = this.resultsButtons.length;
+    // Bilan de Conjugaison : haut et bas font défiler les fautes, gauche et droite choisissent le bouton.
+    if (this.conjOn && (a === 'up' || a === 'down')) {
+      this.conjTable.querySelector('.cj-review')?.scrollBy({ top: a === 'up' ? -70 : 70 });
+      return;
+    }
     if (a === 'up' || a === 'left' || a === 'down' || a === 'right') {
       const d = a === 'up' || a === 'left' ? n - 1 : 1;
       let i = this.resultsSel;
@@ -858,7 +898,9 @@ export class Hud {
     } else if (a === 'confirm') this.resultsButtons[this.resultsSel].click();
   }
 
-  popup(text: string, color = '#ffd23f', time = POPUP_TIME): void {
+  /** `always` : montré même en Conjugaison, où les autres messages concurrenceraient la question. */
+  popup(text: string, color = '#ffd23f', time = POPUP_TIME, always = false): void {
+    if (this.conjOn && !always) return;
     const p = this.popupEl;
     this.popupLeft = time;
     p.textContent = text;
@@ -896,7 +938,7 @@ export class Hud {
     const r = race.racers[e.racerId];
     switch (e.type) {
       case 'countdown':
-        if (e.label === 'GO !') this.popup(race.laps === 1 ? t('hud.goSingle') : t('ev.go'), '#3fd16b');
+        if (e.label === 'GO !') this.popup(race.laps === 1 ? t('hud.goSingle') : t('ev.go'), '#3fd16b', POPUP_TIME, true);
         break;
       case 'hit':
         if (e.targetId === this.pid && e.effect?.kind === 'dazzle') this.veil.start(e.effect.duration);
@@ -922,7 +964,7 @@ export class Hud {
         if (e.relais) this.relais?.onStep(e.relais, race);
         break;
       case 'finish':
-        if (e.racerId === this.pid) this.popup(t('hud.finish', { rank: ordinal(race.racers[this.pid].rank) }), '#ffd23f');
+        if (e.racerId === this.pid) this.popup(t('hud.finish', { rank: ordinal(race.racers[this.pid].rank) }), '#ffd23f', POPUP_TIME, true);
         break;
     }
     this.powers.onEvent(e, race);
@@ -930,6 +972,7 @@ export class Hud {
   }
 
   update(dt: number, race: RaceManager, fps: number): void {
+    this.conj?.update(race);
     this.powers.update(dt, race);
     this.veil.update(dt);
     this.news?.update(dt, race);
@@ -1179,6 +1222,8 @@ export class Hud {
     }
   }
 
+  private conjHtml = '';
+
   private renderResults(race: RaceManager): void {
     if (this.teams) {
       this.teamBoard.render(race, this.localRacers(race));
@@ -1188,6 +1233,12 @@ export class Hud {
       const t = relaisResults(race);
       if (this.resultsTitle.textContent !== t.title) this.resultsTitle.textContent = t.title;
       if (this.relaisTable.innerHTML !== t.html) this.relaisTable.innerHTML = t.html;
+      return;
+    }
+    if (race.conjugaison) {
+      const t = conjResults(race, race.conjugaison, this.conjRecord);
+      if (this.resultsTitle.textContent !== t.title) this.resultsTitle.textContent = t.title;
+      if (this.conjHtml !== t.html) this.conjTable.innerHTML = this.conjHtml = t.html;
       return;
     }
     let html = '';

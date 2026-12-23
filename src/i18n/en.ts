@@ -1,4 +1,5 @@
 import type { Messages } from './core';
+import conjugaison from './en/conjugaison';
 import feedback from './en/feedback';
 import hud from './en/hud';
 import keys from './en/keys';
@@ -12,6 +13,7 @@ import settings from './en/settings';
 import workshop from './en/workshop';
 
 export const en: Messages = {
+  ...conjugaison,
   ...feedback,
   ...hud,
   ...keys,

@@ -221,7 +221,7 @@ export class ConjugaisonMode {
     this.question = null;
     this.visible = false;
     this.shown = 0;
-    this.emit({ type: 'conjugaison', racerId: 0, conj: step });
+    this.emit({ type: 'conjugaison', racerId: 0, conj: step, count: this.streak });
   }
 
   /** Réussite tirée au sort, sans rapport avec la voie du bot : le suivre n'apprend rien. */

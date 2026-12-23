@@ -80,6 +80,9 @@ export type SfxId =
   | 'itemGet'
   | 'coin'
   | 'coinLoss'
+  | 'conjOk'
+  | 'conjKo'
+  | 'conjSkip'
   | 'item'
   | 'zoneItem'
   | 'hitTaken'
@@ -123,6 +126,9 @@ export const SFX_RULES: Readonly<Record<SfxId, SfxRule>> = {
   itemGet: { max: 1, gap: 0.15, len: 0.5, voices: 4 },
   coin: { max: 3, gap: 0.045, len: 0.3, voices: 4 },
   coinLoss: { max: 1, gap: 0.25, len: 0.45, voices: 3 },
+  conjOk: { max: 1, gap: 0.3, len: 0.6, voices: 4 },
+  conjKo: { max: 1, gap: 0.3, len: 0.5, voices: 2 },
+  conjSkip: { max: 1, gap: 0.3, len: 0.3, voices: 1 },
   item: { max: 2, gap: 0.08, len: 1.2, voices: 6 },
   zoneItem: { max: 1, gap: 0.3, len: 2, voices: 9 },
   hitTaken: { max: 1, gap: 0.25, len: 0.8, voices: 5 },

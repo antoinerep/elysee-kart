@@ -1,5 +1,6 @@
 /** Dernière course lancée depuis les menus (localStorage), pour le bouton « Rejouer » du titre. */
 import { relaisLaps } from '../core/relais';
+import { CONJ_LEVELS } from '../conjugaison/verbs';
 import type { MenuSelection } from './Menus';
 
 export const LAST_RACE_STORAGE_KEY = 'elysee-kart.last-race.v1';
@@ -39,6 +40,7 @@ export function parseLastRace(raw: string | null): MenuSelection | null {
     if (typeof s.characterId2 !== 'string' || s.characterId2 === s.characterId) return null;
     s.laps = relaisLaps(s.laps);
   }
+  if (s.mode === 'conjugaison' && (s.players !== 1 || !s.level || !CONJ_LEVELS.includes(s.level))) return null;
   if (s.mode === 'teams') {
     // Coalitions : un choix de camp illisible redevient « Peu importe ».
     if (s.team !== 'gauche' && s.team !== 'droite') s.team = 'auto';

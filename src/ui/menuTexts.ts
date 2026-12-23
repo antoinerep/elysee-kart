@@ -2,6 +2,7 @@
 import { keyLabel } from '../core/keyBindings';
 import { LANG_NAMES, getLang, t } from '../i18n';
 import { RELAIS_TEXTS } from './relaisTexts';
+import { CONJ_TEXTS } from '../conjugaison/texts';
 
 export const GAME_TITLE = 'Élysée Kart';
 export const GAME_VERSION_LABEL = 'v0.9';
@@ -47,6 +48,7 @@ export const PLAY_ENTRIES = {
   battle: { label: t('title.battle'), hint: t('play.battleHint'), icon: '🎈' },
   teams: { label: t('teams.name'), hint: t('play.teamsHint'), icon: '🗳️' },
   relais: RELAIS_TEXTS.card,
+  conjugaison: CONJ_TEXTS.card,
   tutorial: { label: t('title.tutorial'), hint: t('title.tutorialHint'), icon: '🎓' },
 } satisfies Record<string, EntryText>;
 

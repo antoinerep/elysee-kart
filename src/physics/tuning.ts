@@ -1005,6 +1005,8 @@ export const CONJ_BOT_SUCCESS: ByConjGroup<Readonly<Record<'50cc' | '100cc' | '1
 /** Durée (s) du message d'une bonne réponse, puis d'une mauvaise ou d'une abstention. La question suivante attend sa fin. */
 export const CONJ_MSG_OK_TIME = 1.2;
 export const CONJ_MSG_KO_TIME = 2.5;
+/** Un record du mode demande au moins ce nombre de questions jugées : une course d'un tour ne suffit pas. */
+export const CONJ_RECORD_MIN_QUESTIONS = 6;
 /** Portique : hauteur des lettres et du symbole, bas des panneaux au-dessus de la route, longueur des tirets au sol (m). */
 export const CONJ_PANEL_LETTER: ByConjGroup<number> = { ce2: 0.8, autres: 0.55 };
 export const CONJ_PANEL_SYMBOL = 1.6;

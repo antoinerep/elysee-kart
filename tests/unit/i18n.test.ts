@@ -256,6 +256,9 @@ const PENDING = [
   // sources françaises (traduites par `content/` et `names.ts`) et sorties publiques en français
   'data/', 'net/NetSession.ts', 'net/NetRace.ts', 'net/hybridTransport.ts', 'net/lobbyAnnounce.ts', 'net/lobbyDirectory.ts', 'net/relayLeg.ts', 'net/relayLinks.ts', 'net/relayWire.ts', 'net/rtcProbe.ts', 'net/transport.ts', 'net/trysteroTransport.ts', 'net/turn.ts',
   'feedback/digest.ts', 'mobile/swTemplate.ts',
+  'conjugaison/gates.ts', // noms de circuits comparés
+  // Conjugaison : les questions, leurs réponses et leurs aides restent en français dans toutes les langues
+  'conjugaison/verbs.ts', 'conjugaison/sentences.ts', 'conjugaison/conjugate.ts', 'conjugaison/questions.ts',
   'track/', 'ai/', 'audio/', 'physics/', 'i18n/', 'core/types.ts',
 ];
 
@@ -269,6 +272,7 @@ const ALLOWED: readonly RegExp[] = [
   /^(BattleRules non attachées|ghost: .*|characters : fusion de géométrie impossible|\[Élysée Kart\] Lien du fantôme :)$/, // erreurs internes, console
   /^Plateau TV — Le Grand Débat$/, // nom interne de l'arène, jamais affiché
   /^2 joueurs$/, // mode joint à un retour de joueur (identifiant, cf. `fb.mode.*`)
+  /^(à l'|… Verbe …, …\.)$/, // Conjugaison : question lue par la voix française
   /^Calé$/, // début d'un libellé d'événement, comparé
   /^annulé$/, // erreur interne, jamais affichée
   /^(Retour de joueur|Modération des retours) Élysée Kart$/, // champ technique `alt` des événements publics

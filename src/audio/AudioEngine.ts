@@ -712,6 +712,11 @@ export class AudioEngine {
       case 'boost':
         if (e.racerId === me) S.boost(t);
         break;
+      case 'conjugaison':
+        if (e.conj === 'ok') S.conjOk(t, e.count ?? 1);
+        else if (e.conj === 'ko') S.conjKo(t);
+        else if (e.conj === 'abstention') S.conjSkip(t);
+        break;
       case 'lap':
         if (e.racerId === me) S.lap(t);
         break;

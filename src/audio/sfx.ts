@@ -272,6 +272,9 @@ const COIN_STREAK_MAX = 4;
  * Lecteur d'effets : garde-fou par effet (SfxGate) + budget global de voix, puis recette.
  * `play*` ne lève jamais ; renvoie false si l'effet a été écarté (répétition, polyphonie, budget).
  */
+/** Bonnes réponses de suite → demi-tons ajoutés : do, ré, mi, fa, sol. */
+const CONJ_OK_STEPS: readonly number[] = [0, 2, 4, 5, 7];
+
 export class SfxPlayer {
   readonly gate: SfxGate;
   /** Série de pièces : chaque pièce ramassée peu après la précédente sonne un demi-ton plus haut (plafonné). */
@@ -439,6 +442,27 @@ export class SfxPlayer {
       tone(this.T, at + i * 0.07, { wave: 'soft', f0: m2f(notes[i]), env: ENV.toy, hold: i === 2 ? 0.1 : 0.02, peak: SFX_PEAK.chime * 0.75, lp: 2400 });
     }
     return true;
+  }
+
+  /** Bonne réponse : deux notes qui montent, plus haut à chaque réussite de suite (plafonné à une quinte). */
+  conjOk(at: number, streak: number): boolean {
+    if (!this.admit('conjOk', at)) return false;
+    const k = Math.pow(2, CONJ_OK_STEPS[Math.max(0, Math.min(CONJ_OK_STEPS.length - 1, streak - 1))] / 12);
+    ding(this.T, at, m2f(72) * k, SFX_PEAK.chime, 0.02, ENV.toy);
+    return ding(this.T, at + 0.12, m2f(76) * k, SFX_PEAK.chime, 0.12, ENV.ding);
+  }
+
+  /** Mauvaise réponse : petit « pouêt » rond et grave, bref ; rien de strident. */
+  conjKo(at: number): boolean {
+    if (!this.admit('conjKo', at)) return false;
+    tone(this.T, at, { wave: 'soft', f0: m2f(58), env: ENV.toy, hold: 0.06, peak: SFX_PEAK.chime * 0.8, lp: 1100 });
+    return tone(this.T, at + 0.13, { wave: 'soft', f0: m2f(55), f1: m2f(53), glide: 0.16, env: ENV.toy, hold: 0.14, peak: SFX_PEAK.chime * 0.8, lp: 1000 });
+  }
+
+  /** Entre deux voies : une seule note, neutre. */
+  conjSkip(at: number): boolean {
+    if (!this.admit('conjSkip', at)) return false;
+    return tone(this.T, at, { wave: 'soft', f0: m2f(64), env: ENV.toy, hold: 0.08, peak: SFX_PEAK.chime * 0.7, lp: 1600 });
   }
 
   /** Utilisation d'un objet (`vol` : 1 = le joueur, < 1 = objet de zone lancé par un autre). */

@@ -13,6 +13,7 @@ export const FEATURES = {
   battle: [PLAY, '.battle-btn'],
   teams: [PLAY, '.teams-btn'],
   relais: [PLAY, '.relais-btn'],
+  conjugaison: [PLAY, '.conj-btn'],
   tutorial: [PLAY, '.tutorial-btn'],
   duo: [PARTY, '.duo-btn'],
   teamsDuo: [PARTY, '.teams-duo-btn'],

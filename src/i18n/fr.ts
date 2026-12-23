@@ -1,6 +1,7 @@
 /**
  * Textes français (langue source : ses clés et paramètres font foi pour la compilation).
  */
+import conjugaison from './fr/conjugaison';
 import feedback from './fr/feedback';
 import hud from './fr/hud';
 import keys from './fr/keys';
@@ -14,6 +15,7 @@ import settings from './fr/settings';
 import workshop from './fr/workshop';
 
 export const fr = {
+  ...conjugaison,
   ...feedback,
   ...hud,
   ...keys,

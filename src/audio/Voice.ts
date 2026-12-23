@@ -399,6 +399,9 @@ export interface PlayedLine {
   at: number;
 }
 
+/** Lecture d'une question : un peu plus lente que la parole ordinaire. */
+const READ_RATE = 0.9;
+
 export class VoiceEngine {
   private modeValue: VoiceMode;
   private readonly audio: VoiceAudioHost | null;
@@ -418,6 +421,8 @@ export class VoiceEngine {
   private lastEvent: unknown = null;
   private time = 0;
   private paused = false;
+  /** Mode Conjugaison : ni répliques ni annonces en course, sauf l'arrivée du joueur ; `readAloud` reste permis. */
+  quiet = false;
   private busyUntil = 0;
   private currentPriority = 0;
   private nextGlobal = 0;
@@ -526,6 +531,35 @@ export class VoiceEngine {
     this.stopCurrent();
   }
 
+  /** Une voix française est installée : condition de la lecture des questions. */
+  get canReadFrench(): boolean {
+    if (!this.speechAvailable) return false;
+    if (this.voices.length === 0) this.loadVoices();
+    return this.voices.some((v) => /^fr\b/i.test(v.lang));
+  }
+
+  /**
+   * Lit un texte français tout de suite, par-dessus toute réplique, sans sous-titre. Réglage à part : indépendant du mode
+   * des voix, mais pas du volume ni de la coupure du son. false = rien n'a été dit.
+   */
+  readAloud(text: string): boolean {
+    if (this.paused || this.audio?.isMuted || !this.canReadFrench) return false;
+    this.stopCurrent();
+    this.queue.length = 0;
+    const profile = { ...profileFor(ANNOUNCER_ID), pitch: 1, rate: READ_RATE, rateJitter: undefined };
+    const line: QueuedLine = { speakerId: ANNOUNCER_ID, speakerName: '', racerId: -1, kind: 'question', text, lang: 'fr-FR', profile, priority: VOICE_PRIORITY.announcer, expires: Infinity };
+    const duration = this.playSpeech(line, ++this.token);
+    this.busyUntil = this.time + duration * 1.6 + 0.6;
+    this.currentPriority = line.priority;
+    if (!this.ducked) {
+      this.ducked = true;
+      this.audio?.duckMusic(true);
+    }
+    this.history.push({ speakerId: ANNOUNCER_ID, text, kind: 'question', priority: line.priority, engine: 'speech', duration, at: this.time });
+    if (this.history.length > 8) this.history.shift();
+    return true;
+  }
+
   /* ───────── Répliques ───────── */
 
   /**
@@ -601,6 +635,7 @@ export class VoiceEngine {
     if (e === this.lastEvent) return;
     this.lastEvent = e;
     if (this.paused) return;
+    if (this.quiet && !(e.type === 'finish' && 'racerId' in e && e.racerId === (this.ctx?.playerId ?? 0))) return;
     if (e.type === 'miniturbo') {
       if ((e as MiniTurboVoiceEvent).level === 3 && this.rnd() < MINI_TURBO_CHANCE) this.announce('miniTurbo');
       return;
@@ -740,7 +775,7 @@ export class VoiceEngine {
     if (ctx) this.setContext(ctx);
     if (this.paused) return;
     this.time += Math.max(0, Math.min(dt, 0.25));
-    this.trackOvertakes();
+    if (!this.quiet) this.trackOvertakes();
     if (!this.speaking && this.ducked) {
       this.ducked = false;
       this.audio?.duckMusic(false);

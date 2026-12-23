@@ -574,7 +574,8 @@ export interface GameEvent {
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
-   * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`).
+   * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`) ;
+   * `conjugaison` : bonnes réponses de suite après ce portique (hauteur du son).
    */
   count?: number;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — étape du témoin (`type: 'relais'`, humains seulement). */

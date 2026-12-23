@@ -522,6 +522,7 @@ export class NewsTicker {
   private enabled = loadEnabled();
   private shown = false;
   private split = false;
+  private mutedValue = false;
   private anim: Animation | null = null;
   private busy = false;
   private idle = 0;
@@ -555,6 +556,13 @@ export class NewsTicker {
   /** Réglage utilisateur (persisté). */
   get userEnabled(): boolean {
     return this.enabled;
+  }
+
+  /** Masqué par le mode de jeu (Conjugaison), sans toucher au réglage du joueur. */
+  set muted(v: boolean) {
+    if (v === this.mutedValue) return;
+    this.mutedValue = v;
+    this.applyVisibility();
   }
 
   setEnabled(v: boolean): void {
@@ -655,7 +663,7 @@ export class NewsTicker {
   }
 
   private applyVisibility(): void {
-    const v = this.enabled && !this.split;
+    const v = this.enabled && !this.split && !this.mutedValue;
     if (v === this.shown) return;
     this.shown = v;
     if (!v) this.stop();

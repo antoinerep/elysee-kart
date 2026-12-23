@@ -158,7 +158,7 @@
   font-size: clamp(15px, 3.4dvh, 25px);
   line-height: 1.1;
 }
-.overlay.hub-play .hub-card { --per-row: 4; } /* sept cartes : 4 + 3 */
+.overlay.hub-play .hub-card { --per-row: 4; } /* huit cartes : 4 + 4 */
 .overlay.hub-party .hub-card { --per-row: 2; }
 html.mk-mobile .overlay.hub-party .hub-card { --per-row: 3; }
 html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux : ordinateur seulement */

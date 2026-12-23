@@ -30,6 +30,9 @@ import { KartFx, Particles } from '../fx/Particles';
 import { AirRingRenderer } from '../render/AirRings';
 import { GateRenderer } from '../conjugaison/GateRenderer';
 import { CONJ_DIFFICULTY } from '../conjugaison/gates';
+import type { Question } from '../conjugaison/questions';
+import { loadConj, saveConjRecord } from '../conjugaison/store';
+import { spokenQuestion } from '../conjugaison/texts';
 import type { ConjLevel } from '../conjugaison/verbs';
 import { GlideWatcher, type GlideListener } from './glideEvents';
 import { CoinRenderer } from '../coins/CoinRenderer';
@@ -435,6 +438,7 @@ export class Game {
     this.minimap = new Minimap(hudRoot);
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
+    this.menus.canRead = () => this.audio.voice.canReadFrench;
     this.menus.onStart = (sel) => this.startRace({ ...sel, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
     this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
     this.menus.onGrandPrix = () => this.gp.openMenu();
@@ -799,6 +803,26 @@ export class Game {
     return this.glideEvents.on(fn);
   }
 
+  /** Conjugaison : lecture à voix haute choisie au menu, dernière question lue. */
+  private readQuestions = false;
+  private readQuestion: Question | null = null;
+
+  /** Lit la question qui vient de s'afficher. */
+  private readConjugaison(): void {
+    const m = this.race.conjugaison;
+    if (!m || !m.visible || m.question === this.readQuestion) return;
+    this.readQuestion = m.question;
+    if (m.question) this.audio.voice.readAloud(spokenQuestion(m.question));
+  }
+
+  /** Conjugaison : résultat d'un portique (la voix se tait) et arrivée (record du niveau). */
+  private onConjugaisonEvent(e: GameEvent): void {
+    const m = this.race.conjugaison;
+    if (!m || e.racerId !== 0) return;
+    if (e.type === 'conjugaison' && e.conj !== 'question' && this.readQuestions) this.audio.voice.stop();
+    if (e.type === 'finish') this.hud.conjRecord = saveConjRecord(m.level, m.correct, m.history.length, m.bestStreak);
+  }
+
   private buildRace(opts: RaceOptions, itemFactory?: ItemSystemFactory): void {
     if (!opts.rules) this.endBattle();
     this.camFollow[0] = 0;
@@ -833,6 +857,9 @@ export class Game {
     this.gateView?.dispose();
     this.gateView = this.race.conjugaison ? new GateRenderer(this.race.conjugaison, this.track) : null;
     if (this.gateView) this.scene.add(this.gateView.root);
+    this.audio.voice.quiet = this.race.conjugaison !== null;
+    this.readQuestions = this.race.conjugaison !== null && loadConj().read;
+    this.readQuestion = null;
     this.glideEvents.bind(this.race.karts);
     this.models = [];
     this.tags = [];
@@ -1071,12 +1098,18 @@ export class Game {
     });
   }
 
-  /** Sortie du tableau final. Coalitions et Relais : « Changer de pilote » ouvre le choix du pilote, « Menu » celui du mode. */
+  /** Sortie du tableau final. Coalitions et Relais : « Changer de pilote » ouvre le choix du pilote, « Menu » celui du mode. Conjugaison : « Changer de niveau » ouvre l'écran du circuit et du niveau. */
   private leaveResults(c: ResultsChoice): void {
     const own = this.race.teams || this.race.relais;
+    const level = this.race.conjugaison?.level;
     const duo = this.localPlayers > 1 || this.crew !== null;
     const picks = duo || this.race.relais;
     this.toMenu();
+    if (level) {
+      if (c === 'menu') this.menus.show('play');
+      else this.menus.openConjugaison(level);
+      return;
+    }
     if (!own) return;
     if (c === 'menu') this.menus.show(duo ? 'party' : 'play');
     else if (picks) this.menus.restartDrivers();
@@ -1571,7 +1604,7 @@ export class Game {
   private sayFor(id: number, reason: 'signature' | 'finish' | 'overtake'): void {
     const r = this.race.racers[id];
     const b = this.bubbles[id];
-    if (!r || !b) return;
+    if (!r || !b || this.race.conjugaison) return; // Conjugaison : rien ne se lit à part la question
     const lines = bubbleLines(r.character, reason);
     if (lines.length === 0) return;
     if (reason === 'overtake' && b.active) return;
@@ -1854,7 +1887,7 @@ export class Game {
         else {
           race.step(FIXED_DT, ain, duo ? this.otherInputs : undefined);
           this.ghosts.afterStep(race, FIXED_DT);
-          if (inRace && !duo && !race.relais) this.replay.step(FIXED_DT, race);
+          if (inRace && !duo && !race.relais && !race.conjugaison) this.replay.step(FIXED_DT, race);
         }
         this.acc -= FIXED_DT;
         steps++;
@@ -1870,11 +1903,13 @@ export class Game {
       }
       if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
       race.conjugaison?.prepare(); // la question suivante se tire entre deux images, jamais dans un pas
+      if (inRace && this.readQuestions) this.readConjugaison();
       net?.frame(dt);
       this.time += dt;
       race.drainEvents((e) => {
         net?.onRaceEvent(e);
-        if (inRace && !net && !duo && !race.relais) this.replayEvent(e);
+        if (inRace && !net && !duo && !race.relais && !race.conjugaison) this.replayEvent(e);
+        if (inRace) this.onConjugaisonEvent(e);
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
@@ -2084,9 +2119,9 @@ export class Game {
 
   // ───────────────────────── Replay instantané & mode photo (src/replay) ─────────────────────────
 
-  /** Replay disponible : comme la photo, sauf en relais (l'enregistrement ne sait pas qui conduisait). */
+  /** Replay disponible : comme la photo, sauf en relais (l'enregistrement ne sait pas qui conduisait) et en Conjugaison (ni quelles réponses étaient affichées). */
   private canReplay(): boolean {
-    return this.canPhoto() && !this.race.relais;
+    return this.canPhoto() && !this.race.relais && !this.race.conjugaison;
   }
 
   /** Photo disponible : course solo hors ligne (pas en écran partagé). */
@@ -2240,6 +2275,9 @@ export class Game {
     _pCenter.copy(this.renderPos[me] ?? this.renderPos[0]);
     _pCenter.y += KART_CENTER_Y;
     const blend = 1 - Math.exp(-CAMERA_OCCLUSION_FADE_RATE * dt);
+    // Conjugaison : aucun nom devant les réponses tant qu'une question ou son résultat est affiché.
+    const conj = this.race.conjugaison;
+    const noTags = conj !== null && (conj.visible || conj.messageTime > 0);
     for (let i = 0; i < this.models.length; i++) {
       _kCenter.copy(this.renderPos[i]);
       _kCenter.y += KART_CENTER_Y;
@@ -2249,7 +2287,7 @@ export class Game {
       let o = m.opacity + (target - m.opacity) * blend;
       if (Math.abs(o - target) < 0.01) o = target;
       if (o !== m.opacity) m.setOpacity(o);
-      const hide = shouldHideTag(cam, _pCenter, _kCenter, occ);
+      const hide = noTags || shouldHideTag(cam, _pCenter, _kCenter, occ);
       const tag = this.tags[i];
       if (tag && hide !== this.tagHidden[i]) {
         this.tagHidden[i] = hide;
