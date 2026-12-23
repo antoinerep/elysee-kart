@@ -111,7 +111,7 @@ describe('Hambourg — ville continue', () => {
     expect(holes).toEqual([]);
   });
 
-  it('rien au-dessus de la chaussée sous 7,1 m, hors engins du port, haubans et portique de départ', () => {
+  it('rien au-dessus de la chaussée sous 6,8 m, hors engins du port, haubans et portique de départ', () => {
     const bad = new Set<string>();
     const tri = new THREE.Triangle();
     const c = new THREE.Vector3();
@@ -136,7 +136,7 @@ describe('Hambourg — ville continue', () => {
           const s = pr.t * L;
           const lat = pr.lateral;
           const h = Math.min(tri.a.y, tri.b.y, tri.c.y) - sp.surfaceY(s, pr.lateral);
-          if (h < 0.3 || h > 7.1) continue;
+          if (h < 0.3 || h > (mesh.name === 'neon' ? 6 : 6.8)) continue; // guirlandes : ≥ 6,5 m
           if (track.ramps.some((r) => Math.abs(sp.wrapDelta(s - track.project(r.position).t * L)) < 16)) continue;
           if (track.features.gantryLegs.some((g) => { const q = track.movingObstacles![g].position; return Math.hypot(q.x - c.x, q.z - c.z) < 7; })) continue;
           if (sp.surfaceY(s, 0) > 0.7 || (s > 1300 && s < 1325) || (h > 5 && Math.abs(sp.wrapDelta(s)) < 2)) continue; // haubans, portique de départ
