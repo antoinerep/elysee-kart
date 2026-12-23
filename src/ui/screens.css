@@ -46,10 +46,12 @@
 #hud .overlay.menu.has-bar { padding-top: var(--bar-h); }
 /* Téléphone : le bouton du son au coin, comme au titre (pas de compteur FPS à côté). */
 html.mk-mobile #hud .mute-corner { right: var(--bar-side); }
+html.mk-mobile #hud .gear-corner { right: calc(var(--bar-side) + 52px); }
 
 /* ───────── Un panneau ouvert remplace l'écran ───────── */
 html.panel-open #hud > :not(.ek-panel, .mute-corner, .hud-fps, .hud-toast),
 #hud .covered { visibility: hidden; }
+html.panel-open #hud > .net-lobby * { visibility: hidden; } /* même les étiquettes que le salon rend visibles lui-même */
 html.panel-open .mk-a2hs { display: none; }
 
 /* ───────── Action principale : rouge, une par écran ; la sélection se voit au cadre jaune ───────── */

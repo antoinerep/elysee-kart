@@ -63,7 +63,7 @@ import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
 import { Assists } from './assists';
 import { MuteButton } from '../ui/MuteButton';
 import { OptionPanel } from '../ui/OptionPanel';
-import { SettingsHub } from '../ui/SettingsHub';
+import { gearButton, SettingsHub } from '../ui/SettingsHub';
 import { anyPanelOpen } from '../ui/screenStack';
 import { OPTIONS_ENTRIES, SPLIT_ENTRY } from '../ui/menuTexts';
 import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
@@ -232,6 +232,8 @@ export class Game {
   readonly assists = new Assists();
   /** Bouton 🔊/🔇 en coin (menus hors titre, pause, tableau final). */
   readonly muteButton: MuteButton;
+  /** ⚙️ à côté du son : « Réglages » sans attendre la pause (choix du pilote, du circuit, salon en ligne). */
+  readonly gearButton: HTMLButtonElement;
   /** « Réglages » de la pause, et panneau « Commandes tactiles » (rempli par src/mobile). */
   readonly settingsHub: SettingsHub;
   readonly touchSettings: OptionPanel;
@@ -489,6 +491,7 @@ export class Game {
     const toggleMute = (): void => this.audioSettings.setMuted(!this.audioSettings.muted);
     this.menus.onMute = toggleMute;
     this.muteButton = new MuteButton(hudRoot, toggleMute);
+    this.gearButton = gearButton(hudRoot, () => this.settingsHub.show());
     this.audioSettings.onMuteChange((m) => {
       this.menus.setMuted(m);
       this.muteButton.setMuted(m);
@@ -1433,6 +1436,13 @@ export class Game {
     else if (this.mode === 'menu') this.menus.refocus();
   }
 
+  /** Écrans qui précèdent une course : « Réglages » y est ouvert par ⚙️ (au titre : Options ; en course : pause). */
+  private settingsReachable(): boolean {
+    if (this.mode !== 'menu' || anyPanelOpen() || this.workshop.open) return false;
+    const s = this.menus.screen;
+    return s === 'character' || s === 'track' || s === 'battle' || this.gp.overlayOpen || this.covers.some((c) => c());
+  }
+
   /** « Réglages » ouvert depuis une pause qui se termine (reprise, départ en ligne, retour au salon) : tout se referme. */
   private closeSettings(): void {
     if (!this.settingsHub.open) return;
@@ -1719,6 +1729,7 @@ export class Game {
       return;
     }
 
+    this.gearButton.classList.toggle('hidden', !this.settingsReachable());
     this.muteButton.setVisible(
       anyPanelOpen() || (this.mode === 'menu' ? this.menus.screen !== 'title' && !this.workshop.open : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen),
     );

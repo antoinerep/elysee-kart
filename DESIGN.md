@@ -1032,7 +1032,7 @@ Constat et captures : `docs/REVUE-ECRANS.md`. Tout nouvel écran les suit (`src/
 3. **Un panneau ouvert remplace** l'écran précédent ; il ne se pose pas dessus.
 4. **« Retour » ne veut dire que « revenir »**. Les avis s'appellent « Donner son avis » partout.
 5. **Le bouton du son** garde le coin haut droit et ne recouvre rien (minimap masquée en pause).
-6. **Pause** : « Reprendre », « Recommencer », « Réglages », « Quitter la course » ; en plus petit : « Revoir », « Mode photo », « Donner son avis ». Tout le reste va dans « Réglages » : Son, Graphismes et batterie, Accessibilité, puis Commandes (clavier) ou Commandes tactiles (téléphone), soit les mêmes panneaux que dans « Options », plus le partage de l'écran à deux. Une entrée sans effet dans le mode en cours est masquée (« Recommencer » en ligne, « Revoir » et « Mode photo » à deux ou en ligne). Le tutoriel ajoute « Passer l'étape ».
+6. **Pause** : « Reprendre », « Recommencer », « Réglages », « Quitter la course » ; en plus petit : « Revoir », « Mode photo », « Donner son avis ». Tout le reste va dans « Réglages » : Son, Graphismes et batterie, Accessibilité, puis Commandes (clavier) ou Commandes tactiles (téléphone), soit les mêmes panneaux que dans « Options », plus le partage de l'écran à deux. Une entrée sans effet dans le mode en cours est masquée (« Recommencer » en ligne, « Revoir » et « Mode photo » à deux ou en ligne). Le tutoriel ajoute « Passer l'étape ». « Réglages » s'ouvre aussi avant la course par ⚙️, à gauche du son : choix du pilote, du circuit, Bataille, Grand Prix et salon en ligne.
 
 En ligne, « ← Retour » du salon ramène à « En ligne ». Si l'hôte n'est pas seul, un second appui dans les 4 s confirme, car le salon ferme pour tous.
 
