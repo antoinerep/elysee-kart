@@ -199,6 +199,14 @@ export function loadGraphicsPreset(storage: Pick<Storage, 'getItem'> | null = sa
   }
 }
 
+/**
+ * Antialias voulu au démarrage : coupé en qualité Basse et en économie de batterie. WebGL le fixe à la création du
+ * rendu : un changement ne vaut qu'au lancement suivant (dit dans le panneau Graphismes).
+ */
+export function wantsAntialias(storage: Pick<Storage, 'getItem'> | null = safeStorage()): boolean {
+  return loadGraphicsPreset(storage) !== 'low' && !loadEco(storage);
+}
+
 export function loadEco(storage: Pick<Storage, 'getItem'> | null = safeStorage()): boolean {
   try {
     return storage?.getItem(ECO_KEY) === '1';
@@ -269,6 +277,12 @@ export class GraphicsQuality {
     this.mobile = true;
     this.dyn = new DynamicResolution(MOBILE_DYN_LEVELS);
     this.apply();
+  }
+
+  /** L'antialias en cours ne correspond plus au réglage : il changera au prochain lancement. */
+  get antialiasPending(): boolean {
+    const on = this.t.renderer.getContext?.().getContextAttributes?.()?.antialias ?? true;
+    return on === (this.ecoOn || this.preset === 'low');
   }
 
   /** Économie de batterie (mémorisée). */

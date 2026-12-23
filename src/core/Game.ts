@@ -47,7 +47,7 @@ import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { formatTime } from './LapTimer';
-import { ECO_FPS, GraphicsQuality } from '../render/Quality';
+import { ECO_FPS, GraphicsQuality, wantsAntialias } from '../render/Quality';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from './framePlan';
@@ -328,7 +328,7 @@ export class Game {
 
   constructor(container: HTMLElement, hudRoot: HTMLElement, deps: GameDeps) {
     this.deps = deps;
-    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const r = new THREE.WebGLRenderer({ antialias: wantsAntialias(), powerPreference: 'high-performance' });
     // Perf : pixelRatio plafonné (Retina ×2 = 4× les pixels) ; ajusté ensuite par `graphics` (préréglage / résolution dynamique).
     r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     r.setSize(window.innerWidth, window.innerHeight);

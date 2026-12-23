@@ -125,6 +125,6 @@ export class GraphicsSettings {
     const s = this.quality.settings;
     const pr = this.quality.racePixelRatio();
     const f = Math.round(this.fps());
-    this.info.textContent = `Résolution ×${pr.toFixed(2)} · ombres ${this.quality.shadows ? s.shadowMapSize : 'non'}${f > 0 ? ` · ${f} FPS` : ''}`;
+    this.info.textContent = `Résolution ×${pr.toFixed(2)} · ombres ${this.quality.shadows ? s.shadowMapSize : 'non'}${f > 0 ? ` · ${f} FPS` : ''}${this.quality.antialiasPending ? ' · lissage des contours : au prochain lancement' : ''}`;
   }
 }
