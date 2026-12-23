@@ -290,25 +290,16 @@ export function berlinerDom(k: PropKit, m: THREE.Matrix4): void {
   k.gable(m, 0, 15, 17.5, 22, 4, 5.4, SS);
 }
 
-/**
- * Potsdamer Platz : tours de verre et d'acier (prisme vitré, tour de brique à pointe, tour courbe à
- * pans) et la tour à feux historique (5 pans verts, horloge, feux). Base y = 0 du repère.
- */
-export function potsdamerTowers(k: PropKit, m: THREE.Matrix4): void {
-  // Tour vitrée (pans + bandeaux)
-  k.box(-20, 0, 0, 16, 62, 16, BER.glass, 0.35, m);
-  for (let y = 4; y < 62; y += 6) k.box(-20, y, 0, 16.3, 0.5, 16.3, BER.glassDark, 0.35, m);
-  // Tour de brique sombre à gradins (sans enseigne)
-  k.box(4, 0, -8, 15, 48, 13, 0x6e3b2e, 0, m);
-  k.box(4, 48, -8, 12, 10, 10, 0x6e3b2e, 0, m);
-  k.box(4, 58, -8, 7, 6, 6, 0x5c3127, 0, m);
-  for (let y = 3; y < 48; y += 3.5) k.box(4, y, -1.45, 13, 1.4, 0.1, BER.window, 0, m);
-  // Tour courbe (cylindre à 8 pans) + toit-tente
-  k.cyl(24, 0, 10, 9, 54, 0x8fb5c4, m, 8);
-  for (let y = 5; y < 54; y += 5) k.cyl(24, y, 10, 9.15, 0.5, BER.glassDark, m, 8);
-  k.cone(10, 18, 24, 15, 7, 0xd5dde2, m); // toit-tente du forum
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
+/** Potsdamer Platz : toit-tente du forum sur ses mâts inclinés (les tours sont habillées par `BerlinVille.tower`). */
+export function forumRoof(k: PropKit, m: THREE.Matrix4): void {
+  for (let i = 0; i < 8; i++) {
+    const t = new THREE.Matrix4().makeRotationY((i * Math.PI) / 4).setPosition(10, 0, 24).premultiply(m);
+    const P = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(t);
+    const [a, b, c] = [P(-6.2, 18, 15), P(6.2, 18, 15), P(0, 26, 0)];
+    for (const n of [1, -1]) k.batch.tri(a, b, c, new THREE.Color(i % 2 ? 0xffffff : 0xf6cf3a), new THREE.Vector3(0, n, 0));
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.4;
     L(m, 10 + Math.cos(a) * 14, 0, 24 + Math.sin(a) * 14, _a);
     L(m, 10 + Math.cos(a) * 12, 18.5, 24 + Math.sin(a) * 12, _b);
     k.beam(_a, _b, 0.5, BER.metal);

@@ -15,23 +15,26 @@
  *  - **Pont de l'île aux Musées** (Berliner Dom) : **grand tremplin** (16) au-dessus du quai.
  *  - **Unter den Linden** : ligne droite d'arrivée bordée de tilleuls, pad, boîtes 3.
  *
- * Identité visuelle (v2) : bâti instancié berlinois (Altbauten Gründerzeit crème/gris à corniches alignées,
- * oriels, toits mansardés ; Plattenbauten RDA à loggias colorées à l'est), **Kiez** face à l'East Side
- * Gallery (trottoir berlinois, Späti, café, Imbiss, Litfaßsäulen, lanternes à gaz, dent creuse ouverte sur
- * un Hinterhof), coupole de verre translucide du Reichstag, Fernsehturm effilé, Weltzeituhr, ogives de
- * l'Oberbaumbrücke ; ciel pâle et lumière froide, bordures jaune U-Bahn / anthracite (cf. props/berlin/).
+ * Identité visuelle (v3) : ville continue (`props/berlin/ville.ts`) — Altbauten colorés à oriels, hôtels d'Unter den Linden,
+ * verre et béton blanc du quartier du gouvernement, barres de l'Est aux loggias vives, entrepôts de brique et péniches de la
+ * Spree, fresques inventées, tilleuls, tramway jaune, passants, horizon peint ; bordures jaune U-Bahn / anthracite.
  *
  * Variantes : `createTrack(opts)` accepte les options du registre (ex. `variant`) ; le miroir éventuel
  * est appliqué par le système générique du registre, pas ici.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { BER, distToPolyline, filterTriangles, recolorTriangles } from '../props/berlin/kit';
+import { BER, distToPolyline, filterTriangles } from '../props/berlin/kit';
 import { BERLIN, BERLIN_POINTS, SPREE } from '../props/berlin/layout';
 import { GATE_DEPTH, GATE_PIERS, buildBerlinDecor, type BerlinDecor } from '../props/berlin/decor';
+import { groundKind } from '../props/berlin/ville';
+import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
 
 export const meta: TrackMeta = { id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' };
 
@@ -56,9 +59,10 @@ export const GATE_OBSTACLE_RADIUS = 0.8;
 
 export const BERLIN_LAUNCH_UP_BIG = 16;
 
-/** Sol urbain (gris froid du granit berlinois) et trottoirs. */
-const BERLIN_PAVING = 0x9e9d97;
-const BERLIN_OFFROAD = 0xb4b3ad;
+/** Talus et nappe d'origine : retirés par `finishMeshes` (la ville a son propre sol). */
+const BERLIN_VERGE = 0x9e9d98;
+/** Bas-côtés en dalles de granit clair. */
+const BERLIN_OFFROAD = 0xcabd9f;
 
 const PAD_ANCHORS: Array<{ at: readonly [number, number]; lateral: number }> = [
   { at: [-52, 0], lateral: 0 }, // après la Porte
@@ -145,23 +149,23 @@ export function createBerlinTrack(): BerlinTrack {
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     spawnBehind: 5,
-    // Ciel pâle et lumière froide et nette (hiver continental), loin du gris-mouette humide de Hambourg.
+    // Belle journée d'été : ciel bleu franc, soleil doré, brume légère qui laisse voir l'horizon.
     environment: {
-      skyColor: 0xc6d5e3,
-      fogColor: 0xdde4ea,
-      fogNear: 240,
-      fogFar: 1000,
-      light: { sunColor: 0xeef3ff, sunIntensity: 2.35, hemiSky: 0xdae4ee, hemiGround: 0x7b7f7a, hemiIntensity: 1.45 },
+      skyColor: 0x9fcdf0,
+      fogColor: 0xcfe3ee,
+      fogNear: 260,
+      fogFar: 1150,
+      light: { sunColor: 0xfff0d2, sunIntensity: 2.5, hemiSky: 0xdcebf8, hemiGround: 0xa08f70, hemiIntensity: 1.5 },
     },
     palette: {
       asphalt: BER.asphalt,
       roadLine: 0xf2f0ea,
       curbA: BER.yellow, // jaune des rames U-Bahn
       curbB: 0x3a3e45, // anthracite
-      offroad: BERLIN_OFFROAD, // trottoirs en dalles
-      grass: BERLIN_PAVING, // pavage urbain (talus + sol)
-      wallColors: [0x9a9a98, 0xd8d4cc],
-      wallTop: 0xe2ded6,
+      offroad: BERLIN_OFFROAD,
+      grass: BERLIN_VERGE,
+      wallColors: [0xf4ead2, 0x2f9a94], // crème et bleu-vert
+      wallTop: 0xfffaf0,
       padGlow: 0xf2c200,
       padBase: 0x2b2f38,
     },
@@ -260,32 +264,12 @@ export function createBerlinTrack(): BerlinTrack {
   }
   track.movingObstacles = obstacles;
 
-  // ------------------------------------------------------------------ Terrain : Spree sous les ponts, couleurs
+  // ------------------------------------------------------------------ Terrain : Spree sous les ponts
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
     if (area > 400) return true; // sol géant
     if (distToPolyline(SPREE.pts, cx, cz) > SPREE.half + 0.5) return true;
     return Math.abs(spline.lateralOf(cx, cz)) <= W + 0.4;
-  });
-  const asphalt = new THREE.Color(BER.asphalt);
-  const grass = new THREE.Color(BERLIN_PAVING);
-  const offroad = new THREE.Color(BERLIN_OFFROAD);
-  const cobA = new THREE.Color(0x8f8d88);
-  const cobB = new THREE.Color(0x7e7c77);
-  const lawn = new THREE.Color(BER.lawn);
-  const lawnDark = new THREE.Color(0x6c9548);
-  const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
-    Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
-  recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
-    if (same(r, g, b, asphalt)) {
-      const s = spline.project(probe.set(cx, 0, cz)).t * L;
-      if (!inCobbles(s)) return null;
-      return Math.floor(s / 1.2) % 2 === 0 ? cobA : cobB;
-    }
-    const tier = cx > -470 && cx < -150 && cz > -320 && cz < -30;
-    if (tier && same(r, g, b, grass)) return lawn;
-    if (tier && same(r, g, b, offroad)) return lawnDark;
-    return null;
   });
 
   // ------------------------------------------------------------------ Raccourci du Checkpoint (corde z = 200)
@@ -332,7 +316,7 @@ export function createBerlinTrack(): BerlinTrack {
     railLateral: RAIL_LATERAL,
   });
 
-  // ------------------------------------------------------------------ Animations : U-Bahn, restaurant tournant
+  // ------------------------------------------------------------------ Animations : U-Bahn, tramway, restaurant tournant
   const tp = decor.trainPath;
   const TRAIN_PERIOD = 16;
   const trainZ = (time: number): number => {
@@ -348,6 +332,10 @@ export function createBerlinTrack(): BerlinTrack {
   track.addUpdater((_dt, time) => {
     decor.train.position.z = trainZ(time);
     decor.resto.rotation.y = time * 0.9;
+    // tramway : aller-retour de 132 m, départs et arrêts adoucis
+    const u = (time * 0.05) % 2;
+    const f = Math.min(1, Math.max(0, ((u < 1 ? u : 2 - u) - 0.08) / 0.84));
+    decor.tram.position.z = 4 + 132 * f * f * (3 - 2 * f);
   });
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
@@ -362,9 +350,10 @@ export function createBerlinTrack(): BerlinTrack {
     hintText: 'Abkürzung',
     corridor,
     dirtWidth: 2 * BERLIN_SHORTCUT.halfWidth - 0.6,
-    pathColors: [0x8f8d88, 0x7e7c77],
+    pathColors: [0xb9a684, 0xa08d6e],
   });
   installShortcutHints(track, [hints]);
+  finishMeshes(track, decor, (s) => inCobbles(wrapS(s)));
 
   track.features = {
     cobbles,
@@ -382,3 +371,59 @@ export function createBerlinTrack(): BerlinTrack {
   return track;
 }
 
+/**
+ * Dernière passe de rendu, une fois les murs retouchés par le raccourci : talus de TrackBuilder retirés (la ville a son
+ * sol), bandes soudées, motifs de pavés, de bitume et de dalles, puis fusion de ce qui partage un matériau. La nappe
+ * d'origine, loin dessous, reste en filet de sécurité. Rien ici ne touche au sol de conduite (`sampleGround`).
+ */
+function finishMeshes(track: BerlinTrack, decor: BerlinDecor, inCobbles: (s: number) => boolean): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const { spline } = track;
+  const terrain = mesh('terrain');
+  const coords = trackCoords(terrain.geometry, spline);
+  const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const pos = terrain.geometry.getAttribute('position');
+  const c = new THREE.Color();
+  const sett = new THREE.Color(0xa1917a);
+  const keep: number[] = [];
+  for (let k = 0; k < coords.lat.length; k++) {
+    const i = k * 3;
+    if (c.fromBufferAttribute(col, i).getHex() === BERLIN_VERGE) {
+      if (Math.hypot(pos.getX(i + 1) - pos.getX(i), pos.getZ(i + 1) - pos.getZ(i)) < 100) continue;
+      for (let v = 0; v < 3; v++) pos.setY(i + v, -6);
+    } else if (Math.abs(coords.lat[k]) < spline.roadHalfWidth - 1.2 && inCobbles(coords.s[k])) {
+      for (let v = 0; v < 3; v++) col.setXYZ(i + v, sett.r, sett.g, sett.b);
+    }
+    keep.push(i);
+  }
+  keepTriangles(terrain.geometry, keep);
+  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. BerlinVille.underlay)
+  const det = createGroundDetail();
+  det.applyTrack(terrain, spline, (s) => (inCobbles(s) ? 'sett' : 'asphalt'), () => 'slab');
+  const landGeo = decor.ville.ground.build();
+  weldStrips(landGeo, 40);
+  const land = new THREE.Mesh(landGeo, terrain.material);
+  det.applyByColor(land, groundKind);
+  absorb(terrain, land);
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  const p = walls.geometry.getAttribute('position');
+  const solid: number[] = [];
+  for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
+  keepTriangles(walls.geometry, solid); // mur ouvert au passage du raccourci
+  weldStrips(walls.geometry, 24, 0.01);
+  const props = mesh('berlinProps');
+  props.removeFromParent();
+  absorb(walls, props);
+  splitIntoSectors(walls, 200);
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Berlin : maillages ${into.name} et ${from.name} incompatibles`);
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
+}
