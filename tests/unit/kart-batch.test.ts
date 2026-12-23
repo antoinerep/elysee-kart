@@ -69,6 +69,16 @@ describe('lot des karts', () => {
     expect(own(models[2].root)).toEqual(['driver-face']);
   });
 
+  it('joueur estompé (Photo sans moi) : sans contour noir, formes nettes, puis tout revient', () => {
+    const { models } = setup();
+    models[0].setOpacity(0.45);
+    expect(own(models[0].root)).toHaveLength(8);
+    expect(own(models[0].root).some((n) => n.endsWith('-outline'))).toBe(false);
+    expect((models[0].bodyParts[0].material as THREE.Material).depthWrite).toBe(true);
+    models[0].setOpacity(1);
+    expect(own(models[0].root)).toHaveLength(4);
+  });
+
   it('kart masqué : ses pièces disparaissent du lot ; ombres des caisses seulement', () => {
     const { scene, models, bodies, wheels } = setup();
     models[0].root.visible = false;

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh, Object3D } from 'three';
+import { Box3, Mesh, Object3D, Raycaster, Vector3 } from 'three';
 import { CHARACTERS } from '../../src/data/characters';
 import { ACCESSORY_BUILDERS, buildCharacterKart, KART_ACCESSORY_BUILDERS, buildRosterLineup, DRIVER_SPECS, FACE_SPECS } from '../../src/render/characters';
+import { CAMERA_DISTANCE, CAMERA_HEIGHT } from '../../src/physics/tuning';
 import { KART_BUILDERS } from '../../src/render/characters/karts';
 
 const IDS = [
   'lepen', 'bardella', 'philippe', 'attal', 'retailleau', 'lisnard', 'melenchon',
   'glucksmann', 'roussel', 'zemmour', 'villepin', 'arthaud', 'riner', 'macron', 'merkel', 'merz',
+  'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
 ];
 /** Budget kart + pilote (DESIGN §8 révisé pour les visages : ≤ ~4,5 k). */
 const TRI_BUDGET = 4500;
@@ -65,11 +67,29 @@ describe('modèles pilotes + karts (M3.6)', () => {
     });
   }
 
-  it('lineup : 16 karts alignés', () => {
+  it('lineup : tous les karts alignés', () => {
     const g = buildRosterLineup(CHARACTERS.filter((c) => IDS.includes(c.id)));
-    expect(g.children).toHaveLength(16);
+    expect(g.children).toHaveLength(IDS.length);
     const xs = g.children.map((c) => c.position.x);
     for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+  });
+
+  it('lot 1 : vue de la caméra de course, rien devant la tête ; côté droit libre pour les pouvoirs', () => {
+    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington']) {
+      const k = buildCharacterKart(CHARACTERS.find((c) => c.id === id)!);
+      k.root.updateMatrixWorld(true);
+      const kart = k.root.getObjectByName('kart-body') as Mesh;
+      const cam = new Vector3(0, CAMERA_HEIGHT, -CAMERA_DISTANCE);
+      const head = k.head.getWorldPosition(new Vector3());
+      // Centre et haut du crâne, un peu à gauche et à droite.
+      for (const [x, y] of [[-0.22, 0.32], [0.22, 0.32], [-0.1, 0.5], [0.1, 0.5]]) {
+        const to = new Vector3(head.x + x, head.y + y, head.z);
+        const ray = new Raycaster(cam, to.clone().sub(cam).normalize(), 0, cam.distanceTo(to));
+        expect(ray.intersectObject(kart, false).length, `${id} (${x}, ${y})`).toBe(0);
+      }
+      // Droite du pilote = −X : le graphique et la Lune commencent à 1,1 m.
+      expect(new Box3().setFromObject(kart).min.x, id).toBeGreaterThan(-1.1);
+    }
   });
 
   it('retouches PO : Glucksmann (ondulé, veste marine, rasé), lunettes Zemmour et Arthaud', () => {

@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 16 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 22 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -17,6 +17,18 @@ export type AccessoryFn = (b: PartBuilder, spec: DriverSpec, suit: number) => vo
 const LIGHT_BLUE = 0xcfe0f5;
 const NAVY = 0x1c2a48;
 const PI_2 = Math.PI / 2;
+const BUFF = 0xe3c58a;
+
+/** Habit d'uniforme : parements et poignets chamois, boutons et épaulettes dorés. */
+function uniform(b: PartBuilder): void {
+  for (const s of [-1, 1]) {
+    b.box(BUFF, 0.085, 0.3, 0.03, s * 0.115, 0.32, 0.165, -0.05, s * 0.3, s * 0.12);
+    for (let i = 0; i < 3; i++) b.sphere(GOLD, 0.014, s * 0.125, 0.42 - i * 0.09, 0.187, 1, 1, 1, 4, 3);
+    b.cyl(GOLD, 0.085, 0.095, 0.035, 6, s * 0.215, 0.5, 0, 0, 0, -s * 0.3);
+    for (let i = 0; i < 3; i++) b.box(GOLD, 0.03, 0.07, 0.042, s * 0.285, 0.455, -0.06 + i * 0.06, 0, 0, s * 0.15);
+    b.limb(BUFF, 0.08, s * 0.168, 0.342, 0.5, s * 0.163, 0.327, 0.585, 8);
+  }
+}
 
 /** Perche à selfie tenue à droite, téléphone tourné vers le pilote. */
 function selfieStick(b: PartBuilder): void {
@@ -101,6 +113,26 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
   // ceinture noire et médailles via `accessories`.
   riner: { hair: 0x1c1714, hairStyle: 'shaved', shirt: 0xe4e4ea, collar: 'open', trousers: 0xf0f0f4, build: 1.4 },
   merz: { hair: 0xb8b8b8, hairStyle: 'highForehead', glasses: 'thin', shirt: WHITE, collar: 'tie', tie: 0xff8c00, build: 1.0 },
+  hollande: { hair: 0x4a3426, hairStyle: 'highForehead', glasses: 'thin', glassesColor: 0x2b2a30, shirt: WHITE, collar: 'tie', tie: 0xc22f4e, tieTilt: 0.26 },
+  // T-shirt gris à manches longues retroussées, ni veste ni cravate.
+  poutou: { hair: 0x55402f, hairStyle: 'short', shirt: 0x7e868f, collar: 'tee', rolledSleeves: true, trousers: 0x33496b },
+  boutin: {
+    hair: 0xe3cfa2,
+    hairStyle: 'crop',
+    hairTilt: 0.1,
+    shirt: 0x8fd0f5,
+    collar: 'scarf',
+    // Boutons du tailleur
+    bodyAccessory: (b) => {
+      for (const y of [0.29, 0.21]) b.sphere(GOLD, 0.02, 0, y, 0.172, 1, 1, 0.6, 5, 3);
+    },
+    headAccessory: (b) => {
+      for (const s of [-1, 1]) b.sphere(WHITE, 0.026, s * 0.385, 0.235, 0.02, 1, 1, 1, 6, 4); // perles
+    },
+  },
+  lassalle: { hair: 0xaeada8, hairStyle: 'swept', shirt: WHITE, collar: 'open' },
+  cheminade: { hair: 0xeeeeee, hairStyle: 'short', glasses: 'thin', glassesColor: 0x6d7078, shirt: WHITE, collar: 'tie', tie: 0xc1440e, hat: 'bubble' },
+  washington: { hair: 0xf3f1ea, hairStyle: 'powdered', shirt: WHITE, collar: 'jabot', trousers: BUFF, hat: 'tricorne', bodyAccessory: uniform },
 };
 
 export const GENERIC_DRIVER: DriverSpec = { hair: 0x3a2a1e, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: DARK };

@@ -162,14 +162,14 @@ export class PartBuilder {
   }
 }
 
-const wheelGeos: (THREE.BufferGeometry | null)[] = [null, null, null];
+const wheelGeos: (THREE.BufferGeometry | null)[] = [null, null, null, null];
 /**
  * Roue partagée par tous les karts (pneu 10 pans + moyeu). Axe de rotation = X local.
- * `kind` (Atelier) : 0 = standard, 1 = larges (pneu large, moyeu sombre), 2 = jantes dorées à rayons.
+ * `kind` : 0 = standard, 1 = larges (pneu large, moyeu sombre), 2 = jantes dorées à rayons (Atelier), 3 = roue de charrette en bois.
  * Une géométrie par type, partagée : toujours 1 draw call par roue.
  */
 export function characterWheelGeometry(kind = 0): THREE.BufferGeometry {
-  const k = kind === 1 || kind === 2 ? kind : 0;
+  const k = kind === 1 || kind === 2 || kind === 3 ? kind : 0;
   let g = wheelGeos[k];
   if (!g) {
     const b = new PartBuilder();
@@ -180,6 +180,12 @@ export function characterWheelGeometry(kind = 0): THREE.BufferGeometry {
       b.add(new THREE.CylinderGeometry(0.33, 0.33, 0.4, 10), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
       b.add(new THREE.CylinderGeometry(0.19, 0.19, 0.42, 6), 0x3a3d44, 0, 0, 0, 0, 0, Math.PI / 2);
       b.add(new THREE.CylinderGeometry(0.06, 0.06, 0.44, 6), CHROME, 0, 0, 0, 0, 0, Math.PI / 2);
+    } else if (k === 3) {
+      // Ajourée : cerclage sombre, jante et six rayons de bois, moyeu doré
+      b.torus(DARK, 0.285, 0.04, 3, 12, 0, 0, 0, 0, Math.PI / 2, 0);
+      b.add(new THREE.TorusGeometry(0.235, 0.045, 3, 12), 0xa8743c, 0, 0, 0, 0, Math.PI / 2, 0, 1, 1, 1.7);
+      for (let i = 0; i < 3; i++) b.box(0xc28d4f, 0.07, 0.48, 0.05, 0, 0, 0, (i * Math.PI) / 3);
+      b.add(new THREE.CylinderGeometry(0.075, 0.075, 0.26, 6), GOLD, 0, 0, 0, 0, 0, Math.PI / 2);
     } else {
       b.add(new THREE.CylinderGeometry(0.31, 0.31, 0.24, 12), DARK, 0, 0, 0, 0, 0, Math.PI / 2);
       b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.26, 10), GOLD, 0, 0, 0, 0, 0, Math.PI / 2);

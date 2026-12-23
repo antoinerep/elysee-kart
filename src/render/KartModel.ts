@@ -103,6 +103,7 @@ export class KartModel {
   private readonly fadeOriginals: THREE.Material[] = [];
   private readonly fadeClones: THREE.Material[] = [];
   private readonly fadeUnique: THREE.Material[] = [];
+  private readonly outlines: THREE.Mesh[] = [];
   private faded = false;
   /** Opacité visuelle actuelle (1 = opaque). Lue par `window.__game` (tests). */
   opacity = 1;
@@ -152,7 +153,10 @@ export class KartModel {
     });
   }
 
-  /** Collecte les maillages et crée un clone transparent par matériau distinct (construction uniquement). */
+  /**
+   * Collecte les maillages et crée un clone transparent par matériau distinct (construction uniquement). Les clones
+   * écrivent la profondeur : le kart estompé garde ses formes au lieu de montrer toutes ses pièces empilées.
+   */
   private prepareFade(): void {
     const byOrig = new Map<THREE.Material, THREE.Material>();
     this.root.traverse((o) => {
@@ -163,10 +167,10 @@ export class KartModel {
       if (!clone) {
         clone = orig.clone();
         clone.transparent = true;
-        clone.depthWrite = false;
         byOrig.set(orig, clone);
         this.fadeUnique.push(clone);
       }
+      if (mesh.name.endsWith('-outline')) this.outlines.push(mesh);
       this.fadeMeshes.push(mesh);
       this.fadeOriginals.push(orig);
       this.fadeClones.push(clone);
@@ -193,7 +197,13 @@ export class KartModel {
     if (fade === this.faded) return;
     this.faded = fade;
     const src = fade ? this.fadeClones : this.fadeOriginals;
-    for (let i = 0; i < this.fadeMeshes.length; i++) this.fadeMeshes[i].material = src[i];
+    for (let i = 0; i < this.fadeMeshes.length; i++) {
+      this.fadeMeshes[i].material = src[i];
+      // Après les autres transparents : leur profondeur effacerait un bouclier ou des étincelles vus au travers.
+      this.fadeMeshes[i].renderOrder = fade ? 1 : 0;
+    }
+    // Le contour est une copie noire pleine : vue à travers la caisse, elle l'assombrirait entièrement.
+    for (let i = 0; i < this.outlines.length; i++) this.outlines[i].visible = !fade;
     if (this.batched) this.applyLayers();
   }
 

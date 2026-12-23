@@ -21,9 +21,13 @@ export type HairStyle =
   | 'wavy'
   | 'shaved'
   | 'receding'
-  | 'highForehead';
+  | 'highForehead'
+  | 'crop'
+  | 'powdered';
 export type Glasses = 'round' | 'rect' | 'thin' | 'sun';
-export type Collar = 'tie' | 'open' | 'mao' | 'blouse';
+export type Collar = 'tie' | 'open' | 'mao' | 'blouse' | 'tee' | 'scarf' | 'jabot';
+/** Coiffe dessinée en 3D (`head.ts`) et sur les portraits 2D : tricorne galonné, bulle d'astronaute ouverte. */
+export type Hat = 'tricorne' | 'bubble';
 
 export interface DriverSpec {
   hair: number;
@@ -39,6 +43,11 @@ export interface DriverSpec {
   shirt: number;
   collar: Collar;
   tie?: number;
+  /** Cravate de travers (rad). */
+  tieTilt?: number;
+  /** Manches retroussées : avant-bras nus. */
+  rolledSleeves?: boolean;
+  hat?: Hat;
   /** Couleur du pantalon (défaut : gris anthracite). */
   trousers?: number;
   /** Carrure (largeur du torse), 1 = standard. */
@@ -73,7 +82,12 @@ export function buildDriverBody(b: PartBuilder, spec: DriverSpec, suit: number, 
   switch (spec.collar) {
     case 'tie':
       b.add(new THREE.ConeGeometry(0.09, 0.22, 3), spec.shirt, 0, 0.42, 0.155, Math.PI, 0, 0, 1, 1, 0.3);
-      b.box(spec.tie ?? DARK, 0.045, 0.17, 0.02, 0, 0.39, 0.175);
+      if (spec.tieTilt) {
+        // Nœud resté au col, pan qui part de côté.
+        const a = spec.tieTilt;
+        b.box(spec.tie ?? DARK, 0.065, 0.05, 0.035, 0, 0.475, 0.17, 0, 0, a);
+        b.box(spec.tie ?? DARK, 0.06, 0.24, 0.025, Math.sin(a) * 0.13, 0.475 - Math.cos(a) * 0.13, 0.192, 0, 0, a);
+      } else b.box(spec.tie ?? DARK, 0.045, 0.17, 0.02, 0, 0.39, 0.175);
       break;
     case 'open':
       b.add(new THREE.ConeGeometry(0.1, 0.24, 3), spec.shirt, 0, 0.42, 0.155, Math.PI, 0, 0, 1, 1, 0.3);
@@ -84,6 +98,20 @@ export function buildDriverBody(b: PartBuilder, spec: DriverSpec, suit: number, 
       break;
     case 'blouse':
       b.cyl(spec.shirt, 0.1, 0.12, 0.06, 8, 0, 0.5, 0.0);
+      break;
+    case 'tee': // encolure ronde, patte à deux boutons
+      b.torus(spec.shirt, 0.105, 0.026, 4, 10, 0, 0.485, 0.01, Math.PI / 2);
+      b.box(spec.shirt, 0.055, 0.14, 0.02, 0, 0.4, 0.17, -0.12);
+      for (const y of [0.43, 0.38]) b.sphere(DARK, 0.011, 0, y, 0.184, 1, 1, 1, 4, 3);
+      break;
+    case 'scarf': // foulard uni noué, deux pans courts
+      b.torus(spec.shirt, 0.115, 0.045, 5, 10, 0, 0.5, 0.02, Math.PI / 2 - 0.15);
+      b.sphere(spec.shirt, 0.05, 0.05, 0.46, 0.16, 1, 0.9, 0.8, 6, 4);
+      for (const s of [-1, 1]) b.box(spec.shirt, 0.06, 0.13, 0.02, 0.05 + s * 0.035, 0.38, 0.182, -0.1, 0, s * 0.3);
+      break;
+    case 'jabot': // cravate blanche nouée, plis qui tombent
+      b.cyl(spec.shirt, 0.1, 0.12, 0.08, 8, 0, 0.5, 0.0);
+      for (let i = 0; i < 3; i++) b.sphere(spec.shirt, 0.055 - i * 0.008, 0, 0.45 - i * 0.055, 0.16 + i * 0.008, 1, 0.75, 0.6, 6, 4);
       break;
   }
   // Cou
@@ -99,7 +127,16 @@ export function buildDriverBody(b: PartBuilder, spec: DriverSpec, suit: number, 
     b.add(new THREE.TorusGeometry(0.08, 0.024, 4, 4), skin, 0, 0.38, 0.31, 0, 0, Math.PI / 4, 1, 1.25, 1);
   } else {
     for (const s of [-1, 1]) {
-      b.limb(suit, 0.065, s * sh, 0.44, 0, s * 0.16, 0.32, 0.62);
+      if (spec.rolledSleeves) {
+        // Manche jusqu'au coude, revers épais, avant-bras nu.
+        const t = 0.45;
+        const ex = s * (sh + (0.16 - sh) * t);
+        const ey = 0.44 - 0.12 * t;
+        const ez = 0.62 * t;
+        b.limb(suit, 0.072, s * sh, 0.44, 0, ex, ey, ez);
+        b.limb(spec.shirt, 0.086, ex, ey, ez, ex - s * 0.007, ey - 0.012, ez + 0.07, 8);
+        b.limb(skin, 0.055, ex, ey, ez, s * 0.16, 0.32, 0.62);
+      } else b.limb(suit, 0.065, s * sh, 0.44, 0, s * 0.16, 0.32, 0.62);
       b.sphere(skin, 0.065, s * 0.16, 0.32, 0.68, 1, 1, 1, 6, 4);
     }
   }

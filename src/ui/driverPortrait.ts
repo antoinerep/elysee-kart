@@ -1,11 +1,12 @@
 /**
  * Portrait en buste d'un pilote pour les cartes de l'écran de choix : visage de `facePortrait` (même peinture qu'en
  * jeu, en cache), coiffure et lunettes de sa `DriverSpec`, épaules à la couleur de sa tenue. Dessin 2D, aucun rendu 3D.
- * Un nouveau pilote n'a rien à faire ici : tout vient de `drivers.ts` et `faces.ts`.
+ * Un nouveau pilote n'a rien à faire ici : tout vient de `drivers.ts` et `faces.ts` (nouvelle coupe : ajouter à `CUTS`).
  */
 import type { CharacterDef } from '../core/types';
 import type { DriverSpec, HairStyle } from '../render/characters/driver';
 import { driverSpecFor } from '../render/characters/drivers';
+import { paintTricorne } from './portraitHat';
 import { facePortrait, faceSpecFor, mixHex } from '../render/characters/faces';
 
 const SIDE = 128;
@@ -43,6 +44,8 @@ const CUTS: Readonly<Record<HairStyle, Cut>> = {
   shaved: { front: -0.62, side: -0.2, grow: 0.01, top: 0 },
   receding: { front: -1, side: -0.05, grow: 0.05, top: -0.04 },
   highForehead: { front: -0.84, side: -0.12, grow: 0.05, top: 0.02 },
+  crop: { front: -0.5, side: 0.12, grow: 0.11, top: 0.12 },
+  powdered: { front: -0.68, side: -0.1, grow: 0.08, top: 0.06 },
 };
 
 function ellipse(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number): void {
@@ -64,7 +67,92 @@ function shoulders(g: CanvasRenderingContext2D, spec: DriverSpec, suit: number):
   g.fill();
   if (spec.collar === 'tie' && spec.tie !== undefined) {
     g.fillStyle = hex(spec.tie);
-    g.fillRect(CX - 4, 108, 8, SIDE - 108);
+    if (spec.tieTilt) {
+      g.save();
+      g.translate(CX, 108);
+      g.fillRect(-5, -2, 10, 7);
+      g.rotate(-spec.tieTilt);
+      g.fillRect(-4.5, 4, 9, SIDE - 104);
+      g.restore();
+    } else g.fillRect(CX - 4, 108, 8, SIDE - 108);
+  } else if (spec.collar === 'tee') {
+    // Encolure ronde : le t-shirt remonte jusqu'au cou.
+    g.fillStyle = hex(suit);
+    g.fillRect(CX - 16, 103, 32, SIDE - 103);
+    g.strokeStyle = hex(spec.shirt);
+    g.lineWidth = 5;
+    g.beginPath();
+    g.ellipse(CX, 103, 15, 9, 0, 0, Math.PI);
+    g.stroke();
+    g.fillStyle = hex(spec.shirt);
+    g.fillRect(CX - 4, 111, 8, SIDE - 111);
+  } else if (spec.collar === 'scarf') {
+    g.fillStyle = hex(spec.shirt);
+    ellipse(g, CX, 107, 21, 8);
+    g.fill();
+    g.fillStyle = hex(mixHex(spec.shirt, 0x1c3a5c, 0.25));
+    ellipse(g, CX + 7, 112, 6, 5);
+    g.fill();
+  } else if (spec.collar === 'jabot') {
+    for (const s of [-1, 1]) {
+      // Revers et épaulettes de l'habit
+      g.fillStyle = hex(spec.trousers ?? spec.shirt);
+      g.beginPath();
+      g.moveTo(CX + s * 13, 103);
+      g.lineTo(CX + s * 27, 107);
+      g.lineTo(CX + s * 17, SIDE);
+      g.lineTo(CX + s * 5, SIDE);
+      g.fill();
+      g.fillStyle = '#f2c14e';
+      ellipse(g, CX + s * 43, 115, 9, 5);
+      g.fill();
+    }
+    g.fillStyle = hex(spec.shirt);
+    for (let i = 0; i < 3; i++) {
+      ellipse(g, CX, 106 + i * 7, 10 - i, 6);
+      g.fill();
+    }
+  }
+}
+
+/** Rouleaux poudrés de chaque côté du visage. */
+function rolls(g: CanvasRenderingContext2D, hair: number): void {
+  for (const s of [-1, 1])
+    for (const [y, r] of [[-2, 9], [13, 8]] as const) {
+      g.fillStyle = hex(hair);
+      ellipse(g, CX + s * (HEAD_X + 2), CY + y, r, r * 0.9);
+      g.fill();
+      g.strokeStyle = hex(mixHex(hair, 0x8a8478, 0.6));
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.arc(CX + s * (HEAD_X + 2), CY + y, r * 0.5, 0, Math.PI * 1.6);
+      g.stroke();
+    }
+}
+
+/** Bulle ouverte : arceau autour de la tête, attaches rouges. */
+function bubble(g: CanvasRenderingContext2D): void {
+  const r = R * 1.27;
+  g.fillStyle = '#f4f4f4';
+  g.strokeStyle = '#c3cad6';
+  g.lineWidth = 1.5;
+  ellipse(g, CX, CY + 45, 30, 7);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = '#a9dcf2';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(CX, CY + 1, r, Math.PI * 0.82, Math.PI * 2.18);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.85)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(CX, CY + 1, r, Math.PI * 1.15, Math.PI * 1.36);
+  g.stroke();
+  g.fillStyle = '#c1440e';
+  for (const s of [-1, 1]) {
+    ellipse(g, CX + s * r, CY + 2, 4, 6);
+    g.fill();
   }
 }
 
@@ -141,6 +229,7 @@ export function driverPortrait(c: CharacterDef): HTMLCanvasElement | null {
     g.fill();
   }
   shoulders(g, spec, spec.suit ?? c.colors.driver);
+  if (spec.hat === 'bubble') bubble(g);
   // Oreilles et cou.
   g.fillStyle = hex(mixHex(f.skin, 0x000000, 0.1));
   g.fillRect(CX - 11, CY + 32, 22, 16);
@@ -174,6 +263,8 @@ export function driverPortrait(c: CharacterDef): HTMLCanvasElement | null {
     g.ellipse(CX, CY, HEAD_X * 0.86, HEAD_Y * (0.92 + cut.top), 0, Math.PI * 1.2, Math.PI * 1.42);
     g.stroke();
   }
+  if (spec.hairStyle === 'powdered') rolls(g, hair);
+  if (spec.hat === 'tricorne') paintTricorne(g, CX, CY, R);
   glasses(g, spec, f.eyeGap);
   return out;
 }

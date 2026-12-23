@@ -1,5 +1,5 @@
 /**
- * Modèles 3D stylisés des 16 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
+ * Modèles 3D stylisés des 22 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
  *
  * Hiérarchie (identique à render/KartModel) :
  *   root (au sol, orienté par yaw/normale)
@@ -22,7 +22,7 @@ import { buildDriverBody, NECK_Y, SEAT } from './driver';
 import { buildDriverHead } from './head';
 import { faceSpecFor, FaceRig } from './faces';
 import { ACCESSORY_BUILDERS, driverSpecFor } from './drivers';
-import { baseChassis, characterShape, KART_ACCESSORY_BUILDERS, kartBuilderFor } from './karts';
+import { baseChassis, characterShape, KART_ACCESSORY_BUILDERS, KART_HULLS, KART_WHEELS, kartBuilderFor } from './karts';
 import { customLook, onCustomLookChange } from './customLooks';
 
 export { characterShape, KART_ACCESSORY_BUILDERS } from './karts';
@@ -98,7 +98,7 @@ function geometriesFor(def: CharacterDef): CachedGeometries {
 
   const kb = new PartBuilder();
   // Pilote perso : la carrosserie de l'Atelier fournit aussi plancher, siège, volant et échappements.
-  if (!customLook(def.id)) baseChassis(kb, S);
+  if (!customLook(def.id)) baseChassis(kb, S, !KART_HULLS.has(def.id));
   kartBuilderFor(def.id)(kb, S, def.colors);
   // Accessoires de carrosserie (DESIGN §4.2) : éolienne démontée sur le toit (Le Pen).
   for (const a of def.accessories ?? []) KART_ACCESSORY_BUILDERS[a]?.(kb, S, def.colors);
@@ -175,7 +175,7 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   driver.add(head);
   chassis.add(driver);
 
-  const wg = characterWheelGeometry(customLook(def.id)?.wheel ?? 0);
+  const wg = characterWheelGeometry(customLook(def.id)?.wheel ?? KART_WHEELS[def.id] ?? 0);
   const wheels: THREE.Object3D[] = [];
   const frontWheels: THREE.Object3D[] = [];
   const wheelPos: [number, number, boolean][] = [

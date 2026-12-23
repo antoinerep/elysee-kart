@@ -7,6 +7,7 @@
 import type { CharacterDef } from '../core/types';
 import { facePortrait, faceSpecFor, type FaceExpression } from '../render/characters/faces';
 import { driverSpecFor } from '../render/characters/drivers';
+import { paintTricorne } from './portraitHat';
 import { onCustomLookChange } from '../render/characters/customLooks';
 
 /** Diamètre CSS d'un médaillon de rival / de joueur (px). */
@@ -120,6 +121,21 @@ function paintHairAndGlasses(g: CanvasRenderingContext2D, id: string, cx: number
     }
   }
   g.globalAlpha = 1;
+  if (style === 'powdered')
+    for (const s of [-1, 1])
+      for (const y of [0.05, 0.42]) {
+        g.beginPath();
+        g.arc(cx + s * R * 0.9, cy + y * R, R * 0.2, 0, Math.PI * 2);
+        g.fill();
+      }
+  if (d.hat === 'tricorne') paintTricorne(g, cx, cy + R * 0.12, R * 0.8);
+  else if (d.hat === 'bubble') {
+    g.strokeStyle = '#a9dcf2';
+    g.lineWidth = R * 0.16;
+    g.beginPath();
+    g.arc(cx, cy, R * 0.92, Math.PI * 0.8, Math.PI * 2.2);
+    g.stroke();
+  }
   if (d.glasses) {
     // Yeux : (±eyeGap, ~0.08) en unités de sphère ; portrait = ±0.86 unité sur le rayon.
     const ex = (f.eyeGap / 0.86) * R;

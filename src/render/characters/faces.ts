@@ -1,5 +1,5 @@
 /**
- * Visages caricaturaux procéduraux des 16 pilotes (style cartoon « bobblehead » affectueux).
+ * Visages caricaturaux procéduraux des 22 pilotes (style cartoon « bobblehead » affectueux).
  *
  * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
  *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
@@ -214,6 +214,55 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     browColor: 0x9a9a9a, browThick: 0.03, browTilt: 0.02, browFrown: 0.1,
     mouth: 'smile', mouthW: 0.9, lip: LIP, nose: { w: 1, l: 1.15, p: 1.05 }, ears: 1,
     lines: { forehead: 0.5, smile: 0.4, crow: 0.3 }, blush: 0.08,
+  },
+  // Visage rond et bonhomme, joues roses, yeux rieurs derrière des lunettes fines.
+  hollande: {
+    skin: 0xf3c8a8, shape: S(1.09, 0.98, 1.0, 0.98, 0.96, 0.1, 0.96),
+    eyeColor: 0x4a3524, eyeSize: 0.92, eyeGap: 0.33, eyeShape: 'smiling',
+    browColor: 0x4a3426, browThick: 0.036, browTilt: 0.0, browFrown: -0.35,
+    mouth: 'smile', mouthW: 0.85, lip: LIP, nose: NOSE, ears: 1,
+    lines: { smile: 0.35 }, blush: 0.3,
+  },
+  // Visage fin, barbe de trois jours, sourire franc.
+  poutou: {
+    skin: 0xecc09a, shape: S(0.93, 1.06, 0.98, 0.84, 1.03, 0.05, 0.95),
+    eyeColor: 0x4d6a78, eyeSize: 1.0, eyeGap: 0.33, eyeShape: 'almond',
+    browColor: 0x453223, browThick: 0.048, browTilt: 0.03, browFrown: 0,
+    mouth: 'grin', mouthW: 0.95, lip: LIP, nose: NOSE, ears: 1,
+    lines: { smile: 0.4, crow: 0.4 }, blush: 0.08,
+    beard: { kind: 'stubble', color: 0x4a3a30 },
+  },
+  // Visage doux, yeux clairs, sourire net.
+  boutin: {
+    skin: 0xf5d0b6, shape: S(1.02, 1.0, 0.98, 0.88, 0.99, 0.08, 0.97),
+    eyeColor: 0x5e8a86, eyeSize: 1.02, eyeGap: 0.34, eyeShape: 'almond',
+    browColor: 0xa98a5c, browThick: 0.03, browTilt: 0.07, browFrown: 0,
+    mouth: 'smile', mouthW: 1.05, lip: 0xcf4f62, nose: NOSE, ears: 0.9,
+    lines: { smile: 0.35, crow: 0.25 }, blush: 0.22,
+  },
+  // Visage long au grand air, sourcils broussailleux, immense sourire.
+  lassalle: {
+    skin: 0xe6b088, shape: S(0.95, 1.13, 0.99, 0.92, 1.07, 0.07, 0.95),
+    eyeColor: 0x4a3a2a, eyeSize: 0.95, eyeGap: 0.33, eyeShape: 'smiling',
+    browColor: 0x66605a, browThick: 0.068, browTilt: -0.02, browFrown: 0,
+    mouth: 'grin', mouthW: 1.25, lip: LIP, nose: NOSE, ears: 1,
+    lines: { smile: 0.7, forehead: 0.35, crow: 0.6 }, blush: 0.16,
+  },
+  // Visage ovale de conférencier, regard clair et curieux, sourire léger.
+  cheminade: {
+    skin: 0xf0caac, shape: S(0.95, 1.07, 0.98, 0.86, 1.02, 0.05, 0.96),
+    eyeColor: 0x55789a, eyeSize: 1.05, eyeGap: 0.33, eyeShape: 'round',
+    browColor: 0xb9b6b0, browThick: 0.044, browTilt: 0.08, browFrown: -0.3,
+    mouth: 'smile', mouthW: 0.85, lip: LIP, nose: NOSE, ears: 1,
+    lines: { forehead: 0.3, smile: 0.3 }, blush: 0.12,
+  },
+  // Portrait officiel d'époque : mâchoire carrée, regard gris-bleu, bouche ferme, joues colorées.
+  washington: {
+    skin: 0xf2c6a6, shape: S(1.0, 1.08, 0.99, 0.98, 1.02, 0.05, 0.96),
+    eyeColor: 0x5f7f96, eyeSize: 0.92, eyeGap: 0.33, eyeShape: 'hooded',
+    browColor: 0x9a8f80, browThick: 0.04, browTilt: 0.03, browFrown: 0.15,
+    mouth: 'firm', mouthW: 0.95, lip: 0xb5605a, nose: NOSE, ears: 0.9,
+    lines: { smile: 0.4 }, blush: 0.28,
   },
 };
 

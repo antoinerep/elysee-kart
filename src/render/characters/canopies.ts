@@ -149,6 +149,36 @@ function text(q: Quads, c: Cloth, s: string, v0: number, v1: number, uMax: numbe
 const WING: Cloth = { w: 3.7, d: 1.7, y: 3.75, arc: 0.95, nu: 12, nv: 5 };
 const SHROUDS = [-0.9, 0.9] as const;
 
+interface Dome {
+  /** Fuseaux, rangs, hauteur du bord, flèche, rayon, creux du bord entre deux baleines, évent (0..1 du rayon). */
+  n: number;
+  rows: number;
+  y: number;
+  h: number;
+  r: number;
+  dip: number;
+  vent?: number;
+}
+/** Coupole en fuseaux, bord doré ; suspentes à ajouter. */
+function dome(b: PartBuilder, o: Dome, paint: (k: number, row: number) => number): void {
+  const q = new Quads();
+  const P = (a: number, t: number, out: THREE.Vector3, drop = 0): THREE.Vector3 => {
+    const m = a % 1 ? 1 : 0;
+    const r = Math.sin((t * Math.PI) / 2) * o.r * (1 - m * o.dip * 0.35 * t);
+    return out.set(Math.sin((a * 2 * Math.PI) / o.n) * r, o.y + Math.cos((t * Math.PI) / 2) * o.h + m * o.dip * t * t - drop, Math.cos((a * 2 * Math.PI) / o.n) * r * 0.85 - 0.1);
+  };
+  const t0 = o.vent ?? 0.001;
+  for (let k = 0; k < o.n; k++)
+    for (const a of [k, k + 0.5]) {
+      for (let j = 0; j < o.rows; j++) {
+        const [u, v] = [t0 + ((1 - t0) * j) / o.rows, t0 + ((1 - t0) * (j + 1)) / o.rows];
+        q.quad(P(a, u, _a), P(a, v, _b), P(a + 0.5, v, _c), P(a + 0.5, u, _d), paint(k, j));
+      }
+      q.quad(P(a, 1, _a), P(a, 1, _b, 0.09), P(a + 0.5, 1, _c, 0.09), P(a + 0.5, 1, _d), GOLD);
+    }
+  b.addRaw(q.build());
+}
+
 /** Mélange deux couleurs hexadécimales. */
 function mix(a: number, b: number, k: number): number {
   return new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
@@ -338,6 +368,112 @@ const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
     b.addRaw(q.build());
     lines(b, c, [-0.85, 0.85], 0x111114, 0.05);
     for (const s of [-1, 1]) b.box(GOLD, 0.13, 0.14, 0.13, s * 0.42, 1.12, -0.5);
+  },
+  // Grand parapluie rose et blanc, manche à crosse
+  hollande(b) {
+    dome(b, { n: 10, y: 3.05, h: 0.95, r: 1.9, dip: 0.2, rows: 4 }, (k) => (k % 2 ? 0xfdf4f6 : 0xe75480));
+    b.limb(0x8b5a2b, 0.045, 0, 1.95, -0.95, 0, 4.0, -0.1, 6);
+    b.add(new THREE.TorusGeometry(0.15, 0.045, 5, 9, Math.PI), 0x8b5a2b, -0.15, 1.96, -0.95, Math.PI);
+    b.cone(GOLD, 0.06, 0.26, 6, 0, 4.12, -0.1);
+  },
+  // Grand t-shirt gris : encolure derrière, manches en suspentes
+  poutou(b) {
+    const c: Cloth = { ...WING, w: 2.9, d: 2.3, arc: 0.5, tilt: 0.5, nu: 12, nv: 7 };
+    cloth(b, { ...c, hem: false }, (u, v) => (v < 0.09 ? 0x8d959e : Math.abs(u) > 0.93 ? 0x99a1aa : 0xb7bec6));
+    const q = new Quads();
+    // Encolure ronde et patte de boutonnage
+    for (let k = 0; k < 8; k++) {
+      const [a0, a1] = [(k * Math.PI) / 8, ((k + 1) * Math.PI) / 8];
+      const P = (a: number, r: number, out: THREE.Vector3): THREE.Vector3 => point(c, Math.cos(a) * r, 1 - Math.sin(a) * r * 0.85, out, 0.03);
+      q.quad(P(a0, 0.32, _a), P(a1, 0.32, _b), P(a1, 0.42, _c), P(a0, 0.42, _d), 0x6d7681);
+      q.quad(P(a0, 0.001, _a), P(a1, 0.001, _b), P(a1, 0.32, _c), P(a0, 0.32, _d), 0x2f353f);
+    }
+    patch(q, c, -0.06, 0.06, 0.36, 0.66, 0x8d959e);
+    for (const v of [0.42, 0.54]) patch(q, c, -0.018, 0.018, v, v + 0.03, 0x353b45, 0.04);
+    b.addRaw(q.build());
+    for (const s of [-1, 1]) {
+      // Manche, revers, puis la suspente dorée
+      const p = point(c, s * 0.9, 0.84, new THREE.Vector3());
+      const e = new THREE.Vector3(s * 1.45, 1.95, -0.75);
+      b.limb(0xb7bec6, 0.3, p.x, p.y, p.z, e.x, e.y, e.z, 8);
+      b.limb(0x7e868f, 0.34, e.x + s * 0.01, e.y + 0.12, e.z, e.x, e.y - 0.06, e.z, 8);
+      b.limb(GOLD, 0.03, e.x, e.y, e.z, s * 0.42, 1.05, -0.5, 4);
+      const f = point(c, s * 0.94, 0.12, new THREE.Vector3());
+      b.limb(GOLD, 0.022, f.x, f.y, f.z, s * 0.42, 1.05, 0.35, 4);
+    }
+  },
+  // Toit bleu à deux pans, tuiles, pignon crème et cheminée
+  boutin(b) {
+    const g = new PartBuilder();
+    const slope = 0.62;
+    for (const s of [-1, 1]) {
+      const m = new PartBuilder();
+      m.box(0x3f8cc4, 2.0, 0.07, 2.05, s * 0.98, 0, 0);
+      for (let k = 0; k < 5; k++) m.box(k % 2 ? 0x7cc4ee : 0x5aaee0, 0.4, 0.05, 2.0, s * (0.2 + k * 0.39), 0.05, 0, 0, 0, s * 0.09);
+      m.box(GOLD, 0.07, 0.1, 2.1, s * 1.98, 0, 0);
+      const r = m.build();
+      r.rotateZ(-s * slope);
+      g.addRaw(r);
+    }
+    g.box(0x2f6ea8, 0.16, 0.12, 2.12, 0, 0.06, 0);
+    // Pignons crème et œil-de-bœuf
+    for (const z of [-0.85, 0.85]) {
+      g.add(new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).scale(1.68, 0.72, 0.05), 0xfff1da, 0, -0.76, z);
+      g.cyl(0x7cc4ee, 0.2, 0.2, 0.09, 12, 0, -0.62, z, Math.PI / 2);
+      g.torus(WHITE, 0.2, 0.04, 4, 12, 0, -0.62, z);
+    }
+    g.box(0xb5533c, 0.3, 0.7, 0.3, 0.95, -0.2, -0.35);
+    g.box(0x8f3f2d, 0.38, 0.1, 0.38, 0.95, 0.18, -0.35);
+    const m = g.build();
+    m.rotateX(-0.22);
+    m.translate(0, 4.2, -0.1);
+    b.addRaw(m);
+    for (const s of [-1, 1]) for (const z of [0.7, -0.9]) b.limb(GOLD, 0.022, s * 0.42, 1.05, z > 0 ? 0.35 : -0.55, s * 1.55, z > 0 ? 3.28 : 2.92, z, 4);
+  },
+  // Toile de laine crème, mèches bouclées, cloches au bord arrière
+  lassalle(b) {
+    const c: Cloth = { ...WING, d: 1.9, arc: 0.85, nu: 12, nv: 6 };
+    cloth(b, c, (_u, _v, i, j) => ((i * 5 + j * 3) % 4 === 0 ? 0xe6dab6 : (i + j) % 2 ? 0xf6eed6 : 0xf0e6ca));
+    // Bourrelets de laine devant et sur les côtés
+    for (let i = 0; i < 9; i++) {
+      const p = point(c, -1 + i / 4, 0.02, _a);
+      b.sphere(0xfaf5e6, 0.2, p.x, p.y + 0.02, p.z, 1, 0.8, 0.8, 6, 4);
+    }
+    for (let i = 0; i < 6; i++) {
+      const p = point(c, -0.9 + i * 0.36, 1.02, _a);
+      b.limb(0x8b5a2b, 0.018, p.x, p.y, p.z, p.x, p.y - 0.16, p.z, 3);
+      b.cyl(GOLD, 0.05, 0.13, 0.19, 7, p.x, p.y - 0.25, p.z);
+      b.sphere(0x4a3a20, 0.04, p.x, p.y - 0.36, p.z, 1, 1, 1, 4, 3);
+    }
+    lines(b, c, SHROUDS);
+  },
+  // Coupole de capsule spatiale, fuseaux rouges et blancs, évent au sommet
+  cheminade(b) {
+    dome(b, { n: 16, y: 2.75, h: 1.4, r: 1.75, dip: 0.04, rows: 6, vent: 0.14 }, (k, j) => (j === 3 ? 0x2b3142 : k % 4 < 2 ? 0xc1440e : 0xf4f6fa));
+    b.torus(0x2b3142, 0.26, 0.035, 4, 12, 0, 4.12, -0.1, Math.PI / 2);
+    b.cyl(0xc9cfda, 0.16, 0.3, 0.2, 10, 0, 1.95, -0.15); // attache des suspentes
+    for (let k = 0; k < 8; k++) {
+      const a = ((k + 0.5) * Math.PI) / 4;
+      b.limb(GOLD, 0.018, 0, 2.0, -0.15, Math.sin(a) * 1.74, 2.78, -0.1 + Math.cos(a) * 1.74 * 0.85, 3);
+    }
+    for (const s of [-1, 1]) for (const z of [0.35, -0.55]) b.limb(GOLD, 0.026, s * 0.42, 1.05, z, s * 0.1, 1.95, -0.15, 4);
+  },
+  // Voile carrée chamois à treize étoiles, entre deux vergues de bois
+  washington(b) {
+    const c: Cloth = { ...WING, w: 3.3, d: 2.2, arc: 0.42, tilt: 0.5, nu: 10, nv: 5 };
+    cloth(b, { ...c, hem: false }, (u, _v, i) => (Math.abs(u) > 0.8 ? 0x24407a : i % 2 ? 0xe3c58a : 0xead09c));
+    const q = new Quads();
+    for (let k = 0; k < 13; k++) {
+      const a = (k * 2 * Math.PI) / 13;
+      star(q, c, (Math.sin(a) * 0.74 * 2) / c.w, 0.5 - (Math.cos(a) * 0.74) / c.d, 0.15, 0x24407a);
+    }
+    b.addRaw(q.build());
+    for (const v of [-0.01, 1.01]) {
+      const ps = [-1.08, -0.5, 0, 0.5, 1.08].map((u) => point(c, u, v, new THREE.Vector3()));
+      for (let i = 1; i < ps.length; i++) b.limb(0x7a5230, 0.055, ps[i - 1].x, ps[i - 1].y, ps[i - 1].z, ps[i].x, ps[i].y, ps[i].z, 6);
+      for (const p of [ps[0], ps[4]]) b.sphere(GOLD, 0.085, p.x, p.y, p.z, 1, 1, 1, 6, 4);
+    }
+    lines(b, c, SHROUDS);
   },
 };
 

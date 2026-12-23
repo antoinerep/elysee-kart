@@ -331,7 +331,69 @@ function buildHair(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
     case 'highForehead': // grand front, cheveux en arrière du sommet
       hairShell(b, s, c, { front: 0.15 * P, side: 0.5 * P, back: 0.63 * P }, { inflate: 0.035, top: 0.02 });
       break;
+    case 'crop': // court et gonflé, mèche balayée, pattes devant l'oreille
+      hairShell(b, s, c, { front: 0.31 * P, side: 0.57 * P, back: 0.68 * P, tilt }, { inflate: 0.08, top: 0.1, back: 0.08 });
+      lump(b, s, c, -0.25, 0.72, 0.66, 0.17, 1.35, 0.5, 0.75, 0.0, -0.2, 8, 4);
+      for (const sx of [-1, 1]) lump(b, s, c, sx * 0.93, 0.12, 0.2, 0.1, 0.55, 1.3, 0.8, 0.0, 0, 6, 4);
+      break;
+    case 'powdered': // cheveux poudrés en arrière, deux rouleaux par côté, queue nouée d'un ruban noir
+      hairShell(b, s, c, { front: 0.25 * P, side: 0.46 * P, back: 0.68 * P }, { inflate: 0.06, top: 0.05, back: 0.06 });
+      for (const sx of [-1, 1])
+        for (const [y, r] of [[0.36, 0.07], [0.235, 0.062]] as const) {
+          b.cyl(c, r, r, 0.24, 8, sx * (HEAD_R * s.w + 0.035), y, -0.02, P / 2);
+          b.cyl(mixHex(c, 0x8a8478, 0.45), r * 0.5, r * 0.5, 0.25, 5, sx * (HEAD_R * s.w + 0.035), y, -0.02, P / 2);
+        }
+      b.sphere(c, 0.09, 0, 0.13, -0.36, 1, 1.1, 0.9, 7, 5);
+      b.limb(c, 0.055, 0, 0.1, -0.38, 0, -0.16, -0.42, 7);
+      b.box(DARK, 0.09, 0.07, 0.09, 0, 0.055, -0.39);
+      for (const sx of [-1, 1]) b.box(DARK, 0.13, 0.09, 0.03, sx * 0.09, 0.06, -0.43, 0, 0, sx * 0.35);
+      break;
   }
+}
+
+/** Tricorne : calotte et large bord relevé en trois pans, une pointe devant, galon doré. */
+function tricorne(b: PartBuilder, s: HeadShape): void {
+  const N = 18;
+  const y0 = HEAD_CY + HEAD_R * s.h * 0.6;
+  const rw = HEAD_R * s.w;
+  const rd = HEAD_R * s.d;
+  /** Point du bord : `t` = 0 au crâne, 1 au galon. */
+  const at = (i: number, t: number, lift: number, out: number[]): void => {
+    const ph = (i / N) * 2 * P;
+    const tip = ((Math.cos(3 * ph) + 1) / 2) ** 1.4;
+    const r = 0.92 + t * (0.2 + 0.52 * tip);
+    out.push(Math.sin(ph) * r * rw, y0 + t * t * (0.2 - 0.12 * tip) + lift, Math.cos(ph) * r * rd);
+  };
+  const ring = (t0: number, t1: number, color: number): void => {
+    const pos: number[] = [];
+    for (let i = 0; i < N; i++)
+      for (const [lift, flip] of [[0.012, false], [-0.012, true]] as const) {
+        const q: number[][] = [[], [], [], []];
+        at(i, t0, lift, q[0]);
+        at(i, t1, lift, q[1]);
+        at(i + 1, t1, lift, q[2]);
+        at(i + 1, t0, lift, q[3]);
+        for (const k of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) pos.push(...q[k]);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    b.add(g, color, 0, 0, 0);
+  };
+  ring(0, 0.9, 0x23232b);
+  ring(0.9, 1, 0xf2c14e);
+  b.add(new THREE.SphereGeometry(1, 10, 3, 0, 2 * P, 0, P / 2), 0x1d1d24, 0, y0 - 0.01, 0, 0, 0, 0, rw * 0.99, 0.25, rd * 0.99);
+}
+
+/** Bulle d'astronaute ouverte devant : col, arceau de tempe à tempe, nervure arrière, petite antenne. */
+function bubble(b: PartBuilder, s: HeadShape): void {
+  const R = 0.5;
+  const glass = 0xa9dcf2;
+  b.torus(0xf4f4f4, 0.27, 0.04, 3, 10, 0, -0.04, -0.03, P / 2);
+  b.add(new THREE.TorusGeometry(R, 0.026, 3, 12, 1.44 * P).rotateZ(-0.22 * P), glass, 0, HEAD_CY, -0.06, 0, 0, 0, s.w, s.h, 1);
+  b.add(new THREE.TorusGeometry(R, 0.02, 3, 7, 0.72 * P).rotateZ(-0.22 * P).rotateY(P / 2), glass, 0, HEAD_CY, -0.06, 0, 0, 0, 1, s.h, 1);
+  for (const sx of [-1, 1]) b.cyl(0xc1440e, 0.055, 0.055, 0.06, 6, sx * R * s.w, HEAD_CY, -0.06, 0, 0, P / 2);
+  b.limb(0x9aa0aa, 0.012, R * s.w, HEAD_CY, -0.06, R * s.w + 0.04, HEAD_CY + 0.34, -0.1, 4);
+  b.sphere(0xc1440e, 0.035, R * s.w + 0.04, HEAD_CY + 0.36, -0.1, 1, 1, 1, 5, 3);
 }
 
 function buildGlasses(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
@@ -391,9 +453,9 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
   b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
   b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
 
-  // Oreilles
+  // Oreilles (sous les rouleaux de la coiffure poudrée : inutiles)
   const ep = new THREE.Vector3();
-  for (const sx of [-1, 1]) {
+  for (const sx of spec.hairStyle === 'powdered' ? [] : [-1, 1]) {
     headPoint(s, sx, 0.02, -0.04, ep);
     b.add(new THREE.SphereGeometry(1, 8, 5), f.skin, ep.x + sx * 0.01, ep.y, ep.z, 0, sx * 0.35, 0, 0.035 * f.ears, 0.085 * f.ears, 0.06 * f.ears);
     b.add(new THREE.SphereGeometry(1, 6, 4), mixHex(f.skin, 0x8a3a2a, 0.2), ep.x + sx * 0.035, ep.y, ep.z + 0.012, 0, sx * 0.35, 0, 0.012 * f.ears, 0.05 * f.ears, 0.03 * f.ears);
@@ -401,6 +463,8 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
 
   buildHair(b, spec, f);
   buildGlasses(b, spec, f);
+  if (spec.hat === 'tricorne') tricorne(b, s);
+  else if (spec.hat === 'bubble') bubble(b, s);
   spec.headAccessory?.(b);
   return { head: b.build(), face };
 }
