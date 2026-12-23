@@ -521,6 +521,51 @@ export const SIG_ZONE_FX_TIME = 0.9;
 export const SIG_DELAWARE_TIME = 3.0;
 export const SIG_DELAWARE_MULT = 1.12;
 
+/** Royal — Bravitude : bouclier 5 s (1 coup, sauf la Motion de Censure) ; coup encaissé ⇒ boost 1 s ×1,35, au poser s'il arrive en vol plané. */
+export const SIG_BRAVITUDE_TIME = 5;
+export const SIG_BRAVITUDE_BOOST_TIME = 1.0;
+export const SIG_BRAVITUDE_BOOST_MULT = 1.35;
+
+/** Sarkozy — Jogging présidentiel : 3 boosts de 0,5 s ×1,3, espacés de 0,3 s ; une culbute ou une glissade arrête la série. */
+export const SIG_JOGGING_COUNT = 3;
+export const SIG_JOGGING_TIME = 0.5;
+export const SIG_JOGGING_GAP = 0.3;
+export const SIG_JOGGING_MULT = 1.3;
+/** Durée (s) d'une empreinte de semelle au sol (visuel seul). */
+export const SIG_JOGGING_PRINT_TIME = 1.2;
+
+/** Bayrou — Tracteur : boost 1,4 s ×1,25 ; kart frôlé à moins de 2,4 m : poussé à 5 m/s et vmax ×0,8 pendant 0,5 s, une fois par usage. */
+export const SIG_TRACTEUR_TIME = 1.4;
+export const SIG_TRACTEUR_MULT = 1.25;
+export const SIG_TRACTEUR_BUMP_RADIUS = 2.4;
+export const SIG_TRACTEUR_BUMP_TIME = 0.5;
+export const SIG_TRACTEUR_BUMP_MULT = 0.8;
+export const SIG_TRACTEUR_BUMP_PUSH = 5;
+
+/** Pécresse — Deux tiers, un tiers : bouclier 4 s (1 coup, sauf la Motion de Censure), puis boost 2 s ×1,25 ; culbute ou glissade avant ⇒ pas de boost. */
+export const SIG_TIERS_SHIELD_TIME = 4;
+export const SIG_TIERS_BOOST_TIME = 2.0;
+export const SIG_TIERS_BOOST_MULT = 1.25;
+
+/** Hamon — Revenu universel : lui, boost 1,4 s ×1,35 ; tous les autres karts en course, boost 0,6 s ×1,15. */
+export const SIG_REVENU_SELF_TIME = 1.4;
+export const SIG_REVENU_SELF_MULT = 1.35;
+export const SIG_REVENU_ALL_TIME = 0.6;
+export const SIG_REVENU_ALL_MULT = 1.15;
+/** Chute de la pièce et durée de celle des autres (s, visuel seul). */
+export const SIG_REVENU_DROP = 0.35;
+export const SIG_REVENU_FX_TIME = 0.8;
+
+/**
+ * Dupont-Aignan — Sortie de plateau : boost 0,9 s ×1,3 ; fauteuil 3 m derrière, 12 s, rayon TRACT_RADIUS. Le premier
+ * rival qui le touche glisse comme sur un Tract (TRACT_SLIP_TIME, TRACT_SPEED_MULT), et le fauteuil disparaît.
+ */
+export const SIG_PLATEAU_BOOST_TIME = 0.9;
+export const SIG_PLATEAU_BOOST_MULT = 1.3;
+export const SIG_PLATEAU_DROP_BACK = 3;
+export const SIG_PLATEAU_LIFE = 12;
+export const SIG_PLATEAU_ACTIVE_AT = 0.15;
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

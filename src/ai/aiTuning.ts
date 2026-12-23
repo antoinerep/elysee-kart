@@ -160,6 +160,25 @@ export const AI_CANTO_RANGE = 12.5;
 export const AI_CANTO_PATIENCE = 3;
 export const AI_LUNE_RANGE = 13.5;
 export const AI_LUNE_PATIENCE = 3;
+/** Bravitude et Deux tiers, un tiers : tir repéré à cette distance ; après ce délai, un rival derrière (Royal) ou un moment quelconque suffit. */
+export const AI_SHIELD_SHOT = 30;
+export const AI_BRAVITUDE_PATIENCE = 6;
+export const AI_BRAVITUDE_FOLLOW = 25;
+export const AI_TIERS_PATIENCE = 7;
+/** Ligne droite cherchée : longueur (m) et cap cumulé toléré (rad) ; délai au bout duquel `clear` suffit. */
+export const AI_JOGGING_LOOK = 65;
+export const AI_CALM_HEADING = 0.35;
+export const AI_CALM_PATIENCE = 4;
+export const AI_TIERS_LOOK = 55;
+/** Tracteur : rival à écarter devant lui (m, demi-largeur) ; délai avant de s'en servir comme simple boost. */
+export const AI_TRACTEUR_AHEAD = 14;
+export const AI_TRACTEUR_HALF = 2.6;
+export const AI_TRACTEUR_PATIENCE = 5;
+/** Sortie de plateau : poursuivant entre ces distances, à peu près dans l'axe ; délai pour le boost seul. */
+export const AI_PLATEAU_FOLLOW = 30;
+export const AI_PLATEAU_MIN = 5;
+export const AI_PLATEAU_HALF = 2.2;
+export const AI_PLATEAU_PATIENCE = 6;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;

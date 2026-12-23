@@ -3,7 +3,8 @@
  *
  * Courses jumelles : mêmes graines, même pilote, ni objets ni autres pouvoirs. Le bot testé choisit son moment ; dans la
  * jumelle, l'activation est supprimée au même pas. Gain = avance prise sur la moyenne des 7 rivaux (s) et places, 8 s après.
- * BENCH_IDS=roussel,merz limite aux pouvoirs cités.
+ * BENCH_IDS=roussel,merz limite aux pouvoirs cités. BENCH_BLOCK=0.5 : le bouclier du bot encaisse un coup 0,5 s après
+ * l'activation (Bravitude ne rapporte rien si personne ne tire). Dans la jumelle, sans bouclier, il ne se passe rien.
  */
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
@@ -18,6 +19,7 @@ const env = (globalThis as unknown as { process: { env: Record<string, string | 
 /** Sortie directe : Vitest masque la console des tests réussis dans cette configuration. */
 const log = (s: string): void => void (globalThis as unknown as { process: { stdout: { write(s: string): void } } }).process.stdout.write(`${s}\n`);
 const WINDOW = 8;
+const BLOCK = env.BENCH_BLOCK ? Math.round(Number(env.BENCH_BLOCK) / FIXED_DT) : -1;
 const SEEDS = 6;
 const SUBJECTS = [1, 3, 5, 7];
 const tracks = benchTracks().slice(0, 5);
@@ -49,6 +51,7 @@ function run(make: () => ReturnType<(typeof tracks)[number]['make']>, id: string
           fired = n;
         }
         const armed = me.signatureCharge >= 1;
+        if (BLOCK >= 0 && fired >= 0 && n === fired + BLOCK && me.shieldTime > 0) (s as unknown as { guard(t: typeof me, by: number, trap: boolean, blast: boolean): number }).guard(me, (subject + 1) % c.racers.length, false, false);
         base(dt, c);
         if (armed && me.signatureCharge < 1) fired = n;
       };

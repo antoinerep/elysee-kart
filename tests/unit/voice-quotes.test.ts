@@ -17,6 +17,8 @@ const LOT1: Record<string, string> = {
   hollande: '## 1. François Hollande', poutou: '## 2. Philippe Poutou', boutin: '## 3. Christine Boutin',
   lassalle: '## 4. Jean Lassalle', cheminade: '## 5. Jacques Cheminade', washington: '## 6. George Washington',
 };
+/** Pilotes sans aucune citation [L] (docs/research-pilotes-2.md §7) : blagues de jeu seulement. */
+const LOT2 = ['royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
 /** Lignes de la section d'un pilote dans la recherche. */
 const section = (id: string): string[] => DOC2.slice(DOC2.indexOf(LOT1[id])).split(/\n(?=---|## \d)/)[0].split('\n');
 const apos = (s: string): string => s.replace(/[’]/g, "'");
@@ -78,6 +80,32 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
       if (quoted) expect(known(id, quoted[1]), quoted[1]).toBe(true);
     }
     expect(CHARACTERS.find((c) => c.id === 'washington')!.catchphrase).toBeUndefined();
+  });
+
+  it('lot 2 : aucune citation lue à la source ([L]), donc aucune phrase présentée comme telle', () => {
+    const seen = ['« ', '"', '”', '“'];
+    for (const id of LOT2) {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      expect(VERIFIED_QUOTES.some((q) => q.speaker === id), id).toBe(false);
+      expect(c.catchphrase, id).toBeUndefined();
+      for (const t of [...allLines(id), signaturePower(c).tirade]) for (const s of seen) expect(t, id).not.toContain(s);
+      for (const k of ['start', 'signature', 'overtake', 'hit', 'win', 'hurt'] as const) expect(VOICE_LINES[id][k]?.length, `${id} ${k}`).toBeGreaterThan(0);
+      expect(VOICE_LINES[id].signature[0].startsWith(c.signature.name), id).toBe(true);
+    }
+  });
+
+  it('lot 2 : phrases en attente et sujets exclus', () => {
+    const text = (id: string): string => {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      return [...allLines(id), c.name, c.status, c.signature.name, c.signature.description, signaturePower(c).tirade, signaturePower(c).action].join(' ').toLowerCase();
+    };
+    for (const id of LOT2) expect(text(id), id).not.toMatch(/muraille|travailler plus|toutes nos forces|merkel|thatcher|cœur de la france|2027|kärcher|\btf1\b/);
+    expect(text('sarkozy')).not.toMatch(/prison|bracelet|juge|justice|tribunal|procès|condamn|argent|valise|libye|affaire|\bpetite? homme|taille|talonnette|casse-toi/);
+    expect(text('royal')).not.toMatch(/hollande|couple|mari\b|compagn/);
+    expect(text('bayrou')).not.toMatch(/bég|gifle|enfant|école|collège/);
+    expect(text('pecresse')).not.toMatch(/voix|meeting|dons?\b/);
+    expect(text('hamon')).not.toMatch(/6,36|score/);
+    expect(text('dupontaignan')).not.toMatch(/chaîne|vaccin|le pen|covid/);
   });
 
   it('lot 1 : sujets et phrases exclus', () => {

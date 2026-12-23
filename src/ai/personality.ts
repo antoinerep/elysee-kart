@@ -66,6 +66,18 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   cheminade: { aggression: 0.5, caution: 0.4, lineBias: 0.9, itemStyle: 'balanced' },
   // Le général : posé, mais il ne recule pas.
   washington: { aggression: 0.55, caution: 0.7, lineBias: 0.4, itemStyle: 'defense' },
+  // Le sourire et les belles courbes : elle se protège, puis repart.
+  royal: { aggression: 0.4, caution: 0.6, lineBias: -0.9, itemStyle: 'defense' },
+  // Toujours en foulée : pressé, à droite, sans temps mort.
+  sarkozy: { aggression: 0.8, caution: 0.3, lineBias: 1.3, itemStyle: 'attack' },
+  // Le centre, rien que le centre, à allure de labour.
+  bayrou: { aggression: 0.5, caution: 0.7, lineBias: 0, itemStyle: 'balanced' },
+  // Tout est calculé : deux tiers de prudence, un tiers d'attaque.
+  pecresse: { aggression: 0.35, caution: 0.67, lineBias: 0.7, itemStyle: 'defense' },
+  // Partageur : laisse de la place à tout le monde.
+  hamon: { aggression: 0.35, caution: 0.45, lineBias: -1.1, itemStyle: 'balanced' },
+  // Ne fait que passer.
+  dupontaignan: { aggression: 0.6, caution: 0.4, lineBias: 1.6, itemStyle: 'balanced' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

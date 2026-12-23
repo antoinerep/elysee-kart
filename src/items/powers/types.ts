@@ -127,12 +127,17 @@ export type PowerDraw = (e: PowerEntity, d: DrawContext) => void;
 
 export interface PowerDef {
   readonly id: string;
-  /** Propriétés communes à toutes ses entités : rayon (m), contournée par l'IA, balayée par la Tirade. */
-  readonly traits?: { radius?: number; avoid?: boolean; posed?: boolean };
+  /**
+   * Propriétés communes à toutes ses entités : rayon (m), contournée par l'IA, balayée par la Tirade ;
+   * `single` : disparaît au premier contact (chez l'invité, quand l'hôte l'annonce).
+   */
+  readonly traits?: { radius?: number; avoid?: boolean; posed?: boolean; single?: boolean };
   /** Déclenche le pouvoir : pose les entités, renvoie la durée active (s) et un libellé éventuel. */
   fire(h: PowerHost, r: RacerState): { active: number; label?: string };
   /** Un pas fixe de vie d'une entité (`e.age` déjà avancé). */
   step?(h: PowerHost, e: PowerEntity, dt: number): void;
+  /** Le bouclier (`shieldTime`) du porteur vient d'encaisser un coup pendant que l'entité vit. Renvoie le libellé de la parade (null : ce bouclier n'est pas le sien). */
+  absorbed?(e: PowerEntity): string | null;
   /** Crée les meshes (une fois, si un pilote de la course a ce pouvoir) et renvoie la fonction de dessin. */
   view(kit: ViewKit): PowerDraw;
 }

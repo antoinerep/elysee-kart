@@ -91,6 +91,13 @@ function offRoad(r: RacerState, ctx: RaceContext): boolean {
   return !ctx.arena && Math.abs(ctx.track.project(r.kart.position).lateral) > ctx.track.roadHalfWidth;
 }
 
+/** Tracé à peu près droit entre `from` et `from + dist` m devant (toujours vrai en arène). */
+function calmAhead(r: RacerState, ctx: RaceContext, from: number, dist: number): boolean {
+  if (ctx.arena) return true;
+  const smp = getTrackSampler(ctx.track);
+  return Math.abs(smp.headingChange(ctx.track.project(r.kart.position).t * smp.length + from, dist)) < A.AI_CALM_HEADING;
+}
+
 /** Le Pavé retombe-t-il sur quelqu'un ? Rival projeté à l'instant de l'impact, comparé au point de chute. */
 function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const T = I.SIG_PAVE_FLIGHT;
@@ -144,6 +151,18 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   // À l'entrée d'un virage : en ligne droite, l'adhérence ne sert à rien.
   cheminade: (r, ctx, st) => (ctx.arena || !st.clear) && rivalsAround(r, ctx, A.AI_LUNE_RANGE) >= (st.held > A.AI_LUNE_PATIENCE ? 1 : 2),
   washington: (r, ctx, st) => !r.kart.boosting && (st.clear || trapAhead(r, ctx) || offRoad(r, ctx)),
+  // Bouclier au bon moment : un tir arrive, un piège est juste devant ; à la longue, dès qu'un rival suit. Jamais par-dessus un bouclier.
+  royal: (r, ctx, st) => r.shieldTime <= 0 && (shotIncoming(r, ctx, A.AI_SHIELD_SHOT) || trapAhead(r, ctx) || (st.held > A.AI_BRAVITUDE_PATIENCE && rivalIn(r, ctx, -A.AI_BRAVITUDE_FOLLOW, -2, 5))),
+  // Assez de ligne droite pour les trois foulées.
+  sarkozy: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_CALM_PATIENCE || calmAhead(r, ctx, 0, A.AI_JOGGING_LOOK)),
+  // Un kart à écarter juste devant ; sinon le boost seul, en ligne droite.
+  bayrou: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_TRACTEUR_PATIENCE || rivalIn(r, ctx, 0, A.AI_TRACTEUR_AHEAD, A.AI_TRACTEUR_HALF)),
+  // Se protéger d'abord ; sinon quand le boost, 4 s plus tard, tombera en ligne droite.
+  pecresse: (r, ctx, st) =>
+    r.shieldTime <= 0 && (shotIncoming(r, ctx, A.AI_SHIELD_SHOT) || trapAhead(r, ctx) || st.held > A.AI_TIERS_PATIENCE || calmAhead(r, ctx, r.kart.speed * I.SIG_TIERS_SHIELD_TIME, A.AI_TIERS_LOOK)),
+  hamon: (r, _ctx, st) => !r.kart.boosting && st.clear,
+  // Un poursuivant dans l'axe : le boost et le fauteuil servent tous les deux.
+  dupontaignan: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_PLATEAU_PATIENCE || rivalIn(r, ctx, -A.AI_PLATEAU_FOLLOW, -A.AI_PLATEAU_MIN, A.AI_PLATEAU_HALF)),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

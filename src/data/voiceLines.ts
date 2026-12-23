@@ -409,6 +409,55 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
       'Who put a roundabout in my river?': 'Qui a mis un rond-point dans ma rivière ?',
     },
   },
+  // ── Anciens, lot 2 ── Aucune citation lue à la source : TOUT est inventé (blagues de jeu), jamais entre guillemets ni sourcé.
+  royal: {
+    start: ['Du courage, et de la vitesse !'], // blague
+    signature: ['Bravitude ! Touchez-moi, et je repars plus vite !'], // blague
+    overtake: ['Avec bravoure, et avec le sourire !'], // blague
+    hit: ['Il fallait être brave !'], // blague
+    win: ['Le dictionnaire peut m’attendre à l’arrivée !'], // blague
+    hurt: ['Même pas mal !'], // blague
+  },
+  sarkozy: {
+    start: ['Échauffement terminé !'], // blague
+    signature: ['Jogging présidentiel ! Une, deux, trois foulées, et je file !'], // blague
+    overtake: ['Allez, on accélère, on accélère !'], // blague
+    hit: ['Il fallait s’échauffer !'], // blague
+    win: ['Et maintenant, les étirements !'], // blague
+    hurt: ['Je refais mes lacets et je reviens !'], // blague
+  },
+  bayrou: {
+    start: ['Ni à gauche, ni à droite : tout droit !'], // blague
+    signature: ['Tracteur ! Poussez-vous un peu, je laboure au centre !'], // blague
+    overtake: ['Le centre passe devant !'], // blague
+    hit: ['Un petit sillon, rien de grave !'], // blague
+    win: ['Le troisième homme est premier !'], // blague
+    hurt: ['Ça ne m’a pas décentré !'], // blague
+  },
+  pecresse: {
+    start: ['Tout est calculé, au tiers près !'], // blague
+    signature: ['Deux tiers, un tiers ! D’abord je me protège, ensuite je fonce !'], // blague
+    overtake: ['Un tiers de virage, deux tiers de talent !'], // blague
+    hit: ['Vous voilà réduit d’un tiers !'], // blague
+    win: ['Trois tiers de victoire !'], // blague
+    hurt: ['J’avais prévu une marge !'], // blague
+  },
+  hamon: {
+    start: ['Bon départ pour tout le monde !'], // blague
+    signature: ['Revenu universel ! Un boost pour chacun, et un peu plus pour moi !'], // blague
+    overtake: ['Je redistribue les places !'], // blague
+    hit: ['Celui-là aussi était universel !'], // blague
+    win: ['La victoire est à partager. Le podium, un peu moins !'], // blague
+    hurt: ['Il me reste de quoi repartir !'], // blague
+  },
+  dupontaignan: {
+    start: ['Je ne fais que passer !'], // blague
+    signature: ['Sortie de plateau ! Je file, et je vous laisse le fauteuil !'], // blague
+    overtake: ['Ne me raccompagnez pas !'], // blague
+    hit: ['Asseyez-vous, je vous en prie !'], // blague
+    win: ['Cette fois, je reste !'], // blague
+    hurt: ['Dans ces conditions, je repars !'], // blague
+  },
 };
 
 /** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
@@ -467,6 +516,12 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   lassalle: { lang: 'fr-FR', gender: 'm', pitch: 0.65, rate: 0.85, rateJitter: 0.2, voiceHints: ['Grandpa', 'Rocko', 'Jacques'], babble: { base: 95, wave: 'sawtooth', sylRate: 5.5, wobble: 0.5 } },
   cheminade: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.88, voiceHints: ['Jacques', 'Grandpa', 'Thomas'], babble: { base: 112, wave: 'triangle', sylRate: 6, wobble: 0.15 } },
   washington: { lang: 'en-US', gender: 'm', pitch: 0.7, rate: 0.82, voiceHints: ['Grandpa', 'Daniel', 'Fred'], babble: { base: 98, wave: 'sawtooth', sylRate: 5, wobble: 0.15 } },
+  royal: { lang: 'fr-FR', gender: 'f', pitch: 1.05, rate: 0.93, voiceHints: ['Audrey', 'Amélie', 'Shelley'], babble: { base: 210, wave: 'triangle', sylRate: 6.5, wobble: 0.2 } },
+  sarkozy: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.25, rateJitter: 0.2, voiceHints: ['Eddy', 'Thomas', 'Reed'], babble: { base: 135, wave: 'square', sylRate: 10, wobble: 0.3 } },
+  bayrou: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.9, voiceHints: ['Jacques', 'Rocko', 'Thomas'], babble: { base: 115, wave: 'triangle', sylRate: 6, wobble: 0.1 } },
+  pecresse: { lang: 'fr-FR', gender: 'f', pitch: 1.0, rate: 1.05, voiceHints: ['Amélie', 'Shelley', 'Audrey'], babble: { base: 208, wave: 'triangle', sylRate: 7.5, wobble: 0.15 } },
+  hamon: { lang: 'fr-FR', gender: 'm', pitch: 1.05, rate: 1.08, voiceHints: ['Thomas', 'Eddy', 'Reed'], babble: { base: 138, wave: 'triangle', sylRate: 8, wobble: 0.25 } },
+  dupontaignan: { lang: 'fr-FR', gender: 'm', pitch: 0.95, rate: 1.12, voiceHints: ['Reed', 'Jacques', 'Thomas'], babble: { base: 122, wave: 'sawtooth', sylRate: 8.5, wobble: 0.2 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
@@ -528,4 +583,6 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Maison à 15 € !': 'la Maison à 15 euros',
   'Se canto !': 'le Se canto',
   'Gravité lunaire !': 'la Gravité lunaire',
+  'Tracteur !': 'le Tracteur',
+  'Sortie de plateau !': 'le fauteuil de la Sortie de plateau',
 };

@@ -17,17 +17,17 @@ import * as T from '../../src/physics/tuning';
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
 
 describe('catalogue des pouvoirs', () => {
-  it('36 entrées (14 objets + 22 signatures), clés uniques, textes renseignés', () => {
+  it('42 entrées (14 objets + 28 signatures), clés uniques, textes renseignés', () => {
     const all = allPowers(CHARACTERS);
-    expect(all).toHaveLength(36);
+    expect(all).toHaveLength(42);
     expect(all.filter((p) => p.kind === 'item')).toHaveLength(14);
-    expect(new Set(all.map((p) => p.key)).size).toBe(36);
+    expect(new Set(all.map((p) => p.key)).size).toBe(42);
     for (const p of all) {
       expect(p.name.length).toBeGreaterThan(2);
       expect(p.effect.length).toBeGreaterThan(10);
       expect(p.action.length).toBeGreaterThan(5);
-      // Washington : blague de jeu, donc sans guillemets.
-      if (p.key === 'sig:washington') expect(p.tirade).not.toMatch(/[«»"]/);
+      // Washington et le lot 2 : blague de jeu, donc sans guillemets.
+      if (['washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'].includes(p.key.slice(4))) expect(p.tirade).not.toMatch(/[«»"]/);
       else expect(p.tirade).toMatch(/^«.+»$/);
     }
   });

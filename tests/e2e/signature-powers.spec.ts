@@ -2,9 +2,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
-const BEHIND = ['roussel', 'arthaud', 'boutin'];
+const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
 const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   bardella: { t: 0.15, rivals: [[13, 1], [18, -2]] },
@@ -20,6 +20,12 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   lassalle: { t: 0.4, rivals: [[8, 2.5], [10, -2.5]] },
   cheminade: { t: 0.4, rivals: [[8, 2.5], [10, -2.5]] },
   washington: { t: 0.8, rivals: [[14, 3]] },
+  royal: { t: 0.7, rivals: [[10, 2.5]] },
+  sarkozy: { t: 1.0, rivals: [[12, 2.5]] },
+  bayrou: { t: 0.3, rivals: [[2, 1.7], [12, -2.5]] },
+  pecresse: { t: 2.6, rivals: [[12, 2.5]] },
+  hamon: { t: 0.32, rivals: [[9, 2.5], [11, -2.5], [6, 0]] },
+  dupontaignan: { t: 0.4, rivals: [[-13, 1.8], [18, -3], [22, 3], [26, -3], [30, 3], [34, -3], [38, 3]] },
 };
 
 async function load(page: Page): Promise<string[]> {
@@ -107,6 +113,23 @@ test.describe('pouvoirs', () => {
     expect(errors).toEqual([]);
   });
 
+  test('écran partagé : fauteuil et créneaux visibles dans les deux vues', async ({ page }) => {
+    const errors = await load(page);
+    await page.evaluate(() => window.__game!.startRace({ characterId: 'dupontaignan', characterId2: 'royal', players: 2, trackId: 'test', skipCountdown: true }));
+    await page.waitForFunction(() => window.__game!.started);
+    await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      window.__game!.setSignatureCharge(1, 1);
+      window.__game!.race.forceUse(1, 'signature');
+    });
+    await stage(page, 0, 0.4, [[-14, 1.5]]);
+    const names = await page.evaluate(() => window.__game!.race.ctx.scene.getObjectByName('powers')!.children.filter((m) => m.visible).map((m) => m.name));
+    await page.screenshot({ path: 'test-results/power-split-lot2.png' });
+    expect(names).toEqual(expect.arrayContaining(['plateauChairs', 'bravitudeWalls']));
+    expect(errors).toEqual([]);
+  });
+
   test('Bataille : le piquet se pose dans l’arène', async ({ page }) => {
     const errors = await load(page);
     await page.evaluate(() => window.__game!.startRace({ mode: 'battle', characterId: 'arthaud', skipCountdown: true }));
@@ -184,9 +207,14 @@ const DUELS: { host: string; guest: string }[] = [
   { host: 'cheminade', guest: 'hollande' },
   { host: 'lassalle', guest: 'washington' },
   { host: 'boutin', guest: 'poutou' },
+  { host: 'dupontaignan', guest: 'royal' },
+  { host: 'bayrou', guest: 'sarkozy' },
+  { host: 'hamon', guest: 'pecresse' },
 ];
 interface Peek {
   slow: number;
+  slip: number;
+  shield: number;
   grip: number;
   ghost: number;
   boost: number;
@@ -208,6 +236,8 @@ for (const pair of DUELS)
           const k = window.__game!.race.racers[i as number].kart;
           return {
             slow: k.slowTime > 0 ? k.slowMult : 1,
+            slip: k.slipTime,
+            shield: window.__game!.race.racers[i as number].shieldTime,
             grip: k.gripTime > 0 ? k.gripMult : 1,
             ghost: items.powers.ghostTime[i as number] ?? 0,
             boost: k.boostTime > 0 ? k.boostMult : 1,
@@ -257,6 +287,48 @@ for (const pair of DUELS)
       await cast(1, -8, 2);
       await until(guest, 0, 'washington', (s) => s.boost > 1.1 && s.grass && s.entities.length === 1);
       await shots('washington');
+    } else if (pair.host === 'dupontaignan') {
+      await cast(0, -16, 0);
+      await until(guest, 1, 'dupontaignan', (s) => s.entities.length === 1);
+      const [a, b] = await Promise.all([peek(host, 0, 'dupontaignan'), peek(guest, 0, 'dupontaignan')]);
+      if (a.entities.length) expect(b.entities).toEqual(a.entities.map((e) => [e[0], expect.closeTo(e[1], 1), expect.closeTo(e[2], 1)]));
+      await shots('dupontaignan');
+      // Il glisse dessus, et le fauteuil disparaît aussi chez lui.
+      await until(guest, 0, 'dupontaignan', (s) => s.slip > 0.2);
+      await until(guest, 0, 'dupontaignan', (s) => s.entities.length === 0);
+      await host.waitForTimeout(2500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'royal', (s) => s.shield > 0 && s.entities.length === 1);
+      await shots('royal');
+      await host.waitForTimeout(500);
+      // L'hôte juge : un coup encaissé par le bouclier de l'invité le propulse chez lui aussi.
+      await host.evaluate(() => {
+        const race = window.__game!.race;
+        (race.items as unknown as { guard(t: unknown, by: number, trap: boolean, blast: boolean): number }).guard(race.racers[1], 0, false, false);
+      });
+      await until(guest, 0, 'royal', (s) => s.shield === 0 && s.boost > 1.3);
+      await shots('royal-coup');
+    } else if (pair.host === 'bayrou') {
+      await cast(0, 0.5, 2);
+      await until(guest, 0, 'bayrou', (s) => s.slow > 0.79 && s.slow < 0.81 && s.entities.length >= 1);
+      await shots('bayrou');
+      await host.waitForTimeout(2500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'sarkozy', (s) => s.boost > 1.25 && s.entities.length >= 1);
+      await guest.waitForFunction(() => {
+        const items = window.__game!.race.items as unknown as { powers: { entities: { active: boolean; power: string; part: number; mask: number }[] } };
+        return items.powers.entities.some((e) => e.active && e.power === 'sarkozy' && e.part === 0 && e.mask === 3) && window.__game!.race.racers[0].kart.boostTime > 0;
+      }, null, { timeout: 5000, polling: 30 });
+      await shots('sarkozy');
+    } else if (pair.host === 'hamon') {
+      await cast(0, 7, 2);
+      await until(guest, 0, 'hamon', (s) => s.boost > 1.1 && s.boost < 1.2 && s.entities.length >= 2);
+      await shots('hamon');
+      await host.waitForTimeout(2500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'pecresse', (s) => s.shield > 0 && s.entities.length === 1);
+      await shots('pecresse');
+      await until(guest, 0, 'pecresse', (s) => s.shield === 0 && s.boost > 1.2);
     } else {
       await cast(0, -16, 0);
       await until(guest, 1, 'boutin', (s) => s.entities.length === 1);

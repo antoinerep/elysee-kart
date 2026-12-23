@@ -46,6 +46,8 @@ const _spot: Spot = { x: 0, y: 0, z: 0, yaw: 0, ground: false };
 const FOLLOW_COS = 0.5;
 /** Écart vertical max (m) entre un kart et un tapis. */
 const ALONG_MAX_DY = 1.2;
+/** Bouclier d'un invité touché près d'un objet à usage unique : distance (m) qui absorbe le retard du réseau. */
+const REMOTE_USED_RANGE = 8;
 /** Entités acceptées au plus par événement reçu. */
 const REMOTE_MAX = 10;
 
@@ -199,8 +201,41 @@ export class PowerSystem implements PowerHost {
     return e;
   }
 
+  /** Bouclier de `r` consommé : libellé du pouvoir qui l'avait donné, sinon null. */
+  absorbed(r: RacerState): string | null {
+    for (const e of this.entities) {
+      if (!e.active || e.ownerId !== r.id) continue;
+      const label = POWERS[e.power].absorbed?.(e);
+      if (label) return label;
+    }
+    return null;
+  }
+
+  /** Invité : l'hôte annonce un contact ; l'objet à usage unique (fauteuil) qui l'a causé disparaît. */
+  private remoteContact(ev: GameEvent): void {
+    const hit = ev.type === 'hit';
+    const ownerId = hit ? ev.racerId : ev.targetId;
+    const victim = this.racer((hit ? ev.targetId : ev.racerId) ?? -1);
+    if (!victim) return;
+    const p = victim.kart.position;
+    let best: PowerEntity | null = null;
+    let bestD = hit ? Infinity : REMOTE_USED_RANGE;
+    for (const e of this.entities) {
+      if (!e.active || !e.remote || e.ownerId !== ownerId || !POWERS[e.power].traits?.single || (hit && ev.power !== `sig:${e.power}`)) continue;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d > bestD) continue;
+      best = e;
+      bestD = d;
+    }
+    if (best) best.active = false;
+  }
+
   /** Invité : recrée les entités annoncées par l'hôte (données vérifiées : elles viennent du réseau). */
   applyRemote(ev: GameEvent, age: number): void {
+    if (ev.type === 'hit' || ev.type === 'shieldBlock') {
+      this.remoteContact(ev);
+      return;
+    }
     const r = this.racer(ev.racerId);
     const id = ev.power?.startsWith('sig:') ? ev.power.slice(4) : '';
     if (!r || !this.draws.has(id) || !Array.isArray(ev.fx)) return;

@@ -33,7 +33,10 @@ const RESERVED_NAMES: readonly string[] = [
   'lepen', 'bardella', 'edouardphilippe', 'attal', 'retailleau', 'lisnard', 'melenchon', 'glucksmann',
   'roussel', 'zemmour', 'villepin', 'arthaud', 'riner', 'macron', 'merkel', 'merz',
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
+  'segoleneroyal', 'sarkozy', 'bayrou', 'pecresse', 'dupontaignan',
 ];
+/** Idem, mais comparés mot à mot : « Hamon » est aussi au milieu de « Chamonix ». */
+const RESERVED_WORDS: readonly string[] = ['hamon'];
 
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i' };
 
@@ -84,6 +87,7 @@ export function checkCustomName(name: string): NameProblem | null {
   const joined = words.join('');
   for (const w of words) if (BANNED_WORDS.includes(w)) return 'banned';
   for (const bad of BANNED_SUBSTRINGS) if (joined.includes(bad)) return 'banned';
+  for (const w of words) if (RESERVED_WORDS.includes(w)) return 'reserved';
   for (const r of RESERVED_NAMES) if (joined.includes(r)) return 'reserved';
   return null;
 }

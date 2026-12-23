@@ -53,6 +53,18 @@ const ICONS: Record<string, string> = {
   moon: `<circle cx="16" cy="12" r="10" fill="currentColor"/><circle cx="12.5" cy="9" r="2.4" fill="#10132a" opacity=".45"/><circle cx="19.5" cy="13" r="3" fill="#10132a" opacity=".45"/><circle cx="13" cy="17" r="1.6" fill="#10132a" opacity=".45"/><path d="M3 26c4-3 6 3 10 0s6 3 10 0 4 1 6 0M7 30.500c3-2 5 2 8 0s5 2 9 0" stroke="${A}" stroke-width="2" fill="none"/>`,
   // Barque et ses rames sur l'eau
   rowboat: `<path d="M3 15h26c-1 6-4 9-8 9H11c-4 0-7-3-8-9z" fill="currentColor"/><path d="M12 5l-7 21M20 5l7 21" stroke="${A}" stroke-width="2.2"/><path d="M2 28c3-2 5 2 8 0s5 2 8 0 5 2 8 0 3 1 4 0" stroke="${A}" stroke-width="2" fill="none"/>`,
+  // Cœur dans un bouclier crénelé
+  braveHeart: `<path d="M4 4h5v3h4V4h6v3h4V4h5v13c0 6-5 10-12 13C9 27 4 23 4 17z" fill="currentColor"/><path d="M16 24c-5-4-7-6.500-7-9.500a3.600 3.600 0 0 1 7-1.200 3.600 3.600 0 0 1 7 1.200c0 3-2 5.500-7 9.500z" fill="${A}"/>`,
+  // Basket et traits de vitesse
+  sneaker: `<path d="M9 7l6 2c1 5 5 7 11 8 3 .5 4 2 4 5H9z" fill="currentColor"/><path d="M9 23h21v3H9z" fill="${A}"/><path d="M15 12l4-2M17 15l4-2.500M20 17l3-3" stroke="${A}" stroke-width="1.800"/><path d="M1 11h5M1 16h5M1 21h5" stroke="${A}" stroke-width="2.200"/>`,
+  // Tracteur de profil
+  tractor: `<path d="M8 5h9v8h9l2 9H8z" fill="currentColor"/><rect x="10.500" y="7.500" width="4.500" height="5" fill="#10132a" opacity=".45"/><path d="M23 13V6" stroke="currentColor" stroke-width="2.500"/><circle cx="10" cy="21" r="8" fill="currentColor" stroke="${A}" stroke-width="2.500"/><circle cx="10" cy="21" r="2.800" fill="${A}"/><circle cx="25" cy="24.500" r="4.500" fill="currentColor" stroke="${A}" stroke-width="2"/>`,
+  // Disque en trois tiers : deux pleins, un accentué
+  twoThirds: `<path d="M16 16V3a13 13 0 1 0 11.300 19.500z" fill="currentColor"/><path d="M18 14.500V2.500a13 13 0 0 1 10.500 18z" fill="${A}"/><path d="M16 16L4.700 22.500" stroke="#10132a" stroke-width="2" opacity=".6"/>`,
+  // Pièce au cœur, et flèches vers tout le monde
+  sharedCoin: `<circle cx="16" cy="16" r="9" fill="currentColor"/><path d="M16 21c-3.500-2.800-4.800-4.300-4.800-6.300a2.500 2.500 0 0 1 4.800-.8 2.500 2.500 0 0 1 4.800.8c0 2-1.300 3.500-4.800 6.300z" fill="${A}"/><path d="M16 1l3 4h-6zM16 31l3-4h-6zM1 16l4-3v6zM31 16l-4-3v6z" fill="${A}"/>`,
+  // Fauteuil vide et flèche de sortie
+  emptyChair: `<path d="M5 4h9v11h6v5H5z" fill="currentColor"/><path d="M12 20v5M5 28l7-3 7 3" stroke="currentColor" stroke-width="2.500" fill="none"/><path d="M19 8h6V4l6 6-6 6v-4h-6z" fill="${A}"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */

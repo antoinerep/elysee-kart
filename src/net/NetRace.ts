@@ -979,11 +979,13 @@ export class ClientRaceDriver implements NetRaceDriver {
         this.updateLocalFinish();
       }
       if (e.type === 'boost' && !local) e.label = undefined;
-      if (e.fx) {
+      if (e.fx && e.type === 'signature') {
         // Entités du pouvoir (flaques, livre, avion…) : rejouées ici, au même endroit et au même âge que chez l'hôte.
         if (Array.isArray(e.fx)) for (const s of e.fx) if (s && typeof s.t === 'number') s.t = this.toLocal[s.t] ?? -1;
         this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
       }
+      // Contact décidé par l'hôte : un objet à usage unique (fauteuil) disparaît ici aussi.
+      if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
       this.inject(e);
     } else if (msg.t === 'results' && Array.isArray(msg.list)) {
       for (const it of msg.list as { id: number; time: number; est?: boolean }[]) {

@@ -20,7 +20,7 @@ import { effectText, signaturePower } from '../../src/ui/powers';
 import { ringTrack } from './helpers/ringTrack';
 import { makeContext, makeInput, makeRacer, straightTrack } from './aiHelpers';
 
-const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington'];
+const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
 const STATS = { speed: 3, acceleration: 3, handling: 3, weight: 3 };
 
 /** Vrais karts sur une ligne droite : `at` = [côté droit (m), avance (m), vitesse (m/s)] par kart ; le kart 0 a le pouvoir. */
@@ -99,6 +99,7 @@ describe('un pouvoir dédié par pilote', () => {
     for (const id of CUSTOM_SIGNATURE_IDS) expect(hasDedicatedPower(id), id).toBe(true);
     expect(CUSTOM_SIGNATURE_IDS.slice(0, 5)).toEqual(['philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann']); // codes déjà partagés
     expect(CUSTOM_SIGNATURE_IDS.slice(5, 12)).toEqual(['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz']);
+    expect(CUSTOM_SIGNATURE_IDS.slice(12)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan']);
     let seed = 3;
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const id of NEW) {
@@ -462,6 +463,226 @@ describe('effets', () => {
     expect(shot.hits().map((e) => e.targetId)).toEqual([0]);
   });
 
+  /** Le kart `i` tire un Sondage Express (droit devant lui). */
+  const shoot = (w: ReturnType<typeof world>, i: number): void => {
+    w.racers[i].item = 'sondageExpress';
+    w.racers[i].input.useItem = false;
+    w.sys.update(DT, w.ctx);
+    w.racers[i].input.useItem = true;
+    w.sys.update(DT, w.ctx);
+    w.racers[i].input.useItem = false;
+  };
+  /** Compte les boosts reçus par le kart 0 et le temps passé en boost. */
+  const boosts = (w: ReturnType<typeof world>, seconds: number, i = 0): { n: number; t: number; mult: number } => {
+    const r = { n: 0, t: 0, mult: 1 };
+    let was = w.karts[i].boostTime > 0;
+    if (was) r.n = 1;
+    w.step(seconds, () => {
+      const on = w.karts[i].boostTime > 0;
+      if (on && !was) r.n++;
+      if (on) {
+        r.t += DT;
+        r.mult = Math.max(r.mult, w.karts[i].boostMult);
+      }
+      was = on;
+    });
+    return r;
+  };
+
+  it('Royal : bouclier 5 s ; un coup encaissé donne 1 s ×1,35, une seule fois ; sans coup, rien', () => {
+    const w = world('royal', [[0, 0, 20], [0, -12, 20]]);
+    w.fire();
+    expect(w.racers[0].shieldTime).toBeCloseTo(5, 1);
+    shoot(w, 1);
+    const b = boosts(w, 4);
+    expect(w.hits()).toHaveLength(0);
+    expect(w.ctx.events.filter((e) => e.type === 'shieldBlock').map((e) => [e.racerId, e.label])).toEqual([[0, 'Bravitude !']]);
+    expect(b.n).toBe(1);
+    expect(b.t).toBeCloseTo(1, 1);
+    expect(b.mult).toBeCloseTo(1.35);
+    expect(w.racers[0].shieldTime).toBe(0);
+    shoot(w, 1);
+    w.step(1.5);
+    expect(w.hits().map((e) => e.targetId), 'le second tir passe').toEqual([0]);
+    const calm = world('royal', [[0, 0, 20], [0, -12, 20]]);
+    calm.fire();
+    expect(boosts(calm, 4.9)).toEqual({ n: 0, t: 0, mult: 1 });
+    expect(calm.racers[0].shieldTime).toBeGreaterThan(0);
+    calm.step(0.2);
+    expect(calm.racers[0].shieldTime).toBe(0);
+    expect(calm.karts[0].boostTime).toBe(0);
+    expect(calm.entities()).toHaveLength(0);
+  });
+
+  it('Royal : ralentissement paré aussi changé en boost ; Censure non parée ; boost retenu en vol plané', () => {
+    const w = world('royal', [[0, 0, 20], [0, -12, 20]]);
+    w.fire();
+    w.racers[0].rank = 1;
+    w.racers[1].item = 'referendum';
+    w.racers[1].input.useItem = true;
+    w.step(1);
+    expect(w.karts[0].slowTime).toBe(0);
+    expect(w.ctx.events.some((e) => e.type === 'boost' && e.racerId === 0)).toBe(true);
+    const c = world('royal', [[0, 0, 20], [0, -12, 20]]);
+    c.ctx.raceTime = 90;
+    c.racers[0].rank = 1;
+    c.fire();
+    c.racers[1].item = 'censure';
+    c.racers[1].input.useItem = true;
+    c.step(3);
+    expect(c.hits().map((e) => e.power)).toEqual(['censure']);
+    expect(c.karts[0].boostTime).toBe(0);
+    const air = world('royal', [[0, 0, 20], [0, -12, 20]]);
+    air.fire();
+    shoot(air, 1);
+    let flying = true;
+    Object.defineProperty(air.karts[0], 'glideFlight', { get: () => flying, set: () => {} });
+    air.karts[0].position.y = 0;
+    for (let i = 0; i < 240 && !air.ctx.events.some((e) => e.type === 'shieldBlock'); i++) air.sys.update(DT, air.ctx);
+    for (let i = 0; i < 300; i++) air.sys.update(DT, air.ctx);
+    expect(air.karts[0].boostTime).toBe(0);
+    flying = false;
+    air.sys.update(DT, air.ctx);
+    expect(air.karts[0].boostTime).toBeGreaterThan(0.9);
+  });
+
+  it('Sarkozy : trois boosts de 0,5 s ×1,3, espacés de 0,3 s ; une culbute arrête la série', () => {
+    const w = world('sarkozy', [[0, 0, 20]]);
+    w.fire();
+    const b = boosts(w, 3);
+    expect(b.n).toBe(3);
+    expect(b.t).toBeCloseTo(1.5, 1);
+    expect(b.mult).toBeCloseTo(1.3);
+    const s = world('sarkozy', [[0, 0, 20]]);
+    s.fire();
+    s.step(0.6);
+    s.karts[0].applySpinout(0.5, 0.3);
+    expect(boosts(s, 3).n).toBe(0);
+    expect(s.entities()).toHaveLength(0);
+  });
+
+  it('Bayrou : boost 1,4 s ×1,25 ; frôlé à 2,4 m : écarté, ×0,8 pendant 0,5 s, une fois ; aucune protection', () => {
+    const w = world('bayrou', [[0, 0, 20], [2, 0, 20], [-2.2, 0.5, 20], [4, 0, 20]]);
+    const x = w.karts.map((k) => k.position.x);
+    w.fire();
+    expect(w.karts[0].boostMult).toBeCloseTo(1.25);
+    expect(w.karts[0].boostTime).toBeCloseTo(1.4, 1);
+    expect(w.hits().map((e) => e.targetId)).toEqual([1, 2]);
+    expect(w.karts[1].slowMult).toBe(0.8);
+    expect(w.karts[1].slowTime).toBeCloseTo(0.5, 1);
+    w.step(0.4);
+    expect(w.karts[1].position.x - x[1]).toBeLessThan(-0.3); // à droite = −X
+    expect(w.karts[2].position.x - x[2]).toBeGreaterThan(0.3);
+    expect(w.karts[3].slowTime).toBe(0);
+    w.karts[1].position.copy(w.karts[0].position);
+    w.karts[1].position.x -= 1.5;
+    w.sys.update(DT, w.ctx);
+    expect(w.hits()).toHaveLength(2);
+    w.step(1.2);
+    w.karts[3].position.copy(w.karts[0].position);
+    w.sys.update(DT, w.ctx);
+    expect(w.hits(), 'plus rien après 1,4 s').toHaveLength(2);
+    const shot = world('bayrou', [[0, 0, 20], [0, -9, 20]]);
+    shot.fire();
+    shoot(shot, 1);
+    shot.step(1);
+    expect(shot.hits().map((e) => e.targetId)).toEqual([0]);
+    expect(shot.entities()).toHaveLength(0);
+  });
+
+  it('Pécresse : bouclier 4 s puis boost 2 s ×1,25, que le bouclier ait servi ou non ; culbute avant : pas de boost', () => {
+    for (const hit of [false, true]) {
+      const w = world('pecresse', [[0, 0, 20], [0, -12, 20]]);
+      w.fire();
+      expect(w.racers[0].shieldTime).toBeCloseTo(4, 1);
+      if (hit) shoot(w, 1);
+      expect(boosts(w, 3.9).n).toBe(0);
+      expect(w.racers[0].shieldTime > 0).toBe(!hit);
+      expect(w.hits()).toHaveLength(0);
+      if (hit) expect(w.ctx.events.find((e) => e.type === 'shieldBlock')?.label).toBe('Deux tiers, un tiers !');
+      const b = boosts(w, 3);
+      expect(b.n).toBe(1);
+      expect(b.t).toBeCloseTo(2, 1);
+      expect(b.mult).toBeCloseTo(1.25);
+      expect(w.racers[0].shieldTime).toBe(0);
+    }
+    const s = world('pecresse', [[0, 0, 20]]);
+    s.fire();
+    s.step(2);
+    s.karts[0].applySpinout(0.6, 0.3);
+    expect(boosts(s, 5).n).toBe(0);
+  });
+
+  it('Hamon : 1,4 s ×1,35 pour lui, 0,6 s ×1,15 pour tous les autres, sauf arrivé, vol plané, fusée et étoile', () => {
+    const w = world('hamon', [[0, 0, 20], [0, 200, 20], [0, -90, 20], [2, 5, 20], [2, 9, 20], [2, 14, 20], [-3, 4, 20]]);
+    w.racers[3].finished = true;
+    Object.defineProperty(w.karts[4], 'glideFlight', { get: () => true, set: () => {} });
+    w.karts[5].startStar(6);
+    w.karts[6].startRocket();
+    const rocket = w.karts[6].boostMult;
+    w.fire();
+    expect([w.karts[0].boostMult, w.karts[1].boostMult, w.karts[2].boostMult]).toEqual([1.35, 1.15, 1.15]);
+    expect(w.karts[0].boostTime).toBeCloseTo(1.4, 1);
+    for (const i of [1, 2]) {
+      expect(w.karts[i].boostTime).toBeGreaterThan(0.55);
+      expect(w.karts[i].boostTime).toBeLessThanOrEqual(0.6);
+    }
+    expect(w.karts[3].boostTime + w.karts[4].boostTime + w.karts[5].boostTime).toBe(0);
+    expect(w.karts[6].boostMult).toBe(rocket);
+    expect(w.hits()).toHaveLength(0);
+    expect(w.ctx.events.filter((e) => e.type === 'boost').map((e) => e.racerId)).toEqual([1, 2]);
+    // Un rival déjà mieux lancé garde son boost.
+    const fast = world('hamon', [[0, 0, 20], [0, 10, 20]]);
+    fast.karts[1].applyBoost(1.5, 1.4);
+    fast.fire();
+    expect(fast.karts[1].boostMult).toBe(1.4);
+    expect(fast.karts[1].boostTime).toBeGreaterThan(1.4);
+  });
+
+  it('Dupont-Aignan : boost 0,9 s ×1,3 ; fauteuil 3 m derrière, 12 s, 1,4 m ; le premier rival glisse et l’emporte ; jamais lui', () => {
+    const w = world('dupontaignan', [[0, 0, 25], [0.5, -20, 25], [0.5, -40, 25], [4, -20, 25]]);
+    w.fire();
+    expect(w.karts[0].boostMult).toBeCloseTo(1.3);
+    expect(w.karts[0].boostTime).toBeCloseTo(0.9, 1);
+    const e = w.entities()[0];
+    expect(e.z).toBeCloseTo(497, 0);
+    expect(e.radius).toBe(1.4);
+    let slip = 0;
+    w.step(2.5, () => (slip = Math.max(slip, w.karts[1].slipTime)));
+    expect(slip).toBeCloseTo(0.8, 1);
+    expect(w.hits().map((x) => [x.targetId, x.effect?.kind])).toEqual([[1, 'slip']]);
+    expect(w.entities()).toHaveLength(0);
+    const own = world('dupontaignan', [[0, 0, 0]]);
+    own.fire();
+    const c = own.entities()[0];
+    own.karts[0].position.set(c.x, 0, c.z);
+    for (let i = 0; i < 11.8 / DT; i++) own.sys.update(DT, own.ctx);
+    expect(own.hits()).toHaveLength(0);
+    expect(own.entities()).toHaveLength(1);
+    for (let i = 0; i < 0.3 / DT; i++) own.sys.update(DT, own.ctx);
+    expect(own.entities()).toHaveLength(0);
+  });
+
+  it('Dupont-Aignan chez l’invité : le fauteuil ne disparaît que si l’hôte annonce ce contact', () => {
+    const w = world('dupontaignan', [[0, 0, 20], [0, -30, 0], [0, -60, 0]]);
+    const fx = [{ p: 0, l: 12, x: 0, y: 0, z: 497, w: 0, a: 0, b: 0, c: 0 }];
+    const drop = (): void => w.sys.applyRemote?.({ type: 'signature', racerId: 0, power: 'sig:dupontaignan', fx }, 0);
+    drop();
+    w.karts[1].position.set(0, 0, 497);
+    for (let i = 0; i < 60; i++) w.sys.update(DT, w.ctx);
+    expect(w.entities()).toHaveLength(1);
+    expect(w.hits()).toHaveLength(0);
+    w.sys.applyRemote?.({ type: 'hit', racerId: 0, targetId: 1, power: 'tract' }, 0);
+    w.sys.applyRemote?.({ type: 'hit', racerId: 2, targetId: 1, power: 'sig:dupontaignan' }, 0);
+    w.sys.applyRemote?.({ type: 'shieldBlock', racerId: 2, targetId: 0 }, 0); // bouclier touché loin du fauteuil
+    expect(w.entities()).toHaveLength(1);
+    w.sys.applyRemote?.({ type: 'hit', racerId: 0, targetId: 1, power: 'sig:dupontaignan' }, 0);
+    expect(w.entities()).toHaveLength(0);
+    drop();
+    w.sys.applyRemote?.({ type: 'shieldBlock', racerId: 1, targetId: 0 }, 0);
+    expect(w.entities()).toHaveLength(0);
+  });
+
   it('Bataille : devant = moitié avant de l’arène, et un pilote éliminé n’est jamais visé', () => {
     const w = world('merz', [[0, 0, 0], [0, 10, 0], [0, 30, 0], [0, -4, 0]], { arena: true, out: [1] });
     w.fire();
@@ -482,6 +703,8 @@ const SETUPS: Record<string, [number, number, number][]> = {
   boutin: [[0, 0, 22], [0.3, -26, 26]],
   lassalle: [[0, 0, 20], [0, 8, 20]],
   cheminade: [[0, 0, 20], [0, 8, 20]],
+  bayrou: [[0, 0, 20], [2, 0.5, 20]],
+  dupontaignan: [[0, 0, 22], [0.2, -20, 26]],
 };
 
 describe('protections', () => {

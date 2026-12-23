@@ -126,6 +126,7 @@ export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
   'philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann',
   'bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz',
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
+  'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan',
 ];
 
 /** Nombre d'options de chaque champ indexé de `CustomDriverData` (validation, encodage, aléatoire). */

@@ -648,12 +648,13 @@ class ItemSystem implements ItemSystemApi {
     if ((ofx && ofx.remanTime > 0) || this.untouchable(o) || this.offPhoto(o)) return false;
     if (o.shieldTime > 0 || (ofx && ofx.ldbTime > 0)) {
       const ldb = !(o.shieldTime > 0);
+      const own = ldb ? null : this.powers.absorbed(o);
       if (ldb) ofx.ldbTime = 0;
       else {
         o.shieldTime = 0;
         if (ofx) ofx.emtShield = false;
       }
-      this.ctx.emit({ type: 'shieldBlock', racerId: o.id, targetId: sourceId, label: ldb ? 'Langue de Bois !' : 'Bouclier Européen !', power });
+      this.ctx.emit({ type: 'shieldBlock', racerId: o.id, targetId: sourceId, label: ldb ? 'Langue de Bois !' : (own ?? 'Bouclier Européen !'), power });
       return false;
     }
     o.kart.applySlow(duration, mult);
@@ -1051,7 +1052,7 @@ class ItemSystem implements ItemSystemApi {
       target.shieldTime = 0;
       const emt = !!tfx && tfx.emtShield;
       if (tfx) tfx.emtShield = false;
-      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: emt ? 'En même temps… paré !' : 'Bouclier Européen !' });
+      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: this.powers.absorbed(target) ?? (emt ? 'En même temps… paré !' : 'Bouclier Européen !') });
       return HIT_BLOCKED;
     }
     if (tfx && tfx.ldbTime > 0) {

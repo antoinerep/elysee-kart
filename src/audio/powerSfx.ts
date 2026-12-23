@@ -3,7 +3,7 @@
  * cloche à fromage, sifflement de chute, coucou…). 100 % synthétique ; l'impact différé (Pavé, Coucou) est planifié à
  * l'instant exact où il a lieu dans la course. 6 voix au plus par son (SFX_RULES.power).
  */
-import { SIG_COUCOU_HIT_AT, SIG_COURBE_DELAY, SIG_MAISON_ACTIVE_AT, SIG_PAVE_FLIGHT } from '../items/itemTuning';
+import { SIG_COUCOU_HIT_AT, SIG_COURBE_DELAY, SIG_JOGGING_COUNT, SIG_JOGGING_GAP, SIG_JOGGING_TIME, SIG_MAISON_ACTIVE_AT, SIG_PAVE_FLIGHT, SIG_REVENU_DROP, SIG_TIERS_SHIELD_TIME } from '../items/itemTuning';
 import { midiToFreq } from './audioMath';
 import { noise, SFX_PEAK, tone, type SfxTarget } from './sfx';
 import { ENV } from './sfxMath';
@@ -98,5 +98,48 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     noise(T, at, { filter: 'lowpass', f0: 500, f1: 1500, q: 0.7, env: ENV.whoosh, hold: 0.2, peak: SFX_PEAK.whoosh * v, lp: 2000 });
     for (let i = 0; i < 2; i++) noise(T, at + 0.5 + i * 0.5, { filter: 'bandpass', f0: 420, f1: 900, q: 1, env: ENV.whoosh, hold: 0.06, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1600 });
     [74, 78, 81].forEach((n, i) => tone(T, at + 0.12 + i * 0.12, { wave: 'toy', f0: m2f(n), env: ENV.toy, hold: i === 2 ? 0.2 : 0.04, peak: SFX_PEAK.chime * 0.5 * v, lp: 2000 }));
+  },
+  // Pierre qui se pose, deux battements de cœur, puis une nappe claire : le bouclier est levé.
+  royal(T, at, v) {
+    noise(T, at, { filter: 'lowpass', f0: 700, f1: 220, q: 0.7, env: ENV.thud, hold: 0.03, peak: SFX_PEAK.impact * 0.5 * v });
+    for (let i = 0; i < 2; i++) tone(T, at + 0.12 + i * 0.2, { wave: 'sine', f0: 105, f1: 62, glide: 0.08, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * (0.9 - i * 0.25) * v });
+    [62, 69, 74].forEach((n, i) => tone(T, at + 0.3 + i * 0.05, { wave: 'soft', f0: m2f(n), env: ENV.pad, hold: 0.35, peak: SFX_PEAK.item * 0.3 * v, lp: 1700 }));
+  },
+  // Trois foulées, chacune à l'instant de son boost : semelle sourde et petit souffle qui monte.
+  sarkozy(T, at, v) {
+    for (let i = 0; i < SIG_JOGGING_COUNT; i++) {
+      const t = at + i * (SIG_JOGGING_TIME + SIG_JOGGING_GAP);
+      tone(T, t, { wave: 'soft', f0: 190 + i * 25, f1: 85, glide: 0.06, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * 0.75 * v, lp: 1200 });
+      noise(T, t + 0.03, { filter: 'bandpass', f0: 420 + i * 130, f1: 1100 + i * 160, q: 1, env: ENV.whoosh, hold: 0.14, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1900 });
+    }
+  },
+  // Démarrage poussif (trois coups), régime qui monte, coup de trompe grave.
+  bayrou(T, at, v) {
+    for (let i = 0; i < 3; i++) tone(T, at + i * 0.1, { wave: 'purr', f0: 62 + i * 8, f1: 52, glide: 0.06, env: ENV.thud, hold: 0.03, peak: SFX_PEAK.impact * 0.7 * v, lp: 700 });
+    tone(T, at + 0.28, { wave: 'purr', f0: 66, f1: 104, glide: 0.8, env: ENV.whoosh, hold: 0.95, peak: SFX_PEAK.item * 0.75 * v, lp: 800, vib: [17, 40] });
+    tone(T, at + 0.34, { wave: 'reed', f0: m2f(50), env: ENV.horn, hold: 0.22, peak: SFX_PEAK.item * 0.5 * v, lp: 1000 });
+  },
+  // Deux notes tenues (le bouclier), et la troisième à l'instant du boost.
+  pecresse(T, at, v) {
+    tone(T, at, { wave: 'soft', f0: m2f(67), env: ENV.pad, hold: 0.25, peak: SFX_PEAK.item * 0.5 * v, lp: 1600 });
+    tone(T, at + 0.3, { wave: 'soft', f0: m2f(71), env: ENV.pad, hold: 0.3, peak: SFX_PEAK.item * 0.5 * v, lp: 1600 });
+    const go = at + SIG_TIERS_SHIELD_TIME;
+    tone(T, go, { wave: 'toy', f0: m2f(79), env: ENV.toy, hold: 0.18, peak: SFX_PEAK.chime * 0.8 * v, lp: 2000 });
+    noise(T, go, { filter: 'bandpass', f0: 380, f1: 1300, q: 0.9, env: ENV.whoosh, hold: 0.4, peak: SFX_PEAK.whoosh * 0.8 * v, lp: 1900 });
+  },
+  // Les pièces tombent : quatre tintements ronds et égaux, un accord partagé, puis le souffle.
+  hamon(T, at, v) {
+    const land = at + SIG_REVENU_DROP;
+    for (let i = 0; i < 3; i++) tone(T, land + i * 0.07, { wave: 'sine', f0: m2f(79 + (i % 2) * 5), env: ENV.ding, hold: 0.02, peak: SFX_PEAK.chime * 0.5 * v });
+    tone(T, land + 0.2, { wave: 'soft', f0: m2f(60), env: ENV.toy, hold: 0.25, peak: SFX_PEAK.item * 0.4 * v, lp: 1500 });
+    tone(T, land + 0.2, { wave: 'soft', f0: m2f(67), env: ENV.toy, hold: 0.25, peak: SFX_PEAK.item * 0.35 * v, lp: 1500 });
+    noise(T, land, { filter: 'bandpass', f0: 350, f1: 1100, q: 0.9, env: ENV.whoosh, hold: 0.3, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1800 });
+  },
+  // Micro reposé, roulettes qui grincent en tournant, porte qui claque.
+  dupontaignan(T, at, v) {
+    tone(T, at, { wave: 'soft', f0: 210, f1: 120, glide: 0.04, env: ENV.thud, hold: 0.01, peak: SFX_PEAK.impact * 0.7 * v, lp: 1400 });
+    noise(T, at + 0.05, { filter: 'bandpass', f0: 400, f1: 1200, q: 0.9, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.whoosh * 0.8 * v, lp: 1900 });
+    for (let i = 0; i < 2; i++) tone(T, at + 0.16 + i * 0.17, { wave: 'toy', f0: 520 - i * 90, f1: 380 - i * 60, glide: 0.12, env: ENV.toy, hold: 0.05, peak: SFX_PEAK.chime * 0.35 * v, lp: 1600, vib: [13, 60] });
+    tone(T, at + 0.62, { wave: 'sine', f0: 130, f1: 58, glide: 0.08, env: ENV.thud, hold: 0.04, peak: SFX_PEAK.impact * 0.9 * v });
   },
 };

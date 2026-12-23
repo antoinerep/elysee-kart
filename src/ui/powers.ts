@@ -331,6 +331,39 @@ const SIG_EXTRA: Record<string, SigExtra> = {
     // Blague de jeu : sans guillemets.
     tirade: 'Ramez, messieurs !',
   },
+  // Lot 2 : aucune citation vérifiée, donc des blagues de jeu, sans guillemets.
+  royal: {
+    family: 'defense',
+    action: `bouclier ${fmtS(I.SIG_BRAVITUDE_TIME)}, boost si touché`,
+    tirade: 'Touchez-moi, et je repars plus vite !',
+  },
+  sarkozy: {
+    family: 'boost',
+    action: `${I.SIG_JOGGING_COUNT} boosts de ${fmtS(I.SIG_JOGGING_TIME)}`,
+    tirade: 'Une, deux, trois foulées, et je file !',
+  },
+  bayrou: {
+    family: 'boost',
+    action: `boost ${fmtS(I.SIG_TRACTEUR_TIME)}, écarte les rivaux`,
+    tirade: 'Poussez-vous un peu, je laboure au centre !',
+    telegraph: { type: 'ring', radius: I.SIG_TRACTEUR_BUMP_RADIUS },
+  },
+  pecresse: {
+    family: 'defense',
+    action: `bouclier ${fmtS(I.SIG_TIERS_SHIELD_TIME)}, puis boost ${fmtS(I.SIG_TIERS_BOOST_TIME)}`,
+    tirade: 'D’abord je me protège, ensuite je fonce !',
+  },
+  hamon: {
+    family: 'boost',
+    action: `boost pour tous, plus fort pour toi`,
+    tirade: 'Un boost pour chacun, et un peu plus pour moi !',
+  },
+  dupontaignan: {
+    family: 'boost',
+    action: `boost, fauteuil glissant derrière`,
+    tirade: 'Je file, et je vous laisse le fauteuil !',
+    telegraph: { type: 'disc', z: -I.SIG_PLATEAU_DROP_BACK, radius: I.TRACT_RADIUS },
+  },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */

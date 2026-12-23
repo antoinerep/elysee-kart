@@ -1,10 +1,10 @@
 /**
- * Écran de choix du pilote (docs/pilotes-2.md §16) : 22 pilotes du jeu, 28 pilotes et 28 + 4 pilotes perso (33 cartes,
- * pilotes factices de `helpers/fakeDrivers.ts`), aux 5 tailles d'écran ; filtres, « Au hasard », réouverture, doigt.
+ * Écran de choix du pilote (docs/pilotes-2.md §16) : 28 pilotes du jeu, puis 28 + 4 pilotes perso (33 cartes,
+ * pilotes perso factices de `helpers/fakeDrivers.ts`), aux 5 tailles d'écran ; filtres, « Au hasard », réouverture, doigt.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
-import { useFakeDrivers } from './helpers/fakeDrivers';
+import { useFakeCustoms } from './helpers/fakeDrivers';
 
 const WIDE = [
   { w: 1440, h: 900 },
@@ -16,7 +16,7 @@ const PHONES = [
   { w: 568, h: 320 },
 ];
 
-async function open(browser: Browser, w: number, h: number, cards: 23 | 29 | 33, feature: 'race' | 'duo' = 'race'): Promise<Page> {
+async function open(browser: Browser, w: number, h: number, cards: 29 | 33, feature: 'race' | 'duo' = 'race'): Promise<Page> {
   const touch = h <= 500;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
@@ -25,7 +25,7 @@ async function open(browser: Browser, w: number, h: number, cards: 23 | 29 | 33,
   });
   await page.goto(`/?nosw=1&mobile=${touch ? 1 : 0}`);
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  if (cards > 23) await useFakeDrivers(page, cards === 33);
+  if (cards === 33) await useFakeCustoms(page);
   await openFeature(page, feature, touch ? 'tap' : 'click');
   await expect(page.locator('.char-grid > :visible')).toHaveCount(cards);
   return page;
@@ -58,7 +58,7 @@ const problems = (page: Page, scrollingGrid: boolean) =>
   }, scrollingGrid);
 
 for (const { w, h } of WIDE)
-  for (const cards of [23, 29, 33] as const)
+  for (const cards of [29, 33] as const)
     test(`ordinateur ${w}×${h}, ${cards} cartes : tout tient, fiche fixe`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const top = () => page.locator('.char-bottom').evaluate((e) => Math.round(e.getBoundingClientRect().top));
@@ -87,7 +87,7 @@ for (const { w, h } of WIDE)
     });
 
 for (const { w, h } of PHONES)
-  for (const cards of [23, 29, 33] as const)
+  for (const cards of [29, 33] as const)
     test(`téléphone ${w}×${h}, ${cards} cartes : grille défilante, fiche fixe, deux appuis`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const grid = page.locator('.char-grid');
@@ -139,13 +139,13 @@ for (const { w, h } of PHONES)
     });
 
 test('filtres : familles vides masquées, « Au hasard » dans la famille, clavier seul', async ({ browser }) => {
-  let page = await open(browser, 1280, 720, 23);
+  let page = await open(browser, 1280, 720, 29);
   await expect(page.locator('.char-box .dp-filter')).toHaveText(['Tous', '2027', 'Anciens', 'Invités']);
   await page.locator('.char-box [data-filter="candidat"]').click();
   await expect(page.locator('.char-card:visible')).toHaveCount(13);
-  for (const id of ['macron', 'merkel', 'merz', 'hollande', 'washington']) await expect(page.locator(`.char-box [data-char="${id}"]`)).toBeHidden();
+  for (const id of ['macron', 'merkel', 'merz', 'hollande', 'royal', 'washington']) await expect(page.locator(`.char-box [data-char="${id}"]`)).toBeHidden();
   await page.locator('.char-box [data-filter="ancien"]').click();
-  await expect(page.locator('.char-card:visible')).toHaveCount(5);
+  await expect(page.locator('.char-card:visible')).toHaveCount(11);
   await page.context().close();
 
   page = await open(browser, 1280, 720, 33);
@@ -198,7 +198,7 @@ test('rouvre sur le dernier pilote validé, même après rechargement et sous un
 test('portraits : créés un par un après l’ouverture, sans longue image', async ({ page }) => {
   await page.goto('/?nosw=1&mobile=0');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  await useFakeDrivers(page, true);
+  await useFakeCustoms(page);
   const r = await page.evaluate(async () => {
     const counts: number[] = [];
     const n = () => document.querySelectorAll('.char-box .dp-face canvas').length;
@@ -228,8 +228,8 @@ test('pilotes factices absents du jeu normal', async ({ page }) => {
   await page.goto('/?nosw=1&mobile=0');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
   await openFeature(page, 'race');
-  await expect(page.locator('.char-card')).toHaveCount(22);
-  await expect(page.locator('.char-box [data-char^="factice"], .perso-card:not(.perso-new)')).toHaveCount(0);
+  await expect(page.locator('.char-card')).toHaveCount(28);
+  await expect(page.locator('.perso-card:not(.perso-new)')).toHaveCount(0);
 });
 
 test.describe('en ligne', () => {
