@@ -81,7 +81,6 @@ export default {
   'ctl.doubt': 'Unsicher bei einer Taste? Klick auf „Meine Tasten testen“ und drück sie.',
   'ctl.glide': 'Im Flug (goldener Fallschirm): <b>Drift</b> halten = abtauchen · <b>Bremsen</b> = weiter gleiten · Gamepad: Stick vor / zurück.',
   'ctl.defaults': 'Standard',
-  'ctl.close': 'Schließen (Esc)',
   'ctl.hint': 'Klick auf ein Feld (oder Enter) und drück dann die neue Taste.',
   'ctl.waiting': '{who} · {action}: Drück eine Taste … (Esc: abbrechen)',
   'ctl.cancelled': 'Änderung abgebrochen.',

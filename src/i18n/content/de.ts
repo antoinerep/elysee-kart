@@ -1,5 +1,6 @@
 /** Dépêches et sous-titres allemands. Mêmes garde-fous que `src/data/newsLines.ts` (pas d'accord ni de pronom genré). */
 import { roster } from '../de/roster';
+import { wire } from '../de/wire';
 import type { Content } from './types';
 
 export const content: Content = {
@@ -193,6 +194,7 @@ export const content: Content = {
     ],
   },
   roster,
+  wire,
   newsPlaces: {
     test: { city: 'am Kreisverkehr der Republik', zones: ['am Kreisverkehr der Republik'] },
     hambourg: {

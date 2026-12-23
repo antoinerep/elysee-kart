@@ -136,4 +136,5 @@ export default {
   'touch.noSound': 'Kein Ton? Prüf den Stummschalter an deinem iPhone oder iPad.',
   'touch.echoClose': 'Tastatur schließen',
   'touch.respawn': 'Zurück auf die Strecke setzen',
+  'touch.panel.gyroAsk': 'antippen zum Einschalten',
 };
