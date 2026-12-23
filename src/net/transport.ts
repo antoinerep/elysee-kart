@@ -37,6 +37,11 @@ export interface NetTransport {
   relayGap?(peer: string): number;
   /** Silence toléré avant de considérer le pair parti (s). */
   timeout?(peer: string): number;
+  /**
+   * Pair muet : sa liaison tient-elle encore (page figée), ou est-ce ce poste-ci qui est hors réseau ? Faux = il est
+   * parti. Absent = inconnu, traité comme un départ.
+   */
+  alive?(peer: string): boolean;
   /** Invité : la session a reconnu l'hôte. */
   setHost?(peer: string): void;
   /** Le chemin vers ce pair a changé en cours de session (relais ↔ direct). */
@@ -211,6 +216,10 @@ export class LoopbackTransport implements NetTransport {
     return true;
   }
 
+  alive(peer: string): boolean {
+    return this.peers.has(peer);
+  }
+
   close(): void {
     if (!this.bc) return;
     this.post({ k: 'bye', from: this.selfId, to: null });
@@ -354,6 +363,10 @@ export class LoopbackRtcTransport implements NetTransport {
 
   fastOpen(peer: string): boolean {
     return this.peers.get(peer)?.fast?.readyState === 'open';
+  }
+
+  alive(peer: string): boolean {
+    return this.peers.get(peer)?.pc.connectionState === 'connected';
   }
 
   close(): void {

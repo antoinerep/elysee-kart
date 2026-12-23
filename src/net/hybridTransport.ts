@@ -17,6 +17,7 @@ import {
   NET_RELAY_TURN_EXTRA,
   NET_RELAY_UPGRADE,
   NET_RELAY_UPGRADE_BACKOFF,
+  NET_STALL_MIN,
   NET_TIMEOUT,
 } from '../physics/tuning';
 import { PUB_BYTES, sameBytes, type Bytes } from './relayCrypto';
@@ -86,6 +87,11 @@ export class HybridTransport implements NetTransport {
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private closed = false;
+  private lastTick = 0;
+  /** Fin de notre dernier gel : un silence se compte à partir de là. */
+  private awake = 0;
+  /** Ce poste est (ou était à l'instant) hors réseau : l'hôte n'y est pour rien, on l'attend jusque-là. */
+  private ownCut = 0;
   private readonly total: TransportStats = { bytesOut: 0, bytesIn: 0, packetsOut: 0, packetsIn: 0 };
 
   constructor(
@@ -272,7 +278,7 @@ export class HybridTransport implements NetTransport {
     if (p.path === 'recovering') return;
     p.path = 'recovering';
     p.failures++;
-    p.recoverUntil = Math.max(p.lastDirect + NET_RELAY_RECOVER * 1000, performance.now() + 2500);
+    p.recoverUntil = Math.max(Math.max(p.lastDirect, this.awake) + NET_RELAY_RECOVER * 1000, performance.now() + 2500);
     this.onLog(`Liaison directe perdue (${p.id.slice(0, 6)})`);
     if (this.role === 'client') {
       this.leg.hostPub = p.key;
@@ -399,13 +405,22 @@ export class HybridTransport implements NetTransport {
 
   private tick(): void {
     const now = performance.now();
+    const gap = this.lastTick > 0 ? now - this.lastTick : 0;
+    this.lastTick = now;
+    if (gap >= NET_STALL_MIN * 1000) {
+      // Notre page était figée : les messages reçus entre-temps ne sont pas encore lus.
+      this.awake = now;
+      for (const p of this.peers.values()) p.recoverUntil += gap;
+    }
+    if (this.role === 'client' && typeof navigator !== 'undefined' && navigator.onLine === false) this.ownCut = now + NET_RELAY_RECOVER * 1000;
     for (const p of [...this.peers.values()]) {
       if (p.path === 'recovering' && now > p.recoverUntil) {
+        if (this.role === 'client' && this.alive(p.id)) continue;
         this.onLog(`Pair ${p.id.slice(0, 6)} perdu`);
         this.remove(p);
-      } else if (p.path === 'relay' && p.sid && now - this.leg.lastHeard(p.sid) > (NET_RELAY_TIMEOUT + 2) * 1000) this.remove(p);
+      } else if (p.path === 'relay' && p.sid && now > this.ownCut && now - Math.max(this.leg.lastHeard(p.sid), this.awake) > (NET_RELAY_TIMEOUT + 2) * 1000) this.remove(p);
       else if (this.role === 'client' && p.id === this.hostId) {
-        if (p.path === 'direct' && this.canRecover(p) && now - p.lastDirect > NET_RELAY_SILENCE * 1000) {
+        if (p.path === 'direct' && this.canRecover(p) && now - Math.max(p.lastDirect, this.awake) > NET_RELAY_SILENCE * 1000) {
           p.switching = null;
           this.recover(p);
         } else if (p.path === 'relay' && p.inner && now - p.directSince > NET_RELAY_UPGRADE * (p.failures > 0 ? NET_RELAY_UPGRADE_BACKOFF : 1) * 1000)
@@ -452,6 +467,12 @@ export class HybridTransport implements NetTransport {
   fastOpen(peer: string): boolean {
     const p = this.peers.get(peer);
     return !!p && p.path === 'direct' && !!p.inner && this.inner.fastOpen(p.inner);
+  }
+
+  alive(peer: string): boolean {
+    if (performance.now() < this.ownCut) return true;
+    const p = this.peers.get(peer);
+    return !!p?.inner && this.inner.alive?.(p.inner) === true;
   }
 
   path(peer: string): PeerPath {
