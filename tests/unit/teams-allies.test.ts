@@ -87,8 +87,8 @@ const PLACES: Omit<Spec, 'team'>[] = [
   { side: 0, z: -5, v: 25 },
   { side: 0, z: -14, v: 28 },
 ];
-/** Ce qui ne vise personne, ou aide tout le monde (§17.4). Le reste DOIT toucher un adversaire. */
-const HARMLESS = ['coalition', 'bouclier', 'langueDeBois', 'philippe', 'attal', 'sarkozy', 'washington', 'lisnard', 'hamon', 'macron', 'pecresse', 'poutou', 'royal', 'merkel', 'melenchon'];
+/** Ce qui ne vise personne, ou aide tout le monde (§17.4). Joly : ne coupe qu'un boost, et ici personne n'en a (cas à part plus bas). Le reste DOIT toucher un adversaire. */
+const HARMLESS = ['coalition', 'bouclier', 'langueDeBois', 'philippe', 'attal', 'sarkozy', 'washington', 'lisnard', 'hamon', 'macron', 'pecresse', 'poutou', 'royal', 'merkel', 'melenchon', 'tondelier', 'joly'];
 const HELPS_ALL = ['lisnard', 'hamon'];
 const PROTECTIONS = ['', 'bouclier', 'langueDeBois', 'tripleSondage', 'merkel', 'glucksmann', 'melenchon', 'royal', 'macron', 'pecresse', 'poutou'];
 const EVERYTHING = [...ITEM_ORDER, ...CHARACTERS.map((c) => c.signature.id)];
@@ -242,6 +242,53 @@ describe('5. chaque objet et chaque pouvoir', () => {
       w.step(2);
       expect(w.karts[1].slowTime > 0, team).toBe(hit);
     }
+  });
+});
+
+describe('Sobriété et Sous la pédale entre alliés', () => {
+  it('Sobriété : l’allié garde son boost et son bouclier ; l’adversaire est coupé', () => {
+    for (const shield of [false, true]) {
+      const w = world([
+        { side: 0, z: 0, v: 20, team: 'gauche' },
+        { side: 0, z: 12, v: 20, team: 'gauche' },
+        { side: 3, z: 25, v: 20, team: 'droite' },
+      ]);
+      for (const i of [1, 2]) w.karts[i].applyBoost(3, 1.4, { ignoreOffroad: true });
+      if (shield) w.racers[1].shieldTime = 5;
+      w.use(0, 'joly');
+      w.step(1.6);
+      expect(w.on(1)).toEqual([]);
+      expect(w.karts[1].boostMult).toBe(1.4);
+      expect(w.karts[1].boostIgnoreOffroad).toBe(true);
+      expect(w.racers[1].shieldTime > 0).toBe(shield);
+      expect(w.on(2).map((e) => [e.type, e.effect?.kind])).toEqual([['hit', 'boostCut']]);
+      expect(w.karts[2].boostTime).toBe(0);
+      expect(w.karts[0].boostTime, 'un boost coupé : pas de repli').toBe(0);
+    }
+  });
+
+  it('Sobriété : seulement des alliés devant ⇒ repli immédiat', () => {
+    const w = world([
+      { side: 0, z: 0, v: 20, team: 'gauche' },
+      { side: 0, z: 12, v: 20, team: 'gauche' },
+      { side: 0, z: -12, v: 20, team: 'droite' },
+    ]);
+    w.karts[1].applyBoost(3, 1.4);
+    w.use(0, 'joly');
+    expect(w.karts[0].boostMult).toBeCloseTo(1.3);
+    expect(w.karts[0].boostTime).toBeCloseTo(0.8, 1);
+    expect(w.karts[1].boostTime).toBeGreaterThan(2.9);
+  });
+
+  it('Sous la pédale : la durée suit sa place réelle, pas celle du camp ; rien pour les alliés', () => {
+    const w = world([
+      { side: 0, z: 0, v: 20, team: 'gauche' },
+      { side: 0, z: 12, v: 20, team: 'gauche' },
+      { side: 3, z: 25, v: 20, team: 'droite' },
+    ]);
+    w.use(0, 'tondelier');
+    expect(w.karts[0].boostTime).toBeCloseTo(2.2, 1);
+    expect(w.karts[1].boostTime + w.karts[2].boostTime).toBe(0);
   });
 });
 

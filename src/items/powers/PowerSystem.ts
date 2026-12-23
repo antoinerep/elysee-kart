@@ -219,6 +219,11 @@ export class PowerSystem implements PowerHost {
     const ownerId = hit ? ev.racerId : ev.targetId;
     const victim = this.racer((hit ? ev.targetId : ev.racerId) ?? -1);
     if (!victim) return;
+    if (hit && ev.power?.startsWith('sig:')) {
+      const id = ev.power.slice(4);
+      const by = this.racer(ownerId ?? -1);
+      if (by && this.draws.has(id)) POWERS[id].remoteHit?.(this, by, victim);
+    }
     const p = victim.kart.position;
     let best: PowerEntity | null = null;
     let bestD = hit ? Infinity : REMOTE_USED_RANGE;
@@ -379,6 +384,10 @@ export class PowerSystem implements PowerHost {
   ghost(r: RacerState, duration: number): void {
     const i = this.ctx.racers.indexOf(r);
     this.ghostTime[i] = Math.max(this.ghostTime[i] ?? 0, duration);
+  }
+
+  extinguish(r: RacerState): void {
+    for (const e of this.entities) if (e.active && e.ownerId === r.id && POWERS[e.power].traits?.boostOnly) e.active = false;
   }
 
   lift(r: RacerState, height: number): void {

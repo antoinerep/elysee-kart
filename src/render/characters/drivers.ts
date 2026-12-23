@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 28 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 30 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -198,6 +198,38 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
       b.sphere(DARK, 0.036, 0.4, 0.33, 0.0, 1, 1, 1, 6, 4);
       b.limb(DARK, 0.012, 0.4, 0.31, -0.02, 0.35, 0.12, -0.12, 4);
       b.limb(DARK, 0.012, 0.35, 0.12, -0.12, 0.17, -0.04, -0.14, 4);
+    },
+  },
+  // Veste de travail verte boutonnée, deux grandes poches plaquées, haut clair. Aucun écusson.
+  tondelier: {
+    hair: 0x452b1b,
+    hairStyle: 'longStraight',
+    shirt: 0xf3efdf,
+    collar: 'open',
+    build: 0.94,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) {
+        b.box(0x178a3d, 0.07, 0.13, 0.03, s * 0.085, 0.455, 0.162, -0.1, 0, s * 0.6); // col
+        b.box(0x2cbf5c, 0.1, 0.12, 0.03, s * 0.105, 0.235, 0.158, 0.05, s * 0.45); // poches
+        b.box(0x178a3d, 0.108, 0.035, 0.036, s * 0.105, 0.285, 0.16, 0.05, s * 0.45);
+      }
+      for (const y of [0.29, 0.22, 0.15]) b.sphere(0xf3efdf, 0.017, 0, y, 0.175, 1, 1, 0.6, 5, 3);
+    },
+  },
+  // Petites lunettes rondes vert vif, bas sur le nez ; veste ardoise, haut blanc.
+  joly: {
+    hair: 0xdcbd84,
+    hairStyle: 'feathered',
+    glasses: 'round',
+    glassesColor: 0x19d24b,
+    glassesDrop: 0.24,
+    glassesScale: 0.8,
+    shirt: WHITE,
+    collar: 'open',
+    build: 0.94,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x465862, 0.055, 0.22, 0.025, s * 0.092, 0.4, 0.168, -0.05, 0, s * 0.42);
+      for (const y of [0.25, 0.17]) b.sphere(0x1c272d, 0.018, 0, y, 0.172, 1, 1, 0.6, 5, 3);
     },
   },
 };

@@ -27,6 +27,7 @@ function bow(): THREE.BufferGeometry {
 
 export const washington: PowerDef = {
   id: 'washington',
+  traits: { boostOnly: true },
   fire(h, r) {
     h.spawn(r, 'washington', I.SIG_DELAWARE_TIME);
     r.kart.applyBoost(I.SIG_DELAWARE_TIME, I.SIG_DELAWARE_MULT, { ignoreOffroad: true });

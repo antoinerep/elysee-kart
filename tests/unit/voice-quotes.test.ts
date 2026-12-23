@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { InstancedMesh } from 'three';
 import { VoiceEngine, type VoiceContext } from '../../src/audio/Voice';
 import { CHARACTERS } from '../../src/data/characters';
-import { VERIFIED_QUOTES, VOICE_LINES } from '../../src/data/voiceLines';
+import { VERIFIED_QUOTES, VOICE_LINES, VOICE_PROFILES } from '../../src/data/voiceLines';
 import { createItemSystem } from '../../src/items/ItemSystem';
 import { BISTROT_SLATE_LINES, makeBistrotGeometry } from '../../src/items/itemVisuals';
 import * as I from '../../src/items/itemTuning';
@@ -11,16 +11,20 @@ import { FakeKart, makeContext, makeRacer, straightTrack } from './aiHelpers';
 import { signaturePower } from '../../src/ui/powers';
 import DOC from '../../docs/research-attal-riner.md?raw';
 import DOC2 from '../../docs/research-pilotes-2.md?raw';
+import DOC3 from '../../docs/research-ecologistes.md?raw';
 
 /** Pilotes sourcés dans docs/research-pilotes-2.md, et leur section. */
 const LOT1: Record<string, string> = {
   hollande: '## 1. François Hollande', poutou: '## 2. Philippe Poutou', boutin: '## 3. Christine Boutin',
   lassalle: '## 4. Jean Lassalle', cheminade: '## 5. Jacques Cheminade', washington: '## 6. George Washington',
 };
+/** Pilotes sourcés dans docs/research-ecologistes.md. */
+const ECOLOS: Record<string, string> = { tondelier: '## 1. Marine Tondelier', joly: '## 1 bis. Eva Joly' };
 /** Pilotes sans aucune citation [L] (docs/research-pilotes-2.md §7) : blagues de jeu seulement. */
 const LOT2 = ['royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
 /** Lignes de la section d'un pilote dans la recherche. */
 const section = (id: string): string[] => DOC2.slice(DOC2.indexOf(LOT1[id])).split(/\n(?=---|## \d)/)[0].split('\n');
+const section3 = (id: string): string[] => DOC3.slice(DOC3.indexOf(ECOLOS[id])).split(/\n(?=---|## \d)/)[0].split('\n');
 const apos = (s: string): string => s.replace(/[’]/g, "'");
 /** Réplique → forme comparable : apostrophes droites, 1re lettre en minuscule, ponctuation finale retirée. */
 const core = (s: string): string => {
@@ -33,11 +37,11 @@ function allLines(id: string): string[] {
   return [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])];
 }
 
-describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pilotes-2.md)', () => {
+describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pilotes-2.md, docs/research-ecologistes.md)', () => {
   it('chaque citation vérifiée figure mot pour mot dans le document de recherche', () => {
     expect(VERIFIED_QUOTES.length).toBeGreaterThanOrEqual(4);
     for (const q of VERIFIED_QUOTES) {
-      if (LOT1[q.speaker]) continue;
+      if (LOT1[q.speaker] || ECOLOS[q.speaker]) continue;
       expect(DOC.includes(`« ${q.quote} »`) || DOC.includes(`« ${q.quote}`), q.quote).toBe(true);
       expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(q.source.length).toBeGreaterThan(5);
@@ -69,6 +73,40 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
       if (!whole) expect(rest, q.quote).toMatch(/^[\s,;»"]/);
     }
     for (const id of Object.keys(LOT1)) expect(VERIFIED_QUOTES.some((q) => q.speaker === id), id).toBe(true);
+  });
+
+  it('écologistes : citations mot pour mot, lues à la source ([L]) ; tout le reste est absent de la recherche', () => {
+    for (const id of Object.keys(ECOLOS)) {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      const quotes = VERIFIED_QUOTES.filter((q) => q.speaker === id);
+      expect(quotes.length, id).toBeGreaterThanOrEqual(3);
+      for (const q of quotes) {
+        const row = section3(id).find((l) => l.startsWith('|') && l.includes(`« ${q.quote}`));
+        expect(row, q.quote).toBeDefined();
+        expect(row, q.quote).toContain('[L]');
+        expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        const rest = row!.slice(row!.indexOf(`« ${q.quote}`) + 2 + q.quote.length);
+        const line = allLines(id).find((l) => core(l) === core(q.quote))!;
+        expect(line.endsWith('…'), line).toBe(!rest.startsWith(' »'));
+        if (!rest.startsWith(' »')) expect(rest, q.quote).toMatch(/^[\s,;.]/);
+      }
+      const known = (t: string): boolean => quotes.some((q) => core(q.quote) === core(t));
+      expect(known(c.catchphrase!), id).toBe(true);
+      expect(known(/^« (.+) »$/.exec(signaturePower(c).tirade)![1]), id).toBe(true);
+      // Une blague de jeu ne se présente jamais comme une citation.
+      for (const l of allLines(id)) if (!known(l)) expect(l, id).not.toMatch(/[«»"“”]/);
+      expect(c.group, id).toBe('ancien');
+    }
+  });
+
+  it('écologistes : sujets et phrases exclus', () => {
+    const text = (id: string): string => {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      return [...allLines(id), c.status, c.catchphrase ?? '', c.signature.name, c.signature.description, signaturePower(c).tirade, signaturePower(c).action].join(' ').toLowerCase();
+    };
+    expect(text('tondelier')).not.toMatch(/enceinte|grossesse|enfant|le pen|twitter|sexis|vélo|terril|candidate/);
+    expect(text('joly')).not.toMatch(/juge|tribunal|marteau|dossier|perquisition|saisie|norv|accent|alcool|\bœil|\byeux|rouge|14 juillet|je suis la candidate/);
+    expect(VOICE_PROFILES.joly.lang).toBe('fr-FR');
   });
 
   it('lot 1 : entre guillemets à l’écran (bulle, fiche, tirade), seulement une citation vérifiée', () => {

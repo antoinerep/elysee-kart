@@ -41,7 +41,9 @@ export type HairStyle =
   | 'shortBob'
   | 'volumeBob'
   | 'flip'
-  | 'longSwept';
+  | 'longSwept'
+  | 'longStraight'
+  | 'feathered';
 /** `thin` = rectangulaires fines, `roundThin` = rondes fines. */
 export type Glasses = 'round' | 'rect' | 'thin' | 'sun' | 'roundThin';
 export type Collar = 'tie' | 'open' | 'mao' | 'blouse' | 'tee' | 'scarf' | 'jabot';
@@ -60,6 +62,9 @@ export interface DriverSpec {
   glasses?: Glasses;
   /** Lunettes relevées sur le front. */
   glassesUp?: boolean;
+  /** Descente des verres (fraction de la demi-hauteur du visage, défaut 0) et taille (défaut 1) ; lunettes `round` et `roundThin`. */
+  glassesDrop?: number;
+  glassesScale?: number;
   /** Couleur de la monture (défaut selon le modèle de lunettes). */
   glassesColor?: number;
   /** Couleur de la veste si elle diffère de `CharacterDef.colors.driver` (la palette du parti reste sur le kart). */

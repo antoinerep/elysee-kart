@@ -311,6 +311,12 @@ export class Kart implements KartControl {
     this.setBoost(duration, mult);
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
   }
+  cancelBoost(): void {
+    if (this.untouchable) return;
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+  }
   applySpinout(duration: number, speedMult: number): void {
     if (this.untouchable) return;
     this.glideHit();

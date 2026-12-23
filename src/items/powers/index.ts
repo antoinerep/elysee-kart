@@ -18,6 +18,7 @@ import { cheminade } from './cheminade';
 import { dupontaignan } from './dupontaignan';
 import { hamon } from './hamon';
 import { hollande } from './hollande';
+import { joly } from './joly';
 import { lassalle } from './lassalle';
 import { lisnard } from './lisnard';
 import { merz } from './merz';
@@ -26,6 +27,7 @@ import { poutou } from './poutou';
 import { roussel } from './roussel';
 import { royal } from './royal';
 import { sarkozy } from './sarkozy';
+import { tondelier } from './tondelier';
 import { villepin } from './villepin';
 import { washington } from './washington';
 import { zemmour } from './zemmour';
@@ -34,7 +36,7 @@ import type { PowerDef } from './types';
 export const POWERS: Readonly<Record<string, PowerDef>> = Object.fromEntries(
   [
     bardella, lisnard, roussel, zemmour, villepin, arthaud, merz, hollande, poutou, boutin, lassalle, cheminade, washington,
-    royal, sarkozy, bayrou, pecresse, hamon, dupontaignan,
+    royal, sarkozy, bayrou, pecresse, hamon, dupontaignan, tondelier, joly,
   ].map((p) => [p.id, p]),
 );
 

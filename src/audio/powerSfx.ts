@@ -142,4 +142,16 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     for (let i = 0; i < 2; i++) tone(T, at + 0.16 + i * 0.17, { wave: 'toy', f0: 520 - i * 90, f1: 380 - i * 60, glide: 0.12, env: ENV.toy, hold: 0.05, peak: SFX_PEAK.chime * 0.35 * v, lp: 1600, vib: [13, 60] });
     tone(T, at + 0.62, { wave: 'sine', f0: 130, f1: 58, glide: 0.08, env: ENV.thud, hold: 0.04, peak: SFX_PEAK.impact * 0.9 * v });
   },
+  // Clac de la pédale enfoncée, crans qui défilent, souffle qui monte.
+  tondelier(T, at, v) {
+    tone(T, at, { wave: 'soft', f0: 170, f1: 70, glide: 0.05, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * 0.9 * v, lp: 1100 });
+    for (let i = 0; i < 4; i++) tone(T, at + 0.06 + i * 0.055, { wave: 'toy', f0: m2f(67 + i * 3), env: ENV.click, hold: 0.02, peak: SFX_PEAK.chime * 0.4 * v, lp: 1900 });
+    noise(T, at + 0.05, { filter: 'bandpass', f0: 320, f1: 1250, q: 0.9, env: ENV.whoosh, hold: 0.45, peak: SFX_PEAK.whoosh * 0.8 * v, lp: 1900 });
+  },
+  // Deux notes douces qui descendent (on baisse le gaz), puis un petit souffle qui s'éteint.
+  joly(T, at, v) {
+    [72, 65].forEach((n, i) => tone(T, at + i * 0.13, { wave: 'sine', f0: m2f(n), env: ENV.ding, hold: 0.05, peak: SFX_PEAK.chime * 0.6 * v }));
+    tone(T, at + 0.26, { wave: 'soft', f0: m2f(60), f1: m2f(53), glide: 0.35, env: ENV.pad, hold: 0.3, peak: SFX_PEAK.item * 0.4 * v, lp: 1300 });
+    noise(T, at + 0.24, { filter: 'lowpass', f0: 1300, f1: 260, q: 0.7, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1500 });
+  },
 };

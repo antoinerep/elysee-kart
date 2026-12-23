@@ -617,6 +617,52 @@ const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
     }
     lines(b, c, SHROUDS);
   },
+  // Grande feuille de salade : bord frisé, côte et nervures claires
+  tondelier(b) {
+    const c: Cloth = { ...WING, w: 3.7, d: 2.3, arc: 0.72, tilt: 0.5, nu: 1, nv: 1 };
+    const q = new Quads();
+    const [N, M] = [20, 7];
+    const half = (v: number): number => 0.3 + 0.7 * Math.sin(Math.PI * Math.min(1, 0.1 + (1 - v) * 0.72)) ** 0.8;
+    const at = (i: number, j: number, out: THREE.Vector3): THREE.Vector3 => {
+      const u = -1 + (2 * i) / N;
+      const v = j / M;
+      const edge = Math.abs(u) ** 3;
+      return point(c, u * half(v) * (1 + 0.05 * edge * Math.cos(j * 2.6)), v + (j === 0 ? 0.05 * Math.cos(i * 1.9) - 0.12 * u * u + 0.05 : 0), out, edge * 0.17 * (((i + j) % 2) * 2 - 1) + 0.12 * u * u);
+    };
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < M; j++) {
+        const u = Math.abs(-1 + (2 * i + 1) / N);
+        q.quad(at(i, j, _a), at(i + 1, j, _b), at(i + 1, j + 1, _c), at(i, j + 1, _d), mix(0xc9f27a, 0x3fa836, Math.min(1, u * 1.1 + (i % 2) * 0.1)));
+      }
+    const rib = (u0: number, v0: number, u1: number, v1: number, w: number): void => {
+      const [h0, h1] = [half(v0), half(v1)];
+      // Du fond vers l'avant (v décroît) : points dans le même sens que la feuille, sinon le dessus serait dans l'ombre.
+      q.quad(point(c, u1 * h1 - w * 0.4, v1, _a, 0.06 + 0.12 * u1 * u1), point(c, u1 * h1 + w * 0.4, v1, _b, 0.06 + 0.12 * u1 * u1), point(c, u0 * h0 + w, v0, _c, 0.05 + 0.12 * u0 * u0), point(c, u0 * h0 - w, v0, _d, 0.05 + 0.12 * u0 * u0), 0xf2fbd2);
+    };
+    rib(0, 1.06, 0, 0.12, 0.07);
+    for (const s of [-1, 1])
+      for (const v of [0.86, 0.66, 0.46]) {
+        rib(0, v, s * 0.42, v - 0.14, 0.028);
+        rib(s * 0.42, v - 0.14, s * 0.8, v - 0.22, 0.018);
+      }
+    b.addRaw(q.build());
+    lines(b, c, [-0.62, 0.62]);
+  },
+  // Paire de lunettes : deux coupoles claires cerclées de vert, un pont, deux branches
+  joly(b) {
+    for (const s of [-1, 1]) {
+      const g = new PartBuilder();
+      dome(g, { n: 10, rows: 3, y: 0, h: 0.42, r: 0.98, dip: 0 }, (k) => (k % 2 ? 0xe9fdf0 : 0xd2f5de));
+      g.torus(0x14c84b, 0.98, 0.1, 6, 26, 0, 0, -0.1, Math.PI / 2);
+      const m = g.build();
+      m.rotateX(-0.5);
+      m.translate(s * 1.16, 3.5, -0.1);
+      b.addRaw(m);
+      b.limb(0x14c84b, 0.06, s * 2.12, 3.52, -0.1, s * 2.02, 3.3, -1.35, 6);
+      for (const z of [0.6, -0.75]) b.limb(GOLD, 0.022, s * 0.42, 1.05, z > 0 ? 0.35 : -0.55, s * 1.16, 3.5 + z * 0.5, z * 0.95 - 0.1, 4);
+    }
+    b.add(new THREE.TorusGeometry(0.2, 0.08, 6, 10, Math.PI), 0x14c84b, 0, 3.52, -0.1);
+  },
 };
 
 /** Pilote de l'Atelier (ou inconnu) : les deux couleurs du kart et le motif du capot. */

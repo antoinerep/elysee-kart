@@ -14,13 +14,14 @@ import { CUSTOM_SIGNATURE_IDS, decodeCustomDriver, encodeCustomDriver, randomCus
 import { ClientRaceDriver, HostRaceDriver, type NetLink } from '../../src/net/NetRace';
 import { RaceManager } from '../../src/core/RaceManager';
 import { createTestTrack } from '../../src/track/testTrack';
+import { BattleRules } from '../../src/battle/BattleRules';
 import { Kart } from '../../src/physics/Kart';
-import { FIXED_DT as DT } from '../../src/physics/tuning';
+import { FIXED_DT as DT, NET_BOOST_CUT_GRACE } from '../../src/physics/tuning';
 import { effectText, signaturePower } from '../../src/ui/powers';
 import { ringTrack } from './helpers/ringTrack';
 import { makeContext, makeInput, makeRacer, straightTrack } from './aiHelpers';
 
-const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
+const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'];
 const STATS = { speed: 3, acceleration: 3, handling: 3, weight: 3 };
 
 /** Vrais karts sur une ligne droite : `at` = [côté droit (m), avance (m), vitesse (m/s)] par kart ; le kart 0 a le pouvoir. */
@@ -99,7 +100,7 @@ describe('un pouvoir dédié par pilote', () => {
     for (const id of CUSTOM_SIGNATURE_IDS) expect(hasDedicatedPower(id), id).toBe(true);
     expect(CUSTOM_SIGNATURE_IDS.slice(0, 5)).toEqual(['philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann']); // codes déjà partagés
     expect(CUSTOM_SIGNATURE_IDS.slice(5, 12)).toEqual(['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz']);
-    expect(CUSTOM_SIGNATURE_IDS.slice(12)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan']);
+    expect(CUSTOM_SIGNATURE_IDS.slice(12)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly']);
     let seed = 3;
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const id of NEW) {
@@ -683,6 +684,204 @@ describe('effets', () => {
     expect(w.entities()).toHaveLength(0);
   });
 
+  it('Tondelier : 0,6 s en tête, 2,2 s en dernière place, quel que soit le nombre de karts ; culbute ⇒ dessin éteint', () => {
+    for (const n of [8, 4, 2]) {
+      for (const [rank, time, notches] of [[1, 0.6, 1], [n, 2.2, 8]]) {
+        const w = world('tondelier', Array.from({ length: n }, (_, i) => [0, i * 9, 20] as [number, number, number]));
+        w.racers[0].rank = rank;
+        w.fire();
+        expect(w.karts[0].boostMult).toBeCloseTo(1.3);
+        expect(w.karts[0].boostTime, `${rank} sur ${n}`).toBeCloseTo(time, 1);
+        expect(w.entities().map((e) => [e.life, e.a]), `${rank} sur ${n}`).toEqual([[expect.closeTo(time, 5), notches]]);
+        expect(w.karts.slice(1).every((k) => k.boostTime === 0)).toBe(true);
+        w.karts[0].applySpinout(0.5, 0.3);
+        w.sys.update(DT, w.ctx);
+        expect(w.entities()).toHaveLength(0);
+      }
+    }
+    const mid = world('tondelier', Array.from({ length: 8 }, (_, i) => [0, i * 9, 20] as [number, number, number]));
+    mid.racers[0].rank = 5;
+    mid.fire();
+    expect(mid.karts[0].boostTime).toBeCloseTo(1.51, 1);
+  });
+
+  /** Kart 0 = Joly ; les autres sont tous en boost 3 s ×1,4 dans l'herbe permise. */
+  const sober = (at: [number, number, number][], opts: Parameters<typeof world>[2] = {}): ReturnType<typeof world> => {
+    const w = world('joly', at, opts);
+    w.karts.slice(1).forEach((k) => k.applyBoost(3, 1.4, { ignoreOffroad: true }));
+    return w;
+  };
+
+  it('Joly : coupe à 59 m, pas à 61 m ni derrière ; ni culbute, ni ralentissement, ni pièce perdue ; pas de repli', () => {
+    const w = sober([[0, 0, 20], [0, 59, 20], [3, 61, 20], [0, -8, 20], [3, 20, 20]]);
+    const v = w.karts[1].speed;
+    w.fire();
+    expect(w.hits().map((e) => [e.targetId, e.label, e.power, e.effect?.kind])).toEqual([[1, 'Sobriété !', 'sig:joly', 'boostCut'], [4, 'Sobriété !', 'sig:joly', 'boostCut']]);
+    expect(w.karts.map((k) => k.boostTime > 0)).toEqual([false, false, true, true, false]);
+    for (const k of [w.karts[1], w.karts[4]]) {
+      expect([k.boostMult, k.boostIgnoreOffroad, k.hitCount, k.slowTime, k.slipTime, k.spinoutTime]).toEqual([1, false, 0, 0, 0, 0]);
+      expect(k.speed).toBe(v);
+    }
+    w.step(1.6);
+    expect(w.karts[0].boostTime).toBe(0);
+    expect(w.karts[2].boostTime).toBeGreaterThan(1);
+  });
+
+  it('Joly : boost lancé pendant la fenêtre coupé, une seule fois par kart ; petit reste de boost ignoré', () => {
+    const w = world('joly', [[0, 0, 20], [0, 15, 20]]);
+    w.fire();
+    w.karts[1].applyBoost(0.25, 1.1);
+    w.step(0.2);
+    expect(w.hits()).toHaveLength(0);
+    w.karts[1].applyBoost(1, 1.3);
+    w.step(DT);
+    expect(w.karts[1].boostTime).toBe(0);
+    w.karts[1].applyBoost(1, 1.3);
+    w.step(0.3);
+    expect(w.karts[1].boostTime).toBeGreaterThan(0.6);
+    expect(w.hits()).toHaveLength(1);
+    w.step(1.1);
+    expect(w.karts[0].boostTime).toBe(0);
+  });
+
+  it('Joly : bouclier gardé sans boost, consommé avec ; paré ⇒ boost gardé, une fois, et repli à la fin', () => {
+    const idle = world('joly', [[0, 0, 20], [0, 15, 20]]);
+    idle.racers[1].shieldTime = 8;
+    idle.fire();
+    idle.step(1.4);
+    expect(idle.racers[1].shieldTime).toBeGreaterThan(0);
+    expect(idle.ctx.events.some((e) => e.type === 'shieldBlock')).toBe(false);
+    const w = sober([[0, 0, 20], [0, 15, 20]]);
+    w.racers[1].shieldTime = 8;
+    w.fire();
+    expect(w.racers[1].shieldTime).toBe(0);
+    w.step(1.4);
+    expect(w.karts[1].boostTime).toBeGreaterThan(1);
+    expect(w.hits()).toHaveLength(0);
+    expect(w.ctx.events.filter((e) => e.type === 'shieldBlock')).toHaveLength(1);
+    expect(w.karts[0].boostTime).toBe(0);
+    w.step(0.15);
+    expect(w.karts[0].boostMult).toBeCloseTo(1.3);
+    expect(w.karts[0].boostTime).toBeGreaterThan(0.6);
+  });
+
+  it('Joly : repli immédiat sans personne devant, différé si rien n’est coupé, annulé par une culbute, retenu en vol plané', () => {
+    const lead = world('joly', [[0, 0, 20], [0, -10, 20]]);
+    lead.fire();
+    expect(lead.karts[0].boostTime).toBeCloseTo(0.8, 1);
+    expect(lead.entities().map((e) => e.part)).toEqual([1]);
+    const wait = world('joly', [[0, 0, 20], [0, 15, 20]]);
+    wait.fire();
+    expect(wait.karts[0].boostTime).toBe(0);
+    let max = 0;
+    wait.step(1.6, () => (max = Math.max(max, wait.karts[0].boostTime)));
+    expect(max).toBeCloseTo(0.8, 1);
+    const spun = world('joly', [[0, 0, 20], [0, 15, 20]]);
+    spun.fire();
+    spun.step(0.5);
+    spun.karts[0].applySpinout(0.4, 0.5);
+    spun.step(1.5, () => expect(spun.karts[0].boostTime).toBe(0));
+    const air = world('joly', [[0, 0, 20], [0, 15, 20]]);
+    air.fire();
+    let flying = true;
+    Object.defineProperty(air.karts[0], 'glideFlight', { get: () => flying, set: () => {} });
+    for (let i = 0; i < 400; i++) air.sys.update(DT, air.ctx);
+    expect(air.karts[0].boostTime).toBe(0);
+    flying = false;
+    air.sys.update(DT, air.ctx);
+    expect(air.karts[0].boostTime).toBeGreaterThan(0.7);
+  });
+
+  it('Joly : fusée, étoile et vol plané ignorés sans message ; arrivé et éliminé jamais visés', () => {
+    const w = sober([[0, 0, 20], [0, 10, 20], [2, 14, 20], [-2, 18, 20], [3, 22, 20], [-3, 26, 20]], { out: [5] });
+    w.karts[1].startStar(6);
+    w.karts[2].startRocket();
+    Object.defineProperty(w.karts[3], 'glideFlight', { get: () => true, set: () => {} });
+    w.racers[4].finished = true;
+    w.fire();
+    for (let i = 0; i < 60; i++) w.sys.update(DT, w.ctx);
+    expect(w.ctx.events.filter((e) => e.type === 'hit' || e.type === 'shieldBlock')).toEqual([]);
+    expect([3, 4, 5].every((i) => w.karts[i].boostTime > 2)).toBe(true);
+  });
+
+  it('Joly : une foulée du Jogging coupée, les suivantes partent ; la barque et la pédale s’éteignent avec leur boost', () => {
+    const cast = (id: string) => {
+      const w = world('joly', [[0, 0, 20], [0, 15, 20]]);
+      w.racers[1].character = getCharacter(id);
+      w.racers[1].signatureCharge = 1;
+      w.racers[1].input.useSignature = true;
+      w.fire();
+      w.racers[1].input.useSignature = false;
+      return w;
+    };
+    const run = cast('sarkozy');
+    let n = 0;
+    let was = false;
+    run.step(2.4, () => {
+      const on = run.karts[1].boostTime > 0.3;
+      if (on && !was) n++;
+      was = on;
+    });
+    expect(run.hits()).toHaveLength(1);
+    expect(n).toBeGreaterThanOrEqual(1);
+    for (const id of ['washington', 'tondelier']) {
+      const w = cast(id);
+      w.step(0.05);
+      expect(w.karts[1].boostTime, id).toBe(0);
+      expect(w.entities().some((e) => e.power === id), id).toBe(false);
+    }
+  });
+
+  it('Joly en arène : à 60 m au plus, moitié avant seulement', () => {
+    const w = sober([[0, 0, 0], [10, 20, 0], [0, -10, 0], [0, 70, 0]], { arena: true });
+    w.fire();
+    expect(w.hits().map((e) => e.targetId)).toEqual([1]);
+  });
+
+  it('Joly en Bataille : un boost coupé ne retire aucun ballon, un vrai coup si', () => {
+    const rules = new BattleRules();
+    const race = new RaceManager(new Scene(), createTestTrack(), { playerCharacterId: 'joly', difficulty: '100cc', skipCountdown: true, seed: 3, rules }, { createItemSystem });
+    race.step(DT, makeInput());
+    const n = rules.state[1].balloons;
+    rules.onEvent({ type: 'hit', racerId: 0, targetId: 1, power: 'sig:joly', effect: { kind: 'boostCut', duration: 0 } });
+    expect(rules.state[1].balloons).toBe(n);
+    rules.onEvent({ type: 'hit', racerId: 0, targetId: 1, power: 'tract', effect: { kind: 'slip', duration: 0.8 } });
+    expect(rules.state[1].balloons).toBe(n - 1);
+  });
+
+  it('Joly chez l’invité : aucune coupure décidée ici ; l’annonce de l’hôte coupe le boost et éteint la barque', () => {
+    const w = sober([[0, 0, 20], [0, 15, 20], [0, 30, 20]]);
+    const fx = [{ p: 0, l: 1.5, x: 0, y: 0, z: 500, w: 0, a: 0, b: 0, c: 0 }];
+    w.sys.applyRemote?.({ type: 'signature', racerId: 0, power: 'sig:joly', fx }, 0);
+    w.step(0.5);
+    expect(w.karts[1].boostTime).toBeGreaterThan(2);
+    expect(w.hits()).toHaveLength(0);
+    w.sys.applyRemote?.({ type: 'hit', racerId: 0, targetId: 1, power: 'sig:joly', effect: { kind: 'boostCut', duration: 0 } }, 0);
+    expect(w.karts[1].boostTime).toBe(0);
+    expect(w.karts[2].boostTime).toBeGreaterThan(2);
+    expect(w.entities().map((e) => [e.part, e.targetId, e.remote])).toEqual([[0, -1, true], [2, 1, true]]);
+    w.step(1.2);
+    expect(w.karts[0].boostTime, 'repli : seulement par l’instantané').toBe(0);
+  });
+
+  it('bots : Joly tire sur un boost devant, attend sinon ; Tondelier attend d’être mal classée ou 6 s', () => {
+    const w = world('joly', [[0, 0, 20], [0, 30, 20], [0, -10, 20]]);
+    const t = (id: string, held: number, clear = true): boolean => POWER_TACTICS[id](w.racers[0], w.ctx, { held, clear });
+    expect(t('joly', 1)).toBe(false);
+    expect(t('joly', 7)).toBe(true);
+    expect(t('joly', 7, false)).toBe(false);
+    w.karts[2].applyBoost(2, 1.3);
+    expect(t('joly', 1), 'boost derrière').toBe(false);
+    w.karts[1].applyBoost(0.4, 1.3);
+    expect(t('joly', 1), 'boost presque fini').toBe(false);
+    w.karts[1].applyBoost(1, 1.3);
+    expect(t('joly', 1, false)).toBe(true);
+    w.racers[0].rank = 1;
+    expect([t('tondelier', 1), t('tondelier', 7), t('tondelier', 7, false)]).toEqual([false, true, false]);
+    w.racers[0].rank = 3;
+    expect([t('tondelier', 1), t('tondelier', 1, false)]).toEqual([true, false]);
+  });
+
   it('Bataille : devant = moitié avant de l’arène, et un pilote éliminé n’est jamais visé', () => {
     const w = world('merz', [[0, 0, 0], [0, 10, 0], [0, 30, 0], [0, -4, 0]], { arena: true, out: [1] });
     w.fire();
@@ -851,6 +1050,72 @@ describe('en ligne : l’invité rejoue les pouvoirs de l’hôte', () => {
       expect(guestEvents.filter((e) => e.type === 'signature' && e.power === `sig:${id}`)).toHaveLength(1);
     });
   }
+
+  it('Sobriété : le boost de l’invité s’arrête à l’annonce, et un ancien instantané ne le relance pas', () => {
+    const mk = (list: string[]): RaceManager =>
+      new RaceManager(new Scene(), createTestTrack(), { playerCharacterId: list[0], coPlayerCharacterIds: list.slice(1), difficulty: '150cc', bots: 0, seed: 3 }, { createItemSystem });
+    const host = mk(['joly', 'philippe']);
+    const client = mk(['philippe', 'joly']);
+    const lag = 60;
+    let now = 0;
+    // Les instantanés prennent 60 ms de plus que les événements : ceux partis avant la coupure arrivent après elle.
+    const slow: [number, () => void][] = [];
+    const quick: [number, () => void][] = [];
+    const up: [number, ArrayBuffer][] = [];
+    let cd!: ClientRaceDriver;
+    const base = { rtt: () => 2 * lag, now: () => now };
+    const link: NetLink = {
+      ...base,
+      sendFast: (_p, b, len) => {
+        const c = b.slice(0, len);
+        slow.push([now + 2 * lag, () => cd.onSnapshot(c)]);
+      },
+      sendJson: (_p, m) => {
+        const c = JSON.parse(JSON.stringify(m)) as object;
+        quick.push([now + lag, () => cd.onJson(c)]);
+      },
+    };
+    const hd = new HostRaceDriver(host, [{ peerId: null, name: 'H' }, { peerId: 'B', name: 'B' }], link, 0, undefined);
+    cd = new ClientRaceDriver(client, [1], { ...base, sendFast: (_p, b, len) => void up.push([now + lag, b.slice(0, len)]), sendJson: () => {} }, 0);
+    cd.applyPoses(host.karts.map((k) => [k.position.x, k.position.y, k.position.z, k.yaw]));
+    const go = { ...makeInput(), throttle: 1 };
+    let cutAt = -1;
+    let boosted = false;
+    let after = 0;
+    for (let i = 0; i < Math.round(8 / DT); i++) {
+      now += DT * 1000;
+      const t = i * DT;
+      if (Math.abs(t - 5) < DT / 2) {
+        // Philippe (l'invité) juste devant Joly, en plein 49.3.
+        const [j, p] = host.karts;
+        p.position.set(j.position.x + Math.sin(j.yaw) * 10, j.position.y, j.position.z + Math.cos(j.yaw) * 10);
+        p.prevPosition.copy(p.position);
+        p.yaw = p.prevYaw = j.yaw;
+        p.applyBoost(3, 1.4);
+        // Hausse tardive : l'instantané qui l'annonce arrive après l'événement de coupure.
+        host.racers[0].signatureCharge = 1;
+      }
+      cd.step(DT, go, null);
+      while (up.length && up[0][0] <= now) hd.onInput('B', up.shift()![1]);
+      hd.step(DT, { ...go, useSignature: t > 5.02 && t < 5.1 }, null);
+      host.drainEvents((e) => hd.onRaceEvent(e));
+      while (quick.length && quick[0][0] <= now) quick.shift()![1]();
+      while (slow.length && slow[0][0] <= now) slow.shift()![1]();
+      client.drainEvents((e) => {
+        if (e.type === 'hit' && e.effect?.kind === 'boostCut') cutAt = t;
+      });
+      if (client.karts[0].boostTime > 1) {
+        boosted = true;
+        if (cutAt >= 0) after++;
+      }
+      // Le délai passé, un nouveau boost donné par l'hôte est de nouveau suivi.
+      if (cutAt > 0 && Math.abs(t - cutAt - NET_BOOST_CUT_GRACE - 0.5) < DT / 2) host.karts[1].applyBoost(1.5, 1.3);
+      if (cutAt > 0 && t < cutAt + NET_BOOST_CUT_GRACE + 0.4) expect(after, 'aucune relance').toBe(0);
+    }
+    expect(cutAt).toBeGreaterThan(5);
+    expect(boosted).toBe(true);
+    expect(after).toBeGreaterThan(0);
+  });
 
   it('données abîmées ou pouvoir inconnu : ignorés sans erreur', () => {
     const w = world('roussel', [[0, 0, 20]]);

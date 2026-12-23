@@ -78,6 +78,10 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   hamon: { aggression: 0.35, caution: 0.45, lineBias: -1.1, itemStyle: 'balanced' },
   // Ne fait que passer.
   dupontaignan: { aggression: 0.6, caution: 0.4, lineBias: 1.6, itemStyle: 'balanced' },
+  // Enjouée, à gauche, garde toujours un peu de réserve.
+  tondelier: { aggression: 0.6, caution: 0.4, lineBias: -1.0, itemStyle: 'balanced' },
+  // Posée et précise : rien de trop.
+  joly: { aggression: 0.4, caution: 0.6, lineBias: -0.8, itemStyle: 'defense' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

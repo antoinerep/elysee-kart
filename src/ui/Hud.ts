@@ -871,6 +871,7 @@ export class Hud {
         break;
       case 'hit':
         if (e.targetId === this.pid && e.effect?.kind === 'dazzle') this.veil.start(e.effect.duration);
+        else if (e.targetId === this.pid && e.effect?.kind === 'boostCut') this.popup('BOOST COUPÉ !', '#19d24b');
         else if (e.targetId === this.pid) this.popup('TOUCHÉ !', '#ff5a5a');
         break;
       case 'shieldBlock':

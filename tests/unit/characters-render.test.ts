@@ -9,7 +9,7 @@ const IDS = [
   'lepen', 'bardella', 'philippe', 'attal', 'retailleau', 'lisnard', 'melenchon',
   'glucksmann', 'roussel', 'zemmour', 'villepin', 'arthaud', 'riner', 'macron', 'merkel', 'merz',
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
-  'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan',
+  'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly',
 ];
 /** Budget kart + pilote (DESIGN §8 révisé pour les visages : ≤ ~4,5 k). */
 const TRI_BUDGET = 4500;
@@ -75,8 +75,8 @@ describe('modèles pilotes + karts (M3.6)', () => {
     for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
   });
 
-  it('lots 1 et 2 : vue de la caméra de course, rien devant la tête ; côté droit libre pour les pouvoirs', () => {
-    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan']) {
+  it('lots 1 à 3 : vue de la caméra de course, rien devant la tête ; côté droit libre pour les pouvoirs', () => {
+    for (const id of ['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly']) {
       const k = buildCharacterKart(CHARACTERS.find((c) => c.id === id)!);
       k.root.updateMatrixWorld(true);
       const kart = k.root.getObjectByName('kart-body') as Mesh;
@@ -110,6 +110,17 @@ describe('modèles pilotes + karts (M3.6)', () => {
       expect(k.drawCalls).toBe(4);
       expect(k.triangles).toBeLessThanOrEqual(TRI_BUDGET);
     }
+  });
+
+  it('écologistes : Tondelier sans lunettes, cheveux longs, veste verte ; Joly cheveux courts, petites lunettes vertes portées bas', () => {
+    expect(DRIVER_SPECS.tondelier.glasses).toBeUndefined();
+    expect(DRIVER_SPECS.tondelier.hairStyle).toBe('longStraight');
+    expect(CHARACTERS.find((c) => c.id === 'tondelier')?.colors.driver).toBe(0x1fa34a);
+    expect(DRIVER_SPECS.joly).toMatchObject({ glasses: 'round', glassesColor: 0x19d24b });
+    expect(DRIVER_SPECS.joly.glassesDrop).toBeGreaterThan(0.1);
+    expect(DRIVER_SPECS.joly.glassesScale).toBeLessThan(1);
+    // Réglage facultatif : les autres pilotes à lunettes ne changent pas.
+    for (const [id, d] of Object.entries(DRIVER_SPECS)) if (id !== 'joly') expect(d.glassesDrop ?? d.glassesScale, id).toBeUndefined();
   });
 
   it('bertrand retiré : ni kart ni pilote dédiés', () => {
