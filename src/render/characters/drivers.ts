@@ -44,19 +44,20 @@ function whistle(b: PartBuilder): void {
 }
 
 export const DRIVER_SPECS: Record<string, DriverSpec> = {
-  lepen: { hair: 0xe8c872, hairStyle: 'bob', hairTilt: 0.16, shirt: LIGHT_BLUE, collar: 'blouse' },
+  lepen: { hair: 0xe9cf8c, hairStyle: 'flip', shirt: LIGHT_BLUE, collar: 'blouse' },
   bardella: { hair: 0x2a211c, hairStyle: 'side', shirt: WHITE, collar: 'tie', tie: 0x2e5fbf, build: 0.92, bodyAccessory: selfieStick },
-  philippe: { hair: 0x4a4540, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: 0x0000ba, build: 0.92 },
+  philippe: { hair: 0x77726d, hairStyle: 'thinning', hairTop: 0x9a857a, hairSide: 0x8f8a85, glasses: 'roundThin', glassesColor: 0x5f4a36, shirt: WHITE, collar: 'tie', tie: 0x0000ba, build: 0.92 },
   attal: { hair: 0x2b2119, hairStyle: 'side', shirt: WHITE, collar: 'tie', tie: 0xffd600, build: 0.9 },
-  retailleau: { hair: 0xc4c4c4, hairStyle: 'short', glasses: 'rect', shirt: WHITE, collar: 'tie', tie: 0xe1000f, bodyAccessory: whistle },
-  lisnard: { hair: 0x9a9a9a, hairStyle: 'short', glasses: 'sun', shirt: WHITE, collar: 'open' },
-  melenchon: { hair: 0xdcdcdc, hairStyle: 'sweptFlat', shirt: DARK, collar: 'mao', build: 1.08 },
-  // Glucksmann : cheveux bruns foncés ondulés et volumineux, chemise blanche col ouvert, veste bleu marine
+  retailleau: { hair: 0x7b6b5b, hairStyle: 'parted', hairSide: 0x9b948b, glasses: 'round', shirt: WHITE, collar: 'tie', tie: 0xe1000f, bodyAccessory: whistle },
+  lisnard: { hair: 0x4b3a2f, hairStyle: 'thick', hairSide: 0x6a5a4e, shirt: WHITE, collar: 'open' },
+  melenchon: { hair: 0xaaa6a4, hairStyle: 'pompadour', hairSide: 0xbcb9b6, glasses: 'thin', glassesColor: 0x6d7078, shirt: DARK, collar: 'mao', build: 1.08 },
+  // Glucksmann : cheveux très courts poivre et sel, chemise blanche col ouvert, veste bleu marine
   // (la palette du parti reste sur le kart et les accents).
-  glucksmann: { hair: 0x2f1f14, hairStyle: 'wavy', shirt: WHITE, collar: 'open', suit: NAVY, build: 0.92 },
+  glucksmann: { hair: 0x5d5550, hairStyle: 'buzz', hairSide: 0x8a8580, shirt: WHITE, collar: 'open', suit: NAVY, build: 0.92 },
   roussel: {
-    hair: 0x2e2a28,
-    hairStyle: 'short',
+    hair: 0x85827e,
+    hairStyle: 'waves',
+    hairSide: 0xa3a09b,
     shirt: WHITE,
     collar: 'tie',
     tie: 0xdd0000,
@@ -77,7 +78,7 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
   },
   villepin: {
     hair: 0xe4e4ea,
-    hairStyle: 'swept',
+    hairStyle: 'mane',
     shirt: WHITE,
     collar: 'tie',
     tie: 0xc9a24b,
@@ -89,12 +90,12 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
     },
   },
   arthaud: {
-    hair: 0x6b4a2e,
-    hairStyle: 'long',
-    hairTilt: -0.1,
-    // Lunettes à monture fine
-    glasses: 'thin',
-    glassesColor: 0x4a3530,
+    hair: 0x35302d,
+    hairStyle: 'pixie',
+    hairSide: 0x5e5954,
+    // Lunettes arrondies à monture écaille
+    glasses: 'round',
+    glassesColor: 0x33241f,
     shirt: 0xaa0000,
     collar: 'blouse',
     build: 0.9,
@@ -108,18 +109,19 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
     // Épinglette étoile dorée
     bodyAccessory: (b) => b.sparkle(GOLD, 0.04, -0.13, 0.42, 0.18),
   },
-  merkel: { hair: 0xd9b56b, hairStyle: 'bob', shirt: DARK, collar: 'blouse', handsDiamond: true, build: 1.05 },
+  merkel: { hair: 0xbd9660, hairStyle: 'shortBob', shirt: DARK, collar: 'blouse', handsDiamond: true, build: 1.05 },
   // Riner : très costaud, crâne rasé, judogi blanc (veste = colors.driver), pantalon blanc ;
   // ceinture noire et médailles via `accessories`.
   riner: { hair: 0x1c1714, hairStyle: 'shaved', shirt: 0xe4e4ea, collar: 'open', trousers: 0xf0f0f4, build: 1.4 },
-  merz: { hair: 0xb8b8b8, hairStyle: 'highForehead', glasses: 'thin', shirt: WHITE, collar: 'tie', tie: 0xff8c00, build: 1.0 },
-  hollande: { hair: 0x4a3426, hairStyle: 'highForehead', glasses: 'thin', glassesColor: 0x2b2a30, shirt: WHITE, collar: 'tie', tie: 0xc22f4e, tieTilt: 0.26 },
+  merz: { hair: 0xb3aca4, hairStyle: 'island', hairTop: 0xc3ab98, glasses: 'round', glassesColor: 0x232a40, shirt: WHITE, collar: 'tie', tie: 0xff8c00, build: 1.0 },
+  hollande: { hair: 0x46352a, hairStyle: 'thinning', glasses: 'roundThin', glassesColor: 0x2b2a30, shirt: WHITE, collar: 'tie', tie: 0xc22f4e, tieTilt: 0.26 },
   // T-shirt gris à manches longues retroussées, ni veste ni cravate.
-  poutou: { hair: 0x55402f, hairStyle: 'short', shirt: 0x7e868f, collar: 'tee', rolledSleeves: true, trousers: 0x33496b },
+  poutou: { hair: 0xaaa7a3, hairStyle: 'thinning', hairTop: 0xd2b5a0, glasses: 'thin', glassesColor: 0x4a4c55, glassesUp: true, shirt: 0x7e868f, collar: 'tee', rolledSleeves: true, trousers: 0x33496b },
   boutin: {
-    hair: 0xe3cfa2,
-    hairStyle: 'crop',
-    hairTilt: 0.1,
+    hair: 0x4d2c24,
+    hairStyle: 'curly',
+    glasses: 'rect',
+    glassesColor: 0x2a1815,
     shirt: 0x8fd0f5,
     collar: 'scarf',
     // Boutons du tailleur
@@ -131,13 +133,12 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
     },
   },
   lassalle: { hair: 0xaeada8, hairStyle: 'swept', shirt: WHITE, collar: 'open' },
-  cheminade: { hair: 0xeeeeee, hairStyle: 'short', glasses: 'thin', glassesColor: 0x6d7078, shirt: WHITE, collar: 'tie', tie: 0xc1440e, hat: 'bubble' },
+  cheminade: { hair: 0xd3d0ca, hairStyle: 'ruffled', glasses: 'thin', glassesColor: 0x6d7078, shirt: WHITE, collar: 'tie', tie: 0xc1440e, hat: 'bubble' },
   washington: { hair: 0xf3f1ea, hairStyle: 'powdered', shirt: WHITE, collar: 'jabot', trousers: BUFF, hat: 'tricorne', bodyAccessory: uniform },
   // Veste blanc cassé à revers, haut prune.
   royal: {
     hair: 0x4a2e20,
-    hairStyle: 'long',
-    hairTilt: 0.14,
+    hairStyle: 'longSwept',
     shirt: 0x7a1f4b,
     collar: 'blouse',
     trousers: 0xe4ddd2,
@@ -151,8 +152,9 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
   sarkozy: { hair: 0x33251c, hairStyle: 'side', shirt: WHITE, collar: 'tie', tie: 0x3f86d8, hat: 'headband' },
   // Veste de velours brune à coudières, gilet et chemise claire.
   bayrou: {
-    hair: 0x85705c,
-    hairStyle: 'swept',
+    hair: 0xcfccc7,
+    hairStyle: 'receded',
+    hairTop: 0xd3c5b8,
     shirt: 0xf6efdc,
     collar: 'tie',
     tie: 0xc8561c,
@@ -167,8 +169,7 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
   // Tailleur bleu, chemisier blanc, pochette aux deux tiers bleue.
   pecresse: {
     hair: 0xc99a58,
-    hairStyle: 'bob',
-    hairTilt: -0.1,
+    hairStyle: 'volumeBob',
     shirt: WHITE,
     collar: 'open',
     build: 0.92,
@@ -177,30 +178,18 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
       b.box(0x8fa3ea, 0.06, 0.04, 0.02, 0.145, 0.345, 0.168);
       b.box(WHITE, 0.03, 0.04, 0.02, 0.1, 0.345, 0.17);
     },
-    // Longueurs jusqu'au menton, par-dessus les oreilles
-    headAccessory: (b) => {
-      for (const s of [-1, 1]) {
-        b.sphere(0xc99a58, 0.13, s * 0.345, 0.22, -0.02, 0.62, 1.85, 1.15, 7, 5);
-        b.sphere(0xb98848, 0.12, s * 0.2, 0.1, -0.24, 1.3, 1.2, 0.8, 7, 5);
-      }
-    },
   },
   hamon: {
     hair: 0x32241b,
-    hairStyle: 'short',
-    hairTilt: 0.08,
+    hairStyle: 'brushed',
     shirt: 0xdcebf7,
     collar: 'open',
-    // Mèche relevée au-dessus du front
-    headAccessory: (b) => {
-      b.sphere(0x32241b, 0.13, -0.09, 0.6, 0.2, 1.2, 0.5, 0.7, 8, 5);
-      b.sphere(0x32241b, 0.12, 0.09, 0.61, 0.19, 1.2, 0.5, 0.75, 8, 5);
-    },
   },
   // Invité de plateau : micro-cravate et oreillette.
   dupontaignan: {
-    hair: 0x7c6a5a,
-    hairStyle: 'side',
+    hair: 0x84817d,
+    hairStyle: 'parted',
+    hairSide: 0xa5a29d,
     shirt: WHITE,
     collar: 'tie',
     tie: 0x3d6fc4,
