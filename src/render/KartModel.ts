@@ -316,6 +316,20 @@ export class KartModel {
     this.head.rotation.z = clamp(this.headRoll, -HEAD_MAX, HEAD_MAX);
   }
 
+  /** Relais : prend la place du modèle `from` sur le même kart ; `from` est rangé, masqué et prêt à resservir. */
+  takeOver(from: KartModel): void {
+    this.canopy.openness = from.canopy.openness;
+    this.canopy.roll = from.canopy.roll;
+    this.canopy.pitch = from.canopy.pitch;
+    this.canopy.mesh.visible = from.canopy.mesh.visible;
+    this.hasPrev = false;
+    this.root.visible = true;
+    this.setOpacity(from.opacity);
+    from.setOpacity(1);
+    from.root.visible = false;
+    from.look.park();
+  }
+
   /** Les géométries sont partagées (cache par personnage) : rien à libérer par instance. */
   dispose(): void {
     this.setOpacity(1);

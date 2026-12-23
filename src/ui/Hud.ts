@@ -10,7 +10,9 @@ import { PAUSE_ENTRIES } from './menuTexts';
 import { teamPoints } from '../core/teams';
 import { TeamBand, TeamBoard, TeamNotices } from './TeamHud';
 import { TEAM_TEXTS, teamChip } from './teamTexts';
-import type { GameEvent, ItemKind, RacerState } from '../core/types';
+import { RelaisHud, relaisResults } from './RelaisHud';
+import { RELAIS_TEXTS } from './relaisTexts';
+import type { CharacterDef, GameEvent, ItemKind, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
@@ -37,7 +39,7 @@ export const POPUP_TIME = 0.95;
 export const RECORD_BANNER_TIME = 2.2;
 
 /** Mode mobile actif (classe posée par src/mobile) : libellés tactiles au lieu des touches clavier. */
-function isTouchUi(): boolean {
+export function isTouchUi(): boolean {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
 }
 /** Texte clavier / tactile : l'un ou l'autre est affiché selon `html.mk-mobile` (CSS). */
@@ -232,6 +234,12 @@ export class Hud {
   private readonly teamTable: HTMLElement;
   private readonly driverButton: HTMLButtonElement;
   private teams = false;
+  /** Mode Relais : jauge, rôles, tableau final (HUD principal). */
+  readonly relais: RelaisHud | null;
+  private relaisOn = false;
+  private readonly relaisTable: HTMLElement;
+  /** Pilote dont le pouvoir est affiché : en relais, il change en course. */
+  private sigOwner = '';
   /** Joueurs de ce poste (karts 0..locals-1). */
   private locals = 1;
   private readonly resultsBody: HTMLElement;
@@ -349,6 +357,7 @@ export class Hud {
     // Un seul bandeau de score, même à deux sur un écran : celui du HUD principal.
     this.teamBand = secondary ? null : new TeamBand(layer);
     this.teamNotices = new TeamNotices(layer, (text, time) => this.popup(text, '#ffffff', time));
+    this.relais = secondary ? null : new RelaisHud(layer, items, this.itemSlot);
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.glideHint = el('div', 'hud-glide-hint hidden', layer);
     this.popupEl = el('div', 'hud-popup', layer);
@@ -394,6 +403,8 @@ export class Hud {
     this.teamTable = el('div', 'team-results hidden', rb);
     this.teamTable.dataset.testid = 'team-results';
     this.teamBoard = new TeamBoard(this.results, this.resultsTitle, this.teamTable);
+    this.relaisTable = el('div', 'relais-results hidden', rb);
+    this.relaisTable.dataset.testid = 'relais-results';
     const table = el('table', 'results-table', rb);
     this.resultsBody = el('tbody', '', table);
     this.resultsRecords = el('div', 'results-records', rb);
@@ -652,8 +663,12 @@ export class Hud {
     this.ranking.style.marginTop = html === null ? '' : '20px'; // le rappel GP allonge le bloc chrono
   }
 
+  private get replayLabel(): string {
+    return this.relaisOn ? RELAIS_TEXTS.replay : this.teams ? TEAM_TEXTS.replay : 'Rejouer';
+  }
+
   /** Libellés des 2 boutons du tableau final (Grand Prix : « Résultats du scrutin » / « Quitter »). */
-  setResultsLabels(first: string = this.teams ? TEAM_TEXTS.replay : 'Rejouer', second = 'Menu'): void {
+  setResultsLabels(first: string = this.replayLabel, second = 'Menu'): void {
     this.resultsButtons[0].textContent = first;
     // « second » = bouton Menu (dernier) — un bouton intermédiaire (« Revoir l'arrivée ») peut s'intercaler.
     this.resultsButtons[this.resultsButtons.length - 1].textContent = second;
@@ -668,10 +683,10 @@ export class Hud {
     if (mode === this.resultsOnline && racing === this.resultsRacing) return;
     const b = this.resultsButtons;
     if (mode === 'off') {
-      b[0].textContent = this.teams ? TEAM_TEXTS.replay : 'Rejouer';
+      b[0].textContent = this.replayLabel;
       if (b.length > 2) b[1].textContent = 'Revoir l’arrivée (R)';
       b[b.length - 1].textContent = 'Menu';
-      for (const x of b) x.classList.toggle('hidden', x === this.driverButton && !this.teams);
+      for (const x of b) x.classList.toggle('hidden', (x === this.driverButton && !this.teams && !this.relaisOn) || (x === b[1] && this.relaisOn));
     } else {
       const last = b[b.length - 1];
       b[0].textContent = racing ? 'Terminer pour tout le monde' : 'Relancer une course';
@@ -705,9 +720,9 @@ export class Hud {
 
   /**
    * Associe une nouvelle course : réinitialise caches, classement et tableau final. `locals` : joueurs de ce poste
-   * (karts 0..n-1) ; en ligne, les autres humains sont ailleurs.
+   * (karts 0..n-1) ; en ligne, les autres humains sont ailleurs. `crewed` : relais, deux joueurs sur le kart 0.
    */
-  bind(race: RaceManager, locals = race.humanIds.length): void {
+  bind(race: RaceManager, locals = race.humanIds.length, crewed = false): void {
     this.locals = locals;
     this.veil.clear();
     this.glideHintTime = 0;
@@ -738,18 +753,35 @@ export class Hud {
       if (!race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
       if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = race.teams ? TEAM_TEXTS.replay : 'Rejouer';
     }
+    if (this.relaisOn !== race.relais) {
+      this.relaisOn = race.relais;
+      this.resultsBox.classList.toggle('relais', race.relais);
+      this.relaisTable.classList.toggle('hidden', !race.relais);
+      this.resultsButtons[1].classList.toggle('hidden', race.relais || this.resultsOnline !== 'off');
+      this.driverButton.classList.toggle('hidden', !(race.teams || race.relais) || this.resultsOnline !== 'off');
+      this.driverButton.textContent = race.relais ? RELAIS_TEXTS.driver : TEAM_TEXTS.driver;
+      if (!race.relais && !race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
+      if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = this.replayLabel;
+    }
+    this.relais?.bind(race, crewed);
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
     this.teamNotices.bind(race, this.pid);
     this.popupLeft = 0;
-    const sig = (race.racers[this.pid] ?? race.player).character.signature;
-    this.splitHelp = race.humanIds.length > 1;
+    this.splitHelp = race.humanIds.length > 1 || crewed;
+    this.showSignature((race.racers[this.pid] ?? race.player).character);
+    this.sigHintTime = 0;
+    this.sigHint.classList.add('hidden');
+    this.hideResults();
+  }
+
+  /** Nom et pictogramme du pouvoir (au départ, puis à chaque relais). */
+  private showSignature(c: CharacterDef): void {
+    const sig = c.signature;
+    this.sigOwner = c.id;
     this.sigName.textContent = sig.name;
     this.sigIcon.innerHTML = signatureIconSvg(sig.icon, 26);
     this.sigHintText = sig.short ?? sig.name;
     this.sigHintKey = '';
-    this.sigHintTime = 0;
-    this.sigHint.classList.add('hidden');
-    this.hideResults();
   }
 
   /** Tutoriel : pas de tableau final (l'écran de fin du tutoriel le remplace). */
@@ -856,6 +888,9 @@ export class Hud {
         break;
       case 'lap':
         if (e.racerId === this.pid) this.popup(e.label ?? 'TOUR', '#ffffff');
+        break;
+      case 'relais':
+        if (e.relais) this.relais?.onStep(e.relais, race);
         break;
       case 'finish':
         if (e.racerId === this.pid) this.popup(`ARRIVÉE ! ${ordinal(race.racers[this.pid].rank)}`, '#ffd23f');
@@ -967,6 +1002,7 @@ export class Hud {
     }
 
     // Jauge de signature
+    if (player.character.id !== this.sigOwner) this.showSignature(player.character);
     const sw = `${(Math.min(1, player.signatureCharge) * 100).toFixed(0)}%`;
     if (sw !== c.sigW) this.sigFill.style.width = c.sigW = sw;
     const ready = player.signatureCharge >= 1;
@@ -1007,14 +1043,14 @@ export class Hud {
     // Mini-classement
     const o = race.order;
     let key = '';
-    for (let i = 0; i < o.length; i++) key += o[i] + ',';
+    for (let i = 0; i < o.length; i++) key += rankId(race.racers[o[i]]) + ',';
     if (key !== c.rankKey) {
       c.rankKey = key;
       for (let i = 0; i < o.length; i++) {
         const r = race.racers[o[i]];
         const row = this.rankRows[i];
-        if (this.rankShown[i] === o[i]) continue;
-        this.rankShown[i] = o[i];
+        if (this.rankShown[i] === rankId(r)) continue;
+        this.rankShown[i] = rankId(r);
         row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${shortName(r.character.name)}${humanTag(race, r.id)}`;
         row.classList.toggle('me', this.teams ? r.id < this.locals : r.isPlayer);
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
@@ -1104,6 +1140,12 @@ export class Hud {
       this.teamBoard.render(race, this.localRacers(race));
       return;
     }
+    if (this.relaisOn) {
+      const t = relaisResults(race);
+      if (this.resultsTitle.textContent !== t.title) this.resultsTitle.textContent = t.title;
+      if (this.relaisTable.innerHTML !== t.html) this.relaisTable.innerHTML = t.html;
+      return;
+    }
     let html = '';
     const o = race.order;
     for (let i = 0; i < o.length; i++) {
@@ -1126,6 +1168,11 @@ export class Hud {
     this.teamBoard.reset();
     this.results.classList.add('hidden');
   }
+}
+
+/** Clé d'une ligne du mini-classement : le kart, et en relais le pilote en piste. */
+function rankId(r: RacerState): number {
+  return r.relais ? r.id * 2 + r.relais.active : r.id;
 }
 
 /**

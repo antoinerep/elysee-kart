@@ -587,6 +587,11 @@ export class Input {
     return s.out;
   }
 
+  /** L'accélérateur du joueur `i` est-il tenu par le réglage « accélération automatique » ? */
+  autoGasOn(i: number): boolean {
+    return (this.slots[i]?.autoGas ?? false) && !this.autoGasSuspended;
+  }
+
   /** Une touche quelconque / bouton A est-il pressé (écran titre) ? */
   anyKeyHeld(): boolean {
     return this.keys.size > 0;

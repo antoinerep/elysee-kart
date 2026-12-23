@@ -13,12 +13,14 @@ import { RaceManager, type RaceOptions } from './RaceManager';
 import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { Kart } from '../physics/Kart';
-import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME } from '../physics/tuning';
+import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
 import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import { Minimap, type HazardLookup } from '../ui/Minimap';
 import { EmptyPools, KartBatch } from '../render/KartBatch';
+import { RelaisCast } from '../render/RelaisCast';
+import { RelaisCrew } from './relais';
 import { KartModel } from '../render/KartModel';
 import { NameTag } from '../render/NameTag';
 import { SpeechBubble } from '../render/SpeechBubble';
@@ -121,8 +123,9 @@ export interface StartRaceOptions {
   opponentIds?: string[];
   /** Manche de Grand Prix (sinon, le GP en cours est quitté). */
   grandPrix?: boolean;
-  /** Mode de jeu : course (défaut), Bataille « Débat télévisé » (src/battle, arène, ballons) ou Coalitions (4 contre 4, DESIGN §17, seul ou à deux sur un écran). */
-  mode?: 'race' | 'battle' | 'teams';
+  /** Mode de jeu : course (défaut), Bataille « Débat télévisé » (src/battle, arène, ballons) ou Coalitions (4 contre 4, DESIGN §17, seul ou à deux sur un écran),
+   * ou Relais (docs/mode-relais.md : `characterId2` = second pilote ; `players` 2 = deux joueurs sur le même kart, en plein écran). */
+  mode?: 'race' | 'battle' | 'teams' | 'relais';
   /** Coalitions : camp choisi par le joueur (défaut « Peu importe » ; ignoré si son pilote a un camp). */
   team?: TeamChoice;
   /** Coalitions à deux : camp choisi par J2. */
@@ -298,6 +301,9 @@ export class Game {
   readonly unsubscribeSubtitles: () => void;
   private readonly bubbleActive = (i: number): boolean => this.bubbles[i]?.active ?? false;
   private lastRaceOpts: RaceOptions | null = null;
+  /** Relais : visuels des pilotes qui attendent ; à deux, partage des commandes du kart 0. */
+  private cast: RelaisCast | null = null;
+  crew: RelaisCrew | null = null;
   private virtualInput: KartInput | null = null;
   /** Écran partagé : input virtuel du joueur 2 (tests). */
   private virtualInput2: KartInput | null = null;
@@ -424,7 +430,7 @@ export class Game {
       else this.toMenu();
     };
     // Replay et photo : course solo. En ligne : pas de « Recommencer », « Quitter la course » ramène au salon.
-    this.hud.pauseAvailable = (c) => (c === 'review' || c === 'photo' ? this.canReplay() : c === 'restart' ? !this.net : true);
+    this.hud.pauseAvailable = (c) => (c === 'review' ? this.canReplay() : c === 'photo' ? this.canPhoto() : c === 'restart' ? !this.net : true);
     this.hud.onResultsChoice = (c) =>
       this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.leaveResults(c);
     // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
@@ -792,7 +798,10 @@ export class Game {
       for (const m of this.models) m.dispose();
       for (const t of this.tags) t?.dispose();
       for (const b of this.bubbles) b.dispose();
+      this.cast?.dispose();
     }
+    this.cast = opts.relais ? new RelaisCast() : null;
+    this.crew = opts.relais?.crew ? new RelaisCrew() : null;
     this.race = new RaceManager(this.scene, this.track, opts, {
       createBotBrain: opts.rules && this.battle ? this.battle.botFactory : this.deps.createBotBrain,
       createItemSystem: itemFactory ?? this.deps.createItemSystem,
@@ -815,7 +824,18 @@ export class Game {
     this.powerBoost = [];
     const sp = signaturePower(this.race.player.character);
     this.telegraph.setSignature(opts.demo ? undefined : sp.telegraph, FAMILY_COLORS[sp.family]);
+    const sp2 = this.race.player.relais && signaturePower(this.race.player.relais.drivers[1]);
+    if (sp2) this.telegraph.setSpare(sp2.telegraph, FAMILY_COLORS[sp2.family]);
     for (const r of this.race.racers) {
+      if (this.cast && r.relais) {
+        const c = r.relais.drivers[1];
+        const look = { model: new KartModel(c, { outline: r.isPlayer }), tag: r.isPlayer ? null : new NameTag(c, {}), bubble: new SpeechBubble() };
+        if (this.track.environment?.headlights) attachHeadlights(look.model.root);
+        if (look.tag) look.model.root.add(look.tag.sprite);
+        look.model.root.add(look.bubble.sprite);
+        this.scene.add(look.model.root);
+        this.cast.add(look);
+      }
       const m = new KartModel(r.character, { outline: r.isPlayer && !opts.demo, team: r.team });
       if (this.track.environment?.headlights) attachHeadlights(m.root); // Variantes (agent-track-artist) : nuit
       // Écran partagé : tout le monde a une étiquette (celle d'un joueur est masquée dans SA vue seulement).
@@ -847,13 +867,14 @@ export class Game {
     }
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
-    this.kartBatch = new KartBatch(this.scene, this.models);
+    const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
+    this.kartBatch = new KartBatch(this.scene, models);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.cameraRig.attach(this.race.playerKart);
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
-    this.hud.bind(this.race, this.localPlayers);
+    this.hud.bind(this.race, this.localPlayers, this.crew !== null);
     if (this.localPlayers > 1) this.hud2.bind(this.race, this.localPlayers);
     // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
     this.applyKeyLabels();
@@ -893,7 +914,7 @@ export class Game {
     // Perf : passes de rendu sans re-sélection de programme par draw (DoubleSide transparent, ombres instanciées),
     // puis préchauffage des shaders (objets masqués, karts estompés) → pas de saccade à la 1re apparition.
     optimizeRenderPasses(this.scene);
-    warmupShaders(this.renderer, this.scene, this.cameraRig.camera, this.models);
+    warmupShaders(this.renderer, this.scene, this.cameraRig.camera, models);
   }
 
   private sfx(type: AudioEventType, level?: number): void {
@@ -913,10 +934,11 @@ export class Game {
     const tt = o.timeTrial ?? null;
     if (tt) o = { ...o, players: 1, bots: 0, laps: TT_LAPS, difficulty: TT_DIFFICULTY, trackId: tt.friendGhost?.trackId ?? o.trackId };
     const teams = o.mode === 'teams';
+    const relais = o.mode === 'relais';
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
-    const p2 = duo ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
+    const p2 = duo && !relais ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => c.unlocked && c.id !== p1)?.id) : undefined;
     const opts: RaceOptions = {
       playerCharacterId: p1,
       difficulty: o.difficulty ?? '150cc',
@@ -928,9 +950,10 @@ export class Game {
       opponentIds: o.opponentIds,
       botSpeedMult: o.botSpeedMult,
       teams: teams ? (p2 ? [o.team ?? 'auto', o.team2 ?? 'auto'] : [o.team ?? 'auto']) : undefined,
+      relais: relais ? { partnerId: o.characterId2 ?? '', crew: duo } : undefined,
     };
     this.localPlayers = p2 ? 2 : 1;
-    this.input.setPlayerCount(this.localPlayers);
+    this.input.setPlayerCount(duo ? 2 : 1); // relais à deux : une seule vue, deux commandes
     this.hud2.showRace(this.localPlayers > 1);
     this.lastRaceOpts = opts;
     this.buildRace(opts, tt ? this.ghosts.itemFactory() : undefined);
@@ -940,8 +963,8 @@ export class Game {
       this.hud.setLapRecord(null);
       this.assists.reset();
     } else {
-      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1 && !teams, this.hud);
-      this.beginRecords(this.localPlayers, !teams);
+      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1 && !teams && !relais, this.hud);
+      this.beginRecords(this.localPlayers, !teams && !relais);
     }
     this.mode = 'race';
     this.started = true;
@@ -957,7 +980,7 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
-    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : relais ? 'relais' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
   }
 
   /** Course du tutoriel : entraînement seul sur le circuit d'essai, ou mini-course d'un tour contre 3 bots lents. */
@@ -1018,17 +1041,20 @@ export class Game {
       grandPrix: this.gp.racing,
       // « Nouveau scrutin » : mêmes camps (un « Peu importe » garde celui qu'il a reçu), bots et graine retirés au sort.
       ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team, team2: this.race.racers[1]?.team } : {}),
+      // « Nouveau relais » : mêmes pilotes dans le même ordre, nouveaux duos adverses.
+      ...(o.relais ? { mode: 'relais' as const, characterId2: this.race.player.relais?.drivers[1].id, players: o.relais.crew ? 2 : 1 } : {}),
     });
   }
 
-  /** Sortie du tableau final. Coalitions : « Changer de pilote » ouvre le choix du pilote, « Menu » celui du mode. */
+  /** Sortie du tableau final. Coalitions et Relais : « Changer de pilote » ouvre le choix du pilote, « Menu » celui du mode. */
   private leaveResults(c: ResultsChoice): void {
-    const teams = this.race.teams;
-    const duo = this.localPlayers > 1;
+    const own = this.race.teams || this.race.relais;
+    const duo = this.localPlayers > 1 || this.crew !== null;
+    const picks = duo || this.race.relais;
     this.toMenu();
-    if (!teams) return;
+    if (!own) return;
     if (c === 'menu') this.menus.show(duo ? 'party' : 'play');
-    else if (duo) this.menus.restartDrivers();
+    else if (picks) this.menus.restartDrivers();
   }
 
   /**
@@ -1145,14 +1171,27 @@ export class Game {
     return k ? this.assists.apply(i, raw, k, getA11yPrefs().players[i], FIXED_DT) : raw;
   }
 
-  /** `keep` faux (Coalitions) : aides signalées, mais aucun record lu ni écrit (DESIGN §17.9). */
+  /** Relais à deux : les deux entrées n'en font qu'une, avec les aides de celui qui conduit. */
+  private crewInput(crew: RelaisCrew, a: KartInput, b: KartInput): KartInput {
+    const race = this.race;
+    const active = race.player.relais?.active ?? 0;
+    const was = crew.driver;
+    const zone = race.handoffOf(0)?.zone ?? false;
+    const raw = crew.combine(a, b, active, zone, FIXED_DT, this.input.autoGasOn(active));
+    if (crew.blocked) this.hud.relais?.blocked();
+    if (crew.driver !== was) this.applyKeyLabels();
+    if (race.isAutopilot(0)) return raw;
+    return this.assists.apply(crew.driver, raw, race.karts[0], getA11yPrefs().players[crew.driver], FIXED_DT);
+  }
+
+  /** `keep` faux (Coalitions, Relais) : aides signalées, mais aucun record lu ni écrit (DESIGN §17.9). */
   private beginRecords(humans: number, keep = true): void {
     const race = this.race;
     const list: { racerId: number; characterId: string; assisted?: boolean }[] = [];
     this.assists.reset();
     for (let i = 0; i < humans && i < race.racers.length; i++) {
       // Accessibilité : humain local avec aide → icône à côté du nom + records marqués « assisté ».
-      race.assisted[i] = isAssisted(i);
+      race.assisted[i] = isAssisted(i) || (this.crew !== null && isAssisted(1));
       list.push({ racerId: i, characterId: race.racers[i].character.id, assisted: race.assisted[i] });
     }
     if (!keep) {
@@ -1407,6 +1446,7 @@ export class Game {
   setPaused(v: boolean): void {
     this.paused = v;
     if (!v) this.closeSettings();
+    if (!v) this.race.handoffOf(0)?.hold(); // relais : l'appui qui referme la pause n'est pas celui du témoin
     this.activity.wake(WAKE_PAUSE_S);
     this.hud.showPause(v);
     this.audio.setPaused(v);
@@ -1483,7 +1523,14 @@ export class Game {
   /** Touches réellement attribuées (objet / signature / replacer) affichées par chaque HUD. */
   private applyKeyLabels(): void {
     const cfg = getKeyConfig();
-    if (this.localPlayers > 1) {
+    const crew = this.crew;
+    if (crew) {
+      // Une seule vue : touches de celui qui conduit ; la touche Objet de chacun est montrée par RelaisHud.
+      const b = [bindingsFor('p1', cfg), bindingsFor('p2', cfg)];
+      const d = b[crew.driver];
+      this.hud.setKeyLabels(keyLabel(b[crew.holder].item[0]), keyLabel(d.signature[0]), keyLabel(d.reset[0]), keyLabel(d.drift[0]), keyLabel(d.down[0]));
+      if (this.hud.relais) for (let p = 0; p < 2; p++) this.hud.relais.keys[p] = keyLabel(b[p].item[0]);
+    } else if (this.localPlayers > 1) {
       const b1 = bindingsFor('p1', cfg);
       const b2 = bindingsFor('p2', cfg);
       this.hud.setKeyLabels(keyLabel(b1.item[0]), keyLabel(b1.signature[0]), keyLabel(b1.reset[0]), keyLabel(b1.drift[0]), keyLabel(b1.down[0]));
@@ -1491,6 +1538,7 @@ export class Game {
     } else {
       const b = bindingsFor('solo', cfg);
       this.hud.setKeyLabels(keyLabel(b.item[0]), keyLabel(b.signature[0]), keyLabel(b.reset[0]), keyLabel(b.drift[0]), keyLabel(b.down[0]));
+      if (this.hud.relais) this.hud.relais.keys[0] = keyLabel(b.item[0]);
     }
   }
 
@@ -1689,15 +1737,21 @@ export class Game {
     const race = this.race;
     const inRace = this.mode === 'race';
     const duo = inRace && this.localPlayers > 1;
+    const crew = inRace ? this.crew : null;
+    if (crew?.driver === 1) resetPressed = reset2Pressed; // relais à deux : celui qui conduit replace le kart
     input.setAirborne(race.playerKart.airborne);
+    if (crew) {
+      input.setAirborne(race.playerKart.airborne, 1);
+      input.setGliding(race.playerKart.gliding || race.playerKart.glideClosed, 1);
+    }
     if (duo) input.setAirborne(race.karts[1].airborne, 1);
     input.setGliding(race.playerKart.gliding || race.playerKart.glideClosed);
     if (duo) input.setGliding(race.karts[1].gliding || race.karts[1].glideClosed, 1);
     const virtual = inRace ? this.virtualInput : null;
-    const virtual2 = duo ? this.virtualInput2 : null;
+    const virtual2 = duo || crew ? this.virtualInput2 : null;
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
-    const polled2 = duo ? input.getInput(1) : null;
+    const polled2 = duo || crew ? input.getInput(1) : null;
     if (inRace && pausePressed && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.touchSettings.open && !this.settingsHub.open && !this.controls.open && !this.modalOpen()) {
       this.setPaused(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
@@ -1732,13 +1786,13 @@ export class Game {
       let steps = 0;
       while (this.acc >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
         // Accessibilité : aides à la conduite appliquées à l'input (aussi envoyé tel quel en ligne).
-        const ain = this.assistInput(0, inp);
+        const ain = crew && inp2 ? this.crewInput(crew, inp, inp2) : this.assistInput(0, inp);
         if (duo) this.otherInputs[0] = inp2 ? this.assistInput(1, inp2) : null;
         if (net) net.step(FIXED_DT, ain, duo ? this.otherInputs[0] : null);
         else {
           race.step(FIXED_DT, ain, duo ? this.otherInputs : undefined);
           this.ghosts.afterStep(race, FIXED_DT);
-          if (inRace && !duo) this.replay.step(FIXED_DT, race);
+          if (inRace && !duo && !race.relais) this.replay.step(FIXED_DT, race);
         }
         this.acc -= FIXED_DT;
         steps++;
@@ -1757,7 +1811,7 @@ export class Game {
       this.time += dt;
       race.drainEvents((e) => {
         net?.onRaceEvent(e);
-        if (inRace && !net && !duo) this.replayEvent(e);
+        if (inRace && !net && !duo && !race.relais) this.replayEvent(e);
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
@@ -1829,6 +1883,7 @@ export class Game {
       if (i === 0) playerYaw = yaw;
       if (i < 2) this.yaws[i] = yaw;
       this.allYaws[i] = yaw;
+      if (this.cast?.sync(i, cur.racers[i], this.models, this.tags, this.bubbles)) this.driverChanged(i, rp);
       const m = this.models[i];
       m.update(k, rp, yaw, vdt);
       const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
@@ -1905,7 +1960,12 @@ export class Game {
     focusShadow(this.sun, shadowAt, splitView ? null : this.cameraRig.camera.getWorldDirection(_camFwd));
 
     if (this.mode === 'race' && !this.gp.overlayOpen) {
-      this.hud.gamepad = splitView ? this.input.padOf(0) !== null : this.input.gamepadName !== '';
+      this.hud.gamepad = splitView ? this.input.padOf(0) !== null : crew ? this.input.padOf(crew.driver) !== null : this.input.gamepadName !== '';
+      if (this.hud.relais && cur.relais) {
+        this.hud.relais.pads[0] = crew ? this.input.padOf(0) !== null : this.hud.gamepad;
+        this.hud.relais.pads[1] = this.input.padOf(1) !== null;
+        this.hud.relais.update(playing ? dt : 0, cur, crew);
+      }
       this.hud.update(dt, cur, this.stats.fps);
       if (splitView) {
         this.hud2.gamepad = this.input.padOf(1) !== null;
@@ -1932,6 +1992,14 @@ export class Game {
     if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart + this.gpu.ms, this.limiter.budgetMs);
   }
 
+  /** Relais : le visuel du kart `i` vient de changer de pilote. Références échangées seulement, et un nuage de confettis. */
+  private driverChanged(i: number, at: THREE.Vector3): void {
+    this.minimap.swapDriver(i);
+    if (i === 0) this.telegraph.swapSignature();
+    else this.botEngines[i - 1].maxSpeed = this.race.karts[i].vmax;
+    if (i === 0 || at.distanceToSquared(this.cameraRig.camera.position) < FX_NEAR * FX_NEAR) this.particles.confetti(at, RELAIS_SWAP_FX_TIME);
+  }
+
   /** Aperçus 3D du pilote et de l'Atelier : seulement quand ils sont visibles. */
   private renderPreviews(dt: number, plan: FramePlan): void {
     if (!plan.previews) return;
@@ -1952,8 +2020,13 @@ export class Game {
 
   // ───────────────────────── Replay instantané & mode photo (src/replay) ─────────────────────────
 
-  /** Replay / photo disponibles : course solo hors ligne (pas en écran partagé). */
+  /** Replay disponible : comme la photo, sauf en relais (l'enregistrement ne sait pas qui conduisait). */
   private canReplay(): boolean {
+    return this.canPhoto() && !this.race.relais;
+  }
+
+  /** Photo disponible : course solo hors ligne (pas en écran partagé). */
+  private canPhoto(): boolean {
     return this.mode === 'race' && !this.net && this.localPlayers === 1 && !this.tutorial.active;
   }
 
@@ -2008,7 +2081,7 @@ export class Game {
   /** Mode photo (F / pause) : jeu figé, caméra libre autour du kart du joueur. */
   openPhoto(): boolean {
     if (this.replay.photo.open) return false;
-    if (!this.canReplay()) {
+    if (!this.canPhoto()) {
       this.hud.toast('Mode photo : course solo uniquement');
       return false;
     }

@@ -17,17 +17,19 @@ import type {
   KartInput,
   RaceContext,
   RacerState,
+  RelaisStep,
   TeamChoice,
   TeamId,
   TrackData,
 } from './types';
-import { Kart } from '../physics/Kart';
+import { deriveKartParams, Kart, type KartParams } from '../physics/Kart';
 import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/collisions';
 import { updateSlipstream } from '../physics/slipstream';
 import * as T from '../physics/tuning';
-import { CHARACTERS, getCharacter, pickOpponents } from '../data/characters';
+import { CHARACTERS, findCharacter, getCharacter, pickOpponents } from '../data/characters';
 import { mulberry32 } from './rng';
 import { composeTeams, teamGrid } from './teams';
+import { composeRelais, relaisDraw, RelaisHandoff, relaisLaps, relaisPartner } from './relais';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
 import { CoinSystem } from '../coins/CoinSystem';
 import { humanColor } from './humans';
@@ -87,6 +89,11 @@ export interface RaceOptions {
    * alors `opponentIds`, dans l'ordre. Prioritaire sur `teams`.
    */
   fixedTeams?: readonly TeamId[];
+  /**
+   * Mode Relais (docs/mode-relais.md, src/core/relais.ts) — second pilote du joueur. Présent = 8 équipes de deux pilotes,
+   * un seul humain, 2 ou 4 tours (`bots`, `coPlayerCharacterIds` et `opponentIds` ignorés). Absent = course normale.
+   */
+  relais?: { partnerId: string; /** Deux joueurs sur le kart (src/core/relais.ts, `RelaisCrew`). */ crew?: boolean };
 }
 
 /**
@@ -125,6 +132,8 @@ interface RacerInternal {
   estimated: boolean;
   /** Sens inverse (src/core/wrongWay.ts). */
   wrongWay: WrongWayState;
+  /** Relais : témoin, paramètres et cerveaux des deux pilotes, prêts d'avance ; null dans les autres modes. */
+  relais: { handoff: RelaisHandoff; params: [KartParams, KartParams]; brains: [BotBrain | null, BotBrain | null]; respawns: number } | null;
 }
 
 const NEUTRAL: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false };
@@ -209,16 +218,21 @@ export class RaceManager {
   readonly pack: PackController | null;
   /** Mode Coalitions : chaque concurrent a un `team`. */
   readonly teams: boolean;
+  /** Mode Relais : chaque concurrent a un `relais`. */
+  readonly relais: boolean;
+  private readonly drawPass: () => boolean;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
     this.track = track;
     this.difficulty = opts.difficulty;
-    this.laps = opts.laps ?? T.RACE_LAPS;
+    this.relais = opts.relais !== undefined;
+    this.laps = this.relais ? relaisLaps(opts.laps) : (opts.laps ?? T.RACE_LAPS);
     this.demo = opts.demo ?? false;
     this.rules = opts.rules ?? null;
     this.botSpeedMult = opts.botSpeedMult ?? 1;
     const seed = opts.seed ?? 1234;
     this.rng = mulberry32(seed);
+    this.drawPass = relaisDraw(seed, opts.difficulty);
     const makeBrain = deps.createBotBrain ?? createStubBotBrain;
     const makeItems = deps.createItemSystem ?? createStubItemSystem;
 
@@ -247,13 +261,14 @@ export class RaceManager {
     // Concurrents : humains = ids 0..h-1, bots = ids h..n-1. Bots sur les slots 0..b-1, humains derrière.
     const player = getCharacter(opts.playerCharacterId);
     const humanChars: CharacterDef[] = [player];
-    for (const cid of opts.coPlayerCharacterIds ?? []) {
+    const crews = opts.relais ? composeRelais(player, relaisPartner(player, opts.relais.partnerId, CHARACTERS, findCharacter), seed) : null;
+    for (const cid of crews ? [] : (opts.coPlayerCharacterIds ?? [])) {
       if (humanChars.length >= T.RACE_RACERS) break;
       humanChars.push(getCharacter(cid));
     }
     const humans = humanChars.length;
     for (let h = 0; h < humans; h++) this.humanIds.push(h);
-    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.teams || opts.fixedTeams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
+    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, crews || opts.teams || opts.fixedTeams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
     const lineup = opts.fixedTeams
       ? { teams: opts.fixedTeams, bots: (opts.opponentIds ?? []).map(getCharacter) }
       : opts.teams
@@ -263,7 +278,7 @@ export class RaceManager {
     const humanSet = new Set(humanChars.map((c) => c.id));
     const forced = (opts.opponentIds ?? []).filter((id, i, a) => !humanSet.has(id) && a.indexOf(id) === i && CHARACTERS.some((c) => c.id === id)).map(getCharacter);
     // Tirage : graine de la course + ensemble des humains (jamais leur ordre), donc la même liste sur tous les postes en ligne.
-    const opponents = lineup ? lineup.bots : [...forced, ...pickOpponents([...humanSet, ...forced.map((c) => c.id)], botCount, opts.seed)].slice(0, botCount);
+    const opponents = crews ? crews.slice(1).map((c) => c.drivers[0]) : lineup ? lineup.bots : [...forced, ...pickOpponents([...humanSet, ...forced.map((c) => c.id)], botCount, opts.seed)].slice(0, botCount);
     const total = botCount + humans;
     const grid = track.gridSlots && track.gridSlots.length >= total ? track.gridSlots : computeFallbackGrid(track, total);
     // Plusieurs humains : ils partent en dernier, dans un ordre tiré au sort (DESIGN §12.1). Solo : aucun tirage.
@@ -299,6 +314,7 @@ export class RaceManager {
         ...(label ? { displayName: label.name, displayColor: label.color } : {}),
         character: ch,
         ...(lineup ? { team: lineup.teams[id] } : {}),
+        ...(crews ? { relais: crews[id] } : {}),
         kart,
         input: { ...NEUTRAL },
         lap: 1,
@@ -343,7 +359,18 @@ export class RaceManager {
         lastLanding: 0,
         estimated: false,
         wrongWay: createWrongWayState(),
+        relais: null,
       });
+      if (crews) {
+        const [a, b] = crews[id].drivers;
+        const second = brain ? makeBrain({ difficulty: opts.difficulty, lineOffset, seed: seed + id * 7919 + RELAIS_BRAIN_SALT, skill: baseSkill }) : null;
+        this.internals[id].relais = {
+          handoff: new RelaisHandoff(),
+          params: [deriveKartParams(a.stats, opts.difficulty), deriveKartParams(b.stats, opts.difficulty)],
+          brains: [brain, second],
+          respawns: kart.respawnCount,
+        };
+      }
       if (crossed) racer.nextCheckpoint = this.firstGateAfter(t);
       this.order.push(id);
       this.forcedItem.push(0);
@@ -493,6 +520,7 @@ export class RaceManager {
       if (this.forcedItem[i] > 0) r.input.useItem = this.forcedItem[i]-- < FORCE_USE_STEPS;
       if (this.forcedSig[i] > 0) r.input.useSignature = this.forcedSig[i]-- < FORCE_USE_STEPS;
     }
+    if (this.relais && ctx.phase === 'racing') this.stepRelais(dt, playerInput);
     this.rules?.beforePhysics(dt);
 
     // Départ turbo (A1) : instant du dernier appui sur l'accélérateur pendant le compte à rebours (joueur ET bots).
@@ -600,6 +628,70 @@ export class RaceManager {
     }
   }
 
+  /** Témoin du concurrent `id` (jauge, bouton tactile, tests) ; null hors du mode Relais. */
+  handoffOf(id: number): RelaisHandoff | null {
+    return this.internals[id]?.relais?.handoff ?? null;
+  }
+
+  /**
+   * Relais : annonce, zone et essai de chacun, avant la physique. Dans la zone, la touche Objet n'atteint jamais l'objet.
+   * L'appui du joueur est lu à la source, même quand un bot tient le volant à sa place (tests).
+   */
+  private stepRelais(dt: number, playerInput: KartInput): void {
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const it = this.internals[i];
+      const rl = it.relais;
+      if (!rl) continue;
+      const k = it.kart;
+      const h = rl.handoff;
+      if (k.respawnCount !== rl.respawns) {
+        rl.respawns = k.respawnCount;
+        h.respawn();
+      }
+      const ready = it.crossedStart && r.nextCheckpoint === 0 && k.respawnTime <= 0;
+      const last = r.finished || r.lap >= this.laps;
+      const step = h.update(dt, r.lap * this.track.length - r.progress, k.speed, last, ready, this.isHuman(i) && playerInput.useItem);
+      if (step) this.relaisEvent(r, step);
+      if (h.masked) r.input.useItem = false;
+      if (h.boostHold > 0) this.relaisBoost(it, h, dt);
+    }
+  }
+
+  private relaisEvent(r: RacerState, step: RelaisStep): void {
+    if (step === 'ok' && r.relais) r.relais.success++;
+    if (r.isPlayer) this.onEvent({ type: 'relais', racerId: r.id, relais: step });
+  }
+
+  /** Turbo du témoin : tout de suite, ou dès que le kart est au sol et maîtrisé. */
+  private relaisBoost(it: RacerInternal, h: RelaisHandoff, dt: number): void {
+    const k = it.kart;
+    if (h.takeBoost(dt, k.grounded && !k.disabled && k.rocketTime <= 0 && k.respawnTime <= 0)) k.applyBoost(T.RELAIS_BOOST_DURATION, T.RELAIS_BOOST_MULT);
+  }
+
+  /** Fin d'un tour, sauf le dernier : le relayeur prend le kart. Références échangées, aucune allocation hors événements. */
+  private passRelais(r: RacerState, it: RacerInternal): void {
+    const s = r.relais;
+    const rl = it.relais;
+    if (!s || !rl) return;
+    const from = rl.brains[s.active];
+    const to = s.active === 0 ? 1 : 0;
+    s.active = to;
+    s.passes++;
+    r.character = s.drivers[to];
+    it.kart.setStats(r.character.stats, rl.params[to]);
+    if (this.isHuman(r.id)) {
+      const auto = this.autopilots[r.id];
+      auto.resume?.(r, auto);
+    } else {
+      it.brain = rl.brains[to];
+      it.brain?.resume?.(r, from);
+    }
+    const res = rl.handoff.cross(this.isHuman(r.id) ? undefined : this.drawPass());
+    if (res) this.relaisEvent(r, res);
+    this.relaisBoost(it, rl.handoff, 0);
+  }
+
   private updateCheckpoints(): void {
     const gates = this.gates;
     const n = gates.length;
@@ -667,6 +759,7 @@ export class RaceManager {
       if (r.isPlayer && this.allHumansFinished()) this.playerFinishTime = now;
     } else {
       this.onEvent({ type: 'lap', racerId: r.id, label: r.lap === this.laps ? 'DERNIER TOUR !' : `TOUR ${r.lap}/${this.laps}` });
+      if (it.relais) this.passRelais(r, it);
     }
   }
 
@@ -777,6 +870,9 @@ export class RaceManager {
 
 /** Durée (pas fixes) d'un appui forcé par `forceUse`. */
 const FORCE_USE_STEPS = 6;
+
+/** Relais : décale la graine du second pilote de chaque bot. */
+const RELAIS_BRAIN_SALT = 15485863;
 
 function ahead(a: RacerState, b: RacerState): boolean {
   if (a.finished !== b.finished) return a.finished;

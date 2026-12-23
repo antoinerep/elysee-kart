@@ -4,6 +4,8 @@
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
 import type { CharacterDef, Difficulty, TeamChoice, TrackVariantId } from '../core/types';
+import { RELAIS_LAP_CHOICES, RELAIS_LAPS_DEFAULT } from '../physics/tuning';
+import { RELAIS_TEXTS } from './relaisTexts';
 import { campOf, duoAllied, resolveChoice, TEAM_CHOICES } from '../core/teams';
 import { TEAM_CHEVRONS, TEAM_NAMES, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { MenuAction } from '../core/Input';
@@ -75,7 +77,7 @@ export interface MenuSelection {
   /** Variante du circuit (agent-track-artist), `'normal'` par défaut. */
   variant?: TrackVariantId;
   difficulty: Difficulty;
-  /** v0.2.3 — Nombre de tours (1 / 3 / 5), persisté dans localStorage. */
+  /** v0.2.3 — Nombre de tours (1 / 3 / 5 ; relais : 2 / 4), persisté dans localStorage. */
   laps: number;
   /** Joueurs locaux : 1 = solo, 2 = écran partagé. */
   players: number;
@@ -85,7 +87,7 @@ export interface MenuSelection {
   timeTrial?: boolean;
   ghost?: TimeTrialGhostChoice;
   /** Mode Bataille « Débat télévisé » (src/battle) : arène, ballons ; circuit et tours ignorés. */
-  mode?: 'race' | 'battle' | 'teams';
+  mode?: 'race' | 'battle' | 'teams' | 'relais'; // relais : `characterId2` = second pilote, même à un joueur
   /** Coalitions : camp choisi (`'auto'` = « Peu importe ») ; sans effet pour un pilote à camp imposé. */
   team?: TeamChoice;
   /** Coalitions à deux sur un écran : camp de J2. */
@@ -112,6 +114,16 @@ const TITLE_TIP_MS = 6000;
 /** v0.2.3 — Choix « Tours » de l'écran circuit (défaut 3 = RACE_LAPS). */
 export const LAP_CHOICES: readonly number[] = [1, 3, 5];
 export const LAPS_STORAGE_KEY = 'elysee-kart.laps';
+export const RELAIS_LAPS_STORAGE_KEY = 'elysee-kart.relais-laps';
+
+function loadRelaisLaps(): number {
+  try {
+    const v = Number(localStorage.getItem(RELAIS_LAPS_STORAGE_KEY));
+    return RELAIS_LAP_CHOICES.includes(v) ? v : RELAIS_LAPS_DEFAULT;
+  } catch {
+    return RELAIS_LAPS_DEFAULT;
+  }
+}
 
 function loadLaps(): number {
   try {
@@ -234,6 +246,13 @@ export class Menus {
   private battleMode = false;
   /** Coalitions choisi (DESIGN §17) : camp affiché, sélecteur pour un pilote sans boussole. */
   private teamMode = false;
+  /** Relais (docs/mode-relais.md) : deux pilotes à choisir, même seul ; ses tours sont mémorisés à part. */
+  private relaisMode = false;
+  private relaisLapSel = Math.max(0, RELAIS_LAP_CHOICES.indexOf(loadRelaisLaps()));
+  private readonly relaisLapButtons: HTMLElement[] = [];
+  private get twoPicks(): boolean {
+    return this.players > 1 || this.relaisMode;
+  }
   private teamSel: TeamChoice = 'auto';
   /** À deux : camp validé par J1 (`teamSel` est alors celui de J2). */
   private teamSel1: TeamChoice = 'auto';
@@ -382,16 +401,17 @@ export class Menus {
     const play = hub('play', PLAY_TITLE);
     card(play, 'race', 'solo-btn', PLAY_ENTRIES.race, () => this.pickDriver(1));
     card(play, 'gp', 'gp-btn', PLAY_ENTRIES.gp, () => {
-      this.battleMode = this.ttMode = this.teamMode = false;
+      this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false;
       this.onGrandPrix?.();
     });
     card(play, 'timeTrial', 'tt-btn', PLAY_ENTRIES.timeTrial, () => this.pickDriver(1, 'timeTrial'));
     card(play, 'battle', 'battle-btn', PLAY_ENTRIES.battle, () => {
-      this.battleMode = this.ttMode = this.teamMode = false;
+      this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false;
       this.gpPick = null;
       this.show('battle');
     });
     card(play, 'teams', 'teams-btn', PLAY_ENTRIES.teams, () => this.pickDriver(1, 'teams'));
+    card(play, 'relais', 'relais-btn', PLAY_ENTRIES.relais, () => this.pickDriver(1, 'relais'));
     card(play, 'tutorial', 'tutorial-btn', PLAY_ENTRIES.tutorial, () => this.startTutorial());
     // Une seule ligne d'astuce, tournante (le tableau des commandes vit dans « Commandes » et l'aide H).
     this.playTip = el('p', 'tip hub-tip', play.box);
@@ -399,6 +419,7 @@ export class Menus {
     const party = hub('party', PARTY_TITLE);
     card(party, 'duo', 'duo-btn', PARTY_ENTRIES.duo, () => this.pickDriver(2));
     card(party, 'teams', 'teams-duo-btn', PARTY_ENTRIES.teams, () => this.pickDriver(2, 'teams'));
+    card(party, 'relais', 'relais-duo-btn', PARTY_ENTRIES.relais, () => this.pickDriver(2, 'relais'));
     card(party, 'online', 'online-btn', PARTY_ENTRIES.online, () => this.onOnline?.());
 
     const options = hub('options', OPTIONS_TITLE);
@@ -650,6 +671,19 @@ export class Menus {
       onPress(b, pick);
       this.lapButtons.push(b);
     });
+    const rrow = el('div', 'diff-row relais-laps-row hidden', tbox, '<span>Tours</span>');
+    RELAIS_LAP_CHOICES.forEach((n, i) => {
+      const b = el('div', 'diff-btn relais-lap-btn', rrow, RELAIS_TEXTS.laps(n));
+      const pick = (): void => {
+        this.trackRow = 2;
+        this.selectRelaisLaps(i);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+      this.relaisLapButtons.push(b);
+    });
+    this.selectRelaisLaps(this.relaisLapSel);
     this.ghostRow = el('div', 'diff-row ghost-row hidden', tbox, '<span>Fantôme</span>');
     GHOST_CHOICES.forEach((g, i) => {
       const b = el('div', 'diff-btn ghost-btn', this.ghostRow as HTMLElement, g.label);
@@ -686,13 +720,14 @@ export class Menus {
       trackId: this.tracks[this.trackSel]?.id ?? 'test',
       variant: this.variantOf(this.tracks[this.trackSel]),
       difficulty: DIFFICULTIES[this.diffSel],
-      laps: LAP_CHOICES[this.lapSel] ?? 3,
+      laps: this.relaisMode ? RELAIS_LAP_CHOICES[this.relaisLapSel] : (LAP_CHOICES[this.lapSel] ?? 3),
       players: this.players,
       ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
       ...(this.battleMode ? { mode: 'battle' as const } : {}),
       ...(this.teamMode ? { mode: 'teams' as const, ...(this.players > 1 && this.p1Char >= 0 ? { team: this.teamSel1, team2: this.teamSel } : { team: this.teamSel }) } : {}),
-      characterId2: this.players > 1 && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
-      ...(this.players > 1 && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
+      ...(this.relaisMode ? { mode: 'relais' as const } : {}),
+      characterId2: this.twoPicks && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
+      ...(this.twoPicks && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
   }
 
@@ -741,13 +776,14 @@ export class Menus {
     this.charTitle.innerHTML = !duo
       ? 'Choisis ton pilote'
       : `<span class="menu-player p${this.charStep + 1}">Joueur ${this.charStep + 1}</span> : choisis ton pilote`;
+    if (this.relaisMode) this.charTitle.textContent = (duo ? RELAIS_TEXTS.pickDuo : RELAIS_TEXTS.pickSolo)[this.charStep];
     this.charKeys.classList.toggle('hidden', !duo);
-    this.splitRow.classList.toggle('hidden', !duo);
+    this.splitRow.classList.toggle('hidden', !duo || this.relaisMode); // relais : un seul kart, en plein écran
     if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">Commandes du joueur ${this.charStep + 1}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
     this.charBox.classList.toggle('duo', duo);
     this.charBox.classList.toggle('first-pick', !this.lastDrivers[0]);
-    const p1 = duo && this.charStep === 1 ? this.characters[this.p1Char] : undefined;
-    this.picker.setTaken((c) => (c === p1 ? 'J1' : null));
+    const p1 = this.twoPicks && this.charStep === 1 ? this.characters[this.p1Char] : undefined;
+    this.picker.setTaken((c) => (c === p1 ? (duo ? 'J1' : RELAIS_TEXTS.taken) : null));
   }
 
   show(s: MenuScreen | null): void {
@@ -827,7 +863,7 @@ export class Menus {
         if (this.picker.nav(a)) break;
         if (a === 'confirm') this.confirmChar();
         else if (a === 'back') {
-          if (this.players > 1 && this.charStep === 1) {
+          if (this.twoPicks && this.charStep === 1) {
             // J2 → retour au choix de J1 (sélection replacée sur son pilote)
             const p1 = this.p1Char;
             this.charStep = 0;
@@ -863,6 +899,7 @@ export class Menus {
             const n = this.tracks.length;
             this.selectTrack((this.trackSel + d + n) % n);
           } else if (this.trackRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)));
+          else if (this.trackRow === 2 && this.relaisMode) this.selectRelaisLaps(Math.max(0, Math.min(RELAIS_LAP_CHOICES.length - 1, this.relaisLapSel + d)));
           else if (this.trackRow === 2) this.selectLaps(Math.max(0, Math.min(LAP_CHOICES.length - 1, this.lapSel + d)));
         } else if (a === 'confirm') this.launch();
         this.refreshTrackRows();
@@ -886,8 +923,8 @@ export class Menus {
       this.setTeamStep(true);
       return;
     }
-    this.rememberDriver(this.players > 1 ? this.charStep : 0);
-    if (this.players > 1 && this.charStep === 0) {
+    this.rememberDriver(this.twoPicks ? this.charStep : 0);
+    if (this.twoPicks && this.charStep === 0) {
       this.p1Char = i;
       this.charStep = 1;
       this.setTeamStep(false);
@@ -942,28 +979,29 @@ export class Menus {
   }
 
   private startTutorial(): void {
-    this.battleMode = this.ttMode = this.teamMode = false; // la fin du tutoriel mène au choix du pilote d'une course simple
+    this.battleMode = this.ttMode = this.teamMode = this.relaisMode = false; // la fin du tutoriel mène au choix du pilote d'une course simple
     this.gpPick = null;
     this.setPlayers(1);
     this.setTutorialPrompt(false);
     this.onTutorial?.();
   }
 
-  /** Course, contre-la-montre ou Coalitions → choix du pilote. */
-  private pickDriver(players: number, mode: 'race' | 'timeTrial' | 'teams' = 'race'): void {
+  /** Course, contre-la-montre, Coalitions ou Relais → choix du pilote. */
+  private pickDriver(players: number, mode: 'race' | 'timeTrial' | 'teams' | 'relais' = 'race'): void {
     this.battleMode = false;
     this.gpPick = null;
     this.ttMode = mode === 'timeTrial';
     this.teamMode = mode === 'teams';
+    this.relaisMode = mode === 'relais';
     this.teamSel = this.teamSel1 = 'auto';
     this.setPlayers(players);
     this.show('character');
   }
 
-  /** Coalitions à deux, « Changer de pilote » : on reprend au choix de J1, camps gardés. */
+  /** Coalitions à deux et Relais, « Changer de pilote » : on reprend au choix de J1, camps gardés. */
   restartDrivers(): void {
     this.teamSel = this.teamSel1;
-    this.setPlayers(2);
+    this.setPlayers(this.relaisMode ? this.players : 2);
     this.show('character');
   }
 
@@ -1012,9 +1050,9 @@ export class Menus {
   /** Dernière course si elle est encore jouable telle quelle. */
   private readLastRace(): MenuSelection | null {
     const l = loadLastRace();
-    if (!l || !DIFFICULTIES.includes(l.difficulty) || !LAP_CHOICES.includes(l.laps)) return null;
+    if (!l || !DIFFICULTIES.includes(l.difficulty) || !(l.mode === 'relais' ? RELAIS_LAP_CHOICES : LAP_CHOICES).includes(l.laps)) return null;
     const ok = (id: string | undefined): boolean => this.characters.some((c) => c.id === id && c.unlocked);
-    if (!ok(l.characterId) || (l.players > 1 && !ok(l.characterId2))) return null;
+    if (!ok(l.characterId) || ((l.players > 1 || l.mode === 'relais') && !ok(l.characterId2))) return null;
     if (l.mode !== 'battle' && !this.tracks.some((t) => t.id === l.trackId && t.available)) return null;
     return l;
   }
@@ -1026,7 +1064,7 @@ export class Menus {
       const c = this.characters.find((x) => x.id === id);
       return c ? familyName(c) : '';
     };
-    const parts = [l.players > 1 ? `${short(l.characterId)} et ${short(l.characterId2)}` : name(l.characterId)];
+    const parts = [l.players > 1 || l.mode === 'relais' ? `${short(l.characterId)} et ${short(l.characterId2)}` : name(l.characterId)];
     if (l.mode === 'battle') parts.push(REPLAY_TEXTS.battle);
     else {
       const t = this.tracks.find((x) => x.id === l.trackId);
@@ -1034,6 +1072,7 @@ export class Menus {
       parts.push(`${t?.city ?? ''}${v ? ` (${v})` : ''}`);
     }
     if (l.mode === 'teams') parts.push(REPLAY_TEXTS.teams);
+    if (l.mode === 'relais') parts.push((l.players > 1 ? PARTY_ENTRIES : PLAY_ENTRIES).relais.label);
     parts.push(l.timeTrial ? REPLAY_TEXTS.timeTrial : (DIFFICULTY_CHOICES.find((d) => d.id === l.difficulty)?.title ?? ''));
     return parts.join(' · ');
   }
@@ -1051,6 +1090,7 @@ export class Menus {
     this.battleMode = l.mode === 'battle';
     this.ttMode = !!l.timeTrial;
     this.teamMode = l.mode === 'teams';
+    this.relaisMode = l.mode === 'relais';
     this.teamSel = this.teamSel1 = l.team ?? 'auto';
     this.setPlayers(l.players);
     this.battlePlayers = l.players;
@@ -1058,7 +1098,8 @@ export class Menus {
     if (l.mode !== 'battle') {
       this.selectTrack(this.tracks.findIndex((t) => t.id === l.trackId));
       this.selectVariant(l.variant ?? 'normal');
-      this.selectLaps(LAP_CHOICES.indexOf(l.laps));
+      if (this.relaisMode) this.selectRelaisLaps(RELAIS_LAP_CHOICES.indexOf(l.laps));
+      else this.selectLaps(LAP_CHOICES.indexOf(l.laps));
     }
     this.selectDiff(DIFFICULTIES.indexOf(l.difficulty));
     this.selectGhost(Math.max(0, GHOST_CHOICES.findIndex((g) => g.id === l.ghost)));
@@ -1220,6 +1261,17 @@ export class Menus {
     }
   }
 
+  /** Relais : 2 ou 4 tours, mémorisés sans toucher au choix de la course simple. */
+  private selectRelaisLaps(i: number): void {
+    this.relaisLapSel = i;
+    this.relaisLapButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
+    try {
+      localStorage.setItem(RELAIS_LAPS_STORAGE_KEY, String(RELAIS_LAP_CHOICES[i]));
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+
   private tipIndex = -1;
   private readonly playTip: HTMLElement;
 
@@ -1273,8 +1325,8 @@ export class Menus {
     this.tracks.forEach((t, i) => {
       const box = this.trackCards[i]?.querySelector('.track-rec');
       if (!box) return;
-      if (this.teamMode) {
-        box.innerHTML = ''; // Coalitions : aucun record
+      if (this.teamMode || this.relaisMode) {
+        box.innerHTML = ''; // Coalitions, Relais : aucun record
         return;
       }
       const key = recordTrackKey(t.id, this.variantOf(t)); // records séparés par variante (agent-track-artist)
@@ -1456,10 +1508,12 @@ export class Menus {
   private applyTimeTrialLayout(): void {
     const tt = this.ttMode;
     this.trackScreen.querySelector('.diff-levels')?.classList.toggle('hidden', tt);
-    this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt);
+    this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt || this.relaisMode);
+    this.trackScreen.querySelector('.relais-laps-row')?.classList.toggle('hidden', !this.relaisMode);
     this.ghostRow?.classList.toggle('hidden', !tt);
     const h = this.trackScreen.querySelector('h2');
     if (h) h.textContent = tt ? 'Contre-la-montre : choisis ton circuit' : this.teamMode ? (this.players > 1 ? TEAM_TEXTS.duoTrack : TEAM_TEXTS.trackTitle) : 'Choisis ton circuit';
+    if (h && this.relaisMode) h.textContent = this.players > 1 ? RELAIS_TEXTS.trackDuo : RELAIS_TEXTS.track;
     const duo = this.duoLine();
     if (h && duo) el('small', 'team-duo-line', h, duo);
     this.goButton.textContent = tt ? 'Lancer le contre-la-montre' : 'Lancer la course';
@@ -1471,6 +1525,7 @@ export class Menus {
     this.ghostRow?.classList.toggle('row-active', this.ttMode && this.trackRow === 1);
     this.trackScreen.querySelector('.diff-levels')?.classList.toggle('row-active', this.trackRow === 1);
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('row-active', this.trackRow === 2);
+    this.trackScreen.querySelector('.relais-laps-row')?.classList.toggle('row-active', this.trackRow === 2);
     this.goButton.classList.toggle('selected', this.trackRow === 3);
     this.variantRow?.classList.toggle('row-active', this.trackRow === VARIANT_ROW);
   }

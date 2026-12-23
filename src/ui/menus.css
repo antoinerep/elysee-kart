@@ -151,7 +151,10 @@
   font-size: clamp(15px, 3.4dvh, 25px);
   line-height: 1.1;
 }
-.overlay.hub-party .hub-card { --per-row: 3; }
+.overlay.hub-play .hub-card { --per-row: 4; } /* sept cartes : 4 + 3 */
+.overlay.hub-party .hub-card { --per-row: 2; }
+html.mk-mobile .overlay.hub-party .hub-card { --per-row: 3; }
+html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux : ordinateur seulement */
 .overlay:is(.hub-options, .hub-settings) .hub-card { --per-row: 4; min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
 .hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
 .hub-card b { font-weight: 900; }
@@ -199,7 +202,7 @@
 /* Fenêtre plus haute que large : une seule colonne. */
 @media (max-aspect-ratio: 1/1) {
   .overlay.title .title-box { grid-template: 'head' auto 'stars' minmax(0, 1fr) 'buttons' auto 'foot' auto / minmax(0, 1fr); }
-  .overlay.hub .hub-card { --per-row: 2; }
+  .overlay.hub .hub-card, html.mk-mobile .overlay.hub-party .hub-card { --per-row: 2; }
 }
 /* Bandeau iPhone « écran d'accueil » : il ne recouvre pas le pied de page. */
 html:has(.mk-a2hs:not(.hidden)) #hud .overlay.title { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 54px); }

@@ -1965,3 +1965,17 @@ Protocole : `NET_PROTOCOL_VERSION` = 10.
 8. Couleurs des joueurs : jaune et cyan pour ceux du poste, blanc pour les autres humains. Le tableau final ne surligne que les joueurs du poste ; pour les autres, nom de famille et pseudo.
 9. « Même camp » et « Camps opposés » ne s'affichent pas dans le salon : les deux colonnes le montrent.
 10. Les avis du salon passent par un bandeau de 8 s, aussi en course normale.
+
+## 18. Mode Relais (2026-12-23)
+
+Règles, textes, cas limites et critères : `docs/mode-relais.md`, qui fait foi. En bref : 8 équipes de deux pilotes, un seul kart par équipe, 4 tours (ou 2) ; le pilote change à chaque passage de la ligne. Un appui sur la touche Objet entre 0,45 s avant la ligne et 0,20 s après donne un turbo de 1,0 s (×1,35). Seul, ou à deux sur le même kart en plein écran : l'un conduit, l'autre tient l'objet et le témoin. Hors ligne seulement.
+
+Constantes : `RELAIS_*` dans `src/physics/tuning.ts`. Règles pures : `src/core/relais.ts`. Duos : `src/data/relaisDuos.ts`. Textes : `src/ui/relaisTexts.ts`.
+
+Choix faits à la réalisation :
+
+1. Les 16 modèles, étiquettes et bulles sont construits au chargement (`src/render/RelaisCast.ts`) ; au passage, on échange des références et la visibilité.
+2. L'annonce ne dépend que du temps estimé avant la ligne ; la jauge ne s'ouvre que si toutes les portes du tour sont passées.
+3. La protection de 49.3 Turbo et de la Traversée du Delaware suit le pouvoir lancé, même si le pilote change pendant qu'il agit.
+4. « Revoir » est masqué : l'enregistrement ne sait pas qui conduisait. Le mode photo reste disponible.
+5. Sur téléphone, « Relais à deux » est masqué : il faut deux claviers ou deux manettes.

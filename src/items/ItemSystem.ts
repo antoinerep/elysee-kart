@@ -99,6 +99,8 @@ interface Decoy {
 interface RacerFx {
   prevUse: boolean;
   prevSig: boolean;
+  /** Dernier pouvoir lancé : en relais, le pilote peut changer avant la fin de son effet. */
+  sigId: string;
   rauteTime: number;
   rauteIntact: boolean;
   starsTime: number;
@@ -269,7 +271,7 @@ class ItemSystem implements ItemSystemApi {
   private ensureFx(n: number): void {
     while (this.fx.length < n) {
       this.fx.push({
-        prevUse: false, prevSig: false, rauteTime: 0, rauteIntact: false, starsTime: 0, starsBlocks: 0, sirenTime: 0, bumpCooldown: 0,
+        prevUse: false, prevSig: false, sigId: '', rauteTime: 0, rauteIntact: false, starsTime: 0, starsBlocks: 0, sirenTime: 0, bumpCooldown: 0,
         ipponSlowDelay: 0, ipponFxTime: 0, ipponFromX: 0, ipponFromY: 0, ipponFromZ: 0,
         emtTime: 0, emtShield: false, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
         itemTail: 0, rolledItem: null, ldbTime: 0, orbitCount: 0, orbitDeployed: false, orbitCooldown: 0, remanTime: 0,
@@ -400,7 +402,8 @@ class ItemSystem implements ItemSystemApi {
 
   /** 49.3 et Traversée du Delaware en cours : les pièges posés sont traversés. */
   private trapProof(r: RacerState): boolean {
-    return r.signatureActiveTime > 0 && TRAP_PROOF.includes(r.character.signature.id);
+    const fx = this.fx[this.ctx.racers.indexOf(r)];
+    return r.signatureActiveTime > 0 && TRAP_PROOF.includes((r.relais && fx?.sigId) || r.character.signature.id);
   }
 
   /** Fusée en cours : traînée, protection, et remise en main dès que la suite de la piste est sûre. */
@@ -802,6 +805,7 @@ class ItemSystem implements ItemSystemApi {
   private fireSignature(r: RacerState, fx: RacerFx): void {
     const sig = r.character.signature;
     const k = r.kart;
+    fx.sigId = sig.id;
     r.signatureCharge = 0;
     let label = sig.name || SIGNATURE_LABELS[sig.id] || 'Signature';
     let active = I.SIG_FALLBACK_TIME;

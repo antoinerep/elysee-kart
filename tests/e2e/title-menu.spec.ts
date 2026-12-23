@@ -25,6 +25,7 @@ const SHOWN: Record<Exclude<Feature, 'tutorial'>, string> = {
   gp: '.gp-menu',
   battle: '.overlay.battle-setup',
   teams: '.char-grid',
+  relais: '.char-grid',
   online: '[data-testid=net-lobby]',
   workshop: '.workshop',
   keys: '.controls-screen',
