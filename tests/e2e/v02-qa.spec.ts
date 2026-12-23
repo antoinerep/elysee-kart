@@ -391,13 +391,12 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('menus au clavier : titre → pilote (28, Bardella verrouillé, pas de Bertrand) → circuit (13) → course', async ({ page }) => {
+  test('menus au clavier : titre → pilote (28 jouables, pas de Bertrand) → circuit (13) → course', async ({ page }) => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-card')).toHaveCount(28);
-    await expect(page.locator('.char-card.locked')).toHaveCount(1);
-    await expect(page.locator('.char-card.locked')).toContainText('Bardella');
+    await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await expect(page.locator('.char-card', { hasText: 'Bertrand' })).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(page.locator('.track-card')).toHaveCount(13);

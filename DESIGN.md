@@ -65,7 +65,7 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
 | A13 | **Éléments dynamiques par ville** | Hambourg : ponts de la Speicherstadt qui se lèvent ; Monistrol : gués qui éclaboussent ; Paris : circulation de l'Étoile ; Rome : scooters des ruelles (§7.6, §7.7) | ✅ Retenu | M3 (Hambourg, Monistrol) ; M4 (Paris, Rome) |
 | A14 | Bandeau d'actu satirique (ticker générique, aucune marque réelle) | Titres absurdes déclenchés par les événements de course | 🟡 Optionnel | M5 |
 | A15 | Mode bataille « Débat télévisé » (arène « Plateau TV ») | 3 ballons « points de sondage » par kart, manche de 180 s, mort subite 60 s max (règles §6.2, `src/battle/battleTuning.ts`) | ✅ Fait (initialement rejeté hors périmètre v0.5, livré en pré-version) | M5/M6 |
-| A16 | Déblocables (Bardella ; Tondelier en co-pilote) | Bardella : finir la Coupe de France ; Tondelier : finir le Tour d'Europe (§6.1) | 🟡 Optionnel | M4 (avec les Grands Prix) |
+| A16 | Déblocables | **Abandonné pour les pilotes** (PO, 2026-12-23) : Bardella est jouable par tous, comme tous les autres | ❌ Retiré | M4 (avec les Grands Prix) |
 | A17 | **Minimap** | Tracé 2D de la spline en coin bas-gauche (`MINIMAP_SIZE` = 180 px), médaillons avec le visage des pilotes, joueurs locaux plus gros et cerclés ; nord fixe ; raccourcis découverts en pointillés dorés. Touche N, avec **deux préférences séparées** : solo (`elysee-kart.minimap`) et 2 joueurs sur un poste (`elysee-kart.minimap.split`), voir §12.1 | ✅ Fait | M4 |
 | A18 | **Vol plané « Parachute doré »** | Tremplins de vol dédiés, 2 à 4 s de vol dirigé (1,5 à 2 s en piqué complet), deux lignes par zone (§15) | 🟡 Développé sur 3 circuits ; validation QA et essai du PO à faire | Jalon « Vol plané » |
 
@@ -234,7 +234,7 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | Pilote | Statut | Cat. | V | A | M | P | Kart | Signature : effet | Recharge |
 |---|---|---|---|---|---|---|---|---|---|
 | **Marine Le Pen** | Déclarée (RN) | Lourd | 4 | 2 | 2 | 4 | Berline-kart carrée, bleu marine `#0D378A` et blanc, flamme stylisée sur le capot ; sur le toit, une **éolienne démontée** (mât couché, 3 pales ficelées en fagot) en clin d'œil à ses positions anti-éoliennes. Accessoire pilote : **bracelet électronique** au poignet gauche (boîtier noir, diode verte), purement visuel (exception §1) | **Douane !** : un poste-frontière tricolore (guérite, barrière rayée rouge et blanc, panneau STOP « Contrôle ») tombe 6 m derrière elle et se referme en 0,4 s sur **50 % de la largeur locale de piste** (max 9 m ; il reste toujours ≥ 4 m libres), du côté où elle roule. Actif 5 s. Au contact : la barrière se relève pour ce kart, qui subit vmax ×0,6 pendant 0,8 s, sans culbute ni rebond. Les adversaires doivent slalomer. Réplique : **« Contrôle ! »** | 28 s |
-| **Jordan Bardella** | Pressenti (RN), déblocable ; sondage à revérifier | Léger | 3 | 4 | 4 | 1 | Kart fin et lustré, bleu vif `#2E5FBF` et blanc à chevrons, perche à selfie | **Selfie-flash** : cône de 25 m / 30° vers l'avant ; rivaux éblouis 1,0 s. Humain : voile blanc, 70 % aux bords et 30 % au centre (35 % uniforme en mouvements réduits), une seule montée, sans clignotement. Bot : zigzag à mi-gaz, sans objet ni drift | 24 s |
+| **Jordan Bardella** | Pressenti (RN) ; sondage à revérifier | Léger | 3 | 4 | 4 | 1 | Kart fin et lustré, bleu vif `#2E5FBF` et blanc à chevrons, perche à selfie | **Selfie-flash** : cône de 25 m / 30° vers l'avant ; rivaux éblouis 1,0 s. Humain : voile blanc, 70 % aux bords et 30 % au centre (35 % uniforme en mouvements réduits), une seule montée, sans clignotement. Bot : zigzag à mi-gaz, sans objet ni drift | 24 s |
 | **Édouard Philippe** | Déclaré (Horizons) | Moyen | 3 | 3 | 3 | 3 | Remorqueur du Havre, bleu Horizons `#0000BA` et jaune `#FFC83D`, gants de boxe en pare-chocs | **49.3 Turbo** : boost 2,0 s ×1,35 ; ignore le hors-piste et traverse les pièges (« adopté sans vote ») | 32 s |
 | **Gabriel Attal** | Déclaré (Renaissance) | Léger | 2 | 5 | 3 | 2 | Kart sport compact, jaune Renaissance `#FFD600` et marine `#0A2D6E`, chronomètre géant | **Turbo Jeunesse** : boost très court, 0,8 s ×1,45. Clin d'œil **purement visuel** : une terrasse de bistrot **vide** apparaît au bord de la route (§4.2.1) | 18 s |
 | **Bruno Retailleau** | Déclaré (LR) | Lourd | 3 | 2 | 3 | 4 | Char à voile vendéen, bleu LR `#0066CC` et liseré rouge `#E1000F` | **Sifflet de l'Ordre** : feu rouge géant ; karts de 1 à 40 m devant à vmax ×0,7 pendant 1,0 s | 30 s |
@@ -558,7 +558,7 @@ Six villes, trois Grands Prix. **Barème inchangé** : de la 1re à la 8e place,
 
 | Grand Prix | Courses (dans l'ordre) | Durée ≈ | Déblocage | Récompense |
 |---|---|---|---|---|
-| **Coupe de France** | Lille → Monistrol → Lyon | 9 min | Disponible d'emblée | Bardella jouable (A16) ; confettis tricolores |
+| **Coupe de France** | Lille → Monistrol → Lyon | 9 min | Disponible d'emblée | Confettis tricolores |
 | **Sommet Européen** | Hambourg → Rome → **Paris** | 12 min | Disponible d'emblée | Confettis bleu et or étoilés |
 | **Tour d'Europe** | Lille → Monistrol → Lyon → Hambourg → Rome → **Paris** | 21 min | Finir les deux coupes (podium non requis) | Tondelier en co-pilote (A16) ; trophée « Élysée » |
 
