@@ -44,7 +44,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
 | 10 | Tests unitaires plus rapides : garder l'essentiel, retirer les redondants, mesurer avant/après | basse | moyen | à faire (demande du PO, non prioritaire) |
-| 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) |
+| 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) ; **fait** (courbe 2,5, montée 2,8/s), publication en v0.8 |
 | 11 | Pilotes de l'Atelier visibles en ligne | basse | moyen | à faire |
 | 33 | Atelier : élargir le champ « pouvoir » du code de partage (16 choix au plus, 12 utilisés) avant les 12 nouveaux pilotes, sans casser les anciens codes | moyenne | faible | **publié le 2026-12-23** |
 | 34 | En ligne : l'invité ne voit pas les visuels propres des neuf anciens pouvoirs | moyenne | moyen | à faire |
@@ -58,6 +58,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 42 | Mobile : le tableau final n'affichait pas le classement (déjà en ligne) | haute | faible | **publié le 2026-12-23** |
 | 43 | Mobile, course d'un tour : « TOUR UNIQUE 1/1 » chevauche la position | moyenne | faible | **corrigé** (« TOUR 1/1 »), publié le 2026-12-23 |
 | 44 | **Lyon, Fête des Lumières** (demande du PO) : lumignons multicolores aux fenêtres et le long de la piste, plus présents que les fenêtres éclairées ; façades et monuments illuminés avec des animations multicolores ; projecteurs balayant le ciel | haute | moyen | **publiée le 2026-12-23** |
+| 45 | Gyroscope : sans doute trop vif lui aussi (32 % de braquage à mi-inclinaison) et lié par erreur à la sensibilité du joystick ; attendre les retours du test en famille | moyenne | faible | à faire |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
