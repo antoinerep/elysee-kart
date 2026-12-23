@@ -28,6 +28,9 @@ import { SpeechBubble } from '../render/SpeechBubble';
 import { CameraRig } from '../render/CameraRig';
 import { KartFx, Particles } from '../fx/Particles';
 import { AirRingRenderer } from '../render/AirRings';
+import { GateRenderer } from '../conjugaison/GateRenderer';
+import { CONJ_DIFFICULTY } from '../conjugaison/gates';
+import type { ConjLevel } from '../conjugaison/verbs';
 import { GlideWatcher, type GlideListener } from './glideEvents';
 import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
@@ -129,8 +132,11 @@ export interface StartRaceOptions {
   /** Manche de Grand Prix (sinon, le GP en cours est quitté). */
   grandPrix?: boolean;
   /** Mode de jeu : course (défaut), Bataille « Débat télévisé » (src/battle, arène, ballons) ou Coalitions (4 contre 4, DESIGN §17, seul ou à deux sur un écran),
-   * ou Relais (docs/mode-relais.md : `characterId2` = second pilote ; `players` 2 = deux joueurs sur le même kart, en plein écran). */
-  mode?: 'race' | 'battle' | 'teams' | 'relais';
+   * ou Relais (docs/mode-relais.md : `characterId2` = second pilote ; `players` 2 = deux joueurs sur le même kart, en plein écran),
+   * ou Conjugaison (docs/mode-conjugaison.md : seul, ni objets ni pouvoirs ; `level` = niveau, `difficulty` conseillée par défaut). */
+  mode?: 'race' | 'battle' | 'teams' | 'relais' | 'conjugaison';
+  /** Conjugaison : niveau scolaire (défaut CE2). */
+  level?: ConjLevel;
   /** Coalitions : camp choisi par le joueur (défaut « Peu importe » ; ignoré si son pilote a un camp). */
   team?: TeamChoice;
   /** Coalitions à deux : camp choisi par J2. */
@@ -303,6 +309,8 @@ export class Game {
   coinView: CoinRenderer | null = null;
   /** Vol plané : anneaux aériens du circuit (null si aucun) et événements (`onGlide`). */
   airRingView: AirRingRenderer | null = null;
+  /** Mode Conjugaison : portiques (null dans les autres modes). */
+  gateView: GateRenderer | null = null;
   readonly glideEvents = new GlideWatcher();
   /** Désabonnement des sous-titres de voix. */
   readonly unsubscribeSubtitles: () => void;
@@ -822,6 +830,9 @@ export class Game {
     this.airRingView?.dispose();
     this.airRingView = this.track.airRings?.length ? new AirRingRenderer(this.track.airRings) : null;
     if (this.airRingView) this.scene.add(this.airRingView.mesh);
+    this.gateView?.dispose();
+    this.gateView = this.race.conjugaison ? new GateRenderer(this.race.conjugaison, this.track) : null;
+    if (this.gateView) this.scene.add(this.gateView.root);
     this.glideEvents.bind(this.race.karts);
     this.models = [];
     this.tags = [];
@@ -945,6 +956,8 @@ export class Game {
     if (tt) o = { ...o, players: 1, bots: 0, laps: TT_LAPS, difficulty: TT_DIFFICULTY, trackId: tt.friendGhost?.trackId ?? o.trackId };
     const teams = o.mode === 'teams';
     const relais = o.mode === 'relais';
+    const conj = o.mode === 'conjugaison' ? { level: o.level ?? 'ce2' } : undefined;
+    if (conj) o = { ...o, players: 1, difficulty: o.difficulty ?? CONJ_DIFFICULTY[conj.level] };
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
@@ -961,6 +974,7 @@ export class Game {
       botSpeedMult: o.botSpeedMult,
       teams: teams ? (p2 ? [o.team ?? 'auto', o.team2 ?? 'auto'] : [o.team ?? 'auto']) : undefined,
       relais: relais ? { partnerId: o.characterId2 ?? '', crew: duo } : undefined,
+      conjugaison: conj,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(duo ? 2 : 1); // relais à deux : une seule vue, deux commandes
@@ -973,8 +987,8 @@ export class Game {
       this.hud.setLapRecord(null);
       this.assists.reset();
     } else {
-      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1 && !teams && !relais, this.hud);
-      this.beginRecords(this.localPlayers, !teams && !relais);
+      this.ghosts.begin(this.scene, this.race, this.trackId, tt, this.localPlayers === 1 && !teams && !relais && !conj, this.hud);
+      this.beginRecords(this.localPlayers, !teams && !relais && !conj);
     }
     this.mode = 'race';
     this.started = true;
@@ -990,7 +1004,7 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
     this.audio.playMusic(entry?.name ?? this.trackId);
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
-    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : relais ? 'relais' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+    if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : relais ? 'relais' : conj ? 'conjugaison' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
   }
 
   /** Course du tutoriel : entraînement seul sur le circuit d'essai, ou mini-course d'un tour contre 3 bots lents. */
@@ -1053,6 +1067,7 @@ export class Game {
       ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team, team2: this.race.racers[1]?.team } : {}),
       // « Nouveau relais » : mêmes pilotes dans le même ordre, nouveaux duos adverses.
       ...(o.relais ? { mode: 'relais' as const, characterId2: this.race.player.relais?.drivers[1].id, players: o.relais.crew ? 2 : 1 } : {}),
+      ...(o.conjugaison ? { mode: 'conjugaison' as const, level: o.conjugaison.level } : {}),
     });
   }
 
@@ -1195,7 +1210,7 @@ export class Game {
     return this.assists.apply(crew.driver, raw, race.karts[0], getA11yPrefs().players[crew.driver], FIXED_DT);
   }
 
-  /** `keep` faux (Coalitions, Relais) : aides signalées, mais aucun record lu ni écrit (DESIGN §17.9). */
+  /** `keep` faux (Coalitions, Relais, Conjugaison) : aides signalées, mais aucun record lu ni écrit (DESIGN §17.9). */
   private beginRecords(humans: number, keep = true): void {
     const race = this.race;
     const list: { racerId: number; characterId: string; assisted?: boolean }[] = [];
@@ -1852,6 +1867,7 @@ export class Game {
         }
       }
       if (steps === MAX_STEPS_PER_FRAME) this.acc = 0;
+      race.conjugaison?.prepare(); // la question suivante se tire entre deux images, jamais dans un pas
       net?.frame(dt);
       this.time += dt;
       race.drainEvents((e) => {
@@ -1998,6 +2014,7 @@ export class Game {
     cur.items.render?.(alpha, this.time);
     this.coinView?.render(this.time);
     this.airRingView?.render(this.time);
+    this.gateView?.sync();
     this.ghosts.render(cur, alpha, vdt);
 
     // Une seule passe d'ombres : en écran partagé, centrée sur le barycentre de J1 et J2 (DESIGN §12.1).

@@ -950,3 +950,61 @@ export const RELAIS_TAKEOVER_STEER = 0.15;
 /** Durées (s) : messages de passage, confettis du changement. */
 export const RELAIS_MSG_TIME = 1.8;
 export const RELAIS_SWAP_FX_TIME = 0.4;
+
+// ───────────────────────────── Mode Conjugaison (docs/mode-conjugaison.md §11, src/conjugaison/) ─────────────────────────────
+/** Réglages « CE2 / autres niveaux ». Le tirage des questions a ses propres constantes dans `src/conjugaison/questions.ts`. */
+export type ConjGroup = 'ce2' | 'autres';
+type ByConjGroup<V> = Readonly<Record<ConjGroup, V>>;
+/** Portiques par tour : visé, minimum (sinon circuit grisé), maximum. */
+export const CONJ_GATES_TARGET: ByConjGroup<number> = { ce2: 3, autres: 4 };
+export const CONJ_GATES_MIN: ByConjGroup<number> = { ce2: 2, autres: 3 };
+export const CONJ_GATES_MAX: ByConjGroup<number> = { ce2: 4, autres: 5 };
+/** Écart minimal entre deux portiques (m) : normal, puis assoupli. */
+export const CONJ_GATE_GAP: ByConjGroup<number> = { ce2: 300, autres: 250 };
+export const CONJ_GATE_GAP_MIN: ByConjGroup<number> = { ce2: 270, autres: 225 };
+/** Un portique de plus que visé si le circuit lui laisse cette fois l'écart normal en moyenne. */
+export const CONJ_GATE_ROOM = 1.5;
+/** Rayon minimal (m) de la partie presque droite : normal, puis assoupli ; et longueur de cette partie, avant et après (m). */
+export const CONJ_GATE_RADIUS = 80;
+export const CONJ_GATE_RADIUS_MIN = 60;
+export const CONJ_GATE_CLEAR_BEFORE = 45;
+export const CONJ_GATE_CLEAR_AFTER = 25;
+/** Fin du contrôle du sol après le portique (m) : ni pad, ni tremplin, ni eau. */
+export const CONJ_GATE_GROUND_AFTER = 10;
+/** Zones sans portique (m) : autour d'un tremplin, après un atterrissage, autour d'un raccourci, autour de la ligne de départ. */
+export const CONJ_RAMP_BEFORE = 50;
+export const CONJ_RAMP_AFTER = 90;
+export const CONJ_GLIDE_AFTER = 60;
+export const CONJ_SHORTCUT_MARGIN = 40;
+export const CONJ_START_BEFORE = 60;
+export const CONJ_START_AFTER = 120;
+/** Zone sans pièces autour d'un portique (m) : une pièce attirerait vers une voie. */
+export const CONJ_COIN_BEFORE = 60;
+export const CONJ_COIN_AFTER = 10;
+/** La question s'affiche quand il reste ce temps (s) avant le portique. */
+export const CONJ_READ_TIME: ByConjGroup<number> = { ce2: 12, autres: 9 };
+/** Demi-largeur (m) de la zone d'abstention, de part et d'autre d'une limite entre deux voies. */
+export const CONJ_LINE_TOLERANCE = 0.35;
+/** Avance maximale en un pas (m) : au-delà, le kart a été déplacé et n'a pas franchi le portique. */
+export const CONJ_MAX_STEP_DIST = 5;
+/** Bonne réponse : turbo, plus long à partir de CONJ_STREAK_MIN bonnes réponses de suite. */
+export const CONJ_BOOST_DURATION = 1.2;
+export const CONJ_BOOST_STREAK_DURATION = 1.6;
+export const CONJ_BOOST_MULT = 1.35;
+export const CONJ_STREAK_MIN = 3;
+/** Mauvaise réponse : coup de frein (s, × vmax). */
+export const CONJ_SLOW_DURATION: ByConjGroup<number> = { ce2: 0.8, autres: 1.2 };
+export const CONJ_SLOW_MULT: ByConjGroup<number> = { ce2: 0.75, autres: 0.6 };
+/** Chance qu'un bot réussisse sa question. */
+export const CONJ_BOT_SUCCESS: ByConjGroup<Readonly<Record<'50cc' | '100cc' | '150cc' | 'elysee', number>>> = {
+  ce2: { '50cc': 0.3, '100cc': 0.35, '150cc': 0.45, elysee: 0.6 },
+  autres: { '50cc': 0.45, '100cc': 0.6, '150cc': 0.72, elysee: 0.85 },
+};
+/** Durée (s) du message d'une bonne réponse, puis d'une mauvaise ou d'une abstention. La question suivante attend sa fin. */
+export const CONJ_MSG_OK_TIME = 1.2;
+export const CONJ_MSG_KO_TIME = 2.5;
+/** Portique : hauteur des lettres et du symbole, bas des panneaux au-dessus de la route, longueur des tirets au sol (m). */
+export const CONJ_PANEL_LETTER: ByConjGroup<number> = { ce2: 0.8, autres: 0.55 };
+export const CONJ_PANEL_SYMBOL = 1.6;
+export const CONJ_PANEL_BOTTOM = 3.5;
+export const CONJ_LANE_MARK_LENGTH = 40;

@@ -3,6 +3,8 @@
  * Toute modification doit être signalée au lead (cf. CLAUDE.md).
  */
 import type * as THREE from 'three';
+import type { Outcome } from '../conjugaison/questions';
+import type { ConjLevel } from '../conjugaison/verbs';
 
 /** Type de surface renvoyé par la requête de sol. */
 export type SurfaceType = 'road' | 'offroad' | 'boost' | 'ramp' | 'dirt' | 'water' | 'cobbles';
@@ -469,6 +471,14 @@ export interface RelaisState {
 /** Étapes du témoin d'un joueur : annonce, zone ouverte, réussi, trop tôt, sans appui. */
 export type RelaisStep = 'announce' | 'open' | 'ok' | 'early' | 'none';
 
+/** Mode Conjugaison (docs/mode-conjugaison.md) — option de course ; la vitesse se règle à part. */
+export interface ConjugaisonOptions {
+  level: ConjLevel;
+}
+
+/** Étapes d'une question du joueur : elle s'affiche, elle est jugée, ou elle est annulée (replacement au-delà du portique). */
+export type ConjStep = 'question' | Outcome | 'annulee';
+
 export interface RacerState {
   /** 0..7 ; le joueur (J1) est l'index 0. Multi-humains (écran partagé / en ligne) : humains = ids 0..n-1 (`RaceManager.humanIds`). */
   id: number;
@@ -533,7 +543,7 @@ export interface RaceContext {
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
@@ -542,6 +552,8 @@ export interface GameEvent {
   count?: number;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — étape du témoin (`type: 'relais'`, humains seulement). */
   relais?: RelaisStep;
+  /** Mode Conjugaison (ajout agent-engine-dev, optionnel) — étape de la question (`type: 'conjugaison'`, joueur seulement) ; le détail est dans `RaceManager.conjugaison`. */
+  conj?: ConjStep;
   /** Texte court pour le HUD (ex. « 49.3 Turbo ! »). */
   label?: string;
   /** Id du racer touché/ciblé si pertinent. */

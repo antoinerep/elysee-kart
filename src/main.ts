@@ -20,7 +20,9 @@ import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost
 import { setupAnalytics, type AnalyticsDebug, type AnalyticsUi } from './analytics/setup';
 import type { TutorialDebug } from './tutorial/Tutorial';
 import { FeedbackLauncher, type FeedbackDebug } from './feedback/launcher';
-import { parseVariantTrackId } from './track/variants/ids';
+import { parseVariantTrackId, TRACK_VARIANT_IDS } from './track/variants/ids';
+import type { ConjugaisonMode } from './conjugaison/ConjugaisonMode';
+import { CONJ_LEVELS } from './conjugaison/verbs';
 import { AboutPanel } from './ui/AboutPanel';
 import { TITLE_FOOTER } from './ui/menuTexts';
 import type { WorkshopDebug } from './ui/Workshop';
@@ -67,6 +69,8 @@ export interface GameDebugApi {
   readonly started: boolean;
   readonly race: RaceManager;
   readonly racers: RacerState[];
+  /** Mode Conjugaison : question, voie, temps restant, résultats (null dans les autres modes). */
+  readonly conjugaison: ConjugaisonMode | null;
   /** Modules réellement branchés (false = stub interne). */
   modules: { ai: boolean; items: boolean };
   /** Input virtuel du joueur local `player` (0 = J1 par défaut, 1 = J2 en écran partagé). */
@@ -292,9 +296,11 @@ const feedback = new FeedbackLauncher(hudRoot, () => {
               ? 'coalitions'
               : game.race.relais
                 ? 'relais'
-                : game.localPlayers > 1
-                  ? '2 joueurs'
-                  : 'course';
+                : game.race.conjugaison
+                  ? 'conjugaison'
+                  : game.localPlayers > 1
+                    ? '2 joueurs'
+                    : 'course';
   return {
     track: inRace && entry ? base : '',
     trackName: inRace && entry ? entry.name : '',
@@ -343,6 +349,23 @@ async function ghostFromUrl(): Promise<void> {
   game.notify(t('game.friendGhost'));
 }
 void ghostFromUrl();
+
+/** Lien `?conjugaison=ce2&circuit=lille&variante=mirror&vitesse=50cc` : course de Conjugaison immédiate (essais). Tout est facultatif sauf le premier. */
+function conjugaisonFromUrl(): void {
+  const q = new URLSearchParams(window.location.search);
+  const level = CONJ_LEVELS.find((l) => l === q.get('conjugaison'));
+  if (!level) return;
+  const trackId = q.get('circuit') ?? undefined;
+  game.startRace({
+    mode: 'conjugaison',
+    level,
+    characterId: game.menus.selection.characterId,
+    trackId: tracks.some((t) => t.id === trackId && t.available) ? trackId : tracks.find((t) => t.available && t.id !== 'test')?.id,
+    variant: TRACK_VARIANT_IDS.find((v) => v === q.get('variante')),
+    difficulty: (['50cc', '100cc', '150cc', 'elysee'] as const).find((d) => d === q.get('vitesse')),
+  });
+}
+conjugaisonFromUrl();
 
 window.__game = {
   get workshop() {
@@ -419,6 +442,9 @@ window.__game = {
   },
   get racers() {
     return game.race.racers;
+  },
+  get conjugaison() {
+    return game.race.conjugaison;
   },
   modules: { ai: !!createBotBrain, items: !!createItemSystem },
   setVirtualInput: (p, player) => game.setVirtualInput(p, player ?? 0),

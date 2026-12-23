@@ -268,3 +268,22 @@ export function placeCoins(track: TrackData): CoinLayout {
   if (air?.length) commit('air', air.map((p) => p.clone()), track.project(air[air.length >> 1]).t, false);
   return { positions, groups };
 }
+
+/**
+ * Même placement, sans les pièces des zones `ranges` (m le long du tracé, boucle comprise ; bornes incluses). Les autres pièces
+ * ne bougent pas ; un groupe vidé disparaît.
+ */
+export function withoutCoins(layout: CoinLayout, track: TrackData, ranges: readonly (readonly [from: number, to: number])[]): CoinLayout {
+  const L = track.length;
+  const out: CoinLayout = { positions: [], groups: [] };
+  for (const g of layout.groups) {
+    const start = out.positions.length;
+    for (let i = g.start; i < g.start + g.count; i++) {
+      const s = track.project(layout.positions[i]).t * L;
+      if (!ranges.some(([from, to]) => (((s - from) % L) + L) % L <= to - from)) out.positions.push(layout.positions[i]);
+    }
+    const count = out.positions.length - start;
+    if (count > 0) out.groups.push({ kind: g.kind, start, count, t: g.t });
+  }
+  return out;
+}

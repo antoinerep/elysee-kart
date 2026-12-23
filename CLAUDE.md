@@ -25,6 +25,7 @@ Jeu de course arcade 3D façon kart (drift à 3 niveaux de mini-turbo, figures s
 - `ai/` (bots), `items/` (boîtes, roulette, objets, signatures) — branchés dans `main.ts` via `import.meta.glob` .
 - `audio/` — `AudioEngine` (moteur, drift, SFX, spatialisation des bots) + `Music` (séquenceur chiptune, un thème par ville), 100 % Web Audio, branché dans `Game.ts` ; réglages touche M (`ui/AudioSettings.ts`).
 - `render/characters/` — modèles low-poly des 16 pilotes et de leurs karts (`buildCharacterKart`), utilisés par `KartModel` et l’aperçu de sélection.
+- `conjugaison/` — mode Conjugaison (docs/mode-conjugaison.md) : `questions.ts` (tirage), `gates.ts` (placement des portiques, voies, exclusions), `ConjugaisonMode.ts` (règles et état lus par l'affichage), `GateRenderer.ts` (portiques, 3 draw calls).
 - `track/registry.ts` + `track/cities/<id>.ts` — registre des circuits (une ville = `meta` + `createTrack()`), détection automatique.
 
 ## Conventions

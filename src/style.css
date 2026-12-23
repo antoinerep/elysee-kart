@@ -204,6 +204,10 @@ html, body {
   background: rgba(16, 19, 42, 0.7); box-shadow: 0 4px 0 var(--stroke);
   display: flex; align-items: center; justify-content: center;
 }
+/* Mode Conjugaison : ni objets, ni pouvoirs. */
+.hud-race.conj-mode .hud-sig,
+.hud-race.conj-mode .hud-item-slot,
+.hud-race.conj-mode .hud-item-name { display: none !important; }
 .hud-item-slot.full { box-shadow: 0 4px 0 var(--stroke), 0 0 18px rgba(255, 255, 255, 0.6); }
 .hud-item-slot.rolling .hud-item-icon { animation: roll 0.14s linear infinite; }
 @keyframes roll { 0% { transform: translateY(-8px); opacity: 0.4; } 50% { transform: none; opacity: 1; } 100% { transform: translateY(8px); opacity: 0.4; } }

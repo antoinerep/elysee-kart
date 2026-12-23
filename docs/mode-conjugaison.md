@@ -1,6 +1,6 @@
 # Mode Conjugaison — règles prêtes à coder (v1)
 
-Statut : à coder. Identifiant du mode : **`conjugaison`** ; constantes : `CONJ_*`. Les valeurs sont des choix de conception, calculés d'après `src/physics/tuning.ts` mais pas encore essayés en jeu ; le §12 dit comment les confirmer.
+Statut : étapes 1 (langue) et 2 (piste) codées ; étape 3 à faire. Identifiant du mode : **`conjugaison`** ; constantes : `CONJ_*`. Les valeurs sont des choix de conception ; le §12 dit comment les confirmer et donne les premières mesures.
 
 ## 1. Résumé pour le product owner
 
@@ -63,7 +63,7 @@ Calcul automatique et déterministe, comme `src/coins/placement.ts`, avec la cou
 | Condition | Valeur |
 |---|---|
 | Route presque droite | Rayon ≥ 80 m de `s − 45` à `s + 25` |
-| Sol | `sampleGround` ne rend que `road`, `dirt` ou `cobbles` de `s − 45` à `s + 10`, au centre et à ±(R − 0,5) : pas de pad, de tremplin ni d'eau |
+| Sol | `sampleGround` ne rend que `road`, `dirt` ou `cobbles` de `s − 45` à `s + 10`, au centre et à ±(R − 0,5) et entre les deux : pas de pad, de tremplin ni d'eau |
 | Tremplins | Hors de 50 m avant à 90 m après le pied |
 | Vol plané | Hors de 50 m avant le tremplin à 60 m après `landingT` |
 | Raccourcis | Hors de 40 m avant `entryT` à 40 m après `exitT` |
@@ -76,11 +76,24 @@ Le nombre et l'écart dépendent du niveau. L'écart se mesure aussi entre le de
 |---|---|---|
 | Portiques par tour : visé, minimum, maximum | 3, 2, 4 | 4, 3, 5 |
 | Écart normal | ≥ 300 m | ≥ 250 m |
-| Écart assoupli | ≥ 270 m | ≥ 220 m |
+| Écart assoupli | ≥ 270 m | ≥ 225 m |
 
-On garde les positions les mieux réparties. Sur des circuits de 1,3 à 2,2 km, cela donne 6 à 12 questions en 3 tours au CE2, et 9 à 15 aux autres niveaux.
+On garde les positions les mieux réparties. On en pose un de plus que visé quand la longueur du circuit vaut au moins 1,5 fois l'écart normal par portique (1 800 m au CE2, 1 875 m ailleurs). 220 m d'écart assoupli laissait 5,46 s de lecture à Marseille, sous le plancher de 5,5 s : d'où 225 m. Sur des circuits de 1,3 à 2,2 km, cela donne 6 à 12 questions en 3 tours au CE2, et 9 à 15 aux autres niveaux.
 
-**S'il y en a trop peu**, assouplir dans cet ordre : rayon 60 m, puis écart assoupli. S'il en manque encore, la carte du circuit est grisée avec « Pas assez de lignes droites pour ce niveau ». Les boîtes à objets sont absentes du mode, donc sans effet ; si elles revenaient, garder 40 m d'écart.
+**S'il n'y en a pas autant que visé**, assouplir dans cet ordre : rayon 60 m, puis écart assoupli. S'il y en a encore moins que le minimum, la carte du circuit est grisée avec « Pas assez de lignes droites pour ce niveau ». Les boîtes à objets sont absentes du mode, donc sans effet ; si elles revenaient, garder 40 m d'écart.
+
+**Résultat** (`placeGates`, les variantes comme le circuit normal sauf mention) :
+
+| Circuit | CE2 | Autres niveaux |
+|---|---|---|
+| Paris, Paris en grève, Berlin | 4 | 5, 4, 4 |
+| Hambourg (et pluie), Rome, Bruxelles, Londres | 3 | 4 |
+| Marseille | 3 | 3 |
+| Monistrol, Lille | 2 | 3 |
+| Lyon (et nuit), Repas présidentiel | 2 | Grisés |
+| Circuit d'essai, Venise, La Chambre | Grisés (1 seul) | Grisés |
+
+La liste des circuits grisés est écrite dans `CONJ_TRACKS_TOO_SHORT` (le menu n'a pas à construire les circuits) et vérifiée par le test 6. À Lille, le premier portique est dans la cour de la Vieille Bourse, à ciel ouvert : ses colonnes le cachent en partie de loin. L'exclure griserait Lille à tous les niveaux.
 
 ### 3.3 Temps de lecture
 
@@ -532,7 +545,9 @@ Le pourcentage porte sur tous les portiques passés, retours et abstentions comp
 | Constante | Valeur | Rôle |
 |---|---|---|
 | `CONJ_GATES_TARGET`, `_MIN`, `_MAX` | 3, 2, 4 / 4, 3, 5 | Portiques par tour |
-| `CONJ_GATE_GAP`, `CONJ_GATE_GAP_MIN` | 300, 270 m / 250, 220 m | Écart normal, écart assoupli |
+| `CONJ_GATE_GAP`, `CONJ_GATE_GAP_MIN` | 300, 270 m / 250, 225 m | Écart normal, écart assoupli |
+| `CONJ_GATE_ROOM` | 1,5 | Longueur, en écarts normaux par portique, qui permet un portique de plus que visé |
+| `CONJ_MAX_STEP_DIST` | 5 m | Avance maximale en un pas ; au-delà, le kart a été replacé |
 | `CONJ_READ_TIME` | 12 s / 9 s | Affichage de la question |
 | `CONJ_SLOW_DURATION`, `CONJ_SLOW_MULT` | 0,8 s, 0,75 / 1,2 s, 0,6 | Coup de frein |
 | `CONJ_BOT_SUCCESS` | Table du §4 | Réussite des bots |
@@ -551,8 +566,8 @@ Le pourcentage porte sur tous les portiques passés, retours et abstentions comp
 | `CONJ_BOOST_MULT` | 1,35 | Force du turbo |
 | `CONJ_STREAK_MIN` | 3 | Début de la série |
 | `CONJ_MSG_OK_TIME`, `CONJ_MSG_KO_TIME` | 1,2 s, 2,5 s | Durée des messages |
-| `CONJ_RETRY_GAP` | 2 | Questions avant le retour d'une faute |
-| `CONJ_NEW_SHARE` | 0,7 | Part des nouveautés du niveau (sauf CE2) |
+| `CONJ_RETRY_GAP` (`questions.ts`) | 2 | Questions avant le retour d'une faute |
+| `CONJ_NEW_SHARE` (`questions.ts`) | 0,7 | Part des nouveautés du niveau (sauf CE2) |
 | `CONJ_RECORD_MIN_QUESTIONS` | 6 | Minimum pour un record |
 
 ## 12. Critères de réussite
@@ -576,6 +591,19 @@ Le pourcentage porte sur tous les portiques passés, retours et abstentions comp
 | 15 | Moins de 150 draw calls sur Paris, aucune image de plus de 33 ms à l'arrivée d'une question sur Apple Silicon |
 | 16 | Records de temps et fantômes inchangés après une course. Tests de la course simple et du Relais toujours verts |
 | 17 | **Essai avec un enfant de CE2** : il comprend sans aide avant le 3e portique et a fini de lire avant d'arriver, au moins 8 fois sur 10. Sinon, allonger `CONJ_GATE_GAP` et `CONJ_READ_TIME` ensemble, ou réduire la vitesse des karts dans ce niveau |
+
+**Mesures de l'étape 2** (tests 6 à 12, `CONJ_MESURES=1`)
+
+| Test | Résultat |
+|---|---|
+| 7. Lecture, avec 10 pièces | CE2 : 9,7 s au moins, 12,1 s en médiane. CM1-CM2 et Collège : 6,0 et 8,2 s. Académie : 4,6 et 8,3 s |
+| 9. Gain, gain en série, perte | CE2 50cc : +0,54, +0,68, −0,32 s. CM1-CM2 100cc : +0,56, +0,70, −0,60 s. Académie 150cc : +0,57, +0,71, −0,56 s |
+| 11. 100 courses, 60 % de bonnes réponses | 4 premiers : 61 fois ; victoires : 11 ; place moyenne : 4,0 |
+| 11 bis. Autres taux, 100 courses chacun | 40 % : 52 fois dans les 4 premiers, 4 victoires. 80 % : 68 fois, 25 victoires |
+
+Le pilote du test 11 garde sa trajectoire : le temps perdu à changer de voie n'est pas compté.
+
+**Essayer sans menu** : `?conjugaison=ce2&circuit=lille&variante=mirror&vitesse=50cc` (seul le premier paramètre est obligatoire), ou `__game.startRace({ mode: 'conjugaison', level: 'ce2', trackId: 'lille' })`. L'état est dans `__game.conjugaison`.
 
 ## 13. Étapes de développement
 

@@ -4,13 +4,14 @@
  * en temps réel, arrivée et classement final, rubber-banding borné des bots, jauge de signature.
  *
  * Ordre d'un pas fixe : bots (BotBrain.update) → physique des karts → collisions → itemSystem.update
- * → checkpoints / classement.
+ * → checkpoints / classement → portiques (mode Conjugaison).
  * Indépendant du rendu : testable en Node (Vitest) avec une piste factice.
  */
 import * as THREE from 'three';
 import type {
   BotBrain,
   CharacterDef,
+  ConjugaisonOptions,
   Difficulty,
   GameEvent,
   ItemSystemApi,
@@ -31,7 +32,10 @@ import { mulberry32 } from './rng';
 import { composeTeams, teamGrid } from './teams';
 import { composeRelais, relaisDraw, RelaisHandoff, relaisLaps, relaisPartner } from './relais';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
-import { CoinSystem } from '../coins/CoinSystem';
+import { cachedLayout, CoinSystem } from '../coins/CoinSystem';
+import { withoutCoins } from '../coins/placement';
+import { ConjugaisonMode } from '../conjugaison/ConjugaisonMode';
+import { coinFreeRanges } from '../conjugaison/gates';
 import { humanColor } from './humans';
 import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState } from './wrongWay';
 import { PackController } from '../ai/packControl';
@@ -95,6 +99,11 @@ export interface RaceOptions {
    * un seul humain, 2 ou 4 tours (`bots`, `coPlayerCharacterIds` et `opponentIds` ignorés). Absent = course normale.
    */
   relais?: { partnerId: string; /** Deux joueurs sur le kart (src/core/relais.ts, `RelaisCrew`). */ crew?: boolean };
+  /**
+   * Mode Conjugaison (docs/mode-conjugaison.md, src/conjugaison) — portiques à question pour l'humain 0. Présent = ni objets,
+   * ni boîtes, ni pouvoirs, ni jauge, et pas de pièces avant un portique. Absent = course normale.
+   */
+  conjugaison?: ConjugaisonOptions;
 }
 
 /**
@@ -221,6 +230,8 @@ export class RaceManager {
   readonly teams: boolean;
   /** Mode Relais : chaque concurrent a un `relais`. */
   readonly relais: boolean;
+  /** Mode Conjugaison : questions, passages, résultats (null = course normale). */
+  readonly conjugaison: ConjugaisonMode | null;
   private readonly drawPass: () => boolean;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
@@ -235,7 +246,7 @@ export class RaceManager {
     this.rng = mulberry32(seed);
     this.drawPass = relaisDraw(seed, opts.difficulty);
     const makeBrain = deps.createBotBrain ?? createStubBotBrain;
-    const makeItems = deps.createItemSystem ?? createStubItemSystem;
+    const makeItems = opts.conjugaison ? createStubItemSystem : (deps.createItemSystem ?? createStubItemSystem);
 
     // Portes
     const cps = track.checkpoints;
@@ -382,7 +393,10 @@ export class RaceManager {
     this.updateProgress();
     this.updateRanks();
     this.items = makeItems(this.ctx);
-    this.coins = new CoinSystem(track, this.karts);
+    this.conjugaison = opts.conjugaison
+      ? new ConjugaisonMode(opts.conjugaison, track, this.racers, this.karts, this.laps, opts.difficulty, seed, (e) => this.onEvent(e))
+      : null;
+    this.coins = new CoinSystem(track, this.karts, this.conjugaison ? withoutCoins(cachedLayout(track), track, coinFreeRanges(this.conjugaison.gates)) : undefined);
     this.rules?.attach(this);
   }
 
@@ -510,7 +524,7 @@ export class RaceManager {
 
     // Rubber-banding & signature
     if (racing && !this.rules) this.updateRubberBand(dt);
-    if (ctx.phase === 'racing') this.chargeSignatures(dt);
+    if (ctx.phase === 'racing' && !this.conjugaison) this.chargeSignatures(dt);
 
     // Bots (et autopilote du joueur)
     for (let i = 0; i < this.racers.length; i++) {
@@ -552,6 +566,7 @@ export class RaceManager {
       this.updateRanks();
       this.checkRaceEnd();
     }
+    this.conjugaison?.step(dt, ctx.raceTime);
   }
 
   private startRace(): void {

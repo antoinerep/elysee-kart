@@ -751,6 +751,7 @@ export class Hud {
     this.lapShown = -1;
     this.rankRows.length = 0;
     for (let i = 0; i < race.racers.length; i++) this.rankRows.push(el('div', 'hud-rank-row', this.ranking));
+    this.raceLayer.classList.toggle('conj-mode', race.conjugaison !== null);
     this.powers.reset();
     this.posTotal.textContent = ` / ${race.racers.length}`;
     if (this.teams !== race.teams) {
