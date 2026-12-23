@@ -38,7 +38,7 @@ Hallo Juju! Voici tous les textes allemands du jeu, à côté du français. Tu p
 | Le seul programme qui tient ses virages | Das einzige Programm, das die Kurve kriegt | « Die Kurve kriegen » : drôle ou bizarre ? |
 | Ben voyons ! | Ja, ja, schon klar! | Ton ironique d'Éric Zemmour. |
 | Quand on me cherche, on me trouve | Wer sich mit mir anlegt, bekommt es mit mir zu tun | Vraie citation : le sens doit rester exact. |
-| Ma première des guerres, ça sera de m’occuper des Français. | Der erste Krieg, den ich führe: mich um die Franzosen kümmern. | Vraie citation. Ne pas employer « mein … Kampf ». |
+| Ma première des guerres, ça sera de m’occuper des Français. | Der erste Krieg, den ich führe: mich um die Franzosen kümmern. | Vraie citation. |
 | Passer (une étape) | Skippen | Trop familier pour un bouton ? « Überspringen » est plus long. |
 | Pouvoirs | Kräfte | Autre idée : « Fähigkeiten ». |
 
