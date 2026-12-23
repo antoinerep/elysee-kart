@@ -1,7 +1,7 @@
 /**
  * Grille de choix du pilote, commune à l'écran « Choisis ton pilote » (1 ou 2 joueurs) et au salon en ligne :
  * portraits sur la couleur du kart, filtres par famille, « Au hasard », pilotes pris grisés avec une étiquette.
- * Prévue pour 28 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16).
+ * Prévue pour 30 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16, DESIGN §4).
  *
  * Les pilotes sont désignés par leur indice : `base` puis `customs`, puis la carte « + Mon pilote » (`plusIndex`).
  * Au doigt : le 1er appui montre, le 2e sur la même carte valide. Tout passe par `click` : un défilement ne choisit rien.
@@ -23,12 +23,13 @@ const FILTERS: readonly { id: DriverFilter; label: string }[] = [
   { id: 'invite', label: 'Invités' },
 ];
 const RANDOM_LABEL = 'Au hasard';
-/** Au-delà de ce nombre de cartes (hors pilotes perso), la grille passe à 10 colonnes : 3 rangées pour 30 cartes. */
+/** Au-delà de ce nombre de cartes (hors pilotes perso), la grille passe à 10 colonnes, puis à 11 : toujours 3 rangées, jusqu'à 33 cartes. */
 const COMPACT_MAX_CARDS = 18;
+const DENSE_MAX_CARDS = 30;
 
 /** Colonnes de la grille sur ordinateur, pour `n` cartes hors pilotes perso. */
 export function wideColumns(n: number): number {
-  return n > COMPACT_MAX_CARDS ? 10 : 9;
+  return n > DENSE_MAX_CARDS ? 11 : n > COMPACT_MAX_CARDS ? 10 : 9;
 }
 
 const STAT_LABELS: readonly [keyof CharacterDef['stats'], string][] = [

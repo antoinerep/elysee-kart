@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { DriverSpec, HairStyle } from '../render/characters/driver';
 import { mixHex, type FaceSpec } from '../render/characters/faces';
-import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, type HairShape } from '../render/characters/hair';
+import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, strandPath, type HairShape } from '../render/characters/hair';
 import { HEAD_CY, HEAD_R, headPoint } from '../render/characters/head';
 import { paintHeadband, paintTricorne } from './portraitHat';
 
@@ -171,6 +171,28 @@ function shapedHair(v: HeadView, h: HairShape): void {
   g.restore();
 }
 
+/** Pans lisses devant les épaules (les mêmes qu'en 3D). */
+function strands(v: HeadView, length: number): void {
+  const { g, spec, cx, cy, R } = v;
+  const k = R / HEAD_R;
+  for (const s of [-1, 1]) {
+    const path = strandPath(length, s, v.face.shape.w);
+    const side = (d: number): [number, number][] => path.map(([x, y, , rx]) => [cx + (x + d * rx) * k, cy - y * k]);
+    g.fillStyle = hex(spec.hair);
+    polygon(g, [...side(-1), ...side(1).reverse()]);
+    g.fill();
+    for (const [d, c, a] of [[-0.35, 0x000000, 0.35], [0.35, 0xffffff, 0.2]] as const) {
+      g.strokeStyle = hex(mixHex(spec.hair, c, a));
+      g.lineWidth = 0.03 * R * v.bold;
+      g.lineCap = 'round';
+      g.beginPath();
+      for (const [i, [x, y]] of side(d).entries()) if (i) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      g.stroke();
+    }
+  }
+}
+
 function cutHair(v: HeadView, cut: Cut, hx: number, hy: number): void {
   const { g, spec, face, cx, cy, R } = v;
   const shaved = spec.hairStyle === 'shaved';
@@ -257,12 +279,12 @@ function glasses(v: HeadView, hx: number, hy: number): void {
   if (!kind) return;
   const up = spec.glassesUp === true;
   const ex = (face.eyeGap / 0.86) * hx * (up ? 0.85 : 1);
-  const ey = cy - hy * (up ? 0.74 : 0.023);
+  const ey = cy - hy * ((up ? 0.74 : 0.023) - (spec.glassesDrop ?? 0));
   const fine = kind === 'thin' || kind === 'roundThin';
   const round = kind === 'round' || kind === 'roundThin';
-  const r = R * (round ? 0.232 : 0.235);
+  const r = R * (round ? 0.232 * (spec.glassesScale ?? 1) : 0.235);
   g.lineCap = 'round';
-  g.lineWidth = R * (fine ? 0.04 : 0.058) * v.bold;
+  g.lineWidth = R * (fine ? 0.04 : spec.glassesDrop ? 0.075 : 0.058) * v.bold;
   g.strokeStyle = hex(spec.glassesColor ?? 0x22222a);
   g.fillStyle = kind === 'sun' ? 'rgba(18,18,24,0.92)' : up ? 'rgba(225,235,245,0.55)' : 'rgba(255,255,255,0.14)';
   g.beginPath();
@@ -340,6 +362,7 @@ export function paintHead(v: HeadView, face: CanvasImageSource | null): void {
 
   const shape = HAIR_SHAPES[spec.hairStyle];
   const cut = CUTS[spec.hairStyle];
+  if (shape?.strands) strands(v, shape.strands);
   if (shape) shapedHair(v, shape);
   else if (cut) cutHair(v, cut, hx, hy);
   if (spec.hairStyle === 'powdered') rolls(v, hx);

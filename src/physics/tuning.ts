@@ -527,9 +527,15 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v6 : adversaires tirés au sort avec la graine de la course : un invité plus ancien afficherait d'autres bots.
  * v7 : six pilotes de plus (Hollande, Poutou, Boutin, Lassalle, Cheminade, Washington) et leurs pouvoirs.
  * v8 : six pilotes de plus (Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan) et leurs pouvoirs.
+ * v9 : deux pilotes de plus (Tondelier, Joly) et leurs pouvoirs ; un invité plus ancien garderait un boost coupé par la Sobriété.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 8;
+export const NET_PROTOCOL_VERSION = 9;
+/**
+ * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
+ * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
+ */
+export const NET_BOOST_CUT_GRACE = 0.25;
 /** Quantification du temps de vol plané (s) dans un SNAPSHOT (1 octet). */
 export const NET_GLIDE_TIME_QUANT = 0.02;
 /**
@@ -798,7 +804,7 @@ export const TUTORIAL_BOT_SPEED_MULT = 0.85;
 
 // ───────────────────────── Atelier : pilotes personnels (src/custom, DESIGN §atelier) ─────────────────────────
 /**
- * Budget de stats d'un pilote perso : exactement la somme des 28 pilotes du roster (12). À somme égale, aucun
+ * Budget de stats d'un pilote perso : exactement la somme des 30 pilotes du roster (12). À somme égale, aucun
  * pilote perso ne peut être meilleur partout qu'un pilote du roster (il faudrait une somme > 12).
  */
 export const CUSTOM_STAT_BUDGET = 12;

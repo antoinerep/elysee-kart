@@ -566,6 +566,33 @@ export const SIG_PLATEAU_DROP_BACK = 3;
 export const SIG_PLATEAU_LIFE = 12;
 export const SIG_PLATEAU_ACTIVE_AT = 0.15;
 
+/**
+ * Tondelier — Sous la pédale : boost ×1,3 dont la durée va de 0,6 s (en tête) à 2,2 s (en dernière place), fixée au
+ * déclenchement d'après la place ramenée sur 8.
+ */
+export const SIG_PEDALE_TIME_FIRST = 0.6;
+export const SIG_PEDALE_TIME_LAST = 2.2;
+export const SIG_PEDALE_MULT = 1.3;
+/** Crans de la jauge (visuel seul) : un par place. */
+export const SIG_PEDALE_NOTCHES = 8;
+
+/** Durée (s) du boost de Sous la pédale. */
+export function pedaleTime(rank: number, racerCount: number): number {
+  return SIG_PEDALE_TIME_FIRST + ((SIG_PEDALE_TIME_LAST - SIG_PEDALE_TIME_FIRST) * (rankOutOf8(rank, racerCount) - 1)) / 7;
+}
+
+/**
+ * Joly — Sobriété : pendant 1,5 s, tout boost d'un adversaire à 60 m devant au plus est coupé, une fois par kart ; un
+ * boost à qui il reste moins de 0,3 s est ignoré. Rien de coupé (ou personne devant) ⇒ boost 0,8 s ×1,3 pour elle.
+ */
+export const SIG_SOBRIETE_TIME = 1.5;
+export const SIG_SOBRIETE_RANGE = 60;
+export const SIG_SOBRIETE_MIN_BOOST = 0.3;
+export const SIG_SOBRIETE_FALLBACK_TIME = 0.8;
+export const SIG_SOBRIETE_FALLBACK_MULT = 1.3;
+/** Durée (s) des cercles qui se referment sur le kart coupé (visuel seul). */
+export const SIG_SOBRIETE_CUT_FX_TIME = 0.7;
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

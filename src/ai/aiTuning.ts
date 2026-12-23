@@ -191,6 +191,13 @@ export const AI_PLATEAU_FOLLOW = 30;
 export const AI_PLATEAU_MIN = 5;
 export const AI_PLATEAU_HALF = 2.2;
 export const AI_PLATEAU_PATIENCE = 6;
+/** Sous la pédale : assez mal classé (place sur 8) pour un long boost ; sinon, délai jauge pleine avant de s'en contenter. */
+export const AI_PEDALE_RANK = 5;
+export const AI_PEDALE_PATIENCE = 6;
+/** Sobriété : boost à couper à cette distance (< 60 m), avec au moins ce temps restant (s) ; délai avant le repli. */
+export const AI_SOBRIETE_RANGE = 50;
+export const AI_SOBRIETE_MIN_BOOST = 0.5;
+export const AI_SOBRIETE_PATIENCE = 6;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;
@@ -360,7 +367,7 @@ export const AI_SHORTCUT_MIN_GAIN = 0.1;
 export const AI_SHORTCUT_BOOST_ITEM_CREDIT = 0.5;
 /**
  * Raccourci — personnalité : chance = shortcutChance du niveau × (1 + gain × (agressivité − prudence)), bornée
- * à AI_SHORTCUT_CHANCE_MAX. Écart agressivité − prudence des 28 pilotes : −0,5 (Merkel) à +0,7 (Mélenchon).
+ * à AI_SHORTCUT_CHANCE_MAX. Écart agressivité − prudence des 30 pilotes : −0,5 (Merkel) à +0,7 (Mélenchon).
  */
 export const AI_SHORTCUT_PERSONA_GAIN = 0.4;
 export const AI_SHORTCUT_CHANCE_MAX = 0.97;

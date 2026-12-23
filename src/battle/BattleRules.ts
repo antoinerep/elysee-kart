@@ -2,7 +2,7 @@
  * Règles du mode Bataille « Débat télévisé » (branchées dans RaceManager via `RaceOptions.rules`).
  *
  * - Chaque kart a BATTLE_BALLOONS ballons « points de sondage ».
- * - Touché par un objet / une signature (GameEvent `hit`) ou culbuté (Kart.hitCount) → −1 ballon,
+ * - Touché par un objet / une signature (GameEvent `hit`, sauf boost coupé) ou culbuté (Kart.hitCount) → −1 ballon,
  *   puis BATTLE_INVULN_TIME s d'invulnérabilité (un coup = un ballon).
  * - 0 ballon → éliminé : inputs neutralisés, objet perdu, kart grisé (rendu), caméra spectateur (Game).
  * - Manche de BATTLE_ROUND_TIME s : dernier survivant, ou plus de ballons au gong ; égalité → mort subite
@@ -141,7 +141,7 @@ export class BattleRules implements RaceRules {
   }
 
   onEvent(e: GameEvent): void {
-    if (e.type !== 'hit' || e.targetId === undefined) return;
+    if (e.type !== 'hit' || e.targetId === undefined || e.effect?.kind === 'boostCut') return; // Sobriété : aucun ballon perdu
     this.loseBalloon(e.targetId, e.racerId);
   }
 

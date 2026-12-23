@@ -399,6 +399,8 @@ export interface KartControl {
   readonly boosting: boolean;
   /** Force du boost en cours (× vmax ; 1 = aucun). Ajout agent-engine-dev, optionnel ; toujours fourni par physics/Kart. */
   readonly boostMult?: number;
+  /** Temps restant du boost en cours (s, 0 = aucun). Optionnel ; toujours fourni par physics/Kart. */
+  readonly boostTime?: number;
   readonly drifting: boolean;
   /** true pendant une culbute / perte de contrôle. */
   readonly disabled: boolean;
@@ -407,6 +409,8 @@ export interface KartControl {
    * M2 (agent-engine-dev, rétro-compatible) : `opts.ignoreOffroad` → pendant ce boost, le hors-piste ne ralentit pas (49.3 Turbo).
    */
   applyBoost(duration: number, mult: number, opts?: { ignoreOffroad?: boolean }): void;
+  /** Coupe net le boost en cours (Sobriété) : retour à la vitesse normale, sans compter comme un coup. */
+  cancelBoost?(): void;
   /** Culbute : perte de contrôle + vitesse × speedMult immédiatement. */
   applySpinout(duration: number, speedMult: number): void;
   /** Glissade (Tract) : perte de contrôle partielle + vitesse × speedMult. */
@@ -557,8 +561,8 @@ export interface PowerSpawn {
 
 /** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
 export interface GameEffect {
-  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. */
-  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip';
+  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. `boostCut` (Sobriété) : boost arrêté, rien d'autre. */
+  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip' | 'boostCut';
   duration: number;
   mult?: number;
 }

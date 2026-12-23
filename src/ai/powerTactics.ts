@@ -7,6 +7,7 @@ import { allied, alliedIds } from '../core/teams';
 import { getHazards } from '../items/hazards';
 import * as I from '../items/itemTuning';
 import { courbeTarget } from '../items/powers/hollande';
+import { sobrieteAhead } from '../items/powers/joly';
 import { coucouTarget } from '../items/powers/merz';
 import * as A from './aiTuning';
 import { getTrackSampler } from './trackSampler';
@@ -99,6 +100,17 @@ function calmAhead(r: RacerState, ctx: RaceContext, from: number, dist: number):
   return Math.abs(smp.headingChange(ctx.track.project(r.kart.position).t * smp.length + from, dist)) < A.AI_CALM_HEADING;
 }
 
+/** Un adversaire devant, en plein boost, que la Sobriété peut couper. */
+function boostAhead(r: RacerState, ctx: RaceContext): boolean {
+  const racers = ctx.racers;
+  for (let i = 0; i < racers.length; i++) {
+    const k = racers[i].kart;
+    if ((k.boostTime ?? 0) < A.AI_SOBRIETE_MIN_BOOST || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0) continue;
+    if (sobrieteAhead(ctx, r, racers[i], A.AI_SOBRIETE_RANGE)) return true;
+  }
+  return false;
+}
+
 /** Le Pavé retombe-t-il sur quelqu'un ? Rival projeté à l'instant de l'impact, comparé au point de chute. */
 function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const T = I.SIG_PAVE_FLIGHT;
@@ -164,6 +176,10 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   hamon: (r, _ctx, st) => !r.kart.boosting && st.clear,
   // Un poursuivant dans l'axe : le boost et le fauteuil servent tous les deux.
   dupontaignan: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_PLATEAU_PATIENCE || rivalIn(r, ctx, -A.AI_PLATEAU_FOLLOW, -A.AI_PLATEAU_MIN, A.AI_PLATEAU_HALF)),
+  // Loin derrière, le boost dure ; bien placé, il attend un peu puis s'en contente. Toujours en ligne droite.
+  tondelier: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_PEDALE_PATIENCE || I.rankOutOf8(r.rank, ctx.racers.length) >= A.AI_PEDALE_RANK),
+  // Un boost à couper devant ; à la longue, le repli, en ligne droite.
+  joly: (r, ctx, st) => boostAhead(r, ctx) || (st.held > A.AI_SOBRIETE_PATIENCE && st.clear && !r.kart.boosting),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

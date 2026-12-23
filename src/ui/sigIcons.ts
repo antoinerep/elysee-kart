@@ -65,6 +65,10 @@ const ICONS: Record<string, string> = {
   sharedCoin: `<circle cx="16" cy="16" r="9" fill="currentColor"/><path d="M16 21c-3.500-2.800-4.800-4.300-4.800-6.300a2.500 2.500 0 0 1 4.800-.8 2.500 2.500 0 0 1 4.800.8c0 2-1.300 3.500-4.800 6.300z" fill="${A}"/><path d="M16 1l3 4h-6zM16 31l3-4h-6zM1 16l4-3v6zM31 16l-4-3v6z" fill="${A}"/>`,
   // Fauteuil vide et flèche de sortie
   emptyChair: `<path d="M5 4h9v11h6v5H5z" fill="currentColor"/><path d="M12 20v5M5 28l7-3 7 3" stroke="currentColor" stroke-width="2.500" fill="none"/><path d="M19 8h6V4l6 6-6 6v-4h-6z" fill="${A}"/>`,
+  // Pédale à nervures et jauge à crans
+  pedalReserve: `<path d="M3 26L9 4h10l-4 22z" fill="currentColor"/><path d="M8.500 9h8M7.300 13.500h8M6.200 18h8" stroke="#10132a" stroke-width="2" opacity=".55"/><path d="M2 29h16" stroke="currentColor" stroke-width="2.500"/><path d="M22 27h8M22 22h8M22 17h8" stroke="${A}" stroke-width="3.200"/><path d="M22 12h8M22 7h8" stroke="currentColor" stroke-width="3.200" opacity=".4"/>`,
+  // Deux cercles verts autour d'une flamme barrée
+  sobriety: `<path d="M16 6c4 4 5 7 4 10a4.200 4.200 0 0 1-8 0c-.600-2 .5-3.500 1.500-4.500.5 1.500 1 2 1.500 2 .5-2.500-.500-4.500 1-7.500z" fill="${A}"/><circle cx="8.500" cy="16" r="6.500" fill="none" stroke="currentColor" stroke-width="2.800"/><circle cx="23.500" cy="16" r="6.500" fill="none" stroke="currentColor" stroke-width="2.800"/><path d="M6 28L26 4" stroke="#ff5a4d" stroke-width="2.600"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */
