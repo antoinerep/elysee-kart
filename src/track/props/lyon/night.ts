@@ -146,8 +146,8 @@ export function applyLyonNight(
   let shows = 0;
   for (const mesh of towns) shows += tagTown(mesh, city.ville.atlas, CELL_NAMES);
   const stages = tagMonuments(shared, hf);
-  lightUp(city.facadeMaterial, time, 0, 0.5);
-  lightUp(track.materials.structure, time, 0.16, 0.95);
+  lightUp(city.facadeMaterial, time, false);
+  lightUp(track.materials.structure, time, true);
   const water = track.root.getObjectByName('lyon:water') as THREE.Mesh;
   water.renderOrder = 4; // après la ville : l'eau cachée par les immeubles n'est pas calculée
   lightWater(water.material as THREE.MeshToonMaterial, time);

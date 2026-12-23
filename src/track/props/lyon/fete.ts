@@ -55,6 +55,7 @@ vec3 feteFondu( float k, float g ) {
 }
 `;
 
+/** Deux programmes courts (`FETE_MONUMENT` ou non) : chaque matériau n'embarque que ses motifs. */
 const SHOW = `
 #ifdef USE_SHADOWMAP
 vec3 feteMotif( vec2 p, float motif, float tint ) {
@@ -62,6 +63,7 @@ vec3 feteMotif( vec2 p, float motif, float tint ) {
   float ph = vFeteA.w;
   vec3 a = vFeteA.rgb;
   vec3 b = vFeteB;
+#ifndef FETE_MONUMENT
   if ( motif < 1.5 ) { // rideau de couleur qui glisse
     float w = 0.5 + 0.5 * sin( 6.2832 * ( p.x * 0.09 - t * ${f(H.rideau)} + ph + 0.05 * sin( p.y * 0.5 ) ) );
     return mix( a, b, smoothstep( 0.3, 0.7, w ) ) * ( 0.45 + 0.55 * abs( 2.0 * w - 1.0 ) );
@@ -98,7 +100,8 @@ vec3 feteMotif( vec2 p, float motif, float tint ) {
     float w = 0.5 + 0.5 * sin( 6.2832 * ( y * 0.16 - t * ${f(H.soie)} + ph ) );
     return feteTeinte( tint + 0.16 * sin( y * 0.4 ) ) * ( 0.18 + 0.82 * smoothstep( 0.25, 0.8, w ) );
   }
-  if ( motif < 8.5 ) return a * 0.5 * exp( -p.y * 0.16 ); // éclairage rasant, fixe
+  return a * 0.5 * exp( -p.y * 0.16 ); // éclairage rasant, fixe
+#else
   if ( motif < 20.5 ) { // basilique : étoile dont les rayons tournent, halos qui s'ouvrent, ciel bleu
     vec2 q = p - vec2( 0.0, 15.5 );
     float r = length( q );
@@ -151,6 +154,7 @@ vec3 feteMotif( vec2 p, float motif, float tint ) {
   }
   float w = 0.5 + 0.5 * cos( 6.2832 * ( p.y / 45.0 - t * ${f(H.crayon)} ) );
   return feteTeinte( 0.55 + p.y * 0.004 ) * ( 0.15 + 0.5 * w * w );
+#endif
 }
 #else
 vec3 feteMotif( vec2 p, float motif, float tint ) {
@@ -163,15 +167,16 @@ vec3 feteMotif( vec2 p, float motif, float tint ) {
 /** Attributs par défaut : maillage qui partage le matériau sans porter de motif. */
 const zeros = (n: number): THREE.BufferAttribute => new THREE.BufferAttribute(new Uint8Array(n * 4), 4);
 
-/** Projette les motifs sur un matériau toon. `floor` : réflexion minimale (verre et pierre sombre des monuments). */
-export function lightUp(mat: THREE.MeshToonMaterial, time: FeteTime, floor: number, gain: number): void {
+/** Projette les motifs sur un matériau toon ; les monuments ont une réflexion minimale (verre et pierre sombre). */
+export function lightUp(mat: THREE.MeshToonMaterial, time: FeteTime, monument: boolean): void {
+  const [floor, gain] = monument ? [0.16, 0.95] : [0, 0.5];
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uFeteT = time;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aFete;\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n' + LIB)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFete = aFete.xy;\nvFeteK = aFete.zw;\nvFeteA = vec4( feteTeinte( aFete.w ), feteHash( aFete.w * 91.7 ) );\nvFeteB = feteTeinte( aFete.w + 0.3 );');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n${LIB}${SHOW}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n${monument ? '#define FETE_MONUMENT\n' : ''}${LIB}${SHOW}`)
       .replace(
         '#include <emissivemap_fragment>',
         [
@@ -183,7 +188,7 @@ export function lightUp(mat: THREE.MeshToonMaterial, time: FeteTime, floor: numb
         ].join('\n'),
       );
   };
-  mat.customProgramCacheKey = () => `ek-lyon-fete-${floor}-${gain}`;
+  mat.customProgramCacheKey = () => `ek-lyon-fete-${monument ? 'monuments' : 'facades'}`;
   mat.needsUpdate = true;
 }
 
