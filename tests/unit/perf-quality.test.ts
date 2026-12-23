@@ -35,9 +35,10 @@ function untilLevel(d: DynamicResolution, ms: number, level: number, maxSec: num
 }
 
 describe('Résolution dynamique', () => {
-  it('paliers 1,5 → 1,25 → 1,0 → 0,85 (ombres 1536 puis 1024)', () => {
-    expect(DYN_LEVELS.map((l) => l.pixelRatio)).toEqual([1.5, 1.25, 1, 0.85]);
-    expect(DYN_LEVELS.map((l) => l.shadowMapSize)).toEqual([1536, 1536, 1024, 1024]);
+  it('paliers 1,25 → 1,0 → 0,85 (ombres 1536 puis 1024) ; 1,5 réservé à Haute', () => {
+    expect(DYN_LEVELS.map((l) => l.pixelRatio)).toEqual([1.25, 1, 0.85]);
+    expect(GRAPHICS_PRESETS.high.maxPixelRatio).toBe(1.5);
+    expect(DYN_LEVELS.map((l) => l.shadowMapSize)).toEqual([1536, 1024, 1024]);
   });
 
   it('baisse d’un palier quand la moyenne > 17,5 ms sur 1 s, au plus un palier par délai', () => {
@@ -129,9 +130,9 @@ describe('Préréglages de qualité', () => {
     const scene = new THREE.Scene();
     const particles = { densityScale: 1 };
     const q = new GraphicsQuality({ renderer, scene, sun, particles }, 'auto');
-    expect(q.targetPixelRatio(2)).toBe(1.5);
+    expect(q.targetPixelRatio(2)).toBe(1.25);
     expect(q.targetPixelRatio(1)).toBe(1);
-    q.dyn.reset(3);
+    q.dyn.reset(2);
     expect(q.targetPixelRatio(2)).toBe(0.85);
     q.setPreset('low', false);
     expect(renderer.shadowMap.enabled).toBe(false);
@@ -225,7 +226,7 @@ describe('marge de la qualité automatique', () => {
     for (let i = 0; i < sec * 60; i++) if (d.push(16.67, load(d.level))) changes++;
     return changes;
   }
-  const px = (l: number): number => DYN_LEVELS[l].pixelRatio ** 2 / 1.5 ** 2;
+  const px = (l: number): number => (DYN_LEVELS[l].pixelRatio / DYN_LEVELS[0].pixelRatio) ** 2;
 
   it('cadence tenue mais 75 % du temps occupé : on descend, puis on se stabilise sans yoyo', () => {
     const d = new DynamicResolution();
@@ -256,7 +257,7 @@ describe('marge de la qualité automatique', () => {
     expect(d.level).toBe(0);
   });
 
-  it('téléphone : départ à 1,25, ombres coupées seulement aux derniers paliers', () => {
+  it('téléphone : 1,25 au plus, ombres coupées seulement aux derniers paliers', () => {
     const renderer = fakeRenderer();
     const q = new GraphicsQuality({ renderer, scene: new THREE.Scene(), sun: new THREE.DirectionalLight(), particles: { densityScale: 1 } }, 'auto');
     q.useMobileProfile();
@@ -272,6 +273,8 @@ describe('marge de la qualité automatique', () => {
     const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun, particles: { densityScale: 1 } }, 'auto');
     q.setShadowCap(1024);
     q.dyn.reset(1);
+    q.apply();
+    q.dyn.reset(0);
     q.apply();
     expect(sun.shadow.mapSize.x).toBe(1024);
     q.setShadowCap(Infinity);

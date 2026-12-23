@@ -3,11 +3,11 @@
  *
  * - Le coût dominant mesuré sur Mac Retina est le remplissage GPU : à devicePixelRatio 2 le canvas fait
  *   4× les pixels d'un écran standard (+ MSAA + ombres). On plafonne donc le pixelRatio (1,5 en Auto/Haute).
- * - Auto : paliers de résolution (1,5 → 1,25 → 1,0 → 0,85, ombres 1536 puis 1024) pilotés par deux signaux moyennés
+ * - Auto : paliers de résolution (1,25 → 1,0 → 0,85, ombres 1536 puis 1024 ; 1,5 reste à la qualité Haute) pilotés par deux signaux moyennés
  *   sur 1 s : les images en retard (> 17,5 ms à 60 images par seconde) et la PART du temps occupée (processeur + GPU
  *   quand on sait le mesurer). Tenir la cadence de justesse fait chauffer : au-delà de 62 % pendant 3 s, on descend ;
  *   sous 36 % pendant 5 s, on remonte. L'écart entre les deux seuils dépasse le gain d'un palier : pas de yoyo.
- * - Téléphone : mêmes règles, départ à 1,25, derniers paliers sans ombres.
+ * - Téléphone : mêmes règles, derniers paliers sans ombres.
  * - Économie de batterie : qualité Basse et 30 images par seconde, sans effacer les autres choix.
  * - Haute / Moyenne / Basse : réglages fixes (pas de résolution dynamique).
  * Persisté dans localStorage (`elysee-kart.graphics`). Constantes de rendu (pas de gameplay) : vivent ici.
@@ -41,7 +41,7 @@ export interface GraphicsSettings {
 }
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
-  auto: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: SHADOW_MAP, particleScale: 1, lodScale: 1, dynamic: true },
+  auto: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: SHADOW_MAP, particleScale: 1, lodScale: 1, dynamic: true },
   high: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: SHADOW_MAP, particleScale: 1, lodScale: 1, dynamic: false },
   medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.7, lodScale: 0.75, dynamic: false },
   low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
@@ -49,7 +49,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
 
 /** Téléphone : petites ombres, moins de particules. */
 export const MOBILE_GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
-  auto: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 1, dynamic: true },
+  auto: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 1, dynamic: true },
   high: { maxPixelRatio: 1.5, shadows: true, shadowMapSize: 1024, particleScale: 1, lodScale: 1, dynamic: false },
   medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.75, dynamic: false },
   low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
@@ -66,20 +66,16 @@ export interface DynLevel {
   shadows?: boolean;
 }
 export const DYN_LEVELS: readonly DynLevel[] = [
-  { pixelRatio: 1.5, shadowMapSize: SHADOW_MAP },
   { pixelRatio: 1.25, shadowMapSize: SHADOW_MAP },
   { pixelRatio: 1.0, shadowMapSize: 1024 },
   { pixelRatio: 0.85, shadowMapSize: 1024 },
 ];
 export const MOBILE_DYN_LEVELS: readonly DynLevel[] = [
-  { pixelRatio: 1.5, shadowMapSize: 1024 },
   { pixelRatio: 1.25, shadowMapSize: 1024 },
   { pixelRatio: 1.0, shadowMapSize: 1024 },
   { pixelRatio: 1.0, shadowMapSize: 1024, shadows: false },
   { pixelRatio: 0.85, shadowMapSize: 1024, shadows: false },
 ];
-/** Palier de départ sur téléphone. */
-export const MOBILE_START_LEVEL = 1;
 /** Budget de référence des seuils ci-dessous (ms) : 60 images par seconde. */
 export const DYN_REF_MS = 1000 / 60;
 /** Fenêtre de moyenne (s). */
@@ -268,11 +264,10 @@ export class GraphicsQuality {
     return s.shadows && !(s.dynamic && this.dyn.current.shadows === false);
   }
 
-  /** Téléphone : préréglages dédiés, départ plus bas. */
+  /** Téléphone : préréglages et paliers dédiés. */
   useMobileProfile(): void {
     this.mobile = true;
     this.dyn = new DynamicResolution(MOBILE_DYN_LEVELS);
-    this.dyn.reset(MOBILE_START_LEVEL);
     this.apply();
   }
 
@@ -310,7 +305,7 @@ export class GraphicsQuality {
   setPreset(p: GraphicsPreset, persist = true): void {
     this.preset = p;
     if (this.ecoOn) this.setEco(false, persist); // choisir une qualité quitte l'économie de batterie
-    this.dyn.reset(this.mobile ? MOBILE_START_LEVEL : 0);
+    this.dyn.reset(0);
     if (persist) {
       try {
         safeStorage()?.setItem(GRAPHICS_PREFS_KEY, p);
