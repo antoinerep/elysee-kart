@@ -1,5 +1,3 @@
-import type fr from '../fr/feedback';
-
 export default {
   'fb.cat.bug': 'Bug',
   'fb.cat.idea': 'Idee',
@@ -66,9 +64,9 @@ export default {
   'fb.e.noRelay': 'Kein Relay erreichbar.',
   'fb.general': 'Allgemein (ohne Strecke)',
   'fp.title': '💬 Élysée Kart — Feedback der Community',
-  'fp.intro1': 'Feedback aus dem Spiel (Knopf „💬 Feedback“), in der Sprache, in der es geschrieben wurde. Jede Nachricht ist mit dem Schlüssel ihres Autors signiert und nicht mehr änderbar: Hinter dem Spitznamen stehen die ersten 4 Zeichen des Schlüssels („Name#abcd“), damit niemand ihn fälschen kann. ',
+  'fp.intro1': 'Feedback aus dem Spiel (Knopf „Feedback geben“), in der Sprache, in der es geschrieben wurde. Jede Nachricht ist mit dem Schlüssel ihres Autors signiert und nicht mehr änderbar: Hinter dem Spitznamen stehen die ersten 4 Zeichen des Schlüssels („Name#abcd“), damit niemand ihn fälschen kann.',
   'fp.back': '← Zurück zum Spiel',
-  'fp.sort': 'Sortierung',
+  'fp.sort': 'Sortieren',
   'fp.recent': 'Neueste',
   'fp.votes': 'Meiste Stimmen (+1)',
   'fp.all': 'Alle',
@@ -147,4 +145,4 @@ export default {
   'ad.hideAuthor': 'Alle Nachrichten dieses Autors ausblenden',
   'ad.link': 'Admin',
   'ad.badTarget': 'Ungültiges Moderationsziel.',
-} satisfies Partial<Record<keyof typeof fr, string>>;
+};

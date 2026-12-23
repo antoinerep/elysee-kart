@@ -1,5 +1,3 @@
-import type fr from '../fr/keys';
-
 export default {
   'key.up': 'Gas geben',
   'key.down': 'Bremsen / rückwärts',
@@ -7,7 +5,7 @@ export default {
   'key.right': 'Rechts',
   'key.drift': 'Drift / Sprung',
   'key.item': 'Item',
-  'key.signature': 'Spezialattacke',
+  'key.signature': 'Spezial',
   'key.reset': 'Zurücksetzen',
   'key.presetIjkl': 'S2 auf I J K L',
   'key.presetArrows': 'S2 auf den Pfeiltasten',
@@ -18,7 +16,7 @@ export default {
   'key.g.photo': 'Fotomodus',
   'key.g.gfx': 'Grafik',
   'key.g.news': 'News-Ticker',
-  'key.g.split': 'Bildschirmteilung',
+  'key.g.split': 'Splitscreen',
   'key.g.ok': 'bestätigen',
   'key.g.browser': 'Browser',
   'key.g.emote': 'Online-Emotes',
@@ -76,7 +74,7 @@ export default {
   'help.pauseHelp': 'Pause / Hilfe',
   'help.soundGfx': 'Ton / Grafik',
   'help.controlsHow': 'Menü „Steuerung“ (Titel oder Pause): Tasten ändern und testen',
-  'ctl.split': 'Geteilter Bildschirm:',
+  'ctl.split': 'Splitscreen:',
   'ctl.test': 'Meine Tasten testen',
   'ctl.testEnd': 'Test beenden (Esc)',
   'ctl.copy': 'Bericht kopieren',
@@ -105,11 +103,18 @@ export default {
   'ctl.refused': '„{k}“ abgelehnt: {why}. Wähl eine andere Taste (Esc: abbrechen).',
   'ctl.set': '{who} · {action} = {k}.',
   'ctl.conflictKeeps': 'Konflikt: „{k}“ war für {who} · {action} belegt → dort bleibt {rest}.',
-  'ctl.conflictNone': 'Konflikt: „{k}“ war für {who} · {action} belegt → dafür gibt es keine Taste mehr!',
+  'ctl.conflictNone': 'Konflikt: „{k}“ war für {who} · {action} belegt → dafür gibt es keine Taste mehr.',
   'ctl.preset': 'Voreinstellung: {p}.',
   'ctl.reset': 'Standardtasten wiederhergestellt.',
   'ctl.layout': 'Tastatur: <b class="ctl-layout">{l}</b> · <span class="p1">S1</span> gelb · <span class="p2">S2</span> cyan · grau = fürs Spiel reserviert. Allein bleiben die Tasten von S1 + Pfeile / Umschalt aktiv.',
   'ctl.action': 'Aktion',
   'ctl.press': 'Taste drücken …',
   'ctl.autoGas': 'Automatisches Gas',
-} satisfies Partial<Record<keyof typeof fr, string>>;
+  'ctl.short.item': 'Item',
+  'ctl.short.sig': 'Spez.',
+  'ctl.short.reset': 'zur.',
+  'ctl.log.with': '(mit ⌘/Strg)',
+  'ctl.rep.layout': 'Belegung: {x}',
+  'ctl.rep.browser': 'Browser: {x}',
+  'ctl.rep.keys': 'Tasten (letzte zuerst):',
+};

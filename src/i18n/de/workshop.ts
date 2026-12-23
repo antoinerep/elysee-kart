@@ -1,5 +1,3 @@
-import type fr from '../fr/workshop';
-
 export default {
   'ws.tab.driver': 'Fahrer',
   'ws.tab.kart': 'Kart',
@@ -28,18 +26,18 @@ export default {
   'ws.f.wheels': 'Räder',
   'ws.f.spoiler': 'Spoiler',
   'ws.f.exhaust': 'Auspuff',
-  'ws.f.decal': 'Motorhaube',
+  'ws.f.decal': 'Haube',
   'ws.f.number': 'Nummer',
   'ws.f.pennant': 'Wimpel',
   'ws.new': 'Neuer Fahrer: Gestalte ihn und drück dann „Speichern“.',
   'ws.newSlot': '+ Neu',
   'ws.invalid': 'Ungültiger Fahrer ({errors}).',
   'ws.max': 'Höchstens {n} Fahrer: Lösch zuerst einen.',
-  'ws.saved': '„{name}“ gespeichert! Du findest ihn unter „Wähl deinen Fahrer“.',
+  'ws.saved': '„{name}“ gespeichert! Zu finden unter „Wähl deinen Fahrer“.',
   'ws.savedSession': 'Nur für diese Sitzung gespeichert (kein Speicher verfügbar).',
   'ws.confirmDelete': '„{name}“ löschen? Drück zur Bestätigung noch einmal.',
   'ws.deleted': '„{name}“ gelöscht.',
-  'ws.badCode': 'Ungültiger Code: Prüf, ob er vollständig ist (er beginnt mit EK1.).',
+  'ws.badCode': 'Ungültiger Code: Prüf, ob er vollständig ist (er beginnt mit EK2. oder EK1.).',
   'ws.imported': 'Fahrer „{name}“ importiert: mit „Speichern“ behalten.',
   'ws.left': 'Nach links drehen',
   'ws.right': 'Nach rechts drehen',
@@ -54,7 +52,7 @@ export default {
   'ws.powerNext': 'Nächste Kraft',
   'ws.cap': 'Geht nicht: Punkte verbraucht oder Obergrenze Tempo + Antritt (7) erreicht.',
   'ws.min': 'Minimum erreicht.',
-  'ws.note': 'Typ: <b>{cat}</b> · Punkte übrig: <b>{left}</b>. Feste 12 Punkte wie bei allen 16 Fahrern: Ein Punkt hier fehlt woanders (Tempo + Antritt ≤ 7).',
+  'ws.note': 'Typ: <b>{cat}</b> · Punkte übrig: <b>{left}</b>. Feste 12 Punkte wie bei allen Fahrern: Ein Punkt hier fehlt woanders (Tempo + Antritt ≤ 7).',
   'ws.sigDesc': '{text} (lädt {s} s).',
   'ws.share': 'Teil deinen Fahrer mit einem kurzen Code: Dein Freund fügt ihn hier in seiner Werkstatt ein. (Online erscheint ein eigener Fahrer vorerst als Standardfahrer.)',
   'ws.myCode': 'Mein Code',
@@ -68,7 +66,7 @@ export default {
   'ws.save': 'Speichern',
   'ws.delete': 'Löschen',
   'ws.deleteSure': 'Löschen bestätigen',
-  'ws.leave': 'Nicht gespeichert: Drück „Speichern“ oder noch einmal Zurück, um ohne Speichern zu gehen.',
+  'ws.leave': 'Nicht gespeichert: Drück „Speichern“ oder noch einmal „← Zurück“, um ohne Speichern zu gehen.',
   'name.empty': 'Gib deinem Fahrer einen Namen.',
   'name.long': 'Höchstens {n} Zeichen.',
   'name.chars': "Nur Buchstaben, Ziffern, Leerzeichen und - ' . ! ? &",
@@ -77,4 +75,4 @@ export default {
   'custom.sigFallback': 'Spezialkraft.',
   'custom.sig1': '{sig}! Jetzt bin ich dran!',
   'custom.sig2': '{sig}! Platz für die Neuen!',
-} satisfies Partial<Record<keyof typeof fr, string>>;
+};

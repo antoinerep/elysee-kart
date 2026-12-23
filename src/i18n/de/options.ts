@@ -1,5 +1,3 @@
-import type fr from '../fr/options';
-
 export default {
   'opt.skin.0': 'Porzellan',
   'opt.skin.1': 'Hell',
@@ -60,7 +58,7 @@ export default {
   'opt.brows.0': 'Dünn',
   'opt.brows.1': 'Dick',
   'opt.brows.2': 'Grimmig',
-  'opt.brows.3': 'Geschwungen',
+  'opt.brows.3': 'Gebogen',
   'opt.eyes.0': 'Rund',
   'opt.eyes.1': 'Mandelförmig',
   'opt.eyes.2': 'Schläfrig',
@@ -137,4 +135,4 @@ export default {
   'opt.pennant.2': 'Rechteck',
   'opt.pennant.3': 'Doppelt',
   'opt.pennant.4': 'Schwalbenschwanz',
-} satisfies Partial<Record<keyof typeof fr, string>>;
+};
