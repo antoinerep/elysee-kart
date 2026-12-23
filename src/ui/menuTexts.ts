@@ -2,7 +2,7 @@
 import { keyLabel } from '../core/keyBindings';
 
 export const GAME_TITLE = 'Élysée Kart';
-export const GAME_VERSION_LABEL = 'v0.6';
+export const GAME_VERSION_LABEL = 'v0.7';
 export const GAME_SUBTITLE = 'La course à l’Élysée';
 export const BACK_LABEL = '← Retour';
 
