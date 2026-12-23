@@ -214,7 +214,7 @@ Ce qu'on lit dans ce tableau :
 
 ---
 
-## 4. Roster (22 pilotes)
+## 4. Roster (28 pilotes)
 
 Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle sera au mieux co-pilote bonus (A16). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
 
@@ -254,6 +254,12 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Christine Boutin** _(ancien)_ | Ancienne ministre, candidate en 2002 | Moyen | 2 | 4 | 3 | 3 | **Maisonnette** crème `#FFF1DA` : toit bleu à deux pans derrière elle, volets `#7CC4EE`, cheminée, boîte aux lettres, barrière blanche | **Maison à 15 €** : maisonnette de 4 m, 6 m derrière, 8 s ; ×0,6 pendant 0,8 s, une fois par rival ; 4 m libres garantis | 26 s |
 | **Jean Lassalle** _(ancien)_ | Ancien candidat (2017, 2022) | Lourd | 3 | 3 | 2 | 4 | **Charrette de berger** en bois et vert `#4E8B3A`, roues à rayons, deux cloches, bâton, mouton tourné vers les poursuivants | **Se canto** : tous les karts à 14 m, ×0,7 pendant 1,2 s | 28 s |
 | **Jacques Cheminade** _(ancien)_ | Ancien candidat (1995, 2012, 2017) | Léger | 5 | 2 | 3 | 2 | **Fusée couchée** blanche `#DDE3EE`, cône et trois ailerons rouge martien `#C1440E`, hublots, tuyère | **Gravité lunaire** : karts au sol à 15 m, adhérence ×0,55 pendant 1,2 s : ils glissent vers l'extérieur sans perdre de vitesse | 28 s |
+| **Ségolène Royal** _(ancien)_ | Ancienne candidate (2007), ancienne ministre | Léger | 4 | 2 | 4 | 2 | **Roadster crénelé** rose pâle `#F7B6CF`, bouclier prune `#7A1F4B` en proue | **Bravitude** : bouclier 5 s, 1 coup sauf Motion de Censure ; le coup encaissé donne un boost 1 s ×1,35. Rien si personne ne la touche | 26 s |
+| **Nicolas Sarkozy** _(ancien)_ | Ancien président (2007-2012) | Moyen | 3 | 4 | 2 | 3 | **Grosse basket** bleue `#4FA3FF` et blanche, lacets en relief, chronomètre, sans marque | **Jogging présidentiel** : trois boosts de 0,5 s ×1,3, espacés de 0,3 s ; une culbute ou une glissade arrête la série | 24 s |
+| **François Bayrou** _(ancien)_ | Ancien Premier ministre (2024-2025) | Lourd | 2 | 3 | 2 | 5 | **Tracteur** orange `#E0601A`, grandes roues arrière, cheminée verticale, phares ronds | **Tracteur** : boost 1,4 s ×1,25 ; chaque kart à moins de 2,4 m est écarté (5 m/s) et ralenti (×0,8, 0,5 s), une fois par usage ; aucune protection | 28 s |
+| **Valérie Pécresse** _(ancien)_ | Ancienne candidate (2022) | Moyen | 4 | 1 | 4 | 3 | **Berline** aux deux tiers pervenche `#5B6FB5`, un tiers blanche, jauge à trois cases | **Deux tiers, un tiers** : bouclier 4 s (1 coup, sauf Motion de Censure), puis boost 2 s ×1,25 même s'il a servi ; une culbute ou une glissade annule la suite | 28 s |
+| **Benoît Hamon** _(ancien)_ | Ancien candidat (2017), ancien ministre | Léger | 3 | 3 | 5 | 1 | **Petit kart vert** `#17A673`, distributeur de pièces rond à l'arrière, cœur rouge | **Revenu universel** : boost 1,4 s ×1,35 pour lui, 0,6 s ×1,15 pour tous les autres karts en course | 28 s |
+| **Nicolas Dupont-Aignan** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 4 | 3 | 4 | 1 | **Plateau de télévision** violet `#5A55D6`, pupitre, deux projecteurs jaunes | **Sortie de plateau** : boost 0,9 s ×1,3 ; fauteuil 3 m derrière, 12 s : le premier rival qui le touche glisse 0,8 s, vitesse ×0,5 | 26 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 33 cartes tiennent en 1280×720. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
@@ -308,6 +314,12 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `boutin` | Maison à 15 € — une maisonnette gêne derrière toi | Maisonnette |
 | `lassalle` | Se canto — ton chant ralentit tous les karts proches | Notes de musique |
 | `cheminade` | Gravité lunaire — les karts proches glissent | Lune |
+| `royal` | Bravitude — encaisse 1 coup et le change en boost | Cœur dans un écu crénelé |
+| `sarkozy` | Jogging présidentiel — trois petits boosts à la suite | Basket |
+| `bayrou` | Tracteur — boost qui écarte les karts frôlés | Tracteur |
+| `pecresse` | Deux tiers, un tiers — bouclier, puis boost | Disque aux deux tiers |
+| `hamon` | Revenu universel — boost pour tous, plus fort pour toi | Pièce à cœur partagée |
+| `dupontaignan` | Sortie de plateau — boost, et un fauteuil reste derrière | Fauteuil vide |
 | `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
@@ -532,6 +544,7 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
   Taux mesurés là où le passage est rentable : Élysée 84 %, 150cc 41 %, 100cc 12 %, 50cc 0 %.
 - Évitement : karts plus lents devant, pièges, barrière Douane (passage libre), **obstacles mobiles à leur position prédite** (côté qui reste sur la route).
 - Anti-blocage : marche arrière 0,8 s si < 2 m/s pendant 1,5 s (0,8 s en 150cc/Élysée) ou nez contre un mur à < 6 m/s pendant 0,6 s ; reprise propre après une culbute.
+- Coincé entre un mur et un obstacle (hors route, nez vers la piste, < 3 m/s pendant 0,2 s) : recul de 1,3 s dans l'axe ; bloqué de nouveau à moins de 6 m : recul de 4 s, jusqu'à ressortir ou être reposé sur la piste.
 
 **Objets et signatures tactiques (150cc, Élysée).** Motion de Censure seulement si le joueur mène ; Sondage-Téléguidé gardé derrière soi en tête (il bloque un tir), tiré depuis la 2e place (donc sur le 1er), depuis plus loin seulement si le kart devant est le joueur ou après 6 s ; bouclier gardé jusqu'à une menace (plus longtemps en tête) ; Tract gardé en tête pour être posé quand un rival colle. Signatures : boosts en ligne droite hors boost, Coup de sifflet quand un rival est 3–38 m devant, hologramme / étoiles quand un rival suit ou qu'un projectile arrive, 49.3 sur un raccourci. 50cc/100cc : délais aléatoires simples.
 
@@ -1127,7 +1140,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 7 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 8 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1173,7 +1186,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 7, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 8, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1518,7 +1531,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 7 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 8 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
