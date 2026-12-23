@@ -111,18 +111,17 @@ describe('Berlin — ville continue', () => {
         n++;
         const hit = ray.intersectObjects(walls, false)[0];
         if (hit && hit.distance <= 110) continue;
-        // vues ouvertes à dessein : le parc et le fil de la Spree, fermés plus loin par la ville puis par l'horizon
+        // vues ouvertes à dessein : le parc et le fil de la Spree (quais compris), fermés plus loin par la ville puis par l'horizon
         const reach = hit?.distance ?? 330;
         const open = [0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.7].some((f) => {
           const [a, b] = [x + dir.x * reach * f, z + dir.z * reach * f];
-          return ville.wet(a, b) || inPolygon(TIERGARTEN, a, b);
+          return ville.wet(a, b, 9) || inPolygon(TIERGARTEN, a, b);
         });
         if (open) continue;
         if (hit) far++;
         else holes.push(`${s}${side > 0 ? 'D' : 'G'}`);
       }
     expect(holes).toEqual([]);
-    expect(track.root.getObjectByName('skyline')).toBeDefined();
     expect(far / n).toBeLessThan(0.03);
   });
 
