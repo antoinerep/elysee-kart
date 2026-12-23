@@ -287,7 +287,9 @@ describe('relais — bascule et salon', () => {
     const from = bus.sent.length;
     const t0 = performance.now();
     let tick = 0;
-    while (performance.now() - t0 < 2000) {
+    // 2 s d'envoi ; plus longtemps seulement si une machine chargée n'a pas encore livré assez de trames.
+    const enough = (): boolean => acks.every((a) => a.length > 14);
+    while (performance.now() - t0 < 2000 || (!enough() && performance.now() - t0 < 12_000)) {
       // instantanés à ~30 Hz, ack différent par invité, comme HostRaceDriver
       const s = new ArrayBuffer(420);
       const dv = new DataView(s);
@@ -301,9 +303,10 @@ describe('relais — bascule et salon', () => {
       await wait(33);
     }
     await wait(150);
+    const span = (performance.now() - t0 - 50) / 1000;
     const frames = bus.sent.slice(from).filter((x) => x.topic === down);
     expect(frames.length).toBeGreaterThan(12);
-    expect(frames.length / 2.1).toBeLessThanOrEqual(12);
+    expect(frames.length / span).toBeLessThanOrEqual(12);
     // Sur deux intervalles : un envoi retardé par une machine chargée ne compte pas comme une rafale.
     for (let i = 2; i < frames.length; i++) expect(frames[i].at - frames[i - 2].at).toBeGreaterThan(2 * T.NET_RELAY_GAP_MS * 0.7);
     acks.forEach((a, i) => {
