@@ -49,19 +49,22 @@ export function applyHambourgRain(track: BuiltTrack): HambourgRainInfo {
   track.variant = 'rain';
   track.name = `${track.name} (pluie)`;
   track.environment = {
-    skyColor: 0x6e7883,
-    fogColor: 0x7b858f,
-    fogNear: 45,
-    fogFar: 360,
-    light: { sunColor: 0xd5dde6, sunIntensity: 1.1, hemiSky: 0xaab6c2, hemiGround: 0x3d4148, hemiIntensity: 1.05 },
+    skyColor: 0x8794a1,
+    fogColor: 0x8b97a2,
+    fogNear: 60,
+    fogFar: 430,
+    light: { sunColor: 0xd5dde6, sunIntensity: 1.35, hemiSky: 0xaab6c2, hemiGround: 0x59606a, hemiIntensity: 1.35 },
   };
 
   // --- Sol mouillé : chaussée et sols plus sombres et bleutés, structures un peu assombries
   track.root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
-    if (m.name === 'terrain') tintVertexColors(m, [0.62, 0.66, 0.74], [0, 0.003, 0.012]);
-    else if (m.name === 'structures') tintVertexColors(m, [0.8, 0.82, 0.86]);
+    if (m.name === 'terrain') tintVertexColors(m, [0.8, 0.85, 0.94], [0, 0.003, 0.012]);
+    else if (m.name === 'structures') tintVertexColors(m, [0.84, 0.87, 0.92]);
+    else if (m.name === 'hamburgTown') tintVertexColors(m, [0.84, 0.88, 0.93]);
+    // l'horizon peint ignore le brouillard : on le grise
+    else if (m.name === 'skyline') (m.material as THREE.MeshBasicMaterial).color.setHex(0x7d8791);
   });
 
   // --- Flaques : évitent les tremplins (dont le pont levant) et les pads

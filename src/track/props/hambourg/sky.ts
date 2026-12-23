@@ -13,11 +13,11 @@ import type { TrackEnvironment } from '../../../core/types';
 import { GeometryBatch } from '../../TrackBuilder';
 
 export const HAMBOURG_ENVIRONMENT: TrackEnvironment = {
-  skyColor: 0xa9bfd0,
-  fogColor: 0xc3ced7,
-  fogNear: 190,
-  fogFar: 740,
-  light: { sunColor: 0xeef3f8, sunIntensity: 2.25, hemiSky: 0xd3e1ec, hemiGround: 0x6b5a50, hemiIntensity: 1.5 },
+  skyColor: 0xa6c8e0,
+  fogColor: 0xc9d9e2,
+  fogNear: 240,
+  fogFar: 1050,
+  light: { sunColor: 0xf6f8fb, sunIntensity: 2.4, hemiSky: 0xdceaf4, hemiGround: 0x8a7c70, hemiIntensity: 1.6 },
 };
 
 const CLOUD_TOP = 0xf5f7f9;

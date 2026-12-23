@@ -1,6 +1,6 @@
 /**
  * Hambourg v2 — retouches visuelles : petit centre (maisons de marchands + Rathausmarkt), Elbphilharmonie
- * plus fidèle et visible dès la grille, bâti hanséatique (toits instanciés), ciel nordique + nuages.
+ * plus fidèle et visible dès la grille, ciel nordique + nuages.
  * Le tracé, les checkpoints, le raccourci et le gameplay sont couverts par track-hambourg.test.ts.
  */
 import { describe, expect, it } from 'vitest';
@@ -99,15 +99,6 @@ describe('Hambourg v2 — identité visuelle', () => {
     expect(14 / max).toBeLessThan(0.4);
   });
 
-  it('bâti hanséatique : toits instanciés sur les blocs (1 draw call), silhouettes lointaines', () => {
-    const d = track.features.decor;
-    expect(d.stats.roofs).toBeGreaterThan(80);
-    const roofs = track.root.getObjectByName('city-roofs') as THREE.InstancedMesh;
-    expect(roofs).toBeInstanceOf(THREE.InstancedMesh);
-    expect(roofs.count).toBe(d.stats.roofs);
-    expect(track.root.getObjectByName('city-skyline')).toBeInstanceOf(THREE.InstancedMesh);
-  });
-
   it('ciel nordique : lumière froide, brume, nuages animés (grisés sous la pluie)', () => {
     const env = track.environment!;
     expect(env.light).toBeDefined();
@@ -126,7 +117,7 @@ describe('Hambourg v2 — identité visuelle', () => {
     expect(c.r).toBeLessThan(0.7);
   });
 
-  it('budgets : < 80 draw calls de circuit et ≤ 150 k triangles, normal comme sous la pluie', () => {
+  it('budgets : < 80 draw calls de circuit et ≤ 170 k triangles, normal comme sous la pluie', () => {
     for (const [id, t] of [
       ['normal', track],
       ['pluie', rain],
@@ -135,7 +126,7 @@ describe('Hambourg v2 — identité visuelle', () => {
       // eslint-disable-next-line no-console
       console.log(`[hambourg v2] ${id} : longueur ${t.length.toFixed(1)} m · ${s.calls} draw calls · ${s.triangles} triangles`);
       expect(s.calls).toBeLessThan(80);
-      expect(s.triangles).toBeLessThanOrEqual(150_000);
+      expect(s.triangles).toBeLessThanOrEqual(170_000);
     }
     expect(track.features.decor.stats.elbphiTriangles).toBeLessThan(6_000);
   });

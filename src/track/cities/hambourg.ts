@@ -33,10 +33,15 @@
 import * as THREE from 'three';
 import type { GroundHit, RampInfo, TrackCreateOptions, TrackProjection } from '../../core/types';
 import type { TrackMeta } from '../registry';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
-import { filterTriangles, inRect, recolorTriangles, type Rect } from '../props/hambourg/kit';
+import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
+import { filterTriangles, type Rect } from '../props/hambourg/kit';
+import { groundKind } from '../props/hambourg/ville';
 import { buildHambourgDecor, type HambourgDecorResult } from '../props/hambourg/decor';
-import { buildHambourgDetails, type HambourgDetails } from '../props/hambourg/details';
+import type { HambourgDetails } from '../props/hambourg/details';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
 import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
 import { HAMBOURG_ENVIRONMENT, buildHambourgSky, type HambourgSky } from '../props/hambourg/sky';
@@ -113,6 +118,7 @@ export const WALL_HALF_WIDTH = 13;
 export const EMBANKMENT_WIDTH = 30;
 export const GROUND_Y = -1.5;
 export const WATER_Y = -1.2;
+const VERGE = 0x8a8174;
 
 /** Plans d'eau (Elbe, bassins, canaux de la Speicherstadt). Les ponts passent au-dessus. */
 export const WATER_RECTS: Record<'elbe' | 'harbour' | 'kohlbrand' | 'canal1' | 'canal2', Rect> = {
@@ -122,8 +128,6 @@ export const WATER_RECTS: Record<'elbe' | 'harbour' | 'kohlbrand' | 'canal1' | '
   canal1: { x0: 40, x1: 760, z0: 104, z1: 116 },
   canal2: { x0: 40, x1: 760, z0: 262, z1: 271 },
 };
-/** Le bassin du Köhlbrand passe sous le pont : son extension est découpée dans le talus. */
-const KOHLBRAND_UNDER: Rect = { x0: -470, x1: -360, z0: 160, z1: 208 };
 
 /** Pont mobile de la Speicherstadt (DESIGN §7.3). */
 export const DECK = {
@@ -267,7 +271,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
       curbA: 0xc8102e, // rouge hanséatique
       curbB: 0xf4f4f4,
       offroad: 0x7d756b, // pavés de quai
-      grass: 0x8a8174, // dalles du port (talus + sol)
+      grass: VERGE, // talus et nappe d'origine : retirés par finishMeshes
       wallColors: [0xc8102e, 0xf4f4f4],
       wallTop: 0xdadada,
       padGlow: 0x3ad7ff,
@@ -450,7 +454,6 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
   // ------------------------------------------------------------------ Découpes du terrain
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
-  const canals = [WATER_RECTS.canal1, WATER_RECTS.canal2, KOHLBRAND_UNDER];
   const carrierS = CARRIER_TRACK.map((c) => sAt(c.at[0], c.at[1]));
   const inDeck = (s: number): boolean => s >= deckS0 - 0.2 && s <= deckS0 + DECK.length + 0.2;
   filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
@@ -459,12 +462,6 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     const lat = Math.abs(pr.lateral);
     const s = pr.t * L;
     if (inDeck(s) && lat <= W + 0.6) return false; // remplacé par le tablier animé
-    if (lat > W + 0.4) {
-      const i = Math.min(spline.n - 1, Math.floor(pr.t * spline.n));
-      if (spline.py[i] > 0.8) return false; // talus sous la Köhlbrandbrücke ⇒ tablier sur piles
-      for (const r of canals) if (inRect(r, cx, cz, 0.5)) return false;
-      if (alleyUV(cx, cz, uv) && Math.abs(uv.v) < ALLEY.half + 0.8) return false;
-    }
     return true;
   });
   filterTriangles(structures.geometry, (cx, _cy, cz) => {
@@ -476,18 +473,6 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     for (const cs of carrierS) if (Math.abs(spline.wrapDelta(s - cs)) < 3.2) return false;
     return true;
   });
-  // Pavés mouillés : chaussée plus sombre et bleutée dans le port
-  const wetA = new THREE.Color(0x4f5560);
-  const wetB = new THREE.Color(0x5b5f69);
-  const asphalt = new THREE.Color(0x4a4f57);
-  recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
-    if (Math.abs(r - asphalt.r) > 1e-3 || Math.abs(g - asphalt.g) > 1e-3 || Math.abs(b - asphalt.b) > 1e-3) return null;
-    const pr = spline.project(probe.set(cx, 0, cz));
-    const s = pr.t * L;
-    if (s < wetS0 || s > wetS1) return null;
-    return Math.floor(s / 2.5) % 2 === 0 ? wetA : wetB;
-  });
-
   // ------------------------------------------------------------------ Décor
   const decor = buildHambourgDecor({
     track,
@@ -501,6 +486,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     gantries: gantryFrames,
     gantryLegLateral: GANTRY_LEG_LATERAL,
     carrierCount: carrierPaths.length,
+    rain: opts?.variant === 'rain',
   });
 
   // ------------------------------------------------------------------ Animations
@@ -527,7 +513,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
   track.addUpdater((_dt, time) => updateDynamic(time));
 
   // ------------------------------------------------------------------ Détails locaux
-  const details = buildHambourgDetails(track, { water: Object.values(WATER_RECTS), waterY: WATER_Y, rand: mulberry32(1888) });
+  const { details } = decor;
   track.details = details;
   track.addUpdater((_dt, time) => details.update(time));
 
@@ -565,7 +551,9 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     });
     installShortcutHints(track, [hints]);
   }
-  // ------------------------------------------------------------------ Ciel nordique (après les détails : hors grille d'occupation)
+  finishMeshes(track, (s) => s >= wetS0 && s <= wetS1);
+
+  // ------------------------------------------------------------------ Ciel nordique
   const sky = buildHambourgSky(mulberry32(1189), -130, 150);
   track.root.add(sky.clouds);
   track.sky = sky;
@@ -603,4 +591,59 @@ export function alleyHintPath(spline: TrackSpline, origin: THREE.Vector3, dir: T
   const n = Math.max(2, Math.round((uOut - uIn) / 20));
   for (let k = 0; k <= n; k++) pts.push(P(uIn + ((uOut - uIn) * k) / n));
   return pts;
+}
+
+/**
+ * Dernière passe de rendu, une fois les murs retouchés par le raccourci : talus de TrackBuilder retirés (la ville a son
+ * sol), bandes soudées, motifs de pavés, de bitume et de dalles, puis fusion de ce qui partage un matériau. La nappe
+ * d'origine, loin dessous, reste en filet de sécurité. Rien ici ne touche au sol de conduite (`sampleGround`).
+ */
+function finishMeshes(track: HambourgTrack, inWet: (s: number) => boolean): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const { spline } = track;
+  const { ville } = track.features.decor;
+  const terrain = mesh('terrain');
+  const coords = trackCoords(terrain.geometry, spline);
+  const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const pos = terrain.geometry.getAttribute('position');
+  const c = new THREE.Color();
+  // pavés mouillés du port : une seule teinte bleutée, le dessin vient du motif
+  const sett = new THREE.Color(0x747c88);
+  const keep: number[] = [];
+  for (let k = 0; k < coords.lat.length; k++) {
+    const i = k * 3;
+    if (c.fromBufferAttribute(col, i).getHex() === VERGE) {
+      if (Math.hypot(pos.getX(i + 1) - pos.getX(i), pos.getZ(i + 1) - pos.getZ(i)) < 100) continue;
+      for (let v = 0; v < 3; v++) pos.setY(i + v, -6);
+    } else if (Math.abs(coords.lat[k]) < spline.roadHalfWidth - 1.2 && inWet(coords.s[k])) {
+      for (let v = 0; v < 3; v++) col.setXYZ(i + v, sett.r, sett.g, sett.b);
+    }
+    keep.push(i);
+  }
+  keepTriangles(terrain.geometry, keep);
+  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. HambourgVille.underlay)
+  const det = createGroundDetail();
+  det.applyTrack(terrain, spline, (s) => (inWet(s) ? 'sett' : 'asphalt'), () => 'slab');
+  const landGeo = ville.ground.build();
+  weldStrips(landGeo, 40);
+  const land = new THREE.Mesh(landGeo, terrain.material);
+  det.applyByColor(land, groundKind);
+  absorb(terrain, land);
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  weldStrips(walls.geometry, 24, 0.01);
+  const props = mesh('hamburg-decor');
+  props.removeFromParent();
+  absorb(walls, props);
+  splitIntoSectors(walls, 200);
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Hambourg : maillages ${into.name} et ${from.name} incompatibles`);
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
 }
