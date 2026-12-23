@@ -8,8 +8,10 @@
  *   quand on sait le mesurer). Tenir la cadence de justesse fait chauffer : au-delà de 62 % pendant 3 s, on descend ;
  *   sous 36 % pendant 5 s, on remonte. L'écart entre les deux seuils dépasse le gain d'un palier : pas de yoyo.
  * - Téléphone : mêmes règles, derniers paliers sans ombres.
- * - Téléphone en ligne : Auto part de la qualité Basse (le réseau et les autres joueurs coûtent déjà) et peut encore
- *   réduire la résolution. Un choix explicite (Haute, Moyenne) est respecté.
+ * - En ligne, mode Fluide (Auto et Basse) : un poste qui saccade gêne toute la course, jouer passe avant l'image. Des
+ *   paliers sous la qualité Basse coupent ombres, foules, petits décors et résolution (0,6 au minimum), puis passent à 30
+ *   images par seconde régulières si 60 sont hors d'atteinte. Réaction en une demi-seconde. Un téléphone commence déjà
+ *   allégé. Le palier atteint sert de départ à la course suivante. Un choix explicite (Haute, Moyenne) est respecté.
  * - Économie de batterie : qualité Basse et 30 images par seconde, sans effacer les autres choix.
  * - Haute / Moyenne / Basse : réglages fixes (pas de résolution dynamique).
  * Persisté dans localStorage (`elysee-kart.graphics`). Constantes de rendu (pas de gameplay) : vivent ici.
@@ -18,6 +20,7 @@
  */
 import * as THREE from 'three';
 import { SHADOW_MAP } from './shadowFocus';
+import type { FluidTier } from './FluidDecor';
 import { t } from '../i18n';
 
 export type GraphicsPreset = 'auto' | 'high' | 'medium' | 'low';
@@ -57,8 +60,6 @@ export const MOBILE_GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> =
   medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.75, dynamic: false },
   low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
 };
-/** Téléphone en ligne, qualité Auto : Basse d'emblée, résolution encore réductible (premier palier sans ombres). */
-export const MOBILE_ONLINE_AUTO: GraphicsSettings = { ...MOBILE_GRAPHICS_PRESETS.low, dynamic: true };
 export const ECO_KEY = 'elysee-kart.eco';
 /** Cadence de l'économie de batterie. */
 export const ECO_FPS = 30;
@@ -69,6 +70,15 @@ export interface DynLevel {
   shadowMapSize: number;
   /** false = ombres coupées à ce palier. */
   shadows?: boolean;
+  /** Mode Fluide (en ligne) : allègement du décor, des visages et des étiquettes (`FluidDecor`). */
+  fluid?: FluidTier;
+  /** Brouillard rapproché (× distance). */
+  fog?: number;
+  /** Remplacent les valeurs du préréglage. */
+  lodScale?: number;
+  particleScale?: number;
+  /** Cadence imposée (images par seconde). */
+  fps?: number;
 }
 export const DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.25, shadowMapSize: SHADOW_MAP },
@@ -81,8 +91,29 @@ export const MOBILE_DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.0, shadowMapSize: 1024, shadows: false },
   { pixelRatio: 0.85, shadowMapSize: 1024, shadows: false },
 ];
-/** Premier palier du téléphone en ligne : résolution 1, sans ombres. */
-export const MOBILE_ONLINE_LEVEL = 2;
+const FLUID_LEVELS: readonly DynLevel[] = [
+  { pixelRatio: 1.0, shadowMapSize: 1024, shadows: false, fluid: 1, lodScale: 0.5, particleScale: 0.4 },
+  { pixelRatio: 0.85, shadowMapSize: 1024, shadows: false, fluid: 2, fog: 0.75, lodScale: 0.4, particleScale: 0.3 },
+  { pixelRatio: 0.7, shadowMapSize: 1024, shadows: false, fluid: 3, fog: 0.6, lodScale: 0.3, particleScale: 0.2 },
+  { pixelRatio: 0.6, shadowMapSize: 1024, shadows: false, fluid: 3, fog: 0.5, lodScale: 0.25, particleScale: 0.15 },
+  { pixelRatio: 0.6, shadowMapSize: 1024, shadows: false, fluid: 3, fog: 0.5, lodScale: 0.25, particleScale: 0.15, fps: 30 },
+];
+/** Course en ligne : mode Fluide. Un ordinateur part de la qualité Auto habituelle, un téléphone au milieu de l'échelle. */
+export const ONLINE_LEVELS: readonly DynLevel[] = [{ pixelRatio: 1.25, shadowMapSize: SHADOW_MAP }, { pixelRatio: 1.0, shadowMapSize: 1024 }, ...FLUID_LEVELS];
+/** Premier palier sans ombres (départ en qualité Basse). */
+export const ONLINE_LOW_LEVEL = 2;
+export const MOBILE_ONLINE_LEVELS: readonly DynLevel[] = FLUID_LEVELS;
+export const MOBILE_ONLINE_LEVEL = 1;
+/** Brouillard rapproché : jamais plus près que ceci (m), la route doit rester lisible. */
+export const FLUID_FOG_MIN = 150;
+/** Mode Fluide, à partir du palier 2 : visages masqués au-delà de cette distance (m), étiquettes des bots retirées. */
+export const FLUID_FACE_DIST = 16;
+/** Particules des autres karts : distance maximale (m) en mode Fluide. */
+export const FLUID_FX_FAR = 30;
+/** En ligne, on décide plus vite : fenêtre et délai entre deux changements (s) ; deux paliers d'un coup au-delà de FAST_FAR × le budget. */
+export const FAST_WINDOW = 0.5;
+export const FAST_COOLDOWN = 1;
+export const FAST_FAR = 1.6;
 /** Budget de référence des seuils ci-dessous (ms) : 60 images par seconde. */
 export const DYN_REF_MS = 1000 / 60;
 /** Fenêtre de moyenne (s). */
@@ -126,7 +157,14 @@ export class DynamicResolution {
   private hot = 0;
   private cool = 0;
 
-  constructor(readonly levels: readonly DynLevel[] = DYN_LEVELS) {}
+  private longest = 0;
+  private wasHitch = false;
+
+  /** `fast` : en ligne, réagit en une demi-seconde. */
+  constructor(
+    readonly levels: readonly DynLevel[] = DYN_LEVELS,
+    private readonly fast = false,
+  ) {}
 
   get current(): DynLevel {
     return this.levels[this.level];
@@ -144,6 +182,7 @@ export class DynamicResolution {
     this.sumWork = 0;
     this.count = 0;
     this.winTime = 0;
+    this.longest = 0;
   }
 
   /**
@@ -157,7 +196,14 @@ export class DynamicResolution {
       if (Math.abs(budgetMs - this.budget) > 1) this.clearWindow();
       this.budget = budgetMs;
     }
-    if (!(frameMs > 0) || frameMs > DYN_HITCH_MS) return false;
+    if (!(frameMs > 0)) return false;
+    if (frameMs > DYN_HITCH_MS) {
+      // Une image très longue est un accident ; deux de suite, un appareil dépassé (en ligne seulement).
+      const again = this.wasHitch;
+      this.wasHitch = true;
+      if (!this.fast || !again) return false;
+      frameMs = DYN_HITCH_MS;
+    } else this.wasHitch = false;
     const dt = frameMs / 1000;
     this.sinceChange += dt;
     this.sinceUp += dt;
@@ -166,26 +212,30 @@ export class DynamicResolution {
     this.sumWork += workMs;
     this.count++;
     this.winTime += dt;
-    if (this.winTime < DYN_WINDOW) return false;
-    const mean = this.sumMs / this.count;
+    if (frameMs > this.longest) this.longest = frameMs;
+    if (this.winTime < (this.fast ? FAST_WINDOW : DYN_WINDOW)) return false;
+    // Fenêtre courte : une seule image longue ne doit pas décider.
+    const trim = this.fast && this.count > 4;
+    const mean = trim ? (this.sumMs - this.longest) / (this.count - 1) : this.sumMs / this.count;
     const work = this.sumWork / this.count;
     this.clearWindow();
     const k = budgetMs / DYN_REF_MS;
+    const windows = this.fast ? DYN_WINDOW / FAST_WINDOW : 1; // mêmes durées dans les deux cas
     const share = work / budgetMs;
     const late = mean > DYN_DOWN_MS * k;
     this.hot = share > DYN_HOT_SHARE ? this.hot + 1 : 0;
     this.cool = share < DYN_COOL_SHARE && mean <= DYN_VSYNC_MS * k ? this.cool + 1 : 0;
-    if (this.sinceChange < DYN_COOLDOWN) return false;
-    if ((late || this.hot >= DYN_HOT_WINDOWS) && this.level < this.levels.length - 1) {
+    if (this.sinceChange < (this.fast ? FAST_COOLDOWN : DYN_COOLDOWN)) return false;
+    if ((late || this.hot >= DYN_HOT_WINDOWS * windows) && this.level < this.levels.length - 1) {
       // rechute juste après une remontée : on bloque la remontée de plus en plus longtemps
       if (this.sinceUp < DYN_RELAPSE) this.upBlockLen = Math.min(DYN_UP_BLOCK_MAX, this.upBlockLen * 2);
       this.upBlock = this.upBlockLen;
-      this.level++;
+      this.level = Math.min(this.levels.length - 1, this.level + (this.fast && mean > budgetMs * FAST_FAR ? 2 : 1));
       this.sinceChange = 0;
       this.hot = this.cool = 0;
       return true;
     }
-    if (this.cool >= DYN_COOL_WINDOWS && this.level > 0 && this.upBlock <= 0) {
+    if (this.cool >= DYN_COOL_WINDOWS * windows && this.level > 0 && this.upBlock <= 0) {
       this.level--;
       this.sinceChange = 0;
       this.sinceUp = 0;
@@ -238,6 +288,10 @@ export interface QualityControlTargets {
   particles: { densityScale: number };
   /** Rappel quand l'échelle de LOD change (le Game la combine avec l'écran partagé). */
   onLodScale?: (scale: number) => void;
+  /** Mode Fluide : allègement et brouillard du palier (0 et 1 = image normale). */
+  onFluid?: (tier: FluidTier, fog: number) => void;
+  /** Passe d'ombres suspendue (true) ou rendue : `Game` la coupe sans recompiler les matériaux. */
+  onShadowPass?: (on: boolean) => void;
 }
 
 /** Contrôleur de qualité branché sur le renderer du Game (`game.graphics`). */
@@ -272,20 +326,55 @@ export class GraphicsQuality {
   }
 
   get settings(): GraphicsSettings {
-    if (this.onlineLow) return MOBILE_ONLINE_AUTO;
-    return (this.mobile ? MOBILE_GRAPHICS_PRESETS : GRAPHICS_PRESETS)[this.ecoOn ? 'low' : this.preset];
+    const presets = this.mobile ? MOBILE_GRAPHICS_PRESETS : GRAPHICS_PRESETS;
+    if (!this.fluid) return presets[this.ecoOn ? 'low' : this.preset];
+    const base = this.mobile ? presets.low : presets[this.preset];
+    const l = this.dyn.current;
+    const s = this.fluidSettings;
+    s.maxPixelRatio = base.maxPixelRatio;
+    s.shadows = base.shadows;
+    s.shadowMapSize = base.shadowMapSize;
+    s.particleScale = l.particleScale ?? base.particleScale;
+    s.lodScale = l.lodScale ?? base.lodScale;
+    return s;
   }
 
-  /** Téléphone en ligne sans choix explicite : qualité Basse. */
-  get onlineLow(): boolean {
-    return this.online && this.mobile && !this.ecoOn && this.preset === 'auto';
+  private readonly fluidSettings: GraphicsSettings = { ...GRAPHICS_PRESETS.auto };
+  /** Dernier palier d'une course en ligne : la suivante en repart. */
+  private learned = -1;
+
+  /** En ligne sans choix de qualité plus élevée : mode Fluide. */
+  get fluid(): boolean {
+    return this.online && this.managed && !this.ecoOn && (this.preset === 'auto' || this.preset === 'low');
+  }
+
+  /** Allègement en cours (0 = image normale). */
+  get fluidTier(): FluidTier {
+    return this.fluid ? (this.dyn.current.fluid ?? 0) : 0;
+  }
+
+  /** Cadence imposée par le palier (0 = aucune). */
+  get fpsCap(): number {
+    return this.fluid ? (this.dyn.current.fps ?? 0) : 0;
+  }
+
+  /** Paliers et point de départ selon l'appareil, le réglage et le mode en ligne. */
+  private rebuildLevels(): void {
+    if (!this.fluid) this.dyn = new DynamicResolution(this.mobile ? MOBILE_DYN_LEVELS : DYN_LEVELS);
+    else {
+      this.dyn = new DynamicResolution(this.mobile ? MOBILE_ONLINE_LEVELS : ONLINE_LEVELS, true);
+      const start = this.mobile ? MOBILE_ONLINE_LEVEL : this.preset === 'low' ? ONLINE_LOW_LEVEL : 0;
+      this.dyn.reset(Math.max(start, this.learned));
+    }
   }
 
   /** Début / fin d'une course en ligne. */
   setOnline(v: boolean): void {
     if (v === this.online) return;
+    // Un palier de moins : un ralentissement passager ne condamne pas toute la soirée.
+    if (this.fluid) this.learned = this.dyn.level - 1;
     this.online = v;
-    this.dyn.reset(this.onlineLow ? MOBILE_ONLINE_LEVEL : 0);
+    this.rebuildLevels();
     this.apply();
   }
 
@@ -298,7 +387,7 @@ export class GraphicsQuality {
   /** Téléphone : préréglages et paliers dédiés. */
   useMobileProfile(): void {
     this.mobile = true;
-    this.dyn = new DynamicResolution(MOBILE_DYN_LEVELS);
+    this.rebuildLevels();
     this.apply();
   }
 
@@ -322,6 +411,7 @@ export class GraphicsQuality {
         /* non mémorisé */
       }
     }
+    this.rebuildLevels();
     this.apply();
   }
 
@@ -342,7 +432,7 @@ export class GraphicsQuality {
   setPreset(p: GraphicsPreset, persist = true): void {
     this.preset = p;
     if (this.ecoOn) this.setEco(false, persist); // choisir une qualité quitte l'économie de batterie
-    this.dyn.reset(this.onlineLow ? MOBILE_ONLINE_LEVEL : 0);
+    this.rebuildLevels();
     if (persist) {
       try {
         safeStorage()?.setItem(GRAPHICS_PREFS_KEY, p);
@@ -371,7 +461,7 @@ export class GraphicsQuality {
     const own = !this.managed ? this.externalShadowMap : s.dynamic ? Math.min(s.shadowMapSize, this.dyn.current.shadowMapSize) : s.shadowMapSize;
     const size = Math.min(own, this.shadowCap);
     const sh = this.t.sun.shadow;
-    if (sh.mapSize.x === size) return;
+    if (sh.mapSize.x === size || !this.shadows) return; // ombres suspendues : leur carte vide reste en place
     sh.mapSize.set(size, size);
     sh.map?.dispose();
     sh.map = null;
@@ -394,7 +484,10 @@ export class GraphicsQuality {
     const { renderer, scene, particles } = this.t;
     const s = this.settings;
     this.applyRatio();
-    const shadows = this.shadows;
+    // En ligne, un palier sans ombres suspend leur passe : changer les matériaux en pleine course les recompilerait.
+    const shadows = this.fluid ? s.shadows : this.shadows;
+    this.t.onShadowPass?.(this.shadows || !shadows);
+    this.t.onFluid?.(this.fluidTier, this.fluid ? (this.dyn.current.fog ?? 1) : 1);
     if (renderer.shadowMap.enabled !== shadows) {
       renderer.shadowMap.enabled = shadows;
       scene.traverse((o) => {

@@ -12,6 +12,7 @@ import {
   GRAPHICS_PRESETS,
   GraphicsQuality,
   loadGraphicsPreset,
+  ONLINE_LEVELS,
 } from '../../src/render/Quality';
 import { optimizeRenderPasses, programVariant, splitSharedMaterials } from '../../src/render/materialVariants';
 
@@ -268,26 +269,66 @@ describe('marge de la qualité automatique', () => {
     expect(renderer.shadowMap.enabled).toBe(false);
   });
 
-  it('téléphone en ligne : Auto part en Basse, peut encore réduire la résolution ; choix explicite et ordinateur inchangés', () => {
-    const make = (preset: 'auto' | 'high', mobile: boolean) => {
+  it('téléphone en ligne : mode Fluide d’emblée, jusqu’à 0,6 et 30 images ; choix explicite inchangé', () => {
+    const make = (preset: 'auto' | 'high' | 'medium', mobile: boolean) => {
       const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun: new THREE.DirectionalLight(), particles: { densityScale: 1 } }, preset);
       if (mobile) q.useMobileProfile();
       q.setOnline(true);
       return q;
     };
     const q = make('auto', true);
-    expect(q.targetPixelRatio(3)).toBe(1);
+    expect(q.targetPixelRatio(3)).toBe(0.85);
     expect(q.shadows).toBe(false);
     for (let i = 0; i < 60 * 10; i++) q.update(25, 25);
-    expect(q.targetPixelRatio(3)).toBe(0.85);
-    for (let i = 0; i < 60 * 300; i++) q.update(16.7, 2); // appareil au repos : jamais d'ombres ni plus de pixels en ligne
+    expect(q.targetPixelRatio(3)).toBe(0.6);
+    expect(q.fpsCap).toBe(30); // 60 hors d'atteinte : 30 régulières
+    for (let i = 0; i < 60 * 600; i++) q.update(16.7, 2, 16.7); // appareil au repos : jamais d'ombres ni plus de pixels en ligne
     expect(q.targetPixelRatio(3)).toBe(1);
+    expect(q.fpsCap).toBe(0);
     expect(q.shadows).toBe(false);
     q.setOnline(false);
     expect(q.targetPixelRatio(3)).toBe(1.25);
     expect(q.shadows).toBe(true);
-    expect(make('high', true).shadows).toBe(true);
+    for (const p of ['high', 'medium'] as const) {
+      const forced = make(p, true);
+      for (let i = 0; i < 600; i++) forced.update(40, 40);
+      expect(forced.shadows).toBe(true);
+      expect(forced.fluidTier).toBe(0);
+    }
     expect(make('auto', false).targetPixelRatio(3)).toBe(1.25);
+  });
+
+  it('ordinateur en ligne : image normale tant qu’il tient, mode Fluide en deux secondes sinon', () => {
+    const tiers: number[] = [];
+    const pass: boolean[] = [];
+    const scene = new THREE.Scene();
+    const material = new THREE.MeshBasicMaterial();
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+    const q = new GraphicsQuality({ renderer: fakeRenderer(), scene, sun: new THREE.DirectionalLight(), particles: { densityScale: 1 }, onFluid: (t) => tiers.push(t), onShadowPass: (on) => pass.push(on) }, 'auto');
+    for (let i = 0; i < 300; i++) q.update(40, 40);
+    expect(q.fluidTier).toBe(0); // hors ligne : jamais
+    q.setOnline(true);
+    const version = material.version;
+    for (let i = 0; i < 600; i++) q.update(16.7, 5);
+    expect(q.fluidTier).toBe(0);
+    expect(q.shadows).toBe(true);
+    // Une saccade isolée ne décide de rien.
+    for (let i = 0; i < 300; i++) q.update(i % 30 === 0 ? 90 : 16.7, 5);
+    expect(q.dyn.level).toBe(0);
+    let t = 0;
+    while (q.fluidTier < 1 && t < 5000) (q.update(33, 33), (t += 33));
+    expect(t).toBeLessThan(2000);
+    expect(pass.at(-1)).toBe(false);
+    expect(material.version).toBe(version); // aucun matériau recompilé en course
+    for (let i = 0; i < 200; i++) q.update(120, 120); // même sous 10 images par seconde
+    expect(q.dyn.level).toBe(ONLINE_LEVELS.length - 1);
+    // La course suivante repart d'un palier déjà léger ; hors ligne, tout est rendu.
+    q.setOnline(false);
+    expect(tiers.at(-1)).toBe(0);
+    expect(pass.at(-1)).toBe(true);
+    expect(q.settings).toBe(GRAPHICS_PRESETS.auto);
+    q.setOnline(true);
+    expect(q.dyn.level).toBe(ONLINE_LEVELS.length - 2);
   });
 
   it('écran partagé : un changement de palier garde la petite carte d’ombres', () => {
