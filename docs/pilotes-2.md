@@ -597,7 +597,7 @@ Il faut prévoir 28 cartes, plus « + Mon pilote » et jusqu'à 4 pilotes perso,
 **Commun**
 - Remplacer l'aplat de couleur par le **portrait** (`facePortrait`, déjà en cache) sur fond de la couleur du kart. À 28, la couleur seule ne suffit plus.
 - Nom de famille seul sur la carte, nom complet dans la fiche.
-- Filtres : **Tous**, **2027**, **Anciens**, **Invités**. « Tous » par défaut, sans séparateur dans la grille.
+- _(Remplacé le 2026-12-23 par deux onglets « Principaux » et « Bonus », DESIGN §4.)_ Filtres : **Tous**, **2027**, **Anciens**, **Invités**. « Tous » par défaut, sans séparateur dans la grille.
 - Bouton « Au hasard ». Rouvrir sur le dernier pilote choisi.
 - La fiche garde la même place et la même hauteur pour tous.
 

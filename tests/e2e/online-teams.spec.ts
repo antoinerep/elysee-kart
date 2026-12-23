@@ -3,7 +3,7 @@
  * hôte + invité, puis poste à 2 joueurs + invité. Salon, camps, course, même score final partout, retour au salon.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { openFeature } from './helpers/menu';
+import { driverCard, openFeature } from './helpers/menu';
 
 test.setTimeout(300_000);
 test.use({ actionTimeout: 15_000 });
@@ -48,7 +48,7 @@ async function rename(p: Page, name: string): Promise<void> {
 }
 
 const seats = (p: Page, n: number): Promise<unknown> => p.waitForFunction((k) => (window.__game!.net as unknown as Net).seats === k, n, { timeout: 20_000 });
-const pick = (p: Page, id: string, local = 0): Promise<void> => p.locator(local ? `.net-char2[data-char=${id}]` : `.net-char[data-char=${id}]`).click();
+const pick = async (p: Page, id: string, local = 0): Promise<void> => (await driverCard(p, id, 'click', `[data-testid=net-chars${local ? 2 : ''}]`)).click();
 const team = (p: Page, t: string, local = 0): Promise<void> => p.getByTestId(local ? 'net-team-row2' : 'net-team-row').locator(`[data-team=${t}]`).click();
 
 /** Rien de coupé ni de plus large que l'écran dans le salon ; chaque bouton de camp est atteignable. */

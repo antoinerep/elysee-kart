@@ -4,7 +4,7 @@
  * 1280×720 et en paysage mobile. Captures dans docs/screenshots/ (atelier + 3 créations).
  */
 import { test, expect, type Page } from '@playwright/test';
-import { openFeature, openFeatureByKeys } from './helpers/menu';
+import { driverCard, openFeature, openFeatureByKeys } from './helpers/menu';
 
 async function load(page: Page, query = '?mobile=0&nosw=1'): Promise<string[]> {
   const errors: string[] = [];
@@ -65,6 +65,7 @@ test('créer, enregistrer, recharger, choisir son pilote perso et courir', async
   const card = page.getByTestId('perso-card');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('Capitaine Quiche');
+  if (!(await card.isVisible())) await page.locator('.char-box [data-tab=bonus]').click(); // pilotes de l'Atelier : onglet « Bonus »
   await card.click(); // sélectionne + valide → écran circuit
   await expect(page.locator('.track-card').first()).toBeVisible();
   expect(await page.evaluate(() => window.__game!.game.menus.selection.characterId)).toBe(id);

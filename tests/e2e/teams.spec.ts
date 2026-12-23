@@ -3,7 +3,7 @@
  * au clavier, à la souris et au doigt ; aucun record ni fantôme ; « Rejouer » retrouve le mode et le choix de camp.
  */
 import { test, expect, devices, type Page } from '@playwright/test';
-import { openFeature, openFeatureByKeys } from './helpers/menu';
+import { driverCard, openFeature, openFeatureByKeys } from './helpers/menu';
 
 const RECORDS = 'elysee-kart.records.v1';
 const GHOSTS = 'elysee-kart.ghosts.v1';
@@ -184,9 +184,9 @@ test('à la souris : un pilote à camp imposé, puis « Rejouer » garde le mode
   await expect(page.locator('.track-list')).toBeVisible(); // aucun choix à faire
   await page.keyboard.press('Escape');
   // Sans boussole : le clic donne la main au sélecteur, et survoler d'autres cartes n'y change rien.
-  await page.locator('.char-card[data-char=merkel]').click();
+  await (await driverCard(page, 'merkel')).click();
   await expect(row).toHaveClass(/active/);
-  await page.locator('.char-card[data-char=zemmour]').hover();
+  await page.locator('.char-card[data-char=merz]').hover();
   await expect(page.locator('.char-card.selected')).toHaveAttribute('data-char', 'merkel');
   await row.locator('.team-btn.auto').click();
   await expect(page.locator('.track-list')).toBeVisible();
@@ -226,7 +226,7 @@ test.describe('téléphone', () => {
       await expect(page.locator('.teams-btn')).toBeVisible();
       await shot('modes');
       await page.locator('.teams-btn').tap();
-      await page.locator('.char-card[data-char=merkel]').tap();
+      await (await driverCard(page, 'merkel', 'tap')).tap();
       const row = page.getByTestId('team-row');
       await row.locator('.team-btn.gauche').tap(); // camp touché d'abord : « Choisir » suffit ensuite
       await expect(row.locator('.team-btn.selected')).toHaveText('‹ Gauche');
@@ -274,7 +274,7 @@ test.describe('téléphone', () => {
 
 /** Portraits recouverts par l'étiquette de camp, ou étiquettes sur deux lignes ou coupées. */
 const badgeProblems = (page: Page): Promise<string[]> =>
-  page.locator('.char-card:has(.team-badge)').evaluateAll((cards) =>
+  page.locator('.char-card:visible:has(.team-badge)').evaluateAll((cards) =>
     cards.flatMap((c) => {
       const b = c.querySelector<HTMLElement>('.team-badge')!;
       const f = c.querySelector('.dp-face')!.getBoundingClientRect();
@@ -305,13 +305,13 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await page.waitForTimeout(500);
     expect(await badgeProblems(page)).toEqual([]);
     // J1 : Merkel, rive gauche. J2 : Macron, rive gauche → alliés.
-    await page.locator('.char-card[data-char=merkel]').click();
+    await (await driverCard(page, 'merkel')).click();
     await expect(title).toHaveText('Joueur 1 : choisis ton camp');
     await expect(duo).toBeHidden();
     await row.locator('.team-btn.gauche').click();
     await expect(title).toHaveText('Joueur 2 : choisis ton pilote');
     await expect(row.locator('.team-btn.selected')).toHaveText('Peu importe'); // le choix de J1 ne passe pas à J2
-    await page.locator('.char-card[data-char=macron]').click();
+    await (await driverCard(page, 'macron')).click();
     await expect(duo).toHaveText('Camps opposés : débat en direct.'); // « Peu importe » va en face
     await page.keyboard.press('ArrowLeft');
     await expect(duo).toHaveText('Même camp : vous voilà alliés.');

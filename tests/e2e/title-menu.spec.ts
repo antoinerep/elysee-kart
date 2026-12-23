@@ -3,7 +3,7 @@
  * au clavier et au doigt, retour au sous-menu d'où l'on vient, manette, « Rejouer », rien ne déborde.
  */
 import { test, expect, devices, type Page } from '@playwright/test';
-import { FEATURES, openFeature, openFeatureByKeys, selectedEntry, type Feature } from './helpers/menu';
+import { driverCard, FEATURES, openFeature, openFeatureByKeys, selectedEntry, type Feature } from './helpers/menu';
 
 const LAST_RACE = 'elysee-kart.last-race.v1';
 const lastRace = { characterId: 'merkel', trackId: 'lyon', variant: 'normal', difficulty: '100cc', laps: 1, players: 1 };
@@ -240,7 +240,7 @@ test('« Rejouer » : absent la 1re fois, puis relance la dernière course en un
   await expect(page.locator('.title-tuto')).toBeVisible();
   // Une course choisie dans les menus : Merkel, 2e circuit, Détente, 1 tour.
   await openFeature(page, 'race');
-  await page.locator('.char-card', { hasText: 'Merkel' }).click();
+  await (await driverCard(page, 'merkel')).click();
   await page.locator('.diff-card').nth(0).click();
   await page.locator('.lap-btn').nth(0).click();
   const card = page.locator('.track-card').nth(1);

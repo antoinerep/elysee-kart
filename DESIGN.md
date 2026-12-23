@@ -274,7 +274,17 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 
 **Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
 
-**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 43 cartes (38 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
+**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, réouverture sur le dernier pilote, dans son onglet. Deux onglets, un seul niveau de tri (demande du PO, 2026-12-23) :
+
+| Onglet | Pilotes |
+|---|---|
+| **Principaux** (24, ouvert par défaut) | Les 15 candidats 2027 : M. Le Pen, Philippe, Attal, Retailleau, Lisnard, Mélenchon, Glucksmann, Roussel, Zemmour, Villepin, Arthaud, Riner, Lassalle, Dupont-Aignan, Durif. Et 9 figures marquantes : Macron, Bardella, Hollande, Sarkozy, Royal, Bayrou, Laguiller, Besancenot, Taubira |
+| **Bonus** (14) | Merkel, Merz, Washington, Poutou, Boutin, Cheminade, Pécresse, Hamon, Tondelier, Joly, Bové, Copé, Hue, J.-M. Le Pen. Puis « Mon pilote » et les pilotes de l'Atelier |
+
+- L'onglet est le champ `cast` de `CharacterDef` (`src/data/characters.ts`), lu par `castOf()`. Il ne change ni le tirage des bots ni le jeu en ligne. `group` reste une donnée, sans filtre à l'écran.
+- « Au hasard » tire dans l'onglet affiché, jamais un pilote `neverDrawn`. Le joueur 2 sans pilote mémorisé se voit proposer le suivant du même onglet.
+- Ordinateur : 8 colonnes, chaque onglet tient sans défiler en 1280×720, même avec 4 pilotes perso. Salon en ligne : 12 colonnes, 2 rangées. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
+- Clavier et manette : haut depuis la 1re rangée mène aux onglets, gauche et droite en changent aussitôt, bas ou Entrée revient aux pilotes.
 
 **Adversaires.** Tirés au sort parmi tous les pilotes débloqués, sans doublon, avec la graine de course. En Grand Prix, un seul tirage pour toute la coupe. En ligne, même liste pour tous.
 

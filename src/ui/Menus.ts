@@ -797,7 +797,6 @@ export class Menus {
     this.players = n >= 2 ? 2 : 1;
     this.charStep = 0;
     this.p1Char = -1;
-    this.picker.setFilter('all');
     this.selectLastDriver(0);
     this.refreshCharStep();
   }
@@ -993,17 +992,11 @@ export class Menus {
       this.teamSel1 = this.teamSel;
       this.teamSel = 'auto';
       this.teamChosen = false;
-      this.picker.setFilter('all');
       this.refreshCharStep();
-      // J2 : son dernier pilote, sinon le suivant disponible.
+      // J2 : son dernier pilote, sinon le suivant disponible du même onglet.
       if (this.selectLastDriver(1)) return;
-      const n = this.characters.length;
-      for (let d = 1; d < n; d++) {
-        const j = (i + d) % n;
-        if (!this.picker.available(j)) continue;
-        this.selectChar(j);
-        break;
-      }
+      const next = this.picker.nextFree(i);
+      if (next >= 0) this.selectChar(next);
     } else if (this.gpPick) this.gpPick.onPick(this.selection);
     else if (this.battleMode) this.start(this.selection);
     else this.show('track');

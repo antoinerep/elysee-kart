@@ -1,6 +1,6 @@
 /** Pouvoirs de src/items/powers à l'écran : une capture par pouvoir (solo), écran partagé, Bataille, en ligne (hôte et invité). */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { openFeature } from './helpers/menu';
+import { driverCard, openFeature } from './helpers/menu';
 
 const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
@@ -170,8 +170,8 @@ async function duel(browser: Browser, errors: string[], hostChar: string, guestC
   const code = (await host.getByTestId('net-room-code').textContent())!.trim();
   const guest = await open(`?net=loopback&room=${code}`);
   for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as { players?: unknown[] }).players?.length ?? 0) === 2, null, { timeout: 20_000 });
-  await host.locator(`.net-char[data-char="${hostChar}"]`).click();
-  await guest.locator(`.net-char[data-char="${guestChar}"]`).click();
+  await (await driverCard(host, hostChar, 'click', '[data-testid=net-chars]')).click();
+  await (await driverCard(guest, guestChar, 'click', '[data-testid=net-chars]')).click();
   await expect(host.locator(`.net-char[data-char="${guestChar}"]`)).toHaveClass(/taken/, { timeout: 10_000 });
   await host.getByTestId('net-track').selectOption('test');
   await host.getByTestId('net-launch').click();
