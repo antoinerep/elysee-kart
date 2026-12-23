@@ -120,7 +120,7 @@ export const PENNANTS = opts('Aucun', 'Triangle', 'Rectangle', 'Double', 'Queue 
 
 /**
  * Signatures proposées : celles de src/items, réutilisées telles quelles via `signature.id`.
- * Ordre = indice `CustomDriverData.signature`, enregistré et partagé : n'ajouter qu'à la fin. 16 au plus (4 bits).
+ * Ordre = indice `CustomDriverData.signature`, enregistré et partagé : n'ajouter qu'à la fin. 64 au plus (`CUSTOM_SIGNATURE_CAPACITY`).
  */
 export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
   'philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann',
