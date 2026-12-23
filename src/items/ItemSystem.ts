@@ -18,7 +18,8 @@
  */
 import * as THREE from 'three';
 import type { GameEvent, ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
-import { FIXED_DT, KART_RADIUS } from '../physics/tuning';
+import { FIXED_DT, KART_RADIUS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME } from '../physics/tuning';
+import { TEAM_TEXTS } from '../ui/teamTexts';
 import { allied, alliedIds, opponentRank } from '../core/teams';
 import { createRng } from '../ai/rng';
 import { getTrackSampler, type TrackSampler } from '../ai/trackSampler';
@@ -530,7 +531,9 @@ class ItemSystem implements ItemSystemApi {
         const R2 = I.COALITION_RADIUS * I.COALITION_RADIUS;
         for (const o of this.ctx.racers) {
           if (o === r) continue;
-          if (o.kart.position.distanceToSquared(k.position) < R2) n++;
+          if (o.kart.position.distanceToSquared(k.position) >= R2) continue;
+          n++;
+          if (allied(o, r)) this.shareCoalition(o);
         }
         const bonus = Math.min(I.COALITION_MAX_BONUS, n * I.COALITION_PER_KART);
         const tail = this.tailOf(r, rfx, kind);
@@ -749,6 +752,15 @@ class ItemSystem implements ItemSystemApi {
       slot.trail[i * 3 + 2] = slot.z;
     }
     return slot;
+  }
+
+  /** Coalitions : petit boost offert à un allié proche, jamais à la place d'un boost plus fort (DESIGN §17.5). */
+  private shareCoalition(o: RacerState): void {
+    const k = o.kart;
+    if (o.finished || k.airborne || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0) return;
+    if (k.boosting && (k.boostMult ?? 1) > TEAM_COALITION_ALLY_MULT) return;
+    k.applyBoost(TEAM_COALITION_ALLY_TIME, TEAM_COALITION_ALLY_MULT);
+    this.ctx.emit({ type: 'boost', racerId: o.id, label: TEAM_TEXTS.shared });
   }
 
   /** Concurrent classé juste devant (rang − 1), ou -1 si 1er. Coalitions : le premier adversaire devant, alliés sautés. */

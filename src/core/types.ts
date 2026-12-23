@@ -397,6 +397,8 @@ export interface KartControl {
   readonly maxSpeed: number;
   readonly airborne: boolean;
   readonly boosting: boolean;
+  /** Force du boost en cours (× vmax ; 1 = aucun). Ajout agent-engine-dev, optionnel ; toujours fourni par physics/Kart. */
+  readonly boostMult?: number;
   readonly drifting: boolean;
   /** true pendant une culbute / perte de contrôle. */
   readonly disabled: boolean;

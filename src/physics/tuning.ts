@@ -891,3 +891,16 @@ export const TEAM_SCORE_REFRESH = 0.25;
 /** Sous-titre du tableau final : écart « serré » jusqu'à, écart « net » à partir de (points). */
 export const TEAM_GAP_CLOSE = 3;
 export const TEAM_GAP_WIDE = 10;
+/** Aspiration derrière un allié : durée de charge (s), au lieu de SLIPSTREAM_FILL_TIME. */
+export const TEAM_DRAFT_FILL_TIME = 1;
+/** Coalition partagée : boost (s, × vmax) offert aux alliés à moins de COALITION_RADIUS. */
+export const TEAM_COALITION_ALLY_TIME = 0.6;
+export const TEAM_COALITION_ALLY_MULT = 1.15;
+/** Bot : attend un allié à portée au plus ce temps (s) avant d'utiliser Coalition Boost. */
+export const TEAM_BOT_COALITION_WAIT = 3;
+/** « {camp} prend la majorité ! » : avance tenue (s), écart mini entre deux messages (s), silence du départ (s de course). */
+export const TEAM_LEAD_HOLD = 1.5;
+export const TEAM_LEAD_MSG_GAP = 12;
+export const TEAM_LEAD_MSG_START = 10;
+/** Durée d'affichage d'un message d'équipe (s) : une phrase, plus longue à lire que « MINI-TURBO ! ». */
+export const TEAM_MSG_TIME = 1.8;

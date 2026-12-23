@@ -4,7 +4,7 @@
  */
 import type { Camp, CharacterDef, RacerState, TeamChoice, TeamId } from './types';
 import { CHARACTERS } from '../data/characters';
-import { TEAM_POINTS, TEAM_SIZE } from '../physics/tuning';
+import { TEAM_LEAD_HOLD, TEAM_LEAD_MSG_GAP, TEAM_LEAD_MSG_START, TEAM_POINTS, TEAM_SIZE } from '../physics/tuning';
 import { mulberry32 } from './rng';
 
 export const TEAM_IDS: readonly TeamId[] = ['gauche', 'droite'];
@@ -118,6 +118,11 @@ export function opponentsAhead(racers: readonly RacerState[], r: RacerState): nu
   return r.team === undefined ? r.rank - 1 : opponentRank(racers, r, r) - 1;
 }
 
+/** Deux joueurs du même poste seront-ils alliés ? « Peu importe » va toujours en face (règle 2 de `composeTeams`). */
+export function duoAllied(a: TeamChoice, b: TeamChoice): boolean {
+  return a !== 'auto' && a === b;
+}
+
 /** Points d'une place (1..8). */
 export function teamPoints(rank: number): number {
   return TEAM_POINTS[rank - 1] ?? 0;
@@ -128,4 +133,39 @@ export function teamScore(racers: readonly RacerState[], team: TeamId): number {
   let s = 0;
   for (let i = 0; i < racers.length; i++) if (racers[i].team === team) s += teamPoints(racers[i].rank);
   return s;
+}
+
+/**
+ * Annonce des changements de tête (DESIGN §17.7) : l'avance doit tenir TEAM_LEAD_HOLD, au plus un message toutes les
+ * TEAM_LEAD_MSG_GAP, aucun avant TEAM_LEAD_MSG_START. Temps = `raceTime`, donc rien ne court en pause. Sans allocation.
+ */
+export class LeadWatch {
+  /** Dernier camp connu en tête du public : annoncé, ou en tête pendant le silence du départ. */
+  private known: TeamId | null = null;
+  private leader: TeamId | null = null;
+  private since = 0;
+  private lastMsg = -Infinity;
+
+  reset(): void {
+    this.known = this.leader = null;
+    this.lastMsg = -Infinity;
+  }
+
+  /** Camp à annoncer à cet instant, sinon null. */
+  update(raceTime: number, gauche: number, droite: number): TeamId | null {
+    const t: TeamId = gauche > droite ? 'gauche' : 'droite';
+    if (t !== this.leader) {
+      this.leader = t;
+      this.since = raceTime;
+    }
+    if (t === this.known || raceTime - this.since < TEAM_LEAD_HOLD) return null;
+    if (raceTime < TEAM_LEAD_MSG_START || this.known === null) {
+      this.known = t;
+      return null;
+    }
+    if (raceTime - this.lastMsg < TEAM_LEAD_MSG_GAP) return null;
+    this.known = t;
+    this.lastMsg = raceTime;
+    return t;
+  }
 }

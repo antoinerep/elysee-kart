@@ -8,7 +8,7 @@ import { createBotBrain } from '../../src/ai/BotDriver';
 import { CHARACTERS } from '../../src/data/characters';
 import { createItemSystem } from '../../src/items/ItemSystem';
 import { getHazards } from '../../src/items/hazards';
-import { ITEM_ORDER } from '../../src/items/itemTuning';
+import { COALITION_RADIUS, ITEM_ORDER } from '../../src/items/itemTuning';
 import { courbeTarget } from '../../src/items/powers/hollande';
 import { coucouTarget } from '../../src/items/powers/merz';
 import { Kart } from '../../src/physics/Kart';
@@ -131,7 +131,9 @@ describe('5. chaque objet et chaque pouvoir', () => {
       PLACES.forEach((place, i) => {
         const ally = run(what, place, 'gauche');
         expect(ally.onTarget, `place ${i}`).toEqual([]);
-        if (!HELPS_ALL.includes(what)) expect(ally.trace, `place ${i}`).toEqual(baseline(i, ''));
+        // Coalition partagée (§17.5) : un allié à moins de 15 m reçoit un boost ; au-delà, rien.
+        const helped = HELPS_ALL.includes(what) || (what === 'coalition' && Math.hypot(place.side, place.z) < COALITION_RADIUS);
+        if (!helped) expect(ally.trace, `place ${i}`).toEqual(baseline(i, ''));
         foeHits += run(what, place, 'droite').onTarget.filter((e) => e.type === 'hit').length;
       });
       if (HARMLESS.includes(what)) expect(foeHits).toBe(0);

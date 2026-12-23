@@ -25,6 +25,7 @@ import * as P from '../physics/tuning';
 import * as A from './aiTuning';
 import { allied, alliedIds, opponentsAhead } from '../core/teams';
 import { getHazards } from '../items/hazards';
+import { COALITION_RADIUS } from '../items/itemTuning';
 import { applyDazzle, POWER_TACTICS, type TacticState } from './powerTactics';
 import { createRng } from './rng';
 import { getTrackSampler } from './trackSampler';
@@ -1193,6 +1194,11 @@ class BotDriver implements BotBrain {
     return false;
   }
 
+  private allyWithin(racer: RacerState, ctx: RaceContext, radius: number): boolean {
+    for (const o of ctx.racers) if (allied(o, racer) && !o.finished && o.kart.position.distanceToSquared(racer.kart.position) < radius * radius) return true;
+    return false;
+  }
+
   /** 0 = garder, 1 = utiliser, 2 = utiliser en lançant devant (Tract). */
   private wantsToUse(item: ItemKind, racer: RacerState, ctx: RaceContext, s: number, fx: number, fz: number, rx: number, rz: number): 0 | 1 | 2 {
     const pos = racer.kart.position;
@@ -1217,6 +1223,8 @@ class BotDriver implements BotBrain {
           const sc = this.sc;
           return sc !== null && this.scIdx >= 0 && sc.route.cum[this.scIdx] >= sc.route.pathFrom && !racer.kart.boosting ? 1 : 0;
         }
+        // Coalitions : le boost se partage, autant attendre un allié à portée (pas trop longtemps).
+        if (racer.team && held < P.TEAM_BOT_COALITION_WAIT && !this.allyWithin(racer, ctx, COALITION_RADIUS)) return 0;
         const straight = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
         return (straight && !racer.kart.boosting && !this.driftOn) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
       }
