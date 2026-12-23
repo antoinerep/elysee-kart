@@ -4,7 +4,7 @@
  * Le budget de polyphonie (VoiceBudget) est respecté : au-delà, la note est ignorée.
  */
 import { midiToFreq, type VoiceBudget } from './audioMath';
-import type { InstrumentId } from './themes';
+import type { DrumKit, InstrumentId } from './themes';
 
 /** Buffer de bruit blanc partagé (2 s), créé une fois par contexte. */
 const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -91,6 +91,11 @@ export function playNote(t: VoiceTarget, instrument: InstrumentId, midi: number,
     return ok;
   }
   if (instrument === 'bell') return bell(t, f, time, dur, vel);
+  // Lames et tiges frappées : fondamentale en sinus + un partiel très bref (l'attaque), jamais de carré ni de scie.
+  if (instrument === 'musicbox') return struck(t, f, time, Math.min(0.75, Math.max(0.34, dur * 1.5)), 0.2 * vel, 4, 0.2, 0.05);
+  if (instrument === 'xylo') return struck(t, f, time, 0.22, 0.25 * vel, 3, 0.3, 0.025);
+  if (instrument === 'toypiano') return struck(t, f, time, Math.min(0.55, Math.max(0.18, dur * 1.4)), 0.2 * vel, 2, 0.4, 0.08);
+  if (instrument === 'roundbass') return struck(t, f, time, Math.min(0.6, Math.max(0.2, dur * 1.2)), 0.23 * vel, 3, 0.35, 0.2);
 
   const twoOsc = instrument === 'accordion' || instrument === 'barrel' || instrument === 'hurdy' || instrument === 'synth';
   const voices = twoOsc ? 2 : 1;
@@ -275,6 +280,53 @@ function pluck(t: VoiceTarget, f: number, time: number, dur: number, vel: number
   return true;
 }
 
+/** Ondes « lame frappée » (fondamentale + un partiel), une par timbre et par contexte. */
+const struckCache = new WeakMap<BaseAudioContext, Map<number, PeriodicWave>>();
+function struckWave(ctx: BaseAudioContext, ratio: number, amt: number): PeriodicWave {
+  let m = struckCache.get(ctx);
+  if (!m) struckCache.set(ctx, (m = new Map()));
+  let w = m.get(ratio * 100 + amt);
+  if (!w) {
+    const imag = new Float32Array(ratio + 1);
+    imag[1] = 1;
+    imag[ratio] = amt;
+    w = ctx.createPeriodicWave(new Float32Array(ratio + 1), imag);
+    m.set(ratio * 100 + amt, w);
+  }
+  return w;
+}
+
+/**
+ * Lame frappée : fondamentale `f` éteinte en `len` s, plus un partiel `ratio` × f (niveau relatif `amt`) que le
+ * passe-bas referme avec une constante de temps `ping` (s). Un seul oscillateur, donc une seule voix du budget ;
+ * filtre plafonné à 3,5 kHz : rien de strident, même au dernier tour.
+ */
+function struck(t: VoiceTarget, f: number, time: number, len: number, peak: number, ratio: number, amt: number, ping: number): boolean {
+  if (!t.budget.acquire(1)) return false;
+  const { ctx } = t;
+  const o = ctx.createOscillator();
+  o.setPeriodicWave(struckWave(ctx, ratio, amt));
+  o.frequency.value = f;
+  const bf = ctx.createBiquadFilter();
+  bf.type = 'lowpass';
+  bf.Q.value = 0;
+  bf.frequency.setValueAtTime(Math.min(f * ratio * 1.6, 3500), time);
+  bf.frequency.setTargetAtTime(f * 1.6, time + 0.01, ping);
+  const g = ctx.createGain();
+  o.connect(bf).connect(g).connect(t.out);
+  const p = g.gain;
+  p.value = 0; // pas d'échantillon parasite avant l'enveloppe (cf. envelope)
+  p.setValueAtTime(0.0001, time);
+  p.linearRampToValueAtTime(peak, time + 0.004);
+  // Décroissance arrêtée à 4 % puis refermée en 15 ms : la lame chante sans retenir une voix du budget.
+  p.exponentialRampToValueAtTime(peak * 0.04, time + len);
+  p.linearRampToValueAtTime(0.0001, time + len + 0.015);
+  o.start(time);
+  o.stop(time + len + 0.02);
+  cleanup(t, o, [o, bf, g], 1);
+  return true;
+}
+
 function bell(t: VoiceTarget, f: number, time: number, dur: number, vel: number): boolean {
   if (!t.budget.acquire(2)) return false;
   const { ctx } = t;
@@ -371,7 +423,8 @@ export function sweep(
 }
 
 /** Percussions synthétiques (sinus balayé + bruits filtrés). */
-export function drum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number): boolean {
+export function drum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number, kit: DrumKit = 'arcade'): boolean {
+  if (kit === 'toy') return toyDrum(t, kind, time, vel);
   switch (kind) {
     case 'kick':
       return sweep(t, 'sine', time, 0.18, 0.5 * vel, 140, 42, 0.003);
@@ -381,5 +434,21 @@ export function drum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', t
       return noiseBurst(t, time, 0.035, 0.07 * vel, 'highpass', 7500);
     case 'crash':
       return noiseBurst(t, time, 0.9, 0.09 * vel, 'highpass', 5000, 4000, 0.7, 0.004);
+  }
+}
+
+/** Percussions jouets : petite caisse, tambour de fer-blanc mat, tic-tac de bois, cymbale feutrée. */
+function toyDrum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number): boolean {
+  switch (kind) {
+    case 'kick':
+      return sweep(t, 'sine', time, 0.16, 0.32 * vel, 170, 62, 0.003);
+    case 'snare': {
+      const skin = sweep(t, 'sine', time, 0.09, 0.16 * vel, 330, 210, 0.003);
+      return noiseBurst(t, time, 0.09, 0.2 * vel, 'bandpass', 1700, 1300, 0.9) || skin;
+    }
+    case 'hat':
+      return sweep(t, 'sine', time, 0.03, 0.07 * vel, 1250, 1000, 0.002);
+    case 'crash':
+      return noiseBurst(t, time, 0.6, 0.06 * vel, 'bandpass', 4200, 3000, 0.6, 0.006);
   }
 }

@@ -935,7 +935,7 @@ Zone de vol plané détaillée au §15.6.
 
 ### 7.10 La Chambre — chambre d'enfant (M7), 1,34 km
 
-Fiche complète : `docs/circuit-chambre.md`. Code : `src/track/cities/chambre.ts`, `src/track/props/chambre/`. Même échelle que le Repas (1 cm réel ≈ 0,6 m). Demi-largeur de route 8 m, murs à 11 m, pente au plus 11,6 %. **Hors coupe**, variante miroir seulement. Musique provisoire : « Valse du banquet » ; la musique propre au circuit et la variante de nuit viendront plus tard.
+Fiche complète : `docs/circuit-chambre.md`. Code : `src/track/cities/chambre.ts`, `src/track/props/chambre/`. Même échelle que le Repas (1 cm réel ≈ 0,6 m). Demi-largeur de route 8 m, murs à 11 m, pente au plus 11,6 %. **Hors coupe**, variante miroir seulement. Musique : « Le ressort s'emballe » (`chambre`, 144 BPM, §8.1). La variante de nuit viendra plus tard.
 
 | # | Séquence | Détail |
 |---|---|---|
@@ -1022,6 +1022,7 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 - **Jingles** (`src/audio/score/jingles.ts`) : `start` (au vert, transposé dans la tonalité du thème de la ville), `victory` (arrivée 1er), `finish` (arrivée hors 1re place) et `podium` (enchaîné à la coupure du thème si le joueur finit dans le top 3). Le choix du jingle d'arrivée attend un court délai pour que le classement soit stabilisé.
 - Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
 - **« Valse du banquet »** (`banquet`, `src/audio/score/banquet.ts`), propre au Repas présidentiel : composition originale en fa majeur, trois temps à **156 BPM**. Clarinette guindée, verres de cristal, tuba sur le premier temps, guitare sur les deux autres : une réception un peu trop solennelle.
+- **« Le ressort s'emballe »** (`chambre`, `src/audio/score/chambre.ts`), propre à La Chambre : composition originale en ré majeur, 4/4 à **144 BPM**, boucle de 80 s. Une boîte à musique d'abord sage (A), rejointe par le xylophone jouet et le petit tambour (A2) ; au piano d'enfant, on remonte la clé (C) ; puis tout s'emballe (B, D, B2). Le dernier tour saute en B et enchaîne ces trois sections. Timbres propres en sinus filtrés sous 3,5 kHz (`musicbox`, `xylo`, `toypiano`, `roundbass`) et percussions jouets (`kit: 'toy'`).
 - Écran partagé : l'écoute (position de l'écouteur, priorités) suit **J1** (écart validé, §12.1).
 
 ---

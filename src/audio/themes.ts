@@ -25,6 +25,7 @@ import { degreeToMidi } from './audioMath';
 import { BANQUET } from './score/banquet';
 import { BERLIN } from './score/berlin';
 import { CAMPAIGN } from './score/campaign';
+import { CHAMBRE } from './score/chambre';
 import { HAMBURG } from './score/hamburg';
 import { JINGLES } from './score/jingles';
 import { LILLE } from './score/lille';
@@ -35,7 +36,7 @@ export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
 import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
-export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet';
+export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
 
 export type InstrumentId =
@@ -56,10 +57,16 @@ export type InstrumentId =
   | 'synthbass'
   | 'guitar'
   | 'clarinet'
+  | 'musicbox'
+  | 'xylo'
+  | 'toypiano'
+  | 'roundbass'
   | 'drone';
 
 export type Part = 'lead' | 'counter' | 'comp' | 'bass' | 'drone' | 'kick' | 'snare' | 'hat' | 'crash';
 export type DrumPart = 'kick' | 'snare' | 'hat' | 'crash';
+/** Timbre des percussions : batterie d'arcade (défaut) ou tambours jouets, plus mats et plus doux. */
+export type DrumKit = 'arcade' | 'toy';
 
 export interface Meter {
   /** Pas (doubles croches en binaire, croches en 12/8) par mesure. */
@@ -82,6 +89,8 @@ export interface SectionDef {
   role: 'intro' | 'verse' | 'chorus' | 'bridge';
   /** Degré de l'accord, une valeur par mesure (le nombre de mesures de la section). */
   chords: readonly number[];
+  /** Instruments propres à la section (défaut : ceux du thème). */
+  instruments?: Partial<ThemeDef['instruments']>;
   /** Mélodie (absente = la mélodie se tait). */
   melody?: string;
   /** Contre-chant (optionnel). */
@@ -119,6 +128,8 @@ export interface ThemeDef {
   /** Trémolo du bus mélodie (accordéon, orgue) : fréquence (Hz) et profondeur 0..1. */
   tremolo: { rate: number; depth: number };
   mix: { lead: number; counter: number; comp: number; bass: number; drums: number };
+  /** Jeu de percussions (défaut : 'arcade'). */
+  kit?: DrumKit;
 }
 
 /** Jingle : quelques mesures jouées une fois, par-dessus (ou à la place de) la musique. */
@@ -147,11 +158,12 @@ export const THEMES: Readonly<Record<ThemeId, ThemeDef>> = {
   rome: ROME,
   berlin: BERLIN,
   banquet: BANQUET,
+  chambre: CHAMBRE,
 };
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
@@ -160,7 +172,7 @@ export function isThemeId(s: string): s is ThemeId {
 export function themeForTrack(idOrName: string | undefined): ThemeId {
   const s = (idOrName ?? '').toLowerCase();
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
-  if (s.includes('chambre')) return 'banquet'; // en attendant sa propre musique ; avant Hambourg (« c-hamb-re »)
+  if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen')) return 'hamburg';
   if (s.includes('monistrol') || s.includes('bilhard') || s.includes('velay')) return 'monistrol';
   if (s.includes('lille') || s.includes('nord')) return 'lille';
@@ -400,10 +412,11 @@ export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], t
   _out = out;
   const root = theme.root + transpose;
   const ins = theme.instruments;
+  const own = sec.instruments;
   const mix = theme.mix;
 
-  if (c.leadMidi[s] >= 0) push('lead', ins.lead, c.leadMidi[s] + transpose, c.leadLen[s], mix.lead);
-  if (c.counterMidi[s] >= 0) push('counter', ins.counter, c.counterMidi[s] + transpose, c.counterLen[s], mix.counter);
+  if (c.leadMidi[s] >= 0) push('lead', own?.lead ?? ins.lead, c.leadMidi[s] + transpose, c.leadLen[s], mix.lead);
+  if (c.counterMidi[s] >= 0) push('counter', own?.counter ?? ins.counter, c.counterMidi[s] + transpose, c.counterLen[s], mix.counter);
 
   // Accompagnement : tierce + quinte de l'accord, voicing resserré autour de la tonique + octave comp.
   const cp = sec.comp[inBar];
@@ -411,8 +424,8 @@ export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], t
     const lo = root + theme.octaves.comp;
     const len = patternLen(sec.comp, inBar);
     const v = mix.comp * (cp === 'X' ? 1 : 0.75);
-    push('comp', ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 2), lo), len, v);
-    push('comp', ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 4), lo), len, v);
+    push('comp', own?.comp ?? ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 2), lo), len, v);
+    push('comp', own?.comp ?? ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 4), lo), len, v);
   }
 
   // Basse
@@ -422,7 +435,7 @@ export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], t
     let midi = wrapInto(degreeToMidi(root, theme.scale, deg), root - 12);
     if (b === 'O') midi += 12;
     if (b === 'L' && midi > wrapInto(degreeToMidi(root, theme.scale, chord), root - 12)) midi -= 12;
-    push('bass', ins.bass, midi, patternLen(sec.bass, inBar), mix.bass);
+    push('bass', own?.bass ?? ins.bass, midi, patternLen(sec.bass, inBar), mix.bass);
   }
 
   // Bourdon (tonique grave + quinte), une fois par mesure, légèrement plus long que la mesure (pas de trou).

@@ -286,7 +286,7 @@ export class Music {
     themeStepNotes(def, this.pos, this.notes, this.transpose);
     for (const n of this.notes) {
       const t = time + n.offset * stepDur;
-      if (isDrum(n.part)) drum(this.target, n.part, t, n.velocity);
+      if (isDrum(n.part)) drum(this.target, n.part, t, n.velocity, def.kit);
       else if (n.part === 'lead') playNote(this.leadTarget, n.instrument, n.midi, t, n.steps * stepDur * GATE_LEAD, n.velocity);
       else playNote(this.target, n.instrument, n.midi, t, n.steps * stepDur * (n.part === 'drone' ? 1 : GATE_OTHER), n.velocity);
     }

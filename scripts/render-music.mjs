@@ -5,7 +5,8 @@
  * (src/audio/Music.ts + synth + partitions) est exécuté, le séquenceur étant cadencé par
  * `OfflineAudioContext.suspend()` toutes les 50 ms (comme une boucle de rendu à 20 FPS).
  *
- * Usage : node scripts/render-music.mjs [secondes=20] [id…]
+ * Usage : node scripts/render-music.mjs [secondes=20] [id…]   (`<id>:finalLap` = dernier tour de ce thème)
+ * Dossier de sortie : variable d'environnement OUT_DIR (défaut docs/audio/) ; FINAL_AT : seconde de la bascule (défaut 8).
  * Serveur Vite temporaire sur un port libre (≠ 4173/4180/4182/4183), arrêté à la fin.
  */
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,9 +18,9 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'docs', 'audio');
+const OUT = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(ROOT, 'docs', 'audio');
 const SECONDS = Number(process.argv[2]) || 20;
-const ALL = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'finalLap', 'jingles'];
+const ALL = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'finalLap', 'jingles'];
 const WANT = process.argv.slice(3).length ? process.argv.slice(3) : ALL;
 const SR = 44100;
 
@@ -84,9 +85,9 @@ async function render(seconds, script) {
 
 window.renderTheme = (id, seconds) => render(seconds, (m, t) => { if (t === 0) m.play(id); });
 // Dernier tour : 8 s normales puis bascule (saut au refrain, +8 % tempo, +1 demi-ton à la barre suivante).
-window.renderFinalLap = (id, seconds) => render(seconds, (m, t) => {
+window.renderFinalLap = (id, seconds, at = 8) => render(seconds, (m, t) => {
   if (t === 0) m.play(id);
-  if (Math.abs(t - 8) < 0.025) m.setFinalLap(true);
+  if (Math.abs(t - at) < 0.025) m.setFinalLap(true);
 });
 // Jingles enchaînés : départ, victoire, arrivée, podium (1 s de silence entre deux).
 window.renderJingles = () => {
@@ -141,10 +142,10 @@ try {
     const r =
       id === 'jingles'
         ? await page.evaluate(() => window.renderJingles())
-        : id === 'finalLap'
-          ? await page.evaluate((s) => window.renderFinalLap('paris', s), SECONDS)
+        : id.endsWith('finalLap')
+          ? await page.evaluate(([i, s, a]) => window.renderFinalLap(i, s, a), [id.split(':')[1] ? id.split(':')[0] : 'paris', SECONDS, Number(process.env.FINAL_AT) || 8])
           : await page.evaluate(([i, s]) => window.renderTheme(i, s), [id, SECONDS]);
-    const file = join(OUT, `${id === 'finalLap' ? 'paris-dernier-tour' : id}.wav`);
+    const file = join(OUT, `${id === 'finalLap' ? 'paris-dernier-tour' : id.replace(':finalLap', '-dernier-tour')}.wav`);
     writeFileSync(file, wav(r.b64));
     console.log(`${file.replace(ROOT + '/', '')}  crête ${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS  notes ignorées (polyphonie) : ${r.dropped}  (${Date.now() - t0} ms)`);
   }

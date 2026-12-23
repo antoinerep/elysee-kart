@@ -40,6 +40,7 @@ import {
 import { AudioEngine, selectNearest } from '../../src/audio/AudioEngine';
 import { Music, FINAL_LAP_TEMPO, FINAL_LAP_TRANSPOSE } from '../../src/audio/Music';
 import { VOICE_DUCK_GAIN } from '../../src/audio/Voice';
+import { getTrackEntry, variantTrackId } from '../../src/track/registry';
 
 describe('audioMath — moteur', () => {
   it('ralenti à vitesse nulle, plus aigu à vmax', () => {
@@ -196,9 +197,9 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ThemeId[];
-  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet'];
+  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre'];
 
-  it('menu + 9 thèmes de course (essai + 7 villes + banquet) + 5 jingles, couleur locale', () => {
+  it('menu + 10 thèmes de course (essai + 7 villes + banquet + chambre) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE, 'menu'].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
@@ -343,8 +344,101 @@ describe('Bande-son composée (partitions)', () => {
     expect(themeForTrack('berlin')).toBe('berlin');
     expect(themeForTrack('Repas présidentiel')).toBe('banquet');
     expect(themeForTrack('repas')).toBe('banquet');
-    expect(themeForTrack('chambre')).toBe('banquet'); // en attendant sa musique
+    // « c-hamb-re » contient « hamb » : ni l'un ni l'autre ne doit voler le thème du voisin.
+    for (const s of ['chambre', 'La Chambre', 'chambre-mirror', 'La Chambre (miroir)']) expect(themeForTrack(s), s).toBe('chambre');
+    for (const s of ['hambourg', 'Hambourg', 'hamburg', 'Hafen Grand Prix']) expect(themeForTrack(s), s).toBe('hamburg');
     expect(themeForTrack("Circuit d'essai")).toBe('campaign');
+  });
+});
+
+describe('« Le ressort s’emballe » (La Chambre)', () => {
+  const t = THEMES.chambre;
+  const c = compileTheme(t);
+  const spb = t.meter.stepsPerBar;
+  const sectionOf = (step: number) => t.sections[c.barSection[Math.floor(step / spb)]];
+
+  it('le circuit, son miroir et Hambourg jouent chacun le bon thème, tels que le jeu les nomme', () => {
+    const a = new AudioEngine({ contextFactory: () => null });
+    for (const [id, theme] of [['chambre', 'chambre'], ['hambourg', 'hamburg']] as const) {
+      const name = getTrackEntry(id)?.meta.name ?? '';
+      expect(name, id).not.toBe('');
+      for (const s of [name, id, variantTrackId(id, 'mirror')]) {
+        a.playMusic(s);
+        expect(a.theme, s).toBe(theme);
+      }
+    }
+  });
+
+  it('durées cohérentes : aucune note ne chevauche la suivante ni ne sort de sa section', () => {
+    for (const [midi, len] of [[c.leadMidi, c.leadLen], [c.counterMidi, c.counterLen]] as const) {
+      let end = 0;
+      let endSection = c.barSection[0];
+      for (let s = 0; s < c.totalSteps; s++) {
+        if (midi[s] < 0) continue;
+        expect(s, `pas ${s}`).toBeGreaterThanOrEqual(end);
+        end = s + len[s];
+        expect(end).toBeLessThanOrEqual(c.totalSteps);
+        endSection = c.barSection[Math.floor((end - 1) / spb)];
+        expect(endSection, `pas ${s}`).toBe(c.barSection[Math.floor(s / spb)]);
+      }
+    }
+    expect(loopSeconds(t)).toBeCloseTo(80, 6); // 48 mesures à 144 BPM
+  });
+
+  it('ré majeur, sans suraigu : mélodie entre ré4 et ré#6, dernier tour compris', () => {
+    const out: NoteEvent[] = [];
+    const pcs = new Set([2, 4, 6, 7, 9, 11, 1]);
+    for (const tr of [0, FINAL_LAP_TRANSPOSE]) {
+      for (let s = 0; s < c.totalSteps; s++) {
+        for (const n of themeStepNotes(t, s, out, tr)) {
+          if (n.part !== 'lead' && n.part !== 'counter' && n.part !== 'comp' && n.part !== 'bass') continue;
+          expect(pcs.has((n.midi - tr) % 12), `pas ${s} ${n.part}`).toBe(true);
+          if (n.part !== 'bass') expect(n.midi).toBeGreaterThanOrEqual(62);
+          expect(n.midi).toBeLessThanOrEqual(87);
+        }
+      }
+    }
+  });
+
+  it('accords : temps forts du refrain sur l’accord, aucun frottement d’un demi-ton entre mélodie et contre-chant', () => {
+    let strong = 0;
+    let inChord = 0;
+    let lead = -1;
+    let leadEnd = 0;
+    let ctr = -1;
+    let ctrEnd = 0;
+    for (let s = 0; s < c.totalSteps; s++) {
+      if (c.leadMidi[s] >= 0) [lead, leadEnd] = [c.leadMidi[s], s + c.leadLen[s]];
+      if (c.counterMidi[s] >= 0) [ctr, ctrEnd] = [c.counterMidi[s], s + c.counterLen[s]];
+      if (s < leadEnd && s < ctrEnd) expect([1, 11], `pas ${s} (${sectionOf(s).name})`).not.toContain(Math.abs(lead - ctr) % 12);
+      if (s % 8 === 0 && c.leadMidi[s] >= 0) {
+        strong++;
+        const root = c.barChord[Math.floor(s / spb)];
+        if ([0, 2, 4].some((d) => (degreeToMidi(t.root, t.scale, root + d) - c.leadMidi[s]) % 12 === 0)) inChord++;
+      }
+    }
+    expect(inChord / strong).toBeGreaterThan(0.8);
+  });
+
+  it('s’emballe : de plus en plus de notes par mesure, timbres qui changent, dernier tour sans retomber', () => {
+    const out: NoteEvent[] = [];
+    const density = new Map<string, number>();
+    const leads = new Map<string, string>();
+    for (let s = 0; s < c.totalSteps; s++) {
+      const sec = sectionOf(s);
+      for (const n of themeStepNotes(t, s, out)) {
+        density.set(sec.name, (density.get(sec.name) ?? 0) + 1 / sec.chords.length);
+        if (n.part === 'lead') leads.set(sec.name, n.instrument);
+      }
+    }
+    const d = (k: string): number => density.get(k) ?? 0;
+    expect(d('A')).toBeGreaterThan(d('intro'));
+    expect(d('A2')).toBeGreaterThan(d('A'));
+    expect(d('B')).toBeGreaterThan(d('A2'));
+    expect(d('B2')).toBeGreaterThan(d('B'));
+    expect([leads.get('A'), leads.get('C'), leads.get('B')]).toEqual(['musicbox', 'toypiano', 'xylo']);
+    expect(sectionOf(c.finaleStart).name).toBe('B');
+    expect(t.form.slice(t.form.indexOf('B'))).toEqual(['B', 'D', 'B2']);
   });
 });
 

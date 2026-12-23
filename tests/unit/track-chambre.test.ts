@@ -62,11 +62,11 @@ function jump(at: readonly [number, number], cc: Difficulty, boost: number): THR
 }
 
 describe('circuit La Chambre', () => {
-  it('meta, registre, hors coupe, thème provisoire du banquet', () => {
+  it('meta, registre, hors coupe, musique propre au circuit', () => {
     expect(meta).toMatchObject({ id: 'chambre', name: 'La Chambre' });
     expect(getTrackEntry('chambre')?.create).toBeTruthy();
     expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('chambre'))).toBe(false);
-    expect(themeForTrack('chambre')).toBe('banquet');
+    expect(themeForTrack('chambre')).toBe('chambre');
   });
 
   it('1,3 km, pente ≤ 12 %, rayon ≥ 22 m, portions écartées de ≥ 30 m', () => {
