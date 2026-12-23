@@ -10,6 +10,7 @@
  * - bloqué → marche arrière brève.
  * Aucune allocation par pas (état par bot préalloué).
  */
+import { truced } from '../items/hazards';
 import { Vector3 } from 'three';
 import type { BotBrain, RaceContext, RacerState } from '../core/types';
 import type { BotBrainFactory } from '../core/fallbacks';
@@ -215,7 +216,8 @@ class BattleBot implements BotBrain {
           break;
       }
     } else this.holdItem = 0;
-    inp.useItem = fire && !this.prevUse;
+    const held = truced(ctx.track, ctx.racers.indexOf(racer)); // Vague de paix
+    inp.useItem = fire && !held && !this.prevUse;
     this.prevUse = inp.useItem;
 
     // Signature : adversaire proche (devant de préférence), ou fuite
@@ -225,7 +227,7 @@ class BattleBot implements BotBrain {
       this.tactic.held = racer.signatureCharge >= 1 ? this.tactic.held + dt : 0;
       sig = racer.signatureCharge >= 1 && racer.signatureActiveTime <= 0 && tactic(racer, ctx, this.tactic) && this.rand() < 0.3;
     } else if (racer.signatureCharge >= 1 && racer.signatureActiveTime <= 0 && nearD2 < B.BBOT_SIG_RANGE * B.BBOT_SIG_RANGE) sig = this.rand() < 0.08;
-    inp.useSignature = sig && !this.prevSig;
+    inp.useSignature = sig && !held && !this.prevSig;
     this.prevSig = inp.useSignature;
     applyDazzle(racer, ctx, inp);
   }

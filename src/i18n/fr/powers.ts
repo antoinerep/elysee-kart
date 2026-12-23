@@ -161,6 +161,10 @@ export default {
   'sig.cope.act': 'mini-turbos ×{n} pendant {s}',
   'sig.hue.act': 'qualités du kart devant pendant {s}',
   'sig.taubira.act': 'boost, coups {n} fois plus courts pendant {s}',
+  'sig.durif.act': 'plus aucun objet ni pouvoir autour de toi pendant {s}',
+  'sig.durif.say': 'Vague de paix ! On pose les objets !',
+  'sig.jmlepen.act': 'après un coup, ta vitesse revient (pendant {s})',
+  'sig.jmlepen.say': 'Encore candidat, n’est-ce pas !',
   'fx.dazzle': 'ébloui {s}',
   'fx.grip': 'adhérence −{p} pendant {s}',
   'fx.boostCut': 'boost coupé',
@@ -177,4 +181,6 @@ export default {
   'ev.income': 'Revenu universel : boost offert !',
   'ev.sober': 'Sobriété : boost pour toi !',
   'ev.mail': 'Tournée du facteur : petit boost !',
+  'ev.truce': 'Trêve : on garde tout en main !',
+  'ev.again': 'Encore candidat : vitesse retrouvée !',
 } as const;

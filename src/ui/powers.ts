@@ -386,6 +386,9 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   cope: { family: 'boost', action: t('sig.cope.act', { n: I.SIG_DECOMPLEXE_CHARGE_MULT, s: fmtS(I.SIG_DECOMPLEXE_TIME) }) },
   hue: { family: 'special', action: t('sig.hue.act', { s: fmtS(I.SIG_MUTATION_TIME) }) },
   taubira: { family: 'defense', action: t('sig.taubira.act', { n: Math.round(1 / I.SIG_TENIR_HIT_MULT), s: fmtS(I.SIG_TENIR_TIME) }) },
+  // Lot 5 : blagues de jeu, sans guillemets (Durif n'a aucune citation ; celle de Jean-Marie Le Pen est réservée aux coups reçus).
+  durif: { family: 'defense', action: t('sig.durif.act', { s: fmtS(I.SIG_PAIX_TIME) }), tirade: t('sig.durif.say'), telegraph: { type: 'ring', radius: I.SIG_PAIX_RADIUS } },
+  jmlepen: { family: 'defense', action: t('sig.jmlepen.act', { s: fmtS(I.SIG_ENCORE_TIME) }), tirade: t('sig.jmlepen.say') },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */

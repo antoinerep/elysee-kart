@@ -19,9 +19,11 @@ import { bove } from './bove';
 import { cheminade } from './cheminade';
 import { cope } from './cope';
 import { dupontaignan } from './dupontaignan';
+import { durif } from './durif';
 import { hamon } from './hamon';
 import { hollande } from './hollande';
 import { hue } from './hue';
+import { jmlepen } from './jmlepen';
 import { joly } from './joly';
 import { laguiller } from './laguiller';
 import { lassalle } from './lassalle';
@@ -44,6 +46,7 @@ export const POWERS: Readonly<Record<string, PowerDef>> = Object.fromEntries(
     bardella, lisnard, roussel, zemmour, villepin, arthaud, merz, hollande, poutou, boutin, lassalle, cheminade, washington,
     royal, sarkozy, bayrou, pecresse, hamon, dupontaignan, tondelier, joly,
     bove, besancenot, laguiller, cope, hue, taubira,
+    durif, jmlepen,
   ].map((p) => [p.id, p]),
 );
 

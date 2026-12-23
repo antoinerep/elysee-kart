@@ -26,6 +26,13 @@ html.mk-mobile .touch-only { display: inline; }
 #hud .hud-item-name { font-size: 14px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud .hud-sig { position: absolute; left: calc(100% + 4px); top: 4px; width: 170px; }
 #hud .hud-sig-hint { font-size: 12px; line-height: 1.2; padding: 2px 8px; background: rgba(122, 60, 255, 0.55); white-space: normal; max-width: 170px; }
+/* Vague de paix : objet et pouvoir gardés en main, grisés ; pastille lilas sur la case. */
+#hud .hud-truce { position: absolute; top: -3px; left: 50%; transform: translateX(-50%); z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 16px; background: rgba(61, 42, 109, 0.86); border: 3px solid #f2c94c; box-sizing: border-box; color: #fff; text-shadow: none; }
+#hud .hud-truce.hidden { display: none; }
+#hud .hud-truce b { font: 900 13px/1 system-ui, sans-serif; letter-spacing: 0.04em; }
+#hud .hud-race.truced .hud-sig { opacity: 0.45; filter: grayscale(1); }
+#hud .hud-race.truced .hud-sig-hint { visibility: hidden; }
+#hud:has(> .hud-race.truced) :is(.mk-item:not(.baton), .mk-sig) { opacity: 0.4; filter: grayscale(1); }
 /* Classement : sous le bloc chrono (qui s'allonge avec l'écart du tour et la pastille record). */
 #hud .hud-ranking { top: 196px; }
 

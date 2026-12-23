@@ -61,13 +61,16 @@ Pictogramme : un boomerang et une flèche de retour, deux couleurs (ambre, famil
 | Moment | Français (inventée) | English | Deutsch |
 |---|---|---|---|
 | Départ | *Encore fallait-il que je partisse !* | *Well, one had to get going!* | *Man müsste ja erst einmal losfahren!* |
-| Pouvoir | *Encore candidat ! Qui l'eût cru ?* | *Running again! Who'd have thought?* | *Schon wieder Kandidat! Wer hätte das gedacht?* |
+| Pouvoir | *Encore candidat, n'est-ce pas !* | *Running again, you see!* | *Schon wieder Kandidat, nicht wahr?* |
+| Dépassement | *Je passe, n'est-ce pas ?* | *I'm coming through, you see!* | *Ich ziehe vorbei, nicht wahr?* |
 | Dépassement | *Il fallait bien que je passasse !* | *It was only proper that I should pass!* | *Es ziemte sich, dass ich vorbeizöge!* |
 | Touche un rival | *J'eusse aimé que vous freinassiez.* | *Would that you had braked!* | *Hätten Sie doch nur gebremst!* |
 | Touché (citation, la plus fréquente) | « Jeanne, au secours ! » | “Joan, help!” | „Johanna, zu Hilfe!“ |
 | Touché | *Encore eût-il fallu que je le visse !* | *Had I but seen it coming!* | *Hätte ich das nur kommen sehen!* |
-| Victoire | *Un second tour que je gagne ? Enfin !* | *A final round I actually win? At last!* | *Eine Stichwahl gewonnen? Na endlich!* |
+| Victoire | *Un second tour que je gagne, n'est-ce pas ? Enfin !* | *A final round I actually win, isn't it? At last!* | *Eine Stichwahl gewonnen, nicht wahr? Na endlich!* |
 | Arrivée dernier (si le moment existe) | *Cinq candidatures, et pas une clef !* | *Five campaigns, and still no keys!* | *Fünf Kandidaturen und immer noch kein Schlüssel!* |
+
+**Tic de langage « n'est-ce pas »** (ajout du product owner, 23/12/2026) : il ponctue environ une réplique inventée sur deux, sans guillemets dans le jeu, car ce n'est pas une citation datée. Les autres gardent l'imparfait du subjonctif. Anglais : *isn't it?* ou *you see* ; allemand : *nicht wahr?*.
 
 L'imparfait du subjonctif ne se traduit pas : l'anglais et l'allemand le rendent par un registre guindé. Faire relire les trois colonnes avant de coder. « Pas une clef » désigne les clefs de l'Élysée.
 

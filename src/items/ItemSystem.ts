@@ -251,7 +251,7 @@ class ItemSystem implements ItemSystemApi {
         for (const t of this.traps) if (t.active && !spares(t.ownerId) && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
       },
     });
-    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight };
+    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
     this.meshes = createItemMeshes({
@@ -368,6 +368,11 @@ class ItemSystem implements ItemSystemApi {
       }
     }
     if (!racing || r.finished) return;
+    // Vague de paix : rien ne part, rien n'est perdu (objet, jauge, fusée ou pouvoir armés) ; le joueur qui appuie est prévenu.
+    if ((this.powers.truceTime[this.ctx.racers.indexOf(r)] ?? 0) > 0) {
+      if ((usePressed && !rouletteConsumedPress && r.item !== null) || (sigPressed && r.signatureCharge >= 1 && r.signatureActiveTime <= 0)) this.ctx.emit({ type: 'boost', racerId: r.id, label: I.SIG_PAIX_BLOCKED });
+      return;
+    }
     if (fx.rocketArmed) {
       if (r.item !== 'fusee') fx.rocketArmed = false;
       else if (!r.kart.glideFlight && !r.kart.airborne && !r.kart.disabled) this.useItem(r);
@@ -2032,6 +2037,10 @@ class ItemSystem implements ItemSystemApi {
       m.decoys.instanceMatrix.needsUpdate = true;
       if (m.decoys.instanceColor) m.decoys.instanceColor.needsUpdate = true;
     }
+  }
+
+  syncTruce(index: number, held: boolean): void {
+    this.powers.hostTruce[index] = held;
   }
 
   applyRemote(e: GameEvent, age: number): void {

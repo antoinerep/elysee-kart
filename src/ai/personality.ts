@@ -94,6 +94,10 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   hue: { aggression: 0.4, caution: 0.6, lineBias: -0.7, itemStyle: 'balanced' },
   // Assurée : elle tient sa trajectoire.
   taubira: { aggression: 0.5, caution: 0.55, lineBias: -0.5, itemStyle: 'defense' },
+  // Flâneur : large, sans se presser.
+  durif: { aggression: 0.2, caution: 0.65, lineBias: 0.3, itemStyle: 'defense' },
+  // Jamais tiré au sort ; seulement s'il remplace un joueur parti ou s'il est imposé.
+  jmlepen: { aggression: 0.6, caution: 0.4, lineBias: 1.4, itemStyle: 'balanced' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

@@ -12,6 +12,7 @@
  */
 import type { CharacterDef, GameEffect, GameEvent, RacerState } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
+import { lastNameOf } from '../data/characters';
 import { effectText, FAMILY_COLORS, FAMILY_LABELS, ITEM_POWERS, itemFromLabel, powerByKey, powerIconHtml, signaturePower, type PowerInfo } from './powers';
 import { t } from '../i18n';
 import { eventLabel } from '../i18n/labels';
@@ -36,11 +37,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
 
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'));
-}
-
-function lastName(name: string): string {
-  const parts = name.split(' ');
-  return parts.length > 1 ? parts.slice(1).join(' ') : name;
 }
 
 function loadSeen(): Set<string> {
@@ -218,7 +214,7 @@ export class PowerHud {
   onEvent(e: GameEvent, race: RaceManager): void {
     const r = race.racers[e.racerId];
     if (!r) return;
-    const who = lastName(r.character.name);
+    const who = lastNameOf(r.character.name);
     switch (e.type) {
       case 'itemGet': {
         if (e.racerId !== this.pid) break;
@@ -259,7 +255,7 @@ export class PowerHud {
           const txt = /^(Fusée|Courbe|Maison|Gravité|Sortie|Sobriété|Transhumance)/.test(pname) ? t('pw.youHitF', names) : t('pw.youHit', names);
           this.showHit(`${txt}${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
         }
-        this.journalLine(`${who} ✕ ${lastName(victim.character.name)} · ${pname}`, color);
+        this.journalLine(`${who} ✕ ${lastNameOf(victim.character.name)} · ${pname}`, color);
         break;
       }
       case 'shieldBlock': {

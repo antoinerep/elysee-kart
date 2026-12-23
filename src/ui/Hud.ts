@@ -19,11 +19,12 @@ import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
 import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
+import { truced } from '../items/hazards';
 import { ITEM_LABELS, ITEM_ORDER, SIG_READY_HINT_TIME } from '../items/itemTuning';
 import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg } from './itemIcons';
 import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, lastNameOf } from '../data/characters';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
@@ -106,11 +107,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
 
 export function hexColor(c: number): string {
   return `#${c.toString(16).padStart(6, '0')}`;
-}
-
-function shortName(name: string): string {
-  const parts = name.split(' ');
-  return parts.length > 1 ? parts.slice(1).join(' ') : name;
 }
 
 /** `review` = replay des 10 dernières s, `photo` = mode photo (src/replay). */
@@ -205,6 +201,8 @@ export class Hud {
   private readonly itemIcon: HTMLElement;
   private readonly itemName: HTMLElement;
   private readonly sigWrap: HTMLElement;
+  private readonly truceBadge: HTMLElement;
+  private truceShown = false;
   private readonly sigFill: HTMLElement;
   private readonly sigName: HTMLElement;
   private readonly sigIcon: HTMLElement;
@@ -338,6 +336,7 @@ export class Hud {
     this.itemSlot = el('div', 'hud-item-slot', items);
     this.itemIcon = el('div', 'hud-item-icon', this.itemSlot);
     this.itemName = el('div', 'hud-item-name', items, '');
+    this.truceBadge = el('div', 'hud-truce hidden', items, `${signatureIconSvg('peaceWave', 34)}<b>${t('hud.truce')}</b>`);
     this.sigWrap = el('div', 'hud-sig', items);
     const sigHead = el('div', 'hud-sig-head', this.sigWrap);
     this.sigIcon = el('span', 'hud-sig-icon', sigHead);
@@ -1037,6 +1036,14 @@ export class Hud {
       this.itemSlot.classList.toggle('full', itemKey.startsWith('i:'));
     }
 
+    // Vague de paix : objet et pouvoir retenus, pas perdus
+    const truce = truced(race.track, race.racers.indexOf(player));
+    if (truce !== this.truceShown) {
+      this.truceShown = truce;
+      this.raceLayer.classList.toggle('truced', truce);
+      this.truceBadge.classList.toggle('hidden', !truce);
+    }
+
     // Jauge de signature
     if (player.character.id !== this.sigOwner) this.showSignature(player.character);
     const sw = `${(Math.min(1, player.signatureCharge) * 100).toFixed(0)}%`;
@@ -1087,7 +1094,7 @@ export class Hud {
         const row = this.rankRows[i];
         if (this.rankShown[i] === rankId(r)) continue;
         this.rankShown[i] = rankId(r);
-        row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${shortName(r.character.name)}${humanTag(race, r.id)}`;
+        row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${lastNameOf(r.character.name)}${humanTag(race, r.id)}`;
         row.classList.toggle('me', this.teams ? r.id < this.locals : r.isPlayer);
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
       }

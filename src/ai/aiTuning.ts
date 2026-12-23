@@ -216,6 +216,13 @@ export const AI_MUTATION_PATIENCE = 4;
 export const AI_TENIR_SHOT = 25;
 export const AI_TENIR_AROUND = 14;
 export const AI_TENIR_PATIENCE = 5;
+/** Vague de paix : rival armé (objet ou jauge pleine) à moins de cette distance (m) ; délai avant de se contenter d'un voisin. */
+export const AI_PAIX_RANGE = 14;
+export const AI_PAIX_PATIENCE = 6;
+/** Encore candidat ! : tir à moins de cette distance (m) ; rival à moins de `AROUND` m ; délai avant le boost final seul. */
+export const AI_ENCORE_SHOT = 30;
+export const AI_ENCORE_AROUND = 14;
+export const AI_ENCORE_PATIENCE = 5;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;

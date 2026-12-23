@@ -12,7 +12,7 @@
  *       start     : (optionnel) petite phrase — au feu vert (joueur, sinon un bot proche).
  *   - `lang` (optionnel) : langue d'une phrase précise (clé = texte exact). Défaut = VOICE_PROFILES[id].lang.
  *   - `subtitles` (optionnel) : sous-titre français d'une phrase dite dans une autre langue (clé = texte exact).
- * Une phrase est tirée au hasard dans le tableau (jamais deux fois de suite la même).
+ * Une phrase est tirée au hasard dans le tableau (jamais deux fois de suite la même, sauf `favourite`).
  *
  * Règles : satire bon enfant, jamais haineux ; citations réelles uniquement si vérifiées (statut V de
  * docs/voice-lines.md) ; le reste = petites phrases de jeu inventées, jamais présentées comme des citations.
@@ -31,6 +31,8 @@ export interface CharacterVoiceLines {
   hurt?: string[];
   /** Optionnel : au feu vert. */
   start?: string[];
+  /** Optionnel : part (0..1) des tirages donnée à la PREMIÈRE phrase d'un moment ; elle peut alors se répéter. */
+  favourite?: Partial<Record<VoiceKind, number>>;
   lang?: Record<string, VoiceLang>;
   subtitles?: Record<string, string>;
 }
@@ -167,6 +169,7 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
   { speaker: 'taubira', quote: 'L’urgent, ce n’est pas la gauche, ce sont les gens.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
   { speaker: 'taubira', quote: 'les partis restent nécessaires et même indispensables à la démocratie', date: '2022-03-02', source: 'Public Sénat, 2/03/2022 (début de phrase coupé)' },
   { speaker: 'taubira', quote: 'Je ne suis encartée dans aucun parti.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
+  { speaker: 'jmlepen', quote: 'Jeanne, au secours !', date: '2015-05-01', source: 'Discours du 1er mai 2015 à Paris (Times of Israel, photo AP)' },
 ];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
@@ -595,6 +598,26 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     win: ['… les partis restent nécessaires et même indispensables à la démocratie', 'Une belle arrivée, et sans notes.'], // citation, blague
     hurt: ['Je ne suis encartée dans aucun parti.', 'Je reprends mon propos.'], // citation, blague
   },
+  // Blagues de jeu uniquement : aucune citation de lui n'est vérifiable (docs/pilotes-4.md §4).
+  durif: {
+    start: ['Décollage en douceur.'],
+    signature: ['Vague de paix ! On pose les objets !'],
+    overtake: ['Je passe en musique.'],
+    hit: ['Une petite note de flûte !'],
+    win: ['Bonne journée à tous !'],
+    hurt: ['Ma flûte !'],
+  },
+  // Une seule vraie citation, quand il est touché ; le reste se moque de son goût pour l'imparfait du subjonctif.
+  // Tic de langage « n’est-ce pas » : environ une réplique inventée sur deux ; le reste à l’imparfait du subjonctif.
+  jmlepen: {
+    start: ['Encore fallait-il que je partisse !'], // blague
+    signature: ['Encore candidat, n’est-ce pas !'], // blague
+    overtake: ['Je passe, n’est-ce pas ?', 'Il fallait bien que je passasse !'], // blagues
+    hit: ['J’eusse aimé que vous freinassiez.'], // blague
+    win: ['Un second tour que je gagne, n’est-ce pas ? Enfin !'], // blague
+    hurt: ['Jeanne, au secours !', 'Encore eût-il fallu que je le visse !'], // citation, blague
+    favourite: { hurt: 0.75 },
+  },
 };
 
 /** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
@@ -667,6 +690,8 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   cope: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.08, voiceHints: ['Thomas', 'Reed', 'Eddy'], babble: { base: 132, wave: 'triangle', sylRate: 8.5, wobble: 0.2 } },
   hue: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.95, voiceHints: ['Grandpa', 'Jacques', 'Thomas'], babble: { base: 112, wave: 'triangle', sylRate: 6.5, wobble: 0.3 } },
   taubira: { lang: 'fr-FR', gender: 'f', pitch: 0.95, rate: 0.9, voiceHints: ['Audrey', 'Amélie', 'Shelley'], babble: { base: 200, wave: 'triangle', sylRate: 6, wobble: 0.25 } },
+  durif: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 0.85, voiceHints: ['Thomas', 'Reed', 'Jacques'], babble: { base: 135, wave: 'triangle', sylRate: 5, wobble: 0.15 } },
+  jmlepen: { lang: 'fr-FR', gender: 'm', pitch: 0.8, rate: 0.92, voiceHints: ['Grandpa', 'Jacques', 'Thomas'], babble: { base: 100, wave: 'sawtooth', sylRate: 6, wobble: 0.45 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
