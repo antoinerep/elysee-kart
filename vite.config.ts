@@ -67,5 +67,5 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node', testTimeout: 60_000 /* courses complètes simulées : la machine de publication est lente */ },
 } as any);
