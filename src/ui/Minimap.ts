@@ -180,6 +180,11 @@ export class Minimap {
     this.root.classList.toggle('minimap-on', v);
   }
 
+  /** Circuit libéré : son fond aussi. */
+  forget(track: TrackData): void {
+    this.layers.delete(track);
+  }
+
   /** Associe une course : circuit (fond mis en cache), médaillons des pilotes, raccourcis découverts. */
   bind(race: RaceManager, track: TrackData, opts: MinimapBindOptions = {}): void {
     this.track = track;

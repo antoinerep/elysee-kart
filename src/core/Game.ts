@@ -77,6 +77,8 @@ import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
 import { installCheaperShadows } from '../render/shadowShader';
 import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
+import { shouldUseMobile } from '../mobile/detect';
+import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, releaseTrack, staleTracks } from './trackMemory';
 import { warmupShaders } from '../render/warmup';
 import { BattleMode } from '../battle/BattleMode';
 import { ARENA_ID, createArena, type ArenaTrack } from '../battle/arena';
@@ -765,7 +767,11 @@ export class Game {
 
   private loadTrack(id: string): TrackData {
     const cached = this.trackCache.get(id);
-    if (cached) return cached;
+    if (cached) {
+      this.trackCache.delete(id); // le plus récent passe en dernier
+      this.trackCache.set(id, cached);
+      return cached;
+    }
     // Variantes (agent-track-artist) : identifiant composite `lyon:mirror` → circuit `lyon`, variante `mirror`.
     const pv = parseVariantTrackId(id);
     const entry = this.deps.tracks.find((t) => t.id === pv.trackId && t.create) ?? this.deps.tracks.find((t) => t.create);
@@ -777,6 +783,20 @@ export class Game {
     this.trackCache.set(key, tr);
     this.trackId = key;
     return tr;
+  }
+
+  /** Libère les circuits joués il y a le plus longtemps (`trackMemory.ts`). */
+  private forgetTracks(): void {
+    for (const key of staleTracks(this.trackCache, shouldUseMobile() ? TRACKS_KEPT_MOBILE : TRACKS_KEPT, this.track)) {
+      const old = this.trackCache.get(key);
+      this.trackCache.delete(key);
+      if (!old) continue;
+      const alive: THREE.Object3D[] = [this.scene];
+      for (const t of this.trackCache.values()) alive.push(t.root);
+      releaseTrack(old.root, alive);
+      this.minimap.forget(old);
+      if (old === this.battleArena) this.battleArena = null;
+    }
   }
 
   private applyEnvironment(): void {
@@ -800,6 +820,7 @@ export class Game {
     this.track = next;
     this.trackId = id;
     this.scene.add(next.root);
+    this.forgetTracks();
     this.applyEnvironment();
     this.split.scaleLods(next.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * this.lodQuality);
   }
