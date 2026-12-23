@@ -11,6 +11,8 @@
  * pour l'enseigne texte (navigateur uniquement).
  */
 import * as THREE from 'three';
+import type { AtlasCell } from '../common/facadeAtlas';
+import type { SignSpec } from './agency';
 import type { GeometryBatch } from '../../TrackBuilder';
 import type { LayoutResult } from './layout';
 import { PARIS, type ParisKit, UP } from './kit';
@@ -310,64 +312,19 @@ export function buildPassageDecor(inp: PassageDecorInput, pillars: ReadonlyArray
   return { portals };
 }
 
-/**
- * Enseignes « GALERIE DE LA MADELEINE » des deux portails (1 draw call, CanvasTexture). Sous Node (tests),
- * renvoie null : le décor reste lisible par les couleurs.
- */
-export function createPassageSigns(portals: THREE.Matrix4[]): THREE.Mesh | null {
-  if (typeof document === 'undefined' || portals.length === 0) return null;
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 160;
-  const g = cv.getContext('2d');
-  if (!g) return null;
-  g.fillStyle = '#1f3a2c';
-  g.fillRect(0, 0, 1024, 160);
-  g.strokeStyle = '#d4af37';
-  g.lineWidth = 10;
-  g.strokeRect(10, 10, 1004, 140);
-  g.fillStyle = '#f3d27a';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  let fs = 92;
-  g.font = `bold ${fs}px serif`;
-  while (fs > 30 && g.measureText('GALERIE DE LA MADELEINE').width > 940) {
-    fs -= 2;
-    g.font = `bold ${fs}px serif`;
-  }
-  g.fillText('GALERIE DE LA MADELEINE', 512, 84);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const geos: THREE.BufferGeometry[] = [];
-  const wallX = PARIS_PASSAGE.halfWidth + 0.35;
-  for (const m of portals) {
-    const w = 2 * wallX + 1.8;
-    const pg = new THREE.PlaneGeometry(w, w * (160 / 1024));
-    pg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, WALL_H + 0.6, 1.08)));
-    geos.push(pg);
-  }
-  const merged = new THREE.BufferGeometry();
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
-  let base = 0;
-  for (const pg of geos) {
-    const p = pg.getAttribute('position');
-    const u = pg.getAttribute('uv');
-    for (let i = 0; i < p.count; i++) {
-      pos.push(p.getX(i), p.getY(i), p.getZ(i));
-      uv.push(u.getX(i), u.getY(i));
-    }
-    const ix = pg.getIndex();
-    if (ix) for (let i = 0; i < ix.count; i++) idx.push(ix.getX(i) + base);
-    base += p.count;
-    pg.dispose();
-  }
-  merged.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  merged.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  merged.setIndex(idx);
-  const mesh = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: tex }));
-  mesh.name = 'passageSigns';
-  return mesh;
+/** Enseigne « GALERIE DE LA MADELEINE », dans l'atlas de la ville (cf. atlas.ts). */
+export const PASSAGE_CELL: AtlasCell = {
+  w: 512, h: 80, mw: 1024, mh: 160,
+  paint: (p) => {
+    p.rect(0, 0, 1024, 160, '#1f3a2c');
+    p.rect(5, 5, 1019, 155, '#d4af37');
+    p.rect(15, 15, 1009, 145, '#1f3a2c');
+    p.text('GALERIE DE LA MADELEINE', 512, 76, 92, 940, '#f3d27a');
+  },
+};
+
+/** Une enseigne au-dessus de chaque portail. */
+export function passageSigns(portals: readonly THREE.Matrix4[]): SignSpec[] {
+  const w = 2 * (PARIS_PASSAGE.halfWidth + 0.35) + 1.8;
+  return portals.map((m) => ({ cell: 'passage', w, h: w * (160 / 1024), at: new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, WALL_H + 0.6, 1.08)) }));
 }

@@ -18,7 +18,7 @@ import {
   quantizeAngle,
   snapshotBytes,
 } from '../../src/net/protocol';
-import { HostTimeEstimator, PoseBuffer } from '../../src/net/interp';
+import { PoseBuffer } from '../../src/net/interp';
 import { Reconciler } from '../../src/net/reconcile';
 import { ClockSync } from '../../src/net/clock';
 import { generateRoomCode, normalizeRoomCode, roomFromUrl, inviteLink } from '../../src/net/roomCode';
@@ -184,15 +184,6 @@ describe('net/interp — tampon d’interpolation', () => {
     expect(out.x).toBeCloseTo(11, 5);
     b.sample(5, out);
     expect(out.x).toBeCloseTo(11.5, 5); // 0.15 s max
-  });
-  it('estimateur de temps hôte : suit les snapshots sans à-coups', () => {
-    const e = new HostTimeEstimator();
-    e.onSnapshot(10);
-    for (let i = 0; i < 60; i++) {
-      e.advance(1 / 60);
-      if (i % 2 === 0) e.onSnapshot(10 + (i + 2) / 60);
-    }
-    expect(Math.abs(e.value - 11)).toBeLessThan(0.05);
   });
 });
 

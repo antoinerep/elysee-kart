@@ -11,7 +11,8 @@ import { Occupancy, type XZ } from '../common/occupancy';
 import { createSkyline } from '../common/skyline';
 import type { LayoutResult } from './layout';
 import { PARIS, UP } from './kit';
-import { COLONNADE_STYLE, FAUBOURG_STYLE, HAUSSMANN_STYLE, PALAIS_STYLE, PARIS_SKYLINE, parisAtlas } from './town';
+import { COLONNADE_STYLE, FAUBOURG_STYLE, HAUSSMANN_STYLE, PALAIS_STYLE, PARIS_SKYLINE } from './town';
+import { parisAtlas } from './atlas';
 
 /** Couleurs de sol (associées à un motif par `groundKind`). */
 export const SOL = {

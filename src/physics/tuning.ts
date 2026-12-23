@@ -8,6 +8,13 @@
 export const FIXED_DT = 1 / 120;
 /** Nombre max de pas de simulation par frame (évite la spirale de la mort : au-delà, le retard est abandonné ; 5 pas = 41 ms simulés). */
 export const MAX_STEPS_PER_FRAME = 5;
+/**
+ * En ligne, le temps perdu par un poste lent l'est pour tous (l'hôte simule la course ; un invité en retard laisse son
+ * kart sans entrées) : on rattrape jusqu'à NET_CATCHUP_MAX s. Au-delà de NET_STEP_BUDGET_MS ms de calcul dans la même
+ * image, le reste attend la suivante ; ce qui dépasse NET_CATCHUP_MAX est abandonné (pas de spirale).
+ */
+export const NET_CATCHUP_MAX = 0.25;
+export const NET_STEP_BUDGET_MS = 24;
 
 // ───────────────────────────── Vitesse / moteur ─────────────────────────────
 /** Vitesse max sur route (m/s). */
@@ -567,11 +574,19 @@ export const NET_INPUT_REDUNDANCY = 4;
 /** L'hôte répète le dernier input reçu au plus NET_INPUT_HOLD s, puis input neutre. */
 export const NET_INPUT_HOLD = 0.25;
 /** File d'inputs côté hôte au-delà de laquelle on rattrape (ticks). */
-export const NET_INPUT_QUEUE_MAX = 6;
+export const NET_INPUT_QUEUE_MAX = 12;
+/** Tampon d'entrées resté au-dessus de NET_INPUT_SPARE ticks pendant NET_INPUT_TRIM_S s : un tick en trop est fusionné (moins de latence, sans à-coup). */
+export const NET_INPUT_SPARE = 3;
+export const NET_INPUT_TRIM_S = 3;
 /** Fréquence des snapshots (Hz) ; repli en saturation (RTT > NET_RTT_SATURATED pendant 2 s). */
 export const NET_SNAPSHOT_HZ = 30;
 export const NET_SNAPSHOT_HZ_LOW = 20;
 export const NET_RTT_SATURATED = 250;
+/** Cadence basse, par invité : après NET_SATURATED_IN s de saturation, jusqu'à NET_SATURATED_OUT s sans elle. */
+export const NET_SATURATED_IN = 2;
+export const NET_SATURATED_OUT = 4;
+/** Octets en attente sur un canal `fast` au-delà desquels un paquet est abandonné (le suivant le remplace) : jamais de file qui s'allonge. */
+export const NET_BACKLOG_MAX = 1500;
 /** Quantification des positions (m) et des vitesses (m/s). */
 export const NET_POS_QUANT = 0.02;
 export const NET_VEL_QUANT = 0.01;
@@ -585,7 +600,32 @@ export const NET_SNAP_DIST = 3;
 export const NET_HISTORY_TICKS = 128;
 /** Interpolation des karts distants : retard (s) et extrapolation max (s). */
 export const NET_INTERP_DELAY = 0.1;
+/** Liaison directe : ce retard suit la gigue mesurée, entre ces bornes (s). NET_INTERP_DELAY = valeur de départ. */
+export const NET_INTERP_MIN = 0.06;
+export const NET_INTERP_MAX = 0.3;
+/** Gigue mesurée sur NET_JITTER_WINDOW s ; marge ajoutée (s). */
+export const NET_JITTER_WINDOW = 4;
+export const NET_JITTER_MARGIN = 0.012;
+/** Kart distant prolongé à tort (paquet en retard) : l'écart s'efface avec cette constante de temps (s), sauf au-delà de NET_BLEND_MAX m. */
+export const NET_BLEND_TIME = 0.12;
+export const NET_BLEND_MAX = 6;
+/** Kart du joueur sur une liaison à gigue : lissage et seuil de saut montent jusqu'à ces valeurs. */
+export const NET_SMOOTH_TIME_JITTER = 0.14;
+export const NET_SNAP_DIST_JITTER = 6;
 export const NET_EXTRAPOLATE_MAX = 0.15;
+/**
+ * Indicateur de lag en course (`src/net/health.ts`) : affiché après NET_LAG_SHOW_S s de gêne, retiré après NET_LAG_CLEAR_S s
+ * sans. Appareil : plus de NET_LAG_FRAME_SHARE des images durent NET_LAG_FRAME_LATE × l'intervalle visé. Hôte : sa course
+ * avance à moins de NET_LAG_HOST_RATE du temps réel. Réseau : latence (ms) ou gigue (s) au-delà de ces seuils.
+ */
+export const NET_LAG_SHOW_S = 2;
+export const NET_LAG_CLEAR_S = 4;
+export const NET_LAG_FRAME_LATE = 1.5;
+export const NET_LAG_FRAME_SHARE = 0.2;
+export const NET_LAG_HOST_RATE = 0.9;
+export const NET_LAG_RTT = 220;
+export const NET_LAG_RTT_RELAY = 900;
+export const NET_LAG_JITTER = 0.12;
 /** Sans paquet pendant NET_TIMEOUT s : client → bot (hôte) ; hôte → « Dissolution » (client). */
 export const NET_TIMEOUT = 7;
 /** Au-delà de ce trou (s) entre deux vérifications, c'est notre page qui était figée, pas l'autre poste. */

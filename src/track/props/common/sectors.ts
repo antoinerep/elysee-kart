@@ -182,3 +182,125 @@ export function bakeInstances(target: THREE.Mesh, meshes: ReadonlyArray<THREE.In
   target.geometry.computeBoundingBox();
   target.geometry.computeBoundingSphere();
 }
+
+/** Rang d'une case (x, y) de la grille 64 × 64 sur une courbe de Hilbert : deux rangs voisins sont deux cases voisines. */
+function hilbert(x: number, y: number): number {
+  let d = 0;
+  for (let s = 32; s > 0; s >>= 1) {
+    const rx = x & s ? 1 : 0;
+    const ry = y & s ? 1 : 0;
+    d += s * s * ((3 * rx) ^ ry);
+    if (ry === 0) {
+      if (rx === 1) {
+        x = 63 - x;
+        y = 63 - y;
+      }
+      const t = x;
+      x = y;
+      y = t;
+    }
+  }
+  return d;
+}
+
+/** Trou (sommets) à partir duquel un second draw call vaut la peine : 1 000 triangles. */
+const MIN_GAP = 3000;
+
+const _vp = new THREE.Matrix4();
+const _frustum = new THREE.Frustum();
+const _ball = new THREE.Sphere();
+
+/**
+ * Trie les triangles d'un gros maillage par cases de `cell` mètres, puis ne dessine que la plage qui va de la première
+ * à la dernière case visible. Le choix est refait avant chaque passe (chaque caméra, et la petite zone d'ombre) : bien
+ * moins de triangles, sans draw call de plus ni allocation. Hors rendu, la géométrie reste entière.
+ *
+ * `twice` : la plage est coupée en deux au plus grand trou (ce qui est derrière la caméra), pour un draw call de plus
+ * quand le trou dépasse `MIN_GAP`. La seconde moitié est dessinée par un maillage jumeau, sur la même géométrie.
+ * Renvoie `mesh`, puis son jumeau s'il existe.
+ */
+export function cullByRange(mesh: THREE.Mesh, cell = 40, twice = false): THREE.Mesh[] {
+  const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+  const pos = geo.getAttribute('position');
+  const cells = new Map<number, number[]>();
+  const at = (v: number): number => Math.max(0, Math.min(63, Math.floor(v / cell) + 32));
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+    const z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    const key = hilbert(at(x), at(z));
+    const list = cells.get(key);
+    if (list) list.push(i);
+    else cells.set(key, [i]);
+  }
+  if (cells.size < 2) return [mesh];
+  const parts = [...cells.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+  const order = parts.flat();
+  const sorted = new THREE.BufferGeometry();
+  for (const name of Object.keys(geo.attributes)) sorted.setAttribute(name, pickTriangles(geo.getAttribute(name) as THREE.BufferAttribute, order));
+  sorted.computeBoundingBox();
+  sorted.computeBoundingSphere();
+  mesh.geometry.dispose();
+  mesh.geometry = sorted;
+  // par case : premier sommet, fin, sphère englobante (locale)
+  const n = parts.length;
+  const ends = new Uint32Array(n + 1);
+  const balls = new Float32Array(n * 4);
+  const p = sorted.getAttribute('position');
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  parts.forEach((l, k) => {
+    ends[k + 1] = ends[k] + l.length * 3;
+    box.makeEmpty();
+    for (let i = ends[k]; i < ends[k + 1]; i++) box.expandByPoint(v.fromBufferAttribute(p, i));
+    box.getBoundingSphere(_ball);
+    balls.set([_ball.center.x, _ball.center.y, _ball.center.z, _ball.radius], k * 4);
+  });
+  const select = (m: THREE.Mesh, half: number, camera: THREE.Camera): void => {
+    _frustum.setFromProjectionMatrix(_vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    let first = -1;
+    let last = -1;
+    // plus grand trou entre deux cases visibles
+    let gap = twice ? MIN_GAP : Infinity;
+    let from = -1;
+    let to = -1;
+    for (let k = 0; k < n; k++) {
+      _ball.center.set(balls[k * 4], balls[k * 4 + 1], balls[k * 4 + 2]);
+      _ball.radius = balls[k * 4 + 3];
+      if (!_frustum.intersectsSphere(_ball.applyMatrix4(m.matrixWorld))) continue;
+      if (first < 0) first = k;
+      else if (ends[k] - ends[last + 1] > gap) {
+        gap = ends[k] - ends[last + 1];
+        from = last + 1;
+        to = k;
+      }
+      last = k;
+    }
+    const range = m.geometry.drawRange;
+    const a = half ? to : first;
+    const b = half || from < 0 ? last + 1 : from;
+    range.start = a < 0 ? 0 : ends[a];
+    range.count = a < 0 ? -1 : ends[b] - ends[a]; // −1 : Three.js n'émet aucun appel
+  };
+  const out = [mesh];
+  if (twice && mesh.parent) {
+    const twin = new THREE.Mesh(sorted, mesh.material);
+    twin.name = `${mesh.name}:suite`;
+    twin.castShadow = mesh.castShadow;
+    twin.receiveShadow = mesh.receiveShadow;
+    twin.renderOrder = mesh.renderOrder;
+    Object.assign(twin.userData, mesh.userData);
+    mesh.parent.add(twin);
+    out.push(twin);
+  }
+  out.forEach((m, half) => {
+    const reset = (): void => {
+      m.geometry.drawRange.start = 0;
+      m.geometry.drawRange.count = Infinity;
+    };
+    m.onBeforeRender = (_r, _s, camera) => select(m, half, camera);
+    m.onAfterRender = reset;
+    m.onBeforeShadow = (_r, _o, _camera, shadowCamera) => select(m, half, shadowCamera);
+    m.onAfterShadow = reset;
+  });
+  return out;
+}

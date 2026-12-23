@@ -111,7 +111,7 @@ test('téléphone en paysage : le menu de la pause d’un autre tient à l’éc
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   const { host, guest } = await race(ctx, { guestQuery: '&mobile=1', hostName: 'Marie-Hélène' });
   // Téléphone en ligne : qualité Basse d'emblée.
-  const gfx = (p: Page) => p.evaluate(() => { const g = window.__game!.game; return { low: g.graphics.onlineLow, shadows: g.renderer.shadowMap.enabled, ratio: g.renderer.getPixelRatio() <= 1 }; });
+  const gfx = (p: Page) => p.evaluate(() => { const g = window.__game!.game; return { low: g.graphics.fluid, shadows: g.renderer.shadowMap.enabled, ratio: g.renderer.getPixelRatio() <= 1 }; });
   expect(await gfx(guest)).toEqual({ low: true, shadows: false, ratio: true });
   await host.keyboard.press('Escape');
   await frozen(guest, true);

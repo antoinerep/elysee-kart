@@ -6,7 +6,7 @@
  * du poste à 2 (écran partagé, HUD ×2), étiquettes 👤, puis retour au salon après l'arrivée de tous les humains.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { openFeature } from './helpers/menu';
+import { driverCard, openFeature } from './helpers/menu';
 
 type Net = Record<string, unknown> & {
   role: string;
@@ -160,7 +160,7 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     await expect(host.locator('[data-testid=net-player-duo]')).toContainText('Duo (J2)');
     await expect(host.locator('[data-testid=net-bots]')).toContainText('6 bots');
     // J2 ne peut pas prendre le pilote de J1.
-    await host.locator(`[data-testid=net-chars2] .net-char2[data-char="${hn.players![0].char}"]`).click();
+    await (await driverCard(host, hn.players![0].char, 'click', '[data-testid=net-chars2]')).click();
     await host.waitForTimeout(200);
     expect((await net(host)).players![0].duo!.char).not.toBe(hn.players![0].char);
 

@@ -59,9 +59,9 @@ html.mk-mobile #hud .tm-side .tm-name { display: none; }
 .team-row { display: none; }
 .team-duo { font-style: normal; color: #ffd23f; white-space: nowrap; }
 .menu-box h2 .team-duo-line { display: block; margin-top: 2px; font: 800 0.5em/1.2 system-ui, sans-serif; color: #ffd23f; -webkit-text-stroke: 0; text-shadow: none; }
-.char-box.teams { --rest: 414px; }
+.char-box.teams { --rest: 424px; }
 .char-box.teams .char-bottom { flex-wrap: wrap; align-content: space-between; height: 220px; }
-.char-box.duo.teams { --rest: 450px; }
+.char-box.duo.teams { --rest: 460px; }
 .char-box.duo.teams .char-keys { margin-top: 8px; }
 .char-box.duo.teams .char-bottom { height: 202px; row-gap: 8px; }
 .char-box.teams .char-pick { order: 1; }

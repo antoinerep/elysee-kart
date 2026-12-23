@@ -481,6 +481,11 @@ export class HybridTransport implements NetTransport {
     return (p.inner && this.inner.path?.(p.inner)) || 'direct';
   }
 
+  clogged(peer: string): boolean {
+    const p = this.peers.get(peer);
+    return p?.path === 'direct' && !!p.inner && this.inner.clogged?.(p.inner) === true;
+  }
+
   relayGap(peer: string): number {
     return this.peers.get(peer)?.path === 'relay' ? this.leg.gapMs : 0;
   }

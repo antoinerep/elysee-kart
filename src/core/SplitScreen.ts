@@ -128,6 +128,8 @@ export class SplitScreen {
   shadowCalls = 0;
   private readonly lodBase = new WeakMap<THREE.LOD, number[]>();
   private lodScale = 1;
+  /** Faux : passe d'ombres suspendue (mode Fluide). */
+  shadowPass = true;
 
   constructor(primary: CameraRig) {
     this.rigs = [primary, new CameraRig(primary.camera.aspect)];
@@ -261,7 +263,7 @@ export class SplitScreen {
           if (t.sprite.visible) t.fit(td, r.h, cam.fov);
         }
       }
-      renderer.shadowMap.needsUpdate = p === 0;
+      renderer.shadowMap.needsUpdate = p === 0 && this.shadowPass;
       const before = renderer.info.render.calls;
       renderer.render(scene, this.rigs[p].camera);
       this.passCalls[p] = renderer.info.render.calls - before;
@@ -273,7 +275,7 @@ export class SplitScreen {
 
   /** Retour au solo : ombres automatiques, viewport plein écran, LOD et plan lointain d'origine. */
   restoreSolo(renderer: THREE.WebGLRenderer, models: readonly KartModel[]): void {
-    renderer.shadowMap.autoUpdate = true;
+    renderer.shadowMap.autoUpdate = this.shadowPass;
     renderer.setScissorTest(false);
     const size = renderer.getSize(_size);
     renderer.setViewport(0, 0, size.x, size.y);

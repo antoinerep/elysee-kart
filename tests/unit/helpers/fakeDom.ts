@@ -142,6 +142,9 @@ export class FakeElement {
   replaceChildren(): void {
     this.children.length = 0;
   }
+  insertAdjacentHTML(): void {
+    bump(`html+ on ${this.className0}`);
+  }
   setAttribute(): void {
     bump(`attr on ${this.className0}`);
   }

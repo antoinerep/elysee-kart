@@ -1,5 +1,7 @@
 /**
- * Braderie de Lille — enseignes : un atlas de textes (canvas), tous les panneaux fusionnés en UN maillage.
+ * Braderie de Lille — enseignes : un atlas de textes (canvas), tous les panneaux fusionnés en UN maillage. Chaque texte
+ * n'a que deux couleurs, portées par les sommets : l'atlas n'est qu'un masque, et ses quatre quarts sont rangés dans les
+ * quatre canaux d'une texture quatre fois plus petite, à la même finesse.
  * Textes inventés ; aucune marque, aucun nom de personne.
  */
 import * as THREE from 'three';
@@ -45,18 +47,23 @@ const COLS = 4;
 const ROWS = 8;
 const CW = 512;
 const CH = 128;
+/** Rangées par canal de la texture. */
+const BAND = ROWS / 4;
 
 /** Fond, encre. */
 const STYLES: ReadonlyArray<readonly [string, string]> = [
   ['#f7f0dc', '#1f2c52'], ['#f2c230', '#1d1d22'], ['#c92a3b', '#fff6e0'], ['#1f2c52', '#f7e7b0'], ['#f7f0dc', '#b3202f'], ['#2c6b47', '#fff6e0'],
 ];
 
+const styleOf = (i: number): readonly [string, string] => (IDS[i] === 'braderie' ? STYLES[2] : i < 8 ? STYLES[i % 2 ? 3 : 1] : STYLES[i % STYLES.length]);
+
+/** Masque des textes (noir : fond, blanc : encre), une bande de `BAND` rangées dans chacun des canaux R, V, B, A. */
 function createAtlas(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas');
   cv.width = COLS * CW;
   cv.height = ROWS * CH;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', { willReadFrequently: true });
   if (!g) return null;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -64,14 +71,12 @@ function createAtlas(): THREE.Texture | null {
   IDS.forEach((id, i) => {
     const x = (i % COLS) * CW;
     const y = Math.floor(i / COLS) * CH;
-    const big = i < 8 || id === 'braderie';
-    const [bg, ink] = id === 'braderie' ? STYLES[2] : big ? STYLES[i % 2 ? 3 : 1] : STYLES[i % STYLES.length];
-    g.fillStyle = bg;
+    g.fillStyle = '#000000';
     g.fillRect(x, y, CW, CH);
-    g.strokeStyle = ink;
+    g.strokeStyle = '#ffffff';
     g.lineWidth = 5;
     g.strokeRect(x + 7, y + 7, CW - 14, CH - 14);
-    g.fillStyle = ink;
+    g.fillStyle = '#ffffff';
     // une ou deux lignes : la coupe qui donne les plus grosses lettres
     const words = SIGNS[id].split(' ');
     let best = { fs: 0, lines: [SIGNS[id]] as string[] };
@@ -85,9 +90,23 @@ function createAtlas(): THREE.Texture | null {
     g.font = font(best.fs);
     best.lines.forEach((l, n) => g.fillText(l, x + CW / 2, y + CH / 2 + 3 + (n - (best.lines.length - 1) / 2) * best.fs * 0.98));
   });
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const w = COLS * CW;
+  const h = BAND * CH;
+  const data = new Uint8Array(w * h * 4);
+  const src = g.getImageData(0, 0, w, h * 4).data;
+  for (let band = 0; band < 4; band++)
+    for (let y = 0; y < h; y++) {
+      const from = (band * h + y) * w * 4;
+      const to = (h - 1 - y) * w * 4 + band; // v = 0 en bas
+      for (let x = 0; x < w * 4; x += 4) data[to + x] = src[from + x];
+    }
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.anisotropy = 8;
+  tex.userData.text = true; // à remettre à l'endroit sur un circuit en miroir
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -95,19 +114,27 @@ function createAtlas(): THREE.Texture | null {
 export class SignBatch {
   private readonly pos: number[] = [];
   private readonly uv: number[] = [];
+  private readonly paper: number[] = [];
+  private readonly ink: number[] = [];
+  private readonly band: number[] = [];
   count = 0;
 
   /** `m` : repère du panneau (centre, +z = face lisible). */
   add(m: THREE.Matrix4, w: number, id: SignId): void {
     const i = IDS.indexOf(id);
     const u0 = (i % COLS) / COLS;
-    const v1 = 1 - Math.floor(i / COLS) / ROWS;
+    const row = Math.floor(i / COLS);
+    const v1 = 1 - (row % BAND) / BAND;
+    const [paper, ink] = styleOf(i).map((c) => new THREE.Color(c));
     const h = w / 4;
     const v = new THREE.Vector3();
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
       v.set((a - 0.5) * w, (b - 0.5) * h, 0).applyMatrix4(m);
       this.pos.push(v.x, v.y, v.z);
-      this.uv.push(u0 + (a * 0.996 + 0.002) / COLS, v1 - (1 - (b * 0.98 + 0.01)) / ROWS);
+      this.uv.push(u0 + (a * 0.996 + 0.002) / COLS, v1 - (1 - (b * 0.98 + 0.01)) / BAND);
+      this.paper.push(paper.r, paper.g, paper.b);
+      this.ink.push(ink.r, ink.g, ink.b);
+      for (let k = 0; k < 4; k++) this.band.push(k === Math.floor(row / BAND) ? 1 : 0);
     }
     this.count++;
   }
@@ -116,8 +143,24 @@ export class SignBatch {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.paper, 3));
+    g.setAttribute('aInk', new THREE.Float32BufferAttribute(this.ink, 3));
+    g.setAttribute('aBand', new THREE.Float32BufferAttribute(this.band, 4));
     const map = createAtlas();
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial(map ? { map } : { color: 0xf7f0dc }));
+    const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true });
+    if (map) {
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec3 aInk;\nattribute vec4 aBand;\nvarying vec3 vInk;\nvarying vec4 vBand;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInk = aInk;\nvBand = aBand;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vInk;\nvarying vec4 vBand;')
+          .replace('#include <map_fragment>', '')
+          .replace('#include <color_fragment>', 'diffuseColor.rgb = mix( vColor.rgb, vInk, dot( texture2D( map, vMapUv ), vBand ) );');
+      };
+      mat.customProgramCacheKey = () => 'ek-braderie-textes';
+    }
+    const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'lille:braderie:enseignes';
     return mesh;
   }

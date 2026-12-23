@@ -174,6 +174,7 @@ describe('circuit de Lille — Pavés du Nord', () => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       meshes++;
+      if (m.name.endsWith(':suite')) return; // seconde plage d'un maillage déjà compté (cullByRange)
       const g = m.geometry;
       const per = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
       const inst = (o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1;

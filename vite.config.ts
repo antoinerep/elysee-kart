@@ -27,7 +27,7 @@ function serviceWorkerPlugin(): Plugin {
     name: 'elysee-kart-sw',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = [...Object.keys(bundle), ...listPublic('public')].filter((f) => !f.endsWith('.map') && !f.startsWith('.')).sort();
+      const files = [...Object.keys(bundle), ...listPublic('public')].filter((f) => !f.endsWith('.map') && !f.startsWith('.') && f !== 'share.jpg' /* aperçu des liens : inutile hors ligne */).sort();
       const version = createHash('sha1').update(files.join('|')).digest('hex').slice(0, 10);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: buildServiceWorker(version, files) });
     },

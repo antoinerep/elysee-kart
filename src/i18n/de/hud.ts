@@ -141,4 +141,6 @@ export default {
   'hud.bot': 'Bot',
   'hud.ttBoost': 'Kleiner Wahlkampf-Turbo',
   'hud.recordShort': 'Rekord',
+  'hud.glLost': 'Die Anzeige wurde gestoppt: Dem Gerät fehlt Speicher. Gleich geht es weiter…',
+  'hud.glReload': 'Spiel neu laden',
 };

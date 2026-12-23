@@ -45,18 +45,21 @@ function hasCanvasMap(mat: THREE.Material | THREE.Material[]): boolean {
   const list = Array.isArray(mat) ? mat : [mat];
   return list.some((m) => {
     const map = (m as THREE.MeshBasicMaterial).map;
-    return !!map && ((map as THREE.CanvasTexture).isCanvasTexture === true || (typeof HTMLCanvasElement !== 'undefined' && map.image instanceof HTMLCanvasElement));
+    return !!map && ((map as THREE.CanvasTexture).isCanvasTexture === true || map.userData.text === true || (typeof HTMLCanvasElement !== 'undefined' && map.image instanceof HTMLCanvasElement));
   });
 }
 
 /** Ré-symétrise localement les textes (maillages à texture canvas). Renvoie le nombre de maillages corrigés. */
 export function unmirrorTexts(root: THREE.Object3D): number {
   let n = 0;
+  const done = new Map<THREE.BufferGeometry, THREE.BufferGeometry>(); // géométries partagées : retournées une fois
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (o as THREE.Sprite).isSprite) return;
     if (!hasCanvasMap(m.material)) return;
-    m.geometry = flipTriangleU(m.geometry);
+    const flipped = done.get(m.geometry) ?? flipTriangleU(m.geometry);
+    done.set(m.geometry, flipped);
+    m.geometry = flipped;
     n++;
   });
   return n;

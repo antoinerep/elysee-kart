@@ -333,8 +333,10 @@ export type ItemKind =
   | 'etoile';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
-/** Famille d'un pilote : filtres de l'écran de choix (`src/ui/driverPicker.ts`). Seul `candidat` désigne un candidat 2027. */
+/** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
 export type CharacterGroup = 'candidat' | 'ancien' | 'invite';
+/** Onglet du choix du pilote (`src/ui/driverPicker.ts`) : « Principaux » ou « Bonus » (DESIGN §4). Sans effet sur le tirage des bots. */
+export type DriverCast = 'main' | 'bonus';
 
 /** Camp d'un kart en mode Coalitions (DESIGN §17). */
 export type TeamId = 'gauche' | 'droite';
@@ -348,8 +350,10 @@ export interface CharacterDef {
   name: string;
   /** Nom de famille affiché sur la carte (optionnel ; défaut : `name` sans son premier mot, voir `familyName`). */
   shortName?: string;
-  /** Famille (optionnel) : candidat 2027, ancien candidat ou président, invité. Absent = visible seulement dans « Tous ». */
+  /** Famille (optionnel) : candidat 2027, ancien candidat ou président, invité.*/
   group?: CharacterGroup;
+  /** Onglet du choix du pilote (ajout agent-engine-dev). Absent = « Bonus » (fiches de test, Atelier) ; lire via `castOf`. */
+  cast?: DriverCast;
   /** Mode Coalitions (ajout agent-engine-dev) — camp. Absent = « Sans boussole » (fiches de test) ; lire via `campOf`. */
   camp?: Camp;
   /** Ex. « Déclarée (RN) », « Invité ». */

@@ -141,4 +141,6 @@ export default {
   'hud.bot': 'Bot',
   'hud.ttBoost': 'Petit Turbo de campagne',
   'hud.recordShort': 'record',
+  'hud.glLost': 'L’affichage s’est arrêté : l’appareil manque de mémoire. Ça repart dans un instant…',
+  'hud.glReload': 'Recharger le jeu',
 } as const;

@@ -3,15 +3,15 @@
  * camions sono, ballons géants, fumigènes (`manifFx`) et Orchestre du Nouveau Monde (`orchestre`).
  *
  * Règles : rien au-dessus de 5 m sur la chaussée ; aucun nom de personne, de parti ni de syndicat ; aucune violence.
- * Draw calls : 2 par cortège (figurants, panneaux), 1 par rangée de CRS, 1 par tronçon de trottoir, 6 au total
- * pour le reste. La qualité basse dessine environ la moitié de la foule et des volutes.
+ * Draw calls : 1 par cortège visible, 1 par rangée de CRS, 1 par tronçon de trottoir, 1 pour toutes les pancartes,
+ * 4 au total pour le reste. Silhouettes simplifiées à distance (cf. manifFigures). La qualité basse dessine environ la moitié de la foule et des volutes.
  */
 import * as THREE from 'three';
 import { GeometryBatch, mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import type { TrackOrchestra } from '../../../core/types';
 import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import { frameAt, PARIS, type ParisKit } from './kit';
-import { createClock, FigureKit, randomLook, type FigureLook, type FigureSpec, type Pose } from './manifFigures';
+import { createClock, FigureKit, randomLook, STILL_VIEW, type FigureLook, type FigureSpec, type Pose } from './manifFigures';
 import { bannerRect, BANNERS, flagRect, PanelKit, placardRect, type PanelSpec } from './manifTexts';
 import { March, MARCH, type EdgePost, type MarchSlot } from './manifMarch';
 import { buildBalloons, buildSmoke, SMOKE, type BalloonSpec, type SmokeSource } from './manifFx';
@@ -53,6 +53,8 @@ const PITCH = 2;
 const GROUP_LEN = ROWS * PITCH;
 const DEPTHS = [0.75, 2.1, 3.5, 4.95, 6.4];
 const BANNER_HALF = 4.4;
+/** Longueur visée (m) d'un tronçon de trottoir. */
+const STILL_LEN = 45;
 
 const SMOKE_COLORS = [0xe8413a, 0xf58a1f, 0x3fae5a];
 const BRIGHT = [0xd7263d, 0xffd21f, 0x2f9e58, 0xf28c1e, 0x2f6db3, 0xe85d8a, 0xf7f2e4, 0x8a4fb0];
@@ -64,13 +66,16 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
   const W = track.wallHalfWidth;
   const rand = mulberry32(1936);
   const clock = createClock();
-  const figures = new FigureKit(clock);
+  const figures = new FigureKit(clock, true);
   const panels = new PanelKit(clock);
   const p = new THREE.Vector3();
   const t = new THREE.Vector3();
   const r = new THREE.Vector3();
   const march = new March(track, spline);
   const nowhere = { x: 0, y: 0, z: 0, yaw: 0 };
+
+  /** Pancartes de la rue : d'abord celles que la qualité basse garde, puis les autres. */
+  const moving: Array<{ group: number; k: number; spec: PanelSpec; low: boolean }> = [];
 
   // --- Cortèges
   let marchers = 0;
@@ -139,20 +144,22 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
     const oHalf = Math.ceil(ot.length / 2);
     const all = [...front, ...sg.slice(0, sHalf), ...ot.slice(0, oHalf), ...sg.slice(sHalf), ...ot.slice(oHalf)];
     const pan = [...halves, ...sg.map((m) => m.panel!)];
-    const fig = figures.build('paris:cortege', all.map((m) => m.spec), 'none', front.length + sHalf + oHalf, true);
-    const txt = panels.build('paris:pancartes', pan.map((q) => q.spec), halves.length + sHalf, true);
-    for (const mesh of [fig.mesh, txt]) (mesh.boundingSphere ??= new THREE.Sphere()).radius = GROUP_LEN / 2 + 14;
-    march.groups.push({ s0: S(name, off), travel, people: all.map((m) => m.slot), panels: pan.map((q) => q.slot), figures: fig, texts: txt, length: GROUP_LEN });
-    track.decor.add(fig.mesh, txt);
+    const fig = figures.build('paris:cortege', all.map((m) => m.spec), 'none', front.length + sHalf + oHalf, true, GROUP_LEN / 2);
+    pan.forEach((q, k) => moving.push({ group: gi, k, spec: q.spec, low: k < halves.length + sHalf }));
+    march.groups.push({ s0: S(name, off), travel, people: all.map((m) => m.slot), panels: pan.map((q) => q.slot), figures: fig, texts: fig.mesh, textAt: new Uint16Array(pan.length), length: GROUP_LEN });
+    track.decor.add(fig.mesh);
     marchers += all.length;
   });
 
   // --- Trottoirs : foule, pancartes, drapeaux derrière les murets
   const fixed: PanelSpec[] = [];
+  /** Figurants immobiles, par tronçon de 30 m au plus : un lot chacun, écarté dès qu'il sort du champ. */
+  const still: FigureSpec[][] = [];
   let onlookers = 0;
   const free = (x: number, z: number): boolean => Math.abs(spline.lateralOf(x, z)) > W + 0.7;
   const side = (s0: number, s1: number, sides: readonly number[], gap: number): void => {
-    const list: FigureSpec[] = [];
+    const parts = Math.max(1, Math.round((s1 - s0) / STILL_LEN));
+    const lists: FigureSpec[][] = Array.from({ length: parts }, () => []);
     const cards: PanelSpec[] = [];
     for (const sd of sides)
       for (let s = s0, i = 0; s < s1; s += gap * (0.7 + rand() * 0.6), i++) {
@@ -167,7 +174,7 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
         const look = randomLook(rand);
         const phase = rand();
         const k = rand();
-        list.push({ pose: holds ? 'sign' : k < 0.5 ? 'cheer' : k < 0.8 ? 'fist' : 'idle', look, x, y: p.y - 0.03, z, yaw, phase });
+        lists[Math.min(parts - 1, Math.floor(((s - s0) / (s1 - s0)) * parts))].push({ pose: holds ? 'sign' : k < 0.5 ? 'cheer' : k < 0.8 ? 'fist' : 'idle', look, x, y: p.y - 0.03, z, yaw, phase });
         if (holds) {
           const flag = rand() < 0.3;
           const q = Math.floor(rand() * 20);
@@ -178,10 +185,12 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
           });
         }
       }
-    if (!list.length) return;
-    onlookers += list.length;
+    for (const list of lists) {
+      if (!list.length) continue;
+      onlookers += list.length;
+      still.push(list);
+    }
     fixed.push(...cards);
-    track.decor.add(figures.build('paris:trottoirs', list).mesh);
   };
   const L = track.length;
   side(S('concordeIn', 22), L + 14, [-1, 1], 1.5);
@@ -204,7 +213,7 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
       posts.push({ s: s0 + i * 1.15, lat, scale: CRS_LOOK.scale });
       specs.push({ ...nowhere, pose: crsPose(i, n), look: { ...CRS_LOOK, skin: skins[i % 4] }, phase: i * 0.21 });
     }
-    const fig = figures.build('paris:crs', specs, 'crs', Infinity, true);
+    const fig = figures.build('paris:crs', specs, 'crs', Infinity, true, n * 0.6, STILL_VIEW);
     spline.frameAt(s0 + (n * 1.15) / 2, p, t, r);
     (fig.mesh.boundingSphere ??= new THREE.Sphere()).set(p.clone(), n * 0.6 + 20);
     march.rows.push({ posts, figures: fig });
@@ -252,7 +261,12 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
   truck(S('champs', 206), 19.4, 0x2f9e58, 0xf7f2e4);
   truck(S('eiffel', 98), -19.4, 0xd7263d, 0xffd21f);
   truck(S('elysee', 20), -19.2, 0x8a4fb0, 0xf28c1e);
-  track.decor.add(figures.build('paris:sono', djs).mesh);
+  // chaque DJ rejoint le tronçon de trottoir le plus proche
+  for (const d of djs) {
+    const far = (l: readonly FigureSpec[]): number => Math.min(...l.map((q) => (q.x - d.x) ** 2 + (q.z - d.z) ** 2));
+    still.reduce((a, l) => (far(l) < far(a) ? l : a)).push(d);
+  }
+  for (const list of still) track.decor.add(figures.build('paris:trottoirs', list, 'none', Infinity, false, undefined, STILL_VIEW).mesh);
 
   for (const [name, off, lat, rad, h] of [
     ['concorde', 12, -19, 1.7, 7], ['concorde', 58, 20.5, 2, 8.5], ['champs', 14, -22, 1.8, 8], ['champs', 44, 21, 1.6, 7], ['champs', 200, -21, 2, 9],
@@ -284,8 +298,11 @@ export function buildManif(track: BuiltTrack, kit: ParisKit, batch: GeometryBatc
   fixed.push(orch.banner);
   track.decor.add(figures.build('paris:orchestre', orch.musicians, 'stick').mesh);
 
-  const cards = panels.build('paris:pancartesFixes', fixed);
-  cards.frustumCulled = false;
+  // Toutes les pancartes en un seul lot (8 triangles chacune) : fixes, puis celles du cortège
+  moving.sort((a, b) => Number(b.low) - Number(a.low));
+  const cards = panels.build('paris:pancartes', [...fixed, ...moving.map((q) => q.spec)], fixed.length + moving.filter((q) => q.low).length);
+  for (const g of march.groups) g.texts = cards;
+  moving.forEach((q, i) => void (march.groups[q.group].textAt[q.k] = fixed.length + i));
   track.decor.add(cards, buildBalloons(balloons, clock), buildSmoke(smoke, clock));
 
   // --- Animation. Les positions ne dépendent que du temps de course et des karts (updateCrowd).

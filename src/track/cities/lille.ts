@@ -52,7 +52,8 @@ import { BRADERIE_SETBACK, addBraderie, type BraderieInfo } from '../props/lille
 import { CITADEL, SOL } from '../props/lille/citadelle';
 import { LilleVille, WHEEL, groundKind } from '../props/lille/ville';
 import { createGroundDetail, dropUndersides, keepTriangles, trackCoords } from '../props/common/groundDetail';
-import { bakeInstances, cullBeyond } from '../props/common/sectors';
+import { compactMesh } from '../props/common/compact';
+import { bakeInstances, cullBeyond, cullByRange } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { treeClipped, treeRound } from '../props/common/trees';
 import { tintVertexColors } from '../variants/weather';
@@ -648,16 +649,20 @@ function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDeta
 
 /**
  * Dernière passe de rendu (le raccourci retouche les murs avant) : murs soudés, puis tout ce qui partage un matériau
- * et se voit de partout est réuni — décor, réverbères et arbres taillés avec les murs, sols de la ville avec la
- * chaussée. Un découpage en secteurs n'apporterait rien ici : leurs cercles englobants touchent tous la zone d'ombre.
+ * et se voit de partout est réuni — décor, réverbères et arbres avec les murs, sols de la ville avec la chaussée. Les
+ * gros maillages sont triés par cases (seule la partie visible est dessinée, image et ombres), puis compactés.
  */
 function finishMeshes(track: BuiltTrack): void {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const walls = mesh('structures');
   weldStrips(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
-  bakeInstances(walls, [mesh('lamps') as THREE.InstancedMesh, mesh('treesClipped') as THREE.InstancedMesh]);
+  bakeInstances(walls, [mesh('lamps') as THREE.InstancedMesh, mesh('treesClipped') as THREE.InstancedMesh, mesh('trees') as THREE.InstancedMesh]);
   absorb(walls, mesh('props'));
   absorb(mesh('terrain'), mesh('lilleGround'));
+  for (const name of ['structures', 'houses', 'terrain', 'ville', 'lille:details:props']) {
+    const [m, ...twins] = cullByRange(mesh(name), 28, name !== 'lille:details:props');
+    compactMesh(m, ...twins);
+  }
 }
 
 /** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau) et retire `from`. */

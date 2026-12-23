@@ -13,6 +13,8 @@ import type { GroundHit } from '../../../core/types';
 import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { Crowd } from '../common/crowd';
+import { compactMesh } from '../common/compact';
+import { pickTriangles } from '../common/groundDetail';
 import { cullBeyond } from '../common/sectors';
 import { createClock, FigureKit, randomLook, type FigureSpec, type ManifClock, type Pose } from '../paris/manifFigures';
 import { addHeap, buildShells, RoadHeaps, type RoadHeapSpec, type ShellSpot } from './braderieMoules';
@@ -38,10 +40,14 @@ export const BRADERIE_HEAPS: readonly RoadHeapSpec[] = [
 
 const CHUNK = 48;
 /** Portée (m) du décor, du bric-à-brac, des coquilles et des foules : haute, basse qualité. */
-const VIEW = { core: [210, 105], detail: [70, 20], shells: [150, 45], crowd: 130 } as const;
-/** Part des coquilles gardée en qualité basse, puis au loin en qualité haute. */
+const VIEW = { core: [210, 105], detail: [60, 20], shells: [105, 45], crowd: 120 } as const;
+/** Paliers de distance (m) des étals : un triangle n'est plus dessiné quand son plus long côté passe sous `TINY` radian (3 pixels en 720p). */
+const REACH = [210, 150, 110, 80, 60, 45, 30, 20, 12] as const;
+const TINY = 0.0058;
+/** Part des coquilles gardée en qualité basse. */
 const LOW_SHELLS = 0.38;
-const FAR_SHELLS = 0.45;
+/** En qualité haute : toutes les coquilles jusqu'à `near` m, puis de moins en moins jusqu'à la portée (`far` : part restante). */
+const THIN_SHELLS = { near: 4, far: 0.08 } as const;
 
 export interface BraderieInfo {
   heaps: RoadHeaps;
@@ -71,9 +77,34 @@ const PARK: ReadonlyArray<Item | null> = ['blanket', null, 'pile', 'beer', null,
 
 const HEAP_SIGNS: readonly SignId[] = ['concours', 'tas7', 'kilos', 'midi', 'record', 'sommet', 'jury'];
 
-/** Coupe les triangles dessinés selon la distance et la qualité (l'essentiel est au début de la géométrie). */
-function drawByRange(mesh: THREE.Mesh, core: number, total: number): void {
-  const g = mesh.geometry;
+/**
+ * Réunit l'essentiel et le bric-à-brac d'un tronçon, triangles rangés du plus loin visible au plus vite inutile.
+ * `ends[k]` : nombre de sommets à dessiner jusqu'à `REACH[k]` m. Les dessous (plateaux, caisses, marchandise posée
+ * dessus) sont retirés : la caméra est toujours plus haut.
+ */
+function sortByReach(core: THREE.BufferGeometry, det: THREE.BufferGeometry, groundAt: (x: number, z: number) => number): { geo: THREE.BufferGeometry; ends: Uint32Array } {
+  const geo = det.getAttribute('position') ? mergeTwo(core, det) : core;
+  const nCore = det.getAttribute('position') ? geo.getAttribute('position').count - det.getAttribute('position').count : Infinity;
+  const p = geo.getAttribute('position').array;
+  const up = geo.getAttribute('normal').array;
+  const lists: number[][] = REACH.map(() => []);
+  const side = (a: number, b: number): number => Math.sqrt((p[a * 3] - p[b * 3]) ** 2 + (p[a * 3 + 1] - p[b * 3 + 1]) ** 2 + (p[a * 3 + 2] - p[b * 3 + 2]) ** 2);
+  for (let i = 0; i * 3 < p.length; i += 3) {
+    if (up[i * 3 + 1] < -0.99 && up[i * 3 + 4] < -0.99 && p[i * 3 + 1] < groundAt(p[i * 3], p[i * 3 + 2]) + 1.3) continue;
+    const reach = Math.min(i < nCore ? Infinity : VIEW.detail[0], Math.max(side(i, i + 1), side(i + 1, i + 2), side(i, i + 2)) / TINY);
+    let k = 0;
+    while (k + 1 < REACH.length && REACH[k] > reach) k++;
+    lists[k].push(i);
+  }
+  const order = lists.flat();
+  for (const name of ['position', 'normal', 'color']) geo.setAttribute(name, pickTriangles(geo.getAttribute(name) as THREE.BufferAttribute, order));
+  let n = 0;
+  return { geo, ends: Uint32Array.from(lists, (l) => (n += l.length * 3)) };
+}
+
+/** Ne dessine que les triangles utiles à la distance de la caméra, selon la qualité ; ombres : les plus grands. */
+function drawByRange(mesh: THREE.Mesh, ends: Uint32Array): void {
+  const range = mesh.geometry.drawRange;
   const c = mesh.geometry.boundingSphere!.center;
   const R = mesh.geometry.boundingSphere!.radius;
   mesh.onBeforeRender = (renderer, _s, camera) => {
@@ -82,16 +113,19 @@ function drawByRange(mesh: THREE.Mesh, core: number, total: number): void {
     const dx = e[12] - c.x * mesh.matrixWorld.elements[0];
     const dz = e[14] - c.z;
     const d = Math.sqrt(dx * dx + dz * dz) - R;
-    g.setDrawRange(0, d > VIEW.core[q] ? 0 : d > VIEW.detail[q] ? core : total);
+    let k = REACH.length - 1;
+    const near = q ? d * (VIEW.detail[0] / VIEW.detail[1]) : d; // qualité basse : le détail s'arrête plus tôt
+    while (k > 0 && near > REACH[k]) k--;
+    range.count = d > VIEW.core[q] ? -1 : ends[k]; // −1 : aucun appel
   };
-  mesh.onBeforeShadow = () => g.setDrawRange(0, core);
+  const shade = ends[REACH.indexOf(110)];
+  mesh.onBeforeShadow = () => void (range.count = shade);
 }
 
 function shellsByRange(mesh: THREE.InstancedMesh): void {
   const n = mesh.count;
   const c = mesh.boundingSphere!.center;
   const R = mesh.boundingSphere!.radius;
-  const far = Math.ceil(n * FAR_SHELLS);
   const low = Math.ceil(n * LOW_SHELLS);
   mesh.onBeforeRender = (renderer, _s, camera) => {
     const q = renderer.shadowMap.enabled ? 0 : 1;
@@ -99,7 +133,24 @@ function shellsByRange(mesh: THREE.InstancedMesh): void {
     const dx = e[12] - c.x * mesh.matrixWorld.elements[0];
     const dz = e[14] - c.z;
     const d = Math.sqrt(dx * dx + dz * dz) - R;
-    mesh.count = d > VIEW.shells[q] ? 0 : q ? low : d > 45 ? far : n;
+    // aucun palier : quelques coquilles de moins à chaque mètre, choisies au hasard dans tout le tronçon
+    const f = Math.max(0, 1 - Math.max(0, d - THIN_SHELLS.near) / (VIEW.shells[0] - THIN_SHELLS.near));
+    mesh.count = d > VIEW.shells[q] ? 0 : q ? low : Math.ceil(n * (THIN_SHELLS.far + (1 - THIN_SHELLS.far) * f * f));
+  };
+}
+
+/** Chineurs (lot déjà mélangé) : tous de près, de moins en moins au loin ; qualité basse comme dans common/crowd.ts. */
+function peopleByRange(mesh: THREE.InstancedMesh): void {
+  const n = mesh.count;
+  const few = Math.ceil(n * 0.4);
+  const c = mesh.boundingSphere!.center;
+  const R = mesh.boundingSphere!.radius - 12; // marge du va-et-vient
+  mesh.onBeforeRender = (renderer, _s, camera) => {
+    const e = camera.matrixWorld.elements;
+    const dx = e[12] - c.x * mesh.matrixWorld.elements[0];
+    const dz = e[14] - c.z;
+    const f = 1 - (0.7 * (Math.sqrt(dx * dx + dz * dz) - R - 30)) / (VIEW.crowd - R - 30);
+    mesh.count = renderer.shadowMap.enabled ? Math.ceil(n * Math.max(0.3, Math.min(1, f))) : few;
   };
 }
 
@@ -347,19 +398,26 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
   for (const s of [-60, -34, 48, 84, 182, 208, 1048, 1084, 1120, 1300, 1325, 1420, 1450]) if (Math.abs(wrap(s) - bigRamp) > 12) ville.bunting(wrap(s), flagKits(s));
 
   // --- Maillages
+  const grounds = new Map<number, number>();
+  /** Hauteur du sol à 4 m près : bien assez pour reconnaître un dessous de table. */
+  const groundAt = (x: number, z: number): number => {
+    const key = Math.round(x / 4) * 4096 + Math.round(z / 4);
+    let y = grounds.get(key);
+    if (y === undefined) grounds.set(key, (y = ville.h(x, z)));
+    return y;
+  };
   chunks.forEach((c, i) => {
     const core = c.duo.c.build();
     const det = c.duo.d.build();
     if (core.getAttribute('position')) {
-      const nCore = core.getAttribute('position').count;
-      const geo = det.getAttribute('position') ? mergeTwo(core, det) : core;
-      geo.computeBoundingSphere();
+      const { geo, ends } = sortByReach(core, det, groundAt);
       const mesh = new THREE.Mesh(geo, track.materials.structure);
+      compactMesh(mesh);
       mesh.name = `lille:braderie:etals:${i}`;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.bankAware = true;
-      drawByRange(mesh, nCore, geo.getAttribute('position').count);
+      drawByRange(mesh, ends);
       track.decor.add(mesh);
     }
     c.duo.c.dispose();
@@ -373,6 +431,7 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
     if (c.crowd.count) {
       const { mesh, update } = c.crowd.build(`lille:braderie:chineurs:${i}`);
       mesh.userData.bankAware = true;
+      peopleByRange(mesh);
       const q = mesh.boundingSphere!.center;
       track.decor.add(cullBeyond(mesh, q.x, q.z, VIEW.crowd));
       track.addUpdater((_dt, time) => update(time));

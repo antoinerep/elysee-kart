@@ -4,6 +4,10 @@
  *
  * Chaque groupe de figurants est un `InstancedMesh` ; seules les matrices (et `iOpen`, le salut au passage d'un
  * kart) changent à l'exécution. Convention : la figure regarde son +Z local, les pieds sont à y = 0.
+ *
+ * Niveaux de détail (`new FigureKit(clock, true)`, Paris) : les trois silhouettes (158, 60 et 30 triangles) se suivent
+ * dans les mêmes tampons ; `drawByDistance` choisit la plage dessinée juste avant chaque rendu, donc pour chaque
+ * caméra (écran partagé compris), sans draw call ni allocation de plus. Les ombres utilisent la silhouette moyenne.
  */
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
@@ -61,8 +65,11 @@ type V3 = [number, number, number];
 export const SHOULDER_Y = 1.36;
 export const ARM_LEN = 0.62;
 
-/** Silhouette commune. `aPart` : canal de couleur ; bras (±1) ; pied (±1) ; objet tenu (1). */
-function figureGeometry(gear: Gear): THREE.BufferGeometry {
+/** Plage de sommets [début, nombre] d'un niveau de détail. */
+type Range = readonly [number, number];
+
+/** Silhouette commune. `aPart` : canal de couleur ; bras (±1) ; pied (±1) ; objet tenu (1). `lod` : ajoute les silhouettes simplifiées. */
+function figureGeometry(gear: Gear, lod: boolean): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
@@ -184,7 +191,71 @@ function figureGeometry(gear: Gear): THREE.BufferGeometry {
       quad([0, p[1], p[2]], [0, q[1], q[2]], [1, q[1], q[2]], [1, p[1], p[2]]);
     }
   }
+  const ranges: Range[] = [[0, pos.length / 3]];
+  if (lod) {
+    const close = (): void => {
+      const [s, n] = ranges[ranges.length - 1];
+      ranges.push([s + n, pos.length / 3 - s - n]);
+    };
+    const helmet = gear === 'crs';
+    const hairY = helmet ? 1.96 : 1.86;
+    /** Casque ou cheveux, une seule bague. */
+    const hair = (): void => {
+      if (helmet) paint(0x26314f);
+      else c.setRGB(1, 1, 1);
+      P = [helmet ? OWN : HAIR_C, 0, 0, 0];
+      rings(0, 4, helmet ? [[1.62, 0.29, 0.28, -0.04], [hairY, 0.2, 0.2, -0.01]] : [[1.62, 0.26, 0.23, -0.05], [hairY, 0.18, 0.18, -0.02]], true);
+      c.setRGB(1, 1, 1);
+    };
+    const shield = (): void => {
+      if (!helmet) return;
+      P = [OWN, 0, 0, 0];
+      paint(0xa9d4e6);
+      quad([-0.36, 0.12, 0.45], [0.36, 0.12, 0.45], [0.36, 1.16, 0.45], [-0.36, 1.16, 0.45]);
+      quad([0.36, 0.12, 0.43], [-0.36, 0.12, 0.43], [-0.36, 1.16, 0.43], [0.36, 1.16, 0.43]);
+      c.setRGB(1, 1, 1);
+    };
+    // moyen : deux jambes, deux bras, mêmes couleurs et mêmes gestes
+    for (const s of [-1, 1]) {
+      P = [PANTS_C, 0, s, 0];
+      rings(s * 0.11, 3, [[0, 0.12, 0.15, 0.02], [0.84, 0.16, 0.17, 0]], false);
+    }
+    P = [CLOTH_C, 0, 0, 0];
+    rings(0, 4, [[0.78, 0.31, 0.21, 0], [1.2, 0.38, 0.24, 0], [1.46, 0.25, 0.17, 0]], true);
+    P = [SKIN_C, 0, 0, 0];
+    rings(0, 4, [[1.43, 0.17, 0.17, 0.01], [1.74, 0.23, 0.23, 0.01]], false);
+    hair();
+    for (const s of [-1, 1]) {
+      P = [CLOTH_C, s, 0, 0];
+      rings(s * 0.27, 3, [[SHOULDER_Y - ARM_LEN, 0.085, 0.085, 0], [SHOULDER_Y + 0.05, 0.12, 0.12, 0]], false);
+    }
+    shield();
+    if (gear === 'stick') {
+      P = [OWN, -1, 0, 1];
+      paint(0xfff4d6);
+      quad([0, 0.03, 0], [0, -0.03, 0], [1, -0.03, 0], [1, 0.03, 0]);
+      quad([0, -0.03, 0], [0, 0.03, 0], [1, 0.03, 0], [1, -0.03, 0]);
+      c.setRGB(1, 1, 1);
+    }
+    close();
+    // lointain : quelques pixels de haut
+    P = [PANTS_C, 0, 0, 0];
+    rings(0, 3, [[0, 0.22, 0.16, 0], [0.84, 0.28, 0.2, 0]], false);
+    P = [CLOTH_C, 0, 0, 0];
+    rings(0, 4, [[0.8, 0.36, 0.22, 0], [1.46, 0.3, 0.18, 0]], false);
+    P = [SKIN_C, 0, 0, 0];
+    rings(0, 3, [[1.43, 0.2, 0.19, 0.02], [1.74, 0.25, 0.24, 0.02]], false);
+    hair();
+    for (const s of [-1, 1]) {
+      P = [CLOTH_C, s, 0, 0];
+      const x = s * 0.27;
+      quad([x - 0.1, SHOULDER_Y, 0], [x, SHOULDER_Y - ARM_LEN, 0], [x + 0.1, SHOULDER_Y, 0], null);
+    }
+    shield();
+    close();
+  }
   const g = new THREE.BufferGeometry();
+  g.userData.ranges = ranges;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -298,10 +369,24 @@ function figureMaterial(clock: ManifClock): THREE.MeshToonMaterial {
 
 /** Distance (m) au-delà de laquelle un lot de la manifestation n'est plus dessiné : haute qualité, basse qualité. */
 export const MANIF_VIEW = { high: 230, low: 130 } as const;
+/** Même chose pour les petits groupes derrière les murets (trottoirs, CRS) : moins de 8 pixels de haut au-delà. */
+export const STILL_VIEW = 160;
 
-/** Allège un lot selon la caméra : rien au loin, `few` instances en qualité basse (ombres coupées). */
-export function drawByDistance(mesh: THREE.InstancedMesh, few: number): void {
+/**
+ * Distance (m) entre la caméra et le bord du lot où l'on passe à la silhouette moyenne, puis à la lointaine : haute
+ * qualité, basse qualité. À 36 m, un manifestant fait environ 35 pixels de haut sur un écran 720p.
+ */
+export const MANIF_LOD = { high: [36, 85], low: [16, 50] } as const;
+
+/**
+ * Allège un lot selon la caméra : rien au loin, `few` instances en qualité basse (ombres coupées), silhouette
+ * simplifiée à distance si la géométrie en a (`half` : demi-longueur du lot, m).
+ */
+export function drawByDistance(mesh: THREE.InstancedMesh, few: number, half = 0, view: number = MANIF_VIEW.high): void {
   const n = mesh.count;
+  const g = mesh.geometry;
+  const ranges = (g.userData.ranges as readonly Range[] | undefined) ?? [];
+  const lod = ranges.length === 3;
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     const high = renderer.shadowMap.enabled;
     const c = mesh.boundingSphere!.center;
@@ -309,10 +394,21 @@ export function drawByDistance(mesh: THREE.InstancedMesh, few: number): void {
     const w = mesh.matrixWorld.elements; // miroir : x symétrisé
     const dx = e[12] - c.x * w[0];
     const dz = e[14] - c.z;
-    const reach = (high ? MANIF_VIEW.high : MANIF_VIEW.low) + mesh.boundingSphere!.radius;
-    mesh.count = dx * dx + dz * dz > reach * reach ? 0 : high ? n : few;
+    const reach = (high ? view : Math.min(view, MANIF_VIEW.low)) + mesh.boundingSphere!.radius;
+    const d2 = dx * dx + dz * dz;
+    mesh.count = d2 > reach * reach ? 0 : high ? n : few;
+    if (!lod) return;
+    const steps = high ? MANIF_LOD.high : MANIF_LOD.low;
+    const r = ranges[d2 < (half + steps[0]) ** 2 ? 0 : d2 < (half + steps[1]) ** 2 ? 1 : 2];
+    g.drawRange.start = r[0];
+    g.drawRange.count = r[1];
   };
-  mesh.onBeforeShadow = () => void (mesh.count = n);
+  mesh.onBeforeShadow = () => {
+    mesh.count = n;
+    if (!lod) return;
+    g.drawRange.start = ranges[1][0];
+    g.drawRange.count = ranges[1][1];
+  };
 }
 
 export interface FigureSpec {
@@ -339,16 +435,22 @@ export interface FigureSet {
 export class FigureKit {
   private readonly geos = new Map<Gear, THREE.BufferGeometry>();
   private readonly mat: THREE.MeshToonMaterial;
-  constructor(readonly clock: ManifClock) {
+  constructor(
+    readonly clock: ManifClock,
+    /** Silhouettes simplifiées à distance. */
+    private readonly lod = false,
+  ) {
     this.mat = figureMaterial(clock);
   }
 
-  /** Un `InstancedMesh`. `lowCount` : nombre dessiné en qualité basse (ombres coupées), les premiers de la liste. */
-  build(name: string, list: readonly FigureSpec[], gear: Gear = 'none', lowCount = Infinity, dynamic = false): FigureSet {
+  /** Un `InstancedMesh`. `lowCount` : nombre dessiné en qualité basse (ombres coupées), les premiers de la liste. `reach` : demi-longueur (m) d'un lot mobile ; `view` : portée (m). */
+  build(name: string, list: readonly FigureSpec[], gear: Gear = 'none', lowCount = Infinity, dynamic = false, reach?: number, view?: number): FigureSet {
     let base = this.geos.get(gear);
-    if (!base) this.geos.set(gear, (base = figureGeometry(gear)));
+    if (!base) this.geos.set(gear, (base = figureGeometry(gear, this.lod)));
     const g = new THREE.BufferGeometry();
     for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.getAttribute(k));
+    g.userData.ranges = base.userData.ranges;
+    if (this.lod) g.setDrawRange(0, (base.userData.ranges as readonly Range[])[0][1]);
     const n = list.length;
     const buf = { iCloth: new Float32Array(n * 3), iPants: new Float32Array(n * 3), iHair: new Float32Array(n * 3), iSkin: new Float32Array(n * 3) };
     const anim = new Float32Array(n * 3);
@@ -379,10 +481,11 @@ export class FigureKit {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
     mesh.computeBoundingSphere();
+    const half = mesh.boundingSphere?.radius ?? 0;
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 2;
     mesh.castShadow = true;
     mesh.receiveShadow = false;
-    drawByDistance(mesh, Math.min(n, lowCount));
+    drawByDistance(mesh, Math.min(n, lowCount), reach ?? half, view);
     return { mesh, open };
   }
 }

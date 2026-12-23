@@ -1,5 +1,7 @@
 /**
  * Paris en grève — banderoles, pancartes et drapeaux : quads instanciés, un seul atlas de textes (canvas).
+ * Chaque panneau n'a que deux couleurs : l'atlas est un masque à UN canal (2,8 Mo au lieu de 11,2, même finesse) et les
+ * teintes du fond et de l'encre sont des attributs d'instance.
  *
  * Une instance = un panneau à deux faces lisibles (chacune sa région d'atlas) et, au besoin, son manche.
  * Miroir : `mirrorTrack` inverse les UV de la géométrie ; le shader échange en plus les deux faces quand la
@@ -7,7 +9,7 @@
  * Aucun nom de personne, de parti ni de syndicat.
  */
 import * as THREE from 'three';
-import { drawByDistance, type ManifClock } from './manifFigures';
+import { MANIF_VIEW, type ManifClock } from './manifFigures';
 
 /** Banderoles de tête : moitié gauche, moitié droite (vues par le pilote). */
 export const BANNERS: ReadonlyArray<readonly [string, string]> = [
@@ -54,18 +56,9 @@ const CARD_W = 256;
 const CARD_H = 170;
 const CARD_Y = BANNER_H * 5;
 
-type Rect = [number, number, number, number];
-const uvRect = (x: number, y: number, w: number, h: number): Rect => [x / AW, 1 - (y + h) / AH, w / AW, h / AH];
-
-/** Moitié de banderole `half` (0 gauche, 1 droite) de la banderole `i`. */
-export const bannerRect = (i: number, half: 0 | 1): Rect => {
-  const k = i * 2 + half;
-  return uvRect((k % 4) * BANNER_W, Math.floor(k / 4) * BANNER_H, BANNER_W, BANNER_H);
-};
-export const orchestraRect = (): Rect => uvRect(0, BANNER_H * 4, BANNER_W * 2.5, BANNER_H);
-const cardRect = (k: number): Rect => uvRect((k % 8) * CARD_W, CARD_Y + Math.floor(k / 8) * CARD_H * 0.75, CARD_W, CARD_H * 0.75);
-export const placardRect = (i: number): Rect => cardRect(i % PLACARDS.length);
-export const flagRect = (i: number): Rect => cardRect(PLACARDS.length + (i % FLAGS));
+/** Région d'atlas (u, v, largeur, hauteur), puis couleurs du fond et de l'encre. */
+type Rect = [number, number, number, number, string, string];
+const uvRect = (x: number, y: number, w: number, h: number, [bg, ink]: readonly [string, string]): Rect => [x / AW, 1 - (y + h) / AH, w / AW, h / AH, bg, ink];
 
 const CLOTH: ReadonlyArray<readonly [string, string]> = [
   ['#d7263d', '#ffffff'],
@@ -76,6 +69,26 @@ const CLOTH: ReadonlyArray<readonly [string, string]> = [
   ['#ffffff', '#1d4fbf'],
   ['#7a3fa0', '#ffffff'],
 ];
+const FLAG_CLOTH: ReadonlyArray<readonly [string, string]> = [
+  ['#f28c1e', '#fff3c4'],
+  ['#2f9e58', '#ffd21f'],
+  ['#e85d8a', '#ffffff'],
+  ['#ffd21f', '#d7263d'],
+];
+
+/** Moitié de banderole `half` (0 gauche, 1 droite) de la banderole `i`. */
+export const bannerRect = (i: number, half: 0 | 1): Rect => {
+  const k = i * 2 + half;
+  return uvRect((k % 4) * BANNER_W, Math.floor(k / 4) * BANNER_H, BANNER_W, BANNER_H, CLOTH[i % CLOTH.length]);
+};
+export const orchestraRect = (): Rect => uvRect(0, BANNER_H * 4, BANNER_W * 2.5, BANNER_H, ['#1d2a5a', '#ffe29a']);
+const cardRect = (k: number, colors: readonly [string, string]): Rect => uvRect((k % 8) * CARD_W, CARD_Y + Math.floor(k / 8) * CARD_H * 0.75, CARD_W, CARD_H * 0.75, colors);
+export const placardRect = (i: number): Rect => cardRect(i % PLACARDS.length, CLOTH[((i % PLACARDS.length) * 3 + 1) % CLOTH.length]);
+export const flagRect = (i: number): Rect => cardRect(PLACARDS.length + (i % FLAGS), FLAG_CLOTH[i % FLAGS]);
+
+/** Fond et encre dans le masque. */
+const BG = '#000000';
+const INK = '#ffffff';
 
 function createAtlas(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
@@ -110,14 +123,13 @@ function createAtlas(): THREE.Texture | null {
   const SANS = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
   const HAND = '"Marker Felt", "Comic Sans MS", "Chalkboard SE", "Arial Black", sans-serif';
   BANNERS.forEach((pair, i) => {
-    const [bg, fg] = CLOTH[i % CLOTH.length];
     for (const half of [0, 1] as const) {
       const k = i * 2 + half;
       const x = (k % 4) * BANNER_W;
       const y = Math.floor(k / 4) * BANNER_H;
-      g.fillStyle = bg;
+      g.fillStyle = BG;
       g.fillRect(x, y, BANNER_W, BANNER_H);
-      g.fillStyle = fg;
+      g.fillStyle = INK;
       g.fillRect(x, y + 6, BANNER_W, 5);
       g.fillRect(x, y + BANNER_H - 11, BANNER_W, 5);
       fit(pair[half], x + 16, y + 18, BANNER_W - 32, BANNER_H - 32, 1, SANS);
@@ -126,25 +138,24 @@ function createAtlas(): THREE.Texture | null {
   {
     const y = BANNER_H * 4;
     const w = BANNER_W * 2.5;
-    g.fillStyle = '#1d2a5a';
+    g.fillStyle = BG;
     g.fillRect(0, y, w, BANNER_H);
-    g.strokeStyle = '#ffd36b';
+    g.strokeStyle = INK;
     g.lineWidth = 6;
     g.strokeRect(8, y + 8, w - 16, BANNER_H - 16);
-    g.fillStyle = '#ffe9a8';
+    g.fillStyle = INK;
     fit(ORCHESTRA_BANNER, 40, y + 20, w - 80, BANNER_H - 38, 1, 'Georgia, "Times New Roman", serif');
   }
   const ch = CARD_H * 0.75;
   PLACARDS.forEach((text, i) => {
     const x = (i % 8) * CARD_W;
     const y = CARD_Y + Math.floor(i / 8) * ch;
-    const [bg, fg] = CLOTH[(i * 3 + 1) % CLOTH.length];
-    g.fillStyle = bg;
+    g.fillStyle = BG;
     g.fillRect(x, y, CARD_W, ch);
-    g.strokeStyle = fg;
+    g.strokeStyle = INK;
     g.lineWidth = 5;
     g.strokeRect(x + 5, y + 5, CARD_W - 10, ch - 10);
-    g.fillStyle = fg;
+    g.fillStyle = INK;
     fit(text, x + 16, y + 13, CARD_W - 32, ch - 24, 3, HAND);
   });
   for (let f = 0; f < FLAGS; f++) {
@@ -155,9 +166,9 @@ function createAtlas(): THREE.Texture | null {
     g.beginPath();
     g.rect(x, y, CARD_W, ch);
     g.clip();
-    g.fillStyle = ['#f28c1e', '#2f9e58', '#e85d8a', '#ffd21f'][f];
+    g.fillStyle = BG;
     g.fillRect(x, y, CARD_W, ch);
-    g.fillStyle = ['#fff3c4', '#ffd21f', '#ffffff', '#d7263d'][f];
+    g.fillStyle = INK;
     if (f === 0) for (let a = 0; a < 12; a++) circle(g, x + 24 + (a % 4) * 68 + (Math.floor(a / 4) % 2) * 20, y + 22 + Math.floor(a / 4) * 42, 13);
     else if (f === 1) circle(g, x + CARD_W / 2, y + ch / 2, 42);
     else if (f === 2) for (let a = 0; a < 4; a++) g.fillRect(x, y + a * 34 + 8, CARD_W, 15);
@@ -175,7 +186,7 @@ function createAtlas(): THREE.Texture | null {
     g.restore();
   }
   const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.format = THREE.RedFormat;
   tex.anisotropy = 8;
   return tex;
 }
@@ -239,9 +250,14 @@ export interface PanelSpec {
   shift?: number;
 }
 
+/** Lit un atlas à un canal : `bg` là où le masque est noir, `ink` là où il est blanc. */
+export const maskFragment = (bg: string, ink: string): string => `diffuseColor.rgb = mix( ${bg}, ${ink}, texture2D( map, vMapUv ).r );`;
+
 export class PanelKit {
   private readonly geo = panelGeometry();
   private readonly mat: THREE.MeshBasicMaterial;
+  /** Distance (m) au-delà de laquelle un panneau disparaît (jamais avant la personne qui le tient). */
+  private readonly view = { value: MANIF_VIEW.high as number };
   constructor(clock: ManifClock) {
     const map = createAtlas();
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, ...(map ? { map } : {}) });
@@ -249,10 +265,11 @@ export class PanelKit {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uT = clock.uT;
       sh.uniforms.uCalm = clock.uCalm;
+      sh.uniforms.uView = this.view;
       sh.vertexShader = sh.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform float uT;\nuniform float uCalm;\nattribute float aFace;\nattribute vec4 iSize;\nattribute vec4 iFront;\nattribute vec4 iBack;\nattribute vec3 iSway;\nvarying float vStick;',
+          '#include <common>\nuniform float uT;\nuniform float uCalm;\nattribute float aFace;\nattribute vec4 iSize;\nattribute vec4 iFront;\nattribute vec4 iBack;\nattribute vec3 iSway;\nattribute vec3 iBg;\nattribute vec3 iInk;\nuniform float uView;\nvarying float vStick;\nvarying vec3 vBg;\nvarying vec3 vInk;',
         )
         .replace(
           '#include <uv_vertex>',
@@ -264,6 +281,8 @@ export class PanelKit {
             '  vMapUv = ekR.xy + clamp( uv, vec2( 0.004 ), vec2( 0.996 ) ) * ekR.zw;',
             '#endif',
             'vStick = aFace > 1.5 ? 1.0 : 0.0;',
+            'vBg = iBg;',
+            'vInk = iInk;',
           ].join('\n'),
         )
         .replace(
@@ -282,17 +301,19 @@ export class PanelKit {
             'float ekS = iSway.y * uCalm;',
             'transformed.x += sin( ekT * 0.6 ) * ekS * transformed.y * 0.5;',
             'transformed.y += abs( sin( ekT ) ) * ekS;',
+            'if ( distance( ( modelMatrix * instanceMatrix[3] ).xz, cameraPosition.xz ) > uView ) transformed = vec3( 0.0 );',
           ].join('\n'),
         );
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vStick;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\nif ( vStick > 0.5 ) diffuseColor.rgb = vec3( 0.25, 0.14, 0.07 );');
+        .replace('#include <common>', '#include <common>\nvarying float vStick;\nvarying vec3 vBg;\nvarying vec3 vInk;')
+        .replace('#include <map_fragment>', `#ifdef USE_MAP\n${maskFragment('vBg', 'vInk')}\n#else\ndiffuseColor.rgb = vBg;\n#endif\nif ( vStick > 0.5 ) diffuseColor.rgb = vec3( 0.25, 0.14, 0.07 );`);
     };
     mat.customProgramCacheKey = () => 'ek-manif-panneaux';
     this.mat = mat;
   }
 
-  build(name: string, list: readonly PanelSpec[], lowCount = Infinity, dynamic = false): THREE.InstancedMesh {
+  /** Tous les panneaux du circuit. `lowCount` : nombre dessiné en qualité basse, les premiers de la liste. */
+  build(name: string, list: readonly PanelSpec[], lowCount = Infinity): THREE.InstancedMesh {
     const n = list.length;
     const g = new THREE.BufferGeometry();
     for (const k of Object.keys(this.geo.attributes)) g.setAttribute(k, this.geo.getAttribute(k));
@@ -300,6 +321,9 @@ export class PanelKit {
     const front = new Float32Array(n * 4);
     const back = new Float32Array(n * 4);
     const sway = new Float32Array(n * 3);
+    const bg = new Float32Array(n * 3);
+    const ink = new Float32Array(n * 3);
+    const c = new THREE.Color();
     const mesh = new THREE.InstancedMesh(g, this.mat, n);
     mesh.name = name;
     const m = new THREE.Matrix4();
@@ -310,18 +334,26 @@ export class PanelKit {
       m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), one);
       mesh.setMatrixAt(i, m);
       size.set([p.w, p.h, p.cy, p.stick ?? -1], i * 4);
-      front.set(p.front, i * 4);
-      back.set(p.back ?? p.front, i * 4);
+      front.set(p.front.slice(0, 4) as number[], i * 4);
+      back.set((p.back ?? p.front).slice(0, 4) as number[], i * 4);
+      c.set(p.front[4]).toArray(bg, i * 3);
+      c.set(p.front[5]).toArray(ink, i * 3);
       sway.set([p.phase, p.sway, p.shift ?? 0], i * 3);
     });
     g.setAttribute('iSize', new THREE.InstancedBufferAttribute(size, 4));
     g.setAttribute('iFront', new THREE.InstancedBufferAttribute(front, 4));
     g.setAttribute('iBack', new THREE.InstancedBufferAttribute(back, 4));
     g.setAttribute('iSway', new THREE.InstancedBufferAttribute(sway, 3));
-    if (dynamic) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.computeBoundingSphere();
-    if (mesh.boundingSphere) mesh.boundingSphere.radius += 5;
-    if (dynamic) drawByDistance(mesh, Math.min(n, lowCount));
+    g.setAttribute('iBg', new THREE.InstancedBufferAttribute(bg, 3));
+    g.setAttribute('iInk', new THREE.InstancedBufferAttribute(ink, 3));
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false; // tout autour du circuit
+    const few = Math.min(n, lowCount);
+    mesh.onBeforeRender = (renderer) => {
+      const high = renderer.shadowMap.enabled;
+      mesh.count = high ? n : few;
+      this.view.value = high ? MANIF_VIEW.high : MANIF_VIEW.low;
+    };
     return mesh;
   }
 }

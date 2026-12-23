@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { createParisTrack } from '../../src/track/cities/paris';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 import { smokeReach } from '../../src/track/props/paris/manif';
+import { MANIF_LOD } from '../../src/track/props/paris/manifFigures';
 import { headAt, MARCH, openWeight, slotLateral } from '../../src/track/props/paris/manifMarch';
 
 const track = createParisTrack({ variant: 'strike' });
@@ -115,9 +116,43 @@ describe('Paris en grève — la manifestation', { timeout: 120_000 }, () => {
   it('rien au-dessus de 5 m sur la chaussée ; fumée hors de la route', () => {
     for (const g of march.groups) {
       const size = g.texts.geometry.getAttribute('iSize');
-      for (let i = 0; i < size.count; i++) expect(size.getZ(i) + size.getY(i) / 2 + 0.2).toBeLessThan(5);
+      expect(g.textAt.length).toBe(g.panels.length);
+      for (const i of g.textAt) expect(size.getZ(i) + size.getY(i) / 2 + 0.2).toBeLessThan(5);
     }
     for (const s of manif.smoke) expect(Math.abs(s.lat) - smokeReach()).toBeGreaterThan(track.roadHalfWidth + 2);
+  });
+
+  it('niveau de détail : choisi pour chaque caméra, silhouette moyenne dans les ombres, sphère juste', () => {
+    march.update(0, []);
+    const mesh = march.groups[0].figures.mesh;
+    const range = mesh.geometry.drawRange;
+    const all = mesh.geometry.getAttribute('position').count;
+    const renderer = { shadowMap: { enabled: true } } as unknown as THREE.WebGLRenderer;
+    const cam = new THREE.PerspectiveCamera();
+    const c = mesh.boundingSphere!.center;
+    const draw = (d: number): number => {
+      cam.position.set(c.x + d, c.y + 3, c.z);
+      cam.updateMatrixWorld();
+      mesh.onBeforeRender(renderer, new THREE.Scene(), cam, mesh.geometry, mesh.material as THREE.Material, null as unknown as THREE.Group);
+      expect(range.start + range.count).toBeLessThanOrEqual(all);
+      return range.count / 3;
+    };
+    const [near, mid, far] = [draw(5), draw(MANIF_LOD.high[0] + 20), draw(MANIF_LOD.high[1] + 20)];
+    expect(near).toBeGreaterThan(150);
+    expect(mid).toBeLessThan(70);
+    expect(far).toBeLessThan(mid);
+    // deux caméras dans la même image : chacune son niveau
+    expect(draw(5)).toBe(near);
+    (mesh.onBeforeShadow as unknown as () => void)();
+    expect(range.count / 3).toBe(mid);
+    // cortège serré ou ouvert : tout le monde tient dans la sphère qui sert à l'écarter du champ
+    const g = march.groups[0];
+    for (const karts of [[], [kartAt(headAt(g, 0) - 5, 13)], [kartAt(headAt(g, 0) + 8, -13)]]) {
+      march.update(0, karts);
+      const ball = mesh.boundingSphere!;
+      const a = mesh.instanceMatrix.array;
+      for (let i = 0; i < g.people.length; i++) expect(Math.hypot(a[i * 16 + 12] - ball.center.x, a[i * 16 + 14] - ball.center.z)).toBeLessThan(ball.radius - 0.5);
+    }
   });
 
   it('champ orchestra : hors piste, près de la ligne, tourné vers les karts qui arrivent', () => {

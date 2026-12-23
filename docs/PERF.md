@@ -239,4 +239,116 @@ Draw calls à 8 karts, téléphone émulé : Paris 146 → 55 en moyenne (79 au 
 
 ## Téléphone en ligne (2026-12-23)
 
+_Remplacé par « En ligne : la fluidité avant l’image » ci-dessous._
+
 Retour du product owner : ça lague. En ligne sur téléphone, Auto part de la qualité Basse (résolution 1, sans ombres, moitié moins de particules, détails coupés plus tôt) au lieu d'attendre les saccades, et peut descendre à 0,85. Haute ou Moyenne choisies à la main sont respectées. Hors ligne, rien ne change. Effet sur un vrai téléphone : non mesuré.
+
+## Paris allégé (2026-12-24)
+
+Chrome 1280×720, qualité Auto, 8 karts, tour complet par pas de 20 m. Triangles affichés, ombres et karts compris (les 7 rivaux tirés au sort font varier le total de ± 10k). Un kart qui lance son pouvoir ajoute des appels.
+
+| | Paris avant | Paris après | Grève avant | Grève après |
+|---|---|---|---|---|
+| Triangles au départ | 255k | 169k | 456k | 260k |
+| Triangles, pire endroit du tour | 273k | 201k | 503k | 276k |
+| Triangles, moyenne du tour | 247k | 148k | 370k | 204k |
+| Appels, pire endroit | 76 | 77 | 104 | 92 |
+| Textures du circuit (Mo, mipmaps compris) | 33,1 | 15,7 | 47,1 | 19,2 |
+| Géométrie (Mo) | 12,5 | 13,8 | 16,6 | 17,6 |
+
+- Manifestants : trois silhouettes (158, 60, 30 triangles) dans les mêmes tampons ; la plage dessinée est choisie avant chaque rendu, donc pour chaque caméra. Ombres : silhouette moyenne.
+- Gros maillages (`cullByRange`) : triangles triés par cases de 40 m, seule la plage visible est dessinée, dans l'image comme dans la zone d'ombre.
+- Textures : un atlas pour la ville, le Louvre et les enseignes ; façades haussmanniennes à 33 px par mètre ; pancartes en masque à un canal (deux couleurs par pancarte, même finesse). Les outils qui comptent 4 octets par pixel affichent 29,7 Mo pour la grève.
+- Pas de réduction des textures propre au téléphone : aucun mécanisme n'existe dans `src/track/`.
+
+## Lille et la Braderie allégés (2026-12-24)
+
+Mêmes conditions que pour Paris : Chrome 1280×720, qualité Auto, 8 karts regroupés devant la caméra, tour complet par pas de 20 m, ombres et karts compris (± 10k selon les rivaux).
+
+| | Lille avant | Lille après | Braderie avant | Braderie après |
+|---|---|---|---|---|
+| Triangles au départ | 286k | 129k | 373k | 187k |
+| Triangles, pire endroit du tour | 315k | 223k | 413k | 271k |
+| Triangles, moyenne du tour | 292k | 143k | 352k | 175k |
+| Appels, pire endroit | 46 | 53 | 96 | 82 |
+| Géométrie (Mo) | 15,2 | 7,8 | 37,9 | 17,5 |
+| Textures du circuit (Mo, mipmaps compris) | 9,1 | 9,1 | 20,2 | 11,9 |
+
+- Géométrie : les coquilles étaient déjà instanciées ; le poids venait des étals (21 Mo, 10 000 petites formes fusionnées). `compactMesh` range normale et couleur sur 4 octets et partage les sommets identiques, sans appel de plus. À appeler en dernier.
+- `cullByRange(mesh, cell, true)` : deux plages au lieu d'une, le plus grand trou hors champ est sauté. Le maillage jumeau (`:suite`) partage la géométrie : un outil qui additionne les triangles par maillage compte ces lots deux fois.
+- Étals : un triangle disparaît quand son plus long côté passe sous 3 pixels ; dessous des tables retirés. Coquilles et chineurs : de moins en moins nombreux avec la distance, sans palier.
+- Enseignes : masque à deux couleurs, quatre quarts dans les quatre canaux d'une texture 2048 × 256, même finesse.
+- Construction : environ 0,1 s de plus pour Lille, 0,2 s pour la Braderie (mesure bruitée, machine chargée).
+
+# En ligne : la fluidité avant l'image (24/12/2026)
+
+Demande : « que ce soit jouable est plus important que beau ». Dans leurs parties, l'hôte est un ordinateur et les téléphones sont invités.
+
+## Mesure
+Deux pages Chrome sans fenêtre en `?net=loopback` (Apple M2), 8 karts, joueurs en pilotage automatique, mêmes graines avant et
+après, versions alternées. Gigue 40 ± 40 ms et 3 % de pertes ajoutées sous `BroadcastChannel`. Processeur ralenti par Chrome :
+×4 et ×6 tiennent 60 images par seconde sur ce Mac (5 à 6 ms de travail par image), il faut ×20 pour qu'un poste décroche.
+**Ce ralentissement ne touche pas le GPU** : l'effet de la résolution sur un vrai téléphone n'est pas mesuré ici.
+« À-coup » = écart entre le déplacement affiché d'un kart et celui que donne sa vitesse, par image.
+
+## Causes
+1. **Un poste sous 24 images par seconde ralentissait la course de tous** : 5 pas de simulation par image au plus, le reste
+   était perdu. Hôte ×20 : la course avançait à 81 % de sa vitesse, chez lui et chez l'invité. Invité ×20 : son kart
+   manquait d'entrées chez l'hôte 4 à 8 fois par seconde.
+2. **La gigue faisait trembler les autres karts** : l'horloge d'affichage suivait chaque paquet, avec un retard fixe de
+   100 ms. À-coup P95 de 0,18 m par image contre 0,01 sans gigue, pour un déplacement d'environ 0,5 m.
+3. **Rendu** : la moitié du travail d'un invité lent (10 à 13 ms sur 17 à 22), surtout à Lille Braderie.
+4. Interface (0,1 à 0,3 ms), réseau (moins de 0,1 ms) et réflexion des bots : négligeables, laissés tels quels.
+
+## Livré
+- **Temps rattrapé** (`NET_CATCHUP_MAX`, `NET_STEP_BUDGET_MS`) et file d'entrées plus longue, vidée en douceur.
+- **`AdaptiveClock`** : retard de 60 ms sur un bon Wi-Fi, 120 à 180 ms dans ces essais, et raccord des extrapolations
+  (`PoseBlend`).
+- **Mode Fluide** (`ONLINE_LEVELS`, `FluidDecor`), Auto et Basse, en ligne seulement. Décision en une demi-seconde, deux paliers d'un
+  coup si l'appareil est loin du compte.
+
+| Palier | Résolution | Coupé |
+|---|---|---|
+| 0, 1 (ordinateur) | 1,25 puis 1 | rien (ombres 1024 au palier 1) |
+| 2 | 1 | ombres, `passants*`, coquilles, nuages, fumigènes ; cortège, étals et chineurs au-delà de 70 m |
+| 3 (départ du téléphone) | 0,85 | toutes les foules, petits décors, visages au-delà de 16 m, étiquettes des bots ; étals à 50 m, brouillard × 0,75 |
+| 4, 5 | 0,7 puis 0,6 | étals à 35 m, brouillard × 0,6 puis × 0,5 |
+| 6 | 0,6 | 30 images par seconde |
+
+- Les ombres se coupent en course **sans recompiler** les matériaux (`ShadowPause` : carte vidée une fois, passe suspendue).
+- Envois abandonnés plutôt que mis en file (`NET_BACKLOG_MAX`), cadence réduite pour le seul invité dont la liaison sature.
+
+## Avant / après
+Médianes [min à max], 4 passages de 12 s par case, gigue 40 ± 40 ms, 3 % de pertes.
+
+| Invité téléphone, processeur ×20 | Paris avant | Paris après | Braderie avant | Braderie après |
+|---|---|---|---|---|
+| Images par seconde | 36 [33-48], irrégulières | 29 [29-29] (visées : 30) | 30 [24-37] | 28 [25-29] |
+| Images de plus de 50 ms | 2,5 % [1,4-5,3] | 1,2 % [0,3-2,6] | 8,3 % [2,2-12,8] | 1,4 % [0,3-12,3] |
+| Travail par image (ms) | 17,0 [12,0-18,5] | 14,4 [12,6-15,5] | 21,9 [17,6-26,1] | 15,4 [14,8-21,1] |
+| À-coup des autres karts, P95 (m) | 0,53 [0,32-0,66] | 0,10 [0,09-0,11] | 0,82 [0,46-0,96] | 0,12 [0,09-0,12] |
+| À-coup de son kart, P99 (m) | 0,86 [0,73-1,32] | 0,52 [0,21-0,97] | 1,71 [0,97-3,07] | 0,15 [0,09-0,61] |
+| Entrées manquantes chez l'hôte (par s) | 4,5 [3,4-6,4] | 0,8 [0,5-1,2] | 8,5 [4,2-11,1] | 0,5 [0-1,8] |
+
+| Braderie, **hôte** ordinateur ×20 | Hôte avant | Hôte après | Invité rapide avant | Invité rapide après |
+|---|---|---|---|---|
+| Vitesse de la course | 81 % [78-88] | 100 % [100-100] | 81 % [79-87] | 100 % [99-100] |
+| Images par seconde | 23 [22-28] | 27 [27-28] | 60 | 60 |
+| Images de plus de 50 ms | 12,2 % [5,0-17,9] | 3,9 % [2,9-6,0] | 0 | 0 |
+| À-coup des autres karts, P95 (m) | 1,10 [0,66-1,31] | 0,02 [0,02-0,02] | 0,31 [0,27-0,32] | 0,06 [0,05-0,06] |
+| Sauts francs du kart de l'invité (12 s) | | | 3 [1-8] | 0 |
+
+Deux postes rapides, même gigue (5 graines, 14 s, Paris) : à-coup des autres karts 0,18 → 0,04 m ; sauts francs du kart de l'invité 4 → 0
+sur l'ensemble ; à-coup de son kart inchangé (0,18 → 0,17 m). L'écart entre sa position et celle de l'hôte se résorbe un peu
+moins vite (P95 d'environ 0,8 m avant, 1,5 m après) : c'est le prix du lissage. Ces passages-là utilisaient
+`NET_SMOOTH_TIME_JITTER` = 0,22 s ; la valeur livrée, 0,14 s, corrige plus vite, mais ce cas n'a pas été remesuré avec elle.
+
+## Mémoire : les circuits déjà joués
+`trackCache` ne libérait rien. Sept courses dans six villes, téléphone émulé, ramasse-miettes forcé : tas JavaScript 280 → 75 Mo,
+géométries 384 → 258, textures 95 → 76. Sans bots, le compte revient exactement au premier circuit (113 géométries). Le reste
+vient des pilotes tirés au sort (3 géométries et une texture chacun, en nombre fini). Un téléphone garde 1 circuit, un ordinateur 3
+(`src/core/trackMemory.ts`). C'est une explication plausible des plantages d'un téléphone hôte, **pas une preuve**.
+
+## À suivre
+- Vrai téléphone : palier atteint, chauffe et tenue après 3 courses (`__game.graphics.dynLevel`).
+- Un hôte ×20 garde 5 ms de simulation par image : les bots ne pèsent que si l'appareil est très lent, rien n'a été changé.

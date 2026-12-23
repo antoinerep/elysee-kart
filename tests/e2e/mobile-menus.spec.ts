@@ -35,6 +35,7 @@ for (const vp of [
     // Aucun pilote n'a de fiche coupée : stats, pouvoir et « Choisir » dans l'écran, sans défiler.
     const all = page.locator('.char-card');
     for (let i = 0; i < (await all.count()); i++) {
+      if (!(await all.nth(i).isVisible())) await page.locator('.char-box .dp-tab:not(.on)').tap();
       await all.nth(i).tap();
       const cut = await page.locator('.char-detail .stat, .char-detail .cd-sig > div:not(.cd-quote), .pick-btn, .char-preview').evaluateAll((l) =>
         l.filter((e) => {
@@ -57,6 +58,7 @@ for (const vp of [
       });
       expect(b.r <= pick.x + 1 || b.x >= pick.x + pick.width - 1 || b.b <= pick.y || b.y >= pick.y + pick.height, `« Choisir » recouvre ${sel}`).toBe(true);
     }
+    await page.locator('.char-box [data-tab=main]').tap();
     await cards.nth(5).tap();
     await page.screenshot({ path: `test-results/pilote-${vp.width}.png` });
     await cards.nth(5).tap();
@@ -84,6 +86,7 @@ test('Bardella jouable en deux appuis, « + Mon pilote » en un appui', async ({
   await card.tap();
   await expect(page.locator('.pick-btn')).toBeEnabled();
   expect(await screen(page)).toBe('character');
+  await page.locator('.char-box [data-tab=bonus]').tap();
   await page.getByTestId('perso-new').tap();
   await expect(page.locator('.workshop')).toBeVisible();
   await load(page);
