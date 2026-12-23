@@ -18,31 +18,31 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | **publié le 2026-12-22**, à confirmer sur un vrai téléphone |
 | 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | **publié le 2026-12-22** |
 | 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | **publié le 2026-12-22** |
-| 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | passe 2 en test avant publication (GPU −25 à −33 % en course sur Mac) ; passe 3, téléphone, en cours |
+| 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | passes 1 et 2 **publiées** (GPU −25 à −33 % en course sur Mac) ; passe 3, téléphone, en cours |
 | 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | **publié le 2026-12-22** |
 | 25 | Test « À propos » instable (1 fois sur 2, déjà en 0.5) : panneau parfois encore ouvert après Entrée puis Échap, ou écran titre très lent ; vérifier si c'est un vrai défaut | moyenne | faible | **corrigé**, avec 26 |
 | 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | **publié le 2026-12-23** |
 | 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | **publié le 2026-12-23** ; 145 à 147 draw calls à 8 karts, à surveiller |
 | 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | **fait** : `src/track/props/common/`, modèle dans `props/paris/ville.ts` |
-| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille en cours, puis Londres et Rome |
+| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille en test avant publication, puis Londres et Rome |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
 | 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | après l'écran titre, Paris et les sept pouvoirs |
-| 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | écrit et assemblé, en test avant publication |
+| 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | **publié le 2026-12-23** |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
 | 10 | Tests unitaires plus rapides : garder l'essentiel, retirer les redondants, mesurer avant/après | basse | moyen | à faire (demande du PO, non prioritaire) |
 | 13 | Mobile : joystick encore trop sensible (adoucir le réglage par défaut et la courbe) | basse | faible | à faire (demande du PO, non prioritaire) |
 | 11 | Pilotes de l'Atelier visibles en ligne | basse | moyen | à faire |
-| 33 | Atelier : élargir le champ « pouvoir » du code de partage (16 choix au plus, 12 utilisés) avant les 12 nouveaux pilotes, sans casser les anciens codes | moyenne | faible | à faire, avant 18 |
+| 33 | Atelier : élargir le champ « pouvoir » du code de partage (16 choix au plus, 12 utilisés) avant les 12 nouveaux pilotes, sans casser les anciens codes | moyenne | faible | en cours, avec l'écran de choix à 28 pilotes et le tirage des adversaires |
 | 34 | En ligne : l'invité ne voit pas les visuels propres des neuf anciens pouvoirs | moyenne | moyen | à faire |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
 | 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
 | 17 | **Nouveau circuit très dur** : montée étroite qui serpente, sans barrières, avec des sauts ; en cas de chute, retour au départ de la course. À prévoir : bots capables de tenir la piste, règle de chute en ligne et à 2 joueurs, difficulté affichée dans le menu | basse | fort | à faire (demande du PO, non prioritaire) ; commencer par le tracé et les règles (game designer) |
-| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | (a) fait → `docs/research-pilotes-2.md` ; (b) fait → `docs/pilotes-2.md`. **Lot 1** : les 6 noms demandés. **Lot 2** (validé par le PO) : Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan |
+| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | fiches prêtes (docs/pilotes-2.md) ; écran de choix en cours, puis lot 1, puis lot 2 |
 | 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 |
 
 ## Phase 0 — Recherche & cadrage
