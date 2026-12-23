@@ -24,10 +24,10 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | **publié le 2026-12-23** |
 | 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | **publié le 2026-12-23** ; 145 à 147 draw calls à 8 karts, à surveiller |
 | 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | **fait** : `src/track/props/common/`, modèle dans `props/paris/ville.ts` |
-| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres et Rome **publiées** ; Bruxelles **publiée le 2026-12-23** ; Marseille **publiée le 2026-12-23** ; Berlin en cours |
+| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres et Rome **publiées** ; Bruxelles **publiée le 2026-12-23** ; Marseille **publiée le 2026-12-23** ; Berlin terminée, à assembler et tester |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
-| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | après l'écran titre, Paris et les sept pouvoirs |
+| 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | règles en cours d'écriture dans DESIGN.md |
 | 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | **publié le 2026-12-23** |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
@@ -39,12 +39,13 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 34 | En ligne : l'invité ne voit pas les visuels propres des neuf anciens pouvoirs | moyenne | moyen | à faire |
 | 35 | En ligne : un joueur dont la page se fige 3 s ou plus est expulsé à tort | haute | faible | **publié le 2026-12-23** (délai de 7 s, temps figé non compté) |
 | 36 | En course, le bouton du son recouvre la fin des bandeaux de pouvoir en haut à droite ; bandeaux longs coupés par « … » | moyenne | faible | à faire |
+| 37 | **Ressemblance des pilotes** (demande du PO) : les 28 visages comparés à des photos publiques ; à corriger surtout Boutin, Poutou, Bayrou, Dupont-Aignan, Hamon, Philippe, Glucksmann, Roussel, Lisnard, Arthaud | haute | moyen | en cours |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
 | 16 | Lyon de nuit : 149 draw calls pour une limite de 150 | basse | faible | à surveiller |
 | 17 | **Nouveau circuit très dur** : montée étroite qui serpente, sans barrières, avec des sauts ; en cas de chute, retour au départ de la course. À prévoir : bots capables de tenir la piste, règle de chute en ligne et à 2 joueurs, difficulté affichée dans le menu | basse | fort | à faire (demande du PO, non prioritaire) ; commencer par le tracé et les règles (game designer) |
-| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | lot 1 **publié le 2026-12-23** ; lot 2 : données, pouvoirs, répliques, voix et bots faits ; visages, karts et parachutes en cours |
+| 18 | **Nouveaux pilotes** : François Hollande, Philippe Poutou, Christine Boutin, Jean Lassalle, Jacques Cheminade, George Washington, plus d'autres candidats marquants récents. Étapes séparées : (a) recherche de répliques sourcées, (b) fiches, stats et pouvoirs, (c) visages, karts et voix, (d) écran de choix à plus de 16 pilotes | moyenne | fort | lot 1 **publié le 2026-12-23** ; lot 2 terminé, en test avant publication |
 | 20 | **Nouveau circuit « La Chambre »** : karts minuscules dans une chambre (lit, bureau, étagère, tapis, jouets), même échelle que le Repas présidentiel ; tremplins, raccourci et vol plané possible du bureau au lit. Étapes : (a) tracé et règles, (b) construction, (c) musique et vérification | moyenne | fort | à faire, après la v0.5 |
 
 ## Phase 0 — Recherche & cadrage
