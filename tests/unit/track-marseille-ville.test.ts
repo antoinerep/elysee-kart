@@ -104,14 +104,18 @@ describe('Marseille — ville continue', () => {
     let people = 0;
     track.root.traverse((o) => {
       const m = o as THREE.InstancedMesh;
-      if (!m.isInstancedMesh || !/passants|planes|pines|palms|cypresses/.test(m.name)) return;
-      if (m.name.startsWith('passants')) people += m.count;
+      if (!m.isInstancedMesh || !m.name.startsWith('passants')) return;
+      people += m.count;
       for (let i = 0; i < m.count; i++) {
         e.fromArray(m.instanceMatrix.array, i * 16 + 12);
         expect(ville.dist(e.x, e.z), m.name).toBeGreaterThan(W + 0.7);
       }
     });
     expect(people).toBeGreaterThan(300);
+    for (const [kind, list] of Object.entries(ville.trees)) {
+      expect(list.length, kind).toBeGreaterThan(8);
+      for (const q of list) expect(ville.dist(q.x, q.z), kind).toBeGreaterThan(W + 1.4);
+    }
   });
 
   it('arbres plantés : le pied touche le sol affiché', () => {

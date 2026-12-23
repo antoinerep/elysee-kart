@@ -24,7 +24,7 @@ import type { TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { MRS, filterTriangles, inBox } from '../props/marseille/kit';
+import { MRS, inBox } from '../props/marseille/kit';
 import {
   AUFFES,
   BUILDER_GROUND_Y,
@@ -210,12 +210,19 @@ export function createMarseilleTrack(): MarseilleTrack {
   const probe = new THREE.Vector3();
   const locate = trackLocator(spline);
   const terrainMesh = track.root.getObjectByName('terrain') as THREE.Mesh;
-  filterTriangles(terrainMesh.geometry, (cx, _cy, cz, area) => {
-    if (area > 400) return true;
-    const pr = locate(cx, cz);
-    if (Math.abs(pr.lat) <= W + 0.4) return true;
-    return !inBridge(pr.s);
-  });
+  {
+    const P = terrainMesh.geometry.getAttribute('position').array;
+    const keep: number[] = [];
+    for (let i = 0; i + 2 < P.length / 3; i += 3) {
+      const o = i * 3;
+      const [ax, ay, az] = [P[o], P[o + 1], P[o + 2]];
+      const [ux, uy, uz, vx, vy, vz] = [P[o + 3] - ax, P[o + 4] - ay, P[o + 5] - az, P[o + 6] - ax, P[o + 7] - ay, P[o + 8] - az];
+      const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      const pr = locate(ax + (ux + vx) / 3, az + (uz + vz) / 3);
+      if (area > 400 || Math.abs(pr.lat) <= W + 0.4 || !inBridge(pr.s)) keep.push(i);
+    }
+    keepTriangles(terrainMesh.geometry, keep);
+  }
 
   gildFlightRamp(track, 0);
 
@@ -348,6 +355,7 @@ function finishMeshes(track: MarseilleTrack, land: MarseilleTerrain, decor: Mars
   decor.statics.removeFromParent();
   absorb(walls, decor.statics);
   splitIntoSectors(walls, 200); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  splitIntoSectors(mesh('marseille:town'), 260, 2000);
 }
 
 /** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */

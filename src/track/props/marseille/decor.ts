@@ -5,6 +5,7 @@
  * Rien ne dépasse la chaussée sous le vol plané, rien ne monte côté mer, l'intérieur des virages reste bas.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { mulberry32 } from '../../TrackBuilder';
 import { addPigeons } from '../common/crowd';
@@ -28,7 +29,7 @@ import { AUFFES, CHANNEL, CITY_Y, MARSEILLE, PORT, SEA_Y, coastX } from './layou
 import { calanques, chateauIf, fortSaintJean, frioul, laMajor, mucem, notreDameDeLaGarde, ombriere, reformes, saintNicolas } from './monuments';
 import type { MarseilleTerrain, StairBand } from './terrain';
 import { COLLINE, PANIER_ST, PORT_ST, QUAIS, TOITS, VILLAS, VILLE, type TownStyle } from './town';
-import { MarseilleVille, rect, type TreeSpot } from './ville';
+import { MarseilleVille, rect } from './ville';
 
 export interface MarseilleDecorInput {
   track: BuiltTrack;
@@ -86,6 +87,37 @@ function instanced(name: string, geo: THREE.BufferGeometry, mat: THREE.Material,
   mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   return mesh;
+}
+
+/**
+ * Exemplaires d'un modèle (lacet + échelle uniforme) fondus en un seul maillage à verser dans le décor fixe : pas de draw
+ * call de plus, et le tri par secteur écarte ceux qui sont hors champ.
+ */
+function fused(geo: THREE.BufferGeometry, list: ReadonlyArray<{ x: number; y: number; z: number; yaw: number; s: number; color?: number }>): THREE.BufferGeometry {
+  const src = geo.index ? geo.toNonIndexed() : geo;
+  const [P, N, C] = ['position', 'normal', 'color'].map((k) => src.getAttribute(k).array as Float32Array);
+  const n = P.length;
+  const [p, q, c] = [0, 1, 2].map(() => new Float32Array(n * list.length));
+  let o = 0;
+  for (const it of list) {
+    const co = Math.cos(it.yaw);
+    const si = Math.sin(it.yaw);
+    _c.setHex(it.color ?? 0xffffff);
+    for (let i = 0; i < n; i += 3, o += 3) {
+      p[o] = it.x + (P[i] * co + P[i + 2] * si) * it.s;
+      p[o + 1] = it.y + P[i + 1] * it.s;
+      p[o + 2] = it.z + (P[i + 2] * co - P[i] * si) * it.s;
+      q[o] = N[i] * co + N[i + 2] * si;
+      q[o + 1] = N[i + 1];
+      q[o + 2] = N[i + 2] * co - N[i] * si;
+      c[o] = C[i] * _c.r;
+      c[o + 1] = C[i + 1] * _c.g;
+      c[o + 2] = C[i + 2] * _c.b;
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [k, a] of [['position', p], ['normal', q], ['color', c]] as const) out.setAttribute(k, new THREE.BufferAttribute(a, 3));
+  return out;
 }
 
 const HULLS = [0x2f7fc0, 0xd8402e, 0x2f9a6a, 0xf2c230, 0x2a4f8a, 0xe8e3d6, 0x37a7b8];
@@ -668,7 +700,17 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   // ------------------------------------------------------------------ Assemblage
   const propsGeo = k.build();
   dropUndersides(propsGeo, () => CITY_Y, 0.4);
-  const statics = new THREE.Mesh(propsGeo, marseilleMaterial());
+  const { trees } = ville;
+  const all = mergeGeometries([
+    propsGeo,
+    fused(planeTreeGeometry(), trees.planes),
+    fused(umbrellaPineGeometry(), trees.pines),
+    fused(palmGeometry(), trees.palms),
+    fused(cypressGeometry(), trees.cypresses),
+    fused(pointuGeometry(), pointus.map((b) => ({ ...b, s: b.sx }))),
+  ]);
+  if (!all) throw new Error('Marseille : décor fixe impossible à fusionner');
+  const statics = new THREE.Mesh(all, marseilleMaterial());
   statics.name = 'marseille:static';
   const goldMat = marseilleMaterial({ emissive: new THREE.Color(0xb07a10), emissiveIntensity: 0.55 });
   const goldMesh = new THREE.Mesh(gold.build(), goldMat);
@@ -676,17 +718,11 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   goldMesh.castShadow = true;
 
   const mat = marseilleMaterial();
-  const place = (list: ReadonlyArray<TreeSpot>): Inst[] => list.map((t) => ({ x: t.x, y: t.y, z: t.z, yaw: t.yaw, sx: t.s, sy: t.s, sz: t.s }));
   const meshes: THREE.Object3D[] = [
     ville.buildTown(),
     goldMesh,
     ferry,
-    instanced('marseille:planes', planeTreeGeometry(), mat, place(ville.trees.planes), true),
-    instanced('marseille:pines', umbrellaPineGeometry(), mat, place(ville.trees.pines), true),
-    instanced('marseille:palms', palmGeometry(), mat, place(ville.trees.palms), true),
-    instanced('marseille:cypresses', cypressGeometry(), mat, place(ville.trees.cypresses), true),
     instanced('marseille:sailboats', sailboatGeometry(), mat, boats, false),
-    instanced('marseille:pointus', pointuGeometry(), mat, pointus, false),
   ];
 
   let people = 0;
@@ -703,7 +739,6 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   const sky = ville.skyline();
   if (sky) meshes.push(sky);
 
-  const { trees } = ville;
   return {
     meshes,
     statics,

@@ -366,21 +366,39 @@ export function buildMarseilleTerrain(
       }
     }
     const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    for (let j = 0; j < nz; j++) {
-      for (let i = 0; i < nx; i++) {
-        const ids = [j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i];
-        if (ids.some((q) => near[q])) continue;
-        const x0 = GRID.x0 + i * st;
-        const z0 = GRID.z0 + j * st;
-        v[0].set(x0, H[ids[0]], z0);
-        v[1].set(x0 + st, H[ids[1]], z0);
-        v[2].set(x0 + st, H[ids[2]], z0 + st);
-        v[3].set(x0, H[ids[3]], z0 + st);
-        // tout sous l'eau : inutile (fond invisible)
-        if (H[ids[0]] < SEA_Y - 1 && H[ids[1]] < SEA_Y - 1 && H[ids[2]] < SEA_Y - 1 && H[ids[3]] < SEA_Y - 1) continue;
-        quad(v[0], v[1], v[2], v[3]);
+    /** Pavé de n × n mailles : un seul quad s'il est plat (à 3 cm près), sinon redécoupé. */
+    const patchAt = (i: number, j: number, n: number): void => {
+      if (i >= nx || j >= nz) return;
+      const e = i + n;
+      const f = j + n;
+      let whole = e <= nx && f <= nz;
+      if (whole && n > 1) {
+        const h00 = H[j * (nx + 1) + i];
+        const dx = (H[j * (nx + 1) + e] - h00) / n;
+        const dz = (H[f * (nx + 1) + i] - h00) / n;
+        for (let b = j; b <= f && whole; b++) for (let a = i; a <= e && whole; a++) whole = !near[b * (nx + 1) + a] && Math.abs(H[b * (nx + 1) + a] - h00 - dx * (a - i) - dz * (b - j)) < 0.03;
       }
-    }
+      if (!whole) {
+        if (n === 1) return;
+        const m = n / 2;
+        patchAt(i, j, m);
+        patchAt(i + m, j, m);
+        patchAt(i, j + m, m);
+        patchAt(i + m, j + m, m);
+        return;
+      }
+      const ids = [j * (nx + 1) + i, j * (nx + 1) + e, f * (nx + 1) + e, f * (nx + 1) + i];
+      if (ids.some((q) => near[q])) return;
+      // tout sous l'eau : inutile (fond invisible)
+      if (ids.every((q) => H[q] < SEA_Y - 1)) return;
+      const [x0, x1, z0, z1] = [GRID.x0 + i * st, GRID.x0 + e * st, GRID.z0 + j * st, GRID.z0 + f * st];
+      v[0].set(x0, H[ids[0]], z0);
+      v[1].set(x1, H[ids[1]], z0);
+      v[2].set(x1, H[ids[2]], z1);
+      v[3].set(x0, H[ids[3]], z1);
+      quad(v[0], v[1], v[2], v[3]);
+    };
+    for (let j = 0; j < nz; j += 8) for (let i = 0; i < nx; i += 8) patchAt(i, j, 8);
   }
 
   // ------------------------------------------------------------------ Ville lointaine (plat)
