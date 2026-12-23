@@ -8,7 +8,7 @@
  *    octogonale, couronne dorée, flèche d'ardoise ;
  *  - Opéra (portique à colonnes + fronton) et Chambre de commerce (brique + beffroi à bulbe) ;
  *  - Porte de Paris : arc de triomphe pierre blanche / brique au centre du rond-point ;
- *  - Citadelle Vauban : étoile pentagonale à bastions, remparts de brique, douves vertes.
+ *  (la Citadelle et son parc sont dans citadelle.ts)
  * Convention : chaque fonction reçoit un repère monde (Matrix4) posé au sol.
  */
 import * as THREE from 'three';
@@ -311,67 +311,6 @@ export function addPorteDeParis(kit: PropKit, f: THREE.Matrix4, islandRadius: nu
   kit.put(f, kit.cone8, 0, 21.2, 0, 1, 2.6, 1, LILLE.gold);
   kit.put(f, kit.ico, 0, 23, 0, 0.5, 0.5, 0.5, LILLE.gold);
   for (const sx of [-1, 1]) kit.put(f, kit.box, sx * 1.1, 22.4, -0.3, 1.6, 0.9, 0.15, LILLE.gold, 0, 0, sx * 0.5);
-}
-
-/** Étoile bastionnée (contour XY) : `n` bastions, pointe à rTip, épaules à rShoulder, courtine à rCurtain. */
-function starShape(rTip: number, rShoulder: number, rCurtain: number, n = 5): THREE.Vector2[] {
-  const pts: THREE.Vector2[] = [];
-  const step = (Math.PI * 2) / n;
-  for (let k = 0; k < n; k++) {
-    const a = k * step + Math.PI / 2;
-    const v = (ang: number, r: number): THREE.Vector2 => new THREE.Vector2(Math.cos(ang) * r, Math.sin(ang) * r);
-    pts.push(v(a - step * 0.24, rShoulder), v(a, rTip), v(a + step * 0.24, rShoulder), v(a + step * 0.5, rCurtain));
-  }
-  return pts;
-}
-
-/** Extrusion verticale d'un contour XZ (y0 → y0 + h), avec trou optionnel. */
-function extrudeXZ(outer: THREE.Vector2[], hole: THREE.Vector2[] | null, h: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(outer);
-  if (hole) shape.holes.push(new THREE.Path([...hole].reverse()));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 1 });
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-/** Citadelle Vauban : douves en étoile, remparts de brique à cordon de pierre, place d'armes, porte Royale. */
-export const CITADEL_MOAT_RADIUS = 58;
-export function addCitadelle(kit: PropKit, f: THREE.Matrix4): void {
-  const scale = (pts: THREE.Vector2[], k: number): THREE.Vector2[] => pts.map((p) => p.clone().multiplyScalar(k));
-  const star = starShape(44, 33, 29);
-  const moat = extrudeXZ(scale(star, 1.32), null, 0.25);
-  const glacis = extrudeXZ(scale(star, 1.42), null, 0.2);
-  const ramp = extrudeXZ(star, scale(star, 0.8), 5.2);
-  const cordon = extrudeXZ(scale(star, 1.015), scale(star, 0.79), 0.45);
-  const yard = extrudeXZ(scale(star, 0.8), null, 0.15);
-  const id = new THREE.Matrix4();
-  const at = (dy: number): THREE.Matrix4 => id.multiplyMatrices(f, new THREE.Matrix4().makeTranslation(0, dy, 0));
-  kit.batch.add(glacis, at(-0.32), LILLE.park);
-  kit.batch.add(moat, at(-0.24), LILLE.moat);
-  kit.batch.add(ramp, at(-0.5), LILLE.brick);
-  kit.batch.add(cordon, at(4.7), LILLE.stone);
-  kit.batch.add(yard, at(0.05), 0x8fae6a);
-  for (const g of [moat, glacis, ramp, cordon, yard]) g.dispose();
-  // Bâtiments de la place d'armes (arsenal, chapelle, pavillons)
-  kit.span(f, -14, 14, 0, 8, -6, 2, LILLE.brick);
-  kit.gable(f, 0, 8, -2, 8.4, 4, 28.4, LILLE.slate, Math.PI / 2);
-  kit.span(f, -4, 4, 0, 10, 6, 16, LILLE.stoneWarm);
-  kit.gable(f, 0, 10, 11, 8.4, 4.5, 10.4, LILLE.slate);
-  kit.put(f, kit.cone4, 0, 17, 15, 1.2, 4, 1.2, LILLE.slate, Math.PI / 4);
-  kit.span(f, -1, 1, 10, 15, 14, 16, LILLE.stoneWarm);
-  for (const sx of [-1, 1]) {
-    kit.span(f, sx * 12, sx * 20, 0, 7, 4, 12, LILLE.brick);
-    kit.gable(f, sx * 16, 7, 8, 8.4, 3.5, 8.4, LILLE.slate);
-  }
-  // Porte Royale : pavillon de pierre sur la courtine sud (+Z local), arc et fronton.
-  const g = kit.child(f, 0, 0, 30);
-  kit.span(g, -6, 6, -0.5, 9, -2.5, 2.5, LILLE.stone);
-  kit.span(g, -2, 2, 0, 5, 2.4, 2.7, LILLE.window);
-  kit.put(g, kit.vault, 0, 5, 2.55, 2, 1.6, 0.3, LILLE.window);
-  kit.gable(g, 0, 9, 0, 12.4, 3, 5.4, LILLE.stoneWarm);
-  kit.put(g, kit.ico, 0, 10.5, 2.6, 1.2, 1, 0.4, LILLE.gold);
-  // Pont dormant sur les douves vers la porte
-  kit.span(f, -2.5, 2.5, 0, 0.6, 32, 46, LILLE.stoneWarm);
 }
 
 /** Portique de départ : piliers de brique, poutre de pierre à pignon à redents, bannière rouge au lys blanc (armes de Lille). */

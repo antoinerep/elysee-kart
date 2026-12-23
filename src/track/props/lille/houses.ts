@@ -32,6 +32,8 @@ export interface HouseZone {
   /** Espace entre maisons (m). */
   gap: number;
   style: QuarterStyle;
+  /** Recul de la façade derrière l'alignement habituel (m) : trottoir large, arbres, terrasses. */
+  setback?: number;
 }
 
 /** Couleurs du bâti (brique rouge-orangé, pierre blanche, badigeons du Vieux-Lille). */
@@ -337,6 +339,8 @@ export function addLilleHouses(
   exclusions: readonly Exclusion[],
   seed: number,
   out?: { styles: Record<QuarterStyle, number> },
+  /** Emprise au sol de chaque maison (plan d'occupation de la ville). */
+  onPlaced?: (foot: ReadonlyArray<readonly [number, number]>) => void,
 ): number {
   const rand = mulberry32(seed);
   const fw = new FacadeWriter(batch);
@@ -364,7 +368,7 @@ export function addLilleHouses(
         const sc = s + w / 2;
         s += w + zone.gap;
         spline.frameAt(sc % L, pnt, tan, right);
-        const latC = side * (W + 1.2 + DEPTH / 2);
+        const latC = side * (W + 1.2 + (zone.setback ?? 0) + DEPTH / 2);
         const cx = pnt.x + right.x * latC;
         const cz = pnt.z + right.z * latC;
         if (excluded(exclusions, cx, cz, DEPTH / 2)) continue;
@@ -396,6 +400,11 @@ export function addLilleHouses(
         }
         if (overlap) continue;
         placed.push(new THREE.Vector3(cx, 0, cz));
+        onPlaced?.(
+          ([[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]] as const).map(
+            ([ax, az]) => [cx + xAxis.x * ax * w + zAxis.x * az * DEPTH, cz + xAxis.z * ax * w + zAxis.z * az * DEPTH] as const,
+          ),
+        );
         // origine : milieu du pied de façade (z local = vers la route)
         const fx = cx + zAxis.x * (DEPTH / 2);
         const fz = cz + zAxis.z * (DEPTH / 2);

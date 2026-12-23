@@ -21,7 +21,12 @@ export interface BlockStyle {
   bay: number;
   /** Cellules de pignon (maisons). */
   gables?: ReadonlyArray<string>;
-  roof: 'mansard' | 'gable' | 'flat';
+  /** `stepped` : rangée de maisons flamandes, un pignon à redents sur rue pour une partie des travées. */
+  roof: 'mansard' | 'gable' | 'flat' | 'stepped';
+  /** `stepped` : part de la cellule (en hauteur) réservée à la façade ; le haut habille le pignon. */
+  gableSplit?: number;
+  /** `stepped` : part des travées à pignon (0..1, défaut 0,6). */
+  gableShare?: number;
   /** Cellule du pan de toit visible (lucarnes…). */
   roofCell: string;
   roofColors: ReadonlyArray<number>;
@@ -58,8 +63,13 @@ export class CityBlocks {
   }
 
   /** Quad bas-gauche, bas-droite, haut-droite, haut-gauche, vu de l'extérieur. */
-  private quad(p: ReadonlyArray<readonly [number, number, number]>, cell: string, color: number): void {
-    const [u0, v0, u1, v1] = this.atlas.uv(cell);
+  private quad(p: ReadonlyArray<readonly [number, number, number]>, cell: string, color: number, sub?: readonly [number, number, number, number]): void {
+    let [u0, v0, u1, v1] = this.atlas.uv(cell);
+    if (sub) {
+      const du = u1 - u0;
+      const dv = v1 - v0;
+      [u0, v0, u1, v1] = [u0 + du * sub[0], v0 + dv * sub[1], u0 + du * sub[2], v0 + dv * sub[3]];
+    }
     const U = [u0, u1, u1, u0];
     const V = [v0, v0, v1, v1];
     this.tri(p[0], p[1], p[2], color, [U[0], V[0], U[1], V[1], U[2], V[2]]);
@@ -150,9 +160,13 @@ export class CityBlocks {
     const skip = (j: number): boolean => !!opts.skip?.(flip ? (((n - 2 - j) % n) + n) % n : j);
     const under = opts.under ?? 2;
     const facades = opts.facades ?? style.facades;
-    const top = this.insetPoly(poly, (i) => (skip(i) || style.roof === 'flat' ? 0 : 1.3));
+    const stepped = style.roof === 'stepped';
+    // `stepped` : pans à ≈ 45°, sans dépasser le tiers du plus petit côté
+    const inset = stepped ? Math.min(style.roofHeight, this.thickness(poly) * 0.34) : 1.3;
+    const top = this.insetPoly(poly, (i) => (skip(i) || style.roof === 'flat' ? 0 : inset));
     const roofC = this.pick(style.roofColors);
-    const rh = style.roof === 'flat' ? 0 : style.roofHeight;
+    const rh = style.roof === 'flat' ? 0 : stepped ? inset * 1.05 : style.roofHeight;
+    const facadeUv = stepped && style.gableSplit ? ([0, 0, 1, style.gableSplit] as const) : undefined;
     for (let i = 0; i < n; i++) {
       if (skip(i)) continue;
       const [ax, az] = poly[i];
@@ -166,7 +180,14 @@ export class CityBlocks {
         const f1 = (k + 1) / bays;
         const P = (f: number, yy: number): [number, number, number] => [ax + (bx - ax) * f, yy, az + (bz - az) * f];
         const Q = (f: number, yy: number): [number, number, number] => [cx + (dx - cx) * f, yy, cz + (dz - cz) * f];
-        this.quad([P(f0, y), P(f1, y), P(f1, y + h), P(f0, y + h)], this.pick(facades), this.pick(style.tints));
+        const cell = this.pick(facades);
+        const tint = this.pick(style.tints);
+        this.quad([P(f0, y), P(f1, y), P(f1, y + h), P(f0, y + h)], cell, tint, facadeUv);
+        const half = len / bays / 2;
+        const mid = (k + 0.5) * half * 2;
+        if (stepped && Math.min(mid, len - mid) >= inset * 0.95 && this.rand() < (style.gableShare ?? 0.6)) {
+          this.steppedGable(P, f0, f1, y + h, rh, [(bz - az) / len, -(bx - ax) / len], inset, cell, tint, roofC, style.gableSplit ?? 0);
+        }
         if (rh > 0) this.quad([P(f0, y + h), P(f1, y + h), Q(f1, y + h + rh), Q(f0, y + h + rh)], style.roofCell, roofC);
       }
       if (under > 0) this.quad([[ax, y - under, az], [bx, y - under, bz], [bx, y, bz], [ax, y, az]], 'white', 0xb8aa8e);
@@ -188,6 +209,53 @@ export class CityBlocks {
       this.chimney(ex + ((mx - ex) / dl) * inn, y + h + rh, ez + ((mz - ez) / dl) * inn, [(mx - ex) / dl, (mz - ez) / dl], style.chimneyColor ?? 0xb0745a, 1.6 + this.rand());
     }
     this.count++;
+  }
+
+  /** Pignon à redents d'une travée et son toit en pénétration dans le pan principal. */
+  private steppedGable(
+    P: (f: number, y: number) => [number, number, number],
+    f0: number,
+    f1: number,
+    y: number,
+    rh: number,
+    inward: XZ,
+    inset: number,
+    cell: string,
+    tint: number,
+    roofC: number,
+    split: number,
+  ): void {
+    const N = 4;
+    const fm = (f0 + f1) / 2;
+    for (let k = 0; k < N; k++) {
+      const s = 1 - k / N;
+      const a = fm + (f0 - fm) * s;
+      const b = fm + (f1 - fm) * s;
+      const y0 = y + (rh * k) / N;
+      const y1 = y + (rh * (k + 1)) / N + (k === N - 1 ? 0.5 : 0.12);
+      const v = (q: number): number => split + (1 - split) * (q / N);
+      this.quad([P(a, y0), P(b, y0), P(b, y1), P(a, y1)], cell, tint, [0.5 - s / 2, v(k), 0.5 + s / 2, v(k + 1)]);
+    }
+    const apex = P(fm, y + rh);
+    const back: [number, number, number] = [apex[0] + inward[0] * inset, apex[1], apex[2] + inward[1] * inset];
+    this.c.setHex(roofC).multiplyScalar(0.9);
+    const c = this.c.getHex();
+    this.tri(P(f0, y), apex, back, c);
+    this.tri(P(f1, y), back, apex, c);
+  }
+
+  /** Plus petite dimension d'un polygone convexe (distance minimale entre appuis parallèles à une arête). */
+  private thickness(poly: ReadonlyArray<XZ>): number {
+    let best = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, az] = poly[i];
+      const [bx, bz] = poly[(i + 1) % poly.length];
+      const l = Math.hypot(bx - ax, bz - az) || 1;
+      let w = 0;
+      for (const [x, z] of poly) w = Math.max(w, Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l);
+      best = Math.min(best, w);
+    }
+    return best;
   }
 
   /** Maison : façade vers `yaw` (+z local), pignons habillés, toit à deux pans (faîtage parallèle à la rue). */
