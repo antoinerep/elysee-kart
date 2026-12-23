@@ -34,7 +34,7 @@ describe('Rome v2 — bâti, petit centre, monuments, ambiance', () => {
     expect(town?.isMesh).toBe(true);
     expect((town as THREE.InstancedMesh | undefined)?.isInstancedMesh).toBeFalsy();
     expect(track.root.getObjectByName('romeBuildings')).toBeUndefined();
-    const full = track.palazzi.filter((p) => p.detail === 'full');
+    const full = track.palazzi;
     expect(full.length).toBeGreaterThan(60);
     // variété d'enduits romains (ocre, Sienne, rose, pompéien…)
     expect(new Set(full.map((p) => p.facade)).size).toBeGreaterThanOrEqual(6);
@@ -49,11 +49,9 @@ describe('Rome v2 — bâti, petit centre, monuments, ambiance', () => {
       }
       if (cut.locate(p.x, p.z) && cut.u > 0 && cut.u < cut.len) expect(Math.abs(cut.v)).toBeGreaterThan(cut.halfWidth);
     }
-    // la façade sur rue regarde la piste (sauf palazzi de la piazza, tournés vers la fontaine)
-    const piazzaSet = new Set(track.trastevere.palazzi);
+    // la façade sur rue regarde la piste
     for (const p of full) {
-      if (piazzaSet.has(p)) continue;
-      const n = new THREE.Vector3(Math.sin(p.rotY), 0, Math.cos(p.rotY)).multiplyScalar(p.street);
+      const n = new THREE.Vector3(Math.sin(p.rotY), 0, Math.cos(p.rotY));
       const face = new THREE.Vector3(p.x, 0, p.z).addScaledVector(n, p.d / 2);
       expect(Math.abs(sp.lateralOf(face.x, face.z))).toBeLessThan(Math.abs(sp.lateralOf(p.x, p.z)));
     }
@@ -100,15 +98,63 @@ describe('Rome v2 — bâti, petit centre, monuments, ambiance', () => {
     expect(sun.r).toBeGreaterThan(sun.b); // lumière chaude
   });
 
-  it('budget : ≤ 150 k triangles, ≤ 30 maillages (variante miroir comprise)', () => {
+  it('budget : < 170 k triangles, ≤ 34 maillages comme Londres (décor en secteurs, dessinés seulement s’ils sont visibles), miroir compris', () => {
     const base = triangles(track.root);
     // eslint-disable-next-line no-console
     console.info(`[rome v2] ${base.meshes} maillages, ${Math.round(base.tris)} triangles`);
-    expect(base.tris).toBeLessThanOrEqual(150_000);
-    expect(base.meshes).toBeLessThanOrEqual(30);
+    expect(base.tris).toBeLessThan(170_000);
+    expect(base.meshes).toBeLessThanOrEqual(34);
     const mirror = mirrorTrack(createTrack());
     const mt = triangles(mirror.root);
-    expect(mt.tris).toBeLessThanOrEqual(150_000);
+    expect(mt.tris).toBeLessThan(170_000);
     expect(mt.meshes).toBe(base.meshes);
+  });
+});
+
+describe('Rome — ville continue', () => {
+  const v = new THREE.Vector3();
+  const each = (prefix: string, fn: (x: number, y: number, z: number) => void): number => {
+    let n = 0;
+    track.root.updateMatrixWorld(true);
+    track.root.traverse((o) => {
+      const m = o as THREE.InstancedMesh;
+      if (!m.isMesh || !m.name.startsWith(prefix)) return;
+      n++;
+      if (m.isInstancedMesh) {
+        const e = m.instanceMatrix.array;
+        for (let i = 0; i < m.count; i++) {
+          v.set(e[i * 16 + 12], e[i * 16 + 13], e[i * 16 + 14]).applyMatrix4(m.matrixWorld);
+          fn(v.x, v.y, v.z);
+        }
+      } else {
+        const p = m.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++) fn(p.getX(i), p.getY(i), p.getZ(i));
+      }
+    });
+    return n;
+  };
+  const nearest = (prefix: string, minY = -Infinity): number => {
+    let d = Infinity;
+    each(prefix, (x, y, z) => { if (y > minY) d = Math.min(d, Math.abs(sp.lateralOf(x, z))); });
+    return d;
+  };
+
+  it('façades, arbres et passants restent derrière les murs de piste', () => {
+    // le plus proche : le mur de soutènement de la rampe du château, bas, côté fleuve
+    expect(nearest('romeTown', 0.5)).toBeGreaterThan(W + 0.9);
+    expect(nearest('romeTown', 6)).toBeGreaterThan(W + 1.5);
+    for (const t of ['romePines', 'romeCypresses', 'romePlaneTrees']) expect(nearest(t), t).toBeGreaterThan(W + 0.9);
+    expect(nearest('passants:')).toBeGreaterThan(W + 0.7);
+    expect(track.ville.people).toBeGreaterThan(300);
+    expect(track.ville.houses).toBeGreaterThan(80);
+    expect(track.ville.blocks).toBeGreaterThan(80);
+  });
+
+  it('le couloir du Forum reste dégagé : ni façade, ni arbre, ni passant', () => {
+    const cut = track.forumCut;
+    let inside = 0;
+    for (const n of ['romeTown', 'romePines', 'romeCypresses', 'romePlaneTrees', 'passants:'])
+      each(n, (x, y, z) => { if (y > -0.5 && cut.locate(x, z) && cut.u > 0 && cut.u < cut.len && Math.abs(cut.v) < cut.halfWidth + 1) inside++; });
+    expect(inside).toBe(0);
   });
 });

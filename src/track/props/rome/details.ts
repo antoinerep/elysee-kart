@@ -315,6 +315,8 @@ export interface RomeDetailsInput {
   /** Plage d'abscisse curviligne (m, sur la spline) d'une séquence du tracé (cf. ROME_SEGMENTS). */
   sRange: (tag: string) => [number, number];
   rand: () => number;
+  /** Hauteur du sol visible de la ville. */
+  groundY(x: number, z: number): number;
   /** v2 — Emprises des immeubles de rue (centre, rotation Y, largeur sx × hauteur sy × profondeur sz). */
   buildings?: ReadonlyArray<{ x: number; y: number; z: number; rotY: number; sx: number; sy: number; sz: number }>;
 }
@@ -396,7 +398,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
           const lat = Math.abs(sp.lateralOf(x, z));
           if (!best || lat < best.lat) best = { x, z, lat, sg };
         }
-        if (!best || best.lat > W + 2.6 || scl.x < 9) continue;
+        if (!best || best.lat > W + 6 || scl.x < 9) continue;
         const s = sOf(best.x, best.z);
         if (!inOldTown(s)) continue;
         const ry = Math.atan2(zAx.x * best.sg, zAx.z * best.sg);
@@ -412,7 +414,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       const fx = c.x + Math.sin(c.ry) * 1.0;
       const fz = c.z + Math.cos(c.ry) * 1.0;
       if (Math.abs(sp.lateralOf(fx, fz)) < W + 0.5) continue;
-      const y = Math.max(-0.2, sp.terrainHeight(c.x, c.z) - 0.05);
+      const y = inp.groundY(c.x, c.z);
       const m = placeAt(c.x, y, c.z, c.ry);
       if (k % 2 === 0) {
         gelateria(kit, m, c.w);
@@ -479,7 +481,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       const side = nasoni % 2 === 0 ? 1 : -1;
       const sp2 = placer.search(s, Math.min(s1, s + 12), 3, side, [0.6, 1.4, 2.4], 0.7, 0.8);
       if (!sp2) continue;
-      const y = sp.terrainHeight(sp2.x, sp2.z) - 0.05;
+      const y = inp.groundY(sp2.x, sp2.z);
       nasone(kit, placeAt(sp2.x, y, sp2.z, sp2.ry));
       placer.claim('nasone', sp2.x, sp2.z, 0.7, 0.8, sp2.ry, y);
       nasoni++;
@@ -495,7 +497,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
     for (const side of [1, -1]) {
       const r = placer.search(s0 + 4, s1 - 4, 4, side, [1.5, 3, 5, 8, 11], 16.4, 10.4);
       if (!r) continue;
-      const y = sp.terrainHeight(r.x, r.z) - 0.05;
+      const y = inp.groundY(r.x, r.z);
       cats += torreArgentina(kit, placeAt(r.x, y, r.z, r.ry), rand);
       placer.claim('torre-argentina', r.x, r.z, 16.4, 10.4, r.ry, y);
       ruins++;
@@ -511,7 +513,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
     for (const side of [1, -1]) {
       const r = placer.search(s0 + 3, s1 - 3, 3, side, [0.6, 1.5, 3, 5], 8.6, 4.8);
       if (!r) continue;
-      const y = sp.terrainHeight(r.x, r.z) - 0.05;
+      const y = inp.groundY(r.x, r.z);
       const m = placeAt(r.x, y, r.z, r.ry);
       trattoriaTerrace(kit, m);
       placer.claim('trattoria', r.x, r.z, 8.6, 4.8, r.ry, y);
@@ -535,7 +537,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       while (s < s1 - 3 && perSide < 2 && fiatList.length < 10) {
         const c = placer.search(s, s1 - 3, 2.5, side, [2.5, 3.5, 1.5, 5], 1.6, 3.2, true);
         if (!c) break;
-        const y = sp.terrainHeight(c.x, c.z) - 0.02;
+        const y = inp.groundY(c.x, c.z);
         const flip = rand() < 0.5 ? Math.PI : 0;
         fiatList.push({ x: c.x, y, z: c.z, ry: c.ry + flip, color: PASTELS[fiatList.length % PASTELS.length] });
         placer.claim('fiat500', c.x, c.z, 1.6, 3.2, c.ry, y, 0.6);
@@ -546,7 +548,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
           const sv = c.s + 3 + k * 1.1;
           const vs = placer.search(sv, sv + 0.5, 0.5, side, [2.5, 1.5, 3.5], 0.9, 2.0);
           if (!vs) continue;
-          const vy = sp.terrainHeight(vs.x, vs.z) - 0.02;
+          const vy = inp.groundY(vs.x, vs.z);
           vespaList.push({ x: vs.x, y: vy, z: vs.z, ry: vs.ry + (rand() - 0.5) * 0.5, color: VESPA[vespaList.length % VESPA.length] });
           placer.claim('vespa', vs.x, vs.z, 0.9, 2.0, vs.ry, vy, 0.1);
           v++;

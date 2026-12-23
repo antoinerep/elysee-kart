@@ -573,7 +573,9 @@ export const NET_HISTORY_TICKS = 128;
 export const NET_INTERP_DELAY = 0.1;
 export const NET_EXTRAPOLATE_MAX = 0.15;
 /** Sans paquet pendant NET_TIMEOUT s : client → bot (hôte) ; hôte → « Dissolution » (client). */
-export const NET_TIMEOUT = 3;
+export const NET_TIMEOUT = 7;
+/** Au-delà de ce trou (s) entre deux vérifications, c'est notre page qui était figée, pas l'autre poste. */
+export const NET_STALL_MIN = 1;
 /** Départ synchronisé : feux lancés NET_START_DELAY s après l'ordre de l'hôte (horloge de l'hôte). */
 export const NET_START_DELAY = 2;
 /** Ping : période (s), seuils d'affichage (ms). */

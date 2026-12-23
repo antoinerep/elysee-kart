@@ -6,9 +6,10 @@
  * brune/jaune (maisons géorgiennes), pierre dorée (Parlement), verre bleuté (City) ; ciel gris laiteux.
  */
 import * as THREE from 'three';
-import type { PropKit as Kit } from '../hambourg/kit';
+import { GeometryBatch } from '../../TrackBuilder';
+import { PropKit as BaseKit, type PropKit as Kit } from '../hambourg/kit';
 
-export { PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
+export { filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
 export { distToPolyline, whiteVertexColors } from '../berlin/kit';
 
 export const LON = {
@@ -75,4 +76,126 @@ export function lowDome(k: Kit, x: number, y: number, z: number, r: number, h: n
   _lm.compose(_lp.set(x, y, z), _lq.identity(), _ls.set(r, h, r));
   if (parent) _lm.premultiply(parent);
   k.batch.add(ball ? LOW.ball : LOW.dome, _lm, color);
+}
+
+// ---------------------------------------------------------------------------
+// Lot à écriture directe
+// ---------------------------------------------------------------------------
+
+const _nm = new THREE.Matrix3();
+const _col = new THREE.Color();
+/** Primitives dépliées (positions et normales), une fois par géométrie. */
+const flat = new WeakMap<THREE.BufferGeometry, { p: ArrayLike<number>; n: ArrayLike<number> }>();
+
+/**
+ * `GeometryBatch` qui écrit directement dans trois tableaux au lieu de cloner puis fusionner une géométrie par
+ * primitive : même résultat (à l'ordre près), construction ≈ 5 fois plus rapide pour les milliers de petites pièces
+ * de Londres.
+ */
+export class DirectBatch extends GeometryBatch {
+  private P = new Float32Array(1 << 18);
+  private N = new Float32Array(1 << 18);
+  private K = new Float32Array(1 << 18);
+  private n = 0;
+
+  private room(k: number): void {
+    if (this.n + k <= this.P.length) return;
+    const grow = (a: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
+      const b = new Float32Array(Math.max(a.length * 2, this.n + k));
+      b.set(a);
+      return b;
+    };
+    this.P = grow(this.P);
+    this.N = grow(this.N);
+    this.K = grow(this.K);
+  }
+
+  override get isEmpty(): boolean {
+    return this.n === 0;
+  }
+
+  override tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, facing?: THREE.Vector3): void {
+    const ux = b.x - a.x;
+    const uy = b.y - a.y;
+    const uz = b.z - a.z;
+    const vx = c.x - a.x;
+    const vy = c.y - a.y;
+    const vz = c.z - a.z;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    let q = b;
+    let r = c;
+    if (facing && nx * facing.x + ny * facing.y + nz * facing.z < 0) {
+      q = c;
+      r = b;
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+    }
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    this.room(9);
+    const { P, N, K } = this;
+    let i = this.n;
+    for (let k = 0; k < 3; k++, i += 3) {
+      const v = k === 0 ? a : k === 1 ? q : r;
+      P[i] = v.x;
+      P[i + 1] = v.y;
+      P[i + 2] = v.z;
+      N[i] = nx;
+      N[i + 1] = ny;
+      N[i + 2] = nz;
+      K[i] = color.r;
+      K[i + 1] = color.g;
+      K[i + 2] = color.b;
+    }
+    this.n = i;
+  }
+
+  override add(geo: THREE.BufferGeometry, matrix: THREE.Matrix4, color: THREE.Color | number): void {
+    let f = flat.get(geo);
+    if (!f) {
+      const g = geo.index ? geo.toNonIndexed() : geo;
+      if (!g.getAttribute('normal')) g.computeVertexNormals();
+      flat.set(geo, (f = { p: g.getAttribute('position').array, n: g.getAttribute('normal').array }));
+    }
+    const { p, n } = f;
+    const c = typeof color === 'number' ? _col.setHex(color) : color;
+    const m = matrix.elements;
+    const e = _nm.getNormalMatrix(matrix).elements;
+    this.room(p.length);
+    const { P, N, K } = this;
+    const o = this.n;
+    for (let i = 0; i < p.length; i += 3) {
+      const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
+      P[o + i] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      P[o + i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      P[o + i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      const [u, v, w] = [n[i], n[i + 1], n[i + 2]];
+      const a = e[0] * u + e[3] * v + e[6] * w;
+      const b = e[1] * u + e[4] * v + e[7] * w;
+      const d = e[2] * u + e[5] * v + e[8] * w;
+      const l = Math.hypot(a, b, d) || 1;
+      N[o + i] = a / l;
+      N[o + i + 1] = b / l;
+      N[o + i + 2] = d / l;
+      K[o + i] = c.r;
+      K[o + i + 1] = c.g;
+      K[o + i + 2] = c.b;
+    }
+    this.n = o + p.length;
+  }
+
+  override build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of [['position', this.P], ['normal', this.N], ['color', this.K]] as const) g.setAttribute(name, new THREE.BufferAttribute(a.slice(0, this.n), 3));
+    return g;
+  }
+}
+
+export class PropKit extends BaseKit {
+  override readonly batch = new DirectBatch();
 }

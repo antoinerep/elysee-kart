@@ -195,15 +195,3 @@ export function waterDisc(batch: GeometryBatch, parent: THREE.Matrix4, x: number
   }
 }
 
-/** Quad horizontal (décalque au sol / eau) aligné sur les axes, dans un batch. */
-export function flatQuad(batch: GeometryBatch, x0: number, z0: number, x1: number, z1: number, y: number, color: number): void {
-  const c = new THREE.Color(color);
-  batch.quad(
-    new THREE.Vector3(x0, y, z0),
-    new THREE.Vector3(x1, y, z0),
-    new THREE.Vector3(x1, y, z1),
-    new THREE.Vector3(x0, y, z1),
-    c,
-    new THREE.Vector3(0, 1, 0),
-  );
-}

@@ -12,7 +12,16 @@
 import * as THREE from 'three';
 import type { GeometryBatch } from '../../TrackBuilder';
 import { GEO, Kit, ROME, placeY, waterDisc } from './kit';
-import type { PalazzoSpec } from './palazzi';
+
+/** Immeuble qui ferme la place (posé par l'appelant, façades sur toutes les faces). */
+export interface PalazzoSpec {
+  x: number;
+  z: number;
+  rotY: number;
+  w: number;
+  h: number;
+  d: number;
+}
 
 export interface PiazzaInput {
   /** Centre de la fontaine (monde). */
@@ -30,7 +39,7 @@ export interface PiazzaResult {
   exclusions: Array<{ x: number; z: number; r: number }>;
   /** Pins parasols à ajouter à l'InstancedMesh des pins. */
   pines: Array<{ x: number; z: number; scale: number }>;
-  /** Palazzi qui ferment la place (à ajouter au batch de la ville via `addPalazzo`). */
+  /** Palazzi qui ferment la place (posés par `RomeVille.casa`). */
   palazzi: PalazzoSpec[];
   stats: { pavingCells: number };
 }
@@ -152,7 +161,7 @@ export function buildTrastevere(kit: Kit, water: GeometryBatch, ground: Geometry
 
   // ---------------------------------------------------------------- Palazzi qui ferment la place
   const palazzi: PalazzoSpec[] = [];
-  const tryPalazzo = (lx: number, lz: number, w: number, d: number, h: number, rotLocal: number, street: 1 | -1, facade: number): void => {
+  const tryPalazzo = (lx: number, lz: number, w: number, d: number, h: number, rotLocal: number): void => {
     const rotY = inp.rotY + rotLocal;
     const q = new THREE.Quaternion().setFromAxisAngle(up, rotY);
     const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
@@ -161,12 +170,12 @@ export function buildTrastevere(kit: Kit, water: GeometryBatch, ground: Geometry
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) {
       if (!inp.isFree(c.x + ax.x * u * w * 0.5 + az.x * v * d * 0.5, c.z + ax.z * u * w * 0.5 + az.z * v * d * 0.5, 0.8)) return;
     }
-    palazzi.push({ x: c.x, y: -0.2, z: c.z, rotY, w, h, d, facade, roof: C.roof, street, detail: 'full' });
+    palazzi.push({ x: c.x, z: c.z, rotY, w, h, d });
   };
   // ouest (x local +) : façade vers la fontaine (−x local) ; est (x local −) : façade vers +x local
-  tryPalazzo(27, -2, 13, 9, 15, Math.PI / 2, -1, 0xe0a98f);
-  tryPalazzo(27, -16, 11, 9, 17, Math.PI / 2, -1, 0xd9a24e);
-  tryPalazzo(-27, 4, 14, 9, 16, Math.PI / 2, 1, 0xc8743e);
+  tryPalazzo(27, -2, 13, 9, 15, Math.PI / 2);
+  tryPalazzo(27, -16, 11, 9, 17, Math.PI / 2);
+  tryPalazzo(-27, 4, 14, 9, 16, Math.PI / 2);
 
   // ---------------------------------------------------------------- Terrasses de café (parasols)
   const cafe = (lx: number, lz: number, rows: number, color: number): void => {
