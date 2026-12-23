@@ -701,6 +701,7 @@ export class Hud {
     this.cache = freshCache();
     this.ranking.innerHTML = '';
     this.rankShown.length = 0;
+    this.lapShown = -1;
     this.rankRows.length = 0;
     for (let i = 0; i < race.racers.length; i++) this.rankRows.push(el('div', 'hud-rank-row', this.ranking));
     this.powers.reset();

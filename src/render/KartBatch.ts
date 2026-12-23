@@ -26,6 +26,16 @@ interface Part {
   shown: boolean;
 }
 
+/** Copie d'une matrice à la précision de la texture, pour comparer à ce qui y est déjà. */
+class Matrix32 extends THREE.Matrix4 {
+  copy32(m: THREE.Matrix4): this {
+    for (let i = 0; i < 16; i++) this.elements[i] = Math.fround(m.elements[i]);
+    return this;
+  }
+}
+const _m = new THREE.Matrix4();
+const _f = new Matrix32();
+
 /** Un lot de pièces ; suit ses pièces à chaque mise à jour de la scène (donc aussi en écran partagé, replay, photo). */
 class PartBatch extends THREE.BatchedMesh {
   private readonly items: Part[] = [];
@@ -47,9 +57,9 @@ class PartBatch extends THREE.BatchedMesh {
     this.castShadow = shadow;
     if (shadow) this.customDepthMaterial = new THREE.MeshDepthMaterial();
     this.frustumCulled = false;
-    // Caisses : hors champ écartées, les plus proches d'abord (le GPU ne colorie pas ce qu'elles cachent).
-    // Roues : trop légères pour que ce tri se rembourse ; leur liste ne change que si un kart s'estompe.
-    this.sortObjects = this.perObjectFrustumCulled = shadow;
+    // Ni tri ni rejet par pièce : la liste de dessin partirait au GPU en pleine passe d'affichage, à chaque image.
+    this.sortObjects = false;
+    this.perObjectFrustumCulled = false;
     for (const g of geos.keys()) geos.set(g, this.addGeometry(indexedOf(g)));
     for (const [mesh, root] of meshes) this.items.push({ mesh, root, id: this.addInstance(geos.get(mesh.geometry) as number), shown: true });
   }
@@ -65,8 +75,20 @@ class PartBatch extends THREE.BatchedMesh {
         p.shown = show;
         this.setVisibleAt(p.id, show);
       }
-      if (show) this.setMatrixAt(p.id, p.mesh.matrixWorld);
+      if (!show) continue;
+      // Inchangée (2e vue de l'écran partagé, pause) : rien à renvoyer au GPU.
+      this.getMatrixAt(p.id, _m);
+      if (!_m.equals(_f.copy32(p.mesh.matrixWorld))) this.setMatrixAt(p.id, p.mesh.matrixWorld);
     }
+  }
+
+  /**
+   * Envoie les matrices avant toute passe de dessin. Laissées à three, elles partiraient au premier usage, au milieu de
+   * la passe d'affichage : le GPU doit alors l'interrompre, enregistrer l'image et la recharger.
+   */
+  upload(renderer: THREE.WebGLRenderer): void {
+    const t = (this as unknown as { _matricesTexture: THREE.Texture | null })._matricesTexture;
+    if (t) renderer.initTexture(t);
   }
 
   override dispose(): this {
@@ -90,7 +112,7 @@ export class KartBatch {
   readonly root = new THREE.Group();
   private readonly batches: PartBatch[];
 
-  constructor(karts: readonly Batchable[]) {
+  constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[]) {
     this.root.name = 'kart-batch';
     for (const k of karts) k.setBatched(true);
     this.batches = [
@@ -98,9 +120,15 @@ export class KartBatch {
       new PartBatch('kart-wheels', karts.flatMap((k) => k.wheelParts.map((m) => [m, k.root] as const)), false),
     ];
     this.root.add(...this.batches);
+    scene.add(this.root);
+    // Appelé par three une fois les matrices à jour et avant les ombres.
+    scene.onBeforeRender = (renderer) => {
+      for (let i = 0; i < this.batches.length; i++) this.batches[i].upload(renderer);
+    };
   }
 
   dispose(): void {
+    this.scene.onBeforeRender = () => undefined;
     for (const b of this.batches) b.dispose();
     this.root.removeFromParent();
   }

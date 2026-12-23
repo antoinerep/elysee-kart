@@ -815,8 +815,7 @@ export class Game {
     }
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
-    this.kartBatch = new KartBatch(this.models);
-    this.scene.add(this.kartBatch.root);
+    this.kartBatch = new KartBatch(this.scene, this.models);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.cameraRig.attach(this.race.playerKart);

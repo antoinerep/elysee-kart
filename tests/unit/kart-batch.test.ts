@@ -10,8 +10,7 @@ function setup(n = 3): { scene: THREE.Scene; models: KartModel[]; batch: KartBat
   const scene = new THREE.Scene();
   const models = CHARACTERS.slice(0, n).map((c, i) => new KartModel(c, { outline: i === 0 }));
   for (const m of models) scene.add(m.root);
-  const batch = new KartBatch(models);
-  scene.add(batch.root);
+  const batch = new KartBatch(scene, models);
   const [bodies, wheels] = batch.root.children as THREE.BatchedMesh[];
   return { scene, models, batch, bodies, wheels };
 }
@@ -79,9 +78,22 @@ describe('lot des karts', () => {
     expect(wheels.castShadow).toBe(false);
   });
 
+  it('matrices renvoyées au GPU seulement si un kart a bougé', () => {
+    const { scene, models, bodies } = setup();
+    const tex = (bodies as unknown as { _matricesTexture: THREE.Texture })._matricesTexture;
+    models[0].root.position.set(0.1, 0.2, 0.3);
+    scene.updateMatrixWorld();
+    const v = tex.version;
+    scene.updateMatrixWorld();
+    expect(tex.version).toBe(v);
+    models[0].root.position.x += 0.01;
+    scene.updateMatrixWorld();
+    expect(tex.version).toBeGreaterThan(v);
+  });
+
   it('même pilote deux fois : géométrie partagée ; tous les triangles sont là', () => {
     const models = [new KartModel(CHARACTERS[0]), new KartModel(CHARACTERS[0])];
-    const batch = new KartBatch(models);
+    const batch = new KartBatch(new THREE.Scene(), models);
     const bodies = batch.root.children[0] as THREE.BatchedMesh;
     const tris = models[0].bodyParts.reduce((a, m) => a + m.geometry.getAttribute('position').count / 3, 0);
     expect((bodies.geometry.index as THREE.BufferAttribute).count / 3).toBe(tris);
