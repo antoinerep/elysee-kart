@@ -185,9 +185,54 @@ deux versions ont baissé leur qualité, ce qui tire les minimums vers le bas.
   du plafond à 1,25. Les ombres seules, en « Haute », donnent un résultat trop dispersé pour être chiffré (−29 à +14 %).
 - Processeur : aucun gain démontré, les écarts sont dans la dispersion.
 
+# Énergie, passe 3 : le téléphone (23/12/2026)
+
+## Où partait le processeur
+Trace Chrome du fil principal en course (Paris, iPhone 13 émulé, processeur ×4) : 460 ms/s, dont
+- **l'interface, environ 165 ms/s.** `textContent =` remplaçait le nœud du chrono à chaque image, et ce changement de
+  structure faisait réévaluer les règles CSS `:has()` : style recalculé pour 25 éléments, menus cachés compris (86 ms/s) ;
+- **le rendu, environ 180 ms/s** pour 146 draw calls : 73 pour les karts (hors visages et contour), 19 pour des groupes
+  d'objets vides.
+La passe 2 croyait l'interface négligeable : le profil JavaScript ne montre pas le travail natif qu'elle déclenche.
+
+## Livré
+1. **HUD** : texte écrit dans le nœud existant (`src/ui/dom.ts` ; à utiliser pour tout texte qui change souvent), chrono à
+   20 écritures par seconde, mini-classement réécrit ligne par ligne, plus de parcours de la page (`querySelector`) ni de
+   mise en page forcée (`innerHeight`) à chaque image. Recalcul de style : 86 → 4 ms/s.
+2. **Karts en 3 draw calls** (`src/render/KartBatch.ts`) : caisses, corps, têtes et roues passent par deux `BatchedMesh`
+   qui recopient les matrices des pièces animées. Géométries et matériau inchangés, sommets communs partagés. Visage et
+   contour du joueur restent à part ; un kart estompé ou éliminé reprend ses propres pièces. Fantôme, aperçus et Atelier
+   ne passent pas par le lot. Les matrices partent au GPU avant toute passe de dessin (`upload`) : laissées à three, elles
+   partaient au milieu de la passe d'affichage (GPU : 5 à 8 % de plus, sans doute parce que la passe est interrompue). Aucun modèle simplifié au loin : inutile, les pièces ne coûtent plus de draw call.
+3. **Groupes d'objets vides** écartés par leur couche (`EmptyPools`), y compris ceux des futurs objets.
+4. **Antialias** coupé en Basse et en économie de batterie, au lancement suivant (WebGL le fixe à la création).
+5. **Temps GPU sans extension** : barrière `fenceSync` sur Safari et Firefox (`GpuTimer.ts`). L'extension de Chrome est
+   bien disponible sans option de lancement (Chrome 159, macOS). Barrière contre chronomètre dans Chrome, de pixelRatio
+   0,85 à 3 : 3,4 contre 2,0 ms ; 5,1 / 2,7 ; 7,3 / 6,7 ; 10,4 / 7,6. C'est une borne haute, la qualité baisse donc un peu
+   plus tôt. WebKit : 1,6 → 2,6 → 3,5 → 5,7 ms sur la même plage. Firefox non testé (non installé).
+
+## Avant / après
+Médianes [min à max], versions alternées dans la même session, machine partagée (charge médiane 6 à 7, pointes à 40),
+qualité figée à ×1,25, 60 images par seconde des deux côtés. Aucun passage écarté. Fil principal = JavaScript, style,
+mise en page et préparation de l'affichage, en ms par seconde réelle.
+
+| Téléphone émulé (processeur ×4), 8 karts | Avant | Après | Écart médian par paire | Paires à −25 % ou mieux |
+|---|---|---|---|---|
+| Paris, fil principal | 361 [225-633] | 229 [116-437] | −38 % | 13 sur 16 |
+| Monistrol, fil principal | 366 [246-662] | 235 [137-407] | −37 % | 13 sur 16 |
+| Lyon, fil principal | 453 [324-653] | 200 [139-342] | −48 % | 7 sur 7 |
+| Paris / Monistrol / Lyon, JavaScript seul | 215 / 212 / 244 | 170 / 171 / 142 | −20 / −20 / −36 % | |
+| Paris / Monistrol / Lyon, GPU | 97 / 108 / 99 | 94 / 106 / 94 | −4 / −2 / −5 % | |
+
+| Mac, qualité Auto (4 paires, charge 8 à 18) | Avant | Après | Écart médian par paire |
+|---|---|---|---|
+| Paris, fil principal | 147 [119-163] | 102 [98-105] | −28 % |
+| Écran partagé, fil principal | 160 [137-196] | 127 [90-141] | −27 % |
+
+GPU du Mac : pas d'écart net (+5 % à Paris, −2 % en écran partagé, dans la dispersion). Écran titre et pause : pas d'écart net (2 ou 3 passages, avant le dernier commit).
+Draw calls à 8 karts, téléphone émulé : Paris 146 → 55 en moyenne (79 au plus), Lyon 143 → 50 (85 au plus).
+
 ## À suivre
-- Processeur sur téléphone : les 2/3 du temps de jeu sont l'envoi des draw calls à WebGL (≈ 215 ms/s sur 300 à ×4), les
-  bots et la physique ≈ 30, le HUD et la minimap moins de 10. Le levier est donc le nombre de draw calls (karts : 6 chacun,
-  deux fois avec les ombres), pas le HUD.
-- Antialias : ne se change pas à chaud ; à choisir au chargement pour « Basse » et l'économie de batterie.
-- Une texture est renvoyée au GPU à chaque image (≈ 10 ms/s sur téléphone) : à identifier.
+- Visages (8) et étiquettes (7) : une texture chacun ; un atlas commun les ramènerait à 2 draw calls.
+- Circuit : 21 draw calls à Paris (+ 7 d'ombres), chacun avec son matériau, donc les plus chers. À voir côté circuits.
+- `:has()` sur `html` et `#hud` : chaque changement de structure du HUD reste coûteux ; préférer une classe posée en JS.
