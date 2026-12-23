@@ -119,19 +119,6 @@
   .workshop .ws-arrow, .workshop .ws-btn, .workshop .ws-tab, .workshop .ws-slot { min-height: 44px; min-width: 44px; }
 }
 
-/* Écran « Choisis ton pilote » : cartes des pilotes perso + carte « + Mon pilote ». */
-.perso-card {
-  padding: clamp(3px, 0.8dvh, 6px); border-radius: 10px; background: rgba(255, 255, 255, 0.08); border: 3px dashed rgba(255, 255, 255, 0.55);
-  cursor: pointer; font-style: normal; touch-action: manipulation; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
-}
-.perso-card.selected { border-color: #ffd23f; border-style: solid; background: rgba(255, 210, 63, 0.18); transform: translateY(-3px); }
-.perso-card.taken { opacity: 0.45; position: relative; }
-.perso-card .perso-face { display: flex; align-items: center; justify-content: center; height: clamp(20px, 6dvh, 54px); width: 100%; border-radius: 8px; border: 2px solid #fff; }
-.perso-card .perso-face canvas { height: 100%; width: auto; aspect-ratio: 1; border-radius: 50%; }
-.perso-card .char-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.perso-card .perso-tag { color: #ffd23f; font-weight: 900; }
-.char-detail .perso-edit { color: #fff; font: 800 14px system-ui, sans-serif; margin-left: 8px; min-height: 32px; padding: 2px 10px; cursor: pointer; }
-.perso-new .perso-face { border-style: dashed; font: 900 clamp(16px, 3dvh, 26px) system-ui, sans-serif; color: #ffd23f; }
 .rec-perso { font-size: 10px; font-weight: 900; color: #10132a; background: #ffd23f; border-radius: 5px; padding: 0 4px; margin-left: 4px; }
 /* Bouton « Atelier » du titre : petit, dans la rangée des modes. */
 .overlay.title .title-modes .workshop-btn {
@@ -140,7 +127,5 @@
 }
 .overlay.title .title-modes .workshop-btn.selected { background: #ef4135; border-style: solid; transform: scale(1.05); }
 @media (max-height: 500px) {
-  .perso-card .perso-face { height: 18px; }
-  .perso-card .char-name { font-size: 10px; }
   .overlay.title .title-modes .workshop-btn { font-size: 13px; padding: 0.2em 0.6em; }
 }

@@ -19,10 +19,10 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-card')).toHaveCount(16);
     await expect(page.locator('.char-card .char-name', { hasText: 'Bertrand' })).toHaveCount(0);
-    const riner = page.locator('.char-card', { hasText: 'Teddy Riner' });
+    const riner = page.locator('.char-card', { hasText: 'Riner' });
     await expect(riner).toHaveCount(1);
     await riner.hover();
-    await expect(page.locator('.cd-quote')).toContainText('Ippon !');
+    await expect(page.locator('.char-detail .cd-quote')).toContainText('Ippon !');
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'test-results/roster.png' });
     expect(errors).toEqual([]);
@@ -80,7 +80,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     const idx = await page.locator('.char-card .char-name').allTextContents();
     const macron = idx.findIndex((n) => n.includes('Macron'));
     await page.locator('.char-card').nth(macron).hover();
-    await expect(page.locator('.cd-quote')).toContainText('For Sure !');
+    await expect(page.locator('.char-detail .cd-quote')).toContainText('For Sure !');
     await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', skipCountdown: true }));
     await page.evaluate(() => window.__game!.race.ctx.emit({ type: 'signature', racerId: 0 }));
     await expect(page.locator('.hud-popup')).toContainText('FOR SURE');

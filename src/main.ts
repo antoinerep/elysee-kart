@@ -23,7 +23,7 @@ import { FeedbackLauncher, type FeedbackDebug } from './feedback/launcher';
 import { parseVariantTrackId } from './track/variants/ids';
 import { AboutPanel } from './ui/AboutPanel';
 import type { WorkshopDebug } from './ui/Workshop';
-import type { CustomDriverData } from './core/types';
+import type { CharacterDef, CustomDriverData } from './core/types';
 import { customDriverToCode, encodeCustomDriver } from './custom/codec';
 import { customCharacterList } from './data/characters';
 import { attachGlideAudio } from './audio/glideAudio';
@@ -51,6 +51,7 @@ export interface GameDebugApi {
   /** En ligne (src/net) : rôle, pairs, ping, octets/s, état du pilote de course ; `ui` = écran du salon. */
   readonly net: Record<string, unknown>;
   lobby: LobbyUI;
+  setRoster(base: readonly CharacterDef[], customs?: readonly CharacterDef[]): void;
   game: Game;
   /** Grand Prix (src/grandprix) : coupe, manche, général, écrans ouverts ; `finishRace()` termine la manche (tests). */
   readonly gp: Record<string, unknown> & { finishRace(): void };
@@ -381,6 +382,12 @@ window.__game = {
     return lobby.debug();
   },
   lobby,
+  /** Tests : écran de choix et salon avec d'autres pilotes (tests/e2e/helpers/fakeDrivers.ts). Affichage seul. */
+  setRoster: (base, customs) => {
+    game.menus.setRoster(base);
+    game.menus.setCustomCharacters(customs ?? []);
+    lobby.setRoster(base);
+  },
   game,
   get analytics() {
     return analyticsUi.debug();

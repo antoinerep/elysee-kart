@@ -181,21 +181,6 @@ body.mk-mobile .title-box table { display: none; }
   body.mk-mobile .menu-box { padding: 8px 12px; width: 96vw; }
   body.mk-mobile .menu-box h2 { font-size: 22px; margin: 0 0 6px; }
   body.mk-mobile .menu-hint { display: none; }
-  body.mk-mobile .char-grid { gap: 4px; }
-  body.mk-mobile .char-card { padding: 3px; border-width: 2px; }
-  body.mk-mobile .char-swatch { height: 24px; }
-  body.mk-mobile .char-name { font-size: 10px; min-height: 0; margin-top: 2px; }
-  body.mk-mobile .char-cat { display: none; }
-  body.mk-mobile .char-bottom { margin-top: 6px; gap: 10px; }
-  body.mk-mobile .char-preview { width: 150px; height: 110px; }
-  body.mk-mobile .char-detail { font-size: 11px; }
-  body.mk-mobile .cd-head b { font-size: 17px; }
-  body.mk-mobile .cd-body { gap: 10px; margin-top: 2px; }
-  body.mk-mobile .cd-stats { min-width: 0; }
-  body.mk-mobile .stat { margin: 1px 0; }
-  body.mk-mobile .stat span { width: 82px; }
-  body.mk-mobile .stat-bar i { width: 16px; height: 8px; }
-  body.mk-mobile .cd-sig-name { font-size: 14px; }
   body.mk-mobile .track-list { gap: 6px; padding: 2px; }
   body.mk-mobile .track-card { padding: 6px; }
   body.mk-mobile .track-city { font-size: 15px; }

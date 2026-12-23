@@ -5,17 +5,16 @@
  */
 import type { CharacterDef, Difficulty, TrackVariantId } from '../core/types';
 import type { MenuAction } from '../core/Input';
-import { hexColor } from './Hud';
 import './menus.css';
-import { signatureIconSvg } from './sigIcons';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { adviceHtml, bindingsFor, keyLabel, onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
 import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
-import { findCharacter } from '../data/characters';
-import { portraitElement } from './Workshop';
+import { familyName, findCharacter } from '../data/characters';
+import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
+import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
 import {
@@ -40,16 +39,6 @@ import {
   TUTORIAL_PROMPT,
   type EntryText,
 } from './menuTexts';
-
-/** Luminance relative approchée (0..1) d'une couleur 0xRRGGBB. */
-function luma(c: number): number {
-  return (0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)) / 255;
-}
-
-/** Couleur du nom sur fond sombre : la plus claire des teintes de parti (body / accent). */
-function nameColor(body: number, accent: number): number {
-  return luma(accent) >= luma(body) ? accent : body;
-}
 
 export type MenuScreen = 'title' | HubId | 'character' | 'track' | 'powers' | 'records' | 'battle';
 /** Sous-menus du titre. */
@@ -155,15 +144,14 @@ function onPress(e: HTMLElement, fn: () => void): void {
 }
 /** Au doigt : bouton de validation de l'écran pilote (texte regroupé pour la traduction). */
 const PICK_LABEL = 'Choisir';
-const GRID_COLS = 8;
+const TAP_AGAIN = 'Touche encore pour choisir';
+/** Téléphone en paysage : grille de 5 colonnes à gauche, fiche fixe à droite (même seuil que `driverPicker.css`). */
+const PHONE_QUERY = '(max-height: 500px)';
+const PHONE_COLS = 5;
+/** Aperçu 3D : construit quand la sélection se pose (ms), pas à chaque carte survolée. */
+const PREVIEW_DELAY_MS = 120;
 /** Variantes (agent-track-artist) — index de la ligne « Variante » de l'écran circuit (hors 0..3 existants). */
 const VARIANT_ROW = 4;
-const STAT_LABELS: [keyof CharacterDef['stats'], string][] = [
-  ['speed', 'Vitesse'],
-  ['acceleration', 'Accélération'],
-  ['handling', 'Maniabilité'],
-  ['weight', 'Poids'],
-];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -178,7 +166,7 @@ export class Menus {
   private readonly title: HTMLElement;
   private readonly charScreen: HTMLElement;
   private readonly trackScreen: HTMLElement;
-  private readonly charCards: HTMLElement[] = [];
+  private readonly picker: DriverPicker;
   private readonly charDetail: HTMLElement;
   private readonly trackCards: HTMLElement[] = [];
   private readonly diffButtons: HTMLElement[] = [];
@@ -287,10 +275,10 @@ export class Menus {
 
   /** Pilotes sélectionnables : les 16 du roster puis les pilotes perso (Atelier, `setCustomCharacters`). */
   private characters: CharacterDef[];
-  /** Atelier : cartes des pilotes perso et carte « + Mon pilote » (après la grille du roster, hors `.char-card`). */
-  private readonly persoCards: HTMLElement[] = [];
-  private plusCard: HTMLElement | null = null;
   private baseCount = 0;
+  /** Derniers pilotes validés (J1, J2) : l'écran rouvre dessus. */
+  private lastDrivers: (string | undefined)[] = loadLastDrivers();
+  private previewTimer = 0;
   /** Atelier — ouvrir (null = nouveau pilote, sinon id du pilote perso à modifier). */
   onWorkshop: ((editId: string | null) => void) | null = null;
 
@@ -532,43 +520,28 @@ export class Menus {
 
     // ── Personnage ──
     this.charScreen = el('div', 'overlay menu hidden', root);
-    const cbox = el('div', 'menu-box', this.charScreen);
+    const cbox = el('div', 'menu-box char-box', this.charScreen);
+    this.charBox = cbox;
     // Bouton « Retour » visible (au doigt, Échap n'existe pas).
     this.backButton(cbox);
     this.charTitle = el('h2', '', cbox, 'Choisis ton pilote');
-    // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide. Hors de la boîte : ne défile pas.
-    this.pickButton = el('button', 'menu-btn pick-btn', this.charScreen, PICK_LABEL);
-    this.pickButton.addEventListener('click', () => {
-      this.tapped = '';
-      this.nav('confirm');
-    });
     window.addEventListener('pointerdown', (e) => (this.lastPointer = e.pointerType), true);
-    const grid = el('div', 'char-grid', cbox);
-    characters.forEach((c, i) => {
-      const card = el('div', `char-card${c.unlocked ? '' : ' locked'}`, grid);
-      card.innerHTML = `<div class="char-swatch" style="background:linear-gradient(135deg, ${hexColor(c.colors.body)} 60%, ${hexColor(
-        c.colors.accent,
-      )} 60%)">${c.unlocked ? '' : '<span class="lock">VERROUILLÉ</span>'}</div><div class="char-name">${c.name}</div><div class="char-cat">${c.category}</div>`;
-      card.addEventListener('mouseenter', () => this.selectChar(i));
-      onPress(card, () => this.selectChar(i));
-      card.addEventListener('click', () => {
-        this.selectChar(i);
-        if (this.tapConfirms(`char${i}`)) this.nav('confirm');
-      });
-      this.charCards.push(card);
-    });
-    // Atelier : « + Mon pilote » (les cartes des pilotes perso s'insèrent avant, cf. setCustomCharacters).
-    this.plusCard = el('div', 'perso-card perso-new', grid, '<div class="perso-face">+</div><div class="char-name">Mon pilote</div>');
-    this.plusCard.dataset.testid = 'perso-new';
-    this.plusCard.addEventListener('mouseenter', () => this.selectChar(this.characters.length));
-    onPress(this.plusCard, () => this.selectChar(this.characters.length));
-    this.plusCard.addEventListener('click', () => {
-      this.selectChar(this.characters.length);
-      this.nav('confirm');
+    this.picker = new DriverPicker(cbox, {
+      tag: 'div',
+      cardClass: 'char-card',
+      gridClass: 'char-grid',
+      plus: true,
+      columns: (n) => (window.matchMedia(PHONE_QUERY).matches ? PHONE_COLS : wideColumns(n)),
+      onSelect: (i) => this.selectChar(i),
+      onPick: () => this.confirmChar(),
     });
     const bottom = el('div', 'char-bottom', cbox);
     this.previewCanvas = el('canvas', 'char-preview', bottom);
     this.charDetail = el('div', 'char-detail', bottom);
+    // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide.
+    const pick = el('div', 'char-pick', bottom, `<span class="char-pick-help">${TAP_AGAIN}</span>`);
+    this.pickButton = el('button', 'menu-btn pick-btn', pick, PICK_LABEL);
+    this.pickButton.addEventListener('click', () => this.confirmChar());
     this.charKeys = el('div', 'char-keys hidden', cbox);
     // 2 joueurs : partage de l'écran (haut/bas, gauche/droite, auto) — persisté, aussi réglable en pause.
     this.splitRow = el('div', 'diff-row split-row hidden', cbox, '<span>Partage <small class="kb-only">(<kbd>V</kbd>)</small></span>');
@@ -663,7 +636,8 @@ export class Menus {
     });
     el('p', 'menu-hint', tbox, '<kbd>←</kbd><kbd>→</kbd> choisir · <kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>Entrée</kbd> lancer · <kbd>Échap</kbd> retour');
 
-    this.selectChar(this.charSel);
+    this.picker.setDrivers(characters);
+    this.selectLastDriver(0);
     this.selectTrack(this.trackSel);
     this.selectDiff(this.diffSel);
     this.selectLaps(this.lapSel);
@@ -696,9 +670,28 @@ export class Menus {
     this.players = n >= 2 ? 2 : 1;
     this.charStep = 0;
     this.p1Char = -1;
+    this.picker.setFilter('all');
+    this.selectLastDriver(0);
     this.refreshCharStep();
   }
 
+  /** Montre le dernier pilote validé par ce joueur s'il est jouable (J2 : et libre). */
+  private selectLastDriver(player: number): boolean {
+    const i = this.characters.findIndex((c) => c.id === this.lastDrivers[player]);
+    const ok = i >= 0 && this.characters[i].unlocked && !(player === 1 && i === this.p1Char);
+    if (ok) this.selectChar(i);
+    else if (player === 0) this.selectChar(this.charSel);
+    return ok;
+  }
+
+  private rememberDriver(player: number): void {
+    const id = this.characters[this.charSel].id;
+    this.lastDrivers[player] = id;
+    saveLastDriver(player, id);
+    this.charBox.classList.remove('first-pick');
+  }
+
+  private readonly charBox: HTMLElement;
   private readonly splitRow: HTMLElement;
 
   private refreshSplitRow(): void {
@@ -715,14 +708,10 @@ export class Menus {
     this.charKeys.classList.toggle('hidden', !duo);
     this.splitRow.classList.toggle('hidden', !duo);
     if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">Commandes du joueur ${this.charStep + 1}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
-    this.allCharCards().forEach((c, j) => {
-      const taken = duo && this.charStep === 1 && j === this.p1Char;
-      c.classList.toggle('taken', taken);
-      let badge = c.querySelector('.pick-badge');
-      if (taken && !badge) {
-        badge = el('span', 'pick-badge', c, 'J1');
-      } else if (!taken && badge) badge.remove();
-    });
+    this.charBox.classList.toggle('duo', duo);
+    this.charBox.classList.toggle('first-pick', !this.lastDrivers[0]);
+    const p1 = duo && this.charStep === 1 ? this.characters[this.p1Char] : undefined;
+    this.picker.setTaken((c) => (c === p1 ? 'J1' : null));
   }
 
   show(s: MenuScreen | null): void {
@@ -735,6 +724,7 @@ export class Menus {
     this.powersScreen.classList.toggle('hidden', s !== 'powers');
     this.recordsScreen.classList.toggle('hidden', s !== 'records');
     this.battleScreen.classList.toggle('hidden', s !== 'battle');
+    if (s === 'character') this.picker.open();
     if (s === 'battle') {
       this.battleRow = 0;
       this.renderBattle();
@@ -785,11 +775,8 @@ export class Menus {
         break;
       }
       case 'character': {
-        const n = this.characters.length + 1; // + carte « + Mon pilote »
-        if (a === 'left') this.selectChar((this.charSel + n - 1) % n);
-        else if (a === 'right') this.selectChar((this.charSel + 1) % n);
-        else if (a === 'up') this.selectChar((this.charSel + n - GRID_COLS) % n);
-        else if (a === 'down') this.selectChar((this.charSel + GRID_COLS) % n);
+        if (this.picker.nav(a)) break;
+        if (a === 'confirm') this.confirmChar();
         else if (a === 'back') {
           if (this.players > 1 && this.charStep === 1) {
             // J2 → retour au choix de J1 (sélection replacée sur son pilote)
@@ -803,27 +790,6 @@ export class Menus {
             this.battleMode = false;
             this.show('battle');
           } else this.show(this.players > 1 ? 'party' : 'play');
-        } else if (a === 'confirm' && this.charSel >= this.characters.length) {
-          this.onWorkshop?.(null); // « + Mon pilote » → Atelier
-        } else if (a === 'confirm') {
-          const ok = this.characters[this.charSel].unlocked && !(this.players > 1 && this.charStep === 1 && this.charSel === this.p1Char);
-          if (!ok) this.allCharCards()[this.charSel].animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
-          else if (this.players > 1 && this.charStep === 0) {
-            this.p1Char = this.charSel;
-            this.charStep = 1;
-            this.refreshCharStep();
-            // J2 démarre sur le pilote suivant disponible
-            const n = this.characters.length;
-            for (let d = 1; d < n; d++) {
-              const j = (this.p1Char + d) % n;
-              if (this.characters[j].unlocked) {
-                this.selectChar(j);
-                break;
-              }
-            }
-          } else if (this.gpPick) this.gpPick.onPick(this.selection);
-          else if (this.battleMode) this.start(this.selection);
-          else this.show('track');
         }
         break;
       }
@@ -852,6 +818,37 @@ export class Menus {
         break;
       }
     }
+  }
+
+  /** Valide la carte montrée : pilote (J1 puis J2, puis la suite du mode choisi) ou « + Mon pilote » (Atelier). */
+  private confirmChar(): void {
+    const i = this.charSel;
+    if (i >= this.characters.length) {
+      this.onWorkshop?.(null);
+      return;
+    }
+    if (!this.picker.available(i)) {
+      this.picker.shake(i);
+      return;
+    }
+    this.rememberDriver(this.players > 1 ? this.charStep : 0);
+    if (this.players > 1 && this.charStep === 0) {
+      this.p1Char = i;
+      this.charStep = 1;
+      this.picker.setFilter('all');
+      this.refreshCharStep();
+      // J2 : son dernier pilote, sinon le suivant disponible.
+      if (this.selectLastDriver(1)) return;
+      const n = this.characters.length;
+      for (let d = 1; d < n; d++) {
+        const j = (i + d) % n;
+        if (!this.picker.available(j)) continue;
+        this.selectChar(j);
+        break;
+      }
+    } else if (this.gpPick) this.gpPick.onPick(this.selection);
+    else if (this.battleMode) this.start(this.selection);
+    else this.show('track');
   }
 
   private launch(): void {
@@ -922,7 +919,10 @@ export class Menus {
   private lastRaceSummary(l: MenuSelection): string {
     const name = (id: string | undefined): string => this.characters.find((c) => c.id === id)?.name ?? '';
     // À deux : sans les prénoms, pour que le résumé tienne sur un petit écran.
-    const short = (id: string | undefined): string => (this.characters.find((c) => c.id === id)?.custom ? name(id) : name(id).replace(/^\S+ /, ''));
+    const short = (id: string | undefined): string => {
+      const c = this.characters.find((x) => x.id === id);
+      return c ? familyName(c) : '';
+    };
     const parts = [l.players > 1 ? `${short(l.characterId)} et ${short(l.characterId2)}` : name(l.characterId)];
     if (l.mode === 'battle') parts.push(REPLAY_TEXTS.battle);
     else {
@@ -984,28 +984,17 @@ export class Menus {
 
   private selectChar(i: number): void {
     this.charSel = i;
-    this.pickButton.disabled = i < this.characters.length && (!this.characters[i].unlocked || (this.players > 1 && this.charStep === 1 && i === this.p1Char));
-    this.allCharCards().forEach((c, j) => c.classList.toggle('selected', j === i));
+    this.pickButton.disabled = i < this.characters.length && !this.picker.available(i);
+    this.picker.select(i);
+    window.clearTimeout(this.previewTimer);
+    this.charBox.classList.toggle('on-plus', i >= this.characters.length);
     if (i >= this.characters.length) {
       this.charDetail.innerHTML = `<div class="cd-head"><b style="color:#ffd23f">+ Mon pilote</b> <small>Atelier</small></div>
-        <div class="cd-body"><div>Crée ton propre personnage (visage, coiffure, tenue, accessoire) et ton kart (châssis, couleurs, roues, aileron, capot, fanion), répartis tes points de stats et choisis ton pouvoir. Jusqu’à 4 pilotes perso.</div></div>`;
+        <div class="cd-body"><div class="cd-plus">Crée ton propre personnage (visage, coiffure, tenue, accessoire) et ton kart (châssis, couleurs, roues, aileron, capot, fanion), répartis tes points de stats et choisis ton pouvoir. Jusqu’à 4 pilotes perso.</div></div>`;
       return;
     }
     const c = this.characters[i];
-    let bars = '';
-    for (const [k, label] of STAT_LABELS) {
-      const v = c.stats[k];
-      bars += `<div class="stat"><span>${label}</span><div class="stat-bar">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</div></div>`;
-    }
-    this.charDetail.innerHTML = `
-      <div class="cd-head"><b style="color:${hexColor(nameColor(c.colors.body, c.colors.accent))}">${c.name}</b> <small>${c.status} · ${c.category}</small></div>
-      <div class="cd-body">
-        <div class="cd-stats">${bars}</div>
-        <div class="cd-sig"><div class="cd-sig-name">${c.signature.name} <small>· recharge ${c.signature.cooldown} s</small></div>
-        <div class="cd-sig-short">${signatureIconSvg(c.signature.icon, 32)}<span>${c.signature.short ?? c.signature.name}</span></div><div>${c.signature.description}</div>
-        ${c.catchphrase ? `<div class="cd-quote">« ${c.catchphrase} »</div>` : ''}
-        ${c.unlocked ? '' : '<div class="cd-lock">Verrouillé : à débloquer plus tard.</div>'}</div>
-      </div>`;
+    this.charDetail.innerHTML = driverSheetHtml(c);
     if (c.custom) {
       const edit = el('button', 'diff-btn perso-edit', this.charDetail.querySelector('.cd-head') as HTMLElement, '🔧 Modifier');
       edit.dataset.testid = 'perso-edit';
@@ -1014,7 +1003,8 @@ export class Menus {
         this.onWorkshop?.(c.id);
       });
     }
-    this.onCharacterChange?.(c);
+    if (this.screen === 'character') this.previewTimer = window.setTimeout(() => this.onCharacterChange?.(c), PREVIEW_DELAY_MS);
+    else this.onCharacterChange?.(c);
   }
 
   private selectTrack(i: number): void {
@@ -1193,43 +1183,25 @@ export class Menus {
     return c?.name ?? id;
   }
 
-  /** Cartes de l'écran pilote dans l'ordre de `characters` (roster, pilotes perso) puis « + Mon pilote ». */
-  private allCharCards(): HTMLElement[] {
-    const out = [...this.charCards, ...this.persoCards];
-    if (this.plusCard) out.push(this.plusCard);
-    return out;
+  /** Tests : remplace le roster affiché (écran à 28 pilotes) ; les pilotes perso sont gardés. */
+  setRoster(base: readonly CharacterDef[]): void {
+    const customs = this.characters.slice(this.baseCount);
+    this.baseCount = base.length;
+    this.characters = [...base, ...customs];
+    this.setCustomCharacters(customs);
   }
 
   /**
-   * Atelier — remplace les pilotes perso sélectionnables (cartes avec portrait, étiquette « perso »), avant la carte
-   * « + Mon pilote ». `selectId` : pilote à pré-sélectionner (retour de l'Atelier).
+   * Atelier — remplace les pilotes perso sélectionnables (cartes sur leur propre rangée de la grille).
+   * `selectId` : pilote à pré-sélectionner (retour de l'Atelier).
    */
   setCustomCharacters(defs: readonly CharacterDef[], selectId: string | null = null): void {
     const prevId = this.characters[this.charSel]?.id;
     const p1Id = this.p1Char >= 0 ? this.characters[this.p1Char]?.id : undefined;
-    for (const c of this.persoCards) c.remove();
-    this.persoCards.length = 0;
     this.characters = [...this.characters.slice(0, this.baseCount), ...defs];
-    const grid = this.plusCard?.parentElement;
-    defs.forEach((d, k) => {
-      const i = this.baseCount + k;
-      const card = document.createElement('div');
-      card.className = 'perso-card';
-      card.dataset.testid = 'perso-card';
-      card.dataset.id = d.id;
-      card.innerHTML = `<div class="perso-face" style="background:linear-gradient(135deg, ${hexColor(d.colors.body)} 60%, ${hexColor(d.colors.accent)} 60%)"></div><div class="char-name"></div><div class="char-cat perso-tag">perso</div>`;
-      (card.querySelector('.char-name') as HTMLElement).textContent = d.name;
-      const face = portraitElement(d.id, 40);
-      if (face) (card.querySelector('.perso-face') as HTMLElement).appendChild(face);
-      card.addEventListener('mouseenter', () => this.selectChar(i));
-      onPress(card, () => this.selectChar(i));
-      card.addEventListener('click', () => {
-        this.selectChar(i);
-        if (this.tapConfirms(`char${i}`)) this.nav('confirm');
-      });
-      grid?.insertBefore(card, this.plusCard);
-      this.persoCards.push(card);
-    });
+    this.picker.setDrivers(this.characters.slice(0, this.baseCount), defs);
+    // 1er appel (démarrage) : le dernier pilote validé peut être un pilote perso, inconnu jusqu'ici.
+    if (!selectId && this.screen !== 'character') selectId = this.lastDrivers[0] ?? null;
     if (p1Id) this.p1Char = Math.max(-1, this.characters.findIndex((c) => c.id === p1Id));
     const want = selectId ?? prevId;
     const j = want ? this.characters.findIndex((c) => c.id === want) : -1;

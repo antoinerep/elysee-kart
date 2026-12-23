@@ -26,7 +26,7 @@ for (const vp of [
     await openFeature(page, 'race', 'tap');
     const cards = page.locator('.char-card:not(.locked)');
     for (const i of [0, 5]) {
-      const name = await cards.nth(i).locator('.char-name').innerText();
+      const name = (await cards.nth(i).getAttribute('aria-label'))!; // la carte n'affiche que le nom de famille
       await cards.nth(i).tap();
       await page.waitForTimeout(200);
       expect(await screen(page)).toBe('character');
@@ -78,7 +78,7 @@ test('pilote verrouillé consultable mais jamais validé, « + Mon pilote » en 
   await openFeature(page, 'race', 'tap');
   const locked = page.locator('.char-card.locked').first();
   await locked.tap();
-  await expect(page.locator('.cd-lock')).toBeAttached();
+  await expect(page.locator('.char-detail .cd-lock')).toBeAttached();
   await expect(page.locator('.pick-btn')).toBeDisabled();
   await locked.tap();
   expect(await screen(page)).toBe('character');

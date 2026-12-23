@@ -33,7 +33,7 @@ async function startFrance(page: Page): Promise<void> {
   await expect(page.locator('.gp-menu')).toBeVisible();
   await page.locator('.gp-cup-france').click();
   await expect(page.locator('.char-grid')).toBeVisible();
-  await page.locator('.char-card', { hasText: 'Édouard Philippe' }).click();
+  await page.locator('.char-card', { hasText: 'Philippe' }).click();
   await page.waitForFunction(() => (window.__game!.gp as { racing: boolean }).racing, null, { timeout: 20_000 });
 }
 
@@ -171,8 +171,8 @@ test.describe('Grand Prix', () => {
     await openFeature(page, 'gp');
     await page.locator('.gp-player-btn').nth(1).click();
     await page.locator('.gp-cup-france').click();
-    await page.locator('.char-card', { hasText: 'Édouard Philippe' }).click();
-    await page.locator('.char-card', { hasText: 'Marine Le Pen' }).click();
+    await page.locator('.char-card', { hasText: 'Philippe' }).click();
+    await page.locator('.char-card', { hasText: 'Le Pen' }).click();
     await page.waitForFunction(() => (window.__game!.gp as { racing: boolean }).racing, null, { timeout: 20_000 });
     expect(await page.evaluate(() => window.__game!.split.players)).toBe(2);
     const d = await gp(page);
