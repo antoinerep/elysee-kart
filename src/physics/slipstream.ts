@@ -27,6 +27,8 @@ export interface SlipstreamKart {
   slipstreamActive: boolean;
   slipstreamCooldown: number;
   slipstreamBoostCount: number;
+  /** Mode Coalitions : camp (absent = pas d'équipes). */
+  readonly team?: string;
   applyBoost(duration: number, mult: number): void;
 }
 
@@ -69,12 +71,24 @@ export function updateSlipstream(karts: readonly SlipstreamKart[], dt: number, t
       continue;
     }
     let drafting = false;
-    for (let j = 0; j < karts.length && !drafting; j++) {
-      if (j !== i && inSlipstreamOf(f, karts[j], trackLength)) drafting = true;
+    let fill = T.SLIPSTREAM_FILL_TIME;
+    let near = Infinity;
+    for (let j = 0; j < karts.length; j++) {
+      const o = karts[j];
+      if (j === i || !inSlipstreamOf(f, o, trackLength)) continue;
+      drafting = true;
+      if (f.team === undefined) break;
+      // Coalitions : la charge dépend du kart suivi, c'est-à-dire du plus proche dans le cône.
+      const dx = o.position.x - f.position.x;
+      const dz = o.position.z - f.position.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= near) continue;
+      near = d2;
+      fill = o.team === f.team ? T.TEAM_DRAFT_FILL_TIME : T.SLIPSTREAM_FILL_TIME;
     }
     f.slipstreamActive = drafting;
     if (drafting) {
-      f.slipstreamCharge += dt / T.SLIPSTREAM_FILL_TIME;
+      f.slipstreamCharge += dt / fill;
       if (f.slipstreamCharge >= 1 - 1e-9) {
         f.applyBoost(T.SLIPSTREAM_BOOST_DURATION, T.SLIPSTREAM_BOOST_MULT);
         f.slipstreamCharge = 0;

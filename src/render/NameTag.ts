@@ -8,9 +8,10 @@
  * de haut à l'écran, dans chaque vue de l'écran partagé.
  */
 import * as THREE from 'three';
-import type { CharacterDef } from '../core/types';
+import type { CharacterDef, TeamId } from '../core/types';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { NAME_TAG_HUMAN_MIN_PX, NAME_TAG_MAX_SCALE, NAME_TAG_MIN_PX } from '../physics/tuning';
+import { drawTeamChip } from './teamChip';
 
 /** Repère de dessin (logique) ; la texture est rendue à RES × ce repère. */
 const W = 256;
@@ -24,6 +25,8 @@ export interface NameTagOptions {
   human?: { name: string; color: string };
   /** Bot à distinguer des humains (icône 🤖, style discret). */
   bot?: boolean;
+  /** Mode Coalitions : chevron du camp à la place de la pastille, nom en blanc. */
+  team?: TeamId;
 }
 
 export class NameTag {
@@ -35,6 +38,7 @@ export class NameTag {
   private readonly frame: string | null;
   private readonly icon: string;
   private readonly discreet: boolean;
+  private readonly team: TeamId | undefined;
   private rank = -1;
   /** Taille de base (m) : hauteur ; la largeur vaut 4 × la hauteur (texture 256 × 64). */
   private readonly baseH: number;
@@ -56,6 +60,7 @@ export class NameTag {
     this.frame = opts.human ? opts.human.color : null;
     this.icon = opts.human ? HUMAN_ICON : opts.bot ? BOT_ICON : '';
     this.discreet = !!opts.bot;
+    this.team = opts.team;
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false });
@@ -115,13 +120,16 @@ export class NameTag {
       g.lineWidth = 5;
       g.stroke();
     }
-    g.fillStyle = this.color;
-    g.beginPath();
-    g.arc(30, H / 2, 13, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#fff';
-    g.lineWidth = 3;
-    g.stroke();
+    if (this.team) drawTeamChip(g, this.team, 30, H / 2, 32);
+    else {
+      g.fillStyle = this.color;
+      g.beginPath();
+      g.arc(30, H / 2, 13, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#fff';
+      g.lineWidth = 3;
+      g.stroke();
+    }
     g.textBaseline = 'middle';
     let x = 52;
     if (this.icon) {
@@ -137,7 +145,7 @@ export class NameTag {
     g.strokeStyle = 'rgba(0,0,0,0.92)';
     g.lineWidth = this.discreet ? 4 : 6;
     g.strokeText(txt, x, H / 2 + 1, W - x - 12);
-    g.fillStyle = this.frame ?? (this.discreet ? 'rgba(255,255,255,0.82)' : '#fff');
+    g.fillStyle = this.team ? '#fff' : this.frame ?? (this.discreet ? 'rgba(255,255,255,0.82)' : '#fff');
     g.fillText(txt, x, H / 2 + 1, W - x - 12);
     this.tex.needsUpdate = true;
   }

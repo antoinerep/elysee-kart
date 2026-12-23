@@ -4,6 +4,7 @@ import * as I from '../itemTuning';
 import { box, clamp01, merge, part, popScale, target } from './geo';
 import { TOUCH_APPLIED, type PowerDef } from './types';
 import type { RaceContext, RacerState } from '../../core/types';
+import { allied } from '../../core/teams';
 
 const STRIKE = 0;
 const TOW = 1;
@@ -17,7 +18,7 @@ export function coucouTarget(ctx: RaceContext, r: RacerState): RacerState | null
   const fx = Math.sin(k.yaw);
   const fz = Math.cos(k.yaw);
   for (const o of ctx.racers) {
-    if (o === r || o.finished || ctx.isOut?.(o.id)) continue;
+    if (o === r || o.finished || allied(o, r) || ctx.isOut?.(o.id)) continue;
     let d = o.progress - r.progress;
     if (ctx.arena) {
       const dx = o.kart.position.x - k.position.x;

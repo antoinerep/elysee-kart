@@ -3,6 +3,7 @@
  * séparation au prorata des masses (poids §4.1), impulsion avec petit rebond, perte de vitesse modérée.
  * Zéro allocation : uniquement des scalaires.
  */
+import type { TeamId } from '../core/types';
 import * as T from './tuning';
 
 /** Sous-ensemble du Kart utilisé ici (testable sans piste). */
@@ -18,6 +19,8 @@ export interface CollidableKart {
   readonly untouchable?: boolean;
   /** Fusée : traverse les obstacles mobiles. */
   readonly rocketTime?: number;
+  /** Mode Coalitions : deux alliés se séparent sans rebond ni perte de vitesse. */
+  readonly team?: TeamId;
 }
 
 /**
@@ -61,6 +64,7 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
       a.position.z -= nz * overlap * (ima / imSum);
       b.position.x += nx * overlap * (imb / imSum);
       b.position.z += nz * overlap * (imb / imSum);
+      if (a.team !== undefined && a.team === b.team) continue;
       // Impulsion (seulement si les karts se rapprochent).
       const vrel = (b.velocity.x - a.velocity.x) * nx + (b.velocity.z - a.velocity.z) * nz;
       if (vrel < 0) {

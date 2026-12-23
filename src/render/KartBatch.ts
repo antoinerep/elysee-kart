@@ -1,6 +1,6 @@
 /**
  * Tous les karts d'une course en 3 draw calls au lieu d'une dizaine chacun : caisses, corps et têtes (vue + ombres),
- * roues (vue). Le rendu est inchangé : mêmes géométries, même matériau, même hiérarchie animée. Chaque pièce garde son
+ * roues (vue) ; en mode Coalitions, un 4e pour les marques de camp. Le rendu est inchangé : mêmes géométries, même matériau, même hiérarchie animée. Chaque pièce garde son
  * objet dans l'arbre du kart ; seul son dessin est confié au lot, qui recopie sa matrice monde.
  *
  * Restent dessinés à part : le visage (une texture par pilote), le contour du joueur, et tout kart estompé
@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { characterMaterial } from './characters/builder';
+import { teamMarkMaterial } from './TeamMarks';
 
 /** Géométries indexées (sommets communs partagés) : le GPU en traite nettement moins, à image identique. */
 const indexed = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
@@ -40,7 +41,7 @@ const _f = new Matrix32();
 class PartBatch extends THREE.BatchedMesh {
   private readonly items: Part[] = [];
 
-  constructor(name: string, meshes: readonly (readonly [THREE.Mesh, THREE.Object3D])[], shadow: boolean) {
+  constructor(name: string, meshes: readonly (readonly [THREE.Mesh, THREE.Object3D])[], shadow: boolean, material: THREE.Material = characterMaterial()) {
     const geos = new Map<THREE.BufferGeometry, number>();
     let vertices = 0;
     let indices = 0;
@@ -52,7 +53,7 @@ class PartBatch extends THREE.BatchedMesh {
       indices += g.index?.count ?? 0;
     }
     // Matériau et profondeur propres au lot : partagés, three rechoisirait leur programme à chaque dessin.
-    super(Math.max(1, meshes.length), Math.max(1, vertices), Math.max(1, indices), characterMaterial().clone());
+    super(Math.max(1, meshes.length), Math.max(1, vertices), Math.max(1, indices), material.clone());
     this.name = name;
     this.castShadow = shadow;
     if (shadow) this.customDepthMaterial = new THREE.MeshDepthMaterial();
@@ -104,6 +105,8 @@ export interface Batchable {
   /** Pièces au matériau commun, et parmi elles les roues (sans ombre). */
   readonly bodyParts: readonly THREE.Mesh[];
   readonly wheelParts: readonly THREE.Mesh[];
+  /** Mode Coalitions : marques de camp (sans ombre ni éclairage). */
+  readonly markParts?: readonly THREE.Mesh[];
   /** Confie (ou reprend) le dessin des pièces. */
   setBatched(on: boolean): void;
 }
@@ -119,6 +122,8 @@ export class KartBatch {
       new PartBatch('kart-bodies', karts.flatMap((k) => k.bodyParts.map((m) => [m, k.root] as const)), true),
       new PartBatch('kart-wheels', karts.flatMap((k) => k.wheelParts.map((m) => [m, k.root] as const)), false),
     ];
+    const marks = karts.flatMap((k) => (k.markParts ?? []).map((m) => [m, k.root] as const));
+    if (marks.length > 0) this.batches.push(new PartBatch('kart-teams', marks, false, teamMarkMaterial()));
     this.root.add(...this.batches);
     scene.add(this.root);
     // Appelé par three une fois les matrices à jour et avant les ombres.

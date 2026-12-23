@@ -18,7 +18,9 @@
  */
 import * as THREE from 'three';
 import type { GameEvent, ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
-import { FIXED_DT, KART_RADIUS } from '../physics/tuning';
+import { FIXED_DT, KART_RADIUS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME } from '../physics/tuning';
+import { TEAM_TEXTS } from '../ui/teamTexts';
+import { allied, alliedIds, opponentRank } from '../core/teams';
 import { createRng } from '../ai/rng';
 import { getTrackSampler, type TrackSampler } from '../ai/trackSampler';
 import * as I from './itemTuning';
@@ -239,8 +241,8 @@ class ItemSystem implements ItemSystemApi {
       guard: (target, sourceId, trap) => this.guard(target, sourceId, trap, false),
       immune: (r) => this.untouchable(r) || this.offPhoto(r) || this.fx[this.ctx.racers.indexOf(r)].remanTime > 0,
       trapProof: (r) => this.trapProof(r),
-      sweepTraps: (inside) => {
-        for (const t of this.traps) if (t.active && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
+      sweepTraps: (inside, spares) => {
+        for (const t of this.traps) if (t.active && !spares(t.ownerId) && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
       },
     });
     this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight };
@@ -529,7 +531,9 @@ class ItemSystem implements ItemSystemApi {
         const R2 = I.COALITION_RADIUS * I.COALITION_RADIUS;
         for (const o of this.ctx.racers) {
           if (o === r) continue;
-          if (o.kart.position.distanceToSquared(k.position) < R2) n++;
+          if (o.kart.position.distanceToSquared(k.position) >= R2) continue;
+          n++;
+          if (allied(o, r)) this.shareCoalition(o);
         }
         const bonus = Math.min(I.COALITION_MAX_BONUS, n * I.COALITION_PER_KART);
         const tail = this.tailOf(r, rfx, kind);
@@ -576,7 +580,7 @@ class ItemSystem implements ItemSystemApi {
       case 'referendum': {
         let n = 0;
         for (const o of this.ctx.racers) {
-          if (o === r || o.finished || o.rank > 2) continue;
+          if (o === r || o.finished || allied(o, r) || (r.team ? opponentRank(this.ctx.racers, r, o) : o.rank) > 2) continue;
           if (this.slowHit(o, r.id, I.REFERENDUM_SLOW_TIME, I.REFERENDUM_VMAX_MULT, 'Référendum !', 'referendum')) n++;
           this.fx[this.ctx.racers.indexOf(o)].ballotFxTime = I.REFERENDUM_VISUAL_TIME;
         }
@@ -586,7 +590,7 @@ class ItemSystem implements ItemSystemApi {
       case 'greve': {
         let n = 0;
         for (const o of this.ctx.racers) {
-          if (o === r || o.finished || o.progress <= r.progress) continue;
+          if (o === r || o.finished || o.progress <= r.progress || allied(o, r)) continue;
           if (this.slowHit(o, r.id, I.GREVE_SLOW_TIME, I.GREVE_VMAX_MULT, 'Grève Générale !', 'greve')) n++;
           this.fx[this.ctx.racers.indexOf(o)].strikeFxTime = I.GREVE_VISUAL_TIME;
         }
@@ -750,14 +754,37 @@ class ItemSystem implements ItemSystemApi {
     return slot;
   }
 
-  /** Concurrent classé juste devant (rang − 1), ou -1 si 1er. */
+  /** Coalitions : petit boost offert à un allié proche, jamais à la place d'un boost plus fort (DESIGN §17.5). */
+  private shareCoalition(o: RacerState): void {
+    const k = o.kart;
+    if (o.finished || k.airborne || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0) return;
+    if (k.boosting && (k.boostMult ?? 1) > TEAM_COALITION_ALLY_MULT) return;
+    k.applyBoost(TEAM_COALITION_ALLY_TIME, TEAM_COALITION_ALLY_MULT);
+    this.ctx.emit({ type: 'boost', racerId: o.id, label: TEAM_TEXTS.shared });
+  }
+
+  /** Concurrent classé juste devant (rang − 1), ou -1 si 1er. Coalitions : le premier adversaire devant, alliés sautés. */
   private racerJustAhead(r: RacerState): number {
+    if (r.team) {
+      let best = -1;
+      let rank = 0;
+      for (const o of this.ctx.racers) {
+        if (o.team === r.team || o.rank >= r.rank || o.rank <= rank) continue;
+        best = o.id;
+        rank = o.rank;
+      }
+      return best;
+    }
     for (const o of this.ctx.racers) if (o !== r && o.rank === r.rank - 1) return o.id;
     return -1;
   }
 
-  /** Le 1er ; si c'est le lanceur, le 2e. */
+  /** Le 1er ; si c'est le lanceur, le 2e. Coalitions : l'adversaire le mieux classé, même derrière le lanceur. */
   private leaderExcept(r: RacerState): number {
+    if (r.team) {
+      for (const o of this.ctx.racers) if (o.team !== r.team && opponentRank(this.ctx.racers, r, o) === 1) return o.id;
+      return -1;
+    }
     const want = r.rank === 1 ? 2 : 1;
     for (const o of this.ctx.racers) if (o !== r && o.rank === want) return o.id;
     return -1;
@@ -797,7 +824,7 @@ class ItemSystem implements ItemSystemApi {
       case 'retailleau': {
         fx.sirenTime = I.SIFFLET_VISUAL_TIME;
         for (const o of this.ctx.racers) {
-          if (o === r || o.finished) continue;
+          if (o === r || o.finished || allied(o, r)) continue;
           if (this.untouchable(o) || this.offPhoto(o)) continue;
           const ahead = o.progress - r.progress;
           if (ahead >= I.SIFFLET_MIN_AHEAD && ahead <= I.SIFFLET_RANGE) {
@@ -875,7 +902,7 @@ class ItemSystem implements ItemSystemApi {
     let best: RacerState | null = null;
     let bestD2 = Infinity;
     for (const o of this.ctx.racers) {
-      if (o === r || o.finished) continue;
+      if (o === r || o.finished || allied(o, r)) continue;
       const dx = o.kart.position.x - k.position.x;
       const dz = o.kart.position.z - k.position.z;
       const d2 = dx * dx + dz * dz;
@@ -973,7 +1000,7 @@ class ItemSystem implements ItemSystemApi {
     let side = 0;
     let bestD2 = I.SIG_DOUANE_PURSUER_RANGE * I.SIG_DOUANE_PURSUER_RANGE;
     for (const o of this.ctx.racers) {
-      if (o === r || o.finished) continue;
+      if (o === r || o.finished || allied(o, r)) continue;
       const dx = o.kart.position.x - k.position.x;
       const dz = o.kart.position.z - k.position.z;
       const d2 = dx * dx + dz * dz;
@@ -1024,8 +1051,10 @@ class ItemSystem implements ItemSystemApi {
   /**
    * Protections communes à tous les coups, dans l'ordre : intouchable, Photo sans moi, 49.3 et Delaware (pièges), Remaniement, leurre, bouclier,
    * Langue de Bois. Consomme la protection et l'annonce. HIT_APPLIED : rien n'arrête le coup.
+   * Coalitions : le coup d'un allié est ignoré avant tout cela, sans rien consommer.
    */
   private guard(target: RacerState, sourceId: number, trap: boolean, blast: boolean): number {
+    if (alliedIds(this.ctx.racers, sourceId, target.id)) return HIT_IGNORED;
     const tfx = this.fx[this.ctx.racers.indexOf(target)];
     if (this.untouchable(target)) {
       if (trap || blast) return HIT_IGNORED;
@@ -1211,7 +1240,7 @@ class ItemSystem implements ItemSystemApi {
         if (j === i) continue;
         const o = racers[j];
         const ofx = this.fx[j];
-        if (ofx.bumpCooldown > 0) continue;
+        if (ofx.bumpCooldown > 0 || allied(o, me)) continue;
         const dx = o.kart.position.x - me.kart.position.x;
         const dz = o.kart.position.z - me.kart.position.z;
         const d2 = dx * dx + dz * dz;
@@ -1237,7 +1266,7 @@ class ItemSystem implements ItemSystemApi {
         if (j === i) continue;
         const o = racers[j];
         const ofx = this.fx[j];
-        if (ofx.bumpCooldown > 0 || o.finished) continue;
+        if (ofx.bumpCooldown > 0 || o.finished || allied(o, me)) continue;
         const dx = o.kart.position.x - me.kart.position.x;
         const dz = o.kart.position.z - me.kart.position.z;
         const d2 = dx * dx + dz * dz;
@@ -1278,7 +1307,7 @@ class ItemSystem implements ItemSystemApi {
         if (j === i) continue;
         const o = racers[j];
         const ofx = this.fx[j];
-        if (ofx.blastCooldown > 0 || o.finished || o.kart.glideFlight) continue;
+        if (ofx.blastCooldown > 0 || o.finished || o.kart.glideFlight || allied(o, me)) continue;
         const dx = o.kart.position.x - mk.position.x;
         const dz = o.kart.position.z - mk.position.z;
         if (dx * dx + dz * dz > R * R || Math.abs(o.kart.position.y - mk.position.y) > 2) continue;
@@ -1477,7 +1506,7 @@ class ItemSystem implements ItemSystemApi {
     const cx = tgt ? tgt.kart.position.x : p.x;
     const cz = tgt ? tgt.kart.position.z : p.z;
     for (const r of this.ctx.racers) {
-      if (r.id === p.ownerId) continue;
+      if (r.id === p.ownerId || alliedIds(this.ctx.racers, p.ownerId, r.id)) continue;
       const dx = r.kart.position.x - cx;
       const dz = r.kart.position.z - cz;
       if (dx * dx + dz * dz > R2) continue;
@@ -1496,7 +1525,7 @@ class ItemSystem implements ItemSystemApi {
     const ownerGrace = p.age < I.PROJECTILE_OWNER_GRACE;
     // Leurres
     for (const d of this.decoys) {
-      if (!d.active || (d.ownerId === p.ownerId && ownerGrace)) continue;
+      if (!d.active || (d.ownerId === p.ownerId && ownerGrace) || alliedIds(this.ctx.racers, p.ownerId, d.ownerId)) continue;
       const dx = d.x - p.x;
       const dz = d.z - p.z;
       if (dx * dx + dz * dz > R2) continue;
@@ -1519,7 +1548,7 @@ class ItemSystem implements ItemSystemApi {
     const racers = this.ctx.racers;
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
-      if (r.id === p.ownerId && ownerGrace) continue;
+      if ((r.id === p.ownerId && ownerGrace) || alliedIds(racers, p.ownerId, r.id)) continue; // un tir traverse les alliés
       const kp = r.kart.position;
       const dx = kp.x - p.x;
       const dz = kp.z - p.z;

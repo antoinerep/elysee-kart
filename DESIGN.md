@@ -1,6 +1,6 @@
 # DESIGN.md — Élysée Kart (Game Design Document vivant)
 
-_Propriétaire : `agent-game-designer`. Version 0.3.2 (2026-12-22 : **vol plané §15** (développé, valeurs relevées dans le code), Atelier §16, Repas présidentiel §7.9, raccourcis et turbos §7.0.1, surfaces de Monistrol §7.4, Galerie de la Madeleine §7.6, effets sonores §8.1, touches §9 et §12.1, 2 joueurs par poste en ligne §12.2.2, direction mobile §13.1). Version 0.3.1 (2026-12-21 : bots au contact des humains §6/§6.0/§6.4, terrasse « 1 000 bistrots » d'Attal §4.2, moment `hurt` et règle des citations §4.4, aide au choix du mode daltonien §8.2, notes visuelles v2 des circuits §7.x, retours joueurs et À propos §14, correction de la charge du drift §3.3 et du ducking §8.1). Version 0.3 (2026-12-20 ; rattrapage documentaire : mode Bataille §6.2, contre-la-montre §6.3, variantes §7.0, Berlin §7.8, mixage audio §8.1, écarts validés §12–§13, roadmap §11 ; v0.2.2 : ajout des §12 Multijoueur et §13 Mobile). Sources : `docs/RESEARCH.md`, `docs/party-colors.md`, avec les **décisions du product owner prioritaires** (Hambourg et Monistrol, drift v0.2, Paris et Rome, couleurs des partis, roster « sondés 2027 », Teddy Riner, répliques)._
+_Propriétaire : `agent-game-designer`. Ajout du 2026-12-23 : **mode Coalitions §17** (règles seules, pas encore codé). Version 0.3.2 (2026-12-22 : **vol plané §15** (développé, valeurs relevées dans le code), Atelier §16, Repas présidentiel §7.9, raccourcis et turbos §7.0.1, surfaces de Monistrol §7.4, Galerie de la Madeleine §7.6, effets sonores §8.1, touches §9 et §12.1, 2 joueurs par poste en ligne §12.2.2, direction mobile §13.1). Version 0.3.1 (2026-12-21 : bots au contact des humains §6/§6.0/§6.4, terrasse « 1 000 bistrots » d'Attal §4.2, moment `hurt` et règle des citations §4.4, aide au choix du mode daltonien §8.2, notes visuelles v2 des circuits §7.x, retours joueurs et À propos §14, correction de la charge du drift §3.3 et du ducking §8.1). Version 0.3 (2026-12-20 ; rattrapage documentaire : mode Bataille §6.2, contre-la-montre §6.3, variantes §7.0, Berlin §7.8, mixage audio §8.1, écarts validés §12–§13, roadmap §11 ; v0.2.2 : ajout des §12 Multijoueur et §13 Mobile). Sources : `docs/RESEARCH.md`, `docs/party-colors.md`, avec les **décisions du product owner prioritaires** (Hambourg et Monistrol, drift v0.2, Paris et Rome, couleurs des partis, roster « sondés 2027 », Teddy Riner, répliques)._
 _Toute valeur chiffrée de gameplay vit dans `src/physics/tuning.ts` sous le nom de constante indiqué. Unités : m, s, rad (degrés pour lecture)._
 _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recommandé (valeur actuelle → cible) ; 🆕 = constante à créer._
 
@@ -1596,3 +1596,293 @@ Code : `src/custom/`, `src/ui/Workshop.ts`. Accès : carte « + Mon pilote » de
 | Limites | Jamais utilisé par les bots. **Absent du jeu en ligne** (idée à arbitrer, `BACKLOG.md`) | — |
 
 Garde-fous : aucun logo ni symbole de parti dans les options ; répliques génériques, sans citation.
+
+---
+
+## 17. Mode Coalitions — gauche contre droite (2026-12-23)
+
+**Statut : règles et camps validés par le PO le 2026-12-23, développement en cours.** Toutes les constantes `TEAM_*` sont 🆕, à créer dans `src/physics/tuning.ts`. Identifiant du mode : `'teams'` (`'coalition'` et `COALITION_*` désignent déjà l'objet Coalition Boost).
+
+**En une phrase** : une course normale à 8, en 4 contre 4 ; chaque place rapporte des points à son camp, et le camp qui en a le plus gagne, même sans le premier.
+
+| Règle | Valeur | Constante |
+|---|---|---|
+| Karts | Toujours 8 : 4 par camp, complétés par des bots | `TEAM_SIZE` = 4 |
+| Circuits, variantes, tours, difficulté | Comme la course simple | — |
+| Tirage des objets, pièces, signatures, tours, classement | Inchangés, sauf §17.4 et §17.5 | — |
+| Branchement | Option d'équipe propre dans `RaceOptions` (camp de chaque kart). **Ne pas utiliser `rules` (`RaceRules`)** : il remplace les checkpoints, le classement, l'arrivée et l'élastique | — |
+
+Hors de ce mode, aucun kart n'a de camp et rien ne change dans le jeu.
+
+### 17.1 Camps et composition
+
+Classement d'après les partis et candidatures connus, sans jugement. Au moindre doute, le pilote est **« Sans boussole »** (libellé affiché, choisi par le PO ; dans la suite, « pilote libre » en est le raccourci et ne s'affiche jamais). Donnée à ajouter à chaque fiche de `src/data/characters.ts` : `camp: 'gauche' | 'droite' | 'sans-boussole'`. Des pilotes écologistes, demandés par le PO, rejoindront la gauche : aucun effectif ne doit être codé en dur.
+
+| Camp | Pilotes | Nombre |
+|---|---|---|
+| **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon | 8 |
+| **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan | 9 |
+| **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* | 11 |
+| **Sans boussole** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
+
+**Choix du joueur**
+- Pilote de gauche ou de droite : camp imposé, affiché sur sa fiche.
+- Pilote libre : « Gauche », « Droite » ou « Peu importe » (par défaut).
+
+**Composition**, dans cet ordre, avec la graine de course :
+1. Humains à camp imposé ou choisi, 4 au plus par camp.
+2. Humains « Peu importe », dans l'ordre de leur id : camp qui a le moins d'humains ; à égalité, la graine décide.
+3. Bots : on mélange tous les pilotes débloqués non pris et on les parcourt. Un pilote de gauche ou de droite entre si son camp a une place, sinon on le saute. Un pilote libre rejoint le camp le moins rempli ; à égalité, la graine décide. On s'arrête à 8.
+
+**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez. Vrai aussi à droite sans Bardella (8 pilotes débloqués).
+
+**Grille** : places 1 à 8 = camps **A B B A A B B A**. Les deux camps ont la même somme de places (18).
+- Les humains sont pris dans l'ordre actuel (§6 : tirage par la graine s'ils sont plusieurs). A = camp du premier.
+- Chaque humain prend la place libre la plus reculée de son camp. Seul : 8e. À deux : 8e et 7e s'ils sont adversaires, 8e et 5e s'ils sont alliés.
+- Les bots remplissent le reste dans leur ordre de tirage. Les ids ne changent pas (humains d'abord) : seule la place de grille dépend du camp.
+
+### 17.2 Noms, couleurs et formes
+
+| | Gauche | Droite |
+|---|---|---|
+| Nom complet | **Rive gauche** | **Rive droite** |
+| Nom court | GAUCHE | DROITE |
+| Couleur (`TEAM_COLORS`) | Framboise `#E64980` | Indigo `#1F3FBF` |
+| Forme | Chevron **‹**, pointe à gauche | Chevron **›**, pointe à droite |
+
+- La forme suffit à elle seule : chaque usage de la couleur est accompagné du chevron ou du nom. La framboise est aussi nettement plus claire que l'indigo, ce qui reste visible sans les teintes.
+- Chevron blanc et bord blanc de 2 px partout, pour ressortir sur la minimap comme sur la route.
+- Ces couleurs ne changent pas avec le mode daltonien. Le jaune et le cyan restent réservés à J1 et J2. Aucun logo, aucune rose, aucune flamme.
+- La gauche est toujours affichée à gauche : c'est de la géographie, pas un classement.
+
+**Sur le kart** : un panneau arrière à chevron (0,7 × 0,45 m, au-dessus du pare-chocs, sans cacher le pilote), une plaque sur chaque flanc et un liseré au sol autour du kart. La carrosserie garde la couleur du pilote. Le tout tient en une géométrie fusionnée par camp, en `InstancedMesh`, sans ombre portée : **2 draw calls au plus** pour 8 karts. Paris et Lyon nuit sont déjà à 147 sur 150.
+
+### 17.3 Points
+
+| Place | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| `TEAM_POINTS` | 10 | 8 | 6 | 5 | 4 | 3 | 2 | 1 | **39** |
+
+- **Pas d'égalité possible** : les huit places sont toujours distribuées une fois chacune et le total est impair. Deux entiers égaux ne peuvent pas faire 39. Aucun départage à coder.
+- **Le premier seul ne suffit pas** : 1er, 6e, 7e et 8e = 16 points contre 23.
+
+| Places d'un camp | Score | Résultat |
+|---|---|---|
+| 1, 2, 7, 8 | 21 – 18 | Gagne |
+| 1, 4, 5, 8 | 20 – 19 | Gagne |
+| 1, 3, 7, 8 | 19 – 20 | Perd |
+| 2, 3, 4, 5 | 23 – 16 | Gagne sans le premier |
+
+- Kart non arrivé : il marque les points de sa place finale estimée, comme dans le classement actuel (`finalize()`).
+- Le barème du Grand Prix est écarté : son total est pair (58), donc 29 – 29 est possible (1er, 4e, 6e, 7e contre 2e, 3e, 5e, 8e).
+
+### 17.4 Entre alliés
+
+**Allié** = même camp, autre kart. **Adversaire** = l'autre camp.
+
+**Règle générale** : l'effet nuisible d'un allié est ignoré **avant** toute protection. Le bouclier, la Langue de Bois, la Raute ou la Bravitude de l'allié ne sont donc ni consommés ni déclenchés. Pas d'événement `hit`, pas de pièce perdue, pas de charge de signature pour le tireur. Une **cible** est toujours choisie parmi les adversaires. Un objet garde le camp de son propriétaire ; un tir renvoyé prend le camp de celui qui le renvoie. Les effets sur soi-même (son propre tract, sa propre fondue) ne changent pas.
+
+**Objets (14)**
+
+| Objet | Avec un allié |
+|---|---|
+| Tract Glissant | L'allié roule dessus sans effet ; le tract reste en place |
+| Promesse de Campagne | Idem ; la fausse boîte reste en place |
+| Sondage Express | Traverse l'allié et continue |
+| Sondage-Téléguidé | Vise le premier adversaire devant le tireur au classement, en sautant les alliés, et les traverse. Aucun adversaire devant : il suit la piste sans cible |
+| Triple Sondage | Chaque tir comme le Téléguidé. L'orbite ne bloque pas les tirs alliés |
+| Motion de Censure | Vise l'adversaire le mieux classé, même s'il est derrière le lanceur, et le suit en vol. Les alliés dans les 5 m sont épargnés |
+| Référendum | Vise les **deux adversaires les mieux classés**, où qu'ils soient |
+| Grève Générale | Ralentit seulement les adversaires devant |
+| Coalition Boost | Les alliés proches reçoivent un petit boost (§17.5). Le bonus de +0,2 s compte toujours tous les karts à 15 m |
+| Remaniement | Traverse les alliés sans les bousculer |
+| Fusée Remontada | Traverse les alliés sans culbute |
+| Immunité étoilée | Traverse les alliés sans culbute |
+| Bouclier Européen | Un coup allié ne le consomme pas |
+| Langue de Bois | Ne renvoie pas un tir allié et n'est pas consommée : il passe |
+
+**Pouvoirs (28)**
+
+| Pilote : pouvoir | Avec un allié |
+|---|---|
+| Le Pen : Douane ! | La barrière se lève sans ralentir l'allié. Elle se place du côté de l'adversaire poursuivant le plus proche |
+| Bardella : Selfie-flash | Pas d'éblouissement ni de voile |
+| Retailleau : Sifflet de l'Ordre | Pas de ralentissement |
+| Lisnard : Tapis Rouge | **Aide tout le monde**, comme aujourd'hui, adversaires compris |
+| Zemmour : Pavé | Pas de culbute dans la zone |
+| Villepin : Tirade | Ni poussée ni ralentissement ; détruit seulement les objets posés par des adversaires |
+| Arthaud : Grève | L'allié traverse le piquet, sans dépenser son bouclier |
+| Merz : Coucou du Sauerland | Vise l'adversaire le plus proche devant (≤ 80 m) ; personne : boost de repli |
+| Riner : Ippon | Saisit l'adversaire le plus proche (≤ 6 m) ; personne : boost de repli |
+| Hollande : Courbe inversée | Ralentit l'adversaire le plus proche devant (≤ 40 m) ; personne : boost seul |
+| Roussel : Plateau de Fromages | L'allié roule sur la fondue sans ralentir |
+| Boutin : Maison à 15 € | L'allié traverse la maison |
+| Lassalle : Se canto | Ne ralentit pas les alliés |
+| Cheminade : Gravité lunaire | L'allié garde son adhérence |
+| Bayrou : Tracteur | L'allié n'est ni écarté ni ralenti |
+| Dupont-Aignan : Sortie de plateau | L'allié traverse le fauteuil, qui reste en place |
+| Glucksmann : Étoiles d'Europe | Laissent passer les tirs alliés ; ne bousculent pas les alliés |
+| Mélenchon : Hologramme | N'attire et n'absorbe que les tirs adverses |
+| Merkel : Raute | Un tir allié passe sans la consommer |
+| Royal : Bravitude | Un coup allié ne donne pas de boost et ne la consomme pas |
+| Macron : En même temps | Boost et bouclier pour lui seul ; un coup allié ne consomme pas le bouclier |
+| Pécresse : Deux tiers, un tiers | Idem |
+| Poutou : Photo sans moi | Pour lui seul ; inchangé |
+| Hamon : Revenu universel | **Aide tout le monde**, comme aujourd'hui, adversaires compris |
+| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware | Pour eux seuls ; inchangé |
+
+**Contacts et croisements**
+
+| Cas | Règle |
+|---|---|
+| Choc entre alliés | Les karts se séparent, sans rebond, sans poussée ni perte de vitesse. Pas de traversée. Même règle dans la prédiction locale en ligne |
+| Tirs et pièges alliés entre eux | S'annulent comme aujourd'hui : ce sont deux objets, pas deux karts |
+| Obstacles du circuit | Inchangés pour tous |
+
+**Où l'appliquer** : un seul test « alliés ? » partagé, appelé dans `ItemSystem` (`guard`, `hitRacer`, choix de cible, boucles de zone, orbites), `PowerSystem.touch` **et sa branche `remote`**, et `resolveKartCollisions`.
+
+### 17.5 Deux entraides
+
+| Entraide | Règle | Constante |
+|---|---|---|
+| **Aspiration d'équipe** | Derrière un allié, l'aspiration se charge en 1,0 s au lieu de 1,5 s. Distance, cône, boost et délai de 2 s inchangés. La vitesse de charge dépend du kart suivi à cet instant | `TEAM_DRAFT_FILL_TIME` = 1,0 s |
+| **Coalition partagée** | Coalition Boost donne aussi un boost de 0,6 s ×1,15 à chaque allié à moins de 15 m (`COALITION_RADIUS`) | `TEAM_COALITION_ALLY_TIME` = 0,6 s, `TEAM_COALITION_ALLY_MULT` = 1,15 |
+
+La Coalition partagée ignore un allié en l'air, en fusée, sous étoile ou arrivé, et ne remplace jamais un boost plus fort. Elle reprend la force du Revenu universel, déjà équilibrée. Rien d'autre : pas d'échange d'objets, pas d'attente automatique.
+
+### 17.6 Bots
+
+- **Même niveau dans les deux camps** : difficulté, personnalité et objets ne dépendent pas du camp.
+- Un bot ne vise, ne bloque et ne piège volontairement que des adversaires. Il n'esquive ni les tirs, ni les pièges, ni les zones alliés. Il évite toujours de rentrer dans un allié.
+- Fonctions à filtrer dans `BotDriver.ts` et `powerTactics.ts` : cibles dans le cône, poursuivant, menace de tir, Ippon, voisins, piège devant, retombée du Pavé.
+- Censure et objets contre la tête de course : les tests « un humain mène » ou « un humain est juste devant » deviennent « un **adversaire** mène » ou « est juste devant ». Sinon, les alliés d'un joueur seul n'utiliseraient jamais la Censure alors que les adversaires le feraient.
+- Bot allié en Coalition Boost : il préfère attendre un allié à moins de 15 m, `TEAM_BOT_COALITION_WAIT` = 3 s au plus.
+- **Élastique (§6.4) inchangé et aveugle aux camps** : il règle la distance aux humains, pas le score. Il ne lit jamais les points.
+
+### 17.7 Écrans et textes
+
+**Menu** : entrée « Coalitions » dans les modes de jeu. Aide : « 4 contre 4 : chaque place compte. » Parcours : pilote → circuit et difficulté.
+
+**Choix du pilote** : chevron et nom du camp sur chaque carte ; « Sans boussole » pour les autres. Pour un pilote libre, sélecteur sous la fiche : `‹ Gauche` · `Peu importe` · `Droite ›`, utilisable au clavier, à la manette et au toucher.
+
+**HUD**
+
+| Élément | Règle |
+|---|---|
+| Bandeau de score | En haut au centre, sous les messages : `‹ GAUCHE 21 – 18 DROITE ›`. Score **si la course s'arrêtait maintenant**, mis à jour au plus toutes les `TEAM_SCORE_REFRESH` = 0,25 s. Le camp du joueur est souligné |
+| Position | Inchangée, avec les points de la place : « 3e · 6 pts » |
+| Mini-classement | Chevron et couleur du camp devant chaque nom |
+| Minimap | Médaillon à halo et chevron du camp. J1 et J2 gardent leur halo jaune ou cyan, avec le chevron en plus |
+| Étiquettes | Chevron du camp puis nom en blanc. En ligne aussi : les couleurs personnelles (dont un rose) ne servent pas dans ce mode, sauf jaune et cyan pour les joueurs du poste |
+
+Le bandeau passe sur une ligne courte `‹ 21 – 18 ›` sur téléphone et en écran partagé. Il ne recouvre ni les pouvoirs ni le bouton du son.
+
+**Messages** (les mêmes phrases pour les deux camps, `{camp}` = « Rive gauche » ou « Rive droite »)
+
+| Moment | Texte |
+|---|---|
+| Départ | « Vous roulez pour {camp}. » |
+| Changement de tête | « {camp} prend la majorité ! » |
+| Dernier tour, écart de 1 à 3 points | « Scrutin serré ! » |
+| Coalition partagée reçue | « Accord de coalition ! » |
+| Arrivée du joueur, course en cours | « Vote enregistré : {n} pts. On attend les autres bulletins. » |
+| Victoire | « Majorité pour {camp} ! » |
+| Sous-titre, écart de 1 à 3 | « On recompte ? C'est tout compté. » |
+| Sous-titre, écart de 4 à 9 | « Une coalition qui tient la route. » |
+| Sous-titre, écart de 10 ou plus | « Pas besoin de second tour. » |
+| Pour le camp du joueur s'il perd | « Place à l'opposition constructive. » |
+
+« Changement de tête » s'affiche seulement si l'avance tient `TEAM_LEAD_HOLD` = 1,5 s, et au plus une fois toutes les `TEAM_LEAD_MSG_GAP` = 12 s ; jamais avant `TEAM_LEAD_MSG_START` = 10 s de course.
+
+**Arrivée et podium**
+- Le score est officiel quand le classement est figé (`finalize()`). Avant : « Dépouillement en cours… », sans vainqueur.
+- Tableau : titre de victoire, les 4 portraits du camp gagnant côte à côte et à la même taille, puis deux colonnes (gauche à gauche, droite à droite). Chaque ligne : place, pilote, temps, points ; total en bas. Confettis à la couleur du camp gagnant.
+- Pas de cérémonie 3D en v1.
+- Boutons : « Nouveau scrutin » (même circuit, mêmes pilotes humains, **mêmes camps**, bots et graine retirés au sort), « Changer de pilote », « Menu ».
+- « Rejouer » de l'écran titre retient le mode et le choix de camp, y compris « Peu importe », qui est alors tiré de nouveau.
+
+### 17.8 À deux sur un écran et en ligne
+
+**À deux sur un écran**
+- Chacun choisit son pilote, puis son camp s'il est libre. Alliés ou adversaires, tout est permis. L'écran l'annonce : « Même camp : vous voilà alliés. » ou « Camps opposés : débat en direct. »
+- Deux « Peu importe » donnent des camps opposés (règle 2 de composition).
+- Un seul bandeau de score, au centre de l'écran, pour les deux vues.
+
+**Salon en ligne**
+
+| Sujet | Règle |
+|---|---|
+| Mode | L'hôte choisit « Course » ou « Coalitions ». En Coalitions, les bots sont **obligatoires** : la case est cochée et grisée |
+| Affichage | Deux colonnes, gauche et droite, et une ligne « Peu importe » |
+| Limite | 4 humains au plus par camp. Camp plein : ses pilotes et son bouton sont grisés, « Rive complète ». L'hôte arbitre, premier arrivé, premier servi |
+| Équilibrage | Les « Peu importe » sont répartis au lancement (§17.1). Comme il y a 8 places et 4 par camp, une solution existe toujours |
+| Passage en Coalitions avec un camp à plus de 4 | On garde les 4 premiers arrivés. Parmi les suivants, un pilote libre passe en « Peu importe » ; un pilote à camp imposé reçoit un pilote libre non pris (11 disponibles) en « Peu importe », et « Prêt » est décoché. Message : « Rive complète : on vous a trouvé un pilote sans boussole. » |
+| Deux joueurs sur un poste | Deux places, deux choix de camp indépendants |
+| Départ dans le salon | Sa place se libère ; personne n'est déplacé |
+| Départ en course | Le stagiaire (§12.2.4) garde le kart, **le camp** et la place ; ses points comptent |
+| Départ de l'hôte | « Dissolution ! », score marqué « provisoire », **aucun camp déclaré vainqueur** |
+| Retour au salon et « Relancer une course » | Mode et choix de camp conservés |
+
+**Protocole** : `NET_PROTOCOL_VERSION` 8 → **9** (ou la suivante si elle est déjà prise).
+
+| Donnée | Ajout |
+|---|---|
+| `LobbySettings` | `mode: 'race' \| 'teams'` |
+| `LobbyPlayer`, `SeatDuo`, `hello` | `team: 'gauche' \| 'droite' \| 'auto'` |
+| Message client → hôte | `{ t: 'team', team, s }`, où `s` = 0 pour J1 et 1 pour J2 du poste. L'hôte refuse un camp plein ou contraire au pilote |
+| `start` | `mode` ; `teams` : 8 camps par **id global** ; `botChars` : pilotes des bots, passés à `opponentIds` |
+| Snapshots | **Aucun ajout** : le camp ne change pas pendant la course |
+
+L'hôte compose les camps et les envoie : un invité ne les recalcule pas, car les déblocages (Bardella) diffèrent selon les postes. L'invité convertit `teams` vers ses ids locaux, puis calcule le score à partir des rangs reçus. Une valeur inconnue est lue comme `'race'` ou `'auto'`.
+
+### 17.9 Records et fantômes
+
+Ce mode **n'écrit aucun record** (tour, course, coupe) et n'enregistre ni n'affiche aucun fantôme : les aides entre alliés fausseraient les temps. Les pièces suivent la règle de la course simple.
+
+### 17.10 Hors de la première version
+
+Grand Prix ou Bataille par équipes, podium 3D d'équipe, échange d'objets, ordres aux alliés, messages d'équipe, équipes inégales ou à plus de deux camps, camp changé en course, noms de camp personnalisés, statistiques par camp, mode affiché dans la liste des salons publics.
+
+### 17.11 Tests d'acceptation
+
+| # | Test | Tâche |
+|---|---|---|
+| 1 | Chaque pilote a un camp, au moins 8 à gauche et 8 à droite sans compter Bardella ; un pilote de l'Atelier est « Sans boussole » | A |
+| 2 | 1 000 graines × chaque pilote et chaque choix de camp : toujours 4 contre 4, sans doublon ; un pilote à camp imposé n'est jamais dans l'autre. Même essai avec 4 humains dans un camp | A |
+| 3 | Grille A B B A A B B A ; le joueur seul part 8e | A |
+| 4 | Les 70 répartitions possibles des places : total 39, jamais d'égalité ; {1, 6, 7, 8} perd 16 – 23 | A |
+| 5 | Chaque ligne des tableaux du §17.4 : aucun effet sur un allié, effet normal sur un adversaire, protection de l'allié non consommée, aucune charge de signature | A |
+| 6 | Téléguidé, Censure, Référendum, Ippon, Coucou et Courbe ne choisissent jamais un allié, même s'il est premier ou plus proche | A |
+| 7 | Choc entre alliés : karts séparés, vitesses inchangées ; choc entre adversaires : comme avant | A |
+| 8 | 100 courses où un bot conduit aussi le kart du joueur, circuits variés : chaque camp gagne entre 35 et 65 fois. Sinon, chercher un biais de grille ou de ciblage avant de toucher aux stats | A |
+| 9 | Après une course : aucun record ni fantôme écrit ; « Nouveau scrutin » garde les camps ; « Rejouer » retrouve le mode | A |
+| 10 | Course simple, Grand Prix, Bataille et contre-la-montre : tests existants verts, comportement inchangé | A, B, C |
+| 11 | Captures de la course et de la minimap en vision normale, dans les trois daltonismes simulés et en gris : le camp de chaque kart visible est reconnaissable | B |
+| 12 | Paris et Lyon nuit à 8 karts : +2 draw calls au plus et moins de 150 au total | B |
+| 13 | À deux, alliés puis adversaires : bons camps, bonnes places de grille, bandeau lisible, rien de recouvert en 1280×720 | B |
+| 14 | Aspiration : pleine en 1,0 s derrière un allié, 1,5 s derrière un adversaire. Coalition partagée : l'allié à 14 m la reçoit, l'allié à 16 m et l'adversaire non | B |
+| 15 | Le message de changement de tête ne s'affiche pas si l'avance dure moins de 1,5 s | B |
+| 16 | En ligne à 2 postes : mêmes camps, mêmes bots et même score final sur les deux ; un pilote libre peut changer de camp ; un 5e joueur est refusé dans un camp plein | C |
+| 17 | Départ d'un joueur en course : le stagiaire garde le camp et ses points comptent. Départ de l'hôte : aucun vainqueur | C |
+| 18 | Passage en Coalitions avec 6 pilotes de gauche : 4 restent, 2 reçoivent un pilote libre et un message | C |
+| 19 | Deux versions de protocole différentes : message clair, pas de course lancée | C |
+
+### 17.12 Découpage
+
+| Tâche | Contenu | Livrable |
+|---|---|---|
+| **A. Règles, seul** | Camps, composition, grille, points, règle entre alliés, filtres des bots, entrée de menu, choix du camp, bandeau de score simple, chevrons dans le classement, tableau final, aucun record | Mode complet jouable seul |
+| **B. Lisibilité et à deux** | Marques sur les karts, minimap, étiquettes, messages, portraits et confettis, deux entraides, écran partagé, contrôle daltonien | Mode lisible et jouable à deux |
+| **C. En ligne** | Salon, limites, équilibrage, protocole, départs, règle entre alliés chez l'invité (`remote`, prédiction des chocs) | Mode jouable en ligne |
+
+Ordre : A, puis B, puis C. B et C ne dépendent que de A. Tant qu'une tâche n'est pas livrée, le mode n'est pas proposé là où il manque : ni à deux avant B, ni en ligne avant C. Dans A, les contrats de `src/core/types.ts` passent en premier, puis les objets et bots (`agent-ai-gameplay`) et le reste (`agent-engine-dev`).
+
+### 17.13 Écarts retenus à l'étape A (2026-12-23)
+
+1. Bandeau de score **au-dessus** des messages courts, sous le nom de l'objet : plus bas, il entrerait dans la zone de vision protégée.
+2. Valider un pilote « Sans boussole » ouvre l'étape « Choisis ton camp », sauf si un camp a déjà été choisi.
+3. « Revoir l'arrivée » est conservé dans le tableau final.
+4. Sous-titres : `TEAM_GAP_CLOSE` = 3 et `TEAM_GAP_WIDE` = 10.
+5. La Tirade de Villepin épargne aussi ses propres objets dans ce mode.
+6. Banc de 100 courses (150cc, 13 circuits) : gauche 44, droite 56 ; aucune touche entre alliés.
+

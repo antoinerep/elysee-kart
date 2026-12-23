@@ -153,7 +153,7 @@
   font-size: clamp(15px, 3.4dvh, 25px);
   line-height: 1.1;
 }
-.overlay.hub-party .hub-card { --per-row: 2; }
+.overlay.hub-party .hub-card { --per-row: 3; }
 .overlay.hub-options .hub-card { --per-row: 4; min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
 .hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
 .hub-card b { font-weight: 900; }

@@ -23,7 +23,9 @@ import { Vector3 } from 'three';
 import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState } from '../core/types';
 import * as P from '../physics/tuning';
 import * as A from './aiTuning';
+import { allied, alliedIds, opponentsAhead } from '../core/teams';
 import { getHazards } from '../items/hazards';
+import { COALITION_RADIUS } from '../items/itemTuning';
 import { applyDazzle, POWER_TACTICS, type TacticState } from './powerTactics';
 import { createRng } from './rng';
 import { getTrackSampler } from './trackSampler';
@@ -898,7 +900,7 @@ class BotDriver implements BotBrain {
     if (hz) {
       for (let i = 0; i < hz.traps.length; i++) {
         const t = hz.traps[i];
-        if (t.active && !(t.barrier && t.ownerId === racer.id) && this.nearDoor(sc, t.x, t.z)) return true;
+        if (t.active && !(t.barrier && t.ownerId === racer.id) && !alliedIds(rs, t.ownerId, racer.id) && this.nearDoor(sc, t.x, t.z)) return true;
       }
     }
     return false;
@@ -1064,7 +1066,7 @@ class BotDriver implements BotBrain {
       const ahead = A.AI_AVOID_AHEAD_TRAP * (0.8 + 0.4 * caution) * Math.max(1, v / 25);
       for (let i = 0; i < traps.length; i++) {
         const t = traps[i];
-        if (!t.active || (t.barrier && t.ownerId === racer.id)) continue;
+        if (!t.active || (t.barrier && t.ownerId === racer.id) || alliedIds(racers, t.ownerId, racer.id)) continue;
         const dx = t.x - pos.x;
         const dz = t.z - pos.z;
         const along = dx * fx + dz * fz;
@@ -1083,7 +1085,7 @@ class BotDriver implements BotBrain {
       if (powers) {
         for (let i = 0; i < powers.length; i++) {
           const t = powers[i];
-          if (!t.active || !t.avoid) continue;
+          if (!t.active || !t.avoid || alliedIds(racers, t.ownerId, racer.id)) continue;
           const dx = t.x - pos.x;
           const dz = t.z - pos.z;
           const along = dx * fx + dz * fz;
@@ -1180,15 +1182,20 @@ class BotDriver implements BotBrain {
     this.itemArmed = false;
   }
 
-  /** Le joueur humain mène-t-il la course ? */
+  /** Le joueur humain mène-t-il la course ? Coalitions : un adversaire, humain ou non. */
   private humanLeads(racer: RacerState, ctx: RaceContext): boolean {
-    for (const o of ctx.racers) if (o !== racer && o.isPlayer && o.rank === 1) return true;
+    for (const o of ctx.racers) if (o !== racer && o.rank === 1) return racer.team ? !allied(o, racer) : o.isPlayer;
     return false;
   }
 
-  /** Le kart juste devant est-il un humain ? */
+  /** Le kart juste devant est-il un humain ? Coalitions : un adversaire, humain ou non. */
   private humanJustAhead(racer: RacerState, ctx: RaceContext): boolean {
-    for (const o of ctx.racers) if (o.rank === racer.rank - 1) return o.isPlayer;
+    for (const o of ctx.racers) if (o.rank === racer.rank - 1) return racer.team ? !allied(o, racer) : o.isPlayer;
+    return false;
+  }
+
+  private allyWithin(racer: RacerState, ctx: RaceContext, radius: number): boolean {
+    for (const o of ctx.racers) if (allied(o, racer) && !o.finished && o.kart.position.distanceToSquared(racer.kart.position) < radius * radius) return true;
     return false;
   }
 
@@ -1205,10 +1212,10 @@ class BotDriver implements BotBrain {
         if (!tactical) return 1;
         return this.humanLeads(racer, ctx) ? 1 : 0;
       case 'sondageGuide':
-        if (!tactical) return racer.rank > 1 || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
-        // 1er : gardé derrière soi (bloque un projectile). 2e : il part sur le 1er.
-        if (racer.rank === 1) return 0;
-        if (racer.rank === 2) return 1;
+        if (!tactical) return opponentsAhead(ctx.racers, racer) > 0 || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
+        // Personne à viser devant : gardé derrière soi (bloque un projectile). Un seul : il part dessus.
+        if (opponentsAhead(ctx.racers, racer) === 0) return 0;
+        if (opponentsAhead(ctx.racers, racer) === 1) return 1;
         return this.humanJustAhead(racer, ctx) || held > A.AI_GUIDE_HOLD_BACK * (style === 'defense' ? 1.5 : 1) ? 1 : 0;
       case 'coalition': {
         // Raccourci décidé : gardé pour la partie « tracé » de la route (rentable surtout en boost).
@@ -1216,6 +1223,8 @@ class BotDriver implements BotBrain {
           const sc = this.sc;
           return sc !== null && this.scIdx >= 0 && sc.route.cum[this.scIdx] >= sc.route.pathFrom && !racer.kart.boosting ? 1 : 0;
         }
+        // Coalitions : le boost se partage, autant attendre un allié à portée (pas trop longtemps).
+        if (racer.team && held < P.TEAM_BOT_COALITION_WAIT && !this.allyWithin(racer, ctx, COALITION_RADIUS)) return 0;
         const straight = Math.abs(getTrackSampler(ctx.track).headingChange(s, A.AI_STRAIGHT_LOOK)) < A.AI_STRAIGHT_HEADING;
         return (straight && !racer.kart.boosting && !this.driftOn) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
       }
@@ -1234,7 +1243,7 @@ class BotDriver implements BotBrain {
         const racers = ctx.racers;
         for (let i = 0; i < racers.length; i++) {
           const o = racers[i];
-          if (o === racer) continue;
+          if (o === racer || allied(o, racer)) continue;
           const dx = o.kart.position.x - pos.x;
           const dz = o.kart.position.z - pos.z;
           const along = dx * fx + dz * fz;
@@ -1262,9 +1271,9 @@ class BotDriver implements BotBrain {
         return 1;
       case 'referendum':
         // Vise le 1er et le 2e : inutile tant qu'on y est soi-même.
-        return racer.rank >= 3 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
+        return opponentsAhead(ctx.racers, racer) >= 2 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
       case 'greve':
-        return racer.rank >= 2 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
+        return opponentsAhead(ctx.racers, racer) >= 1 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
       case 'remaniement':
         // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
         return (!racer.kart.airborne && !racer.kart.boosting) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
@@ -1283,7 +1292,7 @@ class BotDriver implements BotBrain {
     const racers = ctx.racers;
     for (let i = 0; i < racers.length; i++) {
       const o = racers[i];
-      if (o === racer) continue;
+      if (o === racer || allied(o, racer)) continue;
       const dx = o.kart.position.x - pos.x;
       const dz = o.kart.position.z - pos.z;
       const d = Math.hypot(dx, dz);
@@ -1297,7 +1306,7 @@ class BotDriver implements BotBrain {
   private rivalFollowing(racer: RacerState, ctx: RaceContext, fx: number, fz: number): boolean {
     const pos = racer.kart.position;
     for (const o of ctx.racers) {
-      if (o === racer || o.finished) continue;
+      if (o === racer || o.finished || allied(o, racer)) continue;
       const dx = o.kart.position.x - pos.x;
       const dz = o.kart.position.z - pos.z;
       const along = dx * fx + dz * fz;
@@ -1315,7 +1324,7 @@ class BotDriver implements BotBrain {
     const r2 = A.AI_SHIELD_THREAT_DIST * A.AI_SHIELD_THREAT_DIST;
     for (let i = 0; i < hz.projectiles.length; i++) {
       const p = hz.projectiles[i];
-      if (!p.active || p.ownerId === racer.id) continue;
+      if (!p.active || p.ownerId === racer.id || alliedIds(ctx.racers, p.ownerId, racer.id)) continue;
       const dx = pos.x - p.x;
       const dz = pos.z - p.z;
       if (dx * dx + dz * dz > r2) continue;
@@ -1329,7 +1338,7 @@ class BotDriver implements BotBrain {
     const pos = racer.kart.position;
     const r2 = A.AI_IPPON_RANGE * A.AI_IPPON_RANGE;
     for (const o of ctx.racers) {
-      if (o === racer || o.finished) continue;
+      if (o === racer || o.finished || allied(o, racer)) continue;
       const dx = o.kart.position.x - pos.x;
       const dz = o.kart.position.z - pos.z;
       const d2 = dx * dx + dz * dz;
@@ -1343,7 +1352,7 @@ class BotDriver implements BotBrain {
   /** Rival (non arrivé) dont la progression est entre minAhead et maxAhead m devant (négatif = derrière). */
   private rivalWithin(racer: RacerState, ctx: RaceContext, minAhead: number, maxAhead: number): boolean {
     for (const o of ctx.racers) {
-      if (o === racer || o.finished) continue;
+      if (o === racer || o.finished || allied(o, racer)) continue;
       const d = o.progress - racer.progress;
       if (d >= minAhead && d <= maxAhead) return true;
     }
