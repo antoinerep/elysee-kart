@@ -4,7 +4,7 @@ import { LANG_NAMES, getLang, t } from '../i18n';
 import { RELAIS_TEXTS } from './relaisTexts';
 
 export const GAME_TITLE = 'Élysée Kart';
-export const GAME_VERSION_LABEL = 'v0.8';
+export const GAME_VERSION_LABEL = 'v0.9';
 export const GAME_SUBTITLE = t('title.subtitle');
 export const BACK_LABEL = t('ui.backArrow');
 
