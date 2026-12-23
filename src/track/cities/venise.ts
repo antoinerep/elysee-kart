@@ -29,7 +29,7 @@ import { FORD_Y, RIALTO_RISE, RII, RIO_HALF, VENISE, VENISE_POINTS } from '../pr
 import { buildVeniseDecor, groundPaving, type VeniseDecor } from '../props/venise/decor';
 import { PAVING, pavingMaterial } from '../props/venise/ground';
 import { createGroundDetail, keepTriangles, type GroundKind } from '../props/common/groundDetail';
-import { splitIntoSectors } from '../props/common/sectors';
+import { cullBeyond, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { SplashSystem } from '../props/venise/water';
 
@@ -426,6 +426,16 @@ function finishMeshes(track: BuiltTrack, decor: VeniseDecor, road: (s: number) =
   keepTriangles(walls.geometry, solid); // mur ouvert à l'entrée et à la sortie de la calle
   weldStrips(walls.geometry, 24, 0.01);
   absorb(walls, decor.props);
+  const fine = new THREE.Mesh(decor.fine, walls.material);
+  fine.name = 'venise:relief';
+  fine.castShadow = walls.castShadow;
+  fine.receiveShadow = walls.receiveShadow;
+  fine.userData.bankAware = true;
+  track.root.add(fine);
+  for (const m of splitIntoSectors(fine, 150)) {
+    const { x, z } = (m.geometry.boundingSphere as THREE.Sphere).center;
+    track.root.add(cullBeyond(m, x, z, 260)); // au moins 150 m : balcons et pieux ne font plus que quelques pixels
+  }
   splitIntoSectors(walls, 300); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
   splitIntoSectors(mesh('venise:town'), 340, 1500);
 }

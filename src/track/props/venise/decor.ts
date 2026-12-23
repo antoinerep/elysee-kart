@@ -45,6 +45,7 @@ export interface VeniseDecor {
   waterSides: WaterSide[];
   /** Décor fixe et sol de la ville, versés avec les murs et la chaussée en fin de construction. */
   props: THREE.BufferGeometry;
+  fine: THREE.BufferGeometry;
   ground: THREE.BufferGeometry;
   stats: { staticTriangles: number; houses: number; palazzi: number; gondolas: number; pali: number; pigeons: number; people: number };
   update(dt: number, time: number): void;
@@ -129,7 +130,9 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   const rand = mulberry32(1797);
   const mat = veniseMaterial();
   const k = new PropKit();
-  const ville = new VeniseVille(track, k, rand, WATER_Y);
+  /** Petit relief (balcons, stores, barques, pieux, tables…) : secteurs à part, non dessinés de loin. */
+  const fine = new PropKit();
+  const ville = new VeniseVille(track, k, fine, rand, WATER_Y);
   const { skin } = ville;
   const C = (hex: number): THREE.Color => new THREE.Color(hex);
   const frame = (s: number): { p: THREE.Vector3; t: THREE.Vector3; r: THREE.Vector3 } => {
@@ -417,7 +420,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   let costumed = 0;
   const mask = (x: number, z: number, yaw: number): void => {
     if (ville.dist(x, z) < W + 1) return;
-    reveller(k, placeY(x, 0, z, yaw), TONES[costumed % TONES.length], TRIMS[costumed % TRIMS.length], costumed % 3 === 1);
+    reveller(fine, placeY(x, 0, z, yaw), TONES[costumed % TONES.length], TRIMS[costumed % TRIMS.length], costumed % 3 === 1);
     costumed++;
   };
   for (let x = -44; x <= 38; x += 4.6)
@@ -426,7 +429,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
       if (z > 0 && x > 34) continue;
       const m = placeY(x, 0, z + (rand() - 0.5), rand() * 0.6);
       const i = Math.round(x / 4.6);
-      table(k, m, 0, 0, i % 2 ? [0xf4ead2, 0x2f7f6a, 0xc8503a][Math.abs(i) % 3] : null, [0x2f7f6a, 0xc8503a][Math.abs(i) % 2]);
+      table(fine, m, 0, 0, i % 2 ? [0xf4ead2, 0x2f7f6a, 0xc8503a][Math.abs(i) % 3] : null, [0x2f7f6a, 0xc8503a][Math.abs(i) % 2]);
       ville.person('piazza', x + 0.95, z + 0.6, -1.6, 'idle', {}, true);
     }
   {
@@ -519,15 +522,15 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   const pali: Array<[number, number]> = [];
   const PALI = [VEN.blue, VEN.red, 0x2f7f6a] as const;
   const pole = (x: number, z: number, h = 3.4 + rand() * 0.9): void => {
-    palo(k, x, z, WATER_Y, h, PALI[pali.length % 3], (rand() - 0.5) * 0.12);
+    palo(fine, x, z, WATER_Y, h, PALI[pali.length % 3], (rand() - 0.5) * 0.12);
     pali.push([x, z]);
   };
   let moored = 0;
   const moor = (x: number, z: number, yaw: number, kind: 'gondole' | 'topo' | 'canot' = 'gondole'): void => {
     const m = placeY(x, WATER_Y + (kind === 'gondole' ? 0.12 : 0.15), z, yaw);
-    if (kind === 'gondole') gondola(k, m, false);
-    else if (kind === 'topo') topo(k, m, [0x2f7f98, 0xb5483a, 0x3f7f5a, 0xd9a03c][moored % 4], rand);
-    else launch(k, m);
+    if (kind === 'gondole') gondola(fine, m, false);
+    else if (kind === 'topo') topo(fine, m, [0x2f7f98, 0xb5483a, 0x3f7f5a, 0xd9a03c][moored % 4], rand);
+    else launch(fine, m);
     moored++;
   };
   // gondoles perpendiculaires au quai, entre deux rangs de pieux
@@ -541,7 +544,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   sign(placeY(174.5, 0, LAGOON_Z + 0.42, 0), 2.4, 0, 5, 0.85, 'ensGondole');
   for (const x of [172.1, 176.9]) k.box(x, 0, LAGOON_Z + 0.41, 0.12, 3.3, 0.12, 0x7a5236);
   for (const x of [198, 258, 322, 388]) {
-    jetty(k, placeY(x, 0, LAGOON_Z, 0), 2.6, 11, WATER_Y);
+    jetty(fine, placeY(x, 0, LAGOON_Z, 0), 2.6, 11, WATER_Y);
     pole(x - 1.8, LAGOON_Z + 11.4);
     pole(x + 1.8, LAGOON_Z + 11.4);
     moor(x + 3.4, LAGOON_Z + 6.4, 0.04, x % 4 ? 'canot' : 'topo');
@@ -550,7 +553,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     const m = placeY(316, 0, LAGOON_Z + 15, PI);
     boatStop(k, m, WATER_Y);
     sign(m, WATER_Y + 3.35, 2.2, 5.4, 0.9, 'ensFermata');
-    jetty(k, placeY(316, 0, LAGOON_Z, 0), 2.4, 13, WATER_Y);
+    jetty(fine, placeY(316, 0, LAGOON_Z, 0), 2.4, 13, WATER_Y);
     for (const x of [309.6, 322.4]) for (const z of [12, 18]) pole(x, LAGOON_Z + z, 4);
     for (let i = 0; i < 5; i++) ville.crowds.riva.add(312.6 + i * 1.7, WATER_Y + 0.55, LAGOON_Z + 14.4, PI + rand(), 'idle');
   }
@@ -611,7 +614,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     }
   }
   for (const [dx, dz, y] of [[-5, 4, -1.2], [-6.2, -5, -1.7], [5, 6, -2.4], [6.5, -1, -1.5], [-2.5, 9, -2.6]] as const) mask(campiello[0] + dx, campiello[1] + dz, y);
-  for (let i = 0; i < 8; i++) table(k, placeY(campiello[0] + 9 + (i % 2) * 3, 0, campiello[1] - 5 + Math.floor(i / 2) * 3.4, i), 0, 0, i % 3 ? null : 0xc8503a, 0x2f7f6a);
+  for (let i = 0; i < 8; i++) table(fine, placeY(campiello[0] + 9 + (i % 2) * 3, 0, campiello[1] - 5 + Math.floor(i / 2) * 3.4, i), 0, 0, i % 3 ? null : 0xc8503a, 0x2f7f6a);
   for (let i = 0; i < 26; i++) {
     const a = rand() * 6.3;
     const r = 4 + rand() * 11;
@@ -698,7 +701,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     for (let i = 0; i < n; i++) {
       const s = sm0 + ((sm1 - sm0) * (i + 0.5)) / n;
       const m = ville.frame(s, W + 4.6);
-      stall(k, m, [0xc8302c, 0x2f7f6a, 0x2f6fa8, 0xd0782e][i % 4], i < 4 ? 'fruits' : 'poisson', rand);
+      stall(fine, m, [0xc8302c, 0x2f7f6a, 0x2f6fa8, 0xd0782e][i % 4], i < 4 ? 'fruits' : 'poisson', rand);
       if (i === 1 || i === 5) sign(m, 2.95, 0.4, 4.6, 0.8, i === 1 ? 'ensFrutta' : 'ensMercato');
       for (const u of [-1.2, 0.9]) {
         _p.set(u, 0, 2.2 + rand() * 0.7).applyMatrix4(m);
@@ -758,7 +761,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
         m.setPosition(pt(a + (b - a) * u, W + 0.2, 0));
         k.face(0, 0.2, 0, 0.26, 0.54, VEN.istria, 0, m);
       }
-      if (i % 11 === 5) lantern(k, placeY(f.p.x + f.r.x * side * (W + 0.25), spline.surfaceY(((a % L) + L) % L, side * W) + 0.95, f.p.z + f.r.z * side * (W + 0.25), Math.atan2(inn.x, inn.z)));
+      if (i % 11 === 5) lantern(fine, placeY(f.p.x + f.r.x * side * (W + 0.25), spline.surfaceY(((a % L) + L) % L, side * W) + 0.95, f.p.z + f.r.z * side * (W + 0.25), Math.atan2(inn.x, inn.z)));
     }
   }
   for (const [s0, s1, side, step] of [[sRiva + 14, sEst, -1, 24], [sNord, sBoucle, 1, 26], [sBout, sm0, 1, 26], [sOuest + 14, sBois - 6, 1, 24], [sBoucle + 14, sBout - 10, 1, 28]] as const)
@@ -766,8 +769,8 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
       const [x, z] = ville.at(s, side * (W + 0.95));
       if (waterDist(x, z) < 0.6 || Math.abs(s - sFurnace) < 8 || input.s.bridgeCrests.some((c) => Math.abs(c - s) < 15)) continue;
       if (Math.abs(s - input.s.gap[0]) < 14 || Math.abs(z - cor.z) < cor.half + 3 && x > cor.x0 - 14 && x < cor.x1 + 14) continue;
-      lantern(k, ville.frame(s, side * (W + 0.95)));
-      if (rand() < 0.7) planter(k, ville.frame(s + 4, side * (W + 1.1)), 0, 0, [0xd8343a, 0xe0489a, 0xffffff][Math.floor(rand() * 3)]);
+      lantern(fine, ville.frame(s, side * (W + 0.95)));
+      if (rand() < 0.7) planter(fine, ville.frame(s + 4, side * (W + 1.1)), 0, 0, [0xd8343a, 0xe0489a, 0xffffff][Math.floor(rand() * 3)]);
     }
 
   // sous-couche des vibreurs : sans elle, un filet d'eau apparaît entre la chaussée et la bordure
@@ -1006,7 +1009,8 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   const horizon = createSkyline(180, -20, VENISE_SKYLINE, 421);
   if (horizon) track.decor.add(horizon);
   const props = k.build();
-  dropUndersides(props, () => 0, 0.4);
+  const details = fine.build();
+  for (const g of [props, details]) dropUndersides(g, () => 0, 0.4);
 
   const bubbleOffset = new THREE.Vector3(0, 4.6, 0);
   return {
@@ -1015,8 +1019,9 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     ville,
     waterSides,
     props,
+    fine: details,
     ground: ground.build(),
-    stats: { staticTriangles: props.getAttribute('position').count / 3, houses: ville.maisons.length, palazzi: ville.maisons.filter((m) => m.cell.startsWith('palazzo')).length, gondolas: moored + movers.length, pali: pali.length, pigeons: pigeons.length, people },
+    stats: { staticTriangles: (props.getAttribute('position').count + details.getAttribute('position').count) / 3, houses: ville.maisons.length, palazzi: ville.maisons.filter((m) => m.cell.startsWith('palazzo')).length, gondolas: moored + movers.length, pali: pali.length, pigeons: pigeons.length, people },
     update(_dt: number, time: number): void {
       water.update(time);
       for (let i = 0; i < movers.length; i++) placeMover(movers[i], time, gondolas, i, boats[i]);

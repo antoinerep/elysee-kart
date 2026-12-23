@@ -65,6 +65,8 @@ export class VeniseVille {
   constructor(
     private readonly track: BuiltTrack,
     readonly kit: PropKit,
+    /** Relief des façades, non dessiné de loin. */
+    private readonly relief: PropKit,
     private readonly rand: () => number,
     private readonly waterY: number,
   ) {
@@ -236,7 +238,7 @@ export class VeniseVille {
 
   /** Relief : corniche, balcons de pierre, balcons fleuris, stores, linge aux fenêtres. */
   private dress(f: THREE.Matrix4, { w, h, cell, wet }: Maison, index: number): void {
-    const { kit } = this;
+    const kit = this.relief;
     const grand = cell.startsWith('palazzo');
     const [mw, mh] = grand ? [PALAZZO.w, PALAZZO.h] : [CASA.w, CASA.h];
     const X = (u: number): number => (u / mw - 0.5) * w;
