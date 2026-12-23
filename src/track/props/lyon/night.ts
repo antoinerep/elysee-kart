@@ -149,6 +149,7 @@ export function applyLyonNight(
   lightUp(city.facadeMaterial, time, 0, 0.5);
   lightUp(track.materials.structure, time, 0.16, 0.95);
   const water = track.root.getObjectByName('lyon:water') as THREE.Mesh;
+  water.renderOrder = 4; // après la ville : l'eau cachée par les immeubles n'est pas calculée
   lightWater(water.material as THREE.MeshToonMaterial, time);
 
   // --- Lumignons sur les deux murets (hors tunnel et brèche de la traboule), aux fenêtres, dans les mains

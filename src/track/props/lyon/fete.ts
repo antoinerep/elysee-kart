@@ -59,9 +59,9 @@ const SHOW = `
 #ifdef USE_SHADOWMAP
 vec3 feteMotif( vec2 p, float motif, float tint ) {
   float t = uFeteT;
-  float ph = feteHash( tint * 91.7 );
-  vec3 a = feteTeinte( tint );
-  vec3 b = feteTeinte( tint + 0.3 );
+  float ph = vFeteA.w;
+  vec3 a = vFeteA.rgb;
+  vec3 b = vFeteB;
   if ( motif < 1.5 ) { // rideau de couleur qui glisse
     float w = 0.5 + 0.5 * sin( 6.2832 * ( p.x * 0.09 - t * ${f(H.rideau)} + ph + 0.05 * sin( p.y * 0.5 ) ) );
     return mix( a, b, smoothstep( 0.3, 0.7, w ) ) * ( 0.45 + 0.55 * abs( 2.0 * w - 1.0 ) );
@@ -154,7 +154,7 @@ vec3 feteMotif( vec2 p, float motif, float tint ) {
 }
 #else
 vec3 feteMotif( vec2 p, float motif, float tint ) {
-  if ( motif > 7.5 && motif < 8.5 ) return feteTeinte( tint ) * 0.5 * exp( -p.y * 0.16 );
+  if ( motif > 7.5 && motif < 8.5 ) return vFeteA.rgb * 0.5 * exp( -p.y * 0.16 );
   return feteTeinte( tint + ( motif > 19.0 ? 0.02 * p.y : 0.0 ) + 0.18 * sin( uFeteT * 0.4 + tint * 40.0 ) ) * 0.6;
 }
 #endif
@@ -168,10 +168,10 @@ export function lightUp(mat: THREE.MeshToonMaterial, time: FeteTime, floor: numb
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uFeteT = time;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aFete;\nvarying vec2 vFete;\nflat varying vec2 vFeteK;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFete = aFete.xy;\nvFeteK = aFete.zw;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aFete;\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n' + LIB)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFete = aFete.xy;\nvFeteK = aFete.zw;\nvFeteA = vec4( feteTeinte( aFete.w ), feteHash( aFete.w * 91.7 ) );\nvFeteB = feteTeinte( aFete.w + 0.3 );');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\n${LIB}${SHOW}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vFete;\nflat varying vec2 vFeteK;\nflat varying vec4 vFeteA;\nflat varying vec3 vFeteB;\n${LIB}${SHOW}`)
       .replace(
         '#include <emissivemap_fragment>',
         [
@@ -221,17 +221,25 @@ export function tagTown(mesh: THREE.Mesh, atlas: FacadeAtlas, cells: ReadonlyArr
   const uv = g.getAttribute('uv').array;
   const n = g.getAttribute('position').count;
   const out = new Float32Array(n * 4);
-  const rects = cells.filter((c) => !NOT_WALLS.test(c)).map((c) => ({ side: c.startsWith('pignon'), r: atlas.uv(c) }));
+  type Rect = { side: boolean; r: ReturnType<FacadeAtlas['uv']> };
+  const rects: Rect[] = cells.filter((c) => !NOT_WALLS.test(c)).map((c) => ({ side: c.startsWith('pignon'), r: atlas.uv(c) }));
+  const find = (u: number, v: number): Rect | null => {
+    for (let k = 0; k < rects.length; k++) {
+      const { r } = rects[k];
+      if (u > r[0] && u < r[2] && v > r[1] && v < r[3]) return rects[k];
+    }
+    return null;
+  };
   let last = rects[0];
   let shows = 0;
   for (let i = 0; i + 2 < n; i += 3) {
-    const [i0, i1, i2] = [i * 3, i * 3 + 3, i * 3 + 6];
-    if (Math.max(pos[i0 + 1], pos[i1 + 1], pos[i2 + 1]) - Math.min(pos[i0 + 1], pos[i1 + 1], pos[i2 + 1]) < 2) continue;
+    const i0 = i * 3;
+    const y = pos[i0 + 1];
+    if (Math.abs(pos[i0 + 4] - y) < 2 && Math.abs(pos[i0 + 7] - y) < 2) continue; // toits, dalles, petits reliefs
     const u = (uv[i * 2] + uv[i * 2 + 2] + uv[i * 2 + 4]) / 3;
     const v = (uv[i * 2 + 1] + uv[i * 2 + 3] + uv[i * 2 + 5]) / 3;
-    const inside = (c: (typeof rects)[number]): boolean => u > c.r[0] && u < c.r[2] && v > c.r[1] && v < c.r[3];
-    if (!inside(last)) {
-      const hit = rects.find(inside);
+    if (!(u > last.r[0] && u < last.r[2] && v > last.r[1] && v < last.r[3])) {
+      const hit = find(u, v);
       if (!hit) continue;
       last = hit;
     }
@@ -318,13 +326,17 @@ export function tagMonuments(meshes: ReadonlyArray<THREE.Mesh>, hf: HeightField)
     const a = pos.array;
     let out: Float32Array | null = null;
     // les véhicules bougent : pas de motif fixe dessus
-    if (mesh.name === 'structures')
-      for (let i = 0; i + 2 < pos.count; i += 3) {
+    if (mesh.name === 'structures') {
+      g.computeBoundingBox();
+      const box = g.boundingBox as THREE.Box3;
+      const near = all.filter((s) => s.x + s.r > box.min.x && s.x - s.r < box.max.x && s.z + s.r > box.min.z && s.z - s.r < box.max.z);
+      const count = near.length ? pos.count : 0;
+      for (let i = 0; i + 2 < count; i += 3) {
         const o = i * 3;
         const x = (a[o] + a[o + 3] + a[o + 6]) / 3;
         const z = (a[o + 2] + a[o + 5] + a[o + 8]) / 3;
-        for (let q = 0; q < all.length; q++) {
-          const s = all[q];
+        for (let q = 0; q < near.length; q++) {
+          const s = near[q];
           if (Math.abs(x - s.x) > s.r || Math.abs(z - s.z) > s.r) continue;
           c.set(x, (a[o + 1] + a[o + 4] + a[o + 7]) / 3, z).applyMatrix4(s.inv);
           const k = s.motif(c.x, c.y, c.z);
@@ -349,6 +361,7 @@ export function tagMonuments(meshes: ReadonlyArray<THREE.Mesh>, hf: HeightField)
           break;
         }
       }
+    }
     g.setAttribute('aFete', out ? new THREE.BufferAttribute(out, 4) : zeros(pos.count));
   }
   return seen;
