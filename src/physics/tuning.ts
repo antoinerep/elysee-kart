@@ -532,6 +532,7 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v11 : pause commune (messages `pause` et `pauseNo`) : un invité plus ancien roulerait pendant que les autres sont figés.
  * v12 : six pilotes de plus (Bové, Besancenot, Laguiller, Copé, Hue, Taubira) et leurs pouvoirs ; un invité plus ancien ne copierait pas les qualités de La Mutation.
  * v13 : deux pilotes de plus (Durif, Jean-Marie Le Pen) et leurs pouvoirs ; un invité plus ancien ne verrait pas la Vague de paix retenir ses objets.
+ * v14 : variante « Braderie » de Lille ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
 export const NET_PROTOCOL_VERSION = 14;
