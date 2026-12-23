@@ -33,7 +33,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | **publié le 2026-12-23** |
 | 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | **publié le 2026-12-23** ; 145 à 147 draw calls à 8 karts, à surveiller |
 | 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | **fait** : `src/track/props/common/`, modèle dans `props/paris/ville.ts` |
-| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille, Berlin et Hambourg **publiées** ; Lyon en cours de mise en ligne ; Venise en cours |
+| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille, Berlin, Hambourg et Lyon **publiées** ; Venise en cours |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
 | 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | étape A (seul) **faite** ; B (camps visibles sur les karts, à deux) en cours, publiée avec A ; puis C (en ligne) |
@@ -52,8 +52,8 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 38 | **En ligne : un invité peut être déclaré parti en pleine course** et remplacé par un bot (vu une fois en test, machine chargée) ; trouver la cause, et rendre son kart à un joueur qui revient | haute | moyen | **publié le 2026-12-23**, à confirmer sur de vrais téléphones |
 | 39 | **Pilotes écologistes** pour compléter la gauche (demande du PO). Étapes : (a) recherche sourcée, (b) fiches et pouvoirs, (c) visages d'après photos, karts et voix | moyenne | moyen | le PO a choisi **Marine Tondelier et Eva Joly** (pas Jadot) ; (a) et (b) faites (`docs/pilotes-3.md`) ; (c) création après Coalitions A |
 | 40 | Hambourg sous la pluie : il pleut aussi dans l'Elbtunnel | basse | faible | à faire |
-| 41 | Bardella jouable par tous (demande du PO) | haute | faible | fait, en test avec Lyon |
-| 42 | Mobile : le tableau final n'affichait pas le classement (déjà en ligne) | haute | faible | corrigé, en test avec Lyon |
+| 41 | Bardella jouable par tous (demande du PO) | haute | faible | **publié le 2026-12-23** |
+| 42 | Mobile : le tableau final n'affichait pas le classement (déjà en ligne) | haute | faible | **publié le 2026-12-23** |
 | 43 | Mobile, course d'un tour : « TOUR UNIQUE 1/1 » chevauche la position | moyenne | faible | à faire |
 | 44 | **Lyon, Fête des Lumières** (demande du PO) : lumignons multicolores aux fenêtres et le long de la piste, plus présents que les fenêtres éclairées ; façades et monuments illuminés avec des animations multicolores ; projecteurs balayant le ciel | haute | moyen | **prochaine tâche de décor**, dès qu'un agent se libère (branche `lyon-lumieres` prête) |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
