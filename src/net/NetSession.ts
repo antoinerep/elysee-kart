@@ -37,6 +37,7 @@ import { provisionalLine, TEAM_LOBBY_TEXTS } from '../ui/teamTexts';
 import { isAssisted } from '../ui/a11yPrefs';
 import type { NetTransport } from './transport';
 import { roomId } from './roomCode';
+import { parseVariantTrackId } from '../track/variants/ids';
 import type { LobbyDirectory } from './lobbyDirectory';
 import { LOBBY_BUILD, type AnnounceValidation, type PublicRoom, type RoomAnnouncement } from './lobbyAnnounce';
 
@@ -596,7 +597,7 @@ export class NetSession {
       code: this.code,
       name: this.roomName,
       host: host?.char ?? '',
-      track: this.state.settings.trackId,
+      track: parseVariantTrackId(this.state.settings.trackId).trackId, // annonce publique : la ville seule
       // Places occupées (un poste à 2 joueurs compte pour 2).
       players: Math.max(1, Math.min(NET_MAX_HUMANS, seatCount(this.state.players))),
       max: NET_MAX_HUMANS,
