@@ -320,6 +320,11 @@ export interface CharacterDef {
   /** Débloqué par défaut. */
   unlocked: boolean;
   /**
+   * Lot 5 (ajout agent-engine-dev, optionnel) — jamais tiré au sort (bots, démo, écran titre, « Au hasard », Coalitions,
+   * Relais, pilote de remplacement) : il n'apparaît que si quelqu'un le choisit. Lire via `drawable` (data/characters).
+   */
+  neverDrawn?: boolean;
+  /**
    * M2 (agent-engine-dev, optionnel, rétro-compatible) — Réplique courte affichée en bulle BD au-dessus du kart
    * (signature, dépassement pour le podium, arrivée) et sous la fiche du menu. Ex. Macron : « For Sure ! ».
    */
@@ -467,6 +472,14 @@ export interface KartControl {
   mimicStats?(stats: KartStats, duration: number): void;
   /** Fin anticipée de `mimicStats`. */
   restoreStats?(): void;
+  // ── Pouvoirs du lot 5 (ajout agent-engine-dev, optionnel ; toujours fournis par physics/Kart) ──
+  /** Ralentissement en cours (s restantes), et vrai si c'est une Motion de Censure (`opts.full`). */
+  readonly slowTime?: number;
+  readonly slowFull?: boolean;
+  /** Replacement en cours (s restantes). */
+  readonly respawnTime?: number;
+  /** Encore candidat ! : reprend au moins la vitesse `v` (m/s) droit devant. Faux : impossible (replacement, fusée, étoile). */
+  resumeSpeed?(v: number): boolean;
 }
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */
@@ -620,6 +633,8 @@ export interface ItemSystemApi {
   render?(alpha: number, time: number): void;
   /** En ligne, invité (ajout agent-ai-gameplay, optionnel) : rejoue les entités d'un événement de l'hôte, vieilles de `age` s. */
   applyRemote?(e: GameEvent, age: number): void;
+  /** En ligne, invité (optionnel) : kart n° `index` retenu ou non par la Vague de paix, d'après l'hôte. */
+  syncTruce?(index: number, held: boolean): void;
   dispose(): void;
 }
 

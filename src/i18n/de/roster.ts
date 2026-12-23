@@ -218,4 +218,16 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Standhaft — Treffer dauern 3-mal kürzer',
     description: '6 s lang dauern Treffer gegen dich dreimal kürzer.',
   },
+  durif: {
+    status: 'Tritt an (parteilos)',
+    sig: 'Friedenswelle',
+    short: 'Friedenswelle — um dich herum fliegt nichts mehr',
+    description: '4 s Waffenruhe: Um dich herum startet kein Item und keine Kraft mehr.',
+  },
+  jmlepen: {
+    status: 'Ehemaliger Kandidat (fünfmal, 1974-2007)',
+    sig: 'Wieder Kandidat!',
+    short: 'Wieder Kandidat! — nach Treffer gleich wieder Tempo',
+    description: '8 s lang: Nach einem Treffer hast du sofort wieder dein Tempo.',
+  },
 };

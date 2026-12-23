@@ -161,6 +161,10 @@ export default {
   'sig.cope.act': 'Mini-Turbos ×{n} für {s}',
   'sig.hue.act': '{s} lang die Werte des Karts vor dir',
   'sig.taubira.act': 'Boost, Treffer {s} lang {n}-mal kürzer',
+  'sig.durif.act': '{s} lang keine Items und Kräfte um dich herum',
+  'sig.durif.say': 'Friedenswelle! Items weglegen!',
+  'sig.jmlepen.act': 'nach einem Treffer Tempo zurück ({s} lang)',
+  'sig.jmlepen.say': 'Schon wieder Kandidat, nicht wahr?',
   'fx.dazzle': '{s} geblendet',
   'fx.grip': 'Haftung −{p} für {s}',
   'fx.boostCut': 'Boost aus',
@@ -177,4 +181,6 @@ export default {
   'ev.income': 'Grundeinkommen: Boost geschenkt!',
   'ev.sober': 'Sparmodus: Boost für dich!',
   'ev.mail': 'Posttour: kleiner Boost!',
+  'ev.truce': 'Frieden: alles bleibt in der Hand!',
+  'ev.again': 'Wieder Kandidat: Tempo zurück!',
 };

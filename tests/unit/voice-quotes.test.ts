@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InstancedMesh } from 'three';
 import { VoiceEngine, type VoiceContext } from '../../src/audio/Voice';
-import { CHARACTERS } from '../../src/data/characters';
+import { bubbleLines, CHARACTERS, cheerCatchphrase } from '../../src/data/characters';
 import { VERIFIED_QUOTES, VOICE_LINES, VOICE_PROFILES } from '../../src/data/voiceLines';
 import { createItemSystem } from '../../src/items/ItemSystem';
 import { BISTROT_SLATE_LINES, makeBistrotGeometry } from '../../src/items/itemVisuals';
@@ -13,6 +13,7 @@ import DOC from '../../docs/research-attal-riner.md?raw';
 import DOC2 from '../../docs/research-pilotes-2.md?raw';
 import DOC3 from '../../docs/research-ecologistes.md?raw';
 import DOC4 from '../../docs/pilotes-4.md?raw';
+import DOC5 from '../../docs/pilotes-5.md?raw';
 
 /** Pilotes sourcés dans docs/research-pilotes-2.md, et leur section. */
 const LOT1: Record<string, string> = {
@@ -48,7 +49,7 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
   it('chaque citation vérifiée figure mot pour mot dans le document de recherche', () => {
     expect(VERIFIED_QUOTES.length).toBeGreaterThanOrEqual(4);
     for (const q of VERIFIED_QUOTES) {
-      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker]) continue;
+      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker] || q.speaker === 'jmlepen') continue;
       expect(DOC.includes(`« ${q.quote} »`) || DOC.includes(`« ${q.quote}`), q.quote).toBe(true);
       expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(q.source.length).toBeGreaterThan(5);
@@ -150,7 +151,52 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
     expect(text('besancenot')).not.toMatch(/la poste|jaune/);
     expect(text('cope')).not.toMatch(/pain au chocolat|recompt|musul|ramadan|bygmalion|fillon/);
     expect(text('taubira')).not.toMatch(/guyan|couleur|origine|singe|mariage|homosex/);
-    expect(CHARACTERS.some((c) => c.id === 'durif')).toBe(false);
+  });
+
+  it('lot 5 : Durif sans aucune citation ; Jean-Marie Le Pen, une seule, quand il est touché', () => {
+    const text = (id: string): string => {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      return [...allLines(id), c.status, c.catchphrase ?? '', c.signature.name, c.signature.description, c.signature.short ?? '', signaturePower(c).tirade, signaturePower(c).action].join(' ').toLowerCase();
+    };
+    const [durif, jm] = ['durif', 'jmlepen'].map((id) => CHARACTERS.find((c) => c.id === id)!);
+    expect(durif.catchphrase).toBeUndefined();
+    expect(VERIFIED_QUOTES.some((q) => q.speaker === 'durif')).toBe(false);
+    for (const why of ['signature', 'overtake', 'finish'] as const) for (const l of bubbleLines(durif, why)) expect(l).toBe(durif.signature.name);
+    expect(text('durif')).not.toMatch(/[«»"“”]|christ|dieu|messie|prophète|cosmi|extraterrestre|alien|ovni|soucoupe|complot|soin|guéri|fou|2027|dieudonné|lalanne|ascension/);
+    const quote = 'Jeanne, au secours !';
+    expect(VERIFIED_QUOTES.filter((q) => q.speaker === 'jmlepen').map((q) => [q.quote, q.date])).toEqual([[quote, '2015-05-01']]);
+    expect(DOC5).toContain(`« ${quote} »`);
+    expect(jm.catchphrase).toBe(quote);
+    const v = VOICE_LINES.jmlepen;
+    expect(v.hurt![0]).toBe(quote);
+    for (const k of ['start', 'signature', 'overtake', 'hit', 'win'] as const) expect(v[k]).not.toContain(quote);
+    // Tic de langage : environ une réplique inventée sur deux, jamais accolé à la citation.
+    const made = allLines('jmlepen').filter((l) => l !== quote);
+    const tic = made.filter((l) => l.includes('n’est-ce pas')).length / made.length;
+    expect(tic).toBeGreaterThanOrEqual(0.4);
+    expect(tic).toBeLessThanOrEqual(0.6);
+    // Réservée aux coups reçus : ni bulle, ni victoire, ni pouvoir, ni photo.
+    expect(cheerCatchphrase(jm)).toBeNull();
+    for (const why of ['signature', 'overtake', 'finish'] as const) expect(bubbleLines(jm, why)).not.toContain(quote);
+    expect(signaturePower(jm).tirade).not.toMatch(/Jeanne|[«»]/);
+    expect(text('jmlepen')).not.toMatch(/détail|chambre|flamme|drapeau|béret|patrie|français|étranger|immigr|race|juif|musul|œil|mort|statue|revenant|me revoilà|2027|papa/);
+    for (const id of ['durif', 'jmlepen']) for (const k of ['start', 'signature', 'overtake', 'hit', 'win', 'hurt'] as const) expect(VOICE_LINES[id][k]?.length, `${id} ${k}`).toBeGreaterThan(0);
+  });
+
+  it('Jean-Marie Le Pen touché : la citation sort environ trois fois sur quatre', () => {
+    let seed = 1;
+    const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const v = new VoiceEngine({ speech: null, makeUtterance: null, storage: null, random, mode: 'off' });
+    const said: Record<string, number> = {};
+    v.onSubtitle((_n, t) => (said[t] = (said[t] ?? 0) + 1));
+    for (let n = 0; n < 400; n++) {
+      v.say('jmlepen', 'hurt');
+      for (let t = 0; t < 30; t += 0.25) v.update(0.25);
+    }
+    const [quote, joke] = VOICE_LINES.jmlepen.hurt!;
+    expect(said[quote] + said[joke]).toBe(400);
+    expect(said[quote] / 400).toBeGreaterThan(0.68);
+    expect(said[quote] / 400).toBeLessThan(0.82);
   });
 
   it('lot 1 : entre guillemets à l’écran (bulle, fiche, tirade), seulement une citation vérifiée', () => {

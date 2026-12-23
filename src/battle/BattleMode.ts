@@ -10,9 +10,10 @@ import type { BotBrainFactory } from '../core/fallbacks';
 import { BattleRules } from './BattleRules';
 import { createBattleBotFactory } from './battleBot';
 import { Balloons } from './Balloons';
-import { BattleHud, formatClock, lastName, type BattleResultsChoice } from './BattleHud';
+import { BattleHud, formatClock, type BattleResultsChoice } from './BattleHud';
 import type { ArenaScreen, ArenaTrack } from './arena';
 import * as B from './battleTuning';
+import { lastNameOf } from '../data/characters';
 import { t } from '../i18n';
 
 export interface BattleModeOptions {
@@ -169,7 +170,7 @@ export class BattleMode {
       g.fillStyle = '#ffffff';
       g.textAlign = 'left';
       g.font = '800 34px system-ui, sans-serif';
-      g.fillText(`${i + 1}. ${lastName(r.character.name)}`, x + 48, y);
+      g.fillText(`${i + 1}. ${lastNameOf(r.character.name)}`, x + 48, y);
       for (let b = 0; b < B.BATTLE_BALLOONS; b++) {
         g.beginPath();
         g.ellipse(x + W / 2 - 120 + b * 32, y, 12, 15, 0, 0, Math.PI * 2);

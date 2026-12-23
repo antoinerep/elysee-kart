@@ -651,6 +651,30 @@ export const SIG_TENIR_HIT_MULT = 1 / 3;
 export const SIG_TENIR_BOOST_TIME = 0.8;
 export const SIG_TENIR_BOOST_MULT = 1.3;
 
+/**
+ * Durif — Vague de paix : pendant 4 s, à moins de 15 m de lui (lui compris), aucun objet ni pouvoir ne part. L'objet et la
+ * jauge restent pleins ; ce qui est déjà lancé continue.
+ */
+export const SIG_PAIX_TIME = 4;
+export const SIG_PAIX_RADIUS = 15;
+/** Message du joueur dont l'appui est retenu (identifiant réseau, traduit par i18n/labels). */
+export const SIG_PAIX_BLOCKED = 'Trêve : on garde tout en main !';
+
+/**
+ * Jean-Marie Le Pen — Encore candidat ! : pendant 8 s, à la fin du premier coup reçu (culbute, glissade ou ralentissement,
+ * sauf la Motion de Censure), il reprend sa vitesse d'avant, hors boost. Aucun coup : boost 0,6 s ×1,3.
+ */
+export const SIG_ENCORE_TIME = 8;
+/** Un coup reçu juste avant la fin compte jusqu'au bout (s). */
+export const SIG_ENCORE_TAIL = 3.5;
+/** Temps (s) sans aucun effet avant de considérer le coup fini. */
+export const SIG_ENCORE_CALM = 0.1;
+export const SIG_ENCORE_BOOST_TIME = 0.6;
+export const SIG_ENCORE_BOOST_MULT = 1.3;
+/** Retour du boomerang après le coup (s, visuel seul). */
+export const SIG_ENCORE_FX_TIME = 0.6;
+export const SIG_ENCORE_BACK = 'Encore candidat : vitesse retrouvée !';
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

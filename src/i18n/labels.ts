@@ -3,7 +3,7 @@
  * servent d'identifiants (chaque joueur en ligne les voit dans SA langue) ; `eventLabel` les traduit à l'affichage.
  */
 import { CHARACTERS } from '../data/characters';
-import { ITEM_LABELS } from '../items/itemTuning';
+import { ITEM_LABELS, SIG_ENCORE_BACK, SIG_PAIX_BLOCKED } from '../items/itemTuning';
 import { getLang, t, tIf } from './core';
 import { sigName } from './names';
 
@@ -34,6 +34,8 @@ const EXACT: Readonly<Record<string, () => string>> = {
   'Revenu universel : boost offert !': () => t('ev.income'),
   'Sobriété : boost pour toi !': () => t('ev.sober'),
   'Tournée du facteur : petit boost !': () => t('ev.mail'),
+  [SIG_PAIX_BLOCKED]: () => t('ev.truce'),
+  [SIG_ENCORE_BACK]: () => t('ev.again'),
   'PETIT TURBO !': () => t('ghost.boost'),
   'Contrôle !': () => t('sig.lepen.say').replace(/[«»“”„]/g, '').trim(),
 };

@@ -3,7 +3,7 @@
  * réussite des bots, partage des commandes à deux sur un kart. Sans rendu, et sans allocation pendant la course.
  */
 import type { CharacterDef, Difficulty, KartInput, RelaisState, RelaisStep } from './types';
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, drawable } from '../data/characters';
 import { RELAIS_DUOS } from '../data/relaisDuos';
 import * as T from '../physics/tuning';
 import { mulberry32 } from './rng';
@@ -22,7 +22,7 @@ export function relaisLaps(n: number | undefined): number {
 /** Second pilote valable : lui-même s'il est connu et différent, sinon le premier pilote débloqué différent. */
 export function relaisPartner(first: CharacterDef, partnerId: string | undefined, roster: readonly CharacterDef[] = CHARACTERS, known: (id: string) => CharacterDef | undefined = (id) => roster.find((c) => c.id === id)): CharacterDef {
   const p = partnerId === undefined ? undefined : known(partnerId);
-  return p && p.id !== first.id ? p : (roster.find((c) => c.unlocked && c.id !== first.id) ?? first);
+  return p && p.id !== first.id ? p : (roster.find((c) => drawable(c) && c.id !== first.id) ?? first);
 }
 
 /** Id du duo que forment ces deux pilotes, dans un ordre ou dans l'autre ; null sinon. */
@@ -37,7 +37,7 @@ export function composeRelais(first: CharacterDef, second: CharacterDef, seed: n
   const rnd = mulberry32(seed ^ DUO_SEED_SALT);
   const pool: RelaisState[] = [];
   for (const d of RELAIS_DUOS) {
-    const [a, b] = d.drivers.map((id) => roster.find((c) => c.id === id && c.unlocked && c.id !== first.id && c.id !== second.id));
+    const [a, b] = d.drivers.map((id) => roster.find((c) => c.id === id && drawable(c) && c.id !== first.id && c.id !== second.id));
     if (a && b) pool.push(team(d.id, a, b));
   }
   for (let i = pool.length - 1; i > 0; i--) {

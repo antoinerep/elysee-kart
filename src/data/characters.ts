@@ -762,7 +762,57 @@ export const CHARACTERS: CharacterDef[] = [
     unlocked: true,
     catchphrase: 'Parfois résister c’est rester, parfois résister c’est partir.',
   },
+  // Lot 5 (docs/pilotes-4.md §4 et docs/pilotes-5.md). Durif : blagues de jeu seulement, aucune citation, donc pas de `catchphrase`.
+  {
+    id: 'durif',
+    name: 'Sylvain Durif',
+    group: 'candidat',
+    camp: 'sans-boussole',
+    status: 'Déclaré (sans étiquette)',
+    category: 'léger',
+    stats: { speed: 4, acceleration: 1, handling: 5, weight: 2 },
+    colors: { body: 0x3d2a6d, accent: 0xf2c94c, driver: 0xf4f1e8 },
+    kartShape: 'long',
+    signature: {
+      id: 'durif',
+      name: 'Vague de paix',
+      description: 'Trêve de 4 s : autour de toi, plus aucun objet ni pouvoir ne part.',
+      cooldown: 28,
+      short: 'Vague de paix — trêve des objets autour de toi',
+      icon: 'peaceWave',
+    },
+    unlocked: true,
+  },
+  // Jamais tiré au sort (`neverDrawn`). Sa citation est réservée au moment où il est touché (`HURT_ONLY_CATCHPHRASE`).
+  {
+    id: 'jmlepen',
+    name: 'Jean-Marie Le Pen',
+    shortName: 'J.-M. Le Pen',
+    group: 'ancien',
+    camp: 'droite',
+    status: 'Ancien candidat (cinq fois, 1974-2007)',
+    category: 'lourd',
+    stats: { speed: 3, acceleration: 4, handling: 1, weight: 4 },
+    colors: { body: 0x1f6f73, accent: 0xf28c28, driver: 0x2b2b3a },
+    kartShape: 'haut',
+    signature: {
+      id: 'jmlepen',
+      name: 'Encore candidat !',
+      description: 'Pendant 8 s, après un coup reçu, tu retrouves aussitôt ta vitesse.',
+      cooldown: 26,
+      short: 'Encore candidat ! — après un coup, ta vitesse revient',
+      icon: 'boomerang',
+    },
+    unlocked: true,
+    neverDrawn: true,
+    catchphrase: 'Jeanne, au secours !',
+  },
 ];
+
+/** Peut être tiré au sort : débloqué, et pas réservé au choix d'un joueur. */
+export function drawable(c: CharacterDef): boolean {
+  return c.unlocked && !c.neverDrawn;
+}
 
 /** Roster par défaut (DESIGN §4.2) : adversaires d'une course sans graine (bancs de mesure, tests). */
 export const DEFAULT_ROSTER_IDS: readonly string[] = [
@@ -815,17 +865,35 @@ export function familyName(c: CharacterDef): string {
   return c.shortName ?? (c.custom ? c.name : c.name.replace(/^\S+\s+/, ''));
 }
 
+const lastNames = new Map<string, string>();
+
+/**
+ * Nom affiché en course (étiquettes, classements, journal) : `name` sans son premier mot ; si un autre pilote du jeu
+ * porte le même, le `shortName` les distingue (« Le Pen » et « J.-M. Le Pen »).
+ */
+export function lastNameOf(name: string): string {
+  let out = lastNames.get(name);
+  if (out === undefined) {
+    const bare = (n: string): string => n.replace(/^\S+ /, '');
+    const me = CHARACTERS.find((c) => c.name === name);
+    out = me?.shortName && CHARACTERS.some((c) => c !== me && bare(c.name) === bare(name)) ? me.shortName : bare(name);
+    // Seuls les pilotes du jeu : un nom de pilote perso peut changer sans fin.
+    if (me) lastNames.set(name, out);
+  }
+  return out;
+}
+
 /** Décale la graine du tirage pour ne pas rejouer la suite utilisée par le reste de la course. */
 const OPPONENTS_SEED_SALT = 0x5eed1e;
 
 /**
- * Adversaires de l'ordinateur : pilotes débloqués, sans doublon, hors `exclude` (humains, adversaires imposés).
+ * Adversaires de l'ordinateur : pilotes débloqués (hors `neverDrawn`), sans doublon, hors `exclude` (humains, adversaires imposés).
  * Avec `seed` : tirage au sort parmi tous, reproductible ; le résultat ne dépend pas de l'ordre de `exclude`
  * (en ligne, chaque poste place ses propres joueurs en premier). Sans `seed` : roster par défaut d'abord, ordre fixe.
  */
 export function pickOpponents(exclude: string | readonly string[], count: number, seed?: number): CharacterDef[] {
   const out = typeof exclude === 'string' ? [exclude] : exclude;
-  const pool = CHARACTERS.filter((c) => c.unlocked);
+  const pool = CHARACTERS.filter(drawable);
   if (seed === undefined) {
     const rank = (c: CharacterDef): number => (DEFAULT_ROSTER_IDS.includes(c.id) ? DEFAULT_ROSTER_IDS.indexOf(c.id) : DEFAULT_ROSTER_IDS.length);
     pool.sort((a, b) => rank(a) - rank(b));
@@ -844,12 +912,21 @@ export type BubbleReason = 'signature' | 'overtake' | 'finish';
 /** Pilotes dont la réplique ne sort qu'à l'activation de la signature (DESIGN §4.4 : Le Pen « Contrôle ! »). */
 const SIGNATURE_ONLY_CATCHPHRASE: readonly string[] = ['lepen'];
 
+/** Citation réservée au moment où il est touché (voix) et à la fiche de choix : ni bulle, ni victoire, ni pouvoir, ni photo. */
+const HURT_ONLY_CATCHPHRASE: readonly string[] = ['jmlepen'];
+
+/** Réplique qu'on peut montrer quand tout va bien (pouvoir, victoire, photo) ; null sinon. */
+export function cheerCatchphrase(c: CharacterDef): string | null {
+  return HURT_ONLY_CATCHPHRASE.includes(c.id) ? null : (c.catchphrase ?? null);
+}
+
 /** Répliques de la bulle BD d'un pilote selon la situation (vide = pas de bulle). */
 export function bubbleLines(c: CharacterDef, reason: BubbleReason): string[] {
   if (reason === 'signature') {
     if (c.id === 'macron') return ['En même temps…', c.catchphrase ?? 'For Sure !'];
-    return [c.catchphrase ?? c.signature.name];
+    return [cheerCatchphrase(c) ?? c.signature.name];
   }
   if (SIGNATURE_ONLY_CATCHPHRASE.includes(c.id)) return [];
-  return c.catchphrase ? [c.catchphrase] : [];
+  const line = cheerCatchphrase(c);
+  return line ? [line] : [];
 }

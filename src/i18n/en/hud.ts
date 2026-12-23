@@ -9,6 +9,7 @@ export default {
   'hud.newsOff': 'ÉLYSÉE INFO ticker hidden (B)',
   'hud.best': 'BEST',
   'hud.record': 'RECORD',
+  'hud.truce': 'TRUCE',
   'hud.sigButton': 'SPECIAL button',
   'hud.wrongWay': 'WRONG WAY!',
   'hud.resetHint': '<kbd>{key}</kbd>: back on track',

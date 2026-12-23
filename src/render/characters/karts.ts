@@ -1,5 +1,5 @@
 /**
- * Carrosseries personnalisées des 36 karts (DESIGN §4.2, colonne « Kart »).
+ * Carrosseries personnalisées des 38 karts (DESIGN §4.2, colonne « Kart »).
  * Repère châssis identique à render/KartModel : avant = +Z, roues de rayon 0.32 centrées à y = 0.32,
  * plancher ≈ 0.38, assise du pilote en (0, 0.5, -0.32), volant en (0, 0.8, 0.42).
  */
@@ -63,7 +63,7 @@ function tub(b: PartBuilder, S: ShapeParams, body: number, side: number, bumperF
   for (const s of [-1, 1]) b.box(side, 0.2, 0.18, S.length * 0.66, s * (hw + 0.07), 0.42, 0.05);
 }
 
-// ───────────────────────────── 36 karts ─────────────────────────────
+// ───────────────────────────── 38 karts ─────────────────────────────
 // Teinte de parti = `c` (CharacterDef.colors, DESIGN §4.3). Les hex codés en dur ne servent qu'aux détails neutres
 // (pneus, vitres, chrome, bois, fromage…) ou aux emblèmes non partisans (Europe, tricolore, tatami).
 
@@ -1363,6 +1363,89 @@ const taubira: KartBuilderFn = (b, S, c) => {
   b.cyl(c.accent, 0.075, 0.075, 0.07, 8, 0.45, 0.87, -hl + 0.55);
 };
 
+/** Durif : flûte de pan roulante ; tuyaux dorés de longueurs croissantes pour capot, une seconde rangée dressée derrière, étoiles. */
+const durif: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const hw = S.width / 2;
+  const bore = 0x3a2a10;
+  const deep = 0x2a1c50;
+  b.box(c.body, S.width, 0.24, S.length - 0.2, 0, 0.44, -0.05);
+  b.box(deep, S.width + 0.08, 0.1, S.length - 0.5, 0, 0.34, -0.05);
+  // Capot : sept tuyaux couchés, bouchés devant, de plus en plus longs vers la gauche
+  for (let i = 0; i < 7; i++) {
+    const x = -hw + 0.09 + i * ((2 * hw - 0.18) / 6);
+    const len = 0.95 + i * 0.13;
+    const gold = i % 2 ? c.accent : 0xe3b23a;
+    b.cyl(gold, 0.098, 0.098, len, 8, x, 0.62, 0.5 + len / 2, PI / 2);
+    b.sphere(gold, 0.098, x, 0.62, 0.5 + len, 1, 1, 0.6, 8, 4);
+    b.cyl(bore, 0.062, 0.062, 0.03, 7, x, 0.62, 0.49, PI / 2);
+  }
+  for (const z of [0.72, 1.2]) b.box(c.body, S.width + 0.06, 0.07, 0.13, 0, 0.71, z);
+  // Rangée dressée à l'arrière : la silhouette de la flûte, plus basse à droite
+  const z = -hl + 0.06;
+  for (let i = 0; i < 8; i++) {
+    const x = -hw + 0.02 + i * ((2 * hw - 0.04) / 7);
+    const h = 0.42 + i * 0.08;
+    b.cyl(i % 2 ? c.accent : 0xe3b23a, 0.088, 0.088, h, 8, x, 0.46 + h / 2, z);
+    b.cyl(bore, 0.056, 0.056, 0.03, 7, x, 0.462 + h, z);
+  }
+  b.box(c.body, S.width + 0.16, 0.1, 0.24, 0, 0.62, z);
+  b.box(0xf4f1e8, S.width + 0.17, 0.025, 0.25, 0, 0.62, z);
+  // Étoiles sur les flancs et au milieu du bandeau arrière
+  for (const s of [-1, 1]) for (const [q, r] of [[-0.75, 0.11], [-0.2, 0.14], [0.32, 0.1]]) b.star(c.accent, r, 0.05, s * (hw + 0.015), 0.46, q, 0, PI / 2);
+  b.star(c.accent, 0.12, 0.05, 0, 0.62, z - 0.14);
+  for (const s of [-1, 1]) b.sphere(0xfff6cf, 0.085, s * 0.44, 0.44, hl - 0.12, 1, 1, 0.6, 8, 5);
+};
+
+/** Jean-Marie Le Pen : chalutier à roues, coque sarcelle et liseré crème, cabine basse à l'avant, bouées orange, casiers derrière. */
+const jmlepen: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const cream = 0xfaf0dc;
+  const slat = 0xb9854c;
+  // Coque : z, demi-largeur et hauteur en haut, puis en bas
+  const ribs: readonly (readonly [number, number, number, number, number])[] = [
+    [-hl - 0.12, 0.64, 0.8, 0.5, 0.36], [-0.5, 0.72, 0.76, 0.54, 0.3], [0.3, 0.72, 0.78, 0.52, 0.3], [0.95, 0.6, 0.86, 0.36, 0.34], [1.4, 0.34, 0.96, 0.14, 0.44], [1.68, 0.03, 1.06, 0.02, 0.62],
+  ];
+  const line = (s: number, t: number): P3[] => ribs.map(([z, wt, yt, wb, yb]) => [s * (wb + (wt - wb) * t), yb + (yt - yb) * t, z] as const);
+  for (const s of [-1, 1]) {
+    sheet(b, 0xa8432f, line(s, 0), line(s, 0.3), s > 0);
+    sheet(b, c.body, line(s, 0.3), line(s, 0.78), s > 0);
+    sheet(b, cream, line(s, 0.78), line(s, 1), s > 0);
+    const top = line(s, 1);
+    for (let i = 1; i < top.length; i++) b.limb(cream, 0.035, ...top[i - 1], ...top[i], 4);
+    // Bouées sur les flancs
+    for (const q of [-0.55, 0.42]) {
+      b.torus(c.accent, 0.15, 0.055, 6, 12, s * 0.745, 0.58, q, 0, PI / 2);
+      // Trois bandes sur l'anneau seul : jamais de croix dans un cercle.
+      for (let i = 0; i < 3; i++) {
+        const a = (i * 2 * PI) / 3;
+        b.box(cream, 0.125, 0.125, 0.07, s * 0.745, 0.58 + Math.cos(a) * 0.15, q + Math.sin(a) * 0.15, a);
+      }
+    }
+  }
+  b.box(c.body, 1.28, 0.44, 0.06, 0, 0.58, -hl - 0.1);
+  b.box(cream, 1.3, 0.08, 0.09, 0, 0.8, -hl - 0.1);
+  b.box(slat, 1.24, 0.06, S.length - 0.5, 0, 0.56, -0.3);
+  b.box(slat, 0.9, 0.06, 0.7, 0, 0.74, 0.9);
+  // Cabine basse, vitres, toit sarcelle, projecteur
+  b.box(cream, 0.66, 0.36, 0.46, 0, 0.93, 0.98);
+  b.box(0x9fd8ea, 0.56, 0.15, 0.48, 0, 0.98, 0.98);
+  b.box(0x9fd8ea, 0.68, 0.15, 0.32, 0, 0.98, 0.98);
+  for (const x of [-0.29, 0, 0.29]) b.box(cream, 0.05, 0.16, 0.485, x, 0.98, 0.98);
+  b.box(c.body, 0.78, 0.07, 0.6, 0, 1.13, 0.98);
+  b.sphere(0xfff0b8, 0.075, 0, 1.2, 1.12, 1, 0.9, 1, 8, 5);
+  for (const s of [-1, 1]) b.sphere(0xfff0b8, 0.07, s * 0.36, 0.78, 1.28, 1, 1, 0.8, 7, 5);
+  // Casiers à l'arrière : lattes et filet, deux côte à côte, un petit flotteur sur chacun
+  const z = -hl + 0.1;
+  for (const s of [-1, 1]) {
+    b.box(0x3b4a4a, 0.5, 0.3, 0.42, s * 0.31, 0.92, z);
+    for (const y of [0.78, 0.92, 1.06]) b.box(slat, 0.56, 0.045, 0.48, s * 0.31, y, z);
+    for (const x of [-0.25, 0, 0.25]) b.box(slat, 0.045, 0.32, 0.48, s * 0.31 + x, 0.92, z);
+    b.sphere(c.accent, 0.105, s * 0.47, 1.17, z, 1, 1, 1, 8, 6);
+    b.torus(cream, 0.105, 0.02, 3, 10, s * 0.47, 1.17, z, PI / 2);
+  }
+};
+
 /** Karts dont la caisse est une coque fermée : pas de plancher sombre dessous. */
 export const KART_HULLS: ReadonlySet<string> = new Set(['washington', 'sarkozy', 'bayrou']);
 
@@ -1417,6 +1500,8 @@ export const KART_BUILDERS: Record<string, KartBuilderFn> = {
   cope,
   hue,
   taubira,
+  durif,
+  jmlepen,
 };
 
 const TURBINE_WHITE = 0xf2f2f2;

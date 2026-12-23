@@ -5,7 +5,7 @@
  */
 import type { CharacterDef, TeamChoice, TeamId } from '../core/types';
 import { campOf, resolveChoice, TEAM_IDS } from '../core/teams';
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, drawable } from '../data/characters';
 import { RACE_RACERS, TEAM_SIZE } from '../physics/tuning';
 import type { SeatPlayer } from './seats';
 
@@ -76,7 +76,7 @@ export function fitPlace(p: TeamPlace, before: readonly TeamPlace[], taken: Read
   if (t === 'auto' || !campFull(before, t, p)) return 'ok';
   p.team = 'auto';
   if (driverOpen(before, p.char, p)) return 'auto';
-  const free = CHARACTERS.find((c) => c.unlocked && !taken.has(c.id) && campOf(c) === 'sans-boussole');
+  const free = CHARACTERS.find((c) => drawable(c) && !taken.has(c.id) && campOf(c) === 'sans-boussole');
   if (free) p.char = free.id;
   return 'driver';
 }

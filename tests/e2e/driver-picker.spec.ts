@@ -1,5 +1,5 @@
 /**
- * Écran de choix du pilote (docs/pilotes-2.md §16) : 36 pilotes du jeu, puis 36 + 4 pilotes perso (41 cartes,
+ * Écran de choix du pilote (docs/pilotes-2.md §16) : 38 pilotes du jeu, puis 38 + 4 pilotes perso (43 cartes,
  * pilotes perso factices de `helpers/fakeDrivers.ts`), aux 5 tailles d'écran ; filtres, « Au hasard », réouverture, doigt.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -16,7 +16,7 @@ const PHONES = [
   { w: 568, h: 320 },
 ];
 
-async function open(browser: Browser, w: number, h: number, cards: 37 | 41, feature: 'race' | 'duo' = 'race'): Promise<Page> {
+async function open(browser: Browser, w: number, h: number, cards: 39 | 43, feature: 'race' | 'duo' = 'race'): Promise<Page> {
   const touch = h <= 500;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
@@ -25,7 +25,7 @@ async function open(browser: Browser, w: number, h: number, cards: 37 | 41, feat
   });
   await page.goto(`/?nosw=1&mobile=${touch ? 1 : 0}`);
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  if (cards === 41) await useFakeCustoms(page);
+  if (cards === 43) await useFakeCustoms(page);
   await openFeature(page, feature, touch ? 'tap' : 'click');
   await expect(page.locator('.char-grid > :visible')).toHaveCount(cards);
   return page;
@@ -58,7 +58,7 @@ const problems = (page: Page, scrollingGrid: boolean) =>
   }, scrollingGrid);
 
 for (const { w, h } of WIDE)
-  for (const cards of [37, 41] as const)
+  for (const cards of [39, 43] as const)
     test(`ordinateur ${w}×${h}, ${cards} cartes : tout tient, fiche fixe`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const top = () => page.locator('.char-bottom').evaluate((e) => Math.round(e.getBoundingClientRect().top));
@@ -87,7 +87,7 @@ for (const { w, h } of WIDE)
     });
 
 for (const { w, h } of PHONES)
-  for (const cards of [37, 41] as const)
+  for (const cards of [39, 43] as const)
     test(`téléphone ${w}×${h}, ${cards} cartes : grille défilante, fiche fixe, deux appuis`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const grid = page.locator('.char-grid');
@@ -139,16 +139,31 @@ for (const { w, h } of PHONES)
     });
 
 test('filtres : familles vides masquées, « Au hasard » dans la famille, clavier seul', async ({ browser }) => {
-  let page = await open(browser, 1280, 720, 37);
+  let page = await open(browser, 1280, 720, 39);
   await expect(page.locator('.char-box .dp-filter')).toHaveText(['Tous', '2027', 'Anciens', 'Invités']);
   await page.locator('.char-box [data-filter="candidat"]').click();
-  await expect(page.locator('.char-card:visible')).toHaveCount(14);
-  for (const id of ['macron', 'bardella', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'merkel', 'merz', 'hollande', 'royal', 'tondelier', 'joly', 'washington']) await expect(page.locator(`.char-box [data-char="${id}"]`)).toBeHidden();
+  await expect(page.locator('.char-card:visible')).toHaveCount(15);
+  for (const id of ['macron', 'bardella', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'jmlepen', 'merkel', 'merz', 'hollande', 'royal', 'tondelier', 'joly', 'washington']) await expect(page.locator(`.char-box [data-char="${id}"]`)).toBeHidden();
   await page.locator('.char-box [data-filter="ancien"]').click();
-  await expect(page.locator('.char-card:visible')).toHaveCount(18);
+  await expect(page.locator('.char-card:visible')).toHaveCount(19);
+  // « Au hasard » balayé d'un bout à l'autre du tirage : jamais Jean-Marie Le Pen, pourtant affiché et choisissable.
+  await expect(page.locator('.char-box [data-char="jmlepen"]')).toBeVisible();
+  const drawn = await page.evaluate(() => {
+    const real = Math.random;
+    const out = new Set<string>();
+    for (let k = 0; k < 200; k++) {
+      Math.random = () => (k + 0.5) / 200;
+      document.querySelector<HTMLElement>('.char-box .dp-random')!.click();
+      Math.random = real;
+      out.add(document.querySelector<HTMLElement>('.char-box .char-card.selected')!.dataset.char!);
+    }
+    return [...out];
+  });
+  expect(drawn).toHaveLength(18);
+  expect(drawn).not.toContain('jmlepen');
   await page.context().close();
 
-  page = await open(browser, 1280, 720, 41);
+  page = await open(browser, 1280, 720, 43);
   await expect(page.locator('.char-box .dp-filter')).toHaveText(['Tous', '2027', 'Anciens', 'Invités']);
   const press = async (...keys: string[]) => {
     for (const k of keys) {
@@ -163,7 +178,7 @@ test('filtres : familles vides masquées, « Au hasard » dans la famille, clavi
   await press('ArrowRight', 'Enter');
   expect(['macron', 'merkel', 'merz', 'washington']).toContain(await selected(page).getAttribute('data-char'));
   await press('ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowDown');
-  await expect(page.locator('.char-grid > :visible')).toHaveCount(41);
+  await expect(page.locator('.char-grid > :visible')).toHaveCount(43);
   // Rangées de 13 : bas depuis la 1re colonne → 14e, 27e pilote, puis la rangée des pilotes perso.
   await page.locator('.char-card').first().hover();
   const seen: (string | null)[] = [];
@@ -209,7 +224,7 @@ test('portraits : créés un par un après l’ouverture, sans longue image', as
     m.show('character');
     counts.push(n());
     t = performance.now();
-    while (n() < 40 && counts.length < 400) {
+    while (n() < 42 && counts.length < 400) {
       await new Promise(requestAnimationFrame);
       const now = performance.now();
       worst = Math.max(worst, now - t);
@@ -218,9 +233,9 @@ test('portraits : créés un par un après l’ouverture, sans longue image', as
     }
     return { counts, worst, steps: Math.max(...counts.slice(1).map((c, i) => c - counts[i])) };
   });
-  console.log(`[pilotes] 40 portraits en ${r.counts.length - 1} images, image la plus longue ${r.worst.toFixed(0)} ms`);
+  console.log(`[pilotes] 42 portraits en ${r.counts.length - 1} images, image la plus longue ${r.worst.toFixed(0)} ms`);
   expect(r.counts[0]).toBe(0);
-  expect(r.counts.at(-1)).toBe(40);
+  expect(r.counts.at(-1)).toBe(42);
   expect(r.steps).toBeLessThanOrEqual(2);
 });
 
@@ -228,7 +243,7 @@ test('pilotes factices absents du jeu normal', async ({ page }) => {
   await page.goto('/?nosw=1&mobile=0');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
   await openFeature(page, 'race');
-  await expect(page.locator('.char-card')).toHaveCount(36);
+  await expect(page.locator('.char-card')).toHaveCount(38);
   await expect(page.locator('.perso-card:not(.perso-new)')).toHaveCount(0);
 });
 

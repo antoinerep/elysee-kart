@@ -188,4 +188,17 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     [50, 57, 62].forEach((n) => tone(T, at + 0.3, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold: 0.4, peak: SFX_PEAK.item * 0.3 * v, lp: 1300 }));
     tone(T, at + 0.36, { wave: 'sine', f0: m2f(74), env: ENV.ding, hold: 0.06, peak: SFX_PEAK.chime * 0.5 * v });
   },
+  // Flûte de pan : quatre tuyaux soufflés, lents (mélodie originale), et un souffle qui s'étale.
+  durif(T, at, v) {
+    noise(T, at, { filter: 'lowpass', f0: 500, f1: 1200, q: 0.6, env: ENV.whoosh, hold: 0.5, peak: SFX_PEAK.whoosh * 0.6 * v, lp: 1600 });
+    [74, 78, 81, 76].forEach((n, i) => {
+      tone(T, at + 0.05 + i * 0.17, { wave: 'sine', f0: m2f(n), env: ENV.pad, hold: i === 3 ? 0.4 : 0.08, peak: SFX_PEAK.item * 0.5 * v, vib: [5, 9] });
+      noise(T, at + 0.05 + i * 0.17, { filter: 'bandpass', f0: m2f(n), q: 5, env: ENV.click, hold: 0.05, peak: SFX_PEAK.whoosh * 0.5 * v, lp: 2400 });
+    });
+  },
+  // Corne de chalutier, puis un sifflement de boomerang qui part et revient.
+  jmlepen(T, at, v) {
+    for (const n of [43, 50]) tone(T, at, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold: 0.3, peak: SFX_PEAK.item * 0.5 * v, lp: 900 });
+    for (let i = 0; i < 5; i++) noise(T, at + 0.4 + i * 0.11, { filter: 'bandpass', f0: 600 + 260 * (i < 3 ? i : 4 - i), f1: 900 + 260 * (i < 3 ? i : 4 - i), q: 1.6, env: ENV.click, hold: 0.04, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 2000 });
+  },
 };

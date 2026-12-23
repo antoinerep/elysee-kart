@@ -680,6 +680,22 @@ export const content: Content = {
     'Une belle arrivée, et sans notes.': 'Eine schöne Zieleinfahrt, ganz ohne Notizen.',
     'Je ne suis encartée dans aucun parti.': 'Ich bin in keiner Partei Mitglied.',
     'Je reprends mon propos.': 'Ich setze meine Ausführungen fort.',
+    // Sylvain Durif
+    'Décollage en douceur.': 'Ein sanfter Start.',
+    'Vague de paix ! On pose les objets !': 'Friedenswelle! Items weglegen!',
+    'Je passe en musique.': 'Ich ziehe mit Musik vorbei.',
+    'Une petite note de flûte !': 'Ein kleiner Flötenton!',
+    'Ma flûte !': 'Meine Flöte!',
+    'Bonne journée à tous !': 'Einen schönen Tag euch allen!',
+    // Jean-Marie Le Pen
+    'Encore fallait-il que je partisse !': 'Man müsste ja erst einmal losfahren!',
+    'Encore candidat, n’est-ce pas !': 'Schon wieder Kandidat, nicht wahr?',
+    'Il fallait bien que je passasse !': 'Es ziemte sich, dass ich vorbeizöge!',
+    'Je passe, n’est-ce pas ?': 'Ich ziehe vorbei, nicht wahr?',
+    'J’eusse aimé que vous freinassiez.': 'Hätten Sie doch nur gebremst!',
+    'Jeanne, au secours !': 'Johanna, zu Hilfe!',
+    'Encore eût-il fallu que je le visse !': 'Hätte ich das nur kommen sehen!',
+    'Un second tour que je gagne, n’est-ce pas ? Enfin !': 'Eine Stichwahl gewonnen, nicht wahr? Na endlich!',
     // Pilotes perso
     'Pardon, je passe !': 'Entschuldigung, ich muss durch!',
     'Coucou, c’est moi !': 'Huhu, ich bin’s!',

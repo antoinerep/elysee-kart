@@ -7,6 +7,7 @@ export default {
   'hud.newsOff': 'Bandeau ÉLYSÉE INFO masqué (B)',
   'hud.best': 'MEILLEUR',
   'hud.record': 'RECORD',
+  'hud.truce': 'TRÊVE',
   'hud.sigButton': 'bouton SIGNATURE',
   'hud.wrongWay': 'SENS INVERSE !',
   'hud.resetHint': '<kbd>{key}</kbd> : se replacer',

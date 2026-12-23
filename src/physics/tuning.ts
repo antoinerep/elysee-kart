@@ -531,9 +531,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v10 : mode Coalitions (mode du salon, camp de chaque place, camps et bots dans `start`, rangs dans `results`).
  * v11 : pause commune (messages `pause` et `pauseNo`) : un invité plus ancien roulerait pendant que les autres sont figés.
  * v12 : six pilotes de plus (Bové, Besancenot, Laguiller, Copé, Hue, Taubira) et leurs pouvoirs ; un invité plus ancien ne copierait pas les qualités de La Mutation.
+ * v13 : deux pilotes de plus (Durif, Jean-Marie Le Pen) et leurs pouvoirs ; un invité plus ancien ne verrait pas la Vague de paix retenir ses objets.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 12;
+export const NET_PROTOCOL_VERSION = 13;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

@@ -15,6 +15,7 @@
  * Ids sur le fil = ids GLOBAUX (ceux de l'hôte). Côté client : local ↔ global par `localPermutation(mine)`
  * (avec un seul kart local : `swapId(i, me)`).
  */
+import { truced } from '../items/hazards';
 import * as THREE from 'three';
 import type { BotBrain, GameEvent, KartInput } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
@@ -164,6 +165,7 @@ function setKartSnap(s: KartSnap, race: RaceManager, i: number, bot: boolean): v
   if (k.starTime > 0) f |= F_STAR;
   if (k.glideFlight) f |= F_GLIDE_FLIGHT | (k.gliding ? F_GLIDE : 0) | (k.glideClosed ? F_GLIDE_SPENT : 0);
   s.flags = f;
+  s.truce = truced(race.track, i);
   s.lap = r.lap;
   s.nextCheckpoint = r.nextCheckpoint;
   s.rank = r.rank;
@@ -816,7 +818,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     else if (w.rocketEnd < 0) w.rocketEnd = this.tick;
     const front = press && !w.press;
     w.press = press;
-    if (!front || !this.predicted[s] || k.disabled) return;
+    if (!front || !this.predicted[s] || k.disabled || truced(this.race.track, s)) return;
     const item = this.race.racers[s].item;
     if (item === 'fusee' && k.rocketTime <= 0 && k.startRocket()) w.rocketAt = this.tick;
     else if (item === 'etoile' && k.starTime <= 0) {
@@ -925,6 +927,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       r.coins = s.coins;
       r.shieldTime = (s.flags & F_SHIELD) !== 0 ? Math.max(r.shieldTime, 0.2) : 0;
       r.signatureActiveTime = (s.flags & F_SIG_ACTIVE) !== 0 ? Math.max(r.signatureActiveTime, 0.2) : 0;
+      race.items.syncTruce?.(this.toLocal[g], s.truce);
       if ((s.flags & F_FINISHED) !== 0 && !r.finished) {
         r.finished = true;
         if (r.finishTime <= 0) r.finishTime = race.raceTime;

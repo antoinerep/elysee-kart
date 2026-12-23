@@ -163,6 +163,10 @@ export default {
   'sig.cope.act': 'mini-turbos ×{n} for {s}',
   'sig.hue.act': 'the kart ahead’s qualities for {s}',
   'sig.taubira.act': 'boost, hits {n} times shorter for {s}',
+  'sig.durif.act': 'no items or powers around you for {s}',
+  'sig.durif.say': 'Wave of Peace! Put the items down!',
+  'sig.jmlepen.act': 'your speed comes back after a hit (for {s})',
+  'sig.jmlepen.say': 'Running again, you see!',
   'fx.dazzle': 'dazzled for {s}',
   'fx.grip': '−{p} grip for {s}',
   'fx.boostCut': 'boost cut',
@@ -179,4 +183,6 @@ export default {
   'ev.income': 'Universal Income: free boost!',
   'ev.sober': 'Energy Saving: boost for you!',
   'ev.mail': 'Mail Round: small boost!',
+  'ev.truce': 'Truce: hold on to everything!',
+  'ev.again': 'Running Again: speed regained!',
 } satisfies Record<keyof typeof fr, string>;
