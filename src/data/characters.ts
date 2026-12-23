@@ -441,7 +441,7 @@ export const CHARACTERS: CharacterDef[] = [
     signature: {
       id: 'washington',
       name: 'Traversée du Delaware',
-      description: 'Ta barque file 3 s (×1,2) sans craindre le hors-piste ni les pièges. Les tirs, eux, te touchent toujours.',
+      description: 'Ta barque file 3 s (×1,12) sans craindre le hors-piste ni les pièges. Les tirs, eux, te touchent toujours.',
       cooldown: 30,
       short: 'Traversée du Delaware — boost long, hors-piste ignoré',
       icon: 'rowboat',

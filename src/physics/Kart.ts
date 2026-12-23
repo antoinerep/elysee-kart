@@ -1033,7 +1033,10 @@ export class Kart implements KartControl {
       grip *= star ? Math.max(1, this.surfaceGrip) : this.surfaceGrip;
       if (this.gripTime > 0) grip *= this.gripMult;
       if (this.slipTime > 0) grip *= T.SLIP_GRIP_MULT;
+      const lat0 = latSpeed;
       latSpeed *= Math.exp(-grip * dt);
+      // Adhérence réduite : la glissade dévie le kart sans le freiner (l'élan latéral perdu repart vers l'avant).
+      if (this.gripTime > 0) fwdSpeed = (fwdSpeed < 0 ? -1 : 1) * Math.sqrt(fwdSpeed * fwdSpeed + lat0 * lat0 - latSpeed * latSpeed);
     }
 
     // ── Lacet ──
@@ -1068,6 +1071,14 @@ export class Kart implements KartControl {
     if (this.gliding) {
       // déjà fait par glideMove
     } else if (this.grounded) {
+      if (this.gripTime > 0) {
+        // Adhérence réduite : le kart garde son élan au lieu de l'emporter dans sa rotation, il glisse vers l'extérieur.
+        const c = Math.cos(yawRate * dt);
+        const s = Math.sin(yawRate * dt);
+        const f = fwdSpeed;
+        fwdSpeed = f * c - latSpeed * s;
+        latSpeed = latSpeed * c + f * s;
+      }
       this.velocity.copy(_fwd).multiplyScalar(fwdSpeed).addScaledVector(_right, latSpeed);
     } else {
       // En l'air : on garde la quantité de mouvement, la rotation ne fait que tourner le visuel/cap.

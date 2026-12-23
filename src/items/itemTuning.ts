@@ -517,9 +517,9 @@ export const SIG_LUNE_LIFT = 0.2;
 /** Durée (s) des ondes au sol de Se canto et de Gravité lunaire (visuel seul). */
 export const SIG_ZONE_FX_TIME = 0.9;
 
-/** Washington — Traversée du Delaware : boost 3 s ×1,2, hors-piste et pièges ignorés (pas les projectiles). */
+/** Washington — Traversée du Delaware : boost 3 s ×1,12, hors-piste et pièges ignorés (pas les projectiles). */
 export const SIG_DELAWARE_TIME = 3.0;
-export const SIG_DELAWARE_MULT = 1.2;
+export const SIG_DELAWARE_MULT = 1.12;
 
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;

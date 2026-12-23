@@ -17,6 +17,7 @@ import { createTestTrack } from '../../src/track/testTrack';
 import { Kart } from '../../src/physics/Kart';
 import { FIXED_DT as DT } from '../../src/physics/tuning';
 import { effectText, signaturePower } from '../../src/ui/powers';
+import { ringTrack } from './helpers/ringTrack';
 import { makeContext, makeInput, makeRacer, straightTrack } from './aiHelpers';
 
 const NEW = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington'];
@@ -418,13 +419,33 @@ describe('effets', () => {
     expect(w.karts[1].speed).toBeCloseTo(w.karts[3].speed, 1);
   });
 
-  it('Washington : boost 3 s ×1,2 qui ignore l’herbe et les pièges ; un tir le touche et coule la barque', () => {
+  it('Cheminade : braquage à fond, le kart touché part vers l’extérieur du virage sans perdre de vitesse', () => {
+    const turn = (mult: number): { out: number; v: number } => {
+      const k = new Kart(ringTrack(200, 90));
+      k.velocity.set(27, 0, 0);
+      const input = { ...makeInput(), throttle: 1 };
+      for (let i = 0; i < 30; i++) k.step(DT, input);
+      const z = k.position.z;
+      input.steer = 1;
+      for (let i = 0; i < 144; i++) {
+        if (mult < 1) k.applyGripMult(DT * 1.5, mult);
+        k.step(DT, input);
+      }
+      return { out: Math.abs(k.position.z - z), v: Math.hypot(k.velocity.x, k.velocity.z) };
+    };
+    const dry = turn(1);
+    const moon = turn(0.55);
+    expect(dry.out - moon.out).toBeGreaterThan(2); // 2 à 3 m de trajectoire perdus : une largeur de kart et demie
+    expect(Math.abs(moon.v - dry.v) / dry.v).toBeLessThan(0.03);
+  });
+
+  it('Washington : boost 3 s ×1,12 qui ignore l’herbe et les pièges ; un tir le touche et coule la barque', () => {
     const w = world('washington', [[0, 0, 20], [0, 6, 20]]);
     w.racers[1].item = 'tract';
     w.racers[1].input.useItem = true;
     w.sys.update(DT, w.ctx);
     w.fire();
-    expect(w.karts[0].boostMult).toBeCloseTo(1.2);
+    expect(w.karts[0].boostMult).toBeCloseTo(1.12);
     expect(w.karts[0].boostTime).toBeGreaterThan(2.9);
     expect(w.karts[0].boostIgnoreOffroad).toBe(true);
     w.step(1.5);

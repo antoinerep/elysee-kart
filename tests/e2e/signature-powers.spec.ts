@@ -255,7 +255,7 @@ for (const pair of DUELS)
       await shots('lassalle');
       await host.waitForTimeout(2500);
       await cast(1, -8, 2);
-      await until(guest, 0, 'washington', (s) => s.boost > 1.15 && s.grass && s.entities.length === 1);
+      await until(guest, 0, 'washington', (s) => s.boost > 1.1 && s.grass && s.entities.length === 1);
       await shots('washington');
     } else {
       await cast(0, -16, 0);
