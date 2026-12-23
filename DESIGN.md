@@ -1886,3 +1886,12 @@ Ordre : A, puis B, puis C. B et C ne dépendent que de A. Tant qu'une tâche n'e
 5. La Tirade de Villepin épargne aussi ses propres objets dans ce mode.
 6. Banc de 100 courses (150cc, 13 circuits) : gauche 44, droite 56 ; aucune touche entre alliés.
 
+### 17.14 Écarts retenus à l'étape B (2026-12-23)
+
+1. Les marques des deux camps passent par **un seul lot de dessin** (1 draw call mesuré). Le liseré au sol a une pointe du côté du camp ; un kart estompé perd ses plaques mais garde son liseré.
+2. `TEAM_MSG_TIME` = 1,8 s : durée des messages de camp.
+3. « Scrutin serré ! » s'affiche au début du dernier tour, jamais dans une course d'un tour. Un changement de majorité retardé par le délai de 12 s n'est annoncé que s'il est encore vrai.
+4. Le message de départ est une note sous les feux ; « vote enregistré » passe ensuite dans le tableau.
+5. À deux, des pastilles J1 et J2 remplacent le soulignement du bandeau ; si un seul joueur perd, sa phrase est précédée de « J1 : » ou « J2 : ».
+6. Un bot attend un allié 3 s au plus avant d'utiliser le Coalition Boost, comptées depuis qu'il a l'objet.
+7. Protanopie : contraste des deux couleurs 1,38 seulement ; le chevron et la pointe du liseré portent l'information.

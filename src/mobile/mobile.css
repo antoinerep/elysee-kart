@@ -315,4 +315,4 @@ html.mk-mobile .rp-photo-panel button { min-height: 40px; min-width: 40px; }
   body.mk-mobile .results-box .menu-buttons { margin-top: 4px; gap: 8px; }
 }
 /* Le bouton « Revoir l’arrivée » du tableau suffit : l'étiquette recouvrirait le classement. */
-body.mk-mobile:has(.overlay.results:not(.hidden)) .rp-prompt { display: none !important; }
+body:has(.overlay.results:not(.hidden)) .rp-prompt { display: none !important; }
