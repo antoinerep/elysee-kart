@@ -1,6 +1,6 @@
 # Mode Conjugaison — règles prêtes à coder (v1)
 
-Statut : étapes 1 (langue) et 2 (piste) codées ; étape 3 à faire. Identifiant du mode : **`conjugaison`** ; constantes : `CONJ_*`. Les valeurs sont des choix de conception ; le §12 dit comment les confirmer et donne les premières mesures.
+Statut : étapes 1 (langue), 2 (piste) et 3 (écran) codées ; restent l’essai avec un enfant (test 17) et le mode à deux. Identifiant du mode : **`conjugaison`** ; constantes : `CONJ_*`. Les valeurs sont des choix de conception ; le §12 dit comment les confirmer et donne les premières mesures.
 
 ## 1. Résumé pour le product owner
 

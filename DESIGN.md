@@ -2043,3 +2043,19 @@ Choix faits à la réalisation :
 3. La protection de 49.3 Turbo et de la Traversée du Delaware suit le pouvoir lancé, même si le pilote change pendant qu'il agit.
 4. « Revoir » est masqué : l'enregistrement ne sait pas qui conduisait. Le mode photo reste disponible.
 5. Sur téléphone, « Relais à deux » est masqué : il faut deux claviers ou deux manettes.
+
+---
+
+## 19. Mode Conjugaison (2026-12-23)
+
+Règles, textes, cas limites et critères : `docs/mode-conjugaison.md`, qui fait foi. En bref : une course normale contre 7 bots, sans objets, ni pouvoirs, ni jauge. Une question s'affiche en haut ; on roule sous le panneau de son choix. Bonne réponse : turbo, plus long dès trois de suite. Mauvaise réponse : petit coup de frein et bonne forme affichée. Quatre niveaux, CE2 en 50cc par défaut. Un joueur, hors ligne.
+
+Constantes : `CONJ_*` dans `src/physics/tuning.ts`. Langue, portiques, bandeau et bilan : `src/conjugaison/`. Textes : `src/i18n/<langue>/conjugaison.ts` ; les questions restent en français partout.
+
+Choix faits à la réalisation :
+
+1. Le résultat remplace la question dans le même bandeau : aucun message au milieu de la route. Seuls « GO ! » et l'arrivée s'affichent encore, sous le bandeau.
+2. Pendant la course, ni répliques, ni bulles, ni bandeau d'info, ni annonces (sauf l'alerte de sens inverse). Les noms des rivaux disparaissent tant qu'une question ou son résultat est affiché.
+3. « Lire la question à voix haute » n'est proposé que si l'appareil a une voix française. La voix ne dit jamais les réponses et suit le volume des voix.
+4. Records : un par niveau (meilleur pourcentage, meilleure série), à partir de 6 questions (`CONJ_RECORD_MIN_QUESTIONS`), sous la clé `elysee-kart.conjugaison` avec les réglages du mode.
+5. « Revoir » est masqué : l'enregistrement ne garde pas les réponses affichées.

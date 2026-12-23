@@ -439,7 +439,6 @@ export class Game {
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
     this.menus.canRead = () => this.audio.voice.canReadFrench;
-    this.audio.voice.onVoices = () => this.menus.refreshConj();
     this.menus.onStart = (sel) => this.startRace({ ...sel, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
     this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
     this.menus.onGrandPrix = () => this.gp.openMenu();
@@ -604,6 +603,7 @@ export class Game {
     );
     this.audio.playMusic('menu');
     // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.
+    this.audio.voice.onVoices = () => this.menus.refreshConj();
     this.unsubscribeSubtitles = this.audio.voice.onSubtitle((name, text, dur) => {
       if (text && this.mode === 'race' && !this.gp.overlayOpen) this.hud.showSubtitle(name, text, dur);
     });
