@@ -383,7 +383,8 @@ html.still .mk-touch * { animation-play-state: paused !important; }
   background: rgba(16, 19, 42, 0.95); border: 2px solid #ffd23f; border-radius: 12px; color: #fff; font: 600 14px/1.3 system-ui, sans-serif; pointer-events: auto;
 }
 .eco-prompt.hidden { display: none; }
-/* Écran titre et pause seulement : ailleurs, le bandeau recouvrirait les cartes à choisir. */
-body:has(.overlay.menu:not(.hidden)) .eco-prompt { display: none; }
+/* Écran titre et pause seulement : ailleurs, le bandeau recouvrirait les cartes à choisir ou « Enregistrer » (Atelier). */
+html.panel-open .eco-prompt,
+body:has(.overlay:not(.hidden):not(.title):not(.pause)) .eco-prompt { display: none; }
 .eco-prompt button { flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; font: inherit; cursor: pointer; background: #ffd23f; color: #10132a; }
 .eco-prompt .eco-no { background: rgba(255, 255, 255, 0.18); color: #fff; }

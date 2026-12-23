@@ -128,6 +128,11 @@ test('économie de batterie : proposée à batterie basse, jamais imposée, mém
   const eco = (): Promise<boolean> => page.evaluate(() => window.__game!.game.graphics.eco);
   await expect(page.locator('.eco-prompt')).toBeVisible();
   expect(await eco()).toBe(false);
+  await openFeature(page, 'workshop');
+  await expect(page.getByTestId('ws-save')).toBeVisible();
+  await expect(page.locator('.eco-prompt')).toBeHidden(); // ne recouvre pas « Enregistrer »
+  await page.getByTestId('ws-done').or(page.locator('.overlay.workshop').getByRole('button', { name: '← Retour' })).first().click();
+  await expect(page.locator('.eco-prompt')).toBeVisible();
   await openFeature(page, 'race');
   await expect(page.locator('.char-card').first()).toBeVisible();
   await expect(page.locator('.eco-prompt')).toBeHidden(); // ne recouvre pas les cartes à choisir
