@@ -93,7 +93,7 @@ export interface RaceOptions {
    * Mode Relais (docs/mode-relais.md, src/core/relais.ts) — second pilote du joueur. Présent = 8 équipes de deux pilotes,
    * un seul humain, 2 ou 4 tours (`bots`, `coPlayerCharacterIds` et `opponentIds` ignorés). Absent = course normale.
    */
-  relais?: { partnerId: string };
+  relais?: { partnerId: string; /** Deux joueurs sur le kart (src/core/relais.ts, `RelaisCrew`). */ crew?: boolean };
 }
 
 /**

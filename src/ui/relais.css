@@ -1,0 +1,97 @@
+/*
+ * Mode Relais (docs/mode-relais.md §7). Haut de l'écran, au-dessus de la route : (à deux, rôles) · jauge de témoin ·
+ * case objet · message de passage · messages courts. La place de la jauge est réservée : rien ne bouge à son ouverture.
+ */
+#hud .hud-race.relais .hud-items { top: 28px; }
+#hud .hud-race.relais .hud-item-slot { width: 54px; height: 54px; }
+#hud .hud-race.relais .hud-item-icon { font-size: 34px; }
+#hud .hud-race.relais .hud-item-name { font-size: 13px; line-height: 16px; min-height: 16px; }
+#hud .hud-race.relais-duo .hud-items { top: 50px; }
+#hud .hud-race.relais .hud-popup { top: max(13%, 106px); }
+#hud .hud-race.relais:has(.rl-note:not(.hidden)) .hud-popup { top: 136px; font-size: 26px; }
+#hud .hud-race.relais-duo .hud-popup { top: max(13%, 128px); }
+#hud .hud-race.relais-duo:has(.rl-note:not(.hidden)) .hud-popup { top: 158px; }
+/* Aucun record dans ce mode. */
+#hud .hud-race.relais .hud-record { display: none; }
+
+/* ───── Jauge : le curseur avance vers la ligne ; la partie réussie est claire ET hachurée ───── */
+.rl-gauge {
+  position: absolute; top: 7px; left: 50%; width: 240px; height: 16px; margin-left: -120px; box-sizing: border-box; overflow: hidden;
+  border: 2px solid #fff; border-radius: 8px; background: rgba(16, 19, 42, 0.82); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.hud-race.relais-duo .rl-gauge { top: 29px; }
+.rl-win { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(120deg, #eafff0 0 6px, #58c97a 6px 10px); }
+.rl-line { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #10132a; }
+.rl-cursor { position: absolute; inset: 0; }
+.rl-cursor::before { content: ''; position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; background: #ffd23f; outline: 2px solid #10132a; }
+.rl-gauge[data-result='ok'] { border-color: #58c97a; box-shadow: 0 0 14px #58c97a; }
+.rl-gauge[data-result='early'] .rl-win { opacity: 0.35; }
+.rl-gauge[data-result='early'] { border-color: #b9bccb; }
+#hud .hud-race.relais.rl-open .hud-item-slot { opacity: 0.55; }
+
+/* ───── Pilote suivant, à gauche de la case objet ───── */
+.rl-next { position: absolute; right: calc(100% - 26px); top: 2px; display: flex; align-items: center; gap: 6px; flex-direction: row-reverse; }
+.rl-face { flex: none; width: 44px; height: 44px; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; background: rgba(16, 19, 42, 0.6); box-sizing: border-box; }
+.rl-next-name { text-align: right; white-space: nowrap; font: 800 14px/1.15 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.rl-next-name small { display: block; font-size: 11px; font-weight: 700; opacity: 0.9; }
+
+/* ───── À deux : rôles, et pastille + touche de celui qui tient l'objet ───── */
+.rl-roles { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); padding: 1px 12px 2px; border-radius: 9px; background: rgba(16, 19, 42, 0.66); color: #fff; white-space: nowrap; font: 800 14px/1.3 system-ui, sans-serif; text-shadow: none; }
+.rl-roles b.p1, .rl-badge b.p1 { color: #ffd23f; }
+.rl-roles b.p2, .rl-badge b.p2 { color: #3fd1ff; }
+.rl-badge { position: absolute; right: -14px; bottom: -8px; display: flex; align-items: center; gap: 3px; padding: 1px 4px; border-radius: 7px; background: #10132a; font: 900 12px/1.2 system-ui, sans-serif; text-shadow: none; }
+.rl-badge kbd { margin: 0; padding: 0 4px; font-size: 11px; }
+.hud-race.relais-duo .hud-item-slot { position: relative; }
+
+/* ───── Message de passage : une phrase, entre la case objet et les messages courts ───── */
+.rl-note { position: absolute; top: 106px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, 92%); padding: 3px 14px; border-radius: 10px; background: rgba(16, 19, 42, 0.78); color: #fff; text-align: center; text-shadow: none; font: 800 17px/1.25 system-ui, sans-serif; }
+.hud-race.relais-duo .rl-note { top: 128px; }
+.rl-note[data-kind='ok'] { background: #1c7a3d; }
+#hud .rl-note[data-kind='start'] { top: calc(11% + 70px); }
+#hud .hud-race.relais-duo .hud-lights { top: max(11%, 126px); }
+#hud .hud-race.relais-duo .rl-note[data-kind='start'] { top: calc(max(11%, 126px) + 70px); }
+
+/* ───── Téléphone : jauge au-dessus du bouton Objet (et du bouton GAZ s'il est là) ───── */
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-race.relais .hud-items { top: calc(var(--st) + 4px); }
+html.mk-mobile #hud .hud-race.relais .hud-item-slot { width: 62px; height: 62px; }
+html.mk-mobile #hud .hud-race.relais .hud-item-icon { font-size: 40px; }
+html.mk-mobile .rl-gauge {
+  --y: calc(var(--m) + 72 * var(--u) + 12px);
+  top: auto; left: auto; margin: 0; width: 136px; height: 18px;
+  right: calc(var(--sr) + var(--m) + 96 * var(--u) + 10px); bottom: calc(var(--sb) + var(--mk-up) + var(--y));
+}
+html.mk-mobile.mk-left .rl-gauge { right: auto; left: calc(var(--sl) + var(--m) + 96 * var(--u) + 10px); }
+html.mk-mobile #hud:has(.mk-gas:not(.hidden)) .rl-gauge { --y: calc(var(--m) + 144 * var(--u) + 20px); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .rl-next { right: calc(100% - 26px); top: 6px; gap: 3px; }
+html.mk-mobile .rl-face { width: 40px; height: 40px; }
+html.mk-mobile .rl-next-name { display: none; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .rl-note { top: calc(var(--st) + 66px); max-width: 46vw; font-size: 14px; padding: 2px 10px; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .rl-note[data-kind='start'] { top: calc(var(--st) + 122px); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-race.relais:has(.rl-note:not(.hidden)):not(:has(.hud-lights:not(.hidden))) .hud-popup { top: calc(var(--st) + 110px); font-size: 18px; }
+.mk-item.baton { background: #58c97a !important; border-color: #fff; }
+
+/* ───── Tableau final ───── */
+#hud:has(.overlay.results:not(.hidden) > .results-box.relais) .hud-minimap { visibility: hidden; }
+.relais-results.hidden, .results-box.relais .results-table { display: none; }
+.results-box.relais { max-width: min(1080px, 96vw); min-width: min(980px, 96vw); box-sizing: border-box; }
+.results-box.relais h1 { font-size: clamp(22px, min(7dvh, 4.6vw), 48px); }
+.overlay.results .relais-results table { display: table; width: 100%; margin: clamp(6px, 2dvh, 16px) 0 0; border-collapse: collapse; background: rgba(10, 12, 32, 0.82); border-radius: 12px; font: 700 clamp(13px, 2.4dvh, 17px) / 1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.relais-results td { padding: clamp(3px, 1.1dvh, 9px) clamp(4px, 0.9vw, 12px); text-align: left; white-space: nowrap; }
+.relais-results .rl-team { font-weight: 900; }
+.relais-results .rl-duo { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0.92; }
+.relais-results td:nth-last-child(-n + 2) { text-align: right; }
+.relais-results tr.me td { color: #ffd23f; background: rgba(255, 210, 63, 0.16); opacity: 1; }
+.rl-family { display: none; }
+@media (max-width: 1000px) {
+  .rl-full { display: none; }
+  .rl-family { display: inline; }
+}
+@media (max-height: 500px) {
+  .overlay.results .results-box.relais { padding: 2px 8px; }
+  .overlay.results .results-box.relais h1 { font-size: clamp(18px, min(7.2dvh, 4.4vw), 30px); line-height: 1.1; margin: 0; }
+  .results-box.relais .menu-buttons { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
+  .overlay.results .results-box.relais .menu-btn { min-width: 0; min-height: 44px; padding: 4px clamp(6px, 1.4vw, 14px); font-size: clamp(13px, 2.3vw, 18px); white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .overlay.results .relais-results table { font-size: 12px; letter-spacing: -0.02em; }
+}
