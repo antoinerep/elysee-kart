@@ -16,6 +16,7 @@ import {
   TOUCH_STEER_RISE_RATE,
 } from '../../src/mobile/config';
 import { joystickToSteer, slewSteer, steerExpo, tiltToSteer } from '../../src/mobile/touchMath';
+import { DRIFT_STEER_THRESHOLD } from '../../src/physics/tuning';
 import { nextSens, snapSens } from '../../src/mobile/TouchControls';
 
 const R = JOYSTICK_RADIUS;
@@ -24,12 +25,14 @@ const expoAt = (sens: number): number => steerExpo(JOYSTICK_EXPO, sens, STEER_EX
 const stick = (dx: number, sens = STEER_SENS_DEFAULT): number => joystickToSteer(dx, R, DZ, expoAt(sens));
 
 describe('direction tactile : valeurs', () => {
-  it('zone morte ≈ 12 %, courbe x^1,6–1,8 par défaut, sensibilité par défaut plus douce que l’ancienne (expo 1,35)', () => {
+  it('zone morte ≈ 12 %, courbe x^2,3–2,7 par défaut, plus douce que les anciennes (1,35 puis 1,7)', () => {
     expect(DZ).toBeGreaterThanOrEqual(0.1);
     expect(DZ).toBeLessThanOrEqual(0.14);
-    expect(expoAt(STEER_SENS_DEFAULT)).toBeGreaterThanOrEqual(1.6);
-    expect(expoAt(STEER_SENS_DEFAULT)).toBeLessThanOrEqual(1.8);
-    expect(expoAt(STEER_SENS_DEFAULT)).toBeGreaterThan(1.35);
+    expect(expoAt(STEER_SENS_DEFAULT)).toBeGreaterThanOrEqual(2.3);
+    expect(expoAt(STEER_SENS_DEFAULT)).toBeLessThanOrEqual(2.7);
+    expect(expoAt(STEER_SENS_DEFAULT)).toBeGreaterThan(1.7);
+    // L’ancien réglage reste accessible, au plus vif de l’échelle.
+    expect(expoAt(1.5)).toBeCloseTo(1.7, 1);
     expect(STEER_SENS_STEPS[0]).toBe(0.5);
     expect(STEER_SENS_STEPS[STEER_SENS_STEPS.length - 1]).toBe(1.5);
   });
@@ -63,9 +66,19 @@ describe('direction tactile : courbe', () => {
       expect(stick(-R * 3, s)).toBe(-1);
     }
   });
-  it('petit mouvement = petit braquage (mi-course < 40 % à 100 %)', () => {
-    expect(stick(R * 0.25)).toBeLessThan(0.1);
-    expect(stick(R * 0.5)).toBeLessThan(0.4);
+  it('petit mouvement = petit braquage ; braquage fort seulement près du bord', () => {
+    expect(stick(R * 0.25)).toBeLessThan(0.02);
+    expect(stick(R * 0.5)).toBeGreaterThan(0.08); // pas de grande zone morte de fait
+    expect(stick(R * 0.5)).toBeLessThan(0.15);
+    expect(stick(R * 0.75)).toBeLessThan(0.5);
+    expect(stick(R * 0.9)).toBeLessThan(0.8);
+  });
+  it('au moins deux fois moins de braquage qu’avant (expo 1,7) jusqu’à mi-course', () => {
+    for (let dx = R * DZ + 1; dx <= R * 0.5; dx += 2) expect(stick(dx)).toBeLessThan(0.52 * joystickToSteer(dx, R, DZ, 1.7));
+  });
+  it('le drift se déclenche avant le bord, à toutes les sensibilités (|steer| > DRIFT_STEER_THRESHOLD)', () => {
+    for (const s of STEER_SENS_STEPS) expect(stick(R * 0.8, s)).toBeGreaterThan(DRIFT_STEER_THRESHOLD);
+    expect(stick(R * 0.68)).toBeGreaterThan(DRIFT_STEER_THRESHOLD);
   });
   it('la sensibilité ordonne la réponse : plus forte ⇒ plus de braquage au même déplacement', () => {
     const dx = R * 0.5;

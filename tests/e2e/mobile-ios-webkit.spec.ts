@@ -46,9 +46,9 @@ test.describe('WebKit iPhone', () => {
     const ev = { pointerId: 5, pointerType: 'touch', isPrimary: true, bubbles: true, clientY: sy };
     await zone.dispatchEvent('pointerdown', { ...ev, clientX: sx });
     await zone.dispatchEvent('lostpointercapture', { ...ev, clientX: sx });
-    await zone.dispatchEvent('pointermove', { ...ev, clientX: sx + 60 });
+    await zone.dispatchEvent('pointermove', { ...ev, clientX: sx + 72 });
     await page.waitForFunction(() => window.__game!.input.touch.steer > 0.5);
-    await zone.dispatchEvent('pointerup', { ...ev, clientX: sx + 60 });
+    await zone.dispatchEvent('pointerup', { ...ev, clientX: sx + 72 });
     await page.waitForFunction(() => window.__game!.input.touch.steer === 0);
     expect(errors).toEqual([]);
   });

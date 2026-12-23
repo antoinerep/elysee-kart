@@ -1243,9 +1243,9 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 
 | Réglage | Valeur | Constante (`src/mobile/config.ts`) |
 |---|---|---|
-| Joystick : rayon de braquage max, zone morte, courbe | **80 px** (était 70), 0,12, exposant **1,7** (était 1,35). Motif : à 70 px, le pouce arrivait trop vite en butée et le kart braquait presque toujours à fond | `JOYSTICK_RADIUS`, `JOYSTICK_DEADZONE`, `JOYSTICK_EXPO` |
-| Montée progressive du braquage tactile | 3,5 unités/s (0 → plein en ≈ 0,3 s) ; retour au centre plus rapide, 9 unités/s | `TOUCH_STEER_RISE_RATE`, `TOUCH_STEER_RETURN_RATE` |
-| Sensibilité, réglable en pause | 50, 75, **100 %**, 125, 150 %, séparément pour le joystick et le gyroscope. La butée donne toujours le plein braquage ; côté joystick, la sensibilité change la douceur au centre (exposant borné de 1 à 3) et la vitesse de montée | `STEER_SENS_STEPS`, `GYRO_SENS_STEPS`, `STEER_EXPO_MIN`, `STEER_EXPO_MAX` |
+| Joystick : rayon de braquage max, zone morte, courbe | **80 px** (était 70), 0,12, exposant **2,5** (1,35, puis 1,7 : encore trop sensible). Motif : à 70 px, le pouce arrivait trop vite en butée et le kart braquait presque toujours à fond. Mi-course = 12 % de braquage (24 % avant), trois quarts = 43 % (57 %) | `JOYSTICK_RADIUS`, `JOYSTICK_DEADZONE`, `JOYSTICK_EXPO` |
+| Montée progressive du braquage tactile | Joystick : 2,8 unités/s (0 → plein en ≈ 0,36 s ; était 3,5) ; retour au centre plus rapide, 7 unités/s (était 9). Gyroscope : inchangé, 3,5 et 9 | `TOUCH_STEER_RISE_RATE`, `TOUCH_STEER_RETURN_RATE`, `GYRO_STEER_RISE_RATE`, `GYRO_STEER_RETURN_RATE` |
+| Sensibilité, réglable en pause | 50, 75, **100 %**, 125, 150 %, séparément pour le joystick et le gyroscope. La butée donne toujours le plein braquage ; côté joystick, la sensibilité change la douceur au centre (exposant borné de 1 à 3,8) et la vitesse de montée ; 150 % correspond à peu près à l'ancien 100 % | `STEER_SENS_STEPS`, `GYRO_SENS_STEPS`, `STEER_EXPO_MIN`, `STEER_EXPO_MAX` |
 | Joystick flottant : la base suit le doigt au-delà de | 1,4 × rayon | `JOYSTICK_FOLLOW` |
 | Glissé de figure | ≥ 36 px en ≤ 0,45 s | `SWIPE_MIN_DIST`, `SWIPE_MAX_TIME` |
 | Gyroscope | **±32°** pour braquage max à 100 % (était 28°), zone morte **3°** (2,5°), courbe d'exposant **1,4** (linéaire), lissage **120 ms** (60 ms) : l'ancien réglage était trop nerveux. Aucune donnée après 1,5 s ⇒ message d'aide (permission iOS) | `GYRO_MAX_DEG`, `GYRO_DEADZONE_DEG`, `GYRO_EXPO`, `GYRO_SMOOTH_TAU`, `GYRO_NO_DATA_S` |

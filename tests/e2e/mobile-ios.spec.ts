@@ -140,9 +140,9 @@ test('iOS : le lostpointercapture de la capture implicite WebKit ne relâche plu
   const ev = { pointerId: 11, pointerType: 'touch', isPrimary: true, bubbles: true, clientY: sy };
   await zone.dispatchEvent('pointerdown', { ...ev, clientX: sx });
   await zone.dispatchEvent('lostpointercapture', { ...ev, clientX: sx });
-  await zone.dispatchEvent('pointermove', { ...ev, clientX: sx + 60 });
+  await zone.dispatchEvent('pointermove', { ...ev, clientX: sx + 72 });
   await page.waitForFunction(() => window.__game!.input.touch.steer > 0.5);
-  await zone.dispatchEvent('pointerup', { ...ev, clientX: sx + 60 });
+  await zone.dispatchEvent('pointerup', { ...ev, clientX: sx + 72 });
   await page.waitForFunction(() => window.__game!.input.touch.steer === 0);
 });
 

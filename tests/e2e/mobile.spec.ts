@@ -65,9 +65,9 @@ test('course lancée au doigt, contrôles visibles, tap Drift = drift', async ({
   const sy = vp.height * 0.6;
   const zone = page.locator('.mk-zone-left');
   await zone.dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch', bubbles: true, clientX: sx, clientY: sy });
-  await zone.dispatchEvent('pointermove', { pointerId: 9, pointerType: 'touch', bubbles: true, clientX: sx + 60, clientY: sy });
+  await zone.dispatchEvent('pointermove', { pointerId: 9, pointerType: 'touch', bubbles: true, clientX: sx + 72, clientY: sy });
   await page.waitForFunction(() => window.__game!.input.touch.steer > 0.5);
-  await zone.dispatchEvent('pointerup', { pointerId: 9, pointerType: 'touch', bubbles: true, clientX: sx + 60, clientY: sy });
+  await zone.dispatchEvent('pointerup', { pointerId: 9, pointerType: 'touch', bubbles: true, clientX: sx + 72, clientY: sy });
   await page.waitForFunction(() => window.__game!.input.touch.steer === 0);
 
   // Accélération auto une fois le feu vert passé

@@ -16,19 +16,23 @@ export const JOYSTICK_DEADZONE = 0.12;
  * Exposant de la courbe de réponse à sensibilité 100 % (>1 = petit mouvement → petit braquage).
  * Effectif = JOYSTICK_EXPO / sensibilité, borné à [STEER_EXPO_MIN, STEER_EXPO_MAX] : la butée donne
  * toujours le braquage plein, la sensibilité ne change que la douceur autour du centre.
- * Ancienne valeur 1,35 (≈ sensibilité 126 % de la nouvelle échelle).
+ * 1,35 puis 1,7 : encore trop vif au pouce. À 2,5, la mi-course donne ~12 % de braquage (24 % avant) et les
+ * trois quarts ~43 % (57 % avant). L'ancien 1,7 correspond à la sensibilité 150 % de cette échelle.
  */
-export const JOYSTICK_EXPO = 1.7;
+export const JOYSTICK_EXPO = 2.5;
 export const STEER_EXPO_MIN = 1;
-export const STEER_EXPO_MAX = 3;
+export const STEER_EXPO_MAX = 3.8;
 
 /**
- * Montée limitée du braquage tactile (unités de braquage / s, × sensibilité) : 0 → plein en ~0,3 s à 100 %,
+ * Montée limitée du braquage au joystick (unités de braquage / s, × sensibilité) : 0 → plein en ~0,36 s à 100 %,
  * comme le clavier lissé par le kart, au lieu d'un saut instantané quand le pouce part en butée.
  * Le retour vers le centre (relâcher, contre-braquer) est plus rapide pour rester réactif.
  */
-export const TOUCH_STEER_RISE_RATE = 3.5;
-export const TOUCH_STEER_RETURN_RATE = 9;
+export const TOUCH_STEER_RISE_RATE = 2.8;
+export const TOUCH_STEER_RETURN_RATE = 7;
+/** Mêmes limites quand c'est le gyroscope qui dirige (il a déjà son lissage, GYRO_SMOOTH_TAU). */
+export const GYRO_STEER_RISE_RATE = 3.5;
+export const GYRO_STEER_RETURN_RATE = 9;
 
 /** Sensibilité de la direction tactile (multiplicateur) : réglage de la pause, par pas, et valeur par défaut. */
 export const STEER_SENS_STEPS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5];
