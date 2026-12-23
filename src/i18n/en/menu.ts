@@ -134,6 +134,7 @@ export default {
   'variant.rain': 'In the rain',
   'variant.strike': 'Strike day',
   'variant.braderie': 'Braderie flea market',
+  'variant.hafenfest': 'Hafengeburtstag (port birthday)',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

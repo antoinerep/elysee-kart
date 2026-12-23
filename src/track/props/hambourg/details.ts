@@ -411,6 +411,8 @@ export interface HambourgDetailsInput {
   kit: StreetKit;
   waterY: number;
   rand: () => number;
+  /** Fête du port : le quai du départ reste ouvert sur le ballet des remorqueurs. */
+  fest?: boolean;
 }
 
 interface BoatPath {
@@ -528,14 +530,14 @@ export function buildHambourgDetails(track: BuiltTrack, inp: HambourgDetailsInpu
   let bakeries = 0;
   {
     const port = Math.sign(sp.lateralOf(60, -30)) || 1;
-    for (const x of [30, 92]) if (site('fischbroetchen', sAt(x, 0), port * (W + 9), 3.8, 4.8, stand)) stands++;
+    for (const x of inp.fest ? [92] : [30, 92]) if (site('fischbroetchen', sAt(x, 0), port * (W + 9), 3.8, 4.8, stand)) stands++;
     const stripes = [C.blue, C.red, C.green, C.blue, 0xf2c230, C.red, C.blue, C.green];
     // plage de ville : banc de sable, fauteuils tournés vers l'eau
     for (let x = 44; x < 88; x += 3.7) {
       const s = sAt(x, 0);
       if (site('strandkorb', s, port * (W + 22 + ((strandkoerbe * 7) % 3)), 2.4, 2, (m) => strandkorb(kit, m.scale(STRANDKORB_SCALE), stripes[strandkoerbe % 8]), Math.PI + (rand() - 0.5) * 0.5)) strandkoerbe++;
     }
-    for (const [x, z, lat] of [[-300, -10, 1], [-96, -4, -1], [10, 0, port]] as const) if (site('baeckerei', sAt(x, z), lat * (W + (x > 0 ? 8 : 3.4)), 4.2, 3.4, (m) => {
+    for (const [x, z, lat] of [[-300, -10, 1], [-96, -4, -1], [10, 0, port]] as const) if (!(inp.fest && x > 0) && site('baeckerei', sAt(x, z), lat * (W + (x > 0 ? 8 : 3.4)), 4.2, 3.4, (m) => {
       bakeryKiosk(kit, m);
       ville.skin.panel(m, -1.7, 1.7, 2.3, 2.88, 1.16, 'franz');
     })) bakeries++;

@@ -186,6 +186,13 @@ const _playerAudio: PlayerAudioState = {
 /** Événements audio pré-alloués (émis depuis les compteurs du kart joueur). */
 const _audioEvt: { type: AudioEventType; level?: number } = { type: 'miniturbo', level: 1 };
 
+/** Avancement du meneur, en tours (spectacle du circuit : `TrackData.updateShow`). */
+function leadLaps(race: RaceManager, length: number): number {
+  let best = 0;
+  for (let i = 0; i < race.racers.length; i++) if (race.racers[i].progress > best) best = race.racers[i].progress;
+  return best / length;
+}
+
 function menuSound(a: MenuAction): AudioEventType {
   return a === 'confirm' ? 'menuSelect' : 'menuMove';
 }
@@ -2000,6 +2007,7 @@ export class Game {
     this.telegraph.update(sigReady ? 'sig' : live && me.item === 'coalition' ? 'item' : '', pPos, playerYaw, this.time);
     this.track.update?.(vdt, this.time);
     this.track.updateCrowd?.(cur.raceTime, this.renderPos, cur.karts.length); // cortège de Paris en grève (visuel)
+    this.track.updateShow?.(cur.raceTime, leadLaps(cur, this.track.length), cur.laps); // fête du port de Hambourg (visuel)
     cur.items.render?.(alpha, this.time);
     this.coinView?.render(this.time);
     this.airRingView?.render(this.time);
@@ -2201,6 +2209,7 @@ export class Game {
       for (let i = 0; i < this.models.length; i++) this.replayPos[i].copy(this.models[i].root.position);
       this.track.updateCrowd(this.race.raceTime, this.replayPos, this.models.length);
     }
+    this.track.updateShow?.(this.race.raceTime, leadLaps(this.race, this.track.length), this.race.laps);
     const p = this.renderPos[0];
     if (p) {
       focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));

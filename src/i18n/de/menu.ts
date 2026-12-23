@@ -132,6 +132,7 @@ export default {
   'variant.rain': 'Im Regen',
   'variant.strike': 'Streiktag',
   'variant.braderie': 'Braderie-Flohmarkt',
+  'variant.hafenfest': 'Hafengeburtstag',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',
