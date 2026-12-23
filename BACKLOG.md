@@ -10,25 +10,25 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | # | Sujet | Urgence | Effort | État |
 |---|---|---|---|---|
 | 1 | v0.4 : relais de secours en ligne, choix « 2 joueurs » visible | — | — | **publié le 2026-12-22 (v0.4.0)**, essai par vrais relais publics réussi ; à confirmer chez les joueurs bloqués |
-| 2 | Mobile : voir le code qu'on tape pour rejoindre | bloquant | — | écrit et assemblé, en test avant publication |
-| 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | écrit et assemblé, en test avant publication |
+| 2 | Mobile : voir le code qu'on tape pour rejoindre | bloquant | — | **publié le 2026-12-22**, à confirmer sur un vrai téléphone |
+| 3 | Mobile : consulter les stats d'un pilote (1er appui = voir, 2e = choisir) | haute | faible | **publié le 2026-12-22**, à confirmer sur un vrai téléphone |
 | 4 | En ligne : laisser finir les derniers quand l'hôte a terminé | haute | moyen | **publié le 2026-12-22** |
 | 6 | Vol plané, étape a : réceptions avec 10 pièces ramassées (Monistrol et Repas en 200cc, Marseille à 4 m du petit tremplin) | haute | faible | **fait** : les pièces ne comptent plus en vol |
 | 6b | Vol plané, étape b : fin de la vérification (au doigt, écran partagé, Grand Prix, Bataille, fantôme), puis publication | haute | moyen | **publié le 2026-12-22 (v0.5.0)** |
-| 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit et assemblé, en test avant publication |
+| 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | **publié le 2026-12-22**, à confirmer sur un vrai téléphone |
 | 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | **publié le 2026-12-22** |
 | 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | **publié le 2026-12-22** |
 | 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | passe 1 publiée le 2026-12-22 ; passe 2 (en course) en cours |
 | 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | **publié le 2026-12-22** |
 | 25 | Test « À propos » instable (1 fois sur 2, déjà en 0.5) : panneau parfois encore ouvert après Entrée puis Échap, ou écran titre très lent ; vérifier si c'est un vrai défaut | moyenne | faible | **corrigé**, avec 26 |
-| 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | poussé le 2026-12-23, mise en ligne à confirmer |
-| 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | en cours |
-| 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | en cours, avec 27 |
+| 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | **publié le 2026-12-23** |
+| 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | poussé le 2026-12-23 ; 145 à 147 draw calls à 8 karts, à surveiller |
+| 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | **fait** : `src/track/props/common/`, modèle dans `props/paris/ville.ts` |
 | 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | à faire, un par un |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
 | 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | après l'écran titre, Paris et les sept pouvoirs |
-| 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | à faire, avant les nouveaux pilotes |
+| 21 | **Sept pouvoirs signature sans leur vrai effet** (Bardella, Lisnard, Roussel, Zemmour, Villepin, Arthaud, Merz) : simple boost de repli au lieu de l'effet annoncé (`src/items/ItemSystem.ts`, cas `default`) | haute | moyen | en cours |
 | 7 | Anglais | moyenne | moyen | commencé, en pause |
 | 8 | Allemand (relecture par Juju) | moyenne | moyen | commencé, en pause |
 | 9 | Fluidité mesurée sur de vrais téléphones | moyenne | faible | attend le modèle de téléphone du PO |
