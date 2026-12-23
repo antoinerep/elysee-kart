@@ -33,7 +33,7 @@ const HALO_OUTER = 1.65;
 /** État lisible d'un kart (priorité : culbute > glissade > ralenti > bouclier > boost de pouvoir). */
 export function kartStatus(k: Kart, r: RacerState, powerBoost: boolean): KartStatus {
   if (k.spinoutTime > 0) return 'spinout';
-  if (k.slipTime > 0) return 'slip';
+  if (k.slipTime > 0 || k.gripTime > 0) return 'slip';
   if (k.slowTime > 0 && k.slowMult < 1) return 'slow';
   if (r.shieldTime > 0) return 'shield';
   if (powerBoost && k.boostTime > 0) return 'boost';

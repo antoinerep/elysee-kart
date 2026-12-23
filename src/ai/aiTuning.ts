@@ -145,6 +145,21 @@ export const AI_PAVE_AIM = 2.2;
 export const AI_TIRADE_RANGE = 11;
 /** Coucou : sans cible, délai avant de s'en servir comme remorque. */
 export const AI_COUCOU_PATIENCE = 6;
+/** Courbe inversée : portée utile (< 40 m, la cible est choisie 1,5 s plus tard) et délai sans cible. */
+export const AI_COURBE_RANGE = 34;
+export const AI_COURBE_PATIENCE = 5;
+/** Photo sans moi : tir repéré à cette distance ; après ce délai, un rival derrière suffit. */
+export const AI_PHOTO_SHOT = 28;
+export const AI_PHOTO_PATIENCE = 8;
+export const AI_PHOTO_FOLLOW = 15;
+/** Maison à 15 € : un rival derrière entre ces distances. */
+export const AI_MAISON_FOLLOW = 28;
+export const AI_MAISON_MIN = 9;
+/** Se canto et Gravité lunaire : portée utile (< 14 et < 15 m) et délai au bout duquel un seul rival suffit. */
+export const AI_CANTO_RANGE = 12.5;
+export const AI_CANTO_PATIENCE = 3;
+export const AI_LUNE_RANGE = 13.5;
+export const AI_LUNE_PATIENCE = 3;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;

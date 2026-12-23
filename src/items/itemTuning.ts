@@ -473,6 +473,54 @@ export const SIG_COUCOU_ALTITUDE = 6;
 export const SIG_COUCOU_TOW_TIME = 0.6;
 export const SIG_COUCOU_TOW_MULT = 1.3;
 
+/**
+ * Hollande — Courbe inversée : 1,5 s après l'appel, boost 1 s ×1,3 ; le concurrent classé juste devant (≤ 40 m à cet
+ * instant) roule à vmax ×0,75 pendant 1 s. En vol plané, le compte à rebours attend le poser.
+ */
+export const SIG_COURBE_DELAY = 1.5;
+export const SIG_COURBE_BOOST_TIME = 1.0;
+export const SIG_COURBE_BOOST_MULT = 1.3;
+export const SIG_COURBE_RANGE = 40;
+export const SIG_COURBE_SLOW_TIME = 1.0;
+export const SIG_COURBE_SLOW_MULT = 0.75;
+
+/** Poutou — Photo sans moi : 3,5 s intouchable (sauf Motion de Censure et chocs entre karts), sans boost. */
+export const SIG_PHOTO_TIME = 3.5;
+/** Opacité du kart effacé de la photo ; fin annoncée par un battement lent des coins du cadre (s). */
+export const SIG_PHOTO_OPACITY = 0.45;
+export const SIG_PHOTO_WARN = 0.8;
+
+/**
+ * Boutin — Maison à 15 € : maisonnette de 4 m de large, 6 m derrière, 8 s ; contact : vmax ×0,6 pendant 0,8 s, une fois
+ * par rival. Il reste toujours SIG_DOUANE_MIN_GAP m libres d'un seul tenant.
+ */
+export const SIG_MAISON_DROP_BACK = 6;
+export const SIG_MAISON_WIDTH = 4;
+export const SIG_MAISON_DEPTH = 2.2;
+export const SIG_MAISON_LIFE = 8;
+/** La maison tombe du ciel et ne gêne qu'une fois posée (s). */
+export const SIG_MAISON_ACTIVE_AT = 0.25;
+export const SIG_MAISON_SLOW_TIME = 0.8;
+export const SIG_MAISON_SPEED_MULT = 0.6;
+
+/** Lassalle — Se canto : tous les karts à 14 m ou moins, vmax ×0,7 pendant 1,2 s. */
+export const SIG_CANTO_RADIUS = 14;
+export const SIG_CANTO_SLOW_TIME = 1.2;
+export const SIG_CANTO_VMAX_MULT = 0.7;
+
+/** Cheminade — Gravité lunaire : karts au sol à 15 m ou moins, adhérence ×0,55 pendant 1,2 s, sans perte de vitesse. */
+export const SIG_LUNE_RADIUS = 15;
+export const SIG_LUNE_GRIP_TIME = 1.2;
+export const SIG_LUNE_GRIP_MULT = 0.55;
+/** Hauteur (m) dont le kart touché se soulève (visuel seul). */
+export const SIG_LUNE_LIFT = 0.2;
+/** Durée (s) des ondes au sol de Se canto et de Gravité lunaire (visuel seul). */
+export const SIG_ZONE_FX_TIME = 0.9;
+
+/** Washington — Traversée du Delaware : boost 3 s ×1,2, hors-piste et pièges ignorés (pas les projectiles). */
+export const SIG_DELAWARE_TIME = 3.0;
+export const SIG_DELAWARE_MULT = 1.2;
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

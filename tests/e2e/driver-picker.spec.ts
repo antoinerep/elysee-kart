@@ -1,5 +1,5 @@
 /**
- * Écran de choix du pilote (docs/pilotes-2.md §16) : 16 pilotes du jeu, 28 pilotes et 28 + 4 pilotes perso (33 cartes,
+ * Écran de choix du pilote (docs/pilotes-2.md §16) : 22 pilotes du jeu, 28 pilotes et 28 + 4 pilotes perso (33 cartes,
  * pilotes factices de `helpers/fakeDrivers.ts`), aux 5 tailles d'écran ; filtres, « Au hasard », réouverture, doigt.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -16,7 +16,7 @@ const PHONES = [
   { w: 568, h: 320 },
 ];
 
-async function open(browser: Browser, w: number, h: number, cards: 17 | 29 | 33, feature: 'race' | 'duo' = 'race'): Promise<Page> {
+async function open(browser: Browser, w: number, h: number, cards: 23 | 29 | 33, feature: 'race' | 'duo' = 'race'): Promise<Page> {
   const touch = h <= 500;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
@@ -25,7 +25,7 @@ async function open(browser: Browser, w: number, h: number, cards: 17 | 29 | 33,
   });
   await page.goto(`/?nosw=1&mobile=${touch ? 1 : 0}`);
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  if (cards > 17) await useFakeDrivers(page, cards === 33);
+  if (cards > 23) await useFakeDrivers(page, cards === 33);
   await openFeature(page, feature, touch ? 'tap' : 'click');
   await expect(page.locator('.char-grid > :visible')).toHaveCount(cards);
   return page;
@@ -58,7 +58,7 @@ const problems = (page: Page, scrollingGrid: boolean) =>
   }, scrollingGrid);
 
 for (const { w, h } of WIDE)
-  for (const cards of [17, 29, 33] as const)
+  for (const cards of [23, 29, 33] as const)
     test(`ordinateur ${w}×${h}, ${cards} cartes : tout tient, fiche fixe`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const top = () => page.locator('.char-bottom').evaluate((e) => Math.round(e.getBoundingClientRect().top));
@@ -87,7 +87,7 @@ for (const { w, h } of WIDE)
     });
 
 for (const { w, h } of PHONES)
-  for (const cards of [17, 29, 33] as const)
+  for (const cards of [23, 29, 33] as const)
     test(`téléphone ${w}×${h}, ${cards} cartes : grille défilante, fiche fixe, deux appuis`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const grid = page.locator('.char-grid');
@@ -139,11 +139,13 @@ for (const { w, h } of PHONES)
     });
 
 test('filtres : familles vides masquées, « Au hasard » dans la famille, clavier seul', async ({ browser }) => {
-  let page = await open(browser, 1280, 720, 17);
-  await expect(page.locator('.char-box .dp-filter')).toHaveText(['Tous', '2027', 'Invités']);
+  let page = await open(browser, 1280, 720, 23);
+  await expect(page.locator('.char-box .dp-filter')).toHaveText(['Tous', '2027', 'Anciens', 'Invités']);
   await page.locator('.char-box [data-filter="candidat"]').click();
   await expect(page.locator('.char-card:visible')).toHaveCount(13);
-  for (const id of ['macron', 'merkel', 'merz']) await expect(page.locator(`.char-box [data-char="${id}"]`)).toBeHidden();
+  for (const id of ['macron', 'merkel', 'merz', 'hollande', 'washington']) await expect(page.locator(`.char-box [data-char="${id}"]`)).toBeHidden();
+  await page.locator('.char-box [data-filter="ancien"]').click();
+  await expect(page.locator('.char-card:visible')).toHaveCount(5);
   await page.context().close();
 
   page = await open(browser, 1280, 720, 33);
@@ -159,7 +161,7 @@ test('filtres : familles vides masquées, « Au hasard » dans la famille, clavi
   await expect(page.locator('.char-box [data-filter="invite"]')).toHaveClass(/on/);
   await expect(page.locator('.char-grid > :visible')).toHaveCount(4);
   await press('ArrowRight', 'Enter');
-  expect(['macron', 'merkel', 'merz', 'factice-5']).toContain(await selected(page).getAttribute('data-char'));
+  expect(['macron', 'merkel', 'merz', 'washington']).toContain(await selected(page).getAttribute('data-char'));
   await press('ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowDown');
   await expect(page.locator('.char-grid > :visible')).toHaveCount(33);
   // Rangées de 10 : bas depuis la 1re colonne → 11e, 21e pilote, puis la rangée des pilotes perso.
@@ -169,7 +171,7 @@ test('filtres : familles vides masquées, « Au hasard » dans la famille, clavi
     await press('ArrowDown');
     seen.push(await selected(page).getAttribute('data-char'));
   }
-  expect(seen).toEqual(['villepin', 'factice-4', 'perso-00000000']);
+  expect(seen).toEqual(['villepin', 'cheminade', 'perso-00000000']);
   await press('Enter');
   expect(await screen(page)).toBe('track');
   await page.context().close();
@@ -226,7 +228,7 @@ test('pilotes factices absents du jeu normal', async ({ page }) => {
   await page.goto('/?nosw=1&mobile=0');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
   await openFeature(page, 'race');
-  await expect(page.locator('.char-card')).toHaveCount(16);
+  await expect(page.locator('.char-card')).toHaveCount(22);
   await expect(page.locator('.char-box [data-char^="factice"], .perso-card:not(.perso-new)')).toHaveCount(0);
 });
 

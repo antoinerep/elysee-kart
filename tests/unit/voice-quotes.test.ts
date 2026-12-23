@@ -8,7 +8,17 @@ import { BISTROT_SLATE_LINES, makeBistrotGeometry } from '../../src/items/itemVi
 import * as I from '../../src/items/itemTuning';
 import { FIXED_DT } from '../../src/physics/tuning';
 import { FakeKart, makeContext, makeRacer, straightTrack } from './aiHelpers';
+import { signaturePower } from '../../src/ui/powers';
 import DOC from '../../docs/research-attal-riner.md?raw';
+import DOC2 from '../../docs/research-pilotes-2.md?raw';
+
+/** Pilotes sourcés dans docs/research-pilotes-2.md, et leur section. */
+const LOT1: Record<string, string> = {
+  hollande: '## 1. François Hollande', poutou: '## 2. Philippe Poutou', boutin: '## 3. Christine Boutin',
+  lassalle: '## 4. Jean Lassalle', cheminade: '## 5. Jacques Cheminade', washington: '## 6. George Washington',
+};
+/** Lignes de la section d'un pilote dans la recherche. */
+const section = (id: string): string[] => DOC2.slice(DOC2.indexOf(LOT1[id])).split(/\n(?=---|## \d)/)[0].split('\n');
 const apos = (s: string): string => s.replace(/[’]/g, "'");
 /** Réplique → forme comparable : apostrophes droites, 1re lettre en minuscule, ponctuation finale retirée. */
 const core = (s: string): string => {
@@ -18,13 +28,14 @@ const core = (s: string): string => {
 
 function allLines(id: string): string[] {
   const v = VOICE_LINES[id];
-  return [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? [])];
+  return [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...(v.hurt ?? []), ...(v.start ?? [])];
 }
 
-describe('Citations vérifiées (docs/research-attal-riner.md)', () => {
+describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pilotes-2.md)', () => {
   it('chaque citation vérifiée figure mot pour mot dans le document de recherche', () => {
     expect(VERIFIED_QUOTES.length).toBeGreaterThanOrEqual(4);
     for (const q of VERIFIED_QUOTES) {
+      if (LOT1[q.speaker]) continue;
       expect(DOC.includes(`« ${q.quote} »`) || DOC.includes(`« ${q.quote}`), q.quote).toBe(true);
       expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(q.source.length).toBeGreaterThan(5);
@@ -36,6 +47,52 @@ describe('Citations vérifiées (docs/research-attal-riner.md)', () => {
       const want = core(q.quote);
       expect(allLines(q.speaker).some((l) => core(l) === want), q.quote).toBe(true);
     }
+  });
+
+  it('lot 1 : mot pour mot, dans la section de son auteur, lue à la source ([L]) ; coupure signalée par « … »', () => {
+    for (const q of VERIFIED_QUOTES) {
+      if (!LOT1[q.speaker]) continue;
+      const [open, close] = q.speaker === 'washington' ? ['| "', '"'] : ['« ', ' »'];
+      const row = section(q.speaker).find((l) => l.startsWith('|') && l.includes(open + q.quote));
+      expect(row, q.quote).toBeDefined();
+      expect(row, q.quote).toContain('[L]');
+      expect(row, q.quote).not.toMatch(/\[(R|P|NV)\]/);
+      expect(q.date).toMatch(/^\d{4}(-\d{2}){0,2}$/);
+      expect(q.source.length).toBeGreaterThan(5);
+      const rest = row!.slice(row!.indexOf(open + q.quote) + open.length + q.quote.length);
+      const line = allLines(q.speaker).find((l) => core(l) === core(q.quote))!;
+      const whole = rest.startsWith(close) && !/début de phrase/.test(rest);
+      expect(line.endsWith('…'), line).toBe(!whole);
+      // Jamais au milieu d'un mot.
+      if (!whole) expect(rest, q.quote).toMatch(/^[\s,;»"]/);
+    }
+    for (const id of Object.keys(LOT1)) expect(VERIFIED_QUOTES.some((q) => q.speaker === id), id).toBe(true);
+  });
+
+  it('lot 1 : entre guillemets à l’écran (bulle, fiche, tirade), seulement une citation vérifiée', () => {
+    const known = (id: string, t: string): boolean => VERIFIED_QUOTES.some((q) => q.speaker === id && core(q.quote) === core(t));
+    for (const id of Object.keys(LOT1)) {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      if (c.catchphrase) expect(known(id, c.catchphrase), c.catchphrase).toBe(true);
+      const quoted = /^« (.+) »$/.exec(signaturePower(c).tirade);
+      if (quoted) expect(known(id, quoted[1]), quoted[1]).toBe(true);
+    }
+    expect(CHARACTERS.find((c) => c.id === 'washington')!.catchphrase).toBeUndefined();
+  });
+
+  it('lot 1 : sujets et phrases exclus', () => {
+    const text = (id: string): string => {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      return [...allLines(id), ...Object.values(VOICE_LINES[id].subtitles ?? {}), c.status, c.catchphrase ?? '', c.signature.description, signaturePower(c).tirade, signaturePower(c).action].join(' ').toLowerCase();
+    };
+    expect(text('boutin')).not.toMatch(/homosex|mariage|pacs|avort|relig|dieu|église|croix|bible|atomique|différée|leçon|convictions/);
+    expect(text('cheminade')).not.toMatch(/coloni|larouche|secte|complot|wall street|city|occupation|tsunami/);
+    expect(text('washington')).not.toMatch(/cerisier|\bdents?\b|cherry|teeth|lie\b|esclav|slave|perruque/);
+    expect(text('hollande')).not.toMatch(/scooter|casque|pédalo|2027/);
+    expect(text('lassalle')).not.toMatch(/maman|flinguer|alcool/);
+    expect(text('poutou')).not.toMatch(/immunité|police|ford/);
+    // « Je veux coloniser la planète Mars » : probable sketch, jamais une citation.
+    expect(VERIFIED_QUOTES.some((q) => /mars|coloni/i.test(q.quote))).toBe(false);
   });
 
   it('aucune citation écartée (porte-avions, Ukraine) ; répliques optionnelles ≤ 90 caractères', () => {

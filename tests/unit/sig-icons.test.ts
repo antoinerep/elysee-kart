@@ -3,8 +3,8 @@ import { SIGNATURE_ICON_IDS, signatureIconSvg } from '../../src/ui/sigIcons';
 import { CHARACTERS } from '../../src/data/characters';
 
 describe('pictogrammes de signature (DESIGN §4.6)', () => {
-  it('16 pictogrammes SVG, repli générique pour un id inconnu', () => {
-    expect(SIGNATURE_ICON_IDS.length).toBe(16);
+  it('un pictogramme SVG par pilote, repli générique pour un id inconnu', () => {
+    expect(SIGNATURE_ICON_IDS.length).toBe(CHARACTERS.length);
     for (const id of SIGNATURE_ICON_IDS) expect(signatureIconSvg(id)).toMatch(/^<svg[\s\S]*<\/svg>$/);
     expect(signatureIconSvg('inconnu')).toContain('<svg');
     expect(signatureIconSvg(undefined)).toContain('<svg');

@@ -5,7 +5,7 @@
  * Anti-spam (`EmoteLimiter`) : au plus une émote toutes les NET_EMOTE_GAP s et NET_EMOTE_MAX par NET_EMOTE_WINDOW s,
  * appliqué chez l'émetteur ET chez l'hôte (par joueur).
  */
-import { VOICE_LINES } from '../data/voiceLines';
+import { VOICE_LINES, subtitleFor } from '../data/voiceLines';
 import { NET_EMOTE_GAP, NET_EMOTE_MAX, NET_EMOTE_WINDOW } from '../physics/tuning';
 
 export const EMOTE_COUNT = 4;
@@ -17,7 +17,8 @@ export function pilotEmotes(charId: string): [string, string] {
   const v = VOICE_LINES[charId];
   const a = v?.overtake[0] ?? 'Allez !';
   const b = v?.win.find((x) => x !== a) ?? v?.overtake[1] ?? 'Et voilà !';
-  return [a, b];
+  // Affichées, pas dites : en français, même pour un pilote qui parle une autre langue.
+  return [subtitleFor(charId, a), subtitleFor(charId, b)];
 }
 
 /** Texte de l'émote `i` (0..3) pour le pilote `charId` ; '' si index invalide. */

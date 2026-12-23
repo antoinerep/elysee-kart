@@ -125,6 +125,7 @@ export const PENNANTS = opts('Aucun', 'Triangle', 'Rectangle', 'Double', 'Queue 
 export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
   'philippe', 'attal', 'retailleau', 'melenchon', 'glucksmann',
   'bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz',
+  'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
 ];
 
 /** Nombre d'options de chaque champ indexé de `CustomDriverData` (validation, encodage, aléatoire). */

@@ -1,5 +1,5 @@
 /**
- * Intégration v0.2 (agent-engine-dev) : modèles des 16 pilotes dans la course + AudioEngine.
+ * Intégration v0.2 (agent-engine-dev) : modèles des pilotes dans la course + AudioEngine.
  */
 import { test, expect } from '@playwright/test';
 import { openFeatureByKeys } from './helpers/menu';
@@ -69,7 +69,7 @@ test.describe('Intégration v0.2 — pilotes 3D + audio', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.audio-settings:not(.graphics-settings)')).toBeHidden();
     // l'écran pilote est toujours là (Échap a fermé le panneau, pas le menu)
-    await expect(page.locator('.char-card')).toHaveCount(16);
+    await expect(page.locator('.char-card')).toHaveCount(22);
     expect(errors).toEqual([]);
   });
 });

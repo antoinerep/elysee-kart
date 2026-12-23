@@ -15,11 +15,11 @@ function steps(race: RaceManager, seconds: number, inp: KartInput = IDLE): void 
 }
 
 describe('Roster', () => {
-  it('16 pilotes, ids attendus, total de stats = 12, seul Bardella verrouillé', () => {
-    expect(CHARACTERS.length).toBe(16);
+  it('22 pilotes, ids attendus, total de stats = 12, seul Bardella verrouillé', () => {
+    expect(CHARACTERS.length).toBe(22);
     const ids = CHARACTERS.map((c) => c.id).sort();
     expect(ids).toEqual(
-      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour'].sort(),
+      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington'].sort(),
     );
     for (const c of CHARACTERS) {
       const s = c.stats;
@@ -35,7 +35,9 @@ describe('Roster', () => {
       expect(c.group, c.id).toBeDefined();
       expect(c.group === 'candidat', c.id).toBe(/^(Déclaré|Pressenti)/.test(c.status));
     }
-    expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz']);
+    expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz', 'washington']);
+    expect(CHARACTERS.filter((c) => c.group === 'ancien').map((c) => c.id)).toEqual(['hollande', 'poutou', 'boutin', 'lassalle', 'cheminade']);
+    for (const c of CHARACTERS) if (c.group === 'ancien') expect(c.status, c.id).not.toMatch(/2027/);
     expect(['lepen', 'villepin', 'melenchon', 'riner'].map((id) => familyName(getCharacter(id)))).toEqual(['Le Pen', 'Villepin', 'Mélenchon', 'Riner']);
   });
 

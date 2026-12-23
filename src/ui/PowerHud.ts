@@ -251,7 +251,7 @@ export class PowerHud {
         } else if (e.targetId === me && e.racerId === me) {
           this.showHit(`Ton propre ${pname} !${cap}`, color);
         } else if (e.racerId === me && e.targetId !== me) {
-          this.showHit(`${pname.startsWith('Fusée') ? 'Ta' : 'Ton'} ${pname} a touché ${victim.character.name} !${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
+          this.showHit(`${/^(Fusée|Courbe|Maison|Gravité)/.test(pname) ? 'Ta' : 'Ton'} ${pname} a touché ${victim.character.name} !${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
         }
         this.journalLine(`${who} ✕ ${lastName(victim.character.name)} · ${pname}`, color);
         break;

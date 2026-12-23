@@ -1,5 +1,5 @@
 /**
- * Personnalités des bots (DESIGN §6) : les 16 pilotes ne conduisent pas pareil.
+ * Personnalités des bots (DESIGN §6) : les pilotes ne conduisent pas pareil.
  * Caricature bon enfant : traits de pilotage et goûts en objets, jamais d'avantage physique.
  *
  * - `aggression` (0..1) : délai d'objet plus court, cône de tir plus large, frôle les rivaux (évitement réduit),
@@ -54,6 +54,18 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   merkel: { aggression: 0.3, caution: 0.8, lineBias: 0.3, itemStyle: 'defense' },
   // Le Chancelier pressé : rigueur allemande, trajectoire au cordeau.
   merz: { aggression: 0.55, caution: 0.6, lineBias: 0.8, itemStyle: 'balanced' },
+  // La synthèse : au milieu de la route, il laisse venir.
+  hollande: { aggression: 0.35, caution: 0.6, lineBias: 0.2, itemStyle: 'balanced' },
+  // Direct, sans costume ni prudence.
+  poutou: { aggression: 0.7, caution: 0.35, lineBias: -1.6, itemStyle: 'attack' },
+  // Ferme la porte (et les volets) derrière elle.
+  boutin: { aggression: 0.45, caution: 0.65, lineBias: 1.1, itemStyle: 'defense' },
+  // Berger tranquille : large dans les épingles, solide dans le troupeau.
+  lassalle: { aggression: 0.6, caution: 0.55, lineBias: -0.6, itemStyle: 'balanced' },
+  // Trajectoire de fusée : tout droit, puis on corrige.
+  cheminade: { aggression: 0.5, caution: 0.4, lineBias: 0.9, itemStyle: 'balanced' },
+  // Le général : posé, mais il ne recule pas.
+  washington: { aggression: 0.55, caution: 0.7, lineBias: 0.4, itemStyle: 'defense' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

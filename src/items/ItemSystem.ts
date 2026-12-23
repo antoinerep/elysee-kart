@@ -169,6 +169,9 @@ const SIGNATURE_LABELS: Readonly<Record<string, string>> = {
   riner: 'Ippon',
 };
 
+/** Pouvoirs qui traversent les pièges tant qu'ils sont actifs. */
+const TRAP_PROOF: readonly string[] = ['philippe', 'washington'];
+
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -234,12 +237,13 @@ class ItemSystem implements ItemSystemApi {
     this.ensureFx(ctx.racers.length);
     this.powers = new PowerSystem(ctx, this.smp, {
       guard: (target, sourceId, trap) => this.guard(target, sourceId, trap, false),
-      immune: (r) => this.untouchable(r) || this.fx[this.ctx.racers.indexOf(r)].remanTime > 0,
+      immune: (r) => this.untouchable(r) || this.offPhoto(r) || this.fx[this.ctx.racers.indexOf(r)].remanTime > 0,
+      trapProof: (r) => this.trapProof(r),
       sweepTraps: (inside) => {
         for (const t of this.traps) if (t.active && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
       },
     });
-    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime };
+    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
     this.meshes = createItemMeshes({
@@ -385,6 +389,16 @@ class ItemSystem implements ItemSystemApi {
   private untouchable(r: RacerState): boolean {
     const fx = this.fx[this.ctx.racers.indexOf(r)];
     return (r.kart.rocketTime ?? 0) > 0 || (r.kart.starTime ?? 0) > 0 || (!!fx && fx.rocketGuard > 0);
+  }
+
+  /** Photo sans moi : rien ne le touche, sauf la Motion de Censure et les chocs entre karts. */
+  private offPhoto(r: RacerState): boolean {
+    return (this.powers.ghostTime[this.ctx.racers.indexOf(r)] ?? 0) > 0;
+  }
+
+  /** 49.3 et Traversée du Delaware en cours : les pièges posés sont traversés. */
+  private trapProof(r: RacerState): boolean {
+    return r.signatureActiveTime > 0 && TRAP_PROOF.includes(r.character.signature.id);
   }
 
   /** Fusée en cours : traînée, protection, et remise en main dès que la suite de la piste est sûre. */
@@ -631,7 +645,7 @@ class ItemSystem implements ItemSystemApi {
    */
   private slowHit(o: RacerState, sourceId: number, duration: number, mult: number, label: string, power: ItemKind): boolean {
     const ofx = this.fx[this.ctx.racers.indexOf(o)];
-    if ((ofx && ofx.remanTime > 0) || this.untouchable(o)) return false;
+    if ((ofx && ofx.remanTime > 0) || this.untouchable(o) || this.offPhoto(o)) return false;
     if (o.shieldTime > 0 || (ofx && ofx.ldbTime > 0)) {
       const ldb = !(o.shieldTime > 0);
       if (ldb) ofx.ldbTime = 0;
@@ -783,7 +797,7 @@ class ItemSystem implements ItemSystemApi {
         fx.sirenTime = I.SIFFLET_VISUAL_TIME;
         for (const o of this.ctx.racers) {
           if (o === r || o.finished) continue;
-          if (this.untouchable(o)) continue;
+          if (this.untouchable(o) || this.offPhoto(o)) continue;
           const ahead = o.progress - r.progress;
           if (ahead >= I.SIFFLET_MIN_AHEAD && ahead <= I.SIFFLET_RANGE) {
             o.kart.applySlow(I.SIFFLET_SLOW_TIME, I.SIFFLET_VMAX_MULT);
@@ -1007,7 +1021,7 @@ class ItemSystem implements ItemSystemApi {
   // ─────────────────────────────────────────── Coups ───────────────────────────────────────────
 
   /**
-   * Protections communes à tous les coups, dans l'ordre : intouchable, 49.3 (pièges), Remaniement, leurre, bouclier,
+   * Protections communes à tous les coups, dans l'ordre : intouchable, Photo sans moi, 49.3 et Delaware (pièges), Remaniement, leurre, bouclier,
    * Langue de Bois. Consomme la protection et l'annonce. HIT_APPLIED : rien n'arrête le coup.
    */
   private guard(target: RacerState, sourceId: number, trap: boolean, blast: boolean): number {
@@ -1017,7 +1031,12 @@ class ItemSystem implements ItemSystemApi {
       this.emitUntouchable(target, sourceId);
       return HIT_BLOCKED;
     }
-    if (trap && target.character.signature.id === 'philippe' && target.signatureActiveTime > 0) return HIT_IGNORED;
+    if (this.offPhoto(target)) {
+      if (trap || blast) return HIT_IGNORED;
+      this.emitOffPhoto(target, sourceId);
+      return HIT_BLOCKED;
+    }
+    if (trap && this.trapProof(target)) return HIT_IGNORED;
     // Remaniement : intouchable — traverse les pièges, détruit les projectiles.
     if (tfx && tfx.remanTime > 0) {
       if (trap) return HIT_IGNORED;
@@ -1120,6 +1139,10 @@ class ItemSystem implements ItemSystemApi {
     this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: sourceId, label: star ? 'Immunité étoilée !' : 'Fusée Remontada !', power: star ? 'etoile' : 'fusee' });
   }
 
+  private emitOffPhoto(r: RacerState, sourceId: number): void {
+    this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: sourceId, label: 'Photo sans moi !', power: 'sig:poutou' });
+  }
+
   private updateTraps(dt: number): void {
     const racers = this.ctx.racers;
     for (const t of this.traps) {
@@ -1193,7 +1216,7 @@ class ItemSystem implements ItemSystemApi {
         const d2 = dx * dx + dz * dz;
         if (d2 > R2) continue;
         ofx.bumpCooldown = I.STARS_BUMP_COOLDOWN;
-        if (o.shieldTime > 0 || this.untouchable(o)) continue;
+        if (o.shieldTime > 0 || this.untouchable(o) || this.offPhoto(o)) continue;
         const d = Math.sqrt(d2) || 1;
         o.kart.applySlow(I.STARS_BUMP_TIME, I.STARS_BUMP_MULT);
         o.kart.push(_v.set((dx / d) * I.STARS_BUMP_PUSH, 0, (dz / d) * I.STARS_BUMP_PUSH));
@@ -1219,7 +1242,7 @@ class ItemSystem implements ItemSystemApi {
         const d2 = dx * dx + dz * dz;
         if (d2 > R2 || Math.abs(o.kart.position.y - me.kart.position.y) > 2) continue;
         ofx.bumpCooldown = I.STARS_BUMP_COOLDOWN;
-        if (o.shieldTime > 0 || ofx.remanTime > 0 || this.untouchable(o)) continue;
+        if (o.shieldTime > 0 || ofx.remanTime > 0 || this.untouchable(o) || this.offPhoto(o)) continue;
         const d = Math.sqrt(d2) || 1;
         o.kart.applySlow(I.REMANIEMENT_BUMP_TIME, I.REMANIEMENT_BUMP_MULT);
         o.kart.push(_v.set((dx / d) * I.REMANIEMENT_BUMP_PUSH, 0, (dz / d) * I.REMANIEMENT_BUMP_PUSH));
@@ -1504,6 +1527,11 @@ class ItemSystem implements ItemSystemApi {
       if (this.untouchable(r)) {
         p.active = false;
         this.emitUntouchable(r, p.ownerId);
+        return;
+      }
+      if (this.offPhoto(r)) {
+        p.active = false;
+        this.emitOffPhoto(r, p.ownerId);
         return;
       }
       if (fx.orbitDeployed && fx.orbitCount > 0 && fx.remanTime <= 0) {

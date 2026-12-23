@@ -14,6 +14,8 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { Kart } from '../physics/Kart';
 import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME } from '../physics/tuning';
+import { getHazards } from '../items/hazards';
+import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import { Minimap, type HazardLookup } from '../ui/Minimap';
 import { KartModel } from '../render/KartModel';
@@ -1727,10 +1729,12 @@ export class Game {
     const splitView = this.split.layout !== 'none';
     const fxFar = splitView ? SPLIT_FX_FAR : FX_FAR;
     let playerYaw = 0;
+    const hz = getHazards(cur.track);
     for (let i = 0; i < cur.karts.length; i++) {
       const k = cur.karts[i];
       const rp = this.renderPos[i];
       rp.lerpVectors(k.prevPosition, k.position, alpha);
+      rp.y += hz?.lift?.[i] ?? 0; // Gravité lunaire (visuel seul)
       let dy = k.yaw - k.prevYaw;
       if (dy > Math.PI) dy -= Math.PI * 2;
       else if (dy < -Math.PI) dy += Math.PI * 2;
@@ -1770,6 +1774,9 @@ export class Game {
         this.split.updateCameras(dt, this.camKarts, this.camPos, this.camYaws);
       } else this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
       this.split.updateOcclusion(dt, this.renderPos, this.camFollow);
+      if (hz?.ghost) {
+        for (const op of this.split.opacity) for (let i = 0; i < cur.karts.length; i++) if (hz.ghost[i] > 0 && op[i] > SIG_PHOTO_OPACITY) op[i] = SIG_PHOTO_OPACITY;
+      }
       if (bt) {
         for (let p = 0; p < 2; p++) {
           const op = this.split.opacity[p];
@@ -1789,6 +1796,7 @@ export class Game {
       this.cameraRig.setTailgate(tailgate);
       this.cameraRig.update(dt, f === 0 ? pk : cur.karts[f], fPos, fYaw);
       this.updateOcclusion(dt);
+      if (hz?.ghost) for (let i = 0; i < this.models.length; i++) if (hz.ghost[i] > 0 && this.models[i].opacity > SIG_PHOTO_OPACITY) this.models[i].setOpacity(SIG_PHOTO_OPACITY);
       this.fitTags();
       if (bt) for (let i = 0; i < this.models.length; i++) if (bt.isOut(i) && this.models[i].opacity !== BATTLE_OUT_OPACITY) this.models[i].setOpacity(BATTLE_OUT_OPACITY);
     }

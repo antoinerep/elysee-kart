@@ -24,6 +24,7 @@ import {
   HIT_LABEL_NAMES,
   VOICE_LINES,
   VOICE_PROFILES,
+  subtitleFor,
   type AnnouncerKey,
   type BabbleProfile,
   type VoiceKind,
@@ -66,8 +67,10 @@ const CHANCE: Record<VoiceKind, { player: number; near: number; far: number }> =
   overtake: { player: 0.6, near: 0.6, far: 0.1 },
   hit: { player: 0.8, near: 0.5, far: 0.1 },
   win: { player: 1, near: 1, far: 1 },
-  /** Il se fait toucher (pilotes qui ont des répliques `hurt`, ex. Riner) : jamais quand il est loin. */
+  /** Il se fait toucher (pilotes qui ont des répliques `hurt`) : jamais quand il est loin. */
   hurt: { player: 0.7, near: 0.5, far: 0 },
+  /** Feu vert : le joueur s'il a une réplique, sinon un bot proche. */
+  start: { player: 1, near: 0.6, far: 0 },
 };
 
 /** Cooldowns (s) propres aux annonces. */
@@ -601,6 +604,9 @@ export class VoiceEngine {
     const me = this.ctx?.playerId ?? 0;
     const label = ge.label ?? '';
     switch (ge.type) {
+      case 'countdown':
+        if (/^go/i.test(label)) this.startLine(me);
+        break;
       case 'signature':
         this.racerSays(ge.racerId, 'signature');
         break;
@@ -666,6 +672,16 @@ export class VoiceEngine {
       default:
         break;
     }
+  }
+
+  private startLine(me: number): void {
+    const p = this.racer(me);
+    if (p && VOICE_LINES[p.character.id]?.start?.length) {
+      this.racerSays(me, 'start');
+      return;
+    }
+    for (const r of this.ctx?.racers ?? [])
+      if (r.id !== me && VOICE_LINES[r.character.id]?.start?.length && this.racerSays(r.id, 'start')) return;
   }
 
   private racer(id: number): VoiceRacer | null {
@@ -778,9 +794,10 @@ export class VoiceEngine {
     }
     this.history.push({ speakerId: line.speakerId, text: line.text, kind: line.kind, priority: line.priority, engine, duration, at: this.time });
     if (this.history.length > 8) this.history.shift();
+    const subtitle = subtitleFor(line.speakerId, line.text);
     for (const cb of this.subs) {
       try {
-        cb(line.speakerName, line.text, duration, { speakerId: line.speakerId, racerId: line.racerId, kind: line.kind, priority: line.priority });
+        cb(line.speakerName, subtitle, duration, { speakerId: line.speakerId, racerId: line.racerId, kind: line.kind, priority: line.priority });
       } catch {
         /* un abonné défaillant ne coupe pas la voix */
       }

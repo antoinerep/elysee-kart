@@ -83,7 +83,7 @@ describe('IA — objets tactiques (Élysée)', () => {
 });
 
 describe('IA — personnalités et niveaux', () => {
-  it('une personnalité pour chacun des 16 pilotes, valeurs bornées, pas toutes identiques', () => {
+  it('une personnalité pour chaque pilote, valeurs bornées, pas toutes identiques', () => {
     for (const c of CHARACTERS) {
       const p = getPersonality(c.id);
       expect(PERSONALITIES[c.id], c.id).toBeDefined();

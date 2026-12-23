@@ -12,15 +12,21 @@
  */
 import { arthaud } from './arthaud';
 import { bardella } from './bardella';
+import { boutin } from './boutin';
+import { cheminade } from './cheminade';
+import { hollande } from './hollande';
+import { lassalle } from './lassalle';
 import { lisnard } from './lisnard';
 import { merz } from './merz';
+import { poutou } from './poutou';
 import { roussel } from './roussel';
 import { villepin } from './villepin';
+import { washington } from './washington';
 import { zemmour } from './zemmour';
 import type { PowerDef } from './types';
 
 export const POWERS: Readonly<Record<string, PowerDef>> = Object.fromEntries(
-  [bardella, lisnard, roussel, zemmour, villepin, arthaud, merz].map((p) => [p.id, p]),
+  [bardella, lisnard, roussel, zemmour, villepin, arthaud, merz, hollande, poutou, boutin, lassalle, cheminade, washington].map((p) => [p.id, p]),
 );
 
 /** Pouvoirs plus anciens, écrits directement dans ItemSystem.fireSignature. */

@@ -32,6 +32,7 @@ const BANNED_WORDS: readonly string[] = [
 const RESERVED_NAMES: readonly string[] = [
   'lepen', 'bardella', 'edouardphilippe', 'attal', 'retailleau', 'lisnard', 'melenchon', 'glucksmann',
   'roussel', 'zemmour', 'villepin', 'arthaud', 'riner', 'macron', 'merkel', 'merz',
+  'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
 ];
 
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i' };

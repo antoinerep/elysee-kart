@@ -47,6 +47,10 @@ export interface HazardView {
   readonly powers?: readonly HazardPower[];
   /** Index = kart : temps restant d'éblouissement (Selfie-flash, s). Les bots éblouis zigzaguent. */
   readonly dazzle?: readonly number[];
+  /** Index = kart : temps restant hors de la photo (Photo sans moi, s). Le rendu l'affiche translucide. */
+  readonly ghost?: readonly number[];
+  /** Index = kart : soulèvement affiché (Gravité lunaire, m), sans effet physique. */
+  readonly lift?: readonly number[];
 }
 
 const registry = new WeakMap<TrackData, HazardView>();

@@ -1,5 +1,5 @@
 /**
- * v0.2.3 (agent-engine-dev) — lisibilité des pouvoirs : catalogue (22 entrées), textes d'effet, télégraphes,
+ * v0.2.3 (agent-engine-dev) — lisibilité des pouvoirs : catalogue, textes d'effet, télégraphes,
  * champs `power` / `effect` des GameEvent, `forceUse`, mode 1 tour.
  */
 import { describe, expect, it } from 'vitest';
@@ -17,16 +17,18 @@ import * as T from '../../src/physics/tuning';
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
 
 describe('catalogue des pouvoirs', () => {
-  it('30 entrées (14 objets + 16 signatures), clés uniques, textes renseignés', () => {
+  it('36 entrées (14 objets + 22 signatures), clés uniques, textes renseignés', () => {
     const all = allPowers(CHARACTERS);
-    expect(all).toHaveLength(30);
+    expect(all).toHaveLength(36);
     expect(all.filter((p) => p.kind === 'item')).toHaveLength(14);
-    expect(new Set(all.map((p) => p.key)).size).toBe(30);
+    expect(new Set(all.map((p) => p.key)).size).toBe(36);
     for (const p of all) {
       expect(p.name.length).toBeGreaterThan(2);
       expect(p.effect.length).toBeGreaterThan(10);
       expect(p.action.length).toBeGreaterThan(5);
-      expect(p.tirade).toMatch(/^«.+»$/);
+      // Washington : blague de jeu, donc sans guillemets.
+      if (p.key === 'sig:washington') expect(p.tirade).not.toMatch(/[«»"]/);
+      else expect(p.tirade).toMatch(/^«.+»$/);
     }
   });
 

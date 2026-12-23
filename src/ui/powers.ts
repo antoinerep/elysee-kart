@@ -1,5 +1,5 @@
 /**
- * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 14 objets communs + 16 signatures.
+ * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 14 objets communs + une signature par pilote.
  * Source unique pour les bandeaux d'action / de conséquence, la fiche « Pouvoir », l'écran « Pouvoirs »,
  * le journal et le télégraphe au sol. Les chiffres viennent de `items/itemTuning.ts` (lecture seule) ou,
  * pour les signatures pas encore codées par src/items, de DESIGN §4.2.
@@ -295,6 +295,42 @@ const SIG_EXTRA: Record<string, SigExtra> = {
     action: `une caisse sur le kart devant (culbute ${fmtS(I.SIG_COUCOU_TUMBLE)}) ; sinon boost`,
     tirade: '« Achtung, livraison ! »',
   },
+  // Lot « anciens et invités » : entre guillemets, seulement une citation de VERIFIED_QUOTES (data/voiceLines.ts).
+  hollande: {
+    family: 'boost',
+    action: `dans ${fmtS(I.SIG_COURBE_DELAY)}, le kart devant ralentit et tu accélères`,
+    tirade: '« Oui, cela va mieux. »',
+    telegraph: { type: 'rect', z0: 1, z1: I.SIG_COURBE_RANGE, width: 6 },
+  },
+  poutou: {
+    family: 'defense',
+    action: `intouchable ${fmtS(I.SIG_PHOTO_TIME)} : pièges, tirs et ralentissements te traversent`,
+    tirade: '« Ce t-shirt, je le mets tout le temps. »',
+  },
+  boutin: {
+    family: 'piege',
+    action: `une maisonnette derrière toi : qui la touche perd ${pct(I.SIG_MAISON_SPEED_MULT)} de vitesse`,
+    tirade: '« Quand on me cherche, on me trouve »',
+    telegraph: { type: 'rect', z0: -I.SIG_MAISON_DROP_BACK - I.SIG_MAISON_DEPTH / 2, z1: -I.SIG_MAISON_DROP_BACK + I.SIG_MAISON_DEPTH / 2, width: I.SIG_MAISON_WIDTH },
+  },
+  lassalle: {
+    family: 'special',
+    action: `tous les karts à ${I.SIG_CANTO_RADIUS} m : −${pct(I.SIG_CANTO_VMAX_MULT)} pendant ${fmtS(I.SIG_CANTO_SLOW_TIME)}`,
+    tirade: '« Je vais les attaquer au Tourmalet… »',
+    telegraph: { type: 'ring', radius: I.SIG_CANTO_RADIUS },
+  },
+  cheminade: {
+    family: 'special',
+    action: `les karts à ${I.SIG_LUNE_RADIUS} m glissent pendant ${fmtS(I.SIG_LUNE_GRIP_TIME)}`,
+    tirade: '« Ça porte bonheur ! »',
+    telegraph: { type: 'ring', radius: I.SIG_LUNE_RADIUS },
+  },
+  washington: {
+    family: 'boost',
+    action: `boost ${fmtS(I.SIG_DELAWARE_TIME)}, ni l'herbe ni les pièges ne t'arrêtent`,
+    // Blague de jeu : sans guillemets.
+    tirade: 'Ramez, messieurs !',
+  },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */
@@ -352,10 +388,12 @@ export function effectText(e: GameEffect): string {
       return 'bousculé';
     case 'dazzle':
       return `ébloui ${fmtS(e.duration)}`;
+    case 'grip':
+      return `adhérence −${pct(e.mult ?? 1)} pendant ${fmtS(e.duration)}`;
   }
 }
 
-/** Liste ordonnée des 28 entrées de l'écran « Pouvoirs » : 12 objets puis les 16 signatures. */
+/** Liste ordonnée de l'écran « Pouvoirs » : les 14 objets, puis une signature par pilote. */
 export function allPowers(characters: readonly CharacterDef[]): PowerInfo[] {
   const out: PowerInfo[] = [];
   for (const k of I.ITEM_ORDER) out.push(ITEM_POWERS[k]);

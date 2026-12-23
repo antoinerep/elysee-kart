@@ -41,6 +41,18 @@ const ICONS: Record<string, string> = {
   raute: `<path d="M16 6l10 10-10 10L6 16z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 11l5 5-5 5-5-5z" fill="${A}"/>`,
   // Petit avion + caisse
   plane: `<path d="M3 10h18l6-4h2l-3 6 3 2h-2l-4-1H8l-3 3H3l2-4z" fill="currentColor"/><rect x="11" y="20" width="9" height="9" fill="${A}"/><path d="M11 20l9 9M20 20l-9 9" stroke="#7a4b12" stroke-width="1.2"/><path d="M15.5 14v6" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 1.5"/>`,
+  // Courbe qui descend puis remonte
+  curve: `<path d="M3 4v24h26" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M7 7c5 0 5 14 10 14 4 0 5-6 8-10" stroke="${A}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M20 10l8-4 1 9z" fill="${A}"/>`,
+  // Cadre photo vide
+  emptyFrame: `<rect x="3" y="5" width="26" height="20" rx="1" fill="none" stroke="${A}" stroke-width="4"/><path d="M12 21c0-5 1.5-6 4-6s4 1 4 6" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 1.8" fill="none"/><circle cx="16" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 1.8" fill="none"/><path d="M11 25l-3 5M21 25l3 5" stroke="currentColor" stroke-width="2.5"/>`,
+  // Maisonnette
+  house: `<path d="M16 3L2 15h4v14h20V15h4z" fill="currentColor"/><rect x="22" y="4" width="4" height="7" fill="currentColor"/><rect x="13" y="19" width="6" height="10" fill="${A}"/><rect x="8.5" y="17" width="3" height="4" fill="${A}"/><rect x="20.5" y="17" width="3" height="4" fill="${A}"/>`,
+  // Deux croches et une onde
+  songNotes: `<path d="M11 6l14-3v17" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M11 6v17" stroke="currentColor" stroke-width="2.5"/><path d="M11 9.5l14-3" stroke="currentColor" stroke-width="3"/><ellipse cx="8" cy="23" rx="4" ry="3" fill="currentColor"/><ellipse cx="22" cy="20" rx="4" ry="3" fill="currentColor"/><path d="M3 29c4-3 7 2 11 0s7 2 15-1" stroke="${A}" stroke-width="2.2" fill="none"/>`,
+  // Lune à cratères et traces de glissade
+  moon: `<circle cx="16" cy="12" r="10" fill="currentColor"/><circle cx="12.5" cy="9" r="2.4" fill="#10132a" opacity=".45"/><circle cx="19.5" cy="13" r="3" fill="#10132a" opacity=".45"/><circle cx="13" cy="17" r="1.6" fill="#10132a" opacity=".45"/><path d="M3 26c4-3 6 3 10 0s6 3 10 0 4 1 6 0M7 30.500c3-2 5 2 8 0s5 2 9 0" stroke="${A}" stroke-width="2" fill="none"/>`,
+  // Barque et ses rames sur l'eau
+  rowboat: `<path d="M3 15h26c-1 6-4 9-8 9H11c-4 0-7-3-8-9z" fill="currentColor"/><path d="M12 5l-7 21M20 5l7 21" stroke="${A}" stroke-width="2.2"/><path d="M2 28c3-2 5 2 8 0s5 2 8 0 5 2 8 0 3 1 4 0" stroke="${A}" stroke-width="2" fill="none"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */

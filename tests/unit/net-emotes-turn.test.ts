@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { Scene } from 'three';
 import { EMOTE_COUNT, EmoteLimiter, GENERIC_EMOTES, emoteLabels, emoteText, pilotEmotes } from '../../src/net/emotes';
 import { parseTurnEnv, resolveTurnServers, sanitizeIceList, staticTurnServers } from '../../src/net/turn';
-import { VOICE_LINES } from '../../src/data/voiceLines';
+import { VOICE_LINES, subtitleFor } from '../../src/data/voiceLines';
 import { CHARACTERS } from '../../src/data/characters';
 import { RaceManager } from '../../src/core/RaceManager';
 import { HUMAN_COLORS } from '../../src/core/humans';
@@ -19,11 +19,13 @@ describe('Émotes en ligne', () => {
       expect(a).not.toBe(b);
       const v = VOICE_LINES[c.id];
       if (v) {
-        expect([...v.overtake, ...v.win]).toContain(a);
-        expect([...v.overtake, ...v.win]).toContain(b);
+        const shown = [...v.overtake, ...v.win].map((l) => subtitleFor(c.id, l));
+        expect(shown).toContain(a);
+        expect(shown).toContain(b);
       }
       expect(labels.slice(2)).toEqual([...GENERIC_EMOTES]);
     }
+    expect(pilotEmotes('washington')).toEqual(['Je passe, et sans carte routière !', 'Premier. J’ai l’habitude.']); // affichées en français
     expect(emoteText('macron', 4)).toBe('');
     expect(emoteText('macron', -1)).toBe('');
     expect(emoteText('macron', 1.5)).toBe('');

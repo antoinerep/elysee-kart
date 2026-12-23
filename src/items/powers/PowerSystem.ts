@@ -29,6 +29,8 @@ export interface PowerHooks {
   /** Applique les protections : TOUCH_APPLIED = rien n'arrête le coup. */
   guard(target: RacerState, sourceId: number, trap: boolean): number;
   immune(r: RacerState): boolean;
+  /** Traverse les pièges posés (49.3, Traversée du Delaware). */
+  trapProof(r: RacerState): boolean;
   sweepTraps(inside: (x: number, z: number) => boolean): void;
 }
 
@@ -88,6 +90,8 @@ export class PowerSystem implements PowerHost {
   readonly entities: PowerEntity[] = [];
   /** Index = kart. */
   readonly dazzleTime: number[] = [];
+  readonly ghostTime: number[] = [];
+  readonly liftHeight: number[] = [];
   /** À ajouter sous la racine des objets. */
   readonly root = new THREE.Group();
   private readonly batches: Batch[] = [];
@@ -221,7 +225,11 @@ export class PowerSystem implements PowerHost {
 
   update(dt: number, ctx: RaceContext): void {
     this.ctx = ctx;
-    for (let i = 0; i < ctx.racers.length; i++) this.dazzleTime[i] = Math.max(0, (this.dazzleTime[i] ?? 0) - dt);
+    for (let i = 0; i < ctx.racers.length; i++) {
+      this.dazzleTime[i] = Math.max(0, (this.dazzleTime[i] ?? 0) - dt);
+      this.ghostTime[i] = Math.max(0, (this.ghostTime[i] ?? 0) - dt);
+      this.liftHeight[i] = 0;
+    }
     for (const e of this.entities) {
       if (!e.active) continue;
       e.age += dt;
@@ -319,7 +327,7 @@ export class PowerSystem implements PowerHost {
   touch(e: PowerEntity, r: RacerState, o: TouchOptions): number {
     // Arrivé, éliminé ou en vol plané : jamais touché (pas de culbute en l'air).
     if (r.finished || r.kart.glideFlight || this.ctx.isOut?.(r.id)) return TOUCH_IGNORED;
-    if (e.remote) return this.hooks.immune(r) ? TOUCH_IGNORED : r.shieldTime > 0 ? TOUCH_BLOCKED : TOUCH_APPLIED;
+    if (e.remote) return this.hooks.immune(r) || (o.trap && this.hooks.trapProof(r)) ? TOUCH_IGNORED : r.shieldTime > 0 ? TOUCH_BLOCKED : TOUCH_APPLIED;
     const res = this.hooks.guard(r, e.ownerId, !!o.trap);
     if (res === TOUCH_APPLIED) this.ctx.emit({ type: 'hit', racerId: e.ownerId, targetId: r.id, label: o.label, power: `sig:${e.power}`, effect: o.effect });
     return res;
@@ -328,6 +336,15 @@ export class PowerSystem implements PowerHost {
   dazzle(r: RacerState, duration: number): void {
     const i = this.ctx.racers.indexOf(r);
     this.dazzleTime[i] = Math.max(this.dazzleTime[i] ?? 0, duration);
+  }
+
+  ghost(r: RacerState, duration: number): void {
+    const i = this.ctx.racers.indexOf(r);
+    this.ghostTime[i] = Math.max(this.ghostTime[i] ?? 0, duration);
+  }
+
+  lift(r: RacerState, height: number): void {
+    this.liftHeight[this.ctx.racers.indexOf(r)] = height;
   }
 
   private readonly inSweep = (x: number, z: number): boolean => {

@@ -17,7 +17,7 @@ import {
 } from '../../src/audio/Voice';
 import { AudioEngine } from '../../src/audio/AudioEngine';
 import { CHARACTERS } from '../../src/data/characters';
-import { ANNOUNCER_ID, VOICE_LINES, VOICE_PROFILES } from '../../src/data/voiceLines';
+import { ANNOUNCER_ID, VOICE_LINES, VOICE_PROFILES, subtitleFor } from '../../src/data/voiceLines';
 
 const KINDS = ['signature', 'overtake', 'hit', 'win'] as const;
 
@@ -47,8 +47,7 @@ function tick(v: VoiceEngine, seconds: number, step = 0.05): void {
 }
 
 describe('répliques (data/voiceLines)', () => {
-  it('aucune réplique vide pour les 16 pilotes, profil pour chacun', () => {
-    expect(CHARACTERS.length).toBe(16);
+  it('aucune réplique vide pour chaque pilote, profil pour chacun', () => {
     for (const c of CHARACTERS) {
       const lines = VOICE_LINES[c.id];
       expect(lines, c.id).toBeDefined();
@@ -60,7 +59,10 @@ describe('répliques (data/voiceLines)', () => {
         }
       }
       expect(VOICE_PROFILES[c.id], c.id).toBeDefined();
-      for (const t of Object.keys(lines.lang ?? {})) expect(KINDS.some((k) => lines[k].includes(t)), t).toBe(true);
+      const spoken = [...KINDS.flatMap((k) => lines[k]), ...(lines.hurt ?? []), ...(lines.start ?? [])];
+      for (const t of [...(lines.hurt ?? []), ...(lines.start ?? [])]) expect(t.trim().length > 0 && t.length <= 90, t).toBe(true);
+      for (const t of [...Object.keys(lines.lang ?? {}), ...Object.keys(lines.subtitles ?? {})]) expect(spoken, t).toContain(t);
+      for (const t of Object.values(lines.subtitles ?? {})) expect(t.trim().length > 0 && t.length <= 90, t).toBe(true);
     }
     expect(VOICE_PROFILES[ANNOUNCER_ID]).toBeDefined();
   });
@@ -77,7 +79,7 @@ describe('répliques (data/voiceLines)', () => {
     const norm = (s: string): string => s.toLowerCase().replace(/[’']/g, "'").replace(/[^\p{L}\p{N}' ]/gu, '').trim();
     for (const c of CHARACTERS) {
       const key = norm(c.signature.name).split(' ')[0];
-      expect(VOICE_LINES[c.id].signature.some((t) => norm(t).includes(key)), c.id).toBe(true);
+      expect(VOICE_LINES[c.id].signature.some((t) => norm(subtitleFor(c.id, t)).includes(key)), c.id).toBe(true);
     }
   });
 });
@@ -252,6 +254,37 @@ describe('file à priorité et cooldowns', () => {
     v.setPaused(false);
     tick(v, 1);
     expect(subs.length).toBe(1);
+  });
+
+  it('Washington parle toujours anglais, toujours sous-titré en français', () => {
+    const l = VOICE_LINES.washington;
+    expect(VOICE_PROFILES.washington.lang).toBe('en-US');
+    expect(l.lang).toBeUndefined();
+    const all = [...KINDS.flatMap((k) => l[k]), ...l.start!, ...l.hurt!];
+    for (const t of all) expect(l.subtitles?.[t], t).toBeTruthy();
+    expect(all.join(' ')).not.toMatch(/cherry|tell a lie|teeth|wooden/i);
+    const { v, subs } = engine();
+    v.say('washington', 'signature');
+    v.update(0.016);
+    expect(subs[0].text).toBe('Traversée du Delaware ! Ma barque file, même dans l’herbe !');
+    expect(v.history[0].text).toMatch(/^Delaware crossing/);
+  });
+
+  it('feu vert : le joueur parle s’il a une réplique, sinon un bot proche ; rien pour les autres pilotes', () => {
+    const at = (ids: string[]): VoiceContext => ({
+      playerId: 0,
+      racers: ids.map((id, i) => ({ id: i, isPlayer: i === 0, rank: i + 1, character: { id, name: id }, kart: { position: { x: i * 3, y: 0, z: 0 } } })),
+    });
+    const heard = (ids: string[]): string[] => {
+      const { v, subs } = engine();
+      v.onEvent({ type: 'countdown', racerId: 0, label: '1' }, at(ids));
+      v.onEvent({ type: 'countdown', racerId: 0, label: 'GO !' });
+      tick(v, 6);
+      return subs.map((s) => s.text);
+    };
+    expect(heard(['poutou', 'hollande'])).toEqual(VOICE_LINES.poutou.start);
+    expect(heard(['lepen', 'attal', 'boutin', 'poutou'])).toEqual(VOICE_LINES.boutin.start);
+    expect(heard(['lepen', 'attal'])).toEqual([]);
   });
 
   it('dépassement du joueur détecté via les rangs', () => {

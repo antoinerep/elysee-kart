@@ -1,4 +1,5 @@
 /** Vol plané « Parachute doré » (DESIGN §15) sur circuits synthétiques. */
+import { AWAITING_LOOK } from './helpers/awaitingLook';
 import { describe, expect, it } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import { Kart } from '../../src/physics/Kart';
@@ -431,7 +432,7 @@ describe('vol plané — course, miroir, réseau, fantôme, rendu', () => {
   });
 
   it('un parachute par pilote, une géométrie fusionnée légère', () => {
-    expect([...CANOPY_IDS].sort()).toEqual(CHARACTERS.filter((c) => !c.custom).map((c) => c.id).sort());
+    expect([...CANOPY_IDS].sort()).toEqual(CHARACTERS.filter((c) => !c.custom && !AWAITING_LOOK.includes(c.id)).map((c) => c.id).sort());
     for (const c of CHARACTERS) {
       const g = canopyGeometry(c);
       expect(canopyGeometry(c)).toBe(g);

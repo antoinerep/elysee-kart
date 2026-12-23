@@ -13,8 +13,9 @@ import {
   type FaceExpression,
 } from '../../src/render/characters/faces';
 import { HEAD_LOOK, HeadLook, type HeadLookKart } from '../../src/render/HeadLook';
+import { AWAITING_LOOK } from './helpers/awaitingLook';
 
-const IDS = CHARACTERS.map((c) => c.id);
+const IDS = CHARACTERS.map((c) => c.id).filter((id) => !AWAITING_LOOK.includes(id));
 
 /** Faux contexte 2D : enregistre les appels (pas de canvas en Node). */
 function recordingCtx(): { ctx: FaceCtx; calls: string[] } {
@@ -47,7 +48,7 @@ describe('visages caricaturaux', () => {
     for (const id of IDS) expect(FACE_SPECS[id], id).toBeDefined();
   });
 
-  it('peinture : 16 pilotes × 3 expressions, sans erreur ni valeur non finie', () => {
+  it('peinture : chaque pilote × 3 expressions, sans erreur ni valeur non finie', () => {
     for (const id of IDS) {
       for (const [i, e] of FACE_EXPRESSIONS.entries()) {
         const { ctx, calls } = recordingCtx();

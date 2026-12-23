@@ -8,12 +8,6 @@ import { CHARACTERS } from '../../../src/data/characters';
 import type { CharacterDef, CharacterGroup } from '../../../src/core/types';
 
 const NAMES: [string, CharacterGroup, number][] = [
-  ['François Hollande', 'ancien', 0xd9547a],
-  ['Philippe Poutou', 'ancien', 0xc4161c],
-  ['Christine Boutin', 'ancien', 0x5b8fc7],
-  ['Jean Lassalle', 'ancien', 0x4f8a3a],
-  ['Jacques Cheminade', 'ancien', 0x6a6f8a],
-  ['George Washington', 'invite', 0x1f3a6b],
   ['Ségolène Royal', 'ancien', 0xe86a92],
   ['Nicolas Sarkozy', 'ancien', 0x1a55b0],
   ['François Bayrou', 'ancien', 0xf08a1d],
@@ -23,7 +17,7 @@ const NAMES: [string, CharacterGroup, number][] = [
 ];
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
-/** Les 16 pilotes du jeu + 12 factices (fiche d'un pilote existant). */
+/** Les 22 pilotes du jeu + 6 factices (fiche d'un pilote existant). */
 export const roster28 = (): CharacterDef[] => [
   ...clone(CHARACTERS),
   ...NAMES.map(([name, group, body], i): CharacterDef => ({

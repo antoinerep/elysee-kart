@@ -146,7 +146,7 @@ describe('Atelier — validation et stats', () => {
     expect(validateCustomDriver(null).ok).toBe(false);
   });
 
-  it('les 16 pilotes du roster sont dans l’enveloppe ; aucune répartition perso ne domine un pilote du roster', () => {
+  it('les pilotes du roster sont dans l’enveloppe ; aucune répartition perso ne domine un pilote du roster', () => {
     for (const c of CHARACTERS) expect(checkStats(c.stats), c.id).toBeNull();
     const all = allValidStats();
     expect(all.length).toBeGreaterThan(30);
@@ -178,6 +178,7 @@ describe('Atelier — nom', () => {
     for (const ok of ['Capitaine Quiche', 'Hercule', 'Conrad', 'Technique 2000', 'Député Pistache', 'Mme Rillettes', 'Philippe', 'Zoé-Lou !']) expect(checkCustomName(ok), ok).toBeNull();
     for (const bad of ['merde', 'Gros Connard', 'C0NNARD', 'p u t a i n', 'con', 'Nazi Kart', 'fuck it']) expect(checkCustomName(bad), bad).toBe('banned');
     expect(checkCustomName('Macron 2')).toBe('reserved');
+    for (const n of ['Hollande', 'Super Poutou', 'Boutin', 'Lassalle', 'Cheminade 2', 'Washington']) expect(checkCustomName(n), n).toBe('reserved');
     expect(checkCustomName('Le Pen Junior')).toBe('reserved');
     expect(checkCustomName('')).toBe('empty');
     expect(checkCustomName('   ')).toBe('empty');

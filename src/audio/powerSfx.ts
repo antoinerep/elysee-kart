@@ -3,7 +3,7 @@
  * cloche à fromage, sifflement de chute, coucou…). 100 % synthétique ; l'impact différé (Pavé, Coucou) est planifié à
  * l'instant exact où il a lieu dans la course. 6 voix au plus par son (SFX_RULES.power).
  */
-import { SIG_COUCOU_HIT_AT, SIG_PAVE_FLIGHT } from '../items/itemTuning';
+import { SIG_COUCOU_HIT_AT, SIG_COURBE_DELAY, SIG_MAISON_ACTIVE_AT, SIG_PAVE_FLIGHT } from '../items/itemTuning';
 import { midiToFreq } from './audioMath';
 import { noise, SFX_PEAK, tone, type SfxTarget } from './sfx';
 import { ENV } from './sfxMath';
@@ -55,5 +55,48 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     tone(T, at + 0.24, { wave: 'soft', f0: m2f(75), env: ENV.toy, hold: 0.2, peak: SFX_PEAK.chime * v, lp: 2000 });
     tone(T, at + 0.05, { wave: 'purr', f0: 92, f1: 128, glide: 0.9, env: ENV.whoosh, hold: SIG_COUCOU_HIT_AT - 0.3, peak: SFX_PEAK.item * 0.5 * v, lp: 800, vib: [24, 45] });
     tone(T, at + SIG_COUCOU_HIT_AT, { wave: 'soft', f0: 240, f1: 110, glide: 0.06, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * 0.9 * v, lp: 1500 });
+  },
+  // Courbe qui descend pendant l'attente, puis remonte d'un trait à l'instant du boost.
+  hollande(T, at, v) {
+    tone(T, at, { wave: 'soft', f0: m2f(72), f1: m2f(55), glide: SIG_COURBE_DELAY - 0.2, env: ENV.whoosh, hold: SIG_COURBE_DELAY - 0.35, peak: SFX_PEAK.item * 0.5 * v, lp: 1400 });
+    const up = at + SIG_COURBE_DELAY;
+    tone(T, up, { wave: 'soft', f0: m2f(55), f1: m2f(79), glide: 0.3, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.item * 0.7 * v, lp: 1800 });
+    tone(T, up + 0.32, { wave: 'sine', f0: m2f(84), env: ENV.ding, hold: 0.04, peak: SFX_PEAK.chime * 0.5 * v });
+  },
+  // Retardateur (deux bips), déclic, puis un souffle qui s'efface : il n'est plus sur la photo.
+  poutou(T, at, v) {
+    for (let i = 0; i < 2; i++) tone(T, at + i * 0.09, { wave: 'sine', f0: m2f(81), env: ENV.click, hold: 0.02, peak: SFX_PEAK.chime * 0.5 * v });
+    noise(T, at + 0.2, { filter: 'bandpass', f0: 1500, q: 2, env: ENV.tick, hold: 0.015, peak: SFX_PEAK.impact * v, lp: 2400 });
+    noise(T, at + 0.24, { filter: 'bandpass', f0: 1300, f1: 380, q: 0.9, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1900 });
+    tone(T, at + 0.26, { wave: 'sine', f0: m2f(76), f1: m2f(88), glide: 0.35, env: ENV.pad, hold: 0.2, peak: SFX_PEAK.item * 0.3 * v });
+  },
+  // Choc sourd de la maison qui se pose, volets qui claquent, puis la sonnette (deux tons).
+  boutin(T, at, v) {
+    const land = at + SIG_MAISON_ACTIVE_AT;
+    tone(T, land, { wave: 'sine', f0: 120, f1: 52, glide: 0.12, env: ENV.thud, hold: 0.05, peak: SFX_PEAK.impact * v });
+    noise(T, land + 0.02, { filter: 'lowpass', f0: 800, f1: 250, q: 0.7, env: ENV.thud, hold: 0.03, peak: SFX_PEAK.impact * 0.5 * v });
+    tone(T, land + 0.14, { wave: 'soft', f0: 260, f1: 170, glide: 0.04, env: ENV.thud, hold: 0, peak: SFX_PEAK.impact * 0.5 * v, lp: 1300 });
+    tone(T, land + 0.28, { wave: 'soft', f0: m2f(76), env: ENV.ding, hold: 0.06, peak: SFX_PEAK.chime * 0.8 * v });
+    tone(T, land + 0.5, { wave: 'soft', f0: m2f(71), env: ENV.ding, hold: 0.1, peak: SFX_PEAK.chime * 0.8 * v });
+  },
+  // Quatre notes graves, chantées (mélodie originale, sans rapport avec la chanson), et une cloche de troupeau.
+  lassalle(T, at, v) {
+    ([[50, 0, 0.12], [57, 0.2, 0.08], [54, 0.36, 0.08], [59, 0.52, 0.42]] as const).forEach(([n, t, hold]) =>
+      tone(T, at + t, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold, peak: SFX_PEAK.item * 0.65 * v, lp: 1100, vib: [5.5, 5] }),
+    );
+    tone(T, at + 0.62, { wave: 'toy', f0: m2f(78), env: ENV.ding, hold: 0.02, peak: SFX_PEAK.chime * 0.4 * v });
+  },
+  // Nappe qui flotte vers le haut, impulsion sourde, deux bips de liaison radio.
+  cheminade(T, at, v) {
+    tone(T, at, { wave: 'sine', f0: 74, f1: 46, glide: 0.35, env: ENV.gong, hold: 0.1, peak: SFX_PEAK.impact * 0.8 * v });
+    tone(T, at + 0.04, { wave: 'sine', f0: m2f(57), f1: m2f(69), glide: 0.8, env: ENV.pad, hold: 0.6, peak: SFX_PEAK.item * 0.45 * v, vib: [4, 7] });
+    tone(T, at + 0.04, { wave: 'sine', f0: m2f(64), f1: m2f(76), glide: 0.8, env: ENV.pad, hold: 0.6, peak: SFX_PEAK.item * 0.3 * v, vib: [4.6, 7] });
+    for (let i = 0; i < 2; i++) tone(T, at + 0.75 + i * 0.12, { wave: 'sine', f0: m2f(86), env: ENV.click, hold: 0.04, peak: SFX_PEAK.chime * 0.35 * v });
+  },
+  // Grande éclaboussure, deux coups de rame, petit fifre.
+  washington(T, at, v) {
+    noise(T, at, { filter: 'lowpass', f0: 500, f1: 1500, q: 0.7, env: ENV.whoosh, hold: 0.2, peak: SFX_PEAK.whoosh * v, lp: 2000 });
+    for (let i = 0; i < 2; i++) noise(T, at + 0.5 + i * 0.5, { filter: 'bandpass', f0: 420, f1: 900, q: 1, env: ENV.whoosh, hold: 0.06, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 1600 });
+    [74, 78, 81].forEach((n, i) => tone(T, at + 0.12 + i * 0.12, { wave: 'toy', f0: m2f(n), env: ENV.toy, hold: i === 2 ? 0.2 : 0.04, peak: SFX_PEAK.chime * 0.5 * v, lp: 2000 }));
   },
 };

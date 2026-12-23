@@ -3,7 +3,7 @@
  *
  * Garde-fous (DESIGN.md §1) : les dépêches décrivent **la course** (dépassements, coups, chronos, pièces…),
  * jamais des propos : aucune citation attribuée à une personne réelle. Rien sur la vie privée, l'origine,
- * la religion, la santé, la justice ou l'immigration. Les invités (Macron, Merkel, Merz) ne sont jamais
+ * la religion, la santé, la justice ou l'immigration. Les invités et les anciens (`GUEST_IDS`) ne sont jamais
  * présentés comme candidats (résultats et sondages « hors élection »). Pas d'accord en genre dans les
  * gabarits (aucun participe accordé au pilote) : un même texte vaut pour tous.
  *
@@ -262,8 +262,8 @@ export const SIGNATURE_LINES: Readonly<Record<string, readonly string[]>> = {
 /** Signatures dont le nom n'est jamais cité par le bandeau (on décrit l'effet, pas la mesure). */
 export const SIG_NAME_HIDDEN: readonly string[] = ['lepen'];
 
-/** Invités hors élection (jamais présentés comme candidats). */
-export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz'];
+/** Hors élection de 2027 (invités, anciens candidats et présidents) : jamais présentés comme candidats. */
+export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington'];
 
 /** Nom court affiché dans le bandeau (repli : dernier mot du nom complet). */
 export const SHORT_NAMES: Readonly<Record<string, string>> = {
@@ -283,6 +283,12 @@ export const SHORT_NAMES: Readonly<Record<string, string>> = {
   macron: 'Macron',
   merkel: 'Merkel',
   merz: 'Merz',
+  hollande: 'Hollande',
+  poutou: 'Poutou',
+  boutin: 'Boutin',
+  lassalle: 'Lassalle',
+  cheminade: 'Cheminade',
+  washington: 'Washington',
 };
 
 export function shortName(c: { id: string; name: string }): string {

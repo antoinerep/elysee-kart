@@ -544,8 +544,8 @@ export interface PowerSpawn {
 
 /** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
 export interface GameEffect {
-  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. */
-  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle';
+  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. */
+  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip';
   duration: number;
   mult?: number;
 }

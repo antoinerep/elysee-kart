@@ -121,7 +121,7 @@ describe('Bandeau ÉLYSÉE INFO — textes', () => {
 
   it('les invités ne sont jamais « élus » ni sondés comme candidats', () => {
     for (const l of [...NEWS_LINES.finishGuest, ...NEWS_LINES.pollGuest]) expect(l.toLowerCase()).not.toMatch(/élu|sondage|intention|candidat|scrutin|premier tour/);
-    expect(GUEST_IDS).toEqual(['macron', 'merkel', 'merz']);
+    expect([...GUEST_IDS].sort()).toEqual(CHARACTERS.filter((c) => c.group !== 'candidat').map((c) => c.id).sort());
   });
 
   it('zones : nom du lieu selon le circuit, repli sur la ville', () => {

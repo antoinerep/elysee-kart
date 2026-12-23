@@ -1,5 +1,5 @@
 /**
- * Répliques vocales des 16 pilotes + annonceur (lues par src/audio/Voice.ts).
+ * Répliques vocales des pilotes + annonceur (lues par src/audio/Voice.ts).
  *
  * FORMAT (simple, à fusionner avec docs/voice-lines.md) :
  *   - une entrée par id de pilote (= CharacterDef.id) ; 4 moments, chacun un tableau de phrases courtes (≤ 90 car.) :
@@ -9,7 +9,9 @@
  *       hit       : petite phrase — il touche un rival avec un objet ou son pouvoir ;
  *       win       : petite phrase — il gagne la course ;
  *       hurt      : (optionnel) petite phrase — il SE FAIT toucher par un objet ou un pouvoir.
+ *       start     : (optionnel) petite phrase — au feu vert (joueur, sinon un bot proche).
  *   - `lang` (optionnel) : langue d'une phrase précise (clé = texte exact). Défaut = VOICE_PROFILES[id].lang.
+ *   - `subtitles` (optionnel) : sous-titre français d'une phrase dite dans une autre langue (clé = texte exact).
  * Une phrase est tirée au hasard dans le tableau (jamais deux fois de suite la même).
  *
  * Règles : satire bon enfant, jamais haineux ; citations réelles uniquement si vérifiées (statut V de
@@ -18,7 +20,7 @@
  */
 
 export type VoiceLang = 'fr-FR' | 'de-DE' | 'en-US';
-export type VoiceKind = 'signature' | 'overtake' | 'hit' | 'win' | 'hurt';
+export type VoiceKind = 'signature' | 'overtake' | 'hit' | 'win' | 'hurt' | 'start';
 
 export interface CharacterVoiceLines {
   signature: string[];
@@ -27,12 +29,16 @@ export interface CharacterVoiceLines {
   win: string[];
   /** Optionnel : il se fait toucher (seuls quelques pilotes en ont). */
   hurt?: string[];
+  /** Optionnel : au feu vert. */
+  start?: string[];
   lang?: Record<string, VoiceLang>;
+  subtitles?: Record<string, string>;
 }
 
 /**
  * Citations réelles VÉRIFIÉES reprises mot pour mot dans les répliques (source unique :
- * docs/research-attal-riner.md). `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
+ * docs/research-attal-riner.md, et docs/research-pilotes-2.md pour les pilotes du lot 1, niveau [L] seulement).
+ * Une citation coupée finit par « … » dans la réplique, à la fin d'un groupe de mots. `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
  * peut seulement capitaliser la 1re lettre, utiliser l'apostrophe typographique et ajouter une ponctuation finale.
  * Tout le reste des répliques est inventé (blagues de jeu), jamais présenté comme citation.
  */
@@ -68,6 +74,28 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
     date: '2026-11-29',
     source: '20 Heures de France 2, 29/11/2026 (HuffPost/Yahoo)',
   },
+  // Lot 1 des anciens et invités : docs/research-pilotes-2.md.
+  { speaker: 'hollande', quote: 'Moi, président de la République', date: '2012-05-02', source: 'Débat du second tour, 2/05/2012 (Wikiquote)' },
+  { speaker: 'hollande', quote: 'Oui, cela va mieux.', date: '2016-04-14', source: 'France 2, 14/04/2016 (transcription elysee.fr)' },
+  { speaker: 'hollande', quote: "Cet adversaire, c'est le monde de la finance.", date: '2012-01-22', source: 'Meeting du Bourget, 22/01/2012 (Wikiquote)' },
+  { speaker: 'hollande', quote: 'Je n\'aurais pas dû dire "président normal"', date: '2018-10-14', source: 'Rendez-vous de l’Histoire de Blois, 14/10/2018 (Public Sénat)' },
+  { speaker: 'hollande', quote: "C'est le rêve français que je veux réenchanter", date: '2011-10-16', source: 'Siège du PS, 16/10/2011 (Wikiquote)' },
+  { speaker: 'poutou', quote: 'Ce t-shirt, je le mets tout le temps.', date: '2017-04', source: 'Sud Radio, avril 2017' },
+  { speaker: 'poutou', quote: "On est un peu déçus mais on savait qu'on n'allait pas voler haut", date: '2022-04-10', source: 'ICI, 10/04/2022, soir du premier tour' },
+  { speaker: 'poutou', quote: 'Si les élections suffisaient, cela se saurait.', date: '2019-03-18', source: 'La Provence, 18/03/2019 (Wikiquote)' },
+  { speaker: 'boutin', quote: 'Quand on me cherche, on me trouve', date: '2011', source: 'Europe 1, 2011, parrainages (La Libre)' },
+  { speaker: 'boutin', quote: "J'ai fait ce qui me tenait à cœur pour loger les gens", date: '2017-10', source: 'Public Sénat, octobre 2017' },
+  { speaker: 'lassalle', quote: 'Je suis le candidat qui connaît mieux la France dans ses plis et ses replis', date: '2017-04-10', source: 'franceinfo, 10/04/2017' },
+  { speaker: 'lassalle', quote: 'Je vais les attaquer au Tourmalet', date: '2017-04-10', source: 'franceinfo, 10/04/2017 (métaphore cycliste)' },
+  { speaker: 'lassalle', quote: "j'ai eu la certitude que je serai le prochain président", date: '2017-04-10', source: 'franceinfo, 10/04/2017' },
+  { speaker: 'cheminade', quote: 'Je suis vraiment le candidat hors-système !', date: '2017', source: 'Europe 1, 2017' },
+  { speaker: 'cheminade', quote: 'Mes idées leur faisaient peur, pas moi.', date: '2016-04-04', source: 'France 2, 4/04/2016 (franceinfo)' },
+  { speaker: 'cheminade', quote: 'Ça porte bonheur !', date: '2017-04-11', source: 'Villefontaine, 11/04/2017 (franceinfo)' },
+  { speaker: 'cheminade', quote: 'Nous avons entrouvert une porte', date: '2017-04-23', source: 'Soir du premier tour, 23/04/2017 (franceinfo)' },
+  { speaker: 'washington', quote: 'To be prepared for war is one of the most effectual means of preserving peace.', date: '1790-01-08', source: 'Premier message annuel, 8/01/1790 (Avalon Project, Yale)' },
+  { speaker: 'washington', quote: 'Knowledge is in every country the surest basis of publick happiness.', date: '1790-01-08', source: 'Premier message annuel, 8/01/1790 (Avalon Project, Yale)' },
+  { speaker: 'washington', quote: 'It is our true policy to steer clear of permanent alliances', date: '1796', source: 'Discours d’adieu, 1796 (Avalon Project, Yale)' },
+  { speaker: 'washington', quote: 'Observe good faith and justice towards all nations', date: '1796', source: 'Discours d’adieu, 1796 (Avalon Project, Yale)' },
 ];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
@@ -255,7 +283,138 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
       'Germany is back !': 'en-US',
     },
   },
+  // ── Anciens et invité (docs/pilotes-2.md) ── « CITATION » : texte de VERIFIED_QUOTES ; « blague » : inventée, jamais entre guillemets.
+  hollande: {
+    start: [
+      'Moi, président de la République…', // CITATION
+      'Un départ normal.', // blague
+    ],
+    signature: ['Courbe inversée ! Celui de devant ralentit, et moi je remonte !'], // blague
+    overtake: [
+      'Tranquillement, je passe.', // blague
+      'Oui, cela va mieux.', // CITATION
+    ],
+    hit: [
+      'Petite averse pour vous.', // blague
+      'Cet adversaire, c’est le monde de la finance.', // CITATION
+    ],
+    win: [
+      'Et il ne pleut même pas !', // blague
+      'C’est le rêve français que je veux réenchanter…', // CITATION
+    ],
+    hurt: [
+      'Ah. La courbe repart du mauvais côté.', // blague
+      'Je n’aurais pas dû dire "président normal"', // CITATION
+    ],
+  },
+  poutou: {
+    start: ['Allez, au boulot !'], // blague
+    signature: ['Photo sans moi ! Trois secondes et demie, et rien ne me touche !'], // blague
+    overtake: [
+      'Pardon, j’embauche à huit heures.', // blague
+      'Ce t-shirt, je le mets tout le temps.', // CITATION
+    ],
+    hit: ['Un petit coup de clé, et c’est réglé !'], // blague
+    win: [
+      'Et sans cravate !', // blague
+      'Si les élections suffisaient, cela se saurait.', // CITATION
+    ],
+    hurt: [
+      'Bon. Je ressors la caisse à outils.', // blague
+      'On est un peu déçus mais on savait qu’on n’allait pas voler haut', // CITATION
+    ],
+  },
+  boutin: {
+    start: ['Les clés sont sur le contact !'], // blague
+    signature: ['Maison à 15 euros ! Livrée derrière moi : contournez, ou ralentissez !'], // blague
+    overtake: ['Je déménage devant !'], // blague
+    hit: [
+      'Vous êtes bien chez moi !', // blague
+      'Quand on me cherche, on me trouve', // CITATION
+    ],
+    win: [
+      'Première, avec vue sur le podium !', // blague
+      'J’ai fait ce qui me tenait à cœur pour loger les gens…', // CITATION
+    ],
+    hurt: ['Attention à la boîte aux lettres !'], // blague
+  },
+  lassalle: {
+    start: [
+      'En route, le troupeau suit !', // blague
+      'Je suis le candidat qui connaît mieux la France dans ses plis et ses replis', // CITATION
+    ],
+    signature: ['Se canto ! Approchez, écoutez, et ralentissez tous !'], // blague
+    overtake: [
+      'Je connais un sentier !', // blague
+      'Je vais les attaquer au Tourmalet…', // CITATION
+    ],
+    hit: ['Un petit couplet pour vous !'], // blague
+    win: [
+      'On l’entend jusque dans la vallée !', // blague
+      'J’ai eu la certitude que je serai le prochain président…', // CITATION
+    ],
+    hurt: ['Doucement, il y a un mouton derrière !'], // blague
+  },
+  cheminade: {
+    start: [
+      'Trois, deux, un, décollage !', // blague
+      'Je suis vraiment le candidat hors-système !', // CITATION
+    ],
+    signature: ['Gravité lunaire ! Autour de moi, plus rien n’accroche !'], // blague
+    overtake: [
+      'Je passe en orbite haute.', // blague
+      'Mes idées leur faisaient peur, pas moi.', // CITATION
+    ],
+    hit: ['Un petit pas pour moi, une glissade pour vous !'], // blague
+    win: [
+      'Prochain arrêt : Mars !', // blague (pas une citation)
+      'Nous avons entrouvert une porte…', // CITATION
+    ],
+    hurt: [
+      'Ici la base : léger choc.', // blague
+      'Ça porte bonheur !', // CITATION
+    ],
+  },
+  // Parle toujours anglais ; le sous-titre est toujours français (`subtitles`).
+  washington: {
+    start: [
+      'Row, gentlemen!', // blague
+      'To be prepared for war is one of the most effectual means of preserving peace.', // CITATION
+    ],
+    signature: ['Delaware crossing! My boat flies, even on the grass!'], // blague
+    overtake: [
+      'Passing through, and without a road map!', // blague
+      'It is our true policy to steer clear of permanent alliances…', // CITATION
+    ],
+    hit: [
+      'A little decorum, if you please!', // blague
+      'Knowledge is in every country the surest basis of publick happiness.', // CITATION
+    ],
+    win: [
+      'First. I am used to it.', // blague
+      'Observe good faith and justice towards all nations…', // CITATION
+    ],
+    hurt: ['Who put a roundabout in my river?'], // blague
+    subtitles: {
+      'Row, gentlemen!': 'Ramez, messieurs !',
+      'To be prepared for war is one of the most effectual means of preserving peace.':
+        'Être prêt à la guerre est l’un des moyens les plus efficaces de préserver la paix.',
+      'Delaware crossing! My boat flies, even on the grass!': 'Traversée du Delaware ! Ma barque file, même dans l’herbe !',
+      'Passing through, and without a road map!': 'Je passe, et sans carte routière !',
+      'It is our true policy to steer clear of permanent alliances…': 'Notre vraie politique est de nous tenir à l’écart des alliances permanentes…',
+      'A little decorum, if you please!': 'Un peu de tenue, je vous prie !',
+      'Knowledge is in every country the surest basis of publick happiness.': 'Dans tout pays, le savoir est la base la plus sûre du bonheur public.',
+      'First. I am used to it.': 'Premier. J’ai l’habitude.',
+      'Observe good faith and justice towards all nations…': 'Soyez de bonne foi et justes envers toutes les nations…',
+      'Who put a roundabout in my river?': 'Qui a mis un rond-point dans ma rivière ?',
+    },
+  },
 };
+
+/** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
+export function subtitleFor(characterId: string, line: string): string {
+  return VOICE_LINES[characterId]?.subtitles?.[line] ?? line;
+}
 
 /** Timbre de repli « babillage » (Web Audio). */
 export interface BabbleProfile {
@@ -302,6 +461,12 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   macron: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 0.9, voiceHints: ['Thomas', 'Jacques'], babble: { base: 135, wave: 'triangle', sylRate: 6.5, wobble: 0.2 } },
   merkel: { lang: 'de-DE', gender: 'f', pitch: 0.85, rate: 0.9, voiceHints: ['Anna', 'Helena', 'Petra', 'Sandy'], babble: { base: 200, wave: 'triangle', sylRate: 6.5, wobble: 0.15 } },
   merz: { lang: 'de-DE', gender: 'm', pitch: 0.75, rate: 0.95, voiceHints: ['Markus', 'Yannick', 'Reed'], babble: { base: 105, wave: 'sawtooth', sylRate: 7, wobble: 0.15 } },
+  hollande: { lang: 'fr-FR', gender: 'm', pitch: 0.95, rate: 0.92, rateJitter: 0.15, voiceHints: ['Thomas', 'Reed', 'Jacques'], babble: { base: 125, wave: 'triangle', sylRate: 6.5, wobble: 0.25 } },
+  poutou: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.15, voiceHints: ['Reed', 'Eddy', 'Thomas'], babble: { base: 130, wave: 'square', sylRate: 9, wobble: 0.25 } },
+  boutin: { lang: 'fr-FR', gender: 'f', pitch: 1.0, rate: 0.98, voiceHints: ['Shelley', 'Amélie', 'Audrey'], babble: { base: 205, wave: 'triangle', sylRate: 7, wobble: 0.2 } },
+  lassalle: { lang: 'fr-FR', gender: 'm', pitch: 0.65, rate: 0.85, rateJitter: 0.2, voiceHints: ['Grandpa', 'Rocko', 'Jacques'], babble: { base: 95, wave: 'sawtooth', sylRate: 5.5, wobble: 0.5 } },
+  cheminade: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.88, voiceHints: ['Jacques', 'Grandpa', 'Thomas'], babble: { base: 112, wave: 'triangle', sylRate: 6, wobble: 0.15 } },
+  washington: { lang: 'en-US', gender: 'm', pitch: 0.7, rate: 0.82, voiceHints: ['Grandpa', 'Daniel', 'Fred'], babble: { base: 98, wave: 'sawtooth', sylRate: 5, wobble: 0.15 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
@@ -359,4 +524,8 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Remaniement !': 'le Remaniement',
   'Fusée Remontada !': 'la Fusée Remontada',
   'Immunité étoilée !': 'l’Immunité étoilée',
+  'Courbe inversée !': 'la Courbe inversée',
+  'Maison à 15 € !': 'la Maison à 15 euros',
+  'Se canto !': 'le Se canto',
+  'Gravité lunaire !': 'la Gravité lunaire',
 };

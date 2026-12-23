@@ -5,6 +5,7 @@
 import type { KartInput, RaceContext, RacerState } from '../core/types';
 import { getHazards } from '../items/hazards';
 import * as I from '../items/itemTuning';
+import { courbeTarget } from '../items/powers/hollande';
 import { coucouTarget } from '../items/powers/merz';
 import * as A from './aiTuning';
 import { getTrackSampler } from './trackSampler';
@@ -55,6 +56,41 @@ function trapAhead(r: RacerState, ctx: RaceContext): boolean {
   return false;
 }
 
+/** Rivaux au sol à `radius` m ou moins, tout autour. */
+function rivalsAround(r: RacerState, ctx: RaceContext, radius: number): number {
+  const p = r.kart.position;
+  const racers = ctx.racers;
+  let n = 0;
+  for (let i = 0; i < racers.length; i++) {
+    const o = racers[i];
+    if (o === r || o.finished || o.kart.airborne || o.kart.glideFlight || ctx.isOut?.(o.id)) continue;
+    const q = o.kart.position;
+    if (Math.hypot(q.x - p.x, q.z - p.z) <= radius && Math.abs(q.y - p.y) < 3) n++;
+  }
+  return n;
+}
+
+/** Un tir adverse le vise ou arrive sur lui, à moins de `range` m. */
+function shotIncoming(r: RacerState, ctx: RaceContext, range: number): boolean {
+  const list = getHazards(ctx.track)?.projectiles;
+  if (!list) return false;
+  const pos = r.kart.position;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (!s.active || s.ownerId === r.id) continue;
+    const dx = pos.x - s.x;
+    const dz = pos.z - s.z;
+    if (dx * dx + dz * dz > range * range) continue;
+    if (s.targetId === r.id || dx * s.vx + dz * s.vz > 0) return true;
+  }
+  return false;
+}
+
+/** Hors de la route (raccourci, sortie large) : le bon moment pour un boost qui ignore l'herbe. */
+function offRoad(r: RacerState, ctx: RaceContext): boolean {
+  return !ctx.arena && Math.abs(ctx.track.project(r.kart.position).lateral) > ctx.track.roadHalfWidth;
+}
+
 /** Le Pavé retombe-t-il sur quelqu'un ? Rival projeté à l'instant de l'impact, comparé au point de chute. */
 function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const T = I.SIG_PAVE_FLIGHT;
@@ -98,6 +134,16 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   villepin: (r, ctx) => rivalIn(r, ctx, 1, A.AI_TIRADE_RANGE, 0, 0.5) || trapAhead(r, ctx),
   // Une cible à portée ; en tête, l'avion sert de remorque en ligne droite.
   merz: (r, ctx, st) => coucouTarget(ctx, r) !== null || (st.held > A.AI_COUCOU_PATIENCE && st.clear && !r.kart.boosting),
+  // Une cible à portée, avec une marge pour l'attente ; sinon le boost seul, en ligne droite.
+  hollande: (r, ctx, st) => !r.kart.boosting && (courbeTarget(ctx, r, A.AI_COURBE_RANGE) !== null || (st.held > A.AI_COURBE_PATIENCE && st.clear)),
+  // Défense : un tir arrive ou un piège est juste devant ; à la longue, dès qu'un rival le serre par-derrière.
+  poutou: (r, ctx, st) => shotIncoming(r, ctx, A.AI_PHOTO_SHOT) || trapAhead(r, ctx) || (st.held > A.AI_PHOTO_PATIENCE && rivalIn(r, ctx, -A.AI_PHOTO_FOLLOW, -2, 5)),
+  boutin: (r, ctx) => rivalIn(r, ctx, -A.AI_MAISON_FOLLOW, -A.AI_MAISON_MIN, 2.4),
+  // Deux rivaux d'un coup ; un seul suffit après un moment.
+  lassalle: (r, ctx, st) => rivalsAround(r, ctx, A.AI_CANTO_RANGE) >= (st.held > A.AI_CANTO_PATIENCE ? 1 : 2),
+  // À l'entrée d'un virage : en ligne droite, l'adhérence ne sert à rien.
+  cheminade: (r, ctx, st) => (ctx.arena || !st.clear) && rivalsAround(r, ctx, A.AI_LUNE_RANGE) >= (st.held > A.AI_LUNE_PATIENCE ? 1 : 2),
+  washington: (r, ctx, st) => !r.kart.boosting && (st.clear || trapAhead(r, ctx) || offRoad(r, ctx)),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

@@ -69,7 +69,7 @@ export interface PowerHost {
   anchor(e: PowerEntity, r: RacerState, dist: number, side: number): void;
   /** Kart dans le repère d'une entité ancrée : `out.z` = m depuis l'ancre, `out.x` = écart latéral. Faux : trop haut ou trop loin. */
   along(e: PowerEntity, r: RacerState, out: Spot): boolean;
-  /** Intouchable (fusée, étoile, Remaniement, 49.3 face aux pièges) ou en vol plané. */
+  /** Intouchable (fusée, étoile, Remaniement, Photo sans moi), arrivé ou en vol plané. */
   immune(r: RacerState): boolean;
   /**
    * Contact d'une entité avec un kart : applique les protections (intouchable, vol plané, 49.3, hologramme, bouclier,
@@ -79,6 +79,10 @@ export interface PowerHost {
   touch(e: PowerEntity, r: RacerState, o: TouchOptions): number;
   /** Éblouit un kart pendant `duration` s (voile à l'écran, bot qui zigzague). */
   dazzle(r: RacerState, duration: number): void;
+  /** Rend un kart intouchable pendant `duration` s (Photo sans moi) : kart translucide, pièges, tirs et ralentissements ignorés. */
+  ghost(r: RacerState, duration: number): void;
+  /** Soulève un kart de `height` m pour ce pas (visuel seul). */
+  lift(r: RacerState, height: number): void;
   /** Retire pièges et entités posées dans le cône (m, cosinus du demi-angle). */
   sweep(x: number, z: number, yaw: number, range: number, cos: number): void;
 }
