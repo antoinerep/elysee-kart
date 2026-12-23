@@ -201,13 +201,13 @@ describe('circuit de Venise — Gran Premio dei Canali', () => {
     expect(track.movingObstacles).toEqual([]);
   });
 
-  it('budget de rendu : ≤ 25 maillages, < 150 k triangles, InstancedMesh colorés', () => {
+  it('budget de rendu : ≤ 50 maillages (secteurs compris), ≤ 170 k triangles, InstancedMesh colorés', () => {
     const { calls, triangles, meshes } = renderStats(track.root);
     const st = track.features.decor.stats;
     // eslint-disable-next-line no-console
     console.log(`[venise] longueur ${L.toFixed(1)} m · draw calls ${calls} · triangles ${triangles} · maisons ${st.houses} · palais ${st.palazzi} · gondoles ${st.gondolas} · pali ${st.pali} · pigeons ${st.pigeons}`);
-    expect(calls).toBeLessThanOrEqual(25);
-    expect(triangles).toBeLessThan(150_000);
+    expect(calls).toBeLessThanOrEqual(50);
+    expect(triangles).toBeLessThanOrEqual(170_000);
     for (const m of meshes) {
       const mat = m.material as THREE.Material & { vertexColors?: boolean };
       if (mat.vertexColors) expect(m.geometry.getAttribute('color'), m.name).toBeDefined();

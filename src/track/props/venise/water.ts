@@ -6,42 +6,64 @@ import * as THREE from 'three';
 import { getToonGradient } from '../../TrackBuilder';
 import { VEN } from './kit';
 
-/** Texture de vaguelettes (turquoise / reflets clairs / creux), générée en mémoire (Node compatible). */
+/** Rides de l'eau, trois nappes (R, V : crêtes ; B : creux), raccordées bord à bord, générées en mémoire (Node compatible). */
 export function createWaterTexture(): THREE.DataTexture {
-  const size = 64;
+  const size = 128;
   const data = new Uint8Array(size * size * 4);
-  const base = new THREE.Color(VEN.water);
-  const light = new THREE.Color(VEN.waterLight);
-  const deep = new THREE.Color(VEN.waterDeep);
-  const gold = new THREE.Color(0xf6d9a8);
-  for (const c of [base, light, deep, gold]) c.convertLinearToSRGB();
-  const c = new THREE.Color();
+  const T = Math.PI * 2;
+  const step = (a: number, b: number, v: number): number => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const v = y / size;
-      // vaguelettes : bandes sinusoïdales croisées (toon : seuils francs)
-      const w = Math.sin((v * 4 + Math.sin(u * Math.PI * 2) * 0.35) * Math.PI * 2) + 0.6 * Math.sin((u * 3 - v * 2) * Math.PI * 2);
-      if (w > 1.25) c.copy(gold);
-      else if (w > 0.75) c.copy(light);
-      else if (w < -1.05) c.copy(deep);
-      else c.copy(base);
+      const u = (x / size) * T;
+      const v = (y / size) * T;
+      // vaguelettes couchées, à crêtes fines (toon : seuils francs adoucis)
+      const a = Math.sin(v * 5 + 1.1 * Math.sin(u * 2) + 0.6 * Math.sin(u * 3 + v)) + 0.5 * Math.sin(u * 3 - v * 2 + 1);
+      const b = Math.sin(v * 7 + 1.3 * Math.sin(u + 2) + 0.7 * Math.sin(u * 4 - v)) + 0.5 * Math.sin(u * 2 + v * 3);
       const o = (y * size + x) * 4;
-      data[o] = Math.round(c.r * 255);
-      data[o + 1] = Math.round(c.g * 255);
-      data[o + 2] = Math.round(c.b * 255);
+      data[o] = Math.round(255 * step(0.95, 1.25, a));
+      data[o + 1] = Math.round(255 * step(1, 1.3, b));
+      data[o + 2] = Math.round(255 * step(0.5, 1.1, -a));
       data[o + 3] = 255;
     }
   }
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * Eau translucide : plus on la regarde de biais, plus elle laisse voir les façades renversées dessous (reflet), plus on la
+ * regarde de haut, plus elle est verte. Une seule lecture de texture. `clear` : opacité vue de haut.
+ */
+function waterMaterial(tex: THREE.Texture, clear: number, mirror: number, key: string): THREE.MeshToonMaterial {
+  const mat = new THREE.MeshToonMaterial({ map: tex, gradientMap: getToonGradient(), transparent: true, depthWrite: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uDeep = { value: new THREE.Color(VEN.waterDeep) };
+    sh.uniforms.uWater = { value: new THREE.Color(VEN.water) };
+    sh.uniforms.uGlint = { value: new THREE.Color(0xf7e6c8) };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uDeep;\nuniform vec3 uWater;\nuniform vec3 uGlint;')
+      .replace(
+        '#include <map_fragment>',
+        [
+          'vec3 rip = texture2D( map, vMapUv ).rgb;',
+          'float up = abs( dot( normalize( vViewPosition ), mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ) );',
+          'float crest = min( 1.0, rip.r + rip.g * 0.7 );',
+          'diffuseColor.rgb = mix( mix( uWater, uDeep, rip.b * 0.6 ), uGlint, crest * 0.55 );',
+          `diffuseColor.a = min( 1.0, mix( ${mirror.toFixed(2)}, ${clear.toFixed(2)}, smoothstep( 0.02, 0.45, up ) ) + crest * 0.22 );`,
+        ].join('\n'),
+      );
+  };
+  mat.customProgramCacheKey = () => key;
+  return mat;
 }
 
 export interface WaterPlanes {
@@ -56,30 +78,23 @@ export interface WaterPlanes {
  */
 export function buildWaterPlanes(center: THREE.Vector3, size: number, y: number, floodGeo: THREE.BufferGeometry | null): WaterPlanes {
   const tex = createWaterTexture();
-  tex.repeat.set(size / 9, size / 9);
-  const mat = new THREE.MeshToonMaterial({ map: tex, gradientMap: getToonGradient(), color: 0xffffff, emissive: 0x0e3a3a, emissiveIntensity: 0.35 });
+  tex.repeat.set(size / 12, size / 12);
+  const mat = waterMaterial(tex, 0.86, 0.5, 'ek-venise-lagune');
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
   const lagoon = new THREE.Mesh(geo, mat);
   lagoon.name = 'veniseWater';
   lagoon.position.set(center.x, y, center.z);
   lagoon.receiveShadow = true;
+  lagoon.renderOrder = -1; // première des transparences : fumées et étincelles passent devant
 
   let flood: THREE.Mesh | null = null;
   let floodTex: THREE.Texture | null = null;
   if (floodGeo) {
     floodTex = tex.clone();
-    floodTex.repeat.set(1 / 6, 1 / 6);
+    floodTex.repeat.set(1 / 5.5, 1 / 5.5);
     floodTex.needsUpdate = true;
-    const fmat = new THREE.MeshToonMaterial({
-      map: floodTex,
-      gradientMap: getToonGradient(),
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      emissive: 0x1d5c5a,
-      emissiveIntensity: 0.25,
-    });
+    const fmat = waterMaterial(floodTex, 0.66, 0.6, 'ek-venise-maree');
     flood = new THREE.Mesh(floodGeo, fmat);
     flood.name = 'veniseFlood';
     flood.receiveShadow = true;

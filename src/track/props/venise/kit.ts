@@ -1,12 +1,11 @@
 /**
  * Venise — palette lagunaire et utilitaires de modélisation.
- * Réutilise la boîte à outils low-poly de Hambourg (`PropKit`, découpe/recoloration de triangles).
+ * Réutilise la boîte à outils low-poly de Londres (`PropKit` à écriture directe, découpe/recoloration de triangles).
  */
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
 
-export { PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
-export { distToPolyline, whiteVertexColors } from '../berlin/kit';
+export { DirectBatch, PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../londres/kit';
 
 /**
  * Palette (docs/research-cities-3.md §B4) : terre cuite, rose, blanc d'Istrie, vert-bleu de lagune,
@@ -20,7 +19,9 @@ export const VEN = {
   istriaShade: 0xd8d0bf,
   quay: 0xb7ab98, // fondamenta
   quayWall: 0x8f8373, // murs de quai (talus)
-  piazza: 0xc9bba4,
+  piazza: 0xbfb29c, // dessin à filets de la place
+  slab: 0xd9cfbc, // grandes dalles d'Istrie (molo, abords des ponts)
+  chevrons: 0xc08a70, // briques en chevrons (calli, campi)
   // Façades
   ochre: 0xe0a85a,
   rose: 0xe59a8c,
