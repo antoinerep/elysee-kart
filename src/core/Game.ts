@@ -1076,6 +1076,7 @@ export class Game {
     this.gp.detach();
     this.tutorial.stop();
     this.disposeNet();
+    this.graphics.setOnline(true); // avant le circuit : ses matériaux sont compilés une seule fois
     this.setTrack(trackId);
     const n = Math.max(1, Math.min(2, Math.floor(localPlayers), 1 + (opts.coPlayerCharacterIds?.length ?? 0)));
     this.localPlayers = n;
@@ -1333,6 +1334,7 @@ export class Game {
   private disposeNet(): void {
     this.net?.dispose();
     this.net = null;
+    this.graphics.setOnline(false);
     this.netWatch = null;
     this.hud.setResultsOnline('off');
   }

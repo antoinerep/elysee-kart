@@ -268,6 +268,28 @@ describe('marge de la qualité automatique', () => {
     expect(renderer.shadowMap.enabled).toBe(false);
   });
 
+  it('téléphone en ligne : Auto part en Basse, peut encore réduire la résolution ; choix explicite et ordinateur inchangés', () => {
+    const make = (preset: 'auto' | 'high', mobile: boolean) => {
+      const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun: new THREE.DirectionalLight(), particles: { densityScale: 1 } }, preset);
+      if (mobile) q.useMobileProfile();
+      q.setOnline(true);
+      return q;
+    };
+    const q = make('auto', true);
+    expect(q.targetPixelRatio(3)).toBe(1);
+    expect(q.shadows).toBe(false);
+    for (let i = 0; i < 60 * 10; i++) q.update(25, 25);
+    expect(q.targetPixelRatio(3)).toBe(0.85);
+    for (let i = 0; i < 60 * 300; i++) q.update(16.7, 2); // appareil au repos : jamais d'ombres ni plus de pixels en ligne
+    expect(q.targetPixelRatio(3)).toBe(1);
+    expect(q.shadows).toBe(false);
+    q.setOnline(false);
+    expect(q.targetPixelRatio(3)).toBe(1.25);
+    expect(q.shadows).toBe(true);
+    expect(make('high', true).shadows).toBe(true);
+    expect(make('auto', false).targetPixelRatio(3)).toBe(1.25);
+  });
+
   it('écran partagé : un changement de palier garde la petite carte d’ombres', () => {
     const sun = new THREE.DirectionalLight();
     const q = new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun, particles: { densityScale: 1 } }, 'auto');

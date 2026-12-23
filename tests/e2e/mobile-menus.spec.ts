@@ -62,13 +62,16 @@ for (const vp of [
     await cards.nth(5).tap();
     expect(await screen(page)).toBe('track');
 
-    // Circuit : même règle (variante et difficulté restent réglables après avoir choisi).
+    // Circuit : choisir une ville ne lance jamais, même en insistant ; seul le bouton lance.
     const track = page.locator('.track-card:not(.soon)').nth(1);
     await track.tap();
     await page.waitForTimeout(200);
     expect(await screen(page)).toBe('track');
     await expect(track).toHaveClass(/selected/);
     await track.tap();
+    await page.waitForTimeout(200);
+    expect(await screen(page)).toBe('track');
+    await page.locator('.go-btn:visible').tap();
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
   });
 }
@@ -90,7 +93,7 @@ test('Bardella jouable en deux appuis, « + Mon pilote » en un appui', async ({
   expect(await screen(page)).toBe('track');
 });
 
-test('souris : un clic valide toujours, pas de bouton « Choisir »', async ({ browser }) => {
+test('souris : un clic choisit le pilote ; la ville cliquée reste choisie, seul le bouton lance', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
   const page = await ctx.newPage();
   await load(page, '?mobile=0&nosw=1');
@@ -98,7 +101,13 @@ test('souris : un clic valide toujours, pas de bouton « Choisir »', async ({ b
   await expect(page.locator('.pick-btn')).toBeHidden();
   await page.locator('.char-card:not(.locked)').nth(3).click();
   expect(await screen(page)).toBe('track');
-  await page.locator('.track-card:not(.soon)').first().click();
+  const city = page.locator('.track-card:not(.soon)').nth(4);
+  await city.dblclick();
+  await page.locator('.track-card:not(.soon)').nth(11).hover();
+  await page.waitForTimeout(300);
+  expect(await screen(page)).toBe('track');
+  await expect(city).toHaveClass(/selected/);
+  await page.locator('.go-btn:visible').click();
   await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
   await ctx.close();
 });

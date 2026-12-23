@@ -120,7 +120,7 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
     for (const id of Object.keys(LOT4)) {
       const c = CHARACTERS.find((x) => x.id === id)!;
       const quotes = VERIFIED_QUOTES.filter((q) => q.speaker === id);
-      expect(quotes.length, id).toBeGreaterThanOrEqual(3);
+      expect(quotes.length, id).toBeGreaterThanOrEqual(2); // Copé : une citation retirée, non confirmée
       expect(DOC4.indexOf(LOT4[id]), id).toBeGreaterThan(0);
       for (const q of quotes) {
         expect(apos(section4(id)), q.quote).toContain(apos(q.quote));
