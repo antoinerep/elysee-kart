@@ -2262,7 +2262,8 @@ export class Game {
       for (let i = 0; i < this.models.length; i++) this.replayPos[i].copy(this.models[i].root.position);
       this.track.updateCrowd(this.race.raceTime, this.replayPos, this.models.length);
     }
-    this.track.updateShow?.(this.race.raceTime, leadLaps(this.race, this.track.length), this.race.laps);
+    // ralenti : le spectacle revient à l'heure des images rejouées (les karts ne traversent pas les chars)
+    this.track.updateShow?.(this.race.raceTime - (rp.playing ? rp.simTime - rp.t : 0), leadLaps(this.race, this.track.length), this.race.laps);
     const p = this.renderPos[0];
     if (p) {
       focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));

@@ -534,9 +534,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v13 : deux pilotes de plus (Durif, Jean-Marie Le Pen) et leurs pouvoirs ; un invité plus ancien ne verrait pas la Vague de paix retenir ses objets.
  * v14 : variante « Braderie » de Lille ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas.
  * v15 : variante « Hafengeburtstag » de Hambourg (visuelle) ; un invité plus ancien ne connaît pas ce circuit.
+ * v16 : variante « Fête des conscrits » de Monistrol ; un invité plus ancien ne connaît pas ce circuit et traverserait les chars roulants.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 15;
+export const NET_PROTOCOL_VERSION = 16;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -725,6 +726,17 @@ export const BRADERIE_HEAP_HALF_WIDTH = 1.25;
 export const BRADERIE_HEAP_GRIP = 1.2;
 /** Temps (s) après le dernier passage avant que le tas se reforme (visuel seulement). */
 export const BRADERIE_HEAP_REFORM_DELAY = 5;
+/**
+ * Monistrol, fête des conscrits : chars roulants dans la montée. Vitesse (m/s, fonction pure du temps de course), latéral
+ * de leur file (m, à droite) et rayon des cylindres de collision (m) : il reste plus de 12 m libres à gauche.
+ */
+export const CONSCRITS_FLOAT_SPEED = 4.5;
+export const CONSCRITS_FLOAT_LATERAL = 5.4;
+export const CONSCRITS_FLOAT_RADIUS = 1.35;
+/** Choc contre un char : petit rebond, part de vitesse gardée, vitesse latérale (m/s) donnée vers le côté libre. */
+export const CONSCRITS_BUMP_RESTITUTION = 0.1;
+export const CONSCRITS_BUMP_SPEED_KEEP = 0.92;
+export const CONSCRITS_SLIP_SPEED = 3.5;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)

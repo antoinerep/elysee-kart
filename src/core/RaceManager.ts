@@ -515,6 +515,7 @@ export class RaceManager {
     } else ctx.raceTime += dt;
 
     const racing = ctx.phase !== 'countdown';
+    this.track.stepObstacles?.(ctx.raceTime);
 
     // Entrées des humains
     for (let h = 0; h < this.humanIds.length; h++) {

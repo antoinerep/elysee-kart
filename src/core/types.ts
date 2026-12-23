@@ -138,9 +138,16 @@ export interface TrackData {
   itemBoxes?: THREE.Vector3[];
   /**
    * M3 — Obstacles mobiles (scooters, voitures de l'Étoile, ponts levants…) : positions mises à jour par `update()`.
-   * Le moteur les traite comme des cylindres solides (collision kart).
+   * Le moteur les traite comme des cylindres solides (collision kart). `soft` : véhicule lent (chars des conscrits de
+   * Monistrol), choc amorti et glissade vers le côté libre.
    */
-  movingObstacles?: { position: THREE.Vector3; radius: number }[];
+  movingObstacles?: { position: THREE.Vector3; radius: number; soft?: SoftObstacle }[];
+  /**
+   * Place les obstacles dont la position est une fonction pure du temps de course (ajout agent-track-artist, optionnel ;
+   * chars des conscrits de Monistrol). Appelé à chaque pas fixe, avant les bots et les collisions, chez l'hôte comme chez
+   * l'invité : même position pour tous, sans message réseau. N'alloue rien.
+   */
+  stepObstacles?(raceTime: number): void;
   /**
    * M2 — Paramètres t (0..1, croissants) des portes de checkpoint, 8 à 16. La porte 0 est la ligne d'arrivée (t=0).
    * Absent → le RaceManager répartit 12 portes uniformément.
@@ -171,13 +178,15 @@ export interface TrackData {
    */
   updateCrowd?(raceTime: number, karts: readonly THREE.Vector3[], count: number): void;
   /**
-   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille). Appelé par `RaceManager`
+   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille, chars roulants des
+   * conscrits de Monistrol, collisions comprises). Appelé par `RaceManager`
    * au début de chaque course : retiré en Conjugaison, où une bonne voie ne doit jamais freiner.
    */
   setRoadHazards?(on: boolean): void;
   /**
    * Spectacle réglé sur la course (ajout agent-track-artist, optionnel, purement visuel) — ballet des remorqueurs, ciel
-   * qui s'assombrit et feu d'artifice du dernier tour (Hafengeburtstag de Hambourg). À appeler une fois par image
+   * qui s'assombrit et feu d'artifice du dernier tour (Hafengeburtstag de Hambourg), chars et confettis (conscrits de
+   * Monistrol). À appeler une fois par image
    * affichée, avec le temps de course (partagé en ligne), l'avancement du meneur en tours (0 à `laps`, fraction
    * comprise) et le nombre de tours. Fonction pure de ces valeurs ; n'alloue rien.
    */
@@ -193,6 +202,14 @@ export interface TrackData {
    * monument « héros » doit être derrière le podium). Absent → 16 m devant la ligne, tourné vers la grille.
    */
   podium?: { position: THREE.Vector3; facing: THREE.Vector3 };
+}
+
+/** Obstacle lent et amorti : vitesse (m/s) et direction horizontale unitaire du côté libre, où glissent les karts. */
+export interface SoftObstacle {
+  vx: number;
+  vz: number;
+  sx: number;
+  sz: number;
 }
 
 /** Orchestre de rue : où il joue, vers où, et jusqu'où on l'entend. */
@@ -211,9 +228,9 @@ export interface TrackOrchestra {
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
- * du port). `'normal'` = circuit d'origine.
+ * du port), `'conscrits'` (Monistrol, fête des conscrits). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

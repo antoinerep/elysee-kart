@@ -400,7 +400,7 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
 }
 
 /** Réunit deux géométries aux mêmes attributs, la première au début. */
-function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
+export function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color']) {
     const u = a.getAttribute(name).array as Float32Array;
@@ -416,7 +416,7 @@ function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.Buffe
 }
 
 /** Huit musiciens sur une estrade : cuivres, grosse caisse, chef. */
-function fanfare(k: Duo, g: THREE.Matrix4, rand: () => number, clock: ManifClock): THREE.Object3D {
+export function fanfare(k: Duo, g: THREE.Matrix4, rand: () => number, clock: ManifClock, name = 'lille:braderie:fanfare'): THREE.Object3D {
   const BRASS = 0xe0b040;
   const list: FigureSpec[] = [];
   const v = new THREE.Vector3();
@@ -444,7 +444,7 @@ function fanfare(k: Duo, g: THREE.Matrix4, rand: () => number, clock: ManifClock
     }
   }
   add(1.9, 0.2, 0.7, -1.3, 'conductor');
-  const set = new FigureKit(clock).build('lille:braderie:fanfare', list, 'stick');
+  const set = new FigureKit(clock).build(name, list, 'stick');
   set.mesh.userData.bankAware = true;
   return set.mesh;
 }
