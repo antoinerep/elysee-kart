@@ -161,6 +161,6 @@ export function flightSigns(k: PropKit, gold: PropKit, spline: TrackSpline, ramp
     for (let d = d0 + 10; d <= d0 + 42; d += 16) {
       for (const sd of [-1, 1]) gold.quad(at(d + 3, 0, Y), at(d + 5, 0, Y), at(d + 2, sd * 4.5, Y), at(d, sd * 4.5, Y), MRS.gold, up);
     }
-    for (const sd of [-1, 1]) windsock(d0, sd * (W + 2.6), 5);
+    for (const sd of [-1, 1]) windsock(d0 + 58, sd * (W + 2.6), 5); // au-delà du plus long vol
   }
 }
