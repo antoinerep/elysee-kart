@@ -22,7 +22,7 @@
 import type { Room } from 'trystero';
 import { NET_RELAY_DELAY, NET_SIGNAL_TIMEOUT } from '../physics/tuning';
 import { MQTT_BROKERS, NOSTR_RELAYS, TRYSTERO_APP_ID } from './relays';
-import { createFastChannel, iceServers, type IceSettings, type NetChannel, type NetTransport, type PeerPath, type TransportDiag, type TransportStats } from './transport';
+import { Backlog, createFastChannel, iceServers, type IceSettings, type NetChannel, type NetTransport, type PeerPath, type TransportDiag, type TransportStats } from './transport';
 import { blockedPeerConnection, probedPeerConnection } from './rtcProbe';
 import { NO_TURN_MSG, TURN_BLOCKED_MSG, TURN_FAILED_MSG, resolveTurnServers, type TurnConfig } from './turn';
 
@@ -292,9 +292,16 @@ export class TrysteroTransport implements NetTransport {
     this.relSend(buf, peer);
   }
 
+  private readonly backlog = new Backlog();
+
+  clogged(peer: string): boolean {
+    return this.backlog.clogged(peer);
+  }
+
   private sendFastTo(id: string, buf: ArrayBuffer): void {
     const dc = this.fast.get(id);
     if (dc && dc.readyState === 'open') {
+      if (this.backlog.full(id, dc)) return;
       try {
         dc.send(buf);
         this.stats.bytesOut += buf.byteLength;

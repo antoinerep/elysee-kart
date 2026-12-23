@@ -1,9 +1,22 @@
 /**
  * Interpolation des karts distants (DESIGN §12.2.3) : tampon circulaire d'états horodatés (temps hôte, s),
- * échantillonné à `now − NET_INTERP_DELAY`. Au-delà du dernier état : extrapolation linéaire bornée à
- * NET_EXTRAPOLATE_MAX, puis le kart se fige. Aucune allocation après construction.
+ * échantillonné avec un retard adapté à la gigue (`AdaptiveClock`, ou `JitterClock` par relais). Au-delà du dernier
+ * état : extrapolation linéaire bornée à NET_EXTRAPOLATE_MAX, puis le kart se fige ; l'écart découvert à l'arrivée du
+ * paquet en retard s'efface en douceur (`PoseBlend`). Aucune allocation après construction.
  */
-import { NET_EXTRAPOLATE_MAX, NET_RELAY_INTERP_MAX, NET_RELAY_INTERP_MIN } from '../physics/tuning';
+import {
+  NET_BLEND_MAX,
+  NET_BLEND_TIME,
+  NET_EXTRAPOLATE_MAX,
+  NET_INTERP_DELAY,
+  NET_INTERP_MAX,
+  NET_INTERP_MIN,
+  NET_JITTER_MARGIN,
+  NET_JITTER_WINDOW,
+  NET_RELAY_INTERP_MAX,
+  NET_RELAY_INTERP_MIN,
+  NET_SNAPSHOT_HZ,
+} from '../physics/tuning';
 
 export interface PoseSample {
   t: number;
@@ -102,6 +115,49 @@ export class PoseBuffer {
   }
 }
 
+const _before: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
+const _after: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
+
+/** Tampon d'un kart distant, sans saut visible quand un paquet en retard corrige une extrapolation. */
+export class PoseBlend {
+  readonly buffer = new PoseBuffer(32);
+  private ex = 0;
+  private ey = 0;
+  private ez = 0;
+  private eyaw = 0;
+  private shown = -Infinity;
+  private ahead = NET_EXTRAPOLATE_MAX;
+
+  push(t: number, x: number, y: number, z: number, yaw: number, vx: number, vy: number, vz: number): void {
+    const last = this.buffer.latest();
+    const guessed = last !== null && this.shown > last.t && this.buffer.sample(this.shown, _before, this.ahead);
+    if (!this.buffer.push(t, x, y, z, yaw, vx, vy, vz) || !guessed) return;
+    this.buffer.sample(this.shown, _after, this.ahead);
+    this.ex += _before.x - _after.x;
+    this.ey += _before.y - _after.y;
+    this.ez += _before.z - _after.z;
+    this.eyaw = lerpAngle(0, this.eyaw + _before.yaw - _after.yaw, 1);
+    // Vrai déplacement brusque (replacement sur la piste) : pas de glissade à travers le décor.
+    if (Math.hypot(this.ex, this.ey, this.ez) > NET_BLEND_MAX) this.ex = this.ey = this.ez = this.eyaw = 0;
+  }
+
+  sample(t: number, dt: number, out: PoseSample, ahead = NET_EXTRAPOLATE_MAX): boolean {
+    if (!this.buffer.sample(t, out, ahead)) return false;
+    this.shown = t;
+    this.ahead = ahead;
+    const k = Math.max(0, 1 - dt / NET_BLEND_TIME);
+    this.ex *= k;
+    this.ey *= k;
+    this.ez *= k;
+    this.eyaw *= k;
+    out.x += this.ex;
+    out.y += this.ey;
+    out.z += this.ez;
+    out.yaw += this.eyaw;
+    return true;
+  }
+}
+
 function copy(out: PoseSample, s: PoseSample): void {
   out.x = s.x;
   out.y = s.y;
@@ -119,42 +175,76 @@ function extrapolate(out: PoseSample, s: PoseSample, t: number, ahead: number): 
   out.z = s.z + s.vz * dt;
 }
 
-/**
- * Estimation lissée du temps hôte côté client : avance avec le temps local, recalée en douceur sur
- * `dernier snapshot + temps écoulé depuis sa réception` (saut franc si l'écart dépasse `snap` s).
- */
-export class HostTimeEstimator {
-  value = 0;
-  private initialized = false;
-  private lastSnapT = 0;
-  private sinceSnap = 0;
+/** Vitesse d'ajustement de l'horloge directe : 10 %, jusqu'à 25 % quand l'écart dépasse CLOCK_FAR s ; saut au-delà de CLOCK_JUMP s. */
+const CLOCK_SLEW = 0.1;
+const CLOCK_SLEW_FAR = 0.25;
+const CLOCK_FAR = 0.12;
+const CLOCK_JUMP = 0.5;
 
-  constructor(private readonly gain = 0.08, private readonly snap = 0.25) {}
+/**
+ * Horloge d'affichage d'une liaison directe : en retard sur l'hôte d'un intervalle d'instantanés plus la gigue mesurée
+ * sur NET_JITTER_WINDOW s, donc courte sur un bon Wi-Fi et plus longue sur un mauvais. La fenêtre glissante oublie
+ * vite un incident (hôte figé une seconde) ; le paquet le plus en retard de chaque seconde est laissé à l'extrapolation.
+ */
+export class AdaptiveClock {
+  /** Retard visé (s). */
+  delay = NET_INTERP_DELAY;
+  /** Gigue mesurée (s). */
+  jitter = 0;
+  private local = 0;
+  private value = 0;
+  private lastT = 0;
+  private interval = 1 / NET_SNAPSHOT_HZ;
+  private ready = false;
+  private age = 0;
+  private slot = 0;
+  /** Par seconde : avance maximale, puis les deux plus petites (les deux paquets les plus en retard). */
+  private readonly best = new Float64Array(NET_JITTER_WINDOW).fill(-Infinity);
+  private readonly worst = new Float64Array(NET_JITTER_WINDOW).fill(Infinity);
+  private readonly second = new Float64Array(NET_JITTER_WINDOW).fill(Infinity);
 
   onSnapshot(hostTime: number): void {
-    if (!this.initialized || hostTime > this.lastSnapT) {
-      this.lastSnapT = hostTime;
-      this.sinceSnap = 0;
-    }
-    if (!this.initialized) {
-      this.initialized = true;
-      this.value = hostTime;
-    }
+    const off = hostTime - this.local;
+    if (!this.ready || hostTime < this.lastT) {
+      this.ready = true;
+      this.best.fill(-Infinity);
+      this.worst.fill(Infinity);
+      this.second.fill(Infinity);
+      this.value = hostTime - this.delay;
+    } else this.interval += (Math.min(0.25, hostTime - this.lastT) - this.interval) * 0.05;
+    this.lastT = hostTime;
+    const s = this.slot;
+    if (off > this.best[s]) this.best[s] = off;
+    if (off < this.worst[s]) {
+      this.second[s] = this.worst[s];
+      this.worst[s] = off;
+    } else if (off < this.second[s]) this.second[s] = off;
   }
 
   advance(dt: number): number {
-    if (!this.initialized) return this.value;
-    this.value += dt;
-    this.sinceSnap += dt;
-    const target = this.lastSnapT + this.sinceSnap;
-    const err = target - this.value;
-    if (Math.abs(err) > this.snap) this.value = target;
-    else this.value += err * this.gain;
+    if (!this.ready) return this.value;
+    this.local += dt;
+    this.age += dt;
+    let offset = -Infinity;
+    let low = Infinity;
+    for (let i = 0; i < NET_JITTER_WINDOW; i++) {
+      if (this.best[i] > offset) offset = this.best[i];
+      if (this.second[i] < low) low = this.second[i];
+    }
+    if (offset > -Infinity) {
+      this.jitter = low < Infinity ? offset - low : 0;
+      this.delay = Math.min(NET_INTERP_MAX, Math.max(NET_INTERP_MIN, this.interval + this.jitter + NET_JITTER_MARGIN));
+      const err = this.local + offset - this.delay - (this.value + dt);
+      const slew = dt * (Math.abs(err) > CLOCK_FAR ? CLOCK_SLEW_FAR : CLOCK_SLEW);
+      this.value += dt + (Math.abs(err) > CLOCK_JUMP ? err : Math.max(-slew, Math.min(slew, err)));
+    } else this.value += dt; // plus rien reçu depuis toute la fenêtre
+    if (this.age >= 1) {
+      this.age = 0;
+      this.slot = (this.slot + 1) % NET_JITTER_WINDOW;
+      this.best[this.slot] = -Infinity;
+      this.worst[this.slot] = this.second[this.slot] = Infinity;
+    }
     return this.value;
-  }
-
-  get ready(): boolean {
-    return this.initialized;
   }
 }
 

@@ -8,7 +8,7 @@
  * d'un coup au-delà de NET_SNAP_DIST (culbute, collision manquée). Équivalent linéaire, sans effets de bord,
  * d'un « rembobinage + rejeu » : Kart.step a des compteurs (sons, particules) qu'un rejeu dupliquerait.
  */
-import { NET_HISTORY_TICKS, NET_RECONCILE_MIN, NET_RELAY_SMOOTH_TIME, NET_RELAY_SNAP_DIST, NET_SMOOTH_TIME, NET_SNAP_DIST } from '../physics/tuning';
+import { NET_HISTORY_TICKS, NET_RECONCILE_MIN, NET_SMOOTH_TIME, NET_SNAP_DIST } from '../physics/tuning';
 
 interface Entry {
   tick: number;
@@ -55,8 +55,9 @@ export class Reconciler {
   /** Dernier écart mesuré (m) — debug. */
   lastError = 0;
   private correcting = false;
-  /** Liaison relayée : corrections plus douces, saut seulement pour un grand écart. */
-  relayed = false;
+  /** Durée du lissage (s) et écart au-delà duquel le kart est replacé d'un coup (m) : plus larges sur une liaison à gigue ou relayée. */
+  smoothTime = NET_SMOOTH_TIME;
+  snapDist = NET_SNAP_DIST;
   corrections = 0;
   snaps = 0;
 
@@ -98,7 +99,7 @@ export class Reconciler {
     const eyaw = wrap(yaw - e.yaw - (this.cyaw - e.cyaw));
     const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
     this.lastError = d;
-    if (d > (this.relayed ? NET_RELAY_SNAP_DIST : NET_SNAP_DIST) || Math.abs(eyaw) > YAW_SNAP) {
+    if (d > this.snapDist || Math.abs(eyaw) > YAW_SNAP) {
       out.x = ex;
       out.y = ey;
       out.z = ez;
@@ -134,7 +135,7 @@ export class Reconciler {
 
   /** Part de la correction lissée à appliquer pendant `dt` ; écrite dans `out` et comptée comme appliquée. */
   step(dt: number, out: Correction): void {
-    const k = Math.min(1, dt / (this.relayed ? NET_RELAY_SMOOTH_TIME : NET_SMOOTH_TIME));
+    const k = Math.min(1, dt / this.smoothTime);
     const p = this.pending;
     out.x = p.x * k;
     out.y = p.y * k;

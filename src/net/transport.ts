@@ -6,6 +6,7 @@
  *    valide le canal non fiable sans Internet (`?net=loopback-rtc`).
  * Deux canaux par pair : `rel` (fiable, ordonné) et `fast` (non ordonné, maxRetransmits 0 ; repli sur `rel`).
  */
+import { NET_BACKLOG_MAX } from '../physics/tuning';
 import type { TurnConfig } from './turn';
 import { RELAY_ENDPOINTS, type RelayEndpoint } from './relays';
 
@@ -35,6 +36,8 @@ export interface NetTransport {
   path?(peer: string): PeerPath;
   /** Pair relayé : écart entre deux envois (ms) ; 0 = liaison directe. */
   relayGap?(peer: string): number;
+  /** Des paquets `fast` viennent d'être abandonnés vers ce pair, faute de place dans le tampon d'envoi. */
+  clogged?(peer: string): boolean;
   /** Silence toléré avant de considérer le pair parti (s). */
   timeout?(peer: string): number;
   /**
@@ -103,6 +106,30 @@ export function iceServers(s: IceSettings): RTCIceServer[] {
   const out = DEFAULT_STUN.slice();
   if (s.turnUrl.trim()) out.push({ urls: s.turnUrl.trim(), username: s.turnUser || undefined, credential: s.turnCredential || undefined });
   return out;
+}
+
+/** Durée (ms) pendant laquelle un abandon compte comme une saturation. */
+const CLOG_MS = 1000;
+
+/**
+ * Tampons d'envoi des canaux `fast` : un paquet d'état périmé ne vaut rien, on l'abandonne plutôt que d'allonger la file
+ * (sur un Wi-Fi saturé, elle ajouterait sa durée à la latence de tous les paquets suivants).
+ */
+export class Backlog {
+  dropped = 0;
+  private readonly at = new Map<string, number>();
+
+  /** Vrai = ne pas envoyer. */
+  full(peer: string, dc: Pick<RTCDataChannel, 'bufferedAmount'>): boolean {
+    if (dc.bufferedAmount <= NET_BACKLOG_MAX) return false;
+    this.dropped++;
+    this.at.set(peer, performance.now());
+    return true;
+  }
+
+  clogged(peer: string): boolean {
+    return performance.now() - (this.at.get(peer) ?? -Infinity) < CLOG_MS;
+  }
 }
 
 /** Id du canal `fast` pré-négocié (élevé pour ne pas croiser les ids auto-assignés). */
@@ -262,6 +289,11 @@ export class LoopbackRtcTransport implements NetTransport {
   readonly stats: TransportStats = { bytesOut: 0, bytesIn: 0, packetsOut: 0, packetsIn: 0 };
   private bc: BroadcastChannel | null = null;
   private readonly peers = new Map<string, RtcPeer>();
+  private readonly backlog = new Backlog();
+
+  clogged(peer: string): boolean {
+    return this.backlog.clogged(peer);
+  }
 
   diag(): TransportDiag {
     return { strategies: [this.kind], relaysOpen: this.bc ? 1 : 0, relaysTotal: 1 };
@@ -351,7 +383,7 @@ export class LoopbackRtcTransport implements NetTransport {
     const p = this.peers.get(id);
     if (!p || !p.open) return;
     const dc = ch === 'fast' && p.fast && p.fast.readyState === 'open' ? p.fast : p.rel;
-    if (dc.readyState !== 'open') return;
+    if (dc.readyState !== 'open' || (dc === p.fast && this.backlog.full(id, dc))) return;
     try {
       dc.send(buf);
       this.stats.bytesOut += buf.byteLength;
