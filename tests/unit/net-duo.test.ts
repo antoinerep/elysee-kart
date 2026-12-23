@@ -74,7 +74,7 @@ describe('net/protocol v2 — INPUT multi-karts', () => {
   });
 
   it('version : protocole v13, rooms dans un espace de noms figé, annonces p13, message « rechargez la page »', () => {
-    expect(T.NET_PROTOCOL_VERSION).toBe(13);
+    expect(T.NET_PROTOCOL_VERSION).toBe(14);
     expect(roomId('ABCDE')).toBe(`elysee-kart/v${T.NET_ROOM_NAMESPACE}/ABCDE`);
     expect(LOBBY_BUILD).toBe('p13');
     expect(versionMismatchText(8, 7)).toContain('Rechargez la page');

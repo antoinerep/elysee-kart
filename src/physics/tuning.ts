@@ -534,7 +534,7 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v13 : deux pilotes de plus (Durif, Jean-Marie Le Pen) et leurs pouvoirs ; un invité plus ancien ne verrait pas la Vague de paix retenir ses objets.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 13;
+export const NET_PROTOCOL_VERSION = 14;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
