@@ -23,8 +23,27 @@ export type HairStyle =
   | 'receding'
   | 'highForehead'
   | 'crop'
-  | 'powdered';
-export type Glasses = 'round' | 'rect' | 'thin' | 'sun';
+  | 'powdered'
+  // Coiffures de `hair.ts` (pilotes seulement ; l'Atelier a sa propre liste, sérialisée par indice).
+  | 'thinning'
+  | 'receded'
+  | 'island'
+  | 'buzz'
+  | 'brushed'
+  | 'thick'
+  | 'parted'
+  | 'waves'
+  | 'pompadour'
+  | 'mane'
+  | 'ruffled'
+  | 'curly'
+  | 'pixie'
+  | 'shortBob'
+  | 'volumeBob'
+  | 'flip'
+  | 'longSwept';
+/** `thin` = rectangulaires fines, `roundThin` = rondes fines. */
+export type Glasses = 'round' | 'rect' | 'thin' | 'sun' | 'roundThin';
 export type Collar = 'tie' | 'open' | 'mao' | 'blouse' | 'tee' | 'scarf' | 'jabot';
 /** Coiffe dessinée en 3D (`head.ts`) et sur les portraits 2D : tricorne galonné, bulle d'astronaute ouverte, bandeau de sport tricolore. */
 export type Hat = 'tricorne' | 'bubble' | 'headband';
@@ -32,9 +51,15 @@ export type Hat = 'tricorne' | 'bubble' | 'headband';
 export interface DriverSpec {
   hair: number;
   hairStyle: HairStyle;
+  /** Couleur des tempes et des côtés (poivre et sel) ; coiffures de `hair.ts`. */
+  hairSide?: number;
+  /** Couleur du dessus, là où les cheveux sont clairsemés ; coiffures de `hair.ts`. */
+  hairTop?: number;
   /** Asymétrie de la frange / raie (rad, signe = côté). */
   hairTilt?: number;
   glasses?: Glasses;
+  /** Lunettes relevées sur le front. */
+  glassesUp?: boolean;
   /** Couleur de la monture (défaut selon le modèle de lunettes). */
   glassesColor?: number;
   /** Couleur de la veste si elle diffère de `CharacterDef.colors.driver` (la palette du parti reste sur le kart). */

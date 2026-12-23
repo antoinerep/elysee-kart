@@ -93,11 +93,13 @@ describe('modèles pilotes + karts (M3.6)', () => {
     }
   });
 
-  it('retouches PO : Glucksmann (ondulé, veste marine, rasé), lunettes Zemmour et Arthaud', () => {
-    expect(DRIVER_SPECS.glucksmann.hairStyle).toBe('wavy');
+  it('retouches PO : Glucksmann (cheveux ras, barbe de quelques jours, veste marine), Philippe sans barbe, lunettes', () => {
+    expect(DRIVER_SPECS.glucksmann.hairStyle).toBe('buzz');
     expect(DRIVER_SPECS.glucksmann.suit).toBeDefined();
     expect(DRIVER_SPECS.glucksmann.suit).not.toBe(CHARACTERS.find((c) => c.id === 'glucksmann')?.colors.driver);
-    expect(FACE_SPECS.glucksmann.beard).toBeUndefined();
+    expect(FACE_SPECS.glucksmann.beard?.kind).toBe('stubble');
+    for (const id of ['philippe', 'hamon', 'poutou']) expect(FACE_SPECS[id].beard, id).toBeUndefined();
+    expect(DRIVER_SPECS.lisnard.glasses).toBeUndefined();
     expect(DRIVER_SPECS.zemmour.glasses).toBeDefined();
     expect(DRIVER_SPECS.arthaud.glasses).toBeDefined();
     // Les lunettes ajoutent de la géométrie à la tête, sans changer les draw calls

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { DARK, PartBuilder } from './builder';
 import type { DriverSpec } from './driver';
+import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, type HairShape } from './hair';
 import { FACE_EXPRESSIONS, FACE_UV_SCALE, mixHex, type FaceSpec, type HeadShape } from './faces';
 
 export const HEAD_CY = 0.32;
@@ -153,6 +154,7 @@ function buildSkull(f: FaceSpec): { back: THREE.BufferGeometry; face: THREE.Buff
     const isFace = cz > 0.3 && cy < 0.8 && cy > -0.96;
     if (!isFace) {
       if ((beard?.kind === 'saltPepper' || beard?.kind === 'full') && cy < -0.22 && cz > -0.4) col.setHex(cz > 0.55 ? beard.color : (beard.color2 ?? beard.color));
+      else if (beard?.kind === 'short' && cy < -0.12 && cz > -0.15) col.setHex(mixHex(f.skin, beard.color, 0.7));
       else if (beard?.kind === 'stubble' && cy < -0.3 && cz > -0.3) col.setHex(mixHex(f.skin, beard.color, 0.2));
       else col.copy(skin);
     }
@@ -256,6 +258,91 @@ function hairShell(b: PartBuilder, s: HeadShape, color: number, end: Edge, o: Sh
   b.add(g, color, 0, 0, 0);
 }
 
+/** Azimuts (degrés) des colonnes d'une coque de `hair.ts` : serrés devant, où se lit l'implantation. */
+const COLS = [-180, -157, -134, -112, -90, -78, -68, -59, -50, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50, 59, 68, 78, 90, 112, 134, 157, 180];
+
+/** Coque d'une coiffure de `hair.ts`, colorée par facette : tempes, dessus clairsemé, mèches alternées. */
+function shapedHair(b: PartBuilder, s: HeadShape, h: HairShape, spec: DriverSpec): void {
+  const nT = 6;
+  const n = COLS.length;
+  const d = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const pos: number[] = [];
+  for (let j = 0; j <= nT; j++)
+    for (const deg of COLS) {
+      const ph = (deg * PI) / 180;
+      const th = (hairlineAt(h, ph) * j) / nT;
+      dirOf(th, ph, d);
+      headPoint(s, d.x, d.y, d.z, v, hairVolumeAt(h, th, ph));
+      pos.push(v.x, v.y, v.z);
+    }
+  const index: number[] = [];
+  const cols: number[] = [];
+  for (let j = 0; j < nT; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i;
+      const mid = Math.abs(COLS[i] + COLS[i + 1]) / 2;
+      let c = spec.hair;
+      if (spec.hairTop !== undefined && mid < 100 && j < 4) c = spec.hairTop;
+      if (spec.hairSide !== undefined && mid > 50 && j >= 3) c = mixHex(c, spec.hairSide, j === 3 ? 0.5 : 1);
+      if (i % 2) c = mixHex(c, 0x000000, h.fine ? 0.03 : 0.08);
+      if (j > 0) {
+        index.push(a, a + n, a + 1);
+        cols.push(c);
+      }
+      index.push(a + n, a + n + 1, a + 1);
+      cols.push(c);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  orientOutward(g);
+  g.computeVertexNormals();
+  const flat = g.toNonIndexed();
+  g.dispose();
+  const rgb: number[] = [];
+  const col = new THREE.Color();
+  if (h.hang) {
+    // Intérieur de la chevelure, visible derrière le cou (en retrait : son contour reste caché sous la coque).
+    const inner: number[] = [];
+    const at = (deg: number, j: number, out: number[]): void => {
+      const ph = (deg * PI) / 180;
+      const th = (hairlineAt(h, ph) * j) / nT;
+      dirOf(th, ph, d);
+      headPoint(s, d.x, d.y, d.z, v, hairVolumeAt(h, th, ph) - 0.13);
+      out.push(v.x, v.y, v.z);
+    };
+    const back = [78, 112, 157, 203, 248, 282];
+    for (let i = 0; i < back.length - 1; i++) {
+      const [p0, p1] = [back[i], back[i + 1]].map((x) => (x > 180 ? x - 360 : x));
+      for (const [p, j] of [[p0, 4], [p0, 6], [p1, 4], [p1, 4], [p0, 6], [p1, 6]] as const) at(p, j, inner);
+    }
+    const ig = new THREE.BufferGeometry();
+    ig.setAttribute('position', new THREE.Float32BufferAttribute(inner, 3));
+    b.add(ig, mixHex(spec.hair, 0x000000, 0.35), 0, 0, 0);
+  }
+  if (h.kick) {
+    // Pointes en virgule, tournées vers le haut
+    for (const sx of [-1, 1])
+      for (const deg of [66, 104]) {
+        const ph = (sx * deg * PI) / 180;
+        const th = hairlineAt(h, ph) * 0.97;
+        dirOf(th, ph, d);
+        headPoint(s, d.x, d.y, d.z, v, hairVolumeAt(h, th, ph));
+        b.cone(mixHex(spec.hair, 0x000000, deg > 90 ? 0.08 : 0), 0.075, 0.2, 6, v.x + sx * 0.04, v.y + 0.035, v.z, 0, 0, -sx * 1.05);
+      }
+  }
+  if (h.curls)
+    for (const [x, y, z] of [[-0.62, 0.72, 0.35], [0.05, 0.95, 0.4], [0.66, 0.68, 0.35], [-0.95, 0.12, 0.12], [0.95, 0.12, 0.12]])
+      lump(b, s, mixHex(spec.hair, 0xffffff, 0.05), x, y, z, 0.12, 1, 0.85, 1, 0.13, 0, 6, 4);
+  for (const c of cols) {
+    col.setHex(c);
+    for (let q = 0; q < 3; q++) rgb.push(col.r, col.g, col.b);
+  }
+  flat.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  b.addRaw(flat);
+}
+
 /** Mèche / volume (ellipsoïde) posé sur le crâne dans la direction (x, y, z). */
 function lump(b: PartBuilder, s: HeadShape, c: number, x: number, y: number, z: number, r: number, sx: number, sy: number, sz: number, inflate = 0.02, ry = 0, ws = 8, hs = 5): void {
   const d = new THREE.Vector3(x, y, z).normalize();
@@ -269,6 +356,11 @@ function buildHair(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
   const s = f.shape;
   const c = spec.hair;
   const tilt = spec.hairTilt ?? 0;
+  const shape = HAIR_SHAPES[spec.hairStyle];
+  if (shape) {
+    shapedHair(b, s, shape, spec);
+    return;
+  }
   switch (spec.hairStyle) {
     case 'short':
       hairShell(b, s, c, { front: 0.3 * P, side: 0.52 * P, back: 0.63 * P, tilt }, { inflate: 0.045, top: 0.03 });
@@ -317,7 +409,7 @@ function buildHair(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
       for (const sx of [-1, 1]) lump(b, s, c, sx * 0.9, -0.55, -0.15, 0.15, 0.7, 1.6, 1.1, 0.18);
       break;
     case 'shaved': // crâne rasé : ombre de repousse à peine plus foncée que la peau
-      hairShell(b, s, mixHex(f.skin, c, 0.3), { front: 0.3 * P, side: 0.5 * P, back: 0.62 * P }, { inflate: 0.008 });
+      hairShell(b, s, mixHex(f.skin, c, 0.3), { front: 0.3 * P, side: 0.5 * P, back: 0.62 * P }, { inflate: 0.024 });
       break;
     case 'receding': // front dégarni, couronne en fer à cheval
       hairShell(
@@ -429,21 +521,31 @@ function buildGlasses(b: PartBuilder, spec: DriverSpec, f: FaceSpec): void {
   const s = f.shape;
   const g = f.eyeGap;
   const p = new THREE.Vector3();
-  const lens: THREE.Vector3[] = [-1, 1].map((sx) => facePoint(s, sx * g, 0.08, new THREE.Vector3(), 0.07));
-  const bridge = facePoint(s, 0, 0.1, new THREE.Vector3(), 0.08);
-  const temple = (sx: number) => headPoint(s, sx * 0.97, 0.1, 0.1, p, 0.04);
+  const up = spec.glassesUp ? 0.6 : 0; // relevées sur le front
+  const lens: THREE.Vector3[] = [-1, 1].map((sx) => facePoint(s, sx * g * (up ? 0.85 : 1), 0.08 + up, new THREE.Vector3(), up ? 0.1 : 0.07));
+  const bridge = facePoint(s, 0, 0.1 + up, new THREE.Vector3(), up ? 0.12 : 0.08);
+  const temple = (sx: number) => headPoint(s, sx * 0.97, 0.1 + up * 0.35, 0.1, p, 0.04);
   switch (spec.glasses) {
     case 'round':
-      for (const l of lens) b.torus(spec.glassesColor ?? DARK, 0.075, 0.011, 3, 12, l.x, l.y, l.z);
-      b.box(DARK, 0.06, 0.014, 0.014, bridge.x, bridge.y, bridge.z);
+    case 'roundThin': {
+      const t = spec.glasses === 'round' ? 0.01 : 0.007;
+      const col = spec.glassesColor ?? DARK;
+      for (const l of lens) b.add(new THREE.TorusGeometry(0.074, t, 3, 12), col, l.x, l.y, l.z, 0, 0, 0, 1.08, 0.94, 1);
+      b.box(col, 0.07, t * 1.3, t * 1.3, bridge.x, bridge.y, bridge.z);
+      for (const sx of [-1, 1]) {
+        const tp = temple(sx);
+        const l = lens[sx < 0 ? 0 : 1];
+        b.limb(col, t * 0.8, l.x + sx * 0.076, l.y + 0.01, l.z - 0.015, tp.x, tp.y, tp.z, 3);
+      }
       break;
+    }
     case 'rect':
     case 'thin': {
       const thin = spec.glasses === 'thin';
       const col = spec.glassesColor ?? (thin ? 0x8c8f96 : DARK);
       const t = thin ? 0.008 : 0.013;
       // Tore à 4 pans tourné de 45° AVANT l'échelle (sinon losange penché) → monture rectangulaire.
-      for (const l of lens) b.add(new THREE.TorusGeometry(0.085, t, 3, 4).rotateZ(Math.PI / 4), col, l.x, l.y, l.z, 0, 0, 0, 1.15, 0.72, 1);
+      for (const l of lens) b.add(new THREE.TorusGeometry(0.085, t, 3, 4).rotateZ(Math.PI / 4), col, l.x, l.y, l.z, up ? -0.75 : 0, 0, 0, up ? 1 : 1.15, up ? 0.6 : 0.72, 1);
       b.box(col, 0.07, t * 1.2, t * 1.2, bridge.x, bridge.y + 0.005, bridge.z);
       for (const sx of [-1, 1]) {
         const tp = temple(sx);
@@ -481,9 +583,9 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
   b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
   b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
 
-  // Oreilles (sous les rouleaux de la coiffure poudrée : inutiles)
+  // Oreilles (inutiles sous les rouleaux de la coiffure poudrée ou sous des cheveux qui les couvrent)
   const ep = new THREE.Vector3();
-  for (const sx of spec.hairStyle === 'powdered' ? [] : [-1, 1]) {
+  for (const sx of hairCoversEars(spec.hairStyle) ? [] : [-1, 1]) {
     headPoint(s, sx, 0.02, -0.04, ep);
     b.add(new THREE.SphereGeometry(1, 8, 5), f.skin, ep.x + sx * 0.01, ep.y, ep.z, 0, sx * 0.35, 0, 0.035 * f.ears, 0.085 * f.ears, 0.06 * f.ears);
     b.add(new THREE.SphereGeometry(1, 6, 4), mixHex(f.skin, 0x8a3a2a, 0.2), ep.x + sx * 0.035, ep.y, ep.z + 0.012, 0, sx * 0.35, 0, 0.012 * f.ears, 0.05 * f.ears, 0.03 * f.ears);
