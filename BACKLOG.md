@@ -8,7 +8,6 @@ _Tout choix qui attend le PO vit ici, et nulle part ailleurs. Le retirer dès la
 
 | Sujet | Proposition du lead |
 |---|---|
-| Bardella est verrouillé et rien ne le débloque | l'ouvrir à tous |
 | Six circuits sans Grand Prix (Berlin, Marseille, Bruxelles, Londres, Venise, Repas) | deux coupes de trois |
 | Voix en anglais et en allemand | voix françaises sous-titrées ; Merkel et Merz en allemand |
 | Défi du jour ; défis et déblocages ; tutoriel étoffé | aucun lancé sans accord |
@@ -34,7 +33,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | **publié le 2026-12-23** |
 | 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | **publié le 2026-12-23** ; 145 à 147 draw calls à 8 karts, à surveiller |
 | 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | **fait** : `src/track/props/common/`, modèle dans `props/paris/ville.ts` |
-| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille , Berlin et Hambourg **publiées** ; Lyon en cours ; reste Venise |
+| 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | Lille, Londres, Rome, Bruxelles, Marseille, Berlin et Hambourg **publiées** ; Lyon terminée, en test ; Venise en cours |
 | 30 | Bruxelles, Marseille, Berlin, puis Hambourg, Lyon, Venise ; lisibilité du Repas ; traits sur la route à Monistrol | faible | moyen | à faire, un par un |
 | 31 | Grands Prix : intégrer tous les circuits | moyenne | faible | à faire |
 | 32 | **Mode Coalitions, gauche contre droite** (choix du PO) : course à 8 en 4 contre 4, points additionnés par équipe selon l'arrivée ; pas de dégâts entre alliés ; karts et minimap aux couleurs du camp ; pilotes du centre et invités (Macron, Merkel, Riner…) placés dans le camp en sous-effectif ; seul, à 2 sur un écran et en ligne. Règles à écrire dans DESIGN.md avant de coder | moyenne | fort | règles et camps **validés par le PO** (« Sans boussole » au lieu de « Libre ») ; étape A (seul) en cours, puis B (à deux), puis C (en ligne) |
@@ -53,6 +52,7 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 38 | **En ligne : un invité peut être déclaré parti en pleine course** et remplacé par un bot (vu une fois en test, machine chargée) ; trouver la cause, et rendre son kart à un joueur qui revient | haute | moyen | **publié le 2026-12-23**, à confirmer sur de vrais téléphones |
 | 39 | **Pilotes écologistes** pour compléter la gauche (demande du PO). Étapes : (a) recherche sourcée, (b) fiches et pouvoirs, (c) visages d'après photos, karts et voix | moyenne | moyen | le PO a choisi **Marine Tondelier et Eva Joly** (pas Jadot) ; (a) et (b) faites (`docs/pilotes-3.md`) ; (c) création après Coalitions A |
 | 40 | Hambourg sous la pluie : il pleut aussi dans l'Elbtunnel | basse | faible | à faire |
+| 41 | Bardella jouable par tous (demande du PO) | haute | faible | fait, en test avec Lyon |
 | 12 | Fiches de Marseille, Bruxelles, Londres et Venise dans DESIGN.md | basse | faible | à faire |
 | 14 | Menus trop hauts : écran circuit en 1280×720 (13e carte), « Partage » à 2 joueurs sur petit écran | basse | faible | à faire |
 | 15 | Écran partagé : le vent de J2 se coupe si J1 est à l'arrêt | basse | faible | à faire |
