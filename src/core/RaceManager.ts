@@ -18,6 +18,7 @@ import type {
   RaceContext,
   RacerState,
   TeamChoice,
+  TeamId,
   TrackData,
 } from './types';
 import { Kart } from '../physics/Kart';
@@ -81,6 +82,11 @@ export interface RaceOptions {
    * camps, bots et grille viennent de `composeTeams` (`bots` et `opponentIds` ignorés). Absent = aucun camp.
    */
   teams?: readonly TeamChoice[];
+  /**
+   * Coalitions en ligne, chez un invité : camps déjà composés par l'hôte, un par kart (ids locaux) ; les bots sont
+   * alors `opponentIds`, dans l'ordre. Prioritaire sur `teams`.
+   */
+  fixedTeams?: readonly TeamId[];
 }
 
 /**
@@ -247,8 +253,12 @@ export class RaceManager {
     }
     const humans = humanChars.length;
     for (let h = 0; h < humans; h++) this.humanIds.push(h);
-    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.teams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
-    const lineup = opts.teams ? composeTeams(humanChars, opts.teams, seed) : null;
+    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, opts.teams || opts.fixedTeams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
+    const lineup = opts.fixedTeams
+      ? { teams: opts.fixedTeams, bots: (opts.opponentIds ?? []).map(getCharacter) }
+      : opts.teams
+        ? composeTeams(humanChars, opts.teams, seed)
+        : null;
     this.teams = lineup !== null;
     const humanSet = new Set(humanChars.map((c) => c.id));
     const forced = (opts.opponentIds ?? []).filter((id, i, a) => !humanSet.has(id) && a.indexOf(id) === i && CHARACTERS.some((c) => c.id === id)).map(getCharacter);

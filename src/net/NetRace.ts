@@ -358,7 +358,7 @@ export class HostRaceDriver implements NetRaceDriver {
   private sendResults(peerId: string | null): void {
     this.link.sendJson(peerId, {
       t: 'results',
-      list: this.race.racers.map((r) => ({ id: r.id, time: r.finishTime, est: this.race.isEstimated(r.id) })),
+      list: this.race.racers.map((r) => ({ id: r.id, time: r.finishTime, est: this.race.isEstimated(r.id), rank: r.rank })),
     });
   }
 
@@ -653,6 +653,8 @@ export class ClientRaceDriver implements NetRaceDriver {
   private readonly histAt = (s: number, i: number): KartInput | null => (i < this.tick ? this.history[s][(this.tick - i) % HISTORY] : null);
   /** L'hôte a signalé la fin (résultats définitifs reçus). */
   resultsReceived = false;
+  /** Rangs définitifs reçus avec les résultats : un instantané parti avant eux ne les change plus. */
+  private finalRanks = false;
 
   constructor(
     private readonly race: RaceManager,
@@ -906,7 +908,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       const r = race.racers[this.toLocal[g]];
       r.lap = s.lap;
       r.nextCheckpoint = s.nextCheckpoint;
-      r.rank = s.rank;
+      if (!this.finalRanks) r.rank = s.rank;
       r.item = s.roulette ? null : s.item;
       r.rouletteTime = s.roulette ? Math.max(r.rouletteTime, 0.5) : 0;
       r.signatureCharge = s.sigCharge;
@@ -1044,13 +1046,20 @@ export class ClientRaceDriver implements NetRaceDriver {
       if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
       this.inject(e);
     } else if (msg.t === 'results' && Array.isArray(msg.list)) {
-      for (const it of msg.list as { id: number; time: number; est?: boolean }[]) {
+      const list = msg.list as { id: number; time: number; est?: boolean; rank?: number }[];
+      // Le score des Coalitions se lit sur les rangs : ceux des résultats font foi, tout de suite.
+      this.finalRanks = new Set(list.filter((x) => x.id >= 0 && x.id < n && x.rank !== undefined && x.rank >= 1 && x.rank <= n).map((x) => x.rank)).size === n;
+      for (const it of list) {
         if (!(it.id >= 0 && it.id < n)) continue;
         const r = this.race.racers[this.toLocal[it.id]];
         if (!r) continue;
         r.finished = true;
         r.finishTime = it.time;
         if (it.est) this.race.markEstimated(r.id);
+        if (this.finalRanks && it.rank !== undefined) {
+          r.rank = it.rank;
+          this.race.order[it.rank - 1] = r.id;
+        }
       }
       this.race.ctx.phase = 'finished';
       if (this.race.playerFinishTime < 0) this.race.playerFinishTime = this.race.raceTime;

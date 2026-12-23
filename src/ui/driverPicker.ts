@@ -324,15 +324,15 @@ export class DriverPicker {
     else if (top + c.offsetHeight > g.scrollTop + g.clientHeight) g.scrollTop = top + c.offsetHeight - g.clientHeight + 4;
   }
 
-  /** Pilotes pris : étiquette (« J1 », pseudo) ou null. */
-  setTaken(label: (c: CharacterDef) => string | null): void {
+  /** Pilotes pris : étiquette (« J1 », pseudo) ou null. `title` : infobulle de l'étiquette. */
+  setTaken(label: (c: CharacterDef) => string | null, title: (label: string) => string = (t) => `Pris par ${t}`): void {
     this.list.forEach((c, i) => {
       const t = label(c);
       if ((this.taken[i] ?? null) === t) return;
       this.taken[i] = t;
       const card = this.cards[i];
       card.classList.toggle('taken', t !== null);
-      card.title = t !== null ? `Pris par ${t}` : '';
+      card.title = t !== null ? title(t) : '';
       card.querySelector('.pick-badge')?.remove();
       if (t === null) return;
       const b = document.createElement('span');

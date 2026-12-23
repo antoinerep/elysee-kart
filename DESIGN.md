@@ -1154,7 +1154,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 9 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut`), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 10 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results`), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1200,7 +1200,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 9, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 10, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1553,7 +1553,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 9 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 10 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
@@ -1838,7 +1838,7 @@ Le bandeau passe sur une ligne courte `‹ 21 – 18 ›` sur téléphone et en 
 | Départ de l'hôte | « Dissolution ! », score marqué « provisoire », **aucun camp déclaré vainqueur** |
 | Retour au salon et « Relancer une course » | Mode et choix de camp conservés |
 
-**Protocole** : `NET_PROTOCOL_VERSION` augmente d'un cran (la 9 est prise par Tondelier et Joly).
+**Protocole** : `NET_PROTOCOL_VERSION` = 10 (la 9 est prise par Tondelier et Joly).
 
 | Donnée | Ajout |
 |---|---|
@@ -1910,3 +1910,18 @@ Ordre : A, puis B, puis C. B et C ne dépendent que de A. Tant qu'une tâche n'e
 5. À deux, des pastilles J1 et J2 remplacent le soulignement du bandeau ; si un seul joueur perd, sa phrase est précédée de « J1 : » ou « J2 : ».
 6. Un bot attend un allié 3 s au plus avant d'utiliser le Coalition Boost, comptées depuis qu'il a l'objet.
 7. Protanopie : contraste des deux couleurs 1,38 seulement ; le chevron et la pointe du liseré portent l'information.
+
+### 17.15 Écarts retenus à l'étape C (2026-12-23)
+
+Protocole : `NET_PROTOCOL_VERSION` = 10.
+
+1. Rien à décocher au passage en Coalitions : « Prêt » n'existe plus dans le salon.
+2. Le message `results` porte aussi le **rang** de chaque kart. L'invité fige ces rangs dès réception : un instantané plus ancien, arrivé après, ne peut plus changer le score ni le vainqueur.
+3. Un pilote libre renvoyé en « Peu importe » garde son pilote et lit « Rive complète : vous passez en « Peu importe ». » La phrase du §17.8 est réservée à celui dont le pilote change.
+4. Un joueur qui arrive avec un pilote d'un camp déjà plein reçoit lui aussi un pilote sans boussole, avec le même message.
+5. La case des bots est cochée et grisée en Coalitions ; le choix de l'hôte revient s'il repasse en « Course ».
+6. `teams` et `botChars` ne sont envoyés que dans ce mode. S'ils sont incohérents (pas 4 contre 4, pilote inconnu), l'invité lit le départ comme une course normale.
+7. Départ de l'hôte en course : retour à l'accueil avec « Dissolution ! », le score provisoire et « aucun camp n'est déclaré vainqueur », sans tableau. Si la course était finie, le résultat déjà affiché n'est pas démenti.
+8. Couleurs des joueurs : jaune et cyan pour ceux du poste, blanc pour les autres humains. Le tableau final ne surligne que les joueurs du poste ; pour les autres, nom de famille et pseudo.
+9. « Même camp » et « Camps opposés » ne s'affichent pas dans le salon : les deux colonnes le montrent.
+10. Les avis du salon passent par un bandeau de 8 s, aussi en course normale.

@@ -4,7 +4,7 @@
  * horloge, délais d'expiration (client parti → stagiaire ; hôte parti → « Dissolution ! »).
  * Ne connaît le jeu que par `NetGameApi` (implémentée par core/Game).
  */
-import type { Difficulty } from '../core/types';
+import type { Difficulty, TeamChoice } from '../core/types';
 import type { RaceManager, RaceOptions } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
 import { CHARACTERS, getCharacter } from '../data/characters';
@@ -27,8 +27,11 @@ import { MSG_INPUT, MSG_JSON, MSG_PING, MSG_PONG, MSG_SNAPSHOT, decodeJson, enco
 import { ClockSync } from './clock';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
 import { canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, seatCount, takenChars, type SeatDuo } from './seats';
+import { chooseTeam, driverOpen, enterTeams, fitPlace, lobbyPlaces, parseLineup, parseMode, parseTeam, type NetMode, type TeamPlace } from './teamLobby';
 import { EmoteLimiter, emoteText } from './emotes';
-import { humanColor } from '../core/humans';
+import { humanColor, teamHumanColor } from '../core/humans';
+import { teamScore } from '../core/teams';
+import { provisionalLine, TEAM_LOBBY_TEXTS } from '../ui/teamTexts';
 import { isAssisted } from '../ui/a11yPrefs';
 import type { NetTransport } from './transport';
 import { roomId } from './roomCode';
@@ -77,6 +80,8 @@ export interface LobbyPlayer {
   assist?: boolean;
   /** Second joueur sur ce poste (« 👥 2 joueurs sur ce poste ») : le poste compte pour 2 places. */
   duo?: SeatDuo | null;
+  /** Coalitions : choix de camp du J1 du poste (celui du J2 est dans `duo`). Sans effet si son pilote a un camp. */
+  team?: TeamChoice;
   /** Joint par le relais de secours (posé par l'hôte, affichage). */
   relay?: boolean;
 }
@@ -85,7 +90,10 @@ export interface LobbySettings {
   trackId: string;
   laps: number;
   difficulty: Difficulty;
+  /** Ignoré en Coalitions, où les bots complètent toujours chaque camp. */
   bots: boolean;
+  /** Absent = course normale. */
+  mode?: NetMode;
 }
 
 export interface LobbyState {
@@ -209,6 +217,7 @@ export class NetSession {
   /** Débit mesuré (octets/s). */
   readonly rate = { out: 0, in: 0 };
   private wantedChar: string;
+  private wantedTeam: TeamChoice = 'auto';
   private myName: string;
   /** Anti-spam : émotes locales, et (hôte) par joueur. */
   private readonly myEmotes = new EmoteLimiter();
@@ -290,7 +299,7 @@ export class NetSession {
     await t.join(roomId(this.code));
     if (this.isHost) {
       this.state.hostId = this.selfId;
-      this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true, assist: isAssisted(0) });
+      this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true, assist: isAssisted(0), team: this.wantedTeam });
       if (this.wantDuo) this.applyDuo(this.state.players[0], this.wantDuo);
       this.onState(this.state);
     } else {
@@ -310,7 +319,7 @@ export class NetSession {
   }
 
   private sendHello(peer: string | null): void {
-    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), duo: this.wantDuo, race: this.inRaceLocal ? this.raceSeed : undefined });
+    this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), team: this.wantedTeam, duo: this.wantDuo, race: this.inRaceLocal ? this.raceSeed : undefined });
   }
 
   /* ───────────────────────── Pairs ───────────────────────── */
@@ -451,7 +460,8 @@ export class NetSession {
         const name = sanitizeName(String(m.name ?? ''));
         this.addLog(`Invité ${gone ? 'revenu' : 'accepté'} : ${name}${this.state.inRace && !gone ? ' (course en cours : attend la suivante)' : ''}`);
         // Prêt par défaut : l'hôte peut lancer dès qu'un invité est là (il peut repasser « Pas prêt »).
-        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(gone?.char ?? String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true };
+        const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(gone?.char ?? String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true, team: gone ? gone.team : parseTeam(m.team) };
+        this.fit(pl, id, 0, taken);
         players.push(pl);
         const duo = gone ? (gone.duo ?? null) : parseDuo(m.duo);
         if (duo) {
@@ -468,6 +478,12 @@ export class NetSession {
       case 'pick': {
         if (!me || this.state.inRace) return;
         this.pickFor(me, String(m.char ?? ''), m.s === 1 ? 1 : 0);
+        this.broadcastState();
+        return;
+      }
+      case 'team': {
+        if (!me || this.state.inRace) return;
+        this.teamFor(me, parseTeam(m.team), m.s === 1 ? 1 : 0);
         this.broadcastState();
         return;
       }
@@ -588,8 +604,59 @@ export class NetSession {
   /** Réglages de l'hôte. */
   setSettings(p: Partial<LobbySettings>): void {
     if (!this.isHost) return;
+    const before = this.mode;
     Object.assign(this.state.settings, p);
+    if (this.mode === 'teams' && before !== 'teams') {
+      const told = new Set<string>();
+      for (const x of enterTeams(this.state.players)) {
+        // Un seul message par poste, le remplacement de pilote d'abord.
+        if (told.has(`${x.peerId}/driver`) || (told.has(x.peerId) && x.what === 'auto')) continue;
+        told.add(x.peerId).add(`${x.peerId}/${x.what}`);
+        this.tellSeat(x.peerId, x.what === 'driver' ? TEAM_LOBBY_TEXTS.swapped : TEAM_LOBBY_TEXTS.toAuto);
+      }
+    }
     this.broadcastState();
+  }
+
+  /** Mode du salon ; une valeur inconnue est une course normale. */
+  get mode(): NetMode {
+    return parseMode(this.state.settings.mode);
+  }
+
+  /** Hôte : message à un poste du salon (le sien compris). */
+  private tellSeat(peerId: string, text: string): void {
+    if (peerId === this.selfId) this.tell(text);
+    else this.sendJson(peerId, { t: 'notice', text });
+  }
+
+  /** Hôte, Coalitions : une place arrive ou change ; si son camp est complet, elle est corrigée et son poste prévenu. */
+  private fit(p: TeamPlace, peerId: string, local: number, taken: ReadonlySet<string>): void {
+    if (this.mode !== 'teams') return;
+    const places = lobbyPlaces(this.state.players);
+    const old = this.state.players.find((x) => x.id === peerId);
+    const seat = local === 1 ? old?.duo : old;
+    const what = fitPlace(p, places.filter((x) => x !== p && x !== seat), taken);
+    if (what !== 'ok') this.tellSeat(peerId, what === 'driver' ? TEAM_LOBBY_TEXTS.swapped : TEAM_LOBBY_TEXTS.toAuto);
+  }
+
+  /** Hôte : arbitre une demande de camp (premier arrivé, premier servi). */
+  private teamFor(p: LobbyPlayer, t: TeamChoice, local: number): void {
+    const place = local === 1 ? p.duo : p;
+    if (!place || this.mode !== 'teams') return;
+    if (chooseTeam(lobbyPlaces(this.state.players), place, t) === 'full') this.tellSeat(p.id, TEAM_LOBBY_TEXTS.full);
+  }
+
+  /** Coalitions : choix de camp du joueur local `local` (0 = J1, 1 = J2). L'hôte décide. */
+  chooseTeam(t: TeamChoice, local = 0): void {
+    if (local === 1) {
+      if (this.wantDuo) this.wantDuo.team = t;
+    } else this.wantedTeam = t;
+    if (this.isHost) {
+      const me = this.me;
+      if (!me || this.state.inRace) return;
+      this.teamFor(me, t, local);
+      this.broadcastState();
+    } else this.sendJson(this.hostPeer || null, { t: 'team', team: t, s: local });
   }
 
   kick(id: string): void {
@@ -608,7 +675,8 @@ export class NetSession {
     const s = this.state.settings;
     // Places dans l'ordre des ids globaux : hôte (J1, J2), puis chaque invité (J1, J2).
     const seats = expandSeats(this.state.players, RACE_RACERS);
-    const bots = s.bots ? RACE_RACERS - seats.length : 0;
+    const teams = this.mode === 'teams';
+    const bots = s.bots || teams ? RACE_RACERS - seats.length : 0;
     const seed = Math.floor(Math.random() * 1e9);
     const startAt = this.now() + NET_START_DELAY * 1000;
     const self = this.selfId;
@@ -619,15 +687,17 @@ export class NetSession {
     this.gone.clear();
     this.returnAt = 0;
     this.game.setNetResultsNote?.('');
+    const color = (i: number): string => (teams ? teamHumanColor(i, localCount) : humanColor(i));
     const opts: RaceOptions = {
       playerCharacterId: seats[0].char,
       coPlayerCharacterIds: seats.slice(1).map((p) => p.char),
-      humanLabels: seats.length > 1 ? seats.map((p, i) => ({ name: p.name, color: humanColor(i) })) : undefined,
+      humanLabels: seats.length > 1 ? seats.map((p, i) => ({ name: p.name, color: color(i) })) : undefined,
       difficulty: s.difficulty,
       laps: s.laps,
       bots,
       seed,
       skipCountdown: false,
+      teams: teams ? seats.map((p) => p.team) : undefined,
     };
     const link = this.link();
     this.game.startNetRace(
@@ -651,6 +721,8 @@ export class NetSession {
     const assists = seats.map((p, i) => (i < localCount ? isAssisted(i) : p.assist));
     const flags = race?.assisted as boolean[] | undefined;
     if (flags) for (let i = localCount; i < assists.length; i++) flags[i] = assists[i];
+    // Camps et bots composés ici : un invité ne refait pas le tirage (ses pilotes débloqués peuvent différer).
+    const lineup = teams ? { mode: 'teams', teams: race.racers.map((r) => r.team), botChars: race.racers.slice(seats.length).map((r) => r.character.id) } : { mode: 'race' };
     for (const p of this.state.players) {
       if (p.id === self) continue;
       const mine: number[] = [];
@@ -658,7 +730,7 @@ export class NetSession {
         if (st.peerId === p.id) mine.push(i);
       });
       if (mine.length === 0) continue; // au-delà de la grille (ne devrait pas arriver : places plafonnées)
-      this.sendJson(p.id, { t: 'start', you: mine[0], mine, chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt });
+      this.sendJson(p.id, { t: 'start', you: mine[0], mine, chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt, ...lineup });
     }
     this.state.inRace = true;
     this.broadcastState();
@@ -764,7 +836,7 @@ export class NetSession {
   private clientJson(id: string, m: Json): void {
     if (m.t === 'lobby') {
       const s = m.s as LobbyState | undefined;
-      if (!s || !Array.isArray(s.players)) return;
+      if (!s || !Array.isArray(s.players) || !s.settings) return;
       if (this.hostPeer && id !== this.hostPeer) return;
       if (s.v !== NET_PROTOCOL_VERSION) {
         this.close(versionMismatchText(typeof s.v === 'number' ? s.v : 0));
@@ -780,6 +852,11 @@ export class NetSession {
       this.error = '';
       const wasInRace = this.state.inRace;
       this.state = s;
+      s.settings.mode = parseMode(s.settings.mode);
+      for (const p of s.players) {
+        p.team = parseTeam(p.team);
+        if (p.duo) p.duo.team = parseTeam(p.duo.team);
+      }
       if (!s.inRace) this.racedThisRound = false;
       if (wasInRace && !s.inRace) {
         // l'hôte a rouvert le salon : tout le monde y revient
@@ -851,8 +928,10 @@ export class NetSession {
     for (const c of chars) getCharacter(c); // valide
     const local = mine.length;
     // Course locale permutée : mes karts = ids 0 (J1) et 1 (J2).
-    const drvPerm = localPermutationFor(mine, n);
-    const localChars = drvPerm.toGlobal.map((g) => chars[g]);
+    // Coalitions : la course compte toujours RACE_RACERS karts ; la permutation ne déplace que des humains.
+    const lineup = parseLineup(m, n);
+    const drvPerm = localPermutationFor(mine, lineup ? lineup.teams.length : n);
+    const localChars = drvPerm.toGlobal.slice(0, n).map((g) => chars[g]);
     const opts: RaceOptions = {
       playerCharacterId: localChars[0],
       coPlayerCharacterIds: localChars.slice(1),
@@ -861,6 +940,7 @@ export class NetSession {
       bots: Number(m.bots) || 0,
       seed: Number(m.seed) || 1,
       skipCountdown: false,
+      ...(lineup ? { fixedTeams: drvPerm.toGlobal.map((g) => lineup.teams[g]), opponentIds: lineup.bots } : {}),
     };
     this.raceSeed = Number(m.seed);
     this.myGlobals = mine;
@@ -871,7 +951,7 @@ export class NetSession {
     if (n > 1) {
       // Couleurs : globales (identiques chez tous) ; sur un poste à 2, J1 jaune et J2 cyan comme en écran partagé
       // (les joueurs qui portaient ces couleurs prennent celles de mes places).
-      opts.humanLabels = drvPerm.toGlobal.map((g, l) => ({ name: String(names[g] ?? `J${g + 1}`).slice(0, 24), color: humanColor(local > 1 ? l : g) }));
+      opts.humanLabels = drvPerm.toGlobal.slice(0, n).map((g, l) => ({ name: String(names[g] ?? `J${g + 1}`).slice(0, 24), color: lineup ? teamHumanColor(l, local) : humanColor(local > 1 ? l : g) }));
     }
     const startLocal = this.clock.samples > 0 ? this.clock.toLocal(Number(m.startAt)) : this.now() + NET_START_DELAY * 1000 - this.hostRtt() / 2;
     const link = this.link();
@@ -914,10 +994,12 @@ export class NetSession {
   /** Hôte : attribue `charId` à la place (`p`, `local`) s'il est libre et débloqué (pilotes uniques, J2 compris). */
   private pickFor(p: LobbyPlayer, charId: string, local: number): void {
     const def = CHARACTERS.find((c) => c.id === charId);
-    if (!def || !def.unlocked || takenChars(this.state.players, p.id, local).has(charId)) return;
-    if (local === 1) {
-      if (p.duo) p.duo.char = charId;
-    } else p.char = charId;
+    const place = local === 1 ? p.duo : p;
+    if (!place || !def || !def.unlocked) return;
+    const taken = takenChars(this.state.players, p.id, local);
+    if (taken.has(charId) || (this.mode === 'teams' && !driverOpen(lobbyPlaces(this.state.players), charId, place))) return;
+    place.char = charId;
+    this.fit(place, p.id, local, taken); // un ancien choix de camp peut être complet depuis
   }
 
   /** Hôte : pose (ou retire) le J2 d'un poste, pilote libre le plus proche du souhait. */
@@ -929,7 +1011,9 @@ export class NetSession {
     const taken = takenChars(this.state.players, p.id, 1);
     taken.add(p.char);
     const name = sanitizeDuoName(duo.name, p.name);
-    p.duo = { name, char: firstFreeCharacter(duo.char, taken), assist: duo.assist === true };
+    const place: SeatDuo = { name, char: firstFreeCharacter(duo.char, taken), assist: duo.assist === true, team: parseTeam(duo.team) };
+    this.fit(place, p.id, 1, taken);
+    p.duo = place;
   }
 
   /**
@@ -942,7 +1026,7 @@ export class NetSession {
       const taken = takenChars(this.state.players, this.selfId, 1);
       taken.add(this.me?.char ?? this.wantedChar);
       const want = charId || this.wantDuo?.char || '';
-      this.wantDuo = { name: sanitizeDuoName(name || this.wantDuo?.name || '', this.myName), char: firstFreeCharacter(want, taken), assist: isAssisted(1) };
+      this.wantDuo = { name: sanitizeDuoName(name || this.wantDuo?.name || '', this.myName), char: firstFreeCharacter(want, taken), assist: isAssisted(1), team: this.wantDuo?.team ?? 'auto' };
     }
     if (this.isHost) {
       const me = this.me;
@@ -1144,6 +1228,9 @@ export class NetSession {
     const wasRacing = this.inRaceLocal;
     this.inRaceLocal = false;
     this.driver = null;
+    // Coalitions : la course s'arrête sans résultat officiel, donc sans vainqueur.
+    const race = wasRacing && reason === TEXT.dissolved ? this.game.race : null;
+    if (race?.teams && race.phase !== 'finished') reason += ` ${provisionalLine(teamScore(race.racers, 'gauche'), teamScore(race.racers, 'droite'))}`;
     if (wasRacing && this.game.net) this.game.toMenu();
     this.onClosed(reason);
   }
@@ -1164,7 +1251,8 @@ export class NetSession {
       log: this.log.slice(),
       selfId: this.selfId,
       hostId: this.isHost ? this.selfId : this.hostPeer,
-      players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host, duo: p.duo ? { name: p.duo.name, char: p.duo.char } : null })),
+      players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host, team: p.team ?? 'auto', duo: p.duo ? { name: p.duo.name, char: p.duo.char, team: p.duo.team ?? 'auto' } : null })),
+      mode: this.mode,
       seats: this.seats,
       localPlayers: this.driver ? this.driver.localCount : this.me?.duo ? 2 : 1,
       myGlobals: this.isHost ? (this.driver ? Array.from({ length: this.driver.localCount }, (_, i) => i) : []) : this.myGlobals.slice(),
@@ -1212,5 +1300,5 @@ export function sanitizeDuoName(raw: string, mainName: string): string {
 function parseDuo(v: unknown): SeatDuo | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
-  return { name: typeof o.name === 'string' ? o.name : '', char: typeof o.char === 'string' ? o.char : '', assist: o.assist === true };
+  return { name: typeof o.name === 'string' ? o.name : '', char: typeof o.char === 'string' ? o.char : '', assist: o.assist === true, team: parseTeam(o.team) };
 }

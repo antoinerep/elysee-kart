@@ -828,8 +828,8 @@ export class Game {
     this.cameraRig.attach(this.race.playerKart);
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
-    this.hud.bind(this.race);
-    if (this.localPlayers > 1) this.hud2.bind(this.race);
+    this.hud.bind(this.race, this.localPlayers);
+    if (this.localPlayers > 1) this.hud2.bind(this.race, this.localPlayers);
     // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
     this.applyKeyLabels();
     this.applySplitLayout();
@@ -1021,7 +1021,7 @@ export class Game {
     this.hud2.showRace(n > 1);
     this.lastRaceOpts = opts;
     this.buildRace(opts);
-    this.beginRecords(n);
+    this.beginRecords(n, !this.race.teams);
     this.net = makeDriver(this.race);
     this.hud.setResultsOnline(this.net.role);
     this.mode = 'race';

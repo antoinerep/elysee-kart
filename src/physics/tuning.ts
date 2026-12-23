@@ -528,9 +528,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v7 : six pilotes de plus (Hollande, Poutou, Boutin, Lassalle, Cheminade, Washington) et leurs pouvoirs.
  * v8 : six pilotes de plus (Royal, Sarkozy, Bayrou, Pécresse, Hamon, Dupont-Aignan) et leurs pouvoirs.
  * v9 : deux pilotes de plus (Tondelier, Joly) et leurs pouvoirs ; un invité plus ancien garderait un boost coupé par la Sobriété.
+ * v10 : mode Coalitions (mode du salon, camp de chaque place, camps et bots dans `start`, rangs dans `results`).
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 9;
+export const NET_PROTOCOL_VERSION = 10;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

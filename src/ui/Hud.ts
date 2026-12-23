@@ -231,6 +231,8 @@ export class Hud {
   private readonly teamTable: HTMLElement;
   private readonly driverButton: HTMLButtonElement;
   private teams = false;
+  /** Joueurs de ce poste (karts 0..locals-1). */
+  private locals = 1;
   private readonly resultsBody: HTMLElement;
   private readonly resultsButtons: HTMLButtonElement[] = [];
   /** Records : record du tour sous le chrono, écart du dernier tour, bandeau, résumé du tableau final. */
@@ -691,7 +693,7 @@ export class Hud {
     if (mode === this.resultsOnline && racing === this.resultsRacing) return;
     const b = this.resultsButtons;
     if (mode === 'off') {
-      b[0].textContent = 'Rejouer';
+      b[0].textContent = this.teams ? TEAM_TEXTS.replay : 'Rejouer';
       if (b.length > 2) b[1].textContent = 'Revoir l’arrivée (R)';
       b[b.length - 1].textContent = 'Menu';
       for (const x of b) x.classList.toggle('hidden', x === this.driverButton && !this.teams);
@@ -726,8 +728,12 @@ export class Hud {
     return i < 0 ? 0 : i;
   }
 
-  /** Associe une nouvelle course : réinitialise caches, classement et tableau final. */
-  bind(race: RaceManager): void {
+  /**
+   * Associe une nouvelle course : réinitialise caches, classement et tableau final. `locals` : joueurs de ce poste
+   * (karts 0..n-1) ; en ligne, les autres humains sont ailleurs.
+   */
+  bind(race: RaceManager, locals = race.humanIds.length): void {
+    this.locals = locals;
     this.veil.clear();
     this.glideHintTime = 0;
     this.glideHint.classList.add('hidden');
@@ -753,7 +759,7 @@ export class Hud {
       this.raceLayer.classList.toggle('teams', race.teams);
       this.resultsBox.classList.toggle('teams', race.teams);
       this.teamTable.classList.toggle('hidden', !race.teams);
-      this.driverButton.classList.toggle('hidden', !race.teams);
+      this.driverButton.classList.toggle('hidden', !race.teams || this.resultsOnline !== 'off');
       if (!race.teams) this.resultsTitle.textContent = RESULTS_TITLE;
       if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = race.teams ? TEAM_TEXTS.replay : 'Rejouer';
     }
@@ -1048,7 +1054,7 @@ export class Hud {
         if (this.rankShown[i] === o[i]) continue;
         this.rankShown[i] = o[i];
         row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${shortName(r.character.name)}${humanTag(race, r.id)}`;
-        row.classList.toggle('me', r.isPlayer);
+        row.classList.toggle('me', this.teams ? r.id < this.locals : r.isPlayer);
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
       }
     }
@@ -1148,9 +1154,9 @@ export class Hud {
     this.resultsBody.innerHTML = html;
   }
 
-  /** Joueurs de ce poste (mode Coalitions, hors ligne : tous les humains de la course). */
+  /** Joueurs de ce poste : les autres humains d'une course en ligne n'en sont pas. */
   private localRacers(race: RaceManager): RacerState[] {
-    return race.racers.filter((r) => r.isPlayer);
+    return race.racers.slice(0, Math.min(this.locals, race.humanIds.length));
   }
 
   hideResults(): void {

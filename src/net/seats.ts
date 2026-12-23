@@ -6,6 +6,7 @@
  * Côté invité, la course locale est permutée pour que ses karts soient les ids locaux 0 (J1) et 1 (J2) : le reste
  * du moteur (HUD, caméras, écran partagé, records) suppose « joueurs locaux = ids 0..n-1 ».
  */
+import type { TeamChoice } from '../core/types';
 import { NET_LOCAL_PLAYERS_MAX, NET_MAX_HUMANS, NET_NAME_MAX } from '../physics/tuning';
 
 /** Second joueur d'un poste (J2 local). */
@@ -13,6 +14,8 @@ export interface SeatDuo {
   name: string;
   char: string;
   assist?: boolean;
+  /** Coalitions : choix de camp du J2, indépendant de celui du J1. */
+  team?: TeamChoice;
 }
 
 /** Ce que `seats.ts` lit d'un joueur du salon (sous-ensemble de `LobbyPlayer`). */
@@ -22,6 +25,8 @@ export interface SeatPlayer {
   char: string;
   host: boolean;
   assist?: boolean;
+  /** Coalitions : choix de camp (absent = « Peu importe »). */
+  team?: TeamChoice;
   duo?: SeatDuo | null;
 }
 
@@ -33,6 +38,7 @@ export interface Seat {
   char: string;
   assist: boolean;
   host: boolean;
+  team: TeamChoice;
 }
 
 /** Places occupées par un joueur du salon (1, ou 2 avec un J2). */
@@ -52,8 +58,8 @@ export function expandSeats(players: readonly SeatPlayer[], max = NET_MAX_HUMANS
   const out: Seat[] = [];
   for (const p of players) {
     if (out.length >= max) break;
-    out.push({ peerId: p.id, local: 0, name: p.name, char: p.char, assist: p.assist === true, host: p.host });
-    if (p.duo && out.length < max) out.push({ peerId: p.id, local: 1, name: p.duo.name, char: p.duo.char, assist: p.duo.assist === true, host: p.host });
+    out.push({ peerId: p.id, local: 0, name: p.name, char: p.char, assist: p.assist === true, host: p.host, team: p.team ?? 'auto' });
+    if (p.duo && out.length < max) out.push({ peerId: p.id, local: 1, name: p.duo.name, char: p.duo.char, assist: p.duo.assist === true, host: p.host, team: p.duo.team ?? 'auto' });
   }
   return out;
 }

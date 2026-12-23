@@ -176,8 +176,11 @@ export function teamResults(race: RaceManager, locals: readonly RacerState[]): {
     if (r.finished) total[r.team] += teamPoints(r.rank);
     const j = locals.indexOf(r);
     const tag = duo && j >= 0 ? ` <span class="ptag p${j + 1}">J${j + 1}</span>` : '';
+    // En ligne : nom de famille et pseudo pour les joueurs des autres postes.
+    const family = esc(familyName(r.character));
+    const who = r.isPlayer && j < 0 && r.displayName ? `${family} <span class="tm-who">${esc(r.displayName)}</span>` : `<span class="tm-full">${esc(r.character.name)}</span><span class="tm-family">${family}</span>${tag}`;
     const time = r.finished ? `${race.isEstimated(id) ? '~' : ''}${formatTime(r.finishTime)}` : 'en course…';
-    rows[r.team] += `<tr class="${r.isPlayer ? `me${j > 0 ? ' me-2' : ''}` : ''}"><td>${r.rank === 1 ? '1er' : `${r.rank}e`}</td><td class="tm-driver"><span class="tm-full">${esc(r.character.name)}</span><span class="tm-family">${esc(familyName(r.character))}</span>${tag}</td><td>${time}</td><td>${r.finished ? teamPoints(r.rank) : '…'}</td></tr>`;
+    rows[r.team] += `<tr class="${j >= 0 ? `me${j > 0 ? ' me-2' : ''}` : ''}"><td>${r.rank === 1 ? '1er' : `${r.rank}e`}</td><td class="tm-driver">${who}</td><td>${time}</td><td>${r.finished ? teamPoints(r.rank) : '…'}</td></tr>`;
   }
   const won: TeamId = total.gauche > total.droite ? 'gauche' : 'droite';
   const lines: string[] = [];

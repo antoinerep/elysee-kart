@@ -6,12 +6,12 @@
  * Les champs de saisie arrêtent la propagation clavier (l'Input du jeu écoute `window`).
  */
 import './net.css';
-import type { CharacterDef, Difficulty } from '../core/types';
+import type { CharacterDef, Difficulty, TeamChoice, TeamId } from '../core/types';
 import type { MenuTrack } from '../ui/Menus';
 import { DIFFICULTY_CHOICES } from '../ui/Menus';
 import { hexColor } from '../ui/Hud';
 import { CHARACTERS } from '../data/characters';
-import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS } from '../physics/tuning';
+import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS, TEAM_SIZE } from '../physics/tuning';
 import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
 import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
@@ -19,7 +19,10 @@ import { randomTrackId } from './randomTrack';
 import { createTransport, loadIceSettings, saveIceSettings } from './transport';
 import { EMOTE_COUNT, emoteLabels } from './emotes';
 import { buildTurnConfig } from './turn';
-import { BOT_ICON, HUMAN_ICON, humanColor } from '../core/humans';
+import { BOT_ICON, HUMAN_ICON, humanColor, teamHumanColor } from '../core/humans';
+import { campOf, TEAM_CHOICES } from '../core/teams';
+import { TEAM_CHEVRONS, TEAM_LOBBY_TEXTS, TEAM_NAMES, TEAM_TEXTS, teamChip } from '../ui/teamTexts';
+import { campCount, campFull, driverOpen, lobbyPlaces, parseMode, placeTeam, type NetMode, type TeamPlace } from './teamLobby';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { defaultDuoName, seatCount } from './seats';
@@ -171,6 +174,13 @@ export class LobbyUI {
   private readonly lapsSel: HTMLSelectElement;
   private readonly diffSel: HTMLSelectElement;
   private readonly botsChk: HTMLInputElement;
+  private readonly modeSel: HTMLSelectElement;
+  private readonly grid: HTMLElement;
+  /** Coalitions : choix du camp de J1 et de J2, avec le bouton de chaque choix. */
+  private readonly teamRows: { root: HTMLElement; label: HTMLElement; buttons: Map<TeamChoice, HTMLButtonElement> }[] = [];
+  /** Message de l'hôte (camp complet, pilote remplacé…), en tête du salon pendant quelques secondes. */
+  private readonly notice: HTMLElement;
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly emoteButtons: HTMLButtonElement[] = [];
   private readonly emoteFab: HTMLButtonElement;
   private readonly emoteWheel: HTMLElement;
@@ -301,7 +311,9 @@ export class LobbyUI {
     this.duoLayout.value = getSplitPref();
     this.duoLayout.addEventListener('change', () => setSplitPref(this.duoLayout.value as SplitPref));
     const pilots = el('div', 'net-duo-pilots', this.duoBox);
-    el('span', 'net-duo-label', pilots, DUO_TEXT.pilot);
+    const duoHead = el('div', 'net-pilot-head', pilots);
+    el('span', 'net-duo-label', duoHead, DUO_TEXT.pilot);
+    this.teamRows[1] = this.makeTeamRow(duoHead, 1);
     this.makePicker(pilots, 1);
     this.duoKeys = el('p', 'net-duo-keys', this.duoBox);
     this.duoKeys.dataset.testid = 'net-duo-keys';
@@ -382,6 +394,9 @@ export class LobbyUI {
     // ── Salon ──
     this.room = el('div', 'net-box net-room hidden', this.root);
     el('h2', '', this.room, "Salon de l'Élysée");
+    this.notice = el('p', 'net-notice hidden', this.room);
+    this.notice.dataset.testid = 'net-notice';
+    this.notice.setAttribute('role', 'status');
     const codeRow = el('div', 'net-row', this.room);
     this.roomCode = el('div', 'net-code', codeRow);
     this.roomCode.dataset.testid = 'net-room-code';
@@ -392,7 +407,7 @@ export class LobbyUI {
     // Invité arrivé pendant une course : bandeau explicite.
     this.raceWait = el('p', 'net-race-wait hidden', this.room);
     this.raceWait.dataset.testid = 'net-race-wait';
-    const grid = el('div', 'net-grid2', this.room);
+    const grid = (this.grid = el('div', 'net-grid2', this.room));
     const left = el('div', 'net-col', grid);
     el('b', '', left, 'Députés présents');
     this.playersList = el('ul', 'net-players', left);
@@ -420,6 +435,11 @@ export class LobbyUI {
     const right = el('div', 'net-col net-settings', grid);
     el('b', '', right, 'Réglages de la séance');
     this.settingsSet = el('fieldset', '', right);
+    const lm = el('label', '', this.settingsSet, TEAM_LOBBY_TEXTS.mode);
+    this.modeSel = el('select', '', lm);
+    this.modeSel.dataset.testid = 'net-mode';
+    for (const m of ['race', 'teams'] as const) el('option', '', this.modeSel, TEAM_LOBBY_TEXTS[m]).setAttribute('value', m);
+    this.modeSel.addEventListener('change', () => this.session?.setSettings({ mode: this.modeSel.value as NetMode }));
     const lt = el('label', '', this.settingsSet, 'Circuit');
     this.trackSel = el('select', '', lt);
     this.trackSel.dataset.testid = 'net-track';
@@ -435,16 +455,19 @@ export class LobbyUI {
     this.botsChk = el('input', '', lb);
     this.botsChk.type = 'checkbox';
     this.botsChk.checked = true;
+    this.botsChk.dataset.testid = 'net-bots-chk';
     const onSettings = (): void =>
       this.session?.setSettings({
         trackId: this.trackSel.value,
         laps: Number(this.lapsSel.value),
         difficulty: this.diffSel.value as Difficulty,
-        bots: this.botsChk.checked,
+        ...(this.botsChk.disabled ? {} : { bots: this.botsChk.checked }), // Coalitions : bots imposés, le choix de l'hôte est gardé
       });
     for (const s of [this.trackSel, this.lapsSel, this.diffSel, this.botsChk]) s.addEventListener('change', onSettings);
     const pilot = el('div', 'net-pilot', this.room);
-    el('b', '', pilot, 'Votre pilote');
+    const pilotHead = el('div', 'net-pilot-head', pilot);
+    el('b', '', pilotHead, 'Votre pilote');
+    this.teamRows[0] = this.makeTeamRow(pilotHead, 0);
     this.makePicker(pilot, 0);
     const actions = el('div', 'net-row net-actions', this.room);
     this.launchBtn = el('button', 'net-btn primary', actions, 'Ouvrir la séance');
@@ -508,6 +531,10 @@ export class LobbyUI {
     else {
       this.home.insertBefore(this.duoRow, this.nameInput.parentElement);
       this.oneCard.disabled = this.duoCard.disabled = false;
+      // Accueil : aucun mode choisi, donc aucun camp.
+      this.pickers.forEach((p) => p.setTeams(false));
+      this.teamRows.forEach((_, i) => this.renderTeamRow(i, null, []));
+      this.notice.classList.add('hidden');
     }
     this.renderSeats();
   }
@@ -634,6 +661,52 @@ export class LobbyUI {
     this.topToast.classList.remove('hidden');
     if (this.topToastTimer) clearTimeout(this.topToastTimer);
     this.topToastTimer = setTimeout(() => this.topToast.classList.add('hidden'), 4000);
+  }
+
+  /** Coalitions : « ‹ Gauche · Peu importe · Droite › » pour un pilote sans boussole, sinon le camp de son pilote. */
+  private makeTeamRow(parent: HTMLElement, local: number): LobbyUI['teamRows'][number] {
+    const root = el('div', 'net-team-row hidden', parent);
+    root.dataset.testid = local === 1 ? 'net-team-row2' : 'net-team-row';
+    root.setAttribute('role', 'group');
+    root.setAttribute('aria-label', TEAM_LOBBY_TEXTS.camp[local]);
+    const label = el('span', '', root);
+    const buttons = new Map<TeamChoice, HTMLButtonElement>();
+    for (const t of TEAM_CHOICES) {
+      const b = el('button', `team-btn ${t}`, root);
+      b.type = 'button';
+      b.dataset.team = t;
+      b.addEventListener('click', () => this.session?.chooseTeam(t, local));
+      buttons.set(t, b);
+    }
+    return { root, label, buttons };
+  }
+
+  private renderTeamRow(local: number, place: TeamPlace | null | undefined, places: readonly TeamPlace[]): void {
+    const r = this.teamRows[local];
+    const c = place ? CHARACTERS.find((x) => x.id === place.char) : undefined;
+    r.root.classList.toggle('hidden', !c);
+    if (!c || !place) return;
+    const camp = campOf(c);
+    const free = camp === 'sans-boussole';
+    r.label.innerHTML = free ? TEAM_LOBBY_TEXTS.camp[local] : `${TEAM_TEXTS.campOf} : ${teamChip(camp)} ${TEAM_NAMES[camp]}`;
+    const mine = placeTeam(place);
+    for (const [t, b] of r.buttons) {
+      b.classList.toggle('hidden', !free);
+      const full = t !== 'auto' && campFull(places, t, place);
+      const text = t === 'auto' ? TEAM_TEXTS.auto : full ? TEAM_LOBBY_TEXTS.full : t === 'gauche' ? `${TEAM_CHEVRONS.gauche} Gauche` : `Droite ${TEAM_CHEVRONS.droite}`;
+      if (b.textContent !== text) b.textContent = text;
+      b.disabled = full || !!this.session?.state.inRace;
+      b.title = full ? `${TEAM_NAMES[t as TeamId]} — ${TEAM_LOBBY_TEXTS.fullTitle}` : '';
+      b.classList.toggle('selected', t === mine);
+      b.setAttribute('aria-pressed', String(t === mine));
+    }
+  }
+
+  private showNotice(text: string): void {
+    this.notice.textContent = text;
+    this.notice.classList.remove('hidden');
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => this.notice.classList.add('hidden'), 8000);
   }
 
   /** Grille + fiche d'une place de ce poste. Ici le choix est immédiat : la carte validée est aussitôt « à moi ». */
@@ -800,6 +873,7 @@ export class LobbyUI {
       laps: Number(this.lapsSel.value) || 3,
       difficulty: (this.diffSel.value || '150cc') as Difficulty,
       bots: this.botsChk.checked,
+      mode: 'race',
     };
   }
 
@@ -865,6 +939,7 @@ export class LobbyUI {
       s.onGuestWaiting = (n) => this.showTopToast(`${n} attend dans le salon`);
       s.onNotice = (t) => {
         this.roomStatus.textContent = t;
+        this.showNotice(t);
       };
       if (this.duoWanted) s.setDuo(true, this.duoName.value, load(CHAR2_KEY, ''));
       await s.start();
@@ -1029,12 +1104,14 @@ export class LobbyUI {
     const keep = [!!me, !!me?.duo];
     if (this.editing >= 0 && (!keep[this.editing] || !s.canRename)) this.endEdit(false);
     for (const n of [...list.children]) if (!this.ownRows.some((r, i) => keep[i] && r.li === n)) n.remove();
+    const teams = s.mode === 'teams';
+    list.classList.toggle('teams', teams);
     let cursor = list.firstChild;
     const place = (li: HTMLElement): void => {
       if (li === cursor) cursor = li.nextSibling;
       else list.insertBefore(li, cursor);
     };
-    const own = (local: number, r: RowParts): void => {
+    const own = (local: number, r: RowParts): HTMLElement => {
       const o = this.ownRows[local];
       o.swatch.style.background = r.swatch;
       o.name.style.color = r.color;
@@ -1045,6 +1122,7 @@ export class LobbyUI {
       o.btn.classList.toggle('off', !s.canRename);
       o.btn.disabled = !s.canRename;
       place(o.li);
+      return o.li;
     };
     const other = (cls: string, r: RowParts): HTMLLIElement => {
       const li = el('li', `net-player${cls}`, null, `<span class="net-swatch" style="background:${r.swatch}"></span>
@@ -1057,45 +1135,83 @@ export class LobbyUI {
     const badge = (on: boolean | undefined): string => (on ? ' <span class="assist-badge" title="Aide à la conduite active" aria-label="assisté">\u{1F6DF}</span>' : '');
     const charOf = (id: string): CharacterDef | undefined => CHARACTERS.find((x) => x.id === id);
     let seat = 0;
+    const color = (mine: boolean, local: number): string => (teams ? teamHumanColor(mine ? local : -1, 2) : humanColor(seat));
+    // Course : une ligne à la suite de l'autre. Coalitions : lignes posées ensuite, camp par camp.
+    const rows: { place: TeamPlace; put: () => HTMLElement }[] = [];
     for (const p of st.players) {
       const mine = p === me;
       const c = charOf(p.char);
       const row: RowParts = {
         swatch: c ? hexColor(c.colors.body) : '#888',
-        color: humanColor(seat++),
+        color: color(mine, 0),
         name: `${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(p.name)}${badge(p.assist)}<small>${esc(c?.name ?? p.char)}${p.host ? ' · Président·e de séance' : ''}${p.duo ? ' · 👥 2 sur ce poste' : ''}</small>`,
         ready: p.host ? 'hôte' : 'joueur',
         pingCls: p.host ? '' : p.ping < NET_PING_WARN ? 'good' : p.ping < NET_PING_BAD ? 'warn' : 'bad',
         ping: p.host ? '' : `${p.relay ? '<span class="net-relay" title="Connexion relayée">⇄ relayé</span> ' : ''}${p.ping} ms`,
       };
-      if (mine) own(0, row);
-      else {
-        const li = other('', row);
-        if (s.isHost && !p.host) {
-          const k = el('button', 'net-kick', li, '✕');
-          k.title = 'Exclure';
-          k.addEventListener('click', () => s.kick(p.id));
-        } else el('span', '', li);
-      }
+      seat++;
+      rows.push({
+        place: p,
+        put: () => {
+          if (mine) return own(0, row);
+          const li = other('', row);
+          if (s.isHost && !p.host) {
+            const k = el('button', 'net-kick', li, '✕');
+            k.title = 'Exclure';
+            k.addEventListener('click', () => s.kick(p.id));
+          } else el('span', '', li);
+          return li;
+        },
+      });
       if (p.duo) {
         // J2 du même poste : même ping, une place de plus.
         const c2 = charOf(p.duo.char);
         const row2: RowParts = {
           swatch: c2 ? hexColor(c2.colors.body) : '#888',
-          color: humanColor(seat++),
-          name: `↳ ${HUMAN_ICON} ${esc(p.duo.name)}${badge(p.duo.assist)}<small>${esc(c2?.name ?? p.duo.char)} · J2 de ${esc(p.name)}</small>`,
+          color: color(mine, 1),
+          name: `${teams ? '' : '↳ '}${HUMAN_ICON} ${esc(p.duo.name)}${badge(p.duo.assist)}<small>${esc(c2?.name ?? p.duo.char)} · J2 de ${esc(p.name)}</small>`,
           ready: 'J2',
           pingCls: '',
           ping: '',
         };
-        if (mine) own(1, row2);
-        else {
-          const li = other(' net-player-duo', row2);
-          li.dataset.testid = 'net-player-duo';
-          el('span', '', li);
-        }
+        seat++;
+        rows.push({
+          place: p.duo,
+          put: () => {
+            if (mine) return own(1, row2);
+            const li = other(' net-player-duo', row2);
+            li.dataset.testid = 'net-player-duo';
+            el('span', '', li);
+            return li;
+          },
+        });
       }
     }
+    if (!teams) {
+      for (const r of rows) r.put().style.gridArea = '';
+      return;
+    }
+    // Deux colonnes (la gauche à gauche), puis « Peu importe » sur toute la largeur.
+    const at = (li: HTMLElement, row: number, col: string): void => void (li.style.gridArea = `${row} / ${col}`);
+    const head = (cls: string, html: string, row: number, col: string): void => {
+      const li = el('li', `net-camp ${cls}`, null, html);
+      li.dataset.testid = `net-camp-${cls}`;
+      place(li);
+      at(li, row, col);
+    };
+    const places = rows.map((r) => r.place);
+    let last = 1;
+    for (const [t, col] of [['gauche', '1'], ['droite', '2']] as const) {
+      const n = campCount(places, t);
+      head(t, `${teamChip(t)} <b>${TEAM_NAMES[t]}</b> <span>${n >= TEAM_SIZE ? TEAM_LOBBY_TEXTS.full : `${n} / ${TEAM_SIZE}`}</span>`, 1, col);
+      let row = 2;
+      for (const r of rows) if (placeTeam(r.place) === t) at(r.put(), row++, col);
+      last = Math.max(last, row);
+    }
+    const free = rows.filter((r) => placeTeam(r.place) === 'auto');
+    if (free.length === 0) return;
+    head('auto', `<b>${TEAM_TEXTS.auto}</b> <span>${TEAM_LOBBY_TEXTS.autoHelp}</span>`, last++, '1 / auto / span 2');
+    free.forEach((r, i) => at(r.put(), last + (i >> 1), String(1 + (i % 2))));
   }
 
   private render(st: LobbyState): void {
@@ -1105,7 +1221,8 @@ export class LobbyUI {
     this.renderPlayers(s, st);
     const seats = seatCount(st.players);
     // Bots (complètent la grille) : distincts des joueurs.
-    const nBots = st.settings.bots ? Math.max(0, RACE_RACERS - seats) : 0;
+    const teams = parseMode(st.settings.mode) === 'teams';
+    const nBots = st.settings.bots || teams ? Math.max(0, RACE_RACERS - seats) : 0;
     if (nBots > 0) {
       const li = el('li', 'net-player net-bots', this.playersList);
       li.dataset.testid = 'net-bots';
@@ -1125,7 +1242,19 @@ export class LobbyUI {
       return null;
     };
     this.pickers[0].setMine(mine);
-    this.pickers[0].setTaken((c) => ownerOf(c.id, 0));
+    // Coalitions : camps sur les cartes, pilotes d'un camp complet grisés, choix du camp de chaque place.
+    const places = lobbyPlaces(st.players);
+    this.room.classList.toggle('teams', teams);
+    this.grid.classList.toggle('teams', teams);
+    const takenIn = (local: number, place: TeamPlace | null | undefined): void =>
+      this.pickers[local].setTaken(
+        (c) => ownerOf(c.id, local) ?? (teams && !driverOpen(places, c.id, place ?? undefined) ? TEAM_LOBBY_TEXTS.full : null),
+        (t) => (t === TEAM_LOBBY_TEXTS.full ? TEAM_LOBBY_TEXTS.fullTitle : `Pris par ${t}`),
+      );
+    this.pickers.forEach((p) => p.setTeams(teams));
+    this.renderTeamRow(0, teams ? meP : null, places);
+    this.renderTeamRow(1, teams ? meP?.duo : null, places);
+    takenIn(0, meP);
     this.showMine(0, mine);
     // 1 ou 2 joueurs sur ce poste : cartes synchronisées sur l'état de l'hôte (refus si salon plein).
     if (meP) this.duoWanted = !!meP.duo;
@@ -1139,7 +1268,7 @@ export class LobbyUI {
     }
     if (meP?.duo) {
       this.pickers[1].setMine(mine2);
-      this.pickers[1].setTaken((c) => ownerOf(c.id, 1));
+      takenIn(1, meP.duo);
       this.showMine(1, mine2);
     }
     // Réglages
@@ -1147,7 +1276,10 @@ export class LobbyUI {
     this.trackSel.value = st.settings.trackId;
     this.lapsSel.value = String(st.settings.laps);
     this.diffSel.value = st.settings.difficulty;
-    this.botsChk.checked = st.settings.bots;
+    this.botsChk.checked = st.settings.bots || teams;
+    this.botsChk.disabled = teams;
+    this.botsChk.parentElement!.title = teams ? 'Coalitions : les bots complètent chaque camp' : '';
+    this.modeSel.value = teams ? 'teams' : 'race';
     this.launchBtn.classList.toggle('hidden', !s.isHost);
     const others = st.players.length - 1;
     const alone = others === 0;

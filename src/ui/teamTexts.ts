@@ -40,6 +40,24 @@ export function pts(n: number): string {
   return `${n} pt${n > 1 ? 's' : ''}`;
 }
 
+/** Salon en ligne (§17.8). */
+export const TEAM_LOBBY_TEXTS = {
+  mode: 'Mode',
+  race: 'Course',
+  teams: 'Coalitions',
+  full: 'Rive complète',
+  fullTitle: 'Rive complète : 4 joueurs au plus par camp',
+  swapped: 'Rive complète : on vous a trouvé un pilote sans boussole.',
+  toAuto: 'Rive complète : vous passez en « Peu importe ».',
+  autoHelp: 'camp attribué au lancement',
+  camp: ['Votre camp', 'Camp de J2'],
+};
+
+/** Hôte parti en pleine course : score figé, sans vainqueur. */
+export function provisionalLine(gauche: number, droite: number): string {
+  return `Score provisoire : ${TEAM_CHEVRONS.gauche} Gauche ${gauche} – ${droite} Droite ${TEAM_CHEVRONS.droite}, aucun camp n’est déclaré vainqueur.`;
+}
+
 /** Joueur arrivé, course en cours ; à deux sur un écran, les points des deux. */
 export function voteLine(n: number, n2?: number): string {
   return `${n2 === undefined ? `Vote enregistré : ${pts(n)}` : `Votes enregistrés : ${pts(n)} (J1), ${pts(n2)} (J2)`}. On attend les autres bulletins.`;

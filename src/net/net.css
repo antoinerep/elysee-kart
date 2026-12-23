@@ -148,7 +148,7 @@
 .net-seat-card.on { background: #ffd23f; border-color: #fff; color: #10132a; box-shadow: 0 4px 0 #10132a; }
 .net-seat-card.on .net-seat-mark { visibility: visible; }
 .net-lobby :focus-visible, .net-lobby.pad :focus { outline: 4px solid #3fd1ff; outline-offset: 2px; }
-.net-duo-box { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; border: 2px solid #3fd1ff; background: rgba(63, 209, 255, 0.08); }
+.net-duo-box { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 6px 14px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; border: 2px solid #3fd1ff; background: rgba(63, 209, 255, 0.08); }
 .net-duo-box.hidden { display: none; }
 .net-duo-fields { display: flex; flex-direction: column; gap: 6px; }
 .net-duo-fields label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
@@ -354,3 +354,50 @@
 .net-confirm-box .net-row { justify-content: center; }
 .net-confirm .net-btn.sel { outline: 4px solid #3fd1ff; outline-offset: 2px; }
 .net-idle { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 43; max-width: 90vw; padding: 10px 18px; border-radius: 14px; border: 3px solid #fff; background: #d7263d; color: #fff; font-weight: 800; font-size: 20px; text-align: center; pointer-events: none; }
+
+/* ───────── Coalitions dans le salon (DESIGN §17.8) : deux colonnes, puis « Peu importe » ; choix du camp près du pilote. ───────── */
+.net-notice { position: sticky; top: 0; z-index: 3; margin: 0 0 8px; padding: 8px 14px; border-radius: 12px; border: 2px solid #ffd23f; background: #3a3420; color: #ffd23f; font-weight: 800; }
+.net-notice.hidden, .net-team-row.hidden, .net-team-row .team-btn.hidden { display: none; }
+.net-grid2.teams { grid-template-rows: auto auto; row-gap: 8px; }
+.net-grid2.teams > .net-col:first-child { display: contents; }
+.net-grid2.teams > .net-col:first-child > :is(b, .net-players) { grid-column: 1 / -1; }
+.net-grid2.teams > .net-col:first-child > .net-tip { display: none; }
+.net-grid2.teams > .net-settings { grid-column: 2; grid-row: 3 / span 2; }
+.net-players.teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px 12px; align-items: stretch; }
+.net-players.teams .net-player { grid-template-columns: 18px minmax(0, 1fr) auto auto; padding: 3px 10px; min-height: 40px; box-sizing: border-box; }
+.net-players.teams .net-ready { display: none; }
+.net-players.teams .net-rename-input { grid-column: 2 / 4; }
+.net-players.teams .net-rename { min-height: 34px; }
+.net-players.teams .net-player.net-bots { grid-column: 1 / -1; min-height: 0; }
+.net-players.teams .net-pname small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net-camp { text-shadow: none; display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 9px; font-size: 15px; background: rgba(255, 255, 255, 0.1); white-space: nowrap; }
+.net-camp > span:last-child { margin-left: auto; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.net-camp.gauche { background: var(--team-gauche); }
+.net-camp.droite { background: var(--team-droite); }
+.net-pilot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
+.net-team-row { display: flex; align-items: center; gap: 6px; font: 800 14px/1 system-ui, sans-serif; }
+.net-team-row > span { margin-right: 4px; color: #ffd23f; white-space: nowrap; }
+.net-duo-pilots .net-team-row > span { color: #3fd1ff; }
+.net-team-row .team-btn { min-height: 34px; }
+.net-team-row .team-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.net-room.teams .dp-face { border-bottom-width: 2px; }
+.net-room.teams .dp-grid .char-name { margin-top: 0; line-height: 14px; }
+.net-room.teams .net-chars .dp-grid { --card-h: 84px; }
+.net-room.teams .team-badge.sans-boussole { margin-inline: -2px; font-size: clamp(6.5px, 12.4cqi, 11px); letter-spacing: -0.05em; }
+@container (max-width: 52px) { .net-room.teams .team-badge.sans-boussole { white-space: normal; line-height: 1; font-size: 8px; } } /* 2 joueurs dans une petite fenêtre : sur deux lignes */
+@media (max-width: 760px) { .net-duo-box { grid-template-columns: minmax(0, 1fr); } .net-duo-fields { flex-direction: row; } }
+@media (max-height: 500px) {
+  .net-notice { padding: 5px 10px; font-size: 13px; }
+  .net-players.teams { gap: 3px 8px; }
+  .net-players.teams .net-player { padding: 1px 8px; min-height: 42px; }
+  .net-players.teams .net-rename { min-height: 40px; }
+  .net-camp { font-size: 13px; padding: 2px 8px; }
+  .net-camp > span:last-child { font-size: 12px; }
+  .net-team-row .team-btn { height: 44px; padding: 0 12px; font-size: 14px; }
+  .net-room.teams .net-chars .dp-grid { --card-h: 76px; }
+  .net-settings select[data-testid='net-mode'] { max-width: 9em; }
+}
+@media (max-height: 500px) and (max-width: 760px) {
+  .net-settings fieldset { flex-wrap: wrap; } /* cinq réglages : deux rangées */
+  .net-team-row { flex: 1 0 100%; } /* à gauche : le bouton du son flotte en haut à droite */
+}

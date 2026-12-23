@@ -116,7 +116,8 @@ html.mk-mobile #hud .tm-side .tm-name { display: none; }
 .tm-confetti.droite i:not(:empty) { color: var(--team-droite); }
 @keyframes tm-fall { from { transform: none; opacity: 1; } 85% { opacity: 1; } to { transform: translate(var(--x), calc(100dvh + 40px)) rotate(var(--r)); opacity: 0; } }
 .team-results.hidden, .results-box.teams .results-table { display: none; }
-.results-box.teams { max-width: min(1080px, 96vw); }
+.results-box.teams { max-width: min(1080px, 96vw); min-width: min(980px, 96vw); box-sizing: border-box; } /* en ligne, un seul bouton : sans largeur minimale les noms seraient coupés */
+.tm-who { padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); font-weight: 800; }
 .results-box.teams h1 { font-size: clamp(24px, min(7.4dvh, 5vw), 52px); }
 .tm-line { margin: 6px 0 0; font: italic 800 clamp(13px, 2.8dvh, 20px) / 1.25 system-ui, sans-serif; color: #ffd23f; }
 .tm-line.tm-lost { margin-top: 2px; color: #fff; }
