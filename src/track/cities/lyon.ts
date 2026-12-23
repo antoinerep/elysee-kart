@@ -12,10 +12,18 @@ import * as THREE from 'three';
 import type { TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { GeometryBatch, TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
-import { buildCity } from '../props/lyon/city';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createGroundDetail, dropUndersides, keepTriangles } from '../props/common/groundDetail';
+import { splitIntoSectors } from '../props/common/sectors';
+import { weldStrips } from '../props/common/simplify';
+import { createSkyline } from '../props/common/skyline';
+import { DirectBatch, recolorTriangles } from '../props/londres/kit';
+import { buildLyonDecor, type LyonDecor } from '../props/lyon/decor';
+import { lyonSkyline } from '../props/lyon/town';
 import { Kit, PAL, editTriangles } from '../props/lyon/kit';
 import {
   BUILDER_GROUND_Y,
+  COBBLES,
   CHECKPOINTS_S,
   EMBANKMENT_WIDTH,
   ITEM_ROWS_S,
@@ -38,7 +46,7 @@ import {
   type BridgeSpan,
 } from '../props/lyon/structures';
 import { Traboule, installLyonSurfaces } from '../props/lyon/surfaces';
-import { buildLyonTerrain, type HeightField } from '../props/lyon/terrain';
+import { buildLyonTerrain, groundKind, type HeightField } from '../props/lyon/terrain';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
 import { applyLyonNight, type LyonNightInfo } from '../props/lyon/night';
 
@@ -49,15 +57,17 @@ export interface LyonFeatures {
   traboule: Traboule;
   bridges: BridgeSpan[];
   heightField: HeightField;
+  /** Ville, mobilier et passants. */
+  decor: LyonDecor;
   buildingCount: number;
   treeCount: number;
   lampCount: number;
-  /** Immeubles en rangées mitoyennes (quais, rues). */
+  /** Immeubles en rangées mitoyennes (quais, rues, pentes). */
   rowBuildingCount: number;
   /** Centres des lanternes des réverbères (halos de la variante nuit). */
   lampSpots: THREE.Vector3[];
-  /** Matériau des façades procédurales (uniforme nuit). */
-  facadeMaterial: THREE.Material;
+  /** Matériau des façades peintes (carte émissive de nuit). */
+  facadeMaterial: THREE.MeshToonMaterial;
   /** Variante « nuit — Fête des Lumières » (absent en variante normale). */
   night?: LyonNightInfo;
 }
@@ -154,8 +164,8 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   overlayMesh.receiveShadow = true;
 
   // --- Ouvrages et monuments (1 maillage), lumières (1), néons (1, animé)
-  const statics = new GeometryBatch();
-  const glow = new GeometryBatch();
+  const statics = new DirectBatch();
+  const glow = new DirectBatch();
   const neon = new GeometryBatch();
   const kit = new Kit(statics);
   const bridges = findBridges(spline);
@@ -166,8 +176,8 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   buildMonuments(kit, terrain);
   buildVieuxLyon(kit);
   kit.dispose();
-  // --- Ville (instanciée ; réverbères fusionnés dans `statics` / `glow`)
-  const city = buildCity(spline, terrain, trab, bridges, track.materials.structure, statics, glow);
+  // --- Ville : rangées, îlots, mobilier et passants (réverbères et guirlandes dans `glow`)
+  const decor = buildLyonDecor(track, terrain, trab, bridges, glow);
   const staticMesh = new THREE.Mesh(statics.build(), track.materials.structure);
   staticMesh.name = 'lyon:structures';
   staticMesh.castShadow = true;
@@ -179,9 +189,13 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   const neonMesh = new THREE.Mesh(neon.build(), neonMat);
   neonMesh.name = 'lyon:neon';
 
-  track.decor.add(groundMesh, waterMesh, overlayMesh, staticMesh, glowMesh, neonMesh, ...city.meshes);
+  track.decor.add(groundMesh, waterMesh, overlayMesh, staticMesh, glowMesh, neonMesh);
+  const skyline = createSkyline(20, -20, lyonSkyline(opts?.variant === 'night'), 1793);
+  if (skyline) track.decor.add(skyline);
   addLyonDetails(track);
   addTrabouleHints(track, trab);
+  const facadeMaterial = (track.root.getObjectByName('lyon:town') as THREE.Mesh).material as THREE.MeshToonMaterial;
+  finishMeshes(track, terrain.heightAt, decor);
 
   // Néons : la teinte tourne lentement, pulsation (projections lumineuses du tube « mode doux »)
   track.addUpdater((_dt, time) => {
@@ -193,15 +207,65 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
     traboule: trab,
     bridges,
     heightField: terrain,
-    buildingCount: city.buildingCount,
-    treeCount: city.treeCount,
-    lampCount: city.lampCount,
-    rowBuildingCount: city.rowBuildingCount,
-    lampSpots: city.lampSpots,
-    facadeMaterial: city.facadeMaterial,
+    decor,
+    buildingCount: decor.ville.maisons.length + decor.ville.filled,
+    treeCount: decor.treeCount,
+    lampCount: decor.lampCount,
+    rowBuildingCount: decor.ville.maisons.length,
+    lampSpots: decor.lampSpots,
+    facadeMaterial,
   };
-  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, city);
+  if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, { lampSpots: decor.lampSpots, facadeMaterial, facadeCount: decor.ville.maisons.length });
   return out;
+}
+
+/**
+ * Dernière passe de rendu, une fois les murs retouchés par le raccourci : bandes soudées, motifs de bitume, pavés, dalles et
+ * herbe, sols de la ville versés avec la chaussée, décor fixe avec les murs, puis découpe en secteurs. Rien ici ne touche
+ * au sol de conduite (`sampleGround`).
+ */
+function finishMeshes(track: BuiltTrack, heightAt: (x: number, z: number) => number, decor: LyonDecor): void {
+  const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
+  const { spline } = track;
+  const terrain = mesh('terrain');
+  const ground = mesh('lyon:ground');
+  const old = (s: number): boolean => s > COBBLES.s0 && s < COBBLES.s1;
+  // chaussée du Vieux-Lyon : teinte de pierre, le motif de pavés vient de la texture de sol
+  const at = new THREE.Vector3();
+  const pave = new THREE.Color(PAL.cobbleB);
+  recolorTriangles(terrain.geometry, (x, _y, z) => {
+    const pr = spline.project(at.set(x, 0, z));
+    return old(pr.t * spline.length) && Math.abs(pr.lateral) < spline.roadHalfWidth - 1.2 ? pave : null;
+  });
+  weldStrips(terrain.geometry, 24, 0.009);
+  const det = createGroundDetail();
+  det.applyTrack(terrain, spline, (s) => (old(s) ? 'sett' : 'asphalt'), (s) => (old(s) ? 'sett' : 'slab'));
+  weldStrips(ground.geometry, 40, 0.02);
+  det.applyByColor(ground, groundKind);
+  absorb(terrain, ground);
+  terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
+
+  const walls = mesh('structures');
+  const p = walls.geometry.getAttribute('position');
+  const solid: number[] = [];
+  for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
+  keepTriangles(walls.geometry, solid); // mur ouvert au passage de la traboule
+  weldStrips(walls.geometry, 24, 0.01);
+  dropUndersides(decor.statics, heightAt, 0.4);
+  absorb(walls, mesh('lyon:structures'));
+  absorb(walls, new THREE.Mesh(decor.statics, walls.material));
+  splitIntoSectors(walls, 200); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  splitIntoSectors(mesh('lyon:town'), 240, 1500);
+}
+
+/** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau) et retire `from`. */
+function absorb(into: THREE.Mesh, from: THREE.Mesh): void {
+  const g = mergeGeometries([into.geometry, from.geometry], false);
+  if (!g) throw new Error(`Lyon : maillages ${into.name} et ${from.name} incompatibles`);
+  from.removeFromParent();
+  into.geometry.dispose();
+  from.geometry.dispose();
+  into.geometry = g;
 }
 
 /** Tracé conseillé dans la traboule : de la brèche du mur à la sortie, voie droite du pilier (v = +2,2). */
