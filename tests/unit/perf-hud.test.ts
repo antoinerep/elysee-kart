@@ -39,8 +39,8 @@ describe('HUD : écritures DOM', () => {
       hud.update(1 / 60, race, 60 + (f % 7)); // FPS qui fluctue : rafraîchi à 4 Hz seulement
     }
     const perFrame = counter.writes / frames;
-    expect(perFrame).toBeGreaterThanOrEqual(1); // le chrono avance (le test mesure bien quelque chose)
-    expect(perFrame).toBeLessThan(6);
+    expect(perFrame).toBeGreaterThan(1 / 4); // le chrono avance, 20 écritures par seconde (le test mesure bien quelque chose)
+    expect(perFrame).toBeLessThan(2);
     expect(counter.log.filter((l) => l.includes('FPS')).length).toBeLessThanOrEqual(Math.ceil((frames / 60) * 4) + 1);
   });
 });
