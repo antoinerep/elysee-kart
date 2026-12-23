@@ -533,9 +533,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v12 : six pilotes de plus (Bové, Besancenot, Laguiller, Copé, Hue, Taubira) et leurs pouvoirs ; un invité plus ancien ne copierait pas les qualités de La Mutation.
  * v13 : deux pilotes de plus (Durif, Jean-Marie Le Pen) et leurs pouvoirs ; un invité plus ancien ne verrait pas la Vague de paix retenir ses objets.
  * v14 : variante « Braderie » de Lille ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas.
+ * v15 : variante « Hafengeburtstag » de Hambourg (visuelle) ; un invité plus ancien ne connaît pas ce circuit.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 14;
+export const NET_PROTOCOL_VERSION = 15;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

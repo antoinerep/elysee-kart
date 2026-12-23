@@ -43,10 +43,11 @@ import { groundKind } from '../props/hambourg/ville';
 import { buildHambourgDecor, type HambourgDecorResult } from '../props/hambourg/decor';
 import type { HambourgDetails } from '../props/hambourg/details';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
+import { installHafenfest, type HafenfestInfo } from '../props/hambourg/hafenfest';
 import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
 import { HAMBOURG_ENVIRONMENT, buildHambourgSky, type HambourgSky } from '../props/hambourg/sky';
 
-export const meta: TrackMeta = { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain'] };
+export const meta: TrackMeta = { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain', 'hafenfest'] };
 
 /** Arc de cercle échantillonné (degrés), centre (cx, cz). */
 function arc(cx: number, cz: number, r: number, a0: number, a1: number, n: number, y = 0): Array<[number, number, number]> {
@@ -217,6 +218,8 @@ export interface HambourgTrack extends BuiltTrack {
   details: HambourgDetails;
   /** Variante « sous la pluie » (absent en variante normale). */
   rain?: HambourgRainInfo;
+  /** Variante « Hafengeburtstag » (absent sinon). */
+  hafenfest?: HafenfestInfo;
   /** Ciel nordique : nuages bas low-poly (1 draw call), dérive animée. */
   sky: HambourgSky;
 }
@@ -487,6 +490,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     gantryLegLateral: GANTRY_LEG_LATERAL,
     carrierCount: carrierPaths.length,
     rain: opts?.variant === 'rain',
+    fest: opts?.variant === 'hafenfest',
   });
 
   // ------------------------------------------------------------------ Animations
@@ -564,6 +568,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     // Pluie : plafond bas et gris ardoise (les nuages ne prennent pas le brouillard).
     (sky.clouds.material as THREE.MeshBasicMaterial).color.setHex(0x7d8790);
   }
+  if (decor.fest) track.hafenfest = installHafenfest(track, decor.fest, WATER_Y, sky.clouds, decor.skyline, decor.neonMaterial);
   return track;
 }
 

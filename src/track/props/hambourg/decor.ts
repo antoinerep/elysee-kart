@@ -21,6 +21,7 @@ import { PropKit as BaseKit, placeY, triCountOf, type Rect } from './kit';
 import { buildElbphilharmonie } from './elbphilharmonie';
 import { addAlleyHintProps, type AlleyStack } from './shortcut';
 import { buildAltstadt } from './altstadt';
+import { buildHafenfest, type Hafenfest } from './hafenfest';
 import { buildHambourgDetails, type HambourgDetails } from './details';
 import { bollard, buoy, ferrisWheel, fishCrates, forklift, freighter, lighthouse, quayRail, seal, silos, tug, windjammer } from './street';
 import { HAFENCITY, HAFENSTRASSE, KAUFLEUTE, KONTOR, REEPERBAHN, SCHUPPEN, SPEICHER } from './town';
@@ -66,6 +67,8 @@ export interface HambourgDecorInput {
   carrierCount: number;
   /** Variante sous la pluie : parapluies. */
   rain: boolean;
+  /** Variante « Hafengeburtstag » : la fête du port. */
+  fest: boolean;
 }
 
 export interface HambourgDecorResult {
@@ -82,6 +85,10 @@ export interface HambourgDecorResult {
   /** Rathaus du « petit centre » (Rathausmarkt, ligne droite de départ). */
   rathausPosition: THREE.Vector3;
   /** Empreintes des bâtiments du petit centre (tests). */
+  /** Fête du port (variante « Hafengeburtstag »), sinon null. */
+  fest: Hafenfest | null;
+  /** Horizon peint (absent hors navigateur). */
+  skyline: THREE.Mesh | null;
   altstadtFootprints: Array<{ kind: string; x: number; z: number; w: number; d: number; ry: number }>;
 }
 
@@ -296,7 +303,8 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     skin.panel(placeY(cx - 26, G, z, Math.PI), -4.6, 4.6, 8, 10.2, 5.2, 'fischmarkt');
     kit.box(cx, inp.waterY - 0.3, pz, x1 - x0 + 20, 1.2, 9, 0x6c7a72);
     for (let x = x0; x <= x1; x += 30) {
-      kit.beam(new THREE.Vector3(x, 0.2, 425), new THREE.Vector3(x, -0.2, pz - 4.5), 2.2, 0x55606a);
+      // fête du port : les grands voiliers sont amarrés entre le quai et les pontons
+      if (!inp.fest) kit.beam(new THREE.Vector3(x, 0.2, 425), new THREE.Vector3(x, -0.2, pz - 4.5), 2.2, 0x55606a);
       kit.box(x, inp.waterY + 0.9, pz, 10, 3, 6, HH.stone);
       kit.gable(new THREE.Matrix4(), x, inp.waterY + 3.9, pz, 6.4, 1.8, 10.4, HH.copper, Math.PI / 2);
     }
@@ -480,6 +488,8 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
         const du = (x - al.origin.x) * al.dir.x + (z - al.origin.z) * al.dir.z;
         const dv = (x - al.origin.x) * al.right.x + (z - al.origin.z) * al.right.z;
         if (du > -4 && du < al.length + 4 && Math.abs(dv) < 7.5) continue;
+        // fête du port : côté Elbe, le quai est dégagé pour voir la flotte
+        if (inp.fest && z > 330 && spline.lateralOf(x, z) < 0) continue;
         lots.push({ x, z, d: ville.dist(x, z) });
       }
     }
@@ -737,7 +747,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   // =====================================================================================
   const Y = inp.waterY;
   const FLAGS = ['flaggeHH', 'flaggeD'] as const;
-  const details = buildHambourgDetails(track, { ville, kit, waterY: Y, rand });
+  const details = buildHambourgDetails(track, { ville, kit, waterY: Y, rand, fest: inp.fest });
 
   // --- Promenade du départ : phare, garde-corps, bittes, drapeaux, banc de sable
   ville.path([[41, -39], [92, -39]], 5.4, SOL.sable);
@@ -746,12 +756,12 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   quayRail(kit, new THREE.Vector3(-29, G, -47.4), new THREE.Vector3(115, G, -47.4));
   for (let x = -26; x < 116; x += 12) bollard(kit, ville.put(x, -46.2));
   for (const [i, x] of [-24, -10, 4, 18].entries()) {
-    mast(kit, skin, ville.put(x, -44), 9, FLAGS[i % 2]);
+    mast(kit, skin, ville.put(x, -44), 9, FLAGS[inp.fest ? 0 : i % 2]);
     ville.reserveDisk(x, -44, 0.6);
   }
-  for (const x of [-22, -4, 14]) flowerBed(kit, ville.put(x, -30), 6, 1.4, [0xe8486a, 0xf6cf3a, 0xffffff]);
-  for (const x of [-22, -4, 14]) ville.reserve(rect(x - 3, -31, x + 3, -29));
-  for (const [x, z] of [[-13, -34], [5, -35], [20, -36], [34, -28]] as const) {
+  if (!inp.fest) for (const x of [-22, -4, 14]) flowerBed(kit, ville.put(x, -30), 6, 1.4, [0xe8486a, 0xf6cf3a, 0xffffff]);
+  if (!inp.fest) for (const x of [-22, -4, 14]) ville.reserve(rect(x - 3, -31, x + 3, -29));
+  if (!inp.fest) for (const [x, z] of [[-13, -34], [5, -35], [20, -36], [34, -28]] as const) {
     beerTable(kit, ville.put(x, z), 0, 0, [0xc8232c, 0xf6cf3a, 0x2f8a9a][Math.abs(x) % 3]);
     ville.reserveDisk(x, z, 1.4);
   }
@@ -759,11 +769,14 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   cart(kit, skin, ville.frame(sAt(104, 1), -(W + 6)), 'brezeln', 0xf2b84a);
 
   // --- Bassin : voilier-musée, cargo, remorqueurs, bouées
-  windjammer(kit, placeY(4, Y, -56, PI / 2));
-  freighter(kit, placeY(300, Y, -150, -PI / 2 + 0.25), 150, 24, 0x2f5f8a, HH.containers, rand);
-  tug(kit, placeY(212, Y, -128, -1.1), 0x24384a, 0xd8343a);
+  // (fête du port : grands voiliers à leur place, cf. hafenfest.ts)
+  if (!inp.fest) {
+    windjammer(kit, placeY(4, Y, -56, PI / 2));
+    freighter(kit, placeY(300, Y, -150, -PI / 2 + 0.25), 150, 24, 0x2f5f8a, HH.containers, rand);
+    tug(kit, placeY(212, Y, -128, -1.1), 0x24384a, 0xd8343a);
+  }
   tug(kit, placeY(66, Y, -130, 1.9), 0x2f6f5a, 0xf2b84a);
-  for (const [i, [x, z]] of ([[60, -86], [92, -156], [206, -86], [30, -120]] as const).entries()) buoy(kit, placeY(x, Y, z, 0), i % 2 ? 0x2f9a5a : 0xd8343a);
+  for (const [i, [x, z]] of ([[60, -86], [92, -156], [206, -86], [30, -120]] as const).entries()) if (!inp.fest || z < -150) buoy(kit, placeY(x, Y, z, 0), i % 2 ? 0x2f9a5a : 0xd8343a);
 
   // --- Canaux : barques amarrées et pontons
   for (const [i, [x, z]] of ([[112, 108.2], [92, 112.4], [186, 107.6], [236, 112.6], [262, 107.8], [96, 268.4], [58, 264.4], [186, 265], [246, 268.2]] as const).entries()) barge(kit, placeY(x, Y + 0.1, z, i % 2 ? PI / 2 : -PI / 2), [0x2f6f5a, 0x23486f, 0xa8382e][i % 3], [0xf6cf3a, 0xf7f3e6, 0x7cc4c0][i % 3], 14, i % 3 === 1);
@@ -795,14 +808,16 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     ville.reserveDisk(x, z, 1.4);
   }
   // Elbe : cargo à quai sous les portiques, vraquier à l'ancre, remorqueurs, bouées
-  freighter(kit, placeY(-232, Y, 438.5, PI / 2), 150, 23, 0x23384f, HH.containers, rand);
+  if (!inp.fest) freighter(kit, placeY(-232, Y, 438.5, PI / 2), 150, 23, 0x23384f, HH.containers, rand);
   freighter(kit, placeY(-60, Y, 575, PI / 2), 120, 20, 0x2f7f6a, null, rand);
-  tug(kit, placeY(-122, Y, 446, PI / 2 + 0.2), 0x2f5f8a, 0xf2b84a);
-  tug(kit, placeY(134, Y, 452, -PI / 2), 0x24384a, 0xd8343a);
-  tug(kit, placeY(-98, Y, 433, -PI / 2), 0x2f6f5a, 0xd8343a);
+  if (!inp.fest) {
+    tug(kit, placeY(-122, Y, 446, PI / 2 + 0.2), 0x2f5f8a, 0xf2b84a);
+    tug(kit, placeY(134, Y, 452, -PI / 2), 0x24384a, 0xd8343a);
+    tug(kit, placeY(-98, Y, 433, -PI / 2), 0x2f6f5a, 0xd8343a);
+  }
   for (const [i, [x, z]] of ([[-70, 462], [120, 505], [-20, 512], [-150, 480]] as const).entries()) buoy(kit, placeY(x, Y, z, 0), i % 2 ? 0x2f9a5a : 0xd8343a);
   // bassin du Köhlbrand
-  freighter(kit, placeY(-515, Y, 184, PI / 2), 104, 18, 0xa84a38, HH.containers, rand);
+  if (!inp.fest) freighter(kit, placeY(-515, Y, 184, PI / 2), 104, 18, 0xa84a38, HH.containers, rand);
   tug(kit, placeY(-374, Y, 178, -PI / 2), 0x24384a, 0xf2b84a);
   tug(kit, placeY(-352, Y, 194, PI / 2), 0x2f6f5a, 0xd8343a);
 
@@ -820,6 +835,8 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   void lifts;
   ville.street([-104, 412], [-34, 412], 12, N, { style: SCHUPPEN });
   ville.street([-34, 360], [-104, 360], 12, S, { style: SCHUPPEN });
+
+  const fest = inp.fest ? buildHafenfest({ track, ville, kit, neon, waterY: Y, rand }) : null;
 
   // --- Mobilier et passants le long des trottoirs
   const walks: ReadonlyArray<readonly [CrowdZone, number, number, 1 | -1, number, number]> = [
@@ -862,7 +879,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   ville.fans('hafen', sAt(-150, 322), sAt(-330, 322), -1, 12, { cloth: 0xff8a1f, hair: 0xf6cf3a });
 
   // --- Arbres : promenade, place, quais, rues
-  for (let x = -30; x < 40; x += 9) ville.tree(x, -25, 0.95);
+  if (!inp.fest) for (let x = -30; x < 40; x += 9) ville.tree(x, -25, 0.95);
   for (let x = 98; x < 116; x += 8) ville.tree(x, -32, 0.95);
   for (const x of [19, 59]) for (let z = 22; z < 58; z += 9) ville.tree(x, z + 4, 0.9);
   for (let x = -14; x < 166; x += 10) ville.tree(x, 376 + (x % 3), 1.1);
@@ -925,6 +942,8 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     elbphiPosition: elbphiPos,
     michelPosition: michelPos,
     rathausPosition: altstadt.rathaus,
+    fest,
+    skyline: horizon,
     altstadtFootprints: altstadt.footprints,
     ville,
     details,

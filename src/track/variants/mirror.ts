@@ -168,6 +168,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
       crowd(raceTime, pts, n);
     };
   }
+  if (base.updateShow) out.updateShow = base.updateShow.bind(base);
   out.update = (dt: number, time: number): void => {
     base.update?.(dt, time);
     syncObstacles();
