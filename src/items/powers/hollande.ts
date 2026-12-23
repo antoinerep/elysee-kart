@@ -49,7 +49,7 @@ function curve(): THREE.BufferGeometry {
 
 /** Axes d'un graphique. */
 function axes(): THREE.BufferGeometry {
-  return merge([box(0.09, 1.9, 0.08, 0x232a3d, -1.2, 0, 0.05), box(2.5, 0.09, 0.08, 0x232a3d, 0, -0.95, 0.05), box(2.6, 2.05, 0.04, 0xf4f1e6, 0, 0, 0.12)]);
+  return merge([box(0.09, 1.9, 0.08, 0x232a3d, -1.2, 0, 0.05), box(2.5, 0.09, 0.08, 0x232a3d, 0, -0.95, 0.05), box(2.6, 2.05, 0.04, 0xf4f1e6, 0, 0, -0.14)]);
 }
 
 export const hollande: PowerDef = {
@@ -88,15 +88,20 @@ export const hollande: PowerDef = {
       // Bascule : la courbe tombe pendant l'attente, puis se retourne d'un coup.
       const flip = clamp01((d.age - I.SIG_COURBE_DELAY) / 0.2);
       const beat = 1 + 0.08 * Math.max(0, Math.sin(d.age * Math.PI * 4)) * (1 - flip);
-      boards.put(me.x, me.y + 3.2, me.z, me.yaw + Math.PI, s * 0.62);
-      curves.put(me.x, me.y + 3.2, me.z, me.yaw + Math.PI, s * 0.62 * beat, undefined, undefined, Math.PI * flip);
+      // À côté du kart : au-dessus, l'étiquette et la bulle du pilote cacheraient le graphique.
+      const mx = me.x - Math.cos(me.yaw) * 2.1;
+      const mz = me.z + Math.sin(me.yaw) * 2.1;
+      boards.put(mx, me.y + 1.3, mz, me.yaw + Math.PI, s * 0.75);
+      curves.put(mx, me.y + 1.3, mz, me.yaw + Math.PI, s * 0.75 * beat, undefined, undefined, Math.PI * flip);
       curves.tint(flip > 0.5 ? GREEN : RED);
       const p = e.targetId >= 0 ? d.pose(e.targetId) : null;
       if (!p) return;
-      boards.put(p.x, p.y + 3.4, p.z, p.yaw + Math.PI, s * 0.8);
-      curves.put(p.x, p.y + 3.4, p.z, p.yaw + Math.PI, s * 0.8 * beat);
+      const px = p.x - Math.cos(p.yaw) * 2.5;
+      const pz = p.z + Math.sin(p.yaw) * 2.5;
+      boards.put(px, p.y + 1.5, pz, p.yaw + Math.PI, s * 1.05);
+      curves.put(px, p.y + 1.5, pz, p.yaw + Math.PI, s * 1.05 * beat);
       curves.tint(RED);
-      marks.put(p.x, p.y + 0.12, p.z, d.time, 2.4 - 0.8 * clamp01(d.age / I.SIG_COURBE_DELAY));
+      marks.put(p.x, p.y + 0.12, p.z, d.time, 3.4 - 1.2 * clamp01(d.age / I.SIG_COURBE_DELAY));
       marks.tint(RED);
     };
   },

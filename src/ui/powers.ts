@@ -304,7 +304,7 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   },
   poutou: {
     family: 'defense',
-    action: `intouchable ${fmtS(I.SIG_PHOTO_TIME)} : pièges, tirs et ralentissements te traversent`,
+    action: `ni piège, ni tir, ni ralentissement pendant ${fmtS(I.SIG_PHOTO_TIME)}`,
     tirade: '« Ce t-shirt, je le mets tout le temps. »',
   },
   boutin: {

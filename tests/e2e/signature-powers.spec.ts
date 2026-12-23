@@ -15,7 +15,7 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   arthaud: { t: 0.3, rivals: [[-14, 2]] },
   merz: { t: 1.2, rivals: [[14, 1]] },
   hollande: { t: 1.3, rivals: [[14, 1.5]] },
-  poutou: { t: 0.5, rivals: [[10, 2.5]] },
+  poutou: { t: 0.12, rivals: [[10, 2.5]] },
   boutin: { t: 0.5, rivals: [[-18, 2]] },
   lassalle: { t: 0.4, rivals: [[8, 2.5], [10, -2.5]] },
   cheminade: { t: 0.4, rivals: [[8, 2.5], [10, -2.5]] },

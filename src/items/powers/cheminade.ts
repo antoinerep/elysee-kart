@@ -48,7 +48,7 @@ export const cheminade: PowerDef = {
   view(kit) {
     const moons = kit.batch('luneMoons', moon(), kit.toon, 8);
     const dust = kit.batch('luneDust', merge([part(new THREE.DodecahedronGeometry(1, 0), 0xc3c8d2)]), kit.toon, 8 * DUST + 24 * 4);
-    const waves = kit.batch('luneWaves', sector(Math.PI, 0.55, 0x2a3040, 0xdfe6f5, 40), kit.glow, 8, true);
+    const waves = kit.batch('luneWaves', sector(Math.PI, 0.78, 0x10131a, 0x8f9bb5, 40), kit.glow, 8, true);
     return (e, d) => {
       const p = d.pose(e.part === WAVE ? e.ownerId : e.targetId);
       if (!p) return;
@@ -70,7 +70,7 @@ export const cheminade: PowerDef = {
       moons.put(p.x - fz * 2, p.y + 1.6 + u * 1.1, p.z + fx * 2, p.yaw + Math.PI, 0.7 * popScale(d.age, e.life, 0.15, 0.2));
       const R = 1 + (I.SIG_LUNE_RADIUS - 1) * (1 - (1 - u) * (1 - u));
       waves.put(p.x, p.y + 0.14, p.z, 0, R);
-      waves.tint(0xcfd8ee, clamp01((e.life - d.age) / (e.life * 0.6)));
+      waves.tint(0xcfd8ee, 0.6 * clamp01((e.life - d.age) / (e.life * 0.6)));
       for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
         dust.put(p.x + Math.cos(a) * R, p.y + 0.2 + Math.sin(u * Math.PI) * (0.5 + (i % 3) * 0.3), p.z + Math.sin(a) * R, a, Math.max(0.01, 0.24 * (1 - u * 0.7) * popScale(d.age, e.life, 0.05, 0.3)));
