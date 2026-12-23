@@ -566,7 +566,7 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
 
 ### 6.1 Grands Prix (M4)
 
-Douze circuits, cinq Grands Prix. **Barème inchangé** : de la 1re à la 8e place, **15, 12, 10, 8, 6, 4, 2, 1** points. En cas d'égalité : meilleure place sur la **dernière course** du Grand Prix, puis temps cumulé. Podium avec confettis aux couleurs de la coupe.
+Douze circuits dans cinq Grands Prix ; **La Chambre** (§7.10) reste hors coupe. **Barème inchangé** : de la 1re à la 8e place, **15, 12, 10, 8, 6, 4, 2, 1** points. En cas d'égalité : meilleure place sur la **dernière course** du Grand Prix, puis temps cumulé. Podium avec confettis aux couleurs de la coupe.
 
 | Grand Prix | Courses (dans l'ordre) | Durée ≈ | Déblocage | Récompense |
 |---|---|---|---|---|
@@ -585,7 +585,7 @@ Douze circuits, cinq Grands Prix. **Barème inchangé** : de la 1re à la 8e pla
 - **Paris en finale du Sommet et du Tour d'Europe.** La course finit devant l'Élysée, thème du jeu : « le second tour se joue à Paris ». C'est aussi la capitale qui accueille le sommet, ce qui justifie sa place dans la coupe européenne.
 - **Sessions courtes.** Deux coupes de 9 à 12 minutes (≈ 25 m/s de moyenne, 3 tours) pour jouer vite, un Tour d'Europe d'environ 21 minutes pour le défi complet.
 
-Les courses simples et le contre-la-montre restent accessibles sur tous les circuits du registre (`src/track/registry.ts` : 12 circuits plus le circuit d'essai) ; M3 n'a pas de Grand Prix. Les six circuits ajoutés après coup ont leurs deux coupes (décision PO du 2026-12-23) : chaque circuit est dans une et une seule coupe de trois courses. Le Tour d'Europe garde ses six villes d'origine.
+Les courses simples et le contre-la-montre restent accessibles sur tous les circuits du registre (`src/track/registry.ts` : 13 circuits plus le circuit d'essai) ; M3 n'a pas de Grand Prix. Les six circuits ajoutés après coup ont leurs deux coupes (décision PO du 2026-12-23) : chaque circuit est dans une et une seule coupe de trois courses. Le Tour d'Europe garde ses six villes d'origine.
 
 **Constantes (`physics/tuning.ts`, code `src/grandprix/`)**
 
@@ -743,6 +743,7 @@ Référence : `docs/SHORTCUTS.md` (méthode, essais, décisions des bots). Mesur
 | Londres | Mews Shortcut | 1,51 s | — |
 | Venise | Calle stretta | 1,36 s | — |
 | Repas présidentiel | Sous la baguette | 1,12 s | 2 dalles |
+| La Chambre | Sous le lit | 1,70 s | 1 pad de 8 m avant la sortie |
 
 **Exception de Marseille.** Le plafond de 2,0 s est dépassé de 0,40 s. Sans pad assez long, le passage faisait perdre du temps à un expert (−0,52 s en Élysée) ; avec, il lui rapporte +0,21 s. **Exception conservée** avec le vol plané, qui se joue bien avant sur le tour. À Monistrol, l'expert passe de −0,13 à +0,53 s. Au Repas présidentiel, la baguette lui rapporte +1,19 s. Un pad de raccourci suit les mêmes règles qu'un pad de piste (§3.5). Politique de prise par les bots : §6.0.
 
@@ -931,6 +932,33 @@ Code : `src/track/cities/repas.ts`, `src/track/props/repas/`. Les karts, minuscu
 | Convives | Bustes géants de dirigeants caricaturés, qui suivent la course du regard. Décor non jouable, sans drapeau ni symbole ; caricature de leurs attitudes publiques, selon les garde-fous du §1. _Exception à la règle « aucun personnage » du §7, propre à ce circuit._ |
 
 Zone de vol plané détaillée au §15.6.
+
+### 7.10 La Chambre — chambre d'enfant (M7), 1,34 km
+
+Fiche complète : `docs/circuit-chambre.md`. Code : `src/track/cities/chambre.ts`, `src/track/props/chambre/`. Même échelle que le Repas (1 cm réel ≈ 0,6 m). Demi-largeur de route 8 m, murs à 11 m, pente au plus 11,6 %. **Hors coupe**, variante miroir seulement. Musique provisoire : « Valse du banquet » ; la musique propre au circuit et la variante de nuit viendront plus tard.
+
+| # | Séquence | Détail |
+|---|---|---|
+| 1 | **Tapis-circuit** (départ) | Arche en cubes, pad, demi-tour R 25, boîtes ×5 |
+| 2 | **La règle** | Montée au bureau (12 m), pad, un grand chiffre tous les 10 m |
+| 3 | **Bureau** | Virage de la lampe R 30, boîtes ×4, slalom entre crayons et cahiers (piliers solides), pad |
+| 4 | **Vol plané** | Tremplin sur toute la largeur (`CHAMBRE_LAUNCH_UP_GLIDE` = 15), vide de 38 m, arrivée sur le lit (8 m) ; affiches de campagne sur le mur, réveil « 49.3 » en face, qui sonne à l'arrivée des karts |
+| 5 | **Lit** | Virage de l'oreiller R 30 : l'extérieur freine (vitesse ×0,8, grip 0,9) ; saut du matelas (11) puis deux plis de couette (4,5) en descente |
+| 6 | **Tour du lit-tiroir**, au sol | Boîtes ×5 et ×4 ; entrée du passage secret à droite dans le premier virage |
+| 7 | **Étagère couchée** | Livre ouvert en tremplin (5,5), bande roulante de 11 m, tranches de livres hors-piste, quatre serre-livres solides |
+
+| Mesure (2026-12-23) | Valeur |
+|---|---|
+| Tour en 100cc, 8 bots | ≈ 46 s en course ; 42 à 46 s seul |
+| Tour lancé seul, 50cc / 150cc / Élysée | 51 à 53 s / 37 s / 34 s |
+| Vol neutre / piqué / redressé | 3,4 à 3,7 s / 1,9 à 2,1 s / 3,9 s ; posé entre 57 et 129 m du pied (réception : 55 à 132 m) |
+| Ligne risquée du vol (à gauche, 3 anneaux, 6 pièces) | +0,23 s (50cc) à +0,43 s (Élysée) |
+| Passage « Sous le lit » (148 m au lieu de 208 m, grip 0,85, vitesse ×0,9) | 1,70 s sans drift ; +0,16 s pour un expert Élysée |
+| Rendu, 8 karts | 78 draw calls au plus, 60 images/s ; décor ≈ 125 k triangles |
+
+**Écarts avec la fiche** : les deux bouts sud sont allongés (tapis et tour du lit), sinon le tour durait 36 s en 100cc ; le passage suit une courbe douce au lieu d'une ligne droite et reçoit le turbo de réserve ; le livre ouvert est moins haut (0,65 m) et les serre-livres sont reculés, pour qu'un kart en boost retombe avant eux.
+
+**Chute dans le vide** : un kart qui tombe entre le bureau et le lit repart sur le bureau, avant le tremplin.
 
 ---
 
@@ -1370,7 +1398,7 @@ Référence : `README.md` (sections « Qui sommes-nous ? », « Que du second de
 
 ## 15. Vol plané — le Parachute doré (2026-12-22)
 
-**État : développé sur Monistrol, Marseille et le Repas présidentiel. Reste la validation QA et l'essai du PO (§15.9).** Les valeurs ci-dessous sont celles du code au 2026-12-22 : constantes `GLIDE_*` de `src/physics/tuning.ts`, formules dans `src/physics/glide.ts`, réglages de zone dans les fichiers de circuit.
+**État : développé sur Monistrol, Marseille, le Repas présidentiel et La Chambre (§7.10). Reste la validation QA et l'essai du PO (§15.9).** Les valeurs ci-dessous sont celles du code au 2026-12-22 : constantes `GLIDE_*` de `src/physics/tuning.ts`, formules dans `src/physics/glide.ts`, réglages de zone dans les fichiers de circuit.
 
 ### 15.1 Intention
 

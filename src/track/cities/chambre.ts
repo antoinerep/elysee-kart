@@ -222,7 +222,7 @@ export function createChambreTrack(): ChambreTrack {
   const corridor = installShortcutCorridor(track, { path: shortcutPath, entryT, exitT, surface: 'dirt', ...CHAMBRE_SHORTCUT, pads: CHAMBRE_SHORTCUT_PADS });
 
   // ------------------------------------------------------------------ Habillage et décor
-  skinTrack(track, [-141, -111]);
+  skinTrack(track, [-141, -111], SAMPLES);
   const dressed = buildChambreDecor({ track, footS: jumpT * L, landing: CHAMBRE_LANDING, corridor });
   track.addUpdater((dt, time) => dressed.update(dt, time));
 

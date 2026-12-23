@@ -22,7 +22,7 @@ const k = {
 const toys = TOYS.map(C);
 
 /** Zones de la piste (abscisses de début, m) dans l'ordre du tour ; la dernière boucle sur la première. */
-export function skinTrack(track: BuiltTrack, lamp: readonly [number, number]): void {
+export function skinTrack(track: BuiltTrack, lamp: readonly [number, number], rows: number): void {
   const spline = track.spline;
   const L = track.length;
   const p = new THREE.Vector3();
@@ -55,8 +55,13 @@ export function skinTrack(track: BuiltTrack, lamp: readonly [number, number]): v
   });
   filterTriangles(structures.geometry, (x, _y, z) => !inVoid(x, z));
 
+  // Abscisse ramenée au milieu de sa rangée de maille : les deux triangles d'une même case ont la même couleur.
+  const row = L / rows;
+  const rowS = (x: number, z: number): number => (Math.floor(sOf(x, z) / row) + 0.5) * row;
+  const sRuler = sOf(-150, 45);
+
   recolorTriangles(terrain.geometry, (x, _y, z) => {
-    const s = sOf(x, z);
+    const s = rowS(x, z);
     const lat = spline.lateralOf(x, z);
     const a = Math.abs(lat);
     const zone = zoneAt(s);
@@ -71,7 +76,7 @@ export function skinTrack(track: BuiltTrack, lamp: readonly [number, number]): v
         return k.rug;
       case 'regle': {
         // Graduations : un trait par mètre au bord, un grand trait tous les 5 m en travers
-        const u = 45 - z;
+        const u = s - sRuler;
         if (a < 6.8) return ((u % 10) + 10) % 10 < 0.8 ? k.ink : k.ruler;
         if (a < 8) return Math.floor(u / 0.75) % 2 === 0 ? k.ink : k.ruler;
         return k.ruler;

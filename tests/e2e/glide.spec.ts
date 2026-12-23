@@ -108,7 +108,7 @@ test('écran partagé : J1 et J2 volent en même temps', async ({ page }) => {
 });
 
 // Repas : ses vrais anneaux et son tremplin de vol (index repéré sur le circuit).
-for (const [trackId, rampIndex] of [['test', 0], ['marseille', 0], ['monistrol', 0], ['repas', -1]] as const)
+for (const [trackId, rampIndex] of [['test', 0], ['marseille', 0], ['monistrol', 0], ['repas', -1], ['chambre', 0]] as const)
   test(`8 karts en vol sur ${trackId} : moins de 150 draw calls`, async ({ page }) => {
     let ramp: number = rampIndex;
     const errors = await load(page);
