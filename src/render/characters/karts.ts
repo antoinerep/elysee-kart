@@ -1,5 +1,5 @@
 /**
- * Carrosseries personnalisées des 28 karts (DESIGN §4.2, colonne « Kart »).
+ * Carrosseries personnalisées des 30 karts (DESIGN §4.2, colonne « Kart »).
  * Repère châssis identique à render/KartModel : avant = +Z, roues de rayon 0.32 centrées à y = 0.32,
  * plancher ≈ 0.38, assise du pilote en (0, 0.5, -0.32), volant en (0, 0.8, 0.42).
  */
@@ -63,7 +63,7 @@ function tub(b: PartBuilder, S: ShapeParams, body: number, side: number, bumperF
   for (const s of [-1, 1]) b.box(side, 0.2, 0.18, S.length * 0.66, s * (hw + 0.07), 0.42, 0.05);
 }
 
-// ───────────────────────────── 28 karts ─────────────────────────────
+// ───────────────────────────── 30 karts ─────────────────────────────
 // Teinte de parti = `c` (CharacterDef.colors, DESIGN §4.3). Les hex codés en dur ne servent qu'aux détails neutres
 // (pneus, vitres, chrome, bois, fromage…) ou aux emblèmes non partisans (Europe, tricolore, tatami).
 
@@ -1010,6 +1010,127 @@ const dupontaignan: KartBuilderFn = (b, S, c) => {
   }
 };
 
+/** Bac évasé (ouvert en haut) : grand et petit rectangles [largeur, longueur] en haut et en bas. */
+function trough(b: PartBuilder, color: number, top: readonly [number, number], low: readonly [number, number], y0: number, y1: number, z: number): void {
+  const p: number[] = [];
+  const at = ([w, l]: readonly [number, number], y: number, k: number): number[] => [(k === 0 || k === 3 ? -1 : 1) * (w / 2), y, (k < 2 ? 1 : -1) * (l / 2)];
+  for (let k = 0; k < 4; k++) {
+    const [a, c, d, e] = [at(low, y0, k), at(low, y0, (k + 1) % 4), at(top, y1, (k + 1) % 4), at(top, y1, k)];
+    p.push(...a, ...c, ...d, ...a, ...d, ...e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  b.add(g, color, 0, 0, z);
+  b.box(color, low[0], 0.04, low[1], 0, y0, z);
+}
+
+/** Tondelier : brouette-potager, bac vert anis plein de terre, salades, fanes de carottes, poireaux, brancards ; veste de rechange sur un cintre. */
+const tondelier: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const leaf = 0x4fae3a;
+  const pale = 0xb9ec6a;
+  const wood = 0xc08a4e;
+  // Bac, rebord roulé, renforts, terre
+  trough(b, c.body, [1.42, 2.55], [0.98, 1.95], 0.36, 0.76, 0.05);
+  b.box(0x7dbd1f, 1.0, 0.1, 1.7, 0, 0.4, 0.05);
+  for (const s of [-1, 1]) {
+    b.box(0xc6f26e, 0.09, 0.08, 2.63, s * 0.71, 0.77, 0.05);
+    for (const z of [-0.45, 0.5]) b.box(0x7dbd1f, 0.05, 0.4, 0.08, s * 0.63, 0.56, z, 0, 0, -s * 0.5);
+    // Brancards en bois : ils longent le bac et dépassent à l'arrière
+    b.limb(wood, 0.045, s * 0.5, 0.33, 1.25, s * 0.56, 0.4, -1.1, 6);
+    b.limb(wood, 0.045, s * 0.56, 0.4, -1.1, s * 0.62, 0.68, -1.75, 6);
+    b.limb(0x2f7d2b, 0.058, s * 0.6, 0.6, -1.56, s * 0.63, 0.73, -1.87, 7);
+    b.limb(METAL, 0.03, s * 0.5, 0.4, -0.95, s * 0.5, 0.12, -1.2, 5); // béquilles
+  }
+  for (const [z, w] of [[1.32, 1.5], [-1.22, 1.5]]) b.box(0xc6f26e, w, 0.08, 0.09, 0, 0.77, z);
+  b.box(c.accent, 1.3, 0.05, 0.72, 0, 0.72, 0.92);
+  b.box(c.accent, 1.3, 0.05, 0.42, 0, 0.72, -0.98);
+  for (const s of [-1, 1]) {
+    b.box(c.accent, 0.36, 0.05, 1.4, s * 0.48, 0.72, -0.1);
+    b.box(0x46301c, 0.04, 0.34, 1.4, s * 0.33, 0.55, -0.1); // parois du trou où elle est assise
+  }
+  b.box(0x46301c, 0.66, 0.34, 0.04, 0, 0.55, 0.6);
+  for (let i = 0; i < 6; i++) b.sphere(0x6d482b, 0.075, -0.5 + i * 0.2, 0.745, 1.17 - (i % 2) * 0.1, 1.2, 0.5, 1, 5, 3);
+  // Petite roue de brouette, décorative, tenue par une fourche
+  b.torus(DARK, 0.2, 0.06, 5, 14, 0, 0.27, hl + 0.55, 0, PI / 2);
+  b.cyl(0xc6f26e, 0.15, 0.15, 0.05, 10, 0, 0.27, hl + 0.55, 0, 0, PI / 2);
+  b.cyl(METAL, 0.04, 0.04, 0.26, 6, 0, 0.27, hl + 0.55, 0, 0, PI / 2);
+  for (const s of [-1, 1]) b.limb(wood, 0.04, s * 0.12, 0.27, hl + 0.55, s * 0.3, 0.45, 1.1, 5);
+  // Deux salades devant
+  for (const s of [-1, 1]) {
+    const [x, z] = [s * 0.33, 1.02];
+    b.sphere(pale, 0.14, x, 0.86, z, 1, 0.9, 1, 8, 5);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * 2 * PI;
+      b.sphere(i % 2 ? leaf : 0x86d14a, 0.13, x + Math.sin(a) * 0.15, 0.81, z + Math.cos(a) * 0.15, 1, 0.75, 1, 6, 4);
+    }
+  }
+  // Quatre carottes sur les flancs : un bout d'orange, fanes en éventail
+  for (const s of [-1, 1])
+    for (const z of [0.42, 0.05]) {
+      const x = s * 0.55;
+      b.cyl(0xff8a2a, 0.055, 0.045, 0.08, 7, x, 0.77, z);
+      for (const [dx, dz] of [[0, 0], [0.09, 0.03], [-0.08, 0.05], [0.02, -0.09]]) b.cone(leaf, 0.032, 0.24, 4, x + dx * 0.7, 0.9, z + dz * 0.7, dz * 3, 0, -dx * 3);
+    }
+  // Trois poireaux dressés à l'arrière gauche : fût blanc, feuilles en éventail
+  for (const [x, z, h] of [[0.6, -1.08, 0.5], [0.41, -1.12, 0.42], [0.5, -0.9, 0.58]]) {
+    b.cyl(0xf6f7ea, 0.055, 0.065, h, 8, x, 0.74 + h / 2, z);
+    b.cyl(0xa9d977, 0.06, 0.055, 0.14, 8, x, 0.78 + h, z);
+    for (const a of [-0.5, 0, 0.5]) b.add(new THREE.ConeGeometry(0.065, 0.4, 4), 0x2f8f45, x + a * 0.2, 0.98 + h, z, 0, 0, -a, 1, 1, 0.45);
+  }
+  // Veste de rechange sur un cintre, à gauche
+  const [jx, jz, jy] = [0.98, -0.42, 1.2];
+  b.limb(METAL, 0.024, 0.68, 0.76, jz, 0.74, 1.62, jz, 5);
+  b.limb(METAL, 0.024, 0.74, 1.62, jz, jx + 0.04, 1.62, jz, 5);
+  b.add(new THREE.TorusGeometry(0.045, 0.012, 4, 8, PI * 1.4), METAL, jx, 1.56, jz, 0, 0, -0.6);
+  b.limb(wood, 0.022, jx - 0.2, jy + 0.21, jz, jx, jy + 0.3, jz, 5);
+  b.limb(wood, 0.022, jx + 0.2, jy + 0.21, jz, jx, jy + 0.3, jz, 5);
+  b.add(new THREE.CylinderGeometry(0.2, 0.25, 0.5, 8), c.driver, jx, jy, jz, 0, 0, 0, 1, 1, 0.42);
+  b.sphere(c.driver, 0.2, jx, jy + 0.23, jz, 1.05, 0.35, 0.44, 8, 5);
+  for (const s of [-1, 1]) {
+    b.limb(c.driver, 0.062, jx + s * 0.2, jy + 0.2, jz, jx + s * 0.29, jy - 0.16, jz, 6);
+    for (const f of [-1, 1]) b.box(0x2cbf5c, 0.12, 0.12, 0.02, jx + s * 0.11, jy - 0.11, jz + f * 0.1);
+  }
+  for (const f of [-1, 1]) b.box(0x178a3d, 0.025, 0.42, 0.02, jx, jy - 0.02, jz + f * 0.1);
+};
+
+/** Joly : « la Monture », paire de lunettes géante ; deux cercles verts devant les roues avant, pont en travers du capot, branches le long des flancs. */
+const joly: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const deep = 0x0fa03b;
+  const light = 0xe9fdf0;
+  // Coque menthe, tout en rondeurs
+  b.add(new THREE.CapsuleGeometry(0.46, 1.1, 4, 12), c.body, 0, 0.5, -0.08, PI / 2, 0, 0, 1.06, 1, 0.5);
+  b.sphere(c.body, 0.44, 0, 0.55, 0.92, 0.95, 0.62, 1.05, 12, 6);
+  for (const s of [-1, 1]) {
+    b.add(new THREE.CapsuleGeometry(0.09, 0.85, 2, 7), light, s * 0.47, 0.66, -0.3, PI / 2);
+    b.box(c.accent, 0.03, 0.05, 1.0, s * 0.555, 0.55, -0.28);
+  }
+  b.box(light, 0.12, 0.03, 0.7, 0, 0.83, 0.92, 0.12);
+  // Cercles, liseré clair, pont
+  const z = hl + 0.2;
+  for (const s of [-1, 1]) {
+    const x = s * 0.58;
+    b.torus(c.accent, 0.4, 0.075, 6, 20, x, 0.5, z);
+    b.torus(light, 0.4, 0.024, 3, 20, x, 0.5, z + 0.07);
+    // Charnière, branche le long du flanc, crochet derrière la roue arrière
+    b.box(c.accent, 0.1, 0.15, 0.16, s * 0.97, 0.66, z - 0.05);
+    b.limb(c.accent, 0.045, s * 0.97, 0.68, z - 0.06, s * 0.98, 0.76, -0.75, 6);
+    b.limb(c.accent, 0.045, s * 0.98, 0.76, -0.75, s * 0.93, 0.68, -1.05, 6);
+    b.limb(c.accent, 0.05, s * 0.93, 0.68, -1.05, s * 0.84, 0.44, -1.27, 6);
+    b.sphere(deep, 0.075, s * 0.83, 0.41, -1.29, 1, 1.2, 1, 6, 4);
+    for (const [bz, by] of [[0.18, 0.725], [-0.62, 0.755]]) b.limb(deep, 0.026, s * 0.5, 0.64, bz, s * 0.97, by, bz, 4); // attaches
+  }
+  b.add(new THREE.TorusGeometry(0.17, 0.07, 6, 9, PI), c.accent, 0, 0.6, z);
+  b.add(new THREE.TorusGeometry(0.34, 0.055, 5, 12, PI), c.accent, 0, 0.55, 0.62, 0, 0, 0, 1.24, 0.98, 1); // arceau sur le capot
+  // Arrière : deux feux ronds, comme deux verres, et leur pont
+  for (const s of [-1, 1]) {
+    b.torus(c.accent, 0.15, 0.035, 4, 14, s * 0.21, 0.6, -hl - 0.12);
+    b.cyl(0xffd9d2, 0.13, 0.13, 0.06, 12, s * 0.21, 0.6, -hl - 0.09, PI / 2);
+  }
+  b.box(c.accent, 0.12, 0.05, 0.06, 0, 0.64, -hl - 0.13);
+};
+
 /** Karts dont la caisse est une coque fermée : pas de plancher sombre dessous. */
 export const KART_HULLS: ReadonlySet<string> = new Set(['washington', 'sarkozy', 'bayrou']);
 
@@ -1056,6 +1177,8 @@ export const KART_BUILDERS: Record<string, KartBuilderFn> = {
   pecresse,
   hamon,
   dupontaignan,
+  tondelier,
+  joly,
 };
 
 const TURBINE_WHITE = 0xf2f2f2;

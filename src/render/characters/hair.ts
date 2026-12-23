@@ -18,6 +18,8 @@ export interface HairShape {
   /** Cheveux longs : tombent droit sous les tempes au lieu d'épouser la mâchoire ; pointes relevées vers l'extérieur. */
   hang?: boolean;
   kick?: number;
+  /** Pans lisses qui descendent devant les épaules : longueur (m) sous le centre du crâne. */
+  strands?: number;
   /** Ondulation : amplitude et nombre (impair) de vagues autour du crâne. */
   wave?: number;
   freq?: number;
@@ -85,6 +87,16 @@ export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
     line: [[-180, 0.79], [-90, 0.785], [-60, 0.77], [-51, 0.57], [-40, 0.37], [-26, 0.28], [-4, 0.22], [14, 0.17], [28, 0.25], [41, 0.38], [51, 0.57], [60, 0.77], [90, 0.785], [180, 0.79]],
     vol: 0.09, top: 0.1, side: 0.05, hang: true, wave: 0.02, freq: 7, sweep: 0.6,
   },
+  // Courts et souples, en volume : grande mèche balayée sur le front, haut des oreilles couvert, nuque longue.
+  feathered: {
+    line: [[-180, 0.74], [-130, 0.69], [-90, 0.595], [-77, 0.55], [-64, 0.46], [-50, 0.385], [-30, 0.35], [-8, 0.32], [12, 0.275], [27, 0.235], [40, 0.27], [54, 0.36], [67, 0.48], [78, 0.56], [90, 0.595], [130, 0.69], [180, 0.74]],
+    vol: 0.09, top: 0.13, side: 0.06, back: 0.06, wave: 0.06, freq: 9, sweep: 0.9,
+  },
+  // Longs et lisses, raie sur le côté : la mèche retombe vers la droite de l'image, deux pans passent devant les épaules.
+  longStraight: {
+    line: [[-180, 0.8], [-90, 0.795], [-62, 0.78], [-55, 0.6], [-47, 0.41], [-37, 0.3], [-26, 0.235], [-14, 0.205], [0, 0.225], [14, 0.265], [27, 0.325], [37, 0.42], [46, 0.57], [57, 0.78], [90, 0.795], [180, 0.8]],
+    vol: 0.075, top: 0.075, side: 0.06, back: 0.04, hang: true, strands: 0.62, sweep: 0.6,
+  },
 };
 
 const DEG = Math.PI / 180;
@@ -107,6 +119,21 @@ export function hairlineAt(h: HairShape, ph: number): number {
   return Math.PI * ((2 * t3 - 3 * t2 + 1) * L[i][1] + (t3 - 2 * t2 + t) * w * slope(i) + (3 * t2 - 2 * t3) * L[i + 1][1] + (t3 - t2) * w * slope(i + 1));
 }
 
+/**
+ * Pan devant l'épaule, côté `sx` (−1 ou 1), de haut en bas : [x, y, z, demi-largeur, demi-épaisseur] en m depuis le
+ * centre du crâne. Commun à la 3D et au portrait.
+ */
+export function strandPath(length: number, sx: number, w: number): readonly (readonly [number, number, number, number, number])[] {
+  const L = length;
+  return [
+    [sx * 0.345 * w, -0.08, -0.02, 0.05, 0.11],
+    [sx * 0.33 * w, -L * 0.4, 0.05, 0.075, 0.09],
+    [sx * 0.285, -L * 0.7, 0.13, 0.085, 0.065],
+    [sx * 0.235, -L * 0.92, 0.165, 0.07, 0.045],
+    [sx * 0.2, -L, 0.165, 0.02, 0.015],
+  ];
+}
+
 /** Les cheveux couvrent les oreilles : inutile de les dessiner. */
 export function hairCoversEars(style: HairStyle): boolean {
   const h = HAIR_SHAPES[style];
@@ -123,6 +150,8 @@ export function hairVolumeAt(h: HairShape, th: number, ph: number): number {
   if (h.wave) v += h.wave * Math.min(1, 3 * s) * Math.sin((h.freq ?? 7) * ph) * Math.sin((h.freq ?? 7) * th + 0.8 * Math.abs(ph));
   const t = th / hairlineAt(h, ph);
   if (h.hang) {
+    // Cheveux longs : la racine se pose sur le front, sans jour dessous.
+    if (h.strands && y > 0.3) v *= 1 - 0.9 * Math.max(0, (t - 0.7) / 0.3) ** 2;
     if (y < 0) v = (1 + v) / Math.max(0.35, s) - 1;
     if (h.kick) v += h.kick * Math.max(0, (t - 0.8) / 0.2) ** 2 * Math.max(0, -y);
     else if (y < 0) v -= 0.3 * Math.max(0, (t - 0.85) / 0.15) ** 2 * -y; // pointes qui rentrent
