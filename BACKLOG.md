@@ -8,8 +8,9 @@ _Tout choix qui attend le PO vit ici, et nulle part ailleurs. Le retirer dès la
 
 | Sujet | Proposition du lead |
 |---|---|
-| Voix en anglais et en allemand | voix françaises sous-titrées ; Merkel et Merz en allemand |
-| Défi du jour ; défis et déblocages ; tutoriel étoffé | aucun lancé sans accord |
+| _(rien en attente)_ | |
+
+**Tranché le 2026-12-23** : voix françaises avec sous-titres traduits, Merkel et Merz en allemand. Défi du jour, défis à débloquer et tutoriel étoffé non retenus à ce stade : ne pas les reproposer. Seconde passe de ressemblance : attendre les retours des bêta-testeurs.
 
 ## File de travail (mise à jour : 2026-12-23)
 Règles du PO : **une tâche par agent**, 2 agents au plus et un seul qui lance des tests lourds ; publier chaque sujet dès qu'il est vert.
