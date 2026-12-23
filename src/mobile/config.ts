@@ -69,9 +69,6 @@ export const MOBILE_PARTICLE_SCALE = 0.5;
 /** Distance de rendu max (m) : la caméra coupe un peu au-delà du brouillard. */
 export const MOBILE_FAR_MARGIN = 20;
 export const MOBILE_MAX_FAR = 420;
-/** Dégradation automatique : FPS moyen sous ce seuil pendant AUTO_LOW_DELAY s ⇒ préréglage « low ». */
-export const AUTO_LOW_FPS = 40;
-export const AUTO_LOW_DELAY = 4;
 
 /** Rappel du texte saisi : au-delà de cette hauteur masquée (px CSS), le clavier est considéré ouvert (≠ barre du navigateur). */
 export const KEYBOARD_MIN_PX = 90;

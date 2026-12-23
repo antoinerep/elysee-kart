@@ -18,10 +18,10 @@ Ordre : d'abord ce qui bloque les joueurs, puis ce qui est facile. Tout nouveau 
 | 5 | Mobile : veille, petits écrans, boutons réglables et gaucher, son iPhone, finitions | moyenne | — | écrit et assemblé, en test avant publication |
 | 19 | En ligne : changer son pseudo (J1 et J2) aussi depuis le salon | haute | faible | **publié le 2026-12-22** |
 | 22 | En ligne : circuit au hasard par défaut dans un nouveau salon | — | faible | **publié le 2026-12-22** |
-| 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | en cours |
-| 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | écrit, dernières vérifications en ligne |
-| 25 | Test « À propos » instable (1 fois sur 2, déjà en 0.5) : panneau parfois encore ouvert après Entrée puis Échap, ou écran titre très lent ; vérifier si c'est un vrai défaut | moyenne | faible | à faire, après la passe énergie |
-| 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | en cours |
+| 24 | **Énergie et fluidité** : le jeu rame, vide la batterie et fait chauffer (images par seconde sans limite, démo 3D derrière les menus, résolution et ombres) | bloquant | fort | passe 1 publiée le 2026-12-22 ; passe 2 (en course) en cours |
+| 23 | Objets bien plus forts pour le 8e : fusée et étoile | haute | moyen | **publié le 2026-12-22** |
+| 25 | Test « À propos » instable (1 fois sur 2, déjà en 0.5) : panneau parfois encore ouvert après Entrée puis Échap, ou écran titre très lent ; vérifier si c'est un vrai défaut | moyenne | faible | **corrigé**, avec 26 |
+| 26 | **Écran titre regroupé** : 4 entrées au lieu de 17 boutons (voir docs/REVUE-2026-12.md) | haute | moyen | poussé le 2026-12-23, mise en ligne à confirmer |
 | 27 | **Paris refait** : vraies rues et îlots fermés, plus d'immeubles isolés, passants, sol texturé ; sert de modèle aux autres villes | haute | fort | en cours |
 | 28 | Outils communs tirés de Paris : arrière-plan de ville continu, passants et spectateurs, textures de route et trottoirs, pignons habillés | haute | moyen | en cours, avec 27 |
 | 29 | Lille (Citadelle), puis Londres, puis Rome | moyenne | moyen | à faire, un par un |

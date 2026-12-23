@@ -128,6 +128,66 @@ En course sur un écran 60 Hz, rien ne change encore : c'est l'objet de la passe
    contexte audio.
 - Corrigé au passage : en écran partagé, un changement de palier dynamique relevait le pixelRatio au-dessus de 1.
 
-## À suivre (passe 2)
-- Qualité automatique avec marge, départ mobile plus bas, économie de batterie ; ombres, HUD, minimap, saccades.
-- En écran partagé, un changement de palier dynamique remet encore la carte d'ombres à la taille du solo.
+# Énergie, passe 2 : la course (23/12/2026)
+
+## Où part le GPU en course
+Coupure d'un élément à la fois (M2, 1440×900 à DPR 2, préréglage Haute, Lyon et Monistrol). Ordres de grandeur, dispersion
+de quelques points :
+| Élément coupé | Mac | Téléphone émulé |
+|---|---|---|
+| Passe d'ombres | −18 à −30 % | −17 à −28 % |
+| Réception des ombres (5 lectures par pixel) | −7 à −22 % | −8 à −16 % |
+| pixelRatio 1,5 → 1,25 | −18 à −25 % | −10 % |
+| Antialias | −15 à −30 % | −5 % |
+| Transparents, pièces, particules, terrain | 0 à −8 % | — |
+| Scène vide (coût fixe : écran, composition) | reste 35 à 55 % | reste 20 à 30 % |
+
+Le temps GPU en ms dépend de la fréquence du processeur graphique, qui baisse quand il est peu chargé : on compare des
+rapports à une charge étalon dessinée dans la même image, sur des images identiques (hasard et temps figés).
+
+## Livré
+1. **Ombres** (`src/render/shadowFocus.ts`, `shadowShader.ts`) : zone de 28 m autour d'un point 10 m devant le kart au lieu
+   de 38 m centrés sur lui, carte 1536 au lieu de 2048 : même finesse au sol. 3 lectures par pixel, 5 seulement dans les
+   bords d'ombre. Zone calée sur la grille de texels, contre le scintillement des bords.
+2. **Qualité automatique avec marge** (`src/render/Quality.ts`) : descend si plus de 62 % du temps est occupé pendant 3 s
+   (ou si des images sont en retard), remonte sous 36 % pendant 5 s. Testé sans oscillation sur toute la plage de charge.
+   Le temps GPU vient d'un sondage (`GpuTimer.ts`, une image sur 12) là où le navigateur le permet ; ailleurs (Safari,
+   Firefox) seuls le processeur et les retards comptent. Le téléphone suit les mêmes règles, avec ses paliers.
+3. **Automatique plafonnée à 1,25** ; « Haute » reste à 1,5. Un seul commit, réversible.
+4. **Économie de batterie** : 30 images par seconde et qualité Basse, dans Graphismes et en pause, mémorisée
+   (`elysee-kart.eco`). Proposée une fois par visite, hors course, si l'appareil est débranché sous 30 % (`EcoPrompt.ts`,
+   navigateurs qui donnent la batterie). Choisir une qualité ou une cadence la quitte.
+5. Écran partagé : la carte d'ombres garde sa taille quand la qualité change.
+
+## Essayé et écarté
+- **Décor découpé en tuiles** : aucun gain de plus sur Mac ; sur téléphone −5 à −15 % de GPU, mais 15 à 30 draw calls de
+  plus, donc du processeur, et Lyon à la limite des 150.
+- **Ombres une image sur deux** : −7 à −12 %, mais l'ombre du kart décroche de 0,5 m à pleine vitesse.
+- Ne pas remplir la couleur de la carte d'ombres : aucun gain mesurable.
+
+## Avant / après
+Qualité automatique, 3 passages de 8 s par état, versions alternées, médiane [min-max] en ms par seconde réelle, charge de la
+machine 8 à 33. Même méthode que la passe 1 ; la base est la passe 1 fusionnée. Au 3e passage la machine était chargée : les
+deux versions ont baissé leur qualité, ce qui tire les minimums vers le bas.
+| État | GPU | fil principal | pixelRatio par passage |
+|---|---|---|---|
+| Course Lyon | 259 [179-279] → 191 [152-202] | 151 [114-230] → 122 [112-215] | 1.5/1.5/0.85 → 1.25/1.25/0.85 |
+| Course Marseille | 237 [156-265] → 166 [157-170] | 146 [133-195] → 138 [130-204] | 1.5/1.5/1 → 1.25/1.25/0.85 |
+| Course Monistrol | 251 [231-307] → 188 [159-206] | 166 [117-223] → 151 [140-228] | 1.5/1.5/1 → 1.25/1.25/0.85 |
+| Écran partagé (Lyon) | 240 [235-260] → 226 [225-238] | 157 [113-263] → 194 [122-222] | 1/1/1 → 1/1/1 |
+| Pause | 0 [0-0] → 0 [0-0] | 4 [3-5] → 4 [2-6] | 1.5/1.5/1.5 → 1.25/1.25/1.25 |
+| Titre | 68 [59-76] → 57 [51-76] | 50 [43-86] → 47 [47-77] | 1/1/1 → 1/1/1 |
+| Choix du pilote | 71 [65-116] → 51 [49-67] | 59 [57-104] → 58 [47-98] | 1/1/1 → 1/1/1 |
+| Mobile ×4, course Lyon | 119 [116-121] → 105 [105-106] | 797 [594-830] → 663 [644-845] | 1.5/1.5/1.5 → 1.25/1.25/1 |
+| Mobile ×4, course Monistrol | 124 [121-127] → 72 [68-108] | 822 [574-889] → 834 [489-893] | 1.5/1.5/1.5 → 1.25/0.85/1 |
+
+- GPU en course sur Mac : −25 à −30 % sur les trois passages, −27 à −33 % sur les deux passages au calme. L'essentiel vient
+  du plafond à 1,25. Les ombres seules, en « Haute », donnent un résultat trop dispersé pour être chiffré (−29 à +14 %).
+- Processeur : aucun gain démontré, les écarts sont dans la dispersion.
+
+## À suivre
+- Processeur sur téléphone : les 2/3 du temps de jeu sont l'envoi des draw calls à WebGL (≈ 215 ms/s sur 300 à ×4), les
+  bots et la physique ≈ 30, le HUD et la minimap moins de 10. Le levier est donc le nombre de draw calls (karts : 6 chacun,
+  deux fois avec les ombres), pas le HUD.
+- Antialias : ne se change pas à chaud ; à choisir au chargement pour « Basse » et l'économie de batterie.
+- Une texture est renvoyée au GPU à chaque image (≈ 10 ms/s sur téléphone) : à identifier.
