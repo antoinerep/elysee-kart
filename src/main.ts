@@ -33,6 +33,9 @@ import { attachGlideAudio } from './audio/glideAudio';
 import { attachOrchestraAudio } from './audio/orchestra/orchestraAudio';
 import { cityName, trackName, variantName } from './i18n/names';
 import { t } from './i18n';
+import { takeCrash, watchRun } from './core/crashWatch';
+import { guardContext } from './render/contextGuard';
+import { track } from './analytics';
 
 const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
 const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
@@ -277,6 +280,24 @@ game.covers.push(() => lobby.open);
 // Mesure d'audience GA4 + bandeau de consentement (inerte sans ID de mesure) — avant joinFromUrl (événement online_join).
 const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
 void lobby.joinFromUrl();
+// Arrêt brutal de la course précédente (souvent la mémoire d'un téléphone) : compté, avec le circuit et le mode.
+try {
+  const crash = takeCrash(localStorage, Date.now());
+  if (crash) {
+    const { trackId, variant } = parseVariantTrackId(crash.track);
+    track('race_crash', { track: trackId, variant, mode: crash.mode, via: mobile.enabled ? 'mobile' : 'desktop' });
+  }
+  watchRun(localStorage, () => (game.mode === 'race' && !game.race.demo ? { track: game.trackId, mode: lobby.session ? `online-${lobby.session.isHost ? 'host' : 'guest'}` : 'local' } : null));
+} catch {
+  /* stockage refusé : rien à surveiller */
+}
+guardContext(game.renderer.domElement, document.body, {
+  onLost: () => {
+    track('gl_lost', { via: mobile.enabled ? 'mobile' : 'desktop', mode: lobby.session ? 'online' : 'local' });
+    // En ligne, la course des autres continue : pas de pause imposée à tous.
+    if (game.mode === 'race' && !game.race.demo && !lobby.session && !game.paused) game.setPaused(true);
+  },
+});
 
 // Retours des joueurs (docs/FEEDBACK.md) : « Donner son avis » au titre et en pause, proposition discrète sur le
 // tableau final (1 course sur 5 au plus). Contexte joint : version, circuit, difficulté, mode, appareil, FPS.

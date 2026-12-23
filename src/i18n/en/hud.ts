@@ -143,4 +143,6 @@ export default {
   'hud.bot': 'Bot',
   'hud.ttBoost': 'Little Campaign Turbo',
   'hud.recordShort': 'record',
+  'hud.glLost': 'The display stopped: your device is low on memory. Back in a moment…',
+  'hud.glReload': 'Reload the game',
 } satisfies Record<keyof typeof fr, string>;

@@ -1,0 +1,7 @@
+.gl-lost {
+  position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: 24px; background: #0d1020; color: #fff; font: 600 20px/1.35 system-ui, sans-serif; text-align: center; pointer-events: auto;
+}
+.gl-lost p { margin: 0; max-width: 30em; }
+.gl-lost button { min-height: 48px; padding: 0 26px; border: 0; border-radius: 12px; background: #ef4135; color: #fff; font: inherit; cursor: pointer; }
+.gl-lost button[hidden] { display: none; }

@@ -91,6 +91,8 @@ track: 'paris', mode: 'solo', … })` (les autres clés connues valent `undefine
 | `online_room_create` | — | salon en ligne créé |
 | `online_join` | `via` : link, code, list | salon rejoint |
 | `online_race_start` | `players` | course en ligne lancée |
+| `race_crash` | `track`, `variant`, `mode` (local, online-host, online-guest), `via` (mobile, desktop) | au démarrage, si la course précédente s'est arrêtée sans sortie normale depuis moins de 2 minutes |
+| `gl_lost` | `mode` (local, online), `via` | l'appareil a coupé l'affichage 3D |
 | `gp_finish` | `cup`, `difficulty`, `position` | fin d'un Grand Prix |
 | `battle_finish` | `won` (0/1) | fin d'une bataille |
 | `photo_export` | — | photo enregistrée (mode photo) |
