@@ -18,6 +18,7 @@ const SHOTS: Shot[] = [
   { id: 'night-fourviere', trackId: 'lyon', variant: 'night', at: 0.6 },
   { id: 'rain', trackId: 'hambourg', variant: 'rain', at: 0.05 },
   { id: 'strike', trackId: 'paris', variant: 'strike', at: 'strike' },
+  { id: 'braderie', trackId: 'lille', variant: 'braderie' },
 ];
 
 for (const s of SHOTS) {

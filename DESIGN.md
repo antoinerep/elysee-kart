@@ -763,6 +763,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `rain` (sous la pluie) | Hambourg | Ciel gris, brouillard dense. Grip ×0,85 sur tout le circuit ; flaques supplémentaires (surface eau) : grip 0,7 et vitesse max ×0,95, puis ×0,85 global | `VARIANT_RAIN_GRIP_MULT` = 0,85, `VARIANT_RAIN_PUDDLE_GRIP` = 0,7, `VARIANT_RAIN_PUDDLE_SPEED` = 0,95 |
 | `night` (Fête des Lumières) | Lyon | Nuit. Lumignons multicolores sur les murets et les fenêtres, façades et monuments animés (Fourvière, Saint-Jean, Opéra, grande roue), faisceaux lents dans le ciel, lampions des passants, reflets dans les fleuves. 20 % des fenêtres éclairées. Motifs ≤ 0,5 Hz, jamais de clignotement au-dessus de 2 Hz. Qualité basse : fondus de couleur à la place des motifs, moitié des faisceaux, moins de lumignons. Purement visuel | — |
 | `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. **Grande manif joyeuse** : 11 cortèges sur la chaussée (banderole de tête en deux moitiés, pancartes, drapeaux à motifs), foule aux trottoirs, CRS bon enfant, camions sono, ballons géants, fumigènes, Orchestre du Nouveau Monde à la Concorde. Purement visuel. Exception à la règle « aucun figurant » (§1) : personnages génériques, aucun nom, parti ni syndicat, aucune violence. Détail en §7.0.0 | Visuelles : `MARCH`, `SMOKE`, `MANIF_VIEW` |
+| `braderie` (Braderie) | Lille | Tracé inchangé. Tas de moules géants devant les brasseries, près d'un kilomètre d'étals, chineurs, fanfare, géant d'osier, fanions, grand soleil. **Six petits tas de coquilles sur la chaussée** : on les traverse, léger ralentissement. Détail en §7.0.0 bis | `BRADERIE_HEAP_*` |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -780,6 +781,25 @@ Code : `src/track/props/paris/manif*.ts` et `orchestre.ts`. Aucun effet sur la p
 | Mouvements réduits | gestes à 25 %, moitié des volutes, plus lentes | Accessibilité (§ options) |
 
 Les positions sont une fonction pure du temps de course et des karts : tous les joueurs en ligne voient le même cortège, sans message réseau. La position de l'orchestre est dans `track.orchestra` (nom, position, direction, rayon), pour y placer la musique.
+
+#### 7.0.0 bis La Braderie de Lille
+
+Code : `src/track/props/lille/braderie*.ts`. Tout le décor est derrière les murets : les façades reculent de 4,4 m (`BRADERIE_SETBACK`) pour laisser la place aux étals.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Tas sur la chaussée | 6 par tour, ellipse de 4,4 × 2,5 m (`BRADERIE_HEAP_HALF_LENGTH` = 2,2, `BRADERIE_HEAP_HALF_WIDTH` = 1,25) | On les voit venir et on choisit |
+| Passage libre | au moins 8,5 m d'un côté et 4 m de l'autre | Jamais obligatoires |
+| Effet | sol traité comme le bas-côté : environ −12 km/h à pleine vitesse. Ni choc, ni tête-à-queue ; adhérence du bas-côté ×1,2 (`BRADERIE_HEAP_GRIP`). Aucun effet en l'air ; l'étoile l'annule, comme sur le bas-côté | Petite punition, gros plaisir |
+| Coquilles | volent à 1,5 m au plus, retombent, puis le tas se reforme 5 s après le dernier passage (`BRADERIE_HEAP_REFORM_DELAY`) | Visuel seulement : le ralentissement est permanent |
+| Bots | leur ligne de course contourne les tas, sans code dédié | Contact exceptionnel (1 passage sur 432 en simulation) |
+| En ligne | l'effet ne dépend que de la position : identique pour tous, aucun message réseau | Équité |
+| Tas de décor | environ 165, dont une cinquantaine de 3 à 5,6 m | La vedette, visible de partout |
+| Fanions | plus de 8 m au-dessus de la chaussée, virages relevés compris | Laisse la place aux portiques |
+| Qualité basse | étals à 105 m au lieu de 210, bric-à-brac à 20 m au lieu de 70, 38 % des coquilles, 40 % de la foule | Fluidité sur téléphone |
+| Mouvements réduits | coquilles deux fois moins vives | Accessibilité |
+
+Enseignes inventées, en français, sans marque ni personne réelle ; bière en gobelets sans marque. Personnages génériques, jamais sur la chaussée.
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 

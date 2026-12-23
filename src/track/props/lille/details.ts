@@ -46,7 +46,7 @@ const C = {
 export const LILLE_DETAILS_NAME = 'lille:details';
 
 /** Triangle-fanion double face dans le plan XY local (pointe vers le bas). */
-function pennant(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number, w: number, h: number, color: number): void {
+export function pennant(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number, w: number, h: number, color: number): void {
   const a = new THREE.Vector3(x - w / 2, y, z).applyMatrix4(f);
   const b = new THREE.Vector3(x + w / 2, y, z).applyMatrix4(f);
   const c = new THREE.Vector3(x, y - h, z).applyMatrix4(f);
@@ -57,7 +57,7 @@ function pennant(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number
 }
 
 /** Cornet de frites (cône rayé + bâtonnets), base à y, hauteur ≈ 1,3 × s. */
-function fryCone(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number, s: number): void {
+export function fryCone(kit: PropKit, f: THREE.Matrix4, x: number, y: number, z: number, s: number): void {
   kit.put(f, kit.cone8, x, y + 0.5 * s, z, 0.42 * s, s, 0.42 * s, C.red, 0, Math.PI);
   kit.put(f, kit.cyl, x, y + 0.82 * s, z, 0.38 * s, 0.12 * s, 0.38 * s, C.white);
   for (let k = 0; k < 5; k++) {

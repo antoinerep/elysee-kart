@@ -27,7 +27,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { GroundHit, TrackData } from '../../core/types';
+import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { RAMP_LAUNCH_UP_BIG, RAMP_LAUNCH_UP_SMALL } from '../../physics/tuning';
 import { GeometryBatch, TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
@@ -48,15 +48,17 @@ import { addLilleHouses } from '../props/lille/houses';
 import { CENTRE_DEPTH, addGrandPlaceCentre } from '../props/lille/centre';
 import { addLilleClouds } from '../props/lille/sky';
 import { addLilleDetails } from '../props/lille/details';
+import { BRADERIE_SETBACK, addBraderie, type BraderieInfo } from '../props/lille/braderie';
 import { CITADEL, SOL } from '../props/lille/citadelle';
 import { LilleVille, WHEEL, groundKind } from '../props/lille/ville';
 import { createGroundDetail, dropUndersides, keepTriangles, trackCoords } from '../props/common/groundDetail';
 import { bakeInstances, cullBeyond } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { treeClipped, treeRound } from '../props/common/trees';
+import { tintVertexColors } from '../variants/weather';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 
-export const meta: TrackMeta = { id: 'lille', name: 'Pavés du Nord', city: 'Lille', country: 'FR', milestone: 'M3' };
+export const meta: TrackMeta = { id: 'lille', name: 'Pavés du Nord', city: 'Lille', country: 'FR', milestone: 'M3', variants: ['braderie'] };
 
 /** Arc de cercle échantillonné (à factoriser avec testTrack.ts). */
 function arc(cx: number, cz: number, r: number, a0: number, a1: number, n: number, y = 0): Array<[number, number, number]> {
@@ -215,9 +217,22 @@ export const LILLE_LAYOUT = {
 // Création
 // ---------------------------------------------------------------------------
 
-export function createTrack(): TrackData {
-  const track = buildTrack({
-    name: 'Lille — Pavés du Nord',
+/** Lille, avec les données de la braderie quand c'est la variante construite (tests). */
+export type LilleTrack = BuiltTrack & { braderie?: BraderieInfo };
+
+/** Braderie : grand soleil de fin d'été. */
+const SUNNY = {
+  skyColor: 0x86c5ee,
+  fogColor: 0xdcebf2,
+  fogNear: 200,
+  fogFar: 800,
+  light: { sunColor: 0xfff0cf, sunIntensity: 2.9, hemiSky: 0xd8ecfb, hemiGround: 0xa98a6a, hemiIntensity: 1.45 },
+};
+
+export function createTrack(opts?: TrackCreateOptions): LilleTrack {
+  const fete = opts?.variant === 'braderie';
+  const track: LilleTrack = buildTrack({
+    name: fete ? 'Lille — Grande Braderie' : 'Lille — Pavés du Nord',
     controlPoints: LILLE_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -226,7 +241,7 @@ export function createTrack(): TrackData {
     itemBoxRows: LILLE_LAYOUT.itemRows.map((r) => ({ ...r })),
     checkpoints: [...LILLE_LAYOUT.checkpoints],
     // v2 : ciel du Nord bas et nuageux, lumière douce et chaude sur la brique (docs/research-cities-3.md §C)
-    environment: {
+    environment: fete ? SUNNY : {
       skyColor: 0xb9c4cf,
       fogColor: 0xcfd4d8,
       fogNear: 160,
@@ -249,7 +264,7 @@ export function createTrack(): TrackData {
   });
   installCobbles(track);
   const moatPath = lilleMoatPath(track);
-  addDecor(track, moatPath);
+  const ville = addDecor(track, moatPath, fete);
   addLilleDetails(track);
   const L = track.length;
   const corridor = installShortcutCorridor(track, {
@@ -275,6 +290,20 @@ export function createTrack(): TrackData {
   });
   installShortcutHints(track, [hints]);
   finishMeshes(track);
+  if (fete) {
+    track.variant = 'braderie';
+    const S = LILLE_LAYOUT.cobbles[0];
+    track.braderie = addBraderie(
+      track,
+      ville,
+      { court: tAt(0, -80) * L, bourse: S.t0 * L, cobblesEnd: S.t1 * L, parkStart: PARK_RANGE[0] * L, parkEnd: PARK_RANGE[1] * L, vauban0: tAt(-216, 12) * L, vauban1: tAt(-189, 134) * L },
+      MOAT_SHORTCUT,
+      LILLE_LAYOUT.ramps[1].t * L,
+    );
+    const clouds = track.root.getObjectByName('lille:clouds') as THREE.Mesh;
+    tintVertexColors(clouds, [1.25, 1.22, 1.18]);
+    (clouds.material as THREE.MeshToonMaterial).emissive.setHex(0x9fb0c0);
+  }
   return track;
 }
 
@@ -391,13 +420,13 @@ const EXCLUSIONS: Exclusion[] = [
   { kind: 'rect', x0: CENTRE.x - 33, x1: CENTRE.x + 14, z0: CENTRE.z - 4, z1: CENTRE.z + CENTRE_DEPTH + 4 },
 ];
 
-function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
+function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): LilleVille {
   const spline = track.spline;
   const L = track.length;
   const W = track.wallHalfWidth;
   const kit = new PropKit();
   const h = (x: number, z: number): number => spline.terrainHeight(x, z);
-  const ville = new LilleVille(track, kit, moatPath, mulberry32(1667));
+  const ville = new LilleVille(track, kit, moatPath, mulberry32(1667), fete);
   ville.buildGround();
   addParkVerges(track, ville.ground);
 
@@ -467,18 +496,20 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
     const batch = new GeometryBatch();
     const rows: Array<{ foot: ReadonlyArray<readonly [number, number]>; top: number }> = [];
     for (const k of Object.keys(LILLE_HOUSE_STATS.styles) as Array<keyof typeof LILLE_HOUSE_STATS.styles>) LILLE_HOUSE_STATS.styles[k] = 0;
+    // braderie : façades reculées, la place des étals et des tas de moules
+    const back = fete ? BRADERIE_SETBACK : 0;
     addLilleHouses(
       batch,
       spline,
       [
-        { t0: 0.93, t1: 0.035, sides: [-1, 1], hMin: 12, hMax: 17, gap: 0.2, style: 'grandplace' },
-        { t0: 0.035, t1: 0.14, sides: [1], hMin: 12, hMax: 12, gap: 0, style: 'rang' },
-        { t0: 0.12, t1: cob.t0, sides: [-1, 1], hMin: 11, hMax: 15, gap: 0.2, style: 'grandplace' },
-        { t0: cob.t0, t1: cob.t1, sides: [-1, 1], hMin: 9, hMax: 13, gap: 0.1, style: 'vieux' },
-        { t0: 0.84, t1: 0.93, sides: [-1, 1], hMin: 9, hMax: 13, gap: 0.6, style: 'brique' },
-        { t0: cob.t1, t1: PARK_RANGE[0], sides: [-1, 1], hMin: 9, hMax: 12, gap: 0.1, style: 'vieux' },
+        { t0: 0.93, t1: 0.035, sides: [-1, 1], hMin: 12, hMax: 17, gap: 0.2, style: 'grandplace', setback: back },
+        { t0: 0.035, t1: 0.14, sides: [1], hMin: 12, hMax: 12, gap: 0, style: 'rang', setback: back },
+        { t0: 0.12, t1: cob.t0, sides: [-1, 1], hMin: 11, hMax: 15, gap: 0.2, style: 'grandplace', setback: back },
+        { t0: cob.t0, t1: cob.t1, sides: [-1, 1], hMin: 9, hMax: 13, gap: 0.1, style: 'vieux', setback: back },
+        { t0: 0.84, t1: 0.93, sides: [-1, 1], hMin: 9, hMax: 13, gap: 0.6, style: 'brique', setback: back },
+        { t0: cob.t1, t1: PARK_RANGE[0], sides: [-1, 1], hMin: 9, hMax: 12, gap: 0.1, style: 'vieux', setback: back },
         { t0: vauban0, t1: vauban1, sides: [-1, 1], hMin: 10, hMax: 14, gap: 0.05, style: 'brique', setback: 8 },
-        { t0: vauban1, t1: 0.84, sides: [1], hMin: 10, hMax: 14, gap: 0.05, style: 'brique', setback: 2.4 },
+        { t0: vauban1, t1: 0.84, sides: [1], hMin: 10, hMax: 14, gap: 0.05, style: 'brique', setback: fete ? BRADERIE_SETBACK : 2.4 },
       ],
       [...EXCLUSIONS, ...inns],
       1667,
@@ -588,6 +619,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[]): void {
     }
     addLilleClouds(track.decor, cx / spline.n, cz / spline.n, 5962).userData.bankAware = true;
   }
+  return ville;
 }
 
 /**

@@ -133,6 +133,7 @@ export default {
   'variant.night': 'Night — Festival of Lights',
   'variant.rain': 'In the rain',
   'variant.strike': 'Strike day',
+  'variant.braderie': 'Braderie flea market',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',
