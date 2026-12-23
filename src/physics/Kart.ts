@@ -82,8 +82,16 @@ export class Kart implements KartControl {
   driftRange = 0;
   /** Masse de collision kart-kart. */
   mass = 0;
-  /** Multiplicateur de durée des effets subis (poids). */
-  effectMult = 0;
+  /** Multiplicateur de durée des effets subis dû au poids ; `effectMult` y ajoute Tenir bon. */
+  weightEffectMult = 0;
+  /** Paramètres du pilote en piste, remis à la fin de La Mutation. */
+  private ownParams: KartParams;
+  /** Pouvoirs du lot 4 : temps restant (s) et réglage. */
+  private mimicTime = 0;
+  private resistTime = 0;
+  private resistK = 1;
+  private driftChargeTime = 0;
+  private driftChargeK = 1;
 
   // ── KartControl : effets ──
   /** Multiplicateur de vmax externe (rubber-banding des bots), défaut 1. */
@@ -259,6 +267,7 @@ export class Kart implements KartControl {
     this.stats = opts.stats ?? { ...DEFAULT_STATS };
     this.difficulty = opts.difficulty ?? '150cc';
     const p = deriveKartParams(this.stats, this.difficulty);
+    this.ownParams = p;
     this.setStats(this.stats, p);
     this.currentMaxSpeed = p.vmax;
     this.reset(track.spawn.position, Math.atan2(track.spawn.forward.x, track.spawn.forward.z));
@@ -270,6 +279,12 @@ export class Kart implements KartControl {
    */
   setStats(stats: KartStats, p: KartParams): void {
     this.stats = stats;
+    this.ownParams = p;
+    this.mimicTime = 0;
+    this.useParams(p);
+  }
+
+  private useParams(p: KartParams): void {
     this.vmax = p.vmax;
     this.accel = p.accel;
     this.turnLow = p.turnLow;
@@ -277,7 +292,41 @@ export class Kart implements KartControl {
     this.driftBase = p.driftBase;
     this.driftRange = p.driftRange;
     this.mass = p.mass;
-    this.effectMult = p.effectMult;
+    this.weightEffectMult = p.effectMult;
+  }
+
+  /** Multiplicateur de durée des effets subis (poids, et Tenir bon tant qu'il dure). */
+  get effectMult(): number {
+    return this.weightEffectMult * this.resistMult;
+  }
+  get resistMult(): number {
+    return this.resistTime > 0 ? this.resistK : 1;
+  }
+  resistHits(duration: number, mult: number): void {
+    this.resistTime = duration;
+    this.resistK = mult;
+  }
+  boostDriftCharge(duration: number, mult: number): void {
+    this.driftChargeTime = duration;
+    this.driftChargeK = mult;
+  }
+  mimicStats(stats: KartStats, duration: number): void {
+    this.mimicTime = duration;
+    this.useParams(deriveKartParams(stats, this.difficulty));
+  }
+  restoreStats(): void {
+    if (this.mimicTime <= 0) return;
+    this.mimicTime = 0;
+    this.useParams(this.ownParams);
+  }
+  /** Minuteries des pouvoirs du lot 4 : elles courent aussi en fusée et pendant un replacement. */
+  private tickPowers(dt: number): void {
+    if (this.resistTime > 0) this.resistTime = Math.max(0, this.resistTime - dt);
+    if (this.driftChargeTime > 0) this.driftChargeTime = Math.max(0, this.driftChargeTime - dt);
+    if (this.mimicTime > 0) {
+      if (this.mimicTime <= dt) this.restoreStats();
+      else this.mimicTime -= dt;
+    }
   }
 
   get airborne(): boolean {
@@ -350,15 +399,15 @@ export class Kart implements KartControl {
     this.endDrift();
     this.hitCount++;
   }
-  applySlow(duration: number, vmaxMult: number): void {
+  applySlow(duration: number, vmaxMult: number, opts?: { full?: boolean }): void {
     if (this.untouchable) return;
-    const d = duration * this.effectMult;
+    const d = duration * (opts?.full ? this.weightEffectMult : this.effectMult);
     this.slowMult = this.slowTime > 0 ? Math.min(this.slowMult, vmaxMult) : vmaxMult;
     this.slowTime = Math.max(this.slowTime, d);
   }
   applyGripMult(duration: number, mult: number): void {
     this.gripMult = this.gripTime > 0 ? Math.min(this.gripMult, mult) : mult;
-    this.gripTime = Math.max(this.gripTime, duration);
+    this.gripTime = Math.max(this.gripTime, duration * this.resistMult);
   }
   push(impulse: Vector3): void {
     this.velocity.x += impulse.x;
@@ -412,6 +461,8 @@ export class Kart implements KartControl {
     this.endGlide('respawn');
     this.glideTime = 0;
     this.rocketTime = this.rocketExit = this.starTime = 0;
+    this.restoreStats();
+    this.resistTime = this.driftChargeTime = 0;
   }
 
   /**
@@ -906,6 +957,7 @@ export class Kart implements KartControl {
     const input = this.effectiveInput(rawInput);
     this.prevPosition.copy(this.position);
     this.prevYaw = this.yaw;
+    this.tickPowers(dt);
     if (this.respawnTime > 0) {
       this.prevDriftBtn = input.drift;
       this.prevTrickBtn = input.trick;
@@ -975,7 +1027,7 @@ export class Kart implements KartControl {
         const inward = clamp(this.steer * this.driftDir, -1, 1);
         const surf = offroad ? T.DRIFT_CHARGE_OFFROAD_MULT : 1;
         const steerK = inward >= 0 ? T.DRIFT_CHARGE_STEER_BONUS * inward : T.DRIFT_CHARGE_OUTWARD_MALUS * inward;
-        this.driftCharge += T.DRIFT_CHARGE_RATE * (1 + steerK) * surf * dt;
+        this.driftCharge += T.DRIFT_CHARGE_RATE * (1 + steerK) * surf * (this.driftChargeTime > 0 ? this.driftChargeK : 1) * dt;
         this.driftLevel =
           this.driftCharge >= T.DRIFT_LEVEL3 ? 3 : this.driftCharge >= T.DRIFT_LEVEL2 ? 2 : this.driftCharge >= T.DRIFT_LEVEL1 ? 1 : 0;
       }

@@ -109,6 +109,9 @@ Quinze duos fixes : chaque pilote apparaît dans un seul duo. On retire les duos
 | Les Ex-Régionales | Royal, Pécresse | Deux anciennes présidentes de région |
 | Les Pyrénées à fond | Lassalle, Bayrou | La charrette et le tracteur |
 | Sortie d'orbite | Cheminade, Dupont-Aignan | La fusée et la sortie de plateau |
+| Les Camarades | Besancenot, Laguiller | Le triporteur et la ronéo |
+| La Moustache et la Plume | Bové, Taubira | La charrette à foin et le grand livre |
+| Le Grand Écart | Copé, Hue | Le brie et la chrysalide |
 
 - Nom de l'équipe humaine : celui du duo si les deux pilotes en forment un, quel que soit l'ordre ; sinon « {Nom 1} et {Nom 2} ».
 - On rit de la fonction et des gags déjà dans le jeu, jamais de la vie privée. Aucun texte ne dit que ces duos sont de vraies alliances.
@@ -213,7 +216,7 @@ Le résultat du passage s'affiche 0,20 s après la ligne au plus tard, pendant 1
 
 | # | Test |
 |---|---|
-| 1 | Table des duos : 15 duos, 30 pilotes, chacun une seule fois. 1 000 graines avec des pilotes humains variés : toujours 8 équipes et 16 pilotes différents |
+| 1 | Table des duos : 18 duos, 36 pilotes, chacun une seule fois. 1 000 graines avec des pilotes humains variés : toujours 8 équipes et 16 pilotes différents |
 | 2 | 4 tours : pilotes 1, 2, 1, 2 et exactement 3 passages par équipe ; 2 tours : 1, 2 et 1 passage. Aucun passage au départ ni à l'arrivée |
 | 3 | Appui à 0,46 s avant : trop tôt. À 0,44 s avant et 0,19 s après : réussi. À 0,21 s après : aucun turbo de témoin. Mêmes résultats en 50cc et en Élysée |
 | 4 | Réussi : un seul boost de 1,0 s ×1,35. Trop tôt ou sans appui : aucun boost, et vitesse identique juste avant et juste après le changement |
@@ -235,7 +238,7 @@ Le résultat du passage s'affiche 0,20 s après la ligne au plus tard, pendant 1
 |---|---|
 | `src/core/types.ts` | D'abord : `RacerState.relais?` (deux pilotes, indice actif, nom du duo, passages réussis) et événement `relais` (`GameEvent`) |
 | `src/core/relais.ts` 🆕 | Règles pures : tours, tirage des duos, ETA, fenêtre, tirage des bots, partage des commandes à deux |
-| `src/data/relaisDuos.ts` 🆕 | Table des 15 duos |
+| `src/data/relaisDuos.ts` 🆕 | Table des 18 duos |
 | `src/physics/tuning.ts`, `src/physics/Kart.ts` | Constantes ; changement de stats en course (`setStats`), aujourd'hui figées à la construction |
 | `src/core/RaceManager.ts` | Option `relais`, passage dans `passGate`, zone, turbo retenu, deux cerveaux par bot |
 | `src/core/Game.ts`, `src/core/Input.ts` | Mode, 16 modèles et étiquettes, échange, deux entrées pour une seule vue, records et fantômes coupés |

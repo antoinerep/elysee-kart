@@ -593,6 +593,64 @@ export const SIG_SOBRIETE_FALLBACK_MULT = 1.3;
 /** Durée (s) des cercles qui se referment sur le kart coupé (visuel seul). */
 export const SIG_SOBRIETE_CUT_FX_TIME = 0.7;
 
+/**
+ * Bové — Transhumance : 5 moutons à 25 m devant traversent la largeur de la route pendant 6 s, en troupeau serré. Contact :
+ * vmax ×0,6 pendant 0,8 s, une fois par kart, Bové compris. Il reste toujours un passage (tests/unit/pilotes4.test.ts).
+ */
+export const SIG_TROUPEAU_AHEAD = 25;
+export const SIG_TROUPEAU_LIFE = 6;
+/** Les moutons sautent sur la piste et ne gênent qu'ensuite (s). */
+export const SIG_TROUPEAU_ACTIVE_AT = 0.4;
+export const SIG_TROUPEAU_SPEED = 5;
+export const SIG_TROUPEAU_SLOW_TIME = 0.8;
+export const SIG_TROUPEAU_SPEED_MULT = 0.6;
+/** Place de chaque mouton dans le troupeau : [côté, avant] (m), et demi-largeur du troupeau. */
+export const SIG_TROUPEAU_FLOCK: readonly (readonly [number, number])[] = [[-1.35, -1.1], [0, -1.3], [1.35, -1], [-0.7, 1], [0.7, 1.2]];
+export const SIG_TROUPEAU_HALF = 1.9;
+/** Demi-taille d'un mouton (m) : largeur sur la piste, profondeur. */
+export const SIG_TROUPEAU_SHEEP: readonly [number, number] = [0.65, 0.45];
+/** Demi-largeur parcourue en Bataille (m). */
+export const SIG_TROUPEAU_ARENA_HALF = 7;
+
+/**
+ * Besancenot — Tournée du facteur : un objet tout de suite, tiré comme 2 places plus loin au classement, jamais Censure,
+ * Fusée ni Étoile. Emplacement déjà pris : boost 0,8 s ×1,3.
+ */
+export const SIG_TOURNEE_RANKS = 2;
+export const SIG_TOURNEE_BOOST_TIME = 0.8;
+export const SIG_TOURNEE_BOOST_MULT = 1.3;
+/** Vol de l'enveloppe jusqu'au kart (s, visuel seul). */
+export const SIG_TOURNEE_FX_TIME = 1.1;
+
+/**
+ * Laguiller — Tous ensemble : relié 3 s au kart de devant (40 m au plus), vmax ×1,25 tant qu'il est à plus de 4 m ; arrivé
+ * au contact, ou distancé de 60 m, le lien se détache. La cible n'est pas ralentie. Personne devant : boost 0,8 s ×1,3.
+ */
+export const SIG_ENSEMBLE_TIME = 3;
+export const SIG_ENSEMBLE_RANGE = 40;
+export const SIG_ENSEMBLE_BREAK = 60;
+export const SIG_ENSEMBLE_CONTACT = 4;
+export const SIG_ENSEMBLE_MULT = 1.25;
+/** Boost entretenu à chaque pas tant que le lien tient (s) ; assez long pour que la Sobriété puisse le couper. */
+export const SIG_ENSEMBLE_HOLD = 0.35;
+export const SIG_ENSEMBLE_FALLBACK_TIME = 0.8;
+export const SIG_ENSEMBLE_FALLBACK_MULT = 1.3;
+
+/** Copé — Décomplexé : pendant 5 s, la charge du mini-turbo monte 2 fois plus vite. */
+export const SIG_DECOMPLEXE_TIME = 5;
+export const SIG_DECOMPLEXE_CHARGE_MULT = 2;
+
+/** Hue — La Mutation : 6 s avec les qualités du kart classé juste devant (en tête : du 2e), et boost 0,5 s ×1,3. */
+export const SIG_MUTATION_TIME = 6;
+export const SIG_MUTATION_BOOST_TIME = 0.5;
+export const SIG_MUTATION_BOOST_MULT = 1.3;
+
+/** Taubira — Tenir bon : boost 0,8 s ×1,3 ; pendant 6 s, les coups reçus durent 3 fois moins, sauf la Motion de Censure. */
+export const SIG_TENIR_TIME = 6;
+export const SIG_TENIR_HIT_MULT = 1 / 3;
+export const SIG_TENIR_BOOST_TIME = 0.8;
+export const SIG_TENIR_BOOST_MULT = 1.3;
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

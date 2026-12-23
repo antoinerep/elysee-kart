@@ -8,6 +8,8 @@
  *   quand on sait le mesurer). Tenir la cadence de justesse fait chauffer : au-delà de 62 % pendant 3 s, on descend ;
  *   sous 36 % pendant 5 s, on remonte. L'écart entre les deux seuils dépasse le gain d'un palier : pas de yoyo.
  * - Téléphone : mêmes règles, derniers paliers sans ombres.
+ * - Téléphone en ligne : Auto part de la qualité Basse (le réseau et les autres joueurs coûtent déjà) et peut encore
+ *   réduire la résolution. Un choix explicite (Haute, Moyenne) est respecté.
  * - Économie de batterie : qualité Basse et 30 images par seconde, sans effacer les autres choix.
  * - Haute / Moyenne / Basse : réglages fixes (pas de résolution dynamique).
  * Persisté dans localStorage (`elysee-kart.graphics`). Constantes de rendu (pas de gameplay) : vivent ici.
@@ -55,6 +57,8 @@ export const MOBILE_GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> =
   medium: { maxPixelRatio: 1.25, shadows: true, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.75, dynamic: false },
   low: { maxPixelRatio: 1, shadows: false, shadowMapSize: 1024, particleScale: 0.5, lodScale: 0.5, dynamic: false },
 };
+/** Téléphone en ligne, qualité Auto : Basse d'emblée, résolution encore réductible (premier palier sans ombres). */
+export const MOBILE_ONLINE_AUTO: GraphicsSettings = { ...MOBILE_GRAPHICS_PRESETS.low, dynamic: true };
 export const ECO_KEY = 'elysee-kart.eco';
 /** Cadence de l'économie de batterie. */
 export const ECO_FPS = 30;
@@ -77,6 +81,8 @@ export const MOBILE_DYN_LEVELS: readonly DynLevel[] = [
   { pixelRatio: 1.0, shadowMapSize: 1024, shadows: false },
   { pixelRatio: 0.85, shadowMapSize: 1024, shadows: false },
 ];
+/** Premier palier du téléphone en ligne : résolution 1, sans ombres. */
+export const MOBILE_ONLINE_LEVEL = 2;
 /** Budget de référence des seuils ci-dessous (ms) : 60 images par seconde. */
 export const DYN_REF_MS = 1000 / 60;
 /** Fenêtre de moyenne (s). */
@@ -241,6 +247,8 @@ export class GraphicsQuality {
   /** Profil téléphone (préréglages et paliers dédiés). */
   private mobile = false;
   private ecoOn: boolean;
+  /** Course en ligne en cours. */
+  private online = false;
   /** false = un autre système (mobile) pilote pixelRatio / ombres ; on ne touche plus à rien. */
   managed = true;
   /** pixelRatio maximal imposé par l'autre système quand `managed` est faux. */
@@ -264,7 +272,21 @@ export class GraphicsQuality {
   }
 
   get settings(): GraphicsSettings {
+    if (this.onlineLow) return MOBILE_ONLINE_AUTO;
     return (this.mobile ? MOBILE_GRAPHICS_PRESETS : GRAPHICS_PRESETS)[this.ecoOn ? 'low' : this.preset];
+  }
+
+  /** Téléphone en ligne sans choix explicite : qualité Basse. */
+  get onlineLow(): boolean {
+    return this.online && this.mobile && !this.ecoOn && this.preset === 'auto';
+  }
+
+  /** Début / fin d'une course en ligne. */
+  setOnline(v: boolean): void {
+    if (v === this.online) return;
+    this.online = v;
+    this.dyn.reset(this.onlineLow ? MOBILE_ONLINE_LEVEL : 0);
+    this.apply();
   }
 
   /** Ombres affichées (préréglage et palier courant). */
@@ -320,7 +342,7 @@ export class GraphicsQuality {
   setPreset(p: GraphicsPreset, persist = true): void {
     this.preset = p;
     if (this.ecoOn) this.setEco(false, persist); // choisir une qualité quitte l'économie de batterie
-    this.dyn.reset(0);
+    this.dyn.reset(this.onlineLow ? MOBILE_ONLINE_LEVEL : 0);
     if (persist) {
       try {
         safeStorage()?.setItem(GRAPHICS_PREFS_KEY, p);

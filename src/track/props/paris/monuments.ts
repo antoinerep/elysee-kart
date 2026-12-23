@@ -9,8 +9,6 @@ import * as THREE from 'three';
 import { GeometryBatch } from '../../TrackBuilder';
 import { PARIS, type ParisKit } from './kit';
 
-const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
-
 // ---------------------------------------------------------------------------
 // Arc de Triomphe (héros) — bloc massif clair à grande voûte, attique
 // ---------------------------------------------------------------------------
@@ -106,45 +104,7 @@ export function addFountain(kit: ParisKit, b: GeometryBatch, water: GeometryBatc
 
 // Notre-Dame : monument héros à part entière, cf. notreDame.ts.
 
-// ---------------------------------------------------------------------------
-// Louvre : pyramide de verre (+ deux petites), ailes à toits mansardés, guichets
-// ---------------------------------------------------------------------------
-
-export function addPyramid(kit: ParisKit, b: GeometryBatch, water: GeometryBatch, m: THREE.Matrix4, w: number, h: number): void {
-  kit.put(b, m, kit.box, 0, 0.1, 0, w + 1.6, 0.2, w + 1.6, PARIS.stoneShade);
-  const base = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 0.2, 0));
-  kit.pyramid(b, base, w, h, PARIS.glass);
-  // arêtes et meneaux sombres
-  const a = w / 2;
-  const top = V(0, h + 0.2, 0);
-  for (const [sx, sz] of [
-    [1, 1],
-    [1, -1],
-    [-1, -1],
-    [-1, 1],
-  ]) {
-    kit.beam(b, m, V(sx * a, 0.2, sz * a), top, 0.18, PARIS.glassEdge);
-  }
-  for (let k = 1; k < 3; k++) {
-    const f = k / 3;
-    const y = 0.2 + h * f;
-    const r = a * (1 - f);
-    const c = [V(r, y, r), V(r, y, -r), V(-r, y, -r), V(-r, y, r)];
-    for (let i = 0; i < 4; i++) kit.beam(b, m, c[i], c[(i + 1) % 4], 0.12, PARIS.glassEdge);
-  }
-  if (w > 10) {
-    // bassins triangulaires autour
-    for (const [sx, sz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      kit.put(b, m, kit.box, sx * (a + 6), 0.25, sz * (a + 6), sz ? 14 : 5, 0.5, sx ? 14 : 5, PARIS.stoneShade);
-      kit.put(water, m, kit.box, sx * (a + 6), 0.45, sz * (a + 6), sz ? 13 : 4, 0.2, sx ? 13 : 4, PARIS.water);
-    }
-  }
-}
+// Louvre (pyramides, palais, guichets) : cf. louvre.ts.
 
 /** La Madeleine : temple à colonnade et fronton, au fond de la rue Royale (façade +z). */
 export function addMadeleine(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4): void {
@@ -169,42 +129,8 @@ function archFront(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, hs: number
   }
 }
 
-/**
- * Guichets du Louvre : bâtiment-pont au-dessus de la route (passage couvert). Repère : x = travers
- * de la piste (centre de la route en 0), z = le long de la piste, y = 0 au niveau de la route.
- */
-export function addGuichets(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, halfSpan: number, len: number, panel: FacePanel): void {
-  for (const sx of [-1, 1]) {
-    kit.put(b, m, kit.box, sx * (halfSpan + 4), 8, 0, 8, 20, len, PARIS.stone);
-    // arcades sombres sur la face côté route
-    for (let k = 0; k < 3; k++) {
-      const z = -len / 2 + len * ((k + 0.5) / 3);
-      kit.put(b, m, kit.box, sx * (halfSpan + 0.05), 2.5, z, 0.2, 5, 4, PARIS.iron);
-      kit.put(b, m, kit.vault, sx * (halfSpan + 0.05), 5, z, 2, 2, 0.2, PARIS.iron, Math.PI / 2);
-    }
-  }
-  // étage au-dessus de la route
-  kit.put(b, m, kit.box, 0, 13.5, 0, 2 * halfSpan + 0.2, 9, len, PARIS.stone);
-  kit.put(b, m, kit.box, 0, 9.2, 0, 2 * halfSpan + 0.4, 0.4, len + 0.4, PARIS.stoneShade);
-  for (const sz of [-1, 1]) {
-    // arc du guichet, puis façades peintes : piles et étage noble
-    archFront(kit, b, m, halfSpan, 5.6, 9.2, sz * (len / 2 + 0.1), PARIS.stoneLight);
-    const z = sz * (len / 2 + 0.12);
-    const o = halfSpan + 8;
-    panel(-o * sz, z, o * sz, z, 9.4, 18, 7.4);
-    panel(-o * sz, z, (-halfSpan - 0.1) * sz, z, 0, 9.4, 8);
-    panel((halfSpan + 0.1) * sz, z, o * sz, z, 0, 9.4, 8);
-    // face latérale (x = ± o)
-    const x = sz * (o + 0.1);
-    panel(x, (sz * len) / 2, x, (-sz * len) / 2, 0, 9.2, 10);
-    panel(x, (sz * len) / 2, x, (-sz * len) / 2, 9.4, 18, 7.5);
-  }
-  const roof = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(0, 18, 0));
-  kit.mansard(b, roof, 2 * halfSpan + 16, len, 5, 3, PARIS.zinc);
-}
-
 // ---------------------------------------------------------------------------
-// Pont de pierre au-dessus des quais (tunnel court) — même repère que les guichets
+// Pont de pierre au-dessus des quais (tunnel court) — x = travers de la piste, z = le long, y = 0 au niveau de la route
 // ---------------------------------------------------------------------------
 
 export function addQuaiBridge(kit: ParisKit, b: GeometryBatch, m: THREE.Matrix4, halfSpan: number, len: number): void {

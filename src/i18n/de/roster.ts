@@ -9,7 +9,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     description: 'Ein Zollposten fällt 6 m hinter dir herunter und sperrt auf deiner Seite 5 s lang die halbe Strecke (max. 9 m): Bei Kontakt Höchsttempo ×0,6 für 0,8 s.',
   },
   bardella: {
-    status: 'Im Gespräch (RN), freischaltbar',
+    status: 'Vorsitzender des RN',
     sig: 'Selfie-Blitz',
     short: 'Selfie-Blitz — blendet die Karts vor dir für 1 s',
     description: 'Ein Blitz nach vorn (Kegel von 25 m) blendet die Gegner 1 s lang: Sie sehen die Strecke schlecht.',
@@ -117,7 +117,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     description: 'Hinter dir steht 8 s lang ein 4 m breites Häuschen: Wer es berührt, wird langsamer (×0,6, 0,8 s).',
   },
   lassalle: {
-    status: 'Ex-Kandidat (2017, 2022)',
+    status: 'Tritt an, schon 2017 und 2022 dabei',
     sig: 'Se canto',
     short: 'Se canto — dein Gesang bremst alle Karts in der Nähe',
     description: 'Dein Gesang bremst alle Karts im Umkreis von 14 m, auch hinter dir: ×0,7 für 1,2 s.',
@@ -165,7 +165,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     description: 'Ein Boost für dich (1,4 s ×1,35) und ein kleiner für alle anderen Karts im Rennen (0,6 s ×1,15).',
   },
   dupontaignan: {
-    status: 'Ex-Kandidat (2012, 2017, 2022)',
+    status: 'Tritt an, schon 2012, 2017 und 2022 dabei',
     sig: 'Studio-Abgang',
     short: 'Studio-Abgang — Boost, und ein Sessel bleibt zurück',
     description: '0,9 s Boost (×1,3), und 3 m hinter dir bleibt 12 s lang ein Sessel stehen: Wer ihn zuerst berührt, rutscht 0,8 s.',
@@ -181,5 +181,41 @@ export const roster: Readonly<Record<string, RosterText>> = {
     sig: 'Sparmodus',
     short: 'Sparmodus — dreht den Karts vor dir den Boost ab',
     description: '1,5 s lang werden die Boosts der Karts vor dir (60 m) sofort abgedreht. Keiner da? Dann Boost für dich.',
+  },
+  bove: {
+    status: 'Ex-Kandidat (2007)',
+    sig: 'Schaftrieb',
+    short: 'Schaftrieb — vor dir queren Schafe die Strecke',
+    description: 'Eine Herde überquert 6 s lang die Strecke vor dir: drumherum fahren oder langsamer werden.',
+  },
+  besancenot: {
+    status: 'Ex-Kandidat (2002, 2007)',
+    sig: 'Posttour',
+    short: 'Posttour — dir wird ein Item geliefert',
+    description: 'Du bekommst sofort ein Item. Schon versorgt? Kleiner Boost.',
+  },
+  laguiller: {
+    status: 'Ex-Kandidatin (6-mal, 1974-2007)',
+    sig: 'Alle zusammen',
+    short: 'Alle zusammen — das Kart vor dir zieht dich mit',
+    description: 'Ein Seil zieht dich 3 s lang zum Kart vor dir.',
+  },
+  cope: {
+    status: 'Bürgermeister von Meaux (LR), Ex-Minister',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
+  hue: {
+    status: 'Ex-Kandidat (1995, 2002)',
+    sig: 'Die Mutation',
+    short: 'Die Mutation — kopiert 6 s lang das Kart vor dir',
+    description: '6 s lang übernimmt dein Kart die Werte des Karts vor dir.',
+  },
+  taubira: {
+    status: 'Ex-Justizministerin, Kandidatin 2002',
+    sig: 'Standhaft',
+    short: 'Standhaft — Treffer dauern 3-mal kürzer',
+    description: '6 s lang dauern Treffer gegen dich dreimal kürzer.',
   },
 };

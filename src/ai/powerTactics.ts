@@ -8,6 +8,8 @@ import { getHazards } from '../items/hazards';
 import * as I from '../items/itemTuning';
 import { courbeTarget } from '../items/powers/hollande';
 import { sobrieteAhead } from '../items/powers/joly';
+import { mutationModel } from '../items/powers/hue';
+import { towTarget } from '../items/powers/laguiller';
 import { coucouTarget } from '../items/powers/merz';
 import * as A from './aiTuning';
 import { getTrackSampler } from './trackSampler';
@@ -180,6 +182,25 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   tondelier: (r, ctx, st) => !r.kart.boosting && st.clear && (st.held > A.AI_PEDALE_PATIENCE || I.rankOutOf8(r.rank, ctx.racers.length) >= A.AI_PEDALE_RANK),
   // Un boost à couper devant ; à la longue, le repli, en ligne droite.
   joly: (r, ctx, st) => boostAhead(r, ctx) || (st.held > A.AI_SOBRIETE_PATIENCE && st.clear && !r.kart.boosting),
+  // Quelqu'un le suit, et la suite est droite : il voit son troupeau et passe du bon côté.
+  bove: (r, ctx, st) => st.clear && calmAhead(r, ctx, 0, A.AI_TROUPEAU_LOOK) && (st.held > A.AI_TROUPEAU_PATIENCE || rivalIn(r, ctx, -A.AI_TROUPEAU_FOLLOW, -2, 6)),
+  // Les mains vides, tout de suite ; à la longue, le petit boost en ligne droite.
+  besancenot: (r, _ctx, st) => (r.item === null && r.rouletteTime <= 0) || (st.held > A.AI_TOURNEE_PATIENCE && st.clear && !r.kart.boosting),
+  // Une cible assez loin pour que le lien serve ; à la longue, le boost seul.
+  laguiller: (r, ctx, st) => {
+    if (!st.clear || r.kart.boosting) return false;
+    return st.held > A.AI_ENSEMBLE_PATIENCE || towTarget(ctx, r, A.AI_ENSEMBLE_RANGE, A.AI_ENSEMBLE_MIN) !== null;
+  },
+  // Des virages devant : une ligne droite ne charge rien.
+  cope: (_r, ctx, st) => ctx.arena === true || !st.clear || st.held > A.AI_DECOMPLEXE_PATIENCE,
+  // Un modèle au moins aussi rapide que lui, en ligne droite.
+  hue: (r, ctx, st) => {
+    if (!st.clear || r.kart.boosting) return false;
+    const m = mutationModel(ctx, r);
+    return st.held > A.AI_MUTATION_PATIENCE || (m !== null && m.character.stats.speed >= r.character.stats.speed && m.character.stats.acceleration > r.character.stats.acceleration);
+  },
+  // Un coup arrive, ou du monde autour ; sinon l'élan seul, en ligne droite.
+  taubira: (r, ctx, st) => !r.kart.boosting && (shotIncoming(r, ctx, A.AI_TENIR_SHOT) || trapAhead(r, ctx) || (st.clear && (st.held > A.AI_TENIR_PATIENCE || rivalsAround(r, ctx, A.AI_TENIR_AROUND) >= 2))),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

@@ -214,9 +214,9 @@ Ce qu'on lit dans ce tableau :
 
 ---
 
-## 4. Roster (30 pilotes)
+## 4. Roster (36 pilotes)
 
-Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle entre comme **ancienne candidate**, avec Eva Joly, à la demande du PO (2026-12-23, `docs/pilotes-3.md`). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
+Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle entre comme **ancienne candidate**, avec Eva Joly, à la demande du PO (2026-12-23, `docs/pilotes-3.md`). Six anciens candidats s'y ajoutent (`docs/pilotes-4.md`) : Bové, Besancenot, Laguiller, Copé, Hue, Taubira. Lassalle et Dupont-Aignan sont **déclarés pour 2027** (groupe `candidat`) ; Bardella ne l'est pas : il passe dans le groupe `ancien` avec son statut exact, « Président du RN », et reste jouable par tous (§9.2 de la même fiche). **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
 
 ### 4.1 Effet des stats (1..5, total = 12 pour tous)
 
@@ -234,7 +234,7 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | Pilote | Statut | Cat. | V | A | M | P | Kart | Signature : effet | Recharge |
 |---|---|---|---|---|---|---|---|---|---|
 | **Marine Le Pen** | Déclarée (RN) | Lourd | 4 | 2 | 2 | 4 | Berline-kart carrée, bleu marine `#0D378A` et blanc, flamme stylisée sur le capot ; sur le toit, une **éolienne démontée** (mât couché, 3 pales ficelées en fagot) en clin d'œil à ses positions anti-éoliennes. Accessoire pilote : **bracelet électronique** au poignet gauche (boîtier noir, diode verte), purement visuel (exception §1) | **Douane !** : un poste-frontière tricolore (guérite, barrière rayée rouge et blanc, panneau STOP « Contrôle ») tombe 6 m derrière elle et se referme en 0,4 s sur **50 % de la largeur locale de piste** (max 9 m ; il reste toujours ≥ 4 m libres), du côté où elle roule. Actif 5 s. Au contact : la barrière se relève pour ce kart, qui subit vmax ×0,6 pendant 0,8 s, sans culbute ni rebond. Les adversaires doivent slalomer. Réplique : **« Contrôle ! »** | 28 s |
-| **Jordan Bardella** | Pressenti (RN) ; sondage à revérifier | Léger | 3 | 4 | 4 | 1 | Kart fin et lustré, bleu vif `#2E5FBF` et blanc à chevrons, perche à selfie | **Selfie-flash** : cône de 25 m / 30° vers l'avant ; rivaux éblouis 1,0 s. Humain : voile blanc, 70 % aux bords et 30 % au centre (35 % uniforme en mouvements réduits), une seule montée, sans clignotement. Bot : zigzag à mi-gaz, sans objet ni drift | 24 s |
+| **Jordan Bardella** _(ancien)_ | Président du RN, pas candidat en 2027 | Léger | 3 | 4 | 4 | 1 | Kart fin et lustré, bleu vif `#2E5FBF` et blanc à chevrons, perche à selfie | **Selfie-flash** : cône de 25 m / 30° vers l'avant ; rivaux éblouis 1,0 s. Humain : voile blanc, 70 % aux bords et 30 % au centre (35 % uniforme en mouvements réduits), une seule montée, sans clignotement. Bot : zigzag à mi-gaz, sans objet ni drift | 24 s |
 | **Édouard Philippe** | Déclaré (Horizons) | Moyen | 3 | 3 | 3 | 3 | Remorqueur du Havre, bleu Horizons `#0000BA` et jaune `#FFC83D`, gants de boxe en pare-chocs | **49.3 Turbo** : boost 2,0 s ×1,35 ; ignore le hors-piste et traverse les pièges (« adopté sans vote ») | 32 s |
 | **Gabriel Attal** | Déclaré (Renaissance) | Léger | 2 | 5 | 3 | 2 | Kart sport compact, jaune Renaissance `#FFD600` et marine `#0A2D6E`, chronomètre géant | **Turbo Jeunesse** : boost très court, 0,8 s ×1,45. Clin d'œil **purement visuel** : une terrasse de bistrot **vide** apparaît au bord de la route (§4.2.1) | 18 s |
 | **Bruno Retailleau** | Déclaré (LR) | Lourd | 3 | 2 | 3 | 4 | Char à voile vendéen, bleu LR `#0066CC` et liseré rouge `#E1000F` | **Sifflet de l'Ordre** : feu rouge géant ; karts de 1 à 40 m devant à vmax ×0,7 pendant 1,0 s | 30 s |
@@ -252,21 +252,27 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **François Hollande** _(ancien)_ | Ancien président (2012-2017) | Moyen | 2 | 3 | 4 | 3 | **Pédalo à roues** : deux flotteurs roses `#E75480`, pont blanc, pédalier, roue à aubes à l'arrière, petit nuage gris sur une tige à gauche | **Courbe inversée** : après 1,5 s, boost 1 s ×1,3 ; le kart classé juste devant (≤ 40 m) ×0,75 pendant 1 s. En vol plané, l'attente se prolonge | 28 s |
 | **Philippe Poutou** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 2 | 4 | 4 | 2 | **Chariot d'atelier** en tôle grise `#5C6470`, caisse à outils rouge `#E2231A`, clé plate géante en aileron, « 8 » peint à la main | **Photo sans moi** : intouchable 3,5 s, sauf Motion de Censure et chocs entre karts ; aucun boost | 24 s |
 | **Christine Boutin** _(ancien)_ | Ancienne ministre, candidate en 2002 | Moyen | 2 | 4 | 3 | 3 | **Maisonnette** crème `#FFF1DA` : toit bleu à deux pans derrière elle, volets `#7CC4EE`, cheminée, boîte aux lettres, barrière blanche | **Maison à 15 €** : maisonnette de 4 m, 6 m derrière, 8 s ; ×0,6 pendant 0,8 s, une fois par rival ; 4 m libres garantis | 26 s |
-| **Jean Lassalle** _(ancien)_ | Ancien candidat (2017, 2022) | Lourd | 3 | 3 | 2 | 4 | **Charrette de berger** en bois et vert `#4E8B3A`, roues à rayons, deux cloches, bâton, mouton tourné vers les poursuivants | **Se canto** : tous les karts à 14 m, ×0,7 pendant 1,2 s | 28 s |
+| **Jean Lassalle** | Déclaré, déjà candidat en 2017 et 2022 | Lourd | 3 | 3 | 2 | 4 | **Charrette de berger** en bois et vert `#4E8B3A`, roues à rayons, deux cloches, bâton, mouton tourné vers les poursuivants | **Se canto** : tous les karts à 14 m, ×0,7 pendant 1,2 s | 28 s |
 | **Jacques Cheminade** _(ancien)_ | Ancien candidat (1995, 2012, 2017) | Léger | 5 | 2 | 3 | 2 | **Fusée couchée** blanche `#DDE3EE`, cône et trois ailerons rouge martien `#C1440E`, hublots, tuyère | **Gravité lunaire** : karts au sol à 15 m, adhérence ×0,55 pendant 1,2 s : ils glissent vers l'extérieur sans perdre de vitesse | 28 s |
 | **Ségolène Royal** _(ancien)_ | Ancienne candidate (2007), ancienne ministre | Léger | 4 | 2 | 4 | 2 | **Roadster crénelé** rose pâle `#F7B6CF`, bouclier prune `#7A1F4B` en proue et à la poupe, deux tourelles à l'arrière | **Bravitude** : bouclier 5 s, 1 coup sauf Motion de Censure ; le coup encaissé donne un boost 1 s ×1,35. Rien si personne ne la touche | 26 s |
 | **Nicolas Sarkozy** _(ancien)_ | Ancien président (2007-2012) | Moyen | 3 | 4 | 2 | 3 | **Grosse basket** bleue `#4FA3FF` et blanche, lacets en relief, chronomètre au talon et au tableau de bord, sans marque | **Jogging présidentiel** : trois boosts de 0,5 s ×1,3, espacés de 0,3 s ; une culbute ou une glissade arrête la série | 24 s |
 | **François Bayrou** _(ancien)_ | Ancien Premier ministre (2024-2025) | Lourd | 2 | 3 | 2 | 5 | **Tracteur** orange `#E0601A`, grandes roues arrière, cheminée verticale à gauche, phares ronds, gerbe de blé | **Tracteur** : boost 1,4 s ×1,25 ; chaque kart à moins de 2,4 m est écarté (5 m/s) et ralenti (×0,8, 0,5 s), une fois par usage ; aucune protection | 28 s |
 | **Valérie Pécresse** _(ancien)_ | Ancienne candidate (2022) | Moyen | 4 | 1 | 4 | 3 | **Berline** décapotée, deux tiers pervenche `#5B6FB5` à gauche, un tiers blanc à droite, jauge à trois cases à l'arrière | **Deux tiers, un tiers** : bouclier 4 s (1 coup, sauf Motion de Censure), puis boost 2 s ×1,25 même s'il a servi ; une culbute ou une glissade annule la suite | 28 s |
 | **Benoît Hamon** _(ancien)_ | Ancien candidat (2017), ancien ministre | Léger | 3 | 3 | 5 | 1 | **Petit kart vert** `#17A673`, distributeur de pièces rond à l'arrière avec manette et bac, cœur rouge | **Revenu universel** : boost 1,4 s ×1,35 pour lui, 0,6 s ×1,15 pour tous les autres karts en course | 28 s |
-| **Nicolas Dupont-Aignan** _(ancien)_ | Ancien candidat (2012, 2017, 2022) | Léger | 4 | 3 | 4 | 1 | **Plateau de télévision** violet `#5A55D6`, pupitre, panneau arrière à flèche de sortie, deux projecteurs jaunes | **Sortie de plateau** : boost 0,9 s ×1,3 ; fauteuil 3 m derrière, 12 s : le premier rival qui le touche glisse 0,8 s, vitesse ×0,5 | 26 s |
+| **Nicolas Dupont-Aignan** | Déclaré, déjà candidat en 2012, 2017 et 2022 | Léger | 4 | 3 | 4 | 1 | **Plateau de télévision** violet `#5A55D6`, pupitre, panneau arrière à flèche de sortie, deux projecteurs jaunes | **Sortie de plateau** : boost 0,9 s ×1,3 ; fauteuil 3 m derrière, 12 s : le premier rival qui le touche glisse 0,8 s, vitesse ×0,5 | 26 s |
 | **Marine Tondelier** _(ancien)_ | Secrétaire nationale des Écologistes | Moyen | 2 | 5 | 2 | 3 | **Brouette-potager** vert anis `#9BE02F` pleine de terre : salades, fanes de carottes, trois poireaux dressés, brancards en bois, petite roue à l'avant ; une veste verte de rechange sur un cintre, à gauche | **Sous la pédale** : boost ×1,3, durée fixée au déclenchement selon la place ramenée sur 8 : 0,6 s en tête, 2,2 s en dernière place | 28 s |
 | **Eva Joly** _(ancien)_ | Ancienne candidate (2012) | Léger | 3 | 2 | 5 | 2 | **La Monture** : lunettes géantes vert vif `#14C84B` sur coque menthe `#BFF0CF`, deux cercles devant les roues avant, pont sur le capot, branches recourbées à l'arrière | **Sobriété** : pendant 1,5 s, coupe les boosts des karts à 60 m devant, une fois par kart, sans culbute ni ralentissement ; rien à couper : boost 0,8 s ×1,3 | 26 s |
+| **José Bové** _(ancien)_ | Ancien candidat (2007) | Lourd | 2 | 4 | 2 | 4 | **La Fenaison** : charrette à foin olive `#8A8F2A`, roues de bois à rayons, une botte ronde devant, deux derrière, gerbe de blé à gauche | **Transhumance** : à 25 m devant, 5 brebis vont et viennent sur la largeur pendant 6 s ; contact : ×0,6 pendant 0,8 s, sans culbute, une fois par kart, lui compris | 28 s |
+| **Olivier Besancenot** _(ancien)_ | Ancien candidat (2002, 2007) | Léger | 2 | 5 | 4 | 1 | **Triporteur de courrier** crème `#F2EFE8`, caisse rouge débordant d'enveloppes, sacoches de cuir ; ni jaune ni logo | **Tournée du facteur** : un objet livré aussitôt ; emplacement déjà pris : boost 0,8 s ×1,3 | 30 s |
+| **Arlette Laguiller** _(ancien)_ | Ancienne candidate (6 fois, 1974-2007) | Léger | 2 | 3 | 5 | 2 | **La Ronéo** : duplicateur rouge `#E03127`, gros rouleau noir devant, manivelle à gauche, pile de tracts et feuilles envolées ; aucun texte | **Tous ensemble** : un lien la tire vers le kart de devant (40 m au plus), ×1,25 pendant 3 s ou jusqu'au contact ; sans cible : boost 0,8 s ×1,3 | 26 s |
+| **Jean-François Copé** _(ancien)_ | Maire de Meaux (LR), ancien ministre | Léger | 4 | 3 | 3 | 2 | **Meule de brie** couchée sur un plat bleu `#2457C5`, une part découpée devant et posée en aileron ; aucune étiquette | **Décomplexé** : 5 s pendant lesquelles ses mini-turbos chargent 2 fois plus vite | 26 s |
+| **Robert Hue** _(ancien)_ | Ancien candidat (1995, 2002) | Lourd | 3 | 1 | 4 | 4 | **La Chrysalide** : petit bus rond rouge brique `#A8322D` à trois anneaux de chenille, antennes, ailes de papillon repliées sur les flancs | **La Mutation** : 6 s avec les qualités du kart classé juste devant (en tête : du deuxième), et un élan 0,5 s ×1,3 | 28 s |
+| **Christiane Taubira** _(ancien)_ | Ancienne ministre de la Justice, candidate en 2002 | Léger | 5 | 1 | 4 | 2 | **La Plume** : grand livre ouvert bleu nuit `#283A8F`, nez en bec de plume doré, plume en aileron, encrier | **Tenir bon** : boost 0,8 s ×1,3, puis 6 s pendant lesquelles les coups reçus durent 3 fois moins | 28 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
 
-**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 35 cartes (30 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720, sur 11 colonnes. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
+**Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, filtres Tous / 2027 / Anciens / Invités (masqués si vides), « Au hasard », réouverture sur le dernier pilote. Ordinateur : 41 cartes (36 pilotes, « Mon pilote », 4 pilotes perso) tiennent en 1280×720, sur 13 colonnes. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 
 **Adversaires.** Tirés au sort parmi tous les pilotes débloqués, sans doublon, avec la graine de course. En Grand Prix, un seul tirage pour toute la coupe. En ligne, même liste pour tous.
 
@@ -279,6 +285,15 @@ Tous les pilotes totalisent 12 points. Répartition (recomptée) : 5 légers (Ba
 - **Sobriété** : fenêtre `SIG_SOBRIETE_TIME` 1,5 s, portée `SIG_SOBRIETE_RANGE` 60 m ; un boost à qui il reste moins de `SIG_SOBRIETE_MIN_BOOST` 0,3 s est ignoré. Un bouclier est consommé et le boost continue, mais seulement si le kart booste. Fusée, étoile, vol plané et intouchables : ignorés. Aucune pièce ni aucun ballon perdus. Repli `SIG_SOBRIETE_FALLBACK_TIME` 0,8 s ×1,3 : tout de suite si personne n'est devant, sinon en fin de fenêtre si rien n'a été coupé ; une culbute l'annule.
 - **Bots** (`src/ai/aiTuning.ts`) : Tondelier tire en ligne droite si elle est 5e sur 8 ou plus loin, sinon après 6 s de jauge pleine. Joly tire si un rival à 50 m devant a encore 0,5 s de boost, sinon après 6 s, en ligne droite.
 - **En ligne** : l'hôte décide. L'événement `hit` coupe le boost chez l'invité, qui ignore ensuite les hausses de boost des instantanés pendant `NET_BOOST_CUT_GRACE` 0,25 s.
+
+**Pouvoirs des six anciens candidats** (`docs/pilotes-4.md`, constantes dans `src/items/itemTuning.ts`)
+- **Transhumance** (`SIG_TROUPEAU_*`) : troupeau de 3,8 m de large à 5 m/s, sans effet pendant les 0,4 première seconde. Il reste sur la route et laisse toujours plus de 6 m libres d'un côté (route de 16 à 18 m). Bouclier, étoile, fusée, vol plané et alliés : règles habituelles des pièges.
+- **Tournée du facteur** (`SIG_TOURNEE_*`) : tirage normal de la boîte, comme s'il était 2 places plus loin, sans Censure, Fusée ni Immunité. L'hôte tire, l'invité reçoit.
+- **Tous ensemble** (`SIG_ENSEMBLE_*`) : le lien lâche à 4 m, à plus de 60 m, ou si la cible arrive. La cible, alliée ou non, n'est ni freinée ni touchée.
+- **Décomplexé** (`SIG_DECOMPLEXE_*`) : multiplie la charge du drift ; les paliers et la durée des mini-turbos ne changent pas. Sans drift, aucun gain.
+- **La Mutation** (`SIG_MUTATION_*`) : qualités lues une fois, au déclenchement. L'apparence, le poids des chocs en Coalitions et le modèle copié ne sont pas modifiés. Au Relais, elle s'arrête au passage du témoin.
+- **Tenir bon** (`SIG_TENIR_*`) : culbutes, glissades, ralentissements, pertes d'adhérence et éblouissements durent 3 fois moins ; seule la Censure garde sa durée. Aucun coup n'est évité : un ballon ou des pièces se perdent comme d'habitude.
+- **Bots** (`src/ai/aiTuning.ts`) : chacun a sa règle dans `powerTactics.ts` ; tous visent le passage que laisse le troupeau.
 
 **Équilibrage des deux signatures revues (v0.2)**
 - **Douane ! (Le Pen)** contre **Grève (Arthaud)** : la Grève est un mur court (3 m) qu'on doit contourner. La Douane est une barrière large (50 % de la piste) mais molle : elle ralentit (×0,6, 0,8 s) au lieu de bloquer. Les deux restent des pièges posés derrière, utiles surtout en tête. Le Pen, lourde et peu maniable, s'en sert pour défendre sa place, pas pour remonter.
@@ -318,6 +333,12 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `riner` | Indépendant (candidat) | `#1F4FA8` | `#FFFFFF` | `#FFFFFF` (judogi ; ceinture `#111111`) | oui (1-4,5 %) |
 | `tondelier` | Les Écologistes | `#9BE02F` | `#5A3A22` | `#1FA34A` | non (ancienne) |
 | `joly` | EELV (2012) | `#BFF0CF` | `#14C84B` | `#2F3E46` | non (ancienne) |
+| `bove` | Altermondialiste (2007) | `#8A8F2A` | `#E9CF7A` | `#5A4632` | non (ancien) |
+| `besancenot` | LCR, NPA | `#F2EFE8` | `#D7263D` | `#C0392B` | non (ancien) |
+| `laguiller` | Lutte ouvrière | `#E03127` | `#1E1E1E` | `#B8C4D0` | non (ancienne) |
+| `cope` | UMP, LR | `#2457C5` | `#F5E6B8` | `#1C2238` | non (ancien) |
+| `hue` | PCF | `#A8322D` | `#FFD9A0` | `#46424F` | non (ancien) |
+| `taubira` | PRG, sans étiquette | `#283A8F` | `#E8B93B` | `#7B2D5E` | non (ancienne) |
 | `macron` | Renaissance | `#1F2A6B` | `#FFD600` | `#0A1030` | invité |
 | `merkel` | CDU | `#1F1F23` | `#1FA89A` | `#1FA89A` | invitée |
 | `merz` | CDU | `#FF8C00` | `#151518` | `#6B6F78` | invité |
@@ -334,6 +355,12 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `dupontaignan` | Sortie de plateau — boost, et un fauteuil reste derrière | Fauteuil vide |
 | `tondelier` | Sous la pédale — boost plus long si tu es mal classé | Pédale et jauge à crans |
 | `joly` | Sobriété — coupe les boosts des karts devant toi | Deux cercles verts autour d'une flamme barrée |
+| `bove` | Transhumance — des moutons traversent devant | Brebis |
+| `besancenot` | Tournée du facteur — un objet t’est livré | Enveloppe et traits de vitesse |
+| `laguiller` | Tous ensemble — le kart devant te remorque | Deux chariots reliés, flèche |
+| `cope` | Décomplexé — mini-turbos deux fois plus rapides | Roue et gerbe d'étincelles |
+| `hue` | La Mutation — copie le kart devant pendant 6 s | Papillon |
+| `taubira` | Tenir bon — les coups durent 3 fois moins | Plume qui écrit |
 | `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
@@ -843,7 +870,7 @@ Le circuit le plus long (≈ 88 s au tour) et la finale des Grands Prix. Tracé,
 | 5 | Pont d'Iéna → **Tour Eiffel** | 160 m | On passe **entre les quatre piliers** (arches brun Tour Eiffel, treillis en losanges simplifiés). **Pad 3** sous la tour |
 | 6 | **Quais de Seine** (voie sur berge, rive gauche) | 260 m, demi-largeur 6 m | Boîtes vertes des bouquinistes sur le parapet haut, péniches amarrées côté eau (mur). **Petit tremplin (11)** sur la rampe de remontée du quai. Tunnel court (60 m) sous un pont |
 | 7 | **Notre-Dame** (île de la Cité) | Boucle du parvis, R 25 m | Façade et deux tours carrées en pierre claire, flèche fine. Décor neutre (garde-fous §1) |
-| 8 | **Louvre** : cour Napoléon | Slalom de 140 m | Contournement de la **pyramide de verre** (arêtes métalliques, panneaux bleu pâle) et des deux petites pyramides ; sortie par les guichets (arcades, tunnel de 30 m) |
+| 8 | **Louvre** : cour Napoléon | Slalom de 140 m | Contournement de la **pyramide de verre** à l'échelle réelle (35 × 21,5 m, réseau de losanges) et de **trois petites pyramides** (9 × 5,6 m), bassins triangulaires et jets d'eau. Palais en U : arcades, terrasse à statues, étage noble à pilastres, ardoises, **pavillons à dôme carré** dont celui de l'Horloge dans l'axe de la pyramide (≈ 49 m). Sortie par les guichets (passage de 30 m entre deux pavillons). Code : `src/track/props/paris/louvre.ts` |
 | 9 | **Montmartre** | Montée pavée de 250 m, +14 m (≈ 6 %) | Rue pavée (grip ×0,8, surface `cobbles`), façades étroites, deux courbes R 22 m. Arrivée au pied du **Sacré-Cœur** (dômes blancs, campanile). Décor neutre |
 | 10 | Descente de la Butte → rue du Faubourg-Saint-Honoré | Descente de 200 m, −14 m | **Grand tremplin (16)** à la bascule de la Butte, panorama sur les toits en zinc ⇒ ×3 figures |
 | 11 | **Palais de l'Élysée** (clin d'œil) | Ligne droite de 120 m | Grille dorée, cour pavée, perron avec tapis rouge. Panneau d'agence immobilière : « **Bail de 5 ans à pourvoir. Visites en avril-mai 2027.** » Petit drapeau tricolore. Aucun personnage, aucun gag sur une personne |
@@ -857,7 +884,7 @@ Le circuit le plus long (≈ 88 s au tour) et la finale des Grands Prix. Tracé,
 | Pads | 2 sur les Champs-Élysées, 1 sous la Tour Eiffel |
 | Danger | Circulation de l'Étoile ; péniches (mur) le long du quai ; pavés de Montmartre |
 | Monuments héros | **Tour Eiffel** et **Arc de Triomphe** (≤ 10 k triangles chacun, LOD 2 niveaux, outline). Visibilité : la Tour Eiffel se voit depuis les Champs-Élysées, les quais et le sommet de Montmartre ; le Sacré-Cœur se voit depuis la Concorde |
-| Lecture low-poly | Tour Eiffel : silhouette en « A » évasé à 3 étages, couleur brun-bronze ; Arc : bloc massif clair à grande voûte ; obélisque : aiguille rose à pointe dorée ; pyramide : verre bleu pâle à arêtes sombres ; Sacré-Cœur : dômes blancs ovoïdes ; Notre-Dame : deux tours carrées et une flèche |
+| Lecture low-poly | Tour Eiffel : silhouette en « A » évasé à 3 étages, couleur brun-bronze ; Arc : bloc massif clair à grande voûte ; obélisque : aiguille rose à pointe dorée ; pyramide : verre bleu pâle à losanges et meneaux clairs ; Sacré-Cœur : dômes blancs ovoïdes ; Notre-Dame : deux tours carrées et une flèche |
 | Palette | Pierre haussmannienne `#E6DCC6`, zinc des toits `#7F8C95`, brun Tour Eiffel `#6B4F3A`, or `#D4AF37`, Seine `#5E7F86`, vert bouquiniste `#2F5D3A`, blanc Sacré-Cœur `#F5F2EA`, verre de la pyramide `#A9C6D3` |
 | Détails locaux | 1) **Café-terrasse** à chaises tressées et guéridons ronds, auvent rouge « Café ». 2) **Kiosque à journaux** vert à toit en dôme. 3) **Colonne d'affichage** verte à dôme, couverte d'affiches de spectacles inventés. 4) **Station de vélos en libre-service** générique (sans logo), vélos gris-vert alignés. 5) **Boulangerie** : vitrine de baguettes en panier et de croissants, enseigne « Boulangerie ». 6) **Bateau-promenade vitré** qui glisse sur la Seine le long des quais (décor animé, sans collision). 7) Fontaine Wallace vert sombre. 8) Plaques de rue bleues à liseré vert |
 
@@ -1209,7 +1236,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 11 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo`), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 12 (v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1255,7 +1282,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 11, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 12, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 8, `NET_MAX_HUMANS_MOBILE_HOST` = 4, `NET_NAME_MAX` = 12, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 16, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -1598,6 +1625,12 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Nicolas Dupont-Aignan | Rideau de scène bleu-violet entrouvert, festons dorés | Il quitte le plateau par le haut |
 | Marine Tondelier | Grande feuille de salade nervurée, bord frisé | Le potager prend l'air |
 | Eva Joly | Deux coupoles claires cerclées de vert, reliées par un pont | Une paire de lunettes, vue d'en haut |
+| José Bové | Torchon à gros carreaux olive et paille, noué aux quatre coins | La toile du goûter dans les prés |
+| Olivier Besancenot | Enveloppe géante, rabat et cachet rouge | Courrier par avion |
+| Arlette Laguiller | Grand tract à bandeau rouge, lignes grises, coin corné | Un tract qui tombe du ciel |
+| Jean-François Copé | Nappe à petits carreaux bleus, une meule de brie au milieu | Le plateau reste à l'horizontale |
+| Robert Hue | Deux ailes de papillon rouge brique | La mutation est terminée |
+| Christiane Taubira | Page géante réglée, plume dorée en travers | Une page qui se tourne en l'air |
 
 ### 15.8 Autres systèmes
 
@@ -1608,7 +1641,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Caméra | En plus des valeurs « en l'air » (§3.6) : recul 2,2 m, hauteur 0,6 m, regard 10 m plus loin et 1,4 m plus bas, FOV +3° (`CAMERA_GLIDE_*`), pour voir la réception |
 | Aides | L'assistance de direction n'agit qu'au sol : aucune correction en vol. À revoir si l'essai montre que les plus jeunes ratent l'alignement |
 | Variantes | Le miroir retourne tremplins, anneaux et pièces |
-| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 11 (§12.2.1) |
+| En ligne | L'état du vol est dans les snapshots ; `NET_PROTOCOL_VERSION` = 12 (§12.2.1) |
 | Contre-la-montre | **Records et fantômes existants conservés** sur les trois circuits, même s'ils datent d'avant le vol |
 | Rendu | 1 draw call par parachute, visible seulement en vol et sans ombre ; 1 pour tous les anneaux ; 0 pour le décor des zones. Limite de 150 inchangée : un test e2e la vérifie avec 8 karts en vol à Marseille et à Monistrol (pas encore au Repas) |
 
@@ -1689,8 +1722,8 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 
 | Camp | Pilotes | Nombre |
 |---|---|---|
-| **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon, Tondelier, Joly | 10 |
-| **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan | 9 |
+| **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon, Tondelier, Joly, Bové, Besancenot, Laguiller, Hue, Taubira | 15 |
+| **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan, Copé | 10 |
 | **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* | 11 |
 | **Sans boussole** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
 
@@ -1703,7 +1736,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 2. Humains « Peu importe », dans l'ordre de leur id : camp qui a le moins d'humains ; à égalité, la graine décide.
 3. Bots : on mélange tous les pilotes débloqués non pris et on les parcourt. Un pilote de gauche ou de droite entre si son camp a une place, sinon on le saute. Un pilote libre rejoint le camp le moins rempli ; à égalité, la graine décide. On s'arrête à 8.
 
-**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez (10 pilotes à gauche ; 8 à droite sans Bardella).
+**Toujours possible** : un camp qui compte *h* humains (0 à 4) a besoin de 4 − *h* bots. Au pire, ces humains ont pris *h* de ses pilotes et aucun libre ne vient : il lui en reste au moins 8 − *h*, donc assez (15 pilotes à gauche ; 9 à droite sans Bardella).
 
 **Grille** : places 1 à 8 = camps **A B B A A B B A**. Les deux camps ont la même somme de places (18).
 - Les humains sont pris dans l'ordre actuel (§6 : tirage par la graine s'ils sont plusieurs). A = camp du premier.
@@ -1791,6 +1824,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Bayrou : Tracteur | L'allié n'est ni écarté ni ralenti |
 | Dupont-Aignan : Sortie de plateau | L'allié traverse le fauteuil, qui reste en place |
 | Joly : Sobriété | Le boost de l'allié n'est pas coupé et son bouclier n'est pas consommé. Seulement des alliés devant : boost de repli tout de suite |
+| Bové : Transhumance | Les alliés traversent le troupeau sans ralentir ; Bové, lui, y est soumis |
 | Glucksmann : Étoiles d'Europe | Laissent passer les tirs alliés ; ne bousculent pas les alliés |
 | Mélenchon : Hologramme | N'attire et n'absorbe que les tirs adverses |
 | Merkel : Raute | Un tir allié passe sans la consommer |
@@ -1799,7 +1833,8 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Pécresse : Deux tiers, un tiers | Idem |
 | Poutou : Photo sans moi | Pour lui seul ; inchangé |
 | Hamon : Revenu universel | **Aide tout le monde**, comme aujourd'hui, adversaires compris |
-| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware · Tondelier : Sous la pédale (selon sa place réelle, pas celle de son camp) | Pour eux seuls ; inchangé |
+| Philippe : 49.3 Turbo · Attal : Turbo Jeunesse · Sarkozy : Jogging présidentiel · Washington : Traversée du Delaware · Tondelier : Sous la pédale (selon sa place réelle, pas celle de son camp) · Besancenot : Tournée du facteur · Copé : Décomplexé · Hue : La Mutation · Taubira : Tenir bon | Pour eux seuls ; inchangé |
+| Laguiller : Tous ensemble | S'accroche au kart le plus proche devant, allié ou non, sans le gêner |
 
 **Contacts et croisements**
 
@@ -1893,7 +1928,7 @@ Le bandeau passe sur une ligne courte `‹ 21 – 18 ›` sur téléphone et en 
 | Départ de l'hôte | « Dissolution ! », score marqué « provisoire », **aucun camp déclaré vainqueur** |
 | Retour au salon et « Relancer une course » | Mode et choix de camp conservés |
 
-**Protocole** : `NET_PROTOCOL_VERSION` = 11 (la 9 est prise par Tondelier et Joly).
+**Protocole** : `NET_PROTOCOL_VERSION` = 12 (la 9 est prise par Tondelier et Joly).
 
 | Donnée | Ajout |
 |---|---|
@@ -1968,7 +2003,7 @@ Ordre : A, puis B, puis C. B et C ne dépendent que de A. Tant qu'une tâche n'e
 
 ### 17.15 Écarts retenus à l'étape C (2026-12-23)
 
-Protocole : `NET_PROTOCOL_VERSION` = 11.
+Protocole : `NET_PROTOCOL_VERSION` = 12.
 
 1. Rien à décocher au passage en Coalitions : « Prêt » n'existe plus dans le salon.
 2. Le message `results` porte aussi le **rang** de chaque kart. L'invité fige ces rangs dès réception : un instantané plus ancien, arrivé après, ne peut plus changer le score ni le vainqueur.

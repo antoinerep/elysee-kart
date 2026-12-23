@@ -256,7 +256,7 @@ export class PowerHud {
         } else if (e.racerId === me && e.targetId !== me) {
           const names = { what: pname, who: victim.character.name };
           // Noms féminins français (« Ta Fusée… ») ; les autres langues ont le même texte des deux côtés.
-          const txt = /^(Fusée|Courbe|Maison|Gravité|Sortie|Sobriété)/.test(pname) ? t('pw.youHitF', names) : t('pw.youHit', names);
+          const txt = /^(Fusée|Courbe|Maison|Gravité|Sortie|Sobriété|Transhumance)/.test(pname) ? t('pw.youHitF', names) : t('pw.youHit', names);
           this.showHit(`${txt}${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
         }
         this.journalLine(`${who} ✕ ${lastName(victim.character.name)} · ${pname}`, color);

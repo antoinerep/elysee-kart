@@ -155,6 +155,12 @@ export default {
   'sig.dupontaignan.say': 'Ich bin weg, den Sessel lass ich euch da!',
   'sig.tondelier.act': '{a} bis {b} Boost',
   'sig.joly.act': '{s}: Boosts vor dir abgedreht',
+  'sig.bove.act': '{s} lang queren Schafe',
+  'sig.besancenot.act': 'Item geliefert, sonst {s} Boost',
+  'sig.laguiller.act': '{s} lang zum Kart vor dir gezogen',
+  'sig.cope.act': 'Mini-Turbos ×{n} für {s}',
+  'sig.hue.act': '{s} lang die Werte des Karts vor dir',
+  'sig.taubira.act': 'Boost, Treffer {s} lang {n}-mal kürzer',
   'fx.dazzle': '{s} geblendet',
   'fx.grip': 'Haftung −{p} für {s}',
   'fx.boostCut': 'Boost aus',
@@ -170,4 +176,5 @@ export default {
   'ev.lastThird': 'Letztes Drittel: Boost!',
   'ev.income': 'Grundeinkommen: Boost geschenkt!',
   'ev.sober': 'Sparmodus: Boost für dich!',
+  'ev.mail': 'Posttour: kleiner Boost!',
 };

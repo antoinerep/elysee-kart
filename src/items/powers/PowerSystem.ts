@@ -32,6 +32,8 @@ export interface PowerHooks {
   immune(r: RacerState): boolean;
   /** Traverse les pièges posés (49.3, Traversée du Delaware). */
   trapProof(r: RacerState): boolean;
+  /** Tournée du facteur : objet immédiat, faux si l'emplacement est pris. */
+  deliver(r: RacerState): boolean;
   sweepTraps(inside: (x: number, z: number) => boolean, spares: (ownerId: number) => boolean): void;
 }
 
@@ -126,6 +128,8 @@ export class PowerSystem implements PowerHost {
     this.draw = {
       time: 0,
       age: 0,
+      roadHalfWidth: ctx.track.roadHalfWidth,
+      arena: !!ctx.arena,
       pose: (id) => this.poses[id] ?? null,
       follow: (e, dist, out) => this.follow(e, dist, out),
     };
@@ -199,6 +203,8 @@ export class PowerSystem implements PowerHost {
     e.radius = traits?.radius ?? 0;
     e.avoid = traits?.avoid ?? false;
     e.posed = traits?.posed ?? false;
+    e.barrier = false;
+    e.freeLat = 0;
     this.spawned?.push(e);
     return e;
   }
@@ -376,9 +382,13 @@ export class PowerSystem implements PowerHost {
     return res;
   }
 
+  deliver(r: RacerState): boolean {
+    return this.hooks.deliver(r);
+  }
+
   dazzle(r: RacerState, duration: number): void {
     const i = this.ctx.racers.indexOf(r);
-    this.dazzleTime[i] = Math.max(this.dazzleTime[i] ?? 0, duration);
+    this.dazzleTime[i] = Math.max(this.dazzleTime[i] ?? 0, duration * (r.kart.resistMult ?? 1));
   }
 
   ghost(r: RacerState, duration: number): void {

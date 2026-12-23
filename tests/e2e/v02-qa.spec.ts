@@ -391,11 +391,11 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('menus au clavier : titre → pilote (30 jouables, pas de Bertrand) → circuit (14) → course', async ({ page }) => {
+  test('menus au clavier : titre → pilote (36 jouables, pas de Bertrand) → circuit (14) → course', async ({ page }) => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeatureByKeys(page, 'race');
-    await expect(page.locator('.char-card')).toHaveCount(30);
+    await expect(page.locator('.char-card')).toHaveCount(36);
     await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await expect(page.locator('.char-card', { hasText: 'Bertrand' })).toHaveCount(0);
     await page.keyboard.press('Enter');

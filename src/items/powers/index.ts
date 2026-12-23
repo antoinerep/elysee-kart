@@ -13,12 +13,17 @@
 import { arthaud } from './arthaud';
 import { bardella } from './bardella';
 import { bayrou } from './bayrou';
+import { besancenot } from './besancenot';
 import { boutin } from './boutin';
+import { bove } from './bove';
 import { cheminade } from './cheminade';
+import { cope } from './cope';
 import { dupontaignan } from './dupontaignan';
 import { hamon } from './hamon';
 import { hollande } from './hollande';
+import { hue } from './hue';
 import { joly } from './joly';
+import { laguiller } from './laguiller';
 import { lassalle } from './lassalle';
 import { lisnard } from './lisnard';
 import { merz } from './merz';
@@ -27,6 +32,7 @@ import { poutou } from './poutou';
 import { roussel } from './roussel';
 import { royal } from './royal';
 import { sarkozy } from './sarkozy';
+import { taubira } from './taubira';
 import { tondelier } from './tondelier';
 import { villepin } from './villepin';
 import { washington } from './washington';
@@ -37,6 +43,7 @@ export const POWERS: Readonly<Record<string, PowerDef>> = Object.fromEntries(
   [
     bardella, lisnard, roussel, zemmour, villepin, arthaud, merz, hollande, poutou, boutin, lassalle, cheminade, washington,
     royal, sarkozy, bayrou, pecresse, hamon, dupontaignan, tondelier, joly,
+    bove, besancenot, laguiller, cope, hue, taubira,
   ].map((p) => [p.id, p]),
 );
 

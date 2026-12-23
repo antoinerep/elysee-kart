@@ -19,9 +19,9 @@ const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: 
 describe('catalogue des pouvoirs', () => {
   it('44 entrées (14 objets + 30 signatures), clés uniques, textes renseignés', () => {
     const all = allPowers(CHARACTERS);
-    expect(all).toHaveLength(44);
+    expect(all).toHaveLength(50);
     expect(all.filter((p) => p.kind === 'item')).toHaveLength(14);
-    expect(new Set(all.map((p) => p.key)).size).toBe(44);
+    expect(new Set(all.map((p) => p.key)).size).toBe(50);
     for (const p of all) {
       expect(p.name.length).toBeGreaterThan(2);
       expect(p.effect.length).toBeGreaterThan(10);

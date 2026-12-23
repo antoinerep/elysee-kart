@@ -1,5 +1,5 @@
 /**
- * Quatre pilotes perso FACTICES, pour vérifier l'écran de choix à 35 cartes. Ils n'existent que dans les tests : le jeu
+ * Quatre pilotes perso FACTICES, pour vérifier l'écran de choix à 41 cartes. Ils n'existent que dans les tests : le jeu
  * n'a que le point d'entrée `__game.setRoster`, sans aucune donnée.
  */
 import type { Page } from '@playwright/test';
@@ -20,7 +20,7 @@ export const customs4 = (): CharacterDef[] =>
     custom: true,
   }));
 
-/** Les 30 pilotes du jeu et 4 pilotes perso (35 cartes avec « + Mon pilote »). */
+/** Les 36 pilotes du jeu et 4 pilotes perso (41 cartes avec « + Mon pilote »). */
 export async function useFakeCustoms(page: Page): Promise<void> {
   await page.evaluate(([b, c]) => window.__game!.setRoster(b, c), [clone(CHARACTERS), customs4()] as const);
 }

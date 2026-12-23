@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
 const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
@@ -28,6 +28,12 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   dupontaignan: { t: 0.4, rivals: [[-13, 1.8], [18, -3], [22, 3], [26, -3], [30, 3], [34, -3], [38, 3]] },
   tondelier: { t: 0.2, rivals: [[9, 2.5], [13, -2.5]] },
   joly: { t: 0.35, rivals: [[9, 2], [14, -2.5]] },
+  bove: { t: 1.4, rivals: [[14, 3], [38, -3]] },
+  besancenot: { t: 0.45, rivals: [[10, 2.5]] },
+  laguiller: { t: 0.6, rivals: [[15, 1.5], [22, -2.5], [27, 2.5], [31, -2.5], [35, 2.5], [38, -2.5], [40, 0]] },
+  cope: { t: 0.8, rivals: [[10, 2.5]] },
+  hue: { t: 0.9, rivals: [[10, 2.5]] },
+  taubira: { t: 0.8, rivals: [[10, -2.5]] },
 };
 
 async function load(page: Page): Promise<string[]> {
@@ -215,6 +221,9 @@ const DUELS: { host: string; guest: string }[] = [
   { host: 'bayrou', guest: 'sarkozy' },
   { host: 'hamon', guest: 'pecresse' },
   { host: 'joly', guest: 'tondelier' },
+  { host: 'bove', guest: 'besancenot' },
+  { host: 'laguiller', guest: 'cope' },
+  { host: 'hue', guest: 'taubira' },
 ];
 interface Peek {
   slow: number;
@@ -224,6 +233,10 @@ interface Peek {
   ghost: number;
   boost: number;
   grass: boolean;
+  /** Vitesse max propre, facteur de charge du drift, facteur de durée des coups. */
+  top: number;
+  charge: number;
+  resist: number;
   entities: [number, number, number][];
 }
 
@@ -247,6 +260,9 @@ for (const pair of DUELS)
             ghost: items.powers.ghostTime[i as number] ?? 0,
             boost: k.boostTime > 0 ? k.boostMult : 1,
             grass: k.boostIgnoreOffroad,
+            top: (k as unknown as { vmax: number }).vmax,
+            charge: (k as unknown as { driftChargeTime: number; driftChargeK: number }).driftChargeTime > 0 ? (k as unknown as { driftChargeK: number }).driftChargeK : 1,
+            resist: k.resistMult ?? 1,
             entities: items.powers.entities.filter((e) => e.active && e.power === c).map((e) => [e.part, e.x, e.z] as [number, number, number]),
           };
         },
@@ -346,6 +362,48 @@ for (const pair of DUELS)
       });
       expect(await (await cut).jsonValue()).toEqual({ boost: 0, pedal: false });
       await shots('joly');
+    } else if (pair.host === 'bove') {
+      await cast(0, 4, 4);
+      await until(guest, 1, 'bove', (s) => s.entities.length === 1);
+      const [a, b] = await Promise.all([peek(host, 0, 'bove'), peek(guest, 0, 'bove')]);
+      expect(b.entities).toEqual(a.entities.map((e) => [e[0], expect.closeTo(e[1], 1), expect.closeTo(e[2], 1)]));
+      await shots('bove');
+      await host.waitForTimeout(6500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'besancenot', (s) => s.entities.length === 1);
+      await shots('besancenot');
+      // L'objet livré par l'hôte arrive dans l'emplacement de l'invité.
+      await guest.waitForFunction(() => !!window.__game!.race.racers[0].item, null, { timeout: 5000, polling: 30 });
+    } else if (pair.host === 'laguiller') {
+      // Les bots loin derrière, l'invité devant : c'est lui que le lien accroche (cible choisie sur le dernier classement).
+      await host.evaluate(() => {
+        const race = window.__game!.race;
+        const k = race.racers[0].kart;
+        race.racers.slice(1).forEach((r, i) => {
+          const d = i === 0 ? 20 : -20 - 6 * i;
+          const t = r.kart;
+          t.position.set(k.position.x + Math.sin(k.yaw) * d, k.position.y + 0.1, k.position.z + Math.cos(k.yaw) * d);
+          t.prevPosition.copy(t.position);
+        });
+      });
+      await host.waitForTimeout(150);
+      await cast(0, 20, 1.5);
+      await until(guest, 1, 'laguiller', (s) => s.entities.length === 1 && s.entities[0][0] === 0);
+      await shots('laguiller');
+      await host.waitForTimeout(3500);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'cope', (s) => s.entities.length === 1 && s.charge === 2);
+      await shots('cope');
+    } else if (pair.host === 'hue') {
+      const own = (await peek(guest, 1, 'hue')).top;
+      await cast(0, 9, 2);
+      await until(guest, 1, 'hue', (s) => s.entities.length === 1 && s.top !== own);
+      await shots('hue');
+      await until(host, 0, 'hue', (s) => s.entities.length === 0 && s.top === own);
+      await until(guest, 1, 'hue', (s) => s.entities.length === 0 && s.top === own);
+      await cast(1, -8, 2);
+      await until(guest, 0, 'taubira', (s) => s.entities.length === 1 && s.resist < 0.4 && s.boost > 1.2);
+      await shots('taubira');
     } else if (pair.host === 'hamon') {
       await cast(0, 7, 2);
       await until(guest, 0, 'hamon', (s) => s.boost > 1.1 && s.boost < 1.2 && s.entities.length >= 2);

@@ -198,6 +198,24 @@ export const AI_PEDALE_PATIENCE = 6;
 export const AI_SOBRIETE_RANGE = 50;
 export const AI_SOBRIETE_MIN_BOOST = 0.5;
 export const AI_SOBRIETE_PATIENCE = 6;
+/** Transhumance : poursuivant à cette distance (m), droite d'au moins `LOOK` m devant ; délai jauge pleine avant de s'en passer. */
+export const AI_TROUPEAU_FOLLOW = 30;
+export const AI_TROUPEAU_LOOK = 45;
+export const AI_TROUPEAU_PATIENCE = 8;
+/** Tournée du facteur, emplacement pris : délai avant le petit boost. */
+export const AI_TOURNEE_PATIENCE = 5;
+/** Tous ensemble : cible entre ces distances (m) ; délai avant le boost seul. */
+export const AI_ENSEMBLE_MIN = 10;
+export const AI_ENSEMBLE_RANGE = 38;
+export const AI_ENSEMBLE_PATIENCE = 6;
+/** Décomplexé : délai avant de le lancer même en ligne droite. */
+export const AI_DECOMPLEXE_PATIENCE = 4;
+/** La Mutation : délai avant de copier un kart moins intéressant. */
+export const AI_MUTATION_PATIENCE = 4;
+/** Tenir bon : tir à moins de cette distance (m) ; deux rivaux à moins de `AROUND` m ; délai avant l'élan seul. */
+export const AI_TENIR_SHOT = 25;
+export const AI_TENIR_AROUND = 14;
+export const AI_TENIR_PATIENCE = 5;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;

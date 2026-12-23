@@ -264,7 +264,7 @@ export const SIGNATURE_LINES: Readonly<Record<string, readonly string[]>> = {
 export const SIG_NAME_HIDDEN: readonly string[] = ['lepen'];
 
 /** Hors élection de 2027 (invités, anciens candidats et présidents) : jamais présentés comme candidats. */
-export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly'];
+export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz', 'hollande', 'poutou', 'boutin', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'tondelier', 'joly', 'bardella', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira'];
 
 /** Nom court affiché dans le bandeau (repli : dernier mot du nom complet). */
 export const SHORT_NAMES: Readonly<Record<string, string>> = {
@@ -298,6 +298,12 @@ export const SHORT_NAMES: Readonly<Record<string, string>> = {
   dupontaignan: 'Dupont-Aignan',
   tondelier: 'Tondelier',
   joly: 'Joly',
+  bove: 'Bové',
+  besancenot: 'Besancenot',
+  laguiller: 'Laguiller',
+  cope: 'Copé',
+  hue: 'Hue',
+  taubira: 'Taubira',
 };
 
 export function shortName(c: { id: string; name: string }): string {

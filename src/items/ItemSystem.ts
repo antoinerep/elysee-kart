@@ -173,6 +173,9 @@ const SIGNATURE_LABELS: Readonly<Record<string, string>> = {
   riner: 'Ippon',
 };
 
+/** La Motion de Censure dure autant pour tout le monde (Tenir bon n'y change rien). */
+const FULL = { full: true } as const;
+
 /** Pouvoirs qui traversent les pièges tant qu'ils sont actifs. */
 const TRAP_PROOF: readonly string[] = ['philippe', 'washington'];
 
@@ -243,6 +246,7 @@ class ItemSystem implements ItemSystemApi {
       guard: (target, sourceId, trap) => this.guard(target, sourceId, trap, false),
       immune: (r) => this.untouchable(r) || this.offPhoto(r) || this.fx[this.ctx.racers.indexOf(r)].remanTime > 0,
       trapProof: (r) => this.trapProof(r),
+      deliver: (r) => this.deliverItem(r),
       sweepTraps: (inside, spares) => {
         for (const t of this.traps) if (t.active && !spares(t.ownerId) && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
       },
@@ -360,13 +364,7 @@ class ItemSystem implements ItemSystemApi {
       rouletteConsumedPress = true;
       r.rouletteTime = Math.max(0, r.rouletteTime - dt);
       if (r.rouletteTime === 0) {
-        const gap = this.gapToLeader(r);
-        const n = this.ctx.racers.length;
-        const kind = rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), gap, n, this.ctx.arena);
-        r.item = kind;
-        fx.rolledItem = kind;
-        fx.itemTail = drawRow(r.rank, gap, n) / 7;
-        this.ctx.emit({ type: 'itemGet', racerId: r.id, label: I.ITEM_LABELS[kind], power: kind });
+        this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena));
       }
     }
     if (!racing || r.finished) return;
@@ -444,6 +442,22 @@ class ItemSystem implements ItemSystemApi {
       const along = dx * fx + dz * fz;
       if (along > -2 && along < I.FUSEE_EXIT_OBSTACLE_DIST && Math.abs(dx * -fz + dz * fx) < I.FUSEE_EXIT_OBSTACLE_HALF_WIDTH) return false;
     }
+    return true;
+  }
+
+  private giveItem(r: RacerState, fx: RacerFx, kind: ItemKind): void {
+    r.item = kind;
+    fx.rolledItem = kind;
+    fx.itemTail = drawRow(r.rank, this.gapToLeader(r), this.ctx.racers.length) / 7;
+    this.ctx.emit({ type: 'itemGet', racerId: r.id, label: I.ITEM_LABELS[kind], power: kind });
+  }
+
+  /** Tournée du facteur : un objet tiré comme s'il était plus loin au classement, jamais les trois plus forts. Faux si l'emplacement est pris. */
+  private deliverItem(r: RacerState): boolean {
+    if (r.item !== null || r.rouletteTime > 0) return false;
+    const n = this.ctx.racers.length;
+    const rank = Math.min(n, r.rank + I.SIG_TOURNEE_RANKS);
+    this.giveItem(r, this.fx[this.ctx.racers.indexOf(r)], rollItem(rank, this.ctx.raceTime, true, this.rng(), this.gapToLeader(r), n, true, true));
     return true;
   }
 
@@ -1519,7 +1533,7 @@ class ItemSystem implements ItemSystemApi {
         continue;
       }
       // Ni bouclier ni leurre ne protègent de la Censure ; jamais de culbute.
-      r.kart.applySlow(I.CENSURE_SLOW_TIME, I.CENSURE_VMAX_MULT);
+      r.kart.applySlow(I.CENSURE_SLOW_TIME, I.CENSURE_VMAX_MULT, FULL);
       this.ctx.emit({ type: 'hit', racerId: p.ownerId, targetId: r.id, label: 'Motion de Censure !', power: 'censure', effect: { kind: 'slow', duration: I.CENSURE_SLOW_TIME, mult: I.CENSURE_VMAX_MULT } });
     }
   }

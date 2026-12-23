@@ -236,3 +236,7 @@ Draw calls à 8 karts, téléphone émulé : Paris 146 → 55 en moyenne (79 au 
 - Visages (8) et étiquettes (7) : une texture chacun ; un atlas commun les ramènerait à 2 draw calls.
 - Circuit : 21 draw calls à Paris (+ 7 d'ombres), chacun avec son matériau, donc les plus chers. À voir côté circuits.
 - `:has()` sur `html` et `#hud` : chaque changement de structure du HUD reste coûteux ; préférer une classe posée en JS.
+
+## Téléphone en ligne (2026-12-23)
+
+Retour du product owner : ça lague. En ligne sur téléphone, Auto part de la qualité Basse (résolution 1, sans ombres, moitié moins de particules, détails coupés plus tôt) au lieu d'attendre les saccades, et peut descendre à 0,85. Haute ou Moyenne choisies à la main sont respectées. Hors ligne, rien ne change. Effet sur un vrai téléphone : non mesuré.

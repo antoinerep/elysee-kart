@@ -82,10 +82,10 @@ class Rail {
 }
 
 describe('1. duos', () => {
-  it('15 duos, 30 pilotes, chacun une seule fois', () => {
-    expect(RELAIS_DUOS).toHaveLength(15);
+  it('18 duos, 36 pilotes, chacun une seule fois', () => {
+    expect(RELAIS_DUOS).toHaveLength(18);
     const ids = RELAIS_DUOS.flatMap((d) => [...d.drivers]);
-    expect(new Set(ids).size).toBe(30);
+    expect(new Set(ids).size).toBe(36);
     expect([...ids].sort()).toEqual(CHARACTERS.map((c) => c.id).sort());
   });
   it('1 000 graines, humains variés : 8 équipes, 16 pilotes différents, aucun à débloquer chez les bots', () => {

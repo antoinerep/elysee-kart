@@ -37,8 +37,9 @@ export interface CharacterVoiceLines {
 
 /**
  * Citations réelles VÉRIFIÉES reprises mot pour mot dans les répliques (source unique :
- * docs/research-attal-riner.md, et docs/research-pilotes-2.md pour les pilotes du lot 1 et docs/research-ecologistes.md pour Tondelier et Joly, niveau [L] seulement).
- * Une citation coupée finit par « … » dans la réplique, à la fin d'un groupe de mots. `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
+ * docs/research-attal-riner.md, et docs/research-pilotes-2.md pour les pilotes du lot 1 et docs/research-ecologistes.md pour Tondelier et Joly, niveau [L] seulement ;
+ * docs/pilotes-4.md pour le lot 4, dont les citations restent à relire à la source).
+ * Une citation coupée finit (ou commence) par « … » dans la réplique, à la fin d'un groupe de mots. `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
  * peut seulement capitaliser la 1re lettre, utiliser l'apostrophe typographique et ajouter une ponctuation finale.
  * Tout le reste des répliques est inventé (blagues de jeu), jamais présenté comme citation.
  */
@@ -139,6 +140,33 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
     date: '2012-03-28',
     source: 'Meeting de Bordeaux, 28/03/2012 (archives EELV)',
   },
+  // Lot 4 : docs/pilotes-4.md. Relevées par extraction automatique des pages citées, à relire à la source.
+  { speaker: 'bove', quote: 'Il se passe quelque chose.', date: '2015-09-20', source: 'Blog politique de France 3 Midi-Pyrénées, 20/09/2015' },
+  { speaker: 'bove', quote: 'J’ai le sentiment que c’est réussi.', date: '2015-09-20', source: 'Blog politique de France 3 Midi-Pyrénées, 20/09/2015' },
+  { speaker: 'bove', quote: 'Le mouvement n’a plus de boussole.', date: '2015-09-20', source: 'Blog politique de France 3 Midi-Pyrénées, 20/09/2015' },
+  { speaker: 'bove', quote: 'Pour moi les choses sont simples et claires.', date: '2015-09-20', source: 'Blog politique de France 3 Midi-Pyrénées, 20/09/2015' },
+  { speaker: 'bove', quote: 'Oui, épuisé, mais je suis heureux.', date: '2007-03-22', source: 'Politis, 22/03/2007' },
+  { speaker: 'besancenot', quote: 'Notre campagne commence aujourd’hui.', date: '2001-06-24', source: 'Conférence de presse, 24/06/2001 (marxists.org)' },
+  { speaker: 'besancenot', quote: 'Alors oui, nous sommes motivés pour défendre ce projet et cette politique.', date: '2001-06-24', source: 'Conférence de presse, 24/06/2001 (marxists.org)' },
+  { speaker: 'besancenot', quote: 'Notre politique, c’est une autre répartition des richesses.', date: '2001-06-24', source: 'Conférence de presse, 24/06/2001 (marxists.org)' },
+  { speaker: 'besancenot', quote: 'nos vies valent toujours plus que leurs profits.', date: '2007-03-29', source: 'Politis, 29/03/2007 (début de phrase coupé)' },
+  { speaker: 'besancenot', quote: 'Oui, la période est grave et inquiétante.', date: '2023-08-30', source: 'Politis, 30/08/2023' },
+  { speaker: 'laguiller', quote: 'Travailleuses, travailleurs', date: '1999-06-06', source: 'Discours au Zénith, 6/06/1999 (lutte-ouvriere.org)' },
+  { speaker: 'laguiller', quote: 'Tout a passé très très vite !', date: '2020-09-15', source: 'franceinfo, 15/09/2020' },
+  { speaker: 'laguiller', quote: 'Eh bien oui, c\'est ce pouvoir-là qu\'il faut ôter au patronat !', date: '1999-06-06', source: 'Discours au Zénith, 6/06/1999 (lutte-ouvriere.org)' },
+  { speaker: 'laguiller', quote: 'On nous dit que nous vivons en démocratie.', date: '1999-06-06', source: 'Discours au Zénith, 6/06/1999 (lutte-ouvriere.org)' },
+  { speaker: 'laguiller', quote: 'Ce n\'est pas négociable.', date: '2001-06-03', source: 'Débat à la fête de LO, 3/06/2001 (marxists.org)' },
+  { speaker: 'cope', quote: 'je crois bien plus à l\'incitation à l\'achat de véhicules propres', date: '2007-10-03', source: 'Assemblée nationale, 3/10/2007 (via Wikiquote)' },
+  { speaker: 'cope', quote: 'Personne n\'a de solution miracle', date: '2026-05-11', source: 'LCP, 11/05/2026' },
+  { speaker: 'hue', quote: 'C\'est un choix raisonnable, c\'est un choix sérieux.', date: '2017-03-13', source: 'Public Sénat, 13/03/2017' },
+  { speaker: 'hue', quote: 'le Parti communiste a changé, il change et il va encore changer', date: '1995', source: 'Réunions publiques de 1995 (via la Fondation Jean-Jaurès, jour inconnu)' },
+  { speaker: 'hue', quote: 'Il ne faut pas tomber dans ce piège.', date: '2009-11-16', source: 'Public Sénat, 16/11/2009' },
+  { speaker: 'hue', quote: 'Je suis communiste autrement.', date: '2009-11-16', source: 'Public Sénat, 16/11/2009' },
+  { speaker: 'taubira', quote: 'Il y a une urgence.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
+  { speaker: 'taubira', quote: 'Parfois résister c’est rester, parfois résister c’est partir.', date: '2016-01-27', source: 'Message public du 27/01/2016, jour de sa démission (La Libre, Aleteia)' },
+  { speaker: 'taubira', quote: 'L’urgent, ce n’est pas la gauche, ce sont les gens.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
+  { speaker: 'taubira', quote: 'les partis restent nécessaires et même indispensables à la démocratie', date: '2022-03-02', source: 'Public Sénat, 2/03/2022 (début de phrase coupé)' },
+  { speaker: 'taubira', quote: 'Je ne suis encartée dans aucun parti.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
 ];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
@@ -518,6 +546,55 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     win: ['Je ne suis que la petite voix de la raison.', 'Première, et sans gaspiller une goutte !'], // citation, blague
     hurt: ['Mon sens éthique est plus développé que mon sens tactique, je le concède.', 'Attention à ma monture !'], // citation, blague
   },
+  // ── Lot 4 (docs/pilotes-4.md) ── « citation » = texte exact de VERIFIED_QUOTES ; le reste est inventé.
+  bove: {
+    start: ['Il se passe quelque chose.', 'On sort le troupeau !'], // citation, blague
+    signature: ['Transhumance ! Laissez passer les brebis !'], // blague
+    overtake: ['J’ai le sentiment que c’est réussi.', 'Par les prés, ça passe !'], // citation, blague
+    hit: ['Le mouvement n’a plus de boussole.', 'Attention, ça bêle !'], // citation, blague
+    win: ['Pour moi les choses sont simples et claires.', 'Premier, et sans engrais !'], // citation, blague
+    hurt: ['Oui, épuisé, mais je suis heureux.', 'Ma botte de foin !'], // citation, blague
+  },
+  besancenot: {
+    start: ['Notre campagne commence aujourd’hui.', 'La tournée commence !'], // citation, blague
+    signature: ['Tournée du facteur ! Un colis pour moi !'], // blague
+    overtake: ['Alors oui, nous sommes motivés pour défendre ce projet et cette politique.', 'Pardon, j’ai du courrier !'], // citation, blague
+    hit: ['Notre politique, c’est une autre répartition des richesses.', 'Vous avez un recommandé !'], // citation, blague
+    win: ['… nos vies valent toujours plus que leurs profits.', 'Livré dans les temps !'], // citation, blague
+    hurt: ['Oui, la période est grave et inquiétante.', 'Colis fragile, voyons !'], // citation, blague
+  },
+  laguiller: {
+    start: ['Travailleuses, travailleurs…', 'On démarre tous ensemble !'], // citation, blague
+    signature: ['Tous ensemble ! Emmène-moi, camarade !'], // blague
+    overtake: ['Tout a passé très très vite !', 'Je ne change pas de ligne !'], // citation, blague
+    hit: ['Eh bien oui, c’est ce pouvoir-là qu’il faut ôter au patronat !', 'Tract en pleine visière !'], // citation, blague
+    win: ['On nous dit que nous vivons en démocratie.', 'Première, et au programme !'], // citation, blague
+    hurt: ['Ce n’est pas négociable.', 'Je repars, même discours !'], // citation, blague
+  },
+  cope: {
+    start: ['Sans aucun complexe, on y va !'], // blague
+    signature: ['Décomplexé ! Je drifte comme je veux !'], // blague
+    overtake: ['… je crois bien plus à l’incitation à l’achat de véhicules propres…', 'Passage à droite, évidemment !'], // citation, blague
+    hit: ['Sans rancune !'], // blague
+    win: ['Meaux sur la première marche !'], // blague
+    hurt: ['Personne n’a de solution miracle…', 'Pas touche à la part de brie !'], // citation, blague
+  },
+  hue: {
+    start: ['C’est un choix raisonnable, c’est un choix sérieux.', 'Allez, les amis !'], // citation, blague
+    signature: ['La Mutation ! Je change de kart en roulant !', '… le Parti communiste a changé, il change et il va encore changer…'], // blague, citation
+    overtake: ['Je passe, tranquillement.'], // blague
+    hit: ['Il ne faut pas tomber dans ce piège.', 'Un coup de mutation !'], // citation, blague
+    win: ['Je suis communiste autrement.', 'Une victoire nouvelle formule !'], // citation, blague
+    hurt: ['J’ai déjà muté pire.'], // blague
+  },
+  taubira: {
+    start: ['Il y a une urgence.', 'Prenons la route.'], // citation, blague
+    signature: ['Tenir bon ! Rien ne m’arrêtera longtemps.', 'Parfois résister c’est rester, parfois résister c’est partir.'], // blague, citation
+    overtake: ['L’urgent, ce n’est pas la gauche, ce sont les gens.', 'Permettez que je passe.'], // citation, blague
+    hit: ['Argument imparable.'], // blague
+    win: ['… les partis restent nécessaires et même indispensables à la démocratie', 'Une belle arrivée, et sans notes.'], // citation, blague
+    hurt: ['Je ne suis encartée dans aucun parti.', 'Je reprends mon propos.'], // citation, blague
+  },
 };
 
 /** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
@@ -584,6 +661,12 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   dupontaignan: { lang: 'fr-FR', gender: 'm', pitch: 0.95, rate: 1.12, voiceHints: ['Reed', 'Jacques', 'Thomas'], babble: { base: 122, wave: 'sawtooth', sylRate: 8.5, wobble: 0.2 } },
   tondelier: { lang: 'fr-FR', gender: 'f', pitch: 1.1, rate: 1.12, voiceHints: ['Sandy', 'Audrey', 'Flo'], babble: { base: 222, wave: 'triangle', sylRate: 8.5, wobble: 0.25 } },
   joly: { lang: 'fr-FR', gender: 'f', pitch: 0.92, rate: 0.9, voiceHints: ['Audrey', 'Shelley', 'Flo'], babble: { base: 196, wave: 'triangle', sylRate: 6, wobble: 0.12 } },
+  bove: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.95, voiceHints: ['Rocko', 'Jacques', 'Thomas'], babble: { base: 108, wave: 'sawtooth', sylRate: 6.5, wobble: 0.3 } },
+  besancenot: { lang: 'fr-FR', gender: 'm', pitch: 1.1, rate: 1.15, voiceHints: ['Eddy', 'Reed', 'Thomas'], babble: { base: 145, wave: 'square', sylRate: 9.5, wobble: 0.25 } },
+  laguiller: { lang: 'fr-FR', gender: 'f', pitch: 1.05, rate: 1.0, voiceHints: ['Flo', 'Amélie', 'Audrey'], babble: { base: 215, wave: 'triangle', sylRate: 7.5, wobble: 0.3 } },
+  cope: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.08, voiceHints: ['Thomas', 'Reed', 'Eddy'], babble: { base: 132, wave: 'triangle', sylRate: 8.5, wobble: 0.2 } },
+  hue: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.95, voiceHints: ['Grandpa', 'Jacques', 'Thomas'], babble: { base: 112, wave: 'triangle', sylRate: 6.5, wobble: 0.3 } },
+  taubira: { lang: 'fr-FR', gender: 'f', pitch: 0.95, rate: 0.9, voiceHints: ['Audrey', 'Amélie', 'Shelley'], babble: { base: 200, wave: 'triangle', sylRate: 6, wobble: 0.25 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
@@ -648,4 +731,5 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Tracteur !': 'le Tracteur',
   'Sortie de plateau !': 'le fauteuil de la Sortie de plateau',
   'Sobriété !': 'la Sobriété',
+  'Transhumance !': 'le troupeau de la Transhumance',
 };

@@ -154,7 +154,7 @@ function buildSkull(f: FaceSpec): { back: THREE.BufferGeometry; face: THREE.Buff
     const isFace = cz > 0.3 && cy < 0.8 && cy > -0.96;
     if (!isFace) {
       if ((beard?.kind === 'saltPepper' || beard?.kind === 'full') && cy < -0.22 && cz > -0.4) col.setHex(cz > 0.55 ? beard.color : (beard.color2 ?? beard.color));
-      else if (beard?.kind === 'short' && cy < -0.12 && cz > -0.15) col.setHex(mixHex(f.skin, beard.color, 0.7));
+      else if ((beard?.kind === 'short' || beard?.kind === 'collar') && cy < -0.12 && cz > (beard.kind === 'collar' ? 0.06 : -0.15)) col.setHex(mixHex(f.skin, beard.color, beard.kind === 'collar' ? 0.9 : 0.7));
       else if (beard?.kind === 'stubble' && cy < -0.3 && cz > -0.3) col.setHex(mixHex(f.skin, beard.color, 0.2));
       else col.copy(skin);
     }
@@ -271,9 +271,11 @@ function shapedHair(b: PartBuilder, s: HeadShape, h: HairShape, spec: DriverSpec
   for (let j = 0; j <= nT; j++)
     for (const deg of COLS) {
       const ph = (deg * PI) / 180;
-      const th = (hairlineAt(h, ph) * j) / nT;
+      const th0 = (h.from ?? 0) * PI;
+      const th = th0 + (Math.max(0, hairlineAt(h, ph) - th0) * j) / nT;
       dirOf(th, ph, d);
-      headPoint(s, d.x, d.y, d.z, v, hairVolumeAt(h, th, ph));
+      // Bord haut d'une couronne : au ras du crâne.
+      headPoint(s, d.x, d.y, d.z, v, h.from ? -0.012 + (hairVolumeAt(h, th, ph) + 0.012) * Math.min(1, (th - th0) * 4) : hairVolumeAt(h, th, ph));
       pos.push(v.x, v.y, v.z);
     }
   const index: number[] = [];
@@ -285,8 +287,8 @@ function shapedHair(b: PartBuilder, s: HeadShape, h: HairShape, spec: DriverSpec
       let c = spec.hair;
       if (spec.hairTop !== undefined && mid < 100 && j < 4) c = spec.hairTop;
       if (spec.hairSide !== undefined && mid > 50 && j >= 3) c = mixHex(c, spec.hairSide, j === 3 ? 0.5 : 1);
-      if (i % 2) c = mixHex(c, 0x000000, h.fine ? 0.03 : 0.08);
-      if (j > 0) {
+      if (i % 2) c = mixHex(c, 0x000000, h.rows ? 0.4 : h.fine ? 0.03 : 0.08);
+      if (j > 0 || h.from) {
         index.push(a, a + n, a + 1);
         cols.push(c);
       }

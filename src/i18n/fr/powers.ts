@@ -155,6 +155,12 @@ export default {
   'sig.dupontaignan.say': 'Je file, et je vous laisse le fauteuil !',
   'sig.tondelier.act': 'boost de {a} à {b}',
   'sig.joly.act': '{s} : boosts coupés devant toi',
+  'sig.bove.act': 'des moutons traversent pendant {s}',
+  'sig.besancenot.act': 'un objet livré, ou boost {s}',
+  'sig.laguiller.act': 'tiré vers le kart devant pendant {s}',
+  'sig.cope.act': 'mini-turbos ×{n} pendant {s}',
+  'sig.hue.act': 'qualités du kart devant pendant {s}',
+  'sig.taubira.act': 'boost, coups {n} fois plus courts pendant {s}',
   'fx.dazzle': 'ébloui {s}',
   'fx.grip': 'adhérence −{p} pendant {s}',
   'fx.boostCut': 'boost coupé',
@@ -170,4 +176,5 @@ export default {
   'ev.lastThird': 'Dernier tiers : boost !',
   'ev.income': 'Revenu universel : boost offert !',
   'ev.sober': 'Sobriété : boost pour toi !',
+  'ev.mail': 'Tournée du facteur : petit boost !',
 } as const;

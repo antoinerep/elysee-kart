@@ -61,7 +61,7 @@ test('créer, enregistrer, recharger, choisir son pilote perso et courir', async
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
   expect(await page.evaluate(() => window.__game!.workshop.characters)).toEqual([{ id, name: 'Capitaine Quiche', custom: true }]);
   await openFeatureByKeys(page, 'race');
-  await expect(page.locator('.char-card')).toHaveCount(30);
+  await expect(page.locator('.char-card')).toHaveCount(36);
   const card = page.getByTestId('perso-card');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('Capitaine Quiche');

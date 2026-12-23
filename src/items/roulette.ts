@@ -28,10 +28,10 @@ const IS_CATCHUP: readonly boolean[] = ITEM_ORDER.map((k) => CATCHUP_ITEMS.inclu
  * Retraits : la Motion de Censure avant 30 s ou si une censure est déjà en jeu (`censureInPlay`) ;
  * tous les objets de rattrapage, le Référendum et la Grève pour le 1er ; le Référendum pour le 2e
  * (il viserait son propre rang) ; la Fusée hors des 7e–8e assez loin du leader (et toujours si `noRocket` : arène de
- * bataille) ; l'Étoile avant le 5e, et à moitié pour qui est encore au contact du leader.
+ * bataille) ; l'Étoile si `noStar` (Tournée du facteur), avant le 5e, et à moitié pour qui est encore au contact du leader.
  * Écrit dans `out` (longueur ITEM_ORDER.length) et renvoie le total.
  */
-export function itemWeights(rank: number, raceTime: number, censureInPlay: boolean, out: number[], gapSeconds = 0, racerCount = 8, noRocket = false): number {
+export function itemWeights(rank: number, raceTime: number, censureInPlay: boolean, out: number[], gapSeconds = 0, racerCount = 8, noRocket = false, noStar = false): number {
   const row = drawRow(rank, gapSeconds, racerCount);
   const r0 = Math.floor(row);
   const r1 = Math.min(7, r0 + 1);
@@ -49,7 +49,7 @@ export function itemWeights(rank: number, raceTime: number, censureInPlay: boole
     if (rank === 2 && k === 'referendum') w = 0;
     if (k === 'censure' && (raceTime < CENSURE_MIN_RACE_TIME || censureInPlay)) w = 0;
     if (k === 'fusee' && (noRocket || place < ITEM_FUSEE_MIN_RANK || gapSeconds < ITEM_FUSEE_MIN_GAP)) w = 0;
-    if (k === 'etoile') w *= place < ITEM_ETOILE_MIN_RANK ? 0 : gapSeconds < ITEM_ETOILE_NEAR_GAP ? ITEM_ETOILE_NEAR_MULT : 1;
+    if (k === 'etoile') w *= noStar || place < ITEM_ETOILE_MIN_RANK ? 0 : gapSeconds < ITEM_ETOILE_NEAR_GAP ? ITEM_ETOILE_NEAR_MULT : 1;
     out[i] = w;
     total += w;
   }
@@ -59,8 +59,8 @@ export function itemWeights(rank: number, raceTime: number, censureInPlay: boole
 const _w: number[] = ITEM_ORDER.map(() => 0);
 
 /** Tire un objet. `rnd` ∈ [0,1). `gapSeconds` = écart au leader (s), `racerCount` = karts en course. */
-export function rollItem(rank: number, raceTime: number, censureInPlay: boolean, rnd: number, gapSeconds = 0, racerCount = 8, noRocket = false): ItemKind {
-  const total = itemWeights(rank, raceTime, censureInPlay, _w, gapSeconds, racerCount, noRocket);
+export function rollItem(rank: number, raceTime: number, censureInPlay: boolean, rnd: number, gapSeconds = 0, racerCount = 8, noRocket = false, noStar = false): ItemKind {
+  const total = itemWeights(rank, raceTime, censureInPlay, _w, gapSeconds, racerCount, noRocket, noStar);
   let r = rnd * total;
   for (let i = 0; i < ITEM_ORDER.length; i++) {
     r -= _w[i];

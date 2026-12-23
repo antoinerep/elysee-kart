@@ -201,7 +201,8 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
 interface SigExtra {
   family: PowerFamily;
   action: string;
-  tirade: string;
+  /** Absente : la `catchphrase` de la fiche. */
+  tirade?: string;
   telegraph?: TelegraphShape;
 }
 
@@ -378,6 +379,13 @@ const SIG_EXTRA: Record<string, SigExtra> = {
     action: t('sig.joly.act', { s: fmtS(I.SIG_SOBRIETE_TIME) }),
     tirade: quoted('Je ne suis que la petite voix de la raison.'),
   },
+  // Lot 4 : la tirade est leur `catchphrase` (citation sourcée dans docs/pilotes-4.md).
+  bove: { family: 'piege', action: t('sig.bove.act', { s: fmtS(I.SIG_TROUPEAU_LIFE) }), telegraph: { type: 'rect', z0: I.SIG_TROUPEAU_AHEAD - 2, z1: I.SIG_TROUPEAU_AHEAD + 2, width: 14 } },
+  besancenot: { family: 'special', action: t('sig.besancenot.act', { s: fmtS(I.SIG_TOURNEE_BOOST_TIME) }) },
+  laguiller: { family: 'boost', action: t('sig.laguiller.act', { s: fmtS(I.SIG_ENSEMBLE_TIME) }) },
+  cope: { family: 'boost', action: t('sig.cope.act', { n: I.SIG_DECOMPLEXE_CHARGE_MULT, s: fmtS(I.SIG_DECOMPLEXE_TIME) }) },
+  hue: { family: 'special', action: t('sig.hue.act', { s: fmtS(I.SIG_MUTATION_TIME) }) },
+  taubira: { family: 'defense', action: t('sig.taubira.act', { n: Math.round(1 / I.SIG_TENIR_HIT_MULT), s: fmtS(I.SIG_TENIR_TIME) }) },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */

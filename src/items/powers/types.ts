@@ -77,6 +77,8 @@ export interface PowerHost {
    * Chez un invité : aucune conséquence ni annonce, seulement le résultat probable.
    */
   touch(e: PowerEntity, r: RacerState, o: TouchOptions): number;
+  /** Donne un objet tout de suite (Tournée du facteur). Faux si l'emplacement est déjà pris. */
+  deliver(r: RacerState): boolean;
   /** Éblouit un kart pendant `duration` s (voile à l'écran, bot qui zigzague). */
   dazzle(r: RacerState, duration: number): void;
   /** Rend un kart intouchable pendant `duration` s (Photo sans moi) : kart translucide, pièges, tirs et ralentissements ignorés. */
@@ -120,6 +122,9 @@ export interface DrawContext {
   readonly time: number;
   /** Âge affiché de l'entité (interpolé, s). */
   age: number;
+  /** Demi-largeur de la route (m) ; `arena` : Bataille, pas de route. */
+  readonly roadHalfWidth: number;
+  readonly arena: boolean;
   pose(id: number): KartPose | null;
   /** Point au sol à `dist` m de l'ancre d'une entité (`PowerHost.anchor`), en suivant la piste. */
   follow(e: PowerEntity, dist: number, out: Spot): void;

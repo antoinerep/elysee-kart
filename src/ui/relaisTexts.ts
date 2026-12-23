@@ -21,6 +21,9 @@ export const DUO_NAMES: Readonly<Record<RelaisDuoId, string>> = {
   exRegionales: t('relais.duo.exRegionales'),
   pyrenees: t('relais.duo.pyrenees'),
   sortieOrbite: t('relais.duo.sortieOrbite'),
+  camarades: t('relais.duo.camarades'),
+  moustachePlume: t('relais.duo.moustachePlume'),
+  grandEcart: t('relais.duo.grandEcart'),
 };
 
 export const RELAIS_TEXTS = {

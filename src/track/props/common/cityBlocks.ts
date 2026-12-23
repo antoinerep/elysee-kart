@@ -62,8 +62,8 @@ export class CityBlocks {
     return a[Math.min(a.length - 1, Math.floor(this.rand() * a.length))];
   }
 
-  /** Quad bas-gauche, bas-droite, haut-droite, haut-gauche, vu de l'extérieur. */
-  private quad(p: ReadonlyArray<readonly [number, number, number]>, cell: string, color: number, sub?: readonly [number, number, number, number]): void {
+  /** Quad bas-gauche, bas-droite, haut-droite, haut-gauche, vu de l'extérieur (public : monuments sur mesure). */
+  quad(p: ReadonlyArray<readonly [number, number, number]>, cell: string, color: number, sub?: readonly [number, number, number, number]): void {
     let [u0, v0, u1, v1] = this.atlas.uv(cell);
     if (sub) {
       const du = u1 - u0;
@@ -76,7 +76,8 @@ export class CityBlocks {
     this.tri(p[0], p[2], p[3], color, [U[0], V[0], U[2], V[2], U[3], V[3]]);
   }
 
-  private tri(a: readonly [number, number, number], b: readonly [number, number, number], c: readonly [number, number, number], color: number, uv?: number[]): void {
+  /** Triangle vu de l'extérieur ; `uv` en coordonnées d'atlas, cellule blanche par défaut. */
+  tri(a: readonly [number, number, number], b: readonly [number, number, number], c: readonly [number, number, number], color: number, uv?: number[]): void {
     const ux = b[0] - a[0];
     const uy = b[1] - a[1];
     const uz = b[2] - a[2];
