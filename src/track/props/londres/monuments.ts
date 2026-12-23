@@ -484,3 +484,68 @@ export function erosFountain(k: PropKit, m: THREE.Matrix4): void {
   k.prim('box', 0.9, 9.3, 0.35, 0.1, 1.6, 0.1, AL, 0, m, 0, 0.3); // arc
   k.prim('box', 0.4, 9.35, 0.35, 1.1, 0.06, 0.06, AL, 0, m); // flèche
 }
+
+/** Abbaye : deux tours carrées à pinacles, pignon à rosace, nef à arcs-boutants. Façade +z, ≈ 36 m. */
+export function abbey(k: PropKit, m: THREE.Matrix4): void {
+  const S = 0xe3dccb;
+  const SS = 0xc3baa5;
+  for (const sx of [-1, 1]) {
+    const x = sx * 8;
+    k.box(x, 0, 0, 7.4, 34, 7.4, S, 0, m);
+    for (const y of [10, 19, 28]) k.box(x, y, 0, 7.9, 0.5, 7.9, SS, 0, m);
+    for (const y of [3, 12, 21]) {
+      k.box(x, y, 3.72, 1.7, 5.6, 0.08, LON.window, 0, m);
+      k.box(x + sx * 3.72, y, 0, 0.08, 5.6, 1.7, LON.window, 0, m);
+    }
+    for (const px of [-1, 1]) for (const pz of [-1, 1]) k.cone(x + px * 3.2, 34, pz * 3.2, 0.7, 4.4, SS, m, true, Math.PI / 4);
+  }
+  k.box(0, 0, 0.4, 8.6, 21, 6, S, 0, m);
+  k.gable(m, 0, 21, 0.4, 8.6, 4.5, 6, SS);
+  k.box(0, 0, 3.5, 2.6, 5, 0.1, 0x5a3a26, 0, m);
+  k.box(0, 7.5, 3.45, 5, 9, 0.1, LON.window, 0, m);
+  for (const x of [-1.25, 0, 1.25]) k.box(x, 7.5, 3.52, 0.22, 9, 0.1, S, 0, m);
+  k.box(0, 0, -23, 13, 19, 40, S, 0, m);
+  k.gable(m, 0, 19, -23, 13.4, 6, 40, LON.leadDark);
+  for (const sx of [-1, 1])
+    for (let z = -40; z < -5; z += 6.5) {
+      k.box(sx * 6.55, 4, z, 0.1, 11, 2, LON.window, 0, m);
+      k.box(sx * 7.4, 0, z + 3.2, 1.9, 15, 1, SS, 0, m);
+      k.cone(sx * 7.9, 15, z + 3.2, 0.6, 3, SS, m, true, Math.PI / 4);
+    }
+}
+
+/** Église de quartier : nef de pierre, clocher à étages et flèche blanche. Façade +z, hauteur `H`. */
+export function parish(k: PropKit, m: THREE.Matrix4, H: number): void {
+  const S = LON.portland;
+  k.box(0, 0, -12, 13, 11, 20, 0xb98a5e, 0, m);
+  k.gable(m, 0, 11, -12, 13.6, 4.4, 20.4, LON.slate);
+  for (const sx of [-1, 1]) for (let z = -19; z < -4; z += 4.6) k.box(sx * 6.55, 3, z, 0.1, 5, 1.7, LON.window, 0, m);
+  k.box(0, 0, 0, 6.6, H * 0.45, 6.6, S, 0, m);
+  k.box(0, H * 0.45, 0, 7.4, 0.6, 7.4, LON.portlandShade, 0, m);
+  k.prim('cyl8', 0, H * 0.36, 3.35, 1.3, 0.12, 1.3, 0xfaf6e6, 0, m, Math.PI / 2);
+  k.box(0, 0, 3.35, 2, 4, 0.1, 0x5a3a26, 0, m);
+  k.cyl(0, H * 0.45, 0, 2.6, H * 0.17, S, m);
+  k.cyl(0, H * 0.62, 0, 2.9, 0.5, LON.portlandShade, m);
+  k.cyl(0, H * 0.62, 0, 1.7, H * 0.12, S, m);
+  k.cone(0, H * 0.74, 0, 1.7, H * 0.26, 0xf2efe6, m);
+  k.dome(0, H * 0.99, 0, 0.4, 0.6, LON.gold, m);
+}
+
+/** Pont lointain en travers de la Tamise (axe x, longueur `len`) : arches rouges, piles, garde-corps. */
+export function farBridge(k: PropKit, m: THREE.Matrix4, len: number, color: number): void {
+  const n = 5;
+  const span = len / n;
+  k.box(0, 6.2, 0, len + 30, 1.4, 9, 0xe9e2d0, 0, m);
+  k.box(0, 7.6, 0, len + 30, 0.9, 9.2, color, 0, m);
+  for (let i = 0; i <= n; i++) {
+    const x = -len / 2 + i * span;
+    k.box(x, -2, 0, 3, 9, 11, 0xb9b2a2, 0, m);
+    k.box(x, 7, 0, 2.2, 5, 10.4, 0xd8cfba, 0, m);
+    if (i === n) break;
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * Math.PI;
+      const b = ((j + 1) / 6) * Math.PI;
+      for (const z of [-4.4, 4.4]) k.beam(P(m, x + span / 2 - Math.cos(a) * span * 0.47, 1 + Math.sin(a) * 4.8, z), P(m, x + span / 2 - Math.cos(b) * span * 0.47, 1 + Math.sin(b) * 4.8, z), 0.9, color);
+    }
+  }
+}
