@@ -25,7 +25,7 @@ export function disc(kit: PropKit, x: number, y: number, z: number, rx: number, 
   }
 }
 
-function shell(kit: PropKit, flat: PropKit): void {
+function shell(kit: PropKit, flat: PropKit, lit: PropKit, night: boolean): void {
   // Parquet : lames de 9 m, joints décalés
   const W = 9.75;
   const tones = [CH.parquetA, CH.parquetB, CH.parquetC];
@@ -68,18 +68,20 @@ function shell(kit: PropKit, flat: PropKit): void {
     const z = ROOM.z1 - 0.6;
     const x = -100;
     const f = V(0, 0, -1);
-    const pane = (x0: number, x1: number, y0: number, y1: number, c: number, o = 0): void => flat.quad(V(x0, y0, z - o), V(x1, y0, z - o), V(x1, y1, z - o), V(x0, y1, z - o), c, f);
-    const sky = [0xffc37a, 0xffd596, 0xffe6b4, 0xcfe9f7, 0x9fd6f5];
+    const pane = (x0: number, x1: number, y0: number, y1: number, c: number, o = 0): void => lit.quad(V(x0, y0, z - o), V(x1, y0, z - o), V(x1, y1, z - o), V(x0, y1, z - o), c, f);
+    const sky = night ? [0x3f5aa6, 0x2f478f, 0x243877, 0x1a2a60, 0x13204c] : [0xffc37a, 0xffd596, 0xffe6b4, 0xcfe9f7, 0x9fd6f5];
     sky.forEach((c, i) => pane(x - 34, x + 34, 34 + i * 10.5, 34 + (i + 1) * 10.5, c));
-    const sun = new THREE.Color(0xfff6cf);
+    const sun = new THREE.Color(night ? 0xe9f0ff : 0xfff6cf);
+    const sy = night ? 73 : 54;
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       const b = ((i + 1) / 16) * Math.PI * 2;
-      flat.batch.tri(V(x + 14, 54, z - 0.2), V(x + 14 + Math.cos(a) * 7, 54 + Math.sin(a) * 7, z - 0.2), V(x + 14 + Math.cos(b) * 7, 54 + Math.sin(b) * 7, z - 0.2), sun, f);
+      lit.batch.tri(V(x + 14, sy, z - 0.2), V(x + 14 + Math.cos(a) * 7, sy + Math.sin(a) * 7, z - 0.2), V(x + 14 + Math.cos(b) * 7, sy + Math.sin(b) * 7, z - 0.2), sun, f);
     }
     const roofs = [9, 13, 7, 15, 10, 17, 8, 12, 14, 9];
     roofs.forEach((h, i) => {
-      pane(x - 34 + i * 6.8, x - 34 + (i + 1) * 6.8, 34, 34 + h, i % 2 ? 0x7f8fb8 : 0x6f7fab, 0.4);
+      pane(x - 34 + i * 6.8, x - 34 + (i + 1) * 6.8, 34, 34 + h, night ? (i % 2 ? 0x223062 : 0x1b2754) : i % 2 ? 0x7f8fb8 : 0x6f7fab, 0.4);
+      if (night) pane(x - 34.2 + i * 6.8, x - 33.8 + (i + 1) * 6.8, 33.4 + h, 34.8 + h, 0xe6eeff, 0.45); // neige sur les toits
       pane(x - 32 + i * 6.8, x - 30 + i * 6.8, 34 + h * 0.4, 34 + h * 0.4 + 2, 0xffe08a, 0.5);
     });
     kit.box(x, 30, z - 2, 76, 4, 5, CH.skirting);
@@ -93,7 +95,7 @@ function shell(kit: PropKit, flat: PropKit): void {
   {
     const x = ROOM.x0 + 0.6;
     kit.box(x, 0, -10, 1.6, 104, 58, CH.skirting);
-    flat.quad(V(x + 0.9, 0, 15), V(x + 0.9, 0, -35), V(x + 0.9, 98, -35), V(x + 0.9, 98, 15), 0xffe9a8, V(1, 0, 0));
+    lit.quad(V(x + 0.9, 0, 15), V(x + 0.9, 0, -35), V(x + 0.9, 98, -35), V(x + 0.9, 98, 15), 0xffe9a8, V(1, 0, 0));
     const m = new THREE.Matrix4().makeRotationY(0.32).setPosition(x + 1, 0, -35);
     kit.box(0, 0.5, 25, 2, 97, 50, 0xfdfaf2, 0, m);
     for (const [y, h] of [[10, 34], [54, 36]] as const) kit.box(1.1, y, 25, 0.5, h, 34, 0xdfe9f2, 0, m);
@@ -212,10 +214,13 @@ function shelf(kit: PropKit): void {
   for (const z of [z0, z1]) kit.box((x0 + x1) / 2, FLOOR_Y, z, x1 - x0, SHELF_Y + 0.3 - FLOOR_Y, 0.9, CH.shelfDark);
 }
 
-/** `flat` reçoit murs, plafond et fenêtre : couleurs pleines, sans éclairage (toujours lumineux). */
-export function buildRoom(flat: PropKit): PropKit {
+/**
+ * `flat` reçoit murs et plafond, `lit` la vue de la fenêtre et la porte éclairée : couleurs pleines, sans éclairage.
+ * `night` : nuit d'hiver derrière la vitre (variante Nuit de Noël).
+ */
+export function buildRoom(flat: PropKit, lit: PropKit = flat, night = false): PropKit {
   const kit = new PropKit();
-  shell(kit, flat);
+  shell(kit, flat, lit, night);
   rug(kit);
   desk(kit);
   bed(kit);

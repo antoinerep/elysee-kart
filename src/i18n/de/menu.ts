@@ -136,6 +136,7 @@ export default {
   'variant.hafenfest': 'Hafengeburtstag',
   'variant.conscrits': 'Fête des conscrits (Dorffest der Jahrgänge)',
   'variant.carnaval': 'Karneval',
+  'variant.noel': 'Heiligabend',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',
