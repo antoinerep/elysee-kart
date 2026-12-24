@@ -59,12 +59,12 @@ export const TALL_SHIPS: ReadonlyArray<{ x: number; z: number; yaw: number } & T
 ];
 /** Vieux gréements : position, cap, coque, voile. */
 const EWER: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [-14, -84, 1.2, 0x5a3b28, 0x9a4a2c], [18, -108, 2, 0x2f6f5a, 0xf0d9a8], [172, -58, 1.9, 0x23486f, 0x9a4a2c], [196, -156, 0.4, 0x5a3b28, 0xc8762e],
+  [-14, -84, 1.2, 0x5a3b28, 0x9a4a2c], [18, -108, 2, 0x2f6f5a, 0xf0d9a8], [196, -60, 1.9, 0x23486f, 0x9a4a2c], [196, -156, 0.4, 0x5a3b28, 0xc8762e],
   [118, 492, -1.2, 0x5a3b28, 0x9a4a2c], [182, 484, 1.1, 0x23486f, 0xf0d9a8], [-150, 446, 1.4, 0x5a3b28, 0x9a4a2c], [-306, 466, -1.4, 0x2f6f5a, 0xc8762e], [-452, 170, 1.2, 0x23486f, 0x9a4a2c],
 ];
-/** Bateaux de promenade. */
+/** Bateaux de promenade, à l'écart de la ronde des Barkassen (`BOAT_PATHS`). */
 const TOUR_BOATS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [268, -66, -1.1, 0x2467b0], [44, -134, 1.8, 0xc8232c], [104, 474, PI / 2, 0xc8232c], [-60, 482, -PI / 2, 0x2467b0], [-190, 440, 1.5, 0x2f7d4f], [-458, 197, PI / 2, 0xc8232c],
+  [268, -66, -1.1, 0x2467b0], [44, -134, 1.8, 0xc8232c], [94, 461.2, PI / 2, 0xc8232c], [-61, 468.6, -PI / 2, 0x2467b0], [-190, 440, 1.5, 0x2f7d4f], [-458, 197, PI / 2, 0xc8232c],
 ];
 
 type Ware = 'fisch' | 'brezel' | 'wurst' | 'bier' | 'suess' | 'muetzen';

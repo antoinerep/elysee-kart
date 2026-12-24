@@ -695,7 +695,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   const ferry = new THREE.Mesh(ferryGeo, marseilleMaterial());
   ferry.name = 'marseille:ferry';
   ferry.castShadow = true;
-  ferry.position.set(ferryX, SEA_Y + 0.4, PORT.z1 - 12);
+  ferry.position.set(ferryX, SEA_Y + 0.4, PORT.z1 - 19.5);
 
   // ------------------------------------------------------------------ Assemblage
   const propsGeo = k.build();
@@ -744,7 +744,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     statics,
     ville,
     ferry,
-    ferryPath: { x: ferryX, zMin: PORT.z0 + 9, zMax: PORT.z1 - 9 },
+    ferryPath: { x: ferryX, zMin: PORT.z0 + 9, zMax: PORT.z1 - 19.5 }, // au sud, le talus du quai sort de l'eau dès z ≈ 10
     stats: {
       staticTriangles: triCountOf(statics.geometry),
       houses: ville.maisons.length + ville.blocks.count,

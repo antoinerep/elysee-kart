@@ -288,15 +288,15 @@ export function createMarseilleTrack(): MarseilleTrack {
 
   // ------------------------------------------------------------------ Animation : ferry-boat du Vieux-Port
   const fp = decor.ferryPath;
-  const FERRY_PERIOD = 26;
+  const FERRY_PERIOD = 32; // 13 s par traversée, 3 s à quai
   track.addUpdater((_dt, time) => {
     const c = ((time % FERRY_PERIOD) + FERRY_PERIOD) % FERRY_PERIOD;
     const ease = (u: number): number => u * u * (3 - 2 * u);
     let f: number;
     if (c < 3) f = 0;
-    else if (c < 13) f = ease((c - 3) / 10);
-    else if (c < 16) f = 1;
-    else f = 1 - ease((c - 16) / 10);
+    else if (c < 16) f = ease((c - 3) / 13);
+    else if (c < 19) f = 1;
+    else f = 1 - ease((c - 19) / 13);
     decor.ferry.position.z = fp.zMax + (fp.zMin - fp.zMax) * f;
     decor.ferry.position.y = -1.2 + 0.4 + 0.08 * Math.sin(time * 1.7);
     decor.ferry.rotation.z = 0.02 * Math.sin(time * 1.3);
