@@ -22,6 +22,7 @@ export const CELLS = {
   mural: [256, 272, 512, 224],
   bike: [768, 272, 128, 128],
   arrow: [896, 272, 128, 224],
+  pmr: [0, 384, 128, 128],
 } as const satisfies Record<string, Cell>;
 export type SignId = keyof typeof CELLS;
 
@@ -148,6 +149,25 @@ function atlas(): THREE.Texture | null {
     g.stroke();
     const q = CELLS.arrow;
     arrow(q[0] + 64, q[1] + 112, 1, white, 3);
+  }
+  {
+    // place réservée : silhouette de fauteuil, assise et roue
+    const [x, y] = CELLS.pmr;
+    g.fillStyle = white;
+    g.beginPath();
+    g.arc(x + 50, y + 20, 11, 0, 7);
+    g.fill();
+    g.strokeStyle = white;
+    g.lineWidth = 11;
+    g.lineJoin = 'round';
+    g.beginPath();
+    for (const [a, b] of [[52, 36], [56, 72], [86, 72], [98, 106], [112, 102]]) g.lineTo(x + a, y + b);
+    g.moveTo(x + 54, y + 52);
+    g.lineTo(x + 80, y + 52);
+    g.stroke();
+    g.beginPath();
+    g.arc(x + 54, y + 84, 32, -0.1, 4.1);
+    g.stroke();
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;

@@ -17,7 +17,7 @@ import { lightenMeshes } from '../props/common/compact';
 import { splitIntoSectors } from '../props/common/sectors';
 import { createMasonryMaterial } from '../props/caventou/kit';
 import { CONTROL_POINTS, LANE, LANE_SPEED, lanePath, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/caventou/layout';
-import { barePlane, bollard, conifer, instances, lamp, parkedCar } from '../props/caventou/props';
+import { barePlane, bollard, conifer, instances, lamp, parkedCar, signpostTracts } from '../props/caventou/props';
 import { buildSquare } from '../props/caventou/square';
 import { buildStreets } from '../props/caventou/streets';
 import { Town } from '../props/caventou/town';
@@ -109,6 +109,8 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   installShortcutHints(track, [
     buildShortcutHints(track, { entryT, exitT, side: 'left', entryLateral, pathPoints: path, theme: 'caventou', corridor, dirtPath: false, carveWalls: false }),
   ]);
+
+  signpostTracts(track.root);
 
   splitIntoSectors(mass, 62);
   lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
