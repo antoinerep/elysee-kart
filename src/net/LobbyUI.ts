@@ -828,7 +828,12 @@ export class LobbyUI {
     this.home.classList.toggle('hidden', !!s);
     this.room.classList.toggle('hidden', !s);
     this.placeSeats();
-    if (!s) this.startWatch();
+    if (!s) {
+      // Pseudo arrivé par une sauvegarde importée après la création du salon.
+      this.nameInput.value ||= load(NAME_KEY, '');
+      this.duoName.value ||= load(NAME2_KEY, '');
+      this.startWatch();
+    }
   }
 
   hide(): void {

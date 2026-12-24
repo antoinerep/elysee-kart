@@ -1,0 +1,28 @@
+/* Options → Sauvegarde (src/ui/BackupPanel.ts) — cadre et champs du panneau de retours (.fb-*). */
+.bk-box { width: min(860px, calc(100vw - 16px)); padding: clamp(8px, 2.2dvh, 20px) clamp(10px, 2vw, 24px); font-size: clamp(12.5px, 2.2dvh, 16px); line-height: 1.35; }
+.bk-box p { margin: 0 0 clamp(4px, 1.2dvh, 10px); }
+.bk-box h3 { margin: 0 0 4px; font-size: 1.25em; color: #ffd23f; }
+.bk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(14px, 3vw, 32px); }
+.bk-col { display: flex; flex-direction: column; gap: clamp(5px, 1.2dvh, 10px); }
+.bk-col > :is(h3, p) { margin: 0; }
+.bk-col > p { flex: 1 0 auto; }
+#hud .bk-btn { box-sizing: border-box; min-height: 44px; margin: 0; padding: 4px 14px; font-size: 15px; line-height: 1.15; border-width: 2px; }
+#hud .bk-btn.selected { border-color: #ffd23f; transform: none; }
+#hud .bk-btn.selected:not(.go-btn) { background: #2f45a8; } /* rouge : l'action principale seule */
+.bk-step:not(.bk-home) { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.4dvh, 12px); text-align: center; }
+.bk-step:not(.bk-home) > * { flex-shrink: 0; }
+.bk-box .bk-note { margin: clamp(5px, 1.4dvh, 12px) 0 0; font-size: 0.88em; opacity: 0.85; }
+.bk-box .bk-note:empty, .bk-box .bk-status:empty { display: none; }
+.bk-field { height: clamp(80px, 26dvh, 190px); resize: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.bk-list { margin: 0; padding: 0; list-style: none; font-size: 1.1em; }
+.bk-list li { margin: 3px 0; }
+.bk-check::before { content: '☐'; margin-right: 0.5em; }
+.bk-check[aria-checked='true']::before { content: '☑'; }
+.bk-box .bk-status { margin: clamp(5px, 1.4dvh, 12px) 0 0; font-weight: 700; text-align: center; }
+.bk-status[data-tone='ok'] { color: #8ff0a4; }
+.bk-status[data-tone='error'] { color: #ffb3a8; }
+@media (max-width: 560px) { .bk-cols { grid-template-columns: 1fr; gap: 12px; } }
+@media (max-height: 500px) {
+  /* Le résultat d'une action prend la place du rappel : pas de défilement. */
+  .bk-box:has(> .bk-status:not(:empty)) .bk-home > .bk-note { display: none; }
+}

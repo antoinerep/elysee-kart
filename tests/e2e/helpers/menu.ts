@@ -26,6 +26,7 @@ export const FEATURES = {
   a11y: [OPTIONS, '.a11y-btn'],
   powers: [OPTIONS, '.powers-btn'],
   records: [OPTIONS, '.records-btn'],
+  backup: [OPTIONS, '.backup-btn'],
   cookies: [OPTIONS, '.cookies-btn'],
   about: ['', '.about-btn'],
   feedback: ['', '.feedback-btn'],

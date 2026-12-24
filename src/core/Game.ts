@@ -40,6 +40,7 @@ import { playCoinSound } from '../coins/coinSound';
 import { Hud, isTouchUi, type ResultsChoice } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
 import { CHARACTERS, bubbleLines, cheerCatchphrase, customCharacterList, drawable } from '../data/characters';
+import type { BackupPanel } from '../ui/BackupPanel';
 import type { Workshop } from '../ui/Workshop';
 import { loadCustomDrivers, registerCustomDrivers } from '../custom/store';
 import { ChunkGate, type Chunk } from '../ui/ChunkGate';
@@ -187,6 +188,7 @@ export interface GameDeps {
 /** Modes téléchargés à la première utilisation. */
 const battleChunk = lazy(() => import('../battle/chunk'));
 const workshopChunk = lazy(() => import('../ui/Workshop'));
+const backupChunk = lazy(() => import('../ui/BackupPanel'));
 /** Une ville survolée dans la liste n'est téléchargée que si la sélection s'y arrête (ms). */
 const CITY_PREFETCH_MS = 350;
 
@@ -392,6 +394,7 @@ export class Game {
   private readonly preview: CharacterPreview;
   /** Atelier (pilotes perso, src/custom) — ouvert depuis le titre ou l'écran pilote. */
   workshop: Workshop | null = null;
+  private backup: BackupPanel | null = null;
   /** Attente et préchargement des villes et des modes. */
   readonly gate: ChunkGate;
   private prefetchTimer = 0;
@@ -568,6 +571,7 @@ export class Game {
     this.menus.onAudio = () => this.audioSettings.toggle(true);
     this.menus.onGraphics = () => this.graphicsSettings.toggle(true);
     this.menus.onAccessibility = () => this.a11ySettings.toggle(true);
+    this.menus.onBackup = () => void this.openBackup();
     // Bouton 🔊/🔇 (titre + coin des menus / pause) : coupe tout le son, mémorisé pour les visites suivantes.
     const toggleMute = (): void => this.audioSettings.setMuted(!this.audioSettings.muted);
     this.menus.onMute = toggleMute;
@@ -696,6 +700,30 @@ export class Game {
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.onVisibility();
+  }
+
+  /** Options → Sauvegarde (téléchargé à la première ouverture). */
+  private async openBackup(): Promise<void> {
+    if (!this.backup) {
+      const screen = this.menus.screen;
+      if (!(await this.gate.wait([{ loaded: false, load: () => backupChunk.load() }], t('load.mode'), () => this.mode === 'menu' && this.menus.screen === screen)) || !backupChunk.value) return;
+      const panel = (this.backup ??= new backupChunk.value.BackupPanel(this.hudRoot));
+      panel.onDataChange = () => this.reloadSaved();
+      panel.onToggle = (open) => {
+        this.input.clearEdges();
+        if (!open) this.panelClosed();
+      };
+    }
+    this.backup.show();
+  }
+
+  /** Relit records, coupes, fantômes et pilotes de l'Atelier après un import ou son annulation. */
+  private reloadSaved(): void {
+    this.records.load();
+    this.gp.store.load();
+    this.ghosts.store.load();
+    registerCustomDrivers(loadCustomDrivers());
+    this.menus.setCustomCharacters(customCharacterList());
   }
 
   /** Télécharge et construit l'Atelier. */
@@ -1964,7 +1992,10 @@ export class Game {
         continue;
       }
       if (this.modalOpen()) continue; // panneau externe (ex. retour des joueurs) : il gère ses propres touches
-      if (this.controls.open) {
+      if (this.backup?.open) {
+        this.sfx(menuSound(a));
+        this.backup.nav(a);
+      } else if (this.controls.open) {
         this.controls.nav(a);
       } else if (this.audioSettings.open) {
         this.audioSettings.nav(a);
@@ -2071,7 +2102,7 @@ export class Game {
     s.onlinePaused = !s.menu && this.paused && this.net !== null; // pause refusée : menu par-dessus la course qui continue
     // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
     s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
-    s.covered = !!this.workshop?.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
+    s.covered = !!this.workshop?.open || !!this.backup?.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
     let lobby = false;
     for (const c of this.covers) if (c()) lobby = s.covered = true;
     s.watching = podium || (!s.menu && this.netWatch !== null);

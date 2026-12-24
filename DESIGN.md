@@ -1231,6 +1231,37 @@ En ligne, « ← Retour » du salon ramène à « En ligne ». Si l'hôte n'est 
 - Le bandeau de l'Ippon sans cible dit seulement ce qui se passe (« personne à portée : boost Hajime ! »).
 - `tests/e2e/hud-bandeaux.spec.ts` affiche tous les pouvoirs dans les trois langues et refuse tout texte coupé ou chevauchement : un nouveau pouvoir y passe d'office.
 
+### 8.6 Sauvegarde : emporter sa progression (2026-12-24)
+
+Options → **Sauvegarde**. Ni serveur ni compte : rien n'est envoyé. Code : `src/backup/`, `src/ui/BackupPanel.ts`.
+
+| Emporté | Jamais emporté |
+|---|---|
+| Records (« assisté » compris) et records de Conjugaison ; résultats et déblocages des coupes ; pilotes de l'Atelier ; réglages, langue, pseudos ; fantômes (**fichier seulement**) | Clé d'identité des retours (export à part), clé d'administration, consentement aux statistiques, salon et serveur TURN, coupe en cours, dernière course, raccourcis découverts, astuces déjà vues |
+
+- **Export** : fichier `elysee-kart-<date>.json`, partage du système s'il existe (en `.txt`, car Chrome sur Android peut refuser un `.json`), ou code `EKS1.…` de 8 000 caractères au plus ; au-delà, le fichier est proposé.
+- **Import** : aperçu, confirmation, fusion. Cinq meilleurs temps par catégorie ; meilleure place, puis meilleur total par coupe ; fantôme le plus rapide. Un pilote identique n'est pas ajouté ; même identifiant mais contenu différent : les deux sont gardés. Atelier plein (`CUSTOM_MAX_DRIVERS`) : le surplus est signalé. Réglages, langue et pseudo remplacés seulement si la case est cochée (pseudo repris d'office s'il n'y en a pas), puis rechargement.
+- **Annulation** possible jusqu'au rechargement de la page. Elle efface aussi ce qui a été gagné depuis l'import dans les données touchées.
+- **Conservation** : après un export ou un import, `navigator.storage.persist()`. Le résultat est affiché tel quel. Firefox, qui ouvrirait une fenêtre, n'est pas interrogé.
+
+**Format, version 1** : `{ format: "elysee-kart-sauvegarde", version, createdAt, sum, data }`. `sum` = CRC-32 de `JSON.stringify(data)` : elle détecte un fichier abîmé, pas une triche. Le code est ce même texte, compressé (`z`, deflate brut) ou non (`r`), en base64url.
+
+| `data` | Contenu |
+|---|---|
+| `records` | catégorie (`Records.categoryKey`) → 5 `RecordEntry` au plus |
+| `cups` | `best` (coupe et difficulté → place, points, pilote, date), `completed` |
+| `drivers` | codes binaires de l'Atelier (§16), base64url |
+| `conjugaison` | niveau → `{ pct, streak }` |
+| `names` | `p1`, `p2` |
+| `settings` | clé de stockage → valeur brute, liste fermée `SETTING_KEYS` |
+| `ghosts` | clé de `GhostStore` → fantôme encodé ; absent du code |
+
+- **Évolution** : un champ facultatif de plus ne change pas `version`, et un champ inconnu est ignoré. Tout autre changement incrémente `version` et garde la lecture des précédentes. Une version future est refusée avec un message.
+- **Fichier non fiable** : 6 Mo au plus, y compris après décompression ; identifiants, bornes (temps de 3 s à 24 h) et textes vérifiés. Une valeur connue mais impossible refuse tout le fichier. Aucun texte importé n'est inséré comme HTML.
+- **Nouvelle clé de stockage** : la classer dans `SETTING_KEYS` ou `EXCLUDED_KEYS` ; `tests/unit/backup.test.ts` refuse un oubli.
+
+---
+
 ## 9. Contrôles
 
 Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD sur un clavier QWERTY correspond à ZQSD sur un AZERTY.

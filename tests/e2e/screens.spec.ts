@@ -40,7 +40,7 @@ async function backBox(page: Page, what: string): Promise<string> {
   return r.pos;
 }
 
-const SCREENS: Exclude<Feature, 'tutorial' | 'cookies' | 'keys'>[] = ['race', 'gp', 'timeTrial', 'battle', 'teams', 'relais', 'conjugaison', 'duo', 'teamsDuo', 'online', 'workshop', 'audio', 'graphics', 'a11y', 'powers', 'records', 'about', 'feedback'];
+const SCREENS: Exclude<Feature, 'tutorial' | 'cookies' | 'keys'>[] = ['race', 'gp', 'timeTrial', 'battle', 'teams', 'relais', 'conjugaison', 'duo', 'teamsDuo', 'online', 'workshop', 'audio', 'graphics', 'a11y', 'powers', 'records', 'backup', 'about', 'feedback'];
 const HOME: Record<string, string> = { '.play-btn': '.hub-play', '.party-btn': '.hub-party', '.options-btn': '.hub-options', '': '.overlay.title' };
 
 for (const [w, h] of [[844, 390], [568, 320], [1280, 720]]) {

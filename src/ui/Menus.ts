@@ -313,6 +313,8 @@ export class Menus {
   onTouch: (() => void) | null = null;
   /** Panneau « Accessibilité » (aides à la conduite, mode daltonien…). */
   onAccessibility: (() => void) | null = null;
+  /** « Sauvegarde » (src/ui/BackupPanel.ts). */
+  onBackup: (() => void) | null = null;
   /** Tutoriel interactif (bouton « Tutoriel » ou « Oui » de la proposition de 1re visite). */
   onTutorial: (() => void) | null = null;
   /** « Plus tard » de la proposition de 1re visite (mémorisé par le Game). */
@@ -459,6 +461,7 @@ export class Menus {
     card(options, 'a11y', 'a11y-btn', OPTIONS_ENTRIES.a11y, () => this.onAccessibility?.());
     card(options, 'powers', 'powers-btn', OPTIONS_ENTRIES.powers, () => this.show('powers'));
     card(options, 'records', 'records-btn', OPTIONS_ENTRIES.records, () => this.show('records'));
+    card(options, 'backup', 'backup-btn', OPTIONS_ENTRIES.backup, () => this.onBackup?.());
     // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
     this.cookiesButton = card(options, 'cookies', 'cookies-btn ek-consent-link hidden', OPTIONS_ENTRIES.cookies, () => this.onCookies?.());
     card(options, 'lang', 'lang-card', OPTIONS_ENTRIES.lang, () => this.openLang('options'));
