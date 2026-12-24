@@ -11,6 +11,7 @@ import * as T from '../physics/tuning';
 import { setText } from './dom';
 import { driverPortrait } from './driverPortrait';
 import { isTouchUi } from './Hud';
+import type { PadButtons } from '../core/padLabels';
 import { ordinal } from '../i18n';
 import { playerTag } from '../i18n/names';
 import { announceDuoText, announceText, announceTouchText, passedText, RELAIS_TEXTS, resultTitle, ROLE_TEXTS, startText, teamName } from './relaisTexts';
@@ -25,8 +26,8 @@ const pct = (s: number): string => `${((s / SPAN) * 100).toFixed(1)}%`;
 export class RelaisHud {
   /** Touche Objet affichée de chaque joueur (à deux), ou du seul joueur. */
   readonly keys: [string, string] = ['X', 'X'];
-  /** Manette active, par joueur. */
-  readonly pads: [boolean, boolean] = [false, false];
+  /** Manette en main, par joueur. */
+  readonly pads: [PadButtons | null, PadButtons | null] = [null, null];
   private readonly gauge: HTMLElement;
   private readonly cursor: HTMLElement;
   private readonly roles: HTMLElement;
@@ -103,7 +104,7 @@ export class RelaisHud {
 
   /** Touche à montrer pour le joueur `p`. */
   private key(p: number): string {
-    return this.pads[p] ? 'X' : this.keys[p];
+    return this.pads[p]?.left ?? this.keys[p];
   }
 
   /** Étape du témoin du joueur. */
@@ -113,7 +114,7 @@ export class RelaisHud {
     const other = s.active === 0 ? 1 : 0;
     if (step === 'announce') {
       const name = familyName(s.drivers[other]);
-      this.setNote(this.crewed ? announceDuoText(other + 1, this.key(other)) : isTouchUi() ? announceTouchText(name) : announceText(name, this.key(0)), T.RELAIS_ANNOUNCE_TIME - T.RELAIS_ZONE_TIME);
+      this.setNote(this.crewed ? announceDuoText(other + 1, this.key(other)) : isTouchUi() && !this.pads[0] ? announceTouchText(name) : announceText(name, this.key(0)), T.RELAIS_ANNOUNCE_TIME - T.RELAIS_ZONE_TIME);
     } else if (step === 'ok') this.setNote(RELAIS_TEXTS.ok, T.RELAIS_MSG_TIME, 'ok');
     else if (step === 'early') this.setNote(RELAIS_TEXTS.early, T.RELAIS_MSG_TIME);
     else if (step === 'none') this.setNote(passedText(familyName(s.drivers[s.active])), T.RELAIS_MSG_TIME);

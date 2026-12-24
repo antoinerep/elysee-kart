@@ -96,6 +96,7 @@ export default {
   'ghost.lap': 'Geist der besten Runde',
   'ghost.race': 'Geist des besten Rennens',
   'ghost.none': 'Kein Geist',
+  'hint.pad': 'Steuerkreuz oder Stick: wählen · {ok}: bestätigen · {back}: zurück',
   'hint.rows': '<kbd>↑</kbd><kbd>↓</kbd> Zeile · <kbd>←</kbd><kbd>→</kbd> wählen · <kbd>Enter</kbd> bestätigen · <kbd>Esc</kbd> zurück',
   'hint.scroll': '<kbd>↑</kbd><kbd>↓</kbd> blättern · <kbd>Esc</kbd> / <kbd>Enter</kbd> zurück',
   'hint.grid': '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>Enter</kbd> bestätigen · <kbd>Esc</kbd> zurück',

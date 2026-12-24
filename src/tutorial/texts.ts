@@ -3,6 +3,7 @@
  * des étapes (consigne courte, voix de l'annonceur, félicitation, remarques de réessai). Pur : testable.
  */
 import type { KeyBindings } from '../core/keyBindings';
+import { GENERIC_PAD, type PadButtons } from '../core/padLabels';
 import { t } from '../i18n';
 import type { TutorialNote, TutorialStepId } from './steps';
 
@@ -27,7 +28,7 @@ const kbd = (s: string): string => `<kbd>${s}</kbd>`;
  * Commandes affichées. Clavier : premières touches des actions (`bindings`, libellés `label` selon la
  * disposition AZERTY/QWERTY) ; `autoGas` : gaz automatique activé dans « Commandes ».
  */
-export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | null, label: (code: string) => string, autoGas = false): ControlLabels {
+export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | null, label: (code: string) => string, autoGas = false, pad: PadButtons = GENERIC_PAD): ControlLabels {
   if (scheme === 'touch') {
     return {
       scheme,
@@ -43,13 +44,13 @@ export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | nul
   if (scheme === 'gamepad' || !bindings) {
     return {
       scheme: 'gamepad',
-      accel: kbd('RT') + ' / ' + kbd('A'),
+      accel: kbd(pad.r2) + ' / ' + kbd(pad.bottom),
       steer: t('tuto.leftStick'),
-      drift: kbd('RB'),
-      item: kbd('X'),
-      signature: kbd('Y'),
-      reset: kbd('Back'),
-      skip: kbd('Start'),
+      drift: kbd(pad.r1),
+      item: kbd(pad.left),
+      signature: kbd(pad.top),
+      reset: kbd(pad.select),
+      skip: kbd(pad.start),
     };
   }
   const first = (codes: readonly string[]): string => kbd(label(codes[0] ?? ''));

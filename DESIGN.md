@@ -471,7 +471,7 @@ Les blagues associées (« Tournée générale… il y a quelqu'un ? », « Lang
 
 Chaque signature a une **ligne de description courte** (≤ 60 caractères, nom compris) et un **pictogramme** (icône 64 px, 2 couleurs, lisible à 32 px). Ils s'affichent à trois endroits :
 - **(a) Écran de sélection** : sous la fiche du pilote, pictogramme + ligne.
-- **(b) HUD** : quand la jauge est pleine, la jauge clignote et affiche « **C : <ligne>** » (Y sur manette) pendant 3 s, puis seulement le pictogramme + « C » tant que la signature n'est pas utilisée. Exemple : « C : 49.3 Turbo — boost 2 s qui ignore le hors-piste ».
+- **(b) HUD** : quand la jauge est pleine, la jauge clignote et affiche « **C : <ligne>** » (bouton du haut sur manette) pendant 3 s, puis seulement le pictogramme + « C » tant que la signature n'est pas utilisée. Exemple : « C : 49.3 Turbo — boost 2 s qui ignore le hors-piste ».
 - **(c) Pictogramme** : affiché à côté de la jauge en permanence, en gris pendant la recharge et en couleur quand la jauge est pleine.
 
 | id | Ligne courte (champ `signature.short`) | Pictogramme |
@@ -1251,6 +1251,40 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 
 Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L'écran « Commandes » permet de réattribuer et de tester les touches (`elysee-kart.keys.v1`) ; les libellés suivent la disposition réelle du clavier. Touches à 2 joueurs : §12.1.
 
+### 9.1 Manettes et vibrations
+
+**Libellés** (`src/core/padLabels.ts`, d'après `Gamepad.id`) : lettres et formes simples, sans logo.
+
+| Famille | Bas / droite / gauche / haut | Épaules, gâchettes | Replacer, pause |
+|---|---|---|---|
+| Xbox | A / B / X / Y | LB RB, LT RT | View, Menu |
+| PlayStation | ✕ / ○ / □ / △ | L1 R1, L2 R2 | Share (Create sur DualSense), Options |
+| Nintendo Switch Pro | **B / A / Y / X** | L R, ZL ZR | −, + |
+| Autre | A / B / X / Y | LB RB, LT RT | Back, Start |
+
+- Le mapping standard donne des positions. En course, elles sont les mêmes pour toutes les manettes ; seuls les noms changent. Dans les menus, une manette Nintendo valide avec A (à droite) et revient avec B (en bas), comme sur la console.
+- **Appareil en main** : le dernier touché par le joueur. Un nouveau bouton, ou le stick poussé au-delà de 0,5, donne la main à la manette ; une touche du joueur ou un doigt sur l'écran la reprend. Consignes, tutoriel, touches du HUD et ligne d'aide des menus suivent. Une manette branchée mais posée ne change rien.
+- **Téléphone** : manette en main, les boutons tactiles disparaissent, sauf la pause ; le premier toucher les ramène.
+- **Attribution** : en solo, la dernière manette touchée conduit. À deux, 1re → J1 et 2e → J2, une seule → J2 ; ensuite chacun garde la sienne. Rebranchée, elle revient à son joueur.
+- **Débranchée** pendant que le joueur conduit avec : pause et message en tête du menu de pause, hors ligne. L'appui qui la réveille ne relance pas la course. En ligne : un message, jamais de pause.
+
+**Vibrations** (`src/core/haptics.ts`, `playEffect('dual-rumble')`, rien si le navigateur ou la manette ne sait pas). Chaque joueur ne sent que son kart ; en relais à deux, le conducteur sent la route et l'autre reçoit les objets.
+
+| Événement | Durée (ms) | Moteur fort | Moteur léger | Dosé par |
+|---|---|---|---|---|
+| Mur | 60 à 140 | 0,25 à 0,8 | 0,2 à 0,5 | vitesse contre le mur, 1,5 à 14 m/s |
+| Kart ou obstacle | 50 à 110 | 0,15 à 0,6 | 0,25 à 0,55 | vitesse du choc, 2 à 12 m/s |
+| Coup reçu (objet, signature) | 120 à 240 | 0,5 à 1 | 0,4 à 0,8 | plein effet pour une culbute |
+| Atterrissage (vol de plus de 0,4 s) | 40 à 110 | 0,2 à 0,7 | 0,1 à 0,3 | vitesse de chute, 4 à 20 m/s |
+| Palier de mini-turbo 1, 2, 3 | 30, 40, 50 | 0 à 0,1 | 0,25 à 0,55 | palier |
+| Turbo violet lâché | 160 | 0,5 | 0,8 | — |
+| Objet obtenu | 40 | 0 | 0,35 | — |
+
+- Jamais continues : 80 ms de silence après chaque effet (`HAPTIC_REST_MS`) et 0,1 à 0,5 s avant de rejouer le même ; seul un effet plus important coupe le précédent (coup > turbo > mur, kart > atterrissage > palier, objet).
+- Réglage unique « Vibrations » (Accessibilité), activé par défaut, pour la manette et le téléphone. Remis à « Oui », il se fait sentir. « Mouvements réduits » : force × 0,5 (manette) et durée × 0,6 (`HAPTIC_REDUCED_FORCE`, `HAPTIC_REDUCED_TIME`).
+- Téléphone : durées inchangées (§13.1) ; il se tait quand la manette en main sait vibrer, et à deux sur le même écran.
+- Prise en charge (données MDN, décembre 2026, non essayée sur appareil) : Chrome et Edge oui ; Safari sur Mac depuis 16.4 ; Safari sur iPhone et iPad non, ni pour la manette ni pour le téléphone ; Firefox non.
+
 ---
 
 ## 10. Impacts code
@@ -1313,7 +1347,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 **`agent-ui` + données des personnages — lisibilité des signatures (M2)** — voir §4.6
 - `signature` dans `src/data/characters.ts` : ajouter **`short: string`** (≤ 60 caractères, texte du tableau §4.6) et **`icon: string`** (id de pictogramme). Le champ `description` existant reste la version longue (écran de sélection, aide H). Test : `short.length <= 60` pour tous les pilotes.
 - Écran de sélection : pictogramme + `short` sous la fiche.
-- HUD : pictogramme permanent à côté de la jauge (gris en recharge, couleur quand pleine) ; quand la jauge est pleine, afficher « C : <short> » pendant `SIG_READY_HINT_TIME` = 3 s 🆕 (« Y » si manette active).
+- HUD : pictogramme permanent à côté de la jauge (gris en recharge, couleur quand pleine) ; quand la jauge est pleine, afficher « C : <short> » pendant `SIG_READY_HINT_TIME` = 3 s 🆕 (bouton de la manette si elle est en main, §9.1).
 - `catchphrase` : `lepen` → « Contrôle ! ».
 
 **`agent-track-artist` — détails locaux des villes (M3 : Lille, Lyon, Monistrol, Hambourg ; M4 : Paris, Rome)** — voir §7
@@ -1497,7 +1531,7 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 - Multitouch : on suit chaque doigt par `pointerId`.
 - `touch-action: none` sur le canvas ; pas de zoom ni de sélection de texte.
 - Les contrôles tactiles produisent un `KartInput`, exactement comme le clavier : aucune règle de jeu propre au mobile.
-- Une manette Bluetooth connectée masque les contrôles tactiles.
+- Une manette Bluetooth prise en main masque les contrôles tactiles, sauf la pause ; un toucher les ramène (§9.1).
 
 ### 13.2 HUD et menus sur mobile
 
@@ -1535,8 +1569,7 @@ La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour qu
 | Icônes | 192, 512 (dont une variante `maskable`) et `apple-touch-icon` 180. Elles sont **générées au build** par un script qui dessine un kart et une cocarde sur un canvas : la règle « aucun asset externe » est respectée |
 | Service worker | Il précharge tous les fichiers de `dist/` (stratégie cache-first, versionnée par le hash du build). Le **solo et l'écran partagé marchent hors ligne**. Le jeu en ligne affiche « Connexion requise » si `navigator.onLine` est faux. À chaque nouvelle version, un message propose « Nouvelle version disponible : toucher pour recharger » |
 | Audio | `AudioContext.resume()` au **premier toucher** (`pointerup`), sur l'écran titre (« Touchez pour commencer »). L'audio est suspendu sur `visibilitychange` (caché) et repris au retour. **iOS en mode silencieux** : Web Audio peut être coupé. On tente `navigator.audioSession.type = 'playback'` quand l'API existe (**à vérifier par `agent-researcher`**). Sinon, une astuce s'affiche une fois : « Pas de son ? Vérifiez le bouton silencieux. » |
-| Vibrations | `navigator.vibrate` **seulement s'il existe** (Android Chrome ; Safari iOS ne le gère pas, on ne fait rien). Option « Vibrations », activée par défaut. Durées : coup reçu 40 ms ; mini-turbo bleu, orange, violet 15, 25 puis 35 ms ; objet obtenu 10 ms ; atterrissage de figure réussi 20 ms ; feux de départ 30 ms par feu |
-| Constantes de vibration | `HAPTIC_HIT` = 40, `HAPTIC_MT` = [15, 25, 35], `HAPTIC_ITEM` = 10, `HAPTIC_LAND` = 20, `HAPTIC_LIGHT` = 30 (ms) 🆕 |
+| Vibrations | `navigator.vibrate` **seulement s'il existe** (Android Chrome ; Safari iOS ne le gère pas, on ne fait rien). Réglage « Vibrations » commun à la manette (§9.1), activé par défaut. Durées : §13.1 |
 | Écrans d'attente | Salon en ligne : fond figé, voile sombre à 30 % après 20 s sans action (`LOBBY_REST_S`), levé par un geste, une arrivée, un choix, un message ou le départ. Tableau final : 30 images/s. Podium et course des derniers : 30 images/s après 10 s sans action (`WATCH_CALM_S`). L'hôte en ligne calcule toujours à 60 images/s |
 | Batterie | Le jeu se met en pause dès que l'onglet est caché (en solo). Pas de wake lock par défaut ; option « Garder l'écran allumé » via `navigator.wakeLock` si disponible |
 
@@ -1570,7 +1603,7 @@ La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour qu
   - `ClientSession` (prédiction, réconciliation, interpolation) ;
   - `Lobby`.
 - `ui/` : écrans Salon (créer, rejoindre, code, lien, pilotes, prêt, ping), HUD ×2, mise en page mobile, menus au toucher, boutons tactiles.
-- `tuning.ts` : toutes les constantes 🆕 `SPLIT_*`, `NET_*`, `TOUCH_*`, `TILT_*`, `MOBILE_*`, `HAPTIC_*` ci-dessus.
+- `tuning.ts` : toutes les constantes 🆕 `SPLIT_*`, `NET_*`, `TOUCH_*`, `TILT_*`, `MOBILE_*` ci-dessus.
 - Build : `base: './'`, manifeste, service worker, génération des icônes, publication sur GitHub Pages (workflow Actions) ou GitLab Pages (`.gitlab-ci.yml`).
 
 **`agent-ai-gameplay`**

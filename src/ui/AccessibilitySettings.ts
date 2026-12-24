@@ -3,7 +3,8 @@
  * (src/ui/a11yPrefs.ts) :
  * - par joueur (J1 / J2) : aide à la direction Off / Légère / Forte, drift automatique, gaz automatique
  *   (ce dernier reste stocké dans la config des touches, `keyBindings.ts`) ;
- * - mode daltonien (palettes sûres + chevrons / formes / numéros), contraste élevé du HUD, mouvements réduits.
+ * - mode daltonien (palettes sûres + chevrons / formes / numéros), contraste élevé du HUD, mouvements réduits,
+ *   vibrations (manette et téléphone).
  * Ligne « Mode daltonien · m'aider à choisir » : sous-vue `ColorBlindPicker` (test à planches numérotées, résultat
  * + aperçu, accès direct aux 4 modes).
  * Navigation : ↑↓ ligne, ←→ ou Entrée changer la valeur, Échap fermer. Réutilise les lignes du panneau Son (.as-box / .as-row).
@@ -86,6 +87,8 @@ export class AccessibilitySettings {
   /** Appelé à l'ouverture / fermeture (le Game met la course en pause). */
   onToggle: ((open: boolean) => void) | null = null;
   onUiSound: ((kind: 'menuMove' | 'menuSelect') => void) | null = null;
+  /** Vibrations remises : le Game en fait sentir une. */
+  onVibration: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.panel = document.createElement('div');
@@ -124,6 +127,10 @@ export class AccessibilitySettings {
     this.addRow(list, t('a11y.motion'), 'a11y-motion', () => REDUCED_MOTION_LABELS[getA11yPrefs().reducedMotion], (d) =>
       updateA11yPrefs((p) => (p.reducedMotion = cycle(REDUCED_MOTION_ORDER, p.reducedMotion, d || 1))),
     );
+    this.addRow(list, t('a11y.vibration'), 'a11y-vibration', () => (getA11yPrefs().vibration ? t('ui.yes') : t('ui.no')), () => {
+      updateA11yPrefs((p) => (p.vibration = !p.vibration));
+      if (getA11yPrefs().vibration) this.onVibration?.();
+    });
 
     this.picker = new ColorBlindPicker(this.panel);
     this.picker.onUiSound = (k) => this.onUiSound?.(k);

@@ -126,6 +126,9 @@ export class Kart implements KartControl {
   /** Compteurs : effets d'objets subis, bousculades, respawns. */
   hitCount = 0;
   bumpCount = 0;
+  /** Vitesse (m/s) du dernier choc avec un kart ou un obstacle, et du dernier atterrissage (vibrations). */
+  lastBumpSpeed = 0;
+  lastLandingSpeed = 0;
   respawnCount = 0;
 
   // ── État physique ──
@@ -937,7 +940,10 @@ export class Kart implements KartControl {
     this.position.y = groundY;
     this.hopActive = false;
     this.suspensionVel -= Math.min(impact, 20) * 0.06;
-    if (this.airTime > 0.4) this.landingCount++;
+    if (this.airTime > 0.4) {
+      this.landingCount++;
+      this.lastLandingSpeed = impact;
+    }
     if (this.trickActive) {
       // Atterrissage pendant une figure : raté.
       this.trickActive = false;

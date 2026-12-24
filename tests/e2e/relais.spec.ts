@@ -183,7 +183,8 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   expect(await mine(page)).toMatchObject({ passes: 3, success: 2, active: 1 });
 
   // Une course entière, puis les boutons du tableau.
-  await page.evaluate(() => { navigator.getGamepads = () => []; window.__game!.game.restartRace(); });
+  // La manette reste branchée : la débrancher en course met en pause (gamepad.spec.ts).
+  await page.evaluate(() => window.__game!.game.restartRace());
   await go(page);
   await playToEnd(page);
   expect(await mine(page)).toMatchObject({ passes: 3, success: 3, active: 1, drivers: first.drivers });

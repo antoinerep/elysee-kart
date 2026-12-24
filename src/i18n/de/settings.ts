@@ -40,6 +40,7 @@ export default {
   'a11y.protanopia': 'Protanopie',
   'a11y.tritanopia': 'Tritanopie',
   'a11y.contrast': 'Hoher Kontrast im HUD',
+  'a11y.vibration': 'Vibration (Gamepad, Handy)',
   'a11y.motion': 'Weniger Bewegung',
   'a11y.motion.auto': 'Auto (System)',
   'cvd.title': 'Farbenblind-Modus: kleiner Test',

@@ -52,6 +52,9 @@ html.mk-left .mk-zone-right { left: 0; right: auto; }
 }
 html.mk-left .mk-stick-base.idle { left: calc(100% - var(--sr) - var(--m) - 80px * var(--stick)); }
 
+/* Manette en main : il ne reste que la pause ; un toucher ramène tout. */
+.mk-touch.mk-pad :is(.mk-zone, .mk-stick-base, .mk-btn, .mk-gyro-ask, .mk-reset) { display: none; }
+
 /* ───── Boutons (en unités --u) ───── */
 .mk-btn { width: calc(var(--d) * var(--u)); height: calc(var(--d) * var(--u)); font-size: calc(var(--f) * var(--u)); bottom: calc(var(--sb) + var(--mk-up) + var(--y)); }
 .mk-btn small { font-size: calc(9 * var(--u)); }

@@ -37,7 +37,7 @@ import type { ConjLevel } from '../conjugaison/verbs';
 import { GlideWatcher, type GlideListener } from './glideEvents';
 import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
-import { Hud, type ResultsChoice } from '../ui/Hud';
+import { Hud, isTouchUi, type ResultsChoice } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
 import { CHARACTERS, bubbleLines, cheerCatchphrase, customCharacterList, drawable } from '../data/characters';
 import type { Workshop } from '../ui/Workshop';
@@ -57,6 +57,8 @@ import { SplitScreen, getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABE
 import { getHudMessages, HUD_MESSAGES_LABELS, nextHudMessages, setHudMessages } from '../ui/hudPrefs';
 import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
 import type { RacerState } from './types';
+import { Haptics } from './haptics';
+import { backLabel, getShownPad, okLabel, padButtons, padName, setShownPad } from './padLabels';
 import { bindingsFor, getKeyConfig, initKeyboardLayout, keyLabel, onKeysChange } from './keyBindings';
 import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
@@ -235,6 +237,8 @@ export class Game {
   readonly hud: Hud;
   readonly menus: Menus;
   readonly input: Input;
+  /** Vibrations des manettes (src/core/haptics.ts). */
+  readonly haptics: Haptics;
   readonly audio: AudioEngine;
   readonly audioSettings: AudioSettings;
   readonly minimap: Minimap;
@@ -479,8 +483,10 @@ export class Game {
     this.hud2.layer.remove();
     this.hudRoot = hudRoot;
     this.input = new Input(window);
-    this.input.onGamepadChange = (connected, name) =>
-      this.hud.toast(connected ? t('game.padOn', { name: name.slice(0, 40) }) : t('game.padOff'));
+    this.input.onPadFound = (player, id) => this.padFound(player, id);
+    this.input.onPadLost = (player, inHand) => this.padLost(player, inHand);
+    this.input.onDeviceChange = () => this.deviceChanged();
+    this.haptics = new Haptics(this.input);
     this.gate = new ChunkGate(hudRoot);
     this.gate.onToggle = (open) => {
       this.input.clearEdges();
@@ -537,6 +543,7 @@ export class Game {
     this.graphicsSettings.onToggle = this.audioSettings.onToggle;
     this.a11ySettings = new AccessibilitySettings(hudRoot);
     this.a11ySettings.onUiSound = (kind) => this.sfx(kind);
+    this.a11ySettings.onVibration = () => this.haptics.preview();
     this.a11ySettings.onToggle = this.audioSettings.onToggle;
     this.controls = new ControlsScreen(hudRoot);
     this.controls.onUiSound = (kind) => this.sfx(kind);
@@ -597,8 +604,10 @@ export class Game {
         controls: () => {
           const touch = document.documentElement.classList.contains('mk-mobile');
           const cfg = getKeyConfig();
+          const pad = this.input.padLabels(0);
           return {
-            scheme: touch ? 'touch' : this.input.gamepadName !== '' ? 'gamepad' : 'keyboard',
+            scheme: pad ? 'gamepad' : touch ? 'touch' : 'keyboard',
+            pad: pad ?? undefined,
             bindings: bindingsFor('solo', cfg),
             label: keyLabel,
             autoGas: cfg.autoGas[0],
@@ -1130,6 +1139,7 @@ export class Game {
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
     this.hud.bind(this.race, this.localPlayers, this.crew !== null);
+    this.haptics.bind(this.race, opts.demo ? 0 : this.localPlayers, this.crew);
     if (this.localPlayers > 1) this.hud2.bind(this.race, this.localPlayers);
     // Touches affichées (bandeau de signature, fiche « Pouvoir ») : celles de chaque joueur en écran partagé.
     this.applyKeyLabels();
@@ -1743,6 +1753,52 @@ export class Game {
     this.controls.hide();
   }
 
+  /** Course en cours, sans tableau, panneau ni spectateur par-dessus : la touche pause a un sens. */
+  private canPause(): boolean {
+    return this.mode === 'race' && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.touchSettings.open && !this.settingsHub.open && !this.controls.open && !this.modalOpen();
+  }
+
+  /** La note « manette débranchée » est affichée dans la pause. */
+  private padNote = false;
+
+  private padFound(player: number, id: string): void {
+    if (this.padNote && this.paused) {
+      this.hud.setPauseNote(t('game.padBack'), t('game.padBackHint', { key: okLabel(padButtons(id)) }));
+      return;
+    }
+    const name = padName(id);
+    this.hud.toast(this.input.players > 1 ? t('game.padOnP', { who: playerTag(player), name }) : t('game.padOn', { name }));
+  }
+
+  /** Manette débranchée : pause si le joueur conduisait avec ; en ligne, un message seulement (personne d'autre n'attend). */
+  private padLost(player: number, inHand: boolean): void {
+    const text = this.input.players > 1 ? t('game.padOffP', { who: playerTag(player) }) : t('game.padOff');
+    const arrived = this.mode === 'race' && this.race.racers[this.crew ? 0 : player]?.finished;
+    if (this.net || !inHand || arrived || !this.canPause()) {
+      this.hud.toast(text);
+      return;
+    }
+    if (!this.paused) this.setPaused(true);
+    this.padNote = true;
+    this.hud.setPauseNote(text, isTouchUi() && this.localPlayers < 2 ? t('game.padOffTouch') : t('game.padOffKeys'));
+  }
+
+  /** Clavier, écran ou manette : consignes et aides suivent l'appareil que le joueur a en main. */
+  private deviceChanged(): void {
+    const p = this.input.padLabels(0) ?? this.input.padLabels(1);
+    const html = document.documentElement;
+    html.classList.toggle('pad-ui', p !== null);
+    if (p) {
+      html.style.setProperty('--pad-hint', JSON.stringify(t('hint.pad', { ok: okLabel(p), back: backLabel(p) })));
+      if (p !== getShownPad()) {
+        setShownPad(p);
+        this.hud.renderHelp();
+        this.controls.refreshPad();
+      }
+    }
+    this.tutorial.refreshControls();
+  }
+
   /** Pause ou reprise voulue par le joueur : en ligne, elle concerne tout le monde. */
   private askPause(v: boolean): void {
     if (this.net && this.onNetPause) this.onNetPause(v);
@@ -1769,6 +1825,7 @@ export class Game {
 
   setPaused(v: boolean): void {
     this.paused = v;
+    this.padNote = false;
     if (!v) this.closeSettings();
     if (!v) this.race.handoffOf(0)?.hold(); // relais : l'appui qui referme la pause n'est pas celui du témoin
     this.activity.wake(WAKE_PAUSE_S);
@@ -2102,11 +2159,12 @@ export class Game {
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     const polled2 = duo || crew ? input.getInput(1) : null;
-    if (inRace && pausePressed && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.touchSettings.open && !this.settingsHub.open && !this.controls.open && !this.modalOpen()) {
+    if (pausePressed && this.canPause()) {
       this.askPause(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
     this.handleMenuActions();
+    if (this.mode === 'menu') this.hud.updateToast(dt);
     // Replay : R pendant l'invite « revoir » ou sur le tableau final ; F : mode photo.
     this.replay.overlay.update(dt);
     if (resetPressed && this.canReplay() && (this.replay.promptActive || this.hud.resultsOpen)) {
@@ -2165,6 +2223,7 @@ export class Game {
       this.time += dt;
       race.drainEvents((e) => {
         net?.onRaceEvent(e);
+        if (inRace) this.haptics.onEvent(e);
         if (inRace && !net && !duo && !race.relais && !race.conjugaison) this.replayEvent(e);
         if (inRace) this.onConjugaisonEvent(e);
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
@@ -2186,6 +2245,7 @@ export class Game {
           this.powerBoost[e.racerId] = true;
       });
       this.glideEvents.update(race.karts, inRace ? this.localPlayers : 0);
+      if (inRace) this.haptics.update(now, race);
       this.updateWrongWayVoice();
       // Records : un humain repris par l'IA avant l'arrivée (autopilote forcé, déconnexion) ne compte plus.
       const rs = this.recordSession;
@@ -2329,15 +2389,15 @@ export class Game {
     focusShadow(this.sun, shadowAt, splitView ? null : this.cameraRig.camera.getWorldDirection(_camFwd));
 
     if (this.mode === 'race' && !this.gp.overlayOpen) {
-      this.hud.gamepad = splitView ? this.input.padOf(0) !== null : crew ? this.input.padOf(crew.driver) !== null : this.input.gamepadName !== '';
+      this.hud.setPad(this.input.padLabels(crew ? crew.driver : 0));
       if (this.hud.relais && cur.relais) {
-        this.hud.relais.pads[0] = crew ? this.input.padOf(0) !== null : this.hud.gamepad;
-        this.hud.relais.pads[1] = this.input.padOf(1) !== null;
+        this.hud.relais.pads[0] = this.input.padLabels(0);
+        this.hud.relais.pads[1] = this.input.padLabels(1);
         this.hud.relais.update(playing ? dt : 0, cur, crew);
       }
       this.hud.update(dt, cur, this.stats.fps);
       if (splitView) {
-        this.hud2.gamepad = this.input.padOf(1) !== null;
+        this.hud2.setPad(this.input.padLabels(1));
         this.hud2.update(dt, cur, this.stats.fps);
         this.minimap.extraYaws[0] = this.yaws[1];
       }

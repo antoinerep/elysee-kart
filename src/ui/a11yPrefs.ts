@@ -8,6 +8,7 @@
  *   les familles d'objets et les joueurs J1/J2 de la minimap — toujours doublées d'un indice non coloré
  *   (chevrons, formes de contour, numéros des feux).
  * - Contraste élevé du HUD.
+ * - Vibrations (manette et téléphone) : Oui par défaut.
  * - Mouvements réduits : Auto (suit `prefers-reduced-motion`) / Oui / Non.
  */
 import { t } from '../i18n';
@@ -28,6 +29,8 @@ export interface A11yPrefs {
   colorBlind: ColorBlindMode;
   highContrast: boolean;
   reducedMotion: ReducedMotionPref;
+  /** Vibrations de la manette et du téléphone (réduites par `reducedMotion`). */
+  vibration: boolean;
 }
 
 export const A11Y_STORAGE_KEY = 'elysee-kart.a11y.v1';
@@ -53,6 +56,7 @@ export function defaultA11yPrefs(): A11yPrefs {
     colorBlind: 'off',
     highContrast: false,
     reducedMotion: 'auto',
+    vibration: true,
   };
 }
 
@@ -80,6 +84,7 @@ export function parseA11yPrefs(raw: string | null): A11yPrefs {
   }
   d.colorBlind = pick(r.colorBlind, COLOR_BLIND_ORDER, 'off');
   d.highContrast = r.highContrast === true;
+  d.vibration = r.vibration !== false;
   d.reducedMotion = pick(r.reducedMotion, REDUCED_MOTION_ORDER, 'auto');
   return d;
 }

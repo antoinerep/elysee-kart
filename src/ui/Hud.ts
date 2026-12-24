@@ -28,6 +28,7 @@ import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS, lastNameOf } from '../data/characters';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
+import { type PadButtons } from '../core/padLabels';
 import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
 import { DazzleVeil } from './DazzleVeil';
@@ -50,9 +51,9 @@ export const RECORD_BANNER_TIME = 2.2;
 export function isTouchUi(): boolean {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
 }
-/** Texte clavier / tactile : l'un ou l'autre est affiché selon `html.mk-mobile` (CSS). */
-function kbTouch(kb: string, touch: string): string {
-  return `<span class="kb-only">${kb}</span><span class="touch-only">${touch}</span>`;
+/** Texte clavier / tactile / manette : un seul est affiché selon `html.mk-mobile` et la classe `pad` de la vue (CSS). */
+function kbTouch(kb: string, touch: string, pad = ''): string {
+  return `<span class="kb-only">${kb}</span><span class="touch-only">${touch}</span><span class="pad-only">${pad}</span>`;
 }
 
 /** Période de rafraîchissement du compteur FPS (s). */
@@ -212,8 +213,9 @@ export class Hud {
   private sigHintTime = 0;
   private sigHintText = '';
   private sigHintKey = '';
-  /** Manette active (affiche « Y » au lieu de « C »), renseigné par le Game. */
-  gamepad = false;
+  /** Boutons de la manette en main du joueur (null : clavier ou écran), donnés par le Game via `setPad`. */
+  private pad: PadButtons | null = null;
+  private keyItem = 'X';
   private readonly lights: HTMLElement;
   private readonly lightEls: HTMLElement[] = [];
   /** v0.2.3 — bandeaux d'action/conséquence, fiche « Pouvoir », journal, sous-titres. */
@@ -351,7 +353,7 @@ export class Hud {
     this.sigName = el('span', 'hud-sig-name', sigHead, '');
     const bar = el('div', 'hud-sig-bar', this.sigWrap);
     this.sigFill = el('div', 'hud-sig-fill', bar);
-    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, kbTouch('<kbd>C</kbd> / Y', t('hud.sigButton')));
+    this.sigKeyEl = el('div', 'hud-sig-key', this.sigWrap, kbTouch('<kbd>C</kbd> / Y', t('hud.sigButton'), ''));
     this.sigHint = el('div', 'hud-sig-hint hidden', this.sigWrap);
 
     // Feux de départ
@@ -379,7 +381,7 @@ export class Hud {
     const wwRow2 = el('div', 'ww-row2', this.wwEl);
     this.wwArrow = el('span', 'ww-arrow', wwRow2, WRONG_WAY_ARROW);
     el('span', 'ww-turn', wwRow2, t('hud.turnBack'));
-    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch(t('hud.resetHint', { key: 'R' }), t('hud.resetTouch')));
+    this.wwTip = el('span', 'ww-tip hidden', wwRow2, kbTouch(t('hud.resetHint', { key: 'R' }), t('hud.resetTouch'), ''));
     this.fpsEl = el('div', 'hud-fps', shared, '-- FPS');
     this.toastEl = el('div', 'hud-toast', shared);
 
@@ -492,7 +494,8 @@ export class Hud {
     for (const o of this.pauseOptionDefs) o.btn.classList.toggle('hidden', !o.visible());
   }
 
-  private renderHelp(): void {
+  /** Aide H : touches et boutons de la manette, à jour. */
+  renderHelp(): void {
     this.help.innerHTML = `<h3>${t('hud.controls')}</h3>${controlsHtml()}`;
     this.help2.innerHTML = `<h3>${t('hud.controls2')}</h3>${splitHelpHtml()}`;
   }
@@ -523,7 +526,7 @@ export class Hud {
     }
     if (kart.glideFlight && !this.glideHintDone && this.glideHintTime <= 0) {
       this.glideHintTime = T.GLIDE_HINT_TIME;
-      const [d, b] = isTouchUi() ? [t('touch.drift'), t('touch.brake')] : this.gamepad ? [t('hud.glideDive'), t('hud.glideBrake')] : [this.keyDrift, this.keyBrake];
+      const [d, b] = this.pad ? [t('hud.glideDive', { k: this.pad.r1 }), t('hud.glideBrake', { k: this.pad.l2 })] : isTouchUi() ? [t('touch.drift'), t('touch.brake')] : [this.keyDrift, this.keyBrake];
       this.glideHint.innerHTML = t('hud.glideHint', { d, b });
       this.glideHint.classList.remove('hidden');
     } else if (this.glideHintTime > 0) {
@@ -540,13 +543,27 @@ export class Hud {
     if (drift) this.keyDrift = drift;
     if (brake) this.keyBrake = brake;
     this.keySig = sig;
-    if (reset !== undefined && reset !== this.keyReset) {
-      this.keyReset = reset;
-      this.wwTip.innerHTML = kbTouch(t('hud.resetHint', { key: reset }), t('hud.resetTouch'));
-    }
+    this.keyItem = item;
+    if (reset !== undefined) this.keyReset = reset;
+    this.showKeys();
+  }
+
+  /** Manette prise en main (ou lâchée : null) : ses boutons remplacent les touches et les boutons tactiles. */
+  setPad(p: PadButtons | null): void {
+    if (p === this.pad) return;
+    this.pad = p;
+    this.raceLayer.classList.toggle('pad', p !== null);
+    this.showKeys();
+  }
+
+  private showKeys(): void {
+    const p = this.pad;
+    this.wwTip.innerHTML = kbTouch(t('hud.resetHint', { key: this.keyReset }), t('hud.resetTouch'), p ? t('hud.resetHint', { key: p.select }) : '');
     this.sigHintKey = '';
-    this.sigKeyEl.innerHTML = kbTouch(`<kbd>${sig}</kbd> / Y`, t('hud.sigButton'));
-    this.powers.keyLabels = { item: t('hud.padItem', { key: item }), sig: `${sig} / Y` };
+    this.sigKeyEl.innerHTML = kbTouch(`<kbd>${this.keySig}</kbd> / Y`, t('hud.sigButton'), p ? `<kbd>${p.top}</kbd>` : '');
+    this.powers.keyLabels = p ? { item: p.left, sig: p.top } : { item: t('hud.padItem', { key: this.keyItem }), sig: `${this.keySig} / Y` };
+    this.powers.pad = p !== null;
+    this.setTtBoosts(this.ttBoosts);
   }
 
   /** Couche DOM de course de ce HUD (écran partagé : ordre d'empilement). */
@@ -596,9 +613,11 @@ export class Hud {
     this.setTtBoosts(info.boosts);
   }
 
+  private ttBoosts = 0;
   /** Boosts « Petit Turbo de campagne » restants. */
   setTtBoosts(n: number): void {
-    if (this.ttBoostsEl) this.ttBoostsEl.innerHTML = `${t('hud.ttBoost')} ${'▲'.repeat(Math.max(0, n))}${'△'.repeat(Math.max(0, T.TT_BOOSTS - n))} <small class="kb-only">(<kbd>X</kbd>)</small>`;
+    this.ttBoosts = n;
+    if (this.ttBoostsEl) this.ttBoostsEl.innerHTML = `${t('hud.ttBoost')} ${'▲'.repeat(Math.max(0, n))}${'△'.repeat(Math.max(0, T.TT_BOOSTS - n))} <small class="kb-only">(<kbd>X</kbd>)</small>${this.pad ? `<small class="pad-only">(<kbd>${this.pad.left}</kbd>)</small>` : ''}`;
   }
 
   /** Écart au fantôme à une porte : vert si en avance (négatif), rouge sinon. */
@@ -862,6 +881,13 @@ export class Hud {
     b.setAttribute('aria-disabled', String(locked));
     this.pauseGroup.select(locked ? 'pause-settings' : 'pause-resume');
   }
+  /** Note en tête du menu de pause (manette débranchée) ; effacée à la reprise. */
+  setPauseNote(text: string, hint: string): void {
+    this.pauseNoteText.textContent = text;
+    this.pauseNoteHint.textContent = hint;
+    this.pauseNote.classList.remove('hidden');
+  }
+
   toggleHelp(): void {
     const open = this.help.classList.contains('hidden') && this.help2.classList.contains('hidden');
     this.help.classList.toggle('hidden', !open || this.splitHelp);
@@ -926,6 +952,13 @@ export class Hud {
   /** v0.2.3 — Sous-titre de voix (bas centre), branché sur `voice.onSubtitle` quand src/audio/Voice.ts existe. */
   showSubtitle(speaker: string, text: string, dur = 2.5): void {
     this.powers.showSubtitle(speaker, text, dur);
+  }
+
+  /** Durée du message court ; appelé aussi dans les menus, où le reste du HUD dort. */
+  updateToast(dt: number): void {
+    if (this.toastTimer <= 0) return;
+    this.toastTimer -= dt;
+    if (this.toastTimer <= 0) this.toastEl.classList.remove('show');
   }
 
   toast(text: string): void {
@@ -1102,7 +1135,7 @@ export class Hud {
     }
     if (this.sigHintTime > 0) {
       this.sigHintTime = Math.max(0, this.sigHintTime - dt);
-      const key = isTouchUi() ? t('touch.signature') : this.gamepad ? 'Y' : this.keySig;
+      const key = this.pad ? this.pad.top : isTouchUi() ? t('touch.signature') : this.keySig;
       if (key !== this.sigHintKey) {
         this.sigHintKey = key;
         this.sigHint.textContent = t('hud.sigHint', { key, text: this.sigHintText });
@@ -1217,10 +1250,7 @@ export class Hud {
       this.lapDeltaTimer -= dt;
       if (this.lapDeltaTimer <= 0) this.lapDeltaEl.classList.add('hidden');
     }
-    if (this.toastTimer > 0) {
-      this.toastTimer -= dt;
-      if (this.toastTimer <= 0) this.toastEl.classList.remove('show');
-    }
+    this.updateToast(dt);
   }
 
   private conjHtml = '';

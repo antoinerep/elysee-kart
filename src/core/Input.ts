@@ -11,6 +11,9 @@
  * Manette (mapping standard) : stick gauche (deadzone 0.15), RT/A = accélère, LT/B = frein,
  * RB/LB = drift (en l'air → figure), X = objet, Y = signature (M2), Back/Select = replacer le kart
  * (déplacé de Y en M2), flick du stick en l'air = figure, Start = pause.
+ * Attribution stable : en course, débrancher une manette ne donne jamais celle de l'autre joueur ; rebranchée, elle
+ * revient à son joueur. « En main » (`padInUse`) : dernier appareil touché par le joueur, d'où les libellés, les
+ * vibrations et les boutons tactiles masqués.
  * Menus : flèches/WASD, Entrée/Espace = valider, Échap/Retour arrière = retour ; manette croix/stick, A, B, Start.
  * Tactile (mobile) : `src/mobile/TouchControls` écrit dans `input.touch` (source fusionnée comme la manette :
  * direction de plus grande amplitude, max des pédales, OU des boutons) et pousse figures/pause via
@@ -20,12 +23,15 @@
  * 2e = J2 ; une seule → J2. Option « gaz automatique » par joueur (accélère tant que « freiner » n'est pas maintenu).
  */
 import type { KartInput, TrickKind } from './types';
+import { padButtons, type PadButtons } from './padLabels';
 import { GLIDE_STICK_RATIO, GLIDE_STICK_THRESHOLD } from '../physics/tuning';
-import { anyHeld, bindingsFor, getKeyConfig, isModifierCode, learnKeyFromEvent, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
+import { allCodes, anyHeld, bindingsFor, getKeyConfig, isModifierCode, learnKeyFromEvent, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
 
 const DEADZONE = 0.15;
 const FLICK_LOW = 0.5;
 const FLICK_HIGH = 0.8;
+/** Course du stick (0..1) qui compte comme « le joueur a pris la manette » : loin du bruit d'un stick usé. */
+const PICK_UP = 0.5;
 
 type Dir = 'left' | 'right' | 'up' | 'down';
 
@@ -108,9 +114,12 @@ interface PlayerSlot {
   pendingTrick: TrickKind | null;
   /** Index Gamepad API assigné (null = aucune). */
   pad: number | null;
+  /** Dernier appareil touché : la manette (vrai), ou le clavier / l'écran. */
+  inHand: boolean;
+  /** Manette débranchée en cours de jeu, attendue de retour (index), −1 = aucune. */
+  lostPad: number;
   /** Gaz automatique (clavier) : throttle = 1 sauf si « freiner » est maintenu. */
   autoGas: boolean;
-  prevPadButtons: boolean[];
   prevStickMag: number;
   prevPadDrift: boolean;
   resetEdge: boolean;
@@ -125,8 +134,9 @@ function makeSlot(scheme: KeyScheme): PlayerSlot {
     gliding: false,
     pendingTrick: null,
     pad: null,
+    inHand: false,
+    lostPad: -1,
     autoGas: false,
-    prevPadButtons: [],
     prevStickMag: 0,
     prevPadDrift: false,
     resetEdge: false,
@@ -152,18 +162,24 @@ export class Input {
   /** Navigation au stick, par index de manette. */
   private readonly prevNavX: number[] = [];
   private readonly prevNavY: number[] = [];
-  /** Boutons précédents des manettes non assignées (navigation de menu seulement). */
-  private readonly prevMenuButtons: boolean[][] = [];
+  /** Par index de manette : boutons et inclinaison du stick à l'image précédente, nom, déjà touchée depuis son branchement. */
+  private readonly prevButtons: boolean[][] = [];
+  private readonly prevFar: boolean[] = [];
+  private readonly padIds: string[] = [];
+  private readonly padTouched: boolean[] = [];
+  private pads: readonly (Gamepad | null)[] = [];
   private readonly connectedPads: number[] = [];
 
-  private gamepadIndex: number | null = null;
-  gamepadName = '';
   /** Source tactile (inactive par défaut) — pilote le joueur 1. */
   readonly touch: TouchInputState = createTouchState();
   private prevTouchDrift = false;
 
-  /** Appelé à chaque changement de connexion manette. */
-  onGamepadChange: ((connected: boolean, name: string) => void) | null = null;
+  /** Manette branchée et confiée au joueur `player` (`id` : `Gamepad.id`). */
+  onPadFound: ((player: number, id: string) => void) | null = null;
+  /** Manette du joueur `player` débranchée ; `inHand` : il jouait avec. */
+  onPadLost: ((player: number, inHand: boolean) => void) | null = null;
+  /** Le joueur `player` passe de la manette au clavier / à l'écran, ou l'inverse. */
+  onDeviceChange: ((player: number) => void) | null = null;
 
   constructor(target: Window = window) {
     this.refreshBindings();
@@ -184,20 +200,7 @@ export class Input {
     doc?.addEventListener?.('visibilitychange', () => {
       if (doc.visibilityState === 'hidden') this.releaseAll();
     });
-    target.addEventListener('gamepadconnected', (e) => {
-      const ge = e as GamepadEvent;
-      this.gamepadIndex = ge.gamepad.index;
-      this.gamepadName = ge.gamepad.id;
-      this.onGamepadChange?.(true, ge.gamepad.id);
-    });
-    target.addEventListener('gamepaddisconnected', (e) => {
-      const ge = e as GamepadEvent;
-      if (ge.gamepad.index === this.gamepadIndex) {
-        this.gamepadIndex = null;
-        this.gamepadName = '';
-        this.onGamepadChange?.(false, ge.gamepad.id);
-      }
-    });
+    // Branchements : lus par `poll()` (assignPads), en jeu comme en test.
   }
 
   /** Relâche toutes les touches (perte de focus, onglet masqué, ⌘ relâchée, menu contextuel). */
@@ -206,7 +209,37 @@ export class Input {
   }
 
   get gamepadConnected(): boolean {
-    return this.gamepadIndex !== null;
+    return this.connectedPads.length > 0;
+  }
+
+  /** Nom donné par le navigateur à la manette de J1 (à défaut, de J2) ; '' = aucune. */
+  get gamepadName(): string {
+    const p = this.slots[0].pad ?? this.slots[1].pad;
+    return p === null ? '' : (this.padIds[p] ?? '');
+  }
+
+  /** Manette que le joueur `i` a en main (null : clavier, écran, aucune). */
+  padInUse(i: number): Gamepad | null {
+    const s = this.slots[i];
+    return s && s.inHand && s.pad !== null ? (this.pads[s.pad] ?? null) : null;
+  }
+
+  /** Noms des boutons de la manette en main du joueur `i` (null : libellés du clavier ou de l'écran). */
+  padLabels(i: number): PadButtons | null {
+    const s = this.slots[i];
+    return s && s.inHand && s.pad !== null ? padButtonsOf(this.padIds[s.pad]) : null;
+  }
+
+  private setInHand(i: number, v: boolean): void {
+    const s = this.slots[i];
+    if (s.inHand === v) return;
+    s.inHand = v;
+    this.onDeviceChange?.(i);
+  }
+
+  /** Doigt sur l'écran : J1 seul reprend les boutons tactiles. */
+  touchUsed(): void {
+    if (this.playerCount === 1) this.setInHand(0, false);
   }
 
   /** Nombre de joueurs locaux (1 = solo, 2 = écran partagé). */
@@ -217,6 +250,14 @@ export class Input {
   /** 1 = solo (tout le clavier pour J1) ; 2 = écran partagé (J1 à gauche du clavier, J2 flèches). */
   setPlayerCount(n: number): void {
     const c = Math.max(1, Math.min(MAX_LOCAL_PLAYERS, Math.floor(n)));
+    if (c !== this.playerCount) {
+      // Nouvelle distribution des manettes ; à nombre égal (« Recommencer »), chacun garde la sienne.
+      for (let i = 0; i < this.slots.length; i++) {
+        this.slots[i].pad = null;
+        this.slots[i].lostPad = -1;
+        this.setInHand(i, false);
+      }
+    }
     this.playerCount = c;
     this.slots[0].scheme = c === 1 ? 'solo' : 'p1';
     this.refreshBindings();
@@ -300,6 +341,7 @@ export class Input {
     const fresh = !this.keys.has(e.code) && !e.repeat;
     this.keys.add(e.code);
     if (!fresh) return;
+    for (let i = 0; i < this.playerCount; i++) if (this.slots[i].inHand && (this.playerCount === 1 || allCodes(this.slots[i].keys).includes(e.code))) this.setInHand(i, false);
     if (e.code === 'Enter' || e.code === 'NumpadEnter') this.startEdge = true;
     if (e.code === 'Escape' || e.code === 'KeyP') this.pauseEdge = true;
     if (e.code === 'KeyH') this.helpEdge = true;
@@ -415,32 +457,84 @@ export class Input {
     return b === undefined ? 0 : Math.max(b.value, b.pressed ? 1 : 0);
   }
 
-  /** Assigne les manettes connectées : solo → 1re ; 2 joueurs → 1re/2e, ou la seule → J2. */
+  /** Suit les branchements et confie les manettes : solo → la dernière touchée ; 2 joueurs → 1re / 2e, ou la seule → J2. */
   private assignPads(pads: readonly (Gamepad | null)[]): void {
+    this.pads = pads;
     const list = this.connectedPads;
     list.length = 0;
     for (let i = 0; i < pads.length; i++) {
       const p = pads[i];
       if (p && p.connected) list.push(p.index);
     }
-    if (list.length > 0 && this.gamepadIndex !== list[0] && (this.gamepadIndex === null || !list.includes(this.gamepadIndex))) {
-      const p = pads[list[0]];
-      this.gamepadIndex = list[0];
-      this.gamepadName = p?.id ?? '';
-      this.onGamepadChange?.(true, this.gamepadName);
+    for (let i = 0; i < this.playerCount; i++) {
+      const s = this.slots[i];
+      if (s.pad === null || list.includes(s.pad)) continue;
+      const used = s.inHand;
+      s.lostPad = s.pad;
+      s.pad = null;
+      this.setInHand(i, false);
+      this.onPadLost?.(i, used);
+    }
+    // Débranchées : tout est oublié, la prochaine à prendre cet index sera une nouvelle venue.
+    for (let j = 0; j < this.padIds.length; j++) {
+      if (!this.padIds[j] || list.includes(j)) continue;
+      this.padIds[j] = '';
+      this.padTouched[j] = false;
+      this.prevButtons[j].length = 0;
     }
     const s0 = this.slots[0];
     const s1 = this.slots[1];
-    if (this.playerCount === 1) {
-      s0.pad = this.gamepadIndex !== null && list.includes(this.gamepadIndex) ? this.gamepadIndex : (list[0] ?? null);
-      s1.pad = null;
-    } else if (list.length >= 2) {
-      s0.pad = list[0];
-      s1.pad = list[1];
-    } else {
-      s0.pad = null;
-      s1.pad = list[0] ?? null;
+    const fresh = s0.pad === null && s1.pad === null && s0.lostPad < 0 && s1.lostPad < 0;
+    for (let j = 0; j < list.length; j++) {
+      const idx = list[j];
+      const isNew = !this.padIds[idx];
+      if (isNew) {
+        this.padIds[idx] = pads[idx]?.id || 'pad';
+        this.prevButtons[idx] ??= [];
+        this.prevFar[idx] = false;
+      }
+      if (s0.pad === idx || s1.pad === idx) continue;
+      let to = -1;
+      if (this.playerCount === 1) to = s0.pad === null ? 0 : -1;
+      else if (fresh) to = list.length >= 2 ? (j < 2 ? j : -1) : 1;
+      else if (s0.pad === null && s0.lostPad === idx) to = 0;
+      else if (s1.pad === null && s1.lostPad === idx) to = 1;
+      else if (s0.pad === null && s0.lostPad >= 0) to = 0;
+      else if (s1.pad === null && s1.lostPad >= 0) to = 1;
+      else to = s0.pad === null ? 0 : s1.pad === null ? 1 : -1;
+      if (to < 0) continue;
+      const s = this.slots[to];
+      const pad = pads[idx];
+      // Rebranchée en pleine partie : l'appui qui la réveille ne valide rien.
+      if (s.lostPad >= 0 && isNew && pad) this.remember(pad);
+      s.pad = idx;
+      s.lostPad = -1;
+      s.prevPadDrift = false;
+      this.setInHand(to, this.padTouched[idx] === true);
+      if (isNew) this.onPadFound?.(to, this.padIds[idx]);
     }
+  }
+
+  /** Mémorise les boutons d'une manette pour les fronts de l'image suivante. */
+  private remember(pad: Gamepad): void {
+    const prev = this.prevButtons[pad.index];
+    for (let i = 0; i < pad.buttons.length; i++) prev[i] = this.padPressed(pad, i);
+    this.prevFar[pad.index] = Math.max(Math.abs(pad.axes[0] ?? 0), Math.abs(pad.axes[1] ?? 0)) > PICK_UP;
+  }
+
+  /** Nouveau bouton enfoncé ou stick poussé depuis l'image précédente ? */
+  private justUsed(pad: Gamepad): boolean {
+    const prev = this.prevButtons[pad.index];
+    for (let i = 0; i < pad.buttons.length; i++) if (!prev[i] && this.padPressed(pad, i)) return true;
+    return !this.prevFar[pad.index] && Math.max(Math.abs(pad.axes[0] ?? 0), Math.abs(pad.axes[1] ?? 0)) > PICK_UP;
+  }
+
+  /** La manette vient-elle d'être prise en main ? En solo, la dernière touchée devient celle du joueur. */
+  private trackUse(pad: Gamepad): void {
+    if (!this.justUsed(pad)) return;
+    this.padTouched[pad.index] = true;
+    if (this.playerCount === 1) this.slots[0].pad = pad.index;
+    for (let i = 0; i < this.playerCount; i++) if (this.slots[i].pad === pad.index) this.setInHand(i, true);
   }
 
   /** Lit le clavier + la manette d'un joueur dans `s.out`. */
@@ -480,7 +574,7 @@ export class Input {
       useItem = useItem || this.padPressed(pad, 2);
       useSignature = useSignature || this.padPressed(pad, 3);
 
-      const prev = s.prevPadButtons;
+      const prev = this.prevButtons[pad.index];
       if (this.padPressed(pad, 8) && !prev[8]) s.resetEdge = true;
       this.padMenu(pad, prev, sx, sy);
 
@@ -505,7 +599,7 @@ export class Input {
         s.prevStickMag = Math.hypot(sx, sy);
       }
       s.prevPadDrift = padDrift;
-      for (let i = 0; i < pad.buttons.length; i++) prev[i] = this.padPressed(pad, i);
+      this.remember(pad);
     }
 
     const o = s.out;
@@ -519,17 +613,23 @@ export class Input {
     o.trickDir = s.pendingTrick ?? undefined;
   }
 
+  private edge(pad: Gamepad, prev: readonly boolean[], i: number): boolean {
+    return !prev[i] && this.padPressed(pad, i);
+  }
+
   /** Fronts système + navigation de menu d'une manette (`prev` = boutons du pas précédent, mis à jour par l'appelant). */
   private padMenu(pad: Gamepad, prev: boolean[], sx: number, sy: number): void {
-    const edge = (i: number): boolean => this.padPressed(pad, i) && !prev[i];
-    if (edge(0) || edge(9)) this.startEdge = true;
-    if (edge(9)) this.pauseEdge = true;
-    if (edge(0) || edge(9)) this.pushMenu('confirm');
-    if (edge(1)) this.pushMenu('back');
-    if (edge(12)) this.pushMenu('up');
-    if (edge(13)) this.pushMenu('down');
-    if (edge(14)) this.pushMenu('left');
-    if (edge(15)) this.pushMenu('right');
+    const ok = padButtonsOf(this.padIds[pad.index]).okIndex; // Nintendo : A est à droite
+    if (this.edge(pad, prev, ok) || this.edge(pad, prev, 9)) {
+      this.startEdge = true;
+      this.pushMenu('confirm');
+    }
+    if (this.edge(pad, prev, 9)) this.pauseEdge = true;
+    if (this.edge(pad, prev, 1 - ok)) this.pushMenu('back');
+    if (this.edge(pad, prev, 12)) this.pushMenu('up');
+    if (this.edge(pad, prev, 13)) this.pushMenu('down');
+    if (this.edge(pad, prev, 14)) this.pushMenu('left');
+    if (this.edge(pad, prev, 15)) this.pushMenu('right');
     const pi = pad.index;
     const px = this.prevNavX[pi] ?? 0;
     const py = this.prevNavY[pi] ?? 0;
@@ -548,6 +648,10 @@ export class Input {
   poll(): KartInput {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     this.assignPads(pads);
+    for (let j = 0; j < this.connectedPads.length; j++) {
+      const pad = pads[this.connectedPads[j]];
+      if (pad) this.trackUse(pad);
+    }
     for (let i = 0; i < this.playerCount; i++) this.readSlot(this.slots[i], pads);
     // Manettes non assignées : navigation de menu seulement (ex. 2e manette en solo).
     for (let j = 0; j < this.connectedPads.length; j++) {
@@ -557,9 +661,8 @@ export class Input {
       if (assigned) continue;
       const pad = pads[idx];
       if (!pad) continue;
-      const prev = (this.prevMenuButtons[idx] ??= []);
-      this.padMenu(pad, prev, pad.axes[0] ?? 0, pad.axes[1] ?? 0);
-      for (let i = 0; i < pad.buttons.length; i++) prev[i] = this.padPressed(pad, i);
+      this.padMenu(pad, this.prevButtons[idx], pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+      this.remember(pad);
     }
 
     const s0 = this.slots[0];
@@ -596,6 +699,14 @@ export class Input {
   anyKeyHeld(): boolean {
     return this.keys.size > 0;
   }
+}
+
+/** `padButtons` par nom de manette, gardé : aucune analyse de texte par image. */
+const labelCache = new Map<string, PadButtons>();
+function padButtonsOf(id: string): PadButtons {
+  let b = labelCache.get(id);
+  if (!b) labelCache.set(id, (b = padButtons(id)));
+  return b;
 }
 
 const NEUTRAL_INPUT: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false, useSignature: false };

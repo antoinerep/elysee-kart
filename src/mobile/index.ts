@@ -10,6 +10,8 @@ import './mobile.css';
 import './layout.css';
 import type { Game } from '../core/Game';
 import type { Kart } from '../physics/Kart';
+import { HAPTIC_REDUCED_TIME } from '../core/haptics';
+import { getA11yPrefs, reducedMotionActive } from '../ui/a11yPrefs';
 import { AudioResume, showSilentTipOnce } from './audioResume';
 import { BTN_SIZE_STEPS, BTN_UP_STEPS, GYRO_SENS_STEPS, SILENT_TIP_MS, STEER_SENS_STEPS, VIBRATE_HIT_MS, VIBRATE_MINITURBO_MS } from './config';
 import { isIOS, isIPhone, isStandalone, isTouchDevice, shouldUseMobile } from './detect';
@@ -255,10 +257,13 @@ export function setupMobile(game: Game): MobileDebug {
     // Écran partagé : pas de contrôles tactiles (2 joueurs au clavier / manettes).
     controlsVisible: () => game.mode === 'race' && !game.paused && !game.hud.resultsOpen && !game.audioSettings.open && game.localPlayers < 2 && !panelOpen(),
     phase: () => game.race?.phase ?? null,
+    padInUse: () => game.input.padInUse(0) !== null,
     baton: () => game.mode === 'race' && (game.race?.handoffOf(0)?.zone ?? false),
     notify: (msg) => game.hud.toast(msg),
   });
   api.controls = controls;
+  // Capture : le premier toucher ramène les boutons, où qu'il tombe.
+  window.addEventListener('pointerdown', () => game.input.touchUsed(), { capture: true, passive: true });
 
   // Panneau « Commandes tactiles » : ouvert depuis Options (titre) et depuis Réglages (pause).
   const tc = controls;
@@ -323,6 +328,12 @@ export function setupMobile(game: Game): MobileDebug {
   let kart: Kart | null = null;
   let mt = 0;
   let hits = 0;
+  // Réglage « Vibrations » commun à la manette ; une manette en main qui vibre fait taire le téléphone, commun aux deux joueurs.
+  const buzz = (ms: number): void => {
+    if (!getA11yPrefs().vibration || game.localPlayers > 1 || game.haptics.canRumble(0)) return;
+    if (vibrate(reducedMotionActive() ? Math.round(ms * HAPTIC_REDUCED_TIME) : ms)) vibrations++;
+  };
+  game.haptics.phone = buzz;
   const loop = (now: number): void => {
     const dt = last < 0 ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -341,11 +352,11 @@ export function setupMobile(game: Game): MobileDebug {
     } else if (k && game.mode === 'race') {
       if (k.miniTurboCount !== mt) {
         mt = k.miniTurboCount;
-        if (vibrate(VIBRATE_MINITURBO_MS[Math.max(1, Math.min(3, k.lastMiniTurboLevel))] ?? 20)) vibrations++;
+        buzz(VIBRATE_MINITURBO_MS[Math.max(1, Math.min(3, k.lastMiniTurboLevel))] ?? 20);
       }
       if (k.hitCount !== hits) {
         hits = k.hitCount;
-        if (vibrate(VIBRATE_HIT_MS)) vibrations++;
+        buzz(VIBRATE_HIT_MS);
       }
     }
     updateFar(game.cameraRig.camera, game.scene, QUALITY_PRESETS[quality].maxFar);

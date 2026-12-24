@@ -30,6 +30,7 @@
  * jamais attribuées à un joueur (`GLOBAL_KEYS`). Réattribution par joueur : écran « Commandes »
  * (src/ui/ControlsScreen.ts), sauvegardée dans localStorage `elysee-kart.keys.v1`.
  */
+import { GENERIC_PAD, getShownPad } from './padLabels';
 import { getLang, t } from '../i18n';
 
 
@@ -845,19 +846,20 @@ export function splitControlsHtml(player: 0 | 1): string {
 export function soloControlsHtml(): string {
   const b = soloBindings(config.p1);
   const gas = config.autoGas[0] ? ` <small>${t('help.autoGasOn')}</small>` : '';
+  const p = getShownPad() ?? GENERIC_PAD;
   return `
 <table>
-<tr><td>${t('key.up')}</td><td>${kbdList(b.up)}${gas} · ${t('help.padKeys', { k: 'RT / A' })}</td></tr>
-<tr><td>${t('key.down')}</td><td>${kbdList(b.down)} · LT / B</td></tr>
+<tr><td>${t('key.up')}</td><td>${kbdList(b.up)}${gas} · ${t('help.padKeys', { k: `${p.r2} / ${p.bottom}` })}</td></tr>
+<tr><td>${t('key.down')}</td><td>${kbdList(b.down)} · ${p.l2} / ${p.right}</td></tr>
 <tr><td>${t('help.turn')}</td><td>${kbdList(b.left)} · ${kbdList(b.right)} · ${t('help.leftStick')}</td></tr>
-<tr><td>${t('help.jumpDrift')}</td><td>${t('help.holdDrift', { k: kbdList(b.drift) })} · RB / LB</td></tr>
-<tr><td>${t('help.trick')}</td><td>${t('help.trickHow', { k: kbdList(b.drift, 1) })}</td></tr>
+<tr><td>${t('help.jumpDrift')}</td><td>${t('help.holdDrift', { k: kbdList(b.drift) })} · ${p.r1} / ${p.l1}</td></tr>
+<tr><td>${t('help.trick')}</td><td>${t('help.trickHow', { k: kbdList(b.drift, 1), pad: `${p.r1}/${p.l1}` })}</td></tr>
 <tr><td>${t('help.glide')}</td><td>${t('help.glideHow', { drift: kbdList(b.drift, 1), down: kbdList(b.down, 1) })}</td></tr>
-<tr><td>${t('key.item')}</td><td>${kbdList(b.item)} · X</td></tr>
-<tr><td>${t('key.signature')}</td><td>${kbdList(b.signature)} · Y</td></tr>
-<tr><td>${t('help.resetKart')}</td><td>${kbdList(b.reset, 1)} · Back / Select</td></tr>
+<tr><td>${t('key.item')}</td><td>${kbdList(b.item)} · ${p.left}</td></tr>
+<tr><td>${t('key.signature')}</td><td>${kbdList(b.signature)} · ${p.top}</td></tr>
+<tr><td>${t('help.resetKart')}</td><td>${kbdList(b.reset, 1)} · ${p.kind === 'generic' ? 'Back / Select' : p.select}</td></tr>
 <tr><td>Minimap</td><td>${t('help.mapHow', { k: `<kbd>${keyLabel('KeyN')}</kbd>` })}</td></tr>
-<tr><td>${t('help.pauseHelp')}</td><td><kbd>${t('key.esc')}</kbd> <kbd>${keyLabel('KeyP')}</kbd> / <kbd>${keyLabel('KeyH')}</kbd> · Start</td></tr>
+<tr><td>${t('help.pauseHelp')}</td><td><kbd>${t('key.esc')}</kbd> <kbd>${keyLabel('KeyP')}</kbd> / <kbd>${keyLabel('KeyH')}</kbd> · ${p.start}</td></tr>
 <tr><td>${t('help.soundGfx')}</td><td><kbd>${keyLabel('KeyM')}</kbd> / <kbd>${keyLabel('KeyG')}</kbd></td></tr>
 <tr><td>${t('title.controls')}</td><td>${t('help.controlsHow')}</td></tr>
 </table>${adviceHtml()}`;

@@ -96,6 +96,7 @@ export default {
   'ghost.lap': 'Fantôme du meilleur tour',
   'ghost.race': 'Fantôme de la meilleure course',
   'ghost.none': 'Aucun fantôme',
+  'hint.pad': 'Croix ou stick : choisir · {ok} : valider · {back} : retour',
   'hint.rows': '<kbd>↑</kbd><kbd>↓</kbd> ligne · <kbd>←</kbd><kbd>→</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour',
   'hint.scroll': '<kbd>↑</kbd><kbd>↓</kbd> défiler · <kbd>Échap</kbd> / <kbd>Entrée</kbd> retour',
   'hint.grid': '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour',
