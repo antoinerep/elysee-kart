@@ -5,6 +5,7 @@
  * paquet en retard s'efface en douceur (`PoseBlend`). Aucune allocation après construction.
  */
 import {
+  LATERAL_GRIP_ROAD,
   NET_BLEND_MAX,
   NET_BLEND_TIME,
   NET_EXTRAPOLATE_MAX,
@@ -13,6 +14,7 @@ import {
   NET_INTERP_MIN,
   NET_JITTER_MARGIN,
   NET_JITTER_WINDOW,
+  NET_KICK_TIME,
   NET_RELAY_INTERP_MAX,
   NET_RELAY_INTERP_MIN,
   NET_SNAPSHOT_HZ,
@@ -123,6 +125,19 @@ const _after: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0
 /** Élan gardé au plus lors d'un raccord (m/s). */
 const BLEND_SPEED = 10;
 
+/** Élan donné à un kart distant par un choc prédit au tick `tick`, que l'hôte n'a pas encore confirmé. */
+interface Kick {
+  tick: number;
+  x: number;
+  z: number;
+  /** Vitesse gagnée : dans l'axe du kart, et de côté (freinée par l'adhérence). */
+  fx: number;
+  fz: number;
+  lx: number;
+  lz: number;
+}
+const KICKS = 32;
+
 /** Tampon d'un kart distant, sans saut visible quand un paquet en retard corrige une extrapolation. */
 export class PoseBlend {
   readonly buffer = new PoseBuffer(32);
@@ -135,6 +150,59 @@ export class PoseBlend {
   private evz = 0;
   private shown = -Infinity;
   private ahead = NET_EXTRAPOLATE_MAX;
+  private readonly kicks: Kick[] = [];
+  private kickCount = 0;
+
+  constructor() {
+    for (let i = 0; i < KICKS; i++) this.kicks.push({ tick: 0, x: 0, z: 0, fx: 0, fz: 0, lx: 0, lz: 0 });
+  }
+
+  /**
+   * Choc prédit avec un kart de ce poste, au tick `tick` : le kart d'en face recule tout de suite, comme chez l'hôte. Laissé
+   * sur sa trajectoire, il serait un mur : heurté de nouveau à chaque pas, il freinerait le joueur jusqu'à l'arrêt.
+   */
+  kick(tick: number, dx: number, dz: number, dvx: number, dvz: number, yaw: number): void {
+    let k = this.kickCount > 0 ? this.kicks[this.kickCount - 1] : null;
+    if (!k || k.tick !== tick) {
+      if (this.kickCount === KICKS) this.release(1);
+      k = this.kicks[this.kickCount++];
+      k.tick = tick;
+      k.x = k.z = k.fx = k.fz = k.lx = k.lz = 0;
+    }
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    const f = dvx * s + dvz * c;
+    k.x += dx;
+    k.z += dz;
+    k.fx += f * s;
+    k.fz += f * c;
+    k.lx += dvx - f * s;
+    k.lz += dvz - f * c;
+  }
+
+  /** Les états de l'hôte contiennent désormais les chocs jusqu'au tick `ack` : à appeler avant `push`, qui compare les deux. */
+  confirm(ack: number): void {
+    let n = 0;
+    while (n < this.kickCount && this.kicks[n].tick <= ack) n++;
+    if (n > 0) this.release(n);
+  }
+
+  /** Les `n` plus anciens chocs prédits deviennent un écart à effacer (nul si l'hôte a vu la même chose). */
+  private release(n: number): void {
+    for (let i = 0; i < n; i++) {
+      const k = this.kicks[i];
+      this.ex += k.x;
+      this.ez += k.z;
+      this.evx += k.fx + k.lx;
+      this.evz += k.fz + k.lz;
+    }
+    for (let i = n; i < this.kickCount; i++) {
+      const k = this.kicks[i - n];
+      this.kicks[i - n] = this.kicks[i];
+      this.kicks[i] = k;
+    }
+    this.kickCount -= n;
+  }
 
   push(t: number, x: number, y: number, z: number, yaw: number, vx: number, vy: number, vz: number): void {
     const last = this.buffer.latest();
@@ -176,6 +244,23 @@ export class PoseBlend {
     out.y += this.ey;
     out.z += this.ez;
     out.yaw += this.eyaw;
+    if (this.kickCount > 0) {
+      const kf = Math.exp(-dt / NET_KICK_TIME);
+      const kl = Math.exp(-dt * LATERAL_GRIP_ROAD);
+      for (let i = 0; i < this.kickCount; i++) {
+        const q = this.kicks[i];
+        q.x += (q.fx + q.lx) * dt;
+        q.z += (q.fz + q.lz) * dt;
+        q.fx *= kf;
+        q.fz *= kf;
+        q.lx *= kl;
+        q.lz *= kl;
+        out.x += q.x;
+        out.z += q.z;
+        out.vx += q.fx + q.lx;
+        out.vz += q.fz + q.lz;
+      }
+    }
     return true;
   }
 }

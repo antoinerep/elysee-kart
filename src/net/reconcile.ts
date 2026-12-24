@@ -8,11 +8,13 @@
  *  - position : l'écart en A, plus le chemin que l'écart de vitesse a produit depuis A ;
  *  - on retranche ce que les corrections appliquées depuis A ont déjà rattrapé.
  * Le reste s'efface en continu (NET_CORRECT_TIME), sans zone morte ni palier : une petite erreur se voit moins qu'une
- * rafale de corrections. Au-delà de `snapDist` (page figée, replacement), le kart est replacé d'un coup.
+ * rafale de corrections. La vitesse de correction monte progressivement et reste bornée (NET_CORRECT_ACCEL, NET_CORRECT_SPEED).
+ * Au-delà de `snapDist`, un choc que ce poste ne pouvait pas prévoir s'efface de la même façon si `canGlide` l'admet (jusqu'à
+ * NET_GLIDE_DIST) ; sinon (replacement, chute, page figée) le kart est replacé d'un coup.
  * Équivalent au premier ordre d'un « rembobinage + rejeu » : `Kart.step` a des compteurs (sons, particules) qu'un rejeu
  * dupliquerait.
  */
-import { NET_CORRECT_TIME, NET_CORRECT_VEL_TIME, NET_HISTORY_TICKS, NET_RECONCILE_MIN, NET_RECONCILE_VEL_MIN, NET_SNAP_DIST } from '../physics/tuning';
+import { NET_CORRECT_ACCEL, NET_CORRECT_SPEED, NET_CORRECT_TIME, NET_CORRECT_VEL_TIME, NET_GLIDE_DIST, NET_HISTORY_TICKS, NET_RECONCILE_MIN, NET_RECONCILE_VEL_MIN, NET_SNAP_DIST } from '../physics/tuning';
 
 interface Entry {
   tick: number;
@@ -87,6 +89,11 @@ export class Reconciler {
   velTime = NET_CORRECT_VEL_TIME;
   /** Écart au-delà duquel le kart est replacé d'un coup (m) : plus large sur une liaison à gigue ou relayée. */
   snapDist = NET_SNAP_DIST;
+  /** Un écart plus grand peut-il être rattrapé en glissant ? (même portion de piste, aucun replacement en cours) */
+  canGlide: (() => boolean) | null = null;
+  /** Vitesse actuelle de la correction de position (m/s). */
+  private ux = 0;
+  private uz = 0;
   /** Corrections entamées (écart passé au-dessus de NET_RECONCILE_MIN) et replacements. */
   corrections = 0;
   snaps = 0;
@@ -105,6 +112,7 @@ export class Reconciler {
   private settle(): void {
     const p = this.pending;
     p.x = p.y = p.z = p.yaw = p.vx = p.vz = 0;
+    this.ux = this.uz = 0;
   }
 
   /** État prédit à la fin du tick `tick` (corrections déjà appliquées incluses). */
@@ -161,7 +169,7 @@ export class Reconciler {
     const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
     this.lastError = d;
     this.lastVelError = Math.hypot(evx, evz);
-    if (d > this.snapDist || Math.abs(eyaw) > YAW_SNAP) {
+    if ((d > this.snapDist && !(d <= NET_GLIDE_DIST && Math.abs(ey) <= NET_SNAP_DIST && this.canGlide?.())) || Math.abs(eyaw) > YAW_SNAP) {
       out.x = ex;
       out.y = ey;
       out.z = ez;
@@ -224,9 +232,18 @@ export class Reconciler {
     this.time += dt;
     this.dx += this.cvx * dt;
     this.dz += this.cvz * dt;
-    out.x = p.x * k;
+    // Vitesse voulue : tout effacer en smoothTime. On y arrive sans secousse, et sans jamais traverser la route d'un trait.
+    const want = Math.hypot(p.x, p.z) / this.smoothTime;
+    const cap = want > NET_CORRECT_SPEED ? NET_CORRECT_SPEED / want : 1;
+    const ax = (p.x / this.smoothTime) * cap - this.ux;
+    const az = (p.z / this.smoothTime) * cap - this.uz;
+    const a = Math.hypot(ax, az);
+    const ease = a > NET_CORRECT_ACCEL * dt ? (NET_CORRECT_ACCEL * dt) / a : 1;
+    this.ux += ax * ease;
+    this.uz += az * ease;
+    out.x = this.ux * dt;
     out.y = p.y * k;
-    out.z = p.z * k;
+    out.z = this.uz * dt;
     out.yaw = p.yaw * k;
     const kv = Math.min(1, dt / this.velTime);
     out.vx = p.vx * kv;

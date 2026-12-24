@@ -87,6 +87,12 @@ const CHARS = ['philippe', 'bardella'];
 const BOTS: Readonly<Record<number, string[]>> = {
   1: ['hue', 'joly', 'dupontaignan', 'glucksmann', 'merkel', 'melenchon'],
   2: ['sarkozy', 'merz', 'riner', 'poutou', 'lassalle', 'lepen'],
+  // Graines qui faisaient sauter le kart de l'invité (chocs en peloton).
+  5: ['melenchon', 'joly', 'lisnard', 'attal', 'arthaud', 'glucksmann'],
+  7: ['taubira', 'pecresse', 'degaulle', 'hollande', 'tondelier', 'merz'],
+  17: ['arthaud', 'durif', 'bayrou', 'pecresse', 'giscard', 'sarkozy'],
+  24: ['macron', 'chirac', 'glucksmann', 'pecresse', 'riner', 'roussel'],
+  38: ['attal', 'coluche', 'poutou', 'lepen', 'cope', 'melenchon'],
 };
 
 export function simulate(start: NetProfile, o: SimOptions): NetReport {

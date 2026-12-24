@@ -25,7 +25,7 @@ import { generateRoomCode, normalizeRoomCode, roomFromUrl, inviteLink } from '..
 import { swapId } from '../../src/net/NetRace';
 import { firstFreeCharacter, sanitizeName } from '../../src/net/NetSession';
 import type { KartInput } from '../../src/core/types';
-import { NET_POS_QUANT, NET_SNAPSHOT_HZ, NET_TICK_STEPS, FIXED_DT } from '../../src/physics/tuning';
+import { NET_CORRECT_ACCEL, NET_CORRECT_SPEED, NET_GLIDE_DIST, NET_POS_QUANT, NET_SNAPSHOT_HZ, NET_TICK_STEPS, FIXED_DT } from '../../src/physics/tuning';
 
 describe('net/protocol — quantification', () => {
   it('positions à 2 cm près, bornées', () => {
@@ -218,6 +218,36 @@ describe('net/reconcile — réconciliation', () => {
     expect(r.onAuthoritative(8, 18, 0, 0, 0, corr)).toBe('snap');
     expect(corr.x).toBeCloseTo(10, 5);
     expect(r.onAuthoritative(99, 0, 0, 0, 0, corr)).toBe('unknown');
+  });
+  it('gros écart dû à un choc : rattrapé en glissant, sans secousse ni dépassement', () => {
+    const r = new Reconciler(64);
+    r.canGlide = () => true;
+    for (let t = 1; t <= 10; t++) r.record(t, t, 0, 0, 0);
+    expect(r.onAuthoritative(8, 16, 0, 0, 0, corr)).toBe('smooth');
+    let done = 0;
+    let speed = 0;
+    for (let i = 0; i < 1.5 / FIXED_DT; i++) {
+      r.step(FIXED_DT, corr);
+      const v = corr.x / FIXED_DT;
+      expect(Math.abs(v - speed)).toBeLessThanOrEqual(NET_CORRECT_ACCEL * FIXED_DT + 1e-6);
+      expect(v).toBeLessThanOrEqual(NET_CORRECT_SPEED + 1e-6);
+      done += corr.x;
+      expect(done).toBeLessThan(8.3);
+      speed = v;
+    }
+    expect(done).toBeCloseTo(8, 1);
+  });
+  it('replacement, chute ou écart énorme : toujours d’un coup', () => {
+    const at = (x: number, y: number, glide: boolean): string => {
+      const r = new Reconciler(64);
+      r.canGlide = () => glide;
+      r.record(1, 0, 0, 0, 0);
+      return r.onAuthoritative(1, x, y, 0, 0, corr);
+    };
+    expect(at(8, 0, true)).toBe('smooth');
+    expect(at(8, 0, false)).toBe('snap');
+    expect(at(0, 8, true)).toBe('snap');
+    expect(at(NET_GLIDE_DIST + 1, 0, true)).toBe('snap');
   });
 });
 

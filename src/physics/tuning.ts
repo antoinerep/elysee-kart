@@ -740,6 +740,10 @@ export const NET_HISTORY_TICKS = 128;
 export const NET_CORRECT_TIME = 0.2;
 export const NET_CORRECT_VEL_TIME = 0.06;
 export const NET_RECONCILE_VEL_MIN = 0.25;
+/** Correction de position : elle prend de la vitesse à NET_CORRECT_ACCEL m/s² et ne dépasse pas NET_CORRECT_SPEED m/s. Choc imprévisible : rattrapé ainsi jusqu'à NET_GLIDE_DIST m au lieu d'un saut. */
+export const NET_CORRECT_ACCEL = 120;
+export const NET_CORRECT_SPEED = 20;
+export const NET_GLIDE_DIST = 24;
 /** Interpolation des karts distants : retard (s) et extrapolation max (s). */
 export const NET_INTERP_DELAY = 0.1;
 /** Liaison directe : ce retard suit la gigue mesurée, entre ces bornes (s). NET_INTERP_DELAY = valeur de départ. */
@@ -751,6 +755,10 @@ export const NET_JITTER_MARGIN = 0.012;
 /** Kart distant prolongé à tort (paquet en retard) : l'écart s'efface avec cette constante de temps (s), sauf au-delà de NET_BLEND_MAX m. */
 export const NET_BLEND_TIME = 0.25;
 export const NET_BLEND_MAX = 12;
+/** Kart distant poussé par un choc prédit : durée (s) en laquelle il perd l'élan reçu dans son axe, tant que l'hôte n'a pas confirmé. */
+export const NET_KICK_TIME = 0.5;
+/** Choc prédit : déplacement (m) au plus par pas de physique pour séparer deux karts. */
+export const NET_BUMP_MOVE_MAX = 0.1;
 /** Kart du joueur sur une liaison à gigue : le seuil de saut monte jusqu'à cette valeur (m). */
 export const NET_SNAP_DIST_JITTER = 6;
 export const NET_EXTRAPOLATE_MAX = 0.15;

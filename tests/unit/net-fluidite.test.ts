@@ -41,6 +41,41 @@ describe('le kart de l’invité avance sans à-coup', () => {
     expect(r.otherMaxJerk).toBeLessThan(2); // 2,5 à 3,4 m avant
   });
 
+  // Graines qui faisaient sauter le kart de l'invité de 3 à 8 m : choc avec un kart qui ne reculait pas, ou vu par l'hôte seul.
+  it.each([
+    ['Wi-Fi ordinaire', 7, null],
+    ['Wi-Fi à rafales', 17, null],
+    ['Wi-Fi à rafales', 24, null],
+    ['relais', 5, 'Wi-Fi ordinaire'],
+    ['relais', 38, 'Wi-Fi ordinaire'],
+  ] as const)('chocs en peloton, %s, graine %i (puis %s) : aucun saut', (name, seed, to) => {
+    const r = simulate(profile(name), { track: () => ringTrack(90), seed, seconds: 30, change: to ? { at: 10, to: profile(to) } : undefined });
+    expect(r.snaps).toBe(0);
+    expect(r.maxJerk).toBeLessThan(0.4);
+    expect(r.otherMaxJerk).toBeLessThan(0.8); // les autres reculaient de 2 à 4 m après un blocage
+  });
+
+  it('replacé sur la piste par l’hôte seul : le kart y est remis d’un coup, sans glisser', () => {
+    let at = 0;
+    let far = 0;
+    const r = simulate(profile('Wi-Fi ordinaire'), {
+      track: () => ringTrack(90),
+      seed: 2,
+      seconds: 12,
+      onFrame: ({ t, host, client }) => {
+        const k = host.karts[1];
+        if (!at && t > 10_000) {
+          at = t;
+          k.position.applyAxisAngle(k.position.clone().set(0, 1, 0), -15 / 90); // 15 m en arrière sur l'anneau
+          k.resetToTrack();
+        } else if (at && t > at + 250 && k.respawnTime > 0) far = Math.max(far, k.position.distanceTo(client.karts[0].position));
+      },
+    });
+    expect(at).toBeGreaterThan(0);
+    expect(r.snaps).toBeGreaterThan(0);
+    expect(far).toBeLessThan(4);
+  });
+
   it('blocages du Wi-Fi : les autres karts ne se figent presque plus', () => {
     expect(ring('Wi-Fi à rafales', 2).frozen).toBeLessThan(150); // ms par minute
   });

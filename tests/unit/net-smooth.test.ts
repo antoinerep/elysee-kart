@@ -103,6 +103,42 @@ describe('raccord après une extrapolation', () => {
   });
 });
 
+describe('choc prédit avec un kart distant', () => {
+  /** Kart d'en face à 20 m/s, poussé à 26 m/s au tick 10 ; l'hôte le confirme `lag` ticks plus tard, ou jamais. */
+  const run = (seen: boolean): { x: number; vx: number }[] => {
+    const b = new PoseBlend();
+    const o = pose();
+    const T = 1 / 60;
+    const lag = 8;
+    const truth = (n: number): number => 20 * n * T + (seen && n > 10 ? 6 * (n - 10) * T : 0);
+    const out: { x: number; vx: number }[] = [];
+    b.push(-T, truth(-1), 0, 0, Math.PI / 2, 20, 0, 0);
+    for (let n = 0; n < 90; n++) {
+      if (n >= lag && n % 2 === 0) {
+        b.confirm(n - lag);
+        b.push((n - lag) * T, truth(n - lag), 0, 0, Math.PI / 2, seen && n - lag >= 10 ? 26 : 20, 0, 0);
+      }
+      b.sample(n * T, T, o, 0.3);
+      if (n === 10) b.kick(10, 0, 0, 6, 0, Math.PI / 2);
+      out.push({ x: o.x - truth(n), vx: o.vx });
+    }
+    return out;
+  };
+
+  it('il part tout de suite, et la confirmation de l’hôte ne le déplace pas', () => {
+    const r = run(true);
+    expect(r[11].vx).toBeGreaterThan(25);
+    for (const s of r) expect(Math.abs(s.x)).toBeLessThan(0.15); // 0,8 m sans réaction prédite
+  });
+
+  it('choc que l’hôte n’a pas vu : il revient à sa place sans saut', () => {
+    const r = run(false);
+    expect(Math.max(...r.map((s) => s.x))).toBeGreaterThan(0.4);
+    for (let i = 1; i < r.length; i++) expect(Math.abs(r[i].x - r[i - 1].x)).toBeLessThan(0.15);
+    expect(r[89].x).toBeCloseTo(0, 1);
+  });
+});
+
 describe('tampon d’envoi', () => {
   it('un paquet d’état est abandonné plutôt que mis en file', () => {
     const b = new Backlog();

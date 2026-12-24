@@ -25,6 +25,7 @@ import {
   COUNTDOWN_LIGHTS,
   COUNTDOWN_STEP,
   NET_BOOST_CUT_GRACE,
+  NET_BUMP_MOVE_MAX,
   NET_GLIDE_TIME_QUANT,
   NET_IDLE_LIMIT,
   NET_IDLE_PROGRESS,
@@ -76,6 +77,8 @@ import {
   START_BOOST_WINDOW_MIN,
   START_STALL_BEFORE,
   START_STALL_TIME,
+  SLIPSTREAM_TRACK_RATIO,
+  SLIPSTREAM_TRACK_SLACK,
   NET_PAUSE_INPUT_QUEUE,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
@@ -815,6 +818,17 @@ export class HostRaceDriver implements NetRaceDriver {
 
 const NEUTRAL: KartInput = neutralInput();
 
+/**
+ * Deux karts déjà l'un dans l'autre quand les chocs reprennent (fin d'un blocage du réseau, kart qui approche de son temps
+ * présent) : ils se séparent en quelques pas, pas d'un bond.
+ */
+function limitMove(p: THREE.Vector3, x: number, z: number): void {
+  const d = Math.hypot(p.x - x, p.z - z);
+  if (d <= NET_BUMP_MOVE_MAX) return;
+  p.x = x + ((p.x - x) * NET_BUMP_MOVE_MAX) / d;
+  p.z = z + ((p.z - z) * NET_BUMP_MOVE_MAX) / d;
+}
+
 /** Reporte sur `out` les appuis de `src`, sans toucher au reste. */
 function keepPresses(out: KartInput, src: KartInput): void {
   out.trick ||= src.trick;
@@ -853,8 +867,13 @@ const POWER_CONFIRM_TICKS = 6;
 const _corr: Correction = createCorrection();
 const _pose: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
 const _pair: CollidableKart[] = [];
+const _at = new THREE.Vector3();
+/** Durée (s) après un replacement ou un vol plané pendant laquelle un gros écart est encore corrigé d'un coup. */
+const GLIDE_AFTER_RESET = 1;
 /** Rythme auquel les autres karts changent de retard quand le chemin change (s par s). */
 const PATH_SLEW = 0.2;
+/** Rythme auquel varie l'avance des karts proches (s par s) : un peu plus que l'horloge d'affichage, qu'elle compense. */
+const LEAD_SLEW = 0.3;
 /** Part de temps présent à partir de laquelle un kart proche peut être heurté. */
 const NEAR_ENOUGH = 0.9;
 const _clientNoUse: KartInput[] = [neutralInput(), neutralInput()];
@@ -895,11 +914,15 @@ export class ClientRaceDriver implements NetRaceDriver {
   private readonly predicted: boolean[] = [];
   private readonly throttleDown: boolean[] = [];
   private readonly shock: number[] = [];
+  /** Par kart local : dernier tick où il était replacé sur la piste ou en vol plané, ici ou chez l'hôte. */
+  private readonly reset: number[] = [];
   private readonly pressT: number[] = [];
   /** Temps de course calé sur les ticks acquittés : ici, un tick se joue au même temps de course que chez l'hôte. */
   private aligned = false;
   /** Temps hôte (s) auquel sera joué notre pas courant ; part de ce temps donnée à chaque kart selon sa distance. */
   private present = 0;
+  /** Avance donnée aux karts proches sur l'horloge d'affichage (s) ; varie sans à-coup. */
+  private lead = 0;
   private readonly near: number[] = [];
   private readonly inputBuf = new ArrayBuffer(64);
   private readonly origin: THREE.Vector3;
@@ -942,7 +965,10 @@ export class ClientRaceDriver implements NetRaceDriver {
       const h: KartInput[] = [];
       for (let i = 0; i < HISTORY; i++) h.push(neutralInput());
       this.history.push(h);
-      this.reconcilers.push(new Reconciler());
+      const rec = new Reconciler();
+      rec.canGlide = () => this.canGlide(s);
+      this.reconcilers.push(rec);
+      this.reset.push(-Infinity);
       this.latch.push({ spinout: 0, slip: 0, boost: 0, slow: 0, cutUntil: -1 });
       this.power.push({ press: false, rocketAt: -1, starAt: -1, rocketEnd: -1, hostRocket: false, hostStar: false });
       this.pendingTrick.push(false);
@@ -1078,7 +1104,9 @@ export class ClientRaceDriver implements NetRaceDriver {
     // chocs à cet instant-là. Avec le retard habituel, un kart au contact paraîtrait des mètres derrière.
     this.present += dt;
     // (Par relais, il faudrait deviner trop loin : ils gardent leur retard.)
-    const lead = Math.max(0, Math.min(this.present - ht, (this.relayed ? this.jitter.delay : this.clock.delay) + NET_NEAR_AHEAD));
+    // La borne chute d'un coup quand l'horloge oublie un blocage : sans rampe, tous les karts proches reculeraient de plusieurs mètres.
+    const want = Math.max(0, Math.min(this.present - ht, (this.relayed ? this.jitter.delay : this.clock.delay) + NET_NEAR_AHEAD));
+    const lead = (this.lead += Math.max(-real * LEAD_SLEW, Math.min(real * LEAD_SLEW, want - this.lead)));
     for (let i = 0; i < race.karts.length; i++) if (!(i < L && this.predicted[i])) this.applyPuppet(i, ht, lead * this.nearness(i, real), real);
 
     race.track.stepObstacles?.(ctx.raceTime);
@@ -1191,7 +1219,7 @@ export class ClientRaceDriver implements NetRaceDriver {
 
   /**
    * Chocs prédits, seulement contre un kart montré à l'instant présent : heurter un kart affiché en retard inventerait des
-   * chocs que l'hôte n'a pas vus. Le kart d'en face n'est pas déplacé (sa place vient de l'hôte).
+   * chocs que l'hôte n'a pas vus. Le kart d'en face est poussé lui aussi, en attendant que l'hôte le confirme.
    */
   private bumpKarts(): void {
     const karts = this.race.karts;
@@ -1201,15 +1229,21 @@ export class ClientRaceDriver implements NetRaceDriver {
       if (i < this.localCount && this.predicted[i]) continue;
       if (this.aligned && (blind || this.near[i] < NEAR_ENOUGH)) continue;
       const p = karts[i].position;
+      const v = karts[i].velocity;
       const { x, z } = p;
+      const vx = v.x;
+      const vz = v.z;
       _pair[1] = karts[i];
       for (let s = 0; s < this.localCount; s++) {
         if (!this.predicted[s]) continue;
         _pair[0] = karts[s];
-        resolveKartCollisions(_pair);
+        const q = karts[s].position;
+        const qx = q.x;
+        const qz = q.z;
+        if (resolveKartCollisions(_pair) > 0) limitMove(q, qx, qz);
       }
-      p.x = x;
-      p.z = z;
+      limitMove(p, x, z);
+      if (p.x !== x || p.z !== z) this.buffers[this.toGlobal[i]].kick(this.tick, p.x - x, p.z - z, v.x - vx, v.z - vz, karts[i].yaw);
     }
     if (this.localCount > 1 && this.predicted[0] && this.predicted[1]) {
       _pair[0] = karts[0];
@@ -1347,6 +1381,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.debug.interpDelay = this.relayed ? this.jitter.delay : this.clock.delay;
     for (let g = 0; g < s.kartCount && g < this.buffers.length; g++) {
       const k = s.karts[g];
+      this.buffers[g].confirm(s.ack);
       this.buffers[g].push(t, k.x, k.y, k.z, k.yaw, k.vx, k.vy, k.vz);
     }
     // Temps de course : celui auquel l'hôte jouera notre tick courant. Obstacles mobiles et feux sont alors les mêmes que
@@ -1372,12 +1407,27 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.debug.snaps = n;
   }
 
+  /**
+   * Gros écart : un choc que ce poste ne pouvait pas prévoir se rattrape en glissant. Pas un replacement ni un vol plané, ni un
+   * écart entre deux portions de piste voisines (épingle) : la glissade traverserait un mur.
+   */
+  private canGlide(l: number): boolean {
+    if (this.tick - this.reset[l] < GLIDE_AFTER_RESET / TICK_DT) return false;
+    const s = this.snap.karts[this.mine[l]];
+    const k = this.race.karts[l];
+    const track = this.race.track;
+    const u = track.project(_at.set(s.x, s.y, s.z)).t - track.project(k.position).t;
+    const d = Math.hypot(k.position.x - s.x, k.position.z - s.z);
+    return Math.abs(u - Math.round(u)) * track.length <= d * SLIPSTREAM_TRACK_RATIO + SLIPSTREAM_TRACK_SLACK;
+  }
+
   /** Réconcilie le kart local `l` (ack par pair, commun aux karts du poste). Renvoie l'écart mesuré (m). */
   private reconcileLocal(l: number): number {
     const s = this.snap.karts[this.mine[l]];
     if (!s) return 0;
     const k = this.race.karts[l];
     const rec = this.reconcilers[l];
+    if (k.respawnTime > 0 || k.glideFlight || (s.flags & (F_RESPAWN | F_GLIDE_FLIGHT)) !== 0) this.reset[l] = this.tick;
     const res = rec.onAuthoritative(this.snap.ack, s.x, s.y, s.z, s.yaw, _corr, s.vx, s.vz);
     if (res === 'snap') {
       k.position.x += _corr.x;
