@@ -5,12 +5,12 @@
 #hud .hud-race.relais .hud-items { top: 28px; }
 #hud .hud-race.relais .hud-item-slot { width: 54px; height: 54px; }
 #hud .hud-race.relais .hud-item-icon { font-size: 34px; }
-#hud .hud-race.relais .hud-item-name { font-size: 13px; line-height: 16px; min-height: 16px; }
+#hud .hud-race.relais .hud-item-name { font-size: 13px; line-height: 12px; min-height: 16px; }
 #hud .hud-race.relais-duo .hud-items { top: 50px; }
 #hud .hud-race.relais .hud-popup { top: max(13%, 106px); }
-#hud .hud-race.relais:has(.rl-note:not(.hidden)) .hud-popup { top: 136px; font-size: 26px; }
+#hud .hud-race.relais:has(.rl-note:not(.hidden)) .hud-popup { top: 146px; font-size: 26px; }
 #hud .hud-race.relais-duo .hud-popup { top: max(13%, 128px); }
-#hud .hud-race.relais-duo:has(.rl-note:not(.hidden)) .hud-popup { top: 158px; }
+#hud .hud-race.relais-duo:has(.rl-note:not(.hidden)) .hud-popup { top: 168px; }
 /* Aucun record dans ce mode. */
 #hud .hud-race.relais .hud-record { display: none; }
 
@@ -47,8 +47,8 @@
 .hud-race.relais-duo .hud-item-slot { position: relative; }
 
 /* ───── Message de passage : une phrase, entre la case objet et les messages courts ───── */
-.rl-note { text-wrap: balance; position: absolute; top: 106px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, 92%); padding: 3px 14px; border-radius: 10px; background: rgba(16, 19, 42, 0.78); color: #fff; text-align: center; text-shadow: none; font: 800 17px/1.25 system-ui, sans-serif; }
-.hud-race.relais-duo .rl-note { top: 128px; }
+.rl-note { text-wrap: balance; position: absolute; top: 116px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, 92%); padding: 3px 14px; border-radius: 10px; background: rgba(16, 19, 42, 0.78); color: #fff; text-align: center; text-shadow: none; font: 800 17px/1.25 system-ui, sans-serif; }
+.hud-race.relais-duo .rl-note { top: 138px; }
 .rl-note[data-kind='ok'] { background: #1c7a3d; }
 #hud .rl-note[data-kind='start'] { top: calc(11% + 70px); }
 #hud .hud-race.relais-duo .hud-lights { top: max(11%, 126px); }
