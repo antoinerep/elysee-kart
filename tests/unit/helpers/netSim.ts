@@ -74,6 +74,8 @@ export interface SimOptions {
   seconds: number;
   bots?: number;
   items?: boolean;
+  /** Le chemin change en course (relais ↔ direct) après `at` s de mesure. */
+  change?: { at: number; to: NetProfile };
   /** Appelé à chaque image de l'invité. */
   onFrame?: (sim: { t: number; host: RaceManager; client: RaceManager; hd: HostRaceDriver; cd: ClientRaceDriver }) => void;
 }
@@ -82,7 +84,8 @@ const JERK = 0.05;
 const NEAR = 45;
 const CHARS = ['philippe', 'bardella'];
 
-export function simulate(p: NetProfile, o: SimOptions): NetReport {
+export function simulate(start: NetProfile, o: SimOptions): NetReport {
+  let p = start;
   const rand = rng(o.seed);
   const bots = o.bots ?? 6;
   const deps = o.items ? { createBotBrain, createItemSystem: (ctx: Parameters<typeof createItemSystem>[0]) => createItemSystem(ctx, { seed: o.seed }) } : { createBotBrain };
@@ -322,6 +325,7 @@ export function simulate(p: NetProfile, o: SimOptions): NetReport {
       if (t >= begin) measure((now - before) / 1000);
       o.onFrame?.({ t, host, client, hd, cd });
     }
+    if (o.change && p === start && t > begin + o.change.at * 1000) p = o.change.to;
     relayFlush();
   }
   void lastAck;

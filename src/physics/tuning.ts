@@ -775,6 +775,15 @@ export const NET_LAG_HOST_RATE = 0.9;
 export const NET_LAG_RTT = 220;
 export const NET_LAG_RTT_RELAY = 900;
 export const NET_LAG_JITTER = 0.12;
+/**
+ * Bilan réseau de fin de course (`src/net/report.ts`). Une seconde est gênée par l'appareil si une image dépasse NET_REPORT_FRAME ms,
+ * par le réseau si rien n'arrive pendant NET_REPORT_GAP ms (relais : NET_REPORT_GAP_RELAY). Le bilan accuse une cause au-delà
+ * de NET_REPORT_SHARE des secondes (2 au moins).
+ */
+export const NET_REPORT_FRAME = 100;
+export const NET_REPORT_GAP = 120;
+export const NET_REPORT_GAP_RELAY = 600;
+export const NET_REPORT_SHARE = 0.05;
 /** Sans paquet pendant NET_TIMEOUT s : client → bot (hôte) ; hôte → « Dissolution » (client). */
 export const NET_TIMEOUT = 7;
 /** Au-delà de ce trou (s) entre deux vérifications, c'est notre page qui était figée, pas l'autre poste. */
@@ -1090,6 +1099,8 @@ export const NET_RELAY_FRAME_TARGET = 6_144;
 export const NET_RELAY_INPUT_SPAN = 24;
 /** Hôte : file d'entrées d'un pair relayé (ticks max), maintien (s). */
 export const NET_RELAY_INPUT_QUEUE = 45;
+/** Retour au direct : l'invité garde cette longue file encore NET_RELAY_QUEUE_EASE s, le temps de rendre son avance sans à-coup. */
+export const NET_RELAY_QUEUE_EASE = 20;
 export const NET_RELAY_INPUT_HOLD = 0.6;
 /** Client relayé : retard d'interpolation adaptatif (bornes, s), extrapolation max (s), lissage (s) et saut (m) de réconciliation. */
 export const NET_RELAY_INTERP_MIN = 0.18;

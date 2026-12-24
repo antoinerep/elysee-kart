@@ -232,6 +232,10 @@ export class LobbyUI {
   private readonly hudPing: HTMLElement;
   private readonly diagSummary: HTMLElement;
   private readonly diagLog: HTMLElement;
+  /** Bilan réseau de la dernière course (replié). */
+  private readonly reportBox: HTMLElement;
+  private readonly reportSum: HTMLElement;
+  private readonly reportText: HTMLElement;
   private readonly homeDiag: HTMLElement;
   private diagTimer: ReturnType<typeof setInterval> | null = null;
   private readonly publicChk: HTMLInputElement;
@@ -559,6 +563,22 @@ export class LobbyUI {
     this.diagSummary = el('span', '', sum);
     this.diagSummary.dataset.testid = 'net-diag-summary';
     this.diagLog = el('pre', 'net-diag-log', diag);
+
+    this.reportBox = el('details', 'net-diag hidden', this.room);
+    this.reportBox.dataset.testid = 'net-report';
+    this.reportSum = el('summary', '', this.reportBox);
+    this.reportText = el('pre', 'net-diag-log', this.reportBox);
+    const copyReport = el('button', 'net-btn', this.reportBox, tr('net.report.copy'));
+    copyReport.dataset.testid = 'net-report-copy';
+    copyReport.addEventListener('click', () => {
+      const r = this.session?.report;
+      if (!r) return;
+      void navigator.clipboard.writeText(r.text()).then(
+        () => (copyReport.textContent = tr('net.report.copied')),
+        () => getSelection()?.selectAllChildren(this.reportText), // presse-papiers refusé : le texte est prêt à copier
+      );
+      setTimeout(() => (copyReport.textContent = tr('net.report.copy')), 2000);
+    });
 
     this.renderSeats();
     this.finish = new FinishUI(parent, () => game.race, (id) => game.watchRacer(id));
@@ -1188,6 +1208,7 @@ export class LobbyUI {
   private updateDiag(): void {
     const s = this.session;
     if (!s) return;
+    this.updateReport(s);
     const d = s.transport.diag();
     const peers = s.debugInfo().peers as { fast: boolean }[];
     const fast = peers.some((p) => p.fast);
@@ -1213,6 +1234,18 @@ export class LobbyUI {
     this.diagSummary.textContent = text;
     this.diagLog.textContent = log;
     this.homeDiag.textContent = all;
+  }
+
+  private updateReport(s: NetSession): void {
+    const r = s.report;
+    const show = !!r && !r.empty && !s.inRaceLocal;
+    this.reportBox.classList.toggle('hidden', !show);
+    if (!show) return;
+    const lines = r.lines();
+    const sum = tr('net.report.summary', { x: lines[0] });
+    const text = lines.slice(1).join('\n');
+    if (this.reportSum.textContent !== sum) this.reportSum.textContent = sum;
+    if (this.reportText.textContent !== text) this.reportText.textContent = text;
   }
 
   private async copyLink(): Promise<void> {
