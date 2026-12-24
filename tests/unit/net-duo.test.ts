@@ -108,7 +108,7 @@ describe('net/seats — places du salon', () => {
     full.push({ id: 'P7', name: 'P7', char: 'c7', host: false });
     expect(canAddDuo(full, 'P3')).toBe(false);
   });
-  it('pseudo du J2 : « <pseudo> (J2) » par défaut, ≤ 12 caractères', () => {
+  it('pseudo du J2 : « <pseudo> (J2) » par défaut, ≤ NET_NAME_MAX caractères', () => {
     expect(defaultDuoName('Alice')).toBe('Alice (J2)');
     expect(defaultDuoName('Maximilienne').length).toBeLessThanOrEqual(T.NET_NAME_MAX);
     expect(defaultDuoName('Maximilienne').endsWith('(J2)')).toBe(true);

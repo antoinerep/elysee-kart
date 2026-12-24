@@ -48,7 +48,7 @@ test('hôte puis invité se renomment ; nom vu par l’autre au salon et en cour
   await expect(field).toHaveValue('Mari');
   await host.screenshot({ path: 'test-results/rename-desktop-edit.png' });
   await host.keyboard.type('anne la Grande');
-  await expect(field).toHaveValue('Marianne la '); // 12 caractères au plus
+  await expect(field).toHaveValue('Marianne la Gran'); // 16 caractères au plus
   await field.fill('Marianne');
   await host.keyboard.press('Enter');
   await expect(field).toBeHidden();

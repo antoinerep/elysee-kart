@@ -1,6 +1,6 @@
 /**
  * Pavé de saisie du code de salon (mobile seulement) : en paysage, le clavier du téléphone recouvre presque tout
- * l'écran et cache le champ. Toucher le champ ouvre ce pavé dans le jeu (5 cases + lettres de NET_ROOM_ALPHABET) ;
+ * l'écran et cache le champ. Toucher le champ ouvre ce pavé dans le jeu (5 cases + un clavier dans l'ordre habituel de la langue) ;
  * le champ passe en lecture seule (`readonly` + `inputmode="none"`), donc le clavier système ne s'ouvre jamais.
  * Le champ d'origine reste la source de vérité (`input.value`) : lien d'invitation et bouton « Rejoindre » inchangés.
  */
@@ -8,7 +8,7 @@ import './codePad.css';
 import { NET_ROOM_ALPHABET, NET_ROOM_CODE_LEN } from '../physics/tuning';
 import { screenBar } from '../ui/screenBar';
 import { normalizeRoomCode, roomFromUrl } from './roomCode';
-import { t } from '../i18n';
+import { getLang, t, type Lang } from '../i18n';
 
 /** Textes du pavé (regroupés pour la traduction). */
 export const CODE_PAD_TEXT = {
@@ -20,6 +20,13 @@ export const CODE_PAD_TEXT = {
   pasteBad: t('net.pad.bad'),
   pasteDenied: t('net.pad.denied'),
 } as const;
+
+/** Rangées du pavé : la disposition du clavier de chaque langue. I et O, absents des codes, y sont grisés à leur place. */
+export const PAD_ROWS: Readonly<Record<Lang, readonly string[]>> = {
+  fr: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'],
+  en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'],
+  de: ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'],
+};
 
 /** Garde les lettres de l'alphabet des codes, au plus 5. */
 export function sanitizeCode(raw: string): string {
@@ -82,7 +89,17 @@ export class CodePad {
     for (let i = 0; i < NET_ROOM_CODE_LEN; i++) this.boxes.push(add('span', 'code-pad-cell', cells));
 
     const keys = add('div', 'code-pad-keys', box);
-    for (const c of NET_ROOM_ALPHABET) this.press(this.button('code-pad-key', keys, c), () => this.type(c));
+    for (const letters of PAD_ROWS[getLang()]) {
+      const row = add('div', 'code-pad-row', keys);
+      for (const c of letters) {
+        const key = this.button('code-pad-key', row, c);
+        if (NET_ROOM_ALPHABET.includes(c)) this.press(key, () => this.type(c));
+        else {
+          key.disabled = true;
+          key.setAttribute('aria-hidden', 'true');
+        }
+      }
+    }
 
     const foot = add('div', 'code-pad-foot', box);
     const erase = this.button('code-pad-erase', foot, '⌫', 'code-pad-erase');

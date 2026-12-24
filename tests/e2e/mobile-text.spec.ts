@@ -37,7 +37,8 @@ for (const vp of [
     await expect(input).toHaveAttribute('inputmode', 'none');
     await input.tap();
     await expect(page.getByTestId('code-pad')).toBeVisible();
-    await expect(page.locator('.code-pad-key')).toHaveCount(24);
+    await expect(page.locator('.code-pad-key')).toHaveCount(26);
+    await expect(page.locator('.code-pad-key:enabled')).toHaveCount(24); // I et O grisés
     const boxes = await page.locator('.code-pad button, .code-pad-cell').evaluateAll((l) =>
       l.map((e) => {
         const r = e.getBoundingClientRect();

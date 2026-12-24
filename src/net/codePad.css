@@ -18,8 +18,11 @@
   font: 800 16px/1 system-ui, sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .code-pad-box button:active { filter: brightness(1.5); }
-.code-pad-keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.code-pad .code-pad-key { padding: 0; font-size: 22px; }
+/* Trois rangées comme sur un clavier : dix touches de large, rangées plus courtes centrées. */
+.code-pad-keys { --gap: 6px; display: flex; flex-direction: column; gap: var(--gap); }
+.code-pad-row { display: flex; justify-content: center; gap: var(--gap); }
+.code-pad .code-pad-key { flex: 0 0 calc((100% - 9 * var(--gap)) / 10); min-width: 0; padding: 0; font-size: 22px; }
+.code-pad .code-pad-key:disabled { opacity: 0.22; }
 .code-pad-foot { display: flex; gap: 8px; }
 .code-pad .code-pad-erase { flex: 0 0 64px; font-size: 22px; }
 .code-pad .code-pad-join { flex: 1; background: #ef4135; font-size: 18px; }
@@ -30,7 +33,7 @@
   .code-pad-box { gap: 5px; }
   .code-pad-cell { height: 46px; font-size: 28px; }
   .code-pad-box button { min-height: 42px; }
-  .code-pad-keys { gap: 5px; }
+  .code-pad-keys { --gap: 5px; }
 }
 /* Pavé ouvert : rien par-dessus (bandeau « écran d'accueil », bouton du son). */
 html:has(.net-lobby:not(.hidden) .code-pad:not(.hidden)) .mk-a2hs,

@@ -676,7 +676,7 @@ export const NET_ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const NET_MAX_HUMANS = 8;
 export const NET_MAX_HUMANS_MOBILE_HOST = 4;
 /** Pseudo : longueur max. */
-export const NET_NAME_MAX = 12;
+export const NET_NAME_MAX = 16;
 /** Tick réseau = NET_TICK_STEPS pas de physique (2 × 1/120 s = 60 Hz). */
 export const NET_TICK_STEPS = 2;
 /** Inputs récents répétés dans chaque paquet client → hôte (redondance contre les pertes). */

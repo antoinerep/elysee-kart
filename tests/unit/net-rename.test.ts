@@ -100,7 +100,7 @@ describe('net — changer de pseudo dans le salon', () => {
     for (const [s, i] of [[host, 0], [a, 1]] as const) {
       s.setDuo(true);
       s.setName('Marianne');
-      expect(b.state.players[i].duo?.name).toBe('Mariann (J2)');
+      expect(b.state.players[i].duo?.name).toBe('Marianne (J2)');
       s.setName('Zoé', 1);
       s.setName('Jeanne');
       expect([b.state.players[i].name, b.state.players[i].duo?.name]).toEqual(['Jeanne', 'Zoé']);

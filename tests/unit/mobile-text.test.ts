@@ -1,9 +1,20 @@
 /** Saisie en mobile : pavé du code de salon (logique) et bande de rappel du texte. */
 import { describe, expect, it } from 'vitest';
-import { codeFromPaste, sanitizeCode } from '../../src/net/CodePad';
+import { PAD_ROWS, codeFromPaste, sanitizeCode } from '../../src/net/CodePad';
+import { NET_ROOM_ALPHABET } from '../../src/physics/tuning';
 import { echoParts, keyboardHeight, opensKeyboard } from '../../src/mobile/textEcho';
 
 describe('pavé de code', () => {
+  it('chaque langue a son clavier, avec toutes les lettres des codes une seule fois', () => {
+    expect([PAD_ROWS.fr[0], PAD_ROWS.en[0], PAD_ROWS.de[0]].map((r) => r.slice(0, 6))).toEqual(['AZERTY', 'QWERTY', 'QWERTZ']);
+    for (const rows of Object.values(PAD_ROWS)) {
+      const all = [...rows.join('')].sort().join('');
+      expect(all).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+      expect([...all].filter((c) => NET_ROOM_ALPHABET.includes(c)).join('')).toBe(NET_ROOM_ALPHABET);
+      for (const r of rows) expect(r.length).toBeLessThanOrEqual(10);
+    }
+  });
+
   it('ne garde que les lettres des codes, 5 au plus', () => {
     expect(sanitizeCode('ab-c d')).toBe('ABCD');
     expect(sanitizeCode('AIOB1C')).toBe('ABC');
