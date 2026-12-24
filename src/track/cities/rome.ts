@@ -64,8 +64,9 @@ import { buildRomeDetails, type RomeDetails } from '../props/rome/details';
 import { barge, campanile, church, lamp, planter, table, vaults } from '../props/rome/street';
 import { BORGO, CENTRO, LAND_Y, LUNGO, RIONE, RomeVille, TIBER, groundKind, type Casa } from '../props/rome/ville';
 import { addPigeons } from '../props/common/crowd';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, dropUndersides, keepTriangles, trackCoords } from '../props/common/groundDetail';
-import { cullBeyond, splitIntoSectors } from '../props/common/sectors';
+import { cullBeyond, splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { DirectBatch, PropKit } from '../props/londres/kit';
 import { bench, ledge } from '../props/londres/street';
@@ -483,6 +484,8 @@ export function createTrack(): TrackData {
   addLife(track, ville);
   addForumCutHints(track, cut);
   finishMeshes(track, parts);
+  for (const name of ['romePines', 'romePlaneTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 250);
+  lightenMeshes(track.root, { structures: 28, romeTown: 28, terrain: 28, 'rome-details': 28 }, ['terrain', 'romeTown']);
   return track;
 }
 

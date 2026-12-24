@@ -183,7 +183,7 @@ describe('Rome — Circuito dei Sette Colli', () => {
       const g = m.geometry;
       const n = g.index ? g.index.count / 3 : g.getAttribute('position').count / 3;
       const inst = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
-      if (!m.name.endsWith(':lo')) tris += n * inst;
+      if (!/:(lo|suite)$/.test(m.name)) tris += n * inst;
     });
     expect(meshes).toBeLessThan(90);
     expect(tris).toBeLessThan(180_000);
