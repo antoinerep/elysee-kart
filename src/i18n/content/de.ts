@@ -728,7 +728,7 @@ export const content: Content = {
     'En avant, et avec allure.': 'Vorwärts, und zwar mit Haltung.',
     'Prendre de la hauteur : voilà le programme !': 'Höhenflug: Das ist das Programm!',
     'Prenons un peu de hauteur.': 'Betrachten wir es von oben.',
-    '… on peut sauter sur sa chaise comme un cabri en disant l’Europe ! l’Europe ! l’Europe !': '… man kann wie ein Zicklein auf dem Stuhl hüpfen und Europa! Europa! Europa! rufen',
+    '… on peut sauter sur sa chaise comme un cabri, en disant : l’Europe, l’Europe, l’Europe !': '… man kann wie ein Zicklein auf dem Stuhl hüpfen und Europa! Europa! Europa! rufen',
     'Une certaine idée de la trajectoire.': 'Eine gewisse Vorstellung von der Ideallinie.',
     'La grandeur passe à gauche.': 'Größe überholt links.',
     'Il fallait me laisser le passage.': 'Sie hätten mir Platz machen sollen.',
@@ -758,7 +758,7 @@ export const content: Content = {
     'Cette fois, je reste un moment.': 'Diesmal bleibe ich ein Weilchen.',
     'Voilà qui manque de tenue.': 'Das ist nun wirklich kein Benehmen.',
     'Mon soufflet est tout froissé !': 'Mein Balg ist ganz zerknittert!',
-    'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur !': 'Sie haben, Herr Mitterrand, nicht das Monopol auf das Herz!',
+    'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur, vous ne l’avez pas.': 'Sie haben, Herr Mitterrand, nicht das Monopol auf das Herz, Sie haben es nicht.',
     // François Mitterrand
     'Rien ne presse. Partons.': 'Es eilt nicht. Fahren wir.',
     'La Force tranquille ! Le temps travaille pour moi.': 'Ruhige Kraft! Die Zeit arbeitet für mich.',

@@ -144,7 +144,7 @@ Ton digne et tendre : il est grand, solennel, et il prend de la hauteur.
 
 | Citation | Date, contexte | Source | Niveau |
 |---|---|---|---|
-| « on peut sauter sur sa chaise comme un cabri en disant l'Europe ! l'Europe ! l'Europe ! » | 14 décembre 1965, entretien avec Michel Droit, entre les deux tours | [INA, fresque](https://fresques.ina.fr/de-gaulle/fiche-media/Gaulle00111/entretien-avec-michel-droit-deuxieme-partie.html), [INA, vidéo](http://www.ina.fr/video/I12107935) | vérifié. La phrase commence par « Bien entendu, » |
+| « on peut sauter sur sa chaise comme un cabri, en disant : l'Europe, l'Europe, l'Europe ! » | 14 décembre 1965, entretien avec Michel Droit, entre les deux tours | [INA, fresque](https://fresques.ina.fr/de-gaulle/fiche-media/Gaulle00111/entretien-avec-michel-droit-deuxieme-partie.html), [INA, vidéo](http://www.ina.fr/video/I12107935) | vérifié. La phrase commence par « Bien entendu, » |
 | « … quelque esperanto ou volapük intégré. » | 15 mai 1962, conférence de presse sur l'Europe | [INA, fresque](https://fresques.ina.fr/de-gaulle/fiche-media/Gaulle00078/conference-de-presse-du-15-mai-1962-questions-europeennes.html) | vérifié (fin de phrase seule). Obscur pour un enfant : facultatif |
 
 **Pas des citations de jeu**
@@ -158,7 +158,7 @@ Ton digne et tendre : il est grand, solennel, et il prend de la hauteur.
 |---|---|---|
 | Départ | | *En avant, et avec allure.* |
 | Pouvoir | | *Prenons un peu de hauteur.* |
-| Dépassement | « on peut sauter sur sa chaise comme un cabri en disant l'Europe ! l'Europe ! l'Europe ! » | *Une certaine idée de la trajectoire.* |
+| Dépassement | « on peut sauter sur sa chaise comme un cabri, en disant : l'Europe, l'Europe, l'Europe ! » | *Une certaine idée de la trajectoire.* |
 | Dépassement | | *La grandeur passe à gauche.* |
 | Touche un rival | « … quelque esperanto ou volapük intégré. » | *Il fallait me laisser le passage.* |
 | Touché | | *Fâcheux. Très fâcheux.* |
@@ -258,7 +258,7 @@ Attention : cette phrase sert aux bulles de victoire et de pouvoir si elle est m
 | Citation | Date, contexte | Source | Niveau |
 |---|---|---|---|
 | « Au revoir » | 19 mai 1981, allocution de départ ; il se lève et laisse sa chaise | [INA](https://www.ina.fr/ina-eclaire-actu/1981-valery-giscard-d-estaing-dit-au-revoir-aux-francais), [Wikiquote](https://fr.wikiquote.org/wiki/Val%C3%A9ry_Giscard_d%27Estaing) | vérifié |
-| « Vous n'avez pas, monsieur Mitterrand, le monopole du cœur ! » | 10 mai 1974, débat du second tour | [franceinfo](https://www.franceinfo.fr/politique/mort-de-valery-giscard-d-estaing/vous-n-avez-pas-le-monopole-du-coeur-cinq-phrases-cultes-de-valery-giscard-d-estaing_4205029.html) ; Wikiquote ajoute « , vous ne l'avez pas » | vérifié |
+| « Vous n'avez pas, monsieur Mitterrand, le monopole du cœur, vous ne l'avez pas. » | 10 mai 1974, débat du second tour | [franceinfo](https://www.franceinfo.fr/politique/mort-de-valery-giscard-d-estaing/vous-n-avez-pas-le-monopole-du-coeur-cinq-phrases-cultes-de-valery-giscard-d-estaing_4205029.html) ; Wikiquote ajoute « , vous ne l'avez pas » | vérifié |
 | « J'ai dit que je voulais regarder la France au fond des yeux, mais je voudrais aussi atteindre son cœur. » | 22 avril 1974, campagne | même franceinfo | vérifié (une source). 99 caractères : **à couper** avant « , mais » |
 
 **Répliques**
@@ -268,7 +268,7 @@ Attention : cette phrase sert aux bulles de victoire et de pouvoir si elle est m
 | Départ | « J'ai dit que je voulais regarder la France au fond des yeux… » | *Un, deux, trois, en mesure !* |
 | Pouvoir | | *Et maintenant, un petit air d'accordéon !* |
 | Dépassement | « Au revoir » | *Je passe, avec élégance.* |
-| Dépassement de Mitterrand | « Vous n'avez pas, monsieur Mitterrand, le monopole du cœur ! » | |
+| Dépassement de Mitterrand | « Vous n'avez pas, monsieur Mitterrand, le monopole du cœur, vous ne l'avez pas. » | |
 | Touche un rival | « Au revoir » | *Mes hommages !* |
 | Touché | | *Voilà qui manque de tenue.* |
 | Touché | | *Mon soufflet est tout froissé !* |
@@ -324,7 +324,7 @@ Attention : cette phrase sert aux bulles de victoire et de pouvoir si elle est m
 | Pouvoir | « La force tranquille » (slogan) | *Le temps travaille pour moi.* |
 | Dépassement | | *Chaque chose en son temps : c'est le mien.* |
 | Dépassement | | *Je passe, sans hâte.* |
-| Touche un rival | « Mais vous avez tout à fait raison, monsieur le Premier ministre. » (surtout contre Chirac ou Balladur, anciens Premiers ministres) | *Vous m'en voyez surpris.* |
+| Touche un rival | « Mais vous avez tout à fait raison, monsieur le Premier ministre. » (contre Chirac, à qui elle fut dite) | *Vous m'en voyez surpris.* |
 | Touché | | *Tiens donc.* |
 | Touché | | *Mon écharpe !* |
 | Victoire | | *J'avais tout mon temps.* |

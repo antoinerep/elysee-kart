@@ -176,11 +176,11 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
   { speaker: 'coluche', quote: 'le seul candidat qui n\'a pas de raison de mentir', date: '1980', source: 'Appel de candidat (franceinfo, 13h15 ; jour non affiché) (début de phrase coupé)' },
   { speaker: 'coluche', quote: 'Jusqu\'à présent la France était coupée en deux, avec moi elle sera pliée en quatre !', date: '1981', source: 'Slogan de candidat, 1980-1981 (RTS)' },
   { speaker: 'balladur', quote: 'Je vous demande de vous arrêter !', date: '1995-04-23', source: 'Soir du premier tour, 23/04/1995 (INA)' },
-  { speaker: 'degaulle', quote: 'on peut sauter sur sa chaise comme un cabri en disant l\'Europe ! l\'Europe ! l\'Europe !', date: '1965-12-14', source: 'Entretien avec Michel Droit, 14/12/1965 (INA) (début de phrase coupé)' },
+  { speaker: 'degaulle', quote: 'on peut sauter sur sa chaise comme un cabri, en disant : l\'Europe, l\'Europe, l\'Europe !', date: '1965-12-14', source: 'Entretien avec Michel Droit, 14/12/1965 (INA) (début de phrase coupé)' },
   { speaker: 'chirac', quote: 'Notre maison brûle et nous regardons ailleurs.', date: '2002-09-02', source: 'Sommet de la Terre, Johannesburg, 2/09/2002 (elysee.fr)' },
   { speaker: 'chirac', quote: 'vous me permettrez donc de vous appeler monsieur Mitterrand.', date: '1988-04-28', source: 'Débat du second tour, 28/04/1988 (elysee.fr, faute de frappe « appelez » corrigée) (début de phrase coupé)' },
   { speaker: 'giscard', quote: 'Au revoir', date: '1981-05-19', source: 'Allocution de départ, 19/05/1981 (INA)' },
-  { speaker: 'giscard', quote: 'Vous n\'avez pas, monsieur Mitterrand, le monopole du cœur !', date: '1974-05-10', source: 'Débat du second tour, 10/05/1974 (franceinfo)' },
+  { speaker: 'giscard', quote: 'Vous n\'avez pas, monsieur Mitterrand, le monopole du cœur, vous ne l\'avez pas.', date: '1974-05-10', source: 'Débat du second tour, 10/05/1974 (INA)' },
   { speaker: 'giscard', quote: 'J\'ai dit que je voulais regarder la France au fond des yeux', date: '1974-04-22', source: 'Campagne de 1974, 22/04/1974 (franceinfo ; fin de phrase coupée)' },
   { speaker: 'mitterrand', quote: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.', date: '1988-04-28', source: 'Débat du second tour, 28/04/1988 (elysee.fr)' },
   { speaker: 'mitterrand', quote: 'La force tranquille', date: '1981', source: 'SLOGAN d’affiche de la campagne de 1981, pas un propos tenu (Public Sénat, INA)' },
@@ -654,7 +654,7 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
   degaulle: {
     start: ['En avant, et avec allure.'], // blague
     signature: ['Prendre de la hauteur : voilà le programme !', 'Prenons un peu de hauteur.'], // blagues
-    overtake: ['… on peut sauter sur sa chaise comme un cabri en disant l’Europe ! l’Europe ! l’Europe !', 'Une certaine idée de la trajectoire.', 'La grandeur passe à gauche.'], // citation, blagues
+    overtake: ['… on peut sauter sur sa chaise comme un cabri, en disant : l’Europe, l’Europe, l’Europe !', 'Une certaine idée de la trajectoire.', 'La grandeur passe à gauche.'], // citation, blagues
     hit: ['Il fallait me laisser le passage.'], // blague
     win: ['Voilà qui est à la hauteur.', 'Tant de fromages, et une seule coupe !'], // blagues
     hurt: ['Fâcheux. Très fâcheux.', 'On ne me fera pas sortir de la route. Enfin, pas longtemps.'], // blagues
@@ -675,7 +675,7 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     hit: ['Mes hommages !'], // blague
     win: ['Modernité, vitesse et belles manières.', 'Cette fois, je reste un moment.'], // blagues
     hurt: ['Voilà qui manque de tenue.', 'Mon soufflet est tout froissé !'], // blagues
-    versus: { mitterrand: 'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur !' }, // citation (débat de 1974)
+    versus: { mitterrand: 'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur, vous ne l’avez pas.' }, // citation (débat de 1974)
   },
   mitterrand: {
     start: ['Rien ne presse. Partons.'], // blague
@@ -685,7 +685,7 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     win: ['J’avais tout mon temps.', 'On inaugure le podium ?'], // blagues
     hurt: ['Tiens donc.', 'Mon écharpe !'], // blagues
     // Citation (débat de 1988), pour deux anciens Premiers ministres.
-    versus: { chirac: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.', balladur: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.' },
+    versus: { chirac: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.' },
   },
 };
 

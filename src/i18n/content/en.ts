@@ -702,7 +702,7 @@ export const content: Content = {
     'En avant, et avec allure.': 'Forward, and with style.',
     'Prendre de la hauteur : voilà le programme !': 'Rise Above: that’s the plan!',
     'Prenons un peu de hauteur.': 'Let us rise above it.',
-    '… on peut sauter sur sa chaise comme un cabri en disant l’Europe ! l’Europe ! l’Europe !': '… one can jump up and down on one’s chair like a kid goat, saying Europe! Europe! Europe!',
+    '… on peut sauter sur sa chaise comme un cabri, en disant : l’Europe, l’Europe, l’Europe !': '… one can jump up and down on one’s chair like a kid goat, saying Europe! Europe! Europe!',
     'Une certaine idée de la trajectoire.': 'A certain idea of the racing line.',
     'La grandeur passe à gauche.': 'Greatness passes on the left.',
     'Il fallait me laisser le passage.': 'You should have let me through.',
@@ -732,7 +732,7 @@ export const content: Content = {
     'Cette fois, je reste un moment.': 'This time, I’m staying a while.',
     'Voilà qui manque de tenue.': 'That is rather bad form.',
     'Mon soufflet est tout froissé !': 'My bellows are all crumpled!',
-    'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur !': 'Mr Mitterrand, you do not have a monopoly on the heart!',
+    'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur, vous ne l’avez pas.': 'Mr Mitterrand, you do not have a monopoly on the heart, you do not.',
     // François Mitterrand
     'Rien ne presse. Partons.': 'There’s no hurry. Let us be off.',
     'La Force tranquille ! Le temps travaille pour moi.': 'Quiet Strength! Time is on my side.',
