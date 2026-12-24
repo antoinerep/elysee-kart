@@ -98,6 +98,7 @@ export default {
   'ghost.lap': 'Best lap ghost',
   'ghost.race': 'Best race ghost',
   'ghost.none': 'No ghost',
+  'hint.pad': 'D-pad or stick: choose · {ok}: confirm · {back}: back',
   'hint.rows': '<kbd>↑</kbd><kbd>↓</kbd> row · <kbd>←</kbd><kbd>→</kbd> choose · <kbd>Enter</kbd> confirm · <kbd>Esc</kbd> back',
   'hint.scroll': '<kbd>↑</kbd><kbd>↓</kbd> scroll · <kbd>Esc</kbd> / <kbd>Enter</kbd> back',
   'hint.grid': '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> confirm · <kbd>Esc</kbd> back',

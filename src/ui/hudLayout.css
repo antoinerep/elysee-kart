@@ -18,6 +18,12 @@
 .touch-only { display: none; }
 html.mk-mobile .kb-only { display: none; }
 html.mk-mobile .touch-only { display: inline; }
+.pad-only { display: none; }
+.hud-race.pad .kb-only, html.mk-mobile .hud-race.pad .touch-only { display: none; }
+.hud-race.pad .pad-only { display: inline; }
+/* Menus à la manette : une seule ligne d'aide, avec ses boutons (`--pad-hint`, posé par le Game). */
+html.pad-ui .menu-hint:has(kbd) { font-size: 0; }
+html.pad-ui .menu-hint:has(kbd)::after { content: var(--pad-hint); font-size: 13px; }
 
 /* ───── Objet + signature : grappe compacte en haut au centre (≈ 12 % de hauteur) ───── */
 #hud .hud-items { top: 8px; width: 120px; gap: 2px; }

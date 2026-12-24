@@ -19,8 +19,9 @@ const f = (n: number): string => n.toFixed(4);
 /** Bord extérieur des lignes, juste hors de l'image. */
 const OUTER = 1.05;
 
+/** `streak` : graine, rang (0 = la première à apparaître), côté de la largeur (-1 ou 1). */
 const VERTEX = /* glsl */ `
-attribute vec3 streak; // graine, rang (0 = la première à apparaître), côté de la largeur (-1 ou 1)
+attribute vec3 streak;
 uniform float uLevel;
 uniform float uTime;
 uniform float uAspect;

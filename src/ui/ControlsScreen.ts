@@ -35,6 +35,7 @@ import {
   type KeyDescription,
   type P2Preset,
 } from '../core/keyBindings';
+import { getShownPad } from '../core/padLabels';
 import './controls.css';
 import { screenBar } from './screenBar';
 import { closePanel, openPanel } from './screenStack';
@@ -109,6 +110,8 @@ export class ControlsScreen {
   private readonly table: HTMLElement;
   private readonly msg: HTMLElement;
   private readonly layoutEl: HTMLElement;
+  /** Boutons de la manette utilisée (rien sans manette). */
+  private readonly padEl: HTMLElement;
   /** Éléments navigables (ordre de navigation manette / flèches). */
   private items: HTMLElement[] = [];
   private sel = 0;
@@ -134,6 +137,7 @@ export class ControlsScreen {
     this.root = el('div', 'overlay controls-screen hidden', parent);
     const box = el('div', 'menu-box controls-box', this.root);
     screenBar(this.root, box, el('h2', '', box, t('title.controls')), ()  => this.hide(), 'ctl-close');
+    this.padEl = el('p', 'controls-hint ctl-pad hidden', box);
     this.layoutEl = el('p', 'controls-hint', box);
     const presets = el('div', 'controls-presets', box, `<span>${t('ctl.split')}</span>`);
     (['ijkl', 'arrows'] as P2Preset[]).forEach((p) => {
@@ -179,6 +183,13 @@ export class ControlsScreen {
     onKeysChange(() => {
       if (this.open) this.render();
     });
+  }
+
+  /** Manette utilisée : une ligne avec ses boutons. */
+  refreshPad(): void {
+    const p = getShownPad();
+    this.padEl.classList.toggle('hidden', !p);
+    if (p) this.padEl.innerHTML = t('ctl.pad', { name: p.name || 'A/B/X/Y', gas: `${p.r2} / ${p.bottom}`, brake: `${p.l2} / ${p.right}`, drift: `${p.r1} / ${p.l1}`, item: p.left, sig: p.top, reset: p.select, pause: p.start });
   }
 
   show(): void {

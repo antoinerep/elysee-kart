@@ -117,16 +117,22 @@ export class TutorialOverlay {
     this.banner.dataset.step = id;
     this.stepEl.textContent = `${index + 1}/${total}`;
     this.titleEl.textContent = title;
-    this.textEl.innerHTML = textHtml;
     this.iconEl.textContent = icon;
-    this.skipBtn.innerHTML = skipHint ? `${t('tuto.skip')} <small>${skipHint}</small>` : t('tuto.skip');
-    this.resetBtn.classList.toggle('hidden', !(id === 'reset' && touchReset));
+    this.setControls(id, textHtml, skipHint, touchReset);
     this.dots.classList.toggle('hidden', id !== 'charge' && id !== 'release');
     this.setNote(null);
     this.shownProgress = -1;
     this.shownLevel = -1;
     this.setProgress(0);
     this.setLevel(0);
+  }
+
+  /** Consigne et raccourcis selon l'appareil en main (la félicitation affichée reste). */
+  setControls(id: TutorialStepId, textHtml: string, skipHint: string, touchReset: boolean): void {
+    this.skipBtn.innerHTML = skipHint ? `${t('tuto.skip')} <small>${skipHint}</small>` : t('tuto.skip');
+    if (this.praising) return;
+    this.textEl.innerHTML = textHtml;
+    this.resetBtn.classList.toggle('hidden', !(id === 'reset' && touchReset));
   }
 
   setProgress(p: number): void {

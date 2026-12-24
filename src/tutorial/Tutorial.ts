@@ -17,6 +17,7 @@ import { controlLabels, noteText, releasePraise, STEP_TEXTS, type TutorialSpeech
 import { TutorialOverlay } from './TutorialOverlay';
 import { setTutorialMark } from './storage';
 import type { KeyBindings } from '../core/keyBindings';
+import type { PadButtons } from '../core/padLabels';
 import { t } from '../i18n';
 
 /** Objet donné à l'étape « Utiliser l'objet » si le joueur n'en a pas (boost, sans cible requise). */
@@ -35,7 +36,7 @@ export interface TutorialHost {
   /** Quitte le tutoriel : `play` → écran des pilotes, `menu` → titre. */
   leave(to: 'play' | 'menu'): void;
   /** Périphérique du joueur et touches solo réellement attribuées. */
-  controls(): { scheme: ControlScheme; bindings: KeyBindings | null; label: (code: string) => string; autoGas: boolean };
+  controls(): { scheme: ControlScheme; bindings: KeyBindings | null; label: (code: string) => string; autoGas: boolean; pad?: PadButtons };
 }
 
 export interface TutorialDebug {
@@ -212,11 +213,23 @@ export class Tutorial {
     // Nouvelle course (mini-course, recommencer) : nouvelle référence de validation.
     this.machine.rebase(this.read());
     this.overlay.setPractice(id !== 'race');
-    const c = this.host.controls();
-    const k = (this.labels = controlLabels(c.scheme, c.bindings, c.label, c.autoGas));
+    const k = this.readLabels();
     const st = STEP_TEXTS[id];
     this.overlay.setStep(this.machine.index, this.machine.total, id, st.title, st.text(k), st.icon, k.skip, k.scheme === 'touch');
     this.host.say(chained && id === 'release' ? 'tuto.release.now' : `tuto.${id}.voice`);
+  }
+
+  private readLabels(): ControlLabels {
+    const c = this.host.controls();
+    return (this.labels = controlLabels(c.scheme, c.bindings, c.label, c.autoGas, c.pad));
+  }
+
+  /** Manette prise ou lâchée : la consigne affichée suit, sans recommencer l'étape. */
+  refreshControls(): void {
+    const id = this.step;
+    if (!id) return;
+    const k = this.readLabels();
+    this.overlay.setControls(id, STEP_TEXTS[id].text(k), k.skip, k.scheme === 'touch');
   }
 
   private finish(): void {

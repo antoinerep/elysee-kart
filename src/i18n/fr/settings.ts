@@ -40,6 +40,7 @@ export default {
   'a11y.protanopia': 'Protanopie',
   'a11y.tritanopia': 'Tritanopie',
   'a11y.contrast': 'Contraste élevé du HUD',
+  'a11y.vibration': 'Vibrations (manette, téléphone)',
   'a11y.motion': 'Mouvements réduits',
   'a11y.motion.auto': 'Auto (système)',
   'cvd.title': 'Mode daltonien : le petit test',

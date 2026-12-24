@@ -13,6 +13,8 @@ export interface CollidableKart {
   readonly mass: number;
   respawnTime: number;
   bumpCount: number;
+  /** Vitesse (m/s) du dernier choc compté dans `bumpCount` (vibrations). */
+  lastBumpSpeed?: number;
   /** Vol plané en cours : passe au-dessus des obstacles (GLIDE_OBSTACLE_MAX_DY). */
   readonly glideFlight?: boolean;
   /** Fusée ou étoile : le choc est décidé par src/items (culbute de l'autre), pas de rebond physique. */
@@ -78,6 +80,7 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
           b.velocity.multiplyScalar(T.KART_BUMP_SPEED_KEEP);
           a.bumpCount++;
           b.bumpCount++;
+          a.lastBumpSpeed = b.lastBumpSpeed = -vrel;
         }
       }
       // Petit rebond latéral garanti pour décoller les karts (pas de blocage).
@@ -108,6 +111,7 @@ function softBump(k: CollidableKart, s: SoftObstacle, nx: number, nz: number): v
     if (-vn > T.WALL_HIT_MIN_NORMAL_SPEED) {
       k.velocity.multiplyScalar(T.CONSCRITS_BUMP_SPEED_KEEP);
       k.bumpCount++;
+      k.lastBumpSpeed = -vn;
     }
   }
   // côté libre, sauf pour un kart déjà passé entre le char et le mur
@@ -154,6 +158,7 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
         if (-vn > T.WALL_HIT_MIN_NORMAL_SPEED) {
           k.velocity.multiplyScalar(T.WALL_SPEED_KEEP);
           k.bumpCount++;
+          k.lastBumpSpeed = -vn;
         }
       }
     }

@@ -79,6 +79,8 @@ export class PowerHud {
   private sigWasReady = false;
   /** Touches affichées dans la fiche « Pouvoir » (écran partagé : celles du joueur suivi). */
   keyLabels = { item: 'X / Ctrl', sig: 'C / Y' };
+  /** Manette en main : ses boutons, même sur téléphone. */
+  pad = false;
   /** Densité des messages (Graphismes) : `minimum` coupe bandeaux, fiche et sous-titres. */
   mode: 'full' | 'compact' | 'minimum' = 'compact';
   /** Derniers textes affichés (tests e2e / debug). */
@@ -188,7 +190,7 @@ export class PowerHud {
     } catch {
       /* stockage indisponible : la fiche réapparaîtra */
     }
-    const touch = typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
+    const touch = !this.pad && typeof document !== 'undefined' && document.documentElement.classList.contains('mk-mobile');
     const key = touch ? (p.kind === 'signature' ? t('touch.signature') : t('touch.item')) : p.kind === 'signature' ? this.keyLabels.sig : this.keyLabels.item;
     this.card.innerHTML = `<div class="pw-card-head" style="--fam:${FAMILY_COLORS[p.family]}">${powerIconHtml(p, 40)}<div><small>${
       p.kind === 'signature' ? t('pw.sigReady') : t('pw.newItem', { family: FAMILY_LABELS[p.family] })

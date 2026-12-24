@@ -267,6 +267,7 @@ const ALLOWED: readonly RegExp[] = [
   /^(léger|moyen|lourd)$/,
   /^(Amélie|Comète|Pétanque|Cassoulet)$/, // voix système, noms aléatoires
   /^[ÉÈÇÀ]$/, // touches du clavier
+  /^Menu$/, // nom du bouton d'une manette Xbox, le même partout
   /^(La République, c’est moi|Ce t-shirt, je le mets|Je vais les attaquer|Ça porte bonheur|J’en ai encore sous|Je ne suis que la petite voix)/, // vraies répliques, traduites par `quoted`
   /^ ?ABCDEFGHIJKLMNOPQRSTUVWXYZ/,
   /^(BattleRules non attachées|ghost: .*|characters : fusion de géométrie impossible|\[Élysée Kart\] Lien du fantôme :)$/, // erreurs internes, console

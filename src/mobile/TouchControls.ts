@@ -69,6 +69,8 @@ export interface TouchHost {
   /** Les contrôles de course doivent-ils être affichés (course en cours, pas de pause / tableau final) ? */
   controlsVisible(): boolean;
   phase(): RacePhase | null;
+  /** Manette en main : seule la pause reste affichée. */
+  padInUse?(): boolean;
   /** Relais : zone de témoin ouverte, le bouton Objet devient celui du témoin. */
   baton?(): boolean;
   /** Message court à l'écran (toast du HUD) : permission refusée, gyroscope muet… */
@@ -200,6 +202,8 @@ export class TouchControls {
   private stickDy = 0;
   private held: Record<Act, number> = { stick: 0, drift: 0, item: 0, sig: 0, brake: 0, gas: 0, zone: 0 };
   private visible = false;
+  private rootShown = false;
+  private padMode = false;
   private readonly prefs: TouchPrefs;
   /** Gyroscope : inclinaison brute (deg), neutre calibré, braquage lissé. */
   private tilt = 0;
@@ -592,10 +596,13 @@ export class TouchControls {
   /** À appeler à chaque frame : visibilité + écriture de `input.touch`. */
   update(dt: number): void {
     this.clock += dt;
-    const show = this.host.controlsVisible();
+    const shown = this.host.controlsVisible();
+    const pad = this.host.padInUse?.() ?? false;
+    if (shown !== this.rootShown) this.root.classList.toggle('hidden', !(this.rootShown = shown));
+    if (pad !== this.padMode) this.root.classList.toggle('mk-pad', (this.padMode = pad));
+    const show = shown && !pad;
     if (show !== this.visible) {
       this.visible = show;
-      this.root.classList.toggle('hidden', !show);
       if (!show) this.releaseAll();
     }
     const baton = this.host.baton?.() ?? false;
