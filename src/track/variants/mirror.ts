@@ -162,6 +162,11 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
   if (base.itemBoxes) out.itemBoxes = base.itemBoxes.map(mx);
   if (base.checkpoints) out.checkpoints = base.checkpoints.slice();
   if (base.gridSlots) out.gridSlots = base.gridSlots.map((g) => ({ position: mx(g.position), forward: mx(g.forward) }));
+  // Route sans barrière, règle de chute, objets : fonctions de `t`, invariantes par symétrie.
+  if (base.halfWidthAt) out.halfWidthAt = base.halfWidthAt.bind(base);
+  if (base.fall) out.fall = base.fall;
+  if (base.allowedItems) out.allowedItems = base.allowedItems;
+  if (base.signatures !== undefined) out.signatures = base.signatures;
   if (shortcuts) out.shortcuts = shortcuts;
   if (movingObstacles) out.movingObstacles = movingObstacles;
   if (base.touchShortcuts) {

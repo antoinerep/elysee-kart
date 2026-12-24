@@ -13,14 +13,10 @@
 .menu-box:has(> .fall-row:not(.hidden)) > :is(.laps-row, .relais-laps-row, .fall-row) > * { font-size: 15px; }
 .menu-box:has(> .fall-row:not(.hidden)) .diff-btn { padding-inline: 10px; }
 .menu-box:has(> .fall-row:not(.hidden)) > .go-btn { flex: 0 0 auto; margin-inline: max(0px, 50% - 150px); }
-.track-hard { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 3px auto 0; width: fit-content; padding: 1px 7px; border-radius: 7px; background: #10132a; border: 1px solid #fff; font: 800 11px/1.3 system-ui, sans-serif; white-space: nowrap; }
-.track-hard svg { flex: none; width: 21px; height: 9px; fill: #fff; }
+.track-hard { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 3px -4px 0; align-self: center; padding: 1px 4px; border-radius: 7px; background: #10132a; border: 1px solid #fff; font: 800 10.5px/1.3 system-ui, sans-serif; white-space: nowrap; }
+.track-hard svg { flex: none; width: 16px; height: 7px; fill: #fff; }
 @media (max-height: 500px) {
-  .track-hard { padding: 0 4px; margin-top: 1px; font-size: 9px; }
-  .track-hard svg { width: 14px; height: 6px; }
-}
-@media (max-height: 500px) and (max-width: 700px) {
-  .track-hard { gap: 2px; padding: 0 3px; font-size: 8px; letter-spacing: -0.04em; }
+  .track-hard { gap: 2px; padding: 0 2px; margin: 1px -2px 0; font-size: 8px; letter-spacing: -0.04em; }
   .track-hard svg { width: 11px; height: 5px; }
 }
 /* Téléphone : même ligne que le bouton de départ. */

@@ -673,6 +673,9 @@ export const COIN_INSIDE_FRAC = 0.55;
 export const COIN_CORNER_GAP_FRAC = 1 / 18;
 /** Tremplins : vitesse horizontale supposée au décollage (fraction de MAX_SPEED) pour poser l'arc de pièces. */
 export const COIN_RAMP_SPEED_FRAC = 0.85;
+/** Route sans barrière (`TrackData.halfWidthAt`) : pièces seulement où la demi-largeur atteint ce seuil, et à cette distance du vide (m). */
+export const COIN_VOID_MIN_HALF = 5.9;
+export const COIN_VOID_MARGIN = 1.5;
 
 /* ───────────────────────── Multijoueur en ligne (DESIGN §12.2, src/net) ───────────────────────── */
 /**

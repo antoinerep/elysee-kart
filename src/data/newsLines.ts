@@ -511,6 +511,18 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.945, 'sur le tapis'],
     ],
   },
+  marches: {
+    city: 'sur les Marches du pouvoir',
+    zones: [
+      [0, 'au pied des marches'],
+      [0.12, 'dans la montée'],
+      [0.31, 'au bord du vide'],
+      [0.64, 'au sommet'],
+      [0.75, 'en parachute'],
+      [0.8, 'sur le toboggan'],
+      [0.92, 'au pied des marches'],
+    ],
+  },
 };
 
 /**
@@ -532,6 +544,7 @@ export function newsTrackKey(trackName: string): string {
   if (n.includes('venise') || n.includes('canali')) return 'venise';
   if (n.includes('repas présidentiel')) return 'repas';
   if (n.includes('la chambre')) return 'chambre';
+  if (n.includes('marches du pouvoir')) return 'marches';
   if (n.includes('rond-point de la république')) return 'test';
   return 'inconnu';
 }

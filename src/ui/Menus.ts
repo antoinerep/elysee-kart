@@ -70,6 +70,8 @@ export interface MenuTrack {
   fall?: boolean;
   /** Pastille « Très difficile ». */
   veryHard?: boolean;
+  /** Ni Relais ni Conjugaison (`TrackMeta.raceOnly`) : circuit grisé dans ces modes. */
+  raceOnly?: boolean;
 }
 
 /** Variantes (agent-track-artist) — variante mémorisée par circuit (localStorage, JSON { circuit: variante }). */
@@ -672,8 +674,8 @@ export class Menus {
     const tbox = el('div', 'menu-box', this.trackScreen, `<h2>${t('menu.pickTrack')}</h2>`);
     this.bar(this.trackScreen, tbox, tbox.querySelector('h2'));
     const tlist = el('div', 'track-list', tbox);
-    // Grille sur 2 rangées (3 au-delà de 14 circuits) : l'écran tient sans défilement même avec les villes à venir.
-    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(7, Math.ceil(tracks.length / 2)))));
+    // Grille sur 2 rangées (3 au-delà de 16 circuits) : l'écran tient sans défilement même avec les villes à venir.
+    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(8, Math.ceil(tracks.length / 2)))));
     tracks.forEach((tr, i) => {
       const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
       card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${tr.veryHard ? `<div class="track-hard">${PEAKS}${t('menu.veryHard')}</div>` : ''}${
@@ -1039,7 +1041,7 @@ export class Menus {
 
   private launch(): void {
     const t = this.tracks[this.trackSel];
-    if (!t || !t.available || this.tooShort(t.id)) {
+    if (!t || !t.available || this.unfit(t.id)) {
       this.trackCards[this.trackSel]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
       return;
     }
@@ -1135,10 +1137,20 @@ export class Menus {
     return this.conjMode && CONJ_TRACKS_TOO_SHORT[conjGroup(this.level)].includes(id);
   }
 
-  /** Circuit devenu trop court pour le niveau : on montre le premier qui convient. */
+  /** Circuit réservé à la course simple (`TrackMeta.raceOnly`), alors qu'on prépare un Relais ou une Conjugaison. */
+  private reserved(id: string): boolean {
+    return (this.conjMode || this.relaisMode) && !!this.tracks.find((x) => x.id === id)?.raceOnly;
+  }
+
+  /** Circuit grisé dans le mode choisi. */
+  private unfit(id: string): boolean {
+    return this.tooShort(id) || this.reserved(id);
+  }
+
+  /** Circuit trop court pour le niveau, ou réservé à la course simple : on montre le premier qui convient. */
   private leaveShortTrack(): void {
     const id = this.tracks[this.trackSel]?.id;
-    const next = id !== undefined && this.tooShort(id) ? this.tracks.findIndex((x) => x.available && !this.tooShort(x.id)) : -1;
+    const next = id !== undefined && this.unfit(id) ? this.tracks.findIndex((x) => x.available && !this.unfit(x.id)) : -1;
     this.selectTrack(next >= 0 ? next : this.trackSel);
   }
 
@@ -1173,13 +1185,13 @@ export class Menus {
     this.readButton.classList.toggle('selected', this.readOn);
     this.readButton.classList.toggle('hidden', !this.canRead?.());
     this.conjNote.classList.toggle('hidden', !on);
-    this.tracks.forEach((tr, i) => this.trackCards[i].classList.toggle('short', this.tooShort(tr.id)));
+    this.tracks.forEach((tr, i) => this.trackCards[i].classList.toggle('short', this.unfit(tr.id)));
     const tr = this.tracks[this.trackSel];
-    this.goButton.disabled = !tr?.available || this.tooShort(tr.id);
+    this.goButton.disabled = !tr?.available || this.unfit(tr.id);
     if (!on) return;
     const record = loadConj().records[this.level];
     const faster = this.diffSel > DIFFICULTIES.indexOf(CONJ_DIFFICULTY[this.level]);
-    this.conjNote.textContent = tr && this.tooShort(tr.id) ? CONJ_TEXTS.shortNote : faster ? CONJ_TEXTS.faster : record ? recordText(record) : '';
+    this.conjNote.textContent = tr && this.reserved(tr.id) ? t('menu.raceOnly') : tr && this.tooShort(tr.id) ? CONJ_TEXTS.shortNote : faster ? CONJ_TEXTS.faster : record ? recordText(record) : '';
   }
 
   /** Course, contre-la-montre, Coalitions, Relais ou Conjugaison → choix du pilote. */
@@ -1190,7 +1202,7 @@ export class Menus {
     this.teamMode = mode === 'teams';
     this.relaisMode = mode === 'relais';
     this.setConjMode(mode === 'conjugaison');
-    if (this.conjMode) this.leaveShortTrack();
+    if (this.conjMode || this.relaisMode) this.leaveShortTrack();
     this.teamSel = this.teamSel1 = 'auto';
     this.setPlayers(players);
     this.show('character');
@@ -1252,6 +1264,7 @@ export class Menus {
     const ok = (id: string | undefined): boolean => this.characters.some((c) => c.id === id && c.unlocked);
     if (!ok(l.characterId) || ((l.players > 1 || l.mode === 'relais') && !ok(l.characterId2))) return null;
     if (l.mode !== 'battle' && !this.tracks.some((t) => t.id === l.trackId && t.available)) return null;
+    if ((l.mode === 'relais' || l.mode === 'conjugaison') && this.tracks.some((t) => t.id === l.trackId && t.raceOnly)) return null;
     if (l.mode === 'conjugaison' && (!l.level || CONJ_TRACKS_TOO_SHORT[conjGroup(l.level)].includes(l.trackId))) return null;
     return l;
   }
@@ -1562,7 +1575,7 @@ export class Menus {
       if (!box) return;
       if (this.teamMode || this.relaisMode || this.conjMode) {
         // Coalitions, Relais : aucun record. Conjugaison : un record par niveau, pas par circuit.
-        box.textContent = this.tooShort(tr.id) ? CONJ_TEXTS.short : '';
+        box.textContent = this.reserved(tr.id) ? t('menu.raceOnly') : this.tooShort(tr.id) ? CONJ_TEXTS.short : '';
         return;
       }
       const key = recordTrackKey(tr.id, this.variantOf(tr)); // records séparés par variante (agent-track-artist)

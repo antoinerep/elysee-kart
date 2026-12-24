@@ -251,6 +251,10 @@ export const content: Content = {
       city: 'in the Chamber',
       zones: ['on the rug', 'on the ruler', 'on the desk', 'between the desk and the bed', 'on the pillow', 'on the duvet', 'at the foot of the bed', 'on the shelf', 'on the rug'],
     },
+    marches: {
+      city: 'on the Steps of Power',
+      zones: ['at the foot of the steps', 'on the climb', 'on the edge of the void', 'at the summit', 'under a parachute', 'on the slide', 'at the foot of the steps'],
+    },
   },
   shortcuts: {
     "Chemin de l'épingle": 'Hairpin Lane',

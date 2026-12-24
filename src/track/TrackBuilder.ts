@@ -309,6 +309,8 @@ export interface ItemBoxRowSpec {
   t: number;
   /** Nombre de boîtes (4–5). Défaut 4. */
   count?: number;
+  /** Demi-largeur de la route à cet endroit (m), si elle n'est pas constante. */
+  halfWidth?: number;
 }
 
 /** Marge (m) entre la boîte extrême d'une rangée et le bord de la route. */
@@ -343,8 +345,8 @@ export function computeItemBoxes(spline: TrackSpline, rows: ItemBoxRowSpec[]): T
   const p = new THREE.Vector3();
   const tan = new THREE.Vector3();
   const right = new THREE.Vector3();
-  const half = Math.max(0, spline.roadHalfWidth - ITEM_BOX_EDGE_MARGIN);
   for (const row of rows) {
+    const half = Math.max(0, (row.halfWidth ?? spline.roadHalfWidth) - ITEM_BOX_EDGE_MARGIN);
     const count = Math.max(1, Math.round(row.count ?? 4));
     const s = (((row.t % 1) + 1) % 1) * spline.length;
     spline.frameAt(s, p, tan, right);
@@ -855,6 +857,14 @@ export class TrackSpline {
     if (absLat >= W + this.embankmentWidth) return this.groundY;
     const k = (absLat - W) / this.embankmentWidth;
     return h + (this.groundY - h) * k;
+  }
+
+  /** Abscisse (m) et latéral signé trouvés par la dernière requête (`project`, `sampleGround`, `lateralOf`), sans recalcul. */
+  get lastS(): number {
+    return (this.segA + this.segF) * this.ds;
+  }
+  get lastLateral(): number {
+    return this.locLat;
   }
 
   /** Latéral signé de (x,z) (m). */

@@ -17,6 +17,8 @@ export interface TrackMeta {
   veryHard?: true;
   /** Le circuit a une règle de chute (`TrackData.fall`) : le menu montre le réglage « En cas de chute » (ajout agent-engine-dev). */
   fall?: true;
+  /** Course simple, contre-la-montre et Coalitions seulement : ni salon en ligne, ni tirage au hasard, ni Relais, ni Conjugaison (`Menus.reserved`, `main.ts`). */
+  raceOnly?: true;
 }
 
 export const CITY_METAS: TrackMeta[] = [
@@ -33,6 +35,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7', variants: ['carnaval'] },
   { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7' },
   { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7', variants: ['noel'] },
+  { id: 'marches', name: 'Les Marches du pouvoir', city: 'Le Sommet', country: 'FR', milestone: 'M7', veryHard: true, fall: true, raceOnly: true },
 ];
 
 export function cityMeta(id: string): TrackMeta {

@@ -253,6 +253,10 @@ export const content: Content = {
       city: 'im Hohen Haus',
       zones: ['auf dem Teppich', 'auf dem Lineal', 'auf dem Schreibtisch', 'zwischen Schreibtisch und Bett', 'auf dem Kopfkissen', 'auf der Bettdecke', 'am Fußende des Betts', 'auf dem Regal', 'auf dem Teppich'],
     },
+    marches: {
+      city: 'auf den Stufen der Macht',
+      zones: ['am Fuß der Stufen', 'im Anstieg', 'am Abgrund', 'auf dem Gipfel', 'am Fallschirm', 'auf der Rutsche', 'am Fuß der Stufen'],
+    },
   },
   shortcuts: {
     "Chemin de l'épingle": 'Haarnadelweg',
