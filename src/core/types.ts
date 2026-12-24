@@ -316,7 +316,7 @@ export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
 /**
  * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
- * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`.
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rare (ajout) : `revolution`.
  */
 export type ItemKind =
   | 'tract'
@@ -333,7 +333,8 @@ export type ItemKind =
   | 'remaniement'
   | 'fusee'
   | 'etoile'
-  | 'valise';
+  | 'valise'
+  | 'revolution';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 /** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
@@ -535,6 +536,10 @@ export interface KartControl {
   stopCage?(): void;
   /** Réseau, kart distant : recopie l'état de l'hôte. */
   syncCage?(remaining: number, total: number, guard: number): void;
+  /** Place de sortie choisie (écrite dans `out`, y = 0) ; faux : pas en cage, ou pas encore arrêté. */
+  cageSpot?(out: THREE.Vector3): boolean;
+  /** Décale cette place de `d` m sur le côté, si elle reste sur la chaussée (sinon faux) ; `preview` : la calcule sans l'appliquer. */
+  shiftCage?(d: number, preview?: THREE.Vector3): boolean;
   // ── Pouvoirs du lot 4 (ajout agent-engine-dev, optionnel ; toujours fournis par physics/Kart) ──
   /** Tenir bon : pendant `duration` s, les coups reçus durent × `mult`. */
   resistHits?(duration: number, mult: number): void;
@@ -649,6 +654,8 @@ export interface RaceContext {
   /** Temps de course (s) depuis le feu vert ; < 0 pendant le compte à rebours. */
   raceTime: number;
   phase: 'countdown' | 'racing' | 'finished';
+  /** Nombre de tours (ajout agent-ai-gameplay, optionnel) : les objets très rares s'arrêtent avant la fin. */
+  laps?: number;
   /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : arène ouverte, pas de Fusée au tirage. */
   arena?: boolean;
   /** Graine de la course (ajout agent-ai-gameplay, optionnel) : tirage de la Grosse Valise. */
@@ -668,7 +675,8 @@ export interface GameEvent {
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
    * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`) ;
    * `conjugaison` : bonnes réponses de suite après ce portique (hauteur du son) ;
-   * `cage` : 1 = le kart entre en cage, 0 = il en sort.
+   * `cage` : 2 = cage annoncée par `targetId` (Révolution), 1 = le kart entre en cage, 0 = il en sort ;
+   * `itemUse` d'une Révolution : karts mis en cage.
    */
   count?: number;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — étape du témoin (`type: 'relais'`, humains seulement). */

@@ -255,6 +255,9 @@ export class Kart implements KartControl {
   private cageX = 0;
   private cageZ = 0;
   private cageYaw = 0;
+  /** Où le dernier pas l'a laissé : un recalage venu de l'hôte déplace aussi la place de sortie. */
+  private cageAtX = 0;
+  private cageAtZ = 0;
 
   // ── Drift interne ──
   private hopActive = false;
@@ -778,7 +781,31 @@ export class Kart implements KartControl {
       q = this.track.project(_tmp);
     }
     this.cageYaw = Math.atan2(q.tangent.x, q.tangent.z);
+    this.cageAtX = this.position.x;
+    this.cageAtZ = this.position.z;
     this.cagePlaced = true;
+  }
+
+  cageSpot(out: Vector3): boolean {
+    if (this.cageTime <= 0 || !this.cagePlaced) return false;
+    out.set(this.cageX, 0, this.cageZ);
+    return true;
+  }
+
+  shiftCage(d: number, preview?: Vector3): boolean {
+    if (!this.cagePlaced) return false;
+    const x = this.cageX - Math.cos(this.cageYaw) * d;
+    const z = this.cageZ + Math.sin(this.cageYaw) * d;
+    const lim = this.rocketInShortcut ? T.CAGE_SHORTCUT_LATERAL : this.track.roadHalfWidth - T.CAGE_EDGE_MARGIN;
+    const g = this.track.sampleGround(x, z);
+    if (!g || Math.abs(g.height - this.position.y) > T.ROCKET_VOID_DROP) return false;
+    if (Math.abs(this.track.project(_tmp.set(x, this.position.y, z)).lateral) > lim + 0.05) return false;
+    if (preview) preview.set(x, 0, z);
+    else {
+      this.cageX = x;
+      this.cageZ = z;
+    }
+    return true;
   }
 
   /**
@@ -797,10 +824,14 @@ export class Kart implements KartControl {
       else this.velocity.set(0, 0, 0);
     } else {
       if (!this.cagePlaced) this.placeCage();
+      this.cageX += this.position.x - this.cageAtX;
+      this.cageZ += this.position.z - this.cageAtZ;
       this.velocity.set(0, 0, 0);
       const k = this.cageTime > 0 ? 1 - Math.exp(-T.CAGE_PLACE_RATE * dt) : 1;
       this.position.x += (this.cageX - this.position.x) * k;
       this.position.z += (this.cageZ - this.position.z) * k;
+      this.cageAtX = this.position.x;
+      this.cageAtZ = this.position.z;
       let dy = this.cageYaw - this.yaw;
       dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
       this.yaw += dy * k;

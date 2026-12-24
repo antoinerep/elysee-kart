@@ -183,6 +183,7 @@ export function itemFromLabel(label: string | undefined): ItemKind | null {
   if (l.includes('remontada')) return 'fusee';
   if (l.includes('immunité')) return 'etoile';
   if (l.includes('valise')) return 'valise';
+  if (l.includes('révolution')) return 'revolution';
   if (l.includes('téléguid') || l.includes('teleguid')) return 'sondageGuide';
   if (l.includes('sondage')) return 'sondageExpress';
   if (l.includes('coalition')) return 'coalition';

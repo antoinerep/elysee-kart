@@ -292,6 +292,8 @@ export const content: Content = {
     etoile: ['Sternen-Immunität! Jetzt kann dir keiner mehr was!'],
     jackpot: ['Volltreffer voller Lächeln! Gib Gas!'],
     cage: ['Goldener Käfig! Fünf Sekunden Pause.'],
+    revolution: ['Revolution! Das vordere Drittel schnappt frische Luft!'],
+    revolutionCage: ['Revolution! Drei Sekunden Käfig für das vordere Drittel.'],
     startBoost: ['Turbostart!', 'Was für ein Start!'],
     lap: ['Runde {n}!'],
     finalLap: ['Letzte Runde!', 'Letzte Runde, bleib dran!'],

@@ -1,7 +1,7 @@
 /**
- * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 15 objets
+ * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 16 objets
  * communs (DESIGN §5 ; v0.7 : Langue de Bois, Promesse de Campagne, Triple Sondage, Référendum, Grève Générale,
- * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée ; pari : Grosse Valise, dans `suitcase.ts`),
+ * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée ; pari : Grosse Valise, dans `suitcase.ts` ; très rare : Révolution, dans `revolution.ts`),
  * signatures (DESIGN §4.2) : les 9 premières ici, les suivantes dans `powers/` (un fichier par pouvoir), visuels procéduraux.
  * Le Pen — « Douane ! » : barrière de poste-frontière posée derrière (objets uniquement, aucune personne, §1).
  * Macron — « En même temps » : boost ET bouclier à la fois, deux traînées rouge/bleue.
@@ -31,6 +31,7 @@ import { publishHazards, unpublishHazards, type HazardBlast, type HazardProjecti
 import { createItemMeshes, type ItemMeshes } from './itemVisuals';
 import { POWERS } from './powers';
 import { PowerSystem } from './powers/PowerSystem';
+import { RevolutionSystem } from './revolution';
 import { SuitcaseSystem } from './suitcase';
 
 type TrapKind = 'tract' | 'douane' | 'promesse';
@@ -219,6 +220,7 @@ class ItemSystem implements ItemSystemApi {
   private readonly meshes: ItemMeshes;
   private readonly powers: PowerSystem;
   private readonly suitcase: SuitcaseSystem;
+  private readonly revolution: RevolutionSystem;
   private time = 0;
 
   constructor(ctx: RaceContext, seed: number) {
@@ -257,8 +259,9 @@ class ItemSystem implements ItemSystemApi {
         for (const t of this.traps) if (t.active && !spares(t.ownerId) && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
       },
     });
-    this.suitcase = new SuitcaseSystem(ctx, seed, (i) => (this.powers.soarTime[i] ?? 0) > 0 || (this.powers.liftHeight[i] ?? 0) > 0);
-    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime, suitcase: this.suitcase.codes, suitcaseSure: this.suitcase.sure, cageLift: this.suitcase.lift, cageSway: this.suitcase.sway };
+    this.suitcase = new SuitcaseSystem(ctx, seed, (i) => (this.powers.soarTime[i] ?? 0) > 0 || (this.powers.liftHeight[i] ?? 0) > 0, (i, by) => this.escapes(ctx.racers[i], by));
+    this.revolution = new RevolutionSystem(ctx, seed, this.suitcase, (r) => this.exempt(r), (r, by) => this.parry(r, by, 'revolution'));
+    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime, suitcase: this.suitcase.codes, suitcaseSure: this.suitcase.sure, cageLift: this.suitcase.lift, cageSway: this.suitcase.sway, revolutionTargets: (i) => this.revolution.targets(i) };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
     this.meshes = createItemMeshes({
@@ -275,7 +278,7 @@ class ItemSystem implements ItemSystemApi {
       arcPoints: IPPON_ARC_POINTS,
       emtTrailPoints: I.SIG_EMT_TRAIL_POINTS,
     });
-    this.meshes.root.add(this.powers.root, this.suitcase.meshes.root);
+    this.meshes.root.add(this.powers.root, this.suitcase.meshes.root, this.revolution.meshes.root);
     ctx.scene.add(this.meshes.root);
   }
 
@@ -304,6 +307,7 @@ class ItemSystem implements ItemSystemApi {
 
     for (let i = 0; i < racers.length; i++) this.tickRacer(dt, racers[i], this.fx[i], racing);
     this.suitcase.update(dt, ctx);
+    this.revolution.update(dt, ctx);
     this.updateBoxes(dt, racing);
     this.updateDecoys(dt);
     this.powers.update(dt, ctx);
@@ -372,10 +376,13 @@ class ItemSystem implements ItemSystemApi {
       rouletteConsumedPress = true;
       r.rouletteTime = Math.max(0, r.rouletteTime - dt);
       if (r.rouletteTime === 0) {
-        this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble));
+        if (this.revolution.draw(r, this.ctx.racers.indexOf(r))) this.giveItem(r, fx, 'revolution');
+        else this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble));
       }
     }
     if (!racing || r.finished) return;
+    // Trop près de l'arrivée : la Révolution en main devient un Coalition Boost.
+    if (r.item === 'revolution' && this.revolution.expired()) this.giveItem(r, fx, 'coalition');
     // En cage : objet, pouvoir et ce qui est armé attendent la sortie.
     if ((r.kart.cageTime ?? 0) > 0) return;
     // Vague de paix : rien ne part, rien n'est perdu (objet, jauge, fusée ou pouvoir armés) ; le joueur qui appuie est prévenu.
@@ -518,7 +525,10 @@ class ItemSystem implements ItemSystemApi {
         b.respawn = I.ITEM_BOX_RESPAWN;
         // Une Valise en main se refuse ainsi : la boîte suivante la remplace.
         if (r.item === 'valise' && !this.fx[i].rocketArmed) r.item = null;
-        if (r.item === null && r.rouletteTime <= 0 && !r.finished) r.rouletteTime = I.ITEM_ROULETTE_TIME;
+        if (r.item === null && r.rouletteTime <= 0 && !r.finished) {
+          r.rouletteTime = I.ITEM_ROULETTE_TIME;
+          this.revolution.box(i, r.progress);
+        }
         break;
       }
     }
@@ -535,6 +545,7 @@ class ItemSystem implements ItemSystemApi {
     let label = I.ITEM_LABELS[kind];
     /** L'objet reste en main (Triple Sondage tant qu'il reste des sondages en orbite). */
     let keep = false;
+    let count: number | undefined;
     switch (kind) {
       case 'tract': {
         const forward = r.input.drift && !k.drifting;
@@ -669,6 +680,15 @@ class ItemSystem implements ItemSystemApi {
         rfx.rocketArmed = false;
         this.suitcase.open(this.ctx.racers.indexOf(r));
         break;
+      case 'revolution': {
+        const n = this.revolution.fire(this.ctx.racers.indexOf(r));
+        if (n < 0) {
+          this.ctx.emit({ type: 'boost', racerId: r.id, label: I.REVOLUTION_REFUSED });
+          return;
+        }
+        count = n;
+        break;
+      }
       case 'etoile':
         k.startStar?.(I.ETOILE_TIME);
         rfx.blast = 'etoile';
@@ -689,7 +709,38 @@ class ItemSystem implements ItemSystemApi {
       r.item = null;
       rfx.rolledItem = null;
     }
-    this.ctx.emit({ type: 'itemUse', racerId: r.id, label, power: kind });
+    this.ctx.emit({ type: 'itemUse', racerId: r.id, label, power: kind, count });
+    // Chaque visé est prévenu : par qui, et la cage arrive (le HUD dit pourquoi et combien de temps).
+    if (kind === 'revolution') for (const i of this.revolution.caged) this.ctx.emit({ type: 'cage', racerId: this.ctx.racers[i].id, targetId: r.id, count: 2, power: kind });
+  }
+
+  /** Fusée, étoile, cage, Remaniement, Photo sans moi ou en hauteur : ni ralentissement politique, ni Révolution. */
+  private exempt(o: RacerState): boolean {
+    const ofx = this.fx[this.ctx.racers.indexOf(o)];
+    return (ofx && ofx.remanTime > 0) || this.untouchable(o) || this.offPhoto(o);
+  }
+
+  /** Bouclier ou Langue de Bois actifs : l'effet est paré et la protection consommée. */
+  private parry(o: RacerState, sourceId: number, power: ItemKind): boolean {
+    const ofx = this.fx[this.ctx.racers.indexOf(o)];
+    if (o.shieldTime <= 0 && !(ofx && ofx.ldbTime > 0)) return false;
+    const ldb = !(o.shieldTime > 0);
+    const own = ldb ? null : this.powers.absorbed(o);
+    if (ldb) ofx.ldbTime = 0;
+    else {
+      o.shieldTime = 0;
+      if (ofx) ofx.emtShield = false;
+    }
+    this.ctx.emit({ type: 'shieldBlock', racerId: o.id, targetId: sourceId, label: ldb ? 'Langue de Bois !' : (own ?? 'Bouclier Européen !'), power });
+    return true;
+  }
+
+  /** Révolution annoncée : le visé vient-il de se protéger ? */
+  private escapes(o: RacerState, sourceId: number): boolean {
+    if (!this.exempt(o)) return this.parry(o, sourceId, 'revolution');
+    if (this.untouchable(o)) this.emitUntouchable(o, sourceId);
+    else if (this.fx[this.ctx.racers.indexOf(o)].remanTime > 0) this.ctx.emit({ type: 'shieldBlock', racerId: o.id, targetId: sourceId, label: 'Remaniement : intouchable !', power: 'remaniement' });
+    return true;
   }
 
   /**
@@ -697,19 +748,7 @@ class ItemSystem implements ItemSystemApi {
    * Langue de Bois (consommés). Renvoie true si l'effet a été appliqué.
    */
   private slowHit(o: RacerState, sourceId: number, duration: number, mult: number, label: string, power: ItemKind): boolean {
-    const ofx = this.fx[this.ctx.racers.indexOf(o)];
-    if ((ofx && ofx.remanTime > 0) || this.untouchable(o) || this.offPhoto(o)) return false;
-    if (o.shieldTime > 0 || (ofx && ofx.ldbTime > 0)) {
-      const ldb = !(o.shieldTime > 0);
-      const own = ldb ? null : this.powers.absorbed(o);
-      if (ldb) ofx.ldbTime = 0;
-      else {
-        o.shieldTime = 0;
-        if (ofx) ofx.emtShield = false;
-      }
-      this.ctx.emit({ type: 'shieldBlock', racerId: o.id, targetId: sourceId, label: ldb ? 'Langue de Bois !' : (own ?? 'Bouclier Européen !'), power });
-      return false;
-    }
+    if (this.exempt(o) || this.parry(o, sourceId, power)) return false;
     o.kart.applySlow(duration, mult);
     this.ctx.emit({ type: 'hit', racerId: sourceId, targetId: o.id, label, power, effect: { kind: 'slow', duration, mult } });
     return true;
@@ -1680,6 +1719,7 @@ class ItemSystem implements ItemSystemApi {
     const back = (1 - alpha) * FIXED_DT;
     this.powers.render(alpha, time);
     this.suitcase.render(alpha, time);
+    this.revolution.render(alpha, time);
 
     // Boîtes
     let n = 0;
@@ -2087,12 +2127,14 @@ class ItemSystem implements ItemSystemApi {
   }
 
   applyRemote(e: GameEvent, age: number): void {
-    this.powers.applyRemote(e, age);
+    if (e.power === 'revolution' && e.type === 'itemUse') this.revolution.celebrate(this.ctx.racers.findIndex((r) => r.id === e.racerId), age);
+    else this.powers.applyRemote(e, age);
   }
 
   dispose(): void {
     this.powers.dispose();
     this.suitcase.dispose();
+    this.revolution.dispose();
     unpublishHazards(this.ctx.track, this.hazards);
     this.meshes.dispose();
   }

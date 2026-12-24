@@ -31,6 +31,7 @@ export const ITEM_FAMILY: Record<ItemKind, PowerFamily> = {
   remaniement: 'boost',
   fusee: 'boost',
   valise: 'boost',
+  revolution: 'special',
   etoile: 'defense',
   bouclier: 'defense',
   langueDeBois: 'defense',
@@ -149,6 +150,13 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
     `<path d="M24-3c4 3.5 6.5 7.5 8 12H16c1.5-4.5 4-8.5 8-12z" fill="#ff3b3b" ${O}/><circle cx="24" cy="20" r="5" fill="${W}" stroke="${K}" stroke-width="2.6"/></g>`,
   // Boost risqué : valise ouverte, et sous elle le pari (2 flèches, 1 cage).
   valise: () => CASE('#ffd21f') + chance(9, 40, 6.6, true) + chance(24, 40, 6.6, true) + chance(39, 40, 6.6, false),
+  // Offensif zone, très rare : le podium à l'envers sous une cage dorée.
+  revolution: (c) =>
+    `<circle cx="24" cy="3" r="3.600" fill="none" stroke="${K}" stroke-width="5.600"/><circle cx="24" cy="3" r="3.600" fill="none" stroke="#ffc62e" stroke-width="2.600"/>` +
+    `<path d="M7 27V20A17 13.500 0 0 1 41 20V27Z" fill="#2b3160" ${O}/>` +
+    `<path d="M7.500 27V20A16.500 13 0 0 1 40.500 20V27M15.500 27V10.500M24 27V7.500M32.500 27V10.500M8 18.500H40" fill="none" stroke="#ffc62e" stroke-width="2.800"/><path d="M4 28h40" stroke="${K}" stroke-width="7.400" stroke-linecap="round"/><path d="M4 28h40" stroke="#ffc62e" stroke-width="3.200" stroke-linecap="round"/>` +
+    `<path d="M4 33.500h40v6H32v8H17v-4.500H4z" fill="${c}" ${O}/><path d="M17 34v9M32 34v6" stroke="${K}" stroke-width="2.200"/>` +
+    `<path d="M22.500 38.200l2.500-1.700v8" fill="none" stroke="${W}" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>`,
   // Défense : grande étoile qui porte l'écharpe tricolore (l'immunité), éclats autour.
   etoile: () =>
     `<path d="M24 2l6.6 14 15.4 2-11.3 10.6L37.6 44 24 36.4 10.4 44l2.9-15.4L2 18l15.4-2z" fill="#ffd23f" ${O}/>` +

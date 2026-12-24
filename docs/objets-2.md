@@ -431,7 +431,7 @@ Dans `src/items/itemTuning.ts`, où vivent déjà celles des objets [V], sauf la
 | `VALISE_BOOST_TIME` | 5 s | `TRAHISON_BOOST_TIME` | 1,2 s |
 | `VALISE_BOOST_MULT` | 1,75 (1,6 ne valait pas le coup en moyenne : DESIGN §5.5) | `TRAHISON_BOOST_MULT` | 1,35 |
 | `VALISE_CAGE_TIME` | 5 s | `FUSION_CHANCE_SUM` | 0,02 |
-| `REVOLUTION_CHANCE_SUM` | 0,02 | `FUSION_MIN_RANK` (sur 8) | 4 |
+| `REVOLUTION_CHANCE_SUM` | 0,06 (0,02 ne donnait qu'une course sur 30 : DESIGN §5.6) | `FUSION_MIN_RANK` (sur 8) | 4 |
 | `REVOLUTION_MIN_RANK` (sur 8) | 5 | `FUSION_RANGE` | 40 m |
 | `REVOLUTION_WARN` | 1,2 s | `FUSION_HOOK_TIME` | 0,8 s |
 | `REVOLUTION_CAGE_TIME` | 3 s | `FUSION_TIME` | 8 s |

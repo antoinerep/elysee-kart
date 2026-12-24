@@ -242,8 +242,15 @@ export class PowerHud {
         if (p.key !== 'valise') this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
         if (e.racerId === this.pid) {
           // signature à variante (Ippon / Hajime) : ce qui vient de se passer remplace l'effet habituel
-          this.showAction(p, e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : undefined);
-        }
+          const rev = p.key === 'revolution' && e.count !== undefined ? (e.count > 0 ? t('item.revolution.act', { n: e.count }) : t('pw.revNone')) : undefined;
+          this.showAction(p, e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : rev);
+        } else if (p.key === 'revolution' && e.count) this.showHit(t('pw.revOther', { who: r.displayName ?? r.character.name, n: e.count }), FAMILY_COLORS[p.family]);
+        break;
+      }
+      case 'cage': {
+        // Révolution annoncée au-dessus de ce joueur : par qui (le pourquoi et la durée sont au centre, `Hud`).
+        const by = e.count === 2 && e.racerId === this.pid && e.targetId !== undefined ? race.racers[e.targetId] : undefined;
+        if (by) this.showHit(t('pw.revBy', { who: by.displayName ?? by.character.name }), FAMILY_COLORS.special);
         break;
       }
       case 'hit': {

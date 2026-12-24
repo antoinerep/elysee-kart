@@ -256,6 +256,7 @@ export const ITEM_FAMILY: Readonly<Record<ItemKind, ItemFamily>> = {
   fusee: 'zone',
   etoile: 'defense',
   valise: 'boost',
+  revolution: 'zone',
   bouclier: 'defense',
   langueDeBois: 'defense',
   censure: 'zone',
@@ -575,6 +576,14 @@ export class SfxPlayer {
         tone(T, at + 0.12, { wave: 'sine', f0: 1750, env: ENV.toy, hold: 0.08, peak: P * 0.22, vib: [28, 60] });
         tone(T, at + 0.27, { wave: 'sine', f0: 1750, env: ENV.toy, hold: 0.12, peak: P * 0.22, vib: [28, 60] });
         return true;
+      case 'revolution': {
+        // Petite fanfare de fête (composition originale) : deux coups de caisse claire, cinq notes de cuivre doux, « pouet » final.
+        for (let i = 0; i < 2; i++) noise(T, at + i * 0.09, { filter: 'bandpass', f0: 1500, q: 1.1, env: ENV.tick, hold: 0.01, peak: P * 0.55, lp: 2400 });
+        const tune: readonly (readonly [number, number, number])[] = [[0.2, 65, 0.05], [0.33, 69, 0.05], [0.46, 72, 0.14], [0.72, 70, 0.05], [0.86, 74, 0.32]];
+        for (const [dt, note, hold] of tune) tone(T, at + dt, { wave: 'reed', f0: m2f(note), env: ENV.toy, hold, peak: P * 0.55, lp: 1900 });
+        tone(T, at + 1.36, { wave: 'soft', f0: 233, f1: 175, glide: 0.18, env: ENV.toy, hold: 0.1, peak: P * 0.6, lp: 1200, vib: [14, 50] });
+        return true;
+      }
       default:
         return tone(T, at, { wave: 'toy', f0: 660, env: ENV.click, hold: 0.03, peak: P * 0.6, lp: 2400 });
     }
@@ -638,6 +647,13 @@ export class SfxPlayer {
     const notes = [72, 79, 84, 91];
     for (let i = 0; i < notes.length; i++) ding(this.T, at + i * 0.07, m2f(notes[i]), SFX_PEAK.chime * 0.7);
     return noise(this.T, at, { filter: 'bandpass', f0: 500, f1: 1700, q: 0.9, env: ENV.whoosh, hold: 0.4, peak: SFX_PEAK.item * 0.5, lp: 2600 });
+  }
+
+  /** Cage annoncée (Révolution) : un sifflet à coulisse descend jusqu'au « boing » de la chute. */
+  cageWarn(at: number): boolean {
+    if (!this.admit('cageWarn', at)) return false;
+    tone(this.T, at, { wave: 'soft', f0: 1150, f1: 260, glide: 1.05, env: ENV.whoosh, hold: 0.85, peak: SFX_PEAK.item * 0.75, lp: 1900, vib: [7, 35] });
+    return tone(this.T, at, { wave: 'toy', f0: m2f(81), env: ENV.toy, hold: 0.05, peak: SFX_PEAK.chime * 0.7, lp: 2400 });
   }
 
   /** Cage dorée : elle tombe (« boing »), ou s'ouvre (petit oiseau). */

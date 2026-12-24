@@ -1508,6 +1508,8 @@ export class ClientRaceDriver implements NetRaceDriver {
         this.latch[e.targetId].cutUntil = this.tick + Math.ceil(NET_BOOST_CUT_GRACE / TICK_DT);
       }
       if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
+      // Révolution : la fête du lanceur (les cages, elles, sont dans l'instantané).
+      if (e.type === 'itemUse' && e.power === 'revolution') this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
       this.inject(e);
     } else if (msg.t === 'results' && Array.isArray(msg.list)) {
       const list = msg.list as { id: number; time: number; est?: boolean; rank?: number }[];

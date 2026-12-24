@@ -22,6 +22,8 @@ export const SUITCASE_LOSE = 2;
 export const SUITCASE_CASH = 3;
 export const SUITCASE_CAGED = 4;
 export const SUITCASE_GUARD = 5;
+/** Cage annoncée par un autre joueur (Révolution) : l'ombre grandit, le kart roule encore. */
+export const SUITCASE_WARN = 6;
 
 /** Décale la graine : le tirage de la Valise ne rejoue ni la roulette ni les bots. */
 const SEED_SALT = 0x7a115e;
@@ -38,6 +40,10 @@ interface Fx {
   cageFor: number;
   warn: number;
   fell: boolean;
+  /** Lanceur de la cage annoncée (id), −1 = soi-même (Valise) ; temps depuis la fin de la dernière annonce (s) ; place de sortie vérifiée. */
+  source: number;
+  calm: number;
+  spaced: boolean;
   cash: number;
   cooldown: number;
   /** La prochaine Valise gagne à coup sûr (après une cage) ; celle en main est sûre. */
@@ -65,6 +71,7 @@ const _q2 = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
+const _o = new THREE.Vector3();
 const _c = new THREE.Color();
 const X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -90,6 +97,8 @@ export class SuitcaseSystem {
     seed: number,
     /** Kart en hauteur (pouvoir) : la cage attend qu'il redescende. */
     private readonly aloft: (index: number) => boolean,
+    /** Cage annoncée par `sourceId` : une protection l'arrête-t-elle (étoile, fusée, bouclier levé à temps…) ? */
+    private readonly shrug: (index: number, sourceId: number) => boolean = () => false,
   ) {
     this.rng = createRng((ctx.seed ?? seed) ^ SEED_SALT);
     this.meshes = createSuitcaseMeshes(Math.max(8, ctx.racers.length));
@@ -99,7 +108,7 @@ export class SuitcaseSystem {
   private ensure(n: number): void {
     while (this.fx.length < n) {
       this.fx.push({
-        phase: 'idle', t: 0, win: null, cageFor: 0, warn: 0, fell: false, cash: 0, cooldown: 0, lucky: false, sure: false, lastItem: null, wasCaged: false,
+        phase: 'idle', t: 0, win: null, cageFor: 0, warn: 0, fell: false, source: -1, calm: 1e9, spaced: true, cash: 0, cooldown: 0, lucky: false, sure: false, lastItem: null, wasCaged: false,
         net: false, remote: false, since: 1e9, out: 1e9, won: false, swayVel: 0, ox: 0, oy: 0, oz: 0,
       });
       this.codes.push(SUITCASE_NONE);
@@ -138,17 +147,28 @@ export class SuitcaseSystem {
    * Met en cage le kart n° `index` pour `duration` s, après `warn` s d'avertissement et dès qu'il est au sol.
    * Faux (rien ne se passe) : arrivé, déjà en cage ou visé, sorti depuis moins de CAGE_COOLDOWN s.
    */
-  cage(index: number, duration: number, warn: number): boolean {
-    const r = this.ctx.racers[index];
-    const f = this.fx[index];
-    if (!r || !f || r.finished || f.cooldown > 0 || this.safe(r) || f.phase !== 'idle' || !r.kart.startCage) return false;
-    this.wait(f, duration, warn);
+  cage(index: number, duration: number, warn: number, sourceId = -1): boolean {
+    if (!this.canCage(index)) return false;
+    this.wait(this.fx[index], duration, warn, sourceId);
     return true;
   }
 
-  private wait(f: Fx, duration: number, warn: number): void {
+  canCage(index: number): boolean {
+    const r = this.ctx.racers[index];
+    const f = this.fx[index];
+    return !!r && !!f && !r.finished && f.cooldown <= 0 && !this.safe(r) && f.phase === 'idle' && !!r.kart.startCage;
+  }
+
+  /** Avancement (0..1) de l'annonce d'une cage au-dessus du kart n° `index` ; 0 = rien. */
+  warned(index: number): number {
+    const f = this.fx[index];
+    return f.phase === 'wait' && f.warn > 0 ? clamp01(f.t / f.warn) : 0;
+  }
+
+  private wait(f: Fx, duration: number, warn: number, sourceId = -1, t = 0): void {
     f.phase = 'wait';
-    f.t = 0;
+    f.t = t;
+    f.source = sourceId;
     f.cageFor = duration;
     f.warn = warn;
     f.fell = false;
@@ -156,8 +176,10 @@ export class SuitcaseSystem {
 
   private idle(f: Fx): void {
     if (f.phase === 'idle') return;
+    // Seule la Valise laisse sa valise ouverte à l'écran après coup.
+    if (f.phase === 'wait' && f.warn > 0) f.calm = 0;
+    else f.since = 0;
     f.phase = 'idle';
-    f.since = 0;
   }
 
   private refreshSure(f: Fx, r: RacerState): void {
@@ -172,6 +194,7 @@ export class SuitcaseSystem {
     this.ctx = ctx;
     this.ensure(ctx.racers.length);
     for (let i = 0; i < ctx.racers.length; i++) this.tick(dt, ctx.racers[i], this.fx[i], i);
+    for (let i = 0; i < ctx.racers.length; i++) if (!this.fx[i].spaced) this.space(i);
   }
 
   private tick(dt: number, r: RacerState, f: Fx, i: number): void {
@@ -179,6 +202,7 @@ export class SuitcaseSystem {
     this.refreshSure(f, r);
     if (f.cooldown > 0) f.cooldown = Math.max(0, f.cooldown - dt);
     f.since += dt;
+    f.calm += dt;
     f.out += dt;
     // Boost perdu (coup reçu) : la pluie s'arrête avec lui.
     if (f.cash > 0) f.cash = k.boosting || f.remote ? Math.max(0, f.cash - dt) : 0;
@@ -186,7 +210,7 @@ export class SuitcaseSystem {
     this.watch(r, f);
     this.swing(dt, r, f, i);
     const caged = (k.cageTime ?? 0) > 0;
-    this.codes[i] = caged ? SUITCASE_CAGED : f.phase === 'wait' || (f.phase === 'reveal' && f.win === false) ? SUITCASE_LOSE : f.phase === 'reveal' ? SUITCASE_WIN : f.cash > 0 ? SUITCASE_CASH : (k.cageGuard ?? 0) > 0 ? SUITCASE_GUARD : SUITCASE_NONE;
+    this.codes[i] = caged ? SUITCASE_CAGED : f.phase === 'wait' && f.warn > 0 ? SUITCASE_WARN : f.phase === 'wait' || (f.phase === 'reveal' && f.win === false) ? SUITCASE_LOSE : f.phase === 'reveal' ? SUITCASE_WIN : f.cash > 0 ? SUITCASE_CASH : (k.cageGuard ?? 0) > 0 ? SUITCASE_GUARD : SUITCASE_NONE;
     this.sure[i] = r.item === 'valise' && f.sure;
   }
 
@@ -198,6 +222,8 @@ export class SuitcaseSystem {
     // Arrivé avant la fin du suspense : rien ne se passe.
     if (r.finished) return this.idle(f);
     if ((k.respawnTime ?? 0) > 0) f.fell = true;
+    // Annonce d'un autre joueur : une protection prise à temps l'arrête tout de suite. L'invité l'apprend de l'hôte.
+    if (f.warn > 0 && (f.net ? r.shieldTime > 0 && f.t >= rate : this.shrug(i, f.source))) return this.idle(f);
     if (f.t < rate - 1e-9) return;
     if (f.phase === 'reveal') {
       if (f.win === null) return;
@@ -231,6 +257,7 @@ export class SuitcaseSystem {
       f.cash = 0;
       f.out = 1e9;
       f.lucky = true;
+      f.spaced = f.net;
       if (!f.net && r.item === 'valise') f.sure = true;
     } else {
       f.out = 0;
@@ -238,7 +265,33 @@ export class SuitcaseSystem {
       f.oy = r.kart.position.y;
       f.oz = r.kart.position.z;
     }
-    this.ctx.emit({ type: 'cage', racerId: r.id, count: caged ? 1 : 0, label: caged ? I.CAGE_LABEL : undefined });
+    this.ctx.emit({ type: 'cage', racerId: r.id, count: caged ? 1 : 0, label: caged ? I.CAGE_LABEL : undefined, power: f.source >= 0 ? 'revolution' : undefined });
+  }
+
+  /** Plusieurs karts en cage au même endroit : ils sont reposés côte à côte, jamais l'un dans l'autre. */
+  private space(i: number): void {
+    const k = this.ctx.racers[i].kart;
+    const f = this.fx[i];
+    if ((k.cageTime ?? 0) <= 0 || !k.shiftCage || !k.cageSpot) {
+      f.spaced = true;
+      return;
+    }
+    if (!k.cageSpot(_p)) return; // encore en train de s'arrêter
+    f.spaced = true;
+    for (let n = 0; n <= T.CAGE_EXIT_TRIES; n++) {
+      // 0, +1, −1, +2, −2… écarts vers la droite et la gauche
+      const side = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * T.CAGE_EXIT_STEP;
+      if (n > 0 && !k.shiftCage(side, _s)) continue;
+      if (n === 0) _s.copy(_p);
+      let free = true;
+      for (let j = 0; j < this.ctx.racers.length && free; j++) {
+        const o = this.ctx.racers[j].kart;
+        if (j !== i && (o.cageTime ?? 0) > 0 && o.cageSpot?.(_o) && _o.distanceTo(_s) < T.CAGE_EXIT_GAP - 1e-3) free = false;
+      }
+      if (!free) continue;
+      if (n > 0) k.shiftCage(side);
+      return;
+    }
   }
 
   /** Hauteur et balancement affichés : aucun effet sur la course. */
@@ -305,6 +358,11 @@ export class SuitcaseSystem {
       }
       return;
     }
+    if (code === SUITCASE_WARN) {
+      // Annonce lancée chez l'hôte il y a `late` s : la cage tombera ici au même pas que chez lui.
+      if (f.phase === 'idle' && f.calm > late + NET_SLACK) this.wait(f, I.REVOLUTION_CAGE_TIME, I.REVOLUTION_WARN, -1, late);
+      return;
+    }
     if (f.phase === 'idle' || f.t < late + NET_SLACK) return;
     if (code === SUITCASE_CASH && f.phase === 'reveal') f.win = true;
     else this.idle(f);
@@ -321,6 +379,8 @@ export class SuitcaseSystem {
     if (code === SUITCASE_WIN || code === SUITCASE_LOSE) {
       if (f.phase === 'idle') this.reveal(f, code === SUITCASE_WIN);
       if (f.phase === 'reveal' && code === SUITCASE_LOSE && f.t > I.VALISE_REVEAL + NET_SLACK) this.wait(f, I.VALISE_CAGE_TIME, 0);
+    } else if (code === SUITCASE_WARN) {
+      if (f.phase === 'idle') this.wait(f, I.REVOLUTION_CAGE_TIME, I.REVOLUTION_WARN);
     } else if (f.phase !== 'idle') {
       f.won = code === SUITCASE_CASH;
       this.idle(f);
