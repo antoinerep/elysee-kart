@@ -471,3 +471,25 @@ DPR 2, qualité Moyenne figée, versions alternées, son actif. « Fil principal
 - Onglet réellement masqué (autre onglet devant, en course) : 0 image, audio suspendu, 4 ms/s de fil principal.
 - Le bandeau d'information défile sous le tableau final : 20 à 70 ms/s de Chrome entier, laissé car visible.
 - Non mesuré : vrai téléphone, batterie, gain du voile sombre (nul sur un écran LCD à rétroéclairage fixe).
+
+# Passe d'ombres : arbres et rochers hors zone (24/12/2026)
+
+Chrome 1280×720, qualité Haute, 8 karts en peloton, 12 points par tour. En Moyenne, passe d'ombres identique (vérifié avant correction sur 3 points par circuit).
+« Inutile » : triangles de la passe d'ombres hors du volume de lumière ou dont l'ombre tombe hors champ, comptés par case de 28 m ou par arbre, ce qu'un tri réaliste pourrait enlever.
+
+| | Part des ombres dans les triangles | Inutile, avant | Inutile, après | Triangles affichés | Appels d'ombres |
+|---|---|---|---|---|---|
+| Paris | 19,9 % | 5,8 % | 5,2 % | −0,6 % | 5,5 → 4,7 |
+| Paris, grève | 19,5 % | 7,4 % | 6,9 % | −0,5 % | 7,8 → 6,9 |
+| Lille, braderie | 19,8 % | 4,7 % | 4,7 % | 0 | 7,9 |
+| Monistrol, conscrits | 25,6 % | 13,5 % | 7,1 % | −7 % | 11,5 → 9,2 |
+| Berlin | 26,2 % | 8,6 % | 7,1 % | −2 % | 6,6 → 5,9 |
+| À deux joueurs | 12 à 17 % | 4 à 8 % | 4 à 6 % | 0 à −3 % | une seule passe pour les deux vues |
+
+- Plus de la moitié de cette passe vient des karts, sauf à Monistrol (40 %) : ils sont dans la zone, on n'y touche pas.
+- Cause à Monistrol : `broadleaf`, `pines` et `rocks` couvrent tout le circuit en un InstancedMesh chacun, donc toujours dessinés en entier, souvent sans un seul arbre dans la zone.
+- `src/render/ShadowCull.ts` : avant la passe, on s'arrête au dernier exemplaire qui touche la zone ; aucun, aucun appel. Branché par `Game` au départ de chaque course, sur tout InstancedMesh qui projette une ombre et ne règle pas déjà sa passe. Environ 10 µs par image à Monistrol (722 exemplaires, Mac), sans allocation.
+- Image identique : 0 pixel d'écart sur 543 vues (11 circuits ou variantes, deux joueurs, démo des menus ; vols, vues arrière et caméras libres compris), et entre ancienne et nouvelle version sur 7 captures.
+- Laissé de côté, sous 10 % en moyenne : maillages fusionnés (`parisProps`, `structures`, `props`), dont la plage enjambe des cases hors zone. Au départ de Paris, cela pèse encore 14 à 16 % : à voir dans `cullByRange` (boîtes au lieu de sphères, plage coupée en deux).
+- Ranger les arbres dans l'ordre du circuit rendrait le tri plus efficace : un arbre utile en fin de liste fait dessiner tous les précédents.
+- Non mesuré : temps GPU, vrai téléphone.

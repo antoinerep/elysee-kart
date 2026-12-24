@@ -79,6 +79,7 @@ import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
 import { installCheaperShadows } from '../render/shadowShader';
 import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
 import { ShadowPause } from '../render/ShadowPause';
+import { cullShadowInstances } from '../render/ShadowCull';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
@@ -1132,6 +1133,7 @@ export class Game {
     // Perf : passes de rendu sans re-sélection de programme par draw (DoubleSide transparent, ombres instanciées),
     // puis préchauffage des shaders (objets masqués, karts estompés) → pas de saccade à la 1re apparition.
     optimizeRenderPasses(this.scene);
+    cullShadowInstances(this.scene);
     warmupShaders(this.renderer, this.scene, this.cameraRig.camera, models);
   }
 
