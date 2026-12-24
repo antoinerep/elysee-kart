@@ -12,7 +12,7 @@ import * as THREE from 'three';
 export type FluidTier = 0 | 1 | 2 | 3;
 
 /** Foules et animations répandues sur tout le circuit : retirées dès le premier palier. */
-const EVERYWHERE = /^passants|coquilles|gulls|pigeons|clouds|fumigenes|pancartes|confett|^flag$|ballons$|chambreDust|lumignons|faisceaux|lampPools|feuerwerk|fontaenen|conscrits:foule|conscrits:guirlandes|variant:rain|Drizzle|^foam$|brume/i;
+const EVERYWHERE = /^passants|coquilles|gulls|pigeons|clouds|fumigenes|pancartes|confett|^flag$|ballons$|chambreDust|lumignons|faisceaux|lampPools|feuerwerk|fontaenen|conscrits:foule|conscrits:guirlandes|carnaval:foule|carnaval:lanternes|variant:rain|Drizzle|^foam$|brume/i;
 /** Foules regroupées par endroit : visibles de près seulement, puis plus du tout au deuxième palier. */
 const CROWDS = /cortege|trottoirs|chineurs|crs$|orchestre|fanfare|shantychor|instrumente|sono$|conscrits:danseurs/i;
 /** Gros décor de fête, découpé par secteurs : visible de près à tous les paliers. */

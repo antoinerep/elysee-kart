@@ -518,6 +518,7 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | bruxelles | 6,9 | 40 | 137 | 15,4 | 6 |
 | londres | 6,6 | 32 | 131 | 9,8 | 7 |
 | venise | 7,0 | 44 | 113 | 15,5 | 7 |
+| venise:carnaval | 8,7 | 85 | 133 | 15,5 | 7 |
 | repas | 14,3 | 16 | 133 | 3,1 | 6 |
 | chambre | 12,0 | 17 | 118 | 6,3 | 5 |
 

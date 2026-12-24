@@ -14,6 +14,7 @@ import { createSkyline } from '../common/skyline';
 import { treeRound } from '../common/trees';
 import { ledge } from '../londres/street';
 import { planter, table } from '../rome/street';
+import { CARNAVAL_WATER, dressCarnaval, flowerBoat, paradeBarge, PIAZZA_STALLS, type CarnavalInfo } from './carnaval';
 import { buildLand } from './ground';
 import { DirectBatch, PropKit, VEN, placeY, veniseMaterial } from './kit';
 import { CANALS, GRAND_CANAL, LAGOON_Z, RII, RIO_HALF, VENISE, offsetLine, waterDist, type XZ } from './layout';
@@ -29,6 +30,8 @@ export interface VeniseDecorInput {
   /** Calle stretta (raccourci) : z constant, de x0 (ouest) à x1 (est). */
   corridor: { x0: number; x1: number; z: number; half: number };
   rialtoRise: number;
+  /** Soir de carnaval : abscisse (m) de l'entrée du raccourci, dont le panneau reste dégagé. */
+  carnaval?: { shortcutS: number };
 }
 
 /** Tronçon de mur au bord de l'eau, dessiné en garde-corps à colonnettes. */
@@ -44,6 +47,7 @@ export interface VeniseDecor {
   boats: THREE.Vector3[];
   ville: VeniseVille;
   waterSides: WaterSide[];
+  carnaval?: CarnavalInfo;
   /** Décor fixe et sol de la ville, versés avec les murs et la chaussée en fin de construction. */
   props: THREE.BufferGeometry;
   fine: THREE.BufferGeometry;
@@ -120,7 +124,8 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   const k = new PropKit();
   /** Petit relief (balcons, stores, barques, pieux, tables…) : secteurs à part, non dessinés de loin. */
   const fine = new PropKit();
-  const ville = new VeniseVille(track, k, fine, rand, WATER_Y);
+  const ville = new VeniseVille(track, k, fine, rand, WATER_Y, input.carnaval !== undefined);
+  const fete = input.carnaval !== undefined;
   const { skin } = ville;
   const C = (hex: number): THREE.Color => new THREE.Color(hex);
   const frame = (s: number): { p: THREE.Vector3; t: THREE.Vector3; r: THREE.Vector3 } => {
@@ -162,7 +167,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   basilica(k);
   campanile(k);
   dogePalace(k);
-  piazzaBuildings(k);
+  piazzaBuildings(k, input.carnaval !== undefined);
   bridgeOfSighs(k, RII[0].x);
   salute(k);
   sanGiorgio(k);
@@ -415,6 +420,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     for (const z of [-19.6, 19.6]) {
       if (z < 0 && Math.abs(x + 6) < 6) continue;
       if (z > 0 && x > 34) continue;
+      if (fete && PIAZZA_STALLS.some(([sx, sz]) => sz * z > 0 && Math.abs(sx - x) < 3.4)) continue;
       const m = placeY(x, 0, z + (rand() - 0.5), rand() * 0.6);
       const i = Math.round(x / 4.6);
       table(fine, m, 0, 0, i % 2 ? [0xf4ead2, 0x2f7f6a, 0xc8503a][Math.abs(i) % 3] : null, [0x2f7f6a, 0xc8503a][Math.abs(i) % 2]);
@@ -439,7 +445,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   // bannières d'Arlequin entre les arcades
   for (const [i, x] of [-41.2, -19.6, 2, 45.2, 66.8].entries()) skin.panel(placeY(x, 0, -23.6, 0), -0.95, 0.95, 5.6, 11.2, 0.2, i % 2 ? 'arlequin1' : 'arlequin2');
   for (const [i, x] of [-38, -16.4, 5.2, 30].entries()) skin.panel(placeY(x, 0, 23.6, PI), -0.95, 0.95, 5.6, 11.2, 0.2, i % 2 ? 'arlequin2' : 'arlequin1');
-  for (const [x, z] of [[-30, -14.6], [-28.6, -15.2], [12, -14.8], [40, -15.5], [41.4, -14.9], [58, -16.5], [-14, 14.8], [18, 15], [19.4, 15.6], [34, 14.8], [62, 13], [48, 17], [96, -13], [97, -11.6]] as const) mask(x, z, z < 0 ? rand() * 0.8 : PI + rand() * 0.8);
+  for (const [x, z] of [[-30, -14.6], [-28.6, -15.2], [12, -14.8], [40, -15.5], [41.4, -14.9], [58, -16.5], [-14, 14.8], [18, 15], [19.4, 15.6], [34, 14.8], [62, 13], [48, 17], [96, -13], [97, -11.6]] as const) if (!fete) mask(x, z, z < 0 ? rand() * 0.8 : PI + rand() * 0.8);
   for (const [x, z, y] of [[74, 60, 1.6], [74.2, 62, 1.4], [97.6, 96, -2.4], [80, 119, 2.8], [81.6, 119.6, 2.6], [104, 119, -3]] as const) mask(x, z, y);
   for (let i = 0; i < 46; i++) {
     const x = -46 + rand() * 146;
@@ -516,8 +522,10 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   let moored = 0;
   const moor = (x: number, z: number, yaw: number, kind: 'gondole' | 'topo' | 'canot' = 'gondole'): void => {
     const m = placeY(x, WATER_Y + (kind === 'gondole' ? 0.12 : 0.15), z, yaw);
-    if (kind === 'gondole') gondola(fine, m, false);
-    else if (kind === 'topo') topo(fine, m, [0x2f7f98, 0xb5483a, 0x3f7f5a, 0xd9a03c][moored % 4], rand);
+    if (kind === 'gondole') {
+      gondola(fine, m, false);
+      if (fete && moored % 3 === 0) flowerBoat(fine, m, false, moored);
+    } else if (kind === 'topo') topo(fine, m, [0x2f7f98, 0xb5483a, 0x3f7f5a, 0xd9a03c][moored % 4], rand);
     else launch(fine, m);
     moored++;
   };
@@ -596,7 +604,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     const across = (s: number, y: number): void => {
       if (!built(s, 1) || !built(s, -1)) return;
       const f = frame(s);
-      laundry(placeY(f.p.x, y, f.p.z, Math.atan2(f.r.x, f.r.z) - PI / 2), 2 * (W + 2));
+      if (!fete) laundry(placeY(f.p.x, y, f.p.z, Math.atan2(f.r.x, f.r.z) - PI / 2), 2 * (W + 2));
     };
     for (let s = sAt(465, 62); s < sNord; s += 11) across(s, 8.6 + rand() * 1.8);
     for (let s = sBoucle + 24; s < sBout - 20; s += 27) across(s, 9 + rand() * 1.5);
@@ -820,9 +828,17 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     // au ras de la Riva, en contournant la station flottante
     { route: boatRoute([[166, 144.5, 5.5], [418, 144.5, 5.5], [418, 133.5, 5.5], [348, 133.5, 40], [330, 138.6, 40], [303, 138.6, 40], [285, 133.5, 40], [166, 133.5, 5.5]], { speed: 2.8, ...gondole }), off: 32 },
   ];
+  // carnaval : d'autres bateaux sur les mêmes boucles, à intervalles réguliers (jamais deux au même endroit)
+  const parade: Mover[] = [];
+  if (fete)
+    for (const [i, count] of [2, 3, 5].entries()) {
+      const { route, off } = movers[i];
+      for (let j = 1; j < count; j++) (i > 0 && j % 2 ? parade : movers).push({ route, off: off + (route.period * j) / count });
+    }
   const gondolaGeo = (() => {
     const b = new PropKit();
     gondola(b, new THREE.Matrix4(), true);
+    if (fete) flowerBoat(b, new THREE.Matrix4(), true, 0);
     return b.build();
   })();
   const gondolas = new THREE.InstancedMesh(gondolaGeo, mat, movers.length);
@@ -830,6 +846,17 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   gondolas.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   finish(gondolas, true);
   gondolas.frustumCulled = false;
+
+  let barges: THREE.InstancedMesh | null = null;
+  if (parade.length) {
+    const b = new PropKit();
+    paradeBarge(b, new THREE.Matrix4());
+    barges = new THREE.InstancedMesh(b.build(), mat, parade.length);
+    barges.name = 'veniseGondolas:parade';
+    barges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    finish(barges, true);
+    barges.frustumCulled = false;
+  }
 
   // --- Vaporetti (bus d'eau génériques : coque blanche, cabine vitrée, toit)
   const vapGeo = (() => {
@@ -856,7 +883,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   vaporetti.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   finish(vaporetti, true);
   vaporetti.frustumCulled = false;
-  const boats: THREE.Vector3[] = [...movers, ...vapMovers].map(() => new THREE.Vector3());
+  const boats: THREE.Vector3[] = [...movers, ...vapMovers, ...parade].map(() => new THREE.Vector3());
   const pose: BoatPose = { x: 0, z: 0, yaw: 0 };
   const placeMover = (mv: Mover, time: number, mesh: THREE.InstancedMesh, i: number, out: THREE.Vector3): void => {
     mv.route.place(time + mv.off, pose);
@@ -912,13 +939,13 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   {
     const p = VENISE.piazza;
     let guard = 0;
-    while (pigeons.length < 64 && guard++ < 3000) {
+    while (pigeons.length < (fete ? 22 : 64) && guard++ < 3000) {
       const x = p.x0 + 4 + rand() * (90 - p.x0);
       const z = p.z0 + 4 + rand() * (p.z1 - p.z0 - 8);
       const lat = Math.abs(spline.lateralOf(x, z));
       if (lat < W + 0.8 && lat > R) {
         pigeons.push({ x, z, yaw: rand() * 6.3, fly: false, a: 0, r: 0, h: 0 });
-      } else if (lat > W + 1.5 && Math.abs(z) < 22) {
+      } else if (!fete && lat > W + 1.5 && Math.abs(z) < 22) {
         pigeons.push({ x, z, yaw: rand() * 6.3, fly: false, a: 0, r: 0, h: 0 });
       }
     }
@@ -969,18 +996,19 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     floodGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   }
   const center = new THREE.Vector3(180, 0, -20);
-  const water = buildWaterPlanes(center, 2400, WATER_Y, floodGeo);
+  const water = buildWaterPlanes(center, 2400, WATER_Y, floodGeo, fete ? CARNAVAL_WATER : undefined);
   track.decor.add(water.lagoon);
   if (water.flood) track.decor.add(water.flood);
 
   // =====================================================================================
   // Assemblage
   // =====================================================================================
+  const carnaval = input.carnaval && dressCarnaval({ track, k, fine, ville, waterY: WATER_Y, s: input.s, shortcutS: input.carnaval.shortcutS });
   const town = ville.buildTown();
   track.decor.add(town);
-  let people = 0;
+  let people = carnaval?.people ?? 0;
   const zones: ReadonlyArray<readonly [CrowdZone, number, number, number]> = [['piazza', 40, 30, 190], ['riva', 290, 105, 200], ['calli', 470, 0, 170], ['nord', 230, -120, 230], ['rialto', -70, -120, 200]];
-  for (const [zone, x, z, far] of zones) {
+  if (!carnaval) for (const [zone, x, z, far] of zones) {
     const crowd = ville.crowds[zone];
     people += crowd.count;
     const c = crowd.build(`passants:${zone}`);
@@ -999,6 +1027,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     boats,
     ville,
     waterSides,
+    carnaval,
     props,
     fine: details,
     ground: ground.build(),
@@ -1009,6 +1038,10 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
       gondolas.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < vapMovers.length; i++) placeMover(vapMovers[i], time, vaporetti, i, boats[movers.length + i]);
       vaporetti.instanceMatrix.needsUpdate = true;
+      if (barges) {
+        for (let i = 0; i < parade.length; i++) placeMover(parade[i], time, barges, i, boats[movers.length + vapMovers.length + i]);
+        barges.instanceMatrix.needsUpdate = true;
+      }
       if (bubble) {
         bubble.position.copy(boats[0]).add(bubbleOffset);
         const s = 1 + Math.sin(time * 4) * 0.06;

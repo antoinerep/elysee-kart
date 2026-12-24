@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 
 const IDS = [
   'test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'marseille', 'bruxelles', 'londres', 'venise', 'repas', 'chambre',
-  'lyon:night', 'hambourg:rain', 'hambourg:hafenfest', 'paris:strike', 'lille:braderie', 'monistrol:conscrits', 'repas:mirror',
+  'lyon:night', 'hambourg:rain', 'hambourg:hafenfest', 'paris:strike', 'lille:braderie', 'monistrol:conscrits', 'venise:carnaval', 'repas:mirror',
 ];
 
 for (const [device, query] of [['ordinateur', '/?nosw'], ['téléphone', '/?nosw&mobile=1']] as const) {

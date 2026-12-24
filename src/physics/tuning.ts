@@ -656,9 +656,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v15 : variante « Hafengeburtstag » de Hambourg (visuelle) ; un invité plus ancien ne connaît pas ce circuit.
  * v16 : variante « Fête des conscrits » de Monistrol ; un invité plus ancien ne connaît pas ce circuit et traverserait les chars roulants.
  * v17 : salon jusqu'à 12 joueurs (12 karts, 56 objets par instantané) ; un invité plus ancien ne lirait pas ces instantanés.
+ * v18 : variante « Carnaval » de Venise ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas de confettis.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 17;
+export const NET_PROTOCOL_VERSION = 18;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -904,6 +905,15 @@ export const CONSCRITS_FLOAT_RADIUS = 1.35;
 export const CONSCRITS_BUMP_RESTITUTION = 0.1;
 export const CONSCRITS_BUMP_SPEED_KEEP = 0.92;
 export const CONSCRITS_SLIP_SPEED = 3.5;
+/**
+ * Venise, carnaval : tas de confettis sur la chaussée (ellipse), même effet que les tas de la Braderie (sol de bas-côté,
+ * OFFROAD_*), un peu plus petits. Demi-longueur le long de la piste et demi-largeur (m), adhérence, délai (s) avant que le
+ * tas se reforme (visuel seulement).
+ */
+export const CARNAVAL_HEAP_HALF_LENGTH = 2;
+export const CARNAVAL_HEAP_HALF_WIDTH = 1.25;
+export const CARNAVAL_HEAP_GRIP = 1.2;
+export const CARNAVAL_HEAP_REFORM_DELAY = 5;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)

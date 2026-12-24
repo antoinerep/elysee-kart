@@ -15,6 +15,9 @@ const GLINT = 'rgba(158,206,214,0.42)';
 const WARM = '#ffd38a';
 const IRON = '#2a2b30';
 
+/** Part de fenêtres allumées : multipliée le temps de peindre l'atlas du carnaval. */
+let lamps = 1;
+
 const cell = (mw: number, mh: number, k: number, paint: (p: FacadeBrush) => void): AtlasCell => ({ w: Math.round(mw * k), h: Math.round(mh * k), mw, mh, paint });
 
 /** Crépi usé : taches, coulures, plaques tombées sur la brique, pied noirci par la marée. */
@@ -180,7 +183,7 @@ function casa(p: FacadeBrush, o: Casa): void {
   const row = (y: number, h: number): void => {
     for (const x of [1.35, 3.75, 6.15]) {
       const r = rand();
-      shutters(p, x, y, 0.82, h, o.tone, r < 0.12, r > 0.84);
+      shutters(p, x, y, 0.82, h, o.tone, r < 0.12 * lamps, r > 0.84);
       if (rand() < 0.3) blooms(p, x, y, 1.1, o.bloom);
     }
   };
@@ -188,7 +191,7 @@ function casa(p: FacadeBrush, o: Casa): void {
   else {
     const xs = o.noble === 'trifora' ? [2.55, 3.75, 4.95] : [2.9, 4.6];
     p.rect(xs[0] - 0.85, 4.35, xs[xs.length - 1] + 0.85, 7.25, 'rgba(250,242,224,0.55)');
-    for (const x of xs) ogive(p, x, 4.75, 0.82, 2.1, rand() < 0.2);
+    for (const x of xs) ogive(p, x, 4.75, 0.82, 2.1, rand() < 0.2 * lamps);
     if (o.noble === 'trifora') balustrade(p, 1.75, 5.75, 4.55);
     else balustrade(p, 2.1, 5.4, 4.55);
     if (o.noble === 'trifora') for (const x of [0.85, 6.65]) ogive(p, x, 4.85, 0.6, 1.7);
@@ -227,7 +230,7 @@ function palazzo(p: FacadeBrush, o: Palazzo): void {
     for (let q = -0.3; q < 0.4; q += 0.2) p.rect(x + q, 1.7, x + q + 0.05, 3.2, '#c9bfa8');
   }
   const bay = (x: number, y: number, w: number, h: number): void => {
-    const lit = rand() < 0.2;
+    const lit = rand() < 0.2 * lamps;
     if (!o.round) return ogive(p, x, y, w, h, lit);
     p.arch(x - w / 2 - 0.2, y - 0.1, x + w / 2 + 0.2, y + h + 0.24, ISTRIA);
     p.arch(x - w / 2, y, x + w / 2, y + h, lit ? WARM : GLASS);
@@ -360,7 +363,24 @@ const CELLS: Record<string, AtlasCell> = {
   arlequin2: cell(1.5, 4, 32, (p) => banner(p, ['#5a2a6a', '#e3b23c', '#8a3f8f', '#2f8f9a', '#5a2a6a'])),
 };
 
-export const veniseAtlas = (): FacadeAtlas => createFacadeAtlas(CELLS, 1536);
+/** Enseignes de fête, seulement dans l'atlas du carnaval. */
+const FESTA: Record<string, AtlasCell> = {
+  ensCarnevale: sign('GRAN CARNEVALE', '#5a2a6a', '#ffd98a'),
+  ensBallo: sign('BALLO IN MASCHERA', '#8a1f3a', '#ffd98a'),
+  ensMaschere: sign('MASCHERE ALLEGRE', '#1f5f78', '#fff1cc'),
+  ensFrittelle: sign('FRITTELLE CALDE', '#c8641e', '#fff6dc'),
+};
+
+/** `festa` : soir de carnaval, fenêtres allumées et enseignes de fête. */
+export const veniseAtlas = (festa = false): FacadeAtlas => {
+  if (!festa) return createFacadeAtlas(CELLS, 1536);
+  lamps = 4;
+  try {
+    return createFacadeAtlas({ ...CELLS, ...FESTA }, 1536);
+  } finally {
+    lamps = 1;
+  }
+};
 
 /** Teinte moyenne d'une façade (dos, pignons, reflets). */
 export const WALLS: Readonly<Record<string, number>> = {

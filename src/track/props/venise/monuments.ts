@@ -224,7 +224,7 @@ export function dogePalace(k: PropKit): void {
 // =====================================================================================
 
 /** Bâtiment à arcades superposées (Procuratie, Marciana) : façade vers +z local. */
-export function arcadeBuilding(k: PropKit, m: THREE.Matrix4, len: number, depth: number, levels: number, statues: boolean): void {
+export function arcadeBuilding(k: PropKit, m: THREE.Matrix4, len: number, depth: number, levels: number, statues: boolean, lit = false): void {
   const lh = 4.6;
   const h = levels * lh + 1;
   const half = len / 2;
@@ -233,9 +233,11 @@ export function arcadeBuilding(k: PropKit, m: THREE.Matrix4, len: number, depth:
     const y = lv * lh;
     const ground = lv === 0;
     for (let x = -half + 2; x <= half - 1.9; x += 3.6) {
-      decal(k, m, x, y + (ground ? 2.1 : 2.4), 0.02, ground ? 2.6 : 1.5, ground ? 4.2 : 2.6, ground ? 0x463a35 : VEN.window);
+      // soir de fête : deux fenêtres sur trois allumées
+      const glass = ground ? 0x463a35 : lit && (Math.round(x / 3.6) + lv * 2 + 99) % 3 ? 0xffd27a : VEN.window;
+      decal(k, m, x, y + (ground ? 2.1 : 2.4), 0.02, ground ? 2.6 : 1.5, ground ? 4.2 : 2.6, glass);
       const rr = ground ? 1.3 : 0.75;
-      decal(k, m, x, y + (ground ? 4.2 : 3.7), 0.01, rr * Math.SQRT2, rr * Math.SQRT2, ground ? 0x463a35 : VEN.window, Math.PI / 4);
+      decal(k, m, x, y + (ground ? 4.2 : 3.7), 0.01, rr * Math.SQRT2, rr * Math.SQRT2, glass, Math.PI / 4);
     }
     k.box(0, y + lh - 0.35, 0.15, len, 0.35, 0.4, VEN.istria, 0, m); // corniche d'étage
   }
@@ -243,19 +245,19 @@ export function arcadeBuilding(k: PropKit, m: THREE.Matrix4, len: number, depth:
   if (statues) for (let x = -half + 1.8; x <= half; x += 3.6) k.prim('cone4', x, h + 1.1, 0.1, 0.32, 1.6, 0.32, VEN.istria, Math.PI / 4, m);
 }
 
-export function piazzaBuildings(k: PropKit): void {
+export function piazzaBuildings(k: PropKit, lit = false): void {
   const p = VENISE.piazza;
   // Procuratie Vecchie (nord) et Nuove (sud), face à la place
-  arcadeBuilding(k, placeY((p.x0 + 96) / 2, 0, p.z0 + 16 - 0.01, 0), 96 - p.x0, 14, 3, false);
-  arcadeBuilding(k, placeY((p.x0 + 44) / 2, 0, p.z1 - 18, Math.PI), 44 - p.x0, 14, 3, false);
+  arcadeBuilding(k, placeY((p.x0 + 96) / 2, 0, p.z0 + 16 - 0.01, 0), 96 - p.x0, 14, 3, false, lit);
+  arcadeBuilding(k, placeY((p.x0 + 44) / 2, 0, p.z1 - 18, Math.PI), 44 - p.x0, 14, 3, false, lit);
   // Ala Napoleonica (fond ouest) : deux ailes et un passage couvert au-dessus de la piste
-  for (const sz of [-1, 1]) arcadeBuilding(k, placeY(p.x0 - 1, 0, sz * 24, Math.PI / 2), 22, 10, 3, true);
+  for (const sz of [-1, 1]) arcadeBuilding(k, placeY(p.x0 - 1, 0, sz * 24, Math.PI / 2), 22, 10, 3, true, lit);
   k.box(p.x0 - 6, 8.4, 0, 10, 6.2, 27, 0xeee2cc);
   k.box(p.x0 - 6, 8.2, 0, 10.4, 0.4, 27.4, VEN.istria);
   k.prim('plane', p.x0 - 0.98, 11.4, 0, 3, 3, 1, VEN.window, Math.PI / 2);
   // Marciana (face à la Piazzetta, vers +x)
   const lb = VENISE.library;
-  arcadeBuilding(k, placeY(lb.x1, 0, (lb.z0 + lb.z1) / 2, Math.PI / 2), lb.z1 - lb.z0, lb.x1 - lb.x0, 2, true);
+  arcadeBuilding(k, placeY(lb.x1, 0, (lb.z0 + lb.z1) / 2, Math.PI / 2), lb.z1 - lb.z0, lb.x1 - lb.x0, 2, true, lit);
   // Colonnes de Saint-Marc (lion ailé) et Saint-Théodore
   for (const [i, [cx, cz]] of VENISE.columns.entries()) {
     k.box(cx, -0.5, cz, 3, 1.6, 3, VEN.istria);

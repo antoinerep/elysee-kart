@@ -14,7 +14,7 @@ import type { FacadeAtlas } from '../common/facadeAtlas';
 import { Occupancy, trackDistance, type XZ } from '../common/occupancy';
 import { ledge } from '../londres/street';
 import { flowerBalcony } from '../rome/street';
-import { VEN, placeY, type PropKit } from './kit';
+import { VEN, placeY, PropKit } from './kit';
 import { offsetLine, waterDist } from './layout';
 import { flaredChimney, stoneBalcony, stripedAwning, wash } from './street';
 import { BLOCK, CASA, PALAZZO, TILES, TINTS, WALLS, veniseAtlas, type TownStyle } from './town';
@@ -47,8 +47,8 @@ const AWNINGS: Readonly<Record<string, number>> = { casaMasques: 0x7a3560, casaV
 
 export class VeniseVille {
   readonly occ = new Occupancy(-245, -320, 600, 260, 1.5);
-  readonly atlas: FacadeAtlas = veniseAtlas();
-  readonly skin = new Skin(this.atlas);
+  readonly atlas: FacadeAtlas;
+  readonly skin: Skin;
   readonly blocks: CityBlocks;
   readonly maisons: Maison[] = [];
   readonly crowds: Record<CrowdZone, Crowd>;
@@ -69,7 +69,11 @@ export class VeniseVille {
     private readonly relief: PropKit,
     private readonly rand: () => number,
     private readonly waterY: number,
+    /** Soir de carnaval (atlas de façades). */
+    private readonly festa = false,
   ) {
+    this.atlas = veniseAtlas(festa);
+    this.skin = new Skin(this.atlas);
     this.W = track.wallHalfWidth;
     this.L = track.spline.length;
     this.dist = trackDistance(track.spline);
@@ -253,7 +257,7 @@ export class VeniseVille {
     const noble = ['casaMasques', 'casaGelato', 'casaOcre', 'casaEauRose', 'casaEauBrique'].includes(cell) ? [1.75, 5.75] : ['casaVerre', 'casaPane', 'casaRouge', 'casaEauOcre'].includes(cell) ? [2.1, 5.4] : null;
     if (noble) stoneBalcony(kit, f, X(noble[0]), X(noble[1]), Y(4.55), 0.7, !wet);
     else if (index % 2) flowerBalcony(kit, f, X(3.75), Y(4.6), w * 0.24, BLOOMS[index % 4]);
-    if (index % 3 === (wet ? 0 : 1)) wash(kit, f, X(0.7), X(6.8), Y(8.05), 0.65, this.rand);
+    if (index % 3 === (wet ? 0 : 1)) wash(this.festa ? new PropKit() : kit, f, X(0.7), X(6.8), Y(8.05), 0.65, this.rand);
   }
 
   /** Remplit les îlots restés libres. */

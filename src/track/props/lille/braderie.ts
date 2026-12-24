@@ -155,14 +155,14 @@ function peopleByRange(mesh: THREE.InstancedMesh): void {
 }
 
 /** Zone de sol des tas de la chaussée : seul effet de jeu de la variante. */
-export function installRoadHeaps(track: BuiltTrack, heaps: RoadHeaps): void {
+export function installRoadHeaps(track: BuiltTrack, heaps: RoadHeaps, grip: number = T.BRADERIE_HEAP_GRIP): void {
   const base = track.sampleGround.bind(track);
   track.setRoadHazards = (on) => heaps.setEnabled(on);
   track.sampleGround = (x: number, z: number): GroundHit | null => {
     const hit = base(x, z);
     if (hit && (hit.surface === 'road' || hit.surface === 'cobbles') && heaps.contains(x, z)) {
       hit.surface = 'offroad';
-      hit.grip = T.BRADERIE_HEAP_GRIP;
+      hit.grip = grip;
       hit.speedMult = 1;
     }
     return hit;
