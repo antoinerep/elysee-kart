@@ -835,6 +835,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     const ht = this.relayed ? smooth : direct;
     for (let i = 0; i < race.karts.length; i++) if (!(i < L && this.predicted[i])) this.applyPuppet(i, ht, dt);
 
+    race.track.stepObstacles?.(ctx.raceTime);
     resolveKartCollisions(race.karts);
     resolveObstacleCollisions(race.karts, race.track.movingObstacles);
 

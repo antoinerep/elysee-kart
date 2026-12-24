@@ -3,7 +3,7 @@
  * séparation au prorata des masses (poids §4.1), impulsion avec petit rebond, perte de vitesse modérée.
  * Zéro allocation : uniquement des scalaires.
  */
-import type { TeamId } from '../core/types';
+import type { SoftObstacle, TeamId } from '../core/types';
 import * as T from './tuning';
 
 /** Sous-ensemble du Kart utilisé ici (testable sans piste). */
@@ -95,6 +95,28 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
 export interface CylinderObstacle {
   readonly position: { x: number; y: number; z: number };
   readonly radius: number;
+  /** Véhicule lent : choc amorti, mesuré par rapport à sa vitesse, et glissade vers le côté libre. */
+  readonly soft?: SoftObstacle;
+}
+
+/** Contact avec un véhicule lent ; (nx, nz) va de l'obstacle au kart. Le kart glisse toujours vers un côté : jamais coincé derrière. */
+function softBump(k: CollidableKart, s: SoftObstacle, nx: number, nz: number): void {
+  const vn = (k.velocity.x - s.vx) * nx + (k.velocity.z - s.vz) * nz;
+  if (vn < 0) {
+    k.velocity.x -= nx * vn * (1 + T.CONSCRITS_BUMP_RESTITUTION);
+    k.velocity.z -= nz * vn * (1 + T.CONSCRITS_BUMP_RESTITUTION);
+    if (-vn > T.WALL_HIT_MIN_NORMAL_SPEED) {
+      k.velocity.multiplyScalar(T.CONSCRITS_BUMP_SPEED_KEEP);
+      k.bumpCount++;
+    }
+  }
+  // côté libre, sauf pour un kart déjà passé entre le char et le mur
+  const dir = nx * s.sx + nz * s.sz >= -0.4 ? 1 : -1;
+  const side = (k.velocity.x * s.sx + k.velocity.z * s.sz) * dir;
+  if (side < T.CONSCRITS_SLIP_SPEED) {
+    k.velocity.x += s.sx * dir * (T.CONSCRITS_SLIP_SPEED - side);
+    k.velocity.z += s.sz * dir * (T.CONSCRITS_SLIP_SPEED - side);
+  }
 }
 
 /**
@@ -121,6 +143,10 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
       const nz = d < 1e-5 ? 0 : dz / d;
       k.position.x = o.position.x + nx * rr;
       k.position.z = o.position.z + nz * rr;
+      if (o.soft) {
+        softBump(k, o.soft, nx, nz);
+        continue;
+      }
       const vn = k.velocity.x * nx + k.velocity.z * nz;
       if (vn < 0) {
         k.velocity.x -= nx * vn * (1 + T.KART_BUMP_RESTITUTION);

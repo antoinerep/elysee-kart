@@ -104,13 +104,21 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
 
   // --- Obstacles mobiles : copies symétriques mises à jour après l'update d'origine
   const srcObs = base.movingObstacles;
-  const movingObstacles = srcObs?.map((o) => ({ position: mx(o.position), radius: o.radius }));
+  const movingObstacles = srcObs?.map((o) => ({ position: mx(o.position), radius: o.radius, ...(o.soft ? { soft: { ...o.soft } } : {}) }));
   const syncObstacles = (): void => {
     if (!srcObs || !movingObstacles) return;
     for (let i = 0; i < srcObs.length && i < movingObstacles.length; i++) {
       const s = srcObs[i].position;
       movingObstacles[i].position.set(-s.x, s.y, s.z);
       movingObstacles[i].radius = srcObs[i].radius;
+      const a = srcObs[i].soft;
+      const b = movingObstacles[i].soft;
+      if (a && b) {
+        b.vx = -a.vx;
+        b.vz = a.vz;
+        b.sx = -a.sx;
+        b.sz = a.sz;
+      }
     }
   };
 
@@ -172,6 +180,20 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
     };
   }
   if (base.updateShow) out.updateShow = base.updateShow.bind(base);
+  if (base.setRoadHazards) {
+    const set = base.setRoadHazards.bind(base);
+    out.setRoadHazards = (on: boolean): void => {
+      set(on);
+      syncObstacles();
+    };
+  }
+  if (base.stepObstacles) {
+    const step = base.stepObstacles.bind(base);
+    out.stepObstacles = (raceTime: number): void => {
+      step(raceTime);
+      syncObstacles();
+    };
+  }
   out.update = (dt: number, time: number): void => {
     base.update?.(dt, time);
     syncObstacles();

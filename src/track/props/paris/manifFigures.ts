@@ -30,8 +30,8 @@ export const POSE = {
 } as const;
 export type Pose = keyof typeof POSE;
 
-/** Équipement ajouté à la silhouette : casque + bouclier (CRS) ou objet tenu en main droite (archet, baguette, sandwich). */
-export type Gear = 'none' | 'crs' | 'stick';
+/** Équipement ajouté à la silhouette : casque + bouclier (CRS), chapeau + écharpe + cocarde (conscrit) ou objet tenu en main droite (archet, baguette, sandwich). */
+export type Gear = 'none' | 'crs' | 'stick' | 'conscrit';
 
 export interface FigureLook {
   cloth: number;
@@ -135,6 +135,22 @@ function figureGeometry(gear: Gear, lod: boolean): THREE.BufferGeometry {
     quad([-0.2, 1.77, 0.25], [0.2, 1.77, 0.25], [0.17, 1.9, 0.33], [-0.17, 1.9, 0.33]);
     quad([0.2, 1.77, 0.245], [-0.2, 1.77, 0.245], [-0.17, 1.9, 0.325], [0.17, 1.9, 0.325]);
   }
+  if (gear === 'conscrit') {
+    // canotier à ruban de la couleur de la classe, écharpe en travers, cocarde dorée
+    paint(0xf7ecca);
+    P = [OWN, 0, 0, 0];
+    rings(0, 8, [[1.79, 0.35, 0.35, -0.01], [1.83, 0.34, 0.34, -0.01]], true);
+    rings(0, 6, [[1.93, 0.205, 0.205, -0.01], [2.03, 0.2, 0.2, -0.01]], true);
+    c.setRGB(1, 1, 1);
+    P = [CLOTH_C, 0, 0, 0];
+    rings(0, 6, [[1.83, 0.21, 0.21, -0.01], [1.93, 0.21, 0.21, -0.01]], false);
+    P = [OWN, 0, 0, 0];
+    paint(0xfffaf0);
+    quad([-0.24, 0.86, 0.2], [-0.12, 0.8, 0.2], [0.24, 1.36, 0.2], [0.13, 1.44, 0.2]);
+    quad([-0.12, 0.8, -0.2], [-0.24, 0.86, -0.2], [0.13, 1.44, -0.2], [0.24, 1.36, -0.2]);
+    paint(0xffc928);
+    quad([0.02, 1.22, 0.215], [0.13, 1.12, 0.215], [0.24, 1.22, 0.215], [0.13, 1.33, 0.215]);
+  }
   // bras (posés le long du corps ; le shader les fait tourner autour de l'épaule) et mains
   for (const s of [-1, 1]) {
     c.setRGB(1, 1, 1);
@@ -185,6 +201,14 @@ function figureGeometry(gear: Gear, lod: boolean): THREE.BufferGeometry {
     const hairY = helmet ? 1.96 : 1.86;
     /** Casque ou cheveux, une seule bague. */
     const hair = (): void => {
+      if (gear === 'conscrit') {
+        // le canotier cache les cheveux
+        paint(0xf7ecca);
+        P = [OWN, 0, 0, 0];
+        rings(0, 4, [[1.76, 0.4, 0.4, -0.01], [2.02, 0.22, 0.22, -0.01]], true);
+        c.setRGB(1, 1, 1);
+        return;
+      }
       if (helmet) paint(0x26314f);
       else c.setRGB(1, 1, 1);
       P = [helmet ? OWN : HAIR_C, 0, 0, 0];

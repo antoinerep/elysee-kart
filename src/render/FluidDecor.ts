@@ -12,15 +12,15 @@ import * as THREE from 'three';
 export type FluidTier = 0 | 1 | 2 | 3;
 
 /** Foules et animations répandues sur tout le circuit : retirées dès le premier palier. */
-const EVERYWHERE = /^passants|coquilles|gulls|pigeons|clouds|fumigenes|pancartes|confett|^flag$|ballons$|chambreDust|lumignons|faisceaux|lampPools|feuerwerk|fontaenen|variant:rain|Drizzle|^foam$|brume/i;
+const EVERYWHERE = /^passants|coquilles|gulls|pigeons|clouds|fumigenes|pancartes|confett|^flag$|ballons$|chambreDust|lumignons|faisceaux|lampPools|feuerwerk|fontaenen|conscrits:foule|conscrits:guirlandes|variant:rain|Drizzle|^foam$|brume/i;
 /** Foules regroupées par endroit : visibles de près seulement, puis plus du tout au deuxième palier. */
-const CROWDS = /cortege|trottoirs|chineurs|crs$|orchestre|fanfare|shantychor|instrumente|sono$/i;
+const CROWDS = /cortege|trottoirs|chineurs|crs$|orchestre|fanfare|shantychor|instrumente|sono$|conscrits:danseurs/i;
 /** Gros décor de fête, découpé par secteurs : visible de près à tous les paliers. */
-const SECTORS = /etals|hafenfest:karussells|paris:strike$|venise:relief/i;
+const SECTORS = /etals|conscrits:chars|hafenfest:karussells|paris:strike$|venise:relief/i;
 /** Petits décors et finitions : retirés au deuxième palier. */
 const DETAILS = /details|outline|enseignes|strikeTexts|schilder|himmel|sailboats|boat|bateau|peniche|gondol|vaporetti|barkassen|flames|neon|lights|glow|parisProps|rocks|repasForks|repasSpoons|repasKnives/i;
-/** Jamais retirés, même si un mot ci-dessus correspond. */
-const KEEP = /traffic|:tas$|ground|water|paves|scooter|tram|fiat|vespa|carrier|schlepper|bridge|pontoon/i;
+/** Jamais retirés, même si un mot ci-dessus correspond (`conscrits:roulant` : les chars sur la route sont des obstacles). */
+const KEEP = /traffic|:tas$|conscrits:roulant|ground|water|paves|scooter|tram|fiat|vespa|carrier|schlepper|bridge|pontoon/i;
 
 /** Distance (m) au bord d'un secteur au-delà de laquelle il disparaît, par palier. */
 export const FLUID_NEAR: readonly number[] = [Infinity, 70, 50, 35];

@@ -9,6 +9,7 @@ import { KART_RADIUS, VARIANT_RAIN_GRIP_MULT, VARIANT_RAIN_PUDDLE_GRIP } from '.
 import { Kart } from '../../src/physics/Kart';
 import { TRACK_REGISTRY, getTrackEntry, parseVariantTrackId, trackVariants, variantTrackId } from '../../src/track/registry';
 import { createTrack as createLille } from '../../src/track/cities/lille';
+import { createTrack as createMonistrol } from '../../src/track/cities/monistrol';
 import { flipTriangleU, mirrorTrack, type MirroredTrack } from '../../src/track/variants/mirror';
 import { createTestTrack } from '../../src/track/testTrack';
 import { createParisTrack } from '../../src/track/cities/paris';
@@ -45,6 +46,7 @@ describe('registre : variantes et identifiants', { timeout: SLOW }, () => {
     expect(trackVariants(getTrackEntry('hambourg')!.meta)).toContain('hafenfest');
     expect(trackVariants(getTrackEntry('paris')!.meta)).toContain('strike');
     expect(trackVariants(getTrackEntry('lille')!.meta)).toContain('braderie');
+    expect(trackVariants(getTrackEntry('monistrol')!.meta)).toContain('conscrits');
   });
   it('identifiants composites et clés de records rétro-compatibles', () => {
     expect(variantTrackId('lyon', 'normal')).toBe('lyon');
@@ -272,7 +274,7 @@ function meshCount(tr: TrackData): number {
 
 describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
   // Paris en grève : la manifestation (cortèges, trottoirs, CRS, orchestre…), découpée pour ne dessiner que les lots proches.
-  const EXTRA: Record<string, number> = { 'paris:strike': 48, 'lille:braderie': 102, 'hambourg:hafenfest': 12 };
+  const EXTRA: Record<string, number> = { 'paris:strike': 48, 'lille:braderie': 102, 'hambourg:hafenfest': 12, 'monistrol:conscrits': 70 };
   it('chaque variante ajoute ≤ 3 maillages au circuit normal (grève et braderie : tronçons écartés par la distance)', () => {
     const pairs: Array<[string, TrackData, TrackData]> = [
       ['lyon:night', createLyon(), createLyon({ variant: 'night' })],
@@ -280,6 +282,7 @@ describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
       ['hambourg:hafenfest', createHambourg(), createHambourg({ variant: 'hafenfest' })],
       ['paris:strike', createParisTrack(), createParisTrack({ variant: 'strike' })],
       ['lille:braderie', createLille(), createLille({ variant: 'braderie' })],
+      ['monistrol:conscrits', createMonistrol(), createMonistrol({ variant: 'conscrits' })],
       ['test:mirror', createTestTrack(), mirrorTrack(createTestTrack())],
     ];
     for (const [id, a, b] of pairs) {

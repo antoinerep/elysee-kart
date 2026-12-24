@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { lightenMeshes } from '../props/common/compact';
-import type { GroundHit, TrackData } from '../../core/types';
+import type { GroundHit, TrackCreateOptions, TrackData } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { buildTrack, mulberry32, GeometryBatch, type BuiltTrack, type TrackSpline } from '../TrackBuilder';
 import {
@@ -50,6 +50,7 @@ import { addMonistrolDetails } from '../props/monistrol/details';
 import { addTerrain, createTerrainHeight } from '../props/monistrol/terrain';
 import { STREAM_SHORTCUT, computeStream, monistrolStreamPath } from '../props/monistrol/stream';
 import { PAL, PRIM, put } from '../props/monistrol/shared';
+import { addConscrits, prepareConscrits, CONSCRITS_ENVIRONMENT, CONSCRITS_SETBACK, type ConscritsInfo } from '../props/monistrol/conscrits';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 
 export * from '../props/monistrol/layout';
@@ -64,7 +65,11 @@ export const meta: TrackMeta = {
   city: 'Monistrol-sur-Loire',
   country: 'FR',
   milestone: 'M3',
+  variants: ['conscrits'],
 };
+
+/** Monistrol, avec les données de la fête quand c'est la variante construite (tests). */
+export type MonistrolTrack = BuiltTrack & { conscrits?: ConscritsInfo };
 
 /** Résout les positions de gameplay/décor (abscisses) sur la spline. */
 export function resolveLayout(spline: TrackSpline): MonistrolLayout {
@@ -151,9 +156,10 @@ function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
   for (let i = pos.count - count * 8 * 6; i < pos.count; i++) pos.setY(i, pos.getY(i) + dy);
 }
 
-export function createTrack(): TrackData {
-  const track = buildTrack({
-    name: 'Monistrol-sur-Loire — Sentiers du Bilhard',
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  const fete = opts?.variant === 'conscrits';
+  const track: MonistrolTrack = buildTrack({
+    name: fete ? 'Monistrol-sur-Loire — Fête des conscrits' : 'Monistrol-sur-Loire — Sentiers du Bilhard',
     controlPoints: MONISTROL_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -171,7 +177,7 @@ export function createTrack(): TrackData {
     // Virages relevés : lacets doux de la descente et courbes de la remontée, rayons larges ⇒ dévers
     // automatique renforcé (ponts de pierre = tremplins, déjà plats).
     bank: { factor: MONISTROL_BANK_FACTOR },
-    environment: { skyColor: 0x9fd4ef, fogColor: 0xcfe0e4, fogNear: 140, fogFar: 680 },
+    environment: fete ? CONSCRITS_ENVIRONMENT : { skyColor: 0x9fd4ef, fogColor: 0xcfe0e4, fogNear: 140, fogFar: 680 },
     palette: {
       // Chaussée recouverte par la texture de pavés (ground.ts) ; bordures et murets de granit.
       asphalt: 0x8f8577,
@@ -209,6 +215,7 @@ export function createTrack(): TrackData {
     lay,
     height,
     stream,
+    ...(fete ? { fete: { setback: CONSCRITS_SETBACK } } : {}),
   };
 
   // Raccourci du ruisseau : le décor aléatoire évite le lit ; rochers solides dans le lit.
@@ -225,6 +232,8 @@ export function createTrack(): TrackData {
       put(ctx.props, f, PRIM.cone8, 0.2, 0.25, 0.1, rad * 0.8, 0.5, rad * 0.8, PAL.graniteLight, u * 3);
     }
   }
+
+  const route = fete ? prepareConscrits(ctx) : null; // réserve le chemin des chars roulants
 
   addTerrain(ctx);
   addFlightZone(ctx);
@@ -267,6 +276,11 @@ export function createTrack(): TrackData {
     pathColors: [PAL.water, PAL.waterDeep],
   });
   installShortcutHints(track, [hints]);
+  if (route) {
+    track.variant = 'conscrits';
+    track.conscrits = addConscrits(ctx, route); // découpe et compacte aussi le reste du circuit
+    return track;
+  }
   lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28 }, ['terrain', 'structures', 'relief']);
   return track;
 }

@@ -284,6 +284,7 @@ function addPlaceDuVallat(ctx: DecorCtx): void {
     const x = P.x + R.x * lat;
     const z = P.z + R.z * lat;
     if (lat < 0 && isKeptOut(ctx, x, z, 2)) continue;
+    if (ctx.fete && Math.abs(lat) < W + 5) continue; // place des chars
     ctx.trees.push({ x, y: lat > 0 ? P.y + PLACE_PAVING_TOP : ctx.height(x, z), z, scale: 1.2, kind: 'broadleaf' });
     ctx.keepOut.push({ x, z, r: 4 });
   }
@@ -311,7 +312,7 @@ function addStartGantry(ctx: DecorCtx): void {
 /** Maisons mitoyennes des ruelles (2 à 4 niveaux), façades en quads. */
 function addHouses(ctx: DecorCtx): void {
   const { props, L, spline, rand, lay } = ctx;
-  const W = WALL_HALF_WIDTH;
+  const W = WALL_HALF_WIDTH + (ctx.fete?.setback ?? 0);
   const frame = new THREE.Matrix4();
   const roof = new THREE.Matrix4();
   const P = new THREE.Vector3();

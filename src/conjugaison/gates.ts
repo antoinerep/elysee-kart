@@ -21,6 +21,7 @@ const HAMBOURG: readonly Range[] = [
   [1680, 1680], // enseigne suspendue
 ];
 const LILLE: readonly Range[] = [[258, 270]]; // sous l'aile de la Vieille Bourse ; à 255 m, le portique est dans la cour, à ciel ouvert
+const MONISTROL: readonly Range[] = [[1350, 1375]]; // décor au-dessus de la route
 const PARIS: readonly Range[] = [
   [1015, 1025], // sous la tour Eiffel
   [1155, 1245], // décor au-dessus de la route
@@ -35,7 +36,8 @@ const PARIS: readonly Range[] = [
 export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
   'Hambourg — Hafen Grand Prix': HAMBOURG,
   'Hambourg — Hafen Grand Prix (pluie)': HAMBOURG,
-  'Monistrol-sur-Loire — Sentiers du Bilhard': [[1350, 1375]], // décor au-dessus de la route
+  'Monistrol-sur-Loire — Sentiers du Bilhard': MONISTROL,
+  'Monistrol-sur-Loire — Fête des conscrits': MONISTROL,
   'Lille — Pavés du Nord': LILLE,
   'Lille — Grande Braderie': LILLE,
   'Rome — Circuito dei Sette Colli': [[1380, 1380], [1425, 1425]], // branches de pins

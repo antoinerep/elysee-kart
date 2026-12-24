@@ -775,6 +775,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `night` (Fête des Lumières) | Lyon | Nuit. Lumignons multicolores sur les murets et les fenêtres, façades et monuments animés (Fourvière, Saint-Jean, Opéra, grande roue), faisceaux lents dans le ciel, lampions des passants, reflets dans les fleuves. 20 % des fenêtres éclairées. Motifs ≤ 0,5 Hz, jamais de clignotement au-dessus de 2 Hz. Qualité basse : fondus de couleur à la place des motifs, moitié des faisceaux, moins de lumignons. Purement visuel | — |
 | `strike` (jour de grève) | Paris | Descente barrée par la grève : détour imposé, tracé modifié. **Grande manif joyeuse** : 11 cortèges sur la chaussée (banderole de tête en deux moitiés, pancartes, drapeaux à motifs), foule aux trottoirs, CRS bon enfant, camions sono, ballons géants, fumigènes, Orchestre du Nouveau Monde à la Concorde. Purement visuel. Exception à la règle « aucun figurant » (§1) : personnages génériques, aucun nom, parti ni syndicat, aucune violence. Détail en §7.0.0 | Visuelles : `MARCH`, `SMOKE`, `MANIF_VIEW` |
 | `braderie` (Braderie) | Lille | Tracé inchangé. Tas de moules géants devant les brasseries, près d'un kilomètre d'étals, chineurs, fanfare, géant d'osier, fanions, grand soleil. **Six petits tas de coquilles sur la chaussée** : on les traverse, léger ralentissement. Détail en §7.0.0 bis | `BRADERIE_HEAP_*` |
+| `conscrits` (Fête des conscrits) | Monistrol-sur-Loire | Tracé inchangé. Dix-huit chars garés (plateaux à foin tirés par des tracteurs), un grand panneau par classe d'âge, de 20 à 90 ans ; conscrits qui dansent, fanfare, buvettes, tablées, guirlandes, confettis. **Deux chars roulent lentement dans la montée**, toujours à droite : on les double. Détail en §7.0.0 quater | `CONSCRITS_*` |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -831,6 +832,29 @@ Code : `src/track/props/hambourg/hafenfest*.ts`. Aucun effet sur la physique, au
 | Qualité basse | moitié des étincelles et des gouttes, 40 % de la foule | +13 % de triangles et +5 draw calls en moyenne |
 
 Enseignes inventées, en allemand, sans marque ni personne réelle ; bière en chopes sans marque. Personnages génériques, jamais sur la chaussée.
+
+#### 7.0.0 quater La fête des conscrits de Monistrol
+
+Code : `src/track/props/monistrol/conscrits*.ts`. Demande du PO : des plateaux à foin tirés par des tracteurs, l'âge des classes sur des panneaux, la foule et des confettis. Les façades reculent de 5,2 m (`CONSCRITS_SETBACK`) pour loger les chars derrière les murets.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Classes | 20, 30, 40, 50, 60, 70, 80 et 90 ans ; une couleur chacune, reprise sur le panneau, le char et les tenues. Les doyens de 90 ans sont dans des fauteuils | On reconnaît la classe de loin |
+| Panneau d'âge | 4 × 2 m, à 3,4 m du sol, tourné vers les karts qui arrivent | Lisible à pleine vitesse |
+| Chars garés | 18, dont 8 près du départ | La vedette |
+| Chars roulants | 2, décalés d'un demi-cycle ; 4,5 m/s (`CONSCRITS_FLOAT_SPEED`), à 5,4 m à droite de l'axe (`CONSCRITS_FLOAT_LATERAL`), dans la montée avant le château | Un à deux chars à doubler par tour |
+| Passage libre | plus de 12 m à gauche | On double toujours |
+| Entrée et sortie | hangar, barrière de champ, chaussée, puis second hangar. Au-delà de 8,7 m de l'axe, le char n'arrête plus personne | Jamais de kart pincé contre le mur |
+| Choc | amorti, mesuré par rapport à la vitesse du char, puis glissade de 3,5 m/s vers le côté libre (`CONSCRITS_SLIP_SPEED`) ; ni tête-à-queue ni arrêt | Jamais coincé |
+| Bots | ils évitent les chars comme les autres obstacles mobiles. En simulation (3 courses de 3 tours) : 13 frôlements pour 74 croisements, aucun arrêt | Course fluide |
+| En ligne | position fonction pure du temps de course (`TrackData.stepObstacles`) : identique pour tous, aucun message | Équité |
+| Conjugaison | les chars roulants restent au hangar, collisions comprises (`setRoadHazards(false)`) | Une bonne voie ne freine jamais |
+| Guirlandes et enseigne | à plus de 8 m au-dessus de la chaussée | Laisse la place aux portiques |
+| Confettis | canons des chars toutes les 9 s, chute lente de 7 s, tapis au sol, volées derrière les karts ; ils rétrécissent près de la caméra | La fête sans gêner la vue |
+| Qualité basse | 40 % des confettis et de la foule, 60 % des danseurs | Fluidité sur téléphone |
+| Mouvements réduits | 35 % des confettis, gestes calmés | Accessibilité |
+
+Slogans inventés, personnages génériques, ni drapeau politique, ni marque, ni personne réelle.
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
@@ -1328,7 +1352,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 15 (v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 16 (v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 

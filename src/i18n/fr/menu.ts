@@ -133,6 +133,7 @@ export default {
   'variant.strike': 'Jour de grève',
   'variant.braderie': 'Braderie',
   'variant.hafenfest': 'Hafengeburtstag (fête du port)',
+  'variant.conscrits': 'Fête des conscrits',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

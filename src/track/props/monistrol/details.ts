@@ -193,8 +193,8 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
     ctx.keepOut.push({ x: c.x, z: c.z, r });
   };
 
-  // --- Marché de la place (côté droit, s ≈ 10 → 42 m après la ligne)
-  {
+  // --- Marché de la place (côté droit, s ≈ 10 → 42 m après la ligne) ; les conscrits y mettent leurs tablées
+  if (!ctx.fete) {
     const stalls = [lentilStall, laceStall, cheeseStall, verveineStall];
     const parasols = [C.red, C.white, C.yellow, C.blue];
     const lat = W + 5;

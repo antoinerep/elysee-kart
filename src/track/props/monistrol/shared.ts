@@ -59,6 +59,8 @@ export interface DecorCtx {
   height: (x: number, z: number) => number;
   /** Ruisseau du Bilhard (polylignes de l'axe, hors piste), cf. stream.ts. */
   stream: StreamInfo;
+  /** Fête des conscrits : recul supplémentaire (m) des façades, place dégagée. Absent : circuit normal. */
+  fete?: { setback: number };
 }
 
 /** Ruisseau : tronçons (axe, demi-largeur, cote de l'eau) ; le lit du raccourci est dessiné à part. */
