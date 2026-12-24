@@ -15,6 +15,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { sharedTexture } from '../../../core/trackMemory';
 import { createToonMaterial } from '../../TrackBuilder';
 import { PARIS } from './kit';
 
@@ -553,11 +554,7 @@ function drawRailing(g: CanvasRenderingContext2D): void {
   }
 }
 
-let atlas: THREE.Texture | null = null;
-
-/** Atlas des façades (null hors navigateur : tests Node). Créé une fois, partagé. */
-export function facadeAtlas(): THREE.Texture | null {
-  if (atlas) return atlas;
+function drawAtlas(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas');
   cv.width = AW;
@@ -575,9 +572,11 @@ export function facadeAtlas(): THREE.Texture | null {
   tex.anisotropy = 8;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  atlas = tex;
   return tex;
 }
+
+/** Atlas des façades (null hors navigateur : tests Node), commun à tout le circuit et redessiné pour le suivant. */
+export const facadeAtlas = sharedTexture(drawAtlas, (t) => t);
 
 /** Matériau des îlots : toon + vertex colors + atlas (découpe alphaTest pour les garde-corps). */
 export function facadeMaterial(): THREE.MeshToonMaterial {

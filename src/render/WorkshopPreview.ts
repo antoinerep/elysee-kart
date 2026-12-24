@@ -62,9 +62,11 @@ export class WorkshopPreview {
 
   /** Remplace le modèle affiché (appelé à chaque modification du brouillon). */
   setCharacter(def: CharacterDef, laugh = false): void {
-    if (this.current) this.turntable.remove(this.current.root);
+    const old = this.current;
+    if (old) this.turntable.remove(old.root);
     this.current = buildCharacterKart(def, { outline: true, castShadow: false });
     this.turntable.add(this.current.root);
+    old?.face.dispose();
     if (laugh) {
       this.current.face.setExpression('laugh');
       this.laugh = 1;

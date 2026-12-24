@@ -162,6 +162,10 @@ class FaceBatch extends PartBatch {
     super.updateMatrixWorld(force);
   }
 
+  restore(): void {
+    this.sheet.restore();
+  }
+
   override dispose(): this {
     this.sheet.dispose();
     return super.dispose();
@@ -186,6 +190,7 @@ export class KartBatch {
   readonly root = new THREE.Group();
   private readonly batches: (PartBatch | FaceBatch)[];
   private readonly tagBatch: TagBatch | null = null;
+  private readonly faces: FaceBatch;
 
   constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[], tags: readonly (NameTag | null)[] = []) {
     this.root.name = 'kart-batch';
@@ -197,7 +202,7 @@ export class KartBatch {
     const marks = karts.flatMap((k) => (k.markParts ?? []).map((m) => [m, k.root] as const));
     if (marks.length > 0) this.batches.push(new PartBatch('kart-teams', marks, false, teamMarkMaterial()));
     const rigs = karts.map((k) => k.face);
-    this.batches.push(new FaceBatch(karts, rigs, new FaceSheet(rigs)));
+    this.batches.push((this.faces = new FaceBatch(karts, rigs, new FaceSheet(rigs))));
     this.root.add(...this.batches);
     const shown = tags.filter((t) => t !== null);
     if (shown.length > 0) this.root.add((this.tagBatch = new TagBatch(shown)).mesh);
@@ -207,6 +212,12 @@ export class KartBatch {
       for (let i = 0; i < this.batches.length; i++) this.batches[i].upload(renderer, sc as THREE.Scene, camera);
       this.tagBatch?.sync(renderer, camera);
     };
+  }
+
+  /** Contexte graphique rendu après une perte : visages et étiquettes, jetés après leur envoi, sont repeints. */
+  restore(): void {
+    this.faces.restore();
+    this.tagBatch?.restore();
   }
 
   dispose(): void {

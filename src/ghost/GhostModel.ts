@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { CharacterDef } from '../core/types';
-import { buildCharacterKart } from '../render/characters';
+import { buildCharacterKart, type FaceRig } from '../render/characters';
 import { GlideCanopy } from '../render/GlideCanopy';
 import { GHOST_OPACITY, GHOST_TINT, GHOST_TINT_COLOR } from '../physics/tuning';
 import type { GhostPose } from './GhostPlayback';
@@ -30,6 +30,7 @@ export class GhostModel {
   private readonly tagMat: THREE.SpriteMaterial | null = null;
   readonly tag: THREE.Sprite | null = null;
   private readonly canopy: GlideCanopy;
+  private readonly face: FaceRig;
   private spin = 0;
   private readonly prev = new THREE.Vector3();
   private hasPrev = false;
@@ -37,6 +38,7 @@ export class GhostModel {
   constructor(def: CharacterDef, label: string) {
     const k = buildCharacterKart(def, { outline: false, castShadow: false });
     this.root = k.root;
+    this.face = k.face;
     this.root.name = `ghost-${def.id}`;
     this.body = k.body;
     this.trickPivot = k.trickPivot;
@@ -131,6 +133,7 @@ export class GhostModel {
   }
 
   dispose(): void {
+    this.face.dispose();
     for (const m of this.materials) m.dispose();
     this.tagTex?.dispose();
     this.tagMat?.dispose();

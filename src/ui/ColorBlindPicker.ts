@@ -96,13 +96,10 @@ export class ColorBlindPicker {
     const visual = el('div', 'cvd-visual');
     main.appendChild(visual);
     this.plateCanvas = el('canvas', 'cvd-plate');
-    this.plateCanvas.width = this.plateCanvas.height = PLATE_PX * CANVAS_SCALE;
     this.plateCanvas.setAttribute('role', 'img');
     this.plateCanvas.dataset.testid = 'cvd-plate';
     visual.appendChild(this.plateCanvas);
     this.previewCanvas = el('canvas', 'cvd-preview hidden');
-    this.previewCanvas.width = CVD_SAMPLE_W * CANVAS_SCALE;
-    this.previewCanvas.height = CVD_SAMPLE_H * CANVAS_SCALE;
     this.previewCanvas.setAttribute('role', 'img');
     this.previewCanvas.dataset.testid = 'cvd-preview';
     visual.appendChild(this.previewCanvas);
@@ -161,7 +158,13 @@ export class ColorBlindPicker {
     this.bindClick(this.redoBtn, () => this.restart(this.seed + 1));
     for (const [m, b] of this.modeBtns) this.bindClick(b, () => this.setMode(m));
 
+    this.freeImages();
     host.appendChild(this.root);
+  }
+
+  /** Écran fermé : 2,5 Mo rendus. Chaque dessin redonne sa taille au canvas. */
+  private freeImages(): void {
+    for (const c of [this.plateCanvas, this.previewCanvas]) c.width = c.height = 0;
   }
 
   private bindClick(b: HTMLElement, act: () => void): void {
@@ -185,6 +188,7 @@ export class ColorBlindPicker {
   close(): void {
     if (!this.isOpen) return;
     this.root.classList.add('hidden');
+    this.freeImages();
     this.onClose?.();
   }
 
@@ -208,6 +212,7 @@ export class ColorBlindPicker {
     this.progressEl.textContent = t('cvd.progress', { i: this.index + 1, n: this.plates.length });
     this.plateCanvas.setAttribute('aria-label', t('cvd.plateLabel', { i: this.index + 1, n: this.plates.length }));
     this.plateCanvas.dataset.kind = p.kind;
+    this.plateCanvas.width = this.plateCanvas.height = PLATE_PX * CANVAS_SCALE;
     const ctx = this.plateCanvas.getContext('2d');
     if (ctx) {
       ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
@@ -242,6 +247,8 @@ export class ColorBlindPicker {
     this.previewCap.textContent = t('cvd.preview', { mode: name });
     this.previewCanvas.setAttribute('aria-label', t('cvd.previewLabel', { mode: name }));
     this.previewCanvas.dataset.mode = r.mode;
+    this.previewCanvas.width = CVD_SAMPLE_W * CANVAS_SCALE;
+    this.previewCanvas.height = CVD_SAMPLE_H * CANVAS_SCALE;
     const ctx = this.previewCanvas.getContext('2d');
     if (ctx) {
       ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);

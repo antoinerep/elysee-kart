@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BufferGeometry, Group, Mesh, Object3D, Scene, Vector3 } from 'three';
+import { BufferGeometry, Group, Mesh, Object3D, Scene, Texture, Vector3 } from 'three';
 import { CHARACTERS } from '../../src/data/characters';
 import { buildCharacterKart } from '../../src/render/characters';
 import { triangleCount } from '../../src/render/characters/builder';
@@ -7,6 +7,9 @@ import {
   FACE_EXPRESSIONS,
   FACE_SPECS,
   faceAtlas,
+  faceAtlasCount,
+  facePortrait,
+  trimFaceAtlases,
   FaceRig,
   paintFace,
   type FaceCtx,
@@ -74,6 +77,24 @@ describe('visages caricaturaux', () => {
     expect(faceAtlas('riner')).toBe(a);
     const img = a.texture.image as { data: Uint8Array };
     expect(img.data[0]).toBe((FACE_SPECS.riner.skin >> 16) & 255);
+  });
+
+  it('atlas : gardé tant qu’un pilote affiché s’en sert, jamais créé pour un portrait', () => {
+    trimFaceAtlases();
+    const n = faceAtlasCount();
+    const a = new FaceRig('hidalgo');
+    const b = new FaceRig('hidalgo');
+    expect(faceAtlasCount()).toBe(n + 1);
+    a.dispose();
+    a.dispose(); // sans effet
+    trimFaceAtlases();
+    expect(faceAtlasCount()).toBe(n + 1);
+    b.bindSheet(new Texture(), { u: 0, v: 0, w: 1, h: 1 }); // en course : texture commune
+    expect(faceAtlasCount()).toBe(n + 1);
+    trimFaceAtlases();
+    expect(faceAtlasCount()).toBe(n);
+    facePortrait('hidalgo', 'laugh', 128);
+    expect(faceAtlasCount()).toBe(n);
   });
 
   it('FaceRig : texture clonée partageant la source, expression sans réallocation', () => {

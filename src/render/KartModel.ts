@@ -334,9 +334,11 @@ export class KartModel {
     from.look.park();
   }
 
-  /** Les géométries sont partagées (cache par personnage) : rien à libérer par instance. */
+  /** Les géométries sont partagées (cache par personnage). Le registre des regards, lui, garderait tout le kart en vie. */
   dispose(): void {
     this.setOpacity(1);
+    this.look.dispose();
+    this.face.dispose();
     for (const m of this.fadeUnique) m.dispose();
     this.root.removeFromParent();
   }

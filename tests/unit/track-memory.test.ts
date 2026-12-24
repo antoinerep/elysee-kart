@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks } from '../../src/core/trackMemory';
+import { freeAfterUpload, freeable, refill, releaseTrack, sharedTexture, shrinkTextures, staleTracks } from '../../src/core/trackMemory';
 import { FluidDecor } from '../../src/render/FluidDecor';
 import { TRACK_REGISTRY, trackVariants } from '../../src/track/registry';
 import { fakeDocument } from './helpers/fakeDocument';
@@ -135,6 +135,24 @@ describe('copie du processeur jetée après l’envoi', () => {
     expect(inst.instanceMatrix.array.length).toBe(32_000);
     expect(list.buffers.length).toBe(2); // normale et index (uv : sous le seuil)
     expect(refill(list, freeable(new THREE.Group()))).toBe(false);
+  });
+
+  it('texture partagée : une seule par circuit, redessinée après libération ou image jetée', () => {
+    let drawn = 0;
+    const get = sharedTexture(() => {
+      drawn++;
+      return new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    }, (t) => t);
+    const a = get();
+    expect(get()).toBe(a);
+    a.dispose();
+    const b = get();
+    expect(b).not.toBe(a);
+    a.dispose(); // l'ancienne, libérée de nouveau, n'emporte pas la nouvelle
+    expect(get()).toBe(b);
+    (b.image as { width: number }).width = 0;
+    expect(get()).not.toBe(b);
+    expect(drawn).toBe(3);
   });
 
   it('téléphone : grandes images en couleurs réduites de moitié, masques et petites images intacts', () => {

@@ -2,7 +2,7 @@
  * Aperçu 3D tournant du pilote sélectionné (écran « Choisis ton pilote »).
  * Petit renderer dédié sur son propre <canvas>, créé à la première utilisation et rendu
  * uniquement quand l'écran de sélection est visible. Modèles construits par `render/characters`
- * (géométries en cache, contour activé) et gardés entre deux sélections.
+ * (géométries en cache, contour activé) ; les derniers vus sont gardés entre deux sélections.
  * Le pilote fait FACE à la caméra (visage visible) : le kart oscille doucement de ±SWING_ANGLE et la tête
  * compense pour garder le regard vers le joueur ; il rit brièvement quand on le sélectionne.
  */
@@ -25,6 +25,9 @@ const GROUP_POSES = [
   { x: -2.05, z: -0.9, yaw: 0.42 },
   { x: 2.05, z: -0.9, yaw: -0.5 },
 ] as const;
+
+/** Modèles gardés : chacun retient son visage (0,8 Mo). Un pilote revu plus tard est remonté en quelques millisecondes. */
+const MODELS_KEPT = 4;
 
 export class CharacterPreview {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -50,11 +53,26 @@ export class CharacterPreview {
     // Clé = id + révision d'apparence (un pilote perso modifié dans l'Atelier est reconstruit).
     const key = `${def.id}#${lookRevision(def.id)}`;
     let m = this.models.get(key);
-    if (!m) {
-      m = buildCharacterKart(def, { outline: true, castShadow: false });
-      this.models.set(key, m);
-    }
+    if (m) this.models.delete(key); // le plus récent passe en dernier
+    else m = buildCharacterKart(def, { outline: true, castShadow: false });
+    this.models.set(key, m);
     return m;
+  }
+
+  /** Libère les modèles vus il y a le plus longtemps, jamais celui qui est montré. */
+  private trim(keep: number): void {
+    for (const [key, m] of this.models) {
+      if (this.models.size <= keep) return;
+      if (m === this.current) continue;
+      this.models.delete(key);
+      m.face.dispose();
+    }
+  }
+
+  /** Écran fermé : l'image de l'aperçu et les modèles non montrés sont rendus. Le rendu suivant retrouve sa taille. */
+  sleep(): void {
+    this.trim(1);
+    this.renderer?.setSize(1, 1, false);
   }
 
   /** Crée le renderer à la première utilisation ; null si WebGL est indisponible. */
@@ -111,6 +129,7 @@ export class CharacterPreview {
       m.root.removeFromParent();
     }
     if (this.current) this.turntable.add(this.current.root);
+    this.sleep();
     return true;
   }
 
@@ -125,6 +144,7 @@ export class CharacterPreview {
     this.turntable.add(m.root);
     m.face.setExpression('laugh');
     this.laughTime = SELECT_LAUGH;
+    this.trim(MODELS_KEPT);
   }
 
   /** Avance la rotation et rend l'aperçu (à appeler seulement quand l'écran est visible). */

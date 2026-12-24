@@ -557,8 +557,9 @@ Chrome 1280×720, qualité Haute, 8 karts en peloton, 12 points par tour. En Moy
 
 ## Livré (`src/core/trackMemory.ts`, tous appareils sauf mention)
 - **Copie du processeur jetée après l'envoi** (`freeAfterUpload`) : sommets, index et images d'au moins 32 Ko. Gardés : instances, tampons
-  dynamiques, cibles de déformation, petites formes, et les deux atlas de Paris (`SHARED_TEXTURES` : un module les ressert à la
-  construction suivante). Rien d'autre ne relit ces données : `tests/unit/track-memory.test.ts` piège toute lecture ultérieure sur
+  dynamiques, cibles de déformation, petites formes.
+  Les deux atlas de Paris sont jetés aussi, puis redessinés pour le circuit suivant (`sharedTexture`). Rien d'autre ne relit ces
+  données : `tests/unit/track-memory.test.ts` piège toute lecture ultérieure sur
   chaque circuit et variante, miroir compris, et vérifie que rien de jeté n'est partagé entre deux constructions.
 - **Contexte graphique perdu** : `Game.restoreTrack` reconstruit le même circuit et rend les données (`refill`). S'il diffère, le
   message et le bouton « recharger » restent.
@@ -592,6 +593,50 @@ Le garde-fou de poids mesure le circuit construit, avant tout envoi et sans réd
 
 ## À suivre
 - Vrai téléphone : non mesuré. Le lien entre mémoire et plantages reste une hypothèse.
-- Les ~26 Mo de canvas restants ne viennent presque pas des circuits. Origine non étudiée.
-- Paris : si `paris/atlas.ts` et `paris/facade.ts` oubliaient leur texture à l'événement `dispose`, ces atlas pourraient être jetés aussi.
 - Après une perte de contexte en pause, le fond reste noir jusqu'à la reprise (déjà le cas avant).
+
+# Images gardées hors circuits (24/12/2026)
+
+## D'où elles venaient (téléphone, écran de choix du pilote ouvert une fois)
+| Images | Avant | Après |
+|---|---|---|
+| Atlas des visages, 768×256 par pilote : l'écran de choix en peignait 38, gardés jusqu'à la fin | 29,9 Mo | 0,8 Mo (pilote de l'aperçu) |
+| Texture commune des visages d'une course (`FaceSheet`) | 7,4 Mo | 0 après l'envoi |
+| Karts des courses passées, gardés par le registre des regards (`HeadLook.instances`) jusqu'à ce qu'un pilote cherche un rival (4 à 9 s) | 8,5 Mo par course enchaînée | 0 |
+| Portraits intermédiaires 128×128 des cartes | 2,5 Mo | 0 |
+| Planches du test daltonien, créées au lancement | 2,5 Mo | 0 écran fermé |
+| Étiquettes (`TagBatch`), feuille complète | 1,8 Mo | 0 après l'envoi |
+| Aperçu 3D du pilote, resté à la taille de la photo du titre | 3,5 Mo au titre, 0,2 ensuite | 0 hors de l'écran |
+| Atlas de Paris (téléphone / ordinateur) | 2,0 / 8,1 Mo | 0 après l'envoi |
+
+Restent surtout : photo du titre 3,5 Mo, 38 cartes 2,5 Mo, bulles 1,1 Mo, minimap et médaillons 2 Mo.
+
+## Comment
+- `faces.ts` : un atlas vit tant qu'un `FaceRig` s'en sert (`dispose`, `trimFaceAtlases` en fin de construction). Un portrait ne
+  peint que son expression, dans un brouillon commun.
+- `CharacterPreview` garde 4 modèles, un seul hors de l'écran.
+- Contexte graphique perdu : `Game.restoreTrack` appelle `KartBatch.restore`, qui repeint visages et étiquettes.
+- Tout nouveau propriétaire d'un kart (`buildCharacterKart`) doit appeler `face.dispose()` quand il le retire.
+
+## Mesure
+Même script avant et après : Chrome, 7 bots, trois ramasse-miettes, canvas encore vivants suivis depuis leur création
+(largeur × hauteur × 4), écran de jeu exclu. En Mo, un passage par case. Téléphone : 844×390, DPR 3. Ordinateur : 1280×720.
+
+| Moment | Téléphone | Ordinateur |
+|---|---|---|
+| Titre | 31,4 → 8,2 | 25,2 → 4,7 |
+| Choix du pilote | 54,2 → 11,1 | 50,7 → 7,6 |
+| Choix du circuit | 54,2 → 11,1 | 50,7 → 7,6 |
+| Course (Rome), 2,5 s / 12 s | 63,0 / 54,5 → 11,3 / 11,3 | 59,5 / 51,0 → 7,7 / 7,7 |
+| Retour au menu | 63,0 → 11,4 | 59,5 → 7,9 |
+| Troisième course, 2,5 s / 12 s | 80,5 / 55,0 → 11,6 / 11,6 | 77,1 / 51,5 → 8,2 / 8,2 |
+
+Première course à Paris, à 12 s : 56,6 → 11,4 (téléphone), 59,2 → 7,9 (ordinateur).
+
+Le chiffre à 2,5 s compte les karts des courses précédentes, pas encore purgés avant correction.
+
+Temps, trois passages alternés, processeur normal puis ralenti 4 fois : portraits de l'écran de choix, premier départ et départ ralenti
+sans écart au-delà du bruit. Relancer la même ville sur Mac non ralenti : environ 10 ms de plus (médianes 70 à 91 → 90 à 97 ms), les
+visages étant repeints. Portraits des 38 cartes : 5 pixels diffèrent de plus de 2 niveaux sur 255.
+
+Non mesuré : vrai téléphone, Safari, mémoire réelle du système.

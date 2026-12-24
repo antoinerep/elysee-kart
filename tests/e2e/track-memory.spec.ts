@@ -47,3 +47,43 @@ for (const [device, query, keep] of [['téléphone', '&mobile=1', 1], ['ordinate
     expect(errors).toEqual([]);
   });
 }
+
+test('téléphone : les images gardées ne s’accumulent ni au choix du pilote ni de course en course', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const made: WeakRef<HTMLCanvasElement>[] = ((window as unknown as { __canvases: unknown }).__canvases = []);
+    const create = document.createElement.bind(document);
+    document.createElement = ((name: string, o?: ElementCreationOptions) => {
+      const e = create(name, o);
+      if (name === 'canvas') made.push(new WeakRef(e as HTMLCanvasElement));
+      return e;
+    }) as typeof document.createElement;
+  });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?nosw&mobile=1');
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0);
+  const cdp = await page.context().newCDPSession(page);
+  const megabytes = async (): Promise<number> => {
+    for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+    return page.evaluate(() => {
+      const made = (window as unknown as { __canvases: WeakRef<HTMLCanvasElement>[] }).__canvases;
+      return made.reduce((n, r) => n + (r.deref()?.width ?? 0) * (r.deref()?.height ?? 0) * 4, 0) / 1e6;
+    });
+  };
+  await page.locator('.overlay.title .play-btn').click();
+  await page.locator('.solo-btn').click();
+  await expect(page.locator('.char-box .dp-face canvas')).toHaveCount(38);
+  // Chaque pilote montré à son tour : l'aperçu n'en garde que quelques-uns.
+  for (const card of await page.locator('.char-card:visible').all()) await card.hover();
+  const picker = await megabytes();
+  const races: number[] = [];
+  for (const trackId of ['rome', 'berlin', 'rome']) {
+    await page.evaluate((id) => window.__game!.startRace({ trackId: id, skipCountdown: true }), trackId);
+    await page.waitForTimeout(800);
+    races.push(await megabytes());
+  }
+  console.log('canvas (Mo)', JSON.stringify({ picker, races }));
+  expect(picker).toBeLessThan(16);
+  for (const r of races) expect(r).toBeLessThan(12);
+  expect(races[2]).toBeLessThan(races[0] + 1);
+});
