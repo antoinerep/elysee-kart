@@ -6,11 +6,13 @@
  *   └─ body (suspension, dérive, wobble)
  *      └─ trickPivot (y = 0.55, rotations de figure)
  *         └─ chassis (y = -0.55)
- *            ├─ kart mesh (pièces fixes fusionnées, 1 draw)
- *            ├─ driver (Group à l'assise) ─ driver mesh (1 draw) + head (Group, pivot du cou)
- *            │     └─ head-look (pivot du regard) ─ head mesh (crâne, cheveux, nez, oreilles, lunettes : 1 draw) + face mesh (visage peint : 1 draw)
+ *            ├─ sprung (caisse sur ses suspensions, voir render/KartMotion : les roues restent au sol)
+ *            │  ├─ kart mesh (pièces fixes fusionnées, 1 draw)
+ *            │  ├─ driver (Group à l'assise) ─ driver mesh (1 draw) + head (Group, pivot du cou)
+ *            │  │     └─ head-look (pivot du regard) ─ head mesh (crâne, cheveux, nez, oreilles, lunettes : 1 draw) + face mesh (visage peint : 1 draw)
+ *            │  └─ ancres FX : exhaustL/R
  *            ├─ 4 pivots de roue (y = 0.32) → tire mesh (géométrie partagée ; les avant = frontWheels)
- *            └─ ancres FX : rearWheelL/R, exhaustL/R
+ *            └─ ancres FX : rearWheelL/R
  *
  * Draw calls hors roues : 4 (7 avec contour : kart, corps, tête ; le visage n'a pas de contour propre).
  * Le kart avance selon +Z local. Expressions du visage : `CharacterKart.face.setExpression(...)`.
@@ -54,6 +56,8 @@ export interface CharacterKart {
   /** Groupes intermédiaires pour l'animation (mêmes rôles que dans KartModel). */
   body: THREE.Group;
   trickPivot: THREE.Group;
+  /** Caisse et pilote, mobiles au-dessus des roues. */
+  sprung: THREE.Group;
   /** Ancres d'effets (repère châssis). */
   anchors: { rearWheelL: THREE.Object3D; rearWheelR: THREE.Object3D; exhaustL: THREE.Object3D; exhaustR: THREE.Object3D };
   /** Triangles totaux (kart + pilote + 4 roues, hors contour). */
@@ -153,7 +157,10 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   body.add(trickPivot);
   trickPivot.add(chassis);
 
-  chassis.add(mesh(geos.kart, 'kart-body', shadow, outline));
+  const sprung = new THREE.Group();
+  sprung.name = 'sprung';
+  chassis.add(sprung);
+  sprung.add(mesh(geos.kart, 'kart-body', shadow, outline));
 
   const driver = new THREE.Group();
   driver.name = 'driver';
@@ -173,7 +180,7 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   faceMesh.castShadow = shadow;
   headLook.add(faceMesh);
   driver.add(head);
-  chassis.add(driver);
+  sprung.add(driver);
 
   const wg = characterWheelGeometry(customLook(def.id)?.wheel ?? KART_WHEELS[def.id] ?? 0);
   const rear = KART_REAR_WHEELS[def.id] ?? 1.25;
@@ -208,11 +215,12 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   anchors.rearWheelR.position.set(-S.trackR, 0.05, S.axleR);
   anchors.exhaustL.position.set(0.32, 0.45, -hl - 0.4);
   anchors.exhaustR.position.set(-0.32, 0.45, -hl - 0.4);
-  chassis.add(anchors.rearWheelL, anchors.rearWheelR, anchors.exhaustL, anchors.exhaustR);
+  chassis.add(anchors.rearWheelL, anchors.rearWheelR);
+  sprung.add(anchors.exhaustL, anchors.exhaustR);
 
   const triangles =
     triangleCount(geos.kart) + triangleCount(geos.driver) + triangleCount(geos.head) + triangleCount(geos.face) + 4 * triangleCount(wg);
-  return { root, wheels, frontWheels, driver, head, headLook, face, body, trickPivot, anchors, triangles, drawCalls: outline ? 7 : 4 };
+  return { root, wheels, frontWheels, driver, head, headLook, face, body, trickPivot, sprung, anchors, triangles, drawCalls: outline ? 7 : 4 };
 }
 
 /**

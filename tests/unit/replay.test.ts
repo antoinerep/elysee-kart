@@ -145,7 +145,6 @@ function fakeKart(over: Partial<Record<keyof ReplaySource, unknown>> = {}): Repl
     velocity: new Vector3(4, 0, 5),
     visualUp: new Vector3(0.2, 0.95, -0.1).normalize(),
     yaw: 0.7,
-    suspension: 0.05,
     driftVisualYaw: 0.3,
     spinAngle: 0,
     steer: -0.5,

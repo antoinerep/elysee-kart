@@ -1,7 +1,7 @@
 /**
  * Visuel d'un kart en course : maillages construits par `render/characters` (kart personnalisé +
  * pilote caricatural « bobblehead » des 38 personnages), animés ici à partir de l'état physique
- * (roues, braquage, roulis/dérive, wobble, figures via `trickPivot`, dodelinement de la tête).
+ * (roues, braquage, dérive, wobble, figures via `trickPivot`) ; caisse, buste et tête suivent `KartMotion`.
  *
  * Estompage (occlusion caméra, v0.2.2) : les matériaux sont PARTAGÉS entre tous les karts ; chaque modèle
  * pré-alloue donc ses propres clones transparents à la construction et les permute seulement quand
@@ -13,11 +13,14 @@
 import * as THREE from 'three';
 import type { CharacterDef, TeamId } from '../core/types';
 import { buildCharacterKart } from './characters';
+import { SEAT } from './characters/driver';
 import { characterGradient } from './characters/builder';
 import type { FaceRig } from './characters/faces';
 import { GlideCanopy } from './GlideCanopy';
 import { buildTeamMarks } from './TeamMarks';
 import { HeadLook, type HeadLookKart } from './HeadLook';
+import { KartMotion, type MotionSource } from './KartMotion';
+import * as T from '../physics/tuning';
 import type { TrickKind } from '../core/types';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -41,11 +44,34 @@ function easeInOut(t: number): number {
 /** Raideur / amortissement du ressort de la tête. */
 const HEAD_K = 120;
 const HEAD_C = 9;
-/** Tangage (rad) par m/s² d'accélération longitudinale (accélérer → tête en arrière). */
-const HEAD_PITCH_PER_ACC = 0.012;
-/** Roulis (rad) par m/s² d'accélération latérale (virage → tête vers l'extérieur). */
-const HEAD_ROLL_PER_ACC = 0.01;
-const HEAD_MAX = 0.35;
+/** Demi-voie et demi-empattement (m) des plus grands karts. */
+const WHEEL_HALF_TRACK = 1.05;
+const WHEEL_HALF_BASE = 1.45;
+
+/** Dessous de la caisse : hauteur du point le plus bas, et demi-largeur et demi-longueur de ce qui en est proche. */
+interface Underside {
+  y: number;
+  hx: number;
+  hz: number;
+}
+const undersides = new WeakMap<THREE.BufferGeometry, Underside>();
+/** Tranche (m) au-dessus du point le plus bas que le roulis ou le tangage peut amener au sol. */
+const UNDERSIDE_BAND = 0.2;
+
+function undersideOf(g: THREE.BufferGeometry): Underside {
+  let u = undersides.get(g);
+  if (u) return u;
+  const p = g.getAttribute('position');
+  u = { y: Infinity, hx: 0, hz: 0 };
+  for (let i = 0; i < p.count; i++) u.y = Math.min(u.y, p.getY(i));
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > u.y + UNDERSIDE_BAND) continue;
+    u.hx = Math.max(u.hx, Math.abs(p.getX(i)));
+    u.hz = Math.max(u.hz, Math.abs(p.getZ(i)));
+  }
+  undersides.set(g, u);
+  return u;
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -54,9 +80,8 @@ function clamp(v: number, lo: number, hi: number): number {
 /**
  * État visuel lu par `update` (implémenté par `physics/Kart` ; aussi par la vue de replay `src/replay`).
  */
-export interface KartVisualState extends HeadLookKart {
+export interface KartVisualState extends HeadLookKart, MotionSource {
   readonly visualUp: THREE.Vector3;
-  readonly suspension: number;
   readonly driftVisualYaw: number;
   readonly spinAngle: number;
   readonly wobbleTime: number;
@@ -81,6 +106,14 @@ export class KartModel {
   readonly root: THREE.Group;
   private readonly body: THREE.Group;
   private readonly trickPivot: THREE.Group;
+  private readonly sprung: THREE.Group;
+  private readonly driver: THREE.Group;
+  private readonly underside: Underside;
+  /** Caisse et pilote : ressorts, détail (`motion.simple`), joie (`motion.cheer`). */
+  readonly motion: KartMotion;
+  private wheelSteer = 0;
+  /** Contact avec le sol, lissé (0..1). */
+  private contact = 1;
   private readonly frontPivots: THREE.Object3D[];
   private readonly wheelSpinners: THREE.Object3D[];
   private readonly head: THREE.Object3D;
@@ -99,9 +132,6 @@ export class KartModel {
   private headPitchVel = 0;
   private headRoll = 0;
   private headRollVel = 0;
-  private prevSpeed = 0;
-  private prevYaw = 0;
-  private hasPrev = false;
   // Estompage
   private readonly fadeMeshes: THREE.Mesh[] = [];
   private readonly fadeOriginals: THREE.Material[] = [];
@@ -129,6 +159,9 @@ export class KartModel {
     this.root = k.root;
     this.body = k.body;
     this.trickPivot = k.trickPivot;
+    this.sprung = k.sprung;
+    this.driver = k.driver;
+    this.motion = new KartMotion(def.stats.weight);
     this.frontPivots = k.frontWheels;
     this.wheelSpinners = k.wheels;
     this.head = k.head;
@@ -144,6 +177,7 @@ export class KartModel {
     this.faceMesh = this.root.getObjectByName('driver-face') as THREE.Mesh;
     this.faceMesh.castShadow = false;
     this.bodyParts = ['kart-body', 'driver-body', 'driver-head'].map((n) => this.root.getObjectByName(n) as THREE.Mesh);
+    this.underside = undersideOf(this.bodyParts[0].geometry);
     this.wheelParts = k.wheels as THREE.Mesh[];
     this.canopy = new GlideCanopy(def);
     this.root.add(this.canopy.mesh);
@@ -157,9 +191,9 @@ export class KartModel {
     this.freezeStatic();
   }
 
-  /** Pièces qui ne bougent pas dans leur parent : leur matrice locale est calculée une fois (12 des 26 nœuds d'un kart). */
+  /** Pièces qui ne bougent pas dans leur parent : leur matrice locale est calculée une fois (10 des 27 nœuds d'un kart). */
   private freezeStatic(): void {
-    const moving = new Set<THREE.Object3D>([this.root, this.body, this.trickPivot, this.head, this.look.pivot, this.canopy.mesh, ...this.frontPivots, ...this.wheelSpinners]);
+    const moving = new Set<THREE.Object3D>([this.root, this.body, this.trickPivot, this.sprung, this.driver, this.head, this.look.pivot, this.canopy.mesh, ...this.frontPivots, ...this.wheelSpinners]);
     this.root.traverse((o) => {
       if (moving.has(o)) return;
       o.updateMatrix();
@@ -243,22 +277,27 @@ export class KartModel {
     _qAlign.setFromUnitVectors(UP, kart.visualUp);
     this.root.quaternion.multiplyQuaternions(_qAlign, _qYaw);
 
-    this.body.position.y = kart.suspension;
+    const mo = this.motion;
+    mo.update(kart, pos, yaw, dt);
+
     this.body.rotation.y = kart.driftVisualYaw + kart.spinAngle;
+    let sway = 0;
     if (kart.wobbleTime > 0) {
       this.wobblePhase += dt * 28;
-      this.body.rotation.z = Math.sin(this.wobblePhase) * 0.18 * (kart.wobbleTime / 0.6);
+      sway = Math.sin(this.wobblePhase) * 0.18 * (kart.wobbleTime / 0.6) * mo.scale;
     } else if (kart.slipTime > 0) {
       this.wobblePhase += dt * 18;
-      this.body.rotation.z = Math.sin(this.wobblePhase) * 0.12;
-      this.body.rotation.y += Math.sin(this.wobblePhase * 0.5) * 0.35;
-    } else {
-      this.body.rotation.z = kart.drifting ? kart.driftDir * 0.06 : 0;
+      sway = Math.sin(this.wobblePhase) * 0.12 * mo.scale;
+      this.body.rotation.y += Math.sin(this.wobblePhase * 0.5) * 0.35 * mo.scale;
     }
     const cp = this.canopy;
     cp.update(kart.gliding ?? false, kart.steer, kart.glidePitch ?? 0, dt);
-    this.body.rotation.z += cp.roll;
+    this.body.rotation.z = sway + cp.roll;
     this.body.rotation.x = cp.pitch;
+    // Kart entier penché : il pivote sur ses roues basses au lieu de les enfoncer dans la route.
+    this.contact += ((kart.grounded === false ? 0 : 1) - this.contact) * (1 - Math.exp(-20 * dt));
+    this.body.position.y = Math.abs(sway) * WHEEL_HALF_TRACK + (Math.abs(cp.roll) * WHEEL_HALF_TRACK + Math.abs(cp.pitch) * WHEEL_HALF_BASE) * this.contact;
+    this.poseSprung();
 
     const p = kart.trickProgress;
     const ang = kart.trickActive ? easeInOut(p) * Math.PI * 2 : 0;
@@ -285,39 +324,44 @@ export class KartModel {
     }
 
     for (let i = 0; i < this.wheelSpinners.length; i++) this.wheelSpinners[i].rotation.x = kart.wheelSpin;
-    const steerAngle = kart.drifting ? kart.driftDir * 0.3 - kart.steer * 0.15 : -kart.steer * 0.45;
-    for (let i = 0; i < this.frontPivots.length; i++) this.frontPivots[i].rotation.y = steerAngle;
+    const steer = kart.drifting ? kart.driftDir * T.MOTION_STEER_DRIFT - kart.steer * T.MOTION_STEER_DRIFT_RANGE : -kart.steer * T.MOTION_STEER;
+    this.wheelSteer += (steer - this.wheelSteer) * (1 - Math.exp(-T.MOTION_STEER_RATE * dt));
+    for (let i = 0; i < this.frontPivots.length; i++) this.frontPivots[i].rotation.y = this.wheelSteer;
 
-    this.updateHead(kart, yaw, dt);
+    this.updateHead(dt);
     this.look.update(dt, kart, this.root);
   }
 
-  /** Tête « bobblehead » : ressort amorti excité par les accélérations longitudinale et latérale. */
-  private updateHead(kart: KartVisualState, yaw: number, dt: number): void {
-    if (dt <= 0) return;
-    if (!this.hasPrev) {
-      this.prevSpeed = kart.speed;
-      this.prevYaw = yaw;
-      this.hasPrev = true;
-      return;
-    }
-    const h = Math.min(dt, 1 / 30);
-    const accLong = (kart.speed - this.prevSpeed) / dt;
-    let dy = yaw - this.prevYaw;
-    if (dy > Math.PI) dy -= Math.PI * 2;
-    else if (dy < -Math.PI) dy += Math.PI * 2;
-    const accLat = kart.speed * (dy / dt);
-    this.prevSpeed = kart.speed;
-    this.prevYaw = yaw;
+  /** Caisse sur ses suspensions, sans jamais toucher la route ; buste du pilote. */
+  private poseSprung(): void {
+    const mo = this.motion;
+    const s = this.sprung;
+    const roll = mo.roll.x;
+    const pitch = mo.pitch.x;
+    const u = this.underside;
+    const low = u.y - Math.abs(roll) * u.hx - Math.abs(pitch) * u.hz;
+    s.rotation.set(pitch, 0, roll);
+    // Rotation autour de l'axe des roues, non du sol.
+    s.position.set(roll * T.MOTION_AXIS_Y, Math.max(mo.heave.x, T.MOTION_CLEARANCE - low), -pitch * T.MOTION_AXIS_Y);
+    const d = this.driver;
+    d.rotation.set(mo.nod.x, 0, mo.lean.x);
+    d.position.y = SEAT.y + mo.hop.x;
+  }
 
-    const targetPitch = clamp(-accLong * HEAD_PITCH_PER_ACC, -HEAD_MAX, HEAD_MAX);
-    const targetRoll = clamp(accLat * HEAD_ROLL_PER_ACC, -HEAD_MAX, HEAD_MAX);
+  /** Tête « bobblehead » : ressort amorti excité par les accélérations longitudinale et latérale. */
+  private updateHead(dt: number): void {
+    if (dt <= 0) return;
+    const mo = this.motion;
+    const max = T.MOTION_HEAD_LIMIT;
+    const h = Math.min(dt, 1 / 30);
+    const targetPitch = clamp(-mo.accLong * T.MOTION_HEAD_PITCH_PER_ACC, -max, max) * mo.scale;
+    const targetRoll = clamp(mo.accLat * T.MOTION_HEAD_ROLL_PER_ACC, -max, max) * mo.scale;
     this.headPitchVel += (HEAD_K * (targetPitch - this.headPitch) - HEAD_C * this.headPitchVel) * h;
     this.headPitch += this.headPitchVel * h;
     this.headRollVel += (HEAD_K * (targetRoll - this.headRoll) - HEAD_C * this.headRollVel) * h;
     this.headRoll += this.headRollVel * h;
-    this.head.rotation.x = clamp(this.headPitch, -HEAD_MAX, HEAD_MAX);
-    this.head.rotation.z = clamp(this.headRoll, -HEAD_MAX, HEAD_MAX);
+    this.head.rotation.x = clamp(this.headPitch, -max, max);
+    this.head.rotation.z = clamp(this.headRoll, -max, max);
   }
 
   /** Relais : prend la place du modèle `from` sur le même kart ; `from` est rangé, masqué et prêt à resservir. */
@@ -326,7 +370,8 @@ export class KartModel {
     this.canopy.roll = from.canopy.roll;
     this.canopy.pitch = from.canopy.pitch;
     this.canopy.mesh.visible = from.canopy.mesh.visible;
-    this.hasPrev = false;
+    this.motion.reset();
+    this.wheelSteer = from.wheelSteer;
     this.root.visible = true;
     this.setOpacity(from.opacity);
     from.setOpacity(1);

@@ -677,3 +677,18 @@ sans écart au-delà du bruit. Relancer la même ville sur Mac non ralenti : env
 visages étant repeints. Portraits des 38 cartes : 5 pixels diffèrent de plus de 2 niveaux sur 255.
 
 Non mesuré : vrai téléphone, Safari, mémoire réelle du système.
+
+# Karts et pilotes vivants (24/12/2026)
+
+Six ressorts par kart (`src/render/KartMotion.ts`) et un nœud de plus (`sprung`). Aucun appel d'affichage de plus : les pièces restent dans
+`KartBatch`, l'ombre suit leurs matrices. Chrome 1280×720, Paris, 8 karts, processeur ralenti 4 fois, 4 passages alternés :
+
+| Temps (ms, médianes des 4 passages) | Avant | Après |
+|---|---|---|
+| Pose des 8 karts et leurs matrices | 0,065 à 0,075 | 0,075 à 0,080 |
+| Préparation d'une image, hors rendu | 0,2 à 0,4 | 0,3 à 0,5 |
+
+L'horloge du navigateur avance par pas de 0,1 ms : la seconde ligne ne distingue pas les deux versions, la première (20 répétitions) si.
+
+- `Track.sampleGround` a des effets (repère de recherche, éclaboussures) : ne pas l'appeler pour un simple visuel. Un kart conduit ailleurs
+  lit sa pente sur son trajet (`Kart.stepRemoteVisual`).

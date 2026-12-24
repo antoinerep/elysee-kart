@@ -14,7 +14,7 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
-import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
+import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
 import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
@@ -23,6 +23,7 @@ import { EmptyPools, KartBatch } from '../render/KartBatch';
 import { RelaisCast } from '../render/RelaisCast';
 import { RelaisCrew } from './relais';
 import { KartModel } from '../render/KartModel';
+import { KartMotion } from '../render/KartMotion';
 import { NameTag } from '../render/NameTag';
 import { SpeechBubble } from '../render/SpeechBubble';
 import { CameraRig } from '../render/CameraRig';
@@ -72,7 +73,7 @@ import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFram
 import { GraphicsSettings } from '../ui/GraphicsSettings';
 import { EcoPrompt } from '../ui/EcoPrompt';
 import { AccessibilitySettings } from '../ui/AccessibilitySettings';
-import { getA11yPrefs, isAssisted } from '../ui/a11yPrefs';
+import { getA11yPrefs, isAssisted, reducedMotionActive } from '../ui/a11yPrefs';
 import { Assists } from './assists';
 import { MuteButton } from '../ui/MuteButton';
 import { OptionPanel } from '../ui/OptionPanel';
@@ -334,6 +335,9 @@ export class Game {
   private readonly deps: GameDeps;
   private readonly trackCache = new Map<string, TrackData>();
   private models: KartModel[] = [];
+  /** Arrivées déjà fêtées par le pilote, et prochaine lecture de « Mouvements réduits ». */
+  private readonly cheered: boolean[] = [];
+  private calmCheck = 0;
   private kartBatch: KartBatch | null = null;
   private emptyPools: EmptyPools | null = null;
   private tags: (NameTag | null)[] = [];
@@ -1106,6 +1110,7 @@ export class Game {
     this.readQuestion = null;
     this.glideEvents.bind(this.race.karts);
     this.models = [];
+    this.cheered.length = 0;
     this.tags = [];
     this.bubbles = [];
     this.prevRanks = [];
@@ -2324,6 +2329,12 @@ export class Game {
     const tier = this.graphics.fluidTier;
     const fxFar = Math.min(splitView ? SPLIT_FX_FAR : FX_FAR, tier >= 2 ? FLUID_FX_FAR : Infinity);
     let playerYaw = 0;
+    // Qualité Basse, économie, mode Fluide : caisses au roulis seul, comme les karts lointains.
+    const plain = tier > 0 || !this.graphics.shadows;
+    if (this.time >= this.calmCheck) {
+      this.calmCheck = this.time + 0.5;
+      KartMotion.calm = reducedMotionActive();
+    }
     const hz = getHazards(cur.track);
     for (let i = 0; i < cur.karts.length; i++) {
       const k = cur.karts[i];
@@ -2339,8 +2350,13 @@ export class Game {
       this.allYaws[i] = yaw;
       if (this.cast?.sync(i, cur.racers[i], this.models, this.tags, this.bubbles)) this.driverChanged(i, rp);
       const m = this.models[i];
-      m.update(k, rp, yaw, vdt);
       const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
+      m.motion.simple = plain || d > MOTION_FAR;
+      if (this.cheered[i] !== cur.racers[i].finished) {
+        this.cheered[i] = cur.racers[i].finished;
+        if (this.cheered[i] && cur.racers[i].rank <= 3) m.motion.cheer(MOTION_CHEER_WIN);
+      }
+      m.update(k, rp, yaw, vdt);
       if (tier >= 2 && !splitView) m.setLod(d > FLUID_FACE_DIST ? 2 : 0);
       if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
       const tag = this.tags[i];

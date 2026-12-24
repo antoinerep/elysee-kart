@@ -16,7 +16,6 @@ export interface ReplaySource {
   readonly velocity: THREE.Vector3;
   readonly visualUp: THREE.Vector3;
   readonly yaw: number;
-  readonly suspension: number;
   readonly driftVisualYaw: number;
   readonly spinAngle: number;
   readonly steer: number;
@@ -65,7 +64,6 @@ export function writeSample(d: Float32Array, o: number, k: ReplaySource, shieldT
   d[o + F.QZ] = _q.z;
   d[o + F.QW] = _q.w;
   d[o + F.YAW] = k.yaw;
-  d[o + F.SUSP] = k.suspension;
   d[o + F.DRIFT_YAW] = k.driftVisualYaw;
   d[o + F.SPIN] = k.spinAngle;
   d[o + F.STEER] = k.steer;
@@ -107,7 +105,6 @@ export class ReplayKartView implements KartVisualState, ParticleKart {
   readonly visualUp = new THREE.Vector3(0, 1, 0);
   readonly quaternion = new THREE.Quaternion();
   yaw = 0;
-  suspension = 0;
   driftVisualYaw = 0;
   spinAngle = 0;
   wobbleTime = 0;
@@ -149,7 +146,6 @@ export class ReplayKartView implements KartVisualState, ParticleKart {
     const qw = s[F.QW];
     this.visualUp.set(2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qw * qx));
     this.yaw = s[F.YAW];
-    this.suspension = s[F.SUSP];
     this.driftVisualYaw = s[F.DRIFT_YAW];
     this.spinAngle = s[F.SPIN];
     this.steer = s[F.STEER];

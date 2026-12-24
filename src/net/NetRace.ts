@@ -941,6 +941,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     k.slipTime = s.slip;
     k.slowTime = s.slow;
     k.slowMult = s.slowMult;
+    k.stepRemoteVisual(dt);
   }
 
   /** Tous les joueurs locaux sont arrivés ? */
