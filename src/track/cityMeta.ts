@@ -13,6 +13,10 @@ export interface TrackMeta {
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
   /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
+  /** Pastille « Très difficile » sur la carte du menu (ajout agent-engine-dev). */
+  veryHard?: true;
+  /** Le circuit a une règle de chute (`TrackData.fall`) : le menu montre le réglage « En cas de chute » (ajout agent-engine-dev). */
+  fall?: true;
 }
 
 export const CITY_METAS: TrackMeta[] = [
