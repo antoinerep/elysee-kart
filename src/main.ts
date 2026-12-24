@@ -309,6 +309,7 @@ guardContext(game.renderer.domElement, document.body, {
     // En ligne, la course des autres continue : pas de pause imposée à tous.
     if (game.mode === 'race' && !game.race.demo && !lobby?.session && !game.paused) game.setPaused(true);
   },
+  onRestored: () => game.restoreTrack(),
 });
 
 // Retours des joueurs (docs/FEEDBACK.md) : « Donner son avis » au titre et en pause, proposition discrète sur le

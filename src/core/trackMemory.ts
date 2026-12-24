@@ -4,7 +4,11 @@
  * (`TRACKS_KEPT*`) et libère les autres ici.
  *
  * Certaines ressources sont partagées (dégradé toon, textures de sol, primitives) : celles qu'un objet encore vivant
- * utilise ne sont pas touchées. Three renverrait de toute façon au GPU une ressource libérée puis réutilisée.
+ * utilise ne sont pas touchées.
+ *
+ * Le circuit affiché, lui, ne garde pas deux fois ses données : une fois sommets et images sur la carte graphique, la
+ * copie du processeur est jetée (`freeAfterUpload`). Rien ne la relit : sol, murs, obstacles et minimap viennent de la
+ * ligne centrale. Si le contexte graphique est perdu, `refill` la reprend sur un circuit reconstruit.
  */
 import * as THREE from 'three';
 
@@ -83,4 +87,116 @@ export function staleTracks(cache: ReadonlyMap<string, unknown>, keep: number, c
     over--;
   }
   return out;
+}
+
+/** En dessous (octets), une donnée reste en mémoire : gain nul, et les petites formes sont souvent partagées entre circuits. */
+const FREE_MIN_BYTES = 32 * 1024;
+/**
+ * Maillages dont la texture est gardée par un module et resservie à la construction suivante (Paris et la grève) :
+ * jetée, elle manquerait au prochain circuit. `tests/unit/track-memory.test.ts` vérifie que la liste est complète.
+ */
+const SHARED_TEXTURES = /^(louvre|haussmann)$/;
+/** Téléphone : à partir de cette surface (pixels), une texture peinte en couleurs est réduite de moitié en largeur et en hauteur. */
+const SHRINK_MIN_PIXELS = 800_000;
+
+type Buffer = THREE.BufferAttribute | THREE.InterleavedBuffer;
+type Pixels = { width: number; height: number; data?: { byteLength: number } | null };
+
+export interface Freeable {
+  buffers: Buffer[];
+  textures: THREE.Texture[];
+}
+
+/** Tampons à jeter : un crochet posé une fois sur les prototypes, au lieu d'une propriété de plus sur chaque tampon. */
+const droppable = new WeakSet<Buffer>();
+for (const type of [THREE.BufferAttribute, THREE.InterleavedBuffer]) {
+  type.prototype.onUploadCallback = function (this: Buffer): void {
+    if (droppable.has(this)) this.array = new (this.array.constructor as new (n: number) => THREE.TypedArray)(0);
+  };
+}
+
+const isCanvas = (image: unknown): image is HTMLCanvasElement => typeof (image as HTMLCanvasElement | null)?.getContext === 'function';
+
+function dropPixels(texture: THREE.Texture): void {
+  const image = texture.image as Pixels;
+  if (isCanvas(image)) image.width = image.height = 0; // Safari ne rend la mémoire d'un canvas qu'ainsi
+  else image.data = null;
+}
+
+/**
+ * Données du circuit que rien ne relit après l'envoi, dans un ordre stable d'une construction à l'autre : sommets et index
+ * fixes (ni instances, ni tampons marqués dynamiques, ni cibles de déformation), textures à une seule image.
+ */
+export function freeable(root: THREE.Object3D): Freeable {
+  const buffers = new Set<Buffer>();
+  const textures = new Set<THREE.Texture>();
+  const kept = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const g = mesh.geometry as THREE.BufferGeometry | undefined;
+    if (!g?.isBufferGeometry || !mesh.material) return;
+    if (!Object.keys(g.morphAttributes).length) {
+      for (const a of [g.index, ...Object.values(g.attributes)]) {
+        if (!a || (a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) continue;
+        const b: Buffer = (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data : (a as THREE.BufferAttribute);
+        if (b.usage === THREE.StaticDrawUsage && b.array.byteLength >= FREE_MIN_BYTES) buffers.add(b);
+      }
+    }
+    const found = new Set<Resource>();
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) addTextures(m, found);
+    for (const t of found as Set<THREE.Texture>) {
+      const image = t.image as Pixels | null;
+      if (SHARED_TEXTURES.test(mesh.name)) kept.add(t);
+      else if (image && !t.mipmaps?.length && (isCanvas(image) ? image.width * image.height * 4 : (image.data?.byteLength ?? 0)) >= FREE_MIN_BYTES) textures.add(t);
+    }
+  });
+  for (const t of kept) textures.delete(t);
+  return { buffers: [...buffers], textures: [...textures] };
+}
+
+/** À appeler avant le premier rendu du circuit : chaque donnée est jetée dès que three l'a envoyée. */
+export function freeAfterUpload(root: THREE.Object3D): Freeable {
+  const list = freeable(root);
+  // Sphères de visibilité : three en calcule certaines après l'envoi, donc sur des sommets déjà jetés (sphère invalide, et
+  // des lectures hors limites qui ralentissent ensuite la construction de tous les circuits). Elles sont mesurées ici.
+  const dropped = new Set<unknown>(list.buffers);
+  root.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (g?.isBufferGeometry && !g.boundingSphere && dropped.has(g.getAttribute('position'))) g.computeBoundingSphere();
+  });
+  for (const b of list.buffers) droppable.add(b);
+  for (const t of list.textures) t.onUpdate = dropPixels;
+  return list;
+}
+
+/** Contexte graphique perdu puis rendu : `list` reprend les données d'un circuit identique tout juste construit. Faux s'il diffère. */
+export function refill(list: Freeable, fresh: Freeable): boolean {
+  if (list.buffers.length !== fresh.buffers.length || list.textures.length !== fresh.textures.length) return false;
+  if (list.buffers.some((b, i) => b.count !== fresh.buffers[i].count)) return false;
+  list.buffers.forEach((b, i) => (b.array = fresh.buffers[i].array));
+  list.textures.forEach((t, i) => (t.image = fresh.textures[i].image));
+  return true;
+}
+
+/**
+ * Téléphone : grandes textures en couleurs (façades, enseignes de fête) réduites de moitié, soit quatre fois moins de
+ * mémoire. Les masques de texte à un canal (âges des conscrits, pancartes) et les indices de raccourci gardent leur taille.
+ */
+export function shrinkTextures(root: THREE.Object3D): void {
+  const all = empty();
+  collect(root, all);
+  for (const r of all.resources) {
+    const t = r as THREE.CanvasTexture;
+    const from = t.isTexture ? (t.image as unknown) : null;
+    if (!isCanvas(from) || t.format !== THREE.RGBAFormat || from.width * from.height < SHRINK_MIN_PIXELS) continue;
+    const to = document.createElement('canvas');
+    to.width = from.width / 2;
+    to.height = from.height / 2;
+    const g = to.getContext('2d');
+    if (!g) continue;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(from, 0, 0, to.width, to.height);
+    t.image = to;
+    from.width = from.height = 0;
+  }
 }

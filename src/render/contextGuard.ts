@@ -8,6 +8,8 @@ import { t } from '../i18n';
 export interface ContextGuardHooks {
   /** Fige la course (sans effet dans les menus). */
   onLost(): void;
+  /** Remet sur la carte graphique ce que three ne peut pas refaire seul. Faux : il faut recharger la page. */
+  onRestored(): boolean;
 }
 
 /** Attente avant de proposer de recharger (ms) : le contexte revient souvent tout de suite. */
@@ -39,6 +41,7 @@ export function guardContext(canvas: HTMLCanvasElement, parent: HTMLElement, hoo
     }, RELOAD_AFTER_MS);
   });
   canvas.addEventListener('webglcontextrestored', () => {
+    if (!hooks.onRestored()) return; // le message et son bouton « recharger » restent
     clearTimeout(timer);
     box?.remove();
     box = null;

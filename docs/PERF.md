@@ -348,6 +348,7 @@ moins vite (P95 d'environ 0,8 m avant, 1,5 m après) : c'est le prix du lissage.
 géométries 384 → 258, textures 95 → 76. Sans bots, le compte revient exactement au premier circuit (113 géométries). Le reste
 vient des pilotes tirés au sort (3 géométries et une texture chacun, en nombre fini). Un téléphone garde 1 circuit, un ordinateur 3
 (`src/core/trackMemory.ts`). C'est une explication plausible des plantages d'un téléphone hôte, **pas une preuve**.
+Suite : « Mémoire du circuit affiché », en fin de document.
 
 ## À suivre
 - Vrai téléphone : palier atteint, chauffe et tenue après 3 courses (`__game.graphics.dynLevel`).
@@ -529,3 +530,46 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 
 Non couvert : temps GPU et FPS réels, passe d'ombres, karts et effets, taille JavaScript et temps de chargement, miroir,
 vues hors ligne centrale (raccourcis, vol plané, ralenti, écran partagé), textures injectées par `onBeforeCompile`.
+
+# Mémoire du circuit affiché (24/12/2026)
+
+## Livré (`src/core/trackMemory.ts`, tous appareils sauf mention)
+- **Copie du processeur jetée après l'envoi** (`freeAfterUpload`) : sommets, index et images d'au moins 32 Ko. Gardés : instances, tampons
+  dynamiques, cibles de déformation, petites formes, et les deux atlas de Paris (`SHARED_TEXTURES` : un module les ressert à la
+  construction suivante). Rien d'autre ne relit ces données : `tests/unit/track-memory.test.ts` piège toute lecture ultérieure sur
+  chaque circuit et variante, miroir compris, et vérifie que rien de jeté n'est partagé entre deux constructions.
+- **Contexte graphique perdu** : `Game.restoreTrack` reconstruit le même circuit et rend les données (`refill`). S'il diffère, le
+  message et le bouton « recharger » restent.
+- **Téléphone seulement** (`shrinkTextures`) : textures peintes en couleurs d'au moins 0,8 million de pixels (façades et leurs
+  enseignes, panneaux de la fête du port, atlas de la Chambre) réduites de moitié dans chaque sens, quelle que soit la qualité choisie.
+  Inchangés : âges des conscrits, pancartes de la grève, indices de raccourci, portiques de la Conjugaison.
+
+## Piège
+three calcule certaines sphères de visibilité **après** l'envoi. Sur des sommets jetés, la sphère est invalide et les lectures hors limites
+ralentissent de 130 ms la construction des circuits suivants. Elles sont donc mesurées avant.
+
+## Mesure
+Chrome, téléphone simulé (844×390, DPR 3), sans bots, un tour en 40 étapes pour tout afficher, trois ramasse-miettes. Page entière (karts,
+interface, démo compris), en Mo. Un passage par case. `ArrayBuffer` : mémoire externe de V8. Canvas : largeur × hauteur × 4. Textures et
+tampons : comptés aux appels WebGL, mipmaps compris. La somme est une estimation, pas la mémoire réelle du système.
+
+| | Tas JS | ArrayBuffer | Canvas | Textures GPU | Tampons GPU | Somme |
+|---|---|---|---|---|---|---|
+| paris:strike | 27,5 → 27,4 | 34,1 → 16,3 | 47,1 → 28,2 | 32,5 → 24,4 | 21,3 → 21,1 | 163 → 117 (−28 %) |
+| lyon:night | 28,5 → 28,5 | 43,6 → 31,7 | 45,5 → 27,7 | 41,9 → 23,0 | 16,0 → 16,0 | 176 → 127 (−28 %) |
+| hambourg:hafenfest | 21,9 → 22,0 | 45,2 → 37,2 | 42,3 → 27,7 | 37,7 → 21,9 | 13,0 → 13,1 | 160 → 122 (−24 %) |
+| monistrol:conscrits | 23,9 → 23,9 | 38,5 → 25,1 | 27,4 → 26,9 | 19,0 → 19,0 | 16,4 → 16,4 | 125 → 111 (−11 %) |
+| berlin | 22,3 → 22,3 | 39,8 → 32,2 | 36,0 → 27,7 | 29,3 → 19,9 | 11,3 → 11,0 | 139 → 113 (−18 %) |
+| rome | 21,1 → 21,0 | 33,8 → 24,7 | 32,4 → 26,1 | 22,3 → 18,1 | 11,9 → 11,6 | 122 → 102 (−16 %) |
+| après 5 courses | 27,2 → 27,3 | 33,4 → 25,0 | 44,0 → 33,2 | 22,4 → 18,2 | 12,0 → 11,9 | 139 → 116 (−17 %) |
+
+Lancement d'une course : pas d'écart au-delà du bruit (4 passages alternés, 4 circuits, téléphone et ordinateur). Ordinateur : 84 vues comparées,
+pas plus d'écart avec l'ancienne version qu'entre deux passages de celle-ci.
+
+Le garde-fou de poids mesure le circuit construit, avant tout envoi et sans réduction : ses plafonds gardent leur sens.
+
+## À suivre
+- Vrai téléphone : non mesuré. Le lien entre mémoire et plantages reste une hypothèse.
+- Les ~26 Mo de canvas restants ne viennent presque pas des circuits. Origine non étudiée.
+- Paris : si `paris/atlas.ts` et `paris/facade.ts` oubliaient leur texture à l'événement `dispose`, ces atlas pourraient être jetés aussi.
+- Après une perte de contexte en pause, le fond reste noir jusqu'à la reprise (déjà le cas avant).

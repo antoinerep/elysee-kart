@@ -82,7 +82,7 @@ import { ShadowPause } from '../render/ShadowPause';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
-import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, releaseTrack, staleTracks } from './trackMemory';
+import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
 import { warmupShaders } from '../render/warmup';
 import type { BattleMode } from '../battle/BattleMode';
 import type { ArenaTrack } from '../battle/arena';
@@ -879,6 +879,27 @@ export class Game {
     return out;
   }
 
+  /** Données jetées après l'envoi à la carte graphique (`trackMemory.ts`), et de quoi les refaire. */
+  private readonly trackCopies = new WeakMap<TrackData, { list: Freeable; build: () => TrackData }>();
+
+  /**
+   * Contexte graphique rendu après une perte : les circuits gardés d'avance sont oubliés, le circuit affiché est
+   * reconstruit pour rendre à la carte graphique les données jetées. Faux : il faut recharger la page.
+   */
+  restoreTrack(): boolean {
+    this.forgetTracks(1);
+    const copy = this.trackCopies.get(this.track);
+    if (!copy) return true; // arène : rien n'a été jeté
+    try {
+      const fresh = copy.build();
+      const ok = refill(copy.list, freeable(fresh.root));
+      releaseTrack(fresh.root, [this.scene]);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
   private loadTrack(id: string): TrackData {
     const cached = this.trackCache.get(id);
     if (cached) {
@@ -891,9 +912,16 @@ export class Game {
     const entry = this.deps.tracks.find((t) => t.id === pv.trackId && t.create) ?? this.deps.tracks.find((t) => t.create);
     if (!entry || !entry.create) throw new Error('Aucun circuit disponible');
     const key = entry.id === pv.trackId ? variantTrackId(entry.id, pv.variant) : entry.id;
-    const tr = entry.create(key === entry.id ? undefined : { variant: pv.variant });
-    // Perf : un matériau partagé entre variantes de shader (Mesh / InstancedMesh…) change de programme à chaque draw.
-    splitSharedMaterials(tr.root);
+    const create = entry.create;
+    const build = (): TrackData => {
+      const t = create(key === entry.id ? undefined : { variant: pv.variant });
+      // Perf : un matériau partagé entre variantes de shader (Mesh / InstancedMesh…) change de programme à chaque draw.
+      splitSharedMaterials(t.root);
+      if (shouldUseMobile()) shrinkTextures(t.root);
+      return t;
+    };
+    const tr = build();
+    this.trackCopies.set(tr, { list: freeAfterUpload(tr.root), build });
     this.trackCache.set(key, tr);
     this.trackId = key;
     return tr;
@@ -921,8 +949,8 @@ export class Game {
   }
 
   /** Libère les circuits joués il y a le plus longtemps (`trackMemory.ts`). */
-  private forgetTracks(): void {
-    for (const key of staleTracks(this.trackCache, shouldUseMobile() ? TRACKS_KEPT_MOBILE : TRACKS_KEPT, this.track)) {
+  private forgetTracks(keep = shouldUseMobile() ? TRACKS_KEPT_MOBILE : TRACKS_KEPT): void {
+    for (const key of staleTracks(this.trackCache, keep, this.track)) {
       const old = this.trackCache.get(key);
       this.trackCache.delete(key);
       if (!old) continue;
