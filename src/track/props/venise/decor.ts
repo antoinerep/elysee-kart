@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { GeometryBatch, mulberry32 } from '../../TrackBuilder';
+import { boatRoute, type BoatPose, type BoatRoute } from '../common/boatRoute';
 import { cullBeyond } from '../common/sectors';
 import { dropUndersides } from '../common/groundDetail';
 import { createSkyline } from '../common/skyline';
@@ -81,19 +82,6 @@ function compose(x: number, y: number, z: number, yaw: number, sx: number, sy: n
   _e.set(rx, yaw, rz, 'YXZ');
   _q.setFromEuler(_e);
   return _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
-}
-
-/** Point et tangente d'une polyligne à l'abscisse u (m), bouclée. */
-function polyAt(pts: ReadonlyArray<readonly [number, number]>, cum: number[], u: number, out: THREE.Vector3, tan: THREE.Vector3): void {
-  const total = cum[cum.length - 1];
-  u = ((u % total) + total) % total;
-  let i = 0;
-  while (i < cum.length - 2 && cum[i + 1] < u) i++;
-  const f = (u - cum[i]) / (cum[i + 1] - cum[i] || 1);
-  const [ax, az] = pts[i];
-  const [bx, bz] = pts[i + 1];
-  out.set(ax + (bx - ax) * f, 0, az + (bz - az) * f);
-  tan.set(bx - ax, 0, bz - az).normalize();
 }
 
 /** Tronçons de mur qui longent l'eau (au moins 14 m, hors ponts et grand saut). */
@@ -533,6 +521,10 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     else launch(fine, m);
     moored++;
   };
+  let berths = 0;
+  /** Place à quai et direction : l'embouchure du rio de la ronde reste libre, ses barques vont dans l'anse nord. */
+  const berth = (x: number, z: number, dx: number, dz: number): readonly [number, number, number, number] =>
+    x < -43 && z < -156 && z > -178 ? [223 + 9 * berths++, -183.5, 0, 1] : [x, z, dx, dz];
   // gondoles perpendiculaires au quai, entre deux rangs de pieux
   for (const [x0, n] of [[166, 6], [232, 5], [292, 5], [352, 5], [404, 6]] as const) {
     for (let i = 0; i <= n; i++) pole(x0 + i * 3, LAGOON_Z + 1.5 + (i % 2) * 0.3);
@@ -557,12 +549,12 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     for (const x of [309.6, 322.4]) for (const z of [12, 18]) pole(x, LAGOON_Z + z, 4);
     for (let i = 0; i < 5; i++) ville.crowds.riva.add(312.6 + i * 1.7, WATER_Y + 0.55, LAGOON_Z + 14.4, PI + rand(), 'idle');
   }
-  // chenal balisé et barques au large
+  // chenal balisé et barques au large, au-delà de la ronde de la gondole
   for (const [x, z] of [[190, 160], [236, 164], [284, 168], [332, 172], [380, 176], [140, 150]] as const) {
     for (const [dx, dz] of [[0, 0], [0.7, 0.3], [0.3, 0.8]]) k.box(x + dx, WATER_Y - 1.5, z + dz, 0.26, 4.6, 0.26, 0x6a4a34);
     k.box(x + 0.3, WATER_Y + 2.2, z + 0.3, 1.3, 0.2, 1.3, 0x6a4a34);
   }
-  for (const [x, z, y, kind] of [[212, 143, 1.4, 'topo'], [268, 149, 1.7, 'canot'], [352, 146, 1.3, 'topo'], [402, 152, 1.9, 'canot'], [150, 138, 1.2, 'topo'], [96, 140, 1.7, 'canot']] as const) moor(x, z, y, kind);
+  for (const [x, z, y, kind] of [[212, 152, 1.4, 'topo'], [268, 155, 1.7, 'canot'], [352, 154, 1.3, 'topo'], [402, 157, 1.9, 'canot'], [150, 138, 1.2, 'topo'], [96, 147, 1.7, 'canot']] as const) moor(x, z, y, kind);
   for (let x = 40; x < 114; x += 3.4) {
     if (Math.abs(x - 78) < 6) continue;
     moor(x, 134.4, PI + (rand() - 0.5) * 0.1);
@@ -639,8 +631,9 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
         const x = ax + ((bx - ax) * u) / len;
         const z = az + ((bz - az) * u) / len;
         if (bridges.some(([px, pz]) => Math.hypot(px - x, pz - z) < 11)) continue;
-        moor(x, z, Math.atan2(bx - ax, bz - az) + (n % 2 ? PI : 0), n % 3 === 1 ? 'topo' : n % 5 === 2 ? 'canot' : 'gondole');
-        pole(x + ((bx - ax) / len) * 5.7, z + ((bz - az) / len) * 5.7);
+        const [mx, mz, dx, dz] = berth(x, z, (bx - ax) / len, (bz - az) / len);
+        moor(mx, mz, Math.atan2(dx, dz) + (n % 2 ? PI : 0), n % 3 === 1 ? 'topo' : n % 5 === 2 ? 'canot' : 'gondole');
+        pole(mx + dx * 5.7, mz + dz * 5.7);
         n++;
       }
     }
@@ -724,9 +717,10 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
         const x = ax + ((bx - ax) * u) / len;
         const z = az + ((bz - az) * u) / len;
         if (ville.dist(x, z) < W + 7 || waterDist(x, z) > -1) continue;
-        moor(x, z, Math.atan2(bx - ax, bz - az), Math.floor(u / 10.5) % 3 === 1 ? 'topo' : 'gondole');
-        pole(x + ((bx - ax) / len) * 5.4, z + ((bz - az) / len) * 5.4);
-        if (i > 1) pole(x - 1.2, z + 1.8);
+        const [mx, mz, dx, dz] = berth(x, z, (bx - ax) / len, (bz - az) / len);
+        moor(mx, mz, Math.atan2(dx, dz), Math.floor(u / 10.5) % 3 === 1 ? 'topo' : 'gondole');
+        pole(mx + dx * 5.4, mz + dz * 5.4);
+        if (i > 1) pole(mx - 1.2, mz + 1.8);
       }
     }
     // pieux le long de la fondamenta inondée
@@ -812,25 +806,19 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     m.computeBoundingSphere();
     track.decor.add(m);
   };
-  /** Bateau en va-et-vient sur [a, b] (abscisses de sa ligne d'eau) : aucun ne passe sous un pont. */
+  /** Boucles fermées, vrais demi-tours aux bouts (rayon = demi-écart des voies) : aucune ne passe sous un pont. `off` : avance (s). */
   interface Mover {
-    path: number;
-    a: number;
-    b: number;
+    route: BoatRoute;
     off: number;
-    speed: number;
-    lat: number;
   }
-  const paths = [GRAND_CANAL.pts, canal('ronde').pts, [[130, 131], [300, 136], [432, 133]] as XZ[]];
-  const cums = paths.map((pts) => {
-    const cum = [0];
-    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    return cum;
-  });
+  const gondole = { turn: 0.42, half: 4 };
   const movers: Mover[] = [
-    { path: 0, a: 395, b: 540, off: 40, speed: 2.4, lat: 5 }, // entre le Rialto et le pont de bois (gondolier chanteur)
-    { path: 1, a: 215, b: 372, off: 0, speed: 2.2, lat: 2.4 }, // rio de la ronde, le long de la rue du nord
-    { path: 2, a: 6, b: 290, off: 90, speed: 2.8, lat: 1.5 }, // au ras de la Riva
+    // entre le Rialto et le pont de bois (gondolier chanteur)
+    { route: boatRoute([[-75, -166, 6.5], [-87, -60, 40], [-84, -21, 6.5], [-71, -21, 6.5], [-73.5, -60, 40], [-61, -166, 6.5]], { speed: 2.4, ...gondole }), off: 17 },
+    // rio de la ronde, le long de la rue du nord
+    { route: boatRoute([[372, -73.9, 3.6], [206, -73.9, 3.6], [206, -66.7, 3.6], [372, -66.7, 3.6]], { speed: 2.2, ...gondole }), off: 2 },
+    // au ras de la Riva, en contournant la station flottante
+    { route: boatRoute([[166, 144.5, 5.5], [418, 144.5, 5.5], [418, 133.5, 5.5], [348, 133.5, 40], [330, 138.6, 40], [303, 138.6, 40], [285, 133.5, 40], [166, 133.5, 5.5]], { speed: 2.8, ...gondole }), off: 32 },
   ];
   const gondolaGeo = (() => {
     const b = new PropKit();
@@ -858,8 +846,10 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     return b.build();
   })();
   const vapMovers: Mover[] = [
-    { path: 0, a: 120, b: 340, off: 100, speed: 5.5, lat: -1.5 },
-    { path: 0, a: 720, b: 1140, off: 0, speed: 6, lat: 2 },
+    // Grand Canal, au nord du Rialto
+    { route: boatRoute([[-45, -430, 6], [-56, -270, 60], [-61, -234, 6], [-49, -234, 6], [-44, -270, 60], [-33, -430, 6]], { speed: 5.5, turn: 0.4, half: 7 }), off: 20 },
+    // lagune, de la Salute à San Giorgio
+    { route: boatRoute([[20, 164, 9], [55, 177, 60], [150, 198, 60], [414, 212, 11], [414, 190, 11], [150, 177, 60], [54, 155, 60], [28, 146, 9]], { speed: 6, turn: 0.4, half: 7 }), off: 0 },
   ];
   const vaporetti = new THREE.InstancedMesh(vapGeo, mat, vapMovers.length);
   vaporetti.name = 'veniseVaporetti';
@@ -867,20 +857,11 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   finish(vaporetti, true);
   vaporetti.frustumCulled = false;
   const boats: THREE.Vector3[] = [...movers, ...vapMovers].map(() => new THREE.Vector3());
-  const bp = new THREE.Vector3();
-  const bt = new THREE.Vector3();
+  const pose: BoatPose = { x: 0, z: 0, yaw: 0 };
   const placeMover = (mv: Mover, time: number, mesh: THREE.InstancedMesh, i: number, out: THREE.Vector3): void => {
-    const len = mv.b - mv.a;
-    const ph = (((mv.off + mv.speed * time) % (2 * len)) + 2 * len) % (2 * len);
-    const fwd = ph < len;
-    const u = fwd ? mv.a + ph : mv.b - (ph - len);
-    polyAt(paths[mv.path], cums[mv.path], u, bp, bt);
-    const lat = fwd ? mv.lat : -mv.lat; // on tient sa droite
-    const x = bp.x - bt.z * lat;
-    const z = bp.z + bt.x * lat;
-    const yaw = fwd ? Math.atan2(bt.x, bt.z) : Math.atan2(-bt.x, -bt.z);
-    out.set(x, WATER_Y + 0.15 + Math.sin(time * 1.7 + i) * 0.05, z);
-    compose(out.x, out.y, out.z, yaw, 1, 1, 1, Math.sin(time * 1.3 + i) * 0.03, Math.sin(time * 0.9 + i * 2) * 0.04);
+    mv.route.place(time + mv.off, pose);
+    out.set(pose.x, WATER_Y + 0.15 + Math.sin(time * 1.7 + i) * 0.05, pose.z);
+    compose(out.x, out.y, out.z, pose.yaw, 1, 1, 1, Math.sin(time * 1.3 + i) * 0.03, Math.sin(time * 0.9 + i * 2) * 0.04);
     mesh.setMatrixAt(i, _m);
   };
 

@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { GeometryBatch, type BuiltTrack } from '../../TrackBuilder';
+import { boatRoute, type BoatPose } from '../common/boatRoute';
 import { CityBlocks, fillCity } from '../common/cityBlocks';
 import { Crowd, addPigeons, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
@@ -342,9 +343,18 @@ export class LilleVille {
       if (inWater(x, z)) addDuck(kit, x, WATER_Y, z, rand() * 6.28, k % 4 === 0);
     }
     const line = smoothLine(CANAL, 9);
+    const inner = this.canalInner();
     for (let i = 14; i < line.length - 14; i += 4) {
       const [x, z] = line[i];
-      for (let k = 0; k < 3; k++) addDuck(kit, x + (rand() - 0.5) * 9, WATER_Y, z + (rand() - 0.5) * 9, rand() * 6.28, k === 0 && i % 3 === 0);
+      // en file le long de la berge du parc : le milieu du canal est à la péniche
+      const [ax, az] = line[i - 1];
+      const l = Math.hypot(x - ax, z - az);
+      const [tx, tz] = [(x - ax) / l, (z - az) / l];
+      for (let k = 0; k < 3; k++) {
+        const along = (rand() - 0.5) * 9;
+        const off = inner * (7.2 + (rand() - 0.5) * 3);
+        addDuck(kit, x + tx * along - tz * off, WATER_Y, z + tz * along + tx * off, rand() * 6.28, k === 0 && i % 3 === 0);
+      }
     }
     // péniches amarrées sur l'autre rive
     const far = ribbonEdges(line, CANAL_HALF - 3.4);
@@ -714,6 +724,12 @@ export class LilleVille {
     return m;
   }
 
+  /** Côté du canal tourné vers la piste : +1 à droite de l'axe (dans le sens de `CANAL`), −1 à gauche. */
+  private canalInner(): 1 | -1 {
+    const { left, right } = ribbonEdges(smoothLine(CANAL, 9), CANAL_HALF);
+    return this.lat(left[20][0], left[20][1]) > this.lat(right[20][0], right[20][1]) ? 1 : -1;
+  }
+
   /** La péniche en route : maillage à part et mise à jour sans allocation. */
   barge(material: THREE.Material): { mesh: THREE.Mesh; update(time: number): void } {
     const k = new PropKit();
@@ -721,28 +737,17 @@ export class LilleVille {
     const mesh = new THREE.Mesh(k.build(), material);
     k.dispose();
     mesh.name = 'peniche';
-    const pts = smoothLine(CANAL.slice(1, 12), 4);
-    const xz = new Float32Array(pts.length * 2);
-    pts.forEach(([x, z], i) => {
-      xz[i * 2] = x;
-      xz[i * 2 + 1] = z;
-    });
-    const n = pts.length - 1;
-    const SPEED = 2.2 / 4; // segments par seconde (2,2 m/s)
+    // Le canal est trop étroit pour virer : elle le descend d'un bout à l'autre, tous deux cachés de la piste par la ville,
+    // et reprend au nord. Un peu décalée vers le parc, elle laisse 2 m aux péniches amarrées en face.
+    const axis = smoothLine(CANAL, 12);
+    const lane = ribbonEdges(axis, 1)[this.canalInner() > 0 ? 'right' : 'left'];
+    const route = boatRoute(lane.slice(5, -2).map(([x, z]) => [x, z, 60] as const), { speed: 3, turn: 0.2, half: 9, open: true });
+    const pose: BoatPose = { x: 0, z: 0, yaw: 0 };
+    const START = 90; // au départ de la course, elle longe la Citadelle
     const update = (time: number): void => {
-      const u = (time * SPEED + n * 0.32) % n;
-      const i = Math.floor(u);
-      const f = u - i;
-      const dx = xz[i * 2 + 2] - xz[i * 2];
-      const dz = xz[i * 2 + 3] - xz[i * 2 + 1];
-      mesh.position.set(xz[i * 2] + dx * f, WATER_Y, xz[i * 2 + 1] + dz * f);
-      const a = Math.atan2(dx, dz);
-      // cap lissé sur le segment suivant
-      const j = Math.min(n - 1, i + 1);
-      let da = Math.atan2(xz[j * 2 + 2] - xz[j * 2], xz[j * 2 + 3] - xz[j * 2 + 1]) - a;
-      if (da > Math.PI) da -= Math.PI * 2;
-      else if (da < -Math.PI) da += Math.PI * 2;
-      mesh.rotation.y = a + da * f;
+      route.place(time + START, pose);
+      mesh.position.set(pose.x, WATER_Y, pose.z);
+      mesh.rotation.y = pose.yaw;
     };
     update(0);
     return { mesh, update };

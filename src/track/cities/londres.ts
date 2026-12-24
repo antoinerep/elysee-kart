@@ -24,6 +24,7 @@ import type { GroundHit, RampInfo, TrackCreateOptions } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { boatRoute, type BoatPose } from '../props/common/boatRoute';
 import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
@@ -310,22 +311,18 @@ export function createLondonTrack(): LondonTrack {
   // ------------------------------------------------------------------ Animations : bascules, Eye, bateau, bruine
   const [leaf1, leaf2] = decor.leaves;
   const boat = decor.boat;
-  const BOAT_X0 = 70;
-  const BOAT_X1 = 380;
-  const BOAT_SPEED = 4;
-  const boatPeriod = (2 * (BOAT_X1 - BOAT_X0)) / BOAT_SPEED;
+  // boucle à deux voies : cap est côté South Bank, retour côté City, vrais demi-tours de 12 m de rayon entre les bouées
+  const route = boatRoute([[70, -223, 12], [392, -223, 12], [392, -247, 12], [70, -247, 12]], { speed: 4, turn: 0.3, half: 7 });
+  const pose: BoatPose = { x: 0, z: 0, yaw: 0 };
   const update = (time: number): void => {
     state.angle = basculeAngleAt(time);
     leaf1.rotation.x = -state.angle;
     leaf2.rotation.x = -state.angle;
     decor.eye.rotation.z = time * 0.04;
-    const c = ((time % boatPeriod) + boatPeriod) % boatPeriod;
-    const half = boatPeriod / 2;
-    const u = c < half ? c / half : 2 - c / half;
-    const x = BOAT_X0 + (BOAT_X1 - BOAT_X0) * u;
-    boat.position.x = x;
-    boat.position.z = -231 + (c < half ? 6 : -6);
-    boat.rotation.y = c < half ? Math.PI / 2 : -Math.PI / 2;
+    route.place(time, pose);
+    boat.position.x = pose.x;
+    boat.position.z = pose.z;
+    boat.rotation.y = pose.yaw;
     decor.rain.update(time);
   };
   update(0);
