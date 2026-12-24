@@ -27,7 +27,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npx vitest run
       - run: npx vite build
         env:
           # Mesure d’audience GA4 / GTM (docs/ANALYTICS.md) : Settings → Secrets and variables → Actions → Variables.
@@ -43,8 +42,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  # Tous les tests unitaires, répartis sur six machines : aucun n'est sauté, et l'attente est celle du lot le plus long.
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        lot: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.lot }}/6
+  # Publie seulement si la compilation et les six lots de tests ont réussi.
   deploy:
-    needs: build
+    needs: [build, tests]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
