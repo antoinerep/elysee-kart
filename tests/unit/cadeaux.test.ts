@@ -187,8 +187,10 @@ describe('Fusée — tous les circuits, départ de partout', () => {
       const track = e.create!();
       const smp = getTrackSampler(track);
       const starts: { pos: Vector3; yaw: number; where: string }[] = [];
-      for (let s = 0; s < track.length; s += 45) {
-        const lat = (((s / 45) % 3) - 1) * track.roadHalfWidth * 0.7;
+      const every = Math.min(45, track.length / 20); // circuit court : au moins 20 départs
+      for (let i = 0; i < track.length / every; i++) {
+        const s = i * every;
+        const lat = ((i % 3) - 1) * track.roadHalfWidth * 0.7;
         const pos = smp.pointAt(s, lat, new Vector3());
         const tan = smp.tangentAt(s, new Vector3());
         if (!track.sampleGround(pos.x, pos.z)) continue;

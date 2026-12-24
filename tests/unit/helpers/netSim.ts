@@ -83,13 +83,18 @@ export interface SimOptions {
 const JERK = 0.05;
 const NEAR = 45;
 const CHARS = ['philippe', 'bardella'];
+/** Adversaires fixes selon la graine : le tirage du jeu change à chaque pilote ajouté, et la mesure avec lui. */
+const BOTS: Readonly<Record<number, string[]>> = {
+  1: ['hue', 'joly', 'dupontaignan', 'glucksmann', 'merkel', 'melenchon'],
+  2: ['sarkozy', 'merz', 'riner', 'poutou', 'lassalle', 'lepen'],
+};
 
 export function simulate(start: NetProfile, o: SimOptions): NetReport {
   let p = start;
   const rand = rng(o.seed);
   const bots = o.bots ?? 6;
   const deps = o.items ? { createBotBrain, createItemSystem: (ctx: Parameters<typeof createItemSystem>[0]) => createItemSystem(ctx, { seed: o.seed }) } : { createBotBrain };
-  const make = (a: string, b: string): RaceManager => new RaceManager(new Scene(), o.track(), { playerCharacterId: a, coPlayerCharacterIds: [b], difficulty: '150cc', bots, seed: o.seed, laps: 9 }, deps);
+  const make = (a: string, b: string): RaceManager => new RaceManager(new Scene(), o.track(), { playerCharacterId: a, coPlayerCharacterIds: [b], difficulty: '150cc', bots, opponentIds: BOTS[o.seed], seed: o.seed, laps: 9 }, deps);
   const host = make(CHARS[0], CHARS[1]);
   const client = make(CHARS[1], CHARS[0]);
 
