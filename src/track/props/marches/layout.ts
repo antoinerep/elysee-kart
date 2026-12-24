@@ -9,8 +9,10 @@ import { TrackSpline, type ControlPoint } from '../../TrackBuilder';
 export const MARCHES_ROAD_HALF_WIDTH = 8;
 export const MARCHES_WALL_HALF_WIDTH = 11;
 export const MARCHES_SAMPLES = 2000;
-/** Demi-largeurs roulables sans barrière : montée et épingles, élan des sauts, bras 4 (le plus étroit), élan du saut 3, sommet. */
-export const MARCHES_HALF = { climb: 6, run: 4.5, narrow: 3.5, run3: 5, top: 7 } as const;
+/** Demi-largeurs roulables sans barrière : S du bas, montée et sauts, passages étroits, bras 4 (le plus étroit), sommet. */
+export const MARCHES_HALF = { foot: 5.5, climb: 4.5, turn: 5, hairpin: 5.5, thin: 3.5, narrow: 2.6, ess: 2.9, swing: 3.1, flag: 5.5, top: 7 } as const;
+/** Plus petit écart entre deux portions (m) : les deux bras de l'épingle. */
+export const ARM_GAP = 20;
 /** Altitude du sommet (m). */
 export const MARCHES_TOP_Y = 26;
 /** Pente du toboggan. */
@@ -29,11 +31,22 @@ export interface JumpSpec {
   readonly launchUp: number;
 }
 export const JUMP_LENGTH = 6;
+/** Trous de 16,7 à 19,7 m : tous demandent environ 85 % de la vitesse du pilote le plus lent en 50cc. */
 export const JUMPS: readonly JumpSpec[] = [
-  { foot: [-5, 20], lip: [-11, 20], end: [-19, 20], half: MARCHES_HALF.run, height: 1.2, launchUp: 11 },
-  { foot: [-15, -20], lip: [-9, -20], end: [1, -20], half: MARCHES_HALF.run, height: 1.3, launchUp: 12 },
-  { foot: [-45, -60], lip: [-51, -60], end: [-63, -60], half: MARCHES_HALF.run3, height: 1.4, launchUp: 13 },
+  { foot: [60, 98], lip: [60, 92], end: [60, 75.3], half: MARCHES_HALF.climb, height: 1.2, launchUp: 11 },
+  { foot: [-8, 24], lip: [-14, 24], end: [-31.7, 24], half: MARCHES_HALF.thin, height: 1.3, launchUp: 12 },
+  { foot: [20, 0], lip: [26, 0], end: [44.7, 0], half: MARCHES_HALF.thin, height: 1.4, launchUp: 13 },
+  { foot: [14, -63], lip: [8, -63], end: [-11.7, -63], half: MARCHES_HALF.narrow, height: 1.5, launchUp: 13.5 },
 ];
+/** Balanciers du palais : pied au centre de la route, période (s), avance (part de période). Balayage latéral `reach` m, boule de rayon `radius`. */
+export const PENDULUMS: readonly { readonly at: Spot; readonly period: number; readonly phase: number }[] = [
+  { at: [-50, -60], period: 2.8, phase: 0 },
+  { at: [-73, -60], period: 2.8, phase: 0.66 },
+  { at: [-96, -60], period: 2.8, phase: 0.32 },
+];
+export const PENDULUM = { reach: 5, radius: 1.5, length: 11.5, pivot: 13 } as const;
+/** Planche au-dessus du vide : coupe l'épingle 1, du bras 2 au bras 3. */
+export const PLANK = { x: -69, half: 1.5, from: 20, to: 0 } as const;
 /** Vol final : tremplin doré, vide, puis haut du toboggan. */
 export const FLIGHT = { foot: [-150, -15] as Spot, lip: [-150, -8] as Spot, end: [-150, 40] as Spot, length: 7, height: 1.6, launchUp: 15 };
 
@@ -50,26 +63,45 @@ function plan(): Spot[] {
     const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / STEP);
     for (let i = 0; i < n; i++) out.push([x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n]);
   };
-  /** Arc de rayon 20, angles en degrés (x = cx + 20 cos, z = cz + 20 sin). */
-  const arc = (cx: number, cz: number, a0: number, a1: number): void => {
-    const n = Math.round((Math.abs(a1 - a0) * Math.PI * 20) / 180 / STEP);
+  /** Arc de centre (cx, cz), angles en degrés (x = cx + r cos, z = cz + r sin). */
+  const arc = (cx: number, cz: number, a0: number, a1: number, r = 20): void => {
+    const n = Math.round((Math.abs(a1 - a0) * Math.PI * r) / 180 / STEP);
     for (let i = 0; i < n; i++) {
       const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
-      out.push([cx + 20 * Math.cos(a), cz + 20 * Math.sin(a)]);
+      out.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]);
+    }
+  };
+  /** De (x0, z0) à (x1, z1), écart latéral en cosinus : `waves` = 1 pour un aller-retour de 2 × `amp`, 0,5 pour un décalage. */
+  const weave = (x0: number, z0: number, x1: number, z1: number, amp: number, waves: number): void => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.round(len / STEP);
+    for (let i = 0; i < n; i++) {
+      const f = i / n;
+      const w = amp * (1 - Math.cos(2 * Math.PI * waves * f));
+      out.push([x0 + (x1 - x0) * f - ((z1 - z0) / len) * w, z0 + (z1 - z0) * f + ((x1 - x0) / len) * w]);
     }
   };
   line(-60, 220, 40, 220);
   arc(40, 200, 90, 0);
-  for (let i = 0; i < 160 / STEP; i++) {
-    const d = i * STEP;
-    out.push([60 + 6 * (1 - Math.cos((2 * Math.PI * d) / 80)), 200 - d]);
-  }
-  arc(40, 40, 0, -90);
-  line(40, 20, -60, 20);
-  arc(-60, 0, 90, 270);
-  line(-60, -20, 40, -20);
-  arc(40, -40, 90, -90);
-  line(40, -60, -130, -60);
+  weave(60, 200, 60, 134, 6, 1); // S du bas : rayon 18
+  line(60, 134, 60, 42);
+  arc(42, 42, 0, -90, 18);
+  line(42, 24, -27, 24);
+  weave(-27, 24, -63, 24, 2, 0.5); // réception 2 en léger virage : z 24 → 20
+  line(-63, 20, -110, 20);
+  arc(-110, 10, 90, 270, 10); // l'épingle
+  line(-110, 0, -58, 0);
+  weave(-59, 0, -17, 0, -6, 1); // gauche-droite serré : rayon 8
+  line(-18, 0, 66, 0);
+  arc(66, -12, 90, 0, 12); // virage après la réception 3
+  line(78, -12, 78, -15);
+  weave(78, -15, 78, -51, 3.6, 1); // droite-gauche serré : rayon 10
+  arc(66, -51, 0, -90, 12);
+  line(66, -63, 52, -63);
+  weave(52, -63, 24, -63, 0.7, 1); // le plus étroit ondule : rayon 28
+  line(24, -63, -9, -63);
+  weave(-9, -63, -39, -63, -1.5, 0.5); // réception 4 en léger virage : z −63 → −60
+  line(-39, -60, -130, -60);
   arc(-130, -40, 270, 180);
   line(-150, -40, -150, 200);
   arc(-130, 200, 180, 90);
@@ -82,7 +114,7 @@ export interface MarchesLayout {
   readonly length: number;
   /** Abscisse de la spline au point (x, z). */
   sAt(p: Spot): number;
-  /** Pied, lèvre et fin du trou des trois sauts, puis du vol. */
+  /** Pied, lèvre et fin du trou des quatre sauts, puis du vol. */
   readonly gaps: readonly { readonly foot: number; readonly lip: number; readonly end: number }[];
   /** La route sans barrière va de `voidFrom` à la lèvre du vol ; les murets s'arrêtent à `funnelFrom`. */
   readonly funnelFrom: number;
@@ -122,15 +154,18 @@ export function buildMarchesLayout(): MarchesLayout {
   const knots: ReadonlyArray<readonly [number, number]> = [
     [0, 0],
     [near([60, 200]), 0],
-    [near([60, 40]), 10],
-    [near([40, 20]), 11.5],
-    [near([2, 20]), 14.5],
-    [near([-60, 20]), 14.5],
-    [near([-60, -20]), 17],
-    [near([-21, -20]), 20],
-    [near([40, -20]), 20],
-    [near([40, -60]), 22.5],
-    [near([-30, -60]), MARCHES_TOP_Y],
+    [near([60, 126]), 8],
+    [near([60, 55]), 8],
+    [near([20, 24]), 12],
+    [near([-60, 20]), 12],
+    [near([-60, 0]), 14.5],
+    [near([4, 0]), 18],
+    [near([65, 0]), 18],
+    [near([66, -63]), 22],
+    [near([24, -63]), 23],
+    [near([-32, -62.3]), 23],
+    [near([-52, -60]), 24],
+    [near([-100, -60]), MARCHES_TOP_Y],
     [near([-150, 0]), MARCHES_TOP_Y],
     [near([-150, 32]), SLIDE_GRADE * 168],
     [near([-150, 200]), 0],
@@ -168,34 +203,44 @@ export function buildMarchesLayout(): MarchesLayout {
   const v = new THREE.Vector3();
   const sAt = ([x, z]: Spot): number => spline.project(v.set(x, 0, z)).t * L;
   const gaps = [...JUMPS, FLIGHT].map((j) => ({ foot: sAt(j.foot), lip: sAt(j.lip), end: sAt(j.end) }));
-  const [g1, g2, g3, fly] = gaps;
+  const [g1, , g3, g4, fly] = gaps;
   const funnelFrom = sAt([60, 200]);
   const voidFrom = funnelFrom + 14;
   const H = MARCHES_HALF;
   const R = MARCHES_ROAD_HALF_WIDTH;
-  const turn1 = sAt([40, 20]);
-  const hair2 = sAt([40, -60]);
-  const narrowEnd = sAt([-30, -60]);
-  const hair1 = sAt([-60, -20]);
-  // Largeurs : palier, puis raccord d'au moins 10 m.
+  // Largeurs : palier, puis raccord d'environ 10 m.
   const w: ReadonlyArray<readonly [number, number]> = [
     [0, R],
     [funnelFrom, R],
-    [voidFrom, H.climb],
-    [turn1, H.climb],
-    [turn1 + 12, H.run],
-    [g1.lip, H.run],
-    [g1.lip + 10, H.climb],
-    [hair1, H.climb],
-    [hair1 + 12, H.run],
-    [g2.lip, H.run],
-    [g2.end, H.climb],
-    [hair2, H.climb],
-    [hair2 + 12, H.narrow],
-    [narrowEnd - 2, H.narrow],
-    [narrowEnd + 8, H.run3],
-    [g3.lip, H.run3],
-    [g3.end, H.top],
+    [voidFrom, H.foot],
+    [voidFrom + 30, H.foot],
+    [voidFrom + 45, H.climb],
+    [g1.end + 10, H.climb],
+    [g1.end + 22, H.turn],
+    [sAt([40, 24]), H.turn],
+    [sAt([30, 24]), H.climb],
+    [sAt([8, 24]), H.thin],
+        [sAt([-58, 20]), H.thin],
+    [sAt([-72, 20]), H.hairpin],
+    [sAt([-66, 0]), H.hairpin],
+    [sAt([-51, -5]), H.narrow],
+    [sAt([-12, 0]), H.narrow],
+    [sAt([0, 0]), H.thin],
+    [g3.end, H.thin],
+    [g3.end + 10, H.climb],
+    [sAt([78, -16]), H.climb],
+    [sAt([85.2, -28]), H.ess],
+    [sAt([78, -46]), H.ess],
+    [sAt([72, -61.4]), H.climb],
+    [sAt([56, -63]), H.climb],
+    [sAt([40, -63]), H.narrow],
+    [g4.end, H.narrow],
+    [g4.end + 6, H.thin],
+    [sAt([-40, -60]), H.swing],
+    [sAt([-99, -60]), H.swing],
+    [sAt([-107, -60]), H.flag],
+    [sAt([-120, -60]), H.flag],
+    [sAt([-130, -60]), H.top],
     [fly.lip, H.top],
     [fly.end, R],
     [L, R],
@@ -212,7 +257,7 @@ export function buildMarchesLayout(): MarchesLayout {
   const W = MARCHES_WALL_HALF_WIDTH;
   const ground = (s: number): number => {
     if (s <= funnelFrom || s >= fly.end) return W;
-    if (s < voidFrom) return W + ((H.climb - W) * (s - funnelFrom)) / (voidFrom - funnelFrom);
+    if (s < voidFrom) return W + ((H.foot - W) * (s - funnelFrom)) / (voidFrom - funnelFrom);
     for (let k = 0; k < gaps.length; k++) if (s > gaps[k].lip && s < gaps[k].end) return -1;
     return half(s);
   };
@@ -227,9 +272,14 @@ export function buildMarchesLayout(): MarchesLayout {
     slideEnd: sAt([-150, 200]),
     turns: [
       turn([40, 220], [60, 200], -1),
-      turn([60, 40], [40, 20], -1),
-      turn([-60, 20], [-60, -20], 1),
-      turn([40, -20], [40, -60], -1),
+      turn([60, 42], [42, 24], -1),
+      turn([-110, 20], [-110, 0], 1),
+      turn([-58, 0], [-48.5, -6], -1),
+      turn([-48.5, -6], [-27.5, -6], 1),
+      turn([66, 0], [78, -12], -1),
+      turn([78, -15], [81.6, -24], 1),
+      turn([81.6, -24], [81.6, -42], -1),
+      turn([78, -51], [66, -63], -1),
       turn([-130, -60], [-150, -40], -1),
       turn([-150, 200], [-130, 220], -1),
     ],

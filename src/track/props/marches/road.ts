@@ -4,7 +4,8 @@
  */
 import * as THREE from 'three';
 import { GeometryBatch, type TrackSpline } from '../../TrackBuilder';
-import { MARCHES_ROAD_HALF_WIDTH, MARCHES_WALL_HALF_WIDTH, type MarchesLayout } from './layout';
+import { buildPlank } from './plank';
+import { PLANK, MARCHES_ROAD_HALF_WIDTH, MARCHES_WALL_HALF_WIDTH, type MarchesLayout } from './layout';
 
 const C = (hex: number): THREE.Color => new THREE.Color(hex);
 /** Palette : clair contre foncé partout, jamais rouge contre vert (daltonisme). */
@@ -46,7 +47,7 @@ export function buildRoad(spline: TrackSpline, lay: MarchesLayout): RoadGeometry
   const W = MARCHES_WALL_HALF_WIDTH;
   const deck = new GeometryBatch();
   const solid = new GeometryBatch();
-  const [g1, g2, g3, fly] = lay.gaps;
+  const fly = lay.gaps[lay.gaps.length - 1];
   const p = new THREE.Vector3();
   const t = new THREE.Vector3();
   const r = new THREE.Vector3();
@@ -67,13 +68,7 @@ export function buildRoad(spline: TrackSpline, lay: MarchesLayout): RoadGeometry
 
   const safe = (s: number): boolean => s < lay.voidFrom || s > fly.end;
   // Portions pleines entre deux trous, dans l'ordre du tour (la dernière passe par la ligne).
-  const solids: ReadonlyArray<readonly [number, number]> = [
-    [0, g1.lip],
-    [g1.end, g2.lip],
-    [g2.end, g3.lip],
-    [g3.end, fly.lip],
-    [fly.end, L],
-  ];
+  const solids = [...lay.gaps, { lip: L }].map((g, i) => [i ? lay.gaps[i - 1].end : 0, g.lip] as const);
   for (const [from, to] of solids) {
     const n = Math.max(1, Math.round(to - from));
     for (let i = 0; i < n; i++) {
@@ -139,6 +134,8 @@ export function buildRoad(spline: TrackSpline, lay: MarchesLayout): RoadGeometry
     strip(deck, g.end, g.end + 1.6, -w, w, -w1, w1, EDGE_UP + 0.02, k.white);
   }
 
+  buildPlank(deck, spline, lay);
+
   // Tremplins : bandes claires et foncées ; doré pour le vol.
   for (const ramp of spline.ramps) {
     const golden = ramp.info.glide !== undefined;
@@ -186,6 +183,17 @@ export function buildRoad(spline: TrackSpline, lay: MarchesLayout): RoadGeometry
     const c = g === fly ? k.gold : k.white;
     for (const d of [30, 23, 16, 9]) if (g !== fly || d < 20) ahead(g.foot - d, lay.half(g.foot - d) - 1.4, c);
   }
-  for (const v of lay.turns) for (const d of [27, 16]) aside(v.from - d, v.side, lay.half(v.from - d) - 1.6);
+  // Jamais dans le virage précédent ni sur un trou : dans un enchaînement, chaque flèche annonce un seul virage.
+  lay.turns.forEach((v, i) => {
+    for (const d of [27, 16]) {
+      const s = v.from - d;
+      const clear = i === 0 || s > lay.turns[i - 1].to + 1;
+      if (clear && !lay.gaps.some((g) => s < g.end + 2 && s + 7 > g.foot)) aside(s, v.side, lay.half(s) - 1.6);
+    }
+  });
+  // Entrée de la planche : flèche dorée au bord, vers le vide.
+  const enter = lay.sAt([PLANK.x, PLANK.from]);
+  const rim = lay.half(enter) - EDGE_WIDTH;
+  paint(enter, [[-1.3, rim - 1.6], [1.3, rim - 1.6], [0, rim]], k.gold);
   return { terrain: deck.build(), structures: solid.build() };
 }

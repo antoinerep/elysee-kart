@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GeometryBatch, createToonMaterial, mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { DECK_THICKNESS, MA } from './road';
-import type { MarchesLayout } from './layout';
+import { PENDULUMS, PLANK, type MarchesLayout } from './layout';
 
 /** Niveau de la mer de nuages : toujours 6 m au moins sous la route, volutes comprises. */
 export const CLOUD_SEA_Y = -14;
@@ -22,7 +22,7 @@ const white = C(MA.white);
 const gold = C(MA.gold);
 const post = C(0x5b6480);
 
-type Sign = 'left' | 'right' | 'jump' | 'fly' | 'narrow';
+type Sign = 'left' | 'right' | 'jump' | 'fly' | 'narrow' | 'swing' | 'plank';
 type Poly = ReadonlyArray<readonly [number, number]>;
 /** Dessins blancs sur fond bleu nuit, dans un panneau de 3,2 × 2,4 m (x vers la droite du pilote, y vers le haut). */
 const SYMBOLS: Record<Exclude<Sign, 'left' | 'right'>, readonly Poly[]> = {
@@ -41,6 +41,21 @@ const SYMBOLS: Record<Exclude<Sign, 'left' | 'right'>, readonly Poly[]> = {
     [[-1.0, 0.05], [-0.85, 0.05], [0, -0.7], [-0.08, -0.8]],
     [[1.0, 0.05], [0.85, 0.05], [0, -0.7], [0.08, -0.8]],
     [[-0.3, -0.95], [0.3, -0.95], [0.3, -0.6], [-0.3, -0.6]],
+  ],
+  // Un poids au bout d'une tige, et les deux sens du mouvement.
+  swing: [
+    [[-0.7, 0.8], [0.7, 0.8], [0.7, 1], [-0.7, 1]],
+    [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.8], [-0.1, 0.8]],
+    [[-0.4, -0.35], [0, -0.85], [0.4, -0.35], [0, 0.1]],
+    [[-0.7, 0.0], [-0.7, -0.8], [-1.3, -0.4]],
+    [[0.7, 0.0], [0.7, -0.8], [1.3, -0.4]],
+  ],
+  // Deux bords, une planche mince entre les deux, une flèche.
+  plank: [
+    [[-1.35, -0.95], [1.35, -0.95], [1.35, -0.6], [-1.35, -0.6]],
+    [[-1.35, 0.6], [1.35, 0.6], [1.35, 0.95], [-1.35, 0.95]],
+    [[-0.18, -0.6], [0.18, -0.6], [0.18, 0.05], [-0.18, 0.05]],
+    [[-0.5, 0.05], [0.5, 0.05], [0, 0.5]],
   ],
   // Les bords se rapprochent.
   narrow: [
@@ -65,6 +80,7 @@ export interface MarchesDecor {
 /** `flags` : abscisses des drapeaux (m). */
 export function buildMarchesDecor(track: BuiltTrack, lay: MarchesLayout, flags: readonly number[]): MarchesDecor {
   const spline = track.spline;
+  const fly = lay.gaps[lay.gaps.length - 1];
   const p = new THREE.Vector3();
   const t = new THREE.Vector3();
   const r = new THREE.Vector3();
@@ -106,20 +122,26 @@ export function buildMarchesDecor(track: BuiltTrack, lay: MarchesLayout, flags: 
   };
   for (const v of lay.turns) {
     const kind = v.side < 0 ? 'left' : 'right';
-    const inSafe = v.from < lay.voidFrom - 20 || v.from > lay.gaps[3].end;
+    const inSafe = v.from < lay.voidFrom - 20 || v.from > fly.end;
     const len = v.to - v.from;
-    const count = Math.max(3, Math.round(len / 11));
+    const count = len < 26 ? 2 : Math.max(3, Math.round(len / 11));
     for (let i = 0; i < count; i++) {
       const s = v.from + (len * (i + 0.6)) / count;
       sign(kind, s, -v.side * (inSafe ? track.wallHalfWidth + 2.4 : lay.half(s) + 2.6), 26);
     }
   }
-  lay.gaps.forEach((g, i) => {
-    const s = g.foot - (i < 3 ? 34 : 14);
-    for (const sg of [-1, 1]) sign(i < 3 ? 'jump' : 'fly', s, sg * (lay.half(s) + 2.3), 20);
+  lay.gaps.forEach((g) => {
+    const s = g.foot - (g !== fly ? 32 : 14);
+    for (const sg of [-1, 1]) sign(g !== fly ? 'jump' : 'fly', s, sg * (lay.half(s) + 2.3), 20);
   });
-  const narrow = lay.turns[3].to - 6;
+  const narrow = lay.turns[8].to - 6;
   sign('narrow', narrow, lay.half(narrow) + 2.6, 18);
+  // Balanciers : annoncés 34 m avant le premier.
+  const swing = lay.sAt(PENDULUMS[0].at) - 34;
+  sign('swing', swing, lay.half(swing) + 2.3, 18);
+  // Planche : panneau juste après l'entrée, pour ne pas la cacher.
+  const plank = lay.sAt([PLANK.x - 5, 20]);
+  sign('plank', plank, lay.half(plank) + 2.3, 26);
 
   // ------------------------------------------------------------------ Drapeaux : lignes et mâts fixes, toiles animées
   const bases: { pos: THREE.Vector3; out: THREE.Vector3; quat: THREE.Quaternion }[] = [];
@@ -190,7 +212,6 @@ export function buildMarchesDecor(track: BuiltTrack, lay: MarchesLayout, flags: 
 
   // ------------------------------------------------------------------ Bornes claires, juste hors de la route
   const studs: THREE.Matrix4[] = [];
-  const [, , , fly] = lay.gaps;
   for (let s = lay.voidFrom; s < fly.lip; s += 5) {
     if (lay.ground(s) < 0 || lay.ground(s + 1) < 0) continue;
     spline.frameAt(s, p, t, r);

@@ -444,7 +444,7 @@ export class TrackSpline {
 
   private memo = 0;
   private readonly window = 48;
-  private readonly localAcceptSq: number;
+  private localAcceptSq: number;
   // Résultat de `locate` (scratch)
   private segA = 0;
   private segF = 0;
@@ -506,6 +506,14 @@ export class TrackSpline {
       this.tz[i] = dz / h;
       this.grade[i] = (this.py[b] - this.py[a]) / h;
     }
+  }
+
+  /**
+   * Circuit aux portions proches (épingles serrées) : la recherche locale n'est crue qu'à moins de `r` m de l'axe, sinon tout
+   * le tracé est revu. `r` = la moitié de l'écart entre portions garantit la bonne portion.
+   */
+  trustWithin(r: number): void {
+    this.localAcceptSq = r * r;
   }
 
   /** Ramène une différence d'abscisse dans [-L/2, L/2). */

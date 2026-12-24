@@ -1,6 +1,6 @@
 # Circuit très dur : « Les Marches du pouvoir »
 
-Fiche de conception du 24 décembre 2026. **Proposition : rien n'est construit ni testé en jeu.**
+Fiche de conception du 24 décembre 2026. **Le tracé nu est construit** et a été durci après l'essai du PO (« pas assez dur »). **La partie 0 donne les chiffres réels et remplace les parties 3, 5.1 et 8.5 quand elles disent autre chose.**
 
 Comment lire les chiffres :
 - **[V] Vérifié** : lu dans le code à jour.
@@ -8,6 +8,67 @@ Comment lire les chiffres :
 - **[S] Supposé** : choix ou estimation à confirmer en jouant.
 
 Demande du PO : « fais une carte très dure, par exemple une carte qui monte étroite sans barrière qui serpente, avec des sauts, si on tombe on retourne au début de la course ».
+
+---
+
+## 0. Tracé construit, version durcie
+
+Chiffres mesurés par `tests/unit/track-marches.test.ts`, sauf mention contraire. Code : `src/track/props/marches/`.
+
+### 0.1 Difficulté mesurée
+
+Pilote simulé « humain moyen » (`tests/unit/helpers/humanPilot.ts`) : 0,25 s de retard, ligne tenue à 0,035 s de route près (0,8 m à 80 km/h réels), freinage à 0,15 s près, vitesse de virage à 12 % près. Tirages fixes, mêmes erreurs avant et après. Il est seul en piste, sans objet, et ne prend jamais la planche.
+
+| Chutes par tour | 50cc | 100cc | 150cc | Élysée |
+|---|---:|---:|---:|---:|
+| Avant, 20 tours | 0 | 0 | 0 | 0,10 |
+| Après, 20 tours | 0,40 | 0,30 | 1,40 | 1,75 |
+| Avant, 100 tours | 0 | 0 | 0 | 0,09 |
+| **Après, 100 tours** | **0,28** | **0,84** | **1,57** | **2,47** |
+| Cible | 0,5 | 1 | 1,5 | 2 |
+
+Vingt tours ne suffisent pas à trancher : le hasard y pèse trop. Se fier aux 100 tours. Le 50cc reste sous la cible, l'Élysée la dépasse. Ce pilote n'est pas un joueur : seul l'essai du PO dira si c'est juste.
+
+Un pilote parfait ne tombe jamais (4 cylindrées, tous les gabarits, miroir compris). Tour sans chute : 59 à 62 s en 50cc, 54 à 56 s en 100cc, 50 à 52 s en 150cc, 47 à 49 s en Élysée.
+
+### 0.2 Tracé
+
+1 342 m, 26 m de montée, pente de 12 % au plus, rayon minimal 8,2 m, 20 m entre les deux bras de l'épingle. Départ et premier virage inchangés : 16 m de large, rayon 20.
+
+| s | Passage | Largeur | Ce qui le rend difficile |
+|---:|---|---:|---|
+| 145 → 197 | S du bas | 11 → 9 m | Rayon 18, premier vide |
+| 245 → 262 | **Saut 1** | 9 m | Trou de 16,7 m, puis virage à gauche |
+| 379 → 397 | **Saut 2** | 7 m | Trou de 17,7 m, réception en léger virage |
+| 440 → 560 | **Épingle** | 11 m | Rayon 10 : il faut freiner ; ou la planche |
+| 560 → 610 | **Gauche-droite** | 5,2 m | Rayon 8, sur la partie la plus étroite |
+| 651 → 669 | **Saut 3** | 7 m | Trou de 18,7 m ; virage de rayon 12 juste après la réception |
+| 715 → 760 | **Droite-gauche** | 5,8 m | Entre deux virages à gauche |
+| 780 → 820 | Passage étroit | 5,2 m | La route ondule jusqu'au tremplin |
+| 829 → 849 | **Saut 4** | 5,2 m | Trou de 19,7 m, réception de 7 m en léger virage |
+| 885 → 935 | **Trois balanciers** | 6,2 m | Voir 0.4 |
+| 1031 → 1079 | Vol, puis toboggan | 14 à 16 m | Récompense, inchangé |
+
+Drapeaux : après le saut 1, à l'épingle, après le saut 3, après les balanciers. Repartir à l'arrêt du départ ou de n'importe lequel permet toujours de finir le tour.
+
+### 0.3 Sauts
+
+Chaque saut demande **84 à 85 % de la vitesse du pilote le plus lent en 50cc** (18,2 à 18,4 m/s ; avant : 9,6 à 12,5). Il se rate à 75 % et passe à 90 %. L'élan ne fait donc tomber que ceux qui ont trop freiné ; dans les cylindrées rapides, c'est la trajectoire qui compte. Écart de cap toléré, du 50cc à l'Élysée : 15 → 13° au saut 1, 12 → 10° au saut 2, 12 → 12° au saut 3, 10 → 9° au saut 4.
+
+**Référendum et Grève sont retirés des objets de ce circuit** : un rival ralenti juste avant un tremplin tomberait à coup sûr. Restent Coalition Boost, Bouclier et Langue de Bois.
+
+### 0.4 Balanciers
+
+Trois boules dorées de 3 m de large, une toutes les 23 m. Aller-retour en 2,8 s, décalées comme une vague. Position calculée sur le temps de course seul : même rythme pour tous, à chaque tour. Une ombre ronde suit la boule au sol, deux damiers marquent le couloir. Attente la plus longue avant un passage libre : 0,45 s. La toucher pousse dans son sens, donc vers le bord.
+
+### 0.5 Planche
+
+3 m de large au-dessus du vide, à droite avant l'épingle, annoncée par une flèche dorée au sol et un panneau. Gain sur l'épingle, pour un pilote qui la réussit : 3,2 s en 50cc, 2,7 s en 100cc, 2,2 s en 150cc, 1,9 s en Élysée. Elle n'est pas déclarée dans `TrackData.shortcuts` : les bots l'ignorent, et elle n'apparaît pas sur la minicarte.
+
+### 0.6 Pas fait
+
+- **Dévers vers le vide** : dans ce moteur, une route penchée ne tire pas le kart sur le côté, et elle ajoute même de l'adhérence. Il aurait été seulement visuel.
+- **Bots** : pas encore adaptés à ce tracé.
 
 ---
 
@@ -412,7 +473,7 @@ Quand ce sera construit, ces valeurs seront à reprendre dans `DESIGN.md`.
 
 1. Rayon ≥ 19,5 m, pente ≤ 12,5 %, écart entre portions ≥ 34 m, aucun croisement. **Le test de « La Chambre » exige 22 m de rayon [V] : ce circuit a sa propre limite.**
 2. De s 131 à 891, aucun mur ni sol au-delà de `h(s)` + 0,1 m.
-3. Le pilote le plus lent en 50cc passe les 3 sauts, avec et sans Référendum. À 1 m/s sous la vitesse minimale, il tombe.
+3. Le pilote le plus lent en 50cc rate chaque saut à 75 % de sa vitesse et le passe à 90 % (mis à jour : partie 0.3).
 4. Un kart à 1,3 m sous le bord ne remonte jamais sur la route.
 5. Après une chute : s = 6 ± 1 m, tour inchangé, aucun tour gagné, commandes rendues en 2,5 ± 0,1 s, aucun choc pendant 3 s.
 6. La 4e chute, ou une chute provoquée, ramène au dernier drapeau.
