@@ -5,7 +5,7 @@ import { RELAIS_TEXTS } from './relaisTexts';
 import { CONJ_TEXTS } from '../conjugaison/texts';
 
 export const GAME_TITLE = 'Élysée Kart';
-export const GAME_VERSION_LABEL = 'v0.9';
+export const GAME_VERSION_LABEL = 'v0.10';
 export const GAME_SUBTITLE = t('title.subtitle');
 export const BACK_LABEL = t('ui.backArrow');
 
