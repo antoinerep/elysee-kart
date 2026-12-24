@@ -111,8 +111,19 @@ Trystero 0.27 livre les messages binaires en `Uint8Array` ; le code n'acceptait 
 ## Absence et retour en course
 - **Hôte muet** : à `NET_TIMEOUT` (7 s), l'invité regarde si la liaison tient encore (`NetTransport.alive`). Liaison perdue (plantage, réseau) : « Dissolution ! » aussitôt. Liaison ouverte (page figée) : « Hôte muet… », attente de `NET_HOST_GRACE` (20 s) au plus. Par le relais, rien ne distingue les deux cas : pas d'attente.
 - **Invité disparu** : un stagiaire prend le volant après le même délai qu'avant. S'il revient dans la même page en moins de `NET_RESUME_MAX` (60 s), il reprend son kart là où il est ; plus tard, il regarde le stagiaire finir. Son `hello` porte la graine de la course (`race`, facultatif). Pas de reprise après un retour voulu au salon, une exclusion ou un remplacement pour inactivité.
+- **Place réservée** : dans un salon plein, la place (ou les deux) d'un joueur coupé en pleine course compte comme occupée pendant `NET_RESUME_MAX`, y compris dans la liste publique. Après, elle est libre.
 - **Réseau coupé sur ce poste** (`navigator.onLine` faux) : l'invité ne déclare pas l'hôte parti tant que la coupure dure, dans la limite ci-dessus.
 - Tests : `tests/unit/net-return.test.ts`, `tests/e2e/online-return.spec.ts`.
+
+## Reprise après rechargement
+Page d'un invité rechargée ou tuée (iPhone à court de mémoire) : au chargement, « Reprendre la partie » ou « Non merci ». Code : `src/net/resumeMemo.ts`, `NetSession.resumeSeat`, `HostRaceDriver.claim`, `ClientRaceDriver.joinAt`.
+- **Clé** : 128 bits (`crypto.getRandomValues`), une par poste et par salon, créée par l'hôte et envoyée à ce poste seul (`{t:'seat', key}`). Jamais dans l'état du salon ni le journal. L'invité ne la renvoie qu'à l'identifiant d'hôte mémorisé. Effacée quand la session se termine (départ voulu, exclusion, salon fermé) ou sur « Non merci ».
+- **Mémoire** : `sessionStorage`, qui suit l'onglet (un second onglet ne propose pas la place du premier). Exception : jeu lancé depuis l'écran d'accueil d'un iPhone (`navigator.standalone`), fenêtre unique dont le `sessionStorage` disparaît à la fermeture : `localStorage`. Signe de vie toutes les `NET_RESUME_STAMP` (5 s) ; expire `NET_RESUME_MAX` (60 s) après le dernier.
+- **Échange** : `hello` avec `seat` (la clé) → l'hôte remplace l'ancienne place, même pas encore déclarée partie, et répond `{t:'seat', key, as}` (`race`, `late`, `done`, `lobby`). Pour `race`, suit un `start` avec les poses actuelles et `now: {time, wait, fin}`. Le stagiaire garde le volant pendant le chargement ; l'invité envoie `{t:'here'}` quand sa course tourne, puis le retour suit le mécanisme ci-dessus.
+- **Refus** : clé inconnue → `refused`. L'hôte oublie une clé `NET_SEAT_KEY_KEEP` (600 s) après le départ. Hôte introuvable en `NET_RESUME_WAIT` (30 s) : « Salon introuvable », retour au menu.
+- **Protocole inchangé (17)** : seulement des messages et des champs facultatifs en plus. Un hôte ou un invité sans cette fonction les ignore ; aucun format binaire ne change.
+- **Limites** : l'hôte qui recharge ferme toujours le salon. Un pouvoir posé avant le rechargement (flaque, avion) n'est pas redessiné ; ses effets restent justes. Course reprise = aucun record.
+- Tests : `tests/unit/net-reprise.test.ts`, `tests/e2e/online-reprise.spec.ts`.
 
 ## Pause
 - **Règles** (`src/net/pause.ts`, `PauseRules`, chez l'hôte) : tout joueur encore en course fige la course de tous ; seuls lui et l'hôte la reprennent ; reprise automatique à `NET_PAUSE_MAX` (120 s) ou dès qu'il part ; `NET_PAUSE_LIMIT` (3) pauses par poste et par course. Refus pendant les feux, après l'arrivée du poste, à la limite : le menu s'ouvre par-dessus la course qui continue.

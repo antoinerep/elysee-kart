@@ -118,6 +118,14 @@ export class PauseRules {
     this.goAt = 0;
   }
 
+  /** Le poste `from` est revenu sous l'identifiant `to` : ses pauses restent comptées. */
+  rename(from: string, to: string): void {
+    const n = this.used.get(from);
+    if (n === undefined) return;
+    this.used.delete(from);
+    this.used.set(to, n);
+  }
+
   /** Demande du poste `peer` ; `kart` : son premier kart encore en course (-1 = aucun). `null` = accordée. */
   request(peer: string, kart: number, phase: RaceContext['phase'], now: number): PauseRefusal | null {
     this.tick(now);

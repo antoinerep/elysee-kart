@@ -15,6 +15,7 @@ import { TRACK_REGISTRY, VARIANT_LABELS, trackVariants } from './track/registry'
 import type { HazardLookup } from './ui/Minimap';
 import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
 import type { LobbyUI } from './net/LobbyUI';
+import { loadMemo } from './net/resumeMemo';
 import { roomFromUrl } from './net/roomCode';
 import { lazy } from './core/chunks';
 import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost/share';
@@ -291,7 +292,11 @@ game.menus.onOnline = () => {
   });
 };
 game.covers.push(() => !!lobby?.open);
-if (roomFromUrl(location.href)) void withLobby((l) => void l.joinFromUrl());
+// Page rechargée en pleine partie : reprise proposée (docs/ONLINE.md). Le lien d'un autre salon passe avant.
+const invited = roomFromUrl(location.href);
+const memo = loadMemo(Date.now());
+if (memo && (!invited || invited === memo.code)) void withLobby((l) => l.offerResume(memo));
+else if (invited) void withLobby((l) => void l.joinFromUrl());
 // Arrêt brutal de la course précédente (souvent la mémoire d'un téléphone) : compté, avec le circuit et le mode.
 try {
   const crash = takeCrash(localStorage, Date.now());

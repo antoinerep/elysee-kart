@@ -754,6 +754,11 @@ export const NET_STALL_MIN = 1;
 export const NET_HOST_GRACE = 20;
 /** Invité disparu puis revenu dans la même course : il reprend son kart au stagiaire pendant NET_RESUME_MAX s. */
 export const NET_RESUME_MAX = 60;
+/** Page rechargée : l'invité note un signe de vie toutes les NET_RESUME_STAMP s, puis cherche son hôte NET_RESUME_WAIT s au plus. */
+export const NET_RESUME_STAMP = 5;
+export const NET_RESUME_WAIT = 30;
+/** L'hôte reconnaît encore la clé d'un poste parti depuis NET_SEAT_KEY_KEEP s (retour au salon ; le kart, lui, suit NET_RESUME_MAX). */
+export const NET_SEAT_KEY_KEEP = 600;
 /** L'hôte attend au plus NET_CITY_WAIT s les postes qui téléchargent encore la ville, puis lance la course sans eux. */
 export const NET_CITY_WAIT = 20;
 /** Départ synchronisé : feux lancés NET_START_DELAY s après l'ordre de l'hôte (horloge de l'hôte). */

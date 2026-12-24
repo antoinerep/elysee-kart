@@ -251,6 +251,8 @@ interface RemotePeer {
 
 /** Retour d'un poste : il reconduit, un stagiaire garde son kart (`late`), il est déjà arrivé (`done`), ou rien à reprendre. */
 export type ResumeResult = 'back' | 'late' | 'done' | 'none';
+/** Page rechargée : son kart l'attend (`race`), un stagiaire le garde, sa course est finie, ou rien à reprendre. */
+export type ClaimResult = 'race' | 'late' | 'done' | 'none';
 
 export class HostRaceDriver implements NetRaceDriver {
   readonly role = 'host' as const;
@@ -357,11 +359,50 @@ export class HostRaceDriver implements NetRaceDriver {
     return n > 0 ? n : -1;
   }
 
+  private inTime(peer: RemotePeer): boolean {
+    return this.freeze.raceNow() - peer.leftAt <= NET_RESUME_MAX * 1000;
+  }
+
+  /** Ce poste disparu peut-il encore revenir dans la course ? (sa place dans le salon lui est réservée) */
+  canReturn(peerId: string): boolean {
+    const peer = this.peerOf(peerId);
+    return !!peer && peer.left && !peer.quit && this.inTime(peer);
+  }
+
+  /**
+   * Page rechargée : le poste `from` revient sous l'identifiant `to`. Les stagiaires gardent le volant jusqu'à `peerBack`,
+   * le temps qu'il charge la course ; le délai de reprise repart.
+   */
+  claim(from: string, to: string): ClaimResult {
+    const peer = this.peerOf(from);
+    if (!peer || peer.quit) return 'none';
+    const open = this.race.phase !== 'finished' && this.race.playerFinishTime < 0;
+    let racing = false;
+    let mine = false;
+    for (const rh of peer.karts) {
+      if (this.race.racers[rh.id].finished) continue;
+      racing = true;
+      if (!rh.idle) mine = true;
+    }
+    if (!open || !racing) return 'done';
+    if (!mine || !this.inTime(peer)) return 'late';
+    peer.peerId = to;
+    peer.left = false;
+    peer.leftAt = this.freeze.raceNow();
+    for (const rh of peer.karts) {
+      rh.peerId = to;
+      // La nouvelle page recommence ses ticks à 1.
+      rh.lastQueuedTick = -1;
+      rh.ack = 0;
+    }
+    return 'race';
+  }
+
   /** Un poste disparu est revenu : il reprend ses karts là où le stagiaire les a menés (NET_RESUME_MAX s au plus). */
   peerBack(peerId: string): ResumeResult {
     const peer = this.peerOf(peerId);
     if (!peer || peer.quit) return 'none';
-    const inTime = this.freeze.raceNow() - peer.leftAt <= NET_RESUME_MAX * 1000;
+    const inTime = this.inTime(peer);
     peer.left = false; // au pire, il regarde la fin de la course
     if (this.resultsSent) this.sendResults(peerId);
     let res: ResumeResult = 'done';
@@ -761,6 +802,23 @@ export class ClientRaceDriver implements NetRaceDriver {
   /** Id global du joueur local J1 (compatibilité). */
   get me(): number {
     return this.mine[0];
+  }
+
+  /**
+   * Course prise en route (page rechargée) : `time` = temps de course de l'hôte, `finishes` = temps des arrivés (0 = roule).
+   * Un stagiaire conduit mes karts jusqu'à ce que l'hôte me les rende : interpolés d'ici là.
+   */
+  joinAt(time: number, finishes: readonly number[]): void {
+    const race = this.race;
+    race.ctx.raceTime = time;
+    if (time >= 0) race.ctx.phase = 'racing';
+    for (const g of this.mine) this.latest[g].flags |= F_BOT;
+    for (let g = 0; g < finishes.length && g < race.racers.length; g++) {
+      if (!(finishes[g] > 0)) continue;
+      const r = race.racers[this.toLocal[g]];
+      r.finished = true;
+      r.finishTime = finishes[g];
+    }
   }
 
   /** Pose initiale (globale) envoyée par l'hôte. */

@@ -26,6 +26,17 @@
   padding: 18px 22px;
 }
 .net-box .net-sub { margin: 0 0 14px; opacity: 0.85; font-size: 14px; }
+/* Page rechargée : « Reprendre la partie ? », au centre, deux grands boutons. */
+.net-resume { width: min(560px, 100%); box-sizing: border-box; margin: auto; text-align: center; }
+.net-resume h2 { margin: 0 0 10px; font-size: 28px; line-height: 1.15; color: #ffd23f; }
+.net-resume p { margin: 0 0 10px; font-size: 18px; line-height: 1.35; }
+.net-resume .net-resume-who { font-weight: 800; }
+.net-resume .net-resume-who:empty { display: none; }
+.net-resume .net-row { justify-content: center; margin: 14px 0 6px; gap: 14px; }
+.net-resume .net-btn { flex: 1 1 200px; min-height: 56px; font-size: 18px; }
+.net-resume .net-btn.ghost { border-color: rgba(255, 255, 255, 0.6); }
+.net-resume .net-btn.hidden { display: none; }
+@media (max-height: 420px) { .net-resume { padding: 12px 18px; } .net-resume h2 { font-size: 24px; } .net-resume p { font-size: 16px; } }
 .net-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
 .net-col { display: flex; flex-direction: column; gap: 8px; }
 .net-grid2 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }

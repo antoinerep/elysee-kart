@@ -16,7 +16,7 @@ import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS, TEAM_SIZE } fro
 import { screenBar } from '../ui/screenBar';
 import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
 import { betterHost } from './health';
-import { NetSession, firstFreeCharacter, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
+import { NetSession, firstFreeCharacter, type ResumedAs, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
 import { randomTrackId } from './randomTrack';
 import { parseVariantTrackId, variantTrackId } from '../track/variants/ids';
@@ -27,6 +27,7 @@ import { BOT_ICON, HUMAN_ICON, humanColor, teamHumanColor } from '../core/humans
 import { campOf, TEAM_CHOICES } from '../core/teams';
 import { TEAM_SIDES, TEAM_LOBBY_TEXTS, TEAM_NAMES, TEAM_TEXTS, teamChip } from '../ui/teamTexts';
 import { campCount, campFull, driverOpen, lobbyPlaces, parseMode, placeTeam, type NetMode, type TeamPlace } from './teamLobby';
+import { clearMemo, type ResumeMemo } from './resumeMemo';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { botsFor, defaultDuoName, seatCount } from './seats';
@@ -126,6 +127,8 @@ function keysText(b: KeyBindings): string {
   return `${k(b.up)}${k(b.left)}${k(b.down)}${k(b.right)} · ${DUO_TEXT.drift} ${k(b.drift)} · ${DUO_TEXT.item} ${k(b.item)} · ${DUO_TEXT.signature} ${k(b.signature)}`;
 }
 
+/** Page rechargée : message du salon quand le kart n'est pas rendu. */
+const RESUMED_TEXT: Record<Exclude<ResumedAs, 'race'>, string> = { late: tr('net.back.late'), done: tr('net.back.done'), lobby: tr('net.back.lobby') };
 const LEAVE_CONFIRM = tr('net.leaveSure');
 const NAME_KEY = 'elysee-kart.net.name';
 const CHAR_KEY = 'elysee-kart.net.char';
@@ -174,6 +177,14 @@ export class LobbyUI {
   session: NetSession | null = null;
   private readonly home: HTMLElement;
   private readonly room: HTMLElement;
+  /** Page rechargée : « Reprendre la partie ? », recherche de l'hôte, ou échec. */
+  private readonly resumeBox: HTMLElement;
+  private readonly resumeTitle: HTMLElement;
+  private readonly resumeText: HTMLElement;
+  private readonly resumeWho: HTMLElement;
+  private readonly resumeYes: HTMLButtonElement;
+  private readonly resumeNo: HTMLButtonElement;
+  private resumeMemo: ResumeMemo | null = null;
   private readonly status: HTMLElement;
   private readonly nameInput: HTMLInputElement;
   private readonly codeInput: HTMLInputElement;
@@ -417,6 +428,31 @@ export class LobbyUI {
     this.homeDiag = el('pre', 'net-diag-log hidden', this.home);
     this.homeDiag.dataset.testid = 'net-home-diag';
 
+    // ── Reprise après un rechargement de la page ──
+    this.resumeBox = el('div', 'net-box net-resume hidden', this.root);
+    this.resumeBox.dataset.testid = 'net-resume';
+    this.resumeBox.setAttribute('role', 'dialog');
+    this.resumeTitle = el('h2', '', this.resumeBox);
+    this.resumeTitle.id = 'net-resume-title';
+    this.resumeBox.setAttribute('aria-labelledby', this.resumeTitle.id);
+    this.resumeText = el('p', 'net-resume-text', this.resumeBox);
+    this.resumeText.dataset.testid = 'net-resume-text';
+    this.resumeText.setAttribute('role', 'status');
+    this.resumeWho = el('p', 'net-resume-who', this.resumeBox);
+    const choice = el('div', 'net-row', this.resumeBox);
+    this.resumeYes = el('button', 'net-btn primary', choice, tr('net.back.yes'));
+    this.resumeYes.dataset.testid = 'net-resume-yes';
+    this.resumeYes.addEventListener('click', () => void this.resume());
+    this.resumeNo = el('button', 'net-btn ghost', choice);
+    this.resumeNo.dataset.testid = 'net-resume-no';
+    this.resumeNo.addEventListener('click', () => this.declineResume());
+    this.resumeBox.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.declineResume();
+      else if (e.key.startsWith('Arrow') && !this.resumeYes.classList.contains('hidden')) (document.activeElement === this.resumeYes ? this.resumeNo : this.resumeYes).focus();
+      else return;
+      e.preventDefault();
+    });
+
     // ── Salon ──
     this.room = el('div', 'net-box net-room hidden', this.root);
     this.leaveBtn = screenBar(this.root, this.room, el('h2', '', this.room, tr('net.lobby')), () => this.leaveClick());
@@ -612,6 +648,10 @@ export class LobbyUI {
   nav(a: MenuAction): boolean {
     if (!this.open) return false;
     this.root.classList.add('pad');
+    if (a === 'back' && this.resumeOpen) {
+      this.declineResume();
+      return true;
+    }
     const list = [...this.root.querySelectorAll<HTMLElement>('button, input, select, summary')].filter((e) => e.offsetParent !== null && !(e as HTMLButtonElement).disabled && !e.matches('fieldset:disabled *'));
     const cur = document.activeElement as HTMLElement | null;
     if (!cur || !list.includes(cur)) {
@@ -834,6 +874,7 @@ export class LobbyUI {
     this.game.showMenu(null);
     this.root.classList.remove('hidden');
     const s = this.session;
+    this.resumeBox.classList.add('hidden');
     this.home.classList.toggle('hidden', !!s);
     this.room.classList.toggle('hidden', !s);
     this.placeSeats();
@@ -991,18 +1032,75 @@ export class LobbyUI {
     return true;
   }
 
-  private async connect(role: 'host' | 'client', code: string): Promise<void> {
-    const name = this.nameInput.value;
+  /* ───────────── Reprise après un rechargement de la page ───────────── */
+
+  private get resumeOpen(): boolean {
+    return !this.resumeBox.classList.contains('hidden');
+  }
+
+  /** Au chargement de la page : un salon quitté à l'instant est en mémoire. Rien ne se passe sans l'accord du joueur. */
+  offerResume(m: ResumeMemo): void {
+    if (this.session) return;
+    this.resumeMemo = m;
+    this.showResume('ask');
+  }
+
+  private showResume(step: 'ask' | 'search' | 'race' | 'failed', why = ''): void {
+    const m = this.resumeMemo;
+    this.game.stir(); // un échec peut arriver écran en veille
+    this.game.showMenu(null);
+    this.root.classList.remove('hidden');
+    this.home.classList.add('hidden');
+    this.room.classList.add('hidden');
+    this.resumeBox.classList.remove('hidden');
+    this.resumeTitle.textContent = tr(step === 'ask' ? 'net.back.title' : step === 'failed' ? 'net.back.failed' : 'net.back.wait');
+    this.resumeText.textContent =
+      step === 'failed' ? wireText(why) : step === 'race' ? tr('net.back.loading') : tr(step === 'search' ? 'net.searching' : m?.racing ? 'net.back.race' : 'net.back.room', { code: m?.code ?? '' });
+    const driver = (id: string): string => CHARACTERS.find((c) => c.id === id)?.name ?? '';
+    this.resumeWho.textContent = m && step === 'ask' ? [{ name: m.name, char: m.char }, ...(m.duo ? [m.duo] : [])].map((p) => `${playerName(p.name)} · ${driver(p.char)}`).join('  +  ') : '';
+    this.resumeYes.classList.toggle('hidden', step !== 'ask');
+    this.resumeNo.textContent = tr(step === 'ask' ? 'net.back.no' : step === 'failed' ? 'net.back.menu' : 'net.back.cancel');
+    (step === 'ask' ? this.resumeYes : this.resumeNo).focus({ preventScroll: true });
+  }
+
+  private async resume(): Promise<void> {
+    const m = this.resumeMemo;
+    if (!m || this.session) return;
+    this.showResume('search');
+    await this.connect('client', m.code, m);
+  }
+
+  /** « Non merci », « Annuler » ou « Retour au menu » : la place est abandonnée. */
+  private declineResume(): void {
+    clearMemo();
+    this.resumeMemo = null;
+    this.resumeBox.classList.add('hidden');
+    this.close();
+  }
+
+  private resumed(as: ResumedAs): void {
+    this.resumeMemo = null;
+    if (as === 'race') {
+      this.showResume('race');
+      return;
+    }
+    this.show();
+    if (this.session) this.render(this.session.state);
+    this.showNotice(RESUMED_TEXT[as]);
+  }
+
+  private async connect(role: 'host' | 'client', code: string, memo: ResumeMemo | null = null): Promise<void> {
+    const name = memo ? memo.name : this.nameInput.value;
     if (hasBadWord(name)) {
       this.setStatus(tr('net.nameBad'), true);
       return;
     }
-    save(NAME_KEY, name.trim());
+    if (!memo) save(NAME_KEY, name.trim());
     this.stopWatching();
     this.setStatus(role === 'host' ? tr('net.opening') : tr('net.searching', { code }));
     try {
       const transport = await createTransport(this.netMode, loadIceSettings(), role, buildTurnConfig());
-      const s = new NetSession(role, code, transport, this.game, name, load(CHAR_KEY, 'philippe'), this.settingsFromUi());
+      const s = new NetSession(role, code, transport, this.game, name, memo ? memo.char : load(CHAR_KEY, 'philippe'), this.settingsFromUi());
       this.session = s;
       this.homeDiag.classList.remove('hidden');
       this.startDiag();
@@ -1047,19 +1145,29 @@ export class LobbyUI {
         this.roomStatus.textContent = wireText(t);
         this.showNotice(t);
       };
-      if (this.duoWanted) s.setDuo(true, this.duoName.value, load(CHAR2_KEY, ''));
+      if (memo) {
+        this.duoWanted = !!memo.duo;
+        s.resumeFrom(memo);
+        s.onResumed = (as) => this.resumed(as);
+      } else if (this.duoWanted) s.setDuo(true, this.duoName.value, load(CHAR2_KEY, ''));
       await s.start();
       this.roomCode.textContent = code;
       this.roomCode.title = '';
       this.roomLink.textContent = inviteLink(location.href, code);
       this.resetSolo();
+      if (this.session !== s) return; // annulé entre-temps
+      this.pingTimer = setInterval(() => this.updatePing(), 500);
+      if (memo) return; // l'écran de reprise reste jusqu'à la réponse de l'hôte
       this.show();
       this.render(s.state);
       if (role === 'client') this.roomStatus.textContent = tr('net.connecting');
-      this.pingTimer = setInterval(() => this.updatePing(), 500);
     } catch (err) {
       this.session?.close();
       this.session = null;
+      if (memo) {
+        if (this.resumeOpen) this.showResume('failed', "Impossible de joindre l'hémicycle — réessayez.");
+        return;
+      }
       this.startWatch();
       this.setStatus(`Impossible de joindre l'hémicycle — réessayez. (${String(err)})`, true);
     }
@@ -1517,6 +1625,11 @@ export class LobbyUI {
     this.session = null;
     if (!reason) return;
     this.game.notify(reason);
+    if (this.resumeOpen) {
+      this.placeSeats();
+      this.showResume('failed', reason);
+      return;
+    }
     this.root.classList.remove('hidden');
     this.home.classList.remove('hidden');
     this.room.classList.add('hidden');

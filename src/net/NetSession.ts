@@ -20,7 +20,11 @@ import {
   NET_PROTOCOL_VERSION,
   NET_RELAY_PING_INTERVAL,
   NET_RELAY_STATE_INTERVAL,
+  NET_RESUME_MAX,
+  NET_RESUME_STAMP,
+  NET_RESUME_WAIT,
   NET_RETURN_DELAY,
+  NET_SEAT_KEY_KEEP,
   NET_CITY_WAIT,
   NET_START_DELAY,
   NET_STALL_MIN,
@@ -29,7 +33,7 @@ import {
 import { MSG_INPUT, MSG_JSON, MSG_PING, MSG_PONG, MSG_SNAPSHOT, decodeJson, encodeJson, encodePing, encodePong, msgType } from './protocol';
 import { ClockSync } from './clock';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
-import { botsFor, canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, roomLimit, seatCount, takenChars, type SeatDuo } from './seats';
+import { botsFor, canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, roomLimit, seatCount, seatsOf, takenChars, type SeatDuo } from './seats';
 import { chooseTeam, driverOpen, enterTeams, fitPlace, lobbyPlaces, parseLineup, parseMode, parseTeam, type NetMode, type TeamPlace } from './teamLobby';
 import { PAUSE_TEXT, PauseRules, type PauseRefusal, type PauseView, type ResumeReason } from './pause';
 import { EmoteLimiter, emoteSpoken, emoteText } from './emotes';
@@ -41,6 +45,7 @@ import type { NetTransport } from './transport';
 import { LagMonitor, devicePower, parsePower, type DevicePower } from './health';
 import { shouldUseMobile } from '../mobile/detect';
 import { roomId } from './roomCode';
+import { clearMemo, isSeatKey, newSeatKey, saveMemo, type ResumeMemo } from './resumeMemo';
 import { parseVariantTrackId } from '../track/variants/ids';
 import type { LobbyDirectory } from './lobbyDirectory';
 import { LOBBY_BUILD, type AnnounceValidation, type PublicRoom, type RoomAnnouncement } from './lobbyAnnounce';
@@ -49,8 +54,8 @@ import { LOBBY_BUILD, type AnnounceValidation, type PublicRoom, type RoomAnnounc
 export interface NetGameApi {
   readonly race: RaceManager;
   net: NetRaceDriver | null;
-  /** `localPlayers` : 1, ou 2 si ce poste joue à deux (écran partagé ; karts locaux 0 et 1). */
-  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers?: number): void;
+  /** `localPlayers` : 1, ou 2 si ce poste joue à deux (écran partagé ; karts locaux 0 et 1). `records` faux : rien n'est enregistré. */
+  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers?: number, records?: boolean): void;
   /** Le code de la ville est-il là ? (absents : toujours) `show` : attente et échec affichés. */
   cityReady?(trackId: string): boolean;
   loadCity?(trackId: string, show?: boolean): Promise<boolean>;
@@ -141,6 +146,7 @@ const TEXT = {
   guestBack: (name: string): string => `${name} est de retour et reprend le volant`,
   youAreBack: 'Vous revoilà : à vous le volant !',
   tooLate: 'Trop tard pour reprendre le volant : un stagiaire finit votre course',
+  roomGone: 'Salon introuvable : la partie est terminée ou l’hôte est parti.',
 } as const;
 
 /** Refus liés au nombre de places (textes traduits par `src/i18n/wire.ts`). */
@@ -148,7 +154,19 @@ export const ROOM_TEXT = {
   full: (max: number): string => `Salon complet (${max} députés maximum).`,
   teamsFull: (max: number): string => `Salon complet : ${max} joueurs maximum en mode Coalitions.`,
   teamsTooMany: (max: number, n: number): string => `Mode Coalitions impossible : ${max} joueurs maximum, vous êtes ${n}.`,
+  seatLost: 'Votre place n’est plus reconnue par l’hôte.',
+  seatMoved: 'Votre place a été reprise depuis une autre page.',
 } as const;
+
+/** Page rechargée, ce que le joueur retrouve : son kart, ou le salon (trop tard, course finie, pas de course à reprendre). */
+export type ResumedAs = 'race' | 'late' | 'done' | 'lobby';
+
+/** Hôte : place d'un invité, retrouvée par sa clé même si la page (donc l'identifiant réseau) a changé. */
+interface SeatRecord {
+  id: string;
+  p: LobbyPlayer;
+  leftAt: number;
+}
 
 type Json = { t?: unknown; [k: string]: unknown };
 
@@ -257,7 +275,19 @@ export class NetSession {
   /** Course en cours (graine) : un invité revenu prouve ainsi qu'il est encore dans celle-ci. */
   private raceSeed = 0;
   /** Hôte : joueurs disparus pendant la course (pilote et J2 à leur rendre). */
-  private readonly gone = new Map<string, LobbyPlayer>();
+  private readonly gone = new Map<string, { p: LobbyPlayer; at: number; reserved: boolean }>();
+  /** Hôte : clé secrète → place. Jamais dans l'état du salon ni dans le journal. */
+  private readonly seatKeys = new Map<string, SeatRecord>();
+  /** Hôte : postes rechargés qui chargent la course ; leur kart leur est rendu à leur `here`. */
+  private readonly returning = new Set<string>();
+  /** Invité : clé de sa place, reprise en cours, `here` à envoyer dès que la course tourne. */
+  private resumeKey = '';
+  private resuming: ResumeMemo | null = null;
+  private resumeUntil = 0;
+  private hereDue = false;
+  private lastStamp = 0;
+  /** Invité, page rechargée : l'hôte a répondu. */
+  onResumed: (as: ResumedAs) => void = () => {};
   /** Hôte : règles de la pause commune ; les deux : pause en cours vue d'ici. */
   private readonly pauseRules = new PauseRules();
   private pauseView: PauseView | null = null;
@@ -298,6 +328,13 @@ export class NetSession {
     this.myName = sanitizeName(name);
     this.wantedChar = charId;
     this.state = { v: NET_PROTOCOL_VERSION, hostId: '', players: [], settings: { ...settings }, inRace: false, max: this.roomMax(settings.mode) };
+  }
+
+  /** Avant `start` : cette page rechargée reprend sa place au lieu d'entrer comme un nouveau. */
+  resumeFrom(m: ResumeMemo): void {
+    this.resuming = m;
+    this.resumeUntil = this.now() + NET_RESUME_WAIT * 1000;
+    if (m.duo) this.wantDuo = { ...m.duo, assist: isAssisted(1), team: 'auto' };
   }
 
   /** Id réseau local (peut changer côté invité quand la stratégie de secours l'emporte). */
@@ -394,6 +431,12 @@ export class NetSession {
   }
 
   private sendHello(peer: string | null): void {
+    const r = this.resuming;
+    if (r) {
+      // La clé ne part que vers l'hôte connu, jamais à la cantonade.
+      for (const to of r.hosts) if (peer ? to === peer : this.peers.has(to)) this.sendJson(to, { t: 'hello', v: NET_PROTOCOL_VERSION, seat: r.key, assist: isAssisted(0), power: this.power });
+      return;
+    }
     this.sendJson(peer, { t: 'hello', v: NET_PROTOCOL_VERSION, name: this.myName, char: this.wantedChar, assist: isAssisted(0), team: this.wantedTeam, duo: this.wantDuo, power: this.power, race: this.inRaceLocal ? this.raceSeed : undefined });
   }
 
@@ -431,9 +474,15 @@ export class NetSession {
       if (!p) return;
       this.addLog(`${p.name} retiré : ${why}${heard === undefined ? '' : ` (silence ${((this.now() - heard) / 1000).toFixed(1)} s)`}`);
       this.state.players = this.state.players.filter((x) => x.id !== id);
+      this.returning.delete(id);
+      for (const [key, r] of this.seatKeys) {
+        if (r.id !== id) continue;
+        if (quit) this.seatKeys.delete(key);
+        else r.leftAt = this.now();
+      }
       if (this.driver instanceof HostRaceDriver && this.inRaceLocal) {
-        if (!quit) this.gone.set(id, p);
         const kid = this.driver.peerLeft(id, quit);
+        if (!quit) this.gone.set(id, { p, at: this.now(), reserved: this.driver.canReturn(id) });
         if (kid >= 0) this.game.notify(`${p.name} a quitté l'hémicycle, un stagiaire prend le volant`);
         else this.game.notify(`${p.name} a quitté le salon (${why})`);
         this.pauseLeft(id);
@@ -522,30 +571,26 @@ export class NetSession {
         }
         if (me) {
           this.broadcastState();
+          this.giveSeat(me);
           this.sendPause(id); // il s'est peut-être mis (ou remis) à jour pendant une coupure
           return;
         }
-        if (seatCount(players) >= this.maxSeats) {
-          this.sendJson(id, { t: 'refused', reason: (this.mode === 'teams' ? ROOM_TEXT.teamsFull : ROOM_TEXT.full)(this.maxSeats) });
+        if (m.seat !== undefined) {
+          this.resumeSeat(id, m);
           return;
         }
+        if (this.roomFull(id)) return;
         // Encore dans la course en cours : c'est un retour, pas une arrivée.
         const racing = this.state.inRace && typeof m.race === 'number';
-        const gone = racing && m.race === this.raceSeed ? this.gone.get(id) : undefined;
+        const gone = racing && m.race === this.raceSeed ? this.gone.get(id)?.p : undefined;
         this.gone.delete(id);
         const taken = takenChars(players);
         const name = sanitizeName(String(m.name ?? ''));
         this.addLog(`Invité ${gone ? 'revenu' : 'accepté'} : ${name}${this.state.inRace && !gone ? ' (course en cours : attend la suivante)' : ''}`);
         // Prêt par défaut : l'hôte peut lancer dès qu'un invité est là (il peut repasser « Pas prêt »).
         const pl: LobbyPlayer = { id, name, char: firstFreeCharacter(gone?.char ?? String(m.char ?? ''), taken), ready: true, ping: 0, host: false, assist: m.assist === true, team: gone ? gone.team : parseTeam(m.team), power: parsePower(m.power) };
-        this.fit(pl, id, 0, taken);
-        players.push(pl);
-        const duo = gone ? (gone.duo ?? null) : parseDuo(m.duo);
-        if (duo) {
-          if (canAddDuo(players, id, this.maxSeats)) this.applyDuo(pl, duo);
-          else this.sendJson(id, { t: 'notice', text: 'Salon presque complet : pas de place pour un 2e joueur sur votre poste.' });
-        }
-        this.broadcastState();
+        this.admit(pl, gone ? (gone.duo ?? null) : parseDuo(m.duo), taken);
+        this.giveSeat(pl);
         if (gone && this.guestBack(pl)) return;
         // Il roule encore dans une course qui n'est plus la nôtre : retour au salon.
         if (racing) this.sendJson(id, { t: 'toLobby', late: true });
@@ -567,7 +612,7 @@ export class NetSession {
       case 'duo': {
         if (!me || this.state.inRace) return;
         const duo = m.on === true ? parseDuo(m.duo) : null;
-        if (duo && !canAddDuo(players, id, this.maxSeats)) this.sendJson(id, { t: 'notice', text: 'Salon complet : pas de place pour un 2e joueur sur votre poste.' });
+        if (duo && !canAddDuo(players, id, this.maxSeats - this.reserved(id))) this.sendJson(id, { t: 'notice', text: 'Salon complet : pas de place pour un 2e joueur sur votre poste.' });
         else this.applyDuo(me, duo);
         this.broadcastState();
         return;
@@ -592,6 +637,10 @@ export class NetSession {
         if (lim.allow(this.now() / 1000)) this.relayEmote(me, m.i, m.s === 1 ? 1 : 0);
         return;
       }
+      case 'here':
+        // Page rechargée : la course tourne chez lui, le stagiaire rend le volant.
+        if (me && this.returning.delete(id)) this.guestBack(me);
+        return;
       case 'quitRace': {
         // Retour anticipé au salon : le joueur reste dans la session, sa course ne retient personne.
         if (me && this.driver instanceof HostRaceDriver && this.driver.peerLeft(id, true) > 0) this.game.notify(`${me.name} est revenu au salon, un stagiaire prend le volant`);
@@ -611,6 +660,116 @@ export class NetSession {
         if (this.driver instanceof HostRaceDriver) return; // rien d'autre attendu en course
     }
   }
+
+  /**
+   * Hôte : places gardées aux joueurs coupés en pleine course, le temps de la reprise (hors poste `except`). Une place
+   * réservée compte comme occupée pour tout nouvel arrivant.
+   */
+  private reserved(except = ''): number {
+    const d = this.driver instanceof HostRaceDriver && this.inRaceLocal ? this.driver : null;
+    let n = 0;
+    for (const [id, g] of this.gone) {
+      if (id === except || !g.reserved) continue;
+      if (d ? d.canReturn(id) : this.now() - g.at <= NET_RESUME_MAX * 1000) n += seatsOf(g.p);
+    }
+    return n;
+  }
+
+  /** Hôte : refuse `id` s'il ne reste aucune place, celles des absents comprises (sauf la sienne, sous `was`). */
+  private roomFull(id: string, was = id): boolean {
+    if (seatCount(this.state.players) + this.reserved(was) < this.maxSeats) return false;
+    this.sendJson(id, { t: 'refused', reason: (this.mode === 'teams' ? ROOM_TEXT.teamsFull : ROOM_TEXT.full)(this.maxSeats) });
+    return true;
+  }
+
+  /** Hôte : installe un poste (pilote déjà libre) et son J2 s'il reste une place, puis diffuse le salon. */
+  private admit(pl: LobbyPlayer, duo: SeatDuo | null, taken: ReadonlySet<string>): void {
+    const players = this.state.players;
+    this.fit(pl, pl.id, 0, taken);
+    players.push(pl);
+    if (duo) {
+      if (canAddDuo(players, pl.id, this.maxSeats - this.reserved(pl.id))) this.applyDuo(pl, duo);
+      else this.sendJson(pl.id, { t: 'notice', text: 'Salon presque complet : pas de place pour un 2e joueur sur votre poste.' });
+    }
+    this.broadcastState();
+  }
+
+  /** Hôte : remet sa clé à un poste, à lui seul. */
+  private giveSeat(p: LobbyPlayer): void {
+    const now = this.now();
+    let mine = '';
+    for (const [key, r] of this.seatKeys) {
+      if (r.id === p.id) mine = key;
+      else if (r.leftAt > 0 && now - r.leftAt > NET_SEAT_KEY_KEEP * 1000) this.seatKeys.delete(key);
+    }
+    this.seatKeys.set((mine ||= newSeatKey()), { id: p.id, p, leftAt: 0 });
+    this.sendJson(p.id, { t: 'seat', key: mine });
+  }
+
+  /** Hôte : page rechargée. La clé désigne l'ancienne place, que la nouvelle page remplace (aucun doublon). */
+  private resumeSeat(id: string, m: Json): void {
+    const rec = isSeatKey(m.seat) ? this.seatKeys.get(m.seat) : undefined;
+    if (!rec) {
+      this.addLog('Reprise refusée : clé inconnue');
+      this.sendJson(id, { t: 'refused', reason: ROOM_TEXT.seatLost });
+      return;
+    }
+    const was = rec.id;
+    const d = this.driver instanceof HostRaceDriver && this.inRaceLocal ? this.driver : null;
+    const live = this.state.players.find((x) => x.id === was);
+    if (live) {
+      // L'ancienne page n'était pas encore déclarée partie (ou tourne toujours dans un onglet dupliqué).
+      this.state.players = this.state.players.filter((x) => x !== live);
+      d?.peerLeft(was);
+      this.pauseLeft(was);
+      this.sendJson(was, { t: 'refused', reason: ROOM_TEXT.seatMoved });
+      this.peers.delete(was);
+      this.returning.delete(was);
+      rec.p = live;
+      rec.leftAt = this.now();
+    }
+    if (this.roomFull(id, was)) return;
+    this.gone.delete(was);
+    const old = rec.p;
+    const res = d?.claim(was, id) ?? 'none';
+    if (res === 'race') {
+      this.raceSlots = this.raceSlots.map((k) => (k.startsWith(`${was}#`) ? id + k.slice(was.length) : k));
+      this.returning.add(id);
+    }
+    this.pauseRules.rename(was, id);
+    this.cityLoaded.delete(was);
+    const lim = this.peerEmotes.get(was);
+    if (lim) this.peerEmotes.set(id, lim);
+    this.peerEmotes.delete(was);
+    const taken = takenChars(this.state.players);
+    const pl: LobbyPlayer = { ...old, id, char: firstFreeCharacter(old.char, taken), ping: 0, relay: undefined, duo: null, assist: m.assist === true, power: parsePower(m.power) };
+    rec.id = id;
+    rec.p = pl;
+    rec.leftAt = 0;
+    this.addLog(`Invité revenu : ${pl.name}`);
+    this.admit(pl, old.duo ?? null, taken);
+    this.sendJson(id, { t: 'seat', key: m.seat, as: res === 'none' ? 'lobby' : res });
+    if (res === 'race') this.sendRaceTo(id);
+    else if (this.state.inRace) this.onGuestWaiting(pl.duo ? `${pl.name} (+ J2)` : pl.name);
+  }
+
+  /** Hôte : la course en cours, telle qu'elle est, pour un poste rechargé. */
+  private sendRaceTo(id: string): void {
+    const race = this.game.race;
+    const mine: number[] = [];
+    this.raceSlots.forEach((k, i) => {
+      if (k.startsWith(`${id}#`)) mine.push(i);
+    });
+    this.sendJson(id, {
+      ...this.raceStart,
+      you: mine[0],
+      mine,
+      poses: poses(race),
+      now: { time: race.raceTime, wait: Math.max(0, Number(this.raceStart?.startAt) - this.now()), fin: race.racers.map((r) => (r.finished ? r.finishTime : 0)) },
+    });
+  }
+  /** Hôte : départ de la course en cours, sans ce qui est propre à chaque poste. */
+  private raceStart: Json | null = null;
 
   /** Hôte : un invité disparu est revenu dans la course en cours. Faux s'il n'a rien à y reprendre. */
   private guestBack(p: LobbyPlayer): boolean {
@@ -659,7 +818,7 @@ export class NetSession {
 
   /** Ce qui, en changeant, demande une nouvelle annonce. */
   private get announceKey(): string {
-    return `${this.seats}/${this.maxSeats}|${this.state.inRace}|${this.state.settings.trackId}`;
+    return `${this.seats + this.reserved()}/${this.maxSeats}|${this.state.inRace}|${this.state.settings.trackId}`;
   }
 
   /** Annonce de ce salon (liste blanche de champs, nom généré). */
@@ -672,7 +831,7 @@ export class NetSession {
       host: host?.char ?? '',
       track: parseVariantTrackId(this.state.settings.trackId).trackId, // annonce publique : la ville seule
       // Places occupées (un poste à 2 joueurs compte pour 2).
-      players: Math.max(1, Math.min(this.maxSeats, seatCount(this.state.players))),
+      players: Math.max(1, Math.min(this.maxSeats, this.seats + this.reserved())),
       max: this.maxSeats,
       state: this.state.inRace ? 'racing' : 'lobby',
       build: LOBBY_BUILD,
@@ -881,6 +1040,7 @@ export class NetSession {
     this.raceSlots = seats.map((p) => seatKey(p.peerId, p.local));
     this.raceSeed = seed;
     this.gone.clear();
+    this.returning.clear();
     this.pauseRules.reset();
     this.endPause();
     this.returnAt = 0;
@@ -912,7 +1072,6 @@ export class NetSession {
     this.inRaceLocal = true;
     this.onRaceStart();
     const race = this.game.race;
-    const poses = race.karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
     const chars = seats.map((p) => p.char);
     const names = seats.map((p) => p.name);
     // Accessibilité : icône « aide à la conduite » des humains distants (joueurs de l'hôte : posés par Game.beginRecords).
@@ -921,6 +1080,8 @@ export class NetSession {
     if (flags) for (let i = localCount; i < assists.length; i++) flags[i] = assists[i];
     // Camps et bots composés ici : un invité ne refait pas le tirage (ses pilotes débloqués peuvent différer).
     const lineup = teams ? { mode: 'teams', teams: race.racers.map((r) => r.team), botChars: race.racers.slice(seats.length).map((r) => r.character.id) } : { mode: 'race' };
+    this.raceStart = { t: 'start', chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, startAt, ...lineup };
+    const grid = poses(race);
     for (const p of this.state.players) {
       if (p.id === self) continue;
       const mine: number[] = [];
@@ -928,7 +1089,7 @@ export class NetSession {
         if (st.peerId === p.id) mine.push(i);
       });
       if (mine.length === 0) continue; // au-delà de la grille (ne devrait pas arriver : places plafonnées)
-      this.sendJson(p.id, { t: 'start', you: mine[0], mine, chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, poses, startAt, ...lineup });
+      this.sendJson(p.id, { ...this.raceStart, you: mine[0], mine, poses: grid });
     }
     this.state.inRace = true;
     this.broadcastState();
@@ -1144,6 +1305,7 @@ export class NetSession {
       const s = m.s as LobbyState | undefined;
       if (!s || !Array.isArray(s.players) || !s.settings) return;
       if (this.hostPeer && id !== this.hostPeer) return;
+      if (this.resuming && !this.resuming.hosts.includes(id)) return;
       if (s.v !== NET_PROTOCOL_VERSION) {
         this.close(versionMismatchText(typeof s.v === 'number' ? s.v : 0));
         return;
@@ -1184,6 +1346,9 @@ export class NetSession {
         return;
       case 'kick':
         this.close('Vous avez été exclu du salon.');
+        return;
+      case 'seat':
+        this.seated(id, m);
         return;
       case 'notice':
         if (typeof m.text === 'string') this.game.notify(m.text.slice(0, 120));
@@ -1243,7 +1408,30 @@ export class NetSession {
     if (this.closed || this.lateStart !== m) return;
     this.lateStart = null;
     if (ok) this.clientStart(m);
-    else this.sendJson(this.hostPeer || null, { t: 'quitRace' }); // un bot prend le volant, on attend la course suivante
+    else {
+      this.sendJson(this.hostPeer || null, { t: 'quitRace' }); // un bot prend le volant, on attend la course suivante
+      if (m.now) this.onResumed('late');
+    }
+  }
+
+  /** Invité : sa clé reçue ; après un rechargement, ce qu'il retrouve. */
+  private seated(id: string, m: Json): void {
+    if (id !== this.hostPeer || !isSeatKey(m.key)) return;
+    this.resumeKey = m.key;
+    this.lastStamp = 0;
+    this.stamp(this.now());
+    if (!this.resuming) return;
+    this.resuming = null;
+    this.onResumed(m.as === 'race' || m.as === 'late' || m.as === 'done' ? m.as : 'lobby');
+  }
+
+  /** Invité : signe de vie de cette page, pour la retrouver si elle se recharge. */
+  private stamp(now: number): void {
+    const me = this.me;
+    if (!this.resumeKey || !me || (this.lastStamp > 0 && now - this.lastStamp < NET_RESUME_STAMP * 1000)) return;
+    this.lastStamp = now;
+    const hosts = this.state.hostId && this.state.hostId !== this.hostPeer ? [this.hostPeer, this.state.hostId] : [this.hostPeer];
+    saveMemo({ code: this.code, key: this.resumeKey, hosts, at: Date.now(), name: me.name, char: me.char, duo: me.duo ? { name: me.duo.name, char: me.duo.char } : null, racing: this.inRaceLocal });
   }
 
   private clientStart(m: Json): void {
@@ -1266,6 +1454,7 @@ export class NetSession {
     // Course locale permutée : mes karts = ids 0 (J1) et 1 (J2).
     // Coalitions : la course compte toujours RACE_RACERS karts ; la permutation ne déplace que des humains.
     const lineup = parseLineup(m, n);
+    const now = parseNow(m.now);
     const drvPerm = localPermutationFor(mine, lineup ? lineup.teams.length : n);
     const localChars = drvPerm.toGlobal.slice(0, n).map((g) => chars[g]);
     const opts: RaceOptions = {
@@ -1275,7 +1464,7 @@ export class NetSession {
       laps: Number(m.laps) || 3,
       bots: Number(m.bots) || 0,
       seed: Number(m.seed) || 1,
-      skipCountdown: false,
+      skipCountdown: now !== null && now.time >= 0,
       ...(lineup ? { fixedTeams: drvPerm.toGlobal.map((g) => lineup.teams[g]), opponentIds: lineup.bots } : {}),
     };
     this.raceSeed = Number(m.seed);
@@ -1291,7 +1480,7 @@ export class NetSession {
       // (les joueurs qui portaient ces couleurs prennent celles de mes places).
       opts.humanLabels = drvPerm.toGlobal.slice(0, n).map((g, l) => ({ name: String(names[g] ?? `J${g + 1}`).slice(0, 24), color: lineup ? teamHumanColor(l, local) : humanColor(local > 1 ? l : g) }));
     }
-    const startLocal = this.clock.samples > 0 ? this.clock.toLocal(Number(m.startAt)) : this.now() + NET_START_DELAY * 1000 - this.hostRtt() / 2;
+    const startLocal = now ? this.now() + now.wait : this.clock.samples > 0 ? this.clock.toLocal(Number(m.startAt)) : this.now() + NET_START_DELAY * 1000 - this.hostRtt() / 2;
     const link = this.link();
     this.game.startNetRace(
       opts,
@@ -1300,16 +1489,20 @@ export class NetSession {
         const d = new ClientRaceDriver(race, mine, link, startLocal);
         const poses = m.poses as number[][] | undefined;
         if (Array.isArray(poses)) d.applyPoses(poses);
+        if (now) d.joinAt(now.time, now.fin);
         this.driver = d;
         return d;
       },
       local,
+      !now, // course en partie conduite par un stagiaire : pas de record
     );
+    this.hereDue = now !== null;
     const assists = (m.assists as unknown[] | undefined) ?? [];
     const flags = this.game.race?.assisted as boolean[] | undefined;
     if (flags) for (let l = local; l < n; l++) flags[l] = assists[drvPerm.toGlobal[l]] === true;
     this.inRaceLocal = true;
     this.racedThisRound = true;
+    this.lastStamp = 0; // il roule : noté sans attendre
     this.onRaceStart();
   }
 
@@ -1369,7 +1562,7 @@ export class NetSession {
     if (this.isHost) {
       const me = this.me;
       if (!me || this.state.inRace) return;
-      if (this.wantDuo && !canAddDuo(this.state.players, me.id, this.maxSeats)) {
+      if (this.wantDuo && !canAddDuo(this.state.players, me.id, this.maxSeats - this.reserved())) {
         this.wantDuo = null;
         this.game.notify('Salon complet : pas de place pour un 2e joueur.');
         this.onNotice('Salon complet : pas de place pour un 2e joueur.');
@@ -1498,6 +1691,15 @@ export class NetSession {
     if (this.closed) return;
     const now = this.now();
     this.forgiveStall(now);
+    if (this.resuming && now > this.resumeUntil) {
+      this.close(TEXT.roomGone);
+      return;
+    }
+    if (!this.isHost) this.stamp(now);
+    if (this.hereDue && this.driver?.debug.started) {
+      this.hereDue = false;
+      this.sendJson(this.hostPeer || null, { t: 'here' });
+    }
     this.watchLag(now);
     if (now - this.lastPing >= NET_PING_INTERVAL * 1000) {
       this.lastPing = now;
@@ -1566,6 +1768,7 @@ export class NetSession {
     if (this.closed) return;
     if (!this.isHost && this.hostPeer && reason === '') this.sendJson(this.hostPeer, { t: 'leave' });
     this.closed = true;
+    if (!this.isHost && (this.resumeKey || this.resuming)) clearMemo();
     this.directory?.unannounce();
     this.directory = null;
     if (this.timer) clearInterval(this.timer);
@@ -1627,6 +1830,21 @@ function percentile(v: readonly number[], q: number): number {
   if (v.length === 0) return 0;
   const s = v.slice().sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.floor(s.length * q))];
+}
+
+/** Poses de tous les karts (ids globaux). */
+function poses(race: RaceManager): number[][] {
+  return race.karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
+}
+
+/** `start.now` : course prise en route après un rechargement ; null = départ normal. */
+function parseNow(v: unknown): { time: number; wait: number; fin: number[] } | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const time = Number(o.time);
+  const wait = Number(o.wait);
+  if (!Number.isFinite(time)) return null;
+  return { time, wait: wait > 0 && wait <= 60_000 ? wait : 0, fin: Array.isArray(o.fin) ? o.fin.map(Number) : [] };
 }
 
 function round3(v: number): number {

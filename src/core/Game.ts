@@ -1383,7 +1383,7 @@ export class Game {
    * branche le pilote réseau créé par `makeDriver` (hôte : simule ; client : prédit/interpole). `localPlayers` = 2 :
    * deux joueurs sur ce poste (karts locaux 0 et 1), écran partagé comme hors ligne (touches J1/J2, manettes 1 et 2).
    */
-  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers = 1): void {
+  startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers = 1, records = true): void {
     this.gate.cancel();
     this.gp.detach();
     this.tutorial.stop();
@@ -1397,7 +1397,7 @@ export class Game {
     this.hud2.showRace(n > 1);
     this.lastRaceOpts = opts;
     this.buildRace(opts);
-    this.beginRecords(n, !this.race.teams);
+    this.beginRecords(n, records && !this.race.teams);
     this.net = makeDriver(this.race);
     this.hud.setResultsOnline(this.net.role);
     this.mode = 'race';
