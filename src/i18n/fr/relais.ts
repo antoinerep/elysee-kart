@@ -50,4 +50,7 @@ export default {
   'relais.duo.camarades': 'Les Camarades',
   'relais.duo.moustachePlume': 'La Moustache et la Plume',
   'relais.duo.grandEcart': 'Le Grand Écart',
+  'relais.duo.cohabitation': 'La Cohabitation',
+  'relais.duo.bonnesManieres': 'Les Bonnes Manières',
+  'relais.duo.histoires': 'La Grande et la Petite Histoire',
 } as const;

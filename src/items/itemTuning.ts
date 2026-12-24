@@ -675,6 +675,55 @@ export const SIG_ENCORE_BOOST_MULT = 1.3;
 export const SIG_ENCORE_FX_TIME = 0.6;
 export const SIG_ENCORE_BACK = 'Encore candidat : vitesse retrouvée !';
 
+/**
+ * Coluche — Fou rire : les karts à moins de 15 m ne peuvent plus déraper pendant 3 s ; un drift en cours s'arrête sans
+ * mini-turbo. Personne à portée : boost 0,8 s ×1,3.
+ */
+export const SIG_RIRE_TIME = 3;
+export const SIG_RIRE_RADIUS = 15;
+/** Élan du lanceur quand quelqu'un rit (s), même force que le boost de repli. */
+export const SIG_RIRE_START_TIME = 0.5;
+export const SIG_RIRE_FALLBACK_TIME = 0.8;
+export const SIG_RIRE_FALLBACK_MULT = 1.3;
+
+/**
+ * Balladur — Arrêtez-vous ! : pendant 2 s, les karts à moins de 60 m devant ne roulent pas plus vite que lui, boost
+ * compris, sans jamais descendre sous 0,6 fois leur vitesse max. Personne devant : boost 0,8 s ×1,3.
+ */
+export const SIG_ARRET_TIME = 2;
+export const SIG_ARRET_RANGE = 60;
+export const SIG_ARRET_FLOOR = 0.6;
+export const SIG_ARRET_FALLBACK_TIME = 0.8;
+export const SIG_ARRET_FALLBACK_MULT = 1.3;
+
+/**
+ * De Gaulle — Prendre de la hauteur : 2 s à 2,4 m du sol (affichage : la physique reste au sol), vmax ×1,1, l'herbe ne
+ * freine pas ; pièges, tirs et autres karts passent dessous. La Motion de Censure l'atteint.
+ */
+export const SIG_HAUTEUR_TIME = 2;
+export const SIG_HAUTEUR_MULT = 1.1;
+export const SIG_HAUTEUR_LIFT = 2.4;
+
+/** Chirac — Poignées de main : pendant 8 s, boost 0,7 s ×1,25 par kart doublé, une fois par kart, trois au plus. Élan d'entrée 0,5 s. */
+export const SIG_POIGNEES_TIME = 8;
+export const SIG_POIGNEES_MAX = 3;
+export const SIG_POIGNEES_BOOST_TIME = 0.7;
+export const SIG_POIGNEES_START_TIME = 0.5;
+export const SIG_POIGNEES_MULT = 1.25;
+/** Bataille, sans classement : un kart est « doublé » s'il passe de devant à derrière à moins de cette distance (m). */
+export const SIG_POIGNEES_ARENA_RANGE = 12;
+/** Mains qui se serrent après un dépassement (s, visuel seul). */
+export const SIG_POIGNEES_FX_TIME = 0.7;
+
+/** Giscard — L'Accordéon : pendant 8 s, aspiration `SLIPSTREAM_WIDE_*` (physics/tuning.ts), et boost 0,6 s ×1,3. */
+export const SIG_ACCORDEON_TIME = 8;
+export const SIG_ACCORDEON_BOOST_TIME = 0.6;
+export const SIG_ACCORDEON_BOOST_MULT = 1.3;
+
+/** Mitterrand — La Force tranquille : la vmax monte de ×1 à ×1,2 en 8 s ; culbute, glissade ou ralentissement y met fin. */
+export const SIG_FORCE_TIME = 8;
+export const SIG_FORCE_MULT = 1.15;
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

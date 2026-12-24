@@ -100,6 +100,10 @@ export const AI_WALL_ALONG = 0.6;
 export const AI_PINCH_SPEED = 3;
 export const AI_PINCH_TIME = 0.2;
 export const AI_PINCH_REVERSE_TIME = 1.3;
+/** Recul qui ne bouge plus (dos au mur, s) : il repart en avant, sans se croire pincé pendant ce délai (s). */
+export const AI_REVERSE_STALL_TIME = 0.4;
+export const AI_REVERSE_STALL_SPEED = 0.5;
+export const AI_REVERSE_STALL_HOLD = 1.2;
 /** 150cc / Élysée : bloqué reconnu plus vite (s). */
 export const AI_STUCK_TIME_EXPERT = 0.8;
 
@@ -223,6 +227,27 @@ export const AI_PAIX_PATIENCE = 6;
 export const AI_ENCORE_SHOT = 30;
 export const AI_ENCORE_AROUND = 14;
 export const AI_ENCORE_PATIENCE = 5;
+/** Fou rire : rivaux à moins de cette distance (m) ; un seul suffit à l'approche d'un virage ; délai avant le boost seul. */
+export const AI_RIRE_RANGE = 13;
+export const AI_RIRE_PATIENCE = 6;
+/** Arrêtez-vous ! : rival en boost, ou plus rapide que lui de `MARGIN` m/s, entre ces distances (m) ; délai avant de s'en passer. */
+export const AI_ARRET_MIN = 3;
+export const AI_ARRET_RANGE = 55;
+export const AI_ARRET_MARGIN = 1;
+export const AI_ARRET_PATIENCE = 6;
+/** Prendre de la hauteur : tir à moins de cette distance (m) ; délai avant de s'envoler sans danger, en ligne droite. */
+export const AI_HAUTEUR_SHOT = 25;
+export const AI_HAUTEUR_PATIENCE = 5;
+/** Poignées de main : rival à doubler entre 2 m et cette distance (m) ; délai avant de s'en passer. */
+export const AI_POIGNEES_RANGE = 22;
+export const AI_POIGNEES_PATIENCE = 7;
+/** L'Accordéon : kart à suivre à moins de cette distance (m), droite d'au moins `LOOK` m ; délai avant de s'en passer. */
+export const AI_ACCORDEON_RANGE = 32;
+export const AI_ACCORDEON_LOOK = 45;
+export const AI_ACCORDEON_PATIENCE = 6;
+/** La Force tranquille : personne à moins de cette distance (m) derrière ; délai avant de la lancer quand même. */
+export const AI_FORCE_FOLLOW = 10;
+export const AI_FORCE_PATIENCE = 4;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;

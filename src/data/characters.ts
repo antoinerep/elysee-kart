@@ -13,19 +13,6 @@ import { mulberry32 } from '../core/rng';
 
 export type KartShape = 'gros' | 'long' | 'fin' | 'haut' | 'standard';
 
-/**
- * PROVISOIRE (lot 6) : pouvoir neutre de Copé (n'agit que sur soi), prêté aux six pilotes de docs/pilotes-6.md en attendant
- * leurs vrais pouvoirs. À remplacer fiche par fiche, avec `signature.id` = id du pilote, puis à supprimer.
- */
-const PROVISIONAL_SIGNATURE: CharacterDef['signature'] = {
-  id: 'cope',
-  name: 'Décomplexé',
-  description: 'Pendant 5 s, tes mini-turbos chargent deux fois plus vite.',
-  cooldown: 26,
-  short: 'Décomplexé — mini-turbos deux fois plus rapides',
-  icon: 'driftSparks',
-};
-
 export const CHARACTERS: CharacterDef[] = [
   {
     id: 'lepen',
@@ -859,7 +846,7 @@ export const CHARACTERS: CharacterDef[] = [
     neverDrawn: true,
     catchphrase: 'Jeanne, au secours !',
   },
-  // Lot 6 (docs/pilotes-6.md) : modèles et fiches. Pouvoirs PROVISOIRES, voix et `catchphrase` à venir : rien à publier avant.
+  // Lot 6 (docs/pilotes-6.md). `catchphrase` : citation de la fiche (Mitterrand : slogan d'affiche de 1981, pas un propos ; de Gaulle : aucune). Celle de Chirac, sur le climat, est réservée au moment où il est touché.
   {
     id: 'coluche',
     name: 'Coluche',
@@ -871,8 +858,16 @@ export const CHARACTERS: CharacterDef[] = [
     stats: { speed: 2, acceleration: 4, handling: 5, weight: 1 },
     colors: { body: 0xf2c230, accent: 0xd7263d, driver: 0x2f6fb5 },
     kartShape: 'standard',
-    signature: PROVISIONAL_SIGNATURE,
+    signature: {
+      id: 'coluche',
+      name: 'Fou rire',
+      description: 'Les karts à moins de 15 m rient trop pour déraper pendant 3 s.',
+      cooldown: 28,
+      short: 'Fou rire — les karts proches ne peuvent plus déraper',
+      icon: 'laugh',
+    },
     unlocked: true,
+    catchphrase: '… avec moi elle sera pliée en quatre !',
   },
   {
     id: 'balladur',
@@ -885,8 +880,16 @@ export const CHARACTERS: CharacterDef[] = [
     stats: { speed: 2, acceleration: 3, handling: 3, weight: 4 },
     colors: { body: 0x4a6a8f, accent: 0xf3ebd8, driver: 0x2a2f45 },
     kartShape: 'haut',
-    signature: PROVISIONAL_SIGNATURE,
+    signature: {
+      id: 'balladur',
+      name: 'Arrêtez-vous !',
+      description: 'Pendant 2 s, les karts devant toi ne peuvent plus rouler plus vite que toi.',
+      cooldown: 30,
+      short: 'Arrêtez-vous ! — devant, pas plus vite que toi',
+      icon: 'palmStop',
+    },
     unlocked: true,
+    catchphrase: 'Je vous demande de vous arrêter !',
   },
   {
     id: 'degaulle',
@@ -899,7 +902,14 @@ export const CHARACTERS: CharacterDef[] = [
     stats: { speed: 5, acceleration: 2, handling: 1, weight: 4 },
     colors: { body: 0x22386b, accent: 0xc8102e, driver: 0x2b2d33 },
     kartShape: 'gros',
-    signature: PROVISIONAL_SIGNATURE,
+    signature: {
+      id: 'degaulle',
+      name: 'Prendre de la hauteur',
+      description: 'Tu t’envoles 2 s : pièges, tirs et karts passent sous tes roues.',
+      cooldown: 30,
+      short: 'Prendre de la hauteur — tu planes 2 s',
+      icon: 'wings',
+    },
     unlocked: true,
   },
   {
@@ -913,8 +923,16 @@ export const CHARACTERS: CharacterDef[] = [
     stats: { speed: 5, acceleration: 2, handling: 2, weight: 3 },
     colors: { body: 0xc9342b, accent: 0x6db33f, driver: 0x1f4fa0 },
     kartShape: 'gros',
-    signature: PROVISIONAL_SIGNATURE,
+    signature: {
+      id: 'chirac',
+      name: 'Poignées de main',
+      description: 'Pendant 8 s, chaque kart que tu doubles te donne un petit boost.',
+      cooldown: 26,
+      short: 'Poignées de main — un boost à chaque kart doublé',
+      icon: 'handshake',
+    },
     unlocked: true,
+    catchphrase: 'Notre maison brûle et nous regardons ailleurs.',
   },
   {
     id: 'giscard',
@@ -928,8 +946,16 @@ export const CHARACTERS: CharacterDef[] = [
     stats: { speed: 3, acceleration: 2, handling: 5, weight: 2 },
     colors: { body: 0x4fb3e8, accent: 0xffffff, driver: 0x1f3a5f },
     kartShape: 'long',
-    signature: PROVISIONAL_SIGNATURE,
+    signature: {
+      id: 'giscard',
+      name: 'L’Accordéon',
+      description: 'Pendant 8 s, ton aspiration porte bien plus loin et se remplit bien plus vite.',
+      cooldown: 26,
+      short: 'L’Accordéon — ton aspiration porte bien plus loin',
+      icon: 'accordion',
+    },
     unlocked: true,
+    catchphrase: 'Au revoir',
   },
   {
     id: 'mitterrand',
@@ -942,8 +968,16 @@ export const CHARACTERS: CharacterDef[] = [
     stats: { speed: 2, acceleration: 2, handling: 4, weight: 4 },
     colors: { body: 0xcfe3ee, accent: 0xd6246e, driver: 0x1e1e26 },
     kartShape: 'standard',
-    signature: PROVISIONAL_SIGNATURE,
+    signature: {
+      id: 'mitterrand',
+      name: 'La Force tranquille',
+      description: 'Pendant 8 s, ta vitesse monte peu à peu. Un coup reçu y met fin.',
+      cooldown: 26,
+      short: 'La Force tranquille — ta vitesse monte peu à peu',
+      icon: 'risingArrow',
+    },
     unlocked: true,
+    catchphrase: 'La force tranquille',
   },
 ];
 
@@ -1056,7 +1090,7 @@ export type BubbleReason = 'signature' | 'overtake' | 'finish';
 const SIGNATURE_ONLY_CATCHPHRASE: readonly string[] = ['lepen'];
 
 /** Citation réservée au moment où il est touché (voix) et à la fiche de choix : ni bulle, ni victoire, ni pouvoir, ni photo. */
-const HURT_ONLY_CATCHPHRASE: readonly string[] = ['jmlepen'];
+const HURT_ONLY_CATCHPHRASE: readonly string[] = ['jmlepen', 'chirac'];
 
 /** Réplique qu'on peut montrer quand tout va bien (pouvoir, victoire, photo) ; null sinon. */
 export function cheerCatchphrase(c: CharacterDef): string | null {

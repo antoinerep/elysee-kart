@@ -11,15 +11,20 @@
  * tests/unit/signature-powers.test.ts échoue tant qu'un pilote du jeu n'a pas les points 2 à 5.
  */
 import { arthaud } from './arthaud';
+import { balladur } from './balladur';
 import { bardella } from './bardella';
 import { bayrou } from './bayrou';
 import { besancenot } from './besancenot';
 import { boutin } from './boutin';
 import { bove } from './bove';
 import { cheminade } from './cheminade';
+import { chirac } from './chirac';
+import { coluche } from './coluche';
 import { cope } from './cope';
+import { degaulle } from './degaulle';
 import { dupontaignan } from './dupontaignan';
 import { durif } from './durif';
+import { giscard } from './giscard';
 import { hamon } from './hamon';
 import { hollande } from './hollande';
 import { hue } from './hue';
@@ -29,6 +34,7 @@ import { laguiller } from './laguiller';
 import { lassalle } from './lassalle';
 import { lisnard } from './lisnard';
 import { merz } from './merz';
+import { mitterrand } from './mitterrand';
 import { pecresse } from './pecresse';
 import { poutou } from './poutou';
 import { roussel } from './roussel';
@@ -47,6 +53,7 @@ export const POWERS: Readonly<Record<string, PowerDef>> = Object.fromEntries(
     royal, sarkozy, bayrou, pecresse, hamon, dupontaignan, tondelier, joly,
     bove, besancenot, laguiller, cope, hue, taubira,
     durif, jmlepen,
+    coluche, balladur, degaulle, chirac, giscard, mitterrand,
   ].map((p) => [p.id, p]),
 );
 

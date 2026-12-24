@@ -17,17 +17,17 @@ import * as T from '../../src/physics/tuning';
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
 
 describe('catalogue des pouvoirs', () => {
-  it('52 entrées (14 objets + 38 signatures), clés uniques, textes renseignés', () => {
+  it('58 entrées (14 objets + 44 signatures), clés uniques, textes renseignés', () => {
     const all = allPowers(CHARACTERS);
-    expect(all).toHaveLength(52);
+    expect(all).toHaveLength(58);
     expect(all.filter((p) => p.kind === 'item')).toHaveLength(14);
-    expect(new Set(all.map((p) => p.key)).size).toBe(52);
+    expect(new Set(all.map((p) => p.key)).size).toBe(58);
     for (const p of all) {
       expect(p.name.length).toBeGreaterThan(2);
       expect(p.effect.length).toBeGreaterThan(10);
       expect(p.action.length).toBeGreaterThan(5);
-      // Washington, lots 2 et 5 : blague de jeu, donc sans guillemets.
-      if (['washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'durif', 'jmlepen'].includes(p.key.slice(4))) expect(p.tirade).not.toMatch(/[«»"]/);
+      // Washington, lots 2 et 5, et trois du lot 6 : blague de jeu, donc sans guillemets.
+      if (['washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'durif', 'jmlepen', 'degaulle', 'chirac', 'mitterrand'].includes(p.key.slice(4))) expect(p.tirade).not.toMatch(/[«»"]/);
       else expect(p.tirade).toMatch(/^«.+»$/);
     }
   });

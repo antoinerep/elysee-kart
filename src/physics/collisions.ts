@@ -19,6 +19,8 @@ export interface CollidableKart {
   readonly glideFlight?: boolean;
   /** Fusée ou étoile : le choc est décidé par src/items (culbute de l'autre), pas de rebond physique. */
   readonly untouchable?: boolean;
+  /** Prendre de la hauteur : passe au-dessus des autres karts. */
+  readonly aloft?: boolean;
   /** Fusée : traverse les obstacles mobiles. */
   readonly rocketTime?: number;
   /** Mode Coalitions : deux alliés se séparent sans rebond ni perte de vitesse. */
@@ -38,7 +40,7 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
     if (a.respawnTime > 0) continue;
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
-      if (b.respawnTime > 0 || a.untouchable || b.untouchable) continue;
+      if (b.respawnTime > 0 || a.untouchable || b.untouchable || a.aloft || b.aloft) continue;
       const dx = b.position.x - a.position.x;
       const dz = b.position.z - a.position.z;
       const d2 = dx * dx + dz * dz;

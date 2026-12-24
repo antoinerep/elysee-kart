@@ -82,11 +82,11 @@ class Rail {
 }
 
 describe('1. duos', () => {
-  it('18 duos, 36 pilotes, chacun une seule fois ; Durif, Jean-Marie Le Pen et les six du lot 6 hors des duos tirés au sort', () => {
-    expect(RELAIS_DUOS).toHaveLength(18);
+  it('21 duos, 42 pilotes, chacun une seule fois ; Durif et Jean-Marie Le Pen hors des duos tirés au sort', () => {
+    expect(RELAIS_DUOS).toHaveLength(21);
     const ids = RELAIS_DUOS.flatMap((d) => [...d.drivers]);
-    expect(new Set(ids).size).toBe(36);
-    expect([...ids, 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'].sort()).toEqual(CHARACTERS.map((c) => c.id).sort());
+    expect(new Set(ids).size).toBe(42);
+    expect([...ids, 'durif', 'jmlepen'].sort()).toEqual(CHARACTERS.map((c) => c.id).sort());
   });
   it('1 000 graines, humains variés : 8 équipes, 16 pilotes différents, aucun à débloquer chez les bots', () => {
     for (let s = 0; s < 1000; s++) {

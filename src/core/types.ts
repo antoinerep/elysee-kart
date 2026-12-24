@@ -539,6 +539,20 @@ export interface KartControl {
   readonly respawnTime?: number;
   /** Encore candidat ! : reprend au moins la vitesse `v` (m/s) droit devant. Faux : impossible (replacement, fusée, étoile). */
   resumeSpeed?(v: number): boolean;
+  // ── Pouvoirs du lot 6 (ajout agent-ai-gameplay, optionnel ; toujours fournis par physics/Kart). `duration` = 0 : fin. ──
+  /** Vitesse max du pilote (m/s), sans boost ni effet. */
+  readonly vmax?: number;
+  /** Fou rire : aucun drift pendant `duration` s ; celui en cours s'arrête sans mini-turbo. */
+  forbidDrift?(duration: number): void;
+  readonly driftBanned?: boolean;
+  /** Arrêtez-vous ! : boost compris, pas plus vite que `v` (m/s) pendant `duration` s. */
+  capSpeed?(duration: number, v: number): void;
+  /** La Force tranquille : vitesse max × `mult` pendant `duration` s, sans boost. */
+  raiseSpeed?(duration: number, mult: number): void;
+  /** L'Accordéon : aspiration `SLIPSTREAM_WIDE_*` pendant `duration` s. */
+  widenDraft?(duration: number): void;
+  /** Prendre de la hauteur : aucun choc avec les autres karts pendant `duration` s. */
+  flyOver?(duration: number): void;
 }
 
 /** État d'un concurrent (géré par core/RaceManager, lu par HUD/IA/objets). */
@@ -679,8 +693,8 @@ export interface PowerSpawn {
 
 /** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
 export interface GameEffect {
-  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. `boostCut` (Sobriété) : boost arrêté, rien d'autre. */
-  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip' | 'boostCut';
+  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. `boostCut` (Sobriété) : boost arrêté, rien d'autre. `noDrift` (Fou rire) : drift interdit. `speedCap` (Arrêtez-vous !) : pas plus vite que le lanceur. */
+  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip' | 'boostCut' | 'noDrift' | 'speedCap';
   duration: number;
   mult?: number;
 }

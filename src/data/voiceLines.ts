@@ -33,7 +33,7 @@ export interface CharacterVoiceLines {
   start?: string[];
   /** Optionnel : part (0..1) des tirages donnée à la PREMIÈRE phrase d'un moment ; elle peut alors se répéter. */
   favourite?: Partial<Record<VoiceKind, number>>;
-  /** Réplique propre à un rival (identifiant → phrase), dite une fois par course quand il le double. Blagues de jeu. */
+  /** Réplique propre à un rival (identifiant → phrase), dite une fois par course quand il le double. Blagues de jeu, ou citation de `VERIFIED_QUOTES` adressée à ce rival. */
   versus?: Readonly<Record<string, string>>;
   lang?: Record<string, VoiceLang>;
   subtitles?: Record<string, string>;
@@ -42,7 +42,7 @@ export interface CharacterVoiceLines {
 /**
  * Citations réelles VÉRIFIÉES reprises mot pour mot dans les répliques (source unique :
  * docs/research-attal-riner.md, et docs/research-pilotes-2.md pour les pilotes du lot 1 et docs/research-ecologistes.md pour Tondelier et Joly, niveau [L] seulement ;
- * docs/pilotes-4.md pour le lot 4, dont les citations restent à relire à la source).
+ * docs/pilotes-4.md pour le lot 4 et docs/pilotes-6.md pour le lot 6, dont les citations restent à relire à la source).
  * Une citation coupée finit (ou commence) par « … » dans la réplique, à la fin d'un groupe de mots. `quote` = texte exact du document (casse et apostrophes du doc) ; la réplique
  * peut seulement capitaliser la 1re lettre, utiliser l'apostrophe typographique et ajouter une ponctuation finale.
  * Tout le reste des répliques est inventé (blagues de jeu), jamais présenté comme citation.
@@ -172,6 +172,18 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
   { speaker: 'taubira', quote: 'les partis restent nécessaires et même indispensables à la démocratie', date: '2022-03-02', source: 'Public Sénat, 2/03/2022 (début de phrase coupé)' },
   { speaker: 'taubira', quote: 'Je ne suis encartée dans aucun parti.', date: '2022-03-01', source: 'têtu·, 1/03/2022' },
   { speaker: 'jmlepen', quote: 'Jeanne, au secours !', date: '2015-05-01', source: 'Discours du 1er mai 2015 à Paris (Times of Israel, photo AP)' },
+  // Lot 6 : docs/pilotes-6.md, niveau « vérifié » seulement ; à relire à la source.
+  { speaker: 'coluche', quote: 'le seul candidat qui n\'a pas de raison de mentir', date: '1980', source: 'Appel de candidat (franceinfo, 13h15 ; jour non affiché) (début de phrase coupé)' },
+  { speaker: 'coluche', quote: 'Jusqu\'à présent la France était coupée en deux, avec moi elle sera pliée en quatre !', date: '1981', source: 'Slogan de candidat, 1980-1981 (RTS)' },
+  { speaker: 'balladur', quote: 'Je vous demande de vous arrêter !', date: '1995-04-23', source: 'Soir du premier tour, 23/04/1995 (INA)' },
+  { speaker: 'degaulle', quote: 'on peut sauter sur sa chaise comme un cabri en disant l\'Europe ! l\'Europe ! l\'Europe !', date: '1965-12-14', source: 'Entretien avec Michel Droit, 14/12/1965 (INA) (début de phrase coupé)' },
+  { speaker: 'chirac', quote: 'Notre maison brûle et nous regardons ailleurs.', date: '2002-09-02', source: 'Sommet de la Terre, Johannesburg, 2/09/2002 (elysee.fr)' },
+  { speaker: 'chirac', quote: 'vous me permettrez donc de vous appeler monsieur Mitterrand.', date: '1988-04-28', source: 'Débat du second tour, 28/04/1988 (elysee.fr, faute de frappe « appelez » corrigée) (début de phrase coupé)' },
+  { speaker: 'giscard', quote: 'Au revoir', date: '1981-05-19', source: 'Allocution de départ, 19/05/1981 (INA)' },
+  { speaker: 'giscard', quote: 'Vous n\'avez pas, monsieur Mitterrand, le monopole du cœur !', date: '1974-05-10', source: 'Débat du second tour, 10/05/1974 (franceinfo)' },
+  { speaker: 'giscard', quote: 'J\'ai dit que je voulais regarder la France au fond des yeux', date: '1974-04-22', source: 'Campagne de 1974, 22/04/1974 (franceinfo ; fin de phrase coupée)' },
+  { speaker: 'mitterrand', quote: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.', date: '1988-04-28', source: 'Débat du second tour, 28/04/1988 (elysee.fr)' },
+  { speaker: 'mitterrand', quote: 'La force tranquille', date: '1981', source: 'SLOGAN d’affiche de la campagne de 1981, pas un propos tenu (Public Sénat, INA)' },
 ];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
@@ -622,6 +634,59 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     favourite: { hurt: 0.75 },
     versus: { lepen: 'Encore eût-il fallu que tu m’attendisses !' }, // blague
   },
+  // Lot 6 (docs/pilotes-6.md) : « citation » = VERIFIED_QUOTES ; tout ce qui est marqué « blague » est inventé et parodique.
+  coluche: {
+    start: ['… le seul candidat qui n’a pas de raison de mentir', 'Allez, on y va, et on rigole !'], // citation, blague
+    signature: ['Fou rire ! Essayez donc de déraper !', 'Jusqu’à présent la France était coupée en deux, avec moi elle sera pliée en quatre !'], // blague, citation
+    overtake: ['Pardon, c’est pour une candidature !', 'Doubler, c’est dans mon programme. Page une. Il n’y a qu’une page.'], // blagues
+    hit: ['C’est cadeau, c’est la campagne !'], // blague
+    win: ['Gagné ! Et maintenant, je fais quoi ?', 'Premier ! Comme quoi, tout arrive.'], // blagues
+    hurt: ['Ah ben ça, c’était pas au programme !', 'Qui a mis un virage ici ?'], // blagues
+  },
+  balladur: {
+    start: ['Partons, si vous le voulez bien.'], // blague
+    signature: ['Je vous demande de vous arrêter !', 'Arrêtez-vous ! Un peu de calme, devant.'], // citation, blague
+    overtake: ['Vous permettez ? Je passe.', 'Avec toute ma considération.'], // blagues
+    hit: ['Croyez bien que j’en suis navré.'], // blague
+    win: ['C’est tout à fait convenable.', 'Les sondages l’avaient dit. Une fois.'], // blagues
+    hurt: ['Voyons, voyons, voyons.', 'Ce cahot n’était pas prévu au protocole.'], // blagues
+  },
+  degaulle: {
+    start: ['En avant, et avec allure.'], // blague
+    signature: ['Prendre de la hauteur : voilà le programme !', 'Prenons un peu de hauteur.'], // blagues
+    overtake: ['… on peut sauter sur sa chaise comme un cabri en disant l’Europe ! l’Europe ! l’Europe !', 'Une certaine idée de la trajectoire.', 'La grandeur passe à gauche.'], // citation, blagues
+    hit: ['Il fallait me laisser le passage.'], // blague
+    win: ['Voilà qui est à la hauteur.', 'Tant de fromages, et une seule coupe !'], // blagues
+    hurt: ['Fâcheux. Très fâcheux.', 'On ne me fera pas sortir de la route. Enfin, pas longtemps.'], // blagues
+  },
+  chirac: {
+    start: ['Allez, on serre des mains et on démarre !'], // blague
+    signature: ['Poignées de main ! Enchanté ! Ravi ! Comment ça va ?'], // blague
+    overtake: ['Bonjour chez vous !'], // blague
+    hit: ['Et une pomme, une !'], // blague
+    win: ['Quel appétit ! Encore un tour ?', 'Je serre la main à tout le podium, deux fois.'], // blagues
+    hurt: ['Notre maison brûle et nous regardons ailleurs.', 'Aïe, mon cageot !', 'Je regardais ailleurs, justement.'], // citation, blagues
+    versus: { mitterrand: '… vous me permettrez donc de vous appeler monsieur Mitterrand.' }, // citation (débat de 1988)
+  },
+  giscard: {
+    start: ['J’ai dit que je voulais regarder la France au fond des yeux…', 'Un, deux, trois, en mesure !'], // citation, blague
+    signature: ['L’Accordéon ! Et maintenant, un petit air !'], // blague
+    overtake: ['Au revoir', 'Je passe, avec élégance.'], // citation, blague
+    hit: ['Mes hommages !'], // blague
+    win: ['Modernité, vitesse et belles manières.', 'Cette fois, je reste un moment.'], // blagues
+    hurt: ['Voilà qui manque de tenue.', 'Mon soufflet est tout froissé !'], // blagues
+    versus: { mitterrand: 'Vous n’avez pas, monsieur Mitterrand, le monopole du cœur !' }, // citation (débat de 1974)
+  },
+  mitterrand: {
+    start: ['Rien ne presse. Partons.'], // blague
+    signature: ['La Force tranquille ! Le temps travaille pour moi.', 'La force tranquille'], // blague, slogan d'affiche de 1981
+    overtake: ['Chaque chose en son temps : c’est le mien.', 'Je passe, sans hâte.'], // blagues
+    hit: ['Vous m’en voyez surpris.'], // blague
+    win: ['J’avais tout mon temps.', 'On inaugure le podium ?'], // blagues
+    hurt: ['Tiens donc.', 'Mon écharpe !'], // blagues
+    // Citation (débat de 1988), pour deux anciens Premiers ministres.
+    versus: { chirac: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.', balladur: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.' },
+  },
 };
 
 /** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
@@ -696,6 +761,13 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   taubira: { lang: 'fr-FR', gender: 'f', pitch: 0.95, rate: 0.9, voiceHints: ['Audrey', 'Amélie', 'Shelley'], babble: { base: 200, wave: 'triangle', sylRate: 6, wobble: 0.25 } },
   durif: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 0.85, voiceHints: ['Thomas', 'Reed', 'Jacques'], babble: { base: 135, wave: 'triangle', sylRate: 5, wobble: 0.15 } },
   jmlepen: { lang: 'fr-FR', gender: 'm', pitch: 0.8, rate: 0.92, voiceHints: ['Grandpa', 'Jacques', 'Thomas'], babble: { base: 100, wave: 'sawtooth', sylRate: 6, wobble: 0.45 } },
+  // Lot 6 : timbres de synthèse, aucune imitation.
+  coluche: { lang: 'fr-FR', gender: 'm', pitch: 1.05, rate: 1.12, voiceHints: ['Eddy', 'Thomas', 'Reed'], babble: { base: 140, wave: 'square', sylRate: 9, wobble: 0.4 } },
+  balladur: { lang: 'fr-FR', gender: 'm', pitch: 0.95, rate: 0.85, voiceHints: ['Jacques', 'Thomas', 'Reed'], babble: { base: 124, wave: 'triangle', sylRate: 5.5, wobble: 0.1 } },
+  degaulle: { lang: 'fr-FR', gender: 'm', pitch: 0.7, rate: 0.82, voiceHints: ['Grandpa', 'Jacques', 'Thomas'], babble: { base: 96, wave: 'sawtooth', sylRate: 5, wobble: 0.35 } },
+  chirac: { lang: 'fr-FR', gender: 'm', pitch: 0.9, rate: 1.08, voiceHints: ['Rocko', 'Thomas', 'Jacques'], babble: { base: 116, wave: 'square', sylRate: 8, wobble: 0.3 } },
+  giscard: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 0.88, voiceHints: ['Reed', 'Thomas', 'Jacques'], babble: { base: 134, wave: 'triangle', sylRate: 6, wobble: 0.25 } },
+  mitterrand: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.82, rateJitter: 0.15, voiceHints: ['Jacques', 'Grandpa', 'Thomas'], babble: { base: 110, wave: 'triangle', sylRate: 5, wobble: 0.15 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
@@ -761,4 +833,6 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Sortie de plateau !': 'le fauteuil de la Sortie de plateau',
   'Sobriété !': 'la Sobriété',
   'Transhumance !': 'le troupeau de la Transhumance',
+  'Fou rire !': 'le Fou rire',
+  'Arrêtez-vous !': 'l’appel au calme',
 };

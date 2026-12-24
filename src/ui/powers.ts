@@ -389,6 +389,13 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   // Lot 5 : blagues de jeu, sans guillemets (Durif n'a aucune citation ; celle de Jean-Marie Le Pen est réservée aux coups reçus).
   durif: { family: 'defense', action: t('sig.durif.act', { s: fmtS(I.SIG_PAIX_TIME) }), tirade: t('sig.durif.say'), telegraph: { type: 'ring', radius: I.SIG_PAIX_RADIUS } },
   jmlepen: { family: 'defense', action: t('sig.jmlepen.act', { s: fmtS(I.SIG_ENCORE_TIME) }), tirade: t('sig.jmlepen.say') },
+  // Lot 6 (docs/pilotes-6.md) : tirade = `catchphrase` sourcée ; blague de jeu, sans guillemets, pour de Gaulle, Chirac et Mitterrand.
+  coluche: { family: 'special', action: t('sig.coluche.act', { s: fmtS(I.SIG_RIRE_TIME) }), telegraph: { type: 'ring', radius: I.SIG_RIRE_RADIUS } },
+  balladur: { family: 'special', action: t('sig.balladur.act', { s: fmtS(I.SIG_ARRET_TIME) }) },
+  degaulle: { family: 'defense', action: t('sig.degaulle.act', { s: fmtS(I.SIG_HAUTEUR_TIME) }), tirade: t('sig.degaulle.say') },
+  chirac: { family: 'boost', action: t('sig.chirac.act', { s: fmtS(I.SIG_POIGNEES_TIME) }), tirade: t('sig.chirac.say') },
+  giscard: { family: 'boost', action: t('sig.giscard.act', { s: fmtS(I.SIG_ACCORDEON_TIME) }) },
+  mitterrand: { family: 'boost', action: t('sig.mitterrand.act', { s: fmtS(I.SIG_FORCE_TIME) }), tirade: t('sig.mitterrand.say') },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */
@@ -452,6 +459,10 @@ export function effectText(e: GameEffect): string {
       return t('fx.grip', { p: pct(e.mult ?? 1), s: fmtS(e.duration) });
     case 'boostCut':
       return t('fx.boostCut');
+    case 'noDrift':
+      return t('fx.noDrift', { s: fmtS(e.duration) });
+    case 'speedCap':
+      return t('fx.speedCap', { s: fmtS(e.duration) });
   }
 }
 
@@ -459,7 +470,6 @@ export function effectText(e: GameEffect): string {
 export function allPowers(characters: readonly CharacterDef[]): PowerInfo[] {
   const out: PowerInfo[] = [];
   for (const k of I.ITEM_ORDER) out.push(ITEM_POWERS[k]);
-  // Un pouvoir partagé (provisoire, lot 6) n'a qu'une fiche, celle de son premier propriétaire.
-  for (const [i, c] of characters.entries()) if (characters.findIndex((o) => o.signature.id === c.signature.id) === i) out.push(signaturePower(c));
+  for (const c of characters) out.push(signaturePower(c));
   return out;
 }

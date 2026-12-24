@@ -85,6 +85,18 @@ const ICONS: Record<string, string> = {
   peaceWave: `<path d="M9 9v17M13.500 9v14M18 9v11M22.500 9v8" stroke="currentColor" stroke-width="3.600" stroke-linecap="round"/><path d="M7 13.500h18" stroke="${A}" stroke-width="2.600" stroke-linecap="round"/><path d="M19 27c3-1 5.500-3 7-6M23.500 30.500c3-1.500 5-4 6.500-7.500" stroke="${A}" stroke-width="2.200" stroke-linecap="round" fill="none"/>`,
   // Boomerang et flèche de retour
   boomerang: `<path d="M5 26L14 9c1-2 3-2 4 0l3 5.500-3.500 2L16 14 9.500 28c-2 2-5.500.500-4.500-2z" fill="currentColor"/><path d="M17.500 16.500l3.500-2 6 10c1 2.500-2 4-3.800 2.300z" fill="currentColor"/><path d="M20 4c6 0 9.500 5 8.500 11M24.800 13.200l3.600 2.600 2.800-3.400" stroke="${A}" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  // Visage qui rit aux éclats
+  laugh: `<circle cx="16" cy="16" r="13" fill="currentColor"/><path d="M7.500 12.500l3.500-3 3.500 3M17.500 12.500l3.500-3 3.500 3" stroke="#10132a" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7.500 17h17c0 5.500-3.500 9-8.500 9s-8.500-3.500-8.500-9z" fill="#10132a"/><path d="M11 23.500c1.500-2 8.500-2 10 0-1.200 1.600-3 2.500-5 2.500s-3.800-.900-5-2.500z" fill="${A}"/>`,
+  // Paume levée dans un panneau rond
+  palmStop: `<circle cx="16" cy="16" r="13.500" fill="none" stroke="${A}" stroke-width="2.600"/><path d="M11 25c-1-1-3.500-5-4-6.500-.400-1.500 1.500-2 2.300-.800L11 20V9.500a1.300 1.300 0 0 1 2.600 0V15h.6V7.500a1.300 1.300 0 0 1 2.600 0V15h.6V8.500a1.300 1.300 0 0 1 2.600 0V15.500h.6v-4a1.300 1.300 0 0 1 2.600 0V19c0 3-1 5-2.200 6z" fill="currentColor"/>`,
+  // Deux ailes et une flèche vers le haut
+  wings: `<path d="M13 22C6 22 2 16 1.500 7c3 2 5 2.500 11.500 4zM19 22c7 0 11-6 11.500-15-3 2-5 2.500-11.500 4z" fill="currentColor"/><path d="M4 12c3 1.500 5.500 2 9 2.500M7 17c2 .800 4 1 6 1M28 12c-3 1.500-5.500 2-9 2.500M25 17c-2 .800-4 1-6 1" stroke="#10132a" stroke-width="1.300" opacity=".5" fill="none"/><path d="M16 29V6M12 10l4-5 4 5" stroke="${A}" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  // Deux mains qui se serrent, deux manches
+  handshake: `<path d="M1 9l6-2 4 12-6 3zM31 9l-6-2-4 12 6 3z" fill="${A}"/><path d="M8.500 9l5-1.500 3 1.500 3-1.500 4.500 1.500-2.500 9-4.500 5c-1.500 1.500-3 1.200-4 0l-6-6z" fill="currentColor"/><path d="M16.500 9l-4 4c1.500 2 3.500 1.500 5 0l4.500 4.500M15 19l3 3M12.500 20.500l2.500 2.500" stroke="#10132a" stroke-width="1.500" stroke-linecap="round" fill="none" opacity=".6"/>`,
+  // Accordéon ouvert : deux caisses et un soufflet
+  accordion: `<rect x="1.500" y="7" width="7" height="18" rx="1.500" fill="currentColor"/><rect x="23.500" y="7" width="7" height="18" rx="1.500" fill="currentColor"/><path d="M9.500 8.500l2.200 2 2.200-2 2.200 2 2.200-2 2.200 2 2-2v15l-2-2-2.200 2-2.200-2-2.200 2-2.200-2-2.200 2z" fill="${A}"/><path d="M11.700 10.500v11M16.100 10.500v11M20.500 10.500v11" stroke="#10132a" stroke-width="1.200" opacity=".5"/><path d="M5 10.500h.010M5 14.200h.010M5 17.800h.010M5 21.500h.010M27 10.500h.010M27 14.200h.010M27 17.800h.010M27 21.500h.010" stroke="#10132a" stroke-width="2.200" stroke-linecap="round"/>`,
+  // Pente douce et flèche qui monte
+  risingArrow: `<path d="M2 29L30 29V17C22 18 12 22 2 29z" fill="currentColor"/><path d="M3 21C12 19 19 14 26 5.500M18.500 5l8-.500.5 8" stroke="${A}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */

@@ -402,9 +402,10 @@ class ItemSystem implements ItemSystemApi {
     return (r.kart.rocketTime ?? 0) > 0 || (r.kart.starTime ?? 0) > 0 || (!!fx && fx.rocketGuard > 0);
   }
 
-  /** Photo sans moi : rien ne le touche, sauf la Motion de Censure et les chocs entre karts. */
+  /** Photo sans moi, ou en hauteur : rien ne le touche, sauf la Motion de Censure et les chocs entre karts. */
   private offPhoto(r: RacerState): boolean {
-    return (this.powers.ghostTime[this.ctx.racers.indexOf(r)] ?? 0) > 0;
+    const i = this.ctx.racers.indexOf(r);
+    return (this.powers.ghostTime[i] ?? 0) > 0 || (this.powers.soarTime[i] ?? 0) > 0;
   }
 
   /** 49.3 et Traversée du Delaware en cours : les pièges posés sont traversés. */
@@ -1197,7 +1198,8 @@ class ItemSystem implements ItemSystemApi {
   }
 
   private emitOffPhoto(r: RacerState, sourceId: number): void {
-    this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: sourceId, label: 'Photo sans moi !', power: 'sig:poutou' });
+    const soar = (this.powers.soarTime[this.ctx.racers.indexOf(r)] ?? 0) > 0;
+    this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: sourceId, label: soar ? 'Prendre de la hauteur !' : 'Photo sans moi !', power: soar ? 'sig:degaulle' : 'sig:poutou' });
   }
 
   private updateTraps(dt: number): void {

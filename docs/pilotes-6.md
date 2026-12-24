@@ -1,6 +1,6 @@
 # Fiches de jeu : six candidats mémorables
 
-Rédigé le 2026-12-24 par `agent-researcher`. Statut : **proposition, rien n'est codé**.
+Rédigé le 2026-12-24 par `agent-researcher`. Statut : **codé le 2026-12-24** (écarts avec la fiche : DESIGN.md §4.2).
 Pilotes demandés par le PO : Coluche, Édouard Balladur, Charles de Gaulle, Jacques Chirac, Valéry Giscard d'Estaing, François Mitterrand. Le jeu passerait de 38 à **44 pilotes**.
 
 **Les six sont morts** (Édouard Balladur depuis quatre mois seulement, voir §3). Aucune réplique, aucun visuel ne doit y renvoyer.

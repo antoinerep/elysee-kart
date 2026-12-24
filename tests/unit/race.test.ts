@@ -29,7 +29,6 @@ describe('Roster', () => {
     expect(DEFAULT_ROSTER_IDS.length).toBe(8);
   });
 
-  // Rouge tant que les six du lot 6 portent un pouvoir provisoire (`PROVISIONAL_SIGNATURE`) : garde-fou avant publication.
   it('chaque pilote a son propre pouvoir', () => {
     for (const c of CHARACTERS) expect(c.signature.id).toBe(c.id);
   });

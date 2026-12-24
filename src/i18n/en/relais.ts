@@ -50,4 +50,7 @@ export default {
   'relais.duo.camarades': 'The Comrades',
   'relais.duo.moustachePlume': 'The Moustache and the Quill',
   'relais.duo.grandEcart': 'The Splits',
+  'relais.duo.cohabitation': 'Cohabitation',
+  'relais.duo.bonnesManieres': 'Good Manners',
+  'relais.duo.histoires': 'Great and Small History',
 } as const;

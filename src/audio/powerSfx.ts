@@ -201,4 +201,36 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     for (const n of [43, 50]) tone(T, at, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold: 0.3, peak: SFX_PEAK.item * 0.5 * v, lp: 900 });
     for (let i = 0; i < 5; i++) noise(T, at + 0.4 + i * 0.11, { filter: 'bandpass', f0: 600 + 260 * (i < 3 ? i : 4 - i), f1: 900 + 260 * (i < 3 ? i : 4 - i), q: 1.6, env: ENV.click, hold: 0.04, peak: SFX_PEAK.whoosh * 0.7 * v, lp: 2000 });
   },
+  // Rire de jouet : quatre « ha » qui descendent, puis un coup de trompe.
+  coluche(T, at, v) {
+    [76, 74, 72, 69].forEach((n, i) => tone(T, at + i * 0.12, { wave: 'toy', f0: m2f(n), f1: m2f(n - 3), glide: 0.07, env: ENV.toy, hold: 0.03, peak: SFX_PEAK.chime * 0.8 * v, lp: 2000 }));
+    tone(T, at + 0.54, { wave: 'reed', f0: m2f(55), f1: m2f(62), glide: 0.08, env: ENV.horn, hold: 0.12, peak: SFX_PEAK.item * 0.55 * v, lp: 1400 });
+  },
+  // Clochette d'huissier (deux coups), puis deux notes posées qui descendent.
+  balladur(T, at, v) {
+    for (let i = 0; i < 2; i++) tone(T, at + i * 0.16, { wave: 'sine', f0: m2f(88), env: ENV.ding, hold: 0.03, peak: SFX_PEAK.chime * 0.55 * v });
+    [62, 57].forEach((n, i) => tone(T, at + 0.36 + i * 0.2, { wave: 'soft', f0: m2f(n), env: ENV.pad, hold: 0.16, peak: SFX_PEAK.item * 0.55 * v, lp: 1500 }));
+  },
+  // Deux grands coups d'aile, puis un accord ample qui monte.
+  degaulle(T, at, v) {
+    for (let i = 0; i < 2; i++) noise(T, at + i * 0.26, { filter: 'lowpass', f0: 320, f1: 1000, q: 0.8, env: ENV.whoosh, hold: 0.09, peak: SFX_PEAK.whoosh * 0.9 * v, lp: 1500 });
+    [48, 55, 60, 67].forEach((n, i) => tone(T, at + 0.08 + i * 0.1, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold: 0.5 - i * 0.08, peak: SFX_PEAK.item * 0.28 * v, lp: 1500 }));
+  },
+  // Trois tapes dans la main, et une petite fanfare de fête.
+  chirac(T, at, v) {
+    for (let i = 0; i < 3; i++) noise(T, at + i * 0.11, { filter: 'bandpass', f0: 1100, q: 1.2, env: ENV.click, hold: 0.02, peak: SFX_PEAK.impact * 0.7 * v, lp: 2200 });
+    [60, 64, 67].forEach((n, i) => tone(T, at + 0.34 + i * 0.09, { wave: 'reed', f0: m2f(n), env: ENV.horn, hold: i === 2 ? 0.22 : 0.04, peak: SFX_PEAK.item * 0.5 * v, lp: 1700 }));
+  },
+  // Accordéon : trois accords à anches désaccordées, en valse (mélodie originale).
+  giscard(T, at, v) {
+    [[57, 0.16], [64, 0.07], [69, 0.24]].forEach(([n, hold], i) => {
+      for (const cents of [-6, 6]) tone(T, at + i * 0.2, { wave: 'reed', f0: m2f(n + cents / 100), env: ENV.pad, hold, peak: SFX_PEAK.item * 0.34 * v, lp: 1900, vib: [6, 12] });
+    });
+  },
+  // Note grave tenue qui s'élève lentement, puis un éclat de verre très doux.
+  mitterrand(T, at, v) {
+    tone(T, at, { wave: 'soft', f0: m2f(43), f1: m2f(55), glide: 0.9, env: ENV.pad, hold: 0.8, peak: SFX_PEAK.item * 0.7 * v, lp: 1200 });
+    tone(T, at, { wave: 'sine', f0: m2f(50), f1: m2f(62), glide: 0.9, env: ENV.pad, hold: 0.8, peak: SFX_PEAK.item * 0.4 * v });
+    [86, 93].forEach((n, i) => tone(T, at + 0.75 + i * 0.09, { wave: 'sine', f0: m2f(n), env: ENV.ding, hold: 0.03, peak: SFX_PEAK.chime * 0.35 * v }));
+  },
 };
