@@ -447,7 +447,7 @@ describe('4.5 Option douce', () => {
     try {
       saveFallMode('150cc', 'soft');
       expect((['50cc', '100cc', '150cc'] as const).map(loadFallMode)).toEqual(['soft', 'strict', 'soft']);
-      const r = parseBackup(backupToText(collectBackup(store)));
+      const r = parseBackup(backupToText(collectBackup(store, false), 0));
       expect(r.ok && r.data.settings[FALL_STORAGE_KEY]).toBe(m.get(FALL_STORAGE_KEY));
       m.set(FALL_STORAGE_KEY, '{"c150cc":"nimporte"}');
       expect(loadFallMode('150cc')).toBe('strict');
