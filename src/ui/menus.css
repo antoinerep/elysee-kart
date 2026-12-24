@@ -162,7 +162,9 @@
 .overlay.hub-party .hub-card { --per-row: 2; }
 html.mk-mobile .overlay.hub-party .hub-card { --per-row: 3; }
 html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux : ordinateur seulement */
-.overlay:is(.hub-options, .hub-settings) .hub-card { --per-row: 4; min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
+.overlay.hub-options .hub-card { --per-row: 3; } /* neuf cartes au plus : 3 + 3 + 3 */
+.overlay.hub-settings .hub-card { --per-row: 4; }
+.overlay:is(.hub-options, .hub-settings) .hub-card { min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
 .hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
 .hub-card b { font-weight: 900; }
 .hub-card small { font: 500 clamp(11px, 1.9dvh, 14px) / 1.25 system-ui, sans-serif; opacity: 0.85; text-shadow: none; }

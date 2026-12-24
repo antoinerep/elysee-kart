@@ -256,6 +256,8 @@ const Q_DVY = 1000;
 /** Bornes de validation au décodage. */
 const MAX_ID_LEN = 64;
 const MAX_SPLITS = 4096;
+/** Cap cumulé (rad) : bien au-delà de toute course réelle. */
+const MAX_YAW = 10_000;
 
 class ByteWriter {
   buf = new Uint8Array(4096);
@@ -359,6 +361,7 @@ function readColumn(r: ByteReader, dst: Float32Array | Uint8Array, count: number
       q += d;
     }
     const v = q / scale;
+    if (wrap && Math.abs(v) > MAX_YAW) throw new Error('ghost: cap aberrant'); // `wrapAngle` ne finirait jamais
     dst[i] = wrap ? wrapAngle(v) : v;
   }
 }
