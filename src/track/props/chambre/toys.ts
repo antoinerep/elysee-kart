@@ -129,7 +129,7 @@ function tipi(kit: PropKit, x: number, z: number): void {
 }
 
 /** Voiture, arche de départ, cubes à lettres, palais, jouets du parquet. */
-export function buildFloorToys(kit: PropKit, small: PropKit, panels: PanelKit): void {
+export function buildFloorToys(kit: PropKit, small: PropKit, panels: PanelKit, noel = false): void {
   // Arche de départ en cubes de bois (passage libre : 2 × 12 m sur 11 m de haut)
   for (const s of [-1, 1]) {
     const x = -100 + s * 14.6;
@@ -155,7 +155,8 @@ export function buildFloorToys(kit: PropKit, small: PropKit, panels: PanelKit): 
 
   // Allée du départ : tours de cubes des deux côtés
   const towers: ReadonlyArray<readonly [number, number, number]> = [[-82, -22, 2], [-79, -8, 3], [-81, 24, 3], [-78, 40, 2], [-82, 58, 4], [-79, 76, 2], [-78, 112, 3], [-119, -14, 2], [-133, 6, 2]];
-  towers.forEach(([x, z, n], i) => {
+  towers.forEach(([x, z, stages], i) => {
+    const n = noel && z > 20 && z < 60 ? Math.ceil(stages / 3) : stages; // le sapin se voit depuis la grille
     let y = 0;
     for (let k = 0; k < n; k++) {
       const s = 7 - k * 1.1;
@@ -181,8 +182,9 @@ export function buildFloorToys(kit: PropKit, small: PropKit, panels: PanelKit): 
 
   // Au milieu de la pièce : le palais en cubes, son train, le coloriage en cours
   blockPalace(kit, placeY(-32, 0, 56, -0.5));
-  panels.floor('drawing', -36, 0, 128, 44, 32, 0.4);
-  for (let i = 0; i < 9; i++) {
+  // à Noël, le sapin prend la place du coloriage
+  if (!noel) panels.floor('drawing', -36, 0, 128, 44, 32, 0.4);
+  for (let i = 0; i < (noel ? 0 : 9); i++) {
     const m = placeY(-62 + i * 8, 0.9, 104 + ((i * 37) % 9) * 1.6, i * 1.9);
     addGeo(kit, new THREE.CylinderGeometry(0.9, 0.9, 11, 6), TOYS[i % TOYS.length], [0, 0, 0], [0, 0, Math.PI / 2], [1, 1, 1], m);
     addGeo(kit, new THREE.ConeGeometry(0.88, 2.6, 6), CH.page, [-6.8, 0, 0], [0, 0, Math.PI / 2], [1, 1, 1], m);

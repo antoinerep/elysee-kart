@@ -6,10 +6,13 @@
  * avions 1 + menus détails 1 (coupé de loin, deux fois plus tôt en qualité Basse) = 12.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createToonMaterial, mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import type { ShortcutCorridor } from '../../shortcutHints';
 import { CH, PropKit, TOYS, TRICOLORE, UP, V, addGeo, placeY } from './kit';
 import { BED_Y, BOOK_RAMP, DESK_Y, FLY_Z, NARROW, PILLARS, PILLOW, SHELF_Y } from './layout';
+import { compactMesh } from '../common/compact';
+import { buildNoel, nightWalls, type NoelInfo } from './noel';
 import { PanelKit } from './panels';
 import { FLOOR_Y, buildRoom } from './room';
 import { ball, bookStack, buildBedToys, buildDeskToys, buildFloorToys, pencil } from './toys';
@@ -20,6 +23,8 @@ export interface ChambreDecorSpec {
   footS: number;
   landing: readonly [number, number];
   corridor: ShortcutCorridor;
+  /** Variante « Nuit de Noël ». */
+  noel?: boolean;
 }
 
 export interface ChambreDecor {
@@ -28,6 +33,7 @@ export interface ChambreDecor {
   wakeUp(): void;
   /** Le réveil est-il en train de sonner ? */
   ringing(): boolean;
+  noel?: NoelInfo;
   stats: { books: number; dust: number; triangles: number };
 }
 
@@ -371,14 +377,16 @@ function mobile(): THREE.Mesh {
 export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   const { track } = spec;
   const flat = new PropKit();
-  const room = buildRoom(flat);
+  const noel = spec.noel === true;
+  const lit = noel ? new PropKit() : flat;
+  const room = buildRoom(flat, lit, noel);
   const toys = new PropKit();
   const glow = new PropKit();
   const glass = new PropKit();
   const small = new PropKit();
   const panels = new PanelKit();
 
-  buildFloorToys(toys, small, panels);
+  buildFloorToys(toys, small, panels, noel);
   buildDeskToys(toys, small, panels);
   buildBedToys(toys, small, panels);
   ruler(toys, panels, track);
@@ -392,7 +400,7 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   const lint: typeof dust = [];
   secret(toys, glow, panels, lint, spec.corridor);
   // Aucun mouton sur la chaussée (le passage longe la route à ses deux bouts)
-  for (const d of lint) if (Math.abs(track.spline.lateralOf(d[0], d[2])) - d[3] * 1.2 > CHAUSSEE) dust.push(d);
+  for (const [i, d] of lint.entries()) if (!(noel && !d[4] && i % 2) && Math.abs(track.spline.lateralOf(d[0], d[2])) - d[3] * 1.2 > CHAUSSEE) dust.push(d);
 
   pillowEdge(toys, track);
 
@@ -432,6 +440,8 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   toys.box(192, 54.2, FLY_Z + 8, 15, 1.8, 52, CH.frame);
   for (const z of [-12, 28]) toys.beam(V(199, 46, FLY_Z + z), V(187, 54, FLY_Z + z), 1.4, CH.frameShade);
 
+  const fete = noel ? buildNoel({ track, toys, glow: lit, glass }) : undefined;
+
   // ── Maillages
   const group = track.decor;
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, name: string, cast: boolean): THREE.Mesh => {
@@ -445,11 +455,17 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   };
   const toon = createToonMaterial({ vertexColors: true });
   add(room.build(), toon, 'chambreRoom', false);
-  add(toys.build(), createToonMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'chambreToys', true);
+  const toysMesh = add(toys.build(), createToonMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'chambreToys', true);
   group.add(panels.build());
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   add(glow.build(), glowMat, 'chambreGlow', false);
-  add(flat.build(), glowMat, 'chambreWalls', false).receiveShadow = false;
+  let walls = flat.build();
+  if (noel) {
+    nightWalls(walls);
+    walls = mergeGeometries([walls, lit.build()]);
+    compactMesh(toysMesh);
+  }
+  add(walls, glowMat, 'chambreWalls', false).receiveShadow = false;
   const glassMesh = add(glass.build(), createToonMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }), 'chambreGlass', false);
   glassMesh.renderOrder = 3;
 
@@ -546,6 +562,7 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
       }
       mob.rotation.y = time * 0.22;
     },
+    noel: fete,
     stats: { books: bookM.length, dust: dust.length, triangles },
   };
 }

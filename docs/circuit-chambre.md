@@ -359,3 +359,7 @@ Ces constantes vont dans `src/track/cities/chambre.ts`, comme celles du Repas. R
 | 4 | Musique originale, ou reprise de la « Valse du banquet » ? | Originale, livrée après le tracé |
 | 5 | Variante de nuit tout de suite ou plus tard ? | Plus tard, une fois le jour validé |
 | 6 | Dans quel Grand Prix ? | Hors coupe au lancement |
+
+## Variante « Nuit de Noël »
+
+Construite le 24/12/2026 : même tracé, décor de nuit et six cadeaux sur la chaussée. Réglages et règles : `DESIGN.md`, §7.0.0 sexies.

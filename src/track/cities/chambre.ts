@@ -10,15 +10,17 @@
  *  - étagère : saut par-dessus le livre ouvert puis passage étroit (tranches de livres = hors-piste, serre-livres) ;
  *  - raccourci « Sous le lit » : tout droit sous le lit-tiroir, dans la poussière et le noir (surface 'dirt').
  *
- * Variante : le miroir est appliqué par le registre (`variants/mirror.ts`).
+ * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`) ; « Nuit de Noël » habille la chambre
+ * (`props/chambre/noel.ts`) sans toucher au tracé, seuls six cadeaux sont à contourner sur la chaussée.
  */
 import * as THREE from 'three';
-import type { GroundHit, TrackCreateOptions, TrackProjection } from '../../core/types';
+import type { GroundHit, SoftObstacle, TrackCreateOptions, TrackProjection } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import type { ShortcutPadSpec } from '../shortcutPads';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { buildChambreDecor, type ChambreDecor } from '../props/chambre/decor';
+import { NOEL_ENVIRONMENT, installNoel, type NoelInfo } from '../props/chambre/noel';
 import { CH } from '../props/chambre/kit';
 import { skinTrack } from '../props/chambre/skin';
 import { BOOK_RAMP, BED, CHAMBRE_POINTS, DESK, FLOOR_Z, FLY_FOOT_X, FLY_RESPAWN_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP, NARROW, PILLARS, PILLOW, RUG_TURN_Z, SECRET, SHELF_Y } from '../props/chambre/layout';
@@ -122,17 +124,18 @@ export interface ChambreFeatures {
 
 export interface ChambreTrack extends BuiltTrack {
   features: ChambreFeatures;
-  movingObstacles: { position: THREE.Vector3; radius: number }[];
+  /** Variante « Nuit de Noël » : cadeaux, train, lumières et mesures du décor. */
+  noel?: NoelInfo;
+  movingObstacles: { position: THREE.Vector3; radius: number; soft?: SoftObstacle }[];
 }
 
 const _v = new THREE.Vector3();
 
 export function createTrack(opts: TrackCreateOptions = {}): ChambreTrack {
-  void opts;
-  return createChambreTrack();
+  return createChambreTrack(opts.variant === 'noel');
 }
 
-export function createChambreTrack(): ChambreTrack {
+export function createChambreTrack(noel = false): ChambreTrack {
   const R = CHAMBRE_ROAD_HALF_WIDTH;
   const W = CHAMBRE_WALL_HALF_WIDTH;
   const pre = new TrackSpline(CHAMBRE_POINTS, R, W, SAMPLES, 1, 0);
@@ -142,7 +145,7 @@ export function createChambreTrack(): ChambreTrack {
   const air = (a: AirSpot): { t: number; lateral: number; height: number } => ({ t: jumpT + a.u / Lp, lateral: a.lateral, height: a.y - pre.baseY(jumpT * Lp + a.u) });
 
   const track = buildTrack({
-    name: 'La Chambre',
+    name: noel ? 'La Chambre — Nuit de Noël' : 'La Chambre',
     controlPoints: CHAMBRE_POINTS,
     roadHalfWidth: R,
     wallHalfWidth: W,
@@ -163,7 +166,7 @@ export function createChambreTrack(): ChambreTrack {
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     spawnBehind: 5,
-    environment: {
+    environment: noel ? NOEL_ENVIRONMENT : {
       skyColor: 0xbfe0f2, // papier peint clair au-delà des murs
       fogColor: 0xd8e6ee, // air un peu laiteux de fin d'après-midi
       fogNear: 260,
@@ -223,7 +226,7 @@ export function createChambreTrack(): ChambreTrack {
 
   // ------------------------------------------------------------------ Habillage et décor
   skinTrack(track, [-141, -111], SAMPLES);
-  const dressed = buildChambreDecor({ track, footS: jumpT * L, landing: CHAMBRE_LANDING, corridor });
+  const dressed = buildChambreDecor({ track, footS: jumpT * L, landing: CHAMBRE_LANDING, corridor, noel });
   track.addUpdater((dt, time) => dressed.update(dt, time));
 
   const hints = buildShortcutHints(track, {
@@ -240,6 +243,12 @@ export function createChambreTrack(): ChambreTrack {
   installShortcutHints(track, [hints]);
 
   track.movingObstacles = PILLARS.map((p) => ({ position: new THREE.Vector3(p.c[0], p.y, p.c[1]), radius: p.r }));
+  if (dressed.noel) {
+    track.variant = 'noel';
+    track.noel = dressed.noel;
+    track.movingObstacles.push(...dressed.noel.obstacles);
+    installNoel(track, dressed.noel);
+  }
   decor = dressed; // le réveil n'écoute qu'une fois le circuit construit
   track.features = { decor: dressed, jumpT, gap: [sAt(DESK.x1, FLY_Z), sAt(BED.x0, FLY_Z)], corridor, shortcutPath };
   return track;

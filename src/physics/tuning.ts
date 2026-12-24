@@ -657,9 +657,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v16 : variante « Fête des conscrits » de Monistrol ; un invité plus ancien ne connaît pas ce circuit et traverserait les chars roulants.
  * v17 : salon jusqu'à 12 joueurs (12 karts, 56 objets par instantané) ; un invité plus ancien ne lirait pas ces instantanés.
  * v18 : variante « Carnaval » de Venise ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas de confettis.
+ * v19 : variante « Nuit de Noël » de La Chambre ; un invité plus ancien ne connaît pas ce circuit et traverserait les cadeaux.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 18;
+export const NET_PROTOCOL_VERSION = 19;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -914,6 +915,12 @@ export const CARNAVAL_HEAP_HALF_LENGTH = 2;
 export const CARNAVAL_HEAP_HALF_WIDTH = 1.25;
 export const CARNAVAL_HEAP_GRIP = 1.2;
 export const CARNAVAL_HEAP_REFORM_DELAY = 5;
+/**
+ * La Chambre, Nuit de Noël : cadeaux posés sur la chaussée. Obstacles solides au choc amorti (mêmes réglages que les chars :
+ * CONSCRITS_BUMP_*, CONSCRITS_SLIP_SPEED). Côté du paquet et rayon de collision (m).
+ */
+export const NOEL_GIFT_SIZE = 2.3;
+export const NOEL_GIFT_RADIUS = 1.3;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)

@@ -827,6 +827,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `braderie` (Braderie) | Lille | Tracé inchangé. Tas de moules géants devant les brasseries, près d'un kilomètre d'étals, chineurs, fanfare, géant d'osier, fanions, grand soleil. **Six petits tas de coquilles sur la chaussée** : on les traverse, léger ralentissement. Détail en §7.0.0 bis | `BRADERIE_HEAP_*` |
 | `conscrits` (Fête des conscrits) | Monistrol-sur-Loire | Tracé inchangé. Dix-huit chars garés (plateaux à foin tirés par des tracteurs), un grand panneau par classe d'âge, de 20 à 90 ans ; conscrits qui dansent, fanfare, buvettes, tablées, guirlandes, confettis. **Deux chars roulent lentement dans la montée**, toujours à droite : on les double. Détail en §7.0.0 quater | `CONSCRITS_*` |
 | `carnaval` (Carnaval) | Venise | Tracé inchangé, début de soirée dorée. Bal costumé et orchestre baroque place Saint-Marc, lanternes en travers de toutes les rues, six portiques à masque géant, gondoles fleuries et barques de parade, étals de masques et de beignets, confettis et grand lâcher au dernier tour. **Six tas de confettis** à traverser ou à éviter. Détail en §7.0.0 quinquies | `CARNAVAL_*` |
+| `noel` (Nuit de Noël) | La Chambre | Tracé inchangé, la nuit. Sapin géant et petit train, neige derrière la vitre, guirlandes au-dessus de la route, chaussettes, goûter sur le bureau ; au dernier tour, pluie de flocons en papier brillant et guirlandes plus vives. **Six cadeaux** à contourner. Détail en §7.0.0 sexies | `NOEL_GIFT_*`, `CONSCRITS_BUMP_*` |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -926,6 +927,26 @@ Code : `src/track/props/venise/carnaval*.ts`. Demande du PO. Costumes génériqu
 | Qualité basse | 40 % de la foule et des confettis | Fluidité sur téléphone |
 | Mouvements réduits | 35 % des confettis, gestes calmés | Accessibilité |
 | Musique | celle de Venise, en attendant un thème propre | — |
+
+#### 7.0.0 sexies La Nuit de Noël de La Chambre
+
+Code : `src/track/props/chambre/noel*.ts`. Demande du PO. Rien de religieux, aucune marque, aucun personnage protégé ; le Père Noël est un jouet de bois générique.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Lumière | nuit bleue, une seule lumière avec ombres ; halos chauds sous les guirlandes et le sapin (faux éclairage, sans lumière de plus) | Ambiance, route toujours lisible |
+| Sapin | 91 m avec son étoile, au sud de la pièce, à 30 m de la route au moins | Repère visible de presque partout |
+| Petit train | cinq voitures sur une voie ronde de 28,5 m de rayon autour du sapin, 5,5 m/s | Vie dans le décor, jamais sur la route |
+| Guirlandes | 22 traversées, à plus de 8 m au-dessus de la chaussée, portées par des sucres d'orge derrière les murets | Balisent le tour ; aucune dans le vol ni sur l'étagère |
+| Cadeaux de la chaussée | 6 par tour (305, 385, 890, 1008, 1165 et 1278 m), 2,3 m de côté (`NOEL_GIFT_SIZE`), rayon de choc 1,3 m (`NOEL_GIFT_RADIUS`), à 1,5 m de l'axe | Au moins 5 m libres de chaque côté ; un anneau clair au sol les annonce |
+| Choc | celui des chars de Monistrol (`CONSCRITS_BUMP_*`, `CONSCRITS_SLIP_SPEED`) : vitesse perdue, puis le kart glisse vers le côté le plus large ; ni tête-à-queue ni changement de cap | Punition légère |
+| Bots | cadeaux hors de leur ligne. En simulation (3 courses de 3 tours) : 3 touchés sur 432, course plus longue de 1,5 % | Course fluide |
+| Clignotement | pulsation de plus de 4 s, un tiers de la lumière au plus ; fixe si les mouvements sont réduits | Enfants, photosensibilité |
+| Dernier tour | flocons en papier autour de la caméra, guirlandes plus vives, en quelques secondes | La fête sans gêner la vue |
+| En ligne | décor et cadeaux fixes, identiques pour tous, aucun message | Équité |
+| Conjugaison | cadeaux de la chaussée retirés, chocs compris (`setRoadHazards(false)`) | Une bonne voie ne freine jamais |
+| Qualité basse, mode Fluide | 45 % des flocons ; le mode Fluide retire guirlandes, neige et flocons, jamais le sapin ni les cadeaux | Fluidité sur téléphone |
+| Musique | celle de La Chambre | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
@@ -1515,7 +1536,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 18 (v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 19 (v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1566,7 +1587,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 18, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_RESUME_STAMP` = 5 s, `NET_RESUME_WAIT` = 30 s, `NET_SEAT_KEY_KEEP` = 600 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 12, `NET_MAX_HUMANS_MOBILE_HOST` = 8, `NET_NAME_MAX` = 16, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 56, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 19, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_RESUME_STAMP` = 5 s, `NET_RESUME_WAIT` = 30 s, `NET_SEAT_KEY_KEEP` = 600 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 12, `NET_MAX_HUMANS_MOBILE_HOST` = 8, `NET_NAME_MAX` = 16, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 6, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 56, `NET_RECONCILE_MIN` = 0,5 m, `NET_SMOOTH_TIME` = 0,1 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 

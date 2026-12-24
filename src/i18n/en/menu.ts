@@ -138,6 +138,7 @@ export default {
   'variant.hafenfest': 'Hafengeburtstag (port birthday)',
   'variant.conscrits': 'Fête des conscrits (village party by age group)',
   'variant.carnaval': 'Carnival',
+  'variant.noel': 'Christmas Eve',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',
