@@ -168,10 +168,10 @@ describe('11 et 12. marques de camp', () => {
     return { scene, models, batch: new KartBatch(scene, models) };
   };
   it('un seul lot de plus pour 8 karts ; aucun hors du mode', () => {
-    expect(setup(false).batch.root.children).toHaveLength(2);
+    expect(setup(false).batch.root.children.map((c) => c.name)).toEqual(['kart-bodies', 'kart-wheels', 'kart-faces']);
     expect(setup(false).models[0].markParts).toHaveLength(0);
     const { batch, models } = setup(true);
-    expect(batch.root.children.map((c) => c.name)).toEqual(['kart-bodies', 'kart-wheels', 'kart-teams']);
+    expect(batch.root.children.map((c) => c.name)).toEqual(['kart-bodies', 'kart-wheels', 'kart-teams', 'kart-faces']);
     expect(batch.root.children[2].castShadow).toBe(false);
     for (const m of models) for (const p of m.markParts) expect(p.layers.mask).toBe(0);
   });

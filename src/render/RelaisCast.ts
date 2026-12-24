@@ -29,6 +29,11 @@ export class RelaisCast {
     return this.spare.map((l) => l.model);
   }
 
+  /** Étiquettes en réserve (texture commune). */
+  get tags(): (NameTag | null)[] {
+    return this.spare.map((l) => l.tag);
+  }
+
   /** Le kart `i` montre-t-il encore l'ancien pilote ? Si oui, l'échange est fait dans `models`, `tags`, `bubbles`. */
   sync(i: number, r: RacerState, models: KartModel[], tags: (NameTag | null)[], bubbles: SpeechBubble[]): boolean {
     const active = r.relais?.active ?? 0;
@@ -53,7 +58,6 @@ export class RelaisCast {
   dispose(): void {
     for (const l of this.spare) {
       l.model.dispose();
-      l.tag?.dispose();
       l.bubble.dispose();
     }
     this.spare.length = 0;

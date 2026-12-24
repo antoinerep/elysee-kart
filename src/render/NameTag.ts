@@ -1,5 +1,6 @@
 /**
- * Étiquette de nom au-dessus d'un kart rival : sprite à texture canvas (1 draw call, créée une fois).
+ * Étiquette de nom au-dessus d'un kart rival : ce qu'elle dit, sa place et sa taille. Le dessin de toutes les étiquettes
+ * est groupé (`TagBatch`, 1 draw call).
  * Pastille de la couleur du pilote + nom de famille ; le rang est mis à jour seulement s'il change.
  * Humain (écran partagé / en ligne) : icône 👤 + pseudo, cadre à la couleur du joueur, étiquette plus grande.
  * Bot (quand il y a plusieurs humains) : icône 🤖 + nom du pilote, style discret (fond pâle, plus petite).
@@ -18,6 +19,9 @@ import { drawTeamChip } from './teamChip';
 const W = 256;
 const H = 64;
 const RES = 2;
+/** Taille (px) d'une étiquette dans la texture commune. */
+export const TAG_TEX_W = W * RES;
+export const TAG_TEX_H = H * RES;
 /** Hauteur du bas de l'étiquette au-dessus du kart (m). */
 const TAG_BOTTOM_Y = 2.12;
 
@@ -31,9 +35,8 @@ export interface NameTagOptions {
 }
 
 export class NameTag {
-  readonly sprite: THREE.Sprite;
-  private readonly canvas: HTMLCanvasElement;
-  private readonly tex: THREE.CanvasTexture;
+  /** Repère de l'étiquette, attaché au kart : `TagBatch` lit sa position, son échelle et sa visibilité. */
+  readonly sprite = new THREE.Object3D();
   private readonly label: string;
   private readonly color: string;
   private readonly frame: string | null;
@@ -47,12 +50,12 @@ export class NameTag {
   private curH = 0;
   /** Texte affiché (tests, debug). */
   text = '';
+  /** Texte changé depuis la dernière peinture (`TagBatch`). */
+  dirty = true;
+  private line = '';
   readonly kind: 'human' | 'bot' | 'rival';
 
   constructor(def: CharacterDef, opts: NameTagOptions = {}) {
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = W * RES;
-    this.canvas.height = H * RES;
     const short = lastNameOf(def.name);
     this.kind = opts.human ? 'human' : opts.bot ? 'bot' : 'rival';
     this.label = opts.human ? opts.human.name : short;
@@ -61,16 +64,11 @@ export class NameTag {
     this.icon = opts.human ? HUMAN_ICON : opts.bot ? BOT_ICON : '';
     this.discreet = !!opts.bot;
     this.team = opts.team;
-    this.tex = new THREE.CanvasTexture(this.canvas);
-    this.tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false });
-    this.sprite = new THREE.Sprite(mat);
     const k = opts.human ? 1.2 : opts.bot ? 0.85 : 1;
     this.baseH = 0.65 * k;
     this.minPx = opts.human ? NAME_TAG_HUMAN_MIN_PX : NAME_TAG_MIN_PX;
     this.setHeight(this.baseH);
-    this.sprite.renderOrder = 3;
-    this.draw(0);
+    this.setRank(0);
   }
 
   /** Hauteur affichée (m) — tests / debug. */
@@ -102,13 +100,15 @@ export class NameTag {
   }
 
   setRank(rank: number): void {
-    if (rank !== this.rank) this.draw(rank);
+    if (rank === this.rank) return;
+    this.rank = rank;
+    this.line = rank > 0 ? `${rank}. ${this.label}` : this.label;
+    this.text = `${this.icon ? `${this.icon} ` : ''}${this.line}`;
+    this.dirty = true;
   }
 
-  private draw(rank: number): void {
-    this.rank = rank;
-    const g = this.canvas.getContext('2d');
-    if (!g) return;
+  /** Peint l'étiquette dans un canvas de TAG_TEX_W × TAG_TEX_H. */
+  paint(g: CanvasRenderingContext2D): void {
     g.setTransform(RES, 0, 0, RES, 0, 0);
     g.clearRect(0, 0, W, H);
     g.fillStyle = this.discreet ? 'rgba(16,19,42,0.5)' : 'rgba(16,19,42,0.86)';
@@ -138,8 +138,7 @@ export class NameTag {
       x += 30;
     }
     g.font = `italic ${this.discreet ? 700 : 900} ${this.discreet ? 24 : 30}px system-ui, -apple-system, sans-serif`;
-    const txt = rank > 0 ? `${rank}. ${this.label}` : this.label;
-    this.text = `${this.icon ? `${this.icon} ` : ''}${txt}`;
+    const txt = this.line;
     // Contour sombre : le pseudo coloré reste lisible sur le ciel, la route ou un monument clair.
     g.lineJoin = 'round';
     g.strokeStyle = 'rgba(0,0,0,0.92)';
@@ -147,12 +146,6 @@ export class NameTag {
     g.strokeText(txt, x, H / 2 + 1, W - x - 12);
     g.fillStyle = this.team ? '#fff' : this.frame ?? (this.discreet ? 'rgba(255,255,255,0.82)' : '#fff');
     g.fillText(txt, x, H / 2 + 1, W - x - 12);
-    this.tex.needsUpdate = true;
-  }
-
-  dispose(): void {
-    this.tex.dispose();
-    (this.sprite.material as THREE.SpriteMaterial).dispose();
   }
 }
 

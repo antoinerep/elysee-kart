@@ -1001,8 +1001,11 @@ export class FaceRig {
   readonly texture: THREE.Texture;
   readonly painted: boolean;
   expression: FaceExpression = 'neutral';
+  /** Case du pilote dans la texture (toute la texture hors course). */
+  private u = 0;
+  private w = 1;
 
-  constructor(id: string) {
+  constructor(readonly id: string) {
     const atlas = faceAtlas(id);
     this.painted = atlas.painted;
     this.texture = atlas.texture.clone();
@@ -1013,7 +1016,21 @@ export class FaceRig {
   setExpression(e: FaceExpression): void {
     if (e === this.expression) return;
     this.expression = e;
-    if (this.painted) this.texture.offset.x = EXPR_INDEX[e] / FACE_EXPRESSIONS.length;
+    if (this.painted) this.texture.offset.x = this.u + (this.frame / FACE_EXPRESSIONS.length) * this.w;
+  }
+
+  /** Rang de l'expression dans l'atlas. */
+  get frame(): number {
+    return EXPR_INDEX[this.expression];
+  }
+
+  /** Course : lit la texture commune des visages (`FaceSheet`) au lieu de la sienne, qui ne part donc pas au GPU. */
+  bindSheet(sheet: THREE.Texture, cell: { u: number; v: number; w: number; h: number }): void {
+    this.u = cell.u;
+    this.w = cell.w;
+    this.texture.source = sheet.source;
+    this.texture.repeat.set(cell.w, cell.h);
+    this.texture.offset.set(cell.u + (this.frame / FACE_EXPRESSIONS.length) * cell.w, cell.v);
   }
 }
 

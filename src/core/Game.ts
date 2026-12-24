@@ -905,7 +905,6 @@ export class Game {
     if (this.race) {
       this.race.dispose();
       for (const m of this.models) m.dispose();
-      for (const t of this.tags) t?.dispose();
       for (const b of this.bubbles) b.dispose();
       this.cast?.dispose();
     }
@@ -983,7 +982,7 @@ export class Game {
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
     const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
-    this.kartBatch = new KartBatch(this.scene, models);
+    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.cameraRig.attach(this.race.playerKart);

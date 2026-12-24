@@ -233,7 +233,7 @@ GPU du Mac : pas d'écart net (+5 % à Paris, −2 % en écran partagé, dans la
 Draw calls à 8 karts, téléphone émulé : Paris 146 → 55 en moyenne (79 au plus), Lyon 143 → 50 (85 au plus).
 
 ## À suivre
-- Visages (8) et étiquettes (7) : une texture chacun ; un atlas commun les ramènerait à 2 draw calls.
+- Visages (8) et étiquettes (7) : fait, voir « Visages et étiquettes : 2 draw calls ».
 - Circuit : 21 draw calls à Paris (+ 7 d'ombres), chacun avec son matériau, donc les plus chers. À voir côté circuits.
 - `:has()` sur `html` et `#hud` : chaque changement de structure du HUD reste coûteux ; préférer une classe posée en JS.
 
@@ -378,3 +378,24 @@ Chrome 1280×720, qualité Haute (ombres comme en Auto, sans changement de palie
 - Vérifié : image identique au pixel près avec et sans découpe (3 033 vues, miroir et format large compris). Face à l'ancienne version, les écarts viennent des couleurs sur 8 bits, du seuil toon et de surfaces superposées déjà présentes à Rome.
 - Construction du circuit : pas d'écart mesurable (39 à 48 ms pour lancer la course, meilleur de quatre essais).
 - Repas et Chambre : non mesurés, laissés tels quels.
+
+# Visages et étiquettes : 2 draw calls (24/12/2026)
+
+Paris, 8 karts, Chrome 1280×720, qualité Haute. Draw calls, avant → après :
+
+| | Visages | Étiquettes | Total au départ | Total en mêlée |
+|---|---|---|---|---|
+| Solo | 8 → 1 | 7 → 1 | 53 → 41 | 49 → 37 |
+| Deux joueurs (deux vues) | 16 → 2 | 13 ou 14 → 2 | 107 → 82 | 109 → 83 |
+
+Inchangés : ombres (4 en solo, 5 à deux) et bulles (une par réplique affichée et par vue, aucune sinon). Totaux « après » hors bulles.
+Un kart estompé redessine son visage lui-même : +1, comme ses autres pièces.
+
+- `FaceSheet` : une case par pilote de la course, avec une marge contre le mélange des couleurs au loin ; une géométrie par
+  expression dans un `BatchedMesh`. Les textures individuelles ne partent plus au GPU en course (55 → 37 textures à Paris).
+- `TagBatch` : un maillage, rectangles posés face à la caméra avant chaque rendu (`scene.onBeforeRender`), donc pour chaque vue.
+  Une étiquette modifiée est repeinte seule et seule sa case est envoyée.
+- Images fixes comparées : écarts du même ordre qu'entre deux captures de l'ancienne version de près ; de loin, environ
+  200 pixels sur 921 600 diffèrent, sans que cela se voie.
+- Temps de préparation d'une image, processeur ×4, 5 paires alternées : solo 1,06 → 0,95 ms, deux joueurs 1,99 → 1,73 ms.
+  Sur le Mac sans ralentissement, aucun gain mesurable, ni processeur ni GPU. Vrai téléphone : non mesuré.
