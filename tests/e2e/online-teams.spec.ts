@@ -14,6 +14,7 @@ const net = (p: Page): Promise<Net> => p.evaluate(() => window.__game!.net as un
 const SIZES = [
   [1280, 720],
   [844, 390],
+  [667, 375],
   [568, 320],
 ] as const;
 
@@ -313,3 +314,71 @@ test('camp complet : pilotes et bouton grisés ; passage en Coalitions avec un c
   expect(errors).toEqual([]);
   for (const p of [c, g, host]) await p.close();
 });
+
+/** Téléphone : une ligne par pseudo et par pilote, rien qui se chevauche, cibles de 44 px, code et lancement toujours en vue. */
+async function phoneProblems(p: Page): Promise<string[]> {
+  return p.evaluate(() => {
+    const out: string[] = [];
+    const room = document.querySelector<HTMLElement>('.net-room')!;
+    const shown = (e: Element): boolean => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
+    for (const top of [0, room.scrollHeight]) {
+      room.scrollTop = top;
+      for (const s of ['.net-code', '[data-testid=net-launch]']) {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        if (!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.matches(s)) out.push(`${s} masqué (défilement ${room.scrollTop})`);
+      }
+    }
+    room.scrollTop = 0;
+    for (const li of room.querySelectorAll('.net-player:not(.net-bots)')) {
+      const box = li.getBoundingClientRect();
+      const who = (li.textContent ?? '').trim();
+      if (box.height > 50) out.push(`ligne trop haute (${box.height}) : ${who}`);
+      const parts = [...li.children].filter(shown).map((e) => ({ e, r: e.getBoundingClientRect() }));
+      parts.forEach(({ e, r }, i) => {
+        if (r.left < box.left || r.right > box.right + 1) out.push(`${e.className} sort de la ligne : ${who}`);
+        if (!e.matches('.net-pname') && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className} coupé : ${who}`);
+        if (e.matches('.net-pname') && r.width < 100) out.push(`pseudo trop étroit (${r.width}) : ${who}`);
+        if (parts.slice(i + 1).some((o) => Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left) > 1)) out.push(`chevauchement : ${who}`);
+      });
+    }
+    for (const e of room.querySelectorAll('button, select, summary')) {
+      const r = e.getBoundingClientRect();
+      if (shown(e) && !e.matches('.dp-grid *') && Math.min(r.width, r.height) < 43.9) out.push(`cible ${Math.round(r.width)}×${Math.round(r.height)} : ${e.className || e.tagName} ${e.textContent}`);
+    }
+    return out;
+  });
+}
+
+for (const lang of ['fr', 'en', 'de']) {
+  test(`salon sur téléphone (${lang}) : liste lisible avec un poste à 2 joueurs, course et Coalitions`, async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: lang });
+    const load = async (query: string): Promise<Page> => {
+      const p = await ctx.newPage();
+      await p.goto(`/?nosw=1&net=loopback&lang=${lang}&${query}`);
+      await p.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
+      return p;
+    };
+    const host = await load('mobile=1');
+    await host.setViewportSize({ width: 844, height: 390 });
+    const code = await createRoom(host);
+    await rename(host, 'Maximilienne');
+    const guest = await load(`mobile=0&room=${code}`);
+    await seats(host, 2);
+    await rename(guest, 'MMMMWWWWMMMM');
+    await guest.getByTestId('net-duo').click();
+    await seats(host, 3);
+    const problems: string[] = [];
+    for (const mode of ['race', 'teams']) {
+      await host.getByTestId('net-mode').selectOption(mode);
+      await expect(guest.getByTestId('net-mode')).toHaveValue(mode);
+      for (const [width, height] of SIZES.slice(1)) {
+        for (const p of [host, guest]) await p.setViewportSize({ width, height });
+        await host.waitForTimeout(300);
+        const found = [...(await lobbyProblems(host)), ...(await phoneProblems(host)), ...(await lobbyProblems(guest)).map((x) => `poste à 2 : ${x}`)];
+        problems.push(...found.map((x) => `${mode} ${width}×${height} ${x}`));
+      }
+    }
+    expect(problems).toEqual([]);
+    await ctx.close();
+  });
+}

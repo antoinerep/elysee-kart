@@ -95,6 +95,8 @@ const RENAME_TEXT = {
 
 /** Contenu d'une ligne de la liste des joueurs. */
 interface RowParts {
+  /** Pastille « hôte », gardée en Coalitions sur un écran bas. */
+  host: boolean;
   swatch: string;
   color: string;
   name: string;
@@ -415,7 +417,7 @@ export class LobbyUI {
     this.notice = el('p', 'net-notice hidden', this.room);
     this.notice.dataset.testid = 'net-notice';
     this.notice.setAttribute('role', 'status');
-    const codeRow = el('div', 'net-row', this.room);
+    const codeRow = el('div', 'net-row net-code-row', this.room);
     this.roomCode = el('div', 'net-code', codeRow);
     this.roomCode.dataset.testid = 'net-room-code';
     const copy = el('button', 'net-btn', codeRow, tr('net.copyLink'));
@@ -1205,6 +1207,7 @@ export class LobbyUI {
       o.name.style.color = r.color;
       o.name.innerHTML = r.name;
       o.ready.textContent = r.ready;
+      o.ready.classList.toggle('host', r.host);
       o.ping.className = `net-ping ${r.pingCls}`;
       o.ping.innerHTML = r.ping;
       o.btn.classList.toggle('off', !s.canRename);
@@ -1215,13 +1218,15 @@ export class LobbyUI {
     const other = (cls: string, r: RowParts): HTMLLIElement => {
       const li = el('li', `net-player${cls}`, null, `<span class="net-swatch" style="background:${r.swatch}"></span>
         <span class="net-pname" style="color:${r.color}">${r.name}</span>
-        <span class="net-ready on">${r.ready}</span>
+        <span class="net-ready on${r.host ? ' host' : ''}">${r.ready}</span>
         <span class="net-ping ${r.pingCls}">${r.ping}</span>`);
       place(li);
       return li;
     };
     const badge = (on: boolean | undefined): string => (on ? ' <span class="assist-badge" title="' + tr('ui.assistedHint') + '" aria-label="' + tr('ui.assisted') + '">\u{1F6DF}</span>' : '');
     const charOf = (id: string): CharacterDef | undefined => CHARACTERS.find((x) => x.id === id);
+    // Écran bas : « 👥 2 » seul, la fin de la phrase est masquée (net.css, `.net-long`).
+    const twoHere = tr('net.twoHere').replace(/^(👥 2 )(.*)$/u, '$1<span class="net-long">$2</span>');
     let seat = 0;
     const color = (mine: boolean, local: number): string => (teams ? teamHumanColor(mine ? local : -1, 2) : humanColor(seat));
     // Course : une ligne à la suite de l'autre. Coalitions : lignes posées ensuite, camp par camp.
@@ -1232,7 +1237,8 @@ export class LobbyUI {
       const row: RowParts = {
         swatch: c ? hexColor(c.colors.body) : '#888',
         color: color(mine, 0),
-        name: `${p.host ? '👑 ' : ''}${HUMAN_ICON} ${esc(playerName(p.name))}${badge(p.assist)}<small>${esc(c?.name ?? p.char)}${p.host ? ` · ${tr('net.president')}` : ''}${p.duo ? ` · ${tr('net.twoHere')}` : ''}</small>`,
+        name: `${p.host ? '👑 ' : ''}<span class="net-human">${HUMAN_ICON}</span> ${esc(playerName(p.name))}${badge(p.assist)}<small>${esc(c?.name ?? p.char)}${p.host ? ` <span class="net-long">· ${tr('net.president')}</span>` : ''}${p.duo ? ` · ${twoHere}` : ''}</small>`,
+        host: p.host,
         ready: p.host ? tr('net.host') : tr('net.player'),
         pingCls: p.host ? '' : p.ping < NET_PING_WARN ? 'good' : p.ping < NET_PING_BAD ? 'warn' : 'bad',
         ping: p.host ? '' : `${p.relay ? `<span class="net-relay" title="${tr('net.relayed')}">${tr('net.relayedTag')}</span> ` : ''}${p.ping} ms`,
@@ -1257,7 +1263,8 @@ export class LobbyUI {
         const row2: RowParts = {
           swatch: c2 ? hexColor(c2.colors.body) : '#888',
           color: color(mine, 1),
-          name: `${teams ? '' : '↳ '}${HUMAN_ICON} ${esc(playerName(p.duo.name))}${badge(p.duo.assist)}<small>${esc(c2?.name ?? p.duo.char)} · ${tr('net.p2of', { name: esc(playerName(p.name)) })}</small>`,
+          name: `${teams ? '' : '↳ '}<span class="net-human">${HUMAN_ICON}</span> ${esc(playerName(p.duo.name))}${badge(p.duo.assist)}<small>${esc(c2?.name ?? p.duo.char)} · ${tr('net.p2of', { name: esc(playerName(p.name)) })}</small>`,
+          host: false,
           ready: playerTag(1),
           pingCls: '',
           ping: '',
