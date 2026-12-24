@@ -495,6 +495,7 @@ Exceptions (seule la mesure citée change) :
 | monistrol:conscrits | 210 k, textures 21,5 Mo | chars, foule, banderoles |
 | lyon:night | textures 31,5 Mo | second atlas de façades |
 | hambourg:hafenfest | textures 27 Mo | atlas des manèges |
+| caventou:ecole | 200 k | enfants, parents, barrières et fanions |
 
 Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts` les réaffiche) :
 
@@ -523,6 +524,7 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | repas | 14,3 | 16 | 133 | 3,1 | 6 |
 | chambre | 12,0 | 17 | 118 | 6,3 | 5 |
 | chambre:noel | 9,7 | 28 | 135 | 6,3 | 5 |
+| caventou:ecole (25/12) | 8,2 | 48 | 177 | 9,1 | 6 |
 
 **Quand le test échoue** : le message nomme la carte, la mesure, l'excès et les trois maillages les plus lourds.
 1. Mémoire : `lightenMeshes` / `compactMesh` (`props/common/compact.ts`), géométries partagées, `InstancedMesh`.

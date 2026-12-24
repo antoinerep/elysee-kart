@@ -15,6 +15,19 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 
 /** Arche : z du plan, x des deux portiques, demi-profondeur. */
 export const ARCH = { z: 132, east: -33.6, west: -52.4, half: 1.15, height: 5.6 } as const;
+/** Tour de jeux (centre) et profil de son toboggan : distance vers +z depuis le bord de la tour, hauteur. */
+export const TOWER = { x: -28.2, z: 132.4, half: 1.3, floor: 2.17, slideX: 0.3 } as const;
+export const SLIDE: ReadonlyArray<readonly [number, number]> = [[0, 2.5], [0.7, 2.35], [1.7, 1.55], [2.9, 0.75], [3.9, 0.42], [5, 0.38]];
+/** Panneau à prises de l'arche : point à la hauteur relative `f` (0 au sol, 1 au portique), décalé de `d` vers les jeux. */
+export function panelAt(f: number, d = 0): readonly [x: number, y: number] {
+  return [ARCH.east + 4.6 * (1 - f) ** 1.15 + d * 0.7, 0.15 + (ARCH.height - 0.25) * Math.sin((f * Math.PI) / 2) ** 0.9 + d * 0.6];
+}
+/** Bâtiment de brique à l'angle de Berthelot : façade sur rue A → B, pan coupé K → A, côté square K → D. */
+export const SCHOOL = (() => {
+  const A = STREET.berthelotE.at(17, 10.8);
+  const B = STREET.berthelotE.at(41, 10.8);
+  return { A, B, C: [B[0] - 5.4, B[1] + 11] as P2, D: [1.4, 164] as P2, K: [1.4, 152] as P2, height: 8.4 } as const;
+})();
 /** Le mur réel est à 5 m de l'axe de la rue Berthelot. */
 const WALL_LAT = 5;
 
@@ -130,11 +143,7 @@ function brickBuilding(t: Town): void {
   const band = 0xb8332c;
   const m = t.mass;
   // façade sur Berthelot, pan vers la sortie du square, pignon ouest à deux baies face aux jeux
-  const A: P2 = E.at(17, 10.8);
-  const B: P2 = E.at(41, 10.8);
-  const C: P2 = [B[0] - 5.4, B[1] + 11];
-  const D: P2 = [1.4, 164];
-  const K: P2 = [1.4, 152];
+  const { A, B, C, D, K } = SCHOOL;
   t.prism([A, B, C, D, K], 0, 8.4, red, 'brick');
   /** Côté rue (`street`) : soubassement de brique à soupiraux grillés, cordons sombres, coffres de volet blancs ; côté square : bandeaux rouges. */
   const face = (a: P2, b: P2, to: P2, n: number, floors: number, H: number, street = false): void => {
@@ -232,7 +241,7 @@ function playground(t: Town): void {
   for (let k = 0; k < 7; k++) t.box(-32.6 + k * 1.95, 0.18, 127.6 + k * 0.58, 2, 0.36, 0.42, -0.29, PAL.black);
 
   // --- tour bleue, verte et rouge à toboggan jaune (agrandie ~1,7 fois)
-  const [tx, tz] = [-28.2, 132.4];
+  const { x: tx, z: tz } = TOWER;
   const navy = 0x22304a;
   for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]] as const) {
     m.tube(V(tx + dx, 0, tz + dz), V(tx + dx, 5, tz + dz), 0.14, navy, 7);
@@ -248,11 +257,10 @@ function playground(t: Town): void {
   for (let k = 0; k < 4; k++) m.tube(V(tx - 1.3 - (3 - k) * 0.22, k * 0.55, tz - 1), V(tx - 1.3 - (3 - k) * 0.22, k * 0.55, tz + 1), 0.05, 0xc9cdd0, 4);
   for (const s of [-1, 1]) m.tube(V(tx - 2.1, 0, tz + s), V(tx - 1.3, 2.2, tz + s), 0.05, 0xb3262a, 4);
   // toboggan : auge jaune, départ raide puis replat
-  const prof: [number, number][] = [[0, 2.5], [0.7, 2.35], [1.7, 1.55], [2.9, 0.75], [3.9, 0.42], [5, 0.38]];
-  for (let k = 0; k + 1 < prof.length; k++) {
-    const [a, b] = [prof[k], prof[k + 1]];
+  for (let k = 0; k + 1 < SLIDE.length; k++) {
+    const [a, b] = [SLIDE[k], SLIDE[k + 1]];
     const y = 0xf2b52b;
-    const at = (q: [number, number], x: number, dy: number): THREE.Vector3 => V(tx + 0.3 + x, q[1] + dy, tz + 1.3 + q[0]);
+    const at = (q: readonly [number, number], x: number, dy: number): THREE.Vector3 => V(tx + 0.3 + x, q[1] + dy, tz + 1.3 + q[0]);
     m.poly([at(a, -0.5, 0), at(b, -0.5, 0), at(b, 0.5, 0), at(a, 0.5, 0)], y, UP);
     m.poly([at(a, -0.5, -0.1), at(b, -0.5, -0.1), at(b, 0.5, -0.1), at(a, 0.5, -0.1)], 0xd79a1c, V(0, -1, 0));
     for (const s of [-1, 1]) for (const n of [-1, 1]) m.poly([at(a, s * 0.5, -0.1), at(b, s * 0.5, -0.1), at(b, s * 0.5, 0.35), at(a, s * 0.5, 0.35)], n * s > 0 ? 0xe0a11f : y, V(n, 0, 0));
@@ -314,8 +322,8 @@ function climbingArch(t: Town): void {
   // panneau à prises, bombé, côté est : du sol au portique
   const k = 7;
   const q = (i: number, s: number, d = 0): THREE.Vector3 => {
-    const f = i / k;
-    return V(east + 4.6 * (1 - f) ** 1.15 + d * 0.7, 0.15 + (H - 0.25) * Math.sin((f * Math.PI) / 2) ** 0.9 + d * 0.6, z + s * half);
+    const [x, y] = panelAt(i / k, d);
+    return V(x, y, z + s * half);
   };
   for (let i = 0; i < k; i++) {
     m.poly([q(i, -0.85), q(i + 1, -0.85), q(i + 1, 0.85), q(i, 0.85)], 0x66707b, V(1, 0.7, 0));

@@ -5,7 +5,7 @@ import { Mass } from './kit';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
-function plain(m: Mass): THREE.BufferGeometry {
+export function plain(m: Mass): THREE.BufferGeometry {
   const g = m.build();
   g.deleteAttribute('aSuv');
   g.deleteAttribute('aSkin');

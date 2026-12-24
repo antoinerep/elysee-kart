@@ -38,6 +38,8 @@ const EXCEPTIONS: Readonly<Record<string, Partial<Limits>>> = {
   'lille:braderie': { geometrie: 20, maillages: 135, triangles: 220_000 },
   // fête des conscrits : chars, foule, confettis et banderoles peintes : 188 k, 19 Mo de textures
   'monistrol:conscrits': { triangles: 210_000, textures: 21.5 },
+  // sortie d'école : enfants, parents, barrières en crayons et fanions en plus des quatre rues : 177 k
+  'caventou:ecole': { triangles: 200_000 },
   // Fête des Lumières : second atlas de façades, fenêtres allumées : 28 Mo de textures
   'lyon:night': { textures: 31.5 },
   // fête du port : atlas des manèges et des enseignes en plus de la ville : 23,8 Mo de textures
