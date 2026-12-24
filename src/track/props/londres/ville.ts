@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { CityBlocks, fillCity } from '../common/cityBlocks';
-import { Crowd, addPigeons, type CrowdLook, type CrowdMode } from '../common/crowd';
+import { Crowd, addPigeons, type CrowdLook, type CrowdMode, type CrowdUmbrellas } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
 import { createSkyline } from '../common/skyline';
@@ -133,13 +133,15 @@ export class LondonVille {
     private readonly kit: PropKit,
     private readonly waterY: number,
     private readonly rand: () => number,
+    /** Jour de couronnement : chapeaux au lieu de parapluies, promenade dégagée pour le carrosse. */
+    private readonly hats: CrowdUmbrellas | null = null,
   ) {
     this.W = track.wallHalfWidth;
     this.L = track.spline.length;
     this.dist = trackDistance(track.spline);
     this.blocks = new CityBlocks(londonAtlas(), rand);
     const umbrellas = { share: 0.55, colors: [0x20242b, 0x20242b, 0xd0161c, 0x2a62b8, 0xf2c200, 0x2f8f6a, 0xe86a9a, 0xf4f0e6] };
-    const crowd = (): Crowd => new Crowd(rand, undefined, umbrellas);
+    const crowd = (): Crowd => (hats ? new Crowd(rand, undefined, null, null, hats) : new Crowd(rand, undefined, umbrellas));
     this.crowds = { ouest: crowd(), sud: crowd(), nord: crowd(), centre: crowd() };
     this.occ.markTrack(track.spline, 2.2);
     for (const { poly } of OPEN) this.occ.markPolygon(poly);
@@ -179,6 +181,21 @@ export class LondonVille {
     if (d - 11.32 > r) return false;
     if (d + 11.32 < r) return true;
     return nearLine(this.river, x, z, r);
+  }
+
+  /** Demi-largeur (m) entre les murs de piste. */
+  get wallHalf(): number {
+    return this.W;
+  }
+
+  /** Terrain déjà bâti ou réservé ? */
+  isSolid(x: number, z: number): boolean {
+    return this.solid.at(x, z);
+  }
+
+  /** Petit obstacle : ni passant ni arbre à moins de `r` m. */
+  block(x: number, z: number, r: number): void {
+    this.solid.markDisk(x, z, r);
   }
 
   /** Interdit un terrain aux immeubles et aux passants. */
@@ -686,7 +703,7 @@ export class LondonVille {
     for (const [x, z] of [[366, -314], [384, -302], [402, -290], [376, -282]] as const) flowerBed(kit, g(x, z, 0.3), 5, 2.2, bloom);
     this.grove(362, -322, 420, -274, 7);
     // platanes des quais
-    for (let s = 552; s < 838; s += 11.5) for (const lat of [-(this.W + 5), -(this.W + 14)]) {
+    for (let s = 552; s < 838; s += 11.5) for (const lat of this.hats ? [-(this.W + 12.5)] : [-(this.W + 5), -(this.W + 14)]) {
       const [x, z] = this.at(s, lat);
       if (Math.abs(s - 668) > 9) this.tree(x, z, 0.95 + rand() * 0.2);
     }
@@ -736,10 +753,10 @@ export class LondonVille {
   }
 
   /** `n` spectateurs accoudés au muret entre s0 et s1. */
-  fans(zone: CrowdZone, s0: number, s1: number, side: 1 | -1, n: number, rows = 1): void {
+  fans(zone: CrowdZone, s0: number, s1: number, side: 1 | -1, n: number, rows = 1, out = 0.95): void {
     for (let i = 0; i < n; i++) {
       const s = s0 + ((s1 - s0) * (i + this.rand() * 0.8)) / n;
-      const [x, z] = this.at(s, side * (this.W + 0.95 + (i % rows) * 1));
+      const [x, z] = this.at(s, side * (this.W + out + (i % rows) * 1));
       this.person(zone, x, z, Math.atan2(-this.r.x * side, -this.r.z * side) + (this.rand() - 0.5) * 0.5, this.rand() < 0.6 ? 'cheer' : 'idle');
     }
   }

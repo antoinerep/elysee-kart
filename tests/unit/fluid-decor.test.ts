@@ -25,13 +25,18 @@ describe('règles', () => {
     for (const n of ['foule:3', 'confettis', 'confettis:tapis', 'guirlandes']) expect(fluidRule(`monistrol:conscrits:${n}`), n).toBe('everywhere');
     for (const n of ['foule:place0:dame', 'confettis', 'confettis:tapis', 'lanternes']) expect(fluidRule(`venise:carnaval:${n}`), n).toBe('everywhere');
     for (const n of ['guirlandes', 'neige', 'flocons']) expect(fluidRule(`chambre:noel:${n}`), n).toBe('everywhere');
+    for (const n of ['ballons:3', 'confettis', 'clouds']) expect(fluidRule(`londres:couronnement:${n}`), n).toBe('everywhere');
+    for (const n of ['gardes:0', 'chevaux', 'carrosse-chiens', 'vedettes']) expect(fluidRule(`londres:couronnement:${n}`), n).toBe('crowd');
+    for (const n of ['the:pots', 'the:flaques', 'the:filets']) expect(fluidRule(`londres:couronnement:${n}`), n).toBe('keep');
+    expect(fluidRule('londres:couronnement:fete')).toBe('sector');
+    expect(fluidRule('londres:couronnement:balcon')).toBe('detail');
     expect(fluidRule('monistrol:conscrits:danseurs:0')).toBe('crowd');
     expect(fluidRule('monistrol:conscrits:chars:0')).toBe('sector');
   });
 });
 
 describe('sur les vrais circuits', () => {
-  for (const [id, variant, target] of [['paris', 'strike', 0.45], ['lille', 'braderie', 0.55], ['hambourg', 'hafenfest', 0.8], ['monistrol', 'conscrits', 0.7], ['venise', 'carnaval', 0.8], ['chambre', 'noel', 0.9]] as const)
+  for (const [id, variant, target] of [['paris', 'strike', 0.45], ['lille', 'braderie', 0.55], ['hambourg', 'hafenfest', 0.8], ['monistrol', 'conscrits', 0.7], ['venise', 'carnaval', 0.8], ['chambre', 'noel', 0.9], ['londres', 'couronnement', 0.75]] as const)
     it(`${id}:${variant} : le dernier palier garde au plus ${target * 100} % des triangles, puis tout revient`, () => {
       const e = TRACK_REGISTRY.find((x) => x.meta.id === id)!;
       const track = e.create!({ variant });

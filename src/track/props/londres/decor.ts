@@ -13,6 +13,7 @@ import { createRain, type Rain } from '../../variants/weather';
 import { cullBeyond } from '../common/sectors';
 import { treeRound } from '../common/trees';
 import { dropUndersides } from '../common/groundDetail';
+import { CORONATION_HATS, dressCoronation, installCoronation, reserveCoronation, type CoronationInfo } from './couronnement';
 import { DirectBatch, LON, PropKit, placeY, triCountOf } from './kit';
 import { LONDON } from './layout';
 import {
@@ -48,6 +49,8 @@ export interface LondonDecorInput {
   corridor: { x0: number; x1: number; z: number; half: number };
   /** Abscisse du pied du tremplin (skate-park). */
   rampS: number;
+  /** Variante « Couronnement » (`couronnement.ts`). */
+  couronnement?: boolean;
 }
 
 export interface LondonDecor {
@@ -61,6 +64,7 @@ export interface LondonDecor {
   /** Décor fixe et sols de la ville, à fondre dans les murs et la chaussée une fois le circuit complet. */
   statics: THREE.Mesh;
   land: THREE.BufferGeometry;
+  couronnement?: CoronationInfo;
   stats: { staticTriangles: number; houses: number; blocks: number; trees: number; people: number };
 }
 
@@ -100,6 +104,7 @@ function createTextAtlas(): THREE.Texture | null {
 
 export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   const { track, groundY, waterY } = input;
+  const fete = input.couronnement === true;
   const spline = track.spline;
   const L = track.length;
   const W = track.wallHalfWidth;
@@ -108,7 +113,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   const k = new PropKit();
   const ground = new DirectBatch();
   const tY = (x: number, z: number): number => spline.terrainHeight(x, z);
-  const ville = new LondonVille(track, k, waterY, rand);
+  const ville = new LondonVille(track, k, waterY, rand, fete ? CORONATION_HATS : null);
   const C = (hex: number): THREE.Color => new THREE.Color(hex);
   const sAt = (x: number, z: number): number => spline.project(_p.set(x, 0, z)).t * L;
   const wrapS = (s: number): number => ((s % L) + L) % L;
@@ -194,7 +199,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   for (const s of zebras) zebra(s);
 
   // flaques : le ciel se reflète par taches sur le bitume mouillé
-  {
+  if (!fete) {
     const rnd = mulberry32(77);
     const inBridge = (s: number): boolean => s > input.s.tower[0] && s < input.s.tower[1];
     for (let i = 0; i < 74; i++) {
@@ -376,6 +381,8 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   farBridge(k, placeY(-40, waterY, 318, 0), 66, 0xa8323a);
   farBridge(k, placeY(640, waterY, -224, Math.PI / 2), 66, 0x3f7a5c);
 
+  if (fete) reserveCoronation(ville);
+
   const signs: Array<{ m: THREE.Matrix4; y: number; z: number; w: number; h: number; id: TextId }> = [];
   const back = new THREE.Matrix4().makeTranslation(0, 0, -5);
   const pubSlot = (x: number, z: number, paint: number, id: TextId): Slot => ({
@@ -455,7 +462,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   ville.quays();
   ville.market(sAt(176, -150), sAt(204, -150), W + 5.4);
   ville.market(sAt(232, -150), sAt(248, -150), W + 5.4);
-  for (const [x, z] of [[20, -340], [-8, -340], [-36, -340], [-130, -186], [-130, -128], [-130, -96]] as const) ville.bunting(sAt(x, z));
+  if (!fete) for (const [x, z] of [[20, -340], [-8, -340], [-36, -340], [-130, -186], [-130, -128], [-130, -96]] as const) ville.bunting(sAt(x, z));
 
   // =====================================================================================
   // Mobilier : cabines, taxis, bus, gardes, réverbères
@@ -469,7 +476,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   ] as const)
     phoneBox(k, put(x, z, lat * (W + 1.8)));
   for (const [x, z, lat] of [[-130, -92, -1], [26, -340, -1], [214, -150, 1], [376, -340, 1], [60, -48, 1]] as const) pillarBox(k, put(x, z, lat * (W + 1.8)));
-  for (const [x, z, lat] of [[-130, -262, -1], [-130, -256, -1], [-130, -250, -1], [300, -340, -1], [294, -340, -1], [0, -340, 1], [-6, -340, 1]] as const) blackCab(k, road(x, z, lat * (W + 2)));
+  for (const [x, z, lat] of [[-130, -262, -1], [-130, -256, -1], [-130, -250, -1], [300, -340, -1], [294, -340, -1], [0, -340, 1], [-6, -340, 1]] as const) if (!fete || x < -60 || x > 60) blackCab(k, road(x, z, lat * (W + 2)));
   /** Arrêt de bus : impériale à quai, abribus derrière elle, file d'attente sous les parapluies. */
   const busStop = (x: number, z: number, side: 1 | -1, zone: 'ouest' | 'sud' | 'nord' | 'centre', people: number): void => {
     const s = sAt(x, z);
@@ -483,47 +490,59 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   };
   busStop(284, -150, 1, 'sud', 11);
   busStop(284, -340, 1, 'nord', 8);
-  busStop(-46, -340, -1, 'centre', 9);
+  if (!fete) busStop(-46, -340, -1, 'centre', 9); // les tables de thé prennent sa place
   busStop(-130, -236, 1, 'ouest', 8);
   for (const [s0, s1, side, step] of [
     [sAt(-130, -240), L + sAt(-130, -70), 1, 24], [sAt(-130, -228), L + sAt(-130, -70), -1, 24],
     [sAt(60, -40), sAt(60, -112), -1, 18], [sAt(120, -150), sAt(385, -150), -1, 23], [sAt(380, -340), sAt(262, -341), -1, 24], [sAt(40, -340), sAt(-60, -340), 1, 22],
   ] as const)
-    for (let s = s0; s < s1; s += step) embankmentLamp(k, ville.frame(s, side * (W + 1.1)));
-  // grilles et kiosque à musique du square géorgien
+    for (let s = s0; s < s1; s += step) {
+      embankmentLamp(k, ville.frame(s, side * (W + 1.1)));
+      if (fete) ville.block(...ville.at(s, side * (W + 1.1)), 0.6);
+    }
+  // grilles et kiosque à musique du square géorgien (un gâteau géant le jour du couronnement)
   {
     const [sx, sz] = LONDON.square;
-    k.cyl(sx, LAND_Y, sz, 3.2, 0.6, 0xe6e1d4);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      k.cyl(sx + Math.cos(a) * 2.8, LAND_Y + 0.6, sz + Math.sin(a) * 2.8, 0.1, 2.6, LON.black, undefined, 6);
+    if (!fete) {
+      k.cyl(sx, LAND_Y, sz, 3.2, 0.6, 0xe6e1d4);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        k.cyl(sx + Math.cos(a) * 2.8, LAND_Y + 0.6, sz + Math.sin(a) * 2.8, 0.1, 2.6, LON.black, undefined, 6);
+      }
+      k.cone(sx, LAND_Y + 3.2, sz, 3.6, 1.8, 0x2f6a4a);
+      ville.path([[sx - 28, sz - 2], [sx - 4, sz], [sx + 4, sz], [sx + 28, sz - 2]], 1.2);
     }
-    k.cone(sx, LAND_Y + 3.2, sz, 3.6, 1.8, 0x2f6a4a);
-    ville.path([[sx - 28, sz - 2], [sx - 4, sz], [sx + 4, sz], [sx + 28, sz - 2]], 1.2);
     ville.grove(sx - 36, sz - 16, sx + 36, sz + 8, 9, (x, z) => Math.hypot(x - sx, z - sz) < 7 || Math.abs(z - sz + 1) < 2.4 || (x > sx + 20 && z > sz + 4));
   }
 
   // =====================================================================================
   // Passants
   // =====================================================================================
+  const party = fete ? dressCoronation(track, k, ground, ville) : null;
   for (const side of [-1, 1] as const) {
-    ville.fans('ouest', L - 58, L + 40, side, 24);
-    ville.walkers('ouest', ville.kerb(L - 70, L + sAt(-130, -72), side * (W + 3)), 20, 1.1);
-    ville.fans('centre', sAt(36, -340), sAt(-60, -340), side, 14);
-    ville.walkers('centre', ville.kerb(sAt(40, -340), sAt(-62, -340), side * (W + 3)), 17, 1.1);
+    if (fete) {
+      // derrière la haie de gardes et les tables de thé
+      ville.fans('ouest', L - 58, L + 66, side, 46, 2, 2.2);
+      ville.walkers('ouest', ville.kerb(L + 70, L + sAt(-130, -72), side * (W + 3)), 9, 1.1);
+    } else {
+      ville.fans('ouest', L - 58, L + 40, side, 24);
+      ville.walkers('ouest', ville.kerb(L - 70, L + sAt(-130, -72), side * (W + 3)), 20, 1.1);
+      ville.fans('centre', sAt(36, -340), sAt(-60, -340), side, 14);
+      ville.walkers('centre', ville.kerb(sAt(40, -340), sAt(-62, -340), side * (W + 3)), 17, 1.1);
+    }
     ville.fans('nord', sAt(380, -340), sAt(270, -341), side, 9);
     ville.walkers('nord', ville.kerb(sAt(384, -340), sAt(266, -341), side * (W + 3)), 13, 1.1);
   }
   ville.fans('sud', input.rampS - 16, input.rampS + 44, 1, 18, 2);
   ville.fans('sud', input.rampS - 16, input.rampS + 44, -1, 16, 2);
   ville.walkers('sud', ville.kerb(sAt(130, -150), sAt(320, -150), W + 3.4), 24, 1.4);
-  ville.walkers('sud', ville.kerb(sAt(118, -150), sAt(388, -150), -(W + 9.5)), 34, 2.4);
+  ville.walkers('sud', ville.kerb(sAt(118, -150), sAt(fete ? 366 : 388, -150), -(W + (fete ? 10.6 : 9.5))), 34, fete ? 0.6 : 2.4);
   ville.walkers('sud', [[31, -144], [31, -70], [38, -40]], 12, 1.2);
   ville.walkers('sud', [[76, -70], [100, -88], [128, -96]], 8, 1.2);
   ville.walkers('ouest', [[-96, -66], [-96, -20]], 5, 1.1);
   ville.walkers('ouest', [[-168, -56], [-168, 22]], 6, 1.2);
   ville.walkers('centre', [[-104, -318], [-80, -312], [-78, -296], [-104, -290]], 14, 3);
-  ville.walkers('nord', ville.kerb(sAt(240, -341), sAt(60, -342), W + 4.6), 22, 1.6);
+  ville.walkers('nord', ville.kerb(sAt(240, -341), sAt(60, -342), W + (fete ? 5.4 : 4.6)), 22, fete ? 0.8 : 1.6);
   let people = 0;
   for (const [zone, x, z, reach] of [['ouest', -130, -150, 250], ['sud', 210, -150, 260], ['nord', 230, -350, 270], ['centre', -30, -335, 230]] as const) {
     people += ville.crowds[zone].count;
@@ -664,7 +683,8 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
 
   const rain = createRain({ count: 500, color: 0xd4dce4, opacity: 0.26, speed: 15, length: 0.7, seed: 1951 });
   rain.mesh.name = 'londonDrizzle';
-  track.decor.add(rain.mesh);
+  if (!fete) track.decor.add(rain.mesh);
+  const couronnement = party ? installCoronation(track, ville, party) : undefined;
 
   return {
     eye,
@@ -674,6 +694,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
     texts,
     statics,
     land,
+    couronnement,
     stats: { staticTriangles: triCountOf(statics.geometry), houses: ville.houses, blocks: filled, trees: ville.trees.length, people },
   };
 }

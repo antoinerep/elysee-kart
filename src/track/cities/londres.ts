@@ -16,7 +16,8 @@
  *  - **Petit centre** (maisons de brique à portes colorées, pubs, fish & chips) → **Piccadilly** (gauche
  *    autour d'Éros, écrans génériques) → Whitehall.
  *
- * Variantes : aucune spéciale ; le miroir est appliqué par le registre.
+ * Variante `couronnement` (DESIGN §7.0.0 septies) : fête du couronnement d'un roi de fantaisie (`props/londres/couronnement*.ts`),
+ * tracé inchangé, trois théières géantes versent un filet de thé glissant. Le miroir est appliqué par le registre.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -32,6 +33,7 @@ import { weldStrips } from '../props/common/simplify';
 import { LON, distToPolyline, filterTriangles } from '../props/londres/kit';
 import { LONDON, LONDON_POINTS, THAMES } from '../props/londres/layout';
 import { buildLondonDecor, type LondonDecor } from '../props/londres/decor';
+import { CORONATION_ENVIRONMENT, type CoronationInfo } from '../props/londres/couronnement';
 import { groundKind } from '../props/londres/ville';
 
 export const meta = cityMeta('londres');
@@ -113,6 +115,7 @@ export interface LondonFeatures {
 export interface LondonTrack extends BuiltTrack {
   features: LondonFeatures;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
+  couronnement?: CoronationInfo;
 }
 
 const _v = new THREE.Vector3();
@@ -127,10 +130,8 @@ export function basculeAngleAt(time: number): number {
   return (max * (BASCULE.cycle - c)) / BASCULE.rise;
 }
 
-/** Aucune variante spéciale : le registre applique le miroir générique (`variants/mirror.ts`). */
 export function createTrack(opts: TrackCreateOptions = {}): LondonTrack {
-  void opts;
-  return createLondonTrack();
+  return createLondonTrack(opts.variant === 'couronnement');
 }
 
 /** Abscisses d'entrée/sortie de la Tamise le long de la spline (+ marge), autour de `sMid`. */
@@ -149,7 +150,7 @@ function riverSpan(spline: TrackSpline, sMid: number, margin: number): [number, 
   return [a - margin, b + margin];
 }
 
-export function createLondonTrack(): LondonTrack {
+export function createLondonTrack(fete = false): LondonTrack {
   const R = LONDON_ROAD_HALF_WIDTH;
   const W = LONDON_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
@@ -161,7 +162,7 @@ export function createLondonTrack(): LondonTrack {
   const tower0 = riverSpan(pre, tAt(LONDON.towerBridge.x, -230) * L0, 8);
 
   const track = buildTrack({
-    name: 'Londres — Thames Tour',
+    name: fete ? 'Londres — Couronnement' : 'Londres — Thames Tour',
     controlPoints: LONDON_POINTS,
     // Virages relevés automatiques, ponts à plat (bascules, tabliers).
     bank: { flat: [[westminster0[0] / L0, westminster0[1] / L0], [(tower0[0] - 10) / L0, (tower0[1] + 10) / L0]] },
@@ -177,7 +178,7 @@ export function createLondonTrack(): LondonTrack {
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     spawnBehind: 5,
     // Ciel gris laiteux, brume sur la Tamise, soleil bas et pâle
-    environment: {
+    environment: fete ? CORONATION_ENVIRONMENT : {
       skyColor: 0xc3c8ce,
       fogColor: 0xc9ccd0,
       fogNear: 170,
@@ -185,14 +186,14 @@ export function createLondonTrack(): LondonTrack {
       light: { sunColor: 0xf4e7d4, sunIntensity: 1.9, hemiSky: 0xd3d7dd, hemiGround: 0x6a5a50, hemiIntensity: 1.35 },
     },
     palette: {
-      asphalt: LON.asphaltWet,
+      asphalt: fete ? LON.asphalt : LON.asphaltWet,
       roadLine: 0xf2f0ea,
       curbA: 0xd8d4cc, // bordures de granit (pas de vibreurs rouges en ville)
       curbB: 0xb3aea4,
       offroad: LON.pavement, // trottoirs en dalles
       grass: LONDON_VERGE,
-      wallColors: [0x1c1d20, 0xc8102e],
-      wallTop: 0x2a2b2f,
+      wallColors: fete ? [0xc8202c, 0xf6f1e4] : [0x1c1d20, 0xc8102e],
+      wallTop: fete ? 0xf4bb35 : 0x2a2b2f,
       padGlow: 0xffc400,
       padBase: 0x1c2a4a,
     },
@@ -306,7 +307,10 @@ export function createLondonTrack(): LondonTrack {
     bascule: { sHinge1, sTip, sHinge2, leaf },
     corridor: { x0: xIn, x1: xOut, z: cordZ, half: LONDON_SHORTCUT.halfWidth },
     rampS: rampT * L,
+    couronnement: fete,
   });
+  if (fete) track.variant = 'couronnement';
+  if (decor.couronnement) track.couronnement = decor.couronnement;
 
   // ------------------------------------------------------------------ Animations : bascules, Eye, bateau, bruine
   const [leaf1, leaf2] = decor.leaves;
@@ -323,7 +327,8 @@ export function createLondonTrack(): LondonTrack {
     boat.position.x = pose.x;
     boat.position.z = pose.z;
     boat.rotation.y = pose.yaw;
-    decor.rain.update(time);
+    if (decor.couronnement) decor.couronnement.tick(time);
+    else decor.rain.update(time);
   };
   update(0);
   track.addUpdater((_dt, time) => update(time));
@@ -363,7 +368,7 @@ export function createLondonTrack(): LondonTrack {
     rampT,
     decor,
   };
-  lightenMeshes(track.root, { structures: 28, londonTown: 28, terrain: 28, londonGround: Infinity }, ['terrain', 'londonTown']);
+  lightenMeshes(track.root, { structures: 28, londonTown: 28, terrain: 28, londonGround: Infinity, 'londres:couronnement:fete': Infinity, 'londres:couronnement:palais': Infinity, 'londres:couronnement:carrosse': Infinity, 'londres:couronnement:carrosse-chiens': Infinity, 'londres:couronnement:vedettes': Infinity, 'londres:couronnement:balcon': Infinity }, ['terrain', 'londonTown']);
   return track;
 }
 

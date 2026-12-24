@@ -114,6 +114,11 @@ export class DirectBatch extends GeometryBatch {
     return this.n === 0;
   }
 
+  /** Sommets déjà écrits. */
+  get vertices(): number {
+    return this.n / 3;
+  }
+
   override tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, facing?: THREE.Vector3): void {
     const ux = b.x - a.x;
     const uy = b.y - a.y;

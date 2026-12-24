@@ -63,7 +63,7 @@ function session(who: 'host' | 'guest', item: ItemKind, lag: number, seconds: nu
 
 describe('fusée et étoile en ligne', () => {
   it('instantané inchangé : deux derniers bits libres, codes d’objets ajoutés en fin de liste', () => {
-    expect(NET_PROTOCOL_VERSION).toBe(22);
+    expect(NET_PROTOCOL_VERSION).toBe(23);
     expect(ITEM_CODES.slice(-3)).toEqual(['fusee', 'etoile', 'valise']);
     const s = createSnapshot(2);
     s.kartCount = 2;

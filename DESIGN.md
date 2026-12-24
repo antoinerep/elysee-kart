@@ -892,6 +892,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `conscrits` (Fête des conscrits) | Monistrol-sur-Loire | Tracé inchangé. Dix-huit chars garés (plateaux à foin tirés par des tracteurs), un grand panneau par classe d'âge, de 20 à 90 ans ; conscrits qui dansent, fanfare, buvettes, tablées, guirlandes, confettis. **Deux chars roulent lentement dans la montée**, toujours à droite : on les double. Détail en §7.0.0 quater | `CONSCRITS_*` |
 | `carnaval` (Carnaval) | Venise | Tracé inchangé, début de soirée dorée. Bal costumé et orchestre baroque place Saint-Marc, lanternes en travers de toutes les rues, six portiques à masque géant, gondoles fleuries et barques de parade, étals de masques et de beignets, confettis et grand lâcher au dernier tour. **Six tas de confettis** à traverser ou à éviter. Détail en §7.0.0 quinquies | `CARNAVAL_*` |
 | `noel` (Nuit de Noël) | La Chambre | Tracé inchangé, la nuit. Sapin géant et petit train, neige derrière la vitre, guirlandes au-dessus de la route, chaussettes, goûter sur le bureau ; au dernier tour, pluie de flocons en papier brillant et guirlandes plus vives. **Six cadeaux** à contourner. Détail en §7.0.0 sexies | `NOEL_GIFT_*`, `CONSCRITS_BUMP_*` |
+| `couronnement` (Couronnement) | Londres | Tracé inchangé, grand soleil. Un roi de fantaisie tout rond, à couronne trop grande : carrosse doré sur le quai de la South Bank, haie de gardes (l'un bâille, un autre perd son bonnet), palais au balcon, drapeaux et fanions sur tout le tour, tables de thé, gâteau géant, foule à chapeaux, chiens royaux. **Trois théières géantes** versent à tour de rôle un filet de thé glissant. Détail en §7.0.0 septies | `CORONATION_TEA_*` |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1011,6 +1012,24 @@ Code : `src/track/props/chambre/noel*.ts`. Demande du PO. Rien de religieux, auc
 | Conjugaison | cadeaux de la chaussée retirés, chocs compris (`setRoadHazards(false)`) | Une bonne voie ne freine jamais |
 | Qualité basse, mode Fluide | 45 % des flocons ; le mode Fluide retire guirlandes, neige et flocons, jamais le sapin ni les cadeaux | Fluidité sur téléphone |
 | Musique | celle de La Chambre | — |
+
+#### 7.0.0 septies Le couronnement à Londres
+
+Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son blason (une théière entre deux petits chiens) et tous les textes sont inventés : aucun nom, chiffre, visage ni symbole royal réel. Le drapeau britannique est le seul élément vrai.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Carrosses | deux attelages de quatre chevaux (le roi, puis cinq chiens), 3,4 m/s, boucle de 167 s sur le quai, à 5 m du mur au moins | Longent la route au premier tour, ne la touchent jamais |
+| Traversées | guirlandes, drapeaux et cinq arches à couronne, à plus de 8,4 m | Balisent le tour ; aucune sur les ponts |
+| Théières | à 48, 728 et 1532 m, à gauche ; une soucoupe peinte marque l'endroit en permanence | On sait toujours où le thé tombe |
+| Cycle | 14 s (`CORONATION_TEA_CYCLE`), décalé de 4 s d'une théière à l'autre : penchée et sifflante 2 s (`_WARNING`), verse 3 s (`_POUR`), sèche en 2 s (`_DRY`) ; sec au départ | Annoncé, évitable |
+| Flaque | 8,4 × 5 m (`_HALF_LENGTH`, `_HALF_WIDTH`), adhérence 0,5 (`_GRIP`), vitesse max ×0,9 (`_SPEED`) : 10 km/h de moins, pas de tête-à-queue | Punition légère ; 11 m libres à droite |
+| Bots | flaques hors de leur ligne : aucune touchée en 3 courses de 3 tours, même temps que Londres normal | Équité |
+| En ligne | thé et carrosses calculés à partir du temps de course, aucun message | Même flaque pour tous |
+| Conjugaison | thé retiré (`setRoadHazards(false)`) | Une bonne voie ne freine jamais |
+| Mode Fluide | retire ballons, confettis et nuages, puis foule, gardes et carrosses ; jamais les théières ni les flaques | Fluidité, jeu inchangé |
+| Mouvements réduits | gestes calmés, moins de confettis | Accessibilité |
+| Musique | celle de Londres, en attendant un thème propre | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 

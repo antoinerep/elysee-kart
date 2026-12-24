@@ -679,9 +679,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v20 : réservée (autre lot en cours, jamais utilisée ici).
  * v21 : six pilotes de plus (Coluche, Balladur, de Gaulle, Chirac, Giscard, Mitterrand) et leurs pouvoirs ; un invité plus ancien ne verrait ni le drift interdit, ni la vitesse plafonnée.
  * v22 : Grosse Valise et cage dorée (état et temps restant dans l'instantané, événement `cage`) ; un invité plus ancien verrait un kart immobile sans raison.
+ * v23 : variante « Couronnement » de Londres ; un invité plus ancien ne connaît pas ce circuit et ne glisserait pas dans le thé.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 22;
+export const NET_PROTOCOL_VERSION = 23;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -991,6 +992,19 @@ export const CARNAVAL_HEAP_REFORM_DELAY = 5;
  */
 export const NOEL_GIFT_SIZE = 2.3;
 export const NOEL_GIFT_RADIUS = 1.3;
+/**
+ * Londres, couronnement : trois théières géantes versent à tour de rôle un filet de thé sur la gauche de la route (fonction
+ * pure du temps de course). Période (s) ; annonce : la théière se penche et siffle (s) ; versement (s) ; séchage (s).
+ */
+export const CORONATION_TEA_CYCLE = 14;
+export const CORONATION_TEA_WARNING = 2;
+export const CORONATION_TEA_POUR = 3;
+export const CORONATION_TEA_DRY = 2;
+/** Flaque de thé (ellipse) : demi-longueur le long de la piste, demi-largeur (m), adhérence et vmax : on glisse, sans tête-à-queue. */
+export const CORONATION_TEA_HALF_LENGTH = 4.2;
+export const CORONATION_TEA_HALF_WIDTH = 2.5;
+export const CORONATION_TEA_GRIP = 0.5;
+export const CORONATION_TEA_SPEED = 0.9;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)

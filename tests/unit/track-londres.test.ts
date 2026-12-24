@@ -60,7 +60,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number; 
 
 describe('circuit de Londres — Thames Tour', () => {
   it('meta conforme et circuit inscrit au registre', () => {
-    expect(meta).toEqual({ id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7' });
+    expect(meta).toEqual({ id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7', variants: ['couronnement'] });
     expect(getTrackEntry('londres')?.create).toBeTruthy();
   });
 

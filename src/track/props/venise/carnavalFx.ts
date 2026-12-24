@@ -69,7 +69,7 @@ export class FestaConfetti {
   private slot = 0;
   private last = -1e9;
 
-  constructor() {
+  constructor(name = 'venise:carnaval:confettis', colors: readonly number[] = FESTA_COLORS) {
     const nPuff = PUFF.slots * PUFF.pieces;
     const n = nPuff + RAIN.fullPieces;
     const a = new Float32Array(n * 4);
@@ -99,11 +99,11 @@ export class FestaConfetti {
         b[i * 4 + 3] = -1;
       }
       mesh.setMatrixAt(i, I);
-      mesh.setColorAt(i, c.setHex(FESTA_COLORS[Math.floor(rand() * FESTA_COLORS.length)]));
+      mesh.setColorAt(i, c.setHex(colors[Math.floor(rand() * colors.length)]));
     }
     geo.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4));
     geo.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4));
-    mesh.name = 'venise:carnaval:confettis';
+    mesh.name = name;
     mesh.frustumCulled = false;
     mesh.userData.bankAware = true;
     mesh.onBeforeRender = (renderer) => {
