@@ -61,6 +61,7 @@ export function applyA11y(p: Readonly<A11yPrefs> = getA11yPrefs()): void {
   }
   const reduced = reducedMotionActive(p);
   CameraRig.shakeScale = reduced ? ASSIST_REDUCED_SHAKE_MULT : 1;
+  CameraRig.calm = reduced;
   const doc = typeof document !== 'undefined' ? document.documentElement : null;
   if (!doc) return;
   const cl = doc.classList;

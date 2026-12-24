@@ -186,7 +186,9 @@ Ce qu'on lit dans ce tableau :
 | `CAMERA_LOOK_AHEAD` | 4 m | ✅ | — |
 | `CAMERA_SPRING_OMEGA` | 9 rad/s | ✅ | Ressort critique, indépendant du framerate |
 | `CAMERA_FOV_MIN` / `_MAX` | 70° / 85° | ✅ | Interpolés sur v/vmax (RESEARCH : 65 → 85) |
-| `CAMERA_FOV_BOOST` | +6° | 🆕 | Pendant tout boost, plafonné à 90° |
+| `CAMERA_FOV_BOOST` | +6° | ✅ | Au plus fort d'un boost, selon sa force (§3.7.1), plafonné à 90° |
+| `CAMERA_BOOST_ATTACK` / `_RELEASE` | 9 / 2,2 par s | 🆕 | Le champ s'ouvre vite puis revient en douceur |
+| `CAMERA_BOOST_EXTRA_DISTANCE` | 0,4 m | 🆕 | Léger recul au plus fort d'un boost |
 | `CAMERA_DRIFT_OFFSET` / `_ROLL` | 1,3 m / 0,06 rad | ✅ | — |
 | `CAMERA_AIR_EXTRA_DISTANCE` / `_HEIGHT` | 2,2 / 1,0 m | ✅ | On voit où l'on va atterrir |
 | `CAMERA_GLIDE_*` | §15.8 | ✅ | Vol plané : s'ajoute aux valeurs « en l'air » |
@@ -197,8 +199,24 @@ Ce qu'on lit dans ce tableau :
 | Constante | Valeur | État | Justification |
 |---|---|---|---|
 | `SPEED_DISPLAY_FACTOR` | 1,25 | ✅ | km/h affichés = v × 3,6 × 1,25 ⇒ vmax 126 km/h, violet 176 km/h. Exagération arcade modérée |
-| `SPEEDLINES_THRESHOLD` | 0,85 vmax | 🆕 | — |
 | `RESPAWN_TIME` / `RESPAWN_SPEED_FRAC` | 1,2 s / 0,4 | 🆕 | A12 |
+
+#### 3.7.1 Sensation de turbo (image et son, aucun effet sur la vitesse)
+
+La force ressentie va de 0 à 1 d'après le multiplicateur du boost : pièce 0, aspiration 0,02, anneau aérien 0,09, mini-turbo bleu 0,39, figure 0,49, mini-turbo orange, pad et départ turbo 0,65, violet et plus 1. Elle règle ensemble les lignes, le champ, le recul et le vent. En écran partagé, chaque vue suit son joueur ; le vent, unique, suit le plus fort des deux.
+
+| Constante | Valeur | État | Justification |
+|---|---|---|---|
+| `BOOST_FX_MULT_MIN` / `_MAX` / `_CURVE` | ×1,08 / ×1,4 / 2,5 | 🆕 | Écarts nets entre les trois mini-turbos |
+| `SPEEDLINES_COUNT` | 44 | 🆕 | Au plus fort, deux côtés réunis ; un seul appel d'affichage par vue |
+| `SPEEDLINES_CLEAR` / `_INNER_WEAK` | 0,7 / 0,86 | 🆕 | Aucune ligne à moins de 70 % du centre au bord ; turbo faible : collées au bord |
+| `SPEEDLINES_HORIZON` / `_BOTTOM` / `_TOP` | 0,15 / −0,12 / 0,95 | 🆕 | Point de fuite et hauteurs ; rien plus bas, où la route large touche le bord |
+| `SPEEDLINES_LENGTH` / `_WIDTH` / `_OPACITY` | 0,16 / 0,009 / 0,85 | 🆕 | Traits fins, en dégradé de la queue à la tête |
+| `SPEEDLINES_RATE` | 1,8 par s | 🆕 | Naissance et fin en fondu, sous 2 passages par seconde : aucun clignotement |
+| `SPEEDLINES_ATTACK` / `_FADE_TIME` / `_MIN_LEVEL` | 12 par s / 0,25 s / 0,03 | 🆕 | Les lignes finissent avec le boost, jamais après |
+| `BOOST_WIND_GAIN_MIN` / `_MAX` / `BOOST_WIND_BRIGHT` | 0,05 / 0,14 / 450 Hz | 🆕 | Vent plus fort et plus clair avec la force du boost |
+
+Mouvements réduits : ni lignes ni recul, champ d'avant (+6° pour tout boost, sans ouverture rapide). Lignes coupées en qualité Basse, économie de batterie, mode Fluide allégé et dès que la qualité automatique coupe les ombres.
 
 ### 3.8 Historique des changements de tuning
 
@@ -1249,7 +1267,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 **`agent-engine-dev` — déjà appliqué en v0.1 (pour mémoire)**
 - `ENGINE_ACCEL` 18,5 ; `TRICK_DURATION` 0,36.
-- Constantes créées : `OFFROAD_BOOST_MULT`, `RAMP_LAUNCH_UP_SMALL/BIG`, `TRICK_CHAIN_WINDOW`, `TRICK_PERFECT_*`, `CAMERA_FOV_BOOST`, `SPEEDLINES_THRESHOLD`, `RESPAWN_*`, `STAT_*_STEP`.
+- Constantes créées : `OFFROAD_BOOST_MULT`, `RAMP_LAUNCH_UP_SMALL/BIG`, `TRICK_CHAIN_WINDOW`, `TRICK_PERFECT_*`, `CAMERA_FOV_BOOST`, `RESPAWN_*`, `STAT_*_STEP`.
 - Règles à vérifier si ce n'est pas fait : cumul des boosts en `max` ; un vrai choc contre un mur annule le drift ; chevrons sur la jauge de drift.
 
 **`agent-engine-dev` — constantes à créer (M3/M4)**

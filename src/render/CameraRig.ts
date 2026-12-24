@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import type { Kart } from '../physics/Kart';
+import { boostLevel } from '../fx/SpeedLines';
 import * as T from '../physics/tuning';
 
 const _desired = new THREE.Vector3();
@@ -47,6 +48,12 @@ export class CameraRig {
   /** 0..1 : recul du vol plané (lu par les tests). */
   glideBlend = 0;
   private driftBlend = 0;
+  /** 0..1 : ouverture du champ et recul du turbo, lissés (lu par les tests). */
+  boostBlend = 0;
+  /** 0..1 : force des lignes de vitesse de cette vue ; 0 dès que le turbo est fini. */
+  lines = 0;
+  /** Champ (°) sans la part du turbo, avant adaptation à la forme de la vue. */
+  private fov = T.CAMERA_FOV_MIN;
   private roll = 0;
   private trauma = 0;
   private time = 0;
@@ -80,6 +87,8 @@ export class CameraRig {
 
   /** Multiplicateur des tremblements (mouvements réduits : ASSIST_REDUCED_SHAKE_MULT ; posé par le panneau Accessibilité). */
   static shakeScale = 1;
+  /** Mouvements réduits : ni lignes, ni recul, ni ouverture rapide du champ (posé par le panneau Accessibilité). */
+  static calm = false;
 
   addShake(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount * CameraRig.shakeScale);
@@ -105,6 +114,7 @@ export class CameraRig {
     this.trauma = 0;
     this.tailgate = false;
     this.tailgateBlend = 0;
+    this.boostBlend = this.lines = 0;
     this.initialized = false;
   }
 
@@ -139,11 +149,16 @@ export class CameraRig {
     const gl = this.glideBlend;
     this.driftBlend = damp(this.driftBlend, kart.drifting ? kart.driftDir : 0, 4, dt);
 
+    const force = CameraRig.calm ? 0 : boostLevel(kart.boostTime, kart.boostMult);
+    this.boostBlend = damp(this.boostBlend, force, force > this.boostBlend ? T.CAMERA_BOOST_ATTACK : T.CAMERA_BOOST_RELEASE, dt);
+    const shown = force * Math.min(1, kart.boostTime / T.SPEEDLINES_FADE_TIME);
+    this.lines = shown > this.lines ? damp(this.lines, shown, T.SPEEDLINES_ATTACK, dt) : shown;
+
     _fwd.set(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
     _right.set(-_fwd.z, 0, _fwd.x);
     this.tailgateBlend = damp(this.tailgateBlend, this.tailgate ? 1 : 0, T.CAMERA_OCCLUSION_BLEND_RATE, dt);
     const tg = this.tailgateBlend;
-    const dist = T.CAMERA_DISTANCE + T.CAMERA_AIR_EXTRA_DISTANCE * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_DISTANCE * tg + T.CAMERA_GLIDE_EXTRA_DISTANCE * gl;
+    const dist = T.CAMERA_DISTANCE + T.CAMERA_AIR_EXTRA_DISTANCE * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_DISTANCE * tg + T.CAMERA_GLIDE_EXTRA_DISTANCE * gl + T.CAMERA_BOOST_EXTRA_DISTANCE * this.boostBlend;
     const height = T.CAMERA_HEIGHT + T.CAMERA_AIR_EXTRA_HEIGHT * this.airBlend + T.CAMERA_OCCLUSION_EXTRA_HEIGHT * tg + T.CAMERA_GLIDE_EXTRA_HEIGHT * gl;
     _desired
       .copy(kartPos)
@@ -197,12 +212,14 @@ export class CameraRig {
 
     const speedFrac = Math.abs(kart.speed) / kart.vmax;
     const k = Math.min(1, Math.max(0, (speedFrac - 0.3) / 0.95));
-    const fovTarget = Math.min(
+    const fovBase = Math.min(
       T.CAMERA_FOV_CAP,
-      T.CAMERA_FOV_MIN + (T.CAMERA_FOV_MAX - T.CAMERA_FOV_MIN) * k + (kart.boostTime > 0 ? T.CAMERA_FOV_BOOST : 0) +
+      T.CAMERA_FOV_MIN + (T.CAMERA_FOV_MAX - T.CAMERA_FOV_MIN) * k + (CameraRig.calm && kart.boostTime > 0 ? T.CAMERA_FOV_BOOST : 0) +
         (kart.slipstreamActive ? T.CAMERA_FOV_SLIPSTREAM : 0) +
         T.CAMERA_GLIDE_FOV * gl,
     );
+    this.fov = damp(this.fov, fovBase, 4, dt);
+    const fovTarget = Math.min(T.CAMERA_FOV_CAP, this.fov + T.CAMERA_FOV_BOOST * this.boostBlend);
     let fovGoal = fovTarget;
     if (this.fovRefAspect > 0 && cam.aspect > this.fovRefAspect) {
       fovGoal = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fovTarget) / 2) * (this.fovRefAspect / cam.aspect)));
@@ -212,9 +229,8 @@ export class CameraRig {
         2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fovTarget) / 2) * (this.fovMinAspect / cam.aspect))),
       );
     }
-    const fov = damp(cam.fov, fovGoal, 4, dt);
-    if (Math.abs(fov - cam.fov) > 0.01) {
-      cam.fov = fov;
+    if (Math.abs(fovGoal - cam.fov) > 0.01) {
+      cam.fov = fovGoal;
       cam.updateProjectionMatrix();
     }
   }

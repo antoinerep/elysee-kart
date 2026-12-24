@@ -41,6 +41,7 @@ import {
   rumbleParams,
   volumeToGain,
 } from './audioMath';
+import { BOOST_WIND_BRIGHT, BOOST_WIND_GAIN_MAX, BOOST_WIND_GAIN_MIN } from '../physics/tuning';
 import { GLIDE_ENGINE_DUCK, GlideAudio, type GlideKartState } from './glideAudio';
 import { Music } from './Music';
 import { SilentGate } from './SilentGate';
@@ -73,6 +74,8 @@ export interface PlayerAudioState {
   driftLevel: number;
   airborne: boolean;
   boosting: boolean;
+  /** Force ressentie du turbo (0..1, `boostLevel`) : le vent suit. */
+  boostLevel?: number;
   onSurface: SurfaceType | string;
   /** Optionnel : true pendant la roulette d'objet (racer.rouletteTime > 0). Front montant = son de boîte. */
   roulette?: boolean;
@@ -571,11 +574,12 @@ export class AudioEngine {
     if (drifting && lv > this.prevDriftLevel && lv >= 1) g.player.driftLevel(t + 0.005, lv);
     this.prevDriftLevel = lv;
 
-    // ── Vent en l'air (et un souffle léger en boost)
-    const wind = gliding ? 0.04 : player.airborne ? 0.08 + 0.14 * Math.min(1, ratio) : player.boosting ? 0.05 : 0;
+    // ── Vent en l'air, et en turbo selon sa force
+    const push = player.airborne ? 0 : clamp(player.boostLevel ?? 0, 0, 1);
+    const wind = gliding ? 0.04 : player.airborne ? 0.08 + 0.14 * Math.min(1, ratio) : player.boosting || push > 0 ? BOOST_WIND_GAIN_MIN + (BOOST_WIND_GAIN_MAX - BOOST_WIND_GAIN_MIN) * push : 0;
     if (g.gates.wind.drive(wind > 0, t)) {
       setParam(g.windGain.gain, wind, t, 0.12);
-      setParam(g.windFilter.frequency, 350 + 650 * Math.min(1.3, ratio), t, 0.1);
+      setParam(g.windFilter.frequency, 350 + 650 * Math.min(1.3, ratio) + BOOST_WIND_BRIGHT * push, t, 0.1);
     }
 
     // ── Roulement selon la surface

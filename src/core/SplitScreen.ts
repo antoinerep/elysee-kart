@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { CameraRig } from '../render/CameraRig';
 import type { KartModel } from '../render/KartModel';
 import type { NameTag } from '../render/NameTag';
+import type { SpeedLines } from '../fx/SpeedLines';
 import type { Kart } from '../physics/Kart';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import * as T from '../physics/tuning';
@@ -234,7 +235,7 @@ export class SplitScreen {
    * Rend les deux vues. Une seule mise à jour des ombres par frame (1re passe). `renderer.info` doit être en
    * `autoReset = false` (remis à zéro ici) pour compter les draw calls cumulés.
    */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, models: readonly KartModel[], tags: readonly (NameTag | null)[]): void {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, models: readonly KartModel[], tags: readonly (NameTag | null)[], lines: SpeedLines, linesOn: boolean): void {
     const size = renderer.getSize(_size);
     renderer.info.reset();
     renderer.shadowMap.autoUpdate = false;
@@ -264,6 +265,7 @@ export class SplitScreen {
         }
       }
       renderer.shadowMap.needsUpdate = p === 0 && this.shadowPass;
+      lines.show(linesOn ? this.rigs[p].lines : 0, cam.aspect); // chacun son turbo, dans sa vue
       const before = renderer.info.render.calls;
       renderer.render(scene, this.rigs[p].camera);
       this.passCalls[p] = renderer.info.render.calls - before;
