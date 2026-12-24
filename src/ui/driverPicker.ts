@@ -360,12 +360,14 @@ export class DriverPicker {
 
   /** Marque la carte montrée (sans rappeler `onSelect`) et ouvre son onglet. */
   select(i: number): void {
-    this.sel = i;
     const tab = this.tabOf(i);
+    // Le salon en ligne redonne le même pilote à chaque état reçu : la liste reste alors où le joueur l'a fait défiler.
+    const moved = i !== this.sel || tab !== this.tab;
+    this.sel = i;
     this.lastIn[tab] = i;
     if (tab !== this.tab) this.showTab(tab);
     this.cards.forEach((c, j) => c.classList.toggle('selected', j === i));
-    this.reveal();
+    if (moved) this.reveal();
   }
 
   /** Amène la carte montrée dans la zone visible de la grille (téléphone). */

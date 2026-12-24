@@ -152,3 +152,24 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
     await ctx.close();
   });
 }
+
+test('téléphone : la liste des pilotes reste où le doigt l’a laissée quand le salon se rafraîchit', async ({ browser }) => {
+  const { ctx, host, guest } = await salon(browser, { ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 667, height: 375 } }, '?mobile=1&nosw=1&net=loopback');
+  for (const p of [host, guest]) {
+    await p.bringToFront();
+    const at = (): Promise<number[]> => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.net-room .dp-grid, .net-lobby, .net-room')].filter((e) => e.offsetParent).map((e) => Math.round(e.scrollTop)));
+    const grid = p.locator('.net-room > .net-pilot .dp-grid');
+    await p.locator('.net-room > .net-pilot .dp-grid > :not(.hidden)').first().click();
+    expect(await grid.evaluate((g) => (g.scrollTop = g.scrollHeight))).toBeGreaterThan(0);
+    await p.waitForTimeout(100);
+    const before = await at();
+    expect(Math.max(...before)).toBeGreaterThan(20);
+    await p.waitForTimeout(2600); // l'état du salon arrive chaque seconde
+    expect(await at()).toEqual(before);
+    // Toucher un pilote du bas le montre sans déplacer la liste.
+    await p.locator('.net-room > .net-pilot .dp-grid > :not(.hidden)').last().click();
+    await p.waitForTimeout(1500);
+    expect(await grid.evaluate((g) => g.scrollTop)).toBeGreaterThan(before[0] * 0.8);
+  }
+  await ctx.close();
+});
