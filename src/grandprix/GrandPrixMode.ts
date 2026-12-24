@@ -15,6 +15,7 @@ import { findCharacter, getCharacter, pickOpponents } from '../data/characters';
 import { GP_LAPS, RACE_RACERS } from '../physics/tuning';
 import { CupMenu, PodiumOverlay, ScrutinScreen, type CupChoice, type RaceLine } from './GpScreens';
 import { GpStore } from './GpStore';
+import { getCup } from './cups';
 import { GrandPrix } from './GrandPrix';
 import { Podium } from './Podium';
 import { podiumTitle, votePercents, type RaceFinish } from './scoring';
@@ -76,6 +77,7 @@ export class GrandPrixMode {
     this.cupMenu.hide();
     const menus = this.game.menus;
     menus.setPlayers(c.players);
+    this.game.prefetchCity(getCup(c.cupId)?.tracks[0] ?? '');
     menus.gpPick = {
       onPick: (sel) => this.startCup(c, sel),
       onBack: () => {
@@ -113,7 +115,7 @@ export class GrandPrixMode {
     if (!gp) return;
     const st = gp.state;
     this.scrutin.hide();
-    this.game.startRace({
+    const wait = this.game.startRace({
       characterId: st.humans[0],
       characterId2: st.humans[1],
       players: st.humans.length,
@@ -124,7 +126,21 @@ export class GrandPrixMode {
       skipCountdown: false,
       grandPrix: true,
     });
+    if (!wait) return this.raceStarted(gp);
+    // Ville en cours de téléchargement. Échec : menu du Grand Prix, la coupe s'y reprend.
+    void wait.then((ok) => {
+      if (this.gp !== gp) return;
+      if (ok) this.raceStarted(gp);
+      else if (this.game.mode === 'race') this.game.toMenu();
+      else if (this.game.gate.open) this.openMenu();
+    });
+  }
+
+  private raceStarted(gp: GrandPrix): void {
+    const st = gp.state;
     this.racing = true;
+    const next = gp.cup.tracks[st.raceIndex + 1];
+    if (next) this.game.prefetchCity(next);
     const n = gp.raceCount;
     const first = st.raceIndex === 0;
     const info = (h: number): string => {

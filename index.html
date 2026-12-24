@@ -27,6 +27,32 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
+    <!-- Affiché dès la première réponse, retiré par src/main.ts ; devient un message si le jeu ne peut pas démarrer. -->
+    <div id="splash" style="position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;background:#0d1020;color:#fff;font:italic 900 34px system-ui,sans-serif">
+      <div>ÉLYSÉE KART</div>
+      <div id="splash-text" role="status" style="font:600 16px system-ui,sans-serif;opacity:.8">…</div>
+    </div>
+    <script>
+      (function () {
+        var lang = null;
+        try { lang = localStorage.getItem('elysee-kart.lang'); } catch (e) {}
+        lang = lang || new URLSearchParams(location.search).get('lang') || navigator.language || 'en';
+        var T = /^fr/i.test(lang) ? ['Chargement…', 'Le jeu n’a pas pu être chargé.', 'Recharger le jeu'] : /^de/i.test(lang) ? ['Wird geladen…', 'Das Spiel konnte nicht geladen werden.', 'Spiel neu laden'] : ['Loading…', 'The game could not be loaded.', 'Reload the game'];
+        var text = document.getElementById('splash-text');
+        text.textContent = T[0];
+        window.__bootFailed = function () {
+          if (!text.isConnected || text.nextSibling.nodeName === 'BUTTON') return;
+          text.textContent = T[1];
+          var b = document.createElement('button');
+          b.id = 'splash-reload';
+          b.textContent = T[2];
+          b.style.cssText = 'font:700 18px system-ui,sans-serif;padding:12px 24px;border-radius:12px;border:0;cursor:pointer';
+          b.onclick = function () { location.reload(); };
+          text.after(b);
+        };
+        addEventListener('error', function (e) { if (e.target instanceof HTMLScriptElement) window.__bootFailed(); }, true);
+      })();
+    </script>
     <div id="app"></div>
     <div id="hud"></div>
     <script type="module" src="./src/boot.ts"></script>

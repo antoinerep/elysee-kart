@@ -21,6 +21,7 @@ import {
   NET_RELAY_PING_INTERVAL,
   NET_RELAY_STATE_INTERVAL,
   NET_RETURN_DELAY,
+  NET_CITY_WAIT,
   NET_START_DELAY,
   NET_STALL_MIN,
   NET_TIMEOUT,
@@ -51,6 +52,9 @@ export interface NetGameApi {
   net: NetRaceDriver | null;
   /** `localPlayers` : 1, ou 2 si ce poste joue à deux (écran partagé ; karts locaux 0 et 1). */
   startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers?: number): void;
+  /** Le code de la ville est-il là ? (absents : toujours) `show` : attente et échec affichés. */
+  cityReady?(trackId: string): boolean;
+  loadCity?(trackId: string, show?: boolean): Promise<boolean>;
   /** Quitte la course en ligne (retour aux menus, pilote réseau libéré). */
   toMenu(): void;
   notify(text: string): void;
@@ -322,6 +326,7 @@ export class NetSession {
       this.state.hostId = this.selfId;
       this.state.players.push({ id: this.selfId, name: this.myName, char: firstFreeCharacter(this.wantedChar, new Set()), ready: true, ping: 0, host: true, assist: isAssisted(0), team: this.wantedTeam, power: this.power });
       if (this.wantDuo) this.applyDuo(this.state.players[0], this.wantDuo);
+      this.prepareCity();
       this.onState(this.state);
     } else {
       this.sendHello(null);
@@ -564,7 +569,10 @@ export class NetSession {
         return;
       }
       case 'ready':
-        // Ancien client : « Prêt » n'existe plus, tout invité présent est prêt.
+        // `v` : la ville du salon est chargée sur ce poste. Un poste qui ne dit rien (version d'avant) est réputé prêt.
+        if (!me || typeof m.v !== 'boolean') return;
+        this.cityLoaded.set(id, m.v);
+        this.launchIfReady();
         return;
       case 'emote': {
         if (!me || typeof m.i !== 'number') return;
@@ -674,7 +682,12 @@ export class NetSession {
   setSettings(p: Partial<LobbySettings>): void {
     if (!this.isHost) return;
     const before = this.mode;
+    const city = this.city;
     Object.assign(this.state.settings, p);
+    this.launchWait = 0; // réglages changés pendant l'attente : l'hôte relance
+    // Nouvelle ville : chaque poste qui sait le dire annoncera quand il l'a.
+    if (this.city !== city) for (const id of this.cityLoaded.keys()) this.cityLoaded.set(id, false);
+    this.prepareCity();
     if (this.mode === 'teams' && before !== 'teams') {
       const told = new Set<string>();
       for (const x of enterTeams(this.state.players)) {
@@ -735,12 +748,91 @@ export class NetSession {
   }
 
   canLaunch(): boolean {
-    return this.isHost && !this.state.inRace;
+    return this.isHost && !this.state.inRace && this.launchWait === 0;
+  }
+
+  /* ───────────────────────── Villes chargées à la demande ───────────────────────── */
+
+  /** Hôte : postes qui ont dit s'ils ont chargé la ville du salon (message `ready`). */
+  private readonly cityLoaded = new Map<string, boolean>();
+  /** Hôte : départ demandé, en attente de la ville ; instant (ms) où l'on part sans les retardataires (0 = aucun). */
+  private launchWait = 0;
+  /** Invité : dernière annonce faite à l'hôte (« ville|chargée ») et départ reçu avant la fin du téléchargement. */
+  private citySaid = '';
+  private lateStart: Json | null = null;
+
+  private get city(): string {
+    return parseVariantTrackId(this.state.settings.trackId).trackId;
+  }
+
+  /** L'hôte a lancé, et attend que tout le monde ait la ville. */
+  get waitingCity(): boolean {
+    return this.launchWait > 0;
+  }
+
+  /** Précharge la ville du salon ; un invité annonce à l'hôte s'il l'a. */
+  private prepareCity(): void {
+    const id = this.state.settings.trackId;
+    const city = this.city;
+    const ready = this.game.cityReady?.(id) ?? true;
+    if (!this.isHost && this.me) {
+      const said = `${city}|${ready}`;
+      if (said !== this.citySaid) {
+        this.citySaid = said;
+        this.sendJson(this.hostPeer || null, { t: 'ready', v: ready });
+      }
+    }
+    if (ready || this.cityLoading === city) return;
+    this.cityLoading = city;
+    void this.game.loadCity?.(id).then((ok) => {
+      if (this.cityLoading === city) this.cityLoading = '';
+      if (!ok || this.closed || this.city !== city) return;
+      if (this.isHost) this.launchIfReady();
+      else this.prepareCity();
+    });
+  }
+  private cityLoading = '';
+
+  private citiesReady(): boolean {
+    if (!(this.game.cityReady?.(this.state.settings.trackId) ?? true)) return false;
+    return this.state.players.every((p) => p.host || this.cityLoaded.get(p.id) !== false);
+  }
+
+  /** Départ demandé : part dès que chaque poste a la ville, ou après NET_CITY_WAIT s si l'hôte au moins l'a. */
+  private launchIfReady(): void {
+    if (this.launchWait === 0 || this.state.inRace) return;
+    const late = this.now() >= this.launchWait;
+    if (!this.citiesReady() && !(late && (this.game.cityReady?.(this.state.settings.trackId) ?? true))) return;
+    if (late) this.addLog('Départ sans attendre la ville de tous les postes');
+    this.launchWait = 0;
+    this.startRace();
+  }
+
+  /** Vrai : la course attend une ville (elle partira toute seule). */
+  private waitForCity(): boolean {
+    if (this.citiesReady()) return false;
+    this.launchWait = this.now() + NET_CITY_WAIT * 1000;
+    this.addLog('Départ en attente : ville en cours de téléchargement');
+    const id = this.state.settings.trackId;
+    if (this.game.cityReady && !this.game.cityReady(id))
+      void this.game.loadCity?.(id, true).then((ok) => {
+        if (this.closed) return;
+        if (ok) this.launchIfReady();
+        else this.launchWait = 0; // ville injoignable ici : message affiché, le salon reste ouvert
+        this.onState(this.state);
+      });
+    this.onState(this.state);
+    return true;
   }
 
   /** « Ouvrir la séance » : construit la course, l'envoie à tous et démarre les feux dans NET_START_DELAY s. */
   launch(): boolean {
     if (!this.canLaunch()) return false;
+    if (!this.waitForCity()) this.startRace();
+    return true;
+  }
+
+  private startRace(): void {
     const s = this.state.settings;
     // Places dans l'ordre des ids globaux : hôte (J1, J2), puis chaque invité (J1, J2).
     const seats = expandSeats(this.state.players, RACE_RACERS);
@@ -805,7 +897,6 @@ export class NetSession {
     }
     this.state.inRace = true;
     this.broadcastState();
-    return true;
   }
 
   /** Hôte : prévient le joueur du kart `id` (immobile, reparti ou remplacé). */
@@ -1037,7 +1128,11 @@ export class NetSession {
         p.team = parseTeam(p.team);
         if (p.duo) p.duo.team = parseTeam(p.duo.team);
       }
-      if (!s.inRace) this.racedThisRound = false;
+      if (!s.inRace) {
+        this.racedThisRound = false;
+        this.lateStart = null;
+      }
+      this.prepareCity();
       if (wasInRace && !s.inRace) {
         // l'hôte a rouvert le salon : tout le monde y revient
         if (this.inRaceLocal) this.leaveRace();
@@ -1105,7 +1200,22 @@ export class NetSession {
     }
   }
 
+  /** Départ reçu avant la fin du téléchargement de la ville : on rejoint la course dès qu'elle est là. */
+  private async startLate(m: Json): Promise<void> {
+    this.lateStart = m;
+    const ok = await this.game.loadCity?.(String(m.trackId), true);
+    if (this.closed || this.lateStart !== m) return;
+    this.lateStart = null;
+    if (ok) this.clientStart(m);
+    else this.sendJson(this.hostPeer || null, { t: 'quitRace' }); // un bot prend le volant, on attend la course suivante
+  }
+
   private clientStart(m: Json): void {
+    if (this.game.cityReady && !this.game.cityReady(String(m.trackId))) {
+      void this.startLate(m);
+      return;
+    }
+    this.lateStart = null;
     const chars = (m.chars as string[] | undefined) ?? [];
     const n = chars.length;
     const rawMine = Array.isArray(m.mine) ? (m.mine as unknown[]) : [m.you];
@@ -1367,6 +1477,7 @@ export class NetSession {
       if (!this.isHost && !this.hostPeer) this.sendHello(null);
       if (this.isHost && !this.state.inRace) this.remindState();
     }
+    if (this.isHost) this.launchIfReady();
     if (this.isHost && this.inRaceLocal && this.pauseRules.tick(now)) this.hostResume();
     // Fin de course : l'hôte lance le compte à rebours quand le dernier humain est arrivé, puis ramène tout le monde au salon.
     if (this.isHost && this.inRaceLocal && this.state.inRace) {

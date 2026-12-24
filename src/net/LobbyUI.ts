@@ -1376,13 +1376,15 @@ export class LobbyUI {
       ? s.isHost
         ? tr('net.inSession')
         : ''
-      : s.isHost
-        ? alone
-          ? tr('net.invite')
-          : tr('net.everyone')
-        : s.me
-          ? tr('net.waitHost')
-          : wireText(s.error) || tr('net.connecting');
+      : s.waitingCity
+        ? tr('load.waitCity')
+        : s.isHost
+          ? alone
+            ? tr('net.invite')
+            : tr('net.everyone')
+          : s.me
+            ? tr('net.waitHost')
+            : wireText(s.error) || tr('net.connecting');
   }
 
   /** Hôte peu puissant : qui devrait créer le salon ? Simple conseil, personne n'est déplacé. */

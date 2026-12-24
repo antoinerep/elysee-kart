@@ -40,8 +40,10 @@ import { playCoinSound } from '../coins/coinSound';
 import { Hud, type ResultsChoice } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
 import { CHARACTERS, bubbleLines, cheerCatchphrase, customCharacterList, drawable } from '../data/characters';
-import { Workshop } from '../ui/Workshop';
-import { registerCustomDrivers } from '../custom/store';
+import type { Workshop } from '../ui/Workshop';
+import { loadCustomDrivers, registerCustomDrivers } from '../custom/store';
+import { ChunkGate, type Chunk } from '../ui/ChunkGate';
+import { lazy, type Lazy } from './chunks';
 import { AudioEngine, type AudioEventType, type BotEngineState, type PlayerAudioState } from '../audio/AudioEngine';
 import { AudioSettings } from '../ui/AudioSettings';
 import { scheduleTitleStars } from '../render/titleStars';
@@ -82,9 +84,9 @@ import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, releaseTrack, staleTracks } from './trackMemory';
 import { warmupShaders } from '../render/warmup';
-import { BattleMode } from '../battle/BattleMode';
-import { ARENA_ID, createArena, type ArenaTrack } from '../battle/arena';
-import { BATTLE_FAKE_LAPS, BATTLE_OUT_OPACITY } from '../battle/battleTuning';
+import type { BattleMode } from '../battle/BattleMode';
+import type { ArenaTrack } from '../battle/arena';
+import { ARENA_ID, BATTLE_FAKE_LAPS, BATTLE_OUT_OPACITY } from '../battle/battleTuning';
 import { parseVariantTrackId, variantTrackId } from '../track/variants/ids';
 import { attachHeadlights } from '../track/variants/headlights';
 import { GrandPrixMode } from '../grandprix/GrandPrixMode';
@@ -118,6 +120,9 @@ export interface GameStats {
 export interface TrackProvider extends MenuTrack {
   /** Variantes (agent-track-artist) : `opts.variant` ('mirror', 'night'…), cf. src/track/registry.ts. */
   create: ((opts?: TrackCreateOptions) => TrackData) | null;
+  /** Code de la ville en mémoire (absent = oui) et son téléchargement (`src/track/registry.ts`). */
+  readonly loaded?: boolean;
+  load?(): Promise<unknown>;
 }
 
 export interface StartRaceOptions {
@@ -168,11 +173,17 @@ export interface LocalPlayerInfo {
 
 export interface GameDeps {
   tracks: TrackProvider[];
-  createBotBrain?: BotBrainFactory;
-  createItemSystem?: ItemSystemFactory;
+  /** Bots et objets (`raceKit.ts`), chargés après l'écran titre ; attendus avant toute course. */
+  kit: Lazy<{ createBotBrain: BotBrainFactory; createItemSystem: ItemSystemFactory }>;
   /** Dangers actifs publiés par src/items (minimap), optionnel. */
   hazards?: HazardLookup;
 }
+
+/** Modes téléchargés à la première utilisation. */
+const battleChunk = lazy(() => import('../battle/chunk'));
+const workshopChunk = lazy(() => import('../ui/Workshop'));
+/** Une ville survolée dans la liste n'est téléchargée que si la sélection s'y arrête (ms). */
+const CITY_PREFETCH_MS = 350;
 
 installCheaperShadows(); // avant toute compilation de matériau
 
@@ -366,7 +377,10 @@ export class Game {
   private running = false;
   private readonly preview: CharacterPreview;
   /** Atelier (pilotes perso, src/custom) — ouvert depuis le titre ou l'écran pilote. */
-  readonly workshop: Workshop;
+  workshop: Workshop | null = null;
+  /** Attente et préchargement des villes et des modes. */
+  readonly gate: ChunkGate;
+  private prefetchTimer = 0;
   private workshopReturn: 'title' | 'character' = 'title';
   /** Moteurs des bots pour l'audio (tableau stable, mis à jour en place). */
   private botEngines: BotEngineState[] = [];
@@ -456,12 +470,21 @@ export class Game {
     this.input = new Input(window);
     this.input.onGamepadChange = (connected, name) =>
       this.hud.toast(connected ? t('game.padOn', { name: name.slice(0, 40) }) : t('game.padOff'));
+    this.gate = new ChunkGate(hudRoot);
+    this.gate.onToggle = (open) => {
+      this.input.clearEdges();
+      if (!open && this.mode === 'menu') this.menus.refocus();
+    };
     this.minimap = new Minimap(hudRoot);
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
     this.menus.canRead = () => this.audio.voice.canReadFrench;
     this.menus.onStart = (sel) => this.startRace({ ...sel, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
     this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
+    this.menus.onTrackChange = (id) => {
+      window.clearTimeout(this.prefetchTimer);
+      this.prefetchTimer = window.setTimeout(() => this.prefetchCity(id), CITY_PREFETCH_MS);
+    };
     this.menus.onGrandPrix = () => this.gp.openMenu();
     this.menus.setRecords(this.records);
     this.hud.onPauseChoice = (c) => {
@@ -633,17 +656,9 @@ export class Game {
     scheduleTitleStars(this.menus.starsCanvas, this.preview, () => this.menus.lastPilot);
     this.menus.onCharacterChange = (def) => this.preview.setCharacter(def);
     // Atelier : pilotes perso enregistrés (localStorage) → jouables + cartes de l'écran pilote.
-    this.workshop = new Workshop(hudRoot);
-    this.workshop.onUiSound = (k) => this.sfx(k === 'confirm' ? 'menuSelect' : 'menuMove');
-    registerCustomDrivers(this.workshop.savedDrivers);
+    registerCustomDrivers(loadCustomDrivers());
     this.menus.setCustomCharacters(customCharacterList());
-    this.menus.onWorkshop = (id) => this.openWorkshop(id);
-    this.workshop.onSaved = () => this.menus.setCustomCharacters(customCharacterList());
-    this.workshop.onClose = (id) => {
-      this.menus.setCustomCharacters(customCharacterList(), id);
-      this.menus.show(this.workshopReturn);
-      this.input.clearEdges();
-    };
+    this.menus.onWorkshop = (id) => void this.openWorkshop(id);
     const sel = CHARACTERS.find((c) => c.id === this.menus.selection.characterId) ?? CHARACTERS[0];
     this.preview.setCharacter(sel);
 
@@ -657,13 +672,92 @@ export class Game {
     this.onVisibility();
   }
 
+  /** Télécharge et construit l'Atelier. */
+  private async loadWorkshop(): Promise<Workshop> {
+    const { Workshop } = await workshopChunk.load();
+    if (this.workshop) return this.workshop;
+    const w = new Workshop(this.hudRoot);
+    w.onUiSound = (k) => this.sfx(k === 'confirm' ? 'menuSelect' : 'menuMove');
+    w.onSaved = () => this.menus.setCustomCharacters(customCharacterList());
+    w.onClose = (id) => {
+      this.menus.setCustomCharacters(customCharacterList(), id);
+      this.menus.show(this.workshopReturn);
+      this.input.clearEdges();
+    };
+    return (this.workshop = w);
+  }
+
   /** Ouvre l'Atelier (null = nouveau pilote) ; à la fermeture, retour à l'écran d'origine. */
-  openWorkshop(editId: string | null = null): void {
+  openWorkshop(editId: string | null = null): void | Promise<void> {
     if (this.mode !== 'menu') return;
+    const w = this.workshop;
+    if (!w) return this.whenLoaded([{ loaded: false, load: () => this.loadWorkshop() }], t('load.mode'), () => this.openWorkshop(editId)).then(() => undefined);
     this.workshopReturn = this.menus.screen === 'character' ? 'character' : 'title';
     this.menus.show(null);
-    this.workshop.show(editId);
+    w.show(editId);
     this.input.clearEdges();
+  }
+
+  /** Circuit du menu correspondant à un identifiant (variante comprise) : son morceau à charger. */
+  private cityOf(id: string): (TrackProvider & Chunk) | undefined {
+    const base = parseVariantTrackId(id).trackId;
+    const e = this.deps.tracks.find((x) => x.id === base);
+    return e?.load && e.loaded === false ? (e as TrackProvider & Chunk) : undefined;
+  }
+
+  /** Ce qui manque encore pour courir à `id` : ville, bots et objets. */
+  private missing(id: string): Chunk[] {
+    const city = this.cityOf(id);
+    const { kit } = this.deps;
+    return [...(city ? [city] : []), ...(kit.value ? [] : [{ loaded: false, load: () => kit.load() }])];
+  }
+
+  private loadingText(id: string): string {
+    const city = this.cityOf(id);
+    return city ? t('load.track', { name: city.city }) : t('load.mode');
+  }
+
+  /** La course peut être construite tout de suite (sinon : `loadCity`). */
+  cityReady(id: string): boolean {
+    return this.missing(id).length === 0;
+  }
+
+  /** Télécharge la ville, les bots et les objets ; `show` : attente et échec affichés. Faux s'il en manque. */
+  async loadCity(id: string, show = false): Promise<boolean> {
+    const parts = this.missing(id);
+    if (parts.length === 0) return true;
+    if (show) return this.gate.wait(parts, this.loadingText(id));
+    return Promise.all(parts.map((p) => p.load())).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  /** Précharge une ville probable (choisie dans la liste, prochaine manche…). */
+  prefetchCity(id: string): void {
+    this.gate.prefetch(this.cityOf(id));
+  }
+
+  /** Tests : tout charger d'avance, pour que `startRace` et l'Atelier répondent sans attente. */
+  async loadEverything(): Promise<void> {
+    await Promise.all([this.loadKit(), battleChunk.load(), this.loadWorkshop(), ...this.deps.tracks.map((x) => x.load?.())]);
+  }
+
+  /** Bots et objets : à demander dès que l'écran titre répond ; la démo en cours les adopte. */
+  async loadKit(): Promise<void> {
+    const had = this.deps.kit.value;
+    const kit = await this.deps.kit.load();
+    if (!had && this.mode === 'menu') this.race.plug(kit.createBotBrain, kit.createItemSystem);
+  }
+
+  /** Attend `parts` puis lance `run`, sauf si le joueur est parti ailleurs entre-temps. */
+  private async whenLoaded(parts: readonly Chunk[], label: string, run: () => void): Promise<boolean> {
+    const { mode } = this;
+    const screen = this.menus.screen;
+    const race = this.race;
+    const ok = await this.gate.wait(parts, label, () => this.mode === mode && this.menus.screen === screen && this.race === race && !this.net);
+    if (ok) run();
+    return ok;
   }
 
   /** Kart du joueur (racer 0). */
@@ -912,8 +1006,8 @@ export class Game {
     this.cast = opts.relais ? new RelaisCast() : null;
     this.crew = opts.relais?.crew ? new RelaisCrew() : null;
     this.race = new RaceManager(this.scene, this.track, opts, {
-      createBotBrain: opts.rules && this.battle ? this.battle.botFactory : this.deps.createBotBrain,
-      createItemSystem: itemFactory ?? this.deps.createItemSystem,
+      createBotBrain: opts.rules && this.battle ? this.battle.botFactory : this.deps.kit.value?.createBotBrain,
+      createItemSystem: itemFactory ?? this.deps.kit.value?.createItemSystem,
     });
     this.coinView?.dispose();
     this.coinView = new CoinRenderer(this.race.coins);
@@ -1038,9 +1132,18 @@ export class Game {
     this.audio.onEvent(_audioEvt);
   }
 
-  /** Lance une course (menus, `__game.startRace`, Rejouer). */
-  startRace(o: StartRaceOptions = {}): void {
-    if (o.mode === 'battle') {
+  /**
+   * Lance une course (menus, `__game.startRace`, Rejouer). Immédiat si la ville et le mode sont déjà chargés ; sinon
+   * renvoie une promesse : vrai une fois la course lancée, faux en cas d'échec ou si le joueur est parti ailleurs.
+   */
+  startRace(o: StartRaceOptions = {}): void | Promise<boolean> {
+    const battle = o.mode === 'battle';
+    const id = battle ? 'test' : (o.timeTrial?.friendGhost?.trackId ?? o.trackId ?? this.trackId);
+    const parts = this.missing(id);
+    if (battle && !battleChunk.value) parts.push({ loaded: false, load: () => battleChunk.load() });
+    if (parts.length > 0) return this.whenLoaded(parts, this.loadingText(id), () => void this.startRace(o));
+    this.gate.cancel();
+    if (battle) {
       this.startBattle(o);
       return;
     }
@@ -1188,6 +1291,7 @@ export class Game {
    * deux joueurs sur ce poste (karts locaux 0 et 1), écran partagé comme hors ligne (touches J1/J2, manettes 1 et 2).
    */
   startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers = 1): void {
+    this.gate.cancel();
     this.gp.detach();
     this.tutorial.stop();
     this.disposeNet();
@@ -1226,6 +1330,7 @@ export class Game {
     this.gp.detach();
     this.tutorial.stop();
     this.disposeNet();
+    const { BattleMode, createArena } = battleChunk.value!; // chargé par `startRace`
     if (!this.battleArena) {
       const a = createArena();
       splitSharedMaterials(a.root);
@@ -1485,7 +1590,7 @@ export class Game {
 
   /** En ligne — fabrique de bots (stagiaires remplaçant un joueur déconnecté). */
   get createBotBrain(): BotBrainFactory | undefined {
-    return this.deps.createBotBrain;
+    return this.deps.kit.value?.createBotBrain;
   }
 
   /** En ligne — message court (toast HUD). */
@@ -1500,6 +1605,7 @@ export class Game {
 
   /** Retour aux menus (sélection du pilote) avec une course de démo derrière. */
   toMenu(): void {
+    this.gate.cancel();
     if (this.mode === 'race' && this.started && !this.tutorial.active && !(this.race.racers[0]?.finished ?? true) && !this.battle?.resultsOpen) track('race_quit', { mode: this.playMode });
     this.tutorial.stop();
     const fromGp = this.gp.detach();
@@ -1562,7 +1668,7 @@ export class Game {
 
   /** Écrans qui précèdent une course : « Réglages » y est ouvert par ⚙️ (au titre : Options ; en course : pause). */
   private settingsReachable(): boolean {
-    if (this.mode !== 'menu' || anyPanelOpen() || this.workshop.open) return false;
+    if (this.mode !== 'menu' || anyPanelOpen() || this.workshop?.open) return false;
     const s = this.menus.screen;
     return s === 'character' || s === 'track' || s === 'battle' || this.gp.overlayOpen || this.covers.some((c) => c());
   }
@@ -1736,6 +1842,11 @@ export class Game {
     const input = this.input;
     for (let a = input.nextMenuAction(); a !== null; a = input.nextMenuAction()) {
       this.activity.input(); // y compris à la manette, qui n'émet pas d'événement
+      if (this.gate.open) {
+        this.sfx(menuSound(a));
+        this.gate.nav(a);
+        continue;
+      }
       if (this.modalOpen()) continue; // panneau externe (ex. retour des joueurs) : il gère ses propres touches
       if (this.controls.open) {
         this.controls.nav(a);
@@ -1750,7 +1861,7 @@ export class Game {
       } else if (this.settingsHub.open) {
         this.sfx(menuSound(a));
         this.settingsHub.nav(a);
-      } else if (this.workshop.open) {
+      } else if (this.workshop?.open) {
         this.workshop.nav(a); // sons joués par l'Atelier
       } else if (this.menuDelegate?.(a)) {
         this.sfx(menuSound(a));
@@ -1834,10 +1945,10 @@ export class Game {
     s.onlinePaused = !s.menu && this.paused && this.net !== null; // pause refusée : menu par-dessus la course qui continue
     // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
     s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
-    s.covered = this.workshop.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
+    s.covered = !!this.workshop?.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
     for (const c of this.covers) if (c()) s.covered = true;
     s.obscured = this.obscured?.() ?? false;
-    s.handling = this.workshop.open || this.replay.photo.open;
+    s.handling = !!this.workshop?.open || this.replay.photo.open;
     s.idle = this.activity.idle;
     s.awake = this.activity.awake;
     const drew = this.plan.draw;
@@ -1881,7 +1992,7 @@ export class Game {
 
     this.gearButton.classList.toggle('hidden', !this.settingsReachable());
     this.muteButton.setVisible(
-      anyPanelOpen() || (this.mode === 'menu' ? this.menus.screen !== 'title' && !this.workshop.open : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen),
+      anyPanelOpen() || (this.mode === 'menu' ? this.menus.screen !== 'title' && !this.workshop?.open : this.paused || this.hud.resultsOpen || !!this.battle?.resultsOpen),
     );
     const input = this.input;
     if (input.consumeHelp()) this.hud.toggleHelp();
@@ -2177,7 +2288,7 @@ export class Game {
   /** Aperçus 3D du pilote et de l'Atelier : seulement quand ils sont visibles. */
   private renderPreviews(dt: number, plan: FramePlan): void {
     if (!plan.previews) return;
-    if (this.workshop.open) this.workshop.render(dt);
+    if (this.workshop?.open) this.workshop.render(dt);
     else if (this.mode === 'menu' && this.menus.screen === 'character' && !this.loop.covered) this.preview.render(dt);
   }
 

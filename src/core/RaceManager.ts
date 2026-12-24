@@ -190,7 +190,7 @@ export class RaceManager {
   /** Paramètres t des portes, porte 0 = ligne d'arrivée (t = 0). */
   readonly gates: number[];
   readonly demo: boolean;
-  readonly items: ItemSystemApi;
+  items: ItemSystemApi;
   /** Pièces « 1 € RF » (src/coins) : ramassage, pertes, réapparition. */
   readonly coins: CoinSystem;
   /** Classement courant : indices de racers, du 1er au dernier. */
@@ -687,6 +687,18 @@ export class RaceManager {
   }
 
   /** Fin d'un tour, sauf le dernier : le relayeur prend le kart. Références échangées, aucune allocation hors événements. */
+  /** Démo des menus : bots et objets arrivés après son départ (`raceKit.ts`), à la place des suppléants. */
+  plug(makeBrain: BotBrainFactory, makeItems: ItemSystemFactory): void {
+    if (!this.demo) return;
+    for (let i = 0; i < this.internals.length; i++) {
+      const brain = makeBrain({ difficulty: this.difficulty, lineOffset: ((i % 4) - 1.5) * 1.6, seed: 1 + i * 7919, skill: 0.5 });
+      if (i < this.autopilots.length) this.autopilots[i] = brain;
+      else this.internals[i].brain = brain;
+    }
+    this.items.dispose();
+    this.items = makeItems(this.ctx);
+  }
+
   private passRelais(r: RacerState, it: RacerInternal): void {
     const s = r.relais;
     const rl = it.relais;

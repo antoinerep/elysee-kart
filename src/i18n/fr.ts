@@ -5,6 +5,7 @@ import conjugaison from './fr/conjugaison';
 import feedback from './fr/feedback';
 import hud from './fr/hud';
 import keys from './fr/keys';
+import loading from './fr/loading';
 import menu from './fr/menu';
 import modes from './fr/modes';
 import relais from './fr/relais';
@@ -19,6 +20,7 @@ export const fr = {
   ...feedback,
   ...hud,
   ...keys,
+  ...loading,
   ...menu,
   ...modes,
   ...relais,

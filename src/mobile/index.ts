@@ -141,13 +141,16 @@ function setPlaybackAudioSession(): void {
   }
 }
 
-/** Enregistre le service worker (build de production uniquement, chemin relatif → marche en sous-dossier). */
+/** Répit laissé à l'écran titre avant de tout mettre en cache (ms). */
+const SW_DELAY_MS = 2000;
+
+/** Enregistre le service worker (build de production uniquement, chemin relatif → marche en sous-dossier), une fois le jeu affiché. */
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   if (new URLSearchParams(location.search).has('nosw')) return;
-  window.addEventListener('load', () => {
+  setTimeout(() => {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => undefined);
-  });
+  }, SW_DELAY_MS);
 }
 
 export function setupMobile(game: Game): MobileDebug {

@@ -17,7 +17,6 @@ import { GeometryBatch, createToonMaterial } from '../track/TrackBuilder';
 import * as B from './battleTuning';
 import { t } from '../i18n';
 
-export const ARENA_ID = 'battle-arena';
 
 /** Écran géant : texture canvas partagée par les 2 écrans (null en Node). */
 export interface ArenaScreen {

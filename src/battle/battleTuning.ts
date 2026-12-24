@@ -3,6 +3,8 @@
  * À documenter dans DESIGN.md (section Bataille, à rédiger par agent-game-designer).
  */
 
+/** Identifiant de l'arène (à la place d'un circuit). */
+export const ARENA_ID = 'battle-arena';
 /** Ballons « points de sondage » par kart au départ. */
 export const BATTLE_BALLOONS = 3;
 /** Durée de la manche (s), à partir du feu vert. */
