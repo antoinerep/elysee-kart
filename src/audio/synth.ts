@@ -43,6 +43,18 @@ function pulseWave(ctx: BaseAudioContext): PeriodicWave {
   return w;
 }
 
+/** Voix d'homme : la note est prise un peu par en dessous, puis vibre (cents). Une courbe par chanteur, partagée. */
+const VOICE_CURVE_S = 2;
+function voiceCurve(offset: number, rate: number): Float32Array {
+  const c = new Float32Array(161);
+  for (let i = 0; i < c.length; i++) {
+    const t = (i / (c.length - 1)) * VOICE_CURVE_S;
+    c[i] = offset - 45 * Math.exp(-t / 0.045) + 9 * Math.min(1, t / 0.5) * Math.sin(2 * Math.PI * rate * t);
+  }
+  return c;
+}
+const VOICE_CURVES = [voiceCurve(-6, 4.7), voiceCurve(6, 5.3)];
+
 export interface VoiceTarget {
   ctx: AudioContext;
   out: AudioNode;
@@ -97,7 +109,7 @@ export function playNote(t: VoiceTarget, instrument: InstrumentId, midi: number,
   if (instrument === 'toypiano') return struck(t, f, time, Math.min(0.55, Math.max(0.18, dur * 1.4)), 0.2 * vel, 2, 0.4, 0.08);
   if (instrument === 'roundbass') return struck(t, f, time, Math.min(0.6, Math.max(0.2, dur * 1.2)), 0.23 * vel, 3, 0.35, 0.2);
 
-  const twoOsc = instrument === 'accordion' || instrument === 'barrel' || instrument === 'hurdy' || instrument === 'synth';
+  const twoOsc = instrument === 'accordion' || instrument === 'barrel' || instrument === 'hurdy' || instrument === 'synth' || instrument === 'choir';
   const voices = twoOsc ? 2 : 1;
   if (!t.budget.acquire(voices)) return false;
   const g = ctx.createGain();
@@ -166,6 +178,47 @@ export function playNote(t: VoiceTarget, instrument: InstrumentId, midi: number,
       attack = 0.03;
       release = 0.09;
       peak *= 0.6;
+      break;
+    }
+    case 'cornet': {
+      // Cornet / trompette de rue : comme `brass`, plus rond (filtre plafonné à 3 kHz).
+      o1.type = 'sawtooth';
+      const bf = filter('lowpass', f * 1.5, 0.9);
+      bf.frequency.linearRampToValueAtTime(Math.min(f * 5, 3000), time + 0.035);
+      bf.frequency.setTargetAtTime(Math.min(f * 3.2, 2400), time + 0.045, 0.08);
+      attack = 0.018;
+      release = 0.08;
+      peak *= 0.75;
+      break;
+    }
+    case 'trombone': {
+      // Trombone : la coulisse arrive par en dessous en 70 ms, timbre sombre.
+      o1.type = 'sawtooth';
+      o1.detune.setValueAtTime(-90, time);
+      o1.detune.linearRampToValueAtTime(0, time + 0.07);
+      const bf = filter('lowpass', f * 1.5, 0.9);
+      bf.frequency.linearRampToValueAtTime(Math.min(f * 6, 2000), time + 0.05);
+      bf.frequency.setTargetAtTime(Math.min(f * 4, 1500), time + 0.06, 0.1);
+      attack = 0.025;
+      release = 0.08;
+      peak *= 0.85;
+      break;
+    }
+    case 'choir': {
+      // Deux chanteurs sur « oh » : formant vers 480 Hz, rien au-dessus de la voix (passe-bas).
+      o1.type = 'sawtooth';
+      const lp = filter('lowpass', 950, 0.8);
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'peaking';
+      formant.frequency.value = 480;
+      formant.Q.value = 1.6;
+      formant.gain.value = 9;
+      formant.connect(lp);
+      head = formant;
+      nodes.push(formant);
+      attack = 0.05;
+      release = 0.12;
+      peak *= 0.55;
       break;
     }
     case 'cabrette':
@@ -239,6 +292,11 @@ export function playNote(t: VoiceTarget, instrument: InstrumentId, midi: number,
     if (instrument === 'barrel') {
       o2.type = 'sine';
       o2.frequency.value = f * 2; // jeu de flûte à l'octave
+    } else if (instrument === 'choir') {
+      o2.type = 'sawtooth';
+      o2.frequency.value = f;
+      o1.detune.setValueCurveAtTime(VOICE_CURVES[0], time, VOICE_CURVE_S);
+      o2.detune.setValueCurveAtTime(VOICE_CURVES[1], time, VOICE_CURVE_S);
     } else {
       o2.type = 'sawtooth';
       o2.frequency.value = f;
@@ -425,6 +483,7 @@ export function sweep(
 /** Percussions synthétiques (sinus balayé + bruits filtrés). */
 export function drum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number, kit: DrumKit = 'arcade'): boolean {
   if (kit === 'toy') return toyDrum(t, kind, time, vel);
+  if (kit === 'street') return streetDrum(t, kind, time, vel);
   switch (kind) {
     case 'kick':
       return sweep(t, 'sine', time, 0.18, 0.5 * vel, 140, 42, 0.003);
@@ -450,5 +509,21 @@ function toyDrum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time:
       return sweep(t, 'sine', time, 0.03, 0.07 * vel, 1250, 1000, 0.002);
     case 'crash':
       return noiseBurst(t, time, 0.6, 0.06 * vel, 'bandpass', 4200, 3000, 0.6, 0.006);
+  }
+}
+
+/** Batterie de rue : grosse caisse ronde et longue, tambour à peau, petites cymbales à main feutrées. */
+function streetDrum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number): boolean {
+  switch (kind) {
+    case 'kick':
+      return sweep(t, 'sine', time, 0.26, 0.46 * vel, 105, 48, 0.005);
+    case 'snare': {
+      const skin = sweep(t, 'sine', time, 0.08, 0.13 * vel, 260, 180, 0.003);
+      return noiseBurst(t, time, 0.1, 0.17 * vel, 'bandpass', 1800, 1400, 0.8) || skin;
+    }
+    case 'hat':
+      return noiseBurst(t, time, 0.06, 0.05 * vel, 'bandpass', 4200, 3600, 0.9);
+    case 'crash':
+      return noiseBurst(t, time, 0.7, 0.06 * vel, 'bandpass', 4000, 3000, 0.6, 0.006);
   }
 }

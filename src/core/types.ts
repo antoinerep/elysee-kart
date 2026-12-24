@@ -222,6 +222,8 @@ export interface TrackOrchestra {
   facing: THREE.Vector3;
   /** Rayon (m) de la formation : volume plein à l'intérieur, atténuation au-delà. */
   radius: number;
+  /** Vrai : la formation joue le thème du circuit lui-même, qui se fait plus présent devant elle (fêtes). Absent : elle a sa propre musique. */
+  playsTheme?: boolean;
 }
 
 /**

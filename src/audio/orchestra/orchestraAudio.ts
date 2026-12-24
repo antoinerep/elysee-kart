@@ -5,6 +5,7 @@
  * - Le thème repart de sa **première note** quand un joueur arrive à TRIGGER_M (jamais au hasard d'une boucle).
  * - Un seul buffer lu à la fois (deux pendant la queue de réverbération d'une reprise) : aucun nœud ne s'accumule.
  * - Sortie sur le bus Musique : volume, baisse pendant les répliques, coupure et pause (contexte suspendu) s'appliquent.
+ * - Fanfares et chœur des fêtes (`playsTheme`) : ils jouent le thème du circuit, simplement un peu plus fort devant eux.
  * - Circuits sans `track.orchestra` : rien n'est rendu, rien n'est joué, aucun paramètre n'est touché.
  */
 import type { TrackOrchestra } from '../../core/types';
@@ -43,6 +44,16 @@ export function orchestraLevel(d: number, radius: number): number {
 export function themeDuck(level: number): number {
   const x = clamp(level / DUCK_AT, 0, 1);
   return 1 - (1 - THEME_DUCK) * x * x * (3 - 2 * x);
+}
+
+/** Fanfares et chœur des fêtes : gain du thème au plus près (+3 dB), et distance (m) où il redevient normal. */
+export const BAND_BOOST = 1.41;
+export const BAND_RANGE_M = 70;
+
+/** Gain du thème à `d` mètres d'une formation qui le joue elle-même. */
+export function bandGain(d: number, radius: number): number {
+  const x = 1 - clamp((d - radius) / Math.max(1, BAND_RANGE_M - radius), 0, 1);
+  return 1 + (BAND_BOOST - 1) * x * x * (3 - 2 * x);
 }
 
 export interface OrchestraKart {
@@ -139,15 +150,15 @@ export class OrchestraAudio {
     return this.sources.length + (this.crowdSource ? 1 : 0);
   }
 
-  /** À chaque frame. Renvoie le gain à appliquer à la musique du circuit (1 = inchangée). */
+  /** À chaque frame. Renvoie le gain à appliquer à la musique du circuit (1 = inchangée, plus de 1 devant une fanfare de fête). */
   update(t: number, f: OrchestraFrame): number {
     const o = f.live ? this.orchestra() : undefined;
     const g = this.g;
     if (!o || !g) {
-      if (this.voices || this.duck < 1) this.silence(0.15);
+      if (this.voices || this.duck !== 1) this.silence(0.15);
       return this.duck;
     }
-    if (!this.asked) this.prepare();
+    if (!this.asked && !o.playsTheme) this.prepare();
 
     // Joueur local le plus proche (écran partagé) ; à défaut, l'écouteur.
     const karts = this.karts();
@@ -156,6 +167,10 @@ export class OrchestraAudio {
     for (let i = 0; i < n; i++) {
       d = Math.min(d, distance(o.position, karts[i].position));
       if (Math.abs(karts[i].speed) > ROLLING) this.rolling = true;
+    }
+    if (o.playsTheme) {
+      if (this.voices) this.silence(0.15);
+      return (this.duck = bandGain(d, o.radius));
     }
 
     if (this.playing && d > RANGE_M) this.stopMusic(0.2);

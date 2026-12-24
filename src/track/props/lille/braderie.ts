@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import * as T from '../../../physics/tuning';
-import type { GroundHit } from '../../../core/types';
+import type { GroundHit, TrackOrchestra } from '../../../core/types';
 import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { Crowd } from '../common/crowd';
@@ -352,6 +352,7 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
     sign(c, g, 55, -2.2, 3.7, -2, 5, 'fanfare', 0.7);
     for (const x of [-4.6, 0.2]) k.c.put(g, k.c.box, x, 2.4, -2.2, 0.1, 3.4, 0.1, 0x5e3b22);
     track.decor.add(fanfare(k, g, rand, clock));
+    track.orchestra = bandAt('La Fanfare du Beffroi', g);
     // tas champions au milieu de la boucle, visibles pendant tout le virage
     for (const [x, z, rad, h, id, s] of [[78, -31, 2.9, 5, 'champion', 118], [80, -52, 2.7, 4.4, 'record', 150], [60, -62, 2.6, 4, 'sommet', 175]] as const) {
       const q = chunkAt(s);
@@ -472,6 +473,12 @@ export function mergeTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THRE
   a.dispose();
   b.dispose();
   return g;
+}
+
+/** Formation qui joue le thème de la fête, sur l'estrade `g` (+z vers la route). */
+export function bandAt(name: string, g: THREE.Matrix4): TrackOrchestra {
+  const e = g.elements;
+  return { name, position: new THREE.Vector3(-2.2, 1.7, 0).applyMatrix4(g), facing: new THREE.Vector3(e[8], 0, e[10]).normalize(), radius: 14, playsTheme: true };
 }
 
 /** Huit musiciens sur une estrade : cuivres, grosse caisse, chef. */

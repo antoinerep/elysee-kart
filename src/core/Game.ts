@@ -1292,8 +1292,7 @@ export class Game {
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
-    const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
-    this.audio.playMusic(entry?.name ?? this.trackId);
+    this.audio.playMusic(this.trackId); // variante comprise : chaque fête a son thème
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
     if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : relais ? 'relais' : conj ? 'conjugaison' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
   }
@@ -1413,8 +1412,7 @@ export class Game {
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
-    const entry = this.deps.tracks.find((t) => t.id === parseVariantTrackId(this.trackId).trackId);
-    this.audio.playMusic(entry?.name ?? this.trackId);
+    this.audio.playMusic(this.trackId); // variante comprise : chaque fête a son thème
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
     this.trackRaceStart('online');
     track('online_race_start', { players: 1 + (opts.coPlayerCharacterIds?.length ?? 0) });

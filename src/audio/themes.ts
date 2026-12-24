@@ -24,8 +24,11 @@
 import { degreeToMidi } from './audioMath';
 import { BANQUET } from './score/banquet';
 import { BERLIN } from './score/berlin';
+import { BRADERIE } from './score/braderie';
 import { CAMPAIGN } from './score/campaign';
 import { CHAMBRE } from './score/chambre';
+import { CONSCRITS } from './score/conscrits';
+import { HAFENFEST } from './score/hafenfest';
 import { HAMBURG } from './score/hamburg';
 import { JINGLES } from './score/jingles';
 import { LILLE } from './score/lille';
@@ -36,7 +39,7 @@ export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
 import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
-export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre';
+export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'braderie' | 'hafenfest' | 'conscrits';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
 
 export type InstrumentId =
@@ -61,12 +64,15 @@ export type InstrumentId =
   | 'xylo'
   | 'toypiano'
   | 'roundbass'
+  | 'cornet'
+  | 'trombone'
+  | 'choir'
   | 'drone';
 
 export type Part = 'lead' | 'counter' | 'comp' | 'bass' | 'drone' | 'kick' | 'snare' | 'hat' | 'crash';
 export type DrumPart = 'kick' | 'snare' | 'hat' | 'crash';
-/** Timbre des percussions : batterie d'arcade (défaut) ou tambours jouets, plus mats et plus doux. */
-export type DrumKit = 'arcade' | 'toy';
+/** Timbre des percussions : batterie d'arcade (défaut), tambours jouets (mats et doux) ou batterie de rue (grosse caisse, tambour, cymbales à main). */
+export type DrumKit = 'arcade' | 'toy' | 'street';
 
 export interface Meter {
   /** Pas (doubles croches en binaire, croches en 12/8) par mesure. */
@@ -159,18 +165,22 @@ export const THEMES: Readonly<Record<ThemeId, ThemeDef>> = {
   berlin: BERLIN,
   banquet: BANQUET,
   chambre: CHAMBRE,
+  braderie: BRADERIE,
+  hafenfest: HAFENFEST,
+  conscrits: CONSCRITS,
 };
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
 
-/** Thème associé à un circuit (id de registre, nom de ville ou nom de circuit). Défaut : circuit d'essai. */
+/** Thème associé à un circuit (id de registre, variante comprise : `lille:braderie` ; nom de ville ou nom de circuit). Défaut : circuit d'essai. */
 export function themeForTrack(idOrName: string | undefined): ThemeId {
   const s = (idOrName ?? '').toLowerCase();
+  for (const fete of ['braderie', 'hafenfest', 'conscrits'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen')) return 'hamburg';

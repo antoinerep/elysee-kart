@@ -447,6 +447,8 @@ export function installHafenfest(track: BuiltTrack, fest: Hafenfest, waterY: num
   band.name = 'hafenfest:buehne';
   band.add(singers, gear);
   track.decor.add(cullBeyond(band, e[12], e[14], 150));
+  // il chante le thème de la fête (`audio/score/hafenfest.ts`), plus présent devant la scène
+  track.orchestra = { name: 'Die heiseren Heringe', position: new THREE.Vector3(e[12], e[13] + 2.2, e[14]), facing: new THREE.Vector3(e[8], 0, e[10]).normalize(), radius: 14, playsTheme: true };
 
   // --- Ballet, ciel, feu d'artifice
   const ballett = buildBallett(material, waterY);
