@@ -1,13 +1,13 @@
 /**
  * Caventou : maçonnerie. Tout le bâti fixe tient dans un seul maillage à couleurs de sommets ; un matériau dérivé du toon
- * y multiplie un des quatre motifs (brique, tuile, meulière, bitume et feuillage) rangés dans les canaux d'UNE texture
- * générée en mémoire. Aucun fichier, un appel de dessin.
+ * y multiplie un des quatre motifs (brique, tuile, meulière, bitume et feuillage) rangés dans les canaux d'une texture
+ * générée en mémoire ; les pavés en chevrons des trottoirs ont la leur. Aucun fichier, un appel de dessin.
  */
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
 
-export type Skin = 'none' | 'brick' | 'tile' | 'rubble' | 'rough';
-const CHANNEL: Record<Exclude<Skin, 'none'>, number> = { brick: 0, tile: 1, rubble: 2, rough: 3 };
+export type Skin = 'none' | 'brick' | 'tile' | 'rubble' | 'rough' | 'chevron';
+const CHANNEL: Record<Exclude<Skin, 'none' | 'chevron'>, number> = { brick: 0, tile: 1, rubble: 2, rough: 3 };
 /** Côté du motif (m). */
 const TILE = 2.4;
 const SIZE = 256;
@@ -29,6 +29,12 @@ export const PAL = {
   tileBrown: 0x6b4238,
   slate: 0x4c525c,
   turquoise: 0x4fa8a0,
+  glazedPale: 0xc4dcd6,
+  brownBrick: 0x74503f,
+  darkRed: 0x764539,
+  zinc: 0x87938f,
+  frameGrey: 0xaeb4b6,
+  chevron: 0xa8705f,
   ivy: 0x4a7332,
   wood: 0xb3742f,
   blueWood: 0x3d5f97,
@@ -105,17 +111,46 @@ function skinTexture(): THREE.DataTexture {
   return tex;
 }
 
-/** Toon à couleurs de sommets, modulé par le motif du sommet (`aSkin`, 4 poids). */
+let paving: THREE.DataTexture | null = null;
+/** Pavés de brique 30 × 15 cm posés en chevrons, joints sombres (4 périodes de 60 cm par côté). */
+function chevronTexture(): THREE.DataTexture {
+  if (paving) return paving;
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  const U = SIZE / 16;
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const [i, j] = [Math.floor(x / U), Math.floor(y / U)];
+      const [fx, fy] = [x - i * U, y - j * U];
+      // k = 0, 1 : moitiés gauche et droite d'un pavé couché ; k = 3, 2 : bas et haut d'un pavé debout
+      const k = (((i - j) % 4) + 4) % 4;
+      const lying = k < 2;
+      const joint = lying ? fy < 2 || (k === 0 && fx < 2) : fx < 2 || (k === 3 && fy < 2);
+      const tone = lying ? hash((i - k + 16) % 16, j) : hash(i + 31, (j - (k === 2 ? 1 : 0) + 16) % 16);
+      const v = joint ? 82 : 126 + (tone - 0.5) * 44 + (hash(x + 5, y) - 0.5) * 16;
+      data.fill(Math.round(v), (y * SIZE + x) * 4, (y * SIZE + x) * 4 + 4);
+    }
+  paving = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
+  paving.wrapS = paving.wrapT = THREE.RepeatWrapping;
+  paving.magFilter = THREE.LinearFilter;
+  paving.minFilter = THREE.LinearMipmapLinearFilter;
+  paving.generateMipmaps = true;
+  paving.anisotropy = 4;
+  paving.needsUpdate = true;
+  return paving;
+}
+
+/** Toon à couleurs de sommets, modulé par le motif du sommet (`aSkin`, 4 poids ; deux poids pleins = chevrons). */
 export function createMasonryMaterial(): THREE.MeshToonMaterial {
   const mat = createToonMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSkin = { value: skinTexture() };
+    sh.uniforms.uPaving = { value: chevronTexture() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aSuv;\nattribute vec4 aSkin;\nvarying vec2 vSuv;\nvarying vec4 vSkin;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSuv = aSuv;\nvSkin = aSkin;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uSkin;\nvarying vec2 vSuv;\nvarying vec4 vSkin;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 2.0 * ( dot( texture2D( uSkin, vSuv ), vSkin ) + ( 1.0 - dot( vSkin, vec4( 1.0 ) ) ) * 0.5 );');
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uSkin;\nuniform sampler2D uPaving;\nvarying vec2 vSuv;\nvarying vec4 vSkin;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat skinSum = dot( vSkin, vec4( 1.0 ) );\ndiffuseColor.rgb *= 2.0 * mix( dot( texture2D( uSkin, vSuv ), vSkin ) + ( 1.0 - skinSum ) * 0.5, texture2D( uPaving, vSuv ).r, step( 1.5, skinSum ) );');
   };
   mat.customProgramCacheKey = () => 'ek-caventou-masonry';
   mat.name = 'caventouMasonry';
@@ -155,7 +190,7 @@ export class Mass {
         this.nor.push(_n.x, _n.y, _n.z);
         this.col.push(_c.r, _c.g, _c.b);
         this.uv.push((p.x * hx + p.z * hz) / TILE, ((flat ? p.z : p.y) * kv) / TILE);
-        for (let k = 0; k < 4; k++) this.skin.push(skin !== 'none' && CHANNEL[skin] === k ? 255 : 0);
+        for (let k = 0; k < 4; k++) this.skin.push(skin === 'chevron' ? (k < 2 ? 255 : 0) : skin !== 'none' && CHANNEL[skin] === k ? 255 : 0);
       }
   }
 

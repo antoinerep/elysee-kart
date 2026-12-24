@@ -31,6 +31,18 @@ export interface HouseSpec {
   sideWindows?: readonly [boolean, boolean];
   flowers?: boolean;
   frame?: number;
+  /** Soubassement peint, haut de 95 cm. */
+  plinth?: number;
+  /** Bandeaux, claveaux et ancres en briques vernissées bleu-vert. */
+  frieze?: boolean;
+  /** Grande baie droite d'après-guerre au rez-de-chaussée et à l'étage. */
+  big?: boolean;
+  /** Chaînes d'angle claires. */
+  quoins?: boolean;
+  /** Hauteur du faîte, pour un grand pignon latéral. */
+  peak?: number;
+  /** Brique des côtés et de l'arrière. */
+  sideBrick?: number;
 }
 
 const DOORS = [0x5b3b2a, 0x2f3a3f, 0x24472f, 0xf0efe9, 0x6b4a35, 0x39424c];
@@ -69,8 +81,8 @@ export function house(f: Face, s: HouseSpec): void {
   const floors = s.floors ?? 2;
   const brick = s.brick ?? PAL.bricks[0];
   const skin = s.skin ?? 'brick';
-  const trim = s.trim ?? [PAL.cream, brick];
-  const rise = s.rise ?? 0.2;
+  const trim = s.trim ?? (s.frieze ? [PAL.turquoise, PAL.glazedPale] : [PAL.cream, brick]);
+  const rise = s.big ? 0 : (s.rise ?? 0.2);
   const o = (k: number): Opening => ({ rise, trim, shutter: s.shutters?.[k] ?? 0, frame: s.frame });
   const L = f.side(0, -1);
   const R = f.side(w, 1);
@@ -78,14 +90,15 @@ export function house(f: Face, s: HouseSpec): void {
 
   // murs
   f.rect(0, w, 0, H, 0, brick, skin);
-  const darker = new THREE.Color(brick).multiplyScalar(0.86).getHex();
+  const darker = s.sideBrick ?? new THREE.Color(brick).multiplyScalar(0.86).getHex();
   back.rect(0, w, 0, H, 0, darker, 'brick');
-  f.block(0, w, 0, 0.5, 0, 0.05, s.skin === 'rubble' ? PAL.stone : PAL.grey);
+  if (s.plinth !== undefined) f.block(0, w, 0, 0.95, 0, 0.05, s.plinth);
+  else f.block(0, w, 0, 0.5, 0, 0.05, s.skin === 'rubble' ? PAL.stone : PAL.grey);
 
   // rez-de-chaussée et étages
   const dw = 0.98;
   const du = s.doorLeft ? 0.4 : w - 0.4 - dw;
-  const ww = Math.min(2, w - dw - 1.55);
+  const ww = Math.min(s.big ? 2.8 : 2, w - dw - 1.55);
   const wu = s.doorLeft ? w - 0.5 - ww : 0.5;
   const fh = (H - 0.5) / floors;
   if (s.garage) {
@@ -110,6 +123,28 @@ export function house(f: Face, s: HouseSpec): void {
       for (let i = 0; i < 4; i++) f.block(wu + 0.25 + i * 0.4, wu + 0.5 + i * 0.4, y + 0.16, y + 0.36, 0.12, 0.34, [0xd8455c, 0x6f9a45, 0xe88aa0, 0x5a8a3c][i]);
     }
   }
+  if (s.frieze) {
+    // assises vernissées : bleu-vert, puis tirets pâles
+    const open = [[du, du + dw], [wu, wu + ww]].sort((a, b) => a[0] - b[0]);
+    const gaps: [number, number][] = [[0, open[0][0] - 0.22], [open[0][1] + 0.22, open[1][0] - 0.22], [open[1][1] + 0.22, w]];
+    const line = (a: number, b: number, y: number): void => {
+      if (b - a < 0.12) return;
+      f.rect(a, b, y, y + 0.17, 0.025, PAL.turquoise);
+      for (let u = a + 0.12; u + 0.2 < b; u += 0.62) f.rect(u, u + 0.24, y, y + 0.17, 0.035, PAL.glazedPale);
+    };
+    line(0, w, 0.5 + fh + 0.05);
+    for (const [a, b] of gaps) {
+      line(a, b, 2.2);
+      line(a, b, 0.5 + fh + 1.75);
+    }
+    // ancres en croix entre les travées
+    const x = (open[0][1] + open[1][0]) / 2;
+    for (const y of [0.5 + fh * 0.72, 0.5 + fh * 1.42]) {
+      f.rect(x - 0.07, x + 0.07, y - 0.5, y + 0.5, 0.045, PAL.turquoise);
+      f.rect(x - 0.24, x + 0.24, y - 0.09, y + 0.09, 0.05, PAL.glazedPale);
+    }
+  }
+  if (s.quoins) for (let k = 0; k * 0.42 < H - 1; k++) for (const [a, b] of [[0, k % 2 ? 0.5 : 0.3], [w - (k % 2 ? 0.5 : 0.3), w - 0.1]] as const) f.rect(a, b, 0.6 + k * 0.42, 0.9 + k * 0.42, 0.02, trim[0]);
   if (s.bands) {
     for (const y of [0.5 + fh, 0.5 + fh + 0.2]) f.rect(0, w, y, y + 0.09, 0.02, trim[0]);
     if (skin === 'brick') for (const y of [1.55, 2.1]) for (const [a, b] of [[0, Math.min(du, wu)], [Math.max(du + dw, wu + ww), w]] as const) if (b - a > 0.15) f.rect(a, b, y, y + 0.08, 0.02, trim[0]);
@@ -117,7 +152,13 @@ export function house(f: Face, s: HouseSpec): void {
   // descente d'eaux pluviales en limite, câble en façade
   f.block(w - 0.1, w, 0.3, H, 0, 0.12, PAL.grey);
   f.rect(0, w, 0.5 + fh - 0.16, 0.5 + fh - 0.12, 0.03, PAL.black);
-  if (s.ivy) ivyAt(f, s.doorLeft ? du + dw + 0.35 : du - 0.35, 1, H * 0.8, w * 10);
+  if (s.ivy) {
+    // plante grimpante : large au pied, un brin plus haut
+    const u = s.doorLeft ? du + dw + 0.35 : du - 0.35;
+    ivyAt(f, u, 0.8, H * 0.74, w * 10);
+    ivyAt(f, u + 0.12, 1.5, H * 0.42, w * 7 + 2, 0.12);
+    ivyAt(f, u - 0.25, 0.9, H * 0.56, w * 5 + 1, 0.06);
+  }
 
   // toit
   const tiles = s.tiles ?? PAL.tileRed;
@@ -147,7 +188,7 @@ export function house(f: Face, s: HouseSpec): void {
     m.poly([f.p(0, H + 0.05, 0), f.p(w, H + 0.05, 0), f.p(w, H + 0.05, -d), f.p(0, H + 0.05, -d)], PAL.darkGrey, UP);
   } else {
     const h2 = H + 2.15;
-    const peak = h2 + 0.9;
+    const peak = s.peak ?? h2 + 0.9;
     f.block(-0.02, w + 0.02, H - 0.05, H + 0.16, 0, 0.32, PAL.white); // gouttière
     m.poly([f.p(0, H, 0.05), f.p(w, H, 0.05), f.p(w, h2, -0.85), f.p(0, h2, -0.85)], tiles, f.n, 'tile');
     m.poly([f.p(0, h2, -0.85), f.p(w, h2, -0.85), f.p(w, peak, -d / 2), f.p(0, peak, -d / 2)], tiles, UP, 'tile');

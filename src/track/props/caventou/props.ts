@@ -130,3 +130,25 @@ export function instances(name: string, geo: THREE.BufferGeometry, spots: Readon
   mesh.computeBoundingSphere();
   return mesh;
 }
+
+/**
+ * Fil d'Ariane du raccourci : le module commun fait tourner des feuilles jaunes unies, qui se lisaient ici comme des
+ * carrés vides. Mêmes instances, même animation, mais une plaque bleue à liseré blanc et flèche, sur les deux faces.
+ */
+export function signpostTracts(root: THREE.Object3D): void {
+  const mesh = root.getObjectByName('shortcut:tracts') as THREE.InstancedMesh | undefined;
+  if (!mesh) return;
+  const m = new Mass();
+  m.add(new THREE.BoxGeometry(0.8, 1.05, 0.05), new THREE.Matrix4(), 0xf6f4ec);
+  for (const s of [-1, 1]) {
+    const n = V(0, 0, s);
+    const flat = (pts: ReadonlyArray<readonly [number, number]>, z: number, c: number): void => m.poly(pts.map(([x, y]) => V(x, y, z * s)), c, n);
+    flat([[-0.34, -0.46], [0.34, -0.46], [0.34, 0.46], [-0.34, 0.46]], 0.04, 0x274690);
+    flat([[-0.24, 0.02], [0.24, 0.02], [0, 0.36]], 0.055, 0xffcf3a);
+    flat([[-0.09, -0.34], [0.09, -0.34], [0.09, 0.03], [-0.09, 0.03]], 0.055, 0xffcf3a);
+  }
+  mesh.geometry.dispose();
+  (mesh.material as THREE.Material).dispose();
+  mesh.geometry = plain(m);
+  mesh.material = createToonMaterial({ vertexColors: true, emissive: 0x2a2a2a });
+}

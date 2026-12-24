@@ -133,6 +133,36 @@ describe('Caventou — décor', () => {
     expect([...new Set(bad)].slice(0, 10)).toEqual([]);
   }, 120_000);
 
+  it('budget : 40 maillages, 220 000 triangles, 9 Mo de géométrie', () => {
+    let meshes = 0;
+    let tris = 0;
+    let bytes = 0;
+    const seen = new Set<THREE.BufferGeometry>();
+    track.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const g = o.geometry as THREE.BufferGeometry;
+      const inst = o instanceof THREE.InstancedMesh ? o : null;
+      meshes++;
+      tris += ((g.index?.count ?? g.getAttribute('position').count) / 3) * (inst?.count ?? 1);
+      if (inst) bytes += inst.instanceMatrix.array.byteLength + (inst.instanceColor?.array.byteLength ?? 0);
+      if (seen.has(g)) return;
+      seen.add(g);
+      for (const a of Object.values(g.attributes)) bytes += (a as THREE.BufferAttribute).array.byteLength;
+      bytes += g.index?.array.byteLength ?? 0;
+    });
+    console.log(`Caventou : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
+    expect(meshes).toBeLessThanOrEqual(40);
+    expect(tris).toBeLessThanOrEqual(220_000);
+    expect(bytes / 1e6).toBeLessThanOrEqual(9);
+  });
+
+  it('les repères du raccourci portent une flèche, pas un aplat uni', () => {
+    const tracts = track.root.getObjectByName('shortcut:tracts') as THREE.InstancedMesh;
+    const c = tracts.geometry.getAttribute('color');
+    const colors = new Set(Array.from({ length: c.count }, (_, i) => `${c.getX(i).toFixed(2)},${c.getY(i).toFixed(2)},${c.getZ(i).toFixed(2)}`));
+    expect(colors.size).toBeGreaterThanOrEqual(3);
+  });
+
   it('moins de 90 maillages, aucun personnage sur la piste', () => {
     let n = 0;
     track.root.traverse((o) => void ((o as THREE.Mesh).isMesh && n++));
