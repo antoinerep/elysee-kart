@@ -64,6 +64,7 @@ export const SETTING_KEYS: readonly string[] = [
 
 /** Jamais exporté ni écrit par un import. */
 export const EXCLUDED_KEYS: readonly string[] = [
+  'elysee-kart.net.resume', // jeton secret de reprise d'une course en ligne, valable une minute
   'elysee-kart.feedback.v1', // clé d'identité des retours : export à part
   'elysee-kart.admin.v1',
   'elysee-kart.consent.v1',
