@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { GameEvent, PowerSpawn, RaceContext, RacerState, TeamId } from '../../core/types';
 import { alliedIds } from '../../core/teams';
 import type { TrackSampler } from '../../ai/trackSampler';
-import { FIXED_DT } from '../../physics/tuning';
+import { FIXED_DT, RACE_RACERS } from '../../physics/tuning';
 import { createToonMaterial } from '../../track/TrackBuilder';
 import * as I from '../itemTuning';
 import { POWERS } from './index';
@@ -146,6 +146,8 @@ export class PowerSystem implements PowerHost {
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const mark = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
     this.materials.push(toon, glow, mark);
+    // Tailles prévues pour 8 karts jouant tous le même pilote : agrandies au-delà.
+    const room = Math.max(1, this.ctx.racers.length / RACE_RACERS);
     for (const c of this.ctx.racers.flatMap((r) => r.relais?.drivers ?? [r.character])) {
       const def = POWERS[c.signature.id];
       if (!def || this.draws.has(def.id)) continue;
@@ -156,7 +158,7 @@ export class PowerSystem implements PowerHost {
           glow,
           mark,
           batch: (name, geo, mat, max, tinted = false) => {
-            const b = new Batch(name, geo, mat, max, tinted);
+            const b = new Batch(name, geo, mat, Math.ceil(max * room), tinted);
             this.batches.push(b);
             this.root.add(b.mesh);
             return b;

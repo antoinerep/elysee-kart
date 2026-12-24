@@ -583,6 +583,7 @@ Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.t
 - **Dopage de rattrapage** : écart ≥ 6 s **et** ligne ≥ 5 (≈ 6e) ⇒ poids de rattrapage ×1,6 avant renormalisation (8e à 8 s : ≈ 70 % de rattrapage).
 - **Le 1er** reste en ligne 0 et n'a **jamais** d'objet de rattrapage, ni Référendum ni Grève. Le 2e n'a jamais de Référendum. Censure : jamais avant 30 s, une seule à la fois.
 - **Bonus de queue des boosts** : « queue » q = ligne/7 au moment du tirage (0 pour le 1er, 1 pour le 8e) ; Coalition et Remaniement : durée ×(1 + 0,35 q), multiplicateur + 0,06 q (8e : Remaniement 3,2 s ×1,56).
+- **Plus de 8 karts** : le rang est ramené sur 8 (`rankOutOf8`), donc la place compte en proportion. À 12, chaque place reçoit au moins aussi fort que la précédente et le 12e tire comme le 8e d'une course à 8. La Fusée s'ouvre aux 11e et 12e, comme aux 7e et 8e à 8.
 - **Fusée** : jamais à moins de 5 s du leader, jamais en Bataille. **Étoile** : chances divisées par deux à moins de 3 s. Au 8e, un tirage sur deux donne fusée, étoile ou Remaniement dès 5 s de retard (35 % s'il est au contact).
 
 ### 5.3 Usage par les bots (v0.7)
@@ -618,10 +619,10 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
 | Règle | Valeur |
 |---|---|
 | Tours | 3 (`RACE_LAPS`) |
-| Concurrents | 8 : le joueur + 7 bots |
+| Concurrents | 8 : le joueur + 7 bots (`RACE_RACERS` = 8). Les bots complètent à 8, jamais au-delà. Une course ne dépasse 8 karts que s'il y a plus de 8 humains, jusqu'à 12 (`RACE_MAX_RACERS` = 12 ; moteur prêt, salon en ligne encore limité à 8). Coalitions, Relais, Bataille et Grand Prix : toujours 8 |
 | Checkpoints | 8 à 16 portes ordonnées. Un tour compte si toutes sont franchies dans l'ordre ; les raccourcis légaux ont une porte facultative |
 | Classement | Tour, puis index de checkpoint, puis `t` projeté |
-| Grille | 2 colonnes, 4 m entre colonnes, 6 m entre rangs ; la 2e colonne est reculée de 3 m. Course simple : joueur 8e. Grand Prix : ordre inverse du classement provisoire |
+| Grille | 2 colonnes, 4 m entre colonnes, 6 m entre rangs ; la 2e colonne est reculée de 3 m. 12 places par circuit, les 8 premières inchangées ; le 12e part 33 m derrière le 1er (`tests/unit/douze-karts.test.ts`). Course simple : joueur 8e. Grand Prix : ordre inverse du classement provisoire |
 | Départ | Feux 3-2-1-vert (1 s chacun) + départ turbo (A1) |
 | Bots au contact des humains | Rôles poursuivants / lièvres / libres ; vmax des bots au plus +4 % (50/100cc), +3 % (150cc), +2 % (Élysée), au moins −8 %, plafond absolu ×1,08 (`RUBBERBAND_CAP`) ; jamais appliqué aux humains. Neutralisé les 4 premières secondes et dans le dernier tiers du dernier tour quand un humain est à moins de 3 s ; rien en Bataille ni en contre-la-montre. Détail et constantes `BOT_PACK_*` : §6.4. _Remplace le rubber-banding ±6 % (`RUBBERBAND_BY_DIFFICULTY`), conservé pour le seul tutoriel._ |
 | Difficulté | 4 niveaux : 50cc / 100cc / 150cc / **Élysée — 200cc** (`'elysee'`) : vitesse moteur globale ×0,80 / ×0,90 / ×1,00 / ×1,10 (`DIFFICULTY_SPEED_MULT`, joueur compris). Pilotage des bots : §6.0 |

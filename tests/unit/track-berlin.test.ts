@@ -76,7 +76,7 @@ describe('circuit de Berlin — Spree Express', () => {
   it('spawn et grille sur la chaussée (pavés de Pariser Platz)', () => {
     const g = track.sampleGround(track.spawn.position.x, track.spawn.position.z);
     expect(['road', 'cobbles']).toContain(g?.surface);
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const slot of track.gridSlots ?? []) {
       expect(['road', 'cobbles']).toContain(track.sampleGround(slot.position.x, slot.position.z)?.surface);
       expect(Math.abs(track.project(slot.position).lateral)).toBeLessThan(R);

@@ -50,7 +50,7 @@ describe('Lyon — Circuit des Deux Fleuves', () => {
   it('spawn et grille sur la route', () => {
     const s = track.spawn.position;
     expect(track.sampleGround(s.x, s.z)?.surface).toBe('road');
-    expect(track.gridSlots?.length).toBe(8);
+    expect(track.gridSlots?.length).toBe(12);
     for (const g of track.gridSlots ?? []) expect(track.sampleGround(g.position.x, g.position.z)?.surface).toBe('road');
   });
 

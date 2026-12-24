@@ -74,7 +74,7 @@ describe('circuit de Venise — Gran Premio dei Canali', () => {
   it('spawn et grille de 8 sur les dalles de la place Saint-Marc', () => {
     const g = track.sampleGround(track.spawn.position.x, track.spawn.position.z);
     expect(g?.surface).toBe('cobbles');
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const slot of track.gridSlots ?? []) {
       expect(track.sampleGround(slot.position.x, slot.position.z)?.surface).toBe('cobbles');
       expect(Math.abs(track.project(slot.position).lateral)).toBeLessThan(R);

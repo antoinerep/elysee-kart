@@ -81,7 +81,7 @@ describe('circuit de Marseille — Corniche de la Bonne Mère', () => {
 
   it('spawn et grille de 8 sur la chaussée (Quai des Belges, sous l’ombrière)', () => {
     expect(track.sampleGround(track.spawn.position.x, track.spawn.position.z)?.surface).toBe('road');
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     const o = MARSEILLE.ombriere;
     for (const slot of track.gridSlots ?? []) {
       expect(track.sampleGround(slot.position.x, slot.position.z)?.surface).toBe('road');

@@ -1,5 +1,5 @@
 /**
- * Gestion d'une course (M2.1, M2.2) : 8 concurrents (joueur id 0 + 7 bots), grille, compte à rebours
+ * Gestion d'une course (M2.1, M2.2) : 8 concurrents (joueur id 0 + 7 bots), 12 au plus au-delà de 8 humains, grille, compte à rebours
  * 3-2-1-vert + départ turbo, checkpoints ordonnés (anti-raccourci), 3 tours, progression/classement
  * en temps réel, arrivée et classement final, rubber-banding borné des bots, jauge de signature.
  *
@@ -45,7 +45,7 @@ import { playerTag } from '../i18n/names';
 export interface RaceOptions {
   playerCharacterId: string;
   difficulty: Difficulty;
-  /** Nombre de bots (0..7), défaut 7. */
+  /** Nombre de bots. Défaut : ce qui manque pour atteindre RACE_RACERS (0 au-delà). Explicite : jusqu'à RACE_MAX_RACERS karts (tests). */
   bots?: number;
   /** Saute le compte à rebours (tests, `__game.start()`). */
   skipCountdown?: boolean;
@@ -274,13 +274,15 @@ export class RaceManager {
     const player = getCharacter(opts.playerCharacterId);
     const humanChars: CharacterDef[] = [player];
     const crews = opts.relais ? composeRelais(player, relaisPartner(player, opts.relais.partnerId, CHARACTERS, findCharacter), seed) : null;
+    // Coalitions, Relais, Bataille : toujours RACE_RACERS karts. Sinon plus de 8 humains agrandissent la course, jamais les bots par défaut.
+    const maxRacers = crews || opts.teams || opts.fixedTeams || opts.rules ? T.RACE_RACERS : T.RACE_MAX_RACERS;
     for (const cid of crews ? [] : (opts.coPlayerCharacterIds ?? [])) {
-      if (humanChars.length >= T.RACE_RACERS) break;
+      if (humanChars.length >= maxRacers) break;
       humanChars.push(getCharacter(cid));
     }
     const humans = humanChars.length;
     for (let h = 0; h < humans; h++) this.humanIds.push(h);
-    const botCount = Math.max(0, Math.min(T.RACE_RACERS - humans, crews || opts.teams || opts.fixedTeams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
+    const botCount = Math.max(0, Math.min(maxRacers - humans, crews || opts.teams || opts.fixedTeams ? T.RACE_RACERS : (opts.bots ?? T.RACE_RACERS - humans)));
     const lineup = opts.fixedTeams
       ? { teams: opts.fixedTeams, bots: (opts.opponentIds ?? []).map(getCharacter) }
       : opts.teams

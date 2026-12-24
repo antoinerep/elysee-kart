@@ -154,7 +154,7 @@ export interface TrackData {
    */
   checkpoints?: number[];
   /**
-   * M2 (ajout agent-track-artist) — 8 emplacements de la grille de départ (DESIGN.md §6), index 0 = pole.
+   * M2 (ajout agent-track-artist) — 12 emplacements (les 8 premiers pour une course normale) de la grille de départ (DESIGN.md §6), index 0 = pole.
    * 2 colonnes à ±2 m du centre, 6 m entre rangs, 2e colonne reculée de 3 m, tous derrière la ligne
    * (t=0), posés à la hauteur du sol. `forward` = tangente horizontale unitaire (sens de la course).
    * Absent → l'appelant se rabat sur `spawn`.

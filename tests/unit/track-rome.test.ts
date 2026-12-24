@@ -51,7 +51,7 @@ describe('Rome — Circuito dei Sette Colli', () => {
     const pr = track.project(s);
     expect(track.spawn.forward.dot(pr.tangent)).toBeGreaterThan(0.99);
     const slots = track.gridSlots ?? [];
-    expect(slots.length).toBe(8);
+    expect(slots.length).toBe(12);
     for (const g of slots) expect(track.sampleGround(g.position.x, g.position.z)?.surface).toBe('road');
   });
 

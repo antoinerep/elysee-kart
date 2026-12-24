@@ -236,9 +236,9 @@ describe('circuit d’essai', () => {
     }
   });
 
-  it('M2 grille : 8 slots sur la route, derrière la ligne, au sol, ±2 m, rangs à 6 m', () => {
+  it('M2 grille : 12 slots sur la route, derrière la ligne, au sol, ±2 m, rangs à 6 m', () => {
     const slots = track.gridSlots ?? [];
-    expect(slots.length).toBe(8);
+    expect(slots.length).toBe(12);
     const behind: number[] = [];
     slots.forEach((slot, i) => {
       const g = track.sampleGround(slot.position.x, slot.position.z);
@@ -257,8 +257,8 @@ describe('circuit d’essai', () => {
       if (i >= 2) expect(Math.abs(behind[i] - behind[i - 2] - 6)).toBeLessThan(0.2);
       if (i % 2 === 1) expect(Math.abs(behind[i] - behind[i - 1] - 3)).toBeLessThan(0.2);
     }
-    // les boîtes de la dernière ligne droite sont devant la grille
+    // les boîtes de la dernière ligne droite sont derrière les 8 places normales (12e place : ItemSystem retarde la boîte, douze-karts.test.ts)
     const lastRowT = TEST_TRACK_ITEM_ROWS[TEST_TRACK_ITEM_ROWS.length - 1].t;
-    expect((1 - lastRowT) * L).toBeGreaterThan(Math.max(...behind) + 5);
+    expect((1 - lastRowT) * L).toBeGreaterThan(Math.max(...behind.slice(0, 8)) + 5);
   });
 });

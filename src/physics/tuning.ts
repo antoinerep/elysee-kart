@@ -520,7 +520,10 @@ export const OOB_STUCK_SPEED = 3;
 
 // ───────────────────────────── Course (DESIGN §6) ─────────────────────────────
 export const RACE_LAPS = 3;
+/** Karts d'une course normale : les bots complètent jusqu'à ce nombre, jamais au-delà. */
 export const RACE_RACERS = 8;
+/** Karts au plus, atteints seulement s'il y a plus de RACE_RACERS humains (salon en ligne) ou par les tests. Places de grille par circuit. */
+export const RACE_MAX_RACERS = 12;
 /** Portes réparties uniformément si `track.checkpoints` est absent. */
 export const DEFAULT_CHECKPOINT_COUNT = 12;
 /** Anti-triche : un saut de t (fraction de tour) plus grand en un pas ne franchit aucune porte. */

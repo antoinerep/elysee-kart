@@ -63,7 +63,7 @@ describe('circuit de Hambourg — Hafen Grand Prix', () => {
   it('spawn et grille posés sur la route', () => {
     const g = track.sampleGround(track.spawn.position.x, track.spawn.position.z);
     expect(g?.surface).toBe('road');
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const slot of track.gridSlots ?? []) {
       expect(track.sampleGround(slot.position.x, slot.position.z)?.surface).toBe('road');
     }
