@@ -471,3 +471,61 @@ DPR 2, qualité Moyenne figée, versions alternées, son actif. « Fil principal
 - Onglet réellement masqué (autre onglet devant, en course) : 0 image, audio suspendu, 4 ms/s de fil principal.
 - Le bandeau d'information défile sous le tableau final : 20 à 70 ms/s de Chrome entier, laissé car visible.
 - Non mesuré : vrai téléphone, batterie, gain du voile sombre (nul sur un écran LCD à rétroéclairage fixe).
+
+## Garde-fou de poids (`tests/unit/poids-circuits.test.ts`, 24/12/2026)
+Chaque circuit du registre et chacune de ses variantes propres (miroir exclu) est construit sous Node et pesé. La liste
+vient du registre : une nouvelle ville ou fête est contrôlée d'office. Le test tourne avec `npm test`, donc au déploiement.
+
+| Mesure | Ce qui est compté | Plafond commun |
+|---|---|---|
+| géométrie | tampons de sommets, d'index et d'instances, une seule fois s'ils sont partagés | 13,5 Mo |
+| maillages | `Mesh`, `InstancedMesh`, `Points` et lignes du circuit | 90 |
+| triangles | passe principale au pire point : caméra de poursuite (16:9, FOV de pleine vitesse) tous les 20 m, champ de vision, portées par quartier et foules en qualité haute ; hors ombres et karts | 170 k |
+| textures | RVBA et mipmaps, canvas factice aux dimensions réelles | 17,5 Mo, 10 textures |
+
+Exceptions (seule la mesure citée change) :
+
+| Carte | Plafonds relevés | Pourquoi |
+|---|---|---|
+| paris | 15,5 Mo | monuments détaillés |
+| paris:strike | 18,5 Mo, 230 k, textures 32,5 Mo et 12 | cortège et pancartes |
+| repas | 16 Mo | convives animés |
+| lille:braderie | 20 Mo, 135 maillages, 220 k | étals et chineurs sur tout le tour |
+| monistrol:conscrits | 210 k, textures 21,5 Mo | chars, foule, banderoles |
+| lyon:night | textures 31,5 Mo | second atlas de façades |
+| hambourg:hafenfest | textures 27 Mo | atlas des manèges |
+
+Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts` les réaffiche) :
+
+| Carte | Géométrie (Mo) | Maillages | Triangles (k) | Textures (Mo) | Textures |
+|---|---|---|---|---|---|
+| test | 3,7 | 9 | 43 | 0,7 | 4 |
+| lyon | 7,5 | 28 | 132 | 15,4 | 6 |
+| lyon:night | 11,1 | 30 | 131 | 28,0 | 7 |
+| hambourg | 6,6 | 68 | 117 | 15,4 | 6 |
+| hambourg:rain | 6,7 | 70 | 124 | 15,4 | 6 |
+| hambourg:hafenfest | 8,2 | 80 | 139 | 23,8 | 7 |
+| monistrol | 7,6 | 21 | 130 | 0,8 | 7 |
+| monistrol:conscrits | 11,3 | 68 | 188 | 19,0 | 8 |
+| lille | 7,8 | 20 | 145 | 8,4 | 6 |
+| lille:braderie | 17,5 | 119 | 194 | 11,2 | 7 |
+| paris | 13,7 | 45 | 141 | 15,1 | 9 |
+| paris:strike | 16,5 | 78 | 206 | 29,1 | 11 |
+| rome | 7,0 | 42 | 148 | 8,4 | 6 |
+| berlin | 6,5 | 40 | 140 | 15,4 | 6 |
+| marseille | 7,8 | 33 | 137 | 15,4 | 6 |
+| bruxelles | 6,9 | 40 | 137 | 15,4 | 6 |
+| londres | 6,6 | 32 | 131 | 9,8 | 7 |
+| venise | 7,0 | 44 | 113 | 15,5 | 7 |
+| repas | 14,3 | 16 | 133 | 3,1 | 6 |
+| chambre | 12,0 | 17 | 118 | 6,3 | 5 |
+
+**Quand le test échoue** : le message nomme la carte, la mesure, l'excès et les trois maillages les plus lourds.
+1. Mémoire : `lightenMeshes` / `compactMesh` (`props/common/compact.ts`), géométries partagées, `InstancedMesh`.
+2. Triangles : `splitIntoSectors`, `cullByRange`, `splitInstances`, `cullBeyond` (`props/common/sectors.ts`), silhouettes plus simples au loin.
+3. Maillages : fusion par matériau, `bakeInstances`, secteurs plus grands.
+4. Textures : atlas partagé, canvas plus petit, une texture commune entre variantes.
+5. En dernier recours, une exception commentée dans le test (environ 12 % au-dessus de la mesure) et reportée ici.
+
+Non couvert : temps GPU et FPS réels, passe d'ombres, karts et effets, taille JavaScript et temps de chargement, miroir,
+vues hors ligne centrale (raccourcis, vol plané, ralenti, écran partagé), textures injectées par `onBeforeCompile`.
