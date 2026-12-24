@@ -97,9 +97,13 @@ describe('IA — BotDriver', () => {
     expect(kart.speed).toBeGreaterThan(10);
   });
 
-  it('bloqué (v < 2 m/s pendant 1.5 s) : marche arrière + braquage inverse 0.8 s', () => {
+  // Le recul s'écourte si le kart ne bouge toujours pas (dos au mur) : il repart en avant.
+  it.each([
+    ['le kart recule', -3, 0.8],
+    ['dos au mur, il ne bouge pas', 0, A.AI_REVERSE_STALL_TIME],
+  ])('bloqué (v < 2 m/s pendant 1.5 s) : marche arrière + braquage inverse ; %s', (_, reverseSpeed, duration) => {
     const track = circleTrack(40);
-    const kart = new FakeKart().place(40, 0, 0, 0); // ne bouge jamais
+    const kart = new FakeKart().place(40, 0, 0, 0); // n'avance jamais
     const racer = makeRacer(1, kart);
     const ctx = makeContext(track, [racer], '100cc');
     ctx.raceTime = 5;
@@ -110,13 +114,14 @@ describe('IA — BotDriver', () => {
       brain.update(T.FIXED_DT, racer, ctx);
       const t = i * T.FIXED_DT;
       const rev = racer.input.brake === 1 && racer.input.throttle === 0;
+      kart.speed = rev ? reverseSpeed : 0;
       if (rev && revStart < 0) revStart = t;
       if (!rev && revStart >= 0 && revEnd < 0) revEnd = t;
       ctx.raceTime += T.FIXED_DT;
     }
     expect(revStart).toBeGreaterThan(1.45);
     expect(revStart).toBeLessThan(1.6);
-    expect(revEnd - revStart).toBeCloseTo(0.8, 1);
+    expect(revEnd - revStart).toBeCloseTo(duration, 1);
   });
 
   it('signature : appuie après un délai ≤ 4 s une fois la jauge pleine', () => {
