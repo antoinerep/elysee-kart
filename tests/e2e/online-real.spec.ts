@@ -61,6 +61,25 @@ test.describe('En ligne — réseau réel (ONLINE_REAL=1)', () => {
     for (const p of [h, g]) await expect(p.locator('[data-testid=net-lobby]')).toBeHidden();
   });
 
+  for (const mode of ['', 'net=relay'])
+    test(`page rechargée en course (${mode || 'liaison directe'}) : l'invité reprend son kart`, async ({ browser }) => {
+      const { page: h, code } = await host(browser, mode);
+      const g = await fresh(browser, withQuery(BASE, [mode, `room=${code}`].filter(Boolean).join('&')));
+      await h.waitForFunction(() => (window.__game!.net as { players?: unknown[] }).players?.length === 2, null, { timeout: 60_000 });
+      await h.locator('[data-testid=net-track]').selectOption('test');
+      await h.locator('[data-testid=net-launch]').click();
+      const running = () => ((window.__game?.net as Net | undefined)?.race?.snapshotsReceived ?? 0) > 60;
+      await g.waitForFunction(running, null, { timeout: 40_000 });
+      await g.reload();
+      await g.locator('[data-testid=net-resume-yes]').click({ timeout: 30_000 });
+      await g.waitForFunction(running, null, { timeout: 60_000 });
+      const speed = (): Promise<number> => h.evaluate(() => Math.abs(window.__game!.race.karts[1].speed));
+      await expect.poll(speed, { timeout: 20_000 }).toBeLessThan(1); // plus de stagiaire : sans gaz, le kart s'arrête
+      await g.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+      await expect.poll(speed, { timeout: 15_000 }).toBeGreaterThan(5);
+      expect(await h.evaluate(() => (window.__game!.net as { players?: unknown[] }).players?.length)).toBe(2);
+    });
+
   test('saisie du code', async ({ browser }) => {
     const { page: h, code } = await host(browser);
     const g = await fresh(browser, BASE);
