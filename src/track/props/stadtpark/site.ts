@@ -39,6 +39,16 @@ export const OHLS = new Axis([3, 17], [45, -68]);
 export const ULMEN = new Axis([30.5, 109], [3, 17]);
 export const HIMMEL = new Axis([45, -68], [-60, -62]);
 
+export interface Blob {
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  color: number;
+}
+
 export class Site {
   readonly mass = new Mass();
   readonly paint = new Mass();
@@ -48,6 +58,7 @@ export class Site {
   readonly wood: Spot[] = [];
   readonly shrubs: Spot[] = [];
   readonly benches: Spot[] = [];
+  readonly blobs: Blob[] = [];
   readonly people: { x: number; y: number; z: number; yaw: number }[] = [];
   readonly lane = lanePath();
   private readonly p = new THREE.Vector3();
@@ -147,8 +158,9 @@ export class Site {
     this.flat(Array.from({ length: n }, (_, i) => [x + rx * Math.cos((i * 2 * Math.PI) / n), z + rz * Math.sin((i * 2 * Math.PI) / n)] as const), y, color, this.mass, skin);
   }
 
-  /** Boule de feuillage écrasée. */
+  /** Boule de feuillage écrasée ; les plus simples (`detail` 0) sont des instances d'une même boule. */
   bush(x: number, y: number, z: number, rx: number, ry: number, rz: number, color: number, detail = 1): void {
+    if (!detail) return void this.blobs.push({ x, y, z, rx, ry, rz, color });
     this.mass.add(bumpy(detail, x), new THREE.Matrix4().makeScale(rx, ry, rz).setPosition(x, y, z), color);
   }
 

@@ -1,7 +1,8 @@
 /** Stadtpark : objets répétés (InstancedMesh) : grands hêtres, arbres du fond, rhododendrons, bancs de bois. */
 import * as THREE from 'three';
 import { Mass } from '../caventou/kit';
-import { bumpy, V } from './site';
+import { createToonMaterial } from '../../TrackBuilder';
+import { bumpy, V, type Blob } from './site';
 
 function plain(m: Mass): THREE.BufferGeometry {
   const g = m.build();
@@ -51,6 +52,28 @@ export function shrub(): THREE.BufferGeometry {
   for (const [x, y, z, r, h] of [[0, 0.9, 0, 1.7, 1.5], [1.6, 0.7, 0.4, 1.4, 1.1], [-1.5, 0.75, -0.3, 1.5, 1.2]] as const)
     m.add(bumpy(0, x * 2 + 1), new THREE.Matrix4().makeRotationY(x).premultiply(new THREE.Matrix4().makeScale(r, h, r)).setPosition(x, y, z), 0xffffff);
   return shade(plain(m), 0);
+}
+
+/** Boules de feuillage (buissons, fleurs, couronnes des ormes) : 20 triangles chacune, tournées au hasard de leur place. */
+export function blobMesh(blobs: readonly Blob[]): THREE.InstancedMesh {
+  const b = new Mass();
+  b.add(bumpy(0, 2), new THREE.Matrix4(), 0xffffff);
+  const mesh = new THREE.InstancedMesh(shade(plain(b), -2), createToonMaterial({ vertexColors: true }), blobs.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = V(0, 1, 0);
+  const c = new THREE.Color();
+  blobs.forEach((o, i) => {
+    // rayons inégaux : pas de rotation, sinon la boule sortirait de son emprise
+    q.setFromAxisAngle(up, o.rx === o.rz ? o.x * 7.3 + o.z * 3.1 : 0);
+    mesh.setMatrixAt(i, m.compose(V(o.x, o.y, o.z), q, V(o.rx, o.ry, o.rz)));
+    mesh.setColorAt(i, c.setHex(o.color));
+  });
+  mesh.name = 'stadtpark:buissons';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.computeBoundingSphere();
+  return mesh;
 }
 
 /** Banc de bois à dossier, face à +Z. */
