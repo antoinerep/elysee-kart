@@ -43,6 +43,7 @@ import {
 } from './audioMath';
 import { GLIDE_ENGINE_DUCK, GlideAudio, type GlideKartState } from './glideAudio';
 import { Music } from './Music';
+import { SilentGate } from './SilentGate';
 import { OrchestraAudio, type OrchestraFrame } from './orchestra/orchestraAudio';
 import { POWER_SOUNDS } from './powerSfx';
 import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
@@ -161,6 +162,7 @@ interface Graph {
   bumpDepth: GainNode;
   bumpAmp: GainNode;
   bots: BotVoice[];
+  gates: { engine: SilentGate; drift: SilentGate; wind: SilentGate; rumble: SilentGate; bots: SilentGate[] };
   sfx: SfxTarget;
   player: SfxPlayer;
 }
@@ -177,6 +179,9 @@ function defaultContextFactory(): AudioContext | null {
     return null;
   }
 }
+
+/** Délai (ms) avant de suspendre un jeu rendu muet : le fondu de sortie d'abord. */
+const MUTE_REST_MS = 250;
 
 function setParam(p: AudioParam, v: number, t: number, tc = SMOOTH): void {
   p.setTargetAtTime(v, t, tc);
@@ -291,7 +296,8 @@ export class AudioEngine {
       s.connect(ctx.destination);
       s.onended = () => s.disconnect();
       s.start(0);
-      if (ctx.state !== 'running') {
+      if (this.resting) this.applyContext(); // muet : rien à faire tourner, le geste qui rétablit le son le relancera
+      else if (ctx.state !== 'running') {
         return ctx.resume().then(
           () => undefined,
           () => undefined,
@@ -328,23 +334,38 @@ export class AudioEngine {
     this.applySuspension();
   }
 
-  /** Onglet ou fenêtre masqués : son suspendu, sans toucher à la pause du jeu. */
-  setHidden(hidden: boolean): void {
-    if (hidden === this.tabHidden) return;
+  /**
+   * Onglet ou fenêtre masqués : son suspendu, sans toucher à la pause du jeu. `keepRunning` : onglet masqué d'un hôte
+   * en ligne, contexte gardé en marche même muet (voir `Game.onVisibility`).
+   */
+  setHidden(hidden: boolean, keepRunning = false): void {
+    if (hidden === this.tabHidden && keepRunning === this.keepRunning) return;
     this.tabHidden = hidden;
+    this.keepRunning = keepRunning;
     this.applySuspension();
   }
 
+  private keepRunning = false;
+
+  /** Rien d'audible : le contexte audio n'a pas à tourner. */
+  private get resting(): boolean {
+    return this.suspended || this.tabHidden || ((this.muted || this.masterVol <= 0) && !this.keepRunning);
+  }
+
   private applySuspension(): void {
-    const quiet = this.suspended || this.tabHidden;
-    this.voice.setPaused(quiet);
+    this.voice.setPaused(this.suspended || this.tabHidden);
+    this.applyContext();
+  }
+
+  private applyContext(): void {
+    const quiet = this.resting;
     const ctx = this.g?.ctx;
     if (!ctx) return;
     if (quiet && ctx.state === 'running')
       void ctx.suspend().then(
         () => {
           // réveil demandé pendant la suspension (onglet quitté puis repris aussitôt)
-          if (!this.suspended && !this.tabHidden && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+          if (!this.resting && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
         },
         () => undefined,
       );
@@ -356,6 +377,7 @@ export class AudioEngine {
   setMasterVolume(v: number): void {
     this.masterVol = clamp(v, 0, 1);
     this.applyVolumes();
+    this.restIfSilent();
   }
 
   setMusicVolume(v: number): void {
@@ -384,6 +406,13 @@ export class AudioEngine {
     this.muted = b;
     if (b) this.voice.stop();
     this.applyVolumes();
+    this.restIfSilent();
+  }
+
+  /** Son coupé : suspend le contexte après le fondu ; rétabli : le relance aussitôt. */
+  private restIfSilent(): void {
+    if (this.resting) setTimeout(() => this.applyContext(), MUTE_REST_MS);
+    else this.applyContext();
   }
 
   /** Bus de sortie des voix synthétiques (null tant que le contexte n'existe pas). */
@@ -515,33 +544,39 @@ export class AudioEngine {
     if (!g || g.ctx.state !== 'running') return;
     const ctx = g.ctx;
     const t = ctx.currentTime;
-    this.musicPlayer?.update();
+    this.musicPlayer?.update(this.musicVol > 0);
 
     // ── Moteur du joueur : pitch lissé, plage modérée, filtre plafonné ; fondu à 0 hors course / à l'arrêt.
     const ratio = player.maxSpeed > 0.01 ? clamp(Math.abs(player.speed) / player.maxSpeed, 0, 1.3) : 0;
     const f = engineFrequency(player.speed, player.maxSpeed, player.throttle);
-    setParam(g.engOsc.frequency, f, t, ENGINE_PITCH_TC);
-    setParam(g.engSub.frequency, f * 0.5, t, ENGINE_PITCH_TC);
-    setParam(g.engFilter.frequency, engineCutoff(f, player.throttle, player.boosting), t, ENGINE_PITCH_TC);
-    setParam(g.engNoiseFilter.frequency, 160 + f * 2.2, t, ENGINE_PITCH_TC);
-    setParam(g.engNoiseGain.gain, 0.05 + 0.08 * clamp(player.throttle, 0, 1), t, 0.1);
-    setParam(g.engOut.gain, this.engineTarget, t, ENGINE_FADE_TC);
+    if (g.gates.engine.drive(this.engineTarget > 0, t)) {
+      setParam(g.engOsc.frequency, f, t, ENGINE_PITCH_TC);
+      setParam(g.engSub.frequency, f * 0.5, t, ENGINE_PITCH_TC);
+      setParam(g.engFilter.frequency, engineCutoff(f, player.throttle, player.boosting), t, ENGINE_PITCH_TC);
+      setParam(g.engNoiseFilter.frequency, 160 + f * 2.2, t, ENGINE_PITCH_TC);
+      setParam(g.engNoiseGain.gain, 0.05 + 0.08 * clamp(player.throttle, 0, 1), t, 0.1);
+      setParam(g.engOut.gain, this.engineTarget, t, ENGINE_FADE_TC);
+    }
 
     // ── Drift : grain de pneu filtré + tonalité qui monte avec le niveau (bleu, orange, violet)
     const drifting = player.drifting && !player.airborne && ratio > 0.15;
     const lv = drifting ? clamp(Math.round(player.driftLevel), 0, 3) : 0;
-    setParam(g.driftBand.frequency, driftBandFrequency(lv), t, 0.05);
-    const tf = driftToneFrequency(lv);
-    if (tf > 0) setParam(g.driftTone.frequency, tf, t, 0.03);
-    setParam(g.driftToneGain.gain, tf > 0 ? DRIFT_TONE_GAIN : 0, t, 0.04);
-    setParam(g.driftGain.gain, drifting ? DRIFT_SCRUB_GAIN * (1 + DRIFT_LEVEL_GAIN * lv) : 0, t, drifting ? 0.05 : 0.07);
+    if (g.gates.drift.drive(drifting, t)) {
+      setParam(g.driftBand.frequency, driftBandFrequency(lv), t, 0.05);
+      const tf = driftToneFrequency(lv);
+      if (tf > 0) setParam(g.driftTone.frequency, tf, t, 0.03);
+      setParam(g.driftToneGain.gain, tf > 0 ? DRIFT_TONE_GAIN : 0, t, 0.04);
+      setParam(g.driftGain.gain, drifting ? DRIFT_SCRUB_GAIN * (1 + DRIFT_LEVEL_GAIN * lv) : 0, t, drifting ? 0.05 : 0.07);
+    }
     if (drifting && lv > this.prevDriftLevel && lv >= 1) g.player.driftLevel(t + 0.005, lv);
     this.prevDriftLevel = lv;
 
     // ── Vent en l'air (et un souffle léger en boost)
     const wind = gliding ? 0.04 : player.airborne ? 0.08 + 0.14 * Math.min(1, ratio) : player.boosting ? 0.05 : 0;
-    setParam(g.windGain.gain, wind, t, 0.12);
-    setParam(g.windFilter.frequency, 350 + 650 * Math.min(1.3, ratio), t, 0.1);
+    if (g.gates.wind.drive(wind > 0, t)) {
+      setParam(g.windGain.gain, wind, t, 0.12);
+      setParam(g.windFilter.frequency, 350 + 650 * Math.min(1.3, ratio), t, 0.1);
+    }
 
     // ── Roulement selon la surface
     const surf = String(player.onSurface);
@@ -554,8 +589,11 @@ export class AudioEngine {
       setParam(g.bumpDepth.gain, rp.bumpDepth * 0.5, t, 0.05);
       setParam(g.bumpAmp.gain, 1 - rp.bumpDepth * 0.5, t, 0.05);
     }
-    setParam(g.rumbleGain.gain, player.airborne ? 0 : rp.gain * Math.min(1, ratio * 1.2), t, 0.06);
-    setParam(g.bumpOsc.frequency, Math.max(0.5, Math.abs(player.speed) * rp.bumpPerMps), t, 0.1);
+    const rumble = player.airborne ? 0 : rp.gain * Math.min(1, ratio * 1.2);
+    if (g.gates.rumble.drive(rumble > 0, t)) {
+      setParam(g.rumbleGain.gain, rumble, t, 0.06);
+      setParam(g.bumpOsc.frequency, Math.max(0.5, Math.abs(player.speed) * rp.bumpPerMps), t, 0.1);
+    }
 
     // ── Écouteur 3D
     this.updateListener(ctx, listener, t);
@@ -607,11 +645,16 @@ export class AudioEngine {
       const idx = this.nearest[i];
       const dist = idx >= 0 ? Math.sqrt(_dist[i]) : Infinity;
       if (idx < 0 || dist >= 1e9) {
-        setParam(v.gain.gain, 0, t, 0.1);
+        if (g.gates.bots[i].drive(false, t)) setParam(v.gain.gain, 0, t, 0.1);
         v.bot = -1;
         continue;
       }
       const b = list[idx];
+      const moving = Math.abs(b.speed) > 0.5 ? 1 : 0;
+      if (!g.gates.bots[i].drive(moving > 0, t)) {
+        v.bot = -1;
+        continue;
+      }
       const jump = v.bot !== idx;
       v.bot = idx;
       const p = b.position;
@@ -632,7 +675,6 @@ export class AudioEngine {
       const f = engineFrequency(b.speed, b.maxSpeed, 0.7) * (1 + 0.03 * (i - 1));
       setParam(v.osc.frequency, f, t, jump ? 0.005 : ENGINE_PITCH_TC);
       setParam(v.filter.frequency, Math.min(f * 4, 700), t);
-      const moving = Math.abs(b.speed) > 0.5 ? 1 : 0;
       // `botList[i]` est le kart i + 1.
       const duck = this.glide.isGliding(idx + 1) ? GLIDE_ENGINE_DUCK : 1;
       setParam(v.gain.gain, BOT_ENGINE_LEVEL * botEngineAttenuation(dist) * moving * duck, t, 0.2);
@@ -1036,6 +1078,13 @@ export class AudioEngine {
       bumpDepth,
       bumpAmp,
       bots,
+      gates: {
+        engine: new SilentGate(engOut, engineGain),
+        drift: new SilentGate(driftGain, sfxGain),
+        wind: new SilentGate(windGain, sfxGain),
+        rumble: new SilentGate(bumpAmp, sfxGain),
+        bots: bots.map((b) => new SilentGate(b.panner, engineGain)),
+      },
       sfx,
       player: new SfxPlayer(sfx),
     };

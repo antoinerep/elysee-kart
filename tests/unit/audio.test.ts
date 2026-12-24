@@ -38,6 +38,7 @@ import {
   type ThemeId,
 } from '../../src/audio/themes';
 import { AudioEngine, selectNearest } from '../../src/audio/AudioEngine';
+import { SilentGate } from '../../src/audio/SilentGate';
 import { Music, FINAL_LAP_TEMPO, FINAL_LAP_TRANSPOSE } from '../../src/audio/Music';
 import { VOICE_DUCK_GAIN } from '../../src/audio/Voice';
 import { getTrackEntry, variantTrackId } from '../../src/track/registry';
@@ -681,5 +682,39 @@ describe('AudioEngine — graphe Web Audio factice', () => {
     a.setMasterVolume(0.5);
     a.mute(true);
     a.dispose();
+  });
+});
+
+describe('Énergie — rien ne tourne en silence', () => {
+  it('branche muette débranchée après le fondu, rebranchée dès qu’elle s’entend', () => {
+    const log: string[] = [];
+    const node = { connect: () => log.push('on'), disconnect: () => log.push('off') } as unknown as AudioNode;
+    const g = new SilentGate(node, node);
+    expect(g.drive(true, 1)).toBe(true);
+    expect(g.drive(false, 2)).toBe(true); // fondu en cours
+    expect(g.drive(false, 4)).toBe(false);
+    expect(g.drive(false, 5)).toBe(false);
+    expect(g.drive(true, 6)).toBe(true);
+    expect(log).toEqual(['off', 'on']);
+  });
+
+  it('son coupé : contexte suspendu, même après un toucher ; rétabli : relancé ; hôte masqué : gardé en marche', async () => {
+    const { ctx } = fakeContext();
+    const a = new AudioEngine({ contextFactory: () => ctx });
+    await a.unlock();
+    a.mute(true);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(ctx.state).toBe('suspended');
+    await a.unlock();
+    expect(ctx.state).toBe('suspended');
+    a.setHidden(false, true);
+    expect(ctx.state).toBe('running');
+    a.setHidden(false);
+    expect(ctx.state).toBe('suspended');
+    a.mute(false);
+    expect(ctx.state).toBe('running');
+    a.setMasterVolume(0);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(ctx.state).toBe('suspended');
   });
 });

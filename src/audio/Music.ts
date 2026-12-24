@@ -254,16 +254,16 @@ export class Music {
     this.jTranspose = transpose;
   }
 
-  /** À appeler à chaque frame (planifie les notes de la fenêtre de lookahead). */
-  update(): void {
+  /** À appeler à chaque frame (planifie les notes de la fenêtre de lookahead). `audible` faux : volume à zéro, aucune note créée. */
+  update(audible = true): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.armed && now - this.armedAt > GO_TIMEOUT) this.go();
-    this.seq?.tick();
-    this.tickJingle(now);
+    if (audible) this.seq?.tick(); // au retour du volume, le séquenceur saute les pas manqués
+    this.tickJingle(now, audible);
   }
 
-  private tickJingle(now: number): void {
+  private tickJingle(now: number, audible: boolean): void {
     const list = this.jNotes;
     const T = this.jingleTarget;
     if (!list || !T) return;
@@ -273,7 +273,9 @@ export class Music {
       const t = this.jStart + n.step * this.jStepDur;
       if (t >= horizon) break;
       const at = Math.max(t, now);
-      if (isDrum(n.part)) drum(T, n.part, at, n.velocity);
+      if (!audible) {
+        // muet : la note passe sans être jouée
+      } else if (isDrum(n.part)) drum(T, n.part, at, n.velocity);
       else playNote(T, n.instrument, n.midi + this.jTranspose, at, n.steps * this.jStepDur * GATE_LEAD, n.velocity);
       this.jIdx++;
     }

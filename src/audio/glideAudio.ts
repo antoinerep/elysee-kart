@@ -13,6 +13,7 @@ import type { GlideEvent } from '../core/types';
 import type { AudioEngine, Vec3Like } from './AudioEngine';
 import { clamp } from './audioMath';
 import type { SfxPlayer, SfxTarget } from './sfx';
+import { SilentGate } from './SilentGate';
 
 /** Niveau du moteur en vol (× niveau au sol) : le vent prend le dessus. */
 export const GLIDE_ENGINE_DUCK = 0.35;
@@ -83,6 +84,8 @@ interface GlideGraph {
   farFilter: BiquadFilterNode;
   farGain: GainNode;
   farPanner: PannerNode;
+  windGate: SilentGate;
+  farGate: SilentGate;
   /** Cibles des sons ponctuels adverses (une par panoramique). */
   far: { panner: PannerNode; target: SfxTarget }[];
 }
@@ -154,7 +157,7 @@ export class GlideAudio {
       p.connect(out);
       far.push({ panner: p, target: { ctx: sfx.ctx, out: p, budget: sfx.budget, rnd: sfx.rnd } });
     }
-    this.g = { windFilter, windGain, flutterDepth, farFilter, farGain, farPanner, far };
+    this.g = { windFilter, windGain, flutterDepth, farFilter, farGain, farPanner, far, windGate: new SilentGate(windGain, out), farGate: new SilentGate(farPanner, out) };
   }
 
   dispose(): void {
@@ -186,13 +189,14 @@ export class GlideAudio {
     }
     this.windLevel = own ? glideWind(own.speed / Math.max(1, own.vmax), own.glidePitch, own.glideTime, _wind).gain : 0;
     const g = this.g;
-    if (g) {
+    if (g?.windGate.drive(own !== null, t)) {
       g.windGain.gain.setTargetAtTime(this.windLevel, t, own ? 0.08 : 0.05);
       if (own) {
         g.windFilter.frequency.setTargetAtTime(_wind.freq, t, 0.08);
         g.flutterDepth.gain.setTargetAtTime(_wind.flutter, t, 0.1);
       }
     }
+    const farOn = g?.farGate.drive(far >= 0, t) ?? false;
     if (far >= 0) {
       const k = karts[far];
       glideWind(k.speed / Math.max(1, k.vmax), k.glidePitch, k.glideTime, _wind);
@@ -203,7 +207,7 @@ export class GlideAudio {
       }
     } else this.farLevel = 0;
     this.farKart = far;
-    g?.farGain.gain.setTargetAtTime(this.farLevel, t, 0.08);
+    if (farOn) g?.farGain.gain.setTargetAtTime(this.farLevel, t, 0.08);
   }
 
   /** Son ponctuel d'un événement de vol. */
