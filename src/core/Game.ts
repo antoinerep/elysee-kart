@@ -828,6 +828,8 @@ export class Game {
 
   /** Salon en ligne : circuit probable, construit dès que l'écran est immobile ; null : plus rien d'avance. */
   planTrack(id: string | null): void {
+    // Téléphone : deux circuits en mémoire au salon (66 → 150 Mo) feraient recharger la page.
+    if (this.graphics.mobile) id = null;
     this.planned = id;
     if (this.loading.open) return; // départ en cours : il s'en sert
     if (id === null || this.ahead.id !== this.trackKey(id)) this.ahead.want(null);

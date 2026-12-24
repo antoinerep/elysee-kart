@@ -159,10 +159,22 @@ test.describe('écran de chargement', () => {
     expect(w.errors).toEqual([]);
   });
 
-  test('salon : circuit construit d’avance une fois l’écran immobile, un seul, puis plus rien', async ({ page }) => {
+  test('salon sur téléphone : rien n’est construit d’avance (deux circuits en mémoire feraient recharger la page)', async ({ page }) => {
+    await open(page, '&nosw=1&net=loopback&mobile=1');
+    await page.evaluate(async () => {
+      window.__game!.game.menus.onOnline!();
+      await new Promise((r) => setTimeout(r, 500));
+      await window.__game!.lobby.create();
+      window.__game!.lobby.session!.setSettings({ trackId: 'berlin' });
+    });
+    await page.waitForTimeout(4000);
+    expect(await page.evaluate(() => [window.__game!.game.ahead.id, window.__game!.game.ahead.value])).toEqual([null, null]);
+  });
+
+  test('salon sur ordinateur : circuit construit d’avance une fois l’écran immobile, un seul, puis plus rien', async ({ page }) => {
     test.setTimeout(90_000);
     const w = watch(page);
-    await open(page, '&nosw=1&net=loopback&mobile=1');
+    await open(page, '&nosw=1&net=loopback');
     await page.evaluate(async () => {
       window.__game!.game.menus.onOnline!();
       await new Promise((r) => setTimeout(r, 500));
@@ -181,7 +193,7 @@ test.describe('écran de chargement', () => {
     expect(await kept(page)).toEqual([1, 'lille:braderie']);
     await page.evaluate(() => window.__game!.lobby.session!.launch());
     await settled(page, 'lille:braderie');
-    expect(await kept(page)).toEqual([1, null]);
+    expect(await kept(page)).toEqual([2, null]); // ordinateur : TRACKS_KEPT
     await page.evaluate(() => window.__game!.lobby.leave());
     await page.waitForTimeout(3000);
     expect((await kept(page))[1]).toBeNull();

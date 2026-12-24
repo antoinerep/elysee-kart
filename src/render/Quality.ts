@@ -308,7 +308,7 @@ export class GraphicsQuality {
   preset: GraphicsPreset;
   dyn = new DynamicResolution();
   /** Profil téléphone (préréglages et paliers dédiés). */
-  private mobile = false;
+  mobile = false;
   private ecoOn: boolean;
   /** Économie activée d'elle-même (batterie presque vide) : non mémorisée. */
   private ecoSelf = false;
