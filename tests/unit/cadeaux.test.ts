@@ -321,6 +321,7 @@ describe('En course (RaceManager)', () => {
       const r = rm.racers[7];
       if (!used && r.lap === 1 && r.progress > track.length - 60) {
         used = true;
+        r.rouletteTime = 0; // une roulette en cours remplacerait la fusée par son tirage
         r.item = 'fusee';
         rm.forceUse(7, 'item');
       }
