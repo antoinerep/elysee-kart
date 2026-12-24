@@ -441,11 +441,37 @@
   .net-team-row .team-btn { height: 44px; padding: 0 12px; font-size: 14px; }
   .net-room.teams .net-chars .dp-grid { --card-h: 76px; }
   .net-settings select[data-testid='net-mode'] { max-width: 9em; }
+  /*
+   * Liste des joueurs : pseudo puis pilote, une ligne chacun, raccourcis par « … » ; à droite l'état ou le ping, puis le
+   * bouton de la ligne. La pastille « hôte » remplace « Président·e de séance » ; « joueur » va de soi à côté d'un ping.
+   */
+  .net-room .net-players .net-player:not(.net-bots) { grid-template: auto auto / 18px minmax(0, 1fr) auto auto; gap: 0 8px; padding: 1px 4px 1px 8px; min-height: 44px; box-sizing: border-box; }
+  .net-room .net-player > * { grid-row: 1 / span 2; }
+  .net-room .net-player > .net-pname { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .net-room .net-pname small { overflow: hidden; text-overflow: ellipsis; }
+  .net-room .net-long { display: none; }
+  .net-room .net-player > :is(.net-ready, .net-ping) { grid-column: 3; justify-self: end; white-space: nowrap; }
+  .net-room .net-player > .net-ready { padding: 1px 7px; font-size: 11px; }
+  .net-room .net-players.teams .net-player:not(.editing) > .net-ready.host { display: block; }
+  .net-room .net-player > .net-ping:empty { display: none; }
+  .net-room .net-player > .net-ready:not(.host):has(+ .net-ping:not(:empty)) { display: none; }
+  .net-room .net-player.me { outline-offset: -2px; }
+  .net-room .net-player > :is(.net-rename, .net-kick) { grid-column: 4; min-width: 44px; min-height: 44px; margin-block: -2px; }
+  .net-room .net-player > .net-rename-input { grid-column: 2 / 4; }
+  /* Au doigt : cibles de 44 px. */
+  html.mk-mobile .net-room :is(.net-settings select, .net-emotes .net-btn, .net-row .net-btn) { min-height: 44px; }
+  html.mk-mobile .net-room :is(.net-emotes-chk, .net-diag summary) { min-height: 44px; box-sizing: border-box; }
+  html.mk-mobile .net-room .net-diag summary { padding-block: 13px; }
+  html.mk-mobile .net-room .net-settings select { min-width: 44px; }
+  html.mk-mobile .net-room > .net-actions { order: 1; } /* dernier de la colonne : il ne remonte jamais sur le code */
+  /* Le code reste en haut quand la colonne défile, comme le lancement reste en bas. */
+  html.mk-mobile .net-room > .net-code-row { position: sticky; top: 0; z-index: 2; margin: 0; padding: 4px 0; background: #12152e; }
 }
 @media (max-height: 500px) and (max-width: 760px) {
   .net-team-row { flex: 1 0 100%; }
   html.mk-mobile .net-room .net-row { flex-wrap: nowrap; }
   html.mk-mobile .net-code { font-size: 21px; letter-spacing: 3px; }
+  .net-room .net-human { display: none; } /* la ligne des bots a sa propre icône */
   html.mk-mobile .net-room :is(.net-pilot-head > b, .dp-random-text, .net-sheet .cd-stats, .net-sheet small) { display: none; }
 }
 .net-settings label.hidden { display: none; }
