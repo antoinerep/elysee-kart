@@ -375,7 +375,8 @@ describe('textes en dur', () => {
       const rel = f.replace(/^.*\/src\//, '');
       if (PENDING.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p))) continue;
       for (const s of literals(src)) {
-        const text = s.replace(/<[^>]*>/g, ' ').replace(/…|Élysée Kart|ÉLYSÉE INFO/g, ' ').trim();
+        const visible = /\bvoid main\(/.test(s) ? s.replace(/\/\/.*$/gm, ' ') : s; // commentaires d'un shader : jamais affichés
+        const text = visible.replace(/<[^>]*>/g, ' ').replace(/…|Élysée Kart|ÉLYSÉE INFO/g, ' ').trim();
         // clés, classes CSS, chemins et sélecteurs : ni espace ni accent
         if (/^[\w.\-/:#@?=[\]>*+, ]*$/.test(text) && !/ /.test(text) && !/^(Fermer|Retour|Menu|Annuler|Jouer|Course)$/.test(text)) continue;
         if (FRENCH.test(text) && !ALLOWED.some((re) => re.test(s.trim()))) left.push(`${rel} : ${s}`);
