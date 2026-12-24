@@ -82,6 +82,17 @@ export const SEINE_PATH: ReadonlyArray<readonly [number, number]> = [
 ];
 export const SEINE_HALF_WIDTH = 12;
 export const SEINE_Y = -1.6;
+/** Bateau-mouche : abscisses extrêmes de son milieu (m, est positif) et vitesse de pointe (m/s). */
+const BATEAU_MOUCHE = { west: -230, east: -101, speed: 5 } as const;
+
+/** Axe de la Seine : z à l'abscisse x (le fleuve va d'est en ouest, x décroissant). */
+function seineAxisZ(x: number): number {
+  let i = 1;
+  while (i < SEINE_PATH.length - 1 && SEINE_PATH[i][0] > x) i++;
+  const a = SEINE_PATH[i - 1];
+  const b = SEINE_PATH[i];
+  return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+}
 
 const _p = new THREE.Vector3();
 const _t = new THREE.Vector3();
@@ -847,35 +858,24 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     bench(ctx.s('elysee', 0), ctx.s('elysee', 90), -1, W + 2.6, 30);
   }
 
-  // Bateau-mouche : va-et-vient sur la Seine (1 draw call, animé)
+  // Bateau-mouche : va-et-vient sur la Seine (1 draw call, animé), dans le seul bassin assez large : à l'ouest le pont
+  // d'Iéna est trop bas pour lui, à l'est les talus de la piste puis la boucle du parvis recouvrent le fleuve.
   {
-    // départ à l'ouest de l'île de la Cité (le bras principal passe sous la boucle du parvis)
-    const pts = SEINE_PATH.slice(0, 5).map(([x, z], i) => new THREE.Vector3(i === 0 ? centers.notreDame.x + 30 : x, SEINE_Y + 0.5, z - 4));
-    const lens: number[] = [0];
-    for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + pts[i].distanceTo(pts[i - 1]));
-    const total = lens[lens.length - 1];
     const boat = new THREE.Mesh(buildBateauMouche(kit), track.materials.structure);
     boat.name = 'bateauMouche';
     boat.castShadow = true;
     track.decor.add(boat);
-    const speed = 5;
+    const { west, east, speed } = BATEAU_MOUCHE;
+    const mid = (west + east) / 2;
+    const half = (east - west) / 2;
+    // Il ralentit, s'arrête, puis repart en marche arrière : long de 28 m, il ne peut pas virer dans 24 m d'eau.
     const placeBoat = (time: number): void => {
-      const cyc = (time * speed) % (2 * total);
-      const fwd = cyc < total;
-      const d = fwd ? cyc : 2 * total - cyc;
-      let i = 1;
-      while (i < lens.length - 1 && lens[i] < d) i++;
-      const a = pts[i - 1];
-      const bb = pts[i];
-      const f = (d - lens[i - 1]) / Math.max(1e-6, lens[i] - lens[i - 1]);
-      boat.position.lerpVectors(a, bb, f);
-      // décalage vers la rive selon le sens (on se croise sans se toucher)
-      const dx = bb.x - a.x;
-      const dz = bb.z - a.z;
-      const l = Math.hypot(dx, dz) || 1;
-      boat.position.x += (-dz / l) * (fwd ? 4 : -4);
-      boat.position.z += (dx / l) * (fwd ? 4 : -4);
-      boat.rotation.y = Math.atan2(-(fwd ? dz : -dz), fwd ? dx : -dx);
+      const x = mid + half * Math.cos((time * speed) / half);
+      // proue et poupe posées sur l'axe du fleuve : le cap suit les coudes sans à-coup
+      const zBow = seineAxisZ(x + 10);
+      const zStern = seineAxisZ(x - 10);
+      boat.position.set(x, SEINE_Y + 0.5, (zBow + zStern) / 2);
+      boat.rotation.y = Math.atan2(zStern - zBow, 20);
     };
     placeBoat(0);
     track.addUpdater((_dt, time) => placeBoat(time));
