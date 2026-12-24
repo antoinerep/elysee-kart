@@ -298,6 +298,9 @@ describe('net/lobbyAnnounce — liste publique', () => {
     const r = parseAnnouncement(good(), now - 5, now + 55, now, ok);
     expect(r).toMatchObject({ code: 'ABCDE', players: 2, max: 8, state: 'lobby', at: now - 5 });
   });
+  it('accepte un salon de 12 places, plein ou non', () => {
+    for (const players of [9, 12]) expect(parseAnnouncement(good({ players, max: 12 }), now, null, now, ok)).toMatchObject({ players, max: 12 });
+  });
   it('rejette tout champ hors liste blanche ou incohérent', () => {
     const bad: Record<string, unknown>[] = [
       { name: 'Salon libre' },
@@ -308,6 +311,7 @@ describe('net/lobbyAnnounce — liste publique', () => {
       { players: 9, max: 8 },
       { players: 0 },
       { max: 99 },
+      { max: 13 },
       { state: 'open' },
       { build: 'p999' },
       { v: 2 },

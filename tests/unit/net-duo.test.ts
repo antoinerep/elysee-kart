@@ -73,10 +73,10 @@ describe('net/protocol v2 — INPUT multi-karts', () => {
     expect(decodeInputs(new Uint8Array([MSG_INPUT, 0, 0, 0, 1, 1, 5]).buffer, out)).toBe(false);
   });
 
-  it('version : protocole v16, rooms dans un espace de noms figé, annonces p16, message « rechargez la page »', () => {
-    expect(T.NET_PROTOCOL_VERSION).toBe(16);
+  it('version : protocole v17, rooms dans un espace de noms figé, annonces p17, message « rechargez la page »', () => {
+    expect(T.NET_PROTOCOL_VERSION).toBe(17);
     expect(roomId('ABCDE')).toBe(`elysee-kart/v${T.NET_ROOM_NAMESPACE}/ABCDE`);
-    expect(LOBBY_BUILD).toBe('p16');
+    expect(LOBBY_BUILD).toBe('p17');
     expect(versionMismatchText(8, 7)).toContain('Rechargez la page');
     expect(versionMismatchText(4, 5)).toContain('ancienne version');
   });
@@ -90,7 +90,7 @@ describe('net/seats — places du salon', () => {
   ];
   it('un poste à 2 compte pour 2 places ; ordre global = poste par poste, J1 puis J2', () => {
     expect(seatCount(players)).toBe(5);
-    const seats = expandSeats(players);
+    const seats = expandSeats(players, 8);
     expect(seats.map((s) => `${s.peerId}${s.local}`)).toEqual(['H0', 'H1', 'A0', 'B0', 'B1']);
     expect(seats[1].name).toBe('Hôte (J2)');
     expect(expandSeats(players, 4)).toHaveLength(4);
@@ -99,14 +99,14 @@ describe('net/seats — places du salon', () => {
     expect([...takenChars(players)].sort()).toEqual(['attal', 'bardella', 'melenchon', 'philippe', 'zemmour']);
     expect(takenChars(players, 'B', 1).has('zemmour')).toBe(false);
     expect(takenChars(players, 'B', 1).has('melenchon')).toBe(true);
-    expect(canAddDuo(players, 'A')).toBe(true); // 5 + 1 ≤ 8
+    expect(canAddDuo(players, 'A', 8)).toBe(true); // 5 + 1 ≤ 8
     expect(canAddDuo(players, 'A', 5)).toBe(false);
     expect(canAddDuo(players, 'B', 5)).toBe(true); // déjà en duo
     const full: SeatPlayer[] = [];
     for (let i = 0; i < 7; i++) full.push({ id: `P${i}`, name: `P${i}`, char: `c${i}`, host: i === 0 });
-    expect(canAddDuo(full, 'P3')).toBe(true); // 7 + 1 = 8
+    expect(canAddDuo(full, 'P3', 8)).toBe(true); // 7 + 1 = 8
     full.push({ id: 'P7', name: 'P7', char: 'c7', host: false });
-    expect(canAddDuo(full, 'P3')).toBe(false);
+    expect(canAddDuo(full, 'P3', 8)).toBe(false);
   });
   it('pseudo du J2 : « <pseudo> (J2) » par défaut, ≤ NET_NAME_MAX caractères', () => {
     expect(defaultDuoName('Alice')).toBe('Alice (J2)');

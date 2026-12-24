@@ -293,7 +293,7 @@
   .net-link { display: none; }
   html:not(.mk-mobile) .net-grid2 { grid-template-columns: 1fr 1.25fr; gap: 12px; }
   html.mk-mobile .net-room .net-grid2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; }
-  html.mk-mobile .net-room .net-grid2.teams > .net-settings { grid-column: 1; grid-row: auto; }
+  html.mk-mobile .net-room .net-grid2:is(.teams, .many) > .net-settings { grid-column: 1; grid-row: auto; }
   /* Colonne étroite : les rives l'une sous l'autre (l'ordre du document est déjà le bon). */
   html.mk-mobile .net-room .net-players.teams { grid-template-columns: minmax(0, 1fr); }
   html.mk-mobile .net-room .net-players.teams > li { grid-area: auto !important; }
@@ -403,11 +403,16 @@
 .net-host-advice.hidden { display: none; }
 .net-notice { position: sticky; top: 0; z-index: 3; margin: 0 0 8px; padding: 8px 14px; border-radius: 12px; border: 2px solid #ffd23f; background: #3a3420; color: #ffd23f; font-weight: 800; }
 .net-notice.hidden, .net-team-row.hidden, .net-team-row .team-btn.hidden { display: none; }
-.net-grid2.teams { grid-template-rows: auto auto; row-gap: 8px; }
-.net-grid2.teams > .net-col:first-child { display: contents; }
-.net-grid2.teams > .net-col:first-child > :is(b, .net-players) { grid-column: 1 / -1; }
-.net-grid2.teams > .net-col:first-child > .net-tip { display: none; }
-.net-grid2.teams > .net-settings { grid-column: 2; grid-row: 3 / span 2; }
+.net-grid2:is(.teams, .many) { grid-template-rows: auto auto; row-gap: 8px; }
+.net-grid2:is(.teams, .many) > .net-col:first-child { display: contents; }
+.net-grid2:is(.teams, .many) > .net-col:first-child > :is(b, .net-players) { grid-column: 1 / -1; }
+.net-grid2:is(.teams, .many) > .net-col:first-child > .net-tip { display: none; }
+.net-grid2:is(.teams, .many) > .net-settings { grid-column: 2; grid-row: 3 / span 2; }
+/* Plus de 8 joueurs : deux colonnes, remplies l'une après l'autre (J2 reste sous J1). Au doigt, une seule colonne qui défile. */
+html:not(.mk-mobile) .net-players.many { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(var(--rows, 6), auto); grid-auto-flow: column; gap: 4px 12px; }
+.net-players.many .net-player { padding-block: 2px; }
+.net-players.many .net-rename { min-height: 34px; }
+.net-seats { font-variant-numeric: tabular-nums; color: #ffd23f; white-space: nowrap; }
 .net-players.teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px 12px; align-items: stretch; }
 .net-players.teams .net-player { grid-template-columns: 18px minmax(0, 1fr) auto auto; padding: 3px 10px; min-height: 40px; box-sizing: border-box; }
 .net-players.teams .net-ready { display: none; }
@@ -473,5 +478,12 @@
   html.mk-mobile .net-code { font-size: 21px; letter-spacing: 3px; }
   .net-room .net-human { display: none; } /* la ligne des bots a sa propre icône */
   html.mk-mobile .net-room :is(.net-pilot-head > b, .dp-random-text, .net-sheet .cd-stats, .net-sheet small) { display: none; }
+}
+/* Colonne la plus étroite : un pseudo de 16 caractères passe à la ligne au lieu d'être coupé. */
+@media (max-height: 500px) and (max-width: 600px) {
+  .net-room .net-players .net-player:not(.net-bots) { grid-template-rows: auto; padding-block: 3px; }
+  .net-room .net-player:not(.editing) > * { grid-row: 1; }
+  .net-room .net-player > .net-pname { white-space: normal; font-size: 13px; line-height: 1.15; }
+  .net-room .net-pname small { white-space: nowrap; line-height: 1.35; }
 }
 .net-settings label.hidden { display: none; }

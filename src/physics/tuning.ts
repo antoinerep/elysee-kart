@@ -655,9 +655,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v14 : variante « Braderie » de Lille ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas.
  * v15 : variante « Hafengeburtstag » de Hambourg (visuelle) ; un invité plus ancien ne connaît pas ce circuit.
  * v16 : variante « Fête des conscrits » de Monistrol ; un invité plus ancien ne connaît pas ce circuit et traverserait les chars roulants.
+ * v17 : salon jusqu'à 12 joueurs (12 karts, 56 objets par instantané) ; un invité plus ancien ne lirait pas ces instantanés.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 16;
+export const NET_PROTOCOL_VERSION = 17;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -675,9 +676,12 @@ export const NET_LOCAL_PLAYERS_MAX = 2;
 /** Longueur du code de salon (lettres sans I ni O). */
 export const NET_ROOM_CODE_LEN = 5;
 export const NET_ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-/** Humains max dans un salon (hôte compris) ; hôte sur mobile. */
-export const NET_MAX_HUMANS = 8;
-export const NET_MAX_HUMANS_MOBILE_HOST = 4;
+/**
+ * Humains max dans un salon (hôte compris), au plus RACE_MAX_RACERS ; moins si l'hôte est un téléphone, qui calcule la course
+ * et l'envoie à tous. Coalitions : RACE_RACERS au plus. Limite d'un salon : `roomLimit` (`src/net/seats.ts`).
+ */
+export const NET_MAX_HUMANS = 12;
+export const NET_MAX_HUMANS_MOBILE_HOST = 8;
 /** Pseudo : longueur max. */
 export const NET_NAME_MAX = 16;
 /** Tick réseau = NET_TICK_STEPS pas de physique (2 × 1/120 s = 60 Hz). */
@@ -703,8 +707,11 @@ export const NET_BACKLOG_MAX = 1500;
 /** Quantification des positions (m) et des vitesses (m/s). */
 export const NET_POS_QUANT = 0.02;
 export const NET_VEL_QUANT = 0.01;
-/** Projectiles / pièges transmis au plus par snapshot. */
-export const NET_MAX_PROJECTILES = 16;
+/**
+ * Projectiles / pièges transmis au plus par snapshot : tous ceux que `ItemSystem` peut tenir actifs (MAX_TRAPS +
+ * MAX_PROJECTILES), aucun n'est donc caché à un invité. Au pire, 12 karts : 872 octets.
+ */
+export const NET_MAX_PROJECTILES = 56;
 /** Réconciliation : écart ignoré sous NET_RECONCILE_MIN (m), lissé sur NET_SMOOTH_TIME, replacé d'un coup au-delà de NET_SNAP_DIST. */
 export const NET_RECONCILE_MIN = 0.5;
 export const NET_SMOOTH_TIME = 0.1;

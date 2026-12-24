@@ -695,7 +695,7 @@ L'horloge du navigateur avance par pas de 0,1 ms : la seconde ligne ne distingue
 
 # Jusqu'à 12 karts (24/12/2026)
 
-La course normale reste à 8 (`RACE_RACERS`). Le moteur accepte 12 karts (`RACE_MAX_RACERS`), pour un futur salon de plus de 8 joueurs.
+La course normale reste à 8 (`RACE_RACERS`). Le moteur accepte 12 karts (`RACE_MAX_RACERS`), atteints dans un salon en ligne de plus de 8 joueurs.
 Essai : `await __game.startRace({ bots: 11 })`.
 
 ## Mesure
@@ -728,7 +728,7 @@ Les écarts d'une image sont souvent dans la dispersion ; ceux d'un pas de simul
 Deux pas par image à 60 Hz : l'hôte à 12 dépense 0,3 ms par image au processeur ×6, autant qu'une course actuelle à 8 avec IA.
 
 ## Débit de l'hôte (calcul, non mesuré)
-Instantané = 16 + 34 × karts + 8 × dangers (16 au plus), 30 fois par seconde et par invité, plus environ 93 octets d'en-têtes (IP, UDP, DTLS, SCTP).
+Instantané = 16 + 34 × karts + 8 × dangers (56 au plus, soit 872 o à 12 karts), 30 fois par seconde et par invité, plus environ 93 octets d'en-têtes (IP, UDP, DTLS, SCTP).
 
 | | 8 joueurs | 10 joueurs | 12 joueurs |
 |---|---|---|---|

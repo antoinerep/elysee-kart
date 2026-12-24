@@ -10,6 +10,7 @@ import { initLang } from '../../src/i18n/load';
 import { announcementSubtitle, bubbleText, isRealQuote, quoted, spokenSubtitle, subtitleText } from '../../src/i18n/lines';
 import { eventLabel } from '../../src/i18n/labels';
 import { playerName, roomName, wireText } from '../../src/i18n/wire';
+import { ROOM_TEXT } from '../../src/net/NetSession';
 import { generateRoomName } from '../../src/net/lobbyAnnounce';
 import { GENERIC_EMOTES } from '../../src/net/emotes';
 import { TEAM_LOBBY_TEXTS, provisionalLine } from '../../src/ui/teamTexts';
@@ -237,6 +238,8 @@ describe('identifiants échangés → texte affiché', () => {
     expect(wireText('Léa a quitté le salon (délai dépassé)')).toBe('Léa has left the room (timed out)');
     expect(wireText('Député·e n°12 est de retour et reprend le volant')).toBe('MP 12 is back and takes the wheel again');
     expect(wireText('Salon complet (8 députés maximum).')).toBe('Room full (8 members at most).');
+    expect(wireText(ROOM_TEXT.teamsFull(8))).toBe('Room full: 8 players at most in Coalitions mode.');
+    expect(wireText(ROOM_TEXT.teamsTooMany(8, 9))).toBe('Coalitions mode unavailable: 8 players at most, and there are 9 of you.');
     for (const s of [TEAM_LOBBY_TEXTS.swapped, TEAM_LOBBY_TEXTS.toAuto]) expect(wireText(s)).toMatch(/^Side full: /);
     expect(wireText(`Dissolution ! Le Président de séance a quitté la partie. ${provisionalLine(12, 24)}`)).toBe('Parliament dissolved! The host has left the game. Provisional score: ‹ Left 12 – 24 Right ›, neither side is declared the winner.');
     expect(wireText('texte inconnu')).toBe('texte inconnu');

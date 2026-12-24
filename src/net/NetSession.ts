@@ -14,7 +14,6 @@ import {
   NET_TICK_STEPS,
   NET_HOST_GRACE,
   NET_LOCAL_PLAYERS_MAX,
-  NET_MAX_HUMANS,
   NET_NAME_MAX,
   NET_PAUSE_MAX,
   NET_PING_INTERVAL,
@@ -26,12 +25,11 @@ import {
   NET_START_DELAY,
   NET_STALL_MIN,
   NET_TIMEOUT,
-  RACE_RACERS,
 } from '../physics/tuning';
 import { MSG_INPUT, MSG_JSON, MSG_PING, MSG_PONG, MSG_SNAPSHOT, decodeJson, encodeJson, encodePing, encodePong, msgType } from './protocol';
 import { ClockSync } from './clock';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
-import { canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, seatCount, takenChars, type SeatDuo } from './seats';
+import { botsFor, canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, roomLimit, seatCount, takenChars, type SeatDuo } from './seats';
 import { chooseTeam, driverOpen, enterTeams, fitPlace, lobbyPlaces, parseLineup, parseMode, parseTeam, type NetMode, type TeamPlace } from './teamLobby';
 import { PAUSE_TEXT, PauseRules, type PauseRefusal, type PauseView, type ResumeReason } from './pause';
 import { EmoteLimiter, emoteSpoken, emoteText } from './emotes';
@@ -121,6 +119,8 @@ export interface LobbyState {
   players: LobbyPlayer[];
   settings: LobbySettings;
   inRace: boolean;
+  /** Places du salon (`roomLimit`), décidées par l'hôte. */
+  max: number;
 }
 
 
@@ -141,6 +141,13 @@ const TEXT = {
   guestBack: (name: string): string => `${name} est de retour et reprend le volant`,
   youAreBack: 'Vous revoilà : à vous le volant !',
   tooLate: 'Trop tard pour reprendre le volant : un stagiaire finit votre course',
+} as const;
+
+/** Refus liés au nombre de places (textes traduits par `src/i18n/wire.ts`). */
+export const ROOM_TEXT = {
+  full: (max: number): string => `Salon complet (${max} députés maximum).`,
+  teamsFull: (max: number): string => `Salon complet : ${max} joueurs maximum en mode Coalitions.`,
+  teamsTooMany: (max: number, n: number): string => `Mode Coalitions impossible : ${max} joueurs maximum, vous êtes ${n}.`,
 } as const;
 
 type Json = { t?: unknown; [k: string]: unknown };
@@ -290,7 +297,7 @@ export class NetSession {
     this.transport = transport;
     this.myName = sanitizeName(name);
     this.wantedChar = charId;
-    this.state = { v: NET_PROTOCOL_VERSION, hostId: '', players: [], settings: { ...settings }, inRace: false };
+    this.state = { v: NET_PROTOCOL_VERSION, hostId: '', players: [], settings: { ...settings }, inRace: false, max: this.roomMax(settings.mode) };
   }
 
   /** Id réseau local (peut changer côté invité quand la stratégie de secours l'emporte). */
@@ -336,6 +343,9 @@ export class NetSession {
     this.game.onNetFrame = (ms, budget) => this.lag.frame(ms, budget);
     window.addEventListener('keydown', this.emoteKeys);
   }
+
+  /** Hôte sur téléphone ou tablette : salon plus petit. Lu une fois, la limite ne change pas sous les joueurs. */
+  private readonly phoneHost = shouldUseMobile();
 
   /** Puissance de ce poste, revue après chaque course. */
   private get power(): DevicePower {
@@ -515,8 +525,8 @@ export class NetSession {
           this.sendPause(id); // il s'est peut-être mis (ou remis) à jour pendant une coupure
           return;
         }
-        if (seatCount(players) >= NET_MAX_HUMANS) {
-          this.sendJson(id, { t: 'refused', reason: `Salon complet (${NET_MAX_HUMANS} députés maximum).` });
+        if (seatCount(players) >= this.maxSeats) {
+          this.sendJson(id, { t: 'refused', reason: (this.mode === 'teams' ? ROOM_TEXT.teamsFull : ROOM_TEXT.full)(this.maxSeats) });
           return;
         }
         // Encore dans la course en cours : c'est un retour, pas une arrivée.
@@ -532,7 +542,7 @@ export class NetSession {
         players.push(pl);
         const duo = gone ? (gone.duo ?? null) : parseDuo(m.duo);
         if (duo) {
-          if (canAddDuo(players, id)) this.applyDuo(pl, duo);
+          if (canAddDuo(players, id, this.maxSeats)) this.applyDuo(pl, duo);
           else this.sendJson(id, { t: 'notice', text: 'Salon presque complet : pas de place pour un 2e joueur sur votre poste.' });
         }
         this.broadcastState();
@@ -557,7 +567,7 @@ export class NetSession {
       case 'duo': {
         if (!me || this.state.inRace) return;
         const duo = m.on === true ? parseDuo(m.duo) : null;
-        if (duo && !canAddDuo(players, id)) this.sendJson(id, { t: 'notice', text: 'Salon complet : pas de place pour un 2e joueur sur votre poste.' });
+        if (duo && !canAddDuo(players, id, this.maxSeats)) this.sendJson(id, { t: 'notice', text: 'Salon complet : pas de place pour un 2e joueur sur votre poste.' });
         else this.applyDuo(me, duo);
         this.broadcastState();
         return;
@@ -637,7 +647,7 @@ export class NetSession {
     this.sendJson(null, { t: 'lobby', s: this.state });
     this.onState(this.state);
     if (this.directory) {
-      const key = `${seatCount(this.state.players)}|${this.state.inRace}|${this.state.settings.trackId}`;
+      const key = this.announceKey;
       if (key !== this.announced) {
         this.announced = key;
         this.directory.refresh();
@@ -646,6 +656,11 @@ export class NetSession {
   }
 
   /* ───────────────────────── Liste publique ───────────────────────── */
+
+  /** Ce qui, en changeant, demande une nouvelle annonce. */
+  private get announceKey(): string {
+    return `${this.seats}/${this.maxSeats}|${this.state.inRace}|${this.state.settings.trackId}`;
+  }
 
   /** Annonce de ce salon (liste blanche de champs, nom généré). */
   publicInfo(): RoomAnnouncement {
@@ -657,8 +672,8 @@ export class NetSession {
       host: host?.char ?? '',
       track: parseVariantTrackId(this.state.settings.trackId).trackId, // annonce publique : la ville seule
       // Places occupées (un poste à 2 joueurs compte pour 2).
-      players: Math.max(1, Math.min(NET_MAX_HUMANS, seatCount(this.state.players))),
-      max: NET_MAX_HUMANS,
+      players: Math.max(1, Math.min(this.maxSeats, seatCount(this.state.players))),
+      max: this.maxSeats,
       state: this.state.inRace ? 'racing' : 'lobby',
       build: LOBBY_BUILD,
     };
@@ -669,7 +684,7 @@ export class NetSession {
     if (!this.isHost || this.closed) return;
     this.directory = directory;
     this.roomName = name;
-    this.announced = `${seatCount(this.state.players)}|${this.state.inRace}|${this.state.settings.trackId}`;
+    this.announced = this.announceKey;
     this.addLog(`Salon public « ${name} »`);
     directory.announce(() => this.publicInfo());
   }
@@ -684,7 +699,9 @@ export class NetSession {
     if (!this.isHost) return;
     const before = this.mode;
     const city = this.city;
+    if (p.mode === 'teams' && this.teamsBlocked()) p = { ...p, mode: before };
     Object.assign(this.state.settings, p);
+    this.state.max = this.roomMax(this.mode);
     this.launchWait = 0; // réglages changés pendant l'attente : l'hôte relance
     // Nouvelle ville : chaque poste qui sait le dire annoncera quand il l'a.
     if (this.city !== city) for (const id of this.cityLoaded.keys()) this.cityLoaded.set(id, false);
@@ -704,6 +721,23 @@ export class NetSession {
   /** Mode du salon ; une valeur inconnue est une course normale. */
   get mode(): NetMode {
     return parseMode(this.state.settings.mode);
+  }
+
+  /** Places du salon (un poste à 2 joueurs en prend 2). */
+  get maxSeats(): number {
+    return this.state.max;
+  }
+
+  private roomMax(mode: NetMode | undefined): number {
+    return roomLimit(mode === 'teams', this.phoneHost);
+  }
+
+  /** Hôte : trop de joueurs pour les Coalitions ? Il en est prévenu. */
+  private teamsBlocked(): boolean {
+    const max = this.roomMax('teams');
+    if (this.seats <= max) return false;
+    this.tell(ROOM_TEXT.teamsTooMany(max, this.seats));
+    return true;
   }
 
   /** Hôte : message à un poste du salon (le sien compris). */
@@ -828,7 +862,7 @@ export class NetSession {
 
   /** « Ouvrir la séance » : construit la course, l'envoie à tous et démarre les feux dans NET_START_DELAY s. */
   launch(): boolean {
-    if (!this.canLaunch()) return false;
+    if (!this.canLaunch() || (this.mode === 'teams' && this.teamsBlocked())) return false;
     if (!this.waitForCity()) this.startRace();
     return true;
   }
@@ -836,9 +870,9 @@ export class NetSession {
   private startRace(): void {
     const s = this.state.settings;
     // Places dans l'ordre des ids globaux : hôte (J1, J2), puis chaque invité (J1, J2).
-    const seats = expandSeats(this.state.players, RACE_RACERS);
+    const seats = expandSeats(this.state.players, this.maxSeats);
     const teams = this.mode === 'teams';
-    const bots = s.bots || teams ? RACE_RACERS - seats.length : 0;
+    const bots = botsFor(seats.length, s.bots || teams);
     const seed = Math.floor(Math.random() * 1e9);
     const startAt = this.now() + NET_START_DELAY * 1000;
     const self = this.selfId;
@@ -1125,6 +1159,7 @@ export class NetSession {
       const wasInRace = this.state.inRace;
       this.state = s;
       s.settings.mode = parseMode(s.settings.mode);
+      if (!Number.isInteger(s.max)) s.max = roomLimit(s.settings.mode === 'teams', false);
       for (const p of s.players) {
         p.team = parseTeam(p.team);
         if (p.duo) p.duo.team = parseTeam(p.duo.team);
@@ -1334,7 +1369,7 @@ export class NetSession {
     if (this.isHost) {
       const me = this.me;
       if (!me || this.state.inRace) return;
-      if (this.wantDuo && !canAddDuo(this.state.players, me.id)) {
+      if (this.wantDuo && !canAddDuo(this.state.players, me.id, this.maxSeats)) {
         this.wantDuo = null;
         this.game.notify('Salon complet : pas de place pour un 2e joueur.');
         this.onNotice('Salon complet : pas de place pour un 2e joueur.');
@@ -1567,6 +1602,7 @@ export class NetSession {
       players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host, team: p.team ?? 'auto', duo: p.duo ? { name: p.duo.name, char: p.duo.char, team: p.duo.team ?? 'auto' } : null })),
       mode: this.mode,
       seats: this.seats,
+      maxSeats: this.maxSeats,
       localPlayers: this.driver ? this.driver.localCount : this.me?.duo ? 2 : 1,
       myGlobals: this.isHost ? (this.driver ? Array.from({ length: this.driver.localCount }, (_, i) => i) : []) : this.myGlobals.slice(),
       returnIn: this.returnIn,
