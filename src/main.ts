@@ -263,6 +263,8 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
 }));
 
 const game = new Game(app, hudRoot, { tracks, kit, hazards });
+/** Navigateur piloté (tests) : départs immédiats. `?alademande=1` garde le vrai chargement. */
+game.instantStart = navigator.webdriver && !new URLSearchParams(location.search).has('alademande');
 attachGlideAudio(game); // sons du vol plané
 attachOrchestraAudio(game); // orchestre de rue (Paris en grève)
 const mobile = setupMobile(game); // avant game.run() : la qualité s'applique avant la 1re compilation des matériaux
@@ -597,8 +599,7 @@ const api: GameDebugApi = {
 game.run();
 document.getElementById('splash')?.remove();
 
-const query = new URLSearchParams(location.search);
-if (navigator.webdriver && !query.has('alademande')) {
+if (game.instantStart) {
   // Navigateur piloté (tests e2e) : villes et modes chargés d'avance, `__game.startRace` et l'Atelier répondent sans
   // attente. `?alademande=1` garde le vrai chargement.
   void Promise.all([game.loadEverything(), lobbyChunk.load()]).then(() => {

@@ -88,9 +88,11 @@ import { cullShadowInstances } from '../render/ShadowCull';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
+import { TrackAhead, runSteps, type Steps } from './TrackAhead';
+import { LoadingScreen } from '../ui/LoadingScreen';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
 import { SpeedLines, boostLevel } from '../fx/SpeedLines';
-import { warmupShaders } from '../render/warmup';
+import { warmupShaders, warmupShadersAsync } from '../render/warmup';
 import type { BattleMode } from '../battle/BattleMode';
 import type { ArenaTrack } from '../battle/arena';
 import { ARENA_ID, BATTLE_FAKE_LAPS, BATTLE_OUT_OPACITY } from '../battle/battleTuning';
@@ -192,6 +194,14 @@ const workshopChunk = lazy(() => import('../ui/Workshop'));
 const backupChunk = lazy(() => import('../ui/BackupPanel'));
 /** Une ville survolée dans la liste n'est téléchargée que si la sélection s'y arrête (ms). */
 const CITY_PREFETCH_MS = 350;
+/** Salon en ligne : le circuit est construit d'avance après ce délai sans action (s) — la construction bloque la page. */
+const AHEAD_IDLE_S = 1.5;
+/** Attente prévue (ms) à partir de laquelle un départ montre l'écran de chargement ; en dessous, il est immédiat. */
+const LOADING_MIN_MS = 300;
+/** Écran de chargement : images attendues au plus avant de découvrir la course (téléphone en portrait : rien n'est dessiné). */
+const FIRST_IMAGE_TRIES = 12;
+/** Circuit d'essai : trop léger pour renseigner sur la durée de construction d'une ville. */
+const TEST_TRACK = 'test';
 
 installCheaperShadows(); // avant toute compilation de matériau
 
@@ -401,6 +411,25 @@ export class Game {
   private backup: BackupPanel | null = null;
   /** Attente et préchargement des villes et des modes. */
   readonly gate: ChunkGate;
+  /** Départ d'une course : écran de chargement et circuit construit d'avance (un au plus). */
+  readonly loading: LoadingScreen;
+  readonly ahead = new TrackAhead<TrackData>(
+    (id) => this.buildSteps(id),
+    (made) => releaseTrack(made.root, [this.scene, ...[...this.trackCache.values()].map((x) => x.root)]),
+  );
+  /** Navigateur piloté : `startRace` construit tout d'une traite, sans écran de chargement (`main.ts`). */
+  instantStart = false;
+  /** Circuit du salon en ligne, à construire dès que rien ne bouge ; null = aucun. */
+  private planned: string | null = null;
+  /** Départ en cours derrière l'écran de chargement : son numéro, et peut-on encore y renoncer. */
+  private entry = 0;
+  private canLeaveEntry = false;
+  /** Course construite, shaders en compilation : ni calcul ni dessin. */
+  private preparing = false;
+  private lateWarmup = false;
+  /** Durées mesurées sur cet appareil (ms) : construction de la dernière ville, puis de la dernière course. */
+  private trackMs = Infinity;
+  private raceMs = Infinity;
   private prefetchTimer = 0;
   private workshopReturn: 'title' | 'character' = 'title';
   /** Moteurs des bots pour l'audio (tableau stable, mis à jour en place). */
@@ -499,6 +528,7 @@ export class Game {
       this.input.clearEdges();
       if (!open && this.mode === 'menu') this.menus.refocus();
     };
+    this.loading = new LoadingScreen(hudRoot);
     this.minimap = new Minimap(hudRoot);
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
@@ -749,7 +779,7 @@ export class Game {
   openWorkshop(editId: string | null = null): void | Promise<void> {
     if (this.mode !== 'menu') return;
     const w = this.workshop;
-    if (!w) return this.whenLoaded([{ loaded: false, load: () => this.loadWorkshop() }], t('load.mode'), () => this.openWorkshop(editId)).then(() => undefined);
+    if (!w) return this.whenLoaded([{ loaded: false, load: () => this.loadWorkshop() }], t('load.mode'), () => void this.openWorkshop(editId)).then(() => undefined);
     this.workshopReturn = this.menus.screen === 'character' ? 'character' : 'title';
     this.menus.show(null);
     w.show(editId);
@@ -796,6 +826,146 @@ export class Game {
     this.gate.prefetch(this.cityOf(id));
   }
 
+  /** Salon en ligne : circuit probable, construit dès que l'écran est immobile ; null : plus rien d'avance. */
+  planTrack(id: string | null): void {
+    this.planned = id;
+    if (this.loading.open) return; // départ en cours : il s'en sert
+    if (id === null || this.ahead.id !== this.trackKey(id)) this.ahead.want(null);
+  }
+
+  /** Image fixe à l'écran et joueur sans action : une étape de construction, puis plus rien. */
+  private buildAhead(): void {
+    const id = this.planned;
+    if (id === null || this.loading.open || this.loop.idle < AHEAD_IDLE_S || !this.cityReady(id)) return;
+    const key = this.trackKey(id);
+    if (this.trackCache.has(key)) return;
+    this.ahead.want(key);
+    try {
+      this.ahead.step();
+    } catch (err) {
+      this.planned = null; // le départ réessaiera et montrera l'erreur
+      console.warn('Circuit non construit d’avance', err);
+    }
+  }
+
+  /** L'attente se verra (circuit à construire, ou appareil lent). Avant toute mesure : oui. */
+  private slowStart(id: string): boolean {
+    return (this.isBuilt(this.trackKey(id)) ? 0 : this.trackMs) + this.raceMs > LOADING_MIN_MS;
+  }
+
+  private isBuilt(key: string): boolean {
+    return this.trackCache.has(key) || (this.ahead.id === key && this.ahead.value !== null);
+  }
+
+  private cityLabel(id: string): string {
+    const base = parseVariantTrackId(id).trackId;
+    return this.deps.tracks.find((x) => x.id === base)?.city ?? '';
+  }
+
+  /** Affiche l'écran de chargement puis construit le circuit. Faux : départ abandonné entre-temps. */
+  private async buildBehind(id: string, still: () => boolean): Promise<boolean> {
+    const key = this.trackKey(id);
+    const built = this.isBuilt(key);
+    this.loading.show(this.cityLabel(id), built ? 'race' : 'track');
+    if (!built) {
+      await this.loading.painted();
+      if (!still()) return false;
+      this.ahead.want(key);
+      while (!this.ahead.step()) {
+        await new Promise((r) => setTimeout(r, 0)); // Échap, départ en ligne…
+        if (!still()) return false;
+      }
+      this.loading.at('race');
+    }
+    await this.loading.painted();
+    return still();
+  }
+
+  /**
+   * Départ avec écran de chargement : circuit, course, puis compilation des shaders sans bloquer la page. La course ne
+   * démarre qu'ensuite. Vrai une fois lancée ; faux si le joueur y a renoncé ou est parti ailleurs.
+   */
+  private async enter(id: string, o: StartRaceOptions): Promise<boolean> {
+    const entry = ++this.entry;
+    const { mode, race } = this;
+    const screen = this.menus.screen;
+    this.canLeaveEntry = !o.grandPrix;
+    try {
+      const still = (): boolean => entry === this.entry && this.mode === mode && this.menus.screen === screen && this.race === race && !this.net;
+      if (!(await this.buildBehind(id, still))) {
+        if (this.planned === null) this.ahead.want(null);
+        return false;
+      }
+      this.canLeaveEntry = false;
+      this.lateWarmup = true;
+      try {
+        this.launchRace(o);
+      } finally {
+        this.lateWarmup = false;
+      }
+      const started = this.race;
+      const mine = (): boolean => entry === this.entry && this.race === started;
+      this.preparing = true;
+      try {
+        this.loading.at('image');
+        const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
+        this.raceMs += await warmupShadersAsync(this.renderer, this.scene, this.cameraRig.camera, models, mine);
+      } finally {
+        if (mine()) {
+          this.preparing = false;
+          this.lastTime = -1; // le temps du chargement ne compte pas
+          this.input.clearEdges();
+        }
+      }
+      if (!mine()) return false;
+      await this.firstImage(mine);
+      return true;
+    } finally {
+      if (entry === this.entry) this.loading.hide();
+    }
+  }
+
+  /** Attend que la boucle ait dessiné la course, pour ne pas découvrir l'image d'avant. */
+  private async firstImage(still: () => boolean): Promise<void> {
+    const { drawn } = this.frameCount;
+    for (let i = 0; i < FIRST_IMAGE_TRIES && still(); i++) {
+      await this.loading.painted();
+      if (this.frameCount.drawn > drawn) return;
+    }
+  }
+
+  /** Abandonne le départ en cours. */
+  private dropEntry(): void {
+    this.entry++;
+    this.preparing = this.canLeaveEntry = false;
+    this.loading.hide();
+  }
+
+  /**
+   * En ligne : construit le circuit derrière l'écran de chargement avant `startNetRace`. null : rien à attendre. L'écran
+   * reste jusqu'à la première image de la course, ou se ferme si elle n'est finalement pas lancée.
+   */
+  prepareTrack(id: string): Promise<boolean> | null {
+    if (this.instantStart || this.mode !== 'menu' || !this.slowStart(id)) return null;
+    this.gate.cancel();
+    this.dropEntry();
+    const entry = this.entry;
+    const run = async (): Promise<boolean> => {
+      let ok = false;
+      try {
+        ok = await this.buildBehind(id, () => entry === this.entry);
+      } finally {
+        // Après la suite de la promesse, où la session lance la course.
+        window.setTimeout(() => {
+          const mine = (): boolean => entry === this.entry;
+          void (this.net ? this.firstImage(mine) : Promise.resolve()).then(() => mine() && this.loading.hide());
+        }, 0);
+      }
+      return ok;
+    };
+    return run();
+  }
+
   /** Tests : tout charger d'avance, pour que `startRace` et l'Atelier répondent sans attente. */
   async loadEverything(): Promise<void> {
     await Promise.all([this.loadKit(), battleChunk.load(), this.loadWorkshop(), ...this.deps.tracks.map((x) => x.load?.())]);
@@ -809,13 +979,12 @@ export class Game {
   }
 
   /** Attend `parts` puis lance `run`, sauf si le joueur est parti ailleurs entre-temps. */
-  private async whenLoaded(parts: readonly Chunk[], label: string, run: () => void): Promise<boolean> {
+  private async whenLoaded(parts: readonly Chunk[], label: string, run: () => void | Promise<boolean>): Promise<boolean> {
     const { mode } = this;
     const screen = this.menus.screen;
     const race = this.race;
     const ok = await this.gate.wait(parts, label, () => this.mode === mode && this.menus.screen === screen && this.race === race && !this.net);
-    if (ok) run();
-    return ok;
+    return ok && (await run()) !== false;
   }
 
   /** Kart du joueur (racer 0). */
@@ -928,7 +1097,7 @@ export class Game {
   }
 
   /** Données jetées après l'envoi à la carte graphique (`trackMemory.ts`), et de quoi les refaire. */
-  private readonly trackCopies = new WeakMap<TrackData, { list: Freeable; build: () => TrackData }>();
+  private readonly trackCopies = new WeakMap<TrackData, { list: Freeable; build: () => Steps<TrackData> }>();
 
   /**
    * Contexte graphique rendu après une perte : les circuits gardés d'avance sont oubliés, le circuit affiché est
@@ -937,11 +1106,12 @@ export class Game {
   restoreTrack(): boolean {
     this.kartBatch?.restore();
     trimFaceAtlases();
+    this.ahead.want(null);
     this.forgetTracks(1);
     const copy = this.trackCopies.get(this.track);
     if (!copy) return true; // arène : rien n'a été jeté
     try {
-      const fresh = copy.build();
+      const fresh = runSteps(copy.build());
       const ok = refill(copy.list, freeable(fresh.root));
       releaseTrack(fresh.root, [this.scene]);
       return ok;
@@ -957,23 +1127,43 @@ export class Game {
       this.trackCache.set(id, cached);
       return cached;
     }
-    // Variantes (agent-track-artist) : identifiant composite `lyon:mirror` → circuit `lyon`, variante `mirror`.
+    const key = this.trackKey(id);
+    const tr = this.ahead.take(key) ?? runSteps(this.buildSteps(key));
+    this.trackCache.set(key, tr);
+    this.trackId = key;
+    return tr;
+  }
+
+  /** Circuit livré correspondant à `id`, à défaut le premier disponible. */
+  private trackEntry(id: string): TrackProvider {
+    const base = parseVariantTrackId(id).trackId;
+    const entry = this.deps.tracks.find((t) => t.id === base && t.create) ?? this.deps.tracks.find((t) => t.create);
+    if (!entry) throw new Error('Aucun circuit disponible');
+    return entry;
+  }
+
+  /** Clé du cache : identifiant composite `lyon:mirror` → circuit `lyon`, variante `mirror`. */
+  private trackKey(id: string): string {
     const pv = parseVariantTrackId(id);
-    const entry = this.deps.tracks.find((t) => t.id === pv.trackId && t.create) ?? this.deps.tracks.find((t) => t.create);
-    if (!entry || !entry.create) throw new Error('Aucun circuit disponible');
-    const key = entry.id === pv.trackId ? variantTrackId(entry.id, pv.variant) : entry.id;
-    const create = entry.create;
-    const build = (): TrackData => {
-      const t = create(key === entry.id ? undefined : { variant: pv.variant });
+    const entry = this.trackEntry(id);
+    return entry.id === pv.trackId ? variantTrackId(entry.id, pv.variant) : entry.id;
+  }
+
+  /** Construit le circuit `key`, sans rien changer à celui qui est affiché. */
+  private *buildSteps(key: string): Steps<TrackData> {
+    const entry = this.trackEntry(key);
+    const t0 = performance.now();
+    const build = function* (): Steps<TrackData> {
+      const t = entry.create!(key === entry.id ? undefined : { variant: parseVariantTrackId(key).variant });
+      yield;
       // Perf : un matériau partagé entre variantes de shader (Mesh / InstancedMesh…) change de programme à chaque draw.
       splitSharedMaterials(t.root);
       if (shouldUseMobile()) shrinkTextures(t.root);
       return t;
     };
-    const tr = build();
+    const tr = yield* build();
     this.trackCopies.set(tr, { list: freeAfterUpload(tr.root), build });
-    this.trackCache.set(key, tr);
-    this.trackId = key;
+    if (key !== TEST_TRACK) this.trackMs = performance.now() - t0;
     return tr;
   }
 
@@ -1006,6 +1196,7 @@ export class Game {
       if (!old) continue;
       const alive: THREE.Object3D[] = [this.scene];
       for (const t of this.trackCache.values()) alive.push(t.root);
+      if (this.ahead.value) alive.push(this.ahead.value.root);
       releaseTrack(old.root, alive);
       this.minimap.forget(old);
       if (old === this.battleArena) this.battleArena = null;
@@ -1073,6 +1264,7 @@ export class Game {
   }
 
   private buildRace(opts: RaceOptions, itemFactory?: ItemSystemFactory): void {
+    const t0 = performance.now();
     if (!opts.rules) this.endBattle();
     this.camFollow[0] = 0;
     this.camFollow[1] = 1;
@@ -1213,10 +1405,12 @@ export class Game {
     // puis préchauffage des shaders (objets masqués, karts estompés) → pas de saccade à la 1re apparition.
     optimizeRenderPasses(this.scene);
     cullShadowInstances(this.scene);
-    warmupShaders(this.renderer, this.scene, this.cameraRig.camera, models);
+    if (!this.lateWarmup) warmupShaders(this.renderer, this.scene, this.cameraRig.camera, models);
     // Mémoire : les visages de la course sont dans leur texture commune, l'aperçu des menus est fermé.
     trimFaceAtlases();
-    if (!opts.demo) this.preview.sleep();
+    if (opts.demo) return;
+    this.preview.sleep();
+    this.raceMs = performance.now() - t0;
   }
 
   private sfx(type: AudioEventType, level?: number): void {
@@ -1234,13 +1428,22 @@ export class Game {
     const id = battle ? 'test' : (o.timeTrial?.friendGhost?.trackId ?? o.trackId ?? this.trackId);
     const parts = this.missing(id);
     if (battle && !battleChunk.value) parts.push({ loaded: false, load: () => battleChunk.load() });
-    if (parts.length > 0) return this.whenLoaded(parts, this.loadingText(id), () => void this.startRace(o));
+    if (parts.length > 0) return this.whenLoaded(parts, this.loadingText(id), () => this.startRace(o));
     this.gate.cancel();
-    this.checkBattery();
+    this.dropEntry();
     if (battle) {
+      this.checkBattery();
       this.startBattle(o);
       return;
     }
+    const key = o.timeTrial?.friendGhost || !o.trackId ? id : variantTrackId(id, o.variant);
+    if (!this.instantStart && !o.tutorial && this.slowStart(key)) return this.enter(key, o);
+    this.launchRace(o);
+  }
+
+  /** Construit et lance la course, d'une traite (tout est déjà téléchargé). */
+  private launchRace(o: StartRaceOptions): void {
+    this.checkBattery();
     if (!o.grandPrix) this.gp.detach();
     if (!o.tutorial) this.tutorial.stop();
     const tt = o.timeTrial ?? null;
@@ -1385,6 +1588,7 @@ export class Game {
    */
   startNetRace(opts: RaceOptions, trackId: string, makeDriver: (race: RaceManager) => NetRaceDriver, localPlayers = 1, records = true): void {
     this.gate.cancel();
+    this.preparing = false;
     this.gp.detach();
     this.tutorial.stop();
     this.disposeNet();
@@ -1699,6 +1903,7 @@ export class Game {
   /** Retour aux menus (sélection du pilote) avec une course de démo derrière. */
   toMenu(): void {
     this.gate.cancel();
+    this.dropEntry();
     if (this.mode === 'race' && this.started && !this.tutorial.active && !(this.race.racers[0]?.finished ?? true) && !this.battle?.resultsOpen) track('race_quit', { mode: this.playMode });
     this.tutorial.stop();
     const fromGp = this.gp.detach();
@@ -1786,6 +1991,7 @@ export class Game {
 
   /** Course en cours, sans tableau, panneau ni spectateur par-dessus : la touche pause a un sens. */
   private canPause(): boolean {
+    if (this.loading.open) return false;
     return this.mode === 'race' && this.netWatch === null && !this.tutorial.endOpen && !this.hud.resultsOpen && !this.battle?.resultsOpen && !this.gp.overlayOpen && !this.audioSettings.open && !this.graphicsSettings.open && !this.a11ySettings.open && !this.touchSettings.open && !this.settingsHub.open && !this.controls.open && !this.modalOpen();
   }
 
@@ -1989,6 +2195,10 @@ export class Game {
     const input = this.input;
     for (let a = input.nextMenuAction(); a !== null; a = input.nextMenuAction()) {
       this.activity.input(); // y compris à la manette, qui n'émet pas d'événement
+      if (this.loading.open) {
+        if (a === 'back' && this.canLeaveEntry) this.dropEntry();
+        continue;
+      }
       if (this.gate.open) {
         this.sfx(menuSound(a));
         this.gate.nav(a);
@@ -2105,7 +2315,7 @@ export class Game {
     s.onlinePaused = !s.menu && this.paused && this.net !== null; // pause refusée : menu par-dessus la course qui continue
     // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
     s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
-    s.covered = !!this.workshop?.open || !!this.backup?.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
+    s.covered = !!this.workshop?.open || !!this.backup?.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.loading.open || this.modalOpen();
     let lobby = false;
     for (const c of this.covers) if (c()) lobby = s.covered = true;
     s.watching = podium || (!s.menu && this.netWatch !== null);
@@ -2144,6 +2354,7 @@ export class Game {
     if (this.lastTime < 0) this.lastTime = now;
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
+    if (this.preparing) return;
     let dt = Math.min(rawDt, 0.1);
     if (rawDt > 0) {
       const inst = 1 / rawDt;
@@ -2213,6 +2424,7 @@ export class Game {
       this.updateAudio(dt, false);
       this.renderPreviews(dt, plan);
       if (plan.draw) this.drawScene();
+      else this.buildAhead();
       return;
     }
 

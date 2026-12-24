@@ -105,3 +105,86 @@ test('hors ligne après la première visite : toutes les villes', async ({ conte
   await racing(page, 'marseille');
   expect(w.errors).toEqual([]);
 });
+
+test.describe('écran de chargement', () => {
+  const open = async (page: Page, query = '&nosw=1&mobile=1'): Promise<void> => {
+    await page.goto('/?alademande=1' + query);
+    await ready(page);
+    await page.evaluate(() => window.__game!.game.loadEverything());
+  };
+  const loading = (page: Page) => page.getByTestId('race-loading');
+  const settled = (page: Page, id: string): Promise<unknown> =>
+    page.waitForFunction((k) => window.__game!.game.trackId === k && !window.__game!.game.loading.open && window.__game!.race.phase === 'countdown', id, { timeout: 30_000 });
+  /** Circuits en mémoire : gardés et d'avance. */
+  const kept = (page: Page): Promise<[number, string | null]> =>
+    page.evaluate(() => {
+      const g = window.__game!.game;
+      return [(g as unknown as { trackCache: Map<string, unknown> }).trackCache.size, g.ahead.value && g.ahead.id];
+    });
+
+  test('ville, étapes, puis décompte entier ; mêmes départs à la suite, rejouer compris', async ({ page }) => {
+    test.setTimeout(120_000);
+    const w = watch(page);
+    await open(page);
+    for (const [trackId, name] of [['paris', 'Paris'], ['lille', 'Lille'], ['berlin', 'Berlin']]) {
+      await pick(page, trackId);
+      await expect(loading(page)).toContainText(name);
+      await settled(page, trackId);
+      expect(await page.evaluate(() => window.__game!.race.raceTime)).toBeLessThan(-2);
+      expect(await kept(page)).toEqual([1, null]);
+      expect(await page.evaluate(() => window.__game!.stats.drawCalls)).toBeGreaterThan(20);
+      expect(await page.evaluate(() => (window.__game!.game as unknown as { models: { opacity: number }[] }).models.every((m) => m.opacity === 1))).toBe(true);
+    }
+    await page.evaluate(() => window.__game!.game.restartRace());
+    await settled(page, 'berlin');
+    await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 20_000 });
+    expect(w.errors).toEqual([]);
+  });
+
+  test('Échap y renonce ; la course suivante part normalement', async ({ page }) => {
+    const w = watch(page);
+    await open(page);
+    // Même tâche : l'appui arrive avant la construction.
+    expect(
+      await page.evaluate(async () => {
+        const g = window.__game!.game;
+        const p = g.startRace({ trackId: 'rome' });
+        const shown = g.loading.open;
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+        return [shown, await p, g.loading.open, g.mode, g.ahead.id];
+      }),
+    ).toEqual([true, false, false, 'menu', null]);
+    await pick(page, 'lille');
+    await settled(page, 'lille');
+    expect(w.errors).toEqual([]);
+  });
+
+  test('salon : circuit construit d’avance une fois l’écran immobile, un seul, puis plus rien', async ({ page }) => {
+    test.setTimeout(90_000);
+    const w = watch(page);
+    await open(page, '&nosw=1&net=loopback&mobile=1');
+    await page.evaluate(async () => {
+      window.__game!.game.menus.onOnline!();
+      await new Promise((r) => setTimeout(r, 500));
+      await window.__game!.lobby.create();
+      window.__game!.lobby.session!.setSettings({ trackId: 'berlin' });
+    });
+    const ahead = (id: string): Promise<unknown> => page.waitForFunction((k) => window.__game!.game.ahead.value !== null && window.__game!.game.ahead.id === k, id, { timeout: 20_000 });
+    await ahead('berlin');
+    await page.evaluate(() => window.__game!.lobby.session!.setSettings({ trackId: 'lille:braderie' }));
+    expect(await page.evaluate(() => window.__game!.game.ahead.value)).toBeNull();
+    await ahead('lille:braderie');
+    // Fini : la boucle ne construit plus rien et ne dessine pas.
+    const before = await page.evaluate(() => ({ ...window.__game!.game.frameCount }));
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => window.__game!.game.frameCount.drawn)).toBe(before.drawn);
+    expect(await kept(page)).toEqual([1, 'lille:braderie']);
+    await page.evaluate(() => window.__game!.lobby.session!.launch());
+    await settled(page, 'lille:braderie');
+    expect(await kept(page)).toEqual([1, null]);
+    await page.evaluate(() => window.__game!.lobby.leave());
+    await page.waitForTimeout(3000);
+    expect((await kept(page))[1]).toBeNull();
+    expect(w.errors).toEqual([]);
+  });
+});

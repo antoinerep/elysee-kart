@@ -59,6 +59,10 @@ export interface NetGameApi {
   /** Le code de la ville est-il là ? (absents : toujours) `show` : attente et échec affichés. */
   cityReady?(trackId: string): boolean;
   loadCity?(trackId: string, show?: boolean): Promise<boolean>;
+  /** Circuit probable : à construire d'avance quand rien ne bouge (null : aucun). */
+  planTrack?(trackId: string | null): void;
+  /** Construit le circuit derrière l'écran de chargement avant `startNetRace` ; null : prêt, partir tout de suite. */
+  prepareTrack?(trackId: string): Promise<boolean> | null;
   /** Quitte la course en ligne (retour aux menus, pilote réseau libéré). */
   toMenu(): void;
   notify(text: string): void;
@@ -976,6 +980,7 @@ export class NetSession {
         this.sendJson(this.hostPeer || null, { t: 'ready', v: ready });
       }
     }
+    this.game.planTrack?.(id);
     if (ready || this.cityLoading === city) return;
     this.cityLoading = city;
     void this.game.loadCity?.(id).then((ok) => {
@@ -994,12 +999,12 @@ export class NetSession {
 
   /** Départ demandé : part dès que chaque poste a la ville, ou après NET_CITY_WAIT s si l'hôte au moins l'a. */
   private launchIfReady(): void {
-    if (this.launchWait === 0 || this.state.inRace) return;
+    if (this.launchWait === 0 || this.state.inRace || this.building) return;
     const late = this.now() >= this.launchWait;
     if (!this.citiesReady() && !(late && (this.game.cityReady?.(this.state.settings.trackId) ?? true))) return;
     if (late) this.addLog('Départ sans attendre la ville de tous les postes');
     this.launchWait = 0;
-    this.startRace();
+    this.begin();
   }
 
   /** Vrai : la course attend une ville (elle partira toute seule). */
@@ -1022,8 +1027,27 @@ export class NetSession {
   /** « Ouvrir la séance » : construit la course, l'envoie à tous et démarre les feux dans NET_START_DELAY s. */
   launch(): boolean {
     if (!this.canLaunch() || (this.mode === 'teams' && this.teamsBlocked())) return false;
-    if (!this.waitForCity()) this.startRace();
+    if (!this.waitForCity()) this.begin();
     return true;
+  }
+
+  /** Hôte : son circuit se construit derrière l'écran de chargement. */
+  private building = false;
+
+  /** Construit d'abord le circuit de l'hôte : l'heure du départ, fixée par `startRace`, ne compte pas ce temps. */
+  private begin(): void {
+    const wait = this.game.prepareTrack?.(this.state.settings.trackId);
+    if (!wait) return this.startRace();
+    this.building = true;
+    this.launchWait = this.now() + NET_CITY_WAIT * 1000;
+    const done = (ok: boolean): void => {
+      const go = ok && this.launchWait > 0 && !this.closed; // 0 : réglages changés entre-temps
+      this.building = false;
+      this.launchWait = 0;
+      if (go) this.startRace();
+      else if (!this.closed) this.onState(this.state);
+    };
+    wait.then(done, () => done(false));
   }
 
   private startRace(): void {
@@ -1434,9 +1458,21 @@ export class NetSession {
     saveMemo({ code: this.code, key: this.resumeKey, hosts, at: Date.now(), name: me.name, char: me.char, duo: me.duo ? { name: me.duo.name, char: me.duo.char } : null, racing: this.inRaceLocal });
   }
 
-  private clientStart(m: Json): void {
-    if (this.game.cityReady && !this.game.cityReady(String(m.trackId))) {
+  /** `built` : le circuit vient d'être préparé. Reprise en pleine course (`now`) : sans détour, chaque instant compte. */
+  private clientStart(m: Json, built = false): void {
+    const id = String(m.trackId);
+    if (this.game.cityReady && !this.game.cityReady(id)) {
       void this.startLate(m);
+      return;
+    }
+    const wait = built || m.now || this.clock.samples === 0 ? null : this.game.prepareTrack?.(id);
+    if (wait) {
+      this.lateStart = m;
+      const go = (): void => {
+        if (this.closed || this.lateStart !== m) return;
+        this.clientStart(m, true); // construction ratée : `startNetRace` réessaie
+      };
+      wait.then(go, go);
       return;
     }
     this.lateStart = null;
@@ -1768,6 +1804,7 @@ export class NetSession {
     if (this.closed) return;
     if (!this.isHost && this.hostPeer && reason === '') this.sendJson(this.hostPeer, { t: 'leave' });
     this.closed = true;
+    this.game.planTrack?.(null);
     if (!this.isHost && (this.resumeKey || this.resuming)) clearMemo();
     this.directory?.unannounce();
     this.directory = null;

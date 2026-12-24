@@ -6,4 +6,7 @@ export default {
   'load.reload': 'Recharger le jeu',
   'load.close': 'Fermer',
   'load.waitCity': 'En attente d’un poste qui charge le circuit…',
+  'load.stage.track': 'Construction du décor…',
+  'load.stage.race': 'Mise en place des pilotes…',
+  'load.stage.image': 'Dernières couleurs…',
 } as const;

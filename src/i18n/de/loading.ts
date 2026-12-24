@@ -7,4 +7,7 @@ export default {
   'load.reload': 'Spiel neu laden',
   'load.close': 'Schließen',
   'load.waitCity': 'Warten auf ein Gerät, das die Strecke noch lädt…',
+  'load.stage.track': 'Kulisse wird aufgebaut…',
+  'load.stage.race': 'Fahrer gehen in Position…',
+  'load.stage.image': 'Letzter Feinschliff…',
 } satisfies Record<keyof typeof fr, string>;
