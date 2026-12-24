@@ -118,7 +118,7 @@ function boostAhead(r: RacerState, ctx: RaceContext): boolean {
   const racers = ctx.racers;
   for (let i = 0; i < racers.length; i++) {
     const k = racers[i].kart;
-    if ((k.boostTime ?? 0) < A.AI_SOBRIETE_MIN_BOOST || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0) continue;
+    if ((k.boostTime ?? 0) < A.AI_SOBRIETE_MIN_BOOST || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0 || (k.cageTime ?? 0) > 0) continue;
     if (sobrieteAhead(ctx, r, racers[i], A.AI_SOBRIETE_RANGE)) return true;
   }
   return false;

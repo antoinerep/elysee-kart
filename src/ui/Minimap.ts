@@ -46,7 +46,7 @@ export interface MinimapHazards {
   readonly traps: readonly { active: boolean; x: number; z: number }[];
   readonly projectiles: readonly { active: boolean; x: number; z: number }[];
   /** Index = kart : fusée ou étoile en cours. */
-  readonly blasts?: readonly { kind: 'none' | 'fusee' | 'etoile' }[];
+  readonly blasts?: readonly { kind: 'none' | 'fusee' | 'etoile' | 'cage' }[];
 }
 export type HazardLookup = (track: TrackData) => MinimapHazards | undefined;
 
@@ -485,7 +485,7 @@ export class Minimap {
       }
     }
 
-    // Kart en fusée (rouge) ou étoilé (or) : grande étoile sous son médaillon.
+    // Kart en cage (dôme), en fusée (rouge) ou étoilé (or) : grande étoile sous son médaillon.
     const blasts = hz?.blasts;
     if (blasts) {
       for (let i = 0; i < blasts.length && i < positions.length; i++) {
@@ -494,6 +494,20 @@ export class Minimap {
         const x = mapX(proj, positions[i].x);
         const y = mapY(proj, positions[i].z);
         const R = ((this.medalSide[i] ?? 12) * 0.5 + 7) * d;
+        if (b.kind === 'cage') {
+          // Cage dorée : dôme à barreaux autour du médaillon.
+          g.beginPath();
+          g.arc(x, y - R * 0.15, R * 0.95, Math.PI, 0);
+          g.lineTo(x + R * 0.95, y + R * 0.85);
+          g.lineTo(x - R * 0.95, y + R * 0.85);
+          g.closePath();
+          g.fillStyle = '#ffc62e';
+          g.strokeStyle = '#1a1a1a';
+          g.lineWidth = 1.5 * d;
+          g.fill();
+          g.stroke();
+          continue;
+        }
         g.beginPath();
         for (let k = 0; k < 10; k++) {
           const a = -Math.PI / 2 + (k * Math.PI) / 5;

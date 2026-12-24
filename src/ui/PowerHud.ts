@@ -238,7 +238,8 @@ export class PowerHud {
       case 'signature': {
         const p = this.powerOf(e, r);
         if (!p) break;
-        this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
+        // Grosse Valise : jamais écrite à côté du nom d'un pilote.
+        if (p.key !== 'valise') this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
         if (e.racerId === this.pid) {
           // signature à variante (Ippon / Hajime) : ce qui vient de se passer remplace l'effet habituel
           this.showAction(p, e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : undefined);

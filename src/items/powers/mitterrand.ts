@@ -16,7 +16,7 @@ export const mitterrand: PowerDef = {
     const me = h.racer(e.ownerId);
     if (!me) return;
     const k = me.kart;
-    if (me.finished || h.ctx.isOut?.(me.id) || k.disabled || (k.slowTime ?? 0) > 0 || (k.respawnTime ?? 0) > 0) {
+    if (me.finished || h.ctx.isOut?.(me.id) || k.disabled || (k.slowTime ?? 0) > 0 || (k.respawnTime ?? 0) > 0 || (k.cageTime ?? 0) > 0) {
       e.active = false;
       k.raiseSpeed?.(0, 1);
       return;

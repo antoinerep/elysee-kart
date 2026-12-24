@@ -1,5 +1,5 @@
 /**
- * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 14 objets communs + une signature par pilote.
+ * v0.2.3 — Catalogue de lisibilité des pouvoirs (DESIGN §4.6, §5) : 15 objets communs + une signature par pilote.
  * Source unique pour les bandeaux d'action / de conséquence, la fiche « Pouvoir », l'écran « Pouvoirs »,
  * le journal et le télégraphe au sol. Les chiffres viennent de `items/itemTuning.ts` (lecture seule) ou,
  * pour les signatures pas encore codées par src/items, de DESIGN §4.2.
@@ -195,6 +195,16 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
     effect: t('item.etoile.fx', { s: fmtS(I.ETOILE_TIME), p: fmtPercent(Math.round((STAR_SPEED_MULT - 1) * 100)) }),
     action: t('item.etoile.act', { s: fmtS(I.ETOILE_TIME) }),
     tirade: t('item.etoile.say'),
+  },
+  valise: {
+    key: 'valise',
+    kind: 'item',
+    name: t('item.valise'),
+    family: 'boost',
+    glyph: '▲',
+    effect: t('item.valise.fx', { n: Math.round(I.VALISE_WIN_CHANCE * 3), l: 3 - Math.round(I.VALISE_WIN_CHANCE * 3), d: 3, s: fmtS(I.VALISE_CAGE_TIME) }),
+    action: t('item.valise.act'),
+    tirade: t('item.valise.say'),
   },
 };
 
@@ -466,7 +476,7 @@ export function effectText(e: GameEffect): string {
   }
 }
 
-/** Liste ordonnée de l'écran « Pouvoirs » : les 14 objets, puis une signature par pilote. */
+/** Liste ordonnée de l'écran « Pouvoirs » : les 15 objets, puis une signature par pilote. */
 export function allPowers(characters: readonly CharacterDef[]): PowerInfo[] {
   const out: PowerInfo[] = [];
   for (const k of I.ITEM_ORDER) out.push(ITEM_POWERS[k]);

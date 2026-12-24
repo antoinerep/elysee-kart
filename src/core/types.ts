@@ -316,7 +316,7 @@ export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
 /**
  * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
- * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`.
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`.
  */
 export type ItemKind =
   | 'tract'
@@ -332,7 +332,8 @@ export type ItemKind =
   | 'greve'
   | 'remaniement'
   | 'fusee'
-  | 'etoile';
+  | 'etoile'
+  | 'valise';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 /** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
@@ -520,6 +521,20 @@ export interface KartControl {
   endRocket?(): void;
   /** Invincibilité étoilée pendant `duration` s. */
   startStar?(duration: number): void;
+  // ── Cage dorée (ajout agent-ai-gameplay, optionnel ; toujours fournis par physics/Kart) ──
+  /** Temps restant en cage (s) et durée totale de cette cage ; 0 = libre. */
+  readonly cageTime?: number;
+  readonly cageTotal?: number;
+  /** Protection de sortie restante (s). */
+  readonly cageGuard?: number;
+  /** Au sol, maîtrisé, hors tremplin, fusée, étoile et replacement : la cage peut tomber. */
+  readonly cageReady?: boolean;
+  /** Met en cage pour `duration` s (`elapsed` : temps déjà écoulé, réseau). Faux si impossible. */
+  startCage?(duration: number, elapsed?: number): boolean;
+  /** Ouvre la cage tout de suite, sans protection (réseau : l'hôte ne l'a pas confirmée). */
+  stopCage?(): void;
+  /** Réseau, kart distant : recopie l'état de l'hôte. */
+  syncCage?(remaining: number, total: number, guard: number): void;
   // ── Pouvoirs du lot 4 (ajout agent-engine-dev, optionnel ; toujours fournis par physics/Kart) ──
   /** Tenir bon : pendant `duration` s, les coups reçus durent × `mult`. */
   resistHits?(duration: number, mult: number): void;
@@ -636,6 +651,10 @@ export interface RaceContext {
   phase: 'countdown' | 'racing' | 'finished';
   /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : arène ouverte, pas de Fusée au tirage. */
   arena?: boolean;
+  /** Graine de la course (ajout agent-ai-gameplay, optionnel) : tirage de la Grosse Valise. */
+  seed?: number;
+  /** Tutoriel (ajout agent-ai-gameplay, optionnel) : pas de Grosse Valise au tirage. */
+  noGamble?: boolean;
   /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : ce kart est éliminé, il ne compte plus comme cible. */
   isOut?(id: number): boolean;
   /** Notifie un événement de jeu au HUD/caméra/audio (ex. 'hit', 'itemGet', 'signature'). */
@@ -643,12 +662,13 @@ export interface RaceContext {
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
    * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`) ;
-   * `conjugaison` : bonnes réponses de suite après ce portique (hauteur du son).
+   * `conjugaison` : bonnes réponses de suite après ce portique (hauteur du son) ;
+   * `cage` : 1 = le kart entre en cage, 0 = il en sort.
    */
   count?: number;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — étape du témoin (`type: 'relais'`, humains seulement). */
@@ -707,6 +727,13 @@ export interface ItemSystemApi {
   render?(alpha: number, time: number): void;
   /** En ligne, invité (ajout agent-ai-gameplay, optionnel) : rejoue les entités d'un événement de l'hôte, vieilles de `age` s. */
   applyRemote?(e: GameEvent, age: number): void;
+  /**
+   * En ligne, invité (ajout agent-ai-gameplay, optionnel) : état de la Valise et de la cage du kart n° `index` chez l'hôte.
+   * `late` : temps (s) écoulé ici depuis cet état ; négatif = kart distant, recopié tel quel.
+   */
+  syncSuitcase?(index: number, code: number, sure: boolean, remaining: number, total: number, late: number): void;
+  /** En ligne, invité (optionnel) : appui sur Objet avec une Valise en main ; le suspense part tout de suite, l'hôte dira la suite. */
+  predictSuitcase?(index: number): void;
   /** En ligne, invité (optionnel) : kart n° `index` retenu ou non par la Vague de paix, d'après l'hôte. */
   syncTruce?(index: number, held: boolean): void;
   dispose(): void;

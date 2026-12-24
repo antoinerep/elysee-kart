@@ -111,11 +111,15 @@ function geometriesFor(def: CharacterDef): CachedGeometries {
   const suit = spec.suit ?? def.colors.driver;
   buildDriverBody(db, spec, suit, faceSpec.skin);
   // Accessoires purement visuels (DESIGN §10) : bracelet (Le Pen), judogi / ceinture / médailles (Riner).
-  for (const a of def.accessories ?? []) ACCESSORY_BUILDERS[a]?.(db, spec, suit);
+  // Le bracelet en dernier : il se masque en raccourcissant le dessin (`plainCount`).
+  for (const a of def.accessories ?? []) if (a !== 'bracelet') ACCESSORY_BUILDERS[a]?.(db, spec, suit);
+  const plain = db.vertexCount;
+  if (def.accessories?.includes('bracelet')) ACCESSORY_BUILDERS.bracelet?.(db, spec, suit);
 
   const hg = buildDriverHead(spec, faceSpec);
 
   const geos: CachedGeometries = { kart: kb.build(), driver: db.build(), head: hg.head, face: hg.face };
+  if (def.accessories?.includes('bracelet')) geos.driver.userData.plainCount = plain;
   cache.set(key, geos);
   return geos;
 }

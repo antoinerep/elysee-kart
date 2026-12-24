@@ -186,7 +186,7 @@ export class CoinSystem {
     const r2 = T.COIN_PICKUP_RADIUS * T.COIN_PICKUP_RADIUS;
     for (let k = 0; k < karts.length; k++) {
       const kart = karts[k];
-      if (kart.respawnTime > 0) continue;
+      if (kart.respawnTime > 0 || kart.cageTime > 0) continue;
       const kx = kart.position.x;
       const ky = kart.position.y + KART_CENTER_Y;
       const kz = kart.position.z;

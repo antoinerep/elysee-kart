@@ -289,6 +289,8 @@ export const content: Content = {
     remaniement: ['Cabinet Reshuffle! Mega boost, you’re untouchable!'],
     fusee: ['Comeback! The rocket is driving, hold tight!'],
     etoile: ['Starry Immunity! Nothing can touch you now!'],
+    jackpot: ['Jackpot of smiles! Go go go!'],
+    cage: ['Golden cage! Five seconds off.'],
     startBoost: ['Turbo start!', 'What a start!'],
     lap: ['Lap {n}!'],
     finalLap: ['Final lap!', 'Final lap, hang in there!'],

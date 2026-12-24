@@ -30,8 +30,8 @@ export const hamon: PowerDef = {
     r.kart.applyBoost(I.SIG_REVENU_SELF_TIME, I.SIG_REVENU_SELF_MULT);
     for (const o of h.ctx.racers) {
       const k = o.kart;
-      // Même un cadeau ne touche pas un kart arrivé, éliminé, en vol plané, en fusée ou en étoile.
-      if (o === r || o.finished || h.ctx.isOut?.(o.id) || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0) continue;
+      // Même un cadeau ne touche pas un kart arrivé, éliminé, en vol plané, en fusée, en étoile ou en cage.
+      if (o === r || o.finished || h.ctx.isOut?.(o.id) || k.glideFlight || (k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0 || (k.cageTime ?? 0) > 0) continue;
       k.applyBoost(I.SIG_REVENU_ALL_TIME, I.SIG_REVENU_ALL_MULT);
       const e = h.spawn(r, 'hamon', I.SIG_REVENU_FX_TIME);
       e.part = GIFT;

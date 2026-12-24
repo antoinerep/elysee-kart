@@ -14,9 +14,9 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
-import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
-import { getHazards } from '../items/hazards';
-import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
+import { CAGE_PROTECT_OPACITY, CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
+import { getHazards, suitcaseCode } from '../items/hazards';
+import { CAGE_ROPE, SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
 import { Minimap, type HazardLookup } from '../ui/Minimap';
 import { EmptyPools, KartBatch } from '../render/KartBatch';
@@ -1303,6 +1303,7 @@ export class Game {
     this.gateView = this.race.conjugaison ? new GateRenderer(this.race.conjugaison, this.track) : null;
     if (this.gateView) this.scene.add(this.gateView.root);
     this.audio.voice.quiet = this.race.conjugaison !== null;
+    this.audio.voice.muted = (id) => suitcaseCode(this.race.track, id) !== 0;
     this.readQuestions = this.race.conjugaison !== null && loadConj().read;
     this.readQuestion = null;
     this.glideEvents.bind(this.race.karts);
@@ -1474,6 +1475,7 @@ export class Game {
       teams: teams ? (p2 ? [o.team ?? 'auto', o.team2 ?? 'auto'] : [o.team ?? 'auto']) : undefined,
       relais: relais ? { partnerId: o.characterId2 ?? '', crew: duo } : undefined,
       conjugaison: conj,
+      noGamble: o.tutorial,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(duo ? 2 : 1); // relais à deux : une seule vue, deux commandes
@@ -2135,7 +2137,7 @@ export class Game {
   private sayFor(id: number, reason: 'signature' | 'finish' | 'overtake'): void {
     const r = this.race.racers[id];
     const b = this.bubbles[id];
-    if (!r || !b || this.race.conjugaison) return; // Conjugaison : rien ne se lit à part la question
+    if (!r || !b || this.race.conjugaison || suitcaseCode(this.race.track, id) !== 0) return; // Conjugaison : rien ne se lit à part la question
     const lines = bubbleLines(r.character, reason);
     if (lines.length === 0) return;
     if (reason === 'overtake' && b.active) return;
@@ -2556,7 +2558,7 @@ export class Game {
       const k = cur.karts[i];
       const rp = this.renderPos[i];
       rp.lerpVectors(k.prevPosition, k.position, alpha);
-      rp.y += hz?.lift?.[i] ?? 0; // Gravité lunaire (visuel seul)
+      rp.y += (hz?.lift?.[i] ?? 0) + (hz?.cageLift?.[i] ?? 0); // Gravité lunaire, cage dorée (visuel seul)
       let dy = k.yaw - k.prevYaw;
       if (dy > Math.PI) dy -= Math.PI * 2;
       else if (dy < -Math.PI) dy += Math.PI * 2;
@@ -2573,6 +2575,17 @@ export class Game {
         if (this.cheered[i] && cur.racers[i].rank <= 3) m.motion.cheer(MOTION_CHEER_WIN);
       }
       m.update(k, rp, yaw, vdt);
+      const sway = hz?.cageSway?.[i] ?? 0;
+      if (sway !== 0) {
+        // Balancement de la cage, accrochée au-dessus : même mouvement que son modèle (items/suitcase.ts).
+        m.root.rotateZ(sway);
+        m.root.position.x += Math.cos(yaw) * Math.sin(sway) * CAGE_ROPE;
+        m.root.position.z -= Math.sin(yaw) * Math.sin(sway) * CAGE_ROPE;
+      }
+      // Grosse Valise et cage : ni bracelet, ni bulle, ni nom à l'écran, pour aucun pilote.
+      const scene = (hz?.suitcase?.[i] ?? 0) !== 0;
+      m.setPlain(scene);
+      if (scene) this.bubbles[i].clear();
       if (tier >= 2 && !splitView) m.setLod(d > FLUID_FACE_DIST ? 2 : 0);
       if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
       const tag = this.tags[i];
@@ -2604,6 +2617,8 @@ export class Game {
         this.split.updateCameras(dt, this.camKarts, this.camPos, this.camYaws);
       } else this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
       this.split.updateOcclusion(dt, this.renderPos, this.camFollow);
+      for (const th of this.split.tagHidden) for (let i = 0; i < cur.karts.length; i++) if (hz?.suitcase?.[i]) th[i] = true;
+      for (const op of this.split.opacity) for (let i = 0; i < cur.karts.length; i++) if (cur.karts[i].cageGuard > 0 && op[i] > CAGE_PROTECT_OPACITY) op[i] = CAGE_PROTECT_OPACITY;
       if (hz?.ghost) {
         for (const op of this.split.opacity) for (let i = 0; i < cur.karts.length; i++) if (hz.ghost[i] > 0 && op[i] > SIG_PHOTO_OPACITY) op[i] = SIG_PHOTO_OPACITY;
       }
@@ -2626,6 +2641,7 @@ export class Game {
       this.cameraRig.setTailgate(tailgate);
       this.cameraRig.update(dt, f === 0 ? pk : cur.karts[f], fPos, fYaw);
       this.updateOcclusion(dt);
+      for (let i = 0; i < this.models.length; i++) if (cur.karts[i].cageGuard > 0 && this.models[i].opacity > CAGE_PROTECT_OPACITY) this.models[i].setOpacity(CAGE_PROTECT_OPACITY);
       if (hz?.ghost) for (let i = 0; i < this.models.length; i++) if (hz.ghost[i] > 0 && this.models[i].opacity > SIG_PHOTO_OPACITY) this.models[i].setOpacity(SIG_PHOTO_OPACITY);
       this.fitTags();
       if (bt) for (let i = 0; i < this.models.length; i++) if (bt.isOut(i) && this.models[i].opacity !== BATTLE_OUT_OPACITY) this.models[i].setOpacity(BATTLE_OUT_OPACITY);
@@ -2900,7 +2916,7 @@ export class Game {
       let o = m.opacity + (target - m.opacity) * blend;
       if (Math.abs(o - target) < 0.01) o = target;
       if (o !== m.opacity) m.setOpacity(o);
-      const hide = noTags || (fluid && this.tags[i]?.kind === 'bot') || shouldHideTag(cam, _pCenter, _kCenter, occ);
+      const hide = noTags || suitcaseCode(this.race.track, i) !== 0 || (fluid && this.tags[i]?.kind === 'bot') || shouldHideTag(cam, _pCenter, _kCenter, occ);
       const tag = this.tags[i];
       if (tag && hide !== this.tagHidden[i]) {
         this.tagHidden[i] = hide;

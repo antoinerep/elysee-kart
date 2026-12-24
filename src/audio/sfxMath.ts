@@ -90,6 +90,8 @@ export type SfxId =
   | 'shieldBlock'
   | 'signature'
   | 'power'
+  | 'jackpot'
+  | 'cage'
   | 'lap'
   | 'glideOpen'
   | 'glideClose'
@@ -136,6 +138,8 @@ export const SFX_RULES: Readonly<Record<SfxId, SfxRule>> = {
   shieldBlock: { max: 1, gap: 0.15, len: 0.5, voices: 3 },
   signature: { max: 1, gap: 0.5, len: 0.9, voices: 5 },
   power: { max: 2, gap: 0.12, len: 1.5, voices: 6 },
+  jackpot: { max: 1, gap: 0.5, len: 0.9, voices: 9 },
+  cage: { max: 1, gap: 0.3, len: 0.8, voices: 4 },
   lap: { max: 1, gap: 0.5, len: 0.7, voices: 4 },
   glideOpen: { max: 2, gap: 0.1, len: 0.5, voices: 4 },
   glideClose: { max: 2, gap: 0.1, len: 0.25, voices: 2 },

@@ -425,6 +425,8 @@ export class VoiceEngine {
   private paused = false;
   /** Mode Conjugaison : ni répliques ni annonces en course, sauf l'arrivée du joueur ; `readAloud` reste permis. */
   quiet = false;
+  /** Pilote muet pour l'instant (Grosse Valise ou cage en cours : seul l'annonceur la commente, à l'identique pour tous). */
+  muted: (racerId: number) => boolean = () => false;
   /** Les voix du système viennent d'arriver (Chrome les donne après le chargement). */
   onVoices: (() => void) | null = null;
   private busyUntil = 0;
@@ -697,6 +699,10 @@ export class VoiceEngine {
         break;
       case 'boost':
         if (ge.racerId === me && /départ/i.test(label)) this.announce('startBoost');
+        else if (ge.racerId === me && ge.power === 'valise') this.announce('jackpot');
+        break;
+      case 'cage':
+        if (ge.racerId === me && ge.count === 1) this.announce('cage');
         break;
       case 'lap':
         if (ge.racerId === me) {
@@ -768,7 +774,7 @@ export class VoiceEngine {
 
   private racerSays(racerId: number, kind: VoiceKind): boolean {
     const r = this.racer(racerId);
-    if (!r) return false;
+    if (!r || this.muted(racerId)) return false;
     const pr = this.priorityOf(racerId);
     const ch = CHANCE[kind];
     const chance = pr === VOICE_PRIORITY.player ? ch.player : pr === VOICE_PRIORITY.near ? ch.near : ch.far;

@@ -30,6 +30,7 @@ export const ITEM_FAMILY: Record<ItemKind, PowerFamily> = {
   coalition: 'boost',
   remaniement: 'boost',
   fusee: 'boost',
+  valise: 'boost',
   etoile: 'defense',
   bouclier: 'defense',
   langueDeBois: 'defense',
@@ -62,6 +63,33 @@ function pie(cx: number, cy: number, r: number, c: string): string {
     `<path d="M${f(cx + mx)} ${f(cy + my)}L${f(x0 + mx)} ${f(y0 + my)}A${r} ${r} 0 0 1 ${f(x1 + mx)} ${f(y1 + my)}Z" fill="${W}" ${O}/>`
   );
 }
+
+/** Pastille de pari : flèche verte vers le haut (gagné) ou cage rouge (perdu) ; la forme suffit, sans la couleur. */
+function chance(cx: number, cy: number, r: number, win: boolean): string {
+  const u = r / 10;
+  const p = (x: number, y: number): string => `${(cx + x * u).toFixed(1)} ${(cy + y * u).toFixed(1)}`;
+  const w = (2.6 * u).toFixed(1);
+  return win
+    ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0f8a4a" stroke="${K}" stroke-width="${w}"/><path d="M${p(0, -7)}L${p(6.5, 0.5)}H${(cx + 2.6 * u).toFixed(1)}V${(cy + 6.5 * u).toFixed(1)}H${(cx - 2.6 * u).toFixed(1)}V${(cy + 0.5 * u).toFixed(1)}H${(cx - 6.5 * u).toFixed(1)}Z" fill="${W}"/>`
+    : `<rect x="${(cx - r).toFixed(1)}" y="${(cy - r).toFixed(1)}" width="${2 * r}" height="${2 * r}" rx="${(3 * u).toFixed(1)}" fill="#d8232f" stroke="${K}" stroke-width="${w}"/>` +
+        `<path d="M${p(-6, 6)}V${(cy - 1 * u).toFixed(1)}A${6 * u} ${6 * u} 0 0 1 ${p(6, -1)}V${(cy + 6 * u).toFixed(1)}ZM${p(-2, 6)}V${(cy - 6 * u).toFixed(1)}M${p(2, 6)}V${(cy - 6 * u).toFixed(1)}" fill="none" stroke="${W}" stroke-width="${(2 * u).toFixed(1)}" stroke-linejoin="round"/>`;
+}
+
+/** Les trois pastilles de la Grosse Valise en main : 2 flèches et 1 cage, ou 3 flèches quand elle est sûre. */
+export function suitcaseOddsSvg(sure: boolean): string {
+  return `<svg viewBox="0 0 72 24" aria-hidden="true">${chance(12, 12, 10, true)}${chance(36, 12, 10, true)}${chance(60, 12, 10, sure)}</svg>`;
+}
+
+/** Valise en main : sans les petites pastilles du pictogramme, le HUD affiche les grandes. */
+export function suitcaseHeldSvg(): string {
+  return `<svg class="item-icon" viewBox="0 0 48 48" width="1em" height="1em" style="display:inline-block;overflow:visible" aria-hidden="true">${CASE('#ffd21f')}</svg>`;
+}
+
+/** Valise ouverte, un billet à smiley qui dépasse. */
+const CASE = (c: string): string =>
+  `<path d="M7 17L12 3h24l5 14z" fill="${c}" ${O}/><path d="M12.500 14l3-7h17l3 7z" fill="#8a5a1c"/>` +
+  `<rect x="13" y="3" width="22" height="15" rx="2" transform="rotate(-8 24 11)" fill="#9ff0c8" stroke="${K}" stroke-width="2.4"/><circle cx="24" cy="10.500" r="5.500" fill="#fff6b0" stroke="${K}" stroke-width="1.600"/><path d="M22 9.200v.8M26 9v.8M21.300 11.800c1.400 2 4 2 5.400 0" fill="none" stroke="${K}" stroke-width="1.600" stroke-linecap="round"/>` +
+  `<rect x="4" y="17" width="40" height="15" rx="3" fill="${c}" ${O}/><path d="M13 18.500v12M35 18.500v12" stroke="#8a5a1c" stroke-width="4"/><path d="M20 21h8v4h-8z" fill="${W}" stroke="${K}" stroke-width="1.800"/>`;
 
 const ICONS: Record<ItemKind, (c: string) => string> = {
   // Piège : feuille de tract inclinée + volute de glissade.
@@ -119,6 +147,8 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
     `<path d="M15 24L6 35v6l10-5zM33 24l9 11v6l-10-5z" fill="#2f6bff" ${O}/>` +
     `<path d="M24-3c7 6 10 14 10 22 0 7-2 12-4 17H18c-2-5-4-10-4-17 0-8 3-16 10-22z" fill="${c}" ${O}/>` +
     `<path d="M24-3c4 3.5 6.5 7.5 8 12H16c1.5-4.5 4-8.5 8-12z" fill="#ff3b3b" ${O}/><circle cx="24" cy="20" r="5" fill="${W}" stroke="${K}" stroke-width="2.6"/></g>`,
+  // Boost risqué : valise ouverte, et sous elle le pari (2 flèches, 1 cage).
+  valise: () => CASE('#ffd21f') + chance(9, 40, 6.6, true) + chance(24, 40, 6.6, true) + chance(39, 40, 6.6, false),
   // Défense : grande étoile qui porte l'écharpe tricolore (l'immunité), éclats autour.
   etoile: () =>
     `<path d="M24 2l6.6 14 15.4 2-11.3 10.6L37.6 44 24 36.4 10.4 44l2.9-15.4L2 18l15.4-2z" fill="#ffd23f" ${O}/>` +

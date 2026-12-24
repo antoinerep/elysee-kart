@@ -63,7 +63,8 @@ describe('Élysée — courses complètes à 8 bots avec objets', () => {
           const kart = rm.karts[k];
           if (!Number.isFinite(kart.position.x) || !Number.isFinite(kart.position.z) || !Number.isFinite(kart.speed)) nan = true;
           maxMult = Math.max(maxMult, kart.externalSpeedMult);
-          if (rm.raceTime > 2 && !rm.racers[k].finished && Math.abs(kart.speed) < 2) {
+          // Cage dorée : attente voulue (5 s), pas un bot planté.
+          if (rm.raceTime > 2 && !rm.racers[k].finished && kart.cageTime <= 0 && Math.abs(kart.speed) < 2) {
             stuck[k] += FIXED_DT;
             maxStuck[k] = Math.max(maxStuck[k], stuck[k]);
           } else stuck[k] = 0;

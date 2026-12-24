@@ -255,6 +255,7 @@ export const ITEM_FAMILY: Readonly<Record<ItemKind, ItemFamily>> = {
   promesse: 'boost',
   fusee: 'zone',
   etoile: 'defense',
+  valise: 'boost',
   bouclier: 'defense',
   langueDeBois: 'defense',
   censure: 'zone',
@@ -527,6 +528,13 @@ export class SfxPlayer {
         for (let i = 0; i < up.length; i++) ding(T, at + i * 0.055, m2f(up[i]), P * 0.5);
         return true;
       }
+      case 'valise': {
+        // Loquets, puis roulement de jouet qui s'accélère jusqu'au résultat : le son ne dit pas lequel.
+        for (let i = 0; i < 2; i++) noise(T, at + i * 0.07, { filter: 'bandpass', f0: 2100, q: 3, env: ENV.tick, hold: 0, peak: P * 0.6, lp: 2600 });
+        const roll = [0.16, 0.27, 0.36, 0.43];
+        for (let i = 0; i < roll.length; i++) tone(T, at + roll[i], { wave: 'toy', f0: m2f(62 + i * 2), env: ENV.toy, hold: 0.02, peak: P * (0.3 + i * 0.06), lp: 2000 });
+        return true;
+      }
       case 'promesse': {
         // Arpège « cadeau » trop beau pour être vrai… qui se dégonfle (« pfffiou »).
         const notes = [72, 76, 79, 84];
@@ -622,6 +630,25 @@ export class SfxPlayer {
     if (!this.admit('power', at)) return false;
     play(this.T, at, vol);
     return true;
+  }
+
+  /** Grosse Valise gagnante : pluie de notes et souffle. */
+  jackpot(at: number): boolean {
+    if (!this.admit('jackpot', at)) return false;
+    const notes = [72, 79, 84, 91];
+    for (let i = 0; i < notes.length; i++) ding(this.T, at + i * 0.07, m2f(notes[i]), SFX_PEAK.chime * 0.7);
+    return noise(this.T, at, { filter: 'bandpass', f0: 500, f1: 1700, q: 0.9, env: ENV.whoosh, hold: 0.4, peak: SFX_PEAK.item * 0.5, lp: 2600 });
+  }
+
+  /** Cage dorée : elle tombe (« boing »), ou s'ouvre (petit oiseau). */
+  cage(at: number, inside: boolean): boolean {
+    if (!this.admit('cage', at)) return false;
+    if (!inside) {
+      for (let i = 0; i < 3; i++) tone(this.T, at + i * 0.1, { wave: 'sine', f0: 1500 + i * 130, f1: 1900 + i * 130, glide: 0.06, env: ENV.ding, hold: 0.02, peak: SFX_PEAK.chime * 0.45 });
+      return true;
+    }
+    ding(this.T, at, m2f(67), SFX_PEAK.chime * 0.8);
+    return tone(this.T, at + 0.03, { wave: 'soft', f0: 150, f1: 300, glide: 0.3, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.item, lp: 1300, vib: [13, 220] });
   }
 
   lap(at: number): boolean {

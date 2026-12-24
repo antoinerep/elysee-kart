@@ -32,9 +32,9 @@ export interface HazardPower extends HazardTrap {
   avoid: boolean;
 }
 
-/** Kart en fusée ou étoilé (minimap). */
+/** Kart en fusée, étoilé ou en cage (minimap). */
 export interface HazardBlast {
-  kind: 'none' | 'fusee' | 'etoile';
+  kind: 'none' | 'fusee' | 'etoile' | 'cage';
   x: number;
   z: number;
 }
@@ -53,6 +53,22 @@ export interface HazardView {
   readonly lift?: readonly number[];
   /** Index = kart : temps restant dans la Vague de paix (s, 0 dès qu'il en sort). Objets et pouvoirs y sont retenus. */
   readonly truce?: readonly number[];
+  /** Index = kart : état de la Valise et de la cage (`SUITCASE_*` de suitcase.ts), et Valise en main gagnante à coup sûr. */
+  readonly suitcase?: readonly number[];
+  readonly suitcaseSure?: readonly boolean[];
+  /** Index = kart : hauteur (m) et angle de balancement (rad) de la cage, affichés seulement. */
+  readonly cageLift?: readonly number[];
+  readonly cageSway?: readonly number[];
+}
+
+/** État de la Valise ou de la cage du kart n° `index` (0 = rien). */
+export function suitcaseCode(track: TrackData, index: number): number {
+  return registry.get(track)?.suitcase?.[index] ?? 0;
+}
+
+/** Valise en main du kart n° `index` : gagne-t-elle à coup sûr (juste après une cage) ? */
+export function suitcaseSure(track: TrackData, index: number): boolean {
+  return registry.get(track)?.suitcaseSure?.[index] ?? false;
 }
 
 /** Kart n° `index` retenu par la Vague de paix : rien ne part. */

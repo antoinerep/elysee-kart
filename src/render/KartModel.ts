@@ -153,6 +153,7 @@ export class KartModel {
   /** Mode Coalitions : plaques et liseré de camp (vide sinon). */
   readonly markParts: readonly THREE.Mesh[] = [];
   private batched = false;
+  private plain = false;
 
   constructor(def: CharacterDef, opts: KartModelOptions = {}) {
     const k = buildCharacterKart(def, { outline: opts.outline ?? false, castShadow: true });
@@ -261,9 +262,20 @@ export class KartModel {
     this.applyLayers();
   }
 
+  /** Pilote sans bracelet (cage dorée : aucune allusion possible) ; sans effet sur les autres pilotes. */
+  setPlain(on: boolean): void {
+    if (on === this.plain) return;
+    this.plain = on;
+    const g = this.bodyParts[1]?.geometry;
+    const n = g?.userData.plainCount as number | undefined;
+    if (n === undefined) return;
+    g.setDrawRange(0, on ? n : Infinity);
+    this.applyLayers();
+  }
+
   private applyLayers(): void {
     const mask = this.batched && !this.faded ? 0 : 1;
-    for (let i = 0; i < this.bodyParts.length; i++) this.bodyParts[i].layers.mask = mask;
+    for (let i = 0; i < this.bodyParts.length; i++) this.bodyParts[i].layers.mask = i === 1 && this.plain && this.bodyParts[1].geometry.userData.plainCount !== undefined ? 1 : mask;
     for (let i = 0; i < this.wheelParts.length; i++) this.wheelParts[i].layers.mask = mask;
     this.faceMesh.layers.mask = mask;
     // Kart estompé : ses plaques s'effacent (couche qu'aucune caméra ne voit), le liseré reste au sol.
@@ -381,6 +393,7 @@ export class KartModel {
 
   /** Les géométries sont partagées (cache par personnage). Le registre des regards, lui, garderait tout le kart en vie. */
   dispose(): void {
+    this.setPlain(false);
     this.setOpacity(1);
     this.look.dispose();
     this.face.dispose();
