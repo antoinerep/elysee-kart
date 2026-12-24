@@ -4,6 +4,7 @@
  * sommets identiques partagés par un index. L'image ne change pas (écart de couleur ≤ 1/510, de normale ≤ 0,4°).
  */
 import * as THREE from 'three';
+import { cullByRange } from './sectors';
 
 /** Nombre de sommets déjà gardés auxquels chaque sommet est comparé : une face, ou deux pans voisins. */
 const WINDOW = 8;
@@ -73,4 +74,22 @@ export function compactMesh(mesh: THREE.Mesh, ...twins: THREE.Mesh[]): void {
   mesh.geometry.dispose();
   mesh.geometry = g;
   for (const t of twins) t.geometry = g;
+}
+
+/**
+ * Dernière passe d'une ville, variante comprise (nuit et pluie retouchent les sommets avant) : chaque maillage nommé dans
+ * `cells` (tous ses secteurs) n'est dessiné que sur sa plage visible, puis sa géométrie est compactée. Valeur : côté des
+ * cases (m), ou `Infinity` pour compacter sans découper : calques de route, relevés plus tard dans les virages (bankDrape.ts), dont
+ * les cases seraient fausses. `twice` : noms des maillages d'un seul tenant, coupés en deux plages (un appel de plus au pire par passe).
+ */
+export function lightenMeshes(root: THREE.Object3D, cells: Readonly<Record<string, number>>, twice: ReadonlyArray<string> = []): void {
+  const list: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && cells[m.name]) list.push(m);
+  });
+  for (const mesh of list) {
+    const [m, ...twins] = cullByRange(mesh, cells[mesh.name], twice.includes(mesh.name));
+    compactMesh(m, ...twins);
+  }
 }
