@@ -2,6 +2,7 @@
  * E2E du relais de secours (docs/ONLINE.md § Relais), sans Internet : broker MQTT local, contextes navigateur SÉPARÉS.
  *  - `?net=relay-local` : aucune liaison directe possible ; `?net=loopback-rtc&relay=…` : vrai WebRTC + relais.
  */
+import { pick } from './helpers/choice';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { startMiniBroker, type MiniBroker } from './helpers/miniBroker';
 import { openFeature } from './helpers/menu';
@@ -73,7 +74,7 @@ const finished = (p: Page): Promise<unknown> => p.waitForFunction(() => window._
 
 async function setup(host: Page, laps: string): Promise<void> {
   await host.locator('[data-testid=net-track]').selectOption('test');
-  await host.locator('[data-testid=net-laps]').selectOption(laps);
+  await pick(host, 'net-laps', laps);
 }
 
 test.describe('En ligne — relais de secours', () => {

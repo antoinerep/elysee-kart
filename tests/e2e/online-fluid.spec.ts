@@ -3,6 +3,7 @@
  * d'où vient le lag, et un hôte sur téléphone est signalé au salon. La lenteur est simulée par du travail ajouté à
  * chaque image : le résultat ne dépend pas de la machine.
  */
+import { pick } from './helpers/choice';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
@@ -39,7 +40,7 @@ async function race(browser: Browser, hostQuery: string, guestQuery: string): Pr
   const guest = await open(`${guestQuery}&room=${code}`);
   await guest.waitForFunction(() => (window.__game!.net.players as unknown[] | undefined)?.length === 2, null, { timeout: 20_000 });
   await host.locator('[data-testid=net-track]').selectOption('lille');
-  await host.locator('[data-testid=net-variant]').selectOption('braderie');
+  await pick(host, 'net-variant', 'braderie');
   return { host, guest, errors };
 }
 

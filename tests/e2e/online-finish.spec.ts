@@ -2,6 +2,7 @@
  * Fin de course en ligne : l'hôte arrive le premier, les derniers finissent leur course (docs/ONLINE.md § Fin de course).
  * En direct (loopback) et par relais (broker MQTT local, contextes séparés).
  */
+import { pick } from './helpers/choice';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { startMiniBroker } from './helpers/miniBroker';
 import { openFeature } from './helpers/menu';
@@ -56,7 +57,7 @@ const arrivedTimes = (p: Page): Promise<{ c: string; t: number; est: boolean }[]
 
 async function launch(host: Page, all: Page[]): Promise<void> {
   await host.locator('[data-testid=net-track]').selectOption('test');
-  await host.locator('[data-testid=net-laps]').selectOption('1');
+  await pick(host, 'net-laps', '1');
   await host.locator('[data-testid=net-launch]').click();
   for (const p of all) await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 60000, polling: 250 });
 }

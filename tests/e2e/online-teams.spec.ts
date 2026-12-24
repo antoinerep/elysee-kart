@@ -2,6 +2,7 @@
  * E2E « Coalitions en ligne » (DESIGN §17.8, §17.11 tests 16 à 18), SANS Internet (`?net=loopback`) :
  * hôte + invité, puis poste à 2 joueurs + invité. Salon, camps, course, même score final partout, retour au salon.
  */
+import { choice, expectPicked, pick as pickSetting } from './helpers/choice';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { driverCard, openFeature } from './helpers/menu';
 
@@ -36,7 +37,7 @@ async function createRoom(host: Page, two = false): Promise<string> {
   await host.getByTestId('net-create').click();
   await expect(host.getByTestId('net-room-code')).toHaveText(/^[A-HJ-NP-Z]{5}$/);
   await host.getByTestId('net-track').selectOption('test');
-  await host.getByTestId('net-laps').selectOption('1');
+  await pickSetting(host, 'net-laps', '1');
   return (await host.getByTestId('net-room-code').textContent())!.trim();
 }
 
@@ -61,7 +62,7 @@ async function lobbyProblems(p: Page): Promise<string[]> {
     if (document.documentElement.scrollWidth > innerWidth) out.push('page plus large que l’écran');
     const b = box.getBoundingClientRect();
     if (b.left < 0 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1) out.push('cadre hors écran');
-    const seen = [...box.querySelectorAll<HTMLElement>('.net-camp, .net-player, .net-team-row, .net-team-row .team-btn, .net-settings select, .net-actions .net-btn, .net-notice, .team-badge')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0);
+    const seen = [...box.querySelectorAll<HTMLElement>('.net-camp, .net-player, .net-team-row, .net-team-row .team-btn, .net-settings select, .net-choice, .net-actions .net-btn, .net-notice, .team-badge')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0);
     for (const e of seen) {
       const r = e.getBoundingClientRect();
       const what = `${e.className} « ${(e.textContent ?? '').trim().slice(0, 30)} »`;
@@ -167,15 +168,15 @@ test('hôte + invité : camps, course à 4 contre 4, même score, retour au salo
   for (const p of [host, guest]) await seats(p, 2);
   await rename(guest, 'Invité');
   // Course normale par défaut : aucune trace des camps.
-  await expect(host.getByTestId('net-mode')).toHaveValue('race');
+  await expectPicked(host, 'net-mode', 'race');
   await expect(host.locator('.net-lobby .team-badge')).toHaveCount(0);
   await expect(host.getByTestId('net-team-row')).toBeHidden();
   await shots(host, 'salon-course');
   await host.getByTestId('net-bots-chk').uncheck();
 
-  await host.getByTestId('net-mode').selectOption('teams');
-  await expect(guest.getByTestId('net-mode')).toHaveValue('teams');
-  await expect(guest.getByTestId('net-mode')).toBeDisabled();
+  await pickSetting(host, 'net-mode', 'teams');
+  await expectPicked(guest, 'net-mode', 'teams');
+  await expect(choice(guest, 'net-mode', 'race')).toBeDisabled();
   await expect(host.getByTestId('net-bots-chk')).toBeChecked();
   await expect(host.getByTestId('net-bots-chk')).toBeDisabled();
   await pick(host, 'melenchon');
@@ -219,12 +220,12 @@ test('hôte + invité : camps, course à 4 contre 4, même score, retour au salo
   const st = await net(host);
   expect([st.mode, st.players!.map((x) => x.team)]).toEqual(['teams', ['auto', 'droite']]);
   await expect(guest.getByTestId('net-team-row').locator('.selected')).toHaveText('Droite ›');
-  await host.getByTestId('net-mode').selectOption('race');
+  await pickSetting(host, 'net-mode', 'race');
   await expect(host.getByTestId('net-bots-chk')).not.toBeChecked();
   await expect(guest.locator('.net-lobby .team-badge')).toHaveCount(0);
 
   // Deuxième course par équipes, coupée par le départ de l'hôte : aucun vainqueur.
-  await host.getByTestId('net-mode').selectOption('teams');
+  await pickSetting(host, 'net-mode', 'teams');
   await expect(guest.getByTestId('net-camp-droite')).toBeVisible();
   await host.getByTestId('net-launch').click();
   await guest.waitForFunction(() => window.__game!.race.phase === 'racing' && window.__game!.race.teams, null, { timeout: 30_000 });
@@ -242,8 +243,8 @@ test('poste à 2 joueurs + invité : deux choix de camp, bandeau J1 et J2, même
   const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
   for (const p of [host, guest]) await seats(p, 3);
   await rename(guest, 'Invité');
-  await host.getByTestId('net-mode').selectOption('teams');
-  await expect(guest.getByTestId('net-mode')).toHaveValue('teams');
+  await pickSetting(host, 'net-mode', 'teams');
+  await expectPicked(guest, 'net-mode', 'teams');
   await pick(host, 'philippe');
   await pick(host, 'macron', 1);
   await pick(guest, 'retailleau');
@@ -281,7 +282,7 @@ test('poste à 2 joueurs + invité : deux choix de camp, bandeau J1 et J2, même
 test('camp complet : pilotes et bouton grisés ; passage en Coalitions avec un cinquième pilote de gauche, joueur prévenu', async ({ browser }) => {
   const { page: host, errors } = await open(browser, '?net=loopback');
   const code = await createRoom(host, true);
-  await host.getByTestId('net-mode').selectOption('teams');
+  await pickSetting(host, 'net-mode', 'teams');
   await pick(host, 'melenchon');
   await pick(host, 'roussel', 1);
   const { page: g } = await open(browser, `?net=loopback&room=${code}`);
@@ -303,11 +304,11 @@ test('camp complet : pilotes et bouton grisés ; passage en Coalitions avec un c
   await shots(m, 'telephone');
   await m.close();
   await seats(host, 5);
-  await host.getByTestId('net-mode').selectOption('race');
-  await expect(c.getByTestId('net-mode')).toHaveValue('race');
+  await pickSetting(host, 'net-mode', 'race');
+  await expectPicked(c, 'net-mode', 'race');
   await pick(c, 'hollande');
   await expect.poll(async () => (await net(host)).players![2].char).toBe('hollande');
-  await host.getByTestId('net-mode').selectOption('teams');
+  await pickSetting(host, 'net-mode', 'teams');
   await expect(c.getByTestId('net-notice')).toHaveText('Rive complète : on vous a trouvé un pilote sans boussole.');
   await c.screenshot({ path: 'test-results/coalitions-ligne-complet-message.png' });
   expect((await net(host)).players![2].team).toBe('auto');
@@ -369,8 +370,8 @@ for (const lang of ['fr', 'en', 'de']) {
     await seats(host, 3);
     const problems: string[] = [];
     for (const mode of ['race', 'teams']) {
-      await host.getByTestId('net-mode').selectOption(mode);
-      await expect(guest.getByTestId('net-mode')).toHaveValue(mode);
+      await pickSetting(host, 'net-mode', mode);
+      await expectPicked(guest, 'net-mode', mode);
       for (const [width, height] of SIZES.slice(1)) {
         for (const p of [host, guest]) await p.setViewportSize({ width, height });
         await host.waitForTimeout(300);

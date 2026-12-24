@@ -1,4 +1,5 @@
 /** Fête des conscrits en ligne : les chars qui roulent sont au même endroit chez l'hôte et chez l'invité. */
+import { expectPicked, pick } from './helpers/choice';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
@@ -24,8 +25,8 @@ test('conscrits : mêmes chars roulants chez les deux joueurs', async ({ browser
   const guest = await open(browser, `?net=loopback&room=${code}`, errors);
   await guest.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
   await host.locator('[data-testid=net-track]').selectOption('monistrol');
-  await host.locator('[data-testid=net-variant]').selectOption('conscrits');
-  await expect(guest.locator('[data-testid=net-variant]')).toHaveValue('conscrits');
+  await pick(host, 'net-variant', 'conscrits');
+  await expectPicked(guest, 'net-variant', 'conscrits');
   await host.locator('[data-testid=net-launch]').click();
   for (const p of [host, guest]) {
     await p.waitForFunction(() => window.__game!.race?.phase === 'racing' && window.__game!.race.raceTime > 2, null, { timeout: 45_000 });

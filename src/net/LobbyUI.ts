@@ -5,6 +5,7 @@
  * En course : roue d'émotes (bouton 💬, tactile) en plus des touches 1–4. Pilote aussi le cycle salon ↔ course via `NetSession` et `OnlineGameApi`.
  * Les champs de saisie arrêtent la propagation clavier (l'Input du jeu écoute `window`).
  */
+import { ChoiceRow } from './choiceRow';
 import { hasBadWord } from '../text/wordFilter';
 import './net.css';
 import type { CharacterDef, Difficulty, TeamChoice, TeamId } from '../core/types';
@@ -199,14 +200,13 @@ export class LobbyUI {
   private readonly pickers: DriverPicker[] = [];
   private readonly settingsSet: HTMLFieldSetElement;
   private readonly trackSel: HTMLSelectElement;
-  private readonly variantSel: HTMLSelectElement;
-  private readonly variantLabel: HTMLElement;
-  private readonly lapsSel: HTMLSelectElement;
-  private readonly diffSel: HTMLSelectElement;
+  private readonly variantSel: ChoiceRow;
+  private readonly lapsSel: ChoiceRow;
+  private readonly diffSel: ChoiceRow;
   private readonly botsChk: HTMLInputElement;
   /** Places prises / places du salon. */
   private readonly seatCounter: HTMLElement;
-  private readonly modeSel: HTMLSelectElement;
+  private readonly modeSel: ChoiceRow;
   private readonly grid: HTMLElement;
   /** Coalitions : choix du camp de J1 et de J2, avec le bouton de chaque choix. */
   private readonly teamRows: { root: HTMLElement; label: HTMLElement; buttons: Map<TeamChoice, HTMLButtonElement> }[] = [];
@@ -500,27 +500,23 @@ export class LobbyUI {
     const right = el('div', 'net-col net-settings', grid);
     el('b', '', right, tr('net.settings'));
     this.settingsSet = el('fieldset', '', right);
-    const lm = el('label', '', this.settingsSet, TEAM_LOBBY_TEXTS.mode);
-    this.modeSel = el('select', '', lm);
-    this.modeSel.dataset.testid = 'net-mode';
-    for (const m of ['race', 'teams'] as const) el('option', '', this.modeSel, TEAM_LOBBY_TEXTS[m]).setAttribute('value', m);
-    this.modeSel.addEventListener('change', () => this.session?.setSettings({ mode: this.modeSel.value as NetMode }));
+    this.modeSel = new ChoiceRow(this.settingsSet, TEAM_LOBBY_TEXTS.mode, 'net-mode');
+    this.modeSel.setOptions((['race', 'teams'] as const).map((m) => ({ value: m, text: TEAM_LOBBY_TEXTS[m] })));
+    this.modeSel.addEventListener('change', () => {
+      this.session?.setSettings({ mode: this.modeSel.value as NetMode });
+      this.modeSel.value = this.session?.state.settings.mode ?? 'race'; // refusé (plus de 8 joueurs) : le bouton revient
+    });
+    this.lapsSel = new ChoiceRow(this.settingsSet, tr('net.laps'), 'net-laps');
+    this.lapsSel.setOptions(LAP_OPTIONS.map((n) => ({ value: String(n), text: String(n) })));
     const lt = el('label', '', this.settingsSet, tr('net.track'));
     this.trackSel = el('select', '', lt);
     this.trackSel.dataset.testid = 'net-track';
     for (const t of tracks.filter((x) => x.available)) el('option', '', this.trackSel, esc(`${t.city} — ${t.name}`)).setAttribute('value', t.id);
-    this.variantLabel = el('label', '', this.settingsSet, tr('ui.variant'));
-    this.variantSel = el('select', '', this.variantLabel);
-    this.variantSel.dataset.testid = 'net-variant';
+    this.variantSel = new ChoiceRow(this.settingsSet, tr('ui.variant'), 'net-variant');
     // Avant `onSettings` : changer de ville repart du circuit normal.
     this.trackSel.addEventListener('change', () => this.fillVariants(this.trackSel.value, 'normal'));
-    const ll = el('label', '', this.settingsSet, tr('net.laps'));
-    this.lapsSel = el('select', '', ll);
-    this.lapsSel.dataset.testid = 'net-laps';
-    for (const n of LAP_OPTIONS) el('option', '', this.lapsSel, String(n)).setAttribute('value', String(n));
-    const ld = el('label', '', this.settingsSet, tr('net.botDiff'));
-    this.diffSel = el('select', '', ld);
-    for (const d of DIFFICULTY_CHOICES) el('option', '', this.diffSel, esc(`${d.title} (${d.tag})`)).setAttribute('value', d.id);
+    this.diffSel = new ChoiceRow(this.settingsSet, tr('net.botDiff'), 'net-difficulty');
+    this.diffSel.setOptions(DIFFICULTY_CHOICES.map((d) => ({ value: d.id, text: d.title, tag: d.tag })));
     const lb = el('label', '', this.settingsSet, 'Bots');
     this.botsChk = el('input', '', lb);
     this.botsChk.type = 'checkbox';
@@ -982,12 +978,11 @@ export class LobbyUI {
   /** Variantes de la ville choisie (nuit, grève, braderie, miroir…) ; ligne masquée s'il n'y en a pas. */
   private fillVariants(city: string, current: string): void {
     const list = this.tracks.find((t) => t.id === city)?.variants ?? [];
-    if (this.variantSel.dataset.city !== city) {
-      this.variantSel.dataset.city = city;
-      this.variantSel.replaceChildren();
-      for (const v of list) el('option', '', this.variantSel, esc(variantName(v.id, v.label))).setAttribute('value', v.id);
+    if (this.variantSel.root.dataset.city !== city) {
+      this.variantSel.root.dataset.city = city;
+      this.variantSel.setOptions(list.map((v) => ({ value: v.id, text: variantName(v.id, v.label) })));
     }
-    this.variantLabel.classList.toggle('hidden', list.length < 2);
+    this.variantSel.root.classList.toggle('hidden', list.length < 2);
     this.variantSel.value = list.some((v) => v.id === current) ? current : 'normal';
   }
 

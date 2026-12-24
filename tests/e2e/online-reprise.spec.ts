@@ -3,6 +3,7 @@
  * il reprend le même kart, refuse, ou apprend que le salon a disparu. L'hôte et l'invité sont deux onglets du même
  * navigateur : la mémoire de reprise doit rester propre à l'onglet.
  */
+import { pick } from './helpers/choice';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
@@ -35,7 +36,7 @@ async function race(browser: Browser, duo = false): Promise<{ host: Page; guest:
   await guest.locator('[data-testid=net-join]').click();
   for (const p of [host, guest]) await p.waitForFunction((n) => (window.__game!.net as unknown as Net).seats === n, duo ? 3 : 2, { timeout: 30_000 });
   await host.locator('[data-testid=net-track]').selectOption('test');
-  await host.locator('[data-testid=net-laps]').selectOption('3');
+  await pick(host, 'net-laps', '3');
   await host.locator('[data-testid=net-launch]').click();
   for (const p of [host, guest]) await racing(p);
   return { host, guest, close: () => ctx.close() };

@@ -3,6 +3,7 @@
  *  - `?net=loopback`     : transport BroadcastChannel (salon, jonction, course 1 tour complète, hôte qui part) ;
  *  - `?net=loopback-rtc` : vrai WebRTC signalé par BroadcastChannel → valide le canal `fast` pré-négocié.
  */
+import { choice, expectPicked, pick } from './helpers/choice';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { driverCard, openFeature } from './helpers/menu';
 
@@ -70,17 +71,16 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     const code = await createRoom(host, 'Hôtesse');
     const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
     await guest.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
-    const pick = host.locator('[data-testid=net-variant]');
     await host.locator('[data-testid=net-track]').selectOption('paris');
-    await pick.selectOption('strike');
-    await expect(guest.locator('[data-testid=net-variant]')).toHaveValue('strike');
+    await pick(host, 'net-variant', 'strike');
+    await expectPicked(guest, 'net-variant', 'strike');
     // Changer de ville repart du circuit normal.
     await host.locator('[data-testid=net-track]').selectOption('lille');
-    await expect(pick).toHaveValue('normal');
-    await pick.selectOption('braderie');
+    await expectPicked(host, 'net-variant', 'normal');
+    await pick(host, 'net-variant', 'braderie');
     await expect(guest.locator('[data-testid=net-track]')).toHaveValue('lille');
-    await expect(guest.locator('[data-testid=net-variant]')).toHaveValue('braderie');
-    await expect(guest.locator('[data-testid=net-variant]')).toBeDisabled();
+    await expectPicked(guest, 'net-variant', 'braderie');
+    await expect(choice(guest, 'net-variant', 'strike').or(choice(guest, 'net-variant', 'normal')).first()).toBeDisabled();
     await host.screenshot({ path: 'test-results/online-variant.png' });
     await host.locator('[data-testid=net-launch]').click();
     for (const p of [host, guest]) {
@@ -114,7 +114,7 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await expect(guest.locator('[data-testid=net-track]')).toHaveValue(drawn);
     // L'hôte règle 1 tour sur le circuit d'essai. Plus de bouton « Prêt » : un invité présent est prêt, l'hôte lance quand il veut.
     await host.locator('[data-testid=net-track]').selectOption('test');
-    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await pick(host, 'net-laps', '1');
     await expect(guest.locator('[data-testid=net-ready]')).toHaveCount(0);
     await expect(host.locator('[data-testid=net-launch]')).toBeEnabled({ timeout: 5000 });
     await expect(host.locator('[data-testid=net-launch]')).toHaveText('Ouvrir la séance (2 joueurs)');
@@ -225,7 +225,7 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await createRoom(host, 'Solitaire');
     const code = (await host.locator('[data-testid=net-room-code]').textContent())!.trim();
     await host.locator('[data-testid=net-track]').selectOption('test');
-    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await pick(host, 'net-laps', '1');
     // Hôte seul : bouton principal inactif, solo via bouton secondaire + confirmation.
     const launch = host.locator('[data-testid=net-launch]');
     await expect(launch).toHaveText('Attendre des joueurs…');
@@ -277,7 +277,7 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
     await host.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
     await host.locator('[data-testid=net-track]').selectOption('test');
-    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await pick(host, 'net-laps', '1');
     await host.locator('[data-testid=net-launch]').click({ timeout: 10_000 });
     for (const p of [host, guest]) await p.waitForFunction(() => ((window.__game!.net as Net).race?.started ?? false) === true, null, { timeout: 15_000 });
     await autopilot(host);

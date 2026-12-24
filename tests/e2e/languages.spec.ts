@@ -1,4 +1,5 @@
 /** Anglais et allemand : parcours des menus et de la course (textes, débordements), choix de la langue, salon mixte. */
+import { pick } from './helpers/choice';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { content as contentDe } from '../../src/i18n/content/de';
 import { content as contentEn } from '../../src/i18n/content/en';
@@ -112,7 +113,7 @@ for (const lang of Object.keys(LANGS) as Lang[]) for (const size of SIZES)
       if (f === 'online') {
         await page.getByTestId('net-create').click();
         await expect(page.locator('.net-room')).toBeVisible();
-        await page.getByTestId('net-mode').selectOption('teams');
+        await pick(page, 'net-mode', 'teams');
         await check('salon');
         await back();
         await expect(page.locator('.net-home')).toBeVisible();

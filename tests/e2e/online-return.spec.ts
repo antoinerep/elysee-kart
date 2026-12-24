@@ -2,6 +2,7 @@
  * Absences en pleine course (docs/ONLINE.md § Absence et retour) : une page figée n'est pas un départ, un joueur
  * disparu puis revenu reprend son kart, un vrai départ reste détecté aussi vite.
  */
+import { pick } from './helpers/choice';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 import { startMiniBroker } from './helpers/miniBroker';
@@ -51,7 +52,7 @@ async function race(browser: Browser, q: string, separate = false): Promise<{ ho
   await guest.goto(`/${q}&room=${code}`);
   for (const p of [host, guest]) await ready(p, 2);
   await host.locator('[data-testid=net-track]').selectOption('test');
-  await host.locator('[data-testid=net-laps]').selectOption('3');
+  await pick(host, 'net-laps', '3');
   await host.locator('[data-testid=net-launch]').click();
   for (const p of [host, guest]) await p.waitForFunction(() => (window.__game!.net as unknown as Net).race?.started === true && window.__game!.race.phase === 'racing', null, { timeout: 30_000 });
   return {

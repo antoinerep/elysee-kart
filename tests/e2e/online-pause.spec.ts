@@ -1,4 +1,5 @@
 /** Pause commune en ligne (docs/ONLINE.md § Pause) : elle fige tous les postes, seuls le demandeur et l'hôte reprennent. */
+import { pick } from './helpers/choice';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { startMiniBroker } from './helpers/miniBroker';
 import { openFeature } from './helpers/menu';
@@ -28,7 +29,7 @@ async function race(ctx: BrowserContext, o: { q?: string; guestQuery?: string; g
   const guest = await open(o.guestCtx ?? ctx, `${q}&room=${code}${o.guestQuery ?? ''}`, 'Invité');
   for (const p of [host, guest]) await expect.poll(async () => (await net(p)).seats, { timeout: 30_000 }).toBe(2);
   await host.locator('[data-testid=net-track]').selectOption('test');
-  await host.locator('[data-testid=net-laps]').selectOption('3');
+  await pick(host, 'net-laps', '3');
   await host.locator('[data-testid=net-launch]').click();
   for (const p of [host, guest]) {
     await p.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
@@ -109,6 +110,8 @@ test('celui qui a mis en pause part : la course reprend ; un départ voulu aussi
 
 test('téléphone en paysage : le menu de la pause d’un autre tient à l’écran', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  // Sous 20 % de batterie, le jeu passe en économie d'énergie : le test ne doit pas dépendre du Mac.
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'getBattery', { value: undefined }));
   const { host, guest } = await race(ctx, { guestQuery: '&mobile=1', hostName: 'Marie-Hélène' });
   // Téléphone en ligne : qualité Basse d'emblée.
   const gfx = (p: Page) => p.evaluate(() => { const g = window.__game!.game; return { low: g.graphics.fluid, shadows: g.renderer.shadowMap.enabled, ratio: g.renderer.getPixelRatio() <= 1 }; });

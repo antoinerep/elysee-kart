@@ -2,6 +2,7 @@
  * E2E « Salon à 12 joueurs », SANS Internet (`?net=loopback`) : 7 postes, dont 5 à deux joueurs et un téléphone. Salon plein et
  * lisible, 13e refusé, Coalitions refusées, course à 12 karts chez les invités, départ d'un poste, pause commune.
  */
+import { expectPicked, pick } from './helpers/choice';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openFeature } from './helpers/menu';
 
@@ -76,7 +77,7 @@ test('12 joueurs sur 7 postes : salon plein, course chez les invités, départ e
   const host = await open(browser, '?net=loopback', { width: 1280, height: 720 });
   const code = await createRoom(host, true);
   await host.getByTestId('net-track').selectOption('test');
-  await host.getByTestId('net-laps').selectOption('1');
+  await pick(host, 'net-laps', '1');
   await expect(host.getByTestId('net-seats')).toHaveText('2/12');
   const guests: Page[] = [];
   for (let i = 0; i < 6; i++) {
@@ -100,9 +101,9 @@ test('12 joueurs sur 7 postes : salon plein, course chez les invités, départ e
   const late = await open(browser, `?net=loopback&room=${code}`);
   await expect(late.getByTestId('net-status')).toContainText('Salon complet (12 députés maximum)', { timeout: 20_000 });
   await late.close();
-  await host.getByTestId('net-mode').selectOption('teams');
+  await pick(host, 'net-mode', 'teams');
   await expect(host.getByTestId('net-notice')).toHaveText('Mode Coalitions impossible : 8 joueurs maximum, vous êtes 12.');
-  await expect(host.getByTestId('net-mode')).toHaveValue('race');
+  await expectPicked(host, 'net-mode', 'race');
 
   const problems: string[] = [];
   for (const [p, name, sizes] of [[host, 'ordi', [[1280, 720]]], [phone, 'tel', [[667, 375], [568, 320]]]] as const)

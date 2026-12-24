@@ -5,6 +5,7 @@
  * Vérifie : places du salon (un poste à 2 = 2 places), course lancée avec 3 humains qui bougent, les deux vues
  * du poste à 2 (écran partagé, HUD ×2), étiquettes 👤, puis retour au salon après l'arrivée de tous les humains.
  */
+import { pick } from './helpers/choice';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { driverCard, openFeature } from './helpers/menu';
 
@@ -173,7 +174,7 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     // L'invité ne peut pas prendre le pilote de J2 de l'hôte (grisé).
     await expect(guest.locator(`.net-char[data-char="${chars[1]}"]`)).toHaveClass(/taken/);
     await host.locator('[data-testid=net-track]').selectOption('test');
-    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await pick(host, 'net-laps', '1');
     await expect(host.locator('[data-testid=net-launch]')).toHaveText('Ouvrir la séance (3 joueurs)', { timeout: 5000 });
     await expect(host.locator('[data-testid=net-bots]')).toContainText('5 bots');
     await host.screenshot({ path: 'test-results/online-duo-lobby.png' });
@@ -202,7 +203,7 @@ test.describe('En ligne — 2 joueurs sur un même poste', () => {
     expect(hn.players![1].duo!.name).toBe('Zoé');
     await expect(guest.locator('[data-testid=net-duo]')).toBeChecked();
     await host.locator('[data-testid=net-track]').selectOption('test');
-    await host.locator('[data-testid=net-laps]').selectOption('1');
+    await pick(host, 'net-laps', '1');
     await expect(host.locator('[data-testid=net-launch]')).toHaveText('Ouvrir la séance (3 joueurs)', { timeout: 5000 });
     await host.locator('[data-testid=net-launch]').click();
     await runDuoRace(guest, host, false);

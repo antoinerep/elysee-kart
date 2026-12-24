@@ -181,7 +181,15 @@
   .net-room > .net-actions { position: sticky; bottom: -18px; z-index: 1; margin: 6px -22px 0; padding: 8px 22px; background: #12152e; }
 }
 .net-player-duo { opacity: 0.95; }
-.net-settings label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
+.net-settings label, .net-opt { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
+.net-opt { flex: 0 1 auto; min-width: 0; }
+.net-choices { display: flex; flex-wrap: wrap; gap: 5px; }
+.net-choice { font: inherit; font-size: 14px; color: #fff; background: #1e2a6e; border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 9px; padding: 5px 11px; min-width: 42px; min-height: 36px; cursor: pointer; }
+.net-choice small { opacity: 0.75; margin-left: 5px; }
+.net-choice.on { background: #ffd23f; border-color: #ffd23f; color: #14142b; }
+.net-settings fieldset:disabled .net-choice { cursor: default; }
+.net-settings fieldset:disabled .net-choice:not(.on) { opacity: 0.45; }
+.net-settings, .net-settings fieldset, .net-settings label { min-width: 0; max-width: 100%; }
 .net-settings fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .net-settings fieldset:disabled { opacity: 0.7; }
 .net-emotes { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -317,8 +325,11 @@
   .net-emotes .net-btn { font-size: 12px; min-height: 32px; padding: 3px 8px; }
   .net-settings fieldset { gap: 6px; }
   .net-settings label { font-size: 11px; gap: 2px; }
-  .net-settings select { max-width: 11em; font-size: 13px; padding: 4px 6px; }
-  .net-settings label:has(select[data-testid='net-laps']) select { max-width: 3.6em; }
+  .net-settings select { max-width: 100%; font-size: 13px; padding: 4px 6px; }
+  .net-opt { font-size: 11px; gap: 2px; }
+  .net-choice { font-size: 13px; padding: 4px 8px; }
+  .net-choice.tagged span { display: none; }
+  .net-choice.tagged small { margin: 0; opacity: 1; font-size: 13px; }
   .net-chars .dp-grid { --card-h: 66px; }
   .net-chars .dp-chip { min-height: 44px; }
   /* La fiche reste visible pendant qu'on parcourt la grille. */
@@ -456,7 +467,6 @@ html:not(.mk-mobile) .net-players.many { display: grid; grid-template-columns: m
   .net-camp > span:last-child { font-size: 12px; }
   .net-team-row .team-btn { height: 44px; padding: 0 12px; font-size: 14px; }
   .net-room.teams .net-chars .dp-grid { --card-h: 76px; }
-  .net-settings select[data-testid='net-mode'] { max-width: 9em; }
   /*
    * Liste des joueurs : pseudo puis pilote, une ligne chacun, raccourcis par « … » ; à droite l'état ou le ping, puis le
    * bouton de la ligne. La pastille « hôte » remplace « Président·e de séance » ; « joueur » va de soi à côté d'un ping.
@@ -475,10 +485,10 @@ html:not(.mk-mobile) .net-players.many { display: grid; grid-template-columns: m
   .net-room .net-player > :is(.net-rename, .net-kick) { grid-column: 4; min-width: 44px; min-height: 44px; margin-block: -2px; }
   .net-room .net-player > .net-rename-input { grid-column: 2 / 4; }
   /* Au doigt : cibles de 44 px. */
-  html.mk-mobile .net-room :is(.net-settings select, .net-emotes .net-btn, .net-row .net-btn) { min-height: 44px; }
+  html.mk-mobile .net-room :is(.net-settings select, .net-choice, .net-emotes .net-btn, .net-row .net-btn) { min-height: 44px; }
   html.mk-mobile .net-room :is(.net-emotes-chk, .net-diag summary) { min-height: 44px; box-sizing: border-box; }
   html.mk-mobile .net-room .net-diag summary { padding-block: 13px; }
-  html.mk-mobile .net-room .net-settings select { min-width: 44px; }
+  html.mk-mobile .net-room :is(.net-settings select, .net-choice) { min-width: 44px; }
   html.mk-mobile .net-room > .net-actions { order: 1; } /* dernier de la colonne : il ne remonte jamais sur le code */
   /* Le code reste en haut quand la colonne défile, comme le lancement reste en bas. */
   html.mk-mobile .net-room > .net-code-row { position: sticky; top: 0; z-index: 2; margin: 0; padding: 4px 0; background: #12152e; }
@@ -497,4 +507,4 @@ html:not(.mk-mobile) .net-players.many { display: grid; grid-template-columns: m
   .net-room .net-player > .net-pname { white-space: normal; font-size: 13px; line-height: 1.15; }
   .net-room .net-pname small { white-space: nowrap; line-height: 1.35; }
 }
-.net-settings label.hidden { display: none; }
+.net-settings label.hidden, .net-opt.hidden { display: none; }
