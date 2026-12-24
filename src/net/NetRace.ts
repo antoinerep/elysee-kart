@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import type { BotBrain, GameEvent, KartInput } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
-import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/collisions';
+import { resolveKartCollisions, resolveObstacleCollisions, type CollidableKart } from '../physics/collisions';
 import {
   COUNTDOWN_LIGHTS,
   COUNTDOWN_STEP,
@@ -42,8 +42,6 @@ import {
   NET_RTT_SATURATED,
   NET_SATURATED_IN,
   NET_SATURATED_OUT,
-  NET_SMOOTH_TIME,
-  NET_SMOOTH_TIME_JITTER,
   NET_SNAP_DIST,
   NET_SNAP_DIST_JITTER,
   NET_SNAPSHOT_HZ,
@@ -52,10 +50,31 @@ import {
   RESULTS_DELAY,
   NET_RELAY_EXTRAPOLATE_MAX,
   NET_RELAY_INPUT_HOLD,
-  NET_RELAY_INPUT_MARGIN,
   NET_RELAY_INPUT_QUEUE,
-  NET_RELAY_INPUT_SLACK,
   FIXED_DT,
+  NET_CORRECT_TIME,
+  NET_CORRECT_VEL_TIME,
+  NET_INPUT_RESYNC,
+  NET_LEAD_MAX,
+  NET_LEAD_OUTLIERS,
+  NET_LEAD_RATE,
+  NET_LEAD_SLACK,
+  NET_LEAD_TARGET,
+  NET_LEAD_WINDOW,
+  NET_STALL_AHEAD,
+  NET_NEAR_AHEAD,
+  NET_NEAR_FAR,
+  NET_NEAR_FULL,
+  NET_NEAR_TIME,
+  NET_RELAY_LEAD_MAX,
+  KART_BUMP_MIN_SPEED,
+  KART_COLLISION_RADIUS,
+  START_BOOST_DURATION,
+  START_BOOST_MULT,
+  START_BOOST_WINDOW_MAX,
+  START_BOOST_WINDOW_MIN,
+  START_STALL_BEFORE,
+  START_STALL_TIME,
   NET_PAUSE_INPUT_QUEUE,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
@@ -91,7 +110,7 @@ import {
   type Snapshot,
 } from './protocol';
 import { AdaptiveClock, JitterClock, PoseBlend, type PoseSample } from './interp';
-import { Reconciler, type Correction } from './reconcile';
+import { Reconciler, createCorrection, type Correction } from './reconcile';
 import { HazardView } from './HazardView';
 import { localPermutation } from './seats';
 import { FreezeClock } from './pause';
@@ -136,6 +155,23 @@ export interface NetRaceDriver {
   waiting(): number;
   dispose(): void;
   readonly debug: NetRaceDebug;
+  /** Vitesse de simulation demandée (1 = temps réel) : l'invité ajuste son avance sur l'hôte. */
+  readonly rate: number;
+  /** Avant les pas d'une image : décor et obstacles mobiles, à l'heure de la course. */
+  moveTrack(): void;
+}
+
+/**
+ * Obstacles mobiles et ponts des villes (`TrackData.update`) : réglés sur le temps de course, commun aux postes. Sur l'horloge
+ * de chaque page, l'hôte heurtait des voitures que l'invité voyait ailleurs, et un pont levé ici était baissé là.
+ */
+class TrackClock {
+  private last = 0;
+  sync(race: RaceManager): void {
+    const t = Math.max(0, race.ctx.raceTime + COUNTDOWN_LIGHTS * COUNTDOWN_STEP);
+    race.track.update?.(Math.min(1, Math.max(0, t - this.last)), t);
+    this.last = t;
+  }
 }
 
 export interface NetRaceDebug {
@@ -153,6 +189,9 @@ export interface NetRaceDebug {
   jitter?: number;
   /** Invité : tick du dernier instantané reçu. */
   hostTick?: number;
+  /** Hôte : ticks simulés sans l'entrée d'un invité (devinée), et recalages sur un invité qui a perdu du temps. */
+  inputsMissing?: number;
+  inputResyncs?: number;
 }
 
 export interface NetSlot {
@@ -215,6 +254,10 @@ export function trackOrigin(race: RaceManager): THREE.Vector3 {
 
 /* ═════════════════════════════════════ Hôte ═════════════════════════════════════ */
 
+/** Histogramme de la réserve d'entrées : de −LEAD_BASE à LEAD_BINS − LEAD_BASE − 1 ticks. */
+const LEAD_BASE = 32;
+const LEAD_BINS = 96;
+
 interface RemoteHuman {
   id: number;
   peerId: string;
@@ -225,8 +268,17 @@ interface RemoteHuman {
   ack: number;
   current: KartInput;
   hold: number;
-  /** Pair relayé : la lecture attend que le tampon d'entrées soit garni. */
+  /** Aucune correspondance de ticks encore établie : la lecture attend quelques entrées d'avance. */
   filling: boolean;
+  /** Appuis (figure, objet, pouvoir) arrivés après leur tick : joués au suivant. */
+  late: KartInput;
+  /** Durée pendant laquelle tout arrive trop tard (s), et tick le plus récent au dernier contrôle. */
+  behind: number;
+  seenTick: number;
+  /** Réserve d'entrées, tick par tick, sur la seconde en cours : histogramme décalé de LEAD_BASE. */
+  readonly lead: Uint16Array;
+  leadTicks: number;
+  leadSum: number;
   bot: BotBrain | null;
   /** Plus petite longueur de la file depuis `spareFor` s : ce qui reste toujours en attente n'est que de la latence. */
   spare: number;
@@ -256,6 +308,11 @@ export type ClaimResult = 'race' | 'late' | 'done' | 'none';
 
 export class HostRaceDriver implements NetRaceDriver {
   readonly role = 'host' as const;
+  readonly rate = 1;
+  private readonly trackClock = new TrackClock();
+  moveTrack(): void {
+    this.trackClock.sync(this.race);
+  }
   readonly debug: NetRaceDebug = { tick: 0, snapshotsSent: 0, snapshotsReceived: 0, lastSnapshotBytes: 0, reconcileError: 0, corrections: 0, snaps: 0, started: false };
   /** Joueurs de l'hôte (ids 0..localCount-1). */
   readonly localCount: number;
@@ -297,7 +354,7 @@ export class HostRaceDriver implements NetRaceDriver {
       }
       const pool: KartInput[] = [];
       for (let i = 0; i < NET_INPUT_QUEUE_MAX * 4; i++) pool.push(neutralInput());
-      const rh: RemoteHuman = { id: h, peerId: s.peerId, queue: [], queueTicks: [], pool, lastQueuedTick: -1, ack: 0, current: neutralInput(), hold: 0, filling: true, spare: Infinity, spareFor: 0, bot: null, idle: false };
+      const rh: RemoteHuman = { id: h, peerId: s.peerId, queue: [], queueTicks: [], pool, lastQueuedTick: -1, ack: 0, current: neutralInput(), hold: 0, filling: true, late: neutralInput(), behind: 0, seenTick: -1, lead: new Uint16Array(LEAD_BINS), leadTicks: 0, leadSum: 0, spare: Infinity, spareFor: 0, bot: null, idle: false };
       this.remotes.push(rh);
       let peer = this.peers.find((p) => p.peerId === s.peerId);
       if (!peer) this.peers.push((peer = { peerId: s.peerId, left: false, leftAt: 0, quit: false, karts: [], strain: 0, slow: false }));
@@ -331,18 +388,20 @@ export class HostRaceDriver implements NetRaceDriver {
       for (let i = d.count - 1; i >= 0; i--) {
         const t = d.tick - i;
         if (t <= rh.lastQueuedTick) continue;
+        if (!rh.filling && t <= rh.ack) {
+          // Tick déjà simulé avec une entrée devinée : seuls les appuis comptent encore.
+          keepPresses(rh.late, row[i]);
+          rh.lastQueuedTick = t;
+          continue;
+        }
         const inp = rh.pool.pop() ?? neutralInput();
         copyKartInput(inp, row[i]);
         rh.queue.push(inp);
         rh.queueTicks.push(t);
         rh.lastQueuedTick = t;
       }
-      // Rattrapage : file trop longue (rafale après un trou) → on jette les plus anciens.
-      while (rh.queue.length > queueMax) {
-        const old = rh.queue.shift();
-        rh.queueTicks.shift();
-        if (old) rh.pool.push(old);
-      }
+      // File trop longue (cet hôte a perdu du temps) → on saute les plus anciens, sans perdre un appui.
+      while (rh.queue.length > queueMax) this.dropOldest(rh);
     }
     return true;
   }
@@ -392,8 +451,9 @@ export class HostRaceDriver implements NetRaceDriver {
     for (const rh of peer.karts) {
       rh.peerId = to;
       // La nouvelle page recommence ses ticks à 1.
-      rh.lastQueuedTick = -1;
+      rh.lastQueuedTick = rh.seenTick = -1;
       rh.ack = 0;
+      rh.filling = true;
     }
     return 'race';
   }
@@ -415,9 +475,10 @@ export class HostRaceDriver implements NetRaceDriver {
       rh.bot = null;
       for (const old of rh.queue) rh.pool.push(old);
       rh.queue.length = rh.queueTicks.length = 0;
-      rh.hold = 0;
+      rh.hold = rh.behind = 0;
       rh.filling = true;
       copyKartInput(rh.current, NEUTRAL);
+      copyKartInput(rh.late, NEUTRAL);
       const it = this.idle[rh.id];
       if (it) {
         it.best = this.race.racers[rh.id].progress;
@@ -518,42 +579,95 @@ export class HostRaceDriver implements NetRaceDriver {
     return this.link.relayGap?.(peerId) ?? 0;
   }
 
+  private dropOldest(rh: RemoteHuman): void {
+    const old = rh.queue.shift();
+    rh.ack = Math.max(rh.ack, rh.queueTicks.shift() ?? 0);
+    if (!old) return;
+    keepPresses(rh.late, old);
+    rh.pool.push(old);
+  }
+
   /**
-   * Prochaine entrée d'un pair. Relayé : ses entrées arrivent par paquets ; un petit tampon les étale à 60 Hz, et un
-   * excès durable est résorbé en sautant un tick de temps en temps (sans perdre un appui).
+   * Entrée de l'invité pour ce tick. Chaque tick de l'hôte correspond à UN tick de l'invité : une entrée en retard est
+   * devinée (la dernière connue) et son tick compte comme simulé. Sinon le kart avancerait d'un tick de plus que chez
+   * l'invité à chaque retard, puis d'un de moins à chaque rattrapage : autant de corrections visibles.
    */
   private nextInput(rh: RemoteHuman, gap: number): KartInput | undefined {
-    if (gap === 0) return this.nextDirect(rh);
-    const want = Math.ceil(gap / 1000 / TICK_DT) + NET_RELAY_INPUT_MARGIN;
-    if (rh.queue.length === 0) rh.filling = true;
-    else if (rh.queue.length >= want) rh.filling = false;
-    if (rh.filling) return undefined;
-    const next = rh.queue.shift();
-    return next && rh.queue.length > want + NET_RELAY_INPUT_SLACK && this.tick % 4 === 0 ? this.mergeNext(rh, next) : next;
+    if (rh.filling) {
+      const want = NET_LEAD_TARGET + (gap > 0 ? Math.ceil(gap / 1000 / TICK_DT) : 0);
+      if (rh.queue.length <= want) return undefined;
+      while (rh.queue.length > want + 1) this.dropOldest(rh);
+      rh.ack = rh.queueTicks[0] - 1;
+      rh.filling = false;
+      this.restartLead(rh);
+    }
+    rh.ack++;
+    let next: KartInput | undefined;
+    if (rh.queueTicks[0] === rh.ack) {
+      next = rh.queue.shift();
+      rh.queueTicks.shift();
+    } else this.debug.inputsMissing = (this.debug.inputsMissing ?? 0) + 1;
+    this.watchLead(rh, gap);
+    return next;
   }
 
-  /** Direct : après un à-coup, la file garde des ticks d'avance pour toujours ; s'ils ne servent pas, on en fusionne un. */
-  private nextDirect(rh: RemoteHuman): KartInput | undefined {
-    const next = rh.queue.shift();
-    rh.spare = Math.min(rh.spare, rh.queue.length);
-    rh.spareFor += TICK_DT;
-    if (rh.spareFor < NET_INPUT_TRIM_S) return next;
-    const trim = next !== undefined && rh.spare > NET_INPUT_SPARE;
+  private restartLead(rh: RemoteHuman): void {
+    rh.lead.fill(0);
+    rh.leadTicks = rh.leadSum = 0;
+    rh.behind = 0;
     rh.spare = Infinity;
     rh.spareFor = 0;
-    return trim ? this.mergeNext(rh, next) : next;
   }
 
-  /** Saute le tick `next` au profit du suivant, sans perdre un appui. */
-  private mergeNext(rh: RemoteHuman, next: KartInput): KartInput | undefined {
-    const after = rh.queue[0];
-    after.trick ||= next.trick;
-    after.trickDir ??= next.trickDir;
-    after.useItem ||= next.useItem;
-    after.useSignature ||= next.useSignature;
-    rh.queueTicks.shift();
-    rh.pool.push(next);
-    return rh.queue.shift();
+  /** Réserve d'entrées de l'invité : mesurée ici, réglée chez lui (il simule à peine plus vite ou plus lentement). */
+  private watchLead(rh: RemoteHuman, gap: number): void {
+    const left = rh.lastQueuedTick - rh.ack;
+    // Il envoie toujours, mais toujours trop tard : il a perdu du temps, le régler prendrait trop longtemps.
+    rh.behind = left > 0 ? 0 : rh.behind + TICK_DT;
+    const heard = rh.lastQueuedTick !== rh.seenTick;
+    rh.seenTick = rh.lastQueuedTick;
+    if (heard && rh.behind > Math.max(NET_INPUT_RESYNC, (2 * gap) / 1000)) {
+      rh.filling = true;
+      rh.behind = 0;
+      this.debug.inputResyncs = (this.debug.inputResyncs ?? 0) + 1;
+      return;
+    }
+    rh.lead[Math.min(LEAD_BINS - 1, Math.max(0, left + LEAD_BASE))]++;
+    rh.leadSum += left;
+    rh.spare = Math.min(rh.spare, left);
+    if (++rh.leadTicks < NET_LEAD_WINDOW * TICK_HZ) return;
+    let n = 0;
+    let low = 0;
+    while (low < LEAD_BINS - 1 && (n += rh.lead[low]) <= rh.leadTicks * NET_LEAD_OUTLIERS) low++;
+    let shift = NET_LEAD_TARGET - (low - LEAD_BASE);
+    // Des blocages plus longs que la réserve permise : mieux vaut deviner quelques entrées que retarder toutes les autres.
+    shift = Math.min(shift, Math.max(0, Math.round((gap > 0 ? NET_RELAY_LEAD_MAX : NET_LEAD_MAX) - rh.leadSum / rh.leadTicks)));
+    rh.lead.fill(0);
+    rh.leadTicks = rh.leadSum = 0;
+    if (this.race.phase === 'countdown') {
+      // Karts à l'arrêt : la correspondance se règle sans rien déplacer.
+      rh.ack -= shift;
+      while (rh.queueTicks.length > 0 && rh.queueTicks[0] <= rh.ack) this.dropOldest(rh);
+      return;
+    }
+    if (Math.abs(shift) > NET_LEAD_SLACK && rh === this.leaderOf(rh.peerId)) this.link.sendJson(rh.peerId, { t: 'lead', n: shift });
+    this.trim(rh);
+  }
+
+  /** Un seul réglage par poste : ses karts partagent les mêmes paquets. */
+  private leaderOf(peerId: string): RemoteHuman | null {
+    for (const rh of this.remotes) if (rh.peerId === peerId && !rh.bot) return rh;
+    return null;
+  }
+
+  /** Invité qui ne se règle pas (page plus ancienne) : une réserve durablement inutile est rendue tick par tick. */
+  private trim(rh: RemoteHuman): void {
+    rh.spareFor += NET_LEAD_WINDOW;
+    if (rh.spareFor < NET_INPUT_TRIM_S) return;
+    const extra = rh.spare > NET_INPUT_SPARE && rh.queue.length > 1;
+    rh.spare = Infinity;
+    rh.spareFor = 0;
+    if (extra) this.dropOldest(rh);
   }
 
   private consumeTick(): void {
@@ -562,7 +676,6 @@ export class HostRaceDriver implements NetRaceDriver {
       const gap = this.relayGap(rh.peerId);
       const next = this.nextInput(rh, gap);
       if (next) {
-        rh.ack = rh.queueTicks.shift() ?? rh.ack;
         copyKartInput(rh.current, next);
         rh.pool.push(next);
         rh.hold = 0;
@@ -573,6 +686,10 @@ export class HostRaceDriver implements NetRaceDriver {
         rh.current.useItem = false;
         rh.current.useSignature = false;
         if (rh.hold > (gap > 0 ? NET_RELAY_INPUT_HOLD : NET_INPUT_HOLD)) copyKartInput(rh.current, NEUTRAL);
+      }
+      if (rh.late.trick || rh.late.useItem || rh.late.useSignature) {
+        keepPresses(rh.current, rh.late);
+        copyKartInput(rh.late, NEUTRAL);
       }
       this.others[rh.id - 1] = rh.current;
     }
@@ -686,6 +803,14 @@ export class HostRaceDriver implements NetRaceDriver {
 
 const NEUTRAL: KartInput = neutralInput();
 
+/** Reporte sur `out` les appuis de `src`, sans toucher au reste. */
+function keepPresses(out: KartInput, src: KartInput): void {
+  out.trick ||= src.trick;
+  out.trickDir ??= src.trickDir;
+  out.useItem ||= src.useItem;
+  out.useSignature ||= src.useSignature;
+}
+
 /* ═════════════════════════════════════ Client ═════════════════════════════════════ */
 
 interface EffectLatch {
@@ -713,13 +838,20 @@ interface PowerSync {
 /** Ticks laissés à l'hôte après l'accusé de réception avant d'annuler un départ prédit ou de relancer une fusée. */
 const POWER_CONFIRM_TICKS = 6;
 
-const _corr: Correction = { x: 0, y: 0, z: 0, yaw: 0 };
+const _corr: Correction = createCorrection();
 const _pose: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
+const _pair: CollidableKart[] = [];
+/** Part de temps présent à partir de laquelle un kart proche peut être heurté. */
+const NEAR_ENOUGH = 0.9;
 const _clientNoUse: KartInput[] = [neutralInput(), neutralInput()];
 const HISTORY = 64;
+/** Durée au plus déduite d'un effet subi (s) : un instantané très en retard ne l'efface pas. */
+const LATE_MAX = 0.5;
 
 export class ClientRaceDriver implements NetRaceDriver {
   readonly role = 'client' as const;
+  /** Avance (ticks) encore à prendre (> 0) ou à rendre (< 0) sur l'hôte. */
+  private leadShift = 0;
   readonly debug: NetRaceDebug = { tick: 0, snapshotsSent: 0, snapshotsReceived: 0, lastSnapshotBytes: 0, reconcileError: 0, corrections: 0, snaps: 0, started: false };
   /** Dernier snapshot décodé (global). */
   readonly snap: Snapshot;
@@ -744,6 +876,14 @@ export class ClientRaceDriver implements NetRaceDriver {
   private readonly power: PowerSync[] = [];
   private readonly pendingTrick: boolean[] = [];
   private readonly predicted: boolean[] = [];
+  private readonly throttleDown: boolean[] = [];
+  private readonly shock: number[] = [];
+  private readonly pressT: number[] = [];
+  /** Temps de course calé sur les ticks acquittés : ici, un tick se joue au même temps de course que chez l'hôte. */
+  private aligned = false;
+  /** Temps hôte (s) auquel sera joué notre pas courant ; part de ce temps donnée à chaque kart selon sa distance. */
+  private present = 0;
+  private readonly near: number[] = [];
   private readonly inputBuf = new ArrayBuffer(64);
   private readonly origin: THREE.Vector3;
   private readonly inject: (e: GameEvent) => void;
@@ -778,6 +918,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.snap = createSnapshot(race.racers.length);
     for (let i = 0; i < race.racers.length; i++) {
       this.buffers.push(new PoseBlend());
+      this.near.push(0);
       this.latest.push(this.snap.karts[i]);
     }
     for (let s = 0; s < this.localCount; s++) {
@@ -789,6 +930,9 @@ export class ClientRaceDriver implements NetRaceDriver {
       this.power.push({ press: false, rocketAt: -1, starAt: -1, rocketEnd: -1, hostRocket: false, hostStar: false });
       this.pendingTrick.push(false);
       this.predicted.push(true);
+      this.throttleDown.push(false);
+      this.shock.push(0);
+      this.pressT.push(-Infinity);
     }
     // Les événements locaux (ItemSystem/pièces du client) sont muets : seuls ceux de l'hôte comptent.
     this.inject = race.ctx.emit;
@@ -797,6 +941,15 @@ export class ClientRaceDriver implements NetRaceDriver {
     race.ctx.phase = 'countdown';
     this.hazards = new HazardView();
     race.ctx.scene.add(this.hazards.mesh);
+  }
+
+  private readonly trackClock = new TrackClock();
+  moveTrack(): void {
+    this.trackClock.sync(this.race);
+  }
+
+  get rate(): number {
+    return this.leadShift > 0 ? 1 + NET_LEAD_RATE : this.leadShift < 0 ? 1 - NET_LEAD_RATE : 1;
   }
 
   /** Id global du joueur local J1 (compatibilité). */
@@ -836,6 +989,13 @@ export class ClientRaceDriver implements NetRaceDriver {
     const ctx = race.ctx;
     if (this.link.now() < this.startAtLocal || this.freeze.frozen) return;
     this.debug.started = true;
+    const rate = this.rate;
+    // Temps réel écoulé pendant ce pas : les horloges d'affichage n'ont pas à suivre le réglage de l'avance.
+    const real = dt / rate;
+    if (rate !== 1) {
+      const left = this.leadShift - (dt - real) / TICK_DT;
+      this.leadShift = left * this.leadShift > 0 ? left : 0;
+    }
     const L = this.localCount;
     const tickStart = this.steps % NET_TICK_STEPS === 0;
     this.steps++;
@@ -858,13 +1018,14 @@ export class ClientRaceDriver implements NetRaceDriver {
 
     // Temps / phase / feux (horloge locale synchronisée sur l'hôte).
     ctx.raceTime += dt;
+    if (ctx.phase === 'countdown') this.watchThrottle(ctx.raceTime);
     if (ctx.phase === 'countdown') {
       const shown = Math.ceil(-ctx.raceTime);
       if (shown !== this.lastCountdownShown && shown >= 0) {
         this.lastCountdownShown = shown;
         this.inject({ type: 'countdown', racerId: 0, label: shown > 0 ? String(shown) : 'GO !' });
       }
-      if (ctx.raceTime >= 0) ctx.phase = 'racing';
+      if (ctx.raceTime >= 0) this.go();
     }
     const racing = ctx.phase !== 'countdown';
 
@@ -885,16 +1046,23 @@ export class ClientRaceDriver implements NetRaceDriver {
       k.position.y += _corr.y;
       k.position.z += _corr.z;
       k.yaw += _corr.yaw;
+      k.velocity.x += _corr.vx;
+      k.velocity.z += _corr.vz;
     }
 
     // Autres karts : interpolation au temps hôte moins un retard adapté à la gigue.
-    const direct = this.clock.advance(dt);
-    const smooth = this.jitter.advance(dt);
+    const direct = this.clock.advance(real);
+    const smooth = this.jitter.advance(real);
     const ht = this.relayed ? smooth : direct;
-    for (let i = 0; i < race.karts.length; i++) if (!(i < L && this.predicted[i])) this.applyPuppet(i, ht, dt);
+    // Près de nous, ils sont montrés au tick que nous jouons (prolongés d'à peine plus que la latence) : l'hôte juge les
+    // chocs à cet instant-là. Avec le retard habituel, un kart au contact paraîtrait des mètres derrière.
+    this.present += dt;
+    // (Par relais, il faudrait deviner trop loin : ils gardent leur retard.)
+    const lead = this.relayed ? 0 : Math.max(0, Math.min(this.present - ht, this.clock.delay + NET_NEAR_AHEAD));
+    for (let i = 0; i < race.karts.length; i++) if (!(i < L && this.predicted[i])) this.applyPuppet(i, ht, lead * this.nearness(i, real), real);
 
     race.track.stepObstacles?.(ctx.raceTime);
-    resolveKartCollisions(race.karts);
+    this.bumpKarts();
     resolveObstacleCollisions(race.karts, race.track.movingObstacles);
 
     // Boîtes / pièces : visuels locaux (les vrais effets viennent de l'hôte). Aucun usage d'objet local.
@@ -918,9 +1086,43 @@ export class ClientRaceDriver implements NetRaceDriver {
       for (let s = 0; s < L; s++) {
         if (!this.predicted[s]) continue;
         const k = race.karts[s];
-        this.reconcilers[s].record(this.tick, k.position.x, k.position.y, k.position.z, k.yaw);
+        this.reconcilers[s].record(this.tick, k.position.x, k.position.y, k.position.z, k.yaw, k.velocity.x, k.velocity.z);
       }
   }
+
+  /** Choc avec un autre kart, décidé par l'hôte : il se lit dans l'écart de vitesse. Son et vibration comme un choc prédit. */
+  private feelBump(l: number, dv: number): void {
+    const k = this.race.karts[l];
+    const was = this.shock[l];
+    this.shock[l] = dv;
+    if (dv < KART_BUMP_MIN_SPEED * 2 || was > dv / 2) return;
+    for (let i = 0; i < this.race.karts.length; i++) {
+      if (i === l || this.race.karts[i].position.distanceToSquared(k.position) > (KART_COLLISION_RADIUS * 3) ** 2) continue;
+      k.bumpCount++;
+      k.lastBumpSpeed = dv;
+      return;
+    }
+  }
+
+  /** Départ turbo : même règle que l'hôte, sur les mêmes ticks (sinon le kart partirait, puis serait tiré en avant ou en arrière). */
+  private watchThrottle(t: number): void {
+    for (let s = 0; s < this.localCount; s++) {
+      const down = this.history[s][this.tick % HISTORY].throttle > 0.05;
+      if (down && !this.throttleDown[s]) this.pressT[s] = t;
+      this.throttleDown[s] = down;
+    }
+  }
+
+  private go(): void {
+    this.race.ctx.phase = 'racing';
+    if (!this.aligned) return;
+    for (let s = 0; s < this.localCount; s++) {
+      if (!this.throttleDown[s] || !this.predicted[s]) continue;
+      if (this.pressT[s] >= START_BOOST_WINDOW_MIN && this.pressT[s] <= START_BOOST_WINDOW_MAX) this.race.karts[s].applyBoost(START_BOOST_DURATION, START_BOOST_MULT);
+      else if (this.pressT[s] < START_STALL_BEFORE) this.race.karts[s].applyStall(START_STALL_TIME);
+    }
+  }
+
 
   /** Appui sur « objet » avec une fusée ou une étoile en main : elle part tout de suite ici aussi (même tick que chez l'hôte). */
   private predictPower(s: number, press: boolean): void {
@@ -967,11 +1169,50 @@ export class ClientRaceDriver implements NetRaceDriver {
     w.hostStar = (flags & F_STAR) !== 0;
   }
 
-  private applyPuppet(local: number, t: number, dt: number): void {
+  /**
+   * Chocs prédits, seulement contre un kart montré à l'instant présent : heurter un kart affiché en retard inventerait des
+   * chocs que l'hôte n'a pas vus. Le kart d'en face n'est pas déplacé (sa place vient de l'hôte).
+   */
+  private bumpKarts(): void {
+    const karts = this.race.karts;
+    // Pendant un blocage du réseau, la place des autres est devinée depuis trop longtemps.
+    const blind = this.relayed || this.present - this.snap.tick * TICK_DT > NET_NEAR_AHEAD;
+    for (let i = 0; i < karts.length; i++) {
+      if (i < this.localCount && this.predicted[i]) continue;
+      if (this.aligned && (blind || this.near[i] < NEAR_ENOUGH)) continue;
+      const p = karts[i].position;
+      const { x, z } = p;
+      _pair[1] = karts[i];
+      for (let s = 0; s < this.localCount; s++) {
+        if (!this.predicted[s]) continue;
+        _pair[0] = karts[s];
+        resolveKartCollisions(_pair);
+      }
+      p.x = x;
+      p.z = z;
+    }
+    if (this.localCount > 1 && this.predicted[0] && this.predicted[1]) {
+      _pair[0] = karts[0];
+      _pair[1] = karts[1];
+      resolveKartCollisions(_pair);
+    }
+  }
+
+  /** 0 = loin des karts de ce poste, 1 = au contact ; varie sans à-coup. */
+  private nearness(i: number, dt: number): number {
+    let d2 = Infinity;
+    const p = this.race.karts[i].position;
+    for (let s = 0; s < this.localCount; s++) if (this.predicted[s]) d2 = Math.min(d2, p.distanceToSquared(this.race.karts[s].position));
+    const want = this.aligned ? Math.min(1, Math.max(0, (NET_NEAR_FAR - Math.sqrt(d2)) / (NET_NEAR_FAR - NET_NEAR_FULL))) : 0;
+    const step = dt / NET_NEAR_TIME;
+    return (this.near[i] += Math.max(-step, Math.min(step, want - this.near[i])));
+  }
+
+  private applyPuppet(local: number, t: number, lead: number, dt: number): void {
     const g = this.toGlobal[local];
     const buf = this.buffers[g];
     const k = this.race.karts[local];
-    if (!buf.sample(t, dt, _pose, this.relayed ? NET_RELAY_EXTRAPOLATE_MAX : undefined)) return;
+    if (!buf.sample(t + lead, dt, _pose, (this.relayed ? NET_RELAY_EXTRAPOLATE_MAX : NET_STALL_AHEAD) + lead)) return;
     k.prevPosition.copy(k.position);
     k.prevYaw = k.yaw;
     k.position.set(_pose.x, _pose.y, _pose.z);
@@ -1072,10 +1313,11 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.clock.onSnapshot(t);
     this.jitter.onSnapshot(t);
     this.relayed = (this.link.relayGap?.(null) ?? 0) > 0;
-    // Plus la gigue est forte, plus les corrections du kart du joueur sont étalées.
+    // Plus la gigue est forte, plus un écart est rattrapé en douceur au lieu d'un saut.
     const rough = Math.min(1, Math.max(0, (this.clock.delay - NET_INTERP_MIN) / (NET_INTERP_MAX - NET_INTERP_MIN)) * 2);
     for (const r of this.reconcilers) {
-      r.smoothTime = this.relayed ? NET_RELAY_SMOOTH_TIME : NET_SMOOTH_TIME + (NET_SMOOTH_TIME_JITTER - NET_SMOOTH_TIME) * rough;
+      r.smoothTime = this.relayed ? NET_RELAY_SMOOTH_TIME : NET_CORRECT_TIME;
+      r.velTime = this.relayed ? NET_RELAY_SMOOTH_TIME : NET_CORRECT_VEL_TIME;
       r.snapDist = this.relayed ? NET_RELAY_SNAP_DIST : NET_SNAP_DIST + (NET_SNAP_DIST_JITTER - NET_SNAP_DIST) * rough;
     }
     this.debug.jitter = this.clock.jitter;
@@ -1085,13 +1327,16 @@ export class ClientRaceDriver implements NetRaceDriver {
       const k = s.karts[g];
       this.buffers[g].push(t, k.x, k.y, k.z, k.yaw, k.vx, k.vy, k.vz);
     }
-    // Temps de course : recalage doux sur l'hôte (+ demi-RTT).
+    // Temps de course : celui auquel l'hôte jouera notre tick courant. Obstacles mobiles et feux sont alors les mêmes que
+    // chez lui, tick pour tick, sans dépendre de la latence mesurée (demi-RTT tant qu'aucune entrée n'est acquittée).
     const ctx = this.race.ctx;
-    const target = s.raceTime + this.link.rtt() / 2000;
+    this.aligned = s.ack > 0;
+    this.present = t + (this.steps - s.ack * NET_TICK_STEPS) * FIXED_DT;
+    const target = s.raceTime + (this.aligned ? (this.steps - s.ack * NET_TICK_STEPS) * FIXED_DT : this.link.rtt() / 2000);
     const err = target - ctx.raceTime;
     if (Math.abs(err) > 0.5) ctx.raceTime = target;
     else ctx.raceTime += err * 0.1;
-    if (s.phase >= 1 && ctx.phase === 'countdown') ctx.phase = 'racing';
+    if (s.phase >= 1 && ctx.phase === 'countdown') this.go();
     let errMax = 0;
     for (let l = 0; l < this.localCount; l++) errMax = Math.max(errMax, this.reconcileLocal(l));
     this.debug.reconcileError = errMax;
@@ -1111,7 +1356,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     if (!s) return 0;
     const k = this.race.karts[l];
     const rec = this.reconcilers[l];
-    const res = rec.onAuthoritative(this.snap.ack, s.x, s.y, s.z, s.yaw, _corr);
+    const res = rec.onAuthoritative(this.snap.ack, s.x, s.y, s.z, s.yaw, _corr, s.vx, s.vz);
     if (res === 'snap') {
       k.position.x += _corr.x;
       k.position.y += _corr.y;
@@ -1119,7 +1364,8 @@ export class ClientRaceDriver implements NetRaceDriver {
       k.prevPosition.copy(k.position);
       k.yaw += _corr.yaw;
       k.prevYaw = k.yaw;
-      k.velocity.set(s.vx, 0, s.vz);
+      k.velocity.x += _corr.vx;
+      k.velocity.z += _corr.vz;
       k.verticalVel = s.vy;
       // Vol plané : même phase que l'hôte (le temps de vol suit la position recalée).
       const flight = (s.flags & F_GLIDE_FLIGHT) !== 0;
@@ -1128,15 +1374,18 @@ export class ClientRaceDriver implements NetRaceDriver {
         k.grounded = (s.flags & F_AIR) === 0;
       }
     }
+    else if (res !== 'unknown') this.feelBump(l, rec.lastVelError);
     if (this.predicted[l]) this.syncPower(l, s.flags);
     // Effets subis (objets de l'hôte) : adoptés sur front montant de la minuterie de l'hôte.
+    // Leur durée est celle du tick acquitté : ce qui s'est écoulé depuis est déduit, pour finir au même tick que chez l'hôte.
     const L = this.latch[l];
-    if (s.spinout > L.spinout + 0.05 && k.spinoutTime < s.spinout - 0.1) k.applySpinout(s.spinout / Math.max(0.01, k.effectMult), 1);
-    if (s.slip > L.slip + 0.05 && k.slipTime < s.slip - 0.1) k.applySlip(s.slip / Math.max(0.01, k.effectMult), 1);
-    if (s.slow > L.slow + 0.05 && k.slowTime < s.slow - 0.1) k.applySlow(s.slow / Math.max(0.01, k.effectMult), s.slowMult);
+    const late = Math.min(LATE_MAX, Math.max(0, (this.tick - this.snap.ack) * TICK_DT));
+    if (s.spinout > L.spinout + 0.05 && k.spinoutTime < s.spinout - late - 0.1) k.applySpinout((s.spinout - late) / Math.max(0.01, k.effectMult), 1);
+    if (s.slip > L.slip + 0.05 && k.slipTime < s.slip - late - 0.1) k.applySlip((s.slip - late) / Math.max(0.01, k.effectMult), 1);
+    if (s.slow > L.slow + 0.05 && k.slowTime < s.slow - late - 0.1) k.applySlow((s.slow - late) / Math.max(0.01, k.effectMult), s.slowMult);
     // Juste après une coupure, un instantané parti avant elle annonce encore l'ancien boost.
     const cut = this.tick < L.cutUntil;
-    if (!cut && s.boost > L.boost + 0.05 && k.boostTime < s.boost - 0.1) k.applyBoost(s.boost, s.boostMult);
+    if (!cut && s.boost > L.boost + 0.05 && k.boostTime < s.boost - late - 0.1) k.applyBoost(s.boost - late, s.boostMult);
     // Vol plané : l'hôte a refermé ce parachute sans choc reçu ici (paquet perdu, durée max) → on le referme aussi.
     if (res !== 'snap' && k.gliding && (s.flags & F_GLIDE_SPENT) !== 0 && s.glideRamp === k.glideRamp && s.glideTime < k.glideTime - NET_GLIDE_TIME_QUANT) {
       k.syncGlide(true, false, true, k.glideTime, 0, k.glideRamp);
@@ -1149,9 +1398,11 @@ export class ClientRaceDriver implements NetRaceDriver {
   }
 
   /** Message JSON de course reçu de l'hôte. */
-  onJson(msg: { t?: unknown; e?: unknown; time?: unknown; list?: unknown }): void {
+  onJson(msg: { t?: unknown; n?: unknown; e?: unknown; time?: unknown; list?: unknown }): void {
     const n = this.toLocal.length;
-    if (msg.t === 'ev' && msg.e && typeof msg.e === 'object') {
+    if (msg.t === 'lead') {
+      if (typeof msg.n === 'number' && Number.isFinite(msg.n)) this.leadShift = Math.max(-LEAD_BASE, Math.min(LEAD_BASE, msg.n));
+    } else if (msg.t === 'ev' && msg.e && typeof msg.e === 'object') {
       const e = { ...(msg.e as GameEvent) };
       if (typeof e.racerId !== 'number' || !(e.racerId >= 0 && e.racerId < n)) return;
       e.racerId = this.toLocal[e.racerId];

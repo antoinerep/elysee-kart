@@ -116,10 +116,17 @@ describe('reprise d’une place', () => {
   beforeEach(() => {
     vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {}, location: { search: '' } });
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
+    draw(1);
   });
+  /** Tirages de la partie (graine de course : bots, adversaires) reproductibles. */
+  function draw(seed: number): void {
+    let s = seed * 7919;
+    vi.spyOn(Math, 'random').mockImplementation(() => (s = (s * 16807) % 2147483647) / 2147483647);
+  }
   afterEach(() => {
     for (const c of closing.splice(0)) c.close();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   async function enter(hub: Hub, id: string, o: { duo?: boolean; memo?: ResumeMemo } = {}): Promise<Post> {
@@ -204,6 +211,7 @@ describe('reprise d’une place', () => {
 
   for (const told of [true, false])
     it(`poste à 2 rechargé en course (${told ? 'départ vu' : 'pas encore déclaré parti'}) : mêmes karts, aucun doublon`, async () => {
+      draw(told ? 1 : 6); // 6 : un choc prédit contre un kart en retard laissait l'invité à 5,24 m de sa place chez l'hôte
       const { hub, h, g } = await room(2, true);
       h.s.launch();
       hub.pump();
