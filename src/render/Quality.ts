@@ -398,6 +398,11 @@ export class GraphicsQuality {
     return s.shadows && !(s.dynamic && this.dyn.current.shadows === false);
   }
 
+  /** Lignes de vitesse : coupées avec les ombres (qualité Basse, économie, appareil à la peine) et en mode Fluide. */
+  get speedLines(): boolean {
+    return this.shadows && this.fluidTier === 0 && (this.managed || this.externalRatio > 1);
+  }
+
   /** Téléphone : préréglages et paliers dédiés. */
   useMobileProfile(): void {
     this.mobile = true;

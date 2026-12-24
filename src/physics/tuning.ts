@@ -273,8 +273,13 @@ export const CAMERA_DRIFT_OFFSET = 1.3;
 export const CAMERA_DRIFT_ROLL = 0.06;
 export const CAMERA_FOV_MIN = 70;
 export const CAMERA_FOV_MAX = 85;
-/** FOV ajouté pendant tout boost (°), plafonné à CAMERA_FOV_CAP. */
+/** FOV ajouté au plus fort d'un boost (°), selon sa force (BOOST_FX_*), plafonné à CAMERA_FOV_CAP. */
 export const CAMERA_FOV_BOOST = 6;
+/** Boost : l'ouverture du champ et le recul montent vite (1/s), puis reviennent en douceur (1/s). */
+export const CAMERA_BOOST_ATTACK = 9;
+export const CAMERA_BOOST_RELEASE = 2.2;
+/** Recul de la caméra au plus fort d'un boost (m). */
+export const CAMERA_BOOST_EXTRA_DISTANCE = 0.4;
 export const CAMERA_FOV_CAP = 90;
 /** Shake : intensité sur choc mur / atterrissage (0..1, trauma). */
 export const SHAKE_WALL = 0.55;
@@ -313,8 +318,37 @@ export const RESPAWN_TIME = 1.2;
 export const RESPAWN_SPEED_FRAC = 0.4;
 /** Hauteur de départ de la dépose (m). */
 export const RESPAWN_DROP_HEIGHT = 3;
-/** Seuil des lignes de vitesse (fraction de vmax) — réservé (rendu M4). */
-export const SPEEDLINES_THRESHOLD = 0.85;
+
+// ───────────────────────────── Sensation de turbo (image et son seulement) ─────────────────────────────
+/** Force ressentie d'un boost : 0 jusqu'à ×MIN (pièce), 1 dès ×MAX (mini-turbo violet), entre les deux courbe d'exposant CURVE. */
+export const BOOST_FX_MULT_MIN = 1.08;
+export const BOOST_FX_MULT_MAX = 1.4;
+export const BOOST_FX_CURVE = 2.5;
+/** Lignes de vitesse : nombre au plus fort (deux côtés réunis). */
+export const SPEEDLINES_COUNT = 44;
+/** Jamais de ligne à moins de cette distance du centre (0 = centre, 1 = bord de l'image). */
+export const SPEEDLINES_CLEAR = 0.7;
+/** Même distance pour un turbo faible : lignes plus courtes, collées au bord. */
+export const SPEEDLINES_INNER_WEAK = 0.86;
+/** Hauteurs (−1 = bas, 1 = haut) : point de fuite, limites au bord de l'image. Rien plus bas : la route large y touche le bord. */
+export const SPEEDLINES_HORIZON = 0.15;
+export const SPEEDLINES_BOTTOM = -0.12;
+export const SPEEDLINES_TOP = 0.95;
+/** Longueur (fraction du rayon), demi-largeur (fraction de la demi-hauteur) et opacité maximale. */
+export const SPEEDLINES_LENGTH = 0.16;
+export const SPEEDLINES_WIDTH = 0.009;
+export const SPEEDLINES_OPACITY = 0.85;
+/** Passages par seconde d'une ligne au plus : sous 2, aucun clignotement. */
+export const SPEEDLINES_RATE = 1.8;
+/** Apparition des lignes (1/s) ; elles s'effacent sur ce délai (s) avant la fin du boost, et finissent avec lui. */
+export const SPEEDLINES_ATTACK = 12;
+export const SPEEDLINES_FADE_TIME = 0.25;
+/** Sous cette force, rien n'est dessiné. */
+export const SPEEDLINES_MIN_LEVEL = 0.03;
+/** Vent d'un boost : volume du plus faible au plus fort, et ouverture du filtre au plus fort (Hz). */
+export const BOOST_WIND_GAIN_MIN = 0.05;
+export const BOOST_WIND_GAIN_MAX = 0.14;
+export const BOOST_WIND_BRIGHT = 450;
 
 // ═════════════════════════════ Milestone 2 ═════════════════════════════
 

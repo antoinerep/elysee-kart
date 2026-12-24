@@ -84,6 +84,7 @@ import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVa
 import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
+import { SpeedLines, boostLevel } from '../fx/SpeedLines';
 import { warmupShaders } from '../render/warmup';
 import type { BattleMode } from '../battle/BattleMode';
 import type { ArenaTrack } from '../battle/arena';
@@ -205,6 +206,7 @@ const _playerAudio: PlayerAudioState = {
   driftLevel: 0,
   airborne: false,
   boosting: false,
+  boostLevel: 0,
   onSurface: 'road',
   roulette: false,
 };
@@ -227,6 +229,8 @@ export class Game {
   readonly scene = new THREE.Scene();
   readonly cameraRig: CameraRig;
   readonly particles: Particles;
+  /** Lignes de vitesse des turbos (bords de l'image). */
+  readonly speedLines = new SpeedLines();
   readonly hud: Hud;
   readonly menus: Menus;
   readonly input: Input;
@@ -435,6 +439,7 @@ export class Game {
 
     this.particles = new Particles();
     this.scene.add(this.particles.root);
+    this.scene.add(this.speedLines.mesh);
     this.graphics = new GraphicsQuality({
       renderer: r,
       scene: this.scene,
@@ -2250,6 +2255,7 @@ export class Game {
       this.bubbles[i].update(vdt, lift);
     }
     this.particles.update(vdt);
+    this.speedLines.advance(vdt);
     const pk = cur.playerKart;
     const pPos = this.renderPos[0];
     // Bataille : un joueur éliminé suit le leader (caméra spectateur) ; karts éliminés grisés.
@@ -2370,11 +2376,15 @@ export class Game {
   }
 
   private drawScene(): void {
+    const lines = this.mode === 'race' && this.graphics.speedLines;
     this.split.shadowPass = this.shadowPause.apply(this.renderer, this.sun);
     this.emptyPools?.sync();
     this.gpu.begin();
-    if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags);
-    else this.renderer.render(this.scene, this.cameraRig.camera);
+    if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags, this.speedLines, lines);
+    else {
+      this.speedLines.show(lines ? this.cameraRig.lines : 0, this.cameraRig.camera.aspect);
+      this.renderer.render(this.scene, this.cameraRig.camera);
+    }
     this.gpu.end();
     this.frameCount.drawn++;
     this.stats.drawCalls = this.renderer.info.render.calls;
@@ -2482,6 +2492,7 @@ export class Game {
 
   /** Frame pendant le replay ou le mode photo (pas de simulation). */
   private replayFrame(dt: number): void {
+    this.speedLines.show(0, 1);
     const input = this.input;
     input.poll();
     input.consumeHelp();
@@ -2609,6 +2620,7 @@ export class Game {
       pa.driftLevel = 0;
       pa.airborne = false;
       pa.boosting = false;
+      pa.boostLevel = 0;
       pa.roulette = false;
       for (let i = 0; i < this.botEngines.length; i++) this.botEngines[i].speed = 0;
       this.audio.setBotEngines(this.mode === 'race' ? this.botEngines : NO_BOTS);
@@ -2625,6 +2637,9 @@ export class Game {
     pa.driftLevel = k.driftLevel;
     pa.airborne = k.airborne;
     pa.boosting = k.boosting;
+    pa.boostLevel = boostLevel(k.boostTime, k.boostMult);
+    // Écran partagé : une seule sortie son, le vent suit le turbo le plus fort des deux joueurs.
+    if (this.localPlayers > 1) pa.boostLevel = Math.max(pa.boostLevel, boostLevel(race.karts[1].boostTime, race.karts[1].boostMult));
     pa.onSurface = k.onSurface;
     pa.roulette = me.rouletteTime > 0;
     for (let i = 0; i < this.botEngines.length; i++) this.botEngines[i].speed = race.karts[i + 1].speed;
