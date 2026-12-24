@@ -282,7 +282,10 @@ export class Podium {
   /** Libère les ressources du podium (le décor du circuit est rendu à l'appelant, non libéré). */
   dispose(trackRoot: THREE.Object3D): void {
     this.scene.remove(trackRoot);
-    for (const k of this.karts) k?.root.removeFromParent();
+    for (const k of this.karts) {
+      k?.root.removeFromParent();
+      k?.face.dispose();
+    }
     for (const o of this.owned) o.dispose();
     this.confetti.dispose();
   }

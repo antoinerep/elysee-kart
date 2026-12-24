@@ -91,11 +91,6 @@ export function staleTracks(cache: ReadonlyMap<string, unknown>, keep: number, c
 
 /** En dessous (octets), une donnée reste en mémoire : gain nul, et les petites formes sont souvent partagées entre circuits. */
 const FREE_MIN_BYTES = 32 * 1024;
-/**
- * Maillages dont la texture est gardée par un module et resservie à la construction suivante (Paris et la grève) :
- * jetée, elle manquerait au prochain circuit. `tests/unit/track-memory.test.ts` vérifie que la liste est complète.
- */
-const SHARED_TEXTURES = /^(louvre|haussmann)$/;
 /** Téléphone : à partir de cette surface (pixels), une texture peinte en couleurs est réduite de moitié en largeur et en hauteur. */
 const SHRINK_MIN_PIXELS = 800_000;
 
@@ -117,10 +112,30 @@ for (const type of [THREE.BufferAttribute, THREE.InterleavedBuffer]) {
 
 const isCanvas = (image: unknown): image is HTMLCanvasElement => typeof (image as HTMLCanvasElement | null)?.getContext === 'function';
 
-function dropPixels(texture: THREE.Texture): void {
+/** Rend la mémoire d'une image déjà envoyée à la carte graphique (ou devenue inutile). */
+export function dropPixels(texture: THREE.Texture): void {
   const image = texture.image as Pixels;
   if (isCanvas(image)) image.width = image.height = 0; // Safari ne rend la mémoire d'un canvas qu'ainsi
   else image.data = null;
+}
+
+/**
+ * Texture partagée par les morceaux d'un même circuit : construite une fois, puis oubliée dès qu'elle est libérée ou que
+ * son image est jetée. La construction suivante la redessine, au lieu de recevoir une image vide.
+ */
+export function sharedTexture<T>(create: () => T, textureOf: (made: T) => THREE.Texture | null): () => T {
+  let made: T | null = null;
+  return () => {
+    if (made !== null) {
+      const t = textureOf(made);
+      if (!t || (t.image as Pixels).width > 0) return made;
+    }
+    const fresh = (made = create());
+    textureOf(fresh)?.addEventListener('dispose', () => {
+      if (made === fresh) made = null;
+    });
+    return fresh;
+  };
 }
 
 /**
@@ -130,7 +145,6 @@ function dropPixels(texture: THREE.Texture): void {
 export function freeable(root: THREE.Object3D): Freeable {
   const buffers = new Set<Buffer>();
   const textures = new Set<THREE.Texture>();
-  const kept = new Set<THREE.Texture>();
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     const g = mesh.geometry as THREE.BufferGeometry | undefined;
@@ -146,11 +160,9 @@ export function freeable(root: THREE.Object3D): Freeable {
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) addTextures(m, found);
     for (const t of found as Set<THREE.Texture>) {
       const image = t.image as Pixels | null;
-      if (SHARED_TEXTURES.test(mesh.name)) kept.add(t);
-      else if (image && !t.mipmaps?.length && (isCanvas(image) ? image.width * image.height * 4 : (image.data?.byteLength ?? 0)) >= FREE_MIN_BYTES) textures.add(t);
+      if (image && !t.mipmaps?.length && (isCanvas(image) ? image.width * image.height * 4 : (image.data?.byteLength ?? 0)) >= FREE_MIN_BYTES) textures.add(t);
     }
   });
-  for (const t of kept) textures.delete(t);
   return { buffers: [...buffers], textures: [...textures] };
 }
 

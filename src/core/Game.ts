@@ -48,6 +48,7 @@ import { AudioEngine, type AudioEventType, type BotEngineState, type PlayerAudio
 import { AudioSettings } from '../ui/AudioSettings';
 import { scheduleTitleStars } from '../render/titleStars';
 import { CharacterPreview } from '../render/CharacterPreview';
+import { trimFaceAtlases } from '../render/characters/faces';
 import type { MenuAction } from './Input';
 import { StatusIcons } from '../render/StatusIcons';
 import { Telegraph } from '../render/Telegraph';
@@ -888,6 +889,8 @@ export class Game {
    * reconstruit pour rendre à la carte graphique les données jetées. Faux : il faut recharger la page.
    */
   restoreTrack(): boolean {
+    this.kartBatch?.restore();
+    trimFaceAtlases();
     this.forgetTracks(1);
     const copy = this.trackCopies.get(this.track);
     if (!copy) return true; // arène : rien n'a été jeté
@@ -1163,6 +1166,9 @@ export class Game {
     optimizeRenderPasses(this.scene);
     cullShadowInstances(this.scene);
     warmupShaders(this.renderer, this.scene, this.cameraRig.camera, models);
+    // Mémoire : les visages de la course sont dans leur texture commune, l'aperçu des menus est fermé.
+    trimFaceAtlases();
+    if (!opts.demo) this.preview.sleep();
   }
 
   private sfx(type: AudioEventType, level?: number): void {

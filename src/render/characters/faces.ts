@@ -13,6 +13,7 @@
  * Code de construction (hors boucle chaude) sauf `FaceRig.setExpression` (sans allocation).
  */
 import * as THREE from 'three';
+import { dropPixels } from '../../core/trackMemory';
 import { characterGradient } from './builder';
 import { customLook, onCustomLookChange } from './customLooks';
 
@@ -929,6 +930,8 @@ export interface FaceAtlas {
   texture: THREE.Texture;
   /** true si peint sur canvas ; false = repli couleur unie (Node / pas de DOM). */
   painted: boolean;
+  /** Pilotes affichés qui s'en servent (`FaceRig`) ; à zéro, l'image peut être libérée. */
+  users: number;
 }
 
 const atlasCache = new Map<string, FaceAtlas>();
@@ -941,7 +944,7 @@ function createCanvas(w: number, h: number): HTMLCanvasElement | null {
   return c;
 }
 
-/** Atlas des 3 expressions d'un pilote (peint une fois, en cache). */
+/** Atlas des 3 expressions d'un pilote : 0,8 Mo, partagé, gardé tant qu'un `FaceRig` s'en sert (`trimFaceAtlases`). */
 export function faceAtlas(id: string): FaceAtlas {
   const hit = atlasCache.get(id);
   if (hit) return hit;
@@ -954,14 +957,14 @@ export function faceAtlas(id: string): FaceAtlas {
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    atlas = { texture: t, painted: true };
+    atlas = { texture: t, painted: true, users: 0 };
   } else {
     // Repli : 1 pixel couleur peau (octets sRGB, comme le canvas).
     const px = new Uint8Array([(spec.skin >> 16) & 255, (spec.skin >> 8) & 255, spec.skin & 255, 255]);
     const t = new THREE.DataTexture(px, 1, 1, THREE.RGBAFormat);
     t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
-    atlas = { texture: t, painted: false };
+    atlas = { texture: t, painted: false, users: 0 };
   }
   t0(atlas.texture);
   atlasCache.set(id, atlas);
@@ -977,17 +980,26 @@ function t0(t: THREE.Texture): void {
 // Pilote perso modifié / supprimé : oublie son atlas et ses portraits (les instances existantes gardent leur texture).
 onCustomLookChange((id) => {
   const a = atlasCache.get(id);
-  if (a) {
-    a.texture.dispose();
-    atlasCache.delete(id);
-  }
+  atlasCache.delete(id);
+  if (a) freeIfUnused(a);
   for (const k of [...portraitCache.keys()]) if (k.startsWith(id + '|')) portraitCache.delete(k);
 });
 
-/** Libère les atlas (changement d'écran lourd). */
-export function clearFaceAtlasCache(): void {
-  for (const a of atlasCache.values()) a.texture.dispose();
-  atlasCache.clear();
+function freeIfUnused(a: FaceAtlas): boolean {
+  if (a.users > 0) return false;
+  a.texture.dispose();
+  if (a.painted) dropPixels(a.texture);
+  return true;
+}
+
+/** Libère les atlas dont aucun pilote affiché ne se sert (fin de construction d'une course). */
+export function trimFaceAtlases(): void {
+  for (const [id, a] of atlasCache) if (freeIfUnused(a)) atlasCache.delete(id);
+}
+
+/** Nombre d'atlas en mémoire (tests). */
+export function faceAtlasCount(): number {
+  return atlasCache.size;
 }
 
 const EXPR_INDEX: Record<FaceExpression, number> = { neutral: 0, laugh: 1, ouch: 2 };
@@ -1004,9 +1016,13 @@ export class FaceRig {
   /** Case du pilote dans la texture (toute la texture hors course). */
   private u = 0;
   private w = 1;
+  /** Atlas dont dépend ce visage ; plus aucun une fois passé à la texture commune. */
+  private atlas: FaceAtlas | null;
 
   constructor(readonly id: string) {
     const atlas = faceAtlas(id);
+    atlas.users++;
+    this.atlas = atlas;
     this.painted = atlas.painted;
     this.texture = atlas.texture.clone();
     this.material = new THREE.MeshToonMaterial({ map: this.texture, gradientMap: characterGradient() });
@@ -1028,9 +1044,25 @@ export class FaceRig {
   bindSheet(sheet: THREE.Texture, cell: { u: number; v: number; w: number; h: number }): void {
     this.u = cell.u;
     this.w = cell.w;
+    this.leaveAtlas();
     this.texture.source = sheet.source;
     this.texture.repeat.set(cell.w, cell.h);
     this.texture.offset.set(cell.u + (this.frame / FACE_EXPRESSIONS.length) * cell.w, cell.v);
+  }
+
+  private leaveAtlas(): FaceAtlas | null {
+    const a = this.atlas;
+    this.atlas = null;
+    if (a) a.users--;
+    return a;
+  }
+
+  /** Pilote retiré de l'affichage : son atlas part avec le dernier qui s'en servait. */
+  dispose(): void {
+    this.material.dispose();
+    this.texture.dispose();
+    const a = this.leaveAtlas();
+    if (a && freeIfUnused(a) && atlasCache.get(this.id) === a) atlasCache.delete(this.id);
   }
 }
 
@@ -1042,17 +1074,33 @@ export const PORTRAIT_SIZE = 64;
 const PORTRAIT_CENTER_V = 0.06;
 const PORTRAIT_HALF = 0.86;
 const portraitCache = new Map<string, HTMLCanvasElement | null>();
+/** Brouillon d'une case, pour les portraits d'un pilote dont l'atlas n'est pas en mémoire. */
+let draft: HTMLCanvasElement | null = null;
+
+/** Image contenant l'expression voulue, et l'abscisse de sa case : l'atlas s'il existe, sinon la seule case utile. */
+function faceFrame(id: string, expr: FaceExpression): { image: HTMLCanvasElement; x: number } | null {
+  const atlas = atlasCache.get(id);
+  if (atlas) return atlas.painted ? { image: atlas.texture.image as HTMLCanvasElement, x: EXPR_INDEX[expr] * FACE_FRAME } : null;
+  draft ??= createCanvas(FACE_FRAME, FACE_FRAME);
+  const g = draft?.getContext('2d');
+  if (!draft || !g) return null;
+  g.clearRect(0, 0, FACE_FRAME, FACE_FRAME);
+  g.save();
+  paintFace(g, faceSpecFor(id), expr, 0, FACE_FRAME);
+  g.restore();
+  return { image: draft, x: 0 };
+}
 
 /**
  * Portrait carré `size`×`size` du visage d'un pilote (même rendu qu'en jeu : recadrage de la case
- * d'expression de `faceAtlas`), peint UNE fois par (pilote, expression, taille) puis mis en cache.
+ * d'expression de `faceAtlas`). À la taille par défaut, peint UNE fois par (pilote, expression) puis mis en cache ;
+ * plus grand, il ne sert qu'à composer une carte et n'est pas gardé.
  * `null` sans canvas (Node / tests sans DOM). Hors boucle chaude.
  */
 export function facePortrait(id: string, expr: FaceExpression = 'neutral', size = PORTRAIT_SIZE): HTMLCanvasElement | null {
   const key = `${id}|${expr}|${size}`;
   if (portraitCache.has(key)) return portraitCache.get(key) ?? null;
-  const atlas = faceAtlas(id);
-  const src = atlas.painted ? (atlas.texture.image as HTMLCanvasElement | undefined) : undefined;
+  const src = faceFrame(id, expr);
   const c = createCanvas(size, size);
   const g = c?.getContext('2d') ?? null;
   if (!c || !g) {
@@ -1062,14 +1110,14 @@ export function facePortrait(id: string, expr: FaceExpression = 'neutral', size 
   if (src) {
     const k = FACE_FRAME * FACE_UV_SCALE;
     const half = PORTRAIT_HALF * k;
-    const cx = EXPR_INDEX[expr] * FACE_FRAME + FACE_FRAME * 0.5;
+    const cx = src.x + FACE_FRAME * 0.5;
     const cy = FACE_FRAME * 0.5 - PORTRAIT_CENTER_V * k;
-    g.drawImage(src, cx - half, cy - half, 2 * half, 2 * half, 0, 0, size, size);
+    g.drawImage(src.image, cx - half, cy - half, 2 * half, 2 * half, 0, 0, size, size);
   } else {
     g.fillStyle = css(faceSpecFor(id).skin);
     g.fillRect(0, 0, size, size);
   }
-  portraitCache.set(key, c);
+  if (size <= PORTRAIT_SIZE) portraitCache.set(key, c);
   return c;
 }
 

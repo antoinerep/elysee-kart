@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { EmptyPools, KartBatch } from '../../src/render/KartBatch';
 import { NameTag } from '../../src/render/NameTag';
+import { HeadLook } from '../../src/render/HeadLook';
 import { KartModel } from '../../src/render/KartModel';
 import { FENCE_SAMPLES, GpuTimer } from '../../src/render/GpuTimer';
 import { wantsAntialias } from '../../src/render/Quality';
@@ -136,6 +137,15 @@ it('groupes vides écartés sans toucher à `visible`, rendus avant un nouveau r
 });
 
 describe('visages du lot', () => {
+  it('kart libéré : sort du registre des regards, qui le garderait en mémoire', () => {
+    const { models } = setup();
+    const kart = { yaw: 0, hitCount: 0 } as never;
+    for (const m of models) m.look.update(0, kart, m.root);
+    expect(HeadLook.instances).toEqual(expect.arrayContaining(models.map((m) => m.look)));
+    for (const m of models) m.dispose();
+    for (const m of models) expect(HeadLook.instances).not.toContain(m.look);
+  });
+
   const faces = (b: KartBatch): THREE.BatchedMesh => b.root.getObjectByName('kart-faces') as THREE.BatchedMesh;
 
   it('suivent la tête ; une expression change la géométrie, pas la texture', () => {

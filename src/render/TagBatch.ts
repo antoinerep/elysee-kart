@@ -4,8 +4,10 @@
  *
  * Même image qu'avec un sprite par étiquette : même taille, même brouillard, les plus lointaines dessinées d'abord.
  * Une étiquette dont le texte change est repeinte seule, et seule sa case part au GPU. Zéro allocation par image.
+ * La feuille complète ne sert qu'au premier envoi : elle est ensuite jetée, et repeinte par `restore` si besoin.
  */
 import * as THREE from 'three';
+import { dropPixels } from '../core/trackMemory';
 import { TAG_TEX_H, TAG_TEX_W, type NameTag } from './NameTag';
 
 const _view = new THREE.Vector3();
@@ -131,6 +133,7 @@ export class TagBatch {
       for (let i = 0; i < this.tags.length; i++) this.repaint(i);
       this.texture.needsUpdate = true;
       renderer.initTexture(this.texture);
+      if (this.sheet) dropPixels(this.texture);
       return;
     }
     let left = 0;
@@ -147,12 +150,22 @@ export class TagBatch {
 
   private repaint(i: number): void {
     const g = this.cell?.getContext('2d');
-    const all = this.sheet?.getContext('2d');
     this.tags[i].dirty = false;
-    if (!g || !all || !this.cell) return;
+    if (!g || !this.cell) return;
     this.tags[i].paint(g);
-    all.clearRect(0, i * TAG_TEX_H, TAG_TEX_W, TAG_TEX_H);
-    all.drawImage(this.cell, 0, i * TAG_TEX_H);
+    if (!this.sheet?.width) return; // déjà jetée : la case part seule
+    const all = this.sheet.getContext('2d');
+    all?.clearRect(0, i * TAG_TEX_H, TAG_TEX_W, TAG_TEX_H);
+    all?.drawImage(this.cell, 0, i * TAG_TEX_H);
+  }
+
+  /** Contexte graphique rendu après une perte : toutes les étiquettes sont repeintes au prochain rendu. */
+  restore(): void {
+    if (this.sheet) {
+      this.sheet.width = TAG_TEX_W;
+      this.sheet.height = TAG_TEX_H * this.tags.length;
+    }
+    this.painted = false;
   }
 
   dispose(): void {
