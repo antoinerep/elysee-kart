@@ -515,7 +515,7 @@ export function flowerBoat(k: PropKit, m: THREE.Matrix4, rich: boolean, seed: nu
     for (const g of [-1, 1]) {
       const z = rich ? -2.6 + i * 1.3 : -1.9 + i * 1.9;
       const w = 0.76 - Math.max(0, z - 1.6) * 0.13;
-      if (rich) k.prim('cone4', g * w, 0.66, z, 0.26, 0.36, 0.42, BLOOMS[(i * 2 + seed + (g > 0 ? 1 : 0)) % 5], 0.7, m);
+      if (rich) k.prim('cone4', g * (w - 0.3), 0.66, z, 0.22, 0.36, 0.42, BLOOMS[(i * 2 + seed + (g > 0 ? 1 : 0)) % 5], 0.7, m);
       else ledge(k, m, g * w - 0.18, g * w + 0.18, 0.46, 0.74, z - 0.45, z + 0.45, BLOOMS[(i + seed + (g > 0 ? 1 : 0)) % 5]);
     }
   k.box(0, 0.7, 3.5, 0.07, rich ? 1.9 : 1.3, 0.07, VEN.gold, 0, m);
@@ -538,7 +538,7 @@ export function paradeBarge(k: PropKit, m: THREE.Matrix4): void {
   k.prim('box', 0, 0.35, 3.9, 1.5, 0.8, 1.6, 0x7a2f8f, 0, m, -0.45);
   k.box(0, 0.6, -0.3, 2.45, 0.14, 7.5, VEN.gold, 0, m);
   for (let i = 0; i < 5; i++) for (const g of [-1, 1]) k.prim('cone4', g * 1.18, 0.85, -3.2 + i * 1.5, 0.28, 0.36, 0.34, BLOOMS[(i + (g > 0 ? 2 : 0)) % 5], 0.6, m);
-  for (const f of [0, PI]) giantMask(k, new THREE.Matrix4().multiplyMatrices(m, placeY(0, 2.6, f ? -3.7 : -3.4, f)), f ? 'arlequin' : 'soleil', 1.15, ...TONES[f ? 'arlequin' : 'soleil']);
+  for (const f of [0, PI]) giantMask(k, new THREE.Matrix4().multiplyMatrices(m, placeY(0, 2.2, f ? -3.7 : -3.4, f)), f ? 'arlequin' : 'soleil', 0.8, ...TONES[f ? 'arlequin' : 'soleil']);
   for (const z of [-1.9, 2.2]) {
     for (const g of [-1, 1]) k.box(g * 1.05, 0.7, z, 0.1, 2.1, 0.1, VEN.gold, 0, m);
     k.box(0, 2.8, z, 2.3, 0.1, 0.1, VEN.gold, 0, m);
@@ -552,6 +552,6 @@ export function paradeBarge(k: PropKit, m: THREE.Matrix4): void {
     k.box(x, 1.9, z, 0.3, 0.36, 0.28, 0xfffaf0, 0, m);
     k.face(x, 2.04, z + 0.145, 0.24, 0.07, VEN.black, 0, m);
     k.prim('cone4', x, 2.36, z, 0.46, 0.24, 0.4, VEN.black, 0, m, PI);
-    k.beam(new THREE.Vector3(x, 1.4, z + 0.3).applyMatrix4(m), new THREE.Vector3(Math.sign(x) * 2.1, -0.5, z - 0.9).applyMatrix4(m), 0.09, VEN.woodLight);
+    k.beam(new THREE.Vector3(x, 1.4, z + 0.3).applyMatrix4(m), new THREE.Vector3(Math.sign(x) * 1.35, -0.5, z - 0.9).applyMatrix4(m), 0.09, VEN.woodLight);
   }
 }

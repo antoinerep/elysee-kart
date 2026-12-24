@@ -40,12 +40,13 @@ const EYES = [3.5, 9] as const;
 /** Un bateau a son origine sous ce niveau (m) ; trams, voitures et passants sont au-dessus. */
 const AFLOAT = -0.25;
 
-/** Bateaux attendus (nombre) ; les villes absentes n'en ont pas. */
+/** Bateaux attendus (nombre), par ville ou par `ville:variante` ; les villes absentes n'en ont pas. */
 const EXPECTED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   paris: { bateauMouche: 1 },
   hambourg: { barkassen: 4 },
   londres: { londonBoat: 1 },
   venise: { veniseGondolas: 3, veniseVaporetti: 2 },
+  'venise:carnaval': { veniseGondolas: 7, 'veniseGondolas:parade': 3, veniseVaporetti: 2 },
   marseille: { 'marseille:ferry': 1 },
   lille: { peniche: 1 },
 };
@@ -117,7 +118,7 @@ describe('bateaux mobiles', () => {
       const boats = movingBoats(track);
       const count: Record<string, number> = {};
       for (const b of boats) count[b.name] = (count[b.name] ?? 0) + 1;
-      expect(count).toEqual(EXPECTED[id] ?? {});
+      expect(count).toEqual(EXPECTED[`${id}:${variant}`] ?? EXPECTED[id] ?? {});
       if (!boats.length) return;
 
       const near = lanes(track);

@@ -820,11 +820,13 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     off: number;
   }
   const gondole = { turn: 0.42, half: 4 };
+  // carnaval : plus de bateaux dans les virages du rio, la boucle s'écarte un peu du quai
+  const rioZ = fete ? -73.6 : -73.9;
   const movers: Mover[] = [
     // entre le Rialto et le pont de bois (gondolier chanteur)
     { route: boatRoute([[-75, -166, 6.5], [-87, -60, 40], [-84, -21, 6.5], [-71, -21, 6.5], [-73.5, -60, 40], [-61, -166, 6.5]], { speed: 2.4, ...gondole }), off: 17 },
     // rio de la ronde, le long de la rue du nord
-    { route: boatRoute([[372, -73.9, 3.6], [206, -73.9, 3.6], [206, -66.7, 3.6], [372, -66.7, 3.6]], { speed: 2.2, ...gondole }), off: 2 },
+    { route: boatRoute([[372, rioZ, 3.6], [206, rioZ, 3.6], [206, -66.7, 3.6], [372, -66.7, 3.6]], { speed: 2.2, ...gondole }), off: 2 },
     // au ras de la Riva, en contournant la station flottante
     { route: boatRoute([[166, 144.5, 5.5], [418, 144.5, 5.5], [418, 133.5, 5.5], [348, 133.5, 40], [330, 138.6, 40], [303, 138.6, 40], [285, 133.5, 40], [166, 133.5, 5.5]], { speed: 2.8, ...gondole }), off: 32 },
   ];
