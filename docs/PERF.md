@@ -745,3 +745,70 @@ Presque aucun kart replacé (0,03 par kart au plus). Le peloton s'étire de 31 �
 Circuit d'essai : la 12e place est sous une rangée de boîtes ; la boîte n'apparaît qu'après le départ (`ItemSystem`, courses de plus de 8 karts).
 
 Non mesuré : vrai téléphone, chauffe, coût des envois WebRTC de l'hôte, réseau réel.
+
+# Départ d'une course : attente et gel (24/12/2026)
+
+## Où part le temps
+Première course après l'ouverture, avant changement. Chrome sans fenêtre, tout déjà téléchargé, médianes de 3 passages en ms. Ordinateur :
+1440×900, DPR 2. Téléphone : 844×390, DPR 3, `?mobile=1`, processeur ralenti 4 fois. Machine partagée, charge 5 à 10.
+
+| Poste | Ordinateur (Berlin / Paris / Braderie) | Téléphone |
+|---|---|---|
+| Construction du circuit (foule comprise) | 353 / 316 / 556 | 1 417 / 1 195 / 2 188 |
+| Course : karts, visages, objets, HUD, shaders | 176 / 192 / 197 | 692 / 643 / 647 |
+| La même, seconde course dans la même ville | 133 / 124 / 117 | 377 / 398 / 420 |
+
+Profil de la partie « Course » au téléphone (Berlin, 731) : lots de karts 326 (dont silhouettes d'ombre 161), shaders et premier dessin 225,
+modèles et visages 78, objets 49. Le circuit n'a pas de point chaud : décor 687, soudure et tri 397, allègement 266, route 97.
+
+## Livré
+- **Écran de chargement** (`ui/LoadingScreen.ts`) : ville, étape, barre qui n'avance qu'aux étapes finies. Seules des animations CSS de
+  `transform` : le compositeur les joue pendant que la construction bloque la page (vérifié : 177 images affichées en 2 954 ms de
+  blocage). Affiché si l'attente prévue dépasse 300 ms (`LOADING_MIN_MS`), d'après les durées mesurées sur l'appareil ; avant toute
+  mesure, il est affiché. Échap y renonce avant la mise en place des pilotes, sauf en Grand Prix.
+- **Shaders compilés sans bloquer** (`warmupShadersAsync`) : hors ligne, derrière l'écran. La course ne calcule et ne dessine rien avant la fin.
+- **Circuit d'avance au salon en ligne** (`TrackAhead`, `Game.planTrack`) : construit après 1,5 s sans action (`AHEAD_IDLE_S`), quand
+  l'image est fixe ; un seul, libéré si le choix change ou si le salon ferme ; ensuite, plus aucun travail.
+- **En ligne** : l'hôte construit son circuit *avant* de fixer l'heure du départ (`NetSession.begin`). Auparavant ce temps était pris sur les
+  2 s de `NET_START_DELAY` : hôte lent, ordre reçu en retard par tous. L'invité sans circuit d'avance le construit à la réception du départ,
+  comme avant, mais derrière l'écran. Protocole inchangé.
+- Navigateur piloté : départ immédiat, sans écran (`Game.instantStart`) ; `?alademande=1` garde le vrai parcours.
+
+## Avant / après
+Versions alternées, mêmes conditions que ci-dessus mais charge de 12 à 44 : comparer les colonnes entre elles, pas au premier tableau. Temps
+jusqu'à la première image de course / plus long blocage de la page, en ms.
+
+| | Avant | Après | Après, circuit construit d'avance |
+|---|---|---|---|
+| Ordinateur, Berlin | 966 / 978 | 1 111 / 665 | 386 / 231 |
+| Ordinateur, Paris | 746 / 757 | 829 / 458 | 366 / 184 |
+| Ordinateur, Braderie | 1 108 / 1 119 | 1 062 / 750 | 356 / 193 |
+| Téléphone, Berlin | 3 798 / 3 854 | 3 328 / 2 341 | 1 347 / 1 045 |
+| Téléphone, Paris | 3 513 / 3 572 | 3 693 / 2 235 | 1 240 / 980 |
+| Téléphone, Braderie | 5 002 / 5 059 | 4 595 / 3 518 | 1 401 / 1 071 |
+| Téléphone, même ville rejouée | 488 à 689 / 496 à 698 | 650 à 792 / 423 à 586 | |
+
+- **Hors ligne, l'attente ne baisse pas** : elle n'est plus figée à l'écran, et le plus long blocage baisse de 30 à 40 %. Rejouer
+  au téléphone prend parfois jusqu'à 0,2 s de plus (affichage de l'écran).
+- La colonne de droite est mesurée par un départ hors ligne avec circuit d'avance forcé ; en ligne, les shaders restent compilés d'une traite.
+
+Mémoire, téléphone simulé, un passage, en Mo (tas + tampons + canvas) :
+
+| | Avant | Après |
+|---|---|---|
+| Course Rome / Paris / Braderie | 61 / 59 / 118 | 61 / 59 / 118 |
+| Menu après Paris | 62 | 62 |
+| Salon, Braderie choisie | 66 | 150 |
+
+Le salon garde deux circuits, le pic qui existait déjà un instant à chaque départ ; il dure maintenant tant que le salon attend.
+
+## Écarté
+- Circuit d'avance dans les menus hors ligne : `createTrack` est d'un bloc (1,2 à 2,2 s au téléphone), la démo se figerait et les appuis
+  attendraient.
+- Garder karts et visages d'une course à l'autre : 78 ms sur environ 2 300, contre la mémoire rendue par « Images gardées hors circuits ».
+
+## À suivre
+- Découper `createTrack` en étapes (`function*`, un `yield` entre les groupes de décor, dans `src/track/`) : c'est ce qui permettrait le circuit
+  d'avance hors ligne. `Game.buildSteps` déroule déjà un générateur ; il suffirait d'un `yield*`. À vérifier alors : les vecteurs temporaires
+  et textures partagées des modules, puisque la démo tournerait entre deux étapes.
+- Vrai téléphone et Safari : non mesurés. Le ralentissement de Chrome ne touche pas la compilation des shaders, sans doute plus longue en vrai.

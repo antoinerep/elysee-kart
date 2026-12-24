@@ -7,4 +7,7 @@ export default {
   'load.reload': 'Reload the game',
   'load.close': 'Close',
   'load.waitCity': 'Waiting for a player whose track is still loading…',
+  'load.stage.track': 'Building the scenery…',
+  'load.stage.race': 'Lining up the drivers…',
+  'load.stage.image': 'Final touches…',
 } satisfies Record<keyof typeof fr, string>;

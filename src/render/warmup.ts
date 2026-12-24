@@ -35,6 +35,37 @@ export function warmupShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
   return renderer.info.programs?.length ?? 0;
 }
 
+/** Attente maximale d'une compilation (ms) : au-delà, le dessin attend lui-même la fin. */
+const COMPILE_WAIT_MS = 6000;
+
+/**
+ * Comme `warmupShaders`, en rendant la main pendant que le pilote graphique compile. Rien ne doit dessiner la scène ni la
+ * modifier d'ici là ; `still` faux : une autre course a pris la place, on s'arrête. Renvoie le temps de travail, attentes exclues (ms).
+ */
+export async function warmupShadersAsync(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, models: readonly FadeableModel[], still: () => boolean): Promise<number> {
+  let busy = 0;
+  const timed = <T>(run: () => T): T => {
+    const t0 = performance.now();
+    const out = run();
+    busy += performance.now() - t0;
+    return out;
+  };
+  const compiled = (): Promise<unknown> => Promise.race([timed(() => renderer.compileAsync(scene, camera)), new Promise((r) => setTimeout(r, COMPILE_WAIT_MS))]);
+  const saved = models.map((m) => m.opacity);
+  for (const m of models) m.setOpacity(0.5);
+  try {
+    optimizeRenderPasses(scene);
+    await compiled();
+    if (!still()) return busy;
+    timed(() => drawWarmup(renderer, scene, camera));
+  } finally {
+    if (still()) models.forEach((m, i) => m.setOpacity(saved[i]));
+  }
+  await compiled();
+  if (still()) timed(() => drawWarmup(renderer, scene, camera));
+  return busy;
+}
+
 const _scissor = new THREE.Vector4();
 
 /**

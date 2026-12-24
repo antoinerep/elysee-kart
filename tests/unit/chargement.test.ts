@@ -56,7 +56,7 @@ describe('départ en ligne', () => {
     }
   }
   /** `cities` : villes chargées ; absent = version sans chargement à la demande. */
-  async function join(id: string, char: string, cities?: Set<string>): Promise<{ s: NetSession; arrive(c: string): void; started: () => string }> {
+  async function join(id: string, char: string, cities?: Set<string>, prepareTrack?: (c: string) => Promise<boolean> | null): Promise<{ s: NetSession; arrive(c: string): void; started: () => string }> {
     let race: RaceManager | null = null;
     let started = '';
     const waiting: { c: string; ok: (v: boolean) => void }[] = [];
@@ -68,6 +68,7 @@ describe('départ en ligne', () => {
       notify: () => {},
       toMenu: () => {},
       ...(cities ? { cityReady: (c: string) => cities.has(c), loadCity: (c: string) => (cities.has(c) ? Promise.resolve(true) : new Promise<boolean>((ok) => waiting.push({ c, ok }))) } : {}),
+      ...(prepareTrack ? { prepareTrack } : {}),
       startNetRace(opts: RaceOptions, t: string, make: (r: RaceManager) => NetRaceDriver) {
         started = t;
         race = new RaceManager(new Scene(), ringTrack(), opts, {});
@@ -126,5 +127,51 @@ describe('départ en ligne', () => {
     h.s.launch();
     await vi.advanceTimersByTimeAsync(500);
     expect([h.started(), a.started()]).toEqual(['lyon', 'lyon']);
+  });
+
+  /** Construction du circuit derrière l'écran de chargement : `ms` sur chaque poste. */
+  async function slowRoom(hostMs: number, guestMs: number): Promise<Awaited<ReturnType<typeof join>>[]> {
+    vi.useFakeTimers();
+    nodes.clear();
+    const slow = (ms: number) => (): Promise<boolean> | null => (ms ? new Promise((ok) => setTimeout(() => ok(true), ms)) : null);
+    const h = await join('H', 'philippe', new Set(['test', 'lyon']), slow(hostMs));
+    const a = await join('A', 'attal', new Set(['test', 'lyon']), slow(guestMs));
+    await vi.advanceTimersByTimeAsync(2000);
+    h.s.setSettings({ trackId: 'lyon' });
+    await vi.advanceTimersByTimeAsync(500);
+    return [h, a];
+  }
+
+  it('l’hôte construit son circuit avant de fixer l’heure du départ : l’invité garde tout le délai', async () => {
+    const [h, a] = await slowRoom(3000, 0);
+    expect(h.s.launch()).toBe(true);
+    await vi.advanceTimersByTimeAsync(2900);
+    expect([h.started(), a.started(), h.s.canLaunch()]).toEqual(['', '', false]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect([h.started(), a.started()]).toEqual(['lyon', 'lyon']);
+    const left = (a.s.driver as unknown as { startAtLocal: number }).startAtLocal - performance.now();
+    expect(left).toBeGreaterThan((T.NET_START_DELAY - 0.3) * 1000);
+  });
+
+  it('l’invité construit le sien à la réception du départ, puis rejoint la course', async () => {
+    const [h, a] = await slowRoom(0, 1000);
+    h.s.launch();
+    await vi.advanceTimersByTimeAsync(500);
+    expect([h.started(), a.started()]).toEqual(['lyon', '']);
+    await vi.advanceTimersByTimeAsync(700);
+    expect([a.started(), a.s.inRaceLocal]).toEqual(['lyon', true]);
+  });
+
+  it('réglages changés ou salon fermé pendant la construction : pas de départ', async () => {
+    const [h, a] = await slowRoom(3000, 0);
+    h.s.launch();
+    await vi.advanceTimersByTimeAsync(1000);
+    h.s.setSettings({ trackId: 'test' });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect([h.started(), a.started(), h.s.canLaunch()]).toEqual(['', '', true]);
+    h.s.launch();
+    h.s.close();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(h.started()).toBe('');
   });
 });
