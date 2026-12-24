@@ -91,7 +91,7 @@ export default {
   'pw.newItem': 'Nouvel objet · {family}',
   'pw.useButton': "bouton <b>{key}</b> pour l'utiliser",
   'pw.useKey': "<kbd>{key}</kbd> pour l'utiliser",
-  'pw.hajime': ' (personne à portée : boost Hajime !)',
+  'pw.hajime': 'personne à portée : boost Hajime !',
   'pw.hit': 'Coup',
   'pw.parried': 'Paré',
   'pw.hitBy': '{what} de {who} !',

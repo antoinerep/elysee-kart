@@ -1188,13 +1188,30 @@ En ligne, « ← Retour » du salon ramène à « En ligne ». Si l'hôte n'est 
 - **Répliques** : une vraie citation reste en français, suivie de « (translation: …) » ou « (Übersetzung: …) », jamais une traduction entre guillemets. Une blague inventée est simplement traduite.
 - **Voix** : toujours françaises (ou dans la langue du pilote) ; seuls les sous-titres sont traduits (`content/*.ts` : `subtitles`, `announcer`, `hitNames`). Une réplique déjà dite dans la langue affichée est montrée telle quelle.
 - **Bandeau d'info** : `newsPlaces` suit exactement l'ordre et le nombre de zones de `NEWS_TRACKS` ; `tests/unit/i18n.test.ts` refuse tout écart. Une zone ajoutée en français se traduit donc dans la même livraison.
-- **Mise en page** : hors français, les bandeaux de pouvoir passent à deux lignes (quatre au plus sur téléphone), les sous-titres montrent la citation et sa traduction en entier.
+- **Mise en page** : même règle dans les trois langues, voir §8.5 ; les sous-titres montrent la citation et sa traduction en entier.
 - **Textes légaux et cookies** : traduction fidèle, avec la mention que la version française fait foi.
 - **En ligne** : le protocole ne change pas. Avis de l'hôte, libellés d'événements, pseudos par défaut et noms de salons circulent en français et sont traduits à l'affichage (`labels.ts`, `wire.ts`) : chacun joue dans sa langue.
 - **Fiches des pilotes** : `src/data/characters.ts` fait foi ; tout changement de statut, de signature ou de valeur se reporte dans `content/enRoster.ts` et `de/roster.ts` (nombres comparés par `tests/unit/i18n.test.ts`).
 - **Reste en français** : voix, noms propres, textes peints sur les décors des circuits, mode Relais (à traduire après sa livraison).
 
 ---
+
+### 8.5 Messages de course : où et comment (2026-12-24)
+
+1. **Rien n'est coupé** : un texte long passe à la ligne ou rapetisse ; jamais de « … » sur un bandeau de pouvoir, une fiche, un nom d'objet ou un message court.
+2. **Rien ne se chevauche** : bandeaux, fiche et avis évitent les boutons, la minimap, la case d'objet, la jauge de signature, le classement et se laissent la place entre eux.
+3. **Le centre reste libre** : tiers central de chaque vue, de 20 à 75 % de la hauteur. Seuls les messages d'une seconde y touchent, à deux sur un écran.
+
+| Vue | Bandeaux de pouvoir | Fiche « 1re fois » | Avis (réseau, manette, minimap) |
+|---|---|---|---|
+| Un joueur | À droite, dès 84 px (sous le son et les émotes) ; largeur : la plus petite de 32 % de l'écran, 460 px, moitié de l'écran − 264 px | Dessous, dès 212 px | À droite, au-dessus du journal |
+| Haut/bas | À droite, 80 px (J1) ou 98 px (J2, sous la minimap) | Dessous ; le journal s'efface | À gauche de J1, sous le chrono |
+| Gauche/droite | À droite de chaque vue, 146 px (sous la jauge de signature) | Dessous | Au centre de l'écran, au-dessus du sous-titre |
+| Téléphone | Côté joystick, sous le chrono | À la place de la minimap | En bas, à la place du sous-titre |
+
+- À deux et sur téléphone, **un seul bandeau à la fois** : le plus récent remplace l'autre.
+- Le bandeau de l'Ippon sans cible dit seulement ce qui se passe (« personne à portée : boost Hajime ! »).
+- `tests/e2e/hud-bandeaux.spec.ts` affiche tous les pouvoirs dans les trois langues et refuse tout texte coupé ou chevauchement : un nouveau pouvoir y passe d'office.
 
 ## 9. Contrôles
 

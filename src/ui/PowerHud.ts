@@ -148,9 +148,11 @@ export class PowerHud {
     return k ? ITEM_POWERS[k] : null;
   }
 
-  showAction(p: PowerInfo, extra = ''): void {
+  /** `text` : effet propre à une variante du pouvoir, à la place de l'effet habituel. */
+  showAction(p: PowerInfo, text = p.action): void {
     this.actionIcon.innerHTML = powerIconHtml(p, 34);
-    const txt = `${p.name.toUpperCase()} — ${p.action}${extra}`;
+    const txt = `${p.name.toUpperCase()} — ${text}`;
+    this.front(this.action, this.hit);
     this.actionText.textContent = txt;
     this.action.style.setProperty('--fam', FAMILY_COLORS[p.family]);
     this.action.classList.remove('hidden');
@@ -160,7 +162,14 @@ export class PowerHud {
     this.lastAction = txt;
   }
 
+  /** Petites vues (téléphone, écran partagé) : un bandeau à la fois, le plus récent (classe lue par hudLayout.css). */
+  private front(shown: HTMLElement, other: HTMLElement): void {
+    shown.classList.remove('older');
+    other.classList.add('older');
+  }
+
   showHit(text: string, color: string): void {
+    this.front(this.hit, this.action);
     this.hitText.textContent = text;
     this.hit.style.setProperty('--fam', color);
     this.hit.classList.remove('hidden');
@@ -229,9 +238,8 @@ export class PowerHud {
         if (!p) break;
         this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
         if (e.racerId === this.pid) {
-          // signature à variante (Ippon / Hajime, Tract lancé) : libellé de l'événement en complément
-          const extra = e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : '';
-          this.showAction(p, extra);
+          // signature à variante (Ippon / Hajime) : ce qui vient de se passer remplace l'effet habituel
+          this.showAction(p, e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : undefined);
         }
         break;
       }

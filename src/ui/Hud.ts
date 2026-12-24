@@ -904,6 +904,7 @@ export class Hud {
     const p = this.popupEl;
     this.popupLeft = time;
     p.textContent = text;
+    p.style.setProperty('--n', String(text.length)); // phrase longue : corps réduit (hudLayout.css)
     p.style.color = color;
     p.getAnimations().forEach((a) => a.cancel());
     p.animate(

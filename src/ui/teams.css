@@ -28,7 +28,7 @@
 #hud .hud-race.teams.split-h[data-player='2'] .hud-items { top: 17px; }
 #hud.split-h:has(> .hud-race.teams) .pw-subtitle { left: calc(50% + 84px); transform: translateY(-50%); max-width: calc(50vw - 84px - 212px); box-sizing: border-box; }
 /* Phrase posée : camp au départ (sous les feux), vote enregistré à l'arrivée. */
-.hud-team-note { position: absolute; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(520px, 88%); padding: 4px 14px; border-radius: 10px; background: rgba(16, 19, 42, 0.72); color: #fff; text-align: center; text-shadow: none; font: 800 clamp(14px, 2.9vh, 21px) / 1.25 system-ui, sans-serif; }
+.hud-team-note { position: absolute; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(480px, 88%); padding: 4px 14px; border-radius: 10px; background: rgba(16, 19, 42, 0.72); color: #fff; text-align: center; text-shadow: none; font: 800 clamp(14px, 2.9vh, 21px) / 1.25 system-ui, sans-serif; }
 #hud .hud-team-note { top: max(13%, 124px); }
 #hud .hud-team-note[data-kind='start'] { top: calc(11% + 70px); }
 #hud .hud-race.split .hud-team-note { top: 34%; font-size: 15px; }

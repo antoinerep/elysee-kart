@@ -91,7 +91,7 @@ export default {
   'pw.newItem': 'Neues Item · {family}',
   'pw.useButton': 'Taste <b>{key}</b> zum Einsetzen',
   'pw.useKey': '<kbd>{key}</kbd> zum Einsetzen',
-  'pw.hajime': ' (niemand in Reichweite: Hajime-Boost!)',
+  'pw.hajime': 'niemand in Reichweite: Hajime-Boost!',
   'pw.hit': 'Treffer',
   'pw.parried': 'Geblockt',
   'pw.hitBy': '{what} von {who}!',

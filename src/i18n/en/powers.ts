@@ -93,7 +93,7 @@ export default {
   'pw.newItem': 'New item · {family}',
   'pw.useButton': '<b>{key}</b> button to use it',
   'pw.useKey': '<kbd>{key}</kbd> to use it',
-  'pw.hajime': ' (nobody in range: Hajime boost!)',
+  'pw.hajime': 'nobody in range: Hajime boost!',
   'pw.hit': 'Hit',
   'pw.parried': 'Blocked',
   'pw.hitBy': '{what} from {who}!',

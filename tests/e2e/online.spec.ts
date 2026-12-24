@@ -240,14 +240,13 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     await expect(host.locator('[data-testid=net-lobby]')).toBeHidden();
     await autopilot(host);
 
-    // Un invité rejoint pendant la course : message clair côté invité, toast en haut côté hôte.
+    // Un invité rejoint pendant la course : message clair côté invité, avis à droite côté hôte.
     const { page: guest, errors: e2 } = await open(browser, `?net=loopback&room=${code}`);
     await host.waitForFunction(() => ((window.__game!.net as Net).players?.length ?? 0) === 2, null, { timeout: 15_000 });
     await expect(guest.locator('[data-testid=net-race-wait]')).toContainText('déjà commencé', { timeout: 10_000 });
     await expect(host.locator('[data-testid=net-top-toast]')).toContainText('attend dans le salon');
     const box = await host.locator('[data-testid=net-top-toast]').boundingBox();
-    const vh = host.viewportSize()!.height;
-    expect(box!.y + box!.height).toBeLessThan(vh * 0.15); // en haut, hors zone centrale
+    expect(box!.x).toBeGreaterThan((host.viewportSize()!.width * 2) / 3); // colonne de droite : ni route, ni case d'objet
 
     // Fin de course de l'hôte → tableau final → retour au salon (l'invité y est inclus).
     await host.waitForFunction(() => window.__game!.racers[0].finished, null, { timeout: 150_000 });

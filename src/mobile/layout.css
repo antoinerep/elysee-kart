@@ -108,18 +108,22 @@ html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .hud-sig { left: auto; r
 html.mk-mobile #hud:not(.split-h):not(.split-v) { --low: 64px; }
 html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) { --low: 90px; } /* sous le bandeau de consigne */
 html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-lights { top: calc(var(--st) + var(--low)); }
-html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-popup { top: calc(var(--st) + var(--low) + 21px); font-size: clamp(18px, 3.3vw, 26px); }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-popup { --fit: calc(33vw - 8px); --min: 13px; top: calc(var(--st) + var(--low) + 21px); font-size: max(var(--min), min(clamp(18px, 3.3vw, 26px), var(--fit) / (0.62 * var(--n, 1)))); width: max-content; max-width: 33vw; text-align: center; white-space: normal; }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-race:has(.hud-lights:not(.hidden)) .hud-popup { top: calc(var(--st) + var(--low) + 52px); }
 html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-race:has(.hud-lights:not(.hidden)) .hud-items { visibility: hidden; }
 html.mk-mobile #hud .hud-toast { top: calc(var(--st) + 8px); width: max-content; max-width: 60vw; text-align: center; font-size: 14px; }
 html.mk-mobile #hud .hud-toast:not(.show) { transform: translate(-50%, calc(-100% - 60px)); }
 
 /* ───── Bandeaux d'action, fiche « 1re fois » (elle prend la place de la minimap et de la jauge) ───── */
-html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-banners { --x: 12px; top: calc(var(--st) + 122px); align-items: flex-start; max-width: 32vw; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-banners { --x: 12px; top: calc(var(--st) + 122px); align-items: flex-start; max-width: calc(33.3vw - max(var(--sl), var(--sr)) - 14px); }
+/* Bouton « gyroscope » affiché : il garde sa place, le bandeau passe dessous. */
+html.mk-mobile #hud:not(.split-h):not(.split-v):has(.mk-gyro-ask:not(.hidden)) .pw-banners { top: calc(var(--st) + 166px); }
 html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v) .pw-banners { align-items: flex-end; }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card { --x: 56px; top: calc(var(--st) + 6px); width: min(210px, 33.3vw - max(var(--sl), var(--sr)) - 58px); max-height: 130px; overflow: hidden; animation: none; padding: 6px 8px; font-size: 11px; line-height: 1.25; }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card-head { gap: 6px; padding-bottom: 3px; }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card-head b { font-size: 13px; line-height: 1.1; }
+html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card-head > div { min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 860px) { html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card-head svg { width: 28px; height: 28px; } }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-card p { margin-top: 3px; }
 html.mk-mobile #hud:not(.split-h):not(.split-v):has(.pw-card:not(.hidden)) .hud-sig { visibility: hidden; }
 
@@ -140,6 +144,15 @@ html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle {
 html:not([lang='fr']).mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle:not(.hidden) { line-height: 1.15; -webkit-line-clamp: 9; }
 @media (max-width: 700px) { html:not([lang='fr']).mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle:not(.hidden) { font-size: 10px; } }
 html.mk-mobile #hud:not(.split-h):not(.split-v) .pw-subtitle.hidden { display: none; }
+
+/* Avis (réseau, gyroscope) en course : dans le même couloir, à la place du sous-titre ; plus sur la case d'objet ni sur la vitesse. */
+html.mk-mobile #hud:not(.split-h):not(.split-v):has(> .hud-race:not(.hidden)):not(:has(> .overlay:not(.hidden))) :is(.hud-toast, .net-top-toast) {
+  top: auto; bottom: calc(var(--sb) + 2px); left: calc(var(--sl) + var(--gauge-s)); right: calc(var(--sr) + var(--gauge-b)); margin-inline: auto; transform: none; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 1px 8px; font-size: 11px; line-height: 1.15; text-align: center; white-space: normal;
+}
+html.mk-mobile.mk-left #hud:not(.split-h):not(.split-v):has(> .hud-race:not(.hidden)):not(:has(> .overlay:not(.hidden))) :is(.hud-toast, .net-top-toast) { left: calc(var(--sl) + var(--gauge-b)); right: calc(var(--sr) + var(--gauge-s)); }
+html.mk-mobile #hud:not(.split-h):not(.split-v):has(> .hud-race:not(.hidden)):not(:has(> .overlay:not(.hidden))) .hud-toast:not(.show),
+html.mk-mobile #hud:not(.split-h):not(.split-v):has(> .hud-race:not(.hidden)):has(> .hud-toast.show) .pw-subtitle { visibility: hidden; }
+@media (max-width: 700px) { html.mk-mobile #hud:not(.split-h):not(.split-v):has(> .hud-race:not(.hidden)):not(:has(> .overlay:not(.hidden))) :is(.hud-toast, .net-top-toast) { font-size: 10px; } }
 
 /* ───── Contre-la-montre : à la place de l'objet, entre la vitesse et la minimap ───── */
 html.mk-mobile #hud:not(.split-h):not(.split-v) .hud-tt { top: calc(var(--st) + 4px); left: calc(50% - 26px); transform: none; width: min(240px, 50vw + 26px - var(--sr) - 66px - 180px * var(--map)); font-size: 12px; line-height: 1.2; }
