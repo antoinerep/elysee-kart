@@ -176,4 +176,19 @@ describe('copie du processeur jetée après l’envoi', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('modèle à squelette (convives du Repas) : sa sphère est mesurée avant que ses sommets partent', () => {
+    const geo = new THREE.BoxGeometry(1, 1, 1, 32, 32, 32);
+    const n = geo.getAttribute('position').count;
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4), 4));
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, k) => (k % 4 ? 0 : 1)), 4));
+    const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial());
+    const bone = new THREE.Bone();
+    mesh.add(bone);
+    mesh.bind(new THREE.Skeleton([bone]));
+    const root = new THREE.Group().add(mesh);
+    const list = freeAfterUpload(root);
+    expect(list.buffers).toContain(geo.getAttribute('skinIndex'));
+    expect(mesh.boundingSphere!.radius).toBeCloseTo(Math.sqrt(3) / 2, 3);
+  });
 });

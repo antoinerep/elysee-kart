@@ -158,6 +158,14 @@ test.describe('Grand Prix', () => {
     expect(pd.podium).toBe(true);
     expect(pd.title).toBe('Élu au premier tour !');
     await expect(page.locator('.gp-podium-title')).toHaveText('Élu au premier tour !');
+    // La réplique du vainqueur ne couvre pas les textes ni le bouton du podium.
+    const gap = await page.evaluate(() => {
+      const sub = document.querySelector<HTMLElement>('#hud .pw-subtitle')!;
+      sub.classList.remove('hidden');
+      if (!sub.textContent) sub.textContent = 'Réplique du vainqueur';
+      return document.querySelector('.gp-podium-box')!.getBoundingClientRect().top - sub.getBoundingClientRect().bottom;
+    });
+    expect(gap).toBeGreaterThan(0);
     await page.waitForTimeout(400);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('elysee-kart.gp.v1') ?? 'null'));
     expect(stored.best['france|150cc'].rank).toBe(1);

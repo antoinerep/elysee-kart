@@ -175,6 +175,9 @@ export function freeAfterUpload(root: THREE.Object3D): Freeable {
   root.traverse((o) => {
     const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
     if (g?.isBufferGeometry && !g.boundingSphere && dropped.has(g.getAttribute('position'))) g.computeBoundingSphere();
+    // Un modèle à squelette (convives du Repas) a sa propre sphère, calculée à partir des sommets et des os.
+    const skin = o as THREE.SkinnedMesh;
+    if (skin.isSkinnedMesh && !skin.boundingSphere) skin.computeBoundingSphere();
   });
   for (const b of list.buffers) droppable.add(b);
   for (const t of list.textures) t.onUpdate = dropPixels;
