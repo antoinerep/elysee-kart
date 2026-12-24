@@ -57,6 +57,7 @@ export default {
   'fb.e.textMax': 'Text: {n} characters at most.',
   'fb.e.textLink': 'No links in the text (anti-spam): describe the page or screen instead.',
   'fb.e.repeat': 'The text repeats itself too much.',
+  'fb.e.insult': 'No insults, please: rephrase it and your feedback will go through.',
   'fb.e.limit': 'Limit reached: {n} messages a day. Thank you, come back tomorrow!',
   'fb.e.already': 'You have already sent this feedback (or something very similar).',
   'fb.e.noNet': 'network unavailable',

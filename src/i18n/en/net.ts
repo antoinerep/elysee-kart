@@ -4,6 +4,7 @@ export default {
   'net.intro': 'Play with friends, no server needed: the race runs in the Speaker’s browser (the host).',
   'net.name': 'Nickname',
   'net.nameHint': 'MP',
+  'net.nameBad': 'Name not allowed: keep it friendly!',
   'net.create': 'Create a room',
   'net.public': 'Public room (shown in the list)',
   'net.join': 'Join',

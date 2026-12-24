@@ -2,6 +2,7 @@ export default {
   'net.intro': 'Jouez entre amis, sans serveur : le navigateur du Président·e de séance fait tourner la course.',
   'net.name': 'Pseudo',
   'net.nameHint': 'Député·e',
+  'net.nameBad': 'Pseudo refusé : reste bon enfant !',
   'net.create': 'Créer un salon',
   'net.public': 'Salon public (visible dans la liste)',
   'net.join': 'Rejoindre',

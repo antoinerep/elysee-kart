@@ -5,6 +5,7 @@
  * En course : roue d'émotes (bouton 💬, tactile) en plus des touches 1–4. Pilote aussi le cycle salon ↔ course via `NetSession` et `OnlineGameApi`.
  * Les champs de saisie arrêtent la propagation clavier (l'Input du jeu écoute `window`).
  */
+import { hasBadWord } from '../text/wordFilter';
 import './net.css';
 import type { CharacterDef, Difficulty, TeamChoice, TeamId } from '../core/types';
 import type { MenuTrack } from '../ui/Menus';
@@ -342,6 +343,10 @@ export class LobbyUI {
     onKeysChange(() => this.renderKeys());
     this.renderKeys();
     this.duoName.addEventListener('change', () => {
+      if (hasBadWord(this.duoName.value)) {
+        this.duoName.value = '';
+        this.showTopToast(tr('net.nameBad'));
+      }
       save(NAME2_KEY, this.duoName.value.trim());
       this.session?.setName(this.duoName.value, 1);
     });
@@ -353,7 +358,7 @@ export class LobbyUI {
     this.nameInput.value = load(NAME_KEY, '');
     this.nameInput.placeholder = tr('net.nameHint');
     this.nameInput.dataset.testid = 'net-name';
-    this.nameInput.addEventListener('change', () => save(NAME_KEY, this.nameInput.value.trim()));
+    this.nameInput.addEventListener('change', () => save(NAME_KEY, hasBadWord(this.nameInput.value) ? '' : this.nameInput.value.trim()));
     const createRow = el('div', 'net-row', this.home);
     const createBtn = el('button', 'net-btn primary', createRow, tr('net.create'));
     createBtn.dataset.testid = 'net-create';
@@ -984,6 +989,10 @@ export class LobbyUI {
 
   private async connect(role: 'host' | 'client', code: string): Promise<void> {
     const name = this.nameInput.value;
+    if (hasBadWord(name)) {
+      this.setStatus(tr('net.nameBad'), true);
+      return;
+    }
     save(NAME_KEY, name.trim());
     this.stopWatching();
     this.setStatus(role === 'host' ? tr('net.opening') : tr('net.searching', { code }));
@@ -1186,6 +1195,10 @@ export class LobbyUI {
     if (refocus) r.btn.focus();
     else r.input.blur();
     const v = r.input.value.trim();
+    if (commit && hasBadWord(v)) {
+      this.showTopToast(tr('net.nameBad'));
+      return;
+    }
     if (!commit || v === this.localName(local) || !this.session?.setName(v, local)) return;
     // Mémorisé comme à l'accueil (mêmes clés), et repris dans ses champs.
     save(local === 1 ? NAME2_KEY : NAME_KEY, v);

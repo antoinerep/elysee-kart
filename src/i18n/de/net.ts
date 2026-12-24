@@ -2,6 +2,7 @@ export default {
   'net.intro': 'Spielt mit Freunden, ganz ohne Server: Das Rennen läuft im Browser der Sitzungsleitung (Host).',
   'net.name': 'Spitzname',
   'net.nameHint': 'Abgeordnete:r',
+  'net.nameBad': 'Name nicht erlaubt: Bleib nett!',
   'net.create': 'Raum erstellen',
   'net.public': 'Öffentlicher Raum (in der Liste sichtbar)',
   'net.join': 'Beitreten',

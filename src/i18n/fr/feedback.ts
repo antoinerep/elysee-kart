@@ -55,6 +55,7 @@ export default {
   'fb.e.textMax': 'Texte : {n} caractères maximum.',
   'fb.e.textLink': 'Pas de lien dans le texte (anti-spam) : décris plutôt la page ou l’écran.',
   'fb.e.repeat': 'Texte trop répétitif.',
+  'fb.e.insult': 'Pas d’insulte, s’il te plaît : reformule et ton avis partira.',
   'fb.e.limit': 'Limite atteinte : {n} retours par jour. Merci, reviens demain !',
   'fb.e.already': 'Tu as déjà envoyé ce retour (ou un retour très proche).',
   'fb.e.noNet': 'réseau indisponible',

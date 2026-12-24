@@ -55,6 +55,7 @@ export default {
   'fb.e.textMax': 'Text: höchstens {n} Zeichen.',
   'fb.e.textLink': 'Keine Links im Text (Anti-Spam): Beschreib lieber die Seite oder den Bildschirm.',
   'fb.e.repeat': 'Der Text wiederholt sich zu sehr.',
+  'fb.e.insult': 'Bitte keine Beleidigungen: Formuliere es um, dann geht deine Meldung raus.',
   'fb.e.limit': 'Limit erreicht: {n} Nachrichten pro Tag. Danke, komm morgen wieder!',
   'fb.e.already': 'Du hast dieses Feedback (oder ein sehr ähnliches) schon gesendet.',
   'fb.e.noNet': 'kein Netz',

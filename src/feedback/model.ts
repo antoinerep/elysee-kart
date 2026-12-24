@@ -5,6 +5,7 @@
  * dédoublonnage et regroupement.
  * Aucun accès DOM ni réseau ici.
  */
+import { hasBadWord, hasInsult } from '../text/wordFilter';
 import { getPow } from 'nostr-tools/nip13';
 import { verifyEvent } from 'nostr-tools/pure';
 import { decode as nip19Decode } from 'nostr-tools/nip19';
@@ -96,9 +97,11 @@ export interface Reaction {
 /* ───────────────────────── Saisie ───────────────────────── */
 
 const URL_RE = /(https?:\/\/|www\.|\b[a-z0-9-]{2,}\.(com|fr|net|org|io|be|ch|ca|ly|gg|xyz|info|biz|ru|cn|tk|me|co|app|dev|link|site|shop|top)\b)/i;
-/** Mots refusés dans un pseudo (comparés sans accents ni casse) : mots entiers courts, sous-chaînes longues. */
-const BAD_WORDS = ['con', 'conne', 'pd', 'fdp', 'ntm', 'tg', 'nazi', 'pute', 'putes', 'bite', 'zob'];
-const BAD_STEMS = ['connard', 'connass', 'salope', 'salaud', 'encul', 'nique', 'batard', 'pedale', 'enfoire', 'hitler', 'negro', 'bougnoul', 'youpin', 'tapette', 'merdeux', 'fuck', 'bitch', 'shit'];
+/**
+ * Depuis cette date (s Unix, 2026-12-24), un avis reçu passe aussi le filtre de mots. Les avis plus anciens, déjà
+ * publiés sous l'ancien filtre, restent affichés tels quels.
+ */
+export const WORD_FILTER_SINCE = 1798070400;
 
 /** Minuscules, sans accents, ponctuation → espaces, espaces compactés. */
 export function normalizeText(s: string): string {
@@ -117,28 +120,26 @@ export function cleanNick(s: string): string {
 }
 
 /** null si le pseudo est acceptable, sinon le message d'erreur à afficher. */
-export function validateNick(raw: string): string | null {
+export function validateNick(raw: string, words = true): string | null {
   const s = cleanNick(raw);
   const n = [...s].length;
   if (n < NICK_MIN || n > NICK_MAX) return tr('fb.e.nickLen', { min: NICK_MIN, max: NICK_MAX });
   if (!/^[\p{L}\p{N} ._'’-]+$/u.test(s)) return tr('fb.e.nickChars');
   if ((s.match(/[\p{L}\p{N}]/gu) ?? []).length < NICK_MIN) return tr('fb.e.nickTwo');
   if (URL_RE.test(s)) return tr('fb.e.nickLink');
-  const norm = normalizeText(s);
-  const words = norm.split(' ');
-  const glued = norm.replace(/ /g, '');
-  if (words.some((w) => BAD_WORDS.includes(w)) || BAD_STEMS.some((b) => glued.includes(b))) return tr('fb.e.nickBad');
+  if (words && hasBadWord(s)) return tr('fb.e.nickBad');
   return null;
 }
 
 /** null si le texte est acceptable, sinon le message d'erreur. */
-export function validateText(raw: string): string | null {
+export function validateText(raw: string, words = true): string | null {
   const s = raw.trim();
   const n = [...s].length;
   if (n < TEXT_MIN) return tr('fb.e.textMin', { n: TEXT_MIN });
   if (n > TEXT_MAX) return tr('fb.e.textMax', { n: TEXT_MAX });
   if (URL_RE.test(s)) return tr('fb.e.textLink');
   if (new Set(normalizeText(s).replace(/ /g, '')).size < 5) return tr('fb.e.repeat');
+  if (words && hasInsult(s)) return tr('fb.e.insult');
   return null;
 }
 
@@ -300,8 +301,9 @@ export function parseFeedback(raw: unknown, o: ParseOptions): FeedbackItem | nul
   if (x.v !== 1) return null;
   const cat = CATEGORIES.find((k) => k.id === x.cat)?.id;
   if (!cat) return null;
-  if (typeof x.nick !== 'string' || validateNick(x.nick) !== null || cleanNick(x.nick) !== x.nick) return null;
-  if (typeof x.text !== 'string' || validateText(x.text) !== null) return null;
+  const filter = ev.created_at >= WORD_FILTER_SINCE;
+  if (typeof x.nick !== 'string' || validateNick(x.nick, filter) !== null || cleanNick(x.nick) !== x.nick) return null;
+  if (typeof x.text !== 'string' || validateText(x.text, filter) !== null) return null;
   const rating = x.rating ?? null;
   if (rating !== null && (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5)) return null;
   const ctx = sanitizeCtx(x.ctx);

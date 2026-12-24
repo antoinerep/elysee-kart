@@ -3,10 +3,10 @@
  * - alphabet restreint `NAME_ALPHABET` (lettres, accents français, chiffres, espace, - ' . ! ? &) : encodable sur
  *   7 bits par caractère, aucun emoji ni caractère de contrôle ;
  * - 1..CUSTOM_NAME_MAX caractères après nettoyage (espaces multiples réduits) ;
- * - petite liste de mots interdits (grossièretés, insultes, termes haineux) recherchés après normalisation
- *   (minuscules, sans accents, chiffres « leet » → lettres, sans séparateurs) ;
+ * - gros mots, insultes et termes haineux refusés : filtre commun `src/text/wordFilter.ts` ;
  * - noms réservés : les personnalités du roster (un pilote perso est un personnage FICTIF, jamais une personne réelle).
  */
+import { hasBadWord } from '../text/wordFilter';
 import { CUSTOM_NAME_MAX } from '../physics/tuning';
 import { t } from '../i18n';
 
@@ -16,18 +16,6 @@ export const NAME_ALPHABET =
 
 /** Nom par défaut (aussi utilisé quand un code importé porte un nom refusé). */
 export const DEFAULT_CUSTOM_NAME = t('menu.customDriver');
-
-/** Racines interdites (forme normalisée : a-z seulement), recherchées comme sous-chaînes du nom collé. */
-const BANNED_SUBSTRINGS: readonly string[] = [
-  'merde', 'connard', 'connass', 'salope', 'salaud', 'putain', 'encul', 'batard', 'couille', 'chatte', 'enfoir',
-  'branle', 'pouffiasse', 'tapette', 'gouine', 'negre', 'bougnoul', 'youpin', 'bamboula', 'nazi', 'hitler', 'fuck',
-  'bitch', 'cunt', 'nigg', 'fagg', 'whore', 'pussy', 'porno', 'terroris', 'jihad', 'pedophil',
-];
-/** Mots interdits seulement en mot entier (évite « Conrad », « technique », « député », « Hercule »…). */
-const BANNED_WORDS: readonly string[] = [
-  'con', 'cons', 'conne', 'pd', 'fdp', 'ntm', 'tg', 'ss', 'kkk', 'sex', 'sexe', 'ass', 'cul', 'bite', 'bites', 'pute',
-  'putes', 'nique', 'niquer', 'pede', 'pedes', 'pedo', 'viol', 'violeur', 'shit', 'dick', 'cock', 'porn',
-];
 
 /** Personnalités réelles du jeu : refusées comme nom de pilote perso (forme normalisée, nom de famille). */
 const RESERVED_NAMES: readonly string[] = [
@@ -87,8 +75,7 @@ export function checkCustomName(name: string): NameProblem | null {
   for (const ch of chars) if (!NAME_ALPHABET.includes(ch)) return 'charset';
   const words = normalizeWords(t);
   const joined = words.join('');
-  for (const w of words) if (BANNED_WORDS.includes(w)) return 'banned';
-  for (const bad of BANNED_SUBSTRINGS) if (joined.includes(bad)) return 'banned';
+  if (hasBadWord(t)) return 'banned';
   for (const w of words) if (RESERVED_WORDS.includes(w)) return 'reserved';
   for (const r of RESERVED_NAMES) if (joined.includes(r)) return 'reserved';
   return null;

@@ -4,6 +4,7 @@
  * horloge, délais d'expiration (client parti → stagiaire ; hôte parti → « Dissolution ! »).
  * Ne connaît le jeu que par `NetGameApi` (implémentée par core/Game).
  */
+import { hasBadWord } from '../text/wordFilter';
 import type { Difficulty, TeamChoice } from '../core/types';
 import type { RaceManager, RaceOptions } from '../core/RaceManager';
 import type { BotBrainFactory } from '../core/fallbacks';
@@ -146,7 +147,7 @@ type Json = { t?: unknown; [k: string]: unknown };
 
 export function sanitizeName(raw: string): string {
   const s = raw.replace(/\s+/g, ' ').trim().slice(0, NET_NAME_MAX);
-  return s.length >= 2 ? s : `Député·e n°${1 + Math.floor(Math.random() * 577)}`;
+  return s.length >= 2 && !hasBadWord(s) ? s : `Député·e n°${1 + Math.floor(Math.random() * 577)}`;
 }
 
 /**
@@ -1608,7 +1609,7 @@ const EMOTE_KEYS_P2 = ['Digit7', 'Digit8', 'Digit9', 'Digit0'];
 /** Pseudo du J2 : saisi (2 à NET_NAME_MAX caractères) ou « <pseudo> (J2) ». */
 export function sanitizeDuoName(raw: string, mainName: string): string {
   const s = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, NET_NAME_MAX);
-  return s.length >= 2 ? s : defaultDuoName(mainName);
+  return s.length >= 2 && !hasBadWord(s) ? s : defaultDuoName(mainName);
 }
 
 /** Valide un J2 reçu (`hello.duo`, `duo.duo`). */

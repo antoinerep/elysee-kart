@@ -49,6 +49,12 @@ test('hôte puis invité se renomment ; nom vu par l’autre au salon et en cour
   await host.screenshot({ path: 'test-results/rename-desktop-edit.png' });
   await host.keyboard.type('anne la Grande');
   await expect(field).toHaveValue('Marianne la Gran'); // 16 caractères au plus
+  const before = await host.evaluate(() => (window.__game!.net as unknown as { players: { name: string }[] }).players[0].name);
+  await field.fill('Gros C0nnard');
+  await field.press('Enter');
+  await expect(host.getByText('Pseudo refusé : reste bon enfant !')).toBeVisible();
+  expect(await host.evaluate(() => (window.__game!.net as unknown as { players: { name: string }[] }).players[0].name)).toBe(before);
+  await host.getByTestId('net-rename').click();
   await field.fill('Marianne');
   await host.keyboard.press('Enter');
   await expect(field).toBeHidden();
