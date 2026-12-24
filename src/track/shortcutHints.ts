@@ -86,6 +86,7 @@ const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   repas: { name: 'Sous la baguette', text: 'Par la baguette', sub: 'Miettes de l\u2019État' },
   chambre: { name: 'Sous le lit', text: 'Sous le lit', sub: 'Chut !' },
   caventou: { name: 'Rue Le Fort', text: 'Par la rue Le Fort', sub: 'Zone 30' },
+  stadtpark: { name: 'Waldweg', text: 'Waldweg', sub: 'Stadtpark' },
 };
 
 /** Constantes visuelles (pas de gameplay). */
@@ -268,6 +269,7 @@ function createAtlas(theme: string, text: string, sub: string): THREE.Texture | 
     repas: { bg: '#fdfcf8', fg: '#7a1424', border: '#d9b45a', font: 'bold 48px serif' }, // carton de menu
     chambre: { bg: '#ffffff', fg: '#23408e', border: '#d8323c', font: 'bold 56px cursive' }, // étiquette d'écolier
     caventou: { bg: '#223a78', fg: '#ffffff', border: '#e8e8e4', font: 'bold 44px sans-serif' },
+    stadtpark: { bg: '#2f5d3a', fg: '#ffffff', border: '#f1efe6', font: 'bold 54px sans-serif' }, // panneau de parc
   };
   const st = styles[theme] ?? { bg: '#2a2f3a', fg: '#ffd21f', border: '#ffd21f', font: 'bold 50px sans-serif' };
   g.fillStyle = st.border;
@@ -549,7 +551,7 @@ export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): Sh
       panel(g.clone().setY(g.y + 1.55).addScaledVector(face, 0.1), face, 3.0, 0.42, atlasUv(ATLAS.sub));
       const stripes = [0x1d4fbf, 0xf8f8f8, 0xe63946];
       for (let k = 0; k < 3; k++) put(box, g.clone().addScaledVector(x, (k - 1) * 1.0).setY(g.y + 2.95), x, 1.0, 0.18, 0.08, stripes[k]);
-    } else if (themeId === 'lille') {
+    } else if (themeId === 'lille' || themeId === 'stadtpark') {
       // Panneau de randonnée : poteau bois, planche en flèche, balise
       put(box, g.clone().setY(g.y + 1.3), face, 0.18, 2.6, 0.18, 0x5e3b22);
       panel(g.clone().setY(g.y + 2.2).addScaledVector(face, 0.12), face, 2.4, 0.8, atlasUv(ATLAS.text));

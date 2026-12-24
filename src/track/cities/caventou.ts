@@ -68,6 +68,10 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   const town = new Town(track.spline, mulberry32(59000));
   buildStreets(town);
   buildSquare(town, track);
+  // peu nombreux : fondus dans la maçonnerie, sans appel de dessin
+  town.bake(conifer(), town.conifers);
+  town.bake(bollard(), town.bollards);
+  town.bake(lamp(), town.lamps);
 
   const mat = createMasonryMaterial();
   const mass = new THREE.Mesh(town.mass.build(), mat);
@@ -85,10 +89,7 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   track.decor.add(paint, town.signs.build());
   track.decor.add(
     instances('planes', barePlane(), town.planes),
-    instances('conifers', conifer(), town.conifers),
     instances('cars', parkedCar(), town.cars),
-    instances('details:bollards', bollard(), town.bollards, false),
-    instances('lamps', lamp(), town.lamps),
   );
   const crowd = new Crowd(mulberry32(17));
   town.people.forEach((p, i) => crowd.add(p.x, 0, p.z, p.yaw, i % 3 ? 'cheer' : 'idle'));
@@ -112,7 +113,7 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
 
   signpostTracts(track.root);
 
-  splitIntoSectors(mass, 62);
+  splitIntoSectors(mass, 95);
   lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
   return track;
 }

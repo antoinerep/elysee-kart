@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createTrack, meta } from '../../src/track/cities/caventou';
 import { FACADE, LANE, NODES, REAL_FACADES, REAL_STREETS, ROAD_HALF_WIDTH as R, WALL_HALF_WIDTH as W } from '../../src/track/props/caventou/layout';
+import { STREET } from '../../src/track/props/caventou/town';
+import { VAN } from '../../src/track/props/caventou/streets';
 import { ARCH } from '../../src/track/props/caventou/square';
 import { CUPS } from '../../src/grandprix/cups';
 import { getTrackEntry } from '../../src/track/registry';
@@ -133,7 +135,14 @@ describe('Caventou — décor', () => {
     expect([...new Set(bad)].slice(0, 10)).toEqual([]);
   }, 120_000);
 
-  it('budget : 40 maillages, 220 000 triangles, 9 Mo de géométrie', () => {
+  it('van gris garé derrière la bordure, hors de portée des karts', () => {
+    for (const du of [-2.5, 0, 2.5]) for (const dl of [-1.1, 1.1]) {
+      const [x, z] = STREET.caventou.at(VAN.u + du, VAN.lat + dl);
+      expect(toAxis(x, z)).toBeGreaterThan(W + 0.3);
+    }
+  });
+
+  it('budget : 24 maillages, 220 000 triangles, 9 Mo de géométrie', () => {
     let meshes = 0;
     let tris = 0;
     let bytes = 0;
@@ -151,7 +160,7 @@ describe('Caventou — décor', () => {
       bytes += g.index?.array.byteLength ?? 0;
     });
     console.log(`Caventou : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
-    expect(meshes).toBeLessThanOrEqual(40);
+    expect(meshes).toBeLessThanOrEqual(24);
     expect(tris).toBeLessThanOrEqual(220_000);
     expect(bytes / 1e6).toBeLessThanOrEqual(9);
   });

@@ -195,6 +195,8 @@ export default {
   'track.chambre': 'The Chamber',
   'city.caventou': 'South Lille',
   'track.caventou': 'Caventou',
+  'city.stadtpark': 'Hamburg',
+  'track.stadtpark': 'Stadtpark',
   'team.gauche': 'Left Bank',
   'team.droite': 'Right Bank',
   'team.left': 'Left',

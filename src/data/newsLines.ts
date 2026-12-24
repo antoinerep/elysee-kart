@@ -529,6 +529,19 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.91, 'rue Caventou'],
     ],
   },
+  stadtpark: {
+    city: 'au Stadtpark de Hambourg',
+    zones: [
+      [0, 'dans l’Ohlsdorfer Straße'],
+      [0.105, 'sur les pavés du Linnering'],
+      [0.19, 'sous les hêtres'],
+      [0.27, 'au pied du planétarium'],
+      [0.375, 'sur le grand axe du parc'],
+      [0.65, 'sous les hêtres'],
+      [0.905, 'dans l’Ulmenstraße'],
+      [0.978, 'dans l’Ohlsdorfer Straße'],
+    ],
+  },
 };
 
 /**
@@ -537,6 +550,7 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
  */
 export function newsTrackKey(trackName: string): string {
   const n = trackName.toLowerCase();
+  if (n.includes('stadtpark')) return 'stadtpark';
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
   if (n.includes('monistrol') || n.includes('bilhard')) return 'monistrol';
   if (n.includes('lyon') || n.includes('deux fleuves')) return 'lyon';

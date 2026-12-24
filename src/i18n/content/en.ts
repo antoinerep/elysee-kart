@@ -256,6 +256,10 @@ export const content: Content = {
       city: 'in South Lille',
       zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Berthelot', 'on Rue Michel-Ange', 'on Rue Abélard', 'on Rue Caventou'],
     },
+    stadtpark: {
+      city: 'in Hamburg’s Stadtpark',
+      zones: ['on Ohlsdorfer Straße', 'on the cobbles of the Linnering', 'under the beech trees', 'outside the planetarium', 'on the park’s grand avenue', 'under the beech trees', 'on Ulmenstraße', 'on Ohlsdorfer Straße'],
+    },
   },
   shortcuts: {
     "Chemin de l'épingle": 'Hairpin Lane',
@@ -270,6 +274,7 @@ export const content: Content = {
     'Passage du Checkpoint': 'Checkpoint Alley',
     'Allée des conteneurs': 'Container Alley',
     'Forum de Trajan': 'Trajan’s Forum',
+    'Waldweg': 'Woodland Path',
     'Raccourci': 'Shortcut',
   },
   announcer: {

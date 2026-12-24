@@ -1,0 +1,67 @@
+/** Stadtpark : objets répétés (InstancedMesh) : grands hêtres, arbres du fond, rhododendrons, bancs de bois. */
+import * as THREE from 'three';
+import { Mass } from '../caventou/kit';
+import { bumpy, V } from './site';
+
+function plain(m: Mass): THREE.BufferGeometry {
+  const g = m.build();
+  g.deleteAttribute('aSuv');
+  g.deleteAttribute('aSkin');
+  return g;
+}
+
+/** Feuillage en gris clair : la teinte d'instance donne la couleur d'automne ; dessus clair, dessous sombre. */
+function shade(g: THREE.BufferGeometry, from: number): THREE.BufferGeometry {
+  const p = g.getAttribute('position');
+  const n = g.getAttribute('normal');
+  const c = g.getAttribute('color') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i += 3) {
+    if (p.getY(i) < from || c.getX(i) < 0.5) continue;
+    const ny = (n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3;
+    const k = ny > 0.5 ? 1 : ny > 0 ? 0.8 : ny > -0.5 ? 0.6 : 0.45;
+    for (let j = i; j < i + 3; j++) c.setXYZ(j, k, k, k);
+  }
+  return g;
+}
+
+/** Grand hêtre (≈ 17 m) : fût gris-brun, charpentières visibles, houppier en plusieurs masses. */
+export function beech(): THREE.BufferGeometry {
+  const m = new Mass();
+  const bark = 0x5b4c40;
+  m.tube(V(0, 0, 0), V(0.15, 4.2, 0), 0.5, bark, 6, 0.36);
+  m.tube(V(0.15, 4.2, 0), V(0, 9, 0.2), 0.36, bark, 5, 0.18);
+  for (const [a, y] of [[0.4, 4], [2.5, 4.6], [4.4, 4.2]] as const) m.tube(V(0.1, y, 0), V(Math.cos(a) * 3.1, y + 3.6, Math.sin(a) * 3.1), 0.2, bark, 4, 0.09);
+  for (const [x, y, z, r, h, d] of [[0, 12.6, 0, 4.3, 4.4, 1], [3, 9.2, 1.2, 3, 2.5, 0], [-2.2, 9.6, 2.5, 3, 2.6, 0], [-1, 9, -3, 3.1, 2.6, 0]] as const)
+    m.add(bumpy(d, x + y), new THREE.Matrix4().makeRotationY(x * 3 + z).premultiply(new THREE.Matrix4().makeScale(r, h, r)).setPosition(x, y, z), 0xffffff);
+  return shade(plain(m), 5);
+}
+
+/** Arbre du fond : fût et trois masses simples (≈ 70 triangles). */
+export function woodTree(): THREE.BufferGeometry {
+  const m = new Mass();
+  m.tube(V(0, 0, 0), V(0, 7.5, 0), 0.42, 0x54463b, 4, 0.22);
+  for (const [x, y, z, r, h] of [[0, 12.4, 0, 3.9, 4.6], [2.3, 8.6, 1, 3, 2.9], [-2.2, 8.9, -1, 3.1, 3]] as const)
+    m.add(bumpy(0, x + y), new THREE.Matrix4().makeRotationY(x * 2).premultiply(new THREE.Matrix4().makeScale(r, h, r)).setPosition(x, y, z), 0xffffff);
+  return shade(plain(m), 4);
+}
+
+/** Massif de rhododendrons : trois bosses soudées. */
+export function shrub(): THREE.BufferGeometry {
+  const m = new Mass();
+  for (const [x, y, z, r, h] of [[0, 0.9, 0, 1.7, 1.5], [1.6, 0.7, 0.4, 1.4, 1.1], [-1.5, 0.75, -0.3, 1.5, 1.2]] as const)
+    m.add(bumpy(0, x * 2 + 1), new THREE.Matrix4().makeRotationY(x).premultiply(new THREE.Matrix4().makeScale(r, h, r)).setPosition(x, y, z), 0xffffff);
+  return shade(plain(m), 0);
+}
+
+/** Banc de bois à dossier, face à +Z. */
+export function bench(): THREE.BufferGeometry {
+  const m = new Mass();
+  const box = (w: number, h: number, l: number, x: number, y: number, z: number, c: number, tilt = 0): void => m.add(new THREE.BoxGeometry(w, h, l), new THREE.Matrix4().makeRotationX(tilt).setPosition(x, y, z), c);
+  for (const z of [0.18, -0.06]) box(1.9, 0.06, 0.2, 0, 0.46, z, 0x9a7b50);
+  for (const y of [0.68, 0.92]) box(1.9, 0.18, 0.05, 0, y, -0.28 - (y - 0.68) * 0.25, 0x8d6f47, -0.2);
+  for (const x of [-0.75, 0.75]) {
+    box(0.09, 0.45, 0.4, x, 0.22, 0.05, 0x4a4f4c);
+    box(0.07, 0.6, 0.06, x, 0.72, -0.34, 0x4a4f4c, -0.2);
+  }
+  return plain(m);
+}

@@ -21,6 +21,7 @@ export const PAL = {
   cream: 0xeadfc9,
   stone: 0xcfc4ae,
   white: 0xf3f2ee,
+  shutter: 0xd6d9d8,
   grey: 0x9a9da0,
   darkGrey: 0x5c6166,
   glass: 0x6f7f8c,
@@ -210,6 +211,22 @@ export class Mass {
     g.dispose();
   }
 
+  /** Géométrie à couleurs de sommets, répétée : un objet peu nombreux coûte moins ici qu'un appel de dessin. */
+  addColored(g: THREE.BufferGeometry, m: THREE.Matrix4): void {
+    const p = g.getAttribute('position');
+    const n = g.getAttribute('normal');
+    const c = g.getAttribute('color');
+    for (let i = 0; i < p.count; i++) {
+      _e1.fromBufferAttribute(p, i).applyMatrix4(m);
+      _n.fromBufferAttribute(n, i).transformDirection(m);
+      this.pos.push(_e1.x, _e1.y, _e1.z);
+      this.nor.push(_n.x, _n.y, _n.z);
+      this.col.push(c.getX(i), c.getY(i), c.getZ(i));
+      this.uv.push(0, 0);
+      this.skin.push(0, 0, 0, 0);
+    }
+  }
+
   /** Tube entre deux points (`k` pans). */
   tube(a: THREE.Vector3, b: THREE.Vector3, r: number, color: number, k = 6, r2 = r): void {
     const d = new THREE.Vector3().subVectors(b, a);
@@ -310,6 +327,8 @@ export interface Opening {
   /** Nombre de vantaux. */
   panes?: number;
   sill?: number | null;
+  /** Lames visibles sur le volet roulant. */
+  slats?: boolean;
   /** Montants latéraux clairs (encadrement complet). */
   jambs?: boolean;
 }
@@ -352,7 +371,10 @@ export function windowAt(f: Face, u: number, y: number, w: number, h: number, o:
       f.rect(a, a + pw, yb, cut, 0.05, o.glass ?? PAL.glass);
       if (sh === 0 && h > 1.3) f.rect(a, a + pw, y + h * 0.74, y + h * 0.74 + 0.07, 0.06, frame);
     }
-  if (sh > 0) f.rect(u + 0.04, u + w - 0.04, cut, yt, 0.065, PAL.white);
+  if (sh > 0) {
+    f.rect(u + 0.04, u + w - 0.04, cut, yt, 0.065, PAL.shutter);
+    if (o.slats) for (let k = 1; k < 6; k++) f.rect(u + 0.04, u + w - 0.04, cut + ((yt - cut) * k) / 6, cut + ((yt - cut) * k) / 6 + 0.025, 0.07, PAL.grey);
+  }
   if (o.sill !== null) f.block(u - 0.12, u + w + 0.12, y - 0.12, y, 0, 0.16, o.sill ?? PAL.cream);
 }
 

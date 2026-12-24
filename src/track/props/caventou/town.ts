@@ -187,6 +187,12 @@ export class Town {
     }
   }
 
+  /** Fond des objets peu nombreux (identiques, sans échelle) dans la maçonnerie. */
+  bake(geo: THREE.BufferGeometry, spots: ReadonlyArray<Spot>): void {
+    for (const o of spots) this.mass.addColored(geo, new THREE.Matrix4().makeRotationY(o.yaw ?? 0).scale(new THREE.Vector3().setScalar(o.s ?? 1)).setPosition(o.x, o.y ?? 0, o.z));
+    geo.dispose();
+  }
+
   box(x: number, y: number, z: number, w: number, h: number, l: number, yaw: number, color: number): void {
     this.mass.add(new THREE.BoxGeometry(w, h, l), new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z), color);
   }

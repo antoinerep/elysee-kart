@@ -183,7 +183,7 @@ export function themeForTrack(idOrName: string | undefined): ThemeId {
   for (const fete of ['braderie', 'hafenfest', 'conscrits'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
-  if (s.includes('hamb') || s.includes('hafen')) return 'hamburg';
+  if (s.includes('hamb') || s.includes('hafen') || s.includes('stadtpark')) return 'hamburg';
   if (s.includes('monistrol') || s.includes('bilhard') || s.includes('velay')) return 'monistrol';
   if (s.includes('lille') || s.includes('nord') || s.includes('caventou')) return 'lille';
   if (s.includes('paris') || s.includes('étoile') || s.includes('etoile')) return 'paris';

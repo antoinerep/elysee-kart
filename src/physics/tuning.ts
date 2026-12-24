@@ -685,9 +685,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v22 : Grosse Valise et cage dorée (état et temps restant dans l'instantané, événement `cage`) ; un invité plus ancien verrait un kart immobile sans raison.
  * v23 : Révolution (état « cage annoncée », événement `cage` à 2) ; un invité plus ancien ne verrait ni l'objet ni l'annonce.
  * v24 : variante « Couronnement » de Londres ; un invité plus ancien ne connaît pas ce circuit et ne glisserait pas dans le thé.
+ * v25 : circuit « Stadtpark » de Hambourg et façades de Caventou ; un invité plus ancien ne connaît pas ce circuit.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 24;
+export const NET_PROTOCOL_VERSION = 25;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

@@ -258,6 +258,10 @@ export const content: Content = {
       city: 'in Lille-Süd',
       zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Berthelot', 'in der Rue Michel-Ange', 'in der Rue Abélard', 'in der Rue Caventou'],
     },
+    stadtpark: {
+      city: 'im Hamburger Stadtpark',
+      zones: ['auf der Ohlsdorfer Straße', 'auf dem Pflaster des Linnerings', 'unter den Buchen', 'vor dem Planetarium', 'auf der großen Parkachse', 'unter den Buchen', 'in der Ulmenstraße', 'auf der Ohlsdorfer Straße'],
+    },
   },
   shortcuts: {
     "Chemin de l'épingle": 'Haarnadelweg',

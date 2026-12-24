@@ -193,6 +193,8 @@ export default {
   'track.chambre': 'La Chambre',
   'city.caventou': 'Lille-Sud',
   'track.caventou': 'Caventou',
+  'city.stadtpark': 'Hambourg',
+  'track.stadtpark': 'Stadtpark',
   'team.gauche': 'Rive gauche',
   'team.droite': 'Rive droite',
   'team.left': 'Gauche',

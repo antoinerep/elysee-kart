@@ -37,8 +37,8 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.char-card.selected .char-name')).toContainText('Attal');
     await page.keyboard.press('Enter');
-    // Les 15 circuits sont livrés (test, Lyon, Hambourg, Monistrol, Lille, Paris, Rome, Berlin, Marseille, Bruxelles, Londres, Venise, Repas présidentiel, La Chambre, Caventou) : tous sélectionnables.
-    await expect(page.locator('.track-card')).toHaveCount(15);
+    // Les 16 circuits sont livrés (test, Lyon, Hambourg, Monistrol, Lille, Paris, Rome, Berlin, Marseille, Bruxelles, Londres, Venise, Repas présidentiel, La Chambre, Caventou, Stadtpark) : tous sélectionnables.
+    await expect(page.locator('.track-card')).toHaveCount(16);
     await expect(page.locator('.track-card.soon')).toHaveCount(0);
     await expect(page.locator('.track-soon')).toHaveCount(0);
     await page.keyboard.press('Enter');

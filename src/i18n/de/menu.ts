@@ -193,6 +193,8 @@ export default {
   'track.chambre': 'Das Hohe Haus',
   'city.caventou': 'Lille-Süd',
   'track.caventou': 'Caventou',
+  'city.stadtpark': 'Hamburg',
+  'track.stadtpark': 'Stadtpark',
   'team.gauche': 'Linkes Ufer',
   'team.droite': 'Rechtes Ufer',
   'team.left': 'Links',

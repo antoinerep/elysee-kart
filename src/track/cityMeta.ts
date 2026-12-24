@@ -30,6 +30,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7' },
   { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7', variants: ['noel'] },
   { id: 'caventou', name: 'Caventou', city: 'Lille-Sud', country: 'FR', milestone: 'M7' },
+  { id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg', country: 'DE', milestone: 'M7' },
 ];
 
 export function cityMeta(id: string): TrackMeta {

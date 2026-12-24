@@ -43,6 +43,12 @@ export interface HouseSpec {
   peak?: number;
   /** Brique des côtés et de l'arrière. */
   sideBrick?: number;
+  /** Couleur de la porte de garage. */
+  garageDoor?: number;
+  /** Coque seule : murs et toit, sans aucune baie (façades relevées, facades.ts). */
+  bare?: boolean;
+  /** false : pas de lucarne. */
+  dormer?: boolean;
 }
 
 const DOORS = [0x5b3b2a, 0x2f3a3f, 0x24472f, 0xf0efe9, 0x6b4a35, 0x39424c];
@@ -101,16 +107,18 @@ export function house(f: Face, s: HouseSpec): void {
   const ww = Math.min(s.big ? 2.8 : 2, w - dw - 1.55);
   const wu = s.doorLeft ? w - 0.5 - ww : 0.5;
   const fh = (H - 0.5) / floors;
-  if (s.garage) {
-    f.rect(wu - 0.2, wu + ww + 0.2, 0.05, 2.5, 0.04, PAL.white);
+  if (s.bare) {
+    // baies posées par l'appelant
+  } else if (s.garage) {
+    f.rect(wu - 0.2, wu + ww + 0.2, 0.05, 2.5, 0.04, s.garageDoor ?? PAL.white);
     for (let k = 1; k < 5; k++) f.rect(wu - 0.2, wu + ww + 0.2, k * 0.5, k * 0.5 + 0.04, 0.05, PAL.grey);
     f.rect(wu - 0.35, wu + ww + 0.35, 2.5, 2.8, 0.05, trim[0]);
   } else {
     windowAt(f, wu, 1.0, ww, 1.6, o(0));
     f.rect(wu + ww * 0.3, wu + ww * 0.62, 0.14, 0.38, 0.07, PAL.black); // soupirail
   }
-  doorAt(f, du, dw, 2.55, s.door ?? DOORS[0], { rise, trim, oval: s.oval });
-  for (let k = 1; k < floors; k++) {
+  if (!s.bare) doorAt(f, du, dw, 2.55, s.door ?? DOORS[0], { rise, trim, oval: s.oval });
+  for (let k = 1; k < floors && !s.bare; k++) {
     const y = 0.5 + k * fh + 0.45;
     const h = Math.min(1.75, fh - 1.25);
     windowAt(f, wu + 0.1, y, ww - 0.2, h, o(k));
@@ -195,12 +203,14 @@ export function house(f: Face, s: HouseSpec): void {
     m.poly([f.p(0, peak, -d / 2), f.p(w, peak, -d / 2), f.p(w, H, -d), f.p(0, H, -d)], tiles, UP, 'tile');
     sides([[0, 0], [d, 0], [d, H], [d / 2, peak], [0.85, h2], [0, H]]);
     // lucarne
-    const lw = Math.min(1.9, w * 0.4);
-    const lu = s.doorLeft ? w * 0.56 - lw / 2 : w * 0.44 - lw / 2;
-    f.block(lu, lu + lw, H + 0.35, H + 1.95, -0.9, -0.02, PAL.white);
-    f.block(lu - 0.2, lu + lw + 0.2, H + 1.95, H + 2.1, -1.1, 0.16, PAL.white);
-    const pw = (lw - 0.36) / 2;
-    for (let k = 0; k < 2; k++) f.rect(lu + 0.12 + k * (pw + 0.12), lu + 0.12 + k * (pw + 0.12) + pw, H + 0.6, H + 1.75, 0, PAL.glass);
+    if (s.dormer !== false) {
+      const lw = Math.min(1.9, w * 0.4);
+      const lu = s.doorLeft ? w * 0.56 - lw / 2 : w * 0.44 - lw / 2;
+      f.block(lu, lu + lw, H + 0.35, H + 1.95, -0.9, -0.02, PAL.white);
+      f.block(lu - 0.2, lu + lw + 0.2, H + 1.95, H + 2.1, -1.1, 0.16, PAL.white);
+      const pw = (lw - 0.36) / 2;
+      for (let k = 0; k < 2; k++) f.rect(lu + 0.12 + k * (pw + 0.12), lu + 0.12 + k * (pw + 0.12) + pw, H + 0.6, H + 1.75, 0, PAL.glass);
+    }
     // souche de cheminée en limite
     const c = f.at(w - 0.35, -d * 0.42);
     c.block(-0.05, 0.75, peak - 1.2, peak + 1, -0.6, 0.25, darker, 'brick', true);
