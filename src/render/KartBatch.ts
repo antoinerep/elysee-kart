@@ -3,6 +3,8 @@
  * roues, visages (vue) ; en mode Coalitions, un de plus pour les marques de camp ; plus un pour toutes les étiquettes. Le rendu est inchangé : mêmes géométries, même matériau, même hiérarchie animée. Chaque pièce garde son
  * objet dans l'arbre du kart ; seul son dessin est confié au lot, qui recopie sa matrice monde.
  *
+ * Passe d'ombres : même appel, mais sur la silhouette allégée de chaque pièce (`ShadowShape`), rangée dans le même tampon.
+ *
  * Restent dessinés à part : le contour du joueur, et tout kart estompé
  * (occlusion, éliminé en Bataille), qui reprend ses propres matériaux transparents le temps de l'être.
  */
@@ -11,6 +13,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { characterGradient, characterMaterial } from './characters/builder';
 import type { FaceRig } from './characters/faces';
 import { FaceSheet } from './FaceSheet';
+import { shadowShape } from './ShadowShape';
 import type { NameTag } from './NameTag';
 import { TagBatch } from './TagBatch';
 import { teamMarkMaterial } from './TeamMarks';
@@ -44,13 +47,25 @@ const _m = new THREE.Matrix4();
 const _f = new Matrix32();
 
 const NO_GROUP = new THREE.Group();
+const _range = { vertexStart: 0, vertexCount: 0, reservedVertexCount: 0, indexStart: 0, indexCount: 0, reservedIndexCount: 0, start: 0, count: 0 };
+
+/** Liste de dessin d'un `BatchedMesh` (privée dans three r187) : début, en octets, et longueur de chaque pièce montrée. */
+interface DrawList {
+  _multiDrawStarts: Int32Array;
+  _multiDrawCounts: Int32Array;
+}
 
 /** Un lot de pièces ; suit ses pièces à chaque mise à jour de la scène (donc aussi en écran partagé, replay, photo). */
 class PartBatch extends THREE.BatchedMesh {
   protected readonly items: Part[] = [];
   private listVersion = -1;
+  /** Même liste que celle de three, dans le même ordre, sur les silhouettes d'ombre. */
+  private readonly shadowList: DrawList | null;
 
-  /** `shapesOf` : géométries que peut prendre la pièce `i`, la première au départ. */
+  /**
+   * `shapesOf` : géométries que peut prendre la pièce `i`, la première au départ. `shadow` : la pièce projette une ombre,
+   * dessinée avec la dernière de ses géométries.
+   */
   constructor(
     name: string,
     meshes: readonly (readonly [THREE.Mesh, THREE.Object3D])[],
@@ -79,6 +94,7 @@ class PartBatch extends THREE.BatchedMesh {
     // Ni tri ni rejet par pièce : la liste de dessin partirait au GPU en pleine passe d'affichage, à chaque image.
     this.sortObjects = false;
     this.perObjectFrustumCulled = false;
+    this.shadowList = shadow ? { _multiDrawStarts: new Int32Array(this.maxInstanceCount), _multiDrawCounts: new Int32Array(this.maxInstanceCount) } : null;
     for (const s of geos.values()) for (const g of s.list) s.ids.push(this.addGeometry(g));
     for (const [mesh, root] of meshes) {
       const shapes = geos.get(mesh.geometry)?.ids ?? [];
@@ -120,9 +136,46 @@ class PartBatch extends THREE.BatchedMesh {
     if (list && list.version !== this.listVersion) {
       this.listVersion = list.version;
       renderer.initTexture(list);
+      this.listShadows();
     }
     const t = (this as unknown as { _matricesTexture: THREE.Texture | null })._matricesTexture;
     if (t) renderer.initTexture(t);
+  }
+
+  /** Refait la liste des ombres quand une pièce se montre ou se cache. */
+  private listShadows(): void {
+    const l = this.shadowList;
+    if (!l) return;
+    const bytes = (this.geometry.index as THREE.BufferAttribute).array.BYTES_PER_ELEMENT;
+    let n = 0;
+    // Numéros croissants, comme three les parcourt : la texture qui relie chaque dessin à sa matrice reste valable.
+    for (let i = 0; i < this.items.length; i++) {
+      const p = this.items[i];
+      if (!p.shown) continue;
+      this.getGeometryRangeAt(p.shapes[p.shapes.length - 1], _range);
+      l._multiDrawStarts[n] = _range.start * bytes;
+      l._multiDrawCounts[n++] = _range.count;
+    }
+  }
+
+  private swapLists(): void {
+    const l = this.shadowList;
+    if (!l) return;
+    const own = this as unknown as DrawList;
+    const { _multiDrawStarts: starts, _multiDrawCounts: counts } = own;
+    own._multiDrawStarts = l._multiDrawStarts;
+    own._multiDrawCounts = l._multiDrawCounts;
+    l._multiDrawStarts = starts;
+    l._multiDrawCounts = counts;
+  }
+
+  /** Seules les plages changent le temps de la passe d'ombres : ni appel, ni envoi au GPU en plus. */
+  override onBeforeShadow(): void {
+    this.swapLists();
+  }
+
+  override onAfterShadow(): void {
+    this.swapLists();
   }
 
   override dispose(): this {
@@ -172,6 +225,12 @@ class FaceBatch extends PartBatch {
   }
 }
 
+/** Silhouette d'ombre d'une pièce ; le corps du pilote est fixé à la caisse, qui en cache une partie. */
+export function bodyShadow(parts: readonly THREE.Mesh[], i: number): THREE.BufferGeometry {
+  const driver = parts[i].parent;
+  return i === 1 && driver ? shadowShape(parts[1].geometry, parts[0].geometry, driver.position) : shadowShape(parts[i].geometry);
+}
+
 export interface Batchable {
   readonly root: THREE.Object3D;
   /** Pièces au matériau commun, et parmi elles les roues (sans ombre). */
@@ -195,8 +254,12 @@ export class KartBatch {
   constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[], tags: readonly (NameTag | null)[] = []) {
     this.root.name = 'kart-batch';
     for (const k of karts) k.setBatched(true);
+    const bodies = karts.flatMap((k) => k.bodyParts);
     this.batches = [
-      new PartBatch('kart-bodies', karts.flatMap((k) => k.bodyParts.map((m) => [m, k.root] as const)), true),
+      new PartBatch('kart-bodies', karts.flatMap((k) => k.bodyParts.map((m) => [m, k.root] as const)), true, undefined, (i, g) => {
+        const k = karts.find((c) => c.bodyParts.includes(bodies[i])) as Batchable;
+        return [g, bodyShadow(k.bodyParts, k.bodyParts.indexOf(bodies[i]))];
+      }),
       new PartBatch('kart-wheels', karts.flatMap((k) => k.wheelParts.map((m) => [m, k.root] as const)), false),
     ];
     const marks = karts.flatMap((k) => (k.markParts ?? []).map((m) => [m, k.root] as const));

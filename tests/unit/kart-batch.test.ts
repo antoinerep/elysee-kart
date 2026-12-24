@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { EmptyPools, KartBatch } from '../../src/render/KartBatch';
+import { EmptyPools, KartBatch, bodyShadow } from '../../src/render/KartBatch';
 import { NameTag } from '../../src/render/NameTag';
 import { HeadLook } from '../../src/render/HeadLook';
 import { KartModel } from '../../src/render/KartModel';
@@ -108,7 +108,38 @@ describe('lot des karts', () => {
     const batch = new KartBatch(new THREE.Scene(), models);
     const bodies = batch.root.children[0] as THREE.BatchedMesh;
     const tris = models[0].bodyParts.reduce((a, m) => a + m.geometry.getAttribute('position').count / 3, 0);
-    expect((bodies.geometry.index as THREE.BufferAttribute).count / 3).toBe(tris);
+    const all = [0, 1, 2].reduce((n, i) => n + (bodies.getGeometryRangeAt(bodies.getGeometryIdAt(i))?.count ?? 0) / 3, 0);
+    expect(all).toBe(tris);
+    // Deux jeux de géométries (vue, ombres) pour deux karts : rien n'est rangé en double.
+    const light = [0, 1, 2].reduce((n, i) => n + (bodyShadow(models[0].bodyParts, i).index?.count ?? 0) / 3, 0);
+    expect((bodies.geometry.index as THREE.BufferAttribute).count / 3).toBe(tris + light);
+  });
+
+  it('passe d’ombres : silhouettes allégées, mêmes pièces dans le même ordre ; la vue garde les siennes', () => {
+    const { scene, models, bodies } = setup();
+    const lists = bodies as unknown as { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number };
+    const renderer = { initTexture: () => undefined } as unknown as THREE.WebGLRenderer;
+    const cam = new THREE.PerspectiveCamera();
+    const frame = (): { view: number[]; shadow: number[] } => {
+      scene.updateMatrixWorld();
+      scene.onBeforeRender(renderer, scene, cam, null as never, null as never, null as never);
+      const read = (): number[] => Array.from(lists._multiDrawCounts.subarray(0, lists._multiDrawCount), (c) => c / 3);
+      const view = read();
+      const args = [renderer, bodies, cam, cam, bodies.geometry, bodies.material, null] as unknown as Parameters<THREE.Object3D['onBeforeShadow']>;
+      bodies.onBeforeShadow(...args);
+      const shadow = read();
+      bodies.onAfterShadow(...args);
+      expect(read()).toEqual(view);
+      return { view, shadow };
+    };
+    const tris = (m: KartModel): number[] => m.bodyParts.map((p) => p.geometry.getAttribute('position').count / 3);
+    const light = (m: KartModel): number[] => m.bodyParts.map((_, i) => (bodyShadow(m.bodyParts, i).index?.count ?? 0) / 3);
+    expect(frame()).toEqual({ view: models.flatMap(tris), shadow: models.flatMap(light) });
+    models[1].setOpacity(0.4); // estompé : ses propres pièces projettent leur ombre
+    expect(frame()).toEqual({ view: [0, 2].flatMap((i) => tris(models[i])), shadow: [0, 2].flatMap((i) => light(models[i])) });
+    expect(models[1].bodyParts.every((p) => p.castShadow && p.layers.mask === 1)).toBe(true);
+    models[1].setOpacity(1);
+    expect(frame().shadow).toEqual(models.flatMap(light));
   });
 });
 
