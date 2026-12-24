@@ -17,7 +17,7 @@ import { NET_NAME_MAX, NET_PING_BAD, NET_PING_WARN, RACE_RACERS, TEAM_SIZE } fro
 import { screenBar } from '../ui/screenBar';
 import { DriverPicker, driverSheetHtml, wideColumns } from '../ui/driverPicker';
 import { betterHost } from './health';
-import { NetSession, firstFreeCharacter, type ResumedAs, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
+import { NetSession, firstFreeCharacter, type RaceOver, type ResumedAs, type EmoteInfo, type LobbySettings, type LobbyState, type NetGameApi } from './NetSession';
 import { attachCodePad } from './CodePad';
 import { randomTrackId } from './randomTrack';
 import { parseVariantTrackId, variantTrackId } from '../track/variants/ids';
@@ -34,6 +34,10 @@ import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
 import { botsFor, defaultDuoName, seatCount } from './seats';
 import { FinishUI } from './FinishUI';
 import { PauseUI, type PauseHost } from './PauseUI';
+import { GAME_VERSION } from '../feedback/launcher';
+import { ReportBox } from './reports/ReportBox';
+import { ReportSender, reportRelays } from './reports/sender';
+import { browserFamily, buildReport, type NetReport, type ReportHead } from './reports/model';
 import { startBackgroundTicker } from './backgroundTicker';
 import { shouldUseMobile } from '../mobile/detect';
 import type { MenuAction } from '../core/Input';
@@ -68,6 +72,36 @@ export interface OnlineGameApi extends NetGameApi, PauseHost {
 }
 
 const LAG_KEYS = { device: 'net.lagDevice', host: 'net.lagHost', network: 'net.lagNetwork' } as const;
+
+/** Montré avant la première course : les mêmes lignes, avec des valeurs d'exemple. */
+const EXAMPLE_REPORT = {
+  game: '0123456789abcdef',
+  role: 'guest',
+  mode: 'race',
+  cc: '150cc',
+  variant: 'normal',
+  cause: 'ok',
+  track: 'paris',
+  humans: 2,
+  bots: 6,
+  seconds: 184,
+  directPct: 100,
+  turnPct: 0,
+  relayPct: 0,
+  badNetworkS: 1,
+  badDeviceS: 0,
+  badHostS: 0,
+  latencyMs: 24,
+  latencyMaxMs: 61,
+  silenceMs: 96,
+  stalls: 0,
+  fps: 60,
+  longestFrameMs: 34,
+  jitterMs: 6,
+  jitterMaxMs: 21,
+  fixesPerMin: 2.5,
+  jumps: 0,
+} satisfies Omit<NetReport, 'v' | 'version' | 'device' | 'browser'>;
 
 /** Textes du choix « 1 ou 2 joueurs sur ce poste » (regroupés pour la traduction). */
 const DUO_TEXT = {
@@ -236,6 +270,9 @@ export class LobbyUI {
   private readonly reportBox: HTMLElement;
   private readonly reportSum: HTMLElement;
   private readonly reportText: HTMLElement;
+  /** Bilan technique envoyé avec l'accord du joueur ; `reportAsk` null : pas d'envoi possible ici, rien n'est demandé. */
+  private readonly sender: ReportSender;
+  private readonly reportAsk: ReportBox | null;
   private readonly homeDiag: HTMLElement;
   private diagTimer: ReturnType<typeof setInterval> | null = null;
   private readonly publicChk: HTMLInputElement;
@@ -474,6 +511,7 @@ export class LobbyUI {
     // Invité arrivé pendant une course : bandeau explicite.
     this.raceWait = el('p', 'net-race-wait hidden', this.room);
     this.raceWait.dataset.testid = 'net-race-wait';
+    const askSlot = el('div', 'net-ask-slot hidden', this.room);
     const grid = (this.grid = el('div', 'net-grid2', this.room));
     const left = el('div', 'net-col', grid);
     const present = el('b', 'net-present', left, `${tr('net.present')} `);
@@ -580,6 +618,11 @@ export class LobbyUI {
       setTimeout(() => (copyReport.textContent = tr('net.report.copy')), 2000);
     });
 
+    const relays = reportRelays({ search: location.search, hostname: location.hostname, automated: navigator.webdriver === true, version: GAME_VERSION });
+    this.sender = new ReportSender(relays, tracks.map((t) => t.id), () => !!game.race && !game.race.demo && game.race.phase !== 'finished');
+    this.reportAsk = this.sender.possible ? new ReportBox(askSlot, el('div', '', this.room)) : null;
+    this.reportAsk?.show({ v: 1, ...this.reportPost(), ...EXAMPLE_REPORT }, true);
+
     this.renderSeats();
     this.finish = new FinishUI(parent, () => game.race, (id) => game.watchRacer(id));
     this.finish.held = () => !!this.session?.pause;
@@ -602,6 +645,18 @@ export class LobbyUI {
       const s = this.session;
       if (s?.driver) this.finish.watch(s.driver.localCount);
     };
+  }
+
+  /** Ce que le bilan dit de ce poste. */
+  private reportPost(): Pick<ReportHead, 'version' | 'device' | 'browser'> {
+    return { version: GAME_VERSION, device: shouldUseMobile() ? 'phone' : 'computer', browser: browserFamily(navigator.userAgent) };
+  }
+
+  private raceOver(r: RaceOver): void {
+    const report = this.reportAsk && buildReport({ ...this.reportPost(), ...r.head }, r.measures, new Set(this.tracks.map((t) => t.id)));
+    if (!report) return;
+    this.reportAsk?.show(report, false);
+    this.sender.add(report);
   }
 
   /** Échap ou « Reprendre » en course : la session décide, le menu s'ouvre tout de suite. */
@@ -894,7 +949,8 @@ export class LobbyUI {
     this.home.classList.toggle('hidden', !!s);
     this.room.classList.toggle('hidden', !s);
     this.placeSeats();
-    if (!s) {
+    if (s) this.reportAsk?.enter();
+    else {
       // Pseudo arrivé par une sauvegarde importée après la création du salon.
       this.nameInput.value ||= load(NAME_KEY, '');
       this.duoName.value ||= load(NAME2_KEY, '');
@@ -1141,7 +1197,9 @@ export class LobbyUI {
       s.onEmoteLimited = (w) => this.showTopToast(tr('net.emoteWait', { s: w }));
       // La course démarre : le salon (plein écran, z-index au-dessus du HUD) doit disparaître, sinon il masque
       // la course et intercepte les clics du tableau final.
+      s.onRaceOver = (r) => this.raceOver(r);
       s.onRaceStart = () => {
+        this.sender.update();
         this.game.stir();
         this.finish.reset();
         this.pauseUi.reset();
@@ -1626,6 +1684,7 @@ export class LobbyUI {
   }
 
   leave(): void {
+    this.reportAsk?.leave();
     this.endEdit(false);
     this.finish.reset();
     this.pauseUi.reset();
@@ -1643,6 +1702,7 @@ export class LobbyUI {
   }
 
   private onClosed(reason: string): void {
+    this.reportAsk?.leave();
     this.endEdit(false);
     this.finish.reset();
     this.pauseUi.reset();
@@ -1670,6 +1730,7 @@ export class LobbyUI {
   /** Debug (`window.__game.net`). */
   debug(): Record<string, unknown> {
     const publicRooms = this.publicRooms.map((r) => ({ code: r.code, name: r.name, players: r.players, state: r.state }));
-    return this.session ? { ...this.session.debugInfo(), publicRooms } : { role: 'off', open: this.open, publicRooms };
+    const reports = { pending: this.sender.pending, last: this.sender.last };
+    return this.session ? { ...this.session.debugInfo(), publicRooms, reports } : { role: 'off', open: this.open, publicRooms, reports };
   }
 }

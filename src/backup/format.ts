@@ -69,6 +69,7 @@ export const EXCLUDED_KEYS: readonly string[] = [
   'elysee-kart.admin.v1',
   'elysee-kart.consent.v1',
   'elysee-kart.feedback.prompt',
+  'elysee-kart.net.reports', // accord à l'envoi du bilan technique : propre à l'appareil, jamais transporté
   'elysee-kart.net.ice', // peut contenir un identifiant de serveur TURN
   'elysee-kart.net.public',
   'elysee-kart.net.char',

@@ -258,7 +258,7 @@ const PENDING = [
   'core/RaceManager.ts', 'items/ItemSystem.ts', 'items/itemTuning.ts', 'items/powers/', 'ghost/TimeTrialItems.ts',
   // sources françaises (traduites par `content/` et `names.ts`) et sorties publiques en français
   'data/', 'net/NetSession.ts', 'net/NetRace.ts', 'net/hybridTransport.ts', 'net/lobbyAnnounce.ts', 'net/lobbyDirectory.ts', 'net/relayLeg.ts', 'net/relayLinks.ts', 'net/relayWire.ts', 'net/rtcProbe.ts', 'net/transport.ts', 'net/trysteroTransport.ts', 'net/turn.ts',
-  'feedback/digest.ts', 'mobile/swTemplate.ts', 'text/wordFilter.ts', // listes de mots refusés : jamais affichées
+  'feedback/digest.ts', 'net/reports/digest.ts', 'mobile/swTemplate.ts', 'text/wordFilter.ts', // listes de mots refusés : jamais affichées
   'conjugaison/gates.ts', // noms de circuits comparés
   // Conjugaison : les questions, leurs réponses et leurs aides restent en français dans toutes les langues
   'conjugaison/verbs.ts', 'conjugaison/sentences.ts', 'conjugaison/conjugate.ts', 'conjugaison/questions.ts',

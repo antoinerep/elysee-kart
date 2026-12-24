@@ -42,7 +42,8 @@ import { teamScore } from '../core/teams';
 import { provisionalLine, TEAM_LOBBY_TEXTS } from '../ui/teamTexts';
 import { isAssisted } from '../ui/a11yPrefs';
 import type { NetTransport, PeerPath } from './transport';
-import { RaceReport } from './report';
+import { RaceReport, type Measures } from './report';
+import { isGameId, newGameId, type ReportHead } from './reports/model';
 import { LagMonitor, devicePower, parsePower, type DevicePower } from './health';
 import { shouldUseMobile } from '../mobile/detect';
 import { roomId } from './roomCode';
@@ -173,6 +174,12 @@ interface SeatRecord {
   leftAt: number;
 }
 
+/** Course finie sur ce poste : de quoi composer son bilan. */
+export interface RaceOver {
+  head: Pick<ReportHead, 'game' | 'role' | 'mode' | 'cc' | 'track' | 'variant'>;
+  measures: Measures & { humans: number; bots: number };
+}
+
 type Json = { t?: unknown; [k: string]: unknown };
 
 export function sanitizeName(raw: string): string {
@@ -255,6 +262,8 @@ export class NetSession {
   onGuestWaiting: (name: string) => void = () => {};
   /** Course lancée localement (hôte ou invité) : l'écran du salon doit s'effacer. */
   onRaceStart: () => void = () => {};
+  /** Tous les joueurs sont arrivés, ceux de ce poste compris. Une fois par course, jamais après un abandon. */
+  onRaceOver: (r: RaceOver) => void = () => {};
   /** Invité : a pris part à la course en cours chez l'hôte (faux = arrivé pendant la course, il attend la suivante). */
   racedThisRound = false;
 
@@ -401,6 +410,26 @@ export class NetSession {
   readonly lag = new LagMonitor();
   /** Mesures de la dernière course en ligne de ce poste (null = aucune). */
   report: RaceReport | null = null;
+  /** Course en cours, pour son bilan ; null dès qu'il est rendu ou perdu. */
+  private raceInfo: { game: string; trackId: string; mode: NetMode; cc: Difficulty } | null = null;
+
+  /** Course finie, ou quittée après l'arrivée. */
+  private raceOver(): void {
+    const info = this.raceInfo;
+    const d = this.driver;
+    const r = this.report;
+    this.raceInfo = null;
+    if (!info || !d || !r || r.empty || !r.linked) return;
+    const race = this.game.race;
+    for (let i = 0; i < d.localCount; i++) if (!race.racers[i]?.finished) return;
+    const { trackId, variant } = parseVariantTrackId(info.trackId);
+    const humans = race.humanIds.length;
+    this.onRaceOver({
+      head: { game: info.game, role: this.role === 'host' ? 'host' : 'guest', mode: info.mode, cc: info.cc, track: trackId, variant },
+      measures: { ...r.measures(), humans, bots: race.racers.length - humans },
+    });
+  }
+
   private lagAt = 0;
   private lagTick = -1;
   private hostSaysSlow = false;
@@ -1111,6 +1140,8 @@ export class NetSession {
       teams: teams ? seats.map((p) => p.team) : undefined,
     };
     const link = this.link();
+    const game = newGameId();
+    this.raceInfo = { game, trackId: s.trackId, mode: this.mode, cc: s.difficulty };
     this.game.startNetRace(
       opts,
       s.trackId,
@@ -1134,7 +1165,7 @@ export class NetSession {
     if (flags) for (let i = localCount; i < assists.length; i++) flags[i] = assists[i];
     // Camps et bots composés ici : un invité ne refait pas le tirage (ses pilotes débloqués peuvent différer).
     const lineup = teams ? { mode: 'teams', teams: race.racers.map((r) => r.team), botChars: race.racers.slice(seats.length).map((r) => r.character.id) } : { mode: 'race' };
-    this.raceStart = { t: 'start', chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, startAt, ...lineup };
+    this.raceStart = { t: 'start', chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, startAt, game, ...lineup };
     const grid = poses(race);
     for (const p of this.state.players) {
       if (p.id === self) continue;
@@ -1279,6 +1310,7 @@ export class NetSession {
   /** Fin de course côté hôte : retour au salon pour tout le monde. */
   hostBackToLobby(): void {
     if (!this.isHost) return;
+    this.raceOver();
     this.state.inRace = false;
     this.inRaceLocal = false;
     this.driver = null;
@@ -1299,6 +1331,7 @@ export class NetSession {
    */
   relaunch(): boolean {
     if (!this.isHost) return false;
+    this.raceOver();
     this.state.inRace = false;
     this.inRaceLocal = false;
     this.driver = null;
@@ -1427,6 +1460,7 @@ export class NetSession {
       case 'toLobby':
         // `late` : revenu après la fin de sa course ; sinon l'état du salon qui suit fait foi.
         if (m.late === true && this.inRaceLocal) {
+          this.raceOver();
           this.inRaceLocal = this.racedThisRound = false;
           this.driver = null;
           this.endPause();
@@ -1536,6 +1570,8 @@ export class NetSession {
     };
     this.raceSeed = Number(m.seed);
     this.hostSaysSlow = false;
+    // Hôte d'une version plus ancienne : pas d'identifiant, donc pas de bilan.
+    this.raceInfo = isGameId(m.game) ? { game: m.game, trackId: String(m.trackId), mode: lineup ? 'teams' : 'race', cc: opts.difficulty as Difficulty } : null;
     this.myGlobals = mine;
     this.toLocal = drvPerm.toLocal;
     this.endPause();
@@ -1678,6 +1714,7 @@ export class NetSession {
 
   /** Le joueur local quitte la course (tableau final / menu pause) et revient au salon. */
   leaveRace(): void {
+    this.raceOver();
     if (!this.isHost && this.inRaceLocal && this.state.inRace) this.sendJson(this.hostPeer || null, { t: 'quitRace' });
     this.inRaceLocal = false;
     this.driver = null;
@@ -1798,6 +1835,7 @@ export class NetSession {
     }
     if (this.inRaceLocal && this.driver) {
       const n = this.driver.waiting();
+      if (n === 0 && this.raceInfo) this.raceOver();
       this.game.setNetRacing?.(n > 0);
       const p = this.pause;
       if (p) this.game.setNetResultsNote?.(p.goAt > 0 ? PAUSE_TEXT.resuming : p.mine ? PAUSE_TEXT.mine : PAUSE_TEXT.by(p.name));
@@ -1844,6 +1882,7 @@ export class NetSession {
     this.game.onNetFrame = null;
     window.removeEventListener('keydown', this.emoteKeys);
     this.transport.close();
+    this.raceOver();
     const wasRacing = this.inRaceLocal;
     this.inRaceLocal = false;
     this.driver = null;

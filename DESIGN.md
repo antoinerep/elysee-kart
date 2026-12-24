@@ -1752,6 +1752,14 @@ Référence complète : `docs/FEEDBACK.md` (code `src/feedback/`). Résumé côt
 - **Anti-spam** : preuve de travail calculée en arrière-plan, 5 retours par jour et par clé, doublons refusés ; masquage sans altération via `feedback/hidden.json`.
 - **Gratification** : les contributeurs dont l'idée est retenue reçoivent un badge ⭐ et une ligne dans l'écran **Remerciements** du jeu (`feedback/credits.json`).
 
+### 14.1 bis Bilans réseau des parties en ligne (2026-12-24)
+
+Demande du PO : analyser les saccades sur les 10 premières parties de chaque version. Référence : `docs/FEEDBACK.md` § Bilans réseau.
+- **Question** posée une fois dans le salon, sans fenêtre ni blocage : « Aider à améliorer le jeu en ligne : envoyer un bilan technique anonyme après chaque course ? » Oui et Non ont le même poids ; sans réponse, c'est non. Choix modifiable dans le salon et dans Options → Graphismes et batterie.
+- **Contenu** : des mesures et des mots d'une liste fermée. Ni pseudo, ni code de salon, ni texte libre. Le message exact est lisible dans « Ce qui est envoyé ».
+- **Jamais pendant une course** : l'envoi attend l'arrivée du dernier joueur et se fait hors du fil principal.
+- **Limite** : `PARTIES_PER_VERSION` = 10, `REPORT_POW` = 16 bits (`src/net/reports/model.ts`).
+
 ### 14.2 À propos, ton et licences
 
 Référence : `README.md` (sections « Qui sommes-nous ? », « Que du second degré », « Contact », « Licences », « Mentions légales »).

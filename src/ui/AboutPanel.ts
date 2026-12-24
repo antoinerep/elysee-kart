@@ -118,6 +118,7 @@ export class AboutPanel {
     ]);
     el('li', '', lg, t('about.feedback'));
     el('li', '', lg, t('about.online'));
+    el('li', '', lg, t('about.reports'));
     if (getLang() !== 'fr') el('li', '', lg, t('about.prevails'));
     el('p', 'fb-small', right, t('about.free'));
 

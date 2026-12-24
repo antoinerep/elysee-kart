@@ -1,7 +1,8 @@
 /**
  * Bilan réseau d'une course, sur ce poste : de quoi dire d'où viennent les saccades (réseau, appareil, hôte) quand un
- * joueur s'en plaint. Uniquement des mesures : ni pseudo, ni adresse, ni code de salon. Rien n'est envoyé ; le joueur
- * copie le texte s'il le veut. Une mesure par image et par paquet, sans allocation ; le reste une fois par seconde.
+ * joueur s'en plaint. Uniquement des mesures : ni pseudo, ni adresse, ni code de salon. Le joueur copie le texte s'il le
+ * veut ; l'envoi, avec son accord seulement, est l'affaire de `reports/`. Une mesure par image et par paquet, sans
+ * allocation ; le reste une fois par seconde.
  */
 import { fmtFixed, t } from '../i18n';
 import { NET_REPORT_FRAME, NET_REPORT_GAP, NET_REPORT_GAP_RELAY, NET_REPORT_SHARE } from '../physics/tuning';
@@ -21,6 +22,31 @@ export interface ReportSecond {
 }
 
 export type Verdict = 'ok' | 'network' | 'device' | 'host';
+
+/** Mesures chiffrées d'une course (`reports/model.ts` en fixe les bornes). */
+export interface Measures {
+  cause: Verdict;
+  seconds: number;
+  directPct: number;
+  turnPct: number;
+  relayPct: number;
+  badNetworkS: number;
+  badDeviceS: number;
+  badHostS: number;
+  latencyMs: number;
+  latencyMaxMs: number;
+  jitterMs: number;
+  jitterMaxMs: number;
+  silenceMs: number;
+  stalls: number;
+  fps: number;
+  longestFrameMs: number;
+  fixesPerMin: number;
+  jumps: number;
+  lateInputs: number;
+  skippedInputs: number;
+  resyncs: number;
+}
 
 export class RaceReport {
   private seconds = 0;
@@ -44,6 +70,9 @@ export class RaceReport {
   private readonly heard = new Map<string, number>();
   private debug: NetRaceDebug | null = null;
 
+  /** Un autre poste a participé : seul contre les bots, il n'y a pas de réseau à mesurer. */
+  linked = false;
+
   constructor(readonly host: boolean) {}
 
   get empty(): boolean {
@@ -58,6 +87,7 @@ export class RaceReport {
 
   /** Entrées (hôte) ou instantané (invité) reçus de `peer`. */
   packet(peer: string, now: number): void {
+    this.linked = true;
     const last = this.heard.get(peer);
     this.heard.set(peer, now);
     if (last !== undefined && now - last > this.secondSilence) this.secondSilence = now - last;
@@ -104,6 +134,35 @@ export class RaceReport {
     const c = this.causes;
     const worst = c.device >= c.host && c.device >= c.network ? 'device' : c.host >= c.network ? 'host' : 'network';
     return c[worst] >= Math.max(2, this.count * NET_REPORT_SHARE) ? worst : 'ok';
+  }
+
+  measures(): Measures {
+    const n = Math.max(1, this.count);
+    const d = this.debug;
+    const pct = (k: PeerPath): number => Math.round((100 * this.paths[k]) / n);
+    return {
+      cause: this.verdict,
+      seconds: this.seconds,
+      directPct: pct('direct'),
+      turnPct: pct('turn'),
+      relayPct: pct('relay'),
+      badNetworkS: this.causes.network,
+      badDeviceS: this.causes.device,
+      badHostS: this.causes.host,
+      latencyMs: this.rttSum / n,
+      latencyMaxMs: this.rttMax,
+      jitterMs: (this.jitterSum / n) * 1000,
+      jitterMaxMs: this.jitterMax * 1000,
+      silenceMs: this.silence,
+      stalls: this.blocks,
+      fps: (1000 * this.frames) / Math.max(1, this.framesMs),
+      longestFrameMs: this.longest,
+      fixesPerMin: (d?.corrections ?? 0) / Math.max(1 / 60, this.seconds / 60),
+      jumps: d?.snaps ?? 0,
+      lateInputs: d?.inputsMissing ?? 0,
+      skippedInputs: d?.inputsDropped ?? 0,
+      resyncs: d?.inputResyncs ?? 0,
+    };
   }
 
   /** Lignes affichées et copiées. */

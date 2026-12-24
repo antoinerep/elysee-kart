@@ -1,7 +1,7 @@
-# Archive quotidienne des retours des joueurs (docs/FEEDBACK.md) : lit les relais Nostr publics, vérifie
-# signatures et preuve de travail, AJOUTE les nouveaux événements à feedback/archive.jsonl et met à jour
-# feedback/DIGEST.md. Commit seulement s'il y a du nouveau. Aucune notification : pas d'issue, pas de
-# mention, et le script ne fait jamais échouer le job pour une panne de relais.
+# Archive quotidienne des retours des joueurs et des bilans réseau (docs/FEEDBACK.md) : lit les relais Nostr publics,
+# vérifie signatures et preuve de travail, AJOUTE les nouveaux événements à feedback/archive.jsonl et net-reports.jsonl,
+# et met à jour feedback/DIGEST.md et NET-REPORTS.md. Commit seulement s'il y a du nouveau. Aucune notification : pas
+# d'issue, pas de mention, et les scripts ne font jamais échouer le job pour une panne de relais.
 # Le commit porte [skip ci] et deploy.yml ignore feedback/** : aucun redéploiement inutile.
 name: Feedback digest
 on:
@@ -26,6 +26,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Récupérer et archiver les retours
         run: node scripts/feedback-digest.mjs --timeout 20000
+      - name: Archiver les bilans réseau des parties en ligne
+        continue-on-error: true # les avis sont archivés quoi qu'il arrive ici
+        run: node scripts/net-reports.mjs --timeout 20000
       - name: Commit si nouveau
         run: |
           if git diff --quiet -- feedback/; then
@@ -34,6 +37,6 @@ jobs:
           fi
           git config user.name "elysee-kart-feedback-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add feedback/archive.jsonl feedback/DIGEST.md
+          git add feedback/archive.jsonl feedback/DIGEST.md feedback/net-reports.jsonl feedback/NET-REPORTS.md
           git commit -m "feedback: archive du $(date -u +%F) [skip ci]"
           git push

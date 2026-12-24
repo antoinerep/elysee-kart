@@ -70,6 +70,7 @@ import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MI
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState, drawEvery, HOST_FPS, LOBBY_REST_S } from './framePlan';
+import { reportChoice, setReportChoice } from '../net/reports/choice';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
 import { EcoPrompt } from '../ui/EcoPrompt';
 import { AccessibilitySettings } from '../ui/AccessibilitySettings';
@@ -709,6 +710,8 @@ export class Game {
       () => setHudMessages(nextHudMessages()),
       'gs-messages',
     );
+    // Accord à l'envoi du bilan technique des courses en ligne (docs/FEEDBACK.md), aussi modifiable dans le salon.
+    this.graphicsSettings.addToggle(t('gfx.reports'), () => reportChoice() === 'yes', (v) => setReportChoice(v ? 'yes' : 'no'), 'gs-reports');
     this.audio.playMusic('menu');
     // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.
     this.audio.voice.onVoices = () => this.menus.refreshConj();
