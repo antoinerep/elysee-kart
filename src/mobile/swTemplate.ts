@@ -19,10 +19,12 @@ const CACHE = PREFIX + '${version}';
 const ENTRY = ${JSON.stringify(entry)};
 const PRECACHE = ${JSON.stringify(list)};
 const OWN = new Set(PRECACHE.map((f) => new URL(f, self.location.href).href));
+// Certains serveurs répondent « Vary: Origin » : le fichier est pourtant le même pour la page et pour le SW.
+const ANY = { ignoreVary: true };
 async function store(cache, file) {
   const url = new URL(file, self.location.href).href;
   const hashed = file.startsWith('./assets/');
-  let res = hashed ? await caches.match(url) : undefined;
+  let res = hashed ? await caches.match(url, ANY) : undefined;
   if (!res) res = await fetch(url, hashed ? undefined : { cache: 'no-cache' });
   if (!res.ok) throw new Error(file + ' : ' + res.status);
   if (ENTRY && (file === './' || file === './index.html') && !(await res.clone().text()).includes(ENTRY)) throw new Error('autre version en ligne');
@@ -47,7 +49,7 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim()),
   );
 });
-const own = (req, opts) => caches.open(CACHE).then((c) => c.match(req, opts));
+const own = (req, opts) => caches.open(CACHE).then((c) => c.match(req, { ...ANY, ...opts }));
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
@@ -61,7 +63,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(
-    own(req).then((r) => r || caches.match(req)).then(
+    own(req).then((r) => r || caches.match(req, ANY)).then(
       (hit) =>
         hit ||
         fetch(req).then((res) => {

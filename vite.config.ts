@@ -99,7 +99,7 @@ export default defineConfig({
             // three.js seul : son fichier garde le même nom, donc reste en cache, d'une publication à l'autre.
             { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 3 },
             // Ce que les villes partagent avec le jeu : elles ne dépendent pas du fichier principal, qui change à chaque publication.
-            { name: 'circuit', test: /src[\\/](track[\\/](TrackBuilder|cityMeta)|physics[\\/]tuning|core[\\/]chunks)\.ts$/, priority: 2 },
+            { name: 'circuit', test: /src[\\/](track[\\/](?!registry|testTrack)\w+|track[\\/]variants[\\/]\w+|physics[\\/]tuning|core[\\/]chunks)\.ts$/, priority: 2 },
             // Décors communs à plusieurs villes : un seul fichier au lieu d'une dizaine de petits.
             { name: 'decors', test: /src[\\/]track[\\/]/, minShareCount: 3, priority: 1 },
           ],
