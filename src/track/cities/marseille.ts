@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { MRS, inBox } from '../props/marseille/kit';
@@ -43,7 +43,7 @@ import { weldStrips } from '../props/common/simplify';
 import { buildMarseilleTerrain, groundKind, trackLocator, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
 
-export const meta: TrackMeta = { id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7' };
+export const meta = cityMeta('marseille');
 
 export const MARSEILLE_ROAD_HALF_WIDTH = ROAD_HALF_WIDTH;
 export const MARSEILLE_WALL_HALF_WIDTH = WALL_HALF_WIDTH;

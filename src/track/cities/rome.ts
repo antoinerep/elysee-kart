@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackData, TrackProjection } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { KART_RADIUS, RAMP_LAUNCH_UP_BIG, RAMP_LAUNCH_UP_SMALL } from '../../physics/tuning';
 import { buildTrack, createToonMaterial, mulberry32, type BuiltTrack, type TrackSpline } from '../TrackBuilder';
 import { Kit, ROME, placeY } from '../props/rome/kit';
@@ -82,13 +82,7 @@ import {
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
 import { appendShortcutPadMeshes, inShortcutPad, resolveShortcutPads, type ResolvedShortcutPad } from '../shortcutPads';
 
-export const meta: TrackMeta = {
-  id: 'rome',
-  name: 'Circuito dei Sette Colli',
-  city: 'Rome',
-  country: 'IT',
-  milestone: 'M4',
-};
+export const meta = cityMeta('rome');
 
 // ---------------------------------------------------------------------------
 // Tracé

@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { RAMP_LAUNCH_UP_BIG, RAMP_LAUNCH_UP_SMALL } from '../../physics/tuning';
 import { GeometryBatch, TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { LILLE, PropKit } from '../props/lille/kit';
@@ -59,7 +59,7 @@ import { treeClipped, treeRound } from '../props/common/trees';
 import { tintVertexColors } from '../variants/weather';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 
-export const meta: TrackMeta = { id: 'lille', name: 'Pavés du Nord', city: 'Lille', country: 'FR', milestone: 'M3', variants: ['braderie'] };
+export const meta = cityMeta('lille');
 
 /** Arc de cercle échantillonné (à factoriser avec testTrack.ts). */
 function arc(cx: number, cz: number, r: number, a0: number, a1: number, n: number, y = 0): Array<[number, number, number]> {

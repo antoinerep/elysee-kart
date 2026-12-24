@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import type { TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { GeometryBatch, TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lightenMeshes } from '../props/common/compact';
@@ -51,7 +51,7 @@ import { buildLyonTerrain, groundKind, type HeightField } from '../props/lyon/te
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
 import { applyLyonNight, type LyonNightInfo } from '../props/lyon/night';
 
-export const meta: TrackMeta = { id: 'lyon', name: 'Circuit des Deux Fleuves', city: 'Lyon', country: 'FR', milestone: 'M3', variants: ['night'] };
+export const meta = cityMeta('lyon');
 
 /** Données exposées pour les tests et le débogage. */
 export interface LyonFeatures {

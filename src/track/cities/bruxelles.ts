@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { BXP } from '../props/bruxelles/kit';
@@ -32,7 +32,7 @@ import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 
-export const meta: TrackMeta = { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' };
+export const meta = cityMeta('bruxelles');
 
 export const BXL_ROAD_HALF_WIDTH = 9;
 export const BXL_WALL_HALF_WIDTH = 13;

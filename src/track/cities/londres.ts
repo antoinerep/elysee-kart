@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, RampInfo, TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { lightenMeshes } from '../props/common/compact';
@@ -33,7 +33,7 @@ import { LONDON, LONDON_POINTS, THAMES } from '../props/londres/layout';
 import { buildLondonDecor, type LondonDecor } from '../props/londres/decor';
 import { groundKind } from '../props/londres/ville';
 
-export const meta: TrackMeta = { id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7' };
+export const meta = cityMeta('londres');
 
 export const LONDON_ROAD_HALF_WIDTH = 9;
 export const LONDON_WALL_HALF_WIDTH = 14;

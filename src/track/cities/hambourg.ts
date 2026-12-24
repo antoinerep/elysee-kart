@@ -32,7 +32,7 @@
  */
 import * as THREE from 'three';
 import type { GroundHit, RampInfo, TrackCreateOptions, TrackProjection } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { lightenMeshes } from '../props/common/compact';
@@ -48,7 +48,7 @@ import { installHafenfest, type HafenfestInfo } from '../props/hambourg/hafenfes
 import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
 import { HAMBOURG_ENVIRONMENT, buildHambourgSky, type HambourgSky } from '../props/hambourg/sky';
 
-export const meta: TrackMeta = { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain', 'hafenfest'] };
+export const meta = cityMeta('hambourg');
 
 /** Arc de cercle échantillonné (degrés), centre (cx, cz). */
 function arc(cx: number, cz: number, r: number, a0: number, a1: number, n: number, y = 0): Array<[number, number, number]> {

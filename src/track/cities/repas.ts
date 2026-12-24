@@ -20,14 +20,14 @@
  */
 import * as THREE from 'three';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { REP, filterTriangles, recolorTriangles } from '../props/repas/kit';
 import { BOTTLE, GAP_TRAY_HALF, NAPKIN_RAMP, PLATES, PLATE_RISE, REPAS, REPAS_POINTS, STAINS, jumpLineZ } from '../props/repas/layout';
 import { buildRepasDecor, type RepasDecor } from '../props/repas/decor';
 
-export const meta: TrackMeta = { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7' };
+export const meta = cityMeta('repas');
 
 export const REPAS_ROAD_HALF_WIDTH = 8;
 export const REPAS_WALL_HALF_WIDTH = 11;

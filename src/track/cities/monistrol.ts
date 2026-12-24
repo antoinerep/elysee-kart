@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { lightenMeshes } from '../props/common/compact';
 import type { GroundHit, TrackData } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { buildTrack, mulberry32, GeometryBatch, type BuiltTrack, type TrackSpline } from '../TrackBuilder';
 import {
   BRIDGE_RAMP_INDICES,
@@ -58,13 +58,7 @@ export { STREAM_SHORTCUT, monistrolStreamPath } from '../props/monistrol/stream'
 /** Multiplicateur du dévers automatique (TRACK_BANK_AUTO_FACTOR) propre à Monistrol. */
 export const MONISTROL_BANK_FACTOR = 1.7;
 
-export const meta: TrackMeta = {
-  id: 'monistrol',
-  name: 'Sentiers du Bilhard',
-  city: 'Monistrol-sur-Loire',
-  country: 'FR',
-  milestone: 'M3',
-};
+export const meta = cityMeta('monistrol');
 
 /** Résout les positions de gameplay/décor (abscisses) sur la spline. */
 export function resolveLayout(spline: TrackSpline): MonistrolLayout {

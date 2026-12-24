@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { VEN, filterTriangles, recolorTriangles } from '../props/venise/kit';
@@ -34,7 +34,7 @@ import { cullBeyond, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { SplashSystem } from '../props/venise/water';
 
-export const meta: TrackMeta = { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7' };
+export const meta = cityMeta('venise');
 
 export const VENISE_ROAD_HALF_WIDTH = 8.5;
 export const VENISE_WALL_HALF_WIDTH = 12;
