@@ -1,0 +1,132 @@
+/** Caventou : objets répétés, tous en InstancedMesh (platanes nus, voitures sans marque, potelets, lampadaires). */
+import * as THREE from 'three';
+import { createToonMaterial, mulberry32 } from '../../TrackBuilder';
+import { Mass } from './kit';
+
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+
+function plain(m: Mass): THREE.BufferGeometry {
+  const g = m.build();
+  g.deleteAttribute('aSuv');
+  g.deleteAttribute('aSkin');
+  return g;
+}
+
+/** Grand platane en hiver : fût clair tacheté, charpentières montantes, rameaux ocre. ≈ 15 m. */
+export function barePlane(): THREE.BufferGeometry {
+  const m = new Mass();
+  const rand = mulberry32(5913);
+  const bark = [0x8d7a5c, 0xa89873, 0x75654d];
+  let from = V(0, 0, 0);
+  for (let i = 0; i < 4; i++) {
+    const to = V((rand() - 0.5) * 0.3, 1.5 * (i + 1), (rand() - 0.5) * 0.3);
+    m.tube(from, to, 0.46 - i * 0.05, bark[i % 3], 7, 0.41 - i * 0.05);
+    from = to;
+  }
+  const grow = (a: THREE.Vector3, d: THREE.Vector3, len: number, r: number, depth: number): void => {
+    let p = a;
+    const dir = d.clone();
+    for (let k = 0; k < 2; k++) {
+      dir.add(V((rand() - 0.5) * 0.32, 0.14, (rand() - 0.5) * 0.32)).normalize();
+      const q = p.clone().addScaledVector(dir, len / 2);
+      m.tube(p, q, r * (1 - k * 0.3), depth === 0 ? bark[k] : depth < 2 ? 0x9a8a62 : 0xa8986a, depth < 1 ? 5 : 3, r * (0.7 - k * 0.25));
+      p = q;
+      if (depth < 3) {
+        const n = 2;
+        for (let j = 0; j < n; j++) {
+          const yaw = rand() * 6.283;
+          const side = V(Math.cos(yaw), 0.35 + rand() * 0.5, Math.sin(yaw));
+          grow(p.clone(), dir.clone().multiplyScalar(0.8).add(side.multiplyScalar(0.75)).normalize(), len * (0.52 + rand() * 0.12), r * 0.42, depth + 1);
+        }
+      }
+    }
+  };
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + rand() * 0.6;
+    grow(from.clone(), V(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55).normalize(), 5.6, 0.24, 1);
+  }
+  grow(from.clone(), V(0, 1, 0), 7, 0.3, 1);
+  return plain(m);
+}
+
+/** Conifère sombre du fond du square. */
+export function conifer(): THREE.BufferGeometry {
+  const m = new Mass();
+  m.tube(V(0, 0, 0), V(0, 2, 0), 0.25, 0x5a4636, 5);
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.ConeGeometry(2.5 - i * 0.42, 3, 7);
+    m.add(g, new THREE.Matrix4().makeRotationY(i).setPosition(0, 2.6 + i * 1.75, 0), i % 2 ? 0x35543b : 0x2c4833);
+  }
+  return plain(m);
+}
+
+/** Voiture compacte sans marque : la teinte d'instance ne marque que la carrosserie blanche. */
+export function parkedCar(): THREE.BufferGeometry {
+  const m = new Mass();
+  const box = (w: number, h: number, l: number, x: number, y: number, z: number, c: number): void => m.add(new THREE.BoxGeometry(w, h, l), new THREE.Matrix4().setPosition(x, y, z), c);
+  box(1.68, 0.5, 4, 0, 0.58, 0, 0xffffff);
+  box(1.6, 0.14, 3.7, 0, 0.88, 0, 0xffffff);
+  // habitacle trapézoïdal
+  const b: THREE.Vector3[] = [V(-0.76, 0.94, 1.0), V(0.76, 0.94, 1.0), V(0.76, 0.94, -1.75), V(-0.76, 0.94, -1.75)];
+  const t: THREE.Vector3[] = [V(-0.62, 1.48, 0.3), V(0.62, 1.48, 0.3), V(0.62, 1.48, -1.4), V(-0.62, 1.48, -1.4)];
+  const out = [V(0, 0.3, 1), V(1, 0.3, 0), V(0, 0.3, -1), V(-1, 0.3, 0)];
+  for (let i = 0; i < 4; i++) m.poly([b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]], 0x20262c, out[i]);
+  m.poly(t, 0xffffff, V(0, 1, 0));
+  for (const sx of [-1, 1]) {
+    box(0.03, 0.5, 0.09, sx * 0.7, 1.2, -0.45, 0xffffff);
+    for (const z of [1.25, -1.25]) m.add(new THREE.CylinderGeometry(0.32, 0.32, 0.2, 9), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(sx * 0.77, 0.32, z), 0x17181b);
+    box(0.4, 0.14, 0.05, sx * 0.58, 0.7, 2, 0xf6f3df);
+    box(0.2, 0.3, 0.05, sx * 0.7, 0.74, -2, 0xb3262a);
+    box(0.18, 0.12, 0.1, sx * 0.88, 0.98, 0.75, 0x20262c);
+  }
+  box(1.6, 0.16, 0.06, 0, 0.4, 2.01, 0x2a2e33);
+  box(1.6, 0.16, 0.06, 0, 0.4, -2.01, 0x2a2e33);
+  return plain(m);
+}
+
+/** Potelet gris à tête blanche. */
+export function bollard(): THREE.BufferGeometry {
+  const m = new Mass();
+  m.tube(V(0, 0, 0), V(0, 0.95, 0), 0.06, 0x5c6166, 6);
+  m.add(new THREE.SphereGeometry(0.09, 6, 4), new THREE.Matrix4().setPosition(0, 1.02, 0), 0xf2f2ee);
+  return plain(m);
+}
+
+/** Lampadaire gris à crosse ; le bras part vers +Z. */
+export function lamp(): THREE.BufferGeometry {
+  const m = new Mass();
+  m.tube(V(0, 0, 0), V(0, 7.4, 0), 0.1, 0x596069, 6, 0.06);
+  m.tube(V(0, 7.4, 0), V(0, 7.7, 1), 0.05, 0x596069, 5);
+  m.add(new THREE.BoxGeometry(0.34, 0.12, 0.8), new THREE.Matrix4().setPosition(0, 7.72, 1.3), 0x464c54);
+  return plain(m);
+}
+
+export interface Spot {
+  x: number;
+  z: number;
+  yaw?: number;
+  s?: number;
+  sy?: number;
+  color?: number;
+  y?: number;
+}
+
+export function instances(name: string, geo: THREE.BufferGeometry, spots: ReadonlyArray<Spot>, shadow = true): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geo, createToonMaterial({ vertexColors: true }), Math.max(1, spots.length));
+  mesh.count = spots.length;
+  mesh.name = `caventou:${name}`;
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = V(0, 1, 0);
+  const c = new THREE.Color();
+  spots.forEach((o, i) => {
+    const s = o.s ?? 1;
+    m.compose(V(o.x, o.y ?? 0, o.z), q.setFromAxisAngle(up, o.yaw ?? 0), V(s, o.sy ?? s, s));
+    mesh.setMatrixAt(i, m);
+    if (o.color !== undefined) mesh.setColorAt(i, c.setHex(o.color));
+  });
+  mesh.castShadow = shadow;
+  mesh.receiveShadow = true;
+  mesh.computeBoundingSphere();
+  return mesh;
+}

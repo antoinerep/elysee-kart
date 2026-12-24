@@ -1,0 +1,557 @@
+/** Caventou : les quatre rues, leurs carrefours et leurs maisons-repères (docs/lieux-3.md §1.6 et §1.6 bis). */
+import * as THREE from 'three';
+import { doorAt, Face, ivyAt, PAL, UP, windowAt } from './kit';
+import { cornerOriel, creamBlock, garages, house, meuliere, type HouseSpec } from './houses';
+import { FACADE, LANE, type P2 } from './layout';
+import { Axis, STREET, type Town } from './town';
+
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+
+function cross(a: Axis, la: number, b: Axis, lb: number): P2 {
+  const p = a.at(0, la);
+  const q = b.at(0, lb);
+  const k = ((q[0] - p[0]) * b.d[1] - (q[1] - p[1]) * b.d[0]) / (a.d[0] * b.d[1] - a.d[1] * b.d[0]);
+  return [p[0] + a.d[0] * k, p[1] + a.d[1] * k];
+}
+
+/** Brique vernissée verte et blanche, tuiles orange (rue Abélard). */
+const glazed = (i: number): Partial<HouseSpec> => ({
+  brick: [0xb04a38, 0xa8402f, 0xb85540][i % 3],
+  trim: i % 4 === 3 ? [PAL.white, PAL.cream] : [0x58a592, PAL.white],
+  tiles: i % 3 === 2 ? PAL.tileBrown : 0xc65a30,
+  roof: 'mansard',
+  bands: true,
+  rise: 0.24,
+  ivy: i === 3,
+});
+/** Rue Berthelot : cintres clairs, damiers, porte à hublot ovale, jardinières. */
+const chequered = (i: number): Partial<HouseSpec> => ({
+  brick: [0x9e4336, 0xa84c3b, 0x93392f][i % 3],
+  trim: [PAL.cream, PAL.cream],
+  rise: 0.28,
+  chequer: i % 2 === 0,
+  oval: i % 3 === 0,
+  door: i % 3 === 0 ? 0x8a5433 : 0x39424c,
+  flowers: i % 3 === 0,
+  roof: 'mansard',
+});
+
+export function buildStreets(t: Town): void {
+  caventou(t);
+  abelard(t);
+  michelAnge(t);
+  berthelot(t);
+  leFort(t);
+  furniture(t);
+}
+
+function caventou(t: Town): void {
+  const C = STREET.caventou;
+  const A = STREET.abelard;
+  const m = t.mass;
+  const F = FACADE;
+
+  // --- côté ouest (à droite) : maison récente, haie, garages, haut pignon
+  {
+    const poly: P2[] = [C.at(12, F + 0.6), C.at(24, F + 0.6), C.at(24, F + 12), C.at(12, F + 12)];
+    const bk = 0x9d8064;
+    t.prism(poly, 0, 6, bk, 'brick');
+    const f = C.face(m, 12, 24, F + 0.6);
+    f.block(3.4, 6.2, 0, 1.1, 0, 0.25, 0xd9cfb8);
+    f.rect(3.4, 6.2, 1.1, 3, 0.06, 0xb9c6d0);
+    f.rect(3.4, 6.2, 3, 4.1, 0.08, 0xddd5c2);
+    f.rect(3.4, 6.2, 4.1, 5.9, 0.06, 0xe6e5df);
+    windowAt(f, 8.4, 1.1, 1.6, 1.4, { shutter: 1, sill: 0xddd5c2 });
+    const fa = Face.on(m, C.at(12, F + 0.6), C.at(12, F + 12), C.at(0, F));
+    windowAt(fa, 2, 1.1, 2.2, 1.5, { shutter: 0.5, sill: 0xddd5c2 });
+    windowAt(fa, 6.5, 1.1, 2.2, 1.5, { shutter: 1, sill: 0xddd5c2 });
+    windowAt(fa, 4, 3.9, 2, 1.4, { sill: 0xddd5c2 });
+    // croupe d'ardoise débordante
+    const e = [C.at(11, F - 0.6), C.at(25, F - 0.6), C.at(25, F + 13), C.at(11, F + 13)].map(([x, z]) => V(x, 5.7, z));
+    const r = [C.at(16, F + 6.3), C.at(20, F + 6.3)].map(([x, z]) => V(x, 10.6, z));
+    m.poly([e[0], e[1], r[1], r[0]], 0x5f6066, f.n.clone().add(UP), 'tile');
+    m.poly([e[1], e[2], r[1]], 0x54565c, V(C.d[0], 1, C.d[1]), 'tile');
+    m.poly([e[2], e[3], r[0], r[1]], 0x5f6066, f.n.clone().negate().add(UP), 'tile');
+    m.poly([e[3], e[0], r[0]], 0x66686e, V(-C.d[0], 1, -C.d[1]), 'tile');
+    m.poly(e, 0x8d8a84, V(0, -1, 0));
+    f.block(8.8, 10.3, 0, 12, -1.1, 0.5, 0x8a6a55, 'brick', true); // haute cheminée carrée
+    t.signs.wall('caventou', f.p(11.2, 3, 0.06), f.n, 0.95, 0.48);
+    for (const u of [10.4, 13]) t.bush(...at3(C.at(u, F - 1.2), 0.7), 1.3, 1, 0.8, 0x4f7a34);
+    for (const u of [27, 29.4, 31.4]) t.bush(...at3(C.at(u, F + 0.9), 2.1), 1.9, 2.5, 1.7, u === 29.4 ? 0x5d8a38 : 0x537f34);
+    shelter(t, C, 28.5, 8.6);
+  }
+  garagesCaventou(t);
+  house(C.face(m, 43.5, 50, F).at(0), { w: 6.5, floors: 3, eaves: 10.6, depth: 13, brick: 0x6f3d36, trim: [PAL.white, PAL.white], rise: 0.34, tiles: PAL.slate, bands: true, shutters: [1, 1, 1, 1], doorLeft: false, garage: true });
+  for (const [u, h] of [[45.4, 1.5], [51.2, 1.7]] as const) t.bush(...at3(C.at(u, F - 0.6), h), 0.8, h, 0.6, 0x55803a);
+  t.row(C, F, 50, 97, { style: (i) => (i < 3 ? { brick: [0xb0402f, 0xa83a2c, 0xc98a72][i] } : {}) });
+  shed(t);
+
+  // --- côté est (à gauche) : bâtiment d'angle bas, garages, grand pignon triangulaire
+  {
+    const q = cross(C, -F, A, F);
+    const uc = (q[0] - C.a[0]) * C.d[0] + (q[1] - C.a[1]) * C.d[1];
+    const ua = (q[0] - A.a[0]) * A.d[0] + (q[1] - A.a[1]) * A.d[1];
+    const poly: P2[] = [C.at(uc + 1.9, -F), C.at(uc + 8, -F), C.at(uc + 8, -F - 7), A.at(ua + 9.5, F + 6), A.at(ua + 9.5, F), A.at(ua + 1.9, F)];
+    const br = 0xb4543c;
+    t.prism(poly, 0, 3.7, br, 'brick', 0x8c8a84);
+    const c = C.face(m, uc + 1.9, uc + 8, -F);
+    const cut = Face.on(m, A.at(ua + 1.9, F), C.at(uc + 1.9, -F), [0, 0]);
+    const a = A.face(m, ua + 1.9, ua + 9.5, F);
+    for (const [f, w] of [[c, 6.1], [cut, Math.hypot(A.at(ua + 1.9, F)[0] - C.at(uc + 1.9, -F)[0], A.at(ua + 1.9, F)[1] - C.at(uc + 1.9, -F)[1])], [a, 7.6]] as const) {
+      f.block(0, w, 0, 0.45, 0, 0.05, 0xa89a80);
+      f.block(-0.05, w + 0.05, 3.35, 3.75, 0, 0.16, 0xa09478);
+      f.rect(0, w, 2.05, 2.15, 0.03, 0xa09478);
+    }
+    c.rect(1.4, 3.4, 2.3, 3.1, 0.04, 0xa79f8a);
+    t.signs.wall('caventou', c.p(1.1, 1.75, 0.06), c.n, 0.95, 0.48);
+    t.signs.wall('abelard', a.p(0.9, 2.6, 0.06), a.n, 0.95, 0.48);
+    a.block(2.4, 4.2, 0.1, 2.5, 0, 0.08, 0x66777b);
+    a.rect(2.2, 4.6, 2.65, 3.25, 0.04, 0x6d6c58);
+    a.rect(5.6, 6.4, 0.8, 1.5, 0.04, 0x4a4640);
+    c.block(4.2, 5.7, 0.05, 2.35, 0, 0.05, 0x7f8683);
+    const g0 = uc + 8;
+    const gar = C.face(m, g0, 33.5, -F);
+    garages(gar, 33.5 - g0);
+    for (let k = 0; k * 2.6 < 33 - g0 - 1; k += 2) gar.rect(0.4 + k * 2.6, 2.5 + k * 2.6, 0.05, 2.3, 0.07, 0x8c9390);
+    house(C.face(m, 33.5, 40, -F), { w: 6.5, floors: 2, eaves: 7.6, depth: 13, brick: 0x85483b, trim: [PAL.cream, PAL.cream], tiles: PAL.tileBrown, bands: true, doorLeft: true });
+    // grand pignon triangulaire au-dessus du comble à la Mansart
+    m.poly([v3(C.at(33.45, -F - 0.4), 7.4), v3(C.at(33.45, -F - 12.8), 7.4), v3(C.at(33.45, -F - 6.5), 12.6)], 0x85483b, V(-C.d[0], 0, -C.d[1]), 'brick');
+    m.poly([v3(C.at(33.45, -F - 0.4), 7.5), v3(C.at(40, -F - 0.4), 7.5), v3(C.at(40, -F - 6.5), 12.65), v3(C.at(33.45, -F - 6.5), 12.65)], PAL.tileBrown, C.face(m, 33.5, 40, -F).n.clone().add(UP), 'tile');
+    m.poly([v3(C.at(33.45, -F - 12.8), 7.5), v3(C.at(40, -F - 12.8), 7.5), v3(C.at(40, -F - 6.5), 12.65), v3(C.at(33.45, -F - 6.5), 12.65)], PAL.tileBrown, UP, 'tile');
+    m.poly([v3(C.at(40, -F - 0.4), 7.4), v3(C.at(40, -F - 12.8), 7.4), v3(C.at(40, -F - 6.5), 12.6)], 0x85483b, V(C.d[0], 0, C.d[1]), 'brick');
+  }
+  t.row(C, -F, 40, 94, { tall: 0.3 });
+  // angle nord-est du bas de la rue : brique orangée, volets blancs
+  house(C.face(m, 94, 101.5, -F), { w: 7.5, depth: 9, eaves: 6.9, brick: PAL.orange, trim: [PAL.white, PAL.white], rise: 0, tiles: PAL.tileRed, shutters: [1, 1, 1, 1], sideWindows: [false, true], door: 0xf0efe9 });
+  t.signs.wall('caventou', C.face(m, 94, 101.5, -F).p(6.9, 3.3, 0.07), C.face(m, 94, 101.5, -F).n, 0.95, 0.48);
+
+  // --- marquages : passage piéton, bande cyclable, flèche, zigzag jaune, stationnement
+  t.zebra(C, 13.5);
+  t.zebra(C, 101.5);
+  t.mark(C, 90, 98, 4.2, 5.7, PAL.bikeGreen);
+  t.mark(C, 17.2, 25, -5.7, -4.2, PAL.bikeGreen);
+  t.mark(C, 17.2, 25, -4.2, -4, PAL.paint);
+  t.signs.ground('bike', ...C.at(22, -4.95), C.d, 1.2, 1.2);
+  t.signs.ground('arrow', ...C.at(20.5, 1), C.d, 1.6, 4.4);
+  for (let k = 0; k < 7; k++) {
+    const [p, q] = [C.at(34.5 + k * 1.5, k % 2 ? 5.9 : 5.1), C.at(35.7 + k * 1.5, k % 2 ? 5.1 : 5.9)];
+    const n: P2 = [(-(q[1] - p[1]) / 1.45) * 0.09, ((q[0] - p[0]) / 1.45) * 0.09];
+    t.flat([[p[0] - n[0], p[1] - n[1]], [q[0] - n[0], q[1] - n[1]], [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]], 0.04, 0xe0a23c, t.paint, false);
+  }
+  t.signs.ground('thirty', ...C.at(27, 0), C.d, 3, 1.7);
+  // l'entrée cachée du square s'annonce au sol, deux fois, avant le bout du mur
+  t.signs.ground('square', ...C.at(70, 0), C.d, 4.6, 3.6);
+  t.signs.ground('square', ...C.at(97, -0.4), C.d, 4.6, 3.6);
+  t.signs.ground('crottoir', ...C.at(108.5, -1.2), C.d, 4, 2.5);
+  // sens interdits au bas de la rue
+  for (const [lat, bikes] of [[8.2, true], [-8.2, false]] as const) {
+    const [x, z] = C.at(101, lat);
+    t.mass.tube(V(x, 0, z), V(x, 3, z), 0.05, PAL.grey, 5);
+    const n = V(C.d[0], 0, C.d[1]);
+    t.signs.wall('noEntry', V(x, 2.65, z).addScaledVector(n, 0.07), n, 0.8, 0.8);
+    if (bikes) t.signs.wall('exceptBikes', V(x, 2.05, z).addScaledVector(n, 0.07), n, 0.7, 0.26);
+  }
+  {
+    const n = V(-C.d[0], 0, -C.d[1]);
+    const [x, z] = C.at(17.5, 8);
+    t.mass.tube(V(x, 0, z), V(x, 3, z), 0.05, PAL.darkGrey, 5);
+    t.signs.wall('oneWay', V(x, 2.7, z).addScaledVector(n, 0.07), n, 0.85, 0.85);
+    // câbles tendus entre les façades
+    for (const u of [47, 66, 85]) cable(t, C.at(u, F), C.at(u + 2, -F), 7);
+  }
+}
+
+const v3 = (p: P2, y: number): THREE.Vector3 => V(p[0], y, p[1]);
+const at3 = (p: P2, y: number): [number, number, number] => [p[0], y, p[1]];
+
+function cable(t: Town, a: P2, b: P2, y: number): void {
+  let p = v3(a, y);
+  for (let i = 1; i <= 6; i++) {
+    const f = i / 6;
+    const q = V(a[0] + (b[0] - a[0]) * f, y - 0.7 * Math.sin(Math.PI * f), a[1] + (b[1] - a[1]) * f);
+    t.mass.tube(p, q, 0.025, PAL.black, 3);
+    p = q;
+  }
+}
+
+/** Abri à vélos en demi-cylindre gris et rouge. */
+function shelter(t: Town, ax: Axis, u: number, lat: number): void {
+  const k = 8;
+  const pt = (i: number, du: number, r = 1): THREE.Vector3 => {
+    const a = (Math.PI * i) / k;
+    const [x, z] = ax.at(u + du, lat - Math.cos(a) * 0.95 * r);
+    return V(x, Math.sin(a) * 1.55 * r, z);
+  };
+  const c = v3(ax.at(u, lat), 0);
+  for (let i = 0; i < k; i++) {
+    const o = pt(i, -1.5).add(pt(i + 1, -1.5)).multiplyScalar(0.5).sub(c).setY(1);
+    t.mass.poly([pt(i, -1.5), pt(i + 1, -1.5), pt(i + 1, 1.5), pt(i, 1.5)], 0x9ea3a6, o);
+    for (const d of [-1.52, 1.52]) t.mass.poly([pt(i, d), pt(i + 1, d), pt(i + 1, d, 0.86), pt(i, d, 0.86)], 0xa8323a, V(ax.d[0] * d, 0, ax.d[1] * d));
+  }
+  for (const d of [-1.5, 1.5]) t.mass.poly(Array.from({ length: k + 1 }, (_, i) => pt(i, d, 0.86)), 0x55595c, V(ax.d[0] * d, 0, ax.d[1] * d));
+}
+
+/** Garage crème, puis garage de brique à linteau de béton en arc et petites fenêtres carrées. */
+function garagesCaventou(t: Town): void {
+  const C = STREET.caventou;
+  const f = C.face(t.mass, 33.3, 43.5, FACADE);
+  const cream = 0xd8cbb0;
+  f.block(0, 5.2, 0, 3.7, -7, 0, cream, 'none', true);
+  f.block(-0.03, 5.2, 3.7, 3.85, -7, 0.06, PAL.grey);
+  f.rect(1.2, 4.3, 0.05, 2.35, 0.03, PAL.white);
+  for (let k = 1; k < 5; k++) f.rect(1.2, 4.3, k * 0.46, k * 0.46 + 0.04, 0.04, PAL.grey);
+  const g = f.at(5.2);
+  const br = 0xb25a3e;
+  g.block(0, 5, 0, 4.1, -7, 0, br, 'brick', true);
+  g.block(-0.03, 5.03, 4.1, 4.28, -7, 0.1, PAL.darkGrey);
+  const conc = 0xb9b7ae;
+  g.shape([[0.1, 2.75], [0.95, 2.75], [0.95, 3.6], [0.1, 3.6]], 0.08, conc);
+  g.shape([[4.05, 2.75], [4.9, 2.75], [4.9, 3.6], [4.05, 3.6]], 0.08, conc);
+  g.shape([[0.95, 2.55], [1.75, 2.8], [3.25, 2.8], [4.05, 2.55], [4.05, 3.6], [0.95, 3.6]], 0.08, conc);
+  for (const u of [0.35, 1.4, 2.3, 3.2, 4.25]) g.rect(u, u + 0.42, 3, 3.42, 0.1, 0x3f4a50);
+  for (let k = 0; k < 6; k++) g.rect(0.3 + k * 0.75, 0.85 + k * 0.75, 3.72, 3.98, 0.03, 0xd0a070);
+  g.rect(0.95, 4.05, 0.05, 2.45, 0.05, PAL.white);
+  for (let k = 1; k < 9; k++) g.rect(0.95 + k * 0.34, 0.98 + k * 0.34, 0.05, 2.45, 0.06, 0xc9cac8);
+  t.bush(...at3(C.at(44.2, FACADE - 0.7), 0.7), 0.9, 0.9, 0.7, 0x6d9440);
+}
+
+/** Hangar blanc écaillé à pignon et tôle ondulée, au bas de Caventou. */
+function shed(t: Town): void {
+  const C = STREET.caventou;
+  const f = C.face(t.mass, 97.5, 106, FACADE);
+  const w = 8.5;
+  const wh = 0xe4e0d6;
+  f.rect(0, w, 0, 4.4, 0, wh, 'rough');
+  f.shape([[0, 4.4], [w, 4.4], [w / 2, 6.8]], 0, wh, 'rough');
+  for (const S of [f.side(0, -1), f.side(w, 1)]) S.rect(0, 11, 0, 4.4, 0, 0xd6d1c5, 'rough');
+  for (const [a, b] of [[0, w / 2], [w, w / 2]] as const) f.mass.poly([f.p(a, 4.3, 0.3), f.p(b, 6.9, 0.3), f.p(b, 6.9, -11), f.p(a, 4.3, -11)], 0x8d8f8c, UP, 'tile');
+  f.rect(2.6, 5.8, 0.05, 3, 0.03, 0x8f979a);
+  for (const [u, y, a] of [[0.6, 2.6, 1.2], [6.6, 3.4, 1], [6.4, 1, 1.5], [3.6, 5, 1.3]] as const) f.shape([[u, y], [u + a, y + 0.15], [u + a * 0.7, y + 0.7], [u + 0.2, y + 0.5]], 0.02, 0xa8614c, 'brick');
+}
+
+function abelard(t: Town): void {
+  const A = STREET.abelard;
+  const m = t.mass;
+  const F = FACADE;
+  // au nord : longue rangée à briques vernissées
+  t.row(A, -F, -44, 70, { style: glazed, tall: 0 });
+  t.row(A, -F, 70, 176, { tall: 0.25 });
+  // au sud : haut pignon à fresque inventée, puis maisons
+  const tall = A.face(m, 19.6, 26, F);
+  house(tall, { w: 6.4, floors: 3, eaves: 10, depth: 8.5, brick: 0x9a4434, trim: [PAL.cream, PAL.stone], tiles: PAL.slate, bands: true, sideWindows: [false, false] });
+  const g = tall.side(0, -1);
+  t.signs.wall('mural', g.p(4.3, 6.4, 0.08), g.n, 7.6, 3.4);
+  t.row(A, F, 26, 131, { tall: 0.15 });
+  // amorces de rue, fermées plus loin
+  t.row(A, F, -44, -25, {});
+  for (const [u, s] of [[-46, 1], [177, -1]] as const) {
+    const e = new Axis(A.at(u, -16), A.at(u, 16));
+    t.row(new Axis(s > 0 ? e.at(0) : e.at(e.len), s > 0 ? e.at(e.len) : e.at(0)), 0.01 * s, 0, e.len, {});
+  }
+  t.zebra(A, 14);
+  t.zebra(A, 122);
+  t.signs.ground('thirty', ...A.at(100, 0), [-A.d[0], -A.d[1]], 3, 1.7);
+  t.signs.ground('crottoir', ...A.at(24, -8.3), A.d, 2, 1.25, 0.16);
+  {
+    const [x, z] = A.at(18, 8.2);
+    const n = V(-A.d[0], 0, -A.d[1]);
+    t.mass.tube(V(x, 0, z), V(x, 3.2, z), 0.05, PAL.darkGrey, 5);
+    t.signs.wall('priority', V(x, 2.9, z).addScaledVector(n, 0.07), n, 0.85, 0.85);
+  }
+  for (const [u, lid] of [[27, 0xe3b52f], [28, 0x3b3f45], [62, 0xe3b52f], [88, 0x3b3f45]] as const) t.bin(...A.at(u, -F + 0.5), A.yaw, lid);
+  for (const u of [40, 95]) cable(t, A.at(u, -F), A.at(u + 2, F), 7);
+}
+
+function michelAnge(t: Town): void {
+  const M = STREET.michel;
+  const F = FACADE;
+  const f = M.face(t.mass, 67, 86, -F);
+  creamBlock(f);
+  t.row(M, -F, 14, 67, { tall: 0.2 });
+  t.row(M, -F, 86, 132, { tall: 0.2 });
+  t.row(M, F, -10, 134, { tall: 0.3 });
+  // plaque sur l'angle de la rue
+  const [x, z] = M.at(15.5, -8.6);
+  t.mass.tube(V(x, 0, z), V(x, 2.9, z), 0.05, PAL.darkGrey, 5);
+  const n = V(-M.d[0], 0, -M.d[1]);
+  t.signs.wall('michel', V(x, 2.65, z).addScaledVector(n, 0.07), n, 1.3, 0.65);
+  t.zebra(M, 13.5);
+  t.zebra(M, 126);
+  t.signs.ground('thirty', ...M.at(45, 0), M.d, 3, 1.7);
+  t.mark(M, 17, 24, -5.7, -4.2, 0xa8463f);
+  t.signs.ground('bike', ...M.at(21, -4.95), M.d, 1.2, 1.2);
+  for (const u of [35, 60, 100]) cable(t, M.at(u, -F), M.at(u + 2, F), 7);
+}
+
+function berthelot(t: Town): void {
+  const W = STREET.berthelotW;
+  const E = STREET.berthelotE;
+  const m = t.mass;
+  const F = FACADE;
+  // --- nord, entre Caventou et Le Fort
+  t.row(W, -F, 20, 34, { style: chequered });
+  // mur de panneaux de béton et porte bleue, à l'angle ouest de Le Fort
+  {
+    const f = W.face(m, 33, 42, -F - 1.5);
+    let u1 = 9;
+    while (u1 > 0 && !t.free(f.p(u1, 0).x, f.p(u1, 0).z, 8.4, 4.4)) u1 -= 0.3;
+    if (u1 > 1) {
+      f.block(0, u1, 0, 2.1, -0.15, 0, 0xc9bfa8, 'none', true);
+      for (let k = 0; k <= u1; k += 1.6) f.block(k, k + 0.16, 0, 2.3, 0, 0.08, 0xb3aa95);
+      if (u1 > 3) f.rect(1.8, 2.8, 0.05, 2.05, 0.03, 0x3f6fa8);
+    }
+  }
+  // --- nord, entre Le Fort et Michel-Ange
+  t.row(E, -F, 14.5, 62, { style: chequered });
+  // --- sud : cour, immeuble rouge sombre, église, maison à redents
+  const s = E.face(m, 42.5, 47.6, F);
+  s.block(0, 5.1, 0, 2.6, -0.3, 0, 0xb27767, 'brick', true);
+  s.block(-0.05, 5.15, 2.6, 2.75, -0.35, 0.06, PAL.darkGrey);
+  for (let k = 0; k < 1; k++) ivyAt(s, 2.4 + k * 4.8, 2, 2.6, k * 3.1);
+  redBlock(t, E.face(m, 48, 63, F));
+  church(t, E.face(m, 66.5, 87.5, F + 2));
+  house(E.face(m, 90, 97, F), { w: 7, eaves: 6.4, roof: 'gable', brick: 0xa04a3a, trim: [PAL.cream, PAL.cream], chequer: false, sideWindows: [true, false], depth: 10 });
+  t.row(E, F, 97, 125, {});
+  t.row(E, -F, 97, 125, {});
+  t.row(new Axis(E.at(126, 17), E.at(126, -17)), -0.01, 0, 34, {});
+  t.zebra(E, 56);
+  t.zebra(E, 5);
+  // dents de requin
+  for (let k = 0; k < 8; k++) t.flat([E.at(1.6, -5 + k * 1.3), E.at(1.6, -4.2 + k * 1.3), E.at(2.7, -4.6 + k * 1.3)], 0.04, PAL.paint, t.paint, false);
+  t.signs.ground('thirty', ...E.at(28, 0), E.d, 3, 1.7);
+  // --- vers l'ouest : rue fermée, bâtiment de brique au fond, grue de chantier au loin
+  t.row(W, -F, -46, -11, {});
+  t.row(new Axis(W.at(-50, -18), W.at(-50, 14)), -0.01, 0, 32, {});
+  const [cx, cz] = W.at(-95, -14);
+  for (let k = 0; k < 12; k++) t.box(cx, 1.7 + k * 3.2, cz, 1.4, 3.2, 1.4, 0.4, k % 2 ? 0xf0efe9 : 0xc8392f);
+  for (let k = 0; k < 9; k++) t.box(cx + (k - 2.5) * 4.4, 39, cz + (k - 2.5) * 1.5, 4.7, 1.1, 1, -0.33, k % 2 ? 0xf0efe9 : 0xc8392f);
+}
+
+/** Immeuble récent rouge sombre, quatre niveaux, baies décalées. */
+function redBlock(t: Town, f: Face): void {
+  const r = 0x7d2e2c;
+  f.rect(0, 15, 0, 10.6, 0, r, 'brick');
+  f.shape([[0, 10.6], [15, 10.6], [15, 11.4], [4, 12.8]], 0, r, 'brick');
+  for (const S of [f.side(0, -1), f.side(15, 1)]) S.rect(0, 11, 0, 11, 0, r, 'brick');
+  t.mass.poly([f.p(0, 11, 0), f.p(15, 11, 0), f.p(15, 11, -11), f.p(0, 11, -11)], PAL.darkGrey, UP);
+  f.rect(0.4, 6, 0.1, 3, 0.04, 0xa7a9a8);
+  for (let k = 0; k < 11; k++) f.rect(0.6 + k * 0.48, 0.72 + k * 0.48, 0.2, 2.6, 0.06, 0x3c4146);
+  for (const [u, y, w, h] of [[1.6, 7.2, 3.6, 2], [5.8, 9, 0, 0], [2.4, 4, 3.4, 2], [6.6, 8, 1, 2], [8.6, 4.4, 1, 2], [8.9, 0.9, 1.4, 1.9], [11.4, 7.6, 1, 2], [12.2, 4.3, 1, 2], [12, 0.9, 1.4, 1.9]] as const) if (w > 0) windowAt(f, u, y, w, h, { frame: 0xb9b2aa, sill: null, panes: w > 2 ? 3 : 1 });
+  f.block(4.8, 8.4, 8.6, 10.7, 0, 0.9, 0xb0a79e);
+  f.rect(5.1, 8.1, 8.9, 10.4, 0.93, PAL.glass);
+}
+
+/** Église Saint-Philibert : haute travée plate à gradins, bas-côtés en pente, rosace, porte bleue, grande croix décalée. */
+function church(t: Town, f: Face): void {
+  const m = t.mass;
+  const b = 0x925444;
+  const w = 21;
+  const c = w / 2;
+  const d = 36;
+  const band = 0xd8c7a4;
+  // façade : bas-côtés, épaulements, travée centrale en avant
+  f.shape([[0, 0], [w, 0], [w, 5.6], [c + 5.6, 10], [c - 5.6, 10], [0, 5.6]], 0, b, 'brick');
+  f.block(c - 5.2, c + 5.2, 0, 11.6, 0, 0.7, b, 'brick');
+  f.block(c - 3.4, c + 3.4, 0, 13.8, 0, 1.4, b, 'brick', true);
+  f.block(c - 3.6, c + 3.6, 13.8, 14.15, 0, 1.6, band);
+  for (const s of [-1, 1]) {
+    const e = c + s * 4.7;
+    f.block(e - 0.75, e + 0.75, 11.6, 12.2, 0, 0.9, band);
+    f.block(e - 0.5, e + 0.5, 12.2, 12.9, 0.1, 0.8, band);
+    const p = c + s * 9.6;
+    f.block(p - 0.8, p + 0.8, 0, 6.2, 0, 0.6, b, 'brick');
+    f.block(p - 0.95, p + 0.95, 6.2, 6.6, 0, 0.75, band);
+    // rampant clair du bas-côté
+    m.poly([f.p(c + s * 10.4, 5.5, 0.05), f.p(c + s * 10.4, 6, 0.05), f.p(c + s * 5.4, 10.4, 0.05), f.p(c + s * 5.4, 9.9, 0.05)], band, f.n);
+    windowAt(f, c + s * 7.4 - 0.8, 2.6, 1.6, 2.4, { rise: 0.8, trim: [band, b], frame: 0x4c4f55, glass: 0x4a5661, sill: band });
+    for (const y of [2.4, 5]) f.rect(p - s * 0.9, c + s * 5.3, y, y + 0.2, 0.03, band);
+  }
+  for (const y of [1, 8.4, 12]) f.rect(c - 3.4, c + 3.4, y, y + 0.16, 1.43, band);
+  // rosace
+  const ring = (r: number, w0: number, col: number, k = 16): void => f.shape(Array.from({ length: k }, (_, i) => [c + r * Math.cos((i * 2 * Math.PI) / k), 10 + r * Math.sin((i * 2 * Math.PI) / k)] as const), w0, col);
+  ring(1.75, 1.44, band);
+  ring(1.4, 1.46, 0x43505c);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    f.shape([[c + 0.09 * Math.sin(a), 10 - 0.09 * Math.cos(a)], [c + 1.45 * Math.cos(a) + 0.09 * Math.sin(a), 10 + 1.45 * Math.sin(a) - 0.09 * Math.cos(a)], [c + 1.45 * Math.cos(a) - 0.09 * Math.sin(a), 10 + 1.45 * Math.sin(a) + 0.09 * Math.cos(a)], [c - 0.09 * Math.sin(a), 10 + 0.09 * Math.cos(a)]], 1.48, band);
+  }
+  ring(0.4, 1.5, band, 8);
+  // porte bleue à deux vantaux
+  f.block(c - 1.7, c + 1.7, 0, 3.7, 1.4, 1.5, band);
+  f.rect(c - 1.4, c + 1.4, 0.1, 3.4, 1.53, 0x2f6fa8);
+  f.rect(c - 0.04, c + 0.04, 0.1, 3.4, 1.55, 0x1f4a74);
+  for (const u of [-1.1, 0.25]) for (const y of [0.4, 1.9]) f.rect(c + u, c + u + 0.85, y, y + 1.2, 1.55, 0x2a6397);
+  // grande croix de métal sombre, décalée à droite de la travée (vue de la rue)
+  const right = f.t.dot(V(f.n.z, 0, -f.n.x)) > 0 ? 1 : -1;
+  const x = c + right * 2.7;
+  f.block(x - 0.16, x + 0.16, 7, 17.6, 1.5, 1.8, 0x3a3438, 'none', true);
+  f.block(x - 1.6, x + 1.6, 16.5, 16.85, 1.52, 1.78, 0x3a3438, 'none', true);
+  // nef et bas-côtés
+  for (const S of [f.side(0, -1), f.side(w, 1)]) {
+    S.rect(0, d, 0, 5.6, 0, b, 'brick');
+    for (let k = 0; k < 6; k++) windowAt(S, 3 + k * 5.5, 2, 1.5, 2.2, { rise: 0.5, trim: [band, b], glass: 0x4a5661, sill: null });
+  }
+  for (const s of [0, w]) m.poly([f.p(s, 5.6, 0), f.p(s, 5.6, -d), f.p(c, 11.5, -d), f.p(c, 11.5, 0)], PAL.slate, UP, 'tile');
+  // haies et barrières du parvis
+  for (const u of [1.8, 4.2, w - 4.2, w - 1.8]) t.bush(f.p(u, 0, 2.2).x, 0.5, f.p(u, 0, 2.2).z, 1.4, 0.7, 0.7, 0x5c7f3a);
+}
+
+function leFort(t: Town): void {
+  const L = STREET.leFort;
+  const E = STREET.berthelotE;
+  const m = t.mass;
+  const F = LANE.facade;
+  const q = cross(L, F, E, -FACADE);
+  const u0 = (q[0] - L.a[0]) * L.d[0] + (q[1] - L.a[1]) * L.d[1];
+  const lf = new Face(m, v3(q, 0), V(L.d[0], 0, L.d[1]), V(-L.d[1], 0, L.d[0]).negate());
+  const be = new Face(m, v3(q, 0), V(E.d[0], 0, E.d[1]), V(-E.d[1], 0, E.d[0]));
+  cornerOriel(lf, be);
+  t.signs.wall('lefort', lf.p(2.9, 3.35, 0.24), lf.n, 0.95, 0.48);
+  t.signs.wall('berthelot', be.p(2.9, 3.3, 0.08), be.n, 0.95, 0.48);
+  garages(L.face(m, u0 + 11, u0 + 18, F), 7);
+  // meulière à oriel bleu, au milieu de la rue, côté est
+  t.row(L, F, u0 + 18, 56, { tall: 0.2 });
+  meuliere(L.face(m, 56, 67, F));
+  t.row(L, F, 67, 112, { tall: 0.2 });
+  t.row(L, -F, 22, 112, { tall: 0.2 });
+  // chaussée étroite, bordures, trottoirs terre cuite
+  const n = t.lane.length;
+  const P = t.lane;
+  const off = (i: number, v: number): P2 => {
+    const a = P[Math.max(0, i - 1)];
+    const b = P[Math.min(n - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [P[i][0] - ((b[1] - a[1]) / l) * v, P[i][1] + ((b[0] - a[0]) / l) * v];
+  };
+  for (let i = 0; i < n - 1; i++) {
+    // subdivise les longues droites : bordures par tronçons, ouvertes au droit de la piste
+    const k = Math.max(1, Math.round(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) / 3));
+    for (let j = 0; j < k; j++) {
+      const mix = (v: number, f: number): P2 => {
+        const a = off(i, v);
+        const b = off(i + 1, v);
+        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      };
+      const [f0, f1] = [j / k, (j + 1) / k];
+      t.flat([mix(-LANE.kerb, f0), mix(-LANE.kerb, f1), mix(LANE.kerb, f1), mix(LANE.kerb, f0)], 0.004, PAL.asphalt, m);
+      for (const s of [-1, 1]) {
+        const c = mix(s * LANE.kerb, (f0 + f1) / 2);
+        if (t.toTrack(c[0], c[1]) < 7.9) continue;
+        t.prism([mix(s * 4.35, f0), mix(s * 4.35, f1), mix(s * 4.65, f1), mix(s * 4.65, f0)], 0, 0.3, PAL.kerb, 'none', PAL.kerb);
+        const w = mix(s * 6.8, (f0 + f1) / 2);
+        if (t.toTrack(w[0], w[1]) > (s < 0 ? 18 : 13)) t.prism([mix(s * 6.35, f0), mix(s * 6.35, f1), mix(s * 7.4, f1), mix(s * 7.4, f0)], -0.05, 0.12, PAL.redWalk, 'rough', PAL.redWalk);
+      }
+    }
+  }
+  // zone 30 : coussins peints, marquages, panneaux
+  for (const u of [28, 48, 68, 88]) {
+    t.mark(L, u, u + 2.2, -1.6, 1.6, 0xa8463f);
+    for (let k = 0; k < 4; k++) t.flat([L.at(u, -1.5 + k * 0.8), L.at(u, -0.9 + k * 0.8), L.at(u + 0.9, -1.2 + k * 0.8)], 0.045, PAL.paint, t.paint, false);
+  }
+  for (const u of [24, 58, 80]) t.signs.ground('thirty', ...L.at(u, 0), L.d, 3, 1.7);
+  for (const u of [21, 60]) {
+    const [x, z] = L.at(u, 5);
+    t.mass.tube(V(x, 0, z), V(x, 2.9, z), 0.05, PAL.grey, 5);
+    const back = V(-L.d[0], 0, -L.d[1]);
+    t.signs.wall('zone30', V(x, 2.4, z).addScaledVector(back, 0.07), back, 0.95, 1.2);
+  }
+  shelter(t, L, 17.5, 5.9);
+  for (const u of [40, 75]) cable(t, L.at(u, -F), L.at(u + 1, F), 6.6);
+}
+
+const CAR_COLORS = [0xe9e9e6, 0xb9bdc0, 0x4a4f55, 0x2b2e33, 0x8a1f2a, 0x2f4f7a, 0xcfcfca, 0x5f6a66, 0xd8d3c4, 0x6d8aa3];
+
+/** Voitures, potelets, lampadaires, trottoirs et bordures le long de la piste. */
+function furniture(t: Town): void {
+  const { caventou: C, abelard: A, michel: M, berthelotE: E, leFort: L } = STREET;
+  const rand = t.rand;
+  const park = (ax: Axis, lat: number, u0: number, u1: number, track: number, lane: number, skip: ReadonlyArray<readonly [number, number]> = []): void => {
+    for (let u = u0; u < u1; u += 5.4) {
+      if (rand() < 0.18 || skip.some(([a, b]) => u > a - 2.6 && u < b + 2.6)) continue;
+      const [x, z] = ax.at(u + rand() * 0.5, lat);
+      const ok = [-2, 0, 2].every((k) => {
+        const p = ax.at(u + k, lat);
+        return t.free(p[0], p[1], track, lane);
+      });
+      if (!ok) continue;
+      t.cars.push({ x, z, yaw: ax.yaw + (rand() < 0.5 ? Math.PI : 0), sy: rand() < 0.15 ? 1.2 : 1, color: CAR_COLORS[Math.floor(rand() * CAR_COLORS.length)] });
+    }
+  };
+  park(C, 8.4, 33, 98, 8.3, 9, [[42, 47]]);
+  park(C, -8.4, 38, 98, 8.3, 9);
+  park(A, -8.4, 32, 128, 8.3, 7);
+  park(A, 8.4, 24, 128, 8.3, 7);
+  park(M, 8.4, 20, 126, 8.3, 9);
+  park(M, -8.4, 20, 126, 8.3, 9);
+  park(E, -8.4, 18, 56, 8.3, 7);
+  park(L, 5.6, 26, 104, 9.5, 5.4);
+  for (const [ax, us] of [[C, [30, 62, 96]], [A, [30, 72, 112]], [M, [30, 72, 114]], [E, [20, 50]]] as const)
+    us.forEach((u, i) => {
+      const lat = i % 2 ? -9.6 : 9.6;
+      const [x, z] = ax.at(u, lat);
+      if (!t.free(x, z, 8.2, 5)) return;
+      const c = ax.at(u, 0);
+      t.lamps.push({ x, z, yaw: Math.atan2(c[0] - x, c[1] - z) });
+    });
+  for (const [ax, u0, side] of [[C, 13, 1], [C, 13, -1], [A, 16, -1], [M, 13, 1], [M, 13, -1], [E, 5, -1], [E, 58, -1], [E, 66, 1]] as const)
+    for (let k = 0; k < 4; k++) {
+      const [x, z] = ax.at(u0 + k * 1.5, side * 7.9);
+      if (t.free(x, z, 7.7, 4.6)) t.bollards.push({ x, z });
+    }
+  // trottoirs, hors square, amorces de rue et raccourci
+  const sp = t.spline;
+  const stubs: ReadonlyArray<readonly [Axis, number, number]> = [[STREET.abelard, -40, 0], [STREET.abelard, 137, 175], [STREET.berthelotW, -45, 40], [STREET.berthelotE, 70, 120]];
+  const inStub = (x: number, z: number): boolean =>
+    stubs.some(([ax, a, b]) => {
+      const u = (x - ax.a[0]) * ax.d[0] + (z - ax.a[1]) * ax.d[1];
+      const l = -(x - ax.a[0]) * ax.d[1] + (z - ax.a[1]) * ax.d[0];
+      return u > a && u < b && Math.abs(l) < 6.2;
+    });
+  const step = Math.max(1, Math.round(2.4 / sp.ds));
+  for (let i = 0; i < sp.n; i += step) {
+    const j = Math.min(i + step, sp.n) % sp.n;
+    for (const s of [-1, 1]) {
+      const p = (k: number, lat: number): P2 => [sp.px[k] - sp.tz[k] * lat * s, sp.pz[k] + sp.tx[k] * lat * s];
+      const c = p(i, 10);
+      if (inSquare(c[0], c[1]) || inStub(c[0], c[1]) || t.toLane(c[0], c[1]) < 7 || t.toTrack(c[0], c[1]) < 9.2) continue;
+      const red = Math.abs((c[0] - A.a[0]) * -A.d[1] + (c[1] - A.a[1]) * A.d[0] + 10) < 2.5;
+      t.prism([p(i, 9.35), p(j, 9.35), p(j, 10.75), p(i, 10.75)], -0.05, 0.12, red ? PAL.redWalk : PAL.sidewalk, 'rough', red ? PAL.redWalk : PAL.sidewalk);
+    }
+  }
+  // stationnement : pointillés blancs au bord de la chaussée
+  for (const [ax, u0, u1] of [[C, 32, 98], [A, 22, 124], [M, 20, 122], [E, 12, 54]] as const)
+    for (let u = u0; u < u1; u += 2)
+      for (const l of [-5.85, 5.75]) {
+        if (ax === C && l > 0 && u < 46) continue;
+        t.mark(ax, u, u + 1, l, l + 0.1);
+      }
+  // amorces de rue : barrières rouge et blanc, public adulte derrière
+  for (const [ax, u, dir] of [[A, -10.5, -1], [A, 147.5, 1], [STREET.berthelotW, -12, -1], [E, 86, 1]] as const) {
+    for (let l = -5; l <= 5; l += 2.4) {
+      const [x, z] = ax.at(u, l);
+      if (!t.free(x, z, 8.2, 5)) continue;
+      const yaw = ax.yaw;
+      for (let k = 0; k < 4; k++) {
+        const [bx, bz] = ax.at(u, l + (k - 1.5) * 0.56);
+        t.box(bx, 0.85, bz, 0.56, 0.22, 0.06, yaw, k % 2 ? 0xf3f2ee : 0xd1392f);
+        t.box(bx, 0.45, bz, 0.56, 0.14, 0.06, yaw, k % 2 ? 0xd1392f : 0xf3f2ee);
+      }
+      for (const e of [-1, 1]) {
+        const [bx, bz] = ax.at(u, l + e * 1.05);
+        t.box(bx, 0.5, bz, 0.08, 1, 0.4, yaw, PAL.grey);
+      }
+      if (rand() < 0.75) {
+        const [px, pz] = ax.at(u + dir * (1.1 + rand()), l + rand());
+        t.people.push({ x: px, z: pz, yaw: Math.atan2(-ax.d[0] * dir, -ax.d[1] * dir) });
+      }
+    }
+  }
+  void doorAt;
+}
+
+/** Emprise du square (murs de Berthelot compris). */
+export function inSquare(x: number, z: number): boolean {
+  const W = STREET.berthelotW;
+  const lat = -(x - W.a[0]) * W.d[1] + (z - W.a[1]) * W.d[0];
+  return x < -1 && lat > 4.4;
+}

@@ -185,7 +185,7 @@ export function themeForTrack(idOrName: string | undefined): ThemeId {
   if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen')) return 'hamburg';
   if (s.includes('monistrol') || s.includes('bilhard') || s.includes('velay')) return 'monistrol';
-  if (s.includes('lille') || s.includes('nord')) return 'lille';
+  if (s.includes('lille') || s.includes('nord') || s.includes('caventou')) return 'lille';
   if (s.includes('paris') || s.includes('étoile') || s.includes('etoile')) return 'paris';
   if (s.includes('rome') || s.includes('colli')) return 'rome';
   if (s.includes('berlin') || s.includes('spree')) return 'berlin';

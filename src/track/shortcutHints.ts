@@ -85,6 +85,7 @@ const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   bruxelles: { name: 'Galeries royales Saint-Hubert', text: 'Par les Galeries', sub: 'Passage couvert' },
   repas: { name: 'Sous la baguette', text: 'Par la baguette', sub: 'Miettes de l\u2019État' },
   chambre: { name: 'Sous le lit', text: 'Sous le lit', sub: 'Chut !' },
+  caventou: { name: 'Rue Le Fort', text: 'Par la rue Le Fort', sub: 'Zone 30' },
 };
 
 /** Constantes visuelles (pas de gameplay). */
@@ -266,6 +267,7 @@ function createAtlas(theme: string, text: string, sub: string): THREE.Texture | 
     marseille: { bg: '#f7f4ec', fg: '#1d4f7c', border: '#2f9ad8', font: 'bold 46px sans-serif' },
     repas: { bg: '#fdfcf8', fg: '#7a1424', border: '#d9b45a', font: 'bold 48px serif' }, // carton de menu
     chambre: { bg: '#ffffff', fg: '#23408e', border: '#d8323c', font: 'bold 56px cursive' }, // étiquette d'écolier
+    caventou: { bg: '#223a78', fg: '#ffffff', border: '#e8e8e4', font: 'bold 44px sans-serif' },
   };
   const st = styles[theme] ?? { bg: '#2a2f3a', fg: '#ffd21f', border: '#ffd21f', font: 'bold 50px sans-serif' };
   g.fillStyle = st.border;
@@ -554,7 +556,7 @@ export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): Sh
       const x = new THREE.Vector3().crossVectors(_up, face).normalize();
       put(cone, g.clone().addScaledVector(x, 1.45).setY(g.y + 2.2), x, 0.4, 0.5, 0.08, 0x8a5a36, -Math.PI / 2);
       panel(g.clone().setY(g.y + 1.55).addScaledVector(face, 0.12), face, 1.6, 0.25, atlasUv(ATLAS.sub));
-    } else if (themeId === 'paris') {
+    } else if (themeId === 'paris' || themeId === 'caventou') {
       // Plaque de rue émaillée (bleu, liseré vert) sur un mât, + lampadaire stylisé
       put(cyl, g.clone().setY(g.y + 1.5), face, 0.07, 3.0, 0.07, 0x2b3a2f);
       panel(g.clone().setY(g.y + 2.55).addScaledVector(face, 0.1), face, 2.6, 0.86, atlasUv(ATLAS.text));

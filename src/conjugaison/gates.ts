@@ -48,8 +48,8 @@ export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
 
 /** Circuits (id) à griser : trop peu de portiques, quelle que soit la variante. Vérifié par le test 6. */
 export const CONJ_TRACKS_TOO_SHORT: Readonly<Record<T.ConjGroup, readonly string[]>> = {
-  ce2: ['test', 'venise', 'chambre'],
-  autres: ['test', 'lyon', 'venise', 'repas', 'chambre'],
+  ce2: ['test', 'venise', 'chambre', 'caventou'],
+  autres: ['test', 'lyon', 'venise', 'repas', 'chambre', 'caventou'],
 };
 
 /** Vitesse conseillée à chaque niveau ; le joueur peut en choisir une autre. */

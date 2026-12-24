@@ -31,6 +31,9 @@ const LANDMARKS: Record<string, [number, number, string][]> = {
   repas: [
     [62, -30, 'fromages'], [95, 100, 'assiettes'], [2, 27, 'lustres'], [-50, 150, 'verres'], [-95, 120, 'serviette'], [-95, -110, 'assiettes'],
   ],
+  caventou: [
+    [-21.6, 55, 'Caventou'], [-43, 132, 'arche'], [32, 142, 'Berthelot'], [103, 97, 'Michel-Ange'], [70, 17, 'Abélard'], [-8, 20, 'Caventou'],
+  ],
   chambre: [
     [-125, 125, 'tapis'], [-150, -15, 'règle'], [-78, -120, 'bureau'], [18, -120, 'entre le bureau'], [151, -111, 'oreiller'],
     [160, -10, 'couette'], [80, 101, 'pied du lit'], [-55, -60, 'étagère'], [-100, -30, 'tapis'],
