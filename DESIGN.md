@@ -810,7 +810,7 @@ Code : `src/track/props/paris/manif*.ts` et `orchestre.ts`. Aucun effet sur la p
 | Distance d'affichage | 230 m ; qualité basse 130 m, moitié des cortèges et des volutes | Fluidité |
 | Mouvements réduits | gestes à 25 %, moitié des volutes, plus lentes | Accessibilité (§ options) |
 
-Les positions sont une fonction pure du temps de course et des karts : tous les joueurs en ligne voient le même cortège, sans message réseau. La position de l'orchestre est dans `track.orchestra` (nom, position, direction, rayon), pour y placer la musique.
+Les positions sont une fonction pure du temps de course et des karts : tous les joueurs en ligne voient le même cortège, sans message réseau. La position de l'orchestre est dans `track.orchestra` (nom, position, direction, rayon), pour y placer la musique ; les formations des trois fêtes y sont aussi, avec `playsTheme` (§ musique).
 
 #### 7.0.0 bis La Braderie de Lille
 
@@ -1173,6 +1173,16 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 - Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
 - **« Valse du banquet »** (`banquet`, `src/audio/score/banquet.ts`), propre au Repas présidentiel : composition originale en fa majeur, trois temps à **156 BPM**. Clarinette guindée, verres de cristal, tuba sur le premier temps, guitare sur les deux autres : une réception un peu trop solennelle.
 - **« Le ressort s'emballe »** (`chambre`, `src/audio/score/chambre.ts`), propre à La Chambre : composition originale en ré majeur, 4/4 à **144 BPM**, boucle de 80 s. Une boîte à musique d'abord sage (A), rejointe par le xylophone jouet et le petit tambour (A2) ; au piano d'enfant, on remonte la clé (C) ; puis tout s'emballe (B, D, B2). Le dernier tour saute en B et enchaîne ces trois sections. Timbres propres en sinus filtrés sous 3,5 kHz (`musicbox`, `xylo`, `toypiano`, `roundbass`) et percussions jouets (`kit: 'toy'`).
+- **Musiques des trois fêtes**, choisies par l'identifiant du circuit, variante comprise (`lille:braderie`…) ; le miroir et la pluie gardent le thème de la ville. Compositions originales.
+
+| Fête | Titre (`src/audio/score/`) | Tempo, mesure, ton | Boucle | Couleur |
+|---|---|---|---|---|
+| Braderie | « Moules, frites et bémols » (`braderie.ts`) | 124, 12/8, fa majeur | 77 s | Fanfare du Beffroi : cornet, trombone à coulisse, accordéon, tuba, grosse caisse. Bancale par le rythme (phrases qui partent après le temps, mesures coupées en 3 × 4), jamais par la justesse |
+| Hafengeburtstag | « Elf Heringe, kein Ton » (`hafenfest.ts`) | 122, 4/4 chaloupé, ré mixolydien | 79 s | Chœur grave sans paroles (fa4 au plus haut), accordéon, fifre, tuba. L'accordéon et le chœur se répondent |
+| Conscrits | « La classe est enrhumée » (`conscrits.ts`) | 148, 4/4, mi bémol majeur | 71 s | Banda : trompettes, trombones, soubassophone, tambours. Quatre mesures de tambours reposent l'oreille |
+
+  - **Timbres propres** (`synth.ts`) : `cornet` (filtre ≤ 3 kHz), `trombone` (coulisse en 70 ms, ≤ 2 kHz), `choir` (deux chanteurs, formant à 480 Hz, ≤ 950 Hz), batterie de rue (`kit: 'street'`).
+  - **Devant la formation** (`track.orchestra` avec `playsTheme`) : c'est elle qui joue le thème, qui monte de 3 dB (`BAND_BOOST` = 1,41) à moins de 14 m, puis redevient normal à 70 m (`BAND_RANGE_M`). Aucun son ajouté.
 - **Orchestre du Nouveau Monde** (Paris, « Jour de grève » seulement, `src/audio/orchestra/`) : l'orchestre de la Concorde joue la **Symphonie n° 9 « Du Nouveau Monde » de Dvořák** (1893, domaine public), 4e mouvement, mesures 10 à 25, noire = 152 : le thème des cors et des trompettes, puis sa reprise avec la première trompette à l'octave. Notes relevées sur la partition Simrock de 1894 (gravure Mutopia-2011/10/03-1793) ; seul ajout : une nappe de cordes en trémolo, très douce, sur l'harmonie de chaque mesure.
   - **Son** : cuivres, cordes, bois, timbales et salle entièrement synthétisés, rendus **une fois** par le navigateur (OfflineAudioContext, en tranches d'une mesure) au début de la première course, puis lus comme un seul buffer (≈ 7 Mo en mémoire). Tant que le rendu n'est pas prêt, la course continue avec sa musique.
 

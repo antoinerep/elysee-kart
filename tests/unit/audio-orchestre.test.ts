@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AudioEngine } from '../../src/audio/AudioEngine';
 import { NM_LOOP_S } from '../../src/audio/orchestra/orchestraRender';
 import { NM_BARS, NM_HARMONY, NM_SCORE, parseBars, pitchToMidi, type NmPart } from '../../src/audio/orchestra/nouveauMonde';
-import { CROWD_GAIN, OrchestraAudio, RANGE_M, THEME_DUCK, TRIGGER_M, orchestraLevel, themeDuck, type OrchestraFrame } from '../../src/audio/orchestra/orchestraAudio';
+import { BAND_BOOST, BAND_RANGE_M, bandGain, CROWD_GAIN, OrchestraAudio, RANGE_M, THEME_DUCK, TRIGGER_M, orchestraLevel, themeDuck, type OrchestraFrame } from '../../src/audio/orchestra/orchestraAudio';
 import type { TrackOrchestra } from '../../src/core/types';
+import { createTrack as createHambourgTrack } from '../../src/track/cities/hambourg';
+import { createTrack as createLilleTrack } from '../../src/track/cities/lille';
+import { createTrack as createMonistrolTrack } from '../../src/track/cities/monistrol';
 import { createParisTrack } from '../../src/track/cities/paris';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 
@@ -243,5 +246,48 @@ describe('branchement', () => {
     e.stopMusic();
     e.dispose();
     expect(e.orchestra.voices).toBe(0);
+  });
+});
+
+describe('fêtes : la fanfare ou le chœur joue le thème du circuit', () => {
+  it('+3 dB au plus près, sans marche, normal au loin', () => {
+    expect(20 * Math.log10(BAND_BOOST)).toBeCloseTo(3, 1);
+    expect(bandGain(5, 14)).toBeCloseTo(BAND_BOOST, 6);
+    expect(bandGain(BAND_RANGE_M, 14)).toBe(1);
+    for (let d = 0; d < 90; d++) {
+      const step = bandGain(d, 14) - bandGain(d + 1, 14);
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(0.02);
+    }
+  });
+
+  it('devant la formation : le thème monte, aucun rendu ni lecture ; retour à 1 à l’arrivée', () => {
+    let renders = 0;
+    const ctx = new FakeCtx();
+    const o = new OrchestraAudio(async () => (renders++, null), async () => (renders++, null));
+    const stage: TrackOrchestra = { name: 'x', position: new THREE.Vector3(), facing: new THREE.Vector3(1, 0, 0), radius: 14, playsTheme: true };
+    const kart = { position: new THREE.Vector3(10, 0, 0), speed: 28 };
+    const frame: OrchestraFrame = { listener: kart.position, forward: { x: 0, y: 0, z: -1 }, live: true, hold: false, jingle: false };
+    o.setSource(() => stage, () => [kart]);
+    o.build(ctx as unknown as AudioContext, {} as AudioNode);
+    expect(o.update(1, frame)).toBeCloseTo(BAND_BOOST, 6);
+    kart.position.x = 200;
+    expect(o.update(2, frame)).toBe(1);
+    kart.position.x = 10;
+    o.update(3, frame);
+    expect(o.update(4, { ...frame, live: false })).toBe(1);
+    expect([renders, ctx.sources.length, o.voices]).toEqual([0, 0, 0]);
+  });
+
+  it('les trois fêtes ont leur formation au bord de la route, les circuits d’origine non', () => {
+    for (const [make, variant] of [[createLilleTrack, 'braderie'], [createHambourgTrack, 'hafenfest'], [createMonistrolTrack, 'conscrits']] as const) {
+      const t = make({ variant });
+      expect(t.orchestra?.playsTheme, variant).toBe(true);
+      let near = Infinity;
+      for (let i = 0; i < 400; i++) near = Math.min(near, t.centerline.getPointAt(i / 400).distanceTo(t.orchestra!.position));
+      expect(near, variant).toBeGreaterThan(8);
+      expect(near, variant).toBeLessThan(35);
+      expect(make().orchestra, variant).toBeUndefined();
+    }
   });
 });

@@ -16,7 +16,7 @@ import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import { mulberry32 } from '../../TrackBuilder';
 import { compactMesh } from '../common/compact';
 import { cullByRange, splitInstances } from '../common/sectors';
-import { drawByRange, fanfare, sortByReach } from '../lille/braderie';
+import { bandAt, drawByRange, fanfare, sortByReach } from '../lille/braderie';
 import { beerStand, type Duo } from '../lille/braderieStalls';
 import { carveWalls } from '../../shortcutHints';
 import { friterie } from '../lille/details';
@@ -208,6 +208,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
     q.duo.c.span(m, -7.25, 2.85, 0.5, 0.74, -2.35, 1.27, CLASSES[40]);
     const band = fanfare(q.duo, m, rand, clock, 'monistrol:conscrits:fanfare');
     track.decor.add(band);
+    track.orchestra = bandAt('Les Cuivres enrhumés', m);
     const f = q.duo.c.child(m, -2.2, 3.7, -2.2);
     q.duo.c.put(f, q.duo.c.box, 0, 0, -0.06, 7.2, 0.98, 0.1, WOOD);
     signs.add(f, 7, 'fanfare');

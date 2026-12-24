@@ -127,7 +127,7 @@ export class Music {
     return !!this.ctx && this.ctx.currentTime < this.jEnd;
   }
 
-  /** Baisse du thème (0..1) face à une musique du décor ; sans effet si la valeur ne change pas. */
+  /** Niveau du thème face au décor : sous 1 devant l'orchestre de rue, un peu au-dessus devant une fanfare de fête ; sans effet si la valeur ne change pas. */
   setBackground(level: number): void {
     if (!this.ctx || !this.backBus || Math.abs(level - this.background) < (level === 1 ? 1e-6 : 0.01)) return;
     this.backBus.gain.setTargetAtTime(level, this.ctx.currentTime, level < this.background ? BACKGROUND_DOWN : BACKGROUND_UP);

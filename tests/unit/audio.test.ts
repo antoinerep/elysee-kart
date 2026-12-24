@@ -41,6 +41,7 @@ import { AudioEngine, selectNearest } from '../../src/audio/AudioEngine';
 import { SilentGate } from '../../src/audio/SilentGate';
 import { Music, FINAL_LAP_TEMPO, FINAL_LAP_TRANSPOSE } from '../../src/audio/Music';
 import { VOICE_DUCK_GAIN } from '../../src/audio/Voice';
+import { CITY_METAS } from '../../src/track/cityMeta';
 import { getTrackEntry, variantTrackId } from '../../src/track/registry';
 
 describe('audioMath — moteur', () => {
@@ -198,9 +199,9 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ThemeId[];
-  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre'];
+  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits'];
 
-  it('menu + 10 thèmes de course (essai + 7 villes + banquet + chambre) + 5 jingles, couleur locale', () => {
+  it('menu + 13 thèmes de course (essai + 7 villes + banquet + chambre + 3 fêtes) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE, 'menu'].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
@@ -440,6 +441,66 @@ describe('« Le ressort s’emballe » (La Chambre)', () => {
     expect([leads.get('A'), leads.get('C'), leads.get('B')]).toEqual(['musicbox', 'toypiano', 'xylo']);
     expect(sectionOf(c.finaleStart).name).toBe('B');
     expect(t.form.slice(t.form.indexOf('B'))).toEqual(['B', 'D', 'B2']);
+  });
+});
+
+describe('Fêtes : Braderie, Hafengeburtstag, conscrits', () => {
+  const FETES = [['lille', 'braderie', 'lille'], ['hambourg', 'hafenfest', 'hamburg'], ['monistrol', 'conscrits', 'monistrol']] as const;
+
+  it('chaque fête joue son thème ; circuits d’origine, miroirs et autres variantes gardent celui de leur ville', () => {
+    const a = new AudioEngine({ contextFactory: () => null });
+    for (const [city, fete, normal] of FETES) {
+      a.playMusic(variantTrackId(city, fete));
+      expect(a.theme).toBe(fete);
+      for (const s of [city, variantTrackId(city, 'mirror')]) {
+        a.playMusic(s);
+        expect(a.theme, s).toBe(normal);
+      }
+    }
+    expect(themeForTrack('hambourg:rain')).toBe('hamburg');
+    // Le jeu passe l'identifiant : même thème que le nom affiché, pour tous les circuits.
+    for (const c of CITY_METAS) expect(themeForTrack(c.id), c.id).toBe(themeForTrack(c.name));
+  });
+
+  it('notes tenues sans chevauchement ni débordement de section ; aucun frottement d’un demi-ton ; temps forts sur l’accord', () => {
+    for (const [, id] of FETES) {
+      const t = THEMES[id];
+      const c = compileTheme(t);
+      const spb = t.meter.stepsPerBar;
+      const end = [0, 0];
+      const note = [-1, -1];
+      let strong = 0;
+      let inChord = 0;
+      for (let s = 0; s < c.totalSteps; s++) {
+        for (const [k, midi, len] of [[0, c.leadMidi, c.leadLen], [1, c.counterMidi, c.counterLen]] as const) {
+          if (midi[s] < 0) continue;
+          expect(s, `${id} pas ${s}`).toBeGreaterThanOrEqual(end[k]);
+          [note[k], end[k]] = [midi[s], s + len[s]];
+          expect(c.barSection[Math.floor((end[k] - 1) / spb)], `${id} pas ${s}`).toBe(c.barSection[Math.floor(s / spb)]);
+        }
+        if (s < end[0] && s < end[1]) expect([1, 11], `${id} pas ${s} (${t.sections[c.barSection[Math.floor(s / spb)]].name})`).not.toContain(Math.abs(note[0] - note[1]) % 12);
+        if (s % (spb / 2) === 0 && c.leadMidi[s] >= 0) {
+          strong++;
+          const root = c.barChord[Math.floor(s / spb)];
+          if ([0, 2, 4].some((d) => (degreeToMidi(t.root, t.scale, root + d) - c.leadMidi[s]) % 12 === 0)) inChord++;
+        }
+      }
+      expect(inChord / strong, id).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('timbres de fête, et voix graves : le chœur ne dépasse pas le fa4, dernier tour compris', () => {
+    expect([THEMES.braderie.instruments.lead, THEMES.conscrits.instruments.counter]).toEqual(['cornet', 'trombone']);
+    const out: NoteEvent[] = [];
+    const t = THEMES.hafenfest;
+    let sung = 0;
+    for (let s = 0; s < compileTheme(t).totalSteps; s++)
+      for (const n of themeStepNotes(t, s, out, FINAL_LAP_TRANSPOSE)) {
+        if (n.instrument !== 'choir') continue;
+        sung++;
+        expect(n.midi).toBeLessThanOrEqual(65);
+      }
+    expect(sung).toBeGreaterThan(100);
   });
 });
 
