@@ -14,6 +14,7 @@
  * 'road' (bitume, route normale) partout ailleurs ; seuls le lit du raccourci et la Marmite sont 'water'.
  */
 import * as THREE from 'three';
+import { lightenMeshes } from '../props/common/compact';
 import type { GroundHit, TrackData } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { buildTrack, mulberry32, GeometryBatch, type BuiltTrack, type TrackSpline } from '../TrackBuilder';
@@ -266,5 +267,6 @@ export function createTrack(): TrackData {
     pathColors: [PAL.water, PAL.waterDeep],
   });
   installShortcutHints(track, [hints]);
+  lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28 }, ['terrain', 'structures', 'relief']);
   return track;
 }

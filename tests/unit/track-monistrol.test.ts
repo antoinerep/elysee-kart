@@ -303,7 +303,7 @@ describe('Monistrol — Sentiers du Bilhard', () => {
       const g = m.geometry;
       const count = g.index ? g.index.count : g.getAttribute('position').count;
       const inst = (o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1;
-      tris += (count / 3) * inst;
+      if (!m.name.endsWith(':suite')) tris += (count / 3) * inst; // la seconde plage (cullByRange) partage la géométrie déjà comptée
     });
     console.info(`[monistrol] L=${L.toFixed(1)} m, draw calls=${draws}, triangles=${Math.round(tris)}, obstacles=${track.movingObstacles?.length}`);
     expect(draws).toBeLessThan(80);
