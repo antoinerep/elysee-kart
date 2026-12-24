@@ -160,7 +160,7 @@ export default {
   'opts.keysHint': 'Keys and gamepad',
   'opts.audioHint': 'Music, effects, voices',
   'opts.graphics': 'Graphics and battery',
-  'opts.graphicsHint': 'Quality, frames per second',
+  'opts.graphicsHint': 'Quality, battery saver',
   'opts.touch': 'Touch controls',
   'opts.touchHint': 'Buttons, joystick, gyroscope',
   'opts.a11yHint': 'Assists, colours, contrast',

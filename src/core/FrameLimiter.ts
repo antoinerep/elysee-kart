@@ -117,8 +117,17 @@ export class FrameLimiter {
     return n > 0 ? sum / n : ref;
   }
 
+  private divisorAt(cap: number): number {
+    return cap > 0 && this.period > 0 ? Math.max(1, Math.ceil(1000 / this.period / (cap * CAP_SLACK))) : 1;
+  }
+
+  /** Durée (ms) entre deux images si la limite était `cap` (0 = écran pas encore mesuré). */
+  intervalAt(cap: number): number {
+    return this.period * this.divisorAt(cap);
+  }
+
   private updateDivisor(): void {
-    this.divisor = this.cap > 0 && this.period > 0 ? Math.max(1, Math.ceil(1000 / this.period / (this.cap * CAP_SLACK))) : 1;
+    this.divisor = this.divisorAt(this.cap);
   }
 }
 

@@ -437,3 +437,37 @@ Le navigateur attend surtout le réseau : le temps d'exécution avant le titre (
   pour les onglets encore ouverts, installation refusée si la page en ligne n'est pas celle de sa version.
 - En ligne : le salon précharge sa ville ; l'hôte attend au plus `NET_CITY_WAIT` (20 s). L'invité l'annonce avec l'ancien
   message `ready` (`v` vrai ou faux), que les versions précédentes ignorent ; un poste muet est réputé prêt.
+
+# Énergie, passe 4 : batterie basse, attente et silence (24/12/2026)
+
+## Livré
+1. **Économie automatique** à 20 % ou moins, au départ d'une course (`GraphicsQuality.autoEco`, `Game.checkBattery`,
+   `EcoPrompt`). Non mémorisée ; la réponse du joueur l'est (`elysee-kart.eco` : absent = jamais répondu, `0` = non, `1` = oui).
+   « Non merci » à la proposition des 30 % vaut désormais refus durable.
+2. **Son** : un oscillateur ou un bruit à volume nul coûte autant qu'un autre. `SilentGate` débranche moteurs, dérapage, vent,
+   roulement et voix de vol 2 s après leur silence. Son coupé ou volume général à zéro : contexte audio suspendu. Musique
+   à zéro : aucune note créée.
+3. **Salon** : voile sombre après 20 s (le fond était déjà figé dès l'ouverture) ; journal réseau réécrit seulement s'il change.
+4. **Tableau final** réécrit seulement s'il change (avant : 4 fois par seconde). Podium et spectateur : 30 images par seconde
+   après 10 s sans action.
+5. **Hôte en ligne à 30 images par seconde** (économie, tableau final) : il calcule à 60 et dessine une image sur deux
+   (`drawEvery`). Exceptions : écran de 90 Hz, ou image trop longue à dessiner (plus de 12 ms).
+
+## Mesure
+Ce n'est **pas** une mesure de batterie : temps processeur en ms par seconde réelle. Chrome sans fenêtre, M2, 1440×900 à
+DPR 2, qualité Moyenne figée, versions alternées, son actif. « Fil principal » : `TaskDuration` (dont `ScriptDuration`) ;
+« Chrome entier » : somme des processus, seule colonne qui voit le fil audio.
+| État (passages par version) | images/s | fil principal | dont JavaScript | Chrome entier |
+|---|---|---|---|---|
+| Titre (5) | 30 → 30 | 127 → 135 | 113 → 121 | 573 [549-591] → 469 [465-491], **−18 %** |
+| Salon en attente, 30 s (2) | 0,3 → 0,3 | 29 → 21 | 11 → 10 | 368 → 233, **−37 %** |
+| Course Lyon (6) | 60 → 60 | 162 → 164 | 125 → 128 | 627 [611-641] → 614 [609-615], −2 % : pas d'écart net |
+| Tableau final (4) | 30 → 30 | 140 → 146 | 95 → 107 | 568 [555-621] → 516 [482-554], **−9 %** |
+
+- Fil principal au titre et au tableau final : 4 à 6 % de plus, à chaque passage au titre. Contexte audio suspendu dans les deux versions, l'écart
+  disparaît (124 → 123) : il ne vient pas de la boucle de jeu, cause non établie. Le gain vient du fil audio.
+- Un septième passage (course et tableau final) est écarté : la machine a changé de régime entre les deux versions (temps divisés par deux).
+- Salon, processus de rendu seul : 274 à 334 avec le son, 25 à 27 contexte suspendu. Tableau final, son coupé : −20 à −30 % (Chrome entier).
+- Onglet réellement masqué (autre onglet devant, en course) : 0 image, audio suspendu, 4 ms/s de fil principal.
+- Le bandeau d'information défile sous le tableau final : 20 à 70 ms/s de Chrome entier, laissé car visible.
+- Non mesuré : vrai téléphone, batterie, gain du voile sombre (nul sur un écran LCD à rétroéclairage fixe).

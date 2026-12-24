@@ -122,7 +122,7 @@ test('onglet masqué : son suspendu, repris au retour ; la pause du jeu reste mu
 
 test('économie de batterie : proposée à batterie basse, jamais imposée, mémorisée, réversible', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'getBattery', { value: () => Promise.resolve({ charging: false, level: 0.2, addEventListener: () => undefined }) });
+    Object.defineProperty(navigator, 'getBattery', { value: () => Promise.resolve({ charging: false, level: 0.28, addEventListener: () => undefined }) });
   });
   await load(page);
   const eco = (): Promise<boolean> => page.evaluate(() => window.__game!.game.graphics.eco);
@@ -151,4 +151,86 @@ test('économie de batterie : proposée à batterie basse, jamais imposée, mém
   expect(await eco()).toBe(true);
   await page.evaluate(() => window.__game!.game.setEco(false));
   expect(await page.evaluate(() => window.__game!.game.renderer.shadowMap.enabled)).toBe(true);
+});
+
+test('batterie à 18 % : économie d’elle-même au départ, dite pendant les feux, retirée d’un bouton, plus jamais remise', async ({ page }) => {
+  await page.addInitScript(() => {
+    const b = { charging: false, level: 0.18, addEventListener: () => undefined };
+    (window as unknown as { __battery: typeof b }).__battery = b;
+    Object.defineProperty(navigator, 'getBattery', { value: () => Promise.resolve(b) });
+  });
+  await load(page);
+  const eco = (): Promise<boolean> => page.evaluate(() => window.__game!.game.graphics.eco);
+  const race = (skipCountdown: boolean): Promise<void> => page.evaluate((s) => window.__game!.game.startRace({ characterId: 'philippe', trackId: 'test', skipCountdown: s }), skipCountdown);
+  const prompt = page.locator('.eco-prompt');
+  expect(await eco()).toBe(false); // rien avant un départ
+  await race(false);
+  expect(await eco()).toBe(true);
+  await expect(prompt).toContainText('18 % : économie activée. Pour l’enlever');
+  await expect(prompt.locator('button').first()).toBeHidden();
+  await page.waitForFunction(() => window.__game!.race.phase === 'racing');
+  await expect(prompt).toBeHidden(); // rien pendant la conduite
+  expect((await rates(page)).drawn).toBeLessThan(33);
+  // rebranché : réglage d'avant au départ suivant
+  await page.evaluate(() => ((window as unknown as { __battery: { charging: boolean } }).__battery.charging = true));
+  expect(await eco()).toBe(true);
+  await race(true);
+  expect(await eco()).toBe(false);
+  await page.evaluate(() => ((window as unknown as { __battery: { charging: boolean } }).__battery.charging = false));
+  await race(true);
+  expect(await eco()).toBe(true);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await prompt.locator('.eco-no').click();
+  expect(await eco()).toBe(false);
+  await expect(prompt).toBeHidden();
+  await race(true);
+  expect(await eco()).toBe(false);
+  await load(page);
+  await race(true);
+  expect(await eco()).toBe(false); // choix mémorisé
+});
+
+test('salon en ligne sans action : écran assombri, rallumé par un geste ou une arrivée', async ({ context }) => {
+  const open = async (q: string): Promise<Page> => {
+    const p = await context.newPage();
+    await load(p, q);
+    return p;
+  };
+  const host = await open('?nosw&net=loopback');
+  await openFeature(host, 'online');
+  await host.locator('[data-testid=net-public]').uncheck();
+  await host.locator('[data-testid=net-create]').click();
+  await expect(host.locator('[data-testid=net-room-code]')).toHaveText(/^[A-Z]{5}$/);
+  const code = await host.locator('[data-testid=net-room-code]').textContent();
+  const resting = (): Promise<boolean> => host.evaluate(() => document.documentElement.classList.contains('resting'));
+  const wait = (): Promise<void> => host.evaluate(() => void ((window.__game!.game.activity as unknown as { lastInput: number }).lastInput = performance.now() - 21_000));
+  expect(await resting()).toBe(false);
+  await wait();
+  await expect.poll(resting).toBe(true);
+  await host.waitForTimeout(500); // fin du réveil dû au dernier clic
+  expect((await rates(host, 1000)).drawn).toBe(0);
+  await host.mouse.move(300, 300);
+  await expect.poll(resting).toBe(false);
+  await wait();
+  await expect.poll(resting).toBe(true);
+  const guest = await open(`?nosw&net=loopback&room=${code}`);
+  await expect.poll(() => host.evaluate(() => (window.__game!.net as { seats: number }).seats)).toBe(2);
+  await expect.poll(resting).toBe(false);
+  await host.waitForTimeout(3000); // les pings ne comptent pas comme une activité
+  await wait();
+  await expect.poll(resting).toBe(true);
+  await host.waitForTimeout(3000);
+  expect(await resting()).toBe(true);
+  await guest.locator('[data-testid=net-emotes] button').first().click();
+  await expect.poll(resting).toBe(false);
+  // Économie chez l'hôte : il calcule toujours à 60 images par seconde pour les autres, et n'en dessine qu'une sur deux.
+  await host.locator('[data-testid=net-track]').selectOption('test');
+  await host.locator('[data-testid=net-launch]').click();
+  await host.waitForFunction(() => window.__game!.race.phase === 'racing' && window.__game!.race.raceTime > 0.5, null, { timeout: 40_000 });
+  await host.evaluate(() => window.__game!.game.setEco(true));
+  await host.waitForTimeout(1500);
+  const r = await rates(host);
+  expect(r.drawn / r.run).toBeGreaterThan(0.4);
+  expect(r.drawn / r.run).toBeLessThan(0.6);
 });

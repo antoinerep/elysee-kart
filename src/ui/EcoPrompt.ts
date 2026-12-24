@@ -1,6 +1,9 @@
 /**
- * Proposition d'économie de batterie : appareil débranché et batterie basse, quand le navigateur donne l'information
- * (Chrome, Android ; ni Safari ni Firefox). Jamais imposée, jamais pendant une course, une seule fois par visite.
+ * Économie de batterie, là où le navigateur donne le niveau (Chrome, Android ; ni Safari ni Firefox).
+ * - Appareil débranché à 30 % ou moins : proposée à l'écran titre et en pause, une fois par visite.
+ * - À 20 % ou moins : activée d'elle-même au départ de la course suivante (`Game.checkBattery`), dite en une phrase
+ *   pendant les feux, puis réversible d'un bouton à l'écran titre et en pause.
+ * La réponse du joueur est mémorisée et l'emporte ensuite. Jamais de message pendant la conduite.
  */
 import { t } from '../i18n';
 
@@ -11,30 +14,46 @@ export interface BatteryLike {
 }
 /** Niveau de batterie à partir duquel l'économie est proposée. */
 export const ECO_PROMPT_LEVEL = 0.3;
+/** Niveau à partir duquel elle s'active d'elle-même au départ d'une course. */
+export const ECO_AUTO_LEVEL = 0.2;
 
 export function shouldOfferEco(b: Pick<BatteryLike, 'charging' | 'level'>, eco: boolean, answered: boolean): boolean {
   return !b.charging && b.level <= ECO_PROMPT_LEVEL && !eco && !answered;
 }
+export function batteryLow(b: Pick<BatteryLike, 'charging' | 'level'> | null): boolean {
+  return b !== null && !b.charging && b.level <= ECO_AUTO_LEVEL;
+}
 
 export interface EcoPromptHost {
   readonly eco: boolean;
+  /** L'économie s'est activée d'elle-même. */
+  readonly auto: boolean;
+  /** Le joueur a déjà choisi (mémorisé). */
+  readonly decided: boolean;
   /** Vrai hors course : le bandeau peut s'afficher. */
   calm(): boolean;
-  enable(): void;
+  /** Choix du joueur, à mémoriser. */
+  choose(on: boolean): void;
 }
 
 export class EcoPrompt {
   private answered = false;
   private battery: BatteryLike | null = null;
+  /** Phrase affichée pendant les feux. */
+  noting = false;
   readonly el: HTMLElement;
   private readonly text: HTMLElement;
+  private readonly yes: HTMLElement;
+  private readonly no: HTMLElement;
 
   constructor(root: HTMLElement, private readonly host: EcoPromptHost) {
     this.el = document.createElement('div');
     this.el.className = 'eco-prompt hidden';
     this.el.setAttribute('role', 'status');
     this.text = document.createElement('span');
-    this.el.append(this.text, this.button(t('eco.yes'), 'eco-yes', true), this.button(t('eco.no'), 'eco-no', false));
+    this.yes = this.button('eco-yes', true);
+    this.no = this.button('eco-no', false);
+    this.el.append(this.text, this.yes, this.no);
     root.appendChild(this.el);
     const get = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
     if (typeof get === 'function') void get.call(navigator).then((b) => this.bind(b), () => undefined);
@@ -47,23 +66,47 @@ export class EcoPrompt {
     this.refresh();
   }
 
+  /** Batterie presque vide et débranchée. */
+  get low(): boolean {
+    return batteryLow(this.battery);
+  }
+
+  /** Départ d'une course ; `on` : l'économie vient de s'activer. */
+  raceStart(on: boolean): void {
+    if (on) this.answered = false; // nouvelle situation : le bouton de retour est de nouveau proposé
+    this.noting = on;
+    this.refresh();
+  }
+
+  endNote(): void {
+    this.noting = false;
+    this.refresh();
+  }
+
   /** À appeler quand l'écran change (menus ↔ course). */
   refresh(): void {
     const b = this.battery;
-    const show = b !== null && this.host.calm() && shouldOfferEco(b, this.host.eco, this.answered);
-    if (show && b) this.text.textContent = t('eco.ask', { n: Math.round(b.level * 100) });
-    this.el.classList.toggle('hidden', !show);
+    const { eco, auto, decided } = this.host;
+    const ask = b !== null && this.host.calm() && (auto ? !this.answered : shouldOfferEco(b, eco, this.answered || decided));
+    const note = this.noting && !ask;
+    if (b && (ask || note)) {
+      this.text.textContent = t(note ? 'eco.note' : auto ? 'eco.auto' : 'eco.ask', { n: Math.round(b.level * 100) });
+      this.yes.textContent = t(auto ? 'eco.keep' : 'eco.yes');
+      this.no.textContent = t(auto ? 'eco.off' : 'eco.no');
+    }
+    this.el.classList.toggle('note', note);
+    this.el.classList.toggle('hidden', !ask && !note);
   }
 
-  private button(label: string, cls: string, yes: boolean): HTMLElement {
+  private button(cls: string, yes: boolean): HTMLElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = cls;
-    b.textContent = label;
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       this.answered = true;
-      if (yes) this.host.enable();
+      // « Garder » laisse l'économie automatique : elle s'arrêtera une fois l'appareil rebranché.
+      if (!yes || !this.host.auto) this.host.choose(yes);
       this.refresh();
     });
     return b;
