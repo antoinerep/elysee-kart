@@ -24,7 +24,8 @@ import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState } from '..
 import * as P from '../physics/tuning';
 import * as A from './aiTuning';
 import { allied, alliedIds, opponentsAhead } from '../core/teams';
-import { getHazards, truced } from '../items/hazards';
+import { getHazards, suitcaseCode, truced } from '../items/hazards';
+import { SUITCASE_WARN } from '../items/suitcase';
 import { COALITION_RADIUS } from '../items/itemTuning';
 import { applyDazzle, POWER_TACTICS, type TacticState } from './powerTactics';
 import { createRng } from './rng';
@@ -82,7 +83,7 @@ export interface BotGlideStats {
 }
 
 /** Objets utiles en l'air : protections, tirs guidés, objets de zone. Boosts, pièges et tirs droits attendent le sol. */
-const AIR_ITEMS: readonly ItemKind[] = ['bouclier', 'langueDeBois', 'sondageGuide', 'tripleSondage', 'censure', 'greve', 'referendum'];
+const AIR_ITEMS: readonly ItemKind[] = ['bouclier', 'langueDeBois', 'sondageGuide', 'tripleSondage', 'censure', 'greve', 'referendum', 'revolution'];
 /** Signatures utiles en l'air : zone ou défense. */
 const AIR_SIGNATURES: readonly string[] = ['retailleau', 'melenchon', 'glucksmann', 'merkel'];
 
@@ -1312,6 +1313,7 @@ class BotDriver implements BotBrain {
       }
       case 'bouclier': {
         if (racer.shieldTime > 0) return 0;
+        if (tactical && this.cageComing(racer, ctx)) return 1;
         const maxHold = A.AI_SHIELD_MAX_HOLD * (tactical && (racer.rank <= 2 || style === 'defense') ? 3 : 1);
         if (held > maxHold) return 1;
         return this.projectileThreat(racer, ctx) ? 1 : 0;
@@ -1340,7 +1342,7 @@ class BotDriver implements BotBrain {
       case 'langueDeBois': {
         // Comme le bouclier : dès qu'un tir arrive (il sera renvoyé), sinon au bout d'un moment.
         const maxHold = A.AI_SHIELD_MAX_HOLD * (tactical && (racer.rank <= 2 || style === 'defense') ? 3 : 1);
-        return held > maxHold || this.projectileThreat(racer, ctx) ? 1 : 0;
+        return held > maxHold || this.projectileThreat(racer, ctx) || (tactical && this.cageComing(racer, ctx)) ? 1 : 0;
       }
       case 'promesse': {
         // Fausse boîte posée derrière : utile si quelqu'un suit ; en tête (tactique), on attend un poursuivant.
@@ -1356,6 +1358,11 @@ class BotDriver implements BotBrain {
         return opponentsAhead(ctx.racers, racer) >= 2 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
       case 'greve':
         return opponentsAhead(ctx.racers, racer) >= 1 || held > A.AI_ITEM_MAX_HOLD * 2 ? 1 : 0;
+      case 'revolution': {
+        // Dès que deux karts peuvent être mis en cage ; sinon, au bout d'un moment, un seul suffit.
+        const n = getHazards(ctx.track)?.revolutionTargets?.(ctx.racers.indexOf(racer)) ?? 0;
+        return n >= 2 || (n === 1 && held > A.AI_ITEM_MAX_HOLD) ? 1 : 0;
+      }
       case 'remaniement':
         // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
         return (!racer.kart.airborne && !racer.kart.boosting) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
@@ -1400,6 +1407,11 @@ class BotDriver implements BotBrain {
       if (Math.abs(dx * -fz + dz * fx) < A.AI_DOUANE_FOLLOW_HALF_WIDTH) return true;
     }
     return false;
+  }
+
+  /** Révolution annoncée au-dessus de ce kart : une protection l'arrête encore. */
+  private cageComing(racer: RacerState, ctx: RaceContext): boolean {
+    return suitcaseCode(ctx.track, ctx.racers.indexOf(racer)) === SUITCASE_WARN;
   }
 
   /** Un projectile adverse vise ce kart ou fonce vers lui à < AI_SHIELD_THREAT_DIST. */

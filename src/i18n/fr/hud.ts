@@ -11,6 +11,8 @@ export default {
   'hud.odds': '2 chances sur 3',
   'hud.oddsSure': "Cette fois, c'est sûr !",
   'hud.caged': 'En cage ! Sortie dans {n} s',
+  'hud.revWarn': 'Révolution ! {s} en cage',
+  'hud.revWhy': 'Tu es dans le premier tiers de la course',
   'hud.sigButton': 'bouton SIGNATURE',
   'hud.wrongWay': 'SENS INVERSE !',
   'hud.resetHint': '<kbd>{key}</kbd> : se replacer',

@@ -52,6 +52,9 @@ html.pad-ui .menu-hint:has(kbd)::after { content: var(--pad-hint); font-size: 13
 #hud:has(> .hud-race.caged) :is(.mk-item:not(.baton), .mk-sig) { opacity: 0.4; filter: grayscale(1); }
 #hud .hud-cage { position: absolute; top: max(15%, 112px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 2px 16px; border-radius: 14px; border: 3px solid #ffc62e; background: rgba(16, 19, 42, 0.72); color: #fff; font: italic 900 clamp(16px, 3vh, 26px)/1.1 system-ui, sans-serif; white-space: nowrap; }
 #hud .hud-cage.hidden { display: none; }
+#hud .hud-cage.warn { flex-direction: column; gap: 1px; padding: 5px 16px; border-color: #ff2f7a; }
+html.mk-mobile #hud .hud-cage.warn { font-size: 14px; padding: 3px 10px; }
+#hud .hud-cage small { font-size: 0.68em; font-style: normal; font-weight: 700; }
 #hud .hud-cage b { font-size: 2em; color: #ffd23f; min-width: 0.7em; text-align: center; }
 #hud .hud-race.split .hud-cage { top: 34%; font-size: 15px; padding: 1px 10px; }
 /* Classement : sous le bloc chrono (qui s'allonge avec l'écart du tour et la pastille record). */

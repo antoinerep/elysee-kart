@@ -129,7 +129,7 @@ describe('objets à 12', () => {
         s += row[i];
         m += row[i] * r;
       });
-      v += (w[i] / total) * (m / s);
+      if (s > 0) v += (w[i] / total) * (m / s); // Révolution : hors de la table (tirage à part)
     });
     return v;
   };

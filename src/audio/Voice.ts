@@ -695,6 +695,7 @@ export class VoiceEngine {
           else if (/remaniement/i.test(label)) this.announce('remaniement');
           else if (/remontada/i.test(label)) this.announce('fusee');
           else if (/immunité/i.test(label)) this.announce('etoile');
+          else if (/révolution/i.test(label) && ge.count) this.announce('revolution');
         } else if (/censure/i.test(label) && this.rankOf(me) === 1) this.announce('censureIncoming');
         break;
       case 'boost':
@@ -702,7 +703,9 @@ export class VoiceEngine {
         else if (ge.racerId === me && ge.power === 'valise') this.announce('jackpot');
         break;
       case 'cage':
-        if (ge.racerId === me && ge.count === 1) this.announce('cage');
+        if (ge.racerId !== me) break;
+        if (ge.count === 2) this.announce('revolutionCage');
+        else if (ge.count === 1 && ge.power !== 'revolution') this.announce('cage');
         break;
       case 'lap':
         if (ge.racerId === me) {
