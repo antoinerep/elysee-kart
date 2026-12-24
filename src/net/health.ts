@@ -54,6 +54,11 @@ export class LagMonitor {
     this.frames = this.late = this.bad = this.good = 0;
   }
 
+  /** Cause de la dernière seconde mesurée, sans attendre qu'elle dure. */
+  get last(): LagCause {
+    return this.candidate;
+  }
+
   /** Toutes les secondes. Renvoie vrai si la cause affichée change. */
   second(l: LinkSample): boolean {
     const now = this.classify(l);

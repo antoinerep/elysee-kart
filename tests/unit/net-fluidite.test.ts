@@ -31,6 +31,16 @@ describe('le kart de l’invité avance sans à-coup', () => {
     expect(r.queue).toBeLessThan(name === 'relais' ? 12 : 6);
   });
 
+  it.each([
+    ['relais → direct', 'relais', 'Wi-Fi ordinaire'],
+    ['direct → relais', 'Wi-Fi ordinaire', 'relais'],
+  ])('%s en pleine course : aucun saut, ni pour lui ni pour les autres', (_n, a, b) => {
+    const r = simulate(profile(a), { track: () => ringTrack(90), seed: 1, seconds: 30, change: { at: 10, to: profile(b) } });
+    expect(r.snaps).toBe(0);
+    expect(r.maxJerk).toBeLessThan(0.5);
+    expect(r.otherMaxJerk).toBeLessThan(2); // 2,5 à 3,4 m avant
+  });
+
   it('blocages du Wi-Fi : les autres karts ne se figent presque plus', () => {
     expect(ring('Wi-Fi à rafales', 2).frozen).toBeLessThan(150); // ms par minute
   });

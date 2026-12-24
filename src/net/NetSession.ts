@@ -41,7 +41,8 @@ import { humanColor, teamHumanColor } from '../core/humans';
 import { teamScore } from '../core/teams';
 import { provisionalLine, TEAM_LOBBY_TEXTS } from '../ui/teamTexts';
 import { isAssisted } from '../ui/a11yPrefs';
-import type { NetTransport } from './transport';
+import type { NetTransport, PeerPath } from './transport';
+import { RaceReport } from './report';
 import { LagMonitor, devicePower, parsePower, type DevicePower } from './health';
 import { shouldUseMobile } from '../mobile/detect';
 import { roomId } from './roomCode';
@@ -381,7 +382,10 @@ export class NetSession {
       this.sendHello(null);
     }
     this.timer = setInterval(() => this.tick(), 250);
-    this.game.onNetFrame = (ms, budget) => this.lag.frame(ms, budget);
+    this.game.onNetFrame = (ms, budget) => {
+      this.lag.frame(ms, budget);
+      this.report?.frame(ms);
+    };
     window.addEventListener('keydown', this.emoteKeys);
   }
 
@@ -395,6 +399,8 @@ export class NetSession {
 
   /** Origine du lag en course ('' = aucun) ; mesurée une fois par seconde. */
   readonly lag = new LagMonitor();
+  /** Mesures de la dernière course en ligne de ce poste (null = aucune). */
+  report: RaceReport | null = null;
   private lagAt = 0;
   private lagTick = -1;
   private hostSaysSlow = false;
@@ -405,20 +411,24 @@ export class NetSession {
     this.lagAt = now;
     const d = this.driver;
     if (!d || !this.inRaceLocal || d.freeze.frozen || !d.debug.started || dt > NET_STALL_MIN + 1) {
+      this.report?.idle();
       this.lag.reset();
       this.lagTick = -1;
       return;
     }
     const tick = d.debug.hostTick ?? -1;
     const t = this.transport;
-    const changed = this.lag.second({
+    const sample = {
       rtt: this.isHost ? this.maxRtt(true) : this.hostRtt(),
       jitter: d.debug.jitter ?? 0,
       hostRate: this.isHost || this.lagTick < 0 ? -1 : ((tick - this.lagTick) * FIXED_DT * NET_TICK_STEPS) / dt,
       hostSaysSlow: this.hostSaysSlow,
       relayed: !this.isHost && this.relayed,
       clogged: this.isHost ? this.state.players.some((p) => !p.host && t.clogged?.(p.id)) : (t.clogged?.(this.hostPeer) ?? false),
-    });
+    };
+    const changed = this.lag.second(sample);
+    if (this.game.race.phase !== 'racing') this.report?.idle(); // feux, arrivée
+    else this.report?.second({ dt, rtt: sample.rtt, jitter: sample.jitter, path: this.worstPath, cause: this.lag.last }, d.debug);
     this.lagTick = tick;
     if (!changed) return;
     this.addLog(`Lag : ${this.lag.cause || 'terminé'}`);
@@ -455,6 +465,19 @@ export class NetSession {
     else this.onState(this.state);
     // L'hôte nous a peut-être retirés pendant la coupure : on se représente (sans effet sinon).
     if (!this.isHost && this.inRaceLocal && id === this.hostPeer) this.sendHello(id);
+  }
+
+  /** Chemin suivi vers l'hôte, ou le moins bon des chemins vers les invités. */
+  private get worstPath(): PeerPath {
+    const path = (id: string): PeerPath => this.transport.path?.(id) ?? 'direct';
+    if (!this.isHost) return path(this.hostPeer);
+    let worst: PeerPath = 'direct';
+    for (const p of this.state.players) {
+      if (p.host) continue;
+      const x = path(p.id);
+      if (x === 'relay' || (x === 'turn' && worst === 'direct')) worst = x;
+    }
+    return worst;
   }
 
   /** Ce poste passe-t-il par le relais (invité), ou l'un de ses invités (hôte) ? */
@@ -536,11 +559,17 @@ export class NetSession {
       return;
     }
     if (type === MSG_INPUT) {
-      if (this.isHost && this.driver instanceof HostRaceDriver && !this.driver.onInput(id, data)) this.malformed(id);
+      if (this.isHost && this.driver instanceof HostRaceDriver) {
+        this.report?.packet(id, this.now());
+        if (!this.driver.onInput(id, data)) this.malformed(id);
+      }
       return;
     }
     if (type === MSG_SNAPSHOT) {
-      if (!this.isHost && id === this.hostPeer && this.driver instanceof ClientRaceDriver) this.driver.onSnapshot(data);
+      if (!this.isHost && id === this.hostPeer && this.driver instanceof ClientRaceDriver) {
+        this.report?.packet(id, this.now());
+        this.driver.onSnapshot(data);
+      }
       return;
     }
     if (type === MSG_JSON) {
@@ -1089,6 +1118,7 @@ export class NetSession {
         const d = new HostRaceDriver(race, slots, link, startAt, this.game.createBotBrain);
         d.onIdle = (id, left) => this.idle(id, left);
         this.driver = d;
+        this.report = new RaceReport(true);
         return d;
       },
       localCount,
@@ -1528,6 +1558,7 @@ export class NetSession {
         if (Array.isArray(poses)) d.applyPoses(poses);
         if (now) d.joinAt(now.time, now.fin);
         this.driver = d;
+        this.report = new RaceReport(false);
         return d;
       },
       local,
