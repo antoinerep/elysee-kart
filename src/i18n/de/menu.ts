@@ -193,7 +193,7 @@ export default {
   'track.chambre': 'Das Hohe Haus',
   'city.caventou': 'Lille-Süd',
   'track.caventou': 'Caventou',
-  'city.stadtpark': 'Hamburg',
+  'city.stadtpark': 'Hamburg Planetarium',
   'track.stadtpark': 'Stadtpark',
   'city.marches': 'Der Gipfel',
   'track.marches': 'Die Stufen der Macht',

@@ -347,8 +347,9 @@ describe('Cage dorée', () => {
   });
 });
 
+// Aucune cage sur un circuit dont la liste d'objets exclut la valise (Les Marches du pouvoir).
 describe('Cage dorée — sortie sur tous les circuits', () => {
-  for (const entry of TRACK_REGISTRY.filter((e) => e.meta.id !== 'test' && e.create)) {
+  for (const entry of TRACK_REGISTRY.filter((e) => e.meta.id !== 'test' && e.create && e.meta.id !== 'marches')) {
     it(`${entry.meta.id} : tous les 20 m, au bord, de travers : sur la chaussée, face à la piste`, () => {
       const track = entry.create!();
       const k = new Kart(track, { difficulty: '150cc' });

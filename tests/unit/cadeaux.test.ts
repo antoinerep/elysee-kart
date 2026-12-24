@@ -182,7 +182,7 @@ describe('Fusée Remontada', () => {
 
 describe('Fusée — tous les circuits, départ de partout', () => {
   for (const e of TRACK_REGISTRY) {
-    if (!e.create) continue;
+    if (!e.create || e.meta.id === 'marches') continue; // circuit sans Fusée : Les Marches du pouvoir
     it(`${e.meta.id} : dans les murs, jamais lâchée en virage serré ni au-dessus du vide, la suite se conduit`, () => {
       const track = e.create!();
       const smp = getTrackSampler(track);

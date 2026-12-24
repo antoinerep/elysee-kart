@@ -34,7 +34,7 @@ const tAt = (x: number, z: number): number => track.project(new THREE.Vector3(x,
 
 describe('Stadtpark — plan', () => {
   it('meta, registre, thème, hors Grands Prix', () => {
-    expect(meta).toMatchObject({ id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg', country: 'DE' });
+    expect(meta).toMatchObject({ id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg Parc Planétarium', country: 'DE' });
     expect(getTrackEntry('stadtpark')?.create).toBeTruthy();
     expect(themeForTrack('stadtpark')).toBe('hamburg');
     expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('stadtpark'))).toBe(false);

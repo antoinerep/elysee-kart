@@ -252,7 +252,8 @@ html.mk-mobile .char-keys { display: none; }
 .track-list { grid-template-columns: repeat(var(--track-cols, 4), minmax(0, 1fr)); gap: clamp(5px, 1dvh, 10px); padding: clamp(2px, 0.6dvh, 6px); }
 .track-card { min-width: 0; }
 .track-soon { font-size: 11px; }
-.track-card { padding: clamp(5px, 1.3dvh, 12px); }
+.track-card { padding: clamp(5px, 1.3dvh, 12px) 4px; }
+.track-list .track-city { font-size: 15px; line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; } /* neuf cartes par ligne : le plus long nom tient */
 .track-rec { font-size: 12px; line-height: 1.35; margin-top: clamp(2px, 0.6dvh, 6px); color: #ffd23f; opacity: 0.9; }
 .diff-card { padding: clamp(4px, 1dvh, 8px) 10px; }
 
@@ -285,7 +286,7 @@ html.mk-mobile .char-keys { display: none; }
   .track-rec { font-size: 10px; line-height: 1.2; margin-top: 1px; }
   .track-rec > div { display: inline; }
   .track-rec > div + div::before { content: ' · '; }
-  .track-city { font-size: clamp(10px, 1.42vw, 14px); line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; } /* nom entier, sur deux lignes au besoin */
+  .track-list .track-city { font-size: clamp(10px, 1.42vw, 14px); line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; } /* nom entier, sur deux lignes au besoin */
   .track-list .track-card { display: flex; flex-direction: column; justify-content: center; }
   .track-card { padding: 3px; min-width: 0; }
   .track-rec, .track-soon { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -318,6 +319,8 @@ html.mk-mobile .char-keys { display: none; }
   html.mk-mobile .diff-card .dc-title { font-size: 12.5px; }
   .diff-card .dc-tag { display: none; }
   .track-rec { font-size: 8px; letter-spacing: -0.05em; }
+  .track-list .track-city { font-size: 9px; letter-spacing: -0.05em; }
+  .track-list .track-hard { font-size: 7px; }
   /* Rangées courtes côte à côte ; leurs valeurs se passent d'intitulé. */
   .menu-box:has(> .go-btn):not(.char-box) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 14px; }
   .menu-box:has(> .go-btn) > :is(.track-list, .gp-cups) { flex: 1 0 100%; box-sizing: border-box; }

@@ -193,7 +193,7 @@ export default {
   'track.chambre': 'La Chambre',
   'city.caventou': 'Lille-Sud',
   'track.caventou': 'Caventou',
-  'city.stadtpark': 'Hambourg',
+  'city.stadtpark': 'Hambourg Parc Planétarium',
   'track.stadtpark': 'Stadtpark',
   'city.marches': 'Le Sommet',
   'track.marches': 'Les Marches du pouvoir',

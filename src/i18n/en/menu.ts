@@ -195,7 +195,7 @@ export default {
   'track.chambre': 'The Chamber',
   'city.caventou': 'South Lille',
   'track.caventou': 'Caventou',
-  'city.stadtpark': 'Hamburg',
+  'city.stadtpark': 'Hamburg Planetarium',
   'track.stadtpark': 'Stadtpark',
   'city.marches': 'The Summit',
   'track.marches': 'The Steps of Power',
