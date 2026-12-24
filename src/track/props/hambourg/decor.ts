@@ -902,7 +902,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   town.castShadow = true;
   town.receiveShadow = true;
   track.decor.add(town);
-  splitIntoSectors(town, 200);
+  splitIntoSectors(town, 400);
 
   const mat = track.materials.structure;
   const propsGeo = kit.build();
