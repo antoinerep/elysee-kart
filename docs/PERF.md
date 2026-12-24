@@ -545,13 +545,50 @@ Chrome 1280×720, qualité Haute, 8 karts en peloton, 12 points par tour. En Moy
 | Berlin | 26,2 % | 8,6 % | 7,1 % | −2 % | 6,6 → 5,9 |
 | À deux joueurs | 12 à 17 % | 4 à 8 % | 4 à 6 % | 0 à −3 % | une seule passe pour les deux vues |
 
-- Plus de la moitié de cette passe vient des karts, sauf à Monistrol (40 %) : ils sont dans la zone, on n'y touche pas.
+- Plus de la moitié de cette passe vient des karts, sauf à Monistrol (40 %) : ils sont dans la zone, le tri n'y peut rien (voir « Ombres des karts : silhouettes allégées »).
 - Cause à Monistrol : `broadleaf`, `pines` et `rocks` couvrent tout le circuit en un InstancedMesh chacun, donc toujours dessinés en entier, souvent sans un seul arbre dans la zone.
 - `src/render/ShadowCull.ts` : avant la passe, on s'arrête au dernier exemplaire qui touche la zone ; aucun, aucun appel. Branché par `Game` au départ de chaque course, sur tout InstancedMesh qui projette une ombre et ne règle pas déjà sa passe. Environ 10 µs par image à Monistrol (722 exemplaires, Mac), sans allocation.
 - Image identique : 0 pixel d'écart sur 543 vues (11 circuits ou variantes, deux joueurs, démo des menus ; vols, vues arrière et caméras libres compris), et entre ancienne et nouvelle version sur 7 captures.
 - Laissé de côté, sous 10 % en moyenne : maillages fusionnés (`parisProps`, `structures`, `props`), dont la plage enjambe des cases hors zone. Au départ de Paris, cela pèse encore 14 à 16 % : à voir dans `cullByRange` (boîtes au lieu de sphères, plage coupée en deux).
 - Ranger les arbres dans l'ordre du circuit rendrait le tri plus efficace : un arbre utile en fin de liste fait dessiner tous les précédents.
 - Non mesuré : temps GPU, vrai téléphone.
+
+# Ombres des karts : silhouettes allégées (24/12/2026)
+
+Chrome 1280×720, qualité Haute, 8 karts en peloton, moyenne de 12 points par tour, scène figée, un passage par version. Deux grilles :
+« simple » (bardella, macron, lepen, attal, melenchon, merkel, zemmour, riner ; à deux joueurs, roussel remplace riner) et
+« détaillée » (bardella, tondelier, durif, jmlepen, hollande, bove, washington, philippe ; à deux, roussel remplace philippe).
+
+Triangles des 8 karts dans la passe d'ombres, en un seul appel (roues, visage et voile n'y ont jamais été) :
+
+| | Caisse et accessoires | Corps du pilote | Tête | Total |
+|---|---|---|---|---|
+| Grille simple | 4 424 → 2 438 | 3 374 → 1 904 | 8 254 → 1 400 | 16 052 → 5 742 (−64 %) |
+| Grille détaillée | 12 380 → 5 766 | 3 602 → 1 810 | 8 984 → 1 764 | 24 966 → 9 340 (−63 %) |
+
+Triangles affichés, ombres comprises, grille simple puis détaillée :
+
+| | Passe d'ombres | Total affiché | Gain |
+|---|---|---|---|
+| Paris | 25,5k → 15,2k ; 34,4k → 18,8k | 148k → 137k ; 164k → 149k | 7,0 % ; 9,5 % |
+| Paris, grève | 32,7k → 22,4k ; 41,6k → 26,0k | 188k → 178k ; 207k → 191k | 5,5 % ; 7,6 % |
+| Monistrol, conscrits | 32,7k → 22,4k ; 41,6k → 26,0k | 173k → 162k ; 192k → 176k | 6,0 % ; 8,2 % |
+| Berlin | 28,5k → 18,2k ; 37,5k → 21,8k | 120k → 109k ; 139k → 123k | 8,6 % ; 11,3 % |
+| Paris, deux joueurs | 28,7k → 18,3k ; 37,5k → 22,1k | 290k → 280k ; 319k → 303k | 3,6 % ; 4,8 % |
+
+- À deux, le gain passe sous 5 % : une seule passe d'ombres sert aux deux vues, qui comptent chacune leurs triangles.
+- Appels inchangés. Préparation d'une image : 0,3 à 0,5 ms avant comme après (horloge au dixième) ; aucun gain mesurable.
+- `ShadowShape.ts` : bloc par bloc, enveloppe convexe à 3,4 cm près (un texel = 3,6 cm) ; petits blocs et blocs noyés dans un plus gros retirés.
+- `KartBatch` range ces silhouettes dans le tampon des caisses et n'échange que les plages dessinées, le temps de la passe d'ombres. Les
+  matrices sont communes : l'ombre suit sauts, figures et tête. Il s'appuie sur `_multiDrawStarts` et `_multiDrawCounts`, privés dans three
+  r187 : `tests/unit/kart-batch.test.ts` le vérifie, à revoir si three est mis à jour.
+- Forme : `tests/unit/shadow-shape.test.ts` compare les ombres des 38 pilotes et de 5 karts de l'Atelier sous 6 directions. Au plus 10 % des
+  texels changent, presque tous sur le bord ; moins de 1,5 % disparaissent à plus d'un texel. L'ombre de la tête perd un trou de lumière,
+  dû au visage qui ne projette rien.
+- Kart estompé : il dessine toujours lui-même son ombre complète (3 appels, comme avant).
+- Coût : premier départ avec des pilotes nouveaux, environ 35 ms de plus (médiane 479 → 516 ms ; processeur ralenti 4 fois : 1 816 → 1 940 ms).
+  Rejouer avec les mêmes : pas d'écart net, les silhouettes sont gardées avec les géométries des pilotes.
+- Non mesuré : temps GPU, vrai téléphone, Safari.
 
 # Mémoire du circuit affiché (24/12/2026)
 
