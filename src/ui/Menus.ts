@@ -300,6 +300,8 @@ export class Menus {
   private readonly ghostButtons: HTMLElement[] = [];
 
   onStart: ((sel: MenuSelection) => void) | null = null;
+  /** Circuit sélectionné sur l'écran des circuits (préchargement). */
+  onTrackChange: ((trackId: string) => void) | null = null;
   /** En ligne (src/net) — « À plusieurs » → « En ligne ». */
   onOnline: (() => void) | null = null;
   /** Écran « Commandes » (réattribution des touches) — Options. */
@@ -882,6 +884,7 @@ export class Menus {
       this.recConfirm = false;
       this.renderRecords();
     }
+    if (s === 'track') this.onTrackChange?.(this.tracks[this.trackSel]?.id ?? '');
     this.onScreenChange?.(s);
   }
 
@@ -1314,6 +1317,7 @@ export class Menus {
     this.trackCards.forEach((c, j) => c.classList.toggle('selected', j === i));
     this.refreshConj();
     this.refreshVariants();
+    if (this.screen === 'track') this.onTrackChange?.(this.tracks[i]?.id ?? '');
   }
 
   /** Variantes (agent-track-artist) — variante retenue pour un circuit (mémorisée, sinon Normal). */

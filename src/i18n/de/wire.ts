@@ -64,6 +64,8 @@ export const wire: Readonly<Record<string, string>> = {
   'Invité accepté : {name}': 'Gast aufgenommen: {name}',
   'Invité revenu : {name}': 'Gast wieder da: {name}',
   'Salon public « {name} »': 'Öffentlicher Raum „{name}“',
+  'Départ sans attendre la ville de tous les postes': 'Start ohne auf alle Strecken-Downloads zu warten',
+  'Départ en attente : ville en cours de téléchargement': 'Start wartet: Strecke wird noch geladen',
   'Nouvelle course (relance par l’hôte)': 'Neues Rennen (vom Host gestartet)',
   'Hôte joint : état du salon reçu ({n} joueur·s)': 'Host erreicht: Raumstatus empfangen ({n} Spieler)',
   'Hôte muet depuis {s} s, liaison ouverte : attente': 'Host seit {s} s still, Verbindung offen: warten',

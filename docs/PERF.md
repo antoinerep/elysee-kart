@@ -399,3 +399,41 @@ Un kart estompé redessine son visage lui-même : +1, comme ses autres pièces.
   200 pixels sur 921 600 diffèrent, sans que cela se voie.
 - Temps de préparation d'une image, processeur ×4, 5 paires alternées : solo 1,06 → 0,95 ms, deux joueurs 1,99 → 1,73 ms.
   Sur le Mac sans ralentissement, aucun gain mesurable, ni processeur ni GPU. Vrai téléphone : non mesuré.
+
+# Ouverture du jeu : un fichier par ville, le reste à la demande (24/12/2026)
+
+## Mesure
+Chrome, 844×390 tactile, première visite, serveur local gzip sous `/elysee-kart/`, `navigator.webdriver` masqué (vrai
+comportement des joueurs), médiane de 3. « Lent » : 1,6 Mbit/s, 150 ms, processeur ×4. Titre cliquable = « Jouer »
+reçoit réellement le clic. Course = de « Lancer » aux premières images du circuit (décompte ensuite).
+
+| | avant | après |
+|---|---|---|
+| Téléchargé avant le titre (compressé) | 1 103 Ko | 546 Ko |
+| Titre cliquable, lent | 7,2 s | 4,2 s |
+| Titre cliquable, sans ralentissement | 0,39 s | 0,33 s |
+| Lancer Berlin, ville préchargée, lent | 1,6 s | 1,6 s |
+| Lancer Lyon dès l'apparition du titre, rien de préchargé, lent | 1,8 s | 2,8 s |
+
+Le navigateur attend surtout le réseau : le temps d'exécution avant le titre (tâches longues) ne baisse que de 1,2 à 0,9 s.
+
+## Découpage (compressé)
+- 13 villes : 16 à 55 Ko chacune, plus `decors` (32 Ko, commun) ; fiches du menu à part (`track/cityMeta.ts`).
+- `raceKit` (bots, objets : 46 Ko + 10 Ko partagés avec la Bataille) : demandé dès que le titre répond, attendu avant toute course ;
+  la démo du menu roule d'ici là avec les suppléants de `fallbacks.ts`.
+- En ligne 42 Ko, Bataille 12 Ko, Atelier 7 Ko : à la première ouverture.
+- `three` (153 Ko), `circuit` et les villes gardent leur nom de fichier quand seul le reste du code change.
+- Restent dans le premier téléchargement, trop liés au HUD, aux menus ou à `RaceManager` pour leur poids : Conjugaison,
+  Grand Prix, tutoriel, fantômes, replay, audio. Les textes anglais et allemands étaient déjà séparés ; le français
+  (29 Ko) reste, c'est la langue de repli.
+
+## Règles
+- `TrackEntry.create` lève une erreur si la ville n'est pas chargée. `Game.startRace` est immédiat quand tout est là, sinon
+  renvoie une promesse (faux : échec, ou joueur parti ailleurs).
+- Navigateur piloté (`navigator.webdriver`) : tout est chargé avant que `__game` n'apparaisse, pour que les tests
+  restent synchrones. `?alademande=1` garde le vrai chargement (`tests/e2e/chargement.spec.ts`). Vitest charge les villes en important le registre.
+- Échec : 3 essais en 2 s, puis « Recharger le jeu » / « Fermer », menu toujours utilisable. Avant le titre, même bouton dans `index.html`.
+- Service worker : enregistré 2 s après le titre, deux fichiers à la fois ; un cache par version, celui de la précédente gardé
+  pour les onglets encore ouverts, installation refusée si la page en ligne n'est pas celle de sa version.
+- En ligne : le salon précharge sa ville ; l'hôte attend au plus `NET_CITY_WAIT` (20 s). L'invité l'annonce avec l'ancien
+  message `ready` (`v` vrai ou faux), que les versions précédentes ignorent ; un poste muet est réputé prêt.

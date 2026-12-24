@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { BER, distToPolyline, filterTriangles } from '../props/berlin/kit';
@@ -37,7 +37,7 @@ import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 
-export const meta: TrackMeta = { id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' };
+export const meta = cityMeta('berlin');
 
 export const BERLIN_ROAD_HALF_WIDTH = 9;
 export const BERLIN_WALL_HALF_WIDTH = 14;

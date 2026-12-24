@@ -634,6 +634,8 @@ export const NET_STALL_MIN = 1;
 export const NET_HOST_GRACE = 20;
 /** Invité disparu puis revenu dans la même course : il reprend son kart au stagiaire pendant NET_RESUME_MAX s. */
 export const NET_RESUME_MAX = 60;
+/** L'hôte attend au plus NET_CITY_WAIT s les postes qui téléchargent encore la ville, puis lance la course sans eux. */
+export const NET_CITY_WAIT = 20;
 /** Départ synchronisé : feux lancés NET_START_DELAY s après l'ordre de l'hôte (horloge de l'hôte). */
 export const NET_START_DELAY = 2;
 /** Ping : période (s), seuils d'affichage (ms). */

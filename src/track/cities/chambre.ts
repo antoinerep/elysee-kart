@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import type { GroundHit, TrackCreateOptions, TrackProjection } from '../../core/types';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import type { ShortcutPadSpec } from '../shortcutPads';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
@@ -23,7 +23,7 @@ import { CH } from '../props/chambre/kit';
 import { skinTrack } from '../props/chambre/skin';
 import { BOOK_RAMP, BED, CHAMBRE_POINTS, DESK, FLOOR_Z, FLY_FOOT_X, FLY_RESPAWN_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP, NARROW, PILLARS, PILLOW, RUG_TURN_Z, SECRET, SHELF_Y } from '../props/chambre/layout';
 
-export const meta: TrackMeta = { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7' };
+export const meta = cityMeta('chambre');
 
 export const CHAMBRE_ROAD_HALF_WIDTH = 8;
 export const CHAMBRE_WALL_HALF_WIDTH = 11;

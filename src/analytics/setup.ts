@@ -22,13 +22,16 @@ export interface AnalyticsDebug {
 }
 
 export interface AnalyticsUi {
+  /** À appeler une fois le salon en ligne chargé, avant de s'en servir. */
+  watchLobby(lobby: LobbyUI): void;
   banner: ConsentBanner | null;
   debug(): AnalyticsDebug;
 }
 
-export function setupAnalytics(game: Game, lobby: LobbyUI, opts: { mobile: boolean }): AnalyticsUi {
+export function setupAnalytics(game: Game, opts: { mobile: boolean }): AnalyticsUi {
   const ui: AnalyticsUi = {
     banner: null,
+    watchLobby: () => {},
     debug: () => ({
       enabled: analytics.enabled,
       id: analytics.id,
@@ -72,25 +75,27 @@ export function setupAnalytics(game: Game, lobby: LobbyUI, opts: { mobile: boole
     },
     true,
   );
-  const create = lobby.create.bind(lobby);
-  lobby.create = async () => {
-    await create();
-    if (lobby.session?.isHost) track('online_room_create');
-  };
-  const join = lobby.join.bind(lobby);
-  lobby.join = async (raw: string) => {
-    const how = via;
-    via = 'code';
-    const had = lobby.session;
-    await join(raw);
-    if (!had && lobby.session && !lobby.session.isHost) track('online_join', { via: how });
-  };
-  const joinFromUrl = lobby.joinFromUrl.bind(lobby);
-  lobby.joinFromUrl = async () => {
-    via = 'link';
-    const ok = await joinFromUrl();
-    if (!ok) via = 'code';
-    return ok;
+  ui.watchLobby = (lobby) => {
+    const create = lobby.create.bind(lobby);
+    lobby.create = async () => {
+      await create();
+      if (lobby.session?.isHost) track('online_room_create');
+    };
+    const join = lobby.join.bind(lobby);
+    lobby.join = async (raw: string) => {
+      const how = via;
+      via = 'code';
+      const had = lobby.session;
+      await join(raw);
+      if (!had && lobby.session && !lobby.session.isHost) track('online_join', { via: how });
+    };
+    const joinFromUrl = lobby.joinFromUrl.bind(lobby);
+    lobby.joinFromUrl = async () => {
+      via = 'link';
+      const ok = await joinFromUrl();
+      if (!ok) via = 'code';
+      return ok;
+    };
   };
 
   if (opts.mobile) track('mobile_session');

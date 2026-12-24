@@ -3,6 +3,7 @@ import conjugaison from './en/conjugaison';
 import feedback from './en/feedback';
 import hud from './en/hud';
 import keys from './en/keys';
+import loading from './en/loading';
 import menu from './en/menu';
 import modes from './en/modes';
 import relais from './en/relais';
@@ -17,6 +18,7 @@ export const en: Messages = {
   ...feedback,
   ...hud,
   ...keys,
+  ...loading,
   ...menu,
   ...modes,
   ...relais,

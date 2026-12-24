@@ -1,6 +1,6 @@
 /**
  * Bootstrap d'Élysée Kart. Expose `window.__game` (état de debug + hooks de test Playwright).
- * Les modules d'IA et d'objets sont branchés via `import.meta.glob` (repli sur des stubs internes s'ils manquent).
+ * Villes, bots et objets, salon en ligne, Atelier et Bataille sont des morceaux chargés après l'écran titre (`core/chunks.ts`).
  */
 import { getA11yPrefs, updateA11yPrefs, type A11yPrefs } from './ui/a11yPrefs';
 import type { CvdPickerDebug } from './ui/ColorBlindPicker';
@@ -9,13 +9,14 @@ import type { ItemKind, KartInput, RacerState, TrackData } from './core/types';
 import type { Kart } from './physics/Kart';
 import type { Input } from './core/Input';
 import type { RaceManager } from './core/RaceManager';
-import type { BotBrainFactory, ItemSystemFactory } from './core/fallbacks';
 import type { AudioEngine } from './audio/AudioEngine';
 import type { BattleDebug } from './battle/BattleMode';
 import { TRACK_REGISTRY, VARIANT_LABELS, trackVariants } from './track/registry';
 import type { HazardLookup } from './ui/Minimap';
 import { registerServiceWorker, setupMobile, type MobileDebug } from './mobile';
-import { LobbyUI } from './net/LobbyUI';
+import type { LobbyUI } from './net/LobbyUI';
+import { roomFromUrl } from './net/roomCode';
+import { lazy } from './core/chunks';
 import { GHOST_URL_PARAM, decodeGhostParam, type GhostLinkResult } from './ghost/share';
 import { setupAnalytics, type AnalyticsDebug, type AnalyticsUi } from './analytics/setup';
 import type { TutorialDebug } from './tutorial/Tutorial';
@@ -37,10 +38,7 @@ import { takeCrash, watchRun } from './core/crashWatch';
 import { guardContext } from './render/contextGuard';
 import { track } from './analytics';
 
-const aiModules = import.meta.glob<{ createBotBrain?: BotBrainFactory }>('./ai/BotDriver.ts', { eager: true });
-const itemModules = import.meta.glob<{ createItemSystem?: ItemSystemFactory }>('./items/ItemSystem.ts', { eager: true });
-const createBotBrain = aiModules['./ai/BotDriver.ts']?.createBotBrain;
-const createItemSystem = itemModules['./items/ItemSystem.ts']?.createItemSystem;
+const kit = lazy(() => import('./core/raceKit'));
 const hazardModules = import.meta.glob<{ getHazards?: HazardLookup }>('./items/hazards.ts', { eager: true });
 const hazards = hazardModules['./items/hazards.ts']?.getHazards;
 
@@ -59,7 +57,8 @@ export interface GameDebugApi {
   };
   /** En ligne (src/net) : rôle, pairs, ping, octets/s, état du pilote de course ; `ui` = écran du salon. */
   readonly net: Record<string, unknown>;
-  lobby: LobbyUI;
+  /** Salon en ligne ; absent tant qu'il n'a pas été téléchargé (toujours présent pour un navigateur piloté). */
+  readonly lobby: LobbyUI;
   setRoster(base: readonly CharacterDef[], customs?: readonly CharacterDef[]): void;
   game: Game;
   /** Grand Prix (src/grandprix) : coupe, manche, général, écrans ouverts ; `finishRace()` termine la manche (tests). */
@@ -75,8 +74,8 @@ export interface GameDebugApi {
   readonly racers: RacerState[];
   /** Mode Conjugaison : question, voie, temps restant, résultats (null dans les autres modes). */
   readonly conjugaison: ConjugaisonMode | null;
-  /** Modules réellement branchés (false = stub interne). */
-  modules: { ai: boolean; items: boolean };
+  /** Bots et objets chargés (false = suppléants internes, démo du menu). */
+  readonly modules: { ai: boolean; items: boolean };
   /** Input virtuel du joueur local `player` (0 = J1 par défaut, 1 = J2 en écran partagé). */
   setVirtualInput(partial: Partial<KartInput> | null, player?: number): void;
   /** Joueurs locaux (J1 = `kart`, J2 en écran partagé) : kart, concurrent, caméra, viewport. */
@@ -85,7 +84,8 @@ export interface GameDebugApi {
   readonly split: { layout: string; pref: string; players: number; drawCalls: number; hudMessages: string };
   /** Course d'essai immédiate (sans menus ni compte à rebours), philippe 150cc + 7 bots. */
   start(): void;
-  startRace(opts?: StartRaceOptions): void;
+  /** Immédiat si la ville est chargée (`await` sinon) ; faux : ville injoignable. */
+  startRace(opts?: StartRaceOptions): void | Promise<boolean>;
   resetKart(player?: number): void;
   giveItem(racerId: number, kind: ItemKind): void;
   setSignatureCharge(racerId: number, v: number): void;
@@ -253,33 +253,45 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   milestone: e.meta.milestone,
   available: e.create !== null,
   create: e.create,
+  get loaded() {
+    return e.loaded;
+  },
+  load: () => e.load(),
   // Variantes (agent-track-artist) : Normal, Miroir + variante spéciale de la ville.
   variants: trackVariants(e.meta).map((v) => ({ id: v, label: variantName(v, VARIANT_LABELS[v]) })),
 }));
 
-const game = new Game(app, hudRoot, { tracks, createBotBrain, createItemSystem, hazards });
+const game = new Game(app, hudRoot, { tracks, kit, hazards });
 attachGlideAudio(game); // sons du vol plané
 attachOrchestraAudio(game); // orchestre de rue (Paris en grève)
 const mobile = setupMobile(game); // avant game.run() : la qualité s'applique avant la 1re compilation des matériaux
-registerServiceWorker();
-// Nouveau déploiement : si un nouveau service worker prend la main peu après le chargement (la page affichée
-// vient de l'ancien cache), on recharge une fois pour servir la nouvelle version (jamais en pleine partie).
-if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
-  const loadedAt = performance.now();
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (performance.now() - loadedAt < 15_000 && !lobby.session) location.reload();
-  });
-}
 // En ligne : écran « Salon de l'Élysée » (À plusieurs → En ligne), lien d'invitation ?room=XXXXX / #/salon/XXXXX.
-const lobby = new LobbyUI(hudRoot, game, tracks);
+// Tout le mode en ligne est téléchargé à la première ouverture.
+let lobby: LobbyUI | null = null;
+// Mesure d'audience GA4 + bandeau de consentement (inerte sans ID de mesure).
+const analyticsUi = setupAnalytics(game, { mobile: mobile.enabled });
+const lobbyChunk = lazy(async () => {
+  const { LobbyUI } = await import('./net/LobbyUI');
+  lobby = new LobbyUI(hudRoot, game, tracks);
+  analyticsUi.watchLobby(lobby); // avant joinFromUrl (événement online_join)
+  return lobby;
+});
+/** Attend le salon puis l'utilise ; un échec est affiché et le menu reste utilisable. */
+async function withLobby(use: (l: LobbyUI) => void): Promise<void> {
+  const screen = game.menus.screen;
+  const ok = lobby || (await game.gate.wait([{ loaded: false, load: () => lobbyChunk.load() }], t('load.mode'), () => game.mode === 'menu' && game.menus.screen === screen));
+  if (ok && lobby) use(lobby);
+}
+const prevOnline = game.menus.onOnline; // mesure d'audience
 game.menus.onOnline = () => {
-  lobby.returnTo = 'party';
-  lobby.show();
+  prevOnline?.();
+  void withLobby((l) => {
+    l.returnTo = 'party';
+    l.show();
+  });
 };
-game.covers.push(() => lobby.open);
-// Mesure d'audience GA4 + bandeau de consentement (inerte sans ID de mesure) — avant joinFromUrl (événement online_join).
-const analyticsUi = setupAnalytics(game, lobby, { mobile: mobile.enabled });
-void lobby.joinFromUrl();
+game.covers.push(() => !!lobby?.open);
+if (roomFromUrl(location.href)) void withLobby((l) => void l.joinFromUrl());
 // Arrêt brutal de la course précédente (souvent la mémoire d'un téléphone) : compté, avec le circuit et le mode.
 try {
   const crash = takeCrash(localStorage, Date.now());
@@ -287,15 +299,15 @@ try {
     const { trackId, variant } = parseVariantTrackId(crash.track);
     track('race_crash', { track: trackId, variant, mode: crash.mode, via: mobile.enabled ? 'mobile' : 'desktop' });
   }
-  watchRun(localStorage, () => (game.mode === 'race' && !game.race.demo ? { track: game.trackId, mode: lobby.session ? `online-${lobby.session.isHost ? 'host' : 'guest'}` : 'local' } : null));
+  watchRun(localStorage, () => (game.mode === 'race' && !game.race.demo ? { track: game.trackId, mode: lobby?.session ? `online-${lobby?.session.isHost ? 'host' : 'guest'}` : 'local' } : null));
 } catch {
   /* stockage refusé : rien à surveiller */
 }
 guardContext(game.renderer.domElement, document.body, {
   onLost: () => {
-    track('gl_lost', { via: mobile.enabled ? 'mobile' : 'desktop', mode: lobby.session ? 'online' : 'local' });
+    track('gl_lost', { via: mobile.enabled ? 'mobile' : 'desktop', mode: lobby?.session ? 'online' : 'local' });
     // En ligne, la course des autres continue : pas de pause imposée à tous.
-    if (game.mode === 'race' && !game.race.demo && !lobby.session && !game.paused) game.setPaused(true);
+    if (game.mode === 'race' && !game.race.demo && !lobby?.session && !game.paused) game.setPaused(true);
   },
 });
 
@@ -307,7 +319,7 @@ const feedback = new FeedbackLauncher(hudRoot, () => {
   const entry = tracks.find((t) => t.id === base);
   const mode = !inRace
     ? 'menu'
-    : lobby.session
+    : lobby?.session
       ? 'en ligne'
       : game.battle
         ? 'bataille'
@@ -390,13 +402,14 @@ function conjugaisonFromUrl(): void {
 }
 conjugaisonFromUrl();
 
-window.__game = {
+const api: GameDebugApi = {
   get workshop() {
     const w = game.workshop;
+    if (!w) throw new Error('game.openWorkshop()'); // pas encore téléchargé
     return {
       ...w.debug(),
       characters: customCharacterList().map((c) => ({ id: c.id, name: c.name, custom: !!c.custom })),
-      show: (id?: string | null) => game.openWorkshop(id ?? null),
+      show: (id?: string | null) => void game.openWorkshop(id ?? null),
       set: (p: Partial<CustomDriverData>) => w.setDraft(p),
       save: () => w.save(),
       code: () => customDriverToCode(w.debug().draft),
@@ -431,14 +444,16 @@ window.__game = {
     };
   },
   get net() {
-    return lobby.debug();
+    return lobby?.debug() ?? { role: 'off', open: false, publicRooms: [] };
   },
-  lobby,
+  get lobby() {
+    return lobby as LobbyUI;
+  },
   /** Tests : écran de choix et salon avec d'autres pilotes (tests/e2e/helpers/fakeDrivers.ts). Affichage seul. */
   setRoster: (base, customs) => {
     game.menus.setRoster(base);
     game.menus.setCustomCharacters(customs ?? []);
-    lobby.setRoster(base);
+    lobby?.setRoster(base);
   },
   game,
   get analytics() {
@@ -469,7 +484,9 @@ window.__game = {
   get conjugaison() {
     return game.race.conjugaison;
   },
-  modules: { ai: !!createBotBrain, items: !!createItemSystem },
+  get modules() {
+    return { ai: !!kit.value, items: !!kit.value };
+  },
   setVirtualInput: (p, player) => game.setVirtualInput(p, player ?? 0),
   get players() {
     return game.players;
@@ -572,3 +589,25 @@ window.__game = {
 };
 
 game.run();
+document.getElementById('splash')?.remove();
+
+const query = new URLSearchParams(location.search);
+if (navigator.webdriver && !query.has('alademande')) {
+  // Navigateur piloté (tests e2e) : villes et modes chargés d'avance, `__game.startRace` et l'Atelier répondent sans
+  // attente. `?alademande=1` garde le vrai chargement.
+  void Promise.all([game.loadEverything(), lobbyChunk.load()]).then(() => {
+    window.__game = api;
+  });
+} else window.__game = api;
+void game.loadKit().catch(() => undefined); // échec : redemandé au lancement de la course
+// Après l'écran titre : tout le jeu mis en cache pour jouer hors ligne (et rendre les villes immédiates).
+registerServiceWorker();
+// Sans service worker (navigation privée de certains navigateurs) : les villes une à une, en tâche de fond.
+if (!('serviceWorker' in navigator)) {
+  void game.loadKit().then(async () => {
+    for (const e of TRACK_REGISTRY) {
+      await new Promise((r) => setTimeout(r, 1000));
+      await e.load();
+    }
+  }).catch(() => undefined);
+}

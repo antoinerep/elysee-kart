@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import type { GroundHit, TrackCreateOptions, TrackData, TrackProjection } from '../../core/types';
 import { KART_RADIUS } from '../../physics/tuning';
-import type { TrackMeta } from '../registry';
+import { cityMeta } from '../cityMeta';
 import { buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
@@ -30,14 +30,7 @@ import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '..
 
 export { PARIS_PASSAGE, parisPassagePath } from '../props/paris/passage';
 
-export const meta: TrackMeta = {
-  id: 'paris',
-  name: 'Grand Prix de l\u2019Étoile',
-  city: 'Paris',
-  country: 'FR',
-  milestone: 'M4',
-  variants: ['strike'],
-};
+export const meta = cityMeta('paris');
 
 export const PARIS_ROAD_HALF_WIDTH = 9;
 export const PARIS_WALL_HALF_WIDTH = 15;

@@ -29,7 +29,8 @@ function serviceWorkerPlugin(): Plugin {
     generateBundle(_opts, bundle) {
       const files = [...Object.keys(bundle), ...listPublic('public')].filter((f) => !f.endsWith('.map') && !f.startsWith('.') && f !== 'share.jpg' /* aperçu des liens : inutile hors ligne */).sort();
       const version = createHash('sha1').update(files.join('|')).digest('hex').slice(0, 10);
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: buildServiceWorker(version, files) });
+      const entry = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry && c.name === 'main')?.fileName;
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: buildServiceWorker(version, files, entry) });
     },
   };
 }
@@ -91,6 +92,18 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         feedback: fileURLToPath(new URL('./feedback.html', import.meta.url)),
+      },
+      output: {
+        codeSplitting: {
+          groups: [
+            // three.js seul : son fichier garde le même nom, donc reste en cache, d'une publication à l'autre.
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 3 },
+            // Ce que les villes partagent avec le jeu : elles ne dépendent pas du fichier principal, qui change à chaque publication.
+            { name: 'circuit', test: /src[\\/](track[\\/](?!registry|testTrack)\w+|track[\\/]variants[\\/]\w+|physics[\\/]tuning|core[\\/]chunks)\.ts$/, priority: 2 },
+            // Décors communs à plusieurs villes : un seul fichier au lieu d'une dizaine de petits.
+            { name: 'decors', test: /src[\\/]track[\\/]/, minShareCount: 3, priority: 1 },
+          ],
+        },
       },
     },
   },

@@ -19,6 +19,12 @@
 - **Échec du direct** : Trystero ne le signale qu'après ≈ 24 s et refait seul une connexion neuve ensuite (plus fort qu'un redémarrage ICE) ; le relais n'attend donc pas ce signal, et la partie revient en direct si une tentative aboutit. Un échec **entre deux invités** ne concerne pas le joueur (seul l'hôte compte) : il n'affiche plus d'erreur.
 - **Service worker** : page en network-first sans cache HTTP (`cache: 'no-cache'`, GitHub Pages sert `index.html` avec `max-age=600`), anciens caches purgés à l'activation, rechargement automatique si un nouveau SW prend la main dans les 15 s qui suivent le chargement.
 
+## Villes téléchargées à la demande
+Chaque poste précharge la ville du salon dès qu'elle est choisie. L'invité dit à l'hôte s'il l'a par le message `ready`
+(`{ t: 'ready', v: true | false }`), hérité de l'ancien bouton « Prêt » et ignoré par les versions précédentes : le protocole garde sa
+version. L'hôte attend au plus `NET_CITY_WAIT` (20 s) puis lance ; un retardataire rejoint la course dès que sa ville arrive.
+Un poste qui n'annonce rien est réputé prêt.
+
 ## Fin de course
 
 - **Joueur arrivé** (les deux joueurs du poste, en écran partagé) : classement provisoire avec « en attente de N joueur(s)… ». **Regarder la course** suit les joueurs encore en course (← → pour changer, Entrée pour revenir au classement).

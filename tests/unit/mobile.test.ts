@@ -148,7 +148,7 @@ describe('détection, qualité, service worker', () => {
   });
   it('service worker : chemins relatifs, version, network-first pour la page', () => {
     const sw = buildServiceWorker('abc123', ['index.html', 'assets/index-x.js', 'sw.js', 'icons/icon-192.png']);
-    expect(sw).toContain("'elysee-kart-abc123'");
+    expect(sw).toContain("PREFIX + 'abc123'");
     expect(sw).toContain('"./assets/index-x.js"');
     expect(sw).toContain('"./icons/icon-192.png"');
     expect(sw).not.toContain('"./sw.js"');
