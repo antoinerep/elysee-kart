@@ -201,6 +201,14 @@ function figureGeometry(gear: Gear, lod: boolean): THREE.BufferGeometry {
     const hairY = helmet ? 1.96 : 1.86;
     /** Casque ou cheveux, une seule bague. */
     const hair = (): void => {
+      if (gear === 'conscrit') {
+        // le canotier cache les cheveux
+        paint(0xf7ecca);
+        P = [OWN, 0, 0, 0];
+        rings(0, 4, [[1.76, 0.4, 0.4, -0.01], [2.02, 0.22, 0.22, -0.01]], true);
+        c.setRGB(1, 1, 1);
+        return;
+      }
       if (helmet) paint(0x26314f);
       else c.setRGB(1, 1, 1);
       P = [helmet ? OWN : HAIR_C, 0, 0, 0];

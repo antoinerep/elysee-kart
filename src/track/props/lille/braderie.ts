@@ -82,7 +82,7 @@ const HEAP_SIGNS: readonly SignId[] = ['concours', 'tas7', 'kilos', 'midi', 'rec
  * `ends[k]` : nombre de sommets à dessiner jusqu'à `REACH[k]` m. Les dessous (plateaux, caisses, marchandise posée
  * dessus) sont retirés : la caméra est toujours plus haut.
  */
-function sortByReach(core: THREE.BufferGeometry, det: THREE.BufferGeometry, groundAt: (x: number, z: number) => number): { geo: THREE.BufferGeometry; ends: Uint32Array } {
+export function sortByReach(core: THREE.BufferGeometry, det: THREE.BufferGeometry, groundAt: (x: number, z: number) => number): { geo: THREE.BufferGeometry; ends: Uint32Array } {
   const geo = det.getAttribute('position') ? mergeTwo(core, det) : core;
   const nCore = det.getAttribute('position') ? geo.getAttribute('position').count - det.getAttribute('position').count : Infinity;
   const p = geo.getAttribute('position').array;
@@ -103,7 +103,7 @@ function sortByReach(core: THREE.BufferGeometry, det: THREE.BufferGeometry, grou
 }
 
 /** Ne dessine que les triangles utiles à la distance de la caméra, selon la qualité ; ombres : les plus grands. */
-function drawByRange(mesh: THREE.Mesh, ends: Uint32Array): void {
+export function drawByRange(mesh: THREE.Mesh, ends: Uint32Array): void {
   const range = mesh.geometry.drawRange;
   const c = mesh.geometry.boundingSphere!.center;
   const R = mesh.geometry.boundingSphere!.radius;
