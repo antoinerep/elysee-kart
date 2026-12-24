@@ -120,8 +120,9 @@ describe('Lyon — ville continue', () => {
     const c = new THREE.Vector3();
     for (const mesh of pick(track.root, /^(structures|lyon:(town|lights|details:props))$/)) {
       const pos = mesh.geometry.getAttribute('position');
-      for (let i = 0; i + 2 < pos.count; i += 3) {
-        [tri.a, tri.b, tri.c].forEach((v, j) => v.fromBufferAttribute(pos, i + j));
+      const idx = mesh.geometry.index;
+      for (let i = 0; i + 2 < (idx ?? pos).count; i += 3) {
+        [tri.a, tri.b, tri.c].forEach((v, j) => v.fromBufferAttribute(pos, idx ? idx.getX(i + j) : i + j));
         tri.getMidpoint(c);
         const { s, lat } = ville.locate(c.x, c.z);
         if (Math.abs(lat) > W - 0.8 || inTunnel(s)) continue;

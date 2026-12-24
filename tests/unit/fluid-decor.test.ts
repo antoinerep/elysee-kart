@@ -8,7 +8,7 @@ const triangles = (root: THREE.Object3D): number => {
   let n = 0;
   root.traverse((o) => {
     const m = o as THREE.InstancedMesh;
-    if (!m.isMesh || o.layers.mask === 0) return;
+    if (!m.isMesh || o.layers.mask === 0 || o.name.endsWith(':suite')) return; // `:suite` : géométrie partagée, déjà comptée
     n += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1);
   });
   return n;
@@ -21,6 +21,7 @@ describe('règles', () => {
     expect(fluidRule('passants:kiez')).toBe('everywhere');
     expect(fluidRule('paris:cortege')).toBe('crowd');
     expect(fluidRule('lille:braderie:etals:4')).toBe('sector');
+    for (const n of ['paris:strike', 'lille:braderie:tas', 'flag', 'terrain']) expect(fluidRule(`${n}:suite`), n).toBe(fluidRule(n));
   });
 });
 

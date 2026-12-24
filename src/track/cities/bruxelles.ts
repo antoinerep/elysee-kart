@@ -27,8 +27,9 @@ import { BXP } from '../props/bruxelles/kit';
 import { BXL, BXL_POINTS, UPPER_Y } from '../props/bruxelles/layout';
 import { buildBruxellesDecor, type BruxellesDecor } from '../props/bruxelles/decor';
 import { groundKind } from '../props/bruxelles/ville';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
-import { splitIntoSectors } from '../props/common/sectors';
+import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 
 export const meta: TrackMeta = { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' };
@@ -247,6 +248,8 @@ export function createBruxellesTrack(): BruxellesTrack {
   finishMeshes(track, decor, inCobbles);
 
   track.features = { cobbles, mont, corridor, shortcutPath, rampSmallT, rampBigT, decor };
+  for (const name of ['bxlTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
+  lightenMeshes(track.root, { structures: 28, bxlTown: 28, terrain: 28 }, ['terrain']);
   return track;
 }
 

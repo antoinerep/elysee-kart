@@ -352,3 +352,29 @@ vient des pilotes tirés au sort (3 géométries et une texture chacun, en nombr
 ## À suivre
 - Vrai téléphone : palier atteint, chauffe et tenue après 3 courses (`__game.graphics.dynLevel`).
 - Un hôte ×20 garde 5 ms de simulation par image : les bots ne pèsent que si l'appareil est très lent, rien n'a été changé.
+
+## Autres villes allégées (2026-12-24)
+
+Chrome 1280×720, qualité Haute (ombres comme en Auto, sans changement de palier), 8 karts regroupés devant la caméra, tour complet par pas de 40 m, ombres et karts compris (environ 54k triangles de karts, identiques avant et après).
+
+| | Triangles, moyenne du tour | Écart | Triangles, pire endroit | Triangles au départ | Appels, pire endroit | Géométrie (Mo) |
+|---|---|---|---|---|---|---|
+| Lyon | 238k → 143k | −40 % | 294k → 190k | 286k → 163k | 57 → 54 | 15,7 → 7,5 |
+| Lyon, nuit | 237k → 143k | −40 % | 293k → 189k | 285k → 162k | 67 → 64 | 20,7 → 11,1 |
+| Hambourg | 170k → 125k | −26 % | 207k → 175k | 196k → 134k | 72 → 72 | 14,1 → 6,6 |
+| Hambourg, fête du port | 197k → 142k | −28 % | 236k → 196k | 222k → 153k | 78 → 79 | 17,3 → 8,2 |
+| Hambourg, pluie | 177k → 133k | −25 % | 213k → 182k | 202k → 140k | 74 → 74 | 14,3 → 6,7 |
+| Berlin | 190k → 139k | −27 % | 246k → 209k | 218k → 154k | 68 → 66 | 14,9 → 6,5 |
+| Marseille | 214k → 144k | −33 % | 262k → 202k | 218k → 161k | 64 → 59 | 16,5 → 7,8 |
+| Bruxelles | 190k → 132k | −30 % | 244k → 210k | 237k → 158k | 68 → 66 | 15,8 → 6,9 |
+| Londres | 214k → 145k | −32 % | 262k → 197k | 197k → 132k | 58 → 59 | 14,9 → 6,6 |
+| Rome | 226k → 157k | −31 % | 278k → 215k | 191k → 104k | 67 → 72 | 14,3 → 7,0 |
+| Venise | 204k → 133k | −35 % | 257k → 174k | 249k → 165k | 72 → 69 | 15,8 → 7,0 |
+| Monistrol | 262k → 161k | −38 % | 266k → 208k | 259k → 189k | 51 → 54 | 13,4 → 7,5 |
+
+- `lightenMeshes(root, cases, deuxPlages)` (`props/common/compact.ts`) : `cullByRange` puis `compactMesh` sur les maillages nommés, secteurs compris. À appeler tout à la fin de `createTrack`, après les variantes (la nuit et la pluie retouchent les sommets).
+- Calques de route non marqués `bankAware` : relevés après coup dans les virages (`bankDrape.ts`), leurs cases seraient fausses. Ils sont seulement compactés (`Infinity`). La chaussée de Monistrol, dont une teinte dépasse 1, n'est pas touchée.
+- Arbres de Hambourg, Berlin, Bruxelles et Rome, conteneurs de Hambourg : `splitInstances`.
+- Vérifié : image identique au pixel près avec et sans découpe (3 033 vues, miroir et format large compris). Face à l'ancienne version, les écarts viennent des couleurs sur 8 bits, du seuil toon et de surfaces superposées déjà présentes à Rome.
+- Construction du circuit : pas d'écart mesurable (39 à 48 ms pour lancer la course, meilleur de quatre essais).
+- Repas et Chambre : non mesurés, laissés tels quels.

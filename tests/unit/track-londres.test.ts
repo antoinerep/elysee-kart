@@ -51,7 +51,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number; 
     const inst = o instanceof THREE.InstancedMesh ? o.count : 1;
     if (inst > 0 && tri > 0) {
       calls++;
-      triangles += tri * inst;
+      if (!o.name.endsWith(':suite')) triangles += tri * inst; // la seconde plage (cullByRange) partage la géométrie déjà comptée
       meshes.push(o);
     }
   });
@@ -222,7 +222,7 @@ describe('Londres — ville continue', () => {
   it('façades, arbres et passants restent derrière les murs de piste', () => {
     let town = Infinity;
     // sommets au-dessus du sol : l’eau et ses quais passent sous les ponts
-    expect(each('londonTown', (x, y, z) => { if (y > 0.5) town = Math.min(town, Math.abs(track.spline.lateralOf(x, z))); })).toBe(1);
+    expect(each('londonTown', (x, y, z) => { if (y > 0.5) town = Math.min(town, Math.abs(track.spline.lateralOf(x, z))); })).toBe(2); // deux plages d'une même géométrie
     expect(town).toBeGreaterThan(W + 3.5);
     let trees = Infinity;
     each('londonTrees', (x, _y, z) => { trees = Math.min(trees, Math.abs(track.spline.lateralOf(x, z))); });

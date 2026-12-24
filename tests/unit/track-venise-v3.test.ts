@@ -96,8 +96,9 @@ describe('Venise — ville continue', () => {
     const c = new THREE.Vector3();
     for (const mesh of pick(track.root, /^(structures|venise:town)/)) {
       const pos = mesh.geometry.getAttribute('position');
-      for (let i = 0; i + 2 < pos.count; i += 3) {
-        [tri.a, tri.b, tri.c].forEach((v, j) => v.fromBufferAttribute(pos, i + j));
+      const idx = mesh.geometry.index;
+      for (let i = 0; i + 2 < (idx ?? pos).count; i += 3) {
+        [tri.a, tri.b, tri.c].forEach((v, j) => v.fromBufferAttribute(pos, idx ? idx.getX(i + j) : i + j));
         tri.getMidpoint(c);
         const lat = sp.lateralOf(c.x, c.z);
         if (Math.abs(lat) > W - 0.8) continue;
@@ -138,7 +139,7 @@ describe('Venise — ville continue', () => {
     for (const root of [track.root, mirrorTrack(createTrack()).root]) {
       expect(pick(root, /./).length).toBeLessThanOrEqual(50);
       let n = 0;
-      for (const m of pick(root, /./)) n += triCountOf(m.geometry) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+      for (const m of pick(root, /^(?!.*:suite$)/)) n += triCountOf(m.geometry) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
       expect(n).toBeLessThanOrEqual(170_000);
     }
   });

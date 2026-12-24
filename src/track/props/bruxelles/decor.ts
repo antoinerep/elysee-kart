@@ -451,7 +451,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   town.castShadow = true;
   town.receiveShadow = true;
   track.decor.add(town);
-  splitIntoSectors(town, 200);
+  splitIntoSectors(town, 400);
 
   const propsGeo = k.build();
   dropUndersides(propsGeo, (x, z) => ville.landY(x, z), 0.4);

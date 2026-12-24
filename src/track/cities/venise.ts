@@ -28,6 +28,7 @@ import { VEN, filterTriangles, recolorTriangles } from '../props/venise/kit';
 import { FORD_Y, RIALTO_RISE, RII, RIO_HALF, VENISE, VENISE_POINTS } from '../props/venise/layout';
 import { buildVeniseDecor, groundPaving, type VeniseDecor } from '../props/venise/decor';
 import { PAVING, pavingMaterial } from '../props/venise/ground';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, type GroundKind } from '../props/common/groundDetail';
 import { cullBeyond, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
@@ -396,6 +397,7 @@ export function createVeniseTrack(): VeniseTrack {
     splash,
     decor,
   };
+  lightenMeshes(track.root, { structures: 28, 'venise:town': 28, 'venise:relief': 28, terrain: 28 }, ['terrain']);
   return track;
 }
 

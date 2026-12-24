@@ -40,7 +40,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number }
       const inst = o instanceof THREE.InstancedMesh ? o.count : 1;
       if (inst > 0 && tri > 0) {
         calls++;
-        triangles += tri * inst;
+        if (!o.name.endsWith(':suite')) triangles += tri * inst; // la seconde plage (cullByRange) partage la géométrie déjà comptée
       }
     }
     for (const c of o.children) visit(c);

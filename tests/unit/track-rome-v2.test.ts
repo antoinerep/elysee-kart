@@ -23,7 +23,7 @@ function triangles(root: THREE.Object3D): { meshes: number; tris: number } {
     const g = m.geometry;
     const n = g.index ? g.index.count / 3 : g.getAttribute('position').count / 3;
     const inst = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
-    if (!m.name.endsWith(':lo')) tris += n * inst;
+    if (!/:(lo|suite)$/.test(m.name)) tris += n * inst;
   });
   return { meshes, tris };
 }
@@ -98,12 +98,12 @@ describe('Rome v2 — bâti, petit centre, monuments, ambiance', () => {
     expect(sun.r).toBeGreaterThan(sun.b); // lumière chaude
   });
 
-  it('budget : < 170 k triangles, ≤ 34 maillages comme Londres (décor en secteurs, dessinés seulement s’ils sont visibles), miroir compris', () => {
+  it('budget : < 170 k triangles, ≤ 42 maillages (décor et arbres en secteurs, dessinés seulement s’ils sont visibles), miroir compris', () => {
     const base = triangles(track.root);
     // eslint-disable-next-line no-console
     console.info(`[rome v2] ${base.meshes} maillages, ${Math.round(base.tris)} triangles`);
     expect(base.tris).toBeLessThan(170_000);
-    expect(base.meshes).toBeLessThanOrEqual(34);
+    expect(base.meshes).toBeLessThanOrEqual(42);
     const mirror = mirrorTrack(createTrack());
     const mt = triangles(mirror.root);
     expect(mt.tris).toBeLessThan(170_000);

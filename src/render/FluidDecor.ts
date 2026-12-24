@@ -29,7 +29,8 @@ const CROWD_SLACK = 12;
 
 export type FluidRule = 'keep' | 'everywhere' | 'crowd' | 'sector' | 'detail';
 
-export function fluidRule(name: string): FluidRule {
+export function fluidRule(meshName: string): FluidRule {
+  const name = meshName.replace(/:suite$/, ''); // seconde plage d'un maillage découpé (`cullByRange`) : même sort que la première
   if (KEEP.test(name)) return 'keep';
   if (EVERYWHERE.test(name)) return 'everywhere';
   if (CROWDS.test(name)) return 'crowd';

@@ -24,6 +24,7 @@ import type { GroundHit, RampInfo, TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
@@ -365,6 +366,7 @@ export function createLondonTrack(): LondonTrack {
     rampT,
     decor,
   };
+  lightenMeshes(track.root, { structures: 28, londonTown: 28, terrain: 28, londonGround: Infinity }, ['terrain', 'londonTown']);
   return track;
 }
 

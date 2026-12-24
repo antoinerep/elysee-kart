@@ -13,6 +13,7 @@ import type { TrackCreateOptions } from '../../core/types';
 import type { TrackMeta } from '../registry';
 import { GeometryBatch, TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, dropUndersides, keepTriangles } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
@@ -216,6 +217,7 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
     facadeMaterial,
   };
   if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, { lampSpots: decor.lampSpots, facadeMaterial, ville: decor.ville });
+  lightenMeshes(track.root, { structures: 28, 'lyon:town': 28, terrain: 28, 'lyon:details:props': 28 }, ['terrain']);
   return out;
 }
 

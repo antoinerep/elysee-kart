@@ -35,8 +35,9 @@ import type { GroundHit, RampInfo, TrackCreateOptions, TrackProjection } from '.
 import type { TrackMeta } from '../registry';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
-import { splitIntoSectors } from '../props/common/sectors';
+import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { filterTriangles, type Rect } from '../props/hambourg/kit';
 import { groundKind } from '../props/hambourg/ville';
@@ -569,6 +570,9 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     (sky.clouds.material as THREE.MeshBasicMaterial).color.setHex(0x7d8790);
   }
   if (decor.fest) track.hafenfest = installHafenfest(track, decor.fest, WATER_Y, sky.clouds, decor.skyline, decor.neonMaterial);
+  splitInstances(track.root.getObjectByName('hamburgTrees') as THREE.InstancedMesh, 260);
+  splitInstances(track.root.getObjectByName('containers') as THREE.InstancedMesh, 260);
+  lightenMeshes(track.root, { structures: 18, hamburgTown: 18, terrain: 18, neon: 28 }, ['terrain', 'structures']);
   return track;
 }
 

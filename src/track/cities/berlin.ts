@@ -32,8 +32,9 @@ import { BER, distToPolyline, filterTriangles } from '../props/berlin/kit';
 import { BERLIN, BERLIN_POINTS, SPREE } from '../props/berlin/layout';
 import { GATE_DEPTH, GATE_PIERS, buildBerlinDecor, type BerlinDecor } from '../props/berlin/decor';
 import { groundKind } from '../props/berlin/ville';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
-import { splitIntoSectors } from '../props/common/sectors';
+import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 
 export const meta: TrackMeta = { id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' };
@@ -368,6 +369,8 @@ export function createBerlinTrack(): BerlinTrack {
     rampT,
     decor,
   };
+  for (const name of ['berlinTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
+  lightenMeshes(track.root, { structures: 28, berlinTown: 28, terrain: 28, berlinGround: Infinity }, ['terrain']);
   return track;
 }
 

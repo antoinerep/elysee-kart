@@ -36,6 +36,7 @@ import {
   WALL_HALF_WIDTH,
 } from '../props/marseille/layout';
 import { AUFFES_FLIGHT, flightCoins, flightRings, gildFlightRamp } from '../props/marseille/flight';
+import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
@@ -324,6 +325,7 @@ export function createMarseilleTrack(): MarseilleTrack {
     maxY = Math.max(maxY, spline.py[i]);
   }
   track.features = { auffes, passe, rampT, smallRampT, corridor, shortcutPath, stairs, terrain, decor, minY, maxY };
+  lightenMeshes(track.root, { structures: 28, 'marseille:town': 28, terrain: 28 }, ['terrain']);
   return track;
 }
 
