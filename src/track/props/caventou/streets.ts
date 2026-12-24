@@ -5,6 +5,7 @@ import { blueGreyEnd, climber, concreteFence, cornerGarages, evenSide, greyVan, 
 import { cornerOriel, creamBlock, garages, house, meuliere, type HouseSpec } from './houses';
 import { church, farBuilding, fenceGap, modernBlock, wingWall, zincHouse } from './landmarks';
 import { FACADE, LANE, WALL_HALF_WIDTH, type P2 } from './layout';
+import { facades, LE_FORT_BRICKS, LE_FORT_EAST, LE_FORT_STRIPED, LE_FORT_WEST, lefortSheds, MICHEL_NORTH_EAST, MICHEL_NORTH_WEST, MICHEL_SOUTH_EAST, MICHEL_SOUTH_WEST, oldSetts } from './terraces';
 import { Axis, STREET, type Town } from './town';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -320,12 +321,15 @@ function chevronWalk(t: Town, inside: (x: number, z: number) => boolean): void {
 const W2 = [PAL.white, PAL.white] as const;
 const ARCHED = [PAL.cream, 0xb9785f] as const;
 const OCHRE = 0xc7a970;
+const STONE_TRIM = 0xcfc4ae;
+/** Abri à vélos de la rue Michel-Ange, sur le stationnement. */
+const SHELTER = { u: 77, lat: -8.5 } as const;
 
 function michelAnge(t: Town): void {
   const M = STREET.michel;
   const F = FACADE;
   creamBlock(M.face(t.mass, 67, 86, -F));
-  // côté ouest, de l'église vers Abélard : à droite sur les photos 11 à 13
+  // côté ouest, de l'église vers Abélard
   terrace(t, M, -F, 14, [
     { w: 8, eaves: 6.8, brick: 0xb87156, sideBrick: 0xb06a50, trim: W2, big: true, roof: 'parapet', shutters: [0, 0.6, 1], door: 0xf0efe9 },
     { w: 5.6, eaves: 7.6, brick: 0xa04e3c, trim: [PAL.cream, 0xa04e3c], rise: 0.3, tiles: PAL.tileBrown, bands: true, doorLeft: true, door: 0x39424c },
@@ -333,24 +337,13 @@ function michelAnge(t: Town): void {
     { w: 5.8, eaves: 7.7, brick: 0x7b362f, trim: [0x9c4a3c, PAL.cream], rise: 0.36, tiles: PAL.slate, bands: true, doorLeft: true, door: 0x5b3b2a },
     { w: 5.8, floors: 3, eaves: 9.7, brick: 0x8a4437, trim: [PAL.cream, PAL.stone], rise: 0.42, tiles: PAL.slate, quoins: true, plinth: PAL.white, door: 0x6b4a35 },
     { w: 6.6, eaves: 8.2, brick: 0xa8483a, frieze: true, rise: 0.46, tiles: PAL.tileRed, plinth: 0x747b80, door: 0xf0efe9, doorLeft: false },
-    { w: 5.8, eaves: 7.3, brick: 0x9c6650, trim: W2, rise: 0, tiles: PAL.tileBrown, doorLeft: true, door: 0xf0efe9, ivy: true, plinth: 0xd9d4c8 },
-    { w: 4, eaves: 7.3, brick: 0x8e4a3b, trim: [PAL.cream, PAL.stone], tiles: PAL.tileBrown, bands: true },
   ]);
   terrace(t, M, -F, 86, [
     { w: 5.9, floors: 3, eaves: 9.6, brick: 0xbdbab2, skin: 'none', trim: [0xdedbd3, 0xdedbd3], rise: 0.1, tiles: PAL.slate, bands: true },
     { w: 5.5, floors: 3, eaves: 9.3, brick: PAL.brownBrick, trim: ARCHED, rise: 0.24, tiles: PAL.tileBrown, doorLeft: true },
-    { w: 5.5, eaves: 7.4, brick: 0x9c6b55, trim: [PAL.cream, PAL.cream], rise: 0.3, tiles: PAL.tileRed, ivy: true, doorLeft: true, shutters: [1, 0, 0] },
-    { w: 5.5, eaves: 7.7, brick: OCHRE, skin: 'none', sideBrick: 0x9c5746, trim: [0xa04a3a, 0xa04a3a], rise: 0, plinth: 0xd9d4c8, roof: 'parapet', bands: true, door: 0xf0efe9 },
-    { w: 7.6, floors: 3, eaves: 9.6, brick: 0xa8503a, trim: [0xe2d8bf, 0xe2d8bf], big: true, garage: true, roof: 'parapet', door: 0x5a2c34, shutters: [1, 1, 1, 1], plinth: 0xd9d4c8 },
-    { w: 6.7, floors: 3, eaves: 8.9, brick: 0x86594a, trim: W2, rise: 0, roof: 'parapet', door: 0x5a2c34, shutters: [0.3, 0.5, 0, 0.5], sideWindows: [false, true], plinth: 0x9c948a },
   ]);
-  {
-    // dalle de balcon et bandeau de béton de la maison des années 1930
-    const f = M.face(t.mass, 108.4, 116, -F);
-    f.block(0, 7.6, 3.55, 3.75, 0, 0.35, 0xe2d8bf);
-    f.block(0.4, 3.7, 4.05, 4.4, 0, 0.8, 0xe2d8bf);
-    for (const u of [0.7, 1.8, 2.9]) f.block(u, u + 0.4, 3.75, 4.05, 0, 0.55, 0xd2c7ac);
-  }
+  facades(t, M, -F, 51.2, 1, MICHEL_SOUTH_WEST);
+  facades(t, M, -F, 97.4, 1, MICHEL_NORTH_WEST);
   // côté est : à gauche sur les photos ; l'angle s'ouvre sur la suite de la rue Berthelot
   terrace(t, M, F, 11.5, [
     { w: 7.5, eaves: 8.6, brick: 0x8f4a3c, trim: [0x7fb04f, PAL.cream], rise: 0.4, roof: 'gable', bands: true, quoins: true, sideWindows: [true, false], frame: 0x2c3b50, shutters: [0.7, 0.6, 0.5], door: 0x2c3b50 },
@@ -362,15 +355,14 @@ function michelAnge(t: Town): void {
     { w: 6.6, floors: 3, eaves: 9.7, brick: 0x86604f, trim: W2, big: true, garage: true, roof: 'parapet', shutters: [0, 1, 0.5, 1], door: 0xf0efe9 },
     { w: 6.6, eaves: 7.2, brick: 0xb0603f, trim: [0xb0603f, 0xb0603f], big: true, plinth: PAL.white, tiles: PAL.tileRed, door: 0xf0efe9 },
   ]);
-  t.row(M, F, 60.2, 101.4, { tall: 0.3 });
-  terrace(t, M, F, 101.4, [
-    { w: 6, eaves: 7.7, brick: 0x8d4b43, trim: [PAL.cream, PAL.stone], rise: 0.3, tiles: PAL.tileBrown, bands: true, ivy: true },
-    { w: 6.2, eaves: 7.5, brick: 0xa9684a, trim: [PAL.cream, PAL.cream], rise: 0.5, tiles: PAL.tileBrown, quoins: true, doorLeft: true, plinth: 0xb7ad98 },
-    { w: 5.6, eaves: 7.7, brick: 0xe4ddd3, skin: 'none', trim: [0xf4efe8, 0xf4efe8], rise: 0.4, tiles: PAL.slate, bands: true, shutters: [0.8, 0, 0], door: 0xf0efe9 },
-    { w: 6.6, eaves: 7.3, brick: 0xb06a48, trim: [0xb06a48, 0xb06a48], big: true, tiles: PAL.tileRed, plinth: 0xb7ad98, door: 0x5b3b2a, doorLeft: true },
-  ]);
-  // longue façade basse à corniche blanche, garage vert sombre
-  terrace(t, M, F, 125.8, [{ w: 7.6, eaves: 6.8, brick: 0x96503e, trim: W2, big: true, rise: 0, roof: 'parapet', garage: true, garageDoor: 0x24453a, shutters: [0, 0.35, 1], door: PAL.white, doorLeft: true, plinth: 0xb7ad98 }]);
+  // côté est, relevé : du nord au sud ; entre les deux suites, maisons non vues
+  facades(t, M, F, 86.5, -1, MICHEL_SOUTH_EAST);
+  t.apart(147, 59101, () => t.row(M, F, 86.5, 101.4, { tall: 0.2, style: (i) => ({ brick: [0x8f604c, 0x9c4430, 0x86594a][i % 3], skin: 'brick', trim: [PAL.cream, STONE_TRIM], ivy: false, roof: 'mansard' }) }));
+  facades(t, M, F, 133.4, -1, MICHEL_NORTH_EAST);
+  // bordures de vieux pavés, abri à vélos devant le grand immeuble
+  oldSetts(t, M, 30, 103, -6.88, 0.5);
+  oldSetts(t, M, 30, 103, 6.38, 0.5);
+  shelter(t, M, SHELTER.u, SHELTER.lat);
   // début de la rue : avancées de trottoir en chevrons, bande bleue et place réservée (photo 13)
   const along = (x: number, z: number): number => (x - M.a[0]) * M.d[0] + (z - M.a[1]) * M.d[1];
   const across = (x: number, z: number): number => -(x - M.a[0]) * M.d[1] + (z - M.a[1]) * M.d[0];
@@ -459,11 +451,22 @@ function leFort(t: Town): void {
   cornerOriel(lf, be);
   t.signs.wall('lefort', lf.p(2.9, 3.35, 0.24), lf.n, 0.95, 0.48);
   t.signs.wall('berthelot', be.p(2.9, 3.3, 0.08), be.n, 0.95, 0.48);
-  garages(L.face(m, u0 + 11, u0 + 18, F), 7);
-  // meulière à oriel bleu, au milieu de la rue, côté est
-  t.row(L, F, u0 + 18, 56, { tall: 0.2 });
-  meuliere(L.face(m, 56, 67, F));
-  t.row(L, F, 67, 86.3, { tall: 0.35 });
+  lefortSheds(L.face(m, u0 + 18, u0 + 11, F), 7);
+  // milieu de la rue, relevé : à l'est, du nord au sud, la voisine rayée, la meulière à oriel bleu et ses trois voisines
+  facades(t, L, F, 72.6, -1, [LE_FORT_STRIPED]);
+  meuliere(L.face(m, 67, 56, F));
+  facades(t, L, F, 56, -1, LE_FORT_EAST);
+  facades(t, L, -F, 39.4, 1, LE_FORT_WEST);
+  // maisons non vues : tons et formes des voisines
+  const plain = (i: number): Partial<HouseSpec> => ({ brick: LE_FORT_BRICKS[i % LE_FORT_BRICKS.length], skin: 'brick', trim: [[PAL.cream, STONE_TRIM], [0xc3c5c8, 0xc3c5c8], W2][i % 3] as [number, number], roof: 'mansard', ivy: false, plinth: 0xe3dfd6 });
+  t.apart(382, 59201, () => {
+    t.row(L, F, u0 + 18, 39.2, { tall: 0.2, style: plain });
+    t.row(L, F, 72.6, 86.3, { tall: 0.35, style: (i) => plain(i + 2) });
+    t.row(L, -F, 28.4, 39.4, { tall: 0, style: (i) => plain(i + 4) });
+    t.row(L, -F, 66.7, 86.4, { tall: 0.2, style: (i) => plain(i + 1) });
+  });
+  for (const [u, lat, lid] of [[47.8, -6.8, 0xe3b52f], [48.6, -6.8, 0x3b3f45], [68.4, -6.8, 0xe3b52f], [34.2, 6.85, 0xe3b52f]] as const) t.bin(...L.at(u, lat), L.yaw + Math.PI / 2, lid);
+  for (const s of [-1, 1]) oldSetts(t, L, 26, 100, s * 4.12 - 0.2, 0.4);
   // début de la rue côté Abélard (photo 14) ; à gauche sur la photo
   terrace(t, L, F, 86.3, [
     { w: 5.4, floors: 3, eaves: 9.3, brick: 0x8a5a48, trim: ARCHED, rise: 0.28, tiles: PAL.slate, bands: true },
@@ -488,7 +491,6 @@ function leFort(t: Town): void {
     climber(side, 6.4, 2.4, 6.6, 8.2);
   }
   // à droite : grand pignon aveugle de brique brune, appentis, clôture sombre couverte de lierre
-  t.row(L, -F, 28.4, 86.4, { tall: 0.2, style: (i) => (i % 3 ? { brick: [0x9c5746, 0x8c4b3d, 0xa5503f, 0x84483b][i % 4], skin: 'brick' } : {}) });
   house(L.face(m, 86.4, 92.4, -F), { w: 6, floors: 3, eaves: 9.6, depth: 13, brick: 0xa5594b, sideBrick: 0x7d5543, trim: [PAL.cream, 0x8a3f34], rise: 0.34, tiles: PAL.tileRed, bands: true, peak: 15, plinth: 0xb9a99b, door: 0x24472f });
   fenceGap(t, L.face(m, 92.4, 104.6, -F));
   // fond de rue : long bâtiment de brique à baies blanches, au-delà des arbres du square
@@ -536,7 +538,6 @@ function leFort(t: Town): void {
     const back = V(-L.d[0], 0, -L.d[1]);
     t.signs.wall('zone30', V(x, 2.4, z).addScaledVector(back, 0.07), back, 0.95, 1.2);
   }
-  shelter(t, L, 17.5, 5.9);
   for (const u of [40, 75]) cable(t, L.at(u, -F), L.at(u + 1, F), 6.6);
 }
 
@@ -564,6 +565,12 @@ function furniture(t: Town): void {
   park(A, 8.4, 24, 128, 8.3, 7);
   park(M, 8.4, 27, 108, 8.3, 9);
   park(M, -8.4, 27, 108, 8.3, 9, [[103.5, 112]]);
+  {
+    // la place de l'abri à vélos
+    const [x, z] = M.at(SHELTER.u, SHELTER.lat);
+    const kept = t.cars.filter((c) => Math.hypot(c.x - x, c.z - z) > 4.2);
+    t.cars.splice(0, t.cars.length, ...kept);
+  }
   park(E, -8.4, 18, 56, 8.3, 7);
   park(L, 5.6, 26, 90, 9.5, 5.4);
   for (const [ax, us] of [[C, [30, 62, 96]], [A, [30, 72, 112]], [M, [30, 72, 114]], [E, [20, 50]]] as const)

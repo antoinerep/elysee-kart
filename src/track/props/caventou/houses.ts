@@ -222,7 +222,7 @@ export function house(f: Face, s: HouseSpec): void {
         for (const a of [1.4, 5]) windowAt(S, a, 1.0 + k * fh, 1.4, 1.5, { trim: [trim[0], trim[0]], shutter: k ? 0.4 : 1 });
 }
 
-/** Rue Le Fort : maison en meulière, oriel bleu à pans sous un toit débordant, frise turquoise, deux grandes arches. */
+/** Rue Le Fort, côté est, vue de la rue de gauche (nord) à droite : maison en meulière, oriel bleu à pans sous un toit débordant, frise turquoise, deux grandes arches. */
 export function meuliere(f: Face): number {
   const w = 11;
   const H = 8.6;
@@ -249,12 +249,21 @@ export function meuliere(f: Face): number {
     for (const x of [u - r - 0.38, u + r]) f.rect(x, x + 0.38, 0.1, 1.25, 0.08, PAL.stone);
   };
   round(2.1, 1.3, 0.1, 0x9b5a2d);
-  f.rect(2.05, 2.15, 0.1, 2.5, 0.07, 0x6a3c1e);
-  round(8.6, 1.5, 0.75, 0x8a5433);
-  for (let k = 0; k < 5; k++) f.rect(7.2, 10, 0.95 + k * 0.3, 0.99 + k * 0.3, 0.06, 0x6a3c1e);
+  // vantaux de bois à panneaux rayonnants
+  f.rect(2.07, 2.13, 0.1, 2.5, 0.07, 0x5e3419);
+  for (const e of [-1, 1]) {
+    for (const [a, b] of [[0.35, 1.05], [0.75, 0.75]] as const) f.shape([[2.1 + e * 0.1, 0.95], [2.1 + e * 0.17, 0.95], [2.1 + e * (a + 0.05), 1.3 + b], [2.1 + e * (a - 0.03), 1.3 + b]], 0.07, 0x6a3c1e);
+    f.rect(2.1 + Math.min(e * 0.12, e * 1.2), 2.1 + Math.max(e * 0.12, e * 1.2), 0.86, 0.92, 0.07, 0x6a3c1e);
+  }
+  // large baie en arc, volet roulant brun
+  round(8.6, 1.5, 0.75, 0x7a4529);
+  for (let k = 0; k < 6; k++) f.rect(7.2, 10, 0.95 + k * 0.24, 0.98 + k * 0.24, 0.06, 0x5e3419);
+  f.block(6.8, 10.4, 0.62, 0.8, 0, 0.2, PAL.stone);
+  for (const u of [7.7, 9]) f.rect(u, u + 0.6, 0.12, 0.34, 0.07, PAL.black);
   f.rect(4.35, 5.95, 0.1, 2.9, 0.06, PAL.stone);
   doorAt(f, 4.65, 1, 2.6, 0x8a4f28);
   // frise en damier turquoise
+  f.rect(0, 0.45, 3.5, 3.9, 0.05, PAL.turquoise);
   for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) f.rect(3.4 + i * 0.29, 3.69 + i * 0.29, 3.5 + j * 0.2, 3.7 + j * 0.2, 0.05, T2[(i + j) % 2]);
   // grande baie de l'étage, petites fenêtres sous le toit
   windowAt(f, 7.5, 4.15, 2.3, 1.55, { rise: 0.5, trim: T2, frame: 0x8a4f28, panes: 3, sill: PAL.stone });
@@ -262,7 +271,10 @@ export function meuliere(f: Face): number {
   for (const u of [4.2, 6, 8.2]) for (let k = 0; k < 3; k++) f.rect(u + k * 0.45, u + k * 0.45 + 0.42, 8 + (k % 2) * 0.14, 8.12 + (k % 2) * 0.14, 0.04, PAL.turquoise);
   // balcon sous l'oriel, puis oriel bleu à pans
   f.block(0.45, 3.15, 3.45, 3.7, 0, 0.7, PAL.stone);
-  f.rect(0.7, 2.9, 3.7, 5, 0.03, 0x4a2020);
+  // loggia crème, porte sombre au fond
+  f.rect(0.45, 3.15, 3.7, 5.15, 0.03, 0xd9ccb2);
+  f.rect(0.45, 0.95, 3.7, 5.15, 0.035, 0xb3a68d);
+  f.rect(1.9, 2.8, 3.7, 4.95, 0.04, 0x4a2020);
   for (let k = 0; k < 9; k++) f.block(0.55 + k * 0.3, 0.63 + k * 0.3, 3.7, 4.35, 0.58, 0.64, 0x8a4f28);
   const B = PAL.blueWood;
   const bay: [number, number][] = [[0.4, 0], [0.95, 1.05], [2.65, 1.05], [3.2, 0]];
@@ -293,25 +305,44 @@ export function meuliere(f: Face): number {
   return w;
 }
 
-/** Rue Michel-Ange : grand immeuble crème, porche à grille. */
+/** Rue Michel-Ange : grand immeuble crème, porche à grille au bout, pilastres, garde-corps vert sombre arrondis. */
 export function creamBlock(f: Face): number {
   const w = 19;
   const H = 10.2;
   const d = 10;
-  const cream = 0xcdb6a0;
+  const cream = 0xc9b79c;
+  const shade = 0xb5a388;
+  const rail = 0x1f4f47;
+  const wood = 0x6f8a72;
   f.rect(0, w, 0, H, 0, cream);
-  for (const S of [f.side(0, -1), f.side(w, 1)]) S.shape([[0, 0], [d, 0], [d, H], [0, H]], 0, 0xb79f8a);
-  new Face(f.mass, f.p(0, 0, -d), f.t, f.n.clone().negate()).rect(0, w, 0, H, 0, 0xb79f8a);
-  f.block(0, w, 3.75, 3.95, 0, 0.14, 0xb79f8a);
-  f.rect(0.8, 4, 0, 3.4, 0.03, 0x4a4038); // porche
-  for (let k = 0; k < 12; k++) f.block(0.9 + k * 0.26, 0.96 + k * 0.26, 0, 2.6, 0.03, 0.08, PAL.black);
-  for (const [i, u] of [5.4, 9.8, 14.4].entries()) {
-    windowAt(f, u, 0.9, 3, 2.4, { panes: 3, shutter: i % 2 ? 0.5 : 0, frame: 0xa9b29a, sill: 0xb79f8a });
+  for (const S of [f.side(0, -1), f.side(w, 1)]) S.shape([[0, 0], [d, 0], [d, H], [0, H]], 0, shade);
+  new Face(f.mass, f.p(0, 0, -d), f.t, f.n.clone().negate()).rect(0, w, 0, H, 0, shade);
+  f.block(0, w, 3.85, 4.05, 0, 0.16, 0xd8c8ae);
+  for (const u of [4.7, 12]) {
+    f.block(u, u + 0.6, 0, 3.85, 0, 0.2, 0xd2c1a6);
+    f.block(u - 0.08, u + 0.68, 1.2, 1.32, 0, 0.26, 0xd2c1a6);
   }
-  for (const y of [4.7, 7.4])
-    for (const [i, u] of [1.2, 5.6, 10, 14.6].entries()) {
-      windowAt(f, u, y, 2.9, 1.75, { panes: 3, shutter: (i + y) % 2 > 1 ? 0.6 : 0, frame: 0xa9b29a, sill: null });
-      for (let k = 0; k < 3; k++) f.rect(u - 0.1, u + 3, y + 0.1 + k * 0.25, y + 0.15 + k * 0.25, 0.14, 0x4d6a5a);
+  // porche : fond clair au bout du passage, joues, grille
+  f.rect(0.7, 4.1, 0, 3.2, 0.03, 0x54483c);
+  f.shape([[1.9, 0.1], [3.3, 0.1], [3.3, 1.7], [2.6, 2.1], [1.9, 1.7]], 0.04, 0xa89b86);
+  f.rect(0.7, 4.1, 2.85, 3.2, 0.05, 0x8d7b66);
+  for (let k = 0; k <= 12; k++) f.rect(0.75 + k * 0.27, 0.8 + k * 0.27, 0.05, 2.85, 0.07, PAL.black);
+  for (const y of [0.35, 1.9]) f.rect(0.7, 4.1, y, y + 0.08, 0.08, PAL.black);
+  for (const [i, u] of [6.6, 13.6].entries()) {
+    f.rect(u, u + 3.4, 0.9, 3.4, 0.03, wood);
+    for (let k = 0; k < 3; k++) f.rect(u + 0.1 + k * 1.1, u + 1.1 + k * 1.1, 2.45, 3.3, 0.05, 0x3d4a4c);
+    f.rect(u + 0.1, u + 3.3, 0.95, i ? 1.0 : 2.2, 0.06, PAL.shutter);
+    if (i) for (let k = 0; k < 3; k++) f.rect(u + 0.1 + k * 1.1, u + 1.1 + k * 1.1, 1, 2.1, 0.05, 0x3d4a4c);
+    f.block(u - 0.12, u + 3.52, 0.78, 0.9, 0, 0.16, 0xd8c8ae);
+  }
+  for (const y of [4.6, 7.4])
+    for (const [i, u] of [0.9, 5.4, 10, 14.7].entries()) {
+      const ww = i ? 3 : 2.4;
+      windowAt(f, u, y, ww, 1.9, { panes: 2, shutter: y > 7 || i < 3 ? 0.62 : 0.4, sill: shade });
+      f.rect(u - 0.12, u + ww + 0.12, y + 1.9, y + 2, 0.12, shade);
+      // garde-corps à deux lisses, barreaux
+      for (const v of [0.12, 0.82, 0.98]) f.rect(u - 0.1, u + ww + 0.1, y + v, y + v + 0.06, 0.2, rail);
+      for (let k = 0; k <= 9; k++) f.rect(u - 0.1 + (k * (ww + 0.15)) / 9, u - 0.06 + (k * (ww + 0.15)) / 9, y + 0.12, y + 0.86, 0.19, rail);
     }
   f.block(-0.05, w + 0.05, H, H + 0.25, 0, 0.75, 0xe0d2c0);
   f.mass.poly([f.p(0, H + 0.25, 0.6), f.p(w, H + 0.25, 0.6), f.p(w, H + 2.4, -2), f.p(0, H + 2.4, -2)], PAL.tileBrown, f.n, 'tile');
@@ -326,7 +357,7 @@ export function creamBlock(f: Face): number {
 export function cornerOriel(lf: Face, be: Face): void {
   const m = lf.mass;
   const H = 7.2;
-  const brick = 0x9c4c3d;
+  const brick = 0x8c4b3d;
   const beige = 0xb99a80;
   const cut = 2.2;
   const A = lf.p(cut, 0);
@@ -346,7 +377,8 @@ export function cornerOriel(lf: Face, be: Face): void {
   // angle : devanture murée à volets blancs, oriel à l'étage
   c.block(-0.1, cw + 0.1, 2.75, 3.1, 0, 0.2, PAL.white);
   c.rect(0.15, cw - 0.15, 0.85, 2.75, 0.05, PAL.white);
-  windowAt(lf, cut + 0.5, 0.95, 2.4, 1.75, { ...lin, shutter: 1 });
+  windowAt(lf, cut + 0.12, 0.95, 1.15, 1.75, { ...lin, shutter: 1 });
+  lf.block(u1 - 0.06, u1 + 0.06, 0.2, H, 0, 0.12, 0xd9cdb8); // descente
   c.block(0.25, cw - 0.25, 3.55, 4.35, 0, 1, beige);
   c.block(0.2, cw - 0.2, 4.35, 4.5, 0, 1.1, PAL.white);
   c.block(0.25, cw - 0.25, 4.5, 6.3, 0, 1, brick, 'brick');
@@ -359,9 +391,8 @@ export function cornerOriel(lf: Face, be: Face): void {
   }
   c.block(-0.15, cw + 0.15, 6.3, 6.75, 0, 1.35, PAL.white);
   // autres baies
-  windowAt(lf, cut + 1, 4.2, 1.5, 1.6, lin);
-  windowAt(lf, u1 + 1.4, 0.95, 2.1, 1.75, { ...lin, shutter: 1 });
-  windowAt(lf, u1 + 1.5, 4.2, 1.9, 1.6, lin);
+  windowAt(lf, u1 + 1.4, 0.95, 2.1, 1.75, { ...lin, shutter: 1, slats: true });
+  windowAt(lf, u1 + 1.5, 4.2, 1.9, 1.6, { ...lin, panes: 3, glass: 0x7f8b96 });
   windowAt(lf, u1 + 1.6, 7.3, 1.4, 1.2, lin);
   windowAt(be, 3.6, 4.4, 0.8, 1.5, lin);
   doorAt(be, 3.4, 1, 2.5, PAL.white, { trim: [PAL.white, PAL.white] });
@@ -375,7 +406,7 @@ export function cornerOriel(lf: Face, be: Face): void {
     m.poly([in2[i], in2[i + 1], inner], PAL.tileBrown, UP, 'tile');
   }
   for (const [f, a, b] of [[lf, cut, u1], [c, -0.1, cw + 0.1], [be, cut, 7.4]] as const) f.block(a, b, H - 0.05, H + 0.2, 0, 0.55, PAL.white);
-  for (const [f, u] of [[lf, cut + 1], [be, 4.2]] as const) {
+  for (const [f, u] of [[be, 4.2]] as const) {
     f.block(u, u + 2.2, H + 0.45, H + 2.1, -1.2, 0, 0xb9b5ac);
     f.rect(u + 0.2, u + 2, H + 0.65, H + 1.9, 0.02, PAL.curtain);
   }

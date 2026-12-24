@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { createTrack, meta } from '../../src/track/cities/caventou';
 import { FACADE, LANE, NODES, REAL_FACADES, REAL_STREETS, ROAD_HALF_WIDTH as R, WALL_HALF_WIDTH as W } from '../../src/track/props/caventou/layout';
 import { STREET } from '../../src/track/props/caventou/town';
+import { LE_FORT_EAST, LE_FORT_STRIPED, LE_FORT_WEST, MICHEL_NORTH_EAST, MICHEL_NORTH_WEST, MICHEL_SOUTH_EAST, MICHEL_SOUTH_WEST, type Build } from '../../src/track/props/caventou/terraces';
 import { VAN } from '../../src/track/props/caventou/streets';
 import { ARCH } from '../../src/track/props/caventou/square';
 import { CUPS } from '../../src/grandprix/cups';
@@ -100,6 +101,17 @@ describe('Caventou — plan', () => {
 });
 
 describe('Caventou — décor', () => {
+  it('façades relevées : les suites remplissent exactement leur tronçon de rue', () => {
+    const width = (l: readonly Build[]): number => l.reduce((a, [w]) => a + w, 0);
+    expect(width([LE_FORT_STRIPED])).toBeCloseTo(72.6 - 67);
+    expect(width(LE_FORT_EAST)).toBeCloseTo(56 - 39.2);
+    expect(width(LE_FORT_WEST)).toBeCloseTo(66.7 - 39.4);
+    expect(width(MICHEL_NORTH_EAST)).toBeCloseTo(133.4 - 101.4);
+    expect(width(MICHEL_NORTH_WEST)).toBeCloseTo(122.7 - 97.4);
+    expect(width(MICHEL_SOUTH_EAST)).toBeCloseTo(86.5 - 60.2);
+    expect(width(MICHEL_SOUTH_WEST)).toBeCloseTo(67 - 51.2);
+  });
+
   it('rien sur la chaussée ni dans la rue Le Fort (sommets et centres des triangles, de 7 cm à 5 m)', () => {
     track.root.updateMatrixWorld(true);
     const bad: string[] = [];
@@ -142,7 +154,7 @@ describe('Caventou — décor', () => {
     }
   });
 
-  it('budget : 24 maillages, 220 000 triangles, 9 Mo de géométrie', () => {
+  it('budget : 24 maillages, 172 000 triangles, 7 Mo de géométrie', () => {
     let meshes = 0;
     let tris = 0;
     let bytes = 0;
@@ -161,8 +173,8 @@ describe('Caventou — décor', () => {
     });
     console.log(`Caventou : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
     expect(meshes).toBeLessThanOrEqual(24);
-    expect(tris).toBeLessThanOrEqual(220_000);
-    expect(bytes / 1e6).toBeLessThanOrEqual(9);
+    expect(tris).toBeLessThanOrEqual(172_000);
+    expect(bytes / 1e6).toBeLessThanOrEqual(7);
   });
 
   it('les repères du raccourci portent une flèche, pas un aplat uni', () => {

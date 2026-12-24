@@ -7,18 +7,18 @@ import { house, type HouseSpec } from './houses';
 import { doorAt, Face, type Mass, PAL, UP, windowAt, type Opening } from './kit';
 import type { Axis, Town } from './town';
 
-const W2 = [PAL.white, PAL.white] as const;
-const DARK = 0x23272b;
+export const W2 = [PAL.white, PAL.white] as const;
+export const DARK = 0x23272b;
 const GREEN = [0x86b552, 0x9cc766] as const;
 const STRIPES = [0x4f93ad, PAL.white] as const;
 
-type Pt = readonly [number, number];
+export type Pt = readonly [number, number];
 
 /** Coque : murs, soubassement, descente, toit. */
-const shell = (f: Face, s: HouseSpec): void => house(f, { depth: 8.5, bands: false, ...s, bare: true });
+export const shell = (f: Face, s: HouseSpec): void => house(f, { depth: 8.5, bands: false, ...s, bare: true });
 
 /** Porte de garage à lames horizontales (`n` > 0) ou verticales (`n` < 0). */
-function garageDoor(f: Face, u0: number, u1: number, h: number, color: number, n: number, line: number = PAL.grey): void {
+export function garageDoor(f: Face, u0: number, u1: number, h: number, color: number, n: number, line: number = PAL.grey): void {
   f.rect(u0, u1, 0.05, h, 0.07, color); // devant le soubassement (5 cm)
   const k = Math.abs(n);
   for (let i = 1; i < k; i++) {
@@ -38,7 +38,7 @@ function greenStones(f: Face, u: number, y: number, w: number): void {
 }
 
 /** Encadrement blanc à pans coupés, d'un seul tenant. */
-function cutFrame(f: Face, u: number, y: number, w: number, h: number): void {
+export function cutFrame(f: Face, u: number, y: number, w: number, h: number): void {
   f.shape([[u - 0.34, y - 0.1], [u + w + 0.34, y - 0.1], [u + w + 0.34, y + h - 0.2], [u + w - 0.12, y + h + 0.36], [u + 0.12, y + h + 0.36], [u - 0.34, y + h - 0.2]], 0.02, PAL.white);
 }
 
@@ -55,7 +55,7 @@ function crown(f: Face, u: number, y: number, w: number): void {
 }
 
 /** Lucarne blanche à fronton, dans le brisis d'un toit à la Mansart. */
-function dormer(f: Face, u: number, w: number, H: number, color: number = PAL.white): void {
+export function dormer(f: Face, u: number, w: number, H: number, color: number = PAL.white): void {
   f.block(u, u + w, H + 0.3, H + 1.85, -0.9, 0, color);
   f.shape([[u - 0.16, H + 1.85], [u + w + 0.16, H + 1.85], [u + w / 2, H + 2.4]], 0.06, color);
   for (const [a, b] of [[u - 0.16, u + w / 2], [u + w + 0.16, u + w / 2]] as const)

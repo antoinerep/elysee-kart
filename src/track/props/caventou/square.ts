@@ -136,11 +136,36 @@ function brickBuilding(t: Town): void {
   const D: P2 = [1.4, 164];
   const K: P2 = [1.4, 152];
   t.prism([A, B, C, D, K], 0, 8.4, red, 'brick');
-  const face = (a: P2, b: P2, to: P2, n: number, floors: number, H: number): void => {
+  /** Côté rue (`street`) : soubassement de brique à soupiraux grillés, cordons sombres, coffres de volet blancs ; côté square : bandeaux rouges. */
+  const face = (a: P2, b: P2, to: P2, n: number, floors: number, H: number, street = false): void => {
     const f = Face.on(m, a, b, to);
     const w = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const pw = w / n;
     const base = floors === 2 ? 1 : 0.8;
+    if (street) {
+      const dark = 0x4d5650;
+      f.block(-0.2, w + 0.2, H - 0.05, H + 0.18, -0.2, 0.3, 0x5a3a33);
+      for (let k = 0; k <= n; k++) f.block(Math.max(0, k * pw - 0.4), Math.min(w, k * pw + 0.4), 0, H - 0.05, 0, 0.28, 0x96452f, 'brick');
+      for (let k = 0; k < n; k++) {
+        const u = k * pw + 0.55;
+        const ww = pw - 1.1;
+        f.rect(u + 0.2, u + ww - 0.2, 0.2, 0.92, 0.03, 0x2f3533);
+        for (let g = 0; g < 9; g++) f.rect(u + 0.3 + (g * (ww - 0.7)) / 8, u + 0.36 + (g * (ww - 0.7)) / 8, 0.2, 0.92, 0.05, 0x7d8783);
+        for (const [y, h] of [[1.55, 2.2], [5.05, 2.35]] as const) {
+          f.block(u - 0.15, u + ww + 0.15, y - 0.2, y, 0, 0.2, dark);
+          f.rect(u - 0.15, u + ww + 0.15, y + h, y + h + 0.16, 0.05, dark);
+          // deux châssis de trois vantaux, coffre blanc en tête
+          f.rect(u, u + ww, y, y + h, 0.03, PAL.white);
+          const half = ww / 2;
+          for (const s0 of [u, u + half]) {
+            const vw = (half - 0.32) / 3;
+            for (let v = 0; v < 3; v++) f.rect(s0 + 0.1 + v * (vw + 0.06), s0 + 0.1 + v * (vw + 0.06) + vw, y + 0.1, y + h * (y > 4 ? 0.72 : 0.68), 0.045, (k + v) % 3 ? 0x66757c : 0x93a3ae);
+          }
+          f.rect(u + half - 0.05, u + half + 0.05, y, y + h, 0.06, 0xd6d9d8);
+        }
+      }
+      return;
+    }
     f.block(0, w, 0, base, 0, 0.06, 0x8a7f78, 'rough');
     f.block(-0.25, w + 0.25, H - 0.05, H + 0.22, -0.2, 0.35, band);
     for (let k = 0; k <= n; k++) f.block(Math.max(0, k * pw - 0.45), Math.min(w, k * pw + 0.45), 0, H - 0.05, 0, 0.28, red, 'brick');
@@ -158,8 +183,8 @@ function brickBuilding(t: Town): void {
       if (k === n - 1) f.block(k * pw + pw - 0.75, k * pw + pw - 0.6, 0, H - 0.4, 0, 0.2, PAL.white);
     }
   };
-  face(A, B, E.at(17, 0), 5, 2, 8.4);
-  face(K, A, [-10, 135], 2, 2, 8.4);
+  face(A, B, E.at(17, 0), 5, 2, 8.4, true);
+  face(K, A, [-10, 135], 2, 2, 8.4, true);
   face(K, D, [-30, 158], 2, 2, 8.4);
   // aile basse vers le sud
   const W1: P2 = [D[0] + 0.3, D[1]];

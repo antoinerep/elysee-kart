@@ -1,6 +1,6 @@
 /** Caventou : contexte de pose partagé, axes des rues, gabarit libre autour de la piste et du raccourci. */
 import * as THREE from 'three';
-import type { TrackSpline } from '../../TrackBuilder';
+import { mulberry32, type TrackSpline } from '../../TrackBuilder';
 import { Face, Mass, PAL, UP, type Skin } from './kit';
 import { house, randomHouse, type HouseSpec } from './houses';
 import { lanePath, NODES, type P2 } from './layout';
@@ -61,8 +61,17 @@ export class Town {
 
   constructor(
     readonly spline: TrackSpline,
-    readonly rand: () => number,
+    public rand: () => number,
   ) {}
+
+  /** Pose avec un tirage à part, puis avance le tirage commun de `draws` : le reste du quartier ne bouge pas. */
+  apart(draws: number, seed: number, build: () => void): void {
+    const common = this.rand;
+    this.rand = mulberry32(seed);
+    build();
+    this.rand = common;
+    for (let i = 0; i < draws; i++) common();
+  }
 
   toTrack(x: number, z: number): number {
     const s = this.spline;

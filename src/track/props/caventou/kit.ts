@@ -298,8 +298,10 @@ export class Face {
   block(u0: number, u1: number, y0: number, y1: number, w0: number, w1: number, color: number, skin: Skin = 'none', back = false): void {
     const m = this.mass;
     this.rect(u0, u1, y0, y1, w1, color, skin);
-    m.poly([this.p(u0, y1, w0), this.p(u1, y1, w0), this.p(u1, y1, w1), this.p(u0, y1, w1)], color, UP);
-    if (this.o.y + y0 > 0.6) m.poly([this.p(u0, y0, w0), this.p(u1, y0, w0), this.p(u1, y0, w1), this.p(u0, y0, w1)], color, DOWN);
+    // petites saillies (appuis, bandeaux, gouttières) : ni le dessus loin au-dessus des yeux, ni le dessous près du sol
+    const thin = w0 === 0 && w1 <= 0.4 && !back;
+    if (!thin || this.o.y + y1 < 4) m.poly([this.p(u0, y1, w0), this.p(u1, y1, w0), this.p(u1, y1, w1), this.p(u0, y1, w1)], color, UP);
+    if (this.o.y + y0 > (thin ? 1.6 : 0.6)) m.poly([this.p(u0, y0, w0), this.p(u1, y0, w0), this.p(u1, y0, w1), this.p(u0, y0, w1)], color, DOWN);
     const back1 = this.t.clone().negate();
     m.poly([this.p(u0, y0, w0), this.p(u0, y0, w1), this.p(u0, y1, w1), this.p(u0, y1, w0)], color, back1, skin);
     m.poly([this.p(u1, y0, w0), this.p(u1, y0, w1), this.p(u1, y1, w1), this.p(u1, y1, w0)], color, this.t, skin);
