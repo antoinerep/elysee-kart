@@ -104,6 +104,8 @@ export interface RaceOptions {
    * ni boîtes, ni pouvoirs, ni jauge, et pas de pièces avant un portique. Absent = course normale.
    */
   conjugaison?: ConjugaisonOptions;
+  /** Tutoriel : pas de Grosse Valise dans les boîtes. */
+  noGamble?: boolean;
 }
 
 /**
@@ -267,6 +269,8 @@ export class RaceManager {
       raceTime: skip ? 0 : -T.COUNTDOWN_LIGHTS * T.COUNTDOWN_STEP,
       phase: skip ? 'racing' : 'countdown',
       ...(this.rules ? { arena: true, isOut: (id: number) => this.rules?.isOut?.(id) ?? false } : {}),
+      seed,
+      noGamble: opts.noGamble,
       emit: (e) => this.onEvent(e),
     };
 
@@ -686,7 +690,7 @@ export class RaceManager {
   /** Turbo du témoin : tout de suite, ou dès que le kart est au sol et maîtrisé. */
   private relaisBoost(it: RacerInternal, h: RelaisHandoff, dt: number): void {
     const k = it.kart;
-    if (h.takeBoost(dt, k.grounded && !k.disabled && k.rocketTime <= 0 && k.respawnTime <= 0)) k.applyBoost(T.RELAIS_BOOST_DURATION, T.RELAIS_BOOST_MULT);
+    if (h.takeBoost(dt, k.grounded && !k.disabled && k.rocketTime <= 0 && k.respawnTime <= 0 && k.cageTime <= 0)) k.applyBoost(T.RELAIS_BOOST_DURATION, T.RELAIS_BOOST_MULT);
   }
 
   /** Fin d'un tour, sauf le dernier : le relayeur prend le kart. Références échangées, aucune allocation hors événements. */

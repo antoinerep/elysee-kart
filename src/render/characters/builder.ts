@@ -151,6 +151,11 @@ export class PartBuilder {
     return this.parts.length === 0;
   }
 
+  /** Sommets ajoutés jusqu'ici (la fusion garde l'ordre). */
+  get vertexCount(): number {
+    return this.parts.reduce((n, p) => n + p.getAttribute('position').count, 0);
+  }
+
   build(): THREE.BufferGeometry {
     const merged = mergeGeometries(this.parts, false);
     for (const p of this.parts) p.dispose();

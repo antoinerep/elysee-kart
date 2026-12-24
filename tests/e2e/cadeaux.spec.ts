@@ -39,6 +39,31 @@ for (const [kind, field] of [['fusee', 'rocketTime'], ['etoile', 'starTime']] as
   });
 }
 
+for (const [name, roll, field] of [['gagnée', 0, 'boostTime'], ['perdue', 0.999, 'cageTime']] as const) {
+  test(`Grosse Valise ${name} : pari affiché avant l’appui, effet, < 150 draw calls`, async ({ page }) => {
+    const errors = await load(page);
+    await page.evaluate(() => window.__game!.startRace({ characterId: 'philippe', trackId: 'berlin', skipCountdown: true }));
+    await page.evaluate((v) => {
+      const g = window.__game!;
+      (g.race.items as unknown as { suitcase: { rng: () => number } }).suitcase.rng = () => v;
+      g.setVirtualInput({ throttle: 1 });
+    }, roll);
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.__game!.giveItem(0, 'valise' as never));
+    await expect(page.locator('.hud-odds:not(.hidden) svg').first()).toBeVisible();
+    await expect(page.locator('.hud-item-name').first()).toHaveText('2 chances sur 3');
+    await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true }));
+    await page.waitForFunction((f) => (window.__game!.racers[0].kart as unknown as Record<string, number>)[f] > 0, field, { timeout: 10_000 });
+    await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+    await page.waitForTimeout(700);
+    if (roll) await expect(page.locator('.hud-cage').first()).toContainText('En cage ! Sortie dans');
+    expect(await page.evaluate(() => window.__game!.stats.drawCalls)).toBeLessThan(150);
+    await page.waitForFunction((f) => (window.__game!.racers[0].kart as unknown as Record<string, number>)[f] === 0, field, { timeout: 30_000 });
+    await expect(page.locator('.hud-cage').first()).toBeHidden();
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+}
+
 test('2 joueurs : fusée pour l’un, étoile pour l’autre', async ({ page }) => {
   const errors = await load(page);
   await page.evaluate(() => window.__game!.startRace({ players: 2, characterId: 'philippe', characterId2: 'bardella', trackId: 'test', skipCountdown: true }));

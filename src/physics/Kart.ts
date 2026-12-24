@@ -244,6 +244,18 @@ export class Kart implements KartControl {
   private rocketInShortcut = false;
   private rocketLineY = 0;
 
+  // ── Cage dorée (règles : src/items/suitcase.ts) ──
+  /** Temps restant en cage (s), durée totale, protection de sortie restante (s) ; compteur de cages. */
+  cageTime = 0;
+  cageTotal = 0;
+  cageGuard = 0;
+  cageCount = 0;
+  /** Place et cap de sortie, choisis une fois le kart arrêté. */
+  private cagePlaced = false;
+  private cageX = 0;
+  private cageZ = 0;
+  private cageYaw = 0;
+
   // ── Drift interne ──
   private hopActive = false;
   private driftHeld = false;
@@ -388,7 +400,14 @@ export class Kart implements KartControl {
   team?: TeamId;
   /** Fusée ou étoile : aucun choc, aucun ralentissement. */
   get untouchable(): boolean {
-    return this.rocketTime > 0 || this.starTime > 0;
+    return this.rocketTime > 0 || this.starTime > 0 || this.cageSafe;
+  }
+  /** En cage, ou tout juste sorti : ni choc (karts et obstacles), ni effet subi. */
+  get cageSafe(): boolean {
+    return this.cageTime > 0 || this.cageGuard > 0;
+  }
+  get cageReady(): boolean {
+    return this.grounded && !this.disabled && this.respawnTime <= 0 && this.rocketTime <= 0 && this.starTime <= 0 && !this.glideFlight && this.onSurface !== 'ramp';
   }
   get rocketExiting(): boolean {
     return this.rocketExit > 0;
@@ -409,6 +428,7 @@ export class Kart implements KartControl {
 
   // ───────────────────────── KartControl ─────────────────────────
   applyBoost(duration: number, mult: number, opts?: { ignoreOffroad?: boolean }): void {
+    if (this.cageTime > 0) return;
     this.setBoost(duration, mult);
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
   }
@@ -450,11 +470,12 @@ export class Kart implements KartControl {
     this.slowTime = Math.max(this.slowTime, d);
   }
   applyGripMult(duration: number, mult: number): void {
+    if (this.cageSafe) return;
     this.gripMult = this.gripTime > 0 ? Math.min(this.gripMult, mult) : mult;
     this.gripTime = Math.max(this.gripTime, duration * this.resistMult);
   }
   resumeSpeed(v: number): boolean {
-    if (this.respawnTime > 0 || this.untouchable) return false;
+    if (this.respawnTime > 0 || this.rocketTime > 0 || this.starTime > 0 || this.cageTime > 0) return false;
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
     const add = v - (this.velocity.x * fx + this.velocity.z * fz);
@@ -466,6 +487,7 @@ export class Kart implements KartControl {
     return true;
   }
   push(impulse: Vector3): void {
+    if (this.cageSafe) return;
     this.velocity.x += impulse.x;
     this.velocity.z += impulse.z;
   }
@@ -517,6 +539,7 @@ export class Kart implements KartControl {
     this.endGlide('respawn');
     this.glideTime = 0;
     this.rocketTime = this.rocketExit = this.starTime = 0;
+    this.cageTime = this.cageTotal = this.cageGuard = 0;
     this.restoreStats();
     this.resistTime = this.driftChargeTime = 0;
     this.driftBanTime = this.capTime = this.riseTime = this.draftTime = this.aloftTime = 0;
@@ -528,6 +551,7 @@ export class Kart implements KartControl {
    * Pendant un vol plané : reposé avant le tremplin, jamais plus loin (aucun gain de temps possible).
    */
   resetToTrack(): void {
+    if (this.cageTime > 0) return; // en cage : la touche « replacer » n'abrège pas l'attente
     const ramp = this.glideFlight ? this.track.ramps[this.glideRamp] : undefined;
     if (ramp) {
       this.glideCrashCount++;
@@ -556,7 +580,7 @@ export class Kart implements KartControl {
   }
 
   startRocket(elapsed = 0): boolean {
-    if (this.respawnTime > 0 || this.glideFlight) return false;
+    if (this.respawnTime > 0 || this.glideFlight || this.cageTime > 0) return false;
     if (this.rocketTime > 0) return true;
     this.rocketTime = Math.max(1e-6, elapsed);
     this.rocketExit = 0;
@@ -696,6 +720,118 @@ export class Kart implements KartControl {
       this.surfaceSpeedMult = g.speedMult ?? 1;
       this.stopRocket();
     }
+  }
+
+  // ───────────────────────── Cage dorée ─────────────────────────
+
+  startCage(duration: number, elapsed = 0): boolean {
+    if (this.respawnTime > 0 || this.glideFlight || this.rocketTime > 0) return false;
+    if (this.cageTime > 0) return true;
+    this.cageTotal = duration;
+    this.cageTime = Math.max(1e-6, duration - elapsed);
+    this.cageGuard = 0;
+    this.cagePlaced = false;
+    this.cageCount++;
+    this.clearAilments();
+    this.endDrift();
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+    this.trickActive = false;
+    this.freeGround();
+    return true;
+  }
+
+  stopCage(): void {
+    this.cageTime = this.cageTotal = 0;
+  }
+
+  syncCage(remaining: number, total: number, guard: number): void {
+    if (remaining > 0 && this.cageTime <= 0) this.cageCount++;
+    this.cageTime = remaining;
+    this.cageTotal = total;
+    this.cageGuard = guard;
+  }
+
+  /** Place de sortie : même endroit, ramené sur la chaussée (ou près du tracé du raccourci), jamais au-dessus du vide. */
+  private placeCage(): void {
+    this.rocketLocate();
+    const p = this.track.project(this.position);
+    const px = p.point.x;
+    const pz = p.point.z;
+    const { x: tx, z: tz } = this.trackTangent;
+    const lim = this.rocketInShortcut ? T.CAGE_SHORTCUT_LATERAL : this.track.roadHalfWidth - T.CAGE_EDGE_MARGIN;
+    const lat = clamp(this.lateral, -lim, lim);
+    this.cageX = px - tz * lat;
+    this.cageZ = pz + tx * lat;
+    const g = this.track.sampleGround(this.cageX, this.cageZ);
+    if (!g || Math.abs(g.height - this.rocketLineY) > T.ROCKET_VOID_DROP) {
+      this.cageX = px;
+      this.cageZ = pz;
+    }
+    // Relu sur place : à l'embouchure d'un raccourci, le repère peut changer. Douteux → le milieu de la route, au même avancement.
+    let q = this.track.project(_tmp.set(this.cageX, this.position.y, this.cageZ));
+    if (Math.abs(q.lateral) > this.track.roadHalfWidth - T.CAGE_EDGE_MARGIN * 0.5) {
+      this.track.centerline.getPointAt(clamp(this.trackT, 0, 1), _tmp);
+      this.cageX = _tmp.x;
+      this.cageZ = _tmp.z;
+      q = this.track.project(_tmp);
+    }
+    this.cageYaw = Math.atan2(q.tangent.x, q.tangent.z);
+    this.cagePlaced = true;
+  }
+
+  /**
+   * Un pas en cage : arrêt en CAGE_STOP_TIME s, puis le kart glisse vers sa place de sortie, tourné vers la suite de la piste.
+   * La hauteur est seulement affichée (`items/suitcase.ts`) : la position de course reste au sol, on passe dessous.
+   */
+  private cageStep(dt: number, input: KartInput): void {
+    const before = this.cageTotal - this.cageTime;
+    this.cageTime = Math.max(0, this.cageTime - dt);
+    if (this.cageTime < 1e-9) this.cageTime = 0;
+    if (!this.cagePlaced && before < T.CAGE_STOP_TIME) {
+      this.velocity.multiplyScalar(Math.max(0, 1 - dt / (T.CAGE_STOP_TIME - before)));
+      _tmp.copy(this.position).addScaledVector(this.velocity, dt);
+      const lat = Math.abs(this.track.project(_tmp).lateral);
+      if (this.track.sampleGround(_tmp.x, _tmp.z) && lat <= this.track.wallHalfWidth - T.KART_RADIUS) this.position.copy(_tmp);
+      else this.velocity.set(0, 0, 0);
+    } else {
+      if (!this.cagePlaced) this.placeCage();
+      this.velocity.set(0, 0, 0);
+      const k = this.cageTime > 0 ? 1 - Math.exp(-T.CAGE_PLACE_RATE * dt) : 1;
+      this.position.x += (this.cageX - this.position.x) * k;
+      this.position.z += (this.cageZ - this.position.z) * k;
+      let dy = this.cageYaw - this.yaw;
+      dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+      this.yaw += dy * k;
+    }
+    const p = this.track.project(this.position);
+    this.trackT = p.t;
+    this.trackTangent.copy(p.tangent);
+    this.lateral = p.lateral;
+    const g = this.track.sampleGround(this.position.x, this.position.z);
+    if (g) {
+      this.position.y = g.height;
+      this.onSurface = g.surface;
+      this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSpeedMult = g.speedMult ?? 1;
+      this.visualUp.lerp(g.normal, 1 - Math.exp(-T.VISUAL_ALIGN_RATE * dt)).normalize();
+    }
+    this.lastGroundY = this.position.y;
+    this.currentMaxSpeed = this.vmax;
+    this.steer = damp(this.steer, clamp(input.steer, -1, 1), T.STEER_RESPONSE, dt);
+    this.driftVisualYaw = damp(this.driftVisualYaw, 0, 9, dt);
+    this.speed = this.velocity.x * Math.sin(this.yaw) + this.velocity.z * Math.cos(this.yaw);
+    if (this.cageTime === 0) {
+      const v = this.vmax * T.CAGE_EXIT_SPEED_FRAC;
+      this.velocity.set(Math.sin(this.yaw) * v, 0, Math.cos(this.yaw) * v);
+      this.speed = v;
+      this.cageTotal = 0;
+      this.cageGuard = T.CAGE_PROTECT_TIME;
+      this.freeGround();
+    }
+    this.speedKmh = Math.abs(this.speed) * 3.6 * T.SPEED_DISPLAY_FACTOR;
+    this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
   }
 
   private respawnStep(dt: number): void {
@@ -1027,6 +1163,13 @@ export class Kart implements KartControl {
       this.prevDriftBtn = input.drift;
       this.prevTrickBtn = input.trick;
       this.rocketStep(dt);
+      return;
+    }
+    if (this.cageGuard > 0) this.cageGuard = Math.max(0, this.cageGuard - dt);
+    if (this.cageTime > 0) {
+      this.prevDriftBtn = input.drift;
+      this.prevTrickBtn = input.trick;
+      this.cageStep(dt, input);
       return;
     }
 

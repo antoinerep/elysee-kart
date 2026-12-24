@@ -794,6 +794,8 @@ export const ANNOUNCER_LINES = {
   remaniement: ['Remaniement ! Méga-boost, tu es intouchable !'],
   fusee: ['Remontada ! La fusée pilote, accroche-toi !'],
   etoile: ['Immunité étoilée ! Plus rien ne peut t’atteindre !'],
+  jackpot: ['Jackpot de sourires ! Fonce !'],
+  cage: ['Cage dorée ! Cinq secondes de pause.'],
   startBoost: ['Départ turbo !', 'Quel départ !'],
   lap: ['Tour {n} !'],
   finalLap: ['Dernier tour !', 'Dernier tour, on s’accroche !'],

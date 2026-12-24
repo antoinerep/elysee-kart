@@ -12,7 +12,7 @@ async function open(ctx: import('@playwright/test').BrowserContext, query: strin
   return page;
 }
 
-test('fusée puis étoile de l’invité, vues par l’hôte et l’invité', async ({ browser }) => {
+test('fusée, étoile puis cage de la Valise de l’invité, vues par l’hôte et l’invité', async ({ browser }) => {
   test.setTimeout(150_000);
   const ctx = await browser.newContext();
   const errors: string[] = [];
@@ -29,7 +29,9 @@ test('fusée puis étoile de l’invité, vues par l’hôte et l’invité', as
   const char = await guest.evaluate(() => window.__game!.race.racers[0].character.id);
   const idx = (p: Page): Promise<number> => p.evaluate((c) => window.__game!.race.racers.findIndex((r) => r.character.id === c), char);
   const [onHost, onGuest] = [await idx(host), await idx(guest)];
-  for (const [kind, field] of [['fusee', 'rocketTime'], ['etoile', 'starTime']] as const) {
+  // Grosse Valise : l'hôte seul tire ; ici, il perd à coup sûr.
+  await host.evaluate(() => void ((window.__game!.race.items as unknown as { suitcase: { rng: () => number } }).suitcase.rng = () => 0.999));
+  for (const [kind, field] of [['fusee', 'rocketTime'], ['etoile', 'starTime'], ['valise', 'cageTime']] as const) {
     await host.evaluate(([i, k]) => window.__game!.giveItem(i as number, k as never), [onHost, kind]);
     await guest.waitForFunction(([i, k]) => window.__game!.race.racers[i as number].item === k, [onGuest, kind], { timeout: 10_000 });
     await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true }));

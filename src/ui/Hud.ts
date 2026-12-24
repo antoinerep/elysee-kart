@@ -21,9 +21,9 @@ import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
 import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
-import { truced } from '../items/hazards';
-import { ITEM_LABELS, ITEM_ORDER, SIG_READY_HINT_TIME } from '../items/itemTuning';
-import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg } from './itemIcons';
+import { suitcaseSure, truced } from '../items/hazards';
+import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg, suitcaseHeldSvg, suitcaseOddsSvg } from './itemIcons';
 import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS, lastNameOf } from '../data/characters';
@@ -205,6 +205,10 @@ export class Hud {
   private readonly itemName: HTMLElement;
   private readonly sigWrap: HTMLElement;
   private readonly truceBadge: HTMLElement;
+  /** Pari de la Grosse Valise en main (3 pastilles) ; compte à rebours de la cage. */
+  private readonly oddsEl: HTMLElement;
+  private readonly cageEl: HTMLElement;
+  private cageShown = 0;
   private truceShown = false;
   private readonly sigFill: HTMLElement;
   private readonly sigName: HTMLElement;
@@ -345,7 +349,9 @@ export class Hud {
     const items = el('div', 'hud-items', layer);
     this.itemSlot = el('div', 'hud-item-slot', items);
     this.itemIcon = el('div', 'hud-item-icon', this.itemSlot);
+    this.oddsEl = el('div', 'hud-odds hidden', items);
     this.itemName = el('div', 'hud-item-name', items, '');
+    this.cageEl = el('div', 'hud-cage hidden', layer);
     this.truceBadge = el('div', 'hud-truce hidden', items, `${signatureIconSvg('peaceWave', 34)}<b>${t('hud.truce')}</b>`);
     this.sigWrap = el('div', 'hud-sig', items);
     const sigHead = el('div', 'hud-sig-head', this.sigWrap);
@@ -927,6 +933,11 @@ export class Hud {
   }
 
   /** `always` : montré même en Conjugaison, où les autres messages concurrenceraient la question. */
+  /** L'autre joueur du même écran (partagé). */
+  private sharedScreen(id: number): boolean {
+    return id < 2 && id !== this.pid && this.raceLayer.classList.contains('split');
+  }
+
   popup(text: string, color = '#ffd23f', time = POPUP_TIME, always = false): void {
     if (this.conjOn && !always) return;
     const p = this.popupEl;
@@ -983,7 +994,7 @@ export class Hud {
         break;
       case 'shieldBlock':
         // racerId = kart protégé, targetId = source du coup
-        if (e.racerId === this.pid) this.popup(t('hud.shield'), '#3fa9ff');
+        if (e.racerId === this.pid && e.label !== CAGE_LABEL) this.popup(t('hud.shield'), '#3fa9ff');
         break;
       case 'signature': {
         const label = e.label ? eventLabel(e.label) : r ? sigName(r.character) : t('hud.signature');
@@ -991,7 +1002,11 @@ export class Hud {
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') ? '#ff5a5a' : '#7fffd4');
+        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
+        else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f');
+        break;
+      case 'cage':
+        if (e.racerId !== this.pid && e.count === 1 && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${t('ev.cage')}`, '#ffd23f');
         break;
       case 'lap':
         if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff');
@@ -1099,7 +1114,7 @@ export class Hud {
       }
       kind = ITEM_KINDS[this.rouletteIdx];
       itemKey = `r:${kind}`;
-    } else if (kind) itemKey = `i:${kind}`;
+    } else if (kind) itemKey = kind === 'valise' && suitcaseSure(race.track, race.racers.indexOf(player)) ? 'i:valise:sure' : `i:${kind}`;
     if (itemKey !== c.item) {
       c.item = itemKey;
       const rolling = itemKey.startsWith('r:');
@@ -1112,8 +1127,27 @@ export class Hud {
         this.itemIcon.textContent = '';
         this.itemName.textContent = '';
       }
+      // Valise en main : le pari s'affiche en grand, avant l'appui.
+      const bet = !rolling && kind === 'valise';
+      this.oddsEl.classList.toggle('hidden', !bet);
+      this.itemSlot.classList.toggle('bet', bet);
+      if (bet) {
+        const sure = itemKey.endsWith(':sure');
+        this.itemIcon.innerHTML = suitcaseHeldSvg();
+        this.oddsEl.innerHTML = suitcaseOddsSvg(sure);
+        this.itemName.textContent = t(sure ? 'hud.oddsSure' : 'hud.odds');
+      }
       this.itemSlot.classList.toggle('rolling', rolling);
       this.itemSlot.classList.toggle('full', itemKey.startsWith('i:'));
+    }
+
+    // Cage dorée : compte à rebours ; objet et pouvoir gardés, grisés
+    const cage = Math.ceil(kart.cageTime);
+    if (cage !== this.cageShown) {
+      this.raceLayer.classList.toggle('caged', cage > 0);
+      this.cageEl.classList.toggle('hidden', cage <= 0);
+      if (cage > 0) this.cageEl.innerHTML = t('hud.caged', { n: '#' }).replace('#', `<b>${cage}</b>`);
+      this.cageShown = cage;
     }
 
     // Vague de paix : objet et pouvoir retenus, pas perdus

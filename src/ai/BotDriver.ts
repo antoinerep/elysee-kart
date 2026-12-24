@@ -366,6 +366,23 @@ class BotDriver implements BotBrain {
       return;
     }
 
+    // ── En cage : on attend (petits coups de volant, la cage se balance) ; sortie propre, face à la piste ──
+    if ((kart.cageTime ?? 0) > 0) {
+      inp.steer = Math.sin(ctx.raceTime * 2 + racer.id) * 0.5;
+      inp.throttle = 1;
+      inp.brake = 0;
+      inp.drift = false;
+      this.endDrift();
+      this.sc = null;
+      this.scIdx = -1;
+      this.scTake = false;
+      this.stuckTimer = 0;
+      this.wallTimer = 0;
+      this.hasPrevAlpha = false;
+      this.prevY = pos.y;
+      return;
+    }
+
     // ── Vol plané : pilotage dédié du décollage au sol ──
     if (kart.glideFlight) {
       this.fly(dt, racer, ctx, s, hm);
@@ -1060,7 +1077,7 @@ class BotDriver implements BotBrain {
     const racers = ctx.racers;
     for (let i = 0; i < racers.length; i++) {
       const o = racers[i];
-      if (o === racer) continue;
+      if (o === racer || (o.kart.cageTime ?? 0) > 0) continue; // on passe sous une cage
       const dx = o.kart.position.x - pos.x;
       const dz = o.kart.position.z - pos.z;
       const along = dx * fx + dz * fz;
@@ -1345,6 +1362,10 @@ class BotDriver implements BotBrain {
       case 'fusee':
         // Tout de suite, roues au sol.
         return racer.kart.airborne ? 0 : 1;
+      case 'valise':
+        // Même chance que tout le monde. Derrière : le pari vaut le coup ; en tête, il attend une boîte qui la remplacerait.
+        if (racer.kart.airborne || racer.kart.boosting) return 0;
+        return racer.rank >= A.AI_VALISE_RANK || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;
       case 'etoile':
         // Dès qu'il y a des karts à bousculer devant ; sinon après un court délai.
         return !racer.kart.airborne && (held > A.AI_ETOILE_HOLD || this.rivalWithin(racer, ctx, 2, A.AI_ETOILE_RANGE)) ? 1 : 0;

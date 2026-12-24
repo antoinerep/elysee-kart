@@ -492,6 +492,24 @@ export const ROCKET_TIME_LIMIT = 9;
 export const STAR_SPEED_MULT = 1.3;
 export const STAR_ACCEL_MULT = 1.6;
 
+// ───────────────────────────── Cage dorée (Grosse Valise ; règles : items/suitcase.ts, DESIGN §5.5) ─────────────────────────────
+/** Capture : arrêt complet du kart (s). */
+export const CAGE_STOP_TIME = 0.3;
+/** Hauteur affichée au-dessus de la piste (m, visuel seul : la position de course ne bouge pas) et durée de montée ou de descente (s). */
+export const CAGE_LIFT = 3;
+export const CAGE_LIFT_TIME = 0.5;
+/** Pendant l'attente, le kart est ramené sur la chaussée, face à la piste : lissage (1/s), marge au bord (m), écart au tracé dans un raccourci (m). */
+export const CAGE_PLACE_RATE = 5;
+export const CAGE_EDGE_MARGIN = 1.5;
+export const CAGE_SHORTCUT_LATERAL = 1;
+/** Sortie : vitesse rendue (× vmax), puis protection (s) sans choc ni objet subi. */
+export const CAGE_EXIT_SPEED_FRAC = 0.6;
+export const CAGE_PROTECT_TIME = 1.5;
+/** Un kart sorti de cage ne peut pas y retourner pendant ce temps (s). */
+export const CAGE_COOLDOWN = 20;
+/** Opacité du kart pendant la protection de sortie. */
+export const CAGE_PROTECT_OPACITY = 0.6;
+
 // ───────────────────────────── Collisions kart-kart (M2.7) ─────────────────────────────
 /** Rayon de la sphère de collision kart-kart (m). */
 export const KART_COLLISION_RADIUS = KART_RADIUS;
@@ -660,9 +678,10 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v19 : variante « Nuit de Noël » de La Chambre ; un invité plus ancien ne connaît pas ce circuit et traverserait les cadeaux.
  * v20 : réservée (autre lot en cours, jamais utilisée ici).
  * v21 : six pilotes de plus (Coluche, Balladur, de Gaulle, Chirac, Giscard, Mitterrand) et leurs pouvoirs ; un invité plus ancien ne verrait ni le drift interdit, ni la vitesse plafonnée.
+ * v22 : Grosse Valise et cage dorée (état et temps restant dans l'instantané, événement `cage`) ; un invité plus ancien verrait un kart immobile sans raison.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 21;
+export const NET_PROTOCOL_VERSION = 22;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

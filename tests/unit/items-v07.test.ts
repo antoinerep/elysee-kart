@@ -68,7 +68,7 @@ describe('Tirage v0.7 — rang et écart au leader (§5.2)', () => {
       expect(row).toHaveLength(I.ITEM_ORDER.length);
       expect(row.reduce((a, b) => a + b, 0)).toBe(100);
     }
-    expect(new Set(I.ITEM_ORDER).size).toBe(14);
+    expect(new Set(I.ITEM_ORDER).size).toBe(15);
   });
 
   it('le 1er n’a jamais d’objet de rattrapage ni d’objet fort, quel que soit l’écart', () => {

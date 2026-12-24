@@ -290,6 +290,8 @@ export const content: Content = {
     remaniement: ['Neues Kabinett! Mega-Boost, du bist unantastbar!'],
     fusee: ['Aufholjagd! Die Rakete lenkt, halt dich fest!'],
     etoile: ['Sternen-Immunität! Jetzt kann dir keiner mehr was!'],
+    jackpot: ['Volltreffer voller Lächeln! Gib Gas!'],
+    cage: ['Goldener Käfig! Fünf Sekunden Pause.'],
     startBoost: ['Turbostart!', 'Was für ein Start!'],
     lap: ['Runde {n}!'],
     finalLap: ['Letzte Runde!', 'Letzte Runde, bleib dran!'],

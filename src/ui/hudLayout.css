@@ -40,6 +40,20 @@ html.pad-ui .menu-hint:has(kbd)::after { content: var(--pad-hint); font-size: 13
 #hud .hud-race.truced .hud-sig { opacity: 0.45; filter: grayscale(1); }
 #hud .hud-race.truced .hud-sig-hint { visibility: hidden; }
 #hud:has(> .hud-race.truced) :is(.mk-item:not(.baton), .mk-sig) { opacity: 0.4; filter: grayscale(1); }
+/* Grosse Valise en main : trois pastilles (flèche, flèche, cage) en grand au bas de la case, à la place de celles du pictogramme. */
+#hud .hud-odds { position: relative; z-index: 1; width: 78px; height: 26px; margin-top: -22px; line-height: 0; }
+#hud .hud-odds.hidden { display: none; }
+#hud .hud-odds svg { width: 100%; height: 100%; }
+#hud .hud-item-slot.bet { align-items: flex-start; overflow: hidden; }
+#hud .hud-odds:not(.hidden) + .hud-item-name { margin-top: 0; white-space: nowrap; max-width: none; font-weight: 900; padding: 0 5px; border-radius: 6px; background: rgba(16, 19, 42, 0.6); }
+/* Cage dorée : objet et pouvoir gardés, grisés ; compte à rebours en haut, sous la grappe d'objets. */
+#hud .hud-race.caged :is(.hud-item-slot, .hud-sig, .hud-odds) { opacity: 0.45; filter: grayscale(1); }
+#hud .hud-race.caged .hud-sig-hint { visibility: hidden; }
+#hud:has(> .hud-race.caged) :is(.mk-item:not(.baton), .mk-sig) { opacity: 0.4; filter: grayscale(1); }
+#hud .hud-cage { position: absolute; top: max(15%, 112px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 2px 16px; border-radius: 14px; border: 3px solid #ffc62e; background: rgba(16, 19, 42, 0.72); color: #fff; font: italic 900 clamp(16px, 3vh, 26px)/1.1 system-ui, sans-serif; white-space: nowrap; }
+#hud .hud-cage.hidden { display: none; }
+#hud .hud-cage b { font-size: 2em; color: #ffd23f; min-width: 0.7em; text-align: center; }
+#hud .hud-race.split .hud-cage { top: 34%; font-size: 15px; padding: 1px 10px; }
 /* Classement : sous le bloc chrono (qui s'allonge avec l'écart du tour et la pastille record). */
 #hud .hud-ranking { top: 196px; }
 

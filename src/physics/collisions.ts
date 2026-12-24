@@ -23,6 +23,8 @@ export interface CollidableKart {
   readonly aloft?: boolean;
   /** Fusée : traverse les obstacles mobiles. */
   readonly rocketTime?: number;
+  /** En cage ou tout juste sorti : traverse aussi les obstacles mobiles. */
+  readonly cageSafe?: boolean;
   /** Mode Coalitions : deux alliés se séparent sans rebond ni perte de vitesse. */
   readonly team?: TeamId;
 }
@@ -134,7 +136,7 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
   let contacts = 0;
   for (let i = 0; i < karts.length; i++) {
     const k = karts[i];
-    if (k.respawnTime > 0 || (k.rocketTime ?? 0) > 0) continue;
+    if (k.respawnTime > 0 || (k.rocketTime ?? 0) > 0 || k.cageSafe) continue;
     for (let j = 0; j < obstacles.length; j++) {
       const o = obstacles[j];
       const rr = o.radius + T.KART_COLLISION_RADIUS;

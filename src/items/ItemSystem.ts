@@ -1,7 +1,7 @@
 /**
- * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 14 objets
+ * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 15 objets
  * communs (DESIGN §5 ; v0.7 : Langue de Bois, Promesse de Campagne, Triple Sondage, Référendum, Grève Générale,
- * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée),
+ * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée ; pari : Grosse Valise, dans `suitcase.ts`),
  * signatures (DESIGN §4.2) : les 9 premières ici, les suivantes dans `powers/` (un fichier par pouvoir), visuels procéduraux.
  * Le Pen — « Douane ! » : barrière de poste-frontière posée derrière (objets uniquement, aucune personne, §1).
  * Macron — « En même temps » : boost ET bouclier à la fois, deux traînées rouge/bleue.
@@ -31,6 +31,7 @@ import { publishHazards, unpublishHazards, type HazardBlast, type HazardProjecti
 import { createItemMeshes, type ItemMeshes } from './itemVisuals';
 import { POWERS } from './powers';
 import { PowerSystem } from './powers/PowerSystem';
+import { SuitcaseSystem } from './suitcase';
 
 type TrapKind = 'tract' | 'douane' | 'promesse';
 type ProjKind = 'express' | 'guided' | 'censure';
@@ -132,7 +133,7 @@ interface RacerFx {
   orbitCooldown: number;
   /** Remaniement : intouchable (s). */
   remanTime: number;
-  /** Fusée demandée en vol plané : elle part au poser. */
+  /** Fusée ou Valise demandée en vol plané : elle part au poser. */
   rocketArmed: boolean;
   /** Pouvoir de `powers/` demandé en vol plané : il part au poser. */
   sigArmed: boolean;
@@ -217,6 +218,7 @@ class ItemSystem implements ItemSystemApi {
   private readonly hazards: HazardView;
   private readonly meshes: ItemMeshes;
   private readonly powers: PowerSystem;
+  private readonly suitcase: SuitcaseSystem;
   private time = 0;
 
   constructor(ctx: RaceContext, seed: number) {
@@ -255,7 +257,8 @@ class ItemSystem implements ItemSystemApi {
         for (const t of this.traps) if (t.active && !spares(t.ownerId) && (inside(t.x, t.z) || (t.kind === 'douane' && (inside(t.ax, t.az) || inside(t.bx, t.bz))))) t.active = false;
       },
     });
-    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime };
+    this.suitcase = new SuitcaseSystem(ctx, seed, (i) => (this.powers.soarTime[i] ?? 0) > 0 || (this.powers.liftHeight[i] ?? 0) > 0);
+    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime, suitcase: this.suitcase.codes, suitcaseSure: this.suitcase.sure, cageLift: this.suitcase.lift, cageSway: this.suitcase.sway };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
     this.meshes = createItemMeshes({
@@ -272,7 +275,7 @@ class ItemSystem implements ItemSystemApi {
       arcPoints: IPPON_ARC_POINTS,
       emtTrailPoints: I.SIG_EMT_TRAIL_POINTS,
     });
-    this.meshes.root.add(this.powers.root);
+    this.meshes.root.add(this.powers.root, this.suitcase.meshes.root);
     ctx.scene.add(this.meshes.root);
   }
 
@@ -300,6 +303,7 @@ class ItemSystem implements ItemSystemApi {
     const racing = ctx.phase === 'racing';
 
     for (let i = 0; i < racers.length; i++) this.tickRacer(dt, racers[i], this.fx[i], racing);
+    this.suitcase.update(dt, ctx);
     this.updateBoxes(dt, racing);
     this.updateDecoys(dt);
     this.powers.update(dt, ctx);
@@ -368,17 +372,19 @@ class ItemSystem implements ItemSystemApi {
       rouletteConsumedPress = true;
       r.rouletteTime = Math.max(0, r.rouletteTime - dt);
       if (r.rouletteTime === 0) {
-        this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena));
+        this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble));
       }
     }
     if (!racing || r.finished) return;
+    // En cage : objet, pouvoir et ce qui est armé attendent la sortie.
+    if ((r.kart.cageTime ?? 0) > 0) return;
     // Vague de paix : rien ne part, rien n'est perdu (objet, jauge, fusée ou pouvoir armés) ; le joueur qui appuie est prévenu.
     if ((this.powers.truceTime[this.ctx.racers.indexOf(r)] ?? 0) > 0) {
       if ((usePressed && !rouletteConsumedPress && r.item !== null) || (sigPressed && r.signatureCharge >= 1 && r.signatureActiveTime <= 0)) this.ctx.emit({ type: 'boost', racerId: r.id, label: I.SIG_PAIX_BLOCKED });
       return;
     }
     if (fx.rocketArmed) {
-      if (r.item !== 'fusee') fx.rocketArmed = false;
+      if (r.item !== 'fusee' && r.item !== 'valise') fx.rocketArmed = false;
       else if (!r.kart.glideFlight && !r.kart.airborne && !r.kart.disabled) this.useItem(r);
       return;
     }
@@ -396,10 +402,10 @@ class ItemSystem implements ItemSystemApi {
     }
   }
 
-  /** Fusée ou étoile en cours, ou fusée tout juste finie : rien ne touche ce kart. */
+  /** Fusée, étoile ou cage en cours, fusée ou cage tout juste finie : rien ne touche ce kart. */
   private untouchable(r: RacerState): boolean {
     const fx = this.fx[this.ctx.racers.indexOf(r)];
-    return (r.kart.rocketTime ?? 0) > 0 || (r.kart.starTime ?? 0) > 0 || (!!fx && fx.rocketGuard > 0);
+    return (r.kart.rocketTime ?? 0) > 0 || (r.kart.starTime ?? 0) > 0 || (!!fx && fx.rocketGuard > 0) || this.suitcase.safe(r);
   }
 
   /** Photo sans moi, ou en hauteur : rien ne le touche, sauf la Motion de Censure et les chocs entre karts. */
@@ -502,6 +508,7 @@ class ItemSystem implements ItemSystemApi {
       if (!racing) continue;
       for (let i = 0; i < racers.length; i++) {
         const r = racers[i];
+        if ((r.kart.cageTime ?? 0) > 0) continue;
         const p = r.kart.position;
         const dx = p.x - b.x;
         const dz = p.z - b.z;
@@ -509,6 +516,8 @@ class ItemSystem implements ItemSystemApi {
         // La boîte se brise au contact ; on ne reçoit un objet que les mains vides.
         b.active = false;
         b.respawn = I.ITEM_BOX_RESPAWN;
+        // Une Valise en main se refuse ainsi : la boîte suivante la remplace.
+        if (r.item === 'valise' && !this.fx[i].rocketArmed) r.item = null;
         if (r.item === null && r.rouletteTime <= 0 && !r.finished) r.rouletteTime = I.ITEM_ROULETTE_TIME;
         break;
       }
@@ -646,6 +655,19 @@ class ItemSystem implements ItemSystemApi {
         }
         rfx.rocketArmed = false;
         rfx.blast = 'fusee';
+        break;
+      case 'valise':
+        if ((k.rocketTime ?? 0) > 0 || (k.starTime ?? 0) > 0 || this.suitcase.busy(this.ctx.racers.indexOf(r))) {
+          this.ctx.emit({ type: 'boost', racerId: r.id, label: I.VALISE_REFUSED });
+          return;
+        }
+        if (k.glideFlight) {
+          if (!rfx.rocketArmed) this.ctx.emit({ type: 'boost', racerId: r.id, label: I.VALISE_ARMED });
+          rfx.rocketArmed = true;
+          return;
+        }
+        rfx.rocketArmed = false;
+        this.suitcase.open(this.ctx.racers.indexOf(r));
         break;
       case 'etoile':
         k.startStar?.(I.ETOILE_TIME);
@@ -1193,6 +1215,10 @@ class ItemSystem implements ItemSystemApi {
   }
 
   private emitUntouchable(r: RacerState, sourceId: number): void {
+    if (this.suitcase.safe(r)) {
+      this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: sourceId, label: I.CAGE_LABEL });
+      return;
+    }
     const star = (r.kart.starTime ?? 0) > 0;
     this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: sourceId, label: star ? 'Immunité étoilée !' : 'Fusée Remontada !', power: star ? 'etoile' : 'fusee' });
   }
@@ -1320,7 +1346,7 @@ class ItemSystem implements ItemSystemApi {
       const rocket = (mk.rocketTime ?? 0) > 0;
       const star = (mk.starTime ?? 0) > 0;
       const b = this.blasts[i];
-      b.kind = rocket ? 'fusee' : star ? 'etoile' : 'none';
+      b.kind = rocket ? 'fusee' : star ? 'etoile' : (mk.cageTime ?? 0) > 0 ? 'cage' : 'none';
       b.x = mk.position.x;
       b.z = mk.position.z;
       if (fx.blast === 'none') continue;
@@ -1582,6 +1608,8 @@ class ItemSystem implements ItemSystemApi {
       const dx = kp.x - p.x;
       const dz = kp.z - p.z;
       if (dx * dx + dz * dz > R2 || Math.abs(kp.y + 0.5 - p.y) > 2.5) continue;
+      // On passe sous la cage ; seul un tir qui la vise s'y casse le nez.
+      if ((r.kart.cageTime ?? 0) > 0 && p.targetId !== r.id) continue;
       const fx = this.fx[i];
       if (this.untouchable(r)) {
         p.active = false;
@@ -1651,6 +1679,7 @@ class ItemSystem implements ItemSystemApi {
     const m = this.meshes;
     const back = (1 - alpha) * FIXED_DT;
     this.powers.render(alpha, time);
+    this.suitcase.render(alpha, time);
 
     // Boîtes
     let n = 0;
@@ -2049,12 +2078,21 @@ class ItemSystem implements ItemSystemApi {
     this.powers.hostTruce[index] = held;
   }
 
+  syncSuitcase(index: number, code: number, sure: boolean, remaining: number, total: number, late: number): void {
+    this.suitcase.sync(index, code, sure, remaining, total, late);
+  }
+
+  predictSuitcase(index: number): void {
+    this.suitcase.predict(index);
+  }
+
   applyRemote(e: GameEvent, age: number): void {
     this.powers.applyRemote(e, age);
   }
 
   dispose(): void {
     this.powers.dispose();
+    this.suitcase.dispose();
     unpublishHazards(this.ctx.track, this.hazards);
     this.meshes.dispose();
   }

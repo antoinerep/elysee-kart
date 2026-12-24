@@ -130,6 +130,8 @@ export const AI_ITEM_MAX_HOLD = 9;
 /** Étoile : rival à moins de cette distance (m) devant → tout de suite ; sinon après ce délai (s). */
 export const AI_ETOILE_RANGE = 45;
 export const AI_ETOILE_HOLD = 3;
+/** Grosse Valise : ouverte tout de suite à partir de ce rang ; devant, gardée AI_ITEM_MAX_HOLD s (une boîte peut la remplacer). */
+export const AI_VALISE_RANK = 3;
 /** Signature : délai aléatoire (s) après recharge (DESIGN §4.2). */
 export const AI_SIGNATURE_DELAY_MAX = 4;
 /** Ippon (Riner) : déclenche si un rival est à ≤ 5 m dans le cône de saisie (demi-angle 100°). */

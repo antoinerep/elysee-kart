@@ -44,6 +44,12 @@ export class SpeechBubble {
   }
 
   /** Affiche une séquence de répliques (remplace la séquence en cours). */
+  /** Ferme la bulle en cours et oublie la suite. */
+  clear(): void {
+    this.queue.length = 0;
+    this.sprite.visible = false;
+  }
+
   say(lines: readonly string[]): void {
     this.queue.length = 0;
     for (const l of lines) if (l) this.queue.push(l);

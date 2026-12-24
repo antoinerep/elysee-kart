@@ -37,10 +37,11 @@ export const ITEM_ORDER: readonly ItemKind[] = [
   'censure',
   'fusee',
   'etoile',
+  'valise',
 ];
 
 /** Objets « forts » (tout ce qui n'est pas faible/défensif). Sert aux tests et au bilan d'équilibrage. */
-export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile'];
+export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile', 'valise'];
 /** Objets « très forts » : au moins un tirage sur deux pour un 8e distancé. */
 export const TOP_ITEMS: readonly ItemKind[] = ['fusee', 'etoile', 'remaniement'];
 /** Objets de « rattrapage » : jamais pour le 1er, dopés quand on est loin du leader. */
@@ -52,15 +53,15 @@ export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 're
  * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 8e : plus aucun objet faible.
  */
 export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
-  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi
-  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
-  [22, 22, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0], // 2e
-  [15, 20, 10, 8, 10, 17, 12, 5, 3, 0, 0, 0, 0, 0], // 3e
-  [10, 15, 8, 6, 8, 20, 18, 8, 5, 0, 0, 2, 0, 0], // 4e
-  [5, 10, 6, 5, 6, 19, 20, 12, 8, 3, 0, 4, 0, 2], // 5e
-  [2, 5, 4, 4, 3, 17, 19, 14, 10, 6, 5, 6, 0, 5], // 6e
-  [0, 2, 2, 2, 0, 10, 15, 15, 9, 10, 12, 8, 7, 8], // 7e
-  [0, 0, 0, 0, 0, 4, 10, 12, 6, 9, 19, 8, 18, 14], // 8e
+  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali
+  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
+  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2], // 2e
+  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4], // 3e
+  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6], // 4e
+  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8], // 5e
+  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8], // 6e
+  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8], // 7e
+  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7], // 8e
 ];
 
 /** Fusée : seulement à partir de cette place (sur 8, ramenée au nombre de karts) et de cet écart au leader (s). */
@@ -123,6 +124,7 @@ export const ITEM_LABELS: Readonly<Record<ItemKind, string>> = {
   remaniement: 'Remaniement',
   fusee: 'Fusée Remontada',
   etoile: 'Immunité étoilée',
+  valise: 'Grosse Valise',
 };
 
 // ───────────────────────────── Effets subis ─────────────────────────────
@@ -271,6 +273,39 @@ export const BLAST_HIT_COOLDOWN = 2;
 export const ETOILE_COLOR_RATE = 0.45;
 export const ETOILE_ORBIT_STARS = 5;
 export const ETOILE_HALO_RADIUS = 1.75;
+
+/**
+ * Grosse Valise : un pari affiché avant l'appui. Suspense de VALISE_REVEAL s, puis VALISE_WIN_CHANCE de gagner un boost
+ * (au plus 5,1 s : limite de l'instantané réseau), sinon la cage dorée (`CAGE_*` de physics/tuning.ts). Jamais deux cages
+ * de suite : la Valise qui suit une cage gagne à coup sûr, et l'affiche.
+ */
+export const VALISE_WIN_CHANCE = 2 / 3;
+export const VALISE_REVEAL = 0.6;
+export const VALISE_BOOST_TIME = 5;
+export const VALISE_BOOST_MULT = 1.75;
+export const VALISE_CAGE_TIME = 5;
+/** Libellés d'événements (identifiants traduits par i18n/labels.ts). */
+export const VALISE_WIN_LABEL = 'Jackpot de sourires !';
+export const VALISE_REFUSED = 'Une chose à la fois !';
+export const VALISE_ARMED = 'Valise armée : elle s’ouvre au poser !';
+export const CAGE_LABEL = 'Cage dorée !';
+/** Valise affichée : hauteur au-dessus du kart (m), taille de la valise et des billets (×), temps encore visible après le suspense (s). Billets par kart et leurs couleurs. */
+export const VALISE_SHOW_HEIGHT = 2.6;
+export const VALISE_SHOW_SCALE = 1.45;
+export const VALISE_NOTE_SCALE = 1.7;
+export const VALISE_SHOW_TIME = 0.6;
+export const VALISE_NOTES = 22;
+export const VALISE_NOTE_COLORS: readonly number[] = [0xff9fd0, 0x8df0be, 0x9ad6ff, 0xffbe7a, 0xd3b5ff];
+/** Cage affichée : rayon et longueur du câble (m), ouverture en pétales et disparition (s). */
+export const CAGE_RADIUS = 1.75;
+export const CAGE_ROPE = 3.4;
+export const CAGE_OPEN_TIME = 0.3;
+export const CAGE_FADE_TIME = 0.6;
+/** Balancement : angle au braquage et au repos (rad), ressort (1/s²), amortissement (1/s). */
+export const CAGE_SWAY_STEER = 0.38;
+export const CAGE_SWAY_IDLE = 0.05;
+export const CAGE_SWAY_SPRING = 22;
+export const CAGE_SWAY_DAMP = 2.6;
 
 // ───────────────────────────── Signatures (§4.2) ─────────────────────────────
 /**

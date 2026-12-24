@@ -13,6 +13,7 @@
  */
 import type { ItemKind, KartInput, TrickKind } from '../core/types';
 import { NET_GLIDE_TIME_QUANT, NET_INPUT_REDUNDANCY, NET_LOCAL_PLAYERS_MAX, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT, RACE_MAX_RACERS } from '../physics/tuning';
+import { SUITCASE_CAGED } from '../items/suitcase';
 
 export const MSG_INPUT = 1;
 export const MSG_SNAPSHOT = 2;
@@ -203,6 +204,7 @@ export const ITEM_CODES: readonly ItemKind[] = [
   'remaniement',
   'fusee',
   'etoile',
+  'valise',
 ];
 export const ITEM_ROULETTE = 255;
 
@@ -254,6 +256,14 @@ export interface KartSnap {
   trickKind: number;
   /** Retenu par la Vague de paix (v13 : bit haut de l'octet `trickKind`, taille inchangée) : l'hôte seul en décide. */
   truce: boolean;
+  /**
+   * Grosse Valise (v22 : bits 3-6 de l'octet `trickKind`, taille inchangée) : état `SUITCASE_*` de items/suitcase.ts, et Valise en main sûre.
+   * En cage, pas de vol plané possible : ses octets portent le temps restant et la durée de la cage (s).
+   */
+  suitcase: number;
+  suitcaseSure: boolean;
+  cageTime: number;
+  cageTotal: number;
   /** Vol plané (v3) : temps parachute ouvert (s), tangage −1..1, tremplin (−1 = aucun). */
   glideTime: number;
   glidePitch: number;
@@ -263,7 +273,7 @@ export interface KartSnap {
 export function createKartSnap(): KartSnap {
   return {
     x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, flags: 0, lap: 1, nextCheckpoint: 0, rank: 1, item: null, roulette: false,
-    sigCharge: 0, progress: 0, coins: 0, spinout: 0, slip: 0, boost: 0, boostMult: 1, slow: 0, slowMult: 1, trickKind: 0, truce: false,
+    sigCharge: 0, progress: 0, coins: 0, spinout: 0, slip: 0, boost: 0, boostMult: 1, slow: 0, slowMult: 1, trickKind: 0, truce: false, suitcase: 0, suitcaseSure: false, cageTime: 0, cageTotal: 0,
     glideTime: 0, glidePitch: 0, glideRamp: -1,
   };
 }
@@ -343,10 +353,12 @@ export function encodeSnapshot(buf: ArrayBuffer, s: Snapshot, ox: number, oy: nu
     dv.setUint8(o + 27, u8(k.boostMult - 1, 200));
     dv.setUint8(o + 28, u8(k.slow, 20));
     dv.setUint8(o + 29, u8(k.slowMult, 255));
-    dv.setUint8(o + 30, (k.trickKind & 127) | (k.truce ? 128 : 0));
-    dv.setUint8(o + 31, u8(k.glideTime, 1 / NET_GLIDE_TIME_QUANT));
+    const caged = k.suitcase === SUITCASE_CAGED;
+    dv.setUint8(o + 30, (k.trickKind & 7) | ((k.suitcase & 7) << 3) | (k.suitcaseSure ? 64 : 0) | (k.truce ? 128 : 0));
+    dv.setUint8(o + 31, u8(caged ? k.cageTime : k.glideTime, 1 / NET_GLIDE_TIME_QUANT));
     dv.setInt8(o + 32, Math.round(Math.max(-1, Math.min(1, k.glidePitch)) * 127));
-    dv.setUint8(o + 33, k.glideRamp >= 0 && k.glideRamp < 255 ? k.glideRamp : 255);
+    if (caged) dv.setUint8(o + 33, u8(k.cageTotal, 20));
+    else dv.setUint8(o + 33, k.glideRamp >= 0 && k.glideRamp < 255 ? k.glideRamp : 255);
     o += KART_SNAP_BYTES;
   }
   const hn = Math.min(s.hazardCount, NET_MAX_PROJECTILES);
@@ -402,12 +414,17 @@ export function decodeSnapshot(buf: ArrayBuffer, out: Snapshot, ox: number, oy: 
     k.boostMult = 1 + dv.getUint8(o + 27) / 200;
     k.slow = dv.getUint8(o + 28) / 20;
     k.slowMult = dv.getUint8(o + 29) / 255;
-    k.trickKind = dv.getUint8(o + 30) & 127;
+    k.trickKind = dv.getUint8(o + 30) & 7;
+    k.suitcase = (dv.getUint8(o + 30) >> 3) & 7;
+    k.suitcaseSure = (dv.getUint8(o + 30) & 64) !== 0;
     k.truce = (dv.getUint8(o + 30) & 128) !== 0;
-    k.glideTime = dv.getUint8(o + 31) * NET_GLIDE_TIME_QUANT;
+    const caged = k.suitcase === SUITCASE_CAGED;
+    k.cageTime = caged ? dv.getUint8(o + 31) * NET_GLIDE_TIME_QUANT : 0;
+    k.cageTotal = caged ? dv.getUint8(o + 33) / 20 : 0;
+    k.glideTime = caged ? 0 : dv.getUint8(o + 31) * NET_GLIDE_TIME_QUANT;
     k.glidePitch = Math.max(-1, dv.getInt8(o + 32) / 127);
     const gr = dv.getUint8(o + 33);
-    k.glideRamp = gr === 255 ? -1 : gr;
+    k.glideRamp = gr === 255 || caged ? -1 : gr;
     o += KART_SNAP_BYTES;
   }
   const hn = Math.min(dv.getUint8(o), out.hazards.length);

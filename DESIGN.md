@@ -25,7 +25,8 @@ _Colonne « État » : ✅ = aligné sur `tuning.ts` ; ⚠️ = changement recom
   - l'origine, la religion ou la santé ;
   - le physique, au-delà du style chibi commun à tous.
 - **Immigration, frontières, origines : on vise la politique, jamais les personnes.** Quand une signature caricature une mesure sur l'immigration (ex. « Douane ! » de Le Pen, §4.2), la satire vise **la politicienne et sa mesure**, jamais les personnes migrantes. Le jeu ne contient donc **aucun personnage, silhouette, foule, bateau de migrants ni caricature de personnes étrangères**. **Aucun obstacle ne représente des personnes** : les obstacles sont des objets (barrière, guérite, panneau, cône) ou des véhicules génériques. Une barrière de ce type ne gêne que les **karts des autres pilotes**. Cette règle s'applique au gameplay, au décor, aux textes et aux répliques.
-- **Aucun personnage « méchant »** : pas de boss, pas de camp du mal. Les objets ralentissent ou font tourner, rien de plus.
+- **Aucun personnage « méchant »** : pas de boss, pas de camp du mal. Les objets ralentissent, font tourner ou retiennent un instant (cage dorée, §5.5), rien de plus.
+- **Grosse Valise et cage dorée (§5.5)** : la scène est la même pour tous les pilotes. Aucune réplique, bulle ni ligne de journal n'associe l'objet à un nom ; aucun pilote ne parle pendant la scène. Billets inventés (smileys), ni monnaie, ni parti, ni pays. À l'écran, on dit « cage ».
 - Macron, Merkel et Merz sont des **invités** hors élection. L'interface ne les présente jamais comme candidats.
 - Les personnes que RESEARCH.md ne donne pas comme déclarées sont marquées « pressenti(e) » à l'écran de sélection.
 - **Critère d'entrée au roster** : seules les personnes **testées dans les sondages de la présidentielle 2027**, plus les trois invités. Une personnalité non sondée n'entre pas, même si elle est candidate (d'où le retrait de Xavier Bertrand, §4.5).
@@ -557,7 +558,7 @@ Règle d'écriture : verbe ou effet concret, chiffre seulement s'il aide (durée
 
 ---
 
-## 5. Objets communs (12)
+## 5. Objets communs (15)
 
 Boîtes à objets en rangées de 4 à 5 ; respawn en 2,0 s ; roulette de 1,2 s (un appui l'accélère).
 v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus de cadeaux différents », « pictos plus clairs ») : 6 objets ajoutés, tirage selon le rang **et** l'écart au leader, pictogrammes refaits.
@@ -578,10 +579,11 @@ v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus
 | **Remaniement** *(v0.7, rattrapage)* | Boost | Méga-boost 2,4 s ×1,5, hors-piste ignoré, **intouchable** (traverse les pièges, détruit les projectiles, esquive la Censure) ; bouscule les karts frôlés à < 2,4 m (vmax ×0,7 pendant 0,6 s, poussée 5 m/s). Traînée tricolore. Bonus de queue |
 | **Fusée Remontada** *(7e et 8e)* | Boost | Le kart suit la piste seul à 2,05 × vmax pendant 4 s visées (2,8 à 9 s), intouchable, puis rend la main en 0,6 s sur une portion sûre (sol, quasi droite, loin du vide et des tremplins) et reste protégé 0,8 s. Karts percutés : culbute 0,9 s, vitesse ×0,45 ; un bouclier encaisse. En vol plané, elle attend le retour au sol |
 | **Immunité étoilée** *(5e à 8e)* | Boost | 6 s : vitesse ×1,3, accélération ×1,6, hors-piste sans ralentir, intouchable. Karts touchés : culbute 1 s, vitesse ×0,35. Un même kart n'est culbuté qu'une fois toutes les 2 s, jamais en vol plané |
+| **Grosse Valise** *(2e à 8e)* | Boost risqué | Suspense de 0,6 s, puis 2 chances sur 3 d'un boost de 5 s ×1,75 (hors-piste ignoré), 1 sur 3 de 5 s dans la cage dorée. Le pari est affiché avant l'appui (§5.5) |
 | **Bouclier Européen** | Défense | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
 | **Langue de Bois** *(v0.7)* | Défense | Anneau de planches 8 s : **renvoie** le 1er projectile à son lanceur (il devient un Téléguidé verrouillé), ou absorbe un piège / un ralentissement (Référendum, Grève). Pas la Censure |
 
-Le Bouclier et la Langue de Bois parent aussi le Référendum et la Grève (consommés). Aucun effet ne dépasse 1,2 s de perte de contrôle (§4.2).
+Le Bouclier et la Langue de Bois parent aussi le Référendum et la Grève (consommés). Aucun effet ne dépasse 1,2 s de perte de contrôle (§4.2), sauf la cage dorée (§5.5), demandée par le PO et acceptée d'avance par le joueur.
 *Échange de place* (idée « Remaniement » du brief) : écarté — téléporter un kart casserait les portes de checkpoint anti-raccourci et le « aucune triche physique » des bots ; le Remaniement reste un méga-boost intouchable.
 
 ### 5.2 Tirage selon la position et l'écart au leader (v0.7)
@@ -590,21 +592,22 @@ Une ligne par place (course à 8). « Faibles/défensifs » = Tract, Express, Bo
 
 | Objet (%) | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e |
 |---|---|---|---|---|---|---|---|---|
-| Tract Glissant | 30 | 22 | 15 | 10 | 5 | 2 | 0 | 0 |
-| Sondage Express | 20 | 22 | 20 | 15 | 10 | 5 | 2 | 0 |
+| Tract Glissant | 30 | 21 | 15 | 10 | 5 | 2 | 0 | 0 |
+| Sondage Express | 20 | 21 | 18 | 13 | 8 | 4 | 2 | 0 |
 | Bouclier Européen | 22 | 15 | 10 | 8 | 6 | 4 | 2 | 0 |
 | Langue de Bois | 13 | 10 | 8 | 6 | 5 | 4 | 2 | 0 |
-| Promesse de Campagne | 15 | 12 | 10 | 8 | 6 | 3 | 0 | 0 |
-| Sondage-Téléguidé | 0 | 12 | 17 | 20 | 19 | 17 | 10 | 4 |
-| Coalition Boost | 0 | 7 | 12 | 18 | 20 | 19 | 15 | 10 |
-| Triple Sondage | 0 | 0 | 5 | 8 | 12 | 14 | 15 | 12 |
+| Promesse de Campagne | 15 | 12 | 9 | 7 | 5 | 3 | 0 | 0 |
+| Sondage-Téléguidé | 0 | 12 | 16 | 18 | 17 | 14 | 8 | 2 |
+| Coalition Boost | 0 | 7 | 12 | 17 | 17 | 15 | 11 | 8 |
+| Triple Sondage | 0 | 0 | 5 | 8 | 12 | 14 | 13 | 9 |
 | Référendum | 0 | 0 | 3 | 5 | 8 | 10 | 9 | 6 |
 | Grève Générale | 0 | 0 | 0 | 0 | 3 | 6 | 10 | 9 |
 | Remaniement | 0 | 0 | 0 | 0 | 0 | 5 | 12 | 19 |
 | Motion de Censure | 0 | 0 | 0 | 2 | 4 | 6 | 8 | 8 |
 | **Fusée Remontada** | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 18 |
 | **Immunité étoilée** | 0 | 0 | 0 | 0 | 2 | 5 | 8 | 14 |
-| **Forts** | 0 | 19 | 37 | 53 | **68** | **82** | **94** | **100** |
+| **Grosse Valise** | 0 | 2 | 4 | 6 | 8 | 8 | 8 | 7 |
+| **Forts** | 0 | 21 | 40 | 56 | **71** | **83** | **94** | **100** |
 
 Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.ts`) :
 - **Ligne continue** = (rang − 1) ramené sur 8 places (`(rang−1)/(n−1)×7` si n karts) **+ recul d'écart** : `clamp((écart − 2 s) / 1,5 s, 0, 3)` lignes. On interpole entre les deux lignes voisines. Exemple : 3e à 6,5 s du leader ⇒ ligne 5 (« 6e »).
@@ -613,18 +616,50 @@ Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.t
 - **Le 1er** reste en ligne 0 et n'a **jamais** d'objet de rattrapage, ni Référendum ni Grève. Le 2e n'a jamais de Référendum. Censure : jamais avant 30 s, une seule à la fois.
 - **Bonus de queue des boosts** : « queue » q = ligne/7 au moment du tirage (0 pour le 1er, 1 pour le 8e) ; Coalition et Remaniement : durée ×(1 + 0,35 q), multiplicateur + 0,06 q (8e : Remaniement 3,2 s ×1,56).
 - **Plus de 8 karts** : le rang est ramené sur 8 (`rankOutOf8`), donc la place compte en proportion. À 12, chaque place reçoit au moins aussi fort que la précédente et le 12e tire comme le 8e d'une course à 8. La Fusée s'ouvre aux 11e et 12e, comme aux 7e et 8e à 8.
+- **Grosse Valise** : ni en Bataille, ni au tutoriel, ni dans la Tournée du facteur. Pas un objet de rattrapage : aucun dopage.
 - **Fusée** : jamais à moins de 5 s du leader, jamais en Bataille. **Étoile** : chances divisées par deux à moins de 3 s. Au 8e, un tirage sur deux donne fusée, étoile ou Remaniement dès 5 s de retard (35 % s'il est au contact).
 
 ### 5.3 Usage par les bots (v0.7)
 
 Langue de Bois : comme le Bouclier (tir en approche, sinon après 5 s, ×3 en tête) · Promesse : un rival colle derrière (< 20 m), sinon après 9 s (en tête : jusqu'à 18 s) · Triple Sondage : orbite tout de suite, puis un tir à chaque nouveau délai d'objet · Référendum : dès le 3e rang · Grève : dès le 2e rang · Remaniement : tout de suite, sauf en l'air ou déjà en boost.
 
-Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s.
+Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s.
 
 ### 5.4 Pictogrammes (v0.7)
 
 `src/ui/itemIcons.ts` : SVG 48×48, une silhouette par objet remplie de la couleur de famille, contour sombre épais (3 px), détails blancs, **aucun texte**. Mêmes icônes dans le slot du HUD et la roulette, l'écran « Pouvoirs », la fiche « Nouvel objet » et les bandeaux. Planche : `docs/screenshots/item-icons.png`.
-Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi.
+Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur).
+
+### 5.5 Grosse Valise et cage dorée (2026-12-24)
+
+Retour PO : « des énormes valises à billet : un bonus risqué, 2/3 d'avoir un très très gros boost, 1/3 en prison 5 secondes ». Règles d'origine : `docs/objets-2.md` §2.1 et §4. Code : `src/items/suitcase.ts`, `suitcaseVisuals.ts`, `Kart.startCage`.
+
+**Valise** (constantes `VALISE_*` d'`itemTuning.ts`)
+
+| Règle | Valeur |
+|---|---|
+| Avant l'appui | Trois pastilles sous la case (flèche, flèche, cage) et « 2 chances sur 3 ». Une boîte ramassée la remplace par un autre tirage : c'est la façon de refuser le pari |
+| Appui | `VALISE_REVEAL` = 0,6 s de suspense au-dessus du kart, qui roule normalement ; rien ne trahit le résultat |
+| Tirage | À l'appui, `VALISE_WIN_CHANCE` = 2/3, suite pseudo-aléatoire tirée de la graine de la course (`RaceContext.seed`). En ligne, l'hôte seul tire |
+| Gagné | `VALISE_BOOST_TIME` = 5 s, `VALISE_BOOST_MULT` = ×1,75, hors-piste ignoré, pluie de billets. Le kart reste touchable |
+| Perdu | `VALISE_CAGE_TIME` = 5 s de cage ; bouclier et Langue de Bois n'y changent rien et ne sont pas consommés |
+| Après une cage | La Valise suivante gagne à coup sûr et l'affiche (trois flèches, « Cette fois, c'est sûr ! ») : jamais deux cages de suite |
+| Cas limites | Fusée ou étoile en cours : appui refusé, objet gardé. En vol plané : armée, elle s'ouvre au poser. Ligne franchie pendant le suspense : rien |
+
+**Cage** (constantes `CAGE_*` de `physics/tuning.ts`), réutilisable : `SuitcaseSystem.cage(kart, durée, avertissement)`.
+
+| Règle | Valeur |
+|---|---|
+| Début | Au sol et maîtrisé seulement (pas sur un tremplin, en vol, en fusée, en étoile) ; chute ou replacement avant : annulée |
+| Capture | Arrêt en `CAGE_STOP_TIME` = 0,3 s, puis montée de `CAGE_LIFT` = 3 m en `CAGE_LIFT_TIME` = 0,5 s. La hauteur est seulement dessinée : la place de course ne bouge pas |
+| Pendant | Ni choc, ni objet, ni pièce, ni boîte, ni aspiration ; les autres passent dessous. Objet et pouvoir gardés, inutilisables. Le volant fait balancer la cage. « Replacer » est sans effet |
+| Place | Le kart est ramené sur la chaussée (à `CAGE_EDGE_MARGIN` = 1,5 m du bord ; dans un raccourci, à `CAGE_SHORTCUT_LATERAL` = 1 m de son axe), face à la piste, lissage `CAGE_PLACE_RATE` = 5 /s |
+| Sortie | À `CAGE_EXIT_SPEED_FRAC` = 60 % de la vitesse max, puis `CAGE_PROTECT_TIME` = 1,5 s sans choc ni objet, kart à 60 % d'opacité (`CAGE_PROTECT_OPACITY`) |
+| Répit | `CAGE_COOLDOWN` = 20 s avant une autre cage |
+
+**Équilibre** (banc `powers-bench.test.ts`, `BENCH_ITEM`, 5 circuits, 120 usages par ligne, avance sur la moyenne des 7 rivaux 8 s après) : gagnée +3,36 s (± 0,14) et +2,7 places ; perdue −5,73 s (± 0,20) et −3,1 places ; **en moyenne +0,33 s** et +0,8 place, hors Valise sûre. Fusée : +3,54 s (± 0,09) et +2,9 places. À ×1,6 (fiche d'origine), gagner ne rapportait que +2,62 s : −0,15 s en moyenne, d'où ×1,75. À ×1,85 (+3,83 s), gagner dépasserait la fusée.
+
+**En ligne** (v22) : l'état tient dans l'octet `trickKind` (3 bits d'état, 1 bit « sûre ») ; en cage, les octets du vol plané portent le temps restant et la durée. Taille inchangée. L'invité lance le suspense à l'appui, l'hôte envoie le résultat, les deux le jouent au même pas.
 
 ### 5.1 Pièces « 1 € RF »
 
@@ -1565,7 +1600,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 21 (v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 22 (v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -1620,7 +1655,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
 
 Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt qu'en 4G. » (`NET_BW_BUDGET_HOST_KBPS` = 800 prévu, non créé : budget indicatif.)
 
-**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 21, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_RESUME_STAMP` = 5 s, `NET_RESUME_WAIT` = 30 s, `NET_SEAT_KEY_KEEP` = 600 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 12, `NET_MAX_HUMANS_MOBILE_HOST` = 8, `NET_NAME_MAX` = 16, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 12, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 56, `NET_RECONCILE_MIN` = 0,5 m, `NET_CORRECT_TIME` = 0,2 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
+**État des constantes `NET_*` (`physics/tuning.ts`, vérifié)** : `NET_PROTOCOL_VERSION` = 22, `NET_HOST_GRACE` = 20 s, `NET_RESUME_MAX` = 60 s, `NET_RESUME_STAMP` = 5 s, `NET_RESUME_WAIT` = 30 s, `NET_SEAT_KEY_KEEP` = 600 s, `NET_GLIDE_TIME_QUANT` = 0,02 s, `NET_LOCAL_PLAYERS_MAX` = 2, `NET_ROOM_CODE_LEN` = 5, `NET_ROOM_ALPHABET`, `NET_MAX_HUMANS` = 12, `NET_MAX_HUMANS_MOBILE_HOST` = 8, `NET_NAME_MAX` = 16, `NET_TICK_STEPS` = 2, `NET_INPUT_REDUNDANCY` = 4, `NET_INPUT_HOLD` = 0,25 s, `NET_INPUT_QUEUE_MAX` = 12, `NET_SNAPSHOT_HZ` = 30 / `_LOW` = 20, `NET_RTT_SATURATED` = 250 ms, `NET_POS_QUANT` = 0,02 m, `NET_VEL_QUANT` = 0,01 m/s, `NET_MAX_PROJECTILES` = 56, `NET_RECONCILE_MIN` = 0,5 m, `NET_CORRECT_TIME` = 0,2 s, `NET_SNAP_DIST` = 3 m, `NET_HISTORY_TICKS` = 128, `NET_INTERP_DELAY` = 0,1 s, `NET_EXTRAPOLATE_MAX` = 0,15 s, `NET_TIMEOUT` = 7 s, `NET_STALL_MIN` = 1 s (page figée : ce temps ne compte pas comme un silence de l'autre poste), `NET_START_DELAY` = 2 s, `NET_PING_INTERVAL` = 1 s, `NET_PING_WARN` = 80 / `_BAD` = 150 ms, `NET_SIGNAL_TIMEOUT` = 8 s. Les marques 🆕 de §12.2 valent ✅ pour toutes ces constantes. _Le jeu en ligne est signalé non fonctionnel par le PO (pré-version) : diagnostic et salons publics sans serveur en cours d'étude, §12.2.5 susceptible d'évoluer._
 
 #### 12.2.4 Incidents, triche, fin de partie
 
@@ -2147,6 +2182,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Motion de Censure | Vise l'adversaire le mieux classé, même s'il est derrière le lanceur, et le suit en vol. Les alliés dans les 5 m sont épargnés |
 | Référendum | Vise les **deux adversaires les mieux classés**, où qu'ils soient |
 | Grève Générale | Ralentit seulement les adversaires devant |
+| Grosse Valise | Aucun effet sur les autres : gain et cage pour le lanceur seul |
 | Coalition Boost | Les alliés proches reçoivent un petit boost (§17.5). Le bonus de +0,2 s compte toujours tous les karts à 15 m |
 | Remaniement | Traverse les alliés sans les bousculer |
 | Fusée Remontada | Traverse les alliés sans culbute |

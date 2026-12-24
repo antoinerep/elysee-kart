@@ -22,6 +22,8 @@ export interface SlipstreamKart {
   readonly vmax: number;
   readonly grounded: boolean;
   readonly respawnTime: number;
+  /** En cage (> 0) : ni aspiré, ni aspirant. */
+  readonly cageTime?: number;
   readonly trackT: number;
   slipstreamCharge: number;
   slipstreamActive: boolean;
@@ -43,7 +45,7 @@ const WIDE_MAX_D2 = T.SLIPSTREAM_WIDE_DIST * T.SLIPSTREAM_WIDE_DIST;
 export function inSlipstreamOf(follower: SlipstreamKart, leader: SlipstreamKart, trackLength: number): boolean {
   if (follower === leader) return false;
   if (!follower.grounded || !leader.grounded) return false;
-  if (follower.respawnTime > 0 || leader.respawnTime > 0) return false;
+  if (follower.respawnTime > 0 || leader.respawnTime > 0 || (leader.cageTime ?? 0) > 0 || (follower.cageTime ?? 0) > 0) return false;
   if (follower.speed < follower.vmax * T.SLIPSTREAM_MIN_SPEED_FRAC) return false;
   const dx = follower.position.x - leader.position.x;
   const dz = follower.position.z - leader.position.z;
