@@ -518,6 +518,43 @@ export const OOB_WALL_TOUCH = 0.05;
 /** …à moins de 3 m/s. */
 export const OOB_STUCK_SPEED = 3;
 
+// ───────────────────────────── Route sans barrière : chutes (DESIGN §20, src/core/falls.ts ; circuits à `TrackData.fall` seulement) ─────────────────────────────
+/** Profondeur (m) sous le bord de la route à partir de laquelle la chute est définitive. */
+export const FALL_COMMIT_DEPTH = 1.2;
+/** Profondeur (m) où l'image commence à se voiler ; la caméra ne descend pas plus bas. */
+export const FALL_VEIL_DEPTH = 2.5;
+/** Chute visible au plus (s) avant le voile, puis montée et descente du voile (s). */
+export const FALL_SEEN_TIME = 0.7;
+export const FALL_VEIL_IN = 0.25;
+export const FALL_VEIL_OUT = 0.5;
+/** De la chute au retour des commandes (s), dépose comprise : au départ, et à un drapeau. */
+export const FALL_RETURN_TIME = 2.5;
+export const FALL_FLAG_TIME = 1.8;
+/** Protection après le retour des commandes (s) : ni collision, ni objet subi. */
+export const FALL_PROTECT_TIME = 3;
+/** Opacité fixe du kart protégé (aucun clignotement). */
+export const FALL_GHOST_OPACITY = 0.6;
+/** Retour au départ : distance après la ligne (m). */
+export const FALL_START_OFFSET = 6;
+/** Files de dépose (m, écart au centre), croissantes ; resserrées pour rester à FALL_LANE_MARGIN m du bord. */
+export const FALL_LANES: readonly number[] = [-4.5, -1.5, 1.5, 4.5];
+export const FALL_LANE_MARGIN = 3;
+/** Un drapeau se valide au sol jusqu'à cette distance (m) après lui : un petit saut de drift ne le fait pas manquer. */
+export const FALL_FLAG_ZONE = 12;
+/** Chute imputée à un autre s'il a poussé ou touché le kart moins de ce temps (s) avant. */
+export const FALL_BLAME_TIME = 1.5;
+/** Retours au départ par course, au plus : joueur, puis bot. Ensuite, dernier drapeau. */
+export const FALL_STRICT_MAX = 3;
+export const FALL_STRICT_MAX_BOT = 1;
+/** Pièces perdues au plus par chute. */
+export const FALL_COINS_LOST = 3;
+/** Fermeture de la course (s) après l'arrivée du dernier bot, et durée du compte à rebours affiché (s). */
+export const FALL_RACE_CLOSE = 120;
+export const FALL_CLOSE_WARNING = 30;
+/** Demi-largeur (m) à partir de laquelle la route est « étroite », et part de la poussée latérale des chocs entre karts qui y reste. */
+export const NARROW_HALF_WIDTH = 4.5;
+export const NARROW_BUMP_MULT = 0.5;
+
 // ───────────────────────────── Course (DESIGN §6) ─────────────────────────────
 export const RACE_LAPS = 3;
 /** Karts d'une course normale : les bots complètent jusqu'à ce nombre, jamais au-delà. */

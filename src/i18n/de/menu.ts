@@ -230,4 +230,8 @@ export default {
   'lang.any': 'Sprache / Language / Langue',
   'pause.kb': '<kbd>Esc</kbd> / <kbd>P</kbd> zum Fortsetzen · <kbd>R</kbd> Kart zurücksetzen',
   'pause.touch': 'Tippe auf „Fortsetzen“, um weiterzufahren',
+  'menu.veryHard': 'Sehr schwer',
+  'menu.fall': 'Bei einem Sturz',
+  'menu.fallStart': 'Zurück zum Start',
+  'menu.fallFlag': 'Zurück zur letzten Flagge',
 };

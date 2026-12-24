@@ -149,4 +149,9 @@ export default {
   'hud.recordShort': 'record',
   'hud.glLost': 'L’affichage s’est arrêté : l’appareil manque de mémoire. Ça repart dans un instant…',
   'hud.glReload': 'Recharger le jeu',
+  'hud.fallStart': 'Retour au départ !',
+  'hud.fallFlag': 'Retour au drapeau',
+  'hud.fallMercy': 'L’opposition est clémente : retour au drapeau.',
+  'hud.flagReached': 'Drapeau atteint',
+  'hud.fallClose': 'Clôture du scrutin dans {n} s',
 } as const;

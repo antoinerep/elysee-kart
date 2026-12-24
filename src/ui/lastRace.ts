@@ -1,6 +1,7 @@
 /** Dernière course lancée depuis les menus (localStorage), pour le bouton « Rejouer » du titre. */
 import { relaisLaps } from '../core/relais';
 import { CONJ_LEVELS } from '../conjugaison/verbs';
+import { isFallMode } from '../core/fallMode';
 import type { MenuSelection } from './Menus';
 
 export const LAST_RACE_STORAGE_KEY = 'elysee-kart.last-race.v1';
@@ -46,5 +47,6 @@ export function parseLastRace(raw: string | null): MenuSelection | null {
     if (s.team !== 'gauche' && s.team !== 'droite') s.team = 'auto';
     if (s.players === 2 && s.team2 !== 'gauche' && s.team2 !== 'droite') s.team2 = 'auto';
   }
+  if (!isFallMode(s.fall)) delete s.fall;
   return s as MenuSelection;
 }

@@ -230,4 +230,8 @@ export default {
   'pause.touch': 'Touche « Reprendre » pour repartir',
   'lang.title': 'Langue',
   'lang.any': 'Langue / Language / Sprache',
+  'menu.veryHard': 'Très difficile',
+  'menu.fall': 'En cas de chute',
+  'menu.fallStart': 'Retour au départ',
+  'menu.fallFlag': 'Retour au dernier drapeau',
 } as const;

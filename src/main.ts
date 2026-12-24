@@ -260,6 +260,8 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   load: () => e.load(),
   // Variantes (agent-track-artist) : Normal, Miroir + variante spéciale de la ville.
   variants: trackVariants(e.meta).map((v) => ({ id: v, label: variantName(v, VARIANT_LABELS[v]) })),
+  fall: e.meta.fall,
+  veryHard: e.meta.veryHard,
 }));
 
 const game = new Game(app, hudRoot, { tracks, kit, hazards });

@@ -2356,3 +2356,39 @@ Choix faits à la réalisation :
 3. « Lire la question à voix haute » n'est proposé que si l'appareil a une voix française. La voix ne dit jamais les réponses et suit le volume des voix.
 4. Records : un par niveau (meilleur pourcentage, meilleure série), à partir de 6 questions (`CONJ_RECORD_MIN_QUESTIONS`), sous la clé `elysee-kart.conjugaison` avec les réglages du mode.
 5. « Revoir » est masqué : l'enregistrement ne garde pas les réponses affichées.
+
+---
+
+## 20. Route sans barrière : règle de chute (2026-12-24)
+
+Règles détaillées : `docs/circuit-tres-dur.md` §4. Elles ne s'appliquent qu'aux circuits dont `TrackData.fall` existe ; ailleurs, rien ne change. Hors ligne seulement pour l'instant.
+
+- **Chute définitive** à 1,2 m sous le bord (hauteur de la ligne centrale), ou dès que le kart est au-dessus du vide à plus de `wallHalfWidth` du centre. Aucun mur invisible au-dessus du vide.
+- **Strict** (défaut en 100cc, 150cc et Élysée) : retour 6 m après la ligne, tour en cours à refaire, tours finis acquis, chrono continu. Après 3 retours au départ (1 pour un bot), ou si un autre a poussé le kart, retour au dernier drapeau.
+- **Doux** (défaut en 50cc) : toujours le dernier drapeau. Le choix est mémorisé par cylindrée (`elysee-kart.fall`).
+- **Drapeau** : validé en roulant dessus, au sol, toutes les portes précédentes franchies. Remis à zéro à chaque tour.
+- **« Se replacer »** : au-dessus du vide, c'est une chute ; sur la route, dernier drapeau derrière le kart, sans rien perdre d'autre que du temps.
+- **Contre-la-montre** : toujours strict, sans limite.
+- **Fin** : la course se ferme 120 s après le dernier bot (sans bot : après le premier joueur) ; compte à rebours sous le chrono.
+- **Image** : une seule montée puis une seule descente de voile gris-bleu, par vue ; kart protégé à opacité fixe. Aucun clignotement.
+
+| Constante (`src/physics/tuning.ts`) | Valeur | Rôle |
+|---|---:|---|
+| `FALL_COMMIT_DEPTH` | 1,2 m | Chute définitive |
+| `FALL_VEIL_DEPTH` | 2,5 m | Début du voile ; descente maximale de la caméra |
+| `FALL_SEEN_TIME` | 0,7 s | Chute visible au plus |
+| `FALL_VEIL_IN` / `FALL_VEIL_OUT` | 0,25 / 0,5 s | Montée et descente du voile |
+| `FALL_RETURN_TIME` / `FALL_FLAG_TIME` | 2,5 / 1,8 s | De la chute au retour des commandes : départ, drapeau |
+| `FALL_PROTECT_TIME` | 3 s | Ni choc ni objet subi après le retour |
+| `FALL_GHOST_OPACITY` | 0,6 | Kart protégé |
+| `FALL_START_OFFSET` | 6 m | Place après la ligne |
+| `FALL_LANES`, `FALL_LANE_MARGIN` | ±1,5 et ±4,5 m ; 3 m | Files de dépose, et distance au bord gardée |
+| `FALL_FLAG_ZONE` | 12 m | Longueur où un drapeau se valide |
+| `FALL_BLAME_TIME` | 1,5 s | Chute provoquée par un autre |
+| `FALL_STRICT_MAX` / `FALL_STRICT_MAX_BOT` | 3 / 1 | Retours au départ : joueur, bot |
+| `FALL_COINS_LOST` | 3 | Pièces perdues au plus |
+| `FALL_RACE_CLOSE`, `FALL_CLOSE_WARNING` | 120 s, 30 s | Fermeture, compte à rebours |
+| `NARROW_HALF_WIDTH` | 4,5 m | Route étroite |
+| `NARROW_BUMP_MULT` | 0,5 | Poussée latérale des chocs dans l'étroit |
+
+Code : `src/core/falls.ts` (décisions), `src/physics/Kart.ts` (chute et dépose), `src/core/fallMode.ts` (réglage), `src/core/fallView.ts` et `src/ui/FallHud.ts` (affichage). Un circuit peut aussi limiter ses objets (`allowedItems`) et couper les signatures (`signatures: false`).

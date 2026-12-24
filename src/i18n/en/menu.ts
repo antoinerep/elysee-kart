@@ -232,4 +232,8 @@ export default {
   'pause.touch': 'Tap “Resume” to carry on',
   'lang.title': 'Language',
   'lang.any': 'Language / Langue / Sprache',
+  'menu.veryHard': 'Very hard',
+  'menu.fall': 'If you fall',
+  'menu.fallStart': 'Back to the start',
+  'menu.fallFlag': 'Back to the last flag',
 } satisfies Record<keyof typeof fr, string>;

@@ -236,6 +236,26 @@ export class Kart implements KartControl {
   private rocketInShortcut = false;
   private rocketLineY = 0;
 
+  // ── Chute (circuits à `TrackData.fall`, src/core/falls.ts) ──
+  /** Kart hors course jusqu'à sa dépose : il tombe, ou attend sur place (`returnHeld`). `respawnTime` court déjà. */
+  returning = false;
+  returnHeld = false;
+  /** Protection restante (s), retour compris : ni collision ni objet subi. */
+  protectTime = 0;
+  /** Temps restant (s) pendant lequel une chute est imputée à un autre (choc ou objet). */
+  pushedTime = 0;
+  /** Hauteur du bord au moment où la chute est devenue définitive. */
+  fallEdgeY = 0;
+  /** Chutes, et déposes après une chute ou un « Se replacer ». */
+  fallCount = 0;
+  returnCount = 0;
+  /** Part de la poussée latérale des chocs entre karts (< 1 dans l'étroit). */
+  bumpLateralMult = 1;
+  private returnT = 0;
+  private returnLateral = 0;
+  /** Dernier point roulé au sol. */
+  private safeT = 0;
+
   // ── Drift interne ──
   private hopActive = false;
   private driftHeld = false;
@@ -350,6 +370,10 @@ export class Kart implements KartControl {
   get untouchable(): boolean {
     return this.rocketTime > 0 || this.starTime > 0;
   }
+  /** Chute définitive en cours. */
+  get falling(): boolean {
+    return this.returning && !this.returnHeld;
+  }
   get rocketExiting(): boolean {
     return this.rocketExit > 0;
   }
@@ -373,13 +397,13 @@ export class Kart implements KartControl {
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
   }
   cancelBoost(): void {
-    if (this.untouchable) return;
+    if (this.untouchable || this.protectTime > 0) return;
     this.boostTime = 0;
     this.boostMult = 1;
     this.boostIgnoreOffroad = false;
   }
   applySpinout(duration: number, speedMult: number): void {
-    if (this.untouchable) return;
+    if (this.untouchable || this.protectTime > 0) return;
     this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.spinoutTime = Math.max(this.spinoutTime, d);
@@ -393,7 +417,7 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlip(duration: number, speedMult: number): void {
-    if (this.untouchable) return;
+    if (this.untouchable || this.protectTime > 0) return;
     this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.slipTime = Math.max(this.slipTime, d);
@@ -403,13 +427,14 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlow(duration: number, vmaxMult: number, opts?: { full?: boolean }): void {
-    if (this.untouchable) return;
+    if (this.untouchable || this.protectTime > 0) return;
     const d = duration * (opts?.full ? this.weightEffectMult : this.effectMult);
     this.slowMult = this.slowTime > 0 ? Math.min(this.slowMult, vmaxMult) : vmaxMult;
     this.slowFull = !!opts?.full || (this.slowTime > 0 && this.slowFull);
     this.slowTime = Math.max(this.slowTime, d);
   }
   applyGripMult(duration: number, mult: number): void {
+    if (this.protectTime > 0) return;
     this.gripMult = this.gripTime > 0 ? Math.min(this.gripMult, mult) : mult;
     this.gripTime = Math.max(this.gripTime, duration * this.resistMult);
   }
@@ -426,6 +451,7 @@ export class Kart implements KartControl {
     return true;
   }
   push(impulse: Vector3): void {
+    if (this.protectTime > 0) return;
     this.velocity.x += impulse.x;
     this.velocity.z += impulse.z;
   }
@@ -479,6 +505,9 @@ export class Kart implements KartControl {
     this.rocketTime = this.rocketExit = this.starTime = 0;
     this.restoreStats();
     this.resistTime = this.driftChargeTime = 0;
+    this.returning = this.returnHeld = false;
+    this.protectTime = this.pushedTime = 0;
+    this.bumpLateralMult = 1;
   }
 
   /**
@@ -487,6 +516,11 @@ export class Kart implements KartControl {
    * Pendant un vol plané : reposé avant le tremplin, jamais plus loin (aucun gain de temps possible).
    */
   resetToTrack(): void {
+    if (this.returning) return;
+    if (this.track.fall && (this.glideFlight || !this.track.sampleGround(this.position.x, this.position.z))) {
+      this.beginReturn(false);
+      return;
+    }
     const ramp = this.glideFlight ? this.track.ramps[this.glideRamp] : undefined;
     if (ramp) {
       this.glideCrashCount++;
@@ -499,6 +533,85 @@ export class Kart implements KartControl {
     this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));
     this.respawnTime = T.RESPAWN_TIME;
     this.respawnCount++;
+  }
+
+  // ───────────────────────── Chute ─────────────────────────
+
+  /**
+   * Le kart quitte la course jusqu'à sa dépose. `held` : « Se replacer » sur la route, il attend sur place ; sinon il
+   * tombe, et rien ne le ramène sur la route. Par défaut, retour au dernier point roulé ; la course choisit avec `setReturn`.
+   */
+  beginReturn(held: boolean): void {
+    if (this.returning) return;
+    if (this.glideFlight) {
+      this.glideCrashCount++;
+      this.endGlide('respawn');
+    }
+    this.returning = true;
+    this.returnHeld = held;
+    this.fallEdgeY = this.track.project(this.position).point.y;
+    if (!held) this.fallCount++;
+    else this.velocity.set(0, 0, 0);
+    this.rocketTime = this.rocketExit = this.starTime = 0;
+    this.clearAilments();
+    this.endDrift();
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+    this.trickActive = this.trickEligible = this.hopActive = false;
+    this.trickCount = 0;
+    this.queuedTrick = null;
+    this.grounded = held;
+    this.verticalVel = Math.min(0, this.verticalVel);
+    this.speed = this.speedKmh = 0;
+    this.setReturn(T.FALL_FLAG_TIME, this.safeT, 0);
+  }
+
+  /** Dépose choisie par la course : `time` s jusqu'au retour des commandes, au paramètre `t`, à `lateral` m du centre. */
+  setReturn(time: number, t: number, lateral: number): void {
+    this.respawnTime = time;
+    this.protectTime = time + T.FALL_PROTECT_TIME;
+    this.returnT = t;
+    this.returnLateral = lateral;
+  }
+
+  /** Attente ou chute libre, sans sol ni mur, puis dépose face à la piste. Le point suivi sur le tracé ne bouge pas. */
+  private returnStep(dt: number): void {
+    this.respawnTime -= dt;
+    if (!this.returnHeld) {
+      this.verticalVel -= T.GRAVITY * dt;
+      this.position.addScaledVector(this.velocity, dt);
+      this.position.y += this.verticalVel * dt;
+      this.airTime += dt;
+    }
+    if (this.respawnTime > T.RESPAWN_TIME) return;
+    const left = Math.max(0, this.respawnTime);
+    const guard = this.protectTime;
+    const held = this.returnHeld;
+    this.track.centerline.getPointAt(clamp(this.returnT, 0, 1), _tmp);
+    const p = this.track.project(_tmp);
+    _tmp.copy(p.point);
+    _tmp.x -= p.tangent.z * this.returnLateral;
+    _tmp.z += p.tangent.x * this.returnLateral;
+    this.trackT = this.safeT = p.t;
+    this.trackTangent.copy(p.tangent);
+    this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));
+    this.lateral = this.returnLateral;
+    this.returnHeld = held;
+    this.respawnTime = left;
+    this.protectTime = guard;
+    this.respawnCount++;
+    this.returnCount++;
+  }
+
+  /** En l'air : le kart est-il perdu, trop bas sous le bord ou trop loin de la route au-dessus du vide ? */
+  private fellOff(ground: number | null): boolean {
+    const p = this.track.project(this.position);
+    let edge = p.point.y;
+    if (this.glideFlight) edge = Math.min(edge, this.glideFloorY + T.GLIDE_FALL_DEPTH);
+    if (ground !== null) edge = Math.min(edge, ground);
+    else if (!this.glideFlight && Math.abs(p.lateral) > this.track.wallHalfWidth) return true;
+    return this.position.y < edge - T.FALL_COMMIT_DEPTH;
   }
 
   // ───────────────────────── Fusée et étoile ─────────────────────────
@@ -976,6 +1089,14 @@ export class Kart implements KartControl {
     this.prevPosition.copy(this.position);
     this.prevYaw = this.yaw;
     this.tickPowers(dt);
+    if (this.protectTime > 0) this.protectTime = Math.max(0, this.protectTime - dt);
+    if (this.pushedTime > 0) this.pushedTime = Math.max(0, this.pushedTime - dt);
+    if (this.returning) {
+      this.prevDriftBtn = input.drift;
+      this.prevTrickBtn = input.trick;
+      this.returnStep(dt);
+      return;
+    }
     if (this.respawnTime > 0) {
       this.prevDriftBtn = input.drift;
       this.prevTrickBtn = input.trick;
@@ -1182,7 +1303,11 @@ export class Kart implements KartControl {
     if (this.grounded) {
       const wasRamp = this.onSurface === 'ramp';
       if (!g) {
-        this.takeOff(0, false);
+        // Lèvre d'un tremplin posée au bord d'un trou : le saut part comme sur une route.
+        if (this.track.fall && wasRamp && fwdSpeed > 3) {
+          this.takeOff(Math.max(this.slopeVel, this.rampLaunchUp()), true);
+          this.position.y += this.verticalVel * dt;
+        } else this.takeOff(0, false);
       } else {
         const dh = g.height - this.position.y;
         const dropped = dh < -T.GROUND_SNAP;
@@ -1211,6 +1336,10 @@ export class Kart implements KartControl {
       } else this.verticalVel -= T.GRAVITY * dt;
       this.position.y += this.verticalVel * dt;
       this.airTime += dt;
+      if (this.track.fall && this.fellOff(g ? g.height : null)) {
+        this.beginReturn(false);
+        return;
+      }
       if (this.glideFlight) {
         this.checkAirRings();
         // Face d'un palier, atterrissage hors des murs, chute dans le vide : vol raté.
@@ -1257,7 +1386,10 @@ export class Kart implements KartControl {
     this.lateral = lat;
     const limit = ((this.glideFlight && this.track.ramps[this.glideRamp]?.glide?.halfWidth) || this.track.wallHalfWidth) - T.KART_RADIUS;
     const wallContact = Math.abs(lat) >= limit - T.OOB_WALL_TOUCH;
-    if (Math.abs(lat) > limit) {
+    // Au-dessus du vide, aucun mur invisible : le kart tombe.
+    const openEdge = this.track.fall !== undefined && !g && !this.glideFlight;
+    if (this.track.halfWidthAt) this.bumpLateralMult = this.track.halfWidthAt(this.trackT) <= T.NARROW_HALF_WIDTH + 1e-6 ? T.NARROW_BUMP_MULT : 1;
+    if (Math.abs(lat) > limit && !openEdge) {
       const side = lat > 0 ? 1 : -1;
       this.lateral = limit * side;
       this.position.addScaledVector(_right, (limit - Math.abs(lat)) * side);
@@ -1286,7 +1418,10 @@ export class Kart implements KartControl {
     }
 
     // ── Bloqué contre un mur pendant OOB_STUCK_TIME → respawn automatique (DESIGN §6) ──
-    if (this.grounded) this.lastGroundY = this.position.y;
+    if (this.grounded) {
+      this.lastGroundY = this.position.y;
+      this.safeT = this.trackT;
+    }
     if (wallContact && this.grounded && this.velocity.length() < T.OOB_STUCK_SPEED) {
       this.stuckTime += dt;
       if (this.stuckTime >= T.OOB_STUCK_TIME) {
