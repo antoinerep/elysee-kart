@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Activity, CALM_FPS, IDLE_FREEZE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from '../../src/core/framePlan';
+import { Activity, CALM_FPS, IDLE_FREEZE_S, WATCH_CALM_S, drawEvery, effectiveFps, planFrame, type FramePlan, type LoopState } from '../../src/core/framePlan';
 
-const base: LoopState = { menu: false, paused: false, onlinePaused: false, results: false, covered: false, obscured: false, handling: false, idle: 0, awake: false };
+const base: LoopState = { menu: false, paused: false, onlinePaused: false, results: false, watching: false, covered: false, obscured: false, handling: false, idle: 0, awake: false };
 const plan = (o: Partial<LoopState>): FramePlan => planFrame({ ...base, ...o }, { fps: 0, demo: true, draw: true, previews: true });
 
 describe('planFrame', () => {
@@ -31,6 +31,19 @@ describe('planFrame', () => {
   it('Atelier et photo : pleine cadence pendant la manipulation seulement', () => {
     expect(plan({ handling: true, idle: 0.5 }).fps).toBe(0);
     expect(plan({ handling: true, idle: 5 }).fps).toBe(CALM_FPS);
+  });
+  it('spectateur (podium, derniers en ligne) : 30 images par seconde après dix secondes sans action, jamais figé', () => {
+    expect(plan({ watching: true, idle: 1 })).toMatchObject({ fps: 0, draw: true });
+    expect(plan({ watching: true, idle: WATCH_CALM_S + 1 })).toMatchObject({ fps: CALM_FPS, draw: true });
+    expect(plan({ watching: true, idle: 999 }).draw).toBe(true);
+  });
+  it('hôte à 30 images par seconde : calcule à 60, dessine une fois sur deux, sauf si l’écran ou l’appareil ne suit pas', () => {
+    expect(drawEvery(30, true, 16.7, 5)).toBe(2);
+    expect(drawEvery(30, false, 16.7, 5)).toBe(1);
+    expect(drawEvery(60, true, 16.7, 5)).toBe(1);
+    expect(drawEvery(0, true, 16.7, 5)).toBe(1);
+    expect(drawEvery(30, true, 22.2, 5)).toBe(1);
+    expect(drawEvery(30, true, 16.7, 20)).toBe(1);
   });
   it('la limite la plus basse gagne', () => {
     expect(effectiveFps(60, 0)).toBe(60);

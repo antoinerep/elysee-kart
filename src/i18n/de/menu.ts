@@ -158,7 +158,7 @@ export default {
   'opts.keysHint': 'Tasten und Gamepad',
   'opts.audioHint': 'Musik, Effekte, Stimmen',
   'opts.graphics': 'Grafik und Akku',
-  'opts.graphicsHint': 'Qualität, Bilder pro Sekunde',
+  'opts.graphicsHint': 'Qualität, Akku sparen',
   'opts.touch': 'Touch-Steuerung',
   'opts.touchHint': 'Knöpfe, Joystick, Gyroskop',
   'opts.a11yHint': 'Hilfen, Farben, Kontrast',

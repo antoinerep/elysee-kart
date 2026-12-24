@@ -12,7 +12,8 @@
  *   paliers sous la qualité Basse coupent ombres, foules, petits décors et résolution (0,6 au minimum), puis passent à 30
  *   images par seconde régulières si 60 sont hors d'atteinte. Réaction en une demi-seconde. Un téléphone commence déjà
  *   allégé. Le palier atteint sert de départ à la course suivante. Un choix explicite (Haute, Moyenne) est respecté.
- * - Économie de batterie : qualité Basse et 30 images par seconde, sans effacer les autres choix.
+ * - Économie de batterie : qualité Basse et 30 images par seconde, sans effacer les autres choix. Batterie presque vide,
+ *   elle s'active d'elle-même au départ d'une course (`autoEco`), sauf si le joueur a déjà choisi.
  * - Haute / Moyenne / Basse : réglages fixes (pas de résolution dynamique).
  * Persisté dans localStorage (`elysee-kart.graphics`). Constantes de rendu (pas de gameplay) : vivent ici.
  *
@@ -272,6 +273,14 @@ export function loadEco(storage: Pick<Storage, 'getItem'> | null = safeStorage()
   }
 }
 
+function ecoAnswered(storage: Pick<Storage, 'getItem'> | null = safeStorage()): boolean {
+  try {
+    return (storage?.getItem(ECO_KEY) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function safeStorage(): Storage | null {
   try {
     return typeof localStorage !== 'undefined' ? localStorage : null;
@@ -301,6 +310,10 @@ export class GraphicsQuality {
   /** Profil téléphone (préréglages et paliers dédiés). */
   private mobile = false;
   private ecoOn: boolean;
+  /** Économie activée d'elle-même (batterie presque vide) : non mémorisée. */
+  private ecoSelf = false;
+  /** Le joueur a déjà dit oui ou non à l'économie (mémorisé). */
+  ecoDecided: boolean;
   /** Course en ligne en cours. */
   private online = false;
   /** false = un autre système (mobile) pilote pixelRatio / ombres ; on ne touche plus à rien. */
@@ -322,6 +335,7 @@ export class GraphicsQuality {
     this.t = targets;
     this.preset = preset;
     this.ecoOn = loadEco();
+    this.ecoDecided = ecoAnswered();
     this.apply();
   }
 
@@ -394,7 +408,7 @@ export class GraphicsQuality {
   /** L'antialias en cours ne correspond plus au réglage : il changera au prochain lancement. */
   get antialiasPending(): boolean {
     const on = this.t.renderer.getContext?.().getContextAttributes?.()?.antialias ?? true;
-    return on === (this.ecoOn || this.preset === 'low');
+    return on === ((this.ecoOn && !this.ecoSelf) || this.preset === 'low');
   }
 
   /** Économie de batterie (mémorisée). */
@@ -402,9 +416,29 @@ export class GraphicsQuality {
     return this.ecoOn;
   }
 
+  /** L'économie en cours s'est activée d'elle-même. */
+  get ecoAuto(): boolean {
+    return this.ecoOn && this.ecoSelf;
+  }
+
+  /**
+   * Au départ d'une course : `low` = batterie presque vide et débranchée. Active l'économie, ou rend le réglage d'avant.
+   * Un choix du joueur (économie, qualité Haute ou Moyenne) n'est jamais remplacé. Vrai si elle vient de s'activer.
+   */
+  autoEco(low: boolean): boolean {
+    if (this.ecoOn && !this.ecoSelf) return false;
+    const want = low && !this.ecoDecided && (this.preset === 'auto' || this.preset === 'low');
+    if (want === this.ecoOn) return false;
+    this.setEco(want, false);
+    this.ecoSelf = want;
+    return want;
+  }
+
   setEco(v: boolean, persist = true): void {
     this.ecoOn = v;
+    this.ecoSelf = false;
     if (persist) {
+      this.ecoDecided = true;
       try {
         safeStorage()?.setItem(ECO_KEY, v ? '1' : '0');
       } catch {

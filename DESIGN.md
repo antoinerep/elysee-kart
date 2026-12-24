@@ -1488,6 +1488,7 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 | Draw calls | ≤ 90 | ≤ 110 | — |
 | Résolution dynamique | FPS moyen < 50 sur 3 s : pixelRatio − 0,25. FPS > 58 pendant 10 s : + 0,25 (dans les bornes) | idem | `MOBILE_DPR_STEP` = 0,25 🆕 |
 | Mode économie (option) | Plafond à 30 FPS (rendu une frame sur deux) ; la physique reste à 120 Hz | — | — |
+| Économie automatique | Débranché et batterie à 20 % ou moins (`ECO_AUTO_LEVEL`) : activée au départ de la course suivante, dite en une phrase pendant les feux, retirée d'un bouton en pause ou au titre ; rebranché : réglage d'avant à la course suivante. Un choix du joueur (oui ou non à l'économie, qualité Haute ou Moyenne, « Sans limite ») l'emporte toujours. Safari et iPhone ne donnent pas la batterie : réglage manuel seulement | — | — |
 
 La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour que le jeu en ligne entre mobile et desktop reste cohérent. Le garde-fou `MAX_STEPS_PER_FRAME` = 5 ✅ s'applique (§3). Les bots continuent de tourner sur mobile.
 
@@ -1501,6 +1502,7 @@ La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour qu
 | Audio | `AudioContext.resume()` au **premier toucher** (`pointerup`), sur l'écran titre (« Touchez pour commencer »). L'audio est suspendu sur `visibilitychange` (caché) et repris au retour. **iOS en mode silencieux** : Web Audio peut être coupé. On tente `navigator.audioSession.type = 'playback'` quand l'API existe (**à vérifier par `agent-researcher`**). Sinon, une astuce s'affiche une fois : « Pas de son ? Vérifiez le bouton silencieux. » |
 | Vibrations | `navigator.vibrate` **seulement s'il existe** (Android Chrome ; Safari iOS ne le gère pas, on ne fait rien). Option « Vibrations », activée par défaut. Durées : coup reçu 40 ms ; mini-turbo bleu, orange, violet 15, 25 puis 35 ms ; objet obtenu 10 ms ; atterrissage de figure réussi 20 ms ; feux de départ 30 ms par feu |
 | Constantes de vibration | `HAPTIC_HIT` = 40, `HAPTIC_MT` = [15, 25, 35], `HAPTIC_ITEM` = 10, `HAPTIC_LAND` = 20, `HAPTIC_LIGHT` = 30 (ms) 🆕 |
+| Écrans d'attente | Salon en ligne : fond figé, voile sombre à 30 % après 20 s sans action (`LOBBY_REST_S`), levé par un geste, une arrivée, un choix, un message ou le départ. Tableau final : 30 images/s. Podium et course des derniers : 30 images/s après 10 s sans action (`WATCH_CALM_S`). L'hôte en ligne calcule toujours à 60 images/s |
 | Batterie | Le jeu se met en pause dès que l'onglet est caché (en solo). Pas de wake lock par défaut ; option « Garder l'écran allumé » via `navigator.wakeLock` si disponible |
 
 ### 13.5 Mobile et jeu en ligne

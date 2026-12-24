@@ -62,7 +62,7 @@ import { formatTime } from './LapTimer';
 import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MIN, FLUID_FX_FAR } from '../render/Quality';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
-import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState } from './framePlan';
+import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState, drawEvery, HOST_FPS, LOBBY_REST_S } from './framePlan';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
 import { EcoPrompt } from '../ui/EcoPrompt';
 import { AccessibilitySettings } from '../ui/AccessibilitySettings';
@@ -234,11 +234,15 @@ export class Game {
   /** Régime de la boucle selon l'écran affiché (framePlan.ts) et dernière action du joueur. */
   readonly activity = new Activity(window);
   readonly plan: FramePlan = { fps: 0, demo: true, draw: true, previews: true };
-  private readonly loop: LoopState = { menu: true, paused: false, onlinePaused: false, results: false, covered: false, obscured: false, handling: false, idle: 0, awake: true };
+  private readonly loop: LoopState = { menu: true, paused: false, onlinePaused: false, results: false, watching: false, covered: false, obscured: false, handling: false, idle: 0, awake: true };
   /** Écrans ouverts par main.ts qui recouvrent la démo des menus (salon en ligne…). */
   readonly covers: (() => boolean)[] = [];
   /** Rien de la 3D n'est visible (téléphone en portrait), branché par src/mobile. */
   obscured: (() => boolean) | null = null;
+  /** En ligne, quelqu'un arrive, parle ou lance la course : le salon en veille se rallume. */
+  stir(): void {
+    this.activity.input();
+  }
   /** Appelé au début de chaque image calculée (src/mobile : contrôles tactiles, vibrations). */
   beforeFrame: ((now: number) => void) | null = null;
   /** Images par seconde mesurées en course (les menus et la pause tournent volontairement moins vite). */
@@ -599,10 +603,16 @@ export class Game {
       get eco() {
         return graphics.eco;
       },
+      get auto() {
+        return graphics.ecoAuto;
+      },
+      get decided() {
+        return graphics.ecoDecided;
+      },
       calm: () => this.mode === 'menu' || this.paused,
-      enable: () => this.setEco(true),
+      choose: (on) => this.setEco(on),
     });
-    this.graphicsSettings.addToggle(t('gfx.eco'), () => this.graphics.eco, (v) => this.setEco(v), 'gs-eco');
+    this.graphicsSettings.addToggle(`${t('gfx.eco')}<small>${t('gfx.ecoHint')}</small>`, () => this.graphics.eco, (v) => this.setEco(v), 'gs-eco');
     this.graphicsSettings.addChoice(
       t('gfx.fps'),
       () => (this.graphics.eco ? FPS_CAP_LABELS[ECO_FPS] : FPS_CAP_LABELS[this.fpsCap]),
@@ -677,7 +687,7 @@ export class Game {
    */
   private onVisibility = (): void => {
     const hosting = this.mode === 'race' && this.net?.role === 'host';
-    this.audio.setHidden(document.hidden && !hosting);
+    this.audio.setHidden(document.hidden && !hosting, document.hidden && hosting);
     if (!document.hidden) this.activity.wake();
   };
 
@@ -1039,6 +1049,7 @@ export class Game {
 
   /** Lance une course (menus, `__game.startRace`, Rejouer). */
   startRace(o: StartRaceOptions = {}): void {
+    this.checkBattery();
     if (o.mode === 'battle') {
       this.startBattle(o);
       return;
@@ -1190,6 +1201,7 @@ export class Game {
     this.gp.detach();
     this.tutorial.stop();
     this.disposeNet();
+    this.checkBattery();
     this.graphics.setOnline(true); // avant le circuit : ses matériaux sont compilés une seule fois
     this.setTrack(trackId);
     const n = Math.max(1, Math.min(2, Math.floor(localPlayers), 1 + (opts.coPlayerCharacterIds?.length ?? 0)));
@@ -1548,6 +1560,13 @@ export class Game {
     this.graphicsSettings.refresh();
   }
 
+  /** Départ d'une course : économie automatique si la batterie est presque vide, réglage d'avant une fois rebranché. */
+  private checkBattery(): void {
+    // « Sans limite » est un choix explicite, comme Haute ou Moyenne.
+    const on = this.graphics.autoEco(this.ecoPrompt.low && this.fpsCap !== 0);
+    this.ecoPrompt.raceStart(on);
+  }
+
   /** Raccourci de test (`__game.start()`) : course d'essai immédiate, sans menus ni compte à rebours, avec bots. */
   start(): void {
     this.startRace({ characterId: 'philippe', difficulty: '150cc', skipCountdown: true, trackId: 'test' });
@@ -1796,7 +1815,7 @@ export class Game {
       requestAnimationFrame(this.frame);
       return;
     }
-    this.stillTimer = window.setTimeout(this.stillFrame, 1000 / CALM_FPS);
+    this.stillTimer = window.setTimeout(this.stillFrame, 1000 / (this.hosting ? HOST_FPS : CALM_FPS));
   }
 
   /** Temps simulé sans mise à jour du visuel (s). */
@@ -1822,6 +1841,16 @@ export class Game {
   }
 
   private wasCalm = true;
+  /** Ce poste simule la course des autres en ce moment. */
+  private hosting = false;
+  /** Images calculées pour une dessinée (hôte à 30 images par seconde), et rang de la suivante. */
+  private drawStep = 1;
+  private drawTurn = 0;
+  /** Temps des images calculées sans être dessinées (s). */
+  private heldDt = 0;
+  /** Travail moyen d'une image de course dessinée (ms). */
+  private drawMs = 0;
+  private resting = false;
 
   /** Choisit le régime de l'image en cours et la cadence des suivantes. */
   private updatePlan(): FramePlan {
@@ -1834,7 +1863,9 @@ export class Game {
     // Podium : pleine cadence, puis figé lui aussi si plus personne ne regarde.
     s.results = podium ? this.activity.idle > IDLE_FREEZE_S : !s.menu && !replay && (this.hud.resultsOpen || !!this.battle?.resultsOpen || this.gp.overlayOpen || this.tutorial.endOpen);
     s.covered = this.workshop.open || this.audioSettings.open || this.graphicsSettings.open || this.a11ySettings.open || this.touchSettings.open || this.settingsHub.open || this.controls.open || this.gp.overlayOpen || this.modalOpen();
-    for (const c of this.covers) if (c()) s.covered = true;
+    let lobby = false;
+    for (const c of this.covers) if (c()) lobby = s.covered = true;
+    s.watching = podium || (!s.menu && this.netWatch !== null);
     s.obscured = this.obscured?.() ?? false;
     s.handling = this.workshop.open || this.replay.photo.open;
     s.idle = this.activity.idle;
@@ -1843,12 +1874,18 @@ export class Game {
     const calm = this.wasCalm;
     planFrame(s, this.plan);
     // Animations CSS permanentes suspendues avec l'image (sinon le navigateur recompose l'écran sans arrêt).
+    if (this.ecoPrompt.noting && (s.menu || this.race.phase !== 'countdown')) this.ecoPrompt.endNote(); // rien pendant la conduite
+    const rest = lobby && s.menu && s.idle > LOBBY_REST_S;
+    if (rest !== this.resting) document.documentElement.classList.toggle('resting', (this.resting = rest));
     if (calm !== (s.menu || this.paused)) {
       this.wasCalm = !calm;
       this.ecoPrompt.refresh();
     }
     if (drew !== this.plan.draw) document.documentElement.classList.toggle('still', !this.plan.draw);
-    this.limiter.setLimit(effectiveFps(this.playerFps, this.plan.fps));
+    const limit = effectiveFps(this.playerFps, this.plan.fps);
+    this.hosting = !s.menu && this.net?.role === 'host' && !this.net.freeze.frozen && this.race.phase !== 'finished';
+    this.drawStep = drawEvery(limit, this.hosting, this.limiter.intervalAt(HOST_FPS), this.drawMs);
+    this.limiter.setLimit(this.drawStep > 1 ? HOST_FPS : limit);
     return this.plan;
   }
 
@@ -1864,7 +1901,7 @@ export class Game {
     if (this.lastTime < 0) this.lastTime = now;
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
-    const dt = Math.min(rawDt, 0.1);
+    let dt = Math.min(rawDt, 0.1);
     if (rawDt > 0) {
       const inst = 1 / rawDt;
       this.stats.fps = this.stats.fps === 0 ? inst : this.stats.fps * 0.95 + inst * 0.05;
@@ -2025,6 +2062,13 @@ export class Game {
       if (playing) this.visualLag += dt;
       return;
     }
+    // Hôte à 30 images par seconde : une image sur deux n'est que calculée, la suivante montre les deux.
+    if (this.drawStep > 1 && ++this.drawTurn % this.drawStep !== 0) {
+      this.heldDt += dt;
+      return;
+    }
+    dt += this.heldDt;
+    this.heldDt = 0;
     if (this.visualLag > 0.5) for (const rig of this.split.rigs) rig.snap(); // la caméra ne traverse pas le circuit pour rattraper
     this.visualLag = 0;
 
@@ -2162,7 +2206,11 @@ export class Game {
     } else if (plan.draw) this.drawScene();
     // Perf : résolution dynamique (Auto) alimentée par la course active (durée de frame + travail mesuré).
     if (net && playing && !document.hidden) this.onNetFrame?.(rawDt * 1000, this.limiter.budgetMs);
-    if (playing && this.mode === 'race' && !document.hidden) this.graphics.update(rawDt * 1000, performance.now() - workStart + this.gpu.ms, this.limiter.budgetMs);
+    if (playing && this.mode === 'race' && !document.hidden) {
+      const work = performance.now() - workStart + this.gpu.ms;
+      this.drawMs += (work - this.drawMs) * 0.1;
+      this.graphics.update(rawDt * 1000 * this.drawStep, work, this.limiter.budgetMs * this.drawStep);
+    }
   }
 
   /** Relais : le visuel du kart `i` vient de changer de pilote. Références échangées seulement, et un nuage de confettis. */

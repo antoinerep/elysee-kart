@@ -354,4 +354,27 @@ describe('marge de la qualité automatique', () => {
     q.setPreset('medium', false);
     expect(q.eco).toBe(false);
   });
+
+  it('batterie presque vide : économie d’elle-même au départ, réglage d’avant une fois rebranché, choix du joueur respecté', () => {
+    const make = (preset: 'auto' | 'high' | 'low'): GraphicsQuality =>
+      new GraphicsQuality({ renderer: fakeRenderer(), scene: new THREE.Scene(), sun: new THREE.DirectionalLight(), particles: { densityScale: 1 } }, preset);
+    const q = make('auto');
+    expect(q.autoEco(false)).toBe(false);
+    expect(q.autoEco(true)).toBe(true);
+    expect([q.eco, q.ecoAuto, q.settings === GRAPHICS_PRESETS.low]).toEqual([true, true, true]);
+    expect(q.autoEco(true)).toBe(false); // course suivante : déjà active, rien à redire
+    expect(q.eco).toBe(true);
+    q.autoEco(false);
+    expect([q.eco, q.ecoDecided, q.settings === GRAPHICS_PRESETS.auto]).toEqual([false, false, true]);
+    // refus : plus jamais activée d'elle-même
+    q.autoEco(true);
+    q.setEco(false);
+    expect([q.autoEco(true), q.eco]).toEqual([false, false]);
+    // économie voulue par le joueur : rebrancher ne l'enlève pas
+    q.setEco(true);
+    q.autoEco(false);
+    expect([q.eco, q.ecoAuto]).toEqual([true, false]);
+    // qualité Haute choisie : respectée
+    expect(make('high').autoEco(true)).toBe(false);
+  });
 });

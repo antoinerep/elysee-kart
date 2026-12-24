@@ -158,7 +158,7 @@ export default {
   'opts.keysHint': 'Touches et manette',
   'opts.audioHint': 'Musique, effets, voix',
   'opts.graphics': 'Graphismes et batterie',
-  'opts.graphicsHint': 'Qualité, images par seconde',
+  'opts.graphicsHint': 'Qualité, économie de batterie',
   'opts.touch': 'Commandes tactiles',
   'opts.touchHint': 'Boutons, joystick, gyroscope',
   'opts.a11yHint': 'Aides, couleurs, contraste',

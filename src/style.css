@@ -391,4 +391,17 @@ html.still .mk-touch * { animation-play-state: paused !important; }
 html.panel-open .eco-prompt,
 body:has(.overlay:not(.hidden):not(.title):not(.pause)) .eco-prompt { display: none; }
 .eco-prompt button { flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; font: inherit; cursor: pointer; background: #ffd23f; color: #10132a; }
+/* Économie activée au départ : une phrase pendant les feux, sans bouton ni clic capté. */
+.eco-prompt.note { pointer-events: none; bottom: auto; top: 30%; }
+.eco-prompt.note button { display: none; }
+/* Téléphone : en pause, sur le titre plutôt que sur les boutons du bas. */
+@media (max-height: 420px) {
+  body:has(.overlay.pause:not(.hidden)) .eco-prompt:not(.note) { bottom: auto; top: 6px; max-width: min(720px, 76vw); padding: 5px 10px; font-size: 13px; }
+}
+.gs-eco small { display: block; font-size: 0.72em; font-weight: 500; opacity: 0.8; }
+
+/* Salon en ligne laissé sans action : voile sombre fixe (rien à recomposer), sans effet sur les clics. */
+.net-lobby::after { content: ''; position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; visibility: hidden; pointer-events: none; }
+html.resting .net-lobby::after { opacity: 0.3; visibility: visible; transition: opacity 0.6s; }
+
 .eco-prompt .eco-no { background: rgba(255, 255, 255, 0.18); color: #fff; }

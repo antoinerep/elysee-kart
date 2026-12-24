@@ -1223,6 +1223,7 @@ export class Hud {
   }
 
   private conjHtml = '';
+  private resultsHtml = '';
 
   private renderResults(race: RaceManager): void {
     if (this.teams) {
@@ -1250,7 +1251,7 @@ export class Hud {
         r.character.colors.body,
       )}"></i>${r.character.name}${humanTag(race, r.id)}</td><td>${time}</td><td class="res-coins">🪙 ${r.coins ?? 0}</td></tr>`;
     }
-    this.resultsBody.innerHTML = html;
+    if (html !== this.resultsHtml) this.resultsBody.innerHTML = this.resultsHtml = html;
   }
 
   /** Joueurs de ce poste : les autres humains d'une course en ligne n'en sont pas. */

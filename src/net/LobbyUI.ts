@@ -43,6 +43,8 @@ import { playerName, roomName, wireText } from '../i18n/wire';
 
 /** Ce que l'écran en ligne utilise en plus de la session (menus du jeu). */
 export interface OnlineGameApi extends NetGameApi, PauseHost {
+  /** Du nouveau dans le salon : l'écran en veille se rallume. */
+  stir(): void;
   /** Affiche un écran des menus solo (null = aucun). */
   showMenu(screen: 'title' | 'party' | null): void;
   /** Appelé par le jeu quand le joueur quitte une course en ligne (tableau final, pause → menu). */
@@ -984,7 +986,14 @@ export class LobbyUI {
       this.session = s;
       this.homeDiag.classList.remove('hidden');
       this.startDiag();
-      s.onState = (st) => this.render(st);
+      let seen = '';
+      s.onState = (st) => {
+        // Les pings changent sans arrêt ; seuls les joueurs, leurs choix et les réglages réveillent l'écran.
+        const key = JSON.stringify([st.players.map((p) => [p.id, p.name, p.char, p.ready, p.team, p.duo?.name, p.duo?.char, p.duo?.team]), st.settings, st.inRace]);
+        if (key !== seen) this.game.stir();
+        seen = key;
+        this.render(st);
+      };
       s.onError = (m) => {
         this.setStatus(m, true);
         this.roomStatus.textContent = wireText(m);
@@ -992,11 +1001,15 @@ export class LobbyUI {
       s.onBackToLobby = () => this.backToRoom();
       s.onClosed = (reason) => this.onClosed(reason);
       s.showOthersEmotes = this.showOthers;
-      s.onEmote = (n, t, info) => this.popEmote(n, t, info);
+      s.onEmote = (n, t, info) => {
+        this.game.stir();
+        this.popEmote(n, t, info);
+      };
       s.onEmoteLimited = (w) => this.showTopToast(tr('net.emoteWait', { s: w }));
       // La course démarre : le salon (plein écran, z-index au-dessus du HUD) doit disparaître, sinon il masque
       // la course et intercepte les clics du tableau final.
       s.onRaceStart = () => {
+        this.game.stir();
         this.finish.reset();
         this.pauseUi.reset();
         this.resetSolo();
@@ -1010,6 +1023,7 @@ export class LobbyUI {
       s.onPauseRefused = (why) => this.pauseUi.refused(why);
       s.onGuestWaiting = (n) => this.showTopToast(tr('net.waiting', { name: playerName(n) }));
       s.onNotice = (t) => {
+        this.game.stir();
         this.roomStatus.textContent = wireText(t);
         this.showNotice(t);
       };
@@ -1070,10 +1084,12 @@ export class LobbyUI {
       s.ping > 0 ? `ping ${s.ping} ms` : '',
     ].filter(Boolean);
     const text = tr('net.network', { parts: parts.join(' · ') });
-    this.diagSummary.textContent = text;
     const log = s.log.slice(-12).map(wireText).join('\n');
+    const all = `${text}\n${log}`;
+    if (all === this.homeDiag.textContent) return; // rien de neuf : pas de mise en page deux fois par seconde
+    this.diagSummary.textContent = text;
     this.diagLog.textContent = log;
-    this.homeDiag.textContent = `${text}\n${log}`;
+    this.homeDiag.textContent = all;
   }
 
   private async copyLink(): Promise<void> {
