@@ -83,6 +83,8 @@ export interface PowerHost {
   dazzle(r: RacerState, duration: number): void;
   /** Rend un kart intouchable pendant `duration` s (Photo sans moi) : kart translucide, pièges, tirs et ralentissements ignorés. */
   ghost(r: RacerState, duration: number): void;
+  /** Prendre de la hauteur : même protection que `ghost`, sans rendre le kart translucide. */
+  soar(r: RacerState, duration: number): void;
   /** Éteint les entités `boostOnly` d'un kart dont le boost vient d'être coupé (barque, pédale). */
   extinguish(r: RacerState): void;
   /** Vague de paix : objets et pouvoirs du kart retenus pendant ce pas ; `left` = temps restant (s), affiché. */

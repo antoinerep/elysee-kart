@@ -230,4 +230,41 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Wieder Kandidat! — nach Treffer gleich wieder Tempo',
     description: '8 s lang: Nach einem Treffer hast du sofort wieder dein Tempo.',
   },
+  // Lot 6 (docs/pilotes-6.md)
+  coluche: {
+    status: 'Humorist, Kandidat 1981 (zurückgezogen)',
+    sig: 'Lachanfall',
+    short: 'Lachanfall — Karts in der Nähe können nicht driften',
+    description: 'Karts im Umkreis von 15 m lachen 3 s lang zu sehr zum Driften.',
+  },
+  balladur: {
+    status: 'Ex-Premierminister, Kandidat 1995',
+    sig: 'Bitte anhalten!',
+    short: 'Bitte anhalten! — vorn ist keiner schneller als du',
+    description: '2 s lang können Karts vor dir nicht schneller fahren als du.',
+  },
+  degaulle: {
+    status: 'Ex-Präsident (1959-1969)',
+    sig: 'Höhenflug',
+    short: 'Höhenflug — du schwebst 2 s lang',
+    description: 'Du hebst 2 s ab: Fallen, Geschosse und Karts bleiben unter dir.',
+  },
+  chirac: {
+    status: 'Ex-Präsident (1995-2007)',
+    sig: 'Händeschütteln',
+    short: 'Händeschütteln — ein Boost pro überholtem Kart',
+    description: '8 s lang gibt dir jedes überholte Kart einen kleinen Boost.',
+  },
+  giscard: {
+    status: 'Ex-Präsident (1974-1981)',
+    sig: 'Das Akkordeon',
+    short: 'Das Akkordeon — dein Windschatten reicht viel weiter',
+    description: '8 s lang reicht dein Windschatten viel weiter und füllt sich viel schneller.',
+  },
+  mitterrand: {
+    status: 'Ex-Präsident (1981-1995)',
+    sig: 'Ruhige Kraft',
+    short: 'Ruhige Kraft — dein Tempo steigt nach und nach',
+    description: '8 s lang steigt dein Tempo nach und nach. Ein Treffer beendet es.',
+  },
 };

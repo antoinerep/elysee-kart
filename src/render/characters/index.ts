@@ -1,5 +1,5 @@
 /**
- * Modèles 3D stylisés des 38 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
+ * Modèles 3D stylisés des 44 pilotes et de leurs karts (M3.6, DESIGN §4.2 / §8).
  *
  * Hiérarchie (identique à render/KartModel) :
  *   root (au sol, orienté par yaw/normale)
@@ -168,7 +168,7 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
   driver.add(mesh(geos.driver, 'driver-body', shadow, outline));
   const head = new THREE.Group();
   head.name = 'head';
-  head.position.y = NECK_Y;
+  head.position.y = NECK_Y + (driverSpecFor(def.id).tall ?? 0);
   // Pivot du regard (render/HeadLook) : enfant de `head`, au cou ; `head` garde le dodelinement.
   const headLook = new THREE.Group();
   headLook.name = 'head-look';

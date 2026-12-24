@@ -192,6 +192,9 @@ class BotDriver implements BotBrain {
   private wallTimer = 0;
   private reverseTime = 0;
   private reverseSteer = 1;
+  /** Durée du recul immobile (s), puis délai sans détection de pincement (s). */
+  private reverseStall = 0;
+  private pinchHold = 0;
   /** Abscisse du dernier blocage ; `wedged` : bloqué de nouveau au même endroit, hors de la route. */
   private stuckAt = -1e9;
   private wedged = false;
@@ -274,7 +277,7 @@ class BotDriver implements BotBrain {
     this.scDecidedFor = from.scDecidedFor;
     this.scExitTime = from.scExitTime;
     this.zone = this.runUpZone = null;
-    this.stuckTimer = this.wallTimer = this.reverseTime = this.pinchTimer = 0;
+    this.stuckTimer = this.wallTimer = this.reverseTime = this.pinchTimer = this.reverseStall = this.pinchHold = 0;
     this.wedged = false;
     this.itemArmed = this.sigArmed = false;
     this.itemDelay = this.itemHeld = this.sigTimer = this.sigHeld = 0;
@@ -446,6 +449,13 @@ class BotDriver implements BotBrain {
     const align = clamp(-A.AI_WALL_ALIGN * Math.atan2(fx * pr.tangent.z - fz * pr.tangent.x, fx * pr.tangent.x + fz * pr.tangent.z), -1, 1);
     if (this.reverseTime > 0) {
       this.reverseTime -= dt;
+      // Dos au mur : reculer ne sert plus à rien, il repart en avant.
+      this.reverseStall = Math.abs(kart.speed) < A.AI_REVERSE_STALL_SPEED ? this.reverseStall + dt : 0;
+      if (this.reverseStall > A.AI_REVERSE_STALL_TIME) {
+        this.reverseTime = this.reverseStall = 0;
+        this.wedged = false;
+        this.pinchHold = A.AI_REVERSE_STALL_HOLD;
+      }
       inp.throttle = 0;
       inp.brake = 1;
       inp.drift = false;
@@ -469,7 +479,8 @@ class BotDriver implements BotBrain {
         this.wallTimer += dt;
       } else this.wallTimer = 0;
       // Nez vers la piste et pourtant arrêté : coincé entre le mur et une pile. Il recule tout de suite dans l'axe, avant de s'y enfoncer.
-      if (sideLat > rhw && sideLat > track.wallHalfWidth - P.KART_RADIUS - A.AI_WALL_ALONG && outward < 0 && v < A.AI_PINCH_SPEED) this.pinchTimer += dt;
+      if (this.pinchHold > 0) this.pinchHold -= dt;
+      if (this.pinchHold <= 0 && sideLat > rhw && sideLat > track.wallHalfWidth - P.KART_RADIUS - A.AI_WALL_ALONG && outward < 0 && v < A.AI_PINCH_SPEED) this.pinchTimer += dt;
       else this.pinchTimer = 0;
       const pinched = this.pinchTimer > A.AI_PINCH_TIME;
       const stuckLimit = this.level.tactical ? A.AI_STUCK_TIME_EXPERT : A.AI_STUCK_TIME;
@@ -594,6 +605,11 @@ class BotDriver implements BotBrain {
       this.updateItem(dt, racer, ctx, s, fx, fz, rx, rz);
       this.updateSignature(dt, racer, ctx, s, fx, fz);
       if (applyDazzle(racer, ctx, inp)) this.endDrift();
+      // Fou rire : ni drift ni braquage de drift, il prend le virage normalement.
+      if (kart.driftBanned && !kart.glideFlight) {
+        this.endDrift();
+        inp.drift = false;
+      }
     }
   }
 

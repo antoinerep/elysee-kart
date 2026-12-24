@@ -1,5 +1,5 @@
 /**
- * Carrosseries personnalisées des 38 karts (DESIGN §4.2, colonne « Kart »).
+ * Carrosseries personnalisées des 44 karts (DESIGN §4.2, colonne « Kart »).
  * Repère châssis identique à render/KartModel : avant = +Z, roues de rayon 0.32 centrées à y = 0.32,
  * plancher ≈ 0.38, assise du pilote en (0, 0.5, -0.32), volant en (0, 0.8, 0.42).
  */
@@ -63,7 +63,7 @@ function tub(b: PartBuilder, S: ShapeParams, body: number, side: number, bumperF
   for (const s of [-1, 1]) b.box(side, 0.2, 0.18, S.length * 0.66, s * (hw + 0.07), 0.42, 0.05);
 }
 
-// ───────────────────────────── 38 karts ─────────────────────────────
+// ───────────────────────────── 44 karts ─────────────────────────────
 // Teinte de parti = `c` (CharacterDef.colors, DESIGN §4.3). Les hex codés en dur ne servent qu'aux détails neutres
 // (pneus, vitres, chrome, bois, fromage…) ou aux emblèmes non partisans (Europe, tricolore, tatami).
 
@@ -1446,8 +1446,308 @@ const jmlepen: KartBuilderFn = (b, S, c) => {
   }
 };
 
+/** Surface de révolution : profil (rayon, hauteur) de l'extérieur vers l'intérieur, étirée en x et z. Les tronçons d'une même cuve se touchent et partent du centre : une coque fermée, donc une ombre juste. */
+function lathe(b: PartBuilder, color: number, profile: readonly (readonly [number, number])[], sx: number, sz: number, z = 0, seg = 18): void {
+  b.add(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg), color, 0, 0, z, 0, 0, 0, sx, 1, sz);
+}
+
+/** Coluche : grosse marmite d'émail jaune, le pilote assis dedans ; couvercle entrouvert qui fume, louche en aileron. Aucun logo. */
+const coluche: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const [rx, rz] = [0.72, hl + 0.02];
+  // Extérieur, liseré rouge, bord, intérieur sombre
+  lathe(b, c.body, [[0, 0.27], [0.6, 0.27], [0.88, 0.34], [1, 0.48], [1.01, 0.74]], rx, rz);
+  lathe(b, 0xfff3d0, [[1.012, 0.62], [1.03, 0.645], [1.012, 0.67]], rx, rz);
+  lathe(b, c.accent, [[1.01, 0.74], [1.07, 0.76], [1.07, 0.82], [0.96, 0.83]], rx, rz);
+  lathe(b, 0x4a4038, [[0.96, 0.83], [0.88, 0.42], [0, 0.42]], rx, rz);
+  // Deux anses
+  for (const s of [-1, 1]) {
+    b.torus(c.accent, 0.17, 0.045, 5, 10, s * (rx + 0.06), 0.66, 0, PI / 2, 0, 0);
+    for (const z of [-0.16, 0.16]) b.sphere(c.accent, 0.065, s * (rx + 0.01), 0.66, z, 0.8, 1, 1, 6, 4);
+  }
+  // Couvercle entrouvert à l'avant, bouton rouge
+  const lid = new PartBuilder();
+  lid.add(new THREE.SphereGeometry(1, 14, 4, 0, 2 * PI, 0, PI / 2), c.body, 0, 0, 0, 0, 0, 0, 0.54, 0.13, 0.42);
+  lid.add(new THREE.TorusGeometry(1, 0.06, 4, 14), c.accent, 0, 0, 0, PI / 2, 0, 0, 0.53, 0.41, 0.5);
+  lid.cyl(METAL, 0.04, 0.05, 0.05, 6, 0, 0.14, 0);
+  lid.sphere(c.accent, 0.075, 0, 0.19, 0, 1, 0.7, 1, 7, 4);
+  const g = lid.build();
+  g.rotateX(0.2);
+  g.translate(0, 0.86, 0.84);
+  b.addRaw(g);
+  // Vapeur qui s'échappe de chaque côté
+  for (const s of [-1, 1]) for (const [x, y, z, r] of [[0.54, 0.9, 0.62, 0.09], [0.64, 1.02, 0.56, 0.12], [0.6, 1.19, 0.48, 0.09]] as const) b.sphere(0xf3f7fa, r, s * x, y, z, 1, 0.9, 1, 7, 4);
+  // Petites flammes sous la marmite
+  for (const [x, z] of [[-0.3, hl + 0.02], [0, hl + 0.1], [0.3, hl + 0.02], [-0.3, -hl + 0.02], [0, -hl - 0.05], [0.3, -hl + 0.02]]) {
+    b.cone(0xf2701d, 0.1, 0.26, 5, x, 0.3, z);
+    b.cone(0xffd84a, 0.055, 0.15, 5, x, 0.26, z + Math.sign(z) * 0.06);
+  }
+  // Louche en aileron : manche en travers, cuiller creuse à gauche
+  const z = -hl - 0.08;
+  for (const s of [-1, 1]) b.limb(METAL, 0.032, s * 0.34, 0.78, -hl + 0.12, s * 0.34, 1.05, z, 5);
+  b.limb(CHROME, 0.045, -0.78, 1.07, z, 0.52, 1.07, z, 7);
+  b.torus(CHROME, 0.075, 0.025, 4, 8, -0.84, 1.07, z);
+  b.add(new THREE.SphereGeometry(0.24, 10, 4, 0, 2 * PI, PI / 2, PI / 2), CHROME, 0.72, 1.14, z);
+  b.add(new THREE.CylinderGeometry(0.225, 0.225, 0.02, 10), 0xe8743b, 0.72, 1.12, z);
+  b.torus(CHROME, 0.235, 0.022, 4, 12, 0.72, 1.14, z, PI / 2);
+};
+
+/** Balladur : chaise à porteurs à roulettes, caisse ardoise à moulures dorées, fenêtres à rideaux ivoire, deux longs brancards dorés. */
+const balladur: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const hw = 0.62;
+  const deep = 0x38526f;
+  const glass = 0xbfe0ee;
+  const zr = -hl + 0.02; // face arrière
+  // Socle et caisse basse
+  b.box(deep, 2 * hw + 0.08, 0.1, S.length + 0.06, 0, 0.36, 0);
+  for (const s of [-1, 1]) {
+    b.box(c.body, 0.07, 0.4, S.length, s * hw, 0.58, 0);
+    // Panneaux moulurés
+    for (const z of [-0.62, 0.1, 0.76]) {
+      b.box(GOLD, 0.082, 0.27, z > 0.5 ? 0.5 : 0.62, s * hw, 0.58, z);
+      b.box(c.accent, 0.094, 0.21, z > 0.5 ? 0.44 : 0.56, s * hw, 0.58, z);
+    }
+    b.box(GOLD, 0.1, 0.045, S.length + 0.02, s * hw, 0.79, 0);
+    // Fenêtre latérale derrière l'épaule : montants, vitre, rideau, traverse cintrée
+    for (const z of [zr + 0.04, -0.3]) b.box(c.body, 0.075, 0.42, 0.08, s * hw, 1.0, z);
+    b.box(glass, 0.03, 0.36, 0.72, s * hw, 0.98, -0.68);
+    for (const [z, w] of [[-0.95, 0.15], [-0.42, 0.15]]) b.box(c.accent, 0.055, 0.36, w, s * hw, 0.98, z);
+    b.box(c.body, 0.09, 0.08, 0.86, s * hw, 1.21, -0.68);
+    b.box(GOLD, 0.1, 0.03, 0.88, s * hw, 1.255, -0.68);
+    // Brancards, au-dessus des roues, poignées ivoire
+    b.limb(GOLD, 0.045, s * 0.76, 0.83, -hl - 0.62, s * 0.76, 0.83, hl + 0.72, 8);
+    for (const z of [-hl - 0.62, hl + 0.72]) {
+      b.limb(c.accent, 0.058, s * 0.76, 0.83, z, s * 0.76, 0.83, z - Math.sign(z) * 0.22, 8);
+      b.sphere(GOLD, 0.07, s * 0.76, 0.83, z, 1, 1, 1, 7, 5);
+    }
+    for (const z of [-0.75, 0.65]) b.box(GOLD, 0.14, 0.09, 0.1, s * 0.69, 0.81, z);
+  }
+  // Face avant bombée : panneau ivoire, moulure en éventail, lanternes
+  b.box(c.body, 2 * hw + 0.07, 0.5, 0.1, 0, 0.63, hl);
+  b.add(new THREE.CylinderGeometry(hw, hw, 0.1, 14, 1, false, -PI / 2, PI).rotateX(-PI / 2), c.body, 0, 0.86, hl, 0, 0, 0, 1, 0.28, 1);
+  b.box(GOLD, 0.86, 0.36, 0.12, 0, 0.62, hl);
+  b.box(c.accent, 0.78, 0.29, 0.14, 0, 0.62, hl);
+  for (let i = -2; i <= 2; i++) b.limb(GOLD, 0.03, Math.sin(i * 0.5) * 0.07, 0.56, hl + 0.075, Math.sin(i * 0.5) * 0.27, 0.51 + Math.cos(i * 0.5) * 0.2, hl + 0.075, 4);
+  for (const s of [-1, 1]) {
+    b.box(GOLD, 0.13, 0.19, 0.13, s * 0.53, 0.68, hl + 0.09);
+    b.box(0xfff3c4, 0.1, 0.13, 0.15, s * 0.53, 0.68, hl + 0.09);
+    b.cone(GOLD, 0.1, 0.09, 4, s * 0.53, 0.82, hl + 0.09, 0, PI / 4);
+  }
+  // Face arrière haute : fenêtre, rideaux noués, fronton arrondi, quatre pommes dorées
+  b.box(c.body, 2 * hw + 0.07, 0.42, 0.08, 0, 0.6, zr);
+  b.box(GOLD, 0.92, 0.27, 0.1, 0, 0.58, zr - 0.005);
+  b.box(c.accent, 0.85, 0.2, 0.12, 0, 0.58, zr - 0.005);
+  b.box(glass, 1.1, 0.38, 0.04, 0, 0.99, zr);
+  for (const s of [-1, 1]) {
+    // Rideau drapé : large en haut, serré par l'embrasse, évasé dessous
+    sheet(b, c.accent, [[s * 0.06, 1.17, zr - 0.05], [s * 0.55, 1.17, zr - 0.05]], [[s * 0.4, 0.93, zr - 0.05], [s * 0.55, 0.93, zr - 0.05]], s < 0);
+    sheet(b, 0xdccfb2, [[s * 0.4, 0.93, zr - 0.05], [s * 0.55, 0.93, zr - 0.05]], [[s * 0.33, 0.81, zr - 0.05], [s * 0.55, 0.81, zr - 0.05]], s < 0);
+    b.box(GOLD, 0.19, 0.045, 0.05, s * 0.475, 0.93, zr - 0.05);
+  }
+  b.box(c.body, 2 * hw + 0.1, 0.08, 0.1, 0, 1.21, zr);
+  b.add(new THREE.CylinderGeometry(hw, hw, 0.08, 14, 1, false, -PI / 2, PI).rotateX(-PI / 2), c.body, 0, 1.24, zr, 0, 0, 0, 1, 0.24, 1);
+  b.add(new THREE.TorusGeometry(hw, 0.03, 4, 14, PI), GOLD, 0, 1.24, zr, 0, 0, 0, 1, 0.25, 1);
+  for (const s of [-1, 1]) for (const z of [zr, -0.3]) b.sphere(GOLD, 0.06, s * hw, 1.3, z, 1, 1.2, 1, 7, 5);
+};
+
+/** Écran bombé de téléviseur dans son cadre, tourné vers `dir` (1 = avant, −1 = arrière). */
+function tvScreen(b: PartBuilder, z: number, dir: number, y: number, w: number, h: number, x: number): void {
+  b.box(0xe9dfc6, w + 0.13, h + 0.13, 0.05, x, y, z + dir * 0.01);
+  b.box(0x23272b, w + 0.05, h + 0.05, 0.05, x, y, z + dir * 0.025);
+  // Verre bombé aux coins arrondis, reflet en biais.
+  const [nu, nv] = [8, 5];
+  const at = (i: number, j: number): P3 => {
+    const [u, v] = [(i / nu) * 2 - 1, (j / nv) * 2 - 1];
+    const k = 1 - 0.1 * u * u * v * v;
+    return [x + (u * k * w) / 2, y + (v * k * h) / 2, z + dir * (0.055 + 0.075 * (1 - u * u) * (1 - v * v) + 0.02 * (1 - u * u))];
+  };
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nv; j++) {
+      const shine = i * dir + (dir < 0 ? nu - 1 : 0) - j;
+      sheet(b, shine === -1 || shine === 0 ? 0xdcf0f4 : 0x9fc3cf, [at(i, j), at(i + 1, j)], [at(i, j + 1), at(i + 1, j + 1)], dir < 0);
+    }
+}
+
+/** De Gaulle : poste de télévision des années 1960, caisse en bois verni, écran bombé, deux boutons ronds, antenne en râteau. */
+const degaulle: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const wood = 0x9a5f30;
+  const dark = 0x6f4120;
+  const cream = 0xe9dfc6;
+  // Caisse basse et filet bleu nuit
+  b.box(dark, S.width - 0.12, 0.12, S.length, 0, 0.36, 0);
+  for (const s of [-1, 1]) {
+    b.box(wood, 0.09, 0.4, S.length, s * 0.68, 0.6, 0);
+    b.box(c.body, 0.1, 0.1, S.length - 0.6, s * 0.685, 0.62, 0);
+    b.box(c.accent, 0.105, 0.03, S.length - 0.6, s * 0.685, 0.54, 0);
+  }
+  // Poste avant : écran à gauche, boutons et haut-parleur à droite (vu de face)
+  b.box(wood, 1.46, 0.66, 0.62, 0, 0.71, hl - 0.24);
+  b.box(dark, 1.54, 0.06, 0.7, 0, 1.06, hl - 0.24);
+  b.box(cream, 1.36, 0.56, 0.02, 0, 0.71, hl + 0.075);
+  tvScreen(b, hl + 0.08, 1, 0.71, 0.82, 0.46, -0.2);
+  for (const y of [0.87, 0.71]) {
+    b.cyl(dark, 0.075, 0.085, 0.07, 10, 0.5, y, hl + 0.11, PI / 2);
+    b.box(GOLD, 0.02, 0.1, 0.02, 0.5, y, hl + 0.15);
+  }
+  for (let i = 0; i < 3; i++) b.box(dark, 0.22, 0.022, 0.02, 0.5, 0.58 - i * 0.045, hl + 0.09);
+  // Poste arrière : l'écran se voit aussi depuis la caméra de course
+  b.box(wood, 1.46, 0.66, 0.4, 0, 0.75, -hl + 0.16);
+  b.box(dark, 1.54, 0.06, 0.48, 0, 1.1, -hl + 0.16);
+  b.box(cream, 1.36, 0.56, 0.02, 0, 0.75, -hl - 0.045);
+  tvScreen(b, -hl - 0.05, -1, 0.75, 0.82, 0.46, 0.2);
+  for (const y of [0.91, 0.75]) {
+    b.cyl(dark, 0.075, 0.085, 0.07, 10, -0.5, y, -hl - 0.08, PI / 2);
+    b.box(GOLD, 0.02, 0.1, 0.02, -0.5, y, -hl - 0.12);
+  }
+  for (let i = 0; i < 3; i++) b.box(dark, 0.22, 0.022, 0.02, -0.5, 0.62 - i * 0.045, -hl - 0.06);
+  // Antenne en râteau, sur la gauche : la tête et le côté droit restent dégagés
+  const [ax, az] = [0.6, -hl + 0.14];
+  b.cyl(dark, 0.09, 0.11, 0.05, 8, ax, 1.15, az);
+  b.limb(CHROME, 0.022, ax, 1.13, az, ax, 1.86, az, 5);
+  b.limb(CHROME, 0.022, ax, 1.62, az - 0.3, ax, 2.08, az + 0.26, 5);
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    const w = 0.36 - t * 0.16;
+    b.limb(i ? CHROME : c.accent, 0.026, ax - w, 1.62 + t * 0.46, az - 0.3 + t * 0.56, ax + w, 1.62 + t * 0.46, az - 0.3 + t * 0.56, 4);
+  }
+};
+
+/** Chirac : grosse pomme rouge entière sur quatre roues, le pilote dans le creux du dessus ; queue et feuille en antenne, cageot derrière. */
+const chirac: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const [rx, rz] = [0.9, hl + 0.06];
+  // Peau : rouge, puis dorée autour du creux, chair d'ombre au fond
+  lathe(b, 0xa82420, [[0, 0.36], [0.25, 0.34], [0.42, 0.27], [0.66, 0.36]], rx, rz, 0, 20);
+  lathe(b, c.body, [[0.66, 0.36], [0.87, 0.54], [0.99, 0.75], [0.98, 0.88], [0.88, 1.0]], rx, rz, 0, 20);
+  lathe(b, 0xdc4a35, [[0.88, 1.0], [0.76, 1.06], [0.66, 1.05]], rx, rz, 0, 20);
+  lathe(b, 0xe9b04a, [[0.66, 1.05], [0.56, 0.99], [0.5, 0.9]], rx, rz, 0, 20);
+  lathe(b, 0x7c2a1c, [[0.5, 0.9], [0.46, 0.44], [0, 0.44]], rx, rz, 0, 20);
+  // Reflets de peau lustrée
+  for (const s of [-1, 1]) {
+    b.sphere(0xf08a72, 1, s * 0.52, 0.985, 0.66, 0.12, 0.03, 0.17, 8, 4);
+    b.sphere(0xfff6cf, 0.09, s * 0.42, 0.6, hl - 0.08, 1, 1, 0.6, 8, 5);
+  }
+  // Queue et grande feuille, à gauche derrière l'épaule
+  b.limb(0x6b4526, 0.045, 0.42, 0.94, -0.72, 0.5, 1.22, -0.8, 6);
+  b.limb(0x7d5430, 0.05, 0.5, 1.22, -0.8, 0.46, 1.46, -0.92, 6);
+  b.add(new THREE.SphereGeometry(1, 8, 5), c.accent, 0.78, 1.42, -0.86, 0.35, 0.25, 0.45, 0.3, 0.035, 0.17);
+  b.limb(0x4b8a27, 0.014, 0.5, 1.3, -0.82, 1.02, 1.55, -0.86, 4);
+  // Cageot de petites pommes
+  const z = -hl - 0.2;
+  const slat = 0xc79a5c;
+  b.box(0x8f6636, 1.0, 0.05, 0.42, 0, 0.5, z);
+  for (const y of [0.6, 0.76]) {
+    for (const s of [-1, 1]) {
+      b.box(slat, 1.06, 0.11, 0.035, 0, y, z + s * 0.21);
+      b.box(slat, 0.035, 0.11, 0.42, s * 0.52, y, z);
+    }
+  }
+  for (const s of [-1, 1]) for (const q of [-0.2, 0.2]) b.box(0xa87a42, 0.07, 0.4, 0.06, s * 0.5, 0.66, z + q);
+  for (const [x, dz, i] of [[-0.34, 0, 0], [-0.12, 0.06, 1], [0.11, -0.04, 0], [0.33, 0.03, 2]]) {
+    b.sphere([c.body, 0xe9b04a, 0x9cc24a][i], 0.125, x, 0.83, z + dz, 1, 0.92, 1, 8, 6);
+    b.cyl(0x6b4526, 0.012, 0.012, 0.08, 4, x, 0.96, z + dz);
+  }
+};
+
+/** Soufflet plissé le long de z : anneaux rectangulaires alternés, deux teintes par pli. */
+function bellows(b: PartBuilder, z0: number, z1: number, n: number, w: number, y0: number, y1: number, depth: number, light: number, dark: number, trim: number): void {
+  const ring = (i: number, k = 0): P3[] => {
+    const d = i % 2 ? depth : 0;
+    const z = z0 + ((z1 - z0) * i) / n;
+    return [[-w + d - k, y0, z], [-w + d - k, y1 - d + k, z], [w - d + k, y1 - d + k, z], [w - d + k, y0, z]];
+  };
+  for (let i = 0; i < n; i++) sheet(b, i % 2 ? dark : light, ring(i), ring(i + 1), true);
+  // Arêtes renforcées
+  for (let i = 0; i <= n; i += 2) {
+    const r = ring(i, 0.006);
+    for (let j = 0; j < 3; j++) b.limb(trim, 0.017, ...r[j], ...r[j + 1], 4);
+  }
+}
+
+/** Giscard : accordéon bleu ciel, deux caisses reliées par un long soufflet ; clavier nacré devant, boutons nacrés derrière. */
+const giscard: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const deep = 0x2f7fb4;
+  const pearl = 0xf4f0ea;
+  const hw = S.width / 2;
+  b.box(0x26507a, S.width - 0.2, 0.1, S.length - 0.3, 0, 0.34, 0);
+  // Caisse avant, arrondie, grille dorée
+  b.box(c.body, S.width, 0.5, 0.72, 0, 0.62, hl - 0.4);
+  b.add(new THREE.CylinderGeometry(0.25, 0.25, S.width, 12, 1).rotateZ(PI / 2), c.body, 0, 0.62, hl - 0.05);
+  b.box(CHROME, S.width + 0.04, 0.04, 0.7, 0, 0.4, hl - 0.4);
+  // Clavier en travers du capot : touches blanches, dièses
+  b.box(deep, S.width - 0.04, 0.04, 0.42, 0, 0.88, hl - 0.4);
+  for (let i = 0; i < 10; i++) b.box(pearl, 0.105, 0.05, 0.36, -0.531 + i * 0.118, 0.905, hl - 0.4);
+  for (const i of [0, 1, 3, 4, 5, 7, 8]) b.box(DARK, 0.055, 0.04, 0.2, -0.472 + i * 0.118, 0.945, hl - 0.48);
+  // Clavier sur les deux flancs
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) b.box(pearl, 0.04, 0.26, 0.095, s * (hw + 0.01), 0.66, hl - 0.68 + i * 0.108);
+    for (const i of [0, 1, 3, 4]) b.box(DARK, 0.04, 0.14, 0.05, s * (hw + 0.03), 0.72, hl - 0.626 + i * 0.108);
+    b.sphere(0xfff6cf, 0.085, s * 0.42, 0.62, hl + 0.19, 1, 1, 0.6, 8, 5);
+  }
+  for (let i = 0; i < 4; i++) b.box(CHROME, 0.4, 0.025, 0.03, 0, 0.52 + i * 0.06, hl + 0.19);
+  // Soufflet
+  bellows(b, -hl + 0.5, hl - 0.76, 14, hw + 0.02, 0.36, 0.8, 0.13, pearl, 0x3f6f9c, c.body);
+  // Caisse arrière : rangées de boutons nacrés, filet chromé, courroie
+  b.box(c.body, S.width + 0.06, 0.62, 0.5, 0, 0.7, -hl + 0.26);
+  b.box(CHROME, S.width + 0.1, 0.04, 0.52, 0, 0.42, -hl + 0.26);
+  b.box(CHROME, S.width + 0.1, 0.04, 0.52, 0, 1.0, -hl + 0.26);
+  b.box(deep, S.width - 0.12, 0.44, 0.03, 0, 0.71, -hl);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) b.cyl(pearl, 0.045, 0.045, 0.05, 6, -0.44 + i * 0.165 + j * 0.03, 0.84 - j * 0.13, -hl - 0.02, PI / 2);
+};
+
+/** Mitterrand : pyramide de verre, panneaux bleutés et arêtes de métal ; le pilote dans la pente avant, la pointe derrière lui. */
+const mitterrand: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const [w, y0, zf, zb] = [0.76, 0.42, hl + 0.2, -hl - 0.08];
+  const apex: P3 = [0, 1.4, -hl + 0.12];
+  const steel = 0x7f8fa0;
+  const panes = [c.body, 0xa9cfe2, 0xe6f3f8, 0x8fbdd6];
+  const mix = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const N = 6;
+  /** Face A-B-sommet : `rows` rangées de losanges, puis le treillis ; `back` = envers sombre visible depuis l'habitacle. */
+  const face = (A: P3, B: P3, rows: number, back: boolean): void => {
+    const at = (i: number, k: number): P3 => {
+      const t = k / N;
+      const [p, q] = [mix(A, apex, t), mix(B, apex, t)];
+      return k === N ? apex : mix(p, q, i / (N - k));
+    };
+    for (let k = 0; k < rows; k++)
+      for (let i = 0; i < N - k; i++) {
+        sheet(b, panes[(i * 3 + k) % 4], [at(i, k), at(i + 1, k)], [at(i, k + 1), at(i, k + 1)]);
+        if (i < N - k - 1) sheet(b, panes[(i * 3 + k + 2) % 4], [at(i + 1, k), at(i + 1, k + 1)], [at(i, k + 1), at(i, k + 1)]);
+      }
+    // Envers en retrait : plus loin que le contour du joueur, sinon son côté noir recouvre le verre.
+    if (back) {
+      const inn = (p: P3): P3 => [p[0] * 0.82, p[1] - 0.02, p[2] * 0.88];
+      const top: P3 = [0, apex[1] - 0.2, apex[2] * 0.88];
+      sheet(b, 0x5f8299, [inn(A), inn(B)], [top, top], true);
+    }
+    for (let i = 1; i < N; i++) {
+      const top = Math.min(rows, N - i);
+      b.limb(steel, 0.011, ...at(i, 0), ...at(i, top), 3);
+      b.limb(steel, 0.011, ...at(N - i, 0), ...at(N - i - top, top), 3);
+      if (i <= rows && N - i > 0) b.limb(steel, 0.011, ...at(0, i), ...at(N - i, i), 3);
+    }
+  };
+  const [fl, fr, bl, br]: P3[] = [[w, y0, zf], [-w, y0, zf], [w, y0, zb], [-w, y0, zb]];
+  face(fr, fl, 2, false);
+  face(fl, bl, N, true);
+  face(br, fr, N, true);
+  face(bl, br, N, true);
+  // Arêtes et pointe
+  for (const p of [fl, fr, bl, br]) b.limb(CHROME, 0.03, ...p, ...apex, 6);
+  b.sphere(CHROME, 0.05, ...apex, 1, 1, 1, 7, 5);
+  // Socle de pierre, liseré rose, bassin et phares
+  b.box(0xd9cfbc, 2 * w + 0.1, 0.12, zf - zb + 0.1, 0, 0.36, (zf + zb) / 2);
+  b.box(c.accent, 2 * w + 0.13, 0.04, zf - zb + 0.13, 0, 0.33, (zf + zb) / 2);
+  for (const s of [-1, 1]) b.sphere(0xfff6cf, 0.08, s * 0.5, 0.38, zf + 0.06, 1, 0.8, 0.6, 8, 5);
+};
+
 /** Karts dont la caisse est une coque fermée : pas de plancher sombre dessous. */
-export const KART_HULLS: ReadonlySet<string> = new Set(['washington', 'sarkozy', 'bayrou']);
+export const KART_HULLS: ReadonlySet<string> = new Set(['washington', 'sarkozy', 'bayrou', 'coluche', 'chirac']);
 
 /** Roues propres à un kart (voir `characterWheelGeometry`) ; absent = roues standard. */
 export const KART_WHEELS: Readonly<Record<string, number>> = { lassalle: 3, washington: 3, bayrou: 4, bove: 3 };
@@ -1502,6 +1802,12 @@ export const KART_BUILDERS: Record<string, KartBuilderFn> = {
   taubira,
   durif,
   jmlepen,
+  coluche,
+  balladur,
+  degaulle,
+  chirac,
+  giscard,
+  mitterrand,
 };
 
 const TURBINE_WHITE = 0xf2f2f2;

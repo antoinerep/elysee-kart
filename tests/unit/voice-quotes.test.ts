@@ -14,6 +14,7 @@ import DOC2 from '../../docs/research-pilotes-2.md?raw';
 import DOC3 from '../../docs/research-ecologistes.md?raw';
 import DOC4 from '../../docs/pilotes-4.md?raw';
 import DOC5 from '../../docs/pilotes-5.md?raw';
+import DOC6 from '../../docs/pilotes-6.md?raw';
 
 /** Pilotes sourcés dans docs/research-pilotes-2.md, et leur section. */
 const LOT1: Record<string, string> = {
@@ -26,6 +27,11 @@ const ECOLOS: Record<string, string> = { tondelier: '## 1. Marine Tondelier', jo
 const LOT4: Record<string, string> = {
   bove: '## 2. José Bové', besancenot: '## 3. Olivier Besancenot', laguiller: '## 5. Arlette Laguiller',
   cope: '## 6. Jean-François Copé', hue: '## 7. Robert Hue', taubira: '## 8. Christiane Taubira',
+};
+/** Pilotes sourcés dans docs/pilotes-6.md. */
+const LOT6: Record<string, string> = {
+  coluche: '## 2. Coluche', balladur: '## 3. Édouard Balladur', degaulle: '## 4. Charles de Gaulle',
+  chirac: '## 5. Jacques Chirac', giscard: '## 6. Valéry Giscard', mitterrand: '## 7. François Mitterrand',
 };
 /** Pilotes sans aucune citation [L] (docs/research-pilotes-2.md §7) : blagues de jeu seulement. */
 const LOT2 = ['royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan'];
@@ -49,7 +55,7 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
   it('chaque citation vérifiée figure mot pour mot dans le document de recherche', () => {
     expect(VERIFIED_QUOTES.length).toBeGreaterThanOrEqual(4);
     for (const q of VERIFIED_QUOTES) {
-      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker] || q.speaker === 'jmlepen') continue;
+      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker] || LOT6[q.speaker] || q.speaker === 'jmlepen') continue;
       expect(DOC.includes(`« ${q.quote} »`) || DOC.includes(`« ${q.quote}`), q.quote).toBe(true);
       expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(q.source.length).toBeGreaterThan(5);
@@ -181,6 +187,59 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
     expect(signaturePower(jm).tirade).not.toMatch(/Jeanne|[«»]/);
     expect(text('jmlepen')).not.toMatch(/détail|chambre|flamme|drapeau|béret|patrie|français|étranger|immigr|race|juif|musul|œil|mort|statue|revenant|me revoilà|2027|papa/);
     for (const id of ['durif', 'jmlepen']) for (const k of ['start', 'signature', 'overtake', 'hit', 'win', 'hurt'] as const) expect(VOICE_LINES[id][k]?.length, `${id} ${k}`).toBeGreaterThan(0);
+  });
+
+  it('lot 6 : citations mot pour mot, « vérifiées » dans la fiche de leur auteur, coupures signalées, blagues sans guillemets', () => {
+    for (const id of Object.keys(LOT6)) {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      const from = DOC6.indexOf(LOT6[id]);
+      expect(from, id).toBeGreaterThan(0);
+      // Le tableau « Vraies citations » seulement : ni les phrases écartées, ni les blagues.
+      const rows = DOC6.slice(from).split(/\n(?=---|## \d)/)[0].split(/\n\*\*(?:Répliques|Pas des|Écartées|Non retenues)/)[0].split('\n').filter((l) => l.startsWith('|') && l.includes('vérifié'));
+      const quotes = VERIFIED_QUOTES.filter((q) => q.speaker === id);
+      expect(quotes.length, id).toBeGreaterThanOrEqual(1);
+      for (const q of quotes) {
+        expect(rows.some((r) => apos(r).includes(apos(q.quote))), q.quote).toBe(true);
+        expect(q.date).toMatch(/^\d{4}(-\d{2}){0,2}$/);
+        const line = allLines(id).find((l) => core(l) === core(q.quote))!;
+        expect(line.startsWith('…'), line).toBe(/début de phrase coupé/.test(q.source));
+        expect(line.endsWith('…'), line).toBe(/fin de phrase coupée/.test(q.source));
+      }
+      const known = (t: string): boolean => quotes.some((q) => core(q.quote) === core(t) || core(q.quote).endsWith(core(t)));
+      if (id === 'degaulle') expect(c.catchphrase).toBeUndefined();
+      else expect(known(c.catchphrase!), id).toBe(true);
+      const quoted = /^« (.+) »$/.exec(signaturePower(c).tirade);
+      if (quoted) expect(known(quoted[1]), id).toBe(true);
+      for (const l of allLines(id)) if (!known(l)) expect(l, id).not.toMatch(/[«»"“”]/);
+      for (const k of ['start', 'signature', 'overtake', 'hit', 'win', 'hurt'] as const) expect(VOICE_LINES[id][k]?.length, `${id} ${k}`).toBeGreaterThan(0);
+    }
+    // Slogan d'affiche : dit comme tel dans les données.
+    expect(VERIFIED_QUOTES.find((q) => q.speaker === 'mitterrand' && q.quote === 'La force tranquille')!.source).toMatch(/SLOGAN/);
+    // Phrases adressées à un rival : seulement quand il est doublé.
+    for (const id of ['chirac', 'giscard', 'mitterrand']) {
+      const v = VOICE_LINES[id];
+      const said = [...v.start!, ...v.signature, ...v.overtake, ...v.hit, ...v.win, ...v.hurt!];
+      for (const l of Object.values(v.versus!)) expect(said, l).not.toContain(l);
+    }
+    // Climat : jamais pour une victoire, un pouvoir ou une bulle.
+    const chirac = CHARACTERS.find((c) => c.id === 'chirac')!;
+    expect(cheerCatchphrase(chirac)).toBeNull();
+    for (const why of ['signature', 'overtake', 'finish'] as const) expect(bubbleLines(chirac, why)).not.toContain(chirac.catchphrase);
+  });
+
+  it('lot 6 : sujets et phrases exclus', () => {
+    const text = (id: string): string => {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      return [...allLines(id), c.status, c.catchphrase ?? '', c.signature.name, c.signature.description, c.signature.short ?? '', signaturePower(c).tirade, signaturePower(c).action].join(' ').toLowerCase();
+    };
+    for (const id of Object.keys(LOT6))
+      expect(text(id), id).not.toMatch(/\bmort|décès|disparu|tombe\b|malad|santé|hôpital|vieux|vieill|\bâge|famille|fille|\bfils|femme|épou|mariage|juge|justice|procès|tribunal|affaire|argent|million|fantôme|revenant|me revoilà|je reviendrai|2027|relig|dieu/);
+    expect(text('coluche')).not.toMatch(/drogue|alcool|moto|accident|restos?|cœur|imbécile|merde|\bcon\b|tous ensemble/);
+    expect(text('balladur')).not.toMatch(/financ|trahi|perruque|turc|smyrne/);
+    expect(text('degaulle')).not.toMatch(/guerre|algér|compris|chienlit|18 juin|résistance|képi|soldat|général|québec|mai 68/);
+    expect(text('chirac')).not.toMatch(/bruit|odeur|abracada|mangez|bière|guignol/);
+    expect(text('giscard')).not.toMatch(/diamant|noble|chasse|afrique/);
+    expect(text('mitterrand')).not.toMatch(/vichy|francisque|observatoire|écoute|esprit|laisser du temps/);
   });
 
   it('Jean-Marie Le Pen touché : la citation sort environ trois fois sur quatre', () => {

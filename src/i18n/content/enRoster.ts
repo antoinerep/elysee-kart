@@ -230,4 +230,41 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Running Again! — get your speed back after a hit',
     description: 'For 8 s, after a hit you get your speed straight back.',
   },
+  // Lot 6 (docs/pilotes-6.md)
+  coluche: {
+    status: 'Comedian, 1981 candidate (withdrew)',
+    sig: 'Giggle Fit',
+    short: 'Giggle Fit — nearby karts can’t drift',
+    description: 'Karts within 15 m laugh too hard to drift for 3 s.',
+  },
+  balladur: {
+    status: 'Former prime minister, 1995 candidate',
+    sig: 'Please Stop!',
+    short: 'Please Stop! — nobody ahead goes faster than you',
+    description: 'For 2 s, karts ahead of you can’t go faster than you.',
+  },
+  degaulle: {
+    status: 'Former president (1959-1969)',
+    sig: 'Rise Above',
+    short: 'Rise Above — you glide for 2 s',
+    description: 'You take off for 2 s: traps, shots and karts pass beneath your wheels.',
+  },
+  chirac: {
+    status: 'Former president (1995-2007)',
+    sig: 'Handshakes',
+    short: 'Handshakes — a boost for every kart you pass',
+    description: 'For 8 s, every kart you overtake gives you a small boost.',
+  },
+  giscard: {
+    status: 'Former president (1974-1981)',
+    sig: 'The Accordion',
+    short: 'The Accordion — your slipstream reaches much further',
+    description: 'For 8 s, your slipstream reaches much further and fills much faster.',
+  },
+  mitterrand: {
+    status: 'Former president (1981-1995)',
+    sig: 'Quiet Strength',
+    short: 'Quiet Strength — your speed builds up little by little',
+    description: 'For 8 s, your speed builds up little by little. Taking a hit ends it.',
+  },
 };

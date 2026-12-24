@@ -62,6 +62,32 @@ function shoulders(g: CanvasRenderingContext2D, spec: DriverSpec, suit: number):
     g.fillStyle = hex(mixHex(spec.shirt, 0x1c3a5c, 0.25));
     ellipse(g, CX + 7, 112, 6, 5);
     g.fill();
+  } else if (spec.collar === 'bib') {
+    // T-shirt jusqu'au cou, bretelles et bavette rayée.
+    g.fillStyle = hex(suit);
+    g.fillRect(CX - 16, 103, 32, SIDE - 103);
+    g.strokeStyle = hex(mixHex(suit, 0x000000, 0.18));
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(CX, 103, 15, 8, 0, 0, Math.PI);
+    g.stroke();
+    g.fillStyle = hex(spec.shirt);
+    g.fillRect(CX - 20, 118, 40, SIDE - 118);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(CX + s * 25, 104);
+      g.lineTo(CX + s * 32, 106);
+      g.lineTo(CX + s * 20, 121);
+      g.lineTo(CX + s * 12, 121);
+      g.fill();
+    }
+    g.fillStyle = '#f4f4f4';
+    for (let i = -3; i <= 3; i++) g.fillRect(CX + i * 5.4 - 0.7, 118, 1.4, SIDE - 118);
+    g.fillStyle = '#f2c14e';
+    for (const s of [-1, 1]) {
+      ellipse(g, CX + s * 16, 120, 2.6, 2.6);
+      g.fill();
+    }
   } else if (spec.collar === 'jabot') {
     for (const s of [-1, 1]) {
       // Revers et épaulettes de l'habit
@@ -81,6 +107,20 @@ function shoulders(g: CanvasRenderingContext2D, spec: DriverSpec, suit: number):
       ellipse(g, CX, 106 + i * 7, 10 - i, 6);
       g.fill();
     }
+  }
+}
+
+/** Écharpe tricolore, de l'épaule droite (gauche de l'image) vers la hanche. */
+function sash(g: CanvasRenderingContext2D): void {
+  g.lineCap = 'butt';
+  g.lineWidth = 4.2;
+  for (const [i, color] of ['#0055a4', '#f4f4f4', '#ef4135'].entries()) {
+    const d = (i - 1) * 4;
+    g.strokeStyle = color;
+    g.beginPath();
+    g.moveTo(CX - 34 + d * 0.8, 105 - d * 0.6);
+    g.lineTo(CX - 2 + d * 0.8, SIDE + 4 - d * 0.6);
+    g.stroke();
   }
 }
 
@@ -140,6 +180,7 @@ export function driverPortrait(c: CharacterDef): HTMLCanvasElement | null {
 
   paintHairBack(head);
   shoulders(g, spec, spec.suit ?? c.colors.driver);
+  if (spec.sash) sash(g);
   if (spec.lapelMic) lapelMic(g);
   if (spec.hat === 'bubble') bubble(g);
   // Cou.

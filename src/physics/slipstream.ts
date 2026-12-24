@@ -29,11 +29,15 @@ export interface SlipstreamKart {
   slipstreamBoostCount: number;
   /** Mode Coalitions : camp (absent = pas d'équipes). */
   readonly team?: string;
+  /** L'Accordéon : aspiration plus longue, plus large et plus vite remplie. */
+  readonly draftWide?: boolean;
   applyBoost(duration: number, mult: number): void;
 }
 
 const COS_CONE = Math.cos(T.SLIPSTREAM_CONE_HALF_ANGLE);
 const MAX_D2 = T.SLIPSTREAM_MAX_DIST * T.SLIPSTREAM_MAX_DIST;
+const WIDE_COS_CONE = Math.cos(T.SLIPSTREAM_WIDE_HALF_ANGLE);
+const WIDE_MAX_D2 = T.SLIPSTREAM_WIDE_DIST * T.SLIPSTREAM_WIDE_DIST;
 
 /** `follower` est-il dans l'aspiration de `leader` ? `trackLength` (m) sert au test anti-mur. */
 export function inSlipstreamOf(follower: SlipstreamKart, leader: SlipstreamKart, trackLength: number): boolean {
@@ -44,11 +48,11 @@ export function inSlipstreamOf(follower: SlipstreamKart, leader: SlipstreamKart,
   const dx = follower.position.x - leader.position.x;
   const dz = follower.position.z - leader.position.z;
   const d2 = dx * dx + dz * dz;
-  if (d2 > MAX_D2 || d2 < 1e-6) return false;
+  if (d2 > (follower.draftWide ? WIDE_MAX_D2 : MAX_D2) || d2 < 1e-6) return false;
   const d = Math.sqrt(d2);
   // Cône autour de l'axe arrière du kart de tête : back = -(sin yaw, cos yaw).
   const dot = -(dx * Math.sin(leader.yaw) + dz * Math.cos(leader.yaw));
-  if (dot < COS_CONE * d) return false;
+  if (dot < (follower.draftWide ? WIDE_COS_CONE : COS_CONE) * d) return false;
   // Anti-mur via la projection sur la piste.
   if (trackLength > 0) {
     let dt = leader.trackT - follower.trackT;
@@ -86,6 +90,7 @@ export function updateSlipstream(karts: readonly SlipstreamKart[], dt: number, t
       near = d2;
       fill = o.team === f.team ? T.TEAM_DRAFT_FILL_TIME : T.SLIPSTREAM_FILL_TIME;
     }
+    if (f.draftWide) fill = T.SLIPSTREAM_WIDE_FILL_TIME;
     f.slipstreamActive = drafting;
     if (drafting) {
       f.slipstreamCharge += dt / fill;

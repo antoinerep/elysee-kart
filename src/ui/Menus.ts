@@ -1517,7 +1517,7 @@ export class Menus {
     return c?.name ?? id;
   }
 
-  /** Tests : remplace le roster affiché (écran à 38 pilotes) ; les pilotes perso sont gardés. */
+  /** Tests : remplace le roster affiché (écran à 44 pilotes) ; les pilotes perso sont gardés. */
   setRoster(base: readonly CharacterDef[]): void {
     const customs = this.characters.slice(this.baseCount);
     this.baseCount = base.length;

@@ -32,6 +32,7 @@ const REAL_LINES: readonly string[] = [
   'Alternativlos !',
   'Sie kennen mich !',
   'Germany is back !',
+  '… avec moi elle sera pliée en quatre !', // fin du slogan de Coluche (VERIFIED_QUOTES)
 ];
 
 /** Minuscules, sans ponctuation ni espaces : compare une réplique et sa traduction, ou une citation du document. */

@@ -9,7 +9,7 @@ import * as I from '../items/itemTuning';
 import { courbeTarget } from '../items/powers/hollande';
 import { sobrieteAhead } from '../items/powers/joly';
 import { mutationModel } from '../items/powers/hue';
-import { towTarget } from '../items/powers/laguiller';
+import { towGap, towTarget } from '../items/powers/laguiller';
 import { coucouTarget } from '../items/powers/merz';
 import * as A from './aiTuning';
 import { getTrackSampler } from './trackSampler';
@@ -124,6 +124,18 @@ function boostAhead(r: RacerState, ctx: RaceContext): boolean {
   return false;
 }
 
+/** Un adversaire devant qui roule plus vite que lui, ou va le faire (boost) : à retenir. */
+function fasterAhead(r: RacerState, ctx: RaceContext): boolean {
+  const racers = ctx.racers;
+  for (let i = 0; i < racers.length; i++) {
+    const o = racers[i];
+    if (o === r || o.finished || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
+    const gap = towGap(ctx, r, o);
+    if (gap >= A.AI_ARRET_MIN && gap <= A.AI_ARRET_RANGE && (o.kart.boosting || o.kart.speed > r.kart.speed + A.AI_ARRET_MARGIN)) return true;
+  }
+  return false;
+}
+
 /** Le Pavé retombe-t-il sur quelqu'un ? Rival projeté à l'instant de l'impact, comparé au point de chute. */
 function bookLands(r: RacerState, ctx: RaceContext): boolean {
   const T = I.SIG_PAVE_FLIGHT;
@@ -216,6 +228,20 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   durif: (r, ctx, st) => (r.item === null || st.held > A.AI_PAIX_PATIENCE) && (armedNear(r, ctx, A.AI_PAIX_RANGE) || (st.held > A.AI_PAIX_PATIENCE && rivalsAround(r, ctx, A.AI_PAIX_RANGE) > 0)),
   // Un coup arrive, ou du monde autour ; sinon le boost final seul, en ligne droite.
   jmlepen: (r, ctx, st) => shotIncoming(r, ctx, A.AI_ENCORE_SHOT) || trapAhead(r, ctx) || rivalsAround(r, ctx, A.AI_ENCORE_AROUND) >= 2 || (st.held > A.AI_ENCORE_PATIENCE && st.clear && !r.kart.boosting),
+  // Du monde autour, ou un voisin juste avant un virage ; à la longue, le boost seul.
+  coluche: (r, ctx, st) => {
+    const n = rivalsAround(r, ctx, A.AI_RIRE_RANGE);
+    return n >= 2 || (n === 1 && !calmAhead(r, ctx, 10, 40)) || (st.held > A.AI_RIRE_PATIENCE && st.clear && !r.kart.boosting);
+  },
+  balladur: (r, ctx, st) => fasterAhead(r, ctx) || (st.held > A.AI_ARRET_PATIENCE && st.clear && !r.kart.boosting),
+  // Un danger arrive ; sinon, en ligne droite.
+  degaulle: (r, ctx, st) => shotIncoming(r, ctx, A.AI_HAUTEUR_SHOT) || trapAhead(r, ctx) || (st.held > A.AI_HAUTEUR_PATIENCE && st.clear && !r.kart.boosting),
+  // Quelqu'un à doubler, tout près.
+  chirac: (r, ctx, st) => st.clear && !r.kart.boosting && (st.held > A.AI_POIGNEES_PATIENCE || towTarget(ctx, r, A.AI_POIGNEES_RANGE, 2) !== null),
+  // Un kart à suivre, et de la ligne droite pour en profiter.
+  giscard: (r, ctx, st) => st.clear && !r.kart.boosting && (st.held > A.AI_ACCORDEON_PATIENCE || (calmAhead(r, ctx, 0, A.AI_ACCORDEON_LOOK) && towTarget(ctx, r, A.AI_ACCORDEON_RANGE) !== null)),
+  // Au calme : un coup reçu gâche tout.
+  mitterrand: (r, ctx, st) => st.clear && !shotIncoming(r, ctx, A.AI_ENCORE_SHOT) && (st.held > A.AI_FORCE_PATIENCE || !rivalIn(r, ctx, -A.AI_FORCE_FOLLOW, -1, 3)),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

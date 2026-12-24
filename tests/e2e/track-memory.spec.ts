@@ -72,7 +72,7 @@ test('téléphone : les images gardées ne s’accumulent ni au choix du pilote 
   };
   await page.locator('.overlay.title .play-btn').click();
   await page.locator('.solo-btn').click();
-  await expect(page.locator('.char-box .dp-face canvas')).toHaveCount(38);
+  await expect(page.locator('.char-box .dp-face canvas')).toHaveCount(44);
   // Chaque pilote montré à son tour : l'aperçu n'en garde que quelques-uns.
   for (const card of await page.locator('.char-card:visible').all()) await card.hover();
   const picker = await megabytes();

@@ -50,4 +50,7 @@ export default {
   'relais.duo.camarades': 'Die Genossen',
   'relais.duo.moustachePlume': 'Schnurrbart und Feder',
   'relais.duo.grandEcart': 'Der große Spagat',
+  'relais.duo.cohabitation': 'Die Kohabitation',
+  'relais.duo.bonnesManieres': 'Die feine Art',
+  'relais.duo.histoires': 'Große und kleine Geschichte',
 } as const;

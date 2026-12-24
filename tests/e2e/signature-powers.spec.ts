@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { driverCard, openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
 const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
@@ -36,6 +36,12 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   taubira: { t: 0.8, rivals: [[10, -2.5]] },
   durif: { t: 1.2, rivals: [[9, 2.5], [12, -2.5]] },
   jmlepen: { t: 0.7, rivals: [[10, -2.5]] },
+  coluche: { t: 0.7, rivals: [[9, 2.5], [12, -2.5]] },
+  balladur: { t: 0.6, rivals: [[10, 2.5], [16, -2.5], [24, 1]] },
+  degaulle: { t: 1, rivals: [[7, 1], [12, -2.5]] },
+  chirac: { t: 0.5, rivals: [[1.5, 2.5], [12, -2.5]] },
+  giscard: { t: 0.9, rivals: [[22, 1]] },
+  mitterrand: { t: 5, rivals: [[14, -2.5]] },
 };
 
 async function load(page: Page): Promise<string[]> {
@@ -44,6 +50,8 @@ async function load(page: Page): Promise<string[]> {
   page.on('console', (m) => {
     if (m.type() === 'error' && !/WebGL|ReadPixels/i.test(m.text())) errors.push(m.text());
   });
+  // Mac sur batterie faible : pas de proposition d'économie par-dessus la capture.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'getBattery', { value: undefined }));
   await page.goto('/');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
   return errors;

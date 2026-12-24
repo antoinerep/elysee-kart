@@ -8,7 +8,7 @@ import type { DriverSpec, HairStyle } from '../render/characters/driver';
 import { mixHex, type FaceSpec } from '../render/characters/faces';
 import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, strandPath, type HairShape } from '../render/characters/hair';
 import { HEAD_CY, HEAD_R, headPoint } from '../render/characters/head';
-import { paintHeadband, paintTricorne } from './portraitHat';
+import { paintFedora, paintHeadband, paintTricorne } from './portraitHat';
 
 const PI = Math.PI;
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
@@ -171,11 +171,13 @@ function shapedHair(v: HeadView, h: HairShape): void {
   g.fillStyle = hex(hair);
   if (h.curls) {
     // Boucles sur le pourtour et le long du front.
+    const flat = h.curls === 'sides';
     for (let i = 4; i < 86; i += 6) {
+      if (flat && Math.abs(i - 45) < 14) continue;
       ellipse(g, cx + (out[i][0] - cx) * 0.95, cy + (out[i][1] - cy) * 0.95, R * 0.16, R * 0.15);
       g.fill();
     }
-    for (let i = 100; i < out.length - 10; i += 8) {
+    for (let i = 100; i < out.length - 10 && !flat; i += 8) {
       ellipse(g, out[i][0], out[i][1] - R * 0.05, R * 0.11, R * 0.1);
       g.fill();
     }
@@ -327,7 +329,35 @@ function rolls(v: HeadView, hx: number): void {
     }
 }
 
+/** Long nez vu de face : arête claire bordée d'une ombre, puis le bout et les ailes. */
+function ridgeNose(v: HeadView): void {
+  const { g, face, cx, cy, R } = v;
+  const w = R * 0.105 * face.nose.w;
+  const top = cy - R * 0.13 * face.shape.h;
+  const y = cy + R * (0.12 + 0.07 * face.nose.l) * face.shape.h;
+  const ink = hex(mixHex(face.skin, 0x3a1a0c, 0.42));
+  g.fillStyle = hex(mixHex(face.skin, 0xc86a50, 0.16));
+  g.beginPath();
+  g.moveTo(cx - w * 0.38, top);
+  g.lineTo(cx + w * 0.38, top);
+  g.quadraticCurveTo(cx + w * 0.42, y - w, cx + w, y);
+  g.quadraticCurveTo(cx + w * 0.8, y + w * 0.75, cx, y + w * 0.8);
+  g.quadraticCurveTo(cx - w * 0.8, y + w * 0.75, cx - w, y);
+  g.quadraticCurveTo(cx - w * 0.42, y - w, cx - w * 0.38, top);
+  g.fill();
+  g.strokeStyle = ink;
+  g.lineWidth = R * 0.034 * v.bold;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(cx + w * 0.38, top);
+  g.quadraticCurveTo(cx + w * 0.42, y - w, cx + w, y);
+  g.quadraticCurveTo(cx + w * 0.8, y + w * 0.75, cx, y + w * 0.8);
+  g.quadraticCurveTo(cx - w * 0.8, y + w * 0.75, cx - w, y);
+  g.stroke();
+}
+
 function nose(v: HeadView): void {
+  if (v.face.nose.ridge) return ridgeNose(v);
   const { g, face, cx, cy, R } = v;
   const w = R * 0.105 * face.nose.w;
   const y = cy + R * (0.16 + 0.07 * face.nose.l) * face.shape.h;
@@ -418,6 +448,17 @@ export function paintHead(v: HeadView, face: CanvasImageSource | null): void {
     ellipse(g, cx + s * hx, cy + R * 0.05, R * 0.143 * v.face.ears, R * 0.214 * v.face.ears);
     g.fill();
   }
+  if (v.face.doubleChin) {
+    const y = cy + hy * v.face.shape.chin;
+    g.fillStyle = hex(mixHex(v.face.skin, 0x000000, 0.06));
+    ellipse(g, cx, y - R * 0.05, R * 0.5, R * 0.17 * v.face.doubleChin);
+    g.fill();
+    g.strokeStyle = hex(mixHex(v.face.skin, 0x3a1a0c, 0.4));
+    g.lineWidth = R * 0.03 * v.bold;
+    g.beginPath();
+    g.ellipse(cx, y - R * 0.05, R * 0.5, R * 0.17 * v.face.doubleChin, 0, PI * 0.12, PI * 0.88);
+    g.stroke();
+  }
   const skull: [number, number][] = [];
   for (let i = 0; i < 64; i++) skull.push(i < 32 ? project(v, (PI * i) / 32, PI / 2, 0) : project(v, (PI * (64 - i)) / 32, -PI / 2, 0));
   g.save();
@@ -437,5 +478,6 @@ export function paintHead(v: HeadView, face: CanvasImageSource | null): void {
   if (spec.hairStyle === 'powdered') rolls(v, hx);
   if (spec.hat === 'tricorne') paintTricorne(g, cx, cy, R);
   else if (spec.hat === 'headband') paintHeadband(g, cx, cy, R);
+  else if (spec.hat === 'fedora') paintFedora(g, cx, cy, R);
   glasses(v, hx, hy);
 }

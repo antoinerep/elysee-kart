@@ -15,19 +15,22 @@ function steps(race: RaceManager, seconds: number, inp: KartInput = IDLE): void 
 }
 
 describe('Roster', () => {
-  it('38 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
-    expect(CHARACTERS.length).toBe(38);
+  it('44 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
+    expect(CHARACTERS.length).toBe(44);
     const ids = CHARACTERS.map((c) => c.id).sort();
     expect(ids).toEqual(
-      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen'].sort(),
+      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'].sort(),
     );
     for (const c of CHARACTERS) {
       const s = c.stats;
       expect(s.speed + s.acceleration + s.handling + s.weight, c.id).toBe(12);
-      expect(c.signature.id).toBe(c.id);
       expect(c.unlocked).toBe(true);
     }
     expect(DEFAULT_ROSTER_IDS.length).toBe(8);
+  });
+
+  it('chaque pilote a son propre pouvoir', () => {
+    for (const c of CHARACTERS) expect(c.signature.id).toBe(c.id);
   });
 
   it('familles : aucun invité présenté comme candidat, nom de famille lisible', () => {
@@ -36,11 +39,12 @@ describe('Roster', () => {
       expect(c.group === 'candidat', c.id).toBe(/^(Déclaré|Pressenti)/.test(c.status));
     }
     expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz', 'washington']);
-    expect(CHARACTERS.filter((c) => c.group === 'ancien').map((c) => c.id)).toEqual(['bardella', 'hollande', 'poutou', 'boutin', 'cheminade', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'jmlepen']);
+    expect(CHARACTERS.filter((c) => c.group === 'ancien').map((c) => c.id)).toEqual(['bardella', 'hollande', 'poutou', 'boutin', 'cheminade', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand']);
     // Candidats déclarés en 2027 malgré leurs campagnes passées (docs/pilotes-4.md §9.2).
     for (const id of ['lassalle', 'dupontaignan']) expect(getCharacter(id).group, id).toBe('candidat');
     for (const c of CHARACTERS) if (c.group === 'ancien') expect(c.status, c.id).not.toMatch(/2027/);
     expect(['lepen', 'villepin', 'melenchon', 'riner'].map((id) => familyName(getCharacter(id)))).toEqual(['Le Pen', 'Villepin', 'Mélenchon', 'Riner']);
+    expect(['coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'].map((id) => familyName(getCharacter(id)))).toEqual(['Coluche', 'Balladur', 'de Gaulle', 'Chirac', 'Giscard', 'Mitterrand']);
     expect(familyName(getCharacter('dupontaignan'))).toBe('D.-Aignan'); // le nom entier est coupé dans le salon en ligne
   });
 

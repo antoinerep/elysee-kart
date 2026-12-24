@@ -658,9 +658,11 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
  * v17 : salon jusqu'à 12 joueurs (12 karts, 56 objets par instantané) ; un invité plus ancien ne lirait pas ces instantanés.
  * v18 : variante « Carnaval » de Venise ; un invité plus ancien ne connaît pas ce circuit et ne ralentirait pas dans les tas de confettis.
  * v19 : variante « Nuit de Noël » de La Chambre ; un invité plus ancien ne connaît pas ce circuit et traverserait les cadeaux.
+ * v20 : réservée (autre lot en cours, jamais utilisée ici).
+ * v21 : six pilotes de plus (Coluche, Balladur, de Gaulle, Chirac, Giscard, Mitterrand) et leurs pouvoirs ; un invité plus ancien ne verrait ni le drift interdit, ni la vitesse plafonnée.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 19;
+export const NET_PROTOCOL_VERSION = 21;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -874,6 +876,10 @@ export const SLIPSTREAM_VMAX_MULT = 1.03;
 /** Mini-boost déclenché jauge pleine : durée (s) et multiplicateur (via applyBoost). */
 export const SLIPSTREAM_BOOST_DURATION = 0.8;
 export const SLIPSTREAM_BOOST_MULT = 1.15;
+/** L'Accordéon (Giscard) : portée (m), demi-angle (±20°) et remplissage (s) de son aspiration, à la place des valeurs ci-dessus. */
+export const SLIPSTREAM_WIDE_DIST = 35;
+export const SLIPSTREAM_WIDE_HALF_ANGLE = (20 * Math.PI) / 180;
+export const SLIPSTREAM_WIDE_FILL_TIME = 0.5;
 /** Délai (s) après le mini-boost avant de pouvoir recharger la jauge. */
 export const SLIPSTREAM_COOLDOWN = 2;
 /** Anti-mur : écart d'abscisse curviligne toléré (m) au-delà de la distance euclidienne (piste = chemin, pas de raccourci à travers un mur). */

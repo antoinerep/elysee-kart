@@ -92,6 +92,14 @@ export class Kart implements KartControl {
   private resistK = 1;
   private driftChargeTime = 0;
   private driftChargeK = 1;
+  /** Pouvoirs du lot 6 : temps restant (s) et réglage. */
+  private driftBanTime = 0;
+  private capTime = 0;
+  private capV = 0;
+  private riseTime = 0;
+  private riseK = 1;
+  private draftTime = 0;
+  private aloftTime = 0;
 
   // ── KartControl : effets ──
   /** Multiplicateur de vmax externe (rubber-banding des bots), défaut 1. */
@@ -322,10 +330,42 @@ export class Kart implements KartControl {
     this.mimicTime = 0;
     this.useParams(this.ownParams);
   }
-  /** Minuteries des pouvoirs du lot 4 : elles courent aussi en fusée et pendant un replacement. */
+  forbidDrift(duration: number): void {
+    if (this.driftBanTime <= 0) this.endDrift();
+    this.driftBanTime = duration;
+  }
+  get driftBanned(): boolean {
+    return this.driftBanTime > 0;
+  }
+  capSpeed(duration: number, v: number): void {
+    this.capTime = duration;
+    this.capV = v;
+  }
+  raiseSpeed(duration: number, mult: number): void {
+    this.riseTime = duration;
+    this.riseK = mult;
+  }
+  widenDraft(duration: number): void {
+    this.draftTime = duration;
+  }
+  get draftWide(): boolean {
+    return this.draftTime > 0;
+  }
+  flyOver(duration: number): void {
+    this.aloftTime = duration;
+  }
+  get aloft(): boolean {
+    return this.aloftTime > 0;
+  }
+  /** Minuteries des pouvoirs des lots 4 et 6 : elles courent aussi en fusée et pendant un replacement. */
   private tickPowers(dt: number): void {
     if (this.resistTime > 0) this.resistTime = Math.max(0, this.resistTime - dt);
     if (this.driftChargeTime > 0) this.driftChargeTime = Math.max(0, this.driftChargeTime - dt);
+    if (this.driftBanTime > 0) this.driftBanTime = Math.max(0, this.driftBanTime - dt);
+    if (this.capTime > 0) this.capTime = Math.max(0, this.capTime - dt);
+    if (this.riseTime > 0) this.riseTime = Math.max(0, this.riseTime - dt);
+    if (this.draftTime > 0) this.draftTime = Math.max(0, this.draftTime - dt);
+    if (this.aloftTime > 0) this.aloftTime = Math.max(0, this.aloftTime - dt);
     if (this.mimicTime > 0) {
       if (this.mimicTime <= dt) this.restoreStats();
       else this.mimicTime -= dt;
@@ -479,6 +519,7 @@ export class Kart implements KartControl {
     this.rocketTime = this.rocketExit = this.starTime = 0;
     this.restoreStats();
     this.resistTime = this.driftChargeTime = 0;
+    this.driftBanTime = this.capTime = this.riseTime = this.draftTime = this.aloftTime = 0;
   }
 
   /**
@@ -1086,10 +1127,12 @@ export class Kart implements KartControl {
       (star ? Math.max(1, this.surfaceSpeedMult) : this.surfaceSpeedMult) *
       (star && !this.glideFlight ? T.STAR_SPEED_MULT : 1) *
       (this.slowTime > 0 ? this.slowMult : 1) *
+      (this.riseTime > 0 && !this.glideFlight ? this.riseK : 1) *
       (this.slipstreamActive ? T.SLIPSTREAM_VMAX_MULT : 1);
-    const target = boosting
+    let target = boosting
       ? base * this.boostMult * (offroad ? T.OFFROAD_BOOST_MULT : 1)
       : base * (offroad ? T.OFFROAD_SPEED_MULT : 1);
+    if (this.capTime > 0 && !star && !this.glideFlight) target = Math.min(target, this.capV);
     this.currentMaxSpeed = target;
     if (this.grounded) {
       const throttle = clamp(input.throttle, 0, 1);
@@ -1363,7 +1406,9 @@ export class Kart implements KartControl {
 
   /** Applique les altérations (culbute, glissade, calage) à l'input sans modifier celui de l'appelant. */
   private effectiveInput(raw: KartInput): KartInput {
-    if (this.spinoutTime <= 0 && this.slipTime <= 0 && this.stallTime <= 0) return raw;
+    // En vol plané, le bouton de drift fait piquer : Fou rire n'y touche pas.
+    const noDrift = this.driftBanTime > 0 && !this.glideFlight && raw.drift;
+    if (this.spinoutTime <= 0 && this.slipTime <= 0 && this.stallTime <= 0 && !noDrift) return raw;
     const o = _inp;
     o.steer = raw.steer;
     o.throttle = raw.throttle;
@@ -1382,6 +1427,7 @@ export class Kart implements KartControl {
       o.drift = false;
     }
     if (this.stallTime > 0) o.throttle = 0;
+    if (noDrift) o.drift = false;
     return o;
   }
 

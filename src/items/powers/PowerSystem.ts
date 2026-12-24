@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { GameEvent, PowerSpawn, RaceContext, RacerState, TeamId } from '../../core/types';
 import { alliedIds } from '../../core/teams';
 import type { TrackSampler } from '../../ai/trackSampler';
-import { FIXED_DT, RACE_RACERS } from '../../physics/tuning';
+import { FIXED_DT, RACE_MAX_RACERS, RACE_RACERS } from '../../physics/tuning';
 import { createToonMaterial } from '../../track/TrackBuilder';
 import * as I from '../itemTuning';
 import { POWERS } from './index';
@@ -52,7 +52,7 @@ const ALONG_MAX_DY = 1.2;
 /** Bouclier d'un invité touché près d'un objet à usage unique : distance (m) qui absorbe le retard du réseau. */
 const REMOTE_USED_RANGE = 8;
 /** Entités acceptées au plus par événement reçu. */
-const REMOTE_MAX = 10;
+const REMOTE_MAX = RACE_MAX_RACERS;
 
 class Batch implements PowerBatch {
   readonly mesh: THREE.InstancedMesh;
@@ -96,6 +96,7 @@ export class PowerSystem implements PowerHost {
   /** Index = kart. */
   readonly dazzleTime: number[] = [];
   readonly ghostTime: number[] = [];
+  readonly soarTime: number[] = [];
   readonly liftHeight: number[] = [];
   readonly truceTime: number[] = [];
   /** Invité : trêve décidée par l'hôte (les positions des autres karts sont en retard ici, donc pas de calcul local). */
@@ -281,6 +282,7 @@ export class PowerSystem implements PowerHost {
     for (let i = 0; i < ctx.racers.length; i++) {
       this.dazzleTime[i] = Math.max(0, (this.dazzleTime[i] ?? 0) - dt);
       this.ghostTime[i] = Math.max(0, (this.ghostTime[i] ?? 0) - dt);
+      this.soarTime[i] = Math.max(0, (this.soarTime[i] ?? 0) - dt);
       this.liftHeight[i] = 0;
       this.truceTime[i] = this.hostTruce[i] ? dt : 0;
     }
@@ -400,6 +402,11 @@ export class PowerSystem implements PowerHost {
   ghost(r: RacerState, duration: number): void {
     const i = this.ctx.racers.indexOf(r);
     this.ghostTime[i] = Math.max(this.ghostTime[i] ?? 0, duration);
+  }
+
+  soar(r: RacerState, duration: number): void {
+    const i = this.ctx.racers.indexOf(r);
+    this.soarTime[i] = Math.max(this.soarTime[i] ?? 0, duration);
   }
 
   extinguish(r: RacerState): void {

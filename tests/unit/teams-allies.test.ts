@@ -88,7 +88,7 @@ const PLACES: Omit<Spec, 'team'>[] = [
   { side: 0, z: -14, v: 28 },
 ];
 /** Ce qui ne vise personne, ou aide tout le monde (§17.4). Joly : ne coupe qu'un boost, et ici personne n'en a (cas à part plus bas). Le reste DOIT toucher un adversaire. */
-const HARMLESS = ['coalition', 'bouclier', 'langueDeBois', 'philippe', 'attal', 'sarkozy', 'washington', 'lisnard', 'hamon', 'macron', 'pecresse', 'poutou', 'royal', 'merkel', 'melenchon', 'tondelier', 'joly', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen'];
+const HARMLESS = ['coalition', 'bouclier', 'langueDeBois', 'philippe', 'attal', 'sarkozy', 'washington', 'lisnard', 'hamon', 'macron', 'pecresse', 'poutou', 'royal', 'merkel', 'melenchon', 'tondelier', 'joly', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'degaulle', 'chirac', 'giscard', 'mitterrand'];
 const HELPS_ALL = ['lisnard', 'hamon'];
 const PROTECTIONS = ['', 'bouclier', 'langueDeBois', 'tripleSondage', 'merkel', 'glucksmann', 'melenchon', 'royal', 'macron', 'pecresse', 'poutou'];
 const EVERYTHING = [...ITEM_ORDER, ...CHARACTERS.map((c) => c.signature.id)];

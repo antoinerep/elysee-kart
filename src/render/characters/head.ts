@@ -353,7 +353,9 @@ function shapedHair(b: PartBuilder, s: HeadShape, h: HairShape, spec: DriverSpec
         b.cone(mixHex(spec.hair, 0x000000, deg > 90 ? 0.08 : 0), 0.075, 0.2, 6, v.x + sx * 0.04, v.y + 0.035, v.z, 0, 0, -sx * 1.05);
       }
   }
-  if (h.curls)
+  if (h.curls === 'sides')
+    for (const s1 of [-1, 1]) for (const [x, y, z, r] of [[0.8, 0.52, 0.2, 0.1], [0.96, 0.2, 0.1, 0.11], [0.93, -0.14, -0.12, 0.1]]) lump(b, s, mixHex(spec.hair, 0xffffff, 0.05), s1 * x, y, z, r, 1, 0.9, 1, 0.13, 0, 6, 4);
+  else if (h.curls)
     for (const [x, y, z] of [[-0.62, 0.72, 0.35], [0.05, 0.95, 0.4], [0.66, 0.68, 0.35], [-0.95, 0.12, 0.12], [0.95, 0.12, 0.12]])
       lump(b, s, mixHex(spec.hair, 0xffffff, 0.05), x, y, z, 0.12, 1, 0.85, 1, 0.13, 0, 6, 4);
   for (const c of cols) {
@@ -509,6 +511,39 @@ function bubble(b: PartBuilder, s: HeadShape): void {
   b.sphere(0xc1440e, 0.035, R * s.w + 0.04, HEAD_CY + 0.36, -0.1, 1, 1, 1, 5, 3);
 }
 
+/** Chapeau de feutre noir : calotte pincée, ruban, large bord ondulé (plus bas devant et derrière). */
+function fedora(b: PartBuilder, s: HeadShape): void {
+  const N = 16;
+  const y0 = HEAD_CY + HEAD_R * s.h * 0.56;
+  const rw = HEAD_R * s.w;
+  const rd = HEAD_R * s.d;
+  const at = (i: number, t: number, lift: number, out: number[]): void => {
+    const ph = (i / N) * 2 * P;
+    const r = 0.88 + t * 0.78;
+    out.push(Math.sin(ph) * r * rw, y0 + lift + t * t * (0.075 * Math.sin(ph) ** 2 - 0.035), Math.cos(ph) * r * rd);
+  };
+  for (const [t0, t1, color] of [[0, 0.92, 0x25252d], [0.92, 1, 0x3a3a45]] as const) {
+    const pos: number[] = [];
+    for (let i = 0; i < N; i++)
+      for (const [lift, flip] of [[0.012, false], [-0.012, true]] as const) {
+        const q: number[][] = [[], [], [], []];
+        at(i, t0, lift, q[0]);
+        at(i, t1, lift, q[1]);
+        at(i + 1, t1, lift, q[2]);
+        at(i + 1, t0, lift, q[3]);
+        for (const k of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) pos.push(...q[k]);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    b.add(g, color, 0, 0, 0);
+  }
+  b.add(new THREE.CylinderGeometry(0.99, 1.04, 0.085, 12, 1, true), 0x0e0e13, 0, y0 + 0.045, 0, 0, 0, 0, rw, 1, rd);
+  b.add(new THREE.CylinderGeometry(0.84, 0.98, 0.17, 12, 1, true), 0x25252d, 0, y0 + 0.165, 0, 0, 0, 0, rw, 1, rd);
+  // Dessus pincé : deux bosses de part et d'autre du pli.
+  for (const sx of [-1, 1]) b.add(new THREE.SphereGeometry(1, 7, 2, 0, 2 * P, 0, P / 2), 0x2b2b34, sx * rw * 0.36, y0 + 0.245, -0.01, 0, 0, 0, rw * 0.5, 0.075, rd * 0.82);
+  b.add(new THREE.SphereGeometry(1, 8, 2, 0, 2 * P, 0, P / 2), 0x1c1c23, 0, y0 + 0.232, -0.01, 0, 0, 0, rw * 0.5, 0.05, rd * 0.8);
+}
+
 /** Bandeau de sport tricolore posé sur les cheveux, noué derrière. */
 function headband(b: PartBuilder, s: HeadShape): void {
   const N = 20;
@@ -611,8 +646,18 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
   const noseC = mixHex(f.skin, 0xc86a50, 0.12);
   const np = facePoint(s, 0, -0.1, new THREE.Vector3());
   const nz = f.nose;
-  b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
-  b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
+  if (nz.ridge) {
+    // Longue arête, d'entre les yeux jusqu'au bout du nez, nettement en avant de profil.
+    b.add(new THREE.SphereGeometry(1, 8, 6), noseC, 0, np.y + 0.022, np.z - 0.002, -0.36, 0, 0, 0.027 * nz.w, 0.066 * nz.l, 0.036 * nz.p);
+    b.sphere(noseC, 0.032 * nz.w, 0, np.y - 0.032 * nz.l, np.z + 0.017 * nz.p, 1.1, 0.8, 1.2, 7, 5);
+  } else {
+    b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
+    b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
+  }
+  if (f.doubleChin) {
+    const c = headPoint(s, 0, -0.93, 0.37, new THREE.Vector3());
+    b.add(new THREE.SphereGeometry(1, 10, 5), f.skin, 0, c.y + 0.012, c.z - 0.02, 0, 0, 0, 0.17, 0.05 * f.doubleChin, 0.1);
+  }
 
   // Oreilles (inutiles sous les rouleaux de la coiffure poudrée ou sous des cheveux qui les couvrent)
   const ep = new THREE.Vector3();
@@ -627,6 +672,7 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
   if (spec.hat === 'tricorne') tricorne(b, s);
   else if (spec.hat === 'bubble') bubble(b, s);
   else if (spec.hat === 'headband') headband(b, s);
+  else if (spec.hat === 'fedora') fedora(b, s);
   spec.headAccessory?.(b);
   return { head: b.build(), face };
 }
