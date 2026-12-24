@@ -135,7 +135,7 @@ describe('Stadtpark — décor', () => {
     expect([...new Set(bad)].slice(0, 12)).toEqual([]);
   }, 120_000);
 
-  it('budget : 45 maillages, 185 000 triangles, 8 Mo de géométrie', () => {
+  it('budget : 45 maillages, 172 000 triangles, 7 Mo de géométrie', () => {
     let meshes = 0;
     let tris = 0;
     let bytes = 0;
@@ -155,8 +155,28 @@ describe('Stadtpark — décor', () => {
     });
     console.log(`Stadtpark : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
     expect(meshes).toBeLessThanOrEqual(45);
-    expect(tris).toBeLessThanOrEqual(185_000);
-    expect(bytes / 1e6).toBeLessThanOrEqual(8);
+    expect(tris).toBeLessThanOrEqual(172_000);
+    expect(bytes / 1e6).toBeLessThanOrEqual(7);
+  });
+
+  it('terrain allégé : la chaussée dessinée suit la piste à 3 cm près, sans trou', () => {
+    const terrain = new THREE.Group();
+    track.root.traverse((o) => {
+      if (o.name === 'terrain') terrain.children.push(new THREE.Mesh((o as THREE.Mesh).geometry, new THREE.MeshBasicMaterial()));
+    });
+    terrain.children.length = 1;
+    const ray = new THREE.Raycaster();
+    const p = new THREE.Vector3();
+    const t = new THREE.Vector3();
+    const r = new THREE.Vector3();
+    for (let i = 0; i < 400; i++) {
+      const s = 5 + ((L - 10) * i) / 400;
+      sp.frameAt(s, p, t, r);
+      const lat = ((i * 37) % 137) / 10 - 6.8;
+      ray.set(new THREE.Vector3(p.x + r.x * lat, p.y + 3, p.z + r.z * lat), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(terrain, true)[0];
+      expect(Math.abs(3 - hit.distance), `s=${s.toFixed(0)} lat=${lat}`).toBeLessThan(0.035);
+    }
   });
 
   it('aucun personnage sur la piste ; la tour domine le bout du grand axe', () => {

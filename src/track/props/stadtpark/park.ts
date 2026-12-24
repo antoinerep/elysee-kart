@@ -3,22 +3,23 @@ import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { createMasonryMaterial, UP, windowAt, type Skin } from '../caventou/kit';
 import { AL, ALLEY, AX, AXIS_END, BASIN, LAWN, park, POOL, STADIUM, SURFACE_LIMITS, toPark, WALL_HALF_WIDTH as W, type P2 } from './layout';
-import { Axis, V, type Site } from './site';
+import { canopy, thicket, town } from './horizon';
+import { Axis, OHLS, ULMEN, V, type Site } from './site';
 
 /** Couleurs d'automne des houppiers (teintes d'instance). */
 const AUTUMN = [0xd6a23a, 0xc98a33, 0xb9672c, 0xa9532b, 0xa8963a, 0x7f8f3c, 0xc4a045] as const;
-const GREENS = [0x5f7d38, 0x6c873c, 0x547238, 0x7f8f3c, 0x8a9440, 0xb08f38] as const;
+const GREENS = [0x4c6a30, 0x567336, 0x435f2c, 0x61752f, 0x6f7f38, 0x8a7a34] as const;
 const LEAVES = [0xb5722f, 0xc98f3a, 0x9a5a2c, 0xa8853a] as const;
 
 type Zone = 'street' | 'cobbles' | 'wood' | 'axis';
-const ROAD: Record<Zone, readonly [color: number, skin: Skin]> = { street: [0x676a6e, 'rough'], cobbles: [0x9c8f80, 'brick'], wood: [0xb29a78, 'rough'], axis: [0xcdb896, 'rough'] };
-const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x74767a, 'rough'], cobbles: [0x8a7e70, 'brick'], wood: [0x9a7b52, 'rough'], axis: [0xc0a985, 'rough'] };
-const BEYOND: Record<Zone, readonly [number, Skin]> = { street: [0x8f8a82, 'rough'], cobbles: [0x8a6d48, 'rough'], wood: [0x8b6a42, 'rough'], axis: [0x7f9048, 'rough'] };
+const ROAD: Record<Zone, readonly [color: number, skin: Skin]> = { street: [0x676a6e, 'rough'], cobbles: [0x7b736b, 'brick'], wood: [0xa8936f, 'rough'], axis: [0xc2b49a, 'rough'] };
+const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x74767a, 'rough'], cobbles: [0x6c655e, 'brick'], wood: [0x8f7550, 'rough'], axis: [0xb3a486, 'rough'] };
+const BEYOND: Record<Zone, readonly [number, Skin]> = { street: [0x8f8a82, 'rough'], cobbles: [0x77663f, 'rough'], wood: [0x7c6a3c, 'rough'], axis: [0x7f9048, 'rough'] };
 const CHANNEL: Partial<Record<Skin, number>> = { brick: 0, tile: 1, rubble: 2, rough: 3 };
 
 export function zoneAt(t: Site): (s: number, x: number, z: number) => Zone {
   const [a, b, c] = [SURFACE_LIMITS.cobbles, SURFACE_LIMITS.park, SURFACE_LIMITS.street].map((p) => t.sAt(p));
-  return (s, x, z) => (s < a || s > c ? 'street' : s < b ? 'cobbles' : toPark(x, z)[0] > -44 && z < 20 + (x - 300) * 0.4 ? 'axis' : 'wood');
+  return (s, x, z) => (s < a || s > c || toPark(x, z)[0] > AXIS_END - 5 ? 'street' : s < b ? 'cobbles' : toPark(x, z)[0] > -44 && z < 20 + (x - 300) * 0.4 ? 'axis' : 'wood');
 }
 
 /** Repeint le terrain (aucune géométrie de plus sous les roues) et abaisse les murs bas en bordures. */
@@ -43,7 +44,7 @@ export function ground(t: Site, track: BuiltTrack): void {
       uv[k * 2] = p.getX(k) / 2.4;
       uv[k * 2 + 1] = p.getZ(k) / 2.4;
     }
-    let paint: readonly [number, Skin] = [0x86703f, 'rough'];
+    let paint: readonly [number, Skin] = [0x6c6b38, 'rough'];
     if (!far) {
       const q = track.spline.project(V(x, 0, z));
       const s = q.t * L;
@@ -89,14 +90,28 @@ export function ground(t: Site, track: BuiltTrack): void {
 
 export function buildPark(t: Site): void {
   // herbe du quartier et de la pointe de l'axe, tapis de feuilles partout ailleurs
-  t.flat([[-110, -190], [70, -190], [66, 60], [50, 170], [-110, 170]], -0.02, 0x7f8448);
+  t.flat([[-300, -340], [70, -340], [66, 60], [50, 330], [-300, 330]], -0.02, 0x7f8448);
   t.flat([park(AXIS_END + 14, -34), park(AXIS_END + 90, -60), park(AXIS_END + 90, 60), park(AXIS_END + 14, 34)], -0.02, 0x86a04c);
   grandAxis(t);
   linnering(t);
   stadium(t);
   pool(t);
   woods(t);
+  edges(t);
   leaves(t);
+  canopy(t);
+  town(t);
+}
+
+/** Lisière le long des rues : on ne voit pas à travers. */
+function edges(t: Site): void {
+  const s = (x: number, z: number): number => t.sAt([x, z]);
+  thicket(t, s(45, -68), s(152, -100), 1, 12.6);
+  thicket(t, s(88, -120), s(150, -112), -1, 12.6);
+  thicket(t, s(150, -98), s(131, -47), 1, 12.4);
+  thicket(t, s(140, -40), s(200, -35), -1, 13.4);
+  thicket(t, s(150, 85), s(40, 104), -1, 12.8);
+  thicket(t, s(150, 85), s(48, 100), 1, 12.8);
 }
 
 function grandAxis(t: Site): void {
@@ -108,15 +123,41 @@ function grandAxis(t: Site): void {
     const [x, z] = park(LAWN.from + 6 + t.rand() * (LAWN.to - LAWN.from - 12), (t.rand() - 0.5) * 15);
     t.disc(x, z, 1.2 + t.rand() * 1.5, 0.8 + t.rand(), 0.05, 0xa6a35c, 'rough', 8);
   }
-  // parterre au bout de l'axe : bordure de pierre, fleurs jaunes, rouges et violettes
+  // parterre au bout de l'axe : bordure blanche, fleurs rouges, orange et jaunes
   const [f0, f1] = [LAWN.to + 4, AXIS_END - 13.5];
   t.prism([park(f0, -9), park(f1, -9), park(f1, 9), park(f0, 9)], -0.1, 0.3, 0xb9b6a8, 'none', 0x5f5138, 'rough');
   for (let s = f0 + 1.1, row = 0; s < f1 - 0.6; s += 1.75, row++)
     for (let l = -8; l <= 8; l += 1.65) {
       const [x, z] = park(s, l);
-      const colors = [[0xf2c531, 0xf6d95a, 0x6f8f3c], [0xd23a34, 0xe2574a, 0x5f8038], [0x8a4fa3, 0xa871bd, 0x6f8f3c]][Math.floor(row / 2) % 3];
-      t.tuft(x, z, 0.85, 0.72, 8, colors, 0.28);
+      const colors: readonly number[] = [[0xd2342f, 0xe2574a, 0x5f8038], [0xef8a2c, 0xf2a545, 0x5f8038], [0xf2c531, 0xf6d95a, 0x6f8f3c]][(row + Math.floor((l + 8) / 3.3)) % 3];
+      t.bush(x, 0.5, z, 0.62, 0.36, 0.62, colors[(row + Math.round(l * 3)) & 1], 0);
+      t.tuft(x, z, 0.8, 0.5, 3, [colors[2], colors[0]], 0.4);
     }
+  const border = (a: P2, b: P2, h: number): void => {
+    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.8);
+    for (let k = 0; k <= n; k++) t.bush(a[0] + ((b[0] - a[0]) * k) / n, h, a[1] + ((b[1] - a[1]) * k) / n, 0.42, 0.24, 0.42, k % 3 ? 0xf1f3ee : 0xc9d3c0, 0);
+  };
+  const box = (s0: number, s1: number, l: number): void => {
+    border(park(s0, -l), park(s0, l), 0.38);
+    border(park(s1, -l), park(s1, l), 0.38);
+  };
+  box(f0 + 0.5, f1 - 0.5, 8.6);
+  // la rue qui coupe l'axe : second massif, passages piétons, panneaux bleus sans inscription
+  const [g0, g1] = [AXIS_END + 12, AXIS_END + 16.5];
+  t.prism([park(g0, -13), park(g1, -13), park(g1, 13), park(g0, 13)], -0.1, 0.25, 0xb9b6a8, 'none', 0x5f5138, 'rough');
+  for (let l = -12; l <= 12; l += 1.05) for (const s of [g0 + 1.2, g0 + 2.25, g0 + 3.3]) {
+    const [x, z] = park(s, l);
+    t.bush(x, 0.45, z, 0.5, 0.36, 0.5, [0xd2342f, 0xf2c531, 0xef8a2c, 0x6f8f3c, 0xe2574a][Math.abs(Math.round(l * 2.3 + s * 3.1)) % 5], 0);
+  }
+  box(g0 + 0.45, g1 - 0.45, 12.6);
+  for (const e of [-1, 1]) {
+    for (let k = 0; k < 8; k++) flat(AXIS_END - 9, AXIS_END - 5.8, e * ALLEY - 5.2 + k * 1.35, e * ALLEY - 4.5 + k * 1.35, 0.045, 0xe8e6de);
+    const [x, z] = park(AXIS_END - 7.5, e * (ALLEY + 9.6));
+    if (!t.free(x, z, 9)) continue;
+    m.tube(V(x, 0, z), V(x, 3, z), 0.06, 0x8b9094, 5);
+    t.box(x, 2.7, z, 0.06, 0.8, 0.8, Math.atan2(AL[0], AL[1]), 0x2a63b8);
+    t.box(x, 2.7, z, 0.08, 0.34, 0.34, Math.atan2(AL[0], AL[1]), 0xf1f1ec);
+  }
   // au-delà du demi-tour : groupe sculpté sur socle de brique, kiosque blanc
   const [gx, gz] = park(AXIS_END + 33, 0);
   t.box(gx, 0.9, gz, 3.4, 1.8, 2.2, Math.atan2(AX[0], AX[1]), 0x7f4a3c);
@@ -159,11 +200,13 @@ function linnering(t: Site): void {
   const m = t.mass;
   // aire de pavés le long de la voie, côté bois
   const at = (u: number, lat: number): P2 => road.at(u, lat);
-  t.flat([at(16, -8), at(60, -8), at(60, -14.6), at(16, -14.6)], 0.03, 0x8f8374, m, 'brick');
+  t.flat([at(16, -8), at(60, -8), at(60, -14.6), at(16, -14.6)], 0.03, 0x6d665f, m, 'brick');
+  t.flat([at(16, -8.9), at(47, -8.9), at(47, -8.75), at(16, -8.75)], 0.05, 0xd8d5cc, t.paint, 'none');
+  for (let u = 17.4; u < 47; u += 3) t.flat([at(u, -8.9), at(u + 0.14, -8.9), at(u + 1.5, -14), at(u + 1.36, -14)], 0.05, 0xd8d5cc, t.paint, 'none');
   for (let u = 19, k = 0; u < 46; u += 3, k++) {
     if (k === 5) continue;
     const [x, z] = at(u, -11.6);
-    if (t.free(x, z, 10.4)) t.cars.push({ x, z, yaw: road.yaw + Math.PI / 2 + (k % 3) * 0.03, color: [0x3d4147, 0x8b9096, 0x23262b, 0xe5d3a0, 0x7f858b, 0x2b3440, 0xb9bdc0, 0x51303a, 0x9aa0a5][k % 9] });
+    if (t.free(x, z, 10.4)) t.cars.push({ x, z, yaw: road.yaw + Math.PI / 2 - 0.27 + (k % 3) * 0.03, color: [0x3d4147, 0x8b9096, 0xb0302c, 0xe5e6e2, 0x7f858b, 0x2b3440, 0xb9bdc0, 0x51303a, 0x9aa0a5][k % 9] });
   }
   // pavillon, dans le virage vers l'allée du bois
   const f = new Axis(at(37, -19), at(49, -19)).face(m, 0, 12, 0);
@@ -251,7 +294,10 @@ function kept(x: number, z: number): boolean {
   if (((x - POOL.x) / (POOL.rx + 3)) ** 2 + ((z - POOL.z) / (POOL.rz + 3)) ** 2 < 1) return true;
   // pavillon et voitures du Linnering ; quartier bâti
   if (x > 142 && x < 172 && z > -106 && z < -54) return true;
-  return x < 58 || (x < 74 && z > -98 && z < 60);
+  // rive ouest de la rue, au nord de l'entrée du parc
+  if (z < -60 && (x - 45) * 0.834 + (z + 68) * 0.551 < 12) return true;
+  const lat = (a: Axis): number => -(x - a.a[0]) * a.d[1] + (z - a.a[1]) * a.d[0];
+  return x < 58 || (z > -98 && z <= 10 && lat(OHLS) < 29) || (z > 10 && z < 112 && lat(ULMEN) < 42);
 }
 
 /** Bois : murs d'arbres du grand axe, puis semis serré au bord des allées, plus lâche au fond. */
@@ -266,7 +312,7 @@ function woods(t: Site): void {
       for (let s: number = first; s < AXIS_END + 12; s += step) {
         const [x, z] = park(s + (t.rand() - 0.5) * 2, e * (l + (t.rand() - 0.5) * 2));
         const d = t.toTrack(x, z);
-        if (d > 12.5) put(x, z, d + (l > ALLEY + 20 ? 9 : 0), GREENS, 1.05);
+        if (d > 12.5) put(x, z, d + (l > ALLEY + 20 ? 9 : 0), GREENS, 1.24);
       }
   const step = 8.4;
   for (let gx = 58; gx < 540; gx += step)
@@ -276,7 +322,7 @@ function woods(t: Site): void {
       const roll = t.rand();
       if (kept(x, z)) continue;
       const d = t.toTrack(x, z);
-      if (d < 11.4 || d > 72 || t.toLane(x, z) < 6.6) continue;
+      if (d < 11.4 || d > 44 || t.toLane(x, z) < 6.6) continue;
       const [s, l] = toPark(x, z);
       if (s > 30 && Math.abs(l) < ALLEY + 38) continue; // déjà planté
       if (roll > (d < 17 ? 0.8 : d < 30 ? 0.74 : d < 46 ? 0.5 : 0.26)) continue;
@@ -288,14 +334,6 @@ function woods(t: Site): void {
     const p = t.on(s, (t.rand() < 0.5 ? -1 : 1) * (11 + t.rand() * 7));
     if (kept(p.x, p.z) || !t.free(p.x, p.z, 10.4, 7)) continue;
     t.shrubs.push({ x: p.x, z: p.z, yaw: t.rand() * 6, s: 0.6 + t.rand() * 0.5, color: t.pick([0x6d7a38, 0x8a7a35, 0x9a6a30, 0x5a6d35]) });
-  }
-  // scène du fond : haie d'arbres basse et continue, au-delà des troncs
-  for (let i = 0; i < 90; i++) {
-    const a = (i / 90) * Math.PI * 2;
-    const x = 285 + Math.cos(a) * 262;
-    const z = -10 + Math.sin(a) * 200;
-    if (x < 90 || t.toTrack(x, z) < 40) continue;
-    t.bush(x, 5, z, 11, 9 + 3 * Math.sin(i * 2.1), 11, [0x8d8a45, 0xa9803a, 0x74813f][i % 3], 0);
   }
 }
 
