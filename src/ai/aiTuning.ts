@@ -574,3 +574,81 @@ export const AI_GLIDE_RING_EXIT = 35;
 /** Ligne d'atterrissage : part de la ligne de course et part de la ligne perso du bot. */
 export const AI_GLIDE_LAND_LINE = 0.4;
 export const AI_GLIDE_LAND_PERSONAL = 0.9;
+
+// ───────────────────────────── Route au-dessus du vide (src/ai/voidRoad.ts, docs/circuit-tres-dur.md §5.3) ─────────────────────
+/**
+ * Erreurs d'un niveau, tirées lentement (écart type) : ce sont elles qui font tomber les bots. Aucun avantage physique.
+ * `line` : ligne tenue (s de route, × vitesse = m) ; `brake` : point de freinage (s) ; `corner` : vitesse jugée bonne en
+ * virage (part) ; `timing` : moment jugé pour croiser un obstacle mobile (s).
+ */
+export interface AiVoidLevel {
+  line: number;
+  brake: number;
+  corner: number;
+  timing: number;
+}
+export const AI_VOID_LEVELS: Readonly<Record<Difficulty, AiVoidLevel>> = {
+  '50cc': { line: 0.07, brake: 0.28, corner: 0.2, timing: 0.25 },
+  '100cc': { line: 0.08, brake: 0.3, corner: 0.235, timing: 0.29 },
+  '150cc': { line: 0.068, brake: 0.21, corner: 0.2, timing: 0.25 },
+  elysee: { line: 0.042, brake: 0.1, corner: 0.115, timing: 0.15 },
+};
+/** Sel du tirage des erreurs (flux séparé : rien ne bouge sur les autres circuits). */
+export const AI_VOID_RNG_SALT = 0x7a11;
+/** Durée d'une erreur (s), min et max, et vitesse (1/s) à laquelle elle s'installe. */
+export const AI_VOID_ERR_MIN = 0.8;
+export const AI_VOID_ERR_MAX = 2;
+export const AI_VOID_ERR_RATE = 2.5;
+/** Peloton serré : un rival à moins de cette distance (m) rend attentif, les erreurs sont multipliées par `CARE`. */
+export const AI_VOID_CARE_DIST = 9;
+export const AI_VOID_CARE = 0.6;
+/** Chat échaudé : à partir de `WARY` chutes dans la course, les erreurs sont multipliées par `WARY_MULT` à chaque chute. */
+export const AI_VOID_WARY = 1;
+export const AI_VOID_WARY_MULT = 0.6;
+/** Pilotage prudent dès que le vide est à moins de cette distance devant (m). */
+export const AI_VOID_AHEAD = 50;
+/** Vue devant (m), décélération comptée au freinage (m/s²), part du braquage plein utilisée en virage : étroit → large. */
+export const AI_VOID_VIEW = 75;
+export const AI_VOID_DECEL = 26;
+export const AI_VOID_RESERVE_NARROW = 0.82;
+export const AI_VOID_RESERVE_WIDE = 0.86;
+export const AI_VOID_HALF_NARROW = 2.6;
+export const AI_VOID_HALF_WIDE = 5.5;
+/** Marge (m) entre le flanc du kart et le bord pour la ligne voulue ; part de la ligne perso gardée au large. */
+export const AI_VOID_EDGE = 0.5;
+export const AI_VOID_PERSONAL = 0.4;
+/** Sauts : élan voulu (× vitesse minimale), et distance au pied (m) où la ligne redevient centrale. */
+export const AI_VOID_JUMP_SPEED = 1.06;
+export const AI_VOID_JUMP_ALIGN = 45;
+/** Doubler : longueur regardée (m), demi-largeur minimale (m), courbure maximale (rad/m), distance à un saut ou un obstacle (m), écart (m). */
+export const AI_VOID_PASS_LOOK = 25;
+export const AI_VOID_PASS_HALF = 4.4;
+export const AI_VOID_PASS_CURV = 0.03;
+export const AI_VOID_PASS_JUMP = 45;
+export const AI_VOID_PASS_SIDE = 2.3;
+/** File : écart voulu = base (m) + temps (s) × vitesse ; gain (1/s) ; couloir (m) ; derrière un kart arrêté, délai (s) puis vitesse (m/s) pour le contourner. */
+export const AI_VOID_FOLLOW_BASE = 2.6;
+export const AI_VOID_FOLLOW_TIME = 0.14;
+export const AI_VOID_FOLLOW_GAIN = 2;
+export const AI_VOID_FOLLOW_SIDE = 2.4;
+export const AI_VOID_BLOCK_TIME = 0.8;
+export const AI_VOID_BLOCK_SPEED = 6;
+/** Obstacles mobiles : pas et durée d'observation (s), écart toléré d'un cycle à l'autre (m), vue devant (m), marge (m), arrêt avant (m). */
+export const AI_VOID_SWING_DT = 0.05;
+export const AI_VOID_SWING_WATCH = 40;
+export const AI_VOID_SWING_MATCH = 0.05;
+export const AI_VOID_SWING_VIEW = 40;
+export const AI_VOID_SWING_MARGIN = 0.25;
+export const AI_VOID_SWING_STOP = 5;
+/** À moins de cette distance (m), un passage jugé libre est engagé pour de bon. */
+export const AI_VOID_SWING_COMMIT = 7;
+/** Part de l'accélération comptée pour repartir. */
+export const AI_VOID_SWING_ACCEL = 0.75;
+/** Allures essayées pour passer un obstacle mobile sans s'arrêter. */
+export const AI_VOID_SWING_PACES: readonly number[] = [1, 0.8, 0.6, 0.45];
+/** Boost d'objet : pas de vide à moins de cette distance devant (m). */
+export const AI_VOID_BOOST_CLEAR = 60;
+/** Direction : gains de cap (1/s) et d'écart (1/s), avance (s). */
+export const AI_VOID_HEAD_GAIN = 5;
+export const AI_VOID_LINE_GAIN = 2.2;
+export const AI_VOID_LEAD = 0.12;

@@ -135,7 +135,9 @@ export function idealSteer(k: AssistKartView, level: SteerAssistLevel): number {
   const fx = Math.sin(k.yaw);
   const fz = Math.cos(k.yaw);
   if (fx * s.tx[i0] + fz * s.tz[i0] < Math.cos(T.ASSIST_MAX_HEADING_ERR)) return NaN;
-  const edge = Math.max(0, track.roadHalfWidth - T.ASSIST_EDGE_MARGIN);
+  // Largeur locale au point visé : l'aide ne suit pas un bord qui se resserre.
+  const half = Math.min(track.roadHalfWidth, track.halfWidthAt?.(i / s.n) ?? Infinity);
+  const edge = Math.max(0, half - T.ASSIST_EDGE_MARGIN);
   const lat = clamp(k.lateral * (1 - T.ASSIST_CENTER_PULL[level]), -edge, edge);
   // Droite de la course = (-tz, tx) (même convention que `TrackProjection.lateral`).
   const tx = s.px[i] - s.tz[i] * lat;

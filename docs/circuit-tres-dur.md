@@ -68,7 +68,25 @@ Trois boules dorées de 3 m de large, une toutes les 23 m. Aller-retour en 2,8 s
 ### 0.6 Pas fait
 
 - **Dévers vers le vide** : dans ce moteur, une route penchée ne tire pas le kart sur le côté, et elle ajoute même de l'adhérence. Il aurait été seulement visuel.
-- **Bots** : pas encore adaptés à ce tracé.
+
+### 0.7 Bots
+
+Code : `src/ai/voidRoad.ts` (lecture du circuit) et `BotDriver.driveVoid`. Actif sur tout circuit qui déclare `halfWidthAt`, dès que le vide est à moins de 50 m devant ; ailleurs, rien ne change. Réglages : `AI_VOID_*` dans `src/ai/aiTuning.ts`.
+
+- **Ligne** : au centre dans l'étroit et avant un saut, un peu de côté au large. Ni dérapage ni figure au-dessus du vide.
+- **Freinage** : pour tout virage à moins de 75 m, un peu plus prudent quand la route est étroite.
+- **Sauts** : l'élan nécessaire est calculé depuis le trou réel ; un bot qui lève le pied le garde quand même. Coalition Boost seulement si le vide est à plus de 60 m.
+- **Balanciers** : leur rythme est appris au chargement. Le bot change de côté, ralentit, ou s'arrête 5 m avant.
+- **Peloton** : en file dans l'étroit, dépassement seulement là où c'est large, droit et loin d'un saut. Un kart arrêté est contourné.
+- **Erreurs** : seules causes voulues de chute (ligne, freinage, vitesse de virage, moment du passage), par niveau dans `AI_VOID_LEVELS`. Un bot déjà tombé fait moins d'erreurs (× 0,7 par chute).
+
+| Chutes par bot, 3 tours à 8 karts, objets compris, 12 courses | 50cc | 100cc | 150cc | Élysée |
+|---|---:|---:|---:|---:|
+| Avant (4 courses) | 12,6 | 20,4 | 8,3 | 12,6 |
+| **Après** | **0,66** | **1,35** | **1,20** | **0,83** |
+| Cible | 0,5 à 1 | 1 à 1,5 | 1 à 2 | 0,5 à 1,5 |
+
+En Élysée, la plupart des chutes ont lieu à l'épingle. Test : `tests/unit/ai-marches.test.ts`.
 
 ---
 
@@ -317,6 +335,8 @@ Un drapeau est validé en roulant dessus, au sol. Il se lève et change de forme
 70 m larges avec murets derrière la ligne, 131 m larges après. Le premier vide arrive donc quand le peloton est déjà étiré. Un départ turbo ne crée pas de danger immédiat.
 
 ### 5.3 Bots
+
+**Remplacé par la partie 0.7** (bots construits et mesurés). Les cibles de chutes ci-dessous sont périmées.
 
 Vitesse visée, en part de la vitesse maximale [S] :
 

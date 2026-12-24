@@ -17,6 +17,7 @@ import * as A from './aiTuning';
 import { getTrackSampler, type TrackSampler } from './trackSampler';
 
 const _p = new Vector3();
+const clampTo = (x: number, h: number): number => Math.min(h, Math.max(-h, x));
 
 export class RacingLine {
   readonly smp: TrackSampler;
@@ -64,6 +65,7 @@ export class RacingLine {
     const bins = Math.max(2, Math.round((2 * rhw) / step) + 1);
     const mult = new Float64Array(bins);
     const margin = Math.min(A.AI_RL_MARGIN, rhw * 0.5);
+    const halfAt = track.halfWidthAt ? (i: number): number => track.halfWidthAt!(i / this.n) : null;
     for (let i = 0; i < this.n; i++) {
       const s = i * this.ds;
       let best = 0;
@@ -118,6 +120,12 @@ export class RacingLine {
       if (hi - lo < A.AI_RL_MIN_WIDTH) {
         lo = -rhw + margin;
         hi = rhw - margin;
+      }
+      // Route à largeur locale : jamais plus loin que son bord, trous compris.
+      if (halfAt) {
+        const h = Math.max(0, halfAt(i) - margin);
+        lo = clampTo(lo, h);
+        hi = clampTo(hi, h);
       }
       this.lo[i] = lo;
       this.hi[i] = hi;

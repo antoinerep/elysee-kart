@@ -662,6 +662,8 @@ Retour PO : « il faut récolter des pièces ». Pièces dorées d'1 € frappé
 
 **Personnalités** (`src/ai/personality.ts`, par `CharacterDef.id`) : agressivité (délai d'objet, cône de tir, évitement plus serré, drift plus tôt), prudence (marge de vitesse en virage, anticipation des pièges), côté de route préféré, style d'objets attaque / défense / équilibré. Ex. Mélenchon et Zemmour foncent et dégainent, Merkel et Retailleau gèrent, Macron « en même temps ».
 
+**Route étroite au-dessus du vide** (circuits qui déclarent `halfWidthAt`, aujourd'hui « Les Marches du pouvoir »). Les bots lisent la largeur locale, freinent pour les virages, prennent l'élan des sauts, attendent les balanciers et roulent en file dans l'étroit. Leurs chutes viennent d'erreurs réglées par niveau (`AI_VOID_LEVELS`), sans avantage physique. Cible par bot en 3 tours à 8 karts : 0,5 à 1 en 50cc, 1 à 1,5 en 100cc, 1 à 2 en 150cc, 0,5 à 1,5 en Élysée. Détails et mesures : `docs/circuit-tres-dur.md` §0.7. Au bench, la référence de ce circuit est un pilote sans erreur : la ligne experte, qui dérape partout, y tombe sans fin.
+
 Écart des bots au joueur pendant la course : §6.4.
 
 ### 6.1 Grands Prix (M4)
