@@ -602,3 +602,12 @@ if (navigator.webdriver && !query.has('alademande')) {
 void game.loadKit().catch(() => undefined); // échec : redemandé au lancement de la course
 // Après l'écran titre : tout le jeu mis en cache pour jouer hors ligne (et rendre les villes immédiates).
 registerServiceWorker();
+// Sans service worker (navigation privée de certains navigateurs) : les villes une à une, en tâche de fond.
+if (!('serviceWorker' in navigator)) {
+  void game.loadKit().then(async () => {
+    for (const e of TRACK_REGISTRY) {
+      await new Promise((r) => setTimeout(r, 1000));
+      await e.load();
+    }
+  }).catch(() => undefined);
+}
