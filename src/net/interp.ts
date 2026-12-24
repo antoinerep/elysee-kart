@@ -1,7 +1,7 @@
 /**
  * Interpolation des karts distants (DESIGN §12.2.3) : tampon circulaire d'états horodatés (temps hôte, s),
  * échantillonné avec un retard adapté à la gigue (`AdaptiveClock`, ou `JitterClock` par relais). Au-delà du dernier
- * état : extrapolation linéaire bornée à NET_EXTRAPOLATE_MAX, puis le kart se fige ; l'écart découvert à l'arrivée du
+ * état : extrapolation (sur l'arc suivi) bornée à NET_EXTRAPOLATE_MAX, puis le kart se fige ; l'écart découvert à l'arrivée du
  * paquet en retard s'efface en douceur (`PoseBlend`). Aucune allocation après construction.
  */
 import {
@@ -87,7 +87,7 @@ export class PoseBuffer {
     const first = this.at(0);
     if (t <= first.t || this.count === 1) {
       copy(out, first);
-      if (t > first.t) extrapolate(out, first, t, ahead);
+      if (t > first.t) extrapolate(out, first, t, ahead, 0);
       out.t = t;
       return true;
     }
@@ -100,6 +100,7 @@ export class PoseBuffer {
         out.x = a.x + (b.x - a.x) * k;
         out.y = a.y + (b.y - a.y) * k;
         out.z = a.z + (b.z - a.z) * k;
+        bend(out, a, b, k);
         out.yaw = lerpAngle(a.yaw, b.yaw, k);
         out.vx = a.vx + (b.vx - a.vx) * k;
         out.vy = a.vy + (b.vy - a.vy) * k;
@@ -109,7 +110,8 @@ export class PoseBuffer {
     }
     const last = this.at(this.count - 1);
     copy(out, last);
-    extrapolate(out, last, t, ahead);
+    const prev = this.at(this.count - 2);
+    extrapolate(out, last, t, ahead, lerpAngle(0, last.yaw - prev.yaw, 1) / (last.t - prev.t));
     out.t = t;
     return true;
   }
@@ -118,6 +120,9 @@ export class PoseBuffer {
 const _before: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
 const _after: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
 
+/** Élan gardé au plus lors d'un raccord (m/s). */
+const BLEND_SPEED = 10;
+
 /** Tampon d'un kart distant, sans saut visible quand un paquet en retard corrige une extrapolation. */
 export class PoseBlend {
   readonly buffer = new PoseBuffer(32);
@@ -125,6 +130,9 @@ export class PoseBlend {
   private ey = 0;
   private ez = 0;
   private eyaw = 0;
+  /** Vitesse de cet écart : le kart garde son élan, puis rejoint la nouvelle trajectoire (ressort à amortissement critique). */
+  private evx = 0;
+  private evz = 0;
   private shown = -Infinity;
   private ahead = NET_EXTRAPOLATE_MAX;
 
@@ -137,8 +145,16 @@ export class PoseBlend {
     this.ey += _before.y - _after.y;
     this.ez += _before.z - _after.z;
     this.eyaw = lerpAngle(0, this.eyaw + _before.yaw - _after.yaw, 1);
+    const still = this.shown > last.t + this.ahead; // figé faute de paquets : aucun élan à garder
+    this.evx += (still ? 0 : _before.vx) - _after.vx;
+    this.evz += (still ? 0 : _before.vz) - _after.vz;
+    const v = Math.hypot(this.evx, this.evz);
+    if (v > BLEND_SPEED) {
+      this.evx *= BLEND_SPEED / v;
+      this.evz *= BLEND_SPEED / v;
+    }
     // Vrai déplacement brusque (replacement sur la piste) : pas de glissade à travers le décor.
-    if (Math.hypot(this.ex, this.ey, this.ez) > NET_BLEND_MAX) this.ex = this.ey = this.ez = this.eyaw = 0;
+    if (Math.hypot(this.ex, this.ey, this.ez) > NET_BLEND_MAX) this.ex = this.ey = this.ez = this.eyaw = this.evx = this.evz = 0;
   }
 
   sample(t: number, dt: number, out: PoseSample, ahead = NET_EXTRAPOLATE_MAX): boolean {
@@ -146,9 +162,15 @@ export class PoseBlend {
     this.shown = t;
     this.ahead = ahead;
     const k = Math.max(0, 1 - dt / NET_BLEND_TIME);
-    this.ex *= k;
+    const w = 2 / NET_BLEND_TIME;
+    const fade = Math.exp(-w * dt);
+    const ax = (this.evx + w * this.ex) * dt;
+    const az = (this.evz + w * this.ez) * dt;
+    this.ex = (this.ex + ax) * fade;
+    this.ez = (this.ez + az) * fade;
+    this.evx = (this.evx - w * ax) * fade;
+    this.evz = (this.evz - w * az) * fade;
     this.ey *= k;
-    this.ez *= k;
     this.eyaw *= k;
     out.x += this.ex;
     out.y += this.ey;
@@ -168,11 +190,36 @@ function copy(out: PoseSample, s: PoseSample): void {
   out.vz = s.vz;
 }
 
-function extrapolate(out: PoseSample, s: PoseSample, t: number, ahead: number): void {
+/** Accélération (m/s²) au-delà de laquelle le trajet entre deux états reste droit : ce n'est plus un virage mais un choc ou un replacement. */
+const BEND_MAX = 100;
+
+/** Courbe (Hermite) au lieu de la corde : la vitesse ne change plus par paliers à chaque instantané, surtout à 11 par seconde (relais). */
+function bend(out: PoseSample, a: PoseSample, b: PoseSample, k: number): void {
+  const dt = b.t - a.t;
+  const ax = a.vx * dt - (b.x - a.x);
+  const az = a.vz * dt - (b.z - a.z);
+  const bx = b.x - a.x - b.vx * dt;
+  const bz = b.z - a.z - b.vz * dt;
+  if (Math.max(Math.abs(ax), Math.abs(az), Math.abs(bx), Math.abs(bz)) > (BEND_MAX * dt * dt) / 2) return;
+  const u = k * (1 - k);
+  out.x += u * (ax * (1 - k) + bx * k);
+  out.z += u * (az * (1 - k) + bz * k);
+}
+
+/** Lacet prolongé au plus (rad/s) : au-delà, c'est une culbute ou un replacement, pas un virage. */
+const TURN_MAX = 3;
+
+/** Prolonge le kart sur l'arc de cercle qu'il suivait (`turn` : lacet, rad/s) : tout droit, il sortirait de chaque virage. */
+function extrapolate(out: PoseSample, s: PoseSample, t: number, ahead: number, turn: number): void {
   const dt = Math.min(ahead, Math.max(0, t - s.t));
-  out.x = s.x + s.vx * dt;
+  const w = Math.abs(turn) < TURN_MAX ? turn : 0;
+  const half = (w * dt) / 2;
+  const c = Math.cos(half);
+  const n = Math.sin(half);
+  out.x = s.x + (s.vx * c + s.vz * n) * dt;
   out.y = s.y + s.vy * dt;
-  out.z = s.z + s.vz * dt;
+  out.z = s.z + (s.vz * c - s.vx * n) * dt;
+  out.yaw = s.yaw + w * dt;
 }
 
 /** Vitesse d'ajustement de l'horloge directe : 10 %, jusqu'à 25 % quand l'écart dépasse CLOCK_FAR s ; saut au-delà de CLOCK_JUMP s. */

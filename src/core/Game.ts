@@ -2438,7 +2438,8 @@ export class Game {
       const inp = virtual ?? polled;
       const inp2 = virtual2 ?? polled2;
       this.otherInputs[0] = inp2;
-      this.acc += net ? Math.min(rawDt, NET_CATCHUP_MAX) : dt;
+      this.acc += net ? Math.min(rawDt, NET_CATCHUP_MAX) * net.rate : dt;
+      net?.moveTrack();
       let steps = 0;
       // En ligne : le retard se rattrape, dans la limite d'un temps de calcul par image (voir NET_CATCHUP_MAX).
       while (this.acc >= FIXED_DT && (steps < MAX_STEPS_PER_FRAME || (net !== null && performance.now() - workStart < NET_STEP_BUDGET_MS))) {
@@ -2633,7 +2634,7 @@ export class Game {
     const live = inRaceView && cur.phase === 'racing' && !me.finished;
     const sigReady = live && me.signatureCharge >= 1 && me.signatureActiveTime <= 0 && this.telegraph.hasSignatureShape;
     this.telegraph.update(sigReady ? 'sig' : live && me.item === 'coalition' ? 'item' : '', pPos, playerYaw, this.time);
-    this.track.update?.(vdt, this.time);
+    if (!net) this.track.update?.(vdt, this.time); // en ligne : `moveTrack`, à l'heure de la course
     this.fluidDecor?.update(this.cameraRig.camera.position, splitView ? this.split.rigs[1].camera.position : null);
     if (tier < 2) this.track.updateCrowd?.(cur.raceTime, this.renderPos, cur.karts.length); // cortège de Paris en grève (visuel)
     this.track.updateShow?.(cur.raceTime, leadLaps(cur, this.track.length), cur.laps); // fête du port de Hambourg (visuel)

@@ -1418,6 +1418,7 @@ export class NetSession {
         this.hostSaysSlow = m.on === true;
         return;
       case 'ev':
+      case 'lead':
       case 'results':
         if (this.driver instanceof ClientRaceDriver) this.driver.onJson(m);
         return;

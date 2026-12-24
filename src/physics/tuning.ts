@@ -697,6 +697,21 @@ export const NET_INPUT_QUEUE_MAX = 12;
 /** Tampon d'entrées resté au-dessus de NET_INPUT_SPARE ticks pendant NET_INPUT_TRIM_S s : un tick en trop est fusionné (moins de latence, sans à-coup). */
 export const NET_INPUT_SPARE = 3;
 export const NET_INPUT_TRIM_S = 3;
+/**
+ * Avance de l'invité (ticks d'entrées en réserve chez l'hôte). L'hôte la mesure sur NET_LEAD_WINDOW s et vise NET_LEAD_TARGET
+ * ticks de reste dans les pires cas, hors NET_LEAD_OUTLIERS des ticks (blocages rares). À plus de NET_LEAD_SLACK ticks du but,
+ * il le dit à l'invité, qui simule à peine plus vite ou plus lentement (NET_LEAD_RATE) : aucun tick sauté, aucun à-coup.
+ * Réserve moyenne au plus NET_LEAD_MAX ticks (NET_RELAY_LEAD_MAX par relais).
+ */
+export const NET_LEAD_WINDOW = 1;
+export const NET_LEAD_TARGET = 2;
+export const NET_LEAD_SLACK = 1;
+export const NET_LEAD_OUTLIERS = 0.03;
+export const NET_LEAD_RATE = 0.03;
+export const NET_LEAD_MAX = 7;
+export const NET_RELAY_LEAD_MAX = 32;
+/** Toutes les entrées d'un invité arrivent trop tard pendant ce temps (s) : il a perdu du temps (page figée), l'hôte se recale sur lui. */
+export const NET_INPUT_RESYNC = 0.15;
 /** Fréquence des snapshots (Hz) ; repli en saturation (RTT > NET_RTT_SATURATED pendant 2 s). */
 export const NET_SNAPSHOT_HZ = 30;
 export const NET_SNAPSHOT_HZ_LOW = 20;
@@ -714,12 +729,15 @@ export const NET_VEL_QUANT = 0.01;
  * MAX_PROJECTILES), aucun n'est donc caché à un invité. Au pire, 12 karts : 872 octets.
  */
 export const NET_MAX_PROJECTILES = 56;
-/** Réconciliation : écart ignoré sous NET_RECONCILE_MIN (m), lissé sur NET_SMOOTH_TIME, replacé d'un coup au-delà de NET_SNAP_DIST. */
+/** Réconciliation : écart compté comme une correction au-dessus de NET_RECONCILE_MIN (m), replacé d'un coup au-delà de NET_SNAP_DIST. */
 export const NET_RECONCILE_MIN = 0.5;
-export const NET_SMOOTH_TIME = 0.1;
 export const NET_SNAP_DIST = 3;
 /** Historique de prédiction du client (ticks). */
 export const NET_HISTORY_TICKS = 128;
+/** Les corrections s'effacent sans palier : position et cap avec la constante de temps NET_CORRECT_TIME (s), vitesse NET_CORRECT_VEL_TIME ; écart de vitesse ignoré sous NET_RECONCILE_VEL_MIN m/s. */
+export const NET_CORRECT_TIME = 0.2;
+export const NET_CORRECT_VEL_TIME = 0.06;
+export const NET_RECONCILE_VEL_MIN = 0.25;
 /** Interpolation des karts distants : retard (s) et extrapolation max (s). */
 export const NET_INTERP_DELAY = 0.1;
 /** Liaison directe : ce retard suit la gigue mesurée, entre ces bornes (s). NET_INTERP_DELAY = valeur de départ. */
@@ -729,12 +747,22 @@ export const NET_INTERP_MAX = 0.3;
 export const NET_JITTER_WINDOW = 4;
 export const NET_JITTER_MARGIN = 0.012;
 /** Kart distant prolongé à tort (paquet en retard) : l'écart s'efface avec cette constante de temps (s), sauf au-delà de NET_BLEND_MAX m. */
-export const NET_BLEND_TIME = 0.12;
-export const NET_BLEND_MAX = 6;
-/** Kart du joueur sur une liaison à gigue : lissage et seuil de saut montent jusqu'à ces valeurs. */
-export const NET_SMOOTH_TIME_JITTER = 0.14;
+export const NET_BLEND_TIME = 0.25;
+export const NET_BLEND_MAX = 12;
+/** Kart du joueur sur une liaison à gigue : le seuil de saut monte jusqu'à cette valeur (m). */
 export const NET_SNAP_DIST_JITTER = 6;
 export const NET_EXTRAPOLATE_MAX = 0.15;
+/** En course directe, un kart est prolongé jusqu'à NET_STALL_AHEAD s, sur l'arc qu'il suivait : la durée d'un blocage Wi-Fi courant. */
+export const NET_STALL_AHEAD = 0.25;
+/**
+ * Kart proche du nôtre : montré à l'instant où l'hôte jouera notre tick (chocs vus là où ils sont jugés). Entièrement sous
+ * NET_NEAR_FULL m, pas du tout au-delà de NET_NEAR_FAR m, transition en NET_NEAR_TIME s ; prolongé d'au plus
+ * NET_NEAR_AHEAD s. Liaison directe seulement.
+ */
+export const NET_NEAR_FULL = 7;
+export const NET_NEAR_FAR = 20;
+export const NET_NEAR_TIME = 0.8;
+export const NET_NEAR_AHEAD = 0.15;
 /**
  * Indicateur de lag en course (`src/net/health.ts`) : affiché après NET_LAG_SHOW_S s de gêne, retiré après NET_LAG_CLEAR_S s
  * sans. Appareil : plus de NET_LAG_FRAME_SHARE des images durent NET_LAG_FRAME_LATE × l'intervalle visé. Hôte : sa course
@@ -1067,10 +1095,8 @@ export const NET_RELAY_FRAME_MAX = 24_576;
 export const NET_RELAY_FRAME_TARGET = 6_144;
 /** Ticks d'entrées répétés dans chaque trame (couvre plusieurs trames perdues). */
 export const NET_RELAY_INPUT_SPAN = 24;
-/** Hôte : file d'entrées d'un pair relayé (ticks max), marge ajoutée au tampon de lecture, excès toléré avant rattrapage, maintien (s). */
+/** Hôte : file d'entrées d'un pair relayé (ticks max), maintien (s). */
 export const NET_RELAY_INPUT_QUEUE = 45;
-export const NET_RELAY_INPUT_MARGIN = 3;
-export const NET_RELAY_INPUT_SLACK = 8;
 export const NET_RELAY_INPUT_HOLD = 0.6;
 /** Client relayé : retard d'interpolation adaptatif (bornes, s), extrapolation max (s), lissage (s) et saut (m) de réconciliation. */
 export const NET_RELAY_INTERP_MIN = 0.18;

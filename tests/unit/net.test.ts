@@ -188,7 +188,7 @@ describe('net/interp — tampon d’interpolation', () => {
 });
 
 describe('net/reconcile — réconciliation', () => {
-  const corr = { x: 0, y: 0, z: 0, yaw: 0 };
+  const corr = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0 };
   it('ignore un écart < 0,5 m', () => {
     const r = new Reconciler(64);
     for (let t = 1; t <= 10; t++) r.record(t, t, 0, 0, 0);
