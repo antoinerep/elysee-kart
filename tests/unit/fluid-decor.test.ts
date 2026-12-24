@@ -16,20 +16,21 @@ const triangles = (root: THREE.Object3D): number => {
 
 describe('règles', () => {
   it('ce qui compte pour jouer n’est jamais retiré', () => {
-    for (const n of ['lille:braderie:tas', 'etoileTraffic', 'parisGround', 'paves', 'scooters', 'berlinTram', 'bxlTram', 'fiat500', 'vespa', 'drawbridge-deck', 'towerBridgeLeaf', 'marseille:water', 'veniseWater', 'terrain', 'structures', 'houses', 'straddle-carriers', 'chambreToys', 'monistrol:conscrits:roulants', 'monistrol:conscrits:roulant:plateau:0', 'monistrol:conscrits:roulant:danseurs:1', 'monistrol:conscrits:roulant:barrieres'])
+    for (const n of ['lille:braderie:tas', 'venise:carnaval:tas', 'etoileTraffic', 'parisGround', 'paves', 'scooters', 'berlinTram', 'bxlTram', 'fiat500', 'vespa', 'drawbridge-deck', 'towerBridgeLeaf', 'marseille:water', 'veniseWater', 'terrain', 'structures', 'houses', 'straddle-carriers', 'chambreToys', 'monistrol:conscrits:roulants', 'monistrol:conscrits:roulant:plateau:0', 'monistrol:conscrits:roulant:danseurs:1', 'monistrol:conscrits:roulant:barrieres'])
       expect(fluidRule(n), n).toBe('keep');
     expect(fluidRule('passants:kiez')).toBe('everywhere');
     expect(fluidRule('paris:cortege')).toBe('crowd');
     expect(fluidRule('lille:braderie:etals:4')).toBe('sector');
     for (const n of ['paris:strike', 'lille:braderie:tas', 'flag', 'terrain']) expect(fluidRule(`${n}:suite`), n).toBe(fluidRule(n));
     for (const n of ['foule:3', 'confettis', 'confettis:tapis', 'guirlandes']) expect(fluidRule(`monistrol:conscrits:${n}`), n).toBe('everywhere');
+    for (const n of ['foule:place0:dame', 'confettis', 'confettis:tapis', 'lanternes']) expect(fluidRule(`venise:carnaval:${n}`), n).toBe('everywhere');
     expect(fluidRule('monistrol:conscrits:danseurs:0')).toBe('crowd');
     expect(fluidRule('monistrol:conscrits:chars:0')).toBe('sector');
   });
 });
 
 describe('sur les vrais circuits', () => {
-  for (const [id, variant, target] of [['paris', 'strike', 0.45], ['lille', 'braderie', 0.55], ['hambourg', 'hafenfest', 0.8], ['monistrol', 'conscrits', 0.7]] as const)
+  for (const [id, variant, target] of [['paris', 'strike', 0.45], ['lille', 'braderie', 0.55], ['hambourg', 'hafenfest', 0.8], ['monistrol', 'conscrits', 0.7], ['venise', 'carnaval', 0.8]] as const)
     it(`${id}:${variant} : le dernier palier garde au plus ${target * 100} % des triangles, puis tout revient`, () => {
       const e = TRACK_REGISTRY.find((x) => x.meta.id === id)!;
       const track = e.create!({ variant });

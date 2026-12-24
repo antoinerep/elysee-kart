@@ -188,6 +188,11 @@ export class Crowd {
     private readonly bags: CrowdUmbrellas | null = null,
   ) {}
 
+  /** Places déjà posées (le carnaval de Venise y met des masques). */
+  get people(): ReadonlyArray<{ x: number; y: number; z: number; yaw: number; mode: CrowdMode; look: CrowdLook }> {
+    return this.items;
+  }
+
   get count(): number {
     return this.items.length;
   }

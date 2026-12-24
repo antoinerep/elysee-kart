@@ -43,12 +43,12 @@ export function createWaterTexture(): THREE.DataTexture {
  * Eau translucide : plus on la regarde de biais, plus elle laisse voir les façades renversées dessous (reflet), plus on la
  * regarde de haut, plus elle est verte. Une seule lecture de texture. `clear` : opacité vue de haut.
  */
-function waterMaterial(tex: THREE.Texture, clear: number, mirror: number, key: string): THREE.MeshToonMaterial {
+function waterMaterial(tex: THREE.Texture, clear: number, mirror: number, key: string, tone: WaterTone): THREE.MeshToonMaterial {
   const mat = new THREE.MeshToonMaterial({ map: tex, gradientMap: getToonGradient(), transparent: true, depthWrite: false });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uDeep = { value: new THREE.Color(VEN.waterDeep) };
-    sh.uniforms.uWater = { value: new THREE.Color(VEN.water) };
-    sh.uniforms.uGlint = { value: new THREE.Color(0xf7e6c8) };
+    sh.uniforms.uDeep = { value: new THREE.Color(tone.deep) };
+    sh.uniforms.uWater = { value: new THREE.Color(tone.water) };
+    sh.uniforms.uGlint = { value: new THREE.Color(tone.glint) };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uDeep;\nuniform vec3 uWater;\nuniform vec3 uGlint;')
       .replace(
@@ -66,6 +66,14 @@ function waterMaterial(tex: THREE.Texture, clear: number, mirror: number, key: s
   return mat;
 }
 
+/** Teintes de l'eau : fond, surface, crêtes. */
+export interface WaterTone {
+  deep: number;
+  water: number;
+  glint: number;
+}
+const DAY: WaterTone = { deep: VEN.waterDeep, water: VEN.water, glint: 0xf7e6c8 };
+
 export interface WaterPlanes {
   lagoon: THREE.Mesh;
   flood: THREE.Mesh | null;
@@ -76,10 +84,10 @@ export interface WaterPlanes {
  * Plan d'eau géant (lagune + canaux : la ville est posée dessus) et nappe translucide de l'acqua alta
  * (géométrie fournie, posée sur la chaussée inondée). UV défilants dans `update`.
  */
-export function buildWaterPlanes(center: THREE.Vector3, size: number, y: number, floodGeo: THREE.BufferGeometry | null): WaterPlanes {
+export function buildWaterPlanes(center: THREE.Vector3, size: number, y: number, floodGeo: THREE.BufferGeometry | null, tone: WaterTone = DAY): WaterPlanes {
   const tex = createWaterTexture();
   tex.repeat.set(size / 12, size / 12);
-  const mat = waterMaterial(tex, 0.86, 0.5, 'ek-venise-lagune');
+  const mat = waterMaterial(tex, 0.86, 0.5, 'ek-venise-lagune', tone);
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
   const lagoon = new THREE.Mesh(geo, mat);
@@ -94,7 +102,7 @@ export function buildWaterPlanes(center: THREE.Vector3, size: number, y: number,
     floodTex = tex.clone();
     floodTex.repeat.set(1 / 5.5, 1 / 5.5);
     floodTex.needsUpdate = true;
-    const fmat = waterMaterial(floodTex, 0.66, 0.6, 'ek-venise-maree');
+    const fmat = waterMaterial(floodTex, 0.66, 0.6, 'ek-venise-maree', tone);
     flood = new THREE.Mesh(floodGeo, fmat);
     flood.name = 'veniseFlood';
     flood.receiveShadow = true;

@@ -137,6 +137,7 @@ export default {
   'variant.braderie': 'Braderie flea market',
   'variant.hafenfest': 'Hafengeburtstag (port birthday)',
   'variant.conscrits': 'Fête des conscrits (village party by age group)',
+  'variant.carnaval': 'Carnival',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

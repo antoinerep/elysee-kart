@@ -21,6 +21,7 @@ const SHOTS: Shot[] = [
   { id: 'strike', trackId: 'paris', variant: 'strike', at: 'strike' },
   { id: 'braderie', trackId: 'lille', variant: 'braderie' },
   { id: 'conscrits', trackId: 'monistrol', variant: 'conscrits' },
+  { id: 'carnaval', trackId: 'venise', variant: 'carnaval' },
 ];
 
 for (const s of SHOTS) {

@@ -150,6 +150,32 @@ export interface RoadHeapSpec {
 }
 
 export const ROAD_HEAP_SHELLS = 84;
+
+/** Réglage d'une famille de tas : coquilles de la Braderie, confettis du carnaval de Venise. */
+export interface RoadHeapStyle {
+  name: string;
+  /** Pièces par tas, leur géométrie (longueur 1) et leurs teintes. */
+  pieces: number;
+  geometry: () => THREE.BufferGeometry;
+  colors: readonly number[];
+  size: number;
+  /** Matière à deux faces. */
+  double?: boolean;
+  halfLength: number;
+  halfWidth: number;
+  reformDelay: number;
+}
+
+const SHELL_HEAPS: RoadHeapStyle = {
+  name: 'lille:braderie:tas',
+  pieces: ROAD_HEAP_SHELLS,
+  geometry: () => shellGeometry(true),
+  colors: SHELL,
+  size: 0.44,
+  halfLength: T.BRADERIE_HEAP_HALF_LENGTH,
+  halfWidth: T.BRADERIE_HEAP_HALF_WIDTH,
+  reformDelay: T.BRADERIE_HEAP_REFORM_DELAY,
+};
 const MAX_KARTS = 16;
 /** Au-dessus (m) : le kart passe en l'air, rien ne bouge. */
 const CLEAR_Y = 0.9;
@@ -169,13 +195,13 @@ attribute float iHeap;
 `;
 
 /** Rotation propre avant l'instance, puis trajectoire en coordonnées du circuit. */
-const HEAP_SPIN = /* glsl */ `
+const heapSpin = (delay: number): string => /* glsl */ `
 #include <begin_vertex>
 vec4 ekH = uHit[ int( iHeap + 0.5 ) ];
 float ekVy = iFly.x * uCalm;
 float ekDur = 2.0 * ekVy / 16.0;
 float ekU = clamp( ekH.x / ekDur, 0.0, 1.0 );
-float ekHeal = smoothstep( 0.0, 1.0, clamp( ( ekH.y - ${T.BRADERIE_HEAP_REFORM_DELAY.toFixed(1)} - 0.6 * fract( iFly.w * 7.0 ) ) / 0.7, 0.0, 1.0 ) );
+float ekHeal = smoothstep( 0.0, 1.0, clamp( ( ekH.y - ${delay.toFixed(1)} - 0.6 * fract( iFly.w * 7.0 ) ) / 0.7, 0.0, 1.0 ) );
 float ekKick = clamp( ekH.y / 0.45, 0.0, 1.0 );
 {
   float a = iFly.w * 6.2831 * ( 1.0 - ( 1.0 - ekU ) * ( 1.0 - ekU ) ) + iFly.w * 9.0 * sin( ekKick * 3.1416 ) * step( 0.5, ekU );
@@ -219,7 +245,7 @@ export class RoadHeaps {
   private prevTime = NEVER;
   private readonly uniforms: HitUniforms;
 
-  constructor(spline: TrackSpline, readonly specs: readonly RoadHeapSpec[], rand: () => number) {
+  constructor(spline: TrackSpline, readonly specs: readonly RoadHeapSpec[], rand: () => number, private readonly style: RoadHeapStyle = SHELL_HEAPS) {
     const n = specs.length;
     this.passes = new Int32Array(n);
     this.first = new Float64Array(n).fill(NEVER);
@@ -234,8 +260,8 @@ export class RoadHeaps {
       return { x: p.x + r.x * lat, y: spline.surfaceY(s, lat), z: p.z + r.z * lat, tx: t.x, tz: t.z };
     });
 
-    const total = n * ROAD_HEAP_SHELLS;
-    const g = shellGeometry(true);
+    const total = n * style.pieces;
+    const g = style.geometry();
     const fly = new Float32Array(total * 4);
     const rest = new Float32Array(total);
     const heap = new Float32Array(total);
@@ -244,25 +270,25 @@ export class RoadHeaps {
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     const c = new THREE.Color();
-    const A = T.BRADERIE_HEAP_HALF_LENGTH;
-    const B = T.BRADERIE_HEAP_HALF_WIDTH;
-    for (let k = 0; k < ROAD_HEAP_SHELLS; k++)
+    const A = style.halfLength;
+    const B = style.halfWidth;
+    for (let k = 0; k < style.pieces; k++)
       for (let h = 0; h < n; h++) {
         const i = k * n + h; // les tas alternent : n'en dessiner que le début les éclaircit tous pareil
         const C = this.centers[h];
-        const u = Math.sqrt((k + 0.5) / ROAD_HEAP_SHELLS); // le début (qualité basse) au sommet serait un pion : mélange
+        const u = Math.sqrt((k + 0.5) / style.pieces); // le début (qualité basse) au sommet serait un pion : mélange
         const mix = ((k * 0.618034) % 1) ** 0.5;
         const w = k % 2 ? u : mix;
         const a = rand() * Math.PI * 2;
         const al = Math.cos(a) * w * A * 0.95;
         const lt = Math.sin(a) * w * B * 0.95;
         const y = 0.06 + 0.85 * (1 - w) * (0.55 + 0.45 * rand());
-        const sc = 0.44 * (0.8 + rand() * 0.5);
+        const sc = style.size * (0.8 + rand() * 0.5);
         q.setFromEuler(e.set((rand() - 0.5) * 1.3, rand() * 6.28, (rand() - 0.5) * 1.3));
         const ground = spline.surfaceY(this.specs[h].s + al, this.specs[h].lat + lt);
         m.compose(p.set(C.x + C.tx * al - C.tz * lt, ground + y, C.z + C.tz * al + C.tx * lt), q, r.set(sc * 1.15, sc * 1.1, sc));
         mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, c.setHex(SHELL[Math.floor(rand() * SHELL.length)]));
+        mesh.setColorAt(i, c.setHex(style.colors[Math.floor(rand() * style.colors.length)]));
         fly.set([3.4 + rand() * 3.4, 1.5 + rand() * 8, lt * 0.9 + (rand() - 0.5) * 3.6, 0.6 + rand() * 1.6], i * 4);
         rest[i] = y - 0.06;
         heap[i] = h;
@@ -270,7 +296,7 @@ export class RoadHeaps {
     g.setAttribute('iFly', new THREE.InstancedBufferAttribute(fly, 4));
     g.setAttribute('iRest', new THREE.InstancedBufferAttribute(rest, 1));
     g.setAttribute('iHeap', new THREE.InstancedBufferAttribute(heap, 1));
-    mesh.name = 'lille:braderie:tas';
+    mesh.name = style.name;
     mesh.computeBoundingSphere();
     mesh.boundingSphere!.radius += 12;
     mesh.userData.bankAware = true;
@@ -282,17 +308,17 @@ export class RoadHeaps {
   }
 
   private material(n: number): THREE.MeshToonMaterial {
-    const mat = createToonMaterial({ vertexColors: true });
+    const mat = createToonMaterial({ vertexColors: true, ...(this.style.double ? { side: THREE.DoubleSide } : {}) });
     mat.name = 'coquilles';
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uHit = this.uniforms.uHit;
       sh.uniforms.uCalm = this.uniforms.uCalm;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${HEAP_HEAD(n)}attribute float iRest;`)
-        .replace('#include <begin_vertex>', HEAP_SPIN)
+        .replace('#include <begin_vertex>', heapSpin(this.style.reformDelay))
         .replace('#include <project_vertex>', HEAP_MOVE);
     };
-    mat.customProgramCacheKey = () => `ek-coquilles-${n}`;
+    mat.customProgramCacheKey = () => `ek-coquilles-${n}-${this.style.reformDelay}`;
     return mat;
   }
 
@@ -308,8 +334,8 @@ export class RoadHeaps {
 
   private at(x: number, z: number, margin: number): number {
     if (!this.enabled) return -1;
-    const A = T.BRADERIE_HEAP_HALF_LENGTH + margin;
-    const B = T.BRADERIE_HEAP_HALF_WIDTH + margin;
+    const A = this.style.halfLength + margin;
+    const B = this.style.halfWidth + margin;
     const cs = this.centers;
     for (let i = 0; i < cs.length; i++) {
       const c = cs[i];
@@ -353,7 +379,7 @@ export class RoadHeaps {
         const on = i === hit && p.y - this.centers[i].y < CLEAR_Y;
         if (on && !this.inside[j]) {
           this.passes[i]++;
-          if (time - this.last[i] > T.BRADERIE_HEAP_REFORM_DELAY + 1.3) {
+          if (time - this.last[i] > this.style.reformDelay + 1.3) {
             this.first[i] = time;
             const l = Math.hypot(vx, vz);
             const u = this.uniforms.uHit.value[i];

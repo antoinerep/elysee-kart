@@ -16,7 +16,8 @@
  *    rive ouest avec l'**acqua alta** (chaussée au ras de l'eau, surface 'water', éclaboussures).
  *  - Pont de bois (type Accademia) et retour sur la place.
  *
- * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`), rien de spécial ici.
+ * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`) ; « Carnaval » habille la ville
+ * (`props/venise/carnaval.ts`) sans toucher au tracé, seuls six tas de confettis ralentissent un peu.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -25,6 +26,7 @@ import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { VEN, filterTriangles, recolorTriangles } from '../props/venise/kit';
+import { CARNAVAL_ENVIRONMENT, type CarnavalInfo } from '../props/venise/carnaval';
 import { FORD_Y, RIALTO_RISE, RII, RIO_HALF, VENISE, VENISE_POINTS } from '../props/venise/layout';
 import { buildVeniseDecor, groundPaving, type VeniseDecor } from '../props/venise/decor';
 import { PAVING, pavingMaterial } from '../props/venise/ground';
@@ -113,18 +115,18 @@ export interface VeniseFeatures {
 
 export interface VeniseTrack extends BuiltTrack {
   features: VeniseFeatures;
+  /** Variante « Carnaval » : tas, confettis et mesures du décor. */
+  carnaval?: CarnavalInfo;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
 }
 
 const _v = new THREE.Vector3();
 
-/** Aucune variante spéciale : le registre applique le miroir générique (`variants/mirror.ts`). */
 export function createTrack(opts: TrackCreateOptions = {}): VeniseTrack {
-  void opts;
-  return createVeniseTrack();
+  return createVeniseTrack(opts.variant === 'carnaval');
 }
 
-export function createVeniseTrack(): VeniseTrack {
+export function createVeniseTrack(carnaval = false): VeniseTrack {
   const R = VENISE_ROAD_HALF_WIDTH;
   const W = VENISE_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
@@ -147,7 +149,7 @@ export function createVeniseTrack(): VeniseTrack {
   const fordT1 = tAt(-113, -50);
 
   const track = buildTrack({
-    name: 'Venise — Gran Premio dei Canali',
+    name: carnaval ? 'Venise — Carnaval' : 'Venise — Gran Premio dei Canali',
     controlPoints: VENISE_POINTS,
     roadHalfWidth: R,
     wallHalfWidth: W,
@@ -174,7 +176,7 @@ export function createVeniseTrack(): VeniseTrack {
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     spawnBehind: 5,
-    environment: {
+    environment: carnaval ? CARNAVAL_ENVIRONMENT : {
       skyColor: 0xf2cdb8, // rose doré
       fogColor: 0xe9d6cc, // brume lagunaire
       fogNear: 150,
@@ -352,6 +354,7 @@ export function createVeniseTrack(): VeniseTrack {
     s: { gap, ford, rialto, bridgeCrests },
     corridor: { x0: xOut, x1: xIn, z: N, half: VENISE_SHORTCUT.halfWidth },
     rialtoRise: RIALTO_RISE,
+    ...(carnaval ? { carnaval: { shortcutS: entryT * L } } : {}),
   });
   // au bord de l'eau, le mur bas est dessiné en garde-corps à colonnettes (même place, même hauteur) : l'eau se voit au travers
   filterTriangles(structures.geometry, (cx, _cy, cz) => {
@@ -384,6 +387,8 @@ export function createVeniseTrack(): VeniseTrack {
   installShortcutHints(track, [hints]);
   finishMeshes(track, decor, (s) => (inWood(s) ? 'none' : PAVING[paved(s)]), (s) => (inWood(s) ? 'none' : onPiazza(s) ? PAVING.piazza : PAVING.istria));
 
+  if (carnaval) track.variant = 'carnaval';
+  track.carnaval = decor.carnaval;
   track.movingObstacles = decor.obstacles;
   track.features = {
     cobbles,

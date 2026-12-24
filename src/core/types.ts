@@ -178,7 +178,7 @@ export interface TrackData {
    */
   updateCrowd?(raceTime: number, karts: readonly THREE.Vector3[], count: number): void;
   /**
-   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille, chars roulants des
+   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille, tas de confettis du carnaval de Venise, chars roulants des
    * conscrits de Monistrol, collisions comprises). Appelé par `RaceManager`
    * au début de chaque course : retiré en Conjugaison, où une bonne voie ne doit jamais freiner.
    */
@@ -186,7 +186,7 @@ export interface TrackData {
   /**
    * Spectacle réglé sur la course (ajout agent-track-artist, optionnel, purement visuel) — ballet des remorqueurs, ciel
    * qui s'assombrit et feu d'artifice du dernier tour (Hafengeburtstag de Hambourg), chars et confettis (conscrits de
-   * Monistrol). À appeler une fois par image
+   * Monistrol), grand lâcher du dernier tour (carnaval de Venise). À appeler une fois par image
    * affichée, avec le temps de course (partagé en ligne), l'avancement du meneur en tours (0 à `laps`, fraction
    * comprise) et le nombre de tours. Fonction pure de ces valeurs ; n'alloue rien.
    */
@@ -230,9 +230,9 @@ export interface TrackOrchestra {
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
- * du port), `'conscrits'` (Monistrol, fête des conscrits). `'normal'` = circuit d'origine.
+ * du port), `'conscrits'` (Monistrol, fête des conscrits), `'carnaval'` (Venise, carnaval). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'carnaval';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {
