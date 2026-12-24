@@ -394,7 +394,9 @@ describe('archive et tableau', () => {
   const g1 = [signReport(report({ role: 'host', device: 'computer', browser: 'chrome' }), NOW), signReport(report(), NOW)];
 
   it('ajout seul, sans doublon ni bilan de trop ; tableau par version avec synthèse', () => {
-    const m = mergeReports([], [...g1, g1[0], { id: 'x' }, signReport(report({ role: 'host' }), NOW), signReport(report(), NOW)], NOW, TRACKS);
+    // Bilans de trop identiques aux premiers : à heure égale (arrondie), l'ordre suit l'id, donc la clé jetable tirée au hasard.
+    const extraHost = signReport(report({ role: 'host', device: 'computer', browser: 'chrome' }), NOW);
+    const m = mergeReports([], [...g1, g1[0], { id: 'x' }, extraHost, signReport(report(), NOW)], NOW, TRACKS);
     expect([m.append.length, m.rejected]).toEqual([2, 3]); // un hôte et un invité pour deux humains
     const again = mergeReports(m.append.map((l) => JSON.parse(l) as unknown), g1, NOW, TRACKS);
     expect([again.items.length, again.append.length]).toEqual([2, 0]);
