@@ -262,6 +262,10 @@ export const content: Content = {
       city: 'im Hamburger Stadtpark',
       zones: ['auf der Ohlsdorfer Straße', 'auf dem Pflaster des Linnerings', 'unter den Buchen', 'vor dem Planetarium', 'auf der großen Parkachse', 'unter den Buchen', 'in der Ulmenstraße', 'auf der Ohlsdorfer Straße'],
     },
+    marches: {
+      city: 'auf den Stufen der Macht',
+      zones: ['am Fuß der Stufen', 'im Anstieg', 'am Abgrund', 'auf dem Gipfel', 'am Fallschirm', 'auf der Rutsche', 'am Fuß der Stufen'],
+    },
   },
   shortcuts: {
     "Chemin de l'épingle": 'Haarnadelweg',

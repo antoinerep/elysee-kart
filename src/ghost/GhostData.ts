@@ -182,6 +182,13 @@ export class GhostRecorder {
     this.passCount = k + 1;
   }
 
+  /** Retour après une chute : oublie les passages du tour `lap` à refaire (portes ≥ `next`, 0 = aucune). Renvoie leur nombre. */
+  rewind(lap: number, next: number): number {
+    const before = this.passCount;
+    while (next > 0 && this.passCount > 0 && this.passLap[this.passCount - 1] === lap && this.passGate[this.passCount - 1] >= next) this.passCount--;
+    return before - this.passCount;
+  }
+
   /** Début du tour `lap` (1-based) à l'instant `time`. */
   setLapStart(lap: number, time: number): void {
     if (lap >= 1 && lap < this.lapStart.length) this.lapStart[lap] = time;

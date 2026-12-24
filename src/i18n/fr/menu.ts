@@ -195,6 +195,8 @@ export default {
   'track.caventou': 'Caventou',
   'city.stadtpark': 'Hambourg',
   'track.stadtpark': 'Stadtpark',
+  'city.marches': 'Le Sommet',
+  'track.marches': 'Les Marches du pouvoir',
   'team.gauche': 'Rive gauche',
   'team.droite': 'Rive droite',
   'team.left': 'Gauche',
@@ -235,4 +237,9 @@ export default {
   'pause.touch': 'Touche « Reprendre » pour repartir',
   'lang.title': 'Langue',
   'lang.any': 'Langue / Language / Sprache',
+  'menu.veryHard': 'Très difficile',
+  'menu.raceOnly': 'Course simple seulement',
+  'menu.fall': 'En cas de chute',
+  'menu.fallStart': 'Retour au départ',
+  'menu.fallFlag': 'Retour au dernier drapeau',
 } as const;

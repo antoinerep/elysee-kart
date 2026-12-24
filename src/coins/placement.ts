@@ -101,12 +101,17 @@ export function placeCoins(track: TrackData): CoinLayout {
     }
     return true;
   };
+  /** Route sans barrière : assez large à cet endroit, et la pièce loin du vide. */
+  const wide = (t: number, lat: number): boolean => {
+    const half = track.halfWidthAt?.(t);
+    return half === undefined || (half >= T.COIN_VOID_MIN_HALF && Math.abs(lat) <= half - T.COIN_VOID_MARGIN);
+  };
   /** Point posable : sol présent, dans les murs (latéral ≤ maxLat), loin des boîtes. Écrit la hauteur dans p.y. */
   const valid = (p: THREE.Vector3, maxLat: number): boolean => {
     const g = track.sampleGround(p.x, p.z);
     if (!g) return false;
-    const lat = track.project(p).lateral;
-    if (Math.abs(lat) > maxLat) return false;
+    const { t, lateral: lat } = track.project(p);
+    if (Math.abs(lat) > maxLat || !wide(t, lat)) return false;
     if (!clearOfBoxes(p.x, p.z)) return false;
     p.y = g.height + T.COIN_HEIGHT;
     return true;
@@ -139,6 +144,7 @@ export function placeCoins(track: TrackData): CoinLayout {
   const vh = T.MAX_SPEED * T.COIN_RAMP_SPEED_FRAC;
   for (const ramp of track.ramps) {
     if (groups.length >= T.COIN_GROUPS_MAX) break;
+    if (!wide(track.project(ramp.position).t, 0)) continue;
     // Cherche la lèvre : dernier point 'ramp' en avançant depuis le pied.
     let lip = -1;
     let seen = false;

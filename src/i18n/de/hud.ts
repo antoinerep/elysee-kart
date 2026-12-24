@@ -154,4 +154,9 @@ export default {
   'hud.recordShort': 'Rekord',
   'hud.glLost': 'Die Anzeige wurde gestoppt: Dem Gerät fehlt Speicher. Gleich geht es weiter…',
   'hud.glReload': 'Spiel neu laden',
+  'hud.fallStart': 'Zurück zum Start!',
+  'hud.fallFlag': 'Zurück zur Flagge',
+  'hud.fallMercy': 'Die Opposition ist gnädig: zurück zur Flagge.',
+  'hud.flagReached': 'Flagge erreicht',
+  'hud.fallClose': 'Wahllokale schließen in {n} s',
 };

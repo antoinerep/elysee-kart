@@ -13,6 +13,7 @@ import type {
   CharacterDef,
   ConjugaisonOptions,
   Difficulty,
+  FallMode,
   GameEvent,
   ItemSystemApi,
   KartInput,
@@ -39,6 +40,8 @@ import { coinFreeRanges } from '../conjugaison/gates';
 import { humanColor } from './humans';
 import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState } from './wrongWay';
 import { PackController } from '../ai/packControl';
+import { defaultFallMode } from './fallMode';
+import { FallDirector } from './falls';
 import { BOT_PACK_GAP_SPEED_FRAC } from '../ai/aiTuning';
 import { playerTag } from '../i18n/names';
 
@@ -106,6 +109,10 @@ export interface RaceOptions {
   conjugaison?: ConjugaisonOptions;
   /** Tutoriel : pas de Grosse Valise dans les boîtes. */
   noGamble?: boolean;
+  /** Circuit à règle de chute (src/core/falls.ts) : retour au départ ou au drapeau. Absent = défaut de la cylindrée. Sans effet ailleurs. */
+  fallMode?: FallMode;
+  /** Contre-la-montre : chutes toujours strictes, sans limite. */
+  timeTrial?: boolean;
 }
 
 /**
@@ -234,6 +241,8 @@ export class RaceManager {
   readonly relais: boolean;
   /** Mode Conjugaison : questions, passages, résultats (null = course normale). */
   readonly conjugaison: ConjugaisonMode | null;
+  /** Circuit à règle de chute : retours, drapeaux, voile, fermeture (null ailleurs). */
+  readonly falls: FallDirector | null;
   private readonly drawPass: () => boolean;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
@@ -405,7 +414,39 @@ export class RaceManager {
       ? new ConjugaisonMode(opts.conjugaison, track, this.racers, this.karts, this.laps, opts.difficulty, seed, (e) => this.onEvent(e))
       : null;
     this.coins = new CoinSystem(track, this.karts, this.conjugaison ? withoutCoins(cachedLayout(track), track, coinFreeRanges(this.conjugaison.gates)) : undefined);
+    this.falls = track.fall
+      ? new FallDirector(
+          {
+            track,
+            racers: this.racers,
+            karts: this.karts,
+            gates: this.gates,
+            demo: this.demo,
+            emit: (e) => this.onEvent(e),
+            loseCoins: (id, n) => this.coins.loseCoins(id, n, this.karts[id], this.ctx),
+            started: (id) => this.internals[id].crossedStart,
+            restartAt: (id, t) => this.restartAt(id, t),
+          },
+          track.fall,
+          opts.fallMode ?? defaultFallMode(opts.difficulty),
+          opts.timeTrial ?? false,
+        )
+      : null;
     this.rules?.attach(this);
+  }
+
+  /** « Se replacer » du concurrent `id`, selon la règle de chute du circuit. */
+  resetRacer(id: number): void {
+    if (this.falls) this.falls.request(id);
+    else this.karts[id]?.resetToTrack();
+  }
+
+  /** Reprise au paramètre `t` après une chute : portes suivantes à refaire, tour et chrono inchangés, aucun tour gagné. */
+  private restartAt(id: number, t: number): void {
+    const it = this.internals[id];
+    it.crossedStart = true;
+    it.prevT = t;
+    this.racers[id].nextCheckpoint = this.firstGateAfter(t);
   }
 
   get player(): RacerState {
@@ -493,7 +534,9 @@ export class RaceManager {
     // A4 : un objet qui touche recharge la signature du lanceur.
     if (e.type === 'hit' && e.targetId !== undefined && e.targetId !== e.racerId) {
       const r = this.racers[e.racerId];
-      if (r) r.signatureCharge = Math.min(1, r.signatureCharge + T.SIGNATURE_BONUS_HIT);
+      if (r && this.track.signatures !== false) r.signatureCharge = Math.min(1, r.signatureCharge + T.SIGNATURE_BONUS_HIT);
+      const hit = this.falls && this.karts[e.targetId];
+      if (hit) hit.pushedTime = T.FALL_BLAME_TIME;
     }
     if (this.pendingEvents.length < 64) this.pendingEvents.push(e);
     this.rules?.onEvent(e);
@@ -533,7 +576,7 @@ export class RaceManager {
 
     // Rubber-banding & signature
     if (racing && !this.rules) this.updateRubberBand(dt);
-    if (ctx.phase === 'racing' && !this.conjugaison) this.chargeSignatures(dt);
+    if (ctx.phase === 'racing' && !this.conjugaison && this.track.signatures !== false) this.chargeSignatures(dt);
 
     // Bots (et autopilote du joueur)
     for (let i = 0; i < this.racers.length; i++) {
@@ -559,6 +602,7 @@ export class RaceManager {
 
     // Physique
     for (let i = 0; i < this.karts.length; i++) this.karts[i].step(dt, racing ? this.racers[i].input : NEUTRAL);
+    this.falls?.step(dt);
     resolveKartCollisions(this.karts);
     resolveObstacleCollisions(this.karts, this.track.movingObstacles);
     // Aspiration (A11) : après la physique et les collisions ; effet (vmax, mini-boost) au pas suivant.
@@ -850,7 +894,8 @@ export class RaceManager {
     let all = true;
     for (let i = 0; i < this.racers.length; i++) if (!this.racers[i].finished) all = false;
     const timeout = this.playerFinishTime >= 0 && ctx.raceTime - this.playerFinishTime >= T.RESULTS_MAX_WAIT;
-    if (all || timeout) this.finalize();
+    const closed = !all && this.falls !== null && this.falls.shouldClose(ctx.raceTime, this.humanIds.length);
+    if (all || timeout || closed) this.finalize();
   }
 
   /** Termine la course : les bots non arrivés reçoivent un temps estimé. */

@@ -58,8 +58,9 @@ import { FAMILY_COLORS, ITEM_POWERS, signaturePower } from '../ui/powers';
 import { SplitScreen, getSplitPref, nextSplitPref, setSplitPref, SPLIT_PREF_LABELS, hudInset, onSplitPrefChange, type SplitLayout, type ViewRect } from './SplitScreen';
 import { getHudMessages, HUD_MESSAGES_LABELS, nextHudMessages, setHudMessages } from '../ui/hudPrefs';
 import { SPLIT_FOG_MULT, SPLIT_FX_FAR, SPLIT_LOD_SCALE, SPLIT_PIXEL_RATIO, SPLIT_SHADOW_HALF, SPLIT_SHADOW_MAP } from '../physics/tuning';
-import type { RacerState } from './types';
+import type { FallMode, RacerState } from './types';
 import { Haptics } from './haptics';
+import { FallView } from './fallView';
 import { backLabel, getShownPad, okLabel, padButtons, padName, setShownPad } from './padLabels';
 import { bindingsFor, getKeyConfig, initKeyboardLayout, keyLabel, onKeysChange } from './keyBindings';
 import { ControlsScreen } from '../ui/ControlsScreen';
@@ -168,6 +169,8 @@ export interface StartRaceOptions {
    * pas de tableau final (écran de fin du tutoriel). `botSpeedMult` : bots ralentis de la mini-course.
    */
   tutorial?: boolean;
+  /** Circuit à règle de chute : retour au départ ou au drapeau (défaut : selon la cylindrée). */
+  fall?: FallMode;
   botSpeedMult?: number;
 }
 
@@ -370,6 +373,7 @@ export class Game {
   /** Mode Conjugaison : portiques (null dans les autres modes). */
   gateView: GateRenderer | null = null;
   readonly glideEvents = new GlideWatcher();
+  private readonly fallView = new FallView();
   /** Désabonnement des sous-titres de voix. */
   readonly unsubscribeSubtitles: () => void;
   private readonly bubbleActive = (i: number): boolean => this.bubbles[i]?.active ?? false;
@@ -1476,6 +1480,8 @@ export class Game {
       relais: relais ? { partnerId: o.characterId2 ?? '', crew: duo } : undefined,
       conjugaison: conj,
       noGamble: o.tutorial,
+      fallMode: o.fall,
+      timeTrial: tt !== null,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(duo ? 2 : 1); // relais à deux : une seule vue, deux commandes
@@ -1563,6 +1569,7 @@ export class Game {
       characterId2: o.coPlayerCharacterIds?.[0],
       opponentIds: o.opponentIds,
       grandPrix: this.gp.racing,
+      fall: o.fallMode,
       // « Nouveau scrutin » : mêmes camps (un « Peu importe » garde celui qu'il a reçu), bots et graine retirés au sort.
       ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team, team2: this.race.racers[1]?.team } : {}),
       // « Nouveau relais » : mêmes pilotes dans le même ordre, nouveaux duos adverses.
@@ -2119,8 +2126,8 @@ export class Game {
   resetKart(player = 0): void {
     const k = this.race.karts[player];
     if (!k) return;
-    k.resetToTrack();
-    this.split.rigs[player]?.snap();
+    this.race.resetRacer(player);
+    if (!k.returning) this.split.rigs[player]?.snap();
   }
 
   /** Pièces : éclat doré au ramassage / à la perte (karts proches), bip pour le joueur. */
@@ -2646,6 +2653,7 @@ export class Game {
       this.fitTags();
       if (bt) for (let i = 0; i < this.models.length; i++) if (bt.isOut(i) && this.models[i].opacity !== BATTLE_OUT_OPACITY) this.models[i].setOpacity(BATTLE_OUT_OPACITY);
     }
+    this.fallView.update(cur, this.localPlayers, this.models, splitView ? this.split.opacity : null);
     for (let i = 0; i < cur.karts.length; i++) if (this.powerBoost[i] && cur.karts[i].boostTime <= 0) this.powerBoost[i] = false;
     const inRaceView = this.mode === 'race';
     this.statusIcons.update(cur.karts, cur.racers, this.renderPos, this.powerBoost, this.bubbleActive, this.time, inRaceView);

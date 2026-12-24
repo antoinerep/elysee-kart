@@ -4,11 +4,13 @@
  * `track.update` est appelé à chaque pas (obstacles mobiles en mouvement, comme en jeu).
  */
 import { Scene } from 'three';
-import type { BotBrain, Difficulty, TrackData } from '../../../src/core/types';
+import type { BotBrain, Difficulty, RaceContext, RacerState, TrackData } from '../../../src/core/types';
 import { RaceManager } from '../../../src/core/RaceManager';
 import { TRACK_REGISTRY } from '../../../src/track/registry';
 import { FIXED_DT } from '../../../src/physics/tuning';
 import { pickOpponents } from '../../../src/data/characters';
+import type { Kart } from '../../../src/physics/Kart';
+import { HumanPilot, Knowledge, PERFECT } from './humanPilot';
 
 export interface BenchTrack {
   id: string;
@@ -83,6 +85,23 @@ export function benchRoster(): string[] {
 /** Skill de base des bots par niveau (miroir de `RaceManager`), étalé de ±0.1 sur les 7 bots. */
 export const BENCH_BASE_SKILL: Readonly<Record<Difficulty, number>> = { '50cc': 0.35, '100cc': 0.6, '150cc': 0.85, elysee: 1 };
 
+/**
+ * Référence d'un circuit à règle de chute : la « ligne de référence experte » (drift violet dans chaque virage, largeur
+ * constante) y tombe sans fin, donc ne mesure rien. On prend le pilote sans erreur des tests du tracé, qui boucle toujours.
+ */
+class FlawlessBrain implements BotBrain {
+  private pilot: HumanPilot | null = null;
+  constructor(private readonly road: Knowledge, private readonly difficulty: Difficulty) {}
+  update(_dt: number, racer: RacerState, ctx: RaceContext): void {
+    if (ctx.phase === 'countdown') {
+      racer.input.throttle = ctx.raceTime >= -0.4 ? 1 : 0;
+      return;
+    }
+    this.pilot ??= new HumanPilot(this.road, PERFECT, 1, racer.character.stats, this.difficulty);
+    Object.assign(racer.input, this.pilot.drive(racer.kart as Kart, ctx.raceTime));
+  }
+}
+
 export type BrainFactory = (opts: { difficulty: Difficulty; lineOffset: number; seed: number; skill: number }) => BotBrain;
 
 export interface LevelBench {
@@ -110,9 +129,10 @@ export function benchLevel(diff: Difficulty, makeBot: BrainFactory, makeRef: () 
   for (const bt of tracks) {
     const track = bt.make();
     const cells: string[] = [];
+    const road = track.fall ? new Knowledge(track) : null;
     for (let j = 0; j < roster.length; j++) {
       const ch = roster[j];
-      const ref = runSolo(track, diff, makeRef(), ch, laps);
+      const ref = runSolo(track, diff, road ? new FlawlessBrain(road, diff) : makeRef(), ch, laps);
       const skill = Math.min(1, Math.max(0, BENCH_BASE_SKILL[diff] + (j / 6 - 0.5) * 0.2));
       const id = j + 1;
       const bot = runSolo(track, diff, makeBot({ difficulty: diff, lineOffset: ((id % 4) - 1.5) * 1.6, seed: 1234 + id * 7919, skill }), ch, laps);

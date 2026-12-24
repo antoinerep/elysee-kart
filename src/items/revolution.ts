@@ -5,7 +5,7 @@
  * Mise en scène : cocardes, bonnets et confettis. Aucune violence, aucune foule, aucun lien avec une personne ou un mouvement.
  */
 import * as THREE from 'three';
-import type { ItemKind, RaceContext, RacerState } from '../core/types';
+import type { RaceContext, RacerState } from '../core/types';
 import { createRng } from '../ai/rng';
 import { allied } from '../core/teams';
 import * as T from '../physics/tuning';
@@ -91,7 +91,7 @@ export class RevolutionSystem {
     const c = this.ctx;
     const chance = revolutionChance(r.rank, c.racers.length);
     // `allowedItems` : liste réduite d'un circuit (docs/objets-2.md §2.4) ; absente = tous les objets.
-    const allowed = (c.track as { allowedItems?: readonly ItemKind[] }).allowedItems;
+    const allowed = c.track.allowedItems;
     if (this.drawn || chance <= 0 || c.arena || c.noGamble || (allowed && !allowed.includes('revolution'))) return false;
     if (!this.far[index] || c.raceTime < I.RARE_MIN_RACE_TIME || this.leaderLeft() < I.RARE_DRAW_END) return false;
     // En 50cc, un bot ne la tire jamais.

@@ -202,7 +202,46 @@ export interface TrackData {
    * monument « héros » doit être derrière le podium). Absent → 16 m devant la ligne, tourné vers la grille.
    */
   podium?: { position: THREE.Vector3; facing: THREE.Vector3 };
+  /**
+   * Route sans barrière (ajout agent-engine-dev, optionnel) — demi-largeur roulable (m) au paramètre `t` ∈ [0,1).
+   * Fonction pure, sans allocation, continue (changements étalés sur 10 m). Absent = `roadHalfWidth` partout.
+   * Au-delà, `sampleGround` rend `null` là où il y a du vide (10 cm d'écart au plus). Ne crée ni sol ni mur.
+   */
+  halfWidthAt?(t: number): number;
+  /** Règle de chute (ajout agent-engine-dev, optionnel). Absent = replacement ordinaire sur la ligne centrale. */
+  fall?: FallRule;
+  /** Seuls objets tirés sur ce circuit (ajout agent-engine-dev, optionnel). Au moins un doit être tirable au 1er rang (bouclier, Langue de Bois). Absent = tous. */
+  allowedItems?: readonly ItemKind[];
+  /** `false` : pouvoirs signature coupés, jauge comprise (ajout agent-engine-dev, optionnel). Absent = permis. */
+  signatures?: boolean;
 }
+
+/**
+ * Règle de chute d'un circuit (docs/circuit-tres-dur.md §4). Au-dessus du vide (`sampleGround` = `null`), le mur invisible
+ * de `wallHalfWidth` disparaît et une chute devient définitive sous `FALL_COMMIT_DEPTH`. La hauteur du bord est celle de
+ * la ligne centrale : `project(p).point.y` doit suivre la route, trous compris (sans la bosse des tremplins).
+ */
+export interface FallRule {
+  /** Drapeaux après la ligne, `t` croissants dans ]0,1[. Le départ (`FALL_START_OFFSET` m après la ligne) est implicite. Peut être vide. */
+  flags: readonly FallFlag[];
+  /**
+   * Visuel des drapeaux : `reached` = drapeaux validés dans le tour par le joueur local le plus avancé (0 = aucun ; les
+   * `reached` premiers sont levés). Appelé seulement quand la valeur change, et une fois au début de la course.
+   */
+  showFlags?(reached: number): void;
+}
+
+/** Drapeau : point de reprise, validé en roulant dessus au sol. */
+export interface FallFlag {
+  /** Paramètre de la ligne centrale, sur une portion sûre, à 50 m au moins du tremplin suivant. */
+  t: number;
+}
+
+/** Réglage de chute : retour au départ, ou au dernier drapeau. */
+export type FallMode = 'strict' | 'soft';
+
+/** Retour après une chute : départ, drapeau, drapeau après trop de chutes (`mercy`), drapeau car poussé par un autre (`pushed`). */
+export type FallReturn = 'start' | 'flag' | 'mercy' | 'pushed';
 
 /** Obstacle lent et amorti : vitesse (m/s) et direction horizontale unitaire du côté libre, où glissent les karts. */
 export interface SoftObstacle {
@@ -557,6 +596,10 @@ export interface KartControl {
   readonly slowFull?: boolean;
   /** Replacement en cours (s restantes). */
   readonly respawnTime?: number;
+  /** Chute définitive en cours (ajout agent-engine-dev, optionnel) : `respawnTime` compte déjà jusqu'au retour des commandes. */
+  readonly falling?: boolean;
+  /** Protection après une chute (s restantes) : ni collision ni objet subi. */
+  readonly protectTime?: number;
   /** Encore candidat ! : reprend au moins la vitesse `v` (m/s) droit devant. Faux : impossible (replacement, fusée, étoile). */
   resumeSpeed?(v: number): boolean;
   // ── Pouvoirs du lot 6 (ajout agent-ai-gameplay, optionnel ; toujours fournis par physics/Kart). `duration` = 0 : fin. ──
@@ -644,6 +687,9 @@ export interface RacerState {
    */
   displayName?: string;
   displayColor?: string;
+  /** Circuit à règle de chute (ajout agent-engine-dev, optionnel) — chutes dans la course, et drapeaux validés dans le tour (0 = aucun). */
+  falls?: number;
+  flag?: number;
 }
 
 export interface RaceContext {
@@ -669,7 +715,7 @@ export interface RaceContext {
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'fall' | 'flag';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
@@ -683,6 +729,8 @@ export interface GameEvent {
   relais?: RelaisStep;
   /** Mode Conjugaison (ajout agent-engine-dev, optionnel) — étape de la question (`type: 'conjugaison'`, joueur seulement) ; le détail est dans `RaceManager.conjugaison`. */
   conj?: ConjStep;
+  /** `fall` (ajout agent-engine-dev, optionnel) — où le concurrent revient. `flag` : drapeau validé, `count` = son numéro (1 = premier). */
+  fall?: FallReturn;
   /** Texte court pour le HUD (ex. « 49.3 Turbo ! »). */
   label?: string;
   /** Id du racer touché/ciblé si pertinent. */

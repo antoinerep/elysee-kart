@@ -35,6 +35,7 @@ import { getBotShortcuts, shortcutGain, type BotShortcut } from './shortcutPaths
 import { FlightState, GlidePlan, choosePlan, command, flightPolicy, getGlideZones, locate, loopDelta, type GlideZone } from './glidePlan';
 import { glideSpeedMult } from '../physics/glide';
 import { getPersonality, type Personality } from './personality';
+import { getVoidRoad, wrapAngle, type VoidRoad } from './voidRoad';
 
 export interface BotOptions {
   difficulty: Difficulty;
@@ -202,6 +203,22 @@ class BotDriver implements BotBrain {
   /** Contre le mur, nez vers la piste, sans avancer (s) : une pile le bloque. */
   private pinchTimer = 0;
 
+  // Route au-dessus du vide (voidRoad.ts)
+  private vr: VoidRoad | null = null;
+  private readonly voidLevel: A.AiVoidLevel;
+  private readonly voidRng: () => number;
+  /** Erreurs en cours et visées (écart type 1) : ligne, freinage, vitesse de virage, rythme des obstacles. */
+  private readonly voidErr = new Float64Array(4);
+  private readonly voidErrTo = new Float64Array(4);
+  private readonly voidErrIn = new Float64Array(4);
+  private voidYaw = 0;
+  private voidOn = false;
+  /** Obstacle mobile dont le passage est engagé (−1 : aucun), et ligne prise. */
+  private swingGo = -1;
+  private swingLine = 0;
+  /** Temps passé arrêté derrière un kart (s). */
+  private blockTime = 0;
+
   // Objets / signature
   private itemArmed = false;
   private itemDelay = 0;
@@ -226,6 +243,8 @@ class BotDriver implements BotBrain {
     this.scRng = createRng((opts.seed ^ A.AI_SHORTCUT_RNG_SALT) >>> 0);
     this.glideLevel = A.AI_GLIDE_LEVELS[this.profile] ?? A.AI_GLIDE_LEVELS['150cc'];
     this.glideRng = createRng((opts.seed ^ A.AI_GLIDE_RNG_SALT) >>> 0);
+    this.voidLevel = A.AI_VOID_LEVELS[this.profile] ?? A.AI_VOID_LEVELS['150cc'];
+    this.voidRng = createRng((opts.seed ^ A.AI_VOID_RNG_SALT) >>> 0);
     // Départ (A1) : un bon pilote tente la fenêtre turbo, sinon réagit au vert.
     const r = this.rng();
     this.launchAt =
@@ -336,6 +355,14 @@ class BotDriver implements BotBrain {
     }
     const driftMin = (P.DRIFT_TURN_BASE - P.DRIFT_TURN_RANGE) * hm;
 
+    // ── Chute ou replacement sur un circuit sans barrière : tout est oublié, on repart droit ──
+    const vr = (this.vr = getVoidRoad(track));
+    if (vr !== null && (kart.falling || (kart.respawnTime ?? 0) > 0)) {
+      this.restart(inp);
+      this.prevY = pos.y;
+      return;
+    }
+
     // ── Perte de contrôle : on attend, gaz ouvert ; on repart proprement ensuite ──
     if (kart.disabled) {
       inp.steer = 0;
@@ -396,6 +423,15 @@ class BotDriver implements BotBrain {
       return;
     }
     this.zone = null;
+
+    // ── Vide au bord ou tout proche : pilotage à la largeur locale ──
+    if (vr !== null && vr.active[vr.index(s)] === 1) {
+      this.driveVoid(dt, racer, ctx, vr, s, lat, v, hm);
+      this.prevY = pos.y;
+      if (!racer.finished) this.updateItem(dt, racer, ctx, s, fx, fz, rx, rz);
+      return;
+    }
+    this.voidOn = false;
 
     // ── Bruit de trajectoire lissé (erreurs humaines) ──
     this.noiseTimer -= dt;
@@ -629,6 +665,213 @@ class BotDriver implements BotBrain {
         inp.drift = false;
       }
     }
+  }
+
+  /** Après une chute : ni drift, ni raccourci, ni manœuvre en cours ; volant droit, gaz ouvert. */
+  private restart(inp: RacerState['input']): void {
+    inp.steer = 0;
+    inp.throttle = 1;
+    inp.brake = 0;
+    inp.drift = false;
+    this.endDrift();
+    this.sc = null;
+    this.scTake = false;
+    this.steerOut = this.kartSteer = 0;
+    this.stuckTimer = this.wallTimer = this.pinchTimer = this.reverseTime = this.blockTime = 0;
+    this.wedged = this.hasPrevAlpha = this.voidOn = this.wasAir = false;
+    this.avoidOffset = this.seekOffset = 0;
+    this.obsStale = true;
+    this.swingGo = -1;
+    this.voidErr.fill(0);
+  }
+
+  /** Erreurs lentes, tirées dans un flux à part. */
+  private stepVoidErrors(dt: number): void {
+    const rng = this.voidRng;
+    for (let i = 0; i < 4; i++) {
+      this.voidErrIn[i] -= dt;
+      if (this.voidErrIn[i] <= 0) {
+        this.voidErrIn[i] = A.AI_VOID_ERR_MIN + (A.AI_VOID_ERR_MAX - A.AI_VOID_ERR_MIN) * rng();
+        this.voidErrTo[i] = Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+      }
+      this.voidErr[i] = damp(this.voidErr[i], this.voidErrTo[i], A.AI_VOID_ERR_RATE, dt);
+    }
+  }
+
+  /**
+   * Route bordée de vide (docs/circuit-tres-dur.md §5.3) : ligne au centre, un peu de côté là où c'est large ; freinage
+   * pour tout ce qui vient ; élan et axe pour les sauts ; obstacles mobiles lus au temps de course ; en file dans
+   * l'étroit, dépassement au large. Ni drift ni figure. Seules les erreurs du niveau (`AI_VOID_LEVELS`) font tomber.
+   */
+  private driveVoid(dt: number, racer: RacerState, ctx: RaceContext, vr: VoidRoad, s: number, lat: number, v: number, hm: number): void {
+    const kart = racer.kart;
+    const inp = racer.input;
+    const pos = kart.position;
+    const lv = this.voidLevel;
+    const err = this.voidErr;
+    const persona = this.persona;
+    if (this.driftOn) this.endDrift();
+    this.stepVoidErrors(dt);
+    const rate = this.voidOn ? wrapAngle(kart.yaw - this.voidYaw) / dt : 0;
+    this.voidYaw = kart.yaw;
+    this.voidOn = true;
+    this.reverseTime = this.stuckTimer = this.wallTimer = 0;
+    this.hasPrevAlpha = false;
+    this.obsStale = true;
+
+    const i0 = vr.index(s);
+    const half = Math.min(vr.half[i0], vr.halfAt(s + 0.4 * v));
+    const room = Math.max(0, half - P.KART_RADIUS - A.AI_VOID_EDGE);
+    const wide = clamp((half - A.AI_VOID_HALF_NARROW) / (A.AI_VOID_HALF_WIDE - A.AI_VOID_HALF_NARROW), 0, 1);
+    const hole = vr.nextHole(s, A.AI_VOID_JUMP_ALIGN);
+    const effort = this.packEffort;
+
+    // ── Vitesse : freiner pour tous les virages en vue ; ceux d'après un saut ne comptent qu'une fois posé ──
+    const low = P.TURN_RATE_LOW * hm;
+    const high = P.TURN_RATE_HIGH * hm;
+    const vmax = this.vmaxEst;
+    const ease = effort < 0 ? effort * this.packLevel.cornerDrop : 0;
+    const calm = Math.pow(A.AI_VOID_WARY_MULT, Math.max(0, (racer.falls ?? 0) - A.AI_VOID_WARY + 1));
+    let care = calm;
+    const seen = s + v * lv.brake * err[1] * calm;
+    let vs = Infinity;
+    for (let q = 0; q < A.AI_VOID_VIEW; q++) {
+      const i = (i0 + q) % vr.n;
+      const kap = Math.abs(vr.curv[i]);
+      if (kap < 0.012) continue;
+      const w = clamp((vr.half[i] - A.AI_VOID_HALF_NARROW) / (A.AI_VOID_HALF_WIDE - A.AI_VOID_HALF_NARROW), 0, 1);
+      const use = A.AI_VOID_RESERVE_NARROW + (A.AI_VOID_RESERVE_WIDE - A.AI_VOID_RESERVE_NARROW) * w + ease;
+      const vc = ((use * low) / (kap + (use * (low - high)) / vmax)) * (1 + lv.corner * err[2] * calm);
+      const at = s + q * vr.ds;
+      let d = at - seen;
+      if (hole !== null && at > hole.lip) d = Math.max(0, at - hole.lip - v * hole.air) + Math.max(0, hole.foot - seen);
+      const vv = Math.sqrt(vc * vc + 2 * A.AI_VOID_DECEL * Math.max(0, d - 1));
+      if (vv < vs) vs = vv;
+    }
+    const pace = effort >= 0 ? this.level.pace + (1 - this.level.pace) * effort : this.level.pace + effort * this.packLevel.paceDrop;
+    if (!kart.boosting) vs = Math.min(vs, pace * kart.maxSpeed);
+
+    // ── Ligne voulue : centrale dans l'étroit et avant un saut ──
+    let line = hole !== null ? 0 : clamp((this.lineOffset + (persona ? persona.lineBias : 0)) * A.AI_VOID_PERSONAL * wide, -room, room);
+
+    // ── Obstacle mobile : où sera-t-il quand on passera ? Changer de côté, lever le pied, ou s'arrêter devant ──
+    let waiting = false;
+    let swing = false;
+    for (let i = 0; i < vr.swings.length; i++) {
+      const w = vr.swings[i];
+      const ahead = w.s - s;
+      const reach = w.radius + P.KART_RADIUS;
+      if (ahead < -reach || ahead > A.AI_VOID_SWING_VIEW) continue;
+      swing = true;
+      const need = reach + A.AI_VOID_SWING_MARGIN;
+      const edge = vr.halfAt(w.s) - 1;
+      line = 0;
+      // Lancé pour de bon : on ne se ravise plus à mi-chemin.
+      if (this.swingGo === i && ahead < A.AI_VOID_SWING_COMMIT) {
+        line = this.swingLine;
+        break;
+      }
+      this.swingGo = -1;
+      let ok = false;
+      for (let k = 0; k < A.AI_VOID_SWING_PACES.length && !ok; k++) {
+        const f = A.AI_VOID_SWING_PACES[k];
+        // Temps pour l'atteindre en prenant cette allure, reparti de l'arrêt s'il le faut.
+        const to0 = f * Math.min(vs, vmax);
+        const acc = v < to0 ? A.AI_VOID_SWING_ACCEL * this.accelEst : -A.AI_VOID_DECEL;
+        const d = Math.max(0, ahead);
+        const ramp = Math.abs(to0 * to0 - v * v) / (2 * Math.abs(acc));
+        const u = Math.max(3, ramp < d ? to0 : Math.sqrt(Math.max(0, v * v + 2 * acc * d)));
+        const at = ctx.raceTime + (ramp < d ? Math.abs(to0 - v) / Math.abs(acc) + (d - ramp) / Math.max(3, to0) : Math.abs(u - v) / Math.abs(acc)) + lv.timing * err[3] * calm;
+        const span = reach / u;
+        const a = vr.swingAt(w, at - (ahead > 0 ? span : 0));
+        const b = vr.swingAt(w, at);
+        const c = vr.swingAt(w, at + span);
+        const left = Math.min(a, b, c) - need;
+        const right = Math.max(a, b, c) + need;
+        let to: number;
+        if (left > 0 || right < 0) to = 0;
+        else if (left >= -edge && (right > edge || -left < right)) to = left;
+        else if (right <= edge) to = right;
+        else continue;
+        if (Math.abs(to - lat) > 0.6 + 0.22 * Math.max(0, ahead)) continue;
+        ok = true;
+        line = to;
+        if (f < 1) vs = Math.min(vs, to0);
+      }
+      if (ok && ahead < A.AI_VOID_SWING_COMMIT) {
+        this.swingGo = i;
+        this.swingLine = line;
+      }
+      if (!ok && ahead > reach) {
+        vs = Math.min(vs, Math.sqrt(2 * A.AI_VOID_DECEL * Math.max(0, ahead - A.AI_VOID_SWING_STOP)));
+        waiting = true;
+      }
+      break;
+    }
+
+    // ── Rivaux : en file dans l'étroit, dépassement là où c'est large, droit et dégagé ──
+    let blocked = false;
+    if ((kart.protectTime ?? 0) <= 0) {
+      const fx = Math.sin(kart.yaw);
+      const fz = Math.cos(kart.yaw);
+      const gap = A.AI_VOID_FOLLOW_BASE + A.AI_VOID_FOLLOW_TIME * v;
+      let best = Infinity;
+      for (let i = 0; i < ctx.racers.length; i++) {
+        const o = ctx.racers[i];
+        if (o === racer || (o.kart.respawnTime ?? 0) > 0 || (o.kart.protectTime ?? 0) > 0) continue;
+        const dx = o.kart.position.x - pos.x;
+        const dz = o.kart.position.z - pos.z;
+        const along = dx * fx + dz * fz;
+        if (Math.abs(o.kart.position.y - pos.y) > 5 || dx * dx + dz * dz > 900) continue;
+        if (dx * dx + dz * dz < A.AI_VOID_CARE_DIST * A.AI_VOID_CARE_DIST) care = calm * A.AI_VOID_CARE;
+        const side = -dx * fz + dz * fx;
+        if (along < 0.3 || along > gap + 0.5 * v || along >= best || Math.abs(side) > A.AI_VOID_FOLLOW_SIDE) continue;
+        best = along;
+        const vo = Math.max(0, o.kart.speed);
+        const stopped = this.blockTime > A.AI_VOID_BLOCK_TIME;
+        if ((vr.pass[i0] === 1 && v > vo - 1) || stopped) {
+          // Du côté où il reste le plus de place.
+          const him = lat + side;
+          line = clamp(him + (him > 0 ? -A.AI_VOID_PASS_SIDE : A.AI_VOID_PASS_SIDE), -room - 0.3, room + 0.3);
+          if (stopped) vs = Math.min(vs, A.AI_VOID_BLOCK_SPEED);
+        } else {
+          vs = Math.min(vs, Math.max(0, vo + A.AI_VOID_FOLLOW_GAIN * (along - gap)));
+          blocked = vo < 3;
+        }
+      }
+    }
+    if (blocked && v < 3 && !waiting) this.blockTime += dt;
+    else if (this.blockTime > 0) this.blockTime = v > A.AI_VOID_BLOCK_SPEED + 2 ? 0 : this.blockTime - 0.3 * dt;
+
+    // ── Tremplin de vol : même alignement que partout ──
+    if (hole === null && !swing) {
+      const d = this.updateRunUp(s, lat, line, getRacingLine(this.trackRef));
+      if (d < A.AI_GLIDE_APPROACH) line = clamp(this.runUpLat, -room, room);
+    }
+
+    // ── Élan : jamais moins que ce que demande le trou ──
+    if (hole !== null) vs = Math.max(vs, hole.need * (A.AI_VOID_JUMP_SPEED + 0.5 * lv.corner * Math.max(-1.5, err[2]) * care));
+    line += lv.line * v * err[0] * care;
+
+    // ── Volant : la courbe qui arrive, plus la correction du cap et de l'écart ──
+    const soon = s + v * A.AI_VOID_LEAD;
+    vr.pointAt(soon, line, _target);
+    const ax = _target.x;
+    const az = _target.z;
+    vr.pointAt(soon + 1, line, _target);
+    const head = Math.atan2(_target.x - ax, _target.z - az);
+    const off = lat - line;
+    const e = wrapAngle(head + Math.atan2(A.AI_VOID_LINE_GAIN * off, v + 3) - kart.yaw - rate * A.AI_VOID_LEAD);
+    if (Math.abs(e) > 1.2) vs = Math.min(vs, A.AI_VOID_BLOCK_SPEED);
+    const turn = v * vr.curv[vr.index(soon)] + A.AI_VOID_HEAD_GAIN * e;
+    const u = clamp(v / vmax, 0, 1);
+    this.steerOut = clamp(-turn / ((low + (high - low) * u) * clamp(v / P.TURN_FULL_SPEED, 0.3, 1)), -1, 1);
+    this.kartSteer = damp(this.kartSteer, this.steerOut, P.STEER_RESPONSE, dt);
+    inp.steer = this.steerOut;
+    inp.throttle = v > vs || vs <= 0.2 ? 0 : 1;
+    // Jamais de marche arrière : le frein se relâche à l'arrêt.
+    inp.brake = v > vs + 0.8 && v > 0.8 ? 1 : 0;
+    inp.drift = false;
   }
 
   /** Latéral visé sur le tremplin de vol (m), posé par `updateRunUp`. */
@@ -1301,6 +1544,8 @@ class BotDriver implements BotBrain {
         if (opponentsAhead(ctx.racers, racer) === 1) return 1;
         return this.humanJustAhead(racer, ctx) || held > A.AI_GUIDE_HOLD_BACK * (style === 'defense' ? 1.5 : 1) ? 1 : 0;
       case 'coalition': {
+        // Au bord du vide, un boost empêche de freiner : gardé pour une portion sûre.
+        if (this.vr !== null && !this.vr.clearAhead(s, A.AI_VOID_BOOST_CLEAR)) return 0;
         // Raccourci décidé : gardé pour la partie « tracé » de la route (rentable surtout en boost).
         if (tactical && this.scTake && held < A.AI_ITEM_MAX_HOLD * 2) {
           const sc = this.sc;

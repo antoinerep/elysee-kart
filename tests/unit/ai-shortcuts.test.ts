@@ -30,7 +30,7 @@ interface Case {
 const CASES: Case[] = [];
 for (const e of TRACK_REGISTRY) {
   const create = e.create;
-  if (!create) continue;
+  if (!create || e.meta.id === 'marches') continue; // Les Marches du pouvoir : aucun raccourci
   for (const v of trackVariants(e.meta)) CASES.push({ id: e.meta.id, variant: v, make: () => create({ variant: v }) });
 }
 const NORMAL = CASES.filter((c) => c.variant === 'normal');

@@ -309,6 +309,8 @@ export interface ItemBoxRowSpec {
   t: number;
   /** Nombre de boîtes (4–5). Défaut 4. */
   count?: number;
+  /** Demi-largeur de la route à cet endroit (m), si elle n'est pas constante. */
+  halfWidth?: number;
 }
 
 /** Marge (m) entre la boîte extrême d'une rangée et le bord de la route. */
@@ -343,8 +345,8 @@ export function computeItemBoxes(spline: TrackSpline, rows: ItemBoxRowSpec[]): T
   const p = new THREE.Vector3();
   const tan = new THREE.Vector3();
   const right = new THREE.Vector3();
-  const half = Math.max(0, spline.roadHalfWidth - ITEM_BOX_EDGE_MARGIN);
   for (const row of rows) {
+    const half = Math.max(0, (row.halfWidth ?? spline.roadHalfWidth) - ITEM_BOX_EDGE_MARGIN);
     const count = Math.max(1, Math.round(row.count ?? 4));
     const s = (((row.t % 1) + 1) % 1) * spline.length;
     spline.frameAt(s, p, tan, right);
@@ -442,7 +444,7 @@ export class TrackSpline {
 
   private memo = 0;
   private readonly window = 48;
-  private readonly localAcceptSq: number;
+  private localAcceptSq: number;
   // Résultat de `locate` (scratch)
   private segA = 0;
   private segF = 0;
@@ -504,6 +506,14 @@ export class TrackSpline {
       this.tz[i] = dz / h;
       this.grade[i] = (this.py[b] - this.py[a]) / h;
     }
+  }
+
+  /**
+   * Circuit aux portions proches (épingles serrées) : la recherche locale n'est crue qu'à moins de `r` m de l'axe, sinon tout
+   * le tracé est revu. `r` = la moitié de l'écart entre portions garantit la bonne portion.
+   */
+  trustWithin(r: number): void {
+    this.localAcceptSq = r * r;
   }
 
   /** Ramène une différence d'abscisse dans [-L/2, L/2). */
@@ -855,6 +865,14 @@ export class TrackSpline {
     if (absLat >= W + this.embankmentWidth) return this.groundY;
     const k = (absLat - W) / this.embankmentWidth;
     return h + (this.groundY - h) * k;
+  }
+
+  /** Abscisse (m) et latéral signé trouvés par la dernière requête (`project`, `sampleGround`, `lateralOf`), sans recalcul. */
+  get lastS(): number {
+    return (this.segA + this.segF) * this.ds;
+  }
+  get lastLateral(): number {
+    return this.locLat;
   }
 
   /** Latéral signé de (x,z) (m). */

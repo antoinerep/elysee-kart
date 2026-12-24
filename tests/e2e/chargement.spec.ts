@@ -5,7 +5,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const Q = '?mobile=0&alademande=1';
-const CITY = /assets\/(lyon|hambourg|monistrol|lille|paris|rome|berlin|marseille|bruxelles|londres|venise|repas|chambre|caventou|stadtpark)-/;
+const CITY = /assets\/(lyon|hambourg|monistrol|lille|paris|rome|berlin|marseille|bruxelles|londres|venise|repas|chambre|caventou|stadtpark|marches)-/;
 
 function watch(page: Page): { files: string[]; errors: string[] } {
   const w = { files: [] as string[], errors: [] as string[] };

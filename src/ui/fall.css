@@ -1,0 +1,32 @@
+/* Règle de chute : voile, fermeture de la course, signatures coupées, pastille et réglage du menu. */
+.hud-fall-veil { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: #a9b9cb; }
+.hud-fall-close { margin-top: 4px; padding: 2px 10px; border-radius: 8px; background: rgba(16, 19, 42, 0.72); color: #ffd23f; font: 800 15px/1.3 system-ui, sans-serif; }
+.hud-fall-close.hidden { display: none; }
+.hud-race.no-sig .hud-sig { display: none !important; }
+#hud:has(> .hud-race.no-sig) .mk-sig { display: none; }
+
+.fall-row.hidden { display: none; }
+/* Réglage de chute : à côté des tours, pour que l'écran tienne sans défiler. */
+.menu-box:has(> .fall-row:not(.hidden)) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; }
+.menu-box:has(> .fall-row:not(.hidden)) > * { flex: 0 0 100%; box-sizing: border-box; }
+.menu-box:has(> .fall-row:not(.hidden)) > :is(.laps-row, .relais-laps-row, .fall-row) { flex: 0 0 auto; gap: 8px; }
+.menu-box:has(> .fall-row:not(.hidden)) > :is(.laps-row, .relais-laps-row, .fall-row) > * { font-size: 15px; }
+.menu-box:has(> .fall-row:not(.hidden)) .diff-btn { padding-inline: 10px; }
+.menu-box:has(> .fall-row:not(.hidden)) > .go-btn { flex: 0 0 auto; margin-inline: max(0px, 50% - 150px); }
+.track-hard { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 3px -4px 0; align-self: center; padding: 1px 4px; border-radius: 7px; background: #10132a; border: 1px solid #fff; font: 800 10.5px/1.3 system-ui, sans-serif; white-space: nowrap; }
+.track-hard svg { flex: none; width: 16px; height: 7px; fill: #fff; }
+@media (max-height: 500px) {
+  .track-hard { gap: 2px; padding: 0 2px; margin: 1px -2px 0; font-size: 8px; letter-spacing: -0.04em; }
+  .track-hard svg { width: 11px; height: 5px; }
+}
+/* Téléphone : même ligne que le bouton de départ. */
+@media (max-height: 500px) {
+  #hud .menu-box:has(> .fall-row:not(.hidden)) > .go-btn { margin-inline: 0; }
+  .menu-box:has(> .fall-row:not(.hidden)) > .fall-row { order: 2; }
+  .menu-box:has(> .fall-row:not(.hidden)) > .go-btn { order: 3; }
+  .menu-box:has(> .fall-row:not(.hidden)) .fall-row > * { font-size: 13px; }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  .menu-box:has(> .fall-row:not(.hidden)) > .variant-row { flex: 0 0 auto; }
+  .menu-box:has(> .fall-row:not(.hidden)) > .diff-row:is(.variant-row, .laps-row, .relais-laps-row, .fall-row) { gap: 5px; }
+}

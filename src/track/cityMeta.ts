@@ -13,6 +13,12 @@ export interface TrackMeta {
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
   /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`, `'couronnement'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
+  /** Pastille « Très difficile » sur la carte du menu (ajout agent-engine-dev). */
+  veryHard?: true;
+  /** Le circuit a une règle de chute (`TrackData.fall`) : le menu montre le réglage « En cas de chute » (ajout agent-engine-dev). */
+  fall?: true;
+  /** Course simple, contre-la-montre et Coalitions seulement : ni salon en ligne, ni tirage au hasard, ni Relais, ni Conjugaison (`Menus.reserved`, `main.ts`). */
+  raceOnly?: true;
 }
 
 export const CITY_METAS: TrackMeta[] = [
@@ -31,6 +37,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7', variants: ['noel'] },
   { id: 'caventou', name: 'Caventou', city: 'Lille-Sud', country: 'FR', milestone: 'M7' },
   { id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg', country: 'DE', milestone: 'M7' },
+  { id: 'marches', name: 'Les Marches du pouvoir', city: 'Le Sommet', country: 'FR', milestone: 'M7', veryHard: true, fall: true, raceOnly: true },
 ];
 
 export function cityMeta(id: string): TrackMeta {

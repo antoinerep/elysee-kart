@@ -3,7 +3,8 @@
  * → sélection du circuit (registre ; non livrés = « Bientôt », grisés) + difficulté (Détente 50cc / Campagne 100cc / Présidentielle 150cc / Élysée 200cc) + tours → course.
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
-import type { CharacterDef, Difficulty, TeamChoice, TrackVariantId } from '../core/types';
+import type { CharacterDef, Difficulty, FallMode, TeamChoice, TrackVariantId } from '../core/types';
+import { FALL_MODES, loadFallMode, saveFallMode } from '../core/fallMode';
 import { RELAIS_LAP_CHOICES, RELAIS_LAPS_DEFAULT } from '../physics/tuning';
 import { RELAIS_TEXTS } from './relaisTexts';
 import { campOf, duoAllied, resolveChoice, TEAM_CHOICES } from '../core/teams';
@@ -65,6 +66,12 @@ export interface MenuTrack {
   milestone: string;
   /** Variantes proposées (agent-track-artist) : Normal, Miroir, spéciale… Absent ou ≤ 1 → pas de sélecteur. */
   variants?: { id: TrackVariantId; label: string }[];
+  /** Règle de chute : le réglage « En cas de chute » est proposé. */
+  fall?: boolean;
+  /** Pastille « Très difficile ». */
+  veryHard?: boolean;
+  /** Ni Relais ni Conjugaison (`TrackMeta.raceOnly`) : circuit grisé dans ces modes. */
+  raceOnly?: boolean;
 }
 
 /** Variantes (agent-track-artist) — variante mémorisée par circuit (localStorage, JSON { circuit: variante }). */
@@ -96,6 +103,8 @@ export interface MenuSelection {
   ghost?: TimeTrialGhostChoice;
   /** Mode Bataille « Débat télévisé » (src/battle) : arène, ballons ; circuit et tours ignorés. */
   mode?: 'race' | 'battle' | 'teams' | 'relais' | 'conjugaison'; // relais : `characterId2` = second pilote, même à un joueur
+  /** Circuit à règle de chute : retour au départ ou au dernier drapeau. */
+  fall?: FallMode;
   /** Conjugaison : niveau des questions. */
   level?: ConjLevel;
   /** Coalitions : camp choisi (`'auto'` = « Peu importe ») ; sans effet pour un pilote à camp imposé. */
@@ -184,6 +193,10 @@ const VARIANT_ROW = 4;
 /** Conjugaison : lignes « Niveau » (juste après le circuit) et « Lire la question » (avant le bouton). */
 const LEVEL_ROW = 5;
 const READ_ROW = 6;
+/** Règle de chute : ligne « En cas de chute », entre les tours et le bouton. */
+const FALL_ROW = 7;
+/** Trois petits pics : la difficulté se lit aussi sans la couleur ni le texte. */
+const PEAKS = '<svg viewBox="0 0 21 9" aria-hidden="true"><path d="M0 9 3.5 1 7 9ZM7 9 10.5 1 14 9ZM14 9 17.5 1 21 9Z"/></svg>';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -297,6 +310,7 @@ export class Menus {
   private battleRow = 0;
   private ghostSel = 0;
   private ghostRow: HTMLElement | null = null;
+  private fallRow: HTMLElement | null = null;
   private readonly ghostButtons: HTMLElement[] = [];
 
   onStart: ((sel: MenuSelection) => void) | null = null;
@@ -664,7 +678,7 @@ export class Menus {
     tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(8, Math.ceil(tracks.length / 2)))));
     tracks.forEach((tr, i) => {
       const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
-      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${
+      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${tr.veryHard ? `<div class="track-hard">${PEAKS}${t('menu.veryHard')}</div>` : ''}${
         tr.available ? '<div class="track-rec"></div>' : `<div class="track-soon">${t('menu.soon', { m: tr.milestone })}</div>`
       }`;
       // Choisir une ville ne lance jamais la course (variante, difficulté et tours restent à régler) : seul le bouton
@@ -742,6 +756,19 @@ export class Menus {
       this.relaisLapButtons.push(b);
     });
     this.selectRelaisLaps(this.relaisLapSel);
+    this.fallRow = el('div', 'diff-row fall-row hidden', tbox, `<span>${t('menu.fall')}</span>`);
+    this.fallRow.dataset.testid = 'fall-row';
+    for (const m of FALL_MODES) {
+      const b = el('div', 'diff-btn fall-btn', this.fallRow, m === 'strict' ? t('menu.fallStart') : t('menu.fallFlag'));
+      b.dataset.fall = m;
+      const pick = (): void => {
+        this.trackRow = FALL_ROW;
+        this.selectFall(m);
+        this.refreshTrackRows();
+      };
+      b.addEventListener('click', pick);
+      onPress(b, pick);
+    }
     this.ghostRow = el('div', 'diff-row ghost-row hidden', tbox, `<span>${t('ui.ghost')}</span>`);
     GHOST_CHOICES.forEach((g, i) => {
       const b = el('div', 'diff-btn ghost-btn', this.ghostRow as HTMLElement, g.label);
@@ -782,6 +809,7 @@ export class Menus {
       difficulty: DIFFICULTIES[this.diffSel],
       laps: this.relaisMode ? RELAIS_LAP_CHOICES[this.relaisLapSel] : (LAP_CHOICES[this.lapSel] ?? 3),
       players: this.players,
+      ...(this.hasFall() ? { fall: loadFallMode(DIFFICULTIES[this.diffSel]) } : {}),
       ...(this.ttMode ? { timeTrial: true, ghost: GHOST_CHOICES[this.ghostSel]?.id ?? 'lap' } : {}),
       ...(this.battleMode ? { mode: 'battle' as const } : {}),
       ...(this.teamMode ? { mode: 'teams' as const, ...(this.players > 1 && this.p1Char >= 0 ? { team: this.teamSel1, team2: this.teamSel } : { team: this.teamSel }) } : {}),
@@ -955,6 +983,9 @@ export class Menus {
         else if (this.navVariant(a)) {
           /* ligne « Variante » (agent-track-artist) */
         }
+        else if (this.navFall(a)) {
+          /* ligne « En cas de chute » */
+        }
         else if (this.ttMode && (a === 'up' || a === 'down')) this.trackRow = a === 'up' ? (this.trackRow === 3 ? 1 : 0) : this.trackRow === 0 ? 1 : 3;
         else if (this.ttMode && this.trackRow === 1 && (a === 'left' || a === 'right'))
           this.selectGhost((this.ghostSel + (a === 'left' ? GHOST_CHOICES.length - 1 : 1)) % GHOST_CHOICES.length);
@@ -1010,7 +1041,7 @@ export class Menus {
 
   private launch(): void {
     const t = this.tracks[this.trackSel];
-    if (!t || !t.available || this.tooShort(t.id)) {
+    if (!t || !t.available || this.unfit(t.id)) {
       this.trackCards[this.trackSel]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
       return;
     }
@@ -1106,10 +1137,20 @@ export class Menus {
     return this.conjMode && CONJ_TRACKS_TOO_SHORT[conjGroup(this.level)].includes(id);
   }
 
-  /** Circuit devenu trop court pour le niveau : on montre le premier qui convient. */
+  /** Circuit réservé à la course simple (`TrackMeta.raceOnly`), alors qu'on prépare un Relais ou une Conjugaison. */
+  private reserved(id: string): boolean {
+    return (this.conjMode || this.relaisMode) && !!this.tracks.find((x) => x.id === id)?.raceOnly;
+  }
+
+  /** Circuit grisé dans le mode choisi. */
+  private unfit(id: string): boolean {
+    return this.tooShort(id) || this.reserved(id);
+  }
+
+  /** Circuit trop court pour le niveau, ou réservé à la course simple : on montre le premier qui convient. */
   private leaveShortTrack(): void {
     const id = this.tracks[this.trackSel]?.id;
-    const next = id !== undefined && this.tooShort(id) ? this.tracks.findIndex((x) => x.available && !this.tooShort(x.id)) : -1;
+    const next = id !== undefined && this.unfit(id) ? this.tracks.findIndex((x) => x.available && !this.unfit(x.id)) : -1;
     this.selectTrack(next >= 0 ? next : this.trackSel);
   }
 
@@ -1144,13 +1185,13 @@ export class Menus {
     this.readButton.classList.toggle('selected', this.readOn);
     this.readButton.classList.toggle('hidden', !this.canRead?.());
     this.conjNote.classList.toggle('hidden', !on);
-    this.tracks.forEach((tr, i) => this.trackCards[i].classList.toggle('short', this.tooShort(tr.id)));
+    this.tracks.forEach((tr, i) => this.trackCards[i].classList.toggle('short', this.unfit(tr.id)));
     const tr = this.tracks[this.trackSel];
-    this.goButton.disabled = !tr?.available || this.tooShort(tr.id);
+    this.goButton.disabled = !tr?.available || this.unfit(tr.id);
     if (!on) return;
     const record = loadConj().records[this.level];
     const faster = this.diffSel > DIFFICULTIES.indexOf(CONJ_DIFFICULTY[this.level]);
-    this.conjNote.textContent = tr && this.tooShort(tr.id) ? CONJ_TEXTS.shortNote : faster ? CONJ_TEXTS.faster : record ? recordText(record) : '';
+    this.conjNote.textContent = tr && this.reserved(tr.id) ? t('menu.raceOnly') : tr && this.tooShort(tr.id) ? CONJ_TEXTS.shortNote : faster ? CONJ_TEXTS.faster : record ? recordText(record) : '';
   }
 
   /** Course, contre-la-montre, Coalitions, Relais ou Conjugaison → choix du pilote. */
@@ -1161,7 +1202,7 @@ export class Menus {
     this.teamMode = mode === 'teams';
     this.relaisMode = mode === 'relais';
     this.setConjMode(mode === 'conjugaison');
-    if (this.conjMode) this.leaveShortTrack();
+    if (this.conjMode || this.relaisMode) this.leaveShortTrack();
     this.teamSel = this.teamSel1 = 'auto';
     this.setPlayers(players);
     this.show('character');
@@ -1223,6 +1264,7 @@ export class Menus {
     const ok = (id: string | undefined): boolean => this.characters.some((c) => c.id === id && c.unlocked);
     if (!ok(l.characterId) || ((l.players > 1 || l.mode === 'relais') && !ok(l.characterId2))) return null;
     if (l.mode !== 'battle' && !this.tracks.some((t) => t.id === l.trackId && t.available)) return null;
+    if ((l.mode === 'relais' || l.mode === 'conjugaison') && this.tracks.some((t) => t.id === l.trackId && t.raceOnly)) return null;
     if (l.mode === 'conjugaison' && (!l.level || CONJ_TRACKS_TOO_SHORT[conjGroup(l.level)].includes(l.trackId))) return null;
     return l;
   }
@@ -1320,6 +1362,7 @@ export class Menus {
     this.trackCards.forEach((c, j) => c.classList.toggle('selected', j === i));
     this.refreshConj();
     this.refreshVariants();
+    this.refreshFall();
     if (this.screen === 'track') this.onTrackChange?.(this.tracks[i]?.id ?? '');
   }
 
@@ -1400,8 +1443,43 @@ export class Menus {
     return true;
   }
 
+  /** Le réglage de chute se choisit ici : circuit concerné, hors contre-la-montre (toujours strict) et Conjugaison. */
+  private hasFall(): boolean {
+    const t = this.tracks[this.trackSel];
+    return !!t?.available && t.fall === true && !this.ttMode && !this.conjMode;
+  }
+
+  private selectFall(m: FallMode): void {
+    saveFallMode(DIFFICULTIES[this.diffSel], m);
+    this.refreshFall();
+  }
+
+  /** Choix de la cylindrée montrée : défaut doux en 50cc, strict ailleurs. */
+  private refreshFall(): void {
+    const row = this.fallRow;
+    if (!row) return;
+    const on = this.hasFall();
+    row.classList.toggle('hidden', !on);
+    if (!on && this.trackRow === FALL_ROW) this.trackRow = 2;
+    const cur = loadFallMode(DIFFICULTIES[this.diffSel]);
+    row.querySelectorAll<HTMLElement>('.fall-btn').forEach((b) => b.classList.toggle('selected', b.dataset.fall === cur));
+  }
+
+  /** Ligne « En cas de chute », entre les tours et le bouton. true = action consommée. */
+  private navFall(a: MenuAction): boolean {
+    if (!this.hasFall()) return false;
+    if ((this.trackRow === 2 && a === 'down') || (this.trackRow === 3 && a === 'up')) this.trackRow = FALL_ROW;
+    else if (this.trackRow !== FALL_ROW) return false;
+    else if (a === 'up') this.trackRow = 2;
+    else if (a === 'down') this.trackRow = 3;
+    else if (a === 'left' || a === 'right') this.selectFall(a === 'left' ? 'strict' : 'soft');
+    else return false;
+    return true;
+  }
+
   private selectDiff(i: number): void {
     this.diffSel = i;
+    this.refreshFall();
     this.diffButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
     this.refreshTrackRecords();
     if (this.conjMode) {
@@ -1497,7 +1575,7 @@ export class Menus {
       if (!box) return;
       if (this.teamMode || this.relaisMode || this.conjMode) {
         // Coalitions, Relais : aucun record. Conjugaison : un record par niveau, pas par circuit.
-        box.textContent = this.tooShort(tr.id) ? CONJ_TEXTS.short : '';
+        box.textContent = this.reserved(tr.id) ? t('menu.raceOnly') : this.tooShort(tr.id) ? CONJ_TEXTS.short : '';
         return;
       }
       const key = recordTrackKey(tr.id, this.variantOf(tr)); // records séparés par variante (agent-track-artist)
@@ -1683,6 +1761,7 @@ export class Menus {
     this.trackScreen.querySelector('.laps-row')?.classList.toggle('hidden', tt || this.relaisMode);
     this.trackScreen.querySelector('.relais-laps-row')?.classList.toggle('hidden', !this.relaisMode);
     this.ghostRow?.classList.toggle('hidden', !tt);
+    this.refreshFall();
     const h = this.trackScreen.querySelector('h2');
     if (h) h.textContent = tt ? t('menu.pickTrackTt') : this.teamMode ? (this.players > 1 ? TEAM_TEXTS.duoTrack : TEAM_TEXTS.trackTitle) : t('menu.pickTrack');
     if (h && this.relaisMode) h.textContent = this.players > 1 ? RELAIS_TEXTS.trackDuo : RELAIS_TEXTS.track;
@@ -1708,5 +1787,6 @@ export class Menus {
     this.variantRow?.classList.toggle('row-active', this.trackRow === VARIANT_ROW);
     this.levelRow?.classList.toggle('row-active', this.trackRow === LEVEL_ROW);
     this.readButton.classList.toggle('row-active', this.trackRow === READ_ROW);
+    this.fallRow?.classList.toggle('row-active', this.trackRow === FALL_ROW);
   }
 }

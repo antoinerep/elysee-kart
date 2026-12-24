@@ -260,6 +260,9 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   load: () => e.load(),
   // Variantes (agent-track-artist) : Normal, Miroir + variante spéciale de la ville.
   variants: trackVariants(e.meta).map((v) => ({ id: v, label: variantName(v, VARIANT_LABELS[v]) })),
+  fall: e.meta.fall,
+  veryHard: e.meta.veryHard,
+  raceOnly: e.meta.raceOnly,
 }));
 
 const game = new Game(app, hudRoot, { tracks, kit, hazards });
@@ -275,7 +278,7 @@ let lobby: LobbyUI | null = null;
 const analyticsUi = setupAnalytics(game, { mobile: mobile.enabled });
 const lobbyChunk = lazy(async () => {
   const { LobbyUI } = await import('./net/LobbyUI');
-  lobby = new LobbyUI(hudRoot, game, tracks);
+  lobby = new LobbyUI(hudRoot, game, tracks.filter((x) => !x.raceOnly)); // liste, annonces et tirage au hasard
   analyticsUi.watchLobby(lobby); // avant joinFromUrl (événement online_join)
   return lobby;
 });

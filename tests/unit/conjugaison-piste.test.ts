@@ -36,7 +36,7 @@ interface Built {
 const built: Built[] = [];
 beforeAll(() => {
   for (const e of TRACK_REGISTRY)
-    if (e.create) for (const v of trackVariants(e.meta)) built.push({ id: e.meta.id, variant: v, track: e.create({ variant: v }) });
+    if (e.create && !e.meta.raceOnly) for (const v of trackVariants(e.meta)) built.push({ id: e.meta.id, variant: v, track: e.create({ variant: v }) });
   for (const b of built) b.track.setRoadHazards?.(false); // comme RaceManager en Conjugaison
 }, 300_000);
 const trackOf = (id: string): TrackData => (built.find((b) => b.id === id && b.variant === 'normal') as Built).track;

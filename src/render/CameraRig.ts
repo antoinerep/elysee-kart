@@ -13,6 +13,7 @@ const _desired = new THREE.Vector3();
 const _look = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
+const _held = new THREE.Vector3();
 
 function damp(current: number, target: number, rate: number, dt: number): number {
   return target + (current - target) * Math.exp(-rate * dt);
@@ -62,6 +63,7 @@ export class CameraRig {
   private lastFails = 0;
   private lastHits = 0;
   private lastBumps = 0;
+  private lastReturns = 0;
   private initialized = false;
   private tailgate = false;
   /** 0..1 : mélange lissé de la remontée « kart collé derrière » (lu par les tests). */
@@ -111,6 +113,7 @@ export class CameraRig {
     this.lastFails = kart.trickFailCount;
     this.lastHits = kart.hitCount;
     this.lastBumps = kart.bumpCount;
+    this.lastReturns = kart.returnCount;
     this.trauma = 0;
     this.tailgate = false;
     this.tailgateBlend = 0;
@@ -139,6 +142,16 @@ export class CameraRig {
     if (kart.trickFailCount !== this.lastFails) {
       this.lastFails = kart.trickFailCount;
       this.addShake(T.SHAKE_LANDING);
+    }
+
+    // Chute : la caméra suit au plus FALL_VEIL_DEPTH m de descente ; à la dépose (sous le voile), elle repart derrière le kart.
+    if (kart.falling && kartPos.y < kart.fallEdgeY - T.FALL_VEIL_DEPTH) {
+      kartPos = _held.copy(kartPos);
+      kartPos.y = kart.fallEdgeY - T.FALL_VEIL_DEPTH;
+    }
+    if (kart.returnCount !== this.lastReturns) {
+      this.lastReturns = kart.returnCount;
+      this.initialized = false;
     }
 
     if (!this.initialized) this.camYaw = kartYaw;

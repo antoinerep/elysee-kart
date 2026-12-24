@@ -156,4 +156,9 @@ export default {
   'hud.recordShort': 'record',
   'hud.glLost': 'The display stopped: your device is low on memory. Back in a moment…',
   'hud.glReload': 'Reload the game',
+  'hud.fallStart': 'Back to the start!',
+  'hud.fallFlag': 'Back to the flag',
+  'hud.fallMercy': 'The opposition shows mercy: back to the flag.',
+  'hud.flagReached': 'Flag reached',
+  'hud.fallClose': 'Polls close in {n} s',
 } satisfies Record<keyof typeof fr, string>;

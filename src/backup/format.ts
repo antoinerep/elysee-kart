@@ -58,6 +58,7 @@ export const SETTING_KEYS: readonly string[] = [
   'elysee-kart.laps',
   'elysee-kart.relais-laps',
   'elysee-kart.variants',
+  'elysee-kart.fall',
   'elysee-kart.net.emotes',
   CONJ_STORAGE_KEY,
 ];

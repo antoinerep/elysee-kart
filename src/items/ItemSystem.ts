@@ -365,7 +365,7 @@ class ItemSystem implements ItemSystemApi {
     }
 
     const usePressed = r.input.useItem && !fx.prevUse;
-    const sigPressed = !!r.input.useSignature && !fx.prevSig;
+    const sigPressed = !!r.input.useSignature && !fx.prevSig && this.ctx.track.signatures !== false;
     fx.prevUse = r.input.useItem;
     fx.prevSig = !!r.input.useSignature;
 
@@ -377,7 +377,7 @@ class ItemSystem implements ItemSystemApi {
       r.rouletteTime = Math.max(0, r.rouletteTime - dt);
       if (r.rouletteTime === 0) {
         if (this.revolution.draw(r, this.ctx.racers.indexOf(r))) this.giveItem(r, fx, 'revolution');
-        else this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble));
+        else this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble, this.ctx.track.allowedItems));
       }
     }
     if (!racing || r.finished) return;
@@ -409,8 +409,9 @@ class ItemSystem implements ItemSystemApi {
     }
   }
 
-  /** Fusée, étoile ou cage en cours, fusée ou cage tout juste finie : rien ne touche ce kart. */
+  /** Fusée, étoile ou cage en cours, fusée ou cage tout juste finie, ou retour de chute : rien ne touche ce kart. */
   private untouchable(r: RacerState): boolean {
+    if ((r.kart.protectTime ?? 0) > 0) return true;
     const fx = this.fx[this.ctx.racers.indexOf(r)];
     return (r.kart.rocketTime ?? 0) > 0 || (r.kart.starTime ?? 0) > 0 || (!!fx && fx.rocketGuard > 0) || this.suitcase.safe(r);
   }
@@ -480,7 +481,7 @@ class ItemSystem implements ItemSystemApi {
     if (r.item !== null || r.rouletteTime > 0) return false;
     const n = this.ctx.racers.length;
     const rank = Math.min(n, r.rank + I.SIG_TOURNEE_RANKS);
-    this.giveItem(r, this.fx[this.ctx.racers.indexOf(r)], rollItem(rank, this.ctx.raceTime, true, this.rng(), this.gapToLeader(r), n, true, true));
+    this.giveItem(r, this.fx[this.ctx.racers.indexOf(r)], rollItem(rank, this.ctx.raceTime, true, this.rng(), this.gapToLeader(r), n, true, true, this.ctx.noGamble, this.ctx.track.allowedItems));
     return true;
   }
 
@@ -1143,7 +1144,7 @@ class ItemSystem implements ItemSystemApi {
    * Coalitions : le coup d'un allié est ignoré avant tout cela, sans rien consommer.
    */
   private guard(target: RacerState, sourceId: number, trap: boolean, blast: boolean): number {
-    if (alliedIds(this.ctx.racers, sourceId, target.id)) return HIT_IGNORED;
+    if (alliedIds(this.ctx.racers, sourceId, target.id) || (target.kart.protectTime ?? 0) > 0) return HIT_IGNORED;
     const tfx = this.fx[this.ctx.racers.indexOf(target)];
     if (this.untouchable(target)) {
       if (trap || blast) return HIT_IGNORED;
@@ -1642,7 +1643,7 @@ class ItemSystem implements ItemSystemApi {
     const racers = this.ctx.racers;
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
-      if ((r.id === p.ownerId && ownerGrace) || alliedIds(racers, p.ownerId, r.id)) continue; // un tir traverse les alliés
+      if ((r.id === p.ownerId && ownerGrace) || alliedIds(racers, p.ownerId, r.id) || (r.kart.protectTime ?? 0) > 0) continue; // un tir traverse les alliés
       const kp = r.kart.position;
       const dx = kp.x - p.x;
       const dz = kp.z - p.z;

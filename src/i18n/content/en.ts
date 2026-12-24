@@ -260,6 +260,10 @@ export const content: Content = {
       city: 'in Hamburg’s Stadtpark',
       zones: ['on Ohlsdorfer Straße', 'on the cobbles of the Linnering', 'under the beech trees', 'outside the planetarium', 'on the park’s grand avenue', 'under the beech trees', 'on Ulmenstraße', 'on Ohlsdorfer Straße'],
     },
+    marches: {
+      city: 'on the Steps of Power',
+      zones: ['at the foot of the steps', 'on the climb', 'on the edge of the void', 'at the summit', 'under a parachute', 'on the slide', 'at the foot of the steps'],
+    },
   },
   shortcuts: {
     "Chemin de l'épingle": 'Hairpin Lane',

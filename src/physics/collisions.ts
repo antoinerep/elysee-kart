@@ -27,6 +27,23 @@ export interface CollidableKart {
   readonly cageSafe?: boolean;
   /** Mode Coalitions : deux alliés se séparent sans rebond ni perte de vitesse. */
   readonly team?: TeamId;
+  /** Protection après une chute (s) : aucun choc, ni kart ni obstacle. */
+  readonly protectTime?: number;
+  /** Chute imputée à un autre pendant ce temps (s) : posé ici sur le kart percuté. */
+  pushedTime?: number;
+  /** Route étroite : part de la poussée latérale qui reste (1 = normale), mesurée par rapport au sens de la piste. */
+  readonly bumpLateralMult?: number;
+  readonly trackTangent?: { x: number; z: number };
+}
+
+/** Route étroite : rend une part de la poussée latérale reçue depuis la vitesse (vx, vz) d'avant le choc. */
+function softenLateral(k: CollidableKart, vx: number, vz: number): void {
+  const m = k.bumpLateralMult ?? 1;
+  const t = k.trackTangent;
+  if (m >= 1 || !t) return;
+  const lat = ((k.velocity.x - vx) * -t.z + (k.velocity.z - vz) * t.x) * (1 - m);
+  k.velocity.x -= -t.z * lat;
+  k.velocity.z -= t.x * lat;
 }
 
 /**
@@ -39,10 +56,10 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
   let contacts = 0;
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i];
-    if (a.respawnTime > 0) continue;
+    if (a.respawnTime > 0 || (a.protectTime ?? 0) > 0) continue;
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
-      if (b.respawnTime > 0 || a.untouchable || b.untouchable || a.aloft || b.aloft) continue;
+      if (b.respawnTime > 0 || (b.protectTime ?? 0) > 0 || a.untouchable || b.untouchable || a.aloft || b.aloft) continue;
       const dx = b.position.x - a.position.x;
       const dz = b.position.z - a.position.z;
       const d2 = dx * dx + dz * dz;
@@ -73,7 +90,16 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
       if (a.team !== undefined && a.team === b.team) continue;
       // Impulsion (seulement si les karts se rapprochent).
       const vrel = (b.velocity.x - a.velocity.x) * nx + (b.velocity.z - a.velocity.z) * nz;
+      const ax = a.velocity.x;
+      const az = a.velocity.z;
+      const bx = b.velocity.x;
+      const bz = b.velocity.z;
       if (vrel < 0) {
+        // Poussé : celui vers qui l'autre fonçait au moins autant que lui-même.
+        const toB = ax * nx + az * nz;
+        const toA = -(bx * nx + bz * nz);
+        if (toA >= toB) a.pushedTime = T.FALL_BLAME_TIME;
+        if (toB >= toA) b.pushedTime = T.FALL_BLAME_TIME;
         const jImp = (-(1 + T.KART_BUMP_RESTITUTION) * vrel) / imSum;
         a.velocity.x -= nx * jImp * ima;
         a.velocity.z -= nz * jImp * ima;
@@ -93,6 +119,8 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
       a.velocity.z -= nz * push * (ima / imSum) * 2;
       b.velocity.x += nx * push * (imb / imSum) * 2;
       b.velocity.z += nz * push * (imb / imSum) * 2;
+      softenLateral(a, ax, az);
+      softenLateral(b, bx, bz);
     }
   }
   return contacts;
@@ -136,7 +164,7 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
   let contacts = 0;
   for (let i = 0; i < karts.length; i++) {
     const k = karts[i];
-    if (k.respawnTime > 0 || (k.rocketTime ?? 0) > 0 || k.cageSafe) continue;
+    if (k.respawnTime > 0 || (k.protectTime ?? 0) > 0 || (k.rocketTime ?? 0) > 0 || k.cageSafe) continue;
     for (let j = 0; j < obstacles.length; j++) {
       const o = obstacles[j];
       const rr = o.radius + T.KART_COLLISION_RADIUS;

@@ -34,6 +34,7 @@ import { type PadButtons } from '../core/padLabels';
 import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
 import { DazzleVeil } from './DazzleVeil';
+import { FallHud, fallText } from './FallHud';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
@@ -228,6 +229,9 @@ export class Hud {
   readonly powers: PowerHud;
   /** Selfie-flash subi : voile blanc de cette vue. */
   private readonly veil: DazzleVeil;
+  private readonly fall: FallHud;
+  /** Objets que la roulette fait défiler (ceux du circuit). */
+  private rollKinds: readonly ItemKind[] = ITEM_KINDS;
   private readonly ranking: HTMLElement;
   private readonly rankRows: HTMLElement[] = [];
   private readonly results: HTMLElement;
@@ -369,6 +373,7 @@ export class Hud {
     for (let i = 0; i < 3; i++) this.lightEls.push(el('i', '', this.lights));
 
     this.veil = new DazzleVeil(layer);
+    this.fall = new FallHud(layer, tl);
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
     this.root = root;
@@ -812,6 +817,8 @@ export class Hud {
       if (this.resultsOnline === 'off') this.resultsButtons[0].textContent = this.replayLabel;
     }
     this.bindConj(race);
+    this.raceLayer.classList.toggle('no-sig', race.track.signatures === false);
+    this.rollKinds = race.track.allowedItems ?? ITEM_KINDS;
     this.relais?.bind(race, crewed);
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
     this.teamNotices.bind(race, this.pid);
@@ -1013,6 +1020,12 @@ export class Hud {
       case 'lap':
         if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff');
         break;
+      case 'fall':
+        if (e.racerId === this.pid && e.fall) this.popup(fallText(e.fall), '#ffffff', T.FALL_FLAG_TIME);
+        break;
+      case 'flag':
+        if (e.racerId === this.pid) this.popup(t('hud.flagReached'), '#ffd23f');
+        break;
       case 'relais':
         if (e.relais) this.relais?.onStep(e.relais, race);
         break;
@@ -1033,6 +1046,7 @@ export class Hud {
     const pid = race.racers[this.pid] ? this.pid : 0;
     const kart = race.karts[pid];
     const player = race.racers[pid];
+    this.fall.update(race, pid);
 
     const speed = Math.round(kart.speedKmh).toString();
     if (speed !== c.speed) setText(this.speedNum, (c.speed = speed));
@@ -1112,9 +1126,9 @@ export class Hud {
       this.rouletteTick -= dt;
       if (this.rouletteTick <= 0) {
         this.rouletteTick = 0.07;
-        this.rouletteIdx = (this.rouletteIdx + 1) % ITEM_KINDS.length;
+        this.rouletteIdx = (this.rouletteIdx + 1) % this.rollKinds.length;
       }
-      kind = ITEM_KINDS[this.rouletteIdx];
+      kind = this.rollKinds[this.rouletteIdx % this.rollKinds.length];
       itemKey = `r:${kind}`;
     } else if (kind) itemKey = kind === 'valise' && suitcaseSure(race.track, race.racers.indexOf(player)) ? 'i:valise:sure' : `i:${kind}`;
     if (itemKey !== c.item) {
