@@ -1,6 +1,6 @@
 /**
  * Registre des apparences de pilotes PERSONNELS (Atelier, src/custom) : fiche pilote, visage peint, carrosserie
- * et type de roues, résolus par id comme ceux des 38 pilotes (`driverSpecFor`, `faceSpecFor`, `kartBuilderFor`).
+ * et type de roues, résolus par id comme ceux des 44 pilotes (`driverSpecFor`, `faceSpecFor`, `kartBuilderFor`).
  * Enregistrer à nouveau un id (pilote modifié) incrémente sa révision et notifie les caches abonnés
  * (géométries, atlas de visage, portraits, médaillons de minimap) pour qu'ils l'oublient.
  * Code de construction uniquement (hors boucle chaude).

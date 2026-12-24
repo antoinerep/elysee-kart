@@ -459,6 +459,7 @@ export function effectText(e: GameEffect): string {
 export function allPowers(characters: readonly CharacterDef[]): PowerInfo[] {
   const out: PowerInfo[] = [];
   for (const k of I.ITEM_ORDER) out.push(ITEM_POWERS[k]);
-  for (const c of characters) out.push(signaturePower(c));
+  // Un pouvoir partagé (provisoire, lot 6) n'a qu'une fiche, celle de son premier propriétaire.
+  for (const [i, c] of characters.entries()) if (characters.findIndex((o) => o.signature.id === c.signature.id) === i) out.push(signaturePower(c));
   return out;
 }

@@ -1,5 +1,5 @@
 /**
- * Écran de choix du pilote (docs/pilotes-2.md §16) : 38 pilotes du jeu, puis 38 + 4 pilotes perso (43 cartes,
+ * Écran de choix du pilote (docs/pilotes-2.md §16) : 44 pilotes du jeu, puis 44 + 4 pilotes perso (49 cartes,
  * pilotes perso factices de `helpers/fakeDrivers.ts`), aux 5 tailles d'écran ; onglets « Principaux » et « Bonus », « Au hasard », réouverture, doigt.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -17,8 +17,8 @@ const PHONES = [
   { w: 568, h: 320 },
 ];
 
-/** Cartes en tout : 38 pilotes et « + Mon pilote », avec ou sans 4 pilotes perso. Onglets : 24 principaux, le reste en bonus. */
-type Cards = 39 | 43;
+/** Cartes en tout : 44 pilotes et « + Mon pilote », avec ou sans 4 pilotes perso. Onglets : 24 principaux, le reste en bonus. */
+type Cards = 45 | 49;
 const MAIN = 24;
 const tab = (page: Page, id: 'main' | 'bonus') => page.locator(`.char-box [data-tab="${id}"]`);
 
@@ -31,7 +31,7 @@ async function open(browser: Browser, w: number, h: number, cards: Cards, featur
   });
   await page.goto(`/?nosw=1&mobile=${touch ? 1 : 0}`);
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  if (cards === 43) await useFakeCustoms(page);
+  if (cards === 49) await useFakeCustoms(page);
   await openFeature(page, feature, touch ? 'tap' : 'click');
   await expect(page.locator('.char-grid > *')).toHaveCount(cards);
   await expect(page.locator('.char-grid > :visible')).toHaveCount(MAIN); // ouvert sur « Principaux »
@@ -65,7 +65,7 @@ const problems = (page: Page, scrollingGrid: boolean) =>
   }, scrollingGrid);
 
 for (const { w, h } of WIDE)
-  for (const cards of [39, 43] as const)
+  for (const cards of [45, 49] as const)
     test(`ordinateur ${w}×${h}, ${cards} cartes : tout tient, fiche fixe`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const top = () => page.locator('.char-bottom').evaluate((e) => Math.round(e.getBoundingClientRect().top));
@@ -98,7 +98,7 @@ for (const { w, h } of WIDE)
     });
 
 for (const { w, h } of PHONES)
-  for (const cards of [39, 43] as const)
+  for (const cards of [45, 49] as const)
     test(`téléphone ${w}×${h}, ${cards} cartes : grille défilante, fiche fixe, deux appuis`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const grid = page.locator('.char-grid');
@@ -156,8 +156,8 @@ for (const { w, h } of PHONES)
     });
 
 test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier seul', async ({ browser }) => {
-  let page = await open(browser, 1280, 720, 39);
-  await expect(page.locator('.char-box [role=tablist] [role=tab]')).toHaveText(['Principaux 24', 'Bonus 14']);
+  let page = await open(browser, 1280, 720, 45);
+  await expect(page.locator('.char-box [role=tablist] [role=tab]')).toHaveText(['Principaux 24', 'Bonus 20']);
   await expect(page.getByRole('tab', { name: 'Principaux, 24 pilotes' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel', { name: 'Principaux, 24 pilotes' })).toBeVisible();
   const ids = () => page.locator('.char-card:visible').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.char));
@@ -184,8 +184,8 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
   expect(await draw()).toEqual((await ids()).filter((id) => id !== 'jmlepen').sort());
   await page.context().close();
 
-  page = await open(browser, 1280, 720, 43);
-  await expect(page.locator('.char-box .dp-tab')).toHaveText(['Principaux 24', 'Bonus 18']);
+  page = await open(browser, 1280, 720, 49);
+  await expect(page.locator('.char-box .dp-tab')).toHaveText(['Principaux 24', 'Bonus 24']);
   const press = async (...keys: string[]) => {
     for (const k of keys) {
       await page.keyboard.press(k);
@@ -196,22 +196,23 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
   await page.locator('.char-card').first().hover();
   await press('ArrowUp', 'ArrowRight');
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
-  await expect(page.locator('.char-grid > :visible')).toHaveCount(19);
+  await expect(page.locator('.char-grid > :visible')).toHaveCount(25);
   await press('ArrowRight', 'Enter');
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
   await expect(page.locator('.driver-picker.in-bar')).toHaveCount(0);
   // De retour dans « Principaux », on retrouve le pilote qu'on y regardait.
   await tab(page, 'main').click();
   await expect(selected(page)).toHaveAttribute('data-char', CHARACTERS[0].id);
-  // « Bonus », rangées de 8 : bas depuis la 1re colonne → 9e pilote, puis la rangée des pilotes perso.
+  // « Bonus », rangées de 8 : bas depuis la 1re colonne → 9e pilote, 17e pilote, puis la rangée des pilotes perso.
   await tab(page, 'bonus').click();
   await page.locator('.char-card:visible').first().hover();
   const seen: (string | null)[] = [];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     await press('ArrowDown');
     seen.push(await selected(page).getAttribute('data-char'));
   }
-  expect(seen).toEqual([CHARACTERS.filter((c) => c.cast === 'bonus')[8].id, 'perso-00000000']);
+  const bonus = CHARACTERS.filter((c) => c.cast === 'bonus');
+  expect(seen).toEqual([bonus[8].id, bonus[16].id, 'perso-00000000']);
   await press('Enter');
   expect(await screen(page)).toBe('track');
   await page.context().close();
@@ -270,7 +271,7 @@ test('pilotes factices absents du jeu normal', async ({ page }) => {
   await page.goto('/?nosw=1&mobile=0');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
   await openFeature(page, 'race');
-  await expect(page.locator('.char-card')).toHaveCount(38);
+  await expect(page.locator('.char-card')).toHaveCount(44);
   await expect(page.locator('.perso-card:not(.perso-new)')).toHaveCount(0);
 });
 
@@ -302,7 +303,7 @@ test.describe('en ligne', () => {
     await host.locator('.net-char[data-char="merkel"]').hover();
     await host.mouse.move(2, 2);
     await host.waitForTimeout(300);
-    await expect(host.locator('.net-char:visible')).toHaveCount(14);
+    await expect(host.locator('.net-char:visible')).toHaveCount(20);
 
     const pick = '.net-char:visible:not(.taken):not(.locked)';
     const mine = await host.locator(pick).last().getAttribute('data-char');

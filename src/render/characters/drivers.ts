@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 38 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 44 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -34,6 +34,15 @@ function uniform(b: PartBuilder): void {
 function selfieStick(b: PartBuilder): void {
   b.limb(METAL, 0.018, 0.16, 0.32, 0.68, 0.48, 1.35, 0.78, 4);
   b.box(DARK, 0.16, 0.26, 0.03, 0.5, 1.42, 0.8, -0.3, 0, -0.25);
+}
+
+/** Veste croisée : revers larges, deux rangs de boutons, pochette blanche au choix. */
+function doubleBreasted(b: PartBuilder, lapel: number, button: number, pocket: boolean): void {
+  for (const s of [-1, 1]) {
+    b.box(lapel, 0.07, 0.21, 0.025, s * 0.1, 0.4, 0.168, -0.05, 0, s * 0.42);
+    for (const y of [0.27, 0.19]) b.sphere(button, 0.018, s * 0.055, y, 0.175, 1, 1, 0.6, 5, 3);
+  }
+  if (pocket) b.box(WHITE, 0.065, 0.035, 0.02, 0.135, 0.355, 0.162, 0, 0, 0.12);
 }
 
 /** Sifflet au bout d'un cordon. */
@@ -322,6 +331,90 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
   },
   // Costume sombre et cravate (campagne de 2002). Ni insigne ni pochette.
   jmlepen: { hair: 0xd9d4ca, hairStyle: 'receded', hairSide: 0xc3bdb2, shirt: 0xeaf1f8, collar: 'tie', tie: 0x3f5f9c, build: 1.14 },
+  // Lot 6 (docs/pilotes-6.md). Salopette rayée sur t-shirt clair, écharpe tricolore de candidat.
+  coluche: {
+    hair: 0x3a2b22,
+    hairStyle: 'ringlets',
+    glasses: 'roundThin',
+    glassesColor: 0x33302e,
+    suit: 0xf6f1e4,
+    shirt: 0x2f6fb5,
+    collar: 'bib',
+    trousers: 0x2f6fb5,
+    build: 1.08,
+    sash: true,
+  },
+  // Costume croisé ardoise, cravate à petits motifs, pochette blanche.
+  balladur: {
+    hair: 0xb1ada6,
+    hairStyle: 'combedBack',
+    hairSide: 0xa9abac,
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0x7f9ab8,
+    build: 1.08,
+    bodyAccessory: (b) => doubleBreasted(b, 0x3a4160, 0xd8c48a, true),
+  },
+  // Grande silhouette : buste plus haut, costume civil sombre et croisé, cravate noire.
+  degaulle: {
+    hair: 0x8f8a84,
+    hairStyle: 'flatParted',
+    hairSide: 0xc2beb8,
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0x15151a,
+    tall: 0.13,
+    bodyAccessory: (b) => doubleBreasted(b, 0x3b3e46, 0x55585f, false),
+  },
+  // Costume bleu, main levée pour saluer.
+  chirac: {
+    hair: 0x33271f,
+    hairStyle: 'slicked',
+    hairSide: 0x4c4038,
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0xb3262e,
+    tall: 0.06,
+    build: 1.06,
+    wave: true,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x2a60bd, 0.055, 0.22, 0.025, s * 0.095, 0.4, 0.168, -0.05, 0, s * 0.42);
+    },
+  },
+  // Mince et droit : costume marine, cravate sombre à pois clairs, pochette.
+  giscard: {
+    hair: 0x5d5850,
+    hairStyle: 'bareCrown',
+    hairSide: 0x79766f,
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0x1c2f52,
+    tall: 0.06,
+    build: 0.9,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x2c4d7c, 0.05, 0.22, 0.025, s * 0.09, 0.4, 0.168, -0.05, 0, s * 0.42);
+      for (const [x, y] of [[-0.01, 0.45], [0.01, 0.41], [-0.01, 0.37], [0.01, 0.33]]) b.box(WHITE, 0.011, 0.011, 0.006, x, y, 0.187);
+      b.box(WHITE, 0.06, 0.03, 0.02, 0.125, 0.355, 0.162, 0, 0, 0.12);
+    },
+  },
+  // Chapeau de feutre noir, manteau sombre, longue écharpe rouge.
+  mitterrand: {
+    hair: 0x40352d,
+    hairStyle: 'thinning',
+    hairSide: 0x625850,
+    shirt: 0xc4202b,
+    collar: 'scarf',
+    build: 1.06,
+    hat: 'fedora',
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x2d2d38, 0.07, 0.24, 0.025, s * 0.125, 0.36, 0.16, -0.05, 0, s * 0.3);
+      // Un pan devant, long ; l'autre rejeté dans le dos.
+      b.box(0xc4202b, 0.085, 0.27, 0.025, 0.055, 0.27, 0.192, -0.04, 0, 0.06);
+      b.box(0xe0565c, 0.085, 0.02, 0.028, 0.063, 0.155, 0.194, -0.04, 0, 0.06);
+      b.box(0xc4202b, 0.1, 0.34, 0.03, -0.1, 0.34, -0.19, 0.08, 0, -0.08);
+      b.box(0xe0565c, 0.1, 0.025, 0.034, -0.085, 0.185, -0.203, 0.08, 0, -0.08);
+    },
+  },
 };
 
 export const GENERIC_DRIVER: DriverSpec = { hair: 0x3a2a1e, hairStyle: 'short', shirt: WHITE, collar: 'tie', tie: DARK };

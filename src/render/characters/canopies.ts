@@ -818,6 +818,96 @@ const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
       }
     lines(b, c, SHROUDS);
   },
+  // Grand torchon à carreaux rouges et blancs, liteau aux deux bouts
+  coluche(b) {
+    const c: Cloth = { ...WING, w: 3.5, d: 2.1, arc: 0.7, nu: 14, nv: 8 };
+    cloth(b, c, (u, _v, i, j) => (Math.abs(u) > 0.86 ? 0xfaf6ea : i % 2 && j % 2 ? 0xd7263d : (i + j) % 2 ? 0xee8f93 : 0xfaf6ea));
+    lines(b, c, SHROUDS);
+  },
+  // Rideau ivoire à plis, cantonnière ardoise, embrasses dorées aux deux bouts
+  balladur(b) {
+    const c: Cloth = { ...WING, w: 3.7, d: 1.95, arc: 0.85, nu: 20, nv: 6 };
+    cloth(b, c, (_u, v, i) => (v < 0.2 ? (i % 2 ? 0x4a6a8f : 0x3b577a) : i % 2 ? 0xf3ebd8 : 0xdccfb2));
+    const q = new Quads();
+    for (let i = 0; i < 10; i++) patch(q, c, -1 + i * 0.2 + 0.03, -1 + (i + 1) * 0.2 - 0.03, 0.2, i % 2 ? 0.27 : 0.32, 0x4a6a8f, 0.02);
+    for (const s of [-1, 1]) patch(q, c, Math.min(s * 0.62, s * 0.72), Math.max(s * 0.62, s * 0.72), 0.2, 1, GOLD, 0.03);
+    b.addRaw(q.build());
+    for (const s of [-1, 1]) {
+      const p = point(c, s * 0.67, 1.03, new THREE.Vector3());
+      b.sphere(GOLD, 0.09, p.x, p.y - 0.04, p.z, 1, 1, 1, 7, 5);
+      b.cone(GOLD, 0.09, 0.26, 7, p.x, p.y - 0.2, p.z);
+    }
+    lines(b, c, SHROUDS);
+  },
+  // Mire de réglage : bandes grises et de couleur, cercle clair au milieu ; aucun texte
+  degaulle(b) {
+    const c: Cloth = { ...WING, w: 3.7, d: 2.0, arc: 0.8, nu: 14, nv: 6 };
+    const bars = [0xf0ead8, 0xd9b93a, 0x5aa7b0, 0x5f9a5a, 0xa8659a, 0xb8473f, 0x3f568f];
+    cloth(b, c, (_u, _v, i, j) => (j === 0 || j === 5 ? (i % 2 ? 0x2b2d33 : 0xe6e1d2) : bars[Math.floor(i / 2)]));
+    const q = new Quads();
+    for (let k = 0; k < 20; k++) {
+      const P = (a: number, r: number, out: THREE.Vector3): THREE.Vector3 => point(c, (Math.cos(a) * r * 2) / c.w, 0.5 - (Math.sin(a) * r) / c.d, out, 0.035);
+      const [a0, a1] = [(k * Math.PI) / 10, ((k + 1) * Math.PI) / 10];
+      q.quad(P(a0, 0.5, _a), P(a0, 0.6, _b), P(a1, 0.6, _c), P(a1, 0.5, _d), 0xf7f4ea);
+    }
+    b.addRaw(q.build());
+    lines(b, c, SHROUDS);
+  },
+  // Grande feuille de pommier : pointe devant, nervures claires
+  chirac(b) {
+    const c: Cloth = { ...WING, w: 3.5, d: 2.5, arc: 0.7, nu: 12, nv: 10, hem: false, taper: (v) => 0.12 + 0.9 * Math.sin(Math.min(1, 0.06 + v * 0.98) ** 0.8 * Math.PI) ** 0.75 };
+    cloth(b, c, (u, _v, i, j) => (Math.abs(u) > 0.8 ? 0x4f9429 : (i + j) % 2 ? 0x6db33f : 0x78bf49));
+    const q = new Quads();
+    patch(q, c, -0.03, 0.03, 0.02, 0.98, 0xc9e8a4);
+    for (const s of [-1, 1])
+      for (let k = 0; k < 5; k++) {
+        const v = 0.26 + k * 0.15;
+        q.quad(point(c, 0, v - 0.012, _a, 0.03), point(c, s * 0.78, v - 0.14, _b, 0.03), point(c, s * 0.78, v - 0.125, _c, 0.03), point(c, 0, v + 0.02, _d, 0.03), 0xc9e8a4);
+      }
+    b.addRaw(q.build());
+    const p = point(c, 0, 0.99, new THREE.Vector3());
+    b.limb(0x7d5430, 0.05, p.x, p.y, p.z, p.x + 0.12, p.y - 0.3, p.z - 0.45, 6);
+    lines(b, c, [-0.7, 0.7]);
+  },
+  // Soufflet d'accordéon ouvert en éventail : plis en relief, deux joues bleu ciel
+  giscard(b) {
+    const c: Cloth = { ...WING, w: 3.7, d: 1.9, arc: 1.0, nu: 20, nv: 1, hem: false };
+    const q = new Quads();
+    const lift = (i: number): number => (i % 2 ? 0.14 : 0);
+    for (let i = 1; i < 19; i++) {
+      const [u0, u1] = [-1 + i / 10, -1 + (i + 1) / 10];
+      const col = i % 2 ? 0x3f6f9c : 0xf4f0ea;
+      q.quad(point(c, u0, 0, _a, lift(i)), point(c, u1, 0, _b, lift(i + 1)), point(c, u1, 1, _c, lift(i + 1)), point(c, u0, 1, _d, lift(i)), col);
+      for (const [v0, v1] of [[-0.03, 0.03], [0.97, 1.03]]) q.quad(point(c, u0, v0, _a, lift(i) + 0.02), point(c, u1, v0, _b, lift(i + 1) + 0.02), point(c, u1, v1, _c, lift(i + 1) + 0.02), point(c, u0, v1, _d, lift(i) + 0.02), 0x4fb3e8);
+    }
+    b.addRaw(q.build());
+    for (const s of [-1, 1]) {
+      const [p, r] = [point(c, s * 0.95, 0.5, new THREE.Vector3()), s * -0.95];
+      b.box(0x4fb3e8, 0.4, 0.18, 2.0, p.x, p.y, p.z, -0.4, 0, r);
+      for (let i = 0; i < 6; i++) {
+        const k = point(c, s * 0.95, 0.14 + i * 0.145, new THREE.Vector3(), 0.1);
+        b.sphere(WHITE, 0.055, k.x, k.y, k.z, 1, 1, 1, 6, 4);
+      }
+    }
+    lines(b, c, SHROUDS);
+  },
+  // Verrière : triangles de verre de plusieurs bleus, montants clairs
+  mitterrand(b) {
+    const c: Cloth = { ...WING, w: 3.6, d: 2.0, arc: 0.8, nu: 10, nv: 4 };
+    cloth(b, c, () => 0x7f9db3);
+    const q = new Quads();
+    const glass = [0xcfe3ee, 0xa9cfe2, 0xe6f3f8, 0x8fbdd6];
+    for (let i = 0; i < 10; i++)
+      for (let j = 0; j < 4; j++) {
+        const [u0, u1, v0, v1] = [-1 + i / 5 + 0.014, -1 + (i + 1) / 5 - 0.014, j / 4 + 0.02, (j + 1) / 4 - 0.02];
+        const f = (i + j) % 2;
+        q.quad(point(c, u0, f ? v0 : v1, _a, 0.03), point(c, u1, f ? v0 : v1, _b, 0.03), point(c, u1, f ? v0 : v1, _c, 0.03), point(c, (u0 + u1) / 2, f ? v1 : v0, _d, 0.03), glass[(i * 3 + j) % 4]);
+        const h = 0.014;
+        q.quad(point(c, (u0 + u1) / 2 + (f ? h : h) * 1.4, f ? v1 : v0, _a, 0.028), point(c, u1, f ? v0 + 0.03 : v1 - 0.03, _b, 0.028), point(c, u1, f ? v1 : v0, _c, 0.028), point(c, (u0 + u1) / 2 + h * 1.4, f ? v1 : v0, _d, 0.028), glass[(i * 3 + j + 1) % 4]);
+      }
+    b.addRaw(q.build());
+    lines(b, c, SHROUDS);
+  },
 };
 
 /** Pilote de l'Atelier (ou inconnu) : les deux couleurs du kart et le motif du capot. */

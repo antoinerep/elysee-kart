@@ -98,6 +98,18 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   durif: { aggression: 0.2, caution: 0.65, lineBias: 0.3, itemStyle: 'defense' },
   // Jamais tiré au sort ; seulement s'il remplace un joueur parti ou s'il est imposé.
   jmlepen: { aggression: 0.6, caution: 0.4, lineBias: 1.4, itemStyle: 'balanced' },
+  // Farceur et vif.
+  coluche: { aggression: 0.65, caution: 0.3, lineBias: -0.4, itemStyle: 'attack' },
+  // Posé, sans un écart.
+  balladur: { aggression: 0.3, caution: 0.7, lineBias: 0.8, itemStyle: 'defense' },
+  // Tout droit, et on lui laisse la place.
+  degaulle: { aggression: 0.55, caution: 0.6, lineBias: 0.2, itemStyle: 'balanced' },
+  // Fonceur : va vers tout le monde.
+  chirac: { aggression: 0.75, caution: 0.35, lineBias: 1.0, itemStyle: 'attack' },
+  // Belles trajectoires, larges et souples.
+  giscard: { aggression: 0.35, caution: 0.6, lineBias: 0.6, itemStyle: 'balanced' },
+  // Laisse venir, sans se presser.
+  mitterrand: { aggression: 0.4, caution: 0.65, lineBias: -0.8, itemStyle: 'defense' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

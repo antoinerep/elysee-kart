@@ -24,6 +24,7 @@ const RESERVED_NAMES: readonly string[] = [
   'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington',
   'segoleneroyal', 'sarkozy', 'bayrou', 'pecresse', 'dupontaignan', 'tondelier',
   'besancenot', 'laguiller', 'taubira',
+  'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand',
 ];
 /** Idem, mais comparés mot à mot : « Hamon » est aussi au milieu de « Chamonix », « Joly » est un nom courant. */
 const RESERVED_WORDS: readonly string[] = ['hamon', 'joly', 'bove', 'cope', 'hue', 'durif'];

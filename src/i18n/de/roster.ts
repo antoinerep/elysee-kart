@@ -230,4 +230,41 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Wieder Kandidat! — nach Treffer gleich wieder Tempo',
     description: '8 s lang: Nach einem Treffer hast du sofort wieder dein Tempo.',
   },
+  // Lot 6 (docs/pilotes-6.md) : pouvoir provisoire (celui de Copé), à remplacer avec les vrais.
+  coluche: {
+    status: 'Humorist, Kandidat 1981 (zurückgezogen)',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
+  balladur: {
+    status: 'Ex-Premierminister, Kandidat 1995',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
+  degaulle: {
+    status: 'Ex-Präsident (1959-1969)',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
+  chirac: {
+    status: 'Ex-Präsident (1995-2007)',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
+  giscard: {
+    status: 'Ex-Präsident (1974-1981)',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
+  mitterrand: {
+    status: 'Ex-Präsident (1981-1995)',
+    sig: 'Ungeniert',
+    short: 'Ungeniert — Mini-Turbos laden doppelt so schnell',
+    description: '5 s lang laden deine Mini-Turbos doppelt so schnell.',
+  },
 };

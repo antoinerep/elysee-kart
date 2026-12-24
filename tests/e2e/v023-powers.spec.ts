@@ -187,7 +187,7 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeatureByKeys(page, 'race');
     await expect(page.locator('.char-grid')).toBeVisible();
-    await expect(page.locator('.char-card')).toHaveCount(38);
+    await expect(page.locator('.char-card')).toHaveCount(44);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 

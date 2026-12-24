@@ -8,7 +8,7 @@ import type { DriverSpec, HairStyle } from '../render/characters/driver';
 import { mixHex, type FaceSpec } from '../render/characters/faces';
 import { HAIR_SHAPES, hairCoversEars, hairlineAt, hairVolumeAt, strandPath, type HairShape } from '../render/characters/hair';
 import { HEAD_CY, HEAD_R, headPoint } from '../render/characters/head';
-import { paintHeadband, paintTricorne } from './portraitHat';
+import { paintFedora, paintHeadband, paintTricorne } from './portraitHat';
 
 const PI = Math.PI;
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
@@ -171,11 +171,13 @@ function shapedHair(v: HeadView, h: HairShape): void {
   g.fillStyle = hex(hair);
   if (h.curls) {
     // Boucles sur le pourtour et le long du front.
+    const flat = h.curls === 'sides';
     for (let i = 4; i < 86; i += 6) {
+      if (flat && Math.abs(i - 45) < 14) continue;
       ellipse(g, cx + (out[i][0] - cx) * 0.95, cy + (out[i][1] - cy) * 0.95, R * 0.16, R * 0.15);
       g.fill();
     }
-    for (let i = 100; i < out.length - 10; i += 8) {
+    for (let i = 100; i < out.length - 10 && !flat; i += 8) {
       ellipse(g, out[i][0], out[i][1] - R * 0.05, R * 0.11, R * 0.1);
       g.fill();
     }
@@ -437,5 +439,6 @@ export function paintHead(v: HeadView, face: CanvasImageSource | null): void {
   if (spec.hairStyle === 'powdered') rolls(v, hx);
   if (spec.hat === 'tricorne') paintTricorne(g, cx, cy, R);
   else if (spec.hat === 'headband') paintHeadband(g, cx, cy, R);
+  else if (spec.hat === 'fedora') paintFedora(g, cx, cy, R);
   glasses(v, hx, hy);
 }

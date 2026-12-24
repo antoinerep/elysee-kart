@@ -230,4 +230,41 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Running Again! — get your speed back after a hit',
     description: 'For 8 s, after a hit you get your speed straight back.',
   },
+  // Lot 6 (docs/pilotes-6.md) : pouvoir provisoire (celui de Copé), à remplacer avec les vrais.
+  coluche: {
+    status: 'Comedian, 1981 candidate (withdrew)',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
+  balladur: {
+    status: 'Former prime minister, 1995 candidate',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
+  degaulle: {
+    status: 'Former president (1959-1969)',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
+  chirac: {
+    status: 'Former president (1995-2007)',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
+  giscard: {
+    status: 'Former president (1974-1981)',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
+  mitterrand: {
+    status: 'Former president (1981-1995)',
+    sig: 'No Hang-Ups',
+    short: 'No Hang-Ups — mini-turbos charge twice as fast',
+    description: 'For 5 s, your mini-turbos charge twice as fast.',
+  },
 };

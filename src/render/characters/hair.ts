@@ -27,8 +27,8 @@ export interface HairShape {
   sweep?: number;
   /** Mèches peu marquées (cheveux ras). */
   fine?: boolean;
-  /** Boucles arrondies sur le pourtour. */
-  curls?: boolean;
+  /** Boucles arrondies sur le pourtour ; `'sides'` : seulement sur les côtés. */
+  curls?: boolean | 'sides';
   /** Nattes plaquées : sillons marqués de la racine vers l'arrière. */
   rows?: boolean;
   /** Dessus du crâne nu : les cheveux ne commencent qu'à cet angle depuis le sommet (fraction de π). */
@@ -107,6 +107,19 @@ export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
   cornrows: { line: [[0, 0.225], [24, 0.215], [44, 0.26], [60, 0.37], [74, 0.47], [90, 0.52], [130, 0.6], [180, 0.68]], vol: 0.042, top: 0.02, back: 0.03, rows: true },
   // Couronne de cheveux autour d'un crâne dégarni.
   horseshoe: { line: [[0, 0.2], [44, 0.2], [54, 0.27], [64, 0.42], [76, 0.52], [90, 0.555], [130, 0.6], [180, 0.67]], vol: 0.05, side: 0.05, back: 0.03, wave: 0.014, freq: 11, from: 0.24 },
+  // Lissés en arrière, front haut, tempes dégagées.
+  slicked: { line: [[0, 0.185], [22, 0.165], [42, 0.195], [58, 0.33], [72, 0.47], [90, 0.545], [130, 0.6], [180, 0.67]], vol: 0.04, top: 0.05, side: 0.015, back: 0.08, wave: 0.008, freq: 13 },
+  // Fins, peignés en arrière sur un front haut ; côtés fournis.
+  combedBack: { line: [[0, 0.165], [24, 0.145], [43, 0.2], [58, 0.36], [72, 0.49], [90, 0.555], [130, 0.62], [180, 0.7]], vol: 0.04, top: 0.06, side: 0.12, back: 0.07, wave: 0.006, freq: 13, sweep: 0.1 },
+  // Ras et plaqués, raie basse sur le côté.
+  flatParted: {
+    line: [[-180, 0.63], [-130, 0.58], [-90, 0.535], [-76, 0.47], [-60, 0.35], [-42, 0.215], [-20, 0.175], [6, 0.155], [28, 0.15], [44, 0.225], [60, 0.36], [76, 0.475], [90, 0.535], [130, 0.58], [180, 0.63]],
+    vol: 0.035, top: 0.05, side: 0.015, sweep: 0.9,
+  },
+  // Haut du crâne nu, côtés courts et nets.
+  bareCrown: { line: [[0, 0.24], [46, 0.24], [56, 0.29], [66, 0.42], [77, 0.52], [90, 0.56], [130, 0.6], [180, 0.67]], vol: 0.035, side: 0.02, back: 0.03, fine: true, from: 0.27 },
+  // Front haut, boucles en couronne qui couvrent le haut des oreilles.
+  ringlets: { line: [[0, 0.225], [18, 0.21], [36, 0.235], [50, 0.31], [63, 0.45], [75, 0.56], [90, 0.615], [130, 0.68], [180, 0.74]], vol: 0.06, top: 0.0, side: 0.17, back: 0.1, wave: 0.07, freq: 11, curls: 'sides', sweep: 0.3 },
   // Grand front dégagé, cheveux fins et longs qui moussent sur les côtés.
   wispy: { line: [[0, 0.13], [24, 0.11], [42, 0.15], [55, 0.3], [67, 0.47], [79, 0.57], [90, 0.63], [130, 0.71], [180, 0.77]], vol: 0.04, top: 0.03, side: 0.17, back: 0.07, wave: 0.06, freq: 13, fine: true, sweep: 0.2 },
 };

@@ -22,6 +22,49 @@ export function paintTricorne(g: CanvasRenderingContext2D, cx: number, cy: numbe
   g.stroke();
 }
 
+/** Chapeau de feutre à large bord vu de face ; mêmes repères que `paintTricorne`. */
+export function paintFedora(g: CanvasRenderingContext2D, cx: number, cy: number, R: number): void {
+  const x = (u: number): number => cx + u * R;
+  const y = (v: number): number => cy + v * R;
+  // Calotte pincée au milieu.
+  g.fillStyle = '#25252d';
+  g.beginPath();
+  g.moveTo(x(-0.92), y(-0.58));
+  g.quadraticCurveTo(x(-0.9), y(-1.34), x(-0.42), y(-1.36));
+  g.quadraticCurveTo(x(0), y(-1.22), x(0.42), y(-1.36));
+  g.quadraticCurveTo(x(0.9), y(-1.34), x(0.92), y(-0.58));
+  g.closePath();
+  g.fill();
+  g.strokeStyle = '#3f3f4b';
+  g.lineWidth = R * 0.05;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x(0), y(-1.24));
+  g.quadraticCurveTo(x(-0.05), y(-1.08), x(0), y(-0.98));
+  g.stroke();
+  // Ruban, puis bord relevé sur les côtés.
+  g.fillStyle = '#0e0e13';
+  g.beginPath();
+  g.moveTo(x(-0.96), y(-0.82));
+  g.quadraticCurveTo(x(0), y(-0.96), x(0.96), y(-0.82));
+  g.lineTo(x(0.96), y(-0.56));
+  g.lineTo(x(-0.96), y(-0.56));
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#2b2b34';
+  g.strokeStyle = '#454552';
+  g.lineWidth = R * 0.035;
+  g.beginPath();
+  g.moveTo(x(-1.5), y(-0.72));
+  g.quadraticCurveTo(x(-0.75), y(-0.72), x(0), y(-0.74));
+  g.quadraticCurveTo(x(0.75), y(-0.72), x(1.5), y(-0.72));
+  g.quadraticCurveTo(x(0.85), y(-0.42), x(0), y(-0.42));
+  g.quadraticCurveTo(x(-0.85), y(-0.42), x(-1.5), y(-0.72));
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+
 /** Bandeau de sport tricolore vu de face, noué derrière ; mêmes repères que `paintTricorne`. */
 export function paintHeadband(g: CanvasRenderingContext2D, cx: number, cy: number, R: number): void {
   const w = R * 0.095;

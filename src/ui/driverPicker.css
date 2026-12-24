@@ -82,7 +82,7 @@ html:not([lang="fr"]) .cd-quote.long { margin-top: 15px; }
 /* ───────── Écran « Choisis ton pilote », ordinateur et tablette : fiche sous la grille ───────── */
 .char-box { --rest: 384px; }
 @media (min-height: 501px) { .overlay.menu .menu-box.char-box { width: min(1240px, 100%); max-width: none; box-sizing: border-box; padding-inline: 12px; } }
-.char-box.duo { --rest: 414px; }
+.char-box.duo { --rest: 420px; }
 .char-box.duo .char-bottom, .char-box.duo .char-preview { height: 156px; }
 .char-box.duo .menu-hint { display: none; } /* place pour les touches du joueur et le partage de l'écran */
 .char-bottom { display: flex; gap: 18px; align-items: stretch; height: 172px; margin-top: 10px; }

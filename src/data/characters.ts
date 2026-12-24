@@ -13,6 +13,19 @@ import { mulberry32 } from '../core/rng';
 
 export type KartShape = 'gros' | 'long' | 'fin' | 'haut' | 'standard';
 
+/**
+ * PROVISOIRE (lot 6) : pouvoir neutre de Copé (n'agit que sur soi), prêté aux six pilotes de docs/pilotes-6.md en attendant
+ * leurs vrais pouvoirs. À remplacer fiche par fiche, avec `signature.id` = id du pilote, puis à supprimer.
+ */
+const PROVISIONAL_SIGNATURE: CharacterDef['signature'] = {
+  id: 'cope',
+  name: 'Décomplexé',
+  description: 'Pendant 5 s, tes mini-turbos chargent deux fois plus vite.',
+  cooldown: 26,
+  short: 'Décomplexé — mini-turbos deux fois plus rapides',
+  icon: 'driftSparks',
+};
+
 export const CHARACTERS: CharacterDef[] = [
   {
     id: 'lepen',
@@ -845,6 +858,92 @@ export const CHARACTERS: CharacterDef[] = [
     unlocked: true,
     neverDrawn: true,
     catchphrase: 'Jeanne, au secours !',
+  },
+  // Lot 6 (docs/pilotes-6.md) : modèles et fiches. Pouvoirs PROVISOIRES, voix et `catchphrase` à venir : rien à publier avant.
+  {
+    id: 'coluche',
+    name: 'Coluche',
+    group: 'ancien',
+    cast: 'bonus',
+    camp: 'sans-boussole',
+    status: 'Humoriste, candidat en 1981 (retiré)',
+    category: 'léger',
+    stats: { speed: 2, acceleration: 4, handling: 5, weight: 1 },
+    colors: { body: 0xf2c230, accent: 0xd7263d, driver: 0x2f6fb5 },
+    kartShape: 'standard',
+    signature: PROVISIONAL_SIGNATURE,
+    unlocked: true,
+  },
+  {
+    id: 'balladur',
+    name: 'Édouard Balladur',
+    group: 'ancien',
+    cast: 'bonus',
+    camp: 'droite',
+    status: 'Ancien Premier ministre, candidat en 1995',
+    category: 'lourd',
+    stats: { speed: 2, acceleration: 3, handling: 3, weight: 4 },
+    colors: { body: 0x4a6a8f, accent: 0xf3ebd8, driver: 0x2a2f45 },
+    kartShape: 'haut',
+    signature: PROVISIONAL_SIGNATURE,
+    unlocked: true,
+  },
+  {
+    id: 'degaulle',
+    name: 'Charles de Gaulle',
+    group: 'ancien',
+    cast: 'bonus',
+    camp: 'sans-boussole',
+    status: 'Ancien président (1959-1969)',
+    category: 'lourd',
+    stats: { speed: 5, acceleration: 2, handling: 1, weight: 4 },
+    colors: { body: 0x22386b, accent: 0xc8102e, driver: 0x2b2d33 },
+    kartShape: 'gros',
+    signature: PROVISIONAL_SIGNATURE,
+    unlocked: true,
+  },
+  {
+    id: 'chirac',
+    name: 'Jacques Chirac',
+    group: 'ancien',
+    cast: 'bonus',
+    camp: 'droite',
+    status: 'Ancien président (1995-2007)',
+    category: 'moyen',
+    stats: { speed: 5, acceleration: 2, handling: 2, weight: 3 },
+    colors: { body: 0xc9342b, accent: 0x6db33f, driver: 0x1f4fa0 },
+    kartShape: 'gros',
+    signature: PROVISIONAL_SIGNATURE,
+    unlocked: true,
+  },
+  {
+    id: 'giscard',
+    name: 'Valéry Giscard d’Estaing',
+    shortName: 'Giscard',
+    group: 'ancien',
+    cast: 'bonus',
+    camp: 'droite',
+    status: 'Ancien président (1974-1981)',
+    category: 'léger',
+    stats: { speed: 3, acceleration: 2, handling: 5, weight: 2 },
+    colors: { body: 0x4fb3e8, accent: 0xffffff, driver: 0x1f3a5f },
+    kartShape: 'long',
+    signature: PROVISIONAL_SIGNATURE,
+    unlocked: true,
+  },
+  {
+    id: 'mitterrand',
+    name: 'François Mitterrand',
+    group: 'ancien',
+    cast: 'bonus',
+    camp: 'gauche',
+    status: 'Ancien président (1981-1995)',
+    category: 'lourd',
+    stats: { speed: 2, acceleration: 2, handling: 4, weight: 4 },
+    colors: { body: 0xcfe3ee, accent: 0xd6246e, driver: 0x1e1e26 },
+    kartShape: 'standard',
+    signature: PROVISIONAL_SIGNATURE,
+    unlocked: true,
   },
 ];
 
