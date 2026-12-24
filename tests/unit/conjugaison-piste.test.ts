@@ -53,8 +53,8 @@ function force(mode: ConjugaisonMode, pick: (q: Question) => Outcome): void {
 }
 
 describe('conjugaison : placement des portiques (test 6)', () => {
-  it('respecte les conditions du §3.2 sur les 14 circuits et leurs variantes', () => {
-    expect(new Set(built.map((b) => b.id)).size).toBe(14);
+  it('respecte les conditions du §3.2 sur les 15 circuits et leurs variantes', () => {
+    expect(new Set(built.map((b) => b.id)).size).toBe(15);
     const short: Record<string, ConjLevel[]> = {};
     for (const { id, variant, track } of built)
       for (const level of GROUPS) {
@@ -85,7 +85,7 @@ describe('conjugaison : placement des portiques (test 6)', () => {
           for (const [a, b] of excludedRanges(track)) expect(s < a || s > b, name).toBe(true);
         });
       }
-    // La carte des circuits lit cette liste : construire 14 circuits pour l'afficher serait trop long.
+    // La carte des circuits lit cette liste : construire 15 circuits pour l'afficher serait trop long.
     const expected: Record<string, ConjLevel[]> = {};
     for (const { id, variant } of built) {
       const groups = GROUPS.filter((l) => CONJ_TRACKS_TOO_SHORT[conjGroup(l)].includes(id));

@@ -190,6 +190,8 @@ export default {
   'cast.count': '{name}, {n} pilotes',
   'city.chambre': 'Chambre d’enfant',
   'track.chambre': 'La Chambre',
+  'city.caventou': 'Lille-Sud',
+  'track.caventou': 'Caventou',
   'team.gauche': 'Rive gauche',
   'team.droite': 'Rive droite',
   'team.left': 'Gauche',

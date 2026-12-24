@@ -24,6 +24,7 @@ import { createTrack as createMonistrol } from '../../src/track/cities/monistrol
 import { createTrack as createBruxelles } from '../../src/track/cities/bruxelles';
 import { createTrack as createLondres } from '../../src/track/cities/londres';
 import { createTrack as createVenise } from '../../src/track/cities/venise';
+import { createTrack as createCaventou } from '../../src/track/cities/caventou';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 import { createBotBrain } from '../../src/ai/BotDriver';
 import { getBotShortcuts } from '../../src/ai/shortcutPaths';
@@ -57,6 +58,7 @@ const CASES: Case[] = [
   { id: 'bruxelles', make: () => createBruxelles(), pads: false },
   { id: 'londres', make: () => createLondres(), pads: false },
   { id: 'venise', make: () => createVenise(), pads: false },
+  { id: 'caventou', make: () => createCaventou(), pads: false },
 ];
 
 /** Fourchette visée (docs/SHORTCUTS.md) : 1,0–1,8 s, tolérance de mesure ±0,1 s. */

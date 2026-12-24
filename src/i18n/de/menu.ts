@@ -190,6 +190,8 @@ export default {
   'cast.count': '{name}, {n} Fahrer',
   'city.chambre': 'Kinder\u00ADzimmer',
   'track.chambre': 'Das Hohe Haus',
+  'city.caventou': 'Lille-Süd',
+  'track.caventou': 'Caventou',
   'team.gauche': 'Linkes Ufer',
   'team.droite': 'Rechtes Ufer',
   'team.left': 'Links',

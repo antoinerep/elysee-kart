@@ -32,7 +32,7 @@ test.describe('Écran partagé 2 joueurs', () => {
     await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 2');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter'); // J2 = Attal
-    await expect(page.locator('.track-card')).toHaveCount(14);
+    await expect(page.locator('.track-card')).toHaveCount(15);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 15_000 });
     const st = await page.evaluate(() => ({

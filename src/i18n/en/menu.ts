@@ -192,6 +192,8 @@ export default {
   'cast.count': '{name}, {n} drivers',
   'city.chambre': 'A child’s bedroom',
   'track.chambre': 'The Chamber',
+  'city.caventou': 'South Lille',
+  'track.caventou': 'Caventou',
   'team.gauche': 'Left Bank',
   'team.droite': 'Right Bank',
   'team.left': 'Left',

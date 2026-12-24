@@ -72,6 +72,7 @@ export const NEWS_LINES: Record<NewsKind, readonly string[]> = {
     'Ouverture du scrutin… pardon, de la course {city}',
     'Feu vert {city} : la campagne officielle est lancée',
     'Premiers virages {city} : les états-majors retiennent leur souffle',
+    'PROXIMITÉ {city} : {n} karts en zone 30, les riverains demandent un autographe',
   ],
   overtake: [
     'URGENT : {a} double {b} {zone}',
@@ -517,6 +518,17 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.945, 'sur le tapis'],
     ],
   },
+  caventou: {
+    city: 'à Lille-Sud',
+    zones: [
+      [0, 'rue Caventou'],
+      [0.115, 'sous l’arche d’escalade du square'],
+      [0.32, 'rue Berthelot'],
+      [0.465, 'rue Michel-Ange'],
+      [0.68, 'rue Abélard'],
+      [0.91, 'rue Caventou'],
+    ],
+  },
 };
 
 /**
@@ -528,6 +540,7 @@ export function newsTrackKey(trackName: string): string {
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
   if (n.includes('monistrol') || n.includes('bilhard')) return 'monistrol';
   if (n.includes('lyon') || n.includes('deux fleuves')) return 'lyon';
+  if (n.includes('caventou')) return 'caventou'; // avant Lille
   if (n.includes('lille') || n.includes('pavés du nord')) return 'lille';
   if (n.includes('paris') || n.includes('étoile')) return 'paris';
   if (n.includes('rome') || n.includes('sette colli')) return 'rome';

@@ -11,6 +11,7 @@ export const content: Content = {
       'The polls are open… sorry, the race is on {city}',
       'Green light {city}: the official campaign has begun',
       'First corners {city}: campaign headquarters hold their breath',
+      'LOCAL NEWS {city}: {n} karts in a 30 zone, residents ask for autographs',
     ],
     overtake: [
       'BREAKING: {a} overtakes {b} {zone}',
@@ -250,6 +251,10 @@ export const content: Content = {
     chambre: {
       city: 'in the Chamber',
       zones: ['on the rug', 'on the ruler', 'on the desk', 'between the desk and the bed', 'on the pillow', 'on the duvet', 'at the foot of the bed', 'on the shelf', 'on the rug'],
+    },
+    caventou: {
+      city: 'in South Lille',
+      zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Berthelot', 'on Rue Michel-Ange', 'on Rue Abélard', 'on Rue Caventou'],
     },
   },
   shortcuts: {

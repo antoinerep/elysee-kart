@@ -660,8 +660,8 @@ export class Menus {
     const tbox = el('div', 'menu-box', this.trackScreen, `<h2>${t('menu.pickTrack')}</h2>`);
     this.bar(this.trackScreen, tbox, tbox.querySelector('h2'));
     const tlist = el('div', 'track-list', tbox);
-    // Grille sur 2 rangées (3 au-delà de 14 circuits) : l'écran tient sans défilement même avec les villes à venir.
-    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(7, Math.ceil(tracks.length / 2)))));
+    // Grille sur 2 rangées (3 au-delà de 16 circuits) : l'écran tient sans défilement même avec les villes à venir.
+    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(8, Math.ceil(tracks.length / 2)))));
     tracks.forEach((tr, i) => {
       const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
       card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${

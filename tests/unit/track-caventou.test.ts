@@ -1,0 +1,178 @@
+/**
+ * Caventou (Lille-Sud) : plan fidèle au quartier réel (longueur et cap des rues à ±10 %, façades reculées de la valeur
+ * déclarée), grille face au square, chaussée dégagée, raccourci de la rue Le Fort, budget, miroir, bots à toutes les cylindrées.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { createTrack, meta } from '../../src/track/cities/caventou';
+import { FACADE, LANE, NODES, REAL_FACADES, REAL_STREETS, ROAD_HALF_WIDTH as R, WALL_HALF_WIDTH as W } from '../../src/track/props/caventou/layout';
+import { ARCH } from '../../src/track/props/caventou/square';
+import { CUPS } from '../../src/grandprix/cups';
+import { getTrackEntry } from '../../src/track/registry';
+import type { TrackSpline } from '../../src/track/TrackBuilder';
+import * as T from '../../src/physics/tuning';
+import { mirrorTrack } from '../../src/track/variants/mirror';
+import { measureShortcut } from './helpers/shortcutGain';
+
+const track = createTrack() as ReturnType<typeof createTrack> & { spline: TrackSpline; decor: THREE.Group };
+const sp = track.spline;
+const L = track.length;
+/** Distance réelle à l'axe (sans mémoire de position). */
+const toAxis = (x: number, z: number): number => {
+  let d = Infinity;
+  for (let i = 0; i < sp.n; i += 2) d = Math.min(d, (sp.px[i] - x) ** 2 + (sp.pz[i] - z) ** 2);
+  return Math.sqrt(d);
+};
+const delta = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180);
+
+describe('Caventou — plan', () => {
+  it('meta, registre, hors Grands Prix', () => {
+    expect(meta).toMatchObject({ id: 'caventou', name: 'Caventou', city: 'Lille-Sud' });
+    expect(getTrackEntry('caventou')?.create).toBeTruthy();
+    expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('caventou'))).toBe(false);
+  });
+
+  it.each(Object.entries(REAL_STREETS))('rue %s : longueur et cap réels à ±10 %%', (name, s) => {
+    const [a, b] = [NODES[s.from], NODES[s.to]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    expect(Math.abs(len - s.length) / s.length).toBeLessThan(0.1);
+    // cap : nord = −z ; 10 % d'un quart de tour
+    expect(delta((Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI, s.heading)).toBeLessThan(9);
+    // la piste (ou le raccourci) suit bien l'axe de la rue, hors carrefours
+    const axis = name === 'leFort' ? track.shortcuts![0].path : null;
+    for (const f of [0.25, 0.4, 0.55, 0.7]) {
+      const [x, z] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      let d = axis ? Infinity : toAxis(x, z);
+      if (axis) for (let i = 0; i + 1 < axis.length; i++) d = Math.min(d, new THREE.Line3(axis[i], axis[i + 1]).closestPointToPoint(new THREE.Vector3(x, 0, z), true, new THREE.Vector3()).distanceTo(new THREE.Vector3(x, 0, z)));
+      expect(d, `${name} à ${f}`).toBeLessThan(1.5);
+    }
+  });
+
+  it('élargissement déclaré : façades à 2 × 10,6 m au lieu de 12 m, Le Fort à 14,6 m', () => {
+    expect(2 * FACADE).toBeCloseTo(21.2, 1);
+    expect(2 * FACADE - REAL_FACADES).toBeLessThan(9.5);
+    expect(2 * LANE.facade).toBeCloseTo(14.6, 1);
+  });
+
+  it('longueur ≈ 575 m, rayon ≥ 10 m, tronçons voisins écartés', () => {
+    expect(L).toBeGreaterThan(555);
+    expect(L).toBeLessThan(595);
+    const p = new THREE.Vector3();
+    const r = new THREE.Vector3();
+    const tan = (s: number): THREE.Vector3 => {
+      const t = new THREE.Vector3();
+      sp.frameAt(s, p, t, r);
+      return t;
+    };
+    for (let s = 0; s < L; s += 2) expect(tan(s).angleTo(tan(s + 4)) / 4, `s=${s}`).toBeLessThan(1 / 9.5);
+    const k = Math.round(45 / sp.ds);
+    let min = Infinity;
+    for (let i = 0; i < sp.n; i += 5) for (let j = i + k; j < sp.n - Math.max(0, k - i); j += 5) min = Math.min(min, Math.hypot(sp.px[i] - sp.px[j], sp.pz[i] - sp.pz[j]));
+    expect(min).toBeGreaterThan(2 * W + 4);
+  });
+
+  it('douze places rue Caventou, tournées vers le square', () => {
+    expect(track.gridSlots).toHaveLength(12);
+    for (const g of track.gridSlots!) {
+      expect(track.sampleGround(g.position.x, g.position.z)?.surface).toBe('road');
+      const [ux, uz] = [-0.373, 0.928];
+      const u = g.position.x * ux + g.position.z * uz;
+      expect(u).toBeGreaterThan(8);
+      expect(u).toBeLessThan(60);
+      expect(g.forward.x * ux + g.forward.z * uz).toBeGreaterThan(0.98);
+    }
+  });
+
+  it('on entre par le portail au bout du mur et on passe sous l’arche', () => {
+    // le mur est franchi entre ses deux montants
+    let gate = 0;
+    for (let i = 0; i < sp.n; i++) if (sp.pz[i] > 114 && sp.pz[i] < 122 && sp.px[i] < -30) {
+      gate++;
+      expect(sp.px[i] - W).toBeGreaterThan(-51.6);
+      expect(sp.px[i] + W).toBeLessThan(-33.5);
+    }
+    expect(gate).toBeGreaterThan(5);
+    for (const x of [ARCH.east, ARCH.west]) expect(toAxis(x, ARCH.z)).toBeGreaterThan(W + 0.5);
+    expect(ARCH.height).toBeGreaterThan(5);
+  });
+});
+
+describe('Caventou — décor', () => {
+  it('rien sur la chaussée ni dans la rue Le Fort (sommets et centres des triangles, de 7 cm à 5 m)', () => {
+    track.root.updateMatrixWorld(true);
+    const bad: string[] = [];
+    const lane = track.shortcuts![0].path;
+    const v = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    const seg = new THREE.Line3();
+    const m = new THREE.Matrix4();
+    for (const o of track.decor.children) {
+      if (!(o instanceof THREE.Mesh)) continue;
+      const g = o.geometry as THREE.BufferGeometry;
+      const pos = g.getAttribute('position');
+      const id = (i: number): number => (g.index ? g.index.getX(i) : i);
+      const count = g.index?.count ?? pos.count;
+      const inst = o instanceof THREE.InstancedMesh ? o : null;
+      const seen = new Set<string>();
+      for (let k = 0; k < (inst ? inst.count : 1); k++) {
+        if (inst) inst.getMatrixAt(k, m);
+        else m.identity();
+        for (let i = 0; i + 2 < count; i += 3) {
+          const tri = [0, 1, 2].map((c) => new THREE.Vector3().fromBufferAttribute(pos, id(i + c)).applyMatrix4(m));
+          for (const p of [...tri, v.addVectors(tri[0], tri[1]).add(tri[2]).divideScalar(3)]) {
+            if (p.y < 0.07 || p.y > 5) continue;
+            const key = `${p.x.toFixed(1)},${p.z.toFixed(1)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const inLane = lane.some((a, j) => j + 1 < lane.length && seg.set(a, lane[j + 1]).closestPointToPoint(q.set(p.x, 0, p.z), true, new THREE.Vector3()).distanceTo(q) < LANE.half - 0.1);
+            if (inLane || toAxis(p.x, p.z) < R + 0.1) bad.push(`${o.name} ${key} y=${p.y.toFixed(1)}`);
+          }
+        }
+      }
+    }
+    expect([...new Set(bad)].slice(0, 10)).toEqual([]);
+  }, 120_000);
+
+  it('moins de 90 maillages, aucun personnage sur la piste', () => {
+    let n = 0;
+    track.root.traverse((o) => void ((o as THREE.Mesh).isMesh && n++));
+    expect(n).toBeLessThan(90);
+    const crowd = track.root.getObjectByName('passants:caventou') as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < crowd.count; i++) {
+      crowd.getMatrixAt(i, m);
+      expect(toAxis(m.elements[12], m.elements[14])).toBeGreaterThan(W + 0.8);
+      expect(Math.hypot(m.elements[4], m.elements[5], m.elements[6]), 'taille adulte').toBeGreaterThan(0.9);
+    }
+  });
+});
+
+describe('Caventou — raccourci et courses', () => {
+  it.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('rue Le Fort (%s) : gagne 1 à 1,8 s sans mur ni remise en piste', (_n, t) => {
+    const m = measureShortcut(t);
+    expect(m.cut).toMatchObject({ reached: true, wallHits: 0, respawns: 0 });
+    expect(m.gain).toBeGreaterThan(0.9);
+    expect(m.gain).toBeLessThan(1.9);
+    expect(m.gates.passed).toBe(m.gates.expected);
+  });
+
+  it.each(['50cc', '100cc', '150cc', 'elysee'] as const)('%s : 12 karts à l’arrivée après 3 tours, personne bloqué plus de 5 s', async (cc) => {
+    const { RaceManager } = await import('../../src/core/RaceManager');
+    const { createBotBrain } = await import('../../src/ai/BotDriver');
+    const { createItemSystem } = await import('../../src/items/ItemSystem');
+    const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });
+    const still = new Array<number>(rm.karts.length).fill(0);
+    let worst = 0;
+    for (let i = 0; i < 300 * 120 && !rm.racers.every((r) => r.finished); i++) {
+      rm.step(T.FIXED_DT, rm.player.input);
+      rm.karts.forEach((k, j) => {
+        still[j] = rm.raceTime > 3 && !rm.racers[j].finished && Math.abs(k.speed) < 2 ? still[j] + T.FIXED_DT : 0;
+        worst = Math.max(worst, still[j]);
+      });
+    }
+    expect(rm.racers.every((r) => r.finished)).toBe(true);
+    expect(worst).toBeLessThan(5);
+    const laps = rm.racers.map((r) => r.finishTime / 3).sort((a, b) => a - b);
+    console.log(`Caventou ${cc} : tour moyen ${(laps.reduce((a, b) => a + b) / laps.length).toFixed(1)} s, premier ${laps[0].toFixed(1)} s, dernier ${laps[laps.length - 1].toFixed(1)} s, arrêt max ${worst.toFixed(1)} s`);
+  }, 120_000);
+});
