@@ -271,6 +271,7 @@ export class RaceManager {
       ...(this.rules ? { arena: true, isOut: (id: number) => this.rules?.isOut?.(id) ?? false } : {}),
       seed,
       noGamble: opts.noGamble,
+      laps: this.laps,
       emit: (e) => this.onEvent(e),
     };
 

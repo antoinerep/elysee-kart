@@ -59,6 +59,8 @@ export interface HazardView {
   /** Index = kart : hauteur (m) et angle de balancement (rad) de la cage, affichés seulement. */
   readonly cageLift?: readonly number[];
   readonly cageSway?: readonly number[];
+  /** Nombre de karts qu'une Révolution lancée par le kart n° `index` viserait maintenant. */
+  readonly revolutionTargets?: (index: number) => number;
 }
 
 /** État de la Valise ou de la cage du kart n° `index` (0 = rien). */

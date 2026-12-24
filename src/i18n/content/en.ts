@@ -291,6 +291,8 @@ export const content: Content = {
     etoile: ['Starry Immunity! Nothing can touch you now!'],
     jackpot: ['Jackpot of smiles! Go go go!'],
     cage: ['Golden cage! Five seconds off.'],
+    revolution: ['Revolution! The front third is off for some fresh air!'],
+    revolutionCage: ['Revolution! Three seconds in a cage for the front third.'],
     startBoost: ['Turbo start!', 'What a start!'],
     lap: ['Lap {n}!'],
     finalLap: ['Final lap!', 'Final lap, hang in there!'],

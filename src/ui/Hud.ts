@@ -21,9 +21,11 @@ import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
 import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
-import { suitcaseSure, truced } from '../items/hazards';
-import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { suitcaseCode, suitcaseSure, truced } from '../items/hazards';
+import { SUITCASE_WARN } from '../items/suitcase';
+import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
 import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg, suitcaseHeldSvg, suitcaseOddsSvg } from './itemIcons';
+import { fmtS } from './powers';
 import { PowerHud } from './PowerHud';
 import { NewsTicker } from './NewsTicker';
 import { CHARACTERS, lastNameOf } from '../data/characters';
@@ -1002,7 +1004,7 @@ export class Hud {
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
+        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === REVOLUTION_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
         else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f');
         break;
       case 'cage':
@@ -1142,10 +1144,13 @@ export class Hud {
     }
 
     // Cage dorée : compte à rebours ; objet et pouvoir gardés, grisés
-    const cage = Math.ceil(kart.cageTime);
+    // Révolution annoncée (−1) : pourquoi moi, et combien de temps ; objet encore utilisable (bouclier…)
+    const cage = kart.cageTime > 0 ? Math.ceil(kart.cageTime) : suitcaseCode(race.track, race.racers.indexOf(player)) === SUITCASE_WARN ? -1 : 0;
     if (cage !== this.cageShown) {
       this.raceLayer.classList.toggle('caged', cage > 0);
-      this.cageEl.classList.toggle('hidden', cage <= 0);
+      this.cageEl.classList.toggle('hidden', cage === 0);
+      this.cageEl.classList.toggle('warn', cage < 0);
+      if (cage < 0) this.cageEl.innerHTML = `<span>${t('hud.revWarn', { s: fmtS(REVOLUTION_CAGE_TIME) })}</span><small>${t('hud.revWhy')}</small>`;
       if (cage > 0) this.cageEl.innerHTML = t('hud.caged', { n: '#' }).replace('#', `<b>${cage}</b>`);
       this.cageShown = cage;
     }

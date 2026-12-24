@@ -796,6 +796,8 @@ export const ANNOUNCER_LINES = {
   etoile: ['Immunité étoilée ! Plus rien ne peut t’atteindre !'],
   jackpot: ['Jackpot de sourires ! Fonce !'],
   cage: ['Cage dorée ! Cinq secondes de pause.'],
+  revolution: ['Révolution ! Le premier tiers va prendre l’air !'],
+  revolutionCage: ['Révolution ! Trois secondes en cage pour le premier tiers.'],
   startBoost: ['Départ turbo !', 'Quel départ !'],
   lap: ['Tour {n} !'],
   finalLap: ['Dernier tour !', 'Dernier tour, on s’accroche !'],

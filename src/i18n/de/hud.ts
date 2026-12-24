@@ -11,6 +11,8 @@ export default {
   'hud.odds': '2 von 3 Chancen',
   'hud.oddsSure': 'Diesmal klappt es sicher!',
   'hud.caged': 'Im Käfig! Frei in {n} s',
+  'hud.revWarn': 'Revolution! {s} im Käfig',
+  'hud.revWhy': 'Du bist im vorderen Drittel des Rennens',
   'hud.sigButton': 'Knopf SPEZIAL',
   'hud.wrongWay': 'FALSCHE RICHTUNG!',
   'hud.resetHint': '<kbd>{key}</kbd>: zurücksetzen',

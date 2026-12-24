@@ -13,6 +13,8 @@ export default {
   'hud.odds': '2 in 3 chance',
   'hud.oddsSure': 'Safe this time!',
   'hud.caged': 'Caged! Out in {n} s',
+  'hud.revWarn': 'Revolution! {s} in a cage',
+  'hud.revWhy': 'You are in the front third of the race',
   'hud.sigButton': 'SPECIAL button',
   'hud.wrongWay': 'WRONG WAY!',
   'hud.resetHint': '<kbd>{key}</kbd>: back on track',

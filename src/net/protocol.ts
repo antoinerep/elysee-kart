@@ -205,6 +205,7 @@ export const ITEM_CODES: readonly ItemKind[] = [
   'fusee',
   'etoile',
   'valise',
+  'revolution',
 ];
 export const ITEM_ROULETTE = 255;
 

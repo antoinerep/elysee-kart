@@ -64,6 +64,38 @@ for (const [name, roll, field] of [['gagnée', 0, 'boostTime'], ['perdue', 0.999
   });
 }
 
+test('Révolution : le visé sait pourquoi et combien de temps, trois cages, < 150 draw calls', async ({ page }) => {
+  const errors = await load(page);
+  await page.evaluate(() => window.__game!.startRace({ characterId: 'philippe', trackId: 'berlin', skipCountdown: true }));
+  await page.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+  await page.waitForTimeout(1500);
+  // Le joueur mène, le dernier la lance.
+  await page.evaluate(() => {
+    const g = window.__game!;
+    const items = g.race.items as unknown as { revolution: { targets(i: number): number }; useItem(r: unknown): void };
+    const rs = g.race.racers;
+    const real = items.revolution.targets.bind(items.revolution);
+    items.revolution.targets = (i) => {
+      const keep = rs.map((r) => r.rank);
+      rs.forEach((r, j) => (r.rank = j + 1));
+      const n = real(i);
+      rs.forEach((r, j) => (r.rank = keep[j]));
+      return n;
+    };
+    rs[7].item = 'revolution' as never;
+    items.useItem(rs[7]);
+  });
+  const box = page.locator('.hud-cage').first();
+  await expect(box).toContainText('Révolution ! 3 s en cage');
+  await expect(box).toContainText('Tu es dans le premier tiers de la course');
+  await expect(page.locator('.pw-hit').first()).toContainText('Révolution lancée par');
+  await expect(box).toContainText('En cage ! Sortie dans', { timeout: 10_000 });
+  expect(await page.evaluate(() => window.__game!.race.karts.filter((k) => k.cageTime > 0).length)).toBe(3);
+  expect(await page.evaluate(() => window.__game!.stats.drawCalls)).toBeLessThan(150);
+  await expect(box).toBeHidden({ timeout: 15_000 });
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('2 joueurs : fusée pour l’un, étoile pour l’autre', async ({ page }) => {
   const errors = await load(page);
   await page.evaluate(() => window.__game!.startRace({ players: 2, characterId: 'philippe', characterId2: 'bardella', trackId: 'test', skipCountdown: true }));

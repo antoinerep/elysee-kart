@@ -137,6 +137,7 @@ const PLAY: Record<SfxId, (p: SfxPlayer, t: number) => boolean> = {
   power: (p, t) => p.power(t, 'villepin'),
   jackpot: (p, t) => p.jackpot(t),
   cage: (p, t) => p.cage(t, true),
+  cageWarn: (p, t) => p.cageWarn(t),
   lap: (p, t) => p.lap(t),
   glideOpen: (p, t) => p.glideOpen(t),
   glideClose: (p, t) => p.glideClose(t),

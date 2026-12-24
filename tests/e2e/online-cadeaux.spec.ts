@@ -12,7 +12,7 @@ async function open(ctx: import('@playwright/test').BrowserContext, query: strin
   return page;
 }
 
-test('fusée, étoile puis cage de la Valise de l’invité, vues par l’hôte et l’invité', async ({ browser }) => {
+test('fusée, étoile, cage de la Valise de l’invité, puis Révolution, vues par l’hôte et l’invité', async ({ browser }) => {
   test.setTimeout(150_000);
   const ctx = await browser.newContext();
   const errors: string[] = [];
@@ -45,5 +45,27 @@ test('fusée, étoile puis cage de la Valise de l’invité, vues par l’hôte 
     const [a, b] = await Promise.all([pos(host, onHost), pos(guest, onGuest)]);
     expect(Math.hypot(a[0] - b[0], a[2] - b[2]), `${kind} : même endroit chez l'hôte et l'invité`).toBeLessThan(8);
   }
+  // Révolution lancée par l'hôte : l'invité, visé, voit l'annonce puis la cage ; l'hôte la voit aussi.
+  await host.waitForFunction((i) => window.__game!.race.racers[i].kart.cageGuard === 0, onHost, { timeout: 10_000 }); // protection de sortie finie
+  await host.evaluate((i) => {
+    const race = window.__game!.race;
+    const items = race.items as unknown as { suitcase: { fx: { cooldown: number }[] }; revolution: { targets(i: number): number }; useItem(r: unknown): void };
+    items.suitcase.fx[i].cooldown = 0;
+    const real = items.revolution.targets.bind(items.revolution);
+    items.revolution.targets = (k) => {
+      const keep = race.racers.map((r) => r.rank);
+      race.racers.forEach((r, j) => (r.rank = j === i ? 1 : j + 2));
+      const n = real(k);
+      race.racers.forEach((r, j) => (r.rank = keep[j]));
+      return n;
+    };
+    const by = race.racers[0]; // l'hôte
+    by.item = 'revolution' as never;
+    items.useItem(by);
+  }, onHost);
+  await expect(guest.locator('.hud-cage').first()).toContainText('Révolution ! 3 s en cage', { timeout: 5_000 });
+  await expect(guest.locator('.hud-cage').first()).toContainText('En cage ! Sortie dans', { timeout: 5_000 });
+  expect(await host.evaluate((i) => window.__game!.race.racers[i].kart.cageTime, onHost)).toBeGreaterThan(0);
+  await expect(guest.locator('.hud-cage').first()).toBeHidden({ timeout: 10_000 });
   expect(errors).toEqual([]);
 });

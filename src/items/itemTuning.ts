@@ -38,10 +38,11 @@ export const ITEM_ORDER: readonly ItemKind[] = [
   'fusee',
   'etoile',
   'valise',
+  'revolution',
 ];
 
 /** Objets « forts » (tout ce qui n'est pas faible/défensif). Sert aux tests et au bilan d'équilibrage. */
-export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile', 'valise'];
+export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile', 'valise', 'revolution'];
 /** Objets « très forts » : au moins un tirage sur deux pour un 8e distancé. */
 export const TOP_ITEMS: readonly ItemKind[] = ['fusee', 'etoile', 'remaniement'];
 /** Objets de « rattrapage » : jamais pour le 1er, dopés quand on est loin du leader. */
@@ -49,19 +50,19 @@ export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 're
 
 /**
  * Probabilités (%) par rang (§5.2) : une ligne par place, 1er → 8e (course à 8).
- * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100.
+ * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100. La Révolution a son propre tirage, avant cette table.
  * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 8e : plus aucun objet faible.
  */
 export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
-  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali
-  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
-  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2], // 2e
-  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4], // 3e
-  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6], // 4e
-  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8], // 5e
-  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8], // 6e
-  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8], // 7e
-  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7], // 8e
+  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali revo
+  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
+  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2, 0], // 2e
+  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4, 0], // 3e
+  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6, 0], // 4e
+  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8, 0], // 5e
+  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8, 0], // 6e
+  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8, 0], // 7e
+  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7, 0], // 8e
 ];
 
 /** Fusée : seulement à partir de cette place (sur 8, ramenée au nombre de karts) et de cet écart au leader (s). */
@@ -125,6 +126,7 @@ export const ITEM_LABELS: Readonly<Record<ItemKind, string>> = {
   fusee: 'Fusée Remontada',
   etoile: 'Immunité étoilée',
   valise: 'Grosse Valise',
+  revolution: 'Révolution',
 };
 
 // ───────────────────────────── Effets subis ─────────────────────────────
@@ -306,6 +308,31 @@ export const CAGE_SWAY_STEER = 0.38;
 export const CAGE_SWAY_IDLE = 0.05;
 export const CAGE_SWAY_SPRING = 22;
 export const CAGE_SWAY_DAMP = 2.6;
+
+/**
+ * Objets très rares : un petit tirage à part, avant la table, pour que la chance reste exacte. Verrous communs : pas avant
+ * RARE_MIN_RACE_TIME s, pas s'il reste moins de RARE_DRAW_END tour au premier, un seul de chaque par course, au moins
+ * RARE_MIN_KARTS karts, RARE_MIN_PROGRESS m depuis la boîte précédente. À moins de RARE_USE_END tour de l'arrivée du premier,
+ * l'objet en main devient un Coalition Boost.
+ */
+export const RARE_MIN_RACE_TIME = 30;
+export const RARE_DRAW_END = 0.5;
+export const RARE_USE_END = 0.25;
+export const RARE_MIN_KARTS = 4;
+export const RARE_MIN_PROGRESS = 100;
+/**
+ * Révolution : le premier tiers de la course passe REVOLUTION_CAGE_TIME s en cage, après REVOLUTION_WARN s d'annonce ; jamais
+ * le lanceur. Chance par tirage : REVOLUTION_CHANCE_SUM partagée entre les places à partir de REVOLUTION_MIN_RANK (sur 8).
+ */
+export const REVOLUTION_CHANCE_SUM = 0.06;
+export const REVOLUTION_MIN_RANK = 5;
+export const REVOLUTION_WARN = 1.2;
+export const REVOLUTION_CAGE_TIME = 3;
+export const REVOLUTION_REFUSED = 'Personne à mettre en cage !';
+/** Fête du lanceur (s) ; confettis autour de lui, puis par cage. */
+export const REVOLUTION_SHOW_TIME = 2.6;
+export const REVOLUTION_CONFETTI = 60;
+export const REVOLUTION_CONFETTI_CAGE = 18;
 
 // ───────────────────────────── Signatures (§4.2) ─────────────────────────────
 /**
