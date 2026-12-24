@@ -646,8 +646,18 @@ export function buildDriverHead(spec: DriverSpec, f: FaceSpec): HeadGeometries {
   const noseC = mixHex(f.skin, 0xc86a50, 0.12);
   const np = facePoint(s, 0, -0.1, new THREE.Vector3());
   const nz = f.nose;
-  b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
-  b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
+  if (nz.ridge) {
+    // Longue arête, d'entre les yeux jusqu'au bout du nez, nettement en avant de profil.
+    b.add(new THREE.SphereGeometry(1, 8, 6), noseC, 0, np.y + 0.022, np.z - 0.002, -0.36, 0, 0, 0.027 * nz.w, 0.066 * nz.l, 0.036 * nz.p);
+    b.sphere(noseC, 0.032 * nz.w, 0, np.y - 0.032 * nz.l, np.z + 0.017 * nz.p, 1.1, 0.8, 1.2, 7, 5);
+  } else {
+    b.add(new THREE.SphereGeometry(1, 8, 6), noseC, np.x, np.y + 0.005, np.z - 0.012, -0.3, 0, 0, 0.034 * nz.w, 0.06 * nz.l, 0.035 * nz.p);
+    b.sphere(noseC, 0.032 * nz.w, np.x, np.y - 0.03 * nz.l, np.z + 0.012 * nz.p, 1.15, 0.85, 0.9, 7, 5);
+  }
+  if (f.doubleChin) {
+    const c = headPoint(s, 0, -0.93, 0.37, new THREE.Vector3());
+    b.add(new THREE.SphereGeometry(1, 10, 5), f.skin, 0, c.y + 0.012, c.z - 0.02, 0, 0, 0, 0.17, 0.05 * f.doubleChin, 0.1);
+  }
 
   // Oreilles (inutiles sous les rouleaux de la coiffure poudrée ou sous des cheveux qui les couvrent)
   const ep = new THREE.Vector3();

@@ -50,6 +50,8 @@ async function load(page: Page): Promise<string[]> {
   page.on('console', (m) => {
     if (m.type() === 'error' && !/WebGL|ReadPixels/i.test(m.text())) errors.push(m.text());
   });
+  // Mac sur batterie faible : pas de proposition d'économie par-dessus la capture.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'getBattery', { value: undefined }));
   await page.goto('/');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
   return errors;

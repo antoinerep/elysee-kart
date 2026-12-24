@@ -25,6 +25,8 @@ const tab = (page: Page, id: 'main' | 'bonus') => page.locator(`.char-box [data-
 async function open(browser: Browser, w: number, h: number, cards: Cards, feature: 'race' | 'duo' = 'race'): Promise<Page> {
   const touch = h <= 500;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+  // Sous 30 % de batterie, le jeu propose l'économie d'énergie par-dessus le menu : le test ne doit pas dépendre du Mac.
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'getBattery', { value: undefined }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => {
     throw e;

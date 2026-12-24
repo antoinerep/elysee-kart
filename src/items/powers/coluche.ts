@@ -9,11 +9,17 @@ const VICTIM = 1;
 const RINGS = 3;
 const TOUCH = { label: 'Fou rire !', effect: { kind: 'noDrift' as const, duration: I.SIG_RIRE_TIME } };
 
-/** « HA » en relief, centré, face à +Z. */
+/** « HA » en relief, centré, face à +Z ; cerné de brun pour se lire sur le ciel et sur les étiquettes. */
 function ha(): THREE.BufferGeometry {
   const Y = 0xffd23f;
   const O = 0xff8a3d;
+  const K = 0x4a1f10;
   return merge([
+    box(0.23, 0.72, 0.08, K, -0.55, 0, 0),
+    box(0.23, 0.72, 0.08, K, -0.17, 0, 0),
+    box(0.3, 0.22, 0.08, K, -0.36, 0, 0),
+    box(0.23, 0.76, 0.08, K, 0.22, 0, 0, 0, 0, -0.3),
+    box(0.23, 0.76, 0.08, K, 0.44, 0, 0, 0, 0, 0.3),
     box(0.13, 0.62, 0.12, Y, -0.55, 0, 0),
     box(0.13, 0.62, 0.12, Y, -0.17, 0, 0),
     box(0.3, 0.12, 0.12, Y, -0.36, 0, 0),
@@ -63,13 +69,13 @@ export const coluche: PowerDef = {
         }
         return;
       }
-      // Deux « HA » qui sautent à tour de rôle au-dessus du kart, lisibles de derrière.
+      // Un « HA » de chaque côté du pilote, qui sautent à tour de rôle : sous l'étiquette et la bulle, qui les cacheraient.
       const rx = -Math.cos(p.yaw);
       const rz = Math.sin(p.yaw);
       for (let i = 0; i < 2; i++) {
-        const side = i ? 0.72 : -0.72;
+        const side = i ? 1.55 : -1.55;
         const hop = Math.abs(Math.sin(d.time * 9 + i * 1.6)) * 0.35;
-        has.put(p.x + rx * side, p.y + 2.3 + hop, p.z + rz * side, p.yaw + Math.PI, s, s, s, 0, Math.sin(d.time * 9 + i) * 0.15);
+        has.put(p.x + rx * side, p.y + 1.45 + hop, p.z + rz * side, p.yaw + Math.PI, s, s, s, 0, Math.sin(d.time * 9 + i) * 0.15);
       }
     };
   },

@@ -26,7 +26,8 @@ export const FACE_UV_SCALE = 0.46;
 
 export type EyeShape = 'round' | 'almond' | 'hooded' | 'smiling';
 /** `halfSmile` : lèvres closes, un coin à peine relevé. */
-export type MouthKind = 'smirk' | 'halfSmile' | 'smile' | 'grin' | 'subtle' | 'firm' | 'orator' | 'teeth';
+/** `pinched` : petite bouche serrée, coins à peine abaissés. */
+export type MouthKind = 'smirk' | 'halfSmile' | 'pinched' | 'smile' | 'grin' | 'subtle' | 'firm' | 'orator' | 'teeth';
 
 export interface HeadShape {
   /** Échelles du crâne (largeur, hauteur, profondeur), 1 = sphère. */
@@ -60,11 +61,13 @@ export interface FaceSpec {
   browFrown: number;
   /** Sourcils plus hauts (unités de sphère, défaut 0). */
   browLift?: number;
+  /** Sourcils arqués : milieu relevé (unités de sphère, défaut 0). */
+  browArch?: number;
   mouth: MouthKind;
   mouthW: number;
   lip: number;
-  /** Nez : largeur / longueur / saillie (1 = standard). */
-  nose: { w: number; l: number; p: number };
+  /** Nez : largeur / longueur / saillie (1 = standard) ; `ridge` = longue arête partant d'entre les yeux. */
+  nose: { w: number; l: number; p: number; ridge?: boolean };
   ears: number;
   /** Rides d'expression (0..1, purement graphiques). */
   lines: {
@@ -79,6 +82,10 @@ export interface FaceSpec {
   };
   /** Coin extérieur des yeux abaissé (unités de sphère, défaut 0). */
   eyeDroop?: number;
+  /** Paupière supérieure plus basse (0..1, yeux `hooded`). */
+  lidDrop?: number;
+  /** Léger double menton (0..1). */
+  doubleChin?: number;
   blush: number;
   /**
    * Barbe : 'stubble' = ombre de barbe ; 'saltPepper' = barbe courte bicolore (centre foncé, côtés gris) ;
@@ -421,22 +428,23 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     lines: { smile: 0.55, crow: 0.3, bridge: 0.35, jowl: 0.15 }, blush: 0.2,
     beard: { kind: 'stubble', color: 0xa88470 },
   },
-  // Sourcils sombres et hauts sous des cheveux gris, joues pleines, petite bouche pincée.
+  // Sourcils sombres, hauts et arqués, paupières lourdes, visage plein, petite bouche serrée.
   balladur: {
-    skin: 0xefb99c, shape: S(0.98, 1.13, 1.0, 1.12, 1.04, 0.0, 1.02),
-    eyeColor: 0x3f2c20, eyeSize: 0.86, eyeGap: 0.31, eyeShape: 'hooded', eyeDroop: 0.02,
-    browColor: 0x2e2622, browThick: 0.062, browTilt: 0.0, browFrown: -0.35, browLift: 0.055,
-    mouth: 'subtle', mouthW: 0.7, lip: 0xc0665c, nose: { w: 1.08, l: 1.15, p: 1.12 }, ears: 1.15,
-    lines: { smile: 0.5, bags: 0.5, bridge: 0.6, lid: 0.5, jowl: 0.6 }, blush: 0.22,
+    skin: 0xefb99c, shape: S(1.0, 1.13, 1.0, 1.24, 1.03, 0.03, 0.98),
+    eyeColor: 0x3f2c20, eyeSize: 0.92, eyeGap: 0.31, eyeShape: 'hooded', eyeDroop: 0.03, lidDrop: 0.6,
+    browColor: 0x241d1a, browThick: 0.085, browTilt: -0.03, browFrown: 0.1, browLift: 0.06, browArch: 0.07,
+    mouth: 'pinched', mouthW: 0.72, lip: 0xc0665c, nose: { w: 1.12, l: 1.2, p: 1.2 }, ears: 1.15,
+    lines: { smile: 0.55, bags: 0.6, bridge: 0.6, lid: 0.9, jowl: 0.75 }, blush: 0.12,
+    doubleChin: 0.8,
   },
-  // Visage long, paupières lourdes, petite moustache taillée, grandes oreilles ; nez aux proportions des autres.
+  // Visage long, long nez à l'arête droite, poches sous les yeux, petite moustache taillée, grandes oreilles.
   degaulle: {
-    skin: 0xecc1a2, shape: S(0.93, 1.17, 1.0, 1.05, 1.06, 0.02, 1.05),
-    eyeColor: 0x5b5a50, eyeSize: 0.86, eyeGap: 0.315, eyeShape: 'hooded', eyeDroop: 0.045,
-    browColor: 0x575049, browThick: 0.05, browTilt: -0.045, browFrown: 0.05, browLift: 0.0,
-    mouth: 'halfSmile', mouthW: 0.9, lip: LIP, nose: { w: 1.12, l: 1.15, p: 1.12 }, ears: 1.2,
-    lines: { smile: 0.7, bags: 0.85, bridge: 0.7, lid: 0.7, jowl: 0.45 }, blush: 0.1,
-    beard: { kind: 'trim', color: 0x5f5852, color2: 0xc9c4bc },
+    skin: 0xecc1a2, shape: S(0.89, 1.21, 1.0, 1.06, 1.07, 0.02, 1.05),
+    eyeColor: 0x5b5a50, eyeSize: 0.86, eyeGap: 0.325, eyeShape: 'hooded', eyeDroop: 0.045, lidDrop: 0.2,
+    browColor: 0x575049, browThick: 0.055, browTilt: -0.05, browFrown: -0.1, browLift: 0.01,
+    mouth: 'halfSmile', mouthW: 0.9, lip: LIP, nose: { w: 1.55, l: 1.8, p: 1.7, ridge: true }, ears: 1.5,
+    lines: { smile: 0.7, bags: 0.95, lid: 0.7, jowl: 0.45 }, blush: 0.1,
+    beard: { kind: 'trim', color: 0x4a443f, color2: 0xb5afa6 },
   },
   // Visage long et énergique, front haut, mâchoire franche, grand sourire.
   chirac: {
@@ -587,10 +595,20 @@ export function paintFace(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, ox: n
       ctx.beginPath();
       ctx.ellipse(X(s * f.eyeGap), Y(-0.0), L(0.1 * f.eyeSize), L(0.06), 0, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
+      if (ln.bags > 0.8) {
+        // Poche marquée : creux ombré et second pli.
+        ctx.fillStyle = line(0.16);
+        ctx.beginPath();
+        ctx.ellipse(X(s * (f.eyeGap + 0.01)), Y(-0.045), L(0.125 * f.eyeSize), L(0.062), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(X(s * (f.eyeGap + 0.01)), Y(-0.04), L(0.14 * f.eyeSize), L(0.078), 0, 0.1 * Math.PI, 0.82 * Math.PI);
+        ctx.stroke();
+      }
     }
   }
 
-  if (ln.bridge) {
+  if (ln.bridge && !f.nose.ridge) {
     ctx.strokeStyle = line(0.12 + 0.3 * ln.bridge);
     ctx.lineWidth = L(0.018);
     for (const s of [-1, 1]) {
@@ -861,7 +879,7 @@ function paintEyes(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y: 
     if (f.eyeShape === 'hooded') {
       ctx.fillStyle = css(mixHex(f.skin, dark, 0.15));
       ctx.beginPath();
-      ctx.ellipse(X(cx), Y(ey + ry * 1.05), L(rx * 1.2), L(ry * 0.75), 0, 0, Math.PI * 2);
+      ctx.ellipse(X(cx), Y(ey + ry * (1.05 - 0.3 * (f.lidDrop ?? 0))), L(rx * 1.2), L(ry * 0.75), 0, 0, Math.PI * 2);
       ctx.fill();
       if (f.eyeDroop) {
         ctx.beginPath();
@@ -879,7 +897,7 @@ function paintEyes(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y: 
     ctx.strokeStyle = ink;
     ctx.lineWidth = L(0.026);
     ctx.beginPath();
-    const top = f.eyeShape === 'hooded' ? ey + ry * 0.3 : ey + ry * 0.75;
+    const top = f.eyeShape === 'hooded' ? ey + ry * (0.3 - 0.3 * (f.lidDrop ?? 0)) : ey + ry * 0.75;
     ctx.moveTo(X(cx - s * rx * 1.05), Y(ey - 0.005));
     ctx.quadraticCurveTo(X(cx), Y(top + ry * 0.45), X(cx + s * rx * 1.08), Y(ey + 0.012 - (f.eyeDroop ?? 0)));
     ctx.stroke();
@@ -901,10 +919,10 @@ function paintBrows(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y:
   ctx.fillStyle = css(f.browColor);
   for (const s of [-1, 1]) {
     const xi = s * (f.eyeGap - 0.15);
-    const xo = s * (f.eyeGap + 0.17);
+    const xo = s * (f.eyeGap + 0.17 + (f.browArch ? 0.035 : 0));
     const yi = base + inner;
     const yo = base + outer;
-    const ym = base + 0.035 + (inner + outer) * 0.5;
+    const ym = base + 0.035 + (f.browArch ?? 0) + (inner + outer) * 0.5;
     ctx.beginPath();
     ctx.moveTo(X(xi), Y(yi + t * 0.6));
     ctx.quadraticCurveTo(X((xi + xo) / 2), Y(ym + t * 0.9), X(xo), Y(yo + t * 0.2));
@@ -1026,6 +1044,13 @@ function paintMouth(ctx: FaceCtx, f: FaceSpec, expr: FaceExpression, X: Map1, Y:
       ctx.beginPath();
       ctx.moveTo(X(-mw * 0.9), Y(my + 0.005));
       ctx.quadraticCurveTo(X(mw * 0.1), Y(my - 0.05), X(mw * 0.98), Y(my + 0.045));
+      ctx.stroke();
+      break;
+    case 'pinched':
+      ctx.beginPath();
+      ctx.moveTo(X(-mw * 0.85), Y(my - 0.012));
+      ctx.quadraticCurveTo(X(-mw * 0.4), Y(my + 0.008), X(0), Y(my - 0.008));
+      ctx.quadraticCurveTo(X(mw * 0.4), Y(my + 0.008), X(mw * 0.85), Y(my - 0.008));
       ctx.stroke();
       break;
     case 'smile':

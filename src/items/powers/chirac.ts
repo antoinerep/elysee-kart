@@ -6,6 +6,8 @@ import { box, clamp01, merge, part, popScale } from './geo';
 import type { PowerDef } from './types';
 
 const SPARKS = 8;
+/** Écart latéral de la poignée de main (m). */
+const AWAY = 2.3;
 
 /** Main ouverte dans sa manche bleue, poignet à l'origine, doigts vers +Z. */
 function hand(): THREE.BufferGeometry {
@@ -72,16 +74,16 @@ export const chirac: PowerDef = {
           const out = 1.25 + Math.sin(d.time * 5 + w) * 0.12;
           hands.put(p.x + rx * out * w, p.y + 1.05 + Math.sin(d.time * 10 + w) * 0.1, p.z + rz * out * w, Math.atan2(rx * w, rz * w), s * 0.9);
         }
-      // Poignée : deux mains se serrent au-dessus du kart.
+      // Poignée : deux mains se serrent au-dessus de l'épaule droite, à l'écart de la pastille et de la bulle du pilote.
       const t = d.age - e.c;
       if (e.b === 0 || t > I.SIG_POIGNEES_FX_TIME) return;
       const k = popScale(t, I.SIG_POIGNEES_FX_TIME, 0.12, 0.2);
       const shake = Math.sin(t * 28) * 0.14;
-      for (let w = -1; w <= 1; w += 2) hands.put(p.x + rx * 0.5 * w, p.y + 2.5 + shake, p.z + rz * 0.5 * w, Math.atan2(-rx * w, -rz * w), k * 1.1);
+      for (let w = -1; w <= 1; w += 2) hands.put(p.x + rx * (AWAY + 0.8 * k * w), p.y + 2.1 + shake, p.z + rz * (AWAY + 0.8 * k * w), Math.atan2(-rx * w, -rz * w), k * 1.5);
       for (let i = 0; i < SPARKS; i++) {
         const a = (i / SPARKS) * Math.PI * 2;
         const r = 0.6 + clamp01(t / I.SIG_POIGNEES_FX_TIME) * 1.1;
-        sparks.put(p.x + rx * Math.cos(a) * r, p.y + 2.5 + Math.sin(a) * r, p.z + rz * Math.cos(a) * r, p.yaw, k);
+        sparks.put(p.x + rx * (AWAY + Math.cos(a) * r), p.y + 2.1 + Math.sin(a) * r, p.z + rz * (AWAY + Math.cos(a) * r), p.yaw, k);
         sparks.tint(i % 2 ? 0x7ed957 : 0xff5b4d, k);
       }
     };

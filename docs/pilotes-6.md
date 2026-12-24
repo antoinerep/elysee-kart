@@ -167,7 +167,7 @@ Ton digne et tendre : il est grand, solennel, et il prend de la hauteur.
 | Victoire | | *Tant de fromages, et une seule coupe !* |
 | Arrivée après les autres | | *Je regardais plus loin que la ligne.* |
 
-**Dessin** (pressenti) : **très grand** (un peu plus haut que les autres, sans grossir un trait), cheveux courts plaqués, petite moustache, longs bras levés au micro, **costume civil** sombre et cravate. De loin : la haute silhouette et les bras levés (en montée de podium). **Ni képi, ni uniforme, ni signe en V, ni croix de Lorraine**, nez aux proportions des autres.
+**Dessin** (pressenti) : **très grand** (un peu plus haut que les autres, sans grossir un trait), cheveux courts plaqués, petite moustache, longs bras levés au micro, **costume civil** sombre et cravate. De loin : la haute silhouette et les bras levés (en montée de podium). **Ni képi, ni uniforme, ni signe en V, ni croix de Lorraine**. Visage long, long nez, grandes oreilles et poches sous les yeux, dessinés d'après photos, sans moquerie.
 
 **Kart : le poste de télévision des années 1960.** Gros téléviseur en bois sur quatre roues, écran bombé, deux boutons ronds, antenne en râteau : le temps des conférences télévisées. De loin : l'antenne et l'écran. Parachute : mire à bandes, sans logo. (Repli : paquebot à deux cheminées, sans nom ; moins conseillé, deux bateaux existent déjà.)
 

@@ -58,9 +58,11 @@ export const degaulle: PowerDef = {
       const y = p.y + height(d.age, e.life);
       const fx = Math.sin(p.yaw);
       const fz = Math.cos(p.yaw);
-      const flap = 0.22 + Math.sin(d.time * 6) * 0.22;
-      left.put(p.x + fz * 0.55, y + 0.75, p.z - fx * 0.55, p.yaw, s, s, s, 0, flap);
-      right.put(p.x - fz * 0.55, y + 0.75, p.z + fx * 0.55, p.yaw, s, s, s, 0, -flap);
+      // Ailes relevées et inclinées vers l'arrière : le dessus se voit depuis la caméra de poursuite.
+      const flap = 0.5 + Math.sin(d.time * 6) * 0.2;
+      const k = s * 1.15;
+      left.put(p.x + fz * 0.55, y + 0.75, p.z - fx * 0.55, p.yaw, k, k, k, -0.45, flap);
+      right.put(p.x - fz * 0.55, y + 0.75, p.z + fx * 0.55, p.yaw, k, k, k, -0.45, -flap);
       // Petits nuages laissés sous le kart.
       for (let i = 0; i < PUFFS; i++) {
         const u = (d.age * 1.3 + i / PUFFS) % 1;

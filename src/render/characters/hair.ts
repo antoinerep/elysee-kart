@@ -110,7 +110,7 @@ export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
   // Lissés en arrière, front haut, tempes dégagées.
   slicked: { line: [[0, 0.185], [22, 0.165], [42, 0.195], [58, 0.33], [72, 0.47], [90, 0.545], [130, 0.6], [180, 0.67]], vol: 0.04, top: 0.05, side: 0.015, back: 0.08, wave: 0.008, freq: 13 },
   // Fins, peignés en arrière sur un front haut ; côtés fournis.
-  combedBack: { line: [[0, 0.165], [24, 0.145], [43, 0.2], [58, 0.36], [72, 0.49], [90, 0.555], [130, 0.62], [180, 0.7]], vol: 0.04, top: 0.06, side: 0.12, back: 0.07, wave: 0.006, freq: 13, sweep: 0.1 },
+  combedBack: { line: [[0, 0.15], [16, 0.135], [32, 0.13], [46, 0.19], [59, 0.35], [72, 0.49], [90, 0.555], [130, 0.62], [180, 0.7]], vol: 0.045, top: 0.05, side: 0.15, back: 0.08, wave: 0.006, freq: 13, sweep: 0.1 },
   // Ras et plaqués, raie basse sur le côté.
   flatParted: {
     line: [[-180, 0.63], [-130, 0.58], [-90, 0.535], [-76, 0.47], [-60, 0.35], [-42, 0.215], [-20, 0.175], [6, 0.155], [28, 0.15], [44, 0.225], [60, 0.36], [76, 0.475], [90, 0.535], [130, 0.58], [180, 0.63]],

@@ -25,8 +25,8 @@ export const mitterrand: PowerDef = {
     k.raiseSpeed?.(e.life - e.age, 1 + (I.SIG_FORCE_MULT - 1) * (e.age / e.life));
   },
   view(kit) {
-    const arrows = kit.batch('forceArrows', merge([part(new THREE.ConeGeometry(0.24, 0.42, 4), 0xffffff, 0, 0.36, 0), box(0.15, 0.42, 0.15, 0xffffff)]), kit.glow, 8 * ARROWS, true);
-    const rings = kit.batch('forceRings', merge([part(new THREE.RingGeometry(0.9, 1, 4, 1, Math.PI / 4), 0xffffff, 0, 0, 0, -Math.PI / 2)]), kit.glow, 24, true);
+    const arrows = kit.batch('forceArrows', merge([part(new THREE.ConeGeometry(0.24, 0.42, 4), 0xffffff, 0, 0.36, 0), box(0.15, 0.42, 0.15, 0xffffff)]), kit.toon, 8 * ARROWS, true);
+    const rings = kit.batch('forceRings', merge([part(new THREE.RingGeometry(0.84, 1, 4, 1, Math.PI / 4), 0xffffff, 0, 0, 0, -Math.PI / 2)]), kit.mark, 24, true);
     return (e, d) => {
       const p = d.pose(e.ownerId);
       if (!p) return;
@@ -36,16 +36,16 @@ export const mitterrand: PowerDef = {
       for (let i = 0; i < 3; i++) {
         const on = clamp01(k * 3 - i + 0.35);
         if (on <= 0) continue;
-        rings.put(p.x, p.y + 0.1 + i * 0.35, p.z, p.yaw, s * (2.1 - i * 0.45));
-        rings.tint(i === 2 ? 0xe8407f : 0x9fd8f0, on * 0.8);
+        rings.put(p.x, p.y + 0.1 + i * 0.03, p.z, p.yaw, s * on * (3.4 - i * 0.65));
+        rings.tint(i === 2 ? 0xe8407f : 0x9fd8f0);
       }
       // Flèches qui montent autour du kart, plus nombreuses et plus roses avec la vitesse.
       const n = 2 + Math.floor(k * (ARROWS - 1.01));
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + d.time * 0.6;
         const u = (d.time * (0.5 + k * 0.7) + i / n) % 1;
-        arrows.put(p.x + Math.sin(a) * 1.7, p.y + 0.3 + u * 2, p.z + Math.cos(a) * 1.7, 0, s * (0.7 + k * 0.4));
-        arrows.tint(k > 0.6 ? 0xe8407f : 0x9fd8f0, Math.sin(u * Math.PI) * 0.9);
+        arrows.put(p.x + Math.sin(a) * 1.9, p.y + 0.3 + u * 2, p.z + Math.cos(a) * 1.9, p.yaw, Math.max(0.01, s * (0.9 + k * 0.4) * Math.min(1, 3 * Math.sin(u * Math.PI))));
+        arrows.tint(k > 0.6 ? 0xe8407f : 0x7cc8ee);
       }
     };
   },
