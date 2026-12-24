@@ -18,7 +18,7 @@
  */
 import * as THREE from 'three';
 import type { GameEvent, ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
-import { FIXED_DT, KART_RADIUS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME } from '../physics/tuning';
+import { COUNTDOWN_LIGHTS, COUNTDOWN_STEP, FIXED_DT, KART_RADIUS, RACE_RACERS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME } from '../physics/tuning';
 import { TEAM_TEXTS } from '../ui/teamTexts';
 import { allied, alliedIds, opponentRank } from '../core/teams';
 import { createRng } from '../ai/rng';
@@ -224,7 +224,11 @@ class ItemSystem implements ItemSystemApi {
     this.rng = createRng(seed);
     this.smp = getTrackSampler(ctx.track);
     const boxPos = ctx.track.itemBoxes ?? [];
-    for (const b of boxPos) this.boxes.push({ x: b.x, y: b.y, z: b.z, active: true, respawn: 0 });
+    for (const b of boxPos) {
+      // Boîte sous un kart de la grille (12e place du circuit d'essai) : elle n'apparaît qu'après le départ, sinon il partirait avec un objet.
+      const taken = ctx.racers.length > RACE_RACERS && ctx.racers.some((r) => Math.hypot(r.kart.position.x - b.x, r.kart.position.z - b.z) < I.ITEM_BOX_PICKUP_RADIUS);
+      this.boxes.push({ x: b.x, y: b.y, z: b.z, active: !taken, respawn: taken ? COUNTDOWN_LIGHTS * COUNTDOWN_STEP + I.ITEM_BOX_RESPAWN : 0 });
+    }
     for (let i = 0; i < I.MAX_TRAPS; i++) {
       this.traps.push({
         active: false, kind: 'tract', x: 0, y: 0, z: 0, radius: 0, ownerId: -1, barrier: false, freeLat: 0, life: 0, age: 0,

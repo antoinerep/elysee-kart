@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AirRing, GlideSpec, GroundHit, RampInfo, TrackData, TrackProjection } from '../core/types';
 import * as T from '../physics/tuning';
+import { RACE_MAX_RACERS } from '../physics/tuning';
 
 // ---------------------------------------------------------------------------
 // Matériaux toon partagés
@@ -316,8 +317,8 @@ export const ITEM_BOX_EDGE_MARGIN = 1.5;
 export const ITEM_BOX_HEIGHT = 1.0;
 /** Nombre de portes de checkpoint par défaut. */
 export const DEFAULT_CHECKPOINT_COUNT = 12;
-/** Grille de départ (DESIGN.md §6). */
-export const GRID_SLOTS = 8;
+/** Grille de départ (DESIGN.md §6) : 12 places ; une course de 8 karts n'utilise que les 8 premières. */
+export const GRID_SLOTS = RACE_MAX_RACERS;
 export const GRID_COLUMN_OFFSET = 2;
 export const GRID_ROW_SPACING = 6;
 export const GRID_COLUMN_STAGGER = 3;
@@ -361,7 +362,7 @@ export function computeItemBoxes(spline: TrackSpline, rows: ItemBoxRowSpec[]): T
   return out;
 }
 
-/** 8 emplacements de grille derrière la ligne (t = 0), le premier à `firstBehind` m. Index 0 = pole. */
+/** GRID_SLOTS emplacements de grille derrière la ligne (t = 0), le premier à `firstBehind` m. Index 0 = pole. */
 export function computeGridSlots(
   spline: TrackSpline,
   firstBehind: number,

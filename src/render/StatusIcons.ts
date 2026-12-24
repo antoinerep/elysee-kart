@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { RacerState } from '../core/types';
 import type { Kart } from '../physics/Kart';
-import { GLIDE_VISUAL_TAG_LIFT } from '../physics/tuning';
+import { GLIDE_VISUAL_TAG_LIFT, RACE_MAX_RACERS } from '../physics/tuning';
 import { FAMILY_COLORS } from '../ui/powers';
 
 export type KartStatus = 'none' | 'spinout' | 'slip' | 'slow' | 'shield' | 'boost';
@@ -130,7 +130,7 @@ export class StatusIcons {
   readonly status: KartStatus[] = [];
   private readonly capacity: number;
 
-  constructor(capacity = 8) {
+  constructor(capacity = RACE_MAX_RACERS) {
     this.capacity = capacity;
     for (const s of STATUSES) {
       this.materials.set(s, new THREE.SpriteMaterial({ map: drawIcon(s), transparent: true, depthWrite: false, depthTest: false }));

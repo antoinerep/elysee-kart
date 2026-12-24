@@ -692,3 +692,55 @@ L'horloge du navigateur avance par pas de 0,1 ms : la seconde ligne ne distingue
 
 - `Track.sampleGround` a des effets (repère de recherche, éclaboussures) : ne pas l'appeler pour un simple visuel. Un kart conduit ailleurs
   lit sa pente sur son trajet (`Kart.stepRemoteVisual`).
+
+# Jusqu'à 12 karts (24/12/2026)
+
+La course normale reste à 8 (`RACE_RACERS`). Le moteur accepte 12 karts (`RACE_MAX_RACERS`), pour un futur salon de plus de 8 joueurs.
+Essai : `await __game.startRace({ bots: 11 })`.
+
+## Mesure
+Chrome sur Apple M2, 60 images par seconde visées, même version, nombres de karts alternés, 3 passages de 6 s juste après le départ : tous
+les karts sont à moins de 60 m de la caméra. Charge de la machine 3 à 19. Médiane [min à max]. Ordinateur : 1440×900, DPR 2, Haute. Téléphone
+émulé : 844×390, DPR 3 ; Fluide figé à son palier de départ (2). Image = calcul d'une image entière (simulation, préparation, envoi du rendu).
+
+| Paris en grève | 8 karts | 10 karts | 12 karts |
+|---|---|---|---|
+| Ordinateur, Haute : image (ms) | 1,25 [1,17-2,50] | 1,42 [1,28-2,07] | 1,55 [1,43-2,52] |
+| Ordinateur, Haute : GPU (ms) | 4,1 | 4,1 | 4,3 |
+| Téléphone ×4, Basse : image (ms) | 3,7 [2,7-3,8] | 4,0 [3,9-4,4] | 4,2 [2,9-4,5] |
+| Téléphone ×6, Basse : image (ms) | 6,2 [4,2-6,5] | 5,9 [4,9-7,7] | 7,6 [4,9-8,0] |
+| Téléphone ×4, Fluide : image (ms) | 3,3 [2,8-3,4] | 3,3 [3,2-3,4] | 3,6 [2,1-3,7] |
+| Téléphone ×6, Fluide : image (ms) | 4,4 [3,7-5,1] | 4,5 [4,2-5,1] | 4,4 [3,7-4,8] |
+| Triangles, Haute, moyenne / maximum | 223k / 249k | 230k / 261k | 240k / 272k |
+| Triangles, Basse, moyenne / maximum | 160k / 181k | 167k / 198k | 176k / 206k |
+| Appels d'affichage, maximum, Haute / Basse / Fluide | 75 / 61 / 38 | 69 / 59 / 37 | 79 / 62 / 30 |
+| Tas JavaScript, Haute (Mo) | 44 | 45 | 45 |
+
+Lyon : 1,2 → 1,3 ms (ordinateur), 5,5 → 6,7 ms (Basse ×6), 4,5 → 5,8 ms (Fluide ×6) de 8 à 12 karts. Les images par seconde restent entre 59 et 60 partout.
+Les écarts d'une image sont souvent dans la dispersion ; ceux d'un pas de simulation sont nets :
+
+| Un pas de simulation, Paris en grève (ms) | 8 | 10 | 12 |
+|---|---|---|---|
+| Hôte, tous humains (sans IA), ordinateur | 0,016 | 0,020 | 0,023 |
+| Hôte, tous humains, processeur ×4 / ×6 | 0,065 / 0,107 | 0,077 / 0,122 | 0,091 / 0,153 |
+| Avec IA, ordinateur / ×4 / ×6 | 0,026 / 0,112 / 0,158 | 0,035 / 0,126 / 0,206 | 0,039 / 0,158 / 0,250 |
+
+Deux pas par image à 60 Hz : l'hôte à 12 dépense 0,3 ms par image au processeur ×6, autant qu'une course actuelle à 8 avec IA.
+
+## Débit de l'hôte (calcul, non mesuré)
+Instantané = 16 + 34 × karts + 8 × dangers (16 au plus), 30 fois par seconde et par invité, plus environ 93 octets d'en-têtes (IP, UDP, DTLS, SCTP).
+
+| | 8 joueurs | 10 joueurs | 12 joueurs |
+|---|---|---|---|
+| Instantané, 16 dangers | 416 o | 484 o | 552 o |
+| Envoi de l'hôte | 0,86 Mbit/s | 1,25 Mbit/s | 1,70 Mbit/s |
+| Envoi à 20 par seconde (repli) | 0,57 Mbit/s | 0,83 Mbit/s | 1,14 Mbit/s |
+| Paquets envoyés par seconde | 210 | 270 | 330 |
+
+## Départs (6 graines, 6 circuits, bots 150cc)
+Chocs par kart dans les 10 premières secondes : 3,1 à 4,4 à 8 karts, 3,2 à 4,2 à 10, 3,5 à 4,9 à 12. Sur 60 s : 12 à 22, puis 14 à 24, puis 17 à 28.
+Presque aucun kart replacé (0,03 par kart au plus). Le peloton s'étire de 31 à 57 m à 8, de 42 à 76 m à 12.
+
+Circuit d'essai : la 12e place est sous une rangée de boîtes ; la boîte n'apparaît qu'après le départ (`ItemSystem`, courses de plus de 8 karts).
+
+Non mesuré : vrai téléphone, chauffe, coût des envois WebRTC de l'hôte, réseau réel.

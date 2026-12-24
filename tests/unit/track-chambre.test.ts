@@ -92,7 +92,7 @@ describe('circuit La Chambre', () => {
   });
 
   it('grille, boîtes, turbos, tremplins et portes conformes', () => {
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const g of track.gridSlots ?? []) expect(track.sampleGround(g.position.x, g.position.z)?.surface).toBe('road');
     expect(track.itemBoxes).toHaveLength(18);
     for (const b of track.itemBoxes ?? []) expect(Math.abs(track.project(b).lateral)).toBeLessThanOrEqual(R);

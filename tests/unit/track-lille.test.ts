@@ -39,7 +39,7 @@ describe('circuit de Lille — Pavés du Nord', () => {
     expect(track.sampleGround(s.x, s.z)?.surface).toBe('road');
     const pr = track.project(s);
     expect(track.spawn.forward.dot(pr.tangent)).toBeGreaterThan(0.99);
-    expect(track.gridSlots?.length).toBe(8);
+    expect(track.gridSlots?.length).toBe(12);
     for (const g of track.gridSlots ?? []) {
       expect(track.sampleGround(g.position.x, g.position.z)?.surface).toBe('road');
     }

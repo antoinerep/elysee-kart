@@ -60,7 +60,7 @@ describe('Paris — Grand Prix de l’Étoile', () => {
     const pr = track.project(s);
     expect(track.spawn.forward.dot(pr.tangent)).toBeGreaterThan(0.99);
     const slots = track.gridSlots ?? [];
-    expect(slots.length).toBe(8);
+    expect(slots.length).toBe(12);
     for (const slot of slots) {
       expect(track.sampleGround(slot.position.x, slot.position.z)?.surface).toBe('road');
       expect(track.project(slot.position).t).toBeGreaterThan(0.95);

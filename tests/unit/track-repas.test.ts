@@ -85,7 +85,7 @@ describe('circuit Repas présidentiel', () => {
   });
 
   it('grille de 8 sur la nappe de la table d’honneur, face à l’hôte', () => {
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const slot of track.gridSlots ?? []) {
       expect(track.sampleGround(slot.position.x, slot.position.z)?.surface).toBe('road');
       expect(Math.abs(track.project(slot.position).lateral)).toBeLessThan(R);

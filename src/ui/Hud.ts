@@ -780,6 +780,8 @@ export class Hud {
     this.lapShown = -1;
     this.rankRows.length = 0;
     for (let i = 0; i < race.racers.length; i++) this.rankRows.push(el('div', 'hud-rank-row', this.ranking));
+    this.ranking.classList.toggle('many', race.racers.length > T.RACE_RACERS);
+    this.resultsBox.classList.toggle('many', race.racers.length > T.RACE_RACERS);
     this.powers.reset();
     this.posTotal.textContent = ` / ${race.racers.length}`;
     if (this.teams !== race.teams) {
@@ -1173,7 +1175,7 @@ export class Hud {
         if (this.rankShown[i] === rankId(r)) continue;
         this.rankShown[i] = rankId(r);
         row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${lastNameOf(r.character.name)}${humanTag(race, r.id)}`;
-        row.classList.toggle('me', this.teams ? r.id < this.locals : r.isPlayer);
+        row.classList.toggle('me', this.isMe(race, r));
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
       }
     }
@@ -1278,11 +1280,16 @@ export class Hud {
     for (let i = 0; i < o.length; i++) {
       const r = race.racers[o[i]];
       const time = r.finished ? `${race.isEstimated(r.id) ? '~' : ''}${formatTime(r.finishTime)}` : t('hud.racing');
-      html += `<tr class="${r.isPlayer ? `me me-p${r.id + 1}` : race.humanIds.length > 1 ? 'bot' : ''}"><td>${ordinal(i + 1)}</td><td><i style="background:${hexColor(
+      html += `<tr class="${this.isMe(race, r) ? `me me-p${r.id + 1}` : !r.isPlayer && race.humanIds.length > 1 ? 'bot' : ''}"><td>${ordinal(i + 1)}</td><td><i style="background:${hexColor(
         r.character.colors.body,
       )}"></i>${r.character.name}${humanTag(race, r.id)}</td><td>${time}</td><td class="res-coins">🪙 ${r.coins ?? 0}</td></tr>`;
     }
     if (html !== this.resultsHtml) this.resultsBody.innerHTML = this.resultsHtml = html;
+  }
+
+  /** Ligne surlignée. Au-delà de 8 karts presque tous sont humains : seuls les joueurs de ce poste le sont, sinon on ne se retrouve plus. */
+  private isMe(race: RaceManager, r: RacerState): boolean {
+    return this.teams || race.racers.length > T.RACE_RACERS ? r.id < this.locals : r.isPlayer;
   }
 
   /** Joueurs de ce poste : les autres humains d'une course en ligne n'en sont pas. */

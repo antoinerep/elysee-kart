@@ -14,7 +14,7 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
-import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
+import { CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
 import { SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
@@ -472,7 +472,7 @@ export class Game {
     });
     this.graphics.onChange = () => this.activity.wake();
     this.activity.onWake = () => this.wakeUp();
-    this.statusIcons = new StatusIcons(8);
+    this.statusIcons = new StatusIcons(RACE_MAX_RACERS);
     this.scene.add(this.statusIcons.root);
     this.telegraph = new Telegraph();
     this.telegraph.setItem(ITEM_POWERS.coalition.telegraph, FAMILY_COLORS.boost);

@@ -81,7 +81,7 @@ describe('circuit de Londres — Thames Tour', () => {
 
   it('spawn et grille de 8 sur la chaussée de Whitehall', () => {
     expect(track.sampleGround(track.spawn.position.x, track.spawn.position.z)?.surface).toBe('road');
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const slot of track.gridSlots ?? []) {
       expect(['road', 'boost']).toContain(track.sampleGround(slot.position.x, slot.position.z)?.surface);
       expect(Math.abs(track.project(slot.position).lateral)).toBeLessThan(R);

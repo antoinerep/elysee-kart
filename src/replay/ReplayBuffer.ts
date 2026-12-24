@@ -7,9 +7,11 @@
  * fantôme (`src/ghost/GhostData.packFlags` : bits 0-1 drift, 2 boost, 3-5 figure, 6 en l'air) + bits propres au replay.
  */
 
+import { RACE_MAX_RACERS } from '../physics/tuning';
+
 export const REPLAY_HZ = 30;
 export const REPLAY_SECONDS = 10;
-export const REPLAY_MAX_KARTS = 8;
+export const REPLAY_MAX_KARTS = RACE_MAX_RACERS;
 
 /** Index des champs d'un échantillon. */
 export const F = {

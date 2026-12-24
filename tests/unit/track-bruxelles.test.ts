@@ -64,7 +64,7 @@ describe('circuit de Bruxelles — Rallye de la Grand-Place', () => {
     expect(entry?.create).toBeTruthy();
     const mirrored = entry?.create?.({ variant: 'mirror' });
     expect(mirrored?.length).toBeCloseTo(L, 3);
-    expect(mirrored?.gridSlots).toHaveLength(8);
+    expect(mirrored?.gridSlots).toHaveLength(12);
   });
 
   it('se construit et mesure 1,5–1,9 km', () => {
@@ -76,7 +76,7 @@ describe('circuit de Bruxelles — Rallye de la Grand-Place', () => {
   it('spawn et grille de 8 sur les pavés de la Grand-Place', () => {
     const g = track.sampleGround(track.spawn.position.x, track.spawn.position.z);
     expect(g?.surface).toBe('cobbles');
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const slot of track.gridSlots ?? []) {
       expect(['road', 'cobbles']).toContain(track.sampleGround(slot.position.x, slot.position.z)?.surface);
       expect(Math.abs(track.project(slot.position).lateral)).toBeLessThan(R);

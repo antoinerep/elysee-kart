@@ -234,6 +234,10 @@ html, body {
 .hud-rank-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(16, 19, 42, 0.45); min-width: 140px; }
 .hud-rank-row b { width: 16px; text-align: right; color: #ffd23f; }
 .hud-rank-row i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; }
+/* 9 à 12 karts : lignes serrées, la liste ne descend pas sur la position. */
+.hud-ranking.many { gap: 0; font-size: 12.5px; }
+.hud-ranking.many .hud-rank-row { padding: 0 8px; line-height: 16px; }
+.hud-ranking.many .hud-rank-row b { width: 19px; }
 .hud-rank-row.me { background: rgba(255, 210, 63, 0.35); }
 .hud-feed { position: absolute; right: 22px; top: 40px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 16px; }
 .hud-feed-msg { padding: 3px 10px; border-radius: 8px; background: rgba(16, 19, 42, 0.6); font-style: normal; }
@@ -252,6 +256,8 @@ html, body {
 .results-table { margin: 16px auto 0; font-size: 20px; font-style: normal; min-width: 460px; }
 .results-table td { padding: 5px 14px; text-align: left; }
 .results-table td:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+html:not(.mk-mobile) .results-box.many .results-table { font-size: 17px; }
+html:not(.mk-mobile) .results-box.many .results-table td { padding: 2px 14px; }
 .results-table tr.me td { color: #ffd23f; }
 .results-table i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; border: 1px solid #fff; }
 

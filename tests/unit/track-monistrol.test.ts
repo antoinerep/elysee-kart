@@ -104,7 +104,7 @@ describe('Monistrol — Sentiers du Bilhard', () => {
     const s = track.spawn.position;
     const hit = track.sampleGround(s.x, s.z);
     expect(['road', 'cobbles']).toContain(hit?.surface);
-    expect(track.gridSlots).toHaveLength(8);
+    expect(track.gridSlots).toHaveLength(12);
     for (const g of track.gridSlots ?? []) {
       const pr = track.project(g.position);
       expect(Math.abs(pr.lateral)).toBeLessThan(track.roadHalfWidth);
