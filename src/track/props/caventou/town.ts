@@ -58,6 +58,8 @@ export class Town {
   readonly conifers: Spot[] = [];
   readonly people: { x: number; z: number; yaw: number }[] = [];
   readonly lane = lanePath();
+  /** Variante « Sortie d'école » : la cour de l'école s'ouvre sur la rue Berthelot. */
+  ecole = false;
 
   constructor(
     readonly spline: TrackSpline,

@@ -5,16 +5,19 @@
  * l'arche d'escalade, demi-tour autour des jeux, sortie sur Berthelot, église Saint-Philibert, rue Michel-Ange, rue
  * Abélard, retour. RACCOURCI : rue Le Fort, bien plus courte, mais en zone 30.
  *
+ * Variante `ecole` (DESIGN §7.0.0 octies) : « Sortie d'école », purement visuelle (props/caventou/ecole*.ts).
+ *
  * Plan : © contributeurs OpenStreetMap (ODbL). Chaussée élargie à 11,2 m et façades reculées (props/caventou/layout.ts).
  */
 import * as THREE from 'three';
 import type { TrackCreateOptions, TrackData } from '../../core/types';
 import { cityMeta } from '../cityMeta';
-import { buildTrack, mulberry32 } from '../TrackBuilder';
+import { buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, carveWalls, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 import { Crowd } from '../props/common/crowd';
 import { lightenMeshes } from '../props/common/compact';
-import { splitIntoSectors } from '../props/common/sectors';
+import { splitInstances, splitIntoSectors } from '../props/common/sectors';
+import { addEcole, ECOLE_ENVIRONMENT, type EcoleInfo } from '../props/caventou/ecole';
 import { createMasonryMaterial } from '../props/caventou/kit';
 import { CONTROL_POINTS, LANE, LANE_SPEED, lanePath, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/caventou/layout';
 import { barePlane, bollard, conifer, instances, lamp, parkedCar, signpostTracts } from '../props/caventou/props';
@@ -36,9 +39,13 @@ export const CAVENTOU_ITEM_ROWS = [
   { t: 0.81, count: 4 },
 ];
 
-export function createTrack(_opts?: TrackCreateOptions): TrackData {
-  const track = buildTrack({
-    name: 'Caventou — Tour du quartier',
+/** Circuit construit ; `ecole` : mesures du décor de « Sortie d'école ». */
+export type CaventouTrack = BuiltTrack & { ecole?: EcoleInfo };
+
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  const fete = opts?.variant === 'ecole';
+  const track: CaventouTrack = buildTrack({
+    name: fete ? 'Caventou — Sortie d’école' : 'Caventou — Tour du quartier',
     controlPoints: CONTROL_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -49,7 +56,7 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
     ramps: CAVENTOU_RAMPS.map((r) => ({ ...r })),
     boostPads: CAVENTOU_PADS.map((p) => ({ ...p, length: 8, halfWidth: 2 })),
     itemBoxRows: CAVENTOU_ITEM_ROWS.map((r) => ({ ...r })),
-    environment: { skyColor: 0xc9d6e2, fogColor: 0xd9dfe4, fogNear: 150, fogFar: 520 },
+    environment: fete ? ECOLE_ENVIRONMENT : { skyColor: 0xc9d6e2, fogColor: 0xd9dfe4, fogNear: 150, fogFar: 520 },
     palette: {
       asphalt: 0x62656a,
       roadLine: 0x62656a,
@@ -66,8 +73,13 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   });
 
   const town = new Town(track.spline, mulberry32(59000));
+  town.ecole = fete;
   buildStreets(town);
   buildSquare(town, track);
+  if (fete) {
+    track.variant = 'ecole';
+    track.ecole = addEcole(town, track);
+  }
   // peu nombreux : fondus dans la maçonnerie, sans appel de dessin
   town.bake(conifer(), town.conifers);
   town.bake(bollard(), town.bollards);
@@ -114,6 +126,10 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   signpostTracts(track.root);
 
   splitIntoSectors(mass, 95);
+  if (fete) {
+    // la fête ajoute du monde : platanes et voitures hors champ ne sont plus dessinés
+    for (const name of ['caventou:planes', 'caventou:cars']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 60);
+  }
   lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
   return track;
 }

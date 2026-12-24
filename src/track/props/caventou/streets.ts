@@ -414,11 +414,13 @@ function berthelot(t: Town): void {
   zincHouse(E.face(m, 46.8, 60.6, -F));
   for (const y of [8.4, 8.9, 9.4]) cable(t, E.at(24, -F + 0.6), E.at(62, -F + 1.2 + (y - 8.4)), y);
   // --- sud : cour, immeuble rouge sombre, église, maison à redents
-  const s = E.face(m, 42.5, 47.6, F);
-  s.block(0, 5.1, 0, 2.6, -0.3, 0, 0xa3604f, 'brick', true);
-  s.block(0, 5.1, 0, 0.8, 0, 0.05, 0xe8e6df, 'brick');
-  s.block(-0.05, 5.15, 2.6, 2.75, -0.35, 0.06, PAL.darkGrey);
-  for (let k = 0; k < 1; k++) ivyAt(s, 2.4 + k * 4.8, 2, 2.6, k * 3.1);
+  if (!t.ecole) {
+    const s = E.face(m, 42.5, 47.6, F);
+    s.block(0, 5.1, 0, 2.6, -0.3, 0, 0xa3604f, 'brick', true);
+    s.block(0, 5.1, 0, 0.8, 0, 0.05, 0xe8e6df, 'brick');
+    s.block(-0.05, 5.15, 2.6, 2.75, -0.35, 0.06, PAL.darkGrey);
+    for (let k = 0; k < 1; k++) ivyAt(s, 2.4 + k * 4.8, 2, 2.6, k * 3.1);
+  }
   modernBlock(E.face(m, 47.6, 63.9, F));
   church(t, E.face(m, 64.6, 85.6, F + 2));
   wingWall(E.face(m, 85.6, 90, F + 1.2));

@@ -31,6 +31,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   conscrits: 'Fête des conscrits',
   carnaval: 'Carnaval',
   couronnement: 'Couronnement',
+  ecole: 'Sortie d’école',
   noel: 'Nuit de Noël',
 };
 

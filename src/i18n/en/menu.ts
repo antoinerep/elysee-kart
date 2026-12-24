@@ -140,6 +140,7 @@ export default {
   'variant.carnaval': 'Carnival',
   'variant.noel': 'Christmas Eve',
   'variant.couronnement': 'Coronation Day',
+  'variant.ecole': 'School’s out',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

@@ -927,6 +927,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `carnaval` (Carnaval) | Venise | Tracé inchangé, début de soirée dorée. Bal costumé et orchestre baroque place Saint-Marc, lanternes en travers de toutes les rues, six portiques à masque géant, gondoles fleuries et barques de parade, étals de masques et de beignets, confettis et grand lâcher au dernier tour. **Six tas de confettis** à traverser ou à éviter. Détail en §7.0.0 quinquies | `CARNAVAL_*` |
 | `noel` (Nuit de Noël) | La Chambre | Tracé inchangé, la nuit. Sapin géant et petit train, neige derrière la vitre, guirlandes au-dessus de la route, chaussettes, goûter sur le bureau ; au dernier tour, pluie de flocons en papier brillant et guirlandes plus vives. **Six cadeaux** à contourner. Détail en §7.0.0 sexies | `NOEL_GIFT_*`, `CONSCRITS_BUMP_*` |
 | `couronnement` (Couronnement) | Londres | Tracé inchangé, grand soleil. Un roi de fantaisie tout rond, à couronne trop grande : carrosse doré sur le quai de la South Bank, haie de gardes (l'un bâille, un autre perd son bonnet), palais au balcon, drapeaux et fanions sur tout le tour, tables de thé, gâteau géant, foule à chapeaux, chiens royaux. **Trois théières géantes** versent à tour de rôle un filet de thé glissant. Détail en §7.0.0 septies | `CORONATION_TEA_*` |
+| `ecole` (Sortie d'école) | Caventou | Tracé inchangé, 16 h 30. École de brique à horloge et portail ouvert, parents, vélos cargos et cartables énormes ; square plein d'enfants (toboggan, marelle, escalade, cerfs-volants) derrière des crayons géants ; craie, fanions, canetons en rang et avion en papier géant ; au dernier tour, avions en papier et confettis. **Personne n'est à portée d'un kart.** Purement visuel. Détail en §7.0.0 octies | — |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1064,6 +1065,27 @@ Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son bl
 | Mode Fluide | retire ballons, confettis et nuages, puis foule, gardes et carrosses ; jamais les théières ni les flaques | Fluidité, jeu inchangé |
 | Mouvements réduits | gestes calmés, moins de confettis | Accessibilité |
 | Musique | celle de Londres, en attendant un thème propre | — |
+
+#### 7.0.0 octies La sortie d'école de Caventou
+
+Code : `src/track/props/caventou/ecole*.ts`. Demande du PO. École, enfants et adultes inventés ; aucun nom.
+
+**Règle de sécurité** : chaque personnage, animé compris, est à 1 m au moins au-delà du mur de piste et du raccourci, bras et cartable compris, et une barrière le sépare toujours des karts. Le code refuse toute autre place ; `tests/unit/track-caventou-ecole.test.ts` le vérifie, y compris avec un kart lancé au hasard.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Marge | `KEEP_OUT` 1 m, plus `BODY_RADIUS` 0,7 m autour du corps | Personne à portée d'un kart |
+| Barrières | crayons géants (1,3 m) des deux côtés du square, lattes de couleur devant l'école et les groupes, à 0,3 m derrière le mur | On voit la limite ; l'entrée du raccourci reste ouverte |
+| Foule | 189 personnages fixes en 8 lots, 12 enfants qui jouent, 12 canetons | 40 % des personnages fixes en qualité Basse |
+| Cycles | toboggan et marelle 12 s, escalade 16 s | Gestes lisibles en passant |
+| Canetons | six rangs de deux, sur 7,4 m de trottoir | Le gag, à côté du panneau de zone 30 |
+| Fanions | 22 traversées, point le plus bas 6,8 m (`OVER_ROAD`) | Balisent le tour, sans gêner un saut |
+| Avion géant | 7,4 m de long, vers 12 m de haut, 7 m/s, en boucle | Repère de la rue Berthelot |
+| Dernier tour | avions en papier et confettis quand le premier l'entame | Signal de fin |
+| En ligne, pause | tout est calculé à partir du temps de course | Même image pour tous, figée en pause |
+| Mode Fluide | retire foule, fanions, avions et confettis, puis jeux, canetons et cerfs-volants, puis craie et avion géant ; barrières et école restent | Fluidité |
+| Mouvements réduits | gestes calmés, moins de confettis | Accessibilité |
+| Musique | celle de Caventou, en attendant la comptine | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
