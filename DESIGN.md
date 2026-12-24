@@ -230,6 +230,37 @@ Mouvements réduits : ni lignes ni recul, champ d'avant (+6° pour tout boost, s
 | 2026-12-20 | v0.1 → v0.2 | `DRIFT_CHARGE_STEER_BONUS` / 🆕 `DRIFT_CHARGE_OUTWARD_MALUS` | 0,5 des deux côtés → 0,5 en dedans (×1,5) / 0,3 en contre-braquage (×0,7) | Contre-braquage ≥ ×0,7 du neutre. _Correction documentaire du 2026-12-21 : cette ligne indiquait « 0,5 → 0,3 » (×1,3 en dedans), ce qui n'a jamais été le code_ |
 | 2026-12-20 | v0.1 → v0.2 | `DRIFT_CHARGE_OFFROAD_MULT` | 0 → 0,5 | Une roue dans l'herbe ne gèle plus la jauge |
 
+### 3.9 Karts et pilotes vivants (image seulement)
+
+La caisse bouge sur ses roues, qui restent au sol ; le pilote bouge sur son siège. Rien n'agit sur la course. Tout vient de la position affichée et de l'état connu : karts en ligne et replay compris. Constantes `MOTION_*` de `tuning.ts`, calcul dans `src/render/KartMotion.ts`.
+
+| Situation | Caisse | Pilote |
+|---|---|---|
+| Virage, drift | Verse vers l'extérieur : au plus 0,075 rad, + 0,035 au drift | Se penche vers l'intérieur : au plus 0,15 rad, + 0,05 au drift |
+| Freinage | Plonge (au plus 0,07 rad) | Buste en avant (0,06 rad) |
+| Turbo | Se cabre d'un coup (1,1 rad/s), puis 0,03 rad tenus | Buste en arrière |
+| Atterrissage | S'écrase selon la chute (au plus 0,12 m), un seul rebond visible | Petit sursaut (au plus 0,09 m) |
+| Choc | S'écrase un peu (1 m/s) | Sursaut |
+| Figure réussie, podium à l'arrivée | — | Buste redressé et petits sauts, 0,7 s et 3 s |
+
+| Constante | Valeur | État | Justification |
+|---|---|---|---|
+| `MOTION_WEIGHT_AMP` / `_RATE` | ±8 % / ±9 % par point de poids | 🆕 | Léger ample et vif, lourd posé |
+| `MOTION_BODY_OMEGA` / `_ZETA` | 13 rad/s / 0,6 | 🆕 | Réponse en 0,2 s, sans balancement |
+| `MOTION_HEAVE_OMEGA` / `_ZETA` | 17 rad/s / 0,38 | 🆕 | Le second rebond est trop petit pour se voir |
+| `MOTION_DRIVER_OMEGA` / `_ZETA` | 15 rad/s / 0,6 | 🆕 | Le pilote suit la caisse de près |
+| `MOTION_FILTER_RATE` | 9 /s | 🆕 | Accélérations lissées : une cadence irrégulière ne fait pas trembler |
+| `MOTION_ROLL_LIMIT`, `_PITCH_UP_LIMIT` / `_DOWN_LIMIT`, `_HEAVE_DOWN_LIMIT` / `_UP_LIMIT`, `_LEAN_LIMIT`, `_NOD_LIMIT`, `_HOP_LIMIT` | 0,14 ; 0,13 / 0,09 ; 0,12 / 0,07 m ; 0,24 ; 0,12 ; 0,09 m | 🆕 | Butées : ni pilote dans sa caisse, ni pose ridicule |
+| `MOTION_CLEARANCE` | 0,05 m | 🆕 | La caisse remonte plutôt que de toucher la route |
+| `MOTION_LAND_MIN` / `_KICK` / `_KICK_MAX` / `_WAIT` | 1,5 m/s / 0,22 / 2,6 m/s / 0,25 s | 🆕 | Petites bosses ignorées ; en ligne, attend le contact affiché |
+| `MOTION_SHOCK_ACC` | 50 m/s² | 🆕 | Au-dessus du freinage (38) : un mur, pas un coup de frein |
+| `MOTION_STEER` / `_DRIFT` / `_DRIFT_RANGE` / `_RATE` | 0,45 / 0,3 / 0,15 rad / 18 par s | 🆕 | Roues avant : mêmes angles qu'avant, lissés |
+| `MOTION_HEAD_PITCH_PER_ACC` / `_ROLL_PER_ACC` / `_LIMIT` | 0,01 / 0,005 / 0,3 | 🆕 | Tête moins ballante, le buste bouge aussi |
+| `MOTION_REDUCED` | 20 % | 🆕 | Mouvements réduits : toutes les amplitudes, têtes et oscillations de glissade comprises |
+| `MOTION_FAR` | 45 m | 🆕 | Au-delà, en qualité Basse, sans ombres ou en mode Fluide : roulis et roues avant seuls |
+
+Les bras ne se lèvent pas : ils sont soudés au buste, et des accessoires tiennent aux mains de plusieurs pilotes.
+
 ---
 
 ## 4. Roster (38 pilotes)

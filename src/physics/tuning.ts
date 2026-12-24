@@ -243,12 +243,88 @@ export const WALL_DEFLECT_RATE = 3;
 // ───────────────────────────── Visuel kart ─────────────────────────────
 /** Vitesse d'alignement du kart sur la normale du sol (1/s). */
 export const VISUAL_ALIGN_RATE = 10;
-/** Raideur de la suspension visuelle (1/s²). */
-export const SUSPENSION_STIFFNESS = 260;
-/** Amortissement de la suspension visuelle (1/s). */
-export const SUSPENSION_DAMPING = 18;
 /** Rayon des roues (m), pour la rotation visuelle. */
 export const WHEEL_RADIUS = 0.32;
+
+// Kart et pilote vivants (DESIGN §3.9, `src/render/KartMotion.ts`) : à l'image seulement, aucun effet sur la course.
+/** Moyenne glissante d'où viennent les accélérations (1/s) ; fondu entre deux niveaux de détail (1/s). */
+export const MOTION_FILTER_RATE = 9;
+export const MOTION_FADE_RATE = 5;
+/** Écart par point de poids autour de 3 : amplitude, vivacité (léger = plus ample et plus vif). */
+export const MOTION_WEIGHT_AMP = 0.08;
+export const MOTION_WEIGHT_RATE = 0.09;
+/** « Mouvements réduits » : part des amplitudes gardée. */
+export const MOTION_REDUCED = 0.2;
+/** Au-delà de cette distance à la caméra (m) : roulis seul. */
+export const MOTION_FAR = 45;
+/** Déplacement en une image (m) au-delà duquel le kart a été replacé. */
+export const MOTION_TELEPORT = 6;
+/** Ressorts (pulsation rad/s, amortissement) : caisse, hauteur (un seul rebond visible), pilote. */
+export const MOTION_BODY_OMEGA = 13;
+export const MOTION_BODY_ZETA = 0.6;
+export const MOTION_HEAVE_OMEGA = 17;
+export const MOTION_HEAVE_ZETA = 0.38;
+export const MOTION_DRIVER_OMEGA = 15;
+export const MOTION_DRIVER_ZETA = 0.6;
+/** Roulis de la caisse vers l'extérieur (rad par m/s², plafond en virage, ajout au drift, limite). */
+export const MOTION_ROLL_PER_ACC = 0.0032;
+export const MOTION_ROLL_TURN = 0.075;
+export const MOTION_ROLL_DRIFT = 0.035;
+export const MOTION_ROLL_LIMIT = 0.14;
+/** Tangage (rad par m/s², plafond, cabré tenu pendant un turbo, limites nez en haut et en bas). */
+export const MOTION_PITCH_PER_ACC = 0.0028;
+export const MOTION_PITCH_ACC = 0.07;
+export const MOTION_PITCH_BOOST = 0.03;
+export const MOTION_PITCH_UP_LIMIT = 0.13;
+export const MOTION_PITCH_DOWN_LIMIT = 0.09;
+/** Hauteur de la caisse sur ses roues (m) : roues pendantes en l'air, limites. */
+export const MOTION_HEAVE_AIR = 0.03;
+export const MOTION_HEAVE_DOWN_LIMIT = 0.12;
+export const MOTION_HEAVE_UP_LIMIT = 0.07;
+/** Garde au sol toujours conservée par la caisse (m) et hauteur de son axe de roulis. */
+export const MOTION_CLEARANCE = 0.05;
+export const MOTION_AXIS_Y = 0.32;
+/** Buste vers l'intérieur du virage (rad par m/s², plafond, ajout au drift, limite). */
+export const MOTION_LEAN_PER_ACC = 0.0065;
+export const MOTION_LEAN_TURN = 0.15;
+export const MOTION_LEAN_DRIFT = 0.05;
+export const MOTION_LEAN_LIMIT = 0.24;
+/** Buste d'avant en arrière (rad par m/s², plafond, redressé de joie, limite). */
+export const MOTION_NOD_PER_ACC = 0.0025;
+export const MOTION_NOD_ACC = 0.06;
+export const MOTION_NOD_CHEER = 0.07;
+export const MOTION_NOD_LIMIT = 0.12;
+/** Pilote soulevé du siège : impulsion (m/s) et hauteur maximale (m). */
+export const MOTION_HOP_KICK = 1.3;
+export const MOTION_HOP_LIMIT = 0.09;
+/** Part des accélérations gardée en l'air. */
+export const MOTION_AIR_SHARE = 0.4;
+/** Atterrissage : chute ignorée (m/s), impulsion de la caisse et du pilote par m/s de chute, plafond (m/s), attente du contact affiché (s). */
+export const MOTION_LAND_MIN = 1.5;
+export const MOTION_LAND_KICK = 0.22;
+export const MOTION_LAND_KICK_MAX = 2.6;
+export const MOTION_LAND_HOP = 0.13;
+export const MOTION_LAND_WAIT = 0.25;
+/** Turbo : hausse du temps de boost qui compte comme un départ (s), impulsion du cabré (rad/s), écart entre deux impulsions (s). */
+export const MOTION_BOOST_RISE = 0.15;
+export const MOTION_BOOST_KICK = 1.1;
+export const MOTION_KICK_GAP = 0.4;
+/** Choc : freinage brutal reconnu (m/s²), impulsion de la caisse (m/s). */
+export const MOTION_SHOCK_ACC = 50;
+export const MOTION_SHOCK_KICK = 1;
+/** Joie : durée après une figure réussie et à l'arrivée sur le podium (s), écart entre deux petits sauts (s). */
+export const MOTION_CHEER_TRICK = 0.7;
+export const MOTION_CHEER_WIN = 3;
+export const MOTION_CHEER_GAP = 0.42;
+/** Tête : tangage et roulis (rad par m/s²), limite (rad). */
+export const MOTION_HEAD_PITCH_PER_ACC = 0.01;
+export const MOTION_HEAD_ROLL_PER_ACC = 0.005;
+export const MOTION_HEAD_LIMIT = 0.3;
+/** Roues avant : braquage plein, contre-braquage au drift et part du volant (rad), lissage (1/s). */
+export const MOTION_STEER = 0.45;
+export const MOTION_STEER_DRIFT = 0.3;
+export const MOTION_STEER_DRIFT_RANGE = 0.15;
+export const MOTION_STEER_RATE = 18;
 
 // ───────────────────────────── Caméra ─────────────────────────────
 export const CAMERA_DISTANCE = 6.2;

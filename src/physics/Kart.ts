@@ -246,8 +246,6 @@ export class Kart implements KartControl {
   // ── Visuel ──
   /** Normale lissée sur laquelle le châssis s'aligne. */
   readonly visualUp = new Vector3(0, 1, 0);
-  suspension = 0;
-  private suspensionVel = 0;
   /** Décalage de lacet visuel du dérapage (rad). */
   driftVisualYaw = 0;
   wheelSpin = 0;
@@ -460,7 +458,6 @@ export class Kart implements KartControl {
     this.boostMult = 1;
     this.boostIgnoreOffroad = false;
     this.slopeVel = 0;
-    this.suspension = this.suspensionVel = 0;
     this.driftVisualYaw = 0;
     this.wobbleTime = 0;
     this.respawnTime = 0;
@@ -642,7 +639,6 @@ export class Kart implements KartControl {
     this.speedKmh = Math.abs(this.speed) * 3.6 * T.SPEED_DISPLAY_FACTOR;
     this.steer = damp(this.steer, 0, T.STEER_RESPONSE, dt);
     this.driftVisualYaw = damp(this.driftVisualYaw, 0, 9, dt);
-    this.suspension = this.suspensionVel = 0;
     this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
     this.onSurface = 'road';
     if (g && solid) _tmp.copy(g.normal);
@@ -939,7 +935,6 @@ export class Kart implements KartControl {
     this.grounded = true;
     this.position.y = groundY;
     this.hopActive = false;
-    this.suspensionVel -= Math.min(impact, 20) * 0.06;
     if (this.airTime > 0.4) {
       this.landingCount++;
       this.lastLandingSpeed = impact;
@@ -1335,15 +1330,35 @@ export class Kart implements KartControl {
     else _tmp.copy(UP);
     const a = 1 - Math.exp(-T.VISUAL_ALIGN_RATE * dt);
     this.visualUp.lerp(_tmp, a).normalize();
-    const acc = -T.SUSPENSION_STIFFNESS * this.suspension - T.SUSPENSION_DAMPING * this.suspensionVel;
-    this.suspensionVel += acc * dt;
-    this.suspension = clamp(this.suspension + this.suspensionVel * dt, -0.25, 0.25);
     const dvTarget =
       this.drift === 'drifting'
         ? -this.driftDir * (T.DRIFT_VISUAL_ANGLE + T.DRIFT_VISUAL_ANGLE_RANGE * clamp(this.steer * this.driftDir, -1, 1))
         : 0;
     this.driftVisualYaw = damp(this.driftVisualYaw, dvTarget, 9, dt);
     this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
+  }
+
+  /**
+   * En ligne, kart conduit ailleurs : seuls position, cap, vitesse et drapeaux arrivent. On en déduit ici ce que `step`
+   * calcule pour l'image (volant, angle de drift, roues, pente, figure). Aucun effet sur la course.
+   */
+  stepRemoteVisual(dt: number): void {
+    let dy = this.yaw - this.prevYaw;
+    if (dy > Math.PI) dy -= Math.PI * 2;
+    else if (dy < -Math.PI) dy += Math.PI * 2;
+    const drifting = this.drift === 'drifting';
+    const turning = !drifting && Math.abs(this.speed) > 1;
+    const want = turning ? clamp((-dy / dt / T.TURN_RATE_HIGH) * Math.sign(this.speed), -1, 1) : 0;
+    this.steer = damp(this.steer, want, T.STEER_RESPONSE, dt);
+    this.driftVisualYaw = damp(this.driftVisualYaw, drifting ? -this.driftDir * T.DRIFT_VISUAL_ANGLE : 0, 9, dt);
+    this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
+    this.trickTime = this.trickActive ? this.trickTime + dt : 0;
+    // Pente lue sur le trajet : interroger la piste ici aurait des effets (repères de recherche, éclaboussures).
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const run = (this.position.x - this.prevPosition.x) * fx + (this.position.z - this.prevPosition.z) * fz;
+    const slope = !this.grounded ? 0 : Math.abs(run) > 2 * dt ? clamp((this.position.y - this.prevPosition.y) / run, -0.5, 0.5) : null;
+    if (slope !== null) this.visualUp.lerp(_tmp.set(-slope * fx, 1, -slope * fz).normalize(), 1 - Math.exp(-T.VISUAL_ALIGN_RATE * dt)).normalize();
   }
 
   /** Applique les altérations (culbute, glissade, calage) à l'input sans modifier celui de l'appelant. */
