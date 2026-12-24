@@ -195,7 +195,7 @@ export function triangleCount(obj: THREE.Object3D): number {
   let tris = 0;
   obj.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
+    if (!mesh.isMesh || mesh.name.endsWith(':suite')) return; // seconde plage d'une géométrie déjà comptée (cullByRange)
     const g = mesh.geometry;
     const n = g.index ? g.index.count / 3 : (g.getAttribute('position')?.count ?? 0) / 3;
     const inst = (o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1;
