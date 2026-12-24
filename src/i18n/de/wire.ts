@@ -20,6 +20,8 @@ export const wire: Readonly<Record<string, string>> = {
   exclu: 'entfernt',
   'délai dépassé': 'Zeitüberschreitung',
   'Salon complet ({n} députés maximum).': 'Raum voll (höchstens {n} Mitglieder).',
+  'Salon complet : {n} joueurs maximum en mode Coalitions.': 'Raum voll: höchstens {n} Spieler im Modus Koalitionen.',
+  'Mode Coalitions impossible : {max} joueurs maximum, vous êtes {n}.': 'Modus Koalitionen nicht möglich: höchstens {max} Spieler, ihr seid {n}.',
   'Salon complet : pas de place pour un 2e joueur sur votre poste.': 'Raum voll: kein Platz für einen 2. Spieler an deinem Gerät.',
   'Salon presque complet : pas de place pour un 2e joueur sur votre poste.': 'Raum fast voll: kein Platz für einen 2. Spieler an deinem Gerät.',
   'Salon complet : pas de place pour un 2e joueur.': 'Raum voll: kein Platz für einen 2. Spieler.',

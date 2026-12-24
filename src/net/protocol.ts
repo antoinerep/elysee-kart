@@ -12,7 +12,7 @@
  * dans la boucle chaude hors JSON).
  */
 import type { ItemKind, KartInput, TrickKind } from '../core/types';
-import { NET_GLIDE_TIME_QUANT, NET_INPUT_REDUNDANCY, NET_LOCAL_PLAYERS_MAX, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT } from '../physics/tuning';
+import { NET_GLIDE_TIME_QUANT, NET_INPUT_REDUNDANCY, NET_LOCAL_PLAYERS_MAX, NET_MAX_PROJECTILES, NET_POS_QUANT, NET_VEL_QUANT, RACE_MAX_RACERS } from '../physics/tuning';
 
 export const MSG_INPUT = 1;
 export const MSG_SNAPSHOT = 2;
@@ -292,7 +292,7 @@ export interface Snapshot {
   hazardCount: number;
 }
 
-export function createSnapshot(maxKarts = 8): Snapshot {
+export function createSnapshot(maxKarts = RACE_MAX_RACERS): Snapshot {
   const karts: KartSnap[] = [];
   for (let i = 0; i < maxKarts; i++) karts.push(createKartSnap());
   const hazards: HazardSnap[] = [];

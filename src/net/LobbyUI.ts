@@ -28,7 +28,7 @@ import { TEAM_SIDES, TEAM_LOBBY_TEXTS, TEAM_NAMES, TEAM_TEXTS, teamChip } from '
 import { campCount, campFull, driverOpen, lobbyPlaces, parseMode, placeTeam, type NetMode, type TeamPlace } from './teamLobby';
 import { generateRoomCode, inviteLink, normalizeRoomCode, roomFromUrl } from './roomCode';
 import { createDirectory, type LobbyDirectory } from './lobbyDirectory';
-import { defaultDuoName, seatCount } from './seats';
+import { botsFor, defaultDuoName, seatCount } from './seats';
 import { FinishUI } from './FinishUI';
 import { PauseUI, type PauseHost } from './PauseUI';
 import { startBackgroundTicker } from './backgroundTicker';
@@ -192,6 +192,8 @@ export class LobbyUI {
   private readonly lapsSel: HTMLSelectElement;
   private readonly diffSel: HTMLSelectElement;
   private readonly botsChk: HTMLInputElement;
+  /** Places prises / places du salon. */
+  private readonly seatCounter: HTMLElement;
   private readonly modeSel: HTMLSelectElement;
   private readonly grid: HTMLElement;
   /** Coalitions : choix du camp de J1 et de J2, avec le bouton de chaque choix. */
@@ -429,7 +431,9 @@ export class LobbyUI {
     this.raceWait.dataset.testid = 'net-race-wait';
     const grid = (this.grid = el('div', 'net-grid2', this.room));
     const left = el('div', 'net-col', grid);
-    el('b', '', left, tr('net.present'));
+    const present = el('b', 'net-present', left, `${tr('net.present')} `);
+    this.seatCounter = el('span', 'net-seats', present);
+    this.seatCounter.dataset.testid = 'net-seats';
     this.playersList = el('ul', 'net-players', left);
     this.playersList.dataset.testid = 'net-players';
     this.ownRows = [this.makeOwnRow(0), this.makeOwnRow(1)];
@@ -1323,7 +1327,13 @@ export class LobbyUI {
     const seats = seatCount(st.players);
     // Bots (complètent la grille) : distincts des joueurs.
     const teams = parseMode(st.settings.mode) === 'teams';
-    const nBots = st.settings.bots || teams ? Math.max(0, RACE_RACERS - seats) : 0;
+    const nBots = botsFor(seats, st.settings.bots || teams);
+    this.seatCounter.textContent = `${seats}/${s.maxSeats}`;
+    // Plus d'une grille ordinaire : liste sur deux colonnes, toute la largeur du salon (net.css, `.many`).
+    const many = seats > RACE_RACERS;
+    this.grid.classList.toggle('many', many);
+    this.playersList.classList.toggle('many', many);
+    if (many) this.playersList.style.setProperty('--rows', String(Math.ceil(seats / 2)));
     if (nBots > 0) {
       const li = el('li', 'net-player net-bots', this.playersList);
       li.dataset.testid = 'net-bots';

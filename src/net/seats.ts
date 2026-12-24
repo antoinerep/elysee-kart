@@ -7,7 +7,7 @@
  * du moteur (HUD, caméras, écran partagé, records) suppose « joueurs locaux = ids 0..n-1 ».
  */
 import type { TeamChoice } from '../core/types';
-import { NET_LOCAL_PLAYERS_MAX, NET_MAX_HUMANS, NET_NAME_MAX } from '../physics/tuning';
+import { NET_LOCAL_PLAYERS_MAX, NET_MAX_HUMANS, NET_MAX_HUMANS_MOBILE_HOST, NET_NAME_MAX, RACE_RACERS } from '../physics/tuning';
 
 /** Second joueur d'un poste (J2 local). */
 export interface SeatDuo {
@@ -41,6 +41,17 @@ export interface Seat {
   team: TeamChoice;
 }
 
+/** Places d'un salon : seule source de la limite (l'hôte la diffuse dans l'état du salon, `LobbyState.max`). */
+export function roomLimit(teams: boolean, phoneHost: boolean): number {
+  const max = phoneHost ? NET_MAX_HUMANS_MOBILE_HOST : NET_MAX_HUMANS;
+  return teams ? Math.min(max, RACE_RACERS) : max;
+}
+
+/** Bots de la prochaine course : ils complètent à RACE_RACERS, jamais au-delà. */
+export function botsFor(seats: number, wanted: boolean): number {
+  return wanted ? Math.max(0, RACE_RACERS - seats) : 0;
+}
+
 /** Places occupées par un joueur du salon (1, ou 2 avec un J2). */
 export function seatsOf(p: SeatPlayer): number {
   return p.duo ? 2 : 1;
@@ -54,7 +65,7 @@ export function seatCount(players: readonly SeatPlayer[]): number {
 }
 
 /** Places à plat, dans l'ordre des ids globaux de la course (poste par poste, J1 puis J2). */
-export function expandSeats(players: readonly SeatPlayer[], max = NET_MAX_HUMANS): Seat[] {
+export function expandSeats(players: readonly SeatPlayer[], max: number): Seat[] {
   const out: Seat[] = [];
   for (const p of players) {
     if (out.length >= max) break;
@@ -75,7 +86,7 @@ export function takenChars(players: readonly SeatPlayer[], exceptPeer = '', exce
 }
 
 /** Peut-on ajouter un J2 au poste `peerId` ? (déjà en duo = oui ; sinon il faut une place libre). */
-export function canAddDuo(players: readonly SeatPlayer[], peerId: string, max = NET_MAX_HUMANS): boolean {
+export function canAddDuo(players: readonly SeatPlayer[], peerId: string, max: number): boolean {
   const p = players.find((x) => x.id === peerId);
   if (!p) return false;
   if (p.duo) return true;
