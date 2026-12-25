@@ -1,6 +1,6 @@
 /** Circuit construit d'avance : annulation, un seul à la fois, libération, choix changé au dernier moment ; départ en ligne. */
 import { describe, expect, it, vi } from 'vitest';
-import type { Steps } from '../../src/core/steps';
+import { runSteps, timedSteps, type Steps } from '../../src/core/steps';
 import { TrackAhead } from '../../src/core/TrackAhead';
 
 function setup(steps = 3): { ahead: TrackAhead<string>; log: string[] } {
@@ -95,5 +95,54 @@ describe('circuit construit d’avance', () => {
     ahead.want('a');
     expect(ahead.take('a')).toBe('a');
     expect(drop).not.toHaveBeenCalled();
+  });
+
+  it('budget par image : plusieurs petites étapes, la main rendue dès qu’il est dépassé', () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const costs = [4, 4, 4, 90, 4, 4];
+    const seen: number[] = [];
+    const ahead = new TrackAhead<string>(
+      function* (id): Steps<string> {
+        for (const ms of costs) {
+          now += ms;
+          seen.push(ms);
+          yield;
+        }
+        return id;
+      },
+      () => {},
+    );
+    ahead.want('a');
+    const frames: number[] = [];
+    for (let done = false; !done; ) {
+      const t0 = now;
+      done = ahead.step(12);
+      frames.push(now - t0);
+      now += 16; // la démo du menu tourne entre deux images
+    }
+    clock.mockRestore();
+    expect(frames).toEqual([12, 90, 8]);
+    expect(seen).toEqual(costs);
+  });
+
+  it('durée d’une construction étalée : le calcul seul, pas les images entre deux étapes', () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    let ms = 0;
+    const steps = timedSteps(
+      (function* (): Steps<string> {
+        now += 30;
+        yield;
+        now += 20;
+        return 'fini';
+      })(),
+      (v) => (ms = v),
+    );
+    steps.next();
+    now += 5000;
+    expect(runSteps(steps)).toBe('fini');
+    clock.mockRestore();
+    expect(ms).toBe(50);
   });
 });

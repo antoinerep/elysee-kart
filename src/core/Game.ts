@@ -438,6 +438,8 @@ export class Game {
   instantStart = false;
   /** Circuit du salon en ligne, à construire dès que rien ne bouge ; null = aucun. */
   private planned: string | null = null;
+  /** Démo en cours de passage sur le circuit d'essai, une étape par image ; l'image d'avant reste affichée. */
+  private demoSwap: Steps<void> | null = null;
   /** Shaders du circuit construit d'avance au menu : ce qu'il en reste à demander au pilote graphique. */
   private aheadShaders: Steps<void> | null = null;
   /** Départ en cours derrière l'écran de chargement : son numéro, et peut-on encore y renoncer. */
@@ -915,8 +917,7 @@ export class Game {
     if (move === 'clear') {
       // Une seule ville en mémoire : la démo passe sur le circuit d'essai, `setTrack` libère l'ancienne.
       this.ahead.want(null);
-      this.setTrack(TEST_TRACK);
-      this.buildDemo();
+      this.demoSwap = this.swapDemo();
       return;
     }
     const key = v.choice();
@@ -1339,6 +1340,20 @@ export class Game {
     this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
   }
 
+  /** La même sur le circuit d'essai, en trois images : 0,1 s chacune au lieu de 0,4 s d'un bloc sur un téléphone lent. */
+  private *swapDemo(): Steps<void> {
+    this.setTrack(TEST_TRACK);
+    yield;
+    this.lateWarmup = true;
+    try {
+      this.buildDemo();
+    } finally {
+      this.lateWarmup = false;
+    }
+    yield;
+    warmupShaders(this.renderer, this.scene, this.cameraRig.camera, this.models);
+  }
+
   /** (Re)crée la course et ses visuels. */
   /**
    * Vol plané : abonne un consommateur aux événements `open`, `close`, `land`, `ring`, `crash` de tous les karts
@@ -1370,6 +1385,7 @@ export class Game {
 
   private buildRace(opts: RaceOptions, itemFactory?: ItemSystemFactory): void {
     const t0 = performance.now();
+    this.demoSwap = null;
     if (!opts.rules) this.endBattle();
     this.camFollow[0] = 0;
     this.camFollow[1] = 1;
@@ -2562,6 +2578,15 @@ export class Game {
     if (photoPressed && this.mode === 'race' && !this.gp.overlayOpen && this.openPhoto()) return;
 
     const plan = this.updatePlan();
+    if (this.mode === 'menu' && this.demoSwap) {
+      this.updateAudio(dt, false);
+      this.renderPreviews(dt, plan);
+      if (this.loading.open) return; // départ en cours : la course remplacera la démo
+      const swap = this.demoSwap;
+      const { done } = swap.next();
+      this.demoSwap = done ? null : swap; // `buildRace` l'efface
+      return;
+    }
     if (this.mode === 'menu') this.buildChoice();
     // Menus : démo recouverte par un panneau ou laissée sans action → figée, son image reste à l'écran.
     if (this.mode === 'menu' && !plan.demo) {

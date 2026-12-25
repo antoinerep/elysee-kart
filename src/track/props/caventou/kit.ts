@@ -64,7 +64,11 @@ function hash(a: number, b: number): number {
 let tex: THREE.DataTexture | null = null;
 /** Motifs (R brique, G tuile, B meulière, A bitume ou feuillage), neutres à 128. */
 function skinTexture(): THREE.DataTexture {
-  if (tex) return tex;
+  return tex ?? runSteps(skinSteps());
+}
+
+/** Peinture des motifs, par bandes : 0,1 s d'un bloc sur un téléphone lent, sinon au premier shader compilé. */
+function* skinSteps(): Steps<THREE.DataTexture> {
   const data = new Uint8Array(SIZE * SIZE * 4);
   const stones: [number, number, number][] = [];
   for (let j = 0; j < 9; j++) for (let i = 0; i < 7; i++) stones.push([((i + hash(i, j) * 0.8) / 7) * SIZE, ((j + hash(j + 9, i) * 0.8) / 9) * SIZE, hash(i * 3 + 1, j * 5)]);
@@ -72,7 +76,8 @@ function skinTexture(): THREE.DataTexture {
   const put = (o: number, v: number): void => {
     data[o] = Math.max(0, Math.min(255, v));
   };
-  for (let y = 0; y < SIZE; y++)
+  for (let y = 0; y < SIZE; y++) {
+    if (y % 24 === 23) yield;
     for (let x = 0; x < SIZE; x++) {
       const o = (y * SIZE + x) * 4;
       const n = hash(x, y) - 0.5;
@@ -103,6 +108,8 @@ function skinTexture(): THREE.DataTexture {
       const g = hash(x * 3 + 1, y * 7 + 2);
       put(o + 3, 128 + n * 46 + (g > 0.97 ? 44 : g < 0.03 ? -40 : 0));
     }
+  }
+  if (tex) return tex; // peinte entre-temps par une autre construction
   tex = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
@@ -264,6 +271,10 @@ export class Mass {
 
   /** Deux géométries : grands triangles, puis détails de moins de `area` m². */
   *buildBySize(area: number): Steps<[THREE.BufferGeometry, THREE.BufferGeometry]> {
+    if (!tex) yield* skinSteps();
+    yield;
+    chevronTexture();
+    yield;
     const parts = [new Mass(), new Mass()] as const;
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (let v = 0; v * 3 < this.pos.length; v += 3) {
