@@ -59,7 +59,7 @@ describe('répliques (data/voiceLines)', () => {
         }
       }
       expect(VOICE_PROFILES[c.id], c.id).toBeDefined();
-      const spoken = [...KINDS.flatMap((k) => lines[k]), ...(lines.hurt ?? []), ...(lines.start ?? [])];
+      const spoken = [...KINDS.flatMap((k) => lines[k]), ...(lines.hurt ?? []), ...(lines.start ?? []), ...Object.values(lines.versus ?? {})];
       for (const t of [...(lines.hurt ?? []), ...(lines.start ?? [])]) expect(t.trim().length > 0 && t.length <= 90, t).toBe(true);
       for (const t of [...Object.keys(lines.lang ?? {}), ...Object.keys(lines.subtitles ?? {})]) expect(spoken, t).toContain(t);
       for (const t of Object.values(lines.subtitles ?? {})) expect(t.trim().length > 0 && t.length <= 90, t).toBe(true);

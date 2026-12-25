@@ -110,6 +110,8 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
   giscard: { aggression: 0.35, caution: 0.6, lineBias: 0.6, itemStyle: 'balanced' },
   // Laisse venir, sans se presser.
   mitterrand: { aggression: 0.4, caution: 0.65, lineBias: -0.8, itemStyle: 'defense' },
+  // Prend toute la place, sans détour.
+  trump: { aggression: 0.75, caution: 0.3, lineBias: 0.5, itemStyle: 'attack' },
 };
 
 export function getPersonality(characterId: string): Readonly<Personality> {

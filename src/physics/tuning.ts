@@ -730,9 +730,10 @@ export const COIN_VOID_MARGIN = 1.5;
  * v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; même raison.
  * v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; même raison.
  * v29 : objet « Coup d'État » (nouvel objet et événement `coup`).
+ * v30 : un pilote de plus (Trump) et son pouvoir ; un invité plus ancien ne verrait ni les pièces payées, ni les bons adversaires.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 29;
+export const NET_PROTOCOL_VERSION = 30;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

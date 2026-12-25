@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { driverCard, openFeature } from './helpers/menu';
 
-const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'];
+const POWERS = ['bardella', 'lisnard', 'roussel', 'zemmour', 'villepin', 'arthaud', 'merz', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand', 'trump'];
 /** Pouvoirs posés derrière : filmés depuis le kart qui suit (joueur = Philippe, le bot pose). */
 const BEHIND = ['roussel', 'arthaud', 'boutin', 'dupontaignan'];
 /** Moment (s) où le pouvoir se voit le mieux, et position des rivaux : [avance (m), côté droit (m)]. */
@@ -42,6 +42,7 @@ const SHOT: Record<string, { t: number; rivals: [number, number][] }> = {
   chirac: { t: 0.5, rivals: [[1.5, 2.5], [12, -2.5]] },
   giscard: { t: 0.9, rivals: [[22, 1]] },
   mitterrand: { t: 5, rivals: [[14, -2.5]] },
+  trump: { t: 0.5, rivals: [[9, 2.5], [12, -2.5]] },
 };
 
 async function load(page: Page): Promise<string[]> {

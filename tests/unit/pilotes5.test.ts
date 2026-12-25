@@ -271,12 +271,12 @@ describe('noms et familles', () => {
     expect(new Set(all).size).toBe(CHARACTERS.length);
   });
 
-  it('deux onglets : 24 principaux (tous les candidats 2027 et neuf figures), 14 bonus', () => {
+  it('deux onglets : 25 principaux (tous les candidats 2027 et dix figures), 14 bonus', () => {
     for (const c of CHARACTERS) expect(['main', 'bonus'], c.id).toContain(c.cast);
     const main = CHARACTERS.filter((c) => castOf(c) === 'main');
-    expect(main).toHaveLength(24);
+    expect(main).toHaveLength(25);
     expect(CHARACTERS.filter((c) => c.group === 'candidat' && c.cast !== 'main')).toEqual([]);
-    expect(main.filter((c) => c.group !== 'candidat').map((c) => c.id).sort()).toEqual(['bardella', 'bayrou', 'besancenot', 'hollande', 'laguiller', 'macron', 'royal', 'sarkozy', 'taubira']);
+    expect(main.filter((c) => c.group !== 'candidat').map((c) => c.id).sort()).toEqual(['bardella', 'bayrou', 'besancenot', 'hollande', 'laguiller', 'macron', 'royal', 'sarkozy', 'taubira', 'trump']);
     expect(castOf(getCharacter(JM))).toBe('bonus');
     expect(castOf({ ...getCharacter('macron'), custom: true })).toBe('bonus'); // pilote de l'Atelier
   });

@@ -233,4 +233,10 @@ export const POWER_SOUNDS: Readonly<Record<string, PowerSound>> = {
     tone(T, at, { wave: 'sine', f0: m2f(50), f1: m2f(62), glide: 0.9, env: ENV.pad, hold: 0.8, peak: SFX_PEAK.item * 0.4 * v });
     [86, 93].forEach((n, i) => tone(T, at + 0.75 + i * 0.09, { wave: 'sine', f0: m2f(n), env: ENV.ding, hold: 0.03, peak: SFX_PEAK.chime * 0.35 * v }));
   },
+  // Barrière qui claque, tiroir-caisse (deux clochettes), puis des pièces qui tombent.
+  trump(T, at, v) {
+    tone(T, at, { wave: 'soft', f0: 190, f1: 110, glide: 0.05, env: ENV.thud, hold: 0.02, peak: SFX_PEAK.impact * 0.8 * v, lp: 1200 });
+    [91, 96].forEach((n, i) => tone(T, at + 0.14 + i * 0.08, { wave: 'sine', f0: m2f(n), env: ENV.ding, hold: 0.05, peak: SFX_PEAK.chime * 0.6 * v }));
+    for (let i = 0; i < 3; i++) tone(T, at + 0.42 + i * 0.09, { wave: 'soft', f0: m2f(84 - i * 3), env: ENV.ding, hold: 0.01, peak: SFX_PEAK.chime * 0.45 * v, lp: 2600 });
+  },
 };

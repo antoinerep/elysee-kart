@@ -25,9 +25,10 @@ const RESERVED_NAMES: readonly string[] = [
   'segoleneroyal', 'sarkozy', 'bayrou', 'pecresse', 'dupontaignan', 'tondelier',
   'besancenot', 'laguiller', 'taubira',
   'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand',
+  'donaldtrump',
 ];
-/** Idem, mais comparés mot à mot : « Hamon » est aussi au milieu de « Chamonix », « Joly » est un nom courant. */
-const RESERVED_WORDS: readonly string[] = ['hamon', 'joly', 'bove', 'cope', 'hue', 'durif'];
+/** Idem, mais comparés mot à mot : « Hamon » est aussi au milieu de « Chamonix », « Joly » est un nom courant, « Trump » commence « Trumpet ». */
+const RESERVED_WORDS: readonly string[] = ['hamon', 'joly', 'bove', 'cope', 'hue', 'durif', 'trump'];
 
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i' };
 

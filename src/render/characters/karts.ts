@@ -1,5 +1,5 @@
 /**
- * Carrosseries personnalisées des 44 karts (DESIGN §4.2, colonne « Kart »).
+ * Carrosseries personnalisées des 45 karts (DESIGN §4.2, colonne « Kart »).
  * Repère châssis identique à render/KartModel : avant = +Z, roues de rayon 0.32 centrées à y = 0.32,
  * plancher ≈ 0.38, assise du pilote en (0, 0.5, -0.32), volant en (0, 0.8, 0.42).
  */
@@ -63,7 +63,7 @@ function tub(b: PartBuilder, S: ShapeParams, body: number, side: number, bumperF
   for (const s of [-1, 1]) b.box(side, 0.2, 0.18, S.length * 0.66, s * (hw + 0.07), 0.42, 0.05);
 }
 
-// ───────────────────────────── 44 karts ─────────────────────────────
+// ───────────────────────────── 45 karts ─────────────────────────────
 // Teinte de parti = `c` (CharacterDef.colors, DESIGN §4.3). Les hex codés en dur ne servent qu'aux détails neutres
 // (pneus, vitres, chrome, bois, fromage…) ou aux emblèmes non partisans (Europe, tricolore, tatami).
 
@@ -1746,6 +1746,62 @@ const mitterrand: KartBuilderFn = (b, S, c) => {
   for (const s of [-1, 1]) b.sphere(0xfff6cf, 0.08, s * 0.5, 0.38, zf + 0.06, 1, 0.8, 0.6, 8, 5);
 };
 
+/** Trump : porte-conteneurs doré, trois conteneurs empilés derrière le siège, cravate géante en banderole. */
+const trump: KartBuilderFn = (b, S, c) => {
+  const hl = S.length / 2;
+  const navy = 0x1d2a4a;
+  const dark = 0x9a6f1c;
+  // Châssis et plateau
+  b.box(c.body, 1.0, 0.16, S.length, 0, 0.42, 0);
+  b.box(dark, 1.36, 0.08, 1.1, 0, 0.53, -1.08);
+  for (const s of [-1, 1]) {
+    b.box(c.body, 0.16, 0.2, 1.15, s * 0.58, 0.46, 0.08);
+    b.box(c.accent, 0.17, 0.05, 1.17, s * 0.585, 0.47, 0.08);
+    // Garde-boue, marchepied
+    for (const z of [S.axleF, S.axleR]) b.box(c.body, 0.3, 0.05, 0.7, s * 0.77, 0.69, z);
+    b.box(CHROME, 0.2, 0.04, 0.42, s * 0.66, 0.37, 0.1);
+  }
+  // Cabine basse : capot, pare-brise couché, calandre chromée, phares
+  b.box(c.body, 0.98, 0.34, 0.92, 0, 0.62, hl - 0.38);
+  b.box(0xe3b548, 0.8, 0.06, 0.8, 0, 0.81, hl - 0.4);
+  b.box(0xbfe6f5, 0.86, 0.24, 0.04, 0, 0.88, hl - 0.86, -0.55);
+  b.box(c.body, 0.94, 0.05, 0.06, 0, 0.99, hl - 0.93);
+  b.box(CHROME, 0.72, 0.36, 0.06, 0, 0.6, hl + 0.09);
+  for (let i = 0; i < 4; i++) b.box(navy, 0.62, 0.045, 0.03, 0, 0.49 + i * 0.075, hl + 0.12);
+  b.box(CHROME, 1.3, 0.14, 0.2, 0, 0.35, hl + 0.16);
+  for (const s of [-1, 1]) {
+    b.sphere(0xfff3c4, 0.09, s * 0.44, 0.66, hl + 0.1, 1, 1, 0.6, 8, 5);
+    b.sphere(0xff9f2e, 0.04, s * 0.3, 0.86, hl - 0.05, 1, 0.8, 1, 6, 4);
+  }
+  // Conteneurs en travers du plateau : deux dessous, un dessus ; nervures verticales, portes à l'arrière
+  const container = (color: number, rib: number, x: number, y: number, w: number): void => {
+    const [h, d, z] = [0.33, 0.92, -1.12];
+    b.box(color, w, h, d, x, y + h / 2, z);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) b.box(rib, 0.025, h - 0.07, 0.06, x + (s * w) / 2, y + h / 2, z - d / 2 + 0.12 + i * 0.136);
+      b.box(rib, w + 0.03, 0.035, 0.035, x, y + h - 0.012, z + (s * d) / 2);
+      b.box(rib, 0.02, h - 0.08, 0.03, x + s * w * 0.22, y + h / 2, z - d / 2);
+      b.box(rib, 0.035, h, 0.035, x + (s * w) / 2, y + h / 2, z - d / 2);
+    }
+    b.box(rib, 0.018, h - 0.04, 0.02, x, y + h / 2, z - d / 2);
+  };
+  container(0x2f7f86, 0x1f5a60, 0.335, 0.57, 0.64);
+  container(navy, 0x3a4f80, -0.335, 0.57, 0.64);
+  container(0xe3b548, dark, 0, 0.91, 0.72);
+  // Cravate banderole : nœud à l'avant du conteneur du haut, pan posé sur le toit puis au vent, pointe
+  b.box(0xb01822, 0.2, 0.1, 0.13, 0, 1.28, -0.74);
+  const pan: [number, number, number][] = [[0.09, 1.28, -0.78], [0.15, 1.27, -1.2], [0.19, 1.27, -1.58], [0.23, 1.12, -1.78], [0.26, 1.12, -1.98], [0.28, 0.94, -2.14], [0, 0.84, -2.32]];
+  // Pan épais : une nappe sans épaisseur disparaît sous le contour noir du joueur.
+  const e = 0.07;
+  for (let i = 0; i < pan.length - 1; i++) {
+    const [[w0, y0, z0], [w1, y1, z1]] = [pan[i], pan[i + 1]];
+    const col = i % 2 ? 0xb81c27 : c.accent;
+    sheet(b, col, [[-w0, y0 + e, z0], [w0, y0 + e, z0]], [[-w1, y1 + e, z1], [w1, y1 + e, z1]]);
+    sheet(b, 0x961019, [[-w0, y0, z0], [w0, y0, z0]], [[-w1, y1, z1], [w1, y1, z1]], true);
+    for (const s of [-1, 1]) sheet(b, 0x961019, [[s * w0, y0, z0], [s * w0, y0 + e, z0]], [[s * w1, y1, z1], [s * w1, y1 + e, z1]], s > 0);
+  }
+};
+
 /** Karts dont la caisse est une coque fermée : pas de plancher sombre dessous. */
 export const KART_HULLS: ReadonlySet<string> = new Set(['washington', 'sarkozy', 'bayrou', 'coluche', 'chirac']);
 
@@ -1808,6 +1864,7 @@ export const KART_BUILDERS: Record<string, KartBuilderFn> = {
   chirac,
   giscard,
   mitterrand,
+  trump,
 };
 
 const TURBINE_WHITE = 0xf2f2f2;

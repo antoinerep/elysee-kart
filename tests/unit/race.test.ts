@@ -15,11 +15,11 @@ function steps(race: RaceManager, seconds: number, inp: KartInput = IDLE): void 
 }
 
 describe('Roster', () => {
-  it('44 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
-    expect(CHARACTERS.length).toBe(44);
+  it('45 pilotes, ids attendus, total de stats = 12, tous jouables', () => {
+    expect(CHARACTERS.length).toBe(45);
     const ids = CHARACTERS.map((c) => c.id).sort();
     expect(ids).toEqual(
-      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'].sort(),
+      ['arthaud', 'attal', 'bardella', 'glucksmann', 'lepen', 'lisnard', 'macron', 'melenchon', 'merkel', 'merz', 'philippe', 'retailleau', 'riner', 'roussel', 'villepin', 'zemmour', 'hollande', 'poutou', 'boutin', 'lassalle', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'dupontaignan', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand', 'trump'].sort(),
     );
     for (const c of CHARACTERS) {
       const s = c.stats;
@@ -38,7 +38,7 @@ describe('Roster', () => {
       expect(c.group, c.id).toBeDefined();
       expect(c.group === 'candidat', c.id).toBe(/^(Déclaré|Pressenti)/.test(c.status));
     }
-    expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz', 'washington']);
+    expect(CHARACTERS.filter((c) => c.group === 'invite').map((c) => c.id)).toEqual(['macron', 'merkel', 'merz', 'washington', 'trump']);
     expect(CHARACTERS.filter((c) => c.group === 'ancien').map((c) => c.id)).toEqual(['bardella', 'hollande', 'poutou', 'boutin', 'cheminade', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'tondelier', 'joly', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand']);
     // Candidats déclarés en 2027 malgré leurs campagnes passées (docs/pilotes-4.md §9.2).
     for (const id of ['lassalle', 'dupontaignan']) expect(getCharacter(id).group, id).toBe('candidat');

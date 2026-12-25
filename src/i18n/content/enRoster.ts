@@ -267,4 +267,10 @@ export const roster: Readonly<Record<string, RosterText>> = {
     short: 'Quiet Strength — your speed builds up little by little',
     description: 'For 8 s, your speed builds up little by little. Taking a hit ends it.',
   },
+  trump: {
+    status: 'Guest — President of the United States',
+    sig: 'Tariffs',
+    short: 'Tariffs — nearby karts pay you',
+    description: 'Nearby rivals pay you coins. With no coins, they slow down at the booth.',
+  },
 };

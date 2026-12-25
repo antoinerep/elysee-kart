@@ -127,6 +127,17 @@ export class CoinSystem {
     return lost;
   }
 
+  /** Donne jusqu'à `n` pièces du kart `from` au kart `to`, sans les éjecter (Droits de douane). Au-delà de COIN_MAX, elles sont perdues. Renvoie le nombre payé. */
+  transfer(from: number, to: number, n: number, karts: readonly Kart[], ctx?: RaceContext): number {
+    const paid = Math.min(n, this.counts[from] ?? 0);
+    if (paid <= 0 || from === to || !karts[to]) return 0;
+    this.setCount(from, this.counts[from] - paid, karts[from]);
+    this.setCount(to, Math.min(T.COIN_MAX, this.counts[to] + paid), karts[to]);
+    ctx?.emit({ type: 'coinLoss', racerId: from, count: paid });
+    ctx?.emit({ type: 'coin', racerId: to, count: this.counts[to] });
+    return paid;
+  }
+
   /** Ajoute une pièce ramassée au kart `id` (+ mini-boost). */
   private collect(id: number, kart: Kart, ctx?: RaceContext): void {
     this.collected[id]++;

@@ -426,6 +426,8 @@ const SIG_EXTRA: Record<string, SigExtra> = {
   chirac: { family: 'boost', action: t('sig.chirac.act', { s: fmtS(I.SIG_POIGNEES_TIME) }), tirade: t('sig.chirac.say') },
   giscard: { family: 'boost', action: t('sig.giscard.act', { s: fmtS(I.SIG_ACCORDEON_TIME) }) },
   mitterrand: { family: 'boost', action: t('sig.mitterrand.act', { s: fmtS(I.SIG_FORCE_TIME) }), tirade: t('sig.mitterrand.say') },
+  // Tirade = `catchphrase` sourcée.
+  trump: { family: 'special', action: t('sig.trump.act', { n: I.SIG_TARIFF_COINS }), telegraph: { type: 'ring', radius: I.SIG_TARIFF_RADIUS } },
 };
 
 /** Fiche de lisibilité d'une signature (repli générique si le pilote est inconnu du catalogue). */
@@ -493,6 +495,8 @@ export function effectText(e: GameEffect): string {
       return t('fx.noDrift', { s: fmtS(e.duration) });
     case 'speedCap':
       return t('fx.speedCap', { s: fmtS(e.duration) });
+    case 'toll':
+      return t(e.count === 1 ? 'fx.toll1' : 'fx.toll', { n: e.count ?? 0 });
   }
 }
 

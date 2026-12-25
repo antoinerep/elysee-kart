@@ -1,5 +1,5 @@
 /**
- * Visages caricaturaux procéduraux des 44 pilotes (style cartoon « bobblehead » affectueux).
+ * Visages caricaturaux procéduraux des 45 pilotes (style cartoon « bobblehead » affectueux).
  *
  * - `FACE_SPECS` : traits PUBLICS et NEUTRES uniquement (forme du visage, teint, yeux, sourcils, bouche,
  *   rides d'expression, barbe) ; on exagère gentiment le trait le plus reconnaissable, jamais de déformation
@@ -469,6 +469,14 @@ export const FACE_SPECS: Record<string, FaceSpec> = {
     browColor: 0x3a2b22, browThick: 0.05, browTilt: -0.015, browFrown: 0.25, browLift: -0.015,
     mouth: 'halfSmile', mouthW: 0.85, lip: LIP, nose: { w: 1.05, l: 1.12, p: 1.1 }, ears: 1.08,
     lines: { smile: 0.45, bags: 0.45, bridge: 0.65, lid: 0.6, jowl: 0.25 }, blush: 0.08,
+  },
+  // Teint orangé, yeux plissés, sourcils blonds, bouche en avant : le visage du convive du repas présidentiel.
+  trump: {
+    skin: 0xf2a864, shape: S(1.08, 1.0, 1.0, 0.95, 0.98, 0.08, 0.95),
+    eyeColor: 0x5e7f9a, eyeSize: 0.82, eyeGap: 0.33, eyeShape: 'hooded',
+    browColor: 0xe2c27a, browThick: 0.04, browTilt: 0.02, browFrown: 0.35,
+    mouth: 'orator', mouthW: 0.85, lip: 0xc97a5e, nose: { w: 1.05, l: 1, p: 1 }, ears: 1.0,
+    lines: { forehead: 0.4, bags: 0.4 }, blush: 0.12,
   },
 };
 

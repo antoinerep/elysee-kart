@@ -60,14 +60,15 @@ function trapAhead(r: RacerState, ctx: RaceContext): boolean {
   return false;
 }
 
-/** Rivaux au sol à `radius` m ou moins, tout autour. */
-function rivalsAround(r: RacerState, ctx: RaceContext, radius: number): number {
+/** Rivaux au sol à `radius` m ou moins, tout autour ; `noBoost` : sans ceux qui sont en boost. */
+function rivalsAround(r: RacerState, ctx: RaceContext, radius: number, noBoost = false): number {
   const p = r.kart.position;
   const racers = ctx.racers;
   let n = 0;
   for (let i = 0; i < racers.length; i++) {
     const o = racers[i];
     if (o === r || o.finished || o.kart.airborne || o.kart.glideFlight || allied(o, r) || ctx.isOut?.(o.id)) continue;
+    if (noBoost && o.kart.boosting) continue;
     const q = o.kart.position;
     if (Math.hypot(q.x - p.x, q.z - p.z) <= radius && Math.abs(q.y - p.y) < 3) n++;
   }
@@ -242,6 +243,8 @@ export const POWER_TACTICS: Readonly<Record<string, PowerTactic>> = {
   giscard: (r, ctx, st) => st.clear && !r.kart.boosting && (st.held > A.AI_ACCORDEON_PATIENCE || (calmAhead(r, ctx, 0, A.AI_ACCORDEON_LOOK) && towTarget(ctx, r, A.AI_ACCORDEON_RANGE) !== null)),
   // Au calme : un coup reçu gâche tout.
   mitterrand: (r, ctx, st) => st.clear && !shotIncoming(r, ctx, A.AI_ENCORE_SHOT) && (st.held > A.AI_FORCE_PATIENCE || !rivalIn(r, ctx, -A.AI_FORCE_FOLLOW, -1, 3)),
+  // Deux rivaux à taxer ; un seul suffit après un moment ; à la longue, le boost seul.
+  trump: (r, ctx, st) => rivalsAround(r, ctx, A.AI_TARIFF_RANGE, true) >= (st.held > A.AI_TARIFF_ONE ? 1 : 2) || (st.held > A.AI_TARIFF_PATIENCE && st.clear && !r.kart.boosting),
 };
 
 /** Bot ébloui (Selfie-flash) : il lève le pied et zigzague ; plus d'objet ni de drift tant que ça dure. */

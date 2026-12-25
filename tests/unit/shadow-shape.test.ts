@@ -42,7 +42,7 @@ const count = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.
 const DIRS = [...[0, 1, 2, 3].map((i) => new THREE.Vector3(28, 46, 18).applyAxisAngle(new THREE.Vector3(0, 1, 0), (i * Math.PI) / 2)), new THREE.Vector3(1, 0.1, 0), new THREE.Vector3(0.3, -1, 0.5)];
 
 describe('silhouette des ombres', () => {
-  it('44 pilotes et karts de l’Atelier, 6 directions : même ombre à un texel près, bien moins de triangles', { timeout: 30_000 }, () => {
+  it('45 pilotes et karts de l’Atelier, 6 directions : même ombre à un texel près, bien moins de triangles', { timeout: 30_000 }, () => {
     let seed = 7;
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const customs = registerCustomDrivers(Array.from({ length: 5 }, (_, i) => ({ ...randomCustomDriver(rnd, `perso-0000000${i}`), chassis: i })));

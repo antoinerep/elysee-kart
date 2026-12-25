@@ -1,5 +1,5 @@
 /**
- * Fiches visuelles des 44 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
+ * Fiches visuelles des 45 pilotes (traits publics et neutres uniquement — DESIGN §1 garde-fous) :
  * coupe et couleur de cheveux, lunettes, tenue, accessoire signature. Visage (forme, yeux, sourcils,
  * bouche, rides, barbe, teint) : `faces.ts` (`FACE_SPECS`).
  * La couleur de veste vient de `CharacterDef.colors.driver` (palette des partis, DESIGN §4.3), sauf `suit` explicite ; les cravates
@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { DARK, FR_BLUE, FR_RED, GOLD, METAL, WHITE, type PartBuilder } from './builder';
 import type { DriverSpec } from './driver';
 import { customLook } from './customLooks';
+import { FACE_SPECS } from './faces';
+import { headPoint } from './head';
 
 /** Accessoire visuel ajouté au corps (repère pilote) d'après `CharacterDef.accessories`. */
 export type AccessoryFn = (b: PartBuilder, spec: DriverSpec, suit: number) => void;
@@ -50,6 +52,18 @@ function whistle(b: PartBuilder): void {
   b.torus(WHITE, 0.14, 0.012, 3, 10, 0, 0.47, 0.05, PI_2 + 0.4);
   b.cyl(METAL, 0.03, 0.03, 0.1, 6, 0.0, 0.34, 0.2, PI_2);
   b.box(METAL, 0.05, 0.04, 0.05, 0.0, 0.35, 0.26);
+}
+
+/** Mèche qui avance en visière au-dessus du front (repère tête). */
+function trumpSwoop(b: PartBuilder): void {
+  const shape = FACE_SPECS.trump.shape;
+  const lock = (x: number, y: number, z: number, lift: number, r: number, color: number, rot: readonly [number, number, number], size: readonly [number, number, number]): void => {
+    const p = headPoint(shape, x, y, z, new THREE.Vector3(), lift);
+    b.add(new THREE.SphereGeometry(r, 10, 6), color, p.x, p.y, p.z, ...rot, ...size);
+  };
+  lock(0.05, 0.78, 0.55, 0.1, 0.16, 0xf2cf6a, [-0.5, 0, -0.35], [1.9, 0.5, 1.1]);
+  lock(0.55, 0.65, 0.35, 0.08, 0.12, 0xe6be5a, [-0.3, 0.4, -0.2], [1.3, 0.55, 1.2]);
+  lock(-0.5, 0.62, 0.2, 0.08, 0.12, 0xe6be5a, [0, -0.3, 0.2], [1.2, 0.6, 1.3]);
 }
 
 export const DRIVER_SPECS: Record<string, DriverSpec> = {
@@ -413,6 +427,23 @@ export const DRIVER_SPECS: Record<string, DriverSpec> = {
       b.box(0xe0565c, 0.085, 0.02, 0.028, 0.063, 0.155, 0.194, -0.04, 0, 0.06);
       b.box(0xc4202b, 0.1, 0.34, 0.03, -0.1, 0.34, -0.19, 0.08, 0, -0.08);
       b.box(0xe0565c, 0.1, 0.025, 0.034, -0.085, 0.185, -0.203, 0.08, 0, -0.08);
+    },
+  },
+  // Même allure que le convive du repas présidentiel (`track/props/repas/convives.ts`) : mèche blonde, costume marine, cravate sans fin.
+  trump: {
+    hair: 0xf2cf6a,
+    hairStyle: 'swoop',
+    hairSide: 0xdcb452,
+    shirt: WHITE,
+    collar: 'tie',
+    tie: 0xd0202c,
+    build: 1.12,
+    headAccessory: trumpSwoop,
+    bodyAccessory: (b) => {
+      for (const s of [-1, 1]) b.box(0x2a3b66, 0.06, 0.24, 0.025, s * 0.1, 0.4, 0.17, -0.05, 0, s * 0.42);
+      b.box(0xd0202c, 0.085, 0.3, 0.025, 0, 0.27, 0.2, -0.06);
+      b.box(0xd0202c, 0.115, 0.05, 0.27, 0, 0.115, 0.32, 0.12);
+      b.box(0xb01822, 0.115, 0.12, 0.028, 0, 0.05, 0.455, -0.1);
     },
   },
 };

@@ -908,6 +908,27 @@ const BUILDERS: Readonly<Record<string, CanopyBuilder>> = {
     b.addRaw(q.build());
     lines(b, c, SHROUDS);
   },
+  // Cravate rouge dépliée en travers : nœud d'un côté, pointe de l'autre, fines rayures dorées
+  trump(b) {
+    const c: Cloth = { ...WING, w: 4.2, d: 2.1, arc: 0.8, nu: 14, nv: 4, hem: false };
+    const q = new Quads();
+    // Demi-largeur (fraction de la profondeur) selon l'envergure.
+    const half = (u: number): number => (u < -0.78 ? 0.17 - (u + 1) * 0.2 : u < 0.62 ? 0.14 + (u + 0.78) * 0.25 : 0.49 * Math.max(0, (1 - u) / 0.38));
+    const strip = (u0: number, u1: number, k0: number, k1: number, color: number, lift: number): void => {
+      q.quad(point(c, u0, 0.5 + half(u0) * k0, _a, lift), point(c, u1, 0.5 + half(u1) * k0, _b, lift), point(c, u1, 0.5 + half(u1) * k1, _c, lift), point(c, u0, 0.5 + half(u0) * k1, _d, lift), color);
+    };
+    const cuts = [-1, -0.89, -0.78, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.62, 0.75, 0.88, 1];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const [u0, u1] = [cuts[i], cuts[i + 1]];
+      const col = i < 2 ? 0xa8161f : 0xd0202c;
+      strip(u0, u1, -1, 0, col, 0);
+      strip(u0, u1, 0, 1, i < 2 ? 0x961019 : 0xbd1b26, 0);
+      if (i >= 2) for (const s of [-1, 1]) strip(u0, u1, s * 0.86, s, GOLD, 0.02);
+      if (i > 2 && i < 9) strip(u0 + 0.05, u0 + 0.09, -0.86, 0.86, GOLD, 0.03);
+    }
+    b.addRaw(q.build());
+    lines(b, c, [-0.7, 0.6]);
+  },
 };
 
 /** Pilote de l'Atelier (ou inconnu) : les deux couleurs du kart et le motif du capot. */

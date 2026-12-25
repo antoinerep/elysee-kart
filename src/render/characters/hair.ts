@@ -120,6 +120,11 @@ export const HAIR_SHAPES: Readonly<Partial<Record<HairStyle, HairShape>>> = {
   bareCrown: { line: [[0, 0.24], [46, 0.24], [56, 0.29], [66, 0.42], [77, 0.52], [90, 0.56], [130, 0.6], [180, 0.67]], vol: 0.035, side: 0.02, back: 0.03, fine: true, from: 0.27 },
   // Front haut, boucles en couronne qui couvrent le haut des oreilles.
   ringlets: { line: [[0, 0.225], [18, 0.21], [36, 0.235], [50, 0.31], [63, 0.45], [75, 0.56], [90, 0.615], [130, 0.68], [180, 0.74]], vol: 0.06, top: 0.0, side: 0.17, back: 0.1, wave: 0.07, freq: 11, curls: 'sides', sweep: 0.3 },
+  // Longue mèche ramenée en visière sur le front, d'un côté à l'autre, côtés plaqués vers l'arrière.
+  swoop: {
+    line: [[-180, 0.7], [-130, 0.63], [-90, 0.575], [-77, 0.52], [-64, 0.415], [-50, 0.335], [-30, 0.315], [-8, 0.295], [14, 0.265], [32, 0.235], [47, 0.275], [62, 0.4], [77, 0.52], [90, 0.575], [130, 0.63], [180, 0.7]],
+    vol: 0.085, top: 0.17, side: 0.07, back: 0.09, wave: 0.014, freq: 9, sweep: 1.1,
+  },
   // Grand front dégagé, cheveux fins et longs qui moussent sur les côtés.
   wispy: { line: [[0, 0.13], [24, 0.11], [42, 0.15], [55, 0.3], [67, 0.47], [79, 0.57], [90, 0.63], [130, 0.71], [180, 0.77]], vol: 0.04, top: 0.03, side: 0.17, back: 0.07, wave: 0.06, freq: 13, fine: true, sweep: 0.2 },
 };

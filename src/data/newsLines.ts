@@ -259,13 +259,27 @@ export const SIGNATURE_LINES: Readonly<Record<string, readonly string[]>> = {
     '{a} salue l’arbitre {zone} : le combat commence',
     'JUDO : {a} passe à l’attaque {zone}',
   ],
+  trump: [
+    '{a} ouvre un péage {zone} : préparez la monnaie',
+    'PÉAGE SURPRISE {zone} : {a} passe à la caisse',
+    '{a} installe un guichet doré {zone}, les voisins vident leurs poches',
+    'ÉCONOMIE : {a} compte ses pièces {zone}',
+  ],
 };
 
 /** Signatures dont le nom n'est jamais cité par le bandeau (on décrit l'effet, pas la mesure). */
-export const SIG_NAME_HIDDEN: readonly string[] = ['lepen'];
+export const SIG_NAME_HIDDEN: readonly string[] = ['lepen', 'trump'];
+
+/**
+ * Dépêches jamais écrites quand ce pilote y est nommé ({a} ou {b}), par position dans `NEWS_LINES` (même ordre dans les
+ * traductions). Trump : ni attaque ni artillerie, ni recomptage, ni résultat concédé, ni élection en suspens.
+ */
+export const NEWS_AVOID: Readonly<Record<string, Partial<Record<NewsKind, readonly number[]>>>> = {
+  trump: { hit: [2, 4], record: [3], finish: [3], finishGuest: [0, 2] },
+};
 
 /** Hors élection de 2027 (invités, anciens candidats et présidents) : jamais présentés comme candidats. */
-export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz', 'hollande', 'poutou', 'boutin', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'tondelier', 'joly', 'bardella', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand'];
+export const GUEST_IDS: readonly string[] = ['macron', 'merkel', 'merz', 'hollande', 'poutou', 'boutin', 'cheminade', 'washington', 'royal', 'sarkozy', 'bayrou', 'pecresse', 'hamon', 'tondelier', 'joly', 'bardella', 'bove', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'jmlepen', 'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand', 'trump'];
 
 /** Nom court affiché dans le bandeau (repli : dernier mot du nom complet). */
 export const SHORT_NAMES: Readonly<Record<string, string>> = {
@@ -313,6 +327,7 @@ export const SHORT_NAMES: Readonly<Record<string, string>> = {
   chirac: 'Chirac',
   giscard: 'Giscard',
   mitterrand: 'Mitterrand',
+  trump: 'Trump',
 };
 
 export function shortName(c: { id: string; name: string }): string {

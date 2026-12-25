@@ -728,6 +728,11 @@ export interface RaceContext {
    * leur prochaine porte et leur début de tour. Aucune porte ni aucun tour n'est compté. Absent chez un invité en ligne.
    */
   swapPlaces?(a: number, b: number, margin: number, guard: number): void;
+  /**
+   * Pièces (ajout agent-engine-dev, optionnel) — le kart n° `from` donne jusqu'à `n` pièces au kart n° `to` (plafond `COIN_MAX`).
+   * Renvoie le nombre payé, 0 s'il n'en a pas. `silent` : aucun événement (invité en ligne, l'hôte les a déjà envoyés).
+   */
+  payCoins?(from: number, to: number, n: number, silent?: boolean): number;
   /** Notifie un événement de jeu au HUD/caméra/audio (ex. 'hit', 'itemGet', 'signature'). */
   emit(event: GameEvent): void;
 }
@@ -789,10 +794,11 @@ export interface PowerSpawn {
 
 /** v0.2.3 — Effet subi (bandeau de conséquence, icône d'état au-dessus du kart). */
 export interface GameEffect {
-  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. `boostCut` (Sobriété) : boost arrêté, rien d'autre. `noDrift` (Fou rire) : drift interdit. `speedCap` (Arrêtez-vous !) : pas plus vite que le lanceur. */
-  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip' | 'boostCut' | 'noDrift' | 'speedCap';
+  /** `dazzle` (Selfie-flash) : voile à l'écran ou bot qui zigzague, aucun effet physique. `grip` (Gravité lunaire) : adhérence × `mult`. `boostCut` (Sobriété) : boost arrêté, rien d'autre. `noDrift` (Fou rire) : drift interdit. `speedCap` (Arrêtez-vous !) : pas plus vite que le lanceur. `toll` (Droits de douane) : `count` pièces payées, rien d'autre. */
+  kind: 'spinout' | 'slip' | 'slow' | 'push' | 'dazzle' | 'grip' | 'boostCut' | 'noDrift' | 'speedCap' | 'toll';
   duration: number;
   mult?: number;
+  count?: number;
 }
 
 /** Système d'objets (src/items) — boîtes, roulette, objets communs, signatures, visuels. */

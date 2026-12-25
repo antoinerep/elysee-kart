@@ -493,6 +493,28 @@ export const CHARACTERS: CharacterDef[] = [
     },
     unlocked: true,
   },
+  {
+    id: 'trump',
+    name: 'Donald Trump',
+    group: 'invite',
+    cast: 'main',
+    camp: 'sans-boussole',
+    status: 'Invité — Président des États-Unis',
+    category: 'lourd',
+    stats: { speed: 5, acceleration: 1, handling: 1, weight: 5 },
+    colors: { body: 0xc9962b, accent: 0xd0202c, driver: 0x1d2a4a },
+    kartShape: 'long',
+    signature: {
+      id: 'trump',
+      name: 'Droits de douane',
+      description: 'Les rivaux proches te paient des pièces. Sans pièces, ils ralentissent au guichet.',
+      cooldown: 30,
+      short: 'Droits de douane — les karts proches te paient',
+      icon: 'tollBooth',
+    },
+    unlocked: true,
+    catchphrase: 'I am a Tariff Man.',
+  },
   // Lot 2 (docs/pilotes-2.md) : aucune citation lue à la source, donc pas de `catchphrase` ; toutes leurs répliques sont des blagues de jeu.
   {
     id: 'royal',
