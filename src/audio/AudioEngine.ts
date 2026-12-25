@@ -822,6 +822,15 @@ export class AudioEngine {
     else g.player.coin(t);
   }
 
+  /** Tempête : annonce d'une rafale, ou jet reçu. Mêmes règles que `playCoin`. */
+  playStorm(kind: 'gust' | 'cream' | 'flour'): void {
+    const g = this.g;
+    if (!g || g.ctx.state !== 'running' || this.muted) return;
+    const at = g.ctx.currentTime + 0.005;
+    if (kind === 'gust') g.player.gust(at);
+    else g.player.splat(at, kind === 'flour');
+  }
+
   /** Karts lus pour les sons du vol (null : débranché) et nombre de joueurs locaux (premiers karts). */
   setGlideSource(karts: (() => readonly GlideKartState[]) | null, locals?: () => number): void {
     this.glide.setSource(karts, locals);

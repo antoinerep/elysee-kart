@@ -461,6 +461,21 @@ export class SfxPlayer {
     return noise(this.T, at + 0.12, { filter: 'lowpass', f0: 1100, f1: 350, q: 0.7, env: ENV.thud, hold: 0.1, peak: SFX_PEAK.whoosh * 0.5 });
   }
 
+  /** Tempête, annonce d'une rafale : sifflement doux qui monte pendant l'annonce, puis souffle grave. */
+  gust(at: number): boolean {
+    if (!this.admit('gust', at)) return false;
+    noise(this.T, at, { filter: 'bandpass', f0: 420, f1: 1250, q: 2.2, env: { a: 0.7, d: 0.3, s: 0.6, r: 0.5 }, hold: 0.4, peak: SFX_PEAK.whoosh * 0.6, lp: 2200 });
+    return noise(this.T, at + 1.1, { filter: 'lowpass', f0: 700, f1: 380, q: 0.7, env: { a: 0.4, d: 0.3, s: 0.6, r: 0.6 }, hold: 0.4, peak: SFX_PEAK.whoosh * 0.55 });
+  }
+
+  /** Tempête, touché : « flop » mou de la crème, ou souffle feutré de la farine. */
+  splat(at: number, flour: boolean): boolean {
+    if (!this.admit('splat', at)) return false;
+    if (flour) return noise(this.T, at, { filter: 'bandpass', f0: 1100, f1: 500, q: 0.8, env: ENV.whoosh, hold: 0.1, peak: SFX_PEAK.whoosh * 0.8, lp: 2400 });
+    noise(this.T, at, { filter: 'lowpass', f0: 1300, f1: 260, q: 0.8, env: ENV.thud, hold: 0.06, peak: SFX_PEAK.whoosh * 0.9 });
+    return tone(this.T, at, { wave: 'soft', f0: 210, f1: 95, glide: 0.12, env: ENV.toy, hold: 0.05, peak: SFX_PEAK.chime * 0.8, lp: 900 });
+  }
+
   /** Bonne réponse : deux notes qui montent, plus haut à chaque réussite de suite (plafonné à une quinte). */
   conjOk(at: number, streak: number): boolean {
     if (!this.admit('conjOk', at)) return false;

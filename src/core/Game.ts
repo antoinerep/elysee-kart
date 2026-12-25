@@ -71,6 +71,7 @@ import { StatsBook } from '../stats/Stats';
 import { RaceStats } from '../stats/RaceStats';
 import { formatTime } from './LapTimer';
 import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MIN, FLUID_FX_FAR } from '../render/Quality';
+import { applySkyLight } from '../render/atmosphere';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState, drawEvery, HOST_FPS, LOBBY_REST_S } from './framePlan';
@@ -85,7 +86,8 @@ import { OptionPanel } from '../ui/OptionPanel';
 import { gearButton, SettingsHub } from '../ui/SettingsHub';
 import { anyPanelOpen } from '../ui/screenStack';
 import { OPTIONS_ENTRIES, SPLIT_ENTRY } from '../ui/menuTexts';
-import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
+import { STORM_SCREEN_TIME, WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
+import { gustSide } from '../physics/storm';
 import { installCheaperShadows } from '../render/shadowShader';
 import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
 import { ShadowPause } from '../render/ShadowPause';
@@ -519,6 +521,11 @@ export class Game {
         this.fluidDecor?.setTier(tier);
         if (this.track) this.applyFog();
         if (tier < 2) for (const m of this.models) m.setLod(0);
+      },
+      onFinish: (on) => {
+        this.finish = on;
+        this.kartBatch?.setContact(on);
+        if (this.track) applySkyLight(this.trackId, this.track.environment, on, this.hemi);
       },
       onShadowPass: (on) => this.shadowPause.set(!on),
     });
@@ -1304,6 +1311,9 @@ export class Game {
     }
   }
 
+  /** Finitions du rendu (`Quality.finish`). */
+  private finish = false;
+
   private applyEnvironment(): void {
     const env = this.track.environment ?? { skyColor: 0x9fd4ff, fogColor: 0xbfe3ff, fogNear: 120, fogFar: 520 };
     this.scene.background = new THREE.Color(env.skyColor);
@@ -1313,9 +1323,8 @@ export class Game {
     const l = env.light;
     this.sun.color.setHex(l ? l.sunColor : 0xfff3dc);
     this.sun.intensity = l ? l.sunIntensity : 2.6;
-    this.hemi.color.setHex(l ? l.hemiSky : 0xdff1ff);
     this.hemi.groundColor.setHex(l ? l.hemiGround : 0x5b6b45);
-    this.hemi.intensity = l ? l.hemiIntensity : 1.4;
+    applySkyLight(this.trackId, this.track.environment, this.finish, this.hemi);
   }
 
   private setTrack(id: string): void {
@@ -1480,7 +1489,8 @@ export class Game {
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
     const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
-    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags, this.statusIcons);
+    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags, this.statusIcons, true);
+    this.kartBatch.setContact(this.finish);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.effectBatch?.dispose();
@@ -3133,6 +3143,26 @@ export class Game {
   }
 
   /** Moteurs, écouteur 3D, sons dérivés des compteurs du kart joueur, musique (dernier tour / fin). */
+  /** Tempête : rafale annoncée près d'un joueur de ce poste (une fois par rafale), crème ou farine reçue. */
+  private stormSounds(): void {
+    const race = this.race;
+    let gust = false;
+    let hits = 0;
+    let flour = false;
+    for (let i = 0; i < this.localPlayers && i < race.karts.length; i++) {
+      const k = race.karts[i];
+      gust ||= gustSide(race.track, k) !== 0;
+      hits += k.splatCount;
+      flour ||= k.flourTime > STORM_SCREEN_TIME - 0.2;
+    }
+    if (gust && !this.sndGust) this.audio.playStorm('gust');
+    this.sndGust = gust;
+    if (hits > this.sndSplats) this.audio.playStorm(flour ? 'flour' : 'cream');
+    this.sndSplats = hits;
+  }
+  private sndGust = false;
+  private sndSplats = 0;
+
   private updateAudio(dt: number, live: boolean): void {
     const race = this.race;
     const cam = this.cameraRig.camera;
@@ -3194,6 +3224,7 @@ export class Game {
     }
     this.sndPrevSpeed = k.speed;
     if (this.localPlayers > 1 && race.karts[1]) this.p2Sounds(race.karts[1]);
+    if (race.track.storm) this.stormSounds();
 
     // 1 tour : musique « dernier tour » dès le feu vert.
     if (!this.sndFinalLap && race.phase === 'racing' && me.lap === race.laps && !me.finished) {

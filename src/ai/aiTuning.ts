@@ -686,6 +686,11 @@ export const AI_VOID_BOOST_CLEAR = 60;
 export const AI_VOID_HEAD_GAIN = 5;
 export const AI_VOID_LINE_GAIN = 2.2;
 export const AI_VOID_LEAD = 0.12;
+/** Tempête : part de la dérive du vent compensée au cap ; jets : vue devant (m), marge de temps (s) et de place (m) autour de la marque. */
+export const AI_STORM_WIND_FEEL = 0.7;
+export const AI_STORM_THROW_VIEW = 42;
+export const AI_STORM_THROW_TIME = 0.25;
+export const AI_STORM_THROW_MARGIN = 0.35;
 
 // ───────────────────────────── Raccourcis fous (DESIGN §7.0.2) ─────────────────────────────
 /** Probabilité qu'un bot tente, à chaque passage devant l'entrée. */
@@ -693,7 +698,7 @@ export const BOT_HARD_CHANCE: Record<Difficulty, number> = { '50cc': 0, '100cc':
 /** Part des tentatives ratées (route décalée hors de la ligne). */
 export const BOT_HARD_FAIL: Record<Difficulty, number> = { '50cc': 0, '100cc': 0.4, '150cc': 0.3, elysee: 0.25 };
 /** Décalage (m) de la route d'un raté. */
-export const BOT_HARD_FAIL_SHIFT = 2;
+export const BOT_HARD_FAIL_SHIFT = 3.3;
 /** Trou : distance (m) à l'entrée où le bot relâche son dérapage ; sans mini-turbo chargé, il renonce. */
 export const BOT_HARD_HOLE_BEFORE = 16;
 /** Décision à cette distance (m) de l'entrée. */

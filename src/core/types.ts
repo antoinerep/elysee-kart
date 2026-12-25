@@ -22,6 +22,8 @@ export interface GroundHit {
   surface: SurfaceType;
   /** M3 — Multiplicateur de grip latéral de la surface (défaut 1). Recommandé : cobbles 0.8, dirt 0.85, water 0.7. */
   grip?: number;
+  /** Sol glissant (ajout agent-engine-dev, optionnel) : part 0..1 de la rotation du kart que son élan ne suit pas. Absent = 0. */
+  slide?: number;
   /** M3 — Multiplicateur de vmax de la surface (défaut 1). Recommandé : dirt 0.9, water 0.75, cobbles 0.95. */
   speedMult?: number;
 }
@@ -219,8 +221,46 @@ export interface TrackData {
   fall?: FallRule;
   /** Seuls objets tirés sur ce circuit (ajout agent-engine-dev, optionnel). Au moins un doit être tirable au 1er rang (bouclier, Langue de Bois). Absent = tous. */
   allowedItems?: readonly ItemKind[];
+  /** Tempête (ajout agent-engine-dev, optionnel ; Les Marches du pouvoir) : vent et jets, posés par `stepObstacles`. */
+  storm?: TrackStorm;
   /** `false` : pouvoirs signature coupés, jauge comprise (ajout agent-engine-dev, optionnel). Absent = permis. */
   signatures?: boolean;
+}
+
+/** Ce qu'un spectateur lance : tarte à la crème ou sachet de farine. */
+export type StormThrow = 'cream' | 'flour';
+
+/** Marque au sol d'un jet. Objet réutilisé, mis à jour à chaque pas. */
+export interface StormMark {
+  readonly kind: StormThrow;
+  /** Point visé (monde), paramètre `t` et écart latéral (m, + à droite). */
+  readonly position: THREE.Vector3;
+  readonly t: number;
+  lateral: number;
+  readonly radius: number;
+  /** Temps (s) avant l'impact ; négatif après. `Infinity` : aucun jet en cours. */
+  liveIn: number;
+  /** Temps (s) avant que la tarte ou la farine ne compte plus. */
+  goneIn: number;
+}
+
+/**
+ * Tempête : fonction pure du temps de course (`stepObstacles`), donc la même pour tous les postes et après un rejeu.
+ * Aucune donnée ne passe par le réseau.
+ */
+export interface TrackStorm {
+  /** Dérive due au vent (m/s, monde) là où rien n'abrite ; 0 hors rafale. */
+  readonly windX: number;
+  readonly windZ: number;
+  /** Direction horizontale unitaire vers laquelle pousse la rafale annoncée ou en cours. */
+  readonly dirX: number;
+  readonly dirZ: number;
+  /** Force de la rafale en cours (0..1) et avancement de l'annonce (0..1, reste à 1 tant que la rafale souffle). */
+  readonly force: number;
+  readonly warn: number;
+  /** Prise au vent (0..1) au paramètre `t` de la ligne centrale : 0 à l'abri. */
+  exposure(t: number): number;
+  readonly marks: readonly StormMark[];
 }
 
 /** Péage : voie payante [`from`, `to`] sous le portique, passage libre à côté. Latéraux en m, positifs à droite. */
@@ -296,7 +336,7 @@ export interface TrackOrchestra {
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
  * du port), `'conscrits'` (Monistrol, fête des conscrits), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

@@ -84,6 +84,9 @@ function clamp(v: number, lo: number, hi: number): number {
  */
 export interface KartVisualState extends HeadLookKart, MotionSource {
   readonly visualUp: THREE.Vector3;
+  /** Sol sous le kart (hauteur, normale), NaN ou absent = inconnu : l'ombre de contact s'efface dès qu'il décolle. */
+  readonly groundBelow?: number;
+  readonly groundUp?: THREE.Vector3;
   readonly driftVisualYaw: number;
   readonly spinAngle: number;
   readonly wobbleTime: number;
@@ -292,6 +295,11 @@ export class KartModel {
     if (this.batched) this.applyLayers();
   }
 
+  /** Cap de la caisse par rapport au kart (dérapage, tête-à-queue). */
+  get bodyYaw(): number {
+    return this.body.rotation.y;
+  }
+
   /** Confie le dessin des pièces au lot ; un kart estompé les dessine lui-même. */
   setBatched(on: boolean): void {
     this.batched = on;
@@ -318,6 +326,23 @@ export class KartModel {
     if (this.markParts.length > 0) this.markParts[0].layers.mask = this.faded ? 2 : 0;
   }
 
+  /** Où poser l'ombre de contact : hauteur et normale du sol, et part visible (0 au-dessus du vide ou d'un sol inconnu). */
+  floorY = 0;
+  floorSeen = 1;
+  readonly floorUp = new THREE.Vector3(0, 1, 0);
+
+  private findFloor(kart: KartVisualState, y: number, dt: number): void {
+    const g = kart.groundBelow;
+    // Un instantané JSON rend NaN en null.
+    const known = typeof g === 'number' && g === g;
+    const down = kart.grounded !== false;
+    if (known && kart.groundUp) this.floorUp.copy(kart.groundUp);
+    else if (down) this.floorUp.copy(kart.visualUp);
+    if (down) this.floorY = y;
+    else if (known) this.floorY = Math.min(g, y);
+    this.floorSeen += ((down || known ? 1 : 0) - this.floorSeen) * (1 - Math.exp(-14 * dt));
+  }
+
   /** Synchronise le visuel avec l'état (position/yaw interpolés fournis par le Game). */
   update(kart: KartVisualState, pos: THREE.Vector3, yaw: number, dt: number): void {
     this.root.position.copy(pos);
@@ -325,6 +350,7 @@ export class KartModel {
     _qAlign.setFromUnitVectors(UP, kart.visualUp);
     this.root.quaternion.multiplyQuaternions(_qAlign, _qYaw);
 
+    this.findFloor(kart, pos.y, dt);
     if (this.flip > 0) this.flipMarks(dt);
     const mo = this.motion;
     mo.update(kart, pos, yaw, dt);

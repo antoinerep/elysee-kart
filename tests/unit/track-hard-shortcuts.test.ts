@@ -28,9 +28,9 @@ interface Pilot {
 }
 const DRIFT = { at: 45, dir: 1, level: 1 };
 const PILOTS: Pilot[] = [
-  { id: 'chambre', win: { blendIn: 15, latAcc: 30 }, misses: [{ shift: 2 }, { shift: -2 }], variants: ['mirror', 'noel'] },
-  { id: 'berlin', win: { blendIn: 25, latAcc: 30 }, misses: [{ shift: 2 }, { shift: -2 }], variants: ['mirror', 'nuit89'] },
-  { id: 'lyon', win: { blendIn: 25, latAcc: 30, drift: DRIFT }, misses: [{ drift: undefined }], variants: ['mirror', 'night'] },
+  { id: 'chambre', win: { blendIn: 15, latAcc: 30 }, misses: [{ shift: 4 }, { shift: -4 }], variants: ['mirror', 'noel'] },
+  { id: 'berlin', win: { blendIn: 25, latAcc: 30 }, misses: [{ shift: 3.3 }, { shift: -3.3 }], variants: ['mirror', 'nuit89'] },
+  { id: 'lyon', win: { blendIn: 25, latAcc: 30, drift: DRIFT }, misses: [{ drift: undefined, shift: 3.3 }], variants: ['mirror', 'night'] },
 ];
 
 for (const pilot of PILOTS)
@@ -162,6 +162,16 @@ for (const pilot of PILOTS)
   });
 
 describe('raccourcis fous : règles communes', () => {
+  it('pardonnés (PO, 2026-12-25) : 1,5 m d’écart passe, et Lyon se saute sans mini-turbo', () => {
+    for (const id of ['chambre', 'berlin']) {
+      const track = make(id);
+      for (const shift of [1.5, -1.5]) expect(hardRun(track, track.hardShortcuts![0], { blendIn: 20, latAcc: 30, shift }).wins, `${id} ${shift}`).toBe(1);
+    }
+    const lyon = make('lyon');
+    for (const difficulty of ['50cc', '150cc', 'elysee'] as const)
+      expect(hardRun(lyon, lyon.hardShortcuts![0], { blendIn: 25, latAcc: 30 }, { difficulty }).wins, difficulty).toBe(1);
+  });
+
   it('bots : jamais en 50cc, de plus en plus souvent ensuite', () => {
     expect(BOT_HARD_CHANCE['50cc']).toBe(0);
     expect(BOT_HARD_CHANCE['100cc']).toBeLessThan(BOT_HARD_CHANCE['150cc']);

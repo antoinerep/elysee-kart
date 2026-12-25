@@ -147,6 +147,8 @@ export default {
   'variant.fleurs': 'Flower carpet',
   'variant.dessert': 'Dessert time',
   'variant.nuit89': 'Night of 1989',
+  'variant.tempete': 'Storm at the Summit',
+  'menu.tempeteNote': 'Side gusts, slippery ground, cream pies and flour: steer into the wind and dodge the targets on the road.',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

@@ -37,6 +37,7 @@ import { splitItemSlot } from '../core/SplitScreen';
 import { CoupVeil } from './CoupVeil';
 import { DazzleVeil } from './DazzleVeil';
 import { FallHud, fallText, flagText } from './FallHud';
+import { StormHud } from './StormHud';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
@@ -234,6 +235,8 @@ export class Hud {
   private readonly veil: DazzleVeil;
   private readonly coupVeil: CoupVeil;
   private readonly fall: FallHud;
+  /** Tempête : rafales, crème et farine. */
+  private readonly storm: StormHud;
   /** Objets que la roulette fait défiler (ceux du circuit). */
   private rollKinds: readonly ItemKind[] = ITEM_KINDS;
   /** Veste Retournée : score annoncé sous la case (gauche × 100 + droite), −1 = aucun. */
@@ -384,6 +387,7 @@ export class Hud {
     this.veil = new DazzleVeil(layer);
     this.coupVeil = new CoupVeil(layer);
     this.fall = new FallHud(layer, tl);
+    this.storm = new StormHud(layer, (text) => this.popup(text, '#fff3dc'));
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
     this.root = root;
@@ -788,6 +792,7 @@ export class Hud {
   bind(race: RaceManager, locals = race.humanIds.length, crewed = false): void {
     this.locals = locals;
     this.veil.clear();
+    this.storm.clear();
     this.glideHintTime = 0;
     this.glideHint.classList.add('hidden');
     this.glideHintDone = glideHintSeen();
@@ -1090,6 +1095,7 @@ export class Hud {
     const kart = race.karts[pid];
     const player = race.racers[pid];
     this.fall.update(race, pid);
+    this.storm.update(dt, race, pid);
     this.updateFusion(race);
 
     const speed = Math.round(kart.speedKmh).toString();

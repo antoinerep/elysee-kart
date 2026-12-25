@@ -20,7 +20,7 @@
  * Aucun accès aux champs privés de Kart : seulement `KartControl` et les données publiques du personnage.
  */
 import { Vector3 } from 'three';
-import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState } from '../core/types';
+import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState, TrackStorm } from '../core/types';
 import * as P from '../physics/tuning';
 import * as A from './aiTuning';
 import { allied, alliedIds, opponentsAhead } from '../core/teams';
@@ -881,6 +881,8 @@ class BotDriver implements BotBrain {
 
     // ── Élan : jamais moins que ce que demande le trou ──
     if (hole !== null) vs = Math.max(vs, hole.need * (A.AI_VOID_JUMP_SPEED + 0.5 * lv.corner * Math.max(-1.5, err[2]) * care));
+    const storm = this.trackRef.storm;
+    if (storm) line = this.dodgeThrows(storm, s, lat, v, line, room);
     line += lv.line * v * err[0] * care;
 
     // ── Volant : la courbe qui arrive, plus la correction du cap et de l'écart ──
@@ -891,7 +893,13 @@ class BotDriver implements BotBrain {
     vr.pointAt(soon + 1, line, _target);
     const head = Math.atan2(_target.x - ax, _target.z - az);
     const off = lat - line;
-    const e = wrapAngle(head + Math.atan2(A.AI_VOID_LINE_GAIN * off, v + 3) - kart.yaw - rate * A.AI_VOID_LEAD);
+    // Rafale : le nez un peu au vent, de quoi annuler la dérive (cap + vers la gauche, dérive + vers la droite).
+    let crab = 0;
+    if (storm && storm.force > 0) {
+      const push = (storm.windX * -Math.cos(head) + storm.windZ * Math.sin(head)) * storm.exposure(s / vr.length) * Math.min(1, v / P.STORM_WIND_FULL_SPEED);
+      crab = Math.atan2(push, v + 3) * A.AI_STORM_WIND_FEEL;
+    }
+    const e = wrapAngle(head + crab + Math.atan2(A.AI_VOID_LINE_GAIN * off, v + 3) - kart.yaw - rate * A.AI_VOID_LEAD);
     if (Math.abs(e) > 1.2) vs = Math.min(vs, A.AI_VOID_BLOCK_SPEED);
     const turn = v * vr.curv[vr.index(soon)] + A.AI_VOID_HEAD_GAIN * e;
     const u = clamp(v / vmax, 0, 1);
@@ -902,6 +910,28 @@ class BotDriver implements BotBrain {
     // Jamais de marche arrière : le frein se relâche à l'arrêt.
     inp.brake = v > vs + 0.8 && v > 0.8 ? 1 : 0;
     inp.drift = false;
+  }
+
+  /** Tempête : passe à côté d'une marque au sol qui comptera à son arrivée, du côté le plus proche où il reste la place. */
+  private dodgeThrows(storm: TrackStorm, s: number, lat: number, v: number, line: number, room: number): number {
+    const L = this.trackRef.length;
+    for (let i = 0; i < storm.marks.length; i++) {
+      const m = storm.marks[i];
+      if (m.liveIn === Infinity || m.goneIn <= 0) continue;
+      const ahead = loopDelta(s, m.t * L, L);
+      if (ahead < -m.radius || ahead > A.AI_STORM_THROW_VIEW) continue;
+      const eta = Math.max(0, ahead) / Math.max(6, v);
+      if (eta < m.liveIn - A.AI_STORM_THROW_TIME || eta > m.goneIn + A.AI_STORM_THROW_TIME) continue;
+      const need = m.radius + P.KART_RADIUS * 0.5 + A.AI_STORM_THROW_MARGIN;
+      if (Math.abs(line - m.lateral) >= need) continue;
+      const a = m.lateral - need;
+      const b = m.lateral + need;
+      const okA = a >= -room;
+      const okB = b <= room;
+      if (okA && okB) return Math.abs(a - lat) < Math.abs(b - lat) ? a : b;
+      if (okA || okB) return okA ? a : b;
+    }
+    return line;
   }
 
   /** Latéral visé sur le tremplin de vol (m), posé par `updateRunUp`. */

@@ -888,6 +888,23 @@ superposés en Haute (15 % en Basse) ; icônes, boucliers, halos et étiquettes,
 - Un message court : 8,4 → 0,4 ms sur le moment (×4), mais l'essentiel du calcul de style est seulement reporté à la fin de l'image.
 - Vrai téléphone, Safari, temps GPU et allocations après : non mesurés.
 
+## Ombre de contact et liseré
+Un maillage instancié de plus par vue (`ContactShadows`), un calcul de bord dans le shader des karts (`rimLight`), 2 programmes de plus. Mac, 12 karts,
+420 images par passe, 3 paires avant/après alternées, médianes ; appels moyens / au pire.
+
+| Cas | Processeur (ms) | GPU (ms) | Appels |
+|---|---|---|---|
+| Paris, Haute | 2,00 → 1,70 | 3,94 → 3,84 | 61 / 76 → 62 / 77 |
+| Caventou, Haute | 2,20 → 2,40 | 3,99 → 3,98 | 77 / 93 → 78 / 94 |
+| Paris, Haute, deux joueurs | 3,30 → 3,10 | 3,77 → 5,33 (bruit : 3,5 à 6,1 avant, 3,6 à 6,6 après) | 124 / 149 → 126 / 151 |
+| Caventou, Haute, deux joueurs | 3,10 → 3,00 | 3,74 → 3,81 | 141 / 168 → 143 / 170 |
+| Paris, Basse | 2,00 → 2,10 | 1,43 → 1,48 | 53 / 67, inchangé |
+| Caventou, Basse | 2,00 → 2,00 | 1,43 → 1,47 | 57 / 71, inchangé |
+
+- Départ de la course (compilation comprise) : écart dans le bruit, 0,9 à 1,6 s des deux côtés.
+- Téléphone émulé (×4), finitions actives : Caventou 9,5 → 12,1 ms et GPU 1,88 → 2,25 ms. Elles y sont donc coupées ; ensuite Paris 8,6 → 8,4 ms, GPU 1,70 → 1,63 ms.
+- Écarté : teinter soleil et brume ville par ville. Discret, rien ne se voyait ; plus fort, bandes blanches et bordures bleues se salissaient.
+
 ## Écarté
 - Regrouper aussi les effets transparents : un appel de moins à Paris, mais les ondes et marques au sol superposées changeaient de teinte à Caventou.
 - Moins de particules en Basse : moins de 3 % du temps d'une image, pour une perte visible.
