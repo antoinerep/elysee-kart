@@ -7,6 +7,7 @@
  * Code de construction uniquement (hors boucle chaude) : les allocations y sont acceptables.
  */
 import * as THREE from 'three';
+import { RimToonMaterial } from '../rimLight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const DARK = 0x1a1a1f;
@@ -32,10 +33,17 @@ export function characterGradient(): THREE.DataTexture {
 }
 
 let toonVC: THREE.MeshToonMaterial | null = null;
-/** Matériau toon à couleurs de sommet partagé par tous les karts/pilotes. */
+/** Matériau toon à couleurs de sommet partagé (portiques, accessoires). */
 export function characterMaterial(): THREE.MeshToonMaterial {
   if (!toonVC) toonVC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: characterGradient() });
   return toonVC;
+}
+
+let kartMat: RimToonMaterial | null = null;
+/** Le même, avec le liseré clair (`rimLight.ts`) : karts et pilotes seulement. */
+export function kartMaterial(): THREE.MeshToonMaterial {
+  if (!kartMat) kartMat = new RimToonMaterial({ vertexColors: true, gradientMap: characterGradient() });
+  return kartMat;
 }
 
 let outlineMat: THREE.MeshBasicMaterial | null = null;

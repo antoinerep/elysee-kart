@@ -10,8 +10,9 @@
  */
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { characterGradient, characterMaterial } from './characters/builder';
+import { characterGradient, kartMaterial } from './characters/builder';
 import type { FaceRig } from './characters/faces';
+import { ContactShadows } from './ContactShadows';
 import { FaceSheet } from './FaceSheet';
 import { shadowShape } from './ShadowShape';
 import type { NameTag } from './NameTag';
@@ -70,7 +71,7 @@ class PartBatch extends THREE.BatchedMesh {
     name: string,
     meshes: readonly (readonly [THREE.Mesh, THREE.Object3D])[],
     shadow: boolean,
-    material: THREE.Material = characterMaterial(),
+    material: THREE.Material = kartMaterial(),
     shapesOf: (i: number, indexed: THREE.BufferGeometry) => THREE.BufferGeometry[] = (_, g) => [g],
   ) {
     const geos = new Map<THREE.BufferGeometry, { list: THREE.BufferGeometry[]; ids: number[] }>();
@@ -262,6 +263,11 @@ export interface Batchable {
   /** Visage et son expression. */
   readonly faceMesh: THREE.Mesh;
   readonly face: FaceRig;
+  readonly opacity: number;
+  readonly bodyYaw: number;
+  readonly floorY: number;
+  readonly floorUp: THREE.Vector3;
+  readonly floorSeen: number;
   /** Mode Coalitions : marques de camp (sans ombre ni éclairage). */
   readonly markParts?: readonly THREE.Mesh[];
   /** Les mêmes marques dans l'autre camp, dans le même ordre. */
@@ -275,9 +281,10 @@ export class KartBatch {
   private readonly batches: (PartBatch | FaceBatch | TeamBatch)[];
   private readonly tagBatch: TagBatch | null = null;
   private readonly faces: FaceBatch;
+  private readonly contact: ContactShadows | null = null;
 
-  /** `icons` : icônes d'état, posées elles aussi face à la caméra de chaque vue. */
-  constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[], tags: readonly (NameTag | null)[] = [], icons: { sync(camera: THREE.Camera): void } | null = null) {
+  /** `icons` : icônes d'état, posées elles aussi face à la caméra de chaque vue. `contact` : ombres de contact, un appel de plus. */
+  constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[], tags: readonly (NameTag | null)[] = [], icons: { sync(camera: THREE.Camera): void } | null = null, contact = false) {
     this.root.name = 'kart-batch';
     for (const k of karts) k.setBatched(true);
     const bodies = karts.flatMap((k) => k.bodyParts);
@@ -295,13 +302,20 @@ export class KartBatch {
     this.root.add(...this.batches);
     const shown = tags.filter((t) => t !== null);
     if (shown.length > 0) this.root.add((this.tagBatch = new TagBatch(shown)).mesh);
+    if (contact) this.root.add((this.contact = new ContactShadows(karts)).mesh);
     scene.add(this.root);
     // Appelé par three une fois les matrices à jour et avant les ombres.
     scene.onBeforeRender = (renderer, sc, camera) => {
       for (let i = 0; i < this.batches.length; i++) this.batches[i].upload(renderer, sc as THREE.Scene, camera);
       this.tagBatch?.sync(renderer, camera);
       icons?.sync(camera);
+      this.contact?.sync();
     };
+  }
+
+  /** Ombres de contact (coupées en qualité Basse). */
+  setContact(on: boolean): void {
+    if (this.contact) this.contact.mesh.visible = on;
   }
 
   /** Contexte graphique rendu après une perte : visages et étiquettes, jetés après leur envoi, sont repeints. */
@@ -314,6 +328,7 @@ export class KartBatch {
     this.scene.onBeforeRender = () => undefined;
     for (const b of this.batches) b.dispose();
     this.tagBatch?.dispose();
+    this.contact?.dispose();
     this.root.removeFromParent();
   }
 }

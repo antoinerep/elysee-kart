@@ -1692,6 +1692,9 @@ Même tracé, mêmes sauts, même règle de chute, avec du vent, un sol mouillé
 | Personnages | Style chibi (tête ≈ 40 % de la hauteur) ; un accessoire-signature lisible à 30 m |
 | Lisibilité | Couleur + forme par famille d'objet ; pastille colorée au-dessus des rivaux au-delà de 40 m |
 | Villes | Palette de 5 à 6 couleurs par ville ; brouillard teinté de la couleur du ciel |
+| Ombre de contact | Tache douce sous chaque kart (`render/ContactShadows.ts`, un seul maillage) : opacité 0,55 au sol, plus pâle et plus large avec la hauteur, posée sur la pente. S'ajoute à l'ombre portée, sans la remplacer |
+| Liseré | Bord éclairé par la couleur du ciel sur les seules surfaces rondes des karts et des pilotes (`render/rimLight.ts`), teinté par la couleur de la pièce : les couleurs des partis et les marques d'équipe ne changent pas |
+| Finitions | Ombre de contact, liseré et nuit de Lyon relevée (`render/atmosphere.ts`, ciel ×1,3) : sur ordinateur seulement ; coupés en Basse, en économie de batterie, en mode Fluide allégé et sur téléphone (`Quality.finish`) |
 
 | Budget par frame (Apple Silicon) | Cible | Max |
 |---|---|---|
