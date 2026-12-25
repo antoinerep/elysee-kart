@@ -12,10 +12,12 @@ import { TEAM_NAMES, TEAM_SIDES, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { MenuAction } from '../core/Input';
 import './menus.css';
 import './lowScreens.css';
+import './seasons.css';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { adviceHtml, bindingsFor, keyLabel, onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
 import { drawSurprise, type SurpriseDraw } from './surprise';
+import { seasonOn, type Season } from './seasons';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
 import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
@@ -202,6 +204,9 @@ const PEAKS = '<svg viewBox="0 0 21 9" aria-hidden="true"><path d="M0 9 3.5 1 7 
 /** Paquet cadeau marqué d'un point d'interrogation (carte « Surprise »). */
 const GIFT =
   '<svg class="surprise-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C10 9 7 7 8 4s6-2 8 5c2-7 7-8 8-5s-2 5-8 5Z" fill="none" stroke="#ffd23f" stroke-width="2.6"/><rect x="4" y="14" width="24" height="16" rx="2" fill="#ef4135"/><rect x="2" y="9" width="28" height="6" rx="2" fill="#ffd23f"/><path d="M12.8 20.2c0-4 6.6-3.8 6.4 0 0 2.2-3.2 2.1-3.2 4.3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="27.4" r="1.5" fill="#fff"/></svg>';
+/** Étoile dans un disque (fête de saison) : se lit par sa forme, à 16 px comme à 22. */
+const STAR =
+  '<svg class="season-star" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c4161c" stroke="#fff" stroke-width="2"/><path d="m12 4.6 2.2 4.7 5.1.6-3.8 3.5 1 5.1-4.5-2.6-4.5 2.6 1-5.1-3.8-3.5 5.1-.6Z" fill="#fff"/></svg>';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -268,6 +273,13 @@ export class Menus {
   private trackSel: number;
   /** Dernier tirage de la carte « Surprise » (session seulement). */
   private lastSurprise: SurpriseDraw | null = null;
+  /** Date de l'appareil, lue à l'ouverture du titre et de l'écran circuit (remplaçable dans les tests). */
+  now: () => Date = () => new Date();
+  /** Fête de saison mise en avant (`ui/seasons.ts`), null hors période. */
+  private season: Season | null = null;
+  private readonly seasonButton: HTMLButtonElement;
+  /** Écran pilote ouvert par la pastille du titre : « retour » y ramène. */
+  private fromTitle = false;
   private diffSel = loadDifficulty();
   /** Ligne active de l'écran circuit : 0 = circuits, 1 = difficulté, 2 = tours, 3 = bouton Lancer. */
   private trackRow = 0;
@@ -432,6 +444,8 @@ export class Menus {
     button(tg, 'party', at('title-entries'), 'menu-btn party-btn', TITLE_ENTRIES.party, () => this.openHub('party'));
     button(tg, 'workshop', at('title-entries'), 'menu-btn workshop-btn', TITLE_ENTRIES.workshop, () => this.onWorkshop?.(null));
     button(tg, 'options', at('title-entries'), 'menu-btn options-btn', TITLE_ENTRIES.options, () => this.openHub('options'));
+    this.seasonButton = button(tg, 'season', at('title-buttons'), 'season-btn hidden', { label: '' }, () => this.openSeason(), `${STAR}<span></span>`);
+    this.seasonButton.dataset.testid = 'title-season';
     button(tg, 'about', at('title-foot'), 'title-link about-btn', TITLE_FOOTER.about, () => this.onAbout?.());
     button(tg, 'feedback', at('title-foot'), 'title-link feedback-btn', TITLE_FOOTER.feedback, () => this.onFeedback?.());
     button(tg, 'lang', at('title-foot'), 'title-link lang-link', TITLE_FOOTER.lang, () => this.openLang('title'), `<span aria-hidden="true">🌐</span> <span class="lang-word">${TITLE_FOOTER.lang.label}</span><span class="lang-code">${getLang().toUpperCase()}</span>`);
@@ -812,6 +826,7 @@ export class Menus {
     this.selectLaps(this.lapSel);
     this.titleGroup.select('play');
     this.refreshTitleSlot();
+    this.refreshSeason();
   }
 
   get selection(): MenuSelection {
@@ -890,6 +905,8 @@ export class Menus {
 
   show(s: MenuScreen | null): void {
     this.screen = s;
+    if (s !== 'character' && s !== 'track') this.fromTitle = false;
+    if (s === 'title' || s === 'track') this.refreshSeason();
     this.title.classList.toggle('hidden', s !== 'title');
     for (const id of HUB_IDS) this.hubs[id].root.classList.toggle('hidden', s !== id);
     this.charScreen.classList.toggle('hidden', s !== 'character');
@@ -981,7 +998,7 @@ export class Menus {
           else if (this.battleMode) {
             this.battleMode = false;
             this.show('battle');
-          } else this.show(this.players > 1 ? 'party' : 'play');
+          } else this.show(this.fromTitle ? 'title' : this.players > 1 ? 'party' : 'play');
         }
         break;
       }
@@ -1050,6 +1067,42 @@ export class Menus {
     } else if (this.gpPick) this.gpPick.onPick(this.selection);
     else if (this.battleMode) this.start(this.selection);
     else this.show('track');
+  }
+
+  /** Relit la date : pastille du titre, étoile de la carte et du bouton du mode. */
+  private refreshSeason(): void {
+    const s = seasonOn(this.now());
+    const i = s ? this.tracks.findIndex((x) => x.id === s.trackId && x.available && x.variants?.some((v) => v.id === s.variant)) : -1;
+    this.season = i >= 0 ? s : null;
+    this.seasonButton.classList.toggle('hidden', !this.season);
+    if (this.season) (this.seasonButton.lastElementChild as HTMLElement).textContent = this.seasonText;
+    this.trackCards.forEach((c, j) => this.markSeason(c, j === i));
+    this.refreshVariants();
+  }
+
+  private get seasonText(): string {
+    return this.season ? t('season.now', { name: t(this.season.label) }) : '';
+  }
+
+  /** Étoile de saison, doublée d'un texte (lecteurs d'écran, info-bulle). */
+  private markSeason(e: HTMLElement, on: boolean): void {
+    e.querySelector('.season-badge')?.remove();
+    e.classList.toggle('in-season', on);
+    e.title = on ? this.seasonText : '';
+    if (!on) return;
+    const b = el('span', 'season-badge', e, STAR);
+    b.setAttribute('role', 'img');
+    b.setAttribute('aria-label', this.seasonText);
+  }
+
+  /** Pastille du titre : course simple, ville et mode choisis ; il reste le pilote, les réglages et le départ. */
+  private openSeason(): void {
+    const s = this.season;
+    if (!s) return;
+    this.pickDriver(1);
+    this.fromTitle = true;
+    this.selectTrack(this.tracks.findIndex((x) => x.id === s.trackId));
+    this.selectVariant(s.variant);
   }
 
   private get surprise(): boolean {
@@ -1438,6 +1491,7 @@ export class Menus {
     for (const v of t.variants) {
       const b = el('div', `diff-btn variant-btn${v.id === cur ? ' selected' : ''}`, row, v.label);
       b.dataset.variant = v.id;
+      if (this.season?.trackId === t.id && this.season.variant === v.id) this.markSeason(b, true);
       const pick = (): void => {
         this.trackRow = VARIANT_ROW;
         this.selectVariant(v.id);

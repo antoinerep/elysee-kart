@@ -332,6 +332,20 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 
 **Carte « Surprise »** (dernière de la grille). Elle se choisit comme une ville ; « Un circuit et une fête au hasard » remplace alors la variante, tours et difficulté restent réglables. « Lancer la course » tire un circuit (chances égales), puis un de ses modes (chances égales, Normal et Miroir compris), jamais deux fois de suite le même couple dans la session. Sont exclus le circuit d'essai, Les Marches du pouvoir (trop dures pour être imposées ; `SURPRISE_EXCLUDED`, `src/ui/surprise.ts`) et les circuits grisés par le mode de jeu. Le tirage est affiché au départ ; « Recommencer » et « Rejouer » gardent le même, et les records vont au vrai circuit. Les modes viennent du registre : une nouvelle variante entre d'elle-même dans le tirage.
 
+**Fêtes de saison.** Selon la date de l'appareil (jour et mois, l'année ne compte pas), le menu met en avant un mode de fête, sans rien imposer : une étoile sur la carte de la ville et sur le bouton du mode, et une pastille sur l'écran titre, « En ce moment : Nuit de Noël ». La pastille mène au choix du pilote, puis à l'écran circuit avec cette ville et ce mode déjà choisis ; la course ne part pas seule. Sans la pastille, rien n'est présélectionné, et aucun mode n'est masqué hors saison. Sur un petit téléphone (380 px de haut ou moins), la pastille n'est pas montrée, les étoiles si. Table unique : `SEASONS`, `src/ui/seasons.ts`.
+
+| Période (jours inclus) | Mis en avant |
+|---|---|
+| 1er décembre – 6 janvier | Nuit de Noël (La Chambre) |
+| 5 – 12 décembre, prioritaire sur Noël | Nuit, Fête des Lumières (Lyon) |
+| 25 janvier – 5 mars | Carnaval (Venise) |
+| 1er – 15 mai | Hafengeburtstag (Hambourg) |
+| 10 – 25 août | Tapis de fleurs (Bruxelles) |
+| 26 août – 12 septembre | Sortie d'école (Caventou) |
+| 1er – 8 septembre, prioritaire sur la rentrée | Braderie (Lille) |
+| 13 – 30 septembre | Course d'anciennes (Hambourg Parc Planétarium) |
+| 5 – 12 novembre | Nuit de 1989 (Berlin) |
+
 **Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, réouverture sur le dernier pilote, dans son onglet. Deux onglets, un seul niveau de tri (demande du PO, 2026-12-23) :
 
 | Onglet | Pilotes |

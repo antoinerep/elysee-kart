@@ -1,0 +1,42 @@
+/* Fêtes de saison : étoile sur la carte de la ville et sur le bouton du mode, pastille du titre. Chargé par Menus.ts. */
+.season-star { display: block; width: 22px; height: 22px; }
+/* À cheval sur le coin haut gauche : ne décale ni n'élargit le contenu, même sur les cartes du téléphone. */
+.track-card.in-season,
+.variant-btn.in-season { position: relative; }
+.season-badge { position: absolute; z-index: 1; top: -9px; left: -9px; pointer-events: none; }
+
+.overlay.title .title-buttons .season-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 2px 14px 2px 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  border-radius: 22px;
+  background: rgba(16, 19, 42, 0.6);
+  color: #fff;
+  font: 600 clamp(12px, 2.1dvh, 15px) / 1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.overlay.title .title-buttons .season-btn.hidden { display: none; }
+.overlay.title .title-buttons .season-btn.selected { border-color: #ffd23f; background: #2f45a8; }
+.season-btn .season-star { flex: none; width: 20px; height: 20px; }
+html.mk-mobile .overlay.title .title-buttons .season-btn { min-height: 44px; }
+
+@media (max-height: 500px) {
+  .season-badge { top: -7px; left: -6px; }
+  .season-badge .season-star { width: 16px; height: 16px; }
+}
+/* Petit téléphone : le titre est déjà plein, la pastille n'y est pas montrée. */
+@media (max-height: 380px) {
+  .overlay.title .title-buttons .season-btn { display: none; }
+}
+@media (max-height: 350px) {
+  .season-badge { top: -8px; left: -7px; }
+  .season-badge .season-star { width: 14px; height: 14px; }
+}
