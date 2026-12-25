@@ -566,7 +566,7 @@ export const CHARACTERS: CharacterDef[] = [
     camp: 'sans-boussole',
     status: 'Ancien Premier ministre (2024-2025)',
     category: 'lourd',
-    stats: { speed: 2, acceleration: 3, handling: 2, weight: 5 },
+    stats: { speed: 3, acceleration: 3, handling: 2, weight: 4 },
     colors: { body: 0xe0601a, accent: 0xfff3c4, driver: 0x4a3b2e },
     kartShape: 'haut',
     signature: {

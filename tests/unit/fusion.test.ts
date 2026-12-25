@@ -376,8 +376,8 @@ describe('Fusion et douane du canal', () => {
       return w.events.filter((e) => e.type === 'toll').map((e) => [e.racerId!, e.count!]);
     };
     const id = w.rm.racers[front].id;
-    expect(pass(3)).toEqual([[id, 1]]);
-    expect(w.rm.coins.counts[rear]).toBe(3);
+    expect(pass(7)).toEqual([[id, 1]]);
+    expect(w.rm.coins.counts[rear]).toBe(7);
     expect(pass(0)).toEqual([[id, 0]]);
     // Arrosé, l'attelage ralentit ensemble et tient bon.
     w.step(0.5);
