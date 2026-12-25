@@ -37,6 +37,7 @@ import {
 } from './monuments';
 import { facadeMaterial, facadeModuleGeometry } from './facade';
 import { PARIS_PASSAGE, buildPassageDecor, passageSigns } from './passage';
+import { addDouaneDecor, douaneFrame } from './douane';
 import { buildSigns, type SignSpec } from './agency';
 import { LOUVRE, LOUVRE_VISITORS, buildLouvre } from './louvre';
 import { buildNotreDame } from './notreDame';
@@ -63,6 +64,8 @@ export interface ParisPlacement {
   exclusions?: Array<{ x: number; z: number; r: number }>;
   /** Raccourci de la Galerie de la Madeleine : axe (monde) et colonnes de fonte. */
   passage?: { path: THREE.Vector3[]; pillars: THREE.Vector3[] };
+  /** Abscisse du portique de « La douane du canal » (absent en grève). */
+  douane?: number;
 }
 
 /** Description d'une zone de circulation de l'Étoile, utilisée par `paris.ts`. */
@@ -529,15 +532,17 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const dT = Math.abs(spline.wrapDelta(s - sTunnel));
       if (dT < tunnelLen / 2 + 4) return;
       if (Math.floor(s / 14) % 4 === 3) return; // trouées
+      if (ctx.douane !== undefined && Math.abs(s - ctx.douane - 8) < 13) return; // écluse et guérite
       bouquinistes.push([x, y + 0.9, z, yaw + Math.PI]);
     });
     // péniches amarrées
-    for (const off of [30, 75, 125]) {
+    for (const off of [ctx.douane === undefined ? 30 : 14, 75, 125]) {
       const m = trackFrame(track, ctx.s('eiffel', 110 + off), -(W + 8.5), 'along');
       m.elements[13] = SEINE_Y - 0.3;
       const rot = new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeRotationY(Math.PI / 2));
       addPeniche(kit, props, rot, 24 + rand() * 8, [0x2b3a55, 0x6b2b2b, 0x2f4f3a][Math.floor(rand() * 3)]);
     }
+    if (ctx.douane !== undefined) addDouaneDecor(kit, props, decal, signs, douaneFrame(track, ctx.douane), W, R);
     // pont de pierre au-dessus de la voie sur berge (tunnel court)
     addQuaiBridge(kit, props, trackFrame(track, sTunnel, 0, 'along'), W + 0.5, tunnelLen);
     occ.markPolygon(ville.trackPoly(sTunnel - tunnelLen / 2 - 1, sTunnel + tunnelLen / 2 + 1, -(W + 17), W + 17));
@@ -904,7 +909,8 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       // tour de la place : spectateurs entre les arbres
       life.fans(S('etoile', 12 + k * 19), S('etoile', 20 + k * 19), 1, 2, 17);
     }
-    life.strollers(S('eiffel', 104), S('quaiRamp', 20), 1, 16, W + 2, W + 13);
+    // moins de promeneurs près de la douane : on la lit mieux, et ils compensent ses triangles
+    life.strollers(S('eiffel', 104), S('quaiRamp', 20), 1, ctx.douane === undefined ? 16 : 7, W + 2, W + 13);
     life.strollers(S('elysee', 2), S('elysee', 88), -1, 9, W + 1.8, W + 7);
     life.fans(S('elysee', 26), S('elysee', 42), 1, 5);
     life.fans(S('notreDame', 4), S('notreDame', 76), 1, 9, 17);
@@ -914,7 +920,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     for (const [x, z, yaw, mode] of LOUVRE_VISITORS) life.crowd.add(x, louvreY, z, yaw, mode);
     // Champ-de-Mars : promeneurs des allées
     const e = trackFrame(track, S('eiffel', 60), 0);
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < (ctx.douane === undefined ? 16 : 11); k++) {
       const x = e.elements[12] + (k % 2 ? 1 : -1) * (11.5 + rand() * 1.5);
       life.crowd.add(x, -0.06, e.elements[14] + W + 8 + k * 7, rand() < 0.5 ? 0 : Math.PI, 'walk', { range: 5 + rand() * 6 });
     }

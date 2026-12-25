@@ -211,6 +211,8 @@ export default {
   'pw.revNone': 'tous protégés, personne en cage !',
   'ev.coupTop': 'Le fauteuil est à toi !',
   'ev.coupLost': 'Coup d’État ! Prends ta Fusée et reviens !',
+  'ev.tollPaid': 'Péage : 1 pièce, merci !',
+  'ev.tollWet': 'Pas de pièce : arrosé !',
   'ev.coupRefused': 'Échange impossible : objet gardé !',
   'ev.turncoatRefused': 'Aucun bot en face : veste gardée !',
   'pw.coupOther': '{a} prend la place de {b} !',

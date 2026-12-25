@@ -26,6 +26,7 @@ import { weldStrips } from '../props/common/simplify';
 import { SOL } from '../props/paris/ville';
 import { bakeInstances, cullByRange, splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
+import { DOUANE, installDouane } from '../props/paris/douane';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
 
 export { PARIS_PASSAGE, parisPassagePath } from '../props/paris/passage';
@@ -162,17 +163,20 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   }
   // Galerie de la Madeleine : axe (hauteur du sol aux embouchures) partagé par le décor et la physique.
   const passagePath = parisPassagePath(layout, (x, z) => track.sampleGround(x, z)?.height ?? null);
+  const sOf = (name: string, offset = 0): number => {
+    const m = layout.markers[name];
+    if (!m) throw new Error(`Paris : repère inconnu ${name}`);
+    return (((track.project(_v.set(m.x, m.y, m.z)).t * L + offset) % L) + L) % L;
+  };
+  // Grève : la rue est au cortège, pas de péage.
+  const douane = strike ? undefined : sOf('eiffel', DOUANE.at);
   const { traffic } = decorateParis({
     track,
     layout,
     exclusions,
     passage: { path: passagePath, pillars: passagePillars(passagePath) },
-    s: (name: string, offset = 0): number => {
-      const m = layout.markers[name];
-      if (!m) throw new Error(`Paris : repère inconnu ${name}`);
-      const t = track.project(_v.set(m.x, m.y, m.z)).t;
-      return (((t * L + offset) % L) + L) % L;
-    },
+    douane,
+    s: sOf,
   });
 
   // --- Requête de sol enrichie : pavés de Montmartre.
@@ -237,6 +241,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   const withGround = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
   installButteMedian(withGround, layout);
   const out: ParisTrack = Object.assign(withGround, { passage: installPassage(withGround, passagePath) });
+  if (douane !== undefined) installDouane(out, douane);
   if (strike) {
     out.variant = 'strike';
     out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';

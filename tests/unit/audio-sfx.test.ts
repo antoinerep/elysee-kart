@@ -125,6 +125,7 @@ const PLAY: Record<SfxId, (p: SfxPlayer, t: number) => boolean> = {
   itemGet: (p, t) => p.itemGet(t),
   coin: (p, t) => p.coin(t),
   coinLoss: (p, t) => p.coinLoss(t),
+  toll: (p, t) => p.toll(t, false),
   conjOk: (p, t) => p.conjOk(t, 3),
   conjKo: (p, t) => p.conjKo(t),
   conjSkip: (p, t) => p.conjSkip(t),

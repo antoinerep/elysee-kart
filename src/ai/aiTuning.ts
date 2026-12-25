@@ -83,6 +83,9 @@ export const AI_AVOID_HALF_WIDTH = 2.3;
 /** Décalage d'évitement (m) et vitesse de convergence (1/s). */
 export const AI_AVOID_OFFSET = 3.2;
 export const AI_AVOID_RATE = 4;
+/** Péage : distance (m) à laquelle un bot choisit sa voie (payante s'il a une pièce), et avance de ce choix sur l'évitement du fût. */
+export const AI_TOLL_AHEAD = 90;
+export const AI_TOLL_FIRST = 8;
 
 // ───────────────────────────── Coincé ─────────────────────────────
 export const AI_STUCK_SPEED = 2;

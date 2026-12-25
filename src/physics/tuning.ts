@@ -701,6 +701,20 @@ export const COIN_RAMP_SPEED_FRAC = 0.85;
 export const COIN_VOID_MIN_HALF = 5.9;
 export const COIN_VOID_MARGIN = 1.5;
 
+// Péage « La douane du canal » (Paris, DESIGN §7.6.1)
+/** Prix du passage (pièces). */
+export const TOLL_PRICE = 1;
+/** Kart arrosé : durée de l'arrêt (s, modulée par le poids), part de vitesse gardée au choc, part de vmax pendant l'arrêt (jamais 0). */
+export const TOLL_SPRAY_TIME = 0.8;
+export const TOLL_SPRAY_KEEP = 0.15;
+export const TOLL_SPRAY_SLOW = 0.04;
+/** Après un paiement ou un arrosage, le péagiste ignore ce kart (s) ; le passage qui suit un arrosage est offert de toute façon. */
+export const TOLL_IMMUNITY_TIME = 8;
+/** Avance max (m) en un pas pour compter un passage : au-delà, c'est un replacement ou un échange de places. */
+export const TOLL_STEP_MAX = 3;
+/** Fût entre la voie payante et le passage libre : rayon (m). */
+export const TOLL_DRUM_RADIUS = 0.6;
+
 /* ───────────────────────── Multijoueur en ligne (DESIGN §12.2, src/net) ───────────────────────── */
 /**
  * Version du protocole réseau (annoncée dans `hello`, l'état du salon et la liste publique). v2 : INPUT multi-karts
@@ -734,9 +748,10 @@ export const COIN_VOID_MARGIN = 1.5;
  * v29 : objet « Coup d'État » (nouvel objet et événement `coup`).
  * v30 : un pilote de plus (Trump) et son pouvoir ; un invité plus ancien ne verrait ni les pièces payées, ni les bons adversaires.
  * v31 : objet « Veste Retournée » (nouvel objet, camps modifiables en course : `ev.team`, message `camps`, camps des résultats).
+ * v32 : péage « La douane du canal » de Paris (événement `toll`, fût entre les deux voies) ; un invité plus ancien s'arrêterait sans raison.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 31;
+export const NET_PROTOCOL_VERSION = 32;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

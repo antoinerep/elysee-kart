@@ -6,6 +6,7 @@
 import { sharedTexture } from '../../../core/trackMemory';
 import { createFacadeAtlas, type FacadeAtlas } from '../common/facadeAtlas';
 import { AGENCY_CELL } from './agency';
+import { DOUANE_CELLS } from './douane';
 import { LOUVRE_CELLS } from './louvre';
 import { PASSAGE_CELL } from './passage';
 import { TOWN_CELLS } from './town';
@@ -15,7 +16,7 @@ const SCALE = 0.85;
 function draw(): FacadeAtlas {
   const scaled = { ...TOWN_CELLS, ...LOUVRE_CELLS };
   for (const [k, c] of Object.entries(scaled)) scaled[k] = { ...c, w: Math.ceil(c.w * SCALE), h: Math.ceil(c.h * SCALE) };
-  return createFacadeAtlas({ ...scaled, passage: PASSAGE_CELL, agency: AGENCY_CELL }, { width: 1240, height: 938 });
+  return createFacadeAtlas({ ...scaled, passage: PASSAGE_CELL, agency: AGENCY_CELL, ...DOUANE_CELLS }, { width: 1276, height: 938 });
 }
 
 export const parisAtlas = sharedTexture(draw, (a) => a.texture);

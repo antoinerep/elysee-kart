@@ -213,6 +213,8 @@ export default {
   'pw.revNone': 'all protected, nobody caged!',
   'ev.coupTop': 'The top seat is yours!',
   'ev.coupLost': 'Coup d’État! Take your Rocket and come back!',
+  'ev.tollPaid': 'Toll: 1 coin, thank you!',
+  'ev.tollWet': 'No coin: soaked!',
   'ev.coupRefused': 'Swap impossible: item kept!',
   'ev.turncoatRefused': 'No bot across the aisle: jacket kept!',
   'pw.coupOther': '{a} takes {b}’s place!',

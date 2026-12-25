@@ -160,8 +160,8 @@ describe('Paris — Grand Prix de l’Étoile', () => {
   });
 
   it('obstacles mobiles de l’Étoile : 6 voitures qui tournent via update, jamais sous l’Arc', () => {
-    // 6 voitures, puis les colonnes fixes de la Galerie de la Madeleine
-    expect(track.movingObstacles.length).toBe(6 + PARIS_PASSAGE.pillars.length);
+    // 6 voitures, les colonnes fixes de la Galerie de la Madeleine, puis le fût et la guérite de la douane
+    expect(track.movingObstacles.length).toBe(6 + PARIS_PASSAGE.pillars.length + 2);
     const obs = track.movingObstacles.slice(0, 6);
     track.update(1 / 60, 0);
     const before = obs.map((o) => o.position.clone());

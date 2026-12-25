@@ -16,6 +16,7 @@
  *
  * Sans AudioContext (Node, navigateur sans Web Audio) : mode silencieux, toutes les méthodes sont des no-op.
  */
+import { TOLL_PAID, TOLL_PARRIED } from '../coins/Toll';
 import type { GameEvent, GlideEvent, ItemKind, SurfaceType } from '../core/types';
 import {
   BOT_ENGINE_LEVEL,
@@ -778,6 +779,9 @@ export class AudioEngine {
         break;
       case 'coup':
         if (e.count === 1 && (e.racerId === me || e.targetId === me)) S.coup(t, e.racerId === me);
+        break;
+      case 'toll':
+        if (e.racerId === me && e.count !== TOLL_PARRIED) S.toll(t, e.count === TOLL_PAID);
         break;
       case 'conjugaison':
         if (e.conj === 'ok') S.conjOk(t, e.count ?? 1);

@@ -121,6 +121,7 @@ import {
 } from './protocol';
 import { AdaptiveClock, JitterClock, PoseBlend, type PoseSample } from './interp';
 import { Reconciler, createCorrection, type Correction, type ReconcileResult } from './reconcile';
+import { sprayKart, TOLL_WET } from '../coins/Toll';
 import { HazardView } from './HazardView';
 import { localPermutation } from './seats';
 import { FreezeClock } from './pause';
@@ -1578,6 +1579,10 @@ export class ClientRaceDriver implements NetRaceDriver {
         this.race.setTeam(e.targetId, otherTeam(e.team));
       }
       if (e.power === 'coupEtat' && (e.type === 'itemUse' || e.type === 'coup')) this.onCoup(e, typeof msg.time === 'number' ? msg.time : this.race.ctx.raceTime);
+      if (e.type === 'toll' && e.count === TOLL_WET && local && this.predicted[e.racerId]) {
+        // Arrosé au péage : freiné ici sans attendre l'instantané (qui porte la durée, déjà adoptée ou à venir).
+        sprayKart(this.race.karts[e.racerId], typeof msg.time === 'number' ? Math.max(0, this.race.ctx.raceTime - msg.time) : 0);
+      }
       this.inject(e);
     } else if (msg.t === 'camps' && Array.isArray(msg.list)) {
       // Camps absolus, par numéro commun : reçus deux fois, ils ne changent rien.

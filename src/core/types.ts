@@ -183,6 +183,8 @@ export interface TrackData {
    * au début de chaque course : retiré en Conjugaison, où une bonne voie ne doit jamais freiner.
    */
   setRoadHazards?(on: boolean): void;
+  /** Péage au bord de la piste (ajout agent-track-artist, optionnel) : règle dans `src/coins/Toll.ts`. */
+  toll?: TrackToll;
   /**
    * Spectacle réglé sur la course (ajout agent-track-artist, optionnel, purement visuel) — ballet des remorqueurs, ciel
    * qui s'assombrit et feu d'artifice du dernier tour (Hafengeburtstag de Hambourg), chars et confettis (conscrits de
@@ -214,6 +216,24 @@ export interface TrackData {
   allowedItems?: readonly ItemKind[];
   /** `false` : pouvoirs signature coupés, jauge comprise (ajout agent-engine-dev, optionnel). Absent = permis. */
   signatures?: boolean;
+}
+
+/** Péage : voie payante [`from`, `to`] sous le portique, passage libre à côté. Latéraux en m, positifs à droite. */
+export interface TrackToll {
+  /** Paramètre `t` du portique. */
+  readonly t: number;
+  readonly from: number;
+  readonly to: number;
+  /** Lignes visées par les bots : voie payante (avec une pièce), milieu du passage libre (sans). */
+  readonly pay: number;
+  readonly free: number;
+  /** Faux en Conjugaison : décor seulement. */
+  readonly enabled: boolean;
+  /**
+   * Réaction du péagiste, purement visuelle. `result` : `count` de l'événement `toll`. `at` : position affichée du kart, gardée
+   * pour que le jet le suive. `flipX` : circuit miroir.
+   */
+  react(result: number, at: THREE.Vector3, flipX?: boolean): void;
 }
 
 /**
@@ -743,7 +763,7 @@ export interface RaceContext {
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'coup' | 'fall' | 'flag';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'coup' | 'fall' | 'flag' | 'toll';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
@@ -751,6 +771,7 @@ export interface GameEvent {
    * `conjugaison` : bonnes réponses de suite après ce portique (hauteur du son) ;
    * `cage` : 2 = cage annoncée par `targetId` (Révolution), 1 = le kart entre en cage, 0 = il en sort ;
    * `itemUse` d'une Révolution : karts mis en cage ;
+   * `toll` : péage franchi : 1 = pièce payée, 0 = arrosé, 2 = jet arrêté par une protection ;
    * `coup` : Coup d'État de `racerId` contre `targetId` : 3 = fondu avant l'échange, 2 = fondu levé (il attend encore), 1 = places échangées, 0 = abandonné.
    */
   count?: number;
@@ -821,6 +842,8 @@ export interface ItemSystemApi {
    * `late` : temps (s) écoulé ici depuis cet état ; négatif = kart distant, recopié tel quel.
    */
   syncSuitcase?(index: number, code: number, sure: boolean, remaining: number, total: number, late: number): void;
+  /** Péage (ajout agent-track-artist, optionnel) : le jet d'eau atteint-il le concurrent `racerId` ? Consomme son bouclier s'il en a un. */
+  guardToll?(racerId: number): 'none' | 'blocked' | 'ignored';
   /** En ligne, invité (optionnel) : appui sur Objet avec une Valise en main ; le suspense part tout de suite, l'hôte dira la suite. */
   predictSuitcase?(index: number): void;
   /** En ligne, invité (optionnel) : kart n° `index` retenu ou non par la Vague de paix, d'après l'hôte. */
