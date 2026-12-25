@@ -1,5 +1,5 @@
 /**
- * Caventou : fresque des trois longs murs de l'école, marquages de la cour, pancartes et banderole de la petite manif,
+ * Caventou : fresque des trois longs murs de l'école, fresque de la maison d'Abélard, pancartes et banderole de la petite manif,
  * panneaux du passage et du chantier. Un seul atlas peint au chargement, un maillage, un appel de dessin. Tous les motifs
  * sont dessinés pour le jeu.
  */
@@ -29,8 +29,7 @@ const CELLS = {
   carte5: [0, 732, CARD.w, CARD.h],
   carte6: [204, 732, CARD.w, CARD.h],
   carte7: [408, 732, CARD.w, CARD.h],
-  marelle: [612, 732, 128, 288],
-  spirale: [744, 732, 190, 190],
+  maison: [612, 732, 326, 288],
   passage: [0, 862, 420, 80],
   chantier: [0, 944, 300, 76],
   signatures: [424, 862, 184, 76],
@@ -103,36 +102,7 @@ function atlas(): THREE.Texture | null {
     g.arc(168, 28, 15, 0, TAU);
     g.fill();
   });
-  cell('marelle', null, () => {
-    g.strokeStyle = g.fillStyle = '#f4f2ea';
-    g.lineWidth = 6;
-    g.font = 'bold 34px sans-serif';
-    const box = (x: number, y: number, n: string): void => {
-      g.strokeRect(x, y, 44, 44);
-      g.fillText(n, x + 22, y + 24);
-    };
-    ['1', '2', '3'].forEach((n, i) => box(42, 236 - i * 44, n));
-    box(20, 104, '4');
-    box(64, 104, '5');
-    box(42, 60, '6');
-    g.beginPath();
-    g.arc(64, 58, 38, Math.PI, 0);
-    g.stroke();
-  });
-  cell('spirale', null, () => {
-    g.strokeStyle = '#f4f2ea';
-    g.lineWidth = 6;
-    g.beginPath();
-    for (let a = 0; a < TAU * 3.6; a += 0.12) g.lineTo(95 + (6 + a * 3.6) * Math.cos(a), 95 + (6 + a * 3.6) * Math.sin(a));
-    g.stroke();
-    for (let k = 0; k < 14; k++) {
-      const a = 6 + k * 1.15;
-      g.beginPath();
-      g.moveTo(95 + (6 + a * 3.6) * Math.cos(a), 95 + (6 + a * 3.6) * Math.sin(a));
-      g.lineTo(95 + (6 + (a - TAU) * 3.6) * Math.cos(a), 95 + (6 + (a - TAU) * 3.6) * Math.sin(a));
-      if (a > TAU) g.stroke();
-    }
-  });
+  cell('maison', null, (w, h) => houseMural(g, w, h));
   cell('passage', '#1f3f7d', (w, h) => {
     g.fillStyle = '#ffffff';
     g.font = '900 46px sans-serif';
@@ -413,6 +383,90 @@ function birds(g: G, w: number, h: number): void {
         shape(g, [[ix, 34], [ix + d * 16, 50], [ix + d * 20, 36]], a, 3);
       }
   }
+}
+
+/**
+ * Maison d'Abélard, autour de la porte (100 unités par mètre ; fond transparent : la brique et la porte restent) : deux
+ * grandes tiges à feuilles, vagues bleu ciel en haut et en bas, soleils, pots jaunes. Aplats larges, lus de biais et vite.
+ */
+function houseMural(g: G, w: number, h: number): void {
+  const SKY = '#7fb4e6';
+  const PALE = '#bcd9f4';
+  const LEAF = ['#5fae3c', '#86c946', '#3f8f34'];
+  const YELLOW = '#ffd447';
+  const wave = (y: number, x0: number, x1: number, t: number, c: string, p: number): void => {
+    g.beginPath();
+    for (let x = x0; x <= x1; x += 6) g.lineTo(x, y + 9 * Math.sin(x / 24 + p));
+    for (let x = x1; x >= x0; x -= 6) g.lineTo(x, y + t * (0.72 + 0.28 * Math.sin(x / 38 + p)) + 7 * Math.sin(x / 31 + p + 1));
+    g.closePath();
+    g.fillStyle = c;
+    g.fill();
+  };
+  // ciel ondulé au-dessus de la porte, eau au pied
+  wave(48, 80, w - 4, 54, SKY, 0.4);
+  wave(70, 108, w - 34, 15, PALE, 1.2);
+  wave(192, 70, w - 4, 60, SKY, 2.2);
+  wave(212, 120, w - 20, 15, PALE, 0.2);
+  // soleils
+  const sun = (x: number, y: number, r: number): void => {
+    for (let k = 0; k < 10; k++) {
+      const a = (k * TAU) / 10;
+      shape(g, [[x + r * 1.02 * Math.cos(a - 0.2), y + r * 1.02 * Math.sin(a - 0.2)], [x + r * 1.42 * Math.cos(a), y + r * 1.42 * Math.sin(a)], [x + r * 1.02 * Math.cos(a + 0.2), y + r * 1.02 * Math.sin(a + 0.2)]], '#f7b52c');
+    }
+    disc(g, x, y, r, YELLOW);
+    disc(g, x - r * 0.22, y - r * 0.2, r * 0.45, '#ffe58a');
+  };
+  sun(196, 130, 33);
+  sun(282, 172, 13);
+  // feuille : du pied (x, y), longueur l, angle a
+  const leaf = (x: number, y: number, l: number, a: number, c: string, fat = 0.5): void => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(l * 0.45, -l * fat, l, 0);
+    g.quadraticCurveTo(l * 0.45, l * fat, 0, 0);
+    g.fillStyle = c;
+    g.fill();
+    g.strokeStyle = 'rgba(30,80,35,0.55)';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(l * 0.1, 0);
+    g.lineTo(l * 0.85, 0);
+    g.stroke();
+    g.restore();
+  };
+  // deux grandes tiges
+  const stem = (x0: number, foot: number, top: number, bend: number, size: number, n: number, p: number): void => {
+    const at = (k: number): [number, number] => [x0 + bend * Math.sin(k * 3.4 + p), foot + (top - foot) * k];
+    g.strokeStyle = '#3f8f34';
+    g.lineWidth = 11;
+    g.beginPath();
+    for (let k = 0; k <= 1.001; k += 0.05) g.lineTo(...at(k));
+    g.stroke();
+    for (let k = 0; k < n; k++) {
+      const q = 0.08 + (0.84 * k) / (n - 1);
+      const [x, y] = at(q);
+      const s = k % 2 ? 1 : -1;
+      leaf(x, y, size * (1.08 - 0.3 * q), s > 0 ? -0.62 : Math.PI + 0.62, LEAF[k % 3]);
+    }
+    leaf(...at(0.97), size * 0.75, -Math.PI / 2 + 0.1, LEAF[1]);
+  };
+  stem(66, 250, 46, 10, 74, 9, 0.4);
+  stem(w - 38, 252, 38, 8, 54, 9, 2);
+  leaf(178, 216, 62, -0.62, LEAF[0], 0.4);
+  leaf(196, 224, 40, 0.1, LEAF[1], 0.4);
+  // pots jaunes, larges feuilles au pied
+  leaf(66, 262, 64, Math.PI - 0.12, LEAF[2]);
+  const pot = (x: number, r: number, k: number): void => {
+    shape(g, [[x - r, h - k], [x + r, h - k], [x + r * 0.78, h - 2], [x - r * 0.78, h - 2]], YELLOW);
+    shape(g, [[x - r * 1.12, h - k - 9], [x + r * 1.12, h - k - 9], [x + r * 1.12, h - k + 3], [x - r * 1.12, h - k + 3]], '#f7b52c');
+    shape(g, [[x + r * 0.25, h - k + 3], [x + r * 0.62, h - k + 3], [x + r * 0.5, h - 2], [x + r * 0.2, h - 2]], '#e9a92a');
+  };
+  pot(66, 48, 54);
+  pot(126, 21, 32);
+  pot(w - 36, 31, 48);
 }
 
 /** Peintures et panneaux posés dans le décor. */

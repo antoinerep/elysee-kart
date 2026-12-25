@@ -8,10 +8,12 @@ import type { BuiltTrack } from '../../TrackBuilder';
 import { FigureKit, randomLook, type FigureSpec, type ManifClock, type Pose } from '../paris/manifFigures';
 import type { MuralId, Murals } from './fresque';
 import { Face, PAL } from './kit';
-import { STREET, type Town } from './town';
+import { Axis, STREET, type Town } from './town';
 
-const A = STREET.arsonval;
-/** Ligne des barrières et bande du trottoir occupée (repère d'Arsonval). */
+/** Repère de la manif : celui de l'école, reculé de 6 m pour laisser voir la suite de la rue Berthelot. */
+export const MANIF_AXIS = new Axis(STREET.ecole.at(-6), STREET.ecole.at(151));
+const A = MANIF_AXIS;
+/** Ligne des barrières et bande du trottoir occupée (repère `MANIF_AXIS`). */
 export const MANIF = { u0: 129, u1: 152, fence: 9.9, l0: 10.6, l1: 13.6 } as const;
 
 /** Figurants : place, geste, carton tenu. Ceux d'ici au nord, les partisans du neuf au sud. */

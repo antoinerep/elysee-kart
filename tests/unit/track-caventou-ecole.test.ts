@@ -159,7 +159,8 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
     expect(track.name).toContain('Caventou');
     expect(normal.variant).not.toBe('ecole');
     expect(normal.ecole).toBeUndefined();
-    expect(normal.updateShow).toBeUndefined();
+    expect(normal.ecole).toBeUndefined();
+    normal.updateShow!(50, 0.5, 3); // le train seulement
     normal.root.traverse((o) => expect(o.name).not.toContain('ecole'));
     expect(track.length).toBe(normal.length);
     for (const key of ['ramps', 'itemBoxes', 'gridSlots', 'checkpoints', 'shortcuts', 'spawn', 'roadHalfWidth', 'wallHalfWidth'] as const) expect(JSON.stringify(track[key]), key).toBe(JSON.stringify(normal[key]));

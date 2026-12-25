@@ -1,12 +1,15 @@
 /**
- * Caventou, nord du quartier : voie ferrée désaffectée (rails noyés dans le platelage, aucun train), talus boisé et
- * serres d'un côté, chantier et sa grue de l'autre, puis la voie de service et la résidence. Les deux accès à la voie
- * sont inventés. Poses le long de la piste : `lat` positif à droite, donc du côté du talus.
+ * Caventou, nord du quartier : ligne de chemin de fer à deux voies, droite, qui passe d'un horizon à l'autre. La piste la
+ * rejoint par un passage à niveau (accès inventés), roule sur la voie sud, fermée, puis en sort par un second passage
+ * pendant que les rails continuent. Voie nord en service (train.ts), derrière une clôture basse. Autour : talus boisé et
+ * serres au nord, chantier et sa grue au sud, voie de service, résidence. Repère `LINE` : `lat` positif vers le nord.
  */
 import * as THREE from 'three';
+import type { BuiltTrack } from '../../TrackBuilder';
+import { carveAlong, openBarrier, wallLine } from './crossings';
 import type { Murals } from './fresque';
-import { Face, PAL, UP } from './kit';
-import { RAIL, tAt, type P2 } from './layout';
+import { Face, PAL, UP, type Mass, type Skin } from './kit';
+import { GAUGE, LINE, RAIL, RAIL_FENCE, tAt, TRAIN_LAT, WALL_HALF_WIDTH, type P2 } from './layout';
 import { STREET, type Town } from './town';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -14,19 +17,6 @@ const R = STREET.rail;
 const A = STREET.abelard;
 const at3 = (p: P2, y: number): [number, number, number] => [p[0], y, p[1]];
 const IVORY = 0xe9e6dc;
-
-/** Plages de la piste (t) : platelage de la voie, talus. */
-export const DECK = { from: tAt([326, 36]), to: tAt([-74, -131]) } as const;
-
-export function buildRail(t: Town, art: Murals): void {
-  deck(t);
-  embankment(t);
-  glasshouses(t);
-  site(t, art);
-  signals(t);
-  service(t);
-  residence(t);
-}
 
 type Along = (i: number, lat: number, y: number) => THREE.Vector3;
 
@@ -38,28 +28,167 @@ function along(t: Town): Along {
   };
 }
 
-/** Platelage de bois au ras des rails : rien ne dépasse, donc aucune secousse. */
-function deck(t: Town): void {
-  const p = along(t);
-  const s = t.spline;
-  const step = Math.max(1, Math.round(1.6 / s.ds));
-  const [i0, i1] = [Math.round(DECK.from * s.n), Math.round(DECK.to * s.n)];
-  let k = 0;
-  for (let i = i0; i < i1; i += step, k++) {
-    const strip = (a: number, b: number, y: number, c: number, j = i + step): void => t.paint.poly([p(i, a, y), p(j, a, y), p(j, b, y), p(i, b, y)], c, UP, 'none');
-    strip(-5.5, 5.5, 0.02, k % 2 ? 0x7d6852 : 0x8a745c);
-    if (k % 6 === 0) strip(-5.5, 5.5, 0.026, 0x5f4f40, i + Math.max(1, step >> 3));
-    for (const l of [-3.7, -2.2, 2.2, 3.7]) {
-      strip(l - 0.16, l + 0.16, 0.032, 0x4a4038);
-      strip(l - 0.06, l + 0.06, 0.038, 0xb9bec2);
+/** Abscisses de la ligne entre lesquelles la piste roule dans l'axe de la voie ; pas de piste aux deux passages. */
+export interface Ride {
+  s0: number;
+  s1: number;
+  /** Indices de la piste, un peu avant l'accès de l'est et un peu après celui de l'ouest. */
+  east: number;
+  west: number;
+}
+
+export function rideOf(t: Town): Ride {
+  const sp = t.spline;
+  const o = { x: 0, z: 0, dx: 0, dz: 0 };
+  let [s0, s1, i0, i1] = [Infinity, -Infinity, 0, 0];
+  for (let i = 0; i < sp.n; i += 2) {
+    if (sp.pz[i] > 50 || sp.px[i] < -100) continue;
+    const [s, lat] = LINE.of(sp.px[i], sp.pz[i]);
+    if (Math.abs(lat) > 0.8) continue;
+    LINE.sample(s, 0, o);
+    if (sp.tx[i] * o.dx + sp.tz[i] * o.dz < 0.985) continue;
+    if (s < s0) [s0, i0] = [s, i];
+    if (s > s1) [s1, i1] = [s, i];
+  }
+  const far = (i: number, d: 1 | -1): number => {
+    while (LINE.of(sp.px[i], sp.pz[i])[1] > -11.5) i += d;
+    return i;
+  };
+  return { s0, s1, east: far(i0, -1), west: far(i1, 1) };
+}
+
+export function buildRail(t: Town, track: BuiltTrack, art: Murals): { ride: Ride; lamps: THREE.Mesh } {
+  const ride = rideOf(t);
+  t.mass.keep(() => line(t, ride));
+  ends(t, track, ride);
+  embankment(t);
+  glasshouses(t);
+  site(t, art);
+  const lamps = signals(t, ride);
+  service(t);
+  residence(t);
+  return { ride, lamps };
+}
+
+const GRAVEL = 0x9a9182;
+const SLEEPER = 0x5b4a3c;
+const STEEL = 0xc3c8cb;
+const RUST = 0x7a5a48;
+
+/**
+ * La ligne, d'un bout à l'autre : ballast, traverses et deux files de rails par voie. Voie sud : sous la piste, tout est au
+ * ras du sol (aucune secousse) ; hors de la piste, les mêmes rails continuent, en relief. Voie nord : en service.
+ */
+function line(t: Town, ride: Ride): void {
+  const m = t.mass;
+  const P = (s: number, lat: number, y: number): THREE.Vector3 => V(...at3(LINE.at(Math.min(Math.max(s, 0), LINE.length), lat), y));
+  const quad = (to: Mass, a: number, b: number, l0: number, l1: number, y0: number, y1: number, c: number, skin: Skin = 'none'): void => to.poly([P(a, l0, y0), P(b, l0, y0), P(b, l1, y1), P(a, l1, y1)], c, UP, skin);
+  const STEP = 1.4;
+  const n = Math.floor(LINE.length / STEP);
+  /** Assez près de la piste pour le détail. */
+  const close = (s: number): boolean => s > ride.s0 - 130 && s < ride.s1 + 130;
+  /** File de rail en relief : dessus poli, âme rouillée. */
+  const rail = (a: number, b: number, l: number): void => {
+    quad(m, a, b, l - 0.05, l + 0.05, 0.27, 0.27, STEEL);
+    if (!close(a)) return;
+    for (const d of [-1, 1]) m.poly([P(a, l + d * 0.05, 0.27), P(b, l + d * 0.05, 0.27), P(b, l + d * 0.09, 0.08), P(a, l + d * 0.09, 0.08)], RUST, P(a, l + d, 0).sub(P(a, l, 0)));
+  };
+  const kinds = Array.from({ length: n }, (_, k): 'ride' | 'cross' | 'open' => {
+    const c = (k + 0.5) * STEP;
+    return c > ride.s0 && c < ride.s1 ? 'ride' : [-3, 0, 3].some((l) => [-0.7, 0.7].some((d) => t.toTrack(...LINE.at(c + d, l)) < WALL_HALF_WIDTH - 0.5)) ? 'cross' : 'open';
+  });
+  for (let k = 0; k < n; k++) {
+    const [a, b] = [k * STEP, (k + 1) * STEP];
+    const c = (a + b) / 2;
+    // --- voie nord, en service
+    if (k % 3 === 0) {
+      const e = Math.min(a + STEP * 3, LINE.length);
+      quad(m, a, e, TRAIN_LAT - 1.9, TRAIN_LAT + 1.9, 0.1, 0.1, k % 6 ? GRAVEL : 0x928977, 'rough');
+      quad(m, a, e, 7.45, TRAIN_LAT - 1.9, 0.01, 0.1, 0xa79d8c, 'rough');
+      quad(m, a, e, TRAIN_LAT + 1.9, 13.3, 0.1, 0.01, 0xa79d8c, 'rough');
+      for (const d of [-1, 1]) rail(a, e, TRAIN_LAT + d * GAUGE);
     }
-    // ballast et herbes folles au pied des bordures
-    for (const d of [-1, 1]) t.mass.poly([p(i, d * 7.3, 0.02), p(i + step, d * 7.3, 0.02), p(i + step, d * 9.4, 0.02), p(i, d * 9.4, 0.02)], k % 2 ? 0x9a9182 : 0xa79d8c, UP, 'rough');
-    if (k % 5 === 0) for (const d of [-1, 1]) {
-      const q = p(i, d * (8.1 + (k % 3) * 0.4), 0);
-      t.tuft(q.x, q.z, 0.5, 0.75, 5, [0x7a9a4e, 0x93a95a, 0xb9a65a, k % 4 ? 0x6a8f42 : 0xe0b23a]);
+    if (close(c) || k % 2) quad(m, c - 0.13, c + 0.13, TRAIN_LAT - 1.3, TRAIN_LAT + 1.3, 0.13, 0.13, SLEEPER);
+    // --- voie sud : par tronçons de trois traverses hors de la piste et sur la voie, traverse par traverse aux passages
+    const kind = kinds[k];
+    const riding = kind === 'ride';
+    const first = k % 3 === 0 || kinds[k - 1] !== kind || kind === 'cross';
+    let j = k + 1;
+    if (kind !== 'cross') while (j < n && j % 3 && kinds[j] === kind) j++;
+    const e = j * STEP;
+    if (riding) {
+      // au ras du ballast damé, d'une bordure à l'autre
+      if (first) quad(t.paint, a, e, -5.6, 5.6, 0.014, 0.014, k % 2 ? 0x8e8677 : 0x948b7b, 'rough');
+      quad(t.paint, c - 0.15, c + 0.15, -1.3, 1.3, 0.024, 0.024, SLEEPER);
+      if (first) quad(m, a, e, -9.4, -7.35, 0.02, 0.02, k % 2 ? GRAVEL : 0xa79d8c, 'rough');
+    } else if (kind === 'cross') {
+      // passage à niveau : platelage de bois entre les rails et de part et d'autre
+      for (const [l0, l1] of [[-1.95, -0.98], [-0.56, 0.56], [0.98, 1.95]] as const) quad(t.paint, a + 0.03, b - 0.03, l0, l1, 0.026, 0.026, k % 2 ? 0x9a8163 : 0x8a7154);
+      for (const d of [-1, 1]) quad(t.paint, a, b, d * GAUGE - 0.24, d * GAUGE + 0.24, 0.02, 0.02, 0x3f3a36);
+    } else {
+      if (first) {
+        quad(m, a, e, 3, 7.45, 0.01, 0.01, k % 2 ? 0xa79d8c : 0xa09684, 'rough');
+        quad(m, a, e, -2, 2, 0.1, 0.1, k % 2 ? GRAVEL : 0x928977, 'rough');
+        for (const d of [-1, 1]) quad(m, a, e, d * 2, d * 3, 0.1, 0.01, 0xa79d8c, 'rough');
+      }
+      if (close(c) || k % 2) quad(m, c - 0.13, c + 0.13, -1.3, 1.3, 0.13, 0.13, SLEEPER);
+      if (k % 6 === 0) for (const d of [-1, 1]) if (t.free(...LINE.at(c, d * 2.6), 8.4, 0)) t.tuft(...LINE.at(c, d * 2.6), 0.5, 0.7, 3, [0x7a9a4e, 0x93a95a, 0xb9a65a, 0xe0b23a]);
+    }
+    if (first) for (const d of [-1, 1]) {
+      const l = d * GAUGE;
+      if (kind !== 'open') {
+        quad(t.paint, a, e, l - 0.13, l + 0.13, 0.031, 0.031, 0x4a4038);
+        quad(t.paint, a, e, l - 0.055, l + 0.055, 0.037, 0.037, STEEL);
+      } else rail(a, e, l);
+    }
+    // --- clôture basse et continue entre les deux voies
+    if (k % 3 === 0) {
+      const f0 = Math.min(a + STEP * 3, LINE.length);
+      const f = Face.on(m, LINE.at(a, RAIL_FENCE), LINE.at(f0, RAIL_FENCE), LINE.at(a, 0));
+      const w = Math.hypot(LINE.at(f0, RAIL_FENCE)[0] - LINE.at(a, RAIL_FENCE)[0], LINE.at(f0, RAIL_FENCE)[1] - LINE.at(a, RAIL_FENCE)[1]);
+      const back = new Face(m, f.p(0, 0, -0.02), f.t, f.n.clone().negate());
+      for (const y of [0.42, 0.86]) for (const q of [f, back]) q.rect(0, w, y, y + 0.1, 0, IVORY);
+      f.bar(0, 1.02, 0x3f7a4a, 0, 0.1);
     }
   }
+  // bas-côté et friche au sud, hors de la piste
+  for (let a = 0; a < LINE.length; a += 14) {
+    const b = Math.min(a + 14, LINE.length);
+    if (a + 14 > ride.s0 - 22 && a < ride.s1 + 26) continue;
+    const deep = a > ride.s1 ? -42 : -9.5;
+    quad(m, a, b, -3, deep, 0, 0, 0x7f9450, 'rough');
+  }
+}
+
+/** Bouts de la voie des karts : le mur bas s'ouvre sur les rails, une barrière et un heurtoir fleuri ferment le passage. */
+function ends(t: Town, track: BuiltTrack, ride: Ride): void {
+  const m = t.mass;
+  for (const [near, dir] of [[ride.s0, -1], [ride.s1, 1]] as const) {
+    const runs = wallLine(t, (x, z) => {
+      const [s, lat] = LINE.of(x, z);
+      return Math.abs(lat) < 3.6 && Math.abs(s - near) < 45 && (s - near) * dir > 0;
+    });
+    const run = runs.sort((a, b) => b.length - a.length)[0];
+    if (!run) continue;
+    carveAlong(track, [run]);
+    openBarrier(t, run);
+    const s = LINE.of(...run[Math.floor(run.length / 2)])[0] + dir * 6.5;
+    const f = Face.on(m, LINE.at(s, -1.7), LINE.at(s, 1.7), LINE.at(s - dir * 9, 0));
+    m.keep(() => {
+      // heurtoir : deux montants, traverse rouge et blanche, bac de fleurs
+      for (const u of [0.75, 2.35]) f.block(u, u + 0.3, 0, 1.25, -0.5, 0, PAL.darkGrey, 'none', true);
+      for (let k = 0; k < 6; k++) f.block(k * 0.57, k * 0.57 + 0.57, 0.8, 1.2, -0.05, 0.2, k % 2 ? 0xf3f2ee : 0xd1392f, 'none', true);
+      f.block(0.1, 3.3, 0.1, 0.6, 0.35, 1.05, 0x8a6f4e, 'none', true);
+      const c = f.p(1.7, 0.75, 0.7);
+      for (const d of [-1.1, -0.35, 0.4, 1.1]) t.bush(c.x + f.t.x * d, 0.72, c.z + f.t.z * d, 0.45, 0.32, 0.4, [0xe06a9b, 0xf0b428, 0xf3f2ee, 0x6a8f42][Math.round(d + 1.1) % 4], 0);
+    });
+  }
+  // au loin : fourrés de part et d'autre de la dernière courbe, elle s'y perd
+  for (const [s0, d] of [[4, 1], [LINE.length - 4, -1]] as const)
+    for (let k = 0; k < 9; k++) {
+      const [x, z] = LINE.at(s0 + d * k * 7, k % 2 ? -8 - (k % 3) * 3 : 17);
+      t.trees.push({ x, z, yaw: k, s: 1.5 });
+    }
 }
 
 const top = (x: number, z: number): number => {
@@ -67,29 +196,32 @@ const top = (x: number, z: number): number => {
   return u > 60 && u < 165 && l > 0 ? 1.1 : 2.7;
 };
 
-/** Talus à droite, du haut de la rue Spriet jusqu'à la voie de service ; friche plate à gauche. */
+/** Talus boisé au nord, tout le long de la ligne ; friche et jardins au sud, côté quartier. */
 function embankment(t: Town): void {
-  const p = along(t);
-  const s = t.spline;
-  const step = Math.max(1, Math.round(5 / s.ds));
-  const [i0, i1] = [Math.round(tAt([335, 46]) * s.n), Math.round(tAt([-90, -100]) * s.n)];
+  const P = (s: number, lat: number, y: number): THREE.Vector3 => V(...at3(LINE.at(Math.min(s, LINE.length), lat), y));
+  const ride = rideOf(t);
   let k = 0;
-  for (let i = i0; i < i1; i += step, k++) {
-    const h = (j: number): number => top(...((q) => [q.x, q.z] as const)(p(j, 12, 0)));
-    const [ha, hb] = [h(i), h(i + step)];
-    const q = (l0: number, l1: number, a0: number, a1: number, b0: number, b1: number, c: number): void => t.mass.poly([p(i, l0, a0), p(i + step, l0, b0), p(i + step, l1, b1), p(i, l1, a1)], c, UP, 'rough');
-    q(9.4, 15.5, 0, ha, 0, hb, k % 2 ? 0x6f8f45 : 0x67863f);
-    q(15.5, 46, ha, ha, hb, hb, 0x7a9a4e);
-    if (i > Math.round(DECK.from * s.n) && i < Math.round(DECK.to * s.n)) q(-9.4, -13.5, 0.01, 0.01, 0.01, 0.01, 0x7f9450);
+  for (let s = 0; s < LINE.length; s += 7, k++) {
+    const h = (a: number): number => top(...LINE.at(Math.min(a, LINE.length), 16));
+    const [ha, hb] = [h(s), h(s + 7)];
+    const q = (l0: number, l1: number, a0: number, a1: number, b0: number, b1: number, c: number): void => t.mass.poly([P(s, l0, a0), P(s + 7, l0, b0), P(s + 7, l1, b1), P(s, l1, a1)], c, UP, 'rough');
+    q(13.2, 19, 0, ha, 0, hb, k % 2 ? 0x6f8f45 : 0x67863f);
+    q(19, 170, ha, ha, hb, hb, 0x7a9a4e);
     const low = ha < 2;
-    for (const [l, big] of [[11.6, 0], [18.5, 1], [27, 1]] as const) {
-      if (big && low && l > 20) continue;
-      const c = p(i, l + 1.6 * Math.sin(k * 2.3 + l), 0);
-      if (!t.free(c.x, c.z, 10, 6)) continue;
-      const y = l < 15.5 ? (ha * (l - 9.4)) / 6.1 : ha;
-      if (!big) {
-        if (k % 2 === 0) t.bush(c.x, y + 0.4, c.z, 1.3, 0.9, 1.2, k % 4 ? 0x5a7f38 : 0x4d7033, 0);
-      } else if ((k + (l > 20 ? 1 : 0)) % 2 === 0) t.trees.push({ x: c.x, z: c.z, y: y - 0.2, yaw: k * 1.7, s: 0.95 + 0.4 * Math.abs(Math.sin(k * 1.3 + l)) });
+    const riding = s > ride.s0 - 40 && s < ride.s1 + 40;
+    if (k % (s > ride.s0 - 60 && s < ride.s1 + 60 ? 2 : 4) === 0) {
+      const [x, z] = LINE.at(s + 2, 15 + Math.sin(k * 2.3));
+      t.bush(x, ha * 0.3 + 0.35, z, 1.3, 0.8, 1.2, k % 4 ? 0x5a7f38 : 0x4d7033, 0);
+    }
+    for (const [l, m] of [[21, 0], [29.5, 1]] as const) {
+      if ((low && l > 20) || (m && !riding) || (k + m) % (riding ? 2 : 3)) continue;
+      const [x, z] = LINE.at(s, l + 1.6 * Math.sin(k * 2.3 + l));
+      t.trees.push({ x, z, y: ha - 0.2, yaw: k * 1.7, s: 0.95 + 0.4 * Math.abs(Math.sin(k * 1.3 + l)) });
+    }
+    // hors de la piste : haie au sud de la voie, trouée de loin en loin
+    if (!riding && k % 3) {
+      const [x, z] = LINE.at(s, -6.8);
+      if (t.free(x, z, 10, 6)) t.bush(x, 0.8, z, 2.2, 1.2, 1.4, k % 2 ? 0x5a7f38 : 0x6d8f42, 0);
     }
   }
   t.flat([R.at(-128, -9.4), R.at(42, -9.4), R.at(42, -44), R.at(-128, -44)], -0.045, 0x7f9450, t.mass);
@@ -149,7 +281,7 @@ function glasshouses(t: Town): void {
     }
   }
   // planches de fleurs devant les vitrages
-  for (let k = 0; k < 14; k++) t.tuft(...R.at(74 + k * 6.4, 18.5), 1.1, 0.8, 7, [0xe06a9b, 0xf0b428, 0x8a5fc0, 0x6a8f42, 0xf3f2ee], 1.05);
+  for (let k = 0; k < 14; k++) t.tuft(...R.at(74 + k * 6.4, 20.4), 1.1, 0.8, 7, [0xe06a9b, 0xf0b428, 0x8a5fc0, 0x6a8f42, 0xf3f2ee], 1.05);
 }
 
 /** Petit chantier : palissade, dalle, poteaux, un étage de béton, tas de sable, cabanes, grue rouge et blanche. */
@@ -213,33 +345,67 @@ function crane(t: Town, [x, z]: P2): void {
   t.box(hook.x, 12.4, hook.z, 3.4, 0.5, 1.2, R.yaw, 0xc9a26a);
 }
 
-/** Signaux éteints, barrières de passage levées aux deux accès, heurtoir fleuri, guirlandes de fanions au-dessus de la voie. */
-function signals(t: Town): void {
+/**
+ * Deux passages à niveau : barrières levées, croix de Saint-André, bande d'arrêt, feux rouges doubles (le maillage rendu
+ * les allume à l'approche du train). Guirlandes de fanions au-dessus de la voie.
+ */
+function signals(t: Town, ride: Ride): THREE.Mesh {
   const m = t.mass;
   const p = along(t);
   const s = t.spline;
   const idx = (q: P2): number => Math.round(tAt(q) * s.n);
-  for (const [q, side] of [[[318, 32], -1], [[210, -17], 1], [[70, -73], 1], [[-50, -121], -1]] as const) {
-    const c = p(idx(q), side * 8.3, 0);
-    m.tube(c, c.clone().setY(4.4), 0.09, PAL.grey, 5);
-    const yaw = Math.atan2(-s.tx[idx(q)], -s.tz[idx(q)]);
-    t.box(c.x, 4.6, c.z, 0.75, 1.5, 0.3, yaw, 0x23262b);
-    for (const [y, col] of [[5, 0x6b2f2c], [4.55, 0x6b5a2c], [4.1, 0x2f5a3c]] as const) t.box(c.x + Math.sin(yaw) * 0.16, y, c.z + Math.cos(yaw) * 0.16, 0.28, 0.28, 0.06, yaw, col);
+  const lit: THREE.Vector3[][] = [[], []];
+  for (const [i, d0] of [[ride.east, 1], [ride.west, -1]] as const) {
+    // bande d'arrêt, chevrons d'approche
+    const k0 = i - d0 * Math.round(1.5 / s.ds);
+    const w = Math.max(1, Math.round(0.45 / s.ds));
+    t.paint.poly([p(k0, -5.4, 0.04), p(k0 + w, -5.4, 0.04), p(k0 + w, 5.4, 0.04), p(k0, 5.4, 0.04)], PAL.paint, UP);
+    m.keep(() => {
+      for (const d of [-1, 1]) {
+        const c = p(i, d * 8.1, 0);
+        const run = V(s.tx[i], 0, s.tz[i]);
+        const side = V(-s.tz[i], 0, s.tx[i]);
+        // coffre et lisse levée
+        t.box(c.x, 0.55, c.z, 0.5, 1.1, 0.5, Math.atan2(run.x, run.z), 0xd9d6cc);
+        const tip = p(i, d * 9.2, 6.6);
+        for (let k = 0; k < 6; k++) m.tube(c.clone().setY(1).lerp(tip, k / 6), c.clone().setY(1).lerp(tip, (k + 1) / 6), 0.1, k % 2 ? IVORY : 0xd1392f, 4);
+        // mât : croix, deux feux, vus des deux côtés
+        const q = p(i - d0 * Math.round(2.4 / s.ds), d * 8.3, 0);
+        m.tube(q, q.clone().setY(3.9), 0.08, IVORY, 5);
+        for (const e of [-1, 1]) {
+          const n = run.clone().multiplyScalar(e);
+          const f = new Face(m, q.clone().addScaledVector(n, 0.12), side, n);
+          for (const z of [-1, 1]) {
+            f.shape([[-0.85, 3.45 - z * 0.42 - 0.12], [-0.85, 3.45 - z * 0.42 + 0.12], [0.85, 3.45 + z * 0.42 + 0.12], [0.85, 3.45 + z * 0.42 - 0.12]], 0.02 * (z + 1), 0xf6f4ee);
+            f.shape([[-0.85, 3.45 - z * 0.42 - 0.12], [-0.85, 3.45 - z * 0.42 + 0.12], [-0.5, 3.45 - z * 0.25 + 0.12], [-0.5, 3.45 - z * 0.25 - 0.12]], 0.02 * (z + 1) + 0.01, 0xd1392f);
+            f.shape([[0.5, 3.45 + z * 0.25 - 0.12], [0.5, 3.45 + z * 0.25 + 0.12], [0.85, 3.45 + z * 0.42 + 0.12], [0.85, 3.45 + z * 0.42 - 0.12]], 0.02 * (z + 1) + 0.01, 0xd1392f);
+          }
+          f.rect(-0.75, 0.75, 2.05, 2.75, 0.03, 0x1d2024);
+          for (const [g, u] of [[0, -0.38], [1, 0.38]] as const) {
+            const ring = (r: number, z: number): THREE.Vector3[] => Array.from({ length: 10 }, (_, k) => f.p(u + r * Math.cos((k * Math.PI) / 5), 2.4 + r * Math.sin((k * Math.PI) / 5), z));
+            m.poly(ring(0.25, 0.05), 0x5a2422, n);
+            const lamp = ring(0.27, 0.08);
+            const mid = f.p(u, 2.4, 0.08);
+            for (let k = 0; k < 10; k++) {
+              const [a, b] = [lamp[k], lamp[(k + 1) % 10]];
+              const right = b.clone().sub(a).cross(mid.clone().sub(a)).dot(n) > 0;
+              lit[g].push(mid, right ? a : b, right ? b : a);
+            }
+          }
+        }
+      }
+    });
   }
-  for (const q of [RAIL[0], RAIL[RAIL.length - 1]]) {
-    const i = idx([q[0] + (q === RAIL[0] ? -22 : 22), q[1] + (q === RAIL[0] ? -10 : 8)]);
-    for (const d of [-1, 1]) {
-      const c = p(i, d * 8.2, 0);
-      t.box(c.x, 0.55, c.z, 0.5, 1.1, 0.5, 0, PAL.grey);
-      const tip = p(i, d * 9.6, 6.4);
-      for (let k = 0; k < 6; k++) m.tube(c.clone().setY(1).lerp(tip, k / 6), c.clone().setY(1).lerp(tip, (k + 1) / 6), 0.09, k % 2 ? IVORY : 0xd1392f, 4);
-    }
-  }
+  const geo = new THREE.BufferGeometry().setFromPoints([...lit[0], ...lit[1]]);
+  const lamps = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff2a1c }));
+  lamps.name = 'caventou:feux';
+  lamps.frustumCulled = false;
+  lamps.visible = false;
   // fanions : bien au-dessus des karts
   const COL = [0xd1392f, 0xf0b428, 0x3f86ab, 0x3f9d6d, 0xe79ab8];
   for (const q of [[250, 0.5], [178, -30], [128, -50], [20, -93]] as const) {
     const i = idx(q);
-    const [a, b] = [p(i, -8.4, 0), p(i, 8.4, 0)];
+    const [a, b] = [p(i, -7.9, 0), p(i, 7.9, 0)];
     for (const c of [a, b]) m.tube(c, c.clone().setY(7.6), 0.09, IVORY, 5);
     const at = (k: number): THREE.Vector3 => a.clone().lerp(b, k).setY(7.5 - 1.3 * 4 * k * (1 - k));
     for (let k = 0; k < 14; k++) {
@@ -250,18 +416,19 @@ function signals(t: Town): void {
       for (const d of [-1, 1]) m.poly([u.clone().lerp(v, 0.15), u.clone().lerp(v, 0.85), mid], COL[k % 5], n.clone().multiplyScalar(d));
     }
   }
+  return lamps;
 }
 
 /** Voie de service, à l'ouest de la résidence : grillage, friche d'herbes hautes, buissons. */
 function service(t: Town): void {
   const m = t.mass;
-  const w = Face.on(m, [-100.5, -106], [-100.5, -34], [-90, -60]);
-  for (const y of [0.1, 0.95, 1.8]) w.block(0, 72, y, y + 0.06, -0.03, 0.03, 0x8f979c, 'none', true);
-  for (let k = 0; k <= 48; k++) w.bar(k * 1.5 - 0.025, k % 2 ? 1.85 : 2, 0x8f979c);
-  t.flat([[-99, -108], [-99, -34], [-140, -34], [-140, -108]], -0.02, 0x8fa054, m);
-  for (let k = 0; k < 26; k++) t.tuft(-103 - (k % 4) * 3.4, -103 + k * 2.6, 1.6, 1.3, 9, [0xa9a55a, 0x8a9a4e, 0xc0ae66, 0x6f8a40]);
-  for (let k = 0; k < 7; k++) t.bush(-118 - (k % 3) * 5, 1.1, -100 + k * 10, 2.6, 1.8, 2.2, k % 2 ? 0x5a7f38 : 0x6d8f42, 0);
-  for (let k = 0; k < 5; k++) t.trees.push({ x: -126 - (k % 2) * 6, z: -98 + k * 14, yaw: k, s: 1.2 });
+  const w = Face.on(m, [-100.5, -112], [-100.5, -50], [-90, -60]);
+  for (const y of [0.1, 0.95, 1.8]) w.block(0, 62, y, y + 0.06, -0.03, 0.03, 0x8f979c, 'none', true);
+  for (let k = 0; k <= 41; k++) w.bar(k * 1.5 - 0.025, k % 2 ? 1.85 : 2, 0x8f979c);
+  t.flat([[-99, -112], [-99, -50], [-150, -56], [-150, -112]], -0.02, 0x8fa054, m);
+  for (let k = 0; k < 26; k++) t.tuft(-103 - (k % 4) * 3.4, -108 + k * 2.1, 1.6, 1.3, 9, [0xa9a55a, 0x8a9a4e, 0xc0ae66, 0x6f8a40]);
+  for (let k = 0; k < 7; k++) t.bush(-118 - (k % 3) * 5, 1.1, -108 + k * 7.6, 2.6, 1.8, 2.2, k % 2 ? 0x5a7f38 : 0x6d8f42, 0);
+  for (let k = 0; k < 5; k++) t.trees.push({ x: -126 - (k % 2) * 6, z: -106 + k * 11, yaw: k, s: 1.2 });
 }
 
 /** Résidence : plots gris clair de quatre niveaux, volumes brun cuivré à panneaux dorés, portail blanc, grille noire. */
@@ -277,13 +444,14 @@ function residence(t: Town): void {
       const b = poly[(i + 1) % 4];
       const f = Face.on(m, a, b, [a[0] + b[0] - mid[0], a[1] + b[1] - mid[1]]);
       const W = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (i === 0) return; // dos des immeubles, jamais vu
       const n = Math.round(W / 3.1);
       for (let y = 0.8; y + 2 < h; y += 3)
         for (let k = 0; k < n; k++) {
           const x = (k * W) / n + 0.55;
           if (copper && (k + Math.round(y)) % 2) {
             f.rect(x - 0.2, x + 1.9, y - 0.5, y + 1.9, 0.04, 0xc9a04a);
-            for (let j = 0; j < 4; j++) f.rect(x + 0.05 + j * 0.48, x + 0.2 + j * 0.48, y - 0.4, y + 1.8, 0.05, 0x8a6a30);
+            for (let j = 0; j < 3; j++) f.rect(x + 0.05 + j * 0.65, x + 0.25 + j * 0.65, y - 0.4, y + 1.8, 0.05, 0x8a6a30);
           } else {
             f.rect(x, x + 1.6, y, y + 1.6, 0.04, PAL.glass);
             if (!copper && k % 3 === 1 && y > 3) {

@@ -1,9 +1,9 @@
 /**
- * Caventou, variante « Sortie d'école » (DESIGN §7.0.0 octies), 16 h 30 : l'école de la rue d'Arsonval, sa pelouse et
- * sa cour, les parents et les vélos cargos ; le square plein d'enfants ; craie, fanions et avion en papier dans les rues.
+ * Caventou, variante « Sortie d'école » (DESIGN §7.0.0 octies), 16 h 30 : l'école de la rue d'Arsonval, son jardin
+ * d'entrée, les parents et les vélos cargos ; le square plein d'enfants ; craie, fanions et avion en papier dans les rues.
  *
  * Purement visuel : tracé, sol, boîtes et raccourci sont ceux de Caventou. RÈGLE DE SÉCURITÉ : personne sur la chaussée,
- * dans la rue piétonne ni à moins de `KEEP_OUT` m du mur de piste, et toujours une barrière (`fences`) entre eux et les
+ * dans le raccourci ni à moins de `KEEP_OUT` m du mur de piste, et toujours une barrière (`fences`) entre eux et les
  * karts. `person()` refuse toute autre place ; tests/unit/track-caventou-ecole.test.ts le vérifie, animations comprises.
  */
 import * as THREE from 'three';
@@ -70,9 +70,9 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
   const fences: [P2, P2][] = [];
   const garlands: { s: number; low: number }[] = [];
   const lots = new Map<Lot, Person[]>();
-  const S = STREET.arsonval;
+  const S = STREET.ecole;
   /** Pelouse derrière la grille, et trottoir au pied de la barre : places relevées dans d'autres repères. */
-  const lawn = (u: number, lat: number): P2 => S.at(u + 101, lat + 6.6);
+  const lawn = (u: number, lat: number): P2 => S.at(u + 97.4, lat + 6.6);
   const across = (u: number, lat: number): P2 => S.at(104 + (u - 15) * 0.7, lat + 1.7);
 
   // --- repères
@@ -181,8 +181,8 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
     const white = 0xf1efe8;
     const cream = 0xf3e6cc;
     // --- tour de l'horloge, sur l'aile nord, visible de toute la rue
-    const c = [S.at(118.4, 13.6), S.at(122, 13.6), S.at(122, 17.2), S.at(118.4, 17.2)];
-    const mid = S.at(120.2, 15.4);
+    const c = [S.at(118.4, 15.4), S.at(122, 15.4), S.at(122, 19), S.at(118.4, 19)];
+    const mid = S.at(120.2, 17.2);
     const roof = 5;
     const eaves = roof + 6.2;
     t.prism(c, roof - 0.2, eaves, white);
@@ -231,19 +231,12 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
           for (let q = 0; q < n; q++) drawings.wall(SHEETS[(k * 3 + l) % SHEETS.length], face.p((b + (q + 1) / (n + 1)) * pw, y + 0.12 * ((k * 7) % 3), lift), face.n, 0.98, 0.09 * ((k++ % 3) - 1));
         });
     };
-    sheets(Face.on(m, S.at(99, STREET_LAT), S.at(125, STREET_LAT), S.at(110, 0)), 5, 26, [3.95], 0.12);
-    sheets(Face.on(m, S.at(24, 18.6), S.at(43, 18.6), S.at(30, 28)), 3, 19, [2.1], 0.12);
-    sheets(Face.on(m, S.at(24, 8), S.at(43, 8), S.at(30, 0)), 3, 19, [2.2], 0.12);
+    sheets(Face.on(m, S.at(99, STREET_LAT), S.at(125, STREET_LAT), S.at(110, 0)), 5, 26, [4.25], 0.12);
+    sheets(Face.on(m, S.at(23, STREET_LAT), S.at(47, STREET_LAT), S.at(30, 0)), 4, 24, [2.5], 0.12);
+    sheets(Face.on(m, S.at(73, STREET_LAT), S.at(99, STREET_LAT), S.at(80, 0)), 4, 26, [2.5], 0.12);
 
     // --- goûter et jeux sur la pelouse, derrière la grille
     t.flat([lawn(41.3, 10.4), lawn(47.5, 10.4), lawn(47.5, 21), lawn(38, 21)], 0.02, 0xb9b3a6, m);
-    // panier de basket
-    const hoop = lawn(44.6, 20.4);
-    m.tube(V(hoop[0], 0, hoop[1]), V(hoop[0], 3.4, hoop[1]), 0.07, 0x596069, 5);
-    const board = Face.on(m, lawn(43.7, 20.3), lawn(45.5, 20.3), lawn(44, 0));
-    board.block(0, 1.8, 2.7, 3.9, 0, 0.08, 0xffffff, 'none', true);
-    board.rect(0.6, 1.2, 2.9, 3.35, 0.1, 0xe23b36);
-    board.block(0.62, 1.18, 2.85, 2.92, 0.08, 0.6, 0xf28c1e, 'none', true);
     // goûter : une table, des tartines et des briques de jus
     const [tx, tz] = lawn(43.2, 15);
     t.box(tx, 0.62, tz, 2.4, 0.08, 0.8, S.yaw + Math.PI / 2, 0xffffff);
@@ -255,17 +248,12 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
     for (const q of [-0.7, 0.1, 0.8]) kid('cour', [near[0] + S.d[0] * q, near[1] + S.d[1] * q], 'snack', Math.atan2(-S.d[1], S.d[0]));
     for (const [u, lat] of [[45.6, 12.4], [46.3, 13.7], [44.4, 12.6], [45.5, 15.4], [46.4, 16.8], [45, 17.6], [42, 17.8], [40.6, 18.8], [46, 19.2]] as const) kid('cour', lawn(u, lat), rand() < 0.5 ? 'cheer' : 'wave');
 
-    fences.push([S.at(126, LAWN.fence), S.at(154, LAWN.fence)]);
-    // cour des petits, derrière son grillage : toboggan-baleine et tricycles
-    fences.push([S.at(57.6, 37.4), S.at(81.6, 28.6)]);
-    for (const [u, lat] of [[64.6, 43.6], [65.4, 46.6], [66.6, 42.6], [68, 48.4], [70.6, 49.2], [74.6, 42.2], [76.6, 44.6], [78.4, 47.6], [66, 39.9]] as const) kid('cour', S.at(u, lat), mood(), toRoad(S.at(u, lat)), 0, false);
-    grown('cour', S.at(76, 40.6), 'wave');
-    grown('cour', S.at(63.2, 45), 'idle');
+    fences.push([S.at(LAWN.u0, LAWN.fence), S.at(LAWN.u1, LAWN.fence)]);
 
     // --- trottoir de l'école : nuée d'enfants, parents, derrière les lattes de couleur
-    const [s0, s1] = [sOf(S.at(98, 2)), sOf(S.at(152, 2))];
+    const [s0, s1] = [sOf(S.at(98, 2)), sOf(S.at(147, 2))];
     fence(s0, s1, 1, false);
-    for (let u = 100.6; u < 150; u += 1.45) {
+    for (let u = 100.6; u < 145.6; u += 1.45) {
       const inDoor = Math.abs(u - 130.6 - door) < 1.7;
       kid('ecole', S.at(u + rand() * 0.3, 10.8 + rand() * 0.2), mood());
       if (inDoor) kid('ecole', S.at(u, 12.1), 'cheer');

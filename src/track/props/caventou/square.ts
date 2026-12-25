@@ -123,7 +123,7 @@ function walls(t: Town): void {
     for (const e of [-0.06, L - 0.06]) f.block(e, e + 0.12, 0, H + 0.05, -0.42, 0.28, 0x4a3238, 'none', true);
   };
   seg(-33.6, -20.4, 1.3, 1.35);
-  seg(-104, -51.5, 4.7, 1.7);
+  seg(-150, -51.5, 4.7, 1.7);
   // portail gris bas à deux battants, grand ouvert contre les côtés de l'allée
   for (const [x0, z0, x1, z1] of [[-33.9, 119.8, -34.6, 123.6], [-51.6, 113.6, -52.4, 117.4]] as const) {
     const len = Math.hypot(x1 - x0, z1 - z0);
