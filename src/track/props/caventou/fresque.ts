@@ -231,29 +231,20 @@ const MEDALS: readonly (readonly [bg: string, draw: (g: G) => void])[] = [
     oval(g, -34, 66, 62, 40, '#2fa866');
     oval(g, 44, 70, 52, 38, '#1f7a5a');
   }],
-  ['#1b7f37', (g) => { // oiseau au bec violet, d'après le médaillon réel, avec l'accord de l'artiste
-    const fill = (c: string, path: () => void): void => {
-      g.fillStyle = c;
-      g.beginPath();
-      path();
-      g.fill();
-    };
-    fill('#d9c7a0', () => {
-      g.moveTo(-16, -23);
-      g.quadraticCurveTo(22, -22, 72, -4);
-      g.lineTo(72, 72);
-      g.lineTo(44, 72);
-      g.quadraticCurveTo(32, 30, 3, 18);
-      g.quadraticCurveTo(-10, 12, -23, 4);
-    });
-    fill('#5f4596', () => {
-      g.moveTo(-56, -34);
-      g.quadraticCurveTo(-34, -36, -16, -23);
-      g.quadraticCurveTo(-21, -10, -23, 4);
-      g.quadraticCurveTo(-46, -8, -56, -34);
-    });
-    fill('#ffffff', () => g.ellipse(18, -11, 11.5, 11.5, 0.12, -0.75, Math.PI + 0.75));
-    disc(g, 14.5, -12.5, 4.6, COAL);
+  ['#b3925c', (g) => { // oiseau rouge au bec violet, d'après le médaillon réel, avec l'accord de l'artiste
+    g.fillStyle = '#c2333c';
+    g.beginPath();
+    g.moveTo(7, -72);
+    g.quadraticCurveTo(-20, -40, -22, -14);
+    g.quadraticCurveTo(-24, 8, -18, 21);
+    g.quadraticCurveTo(-6, 42, 38, 60);
+    g.lineTo(72, 72);
+    g.lineTo(72, -72);
+    g.fill();
+    shape(g, [[-60, 1], [-22, -16], [-23, 4], [-18, 22]], '#5f4596');
+    disc(g, 13, -33, 12, '#ffffff');
+    disc(g, 13.5, -33, 5.5, COAL);
+    disc(g, 14.5, -34, 1.6, '#ffffff');
   }],
   ['#d7354a', (g) => { // fleur
     shape(g, [[-70, 20], [70, 20], [70, 70], [-70, 70]], '#1f7a5a');
