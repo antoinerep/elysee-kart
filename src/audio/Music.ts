@@ -5,7 +5,7 @@
  *
  * - Thème : forme intro → boucle sans couture (reprise sur `loopFrom`).
  * - Course : le thème peut être « armé » (attend le feu vert : `go()`, ou GO_TIMEOUT s de repli).
- * - Dernier tour : à la mesure suivante, saut au refrain, tempo × FINAL_LAP_TEMPO, transposition +1 demi-ton,
+ * - Dernier tour : à la mesure suivante, saut au refrain, tempo × FINAL_LAP_TEMPO (ou celui du thème), transposition +1 demi-ton,
  *   cymbale du refrain sur le premier temps (transition propre, toujours sur une barre de mesure).
  * - Jingles : bus séparé (non coupé par `stop()`), file d'un jingle (le podium attend la fin de l'arrivée).
  */
@@ -70,6 +70,8 @@ export class Music {
   private compiled: CompiledTheme | null = null;
   private pos = 0;
   private transpose = 0;
+  /** Habillage du dernier tour en place (après la bascule sur une barre de mesure). */
+  private last = false;
   private finalLap = false;
   /** Bascule dernier tour demandée, appliquée à la prochaine barre de mesure (null = rien en attente). */
   private pendingFinal: boolean | null = null;
@@ -154,6 +156,7 @@ export class Music {
     this.finalLap = false;
     this.pendingFinal = null;
     this.transpose = 0;
+    this.last = false;
     this.pos = 0;
     const def = THEMES[id];
     this.compiled = compileTheme(def);
@@ -296,16 +299,17 @@ export class Music {
     if (this.pendingFinal !== null && this.pos % def.meter.stepsPerBar === 0) {
       const on = this.pendingFinal;
       this.pendingFinal = null;
+      this.last = on;
       if (on) {
         this.transpose = FINAL_LAP_TRANSPOSE;
-        if (this.seq) this.seq.tempoMult = FINAL_LAP_TEMPO;
+        if (this.seq) this.seq.tempoMult = def.finalLap?.tempo ?? FINAL_LAP_TEMPO;
         this.pos = c.finaleStart; // le refrain commence par une cymbale (themeStepNotes)
       } else {
         this.transpose = 0;
         if (this.seq) this.seq.tempoMult = 1;
       }
     }
-    themeStepNotes(def, this.pos, this.notes, this.transpose);
+    themeStepNotes(def, this.pos, this.notes, this.transpose, this.last);
     for (const n of this.notes) {
       const t = time + n.offset * stepDur;
       if (isDrum(n.part)) drum(this.target, n.part, t, n.velocity, def.kit);

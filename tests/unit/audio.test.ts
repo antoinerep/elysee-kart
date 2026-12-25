@@ -199,9 +199,9 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ThemeId[];
-  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits'];
+  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
 
-  it('menu + 13 thèmes de course (essai + 7 villes + banquet + chambre + 3 fêtes) + 5 jingles, couleur locale', () => {
+  it('menu + 15 thèmes de course (essai + 7 villes + banquet + chambre + 5 fêtes) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE, 'menu'].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
@@ -264,6 +264,8 @@ describe('Bande-son composée (partitions)', () => {
       const t = THEMES[id];
       for (const tr of [0, FINAL_LAP_TRANSPOSE]) {
         const pcs = new Set(t.scale.map((x) => (((t.root + tr + x) % 12) + 12) % 12));
+        // Swing : tierce bleue et deux notes de passage de la contrebasse (mi et fa# en si bémol).
+        if (id === 'oldtimer') for (const x of [3, 6, 8]) pcs.add((t.root + tr + x) % 12);
         const c = compileTheme(t);
         for (let s = 0; s < c.totalSteps; s++) {
           themeStepNotes(t, s, out, tr);
@@ -444,8 +446,8 @@ describe('« Le ressort s’emballe » (La Chambre)', () => {
   });
 });
 
-describe('Fêtes : Braderie, Hafengeburtstag, conscrits', () => {
-  const FETES = [['lille', 'braderie', 'lille'], ['hambourg', 'hafenfest', 'hamburg'], ['monistrol', 'conscrits', 'monistrol']] as const;
+describe('Fêtes : Braderie, Hafengeburtstag, conscrits, sortie d’école, course d’anciennes', () => {
+  const FETES = [['lille', 'braderie', 'lille'], ['hambourg', 'hafenfest', 'hamburg'], ['monistrol', 'conscrits', 'monistrol'], ['caventou', 'ecole', 'lille'], ['stadtpark', 'oldtimer', 'hamburg']] as const;
 
   it('chaque fête joue son thème ; circuits d’origine, miroirs et autres variantes gardent celui de leur ville', () => {
     const a = new AudioEngine({ contextFactory: () => null });
@@ -501,6 +503,49 @@ describe('Fêtes : Braderie, Hafengeburtstag, conscrits', () => {
         expect(n.midi).toBeLessThanOrEqual(65);
       }
     expect(sung).toBeGreaterThan(100);
+  });
+
+  it('école et anciennes : 48 mesures avant reprise, sans suraigu ; la contrebasse marche sur la fondamentale', () => {
+    const out: NoteEvent[] = [];
+    for (const id of ['ecole', 'oldtimer'] as const) {
+      const t = THEMES[id];
+      const c = compileTheme(t);
+      expect(loopSteps(t) / t.meter.stepsPerBar, id).toBe(48);
+      expect(new Set(t.form.slice(t.loopFrom)).size, id).toBe(6); // aucune section rejouée dans la boucle
+      for (let s = 0; s < c.totalSteps; s++) for (const n of themeStepNotes(t, s, out, FINAL_LAP_TRANSPOSE, true)) expect(n.midi, `${id} pas ${s}`).toBeLessThanOrEqual(86);
+    }
+    const swing = THEMES.oldtimer;
+    const c = compileTheme(swing);
+    c.barChord.forEach((chord, bar) => {
+      const midi = c.walkMidi[bar * 12];
+      const pcs = [0, 2, 4].map((d) => ((degreeToMidi(swing.root, swing.scale, chord + d) % 12) + 12) % 12);
+      expect(pcs, `mesure ${bar}`).toContain(midi % 12);
+    });
+    for (let s = 0; s < c.totalSteps; s++) if (c.walkMidi[s] >= 0) expect(c.walkMidi[s]).toBeGreaterThanOrEqual(34);
+  });
+
+  it('dernier tour de l’école et des anciennes : plus vite, plus dense, sans frottement ; les autres thèmes inchangés', () => {
+    const out: NoteEvent[] = [];
+    for (const id of Object.keys(THEMES) as ThemeId[]) {
+      const t = THEMES[id];
+      const c = compileTheme(t);
+      let calm = 0;
+      let hot = 0;
+      const ends = new Map<string, [number, number]>();
+      for (let s = c.loopStart; s < c.totalSteps; s++) {
+        calm += themeStepNotes(t, s, out).length;
+        hot += themeStepNotes(t, s, out, 0, true).length;
+        expect(out.length, id).toBeLessThanOrEqual(12);
+        if (!t.finalLap) continue;
+        for (const n of out) if (n.part === 'lead' || n.part === 'counter') ends.set(`${n.part}${n.instrument}`, [n.midi, s + n.steps]);
+        const held = [...ends.values()].filter(([, end]) => s < end).map(([m]) => m);
+        for (const a of held) for (const b of held) expect([1, 11], `${id} pas ${s}`).not.toContain(Math.abs(a - b) % 12);
+      }
+      if (id === 'ecole' || id === 'oldtimer') {
+        expect(hot / calm, id).toBeGreaterThan(1.15);
+        expect(t.finalLap?.tempo, id).toBeGreaterThan(FINAL_LAP_TEMPO);
+      } else expect(hot, id).toBe(calm);
+    }
   });
 });
 

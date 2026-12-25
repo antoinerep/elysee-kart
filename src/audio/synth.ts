@@ -43,6 +43,23 @@ function pulseWave(ctx: BaseAudioContext): PeriodicWave {
   return w;
 }
 
+/** Ondes à quelques harmoniques (amplitudes à partir de la fondamentale), une par timbre et par contexte. */
+const RECORDER = [1, 0.12, 0.09, 0.02] as const;
+const PIANO = [1, 0.55, 0.32, 0.2, 0.12, 0.07, 0.03] as const;
+const softCache = new WeakMap<BaseAudioContext, Map<readonly number[], PeriodicWave>>();
+function softWave(ctx: BaseAudioContext, amps: readonly number[]): PeriodicWave {
+  let m = softCache.get(ctx);
+  if (!m) softCache.set(ctx, (m = new Map()));
+  let w = m.get(amps);
+  if (!w) {
+    const imag = new Float32Array(amps.length + 1);
+    amps.forEach((a, i) => (imag[i + 1] = a));
+    w = ctx.createPeriodicWave(new Float32Array(imag.length), imag);
+    m.set(amps, w);
+  }
+  return w;
+}
+
 /** Voix d'homme : la note est prise un peu par en dessous, puis vibre (cents). Une courbe par chanteur, partagée. */
 const VOICE_CURVE_S = 2;
 function voiceCurve(offset: number, rate: number): Float32Array {
@@ -109,6 +126,11 @@ export function playNote(t: VoiceTarget, instrument: InstrumentId, midi: number,
   if (instrument === 'toypiano') return struck(t, f, time, Math.min(0.55, Math.max(0.18, dur * 1.4)), 0.2 * vel, 2, 0.4, 0.08);
   if (instrument === 'roundbass') return struck(t, f, time, Math.min(0.6, Math.max(0.2, dur * 1.2)), 0.23 * vel, 3, 0.35, 0.2);
 
+  // Cour d'école et swing : timbres à un seul oscillateur (une voix du budget chacun).
+  if (instrument === 'metallo') return struck(t, f, time, Math.min(0.62, Math.max(0.36, dur * 1.5)), 0.215 * vel, 4, 0.28, 0.07);
+  if (instrument === 'upright') return struck(t, f, time, Math.min(0.55, Math.max(0.26, dur)), 0.26 * vel, 2, 0.6, 0.35);
+  if (instrument === 'schoolbell') return schoolBell(t, f * 2, time, dur, 0.09 * vel);
+
   const twoOsc = instrument === 'accordion' || instrument === 'barrel' || instrument === 'hurdy' || instrument === 'synth' || instrument === 'choir';
   const voices = twoOsc ? 2 : 1;
   if (!t.budget.acquire(voices)) return false;
@@ -149,6 +171,51 @@ export function playNote(t: VoiceTarget, instrument: InstrumentId, midi: number,
       release = 0.14;
       peak *= 1.2;
       break;
+    case 'recorder': {
+      // Flûte à bec : presque un sinus, un souffle de hauteur à l'attaque.
+      o1.setPeriodicWave(softWave(ctx, RECORDER));
+      o1.detune.setValueAtTime(-35, time);
+      o1.detune.linearRampToValueAtTime(0, time + 0.04);
+      attack = 0.018;
+      release = 0.07;
+      peak *= 0.74;
+      break;
+    }
+    case 'piano': {
+      // Piano droit : le marteau est clair, puis la corde s'assombrit et s'éteint tant que la touche est tenue.
+      o1.setPeriodicWave(softWave(ctx, PIANO));
+      const bf = filter('lowpass', Math.min(f * 7, 3600), 0.3);
+      bf.frequency.setTargetAtTime(f * 2.2, time + 0.01, 0.12);
+      const fade = ctx.createGain();
+      fade.gain.setValueAtTime(1, time);
+      fade.gain.setTargetAtTime(0.12, time + 0.01, 0.28);
+      fade.connect(bf);
+      head = fade;
+      nodes.push(fade);
+      attack = 0.004;
+      release = 0.09;
+      peak *= 1.5;
+      break;
+    }
+    case 'muted': {
+      // Trompette bouchée : bosse nasale de la sourdine vers 1,3 kHz, rien au-dessus de 2,6 kHz, attaque un peu par en dessous.
+      o1.type = 'sawtooth';
+      o1.detune.setValueAtTime(-40, time);
+      o1.detune.linearRampToValueAtTime(0, time + 0.05);
+      const lp = filter('lowpass', 2600, 0.5);
+      const mute = ctx.createBiquadFilter();
+      mute.type = 'peaking';
+      mute.frequency.value = 1300;
+      mute.Q.value = 1.1;
+      mute.gain.value = 7;
+      mute.connect(lp);
+      head = mute;
+      nodes.push(mute);
+      attack = 0.014;
+      release = 0.06;
+      peak *= 0.68;
+      break;
+    }
     case 'saw':
       o1.type = 'sawtooth';
       peak *= 0.55;
@@ -385,6 +452,32 @@ function struck(t: VoiceTarget, f: number, time: number, len: number, peak: numb
   return true;
 }
 
+/** Sonnette électrique d'école, feutrée : un timbre frappé 15 fois par seconde. */
+function schoolBell(t: VoiceTarget, f: number, time: number, dur: number, peak: number): boolean {
+  if (!t.budget.acquire(1)) return false;
+  const { ctx } = t;
+  const o = ctx.createOscillator();
+  o.setPeriodicWave(struckWave(ctx, 2, 0.3));
+  o.frequency.value = f;
+  const g = ctx.createGain();
+  o.connect(g).connect(t.out);
+  const p = g.gain;
+  p.value = 0; // pas d'échantillon parasite avant l'enveloppe (cf. envelope)
+  const hit = 1 / 15;
+  const hits = Math.max(1, Math.round(dur / hit));
+  p.setValueAtTime(0.0001, time);
+  for (let i = 0; i < hits; i++) {
+    p.linearRampToValueAtTime(peak, time + i * hit + 0.006);
+    if (i < hits - 1) p.linearRampToValueAtTime(peak * 0.35, time + (i + 1) * hit);
+  }
+  const end = time + (hits - 1) * hit + 0.35;
+  p.exponentialRampToValueAtTime(0.0001, end);
+  o.start(time);
+  o.stop(end + 0.02);
+  cleanup(t, o, [o, g], 1);
+  return true;
+}
+
 function bell(t: VoiceTarget, f: number, time: number, dur: number, vel: number): boolean {
   if (!t.budget.acquire(2)) return false;
   const { ctx } = t;
@@ -484,6 +577,8 @@ export function sweep(
 export function drum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number, kit: DrumKit = 'arcade'): boolean {
   if (kit === 'toy') return toyDrum(t, kind, time, vel);
   if (kit === 'street') return streetDrum(t, kind, time, vel);
+  if (kit === 'school') return schoolDrum(t, kind, time, vel);
+  if (kit === 'brushes') return brushDrum(t, kind, time, vel);
   switch (kind) {
     case 'kick':
       return sweep(t, 'sine', time, 0.18, 0.5 * vel, 140, 42, 0.003);
@@ -525,5 +620,36 @@ function streetDrum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', ti
       return noiseBurst(t, time, 0.06, 0.05 * vel, 'bandpass', 4200, 3600, 0.9);
     case 'crash':
       return noiseBurst(t, time, 0.7, 0.06 * vel, 'bandpass', 4000, 3000, 0.6, 0.006);
+  }
+}
+
+/** Cour d'école : petite grosse caisse, claquements de mains, claves de bois ; le refrain s'ouvre sur un tintement de sonnette. */
+function schoolDrum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number): boolean {
+  switch (kind) {
+    case 'kick':
+      return sweep(t, 'sine', time, 0.18, 0.4 * vel, 150, 58, 0.004);
+    case 'snare': {
+      // Deux mains pas tout à fait ensemble.
+      const first = noiseBurst(t, time, 0.03, 0.2 * vel, 'bandpass', 1300, 1300, 1.4);
+      return noiseBurst(t, time + 0.014, 0.11, 0.34 * vel, 'bandpass', 1250, 1050, 1.4) || first;
+    }
+    case 'hat':
+      return sweep(t, 'sine', time, 0.045, 0.09 * vel, 980, 900, 0.002);
+    case 'crash':
+      return schoolBell(t, 1174.7, time, 0.4, 0.05 * vel);
+  }
+}
+
+/** Balais de jazz : grosse caisse effleurée, balai frotté sur la peau, ride feutrée, cymbale qui gonfle. */
+function brushDrum(t: VoiceTarget, kind: 'kick' | 'snare' | 'hat' | 'crash', time: number, vel: number): boolean {
+  switch (kind) {
+    case 'kick':
+      return sweep(t, 'sine', time, 0.16, 0.3 * vel, 95, 50, 0.006);
+    case 'snare':
+      return noiseBurst(t, time, 0.17, 0.2 * vel, 'bandpass', 1900, 2600, 0.7, 0.014);
+    case 'hat':
+      return noiseBurst(t, time, 0.1, 0.055 * vel, 'bandpass', 5200, 4600, 0.9, 0.003);
+    case 'crash':
+      return noiseBurst(t, time, 0.8, 0.05 * vel, 'bandpass', 3800, 3000, 0.6, 0.03);
   }
 }

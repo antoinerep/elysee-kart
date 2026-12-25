@@ -20,7 +20,7 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(ROOT, 'docs', 'audio');
 const SECONDS = Number(process.argv[2]) || 20;
-const ALL = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'finalLap', 'jingles'];
+const ALL = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer', 'finalLap', 'jingles'];
 const WANT = process.argv.slice(3).length ? process.argv.slice(3) : ALL;
 const SR = 44100;
 
@@ -62,9 +62,10 @@ async function render(seconds, script) {
   }
   const music = new Music(ctx, bus, budgets[0], budgets[1]);
   const TICK = 0.05;
+  let busy = 0, most = 0, ticks = 0; // voix réservées (notes planifiées comprises)
   for (let t = TICK; t < seconds - TICK; t += TICK) {
     const at = Math.round(t * ${SR}) / ${SR};
-    ctx.suspend(at).then(() => { script(music, at); music.update(); ctx.resume(); });
+    ctx.suspend(at).then(() => { script(music, at); music.update(); busy += budgets[0].active; most = Math.max(most, budgets[0].active); ticks++; ctx.resume(); });
   }
   script(music, 0);
   music.update();
@@ -80,7 +81,7 @@ async function render(seconds, script) {
   const bytes = new Uint8Array(pcm.buffer);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return { b64: btoa(bin), peak, dropped };
+  return { b64: btoa(bin), peak, dropped, most, mean: busy / Math.max(1, ticks) };
 }
 
 window.renderTheme = (id, seconds) => render(seconds, (m, t) => { if (t === 0) m.play(id); });
@@ -131,7 +132,7 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-speech-synthesis-api'] });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error('[page]', e.message));
   await page.goto(`http://127.0.0.1:${port}/`);
@@ -147,7 +148,7 @@ try {
           : await page.evaluate(([i, s]) => window.renderTheme(i, s), [id, SECONDS]);
     const file = join(OUT, `${id === 'finalLap' ? 'paris-dernier-tour' : id.replace(':finalLap', '-dernier-tour')}.wav`);
     writeFileSync(file, wav(r.b64));
-    console.log(`${file.replace(ROOT + '/', '')}  crête ${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS  notes ignorées (polyphonie) : ${r.dropped}  (${Date.now() - t0} ms)`);
+    console.log(`${file.replace(ROOT + '/', '')}  crête ${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS  notes ignorées (polyphonie) : ${r.dropped}  voix : ${r.mean.toFixed(1)} en moyenne, ${r.most} au plus  (${Date.now() - t0} ms)`);
   }
 } finally {
   await browser?.close();
