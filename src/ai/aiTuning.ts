@@ -698,7 +698,7 @@ export const BOT_HARD_CHANCE: Record<Difficulty, number> = { '50cc': 0, '100cc':
 /** Part des tentatives ratées (route décalée hors de la ligne). */
 export const BOT_HARD_FAIL: Record<Difficulty, number> = { '50cc': 0, '100cc': 0.4, '150cc': 0.3, elysee: 0.25 };
 /** Décalage (m) de la route d'un raté. */
-export const BOT_HARD_FAIL_SHIFT = 2;
+export const BOT_HARD_FAIL_SHIFT = 3.3;
 /** Trou : distance (m) à l'entrée où le bot relâche son dérapage ; sans mini-turbo chargé, il renonce. */
 export const BOT_HARD_HOLE_BEFORE = 16;
 /** Décision à cette distance (m) de l'entrée. */

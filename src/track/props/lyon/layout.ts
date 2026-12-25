@@ -153,7 +153,7 @@ export const LYON_HARD = {
   kind: 'hole',
   points: [[-22, -7], [4.5, 7.5], [31, 22]],
   halfWidth: 5,
-  fail: [14, 42],
+  fail: [14, 34],
 } as const;
 export const OPERA_POS = { x: 74, z: -26 } as const;
 export const BASILICA_POS = { x: -214, z: -142 } as const;
