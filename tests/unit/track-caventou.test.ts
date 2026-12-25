@@ -15,6 +15,9 @@ import { ARCH } from '../../src/track/props/caventou/square';
 import { CUPS } from '../../src/grandprix/cups';
 import { getTrackEntry } from '../../src/track/registry';
 import type { TrackSpline } from '../../src/track/TrackBuilder';
+import { placeCoins } from '../../src/coins/placement';
+import { resolveObstacleCollisions } from '../../src/physics/collisions';
+import { Kart } from '../../src/physics/Kart';
 import * as T from '../../src/physics/tuning';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 import { measureShortcut } from './helpers/shortcutGain';
@@ -120,7 +123,7 @@ describe('Caventou — décor', () => {
     const seg = new THREE.Line3();
     const m = new THREE.Matrix4();
     const meshes: THREE.Mesh[] = [];
-    track.decor.traverse((o) => void (o instanceof THREE.Mesh && meshes.push(o)));
+    track.decor.traverse((o) => void (o instanceof THREE.Mesh && o.name !== 'caventou:chantier:obstacles' && meshes.push(o)));
     for (const o of meshes) {
       const g = o.geometry as THREE.BufferGeometry;
       const pos = g.getAttribute('position');
@@ -194,6 +197,71 @@ describe('Caventou — décor', () => {
       const [x, z] = STREET.caventou.at(VAN.u + du, VAN.lat + dl);
       expect(toAxis(x, z)).toBeGreaterThan(W + 0.3);
     }
+  });
+
+  it('chantier de la voie : un geste au moins tous les 70 m, toujours 3,5 m de passage, obstacles derrière leur collision', () => {
+    const obs = track.movingObstacles!;
+    const spot = obs.map((o) => ({ s: track.project(o.position).t * L, lat: track.project(o.position).lateral, r: o.radius }));
+    // passage libre le plus large, tranche par tranche, d'un bord à l'autre de la chaussée
+    let least = Infinity;
+    for (let s = 1235; s < 1645; s += 0.5) {
+      let free = [[-R, R]];
+      for (const o of spot) {
+        const h = Math.sqrt(Math.max(0, o.r ** 2 - (s - o.s) ** 2));
+        if (h > 0) free = free.flatMap(([a, b]) => [[a, Math.min(b, o.lat - h)], [Math.max(a, o.lat + h), b]].filter(([x, y]) => y > x));
+      }
+      least = Math.min(least, Math.max(...free.map(([a, b]) => b - a)));
+    }
+    expect(least).toBeGreaterThanOrEqual(3.5);
+    // passage étroit de droite, entre le wagon et la pile
+    const pinch = spot.find((o) => o.lat > 5.5 && o.r < 1)!;
+    expect(pinch.lat - pinch.r - Math.max(...spot.filter((o) => Math.abs(o.lat) < 0.3).map((o) => o.r))).toBeGreaterThanOrEqual(3.5);
+    // rien en travers d'une réception de tremplin ni sur une boîte ou une pièce
+    for (const q of track.ramps.map((r) => track.project(r.position).t * L).filter((s) => s > 1240 && s < 1640)) expect(spot.some((o) => o.s + o.r > q && o.s - o.r < q + 30)).toBe(false);
+    for (const p of [...track.itemBoxes!, ...placeCoins(track).positions]) for (const o of obs) expect(Math.hypot(p.x - o.position.x, p.z - o.position.z)).toBeGreaterThan(o.radius + 0.9);
+    // rythme
+    const beats = [1228, 1645, ...spot.map((o) => o.s), ...track.ramps.map((r) => track.project(r.position).t * L), ...track.itemBoxes!.map((p) => track.project(p).t * L)].filter((s) => s >= 1228 && s <= 1645).sort((a, b) => a - b);
+    for (let i = 1; i < beats.length; i++) expect(beats[i] - beats[i - 1], `après ${beats[i - 1].toFixed(0)} m`).toBeLessThan(70);
+    // le maillage ne sort pas des murs et n'est jamais loin d'une collision : ni obstacle invisible, ni décor traversé
+    const mesh = track.root.getObjectByName('caventou:chantier:obstacles') as THREE.Mesh;
+    const pos = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+      expect(toAxis(x, z)).toBeLessThan(W + 0.1);
+      if (y > 0.07) expect(Math.min(...obs.map((o) => Math.hypot(x - o.position.x, z - o.position.z) - o.radius)), `${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(1);
+    }
+  });
+
+  it('chantier : un kart lancé tout droit contre un obstacle s’en dégage seul ; retiré en Conjugaison ; miroir', () => {
+    const obs = track.movingObstacles!;
+    const GO = { steer: 0, throttle: 1, brake: 0, drift: false, trick: false, useItem: false };
+    const right = new THREE.Vector3();
+    for (const o of obs) for (const off of [-0.6, 0, 0.6]) {
+      const { t, lateral, tangent } = track.project(o.position);
+      const q = { t, lateral, tangent: tangent.clone() };
+      right.set(-q.tangent.z, 0, q.tangent.x);
+      const lat = Math.max(-6, Math.min(6, q.lateral + off));
+      const k = new Kart(track);
+      const start = o.position.clone().addScaledVector(q.tangent, -(o.radius + 4)).addScaledVector(right, lat - q.lateral);
+      k.reset(start.setY(0), Math.atan2(q.tangent.x, q.tangent.z));
+      for (let i = 0; i < 5 / T.FIXED_DT; i++) {
+        k.step(T.FIXED_DT, GO);
+        resolveObstacleCollisions([k], obs);
+      }
+      expect((track.project(k.position).t - q.t) * L, `obstacle à ${(q.t * L).toFixed(0)} m, écart ${lat.toFixed(1)}`).toBeGreaterThan(2);
+    }
+    const mesh = track.root.getObjectByName('caventou:chantier:obstacles')!;
+    track.setRoadHazards!(false);
+    expect(mesh.visible).toBe(false);
+    expect(obs.every((o) => toAxis(o.position.x, o.position.z) > 1000)).toBe(true);
+    track.setRoadHazards!(true);
+    expect(mesh.visible).toBe(true);
+    expect(toAxis(obs[0].position.x, obs[0].position.z)).toBeLessThan(W);
+    const m = mirrorTrack(createTrack());
+    m.movingObstacles!.forEach((o, i) => {
+      expect(o.position.x).toBeCloseTo(-obs[i].position.x, 3);
+      expect(o.freeLat ?? 0).toBeCloseTo(-(obs[i].freeLat ?? 0), 6);
+    });
   });
 
   it('budget : 70 maillages, 350 000 triangles, 13 Mo de géométrie', () => {

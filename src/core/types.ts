@@ -141,9 +141,10 @@ export interface TrackData {
   /**
    * M3 — Obstacles mobiles (scooters, voitures de l'Étoile, ponts levants…) : positions mises à jour par `update()`.
    * Le moteur les traite comme des cylindres solides (collision kart). `soft` : véhicule lent (chars des conscrits de
-   * Monistrol), choc amorti et glissade vers le côté libre.
+   * Monistrol), choc amorti et glissade vers le côté libre. `freeLat` : obstacle fixe qui ferme une moitié de la chaussée
+   * (chantier de Caventou), écart à l'axe (m, positif à droite) du passage que visent les bots.
    */
-  movingObstacles?: { position: THREE.Vector3; radius: number; soft?: SoftObstacle }[];
+  movingObstacles?: { position: THREE.Vector3; radius: number; soft?: SoftObstacle; freeLat?: number }[];
   /**
    * Place les obstacles dont la position est une fonction pure du temps de course (ajout agent-track-artist, optionnel ;
    * chars des conscrits de Monistrol). Appelé à chaque pas fixe, avant les bots et les collisions, chez l'hôte comme chez
