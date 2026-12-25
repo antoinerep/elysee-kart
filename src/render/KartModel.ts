@@ -333,7 +333,8 @@ export class KartModel {
 
   private findFloor(kart: KartVisualState, y: number, dt: number): void {
     const g = kart.groundBelow;
-    const known = g !== undefined && g === g;
+    // Un instantané JSON rend NaN en null.
+    const known = typeof g === 'number' && g === g;
     const down = kart.grounded !== false;
     if (known && kart.groundUp) this.floorUp.copy(kart.groundUp);
     else if (down) this.floorUp.copy(kart.visualUp);
