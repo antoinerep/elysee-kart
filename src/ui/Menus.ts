@@ -3,6 +3,7 @@
  * → sélection du circuit (registre ; non livrés = « Bientôt », grisés) + difficulté (Détente 50cc / Campagne 100cc / Présidentielle 150cc / Élysée 200cc) + tours → course.
  * Navigation : clavier (flèches / Entrée / Échap), souris, manette (via Input.nextMenuAction).
  */
+import { variantTrackId } from '../track/variants/ids';
 import type { CharacterDef, Difficulty, FallMode, TeamChoice, TrackVariantId } from '../core/types';
 import { FALL_MODES, loadFallMode, saveFallMode } from '../core/fallMode';
 import { RELAIS_LAP_CHOICES, RELAIS_LAPS_DEFAULT } from '../physics/tuning';
@@ -852,6 +853,12 @@ export class Menus {
       characterId2: this.twoPicks && this.p1Char >= 0 ? this.characters[Math.min(this.charSel, this.characters.length - 1)].id : undefined,
       ...(this.twoPicks && this.p1Char >= 0 ? { characterId: this.characters[this.p1Char].id } : {}),
     };
+  }
+
+  /** Circuit que « lancer » ferait courir, variante comprise ; null hors choix ferme (« Surprise », circuit indisponible). */
+  get trackChoice(): string | null {
+    const tr = this.tracks[this.trackSel];
+    return tr?.available && !this.unfit(tr.id) ? variantTrackId(tr.id, this.variantOf(tr)) : null;
   }
 
   /** Joueurs locaux sélectionnés au titre (1 ou 2). */

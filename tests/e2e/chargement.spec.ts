@@ -159,6 +159,44 @@ test.describe('écran de chargement', () => {
     expect(w.errors).toEqual([]);
   });
 
+  test('écran du circuit au téléphone : ville choisie construite d’avance, une seule en mémoire, puis bon départ', async ({ page }) => {
+    test.setTimeout(120_000);
+    const w = watch(page);
+    await open(page);
+    const card = async (id: string): Promise<void> => {
+      const i = await page.evaluate((k) => (window.__game!.game.menus as unknown as { tracks: { id: string }[] }).tracks.findIndex((x) => x.id === k), id);
+      await page.locator('.track-card').nth(i).click();
+    };
+    const ahead = (id: string): Promise<unknown> => page.waitForFunction((k) => window.__game!.game.ahead.value !== null && window.__game!.game.ahead.id === k, id, { timeout: 20_000 });
+    const toTracks = (): Promise<void> => page.evaluate(() => (window.__game!.game.menus.show('character'), window.__game!.game.menus.show('track')));
+    await toTracks();
+    await card('paris');
+    await ahead('paris');
+    await card('lyon');
+    await ahead('lyon');
+    expect(await page.evaluate(() => window.__game!.game.mode)).toBe('menu'); // choisir ne lance rien
+    expect(await kept(page)).toEqual([1, 'lyon']);
+    await page.evaluate(() => window.__game!.game.menus.selectVariant('mirror'));
+    await page.evaluate(() => (window.__game!.game.menus as unknown as { launch(): void }).launch()); // variante changée au dernier moment
+    await settled(page, 'lyon:mirror');
+    expect(await kept(page)).toEqual([1, null]);
+    // Course suivante : la ville affichée derrière le menu est libérée avant de construire l'autre.
+    await page.evaluate(() => window.__game!.game.toMenu());
+    await toTracks();
+    await card('paris');
+    await ahead('paris');
+    expect(await kept(page)).toEqual([1, 'paris']);
+    expect(await page.evaluate(() => window.__game!.game.trackId)).toBe('test');
+    await page.evaluate(() => window.__game!.game.menus.show('title'));
+    await expect.poll(() => kept(page)).toEqual([1, null]);
+    await toTracks();
+    await ahead('paris');
+    await page.locator('.go-btn:not(.gp-go)').click();
+    await settled(page, 'paris');
+    expect(await kept(page)).toEqual([1, null]);
+    expect(w.errors).toEqual([]);
+  });
+
   test('salon sur téléphone : rien n’est construit d’avance (deux circuits en mémoire feraient recharger la page)', async ({ page }) => {
     await open(page, '&nosw=1&net=loopback&mobile=1');
     await page.evaluate(async () => {

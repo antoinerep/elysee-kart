@@ -95,6 +95,7 @@ import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
 import { TrackAhead, runSteps, type Steps } from './TrackAhead';
 import { LoadingScreen } from '../ui/LoadingScreen';
+import { AHEAD_IDLE_S, aheadMove, savesData, type AheadView } from './menuAhead';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
 import { SpeedLines, boostLevel } from '../fx/SpeedLines';
 import { warmupShaders, warmupShadersAsync } from '../render/warmup';
@@ -203,8 +204,6 @@ const workshopChunk = lazy(() => import('../ui/Workshop'));
 const backupChunk = lazy(() => import('../ui/BackupPanel'));
 /** Une ville survolée dans la liste n'est téléchargée que si la sélection s'y arrête (ms). */
 const CITY_PREFETCH_MS = 350;
-/** Salon en ligne : le circuit est construit d'avance après ce délai sans action (s) — la construction bloque la page. */
-const AHEAD_IDLE_S = 1.5;
 /** Attente prévue (ms) à partir de laquelle un départ montre l'écran de chargement ; en dessous, il est immédiat. */
 const LOADING_MIN_MS = 300;
 /** Écran de chargement : images attendues au plus avant de découvrir la course (téléphone en portrait : rien n'est dessiné). */
@@ -750,7 +749,7 @@ export class Game {
     this.track = this.loadTrack('test');
     this.scene.add(this.track.root);
     this.applyEnvironment();
-    this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
+    this.buildDemo();
 
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -844,7 +843,7 @@ export class Game {
 
   /** Précharge une ville probable (choisie dans la liste, prochaine manche…). */
   prefetchCity(id: string): void {
-    this.gate.prefetch(this.cityOf(id));
+    if (!savesData()) this.gate.prefetch(this.cityOf(id));
   }
 
   /** Salon en ligne : circuit probable, construit dès que l'écran est immobile ; null : plus rien d'avance. */
@@ -867,6 +866,55 @@ export class Game {
       this.ahead.step();
     } catch (err) {
       this.planned = null; // le départ réessaiera et montrera l'erreur
+      console.warn('Circuit non construit d’avance', err);
+    }
+  }
+
+  private readonly aheadView: AheadView = {
+    screen: null,
+    idle: 0,
+    busy: false,
+    choice: () => {
+      const id = this.menus.trackChoice;
+      return id !== null && this.cityReady(id) ? this.trackKey(id) : null;
+    },
+    built: (key) => this.isBuilt(key),
+    failed: null,
+    crowded: false,
+  };
+
+  /** Hors ligne : construit la ville choisie pendant que le joueur règle sa course (`menuAhead.ts`), une au plus. */
+  private buildChoice(): void {
+    if (this.instantStart || this.planned !== null || this.loading.open) return;
+    const v = this.aheadView;
+    v.screen = this.menus.screen;
+    v.idle = this.loop.idle;
+    v.busy = this.loop.covered || this.gate.waiting || this.gate.open;
+    v.crowded = shouldUseMobile() && this.trackId !== TEST_TRACK;
+    const move = aheadMove(v);
+    if (move === 'wait') return;
+    if (move === 'drop') {
+      v.failed = null;
+      this.ahead.want(null);
+      return;
+    }
+    if (move === 'clear') {
+      // Une seule ville en mémoire : la démo passe sur le circuit d'essai, `setTrack` libère l'ancienne.
+      this.ahead.want(null);
+      this.setTrack(TEST_TRACK);
+      this.buildDemo();
+      return;
+    }
+    const key = v.choice();
+    this.ahead.want(key);
+    try {
+      if (!this.ahead.step() || !this.ahead.value) return;
+      // Shaders du circuit : le pilote graphique les lie en parallèle pendant que le joueur finit ses réglages.
+      const { root } = this.ahead.value;
+      optimizeRenderPasses(root);
+      this.renderer.compile(root, this.cameraRig.camera, this.scene);
+    } catch (err) {
+      v.failed = key;
       console.warn('Circuit non construit d’avance', err);
     }
   }
@@ -1257,6 +1305,11 @@ export class Game {
     this.split.scaleLods(next.root, (this.split.layout === 'none' ? 1 : SPLIT_LOD_SCALE) * this.lodQuality);
   }
 
+  /** Course de démonstration derrière les menus. */
+  private buildDemo(): void {
+    this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
+  }
+
   /** (Re)crée la course et ses visuels. */
   /**
    * Vol plané : abonne un consommateur aux événements `open`, `close`, `land`, `ring`, `crash` de tous les karts
@@ -1478,6 +1531,7 @@ export class Game {
     const conj = o.mode === 'conjugaison' ? { level: o.level ?? 'ce2' } : undefined;
     if (conj) o = { ...o, players: 1, difficulty: o.difficulty ?? CONJ_DIFFICULTY[conj.level] };
     if (o.trackId) this.setTrack(variantTrackId(o.trackId, o.variant));
+    this.ahead.want(null); // ville déjà en mémoire : celle préparée d'avance pour un autre choix ne sert plus
     const p1 = o.characterId ?? 'philippe';
     const duo = (o.players ?? 1) >= 2;
     const p2 = duo && !relais ? (o.characterId2 && o.characterId2 !== p1 ? o.characterId2 : CHARACTERS.find((c) => drawable(c) && c.id !== p1)?.id) : undefined;
@@ -1965,7 +2019,7 @@ export class Game {
     this.minimap.setRaceActive(false);
     this.localPlayers = 1;
     this.input.setPlayerCount(1);
-    this.buildRace({ playerCharacterId: 'philippe', difficulty: '100cc', demo: true, skipCountdown: true, seed: 42 });
+    this.buildDemo();
     this.menus.show('character');
     if (fromGp) this.gp.openMenu(); // sortie d'un Grand Prix → écran « Grand Prix » (trophées, reprise)
     this.input.clearEdges();
@@ -2475,6 +2529,7 @@ export class Game {
     if (photoPressed && this.mode === 'race' && !this.gp.overlayOpen && this.openPhoto()) return;
 
     const plan = this.updatePlan();
+    if (this.mode === 'menu') this.buildChoice();
     // Menus : démo recouverte par un panneau ou laissée sans action → figée, son image reste à l'écran.
     if (this.mode === 'menu' && !plan.demo) {
       this.updateAudio(dt, false);

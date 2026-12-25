@@ -817,12 +817,25 @@ Mémoire, téléphone simulé, un passage, en Mo (tas + tampons + canvas) :
 Le salon garde deux circuits, le pic qui existait déjà un instant à chaque départ ; il dure maintenant tant que le salon attend.
 
 ## Écarté
-- Circuit d'avance dans les menus hors ligne : `createTrack` est d'un bloc (1,2 à 2,2 s au téléphone), la démo se figerait et les appuis
-  attendraient.
 - Garder karts et visages d'une course à l'autre : 78 ms sur environ 2 300, contre la mémoire rendue par « Images gardées hors circuits ».
 
 ## À suivre
-- Découper `createTrack` en étapes (`function*`, un `yield` entre les groupes de décor, dans `src/track/`) : c'est ce qui permettrait le circuit
-  d'avance hors ligne. `Game.buildSteps` déroule déjà un générateur ; il suffirait d'un `yield*`. À vérifier alors : les vecteurs temporaires
+- Découper `createTrack` en étapes (`function*`, un `yield` entre les groupes de décor, dans `src/track/`) : c'est ce qui supprimerait le blocage
+  du menu ci-dessous. `Game.buildSteps` déroule déjà un générateur ; il suffirait d'un `yield*`. À vérifier alors : les vecteurs temporaires
   et textures partagées des modules, puisque la démo tournerait entre deux étapes.
 - Vrai téléphone et Safari : non mesurés. Le ralentissement de Chrome ne touche pas la compilation des shaders, sans doute plus longue en vrai.
+
+## Hors ligne : ville construite sur l'écran du circuit (25/12/2026)
+D'abord écarté parce que `createTrack` est d'un bloc ; retenu après 1,5 s sans action (`core/menuAhead.ts`), et les shaders du circuit sont
+lancés à la suite (`renderer.compile`, sans attente). Téléphone simulé (844×390, processeur ralenti 4 fois, 10 Mbit/s), Chrome sans fenêtre,
+de l'appui sur « lancer » à la première image, en ms. Médianes de 3, deux séries alternées avant / après, machine chargée (5 à 13).
+
+| | Avant | Après, 5 s passées sur l'écran | Blocage du menu, une fois par choix |
+|---|---|---|---|
+| Paris | 4 246 / 2 519 | 724 / 1 061 | 1 362 / 1 700 |
+| Caventou | 3 420 / 3 980 | 751 / 1 493 | 1 976 / 3 516 |
+| Lyon | 2 810 / 2 979 | 792 / 1 055 | 1 379 / 2 233 |
+
+- Départ avant 1,5 s : aucun gain. Appui pendant la construction : il attend la fin du bloc, sans écran de chargement ; durée totale voisine d'avant.
+- Autre ville après une course (téléphone) : un blocage de plus, 0,3 à 0,4 s, le temps de libérer la ville affichée.
+- Téléchargement (0,11 à 0,14 s, déjà lancé à la sélection), envoi au GPU et audio : négligeables.

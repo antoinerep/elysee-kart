@@ -100,7 +100,7 @@ export class Activity {
     const opts = { capture: true, passive: true } as const;
     for (const e of ['keydown', 'pointerdown', 'pointerup', 'click', 'wheel', 'touchstart']) target.addEventListener(e, act, opts);
     // Un simple survol prouve une présence, mais ne change rien à la 3D.
-    target.addEventListener('pointermove', () => (this.lastInput = this.now()), opts);
+    for (const e of ['pointermove', 'touchmove']) target.addEventListener(e, () => (this.lastInput = this.now()), opts); // défilement au doigt : `touchmove` seul
     for (const e of ['resize', 'pageshow', 'focus']) target.addEventListener(e, () => this.wake(), opts);
   }
 
