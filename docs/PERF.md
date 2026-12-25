@@ -781,7 +781,7 @@ modèles et visages 78, objets 49. Le circuit n'a pas de point chaud : décor 68
   blocage). Affiché si l'attente prévue dépasse 300 ms (`LOADING_MIN_MS`), d'après les durées mesurées sur l'appareil ; avant toute
   mesure, il est affiché. Échap y renonce avant la mise en place des pilotes, sauf en Grand Prix.
 - **Shaders compilés sans bloquer** (`warmupShadersAsync`) : hors ligne, derrière l'écran. La course ne calcule et ne dessine rien avant la fin.
-- **Circuit d'avance au salon en ligne** (`TrackAhead`, `Game.planTrack`) : construit après 1,5 s sans action (`AHEAD_IDLE_S`), quand
+- **Circuit d'avance au salon en ligne** (`TrackAhead`, `Game.planTrack`) : construit après 0,6 s sans action (`AHEAD_IDLE_S`), quand
   l'image est fixe ; un seul, libéré si le choix change ou si le salon ferme ; ensuite, plus aucun travail.
 - **En ligne** : l'hôte construit son circuit *avant* de fixer l'heure du départ (`NetSession.begin`). Auparavant ce temps était pris sur les
   2 s de `NET_START_DELAY` : hôte lent, ordre reçu en retard par tous. L'invité sans circuit d'avance le construit à la réception du départ,
@@ -820,25 +820,36 @@ Le salon garde deux circuits, le pic qui existait déjà un instant à chaque d�
 - Garder karts et visages d'une course à l'autre : 78 ms sur environ 2 300, contre la mémoire rendue par « Images gardées hors circuits ».
 
 ## À suivre
-- Découper `createTrack` en étapes (`function*`, un `yield` entre les groupes de décor, dans `src/track/`) : c'est ce qui supprimerait le blocage
-  du menu ci-dessous. `Game.buildSteps` déroule déjà un générateur ; il suffirait d'un `yield*`. À vérifier alors : les vecteurs temporaires
-  et textures partagées des modules, puisque la démo tournerait entre deux étapes.
 - Vrai téléphone et Safari : non mesurés. Le ralentissement de Chrome ne touche pas la compilation des shaders, sans doute plus longue en vrai.
 
 ## Hors ligne : ville construite sur l'écran du circuit (25/12/2026)
-D'abord écarté parce que `createTrack` est d'un bloc ; retenu après 1,5 s sans action (`core/menuAhead.ts`), et les shaders du circuit sont
-lancés à la suite (`renderer.compile`, sans attente). Téléphone simulé (844×390, processeur ralenti 4 fois, 10 Mbit/s), Chrome sans fenêtre,
-de l'appui sur « lancer » à la première image, en ms. Médianes de 3, deux séries alternées avant / après, machine chargée (5 à 13).
+La ville choisie se construit par étapes après 0,6 s sans action (`core/menuAhead.ts`), pendant que le joueur règle sa course, puis ses
+shaders sont lancés, un matériau par image. Téléphone simulé (844×390, processeur ralenti 4 fois, 10 Mbit/s), Chrome sans fenêtre, après 5 s
+sur l'écran, en ms. « Avant » : la même préparation, mais d'un seul bloc. Médianes de 3, deux séries alternées, charge de la machine 5 à 10.
 
-| | Avant | Après, 5 s passées sur l'écran | Blocage du menu, une fois par choix |
-|---|---|---|---|
-| Paris | 4 246 / 2 519 | 724 / 1 061 | 1 362 / 1 700 |
-| Caventou | 3 420 / 3 980 | 751 / 1 493 | 1 976 / 3 516 |
-| Lyon | 2 810 / 2 979 | 792 / 1 055 | 1 379 / 2 233 |
+| | Départ, avant | Départ, après | Plus long blocage du menu, avant | Après |
+|---|---|---|---|---|
+| Paris | 864 / 811 | 725 / 883 | 1 249 / 1 296 | 111 / 132 |
+| Caventou | 817 / 717 | 756 / 804 | 1 981 / 1 876 | 91 / 90 |
+| Lyon | 754 / 802 | 852 / 805 | 1 419 / 1 434 | 84 / 102 |
 
-- Départ avant 1,5 s : aucun gain. Appui pendant la construction : il attend la fin du bloc, sans écran de chargement ; durée totale voisine d'avant.
-- Autre ville après une course (téléphone) : un blocage de plus, 0,3 à 0,4 s, le temps de libérer la ville affichée.
-- Téléchargement (0,11 à 0,14 s, déjà lancé à la sélection), envoi au GPU et audio : négligeables.
+Sans aucune préparation, le départ prenait 2,5 à 4,2 s. Un seul passage pour les autres, après : Stadtpark 122 (2 591 avant), Monistrol 119,
+Berlin 114, Rome 108 (1 624 avant), Hambourg 104, Londres 103, Bruxelles 99, Repas 98, Marseille 95, Venise 93, Chambre 93, Lille 81 ; départ de 0,7 à 1,0 s.
+- **Marches du pouvoir** : pas encore découpée, donc plus préparée d'avance ; son départ passe de 0,8 à 1,3 s, sans blocage du menu (329 avant).
+- Prête 1,2 à 4,6 s après le choix. Appui avant la fin : l'écran de chargement s'affiche et la construction se termine (2,0 à 2,2 s contre 2,3).
+- Autre ville après une course (téléphone) : la démo passe sur le circuit d'essai en trois images, 190 ms au pire (380 d'un bloc).
+- Morceaux restés entiers, 80 à 130 ms : route et murs (`buildTrack`), arbres et réverbères versés dans le décor de Paris (`bakeInstances`),
+  atlas de textures peints au canvas. Retour au menu après une course : 0,2 à 0,3 s, inchangé.
+
+### Construction par étapes (`core/steps.ts`)
+- Une ville exporte `trackSteps` (générateur) et `createTrack`, qui le déroule d'une traite : tests, jeu en ligne et départ immédiat n'ont pas changé.
+  `TrackEntry.steps` est null pour une ville sans `trackSteps` : elle n'est jamais préparée d'avance.
+- Outils communs découpés : `weldSteps`, `coordSteps`, `filterSteps`, `fillSteps`, `hintSteps`, `lightenMeshes`, `Mass.buildBySize`. Appelé
+  sans `yield*`, un générateur ne fait rien, et le compilateur ne le dit pas.
+- `TrackAhead.step(12)` enchaîne les étapes pendant 12 ms, puis rend la main : le blocage est celui de la plus longue étape.
+- Un vecteur temporaire de module ne garde rien d'un côté à l'autre d'un `yield` : une autre construction peut l'avoir changé (c'était le cas de la
+  tour Eiffel). `tests/unit/track-steps.test.ts` croise deux constructions pendant qu'une démo tourne et compare tous les sommets.
+- Pas de `Worker` : un circuit contient des fonctions, des objets three.js et des shaders retouchés, qui ne passent pas d'un fil à l'autre.
 
 # Mêlées à plusieurs karts (25/12/2026)
 
