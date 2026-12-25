@@ -1391,6 +1391,22 @@ Référence : `docs/SHORTCUTS.md` (méthode, essais, décisions des bots). Mesur
 
 **Fiches manquantes** : Marseille, Bruxelles, Londres et Venise sont publiés sans fiche ici. En attendant, la référence est l'en-tête de `src/track/cities/<id>.ts`.
 
+### 7.0.2 Raccourcis fous (La Chambre, Berlin, Lyon)
+
+Couloir hors piste, ligne de 2,6 m (`HARD_LINE_HALF` 1,3), gain visé 2,5 à 3,5 s, perte visée 4,5 à 6,5 s (150cc). Entrée : panneau jaune « ! » 40 m avant, deux mâts rayés. Code : `src/track/hardShortcut.ts` (physique), `hardShortcutLook.ts` (décor), `src/core/hardShortcuts.ts` (issue).
+
+| Circuit | Lieu | Raté | Geste | Gain / perte mesurés (150cc) |
+|---|---|---|---|---|
+| La Chambre | pied du demi-tour du tapis | slime (piège) | freiner, suivre la règle courbe | 3,25 s / 4,8 s |
+| Berlin | parc, avant le rond-point de la colonne | mare (piège) | sentier en S, sans freiner trop | 3,0 s / 5,1 à 5,5 s |
+| Lyon | place, sortie du pont | fouille (trou de 28 m) | relâcher un mini-turbo avant le tremplin (orange en 50cc) | 3,3 s / 5,3 s |
+
+- **Piège** : plus de `HARD_TRAP_GRACE` 0,1 s hors de la ligne, au sol ⇒ vitesse plafonnée à `HARD_TRAP_SPEED` 20 % pendant `HARD_TRAP_TIME` 1,5 s, puis retour (`HARD_TRAP_RETURN` 1,2 s). L'étoile protège. `HARD_TRAP_THROUGH` = true : on traverse au ralenti, sans retour.
+- **Trou** : tremplin de la largeur de la ligne (`HARD_RAMP_LENGTH` 5 m, `HARD_RAMP_HEIGHT` 0,8 m, élan `HARD_RAMP_UP` 11 m/s, divisé par la cylindrée), vide de `HARD_HOLE_DEPTH` 6 m, retour en `HARD_HOLE_TIME` 1,8 s.
+- **Retour** `HARD_RETURN_BACK` 25 m avant l'entrée (30 m à La Chambre) ; les portes prises pendant un essai raté sont rendues. Au-delà de `HARD_MAX_TIME` 3 s + longueur / `HARD_SLOWEST` 18 m/s dans le couloir : raté.
+- **Fermé** (barrières aux deux bouts, piste identique à celle sans raccourci) : en ligne (`HARD_ONLINE` false), tutoriel, conjugaison, épreuves à règles propres, conduite aidée.
+- **Bots** (`aiTuning.ts`) : essai `BOT_HARD_CHANCE` 0 / 1 / 5 / 12 % par passage (50cc → Élysée), dont ratés `BOT_HARD_FAIL` – / 40 / 30 / 25 % ; un seul à la fois ; jamais le premier au dernier tour ; au-dessus d'un trou, renonce sans mini-turbo.
+
 ### 7.1 Circuit de test (M1)
 
 Longueur cible **≈ 950 m** ; un bon tour ≈ 38 s. Séquence, dans le sens de la course :
