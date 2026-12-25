@@ -80,6 +80,19 @@ export const SECRET = {
   half: 3.6,
 } as const;
 
+/** Distance d'un point à l'axe du raccourci. */
+export function secretDistance(x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i <= 60; i++) {
+    const [u, v] = [i / 60, 1 - i / 60];
+    const [a, b, c, d] = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
+    const px = a * SECRET.from[0] + b * SECRET.c1[0] + c * SECRET.c2[0] + d * SECRET.to[0];
+    const pz = a * SECRET.from[1] + b * SECRET.c1[1] + c * SECRET.c2[1] + d * SECRET.to[1];
+    best = Math.min(best, Math.hypot(px - x, pz - z));
+  }
+  return best;
+}
+
 /** Arc de cercle (degrés, x = cx + r·cos, z = cz + r·sin), extrémités comprises. */
 function arc(cx: number, cz: number, r: number, a0: number, a1: number, n: number, y: (u: number) => number): P3[] {
   const out: P3[] = [];

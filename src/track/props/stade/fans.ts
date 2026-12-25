@@ -9,7 +9,7 @@ import { createToonMaterial, mulberry32 } from '../../TrackBuilder';
 import type { Steps } from '../../../core/steps';
 import { blocks, clubAt, HIGH_ROWS, LOW_ROWS, rowD, rowY, type Site } from './bowl';
 import { CLUBS, seenFrom, type Side } from './kit';
-import { EXIT_X, LID, PIT_Y, ringPoints } from './layout';
+import { EXIT_X, LID, PIT_Y, ringPoints, SECRET, secretDistance } from './layout';
 
 interface Fan {
   readonly x: number;
@@ -184,7 +184,7 @@ export function* fanSteps(site: Site): Steps<Crowds> {
       sp.frameAt(s, q, t, r);
       const lat = side * (12.2 + rand() * 1.6);
       const [x, z] = [q.x + r.x * lat, q.z + r.z * lat];
-      if (Math.abs(site.road(x, z).lat) < 11.9 || Math.hypot(x + 47.1, z - 333) < 17) continue;
+      if (Math.abs(site.road(x, z).lat) < 11.9 || Math.hypot(x + 47.1, z - 333) < 17 || secretDistance(x, z) < SECRET.half + 1.6) continue;
       near[2].push({ x, y: -0.1, z, yaw: Math.atan2(-r.x * side, -r.z * side), u: s / 400, club: s % 60 < 30 ? 0 : 1 });
     }
   for (let i = 0; i < 64; i++) near[2].push({ x: 21 - (i % 32) * 1.5, y: -0.1, z: 193 + (i >= 32 ? 4 : 0) + rand() * 0.5, yaw: Math.PI + (rand() - 0.5), u: i / 300, club: i % 32 < 16 ? 0 : 1 });

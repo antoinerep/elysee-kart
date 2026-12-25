@@ -10,7 +10,7 @@ import type { Difficulty } from '../../src/core/types';
 import type { Kart } from '../../src/physics/Kart';
 import { FIXED_DT } from '../../src/physics/tuning';
 import { createTrack, meta } from '../../src/track/cities/stade';
-import { LAWN_LIFT, lawnUp, LID, LID_THICK, PIT_Y, roofOpen, SHOW, WALL_HALF_WIDTH } from '../../src/track/props/stade/layout';
+import { LAWN_LIFT, lawnUp, LID, LID_THICK, PIT_Y, roofOpen, SECRET, secretDistance, SHOW, WALL_HALF_WIDTH } from '../../src/track/props/stade/layout';
 import { JACKS } from '../../src/track/props/stade/show';
 import { BOARD, boardState, SIGNS } from '../../src/track/props/stade/signs';
 import { measureShortcut } from './helpers/shortcutGain';
@@ -76,6 +76,25 @@ describe('Le Grand Stade — circuit', { timeout: 120_000 }, () => {
     expect(m.gain).toBeLessThan(1.9);
     expect(m.cut.wallHits).toBe(0);
     expect(m.gates.passed).toBe(m.gates.expected);
+  });
+
+  it('le couloir de la friterie est vide : ni décor ni public à hauteur de kart', () => {
+    const [p, m, q] = [new THREE.Vector3(), new THREE.Matrix4(), new THREE.Matrix4()];
+    const inside = new Set<string>();
+    track.root.updateMatrixWorld(true);
+    track.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.name.startsWith('stade:') || /ciel|confettis/.test(o.name)) return;
+      const pos = o.geometry.getAttribute('position');
+      for (let k = 0; k < (o instanceof THREE.InstancedMesh ? o.count : 1); k++) {
+        m.copy(o.matrixWorld);
+        if (o instanceof THREE.InstancedMesh) m.multiply((o.getMatrixAt(k, q), q));
+        for (let i = 0; i < pos.count; i++) {
+          p.fromBufferAttribute(pos, i).applyMatrix4(m);
+          if (p.y > 0.35 && p.y < 3.6 && p.z > 303 && p.x < -14 && secretDistance(p.x, p.z) < SECRET.half) inside.add(`${o.name} ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
+        }
+      }
+    });
+    expect([...inside]).toEqual([]);
   });
 
   it('moins de 70 maillages', () => {

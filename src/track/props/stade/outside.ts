@@ -121,7 +121,7 @@ function* villageSteps(p: Part, site: Site): Steps<void> {
   });
   yield;
   slipper(p, frame(62, 0, 334, -2.1, 2.1));
-  moustache(p, V(-50, 0, 334), 2.4);
+  moustache(p, V(8, 0, 286), 2.4);
   // étals rayés le long de la piste, dos au vide
   let k = 0;
   for (const [x, z, lat] of [[-60, 294, 17], [-73, 330, 17.5], [-58, 368, 17.5], [-24, 372, 17], [6, 372, 17], [34, 372, 17], [76, 368, 17.5], [90, 345, 17.5], [80, 298, 17.5], [48, 288, 17.5], [-29, 230, -17], [-34, 252, -17], [-30, 238, 17]] as const) {
