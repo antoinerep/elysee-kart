@@ -13,6 +13,7 @@ import viteConfig from './vite.config';
 const WEIGHTS: Readonly<Record<string, number>> = {
   'ai-marches': 72,
   'conjugaison-piste': 72,
+  'signatures-net': 60,
   'track-marches': 60,
   'bots-pack': 59,
   'ai-bench': 58,
