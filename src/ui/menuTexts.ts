@@ -1,11 +1,13 @@
 /** Textes de l'écran titre et de ses sous-menus, regroupés pour la traduction. */
+import { version } from '../../package.json';
 import { keyLabel } from '../core/keyBindings';
 import { LANG_NAMES, getLang, t } from '../i18n';
 import { RELAIS_TEXTS } from './relaisTexts';
 import { CONJ_TEXTS } from '../conjugaison/texts';
 
 export const GAME_TITLE = 'Élysée Kart';
-export const GAME_VERSION_LABEL = 'v0.10';
+/** « v0.11 » : lu dans `package.json`, pour ne jamais oublier l'écran titre à une nouvelle version. */
+export const GAME_VERSION_LABEL = `v${version.split('.').slice(0, 2).join('.')}`;
 export const GAME_SUBTITLE = t('title.subtitle');
 export const BACK_LABEL = t('ui.backArrow');
 
