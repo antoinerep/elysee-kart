@@ -142,6 +142,7 @@ export default {
   'variant.oldtimer': 'Oldtimerrennen',
   'variant.sardine': 'Die Riesensardine',
   'variant.antique': 'Altes Rom',
+  'variant.dessert': 'Zeit fürs Dessert',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',

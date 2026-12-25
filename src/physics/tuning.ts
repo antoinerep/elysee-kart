@@ -1053,6 +1053,16 @@ export const CORONATION_TEA_HALF_LENGTH = 4.2;
 export const CORONATION_TEA_HALF_WIDTH = 2.5;
 export const CORONATION_TEA_GRIP = 0.5;
 export const CORONATION_TEA_SPEED = 0.9;
+/**
+ * Repas présidentiel, le dessert : flaques de chantilly fixes sur la nappe, à la place des taches de vin et de sauce (mêmes effets
+ * qu'elles : `REPAS_STAIN_GRIP`, `REPAS_STAIN_SPEED`). Ellipse : demi-longueur le long de la piste, demi-largeur (m) ; décalage de son
+ * centre par rapport à l'axe (m) : il reste toujours plus de la moitié de la chaussée. Adhérence, vmax.
+ */
+export const DESSERT_CREAM_HALF_LENGTH = 5;
+export const DESSERT_CREAM_HALF_WIDTH = 3;
+export const DESSERT_CREAM_LATERAL = 4.7;
+export const DESSERT_CREAM_GRIP = 0.62;
+export const DESSERT_CREAM_SPEED = 0.93;
 
 // ===========================================================================
 // WRONG_WAY_* — Détection du sens inverse (src/core/wrongWay.ts, DESIGN §6)
