@@ -172,6 +172,8 @@ export interface StartRaceOptions {
   /** Circuit à règle de chute : retour au départ ou au drapeau (défaut : selon la cylindrée). */
   fall?: FallMode;
   botSpeedMult?: number;
+  /** Message court affiché au départ (circuit et mode tirés par la carte « Surprise »). */
+  announce?: string;
 }
 
 /** Joueur local (debug / tests : `__game.players`). */
@@ -538,7 +540,7 @@ export class Game {
     this.minimap.hazards = deps.hazards ?? null;
     this.menus = new Menus(hudRoot, CHARACTERS, deps.tracks);
     this.menus.canRead = () => this.audio.voice.canReadFrench;
-    this.menus.onStart = (sel) => this.startRace({ ...sel, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
+    this.menus.onStart = (sel, announce) => this.startRace({ ...sel, announce, timeTrial: sel.timeTrial ? { ghost: sel.ghost } : undefined, skipCountdown: false });
     this.gp = new GrandPrixMode(this, hudRoot, deps.tracks);
     this.menus.onTrackChange = (id) => {
       window.clearTimeout(this.prefetchTimer);
@@ -1505,6 +1507,7 @@ export class Game {
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
     this.announceHiddenMinimap();
+    if (o.announce) this.hud.toast(o.announce);
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);

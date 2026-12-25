@@ -245,6 +245,9 @@ export default {
   'pause.touch': 'Tippe auf „Fortsetzen“, um weiterzufahren',
   'menu.veryHard': 'Sehr schwer',
   'menu.raceOnly': 'Nur im Einzelrennen',
+  'menu.surprise': 'Über\u00adraschung', // coupure permise sur la carte étroite du téléphone
+  'menu.surpriseNote': 'Eine zufällige Strecke, ein zufälliges Fest',
+  'menu.surpriseDrawn': 'Überraschung: {city} · {mode}',
   'menu.fall': 'Bei einem Sturz',
   'menu.fallStart': 'Zurück zum Start',
   'menu.fallFlag': 'Zurück zur letzten Flagge',

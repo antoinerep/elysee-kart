@@ -330,6 +330,8 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 
 **Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
 
+**Carte « Surprise »** (dernière de la grille). Elle se choisit comme une ville ; « Un circuit et une fête au hasard » remplace alors la variante, tours et difficulté restent réglables. « Lancer la course » tire un circuit (chances égales), puis un de ses modes (chances égales, Normal et Miroir compris), jamais deux fois de suite le même couple dans la session. Sont exclus le circuit d'essai, Les Marches du pouvoir (trop dures pour être imposées ; `SURPRISE_EXCLUDED`, `src/ui/surprise.ts`) et les circuits grisés par le mode de jeu. Le tirage est affiché au départ ; « Recommencer » et « Rejouer » gardent le même, et les records vont au vrai circuit. Les modes viennent du registre : une nouvelle variante entre d'elle-même dans le tirage.
+
 **Choix du pilote.** Portraits sur la couleur du kart, nom de famille, fiche fixe, réouverture sur le dernier pilote, dans son onglet. Deux onglets, un seul niveau de tri (demande du PO, 2026-12-23) :
 
 | Onglet | Pilotes |
