@@ -43,6 +43,7 @@ import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState 
 import { PackController } from '../ai/packControl';
 import { defaultFallMode } from './fallMode';
 import { FallDirector } from './falls';
+import { HardShortcutDirector } from './hardShortcuts';
 import { FusionHitch } from './fusion';
 import { BOT_PACK_GAP_SPEED_FRAC } from '../ai/aiTuning';
 import { playerTag } from '../i18n/names';
@@ -115,6 +116,8 @@ export interface RaceOptions {
   fallMode?: FallMode;
   /** Objet Fusion permis (course hors ligne) ; sans effet en Bataille, Relais, Conjugaison, Coalitions, tutoriel et contre-la-montre. */
   fusion?: boolean;
+  /** Raccourcis fous ouverts (défaut : oui, sauf Bataille, Conjugaison et tutoriel). Le jeu les ferme en ligne et avec une aide à la conduite. */
+  hardShortcuts?: boolean;
   /** Contre-la-montre : chutes toujours strictes, sans limite. */
   timeTrial?: boolean;
 }
@@ -253,6 +256,8 @@ export class RaceManager {
   readonly conjugaison: ConjugaisonMode | null;
   /** Circuit à règle de chute : retours, drapeaux, voile, fermeture (null ailleurs). */
   readonly falls: FallDirector | null;
+  /** Raccourcis fous : ratés, retours, réussites (null : circuit sans, ou fermés). */
+  readonly hard: HardShortcutDirector | null;
   /** Fusion : attelage de deux karts (null si l'objet n'existe pas dans cette course). */
   readonly fusion: FusionHitch | null;
   private readonly drawPass: () => boolean;
@@ -426,6 +431,9 @@ export class RaceManager {
     this.pack = (opts.packControl ?? opts.botSpeedMult === undefined) ? new PackController(total, humans, opts.difficulty) : null;
     this.updateProgress();
     this.updateRanks();
+    const hardOpen = opts.hardShortcuts ?? !(opts.rules || opts.conjugaison || opts.noGamble);
+    for (const h of track.hardShortcuts ?? []) h.setOpen(hardOpen);
+    this.hard = hardOpen && track.hardShortcuts?.length ? new HardShortcutDirector({ track, racers: this.racers, karts: this.karts, emit: (e) => this.onEvent(e) }) : null;
     const noFusion = opts.rules || opts.relais || opts.conjugaison || lineup || opts.noGamble || opts.timeTrial;
     this.fusion =
       opts.fusion && !noFusion
@@ -434,7 +442,7 @@ export class RaceManager {
             racers: this.racers,
             karts: this.karts,
             driven: (id) => this.isHuman(id) && !this.isAutopilot(id),
-            ...(track.fall ? { fallWith: (rear: number, front: number) => this.falls?.follow(rear, front) } : {}),
+            ...(track.fall ? { fallWith: (rear: number, front: number) => this.falls?.follow(rear, front) } : this.hard ? { fallWith: (rear: number, front: number) => this.hard?.follow(rear, front) } : {}),
           })
         : null;
     if (this.fusion) this.ctx.fusion = this.fusion;
@@ -477,6 +485,7 @@ export class RaceManager {
   resetRacer(id: number): void {
     if (this.fusion && id === this.fusion.rear) id = this.fusion.front; // accroché : tout l'attelage est replacé
     if (this.falls) this.falls.request(id);
+    else if (this.hard?.request(id)) return;
     else this.karts[id]?.resetToTrack();
   }
 
@@ -696,6 +705,7 @@ export class RaceManager {
     // Physique
     for (let i = 0; i < this.karts.length; i++) this.karts[i].step(dt, racing ? (this.fusion?.inputOf(i) ?? this.racers[i].input) : NEUTRAL);
     this.falls?.step(dt);
+    this.hard?.step(dt);
     resolveKartCollisions(this.karts);
     resolveObstacleCollisions(this.karts, this.track.movingObstacles);
     if (racing) this.fusion?.step(dt);

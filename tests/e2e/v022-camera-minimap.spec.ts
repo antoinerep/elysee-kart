@@ -15,7 +15,7 @@ async function load(page: Page): Promise<string[]> {
 test.describe('v0.2.2 — caméra & minimap', () => {
   test('la minimap existe en course, se masque avec N, coût < 0,3 ms', async ({ page }) => {
     const errors = await load(page);
-    await page.evaluate(() => localStorage.removeItem('elysee-kart.minimap'));
+    await page.evaluate(() => localStorage.setItem('elysee-kart.minimap', '0')); // ancien réglage « masquée » : ignoré
     await expect(page.locator('canvas.hud-minimap')).toBeHidden();
     await page.evaluate(() => window.__game!.startRace({ characterId: 'merkel', skipCountdown: true }));
     await expect(page.locator('canvas.hud-minimap')).toBeVisible();
@@ -28,8 +28,7 @@ test.describe('v0.2.2 — caméra & minimap', () => {
     await page.screenshot({ path: 'test-results/minimap.png' });
     await page.keyboard.press('KeyN');
     await expect(page.locator('canvas.hud-minimap')).toBeHidden();
-    expect(await page.evaluate(() => localStorage.getItem('elysee-kart.minimap'))).toBe('0');
-    await page.keyboard.press('KeyN');
+    await page.evaluate(() => window.__game!.startRace({ characterId: 'merkel', skipCountdown: true })); // course suivante : de retour
     await expect(page.locator('canvas.hud-minimap')).toBeVisible();
     expect(errors).toEqual([]);
   });

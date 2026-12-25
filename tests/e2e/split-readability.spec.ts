@@ -351,22 +351,4 @@ test.describe('écran partagé : minimap visible sur MacBook (vrai parcours des 
     await page.waitForTimeout(5000);
     await expectMinimapReadable(page, 'vertical', '2560×1080 auto');
   });
-
-  test('minimap masquée à 2 (N) : annoncée au départ, N la réaffiche', async ({ page }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: 1512, height: 982 });
-    await page.addInitScript(() => {
-      if (sessionStorage.getItem('mm-init')) return;
-      sessionStorage.setItem('mm-init', '1');
-      localStorage.setItem('elysee-kart.minimap.split', '0');
-    });
-    await startTwoPlayersFromMenus(page, 'vertical');
-    await expect(page.locator('.hud-toast')).toContainText('touche N');
-    expect((await page.evaluate(() => window.__game!.minimap)).visible).toBe(false);
-    await page.keyboard.press('KeyN');
-    await page.waitForFunction(() => window.__game!.minimap.visible, null, { timeout: 5_000 });
-    expect(await page.evaluate(() => localStorage.getItem('elysee-kart.minimap.split'))).toBe('1');
-    await page.waitForTimeout(1500);
-    await expectMinimapReadable(page, 'vertical', 'après N');
-  });
 });

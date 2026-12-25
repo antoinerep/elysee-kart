@@ -60,7 +60,7 @@ describe('grille de 12 places', () => {
         if (variant !== 'normal') return;
         const spline = (track as unknown as { spline?: TrackSpline }).spline;
         expect(spline).toBeInstanceOf(TrackSpline);
-        // Départ réel à 12 : aucun kart tombé ni replacé dans les 10 premières secondes.
+        // Départ réel à 12 : aucun kart tombé ni replacé dans les 10 premières secondes, sauf un bot qui rate un raccourci fou qu'il a choisi de tenter.
         const race = new RaceManager(new Scene(), track, { playerCharacterId: 'philippe', difficulty: '150cc', demo: true, seed: 5, bots: 11 }, { createBotBrain, createItemSystem });
         let bumps = 0;
         let early = 0;
@@ -71,10 +71,10 @@ describe('grille de 12 places', () => {
           if (race.raceTime > 0 && race.raceTime < 0.6) early += race.racers.filter((r) => r.rouletteTime > 0 || r.item !== null).length;
         }
         expect(early, 'objet au départ').toBe(0);
-        for (const k of race.karts) {
+        race.karts.forEach((k, i) => {
           bumps += k.bumpCount;
-          expect(k.respawnCount, 'replacé').toBe(0);
-        }
+          expect(k.respawnCount, 'replacé').toBe(race.hard?.fails[i] ?? 0);
+        });
         expect(race.karts).toHaveLength(12);
         expect(new Set(race.racers.map((r) => r.rank)).size).toBe(12);
         console.log(`[12 karts] ${e.meta.id} largeur ${(track.roadHalfWidth * 2).toFixed(1)} m, chocs en 10 s : ${bumps}`);

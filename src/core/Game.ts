@@ -14,7 +14,7 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
-import { CAGE_PROTECT_OPACITY, CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
+import { CAGE_PROTECT_OPACITY, CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, HARD_ONLINE, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards, suitcaseCode } from '../items/hazards';
 import { CAGE_ROPE, SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
@@ -98,6 +98,7 @@ import { LoadingScreen } from '../ui/LoadingScreen';
 import { AHEAD_IDLE_S, aheadMove, savesData, type AheadView } from './menuAhead';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
 import { SpeedLines, boostLevel } from '../fx/SpeedLines';
+import { EffectBatch } from '../render/EffectBatch';
 import { warmupShaders, warmupShadersAsync } from '../render/warmup';
 import type { BattleMode } from '../battle/BattleMode';
 import type { ArenaTrack } from '../battle/arena';
@@ -361,6 +362,7 @@ export class Game {
   private calmCheck = 0;
   private kartBatch: KartBatch | null = null;
   private emptyPools: EmptyPools | null = null;
+  private effectBatch: EffectBatch | null = null;
   private tags: (NameTag | null)[] = [];
   private bubbles: SpeechBubble[] = [];
   private prevRanks: number[] = [];
@@ -1110,14 +1112,6 @@ export class Game {
     } else this.renderer.info.autoReset = false;
   }
 
-  /**
-   * Écran partagé : la minimap masquée (touche N, préférence persistée) est annoncée au départ — à 2, l'aide « N »
-   * du HUD solo est masquée et rien d'autre n'indiquerait qu'elle existe (retour PO « pas de minimap à 2 »).
-   */
-  private announceHiddenMinimap(): void {
-    if (this.minimap.isSplit && !this.minimap.preference) this.hud.toast(t('game.mapHidden'));
-  }
-
   /** Grand Prix (podium) : repasse en vue solo plein écran (viewport, HUD, caméra). */
   setSoloView(): void {
     this.localPlayers = 1;
@@ -1435,9 +1429,12 @@ export class Game {
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
     const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
-    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags);
+    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags, this.statusIcons);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
+    this.effectBatch?.dispose();
+    const items = this.scene.getObjectByName('items');
+    this.effectBatch = items ? new EffectBatch(items, this.renderer) : null;
     this.cameraRig.attach(this.race.playerKart);
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
@@ -1552,6 +1549,8 @@ export class Game {
       fusion: true,
       fallMode: o.fall,
       timeTrial: tt !== null,
+      // Fermés dès qu'un joueur local a la conduite aidée : elle le mènerait droit dans le piège.
+      hardShortcuts: conj || o.tutorial || isAssisted(0) || (duo && isAssisted(1)) ? false : undefined,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(duo ? 2 : 1); // relais à deux : une seule vue, deux commandes
@@ -1574,7 +1573,6 @@ export class Game {
     this.hud.showPause(false);
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
-    this.announceHiddenMinimap();
     if (o.announce) this.hud.toast(o.announce);
     this.menus.show(null);
     this.input.clearEdges();
@@ -1684,6 +1682,7 @@ export class Game {
     this.localPlayers = n;
     this.input.setPlayerCount(n);
     this.hud2.showRace(n > 1);
+    opts = { ...opts, hardShortcuts: HARD_ONLINE };
     this.lastRaceOpts = opts;
     this.buildRace(opts);
     this.beginRecords(n, records && !this.race.teams);
@@ -1697,7 +1696,6 @@ export class Game {
     this.hud.hideResults();
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
-    this.announceHiddenMinimap();
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
@@ -2487,7 +2485,7 @@ export class Game {
     if (input.consumeHelp()) this.hud.toggleHelp();
     if (input.consumeMinimap()) {
       this.minimap.toggle();
-      // Préférence persistée : on l'annonce (sinon une minimap masquée par erreur semble « absente »).
+      // Annoncé, sinon une minimap masquée par erreur semble « absente » ; elle revient à la course suivante.
       if (this.mode === 'race') this.hud.toast(this.minimap.preference ? t('game.mapOn') : t('game.mapOff'));
     }
     input.consumeStart();
@@ -2709,7 +2707,7 @@ export class Game {
       m.setPlain(scene);
       if (scene) this.bubbles[i].clear();
       if (tier >= 2 && !splitView) m.setLod(d > FLUID_FACE_DIST ? 2 : 0);
-      if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
+      if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4, i < this.localPlayers);
       const tag = this.tags[i];
       const lift = m.canopy.openness * GLIDE_VISUAL_TAG_LIFT;
       if (tag) {
@@ -2847,6 +2845,7 @@ export class Game {
     const lines = this.mode === 'race' && this.graphics.speedLines;
     this.split.shadowPass = this.shadowPause.apply(this.renderer, this.sun);
     this.emptyPools?.sync();
+    this.effectBatch?.sync(this.renderer, this.scene, this.cameraRig.camera);
     this.gpu.begin();
     if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags, this.speedLines, lines);
     else {
@@ -3000,6 +2999,7 @@ export class Game {
       focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));
     }
     this.emptyPools?.sync();
+    this.effectBatch?.sync(this.renderer, this.scene, this.cameraRig.camera);
     this.renderer.render(this.scene, this.cameraRig.camera);
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;

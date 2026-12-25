@@ -28,10 +28,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
+import { installHardShortcut } from '../hardShortcut';
+import { dressHardShortcut } from '../hardShortcutLook';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { BER, distToPolyline, filterTriangles } from '../props/berlin/kit';
 import { BERLIN, BERLIN_POINTS, SPREE } from '../props/berlin/layout';
-import { GATE_DEPTH, GATE_PIERS, buildBerlinDecor, type BerlinDecor } from '../props/berlin/decor';
+import { GATE_DEPTH, GATE_PIERS, BERLIN_HARD, buildBerlinDecor, type BerlinDecor } from '../props/berlin/decor';
 import type { Nuit89Info } from '../props/berlin/nuit89';
 import { groundKind } from '../props/berlin/ville';
 import { lightenMeshes } from '../props/common/compact';
@@ -362,6 +364,7 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
     track.variant = 'nuit89';
     track.nuit89 = decor.night;
   }
+  dressHardShortcut(track, installHardShortcut(track, BERLIN_HARD), 'berlin');
   finishMeshes(track, decor, (s) => inCobbles(wrapS(s)));
 
   track.features = {

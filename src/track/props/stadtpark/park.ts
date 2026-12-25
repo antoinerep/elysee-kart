@@ -243,7 +243,10 @@ function woods(t: Site): void {
 
 /** Arbres de ville : alignements des rues hors course, jardins et cœurs d'îlot. */
 function gardens(t: Site): void {
-  const put = (x: number, z: number, s: number): void => void t.wood.push({ x, z, yaw: t.rand() * 6.28, s, sy: s * (0.85 + t.rand() * 0.25), color: t.pick(GREENS) });
+  const put = (x: number, z: number, s: number): void => {
+    const tree = { x, z, yaw: t.rand() * 6.28, s, sy: s * (0.85 + t.rand() * 0.25), color: t.pick(GREENS) };
+    if (!inBlock(x, z, 1.5, true)) t.wood.push(tree); // tiré avant le test : la suite du parc reste la même
+  };
   for (const { half, line } of ROAD_LINES)
     for (let i = 0; i + 1 < line.length; i++) {
       const [[ax, az], [bx, bz]] = [line[i], line[i + 1]];

@@ -17,7 +17,7 @@
  * constante par circuit.
  */
 import { Vector3 } from 'three';
-import type { TrackData } from '../core/types';
+import type { HardShortcut, TrackData } from '../core/types';
 import { getTrackSampler } from './trackSampler';
 import { getRacingLine, type RacingLine } from './racingLine';
 import * as A from './aiTuning';
@@ -200,11 +200,51 @@ export function buildRoute(track: TrackData, sc: RouteSource, rl: RacingLine, be
   return { n, xs: sm.xs, zs: sm.zs, cum, curv, length: cum[n - 1], pathFrom: cum[iFrom], pathTo: cum[iTo] };
 }
 
+/** Tracé mesuré (abscisses, courbure) et sa route, prise `before` m avant l'entrée. */
+function measured(track: TrackData, rl: RacingLine, sc: { name: string; entryT: number; exitT: number }, index: number, xs: number[], zs: number[], before: number): BotShortcut {
+  const L = track.length;
+  const n = xs.length;
+  const cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+  const curv = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 2);
+    const b = Math.min(n - 1, i + 2);
+    const c = Math.min(n - 1, b + 2);
+    const a0 = Math.max(0, a - 2);
+    if (b <= a || c <= b || a <= a0) continue;
+    const h1 = Math.atan2(xs[a] - xs[a0], zs[a] - zs[a0]);
+    const h2 = Math.atan2(xs[c] - xs[b], zs[c] - zs[b]);
+    let d = h2 - h1;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const len = Math.max(0.5, cum[c] - cum[a0]) * 0.75;
+    curv[i] = Math.abs(d) / len;
+  }
+  // Latéraux mesurés sur la ligne centrale échantillonnée (la projection du circuit peut être remplacée par
+  // celle d'un couloir de raccourci près de l'entrée).
+  const entryS = (((sc.entryT % 1) + 1) % 1) * L;
+  const exitS = (((sc.exitT % 1) + 1) % 1) * L;
+  const base = {
+    name: sc.name,
+    index,
+    entryS,
+    exitS,
+    entryLat: lateralAt(track, entryS, xs[0], zs[0]),
+    exitLat: lateralAt(track, exitS, xs[n - 1], zs[n - 1]),
+    n,
+    xs: Float64Array.from(xs),
+    zs: Float64Array.from(zs),
+    cum,
+    curv,
+    length: cum[n - 1],
+  };
+  return { ...base, route: buildRoute(track, base, rl, before, A.AI_SHORTCUT_ROUTE_AFTER) };
+}
+
 function build(track: TrackData): BotShortcut[] {
   const out: BotShortcut[] = [];
   const list = track.shortcuts;
   if (!list) return out;
-  const L = track.length;
   const rl = getRacingLine(track);
   for (let index = 0; index < list.length; index++) {
     const sc = list[index];
@@ -224,42 +264,7 @@ function build(track: TrackData): BotShortcut[] {
     const last = sc.path[sc.path.length - 1];
     xs.push(last.x);
     zs.push(last.z);
-    const n = xs.length;
-    const cum = new Float64Array(n);
-    for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
-    const curv = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      const a = Math.max(0, i - 2);
-      const b = Math.min(n - 1, i + 2);
-      const c = Math.min(n - 1, b + 2);
-      const a0 = Math.max(0, a - 2);
-      if (b <= a || c <= b || a <= a0) continue;
-      const h1 = Math.atan2(xs[a] - xs[a0], zs[a] - zs[a0]);
-      const h2 = Math.atan2(xs[c] - xs[b], zs[c] - zs[b]);
-      let d = h2 - h1;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      const len = Math.max(0.5, cum[c] - cum[a0]) * 0.75;
-      curv[i] = Math.abs(d) / len;
-    }
-    // Latéraux mesurés sur la ligne centrale échantillonnée (la projection du circuit peut être remplacée par
-    // celle d'un couloir de raccourci près de l'entrée).
-    const entryS = (((sc.entryT % 1) + 1) % 1) * L;
-    const exitS = (((sc.exitT % 1) + 1) % 1) * L;
-    const base = {
-      name: sc.name,
-      index,
-      entryS,
-      exitS,
-      entryLat: lateralAt(track, entryS, xs[0], zs[0]),
-      exitLat: lateralAt(track, exitS, xs[n - 1], zs[n - 1]),
-      n,
-      xs: Float64Array.from(xs),
-      zs: Float64Array.from(zs),
-      cum,
-      curv,
-      length: cum[n - 1],
-    };
-    out.push({ ...base, route: buildRoute(track, base, rl, A.AI_SHORTCUT_ROUTE_BEFORE, A.AI_SHORTCUT_ROUTE_AFTER) });
+    out.push(measured(track, rl, sc, index, xs, zs, A.AI_SHORTCUT_ROUTE_BEFORE));
   }
   return out;
 }
@@ -273,6 +278,47 @@ export function getBotShortcuts(track: TrackData): BotShortcut[] {
     cache.set(track, s);
   }
   return s;
+}
+
+/** Raccourci fou vu par un bot : la bonne route, et celle d'un raté (décalée hors de la ligne). */
+export interface BotHardShortcut {
+  hard: HardShortcut;
+  good: BotShortcut;
+  bad: BotShortcut;
+  /** La route part à cette distance (m) de l'entrée. */
+  before: number;
+}
+
+const hardCache = new WeakMap<TrackData, BotHardShortcut[]>();
+
+export function getBotHardShortcuts(track: TrackData): BotHardShortcut[] {
+  let out = hardCache.get(track);
+  if (!out) {
+    const rl = getRacingLine(track);
+    out = (track.hardShortcuts ?? []).map((hard, index) => {
+      const before = hard.kind === 'hole' ? A.BOT_HARD_HOLE_BEFORE : A.AI_SHORTCUT_ROUTE_BEFORE;
+      const route = (shift: number): BotShortcut => {
+        const p = hard.path;
+        const xs: number[] = [];
+        const zs: number[] = [];
+        p.forEach((q, i) => {
+          const a = p[Math.max(0, i - 1)];
+          const b = p[Math.min(p.length - 1, i + 1)];
+          const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+          const x = q.x - ((b.z - a.z) / l) * shift;
+          const z = q.z + ((b.x - a.x) / l) * shift;
+          if (i === 0) {
+            xs.push(x);
+            zs.push(z);
+          } else pushSegment(xs, zs, x, z);
+        });
+        return measured(track, rl, hard, index, xs, zs, before);
+      };
+      return { hard, good: route(0), bad: route(A.BOT_HARD_FAIL_SHIFT), before };
+    });
+    hardCache.set(track, out);
+  }
+  return out;
 }
 
 // ───────────────────────────── Rentabilité d'un raccourci ─────────────────────────────

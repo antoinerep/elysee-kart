@@ -789,6 +789,10 @@ export interface ShortcutCorridorSpec {
    * surface 'boost' (grip 1, vmax ×1) et rendu fusionné au maillage `boostPads` (0 draw call de plus).
    */
   pads?: ShortcutPadSpec[];
+  /** Raccourci fou : couloir en service ? Faux = circuit d'origine. Absent = toujours. */
+  enabled?: () => boolean;
+  /** Raccourci fou : retouche du sol en (u, v), hauteur de l'axe déjà posée (tremplin, vide). */
+  floor?: (u: number, v: number, hit: GroundHit) => void;
 }
 
 /** Couloir résolu (exposé pour les tests). */
@@ -874,6 +878,7 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
       return out.set(a.x + (b.x - a.x) * f - dz[i] * v, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f + dx[i] * v);
     },
     captures(x: number, z: number, mainLat: number): boolean {
+      if (spec.enabled && !spec.enabled()) return false;
       if (x < minX - m || x > maxX + m || z < minZ - m || z > maxZ + m) return false;
       let bestD = Infinity;
       for (let i = 0; i < n - 1; i++) {
@@ -933,6 +938,7 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
       hit.surface = surface;
       hit.grip = grip;
       hit.speedMult = speedMult;
+      spec.floor?.(corridor.u, corridor.v, hit);
       return hit;
     }
     return baseSample(x, z);

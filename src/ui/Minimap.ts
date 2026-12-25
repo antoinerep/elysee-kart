@@ -24,13 +24,6 @@ import { getA11yPrefs, PLAYER_PALETTES } from './a11yPrefs';
 /** Taille CSS de la minimap (px). */
 export const MINIMAP_SIZE = 180;
 const PAD = 12;
-/** Préférence N du solo (et en ligne à 1 joueur). */
-export const MINIMAP_STORAGE_KEY = 'elysee-kart.minimap';
-/**
- * Préférence N de l'écran partagé (2 joueurs sur un poste, hors ligne ou en ligne) — clé distincte : un N pressé
- * en solo (ou avec l'ancienne minimap de l'écran partagé, peu visible) ne masque plus la minimap à 2 (retour PO).
- */
-export const MINIMAP_SPLIT_STORAGE_KEY = 'elysee-kart.minimap.split';
 /** Raccourcis découverts : `{ [circuit]: string[] (noms) }`. */
 export const SHORTCUTS_STORAGE_KEY = 'elysee-kart.shortcuts';
 /** Cadence maximale de redessin (Hz). */
@@ -54,14 +47,6 @@ export type HazardLookup = (track: TrackData) => MinimapHazards | undefined;
 interface TrackLayer {
   canvas: HTMLCanvasElement;
   proj: MinimapProjection;
-}
-
-function loadPref(key: string): boolean {
-  try {
-    return globalThis.localStorage?.getItem(key) !== '0';
-  } catch {
-    return true;
-  }
 }
 
 function loadShortcuts(): Record<string, string[]> {
@@ -95,13 +80,9 @@ export class Minimap {
   private readonly layers = new Map<TrackData, TrackLayer>();
   private layer: TrackLayer | null = null;
   private track: TrackData | null = null;
-  /** Préférences N : solo / écran partagé ; `split` choisit celle qui s'applique. */
-  private enabledSolo = loadPref(MINIMAP_STORAGE_KEY);
-  private enabledSplit = loadPref(MINIMAP_SPLIT_STORAGE_KEY);
+  /** Masquée par N pour la course en cours seulement : une touche N pressée par erreur ne la fait plus disparaître pour de bon (retours PO). */
+  private enabled = true;
   private split = false;
-  private get enabled(): boolean {
-    return this.split ? this.enabledSplit : this.enabledSolo;
-  }
   /** Médaillons pré-rendus par kart : visage neutre / grimace (null sans DOM). */
   private medals: (HTMLCanvasElement | null)[] = [];
   private medalsOuch: (HTMLCanvasElement | null)[] = [];
@@ -149,11 +130,12 @@ export class Minimap {
 
   /** Course du joueur en cours (masquée dans les menus / démo). */
   setRaceActive(v: boolean): void {
+    if (v) this.enabled = true;
     this.raceActive = v;
     this.applyVisibility();
   }
 
-  /** Écran partagé actif (2 joueurs sur ce poste) : la préférence N de l'écran partagé s'applique. */
+  /** Écran partagé actif (2 joueurs sur ce poste). */
   setSplit(v: boolean): void {
     if (v === this.split) return;
     this.split = v;
@@ -164,14 +146,7 @@ export class Minimap {
   }
 
   toggle(): void {
-    const on = !this.enabled;
-    if (this.split) this.enabledSplit = on;
-    else this.enabledSolo = on;
-    try {
-      globalThis.localStorage?.setItem(this.split ? MINIMAP_SPLIT_STORAGE_KEY : MINIMAP_STORAGE_KEY, on ? '1' : '0');
-    } catch {
-      /* stockage indisponible : préférence non persistée */
-    }
+    this.enabled = !this.enabled;
     this.applyVisibility();
   }
 

@@ -152,3 +152,13 @@ export const CHAMBRE_POINTS: readonly P3[] = [
   [-70, 0.4, -60],
   ...arc(-70, -30, 30, 247.5, 180, 3, 0),
 ];
+
+/** Raccourci fou « La règle sur le slime » : au pied du demi-tour du tapis (DESIGN §7.0.2). */
+export const CHAMBRE_HARD = {
+  name: 'La règle sur le slime',
+  kind: 'trap',
+  points: [[-106, 66], [-112, 74], [-125, 78], [-138, 74], [-144, 66]],
+  halfWidth: 5,
+  fail: [7, 38],
+  back: 30,
+} as const;

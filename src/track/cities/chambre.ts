@@ -18,12 +18,14 @@ import type { GroundHit, SoftObstacle, TrackCreateOptions, TrackProjection } fro
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import type { ShortcutPadSpec } from '../shortcutPads';
+import { installHardShortcut } from '../hardShortcut';
+import { dressHardShortcut } from '../hardShortcutLook';
 import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { buildChambreDecor, type ChambreDecor } from '../props/chambre/decor';
 import { NOEL_ENVIRONMENT, installNoel, type NoelInfo } from '../props/chambre/noel';
 import { CH } from '../props/chambre/kit';
 import { skinTrack } from '../props/chambre/skin';
-import { BOOK_RAMP, BED, CHAMBRE_POINTS, DESK, FLOOR_Z, FLY_FOOT_X, FLY_RESPAWN_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP, NARROW, PILLARS, PILLOW, RUG_TURN_Z, SECRET, SHELF_Y } from '../props/chambre/layout';
+import { BOOK_RAMP, BED, CHAMBRE_HARD, CHAMBRE_POINTS, DESK, FLOOR_Z, FLY_FOOT_X, FLY_RESPAWN_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP, NARROW, PILLARS, PILLOW, RUG_TURN_Z, SECRET, SHELF_Y } from '../props/chambre/layout';
 
 export const meta = cityMeta('chambre');
 
@@ -241,6 +243,7 @@ export function createChambreTrack(noel = false): ChambreTrack {
     pathColors: [0x57507a, 0x4c456d],
   });
   installShortcutHints(track, [hints]);
+  dressHardShortcut(track, installHardShortcut(track, CHAMBRE_HARD), 'chambre');
 
   track.movingObstacles = PILLARS.map((p) => ({ position: new THREE.Vector3(p.c[0], p.y, p.c[1]), radius: p.r }));
   if (dressed.noel) {

@@ -23,12 +23,14 @@ import { addEcole, ECOLE_ENVIRONMENT, type EcoleInfo } from '../props/caventou/e
 import { buildBarre } from '../props/caventou/barre';
 import { Murals } from '../props/caventou/fresque';
 import { createMasonryMaterial, Mass } from '../props/caventou/kit';
-import { ars, ARS_LAT, CONTROL_POINTS, LANE, LANE_SPEED, lanePath, LENGTH, RAIL, ROAD_HALF_WIDTH, tAt, WALL_HALF_WIDTH } from '../props/caventou/layout';
+import { ars, ARS_LAT, CONTROL_POINTS, LANE, LANE_SPEED, lanePath, LENGTH, ROAD_HALF_WIDTH, tAt, WALL_HALF_WIDTH } from '../props/caventou/layout';
 import { buildCrossings } from '../props/caventou/crossings';
+import { buildSite, SITE_COINS, SITE_PADS, SITE_RAMPS } from '../props/caventou/chantier';
 import { paintMaison } from '../props/caventou/maison';
 import { buildManif } from '../props/caventou/manif';
 import { barePlane, bollard, conifer, instances, lamp, leafy, parkedCar, signpostTracts } from '../props/caventou/props';
 import { buildRail } from '../props/caventou/rail';
+import { buildCollege } from '../props/caventou/college';
 import { buildSchool } from '../props/caventou/school';
 import { buildSpriet } from '../props/caventou/spriet';
 import { buildSquare } from '../props/caventou/square';
@@ -41,16 +43,15 @@ export const meta = cityMeta('caventou');
 
 export const CAVENTOU_RAMPS = [
   { t: 67.5 / LENGTH, lateral: 2.6, halfWidth: 2.2, length: 5, height: 0.85, launchUp: 5 },
-  { t: tAt(STREET.rail.at(150)), lateral: 0, halfWidth: 2.4, length: 5, height: 0.8, launchUp: 5.5 },
+  ...SITE_RAMPS,
 ];
-export const CAVENTOU_PADS = [
+export const CAVENTOU_PADS: { t: number; lateral: number; length?: number; halfWidth?: number }[] = [
   { t: tAt(STREET.abelard.at(95)), lateral: 0 },
   { t: tAt(STREET.michel.at(70)), lateral: 0 },
   { t: tAt(STREET.berthelotFar.at(66)), lateral: 0 },
   { t: tAt(ars(28, -43)), lateral: 0 },
   { t: tAt(STREET.spriet.at(80)), lateral: 0 },
-  { t: tAt(STREET.rail.at(8)), lateral: 0 },
-  { t: tAt(STREET.abelard.at(-52)), lateral: 0 },
+  ...SITE_PADS,
 ];
 export const CAVENTOU_ITEM_ROWS = [
   { t: 25.7 / LENGTH, count: 4 },
@@ -60,7 +61,7 @@ export const CAVENTOU_ITEM_ROWS = [
   { t: tAt(ars(44, -43)), count: 4 },
   { t: tAt(ars(98, ARS_LAT)), count: 4 },
   { t: tAt(STREET.spriet.at(128)), count: 4 },
-  { t: tAt(RAIL[3]), count: 4 },
+  { t: 1345 / LENGTH, count: 4 },
   { t: tAt(STREET.rail.at(205)), count: 4 },
   { t: tAt([-90, -62]), count: 4 },
 ];
@@ -83,7 +84,8 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
     groundY: -0.06,
     groundSize: 1100,
     ramps: CAVENTOU_RAMPS.map((r) => ({ ...r })),
-    boostPads: CAVENTOU_PADS.map((p) => ({ ...p, length: 8, halfWidth: 2 })),
+    boostPads: CAVENTOU_PADS.map((p) => ({ length: 8, halfWidth: 2, ...p })),
+    airCoins: SITE_COINS,
     itemBoxRows: CAVENTOU_ITEM_ROWS.map((r) => ({ ...r })),
     environment: fete ? ECOLE_ENVIRONMENT : { skyColor: 0xc9d6e2, fogColor: 0xd9dfe4, fogNear: 150, fogFar: 520 },
     palette: {
@@ -109,6 +111,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   buildSpriet(town);
   buildBarre(town, art, lights);
   buildSchool(town, art);
+  buildCollege(town);
   const { ride, lamps } = buildRail(town, track, art);
   paintMaison(town, art);
   buildCrossings(town, track);
@@ -139,7 +142,12 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   const fine = new THREE.Mesh(small, mat);
   fine.name = 'caventou:details';
   for (const m of [mass, fine]) m.castShadow = m.receiveShadow = true;
-  track.decor.add(mass, fine);
+  // flèches du chantier : au-dessus des rails et des traverses peints
+  const siteMat = createMasonryMaterial();
+  siteMat.polygonOffset = true;
+  siteMat.polygonOffsetFactor = -4;
+  siteMat.polygonOffsetUnits = -4;
+  track.decor.add(mass, fine, buildSite(track, siteMat));
   const flat = createMasonryMaterial();
   flat.polygonOffset = true;
   flat.polygonOffsetFactor = -2;
@@ -195,7 +203,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
     track.decor.add(cullBeyond(m, center.x, center.z, radius + reach));
   };
   for (const m of splitIntoSectors(fine, 120)) near(m, 75);
-  for (const [name, reach, cell] of [['cars', 60, 90], ['planes', 90, 80], ['trees', 170, 230]] as const) for (const m of splitInstances(track.root.getObjectByName(`caventou:${name}`) as THREE.InstancedMesh, cell)) near(m, reach);
-  lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:details': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
+  for (const [name, reach, cell] of [['cars', 60, 120], ['planes', 90, 80], ['trees', 170, 230]] as const) for (const m of splitInstances(track.root.getObjectByName(`caventou:${name}`) as THREE.InstancedMesh, cell)) near(m, reach);
+  lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:details': 28, 'caventou:chantier:obstacles': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
   return track;
 }

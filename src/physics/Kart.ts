@@ -62,6 +62,9 @@ function clamp(v: number, a: number, b: number): number {
   return v < a ? a : v > b ? b : v;
 }
 
+/** Pas de fond sous le kart (m). */
+const NO_FLOOR_Y = -1e9;
+
 /** Lerp exponentiel indépendant du framerate. */
 function damp(current: number, target: number, rate: number, dt: number): number {
   return target + (current - target) * Math.exp(-rate * dt);
@@ -276,6 +279,14 @@ export class Kart implements KartControl {
   returnCount = 0;
   /** Part de la poussée latérale des chocs entre karts (< 1 dans l'étroit). */
   bumpLateralMult = 1;
+  /** Dans un raccourci fou (src/core/hardShortcuts.ts) : paramètre de la dépose imposée ; −1 ailleurs. */
+  hardReturnT = -1;
+  /** Enlisé : part de la vitesse maximale (1 = libre). */
+  mire = 1;
+  /** Fond du trou où le kart se pose pendant sa chute (m) ; valeur finie, pour survivre au JSON des instantanés. */
+  fallFloorY = NO_FLOOR_Y;
+  /** Élan du tremplin de raccourci fou sous les roues (m/s) ; 0 ailleurs. */
+  private padLaunch = 0;
   private returnT = 0;
   private returnLateral = 0;
   /** Dernier point roulé au sol. */
@@ -607,6 +618,8 @@ export class Kart implements KartControl {
     this.returning = this.returnHeld = false;
     this.protectTime = this.pushedTime = 0;
     this.bumpLateralMult = 1;
+    this.mire = 1;
+    this.fallFloorY = NO_FLOOR_Y;
   }
 
   /**
@@ -618,6 +631,12 @@ export class Kart implements KartControl {
     if (this.towedBy) return this.towedBy.resetToTrack();
     if (this.cageTime > 0) return; // en cage : la touche « replacer » n'abrège pas l'attente
     if (this.returning) return;
+    if (this.hardReturnT >= 0) {
+      // Jamais reposé dans le couloir : ce serait offrir la coupe.
+      this.beginReturn(true);
+      this.setReturn(T.HARD_TRAP_RETURN, this.hardReturnT, 0);
+      return;
+    }
     if (this.track.fall && (this.glideFlight || !this.track.sampleGround(this.position.x, this.position.z))) {
       this.beginReturn(false);
       return;
@@ -684,6 +703,11 @@ export class Kart implements KartControl {
       this.position.addScaledVector(this.velocity, dt);
       this.position.y += this.verticalVel * dt;
       this.airTime += dt;
+      if (this.position.y < this.fallFloorY) {
+        this.position.y = this.fallFloorY;
+        this.verticalVel = 0;
+        this.velocity.set(0, 0, 0);
+      }
     }
     if (this.respawnTime > T.RESPAWN_TIME) return;
     const left = Math.max(0, this.respawnTime);
@@ -723,6 +747,15 @@ export class Kart implements KartControl {
     this.clearAilments();
   }
 
+  /** Pris dans la matière d'un piège : turbo et drift perdus, vitesse plafonnée jusqu'à `mire = 1`. */
+  startMire(mult: number): void {
+    this.mire = mult;
+    this.endDrift();
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+  }
+
   private clearAilments(): void {
     this.spinoutTime = this.slipTime = this.slowTime = this.gripTime = this.stallTime = this.wobbleTime = 0;
     this.slowMult = this.gripMult = 1;
@@ -730,7 +763,7 @@ export class Kart implements KartControl {
   }
 
   startRocket(elapsed = 0): boolean {
-    if (this.hooked || this.respawnTime > 0 || this.glideFlight || this.cageTime > 0) return false;
+    if (this.hooked || this.respawnTime > 0 || this.glideFlight || this.cageTime > 0 || this.hardReturnT >= 0) return false;
     if (this.rocketTime > 0) return true;
     this.rocketTime = Math.max(1e-6, elapsed);
     this.rocketExit = 0;
@@ -1465,6 +1498,10 @@ export class Kart implements KartControl {
   }
 
   private rampLaunchUp(): number {
+    if (this.padLaunch > 0) {
+      this.lastRamp = -1;
+      return this.padLaunch / T.DIFFICULTY_SPEED_MULT[this.difficulty];
+    }
     let best = T.RAMP_DEFAULT_LAUNCH_UP;
     let bestD = T.RAMP_SEARCH_RADIUS * T.RAMP_SEARCH_RADIUS;
     const ramps = this.track.ramps;
@@ -1662,6 +1699,7 @@ export class Kart implements KartControl {
       ? base * this.boostMult * (offroad ? T.OFFROAD_BOOST_MULT : 1)
       : base * (offroad ? T.OFFROAD_SPEED_MULT : 1);
     if (this.capTime > 0 && !star && !this.glideFlight) target = Math.min(target, this.capV);
+    if (this.mire < 1) target = Math.min(target, this.vmax * this.mire);
     this.currentMaxSpeed = target;
     if (this.grounded) {
       const throttle = clamp(input.throttle, 0, 1);
@@ -1672,7 +1710,7 @@ export class Kart implements KartControl {
       } else if (boosting && fwdSpeed < target) {
         fwdSpeed = Math.min(target, fwdSpeed + T.BOOST_ACCEL * dt);
       } else if (fwdSpeed > target) {
-        const decel = T.OVERSPEED_DECEL + (offroad ? T.OFFROAD_EXTRA_DECEL : 0);
+        const decel = this.mire < 1 ? T.HARD_TRAP_DECEL : T.OVERSPEED_DECEL + (offroad ? T.OFFROAD_EXTRA_DECEL : 0);
         fwdSpeed = Math.max(target, fwdSpeed - decel * dt);
       } else if (brake > 0.05 && fwdSpeed > 0.3) {
         fwdSpeed = Math.max(0, fwdSpeed - T.BRAKE_DECEL * brake * dt);
@@ -1777,6 +1815,7 @@ export class Kart implements KartControl {
           this.onSurface = g.surface;
           this.surfaceGrip = g.grip ?? 1;
           this.surfaceSpeedMult = g.speedMult ?? 1;
+          this.padLaunch = g.launchUp ?? 0;
         }
       }
     } else {

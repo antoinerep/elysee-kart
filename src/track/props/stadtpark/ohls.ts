@@ -135,7 +135,7 @@ function redBrick(t: Site, f: Face, w: number): void {
   // toit bas à croupes, débord sombre
   const e = [f.p(-0.6, H, 0.6), f.p(main + 0.6, H, 0.6), f.p(main + 0.6, H, -d - 0.6), f.p(-0.6, H, -d - 0.6)];
   const top = [f.p(4, H + 1.7, -d / 2), f.p(main - 4, H + 1.7, -d / 2)];
-  const tile = 0x5d4a44;
+  const tile = 0xa5483a;
   m.poly([e[0], e[1], top[1], top[0]], tile, f.n.clone().add(UP), 'tile');
   m.poly([e[2], e[3], top[0], top[1]], tile, f.n.clone().negate().add(UP), 'tile');
   m.poly([e[1], e[2], top[1]], tile, f.t.clone().add(UP), 'tile');

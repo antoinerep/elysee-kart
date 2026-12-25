@@ -83,15 +83,21 @@ export function parkedCar(): THREE.BufferGeometry {
   const out = [V(0, 0.3, 1), V(1, 0.3, 0), V(0, 0.3, -1), V(-1, 0.3, 0)];
   for (let i = 0; i < 4; i++) m.poly([b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]], 0x20262c, out[i]);
   m.poly(t, 0xffffff, V(0, 1, 0));
+  // seules les faces visibles : roue sans fond, phares, feux et pare-chocs plaqués
+  const quad = (x0: number, x1: number, y0: number, y1: number, z: number, c: number): void => m.poly([V(x0, y0, z), V(x1, y0, z), V(x1, y1, z), V(x0, y1, z)], c, V(0, 0, z));
   for (const sx of [-1, 1]) {
     box(0.03, 0.5, 0.09, sx * 0.7, 1.2, -0.45, 0xffffff);
-    for (const z of [1.25, -1.25]) m.add(new THREE.CylinderGeometry(0.32, 0.32, 0.2, 6), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(sx * 0.77, 0.32, z), 0x17181b);
-    box(0.4, 0.14, 0.05, sx * 0.58, 0.7, 2, 0xf6f3df);
-    box(0.2, 0.3, 0.05, sx * 0.7, 0.74, -2, 0xb3262a);
+    for (const z of [1.25, -1.25]) {
+      const at = (k: number, x: number): THREE.Vector3 => V(sx * x, 0.32 + 0.32 * Math.sin((k * Math.PI) / 4), z + 0.32 * Math.cos((k * Math.PI) / 4));
+      const rim = Array.from({ length: 8 }, (_, k) => k);
+      m.poly(rim.map((k) => at(k, 0.88)), 0x17181b, V(sx, 0, 0));
+      for (const e of [-0.26, 0.26]) m.poly([V(sx * 0.66, 0, z + e * 0.6), V(sx * 0.88, 0, z + e * 0.6), V(sx * 0.88, 0.4, z + e), V(sx * 0.66, 0.4, z + e)], 0x17181b, V(0, 0, e));
+    }
+    quad(sx * 0.58 - 0.2, sx * 0.58 + 0.2, 0.63, 0.77, 2.02, 0xf6f3df);
+    quad(sx * 0.7 - 0.1, sx * 0.7 + 0.1, 0.59, 0.89, -2.02, 0xb3262a);
     box(0.18, 0.12, 0.1, sx * 0.88, 0.98, 0.75, 0x20262c);
   }
-  box(1.6, 0.16, 0.06, 0, 0.4, 2.01, 0x2a2e33);
-  box(1.6, 0.16, 0.06, 0, 0.4, -2.01, 0x2a2e33);
+  for (const z of [2.03, -2.03]) quad(-0.8, 0.8, 0.32, 0.48, z, 0x2a2e33);
   return plain(m);
 }
 

@@ -145,7 +145,16 @@ export const RIVERS: readonly River[] = [SAONE, RHONE];
 
 /** Place Bellecour (esplanade rose entourée par la piste sur 3 côtés), statue au centre. */
 export const BELLECOUR = { x0: -16, x1: 26, z0: -12, z1: 48 } as const;
-export const STATUE_POS = { x: 5, z: 16 } as const;
+export const STATUE_POS = { x: 0, z: 24 } as const;
+
+/** Raccourci fou « Le chantier du métro » : à travers la place, au-dessus de la fouille (DESIGN §7.0.2). */
+export const LYON_HARD = {
+  name: 'Le chantier du métro',
+  kind: 'hole',
+  points: [[-22, -7], [4.5, 7.5], [31, 22]],
+  halfWidth: 5,
+  fail: [14, 42],
+} as const;
 export const OPERA_POS = { x: 74, z: -26 } as const;
 export const BASILICA_POS = { x: -214, z: -142 } as const;
 export const METAL_TOWER_POS = { x: -166, z: -136 } as const;

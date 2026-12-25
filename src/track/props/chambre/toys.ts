@@ -175,7 +175,7 @@ export function buildFloorToys(kit: PropKit, small: PropKit, panels: PanelKit, n
     kit.gable(m, 0, 4.6, 0, 6.6, 3.2, 5.6, r);
     kit.box(0, 0, 2.55, 1.4, 2.6, 0.2, CH.green, 0, m);
   }
-  for (const [x, z] of [[-132, 38], [-116, 36], [-120, 84], [-133, 84], [-118, 98]] as const) {
+  for (const [x, z] of [[-132, 38], [-116, 36], [-119, 91], [-133, 90], [-118, 99]] as const) {
     small.cyl(x, 0, z, 0.5, 2, CH.deskDark);
     ball(small, undefined, x, 4, z, 2.4, 2.8, 2.4, CH.green, [0, 0, 0], 8);
   }

@@ -839,3 +839,44 @@ de l'appui sur « lancer » à la première image, en ms. Médianes de 3, deux s
 - Départ avant 1,5 s : aucun gain. Appui pendant la construction : il attend la fin du bloc, sans écran de chargement ; durée totale voisine d'avant.
 - Autre ville après une course (téléphone) : un blocage de plus, 0,3 à 0,4 s, le temps de libérer la ville affichée.
 - Téléchargement (0,11 à 0,14 s, déjà lancé à la sélection), envoi au GPU et audio : négligeables.
+
+# Mêlées à plusieurs karts (25/12/2026)
+
+## Mesure
+`tests/e2e/helpers/melee.ts` : horloge et hasard figés, karts tenus en formation serrée, deux sur trois en dérapage, deux sur trois en turbo,
+tous les pouvoirs des rivaux puis une douzaine d'objets, toujours aux mêmes images. Chrome, Apple M2, 1440×900, DPR 2 ; appels et triangles sont des comptes.
+
+Où partent les appels d'affichage à un instant donné (Paris, 12 karts, Basse, 81 en tout) : **pouvoirs 17, icônes d'état et halos 13**, objets 8,
+particules 4, étiquettes 1. Le reste pèse peu : particules, 0,2 ms par image au processeur ×4 sur 7,6 et un quart d'écran de pixels
+superposés en Haute (15 % en Basse) ; icônes, boucliers, halos et étiquettes, 3 % ensemble.
+
+## Livré
+- `src/render/EffectBatch.ts` : les modèles opaques de même matériau (objets, pouvoirs, valise, Révolution, Coup d'État) partent en un appel. Ceux qui
+  les remplissent n'ont pas changé. Sans `WEBGL_multi_draw`, ou avec un seul modèle actif, rien ne change.
+- `StatusIcons` : une feuille et un maillage pour toutes les icônes, 13 appels → 2 ; triées et tournées vers la caméra de chaque vue.
+- `Particles` : dans les derniers 10 % d'une réserve (`FX_ROOM_SHARE`), les rivaux émettent moins ; les joueurs de l'écran, jamais. Avant, une réserve
+  pleine effaçait ses plus anciennes particules, celles du joueur comprises. C'est une priorité, pas un gain de vitesse.
+- `replayAnimation` (`src/ui/dom.ts`) : messages, pièces et bandeaux n'appellent plus `getAnimations()`, qui recalculait le style sur-le-champ.
+
+## Avant / après
+| Appels d'affichage sur 4 s, moyenne / maximum | Avant | Après |
+|---|---|---|
+| Paris, 8 karts, Haute | 74 / 85 | 57 / 65 |
+| Paris, 8 karts, Basse | 66 / 77 | 50 / 57 |
+| Paris, 12 karts, Haute | 86 / 102 | 62 / 72 |
+| Paris, 12 karts, Basse | 78 / 94 | 54 / 64 |
+| Caventou, 8 karts, Haute | 89 / 103 | 76 / 87 |
+| Caventou, 8 karts, Basse | 70 / 82 | 56 / 66 |
+| Caventou, 12 karts, Haute | 99 / 116 | 77 / 93 |
+| Caventou, 12 karts, Basse | 80 / 96 | 57 / 71 |
+| Paris, 12 karts, Basse, deux joueurs | 171 / 198 | 117 / 136 |
+
+- Triangles inchangés. Lot actif ou non, même image : 0 pixel différent sur 12 instants à Paris et Caventou (Haute).
+- Téléphone émulé, processeur ×4, Basse, Paris à 12, 2 paires alternées : envoi du rendu 3,8 et 4,2 → 3,4 et 3,3 ms ; image entière 7,6 et 8,8 →
+  7,4 et 6,8 ms, soit un gain de 0,3 à 1,9 ms, dans le bruit de la machine pour une part.
+- Un message court : 8,4 → 0,4 ms sur le moment (×4), mais l'essentiel du calcul de style est seulement reporté à la fin de l'image.
+- Vrai téléphone, Safari, temps GPU et allocations après : non mesurés.
+
+## Écarté
+- Regrouper aussi les effets transparents : un appel de moins à Paris, mais les ondes et marques au sol superposées changeaient de teinte à Caventou.
+- Moins de particules en Basse : moins de 3 % du temps d'une image, pour une perte visible.

@@ -86,7 +86,7 @@ function line(t: Town, ride: Ride): void {
   const STEP = 1.4;
   const n = Math.floor(LINE.length / STEP);
   /** Assez près de la piste pour le détail. */
-  const close = (s: number): boolean => s > ride.s0 - 130 && s < ride.s1 + 130;
+  const close = (s: number): boolean => s > ride.s0 - 95 && s < ride.s1 + 95;
   /** File de rail en relief : dessus poli, âme rouillée. */
   const rail = (a: number, b: number, l: number): void => {
     quad(m, a, b, l - 0.05, l + 0.05, 0.27, 0.27, STEEL);
@@ -250,7 +250,7 @@ function embankment(t: Town): void {
 function fence(t: Town, a: P2, b: P2, to: P2, h: number, color: number): void {
   const f = Face.on(t.mass, a, b, to);
   const w = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const n = Math.ceil(w / 2.2);
+  const n = Math.ceil(w / 3);
   for (let k = 0; k < n; k++) f.block((k * w) / n, ((k + 0.97) * w) / n, 0, h + 0.12 * Math.sin(k * 2.7), -0.08, 0, k % 3 ? color : 0x7a6145, 'none', true);
 }
 

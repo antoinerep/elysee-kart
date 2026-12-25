@@ -13,6 +13,8 @@ export type SurfaceType = 'road' | 'offroad' | 'boost' | 'ramp' | 'dirt' | 'wate
 
 /** Résultat d'une requête de sol sous un point (x, z). */
 export interface GroundHit {
+  /** Tremplin de raccourci fou (ajout agent-engine-dev, optionnel) : élan (m/s), divisé par la cylindrée. Absent = `ramps`. */
+  launchUp?: number;
   /** Hauteur Y du sol. */
   height: number;
   /** Normale du sol (unitaire). Objet réutilisé : copier si besoin de le garder. */
@@ -139,9 +141,10 @@ export interface TrackData {
   /**
    * M3 — Obstacles mobiles (scooters, voitures de l'Étoile, ponts levants…) : positions mises à jour par `update()`.
    * Le moteur les traite comme des cylindres solides (collision kart). `soft` : véhicule lent (chars des conscrits de
-   * Monistrol), choc amorti et glissade vers le côté libre.
+   * Monistrol), choc amorti et glissade vers le côté libre. `freeLat` : obstacle fixe qui ferme une moitié de la chaussée
+   * (chantier de Caventou), écart à l'axe (m, positif à droite) du passage que visent les bots.
    */
-  movingObstacles?: { position: THREE.Vector3; radius: number; soft?: SoftObstacle }[];
+  movingObstacles?: { position: THREE.Vector3; radius: number; soft?: SoftObstacle; freeLat?: number }[];
   /**
    * Place les obstacles dont la position est une fonction pure du temps de course (ajout agent-track-artist, optionnel ;
    * chars des conscrits de Monistrol). Appelé à chaque pas fixe, avant les bots et les collisions, chez l'hôte comme chez
@@ -165,6 +168,8 @@ export interface TrackData {
    * par `src/track/shortcutHints.ts`). L'engine peut afficher sur la minimap ceux déjà découverts.
    */
   shortcuts?: ShortcutInfo[];
+  /** Raccourcis fous (ajout agent-engine-dev, optionnel ; src/track/hardShortcut.ts) : ligne étroite, raté = trou ou piège. */
+  hardShortcuts?: HardShortcut[];
   /**
    * v0.3 (ajout agent-track-artist, optionnel) — À appeler (par frame, position du joueur ou de chaque kart) :
    * ramasse les « tracts dorés » cosmétiques proches et renvoie l'index du raccourci dont `position` suit le
@@ -326,6 +331,35 @@ export interface ShortcutInfo {
   exit: THREE.Vector3;
   /** Polyligne conseillée de l'entrée à la sortie (monde, ≥ 2 points). */
   path: THREE.Vector3[];
+}
+
+/** Repère local d'un couloir : u (m) depuis l'entrée, v (m) à droite de l'axe. */
+export interface CorridorSpot {
+  u: number;
+  v: number;
+}
+
+/** Raccourci fou (DESIGN §7.0.2) : hors de la ligne, ou dans le trou, on échoue et on revient avant l'entrée. */
+export interface HardShortcut {
+  readonly name: string;
+  readonly kind: 'hole' | 'trap';
+  readonly entryT: number;
+  readonly exitT: number;
+  /** Dépose imposée après un raté : avant l'entrée. */
+  readonly returnT: number;
+  /** Axe de la ligne, de l'entrée à la sortie (monde). */
+  readonly path: readonly THREE.Vector3[];
+  /** Longueur de l'axe et demi-largeur du couloir (m). */
+  readonly length: number;
+  readonly halfWidth: number;
+  /** Abscisses (m) entre lesquelles on peut échouer : matière du piège, ou vide. */
+  readonly failFrom: number;
+  readonly failTo: number;
+  /** Fermé : entrée et sortie barrées, le circuit redevient exactement celui sans raccourci. */
+  readonly open: boolean;
+  setOpen(open: boolean): void;
+  /** (x, z) est-il dans le couloir ouvert ? Remplit `out`. N'alloue rien. */
+  locate(x: number, z: number, out: CorridorSpot): boolean;
 }
 
 /** Entrées de pilotage, communes joueur et bots. Valeurs normalisées. */
@@ -518,6 +552,9 @@ export interface CustomDriverData {
  * Les durées sont en secondes. Les effets d'altération respectent la règle « jamais > 1.2 s de culbute ».
  */
 export interface KartControl {
+  /** Niveau de mini-turbo chargé (0 à 3) et raccourci fou en cours (−1 : aucun) ; lus par les bots (ajout agent-engine-dev). */
+  readonly driftLevel?: number;
+  readonly hardReturnT?: number;
   readonly position: THREE.Vector3;
   readonly velocity: THREE.Vector3;
   /** Cap (rad), avant du kart = (sin yaw, 0, cos yaw). */
@@ -787,7 +824,7 @@ export interface RaceContext {
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'coup' | 'fall' | 'flag' | 'toll';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'coup' | 'fall' | 'flag' | 'toll' | 'hard';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
@@ -805,6 +842,8 @@ export interface GameEvent {
   conj?: ConjStep;
   /** `fall` (ajout agent-engine-dev, optionnel) — où le concurrent revient. `flag` : drapeau validé, `count` = son numéro (1 = premier). */
   fall?: FallReturn;
+  /** `hard` (ajout agent-engine-dev, optionnel) — raccourci fou réussi, ou raté dans un trou ou un piège. */
+  hard?: 'ok' | 'hole' | 'trap';
   /** Texte court pour le HUD (ex. « 49.3 Turbo ! »). */
   label?: string;
   /** Id du racer touché/ciblé si pertinent. */

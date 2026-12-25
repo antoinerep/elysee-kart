@@ -69,6 +69,8 @@ function coque(f: Face, w: number, H: number, brick: number, tiles: number, corb
   m.poly([f.p(0, H, 0), f.p(w, H, 0), f.p(w, T, -0.75), f.p(0, T, -0.75)], tiles, f.n.clone().add(V(0, 0.3, 0)), 'tile');
   m.poly([f.p(0, T, -0.75), f.p(w, T, -0.75), f.p(w, T + 0.4, -D / 2), f.p(0, T + 0.4, -D / 2)], 0x6b3a32, UP, 'tile');
   m.poly([f.p(0, H, -D), f.p(w, H, -D), f.p(w, T + 0.4, -D / 2), f.p(0, T + 0.4, -D / 2)], tiles, f.n.clone().negate().add(UP), 'tile');
+  // pignons du comble : ferment le vide entre le mur et la toiture
+  for (const [u, d] of [[0, -1], [w, 1]] as const) m.poly([f.p(u, H, 0), f.p(u, T, -0.75), f.p(u, T + 0.4, -D / 2), f.p(u, H, -D)], 0x8f4e3f, f.t.clone().multiplyScalar(d), 'brick');
   f.block(-0.04, w + 0.04, H - 0.1, H + 0.26, 0, 0.55, ROSE, 'none', true);
   f.block(-0.04, w + 0.04, H + 0.26, H + 0.32, 0, 0.62, 0x7a4640, 'none', true);
   f.block(0, w, H - 0.34, H - 0.1, 0, 0.12, 0x7b4a3e);
@@ -78,13 +80,13 @@ function coque(f: Face, w: number, H: number, brick: number, tiles: number, corb
 }
 
 /** Muret de séparation qui dépasse du comble. */
-function upstand(f: Face, u: number, w: number, H: number, color: number): void {
+function upstand(f: Face, u: number, w: number, H: number, color: number, side = 0x6a6d72): void {
   const m = f.mass;
   const T = H + 2.4;
   const [a, b] = [u, u + w];
   m.poly([f.p(a, H + 0.3, 0.12), f.p(b, H + 0.3, 0.12), f.p(b, T, -0.5), f.p(a, T, -0.5)], color, f.n);
   m.poly([f.p(a, T, -0.5), f.p(b, T, -0.5), f.p(b, T + 0.2, -4), f.p(a, T + 0.2, -4)], 0x55565a, UP);
-  for (const [x, d] of [[a, -1], [b, 1]] as const) m.poly([f.p(x, H + 0.3, 0.12), f.p(x, T, -0.5), f.p(x, T + 0.2, -4), f.p(x, H + 0.3, -4)], 0x6a6d72, f.t.clone().multiplyScalar(d));
+  for (const [x, d] of [[a, -1], [b, 1]] as const) m.poly([f.p(x, H, 0.12), f.p(x, T, -0.5), f.p(x, T + 0.2, -4), f.p(x, H, -4)], side, f.t.clone().multiplyScalar(d));
 }
 
 function mural(f: Face, w: number): void {
@@ -155,7 +157,7 @@ function twin(f: Face, w: number): void {
   const H = 7.05;
   coque(f, w, H, 0xa85a45, 0x97462f, 9);
   upstand(f, -0.18, 0.4, H + 0.15, 0x7d8085);
-  upstand(f, w - 0.26, 0.26, H, 0x9a5140);
+  upstand(f, w - 0.26, 0.26, H, 0x9a5140, 0x8f4e3f);
   f.block(0, 4.52, 0, 0.84, 0, 0.06, ANTHRACITE);
   f.block(5.5, w, 0, 0.84, 0, 0.06, ANTHRACITE);
   f.rect(1.5, 2.15, 0.12, 0.3, 0.075, 0x17181b);

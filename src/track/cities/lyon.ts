@@ -31,6 +31,7 @@ import {
   LYON_POINTS,
   PADS_S,
   RAMPS_S,
+  LYON_HARD,
   ROAD_HALF_WIDTH,
   TUNNEL,
   WALL_HALF_WIDTH,
@@ -48,6 +49,8 @@ import {
 } from '../props/lyon/structures';
 import { Traboule, installLyonSurfaces } from '../props/lyon/surfaces';
 import { buildLyonTerrain, groundKind, type HeightField } from '../props/lyon/terrain';
+import { installHardShortcut } from '../hardShortcut';
+import { digHardPit, dressHardShortcut } from '../hardShortcutLook';
 import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
 import { applyLyonNight, type LyonNightInfo } from '../props/lyon/night';
 
@@ -196,7 +199,10 @@ export function createTrack(opts?: TrackCreateOptions): LyonTrack {
   addLyonDetails(track);
   addTrabouleHints(track, trab);
   const facadeMaterial = (track.root.getObjectByName('lyon:town') as THREE.Mesh).material as THREE.MeshToonMaterial;
+  const hard = installHardShortcut(track, LYON_HARD);
+  dressHardShortcut(track, hard, 'lyon');
   finishMeshes(track, terrain.heightAt, decor);
+  digHardPit(track, hard, ['terrain', 'lyon:ground', 'lyon:overlays']);
 
   // Néons : la teinte tourne lentement, pulsation (projections lumineuses du tube « mode doux »)
   track.addUpdater((_dt, time) => {

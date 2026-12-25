@@ -165,7 +165,7 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
     expect(track.length).toBe(normal.length);
     for (const key of ['ramps', 'itemBoxes', 'gridSlots', 'checkpoints', 'shortcuts', 'spawn', 'roadHalfWidth', 'wallHalfWidth'] as const) expect(JSON.stringify(track[key]), key).toBe(JSON.stringify(normal[key]));
     expect(track.movingObstacles ?? []).toEqual(normal.movingObstacles ?? []);
-    expect(track.setRoadHazards).toBeUndefined();
+    expect(typeof track.setRoadHazards).toBe(typeof normal.setRoadHazards); // chantier de la voie ferrée, commun aux deux
     for (let s = 0; s < 1; s += 0.004) for (const lat of [-6, 0, 6]) {
       const p = track.centerline.getPointAt(s);
       const t = track.centerline.getTangentAt(s);
@@ -192,12 +192,6 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
     for (const g of info.garlands) expect(g.low).toBeGreaterThanOrEqual(OVER_ROAD - 0.01);
     expect(info.garlands.length).toBeGreaterThanOrEqual(20);
     expect(info.drawings.length).toBeGreaterThanOrEqual(25);
-  });
-
-  it('l’horloge de l’école marque 16 h 30', () => {
-    const [hour, minute] = info.clock.map((a) => (a / (2 * Math.PI)) * 12);
-    expect(hour).toBeCloseTo(4.5);
-    expect(minute).toBeCloseTo(6);
   });
 
   it('avion géant : au-dessus de la rue d’Arsonval, plus haut que les fanions, sans saut', () => {

@@ -7,3 +7,15 @@ export function setText(e: Element, s: string): void {
   if (n && n === e.lastChild && n.nodeType === 3) (n as Text).data = s;
   else e.textContent = s;
 }
+
+const playing = new WeakMap<Element, Animation>();
+
+/**
+ * Rejoue une animation courte sur `e` en arrêtant la précédente. `getAnimations()` ferait recalculer aussitôt le style de
+ * toute la page, plusieurs fois par image quand les coups s'enchaînent.
+ */
+export function replayAnimation(e: Element, frames: Keyframe[], options: KeyframeAnimationOptions): void {
+  playing.get(e)?.cancel();
+  const a = e.animate?.(frames, options);
+  if (a) playing.set(e, a);
+}

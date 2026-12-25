@@ -122,6 +122,18 @@ class Pool {
     this.base[i3 + 2] = _c.b;
   }
 
+  /**
+   * Part d'émission laissée aux rivaux, 1 tant que la réserve a de la place. Une réserve pleine remplace ses plus
+   * anciennes particules : sans ce frein, douze karts effaceraient les effets du joueur.
+   */
+  get room(): number {
+    return Math.min(1, (1 - this.alive / this.count) / FX_ROOM_SHARE);
+  }
+
+  get size(): number {
+    return this.alive;
+  }
+
   update(dt: number): void {
     if (this.alive === 0) {
       this.points.visible = false;
@@ -157,6 +169,9 @@ class Pool {
     this.colAttr.needsUpdate = true;
   }
 }
+
+/** Réserve presque pleine (mêlée) : sous cette part de places libres, les rivaux émettent de moins en moins. */
+export const FX_ROOM_SHARE = 0.1;
 
 function rnd(a: number): number {
   return (Math.random() * 2 - 1) * a;
@@ -227,8 +242,8 @@ export class Particles {
     }
   }
 
-  /** Émet les effets d'un kart. `density` ∈ ]0,1] réduit les taux (karts lointains). */
-  emitFor(dt: number, kart: ParticleKart, model: KartModel, fx: KartFx, density = 1): void {
+  /** Émet les effets d'un kart. `density` ∈ ]0,1] réduit les taux (karts lointains). `own` : joueur de cet écran, jamais freiné. */
+  emitFor(dt: number, kart: ParticleKart, model: KartModel, fx: KartFx, density = 1, own = false): void {
     density *= this.densityScale;
     _back.set(-Math.sin(kart.yaw), 0, -Math.cos(kart.yaw));
     const vx = kart.velocity.x;
@@ -237,7 +252,7 @@ export class Particles {
     // Étincelles de drift
     if (kart.drifting && kart.grounded) {
       const lvl = kart.driftLevel;
-      const rate = (lvl === 0 ? 25 : 70 + lvl * 25) * density;
+      const rate = (lvl === 0 ? 25 : 70 + lvl * 25) * density * (own ? 1 : this.sparks.room);
       fx.sparkAcc += rate * dt;
       const color = DRIFT_COLORS[lvl];
       while (fx.sparkAcc >= 1) {
@@ -262,7 +277,7 @@ export class Particles {
 
     // Flammes de boost
     if (kart.boostTime > 0) {
-      fx.flameAcc += 110 * density * dt;
+      fx.flameAcc += 110 * density * (own ? 1 : this.flames.room) * dt;
       while (fx.flameAcc >= 1) {
         fx.flameAcc -= 1;
         model.exhaustL.getWorldPosition(_p);
@@ -323,7 +338,7 @@ export class Particles {
     } else fx.airAcc = 0;
 
     // Bursts évènementiels
-    const k = density < 1 ? 0.5 : 1;
+    const k = (density < 1 ? 0.5 : 1) * (own ? 1 : this.burst.room);
     if (kart.landingBoostCount !== fx.lastLandingBoosts) {
       fx.lastLandingBoosts = kart.landingBoostCount;
       this.burstAt(kart.position, Math.round(60 * k), 0xffd23f, 7);

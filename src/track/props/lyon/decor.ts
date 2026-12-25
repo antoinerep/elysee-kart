@@ -11,12 +11,14 @@ import type { XZ } from '../common/occupancy';
 import { cullBeyond } from '../common/sectors';
 import { treeRound } from '../common/trees';
 import { ferrisWheel } from '../hambourg/street';
+import { hardFootprint } from '../../hardShortcut';
+import { ROUE } from './fete';
 import { placeY } from '../hambourg/kit';
 import { DirectBatch, PropKit, lowDome } from '../londres/kit';
 import { awning, bench, flowerBed, ledge, narrowboat, stall } from '../londres/street';
 import { table } from '../rome/street';
 import { BOUCHON_SPOT } from './details';
-import { BELLECOUR, LOW_QUAI_Y, PUDDLES, RHONE, SAONE, TRABOULE, TUNNEL, WATER_Y } from './layout';
+import { BELLECOUR, LYON_HARD, LOW_QUAI_Y, PUDDLES, RHONE, SAONE, TRABOULE, TUNNEL, WATER_Y } from './layout';
 import type { BridgeSpan } from './structures';
 import type { Traboule } from './surfaces';
 import type { HeightField } from './terrain';
@@ -217,8 +219,9 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
 
   // =================================================================== Bellecour
   const B = BELLECOUR;
-  ferrisWheel(k, placeY(-3, 0, -3.5, PI / 2 - 0.5), neon, 10.5);
-  ville.solid.markPolygon(rect(-12, -11, 6, 4));
+  for (const q of hardFootprint(LYON_HARD.points, LYON_HARD.halfWidth + 1.5)) ville.solid.markPolygon(q);
+  ferrisWheel(k, placeY(ROUE.x, 0, ROUE.z, ROUE.yaw), neon, ROUE.r);
+  ville.solid.markPolygon(rect(1, -12, 19, 1));
   // marché : deux rangs d'étals rayés, face à la piste sud et face à la statue
   for (let i = 0; i < 6; i++) {
     const x = B.x0 + 5 + i * 5.6;
@@ -247,12 +250,12 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
       k.prim('cone4', 0, 3, 0, tone === 0x2f5fa0 ? 0.85 : 0.5, 0.5, 0.42, 0x23242a, 0, q);
     }
   }
-  for (const [x, z] of [[-9, 11], [-9, 22], [15, 24], [14, 8], [-4, 33], [8, 36]] as const) {
+  for (const [x, z] of [[-9, 11], [-9, 22], [15, 27], [17, 3], [-4, 33], [8, 36]] as const) {
     bench(k, ville.spot(x, z, x < 0 ? PI / 2 : -PI / 2));
     ville.person('bellecour', x + 1.4, z + 0.8, -PI / 2, 'idle');
   }
-  for (const [x, z] of [[-11, 28], [17, 38], [18, 15]] as const) flowerBed(k, ville.spot(x, z, 0.2), 4.6, 1.5, BLOOMS);
-  for (let i = 0; i < 9; i++) bike(k, ville.spot(23.4, 10 + i * 0.75, PI / 2 + 0.15), [0xd8343a, 0xd8343a, 0xb8c0c8][i % 3]);
+  for (const [x, z] of [[-11, 28], [17, 38], [-10, 16.5]] as const) flowerBed(k, ville.spot(x, z, 0.2), 4.6, 1.5, BLOOMS);
+  for (let i = 0; i < 9; i++) bike(k, ville.spot(23.4, 22.6 + i * 0.75, PI / 2 + 0.15), [0xd8343a, 0xd8343a, 0xb8c0c8][i % 3]);
   addPigeons(batch, rand, 12, 0, 30, 9, 3);
   ville.walkers('bellecour', [[-12, 8], [-8, 30], [6, 40], [20, 28], [19, 4], [10, -8]], 44, 3.5);
   ville.fans('bellecour', 1640, 1704, -1, 16);
