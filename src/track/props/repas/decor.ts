@@ -14,6 +14,8 @@ import { PropKit, REP, repasMaterial } from './kit';
 import { GAP_TRAY_HALF, KNIFE_BRIDGE, NAPKIN_RAMP, PARQUET_Y, PILLARS, PLATES, REPAS, STAINS } from './layout';
 import { CONVIVES, CONVIVE_SCALE, buildConvives, type Convives } from './convives';
 import { buildRepasFlight } from './flight';
+import * as D from './dessertDishes';
+import { CAKE_SITE, MOUSE_LANE, SOUTH_MIRROR, WEST_MIRROR } from './dessertSite';
 import { fluteGeometry, forkGeometry, instanced, knifeGeometry, plateGeometry, spoonGeometry, wineGlassGeometry, type Placement } from './tableware';
 
 export interface RepasDecorSpec {
@@ -26,6 +28,8 @@ export interface RepasDecorSpec {
   plateRise: number;
   /** Zone de vol : pied du tremplin (abscisse) et réception (m depuis le pied). */
   flight: { footS: number; landing: readonly [number, number] };
+  /** Variante « Le dessert » : les plats salés et les verres ne sont pas construits, les desserts prennent leur place. */
+  dessert?: boolean;
 }
 
 export interface RepasDecor {
@@ -73,7 +77,8 @@ function insideOut(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
-  const { track } = spec;
+  const { track, dessert = false } = spec;
+  const linen = dessert ? D.SWEET : REP;
   const spline = track.spline;
   const W = track.wallHalfWidth;
   const T = REPAS.tableHalf;
@@ -167,13 +172,22 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   // Grand miroir doré derrière l'hôte (mur nord)
   room.prim('box', 0, PARQUET_Y + 140, HZ0 + 2, 90, 150, 1, REP.gold);
   room.prim('box', 0, PARQUET_Y + 140, HZ0 + 2.8, 80, 140, 1, 0x9fb4c8);
+  if (dessert) {
+    // Miroirs des murs sud et ouest : les reflets de la pièce montée y sont posés par `dessert.ts`
+    const { x, y0, w, h } = SOUTH_MIRROR;
+    room.prim('box', x, y0 + h / 2, HZ1 - 2, w + 10, h + 10, 1, REP.gold);
+    room.prim('box', x, y0 + h / 2, HZ1 - 2.8, w, h, 1, 0xb4c3cc);
+    const m = WEST_MIRROR;
+    room.prim('box', -HALL_X + 5.5, m.y0 + m.h / 2, m.z, 1, m.h + 10, m.w + 10, REP.gold);
+    room.prim('box', -HALL_X + 6.3, m.y0 + m.h / 2, m.z, 1, m.h, m.w, 0xb4c3cc);
+  }
 
   // ══════════════════════════════════════════════════════════ Table en U : nappe et jupe
   const CY = -0.12;
   const top = (x0: number, z0: number, x1: number, z1: number, c: number): void => room.quad(V(x0, CY, z0), V(x1, CY, z0), V(x1, CY, z1), V(x0, CY, z1), c, UP);
-  top(-T, Z0, T, Z1, REP.cloth);
-  top(VH, Z1, T, TIP, REP.cloth);
-  top(-T, Z1, -VH, TIP, REP.cloth);
+  top(-T, Z0, T, Z1, linen.cloth);
+  top(VH, Z1, T, TIP, linen.cloth);
+  top(-T, Z1, -VH, TIP, linen.cloth);
   // Bord brodé (bande dorée) le long des bords
   const BW = 2.2;
   const BY = -0.08;
@@ -198,7 +212,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
       const z0 = az + (bz - az) * u0;
       const x1 = ax + (bx - ax) * u1;
       const z1 = az + (bz - az) * u1;
-      room.quad(V(x0, -2.5, z0), V(x1, -2.5, z1), V(x1, PARQUET_Y + 2, z1), V(x0, PARQUET_Y + 2, z0), i % 2 === 0 ? REP.cloth : REP.clothShade, f);
+      room.quad(V(x0, -2.5, z0), V(x1, -2.5, z1), V(x1, PARQUET_Y + 2, z1), V(x0, PARQUET_Y + 2, z0), i % 2 === 0 ? linen.cloth : linen.clothShade, f);
       room.quad(V(x0 + nx * 0.4, 0, z0 + nz * 0.4), V(x1 + nx * 0.4, 0, z1 + nz * 0.4), V(x1 + nx * 0.4, -2.5, z1 + nz * 0.4), V(x0 + nx * 0.4, -2.5, z0 + nz * 0.4), REP.embroidery, f);
     }
   };
@@ -271,7 +285,8 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
 
   // ══════════════════════════════════════════════════════════ Grandes pièces de service
   // Bouteille couchée en tunnel (allée extérieure est)
-  {
+  if (dessert) D.biscuitTunnel(props, spec.bottle, insideOut);
+  else {
     const B = spec.bottle;
     const len = B.z1 - B.z0;
     const zc = (B.z0 + B.z1) / 2;
@@ -302,6 +317,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     const arch = (): THREE.CylinderGeometry => new THREE.CylinderGeometry(r, r, len, 14, 1, true, -Math.PI / 2, Math.PI);
     addGeo(props, arch(), REP.crust, C.x, 0, zc, -Math.PI / 2);
     addGeo(props, insideOut(arch()), REP.cheeseWhite, C.x, 0, zc, -Math.PI / 2);
+    if (dessert) D.chocolateChips(props, C.x, r, za, zb);
     // grignes (entailles dorées) et quignons
     for (let i = 0; i < 6; i++) {
       const z = za + ((i + 0.5) / 6) * len;
@@ -323,12 +339,15 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     const bz = -26;
     const bw = 9;
     const bl = 40;
+    if (dessert) D.sweetBoard(props, bx, bz, bw, bl);
+    else {
     addGeo(props, new THREE.BoxGeometry(bw, 1, bl), 0x9a6a3a, bx, 0.5, bz);
     addGeo(props, new THREE.CylinderGeometry(3.4, 3.4, 2, 12), REP.cheeseWhite, bx, 2, bz - 12); // camembert
     addGeo(props, new THREE.CylinderGeometry(3.42, 3.42, 0.3, 12), 0xd8c89a, bx, 3.05, bz - 12);
     addGeo(props, new THREE.CylinderGeometry(3.2, 3.2, 3.2, 3), REP.cheeseYellow, bx, 2.6, bz - 1, 0, 0.4); // comté
     addGeo(props, new THREE.BoxGeometry(5, 3.6, 5), REP.cheeseBlue, bx, 2.8, bz + 8); // bleu
     for (let i = 0; i < 7; i++) addGeo(props, new THREE.SphereGeometry(0.9, 6, 4), REP.grape, bx + (i % 3) - 1, 1.6 + Math.floor(i / 3) * 0.9, bz + 15 + (i % 2));
+    }
   }
 
   // Assiettes plates traversées (la piste passe dessus ; le rebord dépasse des murs)
@@ -360,17 +379,21 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     addGeo(props, new THREE.LatheGeometry(prof, 20, -Math.PI / 2, Math.PI), REP.porcelain, cx, 0, cz);
     addGeo(props, new THREE.TorusGeometry(ro + 3, 0.15, 3, 20, Math.PI), REP.gold, cx, 4.15, cz, Math.PI / 2);
     // fond de l'assiette creuse (centre de l'épingle)
-    addGeo(props, new THREE.CylinderGeometry(REPAS.hairpinR - W - 0.5, REPAS.hairpinR - W - 0.5, 0.2, 20), REP.porcelainShade, cx, 0.05, cz);
+    addGeo(props, new THREE.CylinderGeometry(REPAS.hairpinR - W - 0.5, REPAS.hairpinR - W - 0.5, 0.2, 20), dessert ? D.SWEET.custard : REP.porcelainShade, cx, 0.05, cz);
   }
   // Cloche d'argent (centre de l'épingle est) et pièce montée (centre de l'épingle ouest)
   {
     const [cx, cz] = bowlCenters[0];
     const rr = REPAS.hairpinR - W - 1.5;
+    if (dessert) D.floatingIsland(props, cx, cz, rr);
+    else {
     addGeo(props, new THREE.SphereGeometry(rr, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), REP.silver, cx, 0.1, cz, 0, 0, 0, 1, 0.85, 1);
     addGeo(props, new THREE.TorusGeometry(rr, 0.35, 4, 18), REP.silverDark, cx, 0.3, cz, Math.PI / 2);
     addGeo(props, new THREE.SphereGeometry(1.3, 8, 5), REP.silverDark, cx, rr * 0.85 + 0.9, cz);
+    }
   }
-  {
+  if (dessert) D.charlotte(props, -REPAS.hairpinX, REPAS.hairpinZ, REPAS.hairpinR - W - 1.5);
+  else {
     const [cx, cz] = bowlCenters[1];
     const rb = REPAS.hairpinR - W - 1.5;
     const tiers = 9;
@@ -425,14 +448,18 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
       addGeo(props, new THREE.TorusGeometry(2.2, 0.5, 4, 8), REP.porcelain, cx + s * off, 3.2, zc + 4.2 * s, 0, Math.PI / 2);
       addGeo(props, new THREE.TorusGeometry(4.0, 0.15, 3, 14), REP.gold, cx + s * off, 0.6, zc, Math.PI / 2);
     }
-    addGeo(props, new THREE.BoxGeometry(2 * off + 10, 0.5, 3.4), REP.steel, cx - 3, 6.8, zc);
-    addGeo(props, new THREE.BoxGeometry(14, 1.6, 2.6), REP.silverDark, cx + off + 9, 7.3, zc);
+    if (dessert) D.waferBridge(props, cx, zc, off);
+    else {
+      addGeo(props, new THREE.BoxGeometry(2 * off + 10, 0.5, 3.4), REP.steel, cx - 3, 6.8, zc);
+      addGeo(props, new THREE.BoxGeometry(14, 1.6, 2.6), REP.silverDark, cx + off + 9, 7.3, zc);
+    }
   }
 
   // Saucière renversée et sa coulée (entre l'allée intérieure ouest et l'allée extérieure)
   {
     const st = STAINS.find((s) => s.kind === 'sauce');
-    if (st) {
+    if (st && dessert) D.chocolatePot(props, st.c[0] - 22, st.c[1] - 4, -REPAS.innerX - W - 1 - (st.c[0] - 22));
+    else if (st) {
       const sx = st.c[0] - 22;
       const sz = st.c[1] - 4;
       addGeo(props, new THREE.SphereGeometry(4.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), REP.porcelain, sx, 2.3, sz, 0, 0.2, -1.35, 1.6, 1, 1);
@@ -493,6 +520,14 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     addGeo(props, new THREE.CapsuleGeometry(1.4, 16, 2, 8), REP.bread, x + 1, 6, z, 0, 0.5, 1.1);
     tableSpots.push([x, z]);
   };
+  const sugar = (x: number, z: number): void => {
+    D.sugarBowl(props, x, z);
+    tableSpots.push([x, z]);
+  };
+  const puffs = (x: number, z: number): void => {
+    D.puffBasket(props, x, z);
+    tableSpots.push([x, z]);
+  };
   const fruitBowl = (x: number, z: number): void => {
     addGeo(props, new THREE.SphereGeometry(7, 12, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), REP.porcelain, x, 6.5, z);
     addGeo(props, new THREE.CylinderGeometry(2, 3, 2.5, 10), REP.porcelain, x, 1.2, z);
@@ -519,11 +554,12 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   tryPlace(candelabra, -40, -228, 5);
   tryPlace(candelabra, 118, 20, 5);
   tryPlace(candelabra, -118, 20, 5);
-  tryPlace(breadBasket, 30, -70, 9);
-  tryPlace(carafe, 30, -125, 5);
+  const [basket, jug] = dessert ? [puffs, sugar] : [breadBasket, carafe];
+  tryPlace(basket, 30, -70, 9);
+  tryPlace(jug, 30, -125, 5);
   tryPlace(fruitBowl, -35, -80, 8);
-  tryPlace(carafe, -30, -130, 5);
-  tryPlace(breadBasket, -118, 110, 9);
+  tryPlace(jug, -30, -130, 5);
+  tryPlace(basket, -118, 110, 9);
   tryPlace(fruitBowl, 118, 110, 8);
 
   // ══════════════════════════════════════════════════════════ Couverts des convives (instanciés)
@@ -584,8 +620,11 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
       if (tableSpots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 14)) continue;
       if (Math.hypot(x - spec.corridor.x, 0) < spec.corridor.half + 6 && z > spec.corridor.z0 - 5 && z < spec.corridor.z1 + 5) continue;
       if (x > 70 && x < 92 && z > -60 && z < 8) continue; // plateau de fromages
-      (placed % 3 === 0 ? flutes : wine).push({ x, y: 0, z, ry: rnd() * 6.28 });
+      const spot = { x, y: 0, z, ry: rnd() * 6.28 };
       placed++;
+      // même tirage dans la variante ; la pièce montée et la course des souris prennent la place de quelques verres
+      if (dessert && (Math.hypot(x - CAKE_SITE.x, z - CAKE_SITE.z) < CAKE_SITE.r + 3 || MOUSE_LANE.some((l) => Math.abs(z - l.z) < 5 && x > l.x0 - 6 && x < l.x1 + 6))) continue;
+      ((placed - 1) % 3 === 0 ? flutes : wine).push(spot);
     }
   }
   // Couverts géants en barrière (couchés le long de la table d'honneur) et fourchettes dressées en grille au bord du vide
@@ -643,6 +682,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
 
   // ══════════════════════════════════════════════════════════ Assemblage
   const decorGroup = track.decor;
+  const [glassName, fluteName, plateName] = dessert ? ['repas:dessert:coupes', 'repas:dessert:macarons', 'repas:dessert:tartes'] : ['repasWineGlasses', 'repasFlutes', 'repasPlates'];
   const sideMat = repasMaterial({ side: THREE.DoubleSide });
   const roomMesh = new THREE.Mesh(room.build(), repasMaterial());
   roomMesh.name = 'repasRoom';
@@ -660,16 +700,16 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   decorGroup.add(roomMesh, propsMesh, glowMesh, turboMesh);
   const instMat = repasMaterial({ side: THREE.DoubleSide });
   const inst = [
-    instanced('repasWineGlasses', wineGlassGeometry(), instMat, wine),
-    instanced('repasFlutes', fluteGeometry(), instMat, flutes),
-    instanced('repasPlates', plateGeometry(), instMat, platesI, false),
+    instanced(glassName, dessert ? D.sundaeGeometry() : wineGlassGeometry(), instMat, wine),
+    instanced(fluteName, dessert ? D.macaronTowerGeometry() : fluteGeometry(), instMat, flutes),
+    instanced(plateName, dessert ? D.tartGeometry() : plateGeometry(), instMat, platesI, false),
     instanced('repasKnives', knifeGeometry(), instMat, knives, false),
     instanced('repasForks', forkGeometry(), instMat, forks),
     instanced('repasSpoons', spoonGeometry(), instMat, spoons, false),
   ];
   for (const m of inst) if (m) decorGroup.add(m);
 
-  const convives = buildConvives();
+  const convives = buildConvives(dessert);
   decorGroup.add(convives.mesh);
 
   let triangles = 0;

@@ -932,6 +932,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `sardine` (La sardine a bouché le port) | Marseille | Tracé inchangé. D'après la galéjade marseillaise : une sardine de 70 m coincée entre les deux quais de la passe, dont l'œil suit le premier de la course ; pointus bloqués, corde, perches, remorqueur et grue à hameçon ; criée, tablées, pétanque et une foule qui exagère sa taille avec les bras ; au dernier tour, elle se dégage à moitié. Purement visuel. Détail en §7.0.0 decies | — |
 | `antique` (Rome antique) | Rome | Tracé et physique inchangés. Rome des toges, en couleurs : Colisée neuf sous ses voiles, temples peints, aqueduc, cirque et course de chars, ola, tortue de légionnaires, sénateurs qui votent du pouce ; pétales et trompettes au dernier tour. Musique : celle de Rome. §7.0.0 undecies |
 | `fleurs` (Tapis de fleurs) | Bruxelles | Tracé inchangé. D'après la tradition d'août sur la Grand-Place : tapis géant des deux côtés de la chaussée, qui continue à plat sur les pavés ; balcons pleins, guirlandes, montgolfières et arrosoirs géants ; géants d'osier inventés, fanfare, porteurs et jardiniers ; petite fontaine costumée en abeille ; Atomium en boules de fleurs. Au dernier tour, pétales, fontaines colorées et géants qui saluent. Purement visuel. Détail en §7.0.0 duodecies | — |
+| `dessert` (Le dessert) | Repas présidentiel | Tracé inchangé. Pièce montée géante qui penche, desserts à la place des plats et des verres (mêmes places, mêmes collisions), convives en serviette et moustache de crème, chef au bord des larmes, serveurs, chariot, souris voleuses ; cotillons et serpentins au dernier tour. **Quatre flaques de chantilly** à la place des trois taches de vin et de sauce. Musique : celle du Repas. §7.0.0 terdecies | `DESSERT_CREAM_*` |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1174,6 +1175,29 @@ Code : `src/track/props/bruxelles/fleurs*.ts`. Le tapis de fleurs de la Grand-Pl
 | Mouvements réduits | danses et balancements à 30 %, pétales à 35 % | Accessibilité |
 | Musique | celle de Bruxelles | — |
 
+#### 7.0.0 terdecies Le dessert du Repas présidentiel
+
+Code : `src/track/props/repas/dessert*.ts`. Le dîner d'État passe au dessert. Les huit convives sont ceux du circuit normal, avec leurs traits ; tous reçoivent exactement les mêmes accessoires, sans réplique ni remarque sur le corps, l'appétit ou la santé. Personnel inventé ; ni alcool (la flûte, la chope et le vin disparaissent), ni marque, ni drapeau.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Effet de jeu | quatre flaques de chantilly fixes, demi-axes 5 × 3 m (`DESSERT_CREAM_HALF_LENGTH`, `_HALF_WIDTH`), à 4,7 m de l'axe (`_LATERAL`) : grip 0,62, vitesse ×0,93 | On glisse un peu, comme dans les taches du circuit normal |
+| Taches de vin et de sauce | absentes de cette variante : la chantilly les remplace | Un seul effet au sol |
+| Places | 52 m après la ligne ; allée intérieure est avant le vol ; allée intérieure ouest avant l'épingle ; sortie du slalom ouest (`CREAM`) | Lignes droites, jamais sur la grille, à la réception d'un saut, sur un pad ou une boîte ; vérifié par test |
+| Passage libre | au moins 9 m d'un seul tenant sur 16 | Toujours plus de la moitié de la chaussée |
+| Conjugaison | flaques retirées | Une bonne voie ne freine jamais |
+| Desserts | biscuit roulé (tunnel), baguette viennoise (raccourci), macarons (fromages), crèmes brûlées, île flottante, charlotte, gaufrette (pont), choux, sucriers, coupes glacées et tours de macarons (verres), tartes | Mêmes places et collisions ; huit verres au plus cèdent la place à la pièce montée et aux souris |
+| Nappe | menthe pâle | La chantilly blanche à bords roses se voit de loin |
+| Pièce montée | 82 m de haut, à l'est de la table d'honneur (`CAKE_SITE`) ; deux miroirs, murs sud et ouest, la reflètent | Dans le champ sur près des trois quarts du tour |
+| Inclinaison | sommet déporté de 8 m, oscillation de 4 m, 10 m de plus au dernier tour (`LEAN`) ; jamais plus de 17° | Elle menace, elle ne tombe pas |
+| Convives | regard vers la pièce montée 2,6 s toutes les 11 s, chacun son tour | Gourmandise |
+| Personnel | chef dans le vide du U, huit serveurs et le chariot sur le parquet, deux équipes de trois souris derrière le mur de piste (`WAITERS`, `CART`, `MOUSE_LANE`) | Personne à portée d'un kart : 1,9 m au moins derrière le mur, vérifié par test |
+| Souris | 5 s de course, arrêt net à mi-chemin | Gag : « on nous a vues ? » |
+| Dernier tour | dernier tour du meneur : cotillons, serpentins aux lustres (bas à plus de 40 m), étincelles plus vives et plus nombreuses | La fête sans cacher la route |
+| En ligne, pause | tout dépend du temps de course et de l'avancement du meneur (`TrackData.updateShow`), convives et bougies compris | Même image pour tous, tout s'arrête en pause |
+| Qualité basse, mode Fluide | 40 % des étincelles et des cotillons ; le mode Fluide les retire avec les serpentins, puis serveurs, chariot et souris ; chantilly, pièce montée et chef restent | Fluidité sur téléphone |
+| Mouvements réduits | gestes et oscillation à 35 %, un tiers des étincelles et des cotillons | Accessibilité |
+
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
 Référence : `docs/SHORTCUTS.md` (méthode, essais, décisions des bots). Mesure : kart 150cc, meilleure ligne, sans drift ni objet. **Fourchette visée : 1,0 à 1,8 s ; plafond : 2,0 s.** Tous les raccourcis sont donc gagnants s'ils sont bien passés. Un pilote qui enchaîne les mini-turbos sur la route gagne moins ; un boost d'objet dans le passage ajoute environ 1 s.
@@ -1362,7 +1386,7 @@ Pavés : grip 0,95, vitesse ×0,98. Garde-fous §1 : guérite et Mur évoqués p
 
 ### 7.9 Repas présidentiel — Palais de l'Élysée (M7), ≈ 1,5 km
 
-Code : `src/track/cities/repas.ts`, `src/track/props/repas/`. Les karts, minuscules, font la course sur la nappe d'un grand dîner d'État (1 cm réel ≈ 0,6 m de jeu). La table est un U ouvert, dans une salle dorée à lustres et rideaux rouges, le parquet 45 m plus bas. Demi-largeur de route 8 m, murs à 11 m. Variante miroir seulement. Musique : « Valse du banquet » (`banquet`, 156 BPM, §8.1).
+Code : `src/track/cities/repas.ts`, `src/track/props/repas/`. Les karts, minuscules, font la course sur la nappe d'un grand dîner d'État (1 cm réel ≈ 0,6 m de jeu). La table est un U ouvert, dans une salle dorée à lustres et rideaux rouges, le parquet 45 m plus bas. Demi-largeur de route 8 m, murs à 11 m. Variantes : miroir et « Le dessert » (§7.0.0 terdecies). Musique : « Valse du banquet » (`banquet`, 156 BPM, §8.1).
 
 | # | Séquence | Détail |
 |---|---|---|

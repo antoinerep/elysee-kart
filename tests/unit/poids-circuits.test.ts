@@ -46,6 +46,8 @@ const EXCEPTIONS: Readonly<Record<string, Partial<Limits>>> = {
   'rome:antique': { triangles: 240_000 },
   // tapis de fleurs : balcons pleins, géants, massifs et guirlandes sur une place déjà dense (137 k sans fête) : 183 k
   'bruxelles:fleurs': { triangles: 205_000 },
+  // le dessert : coupes glacées, macarons et tartes à la place des verres et assiettes, pièce montée et ses reflets, personnel : 195 k
+  'repas:dessert': { triangles: 210_000 },
   // Fête des Lumières : second atlas de façades, fenêtres allumées : 28 Mo de textures
   'lyon:night': { textures: 31.5 },
   // fête du port : atlas des manèges et des enseignes en plus de la ville : 23,8 Mo de textures

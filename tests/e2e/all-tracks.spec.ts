@@ -11,7 +11,7 @@ for (const id of ['test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'ro
   CASES.push({ id, variant: 'normal', full: true });
   CASES.push({ id, variant: 'mirror', full: false });
 }
-CASES.push({ id: 'lyon', variant: 'night', full: false }, { id: 'hambourg', variant: 'rain', full: false }, { id: 'hambourg', variant: 'hafenfest', full: false }, { id: 'paris', variant: 'strike', full: false }, { id: 'lille', variant: 'braderie', full: false }, { id: 'monistrol', variant: 'conscrits', full: false }, { id: 'venise', variant: 'carnaval', full: false }, { id: 'chambre', variant: 'noel', full: false }, { id: 'londres', variant: 'couronnement', full: false }, { id: 'caventou', variant: 'ecole', full: false }, { id: 'marseille', variant: 'sardine', full: false }, { id: 'rome', variant: 'antique', full: false }, { id: 'bruxelles', variant: 'fleurs', full: false });
+CASES.push({ id: 'lyon', variant: 'night', full: false }, { id: 'hambourg', variant: 'rain', full: false }, { id: 'hambourg', variant: 'hafenfest', full: false }, { id: 'paris', variant: 'strike', full: false }, { id: 'lille', variant: 'braderie', full: false }, { id: 'monistrol', variant: 'conscrits', full: false }, { id: 'venise', variant: 'carnaval', full: false }, { id: 'chambre', variant: 'noel', full: false }, { id: 'londres', variant: 'couronnement', full: false }, { id: 'caventou', variant: 'ecole', full: false }, { id: 'marseille', variant: 'sardine', full: false }, { id: 'rome', variant: 'antique', full: false }, { id: 'bruxelles', variant: 'fleurs', full: false }, { id: 'repas', variant: 'dessert', full: false });
 
 for (const c of CASES) {
   test(`circuit ${c.id} / ${c.variant}`, async ({ page }) => {

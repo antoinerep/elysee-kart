@@ -42,6 +42,7 @@ export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
   'Lille — Grande Braderie': LILLE,
   'Rome — Circuito dei Sette Colli': [[1380, 1380], [1425, 1425]], // branches de pins
   'Repas présidentiel': [[170, 190]], // dans la bouteille
+  'Repas présidentiel — Le dessert': [[170, 190]], // dans le biscuit roulé
   'Paris — Grand Prix de l’Étoile': PARIS,
   'Paris — Grand Prix de l’Étoile (jour de grève)': PARIS,
 };

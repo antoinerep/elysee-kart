@@ -178,7 +178,7 @@ export interface TrackData {
    */
   updateCrowd?(raceTime: number, karts: readonly THREE.Vector3[], count: number): void;
   /**
-   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille, tas de confettis du carnaval de Venise, cadeaux de la Nuit de Noël, thé renversé du couronnement de Londres, chars roulants des
+   * Affiche ou retire ce qui ralentit sur la chaussée (tas de moules de la Braderie de Lille, tas de confettis du carnaval de Venise, cadeaux de la Nuit de Noël, thé renversé du couronnement de Londres, chantilly du dessert du Repas, chars roulants des
    * conscrits de Monistrol, collisions comprises). Appelé par `RaceManager`
    * au début de chaque course : retiré en Conjugaison, où une bonne voie ne doit jamais freiner.
    */
@@ -269,9 +269,9 @@ export interface TrackOrchestra {
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
- * du port), `'conscrits'` (Monistrol, fête des conscrits), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs). `'normal'` = circuit d'origine.
+ * du port), `'conscrits'` (Monistrol, fête des conscrits), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

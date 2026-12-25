@@ -11,7 +11,7 @@ export interface TrackMeta {
   country: 'FR' | 'DE' | 'IT' | 'BE' | 'GB';
   /** Milestone de livraison prévu. */
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
-  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`, `'fleurs'`). Le miroir est implicite. */
+  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`, `'fleurs'`, `'dessert'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
   /** Pastille « Très difficile » sur la carte du menu (ajout agent-engine-dev). */
   veryHard?: true;
@@ -33,7 +33,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7', variants: ['fleurs'] },
   { id: 'londres', name: 'Thames Tour', city: 'Londres', country: 'GB', milestone: 'M7', variants: ['couronnement'] },
   { id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7', variants: ['carnaval'] },
-  { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7' },
+  { id: 'repas', name: 'Repas présidentiel', city: 'Palais de l\u2019Élysée', country: 'FR', milestone: 'M7', variants: ['dessert'] },
   { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7', variants: ['noel'] },
   { id: 'caventou', name: 'Caventou', city: 'Lille-Sud', country: 'FR', milestone: 'M7', variants: ['ecole'] },
   { id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg Parc Planétarium', country: 'DE', milestone: 'M7', variants: ['oldtimer'] },

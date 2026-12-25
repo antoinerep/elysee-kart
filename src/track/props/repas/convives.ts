@@ -20,14 +20,20 @@
  * vertex colors + un atlas des visages (une case par convive + une case blanche pour le reste du corps).
  * L'atlas est copié dans une `DataTexture` (pas de canvas : le miroir générique ne doit pas l'inverser).
  * Zéro allocation dans `update` / `onBeforeRender`.
+ *
+ * Variante « Le dessert » (`buildConvives(true)`) : les mêmes convives, traités exactement de la même façon — serviette au cou,
+ * moustache de crème, cuillère prête, un regard gourmand vers la pièce montée de temps en temps ; la flûte devient une cuillère de
+ * crème, la chope une coupe glacée, le verre d'eau une crème renversée. Ni remarque ni portion différente selon la personne.
  */
 import * as THREE from 'three';
 import { PartBuilder, characterGradient } from '../../../render/characters/builder';
 import type { DriverSpec } from '../../../render/characters/driver';
-import { buildDriverHead, headPoint } from '../../../render/characters/head';
+import { buildDriverHead, facePoint, headPoint } from '../../../render/characters/head';
 import { FACE_EXPRESSIONS, FACE_FRAME, faceSpecFor, paintFace, type FaceCtx, type FaceSpec, type HeadShape } from '../../../render/characters/faces';
 import { DRIVER_SPECS } from '../../../render/characters/drivers';
 import { REP } from './kit';
+import { SWEET } from './dessertDishes';
+import { CAKE_SITE } from './dessertSite';
 import { REPAS } from './layout';
 
 /** Échelle des bustes (unités de pilote → mètres de jeu). */
@@ -370,6 +376,53 @@ function heldMug(b: PartBuilder, hx: number, hy: number, hz: number, sx: number)
   b.add(new THREE.TorusGeometry(0.06, 0.016, 4, 8, Math.PI), REP.glass, cx + sx * 0.085, hy + 0.08, cz, 0, 0, -sx * Math.PI / 2);
 }
 
+// ── Le dessert : mêmes accessoires pour tous ──
+
+/** Grande serviette nouée autour du cou (repère buste). */
+function bib(b: PartBuilder): void {
+  b.box(SWEET.pink, 0.3, 0.14, 0.02, 0, 0.42, 0.155, -0.1);
+  b.add(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 14), SWEET.pink, 0, 0.35, 0.162, Math.PI / 2 - 0.1);
+  b.box(SWEET.cream, 0.25, 0.13, 0.02, 0, 0.42, 0.162, -0.1);
+  b.add(new THREE.CylinderGeometry(0.125, 0.125, 0.02, 14), SWEET.cream, 0, 0.35, 0.169, Math.PI / 2 - 0.1);
+  b.add(new THREE.ConeGeometry(0.045, 0.075, 6), SWEET.berry, 0, 0.345, 0.182, Math.PI - 0.1, 0, 0, 1, 1, 0.3); // fraise brodée
+  b.box(SWEET.leaf, 0.05, 0.016, 0.012, 0, 0.386, 0.184);
+  b.add(new THREE.CylinderGeometry(0.115, 0.135, 0.07, 10, 1, true), SWEET.cream, 0, 0.5, -0.02);
+  for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.05, 0.17, 4), SWEET.cream, s * 0.14, 0.55, -0.12, 0, 0, -s * 0.95, 1, 1, 0.45); // nœud
+}
+
+/** Cuillère tenue droite, crème dans le cuilleron. */
+function spoon(b: PartBuilder, x: number, y: number, z: number, cream: boolean): void {
+  b.cyl(REP.silver, 0.012, 0.016, 0.26, 6, x, y + 0.13, z);
+  b.sphere(REP.silver, 0.055, x, y + 0.3, z, 0.85, 1.25, 0.4, 8, 5);
+  if (cream) b.sphere(SWEET.cream, 0.05, x, y + 0.33, z + 0.015, 1, 1.1, 0.8, 7, 5);
+}
+
+/** Moustache de crème, posée sur la lèvre (repère tête). */
+function creamMoustache(b: PartBuilder, shape: HeadShape): void {
+  const v = new THREE.Vector3();
+  for (const s of [-1, 1]) {
+    facePoint(shape, s * 0.1, -0.3, v, 0.03);
+    b.add(new THREE.SphereGeometry(0.042, 8, 5), SWEET.cream, v.x, v.y, v.z, 0, 0, -s * 0.2, 1.35, 0.8, 0.8);
+    facePoint(shape, s * 0.24, -0.27, v, 0.02);
+    b.add(new THREE.SphereGeometry(0.03, 7, 4), SWEET.cream, v.x, v.y, v.z, 0, 0, s * 0.5, 1.4, 0.8, 0.8);
+  }
+}
+
+/** Coupe glacée levée (à la place de la chope). */
+function heldSundae(b: PartBuilder, hx: number, hy: number, hz: number): void {
+  b.cyl(REP.glass, 0.07, 0.03, 0.12, 10, hx, hy + 0.1, hz + 0.03);
+  for (const [dx, c] of [[-0.035, SWEET.pinkPale], [0.035, SWEET.pistachio]] as const) b.sphere(c, 0.05, hx + dx, hy + 0.19, hz + 0.03);
+  b.sphere(SWEET.cream, 0.045, hx, hy + 0.25, hz + 0.03);
+  b.sphere(SWEET.berry, 0.02, hx, hy + 0.3, hz + 0.03, 1, 1, 1, 6, 4);
+}
+
+/** Crème renversée au caramel : elle glisse vers le voisin, puis revient. */
+function flan(b: PartBuilder): void {
+  b.cyl(REP.porcelain, 0.1, 0.085, 0.015, 12, 0, 0.008, 0);
+  b.cyl(SWEET.custard, 0.055, 0.075, 0.09, 12, 0, 0.06, 0);
+  b.cyl(SWEET.caramel, 0.057, 0.06, 0.02, 12, 0, 0.112, 0);
+}
+
 /** Verre d'eau (Poutine) — os propre : il glisse. Repère buste. */
 function waterGlass(b: PartBuilder): void {
   b.cyl(REP.glass, 0.055, 0.045, 0.16, 8, 0, 0.08, 0);
@@ -477,7 +530,7 @@ function finalize(geo: THREE.BufferGeometry, bone: number, uvU: number, uvV: num
  * Construit les convives (1 SkinnedMesh). Au rendu (`onBeforeRender`), la cible du regard est le kart de tête
  * (`__game.racers`, rang 1) ou, à défaut, la caméra ; `update` fait pivoter les os (têtes, bras, verre).
  */
-export function buildConvives(): Convives {
+export function buildConvives(dessert = false): Convives {
   const k = CONVIVE_SCALE;
   const atlas = buildAtlas();
   const whiteU = (NCELL - 0.5) / NCELL;
@@ -515,6 +568,10 @@ export function buildConvives(): Convives {
     buildBust(body, c, skin);
     chair(body);
     c.extra?.(body);
+    if (dessert) {
+      bib(body);
+      if (c.anim !== 'clap') spoon(body, -0.14, 0.06, 0.52, false);
+    }
     const animArms = c.anim === 'thumb' || c.anim === 'prost' || c.anim === 'host';
     if (c.anim === 'clap') {
       // bras : partie haute fixe, avant-bras sur des os aux coudes
@@ -533,6 +590,11 @@ export function buildConvives(): Convives {
     const pivot = local(0, NECK, -0.04);
     const hb = addBone(ci, 'head', pivot.x, pivot.y, pivot.z);
     push(hg.head, headM, hb);
+    if (dessert) {
+      const cream = new PartBuilder();
+      creamMoustache(cream, c.face.shape);
+      push(cream.build(), headM, hb);
+    }
     {
       const face = hg.face.index ? hg.face.toNonIndexed() : hg.face;
       const uv = face.getAttribute('uv') as THREE.BufferAttribute;
@@ -555,6 +617,8 @@ export function buildConvives(): Convives {
       const arm = new PartBuilder();
       raisedArm(arm, c, 1, skin, (b, hx, hy, hz) => {
         if (c.anim === 'thumb') thumbUp(b, hx, hy, hz, skin);
+        else if (dessert && c.anim === 'prost') heldSundae(b, hx, hy, hz);
+        else if (dessert) spoon(b, hx, hy, hz, true);
         else if (c.anim === 'prost') heldMug(b, hx, hy, hz, 1);
         else heldFlute(b, hx, hy, hz);
       });
@@ -568,6 +632,7 @@ export function buildConvives(): Convives {
         fa.limb(c.suit, 0.065, sx * 0.31, 0.06, 0.22, sx * 0.12, 0.1, 0.44, 6);
         fa.sphere(WHITE, 0.055, sx * 0.13, 0.1, 0.43, 1, 1, 1, 6, 4);
         fa.sphere(skin, 0.07, sx * 0.09, 0.11, 0.49, 0.6, 1.2, 1.1, 7, 5);
+        if (dessert && sx > 0) spoon(fa, 0.1, 0.12, 0.51, false);
         push(fa.build(), bust, ab);
       }
     }
@@ -575,7 +640,8 @@ export function buildConvives(): Convives {
       const gp = local(0.32, 0, 0.62);
       const gb = addBone(ci, 'glass', gp.x, gp.y, gp.z);
       const gl = new PartBuilder();
-      waterGlass(gl);
+      if (dessert) flan(gl);
+      else waterGlass(gl);
       _m.compose(gp, _q, _s.set(k, k, k));
       push(gl.build(), _m, gb);
     }
@@ -635,7 +701,8 @@ export function buildConvives(): Convives {
   const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
   const update = (dt: number, time: number): void => {
-    const f = Math.min(1, dt * HEAD_FOLLOW);
+    // au dessert, `dt` négatif = saut dans le temps de course : la pose est prise d'un coup
+    const f = dt < 0 ? 1 : Math.min(1, dt * HEAD_FOLLOW);
     for (let r = 0; r < rigs.length; r++) {
       const rig = rigs[r];
       const ci = rig.conv;
@@ -645,13 +712,15 @@ export function buildConvives(): Convives {
         case 'head': {
           let dy = 0;
           let dp = 0.05 * Math.sin(time * 0.9 + ph);
-          if (hasTarget) {
-            const dx = target.x - rig.rest.x;
-            const dz = target.z - rig.rest.z;
+          // au dessert : un regard gourmand vers la pièce montée, 2,6 s toutes les 11 s, chacun son tour
+          const craving = dessert && (time + ci * 1.4) % 11 < 2.6;
+          if (hasTarget || craving) {
+            const dx = (craving ? CAKE_SITE.x : target.x) - rig.rest.x;
+            const dz = (craving ? CAKE_SITE.z : target.z) - rig.rest.z;
             dy = wrap(Math.atan2(dx, dz) - c.yaw);
             dy = Math.max(-HEAD_YAW_MAX, Math.min(HEAD_YAW_MAX, dy));
             const dist = Math.hypot(dx, dz);
-            dp += Math.max(-0.1, Math.min(HEAD_PITCH_MAX, Math.atan2(rig.rest.y - target.y, dist) * 0.6));
+            dp += craving ? -0.12 : Math.max(-0.1, Math.min(HEAD_PITCH_MAX, Math.atan2(rig.rest.y - target.y, dist) * 0.6));
           } else {
             dy = 0.5 * Math.sin(time * 0.25 + ph);
           }

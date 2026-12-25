@@ -145,6 +145,7 @@ export default {
   'variant.sardine': 'The Giant Sardine',
   'variant.antique': 'Ancient Rome',
   'variant.fleurs': 'Flower carpet',
+  'variant.dessert': 'Dessert time',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

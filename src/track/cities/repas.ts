@@ -16,7 +16,8 @@
  *  - raccourci : la corde du détour du plateau de fromages, sous une baguette (miettes, 'dirt'), avec
  *    deux dalles turbo (gain visé 1–1,8 s).
  *
- * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`).
+ * Variante « Le dessert » (`props/repas/dessert.ts`) : mêmes tracé, boîtes, raccourci et obstacles, plats changés en desserts ; quatre
+ * flaques de chantilly prennent la place des taches de vin et de sauce. Le miroir est appliqué par le registre (`variants/mirror.ts`).
  */
 import * as THREE from 'three';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
@@ -26,6 +27,8 @@ import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type
 import { REP, filterTriangles, recolorTriangles } from '../props/repas/kit';
 import { BOTTLE, GAP_TRAY_HALF, NAPKIN_RAMP, PLATES, PLATE_RISE, REPAS, REPAS_POINTS, STAINS, jumpLineZ } from '../props/repas/layout';
 import { buildRepasDecor, type RepasDecor } from '../props/repas/decor';
+import { SWEET } from '../props/repas/dessertDishes';
+import { addDessert, installCream, type DessertInfo } from '../props/repas/dessert';
 
 export const meta = cityMeta('repas');
 
@@ -141,16 +144,20 @@ export interface RepasFeatures {
 export interface RepasTrack extends BuiltTrack {
   features: RepasFeatures;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
+  /** Variante « Le dessert » : ce qu'elle a posé. */
+  dessert?: DessertInfo;
 }
 
 const _v = new THREE.Vector3();
 
 export function createTrack(opts: TrackCreateOptions = {}): RepasTrack {
-  void opts;
-  return createRepasTrack();
+  return createRepasTrack(opts.variant === 'dessert');
 }
 
-export function createRepasTrack(): RepasTrack {
+export function createRepasTrack(dessert = false): RepasTrack {
+  const linen = dessert ? SWEET : REP;
+  /** Taches de vin et de sauce : aucune au dessert, la chantilly les remplace. */
+  const stains = dessert ? [] : STAINS;
   const R = REPAS_ROAD_HALF_WIDTH;
   const W = REPAS_WALL_HALF_WIDTH;
   const pre = new TrackSpline(REPAS_POINTS, R, W, SAMPLES, REPAS_EMBANKMENT, REPAS_GROUND_Y);
@@ -170,7 +177,7 @@ export function createRepasTrack(): RepasTrack {
   const hairpinT = [tAt(REPAS.hairpinX, REPAS.hairpinZ + REPAS.hairpinR), tAt(-REPAS.hairpinX, REPAS.hairpinZ + REPAS.hairpinR)];
 
   const track = buildTrack({
-    name: 'Repas présidentiel',
+    name: dessert ? 'Repas présidentiel — Le dessert' : 'Repas présidentiel',
     controlPoints: REPAS_POINTS,
     roadHalfWidth: R,
     wallHalfWidth: W,
@@ -201,12 +208,12 @@ export function createRepasTrack(): RepasTrack {
       light: { sunColor: 0xfff1dc, sunIntensity: 2.0, hemiSky: 0xfff4e4, hemiGround: 0xb08a66, hemiIntensity: 1.2 },
     },
     palette: {
-      asphalt: REP.cloth,
-      roadLine: REP.cloth, // pas de marquage : la nappe
+      asphalt: linen.cloth,
+      roadLine: linen.cloth, // pas de marquage : la nappe
       curbA: REP.embroidery,
-      curbB: REP.cloth,
+      curbB: linen.cloth,
       offroad: REP.crumbs,
-      grass: REP.clothShade,
+      grass: linen.clothShade,
       wallColors: [REP.silver, REP.silverDark],
       wallTop: REP.porcelain,
       rampA: REP.porcelain,
@@ -255,8 +262,8 @@ export function createRepasTrack(): RepasTrack {
       return hit;
     }
     if (hit.surface !== 'road') return hit;
-    for (let i = 0; i < STAINS.length; i++) {
-      const st = STAINS[i];
+    for (let i = 0; i < stains.length; i++) {
+      const st = stains[i];
       const dx = x - st.c[0];
       const dz = z - st.c[1];
       if (dx * dx + dz * dz <= st.r * st.r) {
@@ -309,16 +316,20 @@ export function createRepasTrack(): RepasTrack {
   }
 
   // Nappe : plis légers, porcelaine des assiettes et des assiettes creuses, taches de vin et de sauce.
-  const cloth = new THREE.Color(REP.cloth);
-  const fold = new THREE.Color(REP.clothFold);
-  const porcelain = new THREE.Color(REP.porcelain);
+  const cloth = new THREE.Color(linen.cloth);
+  const fold = new THREE.Color(linen.clothFold);
+  // au dessert : crèmes brûlées dans les assiettes plates, crème anglaise dans les assiettes creuses
+  const porcelain = new THREE.Color(dessert ? SWEET.caramel : REP.porcelain);
   const porcelainShade = new THREE.Color(REP.porcelainShade);
+  const burnt = new THREE.Color(SWEET.crust);
+  const bowlTone = new THREE.Color(dessert ? SWEET.custard : REP.porcelain);
+  const bowlFold = new THREE.Color(dessert ? SWEET.custardFold : REP.gold);
   const goldFilet = new THREE.Color(REP.gold);
   const wine = new THREE.Color(REP.wine);
   const sauce = new THREE.Color(REP.sauce);
   recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
     if (!same(r, g, b, cloth)) return null;
-    for (const st of STAINS) {
+    for (const st of stains) {
       const d = Math.hypot(cx - st.c[0], cz - st.c[1]);
       // contour irrégulier (gouttes)
       const wob = 1 + 0.18 * Math.sin(Math.atan2(cz - st.c[1], cx - st.c[0]) * 5 + st.c[0]);
@@ -330,10 +341,11 @@ export function createRepasTrack(): RepasTrack {
       const d = Math.hypot(cx - p.c[0], cz - p.c[1]);
       if (d <= p.r) {
         if (Math.abs(d - p.r * 0.72) < 0.6) return goldFilet;
+        if (dessert && d < p.r * 0.72 && Math.sin(cx * 1.9 + Math.sin(cz)) * Math.sin(cz * 1.6) > 0.45) return burnt;
         return d > p.r * 0.72 ? porcelainShade : porcelain;
       }
     }
-    for (const bw of bowls) if (inRange(s, bw)) return Math.floor(s / 4) % 5 === 0 ? goldFilet : porcelain;
+    for (const bw of bowls) if (inRange(s, bw)) return Math.floor(s / 4) % 5 === 0 ? bowlFold : bowlTone;
     return Math.floor(s / 7) % 4 === 0 ? fold : null;
   });
 
@@ -398,8 +410,9 @@ export function createRepasTrack(): RepasTrack {
     bottle: BOTTLE,
     plateRise: PLATE_RISE,
     flight: { footS: jumpT * L, landing: REPAS_LANDING },
+    dessert,
   });
-  track.addUpdater((dt, time) => decor.update(dt, time));
+  if (!dessert) track.addUpdater((dt, time) => decor.update(dt, time)); // au dessert, tout suit l'horloge de course (`updateShow`)
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
   const hints = buildShortcutHints(track, {
@@ -418,6 +431,10 @@ export function createRepasTrack(): RepasTrack {
   installShortcutHints(track, [hints]);
 
   track.movingObstacles = decor.obstacles;
+  if (dessert) {
+    track.variant = 'dessert';
+    track.dessert = addDessert(track, decor, installCream(track));
+  }
   track.features = { gap, jumpT, plates, bowls, corridor, shortcutPath, shortcutTurbos, decor };
   return track;
 }

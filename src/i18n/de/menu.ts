@@ -143,6 +143,7 @@ export default {
   'variant.sardine': 'Die Riesensardine',
   'variant.antique': 'Altes Rom',
   'variant.fleurs': 'Blumenteppich',
+  'variant.dessert': 'Zeit fürs Dessert',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',

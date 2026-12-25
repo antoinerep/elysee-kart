@@ -143,6 +143,7 @@ export default {
   'variant.sardine': 'La sardine a bouché le port',
   'variant.antique': 'Rome antique',
   'variant.fleurs': 'Tapis de fleurs',
+  'variant.dessert': 'Le dessert',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',
