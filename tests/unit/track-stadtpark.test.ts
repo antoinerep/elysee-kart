@@ -8,7 +8,7 @@ import { themeForTrack } from '../../src/audio/themes';
 import { CUPS } from '../../src/grandprix/cups';
 import * as T from '../../src/physics/tuning';
 import { createTrack, meta } from '../../src/track/cities/stadtpark';
-import { ALLEY, AXIS_END, BASIN, LANE_HALF, park, ROAD_HALF_WIDTH as R, TERRACE, TOWER, WALL_HALF_WIDTH as W } from '../../src/track/props/stadtpark/layout';
+import { ALLEY, AXIS_END, BASIN, LANE_HALF, park, ROAD_HALF_WIDTH as R, TERRACE, toPark, TOWER, WALL_HALF_WIDTH as W } from '../../src/track/props/stadtpark/layout';
 import { getTrackEntry } from '../../src/track/registry';
 import type { TrackSpline } from '../../src/track/TrackBuilder';
 import { mirrorTrack } from '../../src/track/variants/mirror';
@@ -134,6 +134,27 @@ describe('Stadtpark — décor', () => {
     }
     expect([...new Set(bad)].slice(0, 12)).toEqual([]);
   }, 120_000);
+
+  it('au bout du grand axe, la vue s’ouvre sur la prairie et le lac : aucun arbre dans l’enfilade', () => {
+    const m = new THREE.Matrix4();
+    let close = 0;
+    track.decor.traverse((o) => {
+      if (o.name !== 'stadtpark:trees' && o.name !== 'stadtpark:wood') return;
+      const inst = o as THREE.InstancedMesh;
+      for (let i = 0; i < inst.count; i++) {
+        inst.getMatrixAt(i, m);
+        const [s, l] = toPark(m.elements[12], m.elements[14]);
+        if (s > AXIS_END && s < 350 && Math.abs(l) < 40) close++;
+      }
+    });
+    expect(close).toBe(0);
+    expect(track.root.getObjectByName('stadtpark:bateaux')).toBeTruthy();
+    // le sol plat est découpé : l'eau est plus basse que la piste
+    const [x, z] = park(262, 0);
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
+    ray.camera = new THREE.PerspectiveCamera(); // exigée par les sprites
+    expect(ray.intersectObjects(track.root.children, true)[0].point.y).toBeLessThan(-1.5);
+  });
 
   it('budget : 45 maillages, 172 000 triangles, 7 Mo de géométrie', () => {
     let meshes = 0;
