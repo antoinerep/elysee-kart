@@ -254,6 +254,11 @@ html.mk-mobile .char-keys { display: none; }
 .track-soon { font-size: 11px; }
 .track-card { padding: clamp(5px, 1.3dvh, 12px) 4px; }
 .track-list .track-city { font-size: 15px; line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; } /* neuf cartes par ligne : le plus long nom tient */
+.surprise-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.surprise-icon { flex: none; width: clamp(28px, 5dvh, 44px); height: clamp(28px, 5dvh, 44px); }
+.surprise-note { display: none; font-size: 17px; line-height: 1.3; padding: 6px 4px; }
+.variant-row.surprise > .surprise-note { display: block; }
+.variant-row.surprise > span { display: none; }
 .track-rec { font-size: 12px; line-height: 1.35; margin-top: clamp(2px, 0.6dvh, 6px); color: #ffd23f; opacity: 0.9; }
 .diff-card { padding: clamp(4px, 1dvh, 8px) 10px; }
 
@@ -291,6 +296,9 @@ html.mk-mobile .char-keys { display: none; }
   .track-card { padding: 3px; min-width: 0; }
   .track-rec, .track-soon { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .track-soon { font-size: 10px; margin-top: 1px; }
+  .surprise-card { gap: 1px; }
+  .surprise-icon { width: 20px; height: 20px; }
+  .surprise-note { font-size: 13px; padding: 5px 2px; }
   .diff-levels { flex-wrap: nowrap; align-items: center; }
   .diff-card { flex: 0 1 auto; min-width: 0; max-width: none; min-height: 36px; padding: 3px 8px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
   .diff-card .dc-title { font-size: 14px; }

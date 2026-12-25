@@ -399,7 +399,7 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
     await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await expect(page.locator('.char-card', { hasText: 'Bertrand' })).toHaveCount(0);
     await page.keyboard.press('Enter');
-    await expect(page.locator('.track-card')).toHaveCount(17);
+    await expect(page.locator('.track-card')).toHaveCount(18);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.started && window.__game!.racers.length === 8, null, { timeout: 8000 });

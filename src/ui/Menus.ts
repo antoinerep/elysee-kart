@@ -14,6 +14,7 @@ import './menus.css';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { adviceHtml, bindingsFor, keyLabel, onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
+import { drawSurprise, type SurpriseDraw } from './surprise';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
 import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
@@ -197,6 +198,9 @@ const READ_ROW = 6;
 const FALL_ROW = 7;
 /** Trois petits pics : la difficulté se lit aussi sans la couleur ni le texte. */
 const PEAKS = '<svg viewBox="0 0 21 9" aria-hidden="true"><path d="M0 9 3.5 1 7 9ZM7 9 10.5 1 14 9ZM14 9 17.5 1 21 9Z"/></svg>';
+/** Paquet cadeau marqué d'un point d'interrogation (carte « Surprise »). */
+const GIFT =
+  '<svg class="surprise-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C10 9 7 7 8 4s6-2 8 5c2-7 7-8 8-5s-2 5-8 5Z" fill="none" stroke="#ffd23f" stroke-width="2.6"/><rect x="4" y="14" width="24" height="16" rx="2" fill="#ef4135"/><rect x="2" y="9" width="28" height="6" rx="2" fill="#ffd23f"/><path d="M12.8 20.2c0-4 6.6-3.8 6.4 0 0 2.2-3.2 2.1-3.2 4.3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="27.4" r="1.5" fill="#fff"/></svg>';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -259,7 +263,10 @@ export class Menus {
   private p1Char = -1;
   private readonly charTitle: HTMLElement;
   private readonly charKeys: HTMLElement;
+  /** Circuit choisi ; `tracks.length` = carte « Surprise », la dernière. */
   private trackSel: number;
+  /** Dernier tirage de la carte « Surprise » (session seulement). */
+  private lastSurprise: SurpriseDraw | null = null;
   private diffSel = loadDifficulty();
   /** Ligne active de l'écran circuit : 0 = circuits, 1 = difficulté, 2 = tours, 3 = bouton Lancer. */
   private trackRow = 0;
@@ -313,7 +320,8 @@ export class Menus {
   private fallRow: HTMLElement | null = null;
   private readonly ghostButtons: HTMLElement[] = [];
 
-  onStart: ((sel: MenuSelection) => void) | null = null;
+  /** `announce` : circuit et mode tirés par la carte « Surprise », à afficher au départ. */
+  onStart: ((sel: MenuSelection, announce?: string) => void) | null = null;
   /** Circuit sélectionné sur l'écran des circuits (préchargement). */
   onTrackChange: ((trackId: string) => void) | null = null;
   /** En ligne (src/net) — « À plusieurs » → « En ligne ». */
@@ -675,14 +683,10 @@ export class Menus {
     this.bar(this.trackScreen, tbox, tbox.querySelector('h2'));
     const tlist = el('div', 'track-list', tbox);
     // Grille sur 2 rangées (3 au-delà de 16 circuits) : l'écran tient sans défilement même avec les villes à venir.
-    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(9, Math.ceil(tracks.length / 2)))));
-    tracks.forEach((tr, i) => {
-      const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
-      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${tr.veryHard ? `<div class="track-hard">${PEAKS}${t('menu.veryHard')}</div>` : ''}${
-        tr.available ? '<div class="track-rec"></div>' : `<div class="track-soon">${t('menu.soon', { m: tr.milestone })}</div>`
-      }`;
-      // Choisir une ville ne lance jamais la course (variante, difficulté et tours restent à régler) : seul le bouton
-      // du bas, ou Entrée, lance. Le survol ne choisit pas : descendre vers les réglages croiserait d'autres villes.
+    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(9, Math.ceil((tracks.length + 1) / 2)))));
+    // Choisir une ville ne lance jamais la course (variante, difficulté et tours restent à régler) : seul le bouton
+    // du bas, ou Entrée, lance. Le survol ne choisit pas : descendre vers les réglages croiserait d'autres villes.
+    const addCard = (card: HTMLElement, i: number): void => {
       const pick = (): void => {
         this.trackRow = 0;
         this.selectTrack(i);
@@ -691,8 +695,16 @@ export class Menus {
       card.addEventListener('click', pick);
       onPress(card, pick);
       this.trackCards.push(card);
+    };
+    tracks.forEach((tr, i) => {
+      const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
+      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${tr.veryHard ? `<div class="track-hard">${PEAKS}${t('menu.veryHard')}</div>` : ''}${
+        tr.available ? '<div class="track-rec"></div>' : `<div class="track-soon">${t('menu.soon', { m: tr.milestone })}</div>`
+      }`;
+      addCard(card, i);
     });
-    this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span>`);
+    addCard(el('div', 'track-card surprise-card', tlist, `${GIFT}<div class="track-city">${t('menu.surprise')}</div>`), tracks.length);
+    this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span><div class="surprise-note">${t('menu.surpriseNote')}</div>`);
     this.levelRow = el('div', 'diff-row conj-row hidden', tbox, `<span>${CONJ_TEXTS.level}</span>`);
     this.levelRow.dataset.testid = 'conj-levels';
     CONJ_LEVELS.forEach((l, i) => {
@@ -994,7 +1006,7 @@ export class Menus {
         else if (a === 'left' || a === 'right') {
           const d = a === 'left' ? -1 : 1;
           if (this.trackRow === 0) {
-            const n = this.tracks.length;
+            const n = this.trackCards.length;
             this.selectTrack((this.trackSel + d + n) % n);
           } else if (this.trackRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)));
           else if (this.trackRow === 2 && this.relaisMode) this.selectRelaisLaps(Math.max(0, Math.min(RELAIS_LAP_CHOICES.length - 1, this.relaisLapSel + d)));
@@ -1039,7 +1051,24 @@ export class Menus {
     else this.show('track');
   }
 
+  private get surprise(): boolean {
+    return this.trackSel === this.tracks.length;
+  }
+
+  /** Carte « Surprise » : tire puis lance. La course, les records et « Rejouer » ne connaissent que le vrai circuit. */
+  private launchSurprise(): boolean {
+    const d = drawSurprise(this.tracks, this.lastSurprise, (id) => !this.unfit(id));
+    const tr = d && this.tracks.find((x) => x.id === d.trackId);
+    if (!d || !tr) return false;
+    this.lastSurprise = d;
+    const mode = tr.variants?.find((v) => v.id === d.variant)?.label ?? '';
+    const fall = this.hasFall(tr) ? { fall: loadFallMode(DIFFICULTIES[this.diffSel]) } : {};
+    this.start({ ...this.selection, ...d, ...fall }, t('menu.surpriseDrawn', { city: tr.city, mode }));
+    return true;
+  }
+
   private launch(): void {
+    if (this.surprise && this.launchSurprise()) return;
     const t = this.tracks[this.trackSel];
     if (!t || !t.available || this.unfit(t.id)) {
       this.trackCards[this.trackSel]?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 200);
@@ -1048,9 +1077,9 @@ export class Menus {
     this.start(this.selection);
   }
 
-  private start(sel: MenuSelection): void {
+  private start(sel: MenuSelection, announce?: string): void {
     saveLastRace(sel);
-    this.onStart?.(sel);
+    this.onStart?.(sel, announce);
   }
 
   /** « ← Retour » : même effet qu'Échap. */
@@ -1187,7 +1216,7 @@ export class Menus {
     this.conjNote.classList.toggle('hidden', !on);
     this.tracks.forEach((tr, i) => this.trackCards[i].classList.toggle('short', this.unfit(tr.id)));
     const tr = this.tracks[this.trackSel];
-    this.goButton.disabled = !tr?.available || this.unfit(tr.id);
+    this.goButton.disabled = !this.surprise && (!tr?.available || this.unfit(tr.id));
     if (!on) return;
     const record = loadConj().records[this.level];
     const faster = this.diffSel > DIFFICULTIES.indexOf(CONJ_DIFFICULTY[this.level]);
@@ -1398,7 +1427,8 @@ export class Menus {
     if (!row) return;
     const t = this.tracks[this.trackSel];
     row.querySelectorAll('.variant-btn').forEach((b) => b.remove());
-    row.style.display = this.hasVariants() ? '' : 'none';
+    row.classList.toggle('surprise', this.surprise);
+    row.style.display = this.hasVariants() || this.surprise ? '' : 'none';
     if (!this.hasVariants() || !t?.variants) {
       if (this.trackRow === VARIANT_ROW) this.trackRow = 0;
       return;
@@ -1444,8 +1474,7 @@ export class Menus {
   }
 
   /** Le réglage de chute se choisit ici : circuit concerné, hors contre-la-montre (toujours strict) et Conjugaison. */
-  private hasFall(): boolean {
-    const t = this.tracks[this.trackSel];
+  private hasFall(t: MenuTrack | undefined = this.tracks[this.trackSel]): boolean {
     return !!t?.available && t.fall === true && !this.ttMode && !this.conjMode;
   }
 
