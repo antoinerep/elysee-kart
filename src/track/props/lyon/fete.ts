@@ -35,7 +35,7 @@ export const MOTIF = {
 } as const;
 
 /** Grande roue de Bellecour (decor.ts) : repère au sol, rayon, hauteur de l'axe. */
-export const ROUE = { x: -3, z: -3.5, yaw: Math.PI / 2 - 0.5, r: 10.5, cy: 14.5 } as const;
+export const ROUE = { x: 10, z: -5, yaw: -0.5, r: 10.5, cy: 14.5 } as const;
 
 export interface FeteTime {
   value: number;

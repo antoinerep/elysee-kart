@@ -14,7 +14,7 @@ import type { BotBrainFactory, ItemSystemFactory } from './fallbacks';
 import type { NetRaceDriver } from '../net/NetRace';
 import type { PauseInfo } from '../net/pause';
 import type { Kart } from '../physics/Kart';
-import { CAGE_PROTECT_OPACITY, CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
+import { CAGE_PROTECT_OPACITY, CAMERA_OCCLUSION_FADE_RATE, CAMERA_OCCLUSION_OPACITY, FIXED_DT, GLIDE_VISUAL_TAG_LIFT, HARD_ONLINE, MAX_STEPS_PER_FRAME, MOTION_CHEER_WIN, MOTION_FAR, NET_CATCHUP_MAX, NET_STEP_BUDGET_MS, RACE_MAX_RACERS, RELAIS_SWAP_FX_TIME } from '../physics/tuning';
 import { getHazards, suitcaseCode } from '../items/hazards';
 import { CAGE_ROPE, SIG_PHOTO_OPACITY } from '../items/itemTuning';
 import { isOccluding, isTailgating, shouldHideTag } from '../render/occlusion';
@@ -1498,6 +1498,8 @@ export class Game {
       fusion: true,
       fallMode: o.fall,
       timeTrial: tt !== null,
+      // Fermés dès qu'un joueur local a la conduite aidée : elle le mènerait droit dans le piège.
+      hardShortcuts: conj || o.tutorial || isAssisted(0) || (duo && isAssisted(1)) ? false : undefined,
     };
     this.localPlayers = p2 ? 2 : 1;
     this.input.setPlayerCount(duo ? 2 : 1); // relais à deux : une seule vue, deux commandes
@@ -1630,6 +1632,7 @@ export class Game {
     this.localPlayers = n;
     this.input.setPlayerCount(n);
     this.hud2.showRace(n > 1);
+    opts = { ...opts, hardShortcuts: HARD_ONLINE };
     this.lastRaceOpts = opts;
     this.buildRace(opts);
     this.beginRecords(n, records && !this.race.teams);

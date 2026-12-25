@@ -14,7 +14,7 @@
  *    invariante par symétrie, la longueur aussi.
  */
 import * as THREE from 'three';
-import type { GroundHit, ShortcutInfo, TrackData, TrackProjection } from '../../core/types';
+import type { GroundHit, HardShortcut, ShortcutInfo, TrackData, TrackProjection } from '../../core/types';
 
 /** Circuit miroir + accès au circuit d'origine (tests, debug). */
 export interface MirroredTrack extends TrackData {
@@ -65,6 +65,31 @@ export function unmirrorTexts(root: THREE.Object3D): number {
   return n;
 }
 
+/** Raccourci fou retourné : chemin symétrique, côtés échangés ; ouverture partagée avec l'original. */
+function mirrorHard(h: HardShortcut): HardShortcut {
+  return {
+    name: h.name,
+    kind: h.kind,
+    entryT: h.entryT,
+    exitT: h.exitT,
+    returnT: h.returnT,
+    path: h.path.map(mx),
+    length: h.length,
+    halfWidth: h.halfWidth,
+    failFrom: h.failFrom,
+    failTo: h.failTo,
+    get open() {
+      return h.open;
+    },
+    setOpen: (open) => h.setOpen(open),
+    locate: (x, z, out) => {
+      if (!h.locate(-x, z, out)) return false;
+      out.v = -out.v;
+      return true;
+    },
+  };
+}
+
 export function mirrorTrack(base: TrackData): MirroredTrack {
   // --- Visuel
   const root = new THREE.Group();
@@ -91,6 +116,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
     hit.surface = h.surface;
     hit.grip = h.grip ?? 1;
     hit.speedMult = h.speedMult ?? 1;
+    hit.launchUp = h.launchUp;
     return hit;
   };
   const project = (p: THREE.Vector3): TrackProjection => {
@@ -168,6 +194,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
   if (base.allowedItems) out.allowedItems = base.allowedItems;
   if (base.signatures !== undefined) out.signatures = base.signatures;
   if (shortcuts) out.shortcuts = shortcuts;
+  if (base.hardShortcuts) out.hardShortcuts = base.hardShortcuts.map(mirrorHard);
   if (movingObstacles) out.movingObstacles = movingObstacles;
   if (base.touchShortcuts) {
     const touch = base.touchShortcuts.bind(base);

@@ -8,6 +8,7 @@
  * fusion finale est faite par `finishMeshes` (cities/berlin.ts).
  */
 import * as THREE from 'three';
+import { hardFootprint } from '../../hardShortcut';
 import { GeometryBatch, mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { addPigeons } from '../common/crowd';
 import { dropUndersides } from '../common/groundDetail';
@@ -66,6 +67,15 @@ export interface BerlinDecor {
 const G = -LAND_DROP;
 const PI = Math.PI;
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Raccourci fou « La mare aux canards » : par le parc, sous le rond-point de la colonne (DESIGN §7.0.2). */
+export const BERLIN_HARD = {
+  name: 'La mare aux canards',
+  kind: 'trap',
+  points: [[-256, -162], [-267, -138], [-283, -116], [-291, -94], [-307, -60], [-320, -24]],
+  halfWidth: 5,
+  fail: [12, 60],
+} as const;
 
 export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const { track, waterY, nuit89 } = input;
@@ -278,6 +288,8 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
       for (const g of [-1, 1]) stand(s, g * lat, 0.9, (m) => (i % 2 ? bench(k, m) : tub(k, m, 0, 0, [0xe03a4a, 0xf6cf3a, 0xe8588a, 0xf4f0ff][(i + (g > 0 ? 1 : 0)) % 4])));
   };
 
+  for (const q of hardFootprint(BERLIN_HARD.points, BERLIN_HARD.halfWidth + 2.6)) ville.reserve(q);
+
   // =====================================================================================
   // Unter den Linden, Pariser Platz, Platz der Republik
   // =====================================================================================
@@ -333,9 +345,9 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   furnish(sAt(-222, -170), sAt(-300, -168), 14, W + 3);
   {
     const inTrees = (x: number, z: number): boolean => Math.hypot(x - sx, z - sz) < 27 || Math.abs(x + 216) < 5 || Math.abs(z + 90) < 5;
-    ville.grove(-424, -228, -204, -190, 62, inTrees);
+    ville.grove(-424, -228, -204, -190, 56, inTrees);
     ville.grove(-424, -190, -378, -34, 44, inTrees);
-    ville.grove(-284, -152, -156, -34, 82, inTrees);
+    ville.grove(-284, -152, -156, -34, 58, inTrees);
     ville.grove(-378, -78, -348, -34, 10, inTrees);
     ville.grove(-314, -78, -284, -34, 12, inTrees);
   }

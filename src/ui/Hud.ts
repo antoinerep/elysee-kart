@@ -104,6 +104,7 @@ export interface HudOptions {
 
 /** Pas du chrono affiché (s). */
 const LAP_REFRESH = 0.05;
+const HARD_TEXT = { ok: 'hud.hardOk', hole: 'hud.hardHole', trap: 'hud.hardTrap' } as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -1045,6 +1046,9 @@ export class Hud {
         break;
       case 'fall':
         if (e.racerId === this.pid && e.fall) this.popup(fallText(e.fall), '#ffffff', T.FALL_FLAG_TIME);
+        break;
+      case 'hard':
+        if (e.racerId === this.pid && e.hard) this.popup(t(HARD_TEXT[e.hard]), e.hard === 'ok' ? '#ffd23f' : '#ff8a5a', T.HARD_POPUP_TIME);
         break;
       case 'flag':
         if (e.racerId === this.pid) {

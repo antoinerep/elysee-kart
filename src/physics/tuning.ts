@@ -579,6 +579,41 @@ export const FALL_CLOSE_WARNING = 30;
 export const NARROW_HALF_WIDTH = 4.5;
 export const NARROW_BUMP_MULT = 0.5;
 
+// ───────────────────────────── Raccourcis fous (DESIGN §7.0.2, src/core/hardShortcuts.ts) ─────────────────────────────
+/** Demi-largeur (m) de la ligne où le centre du kart doit rester. */
+export const HARD_LINE_HALF = 1.3;
+/** Trou : profondeur du fond (m), et durée de la chute au retour des commandes (s), dépose comprise. */
+export const HARD_HOLE_DEPTH = 6;
+export const HARD_HOLE_TIME = 1.8;
+/** Tremplin d'un trou : longueur, hauteur (m) et élan (m/s ; divisé par la cylindrée : même portée partout). */
+export const HARD_RAMP_LENGTH = 5;
+export const HARD_RAMP_HEIGHT = 0.8;
+export const HARD_RAMP_UP = 11;
+/** Piège : part de la vitesse maximale, freinage à l'entrée dans la matière (m/s²), tolérance hors ligne (s). */
+export const HARD_TRAP_SPEED = 0.2;
+export const HARD_TRAP_DECEL = 60;
+export const HARD_TRAP_GRACE = 0.1;
+/** Piège : enlisement, puis remise en piste (s, au moins RESPAWN_TIME). */
+export const HARD_TRAP_TIME = 1.5;
+export const HARD_TRAP_RETURN = 1.2;
+/** Autre règle possible : `true` = on traverse le piège au ralenti, sans remise en piste. */
+export const HARD_TRAP_THROUGH = false;
+/** Dépose avant l'entrée (m), et écart entre deux files de dépose (m). */
+export const HARD_RETURN_BACK = 25;
+export const HARD_RETURN_LANE = 3;
+/** Garde-fou : plus longtemps dans le couloir (s) que le trajet à HARD_SLOWEST m/s, plus cette marge = raté. */
+export const HARD_MAX_TIME = 3;
+export const HARD_SLOWEST = 18;
+/** Bornes vérifiées par les tests : temps gagné, temps perdu (s). */
+export const HARD_GAIN_MIN = 2.5;
+export const HARD_GAIN_MAX = 3.5;
+export const HARD_LOSS_MIN = 4.5;
+export const HARD_LOSS_MAX = 6.5;
+/** Durée du message (s). */
+/** En ligne : fermés (entrée barrée) tant qu'un essai à deux machines n'a pas été fait. */
+export const HARD_ONLINE = false;
+export const HARD_POPUP_TIME = 1.2;
+
 // ───────────────────────────── Course (DESIGN §6) ─────────────────────────────
 export const RACE_LAPS = 3;
 /** Karts d'une course normale : les bots complètent jusqu'à ce nombre, jamais au-delà. */
