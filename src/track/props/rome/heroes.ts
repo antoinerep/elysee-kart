@@ -64,7 +64,10 @@ export interface ColosseumGeometry extends HeroGeometry {
   shell: THREE.BufferGeometry;
 }
 
-export function buildColosseum(): ColosseumGeometry {
+/** `intact` : Colisée neuf (Rome antique), sans brèche, contreforts, gravats ni galeries à nu ; `dress` y ajoute voiles et balcons. */
+export function buildColosseum(intact = false, dress?: (rich: boolean) => THREE.BufferGeometry): ColosseumGeometry {
+  const wallTop = intact ? (): number => LEVELS[4] : colosseumWallTop;
+  const buttressAt = intact ? (): boolean => false : inButtress;
   // shell : faces extérieures (outline) ; inner : parements intérieurs, cavea, arène
   const shell = new GeometryBatch();
   const inner = new GeometryBatch();
@@ -72,15 +75,15 @@ export function buildColosseum(): ColosseumGeometry {
   const ikit = new Kit(inner);
   const N = 48;
   const bay = (Math.PI * 2) / N;
-  const cTrav = new THREE.Color(ROME.travertine);
+  const cTrav = new THREE.Color(intact ? 0xf0dcae : ROME.travertine);
   const cTravDark = new THREE.Color(ROME.travertineDark);
   const cShade = new THREE.Color(ROME.travertineShade);
-  const cArch = new THREE.Color(ROME.arch);
-  const cCornice = new THREE.Color(0xf0e6cf);
+  const cArch = new THREE.Color(intact ? 0x7a452e : ROME.arch);
+  const cCornice = new THREE.Color(intact ? 0xd9573c : 0xf0e6cf);
   const cBrick = new THREE.Color(ROME.brick);
   const cButtress = new THREE.Color(0xb0674a);
   const cInfill = new THREE.Color(0x8a4630);
-  const cPilaster = new THREE.Color(0xeee3c8);
+  const cPilaster = new THREE.Color(intact ? 0xfbf0d6 : 0xeee3c8);
   const cSand = new THREE.Color(0xd8b77a);
   const up = new THREE.Vector3(0, 1, 0);
   const a0 = new THREE.Vector3();
@@ -142,10 +145,10 @@ export function buildColosseum(): ColosseumGeometry {
     const pm = (p0 + p1) / 2;
     const n = ellipseNormal(pm);
     const nIn = n.clone().multiplyScalar(-1);
-    const H0 = colosseumWallTop(p0);
-    const H1 = colosseumWallTop(p1);
+    const H0 = wallTop(p0);
+    const H1 = wallTop(p1);
     const H = Math.min(H0, H1);
-    const buttress = inButtress(pm);
+    const buttress = buttressAt(pm);
     // Mur extérieur (rampe de brique dans les contreforts)
     wallStrip(shell, p0, p1, 1, 0, H0, H1, buttress ? cButtress : cTrav, n);
     if (buttress) {
@@ -165,7 +168,7 @@ export function buildColosseum(): ColosseumGeometry {
         if (y < H - 0.1) ring(shell, p0, p1, 1.0, y + 0.25, y + 0.25, 1.012, y + 0.25, y + 0.25, cCornice, up);
       }
       // Demi-colonnes engagées (3 ordres) + pilastres de l'attique, au départ de la travée
-      if (colosseumWallTop(p0) >= H - 0.01 && !inButtress(p0 - bay / 2)) {
+      if (wallTop(p0) >= H - 0.01 && !buttressAt(p0 - bay / 2)) {
         for (let l = 0; l < 4; l++) {
           if (LEVELS[l + 1] > H + 0.01) break;
           pilaster(p0, LEVELS[l] + 0.15, LEVELS[l + 1] - 0.45, l === 3 ? 0.6 : 0.95, l === 3 ? 0.18 : 0.42);
@@ -191,22 +194,24 @@ export function buildColosseum(): ColosseumGeometry {
     wallStrip(inner, p0, p1, 0.6, 1, 5, 5, cShade, nIn);
     inner.tri(new THREE.Vector3(0, 1, 0), ellipsePoint(p0, 0.6, 1, a0), ellipsePoint(p1, 0.6, 1, a1), cSand, up);
   }
-  // Hypogée : galeries sombres découvertes dans l'arène
-  const id = new THREE.Matrix4();
-  for (let k = -2; k <= 2; k++) ikit.put(id, GEO.box, 0, 1.05, k * 3.2, 30, 0.1, 1.2, ROME.arch);
-  ikit.put(id, GEO.box, 0, 1.06, 0, 1.2, 0.1, 15, ROME.arch);
-  // Gravats au pied de la brèche (blocs de travertin)
-  for (let k = 0; k < 9; k++) {
-    const phi = COLLAPSE_FROM + ((k + 0.5) / 9) * (COLLAPSE_TO - COLLAPSE_FROM);
-    const r = 1.04 + (k % 3) * 0.035;
-    const p = ellipsePoint(phi, r, 0);
-    const s = 1.1 + ((k * 7) % 5) * 0.25;
-    ikit.put(id, GEO.dodeca, p.x, s * 0.35, p.z, s, s * 0.6, s * 1.2, k % 2 === 0 ? ROME.travertineDark : ROME.travertine, phi * 3);
+  if (!intact) {
+    // Hypogée : galeries sombres découvertes dans l'arène
+    const id = new THREE.Matrix4();
+    for (let k = -2; k <= 2; k++) ikit.put(id, GEO.box, 0, 1.05, k * 3.2, 30, 0.1, 1.2, ROME.arch);
+    ikit.put(id, GEO.box, 0, 1.06, 0, 1.2, 0.1, 15, ROME.arch);
+    // Gravats au pied de la brèche (blocs de travertin)
+    for (let k = 0; k < 9; k++) {
+      const phi = COLLAPSE_FROM + ((k + 0.5) / 9) * (COLLAPSE_TO - COLLAPSE_FROM);
+      const r = 1.04 + (k % 3) * 0.035;
+      const p = ellipsePoint(phi, r, 0);
+      const s = 1.1 + ((k * 7) % 5) * 0.25;
+      ikit.put(id, GEO.dodeca, p.x, s * 0.35, p.z, s, s * 0.6, s * 1.2, k % 2 === 0 ? ROME.travertineDark : ROME.travertine, phi * 3);
+    }
   }
 
   const shellGeo = shell.build();
   const innerGeo = inner.build();
-  const merged = mergeGeometries([shellGeo, innerGeo], false);
+  const merged = mergeGeometries([shellGeo, innerGeo, ...(dress ? [dress(true)] : [])], false);
   if (!merged) throw new Error('colosseo : fusion impossible');
 
   // --- LOD bas : 24 travées, bandes sombres simulant les arcades
@@ -218,10 +223,10 @@ export function buildColosseum(): ColosseumGeometry {
     const p1 = (i + 1) * bayL;
     const pm = (p0 + p1) / 2;
     const n = ellipseNormal(pm);
-    const H0 = colosseumWallTop(p0);
-    const H1 = colosseumWallTop(p1);
+    const H0 = wallTop(p0);
+    const H1 = wallTop(p1);
     const H = Math.min(H0, H1);
-    const buttress = inButtress(pm);
+    const buttress = buttressAt(pm);
     lo.quad(ellipsePoint(p0, 1, 0, a0), ellipsePoint(p1, 1, 0, a1), ellipsePoint(p1, 1, H1, b1), ellipsePoint(p0, 1, H0, b0), buttress ? cButtress : cTrav, n);
     if (!buttress) {
       for (let l = 0; l < 3; l++) {
@@ -235,7 +240,9 @@ export function buildColosseum(): ColosseumGeometry {
     lo.quad(ellipsePoint(p0, 1, H0, a0), ellipsePoint(p1, 1, H1, a1), ellipsePoint(p1, 0.6, 6, b1), ellipsePoint(p0, 0.6, 6, b0), cTravDark, up);
     lo.tri(new THREE.Vector3(0, 6, 0), ellipsePoint(p0, 0.6, 6, a0), ellipsePoint(p1, 0.6, 6, a1), cSand, up);
   }
-  return { hi: merged, lo: lo.build(), shell: shellGeo };
+  const far = dress ? mergeGeometries([lo.build(), dress(false)], false) : lo.build();
+  if (!far) throw new Error('colosseo : fusion impossible');
+  return { hi: merged, lo: far, shell: shellGeo };
 }
 
 // ---------------------------------------------------------------------------

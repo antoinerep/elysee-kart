@@ -210,9 +210,9 @@ export function forumCutControl(
  *  - sol de terre battue (bandes à deux tons) hors chaussée ;
  *  - murets de ruines en travertin (hauteurs irrégulières) le long des bords hors du couloir principal ;
  *  - tambour de colonne tombé à l'apex ;
- *  - indice thématique : colonne brisée + tambours épars + barrière de fouilles à l'entrée.
+ *  - indice thématique : colonne brisée + tambours épars + barrière de fouilles à l'entrée (`net` : couleur du filet).
  */
-export function buildForumCutDecor(cut: ForumCut, kit: Kit, ground: { quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: THREE.Color, facing?: THREE.Vector3): void }): void {
+export function buildForumCutDecor(cut: ForumCut, kit: Kit, ground: { quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: THREE.Color, facing?: THREE.Vector3): void }, net = 0xff7a1a): void {
   const sp = cut.spline;
   const R = sp.roadHalfWidth;
   const W = sp.wallHalfWidth;
@@ -273,7 +273,7 @@ export function buildForumCutDecor(cut: ForumCut, kit: Kit, ground: { quad(a: TH
     kit.put(id, GEO.box, p.x, 0.55, p.z, 0.1, 1.1, 0.1, 0x6b4a2e);
     if (q < 3) {
       const n = p.clone().addScaledVector(tan, -0.8);
-      kit.put(id, GEO.box, n.x, 0.7, n.z, 0.04, 0.6, 1.5, 0xff7a1a, Math.atan2(tan.x, tan.z));
+      kit.put(id, GEO.box, n.x, 0.7, n.z, 0.04, 0.6, 1.5, net, Math.atan2(tan.x, tan.z));
     }
   }
 }

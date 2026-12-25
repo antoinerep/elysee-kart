@@ -142,6 +142,7 @@ export default {
   'variant.couronnement': 'Coronation Day',
   'variant.ecole': 'School’s out',
   'variant.oldtimer': 'Classic car race',
+  'variant.antique': 'Ancient Rome',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

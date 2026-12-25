@@ -140,6 +140,7 @@ export default {
   'variant.couronnement': 'Couronnement',
   'variant.ecole': 'Sortie d’école',
   'variant.oldtimer': 'Course d’anciennes',
+  'variant.antique': 'Rome antique',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

@@ -494,6 +494,7 @@ Exceptions (seule la mesure citée change) :
 | lille:braderie | 20 Mo, 135 maillages, 220 k | étals et chineurs sur tout le tour |
 | monistrol:conscrits | 210 k, textures 21,5 Mo | chars, foule, banderoles |
 | stadtpark:oldtimer | 210 k | public, bottes de paille et vieilles voitures sur un parc déjà boisé |
+| rome:antique | 240 k | temples peints, cirque, ola et passants en toge |
 | lyon:night | textures 31,5 Mo | second atlas de façades |
 | hambourg:hafenfest | textures 27 Mo | atlas des manèges |
 | caventou:ecole | 200 k | enfants, parents, barrières et fanions |
@@ -528,6 +529,7 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | caventou:ecole (25/12) | 8,2 | 48 | 177 | 9,1 | 6 |
 | stadtpark | 5,6 | 29 | 159 | 2,2 | 5 |
 | stadtpark:oldtimer | 7,9 | 63 | 189 | 7,8 | 6 |
+| rome:antique (25/12) | 9,5 | 83 | 219 | 14,0 | 7 |
 
 **Quand le test échoue** : le message nomme la carte, la mesure, l'excès et les trois maillages les plus lourds.
 1. Mémoire : `lightenMeshes` / `compactMesh` (`props/common/compact.ts`), géométries partagées, `InstancedMesh`.

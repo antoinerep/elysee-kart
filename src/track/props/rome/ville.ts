@@ -14,6 +14,7 @@ import { DirectBatch, PropKit } from '../londres/kit';
 import { awning, ledge } from '../londres/street';
 import { placeY } from './kit';
 import { flowerBalcony, linen, pergola, windowBox } from './street';
+import { ANTIQUE_SKYLINE, antiqueAtlas } from './antiqueTown';
 import { BORGO, CENTRO, COLLI, LUNGO, RIONE, ROME_SKYLINE, WALLS, romeAtlas, type TownStyle } from './town';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -107,11 +108,13 @@ export class RomeVille {
     private readonly track: BuiltTrack,
     readonly kit: PropKit,
     private readonly rand: () => number,
+    /** Rome antique : façades peintes, ni cheminée ni immeuble sur l'autre rive (un aqueduc y passe). */
+    private readonly antique = false,
   ) {
     this.W = track.wallHalfWidth;
     this.L = track.spline.length;
     this.dist = trackDistance(track.spline);
-    this.blocks = new CityBlocks(romeAtlas(), rand);
+    this.blocks = new CityBlocks(antique ? antiqueAtlas() : romeAtlas(), rand);
     const crowd = (): Crowd => new Crowd(rand);
     this.crowds = { colisee: crowd(), centre: crowd(), tibre: crowd() };
     this.occ.markTrack(track.spline, 1.7);
@@ -144,6 +147,16 @@ export class RomeVille {
   landY(x: number, z: number): number {
     const h = this.track.spline.terrainHeight(x, z);
     return h > 0.25 ? h : LAND_Y;
+  }
+
+  /** Terrain déjà bâti ou meublé. */
+  busy(x: number, z: number): boolean {
+    return this.solid.at(x, z);
+  }
+
+  /** Style de quartier, sans cheminées dans l'Antiquité. */
+  private style(o: TownStyle): TownStyle {
+    return this.antique ? { ...o, chimneys: 0 } : o;
   }
 
   /** Interdit un terrain aux immeubles, aux arbres et aux passants. */
@@ -285,7 +298,7 @@ export class RomeVille {
   }
 
   /** Allée ou esplanade posée sur le sol. */
-  path(line: ReadonlyArray<XZ>, half: number, sol: number): void {
+  path(line: ReadonlyArray<XZ>, half: number, sol: number, lift = 0.03): void {
     const c = new THREE.Color(sol);
     for (let i = 0; i + 1 < line.length; i++) {
       const [ax, az] = line[i];
@@ -293,7 +306,7 @@ export class RomeVille {
       const l = Math.hypot(bx - ax, bz - az);
       const nx = (-(bz - az) / l) * half;
       const nz = ((bx - ax) / l) * half;
-      const v = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, LAND_Y + 0.03, z);
+      const v = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, LAND_Y + lift, z);
       this.ground.quad(v(ax - nx, az - nz), v(bx - nx, bz - nz), v(bx + nx, bz + nz), v(ax + nx, az + nz), c, UP);
     }
   }
@@ -367,7 +380,7 @@ export class RomeVille {
       while (cell === last) cell = o.style.facades[Math.min(o.style.facades.length - 1, Math.floor(this.rand() * o.style.facades.length))];
       last = cell;
       const h = (o.style.h[0] + this.rand() * (o.style.h[1] - o.style.h[0])) * (cell === 'medieval' ? 0.82 : 1);
-      this.blocks.block(poly, base, h, { ...o.style, bay: 60 }, { skip: (i) => i === 1 || i === 3, under: base - LAND_Y + 0.2, facades: [cell] });
+      this.blocks.block(poly, base, h, { ...this.style(o.style), bay: 60 }, { skip: (i) => i === 1 || i === 3, under: base - LAND_Y + 0.2, facades: [cell] });
       const cur: Joint = { y: base, top: base + h, wall: WALLS[cell] };
       joint(s, prev, cur);
       if (o.relief !== false) this.dress({ f, w: l, h, cell, index });
@@ -390,6 +403,7 @@ export class RomeVille {
     const Y = (v: number): number => (v / 14) * h;
     ledge(kit, f, -w / 2, w / 2, h - 0.5, h + 0.02, 0, 0.6, 0xf3e7cb, true);
     if (cell === 'medieval') return;
+    if (this.antique) return this.dressAntique(f, w, h, cell, index);
     if (cell !== 'palazzo') ledge(kit, f, -w / 2, w / 2, Y(4.1), Y(4.35), 0, 0.16, 0xf3e7cb);
     const tones: Readonly<Record<string, number>> = { ocreTrattoria: 0xa8321f, roseGelato: 0x3f9a8a, pompeiOsteria: 0x2f6b3a, arancioPizza: 0xc8402e, siennaCaffe: 0x6b4a32, cremeForno: 0xc98a2e };
     const tone = tones[cell];
@@ -404,13 +418,30 @@ export class RomeVille {
     if (index % 4 === 2) pergola(kit, f, h + 1.3, w, blooms[index % 3]);
   };
 
+  /** Relief antique : auvent des boutiques, balcon de bois et son drap, jardinières, treille sur un toit de temps en temps. */
+  private dressAntique(f: THREE.Matrix4, w: number, h: number, cell: string, index: number): void {
+    const { kit } = this;
+    const X = (u: number): number => (u / 10 - 0.5) * w;
+    const Y = (v: number): number => (v / 14) * h;
+    const tones: Readonly<Record<string, number>> = { ocreTrattoria: 0xc43c2c, roseGelato: 0x2f9a8c, pompeiOsteria: 0xf0b62e, arancioPizza: 0x2f6fae, siennaCaffe: 0x8a3f7a, cremeForno: 0xd9703a };
+    if (tones[cell] !== undefined) awning(kit, f, X(0.4), X(6.4), tones[cell], Y(4.6));
+    if (cell.endsWith('Balcon') || cell === 'terreCuite') {
+      ledge(kit, f, X(3), X(7), Y(4.7), Y(4.95), 0, 1, 0x7d4f2c, true);
+      ledge(kit, f, X(3), X(7), Y(5.9), Y(6.1), 0.88, 1, 0x7d4f2c);
+      for (const u of [3.05, 6.95]) ledge(kit, f, X(u) - 0.07, X(u) + 0.07, Y(4.95), Y(5.9), 0.88, 1, 0x7d4f2c);
+      ledge(kit, f, X(4), X(6), Y(4.5), Y(6), 0.98, 1.04, [0xc43c2c, 0x2f6fae, 0xf0b62e][index % 3]);
+    }
+    if (index % 3 === 0) for (const u of [1.7, 8.3]) windowBox(kit, f, X(u), Y(5.1), w * 0.12, [0xd8343a, 0xf08a3a, 0xf6e27a][index % 4 % 3]);
+    if (index % 5 === 2) pergola(kit, f, h + 1.3, w, 0x8a4fa0);
+  }
+
   /** Bloc isolé (place, cour) : façades sur toutes ses faces. */
   casa(x: number, z: number, w: number, d: number, h: number, yaw: number, style: TownStyle = RIONE): void {
     const c = Math.cos(yaw);
     const n = Math.sin(yaw);
     const P = (a: number, b: number): XZ => [x + a * c + b * n, z - a * n + b * c];
     const poly = [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)];
-    this.blocks.block(poly, LAND_Y, h, style, { under: 0 });
+    this.blocks.block(poly, LAND_Y, h, this.style(style), { under: 0 });
     this.reserve(poly);
   }
 
@@ -446,8 +477,8 @@ export class RomeVille {
 
   /** Remplit les quartiers. À appeler une fois monuments et rangées réservés. */
   fill(basilicaZ: number): number {
-    this.farBank(basilicaZ);
-    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 6): Parameters<typeof fillCity>[1]['districts'][number] => ({ test, style, cell, street, height: style.h });
+    if (!this.antique) this.farBank(basilicaZ);
+    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 6): Parameters<typeof fillCity>[1]['districts'][number] => ({ test, style: this.style(style), cell, street, height: style.h });
     return fillCity(this.blocks, {
       occupancy: this.occ,
       height: () => LAND_Y,
@@ -546,7 +577,7 @@ export class RomeVille {
   }
 
   skyline(): THREE.Mesh | null {
-    return createSkyline(-150, -130, ROME_SKYLINE, 753);
+    return createSkyline(-150, -130, this.antique ? ANTIQUE_SKYLINE : ROME_SKYLINE, 753);
   }
 }
 

@@ -929,6 +929,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `couronnement` (Couronnement) | Londres | Tracé inchangé, grand soleil. Un roi de fantaisie tout rond, à couronne trop grande : carrosse doré sur le quai de la South Bank, haie de gardes (l'un bâille, un autre perd son bonnet), palais au balcon, drapeaux et fanions sur tout le tour, tables de thé, gâteau géant, foule à chapeaux, chiens royaux. **Trois théières géantes** versent à tour de rôle un filet de thé glissant. Détail en §7.0.0 septies | `CORONATION_TEA_*` |
 | `ecole` (Sortie d'école) | Caventou | Tracé inchangé, 16 h 30. École de brique à horloge et portail ouvert, parents, vélos cargos et cartables énormes ; square plein d'enfants (toboggan, marelle, escalade, cerfs-volants) derrière des crayons géants ; craie, fanions, canetons en rang et avion en papier géant ; au dernier tour, avions en papier et confettis. **Personne n'est à portée d'un kart.** Purement visuel. Détail en §7.0.0 octies | — |
 | `oldtimer` (Course d'anciennes) | Hambourg Parc Planétarium | Tracé et physique inchangés. Rassemblement de véhicules d'autrefois, ambiance années 1950 : bottes de paille, fanions, arche peinte à la main, paddock au Linnering, grande horloge et tableau d'affichage au planétarium, marché de pièces et jazz sur la pelouse, une famille qui pousse sa voiture sans avancer. Fumigènes et drapeaux au dernier tour. Purement visuel. Détail en §7.0.0 nonies | — |
+| `antique` (Rome antique) | Rome | Tracé et physique inchangés. Rome des toges, en couleurs : Colisée neuf sous ses voiles, temples peints, aqueduc, cirque et course de chars, ola, tortue de légionnaires, sénateurs qui votent du pouce ; pétales et trompettes au dernier tour. Musique : celle de Rome. §7.0.0 decies |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1107,6 +1108,27 @@ Code : `src/track/props/stadtpark/oldtimer*.ts`. Demande du PO : un événement 
 | Qualité basse, mode Fluide | 40 % de la foule ; le mode Fluide retire foule, fanions, drapeaux et fumigènes, puis paille et orchestre, jamais les voitures proches | Fluidité sur téléphone |
 | Mouvements réduits | gestes et drapeaux à 35 %, moitié des volutes | Accessibilité |
 | Musique | celle du Stadtpark, en attendant un swing | — |
+
+#### 7.0.0 decies La Rome antique
+
+Code : `src/track/props/rome/antique*.ts`. La ville d'aujourd'hui laisse la place à une Rome de dessin animé, aux temples peints. Satire douce : ni combat, ni supplice, ni esclavage ; les porteurs de la litière sont deux sénateurs, et le passager un chat. Étendards au laurier, à la louve rieuse ou au soleil. Les gestes de foule sont des bras en l'air ou des pouces.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Effet de jeu | aucun : sol, murs, grille, boîtes, tremplins et raccourci du circuit normal | Purement visuel |
+| Obstacles des ruelles | les quatre scooters deviennent char à âne, litière, charrette d'amphores et charrette de foin ; trajectoire, collision et encombrement identiques, vérifiés par test | Seul l'habit change |
+| Public et objets | derrière les murs, raccourci compris ; bras levés à 0,6 m autour de chacun | On ne touche jamais personne ; vérifié par test |
+| Chaussée | dalles claires hors des pavés, pavés sombres dans les ruelles | Le changement d'adhérence reste lisible |
+| Monuments | mêmes emprises : Capitole pour le Vittoriano, nymphée pour Trevi, temple à coupole pour Saint-Pierre, mausolée pour le château, temples pour les églises | Rien de moderne n'est construit |
+| Ola du Colisée | deux crêtes, un tour en 9 s | Lisible depuis le grand virage |
+| Cirque | quatre chars à deux ânes, 11 m/s ; l'un perd une roue toutes les 11 s, elle roule devant puis revient (`RACE`) | Gag du départ |
+| Tortue | 12 légionnaires, 2,4 m d'élan, un choc contre une colonne toutes les 8 s ; le choc remonte de rang en rang (`TORTOISE`) | Gag de la Via |
+| Messager | 9 s de course, 2,6 s à tourner son plan, puis demi-tour (`ERRAND`) | Il ne trouve jamais |
+| Latin affiché | noms courts (ROMA, AVE, VIA SACRA, VIA LATA, CIRCVS MAXIMVS, CVRIA, FORVM, TIBERIS, SIC, NON, CAVE FELEM), enseignes et bornes I à XII ; COMPENDIVM au raccourci | Correct et très court |
+| Dernier tour | dernier tour du meneur : pluie de pétales et de feuilles de laurier, trompettes levées | La fête sans cacher la route |
+| En ligne, pause | tout dépend du temps de course et de l'avancement du meneur (`TrackData.updateShow`) ; les obstacles suivent la simulation, comme au circuit normal | Même image pour tous, tout s'arrête en pause |
+| Qualité basse, mode Fluide | 40 % de la foule ; le mode Fluide retire foule, étendards et pétales, puis chars, tortue et sénateurs, jamais les obstacles | Fluidité sur téléphone |
+| Mouvements réduits | gestes à 35 %, pluie allégée | Accessibilité |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 
