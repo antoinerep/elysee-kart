@@ -40,6 +40,8 @@
 
 /* ───── À deux : rôles, et pastille + touche de celui qui lance objets et pouvoirs ───── */
 .rl-roles { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); padding: 1px 12px 2px; border-radius: 9px; background: rgba(16, 19, 42, 0.66); color: #fff; white-space: nowrap; font: 800 14px/1.3 system-ui, sans-serif; text-shadow: none; }
+/* Fusion à deux joueurs : à gauche de la case objet, sans rien couvrir. */
+.rl-roles.fusion { top: 26px; left: auto; right: calc(50% + 56px); transform: none; }
 .rl-roles b.p1, .rl-badge b.p1 { color: #ffd23f; }
 .rl-roles b.p2, .rl-badge b.p2 { color: #3fd1ff; }
 .rl-badge { position: absolute; right: -37px; bottom: 0; display: flex; align-items: center; gap: 3px; padding: 1px 4px; border-radius: 7px; background: #10132a; font: 900 12px/1.2 system-ui, sans-serif; text-shadow: none; }

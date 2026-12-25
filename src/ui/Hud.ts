@@ -23,7 +23,7 @@ import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
 import { getHazards, suitcaseCode, suitcaseSure, truced } from '../items/hazards';
 import { SUITCASE_WARN } from '../items/suitcase';
-import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, COUP_REFUSED, TRAHISON_REFUSED, COUP_SHOW_TIME, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, COUP_REFUSED, FUSION_REFUSED, TRAHISON_REFUSED, COUP_SHOW_TIME, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
 import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg, suitcaseHeldSvg, suitcaseOddsSvg } from './itemIcons';
 import { fmtS } from './powers';
 import { PowerHud } from './PowerHud';
@@ -253,6 +253,9 @@ export class Hud {
   private teams = false;
   /** Mode Relais : jauge, rôles, tableau final (HUD principal). */
   readonly relais: RelaisHud | null;
+  /** Fusion entre les deux joueurs de l'écran : qui dirige, qui drifte. */
+  private readonly rolesEl: HTMLElement;
+  private rolesFront = -1;
   /** Conjugaison : bandeau de la question, score, bilan. */
   private readonly conj: ConjugaisonHud | null;
   private conjOn = false;
@@ -387,6 +390,8 @@ export class Hud {
     this.teamNotices = new TeamNotices(layer, (text, time) => this.popup(text, '#ffffff', time));
     this.relais = secondary ? null : new RelaisHud(layer, items, this.itemSlot);
     this.conj = secondary ? null : new ConjugaisonHud(layer, pos);
+    this.rolesEl = el('div', 'rl-roles fusion hidden', layer);
+    this.rolesEl.dataset.testid = 'fusion-roles';
     this.trickLive = el('div', 'hud-trick-live', layer);
     this.glideHint = el('div', 'hud-glide-hint hidden', layer);
     this.popupEl = el('div', 'hud-popup', layer);
@@ -823,8 +828,8 @@ export class Hud {
     }
     this.bindConj(race);
     this.raceLayer.classList.toggle('no-sig', race.track.signatures === false);
-    // La Veste Retournée ne défile qu'en Coalitions.
-    this.rollKinds = (race.track.allowedItems ?? ITEM_KINDS).filter((k) => k !== 'trahison' || race.teams);
+    // La Veste Retournée ne défile qu'en Coalitions, la Fusion que là où elle existe.
+    this.rollKinds = (race.track.allowedItems ?? ITEM_KINDS).filter((k) => (k !== 'trahison' || race.teams) && (k !== 'fusion' || race.fusion));
     this.powers.duo = this.locals > 1;
     this.relais?.bind(race, crewed);
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
@@ -1018,7 +1023,7 @@ export class Hud {
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === TRAHISON_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
+        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === TRAHISON_REFUSED || e.label === FUSION_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
         else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f');
         break;
       case 'cage':
@@ -1054,6 +1059,18 @@ export class Hud {
     this.news?.onEvent(e);
   }
 
+  private updateFusion(race: RaceManager): void {
+    const f = race.fusion;
+    const on = !!f && this.locals > 1 && f.phase !== 'idle' && f.front < this.locals && f.rear < this.locals;
+    const front = on ? f.front : -1;
+    if (front === this.rolesFront) return;
+    this.rolesFront = front;
+    this.rolesEl.classList.toggle('hidden', !on);
+    if (!on) return;
+    const tag = (i: number): string => `<b class="p${i + 1}">${playerTag(i)}</b>`;
+    this.rolesEl.innerHTML = t('hud.fusionRoles', { a: tag(f.front), b: tag(f.rear) });
+  }
+
   update(dt: number, race: RaceManager, fps: number): void {
     this.conj?.update(race);
     this.powers.update(dt, race);
@@ -1064,6 +1081,7 @@ export class Hud {
     const kart = race.karts[pid];
     const player = race.racers[pid];
     this.fall.update(race, pid);
+    this.updateFusion(race);
 
     const speed = Math.round(kart.speedKmh).toString();
     if (speed !== c.speed) setText(this.speedNum, (c.speed = speed));

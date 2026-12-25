@@ -208,6 +208,7 @@ export const ITEM_CODES: readonly ItemKind[] = [
   'revolution',
   'coupEtat',
   'trahison',
+  'fusion',
 ];
 export const ITEM_ROULETTE = 255;
 

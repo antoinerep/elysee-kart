@@ -355,7 +355,7 @@ export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
 /**
  * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
- * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rares (ajout) : `revolution`, `coupEtat`. Coalitions seulement (ajout) : `trahison`.
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rares (ajout) : `revolution`, `coupEtat`. Coalitions seulement (ajout) : `trahison`. Hors ligne seulement (ajout) : `fusion`.
  */
 export type ItemKind =
   | 'tract'
@@ -375,7 +375,8 @@ export type ItemKind =
   | 'valise'
   | 'revolution'
   | 'coupEtat'
-  | 'trahison';
+  | 'trahison'
+  | 'fusion';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 /** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
@@ -664,6 +665,8 @@ export interface RacerState {
   character: CharacterDef;
   /** Mode Coalitions (ajout agent-engine-dev, optionnel) — camp actuel du kart (la Veste Retournée peut le changer en course). Absent = pas d'équipes. */
   team?: TeamId;
+  /** Fusion (ajout agent-engine-dev, optionnel) — id de l'autre kart de l'attelage ; ils sont alliés tant qu'il dure. Absent = seul. */
+  fused?: number;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — les deux pilotes du kart ; `character` est toujours celui en piste. */
   relais?: RelaisState;
   kart: KartControl;
@@ -706,6 +709,25 @@ export interface RacerState {
   flag?: number;
 }
 
+/** Fusion (src/core/fusion.ts) : rien, accroche en cours, attelage. */
+export type FusionPhase = 'idle' | 'hook' | 'tow';
+
+/** Attelage de deux karts, un seul à la fois. */
+export interface FusionApi {
+  readonly phase: FusionPhase;
+  /** N° du kart de devant (il dirige) et de celui de derrière ; −1 = aucun. */
+  readonly front: number;
+  readonly rear: number;
+  /** Temps restant avant la séparation (s). */
+  readonly left: number;
+  /** Kart auquel `index` peut s'accrocher maintenant, ou −1. */
+  target(index: number): number;
+  /** Lance l'accroche ; faux si elle n'est plus possible. */
+  hook(index: number, target: number): boolean;
+  /** Posé par les objets : ce kart est pris ailleurs (cage annoncée, échange, vol). */
+  busy: ((index: number) => boolean) | null;
+}
+
 export interface RaceContext {
   scene: THREE.Scene;
   track: TrackData;
@@ -731,6 +753,8 @@ export interface RaceContext {
   swapPlaces?(a: number, b: number, margin: number, guard: number): void;
   /** Veste Retournée (ajout agent-ai-gameplay, optionnel) : les karts n° `a` et `b`, de camps opposés, échangent leur camp. Absent hors Coalitions. */
   switchTeams?(a: number, b: number): void;
+  /** Fusion (ajout agent-engine-dev, optionnel) : attelage de deux karts. Absent en ligne et dans les modes où l'objet n'existe pas. */
+  fusion?: FusionApi;
   /** Humain retiré de la course (ajout agent-ai-gameplay, optionnel) : un bot conduit à sa place, il ne tire donc pas de Veste Retournée. */
   absent?(id: number): boolean;
   /**

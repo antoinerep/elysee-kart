@@ -191,6 +191,8 @@ class BotDriver implements BotBrain {
 
   // Coincé
   private swaps = 0;
+  /** Kart avec qui il était fusionné (Fusion) : à l'accroche et à la séparation, il repart de zéro. */
+  private fused: number | undefined;
   private stuckTimer = 0;
   private wallTimer = 0;
   private reverseTime = 0;
@@ -314,6 +316,10 @@ class BotDriver implements BotBrain {
     inp.trickDir = undefined;
     const kart = racer.kart;
     // Coup d'État : ailleurs sur la piste d'un pas à l'autre, il repart de zéro.
+    if (racer.fused !== this.fused) {
+      this.fused = racer.fused;
+      this.restart(inp);
+    }
     if ((kart.swapCount ?? 0) !== this.swaps) {
       this.swaps = kart.swapCount ?? 0;
       this.scIdx = -1;
@@ -1624,6 +1630,9 @@ class BotDriver implements BotBrain {
       case 'trahison':
         // Jamais tirée par un bot ; en main chez un joueur absent, le bot qui le remplace la garde.
         return 0;
+      case 'fusion':
+        // Dès que le kart de devant est à portée.
+        return (getHazards(ctx.track)?.fusionTarget?.(ctx.racers.indexOf(racer)) ?? -1) >= 0 ? 1 : 0;
       case 'remaniement':
         // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
         return (!racer.kart.airborne && !racer.kart.boosting) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;

@@ -18,6 +18,7 @@ export default {
   'hud.coupBy': 'Ausgelöst von {who}',
   'hud.coupYou': 'Du übernimmst den Platz von {who}',
   'hud.turncoat': 'Danach: ‹ {g} – {d} ›',
+  'hud.fusionRoles': '{a} lenkt · {b} driftet',
   'hud.sigButton': 'Knopf SPEZIAL',
   'hud.wrongWay': 'FALSCHE RICHTUNG!',
   'hud.resetHint': '<kbd>{key}</kbd>: zurücksetzen',

@@ -38,6 +38,7 @@ export const ITEM_FAMILY: Record<ItemKind, PowerFamily> = {
   bouclier: 'defense',
   langueDeBois: 'defense',
   trahison: 'defense',
+  fusion: 'boost',
 };
 
 /** Contour sombre commun et blanc des détails. */
@@ -177,6 +178,12 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
     `<path d="M15 13l9 13 9-13" fill="${W}" ${O}/>` +
     `<path d="M19.500 30l-4.500 4 4.500 4M28.500 30l4.500 4-4.500 4" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
     bar('M12 8.500C17 2 30 2 34 6.500', '#ffd23f', 3) + `<path d="M29.500 9.500l10 2-1.500-10z" fill="#ffd23f" ${O}/>`,
+  // Boost : deux karts (de profil, ouverts, toutes roues dehors) attachés par un gros nœud.
+  fusion: (c) =>
+    `<path d="M2 37v-6h5l3-6h6l1 6h4v6zM27 37v-6h5l3-6h6l1 6h4v6z" fill="${c}" ${O}/>` +
+    `<path d="M20 34h8" stroke="#ff5fa2" stroke-width="5"/>` +
+    [7, 17, 32, 42].map((x) => `<circle cx="${x}" cy="38" r="4.500" fill="${K}" stroke="${W}" stroke-width="1.800"/>`).join('') +
+    `<path d="M24 14L9 5v18zM24 14l15-9v18z" fill="#ff5fa2" ${O}/><circle cx="24" cy="14" r="4.500" fill="#ffd23f" ${O}/>`,
   // Défense : bouclier frappé d'un cercle d'étoiles.
   bouclier: (c) =>
     `<path d="M24 3l18 6v12c0 12-8 20-18 24C14 41 6 33 6 21V9z" fill="${c}" ${O}/>` +

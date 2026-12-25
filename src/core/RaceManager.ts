@@ -42,6 +42,7 @@ import { createWrongWayState, resetWrongWay, updateWrongWay, type WrongWayState 
 import { PackController } from '../ai/packControl';
 import { defaultFallMode } from './fallMode';
 import { FallDirector } from './falls';
+import { FusionHitch } from './fusion';
 import { BOT_PACK_GAP_SPEED_FRAC } from '../ai/aiTuning';
 import { playerTag } from '../i18n/names';
 
@@ -111,6 +112,8 @@ export interface RaceOptions {
   noGamble?: boolean;
   /** Circuit à règle de chute (src/core/falls.ts) : retour au départ ou au drapeau. Absent = défaut de la cylindrée. Sans effet ailleurs. */
   fallMode?: FallMode;
+  /** Objet Fusion permis (course hors ligne) ; sans effet en Bataille, Relais, Conjugaison, Coalitions, tutoriel et contre-la-montre. */
+  fusion?: boolean;
   /** Contre-la-montre : chutes toujours strictes, sans limite. */
   timeTrial?: boolean;
 }
@@ -247,6 +250,8 @@ export class RaceManager {
   readonly conjugaison: ConjugaisonMode | null;
   /** Circuit à règle de chute : retours, drapeaux, voile, fermeture (null ailleurs). */
   readonly falls: FallDirector | null;
+  /** Fusion : attelage de deux karts (null si l'objet n'existe pas dans cette course). */
+  readonly fusion: FusionHitch | null;
   private readonly drawPass: () => boolean;
 
   constructor(scene: THREE.Scene, track: TrackData, opts: RaceOptions, deps: RaceDeps = {}) {
@@ -418,6 +423,18 @@ export class RaceManager {
     this.pack = (opts.packControl ?? opts.botSpeedMult === undefined) ? new PackController(total, humans, opts.difficulty) : null;
     this.updateProgress();
     this.updateRanks();
+    const noFusion = opts.rules || opts.relais || opts.conjugaison || lineup || opts.noGamble || opts.timeTrial;
+    this.fusion =
+      opts.fusion && !noFusion
+        ? new FusionHitch({
+            track,
+            racers: this.racers,
+            karts: this.karts,
+            driven: (id) => this.isHuman(id) && !this.isAutopilot(id),
+            ...(track.fall ? { fallWith: (rear: number, front: number) => this.falls?.follow(rear, front) } : {}),
+          })
+        : null;
+    if (this.fusion) this.ctx.fusion = this.fusion;
     this.items = makeItems(this.ctx);
     track.setRoadHazards?.(!opts.conjugaison);
     this.conjugaison = opts.conjugaison
@@ -447,6 +464,7 @@ export class RaceManager {
 
   /** « Se replacer » du concurrent `id`, selon la règle de chute du circuit. */
   resetRacer(id: number): void {
+    if (this.fusion && id === this.fusion.rear) id = this.fusion.front; // accroché : tout l'attelage est replacé
     if (this.falls) this.falls.request(id);
     else this.karts[id]?.resetToTrack();
   }
@@ -592,6 +610,8 @@ export class RaceManager {
   }
 
   private onEvent(e: GameEvent): void {
+    // Fusion : un coup sur l'attelage est pris par le kart de devant.
+    if (e.type === 'hit' && this.fusion && e.targetId === this.fusion.rear) e = { ...e, targetId: this.fusion.front };
     // A4 : un objet qui touche recharge la signature du lanceur.
     if (e.type === 'hit' && e.targetId !== undefined && e.targetId !== e.racerId) {
       const r = this.racers[e.racerId];
@@ -650,6 +670,7 @@ export class RaceManager {
     }
     if (this.relais && ctx.phase === 'racing') this.stepRelais(dt, playerInput);
     this.rules?.beforePhysics(dt);
+    this.fusion?.steadySpeed();
 
     // Départ turbo (A1) : instant du dernier appui sur l'accélérateur pendant le compte à rebours (joueur ET bots).
     if (ctx.phase === 'countdown') {
@@ -662,10 +683,11 @@ export class RaceManager {
     }
 
     // Physique
-    for (let i = 0; i < this.karts.length; i++) this.karts[i].step(dt, racing ? this.racers[i].input : NEUTRAL);
+    for (let i = 0; i < this.karts.length; i++) this.karts[i].step(dt, racing ? (this.fusion?.inputOf(i) ?? this.racers[i].input) : NEUTRAL);
     this.falls?.step(dt);
     resolveKartCollisions(this.karts);
     resolveObstacleCollisions(this.karts, this.track.movingObstacles);
+    if (racing) this.fusion?.step(dt);
     // Aspiration (A11) : après la physique et les collisions ; effet (vmax, mini-boost) au pas suivant.
     if (racing) updateSlipstream(this.karts, dt, this.track.length);
 
@@ -962,6 +984,7 @@ export class RaceManager {
 
   /** Termine la course : les bots non arrivés reçoivent un temps estimé. */
   finalize(): void {
+    this.fusion?.finish();
     const ctx = this.ctx;
     const L = this.track.length;
     for (let i = 0; i < this.racers.length; i++) {

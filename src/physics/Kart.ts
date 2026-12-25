@@ -351,10 +351,12 @@ export class Kart implements KartControl {
     return this.resistTime > 0 ? this.resistK : 1;
   }
   resistHits(duration: number, mult: number): void {
+    if (this.towedBy) return this.towedBy.resistHits(duration, mult);
     this.resistTime = duration;
     this.resistK = mult;
   }
   boostDriftCharge(duration: number, mult: number): void {
+    if (this.towedBy) return this.towedBy.boostDriftCharge(duration, mult);
     this.driftChargeTime = duration;
     this.driftChargeK = mult;
   }
@@ -368,6 +370,7 @@ export class Kart implements KartControl {
     this.useParams(this.ownParams);
   }
   forbidDrift(duration: number): void {
+    if (this.towedBy) return this.towedBy.forbidDrift(duration);
     if (this.driftBanTime <= 0) this.endDrift();
     this.driftBanTime = duration;
   }
@@ -375,14 +378,17 @@ export class Kart implements KartControl {
     return this.driftBanTime > 0;
   }
   capSpeed(duration: number, v: number): void {
+    if (this.towedBy) return this.towedBy.capSpeed(duration, v);
     this.capTime = duration;
     this.capV = v;
   }
   raiseSpeed(duration: number, mult: number): void {
+    if (this.towedBy) return this.towedBy.raiseSpeed(duration, mult);
     this.riseTime = duration;
     this.riseK = mult;
   }
   widenDraft(duration: number): void {
+    if (this.towedBy) return this.towedBy.widenDraft(duration);
     this.draftTime = duration;
   }
   get draftWide(): boolean {
@@ -423,6 +429,22 @@ export class Kart implements KartControl {
   }
   /** Mode Coalitions : camp du kart (posé par le RaceManager), lu par les chocs. */
   team?: TeamId;
+  /** Fusion : ce kart est tiré par `towedBy` (effets et replacement passent à lui) ; `towing` : il en tire un autre. */
+  towedBy: Kart | null = null;
+  towing = false;
+  /** Fusion : un coup vient de toucher l'attelage (lu et effacé par `core/fusion.ts`). */
+  hitchHit = false;
+  /** Fusion finie depuis peu : aucun choc avec ce kart. */
+  mate: Kart | null = null;
+  /** Fusion : hauteur au-dessus de la référence, résorbée peu à peu ; vrai si la référence est le sol. */
+  private towLift = 0;
+  private towGround = true;
+  get towed(): boolean {
+    return this.towedBy !== null;
+  }
+  get hooked(): boolean {
+    return this.towing || this.towedBy !== null;
+  }
   /** Fusée ou étoile : aucun choc, aucun ralentissement. */
   get untouchable(): boolean {
     return this.rocketTime > 0 || this.starTime > 0 || this.cageSafe;
@@ -432,7 +454,7 @@ export class Kart implements KartControl {
     return this.cageTime > 0 || this.cageGuard > 0;
   }
   get cageReady(): boolean {
-    return this.grounded && !this.disabled && this.respawnTime <= 0 && this.rocketTime <= 0 && this.starTime <= 0 && !this.glideFlight && this.onSurface !== 'ramp';
+    return !this.hooked && this.grounded && !this.disabled && this.respawnTime <= 0 && this.rocketTime <= 0 && this.starTime <= 0 && !this.glideFlight && this.onSurface !== 'ramp';
   }
   /** Chute définitive en cours. */
   get falling(): boolean {
@@ -457,18 +479,22 @@ export class Kart implements KartControl {
 
   // ───────────────────────── KartControl ─────────────────────────
   applyBoost(duration: number, mult: number, opts?: { ignoreOffroad?: boolean }): void {
+    if (this.towedBy) return this.towedBy.applyBoost(duration, mult, opts);
     if (this.cageTime > 0) return;
     this.setBoost(duration, mult);
     if (opts?.ignoreOffroad) this.boostIgnoreOffroad = true;
   }
   cancelBoost(): void {
+    if (this.towedBy) return this.towedBy.cancelBoost();
     if (this.untouchable || this.protectTime > 0) return;
     this.boostTime = 0;
     this.boostMult = 1;
     this.boostIgnoreOffroad = false;
   }
   applySpinout(duration: number, speedMult: number): void {
+    if (this.towedBy) return this.towedBy.applySpinout(duration, speedMult);
     if (this.untouchable || this.protectTime > 0) return;
+    this.hitchHit = this.towing;
     this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.spinoutTime = Math.max(this.spinoutTime, d);
@@ -482,7 +508,9 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlip(duration: number, speedMult: number): void {
+    if (this.towedBy) return this.towedBy.applySlip(duration, speedMult);
     if (this.untouchable || this.protectTime > 0) return;
+    this.hitchHit = this.towing;
     this.glideHit();
     const d = Math.min(T.SPINOUT_MAX_DURATION, duration * this.effectMult);
     this.slipTime = Math.max(this.slipTime, d);
@@ -492,6 +520,7 @@ export class Kart implements KartControl {
     this.hitCount++;
   }
   applySlow(duration: number, vmaxMult: number, opts?: { full?: boolean }): void {
+    if (this.towedBy) return this.towedBy.applySlow(duration, vmaxMult, opts);
     if (this.untouchable || this.protectTime > 0) return;
     const d = duration * (opts?.full ? this.weightEffectMult : this.effectMult);
     this.slowMult = this.slowTime > 0 ? Math.min(this.slowMult, vmaxMult) : vmaxMult;
@@ -499,11 +528,13 @@ export class Kart implements KartControl {
     this.slowTime = Math.max(this.slowTime, d);
   }
   applyGripMult(duration: number, mult: number): void {
+    if (this.towedBy) return this.towedBy.applyGripMult(duration, mult);
     if (this.cageSafe || this.protectTime > 0) return;
     this.gripMult = this.gripTime > 0 ? Math.min(this.gripMult, mult) : mult;
     this.gripTime = Math.max(this.gripTime, duration * this.resistMult);
   }
   resumeSpeed(v: number): boolean {
+    if (this.towedBy) return this.towedBy.resumeSpeed(v);
     if (this.respawnTime > 0 || this.rocketTime > 0 || this.starTime > 0 || this.cageTime > 0) return false;
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
@@ -516,6 +547,7 @@ export class Kart implements KartControl {
     return true;
   }
   push(impulse: Vector3): void {
+    if (this.towedBy) return this.towedBy.push(impulse);
     if (this.cageSafe || this.protectTime > 0) return;
     this.velocity.x += impulse.x;
     this.velocity.z += impulse.z;
@@ -583,6 +615,7 @@ export class Kart implements KartControl {
    * Pendant un vol plané : reposé avant le tremplin, jamais plus loin (aucun gain de temps possible).
    */
   resetToTrack(): void {
+    if (this.towedBy) return this.towedBy.resetToTrack();
     if (this.cageTime > 0) return; // en cage : la touche « replacer » n'abrège pas l'attente
     if (this.returning) return;
     if (this.track.fall && (this.glideFlight || !this.track.sampleGround(this.position.x, this.position.z))) {
@@ -685,6 +718,7 @@ export class Kart implements KartControl {
   // ───────────────────────── Fusée et étoile ─────────────────────────
 
   startStar(duration: number): void {
+    if (this.hooked) return;
     this.starTime = Math.max(this.starTime, duration);
     this.clearAilments();
   }
@@ -696,7 +730,7 @@ export class Kart implements KartControl {
   }
 
   startRocket(elapsed = 0): boolean {
-    if (this.respawnTime > 0 || this.glideFlight || this.cageTime > 0) return false;
+    if (this.hooked || this.respawnTime > 0 || this.glideFlight || this.cageTime > 0) return false;
     if (this.rocketTime > 0) return true;
     this.rocketTime = Math.max(1e-6, elapsed);
     this.rocketExit = 0;
@@ -841,7 +875,7 @@ export class Kart implements KartControl {
   // ───────────────────────── Cage dorée ─────────────────────────
 
   startCage(duration: number, elapsed = 0): boolean {
-    if (this.respawnTime > 0 || this.glideFlight || this.rocketTime > 0) return false;
+    if (this.hooked || this.respawnTime > 0 || this.glideFlight || this.rocketTime > 0) return false;
     if (this.cageTime > 0) return true;
     this.cageTotal = duration;
     this.cageTime = Math.max(1e-6, duration - elapsed);
@@ -982,7 +1016,7 @@ export class Kart implements KartControl {
 
   /** Au sol, sur la route principale (ni raccourci, ni tremplin), ni fusée, ni cage, ni replacement : la place peut s'échanger. */
   get swapReady(): boolean {
-    if (!this.grounded || this.respawnTime > 0 || this.returning || this.rocketTime > 0 || this.cageTime > 0 || this.glideFlight || this.onSurface === 'ramp') return false;
+    if (this.hooked || !this.grounded || this.respawnTime > 0 || this.returning || this.rocketTime > 0 || this.cageTime > 0 || this.glideFlight || this.onSurface === 'ramp') return false;
     if (Math.abs(this.lateral) > this.track.wallHalfWidth) return false;
     this.track.centerline.getPointAt(clamp(this.trackT, 0, 1), _tmp);
     const p = this.track.project(this.position);
@@ -1037,6 +1071,143 @@ export class Kart implements KartControl {
     this.safeT = this.trackT;
     this.cageGuard = Math.max(this.cageGuard, guard);
     this.swapCount++;
+  }
+
+  // ───────────────────────── Fusion ─────────────────────────
+
+  /** S'accroche à `front` : son boost en cours sert aux deux. */
+  hookTo(front: Kart): void {
+    if (this.boostTime > 0) front.applyBoost(this.boostTime, this.boostMult);
+    this.clearAilments();
+    this.endDrift();
+    this.trickActive = false;
+    this.freeGround();
+    this.towLift = 0;
+    this.towGround = true;
+    this.slipstreamCharge = 0;
+    this.slipstreamActive = false;
+    this.mate = front.mate = null;
+    this.towedBy = front;
+    front.towing = true;
+    front.hitchHit = false;
+  }
+
+  /** Sol utilisable en (x, z), au niveau de `y` : sa hauteur, sinon null. */
+  private levelGround(x: number, z: number, y: number): number | null {
+    const g = this.track.sampleGround(x, z);
+    return g && Math.abs(g.height - y) <= T.FUSION_LEVEL ? g.height : null;
+  }
+
+  /** Vrai sol sous ce kart, au niveau de `front` ? */
+  groundedWith(front: Kart): boolean {
+    return this.levelGround(this.position.x, this.position.z, front.position.y) !== null;
+  }
+
+  /** Place du kart tiré : mêmes murs que `step`, sol suivi, jamais dessous. `y` : hauteur du trajet du kart de devant à cet endroit. */
+  towTo(x: number, y: number, z: number, yaw: number, dt: number): void {
+    const f = this.towedBy;
+    if (!f) return;
+    this.position.x = x;
+    this.position.z = z;
+    let g = this.track.sampleGround(x, z);
+    const p = this.track.project(this.position);
+    const lat = (x - p.point.x) * -p.tangent.z + (z - p.point.z) * p.tangent.x;
+    const limit = ((f.glideFlight && this.track.ramps[f.glideRamp]?.glide?.halfWidth) || this.track.wallHalfWidth) - T.KART_RADIUS;
+    this.trackT = p.t;
+    this.trackTangent.copy(p.tangent);
+    this.lateral = lat;
+    if (Math.abs(lat) > limit && (this.track.fall === undefined || g || f.glideFlight)) {
+      this.lateral = limit * Math.sign(lat);
+      this.position.x += -this.trackTangent.z * (this.lateral - lat);
+      this.position.z += this.trackTangent.x * (this.lateral - lat);
+      g = this.track.sampleGround(this.position.x, this.position.z);
+    }
+    const floor = g && g.height <= y + T.FUSION_LEVEL ? g.height : null;
+    const on = f.grounded && floor !== null && floor >= y - T.FUSION_LEVEL;
+    const base = on && floor !== null ? floor : y;
+    if (on !== this.towGround) {
+      this.towGround = on;
+      this.towLift = this.position.y - base;
+    } else this.towLift *= Math.exp(-T.FUSION_HEIGHT_RATE * dt);
+    this.position.y = floor === null ? base + this.towLift : Math.max(floor, base + this.towLift);
+    this.grounded = on && this.towLift < T.GROUND_SNAP;
+    if (this.grounded && g) {
+      this.onSurface = g.surface;
+      this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSpeedMult = g.speedMult ?? 1;
+      this.safeT = this.trackT;
+      this.lastGroundY = this.position.y;
+    }
+    this.visualUp.lerp(this.grounded && g ? g.normal : UP, 1 - Math.exp(-T.VISUAL_ALIGN_RATE * dt)).normalize();
+    const dy = yaw - this.yaw;
+    this.yaw += Math.atan2(Math.sin(dy), Math.cos(dy));
+    if (Math.abs(this.yaw) > Math.PI) {
+      const turn = Math.PI * 2 * Math.sign(this.yaw);
+      this.yaw -= turn;
+      this.prevYaw -= turn;
+    }
+    this.speed = f.speed;
+    this.speedKmh = f.speedKmh;
+    this.currentMaxSpeed = f.currentMaxSpeed;
+    this.verticalVel = f.verticalVel;
+    this.airTime = f.airTime;
+    this.velocity.set(Math.sin(this.yaw) * f.speed, 0, Math.cos(this.yaw) * f.speed);
+    // Boost, drift, figures et parachute : l'un les fait, les deux les montrent.
+    this.boostTime = f.boostTime;
+    this.boostMult = f.boostMult;
+    this.drift = f.drift;
+    this.driftDir = f.driftDir;
+    this.driftCharge = f.driftCharge;
+    this.driftLevel = f.driftLevel;
+    this.driftVisualYaw = f.driftVisualYaw;
+    this.steer = f.steer;
+    this.wheelSpin = f.wheelSpin;
+    this.trickActive = f.trickActive;
+    this.trickKind = f.trickKind;
+    this.trickTime = f.trickTime;
+    this.glideFlight = f.glideFlight;
+    this.gliding = f.gliding;
+    this.glideTime = f.glideTime;
+    this.glideMax = f.glideMax;
+    this.glidePitch = f.glidePitch;
+    this.glideRamp = f.glideRamp;
+  }
+
+  /** Décroché : il roule seul, à la même vitesse, sans choc avec l'autre pendant un moment. */
+  unhook(): void {
+    const f = this.towedBy;
+    if (!f) return;
+    this.towedBy = null;
+    f.towing = f.hitchHit = false;
+    this.mate = f;
+    f.mate = this;
+    this.glideFlight = this.gliding = false;
+    this.glideTime = this.glidePitch = 0;
+    this.glideRamp = -1;
+    this.trickActive = false;
+    this.endDrift();
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+    if (!f.grounded) {
+      this.grounded = this.hopActive = false;
+      return;
+    }
+    if (!this.groundedWith(f)) this.position.copy(f.position); // au-dessus d'un trou : là où l'autre a du sol
+    const y = this.levelGround(this.position.x, this.position.z, f.position.y);
+    if (y !== null) this.position.y = y;
+    this.freeGround();
+  }
+
+  /** Attelage replacé : posé sur la ligne centrale au paramètre `t`, relâché dans `time` s. */
+  replaceAt(t: number, time: number): void {
+    const p = this.track.project(this.track.centerline.getPointAt(clamp(t, 0, 1), _tmp));
+    _tmp.copy(p.point);
+    this.trackT = p.t;
+    this.trackTangent.copy(p.tangent);
+    this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));
+    this.respawnTime = time;
+    this.respawnCount++;
   }
 
   private respawnStep(dt: number): void {
@@ -1373,6 +1544,7 @@ export class Kart implements KartControl {
       return;
     }
     if (this.cageGuard > 0) this.cageGuard = Math.max(0, this.cageGuard - dt);
+    if (this.towedBy) return; // placé par `towTo`, une fois l'autre kart avancé
     if (this.rocketTime > 0) {
       this.prevDriftBtn = input.drift;
       this.prevTrickBtn = input.trick;
@@ -1484,6 +1656,7 @@ export class Kart implements KartControl {
       (star && !this.glideFlight ? T.STAR_SPEED_MULT : 1) *
       (this.slowTime > 0 ? this.slowMult : 1) *
       (this.riseTime > 0 && !this.glideFlight ? this.riseK : 1) *
+      (this.towing && !this.glideFlight ? T.FUSION_SPEED_MULT : 1) *
       (this.slipstreamActive ? T.SLIPSTREAM_VMAX_MULT : 1);
     let target = boosting
       ? base * this.boostMult * (offroad ? T.OFFROAD_BOOST_MULT : 1)

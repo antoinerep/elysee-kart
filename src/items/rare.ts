@@ -40,12 +40,12 @@ export class RareLocks {
     return this.ctx.laps - best / this.ctx.track.length;
   }
 
-  /** Le kart n° `index` peut-il tirer `kind` maintenant ? */
-  open(index: number, kind: ItemKind): boolean {
+  /** Le kart n° `index` peut-il tirer `kind` maintenant ? `drawn` : déjà sorti (la Fusion a son propre verrou). */
+  open(index: number, kind: ItemKind, drawn = this.drawn): boolean {
     const c = this.ctx;
     // `allowedItems` : liste réduite d'un circuit (docs/objets-2.md §2.4) ; absente = tous les objets.
     const allowed = c.track.allowedItems;
-    if (this.drawn || c.racers.length < I.RARE_MIN_KARTS || c.arena || c.noGamble || (allowed && !allowed.includes(kind))) return false;
+    if (drawn || c.racers.length < I.RARE_MIN_KARTS || c.arena || c.noGamble || (allowed && !allowed.includes(kind))) return false;
     return !!this.far[index] && c.raceTime >= I.RARE_MIN_RACE_TIME && this.leaderLeft() >= I.RARE_DRAW_END;
   }
 

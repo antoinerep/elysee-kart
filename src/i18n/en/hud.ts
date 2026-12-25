@@ -20,6 +20,7 @@ export default {
   'hud.coupBy': 'Started by {who}',
   'hud.coupYou': 'You take {who}’s place',
   'hud.turncoat': 'After: ‹ {g} – {d} ›',
+  'hud.fusionRoles': '{a} steers · {b} drifts',
   'hud.sigButton': 'SPECIAL button',
   'hud.wrongWay': 'WRONG WAY!',
   'hud.resetHint': '<kbd>{key}</kbd>: back on track',

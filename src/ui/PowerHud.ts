@@ -248,6 +248,14 @@ export class PowerHud {
           this.turncoat(e, r, race, p);
           break;
         }
+        if (p.key === 'fusion') {
+          const o = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
+          if (!o) break;
+          const [a, b] = [r.displayName ?? r.character.name, o.displayName ?? o.character.name];
+          if (e.racerId === this.pid) this.showAction(p, t('item.fusion.act', { who: b }));
+          else this.showHit(e.targetId === this.pid ? t('pw.fusionYou', { who: a }) : t('pw.fusionOther', { a, b }), FAMILY_COLORS.boost);
+          break;
+        }
         if (e.racerId === this.pid) {
           // signature à variante (Ippon / Hajime) : ce qui vient de se passer remplace l'effet habituel
           const rev = p.key === 'revolution' && e.count !== undefined ? (e.count > 0 ? t('item.revolution.act', { n: e.count }) : t('pw.revNone')) : undefined;
