@@ -11,7 +11,7 @@ import { ulmen } from './ulmen';
 
 const TAUPE = 0xa59b8d;
 const CONCRETE = 0xb5b2aa;
-const LAWN = 0x7f8a45;
+
 /** Ligne de façade de l’immeuble gris : elle s'écarte de la rue vers le nord, d'où le jardin. */
 const LINE = new Axis([-8.4, 12.5], [-5, -52]);
 
@@ -48,6 +48,13 @@ function pavements(t: Site): void {
     t.strip(s0, L, e * 8, e * 11.6, 0.09, 0x9a948a, 'chevron');
     t.strip(0, 84, e * 8, e * 11.6, 0.09, 0x9a948a, 'chevron');
     t.strip(s0, L, e * 7.88, e * 8, 0.09, 0xb4b0a6);
+    // bande d'herbe entre la bordure et le garde-corps
+    const [v0, v1] = e > 0 ? [26, 47] : [38, 57];
+    t.strip(v0, v1, e * 8, e * 8.95, 0.105, 0x6f7a40, 'rough');
+    for (let s = v0 + 0.5; s < v1; s += 1.1) {
+      const g = t.on(s, e * (8.55 + t.rand() * 0.3));
+      t.tuft(g.x, g.z, 0.4, 0.3, 5, [0x6f7d3c, 0x86904a, 0x9a7f42], 0.1);
+    }
   }
   // branches hors course : début de l'Ohlsdorfer Straße, Himmelstraße
   t.flat([OHLS.at(-120, -6), OHLS.at(-9, -6), OHLS.at(-9, 6), OHLS.at(-120, 6)], 0.02, 0x676a6e);
@@ -156,31 +163,40 @@ function garden(t: Site): void {
   wall(out(13.2, 5.6), out(17.4, 6.2), 1.5);
   wall(out(17.4, 6.2), out(24, 6.2), 1.1);
   wall(out(0.9, 1), out(0.9, 3), 1.2);
-  // sol du jardin
-  t.flat([out(13.4, 0), out(60, 0), OHLS.at(71, -11.6), OHLS.at(18, -11.6)], 0.05, LAWN);
-  t.flat([out(22, 9), out(30, 12), out(29, 17), out(21, 14)], 0.07, 0x93a052);
-  const grass = [0x9c5a37, 0x8a4c31, 0xb0744a, 0x7a5237, 0x99854a, 0x6d5a3a] as const;
-  for (let i = 0; i < 230; i++) {
-    const u = 17 + t.rand() * 52;
+  // sol du jardin, jusqu'au trottoir
+  t.flat([out(13.4, 0), out(60, 0), OHLS.at(71, -10.4), OHLS.at(18, -10.4)], 0.1, 0x7a6a3e);
+  t.flat([out(22, 9), out(30, 12), out(29, 17), out(21, 14)], 0.12, 0x93a052);
+  /** Place libre du jardin : ni contre la façade, ni dans la clairière. */
+  const wild = (x: number, z: number, margin: number): boolean => {
+    const [w, u] = [(x - f.o.x) * f.n.x + (z - f.o.z) * f.n.z, (x - f.o.x) * f.t.x + (z - f.o.z) * f.t.z];
+    if (w < 1.4 + margin || u < 13.8 + margin || u > 59 - margin) return false;
+    return !(w > 9 - margin && w < 17 + margin && u > 21 - margin && u < 30 + margin);
+  };
+  const grass = [0x8f5a3c, 0x80503a, 0xa3704c, 0x755440, 0x94804c, 0x6d5a3a] as const;
+  // fourré roux continu, plus haut en s'éloignant de la rue, puis hautes herbes qui en sortent
+  for (let row = 0; row < 6; row++)
+    for (let u = 19 + (row % 2) * 1.1; u < 70; u += 2.1 + row * 0.16) {
+      const r = 1.15 + t.rand() * 0.35 + row * 0.05;
+      const [x, z] = OHLS.at(u + t.rand() * 0.7, -11.7 - row * 1.9 - t.rand() * 0.5);
+      if (wild(x, z, r)) t.bush(x, 0.3, z, r, 0.62 + row * 0.07 + t.rand() * 0.25, r, t.pick([0x8a5236, 0x7a5a38, 0x96603c, 0x7d6a40, 0x6f4a32]), 0);
+    }
+  for (let i = 0; i < 330; i++) {
     const k = t.rand();
-    const o = OHLS.at(u, -12.6 - k * k * 26);
-    const q = [(o[0] - f.o.x) * f.n.x + (o[1] - f.o.z) * f.n.z, (o[0] - f.o.x) * f.t.x + (o[1] - f.o.z) * f.t.z];
-    if (q[0] < 2.2 || q[1] < 14.6 || q[1] > 58) continue;
-    if (q[0] > 9 && q[0] < 17 && q[1] > 21 && q[1] < 30) continue; // clairière
-    t.tuft(o[0], o[1], 1.5, 0.9 + t.rand() * 0.7, 11, grass, 0.03);
-    if (i % 5 === 0) t.bush(o[0], 0.45, o[1], 1.2, 0.85, 1.1, t.pick([0x8a4c31, 0x7a6a3c, 0x9c5a37]), 0);
+    const [x, z] = OHLS.at(17 + t.rand() * 53, -10.8 - k * k * 15);
+    if (wild(x, z, 0.8)) t.tuft(x, z, 1.2, 0.95 + t.rand() * 0.65, 10, grass, 0.1);
   }
   for (const [u, l] of [[30, -17], [43, -20], [56, -15.5], [63, -22]] as const) {
     const [x, z] = OHLS.at(u, l);
     t.trees.push({ x, z, s: 0.46, sy: 0.5, yaw: u, color: t.pick([0xc4a045, 0xa9762f, 0x8f9a45]) });
   }
-  railing(t, 6, 57, -8.4);
+  railing(t, 1.8, 57, -8.4);
+  railing(t, t.spline.length - 22, t.spline.length - 1, -8.4);
   railing(t, t.spline.length - 14, t.spline.length - 1, 8.4);
   railing(t, 1, 21, 8.4);
   railing(t, 26, 47, 8.4);
   // bornes à vélos, lampadaires de la rue
   for (let k = 0; k < 4; k++) {
-    const [x, z] = OHLS.at(20 + k * 1.3, -10.6);
+    const [x, z] = OHLS.at(12.6 + k * 1.3, -10.6);
     t.mass.tube(V(x - 0.3, 0, z), V(x - 0.3, 0.85, z), 0.035, 0x8b9094, 4);
     t.mass.tube(V(x + 0.3, 0, z), V(x + 0.3, 0.85, z), 0.035, 0x8b9094, 4);
     t.mass.tube(V(x - 0.3, 0.85, z), V(x + 0.3, 0.85, z), 0.035, 0x8b9094, 4);
@@ -189,7 +205,7 @@ function garden(t: Site): void {
     const [x, z] = OHLS.at(u, l);
     if (t.free(x, z, 8.6)) t.lamps.push({ x, z, yaw: OHLS.yaw + (l < 0 ? -Math.PI / 2 : Math.PI / 2) });
   }
-  for (const [u, l, a] of [[11, -10.4, 1], [12.2, -10.2, 4], [36, -10.3, 2], [66, -10.2, 0.5], [30, 10.4, 5], [53, 10.2, 3]] as const) t.person(...OHLS.at(u, l), a, 0.09);
+  for (const [u, l, a] of [[9.4, -10.4, 1], [10.6, -10.2, 4], [36, -9.7, 2], [66, -9.7, 0.5], [30, 10.4, 5], [53, 10.2, 3]] as const) t.person(...OHLS.at(u, l), a, 0.09);
 }
 
 /** Immeuble de 1900 rouge vif : encadrements blancs, socle gris, balcons noirs à droite, toit de tuiles. */
