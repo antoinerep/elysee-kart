@@ -1585,8 +1585,8 @@ export class Game {
       opponentIds: o.opponentIds,
       grandPrix: this.gp.racing,
       fall: o.fallMode,
-      // « Nouveau scrutin » : mêmes camps (un « Peu importe » garde celui qu'il a reçu), bots et graine retirés au sort.
-      ...(o.teams ? { mode: 'teams' as const, team: this.race.player.team, team2: this.race.racers[1]?.team } : {}),
+      // « Nouveau scrutin » : mêmes camps qu'au départ (un « Peu importe » garde celui qu'il a reçu), bots et graine retirés au sort.
+      ...(o.teams ? { mode: 'teams' as const, team: this.race.startTeams[0], team2: this.race.startTeams[1] } : {}),
       // « Nouveau relais » : mêmes pilotes dans le même ordre, nouveaux duos adverses.
       ...(o.relais ? { mode: 'relais' as const, characterId2: this.race.player.relais?.drivers[1].id, players: o.relais.crew ? 2 : 1 } : {}),
       ...(o.conjugaison ? { mode: 'conjugaison' as const, level: o.conjugaison.level } : {}),
@@ -2610,6 +2610,13 @@ export class Game {
       this.allYaws[i] = yaw;
       if (this.cast?.sync(i, cur.racers[i], this.models, this.tags, this.bubbles)) this.driverChanged(i, rp);
       const m = this.models[i];
+      // Veste Retournée : modèle, étiquette et minimap suivent le camp (en ligne aussi, d'où qu'il vienne).
+      const team = cur.racers[i].team;
+      if (team && m.team !== team) {
+        m.setTeam(team);
+        this.tags[i]?.setTeam(team);
+        if (!cur.demo) this.minimap.setTeam(cur, i);
+      }
       const d = splitView ? this.split.nearestCameraDist(rp) : rp.distanceTo(camPos);
       m.motion.simple = plain || d > MOTION_FAR;
       if (this.cheered[i] !== cur.racers[i].finished) {

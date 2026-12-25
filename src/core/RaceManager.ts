@@ -239,6 +239,8 @@ export class RaceManager {
   readonly pack: PackController | null;
   /** Mode Coalitions : chaque concurrent a un `team`. */
   readonly teams: boolean;
+  /** Coalitions : camps au départ, par id (« Nouveau scrutin » repart d'eux) ; vide sinon. */
+  readonly startTeams: readonly TeamId[];
   /** Mode Relais : chaque concurrent a un `relais`. */
   readonly relais: boolean;
   /** Mode Conjugaison : questions, passages, résultats (null = course normale). */
@@ -286,6 +288,8 @@ export class RaceManager {
       emit: (e) => this.onEvent(e),
       payCoins: (from, to, n, silent) => this.coins.transfer(from, to, n, this.karts, silent ? undefined : this.ctx),
       ...(this.rules || opts.relais || opts.conjugaison ? {} : { swapPlaces: (a: number, b: number, margin: number, guard: number) => this.swapPlaces(a, b, margin, guard) }),
+      absent: (id) => this.withdrawn.has(id),
+      ...(opts.teams || opts.fixedTeams ? { switchTeams: (a: number, b: number) => this.switchTeams(a, b) } : {}),
     };
 
     // Concurrents : humains = ids 0..h-1, bots = ids h..n-1. Bots sur les slots 0..b-1, humains derrière.
@@ -307,6 +311,7 @@ export class RaceManager {
         ? composeTeams(humanChars, opts.teams, seed)
         : null;
     this.teams = lineup !== null;
+    this.startTeams = lineup ? [...lineup.teams] : [];
     const humanSet = new Set(humanChars.map((c) => c.id));
     const forced = (opts.opponentIds ?? []).filter((id, i, a) => !humanSet.has(id) && a.indexOf(id) === i && CHARACTERS.some((c) => c.id === id)).map(getCharacter);
     // Tirage : graine de la course + ensemble des humains (jamais leur ordre), donc la même liste sur tous les postes en ligne.
@@ -452,6 +457,22 @@ export class RaceManager {
     it.crossedStart = true;
     it.prevT = t;
     this.racers[id].nextCheckpoint = this.firstGateAfter(t);
+  }
+
+  /** Camp du kart `id` : le classement, les objets, les chocs et les bots le lisent en direct (Coalitions seulement). */
+  setTeam(id: number, team: TeamId): void {
+    if (!this.teams || !this.racers[id]) return;
+    this.racers[id].team = team;
+    this.karts[id].team = team;
+  }
+
+  /** Veste Retournée : `a` et `b` échangent leur camp ; on reste donc à 4 contre 4. */
+  private switchTeams(a: number, b: number): void {
+    const t = this.racers[a]?.team;
+    const u = this.racers[b]?.team;
+    if (!t || !u || t === u) return;
+    this.setTeam(a, u);
+    this.setTeam(b, t);
   }
 
   /**

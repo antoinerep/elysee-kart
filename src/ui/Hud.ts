@@ -7,7 +7,7 @@
 import { setText } from './dom';
 import { MenuGroup } from './MenuGroup';
 import { PAUSE_ENTRIES } from './menuTexts';
-import { teamPoints } from '../core/teams';
+import { teamPoints, teamScoreAfter, turncoatBot } from '../core/teams';
 import { TeamBand, TeamBoard, TeamNotices } from './TeamHud';
 import { pts, TEAM_TEXTS, teamChip } from './teamTexts';
 import { RelaisHud, relaisResults } from './RelaisHud';
@@ -23,7 +23,7 @@ import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
 import { getHazards, suitcaseCode, suitcaseSure, truced } from '../items/hazards';
 import { SUITCASE_WARN } from '../items/suitcase';
-import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, COUP_REFUSED, COUP_SHOW_TIME, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, COUP_REFUSED, TRAHISON_REFUSED, COUP_SHOW_TIME, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
 import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg, suitcaseHeldSvg, suitcaseOddsSvg } from './itemIcons';
 import { fmtS } from './powers';
 import { PowerHud } from './PowerHud';
@@ -234,6 +234,8 @@ export class Hud {
   private readonly fall: FallHud;
   /** Objets que la roulette fait défiler (ceux du circuit). */
   private rollKinds: readonly ItemKind[] = ITEM_KINDS;
+  /** Veste Retournée : score annoncé sous la case (gauche × 100 + droite), −1 = aucun. */
+  private itemAfter = -1;
   private readonly ranking: HTMLElement;
   private readonly rankRows: HTMLElement[] = [];
   private readonly results: HTMLElement;
@@ -821,7 +823,9 @@ export class Hud {
     }
     this.bindConj(race);
     this.raceLayer.classList.toggle('no-sig', race.track.signatures === false);
-    this.rollKinds = race.track.allowedItems ?? ITEM_KINDS;
+    // La Veste Retournée ne défile qu'en Coalitions.
+    this.rollKinds = (race.track.allowedItems ?? ITEM_KINDS).filter((k) => k !== 'trahison' || race.teams);
+    this.powers.duo = this.locals > 1;
     this.relais?.bind(race, crewed);
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
     this.teamNotices.bind(race, this.pid);
@@ -1014,7 +1018,7 @@ export class Hud {
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
+        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === TRAHISON_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
         else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f');
         break;
       case 'cage':
@@ -1144,6 +1148,13 @@ export class Hud {
       kind = this.rollKinds[this.rouletteIdx % this.rollKinds.length];
       itemKey = `r:${kind}`;
     } else if (kind) itemKey = kind === 'valise' && suitcaseSure(race.track, race.racers.indexOf(player)) ? 'i:valise:sure' : `i:${kind}`;
+    // Veste Retournée en main : le score qu'on aurait, avant d'appuyer (recalculé seulement quand il change).
+    let after = -1;
+    if (player.item === 'trahison') {
+      const me = race.racers.indexOf(player);
+      const bot = turncoatBot(race.racers, me);
+      if (bot >= 0) after = teamScoreAfter(race.racers, me, bot, 'gauche') * 100 + teamScoreAfter(race.racers, me, bot, 'droite');
+    }
     if (itemKey !== c.item) {
       c.item = itemKey;
       const rolling = itemKey.startsWith('r:');
@@ -1168,6 +1179,13 @@ export class Hud {
       }
       this.itemSlot.classList.toggle('rolling', rolling);
       this.itemSlot.classList.toggle('full', itemKey.startsWith('i:'));
+      this.itemAfter = -1;
+      this.itemName.classList.remove('after');
+    }
+    if (after !== this.itemAfter) {
+      this.itemAfter = after;
+      this.itemName.classList.toggle('after', after >= 0);
+      this.itemName.textContent = after >= 0 ? t('hud.turncoat', { g: Math.floor(after / 100), d: after % 100 }) : kind ? ITEM_INFO[kind].name : '';
     }
 
     // Cage dorée : compte à rebours ; objet et pouvoir gardés, grisés
@@ -1380,9 +1398,9 @@ export class Hud {
   }
 }
 
-/** Clé d'une ligne du mini-classement : le kart, et en relais le pilote en piste. */
+/** Clé d'une ligne du mini-classement : le kart, et en relais le pilote en piste, en Coalitions le camp. */
 function rankId(r: RacerState): number {
-  return r.relais ? r.id * 2 + r.relais.active : r.id;
+  return r.id * 2 + (r.relais ? r.relais.active : r.team === 'droite' ? 1 : 0);
 }
 
 /**

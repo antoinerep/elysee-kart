@@ -19,6 +19,7 @@ import { suitcaseCode, suitcaseSure, truced } from '../items/hazards';
 import * as THREE from 'three';
 import type { BotBrain, GameEvent, KartInput } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
+import { isTeam, otherTeam } from '../core/teams';
 import type { BotBrainFactory } from '../core/fallbacks';
 import { resolveKartCollisions, resolveObstacleCollisions, type CollidableKart } from '../physics/collisions';
 import {
@@ -483,6 +484,8 @@ export class HostRaceDriver implements NetRaceDriver {
     if (!peer || peer.quit) return 'none';
     const inTime = this.inTime(peer);
     peer.left = false; // au pire, il regarde la fin de la course
+    // Camps actuels : une Veste Retournée a pu servir pendant la coupure.
+    if (this.race.teams) this.link.sendJson(peerId, { t: 'camps', list: this.race.racers.map((r) => r.team) });
     if (this.resultsSent) this.sendResults(peerId);
     let res: ResumeResult = 'done';
     for (const rh of peer.karts) {
@@ -512,7 +515,7 @@ export class HostRaceDriver implements NetRaceDriver {
   private sendResults(peerId: string | null): void {
     this.link.sendJson(peerId, {
       t: 'results',
-      list: this.race.racers.map((r) => ({ id: r.id, time: r.finishTime, est: this.race.isEstimated(r.id), rank: r.rank })),
+      list: this.race.racers.map((r) => ({ id: r.id, time: r.finishTime, est: this.race.isEstimated(r.id), rank: r.rank, ...(r.team ? { team: r.team } : {}) })),
     });
   }
 
@@ -1568,16 +1571,29 @@ export class ClientRaceDriver implements NetRaceDriver {
       if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
       // Révolution : la fête du lanceur (les cages, elles, sont dans l'instantané).
       if (e.type === 'itemUse' && e.power === 'revolution') this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
+      // Veste Retournée : décidée par l'hôte ; le nouveau camp est donné, pas à deviner.
+      if (e.type === 'itemUse' && e.power === 'trahison') {
+        if (!isTeam(e.team) || e.targetId === undefined || !this.race.racers[e.targetId]) return;
+        this.race.setTeam(e.racerId, e.team);
+        this.race.setTeam(e.targetId, otherTeam(e.team));
+      }
       if (e.power === 'coupEtat' && (e.type === 'itemUse' || e.type === 'coup')) this.onCoup(e, typeof msg.time === 'number' ? msg.time : this.race.ctx.raceTime);
       this.inject(e);
+    } else if (msg.t === 'camps' && Array.isArray(msg.list)) {
+      // Camps absolus, par numéro commun : reçus deux fois, ils ne changent rien.
+      for (let g = 0; g < n; g++) {
+        const t: unknown = msg.list[g];
+        if (isTeam(t)) this.race.setTeam(this.toLocal[g], t);
+      }
     } else if (msg.t === 'results' && Array.isArray(msg.list)) {
-      const list = msg.list as { id: number; time: number; est?: boolean; rank?: number }[];
+      const list = msg.list as { id: number; time: number; est?: boolean; rank?: number; team?: unknown }[];
       // Le score des Coalitions se lit sur les rangs : ceux des résultats font foi, tout de suite.
       this.finalRanks = new Set(list.filter((x) => x.id >= 0 && x.id < n && x.rank !== undefined && x.rank >= 1 && x.rank <= n).map((x) => x.rank)).size === n;
       for (const it of list) {
         if (!(it.id >= 0 && it.id < n)) continue;
         const r = this.race.racers[this.toLocal[it.id]];
         if (!r) continue;
+        if (isTeam(it.team)) this.race.setTeam(r.id, it.team);
         r.finished = true;
         r.finishTime = it.time;
         if (it.est) this.race.markEstimated(r.id);

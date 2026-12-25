@@ -42,7 +42,7 @@ export class NameTag {
   private readonly frame: string | null;
   private readonly icon: string;
   private readonly discreet: boolean;
-  private readonly team: TeamId | undefined;
+  private team: TeamId | undefined;
   private rank = -1;
   /** Taille de base (m) : hauteur ; la largeur vaut 4 × la hauteur (texture 256 × 64). */
   private readonly baseH: number;
@@ -54,6 +54,13 @@ export class NameTag {
   dirty = true;
   private line = '';
   readonly kind: 'human' | 'bot' | 'rival';
+
+  /** Veste Retournée : le chevron suit le camp. */
+  setTeam(team: TeamId | undefined): void {
+    if (team === this.team) return;
+    this.team = team;
+    this.dirty = true;
+  }
 
   constructor(def: CharacterDef, opts: NameTagOptions = {}) {
     const short = lastNameOf(def.name);

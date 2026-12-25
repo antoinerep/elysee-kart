@@ -225,6 +225,29 @@ class FaceBatch extends PartBatch {
   }
 }
 
+/** Marques de camp : les deux versions sont dans le lot ; celle que porte la pièce est dessinée (Veste Retournée). */
+class TeamBatch extends PartBatch {
+  private readonly shown: THREE.BufferGeometry[];
+  private readonly first: readonly THREE.BufferGeometry[];
+
+  constructor(marks: readonly (readonly [THREE.Mesh, THREE.Object3D])[], others: readonly THREE.BufferGeometry[]) {
+    super('kart-teams', marks, false, teamMarkMaterial(), (i, g) => [g, indexedOf(others[i])]);
+    this.first = marks.map(([m]) => m.geometry);
+    this.shown = [...this.first];
+  }
+
+  override updateMatrixWorld(force?: boolean): void {
+    for (let i = 0; i < this.items.length; i++) {
+      const p = this.items[i];
+      const g = p.mesh.geometry;
+      if (g === this.shown[i]) continue;
+      this.shown[i] = g;
+      this.setGeometryIdAt(p.id, p.shapes[g === this.first[i] ? 0 : 1]);
+    }
+    super.updateMatrixWorld(force);
+  }
+}
+
 /** Silhouette d'ombre d'une pièce ; le corps du pilote est fixé à la caisse, qui en cache une partie. */
 export function bodyShadow(parts: readonly THREE.Mesh[], i: number): THREE.BufferGeometry {
   const driver = parts[i].parent;
@@ -241,13 +264,15 @@ export interface Batchable {
   readonly face: FaceRig;
   /** Mode Coalitions : marques de camp (sans ombre ni éclairage). */
   readonly markParts?: readonly THREE.Mesh[];
+  /** Les mêmes marques dans l'autre camp, dans le même ordre. */
+  otherMarks?(): readonly THREE.BufferGeometry[];
   /** Confie (ou reprend) le dessin des pièces. */
   setBatched(on: boolean): void;
 }
 
 export class KartBatch {
   readonly root = new THREE.Group();
-  private readonly batches: (PartBatch | FaceBatch)[];
+  private readonly batches: (PartBatch | FaceBatch | TeamBatch)[];
   private readonly tagBatch: TagBatch | null = null;
   private readonly faces: FaceBatch;
 
@@ -263,7 +288,7 @@ export class KartBatch {
       new PartBatch('kart-wheels', karts.flatMap((k) => k.wheelParts.map((m) => [m, k.root] as const)), false),
     ];
     const marks = karts.flatMap((k) => (k.markParts ?? []).map((m) => [m, k.root] as const));
-    if (marks.length > 0) this.batches.push(new PartBatch('kart-teams', marks, false, teamMarkMaterial()));
+    if (marks.length > 0) this.batches.push(new TeamBatch(marks, karts.flatMap((k) => k.otherMarks?.() ?? [])));
     const rigs = karts.map((k) => k.face);
     this.batches.push((this.faces = new FaceBatch(karts, rigs, new FaceSheet(rigs))));
     this.root.add(...this.batches);

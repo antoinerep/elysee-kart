@@ -29,6 +29,8 @@ export class TeamBand {
   private readonly tags: Record<TeamId, HTMLElement>;
   private timer = 0;
   private visible = false;
+  private locals: readonly RacerState[] = [];
+  private readonly marked: (TeamId | undefined)[] = [];
 
   constructor(parent: HTMLElement) {
     const add = (tag: string, cls: string, to: HTMLElement, text = ''): HTMLElement => {
@@ -67,12 +69,21 @@ export class TeamBand {
   bind(locals: readonly RacerState[]): void {
     this.timer = 0;
     this.shown.gauche = this.shown.droite = -1;
+    this.locals = locals;
+    this.mark();
+    this.show(false);
+  }
+
+  /** Camp des joueurs du poste ; refait quand une Veste Retournée le change. */
+  private mark(): void {
+    const locals = this.locals;
+    this.marked[0] = locals[0]?.team;
+    this.marked[1] = locals[1]?.team;
     const duo = locals.length > 1;
     for (const t of TEAM_IDS) {
       this.sides[t].classList.toggle('mine', !duo && locals[0]?.team === t);
       this.tags[t].innerHTML = duo ? locals.map((r, i) => (r.team === t ? `<i class="p${i + 1}">${playerTag(i)}</i>` : '')).join('') : '';
     }
-    this.show(false);
   }
 
   show(on: boolean): void {
@@ -84,6 +95,7 @@ export class TeamBand {
   /** `on` : faux pendant les feux de départ, qui occupent la même place. */
   update(dt: number, racers: readonly RacerState[], on: boolean): void {
     this.show(on);
+    if (this.locals[0]?.team !== this.marked[0] || this.locals[1]?.team !== this.marked[1]) this.mark();
     this.timer -= dt;
     if (!on || this.timer > 0) return;
     this.timer = TEAM_SCORE_REFRESH;

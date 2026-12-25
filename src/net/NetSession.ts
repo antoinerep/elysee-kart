@@ -824,6 +824,8 @@ export class NetSession {
     });
     this.sendJson(id, {
       ...this.raceStart,
+      // Camps du moment : une Veste Retournée a pu les changer depuis le départ.
+      ...(race.teams ? { teams: race.racers.map((r) => r.team) } : {}),
       you: mine[0],
       mine,
       poses: poses(race),
@@ -1484,6 +1486,7 @@ export class NetSession {
       case 'ev':
       case 'lead':
       case 'results':
+      case 'camps':
         if (this.driver instanceof ClientRaceDriver) this.driver.onJson(m);
         return;
       default:

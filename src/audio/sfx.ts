@@ -260,6 +260,7 @@ export const ITEM_FAMILY: Readonly<Record<ItemKind, ItemFamily>> = {
   coupEtat: 'zone',
   bouclier: 'defense',
   langueDeBois: 'defense',
+  trahison: 'defense',
   censure: 'zone',
   greve: 'zone',
 };
@@ -595,6 +596,13 @@ export class SfxPlayer {
         tone(T, at + 1.25, { wave: 'reed', f0: 190, f1: 250, glide: 0.22, env: ENV.toy, hold: 0.12, peak: P * 0.35, lp: 1000, vib: [22, 40] });
         return true;
       }
+      case 'trahison':
+        // Veste qu'on retourne : froissement d'étoffe qui va puis revient, et deux notes, l'une répond à l'autre.
+        noise(T, at, { filter: 'bandpass', f0: 600, f1: 1700, q: 0.9, env: ENV.whoosh, hold: 0.06, peak: SFX_PEAK.whoosh * 0.6, lp: 2400 });
+        noise(T, at + 0.2, { filter: 'bandpass', f0: 1700, f1: 600, q: 0.9, env: ENV.whoosh, hold: 0.06, peak: SFX_PEAK.whoosh * 0.6, lp: 2400 });
+        tone(T, at + 0.12, { wave: 'soft', f0: m2f(67), env: ENV.toy, hold: 0.08, peak: P * 0.6, lp: 1700 });
+        tone(T, at + 0.36, { wave: 'soft', f0: m2f(74), env: ENV.toy, hold: 0.16, peak: P * 0.6, lp: 1700 });
+        return true;
       default:
         return tone(T, at, { wave: 'toy', f0: 660, env: ENV.click, hold: 0.03, peak: P * 0.6, lp: 2400 });
     }

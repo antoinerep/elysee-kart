@@ -17,6 +17,7 @@ export default {
   'hud.coupSoon': 'Coup d’État imminent !',
   'hud.coupBy': 'Lancé par {who}',
   'hud.coupYou': 'Tu prends la place de {who}',
+  'hud.turncoat': 'Après : ‹ {g} – {d} ›',
   'hud.sigButton': 'bouton SIGNATURE',
   'hud.wrongWay': 'SENS INVERSE !',
   'hud.resetHint': '<kbd>{key}</kbd> : se replacer',

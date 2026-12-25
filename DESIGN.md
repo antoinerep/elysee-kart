@@ -587,7 +587,7 @@ Règle d'écriture : verbe ou effet concret, chiffre seulement s'il aide (durée
 
 ---
 
-## 5. Objets communs (16)
+## 5. Objets communs (18)
 
 Boîtes à objets en rangées de 4 à 5 ; respawn en 2,0 s ; roulette de 1,2 s (un appui l'accélère).
 v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus de cadeaux différents », « pictos plus clairs ») : 6 objets ajoutés, tirage selon le rang **et** l'écart au leader, pictogrammes refaits.
@@ -611,6 +611,7 @@ v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus
 | **Grosse Valise** *(2e à 8e)* | Boost risqué | Suspense de 0,6 s, puis 2 chances sur 3 d'un boost de 5 s ×1,75 (hors-piste ignoré), 1 sur 3 de 5 s dans la cage dorée. Le pari est affiché avant l'appui (§5.5) |
 | **Révolution** *(très rare, 5e à 8e)* | Offensif zone | Le premier tiers de la course (3 sur 8), sauf le lanceur : annonce de 1,2 s, puis 3 s dans la cage dorée (§5.6) |
 | **Coup d'État** *(très rare, dernier seulement)* | Offensif zone | Annonce de 2 s, puis le lanceur et le premier échangent leurs places ; l'ancien premier reçoit une Fusée Remontada (§5.7) |
+| **Veste Retournée** *(Coalitions, humains seulement)* | Défense | Le joueur rejoint l'autre camp, un bot d'en face prend sa place ; boost de 1,2 s ×1,35 (§5.8) |
 | **Bouclier Européen** | Défense | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
 | **Langue de Bois** *(v0.7)* | Défense | Anneau de planches 8 s : **renvoie** le 1er projectile à son lanceur (il devient un Téléguidé verrouillé), ou absorbe un piège / un ralentissement (Référendum, Grève). Pas la Censure |
 
@@ -640,6 +641,7 @@ Une ligne par place (course à 8). « Faibles/défensifs » = Tract, Express, Bo
 | **Grosse Valise** | 0 | 2 | 4 | 6 | 8 | 8 | 8 | 7 |
 | **Révolution** *(tirage à part, avant la table)* | 0 | 0 | 0 | 0 | 1,5 | 1,5 | 1,5 | 1,5 |
 | **Coup d'État** *(tirage à part, avant la Révolution)* | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
+| **Veste Retournée** *(Coalitions, tirage à part, après la Révolution, humains seulement)* | 0 | 6 | 6 | 6 | 6 | 6 | 6 | 6 |
 | **Forts** | 0 | 21 | 40 | 56 | **71** | **83** | **94** | **100** |
 
 Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.ts`) :
@@ -656,12 +658,12 @@ Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.t
 
 Langue de Bois : comme le Bouclier (tir en approche, sinon après 5 s, ×3 en tête) · Promesse : un rival colle derrière (< 20 m), sinon après 9 s (en tête : jusqu'à 18 s) · Triple Sondage : orbite tout de suite, puis un tir à chaque nouveau délai d'objet · Référendum : dès le 3e rang · Grève : dès le 2e rang · Remaniement : tout de suite, sauf en l'air ou déjà en boost.
 
-Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Révolution : dès que deux karts peuvent être mis en cage, sinon après 9 s pour un seul ; jamais tirée par un bot en 50cc ; en 150cc et Élysée, un bot visé lève son Bouclier ou sa Langue de Bois s'il en a un · Coup d'État : tout de suite, au sol ; en 50cc et 100cc, jamais tiré ni lancé contre un humain en tête · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s.
+Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Révolution : dès que deux karts peuvent être mis en cage, sinon après 9 s pour un seul ; jamais tirée par un bot en 50cc ; en 150cc et Élysée, un bot visé lève son Bouclier ou sa Langue de Bois s'il en a un · Coup d'État : tout de suite, au sol ; en 50cc et 100cc, jamais tiré ni lancé contre un humain en tête · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s. · Veste Retournée : jamais tirée, jamais utilisée
 
 ### 5.4 Pictogrammes (v0.7)
 
 `src/ui/itemIcons.ts` : SVG 48×48, une silhouette par objet remplie de la couleur de famille, contour sombre épais (3 px), détails blancs, **aucun texte**. Mêmes icônes dans le slot du HUD et la roulette, l'écran « Pouvoirs », la fiche « Nouvel objet » et les bandeaux. Planche : `docs/screenshots/item-icons.png`.
-Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur) · Révolution = cage à oiseaux dorée au-dessus d'un podium à l'envers, marqué 1 · Coup d'État = fauteuil doré entre deux flèches, une qui monte, une qui descend.
+Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur) · Révolution = cage à oiseaux dorée au-dessus d'un podium à l'envers, marqué 1 · Coup d'État = fauteuil doré entre deux flèches, une qui monte, une qui descend. · Veste Retournée = veste à deux faces, framboise ‹ et indigo ›, sous une flèche qui tourne
 
 ### 5.5 Grosse Valise et cage dorée (2026-12-24)
 
@@ -753,6 +755,33 @@ Le dernier échange sa place avec le premier. Règles d'origine : `docs/objets-2
 **Modes** : course, Grand Prix, Coalitions, 2 joueurs (chacun son fondu et son message), 12 karts, en ligne. Jamais en Relais, Bataille, Conjugaison, contre-la-montre, au tutoriel, dans la Tournée du facteur, ni sur « Les Marches du pouvoir ».
 
 **En ligne** : l'hôte seul tire, vise, attend et échange ; chaque étape est un événement `coup` (3 fondu, 2 fondu levé, 1 échange, 0 abandon). À l'échange, l'invité place son kart à sa nouvelle place, avancé du retard de réseau, et repart d'un historique vide. Un kart distant qui change de place d'un coup n'est jamais montré en chemin (`PoseBuffer`). Le code de l'objet est ajouté à la fin de `ITEM_CODES`.
+
+### 5.8 Veste Retournée (2026-12-25)
+
+Coalitions seulement : le joueur rejoint l'autre camp et un **bot** d'en face prend sa place. Règles d'origine : `docs/objets-2.md` §6. Code : `src/items/trahison.ts`, `turncoatBot` et `teamScoreAfter` (`src/core/teams.ts`), échange : `RaceManager.switchTeams`. Constantes : `TRAHISON_*` dans `physics/tuning.ts`.
+
+| Règle | Valeur |
+|---|---|
+| Effet | Les deux karts échangent leur camp : toujours 4 contre 4 et 39 points. Leurs places ne changent pas |
+| Quel bot | Non arrivé, place la plus proche ; à égalité un pilote « Sans boussole », puis le mieux classé |
+| Humains | Jamais déplacés par un autre. Sans bot en face : ni tirage, ni usage (« Aucun bot en face : veste gardée ! ») |
+| Tirage | `TRAHISON_CHANCE` = 6 % par boîte, humain classé `TRAHISON_MIN_RANK` = 2e ou plus loin, avec sa propre suite pseudo-aléatoire ; 100 m depuis la boîte précédente |
+| Limites | Une par course ; jamais avant `TRAHISON_MIN_RACE_TIME` = 30 s ; dès que le premier entame son dernier tour, plus de tirage, et celle en main devient un Coalition Boost |
+| Bonus | Boost de `TRAHISON_BOOST_TIME` = 1,2 s × `TRAHISON_BOOST_MULT` = 1,35 |
+| Avant d'appuyer | Sous la case, à la place du nom : « Après : ‹ 17 – 22 › », le score qu'on aurait |
+| Refuser | Une autre boîte la remplace, comme la Valise |
+| Protections | Bouclier, étoile, saut et parachute sont sans effet sur elle. Cage et Vague de paix retiennent l'appui, comme pour tout objet |
+| À l'arrivée | Le camp du moment compte. « Nouveau scrutin » repart des camps du départ (`RaceManager.startTeams`) |
+
+**Aussitôt** : chocs, objets déjà posés ou lancés, visée des bots, aspiration et score lisent le camp en direct. Plaques et liseré se retournent en `TRAHISON_FLIP_TIME` = 0,6 s (couleur et chevron, les deux versions sont prêtes au chargement, sans draw call de plus) ; étiquette, classement, bandeau et minimap changent dès le premier instant.
+
+**Messages** (`TRAHISON_MSG_TIME` = 3 s) : le lanceur lit son nouveau camp ; ses anciens alliés, qui les rejoint et que leur camp ne change pas ; les nouveaux, qui arrive et qui part. À deux sur un écran s'ajoute « Vous voilà adversaires ! » ou « Vous voilà alliés ! ». Aucune réplique propre à un pilote, et le journal n'écrit jamais l'objet à côté d'un nom de pilote (comme la Valise) : le lanceur est nommé par son pseudo ou « J1 ».
+
+**Fréquence mesurée** (24 courses de 3 tours, Berlin, Paris et Lyon, un humain piloté par un bot) : 1,5 tirage permis par course, soit environ **une course sur 11** par joueur.
+
+**Modes** : Coalitions, à 1 ou 2 joueurs et en ligne. Jamais ailleurs, ni sur « Les Marches du pouvoir », ni dans la Tournée du facteur.
+
+**En ligne** : l'hôte seul tire et échange. L'événement `itemUse` porte le bot (`targetId`) et le nouveau camp (`team`). Un invité qui revient reçoit les camps du moment (message `camps`, ou le départ renvoyé après un rechargement) ; les résultats portent les camps finals. Un « stagiaire » au volant d'un absent garde l'objet et le camp, sans jamais s'en servir.
 
 ### 5.1 Pièces « 1 € RF »
 
@@ -1902,7 +1931,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 30 (v30 : un pilote de plus, Trump, et son pouvoir ; v29 : objet « Coup d'État » (nouvel objet et événement `coup`) ; v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » de Hambourg Parc Planétarium ; v25 : circuit « Stadtpark » ; v24 : variante « Couronnement » de Londres ; v23 : Révolution ; v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 31 (v31 : objet « Veste Retournée », camps modifiables en course ; v30 : un pilote de plus, Trump, et son pouvoir ; v29 : objet « Coup d'État » (nouvel objet et événement `coup`) ; v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » de Hambourg Parc Planétarium ; v25 : circuit « Stadtpark » ; v24 : variante « Couronnement » de Londres ; v23 : Révolution ; v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -2432,6 +2461,8 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 - Chaque humain prend la place libre la plus reculée de son camp. Seul : 8e. À deux : 8e et 7e s'ils sont adversaires, 8e et 5e s'ils sont alliés.
 - Les bots remplissent le reste dans leur ordre de tirage. Les ids ne changent pas (humains d'abord) : seule la place de grille dépend du camp.
 
+**Exception** : la Veste Retournée (§5.8) fait passer un joueur dans l'autre camp pour le reste de la course, même un pilote de gauche ou de droite. Un bot d'en face prend sa place. La course suivante repart des camps du départ.
+
 ### 17.2 Noms, couleurs et formes
 
 | | Gauche | Droite |
@@ -2487,6 +2518,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Grève Générale | Ralentit seulement les adversaires devant |
 | Grosse Valise | Aucun effet sur les autres : gain et cage pour le lanceur seul |
 | Coup d'État | Vise l'adversaire le mieux classé devant le lanceur, jamais un allié. Aucun adversaire devant : appui refusé, objet gardé |
+| Veste Retournée | Ne touche personne. Aussitôt utilisée, les anciens alliés du lanceur sont ses adversaires, les nouveaux ses alliés, objets déjà posés compris (§5.8) |
 | Révolution | Seuls les adversaires du premier tiers vont en cage ; un allié n'est ni touché ni remplacé, son bouclier n'est pas consommé |
 | Coalition Boost | Les alliés proches reçoivent un petit boost (§17.5). Le bonus de +0,2 s compte toujours tous les karts à 15 m |
 | Remaniement | Traverse les alliés sans les bousculer |

@@ -13,7 +13,8 @@
  * Touche N : afficher/masquer (persisté dans localStorage).
  */
 import type * as THREE from 'three';
-import type { TrackData } from '../core/types';
+import type { TeamId, TrackData } from '../core/types';
+import { otherTeam } from '../core/teams';
 import type { RaceManager } from '../core/RaceManager';
 import { boundsOf, computeMinimapProjection, mapX, mapY, type MinimapProjection } from './minimapProjection';
 import { TEAM_COLORS } from '../physics/tuning';
@@ -214,6 +215,12 @@ export class Minimap {
       this.medalsOuch.push(medallion(ch, 'ouch', d, this.dpr, halo, team) ?? m);
       this.medalSide.push(m && !team ? m.width / this.dpr : team ? d + MEDAL_HALO * 2 : d);
       this.ouchUntil.push(0);
+      if (team) {
+        // Veste Retournée : l'autre version est peinte dès maintenant, pas en pleine course.
+        const o = otherTeam(team);
+        medallion(ch, 'neutral', d, this.dpr, this.teamHalo(i, o), o);
+        medallion(ch, 'ouch', d, this.dpr, this.teamHalo(i, o), o);
+      }
       const next = race.racers[i].relais?.drivers[1];
       if (next) {
         const medal = medallion(next, 'neutral', d, this.dpr, halo);
@@ -227,6 +234,23 @@ export class Minimap {
     this.discovered = list.map((s) => names.includes(s.name));
     this.rebuildShortcutLayer();
     this.lastDraw = -Infinity;
+  }
+
+  /** Coalitions : médaillons du kart `i` aux couleurs de son camp actuel (déjà peints au chargement pour les deux camps). */
+  setTeam(race: RaceManager, i: number): void {
+    const r = race.racers[i];
+    if (!r.team || !this.medals[i]) return;
+    const local = i < this.humans;
+    const halo = this.teamHalo(i, r.team);
+    const d = local ? MEDAL_SIZE_PLAYER : MEDAL_SIZE;
+    this.medals[i] = medallion(r.character, 'neutral', d, this.dpr, halo, r.team);
+    this.medalsOuch[i] = medallion(r.character, 'ouch', d, this.dpr, halo, r.team) ?? this.medals[i];
+    this.lastDraw = -Infinity;
+  }
+
+  /** Halo en Coalitions : couleur du joueur sur ce poste, sinon celle du camp. */
+  private teamHalo(i: number, team: TeamId): string {
+    return i < this.humans ? (this.humans > 1 ? HALO_DUO[i % 2] : HALO_SOLO) : TEAM_COLORS[team];
   }
 
   /** Relais : médaillons du pilote en réserve de chaque kart, prêts d'avance. */

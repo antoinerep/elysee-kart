@@ -20,6 +20,11 @@ export class RareLocks {
     this.mark[index] = progress;
   }
 
+  /** Assez loin de la boîte précédente pour un tirage à part (Veste Retournée comprise). */
+  fresh(index: number): boolean {
+    return !!this.far[index];
+  }
+
   /** Coup d'État : le repère suit la progression échangée. */
   swap(a: number, b: number): void {
     const m = this.mark[a];

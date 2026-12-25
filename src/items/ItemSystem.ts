@@ -1,5 +1,5 @@
 /**
- * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 17 objets
+ * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 18 objets
  * communs (DESIGN §5 ; v0.7 : Langue de Bois, Promesse de Campagne, Triple Sondage, Référendum, Grève Générale,
  * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée ; pari : Grosse Valise, dans `suitcase.ts` ; très rares : Révolution, dans `revolution.ts`, et Coup d'État, dans `coup.ts`),
  * signatures (DESIGN §4.2) : les 9 premières ici, les suivantes dans `powers/` (un fichier par pouvoir), visuels procéduraux.
@@ -18,13 +18,14 @@
  */
 import * as THREE from 'three';
 import type { GameEvent, ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
-import { COUNTDOWN_LIGHTS, COUNTDOWN_STEP, FIXED_DT, KART_RADIUS, RACE_RACERS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME } from '../physics/tuning';
+import { COUNTDOWN_LIGHTS, COUNTDOWN_STEP, FIXED_DT, KART_RADIUS, RACE_RACERS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME, TRAHISON_BOOST_MULT, TRAHISON_BOOST_TIME } from '../physics/tuning';
 import { TEAM_TEXTS } from '../ui/teamTexts';
 import { allied, alliedIds, opponentRank } from '../core/teams';
 import { createRng } from '../ai/rng';
 import { getTrackSampler, type TrackSampler } from '../ai/trackSampler';
 import * as I from './itemTuning';
 import { rollItem } from './roulette';
+import { TurncoatSystem } from './trahison';
 import { drawRow } from './itemTuning';
 import { prepareRocketExits, rocketExitAhead, rocketExitGrade } from './rocketExit';
 import { publishHazards, unpublishHazards, type HazardBlast, type HazardProjectile, type HazardTrap, type HazardView } from './hazards';
@@ -225,6 +226,8 @@ class ItemSystem implements ItemSystemApi {
   private readonly rare: RareLocks;
   private readonly revolution: RevolutionSystem;
   private readonly coup: CoupSystem;
+  /** Veste Retournée (Coalitions). */
+  private readonly turncoat: TurncoatSystem;
   private time = 0;
 
   constructor(ctx: RaceContext, seed: number) {
@@ -271,6 +274,7 @@ class ItemSystem implements ItemSystemApi {
       (i) => this.suitcase.busy(i) || (this.powers.soarTime[i] ?? 0) > 0 || (this.powers.liftHeight[i] ?? 0) > 0,
       (by, target, net) => this.afterSwap(by, target, net),
     );
+    this.turncoat = new TurncoatSystem(ctx, seed, this.rare);
     this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime, suitcase: this.suitcase.codes, suitcaseSure: this.suitcase.sure, cageLift: this.suitcase.lift, cageSway: this.suitcase.sway, revolutionTargets: (i) => this.revolution.targets(i), coup: this.coup };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
@@ -390,12 +394,15 @@ class ItemSystem implements ItemSystemApi {
         const i = this.ctx.racers.indexOf(r);
         if (this.coup.draw(r, i)) this.giveItem(r, fx, 'coupEtat');
         else if (this.revolution.draw(r, i)) this.giveItem(r, fx, 'revolution');
+        else if (this.turncoat.draw(r, i)) this.giveItem(r, fx, 'trahison');
         else this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble, this.ctx.track.allowedItems));
       }
     }
     if (!racing || r.finished) return;
     // Trop près de l'arrivée : l'objet très rare en main devient un Coalition Boost.
     if ((r.item === 'revolution' || r.item === 'coupEtat') && this.rare.expired()) this.giveItem(r, fx, 'coalition');
+    // Veste Retournée : pas de changement de camp dans le dernier tour du premier.
+    if (r.item === 'trahison' && this.turncoat.expired()) this.giveItem(r, fx, 'coalition');
     // En cage : objet, pouvoir et ce qui est armé attendent la sortie.
     if ((r.kart.cageTime ?? 0) > 0) return;
     // Vague de paix : rien ne part, rien n'est perdu (objet, jauge, fusée ou pouvoir armés) ; le joueur qui appuie est prévenu.
@@ -537,8 +544,8 @@ class ItemSystem implements ItemSystemApi {
         // La boîte se brise au contact ; on ne reçoit un objet que les mains vides.
         b.active = false;
         b.respawn = I.ITEM_BOX_RESPAWN;
-        // Une Valise en main se refuse ainsi : la boîte suivante la remplace.
-        if (r.item === 'valise' && !this.fx[i].rocketArmed) r.item = null;
+        // Une Valise ou une Veste en main se refuse ainsi : la boîte suivante la remplace.
+        if ((r.item === 'valise' && !this.fx[i].rocketArmed) || (r.item === 'trahison' && !this.ctx.absent?.(r.id))) r.item = null;
         if (r.item === null && r.rouletteTime <= 0 && !r.finished) {
           r.rouletteTime = I.ITEM_ROULETTE_TIME;
           this.rare.box(i, r.progress);
@@ -712,6 +719,19 @@ class ItemSystem implements ItemSystemApi {
           return;
         }
         this.ctx.emit({ type: 'itemUse', racerId: r.id, targetId: this.ctx.racers[this.coup.target].id, label, power: kind });
+        return;
+      }
+      case 'trahison': {
+        // La cible et le camp partent avec l'événement : l'invité en ligne applique le même échange.
+        const bot = this.turncoat.fire(this.ctx.racers.indexOf(r));
+        if (bot < 0) {
+          this.ctx.emit({ type: 'boost', racerId: r.id, label: I.TRAHISON_REFUSED });
+          return;
+        }
+        k.applyBoost(TRAHISON_BOOST_TIME, TRAHISON_BOOST_MULT);
+        r.item = null;
+        rfx.rolledItem = null;
+        this.ctx.emit({ type: 'itemUse', racerId: r.id, targetId: this.ctx.racers[bot].id, team: r.team, label, power: kind });
         return;
       }
       case 'etoile':

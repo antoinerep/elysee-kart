@@ -16,6 +16,8 @@ import { lastNameOf } from '../data/characters';
 import { effectText, FAMILY_COLORS, FAMILY_LABELS, ITEM_POWERS, itemFromLabel, powerByKey, powerIconHtml, signaturePower, type PowerInfo } from './powers';
 import { t } from '../i18n';
 import { eventLabel } from '../i18n/labels';
+import { TEAM_NAMES } from './teamTexts';
+import { TRAHISON_MSG_TIME } from '../physics/tuning';
 
 export const ACTION_BANNER_TIME = 1.8;
 export const HIT_BANNER_TIME = 2.2;
@@ -81,6 +83,8 @@ export class PowerHud {
   keyLabels = { item: 'X / Ctrl', sig: 'C / Y' };
   /** Manette en main : ses boutons, même sur téléphone. */
   pad = false;
+  /** Écran partagé à deux : la Veste Retournée dit aux deux joueurs s'ils sont désormais alliés. */
+  duo = false;
   /** Densité des messages (Graphismes) : `minimum` coupe bandeaux, fiche et sous-titres. */
   mode: 'full' | 'compact' | 'minimum' = 'compact';
   /** Derniers textes affichés (tests e2e / debug). */
@@ -238,8 +242,12 @@ export class PowerHud {
       case 'signature': {
         const p = this.powerOf(e, r);
         if (!p) break;
-        // Grosse Valise : jamais écrite à côté du nom d'un pilote.
-        if (p.key !== 'valise') this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
+        // Grosse Valise et Veste Retournée : jamais écrites à côté du nom d'un pilote.
+        if (p.key !== 'valise' && p.key !== 'trahison') this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
+        if (p.key === 'trahison') {
+          this.turncoat(e, r, race, p);
+          break;
+        }
         if (e.racerId === this.pid) {
           // signature à variante (Ippon / Hajime) : ce qui vient de se passer remplace l'effet habituel
           const rev = p.key === 'revolution' && e.count !== undefined ? (e.count > 0 ? t('item.revolution.act', { n: e.count }) : t('pw.revNone')) : undefined;
@@ -295,6 +303,24 @@ export class PowerHud {
         break;
       }
     }
+  }
+
+  /** Veste Retournée : nouveau camp au lanceur ; les autres humains apprennent qui arrive, qui part, et que leur camp ne change pas. */
+  private turncoat(e: GameEvent, r: RacerState, race: RaceManager, p: PowerInfo): void {
+    const bot = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
+    const me = race.racers[this.pid];
+    if (!e.team || !bot || !me) return;
+    // L'autre joueur du même écran : la phrase dit aussi où ils en sont l'un par rapport à l'autre.
+    const other = this.duo && this.pid < 2 ? race.racers[1 - this.pid] : undefined;
+    const pair = other && (r === me || r === other) ? ` ${t((r === me ? other : me).team === e.team ? 'pw.turncoatAllies' : 'pw.turncoatRivals')}` : '';
+    // Phrases longues : elles restent plus longtemps que les autres bandeaux.
+    if (r === me) {
+      this.showAction(p, t('pw.turncoatMe', { camp: TEAM_NAMES[e.team] }) + pair);
+      this.actionTime = TRAHISON_MSG_TIME;
+      return;
+    }
+    this.showHit(t(me.team === e.team ? 'pw.turncoatNew' : 'pw.turncoatOld', { a: r.displayName ?? r.character.name, bot: lastNameOf(bot.character.name) }) + pair, FAMILY_COLORS.defense);
+    this.hitTime = TRAHISON_MSG_TIME;
   }
 
   update(dt: number, race: RaceManager): void {

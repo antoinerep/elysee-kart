@@ -5,6 +5,7 @@
  * et la fiche « Nouvel objet ».
  */
 import type { ItemKind } from '../core/types';
+import { TEAM_COLORS } from '../physics/tuning';
 
 /** Familles d'objets : une couleur chacune (lisibilité §1, A8). */
 export type PowerFamily = 'piege' | 'projectile' | 'boost' | 'defense' | 'special';
@@ -36,6 +37,7 @@ export const ITEM_FAMILY: Record<ItemKind, PowerFamily> = {
   etoile: 'defense',
   bouclier: 'defense',
   langueDeBois: 'defense',
+  trahison: 'defense',
 };
 
 /** Contour sombre commun et blanc des détails. */
@@ -169,6 +171,12 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
     `<path d="M24 2l6.6 14 15.4 2-11.3 10.6L37.6 44 24 36.4 10.4 44l2.9-15.4L2 18l15.4-2z" fill="#ffd23f" ${O}/>` +
     `<path d="M15 19l18 15" stroke="${K}" stroke-width="11"/><path d="M16.5 16.8l18 15" stroke="#2f6bff" stroke-width="3"/><path d="M15 19l18 15" stroke="${W}" stroke-width="3"/><path d="M13.5 21.2l18 15" stroke="#ff3b3b" stroke-width="3"/>` +
     `<path d="M5 4v7M1.5 7.5h7M43 38v7M39.5 41.5h7" stroke="${W}" stroke-width="2.6" stroke-linecap="round"/>`,
+  // Défense, Coalitions : veste à deux faces (framboise ‹, indigo ›), une flèche tourne au-dessus.
+  trahison: () =>
+    `<path d="M15 13L4 19v13h7v13h13V18z" fill="${TEAM_COLORS.gauche}" ${O}/><path d="M33 13l11 6v13h-7v13H24V18z" fill="${TEAM_COLORS.droite}" ${O}/>` +
+    `<path d="M15 13l9 13 9-13" fill="${W}" ${O}/>` +
+    `<path d="M19.500 30l-4.500 4 4.500 4M28.500 30l4.500 4-4.500 4" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+    bar('M12 8.500C17 2 30 2 34 6.500', '#ffd23f', 3) + `<path d="M29.500 9.500l10 2-1.500-10z" fill="#ffd23f" ${O}/>`,
   // Défense : bouclier frappé d'un cercle d'étoiles.
   bouclier: (c) =>
     `<path d="M24 3l18 6v12c0 12-8 20-18 24C14 41 6 33 6 21V9z" fill="${c}" ${O}/>` +

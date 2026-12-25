@@ -1621,6 +1621,9 @@ class BotDriver implements BotBrain {
         const coup = getHazards(ctx.track)?.coup;
         return !racer.kart.airborne && coup?.phase === 'idle' && coup.targetOf(ctx.racers.indexOf(racer)) >= 0 ? 1 : 0;
       }
+      case 'trahison':
+        // Jamais tirée par un bot ; en main chez un joueur absent, le bot qui le remplace la garde.
+        return 0;
       case 'remaniement':
         // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
         return (!racer.kart.airborne && !racer.kart.boosting) || held > A.AI_ITEM_MAX_HOLD ? 1 : 0;

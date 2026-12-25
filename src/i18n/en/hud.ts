@@ -19,6 +19,7 @@ export default {
   'hud.coupSoon': 'Coup d’État any moment!',
   'hud.coupBy': 'Started by {who}',
   'hud.coupYou': 'You take {who}’s place',
+  'hud.turncoat': 'After: ‹ {g} – {d} ›',
   'hud.sigButton': 'SPECIAL button',
   'hud.wrongWay': 'WRONG WAY!',
   'hud.resetHint': '<kbd>{key}</kbd>: back on track',

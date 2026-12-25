@@ -17,6 +17,11 @@ export function campOf(c: CharacterDef): Camp {
   return c.camp ?? 'sans-boussole';
 }
 
+/** Camp reçu du réseau : valide ? */
+export function isTeam(v: unknown): v is TeamId {
+  return v === 'gauche' || v === 'droite';
+}
+
 export function otherTeam(t: TeamId): TeamId {
   return t === 'gauche' ? 'droite' : 'gauche';
 }
@@ -133,6 +138,38 @@ export function teamScore(racers: readonly RacerState[], team: TeamId): number {
   let s = 0;
   for (let i = 0; i < racers.length; i++) if (racers[i].team === team) s += teamPoints(racers[i].rank);
   return s;
+}
+
+/** Score du camp `team` si les karts `a` et `b` échangeaient leur camp. Sans allocation. */
+export function teamScoreAfter(racers: readonly RacerState[], a: number, b: number, team: TeamId): number {
+  let s = 0;
+  for (let i = 0; i < racers.length; i++) {
+    const t = racers[i === a ? b : i === b ? a : i].team;
+    if (t === team) s += teamPoints(racers[i].rank);
+  }
+  return s;
+}
+
+/**
+ * Veste Retournée (DESIGN §5.8) : bot d'en face qui prendrait la place du kart `index`, −1 s'il n'y en a pas. Jamais un humain, jamais
+ * un kart arrivé. Le plus proche au classement ; à égalité un pilote « Sans boussole », puis le mieux classé. Sans allocation.
+ */
+export function turncoatBot(racers: readonly RacerState[], index: number): number {
+  const r = racers[index];
+  if (!r || r.team === undefined) return -1;
+  let best = -1;
+  let score = Infinity;
+  for (let i = 0; i < racers.length; i++) {
+    const o = racers[i];
+    if (o.isPlayer || o.finished || o.team === undefined || o.team === r.team) continue;
+    // Écart de places d'abord, puis le camp du pilote (½), puis le rang (toujours < ½).
+    const s = Math.abs(o.rank - r.rank) + (campOf(o.character) === 'sans-boussole' ? 0 : 0.5) + o.rank * 0.01;
+    if (s < score) {
+      score = s;
+      best = i;
+    }
+  }
+  return best;
 }
 
 /**

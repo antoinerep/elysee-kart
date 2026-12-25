@@ -733,9 +733,10 @@ export const COIN_VOID_MARGIN = 1.5;
  * v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; même raison.
  * v29 : objet « Coup d'État » (nouvel objet et événement `coup`).
  * v30 : un pilote de plus (Trump) et son pouvoir ; un invité plus ancien ne verrait ni les pièces payées, ni les bons adversaires.
+ * v31 : objet « Veste Retournée » (nouvel objet, camps modifiables en course : `ev.team`, message `camps`, camps des résultats).
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 30;
+export const NET_PROTOCOL_VERSION = 31;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -1285,6 +1286,18 @@ export const TEAM_LEAD_MSG_GAP = 12;
 export const TEAM_LEAD_MSG_START = 10;
 /** Durée d'affichage d'un message d'équipe (s) : une phrase, plus longue à lire que « MINI-TURBO ! ». */
 export const TEAM_MSG_TIME = 1.8;
+/**
+ * Veste Retournée (DESIGN §5.8) : chance par tirage d'un humain classé TRAHISON_MIN_RANK ou plus loin (tirage à part, avant la table),
+ * jamais avant TRAHISON_MIN_RACE_TIME s, une par course ; boost (s, × vmax) ; les marques du kart se retournent en TRAHISON_FLIP_TIME s.
+ */
+export const TRAHISON_CHANCE = 0.06;
+export const TRAHISON_MIN_RANK = 2;
+export const TRAHISON_MIN_RACE_TIME = 30;
+export const TRAHISON_BOOST_TIME = 1.2;
+export const TRAHISON_BOOST_MULT = 1.35;
+export const TRAHISON_FLIP_TIME = 0.6;
+/** Durée d'affichage des messages de la Veste Retournée (s) : une phrase longue. */
+export const TRAHISON_MSG_TIME = 3;
 
 // ───────────────────────────── Mode Relais (docs/mode-relais.md §9, src/core/relais.ts) ─────────────────────────────
 /** Pilotes par équipe : un tour chacun, à tour de rôle. */

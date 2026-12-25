@@ -355,7 +355,7 @@ export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
 /**
  * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
- * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rares (ajout) : `revolution`, `coupEtat`.
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rares (ajout) : `revolution`, `coupEtat`. Coalitions seulement (ajout) : `trahison`.
  */
 export type ItemKind =
   | 'tract'
@@ -374,7 +374,8 @@ export type ItemKind =
   | 'etoile'
   | 'valise'
   | 'revolution'
-  | 'coupEtat';
+  | 'coupEtat'
+  | 'trahison';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 /** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
@@ -661,7 +662,7 @@ export interface RacerState {
   /** Humain (J1, J2 en écran partagé, joueurs distants en ligne) — plus seulement l'id 0. */
   isPlayer: boolean;
   character: CharacterDef;
-  /** Mode Coalitions (ajout agent-engine-dev, optionnel) — camp du kart, fixe pendant la course. Absent = pas d'équipes. */
+  /** Mode Coalitions (ajout agent-engine-dev, optionnel) — camp actuel du kart (la Veste Retournée peut le changer en course). Absent = pas d'équipes. */
   team?: TeamId;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — les deux pilotes du kart ; `character` est toujours celui en piste. */
   relais?: RelaisState;
@@ -728,6 +729,10 @@ export interface RaceContext {
    * leur prochaine porte et leur début de tour. Aucune porte ni aucun tour n'est compté. Absent chez un invité en ligne.
    */
   swapPlaces?(a: number, b: number, margin: number, guard: number): void;
+  /** Veste Retournée (ajout agent-ai-gameplay, optionnel) : les karts n° `a` et `b`, de camps opposés, échangent leur camp. Absent hors Coalitions. */
+  switchTeams?(a: number, b: number): void;
+  /** Humain retiré de la course (ajout agent-ai-gameplay, optionnel) : un bot conduit à sa place, il ne tire donc pas de Veste Retournée. */
+  absent?(id: number): boolean;
   /**
    * Pièces (ajout agent-engine-dev, optionnel) — le kart n° `from` donne jusqu'à `n` pièces au kart n° `to` (plafond `COIN_MAX`).
    * Renvoie le nombre payé, 0 s'il n'en a pas. `silent` : aucun événement (invité en ligne, l'hôte les a déjà envoyés).
@@ -759,6 +764,8 @@ export interface GameEvent {
   label?: string;
   /** Id du racer touché/ciblé si pertinent. */
   targetId?: number;
+  /** `itemUse` d'une Veste Retournée (ajout agent-ai-gameplay, optionnel) — nouveau camp de `racerId` ; le bot `targetId` prend l'autre. */
+  team?: TeamId;
   /**
    * v0.2.3 (agent-engine-dev, optionnel, rétro-compatible) — Pouvoir à l'origine de l'événement :
    * un `ItemKind` (« sondageExpress »…) ou `sig:<signature.id>` (« sig:lepen »). Lu par le HUD (bandeaux, journal).

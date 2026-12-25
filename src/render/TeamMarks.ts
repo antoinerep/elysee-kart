@@ -124,19 +124,30 @@ function platesOf(body: THREE.BufferGeometry, team: TeamId): THREE.BufferGeometr
   return g;
 }
 
+/** Hauteur (m) autour de laquelle les plaques se retournent. */
+export const PLATE_AXIS_Y = (PANEL.y + FLANK.y) / 2;
+
 let material: THREE.MeshBasicMaterial | null = null;
 export function teamMarkMaterial(): THREE.MeshBasicMaterial {
   material ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return material;
 }
 
+export interface TeamMarks {
+  plates: THREE.Mesh;
+  ring: THREE.Mesh;
+  /** Géométries des deux camps, prêtes dès le chargement (Veste Retournée) : plaques, puis liseré. */
+  shapes: Readonly<Record<TeamId, readonly [THREE.BufferGeometry, THREE.BufferGeometry]>>;
+}
+
 /** Plaques (à poser avec la carrosserie `body`) et liseré (à la racine du kart). Dessinés par le lot, jamais eux-mêmes. */
-export function buildTeamMarks(body: THREE.BufferGeometry, team: TeamId): { plates: THREE.Mesh; ring: THREE.Mesh } {
+export function buildTeamMarks(body: THREE.BufferGeometry, team: TeamId): TeamMarks {
   const make = (g: THREE.BufferGeometry, name: string): THREE.Mesh => {
     const m = new THREE.Mesh(g, teamMarkMaterial());
     m.name = name;
     m.layers.mask = 0;
     return m;
   };
-  return { plates: make(platesOf(body, team), 'team-plates'), ring: make(ringOf(team), 'team-ring') };
+  const shapes = { gauche: [platesOf(body, 'gauche'), ringOf('gauche')], droite: [platesOf(body, 'droite'), ringOf('droite')] } as const;
+  return { plates: make(shapes[team][0], 'team-plates'), ring: make(shapes[team][1], 'team-ring'), shapes };
 }

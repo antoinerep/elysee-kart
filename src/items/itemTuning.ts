@@ -40,6 +40,7 @@ export const ITEM_ORDER: readonly ItemKind[] = [
   'valise',
   'revolution',
   'coupEtat',
+  'trahison',
 ];
 
 /** Objets « forts » (tout ce qui n'est pas faible/défensif). Sert aux tests et au bilan d'équilibrage. */
@@ -51,19 +52,19 @@ export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 're
 
 /**
  * Probabilités (%) par rang (§5.2) : une ligne par place, 1er → 8e (course à 8).
- * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100. La Révolution et le Coup d'État ont leur propre tirage, avant cette table.
+ * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100. La Révolution, le Coup d'État et la Veste Retournée ont leur propre tirage, avant cette table.
  * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 8e : plus aucun objet faible.
  */
 export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
-  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali revo coup
-  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
-  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0], // 2e
-  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4, 0, 0], // 3e
-  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6, 0, 0], // 4e
-  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8, 0, 0], // 5e
-  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8, 0, 0], // 6e
-  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8, 0, 0], // 7e
-  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7, 0, 0], // 8e
+  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali revo coup trah
+  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
+  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0], // 2e
+  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4, 0, 0, 0], // 3e
+  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6, 0, 0, 0], // 4e
+  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8, 0, 0, 0], // 5e
+  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8, 0, 0, 0], // 6e
+  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8, 0, 0, 0], // 7e
+  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7, 0, 0, 0], // 8e
 ];
 
 /** Fusée : seulement à partir de cette place (sur 8, ramenée au nombre de karts) et de cet écart au leader (s). */
@@ -129,6 +130,7 @@ export const ITEM_LABELS: Readonly<Record<ItemKind, string>> = {
   valise: 'Grosse Valise',
   revolution: 'Révolution',
   coupEtat: 'Coup d’État',
+  trahison: 'Veste Retournée',
 };
 
 // ───────────────────────────── Effets subis ─────────────────────────────
@@ -351,6 +353,8 @@ export const COUP_CLEAR = 80;
 export const COUP_OBSTACLE_AHEAD = 14;
 export const COUP_OBSTACLE_BACK = 3;
 export const COUP_OBSTACLE_SIDE = 1.4;
+/** Veste Retournée sans bot en face (réglages : `physics/tuning.ts`, TRAHISON_*). */
+export const TRAHISON_REFUSED = 'Aucun bot en face : veste gardée !';
 export const COUP_REFUSED = 'Échange impossible : objet gardé !';
 /** Scène après l'échange : fauteuil et écharpe chez l'un, tabouret chez l'autre (s) ; hauteur au-dessus du kart (m) ; confettis. */
 export const COUP_SHOW_TIME = 2.4;

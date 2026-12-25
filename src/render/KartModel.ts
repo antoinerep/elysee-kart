@@ -17,7 +17,9 @@ import { SEAT } from './characters/driver';
 import { characterGradient } from './characters/builder';
 import type { FaceRig } from './characters/faces';
 import { GlideCanopy } from './GlideCanopy';
-import { buildTeamMarks } from './TeamMarks';
+import { otherTeam } from '../core/teams';
+import { buildTeamMarks, PLATE_AXIS_Y, type TeamMarks } from './TeamMarks';
+import { TRAHISON_FLIP_TIME } from '../physics/tuning';
 import { HeadLook, type HeadLookKart } from './HeadLook';
 import { KartMotion, type MotionSource } from './KartMotion';
 import * as T from '../physics/tuning';
@@ -188,8 +190,42 @@ export class KartModel {
       this.bodyParts[0].parent?.add(m.plates);
       this.root.add(m.ring);
       this.markParts = [m.plates, m.ring];
+      this.marks = m;
+      this.team = opts.team;
     }
     this.freezeStatic();
+  }
+
+  /** Camp affiché (Coalitions). */
+  team: TeamId | undefined;
+  private marks: TeamMarks | null = null;
+  /** Veste Retournée : temps restant (s) avant que les marques aient fini de se retourner. */
+  private flip = 0;
+
+  /** Change de camp : les marques se replient, changent de couleur et de chevron, puis se redéploient. */
+  setTeam(team: TeamId): void {
+    if (!this.marks || team === this.team) return;
+    this.team = team;
+    this.flip = TRAHISON_FLIP_TIME;
+  }
+
+  /** Marques de l'autre camp, pour que le lot les prépare au chargement. */
+  otherMarks(): readonly THREE.BufferGeometry[] {
+    return this.marks && this.team ? this.marks.shapes[otherTeam(this.team)] : [];
+  }
+
+  private flipMarks(dt: number): void {
+    const m = this.marks;
+    if (!m || !this.team) return;
+    this.flip = Math.max(0, this.flip - dt);
+    const k = 1 - this.flip / TRAHISON_FLIP_TIME;
+    if (k >= 0.5) [m.plates.geometry, m.ring.geometry] = m.shapes[this.team];
+    const s = Math.max(0.01, Math.abs(1 - 2 * k));
+    m.plates.scale.y = s;
+    m.plates.position.y = PLATE_AXIS_Y * (1 - s);
+    m.ring.scale.set(s, 1, s);
+    m.plates.updateMatrix();
+    m.ring.updateMatrix();
   }
 
   /** Pièces qui ne bougent pas dans leur parent : leur matrice locale est calculée une fois (10 des 27 nœuds d'un kart). */
@@ -289,6 +325,7 @@ export class KartModel {
     _qAlign.setFromUnitVectors(UP, kart.visualUp);
     this.root.quaternion.multiplyQuaternions(_qAlign, _qYaw);
 
+    if (this.flip > 0) this.flipMarks(dt);
     const mo = this.motion;
     mo.update(kart, pos, yaw, dt);
 
