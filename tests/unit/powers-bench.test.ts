@@ -6,7 +6,7 @@
  * BENCH_IDS=roussel,merz limite aux pouvoirs cités ; BENCH_SEEDS=2 (6 par défaut) réduit l'échantillon. BENCH_BLOCK=0.5 : le bouclier du bot encaisse un coup 0,5 s après
  * l'activation (Bravitude ne rapporte rien si personne ne tire). Dans la jumelle, sans bouclier, il ne se passe rien.
  * BENCH_ITEM=revolution : donnée dès que le bot est 5e ou moins bien placé ; mesure aussi ce que perdent les karts mis en cage.
- * BENCH_RARE=5 (avec POWERS_BENCH) : fréquence de la Révolution, sur 5 courses complètes par circuit, à 8 et à 12 karts.
+ * BENCH_RARE=5 (avec POWERS_BENCH) : fréquence de la Révolution et du Coup d'État, sur 5 courses complètes par circuit, à 8 et à 12 karts.
  * BENCH_ITEM=valise:win,valise:lose,fusee : même mesure pour un objet (Grosse Valise : résultat imposé), donné au bot au même moment.
  */
 import { describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import { createBotBrain } from '../../src/ai/BotDriver';
 import { createItemSystem } from '../../src/items/ItemSystem';
 import { BUILT_IN_POWERS, POWERS } from '../../src/items/powers';
 import { REVOLUTION_MIN_RANK } from '../../src/items/itemTuning';
+import { coupChance } from '../../src/items/coup';
 import { revolutionChance } from '../../src/items/revolution';
 import { FIXED_DT } from '../../src/physics/tuning';
 import { benchTracks } from './helpers/aiBench';
@@ -151,22 +152,26 @@ describe.runIf(env.POWERS_BENCH && ITEMS)('équilibrage des objets', () => {
   }, 3_600_000);
 });
 
-describe.runIf(env.POWERS_BENCH && env.BENCH_RARE)('fréquence de la Révolution', () => {
+describe.runIf(env.POWERS_BENCH && env.BENCH_RARE)('fréquence des objets très rares', () => {
   it('tirages rares par course complète', () => {
     for (const bots of [7, 11]) {
       const tries: number[] = [];
+      const coups: number[] = [];
       for (const t of tracks)
         for (let seed = 1; seed <= Number(env.BENCH_RARE); seed++) {
           const rm = new RaceManager(new Scene(), t.make(), { playerCharacterId: 'philippe', difficulty: '150cc', demo: true, seed, skipCountdown: true, bots }, { createBotBrain, createItemSystem });
           const rev = (rm.items as unknown as { revolution: { tries: number; rng: () => number } }).revolution;
-          rev.rng = () => 1; // jamais gagné : on compte les tirages permis
+          const coup = (rm.items as unknown as { coup: { tries: number; rng: () => number } }).coup;
+          coup.rng = rev.rng = () => 1; // jamais gagné : on compte les tirages permis
           for (let n = 0; n < 400 / FIXED_DT && !rm.racers.every((r) => r.finished); n++) rm.step(FIXED_DT, rm.player.input);
           tries.push(rev.tries);
+          coups.push(coup.tries);
         }
-      const chance = revolutionChance(bots + 1, bots + 1);
-      const mean = tries.reduce((a, b) => a + b, 0) / tries.length;
-      const p = tries.reduce((a, b) => a + 1 - (1 - chance) ** b, 0) / tries.length;
-      log(`${bots + 1} karts : ${mean.toFixed(1)} tirages permis (${Math.min(...tries)} à ${Math.max(...tries)}), ${(p * 100).toFixed(1)} % des courses, 1 sur ${(1 / p).toFixed(1)}  (${tries.length} courses)`);
+      for (const [name, list, chance] of [['Révolution', tries, revolutionChance(bots + 1, bots + 1)], ['Coup d’État', coups, coupChance(bots + 1, bots + 1)]] as const) {
+        const mean = list.reduce((a, b) => a + b, 0) / list.length;
+        const p = list.reduce((a, b) => a + 1 - (1 - chance) ** b, 0) / list.length;
+        log(`${name}, ${bots + 1} karts : ${mean.toFixed(1)} tirages permis (${Math.min(...list)} à ${Math.max(...list)}), ${(p * 100).toFixed(1)} % des courses, 1 sur ${(1 / p).toFixed(1)}  (${list.length} courses)`);
+      }
     }
   }, 3_600_000);
 });

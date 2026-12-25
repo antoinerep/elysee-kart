@@ -9,7 +9,8 @@ import { en } from '../../src/i18n/en';
 import { de } from '../../src/i18n/de';
 import { createItemSystem } from '../../src/items/ItemSystem';
 import { getHazards } from '../../src/items/hazards';
-import { RevolutionSystem, revolutionChance, revolutionPlaces } from '../../src/items/revolution';
+import type { RareLocks } from '../../src/items/rare';
+import { type RevolutionSystem, revolutionChance, revolutionPlaces } from '../../src/items/revolution';
 import { SUITCASE_NONE, SUITCASE_WARN, type SuitcaseSystem } from '../../src/items/suitcase';
 import * as I from '../../src/items/itemTuning';
 import { resolveKartCollisions } from '../../src/physics/collisions';
@@ -19,7 +20,7 @@ import { TRACK_REGISTRY } from '../../src/track/registry';
 import { makeContext, makeRacer, straightTrack } from './aiHelpers';
 
 const DT = T.FIXED_DT;
-type Inner = { suitcase: SuitcaseSystem; revolution: RevolutionSystem };
+type Inner = { suitcase: SuitcaseSystem; revolution: RevolutionSystem; rare: RareLocks };
 
 /** `n` karts, le kart i à la place i + 1 (le 0 mène), espacés de 12 m. */
 function setup(n: number, opts: { teams?: TeamId[]; difficulty?: Difficulty; laps?: number } = {}) {
@@ -70,13 +71,14 @@ describe('Révolution — tirage', () => {
       for (let rank = 1; rank <= n; rank++) {
         expect(revolutionChance(rank, n), `place ${rank}`).toBeCloseTo(rank >= first ? chance : 0, 6);
         const s = setup(n);
-        const rev = s.inner.revolution as unknown as { drawn: boolean; far: boolean[]; draw: RevolutionSystem['draw'] };
+        const rev = s.inner.revolution;
+        const rare = s.inner.rare as unknown as { drawn: boolean; far: boolean[] };
         s.racers[0].rank = rank;
-        rev.far[0] = true;
+        rare.far[0] = true;
         let got = 0;
         for (let i = 0; i < 100_000; i++) {
           if (rev.draw(s.racers[0], 0)) got++;
-          rev.drawn = false;
+          rare.drawn = false;
         }
         if (rank < first) expect(got, `place ${rank}`).toBe(0);
         else expect(Math.abs(got / 100_000 / chance - 1), `place ${rank}`).toBeLessThan(0.15);
@@ -89,7 +91,7 @@ describe('Révolution — tirage', () => {
       const s = setup(n, { difficulty });
       const rev = s.inner.revolution;
       (rev as unknown as { rng: () => number }).rng = () => 0;
-      rev.box(n - 1, 1000);
+      s.inner.rare.box(n - 1, 1000);
       change(s);
       return rev.draw(s.racers[n - 1], n - 1);
     };
@@ -99,7 +101,7 @@ describe('Révolution — tirage', () => {
     expect(can((s) => void (s.racers[0].progress = 2.45 * L))).toBe(true);
     expect(can((s) => void (s.racers[0].progress = 2.55 * L))).toBe(false);
     expect(can((s) => void s.inner.revolution.draw(s.racers[6], 6))).toBe(true); // le 7e n'a pas encore pris de boîte
-    expect(can((s) => (s.inner.revolution.box(6, 900), s.inner.revolution.draw(s.racers[6], 6)))).toBe(false);
+    expect(can((s) => (s.inner.rare.box(6, 900), s.inner.revolution.draw(s.racers[6], 6)))).toBe(false);
     expect(can(() => {}, 4)).toBe(true);
     expect(can(() => {}, 3)).toBe(false);
     expect(can((s) => void (s.ctx.noGamble = true))).toBe(false);
@@ -107,8 +109,8 @@ describe('Révolution — tirage', () => {
     expect(can((s) => void Object.assign(s.track, { allowedItems: ['bouclier', 'coalition'] }))).toBe(false);
     expect(can((s) => void (s.racers[7].isPlayer = false), 8, '50cc')).toBe(false);
     expect(can((s) => void (s.racers[7].isPlayer = true), 8, '50cc')).toBe(true);
-    expect(can((s) => s.inner.revolution.box(7, 1099))).toBe(false);
-    expect(can((s) => s.inner.revolution.box(7, 1100))).toBe(true);
+    expect(can((s) => s.inner.rare.box(7, 1099))).toBe(false);
+    expect(can((s) => s.inner.rare.box(7, 1100))).toBe(true);
   });
 
   it('en main à moins d’un quart de tour de l’arrivée du premier : elle devient un Coalition Boost', () => {

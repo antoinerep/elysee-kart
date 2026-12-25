@@ -93,6 +93,7 @@ export type SfxId =
   | 'jackpot'
   | 'cage'
   | 'cageWarn'
+  | 'coup'
   | 'lap'
   | 'glideOpen'
   | 'glideClose'
@@ -142,6 +143,7 @@ export const SFX_RULES: Readonly<Record<SfxId, SfxRule>> = {
   jackpot: { max: 1, gap: 0.5, len: 0.9, voices: 9 },
   cage: { max: 1, gap: 0.3, len: 0.8, voices: 4 },
   cageWarn: { max: 1, gap: 0.5, len: 1.2, voices: 3 },
+  coup: { max: 1, gap: 0.5, len: 1.4, voices: 7 },
   lap: { max: 1, gap: 0.5, len: 0.7, voices: 4 },
   glideOpen: { max: 2, gap: 0.1, len: 0.5, voices: 4 },
   glideClose: { max: 2, gap: 0.1, len: 0.25, voices: 2 },

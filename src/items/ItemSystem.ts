@@ -1,7 +1,7 @@
 /**
- * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 16 objets
+ * Système d'objets (Milestone 2) : boîtes « ? », roulette pondérée par rang ET écart au leader, 17 objets
  * communs (DESIGN §5 ; v0.7 : Langue de Bois, Promesse de Campagne, Triple Sondage, Référendum, Grève Générale,
- * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée ; pari : Grosse Valise, dans `suitcase.ts` ; très rare : Révolution, dans `revolution.ts`),
+ * Remaniement ; cadeaux des derniers : Fusée Remontada, Immunité étoilée ; pari : Grosse Valise, dans `suitcase.ts` ; très rares : Révolution, dans `revolution.ts`, et Coup d'État, dans `coup.ts`),
  * signatures (DESIGN §4.2) : les 9 premières ici, les suivantes dans `powers/` (un fichier par pouvoir), visuels procéduraux.
  * Le Pen — « Douane ! » : barrière de poste-frontière posée derrière (objets uniquement, aucune personne, §1).
  * Macron — « En même temps » : boost ET bouclier à la fois, deux traînées rouge/bleue.
@@ -31,6 +31,8 @@ import { publishHazards, unpublishHazards, type HazardBlast, type HazardProjecti
 import { createItemMeshes, type ItemMeshes } from './itemVisuals';
 import { POWERS } from './powers';
 import { PowerSystem } from './powers/PowerSystem';
+import { CoupSystem } from './coup';
+import { RareLocks } from './rare';
 import { RevolutionSystem } from './revolution';
 import { SuitcaseSystem } from './suitcase';
 
@@ -220,7 +222,9 @@ class ItemSystem implements ItemSystemApi {
   private readonly meshes: ItemMeshes;
   private readonly powers: PowerSystem;
   private readonly suitcase: SuitcaseSystem;
+  private readonly rare: RareLocks;
   private readonly revolution: RevolutionSystem;
+  private readonly coup: CoupSystem;
   private time = 0;
 
   constructor(ctx: RaceContext, seed: number) {
@@ -260,8 +264,14 @@ class ItemSystem implements ItemSystemApi {
       },
     });
     this.suitcase = new SuitcaseSystem(ctx, seed, (i) => (this.powers.soarTime[i] ?? 0) > 0 || (this.powers.liftHeight[i] ?? 0) > 0, (i, by) => this.escapes(ctx.racers[i], by));
-    this.revolution = new RevolutionSystem(ctx, seed, this.suitcase, (r) => this.exempt(r), (r, by) => this.parry(r, by, 'revolution'));
-    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime, suitcase: this.suitcase.codes, suitcaseSure: this.suitcase.sure, cageLift: this.suitcase.lift, cageSway: this.suitcase.sway, revolutionTargets: (i) => this.revolution.targets(i) };
+    this.rare = new RareLocks(ctx);
+    this.revolution = new RevolutionSystem(ctx, seed, this.rare, this.suitcase, (r) => this.exempt(r), (r, by) => this.parry(r, by, 'revolution'));
+    this.coup = new CoupSystem(
+      ctx, seed, this.rare,
+      (i) => this.suitcase.busy(i) || (this.powers.soarTime[i] ?? 0) > 0 || (this.powers.liftHeight[i] ?? 0) > 0,
+      (by, target, net) => this.afterSwap(by, target, net),
+    );
+    this.hazards = { traps: this.traps, projectiles: this.projectiles, blasts: this.blasts, powers: this.powers.entities, dazzle: this.powers.dazzleTime, ghost: this.powers.ghostTime, lift: this.powers.liftHeight, truce: this.powers.truceTime, suitcase: this.suitcase.codes, suitcaseSure: this.suitcase.sure, cageLift: this.suitcase.lift, cageSway: this.suitcase.sway, revolutionTargets: (i) => this.revolution.targets(i), coup: this.coup };
     if (!ctx.arena) prepareRocketExits(ctx.track);
     publishHazards(ctx.track, this.hazards);
     this.meshes = createItemMeshes({
@@ -278,7 +288,7 @@ class ItemSystem implements ItemSystemApi {
       arcPoints: IPPON_ARC_POINTS,
       emtTrailPoints: I.SIG_EMT_TRAIL_POINTS,
     });
-    this.meshes.root.add(this.powers.root, this.suitcase.meshes.root, this.revolution.meshes.root);
+    this.meshes.root.add(this.powers.root, this.suitcase.meshes.root, this.revolution.meshes.root, this.coup.meshes.root);
     ctx.scene.add(this.meshes.root);
   }
 
@@ -308,6 +318,7 @@ class ItemSystem implements ItemSystemApi {
     for (let i = 0; i < racers.length; i++) this.tickRacer(dt, racers[i], this.fx[i], racing);
     this.suitcase.update(dt, ctx);
     this.revolution.update(dt, ctx);
+    this.coup.update(dt, ctx);
     this.updateBoxes(dt, racing);
     this.updateDecoys(dt);
     this.powers.update(dt, ctx);
@@ -376,13 +387,15 @@ class ItemSystem implements ItemSystemApi {
       rouletteConsumedPress = true;
       r.rouletteTime = Math.max(0, r.rouletteTime - dt);
       if (r.rouletteTime === 0) {
-        if (this.revolution.draw(r, this.ctx.racers.indexOf(r))) this.giveItem(r, fx, 'revolution');
+        const i = this.ctx.racers.indexOf(r);
+        if (this.coup.draw(r, i)) this.giveItem(r, fx, 'coupEtat');
+        else if (this.revolution.draw(r, i)) this.giveItem(r, fx, 'revolution');
         else this.giveItem(r, fx, rollItem(r.rank, this.ctx.raceTime, this.censureInPlay(), this.rng(), this.gapToLeader(r), this.ctx.racers.length, this.ctx.arena, false, this.ctx.noGamble, this.ctx.track.allowedItems));
       }
     }
     if (!racing || r.finished) return;
-    // Trop près de l'arrivée : la Révolution en main devient un Coalition Boost.
-    if (r.item === 'revolution' && this.revolution.expired()) this.giveItem(r, fx, 'coalition');
+    // Trop près de l'arrivée : l'objet très rare en main devient un Coalition Boost.
+    if ((r.item === 'revolution' || r.item === 'coupEtat') && this.rare.expired()) this.giveItem(r, fx, 'coalition');
     // En cage : objet, pouvoir et ce qui est armé attendent la sortie.
     if ((r.kart.cageTime ?? 0) > 0) return;
     // Vague de paix : rien ne part, rien n'est perdu (objet, jauge, fusée ou pouvoir armés) ; le joueur qui appuie est prévenu.
@@ -528,7 +541,7 @@ class ItemSystem implements ItemSystemApi {
         if (r.item === 'valise' && !this.fx[i].rocketArmed) r.item = null;
         if (r.item === null && r.rouletteTime <= 0 && !r.finished) {
           r.rouletteTime = I.ITEM_ROULETTE_TIME;
-          this.revolution.box(i, r.progress);
+          this.rare.box(i, r.progress);
         }
         break;
       }
@@ -690,6 +703,17 @@ class ItemSystem implements ItemSystemApi {
         count = n;
         break;
       }
+      case 'coupEtat': {
+        // L'objet reste en main jusqu'à l'échange, et rien ne se passe si l'on appuie encore.
+        const i = this.ctx.racers.indexOf(r);
+        if (this.coup.phase !== 'idle' && this.coup.by === i) return;
+        if (!this.coup.press(i)) {
+          this.ctx.emit({ type: 'boost', racerId: r.id, label: I.COUP_REFUSED });
+          return;
+        }
+        this.ctx.emit({ type: 'itemUse', racerId: r.id, targetId: this.ctx.racers[this.coup.target].id, label, power: kind });
+        return;
+      }
       case 'etoile':
         k.startStar?.(I.ETOILE_TIME);
         rfx.blast = 'etoile';
@@ -713,6 +737,22 @@ class ItemSystem implements ItemSystemApi {
     this.ctx.emit({ type: 'itemUse', racerId: r.id, label, power: kind, count });
     // Chaque visé est prévenu : par qui, et la cage arrive (le HUD dit pourquoi et combien de temps).
     if (kind === 'revolution') for (const i of this.revolution.caged) this.ctx.emit({ type: 'cage', racerId: this.ctx.racers[i].id, targetId: r.id, count: 2, power: kind });
+  }
+
+  /** Coup d'État accompli : aucune traînée d'une place à l'autre ; l'objet est consommé, l'ancien premier reçoit une Fusée à la place du sien. */
+  private afterSwap(by: number, target: number, net: boolean): void {
+    for (let k = 0; k < 2; k++) {
+      const fx = this.fx[k ? target : by];
+      if (fx) fx.emtTime = fx.emtHead = fx.emtCount = fx.emtTick = 0;
+    }
+    if (net) return;
+    const a = this.ctx.racers[by];
+    const b = this.ctx.racers[target];
+    a.item = null;
+    this.fx[by].rolledItem = null;
+    b.rouletteTime = 0;
+    this.fx[target].rocketArmed = false;
+    this.giveItem(b, this.fx[target], 'fusee');
   }
 
   /** Fusée, étoile, cage, Remaniement, Photo sans moi ou en hauteur : ni ralentissement politique, ni Révolution. */
@@ -1721,6 +1761,7 @@ class ItemSystem implements ItemSystemApi {
     this.powers.render(alpha, time);
     this.suitcase.render(alpha, time);
     this.revolution.render(alpha, time);
+    this.coup.render(alpha, time);
 
     // Boîtes
     let n = 0;
@@ -2128,7 +2169,8 @@ class ItemSystem implements ItemSystemApi {
   }
 
   applyRemote(e: GameEvent, age: number): void {
-    if (e.power === 'revolution' && e.type === 'itemUse') this.revolution.celebrate(this.ctx.racers.findIndex((r) => r.id === e.racerId), age);
+    if (e.power === 'coupEtat') this.coup.mirror(e, Math.max(0, age));
+    else if (e.power === 'revolution' && e.type === 'itemUse') this.revolution.celebrate(this.ctx.racers.findIndex((r) => r.id === e.racerId), age);
     else this.powers.applyRemote(e, age);
   }
 
@@ -2136,6 +2178,7 @@ class ItemSystem implements ItemSystemApi {
     this.powers.dispose();
     this.suitcase.dispose();
     this.revolution.dispose();
+    this.coup.dispose();
     unpublishHazards(this.ctx.track, this.hazards);
     this.meshes.dispose();
   }

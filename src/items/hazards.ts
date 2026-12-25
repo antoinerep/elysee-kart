@@ -39,6 +39,19 @@ export interface HazardBlast {
   z: number;
 }
 
+export interface HazardCoup {
+  readonly phase: 'idle' | 'warn' | 'wait' | 'fade';
+  readonly by: number;
+  readonly target: number;
+  readonly left: number;
+  /** Ce kart est l'un des deux (scène d'après comprise). */
+  on(index: number): boolean;
+  /** Kart que le n° `index` renverserait maintenant, ou −1. */
+  targetOf(index: number): number;
+  /** Noir (0..1) dans la vue de ce joueur. */
+  veil(index: number): number;
+}
+
 export interface HazardView {
   readonly traps: readonly HazardTrap[];
   readonly projectiles: readonly HazardProjectile[];
@@ -61,6 +74,8 @@ export interface HazardView {
   readonly cageSway?: readonly number[];
   /** Nombre de karts qu'une Révolution lancée par le kart n° `index` viserait maintenant. */
   readonly revolutionTargets?: (index: number) => number;
+  /** Coup d'État (`coup.ts`) : étape, qui, contre qui, secondes avant l'échange (0 = il attend), noir à l'écran d'un joueur. */
+  readonly coup?: HazardCoup;
 }
 
 /** État de la Valise ou de la cage du kart n° `index` (0 = rien). */

@@ -21,9 +21,9 @@ import type { MenuAction } from '../core/Input';
 import { formatTime, formatDelta } from '../core/LapTimer';
 import * as T from '../physics/tuning';
 import { signatureIconSvg } from './sigIcons';
-import { suitcaseCode, suitcaseSure, truced } from '../items/hazards';
+import { getHazards, suitcaseCode, suitcaseSure, truced } from '../items/hazards';
 import { SUITCASE_WARN } from '../items/suitcase';
-import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
+import { CAGE_LABEL, ITEM_LABELS, ITEM_ORDER, REVOLUTION_CAGE_TIME, REVOLUTION_REFUSED, COUP_REFUSED, COUP_SHOW_TIME, VALISE_REFUSED, SIG_READY_HINT_TIME } from '../items/itemTuning';
 import { FAMILY_COLORS, ITEM_FAMILY, itemIconSvg, suitcaseHeldSvg, suitcaseOddsSvg } from './itemIcons';
 import { fmtS } from './powers';
 import { PowerHud } from './PowerHud';
@@ -33,6 +33,7 @@ import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { type PadButtons } from '../core/padLabels';
 import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
+import { CoupVeil } from './CoupVeil';
 import { DazzleVeil } from './DazzleVeil';
 import { FallHud, fallText } from './FallHud';
 import './split.css';
@@ -229,6 +230,7 @@ export class Hud {
   readonly powers: PowerHud;
   /** Selfie-flash subi : voile blanc de cette vue. */
   private readonly veil: DazzleVeil;
+  private readonly coupVeil: CoupVeil;
   private readonly fall: FallHud;
   /** Objets que la roulette fait défiler (ceux du circuit). */
   private rollKinds: readonly ItemKind[] = ITEM_KINDS;
@@ -373,6 +375,7 @@ export class Hud {
     for (let i = 0; i < 3; i++) this.lightEls.push(el('i', '', this.lights));
 
     this.veil = new DazzleVeil(layer);
+    this.coupVeil = new CoupVeil(layer);
     this.fall = new FallHud(layer, tl);
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
@@ -1011,11 +1014,17 @@ export class Hud {
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === REVOLUTION_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
+        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
         else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f');
         break;
       case 'cage':
         if (e.racerId !== this.pid && e.count === 1 && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${t('ev.cage')}`, '#ffd23f');
+        break;
+      case 'coup':
+        // Coup d'État : place échangée (1), ou abandonné, objet gardé (0).
+        if (e.count === 1 && e.racerId === this.pid) this.popup(t('ev.coupTop'), '#ffd23f', COUP_SHOW_TIME);
+        else if (e.count === 1 && e.targetId === this.pid) this.popup(t('ev.coupLost'), '#ff8a5a', COUP_SHOW_TIME);
+        else if (e.count === 0 && e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), '#ff5a5a');
         break;
       case 'lap':
         if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff');
@@ -1159,12 +1168,22 @@ export class Hud {
 
     // Cage dorée : compte à rebours ; objet et pouvoir gardés, grisés
     // Révolution annoncée (−1) : pourquoi moi, et combien de temps ; objet encore utilisable (bouclier…)
-    const cage = kart.cageTime > 0 ? Math.ceil(kart.cageTime) : suitcaseCode(race.track, race.racers.indexOf(player)) === SUITCASE_WARN ? -1 : 0;
+    // Coup d'État annoncé (< −1 : secondes, rôle et adversaire) : les deux concernés savent quand, et contre qui.
+    const me = race.racers.indexOf(player);
+    const coup = getHazards(race.track)?.coup;
+    const coupOn = coup !== undefined && coup.phase !== 'idle' && (coup.by === me || coup.target === me);
+    this.coupVeil.set(coup ? coup.veil(me) : 0);
+    const cage = kart.cageTime <= 0 && coupOn ? -2 - Math.ceil(coup.left) - (coup.by === me ? 10 : 0) - 100 * (coup.target + 1) : kart.cageTime > 0 ? Math.ceil(kart.cageTime) : suitcaseCode(race.track, race.racers.indexOf(player)) === SUITCASE_WARN ? -1 : 0;
     if (cage !== this.cageShown) {
       this.raceLayer.classList.toggle('caged', cage > 0);
       this.cageEl.classList.toggle('hidden', cage === 0);
       this.cageEl.classList.toggle('warn', cage < 0);
-      if (cage < 0) this.cageEl.innerHTML = `<span>${t('hud.revWarn', { s: fmtS(REVOLUTION_CAGE_TIME) })}</span><small>${t('hud.revWhy')}</small>`;
+      if (cage < -1 && coup) {
+        const o = race.racers[coup.by === me ? coup.target : coup.by];
+        const who = escHtml(o.displayName ?? o.character.name);
+        const n = Math.ceil(coup.left);
+        this.cageEl.innerHTML = `<span>${n > 0 ? t('hud.coupIn', { n }) : t('hud.coupSoon')}</span><small>${t(coup.by === me ? 'hud.coupYou' : 'hud.coupBy', { who })}</small>`;
+      } else if (cage < 0) this.cageEl.innerHTML = `<span>${t('hud.revWarn', { s: fmtS(REVOLUTION_CAGE_TIME) })}</span><small>${t('hud.revWhy')}</small>`;
       if (cage > 0) this.cageEl.innerHTML = t('hud.caged', { n: '#' }).replace('#', `<b>${cage}</b>`);
       this.cageShown = cage;
     }

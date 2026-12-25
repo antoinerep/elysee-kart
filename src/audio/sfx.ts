@@ -257,6 +257,7 @@ export const ITEM_FAMILY: Readonly<Record<ItemKind, ItemFamily>> = {
   etoile: 'defense',
   valise: 'boost',
   revolution: 'zone',
+  coupEtat: 'zone',
   bouclier: 'defense',
   langueDeBois: 'defense',
   censure: 'zone',
@@ -584,9 +585,31 @@ export class SfxPlayer {
         tone(T, at + 1.36, { wave: 'soft', f0: 233, f1: 175, glide: 0.18, env: ENV.toy, hold: 0.1, peak: P * 0.6, lp: 1200, vib: [14, 50] });
         return true;
       }
+      case 'coupEtat': {
+        // Trois notes de fanfare (composition originale), la dernière tenue… puis un petit grincement de fauteuil.
+        const tune: readonly (readonly [number, number, number])[] = [[0, 67, 0.12], [0.24, 71, 0.12], [0.48, 74, 0.5]];
+        for (const [dt, note, hold] of tune) {
+          tone(T, at + dt, { wave: 'reed', f0: m2f(note), env: ENV.horn, hold, peak: P * 0.55, lp: 1700 });
+          tone(T, at + dt, { wave: 'soft', f0: m2f(note - 12), env: ENV.horn, hold, peak: P * 0.4, lp: 900 });
+        }
+        tone(T, at + 1.25, { wave: 'reed', f0: 190, f1: 250, glide: 0.22, env: ENV.toy, hold: 0.12, peak: P * 0.35, lp: 1000, vib: [22, 40] });
+        return true;
+      }
       default:
         return tone(T, at, { wave: 'toy', f0: 660, env: ENV.click, hold: 0.03, peak: P * 0.6, lp: 2400 });
     }
+  }
+
+  /** Coup d'État accompli : souffle et glissade vers le haut (`up`, nouveau premier) ou vers le bas, puis « pof » sur le siège. */
+  coup(at: number, up: boolean): boolean {
+    if (!this.admit('coup', at)) return false;
+    const T = this.T;
+    const P = SFX_PEAK.item;
+    noise(T, at, { filter: 'bandpass', f0: up ? 500 : 1400, f1: up ? 1400 : 400, q: 0.9, env: ENV.whoosh, hold: 0.12, peak: SFX_PEAK.whoosh * 0.6, lp: 2400 });
+    tone(T, at, { wave: 'soft', f0: up ? 300 : 620, f1: up ? 620 : 210, glide: 0.32, env: ENV.toy, hold: 0.24, peak: P * 0.6, lp: 1600 });
+    tone(T, at + 0.42, { wave: 'sine', f0: up ? 190 : 130, f1: 80, glide: 0.08, env: ENV.thud, hold: 0, peak: P });
+    if (up) this.fanfare(at + 0.5, [67, 71, 74], 0.1, 0.25);
+    return true;
   }
 
   /** Touché (victime) : « bonk » sourd + petite chute + oiseaux d'étourdissement (doux, médium). */

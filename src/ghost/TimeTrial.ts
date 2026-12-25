@@ -58,6 +58,7 @@ export class TimeTrial {
   private prevLap = 1;
   private passCount = 0;
   private returns = 0;
+  private swaps = 0;
   /** Temps-fantôme courant (debug). */
   ghostTime = 0;
 
@@ -91,6 +92,12 @@ export class TimeTrial {
       this.returns = race.karts[0].returnCount;
       if (rec) this.passCount -= rec.rewind(r.lap, next);
       this.prevNext = next;
+    }
+    if (race.karts[0].swapCount !== this.swaps) {
+      // Coup d'État : tour et porte échangés, rien n'a été franchi.
+      this.swaps = race.karts[0].swapCount;
+      this.prevNext = next;
+      this.prevLap = r.lap;
     }
     if (next === this.prevNext && r.lap === this.prevLap) return;
     const n = race.gates.length;
