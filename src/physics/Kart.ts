@@ -4,7 +4,7 @@
  * Le visuel (KartModel) lit l'état exposé ici.
  */
 import { Vector3 } from 'three';
-import type { Difficulty, GlideCloseReason, GlidePosture, KartControl, KartInput, KartStats, SurfaceType, TeamId, TrackData, TrickKind } from '../core/types';
+import type { Difficulty, GlideCloseReason, GlidePosture, KartControl, KartInput, KartStats, StormThrow, SurfaceType, TeamId, TrackData, TrackStorm, TrickKind } from '../core/types';
 import { glidePosture, glideSink, glideSpeedMult, glideTurnMult, stepGlidePitch, stepGlideSpeed, stepGlideVertical } from './glide';
 import * as T from './tuning';
 
@@ -155,6 +155,12 @@ export class Kart implements KartControl {
   onSurface: SurfaceType = 'road';
   /** Modulateurs de la surface courante (GroundHit.grip / speedMult, défaut 1). */
   surfaceGrip = 1;
+  /** Sol glissant : part de la rotation que l'élan ne suit pas (`GroundHit.slide`). */
+  surfaceSlide = 0;
+  /** Tempête : crème ou farine sur l'écran, temps restant (s), et nombre de jets reçus. */
+  creamTime = 0;
+  flourTime = 0;
+  splatCount = 0;
   surfaceSpeedMult = 1;
 
   // ── Lisibles (HUD / tests) ──
@@ -413,6 +419,8 @@ export class Kart implements KartControl {
   }
   /** Minuteries des pouvoirs des lots 4 et 6 : elles courent aussi en fusée et pendant un replacement. */
   private tickPowers(dt: number): void {
+    if (this.creamTime > 0) this.creamTime = Math.max(0, this.creamTime - dt);
+    if (this.flourTime > 0) this.flourTime = Math.max(0, this.flourTime - dt);
     if (this.resistTime > 0) this.resistTime = Math.max(0, this.resistTime - dt);
     if (this.driftChargeTime > 0) this.driftChargeTime = Math.max(0, this.driftChargeTime - dt);
     if (this.driftBanTime > 0) this.driftBanTime = Math.max(0, this.driftBanTime - dt);
@@ -544,6 +552,15 @@ export class Kart implements KartControl {
     this.gripMult = this.gripTime > 0 ? Math.min(this.gripMult, mult) : mult;
     this.gripTime = Math.max(this.gripTime, duration * this.resistMult);
   }
+  /** Tempête : touché par un jet. Petit ralentissement seulement, ni tête-à-queue ni poussée. Faux : insensible en ce moment. */
+  splat(kind: StormThrow): boolean {
+    if (this.untouchable || this.protectTime > 0 || this.respawnTime > 0 || this.returning || this.creamTime > 0 || this.flourTime > 0) return false;
+    this.applySlow(T.STORM_HIT_SLOW_TIME, T.STORM_HIT_SLOW_MULT);
+    if (kind === 'cream') this.creamTime = T.STORM_SCREEN_TIME;
+    else this.flourTime = T.STORM_SCREEN_TIME;
+    this.splatCount++;
+    return true;
+  }
   resumeSpeed(v: number): boolean {
     if (this.towedBy) return this.towedBy.resumeSpeed(v);
     if (this.respawnTime > 0 || this.rocketTime > 0 || this.starTime > 0 || this.cageTime > 0) return false;
@@ -603,6 +620,7 @@ export class Kart implements KartControl {
     this.slowMult = this.gripMult = 1;
     this.slowFull = false;
     this.surfaceGrip = g?.grip ?? 1;
+    this.surfaceSlide = g?.slide ?? 0;
     this.surfaceSpeedMult = g?.speedMult ?? 1;
     this.stuckTime = 0;
     this.lastGroundY = this.position.y;
@@ -617,6 +635,7 @@ export class Kart implements KartControl {
     this.driftBanTime = this.capTime = this.riseTime = this.draftTime = this.aloftTime = 0;
     this.returning = this.returnHeld = false;
     this.protectTime = this.pushedTime = 0;
+    this.creamTime = this.flourTime = 0;
     this.bumpLateralMult = 1;
     this.mire = 1;
     this.fallFloorY = NO_FLOOR_Y;
@@ -900,6 +919,7 @@ export class Kart implements KartControl {
       this.position.y = g.height;
       this.onSurface = g.surface;
       this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSlide = g.slide ?? 0;
       this.surfaceSpeedMult = g.speedMult ?? 1;
       this.stopRocket();
     }
@@ -1025,6 +1045,7 @@ export class Kart implements KartControl {
       this.position.y = g.height;
       this.onSurface = g.surface;
       this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSlide = g.slide ?? 0;
       this.surfaceSpeedMult = g.speedMult ?? 1;
       this.visualUp.lerp(g.normal, 1 - Math.exp(-T.VISUAL_ALIGN_RATE * dt)).normalize();
     }
@@ -1081,6 +1102,7 @@ export class Kart implements KartControl {
     if (g) {
       this.onSurface = g.surface;
       this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSlide = g.slide ?? 0;
       this.surfaceSpeedMult = g.speedMult ?? 1;
       this.visualUp.copy(g.normal);
     }
@@ -1167,6 +1189,7 @@ export class Kart implements KartControl {
     if (this.grounded && g) {
       this.onSurface = g.surface;
       this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSlide = g.slide ?? 0;
       this.surfaceSpeedMult = g.speedMult ?? 1;
       this.safeT = this.trackT;
       this.lastGroundY = this.position.y;
@@ -1701,6 +1724,8 @@ export class Kart implements KartControl {
     if (this.capTime > 0 && !star && !this.glideFlight) target = Math.min(target, this.capV);
     if (this.mire < 1) target = Math.min(target, this.vmax * this.mire);
     this.currentMaxSpeed = target;
+    // Part de l'élan que la rotation n'emporte pas : tout avec un pouvoir de glisse, une part sur sol mouillé, rien sinon.
+    const slide = this.gripTime > 0 ? 1 : star ? 0 : this.surfaceSlide * (this.drift === 'drifting' ? T.STORM_SLIDE_DRIFT : 1);
     if (this.grounded) {
       const throttle = clamp(input.throttle, 0, 1);
       const brake = clamp(input.brake, 0, 1);
@@ -1733,7 +1758,7 @@ export class Kart implements KartControl {
       const lat0 = latSpeed;
       latSpeed *= Math.exp(-grip * dt);
       // Adhérence réduite : la glissade dévie le kart sans le freiner (l'élan latéral perdu repart vers l'avant).
-      if (this.gripTime > 0) fwdSpeed = (fwdSpeed < 0 ? -1 : 1) * Math.sqrt(fwdSpeed * fwdSpeed + lat0 * lat0 - latSpeed * latSpeed);
+      if (slide > 0) fwdSpeed = (fwdSpeed < 0 ? -1 : 1) * Math.sqrt(fwdSpeed * fwdSpeed + lat0 * lat0 - latSpeed * latSpeed);
     }
 
     // ── Lacet ──
@@ -1768,10 +1793,10 @@ export class Kart implements KartControl {
     if (this.gliding) {
       // déjà fait par glideMove
     } else if (this.grounded) {
-      if (this.gripTime > 0) {
+      if (slide > 0) {
         // Adhérence réduite : le kart garde son élan au lieu de l'emporter dans sa rotation, il glisse vers l'extérieur.
-        const c = Math.cos(yawRate * dt);
-        const s = Math.sin(yawRate * dt);
+        const c = Math.cos(yawRate * dt * slide);
+        const s = Math.sin(yawRate * dt * slide);
         const f = fwdSpeed;
         fwdSpeed = f * c - latSpeed * s;
         latSpeed = latSpeed * c + f * s;
@@ -1786,6 +1811,7 @@ export class Kart implements KartControl {
 
     // ── Intégration horizontale ──
     this.position.addScaledVector(this.velocity, dt);
+    if (this.track.storm && this.grounded && !star && this.protectTime <= 0) this.windDrift(this.track.storm, absSpeed, dt);
 
     // ── Vertical / sol ──
     const g = this.track.sampleGround(this.position.x, this.position.z);
@@ -1814,6 +1840,7 @@ export class Kart implements KartControl {
           }
           this.onSurface = g.surface;
           this.surfaceGrip = g.grip ?? 1;
+          this.surfaceSlide = g.slide ?? 0;
           this.surfaceSpeedMult = g.speedMult ?? 1;
           this.padLaunch = g.launchUp ?? 0;
         }
@@ -1847,6 +1874,7 @@ export class Kart implements KartControl {
       if (g && (snapped || (this.position.y <= g.height && this.verticalVel <= 0))) {
         this.onSurface = g.surface;
         this.surfaceGrip = g.grip ?? 1;
+        this.surfaceSlide = g.slide ?? 0;
         this.surfaceSpeedMult = g.speedMult ?? 1;
         this.land(g.height);
         if (g.surface === 'boost') {
@@ -1961,6 +1989,16 @@ export class Kart implements KartControl {
         : 0;
     this.driftVisualYaw = damp(this.driftVisualYaw, dvTarget, 9, dt);
     this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
+  }
+
+  /** Tempête : la rafale fait dériver le kart en travers de la route, sans toucher à son élan ni à son cap. */
+  private windDrift(storm: TrackStorm, speed: number, dt: number): void {
+    if (storm.force <= 0) return;
+    const rx = -this.trackTangent.z;
+    const rz = this.trackTangent.x;
+    const d = (storm.windX * rx + storm.windZ * rz) * storm.exposure(this.trackT) * Math.min(1, speed / T.STORM_WIND_FULL_SPEED) * dt;
+    this.position.x += rx * d;
+    this.position.z += rz * d;
   }
 
   /**

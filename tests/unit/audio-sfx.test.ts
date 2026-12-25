@@ -111,6 +111,8 @@ function target(budget = 24): { T: SfxTarget; f: ReturnType<typeof fakeCtx> } {
 /** Joue un effet de la palette par son id (paramètres représentatifs). */
 const PLAY: Record<SfxId, (p: SfxPlayer, t: number) => boolean> = {
   menuMove: (p, t) => p.menuMove(t),
+  gust: (p, t) => p.gust(t),
+  splat: (p, t) => p.splat(t, false),
   menuSelect: (p, t) => p.menuSelect(t),
   countdownBeep: (p, t) => p.countdownBeep(t),
   countdownGo: (p, t) => p.countdownGo(t),

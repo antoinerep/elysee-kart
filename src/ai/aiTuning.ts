@@ -686,6 +686,11 @@ export const AI_VOID_BOOST_CLEAR = 60;
 export const AI_VOID_HEAD_GAIN = 5;
 export const AI_VOID_LINE_GAIN = 2.2;
 export const AI_VOID_LEAD = 0.12;
+/** Tempête : part de la dérive du vent compensée au cap ; jets : vue devant (m), marge de temps (s) et de place (m) autour de la marque. */
+export const AI_STORM_WIND_FEEL = 0.7;
+export const AI_STORM_THROW_VIEW = 42;
+export const AI_STORM_THROW_TIME = 0.25;
+export const AI_STORM_THROW_MARGIN = 0.35;
 
 // ───────────────────────────── Raccourcis fous (DESIGN §7.0.2) ─────────────────────────────
 /** Probabilité qu'un bot tente, à chaque passage devant l'entrée. */

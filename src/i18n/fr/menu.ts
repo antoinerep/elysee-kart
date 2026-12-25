@@ -145,6 +145,8 @@ export default {
   'variant.fleurs': 'Tapis de fleurs',
   'variant.dessert': 'Le dessert',
   'variant.nuit89': 'Nuit de 1989',
+  'variant.tempete': 'Tempête au sommet',
+  'menu.tempeteNote': 'Rafales de travers, sol glissant, tartes à la crème et farine : braquez contre le vent, évitez les cibles au sol.',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

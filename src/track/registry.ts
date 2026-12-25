@@ -39,6 +39,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   antique: 'Rome antique',
   dessert: 'Le dessert',
   nuit89: 'Nuit de 1989',
+  tempete: 'Tempête au sommet',
 };
 
 export interface TrackEntry {

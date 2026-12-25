@@ -22,6 +22,7 @@ import type { RaceManager } from '../core/RaceManager';
 import { isTeam, otherTeam } from '../core/teams';
 import type { BotBrainFactory } from '../core/fallbacks';
 import { resolveKartCollisions, resolveObstacleCollisions, type CollidableKart } from '../physics/collisions';
+import { resolveStorm } from '../physics/storm';
 import {
   COUNTDOWN_LIGHTS,
   COUNTDOWN_STEP,
@@ -1175,6 +1176,9 @@ export class ClientRaceDriver implements NetRaceDriver {
     // Sans nouvelles, chacun roulerait de son côté : l'hôte, privé des commandes, laisse ce kart sans gaz ; ici aussi.
     const drive = racing && !this.silent;
 
+    // Avant la prédiction, comme chez l'hôte : le vent d'un pas (`TrackData.storm`) est lu par le kart pendant ce pas.
+    race.track.stepObstacles?.(ctx.raceTime);
+
     // Prédiction des karts locaux (sauf arrivés : l'autopilote de l'hôte les conduit → interpolés comme les autres).
     for (let s = 0; s < L; s++) {
       const r = race.racers[s];
@@ -1212,9 +1216,9 @@ export class ClientRaceDriver implements NetRaceDriver {
     const lead = (this.lead += Math.max(-real * LEAD_SLEW, Math.min(real * LEAD_SLEW, want - this.lead)));
     for (let i = 0; i < race.karts.length; i++) if (!(i < L && this.predicted[i])) this.applyPuppet(i, ht, lead * this.nearness(i, real), real);
 
-    race.track.stepObstacles?.(ctx.raceTime);
     this.bumpKarts();
     resolveObstacleCollisions(race.karts, race.track.movingObstacles);
+    if (racing && race.track.storm) resolveStorm(race.track, race.karts, this.stormGuard);
 
     // Boîtes / pièces : visuels locaux (les vrais effets viennent de l'hôte). Aucun usage d'objet local.
     for (let s = 0; s < L; s++) {
@@ -1263,6 +1267,9 @@ export class ClientRaceDriver implements NetRaceDriver {
       this.throttleDown[s] = down;
     }
   }
+
+  /** Tempête : seuls les karts prédits ici sont jugés ; l'hôte juge les autres. Un bouclier en cours arrête le jet, l'hôte le retire. */
+  private readonly stormGuard = (i: number): boolean => i >= this.localCount || !this.predicted[i] || this.race.racers[i].shieldTime > 0;
 
   private go(): void {
     this.race.ctx.phase = 'racing';

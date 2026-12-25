@@ -145,6 +145,8 @@ export default {
   'variant.fleurs': 'Blumenteppich',
   'variant.dessert': 'Zeit fürs Dessert',
   'variant.nuit89': 'Nacht von 1989',
+  'variant.tempete': 'Sturm auf dem Gipfel',
+  'menu.tempeteNote': 'Seitenböen, rutschiger Boden, Sahnetorten und Mehl: gegen den Wind lenken und den Zielen auf der Straße ausweichen.',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',
