@@ -17,7 +17,7 @@
  * - Pools préalloués, aucune allocation dans `update`/`render`.
  */
 import * as THREE from 'three';
-import type { GameEvent, ItemKind, ItemSystemApi, KartControl, RaceContext, RacerState } from '../core/types';
+import type { GameEvent, ItemKind, ItemSystemApi, KartControl, PowerSpawn, RaceContext, RacerState } from '../core/types';
 import { COUNTDOWN_LIGHTS, COUNTDOWN_STEP, FIXED_DT, KART_RADIUS, RACE_RACERS, TEAM_COALITION_ALLY_MULT, TEAM_COALITION_ALLY_TIME, TRAHISON_BOOST_MULT, TRAHISON_BOOST_TIME } from '../physics/tuning';
 import { TEAM_TEXTS } from '../ui/teamTexts';
 import { allied, alliedIds, opponentRank } from '../core/teams';
@@ -44,6 +44,11 @@ type HitKind = 'projectile' | 'tract' | 'douane' | 'ippon' | 'promesse' | 'fusee
 const HIT_IGNORED = 0;
 const HIT_BLOCKED = 1;
 const HIT_APPLIED = 2;
+
+/** Parades des premiers pouvoirs : l'invité les reconnaît à leur libellé (français sur le fil). */
+const PARRY_HOLO = 'Hologramme !';
+const PARRY_STARS = "Étoiles d'Europe !";
+const PARRY_RAUTE = 'Raute : retour à l’envoyeur !';
 
 /** Points de l'arc de projection (Ippon). */
 const IPPON_ARC_POINTS = 8;
@@ -122,6 +127,8 @@ interface RacerFx {
   /** En même temps : durée restante des traînées, bouclier issu de la signature, historique (x, y, z, yaw). */
   emtTime: number;
   emtShield: boolean;
+  /** Invité : fin du bouclier « En même temps » (s) ; l'instantané dit seulement s'il est là. */
+  emtShieldLeft: number;
   emtHist: Float32Array;
   emtHead: number;
   emtCount: number;
@@ -200,6 +207,13 @@ function clamp(v: number, a: number, b: number): number {
   return v < a ? a : v > b ? b : v;
 }
 
+const cm = (v: number): number => Math.round(v * 100) / 100;
+
+/** Place d'un visuel, jointe à l'événement `signature` pour les invités (cm, angle au 1/10 000 rad). */
+function spot(l: number, x: number, y: number, z: number, w: number, a = 0, b = 0, c = 0): PowerSpawn {
+  return { p: 0, l, x: cm(x), y: cm(y), z: cm(z), w: Math.round(w * 1e4) / 1e4, a: cm(a), b: cm(b), c: cm(c) };
+}
+
 /**
  * Longueur (m) de la barrière « Douane ! » sur une route de demi-largeur `roadHalfWidth` :
  * 50 % de la largeur, au plus SIG_DOUANE_MAX_WIDTH, et il reste toujours ≥ SIG_DOUANE_MIN_GAP m libres.
@@ -229,6 +243,8 @@ class ItemSystem implements ItemSystemApi {
   /** Veste Retournée (Coalitions). */
   private readonly turncoat: TurncoatSystem;
   private time = 0;
+  /** Invité en ligne (dès le premier événement de l'hôte) : les premiers pouvoirs ne sont que dessinés, sans contact ni boost. */
+  private mirrored = false;
 
   constructor(ctx: RaceContext, seed: number) {
     this.ctx = ctx;
@@ -301,7 +317,7 @@ class ItemSystem implements ItemSystemApi {
       this.fx.push({
         prevUse: false, prevSig: false, sigId: '', rauteTime: 0, rauteIntact: false, starsTime: 0, starsBlocks: 0, sirenTime: 0, bumpCooldown: 0,
         ipponSlowDelay: 0, ipponFxTime: 0, ipponFromX: 0, ipponFromY: 0, ipponFromZ: 0,
-        emtTime: 0, emtShield: false, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
+        emtTime: 0, emtShield: false, emtShieldLeft: 0, emtHist: new Float32Array(I.SIG_EMT_TRAIL_POINTS * 4), emtHead: 0, emtCount: 0, emtTick: 0,
         itemTail: 0, rolledItem: null, ldbTime: 0, orbitCount: 0, orbitDeployed: false, orbitCooldown: 0, remanTime: 0,
         rocketArmed: false, sigArmed: false, blast: 'none', rocketGuard: 0, blastCooldown: 0,
         strikeFxTime: 0, ballotFxTime: 0, bistrotTime: 0, bistrotX: 0, bistrotY: 0, bistrotZ: 0, bistrotYaw: 0,
@@ -336,6 +352,10 @@ class ItemSystem implements ItemSystemApi {
   private tickRacer(dt: number, r: RacerState, fx: RacerFx, racing: boolean): void {
     if (r.shieldTime > 0) r.shieldTime = Math.max(0, r.shieldTime - dt);
     if (r.shieldTime <= 0) fx.emtShield = false;
+    if (fx.emtShieldLeft > 0) {
+      fx.emtShieldLeft = Math.max(0, fx.emtShieldLeft - dt);
+      if (r.shieldTime > 0) r.shieldTime = Math.max(r.shieldTime, fx.emtShieldLeft);
+    }
     if (fx.emtTime > 0) {
       fx.emtTime = Math.max(0, fx.emtTime - dt);
       fx.emtTick -= dt;
@@ -374,8 +394,10 @@ class ItemSystem implements ItemSystemApi {
       fx.rauteTime = Math.max(0, fx.rauteTime - dt);
       if (fx.rauteTime === 0 && fx.rauteIntact) {
         fx.rauteIntact = false;
-        r.kart.applyBoost(I.RAUTE_BOOST_TIME, I.RAUTE_BOOST_MULT);
-        this.ctx.emit({ type: 'boost', racerId: r.id, label: 'Wir schaffen das !' });
+        if (!this.mirrored) {
+          r.kart.applyBoost(I.RAUTE_BOOST_TIME, I.RAUTE_BOOST_MULT);
+          this.ctx.emit({ type: 'boost', racerId: r.id, label: 'Wir schaffen das !' });
+        }
       }
     }
 
@@ -955,10 +977,11 @@ class ItemSystem implements ItemSystemApi {
     r.signatureCharge = 0;
     let label = sig.name || SIGNATURE_LABELS[sig.id] || 'Signature';
     let active = I.SIG_FALLBACK_TIME;
+    let spots: PowerSpawn[] | undefined;
     switch (sig.id) {
       case 'lepen':
         // Douane ! : poste-frontière posé derrière, barrière sur la moitié de la route.
-        this.spawnDouane(r);
+        spots = [this.spawnDouane(r)];
         label = 'Douane !';
         active = I.SIG_DOUANE_LIFE;
         break;
@@ -970,6 +993,7 @@ class ItemSystem implements ItemSystemApi {
         k.applyBoost(I.SIG_ATTAL_TIME, I.SIG_ATTAL_MULT);
         active = I.SIG_ATTAL_TIME;
         this.placeBistrot(r, fx);
+        spots = [spot(I.SIG_ATTAL_BISTROT_TIME, fx.bistrotX, fx.bistrotY, fx.bistrotZ, fx.bistrotYaw)];
         break;
       case 'retailleau': {
         fx.sirenTime = I.SIFFLET_VISUAL_TIME;
@@ -999,11 +1023,7 @@ class ItemSystem implements ItemSystemApi {
         k.applyBoost(I.SIG_EMT_BOOST_TIME, I.SIG_EMT_BOOST_MULT);
         r.shieldTime = Math.max(r.shieldTime, I.SIG_EMT_SHIELD_TIME);
         fx.emtShield = true;
-        fx.emtTime = I.SIG_EMT_BOOST_TIME;
-        fx.emtHead = 0;
-        fx.emtCount = 0;
-        fx.emtTick = 0;
-        this.pushEmtSample(k, fx);
+        this.startEmtTrails(k, fx, I.SIG_EMT_BOOST_TIME);
         label = 'En même temps !';
         active = I.SIG_EMT_BOOST_TIME;
         break;
@@ -1040,7 +1060,91 @@ class ItemSystem implements ItemSystemApi {
       }
     }
     r.signatureActiveTime = active;
-    this.ctx.emit({ type: 'signature', racerId: r.id, label, power: `sig:${sig.id}` });
+    this.ctx.emit(spots ? { type: 'signature', racerId: r.id, label, power: `sig:${sig.id}`, fx: spots } : { type: 'signature', racerId: r.id, label, power: `sig:${sig.id}` });
+  }
+
+  private startEmtTrails(k: KartControl, fx: RacerFx, time: number): void {
+    fx.emtTime = time;
+    fx.emtHead = 0;
+    fx.emtCount = 0;
+    fx.emtTick = 0;
+    this.pushEmtSample(k, fx);
+  }
+
+  /**
+   * Invité : visuels des premiers pouvoirs, d'après les événements de l'hôte (les autres passent par `PowerSystem`).
+   * Rien que du dessin : effets, contacts et sons restent ceux de l'hôte. Un effet attaché au kart dure autant que chez
+   * l'hôte à partir de sa réception (`REMOTE_FX_GRACE`) ; la barrière, qui gêne, se ferme et se lève à l'heure de la course.
+   */
+  private mirrorSignature(e: GameEvent, age: number): void {
+    const late = Number.isFinite(age) ? Math.max(0, age) : 0;
+    const left = (life: number): number => Math.max(0, life - Math.max(0, late - I.REMOTE_FX_GRACE));
+    const i = this.ctx.racers.findIndex((r) => r.id === e.racerId);
+    const r = this.ctx.racers[i];
+    const fx = this.fx[i];
+    if (!r || !fx) return;
+    this.mirrored = true;
+    if (e.type === 'shieldBlock') {
+      fx.emtShieldLeft = 0;
+      if (e.label === PARRY_HOLO) this.consumeDecoyOf(r.id);
+      else if (e.label === PARRY_STARS) fx.starsBlocks = Math.max(0, fx.starsBlocks - 1);
+      else if (e.label === PARRY_RAUTE) {
+        fx.rauteIntact = false;
+        fx.rauteTime = 0;
+      }
+      return;
+    }
+    if (e.type === 'hit') {
+      const tfx = this.fx[this.ctx.racers.findIndex((o) => o.id === e.targetId)];
+      if (e.power !== 'sig:riner' || !tfx) return;
+      tfx.ipponFxTime = left(I.SIG_IPPON_FX_TIME);
+      tfx.ipponFromX = r.kart.position.x;
+      tfx.ipponFromY = r.kart.position.y;
+      tfx.ipponFromZ = r.kart.position.z;
+      return;
+    }
+    const s = Array.isArray(e.fx) ? e.fx[0] : undefined;
+    const placed = !!s && [s.x, s.y, s.z, s.w, s.a, s.b, s.c].every(Number.isFinite);
+    switch (e.power) {
+      case 'sig:lepen': {
+        if (!placed || late >= I.SIG_DOUANE_LIFE) return;
+        const t = this.allocTrap();
+        t.kind = 'douane';
+        t.ownerId = r.id;
+        t.life = I.SIG_DOUANE_LIFE;
+        t.age = late;
+        t.barrier = true;
+        this.layDouane(t, s.x, s.y, s.z, s.a, s.b, s.c);
+        return;
+      }
+      case 'sig:attal':
+        if (!placed) return;
+        fx.bistrotX = s.x;
+        fx.bistrotY = s.y;
+        fx.bistrotZ = s.z;
+        fx.bistrotYaw = s.w;
+        fx.bistrotTime = left(I.SIG_ATTAL_BISTROT_TIME);
+        return;
+      case 'sig:retailleau':
+        fx.sirenTime = left(I.SIFFLET_VISUAL_TIME);
+        return;
+      case 'sig:melenchon':
+        this.consumeDecoyOf(r.id);
+        if (left(I.HOLO_LIFE) > 0) this.spawnDecoy(r.id, 'holo', 0, I.HOLO_BACK, left(I.HOLO_LIFE));
+        return;
+      case 'sig:glucksmann':
+        fx.starsTime = left(I.STARS_LIFE);
+        fx.starsBlocks = fx.starsTime > 0 ? I.STARS_BLOCKS : 0;
+        return;
+      case 'sig:macron':
+        fx.emtShieldLeft = left(I.SIG_EMT_SHIELD_TIME);
+        this.startEmtTrails(r.kart, fx, left(I.SIG_EMT_BOOST_TIME));
+        return;
+      case 'sig:merkel':
+        fx.rauteTime = left(I.RAUTE_LIFE);
+        fx.rauteIntact = fx.rauteTime > 0;
+        return;
+    }
   }
 
   /** Ippon : kart le plus proche à ≤ SIG_IPPON_RANGE, devant ou à côté (demi-angle 100°), jamais derrière. */
@@ -1138,7 +1242,8 @@ class ItemSystem implements ItemSystemApi {
     fx.bistrotTime = I.SIG_ATTAL_BISTROT_TIME;
   }
 
-  private spawnDouane(r: RacerState): void {
+  /** Renvoie de quoi la redessiner chez un invité : A en x, y, z ; B en a, b ; passage libre en c. */
+  private spawnDouane(r: RacerState): PowerSpawn {
     const track = this.ctx.track;
     const k = r.kart;
     const pr = track.project(k.position);
@@ -1169,19 +1274,27 @@ class ItemSystem implements ItemSystemApi {
     t.life = I.SIG_DOUANE_LIFE;
     t.hitMask = 0;
     t.barrier = true;
-    t.freeLat = -side * len * 0.5;
     this.smp.pointAt(sB, side * rhw, _p);
-    t.ax = _p.x;
-    t.az = _p.z;
+    const ax = _p.x;
+    const az = _p.z;
     this.smp.pointAt(sB, side * (rhw - len), _p);
-    t.bx = _p.x;
-    t.bz = _p.z;
-    t.x = t.px = (t.ax + t.bx) * 0.5;
-    t.z = t.pz = (t.az + t.bz) * 0.5;
-    const g = track.sampleGround(t.x, t.z);
-    t.y = t.py = g ? g.height : _p.y;
-    t.radius = len * 0.5;
+    const g = track.sampleGround((ax + _p.x) * 0.5, (az + _p.z) * 0.5);
+    this.layDouane(t, ax, g ? g.height : _p.y, az, _p.x, _p.z, -side * len * 0.5);
+    return spot(t.life, t.ax, t.y, t.az, 0, t.bx, t.bz, t.freeLat);
+  }
+
+  private layDouane(t: Trap, ax: number, y: number, az: number, bx: number, bz: number, freeLat: number): void {
+    t.ax = ax;
+    t.az = az;
+    t.bx = bx;
+    t.bz = bz;
+    t.x = t.px = (ax + bx) * 0.5;
+    t.z = t.pz = (az + bz) * 0.5;
+    t.y = t.py = y;
+    t.freeLat = freeLat;
+    t.radius = Math.hypot(bx - ax, bz - az) * 0.5;
     t.heading = 0;
+    t.hitMask = 0;
   }
 
   /** Échantillonne la position du kart pour les traînées « En même temps » (anneau préalloué). */
@@ -1224,7 +1337,7 @@ class ItemSystem implements ItemSystemApi {
       return HIT_BLOCKED;
     }
     if (this.consumeDecoyOf(target.id)) {
-      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: 'Hologramme !' });
+      this.ctx.emit({ type: 'shieldBlock', racerId: target.id, targetId: sourceId, label: PARRY_HOLO });
       return HIT_BLOCKED;
     }
     if (target.shieldTime > 0) {
@@ -1371,7 +1484,7 @@ class ItemSystem implements ItemSystemApi {
 
   /** Douane : contact kart ↔ segment de barrière (dès mi-fermeture). La lanceuse n'est jamais contrôlée. */
   private collideDouane(t: Trap): void {
-    if (t.age < I.SIG_DOUANE_ACTIVE_AT) return;
+    if (this.mirrored || t.age < I.SIG_DOUANE_ACTIVE_AT) return;
     const racers = this.ctx.racers;
     const ex = t.bx - t.ax;
     const ez = t.bz - t.az;
@@ -1392,6 +1505,7 @@ class ItemSystem implements ItemSystemApi {
   }
 
   private updateStars(): void {
+    if (this.mirrored) return;
     const racers = this.ctx.racers;
     const R2 = I.STARS_BUMP_RADIUS * I.STARS_BUMP_RADIUS;
     for (let i = 0; i < racers.length; i++) {
@@ -1693,7 +1807,7 @@ class ItemSystem implements ItemSystemApi {
       if (dx * dx + dz * dz > R2) continue;
       d.active = false;
       p.active = false;
-      this.ctx.emit({ type: 'shieldBlock', racerId: d.ownerId, targetId: p.ownerId, label: 'Hologramme !' });
+      this.ctx.emit({ type: 'shieldBlock', racerId: d.ownerId, targetId: p.ownerId, label: PARRY_HOLO });
       return;
     }
     // Pièges (le projectile et le tract s'annulent)
@@ -1741,7 +1855,7 @@ class ItemSystem implements ItemSystemApi {
       if (fx.starsTime > 0 && fx.starsBlocks > 0) {
         fx.starsBlocks--;
         p.active = false;
-        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: p.ownerId, label: "Étoiles d'Europe !" });
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: p.ownerId, label: PARRY_STARS });
         return;
       }
       if (fx.rauteTime > 0 && fx.rauteIntact) {
@@ -1756,7 +1870,7 @@ class ItemSystem implements ItemSystemApi {
         p.decoy = -1;
         p.age = 0;
         p.life = I.GUIDED_LIFE;
-        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: back, label: 'Raute : retour à l’envoyeur !' });
+        this.ctx.emit({ type: 'shieldBlock', racerId: r.id, targetId: back, label: PARRY_RAUTE });
         return;
       }
       if (fx.ldbTime > 0 && fx.remanTime <= 0 && r.shieldTime <= 0) {
@@ -2195,10 +2309,17 @@ class ItemSystem implements ItemSystemApi {
     this.suitcase.predict(index);
   }
 
+  dropBarrier(racerId: number): void {
+    for (const t of this.traps) if (t.kind === 'douane' && t.ownerId === racerId) t.active = false;
+  }
+
   applyRemote(e: GameEvent, age: number): void {
     if (e.power === 'coupEtat') this.coup.mirror(e, Math.max(0, age));
     else if (e.power === 'revolution' && e.type === 'itemUse') this.revolution.celebrate(this.ctx.racers.findIndex((r) => r.id === e.racerId), age);
-    else this.powers.applyRemote(e, age);
+    else {
+      if (e.type !== 'itemUse') this.mirrorSignature(e, age);
+      this.powers.applyRemote(e, age);
+    }
   }
 
   dispose(): void {

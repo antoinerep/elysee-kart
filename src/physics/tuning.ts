@@ -749,9 +749,10 @@ export const TOLL_DRUM_RADIUS = 0.6;
  * v30 : un pilote de plus (Trump) et son pouvoir ; un invité plus ancien ne verrait ni les pièces payées, ni les bons adversaires.
  * v31 : objet « Veste Retournée » (nouvel objet, camps modifiables en course : `ev.team`, message `camps`, camps des résultats).
  * v32 : péage « La douane du canal » de Paris (événement `toll`, fût entre les deux voies) ; un invité plus ancien s'arrêterait sans raison.
+ * v33 : visuels des premiers pouvoirs chez l'invité (place de la barrière et de la terrasse dans l'événement `signature`) ; un invité plus ancien ne les verrait pas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 32;
+export const NET_PROTOCOL_VERSION = 33;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

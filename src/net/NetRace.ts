@@ -88,7 +88,7 @@ import {
   NET_PAUSE_INPUT_QUEUE,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
-import { COUP_EDGE_MARGIN, COUP_PROTECT_TIME, ETOILE_TIME, FUSEE_TIME } from '../items/itemTuning';
+import { COUP_EDGE_MARGIN, COUP_PROTECT_TIME, ETOILE_TIME, FUSEE_TIME, REMOTE_BARRIER_TAIL, SIG_DOUANE_LIFE } from '../items/itemTuning';
 import {
   F_AIR,
   F_BOT,
@@ -122,7 +122,7 @@ import {
 import { AdaptiveClock, JitterClock, PoseBlend, type PoseSample } from './interp';
 import { Reconciler, createCorrection, type Correction, type ReconcileResult } from './reconcile';
 import { sprayKart, TOLL_WET } from '../coins/Toll';
-import { HazardView } from './HazardView';
+import { DOUANE, HazardView } from './HazardView';
 import { localPermutation } from './seats';
 import { FreezeClock } from './pause';
 
@@ -957,6 +957,10 @@ export class ClientRaceDriver implements NetRaceDriver {
   private readonly origin: THREE.Vector3;
   private readonly inject: (e: GameEvent) => void;
   private readonly hazards: HazardView;
+  /** Par numéro commun : temps de course jusqu'auquel la barrière de ce kart est dessinée par les objets, pas par son repère. */
+  private readonly barrierUntil: number[] = [];
+  /** Cette barrière est déjà passée dans un instantané : absente du suivant, elle a été balayée. */
+  private readonly barrierSeen: boolean[] = [];
   private steps = 0;
   /** Pas auquel le dernier instantané est arrivé (-1 = aucun). */
   private heardAt = -1;
@@ -1400,6 +1404,17 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.updateLocalFinish();
   }
 
+  /** Barrières « Douane ! » : posées par l'événement, retirées dès que l'instantané ne les annonce plus. */
+  private syncBarriers(s: Snapshot): void {
+    for (let g = 0; g < this.barrierUntil.length; g++) {
+      if (!(s.raceTime < this.barrierUntil[g])) continue;
+      let up = false;
+      for (let i = 0; i < s.hazardCount && !up; i++) up = s.hazards[i].kind === DOUANE && s.hazards[i].owner === g;
+      if (!up && this.barrierSeen[g]) this.race.items.dropBarrier?.(this.toLocal[g]);
+      this.barrierSeen[g] = up;
+    }
+  }
+
   /** Snapshot reçu (canal `fast`, éventuellement désordonné). */
   onSnapshot(data: ArrayBuffer): void {
     const o = this.origin;
@@ -1434,6 +1449,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       this.buffers[g].confirm(s.ack);
       this.buffers[g].push(t, k.x, k.y, k.z, k.yaw, k.vx, k.vy, k.vz);
     }
+    this.syncBarriers(s);
     // Temps de course : celui auquel l'hôte jouera notre tick courant. Obstacles mobiles et feux sont alors les mêmes que
     // chez lui, tick pour tick, sans dépendre de la latence mesurée (demi-RTT tant qu'aucune entrée n'est acquittée).
     const ctx = this.race.ctx;
@@ -1560,16 +1576,22 @@ export class ClientRaceDriver implements NetRaceDriver {
         this.updateLocalFinish();
       }
       if (e.type === 'boost' && !local) e.label = undefined;
-      if (e.fx && e.type === 'signature') {
-        // Entités du pouvoir (flaques, livre, avion…) : rejouées ici, au même endroit et au même âge que chez l'hôte.
+      const age = typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0;
+      if (e.type === 'signature') {
+        // Visuels du pouvoir : entités du pouvoir (flaques, livre, avion…) : rejouées ici, au même endroit et au même âge que chez l'hôte.
         if (Array.isArray(e.fx)) for (const s of e.fx) if (s && typeof s.t === 'number') s.t = this.toLocal[s.t] ?? -1;
-        this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
+        if (e.power === 'sig:lepen' && Array.isArray(e.fx)) {
+          const g = this.toGlobal[e.racerId];
+          this.barrierUntil[g] = this.race.ctx.raceTime - age + SIG_DOUANE_LIFE + REMOTE_BARRIER_TAIL;
+          this.barrierSeen[g] = false;
+        }
+        this.race.items.applyRemote?.(e, age);
       }
       // Contact décidé par l'hôte : un objet à usage unique (fauteuil) disparaît ici aussi.
       if (e.type === 'hit' && e.effect?.kind === 'boostCut' && e.targetId !== undefined && e.targetId < this.localCount) {
         this.latch[e.targetId].cutUntil = this.tick + Math.ceil(NET_BOOST_CUT_GRACE / TICK_DT);
       }
-      if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
+      if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, age);
       // Révolution : la fête du lanceur (les cages, elles, sont dans l'instantané).
       if (e.type === 'itemUse' && e.power === 'revolution') this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
       // Veste Retournée : décidée par l'hôte ; le nouveau camp est donné, pas à deviner.
@@ -1636,7 +1658,7 @@ export class ClientRaceDriver implements NetRaceDriver {
   }
 
   frame(): void {
-    this.hazards.update(this.snap);
+    this.hazards.update(this.snap, this.barrierUntil, this.race.ctx.raceTime);
   }
 
   dispose(): void {

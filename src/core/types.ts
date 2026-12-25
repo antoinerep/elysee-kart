@@ -848,6 +848,8 @@ export interface ItemSystemApi {
   predictSuitcase?(index: number): void;
   /** En ligne, invité (optionnel) : kart n° `index` retenu ou non par la Vague de paix, d'après l'hôte. */
   syncTruce?(index: number, held: boolean): void;
+  /** En ligne, invité (ajout agent-engine-dev, optionnel) : chez l'hôte, la barrière « Douane ! » de ce concurrent n'est plus là (balayée). */
+  dropBarrier?(racerId: number): void;
   dispose(): void;
 }
 

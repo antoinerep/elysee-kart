@@ -839,3 +839,7 @@ export const MAX_DECOYS = 16;
 /** Entités des pouvoirs « un fichier par pouvoir » (src/items/powers). */
 export const MAX_POWER_ENTITIES = 48;
 export const TRAIL_POINTS = 6;
+/** En ligne, invité : retard (s) d'un événement sans effet sur la durée d'un visuel attaché au kart ; au-delà, il est rattrapé. */
+export const REMOTE_FX_GRACE = 0.5;
+/** En ligne, invité : après la fin de la barrière (s), l'instantané, en retard, l'annonce encore ; son repère reste caché. */
+export const REMOTE_BARRIER_TAIL = 1;
