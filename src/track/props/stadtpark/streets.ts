@@ -180,10 +180,10 @@ function garden(t: Site): void {
       const [x, z] = OHLS.at(u + t.rand() * 0.7, -11.7 - row * 1.9 - t.rand() * 0.5);
       if (wild(x, z, r)) t.bush(x, 0.3, z, r, 0.62 + row * 0.07 + t.rand() * 0.25, r, t.pick([0x8a5236, 0x7a5a38, 0x96603c, 0x7d6a40, 0x6f4a32]), 0);
     }
-  for (let i = 0; i < 330; i++) {
+  for (let i = 0; i < 260; i++) {
     const k = t.rand();
     const [x, z] = OHLS.at(17 + t.rand() * 53, -10.8 - k * k * 15);
-    if (wild(x, z, 0.8)) t.tuft(x, z, 1.2, 0.95 + t.rand() * 0.65, 10, grass, 0.1);
+    if (wild(x, z, 0.8)) t.tuft(x, z, 1.2, 0.95 + t.rand() * 0.65, 7, grass, 0.1);
   }
   for (const [u, l] of [[30, -17], [43, -20], [56, -15.5], [63, -22]] as const) {
     const [x, z] = OHLS.at(u, l);

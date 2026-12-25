@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { createMasonryMaterial, UP, windowAt, type Skin } from '../caventou/kit';
-import { AL, ALLEY, AX, AXIS_END, BASIN, LAWN, park, POOL, STADIUM, SURFACE_LIMITS, toPark, WALL_HALF_WIDTH as W, type P2 } from './layout';
+import { AL, ALLEY, AXIS_END, BASIN, LAWN, park, POOL, STADIUM, SURFACE_LIMITS, toPark, WALL_HALF_WIDTH as W, type P2 } from './layout';
 import { canopy, thicket, town } from './horizon';
+import { inClearing } from './lake';
 import { Axis, OHLS, ULMEN, V, type Site } from './site';
 
 /** Couleurs d'automne des houppiers (teintes d'instance). */
@@ -15,6 +16,8 @@ type Zone = 'street' | 'cobbles' | 'wood' | 'axis';
 const ROAD: Record<Zone, readonly [color: number, skin: Skin]> = { street: [0x676a6e, 'rough'], cobbles: [0x7b736b, 'brick'], wood: [0xa8936f, 'rough'], axis: [0xc2b49a, 'rough'] };
 const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x8b867d, 'brick'], cobbles: [0x6c655e, 'brick'], wood: [0x8f7550, 'rough'], axis: [0xb3a486, 'rough'] };
 const BEYOND: Record<Zone, readonly [number, Skin]> = { street: [0x8f8a82, 'rough'], cobbles: [0x77663f, 'rough'], wood: [0x7c6a3c, 'rough'], axis: [0x7f9048, 'rough'] };
+/** Bord de la prairie, au demi-tour. */
+const MEADOW = [0x93b04f, 'rough'] as const;
 const CHANNEL: Partial<Record<Skin, number>> = { brick: 0, tile: 1, rubble: 2, rough: 3 };
 
 export function zoneAt(t: Site): (s: number, x: number, z: number) => Zone {
@@ -59,7 +62,7 @@ export function ground(t: Site, track: BuiltTrack): void {
         paint = ROAD[at];
         if (s < 3.2 && lat < 5) continue; // damier de départ
         if (lat < 0.16 && at === 'street' && (s < bare0 || s > bare1) && Math.floor(s / 3) % 3 === 0) paint = [0xe8e6de, 'none'];
-      } else paint = lat < W + 0.4 ? SHOULDER[at] : BEYOND[at];
+      } else paint = lat < W + 0.4 ? SHOULDER[at] : at === 'street' && toPark(x, z)[0] > AXIS_END - 5 ? MEADOW : BEYOND[at];
       // allées de terre : passages plus clairs ou plus sombres
       if (at === 'wood' || at === 'axis') c.setHex(paint[0]).multiplyScalar(0.96 + 0.07 * Math.sin(s * 0.21));
       else c.setHex(paint[0]);
@@ -93,7 +96,7 @@ export function ground(t: Site, track: BuiltTrack): void {
 export function buildPark(t: Site): void {
   // herbe du quartier et de la pointe de l'axe, tapis de feuilles partout ailleurs
   t.flat([[-300, -340], [70, -340], [66, 60], [50, 330], [-300, 330]], -0.02, 0x7f8448);
-  t.flat([park(AXIS_END + 14, -34), park(AXIS_END + 90, -60), park(AXIS_END + 90, 60), park(AXIS_END + 14, 34)], -0.02, 0x86a04c);
+  t.flat([park(AXIS_END - 8, -135), park(AXIS_END + 13, -135), park(AXIS_END + 13, 135), park(AXIS_END - 8, 135)], -0.03, 0x93b04f);
   grandAxis(t);
   linnering(t);
   stadium(t);
@@ -136,22 +139,23 @@ function grandAxis(t: Site): void {
       t.tuft(x, z, 0.8, 0.5, 3, [colors[2], colors[0]], 0.4);
     }
   const border = (a: P2, b: P2, h: number): void => {
-    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.8);
-    for (let k = 0; k <= n; k++) t.bush(a[0] + ((b[0] - a[0]) * k) / n, h, a[1] + ((b[1] - a[1]) * k) / n, 0.42, 0.24, 0.42, k % 3 ? 0xf1f3ee : 0xc9d3c0, 0);
+    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.05);
+    for (let k = 0; k <= n; k++) t.bush(a[0] + ((b[0] - a[0]) * k) / n, h, a[1] + ((b[1] - a[1]) * k) / n, 0.55, 0.26, 0.55, k % 3 ? 0xf1f3ee : 0xc9d3c0, 0);
   };
-  const box = (s0: number, s1: number, l: number): void => {
-    border(park(s0, -l), park(s0, l), 0.38);
-    border(park(s1, -l), park(s1, l), 0.38);
+  const box = (s0: number, s1: number, l: number, h = 0.38): void => {
+    border(park(s0, -l), park(s0, l), h);
+    border(park(s1, -l), park(s1, l), h);
   };
   box(f0 + 0.5, f1 - 0.5, 8.6);
   // la rue qui coupe l'axe : second massif, passages piétons, panneaux bleus sans inscription
-  const [g0, g1] = [AXIS_END + 12, AXIS_END + 16.5];
-  t.prism([park(g0, -13), park(g1, -13), park(g1, 13), park(g0, 13)], -0.1, 0.25, 0xb9b6a8, 'none', 0x5f5138, 'rough');
-  for (let l = -12; l <= 12; l += 1.05) for (const s of [g0 + 1.2, g0 + 2.25, g0 + 3.3]) {
+  // (bas : on voit la prairie et le lac par-dessus)
+  const [g0, g1] = [AXIS_END + 12, AXIS_END + 15.2];
+  t.prism([park(g0, -9), park(g1, -9), park(g1, 9), park(g0, 9)], -0.1, 0.14, 0xb9b6a8, 'none', 0x5f5138, 'rough');
+  for (let l = -8; l <= 8; l += 1.05) for (const s of [g0 + 1.1, g0 + 2.1]) {
     const [x, z] = park(s, l);
-    t.bush(x, 0.45, z, 0.5, 0.36, 0.5, [0xd2342f, 0xf2c531, 0xef8a2c, 0x6f8f3c, 0xe2574a][Math.abs(Math.round(l * 2.3 + s * 3.1)) % 5], 0);
+    t.bush(x, 0.28, z, 0.5, 0.28, 0.5, [0xd2342f, 0xf2c531, 0xef8a2c, 0x6f8f3c, 0xe2574a][Math.abs(Math.round(l * 2.3 + s * 3.1)) % 5], 0);
   }
-  box(g0 + 0.45, g1 - 0.45, 12.6);
+  box(g0 + 0.4, g1 - 0.4, 8.6, 0.22);
   for (const e of [-1, 1]) {
     for (let k = 0; k < 8; k++) flat(AXIS_END - 9, AXIS_END - 5.8, e * ALLEY - 5.2 + k * 1.35, e * ALLEY - 4.5 + k * 1.35, 0.045, 0xe8e6de);
     const [x, z] = park(AXIS_END - 7.5, e * (ALLEY + 9.6));
@@ -160,12 +164,6 @@ function grandAxis(t: Site): void {
     t.box(x, 2.7, z, 0.06, 0.8, 0.8, Math.atan2(AL[0], AL[1]), 0x2a63b8);
     t.box(x, 2.7, z, 0.08, 0.34, 0.34, Math.atan2(AL[0], AL[1]), 0xf1f1ec);
   }
-  // au-delà du demi-tour : groupe sculpté sur socle de brique, kiosque blanc
-  const [gx, gz] = park(AXIS_END + 33, 0);
-  t.box(gx, 0.9, gz, 3.4, 1.8, 2.2, Math.atan2(AX[0], AX[1]), 0x7f4a3c);
-  t.box(gx, 1.88, gz, 3.8, 0.24, 2.6, Math.atan2(AX[0], AX[1]), 0xb9b6a8);
-  for (const [o, y, r, h] of [[-0.6, 2.8, 0.9, 1], [0.7, 2.7, 0.8, 0.9], [0.1, 3.6, 0.6, 0.8], [0.9, 3.5, 0.35, 0.4]] as const) t.bush(gx + AL[0] * o, y, gz + AL[1] * o, r, h, r, 0xa8a294, 1);
-  kiosk(t, ...park(AXIS_END + 30, -25));
   // rhododendrons devant les murs d'arbres, bancs, jonquilles
   for (const e of [-1, 1])
     for (let s = BASIN.from + 4; s < AXIS_END + 6; s += 5.1) {
@@ -180,20 +178,17 @@ function grandAxis(t: Site): void {
       t.benches.push({ x, z, yaw: e > 0 ? yaw + Math.PI : yaw });
       for (const d of [2.6, 4]) t.tuft(...park(s + d, e * (ALLEY + 9.6)), 0.7, 0.55, 9, [0xf4cf2e, 0xf7de63, 0x6f9440]);
     }
+  // lampadaires boules, entre les bancs
+  for (const e of [-1, 1])
+    for (let s = BASIN.from + 1; s < AXIS_END - 6; s += 21) {
+      const [x, z] = park(s, e * (ALLEY + 9));
+      if (!t.free(x, z, 8.7)) continue;
+      m.tube(V(x, 0, z), V(x, 3.5, z), 0.09, 0x2e3a36, 5, 0.06);
+      m.add(new THREE.CylinderGeometry(0.2, 0.12, 0.16, 6, 1, true), new THREE.Matrix4().setPosition(x, 3.55, z), 0x2e3a36);
+      m.add(new THREE.SphereGeometry(0.36, 7, 4), new THREE.Matrix4().setPosition(x, 3.92, z), 0xfff6dc);
+    }
   // promeneurs loin des allées
   for (const [s, l, a] of [[104, 4, 0.5], [105.4, 3.4, 3.4], [140, -5, 2], [156, 3, 4], [157.2, 4.2, 5.6]] as const) t.person(...park(s, l), a);
-}
-
-/** Petit kiosque blanc à toit bas. */
-function kiosk(t: Site, x: number, z: number): void {
-  if (!t.free(x, z, 14)) return;
-  t.disc(x, z, 4, 4, 0.12, 0xb9b6a8, 'none', 8);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + Math.PI / 8;
-    t.box(x + 2.8 * Math.cos(a), 1.7, z + 2.8 * Math.sin(a), 0.32, 3.3, 0.32, -a, 0xf3f1ea);
-  }
-  t.mass.add(new THREE.CylinderGeometry(3.5, 3.5, 0.4, 8), new THREE.Matrix4().makeRotationY(Math.PI / 8).setPosition(x, 3.5, z), 0xf3f1ea);
-  t.mass.add(new THREE.ConeGeometry(3.6, 1.6, 8), new THREE.Matrix4().makeRotationY(Math.PI / 8).setPosition(x, 4.5, z), 0x7a4b3a);
 }
 
 /** Voie pavée au bord du parc : voitures garées sous les arbres, pavillon à toit de tuiles et parasol. */
@@ -291,7 +286,7 @@ function kept(x: number, z: number): boolean {
   const [s, l] = toPark(x, z);
   if (s > -36 && s < 34 && Math.abs(l) < 34) return true;
   if (s > 20 && s < AXIS_END + 2 && Math.abs(l) < ALLEY + 14) return true;
-  if (s >= AXIS_END && s < AXIS_END + 60 && Math.abs(l) < 34) return true;
+  if ((s >= AXIS_END && s < AXIS_END + 4 && Math.abs(l) < 34) || inClearing(s, l)) return true;
   if (((x - STADIUM.x) / (STADIUM.rx + 5)) ** 2 + ((z - STADIUM.z) / (STADIUM.rz + 5)) ** 2 < 1) return true;
   if (((x - POOL.x) / (POOL.rx + 3)) ** 2 + ((z - POOL.z) / (POOL.rz + 3)) ** 2 < 1) return true;
   // pavillon et voitures du Linnering ; quartier bâti
@@ -310,11 +305,11 @@ function woods(t: Site): void {
     else t.wood.push(o);
   };
   for (const e of [-1, 1])
-    for (const [l, step, first] of [[ALLEY + 16, 8.4, 34], [ALLEY + 23.5, 7.6, 38], [ALLEY + 32, 9, 30]] as const)
-      for (let s: number = first; s < AXIS_END + 12; s += step) {
+    for (const [l, step, first] of [[ALLEY + 16, 8.4, 34], [ALLEY + 23.5, 7.6, 38]] as const)
+      for (let s: number = first; s < AXIS_END; s += step) {
         const [x, z] = park(s + (t.rand() - 0.5) * 2, e * (l + (t.rand() - 0.5) * 2));
         const d = t.toTrack(x, z);
-        if (d > 12.5) put(x, z, d + (l > ALLEY + 20 ? 9 : 0), GREENS, 1.24);
+        if (d > 12.5) put(x, z, d + (l > ALLEY + 20 ? 9 : 0), t.rand() < Math.max(0.12, 1.1 - (s - 40) / 95) ? AUTUMN : GREENS, 1.24); // roux et doré près de la tour
       }
   const step = 8.4;
   for (let gx = 58; gx < 540; gx += step)
@@ -331,7 +326,7 @@ function woods(t: Site): void {
       put(x, z, d, AUTUMN);
     }
   // sous-bois : buissons roux et verts au bord des allées
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 85; i++) {
     const s = t.sAt(SURFACE_LIMITS.park) + t.rand() * (t.sAt(SURFACE_LIMITS.street) - t.sAt(SURFACE_LIMITS.park));
     const p = t.on(s, (t.rand() < 0.5 ? -1 : 1) * (11 + t.rand() * 7));
     if (kept(p.x, p.z) || !t.free(p.x, p.z, 10.4, 7)) continue;

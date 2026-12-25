@@ -7,6 +7,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GeometryBatch, mulberry32 } from '../../TrackBuilder';
 import { Face, UP } from '../caventou/kit';
 import { saddle, shell } from './kit';
+import { clearing } from './lake';
 import { AXIS_END, POOL, STADIUM, toPark } from './layout';
 import { OHLS, ULMEN, V, type Site } from './site';
 
@@ -20,7 +21,8 @@ const EDGE = 36;
 /** La maille (centre) est-elle de la forêt sans détail ? */
 function wooded(t: Site, x: number, z: number): boolean {
   const [s, l] = toPark(x, z);
-  if (s > 10 && s < AXIS_END + 70 && Math.abs(l) < 62) return false;
+  if (s > 10 && s < AXIS_END + 10 && Math.abs(l) < 62) return false;
+  if (clearing(x, z)) return false;
   if (((x - STADIUM.x) / (STADIUM.rx + 12)) ** 2 + ((z - STADIUM.z) / (STADIUM.rz + 12)) ** 2 < 1) return false;
   if (((x - POOL.x) / (POOL.rx + 12)) ** 2 + ((z - POOL.z) / (POOL.rz + 12)) ** 2 < 1) return false;
   // quartier bâti : profondeur des parcelles derrière chaque rue
@@ -125,7 +127,7 @@ export function buildSky(cx: number, cz: number): THREE.Mesh {
   const ico = new THREE.IcosahedronGeometry(1, 1);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const banks = 18;
+  const banks = 13;
   for (let i = 0; i < banks; i++) {
     const a = (i / banks) * Math.PI * 2 + rnd() * 0.25;
     const r = 430 + rnd() * 330;

@@ -22,6 +22,7 @@ import { createMasonryMaterial, type Mass } from '../props/caventou/kit';
 import { instances, lamp, parkedCar, signpostTracts, type Spot } from '../props/caventou/props';
 import { CONTROL_POINTS, LANE_HALF, lanePath, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/stadtpark/layout';
 import { buildSky, HAZE } from '../props/stadtpark/horizon';
+import { buildLake } from '../props/stadtpark/lake';
 import { buildPark, ground } from '../props/stadtpark/park';
 import { addOldtimer, OLDTIMER_LIGHT, type OldtimerInfo } from '../props/stadtpark/oldtimer';
 import { buildPlanetarium } from '../props/stadtpark/planetarium';
@@ -80,6 +81,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   buildStreets(site);
   site.rand = mulberry32(2437881389); // suite propre au parc : retoucher les rues ne déplace plus un seul arbre
   buildPark(site);
+  const lake = buildLake(site, track);
   const sign = buildPlanetarium(site);
   if (sign) track.decor.add(sign);
   bake(site.mass, lamp(), site.lamps);
@@ -92,6 +94,13 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   mass.castShadow = true;
   mass.receiveShadow = true;
   track.decor.add(mass);
+  // sol lointain, d'un seul tenant (le découper en plages ne servirait à rien) ; bateaux et pique-niques : retirés en mode allégé
+  for (const [name, m] of [['plaine', lake.plain], ['bateaux', lake.extras]] as const) {
+    const o = new THREE.Mesh(m.build(), mat);
+    o.name = `stadtpark:${name}`;
+    o.receiveShadow = true;
+    track.decor.add(o);
+  }
   const flat = createMasonryMaterial();
   flat.polygonOffset = true;
   flat.polygonOffsetFactor = -1;
@@ -138,7 +147,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   splitInstances(trees, 260);
   splitInstances(wood, 260);
   splitInstances(blobs, 420);
-  lightenMeshes(track.root, { structures: 40, terrain: 40, 'stadtpark:masonry': 34, 'stadtpark:paint': Infinity }, ['terrain', 'structures', 'stadtpark:masonry']);
+  lightenMeshes(track.root, { structures: 40, terrain: 40, 'stadtpark:masonry': 34, 'stadtpark:paint': Infinity, 'stadtpark:bateaux': Infinity }, ['terrain', 'structures', 'stadtpark:masonry']);
   if (fete) {
     track.variant = 'oldtimer';
     track.oldtimer = addOldtimer(track, site);
