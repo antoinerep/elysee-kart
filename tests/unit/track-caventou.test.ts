@@ -215,7 +215,9 @@ describe('Caventou — raccourci et courses', () => {
     for (let i = 0; i < 420 * 120 && !rm.racers.every((r) => r.finished); i++) {
       rm.step(T.FIXED_DT, rm.player.input);
       rm.karts.forEach((k, j) => {
-        still[j] = rm.raceTime > 3 && !rm.racers[j].finished && Math.abs(k.speed) < 2 ? still[j] + T.FIXED_DT : 0;
+        // La cage dorée arrête un kart exprès (Valise, Révolution) : ce n'est pas un blocage du circuit.
+        const held = (k.cageTime ?? 0) > 0;
+        still[j] = rm.raceTime > 3 && !held && !rm.racers[j].finished && Math.abs(k.speed) < 2 ? still[j] + T.FIXED_DT : 0;
         worst = Math.max(worst, still[j]);
       });
     }
