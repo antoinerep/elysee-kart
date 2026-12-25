@@ -46,33 +46,34 @@ describe('circuits construits par étapes', () => {
       expect(diff(want.special, trackPrint(rb.value as TrackData))).toEqual([]);
     }, 240_000);
 
-  it('aucune étape ne pèse lourd dans la construction', async () => {
+  it('aucune étape ne bloque longtemps', async () => {
+    const seen: { e: (typeof cities)[number]; times: number[] }[] = [];
+    /** Une construction de plus : garde le meilleur temps de chaque étape (ramasse-miettes, voisin bruyant). */
+    const measure = ({ e, times }: (typeof seen)[number]): void => {
+      const it = e.steps!();
+      for (let n = 0, done = false; !done; n++) {
+        const t0 = performance.now();
+        done = it.next().done === true;
+        times[n] = Math.min(times[n] ?? Infinity, performance.now() - t0);
+      }
+    };
     for (const e of cities) {
       if (WHOLE.includes(e.meta.id)) continue;
       await e.load();
       e.create!(); // code déjà compilé, textures partagées déjà peintes
-      const longest = (): { part: number; count: number } => {
-        const it = e.steps!();
-        let [total, max, count] = [0, 0, 0];
-        for (let done = false; !done; count++) {
-          const t0 = performance.now();
-          done = it.next().done === true;
-          const ms = performance.now() - t0;
-          total += ms;
-          max = Math.max(max, ms);
-        }
-        return { part: max / total, count };
-      };
-      // la part du total ne dépend pas de la machine ; meilleur de quatre essais, pour un ramasse-miettes ou un voisin bruyant
-      let best = 1;
-      let count = 0;
-      for (let k = 0; k < 4 && best > 0.2; k++) {
-        const r = longest();
-        best = Math.min(best, r.part);
-        count = r.count;
-      }
-      expect(count, `${e.meta.id} : nombre d'étapes`).toBeGreaterThan(20);
-      expect(best, `${e.meta.id} : part de la plus longue étape`).toBeLessThan(0.25);
+      const c = { e, times: [] };
+      for (let k = 0; k < 3; k++) measure(c);
+      expect(c.times, `${e.meta.id} : étapes`).toSatisfy((t: number[]) => t.length > 20);
+      seen.push(c);
+    }
+    // Rapporté à une ville typique, pour ne pas dépendre de la machine. Pas au circuit lui-même : La Chambre et Le Repas se
+    // construisent quatre fois plus vite, leurs étapes sont courtes mais y pèsent un quart.
+    const totals = seen.map((c) => c.times.reduce((a, b) => a + b, 0)).sort((a, b) => a - b);
+    const typical = totals[totals.length >> 1];
+    for (const c of seen) {
+      const share = (): number => Math.max(...c.times) / typical;
+      for (let k = 0; k < 12 && share() >= 0.2; k++) measure(c); // machine chargée : une étape vraiment longue le reste
+      expect(share(), `${c.e.meta.id} : plus longue étape, en part d'une ville typique`).toBeLessThan(0.2);
     }
   }, 240_000);
 });
