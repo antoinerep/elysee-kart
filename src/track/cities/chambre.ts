@@ -20,12 +20,13 @@ import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import type { ShortcutPadSpec } from '../shortcutPads';
 import { installHardShortcut } from '../hardShortcut';
 import { dressHardShortcut } from '../hardShortcutLook';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { buildChambreDecor, type ChambreDecor } from '../props/chambre/decor';
 import { NOEL_ENVIRONMENT, installNoel, type NoelInfo } from '../props/chambre/noel';
 import { CH } from '../props/chambre/kit';
 import { skinTrack } from '../props/chambre/skin';
 import { BOOK_RAMP, BED, CHAMBRE_HARD, CHAMBRE_POINTS, DESK, FLOOR_Z, FLY_FOOT_X, FLY_RESPAWN_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP, NARROW, PILLARS, PILLOW, RUG_TURN_Z, SECRET, SHELF_Y } from '../props/chambre/layout';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('chambre');
 
@@ -131,13 +132,18 @@ export interface ChambreTrack extends BuiltTrack {
   movingObstacles: { position: THREE.Vector3; radius: number; soft?: SoftObstacle }[];
 }
 
-const _v = new THREE.Vector3();
 
-export function createTrack(opts: TrackCreateOptions = {}): ChambreTrack {
-  return createChambreTrack(opts.variant === 'noel');
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<ChambreTrack> {
+  return yield* chambreSteps(opts.variant === 'noel');
 }
 
-export function createChambreTrack(noel = false): ChambreTrack {
+export function createTrack(opts: TrackCreateOptions = {}): ChambreTrack {
+  return runSteps(trackSteps(opts));
+}
+
+export function* chambreSteps(noel = false): Steps<ChambreTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const R = CHAMBRE_ROAD_HALF_WIDTH;
   const W = CHAMBRE_WALL_HALF_WIDTH;
   const pre = new TrackSpline(CHAMBRE_POINTS, R, W, SAMPLES, 1, 0);
@@ -145,6 +151,7 @@ export function createChambreTrack(noel = false): ChambreTrack {
   const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
   const jumpT = tAt(FLY_FOOT_X, FLY_Z);
   const air = (a: AirSpot): { t: number; lateral: number; height: number } => ({ t: jumpT + a.u / Lp, lateral: a.lateral, height: a.y - pre.baseY(jumpT * Lp + a.u) });
+  yield;
 
   const track = buildTrack({
     name: noel ? 'La Chambre — Nuit de Noël' : 'La Chambre',
@@ -177,6 +184,7 @@ export function createChambreTrack(noel = false): ChambreTrack {
     },
     palette: { asphalt: CH.rugRoad, checkerA: CH.black, checkerB: CH.white, padGlow: 0xffb300, padBase: 0x24305e },
   }) as ChambreTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -227,11 +235,12 @@ export function createChambreTrack(noel = false): ChambreTrack {
   const corridor = installShortcutCorridor(track, { path: shortcutPath, entryT, exitT, surface: 'dirt', ...CHAMBRE_SHORTCUT, pads: CHAMBRE_SHORTCUT_PADS });
 
   // ------------------------------------------------------------------ Habillage et décor
-  skinTrack(track, [-141, -111], SAMPLES);
-  const dressed = buildChambreDecor({ track, footS: jumpT * L, landing: CHAMBRE_LANDING, corridor, noel });
+  yield* skinTrack(track, [-141, -111], SAMPLES);
+  const dressed = yield* buildChambreDecor({ track, footS: jumpT * L, landing: CHAMBRE_LANDING, corridor, noel });
   track.addUpdater((dt, time) => dressed.update(dt, time));
+  yield;
 
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: 'right',
@@ -255,4 +264,8 @@ export function createChambreTrack(noel = false): ChambreTrack {
   decor = dressed; // le réveil n'écoute qu'une fois le circuit construit
   track.features = { decor: dressed, jumpT, gap: [sAt(DESK.x1, FLY_Z), sAt(BED.x0, FLY_Z)], corridor, shortcutPath };
   return track;
+}
+
+export function createChambreTrack(noel = false): ChambreTrack {
+  return runSteps(chambreSteps(noel));
 }

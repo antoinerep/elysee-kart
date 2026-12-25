@@ -21,6 +21,7 @@
  *   installShortcutHints(track, [hints]);   // ajoute à root, branche update, remplit shortcuts / touchShortcuts
  */
 import * as THREE from 'three';
+import { runSteps, type Steps } from '../core/steps';
 import type { GroundHit, ShortcutInfo, TrackData, TrackProjection } from '../core/types';
 import { KART_RADIUS } from '../physics/tuning';
 import { appendShortcutPadMeshes, inShortcutPad, resolveShortcutPads, type ResolvedShortcutPad, type ShortcutPadSpec } from './shortcutPads';
@@ -362,10 +363,6 @@ export function carveWalls(
 // ---------------------------------------------------------------------------
 
 const _up = new THREE.Vector3(0, 1, 0);
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _s = new THREE.Vector3();
-const _p = new THREE.Vector3();
 
 /** Échantillonne une polyligne à intervalles d'abscisse réguliers. */
 function resample(pts: THREE.Vector3[], count: number, from = 0, to = 1): THREE.Vector3[] {
@@ -385,6 +382,16 @@ function resample(pts: THREE.Vector3[], count: number, from = 0, to = 1): THREE.
 
 /** Construit les indices visuels d'un raccourci (3 draw calls). */
 export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): ShortcutHints {
+  return runSteps(hintSteps(track, spec));
+}
+
+/** `buildShortcutHints`, par étapes. */
+export function* hintSteps(track: TrackData, spec: ShortcutHintSpec): Steps<ShortcutHints> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _m = new THREE.Matrix4();
+  const _s = new THREE.Vector3();
+  const _q = new THREE.Quaternion();
+  const _p = new THREE.Vector3();
   if (spec.pathPoints.length < 2) throw new Error('buildShortcutHints : pathPoints doit contenir au moins 2 points');
   const themeId = spec.theme ?? 'generic';
   const theme = THEMES[themeId] ?? { name: 'Raccourci', text: spec.hintText ?? 'Raccourci', sub: '?' };
@@ -605,8 +612,10 @@ export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): Sh
     }
   }
 
+  yield;
   const atlas = createAtlas(themeId, text, theme.sub);
   const staticMat = new THREE.MeshToonMaterial({ gradientMap: gradient(), vertexColors: true, map: atlas ?? null });
+  yield;
   const staticMesh = new THREE.Mesh(batch.build(), staticMat);
   staticMesh.name = 'shortcut:static';
   staticMesh.castShadow = false;

@@ -24,6 +24,7 @@ import { inWater } from './citadelle';
 import { friterie } from './details';
 import { LILLE, PropKit } from './kit';
 import type { LilleVille } from './ville';
+import type { Steps } from '../../../core/steps';
 
 /** Recul supplémentaire (m) des façades : la place des étals et des tas. */
 export const BRADERIE_SETBACK = 4.4;
@@ -170,7 +171,7 @@ export function installRoadHeaps(track: BuiltTrack, heaps: RoadHeaps, grip: numb
 }
 
 /** `parkStart`, `parkEnd` : le parc de la Citadelle ; `vauban0`, `vauban1` : le boulevard (abscisses en m). */
-export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: number; bourse: number; cobblesEnd: number; parkStart: number; parkEnd: number; vauban0: number; vauban1: number }, moat: { sIn: number; sOut: number }, bigRamp: number): BraderieInfo {
+export function* addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: number; bourse: number; cobblesEnd: number; parkStart: number; parkEnd: number; vauban0: number; vauban1: number }, moat: { sIn: number; sOut: number }, bigRamp: number): Steps<BraderieInfo> {
   const sp = track.spline;
   const L = track.length;
   const W = track.wallHalfWidth;
@@ -338,6 +339,7 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
     // panneau de la fête et podium du concours, au bord gauche de la ligne droite
     const f = ville.frame(wrap(-5.5), -(W + 3.4));
     taken.push({ x: f.elements[12], z: f.elements[14], r: 5.2 });
+    yield;
     for (const [x, rad, h] of [[-3.2, 2.1, 3.9], [0.4, 2.7, 5.6], [3.7, 1.8, 3]] as const) pile(c, k.c.child(f, x, 0, -0.2), rad, h, Math.round(rad * rad * 46));
     for (const x of [-4.6, 5]) k.c.put(f, k.c.box, x, 4, -1.5, 0.18, 8, 0.18, 0x5e3b22);
     sign(c, f, -5.5, 0.2, 7.5, -1.4, 9.4, 'braderie', 1);
@@ -370,6 +372,7 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
     const q = ville.frame(wrap(s), W + 3.1);
     taken.push({ x: q.elements[12], z: q.elements[14], r: 3 });
   }
+  yield;
 
   // au pied de l'immeuble Art déco et de la Grand'Garde : la bande devant les arcades est étroite
   for (const [i, item] of (['tableaux', 'pile', 'bibelots', 'lampes', 'giant', 'livres', 'vaisselle', 'pile', 'jouets'] as const).entries()) {
@@ -382,17 +385,24 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
   // --- Les rues
   for (const side of [-1, 1] as const) {
     const o = side > 0 ? 0 : 10;
+    yield;
     row(-26, 215, side, STREET, o);
+    yield;
     // cour de la Vieille Bourse : bouquinistes et vieux disques sous les arcades (déjà réservée comme monument)
     for (let i = 0; i < 6; i++) put(i % 3 === 1 ? 'vinyles' : i === 5 ? 'bibelots' : 'livres', at.court - 10.5 + i * 4.2, side * (W + 1.35), 3.7, true);
     row(at.bourse, at.cobblesEnd + 24, side, STREET, o + 6);
+    yield;
     // parc : pas devant les embouchures du raccourci des douves
-    for (const [a, b] of side < 0 ? [[at.parkStart + 20, moat.sIn - 22], [moat.sIn + 45, moat.sOut - 45], [moat.sOut + 22, at.parkEnd]] : [[at.parkStart + 20, at.parkEnd]])
+    for (const [a, b] of side < 0 ? [[at.parkStart + 20, moat.sIn - 22], [moat.sIn + 45, moat.sOut - 45], [moat.sOut + 22, at.parkEnd]] : [[at.parkStart + 20, at.parkEnd]]) {
       row(a, b, side, PARK, o + 1, 3, 5, true);
+      yield;
+    }
     row(at.vauban0, at.vauban1, side, STREET, o + 3, 2.9);
+    yield;
     row(at.vauban1 + 4, L * 0.84, side, STREET, o + 8);
     row(L * 0.84, L - 26, side, STREET, o + 14);
   }
+  yield;
 
   // --- Fanions en travers des rues et guirlande le long des étals
   const flagKits = (s: number): PropKit => chunkAt(s).duo.c;
@@ -407,7 +417,8 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
     if (y === undefined) grounds.set(key, (y = ville.h(x, z)));
     return y;
   };
-  chunks.forEach((c, i) => {
+  for (const [i, c] of chunks.entries()) {
+    yield;
     const core = c.duo.c.build();
     const det = c.duo.d.build();
     if (core.getAttribute('position')) {
@@ -429,6 +440,7 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
       shellsByRange(m);
       track.decor.add(m);
     }
+    yield;
     if (c.crowd.count) {
       const { mesh, update } = c.crowd.build(`lille:braderie:chineurs:${i}`);
       mesh.userData.bankAware = true;
@@ -437,8 +449,9 @@ export function addBraderie(track: BuiltTrack, ville: LilleVille, at: { court: n
       track.decor.add(cullBeyond(mesh, q.x, q.z, VIEW.crowd));
       track.addUpdater((_dt, time) => update(time));
     }
-  });
+  }
   const texts = signs.build();
+  yield;
   texts.userData.bankAware = true;
   info.signs = signs.count;
   track.decor.add(texts, info.heaps.mesh);

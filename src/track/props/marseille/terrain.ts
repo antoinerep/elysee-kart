@@ -15,6 +15,7 @@ import { DirectBatch } from '../londres/kit';
 import type { GroundKind } from '../common/groundDetail';
 import { MRS, inBox, step } from './kit';
 import { AUFFES, CHANNEL, CITY_Y, MARSEILLE, PORT, SEABED_Y, SEA_Y, coastX } from './layout';
+import type { Steps } from '../../../core/steps';
 
 /** Couloir (escalier du Panier) : axe rectiligne, sol interpolé. */
 export interface StairBand {
@@ -150,11 +151,11 @@ export function baseHeight(x: number, z: number): number {
   return CITY_Y + hills * (0.35 + 0.65 * shore) + (shore < 1 ? -1.2 * (1 - shore) : 0);
 }
 
-export function buildMarseilleTerrain(
+export function* buildMarseilleTerrain(
   spline: TrackSpline,
   bridges: ReadonlyArray<readonly [number, number]>,
   stairs: StairBand,
-): MarseilleTerrain {
+): Steps<MarseilleTerrain> {
   const W = spline.wallHalfWidth;
   const L = spline.length;
   const locate = trackLocator(spline);
@@ -279,6 +280,7 @@ export function buildMarseilleTerrain(
       spline.frameAt(s, p, t, rr);
       return new THREE.Vector3(p.x + rr.x * lat, spline.baseY(s) - 0.08, p.z + rr.z * lat);
     };
+    yield;
     for (let i = 0; i < n; i++) batch.quad(at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1), dark, up);
   }
 
@@ -309,6 +311,7 @@ export function buildMarseilleTerrain(
         }),
       );
     }
+    yield;
     const half = VERGE.length;
     for (let i = 0; i < nS; i++) {
       const A = rows[i];
@@ -353,6 +356,7 @@ export function buildMarseilleTerrain(
     const nz = Math.round((GRID.z1 - GRID.z0) / st);
     const H = new Float32Array((nx + 1) * (nz + 1));
     const near = new Uint8Array((nx + 1) * (nz + 1));
+    yield;
     const reach = st * Math.SQRT2;
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
@@ -398,6 +402,7 @@ export function buildMarseilleTerrain(
       v[3].set(x0, H[ids[3]], z1);
       quad(v[0], v[1], v[2], v[3]);
     };
+    yield;
     for (let j = 0; j < nz; j += 8) for (let i = 0; i < nx; i += 8) patchAt(i, j, 8);
   }
 

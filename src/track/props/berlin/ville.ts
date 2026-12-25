@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Skin, type V3 } from '../bruxelles/skin';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
@@ -18,6 +18,7 @@ import { SPREE } from './layout';
 import { beerTable, tub } from './street';
 import { ALT, BERLIN_SKYLINE, FILL, WALLS, berlinAtlas, type TownStyle } from './town';
 import type { FacadeAtlas } from '../common/facadeAtlas';
+import type { Steps } from '../../../core/steps';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Le sol de la ville passe 10 cm sous la chaussée (la physique, elle, ne connaît que la piste). */
@@ -198,10 +199,13 @@ export class BerlinVille {
     return SOL.rue;
   }
 
-  buildGround(waterY: number): void {
+  *buildGround(waterY: number): Steps<void> {
     this.strips();
+    yield;
     this.underlay();
+    yield;
     this.plain();
+    yield;
     this.river(waterY);
   }
 
@@ -592,8 +596,8 @@ export class BerlinVille {
   }
 
   /** Remplit les arrière-plans. À appeler une fois monuments et rangées réservés. */
-  fill(): number {
-    return fillCity(this.blocks, {
+  *fill(): Steps<number> {
+    return yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: () => G,
       rand: this.rand,

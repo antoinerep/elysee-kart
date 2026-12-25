@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { PropKit } from '../hambourg/kit';
 import { Placer, buildOccupancy, meshTriangles, placeAt, type Footprint, type Spot } from '../hambourg/details';
+import type { Steps } from '../../../core/steps';
 
 /** Palette des détails (pastels romains + fonte, travertin). */
 const C = {
@@ -353,7 +354,7 @@ export interface RomeDetails {
 const OLD_TOWN = ['alley', 'alley2', 'alley3', 'alley4', 'alley5', 'trevi', 'trevi3', 'corso', 'navonaE', 'navona', 'navonaN', 'navonaS', 'tevere'];
 const ALLEYS = ['alley', 'alley2', 'alley3', 'alley4', 'alley5', 'corso'];
 
-export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): RomeDetails {
+export function* buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Steps<RomeDetails> {
   const sp = track.spline;
   const L = track.length;
   const W = track.wallHalfWidth;
@@ -368,6 +369,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
     minZ = Math.min(minZ, sp.pz[i]);
     maxZ = Math.max(maxZ, sp.pz[i]);
   }
+  yield;
   const occ = buildOccupancy(track.decor, { x0: minX - 70, x1: maxX + 70, z0: minZ - 70, z1: maxZ + 70 }, 0.35);
   const placer = new Placer(track, occ, 0.5);
   const kit = new PropKit();
@@ -387,6 +389,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       const pos = new THREE.Vector3();
       const scl = new THREE.Vector3();
       const zAx = new THREE.Vector3();
+      yield;
       for (const b of inp.buildings ?? []) {
         pos.set(b.x, b.y, b.z);
         scl.set(b.sx, b.sy, b.sz);
@@ -487,6 +490,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       nasoni++;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- Largo di Torre Argentina (ruines + chats)
   let cats = 0;
@@ -504,6 +508,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       break;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- Terrasses de trattoria
   let terraces = 0;
@@ -557,6 +562,7 @@ export function buildRomeDetails(track: BuiltTrack, inp: RomeDetailsInput): Rome
       }
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- Assemblage
   const staticMesh = new THREE.Mesh(kit.build(), track.materials.structure);

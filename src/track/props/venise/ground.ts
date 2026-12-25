@@ -5,6 +5,7 @@
  * Affichage seulement : le sol de conduite reste celui de la spline.
  */
 import * as THREE from 'three';
+import type { Steps } from '../../../core/steps';
 import { createToonMaterial, type GeometryBatch } from '../../TrackBuilder';
 import type { GroundKind } from '../common/groundDetail';
 
@@ -127,19 +128,21 @@ export interface LandSpec {
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Terre-plein de la ville, margelles et murs de quai. Les margelles vont dans `ground`, les murs dans `walls`. */
-export function buildLand(ground: GeometryBatch, walls: GeometryBatch, o: LandSpec, coping: number, wall: number, weed: number): void {
+export function* landSteps(ground: GeometryBatch, walls: GeometryBatch, o: LandSpec, coping: number, wall: number, weed: number): Steps<void> {
   const [x0, z0, x1, z1] = o.bounds;
   const c = o.cell;
   const nx = Math.round((x1 - x0) / c);
   const nz = Math.round((z1 - z0) / c);
   const F = new Float32Array((nx + 1) * (nz + 1));
-  for (let k = 0; k <= nz; k++)
+  for (let k = 0; k <= nz; k++) {
+    if (k % 24 === 23) yield;
     for (let i = 0; i <= nx; i++) {
       const x = x0 + i * c;
       const z = z0 + k * c;
       const t = o.track(x, z);
       F[k * (nx + 1) + i] = t > o.coast + c * 2 ? -c : Math.min(o.coast - t, t - o.edge, o.water(x, z)) || 1e-4;
     }
+  }
   const at = (i: number, k: number): number => F[k * (nx + 1) + i];
   const V = (x: number, z: number, y = o.y): THREE.Vector3 => new THREE.Vector3(x, y, z);
   const col = new THREE.Color();
@@ -147,6 +150,7 @@ export function buildLand(ground: GeometryBatch, walls: GeometryBatch, o: LandSp
   const full = new Int32Array(nx * nz).fill(-1);
   for (let k = 0; k < nz; k++)
     for (let i = 0; i < nx; i++) if (at(i, k) > 0 && at(i + 1, k) > 0 && at(i, k + 1) > 0 && at(i + 1, k + 1) > 0) full[k * nx + i] = o.color(x0 + (i + 0.5) * c, z0 + (k + 0.5) * c);
+  yield;
   for (let k = 0; k < nz; k++)
     for (let i = 0; i < nx; i++) {
       const h = full[k * nx + i];
@@ -167,7 +171,8 @@ export function buildLand(ground: GeometryBatch, walls: GeometryBatch, o: LandSp
   const white = new THREE.Color(coping);
   const stone = new THREE.Color(wall);
   const green = new THREE.Color(weed);
-  for (let k = 0; k < nz; k++)
+  for (let k = 0; k < nz; k++) {
+    if (k % 48 === 0) yield;
     for (let i = 0; i < nx; i++) {
       const q = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]] as const;
       const f = q.map(([a, b]) => at(a, b));
@@ -210,4 +215,5 @@ export function buildLand(ground: GeometryBatch, walls: GeometryBatch, o: LandSp
       const w = 0.75;
       ground.quad(V(A.x, A.z, o.y + 0.03), V(B.x, B.z, o.y + 0.03), V(B.x - ox * w, B.z - oz * w, o.y + 0.03), V(A.x - ox * w, A.z - oz * w, o.y + 0.03), white, UP);
     }
+  }
 }

@@ -19,6 +19,7 @@ import { Cake } from './dessertCake';
 import { SWEET, macaron, put, rosette } from './dessertDishes';
 import { CART, CHEF, CREAM, MOUSE_LANE, WAITERS } from './dessertSite';
 import { LOOKS, NECK_Y, SHOULDER_Y, cart as cartGeometry, chefArms, chefBody, chefHead, mouse as mouseGeometry, waiter } from './dessertStaff';
+import type { Steps } from '../../../core/steps';
 
 const N = 'repas:dessert:';
 const K = CONVIVE_SCALE;
@@ -184,7 +185,7 @@ export interface DessertInfo {
 const CREW = 3;
 const GAP = 2.3;
 
-export function addDessert(track: BuiltTrack, decor: RepasDecor, cream: Cream): DessertInfo {
+export function* addDessert(track: BuiltTrack, decor: RepasDecor, cream: Cream): Steps<DessertInfo> {
   const mat = createToonMaterial({ vertexColors: true });
   const mesh = (name: string, g: THREE.BufferGeometry): THREE.Mesh => {
     const m = new THREE.Mesh(g, mat);
@@ -201,6 +202,7 @@ export function addDessert(track: BuiltTrack, decor: RepasDecor, cream: Cream): 
     compactMesh(m);
     return m;
   };
+  yield;
 
   const cake = new Cake();
   compactMesh(cake.mesh);
@@ -216,6 +218,7 @@ export function addDessert(track: BuiltTrack, decor: RepasDecor, cream: Cream): 
   const arms = mesh('chef:bras', chefArms());
   arms.position.set(0, SHOULDER_Y, -0.04);
   chef.add(mesh('chef:corps', chefBody()), head, arms);
+  yield;
 
   // Serveurs : deux silhouettes, quatre places chacune
   const waiters = [0, 1].map((k) => many(`serveurs:${k}`, waiter(LOOKS[k], k as 0 | 1), WAITERS.length / 2));
@@ -231,9 +234,11 @@ export function addDessert(track: BuiltTrack, decor: RepasDecor, cream: Cream): 
   const confetti = new FestaConfetti(`${N}confettis`, COTILLONS);
   confetti.mesh.visible = false;
   track.decor.add(cake.mesh, cake.sparks, chef, ...waiters, trolley, mice, loot, rolls, confetti.mesh);
+  yield;
 
   // Le banquet lui-même, allégé en mémoire
   for (const name of ['repasRoom', 'repasProps', 'repasConvives']) compactMesh(track.decor.getObjectByName(name) as THREE.Mesh);
+  yield;
 
   const [M, Q, E, P, S] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3()];
   const place = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, sx: number, sy = sx): void => {

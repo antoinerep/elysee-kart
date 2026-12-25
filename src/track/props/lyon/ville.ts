@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Skin, type V3 } from '../bruxelles/skin';
-import { CityBlocks, fillCity, type BlockStyle } from '../common/cityBlocks';
+import { CityBlocks, fillSteps, type BlockStyle } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { FacadeAtlas } from '../common/facadeAtlas';
 import { Occupancy, type XZ } from '../common/occupancy';
@@ -21,6 +21,7 @@ import type { Traboule } from './surfaces';
 import type { HeightField } from './terrain';
 import { CANUTS, GAUCHE, PRESQU, TILES, TINTS, VIEUX, WALLS, lyonAtlas, type TownStyle } from './town';
 import { PASSERELLE_Z, VIEUX_LYON_KEEP_OUT } from './vieuxLyon';
+import type { Steps } from '../../../core/steps';
 
 export const rect = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
@@ -402,9 +403,10 @@ export class LyonVille {
   }
 
   /** Remplit les quartiers plats restés libres. */
-  fill(reach: number): void {
+  *fill(reach: number): Steps<void> {
     const flat = (): boolean => true;
-    this.filled = fillCity(this.blocks, {
+    yield;
+    this.filled = yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: (x, z) => this.y(x, z),
       districts: [

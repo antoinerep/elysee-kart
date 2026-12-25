@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
 
-export { PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
+export { PropKit, filterSteps, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
 
 /** Palette limitée : nappe, porcelaine, or, argenterie, verre, vin, velours, parquet, boiseries. */
 export const REP = {

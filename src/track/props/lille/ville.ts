@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { GeometryBatch, type BuiltTrack } from '../../TrackBuilder';
 import { boatRoute, type BoatPose } from '../common/boatRoute';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, addPigeons, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
@@ -18,6 +18,7 @@ import {
 import { estaminet, friterie } from './details';
 import { LILLE, PropKit } from './kit';
 import { FILATURE_STYLE, LILLE_SKYLINE, VAUBAN_STYLE, VIEUX_STYLE, lilleAtlas } from './town';
+import type { Steps } from '../../../core/steps';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -270,10 +271,12 @@ export class LilleVille {
     return inner.filter(([x, z]) => z < 100 && x < -150);
   }
 
-  buildGround(): void {
+  *buildGround(): Steps<void> {
     this.strips();
+    yield;
     this.underlay();
     this.plain();
+    yield;
     this.canal();
     for (const { line, half } of PATHS) this.ribbon(smoothLine(line, 6), half, SOL.sable, 0.05);
     this.ribbon(this.towpath(), 1.7, SOL.sable, 0.1);
@@ -455,9 +458,10 @@ export class LilleVille {
   }
 
   /** À appeler une fois maisons, places et monuments réservés. */
-  fill(): number {
+  *fill(): Steps<number> {
     this.farBank();
-    return fillCity(this.blocks, {
+    yield;
+    return yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: () => LAND_Y,
       under: 0,

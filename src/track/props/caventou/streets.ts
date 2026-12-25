@@ -9,6 +9,7 @@ import { FACADE, WALL_HALF_WIDTH, type P2 } from './layout';
 import { buildMaison } from './maison';
 import { facades, LE_FORT_BRICKS, LE_FORT_EAST, LE_FORT_STRIPED, LE_FORT_WEST, lefortSheds, MICHEL_NORTH_EAST, MICHEL_NORTH_WEST, MICHEL_SOUTH_EAST, MICHEL_SOUTH_WEST, oldSetts } from './terraces';
 import { Axis, STREET, type Town } from './town';
+import type { Steps } from '../../../core/steps';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -41,12 +42,17 @@ const redWhite = (i: number): Partial<HouseSpec> => ({
   ivy: false,
 });
 
-export function buildStreets(t: Town): void {
+export function* buildStreets(t: Town): Steps<void> {
   caventou(t);
+  yield;
   abelard(t);
+  yield;
   michelAnge(t);
+  yield;
   berthelot(t);
+  yield;
   leFort(t);
+  yield;
   furniture(t);
 }
 

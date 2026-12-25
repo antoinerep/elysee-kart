@@ -25,6 +25,7 @@ import { COLOSSEUM_A, COLOSSEUM_B } from './heroes';
 import { placeY } from './kit';
 import type { ScooterTraffic } from './scooters';
 import { LAND_Y, type CrowdZone, type RomeVille } from './ville';
+import type { Steps } from '../../../core/steps';
 
 const N = 'rome:antique:';
 const TUNICS = [0xe8804a, 0x4f9ac0, 0xf0c04a, 0x6aa84f, 0xc0504a, 0xf4ead2, 0x9a6ab0, 0x3f9a8c] as const;
@@ -103,7 +104,7 @@ function hideBehind(mesh: THREE.InstancedMesh, cx: number, cz: number, angle: nu
   };
 }
 
-export function addAntique(track: BuiltTrack, site: AntiqueSite): AntiqueInfo {
+export function* addAntique(track: BuiltTrack, site: AntiqueSite): Steps<AntiqueInfo> {
   const { ville, s: S } = site;
   const sp = track.spline;
   const W = track.wallHalfWidth;
@@ -211,6 +212,7 @@ export function addAntique(track: BuiltTrack, site: AntiqueSite): AntiqueInfo {
     cat.scale.setScalar(1.2);
     cat.castShadow = true;
     ville.reserveDisk(m.elements[12], m.elements[14], 2);
+    yield;
     compactMesh(cat);
     add(cat);
   }
@@ -376,6 +378,7 @@ export function addAntique(track: BuiltTrack, site: AntiqueSite): AntiqueInfo {
     for (const p of merchants) sort('tunique', p);
     const clear = [[ville.at(S('via', 0.2) - 3, -(W + 3.4)), 7.5], [ville.at(L - 16, -(W + 1.6)), 4]] as [readonly [number, number], number][];
     for (let s = errand.s0; s <= errand.s1; s += 3) clear.push([ville.at(s, W + 2.3), 2.6]);
+    yield;
     for (const zone of zones) for (const p of ville.crowds[zone].people) {
       if (clear.some(([[x, z], r]) => Math.hypot(p.x - x, p.z - z) < r)) continue; // place nette devant la tortue, le chat et le messager
       const garb = rand() < 0.4 ? 'toge' : 'tunique';
@@ -390,7 +393,9 @@ export function addAntique(track: BuiltTrack, site: AntiqueSite): AntiqueInfo {
     }
     for (const [key, list] of lots) lot(key, list, key.includes('toge') ? 'toge' : 'tunique', 0.4, 150, 12);
   }
+  yield;
   const sky = ville.skyline();
+  yield;
   if (sky) track.decor.add(sky);
 
   // --- 2. Obstacles des ruelles : mêmes corps, autres habits

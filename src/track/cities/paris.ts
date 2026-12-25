@@ -21,13 +21,14 @@ import { buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { weldStrips } from '../props/common/simplify';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { weldSteps } from '../props/common/simplify';
 import { SOL } from '../props/paris/ville';
 import { bakeInstances, cullByRange, splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { DOUANE, installDouane } from '../props/paris/douane';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
+import { runSteps, type Steps } from '../../core/steps';
 
 export { PARIS_PASSAGE, parisPassagePath } from '../props/paris/passage';
 
@@ -89,14 +90,21 @@ export interface ParisTrack extends BuiltTrack {
 
 const _v = new THREE.Vector3();
 
+export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
+  return yield* parisSteps(opts);
+}
+
 export function createTrack(opts?: TrackCreateOptions): TrackData {
-  return createParisTrack(opts);
+  return runSteps(trackSteps(opts));
 }
 
 /** Variante typée (tests). `variant: 'strike'` → Paris un jour de grève (descente barrée, détour). */
-export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
+export function* parisSteps(opts?: TrackCreateOptions): Steps<ParisTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const strike = opts?.variant === 'strike';
   const layout = buildParisLayout(strike);
+  yield;
   // 1re passe : spline seule (sans décor) pour convertir les repères du tracé en t.
   const probe = buildTrack({
     name: 'probe',
@@ -110,6 +118,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
     groundY: GROUND_Y,
     groundSize: 10,
   });
+  yield;
   const gp = resolveGameplay(probe, layout);
   // Virages relevés (auto) : plats sous le pont-tunnel des quais et sur le pont d'Iéna (ouvrages construits à plat).
   const bankFlat: Array<readonly [number, number]> = [];
@@ -152,6 +161,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
       wallTop: PARIS.stoneShade,
     },
   });
+  yield;
 
   const L = track.length;
   // Grève : la rue barrée (axe d'origine de la descente, entre l'entrée et la sortie du détour) reste dégagée.
@@ -170,7 +180,7 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
   };
   // Grève : la rue est au cortège, pas de péage.
   const douane = strike ? undefined : sOf('eiffel', DOUANE.at);
-  const { traffic } = decorateParis({
+  const { traffic } = yield* decorateParis({
     track,
     layout,
     exclusions,
@@ -240,15 +250,19 @@ export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
 
   const withGround = Object.assign(track, { sampleGround, movingObstacles: obstacles, gameplay: gp });
   installButteMedian(withGround, layout);
-  const out: ParisTrack = Object.assign(withGround, { passage: installPassage(withGround, passagePath) });
+  const out: ParisTrack = Object.assign(withGround, { passage: (yield* installPassage(withGround, passagePath)) });
   if (douane !== undefined) installDouane(out, douane);
   if (strike) {
     out.variant = 'strike';
     out.name = 'Paris — Grand Prix de l\u2019Étoile (jour de grève)';
-    out.strike = buildParisStrike(out, buildParisLayout(false), layout);
+    out.strike = yield* buildParisStrike(out, buildParisLayout(false), layout);
   }
-  splitForCulling(out);
+  yield* splitForCulling(out);
   return out;
+}
+
+export function createParisTrack(opts?: TrackCreateOptions): ParisTrack {
+  return runSteps(parisSteps(opts));
 }
 
 /** Distance (m) au-delà de laquelle un quartier de passants (moins de 8 px de haut) n'est plus dessiné. */
@@ -273,22 +287,25 @@ function thinCrowd(m: THREE.InstancedMesh): void {
  * mobilier fondus dans les props, props et passants découpés en secteurs, et gros maillages triés pour ne dessiner que
  * la partie visible (image et zone d'ombre).
  */
-function splitForCulling(track: BuiltTrack): void {
+function* splitForCulling(track: BuiltTrack): Steps<void> {
   const merged: Record<string, number> = { parisProps: 300 };
   const walls = track.root.getObjectByName('structures') as THREE.Mesh | undefined;
-  if (walls) weldStrips(walls.geometry);
+  if (walls) yield* weldSteps(walls.geometry);
   const list: THREE.Mesh[] = [];
   track.root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
   });
   const props = list.find((m) => m.name === 'parisProps');
+  yield;
   const small = ['treesClipped', 'treesRound', 'davioudBenches', 'topiary', 'bouquinistes', 'lamps'];
   if (props) bakeInstances(props, list.filter((m): m is THREE.InstancedMesh => (m as THREE.InstancedMesh).isInstancedMesh && small.includes(m.name)));
+  yield;
   const whole = ['terrain', 'parisVille', 'parisGround', 'structures', 'paris:strike'];
   for (const m of list) {
     if (merged[m.name]) for (const part of splitIntoSectors(m, merged[m.name])) cullByRange(part);
     else if (whole.includes(m.name)) cullByRange(m);
   }
+  yield;
   const people = list.find((m) => m.name === 'passants') as THREE.InstancedMesh | undefined;
   if (people) for (const m of splitInstances(people, 400, 12)) thinCrowd(m);
 }
@@ -298,10 +315,10 @@ function splitForCulling(track: BuiltTrack): void {
  * boost dans le passage, colonnes de fonte (obstacles fixes) à la corde du virage central, indices (tracts
  * dorés, plaque de rue, brèche) et `track.shortcuts` (minimap, pièces, bots).
  */
-function installPassage(
+function* installPassage(
   track: BuiltTrack & { movingObstacles: { position: THREE.Vector3; radius: number }[] },
   path: THREE.Vector3[],
-): ParisPassage {
+): Steps<ParisPassage> {
   const S = PARIS_PASSAGE;
   let length = 0;
   for (let i = 1; i < path.length; i++) length += path[i].distanceTo(path[i - 1]);
@@ -341,8 +358,9 @@ function installPassage(
   // Colonnes de fonte : obstacles fixes (même collision que la circulation de l'Étoile).
   const pillars = passagePillars(path).map((p) => ({ position: p, radius: S.pillarRadius }));
   for (const pl of pillars) track.movingObstacles.push(pl);
+  yield;
 
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: 'left',

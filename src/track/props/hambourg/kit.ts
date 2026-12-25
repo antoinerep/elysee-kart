@@ -9,6 +9,7 @@
  * et `Rect` sont génériques et seraient utiles aux autres villes.
  */
 import * as THREE from 'three';
+import type { Steps } from '../../../core/steps';
 import { GeometryBatch } from '../../TrackBuilder';
 
 /** Rectangle aligné sur les axes, dans le plan XZ. */
@@ -170,11 +171,11 @@ export function yawOf(dx: number, dz: number): number {
  * Attributs conservés : tous (position, normal, color…). Utilisé pour découper le talus
  * sous les ponts et les murs aux ouvertures.
  */
-export function filterTriangles(
+export function* filterSteps(
   geo: THREE.BufferGeometry,
   keep: (cx: number, cy: number, cz: number, area: number) => boolean,
-): number {
-  if (geo.index) throw new Error('filterTriangles : géométrie indexée non supportée');
+): Steps<number> {
+  if (geo.index) throw new Error('filterSteps : géométrie indexée non supportée');
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   const triCount = pos.count / 3;
   const keepIdx: number[] = [];
@@ -182,6 +183,7 @@ export function filterTriangles(
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
   for (let t = 0; t < triCount; t++) {
+    if (t % 8192 === 8191) yield;
     a.fromBufferAttribute(pos, t * 3);
     b.fromBufferAttribute(pos, t * 3 + 1);
     c.fromBufferAttribute(pos, t * 3 + 2);
@@ -190,6 +192,7 @@ export function filterTriangles(
   }
   const removed = triCount - keepIdx.length;
   if (removed === 0) return 0;
+  yield;
   for (const name of Object.keys(geo.attributes)) {
     const attr = geo.getAttribute(name) as THREE.BufferAttribute;
     const size = attr.itemSize;

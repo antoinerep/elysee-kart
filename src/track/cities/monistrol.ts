@@ -51,7 +51,8 @@ import { addTerrain, createTerrainHeight } from '../props/monistrol/terrain';
 import { STREAM_SHORTCUT, computeStream, monistrolStreamPath } from '../props/monistrol/stream';
 import { PAL, PRIM, put } from '../props/monistrol/shared';
 import { addConscrits, prepareConscrits, CONSCRITS_ENVIRONMENT, CONSCRITS_SETBACK, type ConscritsInfo } from '../props/monistrol/conscrits';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { runSteps, type Steps } from '../../core/steps';
 
 export * from '../props/monistrol/layout';
 export { STREAM_SHORTCUT, monistrolStreamPath } from '../props/monistrol/stream';
@@ -149,7 +150,7 @@ function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
   for (let i = pos.count - count * 8 * 6; i < pos.count; i++) pos.setY(i, pos.getY(i) + dy);
 }
 
-export function createTrack(opts?: TrackCreateOptions): TrackData {
+export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   const fete = opts?.variant === 'conscrits';
   const track: MonistrolTrack = buildTrack({
     name: fete ? 'Monistrol-sur-Loire — Fête des conscrits' : 'Monistrol-sur-Loire — Sentiers du Bilhard',
@@ -187,6 +188,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
       rampSide: 0x6e625f,
     },
   });
+  yield;
 
   const lay = resolveLayout(track.spline);
   track.sampleGround = wrapSampleGround(track, lay);
@@ -228,14 +230,18 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
 
   const route = fete ? prepareConscrits(ctx) : null; // réserve le chemin des chars roulants
 
-  addTerrain(ctx);
+  yield* addTerrain(ctx);
   addFlightZone(ctx);
+  yield;
   addGroundOverlay(ctx);
+  yield;
   addChateau(ctx);
   addMonistrolDetails(ctx); // avant la ville et la campagne : ses zones passent dans ctx.keepOut
+  yield;
   addTown(ctx);
+  yield;
   addGorge(ctx);
-  addCountryside(ctx);
+  yield* addCountryside(ctx);
 
   const propsMesh = new THREE.Mesh(ctx.props.build(), track.materials.structure);
   propsMesh.name = 'props';
@@ -257,7 +263,8 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
     pads: STREAM_SHORTCUT.pads.map((p) => ({ ...p })),
   });
   liftShortcutPads(track, corridor.pads.length, STREAM_SHORTCUT.padLift);
-  const hints = buildShortcutHints(track, {
+  yield;
+  const hints = yield* hintSteps(track, {
     entryT: STREAM_SHORTCUT.sIn / L,
     exitT: STREAM_SHORTCUT.sOut / L,
     side: 'left',
@@ -271,9 +278,13 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   installShortcutHints(track, [hints]);
   if (route) {
     track.variant = 'conscrits';
-    track.conscrits = addConscrits(ctx, route); // découpe et compacte aussi le reste du circuit
+    track.conscrits = yield* addConscrits(ctx, route); // découpe et compacte aussi le reste du circuit
     return track;
   }
-  lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28 }, ['terrain', 'structures', 'relief']);
+  yield* lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28 }, ['terrain', 'structures', 'relief']);
   return track;
+}
+
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  return runSteps(trackSteps(opts));
 }

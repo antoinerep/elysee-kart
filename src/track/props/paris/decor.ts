@@ -14,12 +14,12 @@ import {
   carGeometry,
   lampGeometry,
 } from './instances';
-import { createGroundDetail, dropUndersides, keepTriangles, trackCoords, type GroundKind } from '../common/groundDetail';
+import { createGroundDetail, dropUndersides, keepTriangles, coordSteps, type GroundKind } from '../common/groundDetail';
 import { addPigeons } from '../common/crowd';
 import { topiary, treeClipped, treeRound } from '../common/trees';
 import { ParisVille, SOL } from './ville';
 import { VILLAGE_STYLE } from './town';
-import { weldStrips } from '../common/simplify';
+import { weldSteps } from '../common/simplify';
 import { ParisLife, addEasel, addScooters, addSentryBox, addStairs, addVineyard, addWindmill } from './vie';
 import {
   addAgencyPanelFrame,
@@ -53,6 +53,7 @@ import {
   buildBateauMouche,
   davioudBenchGeometry,
 } from './street';
+import type { Steps } from '../../../core/steps';
 
 /** Contexte de placement : abscisses curvilignes de la spline pour les repères du tracé. */
 export interface ParisPlacement {
@@ -130,7 +131,11 @@ function setInstance(mesh: THREE.InstancedMesh, i: number, x: number, y: number,
   mesh.setMatrixAt(i, _m);
 }
 
-export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMesh } {
+export function* decorateParis(ctx: ParisPlacement): Steps<{ traffic: THREE.InstancedMesh }> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _p = new THREE.Vector3();
+  const _t = new THREE.Vector3();
+  const _r = new THREE.Vector3();
   const { track, layout } = ctx;
   const spline = track.spline;
   const L = track.length;
@@ -151,8 +156,10 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
 
   /** La position (x, z) est-elle hors de toute route (marge en m au-delà des murs) ? */
   const clear = (x: number, z: number, margin: number): boolean => Math.abs(spline.lateralOf(x, z)) >= W + margin;
+  yield;
 
   const ville = new ParisVille(track, layout, SEINE_PATH, SEINE_HALF_WIDTH, rand);
+  yield;
   const { occ, blocks } = ville;
   ville.markWater();
   /** Le long de la Seine, un trottoir déborderait sur l'eau : pas d'esplanade à moins de `m` m du fleuve. */
@@ -394,6 +401,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     kit.put(ground, frameAt(etoile.x, 0, etoile.z), kit.cyl12, 0, (etoileY + 0.15 + groundY) / 2, 0, 30, etoileY + 0.15 - groundY, 30, PARIS.stoneShade);
     kit.put(ground, frameAt(etoile.x, etoileY + 0.16, etoile.z), kit.cyl12, 0, 0, 0, 27, 0.04, 27, PARIS.lawn);
     exclusions.push({ x: etoile.x, z: etoile.z, r: 70 });
+    yield;
     // Arc : grande voûte dans l'axe des Champs-Élysées (axe x du monde)
     const arcHigh = buildArcHigh(kit).build();
     const arcLow = buildArcLow(kit).build();
@@ -492,6 +500,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     addChampDeMars(_p.x, _p.z + W + 0.5);
     track.spline.frameAt(sE, _p, _t, _r);
     exclusions.push({ x: _p.x + _r.x * 40, z: _p.z + _r.z * 40, r: 50 });
+    yield;
     const eg = buildEiffelGeometry(kit);
     const mat = track.materials.structure;
     const latticeMat = eiffelLatticeMaterial();
@@ -589,8 +598,10 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       [ix1 + 60, c.z - 53, ix1 + 78, c.z + 53],
     ])
       kit.put(ground, frameAt((x0 + x1) / 2, 0, (z0 + z1) / 2), kit.box, 0, (y - 0.12 + groundY - 1) / 2, 0, x1 - x0, islandH - 0.07, z1 - z0, PARIS.pave);
+    yield;
     // la cathédrale (héros : détail + contour + vitraux de près, coque simple de loin)
     const nd = buildNotreDame(kit);
+    yield;
     const lod = new THREE.LOD();
     lod.name = 'notreDame';
     const hi = new THREE.Group();
@@ -622,6 +633,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       treeSpots.push([ix1 + 6 + dx, y, c.z + dz, 0.85, 1]);
     for (let k = 0; k < 6; k++) for (const dz of [-28, 28]) treeSpots.push([ix0 + 30 + k * 13, y, c.z + dz, 0.8, 1]);
   }
+  yield;
 
   // -------------------------------------------------------------------------
   // 8. Louvre : cour Napoléon (pyramides, bassins), palais à pavillons, guichets (cf. louvre.ts)
@@ -673,6 +685,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const gy = (x: number, z: number): number => ville.field.height(x, z) - 0.1;
       addVineyard(props, kit, h.x - 18, h.z + 47, h.x + 44, h.z + 62, gy, ok);
       occ.markPolygon([[h.x - 20, h.z + 44], [h.x + 46, h.z + 44], [h.x + 46, h.z + 64], [h.x - 20, h.z + 64]]);
+      yield;
       const wx = h.x - 38;
       const wz = h.z + 38;
       addWindmill(kit, props, frameAt(wx, gy(wx, wz), wz, 1.2));
@@ -724,6 +737,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const v = new THREE.Vector3(x, 0, z).applyMatrix4(pal);
       return [v.x, v.z];
     };
+    yield;
     const py = pal.elements[13];
     addElysee(kit, props, pal, (x0, z0, x1, z1, y0, y1, bay) => blocks.panel(local(x0, z0), local(x1, z1), py + y0, py + y1, 'palais', 0xffffff, bay));
     for (const sx of [-1, 1]) {
@@ -938,6 +952,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const m = trackFrame(track, S(name, off), lat, 'facing', -0.03);
       if (clear(m.elements[12], m.elements[14], 1)) addScooters(kit, props, m, 3, rand);
     }
+    yield;
     const c = life.crowd.build('passants');
     track.decor.add(c.mesh);
     track.addUpdater((_dt, time) => c.update(time));
@@ -958,6 +973,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       }
     }
   }
+  yield;
 
   // Trottoirs partout où aucun quartier n'en a posé, quais, îlots de remplissage et sol de la ville
   for (const side of [-1, 1] as const)
@@ -970,11 +986,14 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const palace = side > 0 && Math.abs(spline.wrapDelta(sm - ctx.s('elysee', 52))) < 33;
       sidewalk(i * APRON, (i + 1) * APRON, side, loop ? 8 : palace ? 2 : 12, SOL.trottoir, 0.05);
     }
+  yield;
   ville.quays(ground, props, SEINE_Y);
-  ville.fill();
+  yield* ville.fill();
   // la nappe de la ville suit la montée voisine : elle passerait au-dessus de la cour du Louvre
   ville.ground(ground, (x, z) => x > 36 && x < 160 && z > 172 && z < 250);
+  yield;
   const sky = ville.skyline();
+  yield;
   if (sky) track.decor.add(sky);
 
   // -------------------------------------------------------------------------
@@ -990,7 +1009,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
   };
   const groundGeo = ground.build();
   dropUndersides(groundGeo, () => Infinity);
-  weldStrips(groundGeo, 40);
+  yield* weldSteps(groundGeo, 40);
   const groundMesh = add(groundGeo, track.materials.terrain, 'parisGround', false);
   {
     // Sols texturés : la route de TrackBuilder et les esplanades reçoivent bitume, pavés, dalles et gravier.
@@ -1002,13 +1021,15 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
     const cobLen = wrap(ctx.s('crest', 0) - sCobA);
     const isCob = (s: number): boolean => wrap(s - sCobA) < cobLen;
+    yield;
     // une seule projection par triangle : tri des talus, pelouses restantes, pavés de Montmartre
-    const coords = trackCoords(terrain.geometry, spline);
+    const coords = yield* coordSteps(terrain.geometry, spline);
     const keep: number[] = [];
     const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
     const cc = new THREE.Color();
     const lawn = C(PARIS.lawn);
     const sett = C(0xa79d8d);
+    yield;
     for (let k = 0; k < coords.lat.length; k++) {
       const a = Math.abs(coords.lat[k]);
       const bank = cc.fromBufferAttribute(col, k * 3).getHex() === SOL.talus;
@@ -1017,10 +1038,13 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
       const c = bank ? lawn : a < R - 1.2 && isCob(coords.s[k]) ? sett : null;
       if (c) for (let v = 0; v < 3; v++) col.setXYZ(k * 3 + v, c.r, c.g, c.b);
     }
+    yield;
     keepTriangles(terrain.geometry, keep);
-    weldStrips(terrain.geometry);
+    yield* weldSteps(terrain.geometry);
+    yield;
     det.applyTrack(terrain, spline, (s) => (isCob(s) ? 'sett' : 'asphalt'), () => 'slab', 1.2, PARIS.lawn);
   }
+  yield;
   {
     const town = blocks.build('parisVille');
     town.receiveShadow = false;
@@ -1058,6 +1082,7 @@ export function decorateParis(ctx: ParisPlacement): { traffic: THREE.InstancedMe
     track.decor.add(m);
     return m;
   };
+  yield;
   {
     // Îlots haussmanniens : 3 InstancedMesh (façade A, façade B, angle) sur un matériau à atlas commun.
     const fMat = facadeMaterial();

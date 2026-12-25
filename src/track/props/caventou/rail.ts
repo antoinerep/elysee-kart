@@ -6,11 +6,12 @@
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { carveAlong, openBarrier, wallLine } from './crossings';
+import { carveAlong, openBarrier, wallSteps } from './crossings';
 import type { Murals } from './fresque';
 import { Face, PAL, UP, type Mass, type Skin } from './kit';
 import { GAUGE, LINE, RAIL, RAIL_FENCE, tAt, TRAIN_LAT, WALL_HALF_WIDTH, type P2 } from './layout';
 import { STREET, type Town } from './town';
+import type { Steps } from '../../../core/steps';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const R = STREET.rail;
@@ -57,11 +58,13 @@ export function rideOf(t: Town): Ride {
   return { s0, s1, east: far(i0, -1), west: far(i1, 1) };
 }
 
-export function buildRail(t: Town, track: BuiltTrack, art: Murals): { ride: Ride; lamps: THREE.Mesh } {
+export function* buildRail(t: Town, track: BuiltTrack, art: Murals): Steps<{ ride: Ride; lamps: THREE.Mesh }> {
   const ride = rideOf(t);
-  t.mass.keep(() => line(t, ride));
-  ends(t, track, ride);
+  yield* t.mass.keepSteps(line(t, ride));
+  yield* ends(t, track, ride);
+  yield;
   embankment(t);
+  yield;
   glasshouses(t);
   site(t, art);
   const lamps = signals(t, ride);
@@ -79,7 +82,7 @@ const RUST = 0x7a5a48;
  * La ligne, d'un bout à l'autre : ballast, traverses et deux files de rails par voie. Voie sud : sous la piste, tout est au
  * ras du sol (aucune secousse) ; hors de la piste, les mêmes rails continuent, en relief. Voie nord : en service.
  */
-function line(t: Town, ride: Ride): void {
+function* line(t: Town, ride: Ride): Steps<void> {
   const m = t.mass;
   const P = (s: number, lat: number, y: number): THREE.Vector3 => V(...at3(LINE.at(Math.min(Math.max(s, 0), LINE.length), lat), y));
   const quad = (to: Mass, a: number, b: number, l0: number, l1: number, y0: number, y1: number, c: number, skin: Skin = 'none'): void => to.poly([P(a, l0, y0), P(b, l0, y0), P(b, l1, y1), P(a, l1, y1)], c, UP, skin);
@@ -97,7 +100,9 @@ function line(t: Town, ride: Ride): void {
     const c = (k + 0.5) * STEP;
     return c > ride.s0 && c < ride.s1 ? 'ride' : [-3, 0, 3].some((l) => [-0.7, 0.7].some((d) => t.toTrack(...LINE.at(c + d, l)) < WALL_HALF_WIDTH - 0.5)) ? 'cross' : 'open';
   });
+  yield;
   for (let k = 0; k < n; k++) {
+    if (k % 48 === 47) yield;
     const [a, b] = [k * STEP, (k + 1) * STEP];
     const c = (a + b) / 2;
     // --- voie nord, en service
@@ -161,10 +166,10 @@ function line(t: Town, ride: Ride): void {
 }
 
 /** Bouts de la voie des karts : le mur bas s'ouvre sur les rails, une barrière et un heurtoir fleuri ferment le passage. */
-function ends(t: Town, track: BuiltTrack, ride: Ride): void {
+function* ends(t: Town, track: BuiltTrack, ride: Ride): Steps<void> {
   const m = t.mass;
   for (const [near, dir] of [[ride.s0, -1], [ride.s1, 1]] as const) {
-    const runs = wallLine(t, (x, z) => {
+    const runs = yield* wallSteps(t, (x, z) => {
       const [s, lat] = LINE.of(x, z);
       return Math.abs(lat) < 3.6 && Math.abs(s - near) < 45 && (s - near) * dir > 0;
     });

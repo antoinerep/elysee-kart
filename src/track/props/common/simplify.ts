@@ -5,8 +5,14 @@
  * À appeler avant `createGroundDetail().applyTrack` (qui calcule ses coordonnées aux sommets) et avant la découpe.
  */
 import * as THREE from 'three';
+import { runSteps, type Steps } from '../../../core/steps';
 
 export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003): void {
+  runSteps(weldSteps(geo, maxLen, eps));
+}
+
+/** `weldStrips`, par étapes : la géométrie n'est modifiée qu'à la dernière. */
+export function* weldSteps(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003): Steps<void> {
   const names = Object.keys(geo.attributes);
   const P = geo.getAttribute('position').array as Float32Array;
   const N = geo.getAttribute('normal').array as Float32Array;
@@ -48,12 +54,14 @@ export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003):
     }
     out.push(i, i + 1, i + 2);
   }
+  yield;
   // arête orientée → quad et côté : la voisine d'un quad porte la même arête en sens inverse
   const edges = new Map<number, number>();
   const keys = quads.map((q) => q.map(key));
   quads.forEach((_, k) => {
     for (let e = 0; e < 4; e++) edges.set(edge(keys[k][e], keys[k][(e + 1) % 4]), k * 4 + e);
   });
+  yield;
   const alike = (a: number, b: number): boolean =>
     Math.abs(K[a * 3] - K[b * 3]) + Math.abs(K[a * 3 + 1] - K[b * 3 + 1]) + Math.abs(K[a * 3 + 2] - K[b * 3 + 2]) < 1e-3 &&
     N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2] > 0.9995;
@@ -124,6 +132,7 @@ export function weldStrips(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003):
     }
     out.push(q[0], q[1], q[2], q[0], q[2], q[3]);
   }
+  yield;
   for (const name of names) {
     const src = geo.getAttribute(name) as THREE.BufferAttribute;
     const s = src.itemSize;

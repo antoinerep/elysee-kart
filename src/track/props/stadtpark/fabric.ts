@@ -8,6 +8,7 @@ import { WHITE } from './kit';
 import type { P2 } from './layout';
 import { BLOCKS, EXTRA, PATHS, ROADS } from './survey';
 import { V, type Site } from './site';
+import type { Steps } from '../../../core/steps';
 
 const pairs = (a: readonly number[], from: number): P2[] => Array.from({ length: (a.length - from) / 2 }, (_, i) => [a[from + i * 2], a[from + i * 2 + 1]] as const);
 export const ROAD_LINES: readonly { half: number; line: P2[] }[] = ROADS.map((r) => ({ half: r[0], line: pairs(r, 1) }));
@@ -52,7 +53,7 @@ function ribbon(t: Site, line: readonly P2[], half: number, y: number, color: nu
   }
 }
 
-export function buildFabric(t: Site): void {
+export function* buildFabric(t: Site): Steps<void> {
   for (const { half, line } of ROAD_LINES) {
     ribbon(t, line, half + 2.6, 0.0, 0x9a948a, 'chevron');
     ribbon(t, line, half, 0.02, 0x676a6e, 'rough');
@@ -75,7 +76,9 @@ export function buildFabric(t: Site): void {
     }
   }
   for (const line of PATH_LINES) ribbon(t, line, 1.3, 0.025, 0xa98f7a, 'rough');
+  yield;
   [...BLOCKS, ...EXTRA].forEach((b, i) => extrude(t, b, i));
+  yield;
 }
 
 /** Murs relevés sur les vues aériennes, dans l'ordre des dizaines : blanc, crème, grège, brique rouge, brique brune, ocre, gris sombre. */

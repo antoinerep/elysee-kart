@@ -9,20 +9,23 @@ import * as THREE from 'three';
 import { GeometryBatch } from '../../TrackBuilder';
 import { CHATEAU_NOTCH, MONISTROL_ZONES, TERRAIN_PROFILE, WALL_HALF_WIDTH, inRange } from './layout';
 import { PAL, PRIM, isKeptOut, type DecorCtx, type TreeSpot } from './shared';
+import type { Steps } from '../../../core/steps';
 
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
 
-export function addCountryside(ctx: DecorCtx): void {
+export function* addCountryside(ctx: DecorCtx): Steps<void> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _m = new THREE.Matrix4();
+  const _p = new THREE.Vector3();
+  const _q = new THREE.Quaternion();
+  const _e = new THREE.Euler();
+  const _s = new THREE.Vector3();
   const { props, spline, track, rand, L } = ctx;
   const W = WALL_HALF_WIDTH;
   const P = new THREE.Vector3();
   const T = new THREE.Vector3();
   const R = new THREE.Vector3();
   const id = new THREE.Matrix4();
+  yield;
   const H = ctx.height;
 
   // --- Murets de pierre sèche des prés et du sous-bois (tronçons de 3 m qui suivent la pente)
@@ -51,8 +54,10 @@ export function addCountryside(ctx: DecorCtx): void {
   const trees: TreeSpot[] = ctx.trees;
   {
     const tmp = new THREE.Vector3();
+    yield;
     const G = TERRAIN_PROFILE.gorge;
     for (let attempt = 0; attempt < 12000 && trees.length < 420; attempt++) {
+      if (attempt % 1024 === 1023) yield;
       const x = -360 + rand() * 820;
       const z = -580 + rand() * 740;
       const pr = track.project(tmp.set(x, 0, z));

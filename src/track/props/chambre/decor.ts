@@ -16,6 +16,7 @@ import { buildNoel, nightWalls, type NoelInfo } from './noel';
 import { PanelKit } from './panels';
 import { FLOOR_Y, buildRoom } from './room';
 import { ball, bookStack, buildBedToys, buildDeskToys, buildFloorToys, pencil } from './toys';
+import type { Steps } from '../../../core/steps';
 
 export interface ChambreDecorSpec {
   track: BuiltTrack;
@@ -374,12 +375,13 @@ function mobile(): THREE.Mesh {
   return mesh;
 }
 
-export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
+export function* buildChambreDecor(spec: ChambreDecorSpec): Steps<ChambreDecor> {
   const { track } = spec;
   const flat = new PropKit();
   const noel = spec.noel === true;
   const lit = noel ? new PropKit() : flat;
   const room = buildRoom(flat, lit, noel);
+  yield;
   const toys = new PropKit();
   const glow = new PropKit();
   const glass = new PropKit();
@@ -387,7 +389,9 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   const panels = new PanelKit();
 
   buildFloorToys(toys, small, panels, noel);
+  yield;
   buildDeskToys(toys, small, panels);
+  yield;
   buildBedToys(toys, small, panels);
   ruler(toys, panels, track);
   pillars(toys);
@@ -396,6 +400,7 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   shelfBooks(toys, bookM, bookC);
   flight(toys, glow, spec);
   urn(toys, glass, panels);
+  yield;
   const dust: Array<readonly [number, number, number, number, boolean]> = [];
   const lint: typeof dust = [];
   secret(toys, glow, panels, lint, spec.corridor);
@@ -439,8 +444,10 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   // Tablette du réveil
   toys.box(192, 54.2, FLY_Z + 8, 15, 1.8, 52, CH.frame);
   for (const z of [-12, 28]) toys.beam(V(199, 46, FLY_Z + z), V(187, 54, FLY_Z + z), 1.4, CH.frameShade);
+  yield;
 
   const fete = noel ? buildNoel({ track, toys, glow: lit, glass }) : undefined;
+  yield;
 
   // ── Maillages
   const group = track.decor;
@@ -456,6 +463,7 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   const toon = createToonMaterial({ vertexColors: true });
   add(room.build(), toon, 'chambreRoom', false);
   const toysMesh = add(toys.build(), createToonMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'chambreToys', true);
+  yield;
   group.add(panels.build());
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   add(glow.build(), glowMat, 'chambreGlow', false);
@@ -463,6 +471,7 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   if (noel) {
     nightWalls(walls);
     walls = mergeGeometries([walls, lit.build()]);
+    yield;
     compactMesh(toysMesh);
   }
   add(walls, glowMat, 'chambreWalls', false).receiveShadow = false;
@@ -516,6 +525,7 @@ export function buildChambreDecor(spec: ChambreDecorSpec): ChambreDecor {
   fluff.userData.bankAware = true;
   fluff.computeBoundingSphere();
   group.add(fluff);
+  yield;
 
   // Réveil sur sa tablette, mur est, dans l'axe du vol
   const ck = clock();

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { BuiltTrack, GeometryBatch } from '../../TrackBuilder';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
@@ -16,6 +16,7 @@ import { placeY } from './kit';
 import { flowerBalcony, linen, pergola, windowBox } from './street';
 import { ANTIQUE_SKYLINE, antiqueAtlas } from './antiqueTown';
 import { BORGO, CENTRO, COLLI, LUNGO, RIONE, ROME_SKYLINE, WALLS, romeAtlas, type TownStyle } from './town';
+import type { Steps } from '../../../core/steps';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Niveau du sol de la ville, juste sous la chaussée (la physique, elle, ne connaît que la piste). */
@@ -179,10 +180,12 @@ export class RomeVille {
     return SOL.rue;
   }
 
-  buildGround(water: GeometryBatch): void {
+  *buildGround(water: GeometryBatch): Steps<void> {
     this.strips();
+    yield;
     this.underlay();
     this.plain();
+    yield;
     this.river(water);
   }
 
@@ -476,10 +479,11 @@ export class RomeVille {
   }
 
   /** Remplit les quartiers. À appeler une fois monuments et rangées réservés. */
-  fill(basilicaZ: number): number {
+  *fill(basilicaZ: number): Steps<number> {
     if (!this.antique) this.farBank(basilicaZ);
-    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 6): Parameters<typeof fillCity>[1]['districts'][number] => ({ test, style: this.style(style), cell, street, height: style.h });
-    return fillCity(this.blocks, {
+    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 6): Parameters<typeof fillSteps>[1]['districts'][number] => ({ test, style: this.style(style), cell, street, height: style.h });
+    yield;
+    return yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: () => LAND_Y,
       under: 0,

@@ -1,10 +1,16 @@
 /**
- * Écran du circuit, hors ligne : quand construire d'avance la ville choisie. La construction bloque la page (1 à 2 s sur un
- * téléphone lent) : elle attend que le joueur ne touche plus à rien, et ne se fait qu'une fois par choix.
+ * Écran du circuit, hors ligne : quand construire d'avance la ville choisie. Par petites étapes, une ou deux par image : le menu
+ * répond toujours. Elle s'arrête tant que le joueur agit, reprend ensuite, et ne se fait qu'une fois par choix.
  */
 
 /** Délai sans action avant de construire d'avance (s), au salon en ligne comme sur l'écran du circuit. */
-export const AHEAD_IDLE_S = 1.5;
+export const AHEAD_IDLE_S = 0.6;
+
+/** Temps de construction par image (ms) : au-delà, la main est rendue après l'étape en cours (docs/PERF.md : la plus longue). */
+export const AHEAD_FRAME_MS = 12;
+
+/** Même chose derrière l'écran de chargement, où seule la barre bouge. */
+export const LOADING_FRAME_MS = 60;
 
 export interface AheadView {
   /** Écran de menu affiché. */
@@ -13,7 +19,7 @@ export interface AheadView {
   idle: number;
   /** Panneau ouvert, ou départ en cours. */
   busy: boolean;
-  /** Circuit choisi, variante comprise ; null : aucun (« Surprise », circuit indisponible, code pas encore téléchargé). */
+  /** Circuit choisi, variante comprise ; null : aucun (« Surprise », circuit indisponible, code pas encore téléchargé, ville d'un seul bloc). */
   choice: () => string | null;
   /** Déjà en mémoire. */
   built: (key: string) => boolean;

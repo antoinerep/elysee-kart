@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Skin, type V3 } from '../bruxelles/skin';
 import { beerTable, tub } from '../berlin/street';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode, type CrowdUmbrellas } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
@@ -17,6 +17,7 @@ import { DirectBatch, type PropKit } from '../londres/kit';
 import { awning, ledge } from '../londres/street';
 import { inRect, placeY, type Rect } from './kit';
 import { COPPER, FILL, HAMBOURG_SKYLINE, KAUF, WALLS, hambourgAtlas, type TownStyle } from './town';
+import type { Steps } from '../../../core/steps';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export const LAND_DROP = 0.1;
@@ -165,9 +166,14 @@ export class HambourgVille {
     this.skin = new Skin(atlas);
     const crowd = (): Crowd => new Crowd(rand, undefined, umbrellas);
     this.crowds = { kai: crowd(), speicher: crowd(), markt: crowd(), hafen: crowd(), kiez: crowd() };
-    this.occ.markTrack(sp, 2);
+  }
+
+  /** Emprise de la piste, des places et de l'eau : à appeler juste après la construction, avant tout bâtiment. */
+  *markGround(): Steps<void> {
+    this.occ.markTrack(this.track.spline, 2);
+    yield;
     for (const { r } of OPEN) this.occ.markPolygon(rect(r.x0, r.z0, r.x1, r.z1));
-    for (const w of water) {
+    for (const w of this.water) {
       this.occ.markPolygon(rect(w.x0, w.z0, w.x1, w.z1));
       this.solid.markPolygon(rect(w.x0 - 0.9, w.z0 - 0.9, w.x1 + 0.9, w.z1 + 0.9));
     }
@@ -233,8 +239,9 @@ export class HambourgVille {
   }
 
   /** `deck` : abscisses du tablier mobile, sous lequel on voit le canal. */
-  buildGround(deck: readonly [number, number]): void {
+  *buildGround(deck: readonly [number, number]): Steps<void> {
     this.strips();
+    yield;
     this.underlay(deck);
     this.plain();
     this.basins();
@@ -712,9 +719,9 @@ export class HambourgVille {
   }
 
   /** Remplit les arrière-plans. À appeler une fois monuments et rangées réservés. */
-  fill(): number {
+  *fill(): Steps<number> {
     const under = { under: 0 };
-    const n = fillCity(this.blocks, {
+    const n = yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: () => G,
       rand: this.rand,

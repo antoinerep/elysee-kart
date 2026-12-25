@@ -24,6 +24,7 @@ import type { Traboule } from './surfaces';
 import type { HeightField } from './terrain';
 import { CANUTS, COLLINE, GAUCHE, PRESQU, VIEUX, type TownStyle } from './town';
 import { LyonVille, rect, type CrowdZone, type TreeKind, type TreeSpot } from './ville';
+import type { Steps } from '../../../core/steps';
 
 const PI = Math.PI;
 const CLOTHS = [0xc8202f, 0xc8202f, 0x2f5fa0, 0xc8202f];
@@ -65,12 +66,14 @@ function cypress(): THREE.BufferGeometry {
   return k.build();
 }
 
-export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboule, bridges: ReadonlyArray<BridgeSpan>, glow: DirectBatch): LyonDecor {
+export function* buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboule, bridges: ReadonlyArray<BridgeSpan>, glow: DirectBatch): Steps<LyonDecor> {
   const rand = mulberry32(1793);
   const batch = new DirectBatch();
   const k = new StreetKit(batch);
   const neon = new StreetKit(glow);
+  yield;
   const ville = new LyonVille(track, hf, trab, k, rand);
+  yield;
   const spline = track.spline;
   const W = track.wallHalfWidth;
   const L = track.length;
@@ -126,6 +129,7 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
     }
   }
   ville.rowZ(50, 90, -88, 1, VIEUX, { dress: true });
+  yield;
   ville.rowZ(120, 330, -88, 1, VIEUX);
   ville.rowZ(-330, -46, -88, 1, VIEUX);
   ville.rowZ(-14, 17, -110, -1, { ...VIEUX, depth: 8 }, { dress: true });
@@ -166,6 +170,7 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
 
   // =================================================================== Croix-Rousse
   ville.landmark(40, -63, 0, 19, 10, 19, 'fresque');
+  yield;
   for (const [i, z] of [-63, -82, -101, -121, -141, -161, -181, -201].entries()) {
     ville.rowX(-24, 30, z, 1, CANUTS, { dress: i < 2 }, 0);
     ville.rowX(i ? 30 : 50, 126, z, 1, CANUTS, { dress: i < 2 }, 0);
@@ -177,7 +182,7 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
   ville.roadRow(520, 574, -1, 3, GAUCHE);
   ville.rowZ(-390, -182, 184, -1, GAUCHE);
   ville.rowZ(126, 330, 184, -1, GAUCHE);
-  ville.fill(205);
+  yield* ville.fill(205);
 
   // =================================================================== Terrasses des bouchons
   const zoneOf = (x: number, z: number): CrowdZone => (x > 150 ? 'rhone' : x > -56 ? 'bellecour' : z < -2 || x < -178 ? 'colline' : 'saint');
@@ -326,9 +331,11 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
   ville.grove(-335, -230, -262, 30, 56, 2);
   ville.grove(-170, -90, -112, 6, 26, 2, 3);
   ville.grove(-236, -84, -186, -4, 26, 1, 1.9);
+  yield;
   ville.grove(-300, -265, -110, -170, 40, 2);
   ville.grove(-20, -210, 130, -56, 30, 3);
   ville.grove(-250, 24, -186, 64, 14);
+  yield;
   funicular(track, ville, k, hf, funi);
 
   // =================================================================== Réverbères
@@ -361,6 +368,7 @@ export function buildLyonDecor(track: BuiltTrack, hf: HeightField, trab: Traboul
     kinds[kind].dispose();
     treeCount += ville.trees[kind].length;
   }
+  yield;
   for (const [zone, x, z, far] of [['bellecour', 15, 45, 200], ['saint', -130, 70, 170], ['rhone', 198, -30, 230], ['colline', -190, -60, 210]] as const) {
     const c = ville.crowds[zone].build(`passants:${zone}`);
     track.decor.add(cullBeyond(c.mesh, x, z, far));

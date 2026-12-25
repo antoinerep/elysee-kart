@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, addPigeons, type CrowdLook, type CrowdMode, type CrowdUmbrellas } from '../common/crowd';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
@@ -16,6 +16,7 @@ import {
   awning, basket, bench, embankmentLamp, flag, flowerBed, hangingSign, hoist, iceCreamVan, ledge, narrowboat, portico, railings, stall,
 } from './street';
 import { CITY, CRESCENT, DOCKS, GEORGIAN, LONDON_SKYLINE, MANSIONS, MEWS, WHITEHALL, londonAtlas, type TownStyle } from './town';
+import type { Steps } from '../../../core/steps';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Niveau du sol de la ville : 10 cm sous la chaussée (la physique, elle, ne connaît que la piste). */
@@ -214,10 +215,12 @@ export class LondonVille {
   }
 
   /** `skip` : abscisses des bascules, sans sous-couche. */
-  buildGround(skip: readonly [number, number]): void {
+  *buildGround(skip: readonly [number, number]): Steps<void> {
     this.strips();
+    yield;
     this.underlay(skip);
     this.plain();
+    yield;
     this.water();
   }
 
@@ -553,11 +556,11 @@ export class LondonVille {
   }
 
   /** Remplit les quartiers. À appeler une fois monuments et rangées réservés. */
-  fill(): number {
+  *fill(): Steps<number> {
     this.riverFront();
     const near = (x: number, z: number): boolean => this.dist(x, z) < 92 || (nearLine(this.river, x, z, THAMES.half + 58) && z < 330 && x < 640);
-    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 7): Parameters<typeof fillCity>[1]['districts'][number] => ({ test, style, cell, street, height: style.h });
-    return fillCity(this.blocks, {
+    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 7): Parameters<typeof fillSteps>[1]['districts'][number] => ({ test, style, cell, street, height: style.h });
+    return yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: () => LAND_Y,
       under: 0,

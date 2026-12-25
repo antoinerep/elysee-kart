@@ -24,6 +24,7 @@ import {
 } from './layout';
 import { STREAM_SHORTCUT } from './stream';
 import { PAL, type DecorCtx, type StreamInfo } from './shared';
+import type { Steps } from '../../../core/steps';
 
 /** Pas de la grille fine (m) et marge autour du tracé. */
 const FINE = 7;
@@ -190,7 +191,7 @@ export function createTerrainHeight(spline: TrackSpline, stream: StreamInfo, sho
 }
 
 /** Construit le maillage du relief (ajouté à `track.decor`). */
-export function addTerrain(ctx: DecorCtx): THREE.Mesh {
+export function* addTerrain(ctx: DecorCtx): Steps<THREE.Mesh> {
   const { spline, track, L } = ctx;
   const W = WALL_HALF_WIDTH;
   let minX = Infinity;
@@ -240,7 +241,9 @@ export function addTerrain(ctx: DecorCtx): THREE.Mesh {
   const D = new Float32Array(nx * nz); // |latéral|
   const Z = new Uint8Array(nx * nz); // zone : 0 plateau, 1 gorge, 2 bourg, 3 bois, 4 prés
   const tmp = new THREE.Vector3();
+  yield;
   for (let j = 0; j < nz; j++) {
+    if (j % 16 === 15) yield;
     for (let i = 0; i < nx; i++) {
       const x = xs[i];
       const z = zs[j];
@@ -325,7 +328,9 @@ export function addTerrain(ctx: DecorCtx): THREE.Mesh {
       col.push(c.r, c.g, c.b);
     }
   };
+  yield;
   for (let j = 0; j + 1 < nz; j++) {
+    if (j % 32 === 31) yield;
     for (let i = 0; i + 1 < nx; i++) {
       const k00 = j * nx + i;
       const k10 = k00 + 1;

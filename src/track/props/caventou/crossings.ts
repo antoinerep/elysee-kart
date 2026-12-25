@@ -4,6 +4,7 @@
  * chaussée, ses trottoirs, son stationnement et ses façades, dans le même axe, jusqu'à se fondre au loin.
  */
 import * as THREE from 'three';
+import { runSteps, type Steps } from '../../../core/steps';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { carveWalls } from '../../shortcutHints';
 import { Face, PAL, UP } from './kit';
@@ -15,12 +16,18 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 
 /** Limite extérieure du mur de piste, point par point, là où `keep` l'accepte. `n` : normale vers l'extérieur. */
 export function wallLine(t: Town, keep: (x: number, z: number, nx: number, nz: number) => boolean, lat = WALL_HALF_WIDTH + 0.25): P2[][] {
+  return runSteps(wallSteps(t, keep, lat));
+}
+
+/** `wallLine`, par étapes. */
+export function* wallSteps(t: Town, keep: (x: number, z: number, nx: number, nz: number) => boolean, lat = WALL_HALF_WIDTH + 0.25): Steps<P2[][]> {
   const s = t.spline;
   const step = Math.max(1, Math.round(1.1 / s.ds));
   const runs: P2[][] = [];
   for (const side of [-1, 1]) {
     let run: P2[] = [];
     for (let i = 0; i <= s.n; i += step) {
+      if (i % (step * 128) === step * 127) yield;
       const k = i % s.n;
       const [nx, nz] = [-s.tz[k] * side, s.tx[k] * side];
       const [x, z] = [s.px[k] + nx * lat, s.pz[k] + nz * lat];

@@ -21,6 +21,7 @@ import { BXL } from './layout';
 import { atomium, carillon, cinquantenaire, kingHouse, mannekenPis, palaisJustice, placeRoyaleChurch, townHall } from './monuments';
 import { friterie, gaufres, kiosk, lamp, mast, praline, shelter, tram, tub } from './street';
 import { BxlVille, CENTRE, EUROPE, GUILDES, ILOT, LAND_DROP, NOUVEAU, ROYAL, SOL, rect } from './ville';
+import type { Steps } from '../../../core/steps';
 
 export interface BruxellesDecorInput {
   track: BuiltTrack;
@@ -50,15 +51,17 @@ const ROOF_Y = 13;
 const G = -LAND_DROP;
 const PI = Math.PI;
 
-export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor {
+export function* buildBruxellesDecor(input: BruxellesDecorInput): Steps<BruxellesDecor> {
   const { track, upperY } = input;
   const { spline } = track;
   const L = track.length;
   const W = track.wallHalfWidth;
   const rand = mulberry32(1958);
   const k = new PropKit();
+  yield;
   const party = input.fleurs === true;
   const ville = new BxlVille(track, k, rand, party);
+  yield;
   const { skin } = ville;
   const v = new THREE.Vector3();
   const sAt = (x: number, z: number): number => spline.project(v.set(x, 0, z)).t * L;
@@ -99,6 +102,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   k.cyl(sc[0], upperY - 1, sc[1], 7.5, 39, 0xc9d3d9);
   k.box(sc[0], upperY + 38, sc[1], 7, 3, 7, 0xa9b4bb);
   ville.reserveDisk(sc[0], sc[1], islandR);
+  yield;
 
   cinquantenaire(k, placeY(BXL.cinqX, 0, BXL.cinqZ, 0), 1);
   for (const s of [-1, 1]) ville.reserve(rect(BXL.cinqX + s * 47 - 31, BXL.cinqZ - 5, BXL.cinqX + s * 47 + 31, BXL.cinqZ + 5));
@@ -120,6 +124,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   ville.street([W + 2.6, zS], [sq.x1 + 15, zS], 13, [0, 1], { ...guild, ends: ['guilde1', null] });
   ville.street([sq.x1 + 3, zN], [sq.x1 + 3, -28.5], 12, [1, 0], guild);
   ville.street([sq.x1 + 3, 4.5], [sq.x1 + 3, zS], 12, [1, 0], guild);
+  yield;
   ville.street([sq.x0 - 3, zN], [sq.x0 - 3, -43.6], 12, [-1, 0], guild);
   ville.street([sq.x0 - 3, 27.6], [sq.x0 - 3, zS], 12, [-1, 0], guild);
 
@@ -130,6 +135,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
 
   // --- Virage nord et montée du Mont des Arts : Art nouveau, puis ville haute
   ville.row({ s0: sAt(0, -258), s1: sAt(66, -315), side: -1, setback: 5, depth: 12, style: NOUVEAU, ends: ['pignonEnduit', 'pignonEnduit'] });
+  yield;
   ville.row({ s0: sAt(68, -315), s1: sAt(340, -315), side: -1, setback: 6, depth: 14, style: ROYAL, ends: ['pignonEnduit', 'pignonEnduit'] });
   ville.row({ s0: sAt(0, -266), s1: sAt(56, -315), side: 1, setback: 9, depth: 9, style: NOUVEAU, ends: ['pubBiere', 'fresqueGaufre'] });
   ville.street([74, -256], [292, -256], 12, [0, 1], { style: { ...NOUVEAU, facades: [...NOUVEAU.facades, 'royal'] }, ends: ['pignonBrique', 'pubChoco'] });
@@ -155,12 +161,13 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   ville.row({ s0: sAt(224, st), s1: sAt(48, 152), side: 1, setback: 5, depth: 12, style: CENTRE, terrace: true, ends: ['pubChoco', 'pignonBrique'] });
   ville.row({ s0: sAt(44, 152), s1: sAt(0, 106), side: 1, setback: 9, depth: 9, style: CENTRE, ends: ['fresquePigeon', 'pignonBrique'] });
   ville.row({ s0: sAt(0, 104), s1: sAt(0, 64), side: 1, setback: 5, depth: 12, style: ILOT, terrace: true, ends: ['pubBiere', 'pignonEnduit'] });
+  yield;
   ville.row({ s0: sAt(202, st), s1: sAt(0, 64), side: -1, setback: 5, depth: 13, style: CENTRE, terrace: true, ends: ['fresqueChou', 'fresqueGaufre'] });
   // fond du parc de l'Atomium
   ville.street([206, 320], [404, 320], 13, [0, 1], { style: { ...NOUVEAU }, relief: false });
   ville.street([406, 34], [406, 332], 13, [1, 0], { style: { ...NOUVEAU }, relief: false });
 
-  const blocks = ville.fill();
+  const blocks = yield* ville.fill();
 
   // =====================================================================================
   // Grand-Place : tapis de fleurs, étals, mâts
@@ -452,13 +459,15 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
     const [qx, qz] = ville.at(sAt(238, 149), -(W + 4));
     ville.queue('centre', qx, qz, -0.95, -0.3, 6);
   }
+  yield;
 
   if (party) fleurs = stageFleurs(k, ville, W, at);
+  yield;
 
   // =====================================================================================
   // Assemblage
   // =====================================================================================
-  ville.buildGround();
+  yield* ville.buildGround();
   const town = ville.blocks.build('bxlTown');
   skin.mergeInto(town);
   town.userData.bankAware = true;
@@ -468,7 +477,9 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   splitIntoSectors(town, 400);
 
   const propsGeo = k.build();
+  yield;
   dropUndersides(propsGeo, (x, z) => ville.landY(x, z), 0.4);
+  yield;
   const statics = new THREE.Mesh(propsGeo, track.materials.structure);
   statics.name = 'bxlProps';
   track.decor.add(statics);
@@ -492,7 +503,9 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
     track.decor.add(cullBeyond(c.mesh, x, z, zone === 'parc' ? 260 : 210));
     track.addUpdater((_dt, time) => c.update(time));
   }
+  yield;
   const sky = ville.skyline();
+  yield;
   if (sky) track.decor.add(sky);
 
   return {

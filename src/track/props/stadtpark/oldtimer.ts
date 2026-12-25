@@ -29,6 +29,7 @@ import { boardAt, buildFlags, buildHands, finaleAt, FlipBoard, type Dial, type F
 import { OldSigns } from './oldtimerSigns';
 import { jazzStage, market, paddock, scoreboard, telescope, timing, wurst, type Place } from './oldtimerStands';
 import { SOUTH, ULMEN, type Site } from './site';
+import type { Steps } from '../../../core/steps';
 
 /** Hauteur minimale (m) de l'arche et des fanions au-dessus de la route. */
 export const OVER_ROAD = 8.3;
@@ -79,7 +80,7 @@ export interface OldtimerInfo {
   finale: { value: number };
 }
 
-export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
+export function* addOldtimer(track: BuiltTrack, site: Site): Steps<OldtimerInfo> {
   const L = track.length;
   const rand = mulberry32(1952);
   const pick = <T>(a: readonly T[]): T => a[Math.floor(rand() * a.length)];
@@ -99,6 +100,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   const occ = new Occupancy(-330, -260, 570, 380, 0.4);
   {
     for (const { pos: p } of [site.mass]) for (let i = 0; i < p.length; i += 9) {
+      if (i % 9216 === 9207) yield;
       const lo = Math.min(p[i + 1], p[i + 4], p[i + 7]);
       const hi = Math.max(p[i + 1], p[i + 4], p[i + 7]);
       const base = lo >= TERRACE - 0.3 ? TERRACE : 0;
@@ -263,6 +265,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     over.push({ s: wrap(s), clear: low });
   };
   for (const s of [-113, -95, -77, -34, -16, 17, 33, 49, sq0 + 10, sq0 + 34, sq0 + 58, hi0 + 10, hi0 + 32, hi0 + 54, hi0 + 76, w0 + 16, w0 + 34, w0 + 52, back - 28, back, back + 28, foot + 8]) bunting(s);
+  yield;
 
   // --- Voitures d'autrefois garées dans les rues, à la place des voitures d'aujourd'hui
   let parked = 0;
@@ -276,6 +279,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     const m = frame(c.x, c.y ?? 0, c.z, c.yaw ?? 0).scale(new THREE.Vector3(0.97, 0.97, 0.97));
     STREET_MODELS[(i * 2 + (i >> 2)) % 3](duos[zone], m, { body, roof });
   });
+  yield;
 
   // --- Paddock, chronométrage, pelouse
   const place = (k: Duo): Place => ({ k, signs, rand, person, roadside, onPark, frame });
@@ -293,6 +297,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   // public du parvis (en haut du mur), de la pelouse et du demi-tour
   for (let l = -20; l < 23; l += 1.1 + rand() * 0.5) if (Math.abs(l - 1) > 2) person(onPark(-28.6 + rand() * 0.8, l, [-1, 0], TERRACE), 0, 0, 0, (rand() - 0.5) * 0.7, rand() < 0.4 ? 'cheer' : 'idle');
   for (let s = -21; s < -2; s += 1.1 + rand() * 0.5) person(onPark(s, 27.9 + rand() * 0.6, [0, 1], TERRACE), 0, 0, 0, (rand() - 0.5) * 0.7, rand() < 0.4 ? 'cheer' : 'idle');
+  yield;
   for (const e of [-1, 1] as const)
     for (let s = 91; s < 170; s += 1.4 + rand() * 2.2) {
       const [x, z] = park(s, e * (ALLEY - W - 1.45));
@@ -384,8 +389,10 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     add(cullBeyond(o, ball.center.x, ball.center.z, ball.radius + reach)).name = `${N}quartier:${zone}`;
   };
   for (const zone of ZONES) {
+    yield;
     const { c, d } = duos[zone];
     const core = c.build();
+    yield;
     if (core.getAttribute('position')) {
       const { geo, ends } = sortByReach(core, d.build(), (x, z) => (zoneOf(x, z) === 'tour' && toPark(x, z)[0] < 20 ? TERRACE : 0));
       const mesh = new THREE.Mesh(geo, track.materials.structure);
@@ -399,6 +406,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     }
     c.dispose();
     d.dispose();
+    yield;
     for (const [list, name, gear] of [[caps[zone], 'foule', 'oldtimer'], [scarves[zone], 'foulards', 'none']] as const) {
       if (!list.length) continue;
       const mixed = list.map((f, k) => ({ f, k: (k * 0.618034) % 1 })).sort((a, b) => a.k - b.k).map(({ f }) => f); // l'éclaircir se fait partout pareil

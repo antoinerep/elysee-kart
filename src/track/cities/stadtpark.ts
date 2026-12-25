@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import type { TrackCreateOptions, TrackData } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
-import { buildShortcutHints, carveWalls, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { hintSteps, carveWalls, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 import { Crowd } from '../props/common/crowd';
 import { lightenMeshes } from '../props/common/compact';
 import { cullBeyond, splitInstances, splitIntoSectors } from '../props/common/sectors';
@@ -30,6 +30,7 @@ import { beech, bench, blobMesh, shrub, woodTree, withFar } from '../props/stadt
 import { Site, SOUTH, ULMEN } from '../props/stadtpark/site';
 import { buildStreets } from '../props/stadtpark/streets';
 import { thinTrack } from '../props/stadtpark/thin';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('stadtpark');
 
@@ -80,7 +81,7 @@ function bake(mass: Mass, geo: THREE.BufferGeometry, spots: readonly Spot[]): vo
  * qui restent trop petits à l'écran depuis le point le plus proche (`fine` : surface divisée par le carré de la distance,
  * un peu plus sévère en ville, où les façades cachent les arrière-plans).
  */
-function facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: ReadonlyArray<readonly [number, number]>, fine: number): THREE.BufferGeometry {
+function* facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: ReadonlyArray<readonly [number, number]>, fine: number): Steps<THREE.BufferGeometry> {
   const CELL = 40;
   const TOWN_EAST = 56; // lisière du parc
   const REACH = 3; // cases explorées de chaque côté, soit 120 m au moins
@@ -112,8 +113,10 @@ function facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: Readonl
     }
     return false;
   };
+  yield;
   const keep: number[] = [];
   for (let i = 0; i + 2 < pos.count; i += 3) {
+    if (i % 24576 === 24573) yield;
     a.fromBufferAttribute(pos, i);
     b.fromBufferAttribute(pos, i + 1).sub(a);
     c.fromBufferAttribute(pos, i + 2).sub(a);
@@ -121,6 +124,7 @@ function facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: Readonl
     if (seen()) keep.push(i, i + 1, i + 2);
   }
   const out = new THREE.BufferGeometry();
+  yield;
   for (const [name, attr] of Object.entries(src.attributes)) {
     const size = attr.itemSize;
     const from = attr.array;
@@ -134,7 +138,7 @@ function facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: Readonl
 /** Stadtpark ; `oldtimer` : ce que la variante a posé (tests). */
 export type StadtparkTrack = BuiltTrack & { oldtimer?: OldtimerInfo };
 
-export function createTrack(opts?: TrackCreateOptions): TrackData {
+export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   const fete = opts?.variant === 'oldtimer';
   const track: StadtparkTrack = buildTrack({
     name: fete ? 'Stadtpark — Course d’anciennes' : 'Stadtpark — Tour du planétarium',
@@ -151,21 +155,28 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
     environment: { skyColor: 0xc3cfd8, fogColor: HAZE, fogNear: 150, fogFar: 520, light: fete ? OLDTIMER_LIGHT : { sunColor: 0xfdf3e2, sunIntensity: 2.25, hemiSky: 0xdce7ef, hemiGround: 0x6d6a55, hemiIntensity: 1.6 } },
     palette: { rampA: 0xd9cdb0, rampB: 0xc2b290, rampSide: 0x857a66 },
   });
+  yield;
 
   const site = new Site(track.spline, mulberry32(22299), fete);
-  ground(site, track);
-  buildStreets(site);
+  yield* ground(site, track);
+  yield;
+  yield* buildStreets(site);
   site.rand = mulberry32(2437881389); // suite propre au parc : retoucher les rues ne déplace plus un seul arbre
-  buildPark(site);
+  yield* buildPark(site);
+  yield;
   const sign = buildPlanetarium(site);
+  yield;
   if (sign) track.decor.add(sign);
   bake(site.mass, lamp(), site.lamps);
   bake(site.mass, bench(), site.benches);
+  yield;
   track.decor.add(buildSky(140, 50));
 
   const mat = createMasonryMaterial();
-  const [large, all] = site.mass.buildBySize(DETAIL_AREA);
-  const small = facingTrack(all, track, lanePath(), fete ? 1.6e-4 : 4e-5);
+  yield;
+  const [large, all] = yield* site.mass.buildBySize(DETAIL_AREA);
+  const small = yield* facingTrack(all, track, lanePath(), fete ? 1.6e-4 : 4e-5);
+  yield;
   const mass = new THREE.Mesh(large, mat);
   mass.name = 'stadtpark:masonry';
   const fine = new THREE.Mesh(small, mat);
@@ -214,23 +225,32 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   const corridor = installShortcutCorridor(track, { path, halfWidth: LANE_HALF, entryT, exitT, speedMult: LANE_SPEED, pads: [{ u0: 60 }, { u0: 125 }, { u0: 190 }] });
   const mouth: THREE.Vector3[] = [];
   for (let u = 0; u < corridor.length; u += 1.5) if (u < 60 || u > corridor.length - 40) mouth.push(corridor.pointAt(u, 0, new THREE.Vector3()));
+  yield;
   carveWalls(track, mouth, LANE_HALF + 0.4, corridor.baseProject);
   installShortcutHints(track, [
-    buildShortcutHints(track, { entryT, exitT, side: 'right', entryLateral, pathPoints: path, theme: 'stadtpark', corridor, dirtWidth: 2 * LANE_HALF, carveWalls: false, dirtPath: true, pathColors: [0x9a7348, 0xa67d50] }),
+    (yield* hintSteps(track, { entryT, exitT, side: 'right', entryLateral, pathPoints: path, theme: 'stadtpark', corridor, dirtWidth: 2 * LANE_HALF, carveWalls: false, dirtPath: true, pathColors: [0x9a7348, 0xa67d50] })),
   ]);
   signpostTracts(track.root);
+  yield;
 
   thinTrack(track.root, track.spline.n);
+  yield;
   splitIntoSectors(mass, fete ? 600 : 280);
+  yield;
   for (const m of splitIntoSectors(fine, 240)) near(m, 60);
+  yield;
   for (const m of splitInstances(shrubs, 330)) near(m, 110);
   withFar(splitInstances(trees, fete ? 900 : 400), 'trees', 110);
   withFar(splitInstances(wood, fete ? 900 : 480), 'wood', 90);
   withFar(splitInstances(blobs, fete ? 900 : 480), 'blobs', 110);
-  lightenMeshes(track.root, { structures: 28, terrain: 28, 'stadtpark:masonry': 28, 'stadtpark:details': 28, 'stadtpark:paint': Infinity }, ['terrain', 'structures']);
+  yield* lightenMeshes(track.root, { structures: 28, terrain: 28, 'stadtpark:masonry': 28, 'stadtpark:details': 28, 'stadtpark:paint': Infinity }, ['terrain', 'structures']);
   if (fete) {
     track.variant = 'oldtimer';
-    track.oldtimer = addOldtimer(track, site);
+    track.oldtimer = yield* addOldtimer(track, site);
   }
   return track;
+}
+
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  return runSteps(trackSteps(opts));
 }

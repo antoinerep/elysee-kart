@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { FacadeAtlas } from '../common/facadeAtlas';
 import type { GroundKind } from '../common/groundDetail';
@@ -20,6 +20,7 @@ import { cafe, facadeFlag } from './street';
 import {
   BXL_SKYLINE, CENTRE, EUROPE, FILL, GUILDES, GUILD_FACADE, GUILD_GABLE, HOUSE_FACADE, HOUSE_GABLE, ILOT, NOUVEAU, ROYAL, WALLS, bxlAtlas, type TownStyle,
 } from './town';
+import type { Steps } from '../../../core/steps';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Le sol de la ville passe 10 cm sous la chaussée (la physique, elle, ne connaît que la piste). */
@@ -248,10 +249,12 @@ export class BxlVille {
     return z < -240 && x > 285 ? SOL.bleue : SOL.rue;
   }
 
-  buildGround(): void {
+  *buildGround(): Steps<void> {
     this.strips();
+    yield;
     this.underlay();
     this.plain();
+    yield;
   }
 
   /** Trottoirs de part et d'autre de la piste, à la place des talus de TrackBuilder. */
@@ -639,10 +642,10 @@ export class BxlVille {
   }
 
   /** Remplit les quartiers. À appeler une fois monuments et rangées réservés. */
-  fill(): number {
-    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 6): Parameters<typeof fillCity>[1]['districts'][number] => ({ test, style, cell, street, height: style.h });
+  *fill(): Steps<number> {
+    const d = (test: (x: number, z: number) => boolean, style: TownStyle, cell: readonly [number, number], street = 6): Parameters<typeof fillSteps>[1]['districts'][number] => ({ test, style, cell, street, height: style.h });
     const office: TownStyle = { ...EUROPE, h: [15, 21] };
-    return fillCity(this.blocks, {
+    return yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: (x, z) => this.landY(x, z),
       rand: this.rand,

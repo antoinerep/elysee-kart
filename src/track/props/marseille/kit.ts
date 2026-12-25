@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
 
-export { PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
+export { PropKit, filterSteps, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
 
 /** Palette (docs/research-cities-3.md §B1) : blanc calcaire, bleu azur, ocre, vert olive, tuiles. */
 export const MRS = {

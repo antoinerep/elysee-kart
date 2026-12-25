@@ -10,6 +10,7 @@ import { Face, ivyAt, PAL, UP, windowAt } from './kit';
 import type { P2 } from './layout';
 import { STREET, type Town } from './town';
 import { inSquare } from './streets';
+import type { Steps } from '../../../core/steps';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -31,12 +32,13 @@ export const SCHOOL = (() => {
 /** Le mur réel est à 5 m de l'axe de la rue Berthelot. */
 const WALL_LAT = 5;
 
-export function buildSquare(t: Town, track: BuiltTrack): void {
-  ground(t, track);
+export function* buildSquare(t: Town, track: BuiltTrack): Steps<void> {
+  yield* ground(t, track);
   walls(t);
   brickBuilding(t);
   greyBuilding(t);
   playground(t);
+  yield;
   planting(t);
 }
 
@@ -52,13 +54,14 @@ const FLOOR = [74, 160] as const;
 const GATES = [65, 184] as const;
 
 /** Repeint la chaussée du square (aucune géométrie ajoutée sous les roues), abaisse bordures et murs bas. */
-function ground(t: Town, track: BuiltTrack): void {
+function* ground(t: Town, track: BuiltTrack): Steps<void> {
   const c = new THREE.Color();
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const p = terrain.geometry.getAttribute('position') as THREE.BufferAttribute;
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   // un quadrilatère à la fois (6 sommets) : les limites de couleur restent droites
   for (let i = 0; i + 5 < p.count; i += 6) {
+    if (i % 18432 === 18426) yield;
     let x = 0;
     let z = 0;
     let far = false;
@@ -84,6 +87,7 @@ function ground(t: Town, track: BuiltTrack): void {
     c.setHex(sq ? PAL.black : PAL.kerb);
     wc.setXYZ(i, c.r, c.g, c.b);
   }
+  yield;
   // terre et herbe du square, sous le niveau de la chaussée
   t.flat([[-110, 96], [-48, 116], [-20, 126], [-1, 134], [2, 208], [-110, 208]], -0.03, PAL.grass, t.mass);
   t.flat([[-34.8, 119], [-19, 125], [-17.6, 130.8], [-34.8, 126.2]], -0.01, 0x8c8b86, t.mass);

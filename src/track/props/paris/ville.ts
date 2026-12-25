@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { BuiltTrack, GeometryBatch } from '../../TrackBuilder';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { addCityGround, cityHeightField, type CityHeight } from '../common/cityGround';
 import { Occupancy, type XZ } from '../common/occupancy';
 import { createSkyline } from '../common/skyline';
@@ -13,6 +13,7 @@ import type { LayoutResult } from './layout';
 import { PARIS, UP } from './kit';
 import { COLONNADE_STYLE, FAUBOURG_STYLE, HAUSSMANN_STYLE, PALAIS_STYLE, PARIS_SKYLINE } from './town';
 import { parisAtlas } from './atlas';
+import type { Steps } from '../../../core/steps';
 
 /** Couleurs de sol (associées à un motif par `groundKind`). */
 export const SOL = {
@@ -153,14 +154,14 @@ export class ParisVille {
   }
 
   /** Remplit les quartiers. À appeler une fois tous les monuments et rangées réservés. */
-  fill(): number {
+  *fill(): Steps<number> {
     const nd = this.layout.centers.notreDame;
     const near = (x: number, z: number): boolean => {
       if (x > nd.x + 20 && z > nd.z - 120 && z < nd.z + 120) return x < nd.x + 270;
       return this.field.distance(x, z) < 128;
     };
     const butte = (x: number, z: number): boolean => x > -345 && x < -28 && z > 96 && z < 262;
-    return fillCity(this.blocks, {
+    return yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: (x, z) => this.field.height(x, z) - 0.1,
       accept: near,

@@ -23,16 +23,17 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { BXP } from '../props/bruxelles/kit';
 import { BXL, BXL_POINTS, UPPER_Y } from '../props/bruxelles/layout';
 import { buildBruxellesDecor, type BruxellesDecor } from '../props/bruxelles/decor';
 import { addFleurs, type FleursInfo } from '../props/bruxelles/fleurs';
 import { groundKind } from '../props/bruxelles/ville';
 import { lightenMeshes } from '../props/common/compact';
-import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { createGroundDetail, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
+import { weldSteps } from '../props/common/simplify';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('bruxelles');
 
@@ -103,14 +104,19 @@ export interface BruxellesTrack extends BuiltTrack {
   fleurs?: FleursInfo;
 }
 
-const _v = new THREE.Vector3();
 
 /** `fleurs` : même circuit, décor fleuri. Le registre applique le miroir générique. */
-export function createTrack(opts: TrackCreateOptions = {}): BruxellesTrack {
-  return createBruxellesTrack(opts.variant === 'fleurs');
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<BruxellesTrack> {
+  return yield* bruxellesSteps(opts.variant === 'fleurs');
 }
 
-export function createBruxellesTrack(fleurs = false): BruxellesTrack {
+export function createTrack(opts: TrackCreateOptions = {}): BruxellesTrack {
+  return runSteps(trackSteps(opts));
+}
+
+export function* bruxellesSteps(fleurs = false): Steps<BruxellesTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const R = BXL_ROAD_HALF_WIDTH;
   const W = BXL_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
@@ -118,6 +124,7 @@ export function createBruxellesTrack(fleurs = false): BruxellesTrack {
   const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
   const rampSmallT = tAt(BXL.rampSmallFoot[0], BXL.rampSmallFoot[1]);
   const rampBigT = tAt(BXL.rampBigFoot[0], BXL.rampBigFoot[1]);
+  yield;
 
   const track = buildTrack({
     name: fleurs ? 'Bruxelles — Tapis de fleurs' : 'Bruxelles — Rallye de la Grand-Place',
@@ -158,6 +165,7 @@ export function createBruxellesTrack(fleurs = false): BruxellesTrack {
       padBase: 0x2b2f38,
     },
   }) as BruxellesTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -226,7 +234,7 @@ export function createBruxellesTrack(fleurs = false): BruxellesTrack {
   });
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildBruxellesDecor({
+  const decor = yield* buildBruxellesDecor({
     track,
     groundY: BXL_GROUND_Y,
     upperY: UPPER_Y,
@@ -236,7 +244,7 @@ export function createBruxellesTrack(fleurs = false): BruxellesTrack {
   });
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z) >= 0 ? 'right' : 'left',
@@ -249,16 +257,21 @@ export function createBruxellesTrack(fleurs = false): BruxellesTrack {
     dirtPath: false, // sol dallé propre (damier de marbre) posé par le décor des Galeries
   });
   installShortcutHints(track, [hints]);
-  finishMeshes(track, decor, inCobbles);
+  yield* finishMeshes(track, decor, inCobbles);
   if (decor.fleurs) {
     track.variant = 'fleurs';
     track.fleurs = addFleurs(track, decor.fleurs);
   }
+  yield;
 
   track.features = { cobbles, mont, corridor, shortcutPath, rampSmallT, rampBigT, decor };
   for (const name of ['bxlTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
-  lightenMeshes(track.root, { structures: 28, bxlTown: 28, terrain: 28, 'bruxelles:fleurs:massifs': 40 }, ['terrain']);
+  yield* lightenMeshes(track.root, { structures: 28, bxlTown: 28, terrain: 28, 'bruxelles:fleurs:massifs': 40 }, ['terrain']);
   return track;
+}
+
+export function createBruxellesTrack(fleurs = false): BruxellesTrack {
+  return runSteps(bruxellesSteps(fleurs));
 }
 
 /**
@@ -266,11 +279,11 @@ export function createBruxellesTrack(fleurs = false): BruxellesTrack {
  * sol), bandes soudées, motifs de pavés, de bitume et de dalles, puis fusion de ce qui partage un matériau. La nappe
  * d'origine, loin dessous, reste en filet de sécurité. Rien ici ne touche au sol de conduite (`sampleGround`).
  */
-function finishMeshes(track: BruxellesTrack, decor: BruxellesDecor, inCobbles: (s: number) => boolean): void {
+function* finishMeshes(track: BruxellesTrack, decor: BruxellesDecor, inCobbles: (s: number) => boolean): Steps<void> {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const { spline } = track;
   const terrain = mesh('terrain');
-  const coords = trackCoords(terrain.geometry, spline);
+  const coords = yield* coordSteps(terrain.geometry, spline);
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   const pos = terrain.geometry.getAttribute('position');
   const c = new THREE.Color();
@@ -286,13 +299,17 @@ function finishMeshes(track: BruxellesTrack, decor: BruxellesDecor, inCobbles: (
     }
     keep.push(i);
   }
+  yield;
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. BxlVille.underlay)
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. BxlVille.underlay)
   const det = createGroundDetail();
+  yield;
   det.applyTrack(terrain, spline, (s) => (inCobbles(s) ? 'sett' : 'asphalt'), () => 'slab');
+  yield;
   const landGeo = decor.ville.ground.build();
-  weldStrips(landGeo, 40);
+  yield* weldSteps(landGeo, 40);
   const land = new THREE.Mesh(landGeo, terrain.material);
+  yield;
   det.applyByColor(land, groundKind);
   absorb(terrain, land);
   terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
@@ -302,11 +319,13 @@ function finishMeshes(track: BruxellesTrack, decor: BruxellesDecor, inCobbles: (
   const solid: number[] = [];
   for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
   keepTriangles(walls.geometry, solid); // mur ouvert au passage du raccourci
-  weldStrips(walls.geometry, 24, 0.01);
+  yield* weldSteps(walls.geometry, 24, 0.01);
   const props = mesh('bxlProps');
   props.removeFromParent();
   absorb(walls, props);
+  yield;
   splitIntoSectors(walls, 200);
+  yield;
 }
 
 /** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */

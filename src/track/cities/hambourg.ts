@@ -36,17 +36,18 @@ import { cityMeta } from '../cityMeta';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TrackSpline, buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { lightenMeshes } from '../props/common/compact';
-import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { createGroundDetail, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
-import { filterTriangles, type Rect } from '../props/hambourg/kit';
+import { weldSteps } from '../props/common/simplify';
+import { filterSteps, type Rect } from '../props/hambourg/kit';
 import { groundKind } from '../props/hambourg/ville';
 import { buildHambourgDecor, type HambourgDecorResult } from '../props/hambourg/decor';
 import type { HambourgDetails } from '../props/hambourg/details';
-import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
+import { hintSteps, installShortcutHints } from '../shortcutHints';
 import { installHafenfest, type HafenfestInfo } from '../props/hambourg/hafenfest';
 import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
 import { HAMBOURG_ENVIRONMENT, buildHambourgSky, type HambourgSky } from '../props/hambourg/sky';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('hambourg');
 
@@ -225,9 +226,10 @@ export interface HambourgTrack extends BuiltTrack {
   sky: HambourgSky;
 }
 
-const _v = new THREE.Vector3();
 
-export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
+export function* trackSteps(opts?: TrackCreateOptions): Steps<HambourgTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   // Spline de pré-calcul (mêmes paramètres que celle du buildTrack ⇒ mêmes t).
   const pre = new TrackSpline(HAMBOURG_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, 2000, EMBANKMENT_WIDTH, GROUND_Y);
   const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
@@ -253,6 +255,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
       }
     }
   }
+  yield;
 
   const track = buildTrack({
     name: 'Hambourg — Hafen Grand Prix',
@@ -282,6 +285,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
       padBase: 0x1d2f4d,
     },
   }) as HambourgTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -460,7 +464,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
   const carrierS = CARRIER_TRACK.map((c) => sAt(c.at[0], c.at[1]));
   const inDeck = (s: number): boolean => s >= deckS0 - 0.2 && s <= deckS0 + DECK.length + 0.2;
-  filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
+  yield* filterSteps(terrain.geometry, (cx, _cy, cz, area) => {
     if (area > 400) return true; // sol géant
     const pr = spline.project(probe.set(cx, 0, cz));
     const lat = Math.abs(pr.lateral);
@@ -468,7 +472,8 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     if (inDeck(s) && lat <= W + 0.6) return false; // remplacé par le tablier animé
     return true;
   });
-  filterTriangles(structures.geometry, (cx, _cy, cz) => {
+  yield;
+  yield* filterSteps(structures.geometry, (cx, _cy, cz) => {
     const pr = spline.project(probe.set(cx, 0, cz));
     const s = pr.t * L;
     if (Math.abs(pr.lateral) < W - 1) return true; // tremplins
@@ -478,7 +483,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     return true;
   });
   // ------------------------------------------------------------------ Décor
-  const decor = buildHambourgDecor({
+  const decor = yield* buildHambourgDecor({
     track,
     rand: mulberry32(1949),
     water: Object.values(WATER_RECTS),
@@ -543,7 +548,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
   {
     const path = alleyHintPath(track.spline, alleyOrigin, alleyDir, alleyLen);
-    const hints = buildShortcutHints(track, {
+    const hints = yield* hintSteps(track, {
       entryT: spline.project(probe.copy(path[0])).t,
       exitT: spline.project(probe.copy(path[path.length - 1])).t,
       side: spline.lateralOf(path[0].x, path[0].z) >= 0 ? 'right' : 'left',
@@ -556,7 +561,7 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     });
     installShortcutHints(track, [hints]);
   }
-  finishMeshes(track, (s) => s >= wetS0 && s <= wetS1);
+  yield* finishMeshes(track, (s) => s >= wetS0 && s <= wetS1);
 
   // ------------------------------------------------------------------ Ciel nordique
   const sky = buildHambourgSky(mulberry32(1189), -130, 150);
@@ -569,11 +574,17 @@ export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
     // Pluie : plafond bas et gris ardoise (les nuages ne prennent pas le brouillard).
     (sky.clouds.material as THREE.MeshBasicMaterial).color.setHex(0x7d8790);
   }
+  yield;
   if (decor.fest) track.hafenfest = installHafenfest(track, decor.fest, WATER_Y, sky.clouds, decor.skyline, decor.neonMaterial);
   splitInstances(track.root.getObjectByName('hamburgTrees') as THREE.InstancedMesh, 260);
   splitInstances(track.root.getObjectByName('containers') as THREE.InstancedMesh, 260);
-  lightenMeshes(track.root, { structures: 18, hamburgTown: 18, terrain: 18, neon: 28 }, ['terrain', 'structures']);
+  yield;
+  yield* lightenMeshes(track.root, { structures: 18, hamburgTown: 18, terrain: 18, neon: 28 }, ['terrain', 'structures']);
   return track;
+}
+
+export function createTrack(opts?: TrackCreateOptions): HambourgTrack {
+  return runSteps(trackSteps(opts));
 }
 
 /** Tracé conseillé dans l'allée (axe), de la brèche du mur (|latéral| ≥ W − 0,5) à la sortie. */
@@ -607,12 +618,12 @@ export function alleyHintPath(spline: TrackSpline, origin: THREE.Vector3, dir: T
  * sol), bandes soudées, motifs de pavés, de bitume et de dalles, puis fusion de ce qui partage un matériau. La nappe
  * d'origine, loin dessous, reste en filet de sécurité. Rien ici ne touche au sol de conduite (`sampleGround`).
  */
-function finishMeshes(track: HambourgTrack, inWet: (s: number) => boolean): void {
+function* finishMeshes(track: HambourgTrack, inWet: (s: number) => boolean): Steps<void> {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const { spline } = track;
   const { ville } = track.features.decor;
   const terrain = mesh('terrain');
-  const coords = trackCoords(terrain.geometry, spline);
+  const coords = yield* coordSteps(terrain.geometry, spline);
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   const pos = terrain.geometry.getAttribute('position');
   const c = new THREE.Color();
@@ -629,23 +640,30 @@ function finishMeshes(track: HambourgTrack, inWet: (s: number) => boolean): void
     }
     keep.push(i);
   }
+  yield;
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. HambourgVille.underlay)
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. HambourgVille.underlay)
   const det = createGroundDetail();
+  yield;
   det.applyTrack(terrain, spline, (s) => (inWet(s) ? 'sett' : 'asphalt'), () => 'slab');
+  yield;
   const landGeo = ville.ground.build();
-  weldStrips(landGeo, 40);
+  yield;
+  yield* weldSteps(landGeo, 40);
   const land = new THREE.Mesh(landGeo, terrain.material);
+  yield;
   det.applyByColor(land, groundKind);
   absorb(terrain, land);
   terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
 
   const walls = mesh('structures');
-  weldStrips(walls.geometry, 24, 0.01);
+  yield* weldSteps(walls.geometry, 24, 0.01);
   const props = mesh('hamburg-decor');
   props.removeFromParent();
   absorb(walls, props);
+  yield;
   splitIntoSectors(walls, 200);
+  yield;
 }
 
 /** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */

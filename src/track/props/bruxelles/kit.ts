@@ -3,7 +3,7 @@
  * Réutilise la boîte à outils low-poly de Hambourg (`PropKit`, découpe/recoloration de triangles)
  * et les utilitaires de Berlin (couleurs de sommets blanches, distance à une polyligne).
  */
-export { PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
+export { PropKit, filterSteps, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
 export { whiteVertexColors, distToPolyline } from '../berlin/kit';
 
 /**

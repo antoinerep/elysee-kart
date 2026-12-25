@@ -28,6 +28,7 @@ import { Nuit89, type Nuit89Info } from './nuit89';
 import { glowOwn } from './nuit89Lights';
 import { NIGHT_CELLS } from './nuit89Wall';
 import { BerlinVille, LAND_DROP, SOL, rect, type CrowdZone } from './ville';
+import type { Steps } from '../../../core/steps';
 
 /** Abscisses (travers de route) des piles de la Porte et profondeur des piles (m). */
 export const GATE_PIERS = [-17.5, -11.5, -6, 6, 11.5, 17.5] as const;
@@ -77,7 +78,7 @@ export const BERLIN_HARD = {
   fail: [12, 60],
 } as const;
 
-export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
+export function* buildBerlinDecor(input: BerlinDecorInput): Steps<BerlinDecor> {
   const { track, waterY, nuit89 } = input;
   const { spline } = track;
   const L = track.length;
@@ -88,7 +89,9 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const k = new StreetKit(batch);
   // la nuit, les monuments ont leur propre lot, éclairé par des projecteurs
   const mk = new FastKit(nuit89 ? new DirectBatch() : batch);
+  yield;
   const ville = new BerlinVille(track, k, rand, nuit89 ? berlinNightAtlas(NIGHT_CELLS) : null);
+  yield;
   const { skin } = ville;
   const v = new THREE.Vector3();
   const sAt = (x: number, z: number): number => spline.project(v.set(x, 0, z)).t * L;
@@ -156,6 +159,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   deckUnder(mk, spline, waterY, ...input.s.bridge, BER.stone, BER.stoneShade, true);
   oberbaumViaduct(mk, W);
   deckUnder(mk, spline, waterY, ...input.s.oberbaum, BER.brickDark, BER.brick, false);
+  yield;
   if (!nuit89) eastSideGallery(mk, W);
   for (const s of [-1, 1]) ville.reserve(rect(BERLIN.oberbaum.x + s * 19 - 3.8, 96, BERLIN.oberbaum.x + s * 19 + 3.8, 104));
 
@@ -193,6 +197,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   ville.street([-264, 109], [-210, 109], 13, [0, 1], { style: modern });
   ville.street([-264, 123], [-264, 166], 12, [1, 0], { style: KIEZ, ends: ['wandZiegel', 'freskeReiher'] });
   ville.street([-264, -13], [-160, -13], 13, [0, 1], { style: KIEZ, relief: false });
+  yield;
 
   // --- Checkpoint : façades au nord du passage, îlot dans la boucle, Kiez à l'extérieur
   ville.street([-256, 182], [2, 182], 14, [0, -1], { style: KIEZ, terrace: true, ends: ['freskeBaer', 'freskeFuchs'] });
@@ -211,6 +216,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   ville.row({ s0: sAt(240, 200), s1: sAt(290, 128), side: 1, setback: 9.5, depth: 14, style: SPEICHER, ends: ['werbungKaffee', 'freskeReiher'] });
   ville.row({ s0: sAt(289, 158), s1: sAt(290, 122), side: -1, setback: 9.5, depth: 14, style: SPEICHER, ends: ['wandZiegel', 'freskeWurst'] });
   ville.quay(300, 590, 1, 8.5, 14, { style: SPEICHER, ends: ['wandZiegel', 'wandZiegel'] });
+  yield;
   ville.quay(300, 612, -1, 8.5, 14, { style: SPEICHER, ends: ['wandZiegel', 'freskeLinde'] });
   ville.quay(660, 830, 1, 8.5, 14, { style: SPEICHER });
   ville.quay(660, 830, -1, 8.5, 14, { style: SPEICHER });
@@ -218,7 +224,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   // --- Alexanderplatz : barres hautes et colorées à l'extérieur du virage
   ville.row({ s0: sAt(290, 78), s1: sAt(206, 0), side: 1, setback: 9.5, depth: 14, style: PLATTE });
 
-  const blocks = ville.fill();
+  const blocks = yield* ville.fill();
 
   // =====================================================================================
   // Marquages au sol : pistes cyclables, rails, flaques (épousent les virages relevés, cf. bankDrape)
@@ -470,6 +476,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     if (ville.dist(x, z) < W + len / 2 + 6) return;
     barge(k, placeY(x, waterY, z, Math.atan2(ax - x, az - z)), hull, cabin, len, cargo);
   };
+  yield;
   moor(424, -1, 0x24523f, 0xf2dcae, 22, false);
   moor(420, 1, 0x2f5f9e, 0xf6cf3a, 26, true);
   moor(502, -1, 0xb8382e, 0xfbf3de, 20, false);
@@ -512,6 +519,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     [sAt(20, 200), W + 1.6], [sAt(200, 200), W + 1.6], [input.s.alex[0] + 8, W + 1.6], [input.s.alex[1] - 8, -(W + 1.6)], [sAt(200, 0), -(W + 1.6)], [sAt(110, 0), W + 1.6],
   ]) stand(s, lat, 0.4, (m) => ampel(k, m));
   for (const [x, z] of [[-92, -82], [dx, -22], [-236, 90], [222, 34], [-88, 192], [124, 220]]) addPigeons(k.batch, rand, x, G, z, 8, 2.6);
+  yield;
 
   // =====================================================================================
   // Passants
@@ -559,7 +567,8 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   // Assemblage
   // =====================================================================================
   night?.build(lampFeet);
-  ville.buildGround(waterY);
+  yield;
+  yield* ville.buildGround(waterY);
   const town = ville.blocks.build('berlinTown');
   skin.mergeInto(town);
   town.userData.bankAware = true;
@@ -572,13 +581,17 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     lit.name = 'berlin:nuit89:monuments';
     lit.castShadow = true;
     track.decor.add(lit);
+    yield;
     nightInfo = night.finish(town, lit);
+    yield;
     for (const part of splitIntoSectors(lit, 260)) compactMesh(part);
   }
   splitIntoSectors(town, 400);
 
   const propsGeo = k.build();
+  yield;
   dropUndersides(propsGeo, (x, z) => (ville.wet(x, z) ? waterY : G), 0.4);
+  yield;
   const statics = new THREE.Mesh(propsGeo, mat);
   statics.name = 'berlinProps';
   track.decor.add(statics);
@@ -643,7 +656,9 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     track.decor.add(cullBeyond(c.mesh, x, z, far));
     track.addUpdater((_dt, time) => c.update(time));
   }
+  yield;
   const horizon = ville.skyline();
+  yield;
   if (horizon) track.decor.add(horizon);
   if (horizon && nuit89) (horizon.material as THREE.MeshBasicMaterial).color.setHex(0x3a4274);
 

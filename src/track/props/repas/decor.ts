@@ -17,6 +17,7 @@ import { buildRepasFlight } from './flight';
 import * as D from './dessertDishes';
 import { CAKE_SITE, MOUSE_LANE, SOUTH_MIRROR, WEST_MIRROR } from './dessertSite';
 import { fluteGeometry, forkGeometry, instanced, knifeGeometry, plateGeometry, spoonGeometry, wineGlassGeometry, type Placement } from './tableware';
+import type { Steps } from '../../../core/steps';
 
 export interface RepasDecorSpec {
   track: BuiltTrack;
@@ -76,7 +77,9 @@ function insideOut(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
+export function* buildRepasDecor(spec: RepasDecorSpec): Steps<RepasDecor> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _p = new THREE.Vector3();
   const { track, dessert = false } = spec;
   const linen = dessert ? D.SWEET : REP;
   const spline = track.spline;
@@ -236,6 +239,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     [-3, REPAS.jumpZ + 2, 36],
     [-46, REPAS.jumpZ + 52, 38],
   ];
+  yield;
   const HIGH_Y = 95;
   for (const [cx, cz, low] of chandeliers) {
     const CH_Y = low ?? HIGH_Y;
@@ -349,6 +353,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     for (let i = 0; i < 7; i++) addGeo(props, new THREE.SphereGeometry(0.9, 6, 4), REP.grape, bx + (i % 3) - 1, 1.6 + Math.floor(i / 3) * 0.9, bz + 15 + (i % 2));
     }
   }
+  yield;
 
   // Assiettes plates traversées (la piste passe dessus ; le rebord dépasse des murs)
   for (const p of PLATES) {
@@ -392,6 +397,7 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     addGeo(props, new THREE.SphereGeometry(1.3, 8, 5), REP.silverDark, cx, rr * 0.85 + 0.9, cz);
     }
   }
+  yield;
   if (dessert) D.charlotte(props, -REPAS.hairpinX, REPAS.hairpinZ, REPAS.hairpinR - W - 1.5);
   else {
     const [cx, cz] = bowlCenters[1];
@@ -694,11 +700,13 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
   propsMesh.receiveShadow = true;
   propsMesh.userData.bankAware = true;
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  yield;
   const glowMesh = new THREE.Mesh(glow.build(), glowMat);
   glowMesh.name = 'repasFlames';
   glowMesh.userData.bankAware = true;
   decorGroup.add(roomMesh, propsMesh, glowMesh, turboMesh);
   const instMat = repasMaterial({ side: THREE.DoubleSide });
+  yield;
   const inst = [
     instanced(glassName, dessert ? D.sundaeGeometry() : wineGlassGeometry(), instMat, wine),
     instanced(fluteName, dessert ? D.macaronTowerGeometry() : fluteGeometry(), instMat, flutes),
@@ -708,8 +716,10 @@ export function buildRepasDecor(spec: RepasDecorSpec): RepasDecor {
     instanced('repasSpoons', spoonGeometry(), instMat, spoons, false),
   ];
   for (const m of inst) if (m) decorGroup.add(m);
+  yield;
 
   const convives = buildConvives(dessert);
+  yield;
   decorGroup.add(convives.mesh);
 
   let triangles = 0;

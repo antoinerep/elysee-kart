@@ -31,6 +31,7 @@ import { cleared, stageSardine, type SardineStage } from './sardine';
 import type { MarseilleTerrain, StairBand } from './terrain';
 import { COLLINE, PANIER_ST, PORT_ST, QUAIS, TOITS, VILLAS, VILLE, type TownStyle } from './town';
 import { MarseilleVille, rect } from './ville';
+import type { Steps } from '../../../core/steps';
 
 export interface MarseilleDecorInput {
   track: BuiltTrack;
@@ -128,7 +129,7 @@ function fused(geo: THREE.BufferGeometry, list: ReadonlyArray<{ x: number; y: nu
 const HULLS = [0x2f7fc0, 0xd8402e, 0x2f9a6a, 0xf2c230, 0x2a4f8a, 0xe8e3d6, 0x37a7b8];
 const BLOOMS = [0xd8343a, 0xe0489a, 0xf08a3a, 0xf6e27a];
 
-export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor {
+export function* buildMarseilleDecor(input: MarseilleDecorInput): Steps<MarseilleDecor> {
   const { track, terrain, stairs } = input;
   const spline = track.spline;
   const L = track.length;
@@ -136,7 +137,9 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   const rand = mulberry32(1660);
   const k = new PropKit();
   const gold = new PropKit();
+  yield;
   const ville = new MarseilleVille(track, terrain, stairs, k, input.flightRampS, rand);
+  yield;
   const { skin } = ville;
   const hAt = (x: number, z: number): number => terrain.heightAt(x, z);
   const sAt = (x: number, z: number): number => ville.sAt(x, z);
@@ -217,6 +220,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   ville.alley(sAt(-92, -140), -1, 1.7, 17);
   ville.alley(sAt(-202, 134), 1, 2, 17);
   ville.alley(sAt(-205, 256), -1, 3, 18);
+  yield;
 
   // ------------------------------------------------------------------ Rangées le long de la piste
   // Quai des Belges et Rive-Neuve : immeubles hauts derrière les terrasses
@@ -240,6 +244,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   ville.roadRow(sAt(-140, 249), sAt(-268, 256), -1, 3, { ...VILLAS, garden: 0.16 });
   ville.roadRow(sAt(-190, 256), sAt(-350, 228), 1, 3, VILLAS);
   ville.roadRow(sAt(-357, 212), sAt(-360, 150), 1, 3.5, VILLAS);
+  yield;
   // Quai du Port : façades de pierre dorée face au bassin
   ville.lineRow([-262, -86], [-22, -86], -1, PORT_ST, { dress: true });
   // Canebière : deux rangées jusqu'aux Réformés
@@ -252,13 +257,16 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   // ------------------------------------------------------------------ Collines et quartiers étagés
   ville.terraces('x', 1, -262, -127, -22, -97.5, 3.4, TOITS);
   ville.terraces('x', 1, -206, -186, -154, -152, 1.5, TOITS);
+  yield;
   ville.terraces('x', 1, -346, -336, 60, -153, 3.6, TOITS);
+  yield;
   ville.terraces('x', 1, 34, -200, 120, -46, 5, VILLE);
   ville.terraces('x', -1, 34, 10, 120, 60, 5, VILLE);
   ville.terraces('x', -1, -218, 70, -122, 104, 3, COLLINE, { maxTop: 15.5 });
   ville.terraces('x', -1, -118, 72, 80, 164, 4, COLLINE);
   ville.terraces('x', -1, -40, 168, 80, 300, 5, COLLINE);
   ville.terraces('x', -1, -186, 209, -150, 240, 5, { ...VILLAS, garden: 0.2 });
+  yield;
   ville.terraces('x', -1, -372, 285, 60, 372, 3.6, COLLINE);
   ville.terraces('z', -1, -328, 44, -214, 240, 5, { ...COLLINE, garden: 0.22 });
 
@@ -308,6 +316,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   // pointus le long du quai des Belges (devant les poissonniers) et dans le Vallon des Auffes
   const pointu = (x: number, z: number, yaw: number, color = pick(HULLS)): void => void pointus.push({ x, y: SEA_Y, z, yaw, sx: 1, sy: 1, sz: 1, color });
   for (let z = PORT.z0 + 7; z < PORT.z1 - 5; z += 4.6) if (rand() > 0.12) pointu(PORT.x1 - 4, z, Math.PI / 2 + (rand() - 0.5) * 0.2);
+  yield;
   for (let i = 0; i < 9; i++) {
     const x = AUFFES.x1 - 4 - (i % 3) * 4.5;
     const z = AUFFES.z0 + 5 + Math.floor(i / 3) * 9.5;
@@ -669,6 +678,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     ville.crowds.corniche.add(-425 + (rand() - 0.5) * 60, MARSEILLE.j4.y + 0.06, i % 2 ? -66 - rand() * 6 : -124 - rand() * 12, a, rand() < 0.4 ? 'walk' : 'idle', { range: 3 });
   }
   ville.fans('panier', s0 - 24, s0 - 2, -1, 9);
+  yield;
   for (const [a, b, n] of [[s0, sLoop, 16], [sLoop, sLoop + 130, 26], [sLoop + 130, sAt(-50, -140), 16]] as const) {
     ville.fans('panier', a, b, -1, n);
     ville.fans('panier', a, b, 1, Math.round(n * 0.7));
@@ -703,18 +713,22 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   ferry.name = 'marseille:ferry';
   ferry.castShadow = true;
   ferry.position.set(ferryX, SEA_Y + 0.4, PORT.z1 - 19.5);
+  yield;
 
   // ------------------------------------------------------------------ Variante « La sardine a bouché le port »
   let sardine: SardineStage | undefined;
   if (input.sardine) {
     sardine = stageSardine(k, ville, [terrain.ground, (track.root.getObjectByName('terrain') as THREE.Mesh).geometry], W, cabane);
+    yield;
     boats.splice(0, boats.length, ...boats.filter((b) => !cleared(b.x, b.z)));
     for (const b of sardine.pointus) pointu(b.x, b.z, b.yaw, b.color);
   }
 
   // ------------------------------------------------------------------ Assemblage
   const propsGeo = k.build();
+  yield;
   dropUndersides(propsGeo, () => CITY_Y, 0.4);
+  yield;
   const { trees } = ville;
   const all = mergeGeometries([
     propsGeo,
@@ -739,6 +753,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     ferry,
     instanced('marseille:sailboats', sailboatGeometry(), mat, boats, false),
   ];
+  yield;
 
   let people = 0;
   for (const [zone, x, z] of [['port', -70, 0], ['corniche', -340, 80], ['panier', -190, -160]] as const) {
@@ -751,7 +766,9 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   const gulls = buildGulls([[-100, 24, -26, 26], [-55, 19, -30, 17], [-425, 30, 60, 26], [-440, 25, 190, 24], [-405, 34, -190, 24], [-300, 27, -35, 18]], 5, rand);
   meshes.push(gulls.mesh);
   track.addUpdater((_dt, time) => gulls.update(time));
+  yield;
   const sky = ville.skyline();
+  yield;
   if (sky) meshes.push(sky);
 
   return {

@@ -29,6 +29,7 @@ import { AGES, CLASSES, FeteSignKit, LINE_RATIO, type Age, type FeteSign } from 
 import { ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from './layout';
 import { worldAt, type DecorCtx } from './shared';
 import { PLACE_PAVING_TOP, PLACE_S0, PLACE_S1 } from './town';
+import type { Steps } from '../../../core/steps';
 
 /** Recul supplémentaire (m) des façades : la place des chars. */
 export const CONSCRITS_SETBACK = 5.2;
@@ -72,11 +73,13 @@ interface Chunk {
   crowd: FigureSpec[];
 }
 
-export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
+export function* addConscrits(ctx: DecorCtx, route: FloatRoute): Steps<ConscritsInfo> {
   const { spline: sp, L, track } = ctx;
   const rand = mulberry32(43120);
   const clock = createClock();
+  yield;
   const signKit = new FeteSignKit();
+  yield;
   const signs = signKit.batch();
   const wrap = (s: number): number => ((s % L) + L) % L;
   const chunks = new Map<number, Chunk>();
@@ -187,6 +190,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
   // près du départ d'abord : on les voit tous depuis la grille ; puis la descente, l'arrivée du château
   let tone = 0;
   for (const [s, side, age] of [[14, 1, 20], [12, -1, 30], [31, -1, 40], [50, -1, 90], [58, 1, 50], [-19, -1, 60], [-22, 1, 70]] as const) placeFloat(s, side, age, tone++);
+  yield;
   const rest: Age[] = [80, 30, 60, 20, 90, 40, 70, 50];
   let next = 0;
   for (const [from, to] of [[74, TOWN_TO - 8], [TOWN_FROM + 20, -34]] as const)
@@ -198,6 +202,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
       k++;
       s += 20;
     }
+  yield;
 
   // --- La fanfare du village, à droite du départ
   {
@@ -258,6 +263,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
     villager(q, m, -1.2, 0.5, 0.05, 0.2, 'fist', 0.7);
     for (const x of [-2.1, 2.1]) villager(q, m, x, 0, 0.6, (rand() - 0.5) * 0.6, 'cheer');
   };
+  yield;
   type Item = 'table' | 'group' | 'buvette' | 'straw' | 'fries';
   const WIDTH: Record<Item, number> = { table: 7.4, group: 5, buvette: 5.2, straw: 5, fries: 7.6 };
   const ORDER: readonly Item[] = ['group', 'table', 'group', 'buvette', 'group', 'straw', 'table', 'group', 'fries', 'group'];
@@ -298,6 +304,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
       k++;
     }
   }
+  yield;
   // seconds rangs sur la place, derrière les chars et la fanfare
   for (const [s, d] of [[14, 7.6], [24, 7.6], [37, 7.8], [28, 11.4]] as const) table(s, W + d, 7);
   for (const s of [6, 21, 43]) group(s, 1, 5, 2);
@@ -419,6 +426,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
     }
   };
   litter(TOWN_FROM, TOWN_TO, 11);
+  yield;
   litter(ROUTE.join - 20, ROUTE.leave + 20, 7);
 
   // --- Maillages
@@ -430,7 +438,9 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
   };
   const figures = new FigureKit(clock, true);
   for (const [i, c] of chunks) {
+    yield;
     const core = c.duo.c.build();
+    yield;
     if (core.getAttribute('position')) {
       const { geo, ends } = sortByReach(core, c.duo.d.build(), (x, z) => ctx.height(x, z));
       const mesh = add(new THREE.Mesh(geo, track.materials.structure), `monistrol:conscrits:chars:${i}`);
@@ -441,6 +451,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
     }
     c.duo.c.dispose();
     c.duo.d.dispose();
+    yield;
     if (c.crew.length) add(figures.build(`monistrol:conscrits:danseurs:${i}`, c.crew, 'conscrit', Math.ceil(c.crew.length * 0.6), false, undefined, PEOPLE_VIEW).mesh, `monistrol:conscrits:danseurs:${i}`);
     if (c.crowd.length) {
       const list = c.crowd.map((f, k) => ({ f, k: (k * 0.618034) % 1 })).sort((a, b) => a.k - b.k).map(({ f }) => f); // mélangée : l'éclaircir se fait partout pareil
@@ -459,6 +470,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
   strings.dispose();
   carpet.dispose();
   track.decor.add(signs.build('monistrol:conscrits:panneaux'));
+  yield;
 
   // --- Les chars qui roulent
   const rolling = new RollingFloats(route, signKit, clock);
@@ -469,6 +481,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
   });
   const confetti = new Confetti(cannons, rolling.cars.map((c) => c.wagon.matrixWorld));
   track.decor.add(confetti.mesh);
+  yield;
   rolling.step(0);
 
   track.stepObstacles = (time) => rolling.step(time);
@@ -506,7 +519,7 @@ export function addConscrits(ctx: DecorCtx, route: FloatRoute): ConscritsInfo {
   };
   track.updateCrowd = (time, karts, n) => confetti.kick(time, karts, n, rugY);
 
-  lighten(ctx, route);
+  yield* lighten(ctx, route);
   return { rolling, route, confetti, floats, signs: signs.placed, people, garlands };
 }
 
@@ -532,7 +545,7 @@ function thin(mesh: THREE.InstancedMesh): void {
 }
 
 /** Le reste du circuit, dans cette variante seulement : ce qui est hors champ n'est plus dessiné, géométries compactées. */
-function lighten(ctx: DecorCtx, route: FloatRoute): void {
+function* lighten(ctx: DecorCtx, route: FloatRoute): Steps<void> {
   const { track } = ctx;
   // le mur bas s'ouvre devant les barrières de champ (visuel : le bord de piste ne bouge pas)
   const gaps = route.gates.flatMap((g) => [0.25, 0.5, 0.75].map((f) => g.hinges[0].pos.clone().lerp(g.hinges[1].pos, f)));
@@ -542,6 +555,7 @@ function lighten(ctx: DecorCtx, route: FloatRoute): void {
     if (!mesh?.isMesh || mesh.isInstancedMesh) continue;
     const twins = cullByRange(mesh, 40, name === 'structures').slice(1);
     if (mesh.geometry.getAttribute('color')?.itemSize === 3) compactMesh(mesh, ...twins);
+    yield;
   }
   // arbres : ceux qui sont derrière la caméra ou hors de la zone d'ombre ne comptent plus
   for (const name of ['pines']) {

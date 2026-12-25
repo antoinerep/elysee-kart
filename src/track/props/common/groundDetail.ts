@@ -12,6 +12,7 @@
  *   det.applyTrack(terrainMesh, spline, (s) => 'asphalt' | 'sett');   // maillage `terrain` du circuit
  *   det.applyByColor(groundMesh, (hex) => 'slab' | 'sett' | 'grass' | 'none');  // esplanades
  */
+import type { Steps } from '../../../core/steps';
 import * as THREE from 'three';
 import { createToonMaterial, type TrackSpline } from '../../TrackBuilder';
 
@@ -208,13 +209,14 @@ export function createGroundDetail(): GroundDetail {
 }
 
 /** Coordonnées de piste (latéral, abscisse) du centre de chaque triangle d'une géométrie non indexée. */
-export function trackCoords(geo: THREE.BufferGeometry, spline: TrackSpline): { lat: Float32Array; s: Float32Array } {
+export function* coordSteps(geo: THREE.BufferGeometry, spline: TrackSpline): Steps<{ lat: Float32Array; s: Float32Array }> {
   const pos = geo.getAttribute('position');
   const n = Math.floor(pos.count / 3);
   const lat = new Float32Array(n);
   const s = new Float32Array(n);
   const v = new THREE.Vector3();
   for (let k = 0; k < n; k++) {
+    if (k % 8192 === 8191) yield;
     const i = k * 3;
     v.set((pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, 0, (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3);
     const p = spline.project(v);

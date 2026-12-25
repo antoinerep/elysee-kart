@@ -22,6 +22,7 @@ import { plain } from './props';
 import { LAWN, LEVELS, PARTS, STREET_LAT } from './school';
 import { TOWER } from './square';
 import { STREET, type Axis, type Town } from './town';
+import type { Steps } from '../../../core/steps';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const W = WALL_HALF_WIDTH;
@@ -58,7 +59,7 @@ export interface EcoleInfo {
 /** Groupes de personnages : un maillage instancié chacun. */
 type Lot = 'ecole' | 'cour' | 'attente' | 'jeux' | 'allee' | 'caventou' | 'michel' | 'abelard';
 
-export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
+export function* addEcole(t: Town, track: BuiltTrack): Steps<EcoleInfo> {
   const sp = t.spline;
   const L = track.length;
   const m = t.mass;
@@ -304,6 +305,7 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
     const back = new Face(m, c, V(n.z, 0, -n.x), n);
     back.shape(Array.from({ length: 16 }, (_, k) => [0.52 * Math.cos((k * Math.PI) / 8), 0.52 * Math.sin((k * Math.PI) / 8)] as const), 0.03, 0xffffff);
     new Face(m, c, V(n.z, 0, -n.x), n.clone().negate()).shape(Array.from({ length: 16 }, (_, k) => [0.52 * Math.cos((k * Math.PI) / 8), 0.52 * Math.sin((k * Math.PI) / 8)] as const), 0, 0xb8bcc0);
+    yield;
     drawings.wall('traversee', c.clone().addScaledVector(n, 0.05), n, 1.1);
     // le gag : zone 30, limitée à la vitesse du caneton
     const [zx, zz] = across(43.4, -9.9);
@@ -382,14 +384,17 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
     count += list.length;
   }
   const movers = new Movers(figures, rand);
+  yield;
   const ducklings = new Ducklings(ducks);
   const kites = new Kites(kiteSpots);
   const giant = new GiantPlane();
   const planes = new PaperPlanes();
   const confetti = paperConfetti();
   const flags = new THREE.Mesh(plain(paper), createToonMaterial({ vertexColors: true }));
+  yield;
   flags.name = 'caventou:ecole:fanions';
   track.decor.add(flags, drawings.build(), movers.mesh, ducklings.mesh, kites.mesh, giant.mesh, planes.mesh, confetti.mesh);
+  yield;
   cullByRange(flags, 40);
   compactMesh(flags);
 

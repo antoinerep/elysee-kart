@@ -26,6 +26,7 @@ import { buildHambourgDetails, type HambourgDetails } from './details';
 import { bollard, buoy, ferrisWheel, fishCrates, forklift, freighter, lighthouse, quayRail, seal, silos, tug, windjammer } from './street';
 import { HAFENCITY, HAFENSTRASSE, KAUFLEUTE, KONTOR, REEPERBAHN, SCHUPPEN, SPEICHER } from './town';
 import { HambourgVille, LAND_DROP, MICHEL_GAP, SOL, rect, type CrowdZone } from './ville';
+import type { Steps } from '../../../core/steps';
 
 /**
  * Elbphilharmonie : sur l'eau du port, en avant-gauche de la ligne droite de départ (≈ 40° de l'axe,
@@ -94,7 +95,7 @@ export interface HambourgDecorResult {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult {
+export function* buildHambourgDecor(inp: HambourgDecorInput): Steps<HambourgDecorResult> {
   const { track, rand } = inp;
   const spline = track.spline;
   const L = track.length;
@@ -105,7 +106,11 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   const neon = new PropKit(); // émissif (néons, lumières)
   // le bassin du Köhlbrand passe visiblement sous le pont
   const water = inp.water.map((r) => (r === inp.kohlbrandWater ? { ...r, x1: -330 } : r));
+  yield;
   const ville = new HambourgVille(track, kit, neon, rand, water, inp.waterY, inp.rain ? { share: 0.7, colors: [0xe8412f, 0xf6cf3a, 0x2f8fc0, 0xf7f3e6, 0x3fa06a, 0xe8588a] } : null);
+  yield;
+  yield* ville.markGround();
+  yield;
   const { skin } = ville;
 
   const fp = new THREE.Vector3();
@@ -473,6 +478,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
       const lp = Math.abs(spline.lateralOf(m.x + al.right.x * 3, m.z + al.right.z * 3));
       addAlleyHintProps(kit, neon, al, firstStack, lm < lp ? -1 : 1);
     }
+    yield;
     // Parc à conteneurs (lattice avec allées)
     const lots: Array<{ x: number; z: number; d: number }> = [];
     for (let ix = 0; ix < 41; ix++) {
@@ -495,6 +501,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     }
     // les piles proches de la piste d'abord : le stock s'épuise au loin
     lots.sort((a, b) => a.d - b.d);
+    yield;
     for (const q of lots) addStack(q.x, G, q.z, Math.PI / 2, q.d < 22 ? 1 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 4));
   }
   containers.count = nCont;
@@ -694,6 +701,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   const sHafen = sAt(95 + 55 * Math.cos((50 * PI) / 180), 55 - 55 * Math.sin((50 * PI) / 180));
   ville.row({ s0: sHafen, s1: sHafen + 27, side: -1, setback: 5, depth: 14, style: HAFENCITY, ends: ['freskeTurm', 'wandZiegel'] });
   ville.row({ s0: sHafen + 27, s1: sAt(150, 89), side: -1, setback: 4, depth: 14, style: SPEICHER });
+  yield;
 
   // --- Speicherstadt : façades plongeant dans les canaux, puis les rues
   const N: XZ = [0, -1];
@@ -726,7 +734,9 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   const gap0 = sAt(MICHEL_GAP.x0, -9);
   const gap1 = sAt(MICHEL_GAP.x1, -14);
   ville.row({ s0: sKiez, s1: gap0, side: -1, setback: 5, depth: 13, style: REEPERBAHN, terrace: true, ends: ['freskeTurm', 'freskeMoewe'] });
+  yield;
   ville.row({ s0: gap1, s1: sAt(-36, 0), side: -1, setback: 5, depth: 13, style: REEPERBAHN, terrace: true, ends: ['freskeKrake', 'werbungTee'] });
+  yield;
   ville.row({ s0: sKiez, s1: sAt(-64, 0), side: 1, setback: 5, depth: 12, style: REEPERBAHN, terrace: true, ends: ['freskeKrake', 'wandZiegel'] });
   for (const [x, away] of [[MICHEL_GAP.x0 - 0.5, -1], [MICHEL_GAP.x1 + 0.5, 1]] as const) ville.street([x, -43], [x, -94], 12, [away, 0], { style: HAFENSTRASSE });
   ville.street([-244, -98], [-244, -156], 13, [-1, 0], { style: KONTOR });
@@ -740,7 +750,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     silos(kit, ville.put(x, z), n, r, h);
     ville.reserve(rect(x - n * r - 2, z - 11, x + n * r + 5, z + 11));
   }
-  const blocks = ville.fill();
+  const blocks = yield* ville.fill();
 
   // =====================================================================================
   // Vie des quais et des rues
@@ -835,8 +845,10 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
   void lifts;
   ville.street([-104, 412], [-34, 412], 12, N, { style: SCHUPPEN });
   ville.street([-34, 360], [-104, 360], 12, S, { style: SCHUPPEN });
+  yield;
 
   const fest = inp.fest ? buildHafenfest({ track, ville, kit, neon, waterY: Y, rand }) : null;
+  yield;
 
   // --- Mobilier et passants le long des trottoirs
   const walks: ReadonlyArray<readonly [CrowdZone, number, number, 1 | -1, number, number]> = [
@@ -846,6 +858,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     ['markt', sAt(112, 319), sAt(-14, 320), 1, 2, 16],
     ['kiez', sKiez, gap0, -1, 2.6, 20], ['kiez', gap1, sAt(-38, 0), -1, 2.6, 17], ['kiez', sKiez, sAt(-66, 0), 1, 2.6, 34],
   ];
+  yield;
   const BIKES = [0xd8343a, 0x2f8fc0, 0xf2b84a, 0x2f9a6a];
   let lamps = 0;
   for (const [zone, s0, s1, side, lat, n] of walks) {
@@ -891,22 +904,26 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     const [x, z] = ville.at(s, side * (W + 2.7));
     ville.tree(x, z, 0.72);
   }
+  yield;
 
   // =====================================================================================
   // Assemblage
   // =====================================================================================
-  ville.buildGround([inp.deck.s0 - 0.6, inp.deck.s0 + inp.deck.length + 0.6]);
+  yield* ville.buildGround([inp.deck.s0 - 0.6, inp.deck.s0 + inp.deck.length + 0.6]);
   const town = ville.blocks.build('hamburgTown');
   skin.mergeInto(town);
   town.userData.bankAware = true;
   town.castShadow = true;
   town.receiveShadow = true;
   track.decor.add(town);
+  yield;
   splitIntoSectors(town, 400);
 
   const mat = track.materials.structure;
   const propsGeo = kit.build();
+  yield;
   dropUndersides(propsGeo, (x, z) => (ville.wet(x, z) ? Y : G), 0.4);
+  yield;
   const staticMesh = new THREE.Mesh(propsGeo, mat);
   staticMesh.name = 'hamburg-decor';
   const neonMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -921,6 +938,7 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     true,
   );
   track.decor.add(staticMesh, neonMesh, deckRoot, carriers, containers, trees, elbphi.object);
+  yield;
 
   let people = 0;
   const zones: ReadonlyArray<readonly [CrowdZone, number, number, number]> = [['kai', 40, 0, 230], ['speicher', 140, 215, 190], ['markt', 50, 350, 220], ['hafen', -240, 330, 220], ['kiez', -220, -15, 290]];
@@ -931,7 +949,9 @@ export function buildHambourgDecor(inp: HambourgDecorInput): HambourgDecorResult
     track.decor.add(cullBeyond(c.mesh, x, z, far));
     track.addUpdater((_dt, time) => c.update(time));
   }
+  yield;
   const horizon = ville.skyline();
+  yield;
   if (horizon) track.decor.add(horizon);
 
   return {

@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import type { TrackCreateOptions, TrackData } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
-import { buildShortcutHints, carveWalls, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { hintSteps, carveWalls, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 import { Crowd } from '../props/common/crowd';
 import { lightenMeshes } from '../props/common/compact';
 import { cullBeyond, splitInstances, splitIntoSectors } from '../props/common/sectors';
@@ -38,6 +38,7 @@ import { buildStreets } from '../props/caventou/streets';
 import { createClock } from '../props/paris/manifFigures';
 import { Train } from '../props/caventou/train';
 import { STREET, Town } from '../props/caventou/town';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('caventou');
 
@@ -72,7 +73,7 @@ const DETAIL_AREA = 1.5;
 /** Circuit construit ; `ecole` : mesures du décor de « Sortie d'école ». */
 export type CaventouTrack = BuiltTrack & { ecole?: EcoleInfo };
 
-export function createTrack(opts?: TrackCreateOptions): TrackData {
+export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   const fete = opts?.variant === 'ecole';
   const track: CaventouTrack = buildTrack({
     name: fete ? 'Caventou — Sortie d’école' : 'Caventou — Tour du quartier',
@@ -102,24 +103,31 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
       rampSide: 0x22304a,
     },
   });
+  yield;
 
   const town = new Town(track.spline, mulberry32(59000));
-  buildStreets(town);
-  buildSquare(town, track);
+  yield* buildStreets(town);
+  yield* buildSquare(town, track);
   const art = new Murals();
   const lights = new Mass();
+  yield;
   buildSpriet(town);
+  yield;
   buildBarre(town, art, lights);
   buildSchool(town, art);
+  yield;
   buildCollege(town);
-  const { ride, lamps } = buildRail(town, track, art);
+  yield;
+  const { ride, lamps } = yield* buildRail(town, track, art);
   paintMaison(town, art);
+  yield;
   buildCrossings(town, track);
+  yield;
   const clock = createClock();
   if (!fete) buildManif(town, track, art, clock);
   if (fete) {
     track.variant = 'ecole';
-    track.ecole = addEcole(town, track);
+    track.ecole = yield* addEcole(town, track);
   }
   // train : même horloge que le décor animé de la variante
   const train = new Train(lamps, [ride.s0, ride.s1]);
@@ -135,7 +143,8 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   town.bake(lamp(), town.lamps);
 
   const mat = createMasonryMaterial();
-  const [large, small] = town.mass.buildBySize(DETAIL_AREA);
+  yield;
+  const [large, small] = yield* town.mass.buildBySize(DETAIL_AREA);
   const mass = new THREE.Mesh(large, mat);
   mass.name = 'caventou:masonry';
   // fenêtres, barreaux, herbes : seulement de près (voir la découpe, plus bas)
@@ -156,6 +165,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   paint.name = 'caventou:paint';
   paint.receiveShadow = true;
   const glow = new THREE.Mesh(lights.build(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+  yield;
   glow.name = 'caventou:lights';
   // qualité basse (ombres coupées) : manif et pancartes figées
   let lively = true;
@@ -167,6 +177,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   track.addUpdater((_dt, time) => {
     if (lively) clock.uT.value = time;
   });
+  yield;
   track.decor.add(paint, town.signs.build(), murals, glow);
   track.decor.add(
     instances('planes', barePlane(), town.planes),
@@ -189,13 +200,16 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   const mouth: THREE.Vector3[] = [];
   for (let u = 0; u < corridor.length; u += 1.5) if (u < 24 || u > corridor.length - 26) mouth.push(corridor.pointAt(u, 0, new THREE.Vector3()));
   carveWalls(track, mouth, LANE.half + 0.5, corridor.baseProject);
+  yield;
   installShortcutHints(track, [
-    buildShortcutHints(track, { entryT, exitT, side: 'right', entryLateral, pathPoints: path, theme: 'caventou', corridor, dirtPath: false, carveWalls: false }),
+    (yield* hintSteps(track, { entryT, exitT, side: 'right', entryLateral, pathPoints: path, theme: 'caventou', corridor, dirtPath: false, carveWalls: false })),
   ]);
 
   signpostTracts(track.root);
+  yield;
 
   splitIntoSectors(mass, 215);
+  yield;
   const near = (m: THREE.Mesh, reach: number): void => {
     if (m instanceof THREE.InstancedMesh) m.computeBoundingSphere();
     else m.geometry.computeBoundingSphere();
@@ -203,7 +217,12 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
     track.decor.add(cullBeyond(m, center.x, center.z, radius + reach));
   };
   for (const m of splitIntoSectors(fine, 120)) near(m, 75);
+  yield;
   for (const [name, reach, cell] of [['cars', 60, 120], ['planes', 90, 80], ['trees', 170, 230]] as const) for (const m of splitInstances(track.root.getObjectByName(`caventou:${name}`) as THREE.InstancedMesh, cell)) near(m, reach);
-  lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:details': 28, 'caventou:chantier:obstacles': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
+  yield* lightenMeshes(track.root, { structures: 28, terrain: 28, 'caventou:masonry': 28, 'caventou:details': 28, 'caventou:chantier:obstacles': 28, 'caventou:paint': Infinity }, ['terrain', 'structures']);
   return track;
+}
+
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  return runSteps(trackSteps(opts));
 }

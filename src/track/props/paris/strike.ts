@@ -13,6 +13,7 @@ import type { LayoutResult } from './layout';
 import { buildManif, type ManifInfo } from './manif';
 import { PARIS, ParisKit, parisMaterial } from './kit';
 import { maskFragment } from './manifTexts';
+import type { Steps } from '../../../core/steps';
 
 /** Textes de l'atlas (2 colonnes × 4 lignes de 512×128 px ; quads au format 4:1). */
 export const STRIKE_TEXTS = [
@@ -132,7 +133,7 @@ export interface ParisStrikeInfo {
  * Construit le décor de grève. `normal` = tracé d'origine (rue barrée), `strike` = tracé avec détour.
  * La rue barrée (cap est, z constant) va du début du détour (`greveIn`) à sa sortie (`greveEnd`).
  */
-export function buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike: LayoutResult): ParisStrikeInfo {
+export function* buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike: LayoutResult): Steps<ParisStrikeInfo> {
   const spline = track.spline;
   const W = track.wallHalfWidth;
   const R = track.roadHalfWidth;
@@ -277,6 +278,7 @@ export function buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike
   placard(sIn - 20, -1, 2, 4.4);
   const funny = [3, 4, 5, 6, 7];
   for (let k = 0; k < funny.length; k++) placard(sIn + (span * (k + 0.7)) / (funny.length + 0.5), k % 2 ? 1 : -1, funny[k]);
+  yield;
 
   // --- La manifestation
   const manif = buildManif(
@@ -290,6 +292,7 @@ export function buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike
     },
     { x: xFirst + 1.5, y: yAt(xFirst), z },
   );
+  yield;
 
   // --- Maillages
   const solid = batch.build();
@@ -297,10 +300,12 @@ export function buildParisStrike(track: BuiltTrack, normal: LayoutResult, strike
   dropUndersides(solid, (x, zz) => (inStreet(x, zz) ? yAt(x) : spline.terrainHeight(x, zz)));
   bag.dispose();
   const mesh = new THREE.Mesh(solid, track.materials.structure);
+  yield;
   mesh.name = 'paris:strike';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   const atlas = createAtlas();
+  yield;
   const textMat = atlas
     ? new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     : parisMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });

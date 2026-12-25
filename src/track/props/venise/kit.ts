@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
 
-export { DirectBatch, PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../londres/kit';
+export { DirectBatch, PropKit, filterSteps, recolorTriangles, triCountOf, placeY } from '../londres/kit';
 
 /**
  * Palette (docs/research-cities-3.md §B4) : terre cuite, rose, blanc d'Istrie, vert-bleu de lagune,

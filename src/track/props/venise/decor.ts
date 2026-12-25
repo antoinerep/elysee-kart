@@ -15,7 +15,7 @@ import { treeRound } from '../common/trees';
 import { ledge } from '../londres/street';
 import { planter, table } from '../rome/street';
 import { CARNAVAL_WATER, dressCarnaval, flowerBoat, paradeBarge, PIAZZA_STALLS, type CarnavalInfo } from './carnaval';
-import { buildLand } from './ground';
+import { landSteps } from './ground';
 import { DirectBatch, PropKit, VEN, placeY, veniseMaterial } from './kit';
 import { CANALS, GRAND_CANAL, LAGOON_Z, RII, RIO_HALF, VENISE, offsetLine, waterDist, type XZ } from './layout';
 import { basilica, bridgeOfSighs, campanile, dogePalace, piazzaBuildings, salute, sanGiorgio, sottoportego, wellHead } from './monuments';
@@ -23,6 +23,7 @@ import { boatStop, furnace, gondola, jetty, lantern, launch, palo, reveller, sta
 import { GRANDE, QUIET, RIO, STREET, VENISE_SKYLINE } from './town';
 import { VeniseVille, rect, type CrowdZone } from './ville';
 import { buildWaterPlanes } from './water';
+import type { Steps } from '../../../core/steps';
 
 export interface VeniseDecorInput {
   track: BuiltTrack;
@@ -113,7 +114,9 @@ function findWaterSides(track: BuiltTrack, gap: readonly [number, number]): Wate
   return out;
 }
 
-export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
+export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _p = new THREE.Vector3();
   const { track } = input;
   const spline = track.spline;
   const L = track.length;
@@ -124,8 +127,11 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   const k = new PropKit();
   /** Petit relief (balcons, stores, barques, pieux, tables…) : secteurs à part, non dessinés de loin. */
   const fine = new PropKit();
+  yield;
   const ville = new VeniseVille(track, k, fine, rand, WATER_Y, input.carnaval !== undefined);
+  yield;
   const fete = input.carnaval !== undefined;
+  yield* ville.markGround();
   const { skin } = ville;
   const C = (hex: number): THREE.Color => new THREE.Color(hex);
   const frame = (s: number): { p: THREE.Vector3; t: THREE.Vector3; r: THREE.Vector3 } => {
@@ -146,7 +152,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   // Sol de la ville, margelles et murs de quai
   // =====================================================================================
   const ground = new DirectBatch();
-  buildLand(
+  yield* landSteps(
     ground,
     k.batch,
     {
@@ -345,6 +351,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     for (let i = 6; i >= 0; i--) out.push(ville.at(s0 + ((s1 - s0) * i) / 6, side * (W + b)));
     return out;
   };
+  yield;
   ville.reserve(
     rect(-62, -35, -50, 35), // aile du fond de la place
     rect(-50, -38.5, 100, 38.5), // Procuratie et place
@@ -384,7 +391,9 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   ville.roadRow(sCalli, sNord, 1, 1.9, STREET);
   ville.roadRow(sCalli, sNord, -1, 1.9, STREET);
   ville.roadRow(sNord, sBoucle, 1, 2.6, STREET);
+  yield;
   ville.roadRow(sBoucle, sBout, 1, 2, STREET);
+  yield;
   ville.roadRow(sBoucle, sBout, -1, 2, QUIET);
   ville.roadRow(sBout, sFurnace - 5, 1, 2.6, STREET);
   ville.roadRow(sFurnace - 5, sFurnace + 5, 1, 7.6, STREET);
@@ -396,14 +405,16 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     ville.lineRow([[cor.x0 + 2, cor.z], [sottoX - 6.2, cor.z]], g, cor.half + 1.1, QUIET);
     ville.lineRow([[sottoX + 6.2, cor.z], [cor.x1 - 2, cor.z]], g, cor.half + 1.1, QUIET);
   }
+  yield;
   // --- Les pieds dans l'eau : deux rives de chaque canal, puis la rive est de la lagune
   for (const c of CANALS) {
     if (c.id === 'ouest') continue;
     for (const g of [-1, 1] as const) ville.lineRow(c.pts, g, c.half + 0.12, c.id === 'grande' ? GRANDE : RIO, { wet: true, dress: true });
   }
+  yield;
   ville.lineRow([[446, 119], [446, 190]], -1, 0.12, GRANDE, { wet: true, dress: true });
   for (const [x, g] of [[206, 1], [328, -1]] as const) ville.lineRow([[x, -258], [x, -176]], g, 0.12, RIO, { wet: true, dress: true });
-  ville.fill(92);
+  yield* ville.fill(92);
 
   // =====================================================================================
   // Place Saint-Marc : café, estrade, carnaval ; Piazzetta et molo
@@ -630,6 +641,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   {
     const ronde = canal('ronde');
     const far = offsetLine(ronde.pts, -(ronde.half - 2.1)); // rive opposée à la piste
+    yield;
     let n = 0;
     for (let i = 3; i + 1 < far.length; i++) {
       const [ax, az] = far[i];
@@ -800,6 +812,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   const treeMesh = new THREE.InstancedMesh(treeRound({ trunk: 0x6a4f38, light: 0x9ab85a, mid: 0x7d9f4a, dark: 0x5f8240 }), mat, trees.length);
   treeMesh.name = 'veniseTrees';
   trees.forEach(([x, z, s], i) => treeMesh.setMatrixAt(i, compose(x, 0, z, i * 2.1, s, s, s)));
+  yield;
   treeMesh.castShadow = true;
   treeMesh.computeBoundingSphere();
   track.decor.add(treeMesh);
@@ -814,6 +827,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     m.computeBoundingSphere();
     track.decor.add(m);
   };
+  yield;
   /** Boucles fermées, vrais demi-tours aux bouts (rayon = demi-écart des voies) : aucune ne passe sous un pont. `off` : avance (s). */
   interface Mover {
     route: BoatRoute;
@@ -901,6 +915,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     cv.width = 256;
     cv.height = 128;
     const g = cv.getContext('2d');
+    yield;
     if (g) {
       g.fillStyle = '#ffffff';
       g.strokeStyle = '#1b1b1b';
@@ -927,6 +942,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
       track.decor.add(bubble);
     }
   }
+  yield;
 
   // --- Pigeons de la place Saint-Marc (au sol + une volée qui tourne au-dessus de la place)
   const pigeonGeo = (() => {
@@ -1005,7 +1021,7 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
   // =====================================================================================
   // Assemblage
   // =====================================================================================
-  const carnaval = input.carnaval && dressCarnaval({ track, k, fine, ville, waterY: WATER_Y, s: input.s, shortcutS: input.carnaval.shortcutS });
+  const carnaval = input.carnaval && (yield* dressCarnaval({ track, k, fine, ville, waterY: WATER_Y, s: input.s, shortcutS: input.carnaval.shortcutS }));
   const town = ville.buildTown();
   track.decor.add(town);
   let people = carnaval?.people ?? 0;
@@ -1017,11 +1033,15 @@ export function buildVeniseDecor(input: VeniseDecorInput): VeniseDecor {
     track.decor.add(cullBeyond(c.mesh, x, z, far));
     track.addUpdater((_dt, time) => c.update(time));
   }
+  yield;
   const horizon = createSkyline(180, -20, VENISE_SKYLINE, 421);
+  yield;
   if (horizon) track.decor.add(horizon);
   const props = k.build();
   const details = fine.build();
+  yield;
   for (const g of [props, details]) dropUndersides(g, () => 0, 0.4);
+  yield;
 
   const bubbleOffset = new THREE.Vector3(0, 4.6, 0);
   return {

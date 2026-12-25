@@ -12,6 +12,7 @@ import { Axis, LOWER, OHLS, V, type Site } from './site';
 import { buildSouth } from './south';
 import { ulmen } from './ulmen';
 import { buildWest } from './west';
+import type { Steps } from '../../../core/steps';
 
 const TAUPE = 0xa59b8d;
 const CONCRETE = 0xb5b2aa;
@@ -19,19 +20,27 @@ const CONCRETE = 0xb5b2aa;
 /** Ligne de façade de l’immeuble gris : elle s'écarte de la rue vers le nord, d'où le jardin. */
 const LINE = new Axis([-8.4, 12.5], [-5, -52]);
 
-export function buildStreets(t: Site): void {
+export function* buildStreets(t: Site): Steps<void> {
   pavements(t);
+  yield;
   greyBlock(t);
   garden(t);
   redHouse(t);
+  yield;
   southBranch(t);
   crossing(t);
+  yield;
   eastSide(t);
+  yield;
   ulmen(t);
+  yield;
   buildWest(t);
+  yield;
   buildNorth(t);
+  yield;
   buildSouth(t);
-  buildFabric(t);
+  yield;
+  yield* buildFabric(t);
 }
 
 /** Garde-corps de métal gris à deux lisses, le long d'une rue. */

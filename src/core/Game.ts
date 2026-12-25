@@ -93,9 +93,10 @@ import { cullShadowInstances } from '../render/ShadowCull';
 import { optimizeRenderPasses, splitSharedMaterials } from '../render/materialVariants';
 import { shouldUseMobile } from '../mobile/detect';
 import { FluidDecor } from '../render/FluidDecor';
-import { TrackAhead, runSteps, type Steps } from './TrackAhead';
+import { runSteps, timedSteps, type Steps } from './steps';
+import { TrackAhead } from './TrackAhead';
 import { LoadingScreen } from '../ui/LoadingScreen';
-import { AHEAD_IDLE_S, aheadMove, savesData, type AheadView } from './menuAhead';
+import { AHEAD_FRAME_MS, AHEAD_IDLE_S, LOADING_FRAME_MS, aheadMove, savesData, type AheadView } from './menuAhead';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
 import { SpeedLines, boostLevel } from '../fx/SpeedLines';
 import { EffectBatch } from '../render/EffectBatch';
@@ -136,6 +137,8 @@ export interface GameStats {
 export interface TrackProvider extends MenuTrack {
   /** Variantes (agent-track-artist) : `opts.variant` ('mirror', 'night'…), cf. src/track/registry.ts. */
   create: ((opts?: TrackCreateOptions) => TrackData) | null;
+  /** Le même circuit, par étapes ; null ou absent : d'un seul bloc, jamais préparé d'avance au menu. */
+  readonly steps?: ((opts?: TrackCreateOptions) => Steps<TrackData>) | null;
   /** Code de la ville en mémoire (absent = oui) et son téléchargement (`src/track/registry.ts`). */
   readonly loaded?: boolean;
   load?(): Promise<unknown>;
@@ -435,6 +438,8 @@ export class Game {
   instantStart = false;
   /** Circuit du salon en ligne, à construire dès que rien ne bouge ; null = aucun. */
   private planned: string | null = null;
+  /** Shaders du circuit construit d'avance au menu : ce qu'il en reste à demander au pilote graphique. */
+  private aheadShaders: Steps<void> | null = null;
   /** Départ en cours derrière l'écran de chargement : son numéro, et peut-on encore y renoncer. */
   private entry = 0;
   private canLeaveEntry = false;
@@ -865,7 +870,7 @@ export class Game {
     if (this.trackCache.has(key)) return;
     this.ahead.want(key);
     try {
-      this.ahead.step();
+      this.ahead.step(AHEAD_FRAME_MS);
     } catch (err) {
       this.planned = null; // le départ réessaiera et montrera l'erreur
       console.warn('Circuit non construit d’avance', err);
@@ -878,7 +883,9 @@ export class Game {
     busy: false,
     choice: () => {
       const id = this.menus.trackChoice;
-      return id !== null && this.cityReady(id) ? this.trackKey(id) : null;
+      if (id === null || !this.cityReady(id)) return null;
+      const key = this.trackKey(id);
+      return this.trackEntry(key).steps ? key : null;
     },
     built: (key) => this.isBuilt(key),
     failed: null,
@@ -894,7 +901,12 @@ export class Game {
     v.busy = this.loop.covered || this.gate.waiting || this.gate.open;
     v.crowded = shouldUseMobile() && this.trackId !== TEST_TRACK;
     const move = aheadMove(v);
-    if (move === 'wait') return;
+    if (move === 'wait') {
+      // Circuit prêt et joueur immobile : au tour de ses shaders.
+      if (this.aheadShaders && !v.busy && v.idle >= AHEAD_IDLE_S && (!this.ahead.value || this.aheadShaders.next().done)) this.aheadShaders = null;
+      return;
+    }
+    this.aheadShaders = null;
     if (move === 'drop') {
       v.failed = null;
       this.ahead.want(null);
@@ -910,14 +922,29 @@ export class Game {
     const key = v.choice();
     this.ahead.want(key);
     try {
-      if (!this.ahead.step() || !this.ahead.value) return;
-      // Shaders du circuit : le pilote graphique les lie en parallèle pendant que le joueur finit ses réglages.
-      const { root } = this.ahead.value;
-      optimizeRenderPasses(root);
-      this.renderer.compile(root, this.cameraRig.camera, this.scene);
+      if (this.ahead.step(AHEAD_FRAME_MS) && this.ahead.value) this.aheadShaders = this.shaderSteps(this.ahead.value.root);
     } catch (err) {
       v.failed = key;
       console.warn('Circuit non construit d’avance', err);
+    }
+  }
+
+  /** Shaders du circuit : le pilote graphique les lie en parallèle pendant que le joueur finit ses réglages. Un matériau par étape. */
+  private *shaderSteps(root: THREE.Object3D): Steps<void> {
+    optimizeRenderPasses(root);
+    const seen = new Set<THREE.Material>();
+    const todo: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      const { material } = o as THREE.Mesh;
+      if (!material) return;
+      const list = Array.isArray(material) ? material : [material];
+      if (list.every((m) => seen.has(m))) return;
+      for (const m of list) seen.add(m);
+      todo.push(o as THREE.Mesh);
+    });
+    for (const o of todo) {
+      yield;
+      this.renderer.compile(o, this.cameraRig.camera, this.scene);
     }
   }
 
@@ -944,7 +971,7 @@ export class Game {
       await this.loading.painted();
       if (!still()) return false;
       this.ahead.want(key);
-      while (!this.ahead.step()) {
+      while (!this.ahead.step(LOADING_FRAME_MS)) {
         await new Promise((r) => setTimeout(r, 0)); // Échap, départ en ligne…
         if (!still()) return false;
       }
@@ -1217,18 +1244,26 @@ export class Game {
   /** Construit le circuit `key`, sans rien changer à celui qui est affiché. */
   private *buildSteps(key: string): Steps<TrackData> {
     const entry = this.trackEntry(key);
-    const t0 = performance.now();
     const build = function* (): Steps<TrackData> {
-      const t = entry.create!(key === entry.id ? undefined : { variant: parseVariantTrackId(key).variant });
+      const o = key === entry.id ? undefined : { variant: parseVariantTrackId(key).variant };
+      const t = entry.steps ? yield* entry.steps(o) : entry.create!(o);
       yield;
       // Perf : un matériau partagé entre variantes de shader (Mesh / InstancedMesh…) change de programme à chaque draw.
       splitSharedMaterials(t.root);
+      yield;
       if (shouldUseMobile()) shrinkTextures(t.root);
       return t;
     };
-    const tr = yield* build();
-    this.trackCopies.set(tr, { list: freeAfterUpload(tr.root), build });
-    if (key !== TEST_TRACK) this.trackMs = performance.now() - t0;
+    const whole = function* (): Steps<{ tr: TrackData; list: Freeable }> {
+      const tr = yield* build();
+      yield;
+      return { tr, list: freeAfterUpload(tr.root) };
+    };
+    // Durée de calcul seule : au menu, les étapes s'étalent sur des dizaines d'images.
+    const { tr, list } = yield* timedSteps(whole(), (ms) => {
+      if (key !== TEST_TRACK) this.trackMs = ms;
+    });
+    this.trackCopies.set(tr, { list, build });
     return tr;
   }
 

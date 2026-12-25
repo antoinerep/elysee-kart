@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { PropKit } from '../hambourg/kit';
 
-export { PropKit, filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
+export { PropKit, filterSteps, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
 
 export const CH = {
   // Pièce

@@ -4,6 +4,7 @@
  * générée en mémoire ; les pavés en chevrons des trottoirs ont la leur. Aucun fichier, un appel de dessin.
  */
 import * as THREE from 'three';
+import { runSteps, type Steps } from '../../../core/steps';
 import { createToonMaterial } from '../../TrackBuilder';
 
 export type Skin = 'none' | 'brick' | 'tile' | 'rubble' | 'rough' | 'chevron';
@@ -262,10 +263,11 @@ export class Mass {
   }
 
   /** Deux géométries : grands triangles, puis détails de moins de `area` m². */
-  buildBySize(area: number): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  *buildBySize(area: number): Steps<[THREE.BufferGeometry, THREE.BufferGeometry]> {
     const parts = [new Mass(), new Mass()] as const;
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (let v = 0; v * 3 < this.pos.length; v += 3) {
+      if (v % 12288 === 12285) yield;
       const at = v * 3;
       a.fromArray(this.pos, at);
       b.fromArray(this.pos, at + 3).sub(a);
@@ -279,16 +281,39 @@ export class Mass {
       for (let i = v * 2; i < v * 2 + 6; i++) to.uv.push(this.uv[i]);
       for (let i = v * 4; i < v * 4 + 12; i++) to.skin.push(this.skin[i]);
     }
-    return [parts[0].build(), parts[1].build()];
+    const large = yield* parts[0].buildSteps();
+    return [large, yield* parts[1].buildSteps()];
+  }
+
+  /** `keep`, par étapes. */
+  *keepSteps(build: Steps<void>): Steps<void> {
+    const from = this.pos.length / 3;
+    yield* build;
+    this.kept.push([from, this.pos.length / 3]);
   }
 
   build(): THREE.BufferGeometry {
+    return runSteps(this.buildSteps());
+  }
+
+  *buildSteps(): Steps<THREE.BufferGeometry> {
+    yield;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    yield;
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    yield;
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aSuv', new THREE.BufferAttribute(Int16Array.from(this.uv, (x) => Math.round(Math.max(-1, Math.min(1, x / UV_RANGE)) * 32767)), 2, true));
+    yield;
+    const uv = new Int16Array(this.uv.length);
+    for (let i = 0; i < uv.length; i++) {
+      if (i % 65536 === 65535) yield;
+      uv[i] = Math.round(Math.max(-1, Math.min(1, this.uv[i] / UV_RANGE)) * 32767);
+    }
+    g.setAttribute('aSuv', new THREE.BufferAttribute(uv, 2, true));
+    yield;
     g.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(this.skin), 4, true));
+    yield;
     g.computeBoundingSphere();
     return g;
   }

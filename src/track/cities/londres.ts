@@ -24,17 +24,18 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GroundHit, RampInfo, TrackCreateOptions } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { boatRoute, type BoatPose } from '../props/common/boatRoute';
 import { lightenMeshes } from '../props/common/compact';
-import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { createGroundDetail, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
-import { LON, distToPolyline, filterTriangles } from '../props/londres/kit';
+import { weldSteps } from '../props/common/simplify';
+import { LON, distToPolyline, filterSteps } from '../props/londres/kit';
 import { LONDON, LONDON_POINTS, THAMES } from '../props/londres/layout';
 import { buildLondonDecor, type LondonDecor } from '../props/londres/decor';
 import { CORONATION_ENVIRONMENT, type CoronationInfo } from '../props/londres/couronnement';
 import { groundKind } from '../props/londres/ville';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('londres');
 
@@ -118,7 +119,6 @@ export interface LondonTrack extends BuiltTrack {
   couronnement?: CoronationInfo;
 }
 
-const _v = new THREE.Vector3();
 
 /** Angle des bascules (rad) au temps `time` (s). */
 export function basculeAngleAt(time: number): number {
@@ -130,8 +130,12 @@ export function basculeAngleAt(time: number): number {
   return (max * (BASCULE.cycle - c)) / BASCULE.rise;
 }
 
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<LondonTrack> {
+  return yield* londonSteps(opts.variant === 'couronnement');
+}
+
 export function createTrack(opts: TrackCreateOptions = {}): LondonTrack {
-  return createLondonTrack(opts.variant === 'couronnement');
+  return runSteps(trackSteps(opts));
 }
 
 /** Abscisses d'entrée/sortie de la Tamise le long de la spline (+ marge), autour de `sMid`. */
@@ -150,7 +154,9 @@ function riverSpan(spline: TrackSpline, sMid: number, margin: number): [number, 
   return [a - margin, b + margin];
 }
 
-export function createLondonTrack(fete = false): LondonTrack {
+export function* londonSteps(fete = false): Steps<LondonTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const R = LONDON_ROAD_HALF_WIDTH;
   const W = LONDON_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
@@ -160,6 +166,7 @@ export function createLondonTrack(fete = false): LondonTrack {
   const rampT = tAt(LONDON.rampFoot[0], LONDON.rampFoot[1]);
   const westminster0 = riverSpan(pre, tAt(-40, 0) * L0, 6);
   const tower0 = riverSpan(pre, tAt(LONDON.towerBridge.x, -230) * L0, 8);
+  yield;
 
   const track = buildTrack({
     name: fete ? 'Londres — Couronnement' : 'Londres — Thames Tour',
@@ -198,6 +205,7 @@ export function createLondonTrack(fete = false): LondonTrack {
       padBase: 0x1c2a4a,
     },
   }) as LondonTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -251,7 +259,7 @@ export function createLondonTrack(fete = false): LondonTrack {
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
   const inLeaves = (s: number): boolean => s >= sHinge1 - 0.3 && s <= sHinge2 + 0.3;
-  filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
+  yield* filterSteps(terrain.geometry, (cx, _cy, cz, area) => {
     if (area > 400) return true; // sol géant
     const pr = spline.project(probe.set(cx, 0, cz));
     const lat = Math.abs(pr.lateral);
@@ -259,7 +267,8 @@ export function createLondonTrack(fete = false): LondonTrack {
     if (distToPolyline(THAMES.pts, cx, cz) > THAMES.half + 0.5) return true;
     return lat <= W + 0.4;
   });
-  filterTriangles(structures.geometry, (cx, _cy, cz) => {
+  yield;
+  yield* filterSteps(structures.geometry, (cx, _cy, cz) => {
     const pr = spline.project(probe.set(cx, 0, cz));
     if (Math.abs(pr.lateral) < W - 1) return true; // tremplins
     return !inLeaves(pr.t * L);
@@ -299,7 +308,7 @@ export function createLondonTrack(fete = false): LondonTrack {
   });
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildLondonDecor({
+  const decor = yield* buildLondonDecor({
     track,
     groundY: LONDON_GROUND_Y,
     waterY: LONDON_WATER_Y,
@@ -334,7 +343,7 @@ export function createLondonTrack(fete = false): LondonTrack {
   track.addUpdater((_dt, time) => update(time));
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z) >= 0 ? 'right' : 'left',
@@ -348,7 +357,7 @@ export function createLondonTrack(fete = false): LondonTrack {
     pathColors: [0x8d8a84, 0x7a7771],
   });
   installShortcutHints(track, [hints]);
-  finishMeshes(track, decor);
+  yield* finishMeshes(track, decor);
 
   track.features = {
     westminster,
@@ -368,8 +377,12 @@ export function createLondonTrack(fete = false): LondonTrack {
     rampT,
     decor,
   };
-  lightenMeshes(track.root, { structures: 28, londonTown: 28, terrain: 28, londonGround: Infinity, 'londres:couronnement:fete': Infinity, 'londres:couronnement:palais': Infinity, 'londres:couronnement:carrosse': Infinity, 'londres:couronnement:carrosse-chiens': Infinity, 'londres:couronnement:vedettes': Infinity, 'londres:couronnement:balcon': Infinity }, ['terrain', 'londonTown']);
+  yield* lightenMeshes(track.root, { structures: 28, londonTown: 28, terrain: 28, londonGround: Infinity, 'londres:couronnement:fete': Infinity, 'londres:couronnement:palais': Infinity, 'londres:couronnement:carrosse': Infinity, 'londres:couronnement:carrosse-chiens': Infinity, 'londres:couronnement:vedettes': Infinity, 'londres:couronnement:balcon': Infinity }, ['terrain', 'londonTown']);
   return track;
+}
+
+export function createLondonTrack(fete = false): LondonTrack {
+  return runSteps(londonSteps(fete));
 }
 
 /**
@@ -377,11 +390,11 @@ export function createLondonTrack(fete = false): LondonTrack {
  * motifs de bitume et de dalles, puis fusion de ce qui partage un matériau : décor fixe avec les murs, sols de la
  * ville avec la chaussée. La nappe d'origine, loin dessous, reste en filet de sécurité.
  */
-function finishMeshes(track: LondonTrack, decor: LondonDecor): void {
+function* finishMeshes(track: LondonTrack, decor: LondonDecor): Steps<void> {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const terrain = mesh('terrain');
   const { spline } = track;
-  const coords = trackCoords(terrain.geometry, spline);
+  const coords = yield* coordSteps(terrain.geometry, spline);
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   const c = new THREE.Color();
   const plain = new THREE.Color(0x6f716e);
@@ -394,19 +407,24 @@ function finishMeshes(track: LondonTrack, decor: LondonDecor): void {
     keep.push(k * 3);
   }
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. LondonVille.underlay)
+  yield;
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. LondonVille.underlay)
   const det = createGroundDetail();
+  yield;
   det.applyTrack(terrain, spline, () => 'asphalt', () => 'slab');
-  weldStrips(decor.land, 40);
+  yield;
+  yield* weldSteps(decor.land, 40);
   const land = new THREE.Mesh(decor.land, terrain.material);
   det.applyByColor(land, groundKind);
   absorb(terrain, land);
   terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
 
   const walls = mesh('structures');
-  weldStrips(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
+  yield* weldSteps(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
   absorb(walls, decor.statics);
+  yield;
   splitIntoSectors(walls, 230); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  yield;
 }
 
 /** Triangle de la nappe géante (plus de 100 m de côté). */

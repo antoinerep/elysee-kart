@@ -10,6 +10,7 @@
  * `fillCity` remplit tout seul le terrain libre d'un plan d'occupation.
  */
 import * as THREE from 'three';
+import type { Steps } from '../../../core/steps';
 import { createToonMaterial } from '../../TrackBuilder';
 import type { FacadeAtlas } from './facadeAtlas';
 import type { Occupancy, XZ } from './occupancy';
@@ -370,7 +371,7 @@ export interface FillOptions {
  * Remplit le terrain libre d'îlots alignés sur une trame : essaie l'îlot entier, puis ses moitiés, puis ses quarts,
  * pour épouser la piste sans laisser de vide. Renvoie le nombre d'îlots posés.
  */
-export function fillCity(blocks: CityBlocks, o: FillOptions): number {
+export function* fillSteps(blocks: CityBlocks, o: FillOptions): Steps<number> {
   let n = 0;
   const occ = o.occupancy;
   const tryRect = (d: FillDistrict, x0: number, z0: number, x1: number, z1: number, depth: number): void => {
@@ -409,12 +410,14 @@ export function fillCity(blocks: CityBlocks, o: FillOptions): number {
   };
   for (const d of o.districts) {
     const [w, h] = d.cell;
-    for (let x = occ.x0 + 4; x + w < occ.x1; x += w + d.street)
+    for (let x = occ.x0 + 4, k = 1; x + w < occ.x1; x += w + d.street, k++) {
+      if (k % 4 === 0) yield;
       for (let z = occ.z0 + 4; z + h < occ.z1; z += h + d.street) {
         const cx = x + w / 2;
         const cz = z + h / 2;
         if (o.districts.find((q) => q.test(cx, cz)) === d) tryRect(d, x, z, x + w, z + h, 0);
       }
+    }
   }
   return n;
 }

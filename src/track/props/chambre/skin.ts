@@ -4,8 +4,9 @@
  */
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { CH, TOYS, filterTriangles, recolorTriangles } from './kit';
+import { CH, TOYS, filterSteps, recolorTriangles } from './kit';
 import { BED, DESK, FLY_FOOT_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP } from './layout';
+import type { Steps } from '../../../core/steps';
 
 type Zone = 'tapis' | 'regle' | 'bureau' | 'lit' | 'couette' | 'parquet' | 'etagere';
 
@@ -22,7 +23,7 @@ const k = {
 const toys = TOYS.map(C);
 
 /** Zones de la piste (abscisses de début, m) dans l'ordre du tour ; la dernière boucle sur la première. */
-export function skinTrack(track: BuiltTrack, lamp: readonly [number, number], rows: number): void {
+export function* skinTrack(track: BuiltTrack, lamp: readonly [number, number], rows: number): Steps<void> {
   const spline = track.spline;
   const L = track.length;
   const p = new THREE.Vector3();
@@ -49,16 +50,17 @@ export function skinTrack(track: BuiltTrack, lamp: readonly [number, number], ro
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
   // Sol plat du builder : remplacé par le parquet du décor ; rien au-dessus du vide ; pas de talus sous la règle.
-  filterTriangles(terrain.geometry, (x, _y, z, area) => {
+  yield* filterSteps(terrain.geometry, (x, _y, z, area) => {
     if (area > 2000 || inVoid(x, z)) return false;
     return !((x < -161.55 || (x > -138.45 && x < -137.9)) && z < 44 && z > -75);
   });
-  filterTriangles(structures.geometry, (x, _y, z) => !inVoid(x, z));
+  yield* filterSteps(structures.geometry, (x, _y, z) => !inVoid(x, z));
 
   // Abscisse ramenée au milieu de sa rangée de maille : les deux triangles d'une même case ont la même couleur.
   const row = L / rows;
   const rowS = (x: number, z: number): number => (Math.floor(sOf(x, z) / row) + 0.5) * row;
   const sRuler = sOf(-150, 45);
+  yield;
 
   recolorTriangles(terrain.geometry, (x, _y, z) => {
     const s = rowS(x, z);
@@ -103,6 +105,7 @@ export function skinTrack(track: BuiltTrack, lamp: readonly [number, number], ro
         return k.shelfDark;
     }
   });
+  yield;
 
   // Tremplins et murs
   const ramps = track.resolvedRamps.map((r) => ({ s0: r.s0 - 0.1, s1: r.s0 + r.length + 0.1, bed: [MATTRESS_RAMP, ...FOLD_RAMPS].some((c) => Math.abs(sOf(c[0], c[1]) - r.s0) < 2), fly: Math.abs(r.s0 - sFoot) < 2 }));
@@ -122,4 +125,5 @@ export function skinTrack(track: BuiltTrack, lamp: readonly [number, number], ro
     if (zone === 'lit' || zone === 'couette') return n % 2 ? k.blue : k.white;
     return toys[n % toys.length]; // crayons et cubes couchés bout à bout
   });
+  yield;
 }

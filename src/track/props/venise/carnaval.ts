@@ -25,6 +25,7 @@ import { VENISE, waterDist } from './layout';
 import { stripedAwning } from './street';
 import type { VeniseVille } from './ville';
 import type { WaterTone } from './water';
+import type { Steps } from '../../../core/steps';
 
 /** Hauteur minimale (m) des lanternes et des portiques au-dessus de la route. */
 export const OVER_ROAD = 8.1;
@@ -93,7 +94,7 @@ export const PIAZZA_STALLS: ReadonlyArray<readonly [number, number, number]> = [
 /** Estrade de l'orchestre, face à la grille de départ. */
 const STAGE = { x: 89, z: -13, yaw: -PI / 2 } as const;
 
-export function dressCarnaval(o: CarnavalInput): CarnavalInfo {
+export function* dressCarnaval(o: CarnavalInput): Steps<CarnavalInfo> {
   const { track, k, fine, ville } = o;
   const sp = track.spline;
   const L = track.length;
@@ -179,6 +180,7 @@ export function dressCarnaval(o: CarnavalInput): CarnavalInfo {
     string(new THREE.Vector3(x, 13.4, -23.7), new THREE.Vector3(x + (i % 2 ? 3 : -3), 13.4, 23.7), 2.2, 4, 1);
     overhead.push({ s: sAt(x, 0), clear: 13.4 - 2.2 - 1.6, kind: 'lanternes' });
   }
+  yield;
   const [gap0, gap1] = o.s.gap;
   for (let s = sAt(85, 44); s < sAt(-100, -6); s += 27) {
     if (porticoS.some((q) => near(s, q, 11)) || (s > gap0 - 26 && s < gap1 + 46)) continue;
@@ -254,6 +256,7 @@ export function dressCarnaval(o: CarnavalInput): CarnavalInfo {
       })
       .filter((q) => Math.abs(q.lat) < W + 6)
       .sort((u, w) => u.s - w.s);
+    yield;
     const last = { '-1': -99, 1: -99 };
     front.forEach(({ h, x, z, s, lat }, i) => {
       const side = lat > 0 ? 1 : -1;
@@ -441,6 +444,7 @@ export function dressCarnaval(o: CarnavalInput): CarnavalInfo {
     }
   };
   litter(-60, sAt(85, 44), 4.2);
+  yield;
   litter(sAt(85, 44), L - 60, 2.4);
   // couronne autour de chaque tas : on les voit de plus loin
   for (const h of CARNAVAL_HEAPS) for (let i = 0; i < 32; i++) {
@@ -459,6 +463,7 @@ export function dressCarnaval(o: CarnavalInput): CarnavalInfo {
   // Maillages et mise à jour
   // =====================================================================================
   const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  yield;
   lampMat.name = 'lanternes';
   for (const [kit, name, mat, cell] of [[glow, 'venise:carnaval:lanternes', lampMat, 36], [carpet, 'venise:carnaval:confettis:tapis', track.materials.structure, 24]] as const) {
     const mesh = new THREE.Mesh(kit.build(), mat);
@@ -468,6 +473,7 @@ export function dressCarnaval(o: CarnavalInput): CarnavalInfo {
     const twins = cullByRange(mesh, cell, true).slice(1);
     compactMesh(mesh, ...twins);
   }
+  yield;
   track.decor.add(heaps.mesh, confetti.mesh);
 
   let prefAt = -1;

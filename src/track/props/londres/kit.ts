@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GeometryBatch } from '../../TrackBuilder';
 import { PropKit as BaseKit, type PropKit as Kit } from '../hambourg/kit';
 
-export { filterTriangles, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
+export { filterSteps, recolorTriangles, triCountOf, placeY } from '../hambourg/kit';
 export { distToPolyline, whiteVertexColors } from '../berlin/kit';
 
 export const LON = {

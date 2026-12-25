@@ -24,7 +24,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { TrackCreateOptions } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, createToonMaterial, type BuiltTrack } from '../TrackBuilder';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { MRS, inBox } from '../props/marseille/kit';
 import {
   AUFFES,
@@ -40,10 +40,11 @@ import { AUFFES_FLIGHT, flightCoins, flightRings, gildFlightRamp } from '../prop
 import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles } from '../props/common/groundDetail';
 import { splitIntoSectors } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
+import { weldSteps } from '../props/common/simplify';
 import { buildMarseilleTerrain, groundKind, trackLocator, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
 import { addSardine, type SardineInfo } from '../props/marseille/sardine';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('marseille');
 
@@ -123,7 +124,6 @@ export interface MarseilleTrack extends BuiltTrack {
   sardine?: SardineInfo;
 }
 
-const _v = new THREE.Vector3();
 
 /**
  * Relève les pads du raccourci (derniers quads fusionnés dans `boostPads`, 8 tranches × 6 sommets) au-dessus des nez
@@ -135,11 +135,17 @@ function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
 }
 
 /** `sardine` : même circuit, autre décor du port. Le registre applique le miroir générique. */
-export function createTrack(opts: TrackCreateOptions = {}): MarseilleTrack {
-  return createMarseilleTrack(opts.variant === 'sardine');
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<MarseilleTrack> {
+  return yield* marseilleSteps(opts.variant === 'sardine');
 }
 
-export function createMarseilleTrack(sardine = false): MarseilleTrack {
+export function createTrack(opts: TrackCreateOptions = {}): MarseilleTrack {
+  return runSteps(trackSteps(opts));
+}
+
+export function* marseilleSteps(sardine = false): Steps<MarseilleTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const R = ROAD_HALF_WIDTH;
   const W = WALL_HALF_WIDTH;
   const pre = new TrackSpline(MARSEILLE_POINTS, R, W, SAMPLES, EMBANKMENT_WIDTH, BUILDER_GROUND_Y);
@@ -162,6 +168,7 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
   const passe = spanOver({ ...CHANNEL, x0: -380, x1: -340 }, 6);
   const rampT = tAt(BIG_RAMP_FOOT[0], BIG_RAMP_FOOT[1]);
   const smallRampT = tAt(SMALL_RAMP_FOOT[0], SMALL_RAMP_FOOT[1]);
+  yield;
 
   const track = buildTrack({
     name: sardine ? 'Marseille — La sardine a bouché le port' : 'Marseille — Corniche de la Bonne Mère',
@@ -204,6 +211,7 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
       padBase: 0x1d4f7c,
     },
   }) as MarseilleTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -225,8 +233,10 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
       const pr = locate(ax + (ux + vx) / 3, az + (uz + vz) / 3);
       if (area > 400 || Math.abs(pr.lat) <= W + 0.4 || !inBridge(pr.s)) keep.push(i);
     }
+    yield;
     keepTriangles(terrainMesh.geometry, keep);
   }
+  yield;
 
   gildFlightRamp(track, 0);
 
@@ -264,14 +274,14 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
   const stairs: StairBand = { x0: xIn, x1: xOut, z: cordZ, y0: yIn, y1: yOut, half: MARSEILLE_SHORTCUT.halfWidth };
 
   // ------------------------------------------------------------------ Sol, eau
-  const terrain = buildMarseilleTerrain(spline, [auffes, passe], stairs);
+  const terrain = yield* buildMarseilleTerrain(spline, [auffes, passe], stairs);
   const waterMat = createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x0b3a5a), emissiveIntensity: 0.5 });
   const water = new THREE.Mesh(terrain.water, waterMat);
   water.name = 'marseille:water';
   water.receiveShadow = false; // grande surface à l’écran, ombres (± 38 m) imperceptibles
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs, sardine });
+  const decor = yield* buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs, sardine });
   track.decor.add(water, decor.statics, ...decor.meshes);
 
   // ------------------------------------------------------------------ Couloir physique du raccourci
@@ -306,7 +316,7 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
   });
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z) >= 0 ? 'right' : 'left',
@@ -319,7 +329,8 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
     dirtPath: false,
   });
   installShortcutHints(track, [hints]);
-  finishMeshes(track, terrain, decor);
+  yield* finishMeshes(track, terrain, decor);
+  yield;
   if (decor.sardine) {
     track.variant = 'sardine';
     track.sardine = addSardine(track, decor.sardine);
@@ -332,8 +343,12 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
     maxY = Math.max(maxY, spline.py[i]);
   }
   track.features = { auffes, passe, rampT, smallRampT, corridor, shortcutPath, stairs, terrain, decor, minY, maxY };
-  lightenMeshes(track.root, { structures: 28, 'marseille:town': 28, terrain: 28 }, ['terrain']);
+  yield* lightenMeshes(track.root, { structures: 28, 'marseille:town': 28, terrain: 28 }, ['terrain']);
   return track;
+}
+
+export function createMarseilleTrack(sardine = false): MarseilleTrack {
+  return runSteps(marseilleSteps(sardine));
 }
 
 /**
@@ -341,16 +356,21 @@ export function createMarseilleTrack(sardine = false): MarseilleTrack {
  * dalles, sols de la ville versés avec la chaussée, décor fixe avec les murs, puis découpe en secteurs. Rien ici ne
  * touche au sol de conduite (`sampleGround`).
  */
-function finishMeshes(track: MarseilleTrack, land: MarseilleTerrain, decor: MarseilleDecor): void {
+function* finishMeshes(track: MarseilleTrack, land: MarseilleTerrain, decor: MarseilleDecor): Steps<void> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const { spline } = track;
   const terrain = mesh('terrain');
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. terrain.ts)
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. terrain.ts)
+  yield;
   const det = createGroundDetail();
   const panier = [spline.project(_v.set(-300, 0, PANIER.cordZ)).t, spline.project(_v.set(-60, 0, PANIER.cordZ)).t].map((q) => q * spline.length);
   det.applyTrack(terrain, spline, () => 'asphalt', (s) => (s > panier[0] && s < panier[1] ? 'sett' : 'slab'));
-  weldStrips(land.ground, 40, 0.02);
+  yield;
+  yield* weldSteps(land.ground, 40, 0.02);
   const ground = new THREE.Mesh(land.ground, terrain.material);
+  yield;
   det.applyByColor(ground, groundKind);
   absorb(terrain, ground);
   terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
@@ -360,10 +380,12 @@ function finishMeshes(track: MarseilleTrack, land: MarseilleTerrain, decor: Mars
   const solid: number[] = [];
   for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
   keepTriangles(walls.geometry, solid); // mur ouvert au passage du raccourci
-  weldStrips(walls.geometry, 24, 0.01);
+  yield* weldSteps(walls.geometry, 24, 0.01);
   decor.statics.removeFromParent();
   absorb(walls, decor.statics);
+  yield;
   splitIntoSectors(walls, 200); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  yield;
   splitIntoSectors(mesh('marseille:town'), 260, 2000);
 }
 

@@ -7,6 +7,7 @@ import { canopy, town } from './horizon';
 import { inBlock, onPath, onRoad, ROAD_LINES } from './fabric';
 import { buildForest } from './forest';
 import { OHLS, ULMEN, V, type Axis, type Site } from './site';
+import type { Steps } from '../../../core/steps';
 
 /** Couleurs d'automne des houppiers (teintes d'instance). */
 const AUTUMN = [0xd6a23a, 0xc98a33, 0xb9672c, 0xa9532b, 0xa8963a, 0x7f8f3c, 0xc4a045] as const;
@@ -28,7 +29,7 @@ export function zoneAt(t: Site): (s: number) => Zone {
 }
 
 /** Repeint le terrain (aucune géométrie de plus sous les roues) et abaisse les murs bas en bordures. */
-export function ground(t: Site, track: BuiltTrack): void {
+export function* ground(t: Site, track: BuiltTrack): Steps<void> {
   const zone = zoneAt(t);
   const L = track.length;
   // sans ligne médiane : Jahnring (deux voies tiretées à part), petites rues du sud
@@ -42,6 +43,7 @@ export function ground(t: Site, track: BuiltTrack): void {
   const uv = new Float32Array(p.count * 2);
   const skin = new Uint8Array(p.count * 4);
   for (let i = 0; i + 5 < p.count; i += 6) {
+    if (i % 9216 === 9210) yield;
     let x = 0;
     let z = 0;
     let far = false;
@@ -84,6 +86,7 @@ export function ground(t: Site, track: BuiltTrack): void {
   const w = walls.geometry.getAttribute('position') as THREE.BufferAttribute;
   const wc = walls.geometry.getAttribute('color') as THREE.BufferAttribute;
   for (let i = 0; i < w.count; i++) {
+    if (i % 12288 === 12287) yield;
     const q = track.spline.project(V(w.getX(i), 0, w.getZ(i)));
     if (Math.abs(q.lateral) < W - 0.4) continue; // tremplin
     const base = q.point.y;
@@ -96,7 +99,7 @@ export function ground(t: Site, track: BuiltTrack): void {
   }
 }
 
-export function buildPark(t: Site): void {
+export function* buildPark(t: Site): Steps<void> {
   // herbe des quartiers, tapis de feuilles dans le parc, prairie au bout de l'axe
   t.flat([[-330, -380], [56, -380], [56, 30], [110, 200], [110, 430], [-330, 430]], -0.02, 0x7f8448);
   t.flat([[56, -380], [620, -380], [620, -262], [56, -210]], -0.02, 0x7f8448);
@@ -104,10 +107,15 @@ export function buildPark(t: Site): void {
   t.flat([park(AXIS_END - 8, -40), park(AXIS_END + 40, -40), park(AXIS_END + 40, 24), park(AXIS_END - 8, 24)], -0.03, 0x93b04f);
   grandAxis(t);
   buildForest(t);
+  yield;
   woods(t);
+  yield;
   gardens(t);
+  yield;
   leaves(t);
+  yield;
   canopy(t);
+  yield;
   town(t);
 }
 

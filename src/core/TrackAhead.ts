@@ -3,16 +3,7 @@
  * demande quand rien ne bouge à l'écran (salon en ligne) ou derrière l'écran de chargement, puis le prend (`take`).
  */
 
-/** Une construction découpée : chaque `yield` est un endroit où l'on peut rendre la main, ou s'arrêter. */
-export type Steps<T> = Generator<void, T>;
-
-/** Déroule une construction d'une traite. */
-export function runSteps<T>(steps: Steps<T>): T {
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
-}
+import type { Steps } from './steps';
 
 export class TrackAhead<T> {
   private wanted: string | null = null;
@@ -44,12 +35,17 @@ export class TrackAhead<T> {
     if (old !== null) this.drop(old);
   }
 
-  /** Avance d'une étape. Vrai : plus rien à faire. Un échec est oublié : la demande suivante repart de zéro. */
-  step(): boolean {
+  /**
+   * Avance d'une étape, puis d'autres tant que `budgetMs` n'est pas écoulé. Vrai : plus rien à faire. Un échec est oublié : la
+   * demande suivante repart de zéro.
+   */
+  step(budgetMs = 0): boolean {
     if (this.wanted === null || this.made !== null) return true;
     try {
       this.steps ??= this.build(this.wanted);
-      const r = this.steps.next();
+      const until = performance.now() + budgetMs;
+      let r = this.steps.next();
+      while (!r.done && performance.now() < until) r = this.steps.next();
       if (!r.done) return false;
       this.made = r.value;
       this.steps = null;
@@ -66,7 +62,7 @@ export class TrackAhead<T> {
       this.want(null);
       return null;
     }
-    while (!this.step());
+    while (!this.step(Infinity));
     const { made } = this;
     this.wanted = this.made = null;
     return made;

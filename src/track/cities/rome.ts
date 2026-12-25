@@ -72,9 +72,9 @@ import { barge, campanile, church, lamp, planter, table, vaults } from '../props
 import { BORGO, CENTRO, LAND_Y, LUNGO, RIONE, RomeVille, TIBER, groundKind, type Casa } from '../props/rome/ville';
 import { addPigeons } from '../props/common/crowd';
 import { lightenMeshes } from '../props/common/compact';
-import { createGroundDetail, dropUndersides, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { createGroundDetail, dropUndersides, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { cullBeyond, splitInstances, splitIntoSectors } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
+import { weldSteps } from '../props/common/simplify';
 import { DirectBatch, PropKit } from '../props/londres/kit';
 import { bench, ledge } from '../props/londres/street';
 import { buildTrastevere, piazzaExclusions, type PiazzaResult } from '../props/rome/piazza';
@@ -86,8 +86,9 @@ import {
   forumCutControl,
   forumCutDrumPosition,
 } from '../props/rome/forumCut';
-import { buildShortcutHints, installShortcutHints } from '../shortcutHints';
+import { hintSteps, installShortcutHints } from '../shortcutHints';
 import { appendShortcutPadMeshes, inShortcutPad, resolveShortcutPads, type ResolvedShortcutPad } from '../shortcutPads';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('rome');
 
@@ -433,7 +434,7 @@ export interface RomeTrack extends BuiltTrack {
   antique?: AntiqueInfo;
 }
 
-export function createTrack(opts?: TrackCreateOptions): TrackData {
+export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   const old = opts?.variant === 'antique';
   const track = buildTrack({
     name: old ? 'Rome — Rome antique' : 'Rome — Circuito dei Sette Colli',
@@ -468,24 +469,27 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
       rampSide: 0x3a332e,
     },
   }) as RomeTrack;
+  yield;
   const cut = createForumCut(track.spline);
   track.forumCut = cut;
   installSurfaces(track, cut);
   appendShortcutPadMeshes(track, forumCutPads(cut), (u, v, out) => cut.pointAt(u, v, out));
+  yield;
   carveForumCutWalls(cut, track.root.getObjectByName('structures') as THREE.Mesh | undefined);
-  const parts = addDecor(track, old);
+  yield;
+  const parts = yield* addDecor(track, old);
   const ville = parts.ville;
   if (old) {
     track.variant = 'antique';
-    const info = addAntique(track, parts.site as AntiqueSite);
+    const info = yield* addAntique(track, parts.site as AntiqueSite);
     track.antique = info;
     track.ville.people = info.people;
-    addForumCutHints(track, cut, true);
-    finishMeshes(track, parts, true);
-    lighten(track);
+    yield* addForumCutHints(track, cut, true);
+    yield* finishMeshes(track, parts, true);
+    yield* lighten(track);
     return track;
   }
-  track.details = buildRomeDetails(track, {
+  track.details = yield* buildRomeDetails(track, {
     sRange: (tag) => {
       const g = seg(tag);
       const k = track.length / ROME_LAYOUT.length;
@@ -495,16 +499,22 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
     buildings: track.romeBuildings,
     groundY: (x, z) => ville.landY(x, z),
   });
+  yield;
   addLife(track, ville);
-  addForumCutHints(track, cut);
-  finishMeshes(track, parts);
-  lighten(track);
+  yield;
+  yield* addForumCutHints(track, cut);
+  yield* finishMeshes(track, parts);
+  yield* lighten(track);
   return track;
 }
 
-function lighten(track: RomeTrack): void {
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  return runSteps(trackSteps(opts));
+}
+
+function* lighten(track: RomeTrack): Steps<void> {
   for (const name of ['romePines', 'romePlaneTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 250);
-  lightenMeshes(track.root, { structures: 28, romeTown: 28, terrain: 28, 'rome-details': 28 }, ['terrain', 'romeTown']);
+  yield* lightenMeshes(track.root, { structures: 28, romeTown: 28, terrain: 28, 'rome-details': 28 }, ['terrain', 'romeTown']);
 }
 
 /**
@@ -524,13 +534,14 @@ function createForumCut(sp: TrackSpline): ForumCut {
 }
 
 /** Indices (module commun) : tracts, brèche signalée, scintillement, panneau « Scavi → ». */
-function addForumCutHints(track: RomeTrack, cut: ForumCut, old = false): void {
+function* addForumCutHints(track: RomeTrack, cut: ForumCut, old = false): Steps<void> {
   const sp = track.spline;
   const path: THREE.Vector3[] = [];
   for (let u = cut.uWallIn - 1.5; u <= cut.uWallOut + 1.5 + 1e-6; u += 6) path.push(cut.pointAt(u, u > cut.uWallIn + 8 && u < cut.uWallOut - 8 ? -0.8 : 0));
   path.push(cut.pointAt(cut.uWallOut + 1.5, 0));
   const entryLateral = sp.lateralOf(path[0].x, path[0].z);
-  const hints = buildShortcutHints(track, {
+  yield;
+  const hints = yield* hintSteps(track, {
     entryT: cut.tAt(cut.uWallIn),
     exitT: cut.tAt(cut.uWallOut),
     side: 'right',
@@ -577,7 +588,7 @@ interface DecorParts {
   site?: AntiqueSite;
 }
 
-function addDecor(track: RomeTrack, old = false): DecorParts {
+function* addDecor(track: RomeTrack, old = false): Steps<DecorParts> {
   const sp = track.spline;
   const R = track.roadHalfWidth;
   const W = track.wallHalfWidth;
@@ -586,8 +597,10 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
   const kit = old ? new PaintedKit(props.batch) : new Kit(props.batch);
   const water = new DirectBatch();
   const ground = new DirectBatch();
+  yield;
   const cols: ColumnInstance[] = [];
   const ville = new RomeVille(track, props, mulberry32(1527), old);
+  yield;
   // mobilier de rue : à part dans l'Antiquité (dessiné de près seulement)
   const street = old ? new PropKit() : props;
   const site: Partial<AntiqueSite> = { ville, street };
@@ -610,6 +623,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
   // --- Colisée (héros, LOD + outline)
   {
     const geo = old ? buildColosseum(true, colosseumDress) : buildColosseum();
+    yield;
     site.colosseum = { x: colo.x, z: colo.z };
     const lod = makeHeroLod('colosseo', geo, track.materials.structure, 260, geo.shell);
     lod.position.set(colo.x, -0.1, colo.z);
@@ -620,6 +634,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
   // --- Vittoriano (héros), façade vers la place (+x monde)
   {
     const front = ven.x - (seg('venezia').radius ?? 35) - W - 3;
+    yield;
     if (old) capitol(kit, cols, placeY(front - 6, -0.1, ven.z, Math.PI / 2));
     else {
       const lod = makeHeroLod('vittoriano', buildVittoriano(), track.materials.structure, 280);
@@ -728,6 +743,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
     const o = f.p.clone().addScaledVector(f.r, W + 15);
     o.y = -0.1;
     const m = frameMatrix(o, f.r.clone().multiplyScalar(-1));
+    yield;
     if (old) nymphaeum(kit, water, m);
     else {
       buildTrevi(kit, water, m);
@@ -841,6 +857,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
       isFree: (x, z, margin) => Math.abs(sp.lateralOf(x, z)) >= W + margin,
       terrainY: () => LAND_Y,
     });
+    yield;
     for (const p of piazza.palazzi) ville.casa(p.x, p.z, p.w, p.d, p.h, p.rotY);
     // basilique, campanile et fontaine
     ville.reserve([[pin.x - 13, pin.z + 11], [pin.x + 13, pin.z + 11], [pin.x + 13, pin.z + 43], [pin.x - 13, pin.z + 43]]);
@@ -851,6 +868,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
 
   // --- Terre de la bande intérieure (raccourci du Forum)
   addDirt(sp, ground, R, W);
+  yield;
   // --- Raccourci du Forum de Trajan : sol, murets de ruines, tambour tombé, colonne brisée (indice)
   buildForumCutDecor(track.forumCut, old ? new Kit(props.batch) : kit, ground, old ? ANT.wood : undefined);
 
@@ -883,6 +901,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
   row('alley', 0, 'trevi', 1, -1, 2.6, CENTRO);
   row('alley2', 0.8, 'trevi3', 0.9, 1, 2.6, CENTRO);
   row('trevi3', 0.9, 'corso', 1, 1, 3.2, CENTRO);
+  yield;
   row('corso', 0, 'navonaE', 0.42, -1, 3.2, CENTRO);
   row('navonaE', 0.2, 'navonaS', 0.6, 1, 4.4, CENTRO);
   row('navonaS', 0.6, 'tevere2', 0.9, 1, 3, RIONE);
@@ -913,7 +932,7 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
     ville.reserve([[x - 3, z - 3], [x + 3, z - 3], [x + 3, z + 3], [x - 3, z + 3]]);
   }
   if (old) splitInstances(track.decor.add(columns()).getObjectByName('romeColumns') as THREE.InstancedMesh, 480); // après le dernier temple
-  const blocks = ville.fill(piazza0.z);
+  const blocks = yield* ville.fill(piazza0.z);
 
   // --- Arbres : pins de la Via, du Palatin et du Circo, cyprès des fouilles, platanes du quai
   // (place nette autour de la tortue des légionnaires)
@@ -1001,16 +1020,17 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
     ville.reserveDisk(x, z, 0.9);
   }
   for (const [x, z] of [[ven.x + 22, ven.z - 14], [-216, -286], [piazza0.x + 7, piazza0.z + 9], [piazza0.x - 8, piazza0.z - 9], [-38, -46], [-131, -190]] as const) addPigeons(props.batch, rand, x, LAND_Y, z, 7, 2);
+  yield;
 
   // --- Maillages : eau, calques entre les murs, colonnes, ville, arbres
-  ville.buildGround(water);
+  yield* ville.buildGround(water);
   const waterMat = createToonMaterial({ vertexColors: true, emissive: new THREE.Color(0x0c2a2c), emissiveIntensity: 1 });
   const waterMesh = new THREE.Mesh(water.build(), waterMat);
   waterMesh.name = 'romeWater';
   waterMesh.receiveShadow = true;
   // la terre du couloir s'arrête au bord de la chaussée : elle ne déborde pas sur les pavés
   const dirtGeo = ground.build();
-  const dc = trackCoords(dirtGeo, sp);
+  const dc = yield* coordSteps(dirtGeo, sp);
   const onVerge: number[] = [];
   for (let k = 0; k < dc.lat.length; k++) if (Math.abs(dc.lat[k]) > R - 0.4) onVerge.push(k * 3);
   keepTriangles(dirtGeo, onVerge);
@@ -1026,7 +1046,9 @@ function addDecor(track: RomeTrack, old = false): DecorParts {
   track.palazzi = ville.casas;
   track.ville = { houses: ville.casas.length, blocks, people: 0 };
   const propsGeo = props.build();
+  yield;
   dropUndersides(propsGeo, () => LAND_Y, 0.4);
+  yield;
   // dans le décor le temps que les détails locaux y cherchent leur place, puis fondu dans les murs
   const statics = new THREE.Mesh(propsGeo, track.materials.structure);
   statics.name = 'romeProps';
@@ -1124,13 +1146,13 @@ function addLife(track: RomeTrack, ville: RomeVille): void {
  * de bitume, de sampietrini et de dalles, puis fusion de ce qui partage un matériau : décor fixe et détails avec les
  * murs, sols de la ville avec la chaussée. La nappe d'origine, loin dessous, reste en filet de sécurité.
  */
-function finishMeshes(track: RomeTrack, parts: DecorParts, old = false): void {
+function* finishMeshes(track: RomeTrack, parts: DecorParts, old = false): Steps<void> {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const terrain = mesh('terrain');
   const { spline } = track;
   const L = spline.length;
   const inCobbles = (s: number): boolean => s >= ROME_COBBLES.t0 * L && s <= ROME_COBBLES.t1 * L;
-  const coords = trackCoords(terrain.geometry, spline);
+  const coords = yield* coordSteps(terrain.geometry, spline);
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   const pos = terrain.geometry.getAttribute('position');
   const c = new THREE.Color();
@@ -1147,12 +1169,16 @@ function finishMeshes(track: RomeTrack, parts: DecorParts, old = false): void {
     }
     keep.push(i);
   }
+  yield;
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. RomeVille.underlay)
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. RomeVille.underlay)
+  yield;
   const det = createGroundDetail();
+  yield;
   det.applyTrack(terrain, spline, (s) => (inCobbles(s) ? 'sett' : old ? 'slab' : 'asphalt'), () => 'slab');
+  yield;
   const landGeo = parts.ville.ground.build();
-  weldStrips(landGeo, 40);
+  yield* weldSteps(landGeo, 40);
   const land = new THREE.Mesh(landGeo, terrain.material);
   det.applyByColor(land, groundKind);
   absorb(terrain, land);
@@ -1160,11 +1186,14 @@ function finishMeshes(track: RomeTrack, parts: DecorParts, old = false): void {
   det.applyByColor(mesh('romeGround'), () => 'grass');
 
   const walls = mesh('structures');
+  yield;
   dropDegenerate(walls.geometry); // mur ouvert au passage du raccourci
-  weldStrips(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
+  yield* weldSteps(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
   parts.statics.removeFromParent();
   absorb(walls, parts.statics);
+  yield;
   splitIntoSectors(walls, 200); // derrière la caméra ou hors de la zone d'ombre : pas dessiné
+  yield;
 }
 
 function dropDegenerate(geo: THREE.BufferGeometry): void {

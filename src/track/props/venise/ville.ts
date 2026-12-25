@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Skin, type V3 } from '../bruxelles/skin';
-import { CityBlocks, fillCity } from '../common/cityBlocks';
+import { CityBlocks, fillSteps } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode } from '../common/crowd';
 import type { FacadeAtlas } from '../common/facadeAtlas';
 import { Occupancy, trackDistance, type XZ } from '../common/occupancy';
@@ -18,6 +18,7 @@ import { VEN, placeY, PropKit } from './kit';
 import { offsetLine, waterDist } from './layout';
 import { flaredChimney, stoneBalcony, stripedAwning, wash } from './street';
 import { BLOCK, CASA, PALAZZO, TILES, TINTS, WALLS, veniseAtlas, type TownStyle } from './town';
+import type { Steps } from '../../../core/steps';
 
 export const rect = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
@@ -80,10 +81,18 @@ export class VeniseVille {
     this.blocks = new CityBlocks(this.atlas, rand);
     const crowd = (): Crowd => new Crowd(rand);
     this.crowds = { piazza: crowd(), riva: crowd(), calli: crowd(), nord: crowd(), rialto: crowd() };
-    this.occ.markTrack(track.spline, 1);
+  }
+
+  /** Emprise de la piste et de l'eau : à appeler juste après la construction, avant tout bâtiment. */
+  *markGround(): Steps<void> {
+    this.occ.markTrack(this.track.spline, 1);
+    yield;
     const { x0, z0, x1, z1, res } = this.occ;
     // l'eau, case par case ; loin de la piste, on ne bâtit pas
-    for (let z = z0 + res / 2; z < z1; z += res) for (let x = x0 + res / 2; x < x1; x += res) if (waterDist(x, z) < 0) this.occ.markDisk(x, z, res * 0.6);
+    for (let z = z0 + res / 2, k = 1; z < z1; z += res, k++) {
+      if (k % 64 === 0) yield;
+      for (let x = x0 + res / 2; x < x1; x += res) if (waterDist(x, z) < 0) this.occ.markDisk(x, z, res * 0.6);
+    }
   }
 
   // ------------------------------------------------------------------ Repères
@@ -261,8 +270,8 @@ export class VeniseVille {
   }
 
   /** Remplit les îlots restés libres. */
-  fill(reach: number): void {
-    this.filled = fillCity(this.blocks, {
+  *fill(reach: number): Steps<void> {
+    this.filled = yield* fillSteps(this.blocks, {
       occupancy: this.occ,
       height: () => 0,
       districts: [{ test: () => true, style: BLOCK, cell: [23, 19], street: 4, height: [11, 15.5] }],

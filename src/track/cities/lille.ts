@@ -51,13 +51,14 @@ import { addLilleDetails } from '../props/lille/details';
 import { BRADERIE_SETBACK, addBraderie, type BraderieInfo } from '../props/lille/braderie';
 import { CITADEL, SOL } from '../props/lille/citadelle';
 import { LilleVille, WHEEL, groundKind } from '../props/lille/ville';
-import { createGroundDetail, dropUndersides, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { createGroundDetail, dropUndersides, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { compactMesh } from '../props/common/compact';
 import { bakeInstances, cullBeyond, cullByRange } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
+import { weldSteps } from '../props/common/simplify';
 import { treeClipped, treeRound } from '../props/common/trees';
 import { tintVertexColors } from '../variants/weather';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('lille');
 
@@ -230,7 +231,7 @@ const SUNNY = {
   light: { sunColor: 0xfff0cf, sunIntensity: 2.9, hemiSky: 0xd8ecfb, hemiGround: 0xa98a6a, hemiIntensity: 1.45 },
 };
 
-export function createTrack(opts?: TrackCreateOptions): LilleTrack {
+export function* trackSteps(opts?: TrackCreateOptions): Steps<LilleTrack> {
   const fete = opts?.variant === 'braderie';
   const track: LilleTrack = buildTrack({
     name: fete ? 'Lille — Grande Braderie' : 'Lille — Pavés du Nord',
@@ -263,9 +264,10 @@ export function createTrack(opts?: TrackCreateOptions): LilleTrack {
       rampSide: 0x3a3e45,
     },
   });
+  yield;
   installCobbles(track);
   const moatPath = lilleMoatPath(track);
-  const ville = addDecor(track, moatPath, fete);
+  const ville = yield* addDecor(track, moatPath, fete);
   addLilleDetails(track);
   const L = track.length;
   const corridor = installShortcutCorridor(track, {
@@ -278,7 +280,8 @@ export function createTrack(opts?: TrackCreateOptions): LilleTrack {
     speedMult: MOAT_SHORTCUT.speedMult,
     pads: MOAT_SHORTCUT.pads.map((p) => ({ ...p })),
   });
-  const hints = buildShortcutHints(track, {
+  yield;
+  const hints = yield* hintSteps(track, {
     entryT: MOAT_SHORTCUT.sIn / L,
     exitT: MOAT_SHORTCUT.sOut / L,
     side: 'left',
@@ -290,11 +293,11 @@ export function createTrack(opts?: TrackCreateOptions): LilleTrack {
     pathColors: [0x9a8466, 0x8c775a],
   });
   installShortcutHints(track, [hints]);
-  finishMeshes(track);
+  yield* finishMeshes(track);
   if (fete) {
     track.variant = 'braderie';
     const S = LILLE_LAYOUT.cobbles[0];
-    track.braderie = addBraderie(
+    track.braderie = yield* addBraderie(
       track,
       ville,
       { court: tAt(0, -80) * L, bourse: S.t0 * L, cobblesEnd: S.t1 * L, parkStart: PARK_RANGE[0] * L, parkEnd: PARK_RANGE[1] * L, vauban0: tAt(-216, 12) * L, vauban1: tAt(-189, 134) * L },
@@ -306,6 +309,10 @@ export function createTrack(opts?: TrackCreateOptions): LilleTrack {
     (clouds.material as THREE.MeshToonMaterial).emissive.setHex(0x9fb0c0);
   }
   return track;
+}
+
+export function createTrack(opts?: TrackCreateOptions): LilleTrack {
+  return runSteps(trackSteps(opts));
 }
 
 /** Axe du raccourci des douves (points tous les ~4 m ; y = route aux embouchures, niveau des douves ailleurs). */
@@ -421,14 +428,16 @@ const EXCLUSIONS: Exclusion[] = [
   { kind: 'rect', x0: CENTRE.x - 33, x1: CENTRE.x + 14, z0: CENTRE.z - 4, z1: CENTRE.z + CENTRE_DEPTH + 4 },
 ];
 
-function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): LilleVille {
+function* addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): Steps<LilleVille> {
   const spline = track.spline;
   const L = track.length;
   const W = track.wallHalfWidth;
   const kit = new PropKit();
   const h = (x: number, z: number): number => spline.terrainHeight(x, z);
+  yield;
   const ville = new LilleVille(track, kit, moatPath, mulberry32(1667), fete);
-  ville.buildGround();
+  yield;
+  yield* ville.buildGround();
   addParkVerges(track, ville.ground);
 
   // Grand-Place : dallage (rectangle + disque) au niveau de la route, colonne de la Déesse.
@@ -447,10 +456,12 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
     for (let k = 0; k < 6; k++) slab(-14 + k * 13, -12.5 + k * 13, 0.035, LILLE.paveDark);
     addDeesse(kit, kit.child(f, DEESSE.x, 0, DEESSE.z));
   }
+  yield;
 
   addVieilleBourse(kit, kit.frame(BOURSE.x, h(BOURSE.x, BOURSE.z), BOURSE.z));
   // Opéra et CCI : façades tournées vers l'ouest (la Grand-Place).
   addOpera(kit, kit.frame(OPERA.x, h(OPERA.x, OPERA.z), OPERA.z, -Math.PI / 2));
+  yield;
   addCci(kit, kit.frame(CCI.x, h(CCI.x, CCI.z), CCI.z, -Math.PI / 2));
   // Beffroi : corps de l'hôtel de ville vers le nord (−Z monde).
   addBeffroi(kit, kit.frame(BEFFROI.x, h(BEFFROI.x, BEFFROI.z), BEFFROI.z, -Math.PI / 2));
@@ -497,6 +508,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
     const batch = new GeometryBatch();
     const rows: Array<{ foot: ReadonlyArray<readonly [number, number]>; top: number }> = [];
     for (const k of Object.keys(LILLE_HOUSE_STATS.styles) as Array<keyof typeof LILLE_HOUSE_STATS.styles>) LILLE_HOUSE_STATS.styles[k] = 0;
+    yield;
     // braderie : façades reculées, la place des étals et des tas de moules
     const back = fete ? BRADERIE_SETBACK : 0;
     addLilleHouses(
@@ -520,6 +532,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
         rows.push({ foot, top });
       },
     );
+    yield;
     ville.gables(rows);
     const houses = new THREE.Mesh(batch.build(), track.materials.structure);
     houses.name = 'houses';
@@ -528,14 +541,16 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
     houses.userData.bankAware = true; // jamais entre les murs : rien à draper sur les virages relevés
     track.decor.add(houses);
   }
+  yield;
 
   // Parc de la Citadelle, quartiers, braderie et passants
   ville.park();
+  yield;
   ville.landmarks();
   ville.braderie();
   ville.life((x, z) => tAt(x, z) * L, LILLE_LAYOUT.ramps.map((r) => r.t * L));
   for (const [x, z] of [[-60, -96], [-71, -132], [-74, -164], [-98, -188], [-132, -199]] as const) ville.bunting(tAt(x, z) * L);
-  ville.fill();
+  yield* ville.fill();
   {
     // alignements du boulevard Vauban
     const p = new THREE.Vector3();
@@ -552,7 +567,9 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
   }
 
   const propsGeo = kit.build();
+  yield;
   dropUndersides(propsGeo, h);
+  yield;
   const props = new THREE.Mesh(propsGeo, track.materials.structure);
   props.name = 'props';
   props.castShadow = true;
@@ -580,20 +597,22 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
   const det = createGroundDetail();
   {
     const g = ville.ground.build();
-    weldStrips(g, 40);
+    yield* weldSteps(g, 40);
     const m = new THREE.Mesh(g, track.materials.terrain);
     m.name = 'lilleGround';
     m.receiveShadow = true;
     track.decor.add(m);
+    yield;
     det.applyByColor(m, groundKind);
   }
-  dressTerrain(track, det);
+  yield* dressTerrain(track, det);
 
   {
     const town = ville.blocks.build('ville');
     town.userData.bankAware = true;
     track.decor.add(town);
     const sky = ville.skyline();
+    yield;
     if (sky) track.decor.add(sky);
     const wheel = ville.wheel(track.materials.structure);
     track.decor.add(cullBeyond(wheel, WHEEL.x, WHEEL.z, 235));
@@ -610,6 +629,7 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
       track.addUpdater((_dt, time) => c.update(time));
     }
   }
+  yield;
 
   {
     let cx = 0;
@@ -627,12 +647,13 @@ function addDecor(track: BuiltTrack, moatPath: THREE.Vector3[], fete = false): L
  * Maillage `terrain` de TrackBuilder : talus et nappe unie retirés (remplacés par les sols de la ville), chaussée du
  * Vieux-Lille teintée en grès, motifs de bitume, de pavés et de dalles.
  */
-function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDetail>): void {
+function* dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDetail>): Steps<void> {
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
+  yield;
   const spline = track.spline;
   const L = track.length;
   const zones = LILLE_LAYOUT.cobbles;
-  const coords = trackCoords(terrain.geometry, spline);
+  const coords = yield* coordSteps(terrain.geometry, spline);
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   const c = new THREE.Color();
   const sett = new THREE.Color(0x958c80);
@@ -642,9 +663,12 @@ function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDeta
     keep.push(k * 3);
     if (Math.abs(coords.lat[k]) < track.roadHalfWidth - 1.2 && inZones(coords.s[k] / L, zones)) for (let v = 0; v < 3; v++) col.setXYZ(k * 3 + v, sett.r, sett.g, sett.b);
   }
+  yield;
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. LilleVille.underlay)
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. LilleVille.underlay)
+  yield;
   det.applyTrack(terrain, spline, (s) => (inZones(s / L, zones) ? 'sett' : 'asphalt'), () => 'slab');
+  yield;
 }
 
 /**
@@ -652,16 +676,21 @@ function dressTerrain(track: BuiltTrack, det: ReturnType<typeof createGroundDeta
  * et se voit de partout est réuni — décor, réverbères et arbres avec les murs, sols de la ville avec la chaussée. Les
  * gros maillages sont triés par cases (seule la partie visible est dessinée, image et ombres), puis compactés.
  */
-function finishMeshes(track: BuiltTrack): void {
+function* finishMeshes(track: BuiltTrack): Steps<void> {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const walls = mesh('structures');
-  weldStrips(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
+  yield* weldSteps(walls.geometry, 24, 0.01); // 1 cm à 13 m de la caméra : moins d'un pixel
+  yield;
   bakeInstances(walls, [mesh('lamps') as THREE.InstancedMesh, mesh('treesClipped') as THREE.InstancedMesh, mesh('trees') as THREE.InstancedMesh]);
   absorb(walls, mesh('props'));
+  yield;
   absorb(mesh('terrain'), mesh('lilleGround'));
+  yield;
   for (const name of ['structures', 'houses', 'terrain', 'ville', 'lille:details:props']) {
     const [m, ...twins] = cullByRange(mesh(name), 28, name !== 'lille:details:props');
+    yield;
     compactMesh(m, ...twins);
+    yield;
   }
 }
 

@@ -23,12 +23,13 @@ import * as THREE from 'three';
 import type { GroundHit, TrackCreateOptions } from '../../core/types';
 import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { REP, filterTriangles, recolorTriangles } from '../props/repas/kit';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { REP, filterSteps, recolorTriangles } from '../props/repas/kit';
 import { BOTTLE, GAP_TRAY_HALF, NAPKIN_RAMP, PLATES, PLATE_RISE, REPAS, REPAS_POINTS, STAINS, jumpLineZ } from '../props/repas/layout';
 import { buildRepasDecor, type RepasDecor } from '../props/repas/decor';
 import { SWEET } from '../props/repas/dessertDishes';
 import { addDessert, installCream, type DessertInfo } from '../props/repas/dessert';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('repas');
 
@@ -148,13 +149,18 @@ export interface RepasTrack extends BuiltTrack {
   dessert?: DessertInfo;
 }
 
-const _v = new THREE.Vector3();
 
-export function createTrack(opts: TrackCreateOptions = {}): RepasTrack {
-  return createRepasTrack(opts.variant === 'dessert');
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<RepasTrack> {
+  return yield* repasSteps(opts.variant === 'dessert');
 }
 
-export function createRepasTrack(dessert = false): RepasTrack {
+export function createTrack(opts: TrackCreateOptions = {}): RepasTrack {
+  return runSteps(trackSteps(opts));
+}
+
+export function* repasSteps(dessert = false): Steps<RepasTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const linen = dessert ? SWEET : REP;
   /** Taches de vin et de sauce : aucune au dessert, la chantilly les remplace. */
   const stains = dessert ? [] : STAINS;
@@ -175,6 +181,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
   const napkinT = tAt(NAPKIN_RAMP[0], NAPKIN_RAMP[1]);
   const jumpT = tAt(REPAS.jumpFootX, jumpLineZ(REPAS.jumpFootX));
   const hairpinT = [tAt(REPAS.hairpinX, REPAS.hairpinZ + REPAS.hairpinR), tAt(-REPAS.hairpinX, REPAS.hairpinZ + REPAS.hairpinR)];
+  yield;
 
   const track = buildTrack({
     name: dessert ? 'Repas présidentiel — Le dessert' : 'Repas présidentiel',
@@ -225,6 +232,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
       padBase: 0x5a1a22,
     },
   }) as RepasTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -283,7 +291,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
   const sOf = (x: number, z: number): number => spline.project(probe.set(x, 0, z)).t * L;
   const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
     Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
-  filterTriangles(terrain.geometry, (cx, _cy, cz, area) => {
+  yield* filterSteps(terrain.geometry, (cx, _cy, cz, area) => {
     if (area > 2000) return false; // sol plat du builder : remplacé par la nappe et le parquet du décor
     return !(overVoid(cx, cz) && Math.abs(cz - REPAS.jumpZ) < 40);
   });
@@ -295,7 +303,8 @@ export function createRepasTrack(dessert = false): RepasTrack {
       if (overVoid(x, pos.getZ(i)) && Math.abs(pos.getZ(i) - REPAS.jumpZ) < 40) pos.setX(i, x < 0 ? -REPAS.voidHalf : REPAS.voidHalf);
     }
   }
-  filterTriangles(structures.geometry, (cx, _cy, cz) => {
+  yield;
+  yield* filterSteps(structures.geometry, (cx, _cy, cz) => {
     if (Math.abs(cz - REPAS.jumpZ) > 40 || Math.abs(cx) >= REPAS.voidHalf + 0.3) return true;
     return cx > 0 && Math.abs(spline.lateralOf(cx, cz)) < R; // murs ôtés au-dessus du vide (le tremplin reste)
   });
@@ -308,6 +317,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
     const rampA = new THREE.Color(REP.porcelain);
     const rampB = new THREE.Color(REP.napkinRed);
     const side = new THREE.Color(REP.clothShade);
+    yield;
     recolorTriangles(structures.geometry, (cx, _cy, cz, r, g, b) => {
       const s = sOf(cx, cz);
       if (s < footS - 0.2 || s > footS + FLY_RAMP.length + 0.2 || Math.abs(spline.lateralOf(cx, cz)) > R + 0.1) return null;
@@ -327,6 +337,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
   const goldFilet = new THREE.Color(REP.gold);
   const wine = new THREE.Color(REP.wine);
   const sauce = new THREE.Color(REP.sauce);
+  yield;
   recolorTriangles(terrain.geometry, (cx, _cy, cz, r, g, b) => {
     if (!same(r, g, b, cloth)) return null;
     for (const st of stains) {
@@ -348,6 +359,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
     for (const bw of bowls) if (inRange(s, bw)) return Math.floor(s / 4) % 5 === 0 ? bowlFold : bowlTone;
     return Math.floor(s / 7) % 4 === 0 ? fold : null;
   });
+  yield;
 
   // ------------------------------------------------------------------ Raccourci : la corde x = 95 sous la baguette
   const X = REPAS.shortcutX;
@@ -401,7 +413,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
   }
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildRepasDecor({
+  const decor = yield* buildRepasDecor({
     track,
     gap,
     plates,
@@ -415,7 +427,7 @@ export function createRepasTrack(dessert = false): RepasTrack {
   if (!dessert) track.addUpdater((dt, time) => decor.update(dt, time)); // au dessert, tout suit l'horloge de course (`updateShow`)
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: spline.lateralOf(shortcutPath[1].x, shortcutPath[1].z) >= 0 ? 'right' : 'left',
@@ -433,8 +445,12 @@ export function createRepasTrack(dessert = false): RepasTrack {
   track.movingObstacles = decor.obstacles;
   if (dessert) {
     track.variant = 'dessert';
-    track.dessert = addDessert(track, decor, installCream(track));
+    track.dessert = yield* addDessert(track, decor, installCream(track));
   }
   track.features = { gap, jumpT, plates, bowls, corridor, shortcutPath, shortcutTurbos, decor };
   return track;
+}
+
+export function createRepasTrack(dessert = false): RepasTrack {
+  return runSteps(repasSteps(dessert));
 }

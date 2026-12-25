@@ -254,6 +254,9 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   milestone: e.meta.milestone,
   available: e.create !== null,
   create: e.create,
+  get steps() {
+    return e.steps;
+  },
   get loaded() {
     return e.loaded;
   },

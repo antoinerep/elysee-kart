@@ -36,6 +36,7 @@ import {
 import { belisha, blackCab, doubleDecker, embankmentLamp, fishAndChips, giantTeapot, guardAndBox, phoneBox, pillarBox, pub } from './street';
 import { CITY, CRESCENT, DOCKS, GEORGIAN, HIGH_STREET, MANSIONS, WHITEHALL } from './town';
 import { LAND_Y, LondonVille, type Slot } from './ville';
+import type { Steps } from '../../../core/steps';
 
 export interface LondonDecorInput {
   track: BuiltTrack;
@@ -68,7 +69,6 @@ export interface LondonDecor {
   stats: { staticTriangles: number; houses: number; blocks: number; trees: number; people: number };
 }
 
-const _p = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Atlas des marquages peints puis des enseignes (512 × 512, 8 bandes de 64 px), fond transparent. Noms inventés. */
@@ -102,7 +102,9 @@ function createTextAtlas(): THREE.Texture | null {
   return tex;
 }
 
-export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
+export function* buildLondonDecor(input: LondonDecorInput): Steps<LondonDecor> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _p = new THREE.Vector3();
   const { track, groundY, waterY } = input;
   const fete = input.couronnement === true;
   const spline = track.spline;
@@ -113,7 +115,9 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   const k = new PropKit();
   const ground = new DirectBatch();
   const tY = (x: number, z: number): number => spline.terrainHeight(x, z);
+  yield;
   const ville = new LondonVille(track, k, waterY, rand, fete ? CORONATION_HATS : null);
+  yield;
   const C = (hex: number): THREE.Color => new THREE.Color(hex);
   const sAt = (x: number, z: number): number => spline.project(_p.set(x, 0, z)).t * L;
   const wrapS = (s: number): number => ((s % L) + L) % L;
@@ -237,6 +241,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   londonEyeSupport(k, placeY(LONDON.eye[0], GY, LONDON.eye[1], 0), LONDON.eyeHub);
   shard(k, placeY(LONDON.shard[0], GY, LONDON.shard[1], 0.3));
   gherkin(k, placeY(LONDON.gherkin[0], GY, LONDON.gherkin[1], 0));
+  yield;
   stPaul(k, placeY(LONDON.stPaul[0], GY, LONDON.stPaul[1], -Math.PI / 2));
   whiteTower(k, placeY(LONDON.whiteTower[0], GY, LONDON.whiteTower[1], 0));
   erosFountain(k, placeY(LONDON.eros[0], LAND_Y, LONDON.eros[1], 0));
@@ -339,11 +344,12 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
       leaves.push(pivot);
     }
   }
+  yield;
 
   // =====================================================================================
   // La ville : emprises réservées, rangées mitoyennes, quartiers, jardins
   // =====================================================================================
-  ville.buildGround([input.bascule.sHinge1, input.bascule.sHinge2]);
+  yield* ville.buildGround([input.bascule.sHinge1, input.bascule.sHinge2]);
   const cor = input.corridor;
   const block = (x0: number, z0: number, x1: number, z1: number): void => ville.reserve([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
   block(LONDON.bigBen[0] - 7, LONDON.bigBen[1] - 7, LONDON.bigBen[0] + 7, LONDON.bigBen[1] + 7);
@@ -396,6 +402,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   const wrap1 = (o: Slot): Slot => ({ ...o, s: o.s + L });
   const A = { setback: 4.5, depth: 12 } as const;
   const onEros = (deg: number): number => sAt(LONDON.eros[0] + 35 * Math.cos((deg * Math.PI) / 180), LONDON.eros[1] + 35 * Math.sin((deg * Math.PI) / 180));
+  yield;
   ville.mews(Math.min(cor.x0, cor.x1) + 10, Math.max(cor.x0, cor.x1) - 10, cor.z, cor.half);
 
   // Piccadilly : façade courbe à écrans (publicités inventées)
@@ -420,6 +427,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
       for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) ville.blocks.panel(at(-6 + c * 6.05, 0.3), at(-0.05 + c * 6.05, 0.3), 5.6 + r * 4.5, 9.95 + r * 4.5, ads[(i * 3 + r * 2 + c) % 4]);
     }
   }
+  yield;
 
   const dress = ville.dress;
   // Whitehall
@@ -441,10 +449,12 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   };
   ville.row({ ...A, setback: 8.5, s0: sAt(134, -150), s1: sAt(326, -150), side: 1, style: HIGH_STREET, relief: dress, slots: [teaRoom] });
   ville.row({ ...A, setback: 5, s0: sAt(328, -150), s1: sAt(440, -186), side: 1, style: DOCKS, relief: dress });
+  yield;
   // rive nord : docks, City, croissant blanc, petit centre
   ville.row({ ...A, s0: sAt(440, -276), s1: sAt(396, -340), side: 1, style: DOCKS, relief: dress });
   ville.row({ ...A, s0: sAt(396, -340), s1: sAt(262, -341), side: 1, style: CITY, relief: dress, slots: [pubSlot(330, -340, 0x23262e, 4)] });
   ville.row({ ...A, s0: sAt(380, -340), s1: sAt(264, -341), side: -1, style: CITY, relief: dress });
+  yield;
   ville.row({ ...A, setback: 7.5, s0: sAt(262, -341), s1: sAt(232, -341), side: -1, style: GEORGIAN, relief: dress });
   ville.row({ ...A, setback: 7, s0: sAt(262, -341), s1: sAt(42, -340), side: 1, style: CRESCENT, relief: dress });
   ville.row({ ...A, s0: sAt(42, -340), s1: onEros(-98), side: 1, style: HIGH_STREET, relief: dress, slots: [pubSlot(12, -340, 0x1f4a35, 5)] });
@@ -457,7 +467,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
     },
   };
   ville.row({ ...A, s0: sAt(48, -340), s1: sAt(-66, -340), side: -1, style: HIGH_STREET, relief: dress, slots: [pubSlot(-30, -340, 0x7a1f2b, 4), chippy] });
-  const filled = ville.fill();
+  const filled = yield* ville.fill();
   ville.gardens();
   ville.quays();
   ville.market(sAt(176, -150), sAt(204, -150), W + 5.4);
@@ -514,11 +524,13 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
     }
     ville.grove(sx - 36, sz - 16, sx + 36, sz + 8, 9, (x, z) => Math.hypot(x - sx, z - sz) < 7 || Math.abs(z - sz + 1) < 2.4 || (x > sx + 20 && z > sz + 4));
   }
+  yield;
 
   // =====================================================================================
   // Passants
   // =====================================================================================
   const party = fete ? dressCoronation(track, k, ground, ville) : null;
+  yield;
   for (const side of [-1, 1] as const) {
     if (fete) {
       // derrière la haie de gardes et les tables de thé
@@ -543,6 +555,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   ville.walkers('ouest', [[-168, -56], [-168, 22]], 6, 1.2);
   ville.walkers('centre', [[-104, -318], [-80, -312], [-78, -296], [-104, -290]], 14, 3);
   ville.walkers('nord', ville.kerb(sAt(240, -341), sAt(60, -342), W + (fete ? 5.4 : 4.6)), 22, fete ? 0.8 : 1.6);
+  yield;
   let people = 0;
   for (const [zone, x, z, reach] of [['ouest', -130, -150, 250], ['sud', 210, -150, 260], ['nord', 230, -350, 270], ['centre', -30, -335, 230]] as const) {
     people += ville.crowds[zone].count;
@@ -556,8 +569,10 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   // =====================================================================================
   let texts: THREE.Mesh | null = null;
   const vOf = (id: TextId): [number, number] => [1 - (id + 1) / ROWS, 1 - id / ROWS];
+  yield;
   {
     const atlas = createTextAtlas();
+    yield;
     if (atlas) {
       const pos: number[] = [];
       const uv: number[] = [];
@@ -623,7 +638,9 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   // =====================================================================================
   const mat = track.materials.structure;
   const propsGeo = k.build();
+  yield;
   dropUndersides(propsGeo, () => LAND_Y, 0.4);
+  yield;
   const statics = new THREE.Mesh(propsGeo, mat);
   statics.name = 'londonStatic';
   const land = ville.ground.build();
@@ -633,6 +650,7 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
     town.castShadow = true;
     track.decor.add(town);
     const sky = ville.skyline();
+    yield;
     if (sky) track.decor.add(sky);
   }
   {
@@ -684,7 +702,9 @@ export function buildLondonDecor(input: LondonDecorInput): LondonDecor {
   const rain = createRain({ count: 500, color: 0xd4dce4, opacity: 0.26, speed: 15, length: 0.7, seed: 1951 });
   rain.mesh.name = 'londonDrizzle';
   if (!fete) track.decor.add(rain.mesh);
+  yield;
   const couronnement = party ? installCoronation(track, ville, party) : undefined;
+  yield;
 
   return {
     eye,

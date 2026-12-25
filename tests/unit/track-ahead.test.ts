@@ -1,6 +1,7 @@
 /** Circuit construit d'avance : annulation, un seul à la fois, libération, choix changé au dernier moment ; départ en ligne. */
 import { describe, expect, it, vi } from 'vitest';
-import { TrackAhead, type Steps } from '../../src/core/TrackAhead';
+import type { Steps } from '../../src/core/steps';
+import { TrackAhead } from '../../src/core/TrackAhead';
 
 function setup(steps = 3): { ahead: TrackAhead<string>; log: string[] } {
   const log: string[] = [];

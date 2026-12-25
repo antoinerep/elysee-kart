@@ -30,16 +30,17 @@ import { cityMeta } from '../cityMeta';
 import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { installHardShortcut } from '../hardShortcut';
 import { dressHardShortcut } from '../hardShortcutLook';
-import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
 import { BER, distToPolyline, filterTriangles } from '../props/berlin/kit';
 import { BERLIN, BERLIN_POINTS, SPREE } from '../props/berlin/layout';
 import { GATE_DEPTH, GATE_PIERS, BERLIN_HARD, buildBerlinDecor, type BerlinDecor } from '../props/berlin/decor';
 import type { Nuit89Info } from '../props/berlin/nuit89';
 import { groundKind } from '../props/berlin/ville';
 import { lightenMeshes } from '../props/common/compact';
-import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
+import { createGroundDetail, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
-import { weldStrips } from '../props/common/simplify';
+import { weldSteps } from '../props/common/simplify';
+import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('berlin');
 
@@ -126,20 +127,26 @@ export interface BerlinTrack extends BuiltTrack {
   nuit89?: Nuit89Info;
 }
 
-const _v = new THREE.Vector3();
 
 /** `nuit89` : même circuit, la nuit où le Mur s'ouvre. Le registre applique le miroir générique (`variants/mirror.ts`). */
-export function createTrack(opts: TrackCreateOptions = {}): BerlinTrack {
-  return createBerlinTrack(opts.variant === 'nuit89');
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<BerlinTrack> {
+  return yield* berlinSteps(opts.variant === 'nuit89');
 }
 
-export function createBerlinTrack(nuit89 = false): BerlinTrack {
+export function createTrack(opts: TrackCreateOptions = {}): BerlinTrack {
+  return runSteps(trackSteps(opts));
+}
+
+export function* berlinSteps(nuit89 = false): Steps<BerlinTrack> {
+  // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
+  const _v = new THREE.Vector3();
   const R = BERLIN_ROAD_HALF_WIDTH;
   const W = BERLIN_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
   const pre = new TrackSpline(BERLIN_POINTS, R, W, SAMPLES, BERLIN_EMBANKMENT, BERLIN_GROUND_Y);
   const tAt = (x: number, z: number): number => pre.project(_v.set(x, 0, z)).t;
   const rampT = tAt(BERLIN.rampFoot[0], BERLIN.rampFoot[1]);
+  yield;
 
   const track = buildTrack({
     name: nuit89 ? 'Berlin — Nuit de 1989' : 'Berlin — Spree Express',
@@ -176,6 +183,7 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
       padBase: 0x2b2f38,
     },
   }) as BerlinTrack;
+  yield;
 
   const spline = track.spline;
   const L = track.length;
@@ -277,6 +285,7 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
     if (distToPolyline(SPREE.pts, cx, cz) > SPREE.half + 0.5) return true;
     return Math.abs(spline.lateralOf(cx, cz)) <= W + 0.4;
   });
+  yield;
 
   // ------------------------------------------------------------------ Raccourci du Checkpoint (corde z = 200)
   const cordZ = BERLIN.cordZ;
@@ -312,7 +321,7 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
   });
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildBerlinDecor({
+  const decor = yield* buildBerlinDecor({
     track,
     groundY: BERLIN_GROUND_Y,
     waterY: BERLIN_WATER_Y,
@@ -346,7 +355,7 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
   });
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
-  const hints = buildShortcutHints(track, {
+  const hints = yield* hintSteps(track, {
     entryT,
     exitT,
     side: spline.lateralOf(shortcutPath[0].x, shortcutPath[0].z) >= 0 ? 'right' : 'left',
@@ -364,8 +373,9 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
     track.variant = 'nuit89';
     track.nuit89 = decor.night;
   }
+  yield;
   dressHardShortcut(track, installHardShortcut(track, BERLIN_HARD), 'berlin');
-  finishMeshes(track, decor, (s) => inCobbles(wrapS(s)));
+  yield* finishMeshes(track, decor, (s) => inCobbles(wrapS(s)));
 
   track.features = {
     cobbles,
@@ -381,8 +391,12 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
     decor,
   };
   for (const name of ['berlinTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
-  lightenMeshes(track.root, { structures: 28, berlinTown: 28, terrain: 28, berlinGround: Infinity }, ['terrain']);
+  yield* lightenMeshes(track.root, { structures: 28, berlinTown: 28, terrain: 28, berlinGround: Infinity }, ['terrain']);
   return track;
+}
+
+export function createBerlinTrack(nuit89 = false): BerlinTrack {
+  return runSteps(berlinSteps(nuit89));
 }
 
 /**
@@ -390,11 +404,12 @@ export function createBerlinTrack(nuit89 = false): BerlinTrack {
  * sol), bandes soudées, motifs de pavés, de bitume et de dalles, puis fusion de ce qui partage un matériau. La nappe
  * d'origine, loin dessous, reste en filet de sécurité. Rien ici ne touche au sol de conduite (`sampleGround`).
  */
-function finishMeshes(track: BerlinTrack, decor: BerlinDecor, inCobbles: (s: number) => boolean): void {
+function* finishMeshes(track: BerlinTrack, decor: BerlinDecor, inCobbles: (s: number) => boolean): Steps<void> {
   const mesh = (name: string): THREE.Mesh => track.root.getObjectByName(name) as THREE.Mesh;
   const { spline } = track;
   const terrain = mesh('terrain');
-  const coords = trackCoords(terrain.geometry, spline);
+  yield;
+  const coords = yield* coordSteps(terrain.geometry, spline);
   const col = terrain.geometry.getAttribute('color') as THREE.BufferAttribute;
   const pos = terrain.geometry.getAttribute('position');
   const c = new THREE.Color();
@@ -410,13 +425,17 @@ function finishMeshes(track: BerlinTrack, decor: BerlinDecor, inCobbles: (s: num
     }
     keep.push(i);
   }
+  yield;
   keepTriangles(terrain.geometry, keep);
-  weldStrips(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. BerlinVille.underlay)
+  yield* weldSteps(terrain.geometry, 24, 0.009); // joints cachés par la sous-couche (cf. BerlinVille.underlay)
   const det = createGroundDetail();
+  yield;
   det.applyTrack(terrain, spline, (s) => (inCobbles(s) ? 'sett' : 'asphalt'), () => 'slab');
+  yield;
   const landGeo = decor.ville.ground.build();
-  weldStrips(landGeo, 40);
+  yield* weldSteps(landGeo, 40);
   const land = new THREE.Mesh(landGeo, terrain.material);
+  yield;
   det.applyByColor(land, groundKind);
   absorb(terrain, land);
   terrain.renderOrder = 5; // après la ville : le sol caché par les façades n'est pas calculé
@@ -426,11 +445,13 @@ function finishMeshes(track: BerlinTrack, decor: BerlinDecor, inCobbles: (s: num
   const solid: number[] = [];
   for (let i = 0; i + 2 < p.count; i += 3) if (p.getX(i) !== p.getX(i + 1) || p.getZ(i) !== p.getZ(i + 1) || p.getY(i) !== p.getY(i + 1)) solid.push(i);
   keepTriangles(walls.geometry, solid); // mur ouvert au passage du raccourci
-  weldStrips(walls.geometry, 24, 0.01);
+  yield* weldSteps(walls.geometry, 24, 0.01);
   const props = mesh('berlinProps');
   props.removeFromParent();
   absorb(walls, props);
+  yield;
   splitIntoSectors(walls, 200);
+  yield;
 }
 
 /** Verse la géométrie de `from` dans `into` (mêmes attributs, même matériau). */
