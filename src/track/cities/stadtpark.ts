@@ -77,10 +77,12 @@ function bake(mass: Mass, geo: THREE.BufferGeometry, spots: readonly Spot[]): vo
 
 /**
  * Retire les menus détails que personne ne voit en course : ceux qui tournent le dos à toute la piste et au sentier, et ceux
- * qui restent trop petits à l'écran depuis le point le plus proche (`fine` : surface divisée par le carré de la distance).
+ * qui restent trop petits à l'écran depuis le point le plus proche (`fine` : surface divisée par le carré de la distance,
+ * un peu plus sévère en ville, où les façades cachent les arrière-plans).
  */
 function facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: ReadonlyArray<readonly [number, number]>, fine: number): THREE.BufferGeometry {
   const CELL = 40;
+  const TOWN_EAST = 56; // lisière du parc
   const REACH = 3; // cases explorées de chaque côté, soit 120 m au moins
   const eyes = new Map<number, number[]>();
   const key = (x: number, z: number): number => (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512;
@@ -100,7 +102,7 @@ function facingTrack(geo: THREE.BufferGeometry, track: BuiltTrack, lane: Readonl
   const pos = src.getAttribute('position');
   const [a, b, c, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const seen = (): boolean => {
-    const far = n.length() / 2 / fine;
+    const far = n.length() / 2 / (a.x < TOWN_EAST ? fine * 2 : fine);
     for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) {
       const list = eyes.get(key(a.x + i * CELL, a.z + j * CELL));
       if (list) for (let k = 0; k < list.length; k += 3) {

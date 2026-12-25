@@ -149,7 +149,7 @@ function greyBlock(t: Site): void {
   const p = g.at(4.5, -1.8, H);
   shell(p, w - 4.5, d - 4, 0, 3, 0x4a4c4f);
   for (const u of [1, 5.4, 9.8, 14.2]) windowAt(p, u, 0.5, 3, 1.8, { panes: 3, frame: WHITE, glass: 0x8796a3, sill: null });
-  p.block(-0.4, w - 4.1, 3, 3.25, -d + 4, 0.5, WHITE);
+  p.block(-0.4, w - 4.1, 3, 3.25, -d + 4, 0.5, 0xb4b5b4);
   g.block(4.4, w - 0.2, H, H + 0.9, -0.9, -0.8, 0x6f7479, 'none', true);
   // pignon sud, vu depuis l'Ulmenstraße
   const s = new Face(t.mass, g.p(0, 0, 0), g.n.clone().negate(), g.t.clone().negate());
