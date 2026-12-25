@@ -330,7 +330,7 @@ describe('sessions', () => {
 
   it('version 9 contre la version courante : refus clair, pas de course', async () => {
     vi.useFakeTimers();
-    expect(T.NET_PROTOCOL_VERSION).toBe(33);
+    expect(T.NET_PROTOCOL_VERSION).toBe(34);
     const hub = new Hub();
     const h = await join(hub, 'H', LEFT[0]);
     const got: Record<string, unknown>[] = [];
