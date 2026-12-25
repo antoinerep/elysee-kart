@@ -1480,12 +1480,12 @@ Un douanier inventé (uniforme bleu, casquette, grosse moustache, pistolet à ea
 
 | Voie | Écart à l'axe | Règle |
 |---|---|---|
-| « Douane du canal » (large) | du bord de l'eau à +4,8 m | 1 pièce prélevée au passage, sans ralentir, avec un merci ; sans pièce, jet d'eau |
+| « Douane du canal » (large) | du bord de l'eau à +4,8 m | 5 pièces prélevées au passage, sans ralentir, avec un merci ; avec moins de 5 pièces, rien n'est pris mais jet d'eau |
 | « Passage libre » (étroit, à droite) | de +4,8 m au mur | gratuit mais risqué : 6 m avant la ligne, une ouverture de 3,3 m entre un fût et une barrière baissée, en biais jusqu'au mur, qui ramène vers l'ouverture ; 9 m après, un second fût presque dans l'axe oblige à un écart |
 
 | Constante (`tuning.ts`) | Valeur | Effet |
 |---|---|---|
-| `TOLL_PRICE` | 1 | pièces prélevées |
+| `TOLL_PRICE` | 5 | pièces prélevées |
 | `TOLL_SPRAY_TIME` | 0,8 s | durée de l'arrosage |
 | `TOLL_SPRAY_KEEP` | 0,15 | part de vitesse gardée à l'impact |
 | `TOLL_SPRAY_SLOW` | 0,04 | vitesse maximale pendant l'arrosage (jamais 0) |
@@ -1497,9 +1497,9 @@ Un douanier inventé (uniforme bleu, casquette, grosse moustache, pistolet à ea
 | `TOLL_BLOCK_AFTER` / `TOLL_BLOCK_OFFSET` | 9 m / −0,5 m | second fût : distance après la ligne, écart au milieu de l'ouverture |
 
 - **Fusion** : un attelage passe comme un seul kart ; celui de devant paie ou se fait arroser, et l'attelage tient bon.
-- **Jamais deux fois de suite** : après un arrosage, immunité de 8 s, puis le passage suivant sans pièce est offert.
+- **Jamais deux fois de suite** : après un arrosage, immunité de 8 s, puis le passage suivant sans les 5 pièces est offert.
 - **Protections** : étoile, fusée et protection après une chute passent sans payer ; le bouclier absorbe le jet et se consomme.
-- **Bots** : même règle. À 90 m (`AI_TOLL_AHEAD`), un bot avec une pièce vise la voie payante, sans pièce le passage libre.
+- **Bots** : même règle. À 90 m (`AI_TOLL_AHEAD`), un bot qui a 5 pièces vise la voie payante, sinon le passage libre.
 - **En ligne** : l'hôte décide et envoie l'événement `toll` ; l'invité applique l'arrêt à son propre kart dès réception.
 - **Où il est absent** : variante grève (le cortège tient la rue). En Conjugaison, décor seulement, sans fût. Miroir : même péage, de l'autre côté.
 - **Contrat** : `TrackData.toll` (`types.ts`) ; règle dans `src/coins/Toll.ts`, décor dans `src/track/props/paris/douane.ts`.

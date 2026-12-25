@@ -703,7 +703,7 @@ export const COIN_VOID_MARGIN = 1.5;
 
 // Péage « La douane du canal » (Paris, DESIGN §7.6.1)
 /** Prix du passage (pièces). */
-export const TOLL_PRICE = 1;
+export const TOLL_PRICE = 5;
 /** Kart arrosé : durée de l'arrêt (s, modulée par le poids), part de vitesse gardée au choc, part de vmax pendant l'arrêt (jamais 0). */
 export const TOLL_SPRAY_TIME = 0.8;
 export const TOLL_SPRAY_KEEP = 0.15;

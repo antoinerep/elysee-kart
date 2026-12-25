@@ -1,4 +1,4 @@
-/** « La douane du canal » (Paris, DESIGN §7.6.1) : une pièce ou une douche, un passage libre, les mêmes règles pour tous. */
+/** « La douane du canal » (Paris, DESIGN §7.6.1) : cinq pièces ou une douche, un passage libre, les mêmes règles pour tous. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import { createBotBrain } from '../../src/ai/BotDriver';
@@ -68,15 +68,24 @@ describe('péage de Paris', () => {
     expect(createParisTrack({ variant: 'strike' }).toll).toBeUndefined();
   });
 
-  it('une pièce : prélevée, sans ralentir', () => {
+  it('cinq pièces : prélevées, sans ralentir', () => {
     const r = race(track);
-    coins(r, 3);
+    coins(r, T.TOLL_PRICE + 2);
     place(r, -2);
     const o = run(r, 0.6);
+    expect(T.TOLL_PRICE).toBe(5);
     expect(o.tolls).toEqual([TOLL_PAID]);
     expect(r.coins.counts[0]).toBe(2);
     expect(r.karts[0].coinSpeedMult).toBeCloseTo(1 + 2 * T.COIN_SPEED_PER_COIN);
     expect(o.min).toBeGreaterThan(20);
+  });
+
+  it('quatre pièces : pas assez, arrosé, mais rien n’est pris', () => {
+    const r = race(track);
+    coins(r, T.TOLL_PRICE - 1);
+    place(r, -2);
+    expect(run(r, 0.6).tolls).toEqual([TOLL_WET]);
+    expect(r.coins.counts[0]).toBe(T.TOLL_PRICE - 1);
   });
 
   it('sans pièce : arrosé, arrêté un instant, puis il repart ; jamais deux fois de suite', () => {

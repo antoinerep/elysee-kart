@@ -144,12 +144,12 @@ test('invité relayé figé 14 s : il revient par le relais et reprend son kart'
   await broker.close();
 });
 
-test('vrais départs : plantage de l’hôte détecté sans sursis, fermeture de l’invité immédiate', async ({ browser }) => {
+test('vrais départs : plantage de l’hôte détecté sans sursis et l’invité prend la suite, fermeture de l’invité immédiate', async ({ browser }) => {
   const a = await race(browser, '?net=loopback-rtc');
   const cdp = await a.host.context().newCDPSession(a.host);
   const t0 = Date.now();
   void cdp.send('Page.crash').catch(() => {});
-  await a.guest.waitForFunction(() => (window.__game!.net as unknown as Net).role === 'off', null, { timeout: 15_000 });
+  await a.guest.waitForFunction(() => (window.__game!.net as unknown as Net).role === 'host', null, { timeout: 15_000 });
   const ms = Date.now() - t0;
   console.log('[retour] plantage de l’hôte vu en', ms, 'ms');
   expect(ms).toBeLessThan(9000);

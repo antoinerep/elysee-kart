@@ -1,6 +1,6 @@
 /**
  * Péage au bord de la piste (`TrackData.toll`, « La douane du canal » à Paris) : un kart qui franchit le portique sur la voie
- * payante donne TOLL_PRICE pièce ; s'il n'en a pas, le douanier l'arrose et il s'arrête un instant. Même règle pour tous.
+ * payante donne TOLL_PRICE pièces ; s'il n'en a pas assez (on ne lui prend rien), le douanier l'arrose et il s'arrête un instant. Même règle pour tous.
  * Une fois arrosé, le kart est tranquille TOLL_IMMUNITY_TIME s, et son passage suivant est offert : jamais arrosé deux fois de suite.
  * Décidé par `RaceManager.step`, donc par l'hôte seul en ligne ; l'invité reçoit l'événement `toll`. Zéro allocation par pas
  * (hors événement).

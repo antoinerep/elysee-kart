@@ -38,7 +38,7 @@ export const DOUANE_CELLS: Record<string, AtlasCell> = {
       p.rect(0, 0, 330, 62, '#f8f8f8');
       p.rect(3, 3, 327, 59, '#2456b8');
       p.text('DOUANE DU CANAL', 165, 42, 25, 300, '#ffffff', 'bold', 'sans-serif');
-      p.text('Passage : 1 pièce', 165, 17, 20, 300, '#ffd84d', 'bold', 'sans-serif');
+      p.text('Passage : 5 pièces', 165, 17, 20, 300, '#ffd84d', 'bold', 'sans-serif');
     },
   },
   libre: {
