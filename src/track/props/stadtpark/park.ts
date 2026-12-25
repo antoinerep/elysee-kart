@@ -13,7 +13,7 @@ const LEAVES = [0xb5722f, 0xc98f3a, 0x9a5a2c, 0xa8853a] as const;
 
 type Zone = 'street' | 'cobbles' | 'wood' | 'axis';
 const ROAD: Record<Zone, readonly [color: number, skin: Skin]> = { street: [0x676a6e, 'rough'], cobbles: [0x7b736b, 'brick'], wood: [0xa8936f, 'rough'], axis: [0xc2b49a, 'rough'] };
-const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x74767a, 'rough'], cobbles: [0x6c655e, 'brick'], wood: [0x8f7550, 'rough'], axis: [0xb3a486, 'rough'] };
+const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x8b867d, 'brick'], cobbles: [0x6c655e, 'brick'], wood: [0x8f7550, 'rough'], axis: [0xb3a486, 'rough'] };
 const BEYOND: Record<Zone, readonly [number, Skin]> = { street: [0x8f8a82, 'rough'], cobbles: [0x77663f, 'rough'], wood: [0x7c6a3c, 'rough'], axis: [0x7f9048, 'rough'] };
 const CHANNEL: Partial<Record<Skin, number>> = { brick: 0, tile: 1, rubble: 2, rough: 3 };
 
@@ -26,6 +26,8 @@ export function zoneAt(t: Site): (s: number, x: number, z: number) => Zone {
 export function ground(t: Site, track: BuiltTrack): void {
   const zone = zoneAt(t);
   const L = track.length;
+  // la petite rue des ormes n'a pas de ligne médiane
+  const [bare0, bare1] = [t.sAt(SURFACE_LIMITS.street) - 14, t.sAt(ULMEN.at(90))];
   const c = new THREE.Color();
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const g = terrain.geometry;
@@ -56,7 +58,7 @@ export function ground(t: Site, track: BuiltTrack): void {
       if (lat < 6) {
         paint = ROAD[at];
         if (s < 3.2 && lat < 5) continue; // damier de départ
-        if (lat < 0.16 && at === 'street' && Math.floor(s / 3) % 3 === 0) paint = [0xe8e6de, 'none'];
+        if (lat < 0.16 && at === 'street' && (s < bare0 || s > bare1) && Math.floor(s / 3) % 3 === 0) paint = [0xe8e6de, 'none'];
       } else paint = lat < W + 0.4 ? SHOULDER[at] : BEYOND[at];
       // allées de terre : passages plus clairs ou plus sombres
       if (at === 'wood' || at === 'axis') c.setHex(paint[0]).multiplyScalar(0.96 + 0.07 * Math.sin(s * 0.21));

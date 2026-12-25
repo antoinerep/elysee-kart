@@ -135,7 +135,7 @@ describe('Stadtpark — décor', () => {
     expect([...new Set(bad)].slice(0, 12)).toEqual([]);
   }, 120_000);
 
-  it('budget : 45 maillages, 172 000 triangles, 7 Mo de géométrie', () => {
+  it('budget : 45 maillages, 176 000 triangles, 7 Mo de géométrie', () => {
     let meshes = 0;
     let tris = 0;
     let bytes = 0;
@@ -155,7 +155,7 @@ describe('Stadtpark — décor', () => {
     });
     console.log(`Stadtpark : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
     expect(meshes).toBeLessThanOrEqual(45);
-    expect(tris).toBeLessThanOrEqual(172_000);
+    expect(tris).toBeLessThanOrEqual(176_000);
     expect(bytes / 1e6).toBeLessThanOrEqual(7);
   });
 

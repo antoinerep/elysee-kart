@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { Face, ivyAt, UP } from '../caventou/kit';
-import { balcony, bay, chimney, door, elm, F, frontBay, gable, grooves, hedge, IRON, ironFence, lantern, pane, panes, picket, pipe, rail, rear, saddle, shell, skylight, WHITE } from './kit';
+import { balcony, bay, chimney, door, F, frontBay, gable, grooves, hedge, IRON, ironFence, lantern, pane, panes, picket, pipe, rail, rear, saddle, shell, skylight, WHITE } from './kit';
 import type { P2 } from './layout';
 import { ULMEN, V, type Site } from './site';
 
@@ -572,44 +572,82 @@ function southEnd(t: Site): void {
   }
 }
 
-/** Ormes et érables dans leurs fosses plantées, réverbères noirs, voitures des deux côtés, feuilles au sol. */
-function street(t: Site): void {
-  const pits: P2[] = [];
-  for (const [u, lat, k] of [[11.4, -9.9, 0.95], [29.8, -9.9, 0.9], [57.6, -10, 1], [67, -11, 1.05], [32.2, 9.9, 0.92], [51.4, 9.9, 0.9], [71.2, 9.9, 0.95], [88.5, 10.2, 0.9]] as const) {
-    const [x, z] = ULMEN.at(u, lat);
-    if (!t.free(x, z, 9.4)) continue;
-    pits.push([u, lat]);
-    elm(t, x, z, k, u, [[0xd2a83a, 0xbf9a38, 0xa8963a], [0xa8963a, 0x8f9a45, 0xb9a040], [0xc98a33, 0xd2a83a, 0xb06f2c]][pits.length % 3]);
+/** Couronne d'un orme de la voûte : écart vers la rue, le long de la rue, hauteur, rayon. */
+const CROWN = [
+  [-0.2, 0, 9.4, 1.6], [0.5, 2.2, 8.7, 1.6], [0.5, -2.2, 8.9, 1.6], [2.3, 1.3, 9.4, 1.7], [2.3, -1.4, 9.2, 1.6], [1.5, 0, 11.3, 1.8], [3.7, 0.3, 11.9, 1.6],
+  // au-dessus de la chaussée : bas des feuilles à plus de 8 m
+  [4.5, 1, 10.1, 1.95], [4.9, -2, 10.4, 1.95], [6.9, 2.4, 10.9, 1.9], [7.4, -0.8, 11, 2.1], [9.6, 1, 11.4, 2], [9.4, -2.6, 11.7, 1.8],
+] as const;
+const OVER_STREET = 7;
+
+/** Grand orme penché sur la rue ; `reach` : sa couronne rejoint celle d'en face. */
+function archElm(t: Site, u: number, lat: number, k: number, colors: readonly number[], reach: boolean): void {
+  const e = -Math.sign(lat);
+  const at = (d: number, a: number, y: number): THREE.Vector3 => {
+    const [x, z] = ULMEN.at(u + a * k, lat + e * d);
+    return V(x, y * k, z);
+  };
+  const bark = 0x4d4136;
+  t.mass.tube(at(0, 0, 0), at(0.1, 0.1, 5.2), 0.3 * k, bark, 6, 0.23 * k);
+  t.mass.tube(at(0.1, 0.1, 5.2), at(1.4, 0, 10.6), 0.21 * k, bark, 5, 0.08 * k);
+  const limbs = [[2.2, 1.3, 8.7], [0.5, -2, 8.4], [0.4, 2, 8.2], [reach ? 5.4 : 2.6, -0.8, reach ? 10.2 : 9]] as const;
+  limbs.forEach(([d, a, y], i) => t.mass.tube(at(0.1, 0.1, 4.7 + i * 0.35), at(d, a, y), 0.14 * k, bark, 4, 0.06 * k));
+  for (const [d, a, y, r] of reach ? CROWN : CROWN.slice(0, OVER_STREET)) {
+    const c = at(d, a + (t.rand() - 0.5) * 0.7, y + (t.rand() - 0.5) * 0.5);
+    const s = r * k * (0.95 + t.rand() * 0.2);
+    t.bush(c.x, c.y, c.z, s, s * 0.74, s, t.pick(colors), 0);
   }
+}
+
+/** Voûte d'ormes, réverbères noirs, files de voitures au ras des bordures, feuilles au sol. */
+function street(t: Site): void {
   const e = 0.09;
+  // bandes pavées de part et d'autre du bitume : la chaussée paraît étroite, on roule dessus pareil
+  const [s0, s1] = [t.sAt(ULMEN.at(6)), t.sAt(ULMEN.at(88))];
+  for (const side of [-1, 1]) t.strip(s0, s1, side * 4.7, side * 7.4, 0.03, 0x858077, 'brick', t.paint);
+  const pits: P2[] = [];
+  for (const [u, lat, k] of [[1.8, -10.4, 0.95], [11.4, -10.3, 1], [19.3, -10.4, 0.95], [29.8, -10.3, 1.02], [38.2, -10.4, 0.96], [47.2, -10.4, 1.04], [57.6, -10.4, 1], [67, -10.6, 1.05], [23.4, 10.4, 0.95], [32.2, 10.3, 1.02], [43.2, 10.3, 0.96], [51.4, 10.3, 1.03], [59.2, 10.3, 0.97], [71.2, 10.3, 1.03], [79.2, 10.4, 0.96], [88.5, 10.4, 1]] as const) {
+    if (!t.free(...ULMEN.at(u, lat), 9.4)) continue;
+    pits.push([u, lat]);
+    // course d'anciennes : la rue reste ouverte au-dessus, les fanions y passent
+    archElm(t, u, lat, k, [[0xd2a83a, 0xbf9a38, 0xa8963a], [0xa8963a, 0x8f9a45, 0xb9a040], [0xc98a33, 0xd2a83a, 0xb06f2c]][pits.length % 3], !t.vintage);
+  }
   for (const [u, lat] of pits) {
     const c = ULMEN.at(u, lat);
-    const [a, b] = [Math.sign(lat) * 8.35, Math.sign(lat) * 11];
-    t.flat([ULMEN.at(u - 2.3, a), ULMEN.at(u + 2.3, a), ULMEN.at(u + 2, b), ULMEN.at(u - 2, b)], e + 0.02, 0x5f4c38);
-    for (let k = 0; k < 6; k++) t.tuft(...ULMEN.at(u - 1.9 + k * 0.75, (a + b) / 2 + (t.rand() - 0.5) * 1.6), 0.4, 0.5, 5, [0x5f7d38, 0x7f8f3c, 0x8aa04a], e);
+    const [a, b] = [Math.sign(lat) * 9.3, Math.sign(lat) * 11.2];
+    t.flat([ULMEN.at(u - 2, a), ULMEN.at(u + 2, a), ULMEN.at(u + 1.8, b), ULMEN.at(u - 1.8, b)], e + 0.02, 0x5f4c38);
+    for (let k = 0; k < 3; k++) t.tuft(...ULMEN.at(u - 1.5 + k * 1.5, (a + b) / 2 + (t.rand() - 0.5)), 0.4, 0.5, 5, [0x5f7d38, 0x7f8f3c, 0x8aa04a], e);
     // tapis de feuilles autour du pied
-    for (let k = 0; k < 5; k++) t.disc(c[0] + (t.rand() - 0.5) * 2.6, c[1] + (t.rand() - 0.5) * 3.4, 0.5 + t.rand() * 0.6, 0.4 + t.rand() * 0.5, e + 0.03 + k * 0.004, t.pick(LEAF), 'rough', 6);
+    for (let k = 0; k < 4; k++) t.disc(c[0] + (t.rand() - 0.5) * 2.2, c[1] + (t.rand() - 0.5) * 3.4, 0.5 + t.rand() * 0.5, 0.4 + t.rand() * 0.5, e + 0.03 + k * 0.004, t.pick(LEAF), 'rough', 6);
   }
-  for (const [u, lat] of [[1, -9], [21, -9], [45.5, -9], [35.5, 9], [57, 9], [77.3, 9]] as const) {
+  for (const [u, lat] of [[-1, -10.2], [21.6, -10.2], [45.3, -10.2], [35.5, 10.2], [56.9, 10.2], [77, 10.2]] as const) {
     const [x, z] = ULMEN.at(u, lat);
     if (t.free(x, z, 8.8)) lantern(t.mass, x, z);
   }
-  for (const [u, lat, col] of [[4, -9.9, 0x9a2430], [16.4, -9.9, 0x33383e], [24, -9.9, 0x2c3f5c], [35, -9.9, 0x5b6876], [51.4, -9.9, 0x24325a], [62, -9.7, 0xe4e6e6], [27, 9.9, 0xb02a2c], [40, 9.9, 0x9aa0a5], [46.4, 9.9, 0x23262b], [62.5, 9.9, 0x3a4350], [67, 9.9, 0xc9cccd], [82.6, 9.9, 0x7d8ea0]] as const) {
-    const [x, z] = ULMEN.at(u, lat);
-    if (t.free(x, z, 9.2)) t.cars.push({ x, z, yaw: ULMEN.yaw + (lat < 0 ? Math.PI : 0), color: col, y: 0.09 });
+  parked(t);
+  for (const [u, lat, y] of [[37.5, 10.8, 1], [75, 10.7, 4], [49.8, -10.7, 2], [24, -11, 5]] as const) t.person(...ULMEN.at(u, lat), y, 0.09);
+  // feuilles tombées sur la chaussée, serrées contre les bordures
+  for (let i = 0; i < 520; i++) {
+    const s = s0 - 8 + t.rand() * (s1 - s0 + 14);
+    const c = t.on(s, (t.rand() < 0.5 ? -1 : 1) * (7.3 - 5.5 * t.rand() ** 2.2));
+    const [r, a] = [0.1 + t.rand() * 0.15, t.rand() * 6];
+    t.flat([0, 1, 2].map((k): P2 => [c.x + r * Math.cos(a + k * 2.1), c.z + r * Math.sin(a + k * 2.1)]), 0.05, t.pick(LEAF), t.paint, 'none');
   }
-  if (t.vintage) {
-    const [x, z] = ULMEN.at(41.6, -9.9);
-    t.cars.push({ x, z, yaw: ULMEN.yaw + Math.PI, y: 0.09 });
-  } else van(t, ...ULMEN.at(41.6, -9.9), ULMEN.yaw + Math.PI, 0xa9c9ae);
-  for (const [u, lat, y] of [[37.5, 10.8, 1], [79.6, 10.6, 4], [48.6, -10.6, 2], [19.8, -11, 5]] as const) t.person(...ULMEN.at(u, lat), y, 0.09);
+  for (let i = 0; i < 110; i++) {
+    const c = t.on(s0 + t.rand() * (s1 - s0), (i % 2 ? -1 : 1) * (6.6 + t.rand() * 0.6));
+    const [r, a, l] = [0.2 + t.rand() * 0.25, ULMEN.yaw + (t.rand() - 0.5) * 0.4, 1.6 + t.rand() * 1.8];
+    t.flat([0, 1, 2, 3, 4].map((k): P2 => {
+      const [p, q] = [r * l * Math.cos(k * 1.257), r * Math.sin(k * 1.257)];
+      return [c.x + p * Math.sin(a) + q * Math.cos(a), c.z + p * Math.cos(a) - q * Math.sin(a)];
+    }), 0.042, t.pick(LEAF), t.paint);
+  }
   // traînées de feuilles le long des bordures et des clôtures
   for (let i = 0; i < 90; i++) {
     const [x, z] = ULMEN.at(-2 + t.rand() * 90, (t.rand() < 0.5 ? -1 : 1) * (8.2 + t.rand() * 3));
     if (t.free(x, z, 8.6)) t.disc(x, z, 0.3 + t.rand() * 0.6, 0.35 + t.rand() * 0.8, e + 0.035 + (i % 6) * 0.002, t.pick(LEAF), 'rough', 5);
   }
   // feuilles en désordre sur les trottoirs
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 350; i++) {
     const u = -2 + t.rand() * 88;
     const lat = (t.rand() < 0.5 ? -1 : 1) * (7.95 + t.rand() * 3.3);
     const [x, z] = ULMEN.at(u, lat);
@@ -618,6 +656,31 @@ function street(t: Site): void {
     const a = t.rand() * 6;
     t.flat([0, 1, 2].map((k): P2 => [x + r * Math.cos(a + k * 2.1), z + r * Math.sin(a + k * 2.1)]), e + 0.045, t.pick(LEAF), t.paint, 'none');
   }
+}
+
+/** Voitures garées : files continues, pare-chocs contre pare-chocs ; la course d'anciennes les espace pour la paille et le public. */
+function parked(t: Site): void {
+  const put = (u: number, lat: number, color: number): void => {
+    const [x, z] = ULMEN.at(u, lat);
+    if (t.free(x, z, 8.7)) t.cars.push({ x, z, yaw: ULMEN.yaw + (lat < 0 ? Math.PI : 0), color, y: 0.09 });
+  };
+  if (t.vintage) {
+    for (const [u, lat, color] of [[5.6, -9.9, 0x9a2430], [16, -9.9, 0x33383e], [24, -9.9, 0x2c3f5c], [35, -9.9, 0x5b6876], [41.6, -9.9, 0xffffff], [51.4, -9.9, 0x24325a], [62, -9.7, 0xe4e6e6], [27, 9.9, 0xb02a2c], [40, 9.9, 0x9aa0a5], [46.4, 9.9, 0x23262b], [62.5, 9.9, 0x3a4350], [67, 9.9, 0xc9cccd], [82.6, 9.9, 0x7d8ea0]] as const) put(u, lat, color);
+    return;
+  }
+  const colors = [0x33383e, 0xc9cccd, 0x2c3f5c, 0x7f858b, 0x9a2430, 0x23262b, 0xe4e6e6, 0x5b6876, 0x24325a, 0x9aa0a5, 0x3a4350, 0xb02a2c, 0x7d8ea0] as const;
+  let i = 0;
+  // places vides : devant les garages et le passage couvert
+  for (const [side, from, to, gaps] of [[-1, 1, 76, [32.4]], [1, 24, 94, [80.2]]] as const)
+    for (let u: number = from; u < to; u += 4.5 + t.rand() * 0.35) {
+      if (gaps.some((g) => Math.abs(g - u) < 3)) continue;
+      i++;
+      const vanColor = side < 0 && Math.abs(u - 42) < 2.3 ? 0xa9c9ae : side > 0 && Math.abs(u - 62) < 2.3 ? 0xb4b8ba : 0;
+      if (vanColor) {
+        van(t, ...ULMEN.at(u, side * 8.95), ULMEN.yaw + (side < 0 ? Math.PI : 0), vanColor);
+        u += 0.6;
+      } else put(u, side * (8.76 + t.rand() * 0.1), colors[(i * 5) % colors.length]);
+    }
 }
 
 /** Fourgon de camping garé, toit relevé, sans marque. */

@@ -1,7 +1,6 @@
 /** Stadtpark : pièces de façade communes aux rues (volumes, fenêtres à petits carreaux, balcons, toits, clôtures). */
 import * as THREE from 'three';
 import { DOWN, Face, UP, type Mass, type Skin } from '../caventou/kit';
-import type { Site } from './site';
 
 export const WHITE = 0xf1efe9;
 export const GLASS = 0x5d6b76;
@@ -102,23 +101,6 @@ export function rear(f: Face, w: number, d: number, h: number): void {
     b.rect(u - 0.08, u + 1.38, y - 0.08, y + 1.58, 0.03, WHITE);
     b.rect(u, u + 1.3, y, y + 1.5, 0.045, 0x66747f);
   }
-}
-
-/** Orme de rue : tronc dégagé, charpentières, couronne claire en petites masses au-dessus des façades basses. */
-export function elm(t: Site, x: number, z: number, k: number, seed: number, colors: readonly number[]): void {
-  const m = t.mass;
-  const V = (a: number, b: number, c: number): THREE.Vector3 => new THREE.Vector3(x + a * k, b * k, z + c * k);
-  const bark = 0x4d4136;
-  m.tube(V(0, 0, 0), V(0.1, 4.6, 0), 0.27 * k, bark, 6, 0.2 * k);
-  m.tube(V(0.1, 4.6, 0), V(-0.1, 8.4, 0.2), 0.18 * k, bark, 4, 0.07 * k);
-  for (let i = 0; i < 4; i++) {
-    const a = seed + i * 1.6;
-    m.tube(V(0.1, 3.9 + (i % 2) * 0.7, 0), V(Math.cos(a) * 1.9, 7 + (i % 3) * 0.6, Math.sin(a) * 1.9), 0.12 * k, bark, 4, 0.05 * k);
-  }
-  const put = (a: number, y: number, r: number, s: number): void => t.bush(x + Math.cos(a) * r * k, y * k, z + Math.sin(a) * r * k, s * k, s * 0.82 * k, s * k, t.pick(colors), 0);
-  for (let i = 0; i < 5; i++) put(seed + i * 1.257, 7.3 + (i % 2) * 0.9, 2, 1.35 + t.rand() * 0.35);
-  for (let i = 0; i < 3; i++) put(seed + 0.6 + i * 2.1, 9.3, 1.1, 1.45 + t.rand() * 0.3);
-  put(0, 10.7, 0, 1.4);
 }
 
 /** Toit à deux pans, faîte parallèle à la façade. */

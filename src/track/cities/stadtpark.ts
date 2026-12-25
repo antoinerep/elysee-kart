@@ -78,6 +78,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   const site = new Site(track.spline, mulberry32(22299), fete);
   ground(site, track);
   buildStreets(site);
+  site.rand = mulberry32(2437881389); // suite propre au parc : retoucher les rues ne déplace plus un seul arbre
   buildPark(site);
   const sign = buildPlanetarium(site);
   if (sign) track.decor.add(sign);
