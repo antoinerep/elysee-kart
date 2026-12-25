@@ -11,6 +11,7 @@ import { campOf, duoAllied, resolveChoice, TEAM_CHOICES } from '../core/teams';
 import { TEAM_NAMES, TEAM_SIDES, TEAM_TEXTS, teamChip } from './teamTexts';
 import type { MenuAction } from '../core/Input';
 import './menus.css';
+import './lowScreens.css';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { adviceHtml, bindingsFor, keyLabel, onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';

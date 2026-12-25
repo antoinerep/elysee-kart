@@ -60,6 +60,33 @@ html.mk-mobile #hud .hud-cage.warn { font-size: 14px; padding: 3px 10px; }
 /* Classement : sous le bloc chrono (qui s'allonge avec l'écart du tour et la pastille record). */
 #hud .hud-ranking { top: 196px; }
 
+/*
+ * Fenêtre d'ordinateur basse : minimap réduite, position à sa droite, classement au-dessus.
+ * Encore plus basse : lignes serrées, puis seulement les rivaux les plus proches du joueur (`.me`).
+ */
+@media (max-height: 719px) {
+  html:not(.mk-mobile) #hud:not(.split-h):not(.split-v) { --low-map: 0.8; }
+  html:not(.mk-mobile) #hud:not(.split-h):not(.split-v) .hud-minimap { transform: scale(var(--low-map)); transform-origin: left bottom; }
+  html:not(.mk-mobile) #hud.minimap-on:not(.split-h):not(.split-v) .hud-pos { left: calc(28px + 180px * var(--low-map)); bottom: 44px; white-space: nowrap; }
+}
+@media (max-height: 620px) {
+  html:not(.mk-mobile) #hud:not(.split-h):not(.split-v) { --low-map: 0.7; }
+  html:not(.mk-mobile) #hud:not(.split-h):not(.split-v) .hud-pos-num { font-size: 56px; }
+  html:not(.mk-mobile) #hud:not(.split-h):not(.split-v) .hud-pos-total { font-size: 22px; }
+  html:not(.mk-mobile) #hud .hud-ranking { gap: 0; font-size: 12.5px; }
+  html:not(.mk-mobile) #hud .hud-rank-row { padding: 0 8px; line-height: 16px; }
+  html:not(.mk-mobile) #hud .hud-ranking.many .hud-rank-row:nth-last-child(n + 8):has(~ * ~ * ~ * ~ .me),
+  html:not(.mk-mobile) #hud .hud-ranking.many .hud-rank-row.me ~ * ~ * ~ * ~ :nth-child(n + 8) { display: none; }
+}
+@media (max-height: 530px) {
+  html:not(.mk-mobile) #hud:not(.split-h):not(.split-v) { --low-map: 0.55; }
+  html:not(.mk-mobile) #hud .hud-ranking .hud-rank-row:nth-last-child(n + 6):has(~ * ~ * ~ .me),
+  html:not(.mk-mobile) #hud .hud-ranking .hud-rank-row.me ~ * ~ * ~ :nth-child(n + 6) { display: none; }
+}
+@media (max-height: 460px) { html:not(.mk-mobile) #hud:has(.hud-gp:not(.hidden)) .hud-ranking { display: none; } }
+@media (max-width: 900px) and (max-height: 719px) { html:not(.mk-mobile) #hud.minimap-on:not(.split-h):not(.split-v) .hud-pos { bottom: 58px; } } /* au-dessus de la jauge de drift */
+@media (max-height: 440px) { html:not(.mk-mobile) #hud .hud-ranking { display: none; } }
+
 /* ───── Messages courts (GO !, TOUR 2/3, MINI-TURBO…) : haut, gros, brefs, semi-transparents ───── */
 /* `--n` = nombre de caractères (posé par Hud.popup) : une phrase longue rapetisse au lieu de toucher les bandeaux de pouvoir. */
 #hud .hud-popup { --fit: 480px; --min: 14px; top: max(13%, 95px); font-size: max(var(--min), min(clamp(24px, 5.2vh, 46px), var(--fit) / (0.62 * var(--n, 1)))); line-height: 1.1; -webkit-text-stroke-width: 2px; }

@@ -126,7 +126,7 @@ test('menu au clavier : CE2 et 50cc d’abord, vitesse conseillée, circuits gri
   await expect(page.locator('.conj-note')).toContainText('Choisis-en un autre');
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => window.__game!.game.menus.screen)).toBe('track');
-  await page.locator('.track-card', { hasText: 'Hambourg' }).click(); // cliquer une ville ne lance rien
+  await page.locator('.track-card', { hasText: 'Hafen Grand Prix' }).click(); // cliquer une ville ne lance rien
   expect(await page.evaluate(() => window.__game!.game.menus.screen)).toBe('track');
 
   // Circuit → variante → niveau : la vitesse conseillée suit, puis se change.
