@@ -202,6 +202,8 @@ export default {
   'track.chambre': 'Das Hohe Haus',
   'city.caventou': 'Lille-Süd',
   'track.caventou': 'Caventou',
+  'city.musee': 'Schlafendes Museum',
+  'track.musee': 'Nacht im Lou-wrumm',
   'city.stadtpark': 'Hamburg Planetarium',
   'track.stadtpark': 'Stadtpark',
   'city.marches': 'Der Gipfel',

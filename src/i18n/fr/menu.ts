@@ -202,6 +202,8 @@ export default {
   'track.chambre': 'La Chambre',
   'city.caventou': 'Lille-Sud',
   'track.caventou': 'Caventou',
+  'city.musee': 'Musée endormi',
+  'track.musee': 'Nuit au Lou-vroum',
   'city.stadtpark': 'Hambourg Parc Planétarium',
   'track.stadtpark': 'Stadtpark',
   'city.marches': 'Le Sommet',

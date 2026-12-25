@@ -28,6 +28,7 @@ import { BERLIN } from './score/berlin';
 import { BRADERIE } from './score/braderie';
 import { CAMPAIGN } from './score/campaign';
 import { CHAMBRE } from './score/chambre';
+import { MUSEE } from './score/musee';
 import { CONSCRITS } from './score/conscrits';
 import { ECOLE } from './score/ecole';
 import { HAFENFEST } from './score/hafenfest';
@@ -42,7 +43,7 @@ import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
 /** Thèmes du séquenceur (courses). */
-export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'braderie' | 'hafenfest' | 'conscrits' | 'ecole' | 'oldtimer';
+export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'musee' | 'braderie' | 'hafenfest' | 'conscrits' | 'ecole' | 'oldtimer';
 /** Tout ce que `playMusic` sait lancer : un thème de course, ou la musique du menu. */
 export type ThemeId = ScoreId | 'menu';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
@@ -191,6 +192,7 @@ export const THEMES: Readonly<Record<ScoreId, ThemeDef>> = {
   berlin: BERLIN,
   banquet: BANQUET,
   chambre: CHAMBRE,
+  musee: MUSEE,
   braderie: BRADERIE,
   hafenfest: HAFENFEST,
   conscrits: CONSCRITS,
@@ -200,7 +202,7 @@ export const THEMES: Readonly<Record<ScoreId, ThemeDef>> = {
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
@@ -210,6 +212,7 @@ export function themeForTrack(idOrName: string | undefined): ScoreId {
   const s = (idOrName ?? '').toLowerCase();
   for (const fete of ['braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
+  if (s.includes('musee') || s.includes('musée') || s.includes('lou-vroum')) return 'musee';
   if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen') || s.includes('stadtpark')) return 'hamburg';
   if (s.includes('monistrol') || s.includes('bilhard') || s.includes('velay')) return 'monistrol';

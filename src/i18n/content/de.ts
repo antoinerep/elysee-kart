@@ -260,6 +260,10 @@ export const content: Content = {
       city: 'im Hohen Haus',
       zones: ['auf dem Teppich', 'auf dem Lineal', 'auf dem Schreibtisch', 'zwischen Schreibtisch und Bett', 'auf dem Kopfkissen', 'auf der Bettdecke', 'am Fußende des Betts', 'auf dem Regal', 'auf dem Teppich'],
     },
+    musee: {
+      city: 'im schlafenden Museum',
+      zones: ['vor der Pyramide', 'unter der Pyramide', 'in der großen Halle', 'auf der großen Treppe', 'vor der geflügelten Statue', 'in der goldenen Galerie', 'im roten Saal', 'in der sehr langen Galerie', 'vor dem winzigen Porträt', 'im Burggraben', 'rund um den Bergfried', 'im Skulpturenhof', 'unter dem Gewölbegang', 'auf dem Vorplatz'],
+    },
     caventou: {
       city: 'in Lille-Süd',
       zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Le Fort', 'in der Rue Abélard', 'in der Rue Michel-Ange', 'in der Rue Berthelot', 'auf dem Parkplatz am Wohnblock', 'unter dem Wohnblock', 'vor der Schule', 'in der Rue d’Arsonval', 'in der Rue Louis Spriet', 'auf der alten Bahnstrecke', 'vor der Wohnanlage', 'in der Rue Abélard', 'in der Rue Caventou'],
@@ -284,6 +288,7 @@ export const content: Content = {
     'Sous le lit': 'Unterm Bett',
     'Passage du Checkpoint': 'Checkpoint-Gasse',
     'Allée des conteneurs': 'Containergasse',
+    'Derrière le tableau': 'Hinter dem Gemälde',
     'Allée de la résidence': 'Weg am Wohnhaus',
     'Forum de Trajan': 'Trajansforum',
     'Raccourci': 'Abkürzung',

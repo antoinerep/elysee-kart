@@ -533,6 +533,25 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.945, 'sur le tapis'],
     ],
   },
+  musee: {
+    city: 'au musée endormi',
+    zones: [
+      [0, 'devant la pyramide'],
+      [0.01, 'sous la pyramide'],
+      [0.053, 'dans le grand hall'],
+      [0.109, 'dans le grand escalier'],
+      [0.16, 'devant la statue ailée'],
+      [0.212, 'dans la galerie dorée'],
+      [0.294, 'dans le salon rouge'],
+      [0.375, 'dans la très longue galerie'],
+      [0.552, 'devant le tout petit portrait'],
+      [0.663, 'dans le fossé'],
+      [0.697, 'autour du donjon'],
+      [0.784, 'dans la cour des sculptures'],
+      [0.87, 'sous le passage voûté'],
+      [0.903, 'sur l’esplanade'],
+    ],
+  },
   caventou: {
     city: 'à Lille-Sud',
     zones: [
@@ -593,6 +612,7 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
  */
 export function newsTrackKey(trackName: string): string {
   const n = trackName.toLowerCase();
+  if (n.includes('lou-vroum')) return 'musee';
   if (n.includes('stadtpark')) return 'stadtpark';
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
   if (n.includes('monistrol') || n.includes('bilhard')) return 'monistrol';

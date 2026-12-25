@@ -37,6 +37,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7', variants: ['noel'] },
   { id: 'caventou', name: 'Caventou', city: 'Lille-Sud', country: 'FR', milestone: 'M7', variants: ['ecole'] },
   { id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg Parc Planétarium', country: 'DE', milestone: 'M7', variants: ['oldtimer'] },
+  { id: 'musee', name: 'Nuit au Lou-vroum', city: 'Musée endormi', country: 'FR', milestone: 'M7' },
   { id: 'marches', name: 'Les Marches du pouvoir', city: 'Le Sommet', country: 'FR', milestone: 'M7', veryHard: true, fall: true, raceOnly: true, variants: ['tempete'] },
 ];
 
