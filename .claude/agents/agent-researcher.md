@@ -13,3 +13,5 @@ Rôle strict :
 - Ton satirique bon enfant : pas de rumeurs sur la vie privée, pas de contenu haineux.
 
 Livrable : un rapport factuel, structuré, concis, puis un résumé de 10 lignes max en réponse.
+
+Économie de contexte : lis par plages (offset/limit) après une recherche par mot, jamais `DESIGN.md` ou un gros fichier en entier ; une seule tâche ; rapport final de 25 lignes au plus.

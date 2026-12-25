@@ -14,3 +14,5 @@ Rôle strict :
 - Ton satirique bon enfant, caricatural, jamais haineux.
 
 Livrable : diff clair de DESIGN.md + liste des impacts code.
+
+Économie de contexte : lis par plages (offset/limit) après une recherche par mot, jamais `DESIGN.md` ou un gros fichier en entier ; une seule tâche ; rapport final de 25 lignes au plus.

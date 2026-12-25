@@ -11,7 +11,10 @@ Jeu de course arcade 3D façon kart (drift à 3 niveaux de mini-turbo, figures s
 | `npm run preview` | Sert `dist/` sur http://127.0.0.1:4173 |
 | `npm test` | Tests unitaires Vitest (`tests/unit/`) |
 | `npm run test:e2e` | Tests e2e Playwright headless avec le Chrome installé (`tests/e2e/`) |
-| `npm run test:all` | build + unit + e2e |
+| `npm run test:all` | build + unit + e2e (rare, à la demande) |
+| `scripts/verif.sh <mots>` | Types, compilation et tests concernés en parallèle ; n'affiche que le verdict et les échecs |
+| `scripts/carte.sh <mot>` | Où est quoi : fichiers, rôles, chapitres de `DESIGN.md` avec leurs lignes |
+| `scripts/publier.sh` | Pousse, attend GitHub, vérifie le site (à lancer en arrière-plan) |
 | `./scripts/play.sh` | Build + lance la preview et ouvre le jeu |
 
 ## Architecture (`src/`)
@@ -51,6 +54,7 @@ Le lead (session principale) ne code pas directement une tâche du backlog : il 
 
 Règles :
 1. Un fichier = un propriétaire. Les changements de contrat passent par `src/core/types.ts` et sont signalés.
-2. Toute tâche se termine par `npm run build` vert ; une tâche n'est cochée dans `BACKLOG.md` que par `agent-qa-tester`.
+2. Toute tâche se termine par `scripts/verif.sh <mots>` vert (tests concernés seulement) ; une tâche n'est cochée dans `BACKLOG.md` que par `agent-qa-tester`.
 3. Un changement de gameplay ⇒ mise à jour de `DESIGN.md` par `agent-game-designer`.
-4. Fin de milestone ⇒ validation QA complète (`npm run test:all`) puis **arrêt et revue humaine** avant le milestone suivant.
+4. Une tâche = un agent neuf, avec un brief court (fichiers, contrat, critère de fin) et le modèle le moins coûteux qui suffit : `sonnet` pour recherche, tests, textes et réglages simples ; `opus` pour physique, réseau et décors.
+5. Sorties courtes partout : filtrer les commandes, lire par plages, ne jamais afficher `DESIGN.md` ou un journal en entier.
