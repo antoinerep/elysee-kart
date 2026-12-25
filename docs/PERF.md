@@ -528,7 +528,7 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | chambre | 12,0 | 17 | 118 | 6,3 | 5 |
 | chambre:noel | 9,7 | 28 | 135 | 6,3 | 5 |
 | caventou:ecole (25/12) | 8,2 | 48 | 177 | 9,1 | 6 |
-| stadtpark | 10,2 | 85 | 165 | 2,2 | 5 |
+| stadtpark | 10,0 | 85 | 164 | 2,2 | 5 |
 | stadtpark:oldtimer | 13,0 | 89 | 185 | 7,8 | 6 |
 | marseille:sardine (25/12) | 9,1 | 46 | 167 | 15,4 | 6 |
 | rome:antique (25/12) | 9,5 | 83 | 219 | 14,0 | 7 |
