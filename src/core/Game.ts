@@ -85,7 +85,8 @@ import { OptionPanel } from '../ui/OptionPanel';
 import { gearButton, SettingsHub } from '../ui/SettingsHub';
 import { anyPanelOpen } from '../ui/screenStack';
 import { OPTIONS_ENTRIES, SPLIT_ENTRY } from '../ui/menuTexts';
-import { WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
+import { STORM_SCREEN_TIME, WRONG_WAY_VOICE_COOLDOWN } from '../physics/tuning';
+import { gustSide } from '../physics/storm';
 import { installCheaperShadows } from '../render/shadowShader';
 import { SHADOW_HALF, SHADOW_MAP, focusShadow } from '../render/shadowFocus';
 import { ShadowPause } from '../render/ShadowPause';
@@ -3011,6 +3012,26 @@ export class Game {
   }
 
   /** Moteurs, écouteur 3D, sons dérivés des compteurs du kart joueur, musique (dernier tour / fin). */
+  /** Tempête : rafale annoncée près d'un joueur de ce poste (une fois par rafale), crème ou farine reçue. */
+  private stormSounds(): void {
+    const race = this.race;
+    let gust = false;
+    let hits = 0;
+    let flour = false;
+    for (let i = 0; i < this.localPlayers && i < race.karts.length; i++) {
+      const k = race.karts[i];
+      gust ||= gustSide(race.track, k) !== 0;
+      hits += k.splatCount;
+      flour ||= k.flourTime > STORM_SCREEN_TIME - 0.2;
+    }
+    if (gust && !this.sndGust) this.audio.playStorm('gust');
+    this.sndGust = gust;
+    if (hits > this.sndSplats) this.audio.playStorm(flour ? 'flour' : 'cream');
+    this.sndSplats = hits;
+  }
+  private sndGust = false;
+  private sndSplats = 0;
+
   private updateAudio(dt: number, live: boolean): void {
     const race = this.race;
     const cam = this.cameraRig.camera;
@@ -3072,6 +3093,7 @@ export class Game {
     }
     this.sndPrevSpeed = k.speed;
     if (this.localPlayers > 1 && race.karts[1]) this.p2Sounds(race.karts[1]);
+    if (race.track.storm) this.stormSounds();
 
     // 1 tour : musique « dernier tour » dès le feu vert.
     if (!this.sndFinalLap && race.phase === 'racing' && me.lap === race.laps && !me.finished) {

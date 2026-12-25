@@ -26,6 +26,7 @@ import type {
 } from './types';
 import { deriveKartParams, Kart, type KartParams } from '../physics/Kart';
 import { resolveKartCollisions, resolveObstacleCollisions } from '../physics/collisions';
+import { resolveStorm } from '../physics/storm';
 import { updateSlipstream } from '../physics/slipstream';
 import * as T from '../physics/tuning';
 import { CHARACTERS, findCharacter, getCharacter, pickOpponents } from '../data/characters';
@@ -708,6 +709,7 @@ export class RaceManager {
     this.hard?.step(dt);
     resolveKartCollisions(this.karts);
     resolveObstacleCollisions(this.karts, this.track.movingObstacles);
+    if (racing && this.track.storm) resolveStorm(this.track, this.karts, this.stormGuard);
     if (racing) this.fusion?.step(dt);
     // Aspiration (A11) : après la physique et les collisions ; effet (vmax, mini-boost) au pas suivant.
     if (racing) updateSlipstream(this.karts, dt, this.track.length);
@@ -726,6 +728,9 @@ export class RaceManager {
     }
     this.conjugaison?.step(dt, ctx.raceTime);
   }
+
+  /** Tempête : mêmes protections que contre un piège (bouclier, Langue de Bois…) ; un kart arrivé n'est plus visé. */
+  private readonly stormGuard = (i: number): boolean => this.racers[i].finished || (this.items.guardToll?.(this.racers[i].id) ?? 'none') !== 'none';
 
   private startRace(): void {
     const ctx = this.ctx;

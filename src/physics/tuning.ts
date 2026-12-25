@@ -801,9 +801,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v40 : Caventou, école, voie ferrée et raccourci refaits (tracé, longueur et abscisses changés).
  * v41 : Caventou, turbo retiré devant la maison à la fresque ; un invité plus ancien le prendrait encore.
  * v42 : Caventou, chantier de la voie ferrée (obstacles, tremplins, turbos, pièces) ; un invité plus ancien roulerait à travers.
+ * v43 : variante « Tempête au sommet » des Marches du pouvoir (vent, sol mouillé, tartes et farine) ; un invité plus ancien roulerait au sec.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 42;
+export const NET_PROTOCOL_VERSION = 43;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -1103,6 +1104,52 @@ export const VARIANT_RAIN_GRIP_MULT = 0.85;
 /** Hambourg sous la pluie : flaques supplémentaires — grip (aquaplaning) et vmax sur la flaque (avant ×VARIANT_RAIN_GRIP_MULT). */
 export const VARIANT_RAIN_PUDDLE_GRIP = 0.7;
 export const VARIANT_RAIN_PUDDLE_SPEED = 0.95;
+/**
+ * Les Marches du pouvoir, « Tempête au sommet » (DESIGN §7.11.1). Vent : vitesse de dérive (m/s) d'une rafale pleine ; elle
+ * souffle en diagonale, donc environ 0,7 fois cette valeur en travers de la route. Annonce, montée, plein vent, descente (s).
+ * STORM_WIND_FULL_SPEED : en dessous de cette vitesse (m/s), la poussée baisse ; un kart arrêté n'est jamais emporté.
+ */
+export const STORM_WIND_SPEED = 5.2;
+export const STORM_GUST_WARN = 1.2;
+export const STORM_GUST_RISE = 0.7;
+export const STORM_GUST_HOLD = 1.2;
+export const STORM_GUST_FALL = 0.8;
+export const STORM_WIND_FULL_SPEED = 8;
+/** Cycle des rafales (s), nombre par cycle, force la plus faible (part de la pleine). Le cycle ne tombe pas juste avec un tour. */
+export const STORM_GUST_CYCLE = 53;
+export const STORM_GUSTS = 8;
+export const STORM_GUST_MIN = 0.75;
+/** Aucune annonce de rafale avant ce temps de course (s) : le départ se fait au calme. */
+export const STORM_CALM_START = 4;
+/** Abri avant le pied d'un tremplin et après la fin de son trou (m), et raccord entre abri et plein vent (m). */
+export const STORM_SHELTER_BEFORE = 24;
+export const STORM_SHELTER_AFTER = 12;
+export const STORM_SHELTER_BLEND = 10;
+/**
+ * Sol mouillé : part de la rotation du kart que son élan ne suit pas (0 = comme sur le sec, 1 = il file tout droit), puis dans
+ * une flaque, avec l'adhérence de la flaque (avant ×VARIANT_RAIN_GRIP_MULT). En dérapage, la glisse compte pour STORM_SLIDE_DRIFT.
+ */
+export const STORM_SLIDE = 0.8;
+export const STORM_PUDDLE_SLIDE = 1;
+export const STORM_PUDDLE_GRIP = 0.45;
+export const STORM_SLIDE_DRIFT = 0.5;
+/** Flaques : demi-longueur le long de la route et demi-largeur (m). */
+export const STORM_PUDDLE_HALF_LENGTH = 3;
+export const STORM_PUDDLE_HALF_WIDTH = 1.4;
+/**
+ * Jets des spectateurs : période d'une loge (s), marque au sol montrée avant l'impact (s, élan puis vol), durée pendant laquelle
+ * la tarte ou la farine au sol compte encore (s), rayon (m). Touché : ralentissement (s, × vmax), rien d'autre.
+ */
+export const STORM_THROW_PERIOD = 4.6;
+export const STORM_THROW_WINDUP = 0.7;
+export const STORM_THROW_FLIGHT = 0.9;
+export const STORM_THROW_LIVE = 1.5;
+export const STORM_THROW_RADIUS = 1.25;
+export const STORM_HIT_SLOW_TIME = 0.7;
+export const STORM_HIT_SLOW_MULT = 0.85;
+/** Crème ou farine sur l'écran du joueur touché (s) ; pas de second jet pendant ce temps. Au centre de l'écran, opacité jamais au-dessus de STORM_SCREEN_CENTER. */
+export const STORM_SCREEN_TIME = 3;
+export const STORM_SCREEN_CENTER = 0.12;
 /**
  * Lille, braderie : petits tas de coquilles sur la chaussée (ellipse). On les traverse comme un bout de bas-côté
  * (OFFROAD_* : environ −12 km/h à pleine vitesse), sans choc ni perte de contrôle. Demi-longueur le long de la piste

@@ -81,6 +81,8 @@ export type SfxId =
   | 'coin'
   | 'coinLoss'
   | 'toll'
+  | 'gust'
+  | 'splat'
   | 'conjOk'
   | 'conjKo'
   | 'conjSkip'
@@ -132,6 +134,8 @@ export const SFX_RULES: Readonly<Record<SfxId, SfxRule>> = {
   coin: { max: 3, gap: 0.045, len: 0.3, voices: 4 },
   coinLoss: { max: 1, gap: 0.25, len: 0.45, voices: 3 },
   toll: { max: 1, gap: 0.5, len: 0.6, voices: 3 },
+  gust: { max: 1, gap: 2, len: 2.6, voices: 2 },
+  splat: { max: 2, gap: 0.2, len: 0.45, voices: 3 },
   conjOk: { max: 1, gap: 0.3, len: 0.6, voices: 4 },
   conjKo: { max: 1, gap: 0.3, len: 0.5, voices: 2 },
   conjSkip: { max: 1, gap: 0.3, len: 0.3, voices: 1 },

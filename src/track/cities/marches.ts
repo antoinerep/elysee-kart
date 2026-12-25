@@ -5,6 +5,7 @@
  *
  * - Tracé, relief, largeurs, trous : `props/marches/layout.ts` ; route et marques : `road.ts` ; repères, vide et décor : `decor.ts`.
  * - Règle de chute : quatre drapeaux ; objets réduits, signatures coupées (fiche §4.5 et §5.1).
+ * - Variante `tempete` (« Tempête au sommet ») : `storm.ts` (vent, flaques, jets) et `tempete.ts` (dessin) ; le reste ne change pas.
  * - `sampleGround` rend `null` au-dessus du vide ; `project` suit la route, trous compris.
  */
 import type { ItemKind, TrackCreateOptions } from '../../core/types';
@@ -16,6 +17,7 @@ import { buildPendulums } from '../props/marches/pendulums';
 import { installPlank } from '../props/marches/plank';
 import { HORIZON } from '../props/marches/sky';
 import { buildRoad } from '../props/marches/road';
+import { applyTempete } from '../props/marches/tempete';
 
 export const meta = cityMeta('marches');
 
@@ -36,7 +38,7 @@ export interface MarchesTrack extends BuiltTrack {
   layout: MarchesLayout;
 }
 
-export function createTrack(_opts: TrackCreateOptions = {}): MarchesTrack {
+export function createTrack(opts: TrackCreateOptions = {}): MarchesTrack {
   const lay = buildMarchesLayout();
   const L = lay.length;
   const tAt = (p: Spot): number => lay.sAt(p) / L;
@@ -106,5 +108,6 @@ export function createTrack(_opts: TrackCreateOptions = {}): MarchesTrack {
   track.allowedItems = MARCHES_ALLOWED_ITEMS;
   track.signatures = false;
   track.layout = lay;
+  if (opts.variant === 'tempete') applyTempete(track, lay);
   return track;
 }

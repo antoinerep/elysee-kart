@@ -170,5 +170,8 @@ export default {
   'hud.flagReached': 'Flag reached',
   'hud.flagSoft': 'Flag: if you fall, you restart here',
   'hud.flagStrict': 'Flag: if someone pushes you off, you restart here',
+  'hud.gust': 'Gust!',
+  'hud.hitCream': 'Cream pie!',
+  'hud.hitFlour': 'Floured!',
   'hud.fallClose': 'Polls close in {n} s',
 } satisfies Record<keyof typeof fr, string>;
