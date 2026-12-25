@@ -1401,3 +1401,35 @@ export const CONJ_PANEL_LETTER: ByConjGroup<number> = { ce2: 0.8, autres: 0.55 }
 export const CONJ_PANEL_SYMBOL = 1.6;
 export const CONJ_PANEL_BOTTOM = 3.5;
 export const CONJ_LANE_MARK_LENGTH = 40;
+/**
+ * Fusion (DESIGN §5.9) : le kart s'accroche à celui classé juste devant. Chance par tirage : FUSION_CHANCE_SUM partagée entre les
+ * places à partir de FUSION_MIN_RANK (sur 8). Portée (m), durée de l'accroche (s), durée de la fusion (s), écart entre les deux karts (m).
+ */
+export const FUSION_CHANCE_SUM = 0.02;
+export const FUSION_MIN_RANK = 4;
+export const FUSION_RANGE = 40;
+export const FUSION_HOOK_TIME = 0.8;
+export const FUSION_TIME = 8;
+export const FUSION_GAP = 2.2;
+/** Vitesse de l'attelage (× vmax du kart de devant). */
+export const FUSION_SPEED_MULT = 1.15;
+/** Fin : au sol et hors virage serré (rad/s au plus), au bout de FUSION_END_WAIT s sinon ; puis un boost à chacun (s, × vmax). */
+export const FUSION_END_WAIT = 4;
+export const FUSION_END_MAX_TURN = 0.7;
+export const FUSION_END_BOOST_TIME = 1;
+export const FUSION_END_BOOST_MULT = 1.3;
+/** Coup reçu : protection du kart de derrière (s). Après la séparation : aucun choc entre les deux (s), prolongé s'ils se touchent encore. */
+export const FUSION_HIT_GUARD = 1.5;
+export const FUSION_NO_BUMP_TIME = 1.5;
+export const FUSION_NO_BUMP_MAX = 4;
+/** Replacement de l'attelage : le kart de derrière est posé à cette distance de l'autre (m). */
+export const FUSION_FALL_GAP = 6;
+/** Trajet suivi pendant l'accroche : pas (m) et nombre de points gardés par kart ; écart maximal accepté avec la progression (m). */
+export const FUSION_TRACE_STEP = 0.5;
+export const FUSION_TRACE_POINTS = 160;
+export const FUSION_TRACE_SLACK = 12;
+/** Angle maximal entre les deux karts (rad) : l'attelage ne se met jamais en portefeuille, même en marche arrière. */
+export const FUSION_MAX_ANGLE = 0.7;
+/** Sol suivi par le kart de derrière : écart de niveau accepté (m) ; vitesse de rattrapage de la hauteur (1/s). */
+export const FUSION_LEVEL = 1.5;
+export const FUSION_HEIGHT_RATE = 12;

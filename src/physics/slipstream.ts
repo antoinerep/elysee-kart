@@ -34,6 +34,8 @@ export interface SlipstreamKart {
   /** L'Accordéon : aspiration plus longue, plus large et plus vite remplie. */
   readonly draftWide?: boolean;
   applyBoost(duration: number, mult: number): void;
+  /** Fusion : tiré par un autre kart. */
+  readonly towed?: boolean;
 }
 
 const COS_CONE = Math.cos(T.SLIPSTREAM_CONE_HALF_ANGLE);
@@ -70,6 +72,7 @@ export function inSlipstreamOf(follower: SlipstreamKart, leader: SlipstreamKart,
 export function updateSlipstream(karts: readonly SlipstreamKart[], dt: number, trackLength: number): void {
   for (let i = 0; i < karts.length; i++) {
     const f = karts[i];
+    if (f.towed) continue; // Fusion : collé au kart de devant, il n'aspire rien
     if (f.slipstreamCooldown > 0) {
       f.slipstreamCooldown = Math.max(0, f.slipstreamCooldown - dt);
       f.slipstreamCharge = 0;

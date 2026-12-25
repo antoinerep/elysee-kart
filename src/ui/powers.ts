@@ -236,6 +236,16 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
     action: t('item.trahison.act'),
     tirade: t('item.trahison.say'),
   },
+  fusion: {
+    key: 'fusion',
+    kind: 'item',
+    name: t('item.fusion'),
+    family: 'boost',
+    glyph: '∞',
+    effect: t('item.fusion.fx'),
+    action: t('item.fusion.act', { who: '…' }),
+    tirade: t('item.fusion.say'),
+  },
 };
 
 interface SigExtra {

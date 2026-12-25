@@ -21,6 +21,8 @@ export interface TollHost {
   /** Protections du kart (bouclier, intouchable…), consommées au besoin. */
   guard: ItemSystemApi['guardToll'];
   emit(id: number, result: number): void;
+  /** Kart accroché derrière un autre (Fusion) : l'attelage passe une seule fois, celui de devant paie. */
+  towed?(index: number): boolean;
 }
 
 /** Arrêt du kart arrosé ; `late` : temps (s) déjà écoulé chez l'hôte (invité en ligne). */
@@ -70,7 +72,7 @@ export class TollSystem {
   }
 
   private cross(i: number, k: Kart): void {
-    if (this.racers[i].finished || this.immune[i] > 0 || k.respawnTime > 0 || k.protectTime > 0 || k.untouchable || k.glideFlight) return;
+    if (this.racers[i].finished || this.immune[i] > 0 || k.respawnTime > 0 || k.protectTime > 0 || k.untouchable || k.glideFlight || this.host.towed?.(i)) return;
     if (this.host.pay(i, T.TOLL_PRICE)) {
       this.free[i] = 0;
       this.immune[i] = T.TOLL_IMMUNITY_TIME;

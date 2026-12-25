@@ -76,6 +76,8 @@ export interface HazardView {
   readonly revolutionTargets?: (index: number) => number;
   /** Coup d'État (`coup.ts`) : étape, qui, contre qui, secondes avant l'échange (0 = il attend), noir à l'écran d'un joueur. */
   readonly coup?: HazardCoup;
+  /** Kart auquel le n° `index` s'accrocherait maintenant (Fusion), ou −1. */
+  readonly fusionTarget?: (index: number) => number;
 }
 
 /** État de la Valise ou de la cage du kart n° `index` (0 = rien). */

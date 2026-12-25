@@ -1495,6 +1495,7 @@ export class Game {
       relais: relais ? { partnerId: o.characterId2 ?? '', crew: duo } : undefined,
       conjugaison: conj,
       noGamble: o.tutorial,
+      fusion: true,
       fallMode: o.fall,
       timeTrial: tt !== null,
     };

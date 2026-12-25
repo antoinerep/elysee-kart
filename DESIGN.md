@@ -587,7 +587,7 @@ Règle d'écriture : verbe ou effet concret, chiffre seulement s'il aide (durée
 
 ---
 
-## 5. Objets communs (18)
+## 5. Objets communs (19)
 
 Boîtes à objets en rangées de 4 à 5 ; respawn en 2,0 s ; roulette de 1,2 s (un appui l'accélère).
 v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus de cadeaux différents », « pictos plus clairs ») : 6 objets ajoutés, tirage selon le rang **et** l'écart au leader, pictogrammes refaits.
@@ -612,6 +612,7 @@ v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus
 | **Révolution** *(très rare, 5e à 8e)* | Offensif zone | Le premier tiers de la course (3 sur 8), sauf le lanceur : annonce de 1,2 s, puis 3 s dans la cage dorée (§5.6) |
 | **Coup d'État** *(très rare, dernier seulement)* | Offensif zone | Annonce de 2 s, puis le lanceur et le premier échangent leurs places ; l'ancien premier reçoit une Fusée Remontada (§5.7) |
 | **Veste Retournée** *(Coalitions, humains seulement)* | Défense | Le joueur rejoint l'autre camp, un bot d'en face prend sa place ; boost de 1,2 s ×1,35 (§5.8) |
+| **Fusion** *(très rare, 4e à 8e, hors ligne)* | Boost | Le kart s'accroche 8 s à celui classé juste devant : vitesse ×1,15, l'un dirige, l'autre drifte, une boîte donne un objet à chacun (§5.9) |
 | **Bouclier Européen** | Défense | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
 | **Langue de Bois** *(v0.7)* | Défense | Anneau de planches 8 s : **renvoie** le 1er projectile à son lanceur (il devient un Téléguidé verrouillé), ou absorbe un piège / un ralentissement (Référendum, Grève). Pas la Censure |
 
@@ -642,6 +643,7 @@ Une ligne par place (course à 8). « Faibles/défensifs » = Tract, Express, Bo
 | **Révolution** *(tirage à part, avant la table)* | 0 | 0 | 0 | 0 | 1,5 | 1,5 | 1,5 | 1,5 |
 | **Coup d'État** *(tirage à part, avant la Révolution)* | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
 | **Veste Retournée** *(Coalitions, tirage à part, après la Révolution, humains seulement)* | 0 | 6 | 6 | 6 | 6 | 6 | 6 | 6 |
+| **Fusion** *(tirage à part, après la Révolution, hors ligne)* | 0 | 0 | 0 | 0,4 | 0,4 | 0,4 | 0,4 | 0,4 |
 | **Forts** | 0 | 21 | 40 | 56 | **71** | **83** | **94** | **100** |
 
 Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.ts`) :
@@ -658,12 +660,12 @@ Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.t
 
 Langue de Bois : comme le Bouclier (tir en approche, sinon après 5 s, ×3 en tête) · Promesse : un rival colle derrière (< 20 m), sinon après 9 s (en tête : jusqu'à 18 s) · Triple Sondage : orbite tout de suite, puis un tir à chaque nouveau délai d'objet · Référendum : dès le 3e rang · Grève : dès le 2e rang · Remaniement : tout de suite, sauf en l'air ou déjà en boost.
 
-Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Révolution : dès que deux karts peuvent être mis en cage, sinon après 9 s pour un seul ; jamais tirée par un bot en 50cc ; en 150cc et Élysée, un bot visé lève son Bouclier ou sa Langue de Bois s'il en a un · Coup d'État : tout de suite, au sol ; en 50cc et 100cc, jamais tiré ni lancé contre un humain en tête · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s. · Veste Retournée : jamais tirée, jamais utilisée
+Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Révolution : dès que deux karts peuvent être mis en cage, sinon après 9 s pour un seul ; jamais tirée par un bot en 50cc ; en 150cc et Élysée, un bot visé lève son Bouclier ou sa Langue de Bois s'il en a un · Coup d'État : tout de suite, au sol ; en 50cc et 100cc, jamais tiré ni lancé contre un humain en tête · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s. · Veste Retournée : jamais tirée, jamais utilisée · Fusion : dès qu'un kart est à portée devant ; en 50cc, jamais avec un joueur
 
 ### 5.4 Pictogrammes (v0.7)
 
 `src/ui/itemIcons.ts` : SVG 48×48, une silhouette par objet remplie de la couleur de famille, contour sombre épais (3 px), détails blancs, **aucun texte**. Mêmes icônes dans le slot du HUD et la roulette, l'écran « Pouvoirs », la fiche « Nouvel objet » et les bandeaux. Planche : `docs/screenshots/item-icons.png`.
-Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur) · Révolution = cage à oiseaux dorée au-dessus d'un podium à l'envers, marqué 1 · Coup d'État = fauteuil doré entre deux flèches, une qui monte, une qui descend. · Veste Retournée = veste à deux faces, framboise ‹ et indigo ›, sous une flèche qui tourne
+Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur) · Révolution = cage à oiseaux dorée au-dessus d'un podium à l'envers, marqué 1 · Coup d'État = fauteuil doré entre deux flèches, une qui monte, une qui descend. · Veste Retournée = veste à deux faces, framboise ‹ et indigo ›, sous une flèche qui tourne · Fusion = deux karts reliés par un gros nœud
 
 ### 5.5 Grosse Valise et cage dorée (2026-12-24)
 
@@ -782,6 +784,33 @@ Coalitions seulement : le joueur rejoint l'autre camp et un **bot** d'en face pr
 **Modes** : Coalitions, à 1 ou 2 joueurs et en ligne. Jamais ailleurs, ni sur « Les Marches du pouvoir », ni dans la Tournée du facteur.
 
 **En ligne** : l'hôte seul tire et échange. L'événement `itemUse` porte le bot (`targetId`) et le nouveau camp (`team`). Un invité qui revient reçoit les camps du moment (message `camps`, ou le départ renvoyé après un rechargement) ; les résultats portent les camps finals. Un « stagiaire » au volant d'un absent garde l'objet et le camp, sans jamais s'en servir.
+
+### 5.9 Fusion (2026-12-25)
+
+Demande PO : « tu fusionnes ta liste avec le kart de devant ». Règles d'origine : `docs/objets-2.md` §7.1. Code : attelage `src/core/fusion.ts`, tirage et nœud `src/items/fusion.ts`, kart tiré `Kart.hookTo` / `towTo` / `unhook`. Constantes : `FUSION_*` dans `physics/tuning.ts`.
+
+| Règle | Valeur |
+|---|---|
+| Cible | Kart classé juste devant, à `FUSION_RANGE` = 40 m au plus, les deux au sol, sans cage, Fusée ni Étoile. Sinon « Personne à accrocher ! », objet gardé |
+| Attelage | Accroche en `FUSION_HOOK_TIME` = 0,8 s le long du trajet du kart de devant, puis `FUSION_TIME` = 8 s à `FUSION_GAP` = 2,2 m, vitesse ×`FUSION_SPEED_MULT` = 1,15 |
+| Deux joueurs | Celui de devant : volant, gaz, frein. Celui de derrière : drift et figures. « J1 dirige · J2 drifte » s'affiche en haut |
+| Un joueur et un bot | Le joueur a toutes les commandes, devant comme derrière. Deux bots : celui de devant |
+| En commun | Tout boost et mini-turbo ; une boîte donne un objet à chacun ; un bouclier couvre les deux ; ils sont alliés le temps de la Fusion |
+| Tirage | `FUSION_CHANCE_SUM` = 2 % partagés de la 4e place (sur 8) à la dernière : 0,4 % par boîte à 8 karts, 0,29 % à 12. 100 m depuis la boîte précédente |
+| Limites | Une par course ; jamais avant 30 s, ni à moins d'un demi-tour de la fin du premier ; en main à un quart de tour de la fin, elle devient un Coalition Boost |
+
+| Fin | Ce qui se passe |
+|---|---|
+| 8 s écoulées | Au sol et hors virage serré (`FUSION_END_MAX_TURN` = 0,7 rad/s), attente de `FUSION_END_WAIT` = 4 s au plus, jamais en l'air. Chacun reçoit un boost de 1 s ×1,3 |
+| Coup reçu (culbute ou glissade) | Le kart de devant le subit, l'autre est protégé `FUSION_HIT_GUARD` = 1,5 s. Un simple ralentissement (flaque, Grève) freine l'attelage sans le casser |
+| Replacement, chute | Les deux reviennent, l'un `FUSION_FALL_GAP` = 6 m derrière l'autre (avec une règle de chute : même drapeau, voies différentes, une seule chute comptée) |
+| Arrivée | Celui de devant finit, l'attelage se défait, l'autre franchit la ligne juste après |
+
+Après la séparation : pas de choc entre les deux pendant `FUSION_NO_BUMP_TIME` = 1,5 s, ni tant qu'ils se touchent (4 s au plus). Pendant la Fusion : ni cage, ni Coup d'État, ni Valise ; Fusée et Étoile sont armées et partent après.
+
+**Pas de triche** : seul le kart de devant est simulé ; l'autre reste entre les murs et passe lui-même ses portes, donc tours et classement se comptent comme d'habitude.
+
+**Modes** : course simple et Grand Prix, à 1 ou 2 joueurs. Jamais en ligne, en Coalitions, Relais, Bataille, Conjugaison, contre-la-montre, tutoriel, ni sur « Les Marches du pouvoir ».
 
 ### 5.1 Pièces « 1 € RF »
 
@@ -1462,6 +1491,7 @@ Un douanier inventé (uniforme bleu, casquette, grosse moustache, pistolet à ea
 | `TOLL_STEP_MAX` | 3 m | avance maximale par pas : au-delà, c'est un replacement, pas un passage |
 | `TOLL_DRUM_RADIUS` | 0,6 m | rayon du fût |
 
+- **Fusion** : un attelage passe comme un seul kart ; celui de devant paie ou se fait arroser, et l'attelage tient bon.
 - **Jamais deux fois de suite** : après un arrosage, immunité de 8 s, puis le passage suivant sans pièce est offert.
 - **Protections** : étoile, fusée et protection après une chute passent sans payer ; le bouclier absorbe le jet et se consomme.
 - **Bots** : même règle. À 90 m (`AI_TOLL_AHEAD`), un bot avec une pièce vise la voie payante, sans pièce le passage libre.

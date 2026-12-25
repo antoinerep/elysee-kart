@@ -119,11 +119,29 @@ export class FallDirector {
     this.lane[i] = this.freeLane(i, t);
     this.since[i] = 0;
     this.total[i] = kind === 'start' ? T.FALL_RETURN_TIME : T.FALL_FLAG_TIME;
+    this.drop(i, k, t);
+    this.last[i] = held || r.finished ? null : kind;
+    if (!r.finished) this.host.emit({ type: 'fall', racerId: r.id, fall: kind });
+  }
+
+  /** Dépose au paramètre `t`, dans la file choisie. */
+  private drop(i: number, k: Kart, t: number): void {
     const half = this.host.track.halfWidthAt?.(t) ?? this.host.track.roadHalfWidth;
     const edge = T.FALL_LANES[T.FALL_LANES.length - 1];
     k.setReturn(this.total[i], t, (T.FALL_LANES[this.lane[i]] * Math.min(edge, Math.max(0, half - T.FALL_LANE_MARGIN))) / edge);
-    this.last[i] = held || r.finished ? null : kind;
-    if (!r.finished) this.host.emit({ type: 'fall', racerId: r.id, fall: kind });
+  }
+
+  /** Fusion : le kart `i` revient avec `lead`, déjà en route vers sa dépose, dans une autre file. Ni chute comptée, ni objet ou pièce perdus. */
+  follow(i: number, lead: number): void {
+    const k = this.host.karts[i];
+    k.beginReturn(true);
+    this.away[i] = true;
+    this.dest[i] = this.dest[lead];
+    this.lane[i] = this.freeLane(i, this.dest[i]);
+    this.since[i] = 0;
+    this.total[i] = this.total[lead];
+    this.drop(i, k, this.dest[i]);
+    this.last[i] = null;
   }
 
   private kindFor(i: number, k: Kart): FallReturn {

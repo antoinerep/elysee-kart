@@ -34,6 +34,10 @@ export interface CollidableKart {
   /** Route étroite : part de la poussée latérale qui reste (1 = normale), mesurée par rapport au sens de la piste. */
   readonly bumpLateralMult?: number;
   readonly trackTangent?: { x: number; z: number };
+  /** Fusion : tiré par un autre kart, qui prend les chocs pour deux. */
+  readonly towed?: boolean;
+  /** Fusion finie depuis peu : aucun choc avec ce kart. */
+  readonly mate?: unknown;
 }
 
 /** Route étroite : rend une part de la poussée latérale reçue depuis la vitesse (vx, vz) d'avant le choc. */
@@ -56,10 +60,10 @@ export function resolveKartCollisions(karts: readonly CollidableKart[]): number 
   let contacts = 0;
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i];
-    if (a.respawnTime > 0 || (a.protectTime ?? 0) > 0) continue;
+    if (a.respawnTime > 0 || (a.protectTime ?? 0) > 0 || a.towed) continue;
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
-      if (b.respawnTime > 0 || (b.protectTime ?? 0) > 0 || a.untouchable || b.untouchable || a.aloft || b.aloft) continue;
+      if (b.respawnTime > 0 || (b.protectTime ?? 0) > 0 || a.untouchable || b.untouchable || a.aloft || b.aloft || b.towed || a.mate === b) continue;
       const dx = b.position.x - a.position.x;
       const dz = b.position.z - a.position.z;
       const d2 = dx * dx + dz * dz;
@@ -164,7 +168,7 @@ export function resolveObstacleCollisions(karts: readonly CollidableKart[], obst
   let contacts = 0;
   for (let i = 0; i < karts.length; i++) {
     const k = karts[i];
-    if (k.respawnTime > 0 || (k.protectTime ?? 0) > 0 || (k.rocketTime ?? 0) > 0 || k.cageSafe) continue;
+    if (k.respawnTime > 0 || (k.protectTime ?? 0) > 0 || (k.rocketTime ?? 0) > 0 || k.cageSafe || k.towed) continue;
     for (let j = 0; j < obstacles.length; j++) {
       const o = obstacles[j];
       const rr = o.radius + T.KART_COLLISION_RADIUS;

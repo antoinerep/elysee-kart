@@ -26,9 +26,11 @@ export function otherTeam(t: TeamId): TeamId {
   return t === 'gauche' ? 'droite' : 'gauche';
 }
 
-/** Deux karts différents du même camp. Aucune allocation : appelé dans la boucle chaude. */
-export function allied(a: { readonly team?: TeamId } | null | undefined, b: { readonly team?: TeamId } | null | undefined): boolean {
-  return !!a && !!b && a !== b && a.team !== undefined && a.team === b.team;
+type Side = { readonly team?: TeamId; readonly id?: number; readonly fused?: number } | null | undefined;
+
+/** Deux karts différents du même camp, ou accrochés l'un à l'autre (Fusion). Aucune allocation : appelé dans la boucle chaude. */
+export function allied(a: Side, b: Side): boolean {
+  return !!a && !!b && a !== b && ((a.team !== undefined && a.team === b.team) || (a.fused !== undefined && a.fused === b.id));
 }
 
 /** Même test à partir des ids de course (−1 ou inconnu : jamais allié). */

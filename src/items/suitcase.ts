@@ -156,6 +156,7 @@ export class SuitcaseSystem {
   canCage(index: number): boolean {
     const r = this.ctx.racers[index];
     const f = this.fx[index];
+    if (r?.fused !== undefined) return false; // Fusion : jamais de cage
     return !!r && !!f && !r.finished && f.cooldown <= 0 && !this.safe(r) && f.phase === 'idle' && !!r.kart.startCage;
   }
 

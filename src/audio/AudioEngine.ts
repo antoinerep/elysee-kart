@@ -48,7 +48,7 @@ import { Music } from './Music';
 import { SilentGate } from './SilentGate';
 import { OrchestraAudio, type OrchestraFrame } from './orchestra/orchestraAudio';
 import { POWER_SOUNDS } from './powerSfx';
-import { COUP_REFUSED, TRAHISON_REFUSED, REVOLUTION_REFUSED, VALISE_ARMED, VALISE_REFUSED } from '../items/itemTuning';
+import { COUP_REFUSED, FUSION_REFUSED, FUSION_WAIT, TRAHISON_REFUSED, REVOLUTION_REFUSED, VALISE_ARMED, VALISE_REFUSED } from '../items/itemTuning';
 import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
 import { driftToneFrequency, reverbImpulse, softClipCurve } from './sfxMath';
 import { isThemeId, themeForTrack, type JingleId, type ThemeId } from './themes';
@@ -771,7 +771,7 @@ export class AudioEngine {
         break;
       case 'boost':
         if (e.racerId === me && e.power === 'valise') S.jackpot(t);
-        else if (e.racerId === me && e.label !== VALISE_REFUSED && e.label !== VALISE_ARMED && e.label !== REVOLUTION_REFUSED && e.label !== COUP_REFUSED && e.label !== TRAHISON_REFUSED) S.boost(t);
+        else if (e.racerId === me && e.label !== VALISE_REFUSED && e.label !== VALISE_ARMED && e.label !== REVOLUTION_REFUSED && e.label !== COUP_REFUSED && e.label !== TRAHISON_REFUSED && e.label !== FUSION_REFUSED && e.label !== FUSION_WAIT) S.boost(t);
         break;
       case 'cage':
         if (e.racerId === me && e.count === 2) S.cageWarn(t);
