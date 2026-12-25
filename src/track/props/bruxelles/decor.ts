@@ -15,6 +15,7 @@ import { treeRound } from '../common/trees';
 import { PropKit } from '../londres/kit';
 import { bench, flowerBed, stall } from '../londres/street';
 import { makeInstanced } from '../rome/instanced';
+import { stageFleurs, type FleursStage } from './fleurs';
 import { BXP, placeY } from './kit';
 import { BXL } from './layout';
 import { atomium, carillon, cinquantenaire, kingHouse, mannekenPis, palaisJustice, placeRoyaleChurch, townHall } from './monuments';
@@ -29,6 +30,8 @@ export interface BruxellesDecorInput {
   corridor: { x: number; z0: number; z1: number; half: number };
   /** Abscisses de la montée du Mont des Arts. */
   mont: [number, number];
+  /** Variante « Tapis de fleurs ». */
+  fleurs?: boolean;
 }
 
 export interface BruxellesDecor {
@@ -37,6 +40,8 @@ export interface BruxellesDecor {
   /** Galerie couverte : étendue z de la verrière. */
   gallery: { z0: number; z1: number; roofY: number };
   ville: BxlVille;
+  /** Places du spectacle, variante « Tapis de fleurs » seulement. */
+  fleurs?: FleursStage;
   stats: { houses: number; blocks: number; trees: number; lamps: number; flags: number; people: number };
 }
 
@@ -52,7 +57,8 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   const W = track.wallHalfWidth;
   const rand = mulberry32(1958);
   const k = new PropKit();
-  const ville = new BxlVille(track, k, rand);
+  const party = input.fleurs === true;
+  const ville = new BxlVille(track, k, rand, party);
   const { skin } = ville;
   const v = new THREE.Vector3();
   const sAt = (x: number, z: number): number => spline.project(v.set(x, 0, z)).t * L;
@@ -97,7 +103,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   cinquantenaire(k, placeY(BXL.cinqX, 0, BXL.cinqZ, 0), 1);
   for (const s of [-1, 1]) ville.reserve(rect(BXL.cinqX + s * 47 - 31, BXL.cinqZ - 5, BXL.cinqX + s * 47 + 31, BXL.cinqZ + 5));
   const [ax, az] = BXL.atomium;
-  const at = atomium(k, placeY(ax, input.groundY, az, 0.4));
+  const at = atomium(k, placeY(ax, input.groundY, az, 0.4), party);
   ville.reserveDisk(ax, az, 9);
 
   // =====================================================================================
@@ -159,18 +165,22 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   // =====================================================================================
   // Grand-Place : tapis de fleurs, étals, mâts
   // =====================================================================================
-  skin.floor(-36, -24, -20, 4, G + 0.09, 'tapis');
-  ville.reserve(rect(-36.5, -20.5, -23.5, 4.5));
-  for (const [z, tone] of [[-46, 0xf2c94c], [-40, 0xd2232a], [18, 0x2f8a8a], [24, 0xe8588a], [30, 0xf2c94c]] as const) {
-    stall(k, placeY(31, G, z, -PI / 2), tone, rand);
-    ville.reserveDisk(31, z, 2.6);
-  }
-  for (const [z, cell] of [[-30, 'drapeauBE'], [-10, 'drapeauUE'], [10, 'drapeauBE'], [30, 'drapeauUE']] as const)
-    for (const s of [-1, 1]) {
-      mast(k, skin, placeY(s * 17.5, G, z, s > 0 ? 0 : PI), 9, cell);
-      ville.reserveDisk(s * 17.5, z, 0.7);
-      flags++;
+  let fleurs: FleursStage | undefined;
+  if (party) for (const s of [-1, 1]) ville.reserve(rect(s * 12.5, -63, s * 39, 47)); // tout est placé par `fleurs.ts`
+  else {
+    skin.floor(-36, -24, -20, 4, G + 0.09, 'tapis');
+    ville.reserve(rect(-36.5, -20.5, -23.5, 4.5));
+    for (const [z, tone] of [[-46, 0xf2c94c], [-40, 0xd2232a], [18, 0x2f8a8a], [24, 0xe8588a], [30, 0xf2c94c]] as const) {
+      stall(k, placeY(31, G, z, -PI / 2), tone, rand);
+      ville.reserveDisk(31, z, 2.6);
     }
+    for (const [z, cell] of [[-30, 'drapeauBE'], [-10, 'drapeauUE'], [10, 'drapeauBE'], [30, 'drapeauUE']] as const)
+      for (const s of [-1, 1]) {
+        mast(k, skin, placeY(s * 17.5, G, z, s > 0 ? 0 : PI), 9, cell);
+        ville.reserveDisk(s * 17.5, z, 0.7);
+        flags++;
+      }
+  }
 
   // =====================================================================================
   // Mont des Arts : terrasses, bassins, haies, tram
@@ -320,7 +330,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   // =====================================================================================
   // Rue : baraques, gaufres, fontaine, réverbères, bacs, bancs
   // =====================================================================================
-  mannekenPis(k, placeY(mx, G, mz - 3, 0));
+  if (!party) mannekenPis(k, placeY(mx, G, mz - 3, 0));
   const stand = (s: number, lat: number, r: number, build: (m: THREE.Matrix4) => void): void => {
     const [x, z] = ville.at(s, lat);
     build(ville.frame(s, lat));
@@ -331,8 +341,10 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   const ki = (m: THREE.Matrix4): void => kiosk(k, m);
   stand(sAt(238, 149), -(W + 7), 4.4, fr);
   stand(sAt(268, 96), -(W + 7), 3, ga);
-  stand(sAt(-1, 20), W + 12, 4.4, fr);
-  stand(sAt(0, -22), -(W + 6), 2.6, ga);
+  if (!party) {
+    stand(sAt(-1, 20), W + 12, 4.4, fr);
+    stand(sAt(0, -22), -(W + 6), 2.6, ga);
+  }
   stand(sAt(BXL.cinqX, -78), W + 7, 4.4, fr);
   stand(sAt(BXL.cinqX, -122), -(W + 7), 2.6, ga);
   stand(sAt(BXL.cinqX, 14), -(W + 8), 2.6, ki);
@@ -380,7 +392,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
   furnish(sAt(208, st), sAt(52, 152), 7, W + 2.2);
   for (const [x, z] of [[186, st], [156, st], [126, 147], [70, 151]]) ville.bunting(sAt(x, z));
   for (const [x, z] of [[62, -143], [62, -198], [0, 76]]) ville.bunting(sAt(x, z));
-  for (const [x, z] of [[-20, -30], [24, -4], [-19, 36], [22, 38]]) addPigeons(k.batch, rand, x, G, z, 8, 2.4);
+  if (!party) for (const [x, z] of [[-20, -30], [24, -4], [-19, 36], [22, 38]]) addPigeons(k.batch, rand, x, G, z, 8, 2.4);
   addPigeons(k.batch, rand, ax - 20, G, az - 26, 9, 3);
 
   // =====================================================================================
@@ -441,6 +453,8 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
     ville.queue('centre', qx, qz, -0.95, -0.3, 6);
   }
 
+  if (party) fleurs = stageFleurs(k, ville, W, at);
+
   // =====================================================================================
   // Assemblage
   // =====================================================================================
@@ -485,6 +499,7 @@ export function buildBruxellesDecor(input: BruxellesDecorInput): BruxellesDecor 
     atomium: { centers: at.centers, radius: at.radius, top: at.top },
     gallery: gal,
     ville,
+    fleurs,
     stats: { houses: ville.maisons.length, blocks, trees, lamps, flags, people },
   };
 }

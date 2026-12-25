@@ -531,6 +531,7 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | stadtpark:oldtimer | 7,9 | 63 | 189 | 7,8 | 6 |
 | marseille:sardine (25/12) | 9,1 | 46 | 167 | 15,4 | 6 |
 | rome:antique (25/12) | 9,5 | 83 | 219 | 14,0 | 7 |
+| bruxelles:fleurs (25/12) | 10,5 | 64 | 183 | 16,8 | 7 |
 
 **Quand le test échoue** : le message nomme la carte, la mesure, l'excès et les trois maillages les plus lourds.
 1. Mémoire : `lightenMeshes` / `compactMesh` (`props/common/compact.ts`), géométries partagées, `InstancedMesh`.

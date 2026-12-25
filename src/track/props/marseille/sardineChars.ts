@@ -319,8 +319,8 @@ export class SardineFigures {
     this.mat = mat;
   }
 
-  /** Un lot ; les `first` premiers restent toujours dessinés (équipe de la corde, pêcheur fier). */
-  build(name: string, list: readonly Person[], first = 0): THREE.InstancedMesh {
+  /** Un lot ; les `first` premiers restent toujours dessinés (équipe de la corde, pêcheur fier). `finest` : détail le plus fin permis (1 = moyen, pour un lot toujours loin des karts). */
+  build(name: string, list: readonly Person[], first = 0, finest = 0): THREE.InstancedMesh {
     const g = new THREE.BufferGeometry();
     for (const k of Object.keys(this.base.attributes)) g.setAttribute(k, this.base.getAttribute(k));
     const ranges = this.base.userData.ranges as readonly Range[];
@@ -355,7 +355,7 @@ export class SardineFigures {
       const d = Math.hypot(e[12] - ball.center.x * mesh.matrixWorld.elements[0], e[14] - ball.center.z) - ball.radius;
       const steps = high ? LOD.high : LOD.low;
       mesh.count = d > steps[2] ? 0 : high ? n : few;
-      const r = ranges[d < steps[0] ? 0 : d < steps[1] ? 1 : 2];
+      const r = ranges[Math.max(finest, d < steps[0] ? 0 : d < steps[1] ? 1 : 2)];
       g.setDrawRange(r[0], r[1]);
     };
     mesh.onBeforeShadow = () => {

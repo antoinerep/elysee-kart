@@ -44,6 +44,8 @@ const EXCEPTIONS: Readonly<Record<string, Partial<Limits>>> = {
   'stadtpark:oldtimer': { triangles: 210_000 },
   // Rome antique : temples, cirque, ola et passants en toge à la place des passants d'aujourd'hui : 219 k
   'rome:antique': { triangles: 240_000 },
+  // tapis de fleurs : balcons pleins, géants, massifs et guirlandes sur une place déjà dense (137 k sans fête) : 183 k
+  'bruxelles:fleurs': { triangles: 205_000 },
   // Fête des Lumières : second atlas de façades, fenêtres allumées : 28 Mo de textures
   'lyon:night': { textures: 31.5 },
   // fête du port : atlas des manèges et des enseignes en plus de la ville : 23,8 Mo de textures

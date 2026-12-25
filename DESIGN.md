@@ -931,6 +931,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `oldtimer` (Course d'anciennes) | Hambourg Parc Planétarium | Tracé et physique inchangés. Rassemblement de véhicules d'autrefois, ambiance années 1950 : bottes de paille, fanions, arche peinte à la main, paddock au Linnering, grande horloge et tableau d'affichage au planétarium, marché de pièces et jazz sur la pelouse, une famille qui pousse sa voiture sans avancer. Fumigènes et drapeaux au dernier tour. Purement visuel. Détail en §7.0.0 nonies | — |
 | `sardine` (La sardine a bouché le port) | Marseille | Tracé inchangé. D'après la galéjade marseillaise : une sardine de 70 m coincée entre les deux quais de la passe, dont l'œil suit le premier de la course ; pointus bloqués, corde, perches, remorqueur et grue à hameçon ; criée, tablées, pétanque et une foule qui exagère sa taille avec les bras ; au dernier tour, elle se dégage à moitié. Purement visuel. Détail en §7.0.0 decies | — |
 | `antique` (Rome antique) | Rome | Tracé et physique inchangés. Rome des toges, en couleurs : Colisée neuf sous ses voiles, temples peints, aqueduc, cirque et course de chars, ola, tortue de légionnaires, sénateurs qui votent du pouce ; pétales et trompettes au dernier tour. Musique : celle de Rome. §7.0.0 undecies |
+| `fleurs` (Tapis de fleurs) | Bruxelles | Tracé inchangé. D'après la tradition d'août sur la Grand-Place : tapis géant des deux côtés de la chaussée, qui continue à plat sur les pavés ; balcons pleins, guirlandes, montgolfières et arrosoirs géants ; géants d'osier inventés, fanfare, porteurs et jardiniers ; petite fontaine costumée en abeille ; Atomium en boules de fleurs. Au dernier tour, pétales, fontaines colorées et géants qui saluent. Purement visuel. Détail en §7.0.0 duodecies | — |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1150,6 +1151,28 @@ Code : `src/track/props/rome/antique*.ts`. La ville d'aujourd'hui laisse la plac
 | En ligne, pause | tout dépend du temps de course et de l'avancement du meneur (`TrackData.updateShow`) ; les obstacles suivent la simulation, comme au circuit normal | Même image pour tous, tout s'arrête en pause |
 | Qualité basse, mode Fluide | 40 % de la foule ; le mode Fluide retire foule, étendards et pétales, puis chars, tortue et sénateurs, jamais les obstacles | Fluidité sur téléphone |
 | Mouvements réduits | gestes à 35 %, pluie allégée | Accessibilité |
+
+#### 7.0.0 duodecies Le tapis de fleurs de Bruxelles
+
+Code : `src/track/props/bruxelles/fleurs*.ts`. Le tapis de fleurs de la Grand-Place est une vraie tradition du mois d'août ; le motif du jeu (marguerite à seize pétales, abeilles jardinières), les géants et les costumes sont inventés. Dans la variante, ni bière ni drapeau : les réclames et enseignes concernées sont remplacées, les drapeaux deviennent des bannières à rosace.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Tapis | `CARPET` : 60 × 84 m ; bandes inclinées de 12° vers la piste | Se lit depuis un kart, par-dessus le muret |
+| Sur la chaussée | même motif à plat, opacité 70 % (`ROAD_ALPHA`) ; bordures et damier de départ dégagés | Aucun effet de jeu, route lisible |
+| Fleurs | un quart de motif peint (512 px), corolles dessinées par le shader, effacées au loin | Aucune géométrie par fleur |
+| Marge | `KEEP_OUT` 1 m, trajet, bras et outil compris (`TOOL_REACH`) | Personne à portée d'un kart ; le code refuse toute autre place |
+| Guirlandes | point le plus bas à plus de 8,2 m (`OVER_ROAD`) | Ne gênent pas un saut |
+| Géants d'osier | dix, trois coiffes (tulipe, tournesol, pot) | Dansent sur la promenade, derrière le tapis |
+| Arrosoirs suspendus | quatre, cycle de 9 s (`POUR`) | Arrosent le tapis, jamais la chaussée |
+| Gag du jardinier | un kart passe à moins de 5 m : la fleur perd ses pétales ; pot vidé à 1,2 s, replantée à 1,9 s, éclose à 3 s (`GAG`) | Recommence sans fin ; un peloton compte pour un passage |
+| Petite fontaine | l'enfant porte un costume d'abeille intégral et tient un arrosoir | Clin d'œil pudique |
+| Pétales | 170 en temps normal, 980 au plus au dernier tour ; ils rétrécissent à moins de 8 m de la caméra ; petites volées derrière les karts sur le tapis | Ne cachent jamais la route |
+| Dernier tour | quand le premier l'entame : pétales, six fontaines colorées, géants qui saluent, foule qui saute | Signal de fin |
+| En ligne, pause | tout dépend du temps de course (`updateShow`, `updateCrowd`) | Tout se fige en pause |
+| Qualité basse, mode Fluide | 40 % de la foule, 45 % de l'eau ; le mode Fluide retire foule, eau, pétales, abeilles et montgolfières, puis géants, outils et arrosoirs ; tapis, massifs et jardinier restent | Fluidité |
+| Mouvements réduits | danses et balancements à 30 %, pétales à 35 % | Accessibilité |
+| Musique | celle de Bruxelles | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 

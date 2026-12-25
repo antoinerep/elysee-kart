@@ -59,7 +59,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number; 
 
 describe('circuit de Bruxelles — Rallye de la Grand-Place', () => {
   it('meta conforme et circuit inscrit au registre (Normal + Miroir)', () => {
-    expect(meta).toEqual({ id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' });
+    expect(meta).toEqual({ id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7', variants: ['fleurs'] });
     const entry = getTrackEntry('bruxelles');
     expect(entry?.create).toBeTruthy();
     const mirrored = entry?.create?.({ variant: 'mirror' });
