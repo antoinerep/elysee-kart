@@ -225,6 +225,27 @@ export class Reconciler {
     this.cvz += c.vz;
   }
 
+  /** Toute la correction en attente, d'un coup (écart qui ne se referme pas). */
+  takeAll(out: Correction): void {
+    Object.assign(out, this.pending);
+    this.count(out);
+    this.settle();
+    this.correcting = false;
+    this.snaps++;
+  }
+
+  /** Plus aucun état commun avec l'hôte : son état est adopté (décalages depuis l'état actuel) et l'historique repart de là. */
+  adopt(x: number, y: number, z: number, yaw: number, vx: number, vz: number, out: Correction): void {
+    this.reset();
+    out.x = x;
+    out.y = y;
+    out.z = z;
+    out.yaw = wrap(yaw);
+    out.vx = vx;
+    out.vz = vz;
+    this.snaps++;
+  }
+
   /** Part de la correction lissée à appliquer pendant `dt` ; écrite dans `out` et comptée comme appliquée. */
   step(dt: number, out: Correction): void {
     const k = Math.min(1, dt / this.smoothTime);

@@ -581,7 +581,9 @@ export class Game {
     this.replay.photo.onExit = () => this.closePhoto();
     this.replay.photo.onHudChange = (hidden) => this.replay.overlay.hideHud(hidden ? 'all' : 'overlays');
 
-    this.audio = new AudioEngine({ playerId: 0 });
+    // Navigateur piloté (tests e2e) : jamais la synthèse vocale du système. Sur Mac, elle bloque jusqu'à 15 s le processus
+    // principal de Chrome (messages entre onglets et commandes de Playwright compris), et l'option de Chrome qui la coupait n'agit plus.
+    this.audio = new AudioEngine({ playerId: 0, voice: navigator.webdriver ? { speech: null, makeUtterance: null } : undefined });
     this.audio.autoUnlock(window);
     this.audioSettings = new AudioSettings(hudRoot, this.audio);
     this.audioSettings.onUiSound = (kind) => this.sfx(kind);

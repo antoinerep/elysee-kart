@@ -28,6 +28,7 @@ import {
   NET_BOOST_CUT_GRACE,
   NET_GLIDE_DIST,
   NET_BUMP_MOVE_MAX,
+  NET_DIVERGE_TIME,
   NET_GLIDE_TIME_QUANT,
   NET_IDLE_LIMIT,
   NET_IDLE_PROGRESS,
@@ -70,6 +71,8 @@ import {
   NET_NEAR_FULL,
   NET_NEAR_TIME,
   NET_RELAY_LEAD_MAX,
+  NET_RELAY_SILENT_COAST,
+  NET_SILENT_COAST,
   NET_RELAY_QUEUE_EASE,
   KART_BUMP_MIN_SPEED,
   KART_COLLISION_RADIUS,
@@ -116,7 +119,7 @@ import {
   type Snapshot,
 } from './protocol';
 import { AdaptiveClock, JitterClock, PoseBlend, type PoseSample } from './interp';
-import { Reconciler, createCorrection, type Correction } from './reconcile';
+import { Reconciler, createCorrection, type Correction, type ReconcileResult } from './reconcile';
 import { HazardView } from './HazardView';
 import { localPermutation } from './seats';
 import { FreezeClock } from './pause';
@@ -653,6 +656,8 @@ export class HostRaceDriver implements NetRaceDriver {
       this.debug.inputResyncs = (this.debug.inputResyncs ?? 0) + 1;
       return;
     }
+    // Plus rien ne lui parvient : une coupure ne dit rien de l'avance à prendre (l'invité accélérerait pour rien).
+    if (!heard && rh.behind > Math.max(NET_INPUT_RESYNC, (2 * gap) / 1000)) return;
     rh.lead[Math.min(LEAD_BINS - 1, Math.max(0, left + LEAD_BASE))]++;
     rh.leadSum += left;
     rh.spare = Math.min(rh.spare, left);
@@ -949,6 +954,10 @@ export class ClientRaceDriver implements NetRaceDriver {
   private readonly inject: (e: GameEvent) => void;
   private readonly hazards: HazardView;
   private steps = 0;
+  /** Pas auquel le dernier instantané est arrivé (-1 = aucun). */
+  private heardAt = -1;
+  /** Par kart local : pas depuis lequel l'écart avec l'hôte reste trop grand ou inconnu (-1 = tout va bien). */
+  private readonly apart: number[] = [];
   private tick = 0;
   private lastSnapTick = -1;
   private lastCountdownShown = 99;
@@ -989,6 +998,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       rec.canGlide = () => this.canGlide(s);
       this.reconcilers.push(rec);
       this.reset.push(-Infinity);
+      this.apart.push(-1);
       this.latch.push({ spinout: 0, slip: 0, boost: 0, slow: 0, cutUntil: -1 });
       this.power.push({ press: false, rocketAt: -1, starAt: -1, rocketEnd: -1, hostRocket: false, hostStar: false });
       this.pendingTrick.push(false);
@@ -1013,6 +1023,11 @@ export class ClientRaceDriver implements NetRaceDriver {
 
   get rate(): number {
     return this.leadShift > 0 ? 1 + NET_LEAD_RATE : this.leadShift < 0 ? 1 - NET_LEAD_RATE : 1;
+  }
+
+  /** Plus aucun instantané depuis trop longtemps : liaison coupée ou page de l'hôte figée. */
+  get silent(): boolean {
+    return this.heardAt >= 0 && this.race.ctx.phase === 'racing' && (this.steps - this.heardAt) * FIXED_DT > (this.relayed ? NET_RELAY_SILENT_COAST : NET_SILENT_COAST);
   }
 
   /** Id global du joueur local J1 (compatibilité). */
@@ -1091,6 +1106,8 @@ export class ClientRaceDriver implements NetRaceDriver {
       if (ctx.raceTime >= 0) this.go();
     }
     const racing = ctx.phase !== 'countdown';
+    // Sans nouvelles, chacun roulerait de son côté : l'hôte, privé des commandes, laisse ce kart sans gaz ; ici aussi.
+    const drive = racing && !this.silent;
 
     // Prédiction des karts locaux (sauf arrivés : l'autopilote de l'hôte les conduit → interpolés comme les autres).
     for (let s = 0; s < L; s++) {
@@ -1103,7 +1120,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       this.predicted[s] = pred;
       if (!pred) continue;
       const k = race.karts[s];
-      k.step(dt, racing ? tickInput : NEUTRAL);
+      k.step(dt, drive ? tickInput : NEUTRAL);
       this.reconcilers[s].step(dt, _corr);
       k.position.x += _corr.x;
       k.position.y += _corr.y;
@@ -1388,6 +1405,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     const tmp = _tmpSnap(s.karts.length);
     if (tmp.tick <= this.lastSnapTick) return;
     this.lastSnapTick = tmp.tick;
+    this.heardAt = this.steps;
     copySnapshot(s, tmp);
     this.haveSnapshot = true;
     this.debug.snapshotsReceived++;
@@ -1449,6 +1467,18 @@ export class ClientRaceDriver implements NetRaceDriver {
     return Math.abs(u - Math.round(u)) * track.length <= d * SLIPSTREAM_TRACK_RATIO + SLIPSTREAM_TRACK_SLACK;
   }
 
+  /** Garde-fou : cet écart, trop grand ou impossible à mesurer, dure-t-il depuis NET_DIVERGE_TIME ? */
+  private diverges(l: number, res: ReconcileResult): boolean {
+    const far = this.predicted[l] && res !== 'snap' && (res === 'unknown' || this.reconcilers[l].lastError > this.reconcilers[l].snapDist);
+    if (!far) this.apart[l] = -1;
+    else if (this.apart[l] < 0) this.apart[l] = this.steps;
+    else if ((this.steps - this.apart[l]) * FIXED_DT > NET_DIVERGE_TIME) {
+      this.apart[l] = -1;
+      return true;
+    }
+    return false;
+  }
+
   /** Réconcilie le kart local `l` (ack par pair, commun aux karts du poste). Renvoie l'écart mesuré (m). */
   private reconcileLocal(l: number): number {
     const s = this.snap.karts[this.mine[l]];
@@ -1456,7 +1486,12 @@ export class ClientRaceDriver implements NetRaceDriver {
     const k = this.race.karts[l];
     const rec = this.reconcilers[l];
     if (k.respawnTime > 0 || k.glideFlight || (s.flags & (F_RESPAWN | F_GLIDE_FLIGHT)) !== 0) this.reset[l] = this.tick;
-    const res = rec.onAuthoritative(this.snap.ack, s.x, s.y, s.z, s.yaw, _corr, s.vx, s.vz);
+    let res = rec.onAuthoritative(this.snap.ack, s.x, s.y, s.z, s.yaw, _corr, s.vx, s.vz);
+    if (this.diverges(l, res)) {
+      if (res === 'unknown') rec.adopt(s.x - k.position.x, s.y - k.position.y, s.z - k.position.z, s.yaw - k.yaw, s.vx - k.velocity.x, s.vz - k.velocity.z, _corr);
+      else rec.takeAll(_corr);
+      res = 'snap';
+    }
     if (res === 'snap') {
       if (this.coup && rec.lastError > NET_GLIDE_DIST) k.swapCount++; // l'instantané a devancé le message : la caméra se recale déjà
       k.position.x += _corr.x;
