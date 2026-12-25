@@ -151,23 +151,20 @@ function parking(t: Town): void {
       if (!t.free(x, z, 9.6, 8)) continue;
       t.cars.push({ x, z, yaw: A.yaw + Math.PI / 2 + yaw, color: CARS[Math.floor(t.rand() * CARS.length)] });
     }
-  // côté ouest : grille noire et haie, ouvertes devant l'allée du raccourci ; arbres, long bâtiment bas
+  // côté ouest : grille noire et haie, ouvertes devant l'allée du raccourci ; arbres (derrière : college.ts)
   const f = Face.on(m, A.at(-14, -53), A.at(142, -53), A.at(0, 0));
   const open = (u: number): boolean => t.toLane(...A.at(u - 14, -53)) < LANE.half + 1.4;
   for (let u = 0; u < 154; u += 2.6) {
     if (open(u) || open(u + 2.6) || open(u + 1.3)) continue;
-    railing(f.at(u), 2.6);
+    railing(f.at(u), 2.6, 1.7, 0x1f2226, true);
     f.block(u + 0.02, u + 2.58, 0, 1.3 + 0.12 * Math.sin(u), -1.5, -0.35, Math.floor(u / 7.8) % 2 ? 0x4f7a34 : 0x466e30, 'rough', true);
   }
-  t.flat([A.at(-40, -53), A.at(146, -53), A.at(146, -84), A.at(-40, -84)], -0.035, PAL.grass, t.mass);
   for (let k = 0; k < 9; k++) {
-    const [x, z] = A.at(4 + k * 16, -58.5);
+    const [x, z] = A.at(4 + k * 16, -55.6);
     if (t.free(x, z, 9, LANE.half + 2.6)) t.trees.push({ x, z, yaw: k, s: 1.05 + 0.2 * (k % 3) });
   }
-  const g = Face.on(m, A.at(-4, -67), A.at(56, -67), A.at(20, 0));
-  g.block(0, 60, 0, 7.2, -13, 0, 0xd9d5ca, 'none', true);
-  g.block(-0.2, 60.2, 7.2, 7.7, -13.2, 0.4, 0x6f7a84, 'none', true);
-  for (const y of [1, 4.3]) for (let k = 0; k < 14; k++) g.rect(1.4 + k * 4.1, 4.6 + k * 4.1, y, y + 1.9, 0.04, k % 5 ? PAL.glass : 0xb8623f);
+  // allée du collège : quelques voitures le long de l'aile est
+  for (const [k, u] of [2, 7.5, 13, 27, 46, 51.5].entries()) t.cars.push({ x: A.at(u, -64.4)[0], z: A.at(u, -64.4)[1], yaw: A.yaw + (k % 2) * Math.PI, color: CARS[k] });
   // bout sud : haie et arbres derrière le virage
   for (const [u, l] of [[-16, -40], [-18, -30], [-12, -51], [-20, -47], [-24, -38], [-26, -52], [-22, -58], [-15, -23]] as const) t.trees.push({ x: A.at(u, l)[0], z: A.at(u, l)[1], yaw: u, s: 1.15 });
   const s = Face.on(m, A.at(-6.5, -52), A.at(-6.5, -23), A.at(20, -40));

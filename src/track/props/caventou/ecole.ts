@@ -19,7 +19,7 @@ import { GiantPlane, Kites, paperConfetti, PaperPlanes, type KiteSpot } from './
 import { Face, Mass, PAL, UP } from './kit';
 import { LANE, WALL_HALF_WIDTH, type P2 } from './layout';
 import { plain } from './props';
-import { LAWN, STREET_LAT } from './school';
+import { LAWN, LEVELS, PARTS, STREET_LAT } from './school';
 import { TOWER } from './square';
 import { STREET, type Axis, type Town } from './town';
 
@@ -53,8 +53,6 @@ export interface EcoleInfo {
   ducklings: Ducklings;
   kites: Kites;
   giant: GiantPlane;
-  /** Aiguilles de l'horloge (rad, sens horaire depuis midi) : heures, minutes. */
-  clock: readonly [hour: number, minute: number];
 }
 
 /** Groupes de personnages : un maillage instancié chacun. */
@@ -175,38 +173,8 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
   const sideOf = (q: P2): 1 | -1 => (sp.project(V(q[0], 0, q[1])).lateral > 0 ? 1 : -1);
 
   // =============================================================== 1. L'école
-  /** Aiguilles à 16 h 30. */
-  const clock = [((4 + 30 / 60) / 12) * 2 * Math.PI, Math.PI] as const;
   {
-    const white = 0xf1efe8;
     const cream = 0xf3e6cc;
-    // --- tour de l'horloge, sur l'aile nord, visible de toute la rue
-    const c = [S.at(118.4, 15.4), S.at(122, 15.4), S.at(122, 19), S.at(118.4, 19)];
-    const mid = S.at(120.2, 17.2);
-    const roof = 5;
-    const eaves = roof + 6.2;
-    t.prism(c, roof - 0.2, eaves, white);
-    c.forEach((a, i) => {
-      const b = c[(i + 1) % 4];
-      const out: P2 = [a[0] + b[0] - mid[0], a[1] + b[1] - mid[1]];
-      const f = Face.on(m, a, b, out);
-      const w = 3.6;
-      f.block(-0.2, w + 0.2, eaves - 0.3, eaves + 0.1, -0.1, 0.25, cream);
-      f.block(-0.12, w + 0.12, roof - 0.1, roof + 0.25, 0, 0.15, cream);
-      m.poly([f.p(-0.25, eaves + 0.1, 0.25), f.p(w + 0.25, eaves + 0.1, 0.25), V(mid[0], eaves + 2.7, mid[1])], 0x23a79c, f.n.clone().add(UP), 'none');
-      // cadran : u vers la droite de celui qui regarde
-      const dir = f.t.x * f.n.z - f.t.z * f.n.x > 0 ? 1 : -1;
-      const cy = roof + 3.8;
-      const at = (ang: number, rad: number, off = 0): readonly [number, number] => [w / 2 + dir * (Math.sin(ang) * rad + Math.cos(ang) * off), cy + Math.cos(ang) * rad - Math.sin(ang) * off];
-      const disc = (rad: number, lift: number, color: number): void => f.shape(Array.from({ length: 20 }, (_, k) => at((k * Math.PI) / 10, rad)), lift, color);
-      const hand = (ang: number, len: number, half: number, lift: number, color: number): void => f.shape([at(ang, -0.18, half), at(ang, len, half * 0.6), at(ang, len, -half * 0.6), at(ang, -0.18, -half)], lift, color);
-      disc(1.62, 0.05, 0x2763b0);
-      disc(1.42, 0.08, 0xfffdf4);
-      for (let h = 0; h < 12; h++) f.shape([at((h * Math.PI) / 6, 1.08, 0.05), at((h * Math.PI) / 6, 1.32, 0.05), at((h * Math.PI) / 6, 1.32, -0.05), at((h * Math.PI) / 6, 1.08, -0.05)], 0.1, 0x20242b);
-      hand(clock[0], 0.72, 0.11, 0.12, 0x20242b);
-      hand(clock[1], 1.12, 0.075, 0.14, 0xd7352f);
-    });
-
     // --- portail ouvert, à fronton, devant la grille de la pelouse
     const f = Face.on(m, S.at(130.6, LAWN.fence), S.at(145, LAWN.fence), S.at(137, 0));
     const door = 7.22;
@@ -220,20 +188,18 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
     for (const s of [-1, 1]) f.block(door + s * 1.62 - 0.05, door + s * 1.62 + 0.05, 0.05, 3.2, 0.5, 1.75, 0x2763b0, 'none', true);
     drawings.wall('ecole', f.p(door, 4.35, 0.56), f.n, 4.6);
 
-    // --- dessins d'enfants aux fenêtres
+    // --- dessins d'enfants : au bandeau de fenêtres de toute la façade, et aux portes
     let k = 0;
-    const sheets = (face: Face, bays: number, len: number, floors: readonly number[], lift: number, skip = -1): void => {
-      const pw = len / bays;
-      for (let b = 0; b < bays; b++)
-        floors.forEach((y, l) => {
-          if (b === skip && l === 0) return;
-          const n = pw > 5.5 ? 4 : 3;
-          for (let q = 0; q < n; q++) drawings.wall(SHEETS[(k * 3 + l) % SHEETS.length], face.p((b + (q + 1) / (n + 1)) * pw, y + 0.12 * ((k * 7) % 3), lift), face.n, 0.98, 0.09 * ((k++ % 3) - 1));
-        });
-    };
-    sheets(Face.on(m, S.at(99, STREET_LAT), S.at(125, STREET_LAT), S.at(110, 0)), 5, 26, [4.25], 0.12);
-    sheets(Face.on(m, S.at(23, STREET_LAT), S.at(47, STREET_LAT), S.at(30, 0)), 4, 24, [2.5], 0.12);
-    sheets(Face.on(m, S.at(73, STREET_LAT), S.at(99, STREET_LAT), S.at(80, 0)), 4, 26, [2.5], 0.12);
+    for (const p of PARTS) {
+      const face = Face.on(m, S.at(p.u1, STREET_LAT), S.at(p.u0, STREET_LAT), S.at(p.u0, 0));
+      const w = p.u1 - p.u0;
+      const n = Math.round(w / 2.3);
+      for (let q = 0; q < n; q++) {
+        const u = ((q + 0.5) * w) / n;
+        if (p.kind === 'porte' && Math.abs(u - w / 2 + 0.3) < 2.4) continue;
+        drawings.wall(SHEETS[(k * 3) % SHEETS.length], face.p(u, (LEVELS.win0 + LEVELS.win1) / 2, 0.12), face.n, 0.7, 0.09 * ((k++ % 3) - 1));
+      }
+    }
 
     // --- goûter et jeux sur la pelouse, derrière la grille
     t.flat([lawn(41.3, 10.4), lawn(47.5, 10.4), lawn(47.5, 21), lawn(38, 21)], 0.02, 0xb9b3a6, m);
@@ -449,7 +415,7 @@ export function addEcole(t: Town, track: BuiltTrack): EcoleInfo {
     confetti.tick(raceTime);
   };
   track.updateShow(0, 0, 0);
-  return { figures: count, refused, fences, ducks, drawings: drawings.ground, garlands, movers, ducklings, kites, giant, clock };
+  return { figures: count, refused, fences, ducks, drawings: drawings.ground, garlands, movers, ducklings, kites, giant };
 }
 
 /** Vélo cargo : caisse de couleur à l'avant, deux roues, béquille. `yaw` : sens de la marche. */

@@ -764,9 +764,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v37 : Caventou agrandi (tracé, longueur et abscisses changés) ; un invité plus ancien roulerait sur un autre circuit.
  * v39 : Hambourg Parc Planétarium sur un nouveau tracé (longueur et abscisses changées).
  * v40 : Caventou, école, voie ferrée et raccourci refaits (tracé, longueur et abscisses changés).
+ * v41 : Caventou, turbo retiré devant la maison à la fresque ; un invité plus ancien le prendrait encore.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 40;
+export const NET_PROTOCOL_VERSION = 41;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

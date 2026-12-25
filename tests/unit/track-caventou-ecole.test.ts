@@ -194,12 +194,6 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
     expect(info.drawings.length).toBeGreaterThanOrEqual(25);
   });
 
-  it('l’horloge de l’école marque 16 h 30', () => {
-    const [hour, minute] = info.clock.map((a) => (a / (2 * Math.PI)) * 12);
-    expect(hour).toBeCloseTo(4.5);
-    expect(minute).toBeCloseTo(6);
-  });
-
   it('avion géant : au-dessus de la rue d’Arsonval, plus haut que les fanions, sans saut', () => {
     const o: Flight = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
     let prev: THREE.Vector3 | null = null;

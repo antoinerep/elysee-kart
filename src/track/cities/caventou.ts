@@ -29,6 +29,7 @@ import { paintMaison } from '../props/caventou/maison';
 import { buildManif } from '../props/caventou/manif';
 import { barePlane, bollard, conifer, instances, lamp, leafy, parkedCar, signpostTracts } from '../props/caventou/props';
 import { buildRail } from '../props/caventou/rail';
+import { buildCollege } from '../props/caventou/college';
 import { buildSchool } from '../props/caventou/school';
 import { buildSpriet } from '../props/caventou/spriet';
 import { buildSquare } from '../props/caventou/square';
@@ -50,7 +51,6 @@ export const CAVENTOU_PADS = [
   { t: tAt(ars(28, -43)), lateral: 0 },
   { t: tAt(STREET.spriet.at(80)), lateral: 0 },
   { t: tAt(STREET.rail.at(8)), lateral: 0 },
-  { t: tAt(STREET.abelard.at(-52)), lateral: 0 },
 ];
 export const CAVENTOU_ITEM_ROWS = [
   { t: 25.7 / LENGTH, count: 4 },
@@ -109,6 +109,7 @@ export function createTrack(opts?: TrackCreateOptions): TrackData {
   buildSpriet(town);
   buildBarre(town, art, lights);
   buildSchool(town, art);
+  buildCollege(town);
   const { ride, lamps } = buildRail(town, track, art);
   paintMaison(town, art);
   buildCrossings(town, track);
