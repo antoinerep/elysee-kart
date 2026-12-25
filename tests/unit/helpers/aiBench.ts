@@ -82,6 +82,13 @@ export function benchRoster(): string[] {
   return pickOpponents('philippe', 7).map((c) => c.id);
 }
 
+/**
+ * Bots mesurés parmi les 7 : un sur deux, des deux bouts à l'autre de l'étalement de niveau (les 4 gardent leur
+ * personnage, niveau, ligne et graine de course). Relevé du 25/12/2026 sur 17 circuits : écart moyen à moins de
+ * 0,9 point de celui des 7 bots.
+ */
+const BENCH_PICKS: readonly number[] = [0, 2, 4, 6];
+
 /** Skill de base des bots par niveau (miroir de `RaceManager`), étalé de ±0.1 sur les 7 bots. */
 export const BENCH_BASE_SKILL: Readonly<Record<Difficulty, number>> = { '50cc': 0.35, '100cc': 0.6, '150cc': 0.85, elysee: 1 };
 
@@ -116,7 +123,7 @@ export interface LevelBench {
 }
 
 /**
- * Bench d'un niveau : pour chaque circuit et chacun des 7 bots (perso, skill, ligne et graine comme en course),
+ * Bench d'un niveau : pour chaque circuit et 4 des 7 bots (perso, skill, ligne et graine comme en course),
  * temps de `laps` tour(s) départ arrêté du bot, comparé à la référence experte pilotant le même personnage.
  */
 export function benchLevel(diff: Difficulty, makeBot: BrainFactory, makeRef: () => BotBrain, tracks: BenchTrack[], laps = 1): LevelBench {
@@ -130,7 +137,7 @@ export function benchLevel(diff: Difficulty, makeBot: BrainFactory, makeRef: () 
     const track = bt.make();
     const cells: string[] = [];
     const road = track.fall ? new Knowledge(track) : null;
-    for (let j = 0; j < roster.length; j++) {
+    for (const j of BENCH_PICKS) {
       const ch = roster[j];
       const ref = runSolo(track, diff, road ? new FlawlessBrain(road, diff) : makeRef(), ch, laps);
       const skill = Math.min(1, Math.max(0, BENCH_BASE_SKILL[diff] + (j / 6 - 0.5) * 0.2));

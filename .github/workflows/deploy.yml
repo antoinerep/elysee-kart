@@ -42,12 +42,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-  # Tous les tests unitaires, répartis sur six machines : aucun n'est sauté, et l'attente est celle du lot le plus long.
+  # Tous les tests unitaires, répartis sur huit machines (lots équilibrés par vitest.config.ts) : aucun n'est sauté, et l'attente est celle du lot le plus long.
   tests:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        lot: [1, 2, 3, 4, 5, 6]
+        lot: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,8 +55,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npx vitest run --shard=${{ matrix.lot }}/6
-  # Publie seulement si la compilation et les six lots de tests ont réussi.
+      - run: npx vitest run --shard=${{ matrix.lot }}/8
+  # Publie seulement si la compilation et les huit lots de tests ont réussi.
   deploy:
     needs: [build, tests]
     runs-on: ubuntu-latest

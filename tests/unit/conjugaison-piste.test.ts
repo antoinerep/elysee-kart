@@ -14,13 +14,14 @@ import { cachedLayout } from '../../src/coins/CoinSystem';
 import { ConjugaisonMode, type ConjKart } from '../../src/conjugaison/ConjugaisonMode';
 import { CONJ_DIFFICULTY, CONJ_GATE_EXCLUDE, CONJ_TRACKS_TOO_SHORT, conjGroup, excludedRanges, laneAt, laneLimits, placeGates } from '../../src/conjugaison/gates';
 import { CONJ_RETRY_GAP, type Outcome, type Question } from '../../src/conjugaison/questions';
-import { CONJ_LEVELS, type ConjLevel } from '../../src/conjugaison/verbs';
+import { type ConjLevel } from '../../src/conjugaison/verbs';
 import * as T from '../../src/physics/tuning';
 import { TRACK_REGISTRY, trackVariants } from '../../src/track/registry';
 import type { LilleTrack } from '../../src/track/cities/lille';
 import { straightTrack } from './aiHelpers';
 import { decorIn } from './helpers/gateClearance';
 import { ringTrack } from './helpers/ringTrack';
+import { fixedOpponents } from './helpers/roster';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const DT = T.FIXED_DT;
@@ -339,9 +340,9 @@ function drivers(skill: number, offset: number, seed: number): BotBrainFactory {
   return (o) => createBotBrain(o.seed === seed + 1 ? { ...o, skill, lineOffset: offset } : o);
 }
 
-function raceOn(track: TrackData, level: ConjLevel, difficulty: Difficulty, seed: number, skill: number, bots?: number): RaceManager {
+function raceOn(track: TrackData, level: ConjLevel, difficulty: Difficulty, seed: number, skill: number, bots?: number, laps?: number): RaceManager {
   const race = new RaceManager(
-    new Scene(), track, { playerCharacterId: 'philippe', difficulty, seed, bots, conjugaison: { level } },
+    new Scene(), track, { playerCharacterId: 'philippe', difficulty, seed, bots, laps, conjugaison: { level }, opponentIds: fixedOpponents('philippe', seed) },
     { createBotBrain: drivers(skill, ((seed % 4) - 1.5) * 1.6, seed), createItemSystem },
   );
   race.setAutopilot(0, true);
@@ -351,12 +352,15 @@ function raceOn(track: TrackData, level: ConjLevel, difficulty: Difficulty, seed
 describe('conjugaison : courses entières', () => {
   it('laisse le temps de lire (test 7)', () => {
     const rows: string[] = [];
-    for (const level of CONJ_LEVELS) {
-      const floor = { ce2: 8, cm: 5.5, college: 5.5, academie: 4.5 }[level];
+    // « college » roule comme « cm » (mêmes portiques, même cylindrée, même plancher) : une seule des deux.
+    expect([conjGroup('college'), CONJ_DIFFICULTY.college]).toEqual([conjGroup('cm'), CONJ_DIFFICULTY.cm]);
+    for (const level of ['ce2', 'cm', 'academie'] as const) {
+      const floor = { ce2: 8, cm: 5.5, academie: 4.5 }[level];
       const times: number[] = [];
       for (const { id, variant, track } of built) {
         if (variant !== 'normal' || !placeGates(track, level).enough) continue;
-        const race = raceOn(track, level, CONJ_DIFFICULTY[level], 5, 1, 0);
+        // 2 tours : le premier, puis le passage de la ligne ; un troisième repose les mêmes portiques.
+        const race = raceOn(track, level, CONJ_DIFFICULTY[level], 5, 1, 0, 2);
         const m = race.conjugaison as ConjugaisonMode;
         force(m, (q) => (q.id % 2 ? 'ko' : 'ok'));
         for (let i = 0; i < 400 / DT && !race.player.finished; i++) {
@@ -366,7 +370,7 @@ describe('conjugaison : courses entières', () => {
         }
         expect(race.player.finished, id).toBe(true);
         expect(m.cancelled, id).toBe(0);
-        expect(m.history.length, id).toBe(3 * m.gates.length);
+        expect(m.history.length, id).toBe(2 * m.gates.length);
         times.push(...m.shownFor.slice(1));
         expect(Math.min(...m.shownFor.slice(1)), `${level} ${id}`).toBeGreaterThanOrEqual(floor);
       }
@@ -428,5 +432,6 @@ describe('conjugaison : courses entières', () => {
     if (env.CONJ_MESURES)
       console.info(`${races} courses, ${((100 * ok) / asked).toFixed(0)} % de bonnes réponses : 4 premiers ${top4}, victoires ${ranks.filter((r) => r === 1).length}, place moyenne ${(ranks.reduce((a, b) => a + b, 0) / races).toFixed(2)}, places ${[1, 2, 3, 4, 5, 6, 7, 8].map((r) => ranks.filter((v) => v === r).length)}`);
     expect(top4 / races).toBeGreaterThanOrEqual(0.5);
-  });
+    // 12 courses entières : plus de 60 s sur la machine de publication. Le nombre reste : c'est lui qui rend le taux lisible.
+  }, 240_000);
 });

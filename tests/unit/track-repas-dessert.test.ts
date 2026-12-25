@@ -19,6 +19,7 @@ import { Kart } from '../../src/physics/Kart';
 import * as T from '../../src/physics/tuning';
 import { mulberry32 } from '../../src/track/TrackBuilder';
 import { fluidRule } from '../../src/render/FluidDecor';
+import { fixedOpponents } from './helpers/roster';
 
 const track = createTrack({ variant: 'dessert' });
 const normal = createTrack();
@@ -330,7 +331,7 @@ describe('Le dessert — bots', () => {
     const { RaceManager } = await import('../../src/core/RaceManager');
     const { createBotBrain } = await import('../../src/ai/BotDriver');
     const { createItemSystem } = await import('../../src/items/ItemSystem');
-    const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });
+    const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, opponentIds: fixedOpponents('philippe', 0, 11), laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });
     const still = new Array<number>(rm.karts.length).fill(0);
     let worst = 0;
     let wet = 0;

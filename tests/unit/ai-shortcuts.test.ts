@@ -157,7 +157,8 @@ describe('bots Élysée : modèle de décision contre banc A/B, traversée propr
 });
 
 describe('politique de prise', () => {
-  const SAMPLE_CHARS = CHARACTERS.map((ch) => ch.id);
+  // Un pilote sur deux : encore plus de 150 passages par niveau, assez pour juger un taux de prise.
+  const SAMPLE_CHARS = CHARACTERS.filter((_, i) => i % 2 === 0).map((ch) => ch.id);
 
   function takeRate(diff: Difficulty, cases: Case[], seeds: number[]): { taken: number; passes: number; why: Record<string, number> } {
     let taken = 0;

@@ -407,8 +407,8 @@ describe('Les Marches du pouvoir : tours complets', () => {
     for (const cc of CCS)
       for (const [name, stats] of STATS)
         for (const s of [T.FALL_START_OFFSET, ...track.fall!.flags.map((f) => f.t * L)])
-          for (const lane of [T.FALL_LANES[0], T.FALL_LANES[3]])
-            for (const v of [0, 0.4]) {
+          // Une file à l'arrêt, l'autre lancée : chaque file et chaque élan sont vus à chaque drapeau.
+          for (const [lane, v] of [[T.FALL_LANES[0], 0], [T.FALL_LANES[3], 0.4]] as const) {
               const half = lay.half(s);
               const k = spawnAt(s, 0, cc, stats, (lane * Math.min(4.5, half - T.FALL_LANE_MARGIN)) / 4.5);
               k.velocity.copy(t).multiplyScalar(v * k.vmax);

@@ -94,9 +94,13 @@ describe.each(CASES)('turbos des passages secrets — $id', ({ id, make, pads, s
     check(id, make(), pads, gainMax);
   }, 60_000);
 
-  it('miroir : mêmes garanties', () => {
-    check(`${id}:mirror`, mirrorTrack(make()), pads, gainMax);
-  }, 60_000);
+  // Le retournement est commun à toutes les villes, et ai-shortcuts.test.ts traverse chaque raccourci en miroir
+  // (modèle de gain, mur, replacement, portes) : la mesure de gain n'est refaite ici que sur un circuit.
+  if (id === 'lyon') {
+    it('miroir : mêmes garanties', () => {
+      check(`${id}:mirror`, mirrorTrack(make()), pads, gainMax);
+    }, 60_000);
+  }
 
   if (special) {
     it(`variante ${special} : mêmes garanties`, () => {
