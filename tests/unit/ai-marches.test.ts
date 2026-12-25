@@ -76,8 +76,9 @@ describe('Bots au-dessus du vide', () => {
         for (const x of r.rm.racers) {
           bots++;
           falls += x.falls ?? 0;
-          // Règle des autres circuits (ai-bench) : à la fermeture, un attardé est dans la fin de son dernier tour.
-          if (r.rm.isEstimated(x.id)) expect(x.progress, `${q} ${x.character.id}`).toBeGreaterThan((RACE_LAPS - 0.5) * track.length);
+          // À la fermeture, un attardé est dans la fin de son dernier tour. Un peu plus large que sur les autres circuits (0,5) :
+          // ici une chute fait refaire du chemin, et le plus lent des pilotes peut être tiré au sort.
+          if (r.rm.isEstimated(x.id)) expect(x.progress, `${q} ${x.character.id}`).toBeGreaterThan((RACE_LAPS - 0.6) * track.length);
         }
       }
       console.info(`[bots marches] ${cc} : ${(falls / bots).toFixed(2)} chute par bot, arrêt le plus long ${longest.toFixed(1)} s`);
