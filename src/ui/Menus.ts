@@ -725,6 +725,7 @@ export class Menus {
       addCard(card, i);
     });
     addCard(el('div', 'track-card surprise-card', tlist, `${GIFT}<div class="track-city">${t('menu.surprise')}</div>`), tracks.length);
+    if (tbox.parentElement) el('div', 'storm-note top', tbox.parentElement, t('menu.tempeteNote'));
     this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span><div class="storm-note">${t('menu.tempeteNote')}</div><div class="surprise-note">${t('menu.surpriseNote')}</div>`);
     this.levelRow = el('div', 'diff-row conj-row hidden', tbox, `<span>${CONJ_TEXTS.level}</span>`);
     this.levelRow.dataset.testid = 'conj-levels';

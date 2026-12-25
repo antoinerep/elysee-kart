@@ -213,7 +213,6 @@ export function applyTempete(track: BuiltTrack, lay: MarchesLayout): Storm {
     return { base, yaw, slot: storm.posts.slice(0, i).filter((o) => o.kind === post.kind).length };
   });
   const lodges = kit.mesh('marches:tempete:loges', track.materials.structure);
-  lodges.castShadow = true;
 
   const inst = (name: string, g: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh => {
     const mesh = new THREE.InstancedMesh(g, mat, n);
@@ -277,8 +276,8 @@ export function applyTempete(track: BuiltTrack, lay: MarchesLayout): Storm {
     };
     for (let i = 0; i < 16; i++) {
       const [a, b] = [(i * Math.PI) / 8, ((i + 1) * Math.PI) / 8];
-      wet.quad(at(a, 0.84), at(b, 0.84), at(b, 1), at(a, 1), C(0xdcebf7), UP);
-      wet.quad(at(a, 0.45), at(b, 0.45), at(b, 0.84), at(a, 0.84), C(0x5f86ab), UP);
+      wet.quad(at(a, 0.92), at(b, 0.92), at(b, 1), at(a, 1), C(0xa9c9e2), UP);
+      wet.quad(at(a, 0.45), at(b, 0.45), at(b, 0.92), at(a, 0.92), C(0x5f86ab), UP);
       wet.tri(at(0, 0), at(a, 0.45), at(b, 0.45), C(0x86abcb), UP);
     }
   }
@@ -286,7 +285,7 @@ export function applyTempete(track: BuiltTrack, lay: MarchesLayout): Storm {
   pools.name = 'marches:tempete:flaques';
   track.root.add(pools);
 
-  const rain = createRain({ count: 1500, color: 0xdde7f1, opacity: 0.4 });
+  const rain = createRain({ count: 1200, color: 0xdde7f1, opacity: 0.4 });
   const papers = buildPapers();
   track.decor.add(rain.mesh, papers.mesh);
 

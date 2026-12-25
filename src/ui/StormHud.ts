@@ -15,6 +15,9 @@ import './storm.css';
 const RISE = 0.15;
 const HOLD = 1.5;
 
+/** Une seule masse : le contour d'abord, l'aplat par-dessus. */
+const layered = (shapes: string): string => `<g class="rim">${shapes}</g><g>${shapes}</g>`;
+
 /** Lobes et coulures de crème sur les quatre bords (repère 160 × 90, étiré à la vue). */
 function creamSvg(): string {
   const blobs: string[] = [];
@@ -25,12 +28,12 @@ function creamSvg(): string {
     put(i % 2 ? 161 : 158, 10 + i * 15, 12 + ((i * 8) % 6));
   }
   for (const [x, r] of [[14, 13], [34, 8], [126, 8], [147, 14]]) put(x, 92, r);
-  return `<g>${blobs.join('')}</g>`;
+  return layered(blobs.join(''));
 }
 function dripsSvg(): string {
   const d: string[] = [];
   for (const [x, w, h] of [[9, 7, 44], [23, 5, 30], [37, 6, 22], [54, 4, 14], [104, 4, 13], [121, 6, 24], [135, 5, 34], [150, 7, 46]]) d.push(`<rect x="${x - w / 2}" y="-10" width="${w}" height="${h + 10}" rx="${w / 2}"/>`);
-  return `<g>${d.join('')}</g>`;
+  return layered(d.join(''));
 }
 const svg = (inner: string): string => `<svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
 
@@ -133,7 +136,7 @@ export class StormHud {
     if (this.kind === 'cream') this.drips.style.transform = `translateY(${(-34 + 40 * Math.min(1, a / 2.4)).toFixed(1)}%)`;
     else {
       // Le nuage se dissipe d'abord, puis la pluie fait descendre la poudre.
-      this.cloud.style.opacity = Math.max(0, 1 - a / 1.6).toFixed(2);
+      this.cloud.style.opacity = Math.max(0.4, 1 - a / 1.6).toFixed(2);
       this.powder.style.transform = `translateY(${(Math.max(0, a - 1) * 9).toFixed(1)}%)`;
     }
   }
