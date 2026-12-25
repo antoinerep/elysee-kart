@@ -264,7 +264,7 @@ export const content: Content = {
     },
     stadtpark: {
       city: 'in Hamburg’s Stadtpark',
-      zones: ['on Ohlsdorfer Straße', 'by the Winterhude market square', 'in the residents’ courtyard', 'on the cobbles of Himmelstraße', 'on the cobbles of the Linnering', 'under the beech trees', 'outside the planetarium', 'on the park’s grand avenue', 'under the beech trees', 'on Ulmenstraße', 'on Ohlsdorfer Straße'],
+      zones: ['on Ohlsdorfer Straße', 'by the Winterhude market square', 'on Alsterdorfer Straße', 'on the cobbles of Himmelstraße', 'on Ohlsdorfer Straße, beside the park', 'on the Jahnring', 'in the woods along Otto-Wels-Straße', 'on the park’s grand avenue', 'outside the planetarium', 'on the park’s grand avenue', 'under the oaks of Otto-Wels-Straße', 'past the villas of the Südring', 'along the Grasweg', 'on Ulmenstraße', 'on Ohlsdorfer Straße'],
     },
     marches: {
       city: 'on the Steps of Power',
@@ -285,7 +285,6 @@ export const content: Content = {
     'Allée des conteneurs': 'Container Alley',
     'Forum de Trajan': 'Trajan’s Forum',
     'Waldweg': 'Woodland Path',
-    'Hofgarten': 'Garden Path',
     'Raccourci': 'Shortcut',
   },
   announcer: {

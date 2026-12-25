@@ -1,8 +1,8 @@
 /**
- * Stadtpark (Hambourg) : plan. Mètres, x vers l'est, z vers le sud, origine 20 m au nord du carrefour Ohlsdorfer Straße ×
- * Ulmenstraße (axes de rues tirés d'OpenStreetMap, © contributeurs OpenStreetMap, ODbL).
- * Ohlsdorfer Straße et la boucle ouest (place, résidence, Himmelstraße) sont à l'échelle 1 ; le parc est raccourci
- * d'environ moitié, ordre des lieux et angles gardés.
+ * Stadtpark (Hambourg) : plan. Mètres, x vers l'est, z vers le sud. Boucle dessinée sur les vraies rues, toutes relevées
+ * en vues de rue : Ohlsdorfer Straße, place, Alsterdorfer Straße, Himmelstraße, Ohlsdorfer nord, Jahnring, Otto-Wels-Straße,
+ * allées du planétarium, Otto-Wels sud, Südring, Grasweg, Ulmenstraße. Axes et emprises : © contributeurs OpenStreetMap
+ * (ODbL), resserrés : ville à 75 %, parc à 50 %, ordre des lieux et angles gardés.
  */
 import type { ControlPoint } from '../../TrackBuilder';
 
@@ -11,28 +11,34 @@ export type P2 = readonly [number, number];
 export const ROAD_HALF_WIDTH = 6;
 export const WALL_HALF_WIDTH = 7.4;
 
-/** Tour du planétarium : centre, et axe du parc (cap 112°, celui des vraies allées). */
-export const TOWER: P2 = [300, -46];
-const AXIS = (112.4 * Math.PI) / 180;
-/** Le long du grand axe, en s'éloignant de la tour ; puis vers la gauche (nord-nord-est). */
+/** Tour du planétarium : centre, et axe du parc (cap 123° une fois le plan resserré). */
+export const TOWER: P2 = [259, -90];
+const AXIS = (122.9 * Math.PI) / 180;
+/** Le long du grand axe, en s'éloignant de la tour ; puis vers la gauche (nord-est). */
 export const AX: P2 = [Math.sin(AXIS), -Math.cos(AXIS)];
 export const AL: P2 = [AX[1], -AX[0]];
 /** Repère de la tour : `s` le long de l'axe, `l` à gauche. */
 export const park = (s: number, l: number): P2 => [TOWER[0] + AX[0] * s + AL[0] * l, TOWER[1] + AX[1] * s + AL[1] * l];
+/** Position dans le repère de la tour. */
+export const toPark = (x: number, z: number): [s: number, l: number] => {
+  const dx = x - TOWER[0];
+  const dz = z - TOWER[1];
+  return [dx * AX[0] + dz * AX[1], dx * AL[0] + dz * AL[1]];
+};
 
-/** Écart de chaque allée à l'axe, bassin, pelouse, et sommet du demi-tour sur l'axe (abscisses `s`). */
+/** Écart de chaque allée à l'axe, bassin, pelouse, et abscisse de la rue qui coupe le bout de l'axe. */
 export const ALLEY = 19;
 export const BASIN = { from: 40, to: 84, half: 10.4 } as const;
-export const LAWN = { from: 90, to: 172 } as const;
-export const AXIS_END = 202;
+export const LAWN = { from: 90, to: 176 } as const;
+export const AXIS_END = 192;
 
 /** Hauteur du parvis du planétarium, descendue par les marches jusqu'au bassin. */
 export const TERRACE = 2.2;
 
-/** Sommet de l'épingle, au bout de l'Ulmenstraße. */
-const FORK: P2 = [4.1, 20.7];
-/** Ligne de départ : Ohlsdorfer Straße, sens sud-ouest, assez loin de l'épingle pour que la grille soit en ligne droite. */
-export const START: P2 = [-48.8, 70.4];
+/** Fourche, au bout de l'Ulmenstraße. */
+export const FORK: P2 = [2.3, 15];
+/** Ligne de départ : Ohlsdorfer Straße, sens sud-ouest, assez loin de la fourche pour que la grille soit en ligne droite. */
+export const START: P2 = [-55.4, 67.4];
 
 interface Corner {
   p: P2;
@@ -41,28 +47,42 @@ interface Corner {
 const c = (p: P2, r: number): Corner => ({ p, r });
 /** Sommets du tracé et rayon des arrondis (m). */
 const CORNERS: readonly Corner[] = [
-  c([-117, 134.6], 34), // bord nord de la place
-  c([-225, 146], 17), // angle de l'Alsterdorfer Straße
-  c([-204, 97], 60), // allée de service
-  c([-187, 13], 16), // première cour
-  c([-107, 7], 16), // seconde cour
-  c([-107, -59.4], 17), // sortie du passage couvert, Himmelstraße
-  c([45, -68], 30), // carrefour, vers le Linnering
-  c([80, -121], 19), // entrée du parc
-  c([150, -112], 19), // haut du Linnering
-  c([131, -47], 17), // pavillon, allée du bois
-  c(park(-39, -42), 26), // pied de la tour
-  c(park(-39, 38), 27),
+  c([-107.7, 114.8], 38), // la place
+  c([-165, 112], 26), // Alsterdorfer Straße
+  c([-198, 59], 120),
+  c([-233.8, -23.8], 18), // Himmelstraße
+  c([30, -54], 45), // Ohlsdorfer Straße, vers le nord
+  c([111, -139], 200),
+  c([188, -202], 70), // Jahnring
+  c([238, -213], 150),
+  c([410.8, -230.8], 19), // Otto-Wels-Straße, à travers la forêt
+  c([433, -145], 200),
+  c([449, -94.6], 60),
+  c([442, -56], 200),
+  c(park(AXIS_END + 1, ALLEY), 17), // allée nord du grand axe
+  c(park(46, ALLEY), 60),
   c(park(12, 38), 40),
-  c(park(46, ALLEY), 60), // bas des marches, bassin
-  c(park(AXIS_END, ALLEY), 18.9),
-  c(park(AXIS_END, -ALLEY), 18.9),
-  c(park(27, -ALLEY), 20), // on quitte l'axe devant la tour
-  c([291, 74], 21),
-  c([196, 97], 34),
-  c([112, 70], 46),
-  c([30.5, 109], 20), // Ulmenstraße
-  c(FORK, 21), // épingle de la fourche
+  c(park(-39, 38), 27), // derrière la tour
+  c(park(-39, -38), 27),
+  c(park(12, -38), 40),
+  c(park(46, -ALLEY), 60), // bas des marches, bassin
+  c(park(183, -ALLEY), 24), // Otto-Wels-Straße, vers le sud
+  c([404.6, 88], 90),
+  c([403, 113], 120),
+  c([412, 160], 160),
+  c([460, 265], 200),
+  c([474, 312], 30),
+  c([471, 338], 17.5), // Südring
+  c([416, 326], 60),
+  c([389, 301], 90),
+  c([351, 244], 40), // le grand virage à gauche
+  c([318, 226.5], 50),
+  c([222, 251], 150), // Grasweg
+  c([146, 270], 300),
+  c([62.4, 291], 18), // Ulmenstraße
+  c([33.5, 150], 400),
+  c([16, 67], 400),
+  c(FORK, 18.5), // la fourche
 ];
 
 /** Axe du tracé : droites et arcs, un point tous les 5 m environ, à partir de la ligne de départ. */
@@ -101,24 +121,11 @@ function fillet(from: P2, corners: readonly Corner[], to: P2): P2[] {
   return out;
 }
 
-/** Position dans le repère de la tour. */
-export const toPark = (x: number, z: number): [s: number, l: number] => {
-  const dx = x - TOWER[0];
-  const dz = z - TOWER[1];
-  return [dx * AX[0] + dz * AX[1], dx * AL[0] + dz * AL[1]];
-};
-
 export const CENTER: P2[] = fillet(START, CORNERS, START);
 
-/** Marches du bassin, abscisses `s` du repère de la tour. */
+/** Marches au bord du bassin, abscisses `s` du repère de la tour (côté sud, l < 0). */
 export const STEPS = { from: 22, to: 33 } as const;
-/** Hauteur de la résidence : son jardin est sur dalle, au-dessus des garages. */
-export const PODIUM = 1.2;
-/** Marches de la cour, du haut vers le bas : on y saute. */
-/** Pied des marches relevé de 4 cm : la courbe lissée ne passe pas sous la pelouse. */
-const FOOT = 0.04;
-export const COURT_STEPS = { from: [-160, 11], to: [-146, 9.9] } as const satisfies Record<string, P2>;
-/** Hauteur de la piste : montée douce par le bois, parvis, puis marches ; même chose, plus bas, pour la résidence. */
+/** Hauteur de la piste : montée douce le long du bassin, parvis, tour du planétarium, puis marches. */
 function withHeights(line: readonly P2[]): ControlPoint[] {
   const cum = [0];
   for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
@@ -129,32 +136,32 @@ function withHeights(line: readonly P2[]): ControlPoint[] {
     });
     return cum[best];
   };
-  const [up0, up1, down0, down1] = [park(-105, -45), park(-45, -36), park(STEPS.from, 34), park(STEPS.to, 27)].map(near);
+  const [up0, up1, down0, down1] = [park(58, 20), park(12, 36), park(STEPS.from, -34), park(STEPS.to, -27)].map(near);
   const ramp = (s: number, a: number, b: number): number => {
     const t = Math.max(0, Math.min(1, (s - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
-  const [in0, in1, out0, out1] = [[-213, 118] as const, [-199, 73] as const, COURT_STEPS.from, COURT_STEPS.to].map(near);
-  return line.map(
-    ([x, z], i) => [x, TERRACE * ramp(cum[i], up0, up1) * (1 - ramp(cum[i], down0, down1)) + PODIUM * ramp(cum[i], in0, in1) * (1 - ramp(cum[i], out0, out1)) + (cum[i] === out1 ? FOOT : 0), z] as const,
-  );
+  return line.map(([x, z], i) => [x, TERRACE * ramp(cum[i], up0, up1) * (1 - ramp(cum[i], down0, down1)), z] as const);
 }
 export const CONTROL_POINTS: ControlPoint[] = withHeights(CENTER);
 
-/** Raccourci : sentier du bois, qui coupe le grand virage du sud. */
+/** Raccourci : vrai sentier du parc, de l'allée sud à l'Otto-Wels-Straße, à travers bois (relevé OpenStreetMap). */
 export const LANE_HALF = 4.2;
 export function lanePath(): P2[] {
-  const from: P2 = [302, 17];
-  return [...fillet(from, [c([277, 45], 34), c([205, 73], 90)], [150, 80.5]), [150, 80.5]];
+  const end: P2 = [429.4, 206.4];
+  const corners = [c([329.5, -17], 24), c([321, 35], 60), c([328, 52], 60), c([341, 86], 60), c([379, 129], 50), c([388, 152], 80), c([405, 184], 40)];
+  return [...fillet(park(68, -ALLEY - 1.8), corners, end), end];
 }
 
-/** Second raccourci : sentier étroit en travers du jardin de la résidence, qui rejoint la cour après les marches. */
-export const GARDEN_HALF = 3.1;
-/** Abscisse du sentier où il quitte la dalle, vers la cour basse. */
-export const GARDEN_DROP = 52;
-export function gardenPath(): P2[] {
-  const from: P2 = [-197.5, 64.9];
-  return [...fillet(from, [c([-146, 9.9], 40)], [-122, 8.1]), [-122, 8.1]];
+/** Contour du Stadtpark, de l'Ohlsdorfer Straße au Südring. */
+const PARK: readonly P2[] = [[56, -62], [190, -194], [300, -206], [402, -216], [560, -235], [560, 330], [486, 330], [472, 345], [416, 334], [383, 305], [346, 250], [318, 234], [222, 258], [135, 280], [118, 215], [128, 110], [105, 30], [56, -50]];
+export function inPark(x: number, z: number): boolean {
+  let odd = false;
+  PARK.forEach(([ax, az], i) => {
+    const [bx, bz] = PARK[(i + 1) % PARK.length];
+    if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) odd = !odd;
+  });
+  return odd;
 }
 
 /** Part du tour (0 à 1) d'un point de l'axe. */
@@ -176,9 +183,5 @@ export function tAt(p: P2): number {
   return at / total;
 }
 
-/** Limites des revêtements : dalles de la résidence, pavés (Himmelstraße, Linnering), allées du parc, bitume de l'Ulmenstraße. */
-export const SURFACE_LIMITS = { court: [-203, 95], cobbles: [-107, -24], park: [146, -44], street: [58, 95] } as const satisfies Record<string, P2>;
-/** Stade à l'ouest de la tour : centre et demi-axes de la piste rouge. */
-export const STADIUM = { x: 210, z: -99, rx: 25, rz: 40 } as const;
-/** Pataugeoire et plage de sable, au sud du bois. */
-export const POOL = { x: 246, z: 119, rx: 30, rz: 13 } as const;
+/** Changements de revêtement, dans l'ordre du tour : pavés de la place, asphalte, pavés de la Himmelstraße, asphalte, allées de gravier, asphalte. */
+export const SURFACE_LIMITS = { square: [-92, 100], asphalt: [-121, 113], alster: [-181, 86], cobbles: [-216, -26], ohls: [24, -52], gravel: [437, -28], wels: [409, 30], gras: [133, 273] } as const satisfies Record<string, P2>;

@@ -266,7 +266,7 @@ export const content: Content = {
     },
     stadtpark: {
       city: 'im Hamburger Stadtpark',
-      zones: ['auf der Ohlsdorfer Straße', 'am Winterhuder Marktplatz', 'im Hof der Wohnanlage', 'auf dem Pflaster der Himmelstraße', 'auf dem Pflaster des Linnerings', 'unter den Buchen', 'vor dem Planetarium', 'auf der großen Parkachse', 'unter den Buchen', 'in der Ulmenstraße', 'auf der Ohlsdorfer Straße'],
+      zones: ['auf der Ohlsdorfer Straße', 'am Winterhuder Marktplatz', 'auf der Alsterdorfer Straße', 'auf dem Pflaster der Himmelstraße', 'auf der Ohlsdorfer Straße am Parkrand', 'auf dem Jahnring', 'im Wald an der Otto-Wels-Straße', 'auf der großen Parkachse', 'vor dem Planetarium', 'auf der großen Parkachse', 'unter den Eichen der Otto-Wels-Straße', 'vor den Villen am Südring', 'am Grasweg', 'in der Ulmenstraße', 'auf der Ohlsdorfer Straße'],
     },
     marches: {
       city: 'auf den Stufen der Macht',

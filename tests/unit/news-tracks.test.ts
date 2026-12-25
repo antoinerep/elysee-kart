@@ -36,8 +36,8 @@ const LANDMARKS: Record<string, [number, number, string][]> = {
     [184, 368, 'cour de l’école'], [195, 298, 'Arsonval'], [250, 193, 'Spriet'], [153, -40, 'voie ferrée'], [-10, -2, 'Abélard'], [-8, 20, 'Caventou'],
   ],
   stadtpark: [
-    [-70, 90, 'Ohlsdorfer'], [-160, 139, 'marché'], [-183, 13, 'cour'], [-28, -64, 'Himmel'], [98, -119, 'Linnering'], [190, -35, 'hêtres'], [262, -62, 'planétarium'],
-    [420, -20, 'grand axe'], [390, 14, 'grand axe'], [240, 87, 'hêtres'], [17, 62, 'Ulmen'], [-21, 45, 'Ohlsdorfer'],
+    [-70, 81, 'Ohlsdorfer'], [-129, 114, 'marché'], [-194, 65, 'Alsterdorfer'], [-47, -45, 'Himmel'], [88, -115, 'au bord du parc'], [294, -219, 'Jahnring'], [439, -126, 'forêt'],
+    [226, -111, 'planétarium'], [372, -1, 'grand axe'], [407, 132, 'chênes'], [391, 302, 'Südring'], [226, 250, 'Grasweg'], [34, 154, 'Ulmen'], [-27, 42, 'Ohlsdorfer'],
   ],
   chambre: [
     [-125, 125, 'tapis'], [-150, -15, 'règle'], [-78, -120, 'bureau'], [18, -120, 'entre le bureau'], [151, -111, 'oreiller'],

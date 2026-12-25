@@ -762,9 +762,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v35 : la partie survit au départ de l'hôte (élection d'un invité : `heir`, `heirOk`, `hostHere`, `over`, `bye`, `newHost` ; `e` et `slots` dans l'état du salon).
  * v36 : boucle ouest de Hambourg Parc Planétarium (tracé, longueur et abscisses changés) ; un invité plus ancien roulerait sur un autre circuit.
  * v37 : Caventou agrandi (tracé, longueur et abscisses changés) ; un invité plus ancien roulerait sur un autre circuit.
+ * v39 : Hambourg Parc Planétarium sur un nouveau tracé (longueur et abscisses changées).
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 37;
+export const NET_PROTOCOL_VERSION = 39;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

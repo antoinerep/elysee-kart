@@ -216,7 +216,7 @@ type Block = (s0: number, s1: number, y0: number, y1: number, l0: number, l1: nu
 function terrace(t: Site, block: Block, quad: (pts: readonly Q[], color: number, n: THREE.Vector3, skin?: Skin) => void, dir: (s: number, l: number) => THREE.Vector3): void {
   const T = TERRACE;
   // sol du parvis, bordé d'un mur de soutènement
-  const edge: P2[] = [[-31, -26], [-31, 27], [-22, 30], [12, 30], [19, 26], [22, 20], [22, -14], [12, -26], [-10, -32], [-24, -32]].map(([s, l]) => park(s, l));
+  const edge: P2[] = [[-30, -25], [-30, 25], [-22, 29], [11, 29], [17, 25], [22, 19], [22, -14], [12, -26], [-10, -29], [-22, -29]].map(([s, l]) => park(s, l));
   t.prism(edge, -0.1, T - 0.02, STONE, 'rubble', 0xb3aa98, 'rough');
   // gradins : trois vasques de plus en plus basses
   for (const [s0, s1, y, w] of [[15, 24, -0.2, 9.5], [24, 30, -0.9, 8.2], [30, 36, -1.6, 7]] as const) {
@@ -272,8 +272,8 @@ function basin(t: Site): void {
   quadAt(from - 5, from - 0.8, -10.6, 10.6, 0.05, 0xb3aa98, 'rough');
   quadAt(to + 0.8, to + 6, -10.6, 10.6, 0.05, 0xc3b193, 'rough');
   // marches : nez clairs, contremarches sombres
-  const s0 = t.sAt(park(STEPS.from, 34));
-  const s1 = t.sAt(park(STEPS.to, 27));
+  const s0 = t.sAt(park(STEPS.from, -34));
+  const s1 = t.sAt(park(STEPS.to, -27));
   const n = 9;
   for (let k = 0; k <= n; k++) {
     const s = s0 + ((s1 - s0) * k) / n;

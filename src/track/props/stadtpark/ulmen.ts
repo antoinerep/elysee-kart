@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { Face, ivyAt, UP } from '../caventou/kit';
-import { balcony, bay, chimney, door, F, frontBay, gable, grooves, hedge, IRON, ironFence, lantern, pane, panes, picket, pipe, rail, rear, saddle, shell, skylight, WHITE } from './kit';
+import { balcony, bay, chimney, door, F, frontBay, gable, grooves, hedge, IRON, ironFence, lantern, pane, panes, picket, pipe, rail, rear, saddle, shell, skylight } from './kit';
 import type { P2 } from './layout';
 import { ULMEN, V, type Site } from './site';
 
@@ -15,7 +15,6 @@ const LEAF = [0xc98f3a, 0xb5722f, 0xd6a640, 0xa8642c] as const;
 export function ulmen(t: Site): void {
   const west = (u0: number, u1: number, back = 0): Face => ULMEN.face(t.mass, u0, u1, -F - 0.8 - back);
   const east = (u0: number, u1: number, back = 0): Face => ULMEN.face(t.mass, u0, u1, F + 0.8 + back);
-  southEnd(t);
   klinkerCorner(west(-17, -3), 14);
   timbered(west(0.6, 10.4), 9.8);
   tiledHouse(west(12.4, 26), 13.6);
@@ -546,34 +545,6 @@ function blackCube(f: Face): void {
 
 // ------------------------------------------------------------------ chaussée et trottoirs
 
-/** Bout sud hors course : la rue continue derrière une barrière, maisons et arbres en enfilade. */
-function southEnd(t: Site): void {
-  t.flat([ULMEN.at(-70, -5.4), ULMEN.at(-7, -5.4), ULMEN.at(-7, 5.4), ULMEN.at(-70, 5.4)], 0.02, 0x676a6e);
-  for (const e of [-1, 1]) t.flat([ULMEN.at(-70, e * 5.6), ULMEN.at(-8, e * 5.6), ULMEN.at(-8, e * 11.6), ULMEN.at(-70, e * 11.6)], 0.09, 0x9a948a, t.mass, 'chevron');
-  // abords du virage : pavés jusqu'aux façades
-  t.flat([ULMEN.at(-8, -11.8), ULMEN.at(-8, 5.6), ULMEN.at(2, 0), ULMEN.at(24, -8), ULMEN.at(24, -11.8)], 0.05, 0x8d877d, t.mass, 'chevron');
-  t.flat([ULMEN.at(-8, 5.6), ULMEN.at(-8, 11.6), ULMEN.at(-2, 22), ULMEN.at(6, 10)], 0.05, 0x8d877d, t.mass, 'chevron');
-  const f = Face.on(t.mass, ULMEN.at(-9, -5), ULMEN.at(-9, 5), ULMEN.at(10, 0));
-  for (let k = 0; k < 10; k++) f.block(k, k + 1, 0.62, 0.9, -0.05, 0.05, k % 2 ? WHITE : 0xc8352e, 'none', true);
-  for (const k of [0.4, 5, 9.6]) f.block(k - 0.06, k + 0.06, 0, 0.62, -0.05, 0.05, 0x8b9094, 'none', true);
-  const yellow = ULMEN.face(t.mass, -40, -22, -12.4);
-  shell(yellow, 18, 10, 0, 11, 0x9c4f3c, 'brick');
-  panes(yellow, [1.2, 5, 8.8, 12.6, 15.6], [1.3, 4.5, 7.7], 1.7, 1.6, { c: 2, r: 2 });
-  saddle(yellow, 18, 10, 11, 3.2, 0x8a4a36, 0x9c4f3c, 0.4, 'brick');
-  const row = ULMEN.face(t.mass, -42, -20, 12.6);
-  shell(row, 22, 9, 0, 5.6, 0xeeece4);
-  saddle(row, 22, 9, 5.6, 3.4, 0xa35238, 0xeeece4);
-  panes(row, [1.5, 5.2, 9.6, 14, 18.2], [1.2, 3.6], 1.3, 1.5, { c: 2, r: 2 });
-  for (const [u, lat, k] of [[-14, 9.3, 0.8], [-20, -9, 0.75], [-32, 9.2, 0.85], [-34, -9, 0.8], [-48, 6, 0.95], [-52, -5, 1]] as const) {
-    const [x, z] = ULMEN.at(u, lat);
-    t.trees.push({ x, z, s: k, yaw: u, color: t.pick([0xe0b83e, 0xb3a640, 0xb9672c]) });
-  }
-  for (const [u, lat, c] of [[-14, -4, 0x8b2f2a], [-20, 4, 0x23262b], [-26, -4, 0x7f858b]] as const) {
-    const [x, z] = ULMEN.at(u, lat);
-    t.cars.push({ x, z, yaw: ULMEN.yaw + (lat > 0 ? 0 : Math.PI), color: c });
-  }
-}
-
 /** Couronne d'un orme de la voûte : écart vers la rue, le long de la rue, hauteur, rayon. */
 const CROWN = [
   [-0.2, 0, 9.4, 1.6], [0.5, 2.2, 8.7, 1.6], [0.5, -2.2, 8.9, 1.6], [2.3, 1.3, 9.4, 1.7], [2.3, -1.4, 9.2, 1.6], [1.5, 0, 11.3, 1.8], [3.7, 0.3, 11.9, 1.6],
@@ -679,7 +650,7 @@ function parked(t: Site): void {
       i++;
       const vanColor = side < 0 && Math.abs(u - 42) < 2.3 ? 0xa9c9ae : side > 0 && Math.abs(u - 62) < 2.3 ? 0xb4b8ba : 0;
       if (vanColor) {
-        van(t, ...ULMEN.at(u, side * 8.95), ULMEN.yaw + (side < 0 ? Math.PI : 0), vanColor);
+        van(t, ...ULMEN.at(u, side * 9.5), ULMEN.yaw + (side < 0 ? Math.PI : 0), vanColor);
         u += 0.6;
       } else put(u, side * (8.76 + t.rand() * 0.1), colors[(i * 5) % colors.length]);
     }
