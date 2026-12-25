@@ -929,6 +929,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `couronnement` (Couronnement) | Londres | Tracé inchangé, grand soleil. Un roi de fantaisie tout rond, à couronne trop grande : carrosse doré sur le quai de la South Bank, haie de gardes (l'un bâille, un autre perd son bonnet), palais au balcon, drapeaux et fanions sur tout le tour, tables de thé, gâteau géant, foule à chapeaux, chiens royaux. **Trois théières géantes** versent à tour de rôle un filet de thé glissant. Détail en §7.0.0 septies | `CORONATION_TEA_*` |
 | `ecole` (Sortie d'école) | Caventou | Tracé inchangé, 16 h 30. École de brique à horloge et portail ouvert, parents, vélos cargos et cartables énormes ; square plein d'enfants (toboggan, marelle, escalade, cerfs-volants) derrière des crayons géants ; craie, fanions, canetons en rang et avion en papier géant ; au dernier tour, avions en papier et confettis. **Personne n'est à portée d'un kart.** Purement visuel. Détail en §7.0.0 octies | — |
 | `oldtimer` (Course d'anciennes) | Hambourg Parc Planétarium | Tracé et physique inchangés. Rassemblement de véhicules d'autrefois, ambiance années 1950 : bottes de paille, fanions, arche peinte à la main, paddock au Linnering, grande horloge et tableau d'affichage au planétarium, marché de pièces et jazz sur la pelouse, une famille qui pousse sa voiture sans avancer. Fumigènes et drapeaux au dernier tour. Purement visuel. Détail en §7.0.0 nonies | — |
+| `sardine` (La sardine a bouché le port) | Marseille | Tracé inchangé. D'après la galéjade marseillaise : une sardine de 70 m coincée entre les deux quais de la passe, dont l'œil suit le premier de la course ; pointus bloqués, corde, perches, remorqueur et grue à hameçon ; criée, tablées, pétanque et une foule qui exagère sa taille avec les bras ; au dernier tour, elle se dégage à moitié. Purement visuel. Détail en §7.0.0 decies | — |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1107,6 +1108,26 @@ Code : `src/track/props/stadtpark/oldtimer*.ts`. Demande du PO : un événement 
 | Qualité basse, mode Fluide | 40 % de la foule ; le mode Fluide retire foule, fanions, drapeaux et fumigènes, puis paille et orchestre, jamais les voitures proches | Fluidité sur téléphone |
 | Mouvements réduits | gestes et drapeaux à 35 %, moitié des volutes | Accessibilité |
 | Musique | celle du Stadtpark, en attendant un swing | — |
+
+#### 7.0.0 decies La sardine qui a bouché le port de Marseille
+
+Code : `src/track/props/marseille/sardine*.ts`. Ton affectueux : c'est le port entier qui raconte l'histoire. Personnages inventés, aucune marque ni enseigne nouvelle, sirop de menthe sur les tables. La petite sardine du circuit normal laisse la place à la vraie.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Sardine | `SARDINE` : 70 m, museau sur le quai sud, queue dressée au-dessus du quai nord | Vue de Rive-Neuve (110 m de piste) ; la queue dépasse aussi des toits au belvédère de la montée et pendant le vol plané |
+| Œil | vise le premier de la course, débattement 43° (`GAZE`), cligne toutes les 5,3 s | Elle suit la course |
+| Jet d'eau | 26 m/s, 3,6 s toutes les 6,5 s (`JET`) | Repère au-dessus des toits |
+| Éclaboussures | retombent à plus de 15 m du mur de piste | Jamais devant la caméra d'un kart sur la route |
+| Marge | `KEEP_OUT` 1 m, plus `BODY_RADIUS` 1 m, bras ouverts compris | Personne à portée d'un kart ; le code refuse toute autre place |
+| Foule | 184 personnages en 5 lots | 40 % en qualité Basse |
+| Grue | un effort toutes les 8 s : c'est elle qui se soulève | Gag ; l'hameçon lâche au dernier tour |
+| Guirlandes | 5 traversées, point le plus bas 7,9 m (`OVER_ROAD` 7,6 m) | Ne gênent pas un saut |
+| Dernier tour | quand le premier l'entame : coup de queue, cap de 24° vers la mer (`SARDINE.free`), gerbes, sardines qui sautent, chapeaux en l'air | Signal de fin |
+| En ligne, pause | tout est calculé à partir du temps de course | Même image pour tous, figée en pause |
+| Mode Fluide | retire foule, eau, petites sardines et mouettes, puis remorqueur, grue et hameçon ; la sardine et les bateaux restent | Fluidité |
+| Mouvements réduits | gestes, battements et gerbes calmés | Accessibilité |
+| Musique | celle de Marseille | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 

@@ -140,6 +140,7 @@ export default {
   'variant.couronnement': 'Krönungstag',
   'variant.ecole': 'Schulschluss',
   'variant.oldtimer': 'Oldtimerrennen',
+  'variant.sardine': 'Die Riesensardine',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',
