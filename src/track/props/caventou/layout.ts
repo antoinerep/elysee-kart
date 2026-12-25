@@ -45,17 +45,15 @@ export const KERB_OUT = WALL_HALF_WIDTH + 0.5;
 export const PARK_OUT = KERB_OUT + 1.9;
 export const FACADE = PARK_OUT + 1.3;
 
-/** Raccourci : le sud de la rue d'Arsonval, piétonne, entre la barre et l'école. */
+/** Raccourci : une allée privée entre deux immeubles de la rue Berthelot, jusqu'au parking de la barre. */
 export const LANE = { half: 4.3, kerb: 4.5 } as const;
 
 // ------------------------------------------------------------------ Tracé
 
-/** Passage sous la barre (`u` dans le repère d'Arsonval) et ligne de la cour de l'école. */
+/** Passage sous la barre (`u` dans le repère d'Arsonval) et axe de la piste dans la rue d'Arsonval. */
 export const TUNNEL = { u: 8, lat0: -21.5, lat1: -9, half: 8.4, height: 6.6 } as const;
-export const YARD_LAT = 28;
-/** Préau franchi par la piste. */
-export const PREAU = { u0: 44, u1: 55, height: 5.6 } as const;
-/** Axe de la voie ferrée désaffectée (milieu des deux voies), d'est en ouest. */
+export const ARS_LAT = 4.5;
+/** Voie que les karts empruntent (la voie sud, fermée), d'est en ouest. L'autre voie, au nord, reste en service. */
 export const RAIL: readonly P2[] = [[342.7, 43.7], [287, 17.2], [258, 4.1], [230, -8.5], [196, -23.1], [162, -36.5], [45, -83.2], [-62, -126], [-90, -137]];
 
 type Vertex = readonly [x: number, z: number, r: number];
@@ -72,14 +70,12 @@ const CORNERS: readonly Vertex[] = [
   v(NODES.miBer, 17), // devant l'église, vers l'est
   v(NODES.arBer, 20), // entrée du parking de la barre
   v(ars(TUNNEL.u, -43), 18), // face au passage sous la barre
-  v(ars(TUNNEL.u, YARD_LAT), 18), // dans la cour
-  v(ars(61, YARD_LAT), 24), // sortie du préau, vers la rue
-  v(ars(92, 2), 26),
-  v(ars(145, 2), 50),
+  v(ars(TUNNEL.u, ARS_LAT), 16), // sortie du passage, à gauche dans la rue d'Arsonval, face à l'école
+  v(ars(142, ARS_LAT), 50),
   v(ars(172, -7.9), 50), // rue Louis Spriet
-  v(RAIL[0], 17), // accès inventé à la voie ferrée
+  v(RAIL[0], 17), // passage à niveau de l'est : la piste entre sur la voie
   ...RAIL.slice(1, -2).map((p) => v(p, 120)),
-  v(RAIL[RAIL.length - 1], 24), // le long de la résidence
+  v(RAIL[RAIL.length - 1], 24), // passage à niveau de l'ouest : la piste en sort, le long de la résidence
   [-90, -22, 20], // rue Abélard, côté ouest
   v(NODES.cavAbe, 14),
 ];
@@ -152,11 +148,106 @@ export function tAt(p: P2): number {
   return at / total;
 }
 
-/** Axe du raccourci : à gauche dès la sortie du passage, par la rue d'Arsonval, jusqu'à la piste qui revient de la cour. */
+/** Axe du raccourci : à droite de la rue Berthelot, entre l'immeuble sombre et la salle au toit courbe, jusqu'au parking. */
 export function lanePath(): P2[] {
-  const end = ars(99, 1.8);
-  return [...rounded(ars(TUNNEL.u, -14.5), [v(ars(TUNNEL.u, -0.5), 13.5), v(ars(80, -0.5), 60)], end, 3.5), end];
+  const B = heading(NODES.miBer, NODES.arBer);
+  const at = (u: number, lat: number): P2 => [NODES.miBer[0] + B[0] * u - B[1] * lat, NODES.miBer[1] + B[1] * u + B[0] * lat];
+  const end = ars(50, -43.5);
+  return [...rounded(at(70, 3.2), [v(at(86, 5), 14), v(ars(68, -46), 40)], end, 3.5), end];
+}
+/** Allée goudronnée : pleine allure, mais étroite et à prendre de côté. */
+export const LANE_SPEED = 1;
+
+function heading(a: P2, b: P2): P2 {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
 }
 
-/** Rue piétonne : pleine allure, mais étroite et à prendre dès la sortie du passage. */
-export const LANE_SPEED = 1;
+// ------------------------------------------------------------------ Voie ferrée
+
+/** Prolongements de la ligne hors de la piste : droits d'abord, puis une grande courbe cachée derrière le talus boisé. */
+const EAST: readonly Vertex[] = [[560, 80, 160], [470, 88, 220], [396, 69, 240]];
+const WEST: readonly Vertex[] = [[-262, -204, 260], [-352, -258, 220]];
+const FAR_EAST: P2 = [640, 44];
+const FAR_WEST: P2 = [-408, -352];
+/** Voie en service : écart à la voie des karts (m), vers le nord ; clôture basse continue entre les deux. */
+export const TRAIN_LAT = 10.6;
+export const RAIL_FENCE = 8.3;
+export const GAUGE = 0.75;
+
+/** Axe de la voie des karts, d'un bout à l'autre de la ligne, d'est en ouest : `s` en mètres, `lat` vers le nord. */
+export const LINE = (() => {
+  const pts = [...rounded(FAR_EAST, [...EAST, ...RAIL.map((p) => v(p, 120)), ...WEST], FAR_WEST, 4), FAR_WEST];
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const length = cum[cum.length - 1];
+  const tan = pts.map((_, i) => heading(pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]));
+  /** Écrit x, z et la tangente (dx, dz) dans `out`. N'alloue rien. */
+  const sample = (s: number, lat: number, out: { x: number; z: number; dx: number; dz: number }): void => {
+    let [lo, hi] = [0, cum.length - 1];
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= s) lo = mid;
+      else hi = mid;
+    }
+    const f = (s - cum[lo]) / (cum[hi] - cum[lo]);
+    let dx = tan[lo][0] + (tan[hi][0] - tan[lo][0]) * f;
+    let dz = tan[lo][1] + (tan[hi][1] - tan[lo][1]) * f;
+    const l = Math.hypot(dx, dz);
+    dx /= l;
+    dz /= l;
+    out.dx = dx;
+    out.dz = dz;
+    out.x = pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f - dz * lat;
+    out.z = pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f + dx * lat;
+  };
+  const o = { x: 0, z: 0, dx: 0, dz: 0 };
+  const at = (s: number, lat = 0): P2 => {
+    sample(s, lat, o);
+    return [o.x, o.z];
+  };
+  /** Abscisse et écart d'un point du plan. */
+  const of = (x: number, z: number): P2 => {
+    let best = Infinity;
+    let r: P2 = [0, 0];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ex, ez] = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
+      const l = Math.hypot(ex, ez);
+      const f = Math.max(0, Math.min(1, ((x - pts[i][0]) * ex + (z - pts[i][1]) * ez) / (l * l)));
+      const [px, pz] = [x - pts[i][0] - ex * f, z - pts[i][1] - ez * f];
+      const d = px * px + pz * pz;
+      if (d < best) {
+        best = d;
+        r = [cum[i] + l * f, (-px * ez + pz * ex) / l];
+      }
+    }
+    return r;
+  };
+  return { length, sample, at, of };
+})();
+
+// ------------------------------------------------------------------ Rues traversées
+
+/**
+ * Bouches de rue : endroits où la piste croise ou quitte une rue qui continue. `dir` : côté de la rue (repère
+ * `STREET`) où elle continue derrière des barrières basses, le long du mur de piste ouvert.
+ */
+export const CROSSINGS = [
+  { street: 'berthelotW', u: 0, dir: -1, where: 'arrivée au parc, côté ouest' },
+  { street: 'berthelotW', u: 0, dir: 1, where: 'arrivée au parc, côté est' },
+  { street: 'berthelotE', u: 0, dir: -1, where: 'sortie du parc, côté ouest' },
+  { street: 'berthelotE', u: 0, dir: 1, where: 'sortie du parc, côté est' },
+  { street: 'berthelotFar', u: 0, dir: -1, where: 'église, côté ouest' },
+  { street: 'berthelotFar', u: 136.3, dir: 1, where: 'entrée du parking, côté est' },
+  { street: 'berthelotFar', u: 176, dir: -1, where: 'sortie de l’école, côté ouest' },
+  { street: 'berthelotFar', u: 176, dir: 1, where: 'sortie de l’école, côté est' },
+  { street: 'abelard', u: -92, dir: -1, where: 'retour de la voie ferrée, côté ouest' },
+  { street: 'abelard', u: 0, dir: 1, where: 'carrefour Caventou, côté est' },
+  { street: 'abelard', u: 47.6, dir: -1, where: 'carrefour Le Fort, côté ouest' },
+  { street: 'abelard', u: 141.2, dir: 1, where: 'carrefour Michel-Ange, côté est' },
+  { street: 'abelard', u: 331, dir: -1, where: 'carrefour Spriet, côté ouest' },
+  { street: 'abelard', u: 331, dir: 1, where: 'carrefour Spriet, côté est' },
+] as const;
+
+/** Bouts des deux rues, hors de la piste (abscisses des axes) : assez loin pour se fondre dans la brume. */
+export const STREET_ENDS = { berthelotW: -215, berthelotFar: 400, abelardW: -245, abelardE: 470 } as const;

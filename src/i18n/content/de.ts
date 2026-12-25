@@ -262,7 +262,7 @@ export const content: Content = {
     },
     caventou: {
       city: 'in Lille-Süd',
-      zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Le Fort', 'in der Rue Abélard', 'in der Rue Michel-Ange', 'in der Rue Berthelot', 'auf dem Parkplatz am Wohnblock', 'unter dem Wohnblock', 'auf dem Schulhof', 'in der Rue d’Arsonval', 'in der Rue Louis Spriet', 'auf der alten Bahnstrecke', 'vor der Wohnanlage', 'in der Rue Abélard', 'in der Rue Caventou'],
+      zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Le Fort', 'in der Rue Abélard', 'in der Rue Michel-Ange', 'in der Rue Berthelot', 'auf dem Parkplatz am Wohnblock', 'unter dem Wohnblock', 'vor der Schule', 'in der Rue d’Arsonval', 'in der Rue Louis Spriet', 'auf der alten Bahnstrecke', 'vor der Wohnanlage', 'in der Rue Abélard', 'in der Rue Caventou'],
     },
     stadtpark: {
       city: 'im Hamburger Stadtpark',
@@ -284,6 +284,7 @@ export const content: Content = {
     'Sous le lit': 'Unterm Bett',
     'Passage du Checkpoint': 'Checkpoint-Gasse',
     'Allée des conteneurs': 'Containergasse',
+    'Allée de la résidence': 'Weg am Wohnhaus',
     'Forum de Trajan': 'Trajansforum',
     'Raccourci': 'Abkürzung',
   },

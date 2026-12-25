@@ -2,7 +2,7 @@
 import { house } from './houses';
 import { Face, PAL } from './kit';
 import { FACADE } from './layout';
-import { Axis, STREET, type Town } from './town';
+import { STREET, type Town } from './town';
 
 const ORANGE = 0xb5603f;
 
@@ -17,22 +17,18 @@ export function buildSpriet(t: Town): void {
   redBlock(S.face(m, 14, 46, -FACADE));
   t.row(S, -FACADE, 46.4, 98, { tall: 0.1, style: orange });
   archHouse(S.face(m, 98.4, 107.4, -FACADE));
-  t.row(S, -FACADE, 107.8, 176, { tall: 0.15, style: orange });
+  t.row(S, -FACADE, 107.8, 157, { tall: 0.15, style: orange });
   // droite
   t.row(S, FACADE, 10, 82, { tall: 0.1, style: (i) => orange(i + 1) });
   octagonHouse(S.face(m, 82.4, 90.4, FACADE));
   t.row(S, FACADE, 90.8, 172, { tall: 0.1, style: orange });
-  // au bout : rangée basse de brique de part et d'autre de l'accès, bouts de rue fermés
-  t.row(A, -FACADE, 294, 320, { tall: 0 });
-  t.row(A, -FACADE, 338, 366, { tall: 0 });
-  t.row(A, FACADE, 294, 324, { tall: 0 });
-  t.row(A, FACADE, 340, 366, { tall: 0 });
-  t.row(new Axis(A.at(290, -14), A.at(290, 14)), 4, 0, 28);
-  t.row(new Axis(A.at(371, -14), A.at(371, 14)), -4, 0, 28);
-  const B = STREET.berthelotFar;
-  t.row(B, -FACADE, 150, 172, {});
-  t.row(new Axis(B.at(222, -16), B.at(222, 6)), -4, 0, 22);
-  t.row(B, -FACADE, 192, 214, {});
+  // de part et d'autre du carrefour avec Abélard : rangées basses de brique
+  t.row(A, -FACADE, 292, 320, { tall: 0 });
+  t.row(A, -FACADE, 338, 368, { tall: 0 });
+  t.row(A, FACADE, 292, 326, { tall: 0 });
+  t.row(A, FACADE, 340, 368, { tall: 0 });
+  // Berthelot, après l'école, côté sud
+  t.row(STREET.berthelotFar, FACADE, 213, 236, {});
 }
 
 /** Immeuble de trois niveaux, brique rouge, grandes lucarnes blanches. */

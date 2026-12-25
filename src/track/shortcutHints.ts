@@ -85,7 +85,7 @@ const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   bruxelles: { name: 'Galeries royales Saint-Hubert', text: 'Par les Galeries', sub: 'Passage couvert' },
   repas: { name: 'Sous la baguette', text: 'Par la baguette', sub: 'Miettes de l\u2019État' },
   chambre: { name: 'Sous le lit', text: 'Sous le lit', sub: 'Chut !' },
-  caventou: { name: 'Rue d’Arsonval', text: 'Par la rue piétonne', sub: 'Rue d’Arsonval' },
+  caventou: { name: 'Allée de la résidence', text: 'Par l’allée', sub: 'Vers le parking' },
   stadtpark: { name: 'Waldweg', text: 'Waldweg', sub: 'Stadtpark' },
 };
 

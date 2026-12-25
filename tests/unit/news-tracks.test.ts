@@ -33,7 +33,7 @@ const LANDMARKS: Record<string, [number, number, string][]> = {
   ],
   caventou: [
     [-21.6, 55, 'Caventou'], [-43, 132, 'arche'], [3, 123, 'Le Fort'], [58, 14, 'Abélard'], [90, 100, 'Michel-Ange'], [132, 194, 'Berthelot'], [115, 351, 'sous la grande barre'],
-    [184, 368, 'cour de l’école'], [195, 298, 'Arsonval'], [250, 193, 'Spriet'], [153, -40, 'voie ferrée'], [-10, -2, 'Abélard'], [-8, 20, 'Caventou'],
+    [153, 375, 'école'], [185, 322, 'Arsonval'], [250, 193, 'Spriet'], [153, -40, 'voie ferrée'], [-10, -2, 'Abélard'], [-8, 20, 'Caventou'],
   ],
   stadtpark: [
     [-70, 81, 'Ohlsdorfer'], [-129, 114, 'marché'], [-194, 65, 'Alsterdorfer'], [-47, -45, 'Himmel'], [88, -115, 'au bord du parc'], [294, -219, 'Jahnring'], [439, -126, 'forêt'],

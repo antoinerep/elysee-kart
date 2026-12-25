@@ -424,7 +424,12 @@ export function windowAt(f: Face, u: number, y: number, w: number, h: number, o:
     f.rect(u + 0.04, u + w - 0.04, cut, yt, 0.065, PAL.shutter);
     if (o.slats) for (let k = 1; k < 6; k++) f.rect(u + 0.04, u + w - 0.04, cut + ((yt - cut) * k) / 6, cut + ((yt - cut) * k) / 6 + 0.025, 0.07, PAL.grey);
   }
-  if (o.sill !== null) f.block(u - 0.12, u + w + 0.12, y - 0.12, y, 0, 0.16, o.sill ?? PAL.cream);
+  if (o.sill !== null) {
+    // appui : devant et dessus seulement
+    const c = o.sill ?? PAL.cream;
+    f.rect(u - 0.12, u + w + 0.12, y - 0.12, y, 0.16, c);
+    f.mass.poly([f.p(u - 0.12, y, 0), f.p(u + w + 0.12, y, 0), f.p(u + w + 0.12, y, 0.16), f.p(u - 0.12, y, 0.16)], c, UP);
+  }
 }
 
 /** Porte étroite avec imposte ; `oval` : hublot. */

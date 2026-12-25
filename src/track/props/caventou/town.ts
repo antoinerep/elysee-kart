@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mulberry32, type TrackSpline } from '../../TrackBuilder';
 import { Face, Mass, PAL, UP, type Skin } from './kit';
 import { house, randomHouse, type HouseSpec } from './houses';
-import { ars, lanePath, NODES, RAIL, type P2 } from './layout';
+import { ars, ARS_LAT, lanePath, NODES, RAIL, type P2 } from './layout';
 import type { Spot } from './props';
 import { Signs } from './signs';
 
@@ -50,6 +50,8 @@ export const STREET = {
   berthelotFar: new Axis(NODES.miBer, NODES.arBer),
   /** Rue d'Arsonval, vers le nord : la barre à gauche (lat < 0), l'école à droite. */
   arsonval: new Axis(ars(0, 0), ars(157, 0)),
+  /** Même rue, repère décalé vers l'est : la piste y est à lat = 2, l'école et son trottoir au-delà. */
+  ecole: new Axis(ars(0, ARS_LAT - 2), ars(157, ARS_LAT - 2)),
   spriet: new Axis(NODES.spBer, NODES.spAbe),
   /** Voie ferrée, partie droite, vers l'ouest : le quartier est à gauche (lat < 0), les serres à droite. */
   rail: new Axis(RAIL[5], RAIL[7]),

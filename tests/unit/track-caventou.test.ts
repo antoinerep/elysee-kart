@@ -1,11 +1,13 @@
 /**
  * Caventou (Lille-Sud) : plan fidèle au quartier réel (longueur et cap des rues à ±10 %, façades reculées de la valeur
- * déclarée), grille face au square, chaussée dégagée, raccourci de la rue d'Arsonval, budget, miroir, bots à toutes les cylindrées.
+ * déclarée), grille face au square, chaussée dégagée, raccourci de l'allée, train, budget, miroir, bots à toutes les cylindrées.
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createTrack, meta } from '../../src/track/cities/caventou';
 import { FACADE, LANE, NODES, REAL_FACADES, REAL_STREETS, ROAD_HALF_WIDTH as R, WALL_HALF_WIDTH as W } from '../../src/track/props/caventou/layout';
+import { LINE, RAIL_FENCE, TRAIN_LAT } from '../../src/track/props/caventou/layout';
+import { TRAIN, trainAt } from '../../src/track/props/caventou/train';
 import { STREET } from '../../src/track/props/caventou/town';
 import { LE_FORT_EAST, LE_FORT_STRIPED, LE_FORT_WEST, MICHEL_NORTH_EAST, MICHEL_NORTH_WEST, MICHEL_SOUTH_EAST, MICHEL_SOUTH_WEST, type Build } from '../../src/track/props/caventou/terraces';
 import { VAN } from '../../src/track/props/caventou/streets';
@@ -109,7 +111,7 @@ describe('Caventou — décor', () => {
     expect(width(MICHEL_SOUTH_WEST)).toBeCloseTo(67 - 51.2);
   });
 
-  it('rien sur la chaussée ni dans la rue piétonne (sommets et centres des triangles, de 7 cm à 5 m)', () => {
+  it('rien sur la chaussée ni dans l’allée (sommets et centres des triangles, de 7 cm à 5 m)', () => {
     track.root.updateMatrixWorld(true);
     const bad: string[] = [];
     const lane = track.shortcuts![0].path;
@@ -144,6 +146,48 @@ describe('Caventou — décor', () => {
     }
     expect([...new Set(bad)].slice(0, 10)).toEqual([]);
   }, 120_000);
+
+  it('train : jamais à portée d’un kart, clôture comprise ; même horloge, même image ; il croise la course à chaque tour', () => {
+    const train = track.root.getObjectByName('caventou:train') as THREE.InstancedMesh;
+    const box = new THREE.Box3().setFromBufferAttribute(train.geometry.getAttribute('position') as THREE.BufferAttribute);
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    let least = Infinity;
+    let shown = 0;
+    for (let t = 0; t < TRAIN.period; t += 0.05) {
+      track.updateShow!(t, 0.5, 3);
+      expect(train.visible).toBe(Number.isFinite(trainAt(t)));
+      if (!train.visible) continue;
+      shown++;
+      for (let i = 0; i < 2; i++) {
+        train.getMatrixAt(i, m);
+        for (const x of [box.min.x, box.max.x]) for (const z of [box.min.z, 0, box.max.z]) {
+          p.set(x, 0, z).applyMatrix4(m);
+          least = Math.min(least, toAxis(p.x, p.z));
+          expect(LINE.of(p.x, p.z)[1]).toBeGreaterThan(RAIL_FENCE + 0.3); // il reste derrière la clôture
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(400);
+    // mur à 6,9 m : plus d'un mètre de marge au-delà
+    expect(least).toBeGreaterThan(W + 1);
+    // la voie du train ne coupe jamais la piste, même là où le train n'est pas passé
+    for (let s = 0; s < LINE.length; s += 1) expect(toAxis(...LINE.at(s, TRAIN_LAT))).toBeGreaterThan(W + 3);
+    track.updateShow!(20, 0.5, 3);
+    const a = train.instanceMatrix.array.slice();
+    track.updateShow!(31, 0.5, 3);
+    track.updateShow!(20, 0.9, 3);
+    expect([...train.instanceMatrix.array]).toEqual([...a]);
+    expect(TRAIN.period).toBeGreaterThanOrEqual(25);
+    expect(TRAIN.period).toBeLessThanOrEqual(40);
+  });
+
+  it('la voie des karts existe des deux côtés, loin au-delà des deux passages, et reste sous la piste', () => {
+    const on = Array.from({ length: Math.floor(LINE.length) }, (_, s) => toAxis(...LINE.at(s, 0)) < 1);
+    expect(on.indexOf(true)).toBeGreaterThan(200);
+    expect(on.length - on.lastIndexOf(true)).toBeGreaterThan(200);
+    expect(on.filter(Boolean).length).toBeGreaterThan(400);
+  });
 
   it('van gris garé derrière la bordure, hors de portée des karts', () => {
     for (const du of [-2.5, 0, 2.5]) for (const dl of [-1.1, 1.1]) {
@@ -197,7 +241,7 @@ describe('Caventou — décor', () => {
 });
 
 describe('Caventou — raccourci et courses', () => {
-  it.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('rue piétonne (%s) : gagne 1 à 1,8 s sans mur ni remise en piste', (_n, t) => {
+  it.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('allée (%s) : gagne 1 à 1,8 s sans mur ni remise en piste', (_n, t) => {
     const m = measureShortcut(t);
     expect(m.cut).toMatchObject({ reached: true, wallHits: 0, respawns: 0 });
     expect(m.gain).toBeGreaterThan(1);
