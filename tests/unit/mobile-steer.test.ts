@@ -139,6 +139,12 @@ describe('direction tactile : montée limitée', () => {
 });
 
 describe('gyroscope : courbe', () => {
+  it('doux au centre : au plus 22 % de braquage à mi-inclinaison', () => {
+    const v = tiltToSteer(GYRO_MAX_DEG / 2, GYRO_MAX_DEG, GYRO_DEADZONE_DEG, GYRO_EXPO);
+    expect(v).toBeGreaterThan(0.15);
+    expect(v).toBeLessThan(0.22);
+  });
+
   it('zone morte, monotone, plein braquage à l’angle max, plus doux au centre que linéaire', () => {
     expect(tiltToSteer(GYRO_DEADZONE_DEG, GYRO_MAX_DEG, GYRO_DEADZONE_DEG, GYRO_EXPO)).toBe(0);
     expect(tiltToSteer(GYRO_MAX_DEG, GYRO_MAX_DEG, GYRO_DEADZONE_DEG, GYRO_EXPO)).toBe(1);

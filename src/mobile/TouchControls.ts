@@ -642,7 +642,7 @@ export class TouchControls {
     const sens = this.prefs.steerSens;
     const expo = steerExpo(JOYSTICK_EXPO, sens, STEER_EXPO_MIN, STEER_EXPO_MAX);
     let steer = this.stickId >= 0 ? joystickToSteer(this.stickDx, JOYSTICK_RADIUS, JOYSTICK_DEADZONE, expo) : 0;
-    let rise = TOUCH_STEER_RISE_RATE;
+    let rise = TOUCH_STEER_RISE_RATE * sens;
     let back = TOUCH_STEER_RETURN_RATE;
     if (this.prefs.gyro && this.gyroState === 'on' && this.tiltValid) {
       // Gyroscope : plein braquage à GYRO_MAX_DEG / sensibilité, zone morte, courbe expo, puis lissage.
@@ -651,12 +651,12 @@ export class TouchControls {
       this.gyroSteer += (target - this.gyroSteer) * (1 - Math.exp(-dt / GYRO_SMOOTH_TAU));
       if (Math.abs(this.gyroSteer) >= Math.abs(steer)) {
         steer = this.gyroSteer;
-        rise = GYRO_STEER_RISE_RATE;
+        rise = GYRO_STEER_RISE_RATE * this.prefs.gyroSens; // sa propre sensibilité, pas celle du joystick
         back = GYRO_STEER_RETURN_RATE;
       }
     }
     // Montée limitée (comme le clavier lissé) : plus de saut 0 → ±1 quand le pouce part en butée.
-    this.steerOut = slewSteer(this.steerOut, steer, dt, rise * sens, back);
+    this.steerOut = slewSteer(this.steerOut, steer, dt, rise, back);
     const braking = this.held.brake > 0;
     t.steer = this.steerOut;
     t.brake = braking ? 1 : 0;

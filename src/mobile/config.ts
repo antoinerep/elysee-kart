@@ -30,7 +30,7 @@ export const STEER_EXPO_MAX = 3.8;
  */
 export const TOUCH_STEER_RISE_RATE = 2.8;
 export const TOUCH_STEER_RETURN_RATE = 7;
-/** Mêmes limites quand c'est le gyroscope qui dirige (il a déjà son lissage, GYRO_SMOOTH_TAU). */
+/** Mêmes limites quand c'est le gyroscope qui dirige (× sensibilité du gyroscope ; il a déjà son lissage, GYRO_SMOOTH_TAU). */
 export const GYRO_STEER_RISE_RATE = 3.5;
 export const GYRO_STEER_RETURN_RATE = 9;
 
@@ -54,8 +54,11 @@ export const SWIPE_MAX_TIME = 0.45;
  */
 export const GYRO_MAX_DEG = 32;
 export const GYRO_DEADZONE_DEG = 3;
-/** Exposant de la courbe de réponse du gyroscope (petite inclinaison → petit braquage). */
-export const GYRO_EXPO = 1.4;
+/**
+ * Exposant de la courbe de réponse du gyroscope (petite inclinaison → petit braquage).
+ * 1,4 → 2 : la mi-inclinaison (16°) donne ~20 % de braquage au lieu de 32 % ; plein braquage inchangé à 32°.
+ */
+export const GYRO_EXPO = 2;
 /** Lissage exponentiel du gyroscope (constante de temps, s) : filtre les tremblements de la main. */
 export const GYRO_SMOOTH_TAU = 0.12;
 /** Gyroscope activé mais aucun événement `deviceorientation` reçu après ce délai (s) ⇒ « gyroscope muet » (permission iOS manquante…). */
