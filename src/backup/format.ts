@@ -50,8 +50,6 @@ export const SETTING_KEYS: readonly string[] = [
   'elysee-kart.fpsCap',
   'elysee-kart.eco',
   'elysee-kart.hudMessages',
-  'elysee-kart.minimap',
-  'elysee-kart.minimap.split',
   'elysee-kart.newsTicker.v1',
   'elysee-kart.splitLayout',
   'elysee-kart.recordGhost',

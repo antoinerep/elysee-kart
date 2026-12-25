@@ -56,7 +56,6 @@ export default {
   'game.padOffTouch': 'Verbinde es wieder oder fahr mit den Knöpfen auf dem Bildschirm weiter.',
   'game.padBack': 'Gamepad wieder verbunden',
   'game.padBackHint': 'Weiter mit {key}',
-  'game.mapHidden': 'Minimap ausgeblendet — N zum Einblenden',
   'game.mapOn': 'Minimap eingeblendet (Taste N)',
   'game.mapOff': 'Minimap ausgeblendet — N zum Wiedereinblenden',
   'game.newLap': 'Neuer Rundenrekord!',

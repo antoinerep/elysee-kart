@@ -1062,14 +1062,6 @@ export class Game {
     } else this.renderer.info.autoReset = false;
   }
 
-  /**
-   * Écran partagé : la minimap masquée (touche N, préférence persistée) est annoncée au départ — à 2, l'aide « N »
-   * du HUD solo est masquée et rien d'autre n'indiquerait qu'elle existe (retour PO « pas de minimap à 2 »).
-   */
-  private announceHiddenMinimap(): void {
-    if (this.minimap.isSplit && !this.minimap.preference) this.hud.toast(t('game.mapHidden'));
-  }
-
   /** Grand Prix (podium) : repasse en vue solo plein écran (viewport, HUD, caméra). */
   setSoloView(): void {
     this.localPlayers = 1;
@@ -1522,7 +1514,6 @@ export class Game {
     this.hud.showPause(false);
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
-    this.announceHiddenMinimap();
     if (o.announce) this.hud.toast(o.announce);
     this.menus.show(null);
     this.input.clearEdges();
@@ -1646,7 +1637,6 @@ export class Game {
     this.hud.hideResults();
     this.hud.showRace(true);
     this.minimap.setRaceActive(true);
-    this.announceHiddenMinimap();
     this.menus.show(null);
     this.input.clearEdges();
     this.audio.setPaused(false);
@@ -2436,7 +2426,7 @@ export class Game {
     if (input.consumeHelp()) this.hud.toggleHelp();
     if (input.consumeMinimap()) {
       this.minimap.toggle();
-      // Préférence persistée : on l'annonce (sinon une minimap masquée par erreur semble « absente »).
+      // Annoncé, sinon une minimap masquée par erreur semble « absente » ; elle revient à la course suivante.
       if (this.mode === 'race') this.hud.toast(this.minimap.preference ? t('game.mapOn') : t('game.mapOff'));
     }
     input.consumeStart();

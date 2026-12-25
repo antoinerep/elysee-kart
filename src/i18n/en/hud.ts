@@ -58,7 +58,6 @@ export default {
   'game.padOffTouch': 'Reconnect it, or carry on with the on-screen buttons.',
   'game.padBack': 'Gamepad reconnected',
   'game.padBackHint': '{key} to resume',
-  'game.mapHidden': 'Minimap hidden — press N to show it',
   'game.mapOn': 'Minimap shown (N key)',
   'game.mapOff': 'Minimap hidden — press N to bring it back',
   'game.newLap': 'New lap record!',

@@ -56,7 +56,6 @@ export default {
   'game.padOffTouch': 'Rebranche-la, ou reprends avec les boutons à l’écran.',
   'game.padBack': 'Manette reconnectée',
   'game.padBackHint': '{key} pour reprendre',
-  'game.mapHidden': 'Minimap masquée — touche N pour l’afficher',
   'game.mapOn': 'Minimap affichée (touche N)',
   'game.mapOff': 'Minimap masquée — touche N pour la réafficher',
   'game.newLap': 'Nouveau record du tour !',
