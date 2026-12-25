@@ -552,6 +552,25 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.903, 'sur l’esplanade'],
     ],
   },
+  stade: {
+    city: 'au Grand Stade',
+    zones: [
+      [0, 'devant le stade'],
+      [0.025, 'dans le tunnel des vestiaires'],
+      [0.066, 'sur la pelouse'],
+      [0.105, 'devant la cage de Huit-Gants'],
+      [0.13, 'sur la rampe de la pelouse montante'],
+      [0.16, 'dans la boîte à spectacles'],
+      [0.285, 'dans la montée des tribunes'],
+      [0.395, 'sur la coursive'],
+      [0.485, 'au-dessus de la pelouse'],
+      [0.52, 'le long du terrain'],
+      [0.625, 'dans le tunnel des supporters'],
+      [0.668, 'sur le parvis'],
+      [0.735, 'devant la friterie'],
+      [0.8, 'au village des supporters'],
+    ],
+  },
   caventou: {
     city: 'à Lille-Sud',
     zones: [
@@ -613,6 +632,7 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
 export function newsTrackKey(trackName: string): string {
   const n = trackName.toLowerCase();
   if (n.includes('lou-vroum')) return 'musee';
+  if (n.includes('grand stade')) return 'stade';
   if (n.includes('stadtpark')) return 'stadtpark';
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
   if (n.includes('monistrol') || n.includes('bilhard')) return 'monistrol';

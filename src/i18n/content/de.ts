@@ -264,6 +264,10 @@ export const content: Content = {
       city: 'im schlafenden Museum',
       zones: ['vor der Pyramide', 'unter der Pyramide', 'in der großen Halle', 'auf der großen Treppe', 'vor der geflügelten Statue', 'in der goldenen Galerie', 'im roten Saal', 'in der sehr langen Galerie', 'vor dem winzigen Porträt', 'im Burggraben', 'rund um den Bergfried', 'im Skulpturenhof', 'unter dem Gewölbegang', 'auf dem Vorplatz'],
     },
+    stade: {
+      city: 'im Grand Stade',
+      zones: ['vor dem Stadion', 'im Kabinentunnel', 'auf dem Rasen', 'vor dem Tor von Acht-Handschuh', 'auf der Rampe unter dem Hubrasen', 'in der Showbox', 'beim Aufstieg durch die Tribünen', 'auf dem oberen Umgang', 'über dem Rasen', 'entlang der Seitenlinie', 'im Fantunnel', 'auf dem Vorplatz', 'vor der Pommesbude', 'im Fandorf'],
+    },
     caventou: {
       city: 'in Lille-Süd',
       zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Le Fort', 'in der Rue Abélard', 'in der Rue Michel-Ange', 'in der Rue Berthelot', 'auf dem Parkplatz am Wohnblock', 'unter dem Wohnblock', 'vor der Schule', 'in der Rue d’Arsonval', 'in der Rue Louis Spriet', 'auf der alten Bahnstrecke', 'vor der Wohnanlage', 'in der Rue Abélard', 'in der Rue Caventou'],
@@ -289,6 +293,7 @@ export const content: Content = {
     'Passage du Checkpoint': 'Checkpoint-Gasse',
     'Allée des conteneurs': 'Containergasse',
     'Derrière le tableau': 'Hinter dem Gemälde',
+    'Par la friterie': 'An der Pommesbude vorbei',
     'Allée de la résidence': 'Weg am Wohnhaus',
     'Forum de Trajan': 'Trajansforum',
     'Raccourci': 'Abkürzung',

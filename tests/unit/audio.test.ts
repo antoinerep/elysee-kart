@@ -199,9 +199,9 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ScoreId[];
-  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
+  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
 
-  it('16 thèmes de course (essai + 7 villes + banquet + chambre + musée + 5 fêtes) + 5 jingles, couleur locale', () => {
+  it('17 thèmes de course (essai + 7 villes + banquet + chambre + musée + stade + 5 fêtes) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');

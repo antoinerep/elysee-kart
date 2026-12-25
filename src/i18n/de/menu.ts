@@ -204,6 +204,8 @@ export default {
   'track.caventou': 'Caventou',
   'city.musee': 'Schlafendes Museum',
   'track.musee': 'Nacht im Lou-wrumm',
+  'city.stade': 'Spielabend',
+  'track.stade': 'Das Grand Stade',
   'city.stadtpark': 'Hamburg Planetarium',
   'track.stadtpark': 'Stadtpark',
   'city.marches': 'Der Gipfel',

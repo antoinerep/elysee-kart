@@ -54,8 +54,8 @@ function force(mode: ConjugaisonMode, pick: (q: Question) => Outcome): void {
 }
 
 describe('conjugaison : placement des portiques (test 6)', () => {
-  it('respecte les conditions du §3.2 sur les 17 circuits et leurs variantes', () => {
-    expect(new Set(built.map((b) => b.id)).size).toBe(17);
+  it('respecte les conditions du §3.2 sur les 18 circuits et leurs variantes', () => {
+    expect(new Set(built.map((b) => b.id)).size).toBe(18);
     const short: Record<string, ConjLevel[]> = {};
     for (const { id, variant, track } of built)
       for (const level of GROUPS) {

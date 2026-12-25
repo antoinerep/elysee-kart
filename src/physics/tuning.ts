@@ -803,9 +803,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v42 : Caventou, chantier de la voie ferrée (obstacles, tremplins, turbos, pièces) ; un invité plus ancien roulerait à travers.
  * v43 : variante « Tempête au sommet » des Marches du pouvoir (vent, sol mouillé, tartes et farine) ; un invité plus ancien roulerait au sec.
  * v44 : nouveau circuit « Nuit au Lou-vroum » ; un invité plus ancien ne l'a pas.
+ * v45 : nouveau circuit « Le Grand Stade » ; un invité plus ancien ne l'a pas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 44;
+export const NET_PROTOCOL_VERSION = 45;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

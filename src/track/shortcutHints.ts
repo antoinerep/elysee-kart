@@ -88,6 +88,7 @@ const THEMES: Record<string, { name: string; text: string; sub: string }> = {
   chambre: { name: 'Sous le lit', text: 'Sous le lit', sub: 'Chut !' },
   caventou: { name: 'Allée de la résidence', text: 'Par l’allée', sub: 'Vers le parking' },
   musee: { name: 'Derrière le tableau', text: 'Derrière le tableau', sub: 'Porte dérobée' },
+  stade: { name: 'Par la friterie', text: 'Par la friterie', sub: 'Sans sauce' },
   stadtpark: { name: 'Waldweg', text: 'Waldweg', sub: 'Stadtpark' },
 };
 
@@ -272,6 +273,7 @@ function createAtlas(theme: string, text: string, sub: string): THREE.Texture | 
     chambre: { bg: '#ffffff', fg: '#23408e', border: '#d8323c', font: 'bold 56px cursive' }, // étiquette d'écolier
     caventou: { bg: '#223a78', fg: '#ffffff', border: '#e8e8e4', font: 'bold 44px sans-serif' },
     musee: { bg: '#7c1824', fg: '#ffe08a', border: '#f0b93a', font: 'bold 36px Georgia, serif' }, // cartel doré
+    stade: { bg: '#ffc93f', fg: '#c3202e', border: '#c3202e', font: 'bold 46px sans-serif' }, // enseigne de la friterie
     stadtpark: { bg: '#2f5d3a', fg: '#ffffff', border: '#f1efe6', font: 'bold 54px sans-serif' }, // panneau de parc
     antique: { bg: '#fbf0d6', fg: '#b2321f', border: '#b2321f', font: 'bold 40px serif' }, // enseigne peinte
   };

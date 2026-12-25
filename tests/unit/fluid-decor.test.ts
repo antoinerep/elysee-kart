@@ -43,6 +43,7 @@ describe('règles', () => {
     for (const n of ['tapis', 'massifs', 'gag', 'jardinier']) expect(fluidRule(`bruxelles:fleurs:${n}`), n).toBe('keep');
     for (const n of ['remorqueur', 'grue', 'hamecon']) expect(fluidRule(`marseille:sardine:${n}`), n).toBe('detail');
     expect(fluidRule('londres:couronnement:balcon')).toBe('detail');
+    for (const [n, rule] of [['foule:loin:0', 'everywhere'], ['halos:parvis', 'everywhere'], ['gradins:loin:0', 'keep'], ['demi-pelouse', 'keep'], ['toit-mobile', 'keep'], ['ballon', 'keep'], ['tondeuse', 'keep'], ['bati:tribune-basse', 'keep'], ['tableau', 'keep']] as const) expect(fluidRule(`stade:${n}`), n).toBe(rule);
     for (const [n, rule] of [['halos:hall', 'everywhere'], ['cambrioleur:0', 'detail'], ['salle:hall', 'keep'], ['tableaux:galerie', 'keep'], ['ronde:gardien', 'keep'], ['ronde:alarme', 'keep']] as const) expect(fluidRule(`musee:${n}`), n).toBe(rule);
     expect(fluidRule('monistrol:conscrits:danseurs:0')).toBe('crowd');
     expect(fluidRule('monistrol:conscrits:chars:0')).toBe('sector');

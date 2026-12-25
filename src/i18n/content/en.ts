@@ -262,6 +262,10 @@ export const content: Content = {
       city: 'at the sleeping museum',
       zones: ['outside the pyramid', 'under the pyramid', 'in the great hall', 'on the grand staircase', 'by the winged statue', 'in the golden gallery', 'in the red room', 'in the very long gallery', 'by the tiny portrait', 'in the moat', 'around the keep', 'in the sculpture court', 'under the vaulted passage', 'on the esplanade'],
     },
+    stade: {
+      city: 'at the Grand Stade',
+      zones: ['outside the stadium', 'in the dressing-room tunnel', 'on the pitch', 'by Eight-Gloves’ goal', 'on the ramp under the rising pitch', 'in the show box', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the touchline', 'in the fans’ tunnel', 'on the forecourt', 'by the chip stand', 'in the fan village'],
+    },
     caventou: {
       city: 'in South Lille',
       zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Le Fort', 'on Rue Abélard', 'on Rue Michel-Ange', 'on Rue Berthelot', 'in the tower block car park', 'under the tower block', 'outside the school', 'on Rue d’Arsonval', 'on Rue Louis Spriet', 'on the old railway line', 'by the housing estate', 'on Rue Abélard', 'on Rue Caventou'],
@@ -289,6 +293,7 @@ export const content: Content = {
     'Allée des conteneurs': 'Container Alley',
     'Forum de Trajan': 'Trajan’s Forum',
     'Derrière le tableau': 'Behind the Painting',
+    'Par la friterie': 'Past the Chip Stand',
     'Allée de la résidence': 'Residents’ Alley',
     'Waldweg': 'Woodland Path',
     'Raccourci': 'Shortcut',
