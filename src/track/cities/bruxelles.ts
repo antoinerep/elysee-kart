@@ -15,7 +15,8 @@
  *  - **Petit centre** : rue pavée, maisons étroites à pignons à gradins, friterie, gaufres, chocolatier,
  *    fresques BD génériques, **Manneken-Pis** au coin, retour sur la Grand-Place.
  *
- * Variantes : aucune spéciale ; le miroir est appliqué par le registre (`variants/mirror.ts`).
+ * Variantes : « Tapis de fleurs » (`fleurs`, props/bruxelles/fleurs.ts), purement visuelle ; le miroir est appliqué par le
+ * registre (`variants/mirror.ts`).
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -26,6 +27,7 @@ import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type
 import { BXP } from '../props/bruxelles/kit';
 import { BXL, BXL_POINTS, UPPER_Y } from '../props/bruxelles/layout';
 import { buildBruxellesDecor, type BruxellesDecor } from '../props/bruxelles/decor';
+import { addFleurs, type FleursInfo } from '../props/bruxelles/fleurs';
 import { groundKind } from '../props/bruxelles/ville';
 import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
@@ -97,17 +99,18 @@ export interface BruxellesFeatures {
 
 export interface BruxellesTrack extends BuiltTrack {
   features: BruxellesFeatures;
+  /** Variante « Tapis de fleurs » : personnages et objets animés. */
+  fleurs?: FleursInfo;
 }
 
 const _v = new THREE.Vector3();
 
-/** Aucune variante spéciale : le registre applique le miroir générique (`variants/mirror.ts`). */
+/** `fleurs` : même circuit, décor fleuri. Le registre applique le miroir générique. */
 export function createTrack(opts: TrackCreateOptions = {}): BruxellesTrack {
-  void opts;
-  return createBruxellesTrack();
+  return createBruxellesTrack(opts.variant === 'fleurs');
 }
 
-export function createBruxellesTrack(): BruxellesTrack {
+export function createBruxellesTrack(fleurs = false): BruxellesTrack {
   const R = BXL_ROAD_HALF_WIDTH;
   const W = BXL_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
@@ -117,7 +120,7 @@ export function createBruxellesTrack(): BruxellesTrack {
   const rampBigT = tAt(BXL.rampBigFoot[0], BXL.rampBigFoot[1]);
 
   const track = buildTrack({
-    name: 'Bruxelles — Rallye de la Grand-Place',
+    name: fleurs ? 'Bruxelles — Tapis de fleurs' : 'Bruxelles — Rallye de la Grand-Place',
     controlPoints: BXL_POINTS,
     roadHalfWidth: R,
     wallHalfWidth: W,
@@ -229,6 +232,7 @@ export function createBruxellesTrack(): BruxellesTrack {
     upperY: UPPER_Y,
     corridor: { x: gx, z0: zIn, z1: zOut, half: BXL_SHORTCUT.halfWidth },
     mont,
+    fleurs,
   });
 
   // ------------------------------------------------------------------ Indices du raccourci (module commun)
@@ -246,10 +250,14 @@ export function createBruxellesTrack(): BruxellesTrack {
   });
   installShortcutHints(track, [hints]);
   finishMeshes(track, decor, inCobbles);
+  if (decor.fleurs) {
+    track.variant = 'fleurs';
+    track.fleurs = addFleurs(track, decor.fleurs);
+  }
 
   track.features = { cobbles, mont, corridor, shortcutPath, rampSmallT, rampBigT, decor };
   for (const name of ['bxlTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
-  lightenMeshes(track.root, { structures: 28, bxlTown: 28, terrain: 28 }, ['terrain']);
+  lightenMeshes(track.root, { structures: 28, bxlTown: 28, terrain: 28, 'bruxelles:fleurs:massifs': 40 }, ['terrain']);
   return track;
 }
 

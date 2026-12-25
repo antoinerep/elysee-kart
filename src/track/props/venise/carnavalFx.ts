@@ -69,7 +69,8 @@ export class FestaConfetti {
   private slot = 0;
   private last = -1e9;
 
-  constructor(name = 'venise:carnaval:confettis', colors: readonly number[] = FESTA_COLORS) {
+  /** `ribbons` : mêle des serpentins à la pluie (sinon, que de petites pièces). */
+  constructor(name = 'venise:carnaval:confettis', colors: readonly number[] = FESTA_COLORS, ribbons = true) {
     const nPuff = PUFF.slots * PUFF.pieces;
     const n = nPuff + RAIN.fullPieces;
     const a = new Float32Array(n * 4);
@@ -82,9 +83,9 @@ export class FestaConfetti {
     mat.name = 'confettis-venise';
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uT: this.uT, uRace: this.uRace, uPuff: { value: this.puffs } });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', HEAD).replace('#include <project_vertex>', MOVE);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', HEAD).replace('#include <project_vertex>', ribbons ? MOVE : MOVE.replace('len = 5.0', 'len = 1.3'));
     };
-    mat.customProgramCacheKey = () => 'ek-confettis-venise';
+    mat.customProgramCacheKey = () => (ribbons ? 'ek-confettis-venise' : 'ek-confettis-sans-serpentin');
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     const I = new THREE.Matrix4();
     const c = new THREE.Color();

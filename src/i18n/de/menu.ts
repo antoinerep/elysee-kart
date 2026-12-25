@@ -141,6 +141,7 @@ export default {
   'variant.ecole': 'Schulschluss',
   'variant.oldtimer': 'Oldtimerrennen',
   'variant.sardine': 'Die Riesensardine',
+  'variant.fleurs': 'Blumenteppich',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',

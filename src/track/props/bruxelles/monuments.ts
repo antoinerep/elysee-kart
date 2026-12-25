@@ -183,9 +183,9 @@ export function kingHouse(k: PropKit, m: THREE.Matrix4, w: number): void {
 /**
  * Atomium (×0,75) : 9 sphères argentées aux sommets et au centre d'un cube posé sur une pointe,
  * reliées par 20 tubes (12 arêtes + 8 diagonales), 3 bipodes, pavillon d'accueil, bandeau vitré
- * dans la sphère haute. Base y = 0 sous la sphère basse. Renvoie la hauteur du sommet.
+ * dans la sphère haute. `bare` : sans les sphères (la variante « Tapis de fleurs » pose les siennes). Base y = 0 sous la sphère basse. Renvoie la hauteur du sommet.
  */
-export function atomium(k: PropKit, m: THREE.Matrix4): { top: number; centers: THREE.Vector3[]; radius: number } {
+export function atomium(k: PropKit, m: THREE.Matrix4, bare = false): { top: number; centers: THREE.Vector3[]; radius: number } {
   const edge = 36;
   const r = 7;
   const tube = 2.1;
@@ -210,11 +210,10 @@ export function atomium(k: PropKit, m: THREE.Matrix4): { top: number; centers: T
     }
     k.beam(verts[i], center, tube, SS, true);
   }
-  for (const v of verts) sphere(k, new THREE.Matrix4(), v.x, v.y, v.z, r, S);
-  sphere(k, new THREE.Matrix4(), center.x, center.y, center.z, r, S);
+  if (!bare) for (const v of [...verts, center]) sphere(k, new THREE.Matrix4(), v.x, v.y, v.z, r, S);
   // rivets de panneaux (taches sombres) sur chaque sphère
   const all = [...verts, center];
-  for (const c of all) {
+  if (!bare) for (const c of all) {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       for (const el of [-0.45, 0.45]) {
@@ -230,7 +229,7 @@ export function atomium(k: PropKit, m: THREE.Matrix4): { top: number; centers: T
     if (v.y > top.y) top = v;
     if (v.y < bottom.y) bottom = v;
   }
-  k.prim('cyl8', top.x, top.y + 0.8, top.z, r * 1.01, 1.4, r * 1.01, BXP.glassDark);
+  if (!bare) k.prim('cyl8', top.x, top.y + 0.8, top.z, r * 1.01, 1.4, r * 1.01, BXP.glassDark);
   // bipodes vers les 3 sphères basses intermédiaires + fût central
   const inv = new THREE.Matrix4().copy(m).invert();
   const lower = verts.filter((v) => v !== bottom && v.y < center.y).slice(0, 3);

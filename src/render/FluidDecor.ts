@@ -12,13 +12,13 @@ import * as THREE from 'three';
 export type FluidTier = 0 | 1 | 2 | 3;
 
 /** Foules et animations répandues sur tout le circuit : retirées dès le premier palier. */
-const EVERYWHERE = /^passants|coquilles|gulls|pigeons|clouds|fumigenes|pancartes|confett|^flag$|ballons(:\d+)?$|chambreDust|lumignons|faisceaux|lampPools|feuerwerk|fontaenen|conscrits:foule|ecole:(foule|fanions|avions)|sardine:(foule|eau|poissons)|conscrits:guirlandes|carnaval:foule|carnaval:lanternes|noel:guirlandes|noel:neige|noel:flocons|oldtimer:(foule|foulards|fanions|drapeaux)|variant:rain|Drizzle|^foam$|brume/i;
+const EVERYWHERE = /^passants|coquilles|gulls|pigeons|clouds|fumigenes|pancartes|confett|^flag$|ballons(:\d+)?$|chambreDust|lumignons|faisceaux|lampPools|feuerwerk|fontaenen|conscrits:foule|ecole:(foule|fanions|avions)|sardine:(foule|eau|poissons)|fleurs:(foule|eau|petales|abeilles)|conscrits:guirlandes|carnaval:foule|carnaval:lanternes|noel:guirlandes|noel:neige|noel:flocons|oldtimer:(foule|foulards|fanions|drapeaux)|variant:rain|Drizzle|^foam$|brume/i;
 /** Foules regroupées par endroit : visibles de près seulement, puis plus du tout au deuxième palier. */
-const CROWDS = /cortege|trottoirs|chineurs|crs$|orchestre|fanfare|shantychor|instrumente|sono$|couronnement:(gardes|chiens|chevaux|carrosse|vedettes)|conscrits:danseurs|ecole:(jeux|canetons|cerfs-volants)|oldtimer:(famille|jazz)/i;
+const CROWDS = /cortege|trottoirs|chineurs|crs$|orchestre|fanfare|shantychor|instrumente|sono$|couronnement:(gardes|chiens|chevaux|carrosse|vedettes)|conscrits:danseurs|ecole:(jeux|canetons|cerfs-volants)|oldtimer:(famille|jazz)|fleurs:(geants|outils)/i;
 /** Gros décor de fête, découpé par secteurs : visible de près à tous les paliers. */
 const SECTORS = /etals|couronnement:fete|conscrits:chars|oldtimer:stands|hafenfest:karussells|paris:strike$|venise:relief/i;
 /** Petits décors et finitions : retirés au deuxième palier. */
-const DETAILS = /details|outline|oldtimer:(paille|lunette|jambes)|couronnement:(balcon|roi-geant)|ecole:(dessins|avion-geant)|sardine:(remorqueur|grue|hamecon)|enseignes|strikeTexts|schilder|himmel|sailboats|boat|bateau|peniche|gondol|vaporetti|barkassen|flames|neon|lights|glow|parisProps|rocks|repasForks|repasSpoons|repasKnives/i;
+const DETAILS = /details|outline|oldtimer:(paille|lunette|jambes)|couronnement:(balcon|roi-geant)|ecole:(dessins|avion-geant)|sardine:(remorqueur|grue|hamecon)|fleurs:arrosoirs|enseignes|strikeTexts|schilder|himmel|sailboats|boat|bateau|peniche|gondol|vaporetti|barkassen|flames|neon|lights|glow|parisProps|rocks|repasForks|repasSpoons|repasKnives/i;
 /** Jamais retirés, même si un mot ci-dessus correspond (`conscrits:roulant` : les chars sur la route sont des obstacles). */
 const KEEP = /traffic|:tas$|noel:cadeaux|noel:sapin|couronnement:the:|conscrits:roulant|ground|water|paves|scooter|tram|fiat|vespa|carrier|schlepper|bridge|pontoon/i;
 

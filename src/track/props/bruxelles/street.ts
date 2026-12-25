@@ -62,10 +62,10 @@ export function praline(k: PropKit, m: THREE.Matrix4, s: number): void {
 }
 
 /** Table d'estaminet, deux chaises, bière ambrée ; parasol si `shade`. */
-export function cafe(k: PropKit, m: THREE.Matrix4, x: number, z: number, shade: number | null): void {
+export function cafe(k: PropKit, m: THREE.Matrix4, x: number, z: number, shade: number | null, drink = 0xd98a22): void {
   ledge(k, m, x - 0.42, x + 0.42, 0.7, 0.76, z - 0.42, z + 0.42, 0x7a4a2c);
   ledge(k, m, x - 0.04, x + 0.04, 0, 0.7, z - 0.04, z + 0.04, IRON);
-  ledge(k, m, x + 0.1, x + 0.24, 0.75, 1.02, z + 0.02, z + 0.16, 0xd98a22);
+  ledge(k, m, x + 0.1, x + 0.24, 0.75, 1.02, z + 0.02, z + 0.16, drink);
   for (const s of [-1, 1]) {
     ledge(k, m, x + s * 0.82 - 0.2, x + s * 0.82 + 0.2, 0.4, 0.46, z - 0.2, z + 0.2, 0x9a5a30);
     k.face(x + s * 1.02, 0, z, 0.4, 0.95, 0x9a5a30, (-s * Math.PI) / 2, m);

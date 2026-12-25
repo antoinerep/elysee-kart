@@ -141,6 +141,7 @@ export default {
   'variant.ecole': 'Sortie d’école',
   'variant.oldtimer': 'Course d’anciennes',
   'variant.sardine': 'La sardine a bouché le port',
+  'variant.fleurs': 'Tapis de fleurs',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

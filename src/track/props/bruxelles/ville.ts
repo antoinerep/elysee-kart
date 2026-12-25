@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { CityBlocks, fillCity } from '../common/cityBlocks';
 import { Crowd, type CrowdLook, type CrowdMode } from '../common/crowd';
+import type { FacadeAtlas } from '../common/facadeAtlas';
 import type { GroundKind } from '../common/groundDetail';
 import { Occupancy, inPolygon, trackDistance, type XZ } from '../common/occupancy';
 import { createSkyline } from '../common/skyline';
@@ -107,6 +108,19 @@ const BELL: ReadonlyArray<readonly [number, number, number, number]> = [
 const BLOOMS = [0xd8343a, 0xf2c53d, 0xe8588a, 0xf4f0ff];
 const SHADES = [0xc8302a, 0xf3e3b8, 0x2f5a47, 0x23262b];
 
+/** Façades à bière et drapeaux remplacés par des cellules déjà peintes ; les drapeaux deviennent des bannières à rosace. */
+function flowered(atlas: FacadeAtlas): FacadeAtlas {
+  const swap: Readonly<Record<string, string>> = { pubBiere: 'pubChoco', briqueBiere: 'briqueRose', enduitOcre: 'enduitChoco' };
+  return {
+    texture: atlas.texture,
+    uv: (cell) => {
+      if (!cell.startsWith('drapeau')) return atlas.uv(swap[cell] ?? cell);
+      const [u0, v0, u1, v1] = atlas.uv('tapis');
+      return [u0, v0 + (v1 - v0) * 0.35, u1, v0 + (v1 - v0) * 0.65];
+    },
+  };
+}
+
 export class BxlVille {
   readonly occ = new Occupancy(-200, -470, 560, 340, 1);
   readonly blocks: CityBlocks;
@@ -114,6 +128,8 @@ export class BxlVille {
   readonly ground = new DirectBatch();
   readonly trees: Array<{ x: number; y: number; z: number; s: number }> = [];
   readonly maisons: Maison[] = [];
+  /** Abscisses des guirlandes de la variante « Tapis de fleurs ». */
+  readonly garlands: number[] = [];
   readonly crowds: Record<CrowdZone, Crowd>;
   readonly dist: (x: number, z: number) => number;
   /** Bâti, bassins et mobilier : ni arbre ni passant. */
@@ -126,9 +142,11 @@ export class BxlVille {
   private readonly knots: Float64Array;
 
   constructor(
-    private readonly track: BuiltTrack,
+    readonly track: BuiltTrack,
     readonly kit: PropKit,
     private readonly rand: () => number,
+    /** Variante « Tapis de fleurs » : ni bière, ni drapeau, guirlandes confiées à `fleurs.ts`. */
+    private readonly fleurs = false,
   ) {
     const sp = track.spline;
     this.W = track.wallHalfWidth;
@@ -138,7 +156,7 @@ export class BxlVille {
     const n = Math.floor(sp.n / step);
     this.knots = new Float64Array(n * 3);
     for (let i = 0; i < n; i++) this.knots.set([sp.px[i * step], sp.py[i * step], sp.pz[i * step]], i * 3);
-    const atlas = bxlAtlas();
+    const atlas = fleurs ? flowered(bxlAtlas()) : bxlAtlas();
     this.blocks = new CityBlocks(atlas, rand);
     this.skin = new Skin(atlas);
     const crowd = (): Crowd => new Crowd(rand);
@@ -202,6 +220,12 @@ export class BxlVille {
 
   put(x: number, z: number, yaw = 0): THREE.Matrix4 {
     return placeY(x, this.landY(x, z), z, yaw);
+  }
+
+  /** Cap d'un personnage tourné vers la chaussée, du côté `side`. */
+  facing(s: number, side: 1 | -1): number {
+    this.at(s, 0);
+    return Math.atan2(-this.r.x * side, -this.r.z * side);
   }
 
   /** Interdit un terrain aux immeubles, aux arbres et aux passants. */
@@ -528,14 +552,14 @@ export class BxlVille {
       const tone = tones[cell];
       if (tone !== undefined) awning(kit, f, X(0.3), X(4.9), tone, Y(2.75));
       if (cell === 'briqueBiere' || cell === 'enduitOcre') {
-        // enseigne en drapeau : chope mousseuse
+        // enseigne en drapeau : chope mousseuse, ou pot de fleurs
         kit.box(X(6), Y(4.4), 0.6, 0.07, 0.07, 1.2, 0x22302a, 0, f);
-        kit.box(X(6), Y(3.35), 0.75, 0.12, 0.8, 0.6, 0xe0a030, 0, f);
-        kit.box(X(6), Y(3.35) + 0.8, 0.75, 0.16, 0.22, 0.68, 0xfff8e6, 0, f);
+        kit.box(X(6), Y(3.35), 0.75, 0.12, 0.8, 0.6, this.fleurs ? 0xc8643c : 0xe0a030, 0, f);
+        kit.box(X(6), Y(3.35) + 0.8, 0.75, 0.16, 0.22, 0.68, this.fleurs ? 0xff6fae : 0xfff8e6, 0, f);
       }
       if (terrace && (tone !== undefined || index % 3 === 0)) {
         const shade = SHADES[index % 4];
-        for (const [i, u] of [-w * 0.25, w * 0.25].entries()) cafe(kit, f, u, 2.3, i === 0 ? shade : null);
+        for (const [i, u] of [-w * 0.25, w * 0.25].entries()) cafe(kit, f, u, 2.3, i === 0 ? shade : null, this.fleurs ? 0xff8ab8 : undefined);
         const P = new THREE.Vector3();
         for (const u of [-w * 0.25 - 0.85, w * 0.25 + 0.85]) {
           P.set(u, 0, 2.3 + (rand() - 0.5) * 0.3).applyMatrix4(f);
@@ -704,6 +728,7 @@ export class BxlVille {
 
   /** Guirlande de fanions noir, jaune, rouge en travers de la chaussée, à plus de 8,5 m. */
   bunting(s: number, reach = this.W + 4): void {
+    if (this.fleurs) return void this.garlands.push(s);
     const cols = [0x26262a, 0xf4c430, 0xd2232a].map((c) => new THREE.Color(c));
     const [ax, az] = this.at(s, -reach);
     const [bx, bz] = this.at(s, reach);
