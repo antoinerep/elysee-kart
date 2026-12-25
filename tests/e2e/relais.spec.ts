@@ -50,6 +50,9 @@ const nearLine = (page: Page, s: number): Promise<void> =>
   }, s);
 const inWindow = (page: Page): Promise<unknown> => page.waitForFunction(() => { const h = window.__game!.race.handoffOf(0)!; return h.zone && h.eta < 0.38; }, null, { polling: 'raf' });
 const passed = (page: Page, n: number): Promise<unknown> => page.waitForFunction((n) => window.__game!.race.player.relais!.passes >= n, n, { polling: 'raf' });
+/** Message bref (1,8 s) : guetté à chaque image, sinon une machine chargée le manque. */
+const noted = (page: Page, text: string): Promise<unknown> =>
+  page.waitForFunction((t) => document.querySelector('[data-testid="relais-note"]')?.textContent === t, text, { polling: 'raf' });
 
 /**
  * Joue toute la course en accéléré, vraie physique : l'ordinateur tient le volant, le joueur (à deux : celui qui part)
@@ -135,7 +138,8 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   await expect(page.locator('.relais-lap-btn')).toHaveText(['2 tours', '4 tours']);
   await expect(page.locator('.relais-lap-btn.selected')).toHaveText('4 tours');
   await expect(page.locator('.laps-row')).toBeHidden();
-  expect((await page.locator('.track-rec').allTextContents()).join('')).toBe('');
+  // Aucun record affiché ; seule la mention du circuit réservé à la course simple (Les Marches du pouvoir).
+  expect((await page.locator('.track-rec').allTextContents()).join('')).toBe('Course simple seulement');
   await page.locator('.track-card').first().click(); // circuit d'essai, le plus court
   await page.locator('.go-btn:not(.gp-go)').click();
   await racing(page);
@@ -153,8 +157,7 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   await inWindow(page);
   expect(await problems(page, HUD)).toEqual([]);
   await page.keyboard.down('KeyX');
-  await passed(page, 1);
-  await expect(note).toHaveText('Passation réussie !');
+  await Promise.all([passed(page, 1), noted(page, 'Passation réussie !')]);
   await page.waitForTimeout(400);
   expect(await mine(page)).toMatchObject({ pilot: first.drivers[1], active: 1, passes: 1, success: 1, item: 'bouclier' });
   await page.keyboard.up('KeyX');
@@ -173,9 +176,8 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   await nearLine(page, 1.4);
   await inWindow(page);
   await page.evaluate(() => ((window as any).pad.buttons[2].pressed = true));
-  await passed(page, 2);
+  await Promise.all([passed(page, 2), noted(page, 'Passation réussie !')]);
   await page.evaluate(() => ((window as any).pad.buttons[2].pressed = false));
-  await expect(note).toHaveText('Passation réussie !');
   await nearLine(page, 1);
   await passed(page, 3);
   await expect(note).toContainText(/^Témoin passé\. À .+ !$/);
@@ -257,11 +259,11 @@ test('à deux sur un kart : plein écran, rôles inversés à chaque passage, 4 
   await inWindow(page);
   expect(await problems(page, HUD)).toEqual([]);
   await page.keyboard.down('KeyU');
-  await passed(page, 1);
+  // Dès le passage, l'ordinateur rend le volant : sinon il lancerait lui-même l'objet.
+  await page.waitForFunction(() => { const r = window.__game!.race; if (r.player.relais!.passes < 1) return false; r.setAutopilot(0, false); return true; }, null, { polling: 'raf' });
   await page.keyboard.up('KeyU');
   await expect(roles).toHaveText('J2 conduit · J1 lance objets et pouvoirs');
   expect(await mine(page)).toMatchObject({ pilot: 'washington', success: 1, item: 'bouclier' });
-  await page.evaluate(() => window.__game!.race.setAutopilot(0, false));
   await page.waitForTimeout(1100);
   await page.keyboard.press('KeyX', { delay: 80 }); // J1 tient maintenant l'objet
   await expect.poll(async () => (await mine(page)).item).toBeNull();
@@ -354,8 +356,7 @@ test.describe('téléphone', () => {
       await racing(page);
       await go(page);
       await page.evaluate(() => window.__game!.giveItem(0, 'censure'));
-      await nearLine(page, 3.5);
-      await expect(page.getByTestId('relais-note')).toHaveText('Washington se prépare : touche le témoin sur la ligne !');
+      await Promise.all([nearLine(page, 3.5), noted(page, 'Washington se prépare : touche le témoin sur la ligne !')]);
       await page.waitForFunction(() => window.__game!.race.handoffOf(0)!.zone, null, { polling: 'raf' });
       await expect(page.locator('.mk-item')).toHaveText('TÉMOIN');
       expect(await problems(page, HUD)).toEqual([]);
