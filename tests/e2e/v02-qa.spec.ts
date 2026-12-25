@@ -395,7 +395,7 @@ test.describe('v0.2 QA — minimap, caméra, audio, menus', () => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeatureByKeys(page, 'race');
-    await expect(page.locator('.char-card')).toHaveCount(44);
+    await expect(page.locator('.char-card')).toHaveCount(45);
     await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await expect(page.locator('.char-card', { hasText: 'Bertrand' })).toHaveCount(0);
     await page.keyboard.press('Enter');

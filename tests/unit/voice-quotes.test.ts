@@ -55,7 +55,7 @@ describe('Citations vérifiées (docs/research-attal-riner.md, docs/research-pil
   it('chaque citation vérifiée figure mot pour mot dans le document de recherche', () => {
     expect(VERIFIED_QUOTES.length).toBeGreaterThanOrEqual(4);
     for (const q of VERIFIED_QUOTES) {
-      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker] || LOT6[q.speaker] || q.speaker === 'jmlepen') continue;
+      if (LOT1[q.speaker] || ECOLOS[q.speaker] || LOT4[q.speaker] || LOT6[q.speaker] || q.speaker === 'jmlepen' || q.speaker === 'trump') continue; // Trump : trump.test.ts
       expect(DOC.includes(`« ${q.quote} »`) || DOC.includes(`« ${q.quote}`), q.quote).toBe(true);
       expect(q.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(q.source.length).toBeGreaterThan(5);

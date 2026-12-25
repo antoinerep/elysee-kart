@@ -36,16 +36,17 @@ export interface A11yPrefs {
 export const A11Y_STORAGE_KEY = 'elysee-kart.a11y.v1';
 
 export const STEER_ASSIST_ORDER: readonly SteerAssistLevel[] = ['off', 'light', 'strong'];
-export const STEER_ASSIST_LABELS: Record<SteerAssistLevel, string> = { off: t('ui.no'), light: t('a11y.steer.light'), strong: t('a11y.steer.strong') };
+/* Libellés lus à l'usage : ce module se charge avant la langue (main.ts), une valeur figée resterait en français. */
+export const STEER_ASSIST_LABELS: Record<SteerAssistLevel, string> = { get off() { return t('ui.no'); }, get light() { return t('a11y.steer.light'); }, get strong() { return t('a11y.steer.strong'); } };
 export const COLOR_BLIND_ORDER: readonly ColorBlindMode[] = ['off', 'deuteranopia', 'protanopia', 'tritanopia'];
 export const COLOR_BLIND_LABELS: Record<ColorBlindMode, string> = {
-  off: t('ui.no'),
-  deuteranopia: t('a11y.deuteranopia'),
-  protanopia: t('a11y.protanopia'),
-  tritanopia: t('a11y.tritanopia'),
+  get off() { return t('ui.no'); },
+  get deuteranopia() { return t('a11y.deuteranopia'); },
+  get protanopia() { return t('a11y.protanopia'); },
+  get tritanopia() { return t('a11y.tritanopia'); },
 };
 export const REDUCED_MOTION_ORDER: readonly ReducedMotionPref[] = ['auto', 'on', 'off'];
-export const REDUCED_MOTION_LABELS: Record<ReducedMotionPref, string> = { auto: t('a11y.motion.auto'), on: t('ui.yes'), off: t('ui.no') };
+export const REDUCED_MOTION_LABELS: Record<ReducedMotionPref, string> = { get auto() { return t('a11y.motion.auto'); }, get on() { return t('ui.yes'); }, get off() { return t('ui.no'); } };
 
 export function defaultA11yPrefs(): A11yPrefs {
   return {

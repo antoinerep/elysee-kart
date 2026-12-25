@@ -184,6 +184,9 @@ export const VERIFIED_QUOTES: readonly VerifiedQuote[] = [
   { speaker: 'giscard', quote: 'J\'ai dit que je voulais regarder la France au fond des yeux', date: '1974-04-22', source: 'Campagne de 1974, 22/04/1974 (franceinfo ; fin de phrase coupée)' },
   { speaker: 'mitterrand', quote: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.', date: '1988-04-28', source: 'Débat du second tour, 28/04/1988 (elysee.fr)' },
   { speaker: 'mitterrand', quote: 'La force tranquille', date: '1981', source: 'SLOGAN d’affiche de la campagne de 1981, pas un propos tenu (Public Sénat, INA)' },
+  // Trump : seulement les deux citations que sa fiche donne pour sûres. À relire à la source avant publication.
+  { speaker: 'trump', quote: 'I am a Tariff Man.', date: '2018-12-04', source: 'Message publié le 4/12/2018 (American Presidency Project)' },
+  { speaker: 'trump', quote: 'But to me the most beautiful word in the dictionary is tariff.', date: '2024-10-15', source: 'Entretien à l’Economic Club of Chicago, 15/10/2024 (Rev, Daily Herald)' },
 ];
 
 export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
@@ -687,6 +690,54 @@ export const VOICE_LINES: Record<string, CharacterVoiceLines> = {
     // Citation (débat de 1988), pour deux anciens Premiers ministres.
     versus: { chirac: 'Mais vous avez tout à fait raison, monsieur le Premier ministre.' },
   },
+  // Invité (parle anglais) : deux citations de VERIFIED_QUOTES, tout le reste est inventé.
+  trump: {
+    start: [
+      'This is going to be a tremendous race. The most tremendous!', // blague
+      'But to me the most beautiful word in the dictionary is tariff.', // CITATION
+    ],
+    signature: [
+      'Tariffs! Everybody pays. A beautiful toll booth.', // blague
+      'I am a Tariff Man.', // CITATION
+    ],
+    overtake: [
+      'Excuse me, coming through. A very big overtake.', // blague
+      'Nobody has ever overtaken like this. Nobody. Ever!', // blague
+    ],
+    hit: [
+      'Great hit. Really great. People are talking.', // blague
+    ],
+    win: [
+      'First place! Tremendous. And I’m very humble about it.', // blague
+      'So much winning. I’m going to need a bigger trophy.', // blague
+    ],
+    hurt: [
+      'Not good. Not good at all.', // blague
+      'Who designed this corner? A very strange corner.', // blague
+    ],
+    // Blagues.
+    versus: {
+      macron: 'Emmanuel! Great handshake. Very long. Goodbye!',
+      washington: 'George, I love the boat. Mine would be bigger.',
+      merkel: 'Angela, nice diamond. I’d do it in gold.',
+    },
+    subtitles: {
+      'This is going to be a tremendous race. The most tremendous!': 'Ça va être une course formidable. La plus formidable !',
+      'But to me the most beautiful word in the dictionary is tariff.': 'Pour moi, le plus beau mot du dictionnaire, c’est « droits de douane ».',
+      'Tariffs! Everybody pays. A beautiful toll booth.': 'Droits de douane ! Tout le monde paie. Un péage magnifique.',
+      'I am a Tariff Man.': 'Je suis un homme de droits de douane.',
+      'Excuse me, coming through. A very big overtake.': 'Pardon, je passe. Un très grand dépassement.',
+      'Nobody has ever overtaken like this. Nobody. Ever!': 'Personne n’a jamais doublé comme ça. Personne !',
+      'Great hit. Really great. People are talking.': 'Beau coup. Vraiment beau. On en parle déjà.',
+      'First place! Tremendous. And I’m very humble about it.': 'Premier ! Formidable. Et je reste très modeste.',
+      'So much winning. I’m going to need a bigger trophy.': 'Tellement de victoires. Il me faut une plus grande coupe.',
+      'Not good. Not good at all.': 'Pas bon. Pas bon du tout.',
+      'Who designed this corner? A very strange corner.': 'Qui a dessiné ce virage ? Un virage très bizarre.',
+      'Emmanuel! Great handshake. Very long. Goodbye!': 'Emmanuel ! Superbe poignée de main. Très longue. Au revoir !',
+      'George, I love the boat. Mine would be bigger.': 'George, j’adore la barque. La mienne serait plus grande.',
+      'Angela, nice diamond. I’d do it in gold.': 'Angela, joli losange. Moi, je le ferais en or.',
+    },
+  },
 };
 
 /** Texte affiché d'une réplique : sa traduction française si elle est dite dans une autre langue, sinon elle-même. */
@@ -768,6 +819,7 @@ export const VOICE_PROFILES: Record<string, VoiceProfile> = {
   chirac: { lang: 'fr-FR', gender: 'm', pitch: 0.9, rate: 1.08, voiceHints: ['Rocko', 'Thomas', 'Jacques'], babble: { base: 116, wave: 'square', sylRate: 8, wobble: 0.3 } },
   giscard: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 0.88, voiceHints: ['Reed', 'Thomas', 'Jacques'], babble: { base: 134, wave: 'triangle', sylRate: 6, wobble: 0.25 } },
   mitterrand: { lang: 'fr-FR', gender: 'm', pitch: 0.85, rate: 0.82, rateJitter: 0.15, voiceHints: ['Jacques', 'Grandpa', 'Thomas'], babble: { base: 110, wave: 'triangle', sylRate: 5, wobble: 0.15 } },
+  trump: { lang: 'en-US', gender: 'm', pitch: 0.85, rate: 0.92, voiceHints: ['Reed', 'Rocko', 'Fred'], babble: { base: 112, wave: 'sawtooth', sylRate: 6, wobble: 0.25 } },
   [ANNOUNCER_ID]: { lang: 'fr-FR', gender: 'm', pitch: 1.0, rate: 1.12, voiceHints: ['Thomas', 'Jacques'], babble: { base: 150, wave: 'triangle', sylRate: 9, wobble: 0.25 } },
 };
 
@@ -842,4 +894,5 @@ export const HIT_LABEL_NAMES: Record<string, string> = {
   'Transhumance !': 'le troupeau de la Transhumance',
   'Fou rire !': 'le Fou rire',
   'Arrêtez-vous !': 'l’appel au calme',
+  'Droits de douane !': 'les Droits de douane',
 };

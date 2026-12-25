@@ -92,7 +92,7 @@ export default {
   'menu.soon': 'Bald ({m})',
   'menu.recLap': 'Runde: <b>{time}</b>',
   'menu.recTotal': 'Gesamt ({n}): <b>{time}</b>',
-  'menu.noRecord': 'Noch kein Rekord',
+  'menu.noRecord': 'Kein Rekord',
   'ghost.lap': 'Geist der besten Runde',
   'ghost.race': 'Geist des besten Rennens',
   'ghost.none': 'Kein Geist',

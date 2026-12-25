@@ -134,6 +134,7 @@ export const CUSTOM_SIGNATURE_IDS: readonly string[] = [
   // Pas `jmlepen` : l'Atelier tire un pouvoir au hasard, et lui n'est jamais tiré au sort.
   'durif',
   'coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterrand',
+  'trump',
 ];
 
 /** Nombre d'options de chaque champ indexé de `CustomDriverData` (validation, encodage, aléatoire). */

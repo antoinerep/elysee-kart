@@ -17,7 +17,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
   test('roster v0.2.1 : Riner présent, Bertrand absent, réplique affichée', async ({ page }) => {
     const errors = await load(page);
     await openFeatureByKeys(page, 'race');
-    await expect(page.locator('.char-card')).toHaveCount(44);
+    await expect(page.locator('.char-card')).toHaveCount(45);
     await expect(page.locator('.char-card .char-name', { hasText: 'Bertrand' })).toHaveCount(0);
     const riner = page.locator('.char-card', { hasText: 'Riner' });
     await expect(riner).toHaveCount(1);
@@ -32,7 +32,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     const errors = await load(page);
     await expect(page.locator('.overlay.title')).toBeVisible();
     await openFeatureByKeys(page, 'race');
-    await expect(page.locator('.char-card')).toHaveCount(44);
+    await expect(page.locator('.char-card')).toHaveCount(45);
     await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.char-card.selected .char-name')).toContainText('Attal');

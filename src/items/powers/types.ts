@@ -53,7 +53,7 @@ export interface TouchOptions {
   label: string;
   /** Piège posé au sol : le 49.3 et la fusée le traversent sans bruit. */
   trap?: boolean;
-  effect: { kind: GameEffect['kind']; duration: number; mult?: number };
+  effect: { kind: GameEffect['kind']; duration: number; mult?: number; count?: number };
 }
 
 /** Ce que l'ItemSystem offre aux pouvoirs. */

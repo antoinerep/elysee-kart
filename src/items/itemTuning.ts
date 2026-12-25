@@ -810,6 +810,20 @@ export const SIG_ACCORDEON_BOOST_MULT = 1.3;
 export const SIG_FORCE_TIME = 8;
 export const SIG_FORCE_MULT = 1.15;
 
+/**
+ * Trump — Droits de douane : chaque rival à moins de 18 m paie 2 pièces, 4 au plus en tout, le plus proche d'abord. Sans
+ * pièce : vmax ×0,75 pendant 1 s. Un rival en boost passe. Personne à taxer : boost 0,8 s ×1,3.
+ */
+export const SIG_TARIFF_RADIUS = 18;
+export const SIG_TARIFF_COINS = 2;
+export const SIG_TARIFF_MAX = 4;
+export const SIG_TARIFF_SLOW_TIME = 1;
+export const SIG_TARIFF_SLOW_MULT = 0.75;
+export const SIG_TARIFF_FALLBACK_TIME = 0.8;
+export const SIG_TARIFF_FALLBACK_MULT = 1.3;
+/** Guichet au-dessus du kart taxé (s, visuel seul). */
+export const SIG_TARIFF_FX_TIME = 1.1;
+
 /** Filet de sécurité si un pilote n'a pas de pouvoir dédié (interdit par tests/unit/signature-powers.test.ts). */
 export const SIG_FALLBACK_TIME = 1.0;
 export const SIG_FALLBACK_MULT = 1.3;

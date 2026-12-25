@@ -264,7 +264,7 @@ Les bras ne se lèvent pas : ils sont soudés au buste, et des accessoires tienn
 
 ---
 
-## 4. Roster (44 pilotes)
+## 4. Roster (45 pilotes)
 
 Les statuts viennent de RESEARCH.md et `docs/party-colors.md` (20/12/2026). **Critère** (décision PO) : personnes testées dans les sondages 2027 + 3 invités. Gérald Darmanin n'est **pas** inclus : la recherche ne le confirme ni comme déclaré ni comme pressenti. Marine Tondelier a retiré sa candidature : elle entre comme **ancienne candidate**, avec Eva Joly, à la demande du PO (2026-12-23, `docs/pilotes-3.md`). Six anciens candidats s'y ajoutent (`docs/pilotes-4.md`) : Bové, Besancenot, Laguiller, Copé, Hue, Taubira. Lassalle et Dupont-Aignan sont **déclarés pour 2027** (groupe `candidat`) ; Bardella ne l'est pas : il passe dans le groupe `ancien` avec son statut exact, « Président du RN », et reste jouable par tous (§9.2 de la même fiche). Six candidats d'autrefois complètent l'onglet Bonus (`docs/pilotes-6.md`) : Coluche, Balladur, de Gaulle, Chirac, Giscard, Mitterrand. **Xavier Bertrand est retiré** (absent des listes de testés) ; **Teddy Riner le remplace** (déclaré, sondé de 1 à 4,5 %). Bardella, Roussel, Villepin et Arthaud sont « listés testés » par l'agrégateur mais leurs scores n'ont pas été relus : **sondage à revérifier** (fiches Ifop/Elabe) avant la v1.0 ; ils restent au roster.
 
@@ -326,6 +326,7 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Jacques Chirac** _(ancien)_ | Ancien président (1995-2007) | Moyen | 5 | 2 | 2 | 3 | **La pomme roulante** : rouge, entière, feuille en antenne, cageot derrière | **Poignées de main** : 8 s ; boost 0,7 s ×1,25 par kart doublé, trois au plus ; élan d'entrée 0,5 s | 26 s |
 | **Valéry Giscard d'Estaing** _(ancien)_ | Ancien président (1974-1981) | Léger | 3 | 2 | 5 | 2 | **L'accordéon** : deux caisses bleu ciel, long soufflet, touches nacrées | **L'Accordéon** : 8 s ; aspiration à 35 m au lieu de 14, pleine en 0,5 s ; élan 0,6 s ×1,3 | 26 s |
 | **François Mitterrand** _(ancien)_ | Ancien président (1981-1995) | Lourd | 2 | 2 | 4 | 4 | **La pyramide de verre** : panneaux bleutés, arêtes de métal | **La Force tranquille** : la vitesse max monte de ×1 à ×1,15 en 8 s ; un coup reçu y met fin | 26 s |
+| **Donald Trump** _(invité)_ | Président des États-Unis | Lourd | 5 | 1 | 1 | 5 | **Porte-conteneurs doré** : trois conteneurs empilés derrière le siège, cravate rouge géante en banderole | **Droits de douane** : chaque rival à moins de 18 m paie 2 pièces (4 au plus en tout) ; sans pièce, ×0,75 pendant 1 s | 30 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
@@ -350,7 +351,7 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 
 | Onglet | Pilotes |
 |---|---|
-| **Principaux** (23, ouvert par défaut) | Les 15 candidats 2027 : M. Le Pen, Philippe, Attal, Retailleau, Lisnard, Mélenchon, Glucksmann, Roussel, Zemmour, Villepin, Arthaud, Riner, Lassalle, Dupont-Aignan, Durif. Et 8 figures marquantes : Macron, Bardella, Hollande, Sarkozy, Royal, Bayrou, Chirac, Merkel (choix du PO, 2026-12-25) |
+| **Principaux** (24, ouvert par défaut) | Les 15 candidats 2027 : M. Le Pen, Philippe, Attal, Retailleau, Lisnard, Mélenchon, Glucksmann, Roussel, Zemmour, Villepin, Arthaud, Riner, Lassalle, Dupont-Aignan, Durif. Et 9 figures marquantes : Macron, Trump, Bardella, Hollande, Sarkozy, Royal, Bayrou, Chirac, Merkel (choix du PO, 2026-12-25) |
 | **Bonus** (21) | Laguiller, Besancenot, Taubira, Merz, Washington, Poutou, Boutin, Cheminade, Pécresse, Hamon, Tondelier, Joly, Bové, Copé, Hue, J.-M. Le Pen, Coluche, Balladur, de Gaulle, Giscard, Mitterrand. Puis « Mon pilote » et les pilotes de l'Atelier |
 
 - L'onglet est le champ `cast` de `CharacterDef` (`src/data/characters.ts`), lu par `castOf()`. Il ne change ni le tirage des bots ni le jeu en ligne. `group` reste une donnée, sans filtre à l'écran.
@@ -394,6 +395,16 @@ Tous les pilotes totalisent 12 points. Répartition (recomptée) : 5 légers (Ba
 - **Bots** : une règle chacun dans `powerTactics.ts`. Un bot pris de Fou rire prend ses virages sans drift.
 - **En ligne** : l'événement `signature` porte les karts touchés ; chaque poste rejoue le drift interdit, le plafond, la hauteur, l'aspiration et la montée. Les boosts des Poignées de main viennent de l'hôte.
 - **Équilibre** : banc de courses jumelles (150cc, avance prise sur la moyenne des rivaux 8 s après l'activation) : Coluche 0,37 s, Mitterrand 0,60 s (40 paires de courses, ± 0,07 à 0,09) ; Balladur 0,16 s, de Gaulle 0,28 s, Chirac 0,25 s, Giscard 0,46 s (120 paires, ± 0,02 à 0,04). Repères : Retailleau 0,11 s, Merz 0,15 s, Joly 0,29 s, Copé 0,36 s, Philippe 0,66 s. Réglés d'après ces mesures : élan de 0,5 s ajouté à Coluche (0,12 s sans lui) mais pas à Balladur, dont il relèverait le plafond, Mitterrand ramené de ×1,2 (0,85 s) à ×1,15
+
+**Donald Trump, 45e pilote** (invité, onglet Principaux, parle anglais ; sous-titres français, allemand et anglais)
+- **Allure** : la même que le convive du Repas présidentiel (mèche blonde, costume marine, cravate rouge sans fin). Ni logo, ni marque, ni slogan, ni casquette, ni drapeau. Kart porte-conteneurs doré ; parachute en cravate dépliée.
+- **Droits de douane** (`SIG_TARIFF_*`, `src/items/powers/trump.ts`) : les rivaux à 18 m ou moins sont servis du plus proche au plus loin. Chacun paie 2 pièces (ou celle qui lui reste) ; à 4 pièces reçues, les suivants qui en ont passent. Un rival sans pièce roule à ×0,75 pendant 1 s. Un rival en boost est épargné, un bouclier bloque et se consomme, les alliés ne paient rien. Personne à taxer : boost 0,8 s ×1,3.
+- **Solde** : jamais négatif ; au-delà de `COIN_MAX`, les pièces reçues sont perdues. Sans pièces en jeu (Bataille), il ne reste que le ralentissement.
+- **Bots** : deux rivaux à taxer à moins de 16 m, un seul après 3 s d'attente ; après 7 s, le boost seul en ligne droite (`AI_TARIFF_*`).
+- **En ligne** : l'hôte décide ; l'invité rejoue une fois le paiement sur ses propres comptes, pour garder la même vitesse.
+- **Textes** : deux citations seulement, les autres répliques sont inventées. Le bandeau d'info ne nomme pas le pouvoir et écarte pour lui quelques dépêches (`NEWS_AVOID` : recomptage, élection en suspens, attaque).
+- **Relais** : hors des duos tirés au sort, comme Durif et Jean-Marie Le Pen.
+- **Équilibre** : pas encore mesuré au banc de courses jumelles.
 
 **Équilibrage des deux signatures revues (v0.2)**
 - **Douane ! (Le Pen)** contre **Grève (Arthaud)** : la Grève est un mur court (3 m) qu'on doit contourner. La Douane est une barrière large (50 % de la piste) mais molle : elle ralentit (×0,6, 0,8 s) au lieu de bloquer. Les deux restent des pièges posés derrière, utiles surtout en tête. Le Pen, lourde et peu maniable, s'en sert pour défendre sa place, pas pour remonter.
@@ -447,6 +458,7 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `chirac` | RPR | `#C9342B` | `#6DB33F` | `#1F4FA0` | non (ancien) |
 | `giscard` | RI, UDF | `#4FB3E8` | `#FFFFFF` | `#1F3A5F` | non (ancien) |
 | `mitterrand` | PS | `#CFE3EE` | `#D6246E` | `#1E1E26` | non (ancien) |
+| `trump` | aucun (invité) | `#C9962B` | `#D0202C` | `#1D2A4A` | non (étranger) |
 | `macron` | Renaissance | `#1F2A6B` | `#FFD600` | `#0A1030` | invité |
 | `merkel` | CDU | `#1F1F23` | `#1FA89A` | `#1FA89A` | invitée |
 | `merz` | CDU | `#FF8C00` | `#151518` | `#6B6F78` | invité |
@@ -477,6 +489,7 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `chirac` | Poignées de main — un boost à chaque kart doublé | Deux mains serrées |
 | `giscard` | L'Accordéon — ton aspiration porte bien plus loin | Accordéon ouvert |
 | `mitterrand` | La Force tranquille — ta vitesse monte peu à peu | Pente et flèche qui monte |
+| `trump` | Droits de douane — les karts proches te paient | Guichet, barrière levée et pièce |
 | `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
@@ -1869,7 +1882,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 29 (v29 : objet « Coup d'État » (nouvel objet et événement `coup`) ; v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » de Hambourg Parc Planétarium ; v25 : circuit « Stadtpark » ; v24 : variante « Couronnement » de Londres ; v23 : Révolution ; v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 30 (v30 : un pilote de plus, Trump, et son pouvoir ; v29 : objet « Coup d'État » (nouvel objet et événement `coup`) ; v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » de Hambourg Parc Planétarium ; v25 : circuit « Stadtpark » ; v24 : variante « Couronnement » de Londres ; v23 : Révolution ; v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 
@@ -2270,6 +2283,7 @@ Même forme de base et mêmes statistiques pour tous : **différence purement vi
 | Jean Lassalle | Toile de laine crème bordée de cloches | Le troupeau n'est pas loin |
 | Jacques Cheminade | Coupole de capsule rouge et blanche | Retour sur Terre |
 | George Washington | Voile carrée chamois à treize étoiles | Les treize premiers États |
+| Donald Trump | Cravate rouge dépliée en travers, nœud d'un côté, pointe de l'autre | La cravate sans fin |
 | Ségolène Royal | Muraille rose crénelée, écu prune | La bravitude prend de la hauteur |
 | Nicolas Sarkozy | Serviette de sport bleue et blanche à franges, deux empreintes de basket | Le jogging continue en l'air |
 | François Bayrou | Bâche orange à œillets, trois épis de blé | La bâche du tracteur, toujours au centre |
@@ -2379,7 +2393,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 |---|---|---|
 | **Gauche** | Mélenchon, Glucksmann, Roussel, Arthaud, Hollande, Poutou, Royal, Hamon, Tondelier, Joly, Bové, Besancenot, Laguiller, Hue, Taubira, Mitterrand | 16 |
 | **Droite** | Le Pen, Bardella *(à débloquer)*, Retailleau, Lisnard, Zemmour, Boutin, Sarkozy, Pécresse, Dupont-Aignan, Copé, Jean-Marie Le Pen *(jamais bot)*, Balladur, Chirac, Giscard | 14 |
-| **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington *(étrangers)* ; Durif *(sans étiquette)* ; Coluche, de Gaulle *(hors des partis)* | 14 |
+| **Sans boussole** | Philippe, Attal, Macron, Bayrou *(centre et bloc central)* ; Villepin, Lassalle, Cheminade *(hors du clivage ou classement discuté)* ; Riner *(se dit ni de droite ni de gauche)* ; Merkel, Merz, Washington, Trump *(étrangers)* ; Durif *(sans étiquette)* ; Coluche, de Gaulle *(hors des partis)* | 14 |
 | **Sans boussole** | Tous les pilotes de l'Atelier (joueur local seulement, jamais bot) | — |
 
 **Choix du joueur**

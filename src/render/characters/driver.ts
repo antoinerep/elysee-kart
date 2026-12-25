@@ -52,7 +52,8 @@ export type HairStyle =
   | 'combedBack'
   | 'flatParted'
   | 'bareCrown'
-  | 'ringlets';
+  | 'ringlets'
+  | 'swoop';
 /** `thin` = rectangulaires fines, `roundThin` = rondes fines. */
 export type Glasses = 'round' | 'rect' | 'thin' | 'sun' | 'roundThin';
 export type Collar = 'tie' | 'open' | 'mao' | 'blouse' | 'tee' | 'scarf' | 'jabot' | 'bib';

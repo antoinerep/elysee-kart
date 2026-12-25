@@ -15,10 +15,12 @@ import type { GameEvent } from '../core/types';
 import { COIN_MAX } from '../physics/tuning';
 import {
   GUEST_IDS,
+  NEWS_AVOID,
   NEWS_LINES,
   NEWS_PRIORITY,
   SIGNATURE_LINES,
   SIG_NAME_HIDDEN,
+  SHORT_NAMES,
   cityPlace,
   fillNews,
   newsTrackKey,
@@ -213,19 +215,22 @@ export class NewsDesk {
     return this.time - (this.lastAt.get(kind) ?? -1e9) >= cd;
   }
 
-  /** Choisit un gabarit en évitant de répéter le précédent du même type. */
-  private pick(key: string, lines: readonly string[]): string {
+  /** Choisit un gabarit en évitant de répéter le précédent du même type, et ceux de `avoid` (`NEWS_AVOID`). */
+  private pick(key: string, lines: readonly string[], avoid?: readonly number[]): string {
     const last = this.lastIdx.get(key) ?? -1;
     let i = Math.floor(this.rand() * lines.length);
     if (lines.length > 1 && i === last) i = (i + 1 + Math.floor(this.rand() * (lines.length - 1))) % lines.length;
+    if (avoid) while (avoid.includes(i)) i = (i + 1) % lines.length;
     this.lastIdx.set(key, i);
     return lines[i];
   }
 
   /** Génère le texte d'une dépêche (public pour les tests). */
   compose(kind: NewsKind, v: NewsVars, lines: readonly string[] = LINES[kind], key: string = kind): string {
-    let text = fillNews(this.pick(key, lines), v);
-    if (text === this.lastText && lines.length > 1) text = fillNews(this.pick(key, lines), v);
+    let avoid: readonly number[] | undefined;
+    if (lines === LINES[kind]) for (const id in NEWS_AVOID) if (v.a === SHORT_NAMES[id] || v.b === SHORT_NAMES[id]) avoid = NEWS_AVOID[id][kind];
+    let text = fillNews(this.pick(key, lines, avoid), v);
+    if (text === this.lastText && lines.length > 1) text = fillNews(this.pick(key, lines, avoid), v);
     return text;
   }
 

@@ -284,6 +284,7 @@ export class RaceManager {
       noGamble: opts.noGamble,
       laps: this.laps,
       emit: (e) => this.onEvent(e),
+      payCoins: (from, to, n, silent) => this.coins.transfer(from, to, n, this.karts, silent ? undefined : this.ctx),
       ...(this.rules || opts.relais || opts.conjugaison ? {} : { swapPlaces: (a: number, b: number, margin: number, guard: number) => this.swapPlaces(a, b, margin, guard) }),
     };
 

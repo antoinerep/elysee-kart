@@ -42,6 +42,7 @@ import { royal } from './royal';
 import { sarkozy } from './sarkozy';
 import { taubira } from './taubira';
 import { tondelier } from './tondelier';
+import { trump } from './trump';
 import { villepin } from './villepin';
 import { washington } from './washington';
 import { zemmour } from './zemmour';
@@ -54,6 +55,7 @@ export const POWERS: Readonly<Record<string, PowerDef>> = Object.fromEntries(
     bove, besancenot, laguiller, cope, hue, taubira,
     durif, jmlepen,
     coluche, balladur, degaulle, chirac, giscard, mitterrand,
+    trump,
   ].map((p) => [p.id, p]),
 );
 

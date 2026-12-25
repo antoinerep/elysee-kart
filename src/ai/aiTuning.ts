@@ -250,6 +250,10 @@ export const AI_ACCORDEON_PATIENCE = 6;
 /** La Force tranquille : personne à moins de cette distance (m) derrière ; délai avant de la lancer quand même. */
 export const AI_FORCE_FOLLOW = 10;
 export const AI_FORCE_PATIENCE = 4;
+/** Droits de douane : rivaux à taxer (hors boost) à moins de cette distance (m) ; un seul suffit après `ONE` s ; délai avant le boost seul. */
+export const AI_TARIFF_RANGE = 16;
+export const AI_TARIFF_ONE = 3;
+export const AI_TARIFF_PATIENCE = 7;
 /** Bot ébloui : part de son volant gardée, amplitude et pulsation (rad/s) du zigzag, accélérateur. */
 export const AI_DAZZLE_STEER_KEEP = 0.5;
 export const AI_DAZZLE_WOBBLE = 0.45;

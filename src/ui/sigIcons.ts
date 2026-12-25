@@ -97,6 +97,8 @@ const ICONS: Record<string, string> = {
   accordion: `<rect x="1.500" y="7" width="7" height="18" rx="1.500" fill="currentColor"/><rect x="23.500" y="7" width="7" height="18" rx="1.500" fill="currentColor"/><path d="M9.500 8.500l2.200 2 2.200-2 2.200 2 2.200-2 2.200 2 2-2v15l-2-2-2.200 2-2.200-2-2.200 2-2.200-2-2.200 2z" fill="${A}"/><path d="M11.700 10.500v11M16.100 10.500v11M20.500 10.500v11" stroke="#10132a" stroke-width="1.200" opacity=".5"/><path d="M5 10.500h.010M5 14.200h.010M5 17.800h.010M5 21.500h.010M27 10.500h.010M27 14.200h.010M27 17.800h.010M27 21.500h.010" stroke="#10132a" stroke-width="2.200" stroke-linecap="round"/>`,
   // Pente douce et flèche qui monte
   risingArrow: `<path d="M2 29L30 29V17C22 18 12 22 2 29z" fill="currentColor"/><path d="M3 21C12 19 19 14 26 5.500M18.500 5l8-.500.5 8" stroke="${A}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  // Guichet de péage, barrière levée et grosse pièce
+  tollBooth: `<path d="M2 9l7-5 7 5v3H2z" fill="currentColor"/><path d="M3.500 13h11v16h-11z" fill="currentColor"/><rect x="6" y="15" width="6" height="5.500" fill="#10132a" opacity=".5"/><path d="M15 22L27 5.500" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="22.500" r="6.500" fill="${A}"/><circle cx="24" cy="22.500" r="3.600" fill="none" stroke="#10132a" stroke-width="1.400" opacity=".55"/>`,
 };
 
 /** SVG inline d'un pictogramme (repli : étoile générique). */

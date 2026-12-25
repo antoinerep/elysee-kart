@@ -1,5 +1,5 @@
 /**
- * Écran de choix du pilote (docs/pilotes-2.md §16) : 44 pilotes du jeu, puis 44 + 4 pilotes perso (49 cartes,
+ * Écran de choix du pilote (docs/pilotes-2.md §16) : 45 pilotes du jeu, puis 45 + 4 pilotes perso (50 cartes,
  * pilotes perso factices de `helpers/fakeDrivers.ts`), aux 5 tailles d'écran ; onglets « Principaux » et « Bonus », « Au hasard », réouverture, doigt.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -17,8 +17,8 @@ const PHONES = [
   { w: 568, h: 320 },
 ];
 
-/** Cartes en tout : 44 pilotes et « + Mon pilote », avec ou sans 4 pilotes perso. Onglets : compte lu dans la liste. */
-type Cards = 45 | 49;
+/** Cartes en tout : 45 pilotes et « + Mon pilote », avec ou sans 4 pilotes perso. Onglets : compte lu dans la liste. */
+type Cards = 46 | 50;
 const MAIN = CHARACTERS.filter((c) => c.cast === 'main').length;
 const BONUS = CHARACTERS.length - MAIN;
 const tab = (page: Page, id: 'main' | 'bonus') => page.locator(`.char-box [data-tab="${id}"]`);
@@ -34,7 +34,7 @@ async function open(browser: Browser, w: number, h: number, cards: Cards, featur
   });
   await page.goto(`/?nosw=1&mobile=${touch ? 1 : 0}`);
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
-  if (cards === 49) await useFakeCustoms(page);
+  if (cards === 50) await useFakeCustoms(page);
   await openFeature(page, feature, touch ? 'tap' : 'click');
   await expect(page.locator('.char-grid > *')).toHaveCount(cards);
   await expect(page.locator('.char-grid > :visible')).toHaveCount(MAIN); // ouvert sur « Principaux »
@@ -68,7 +68,7 @@ const problems = (page: Page, scrollingGrid: boolean) =>
   }, scrollingGrid);
 
 for (const { w, h } of WIDE)
-  for (const cards of [45, 49] as const)
+  for (const cards of [46, 50] as const)
     test(`ordinateur ${w}×${h}, ${cards} cartes : tout tient, fiche fixe`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const top = () => page.locator('.char-bottom').evaluate((e) => Math.round(e.getBoundingClientRect().top));
@@ -101,7 +101,7 @@ for (const { w, h } of WIDE)
     });
 
 for (const { w, h } of PHONES)
-  for (const cards of [45, 49] as const)
+  for (const cards of [46, 50] as const)
     test(`téléphone ${w}×${h}, ${cards} cartes : grille défilante, fiche fixe, deux appuis`, async ({ browser }) => {
       const page = await open(browser, w, h, cards);
       const grid = page.locator('.char-grid');
@@ -159,7 +159,7 @@ for (const { w, h } of PHONES)
     });
 
 test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier seul', async ({ browser }) => {
-  let page = await open(browser, 1280, 720, 45);
+  let page = await open(browser, 1280, 720, 46);
   await expect(page.locator('.char-box [role=tablist] [role=tab]')).toHaveText([`Principaux ${MAIN}`, `Bonus ${BONUS}`]);
   await expect(page.getByRole('tab', { name: `Principaux, ${MAIN} pilotes` })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel', { name: `Principaux, ${MAIN} pilotes` })).toBeVisible();
@@ -187,8 +187,8 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
   expect(await draw()).toEqual((await ids()).filter((id) => id !== 'jmlepen').sort());
   await page.context().close();
 
-  page = await open(browser, 1280, 720, 49);
-  await expect(page.locator('.char-box .dp-tab')).toHaveText([`Principaux ${MAIN}`, `Bonus ${48 - MAIN}`]);
+  page = await open(browser, 1280, 720, 50);
+  await expect(page.locator('.char-box .dp-tab')).toHaveText([`Principaux ${MAIN}`, `Bonus ${49 - MAIN}`]);
   const press = async (...keys: string[]) => {
     for (const k of keys) {
       await page.keyboard.press(k);
@@ -199,14 +199,14 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
   await page.locator('.char-card').first().hover();
   await press('ArrowUp', 'ArrowRight');
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
-  await expect(page.locator('.char-grid > :visible')).toHaveCount(49 - MAIN);
+  await expect(page.locator('.char-grid > :visible')).toHaveCount(50 - MAIN);
   await press('ArrowRight', 'Enter');
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
   await expect(page.locator('.driver-picker.in-bar')).toHaveCount(0);
   // De retour dans « Principaux », on retrouve le pilote qu'on y regardait.
   await tab(page, 'main').click();
   await expect(selected(page)).toHaveAttribute('data-char', CHARACTERS[0].id);
-  // « Bonus », rangées de 8 : bas depuis la 1re colonne → 9e pilote, 17e pilote, puis la rangée des pilotes perso.
+  // « Bonus » : bas depuis la 1re colonne → début de la 2e rangée, de la 3e, puis la rangée des pilotes perso.
   await tab(page, 'bonus').click();
   await page.locator('.char-card:visible').first().hover();
   const seen: (string | null)[] = [];
@@ -215,7 +215,9 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
     seen.push(await selected(page).getAttribute('data-char'));
   }
   const bonus = CHARACTERS.filter((c) => c.cast === 'bonus');
-  expect(seen).toEqual([bonus[8].id, bonus[16].id, 'perso-00000000']);
+  const cols = await page.locator('.char-box .driver-picker').evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--cols')));
+  expect(cols).toBeGreaterThanOrEqual(8);
+  expect(seen).toEqual([bonus[cols].id, bonus[2 * cols].id, 'perso-00000000']);
   await press('Enter');
   expect(await screen(page)).toBe('track');
   await page.context().close();
