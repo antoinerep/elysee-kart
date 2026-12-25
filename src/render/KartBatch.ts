@@ -276,7 +276,8 @@ export class KartBatch {
   private readonly tagBatch: TagBatch | null = null;
   private readonly faces: FaceBatch;
 
-  constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[], tags: readonly (NameTag | null)[] = []) {
+  /** `icons` : icônes d'état, posées elles aussi face à la caméra de chaque vue. */
+  constructor(private readonly scene: THREE.Scene, karts: readonly Batchable[], tags: readonly (NameTag | null)[] = [], icons: { sync(camera: THREE.Camera): void } | null = null) {
     this.root.name = 'kart-batch';
     for (const k of karts) k.setBatched(true);
     const bodies = karts.flatMap((k) => k.bodyParts);
@@ -299,6 +300,7 @@ export class KartBatch {
     scene.onBeforeRender = (renderer, sc, camera) => {
       for (let i = 0; i < this.batches.length; i++) this.batches[i].upload(renderer, sc as THREE.Scene, camera);
       this.tagBatch?.sync(renderer, camera);
+      icons?.sync(camera);
     };
   }
 

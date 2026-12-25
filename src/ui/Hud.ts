@@ -5,7 +5,7 @@
  * Les écritures DOM ne se font que si la valeur affichée change.
  */
 import { TOLL_PAID, TOLL_WET } from '../coins/Toll';
-import { setText } from './dom';
+import { replayAnimation, setText } from './dom';
 import { MenuGroup } from './MenuGroup';
 import { PAUSE_ENTRIES } from './menuTexts';
 import { teamPoints, teamScoreAfter, turncoatBot } from '../core/teams';
@@ -968,8 +968,8 @@ export class Hud {
     p.textContent = text;
     p.style.setProperty('--n', String(text.length)); // phrase longue : corps réduit (hudLayout.css)
     p.style.color = color;
-    p.getAnimations().forEach((a) => a.cancel());
-    p.animate(
+    replayAnimation(
+      p,
       [
         { transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 },
         { transform: 'translate(-50%, 0) scale(1.08)', opacity: 0.9, offset: 0.15 },
@@ -1102,8 +1102,8 @@ export class Hud {
       this.coinShown = coins;
       setText(this.coinEl, `🪙 × ${coins}/${T.COIN_MAX}`);
       this.coinEl.classList.toggle('max', coins >= T.COIN_MAX);
-      this.coinEl.getAnimations?.().forEach((a) => a.cancel());
-      this.coinEl.animate?.(
+      replayAnimation(
+        this.coinEl,
         lost
           ? [{ color: '#ff5a5a', opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }, { opacity: 0.2 }, { color: '#ffd23f', opacity: 1 }]
           : [{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
