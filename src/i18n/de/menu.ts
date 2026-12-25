@@ -138,6 +138,7 @@ export default {
   'variant.carnaval': 'Karneval',
   'variant.noel': 'Heiligabend',
   'variant.couronnement': 'Krönungstag',
+  'variant.oldtimer': 'Oldtimerrennen',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',

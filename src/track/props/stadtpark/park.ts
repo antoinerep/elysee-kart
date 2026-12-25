@@ -201,9 +201,9 @@ function linnering(t: Site): void {
   // aire de pavés le long de la voie, côté bois
   const at = (u: number, lat: number): P2 => road.at(u, lat);
   t.flat([at(16, -8), at(60, -8), at(60, -14.6), at(16, -14.6)], 0.03, 0x6d665f, m, 'brick');
-  t.flat([at(16, -8.9), at(47, -8.9), at(47, -8.75), at(16, -8.75)], 0.05, 0xd8d5cc, t.paint, 'none');
-  for (let u = 17.4; u < 47; u += 3) t.flat([at(u, -8.9), at(u + 0.14, -8.9), at(u + 1.5, -14), at(u + 1.36, -14)], 0.05, 0xd8d5cc, t.paint, 'none');
-  for (let u = 19, k = 0; u < 46; u += 3, k++) {
+  if (!t.vintage) t.flat([at(16, -8.9), at(47, -8.9), at(47, -8.75), at(16, -8.75)], 0.05, 0xd8d5cc, t.paint, 'none');
+  for (let u = 17.4; u < 47 && !t.vintage; u += 3) t.flat([at(u, -8.9), at(u + 0.14, -8.9), at(u + 1.5, -14), at(u + 1.36, -14)], 0.05, 0xd8d5cc, t.paint, 'none');
+  for (let u = 19, k = 0; u < 46 && !t.vintage; u += 3, k++) {
     if (k === 5) continue;
     const [x, z] = at(u, -11.6);
     if (t.free(x, z, 10.4)) t.cars.push({ x, z, yaw: road.yaw + Math.PI / 2 - 0.27 + (k % 3) * 0.03, color: [0x3d4147, 0x8b9096, 0xb0302c, 0xe5e6e2, 0x7f858b, 0x2b3440, 0xb9bdc0, 0x51303a, 0x9aa0a5][k % 9] });

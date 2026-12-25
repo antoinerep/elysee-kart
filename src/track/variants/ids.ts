@@ -4,7 +4,7 @@
  */
 import type { TrackVariantId } from '../../core/types';
 
-export const TRACK_VARIANT_IDS: readonly TrackVariantId[] = ['normal', 'mirror', 'night', 'rain', 'strike', 'braderie', 'hafenfest', 'conscrits', 'carnaval', 'noel', 'couronnement'];
+export const TRACK_VARIANT_IDS: readonly TrackVariantId[] = ['normal', 'mirror', 'night', 'rain', 'strike', 'braderie', 'hafenfest', 'conscrits', 'carnaval', 'noel', 'couronnement', 'oldtimer'];
 
 /** Identifiant composite (`lyon`, `lyon:mirror`…). Normal → identifiant de base (rétro-compatible). */
 export function variantTrackId(trackId: string, variant?: TrackVariantId | string | null): string {

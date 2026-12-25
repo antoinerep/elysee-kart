@@ -927,6 +927,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `carnaval` (Carnaval) | Venise | Tracé inchangé, début de soirée dorée. Bal costumé et orchestre baroque place Saint-Marc, lanternes en travers de toutes les rues, six portiques à masque géant, gondoles fleuries et barques de parade, étals de masques et de beignets, confettis et grand lâcher au dernier tour. **Six tas de confettis** à traverser ou à éviter. Détail en §7.0.0 quinquies | `CARNAVAL_*` |
 | `noel` (Nuit de Noël) | La Chambre | Tracé inchangé, la nuit. Sapin géant et petit train, neige derrière la vitre, guirlandes au-dessus de la route, chaussettes, goûter sur le bureau ; au dernier tour, pluie de flocons en papier brillant et guirlandes plus vives. **Six cadeaux** à contourner. Détail en §7.0.0 sexies | `NOEL_GIFT_*`, `CONSCRITS_BUMP_*` |
 | `couronnement` (Couronnement) | Londres | Tracé inchangé, grand soleil. Un roi de fantaisie tout rond, à couronne trop grande : carrosse doré sur le quai de la South Bank, haie de gardes (l'un bâille, un autre perd son bonnet), palais au balcon, drapeaux et fanions sur tout le tour, tables de thé, gâteau géant, foule à chapeaux, chiens royaux. **Trois théières géantes** versent à tour de rôle un filet de thé glissant. Détail en §7.0.0 septies | `CORONATION_TEA_*` |
+| `oldtimer` (Course d'anciennes) | Hambourg Parc Planétarium | Tracé et physique inchangés. Rassemblement de véhicules d'autrefois, ambiance années 1950 : bottes de paille, fanions, arche peinte à la main, paddock au Linnering, grande horloge et tableau d'affichage au planétarium, marché de pièces et jazz sur la pelouse, une famille qui pousse sa voiture sans avancer. Fumigènes et drapeaux au dernier tour. Purement visuel. Détail en §7.0.0 octies | — |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1064,6 +1065,26 @@ Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son bl
 | Mode Fluide | retire ballons, confettis et nuages, puis foule, gardes et carrosses ; jamais les théières ni les flaques | Fluidité, jeu inchangé |
 | Mouvements réduits | gestes calmés, moins de confettis | Accessibilité |
 | Musique | celle de Londres, en attendant un thème propre | — |
+
+#### 7.0.0 octies La course d'anciennes de Hambourg Parc Planétarium
+
+Code : `src/track/props/stadtpark/oldtimer*.ts`. Demande du PO : un événement local du parc. On montre un rassemblement d'aujourd'hui aux couleurs des années 1950 ; rien sur les années 1930 ni la guerre, aucun uniforme, drapeau national ni croix. Véhicules tous inventés, sans marque, plaque ni numéro de course (un disque, un triangle ou un losange à la place). Le nom de l'événement réel n'est pas repris.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Effet de jeu | aucun : sol, murs, grille, boîtes, tremplin et raccourci du circuit normal, aucun obstacle | Purement visuel |
+| Public et objets | derrière les bordures, hors de la limite des karts et du sentier du bois : 0,95 m pour les gens, 0,25 m pour les objets (`CLEAR`) | On ne touche jamais personne ; vérifié par test |
+| Arche et fanions | à plus de 8,3 m au-dessus de la chaussée (`OVER_ROAD`) | Laisse la place aux portiques |
+| Voitures garées | trois modèles (petite berline ronde, grande berline, break à flancs de bois) à la place des voitures d'aujourd'hui | Unité d'époque |
+| Paddock du Linnering | trois monoplaces cigares, berline sur crics et jambes du mécanicien, capots ouverts, side-cars, pneus, fûts, bidons ; remplace les voitures en épi | La vedette |
+| Horloge du planétarium | cadran de 8,2 m sur la façade ; la trotteuse fait un tour par minute, la petite aiguille avance de cinq graduations par minute | Lisible depuis tout le grand axe |
+| Tableau d'affichage | tour du meneur, nombre de tours, temps ; les plaques basculent en 0,4 s (`FLIP`) | Vraie information de course |
+| Famille | la voiture avance de 55 cm en 4,5 s, puis recule ; cycle de 7 s (`FAMILY`) | Gag : elle n'avance jamais |
+| Dernier tour | dernier tour du meneur : fumigènes derrière les bordures, grands gestes des drapeaux, en quelques secondes | La fête sans gêner la vue |
+| En ligne, pause | tout dépend du temps de course et de l'avancement du meneur (`TrackData.updateShow`) | Même image pour tous, tout s'arrête en pause |
+| Qualité basse, mode Fluide | 40 % de la foule ; le mode Fluide retire foule, fanions, drapeaux et fumigènes, puis paille et orchestre, jamais les voitures proches | Fluidité sur téléphone |
+| Mouvements réduits | gestes et drapeaux à 35 %, moitié des volutes | Accessibilité |
+| Musique | celle du Stadtpark, en attendant un swing | — |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 

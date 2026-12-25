@@ -68,6 +68,8 @@ export class Site {
   constructor(
     readonly spline: TrackSpline,
     readonly rand: () => number,
+    /** Course d'anciennes : le Linnering est laissé au paddock, pas de fourgon moderne. */
+    readonly vintage = false,
   ) {}
 
   pick<T>(a: readonly T[]): T {

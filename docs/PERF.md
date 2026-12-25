@@ -493,6 +493,7 @@ Exceptions (seule la mesure citée change) :
 | repas | 16 Mo | convives animés |
 | lille:braderie | 20 Mo, 135 maillages, 220 k | étals et chineurs sur tout le tour |
 | monistrol:conscrits | 210 k, textures 21,5 Mo | chars, foule, banderoles |
+| stadtpark:oldtimer | 210 k | public, bottes de paille et vieilles voitures sur un parc déjà boisé |
 | lyon:night | textures 31,5 Mo | second atlas de façades |
 | hambourg:hafenfest | textures 27 Mo | atlas des manèges |
 
@@ -523,6 +524,8 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | repas | 14,3 | 16 | 133 | 3,1 | 6 |
 | chambre | 12,0 | 17 | 118 | 6,3 | 5 |
 | chambre:noel | 9,7 | 28 | 135 | 6,3 | 5 |
+| stadtpark | 5,6 | 29 | 159 | 2,2 | 5 |
+| stadtpark:oldtimer | 7,9 | 63 | 189 | 7,8 | 6 |
 
 **Quand le test échoue** : le message nomme la carte, la mesure, l'excès et les trois maillages les plus lourds.
 1. Mémoire : `lightenMeshes` / `compactMesh` (`props/common/compact.ts`), géométries partagées, `InstancedMesh`.
