@@ -174,9 +174,11 @@ function climbWalls(site: Site, signs: Signs): Part {
     const c = q.clone().addScaledVector(r, 10.4).setY(q.y + 3.2);
     p.pane(c, r.clone().negate(), t.clone(), 5, 0.9, ST.lampHot);
     // un écriteau absurde sous une lampe sur deux
-    if (k % 2 === 0 && k / 2 < CLIMB_SIGNS.length) {
+    if (k > 0 && k % 2 === 0 && k / 2 <= CLIMB_SIGNS.length) {
       const b = q.clone().addScaledVector(r, 9.6);
-      signs.add(CLIMB_SIGNS[k / 2], b.x, q.y + 5.4, b.z, Math.atan2(-r.x, -r.z), 11);
+      const ry = Math.atan2(-r.x, -r.z);
+      sp.frameAt(s + 9, q, t, r); // la route monte : le bas du panneau se règle sur son bout le plus haut
+      signs.add(CLIMB_SIGNS[k / 2 - 1], b.x, q.y + 6.1, b.z, ry, 11);
     }
     k++;
   }
