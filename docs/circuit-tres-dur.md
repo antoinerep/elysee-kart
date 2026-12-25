@@ -1,6 +1,6 @@
 # Circuit très dur : « Les Marches du pouvoir »
 
-Fiche de conception du 24 décembre 2026. **Le tracé nu est construit** et a été durci après l'essai du PO (« pas assez dur »). **La partie 0 donne les chiffres réels et remplace les parties 3, 5.1 et 8.5 quand elles disent autre chose.**
+Fiche de conception du 24 décembre 2026. **Le tracé est construit**, a été durci après l'essai du PO (« pas assez dur »), puis a reçu son décor (0.8). **La partie 0 donne les chiffres réels et remplace les parties 3, 5.1 et 8.5 quand elles disent autre chose.**
 
 Comment lire les chiffres :
 - **[V] Vérifié** : lu dans le code à jour.
@@ -87,6 +87,36 @@ Code : `src/ai/voidRoad.ts` (lecture du circuit) et `BotDriver.driveVoid`. Actif
 | Cible | 0,5 à 1 | 1 à 1,5 | 1 à 2 | 0,5 à 1,5 |
 
 En Élysée, la plupart des chutes ont lieu à l'épingle. Test : `tests/unit/ai-marches.test.ts`.
+
+### 0.8 Décor (25 décembre 2026)
+
+Tracé, largeurs, sauts, balanciers, planche, bots et règle de chute inchangés. Assemblage : `decor.ts`.
+
+| Endroit | Ce qu'on voit | Code |
+|---|---|---|
+| Partout | Tapis rouge à galon doré, barre dorée tous les 3 m dans les montées ; viaduc à piles et arches ; mer de nuages ; ciel doré du côté du palais | `road.ts`, `viaduct.ts`, `sky.ts` |
+| Départ | Portique au nom du circuit, buis taillés, urne géante au premier virage | `landmarks.ts` |
+| Étage I | Ascenseur en panne, cabine coincée de travers ; bureau de vote perché, échelle de corde trop courte | `landmarks.ts` |
+| Étage II | Huissiers en gants blancs sur leurs colonnes ; à l'épingle, un buste colossal qui bâille | `landmarks.ts`, `figures.ts` |
+| Étage III | Statues qui bâillent, dorment ou regardent l'heure ; échelle graduée 12, 30, 51 % | `landmarks.ts`, `figures.ts` |
+| Étage IV | Candélabres de plus en plus hauts, galerie, lustres pendus à leur nuage | `landmarks.ts`, `palace.ts` |
+| Sommet | Palais inventé, dôme coiffé d'un fauteuil vide géant, fauteuil réservé, escalier auquel il manque la première marche | `palace.ts` |
+| Descente | « Sortie par ici » | `landmarks.ts` |
+
+- **Se situer** : une plaque ronde claire à chiffre romain (I à IV) ouvre chaque étage. Son dos est en pierre, pour ne pas ressembler à un balancier.
+- **Règles tenues par test** : rien à moins de 2,2 m du bord, ni à moins de 5 m au-dessus de la route ; couloir du vol vide. Les écriteaux du décor sont clairs, les panneaux de conduite bleu nuit.
+- **Mouvement** : seuls les pigeons bougent, 50 m au-dessus du sommet ; figés en mouvement réduit. Les lustres ne se balancent pas.
+- **Mode Fluide** : nuages, pigeons, montgolfières, puis lustres disparaissent ; le reste demeure.
+- **Textes** : trois langues, clés `marches.*` de `src/i18n/*/menu.ts`.
+
+| Poids | Avant | Après | Limite |
+|---|---:|---:|---:|
+| Maillages du circuit | 12 | 40 | 90 |
+| Triangles du circuit | 54 000 | 126 000 | 130 000 |
+| Appels de dessin, moyenne / pire, 8 karts | 24 / 58 | 40 / 86 | 100 |
+| Triangles dessinés, moyenne / pire, 8 karts | 101 000 / 104 000 | 152 000 / 177 000 | 130 000 au pire point (§7.1) : dépassé |
+
+À titre de comparaison, même mesure, moyenne de triangles dessinés : Londres 118 000, Lyon 157 000, Paris 185 000, la Chambre 219 000.
 
 ---
 

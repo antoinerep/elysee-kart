@@ -1,10 +1,19 @@
 /**
- * Les Marches du pouvoir — repères et vide : panneaux, bornes, drapeaux, piliers, mer de nuages.
+ * Les Marches du pouvoir — repères de conduite (panneaux, bornes, drapeaux), mer de nuages, et assemblage du décor :
+ * viaduc (`viaduct.ts`), palais (`palace.ts`), étages et gags (`landmarks.ts`), écriteaux (`texts.ts`), ciel (`sky.ts`).
  * Panneaux, bornes et drapeaux servent à jouer : hors du groupe `decor`, le mode Fluide ne les retire jamais.
  */
 import * as THREE from 'three';
 import { GeometryBatch, createToonMaterial, mulberry32, type BuiltTrack } from '../../TrackBuilder';
-import { DECK_THICKNESS, MA } from './road';
+import { splitIntoSectors } from '../common/sectors';
+import { buildFlock } from './flock';
+import { Kit, sinkInHaze } from './kit';
+import { buildLandmarks } from './landmarks';
+import { buildGallery, buildPalace } from './palace';
+import { MA } from './road';
+import { buildSky } from './sky';
+import { Boards } from './texts';
+import { buildViaduct } from './viaduct';
 import { PENDULUMS, PLANK, type MarchesLayout } from './layout';
 
 /** Niveau de la mer de nuages : toujours 6 m au moins sous la route, volutes comprises. */
@@ -222,35 +231,51 @@ export function buildMarchesDecor(track: BuiltTrack, lay: MarchesLayout, flags: 
   stud.name = 'marches:bornes';
   track.root.add(stud);
 
-  // ------------------------------------------------------------------ Piliers et nuages
-  const pillars: THREE.Matrix4[] = [];
-  for (let s = 12; s < lay.length - 6; s += 26) {
-    if (lay.ground(s) < 0 || lay.ground(s - 3) < 0 || lay.ground(s + 3) < 0) continue;
-    spline.frameAt(s, p, t, r);
-    const top = p.y - DECK_THICKNESS + 0.1;
-    const h = top - (CLOUD_SEA_Y - 2);
-    const w = Math.min(4, lay.half(s) * 0.5);
-    pillars.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, top - h / 2, p.z), new THREE.Quaternion(), new THREE.Vector3(w, h, w)));
-  }
-  const pillar = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.62, 1, 8), createToonMaterial({ color: 0xaeb9d2 }), pillars.length);
-  pillars.forEach((x, i) => pillar.setMatrixAt(i, x));
-  pillar.name = 'marches:piliers';
+  // ------------------------------------------------------------------ Architecture, palais, repères, ciel
+  const floor = CLOUD_SEA_Y - 2;
+  const solid = track.materials.structure;
+  const bridge = new Kit();
+  buildViaduct(bridge, spline, lay, floor);
+  const palace = new Kit();
+  buildPalace(palace, floor);
+  const gallery = new Kit();
+  buildGallery(gallery, floor);
+  const props = new Kit();
+  const boards = new Boards();
+  const marks = buildLandmarks(props, boards, track, lay, floor);
+  const stone = [bridge.mesh('marches:viaduc', solid), palace.mesh('marches:palais', solid), gallery.mesh('marches:galerie', solid), props.mesh('marches:reperes', solid)];
+  for (const mesh of stone) sinkInHaze(mesh.geometry, CLOUD_SEA_Y, CLOUD_SEA_Y + 17);
+  track.decor.add(buildSky(), ...stone, boards.build(), ...marks.meshes, buildFlock(track));
+  // Découpé : ce qui est derrière la caméra n'est pas dessiné.
+  splitIntoSectors(stone[0], 120);
+  splitIntoSectors(stone[3], 120);
 
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8fb9df }));
+  // ------------------------------------------------------------------ Mer de nuages
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xa3c6e6 }));
   sea.position.set(-45, CLOUD_SEA_Y, 80);
   sea.name = 'marches:mer';
 
   const rnd = mulberry32(1958);
-  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), createToonMaterial({ color: 0xb9d2ea }), 220);
+  // Moutonnement : des paquets de trois ou quatre boules, plus hautes au milieu.
+  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), createToonMaterial({ color: 0xe3eef9 }), 200);
+  let [cx, cz, size, i0] = [0, 0, 0, 0];
   for (let i = 0; i < puffs.count; i++) {
-    const near = i < 130;
-    const x = -45 + (rnd() - 0.5) * (near ? 330 : 900);
-    const z = 80 + (rnd() - 0.5) * (near ? 400 : 900);
-    const w = (near ? 7 : 14) + rnd() * 12;
-    puffs.setMatrixAt(i, m.compose(new THREE.Vector3(x, CLOUD_SEA_Y - 0.5, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28), new THREE.Vector3(w, 1.8 + rnd() * (CLOUD_PUFF_MAX - 1.8), w * (0.6 + rnd() * 0.4))));
+    const near = i < 156;
+    if (i % 4 === 0) {
+      cx = -45 + (rnd() - 0.5) * (near ? 360 : 900);
+      cz = 70 + (rnd() - 0.5) * (near ? 420 : 900);
+      size = (near ? 6 : 13) + rnd() * 6;
+      i0 = rnd() * 6.28;
+    }
+    const k = i % 4;
+    const d = k ? size * (0.75 + rnd() * 0.45) : 0;
+    const w = size * (k ? 0.5 + rnd() * 0.25 : 1);
+    const a = i0 + k * 2.2;
+    const high = (k ? 0.45 + rnd() * 0.3 : 0.85 + rnd() * 0.15) * (CLOUD_PUFF_MAX + 0.4);
+    puffs.setMatrixAt(i, m.compose(new THREE.Vector3(cx + Math.cos(a) * d, CLOUD_SEA_Y - 0.5, cz + Math.sin(a) * d * 0.8), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28), new THREE.Vector3(w, high, w * 0.8)));
   }
   puffs.name = 'marches:clouds';
-  track.decor.add(sea, puffs, pillar);
+  track.decor.add(sea, puffs);
 
   return {
     showFlags(reached) {

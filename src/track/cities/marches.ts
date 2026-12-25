@@ -1,9 +1,9 @@
 /**
- * Les Marches du pouvoir — circuit très dur (fiche : `docs/circuit-tres-dur.md`). Tracé NU, à faire essayer avant tout
- * décor : route de 11 à 5,2 m sans barrière qui serpente sur 26 m de montée, quatre trous de 16,7 à 19,7 m, une épingle,
+ * Les Marches du pouvoir — circuit très dur (fiche : `docs/circuit-tres-dur.md`). Un tapis rouge
+ * monte au palais : route de 11 à 5,2 m sans barrière qui serpente sur 26 m de montée, quatre trous de 16,7 à 19,7 m, une épingle,
  * une planche au-dessus du vide, trois balanciers, vol plané, toboggan.
  *
- * - Tracé, relief, largeurs, trous : `props/marches/layout.ts` ; route et marques : `road.ts` ; repères et vide : `decor.ts`.
+ * - Tracé, relief, largeurs, trous : `props/marches/layout.ts` ; route et marques : `road.ts` ; repères, vide et décor : `decor.ts`.
  * - Règle de chute : quatre drapeaux ; objets réduits, signatures coupées (fiche §4.5 et §5.1).
  * - `sampleGround` rend `null` au-dessus du vide ; `project` suit la route, trous compris.
  */
@@ -14,6 +14,7 @@ import { buildMarchesDecor } from '../props/marches/decor';
 import { ARM_GAP, FLIGHT, JUMPS, JUMP_LENGTH, MARCHES_HALF, MARCHES_ROAD_HALF_WIDTH, MARCHES_SAMPLES, MARCHES_WALL_HALF_WIDTH, buildMarchesLayout, type MarchesLayout, type Spot } from '../props/marches/layout';
 import { buildPendulums } from '../props/marches/pendulums';
 import { installPlank } from '../props/marches/plank';
+import { HORIZON } from '../props/marches/sky';
 import { buildRoad } from '../props/marches/road';
 
 export const meta = cityMeta('marches');
@@ -69,8 +70,8 @@ export function createTrack(_opts: TrackCreateOptions = {}): MarchesTrack {
     checkpoints: [0, ...GATE_SPOTS.map(tAt)],
     spawnBehind: 5,
     environment: {
-      skyColor: 0x7db9ea,
-      fogColor: 0xa9cdec,
+      skyColor: 0x8cc3ef,
+      fogColor: HORIZON,
       fogNear: 260,
       fogFar: 900,
       light: { sunColor: 0xfff1d6, sunIntensity: 2.4, hemiSky: 0xf2f8ff, hemiGround: 0xb9c6dd, hemiIntensity: 1.4 },

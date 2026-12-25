@@ -14,6 +14,7 @@ import { deriveKartParams, Kart } from '../../src/physics/Kart';
 import { resolveObstacleCollisions } from '../../src/physics/collisions';
 import { simulateGlide } from '../../src/physics/glideSim';
 import * as T from '../../src/physics/tuning';
+import { fluidRule } from '../../src/render/FluidDecor';
 import { createTrack, MARCHES_ALLOWED_ITEMS, meta } from '../../src/track/cities/marches';
 import { CLOUD_PUFF_MAX, CLOUD_SEA_Y } from '../../src/track/props/marches/decor';
 import { PENDULUM, PENDULUMS, PLANK } from '../../src/track/props/marches/layout';
@@ -457,9 +458,43 @@ describe('Les Marches du pouvoir : repères et poids', () => {
     expect(run()).toEqual([0, 0, 0, 0]);
   });
 
+  it('décor : rien à moins de 2,2 m du bord ni à moins de 5 m au-dessus de la route, couloir du vol libre', () => {
+    const v = new THREE.Vector3();
+    const m = new THREE.Matrix4();
+    const bad: string[] = [];
+    let seen = 0;
+    track.decor.updateMatrixWorld(true);
+    track.decor.traverse((o) => {
+      const g = o as THREE.InstancedMesh;
+      if (!g.isMesh || /ciel|mer$|clouds|pigeons/.test(g.name)) return;
+      const pos = g.geometry.getAttribute('position');
+      for (let k = 0; k < (g.isInstancedMesh ? g.count : 1); k++) {
+        if (g.isInstancedMesh) g.getMatrixAt(k, m);
+        else m.identity();
+        for (let i = 0; i < pos.count; i += 2) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(m);
+          seen++;
+          const { x, y, z } = v;
+          if (y > 18 && y < 60 && z > -7 && z < 100 && Math.abs(x + 150) < 11) bad.push(`vol ${g.name} ${x.toFixed(0)} ${y.toFixed(0)} ${z.toFixed(0)}`);
+          const pr = track.spline.project(v);
+          const d = pr.t * L;
+          const up = y - track.spline.baseY(d);
+          if (up < -0.3 || up > 5) continue;
+          const room = d < lay.voidFrom || d > fly.end ? track.wallHalfWidth + 0.5 : lay.half(d) + 2.2;
+          if (Math.abs(pr.lateral) < room) bad.push(`${g.name} ${x.toFixed(0)} ${y.toFixed(0)} ${z.toFixed(0)}`);
+        }
+      }
+    });
+    expect(seen).toBeGreaterThan(50_000);
+    expect(bad.slice(0, 8)).toEqual([]);
+  });
+
   it('nuages à 6 m au moins sous la route, repères jamais retirés par le mode Fluide, moins de 90 maillages', () => {
     expect(CLOUD_SEA_Y + CLOUD_PUFF_MAX).toBeLessThanOrEqual(Math.min(...track.spline.py) - 6);
     for (const n of ['marches:panneaux', 'marches:bornes', 'marches:drapeaux', 'marches:portiques', 'marches:balanciers', 'marches:ombres']) expect(track.root.getObjectByName(n)!.parent).toBe(track.root);
+    // Mode Fluide : palais, viaduc, étages et ciel restent ; nuages, pigeons, montgolfières puis lustres s'en vont.
+    for (const n of ['palais', 'viaduc', 'reperes', 'ecriteaux', 'ciel', 'mer']) expect(fluidRule(`marches:${n}`), n).toBe('keep');
+    for (const n of ['clouds', 'pigeons', 'ballons', 'lustres-details']) expect(fluidRule(track.decor.getObjectByName(`marches:${n}`)!.name), n).not.toBe('keep');
     let meshes = 0;
     let tris = 0;
     track.root.traverse((o) => {
