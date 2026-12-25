@@ -90,7 +90,7 @@ describe('Bots au-dessus du vide', () => {
   it('tous passent la ligne d’arrivée, dans les 4 cylindrées, miroir compris', () => {
     const mirror = getTrackEntry('marches')!.create!({ variant: 'mirror' });
     // Le miroir ne change ni le tracé ni les obstacles : une seule course, à la cylindrée la plus rapide à tomber.
-    for (const [name, tr, cc] of [...CCS.map((c) => ['normal', track, c] as const), ['miroir', mirror, '150cc'] as const]) {
+    for (const [name, tr, cc] of [...CCS.map((c) => ['normal', track, c] as const), ['miroir', mirror, '150cc'] as const, ['tempête', createTrack({ variant: 'tempete' }), '150cc'] as const]) {
       const { rm } = race(tr, cc, 3, true);
       for (const r of rm.racers) if (!r.isPlayer) expect(r.finished && !rm.isEstimated(r.id), `${cc} ${name} ${r.character.id} à ${r.progress.toFixed(0)} m`).toBe(true);
     }
