@@ -448,6 +448,18 @@ export class SfxPlayer {
     return true;
   }
 
+  /** Péage : petite caisse (deux notes et un déclic) si la pièce est payée, sinon jet d'eau de jouet. */
+  toll(at: number, paid: boolean): boolean {
+    if (!this.admit('toll', at)) return false;
+    if (paid) {
+      noise(this.T, at, { filter: 'bandpass', f0: 1800, q: 1.4, env: ENV.tick, hold: 0.01, peak: SFX_PEAK.chime * 0.4, lp: 2600 });
+      ding(this.T, at + 0.05, m2f(79), SFX_PEAK.chime * 0.6, 0.01, ENV.toy);
+      return ding(this.T, at + 0.13, m2f(84), SFX_PEAK.chime * 0.6, 0.04, ENV.toy);
+    }
+    noise(this.T, at, { filter: 'bandpass', f0: 900, f1: 1700, q: 1.1, env: ENV.whoosh, hold: 0.25, peak: SFX_PEAK.whoosh * 0.7, lp: 2600 });
+    return noise(this.T, at + 0.12, { filter: 'lowpass', f0: 1100, f1: 350, q: 0.7, env: ENV.thud, hold: 0.1, peak: SFX_PEAK.whoosh * 0.5 });
+  }
+
   /** Bonne réponse : deux notes qui montent, plus haut à chaque réussite de suite (plafonné à une quinte). */
   conjOk(at: number, streak: number): boolean {
     if (!this.admit('conjOk', at)) return false;

@@ -138,6 +138,13 @@ export class CoinSystem {
     return paid;
   }
 
+  /** Péage : retire `n` pièces au kart `id`, sans les éjecter ; faux s'il ne les a pas. */
+  pay(id: number, n: number, kart: Kart): boolean {
+    if (this.counts[id] < n) return false;
+    this.setCount(id, this.counts[id] - n, kart);
+    return true;
+  }
+
   /** Ajoute une pièce ramassée au kart `id` (+ mini-boost). */
   private collect(id: number, kart: Kart, ctx?: RaceContext): void {
     this.collected[id]++;

@@ -1326,6 +1326,16 @@ class BotDriver implements BotBrain {
     const avoidOff = A.AI_AVOID_OFFSET * (1.15 - 0.3 * aggr);
     let best = Infinity;
     let result = 0;
+    const toll = ctx.track.toll;
+    if (toll?.enabled) {
+      // Avec une pièce, la voie payante ; sans, le passage libre. Passe avant le fût qui les sépare, pas avant un kart plus proche.
+      const d = toll.t - (racer.kart.trackT ?? 0);
+      const along = (d - Math.round(d)) * ctx.track.length;
+      if (along > 0 && along < A.AI_TOLL_AHEAD) {
+        best = along - A.AI_TOLL_FIRST;
+        result = ((racer.coins ?? 0) < P.TOLL_PRICE ? toll.free : toll.pay) - line;
+      }
+    }
     const racers = ctx.racers;
     for (let i = 0; i < racers.length; i++) {
       const o = racers[i];

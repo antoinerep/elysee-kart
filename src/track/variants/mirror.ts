@@ -192,6 +192,20 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
       syncObstacles();
     };
   }
+  if (base.toll) {
+    const toll = base.toll;
+    out.toll = {
+      t: toll.t,
+      from: -toll.to,
+      to: -toll.from,
+      pay: -toll.pay,
+      free: -toll.free,
+      get enabled() {
+        return toll.enabled;
+      },
+      react: (result, at) => toll.react(result, at, true),
+    };
+  }
   if (base.stepObstacles) {
     const step = base.stepObstacles.bind(base);
     out.stepObstacles = (raceTime: number): void => {

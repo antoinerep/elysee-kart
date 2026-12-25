@@ -211,6 +211,8 @@ export default {
   'pw.revNone': 'alle geschützt, niemand im Käfig!',
   'ev.coupTop': 'Der Chefsessel gehört dir!',
   'ev.coupLost': 'Staatsstreich! Nimm deine Rakete und hol auf!',
+  'ev.tollPaid': 'Maut: 1 Münze, danke!',
+  'ev.tollWet': 'Keine Münze: nass gespritzt!',
   'ev.coupRefused': 'Tausch unmöglich: Item behalten!',
   'ev.turncoatRefused': 'Kein Bot gegenüber: Jacke behalten!',
   'pw.coupOther': '{a} übernimmt den Platz von {b}!',

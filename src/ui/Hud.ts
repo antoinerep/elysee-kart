@@ -4,6 +4,7 @@
  * tableau final (Rejouer / Menu), pause (Reprendre / Recommencer / Menu), aide.
  * Les écritures DOM ne se font que si la valeur affichée change.
  */
+import { TOLL_PAID, TOLL_WET } from '../coins/Toll';
 import { setText } from './dom';
 import { MenuGroup } from './MenuGroup';
 import { PAUSE_ENTRIES } from './menuTexts';
@@ -1032,6 +1033,10 @@ export class Hud {
         break;
       case 'lap':
         if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff');
+        break;
+      case 'toll':
+        if (e.racerId === this.pid && e.count === TOLL_PAID) this.popup(t('ev.tollPaid'), '#ffd23f');
+        else if (e.racerId === this.pid && e.count === TOLL_WET) this.popup(t('ev.tollWet'), '#8fdcff');
         break;
       case 'fall':
         if (e.racerId === this.pid && e.fall) this.popup(fallText(e.fall), '#ffffff', T.FALL_FLAG_TIME);

@@ -38,6 +38,7 @@ import type { ConjLevel } from '../conjugaison/verbs';
 import { GlideWatcher, type GlideListener } from './glideEvents';
 import { CoinRenderer } from '../coins/CoinRenderer';
 import { playCoinSound } from '../coins/coinSound';
+import { TOLL_PAID, TOLL_WET } from '../coins/Toll';
 import { Hud, isTouchUi, type ResultsChoice } from '../ui/Hud';
 import { Menus, type MenuTrack } from '../ui/Menus';
 import { CHARACTERS, bubbleLines, cheerCatchphrase, customCharacterList, drawable } from '../data/characters';
@@ -2165,6 +2166,15 @@ export class Game {
     if (inRace && this.race.isHuman(e.racerId)) playCoinSound(this.audio, loss);
   }
 
+  /** Péage : le douanier réagit, éclat doré (pièce) ou gerbe d'eau sur le kart. */
+  private tollFx(e: GameEvent): void {
+    const p = this.renderPos[e.racerId];
+    if (!p) return;
+    this.race.track.toll?.react(e.count ?? TOLL_WET, p);
+    if (this.race.isHuman(e.racerId) || p.distanceToSquared(this.cameraRig.camera.position) < FX_NEAR * FX_NEAR)
+      this.particles.burstAt(p, e.count === TOLL_PAID ? 10 : 16, e.count === TOLL_PAID ? 0xffe066 : 0x8fdcff, e.count === TOLL_PAID ? 3 : 5);
+  }
+
   /** Affiche la réplique d'un pilote dans sa bulle BD. */
   private sayFor(id: number, reason: 'signature' | 'finish' | 'overtake'): void {
     const r = this.race.racers[id];
@@ -2513,6 +2523,7 @@ export class Game {
         if (inRace && !net && !duo && !race.relais && !race.conjugaison) this.replayEvent(e);
         if (inRace) this.onConjugaisonEvent(e);
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
+        if (e.type === 'toll') this.tollFx(e);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && e.type === 'coup' && e.count === 1) this.onSwapEvent(e);
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);

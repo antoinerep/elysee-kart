@@ -1444,6 +1444,31 @@ Le circuit le plus long (≈ 88 s au tour) et la finale des Grands Prix. Tracé,
 | Palette | Pierre haussmannienne `#E6DCC6`, zinc des toits `#7F8C95`, brun Tour Eiffel `#6B4F3A`, or `#D4AF37`, Seine `#5E7F86`, vert bouquiniste `#2F5D3A`, blanc Sacré-Cœur `#F5F2EA`, verre de la pyramide `#A9C6D3` |
 | Détails locaux | 1) **Café-terrasse** à chaises tressées et guéridons ronds, auvent rouge « Café ». 2) **Kiosque à journaux** vert à toit en dôme. 3) **Colonne d'affichage** verte à dôme, couverte d'affiches de spectacles inventés. 4) **Station de vélos en libre-service** générique (sans logo), vélos gris-vert alignés. 5) **Boulangerie** : vitrine de baguettes en panier et de croissants, enseigne « Boulangerie ». 6) **Bateau-promenade vitré** qui glisse sur la Seine le long des quais (décor animé, sans collision). 7) Fontaine Wallace vert sombre. 8) Plaques de rue bleues à liseré vert |
 
+#### 7.6.1 La douane du canal
+Un douanier inventé (uniforme bleu, casquette, grosse moustache, pistolet à eau de jouet) tient un péage au bord de l'eau, sur les quais, 138 m après la tour Eiffel et avant le souterrain. Un portique à deux panneaux l'annonce de loin.
+
+| Voie | Écart à l'axe | Règle |
+|---|---|---|
+| « Douane du canal » (large) | du bord de l'eau à +4,8 m | 1 pièce prélevée au passage, sans ralentir, avec un merci ; sans pièce, jet d'eau |
+| « Passage libre » (étroit, à droite) | de +4,8 m au mur | rien ; un fût de chantier marque la séparation, 6 m avant la ligne |
+
+| Constante (`tuning.ts`) | Valeur | Effet |
+|---|---|---|
+| `TOLL_PRICE` | 1 | pièces prélevées |
+| `TOLL_SPRAY_TIME` | 0,8 s | durée de l'arrosage |
+| `TOLL_SPRAY_KEEP` | 0,15 | part de vitesse gardée à l'impact |
+| `TOLL_SPRAY_SLOW` | 0,04 | vitesse maximale pendant l'arrosage (jamais 0) |
+| `TOLL_IMMUNITY_TIME` | 8 s | immunité après un arrosage |
+| `TOLL_STEP_MAX` | 3 m | avance maximale par pas : au-delà, c'est un replacement, pas un passage |
+| `TOLL_DRUM_RADIUS` | 0,6 m | rayon du fût |
+
+- **Jamais deux fois de suite** : après un arrosage, immunité de 8 s, puis le passage suivant sans pièce est offert.
+- **Protections** : étoile, fusée et protection après une chute passent sans payer ; le bouclier absorbe le jet et se consomme.
+- **Bots** : même règle. À 90 m (`AI_TOLL_AHEAD`), un bot avec une pièce vise la voie payante, sans pièce le passage libre.
+- **En ligne** : l'hôte décide et envoie l'événement `toll` ; l'invité applique l'arrêt à son propre kart dès réception.
+- **Où il est absent** : variante grève (le cortège tient la rue). En Conjugaison, décor seulement, sans fût. Miroir : même péage, de l'autre côté.
+- **Contrat** : `TrackData.toll` (`types.ts`) ; règle dans `src/coins/Toll.ts`, décor dans `src/track/props/paris/douane.ts`.
+
 ### 7.7 Rome — « Circuito dei Sette Colli » (M4), ≈ 1 900 m
 
 Tracé, dans le sens de la course :
@@ -1931,7 +1956,7 @@ Aucune touche Ctrl, Option ou ⌘ n'est utilisée (Ctrl+W fermerait l'onglet). L
   
   Avec Trystero, `fast` est un DataChannel **négocié** (`negotiated: true`, `id` fixe) créé sur le `RTCPeerConnection` du pair, sans renégociation. **À vérifier par `agent-researcher`** : l'accès au `RTCPeerConnection` dans la version de Trystero retenue. Sinon, repli : tout passe par le canal fiable, avec des snapshots à 20 Hz.
 - **STUN** : serveurs publics (Google `stun:stun.l.google.com:19302` et un second fournisseur). **TURN** : **optionnel**, désactivé par défaut. Un champ « Serveur TURN (URL, identifiant, mot de passe) » existe dans Options → Réseau. **Limite connue** : environ 10 à 20 % des connexions échouent sans TURN (réseaux d'entreprise, certains opérateurs 4G/5G avec NAT symétrique). Dans ce cas, le message affiché est « Votre réseau bloque la connexion directe. Essayez un autre réseau (partage de connexion, Wi-Fi maison) ou renseignez un serveur TURN. » **À confirmer par `agent-researcher`** : les offres TURN gratuites actuelles (quotas, besoin d'une clé).
-- **Version de protocole** : `NET_PROTOCOL_VERSION` = 31 (v31 : objet « Veste Retournée », camps modifiables en course ; v30 : un pilote de plus, Trump, et son pouvoir ; v29 : objet « Coup d'État » (nouvel objet et événement `coup`) ; v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » de Hambourg Parc Planétarium ; v25 : circuit « Stadtpark » ; v24 : variante « Couronnement » de Londres ; v23 : Révolution ; v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
+- **Version de protocole** : `NET_PROTOCOL_VERSION` = 32 (v32 : péage « La douane du canal » à Paris, événement `toll` ; v31 : objet « Veste Retournée », camps modifiables en course ; v30 : un pilote de plus, Trump, et son pouvoir ; v29 : objet « Coup d'État » (nouvel objet et événement `coup`) ; v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » de Hambourg Parc Planétarium ; v25 : circuit « Stadtpark » ; v24 : variante « Couronnement » de Londres ; v23 : Révolution ; v22 : Grosse Valise et cage dorée ; v21 : Coluche, Balladur, de Gaulle, Chirac, Giscard et Mitterrand, effets `noDrift` et `speedCap` ; v20 : réservée, jamais utilisée ici ; v19 : variante « Nuit de Noël » de La Chambre, cadeaux sur la chaussée ; v18 : variante « Carnaval » de Venise, tas de confettis ; v17 : salon jusqu'à 12 joueurs, instantanés à 12 karts et 56 objets ; v16 : variante « Fête des conscrits » de Monistrol, chars roulants ; v15 : variante « Hafengeburtstag » de Hambourg ; v14 : variante « Braderie » de Lille ; v3 : vol plané ; v4 : fusée et étoile ; v5 : objets posés par les pouvoirs, transmis dans l'événement `signature` ; v6 : adversaires tirés au sort avec la graine de course ; à augmenter à chaque changement de la liste des pilotes ; v7 : six pilotes du lot 1 ; v8 : six pilotes du lot 2 ; v9 : Tondelier et Joly, effet `boostCut` ; v10 : mode Coalitions, camps et bots dans `start`, rangs dans `results` ; v11 : pause commune, messages `pause` et `pauseNo` ; v12 : six pilotes du lot 4, objet livré par l'hôte, qualités copiées ; v13 : Durif et Jean-Marie Le Pen, trêve dans l'instantané), échangée à la connexion. L'id de room garde un préfixe **figé à 1** (`elysee-kart/v1/<CODE>`, `NET_ROOM_NAMESPACE`) : deux versions différentes se rencontrent dans le même salon et reçoivent un message clair, au lieu d'un salon introuvable.
 
 #### 12.2.2 Salon (lobby)
 

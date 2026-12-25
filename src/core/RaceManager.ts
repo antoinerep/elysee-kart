@@ -34,6 +34,7 @@ import { composeTeams, teamGrid } from './teams';
 import { composeRelais, relaisDraw, RelaisHandoff, relaisLaps, relaisPartner } from './relais';
 import { createStubBotBrain, createStubItemSystem, type BotBrainFactory, type ItemSystemFactory } from './fallbacks';
 import { cachedLayout, CoinSystem } from '../coins/CoinSystem';
+import { TollSystem } from '../coins/Toll';
 import { withoutCoins } from '../coins/placement';
 import { ConjugaisonMode } from '../conjugaison/ConjugaisonMode';
 import { coinFreeRanges } from '../conjugaison/gates';
@@ -204,6 +205,8 @@ export class RaceManager {
   items: ItemSystemApi;
   /** Pièces « 1 € RF » (src/coins) : ramassage, pertes, réapparition. */
   readonly coins: CoinSystem;
+  /** Péage du circuit (Paris), s'il en a un. */
+  private readonly toll: TollSystem | null;
   /** Classement courant : indices de racers, du 1er au dernier. */
   readonly order: number[] = [];
   /** Accessibilité : concurrents humains pilotant avec une aide à la conduite (icône à côté du nom ; posé par le Game / src/net). */
@@ -424,6 +427,13 @@ export class RaceManager {
       ? new ConjugaisonMode(opts.conjugaison, track, this.racers, this.karts, this.laps, opts.difficulty, seed, (e) => this.onEvent(e))
       : null;
     this.coins = new CoinSystem(track, this.karts, this.conjugaison ? withoutCoins(cachedLayout(track), track, coinFreeRanges(this.conjugaison.gates)) : undefined);
+    this.toll = track.toll
+      ? new TollSystem(track, this.racers, this.karts, {
+          pay: (id, n) => this.coins.pay(id, n, this.karts[id]),
+          guard: (id) => this.items.guardToll?.(id) ?? 'none',
+          emit: (id, count) => this.onEvent({ type: 'toll', racerId: id, count }),
+        })
+      : null;
     this.falls = track.fall
       ? new FallDirector(
           {
@@ -670,6 +680,7 @@ export class RaceManager {
     if (racing) updateSlipstream(this.karts, dt, this.track.length);
 
     this.items.update(dt, ctx);
+    if (racing) this.toll?.step(dt);
     if (racing) this.coins.update(dt, this.karts, ctx);
 
     if (this.rules) this.rules.step(dt);

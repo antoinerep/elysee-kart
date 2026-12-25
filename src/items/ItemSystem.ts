@@ -1243,6 +1243,13 @@ class ItemSystem implements ItemSystemApi {
     return HIT_APPLIED;
   }
 
+  /** Péage de Paris : mêmes protections que contre un piège. */
+  guardToll(racerId: number): 'none' | 'blocked' | 'ignored' {
+    const target = this.racerById(racerId);
+    const g = target ? this.guard(target, -1, true, false) : HIT_IGNORED;
+    return g === HIT_APPLIED ? 'none' : g === HIT_BLOCKED ? 'blocked' : 'ignored';
+  }
+
   /**
    * Applique un coup à `target`. Ordre de protection : 49.3 (pièges), leurre, bouclier,
    * Téléguidé détenu (projectile par l'arrière). Renvoie true si l'effet a été appliqué ou bloqué
