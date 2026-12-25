@@ -34,9 +34,14 @@ test('fusée, étoile, cage de la Valise de l’invité, puis Révolution, vues 
   for (const [kind, field] of [['fusee', 'rocketTime'], ['etoile', 'starTime'], ['valise', 'cageTime']] as const) {
     await host.evaluate(([i, k]) => window.__game!.giveItem(i as number, k as never), [onHost, kind]);
     await guest.waitForFunction(([i, k]) => window.__game!.race.racers[i as number].item === k, [onGuest, kind], { timeout: 10_000 });
-    await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true }));
     const active = ([i, f]: (string | number)[]): boolean => (window.__game!.race.racers[i as number].kart as unknown as K)[f] > 0;
-    await Promise.all([host.waitForFunction(active, [onHost, field], { timeout: 10_000 }), guest.waitForFunction(active, [onGuest, field], { timeout: 10_000 })]);
+    // Un appui pendant un tête-à-queue (un bot l'a touché) est perdu, chez l'hôte comme chez l'invité : on réappuie, comme un joueur.
+    await expect(async () => {
+      await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
+      await guest.waitForTimeout(100);
+      await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1, useItem: true }));
+      await Promise.all([host.waitForFunction(active, [onHost, field], { timeout: 2500 }), guest.waitForFunction(active, [onGuest, field], { timeout: 2500 })]);
+    }).toPass({ timeout: 12_000 });
     await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
     const over = ([i, f]: (string | number)[]): boolean => !((window.__game!.race.racers[i as number].kart as unknown as K)[f] > 0);
     await Promise.all([host.waitForFunction(over, [onHost, field], { timeout: 20_000 }), guest.waitForFunction(over, [onGuest, field], { timeout: 20_000 })]);

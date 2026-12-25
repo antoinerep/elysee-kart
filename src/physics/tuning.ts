@@ -814,6 +814,11 @@ export const NET_RECONCILE_VEL_MIN = 0.25;
 export const NET_CORRECT_ACCEL = 120;
 export const NET_CORRECT_SPEED = 20;
 export const NET_GLIDE_DIST = 24;
+/** Invité sans aucun instantané depuis NET_SILENT_COAST s (NET_RELAY_SILENT_COAST par relais) : son kart roule sans gaz, comme chez l'hôte privé de ses commandes. */
+export const NET_SILENT_COAST = 1;
+export const NET_RELAY_SILENT_COAST = 2;
+/** Garde-fou : écart au-dessus du seuil de saut, ou impossible à mesurer, pendant NET_DIVERGE_TIME s : l'invité se recale sur l'hôte, quelle que soit la cause. */
+export const NET_DIVERGE_TIME = 1.5;
 /** Interpolation des karts distants : retard (s) et extrapolation max (s). */
 export const NET_INTERP_DELAY = 0.1;
 /** Liaison directe : ce retard suit la gigue mesurée, entre ces bornes (s). NET_INTERP_DELAY = valeur de départ. */

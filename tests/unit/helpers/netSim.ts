@@ -76,6 +76,8 @@ export interface SimOptions {
   items?: boolean;
   /** Le chemin change en course (relais ↔ direct) après `at` s de mesure. */
   change?: { at: number; to: NetProfile };
+  /** Liaison coupée après `at` s de mesure, pendant `ms` : tout est perdu (`lost`) ou livré d'un coup au retour, dans un sens ou les deux. */
+  outage?: { at: number; ms: number; way: 'both' | 'toHost' | 'toGuest'; lost: boolean };
   /** Appelé à chaque image de l'invité. */
   onFrame?: (sim: { t: number; host: RaceManager; client: RaceManager; hd: HostRaceDriver; cd: ClientRaceDriver }) => void;
 }
@@ -118,6 +120,8 @@ export function simulate(start: NetProfile, o: SimOptions): NetReport {
     stallTo = stallFrom + p.stall.min + rand() * (p.stall.max - p.stall.min);
   };
   nextStall(1000);
+  const START = 300;
+  const begin = START + (COUNTDOWN_LIGHTS * COUNTDOWN_STEP + 1) * 1000;
   const relAt = [0, 0];
   const travel = (sentAt: number): number => {
     // Gigue Wi-Fi : presque toujours courte, avec une longue traîne.
@@ -126,14 +130,23 @@ export function simulate(start: NetProfile, o: SimOptions): NetReport {
     if (at >= stallFrom && at < stallTo) at = stallTo + rand() * 2;
     return at;
   };
-  const post = (sentAt: number, run: () => void): void => {
+  /** Fin de la coupure en cours dans ce sens (0 = hôte, 1 = invité) ; 0 = liaison intacte. */
+  const cutUntil = (way: 0 | 1): number => {
+    const c = o.outage;
+    if (!c || c.way === (way === 0 ? 'toGuest' : 'toHost')) return 0;
+    const from = begin + c.at * 1000;
+    return t >= from && t < from + c.ms ? from + c.ms : 0;
+  };
+  const post = (way: 0 | 1, sentAt: number, run: () => void): void => {
     if (rand() < (p.loss ?? 0)) return;
-    wire.push({ at: travel(sentAt), seq: seq++, run });
+    const cut = cutUntil(way);
+    if (cut > 0 && o.outage!.lost) return;
+    wire.push({ at: Math.max(travel(sentAt), cut), seq: seq++, run });
   };
   const postRel = (way: 0 | 1, run: () => void): void => {
     let at = travel(t);
     if (rand() < (p.loss ?? 0)) at += 60 + 2 * p.base;
-    relAt[way] = at = Math.max(at, relAt[way]);
+    relAt[way] = at = Math.max(at, relAt[way], cutUntil(way === 1 ? 1 : 0));
     wire.push({ at, seq: seq++, run });
   };
   // Relais : envois regroupés (toutes les entrées ; le dernier instantané).
@@ -147,13 +160,13 @@ export function simulate(start: NetProfile, o: SimOptions): NetReport {
       flushAt[0] = t + gap;
       const b = inBatch;
       inBatch = [];
-      post(t, () => b.forEach((x) => hd.onInput('B', x)));
+      post(0, t, () => b.forEach((x) => hd.onInput('B', x)));
     }
     if (outLast && t >= flushAt[1]) {
       flushAt[1] = t + gap;
       const b = outLast;
       outLast = null;
-      post(t, () => cd.onSnapshot(b));
+      post(1, t, () => cd.onSnapshot(b));
     }
   };
   const rtt = (): number => 2 * (p.base + p.jitter * 0.2);
@@ -161,7 +174,7 @@ export function simulate(start: NetProfile, o: SimOptions): NetReport {
     sendFast: (_peer, buf, len) => {
       const b = buf.slice(0, len);
       if (p.relayGap) outLast = b;
-      else post(t, () => cd.onSnapshot(b));
+      else post(1, t, () => cd.onSnapshot(b));
     },
     sendJson: (_peer, m) => {
       const s = JSON.stringify(m);
@@ -176,14 +189,13 @@ export function simulate(start: NetProfile, o: SimOptions): NetReport {
     sendFast: (_peer, buf, len) => {
       const b = buf.slice(0, len);
       if (p.relayGap) inBatch.push(b);
-      else post(t, () => hd.onInput('B', b));
+      else post(0, t, () => hd.onInput('B', b));
     },
     sendJson: () => {},
     rtt,
     relayGap: () => p.relayGap ?? 0,
     now: guestNow,
   };
-  const START = 300;
   const hd: HostRaceDriver = new HostRaceDriver(host, [{ peerId: null, name: 'H' }, { peerId: 'B', name: 'B' }], hostLink, START, createBotBrain);
   const cd: ClientRaceDriver = new ClientRaceDriver(client, 1, guestLink, START * drift + 3 * (rand() - 0.5));
   cd.applyPoses(host.karts.map((k) => [k.position.x, k.position.y, k.position.z, k.yaw]));
@@ -226,7 +238,6 @@ export function simulate(start: NetProfile, o: SimOptions): NetReport {
   const seen = new Uint8Array(n);
   const rep: NetReport = { jerks: 0, maxJerk: 0, refJerks: 0, otherJerks: 0, otherMaxJerk: 0, pulled: 0, corrections: 0, snaps: 0, frozen: 0, overlap: 0, err95: 0, queue: 0, empty: 0, delay: 0 };
   const errs: number[] = [];
-  const begin = START + (COUNTDOWN_LIGHTS * COUNTDOWN_STEP + 1) * 1000;
   const end = begin + o.seconds * 1000;
   const rec = cd.reconcilers[0] as unknown as { pending: { x: number; y: number; z: number }; correcting: boolean; snaps: number };
   let correcting = false;

@@ -1765,9 +1765,9 @@ export class NetSession {
     for (const p of this.peers.values()) p.lastHeard = Math.min(now, p.lastHeard + gap);
   }
 
-  /** L'invité attend encore l'hôte, muet mais toujours connecté. */
+  /** L'invité attend encore l'hôte, muet mais toujours connecté (ou, en course, sans nouvelles depuis NET_SILENT_COAST). */
   get hostSilent(): boolean {
-    return this.hostSilentAt > 0;
+    return this.hostSilentAt > 0 || (this.driver instanceof ClientRaceDriver && this.driver.silent);
   }
 
   /**
