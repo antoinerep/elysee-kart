@@ -18,6 +18,7 @@ import { t } from '../i18n';
 import { eventLabel } from '../i18n/labels';
 import { TEAM_NAMES } from './teamTexts';
 import { TRAHISON_MSG_TIME } from '../physics/tuning';
+import { replayAnimation } from './dom';
 
 export const ACTION_BANNER_TIME = 1.8;
 export const HIT_BANNER_TIME = 2.2;
@@ -162,8 +163,7 @@ export class PowerHud {
     this.actionText.textContent = txt;
     this.action.style.setProperty('--fam', FAMILY_COLORS[p.family]);
     this.action.classList.remove('hidden');
-    this.action.getAnimations().forEach((a) => a.cancel());
-    this.action.animate([{ transform: 'translateX(-12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    replayAnimation(this.action, [{ transform: 'translateX(-12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
     this.actionTime = this.mode === 'full' ? ACTION_BANNER_TIME : ACTION_BANNER_TIME_COMPACT;
     this.lastAction = txt;
   }
@@ -179,8 +179,7 @@ export class PowerHud {
     this.hitText.textContent = text;
     this.hit.style.setProperty('--fam', color);
     this.hit.classList.remove('hidden');
-    this.hit.getAnimations().forEach((a) => a.cancel());
-    this.hit.animate([{ transform: 'translateX(-14px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 260 });
+    replayAnimation(this.hit, [{ transform: 'translateX(-14px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 260 });
     this.hitTime = this.mode === 'full' ? HIT_BANNER_TIME : HIT_BANNER_TIME_COMPACT;
     this.lastHit = text;
   }

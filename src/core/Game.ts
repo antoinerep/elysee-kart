@@ -97,6 +97,7 @@ import { TrackAhead, runSteps, type Steps } from './TrackAhead';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { TRACKS_KEPT, TRACKS_KEPT_MOBILE, freeAfterUpload, freeable, refill, releaseTrack, shrinkTextures, staleTracks, type Freeable } from './trackMemory';
 import { SpeedLines, boostLevel } from '../fx/SpeedLines';
+import { EffectBatch } from '../render/EffectBatch';
 import { warmupShaders, warmupShadersAsync } from '../render/warmup';
 import type { BattleMode } from '../battle/BattleMode';
 import type { ArenaTrack } from '../battle/arena';
@@ -362,6 +363,7 @@ export class Game {
   private calmCheck = 0;
   private kartBatch: KartBatch | null = null;
   private emptyPools: EmptyPools | null = null;
+  private effectBatch: EffectBatch | null = null;
   private tags: (NameTag | null)[] = [];
   private bubbles: SpeechBubble[] = [];
   private prevRanks: number[] = [];
@@ -1374,9 +1376,12 @@ export class Game {
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
     const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
-    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags);
+    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags, this.statusIcons);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
+    this.effectBatch?.dispose();
+    const items = this.scene.getObjectByName('items');
+    this.effectBatch = items ? new EffectBatch(items, this.renderer) : null;
     this.cameraRig.attach(this.race.playerKart);
     if (this.localPlayers > 1) this.split.rigs[1].attach(this.race.karts[1]);
     this.split.reset(this.race.karts.length);
@@ -2647,7 +2652,7 @@ export class Game {
       m.setPlain(scene);
       if (scene) this.bubbles[i].clear();
       if (tier >= 2 && !splitView) m.setLod(d > FLUID_FACE_DIST ? 2 : 0);
-      if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4);
+      if (vdt > 0 && d < fxFar) this.particles.emitFor(vdt, k, m, this.fx[i], d < FX_NEAR ? 1 : 0.4, i < this.localPlayers);
       const tag = this.tags[i];
       const lift = m.canopy.openness * GLIDE_VISUAL_TAG_LIFT;
       if (tag) {
@@ -2785,6 +2790,7 @@ export class Game {
     const lines = this.mode === 'race' && this.graphics.speedLines;
     this.split.shadowPass = this.shadowPause.apply(this.renderer, this.sun);
     this.emptyPools?.sync();
+    this.effectBatch?.sync(this.renderer, this.scene, this.cameraRig.camera);
     this.gpu.begin();
     if (this.split.layout !== 'none') this.split.render(this.renderer, this.scene, this.models, this.tags, this.speedLines, lines);
     else {
@@ -2938,6 +2944,7 @@ export class Game {
       focusShadow(this.sun, p, this.cameraRig.camera.getWorldDirection(_camFwd));
     }
     this.emptyPools?.sync();
+    this.effectBatch?.sync(this.renderer, this.scene, this.cameraRig.camera);
     this.renderer.render(this.scene, this.cameraRig.camera);
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;
