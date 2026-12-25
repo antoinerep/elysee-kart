@@ -1,7 +1,7 @@
-/** Musiques des trois fêtes : le bon thème démarre, se fait plus présent devant la formation, et se tait à volume nul. */
+/** Musiques des fêtes : le bon thème démarre, se fait plus présent devant la formation (s'il y en a une), et se tait à volume nul. */
 import { test, expect } from '@playwright/test';
 
-for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest'], ['monistrol', 'conscrits']] as const) {
+for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest'], ['monistrol', 'conscrits'], ['caventou', 'ecole'], ['stadtpark', 'oldtimer']] as const) {
   test(`musique ${trackId}:${variant}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -17,10 +17,10 @@ for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest
       const m = (a as unknown as { musicPlayer: { target: { budget: { active: number; acquire(n?: number): boolean } }; background: number; isArmed: boolean } }).musicPlayer;
       for (let i = 0; i < 100 && (m.isArmed || !m.target.budget.active); i++) await wait(100);
       // Bord de route le plus proche de la formation.
-      const o = g.track.orchestra!;
+      const o = g.track.orchestra;
       let t = 0;
       let best = Infinity;
-      for (let i = 0; i < 1000; i++) {
+      for (let i = 0; o && i < 1000; i++) {
         const d = g.track.centerline.getPointAt(i / 1000).distanceTo(o.position);
         if (d < best) [best, t] = [d, i / 1000];
       }
@@ -48,11 +48,13 @@ for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest
       const muted = asked;
       a.setMusicVolume(0.7);
       await wait(1000);
-      return { state: a.context?.state, theme: a.theme, best, near, far, most, muted, back: asked > muted };
+      return { state: a.context?.state, theme: a.theme, best, near, far, most, muted, back: asked > muted, band: !!o };
     }, [trackId, variant] as const);
     console.log(`[musique ${variant}]`, JSON.stringify(r));
     expect(r).toMatchObject({ state: 'running', theme: variant, far: 1, muted: 0, back: true });
-    expect(r.near).toBeGreaterThan(1.2);
+    expect(r.band).toBe(variant !== 'ecole' && variant !== 'oldtimer');
+    if (r.band) expect(r.near).toBeGreaterThan(1.2);
+    else expect(r.near).toBe(1);
     expect(r.most).toBeGreaterThan(0);
     expect(r.most).toBeLessThanOrEqual(16);
     expect(errors).toEqual([]);

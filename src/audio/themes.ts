@@ -6,6 +6,7 @@
  * ── Notation ──────────────────────────────────────────────────────────────────
  * Mélodie / contre-chant : jetons séparés par des espaces ; un jeton = `meter.unit` pas.
  *  - entier : degré de la gamme du thème (0 = tonique, 7 = octave pour une gamme à 7 notes, négatif autorisé)
+ *    suivi de `b` ou `#` : note altérée d'un demi-ton (note bleue, note de passage)
  *  - `_`    : prolonge la note précédente d'un jeton
  *  - `.`    : silence
  *  - `|`    : barre de mesure (ignorée, aide à la lecture)
@@ -16,7 +17,8 @@
  * Batterie (un caractère par pas) : `x` coup, `X` accent, `.` silence.
  *
  * Forme : liste ordonnée de sections ; la boucle reprend à `form[loopFrom]` (l'intro ne joue qu'une fois).
- * Dernier tour : saut au début de la section `finale` (refrain), tempo +8 %, transposition +1 demi-ton.
+ * Dernier tour : saut au début de la section `finale` (refrain), tempo +8 %, transposition +1 demi-ton ;
+ * un thème peut aller plus loin (`finalLap` : tempo, batterie, écho ou doublure de la mélodie).
  *
  * Toutes les mélodies sont originales, sauf un clin d'œil de quatre mesures à « La Marseillaise »
  * (Rouget de Lisle, 1792, domaine public) en ouverture du thème principal.
@@ -28,6 +30,7 @@ import { BRADERIE } from './score/braderie';
 import { CAMPAIGN } from './score/campaign';
 import { CHAMBRE } from './score/chambre';
 import { CONSCRITS } from './score/conscrits';
+import { ECOLE } from './score/ecole';
 import { HAFENFEST } from './score/hafenfest';
 import { HAMBURG } from './score/hamburg';
 import { JINGLES } from './score/jingles';
@@ -35,11 +38,12 @@ import { LILLE } from './score/lille';
 import { LYON } from './score/lyon';
 import { MENU } from './score/menu';
 import { MONISTROL } from './score/monistrol';
+import { OLDTIMER } from './score/oldtimer';
 export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
 import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
-export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'braderie' | 'hafenfest' | 'conscrits';
+export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'braderie' | 'hafenfest' | 'conscrits' | 'ecole' | 'oldtimer';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
 
 export type InstrumentId =
@@ -67,12 +71,19 @@ export type InstrumentId =
   | 'cornet'
   | 'trombone'
   | 'choir'
+  | 'metallo'
+  | 'recorder'
+  | 'schoolbell'
+  | 'upright'
+  | 'piano'
+  | 'muted'
   | 'drone';
 
 export type Part = 'lead' | 'counter' | 'comp' | 'bass' | 'drone' | 'kick' | 'snare' | 'hat' | 'crash';
 export type DrumPart = 'kick' | 'snare' | 'hat' | 'crash';
-/** Timbre des percussions : batterie d'arcade (défaut), tambours jouets (mats et doux) ou batterie de rue (grosse caisse, tambour, cymbales à main). */
-export type DrumKit = 'arcade' | 'toy' | 'street';
+/** Timbre des percussions : batterie d'arcade (défaut), tambours jouets (mats et doux), batterie de rue (grosse caisse, tambour, cymbales à main),
+ * cour d'école (`snare` = claquements de mains, `hat` = claves) ou balais de jazz (`snare` = balai frotté, `hat` = cymbale ride). */
+export type DrumKit = 'arcade' | 'toy' | 'street' | 'school' | 'brushes';
 
 export interface Meter {
   /** Pas (doubles croches en binaire, croches en 12/8) par mesure. */
@@ -102,6 +113,8 @@ export interface SectionDef {
   /** Contre-chant (optionnel). */
   counter?: string;
   bass: string;
+  /** Basse écrite note à note (même notation que la mélodie, 0 = tonique deux octaves plus bas) ; remplace le motif `bass`. */
+  walk?: string;
   comp: string;
   drums: DrumBar;
   /** Batterie de la dernière mesure de la section (roulement de transition). */
@@ -136,6 +149,19 @@ export interface ThemeDef {
   mix: { lead: number; counter: number; comp: number; bass: number; drums: number };
   /** Jeu de percussions (défaut : 'arcade'). */
   kit?: DrumKit;
+  /** Accords d'accompagnement : tierce + quinte (défaut) ou couleur swing, tierce + sixte (I, IV) ou septième (les autres). */
+  voicing?: 'triad' | 'swing';
+  /** Dernier tour propre au thème, en plus de la transposition et du saut à `finale`. */
+  finalLap?: {
+    /** Multiplicateur de tempo (défaut : FINAL_LAP_TEMPO). */
+    tempo: number;
+    /** Batterie de toutes les mesures, sauf les roulements. */
+    drums: DrumBar;
+    /** Instrument qui répète chaque note de la mélodie un jeton plus tard, dans les trous. */
+    echo?: InstrumentId;
+    /** Instrument qui double la mélodie à l'octave grave. */
+    double?: InstrumentId;
+  };
 }
 
 /** Jingle : quelques mesures jouées une fois, par-dessus (ou à la place de) la musique. */
@@ -168,11 +194,13 @@ export const THEMES: Readonly<Record<ThemeId, ThemeDef>> = {
   braderie: BRADERIE,
   hafenfest: HAFENFEST,
   conscrits: CONSCRITS,
+  ecole: ECOLE,
+  oldtimer: OLDTIMER,
 };
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
@@ -180,7 +208,7 @@ export function isThemeId(s: string): s is ThemeId {
 /** Thème associé à un circuit (id de registre, variante comprise : `lille:braderie` ; nom de ville ou nom de circuit). Défaut : circuit d'essai. */
 export function themeForTrack(idOrName: string | undefined): ThemeId {
   const s = (idOrName ?? '').toLowerCase();
-  for (const fete of ['braderie', 'hafenfest', 'conscrits'] as const) if (s.endsWith(`:${fete}`)) return fete;
+  for (const fete of ['braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen') || s.includes('stadtpark')) return 'hamburg';
@@ -197,6 +225,8 @@ export function themeForTrack(idOrName: string | undefined): ThemeId {
 
 export interface MelodyNote {
   degree: number;
+  /** Altération en demi-tons (absente = note de la gamme). */
+  alter?: number;
   /** Durée en jetons. */
   len: number;
 }
@@ -214,8 +244,10 @@ export function parseMelody(src: string): (MelodyNote | null)[] {
       last = null;
       out.push(null);
     } else {
-      if (!/^-?\d+$/.test(t)) throw new Error(`Jeton de mélodie invalide : « ${t} »`);
+      if (!/^-?\d+[b#]?$/.test(t)) throw new Error(`Jeton de mélodie invalide : « ${t} »`);
       last = { degree: Number.parseInt(t, 10), len: 1 };
+      if (t.endsWith('b')) last.alter = -1;
+      else if (t.endsWith('#')) last.alter = 1;
       out.push(last);
     }
   }
@@ -247,6 +279,8 @@ export interface CompiledTheme {
   readonly leadLen: Int16Array;
   readonly counterMidi: Int16Array;
   readonly counterLen: Int16Array;
+  readonly walkMidi: Int16Array;
+  readonly walkLen: Int16Array;
 }
 
 function fillVoice(
@@ -266,7 +300,7 @@ function fillVoice(
     const note = mel[i];
     if (!note) continue;
     const s = stepOffset + i * def.meter.unit;
-    midi[s] = degreeToMidi(def.root, def.scale, note.degree) + octave;
+    midi[s] = degreeToMidi(def.root, def.scale, note.degree) + (note.alter ?? 0) + octave;
     len[s] = note.len * def.meter.unit;
   }
 }
@@ -292,6 +326,8 @@ export function compileTheme(def: ThemeDef): CompiledTheme {
   const leadLen = new Int16Array(total);
   const counterMidi = new Int16Array(total).fill(-1);
   const counterLen = new Int16Array(total);
+  const walkMidi = new Int16Array(total).fill(-1);
+  const walkLen = new Int16Array(total);
   let bar = 0;
   let loopStart = 0;
   let finaleStart = -1;
@@ -302,6 +338,7 @@ export function compileTheme(def: ThemeDef): CompiledTheme {
     if (name === def.finale && finaleStart < 0 && fi >= def.loopFrom) finaleStart = bar * spb;
     fillVoice(def, s.melody, def.octaves.lead, s.chords.length, bar * spb, leadMidi, leadLen);
     fillVoice(def, s.counter, def.octaves.counter, s.chords.length, bar * spb, counterMidi, counterLen);
+    fillVoice(def, s.walk, -24, s.chords.length, bar * spb, walkMidi, walkLen);
     for (let b = 0; b < s.chords.length; b++) {
       barSection[bar] = si;
       barChord[bar] = s.chords[b];
@@ -321,6 +358,8 @@ export function compileTheme(def: ThemeDef): CompiledTheme {
     leadLen,
     counterMidi,
     counterLen,
+    walkMidi,
+    walkLen,
   };
   _compiled.set(def.id, c);
   return c;
@@ -398,10 +437,10 @@ function wrapInto(midi: number, lo: number): number {
 
 /**
  * Notes à déclencher à la position `pos` de la forme (0..totalSteps-1, positions hors bornes ramenées
- * dans la boucle). `transpose` en demi-tons (dernier tour : +1). Écrit dans `out` (vidé d'abord) des
+ * dans la boucle). `transpose` en demi-tons (dernier tour : +1) ; `last` : habillage de dernier tour du thème. Écrit dans `out` (vidé d'abord) des
  * objets du pool interne : à consommer immédiatement.
  */
-export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], transpose = 0): NoteEvent[] {
+export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], transpose = 0, last = false): NoteEvent[] {
   out.length = 0;
   const c = compileTheme(theme);
   let s = pos;
@@ -414,7 +453,8 @@ export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], t
   const inBar = s - bar * spb;
   const sec = theme.sections[c.barSection[bar]];
   const chord = c.barChord[bar];
-  const drums = c.barIsLast[bar] && sec.fill ? sec.fill : sec.drums;
+  const hot = last ? theme.finalLap : undefined;
+  const drums = c.barIsLast[bar] && sec.fill ? sec.fill : (hot?.drums ?? sec.drums);
   const half = theme.meter.unit === 2;
   // Swing : la croche « en l'air » (binaire : pas ≡ 2 mod 4) est retardée ; doubles croches impaires à moitié.
   _offset = half ? (inBar % 4 === 2 ? theme.swing : inBar % 2 === 1 ? theme.swing * 0.5 : 0) : 0;
@@ -426,6 +466,11 @@ export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], t
   const mix = theme.mix;
 
   if (c.leadMidi[s] >= 0) push('lead', own?.lead ?? ins.lead, c.leadMidi[s] + transpose, c.leadLen[s], mix.lead);
+  if (hot?.double && c.leadMidi[s] >= 0) push('counter', hot.double, c.leadMidi[s] + transpose - 12, c.leadLen[s], mix.lead * 0.45);
+  const before = s - theme.meter.unit;
+  if (hot?.echo && inBar >= theme.meter.unit && c.leadMidi[s] < 0 && c.leadMidi[before] >= 0) {
+    push('counter', hot.echo, c.leadMidi[before] + transpose, theme.meter.unit, mix.lead * 0.4);
+  }
   if (c.counterMidi[s] >= 0) push('counter', own?.counter ?? ins.counter, c.counterMidi[s] + transpose, c.counterLen[s], mix.counter);
 
   // Accompagnement : tierce + quinte de l'accord, voicing resserré autour de la tonique + octave comp.
@@ -433,14 +478,17 @@ export function themeStepNotes(theme: ThemeDef, pos: number, out: NoteEvent[], t
   if (cp === 'x' || cp === 'X') {
     const lo = root + theme.octaves.comp;
     const len = patternLen(sec.comp, inBar);
+    const top = theme.voicing !== 'swing' ? 4 : chord % 7 === 0 || chord % 7 === 3 ? 5 : 6;
     const v = mix.comp * (cp === 'X' ? 1 : 0.75);
     push('comp', own?.comp ?? ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 2), lo), len, v);
-    push('comp', own?.comp ?? ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + 4), lo), len, v);
+    push('comp', own?.comp ?? ins.comp, wrapInto(degreeToMidi(root, theme.scale, chord + top), lo), len, v);
   }
 
   // Basse
   const b = sec.bass[inBar];
-  if (b === 'R' || b === 'T' || b === 'F' || b === 'O' || b === 'L') {
+  if (sec.walk) {
+    if (c.walkMidi[s] >= 0) push('bass', own?.bass ?? ins.bass, c.walkMidi[s] + transpose, c.walkLen[s], mix.bass);
+  } else if (b === 'R' || b === 'T' || b === 'F' || b === 'O' || b === 'L') {
     const deg = b === 'T' ? chord + 2 : b === 'F' ? chord + 4 : b === 'L' ? chord - 3 : chord;
     let midi = wrapInto(degreeToMidi(root, theme.scale, deg), root - 12);
     if (b === 'O') midi += 12;
