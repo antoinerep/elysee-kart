@@ -6,8 +6,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { Scene } from 'three';
 import { createBotBrain } from '../../src/ai/BotDriver';
 import { RaceManager, type RaceOptions } from '../../src/core/RaceManager';
+import { otherTeam } from '../../src/core/teams';
 import { CHARACTERS } from '../../src/data/characters';
-import type { HostRaceDriver, NetRaceDriver } from '../../src/net/NetRace';
+import type { ClientRaceDriver, HostRaceDriver, NetRaceDriver } from '../../src/net/NetRace';
 import { NetSession, ROOM_TEXT, type NetGameApi, type ResumedAs } from '../../src/net/NetSession';
 import { MSG_JSON, decodeJson, msgType, neutralInput } from '../../src/net/protocol';
 import { RESUME_KEY, clearMemo, isSeatKey, loadMemo, newSeatKey, saveMemo, type ResumeMemo } from '../../src/net/resumeMemo';
@@ -249,6 +250,30 @@ describe('reprise d’une place', () => {
       run(hub, [h, g[1], again], 0.6);
       expect([again.resumed, bots(h, [1, 2])]).toEqual([['race'], [false, false]]);
     }, 60_000);
+
+  it('Coalitions : page rechargée après une Veste Retournée, il retrouve les camps du moment et non ceux du départ', async () => {
+    const { hub, h, g } = await room(1);
+    h.s.setSettings({ mode: 'teams' });
+    hub.pump();
+    h.s.launch();
+    hub.pump();
+    run(hub, [h, ...g], 7);
+    const memo = g[0].memo();
+    die(hub, g[0]);
+    const r = h.race();
+    // L'échange se fait pendant que la page se recharge : l'hôte et un bot d'en face.
+    const from = r.racers[0].team!;
+    const bot = r.racers.findIndex((x, i) => i > 1 && x.team !== from);
+    expect(bot).toBeGreaterThan(1);
+    r.setTeam(bot, from);
+    r.setTeam(0, otherTeam(from));
+    const back = await enter(hub, 'N', { memo });
+    run(hub, [h, back], 1);
+    expect(back.resumed).toEqual(['race']);
+    const globals = (back.net() as ClientRaceDriver).toGlobal;
+    expect(back.race().racers.map((x) => x.team)).toEqual(globals.map((i) => r.racers[i].team));
+    expect(back.race().karts.map((x) => x.team)).toEqual(globals.map((i) => r.karts[i].team));
+  }, 60_000);
 
   it('clé fausse, vide ou d’un exclu : refusée, sans toucher à la place ; l’ancienne page encore ouverte est fermée', async () => {
     const { hub, h, g } = await room(2);
