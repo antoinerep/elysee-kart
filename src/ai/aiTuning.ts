@@ -686,3 +686,16 @@ export const AI_VOID_BOOST_CLEAR = 60;
 export const AI_VOID_HEAD_GAIN = 5;
 export const AI_VOID_LINE_GAIN = 2.2;
 export const AI_VOID_LEAD = 0.12;
+
+// ───────────────────────────── Raccourcis fous (DESIGN §7.0.2) ─────────────────────────────
+/** Probabilité qu'un bot tente, à chaque passage devant l'entrée. */
+export const BOT_HARD_CHANCE: Record<Difficulty, number> = { '50cc': 0, '100cc': 0.01, '150cc': 0.05, elysee: 0.12 };
+/** Part des tentatives ratées (route décalée hors de la ligne). */
+export const BOT_HARD_FAIL: Record<Difficulty, number> = { '50cc': 0, '100cc': 0.4, '150cc': 0.3, elysee: 0.25 };
+/** Décalage (m) de la route d'un raté. */
+export const BOT_HARD_FAIL_SHIFT = 2;
+/** Trou : distance (m) à l'entrée où le bot relâche son dérapage ; sans mini-turbo chargé, il renonce. */
+export const BOT_HARD_HOLE_BEFORE = 16;
+/** Décision à cette distance (m) de l'entrée. */
+export const BOT_HARD_APPROACH = 70;
+export const BOT_HARD_RNG_SALT = 0x0f0fbad;

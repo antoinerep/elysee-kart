@@ -31,7 +31,7 @@ import { applyDazzle, POWER_TACTICS, type TacticState } from './powerTactics';
 import { createRng } from './rng';
 import { getTrackSampler } from './trackSampler';
 import { getRacingLine } from './racingLine';
-import { getBotShortcuts, shortcutGain, type BotShortcut } from './shortcutPaths';
+import { getBotHardShortcuts, type BotHardShortcut, getBotShortcuts, shortcutGain, type BotShortcut } from './shortcutPaths';
 import { FlightState, GlidePlan, choosePlan, command, flightPolicy, getGlideZones, locate, loopDelta, type GlideZone } from './glidePlan';
 import { glideSpeedMult } from '../physics/glide';
 import { getPersonality, type Personality } from './personality';
@@ -54,6 +54,8 @@ export interface BotOptions {
    * `'never'` l'interdit. Absent (`'auto'`) : politique normale.
    */
   shortcutPolicy?: 'auto' | 'always' | 'never';
+  /** Essais : raccourcis fous toujours réussis, toujours ratés, ou jamais tentés. */
+  hardPolicy?: 'auto' | 'good' | 'bad' | 'never';
 }
 
 /** Compteurs de décisions de raccourci d'un bot (tests, debug). */
@@ -109,6 +111,13 @@ class BotDriver implements BotBrain {
   private readonly rng: () => number;
   /** Tirages des raccourcis : flux séparé (une décision ne décale pas le bruit de pilotage). */
   private readonly scRng: () => number;
+  /** Raccourcis fous : tirage à part (les autres décisions n'en dépendent pas), politique d'essai et choix en cours. */
+  private readonly hardRng: () => number;
+  private readonly hardPolicy: 'auto' | 'good' | 'bad' | 'never';
+  private hardFor: BotHardShortcut | null = null;
+  private hardPlan: BotShortcut | null = null;
+  /** Compteurs de test : passages, essais lancés, abandons. */
+  readonly hardStats = { passes: 0, taken: 0, cancelled: 0 };
   private readonly launchAt: number;
   /** Niveau de mini-turbo visé propre au bot (niveau + skill). */
   private readonly baseTargetLevel: number;
@@ -244,6 +253,8 @@ class BotDriver implements BotBrain {
     this.skill = clamp(this.level.skill ?? opts.skill, 0, 1);
     this.rng = createRng(opts.seed);
     this.scRng = createRng((opts.seed ^ A.AI_SHORTCUT_RNG_SALT) >>> 0);
+    this.hardRng = createRng((opts.seed ^ A.BOT_HARD_RNG_SALT) >>> 0);
+    this.hardPolicy = opts.hardPolicy ?? 'auto';
     this.glideLevel = A.AI_GLIDE_LEVELS[this.profile] ?? A.AI_GLIDE_LEVELS['150cc'];
     this.glideRng = createRng((opts.seed ^ A.AI_GLIDE_RNG_SALT) >>> 0);
     this.voidLevel = A.AI_VOID_LEVELS[this.profile] ?? A.AI_VOID_LEVELS['150cc'];
@@ -1112,8 +1123,9 @@ class BotDriver implements BotBrain {
    * (vers l'entrée) tant qu'on n'a pas basculé sur le tracé, ou null. Gère l'entrée et la sortie du tracé.
    */
   private updateShortcut(s: number, L: number, v: number, lat: number, racer: RacerState, ctx: RaceContext): number | null {
-    if (this.scPolicy === 'never') return null;
-    if (this.level.shortcutChance <= 0 && this.scPolicy !== 'always') return null;
+    if (this.sc === null) this.updateHard(s, L, racer, ctx);
+    if (this.scPolicy === 'never' && this.sc === null) return null;
+    if (this.level.shortcutChance <= 0 && this.scPolicy !== 'always' && this.sc === null) return null;
     // Sur le tracé : sortie quand on arrive au bout.
     if (this.sc !== null && this.scIdx >= 0) {
       if (this.sc.route.length - this.sc.route.cum[this.scIdx] < 3) {
@@ -1159,6 +1171,58 @@ class BotDriver implements BotBrain {
       return getRacingLine(this.trackRef).offsetAt(s);
     }
     return null;
+  }
+
+  /**
+   * Raccourci fou : un tirage par passage, un seul bot à la fois dans le couloir, jamais le premier au dernier tour.
+   * Au-dessus d'un trou, le bot relâche son dérapage juste avant l'entrée ; sans mini-turbo chargé, il renonce.
+   */
+  private updateHard(s: number, L: number, racer: RacerState, ctx: RaceContext): void {
+    if (this.hardPolicy === 'never') return;
+    const list = getBotHardShortcuts(this.trackRef);
+    for (let i = 0; i < list.length; i++) {
+      const h = list[i];
+      let d = h.good.entryS - s;
+      if (d < -L / 2) d += L;
+      else if (d > L / 2) d -= L;
+      if (!h.hard.open || d < 0 || d > A.BOT_HARD_APPROACH) {
+        if (this.hardFor === h) this.hardFor = this.hardPlan = null;
+        continue;
+      }
+      if (this.hardFor !== h) {
+        this.hardFor = h;
+        this.hardStats.passes++;
+        this.hardPlan = this.drawHard(h, racer, ctx);
+      }
+      if (this.hardPlan === null || d > h.before) return;
+      const k = racer.kart;
+      const armed = h.hard.kind === 'trap' || (k.driftLevel ?? 0) > 0 || k.boosting;
+      if (!armed || k.disabled || k.airborne || this.hardBusy(racer, ctx)) {
+        this.hardStats.cancelled++;
+        this.hardPlan = null;
+        return;
+      }
+      this.hardStats.taken++;
+      this.sc = this.hardPlan;
+      this.scIdx = 0;
+      this.hardPlan = null;
+      this.endDrift();
+      return;
+    }
+  }
+
+  private drawHard(h: BotHardShortcut, racer: RacerState, ctx: RaceContext): BotShortcut | null {
+    if (this.hardPolicy !== 'auto') return this.hardPolicy === 'good' ? h.good : h.bad;
+    const tries = this.hardRng() < A.BOT_HARD_CHANCE[this.difficulty];
+    const fails = this.hardRng() < A.BOT_HARD_FAIL[this.difficulty];
+    if (!tries || (racer.rank === 1 && ctx.laps !== undefined && racer.lap >= ctx.laps)) return null;
+    return fails ? h.bad : h.good;
+  }
+
+  /** Un autre kart est déjà dans le couloir. */
+  private hardBusy(racer: RacerState, ctx: RaceContext): boolean {
+    for (let i = 0; i < ctx.racers.length; i++) if (ctx.racers[i] !== racer && (ctx.racers[i].kart.hardReturnT ?? -1) >= 0) return true;
+    return false;
   }
 
   /**
