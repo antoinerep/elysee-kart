@@ -35,6 +35,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   sardine: 'La sardine a bouché le port',
   noel: 'Nuit de Noël',
   oldtimer: 'Course d\u2019anciennes',
+  antique: 'Rome antique',
 };
 
 export interface TrackEntry {

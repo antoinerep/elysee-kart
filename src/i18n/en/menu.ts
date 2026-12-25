@@ -143,6 +143,7 @@ export default {
   'variant.ecole': 'School’s out',
   'variant.oldtimer': 'Classic car race',
   'variant.sardine': 'The Giant Sardine',
+  'variant.antique': 'Ancient Rome',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

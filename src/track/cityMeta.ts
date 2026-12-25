@@ -11,7 +11,7 @@ export interface TrackMeta {
   country: 'FR' | 'DE' | 'IT' | 'BE' | 'GB';
   /** Milestone de livraison prévu. */
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
-  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`). Le miroir est implicite. */
+  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
   /** Pastille « Très difficile » sur la carte du menu (ajout agent-engine-dev). */
   veryHard?: true;
@@ -27,7 +27,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'monistrol', name: 'Sentiers du Bilhard', city: 'Monistrol-sur-Loire', country: 'FR', milestone: 'M3', variants: ['conscrits'] },
   { id: 'lille', name: 'Pavés du Nord', city: 'Lille', country: 'FR', milestone: 'M3', variants: ['braderie'] },
   { id: 'paris', name: 'Grand Prix de l\u2019Étoile', city: 'Paris', country: 'FR', milestone: 'M4', variants: ['strike'] },
-  { id: 'rome', name: 'Circuito dei Sette Colli', city: 'Rome', country: 'IT', milestone: 'M4' },
+  { id: 'rome', name: 'Circuito dei Sette Colli', city: 'Rome', country: 'IT', milestone: 'M4', variants: ['antique'] },
   { id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' },
   { id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7', variants: ['sardine'] },
   { id: 'bruxelles', name: 'Rallye de la Grand-Place', city: 'Bruxelles', country: 'BE', milestone: 'M7' },

@@ -16,7 +16,7 @@ const BLOOMS = ['#d8343a', '#e8588a', '#f08a3a', '#f6e27a'];
 const LINEN = ['#ffffff', '#8fc9e8', '#f29aa8', '#f5e27a', '#d9603e', '#a9cf78'];
 
 /** Enduit patiné : coulures, reprises claires, écailles laissant voir la brique. */
-function plaster(p: FacadeBrush, wall: string, seed: number): void {
+export function plaster(p: FacadeBrush, wall: string, seed: number): void {
   const { mw, mh } = p;
   p.rect(0, 0, mw, mh, wall);
   const rand = mulberry32(seed);
@@ -257,7 +257,7 @@ function gable(p: FacadeBrush, wall: string, ad: readonly [string, string, strin
 }
 
 /** Tuiles canal : rangs d'ondes claires et sombres. */
-function tiles(p: FacadeBrush): void {
+export function tiles(p: FacadeBrush): void {
   p.rect(0, 0, 6, 3, '#f6e6da');
   for (let x = 0; x < 6; x += 0.3) {
     p.rect(x, 0, x + 0.11, 3, 'rgba(90,30,12,0.36)');
@@ -311,7 +311,7 @@ export const WALLS: Readonly<Record<string, number>> = {
 const hex = (cell: string): string => `#${WALLS[cell].toString(16).padStart(6, '0')}`;
 const maison = (cell: string, o: Omit<Casa, 'wall'>): AtlasCell => ({ w: 200, h: 280, mw: 10, mh: 14, paint: (p) => casa(p, { wall: hex(cell), ...o }) });
 
-const CELLS: Record<string, AtlasCell> = {
+export const CELLS: Record<string, AtlasCell> = {
   ocreTrattoria: maison('ocreTrattoria', { shutter: VERT, seed: 1, shop: ['#7a2433', 'DA ZIA PINA'], bloom: BLOOMS[0] }),
   terreCuite: maison('terreCuite', { shutter: VERT2, seed: 2, bloom: BLOOMS[3], head: 'gable' }),
   roseGelato: maison('roseGelato', { shutter: VERT, seed: 3, shop: ['#3f9a8a', 'GELATO LUNATICO'] }),
@@ -388,7 +388,7 @@ function campanile(g: CanvasRenderingContext2D, x: number, y: number, H: number,
 }
 
 /** Pin parasol vu de loin. */
-function pine(g: CanvasRenderingContext2D, x: number, y: number, s: number, leaf: string): void {
+export function pine(g: CanvasRenderingContext2D, x: number, y: number, s: number, leaf: string): void {
   g.fillStyle = '#7d6a52';
   g.fillRect(x - 0.7, y - s * 1.5, 1.4, s * 1.6);
   g.fillStyle = leaf;
@@ -398,7 +398,7 @@ function pine(g: CanvasRenderingContext2D, x: number, y: number, s: number, leaf
 }
 
 /** Crête de colline fermée sur elle-même d'un bord à l'autre de la bande. */
-function ridge(g: CanvasRenderingContext2D, w: number, h: number, base: number, amp: number, k: number, color: string): (x: number) => number {
+export function ridge(g: CanvasRenderingContext2D, w: number, h: number, base: number, amp: number, k: number, color: string): (x: number) => number {
   const f = (x: number): number => {
     const a = (x / w) * Math.PI * 2;
     return h - base - amp * (0.5 * Math.sin(a * k) + 0.3 * Math.sin(a * (k + 3) + 1.3) + 0.2 * Math.sin(a * (2 * k + 5) + 0.6));
@@ -412,7 +412,7 @@ function ridge(g: CanvasRenderingContext2D, w: number, h: number, base: number, 
   return f;
 }
 
-function roofs(g: CanvasRenderingContext2D, w: number, h: number, rand: () => number, base: number, amp: number, walls: ReadonlyArray<string>, tile: ReadonlyArray<string>, win: string): void {
+export function roofs(g: CanvasRenderingContext2D, w: number, h: number, rand: () => number, base: number, amp: number, walls: ReadonlyArray<string>, tile: ReadonlyArray<string>, win: string): void {
   let x = 0;
   while (x < w) {
     const bw = Math.min(w - x, 20 + rand() * 34);

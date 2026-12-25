@@ -42,6 +42,8 @@ const EXCEPTIONS: Readonly<Record<string, Partial<Limits>>> = {
   'caventou:ecole': { triangles: 200_000 },
   // course d'anciennes : public, bottes de paille et vieilles voitures sur un parc déjà boisé (159 k sans fête) : 189 k
   'stadtpark:oldtimer': { triangles: 210_000 },
+  // Rome antique : temples, cirque, ola et passants en toge à la place des passants d'aujourd'hui : 219 k
+  'rome:antique': { triangles: 240_000 },
   // Fête des Lumières : second atlas de façades, fenêtres allumées : 28 Mo de textures
   'lyon:night': { textures: 31.5 },
   // fête du port : atlas des manèges et des enseignes en plus de la ville : 23,8 Mo de textures

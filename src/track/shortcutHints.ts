@@ -270,6 +270,7 @@ function createAtlas(theme: string, text: string, sub: string): THREE.Texture | 
     chambre: { bg: '#ffffff', fg: '#23408e', border: '#d8323c', font: 'bold 56px cursive' }, // étiquette d'écolier
     caventou: { bg: '#223a78', fg: '#ffffff', border: '#e8e8e4', font: 'bold 44px sans-serif' },
     stadtpark: { bg: '#2f5d3a', fg: '#ffffff', border: '#f1efe6', font: 'bold 54px sans-serif' }, // panneau de parc
+    antique: { bg: '#fbf0d6', fg: '#b2321f', border: '#b2321f', font: 'bold 40px serif' }, // enseigne peinte
   };
   const st = styles[theme] ?? { bg: '#2a2f3a', fg: '#ffd21f', border: '#ffd21f', font: 'bold 50px sans-serif' };
   g.fillStyle = st.border;
@@ -472,7 +473,7 @@ export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): Sh
   const tape = (from: THREE.Vector3, dirv: THREE.Vector3, len: number): void => {
     const seg = 0.9;
     const n = Math.max(1, Math.round(len / seg));
-    const cols = [0x1d4fbf, 0xf8f8f8, 0xe63946];
+    const cols = themeId === 'antique' ? [0xc43c2c, 0xfbf0d6, 0xf0b62e] : [0x1d4fbf, 0xf8f8f8, 0xe63946];
     for (let k = 0; k < n; k++) {
       const a = from.clone().addScaledVector(dirv, k * seg + seg / 2);
       const y = groundY(a.x, a.z, from.y) + 0.85 - 0.12 * Math.sin((Math.PI * (k + 0.5)) / n);
@@ -491,6 +492,12 @@ export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): Sh
     for (let k = 0; k < 3; k++) {
       const p = base.clone().addScaledVector(dirv, 1.6 + k * 2.2).addScaledVector(out, -0.6 - k * 0.5);
       const g = at(p);
+      if (themeId === 'antique') {
+        // Rome antique : petites torches au lieu des cônes
+        put(box, g.clone().setY(g.y + 0.35), tan, 0.1, 0.7, 0.1, 0x8a5a34);
+        put(cone, g.clone().setY(g.y + 0.9), tan, 0.2, 0.5, 0.2, 0xff8a1a);
+        continue;
+      }
       put(box, g.clone().setY(g.y + 0.03), tan, 0.55, 0.06, 0.55, 0x1b1b1b);
       put(cone, g.clone().setY(g.y + 0.42), tan, 0.24, 0.8, 0.24, 0xff7a1a);
       put(cyl, g.clone().setY(g.y + 0.47), tan, 0.15, 0.12, 0.15, 0xffffff);
@@ -580,7 +587,7 @@ export function buildShortcutHints(track: TrackData, spec: ShortcutHintSpec): Sh
       for (const yy of [1.6, 1.95]) put(box, g.clone().setY(g.y + yy).addScaledVector(face, 0.08), face, 0.16, 0.22, 0.02, 0xffd21f);
       panel(g.clone().setY(g.y + 2.45).addScaledVector(face, 0.1), face, 1.9, 0.62, atlasUv(ATLAS.text));
     } else {
-      put(box, g.clone().setY(g.y + 1.3), face, 0.16, 2.6, 0.16, 0x3a3e45);
+      put(box, g.clone().setY(g.y + 1.3), face, 0.16, 2.6, 0.16, themeId === 'antique' ? 0x8a5a34 : 0x3a3e45);
       panel(g.clone().setY(g.y + 2.3).addScaledVector(face, 0.1), face, 2.6, 0.86, atlasUv(ATLAS.text));
     }
   }

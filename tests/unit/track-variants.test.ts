@@ -14,6 +14,7 @@ import { createTrack as createChambre } from '../../src/track/cities/chambre';
 import { createTrack as createVenise } from '../../src/track/cities/venise';
 import { createTrack as createCaventou } from '../../src/track/cities/caventou';
 import { createTrack as createMarseille } from '../../src/track/cities/marseille';
+import { createTrack as createRome } from '../../src/track/cities/rome';
 import { createTrack as createLondres } from '../../src/track/cities/londres';
 import { createTrack as createStadtpark } from '../../src/track/cities/stadtpark';
 import { flipTriangleU, mirrorTrack, type MirroredTrack } from '../../src/track/variants/mirror';
@@ -59,6 +60,7 @@ describe('registre : variantes et identifiants', { timeout: SLOW }, () => {
     expect(trackVariants(getTrackEntry('chambre')!.meta)).toContain('noel');
     expect(trackVariants(getTrackEntry('caventou')!.meta)).toContain('ecole');
     expect(trackVariants(getTrackEntry('marseille')!.meta)).toContain('sardine');
+    expect(trackVariants(getTrackEntry('rome')!.meta)).toContain('antique');
   });
   it('identifiants composites et clés de records rétro-compatibles', () => {
     expect(variantTrackId('lyon', 'normal')).toBe('lyon');
@@ -286,7 +288,7 @@ function meshCount(tr: TrackData): number {
 
 describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
   // Paris en grève : la manifestation (cortèges, trottoirs, CRS, orchestre…), découpée pour ne dessiner que les lots proches.
-  const EXTRA: Record<string, number> = { 'paris:strike': 48, 'lille:braderie': 102, 'hambourg:hafenfest': 12, 'monistrol:conscrits': 70, 'venise:carnaval': 45, 'chambre:noel': 11, 'londres:couronnement': 50, 'caventou:ecole': 28, 'stadtpark:oldtimer': 40, 'marseille:sardine': 13 };
+  const EXTRA: Record<string, number> = { 'paris:strike': 48, 'lille:braderie': 102, 'hambourg:hafenfest': 12, 'monistrol:conscrits': 70, 'venise:carnaval': 45, 'chambre:noel': 11, 'londres:couronnement': 50, 'caventou:ecole': 28, 'stadtpark:oldtimer': 40, 'marseille:sardine': 13, 'rome:antique': 44 };
   it('chaque variante ajoute ≤ 3 maillages au circuit normal (grève et braderie : tronçons écartés par la distance)', () => {
     const pairs: Array<[string, TrackData, TrackData]> = [
       ['lyon:night', createLyon(), createLyon({ variant: 'night' })],
@@ -301,6 +303,7 @@ describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
       ['caventou:ecole', createCaventou(), createCaventou({ variant: 'ecole' })],
       ['stadtpark:oldtimer', createStadtpark(), createStadtpark({ variant: 'oldtimer' })],
       ['marseille:sardine', createMarseille(), createMarseille({ variant: 'sardine' })],
+      ['rome:antique', createRome(), createRome({ variant: 'antique' })],
       ['test:mirror', createTestTrack(), mirrorTrack(createTestTrack())],
     ];
     for (const [id, a, b] of pairs) {
