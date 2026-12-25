@@ -4,7 +4,7 @@ import { Face, ivyAt, PAL, UP, windowAt } from './kit';
 import { blueGreyEnd, climber, concreteFence, cornerGarages, evenSide, greyVan, oddSide } from './facades';
 import { cornerOriel, creamBlock, garages, house, meuliere, type HouseSpec } from './houses';
 import { church, farBuilding, fenceGap, modernBlock, wingWall, zincHouse } from './landmarks';
-import { FACADE, LANE, WALL_HALF_WIDTH, type P2 } from './layout';
+import { FACADE, WALL_HALF_WIDTH, type P2 } from './layout';
 import { facades, LE_FORT_BRICKS, LE_FORT_EAST, LE_FORT_STRIPED, LE_FORT_WEST, lefortSheds, MICHEL_NORTH_EAST, MICHEL_NORTH_WEST, MICHEL_SOUTH_EAST, MICHEL_SOUTH_WEST, oldSetts } from './terraces';
 import { Axis, STREET, type Town } from './town';
 
@@ -91,7 +91,7 @@ function caventou(t: Town): void {
     m.poly(e, 0x8d8a84, V(0, -1, 0));
     f.block(8.8, 10.3, 0, 12, -1.1, 0.5, 0x8a6a55, 'brick', true); // haute cheminée carrée
     t.signs.wall('caventou', f.p(11.2, 3, 0.06), f.n, 0.95, 0.48);
-    for (const u of [10.4, 13]) t.bush(...at3(C.at(u, F - 1.2), 0.7), 1.3, 1, 0.8, 0x4f7a34);
+    for (const u of [12.2, 14.4]) t.bush(...at3(C.at(u, F - 1.2), 0.7), 1.3, 1, 0.8, 0x4f7a34);
     for (const u of [26, 27.7, 29.4, 31.1, 32.4]) t.bush(...at3(C.at(u, F + 0.9), 1.8), 1.35, 2.1, 1.35, u === 29.4 || u === 32.4 ? 0x5d8a38 : 0x537f34);
     C.face(m, 25, 33.3, F).block(0, 8.3, 0, 0.6, -0.25, 0, 0xddd3c2, 'none', true);
     shelter(t, C, 28.5, 8.6);
@@ -239,7 +239,7 @@ function abelard(t: Town): void {
   const m = t.mass;
   const F = FACADE;
   // au nord : longue rangée à briques vernissées
-  t.row(A, -F, -44, 44.6, { style: glazed, tall: 0 });
+  t.row(A, -F, 12, 44.6, { style: glazed, tall: 0 }); // à l'ouest : la résidence (rail.ts)
   const end = blueGreyEnd(A.face(m, 44.6, 62.4, -F));
   t.row(A, -F, 44.6 + end, 128, { style: (i) => (i < 2 ? glazed(i) : {}), tall: 0.25 });
   // au bout de la rue Michel-Ange : maisons rouges et blanches
@@ -250,12 +250,14 @@ function abelard(t: Town): void {
   house(tall, { w: 6.4, floors: 3, eaves: 10, depth: 8.5, brick: 0x9a4434, trim: [PAL.cream, PAL.stone], tiles: PAL.slate, bands: true, sideWindows: [false, false] });
   const g = tall.side(0, -1);
   t.signs.wall('mural', g.p(4.3, 6.4, 0.08), g.n, 7.6, 3.4);
-  t.row(A, F, 26, 31.6, { tall: 0.15 });
+  /** Abscisse, sur le trottoir sud, de l'alignement de la rue Le Fort. */
+  const corner = (lat: number): number => A.of(...cross(STREET.leFort, lat, A, F))[0];
   // angle ouest de la rue Le Fort : long pignon aveugle de brique, soubassement blanc (photo 14)
   {
-    const f = A.face(m, 31.6, 38.2, F);
-    house(f, { w: 6.6, floors: 2, eaves: 7.6, depth: 8.5, brick: 0x9d5442, sideBrick: 0xa05c49, trim: [PAL.white, PAL.white], big: true, plinth: 0xe6e3da, tiles: PAL.tileBrown, doorLeft: true, shutters: [0.4, 1, 0, 0], peak: 12.2 });
-    const g = f.side(6.6, 1);
+    const w = corner(-F) - 0.2 - 26;
+    const f = A.face(m, 26, 26 + w, F);
+    house(f, { w, floors: 2, eaves: 7.6, depth: 8.5, brick: 0x9d5442, sideBrick: 0xa05c49, trim: [PAL.white, PAL.white], big: true, plinth: 0xe6e3da, tiles: PAL.tileBrown, doorLeft: true, shutters: [0.4, 1, 0, 0], peak: 12.2 });
+    const g = f.side(w, 1);
     g.block(0, 8.5, 0, 1.5, 0, 0.05, 0xd8d5cd);
     // petite fenêtre, œil rond, lucarne étroite vers Abélard
     windowAt(g, 5.7, 4.1, 1.25, 1.6, { frame: 0x8a4a35, trim: [0xb9705a, 0xb9705a], sill: 0xb9705a });
@@ -267,19 +269,20 @@ function abelard(t: Town): void {
   // angle est : garages de brique
   {
     // garages bas, puis le pignon d'enduit gris de la maison voisine
-    cornerGarages(A.face(m, 53.8, 60.4, F).side(0, -1), 8.5, 6.6);
-    const f = A.face(m, 60.4, 66.4, F);
+    const u = corner(F) + 1.2;
+    cornerGarages(A.face(m, u, u + 6.6, F).side(0, -1), 8.5, 6.6);
+    const f = A.face(m, u + 6.6, u + 12.6, F);
+    t.row(A, F, u + 12.6, 131, { tall: 0.15 });
     house(f, { w: 6, floors: 3, eaves: 9, brick: 0x9c5746, sideBrick: 0x8d877c, trim: W2, tiles: PAL.tileBrown, bands: true, peak: 12.4 });
     f.side(0, -1).rect(0, 8.5, 3.5, 8.8, 0.02, 0x9a9488);
   }
-  t.row(A, F, 66.4, 131, { tall: 0.15 });
   // amorces de rue, fermées plus loin
-  t.row(A, F, -44, -25, {});
-  for (const [u, s] of [[-46, 1], [177, -1]] as const) {
+  t.row(A, F, -104, -25, {});
+  for (const [u, s] of [[-116, 1], [177, -1]] as const) {
     const e = new Axis(A.at(u, -16), A.at(u, 16));
     t.row(new Axis(s > 0 ? e.at(0) : e.at(e.len), s > 0 ? e.at(e.len) : e.at(0)), 0.01 * s, 0, e.len, {});
   }
-  t.zebra(A, 14);
+  t.zebra(A, -20);
   t.zebra(A, 122);
   t.signs.ground('thirty', ...A.at(100, 0), [-A.d[0], -A.d[1]], 3, 1.7);
   t.signs.ground('crottoir', ...A.at(24, -8.3), A.d, 2, 1.25, 0.16);
@@ -408,13 +411,13 @@ function berthelot(t: Town): void {
     }
   }
   // --- nord, entre Le Fort et Michel-Ange
-  t.row(E, -F, 14.5, 40.3, { style: chequered });
+  t.row(E, -F, 18, 40.3, { style: chequered });
   // côté nord, près de l'église : maison à haut pignon brun et porte cochère, puis maison habillée de zinc (photo 10)
   house(E.face(m, 40.3, 46.8, -F), { w: 6.5, floors: 3, eaves: 9.4, depth: 10, brick: 0xa5503c, sideBrick: 0x7b5240, trim: [PAL.cream, 0x5d8f5a], rise: 0.3, tiles: PAL.tileBrown, bands: true, ivy: true, peak: 14, plinth: PAL.white, door: 0x2f3a3f });
   zincHouse(E.face(m, 46.8, 60.6, -F));
   for (const y of [8.4, 8.9, 9.4]) cable(t, E.at(24, -F + 0.6), E.at(62, -F + 1.2 + (y - 8.4)), y);
   // --- sud : cour, immeuble rouge sombre, église, maison à redents
-  if (!t.ecole) {
+  {
     const s = E.face(m, 42.5, 47.6, F);
     s.block(0, 5.1, 0, 2.6, -0.3, 0, 0xa3604f, 'brick', true);
     s.block(0, 5.1, 0, 0.8, 0, 0.05, 0xe8e6df, 'brick');
@@ -425,9 +428,6 @@ function berthelot(t: Town): void {
   church(t, E.face(m, 64.6, 85.6, F + 2));
   wingWall(E.face(m, 85.6, 90, F + 1.2));
   house(E.face(m, 90, 97, F), { w: 7, eaves: 6.4, roof: 'gable', brick: 0xa04a3a, trim: [PAL.cream, PAL.cream], chequer: false, sideWindows: [true, false], depth: 10 });
-  t.row(E, F, 97, 125, {});
-  t.row(E, -F, 94.6, 125, {});
-  t.row(new Axis(E.at(126, 17), E.at(126, -17)), -0.01, 0, 34, {});
   t.zebra(E, 56);
   t.zebra(E, 5);
   // dents de requin
@@ -445,7 +445,7 @@ function leFort(t: Town): void {
   const L = STREET.leFort;
   const E = STREET.berthelotE;
   const m = t.mass;
-  const F = LANE.facade;
+  const F = FACADE;
   const q = cross(L, F, E, -FACADE);
   const u0 = (q[0] - L.a[0]) * L.d[0] + (q[1] - L.a[1]) * L.d[1];
   const lf = new Face(m, v3(q, 0), V(L.d[0], 0, L.d[1]), V(-L.d[1], 0, L.d[0]).negate());
@@ -467,8 +467,8 @@ function leFort(t: Town): void {
     t.row(L, -F, 28.4, 39.4, { tall: 0, style: (i) => plain(i + 4) });
     t.row(L, -F, 66.7, 86.4, { tall: 0.2, style: (i) => plain(i + 1) });
   });
-  for (const [u, lat, lid] of [[47.8, -6.8, 0xe3b52f], [48.6, -6.8, 0x3b3f45], [68.4, -6.8, 0xe3b52f], [34.2, 6.85, 0xe3b52f]] as const) t.bin(...L.at(u, lat), L.yaw + Math.PI / 2, lid);
-  for (const s of [-1, 1]) oldSetts(t, L, 26, 100, s * 4.12 - 0.2, 0.4);
+  for (const [u, lat, lid] of [[47.8, -10.1, 0xe3b52f], [48.6, -10.1, 0x3b3f45], [68.4, -10.1, 0xe3b52f], [34.2, 10.1, 0xe3b52f]] as const) t.bin(...L.at(u, lat), L.yaw + Math.PI / 2, lid);
+  for (const s of [-1, 1]) oldSetts(t, L, 26, 100, s * 5.3 - 0.2, 0.4);
   // début de la rue côté Abélard (photo 14) ; à gauche sur la photo
   terrace(t, L, F, 86.3, [
     { w: 5.4, floors: 3, eaves: 9.3, brick: 0x8a5a48, trim: ARCHED, rise: 0.28, tiles: PAL.slate, bands: true },
@@ -497,37 +497,11 @@ function leFort(t: Town): void {
   fenceGap(t, L.face(m, 92.4, 104.6, -F));
   // fond de rue : long bâtiment de brique à baies blanches, au-delà des arbres du square
   farBuilding(Face.on(m, L.at(-74, -21), L.at(-74, 21), L.at(0, 0)));
-  // chaussée étroite, bordures, trottoirs terre cuite
-  const n = t.lane.length;
-  const P = t.lane;
-  const off = (i: number, v: number): P2 => {
-    const a = P[Math.max(0, i - 1)];
-    const b = P[Math.min(n - 1, i + 1)];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return [P[i][0] - ((b[1] - a[1]) / l) * v, P[i][1] + ((b[0] - a[0]) / l) * v];
-  };
-  for (let i = 0; i < n - 1; i++) {
-    // subdivise les longues droites : bordures par tronçons, ouvertes au droit de la piste
-    const k = Math.max(1, Math.round(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) / 3));
-    for (let j = 0; j < k; j++) {
-      const mix = (v: number, f: number): P2 => {
-        const a = off(i, v);
-        const b = off(i + 1, v);
-        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-      };
-      const [f0, f1] = [j / k, (j + 1) / k];
-      t.flat([mix(-LANE.kerb, f0), mix(-LANE.kerb, f1), mix(LANE.kerb, f1), mix(LANE.kerb, f0)], 0.004, PAL.asphalt, m);
-      for (const s of [-1, 1]) {
-        const c = mix(s * LANE.kerb, (f0 + f1) / 2);
-        if (t.toTrack(c[0], c[1]) < 7.9) continue;
-        t.prism([mix(s * 4.35, f0), mix(s * 4.35, f1), mix(s * 4.65, f1), mix(s * 4.65, f0)], 0, 0.3, PAL.kerb, 'none', PAL.kerb);
-        const w = mix(s * 6.8, (f0 + f1) / 2);
-        if (i > 0 && (w[0] - L.a[0]) * L.d[0] + (w[1] - L.a[1]) * L.d[1] > 93 && t.toTrack(w[0], w[1]) > 8.6) {
-          m.poly([mix(s * 4.66, f0), mix(s * 4.66, f1), mix(s * 7.4, f1), mix(s * 7.4, f0)].map((p) => v3(p, 0.13)), PAL.chevron, UP, 'chevron');
-        } else if (t.toTrack(w[0], w[1]) > (s < 0 ? 18 : 13)) t.prism([mix(s * 6.35, f0), mix(s * 6.35, f1), mix(s * 7.4, f1), mix(s * 7.4, f0)], -0.05, 0.12, PAL.redWalk, 'rough', PAL.redWalk);
-      }
-    }
-  }
+  // au bout, côté Abélard : trottoirs en chevrons
+  chevronWalk(t, (x, z) => {
+    const [u, lat] = L.of(x, z);
+    return u > 93 && u < 110 && Math.abs(lat) < 3;
+  });
   // zone 30 : coussins peints, marquages, panneaux
   for (const u of [28, 48, 68, 88]) {
     t.mark(L, u, u + 2.2, -1.6, 1.6, 0xa8463f);
@@ -535,7 +509,7 @@ function leFort(t: Town): void {
   }
   for (const u of [24, 58, 80]) t.signs.ground('thirty', ...L.at(u, 0), L.d, 3, 1.7);
   for (const u of [21, 60]) {
-    const [x, z] = L.at(u, 5);
+    const [x, z] = L.at(u, 8.2);
     t.mass.tube(V(x, 0, z), V(x, 2.9, z), 0.05, PAL.grey, 5);
     const back = V(-L.d[0], 0, -L.d[1]);
     t.signs.wall('zone30', V(x, 2.4, z).addScaledVector(back, 0.07), back, 0.95, 1.2);
@@ -547,7 +521,7 @@ const CAR_COLORS = [0xe9e9e6, 0xb9bdc0, 0x4a4f55, 0x2b2e33, 0x8a1f2a, 0x2f4f7a, 
 
 /** Voitures, potelets, lampadaires, trottoirs et bordures le long de la piste. */
 function furniture(t: Town): void {
-  const { caventou: C, abelard: A, michel: M, berthelotE: E, leFort: L } = STREET;
+  const { caventou: C, abelard: A, michel: M, berthelotE: E, leFort: L, berthelotFar: B, spriet: S } = STREET;
   const rand = t.rand;
   const park = (ax: Axis, lat: number, u0: number, u1: number, track: number, lane: number, skip: ReadonlyArray<readonly [number, number]> = []): void => {
     for (let u = u0; u < u1; u += 5.4) {
@@ -574,8 +548,13 @@ function furniture(t: Town): void {
     t.cars.splice(0, t.cars.length, ...kept);
   }
   park(E, -8.4, 18, 56, 8.3, 7);
-  park(L, 5.6, 26, 90, 9.5, 5.4);
-  for (const [ax, us] of [[C, [30, 62, 96]], [A, [30, 72, 112]], [M, [30, 72, 114]], [E, [20, 50]]] as const)
+  park(L, 8.4, 26, 98, 8.3, 7);
+  park(L, -8.4, 30, 88, 8.3, 7);
+  park(B, -8.4, 26, 108, 8.3, 7);
+  park(S, -8.4, 18, 168, 8.3, 7);
+  park(S, 8.4, 14, 168, 8.3, 7);
+  park(A, 8.4, -72, -28, 8.3, 7);
+  for (const [ax, us] of [[C, [30, 62, 96]], [A, [30, 72, 112]], [M, [30, 72, 114]], [E, [20, 50]], [L, [40, 82]], [B, [34, 66, 98]], [S, [20, 52, 84, 116, 148]], [A, [-62, -34]]] as const)
     us.forEach((u, i) => {
       const lat = i % 2 ? -9.6 : 9.6;
       const [x, z] = ax.at(u, lat);
@@ -590,7 +569,7 @@ function furniture(t: Town): void {
     }
   // trottoirs, hors square, amorces de rue et raccourci
   const sp = t.spline;
-  const stubs: ReadonlyArray<readonly [Axis, number, number]> = [[STREET.abelard, -40, 0], [STREET.abelard, 137, 175], [STREET.berthelotW, -45, 40], [STREET.berthelotE, 70, 120]];
+  const stubs: ReadonlyArray<readonly [Axis, number, number]> = [[A, 0, 40], [A, 141, 175], [A, 300, 360], [STREET.berthelotW, -45, 40], [E, 0, 60], [B, 136, 190]];
   const inStub = (x: number, z: number): boolean =>
     stubs.some(([ax, a, b]) => {
       const u = (x - ax.a[0]) * ax.d[0] + (z - ax.a[1]) * ax.d[1];
@@ -603,20 +582,21 @@ function furniture(t: Town): void {
     for (const s of [-1, 1]) {
       const p = (k: number, lat: number): P2 => [sp.px[k] - sp.tz[k] * lat * s, sp.pz[k] + sp.tx[k] * lat * s];
       const c = p(i, 10);
+      if (!isStreet(sp.px[i], sp.pz[i])) continue;
       if (inSquare(c[0], c[1]) || inStub(c[0], c[1]) || t.toLane(c[0], c[1]) < 7 || t.toTrack(c[0], c[1]) < 9.2) continue;
       const red = Math.abs((c[0] - A.a[0]) * -A.d[1] + (c[1] - A.a[1]) * A.d[0] + 10) < 2.5;
       t.prism([p(i, 9.35), p(j, 9.35), p(j, 10.75), p(i, 10.75)], -0.05, 0.12, red ? PAL.redWalk : PAL.sidewalk, 'rough', red ? PAL.redWalk : PAL.sidewalk);
     }
   }
   // stationnement : pointillés blancs au bord de la chaussée
-  for (const [ax, u0, u1] of [[C, 32, 98], [A, 22, 124], [M, 20, 122], [E, 12, 54]] as const)
+  for (const [ax, u0, u1] of [[C, 32, 98], [A, 22, 124], [M, 20, 122], [L, 26, 100], [B, 24, 110], [S, 14, 170], [A, -74, -24]] as const)
     for (let u = u0; u < u1; u += 2)
       for (const l of [-5.85, 5.75]) {
         if (ax === C && (l > 0 ? u < 44 : u > 79 && u < 93.5)) continue;
         t.mark(ax, u, u + 1, l, l + 0.1);
       }
   // amorces de rue : barrières rouge et blanc, public adulte derrière
-  for (const [ax, u, dir] of [[A, -10.5, -1], [A, 147.5, 1], [STREET.berthelotW, -12, -1], [E, 86, 1]] as const) {
+  for (const [ax, u, dir] of [[A, 13, 1], [A, 34, -1], [A, 147.5, 1], [STREET.berthelotW, -12, -1], [E, 14, 1], [E, 56, -1], [B, 147, 1], [B, 158, -1], [A, 318, -1], [A, 342, 1]] as const) {
     for (let l = -5; l <= 5; l += 2.4) {
       const [x, z] = ax.at(u, l);
       if (!t.free(x, z, 8.2, 5)) continue;
@@ -636,6 +616,13 @@ function furniture(t: Town): void {
       }
     }
   }
+}
+
+/** Piste bordée de trottoirs : ni parking, ni passage, ni cour, ni voie ferrée, ni voie de service. */
+export function isStreet(x: number, z: number): boolean {
+  if (STREET.abelard.of(x, z)[1] < -13) return false;
+  const [u, lat] = STREET.arsonval.of(x, z);
+  return !(u < 150 && u > -30 && lat < 45 && lat > -60 && (lat < -30 || u < 90));
 }
 
 /** Emprise du square (murs de Berthelot compris). */

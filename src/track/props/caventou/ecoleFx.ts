@@ -1,5 +1,5 @@
 /**
- * Caventou, « Sortie d'école » — ce qui vole : avion en papier géant au-dessus de la rue Berthelot, cerfs-volants du
+ * Caventou, « Sortie d'école » — ce qui vole : avion en papier géant au-dessus de la rue d'Arsonval, cerfs-volants du
  * square, avions en papier et confettis de cahier du dernier tour. Tout dépend du temps de course, sans allocation.
  */
 import * as THREE from 'three';
@@ -20,8 +20,8 @@ const CONFETTI = [0xffffff, 0xffffff, 0x5aa9f0, 0xf0596f, 0xffcf2b, 0x8fc7ff, 0x
 
 // ------------------------------------------------------------------ avion géant
 
-/** Boucle au-dessus de la rue : abscisses (m) sur Berthelot, écart à l'axe, vitesse (m/s), altitude et ondulation (m). */
-export const GIANT = { u0: 6, u1: 56, r: 4, speed: 7, y: 12.2, wave: 1.3, length: 7.4, half: 2.7 } as const;
+/** Boucle au-dessus de la rue : abscisses (m) sur Arsonval, écart à l'axe, vitesse (m/s), altitude et ondulation (m). */
+export const GIANT = { u0: 98, u1: 146, r: 4, speed: 7, y: 12.2, wave: 1.3, length: 7.4, half: 2.7 } as const;
 const GIANT_TURN = Math.PI * GIANT.r;
 const GIANT_LAP = 2 * (GIANT.u1 - GIANT.u0) + 2 * GIANT_TURN;
 
@@ -84,7 +84,7 @@ export function giantAt(time: number, o: Flight): Flight {
     u = u0 + Math.sin(a) * r;
     lat = -Math.cos(a) * r;
   }
-  const s = STREET.berthelotE;
+  const s = STREET.arsonval;
   o.x = s.a[0] + s.d[0] * u - s.d[1] * lat;
   o.z = s.a[1] + s.d[1] * u + s.d[0] * lat;
   const w = (4 * Math.PI) / GIANT_LAP;

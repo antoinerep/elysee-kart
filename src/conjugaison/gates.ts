@@ -22,6 +22,7 @@ const HAMBOURG: readonly Range[] = [
 ];
 const LILLE: readonly Range[] = [[258, 270]]; // sous l'aile de la Vieille Bourse ; à 255 m, le portique est dans la cour, à ciel ouvert
 const MONISTROL: readonly Range[] = [[1350, 1375]]; // décor au-dessus de la route
+const CAVENTOU: readonly Range[] = [[1300, 1440]]; // milieu de la voie ferrée : le portique suivant viendrait trop vite pour lire
 const PARIS: readonly Range[] = [
   [1015, 1025], // sous la tour Eiffel
   [1155, 1245], // décor au-dessus de la route
@@ -43,14 +44,16 @@ export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
   'Rome — Circuito dei Sette Colli': [[1380, 1380], [1425, 1425]], // branches de pins
   'Repas présidentiel': [[170, 190]], // dans la bouteille
   'Repas présidentiel — Le dessert': [[170, 190]], // dans le biscuit roulé
+  'Caventou — Tour du quartier': CAVENTOU,
+  'Caventou — Sortie d’école': CAVENTOU,
   'Paris — Grand Prix de l’Étoile': PARIS,
   'Paris — Grand Prix de l’Étoile (jour de grève)': PARIS,
 };
 
 /** Circuits (id) à griser : trop peu de portiques, quelle que soit la variante. Vérifié par le test 6. */
 export const CONJ_TRACKS_TOO_SHORT: Readonly<Record<T.ConjGroup, readonly string[]>> = {
-  ce2: ['test', 'venise', 'chambre', 'caventou'],
-  autres: ['test', 'lyon', 'venise', 'repas', 'chambre', 'caventou'],
+  ce2: ['test', 'venise', 'chambre'],
+  autres: ['test', 'lyon', 'venise', 'repas', 'chambre'],
 };
 
 /** Vitesse conseillée à chaque niveau ; le joueur peut en choisir une autre. */

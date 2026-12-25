@@ -77,10 +77,8 @@ function ground(t: Town, track: BuiltTrack): void {
   const walls = track.root.getObjectByName('structures') as THREE.Mesh;
   const w = walls.geometry.getAttribute('position') as THREE.BufferAttribute;
   const wc = walls.geometry.getAttribute('color') as THREE.BufferAttribute;
-  const ramp = track.resolvedRamps[0];
-  const r0 = ramp.info.position;
   for (let i = 0; i < w.count; i++) {
-    if (Math.hypot(w.getX(i) - r0.x, w.getZ(i) - r0.z) < ramp.length + 1 && Math.abs(track.project(V(w.getX(i), 0, w.getZ(i))).lateral) < 6) continue;
+    if (track.resolvedRamps.some((r) => Math.hypot(w.getX(i) - r.info.position.x, w.getZ(i) - r.info.position.z) < r.length + 1) && Math.abs(track.project(V(w.getX(i), 0, w.getZ(i))).lateral) < 6) continue;
     const sq = inSquare(w.getX(i), w.getZ(i));
     if (w.getY(i) > 0.5) w.setY(i, sq ? 0.42 : 0.32);
     c.setHex(sq ? PAL.black : PAL.kerb);

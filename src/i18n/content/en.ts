@@ -260,7 +260,7 @@ export const content: Content = {
     },
     caventou: {
       city: 'in South Lille',
-      zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Berthelot', 'on Rue Michel-Ange', 'on Rue Abélard', 'on Rue Caventou'],
+      zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Le Fort', 'on Rue Abélard', 'on Rue Michel-Ange', 'on Rue Berthelot', 'in the tower block car park', 'under the tower block', 'in the school yard', 'on Rue d’Arsonval', 'on Rue Louis Spriet', 'on the old railway line', 'by the housing estate', 'on Rue Abélard', 'on Rue Caventou'],
     },
     stadtpark: {
       city: 'in Hamburg’s Stadtpark',

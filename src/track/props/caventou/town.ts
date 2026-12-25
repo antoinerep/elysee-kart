@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mulberry32, type TrackSpline } from '../../TrackBuilder';
 import { Face, Mass, PAL, UP, type Skin } from './kit';
 import { house, randomHouse, type HouseSpec } from './houses';
-import { lanePath, NODES, type P2 } from './layout';
+import { ars, lanePath, NODES, RAIL, type P2 } from './layout';
 import type { Spot } from './props';
 import { Signs } from './signs';
 
@@ -28,6 +28,11 @@ export class Axis {
     return Face.on(mass, this.at(u0, lat), this.at(u1, lat), this.at(u0, 0));
   }
 
+  /** Coordonnées (u, lat) d'un point du plan. */
+  of(x: number, z: number): P2 {
+    return [(x - this.a[0]) * this.d[0] + (z - this.a[1]) * this.d[1], -(x - this.a[0]) * this.d[1] + (z - this.a[1]) * this.d[0]];
+  }
+
   /** Lacet d'un objet dont l'avant (+Z) suit la rue. */
   get yaw(): number {
     return Math.atan2(this.d[0], this.d[1]);
@@ -41,6 +46,13 @@ export const STREET = {
   michel: new Axis(NODES.miBer, NODES.miAbe),
   abelard: new Axis(NODES.cavAbe, NODES.miAbe),
   leFort: new Axis(NODES.leBer, NODES.leAbe),
+  /** Rue Berthelot, de l'église au parking de la barre. */
+  berthelotFar: new Axis(NODES.miBer, NODES.arBer),
+  /** Rue d'Arsonval, vers le nord : la barre à gauche (lat < 0), l'école à droite. */
+  arsonval: new Axis(ars(0, 0), ars(157, 0)),
+  spriet: new Axis(NODES.spBer, NODES.spAbe),
+  /** Voie ferrée, partie droite, vers l'ouest : le quartier est à gauche (lat < 0), les serres à droite. */
+  rail: new Axis(RAIL[5], RAIL[7]),
 };
 
 /** Distances minimales d'un bâtiment à l'axe de la piste et à celui du raccourci (m). */
@@ -56,10 +68,10 @@ export class Town {
   readonly lamps: Spot[] = [];
   readonly planes: Spot[] = [];
   readonly conifers: Spot[] = [];
+  /** Arbres feuillus (talus, parking, résidence). */
+  readonly trees: Spot[] = [];
   readonly people: { x: number; z: number; yaw: number }[] = [];
   readonly lane = lanePath();
-  /** Variante « Sortie d'école » : la cour de l'école s'ouvre sur la rue Berthelot. */
-  ecole = false;
 
   constructor(
     readonly spline: TrackSpline,

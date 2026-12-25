@@ -199,7 +199,7 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
     expect(minute).toBeCloseTo(6);
   });
 
-  it('avion géant : au-dessus de la rue Berthelot, plus haut que les fanions, sans saut', () => {
+  it('avion géant : au-dessus de la rue d’Arsonval, plus haut que les fanions, sans saut', () => {
     const o: Flight = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
     let prev: THREE.Vector3 | null = null;
     for (let time = 0; time < 40; time += 0.05) {
@@ -273,7 +273,7 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
       }
     });
     console.info(`[ecole] ${meshes} maillages, ${(bytes / 1e6).toFixed(1)} Mo de géométrie`);
-    expect(meshes).toBeLessThan(60);
-    expect(bytes / 1e6).toBeLessThan(10);
+    expect(meshes).toBeLessThan(90);
+    expect(bytes / 1e6).toBeLessThan(13.5);
   });
 });

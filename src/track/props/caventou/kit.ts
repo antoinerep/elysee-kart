@@ -148,7 +148,7 @@ export function createMasonryMaterial(): THREE.MeshToonMaterial {
     sh.uniforms.uPaving = { value: chevronTexture() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aSuv;\nattribute vec4 aSkin;\nvarying vec2 vSuv;\nvarying vec4 vSkin;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSuv = aSuv;\nvSkin = aSkin;');
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvSuv = aSuv * ${UV_RANGE.toFixed(1)};\nvSkin = aSkin;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D uSkin;\nuniform sampler2D uPaving;\nvarying vec2 vSuv;\nvarying vec4 vSkin;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat skinSum = dot( vSkin, vec4( 1.0 ) );\ndiffuseColor.rgb *= 2.0 * mix( dot( texture2D( uSkin, vSuv ), vSkin ) + ( 1.0 - skinSum ) * 0.5, texture2D( uPaving, vSuv ).r, step( 1.5, skinSum ) );');
@@ -164,12 +164,24 @@ const _e2 = new THREE.Vector3();
 const _n = new THREE.Vector3();
 
 /** Accumulateur de triangles : position, normale, couleur, motif. */
+/** Repères de motif sur deux octets : au plus ± `UV_RANGE` répétitions par face. */
+const UV_RANGE = 64;
+
 export class Mass {
   readonly pos: number[] = [];
   private readonly nor: number[] = [];
   private readonly col: number[] = [];
   private readonly uv: number[] = [];
   private readonly skin: number[] = [];
+  /** Plages de sommets visibles de loin, même en petits triangles (grue, barre). */
+  private readonly kept: [from: number, to: number][] = [];
+
+  /** Pose des formes à garder de loin. */
+  keep(build: () => void): void {
+    const from = this.pos.length / 3;
+    build();
+    this.kept.push([from, this.pos.length / 3]);
+  }
 
   /** Polygone convexe plan, tourné vers `facing`. */
   poly(pts: readonly THREE.Vector3[], color: number, facing: THREE.Vector3, skin: Skin = 'none'): void {
@@ -185,12 +197,19 @@ export class Mass {
     const hx = flat ? 1 : -_n.z / Math.hypot(_n.x, _n.z);
     const hz = flat ? 0 : _n.x / Math.hypot(_n.x, _n.z);
     const kv = flat ? 1 : 1 / Math.sqrt(Math.max(0.05, 1 - _n.y * _n.y));
+    // la face commence dans la première répétition du motif : l'image est la même, les nombres restent petits
+    let [u0, v0] = [Infinity, Infinity];
+    for (const p of pts) {
+      u0 = Math.min(u0, p.x * hx + p.z * hz);
+      v0 = Math.min(v0, (flat ? p.z : p.y) * kv);
+    }
+    [u0, v0] = [Math.floor(u0 / TILE), Math.floor(v0 / TILE)];
     for (let i = 1; i + 1 < pts.length; i++)
       for (const p of flip ? [pts[0], pts[i + 1], pts[i]] : [pts[0], pts[i], pts[i + 1]]) {
         this.pos.push(p.x, p.y, p.z);
         this.nor.push(_n.x, _n.y, _n.z);
         this.col.push(_c.r, _c.g, _c.b);
-        this.uv.push((p.x * hx + p.z * hz) / TILE, ((flat ? p.z : p.y) * kv) / TILE);
+        this.uv.push((p.x * hx + p.z * hz) / TILE - u0, ((flat ? p.z : p.y) * kv) / TILE - v0);
         for (let k = 0; k < 4; k++) this.skin.push(skin === 'chevron' ? (k < 2 ? 255 : 0) : skin !== 'none' && CHANNEL[skin] === k ? 255 : 0);
       }
   }
@@ -242,12 +261,33 @@ export class Mass {
     return this.pos.length / 9;
   }
 
+  /** Deux géométries : grands triangles, puis détails de moins de `area` m². */
+  buildBySize(area: number): [THREE.BufferGeometry, THREE.BufferGeometry] {
+    const parts = [new Mass(), new Mass()] as const;
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let v = 0; v * 3 < this.pos.length; v += 3) {
+      const at = v * 3;
+      a.fromArray(this.pos, at);
+      b.fromArray(this.pos, at + 3).sub(a);
+      c.fromArray(this.pos, at + 6).sub(a);
+      const to = parts[b.cross(c).length() / 2 < area && !this.kept.some(([from, end]) => v >= from && v < end) ? 1 : 0];
+      for (let i = at; i < at + 9; i++) {
+        to.pos.push(this.pos[i]);
+        to.nor.push(this.nor[i]);
+        to.col.push(this.col[i]);
+      }
+      for (let i = v * 2; i < v * 2 + 6; i++) to.uv.push(this.uv[i]);
+      for (let i = v * 4; i < v * 4 + 12; i++) to.skin.push(this.skin[i]);
+    }
+    return [parts[0].build(), parts[1].build()];
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aSuv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('aSuv', new THREE.BufferAttribute(Int16Array.from(this.uv, (x) => Math.round(Math.max(-1, Math.min(1, x / UV_RANGE)) * 32767)), 2, true));
     g.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(this.skin), 4, true));
     g.computeBoundingSphere();
     return g;
@@ -306,6 +346,13 @@ export class Face {
     m.poly([this.p(u0, y0, w0), this.p(u0, y0, w1), this.p(u0, y1, w1), this.p(u0, y1, w0)], color, back1, skin);
     m.poly([this.p(u1, y0, w0), this.p(u1, y0, w1), this.p(u1, y1, w1), this.p(u1, y1, w0)], color, this.t, skin);
     if (back) m.poly([this.p(u0, y0, w0), this.p(u1, y0, w0), this.p(u1, y1, w0), this.p(u0, y1, w0)], color, this.n.clone().negate(), skin);
+  }
+
+  /** Barreau plat, vu des deux côtés. */
+  bar(u: number, h: number, color: number, y0 = 0, w = 0.045): void {
+    const pts = [this.p(u, y0), this.p(u + w, y0), this.p(u + w, h), this.p(u, h)];
+    this.mass.poly(pts, color, this.n);
+    this.mass.poly(pts, color, this.n.clone().negate());
   }
 
   /** Polygone de façade, points (u, y). */

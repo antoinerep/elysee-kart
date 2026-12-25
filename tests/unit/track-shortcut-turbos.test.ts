@@ -59,7 +59,7 @@ const CASES: Case[] = [
   { id: 'bruxelles', make: () => createBruxelles(), pads: false },
   { id: 'londres', make: () => createLondres(), pads: false },
   { id: 'venise', make: () => createVenise(), pads: false },
-  { id: 'caventou', make: () => createCaventou(), pads: false },
+  { id: 'caventou', make: () => createCaventou(), pads: true },
   { id: 'stadtpark', make: () => createStadtpark(), pads: true },
 ];
 

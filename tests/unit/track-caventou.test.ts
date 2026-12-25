@@ -1,6 +1,6 @@
 /**
  * Caventou (Lille-Sud) : plan fidèle au quartier réel (longueur et cap des rues à ±10 %, façades reculées de la valeur
- * déclarée), grille face au square, chaussée dégagée, raccourci de la rue Le Fort, budget, miroir, bots à toutes les cylindrées.
+ * déclarée), grille face au square, chaussée dégagée, raccourci de la rue d'Arsonval, budget, miroir, bots à toutes les cylindrées.
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -42,25 +42,21 @@ describe('Caventou — plan', () => {
     expect(Math.abs(len - s.length) / s.length).toBeLessThan(0.1);
     // cap : nord = −z ; 10 % d'un quart de tour
     expect(delta((Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI, s.heading)).toBeLessThan(9);
-    // la piste (ou le raccourci) suit bien l'axe de la rue, hors carrefours
-    const axis = name === 'leFort' ? track.shortcuts![0].path : null;
+    // la piste suit bien l'axe de la rue, hors carrefours
     for (const f of [0.25, 0.4, 0.55, 0.7]) {
-      const [x, z] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-      let d = axis ? Infinity : toAxis(x, z);
-      if (axis) for (let i = 0; i + 1 < axis.length; i++) d = Math.min(d, new THREE.Line3(axis[i], axis[i + 1]).closestPointToPoint(new THREE.Vector3(x, 0, z), true, new THREE.Vector3()).distanceTo(new THREE.Vector3(x, 0, z)));
+      const d = toAxis(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
       expect(d, `${name} à ${f}`).toBeLessThan(1.5);
     }
   });
 
-  it('élargissement déclaré : façades à 2 × 10,6 m au lieu de 12 m, Le Fort à 14,6 m', () => {
+  it('élargissement déclaré : façades à 2 × 10,6 m au lieu de 12 m', () => {
     expect(2 * FACADE).toBeCloseTo(21.2, 1);
     expect(2 * FACADE - REAL_FACADES).toBeLessThan(9.5);
-    expect(2 * LANE.facade).toBeCloseTo(14.6, 1);
   });
 
-  it('longueur ≈ 575 m, rayon ≥ 10 m, tronçons voisins écartés', () => {
-    expect(L).toBeGreaterThan(555);
-    expect(L).toBeLessThan(595);
+  it('longueur ≈ 1 950 m, rayon ≥ 10 m, tronçons voisins écartés', () => {
+    expect(L).toBeGreaterThan(1900);
+    expect(L).toBeLessThan(2050);
     const p = new THREE.Vector3();
     const r = new THREE.Vector3();
     const tan = (s: number): THREE.Vector3 => {
@@ -113,7 +109,7 @@ describe('Caventou — décor', () => {
     expect(width(MICHEL_SOUTH_WEST)).toBeCloseTo(67 - 51.2);
   });
 
-  it('rien sur la chaussée ni dans la rue Le Fort (sommets et centres des triangles, de 7 cm à 5 m)', () => {
+  it('rien sur la chaussée ni dans la rue piétonne (sommets et centres des triangles, de 7 cm à 5 m)', () => {
     track.root.updateMatrixWorld(true);
     const bad: string[] = [];
     const lane = track.shortcuts![0].path;
@@ -121,8 +117,9 @@ describe('Caventou — décor', () => {
     const q = new THREE.Vector3();
     const seg = new THREE.Line3();
     const m = new THREE.Matrix4();
-    for (const o of track.decor.children) {
-      if (!(o instanceof THREE.Mesh)) continue;
+    const meshes: THREE.Mesh[] = [];
+    track.decor.traverse((o) => void (o instanceof THREE.Mesh && meshes.push(o)));
+    for (const o of meshes) {
       const g = o.geometry as THREE.BufferGeometry;
       const pos = g.getAttribute('position');
       const id = (i: number): number => (g.index ? g.index.getX(i) : i);
@@ -155,7 +152,7 @@ describe('Caventou — décor', () => {
     }
   });
 
-  it('budget : 24 maillages, 172 000 triangles, 7 Mo de géométrie', () => {
+  it('budget : 70 maillages, 350 000 triangles, 13 Mo de géométrie', () => {
     let meshes = 0;
     let tris = 0;
     let bytes = 0;
@@ -173,9 +170,9 @@ describe('Caventou — décor', () => {
       bytes += g.index?.array.byteLength ?? 0;
     });
     console.log(`Caventou : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
-    expect(meshes).toBeLessThanOrEqual(24);
-    expect(tris).toBeLessThanOrEqual(172_000);
-    expect(bytes / 1e6).toBeLessThanOrEqual(7);
+    expect(meshes).toBeLessThanOrEqual(70);
+    expect(tris).toBeLessThanOrEqual(350_000);
+    expect(bytes / 1e6).toBeLessThanOrEqual(13);
   });
 
   it('les repères du raccourci portent une flèche, pas un aplat uni', () => {
@@ -200,10 +197,10 @@ describe('Caventou — décor', () => {
 });
 
 describe('Caventou — raccourci et courses', () => {
-  it.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('rue Le Fort (%s) : gagne 1 à 1,8 s sans mur ni remise en piste', (_n, t) => {
+  it.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('rue piétonne (%s) : gagne 1 à 1,8 s sans mur ni remise en piste', (_n, t) => {
     const m = measureShortcut(t);
     expect(m.cut).toMatchObject({ reached: true, wallHits: 0, respawns: 0 });
-    expect(m.gain).toBeGreaterThan(0.9);
+    expect(m.gain).toBeGreaterThan(1);
     expect(m.gain).toBeLessThan(1.9);
     expect(m.gates.passed).toBe(m.gates.expected);
   });
@@ -215,7 +212,7 @@ describe('Caventou — raccourci et courses', () => {
     const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, opponentIds: fixedOpponents('philippe', 0, 11), laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });
     const still = new Array<number>(rm.karts.length).fill(0);
     let worst = 0;
-    for (let i = 0; i < 300 * 120 && !rm.racers.every((r) => r.finished); i++) {
+    for (let i = 0; i < 420 * 120 && !rm.racers.every((r) => r.finished); i++) {
       rm.step(T.FIXED_DT, rm.player.input);
       rm.karts.forEach((k, j) => {
         still[j] = rm.raceTime > 3 && !rm.racers[j].finished && Math.abs(k.speed) < 2 ? still[j] + T.FIXED_DT : 0;
@@ -226,5 +223,5 @@ describe('Caventou — raccourci et courses', () => {
     expect(worst).toBeLessThan(5);
     const laps = rm.racers.map((r) => r.finishTime / 3).sort((a, b) => a - b);
     console.log(`Caventou ${cc} : tour moyen ${(laps.reduce((a, b) => a + b) / laps.length).toFixed(1)} s, premier ${laps[0].toFixed(1)} s, dernier ${laps[laps.length - 1].toFixed(1)} s, arrêt max ${worst.toFixed(1)} s`);
-  }, 120_000);
+  }, 300_000);
 });

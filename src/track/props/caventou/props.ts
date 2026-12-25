@@ -28,7 +28,9 @@ export function barePlane(): THREE.BufferGeometry {
     const dir = d.clone();
     for (let k = 0; k < 2; k++) {
       dir.add(V((rand() - 0.5) * 0.32, 0.14, (rand() - 0.5) * 0.32)).normalize();
-      const q = p.clone().addScaledVector(dir, len / 2);
+      // rameaux du bout : un seul segment
+      if (depth === 3 && k) break;
+      const q = p.clone().addScaledVector(dir, depth === 3 ? len * 0.9 : len / 2);
       m.tube(p, q, r * (1 - k * 0.3), depth === 0 ? bark[k] : depth < 2 ? 0x9a8a62 : 0xa8986a, depth < 1 ? 5 : 3, r * (0.7 - k * 0.25));
       p = q;
       if (depth < 3) {
@@ -60,6 +62,15 @@ export function conifer(): THREE.BufferGeometry {
   return plain(m);
 }
 
+/** Arbre feuillu léger : fût et trois boules de feuillage. ≈ 6,5 m. */
+export function leafy(): THREE.BufferGeometry {
+  const m = new Mass();
+  m.tube(V(0, 0, 0), V(0, 2.6, 0), 0.2, 0x6a523c, 5, 0.14);
+  for (const [x, y, z, r, c] of [[0, 4.3, 0, 1.9, 0x5f8a3c], [0.9, 3.3, 0.5, 1.25, 0x4f7a34], [-0.8, 3.5, -0.6, 1.3, 0x6f9a44]] as const)
+    m.add(new THREE.IcosahedronGeometry(1, r > 1.5 ? 1 : 0), new THREE.Matrix4().makeScale(r, r * 0.95, r).setPosition(x, y, z), c);
+  return plain(m);
+}
+
 /** Voiture compacte sans marque : la teinte d'instance ne marque que la carrosserie blanche. */
 export function parkedCar(): THREE.BufferGeometry {
   const m = new Mass();
@@ -74,7 +85,7 @@ export function parkedCar(): THREE.BufferGeometry {
   m.poly(t, 0xffffff, V(0, 1, 0));
   for (const sx of [-1, 1]) {
     box(0.03, 0.5, 0.09, sx * 0.7, 1.2, -0.45, 0xffffff);
-    for (const z of [1.25, -1.25]) m.add(new THREE.CylinderGeometry(0.32, 0.32, 0.2, 9), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(sx * 0.77, 0.32, z), 0x17181b);
+    for (const z of [1.25, -1.25]) m.add(new THREE.CylinderGeometry(0.32, 0.32, 0.2, 7), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(sx * 0.77, 0.32, z), 0x17181b);
     box(0.4, 0.14, 0.05, sx * 0.58, 0.7, 2, 0xf6f3df);
     box(0.2, 0.3, 0.05, sx * 0.7, 0.74, -2, 0xb3262a);
     box(0.18, 0.12, 0.1, sx * 0.88, 0.98, 0.75, 0x20262c);
