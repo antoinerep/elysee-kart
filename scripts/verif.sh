@@ -27,7 +27,8 @@ echo "tests : ${units[*]:-aucun}${e2e:+ | navigateur : ${e2e[*]}}"
 D=$(mktemp -d "${TMPDIR:-/tmp}/verif.XXXXXX"); clean() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 npx tsc --noEmit > "$D/tsc" 2>&1 & T=$!
 npx vite build > "$D/build" 2>&1 & B=$!
-U=; [ ${#units[@]} -gt 0 ] && { npx vitest run "${units[@]/#/unit/}" --maxWorkers "${WORKERS:-2}" --testTimeout 200000 > "$D/unit" 2>&1 & U=$!; }
+files=(); for u in "${units[@]}"; do for f in tests/unit/*"$u"*.test.ts; do [ -f "$f" ] && files+=("$f"); done; done
+U=; [ ${#units[@]} -gt 0 ] && { npx vitest run "${files[@]:-aucun-fichier}" --maxWorkers "${WORKERS:-2}" --testTimeout 200000 > "$D/unit" 2>&1 & U=$!; }
 ko=0
 wait $T && echo "types : ok" || { ko=1; echo "types : ÉCHEC"; head -5 "$D/tsc"; }
 wait $B && echo "compilation : ok" || { ko=1; echo "compilation : ÉCHEC"; clean "$D/build" | grep -iE "error" | head -5; }
