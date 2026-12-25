@@ -1,7 +1,7 @@
 /**
  * Caventou : murs peints de l'école, fresque de la maison d'Abélard, pancartes et banderole de la petite manif,
- * panneaux du passage et du chantier. Un seul atlas peint au chargement, un maillage, un appel de dessin. Tous les motifs
- * sont dessinés pour le jeu.
+ * panneaux du passage et du chantier. Un seul atlas peint au chargement, un maillage, un appel de dessin. Les motifs
+ * sont dessinés pour le jeu ; l'oiseau au bec violet reprend celui de l'artiste, avec son accord.
  */
 import * as THREE from 'three';
 import { createToonMaterial } from '../../TrackBuilder';
@@ -231,14 +231,29 @@ const MEDALS: readonly (readonly [bg: string, draw: (g: G) => void])[] = [
     oval(g, -34, 66, 62, 40, '#2fa866');
     oval(g, 44, 70, 52, 38, '#1f7a5a');
   }],
-  ['#1f8a45', (g) => { // oiseau au bec violet : grosse tête de profil, long cou
-    shape(g, [[-4, 0], [34, -6], [52, 70], [-2, 70]], '#ead7ac');
-    oval(g, 8, -14, 32, 26, '#ead7ac', 0.12);
-    shape(g, [[-20, -28], [-62, -20], [-58, -8], [-20, 2]], '#6f48a8');
-    line(g, '#4d2f7d', 3, () => { g.moveTo(-58, -13); g.lineTo(-22, -12); });
-    for (const y of [-34, -22, -10]) shape(g, [[34, y], [58, y - 8], [38, y + 10]], '#6f48a8');
-    shape(g, [[-3, 52], [48, 46], [52, 70], [-3, 70]], '#ffb52e');
-    eye(g, 0, -19, 12);
+  ['#1b7f37', (g) => { // oiseau au bec violet, d'après le médaillon réel, avec l'accord de l'artiste
+    const fill = (c: string, path: () => void): void => {
+      g.fillStyle = c;
+      g.beginPath();
+      path();
+      g.fill();
+    };
+    fill('#d9c7a0', () => {
+      g.moveTo(-16, -23);
+      g.quadraticCurveTo(22, -22, 72, -4);
+      g.lineTo(72, 72);
+      g.lineTo(44, 72);
+      g.quadraticCurveTo(32, 30, 3, 18);
+      g.quadraticCurveTo(-10, 12, -23, 4);
+    });
+    fill('#5f4596', () => {
+      g.moveTo(-56, -34);
+      g.quadraticCurveTo(-34, -36, -16, -23);
+      g.quadraticCurveTo(-21, -10, -23, 4);
+      g.quadraticCurveTo(-46, -8, -56, -34);
+    });
+    fill('#ffffff', () => g.ellipse(18, -11, 11.5, 11.5, 0.12, -0.75, Math.PI + 0.75));
+    disc(g, 14.5, -12.5, 4.6, COAL);
   }],
   ['#d7354a', (g) => { // fleur
     shape(g, [[-70, 20], [70, 20], [70, 70], [-70, 70]], '#1f7a5a');
