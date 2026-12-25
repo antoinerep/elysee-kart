@@ -137,6 +137,8 @@ class BotDriver implements BotBrain {
   private noiseTarget = 0;
   private noiseTimer = 0;
   private avoidOffset = 0;
+  /** Passage visé au droit d'un obstacle fixe (`freeLat`), NaN sinon : remplace la ligne. */
+  private siteLat = NaN;
   private seekOffset = 0;
   private obsPrev: Float64Array | null = null;
   private lastDt = 1 / 120;
@@ -289,6 +291,7 @@ class BotDriver implements BotBrain {
     this.noiseTarget = from.noiseTarget;
     this.noiseTimer = from.noiseTimer;
     this.avoidOffset = from.avoidOffset;
+    this.siteLat = from.siteLat;
     this.seekOffset = from.seekOffset;
     this.obsPrev = from.obsPrev;
     this.obsStale = true;
@@ -506,6 +509,7 @@ class BotDriver implements BotBrain {
         const k = clamp((A.AI_GLIDE_APPROACH - rampD) / (A.AI_GLIDE_APPROACH - A.AI_GLIDE_APPROACH_FULL), 0, 1);
         latTarget += (this.runUpLat + 0.5 * this.avoidOffset - latTarget) * k;
       }
+      if (!Number.isNaN(this.siteLat)) latTarget = this.siteLat + 0.3 * this.avoidOffset;
       latTarget = clamp(latTarget, -rhw + 0.6, rhw - 0.6);
       smp.pointAt(s + look, latTarget, _target);
     }
@@ -705,6 +709,7 @@ class BotDriver implements BotBrain {
     this.stuckTimer = this.wallTimer = this.pinchTimer = this.reverseTime = this.blockTime = 0;
     this.wedged = this.hasPrevAlpha = this.voidOn = this.wasAir = false;
     this.avoidOffset = this.seekOffset = 0;
+    this.siteLat = NaN;
     this.obsStale = true;
     this.swingGo = -1;
     this.voidErr.fill(0);
@@ -1421,6 +1426,8 @@ class BotDriver implements BotBrain {
       result = side > 0 ? -avoidOff : avoidOff;
     }
     const obs = ctx.track.movingObstacles;
+    this.siteLat = NaN;
+    let site = Infinity;
     if (obs) {
       // Obstacles mobiles : position prédite à l'instant où on les atteint (vitesse estimée pas à pas).
       if (this.obsPrev === null || this.obsPrev.length !== obs.length * 2) {
@@ -1441,6 +1448,15 @@ class BotDriver implements BotBrain {
       const ahead = (A.AI_AVOID_AHEAD_OBSTACLE + A.AI_AVOID_OBSTACLE_TIME * v) * (0.8 + 0.4 * caution);
       for (let i = 0; i < obs.length; i++) {
         const o = obs[i];
+        if (o.freeLat !== undefined) {
+          // Chantier : passage connu d'avance, visé tel quel jusqu'à ce que l'obstacle soit derrière.
+          const d = (o.position.x - pos.x) * fx + (o.position.z - pos.z) * fz;
+          if (d > 0 && d < ahead && d < site) {
+            site = d;
+            this.siteLat = o.freeLat;
+          }
+          continue;
+        }
         const ovx = (o.position.x - prev[i * 2]) / this.lastDt;
         const ovz = (o.position.z - prev[i * 2 + 1]) / this.lastDt;
         prev[i * 2] = o.position.x;

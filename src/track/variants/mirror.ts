@@ -130,7 +130,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
 
   // --- Obstacles mobiles : copies symétriques mises à jour après l'update d'origine
   const srcObs = base.movingObstacles;
-  const movingObstacles = srcObs?.map((o) => ({ position: mx(o.position), radius: o.radius, ...(o.soft ? { soft: { ...o.soft } } : {}) }));
+  const movingObstacles = srcObs?.map((o) => ({ position: mx(o.position), radius: o.radius, ...(o.soft ? { soft: { ...o.soft } } : {}), ...(o.freeLat === undefined ? {} : { freeLat: -o.freeLat }) }));
   const syncObstacles = (): void => {
     if (!srcObs || !movingObstacles) return;
     for (let i = 0; i < srcObs.length && i < movingObstacles.length; i++) {

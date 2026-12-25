@@ -800,9 +800,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v39 : Hambourg Parc Planétarium sur un nouveau tracé (longueur et abscisses changées).
  * v40 : Caventou, école, voie ferrée et raccourci refaits (tracé, longueur et abscisses changés).
  * v41 : Caventou, turbo retiré devant la maison à la fresque ; un invité plus ancien le prendrait encore.
+ * v42 : Caventou, chantier de la voie ferrée (obstacles, tremplins, turbos, pièces) ; un invité plus ancien roulerait à travers.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 41;
+export const NET_PROTOCOL_VERSION = 42;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -1139,6 +1140,13 @@ export const CARNAVAL_HEAP_REFORM_DELAY = 5;
  */
 export const NOEL_GIFT_SIZE = 2.3;
 export const NOEL_GIFT_RADIUS = 1.3;
+/**
+ * Caventou, chantier de la voie fermée : rayons de collision (m) du tas de ballast, de chacun des quatre cylindres d'une
+ * pile de traverses en biais et de la pile qui resserre la voie de droite. Obstacles fixes au choc amorti (mêmes réglages que les chars : CONSCRITS_BUMP_*).
+ */
+export const RAIL_HEAP_RADIUS = 4.4;
+export const RAIL_STACK_RADIUS = 1.2;
+export const RAIL_PINCH_RADIUS = 0.95;
 /**
  * Londres, couronnement : trois théières géantes versent à tour de rôle un filet de thé sur la gauche de la route (fonction
  * pure du temps de course). Période (s) ; annonce : la théière se penche et siffle (s) ; versement (s) ; séchage (s).

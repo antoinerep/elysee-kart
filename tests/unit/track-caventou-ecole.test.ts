@@ -165,7 +165,7 @@ describe('Caventou, sortie d’école — circuit', { timeout: 120_000 }, () => 
     expect(track.length).toBe(normal.length);
     for (const key of ['ramps', 'itemBoxes', 'gridSlots', 'checkpoints', 'shortcuts', 'spawn', 'roadHalfWidth', 'wallHalfWidth'] as const) expect(JSON.stringify(track[key]), key).toBe(JSON.stringify(normal[key]));
     expect(track.movingObstacles ?? []).toEqual(normal.movingObstacles ?? []);
-    expect(track.setRoadHazards).toBeUndefined();
+    expect(typeof track.setRoadHazards).toBe(typeof normal.setRoadHazards); // chantier de la voie ferrée, commun aux deux
     for (let s = 0; s < 1; s += 0.004) for (const lat of [-6, 0, 6]) {
       const p = track.centerline.getPointAt(s);
       const t = track.centerline.getTangentAt(s);
