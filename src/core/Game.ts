@@ -71,6 +71,7 @@ import { StatsBook } from '../stats/Stats';
 import { RaceStats } from '../stats/RaceStats';
 import { formatTime } from './LapTimer';
 import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MIN, FLUID_FX_FAR } from '../render/Quality';
+import { applySkyLight } from '../render/atmosphere';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState, drawEvery, HOST_FPS, LOBBY_REST_S } from './framePlan';
@@ -514,6 +515,11 @@ export class Game {
         this.fluidDecor?.setTier(tier);
         if (this.track) this.applyFog();
         if (tier < 2) for (const m of this.models) m.setLod(0);
+      },
+      onFinish: (on) => {
+        this.finish = on;
+        this.kartBatch?.setContact(on);
+        if (this.track) applySkyLight(this.trackId, this.track.environment, on, this.hemi);
       },
       onShadowPass: (on) => this.shadowPause.set(!on),
     });
@@ -1221,6 +1227,9 @@ export class Game {
     }
   }
 
+  /** Finitions du rendu (`Quality.finish`). */
+  private finish = false;
+
   private applyEnvironment(): void {
     const env = this.track.environment ?? { skyColor: 0x9fd4ff, fogColor: 0xbfe3ff, fogNear: 120, fogFar: 520 };
     this.scene.background = new THREE.Color(env.skyColor);
@@ -1230,9 +1239,8 @@ export class Game {
     const l = env.light;
     this.sun.color.setHex(l ? l.sunColor : 0xfff3dc);
     this.sun.intensity = l ? l.sunIntensity : 2.6;
-    this.hemi.color.setHex(l ? l.hemiSky : 0xdff1ff);
     this.hemi.groundColor.setHex(l ? l.hemiGround : 0x5b6b45);
-    this.hemi.intensity = l ? l.hemiIntensity : 1.4;
+    applySkyLight(this.trackId, this.track.environment, this.finish, this.hemi);
   }
 
   private setTrack(id: string): void {
@@ -1377,7 +1385,8 @@ export class Game {
     // Après les karts : le lot recopie leurs matrices une fois à jour.
     this.kartBatch?.dispose();
     const models = this.cast ? [...this.models, ...this.cast.models] : this.models;
-    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags, this.statusIcons);
+    this.kartBatch = new KartBatch(this.scene, models, this.cast ? [...this.tags, ...this.cast.tags] : this.tags, this.statusIcons, true);
+    this.kartBatch.setContact(this.finish);
     this.emptyPools?.release();
     this.emptyPools = new EmptyPools(this.scene, this.track.root);
     this.effectBatch?.dispose();

@@ -301,6 +301,8 @@ export interface QualityControlTargets {
   onFluid?: (tier: FluidTier, fog: number) => void;
   /** Passe d'ombres suspendue (true) ou rendue : `Game` la coupe sans recompiler les matériaux. */
   onShadowPass?: (on: boolean) => void;
+  /** Finitions (ombre de contact, liseré, nuit relevée) affichées ou non. */
+  onFinish?: (on: boolean) => void;
 }
 
 /** Contrôleur de qualité branché sur le renderer du Game (`game.graphics`). */
@@ -401,6 +403,11 @@ export class GraphicsQuality {
   /** Lignes de vitesse : coupées avec les ombres (qualité Basse, économie, appareil à la peine) et en mode Fluide. */
   get speedLines(): boolean {
     return this.shadows && this.fluidTier === 0 && (this.managed || this.externalRatio > 1);
+  }
+
+  /** Finitions (ombre de contact, liseré) : ordinateur seulement ; coupées sur téléphone, en Basse, en économie et en mode Fluide allégé. */
+  get finish(): boolean {
+    return !this.ecoOn && this.preset !== 'low' && this.fluidTier === 0 && this.managed && !this.mobile;
   }
 
   /** Téléphone : préréglages et paliers dédiés. */
@@ -515,6 +522,7 @@ export class GraphicsQuality {
   setManaged(v: boolean): void {
     this.managed = v;
     if (v) this.apply();
+    else this.t.onFinish?.(this.finish);
   }
 
   /** Applique pixelRatio, ombres, particules, LOD (idempotent ; recompile seulement si les ombres basculent). */
@@ -537,6 +545,7 @@ export class GraphicsQuality {
       });
     }
     this.applyShadowMap();
+    this.t.onFinish?.(this.finish);
     particles.densityScale = s.particleScale;
     this.t.onLodScale?.(s.lodScale);
     this.onChange?.();

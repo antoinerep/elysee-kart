@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three';
 import type { CharacterDef } from '../../core/types';
-import { characterMaterial, characterWheelGeometry, makeOutline, PartBuilder, triangleCount } from './builder';
+import { kartMaterial, characterWheelGeometry, makeOutline, PartBuilder, triangleCount } from './builder';
 import { buildDriverBody, NECK_Y, SEAT } from './driver';
 import { buildDriverHead } from './head';
 import { faceSpecFor, FaceRig } from './faces';
@@ -136,7 +136,7 @@ export function clearCharacterGeometryCache(): void {
 }
 
 function mesh(geo: THREE.BufferGeometry, name: string, shadow: boolean, outline: boolean): THREE.Mesh {
-  const m = new THREE.Mesh(geo, characterMaterial());
+  const m = new THREE.Mesh(geo, kartMaterial());
   m.name = name;
   m.castShadow = shadow;
   if (outline) m.add(makeOutline(m));
@@ -200,7 +200,7 @@ export function buildCharacterKart(def: CharacterDef, opts: CharacterKartOptions
     const pivot = new THREE.Group();
     pivot.position.set(x, front ? 0.32 : 0.32 * Math.max(1, rear / 1.25), z);
     chassis.add(pivot);
-    const tire = new THREE.Mesh(wg, characterMaterial());
+    const tire = new THREE.Mesh(wg, kartMaterial());
     tire.name = 'wheel';
     if (!front) tire.scale.set(1.1, rear, rear);
     pivot.add(tire);

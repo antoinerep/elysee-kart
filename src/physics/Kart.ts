@@ -4,7 +4,7 @@
  * Le visuel (KartModel) lit l'état exposé ici.
  */
 import { Vector3 } from 'three';
-import type { Difficulty, GlideCloseReason, GlidePosture, KartControl, KartInput, KartStats, StormThrow, SurfaceType, TeamId, TrackData, TrackStorm, TrickKind } from '../core/types';
+import type { Difficulty, GlideCloseReason, GlidePosture, GroundHit, KartControl, KartInput, KartStats, StormThrow, SurfaceType, TeamId, TrackData, TrackStorm, TrickKind } from '../core/types';
 import { glidePosture, glideSink, glideSpeedMult, glideTurnMult, stepGlidePitch, stepGlideSpeed, stepGlideVertical } from './glide';
 import * as T from './tuning';
 
@@ -308,6 +308,9 @@ export class Kart implements KartControl {
   // ── Visuel ──
   /** Normale lissée sur laquelle le châssis s'aligne. */
   readonly visualUp = new Vector3(0, 1, 0);
+  /** Sol sous le kart au dernier pas (hauteur et normale), pour son ombre de contact ; NaN = vide ou inconnu. */
+  groundBelow = NaN;
+  readonly groundUp = new Vector3(0, 1, 0);
   /** Décalage de lacet visuel du dérapage (rad). */
   driftVisualYaw = 0;
   wheelSpin = 0;
@@ -897,6 +900,7 @@ export class Kart implements KartControl {
     // Hauteur.
     const g = this.track.sampleGround(this.position.x, this.position.z);
     const solid = g !== null && g.height > this.rocketLineY - T.ROCKET_VOID_DROP;
+    this.noteGround(solid ? g : null);
     if (exiting) this.rocketExit = Math.max(1e-6, this.rocketExit - dt);
     const hover = T.ROCKET_HOVER * (exiting ? this.rocketExit / T.ROCKET_EXIT_TIME : 1);
     this.position.y = damp(this.position.y, (g && solid ? g.height : this.rocketLineY) + hover, exiting ? T.ROCKET_LAND_RATE : T.ROCKET_CLIMB_RATE, dt);
@@ -1266,8 +1270,15 @@ export class Kart implements KartControl {
     this.respawnCount++;
   }
 
+  /** Retient le sol trouvé par la physique : l'affichage ne doit pas interroger la piste (repères de recherche, éclaboussures). */
+  private noteGround(g: GroundHit | null): void {
+    this.groundBelow = g ? g.height : NaN;
+    if (g) this.groundUp.copy(g.normal);
+  }
+
   private respawnStep(dt: number): void {
     const g = this.track.sampleGround(this.position.x, this.position.z);
+    this.noteGround(g);
     const groundY = g ? g.height : this.position.y;
     this.respawnTime = Math.max(0, this.respawnTime - dt);
     const k = this.respawnTime / T.RESPAWN_TIME;
@@ -1585,6 +1596,7 @@ export class Kart implements KartControl {
   }
 
   step(dt: number, rawInput: KartInput): void {
+    this.groundBelow = NaN;
     const input = this.effectiveInput(rawInput);
     this.prevPosition.copy(this.position);
     this.prevYaw = this.yaw;
@@ -1815,6 +1827,7 @@ export class Kart implements KartControl {
 
     // ── Vertical / sol ──
     const g = this.track.sampleGround(this.position.x, this.position.z);
+    this.noteGround(g);
     if (this.grounded) {
       const wasRamp = this.onSurface === 'ramp';
       if (!g) {
@@ -2006,6 +2019,7 @@ export class Kart implements KartControl {
    * calcule pour l'image (volant, angle de drift, roues, pente, figure). Aucun effet sur la course.
    */
   stepRemoteVisual(dt: number): void {
+    this.groundBelow = NaN;
     let dy = this.yaw - this.prevYaw;
     if (dy > Math.PI) dy -= Math.PI * 2;
     else if (dy < -Math.PI) dy += Math.PI * 2;
