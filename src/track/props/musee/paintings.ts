@@ -3,6 +3,7 @@
  * dans un seul atlas de 2048 × 1024. Cellules de 256 px à gauche, l'immense banquet et les écriteaux à droite.
  */
 import * as THREE from 'three';
+import { sharedTexture } from '../../../core/trackMemory';
 import { MU, V, frame, type Room } from './kit';
 
 const W = 2048;
@@ -318,10 +319,8 @@ function banquet(g: Ctx): void {
   }
 }
 
-let texture: THREE.CanvasTexture | null = null;
-function atlas(): THREE.CanvasTexture | null {
+function drawPaintings(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
-  if (texture) return texture;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -356,12 +355,9 @@ function atlas(): THREE.CanvasTexture | null {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  t.addEventListener('dispose', () => {
-    if (texture === t) texture = null;
-  });
-  texture = t;
   return t;
 }
+const atlas = sharedTexture(drawPaintings, (t) => t);
 
 /** Toiles accrochées : un seul maillage par salle, cadres dorés dans la maçonnerie de la salle. */
 export class Hanging {
