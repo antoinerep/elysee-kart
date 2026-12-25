@@ -139,6 +139,7 @@ export default {
   'variant.noel': 'Nuit de Noël',
   'variant.couronnement': 'Couronnement',
   'variant.ecole': 'Sortie d’école',
+  'variant.oldtimer': 'Course d’anciennes',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

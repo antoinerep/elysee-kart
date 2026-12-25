@@ -598,7 +598,10 @@ function street(t: Site): void {
     const [x, z] = ULMEN.at(u, lat);
     if (t.free(x, z, 9.2)) t.cars.push({ x, z, yaw: ULMEN.yaw + (lat < 0 ? Math.PI : 0), color: col, y: 0.09 });
   }
-  van(t, ...ULMEN.at(41.6, -9.9), ULMEN.yaw + Math.PI, 0xa9c9ae);
+  if (t.vintage) {
+    const [x, z] = ULMEN.at(41.6, -9.9);
+    t.cars.push({ x, z, yaw: ULMEN.yaw + Math.PI, y: 0.09 });
+  } else van(t, ...ULMEN.at(41.6, -9.9), ULMEN.yaw + Math.PI, 0xa9c9ae);
   for (const [u, lat, y] of [[37.5, 10.8, 1], [79.6, 10.6, 4], [48.6, -10.6, 2], [19.8, -11, 5]] as const) t.person(...ULMEN.at(u, lat), y, 0.09);
   // traînées de feuilles le long des bordures et des clôtures
   for (let i = 0; i < 90; i++) {

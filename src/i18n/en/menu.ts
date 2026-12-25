@@ -141,6 +141,7 @@ export default {
   'variant.noel': 'Christmas Eve',
   'variant.couronnement': 'Coronation Day',
   'variant.ecole': 'School’s out',
+  'variant.oldtimer': 'Classic car race',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

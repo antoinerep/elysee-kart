@@ -5,12 +5,15 @@
  * pavé et son pavillon, allée du bois, tour du planétarium, marches du bassin (saut), grand axe aller et retour, bois,
  * Ulmenstraße. RACCOURCI : le sentier du bois, qui coupe le virage de la pataugeoire.
  *
+ * Variante `oldtimer` (DESIGN §7.0.0 octies) : « Course d'anciennes », `props/stadtpark/oldtimer*.ts`. Tracé, sol et
+ * éléments de jeu identiques ; seul le décor change.
+ *
  * Plan : © contributeurs OpenStreetMap (ODbL), parc raccourci d'environ moitié (props/stadtpark/layout.ts).
  */
 import * as THREE from 'three';
 import type { TrackCreateOptions, TrackData } from '../../core/types';
 import { cityMeta } from '../cityMeta';
-import { buildTrack, mulberry32 } from '../TrackBuilder';
+import { buildTrack, mulberry32, type BuiltTrack } from '../TrackBuilder';
 import { buildShortcutHints, carveWalls, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 import { Crowd } from '../props/common/crowd';
 import { lightenMeshes } from '../props/common/compact';
@@ -20,6 +23,7 @@ import { instances, lamp, parkedCar, signpostTracts, type Spot } from '../props/
 import { CONTROL_POINTS, LANE_HALF, lanePath, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/stadtpark/layout';
 import { buildSky, HAZE } from '../props/stadtpark/horizon';
 import { buildPark, ground } from '../props/stadtpark/park';
+import { addOldtimer, OLDTIMER_LIGHT, type OldtimerInfo } from '../props/stadtpark/oldtimer';
 import { buildPlanetarium } from '../props/stadtpark/planetarium';
 import { beech, bench, blobMesh, shrub, woodTree } from '../props/stadtpark/props';
 import { Site } from '../props/stadtpark/site';
@@ -50,9 +54,13 @@ function bake(mass: Mass, geo: THREE.BufferGeometry, spots: readonly Spot[]): vo
   geo.dispose();
 }
 
-export function createTrack(_opts?: TrackCreateOptions): TrackData {
-  const track = buildTrack({
-    name: 'Stadtpark — Tour du planétarium',
+/** Stadtpark ; `oldtimer` : ce que la variante a posé (tests). */
+export type StadtparkTrack = BuiltTrack & { oldtimer?: OldtimerInfo };
+
+export function createTrack(opts?: TrackCreateOptions): TrackData {
+  const fete = opts?.variant === 'oldtimer';
+  const track: StadtparkTrack = buildTrack({
+    name: fete ? 'Stadtpark — Course d’anciennes' : 'Stadtpark — Tour du planétarium',
     controlPoints: CONTROL_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -63,11 +71,11 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
     ramps: STADTPARK_RAMPS.map((r) => ({ ...r })),
     boostPads: STADTPARK_PADS.map((p) => ({ ...p, length: 8, halfWidth: 2 })),
     itemBoxRows: STADTPARK_ITEM_ROWS.map((r) => ({ ...r })),
-    environment: { skyColor: 0xc3cfd8, fogColor: HAZE, fogNear: 170, fogFar: 620, light: { sunColor: 0xfdf3e2, sunIntensity: 2.25, hemiSky: 0xdce7ef, hemiGround: 0x6d6a55, hemiIntensity: 1.6 } },
+    environment: { skyColor: 0xc3cfd8, fogColor: HAZE, fogNear: 170, fogFar: 620, light: fete ? OLDTIMER_LIGHT : { sunColor: 0xfdf3e2, sunIntensity: 2.25, hemiSky: 0xdce7ef, hemiGround: 0x6d6a55, hemiIntensity: 1.6 } },
     palette: { rampA: 0xd9cdb0, rampB: 0xc2b290, rampSide: 0x857a66 },
   });
 
-  const site = new Site(track.spline, mulberry32(22299));
+  const site = new Site(track.spline, mulberry32(22299), fete);
   ground(site, track);
   buildStreets(site);
   buildPark(site);
@@ -102,12 +110,15 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   put('shrubs', shrub(), site.shrubs, false);
   const blobs = blobMesh(site.blobs);
   track.decor.add(blobs);
-  put('cars', parkedCar(), site.cars);
-  const crowd = new Crowd(mulberry32(35));
-  site.people.forEach((p) => crowd.add(p.x, p.y, p.z, p.yaw, 'idle'));
-  const people = crowd.build('passants:stadtpark');
-  track.decor.add(people.mesh);
-  track.addUpdater((_dt, time) => people.update(time));
+  if (!fete) {
+    // la course d'anciennes a ses propres voitures et son public
+    put('cars', parkedCar(), site.cars);
+    const crowd = new Crowd(mulberry32(35));
+    site.people.forEach((p) => crowd.add(p.x, p.y, p.z, p.yaw, 'idle'));
+    const people = crowd.build('passants:stadtpark');
+    track.decor.add(people.mesh);
+    track.addUpdater((_dt, time) => people.update(time));
+  }
 
   // Raccourci : sentier du bois
   const path = lanePath().map(([x, z]) => new THREE.Vector3(x, 0, z));
@@ -127,5 +138,9 @@ export function createTrack(_opts?: TrackCreateOptions): TrackData {
   splitInstances(wood, 260);
   splitInstances(blobs, 420);
   lightenMeshes(track.root, { structures: 40, terrain: 40, 'stadtpark:masonry': 34, 'stadtpark:paint': Infinity }, ['terrain', 'structures', 'stadtpark:masonry']);
+  if (fete) {
+    track.variant = 'oldtimer';
+    track.oldtimer = addOldtimer(track, site);
+  }
   return track;
 }

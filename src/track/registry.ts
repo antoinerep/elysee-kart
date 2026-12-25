@@ -33,6 +33,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   couronnement: 'Couronnement',
   ecole: 'Sortie d’école',
   noel: 'Nuit de Noël',
+  oldtimer: 'Course d\u2019anciennes',
 };
 
 export interface TrackEntry {

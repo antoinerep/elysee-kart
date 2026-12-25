@@ -726,9 +726,10 @@ export const COIN_VOID_MARGIN = 1.5;
  * v23 : Révolution (état « cage annoncée », événement `cage` à 2) ; un invité plus ancien ne verrait ni l'objet ni l'annonce.
  * v24 : variante « Couronnement » de Londres ; un invité plus ancien ne connaît pas ce circuit et ne glisserait pas dans le thé.
  * v25 : circuit « Stadtpark » de Hambourg et façades de Caventou ; un invité plus ancien ne connaît pas ce circuit.
+ * v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » du Stadtpark ; un invité plus ancien ne les connaît pas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 25;
+export const NET_PROTOCOL_VERSION = 26;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

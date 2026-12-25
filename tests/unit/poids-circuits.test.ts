@@ -40,6 +40,8 @@ const EXCEPTIONS: Readonly<Record<string, Partial<Limits>>> = {
   'monistrol:conscrits': { triangles: 210_000, textures: 21.5 },
   // sortie d'école : enfants, parents, barrières en crayons et fanions en plus des quatre rues : 177 k
   'caventou:ecole': { triangles: 200_000 },
+  // course d'anciennes : public, bottes de paille et vieilles voitures sur un parc déjà boisé (159 k sans fête) : 189 k
+  'stadtpark:oldtimer': { triangles: 210_000 },
   // Fête des Lumières : second atlas de façades, fenêtres allumées : 28 Mo de textures
   'lyon:night': { textures: 31.5 },
   // fête du port : atlas des manèges et des enseignes en plus de la ville : 23,8 Mo de textures

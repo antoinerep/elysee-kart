@@ -30,8 +30,8 @@ export const POSE = {
 } as const;
 export type Pose = keyof typeof POSE;
 
-/** Équipement ajouté à la silhouette : casque + bouclier (CRS), chapeau + écharpe + cocarde (conscrit) ou objet tenu en main droite (archet, baguette, sandwich). */
-export type Gear = 'none' | 'crs' | 'stick' | 'conscrit';
+/** Équipement ajouté à la silhouette : casque + bouclier (CRS), chapeau + écharpe + cocarde (conscrit), casquette + lunettes d'aviateur + foulard (oldtimer ; la casquette prend la teinte des cheveux) ou objet tenu en main droite (archet, baguette, sandwich). */
+export type Gear = 'none' | 'crs' | 'stick' | 'conscrit' | 'oldtimer';
 
 export interface FigureLook {
   cloth: number;
@@ -123,7 +123,26 @@ function figureGeometry(gear: Gear, lod: boolean): THREE.BufferGeometry {
   for (const s of [-1, 1]) quad([s * 0.07 - 0.025, 1.6, 0.172], [s * 0.07 + 0.025, 1.6, 0.172], [s * 0.07 + 0.025, 1.68, 0.172], [s * 0.07 - 0.025, 1.68, 0.172]);
   paint(0x8c2f2f);
   quad([-0.03, 1.5, 0.17], [0.03, 1.5, 0.17], [0.07, 1.545, 0.176], [-0.07, 1.545, 0.176]);
-  if (gear !== 'crs') {
+  if (gear === 'oldtimer') {
+    // nuque, casquette plate à visière, lunettes relevées, foulard noué
+    paint(0x3a2518);
+    rings(0, 5, [[1.56, 0.17, 0.15, -0.05], [1.76, 0.2, 0.19, -0.02]], false);
+    c.setRGB(1, 1, 1);
+    P = [HAIR_C, 0, 0, 0];
+    rings(0, 6, [[1.74, 0.23, 0.22, -0.01], [1.82, 0.28, 0.28, -0.01], [1.9, 0.17, 0.17, -0.03]], true);
+    quad([-0.17, 1.745, 0.17], [0.17, 1.745, 0.17], [0.13, 1.725, 0.36], [-0.13, 1.725, 0.36]);
+    quad([-0.13, 1.725, 0.36], [0.13, 1.725, 0.36], [0.17, 1.785, 0.19], [-0.17, 1.785, 0.19]);
+    P = [OWN, 0, 0, 0];
+    for (const x of [-0.085, 0.085]) {
+      paint(0xc9a24a);
+      quad([x - 0.08, 1.75, 0.285], [x + 0.08, 1.75, 0.285], [x + 0.08, 1.87, 0.275], [x - 0.08, 1.87, 0.275]);
+      paint(0xbfe3ee);
+      quad([x - 0.055, 1.77, 0.292], [x + 0.055, 1.77, 0.292], [x + 0.055, 1.85, 0.285], [x - 0.055, 1.85, 0.285]);
+    }
+    paint(0xfdf3da);
+    rings(0, 5, [[1.4, 0.2, 0.18, 0], [1.5, 0.16, 0.16, 0.01]], false);
+    quad([0.02, 1.12, 0.2], [0.14, 1.1, 0.2], [0.13, 1.44, 0.17], [0.03, 1.44, 0.17]);
+  } else if (gear !== 'crs') {
     c.setRGB(1, 1, 1);
     P = [HAIR_C, 0, 0, 0];
     rings(0, 6, [[1.6, 0.2, 0.17, -0.05], [1.74, 0.215, 0.2, -0.015], [1.86, 0.13, 0.13, -0.02]], true);
@@ -207,6 +226,15 @@ function figureGeometry(gear: Gear, lod: boolean): THREE.BufferGeometry {
         P = [OWN, 0, 0, 0];
         rings(0, 4, [[1.76, 0.4, 0.4, -0.01], [2.02, 0.22, 0.22, -0.01]], true);
         c.setRGB(1, 1, 1);
+        return;
+      }
+      if (gear === 'oldtimer') {
+        paint(0xfdf3da);
+        P = [OWN, 0, 0, 0];
+        rings(0, 3, [[1.36, 0.27, 0.25, 0], [1.5, 0.2, 0.2, 0]], false);
+        c.setRGB(1, 1, 1);
+        P = [HAIR_C, 0, 0, 0];
+        rings(0, 4, [[1.72, 0.3, 0.34, 0.03], [1.9, 0.22, 0.22, -0.02]], true);
         return;
       }
       if (helmet) paint(0x26314f);

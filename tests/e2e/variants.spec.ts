@@ -25,6 +25,7 @@ const SHOTS: Shot[] = [
   { id: 'noel', trackId: 'chambre', variant: 'noel' },
   { id: 'couronnement', trackId: 'londres', variant: 'couronnement' },
   { id: 'ecole', trackId: 'caventou', variant: 'ecole' },
+  { id: 'oldtimer', trackId: 'stadtpark', variant: 'oldtimer' },
 ];
 
 for (const s of SHOTS) {
