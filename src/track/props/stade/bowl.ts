@@ -135,7 +135,7 @@ export function* bowlSteps(site: Site, signs: Signs): Steps<Part[]> {
   }
   parts.push(hall);
   yield;
-  parts.push(climbWalls(site));
+  parts.push(climbWalls(site, signs));
   yield;
   parts.push(tunnels(site, signs));
   yield;
@@ -144,8 +144,9 @@ export function* bowlSteps(site: Site, signs: Signs): Steps<Part[]> {
   return parts;
 }
 
+const CLIMB_SIGNS = ['chaussettes', 'matelas', 'sifflets', 'lacets', 'plier', 'bancs'] as const;
 /** Parois de la montée est, mur du fond de la boîte côté tribune, pignon qui ferme la coursive. */
-function climbWalls(site: Site): Part {
+function climbWalls(site: Site, signs: Signs): Part {
   const p = new Part('montee', 'tribune');
   const sp = site.spline;
   const probe = new THREE.Vector3();
@@ -166,11 +167,18 @@ function climbWalls(site: Site): Part {
   p.wall(LID.x1 + 0.2, -27, LID.x1 + 0.2, LID.z0, PIT_Y - 0.2, 1.4, [90, -50], ST.concreteDeep, ST.concreteDark);
   // lampes en applique tout au long de la montée
   const [q, t, r] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let k = 0;
   for (let s = s0 + 8; s < s1 - 40; s += 11) {
     sp.frameAt(s, q, t, r);
     if (q.y > RING_Y - 3) break;
     const c = q.clone().addScaledVector(r, 10.4).setY(q.y + 3.2);
     p.pane(c, r.clone().negate(), t.clone(), 5, 0.9, ST.lampHot);
+    // un écriteau absurde sous une lampe sur deux
+    if (k % 2 === 0 && k / 2 < CLIMB_SIGNS.length) {
+      const b = q.clone().addScaledVector(r, 9.6);
+      signs.add(CLIMB_SIGNS[k / 2], b.x, q.y + 5.4, b.z, Math.atan2(-r.x, -r.z), 11);
+    }
+    k++;
   }
   return p;
 }

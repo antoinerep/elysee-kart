@@ -36,7 +36,7 @@ interface Lamp {
 const lamps: Lamp[] = [];
 const L = (x: number, y: number, z: number, r: number, i: number, c: number): void => void lamps.push({ x, y, z, r, i, c: new THREE.Color(c) });
 /** Lampadaires du parvis (posés par `outside.ts`). */
-export const LAMPPOSTS: ReadonlyArray<readonly [number, number]> = [[25, 200], [55, 200], [25, 232], [56, 236], [24, 262], [-62, 200], [-14, 214], [-14, 250], [-62, 256], [-32, 290], [-86, 300], [-90, 340], [-62, 386], [-24, 387], [14, 357], [44, 387], [88, 378], [106, 340], [74, 340], [70, 306], [98, 298], [44, 318]];
+export const LAMPPOSTS: ReadonlyArray<readonly [number, number]> = [[25, 200], [55, 200], [56, 236], [24, 262], [-62, 200], [-14, 214], [-14, 250], [-62, 256], [-32, 290], [-86, 300], [-90, 340], [-62, 386], [-24, 387], [14, 357], [44, 387], [88, 378], [106, 340], [74, 340], [70, 306], [98, 298], [44, 318]];
 for (const [x, z] of LAMPPOSTS) L(x, 4, z, 15, 0.8, 0xffdca4);
 for (const x of [40, -48]) L(x, 4, 184, 18, 0.7, 0xfff0d0);
 const PARTY = [0xff5fc0, 0x4fd8ff, 0xffa53a, 0x9a6bff];
