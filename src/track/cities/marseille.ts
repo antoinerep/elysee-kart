@@ -16,7 +16,8 @@
  *    de la route) ; **raccourci** : l'escalier qui coupe tout droit (couloir pavé de 7 m, −≈1 s).
  *  - Descente vers le port (pad, navettes), virage à droite sur le Quai des Belges → arrivée.
  *
- * Variantes : `createTrack(opts)` ; le miroir est appliqué par le registre (`variants/mirror.ts`).
+ * Variantes : `createTrack(opts)` ; `sardine` : « La sardine a bouché le port » (décor seul, `props/marseille/sardine.ts`) ;
+ * le miroir est appliqué par le registre (`variants/mirror.ts`).
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -42,6 +43,7 @@ import { splitIntoSectors } from '../props/common/sectors';
 import { weldStrips } from '../props/common/simplify';
 import { buildMarseilleTerrain, groundKind, trackLocator, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
+import { addSardine, type SardineInfo } from '../props/marseille/sardine';
 
 export const meta = cityMeta('marseille');
 
@@ -117,6 +119,8 @@ export interface MarseilleFeatures {
 
 export interface MarseilleTrack extends BuiltTrack {
   features: MarseilleFeatures;
+  /** Variante « La sardine a bouché le port » : personnages et objets animés. */
+  sardine?: SardineInfo;
 }
 
 const _v = new THREE.Vector3();
@@ -130,13 +134,12 @@ function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
   for (let i = pos.count - count * 8 * 6; i < pos.count; i++) pos.setY(i, pos.getY(i) + dy);
 }
 
-/** Aucune variante spéciale : le registre applique le miroir générique. */
+/** `sardine` : même circuit, autre décor du port. Le registre applique le miroir générique. */
 export function createTrack(opts: TrackCreateOptions = {}): MarseilleTrack {
-  void opts;
-  return createMarseilleTrack();
+  return createMarseilleTrack(opts.variant === 'sardine');
 }
 
-export function createMarseilleTrack(): MarseilleTrack {
+export function createMarseilleTrack(sardine = false): MarseilleTrack {
   const R = ROAD_HALF_WIDTH;
   const W = WALL_HALF_WIDTH;
   const pre = new TrackSpline(MARSEILLE_POINTS, R, W, SAMPLES, EMBANKMENT_WIDTH, BUILDER_GROUND_Y);
@@ -161,7 +164,7 @@ export function createMarseilleTrack(): MarseilleTrack {
   const smallRampT = tAt(SMALL_RAMP_FOOT[0], SMALL_RAMP_FOOT[1]);
 
   const track = buildTrack({
-    name: 'Marseille — Corniche de la Bonne Mère',
+    name: sardine ? 'Marseille — La sardine a bouché le port' : 'Marseille — Corniche de la Bonne Mère',
     controlPoints: MARSEILLE_POINTS,
     bank: { flat: [[auffes[0] / Lp, auffes[1] / Lp], [passe[0] / Lp, passe[1] / Lp]] },
     roadHalfWidth: R,
@@ -268,7 +271,7 @@ export function createMarseilleTrack(): MarseilleTrack {
   water.receiveShadow = false; // grande surface à l’écran, ombres (± 38 m) imperceptibles
 
   // ------------------------------------------------------------------ Décor
-  const decor = buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs });
+  const decor = buildMarseilleDecor({ track, terrain, auffes, passe, flightRampS: rampT * L, stairs, sardine });
   track.decor.add(water, decor.statics, ...decor.meshes);
 
   // ------------------------------------------------------------------ Couloir physique du raccourci
@@ -317,6 +320,10 @@ export function createMarseilleTrack(): MarseilleTrack {
   });
   installShortcutHints(track, [hints]);
   finishMeshes(track, terrain, decor);
+  if (decor.sardine) {
+    track.variant = 'sardine';
+    track.sardine = addSardine(track, decor.sardine);
+  }
 
   let minY = Infinity;
   let maxY = -Infinity;

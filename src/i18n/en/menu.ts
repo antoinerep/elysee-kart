@@ -141,6 +141,7 @@ export default {
   'variant.noel': 'Christmas Eve',
   'variant.couronnement': 'Coronation Day',
   'variant.ecole': 'School’s out',
+  'variant.sardine': 'The Giant Sardine',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

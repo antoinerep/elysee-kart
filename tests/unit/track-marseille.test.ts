@@ -59,7 +59,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number; 
 
 describe('circuit de Marseille — Corniche de la Bonne Mère', () => {
   it('meta conforme et circuit inscrit au registre', () => {
-    expect(meta).toEqual({ id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7' });
+    expect(meta).toEqual({ id: 'marseille', name: 'Corniche de la Bonne Mère', city: 'Marseille', country: 'FR', milestone: 'M7', variants: ['sardine'] });
     expect(getTrackEntry('marseille')?.create).toBeTruthy();
   });
 

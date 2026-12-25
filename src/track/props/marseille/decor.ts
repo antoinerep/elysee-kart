@@ -27,6 +27,7 @@ import {
 import { MRS, marseilleMaterial, placeY, triCountOf, whiteVertexColors } from './kit';
 import { AUFFES, CHANNEL, CITY_Y, MARSEILLE, PORT, SEA_Y, coastX } from './layout';
 import { calanques, chateauIf, fortSaintJean, frioul, laMajor, mucem, notreDameDeLaGarde, ombriere, reformes, saintNicolas } from './monuments';
+import { cleared, stageSardine, type SardineStage } from './sardine';
 import type { MarseilleTerrain, StairBand } from './terrain';
 import { COLLINE, PANIER_ST, PORT_ST, QUAIS, TOITS, VILLAS, VILLE, type TownStyle } from './town';
 import { MarseilleVille, rect } from './ville';
@@ -40,6 +41,8 @@ export interface MarseilleDecorInput {
   /** Abscisse (m) du pied du tremplin de vol plané. */
   flightRampS: number;
   stairs: StairBand;
+  /** Variante « La sardine a bouché le port ». */
+  sardine?: boolean;
 }
 
 export interface MarseilleDecor {
@@ -47,6 +50,8 @@ export interface MarseilleDecor {
   /** Décor fixe à fusionner avec les murs de piste (même matériau). */
   statics: THREE.Mesh;
   ville: MarseilleVille;
+  /** Places du spectacle, variante « sardine » seulement. */
+  sardine?: SardineStage;
   ferry: THREE.Mesh;
   /** Trajet du ferry-boat (traversée nord-sud du Vieux-Port). */
   ferryPath: { x: number; zMin: number; zMax: number };
@@ -357,6 +362,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   bridge(input.passe, 2, false);
 
   // ------------------------------------------------------------------ Vallon des Auffes : cabanons, sous le niveau de la route
+  let cabane: (x: number, z: number, yaw: number) => void;
   {
     const cols = [0xf2c98e, 0xf0b9a2, 0xf8f1e2, 0x9cc7d8, 0xf5d47c, 0xffffff];
     let i = 0;
@@ -369,6 +375,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
       k.gable(m, 0, 4.2, 0, 5.7, 1.3, 6.2, MRS.terracotta, Math.PI / 2);
       ville.solid.markDisk(x, z, 3.6);
     };
+    cabane = cabanon;
     for (let x = AUFFES.x1 + 5; x < AUFFES.x1 + 24; x += 6.1) { // hors du couloir de vol (28 m), même pour un kart qui tombe
 
       cabanon(x, AUFFES.z0 - 4.6, 0);
@@ -470,7 +477,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
       ledge(k, m, s * 0.95 - 0.22, s * 0.95 + 0.22, 0, 0.45, -0.22, 0.22, 0x3a77a8);
       ledge(k, m, s * 1.16 - 0.04, s * 1.16 + 0.04, 0.45, 0.95, -0.22, 0.22, 0x3a77a8);
     }
-    for (const [a, b] of [[-0.2, 0.1], [0.18, -0.12]] as const) k.box(a, 0.77, b, 0.12, 0.2, 0.12, MRS.pastis, 0, m);
+    for (const [a, b] of [[-0.2, 0.1], [0.18, -0.12]] as const) k.box(a, 0.77, b, 0.12, 0.2, 0.12, input.sardine ? 0x9fe0a8 : MRS.pastis, 0, m); // sirop de menthe pour la sardine
     k.box(0, 0, 0, 0.07, 2.5, 0.07, MRS.white, 0, m);
     k.prim('cone8', 0, 2.75, 0, 1.75, 0.6, 1.75, parasol, 0, m);
     if (rand() < 0.75) ville.crowds[zone].add(x + (rand() < 0.5 ? 1.5 : -1.5), y, z + 0.6, rand() * 6.28, 'idle');
@@ -552,8 +559,8 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     ville.solid.markPolygon(rect(nx - 4, nz - 4, nx + 4, nz));
     for (const [x, z] of [[-60.4, -155], [-62, -154.4], [-67.4, -155.2], [-289, -153.6], [-293, -153.4]] as const) ville.person('panier', x, z, Math.PI + (rand() - 0.5), 'idle');
   }
-  // Gag : la sardine qui a bouché le port (posée en travers de la passe)
-  {
+  // Gag : la sardine qui a bouché le port (posée en travers de la passe) ; la variante en a une vraie, bien plus grande
+  if (!input.sardine) {
     const fx = -236;
     const fz = (CHANNEL.z0 + CHANNEL.z1) / 2;
     const segs = [4.6, 6.6, 7.4, 7.0, 5.8, 4.0, 2.4];
@@ -697,6 +704,14 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
   ferry.castShadow = true;
   ferry.position.set(ferryX, SEA_Y + 0.4, PORT.z1 - 19.5);
 
+  // ------------------------------------------------------------------ Variante « La sardine a bouché le port »
+  let sardine: SardineStage | undefined;
+  if (input.sardine) {
+    sardine = stageSardine(k, ville, [terrain.ground, (track.root.getObjectByName('terrain') as THREE.Mesh).geometry], W, cabane);
+    boats.splice(0, boats.length, ...boats.filter((b) => !cleared(b.x, b.z)));
+    for (const b of sardine.pointus) pointu(b.x, b.z, b.yaw, b.color);
+  }
+
   // ------------------------------------------------------------------ Assemblage
   const propsGeo = k.build();
   dropUndersides(propsGeo, () => CITY_Y, 0.4);
@@ -743,6 +758,7 @@ export function buildMarseilleDecor(input: MarseilleDecorInput): MarseilleDecor 
     meshes,
     statics,
     ville,
+    sardine,
     ferry,
     ferryPath: { x: ferryX, zMin: PORT.z0 + 9, zMax: PORT.z1 - 19.5 }, // au sud, le talus du quai sort de l'eau dès z ≈ 10
     stats: {
