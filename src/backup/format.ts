@@ -17,6 +17,7 @@ import { GHOSTS_STORAGE_KEY, ghostKey } from '../ghost/GhostStore';
 import { GP_STORAGE_KEY, type GpBest } from '../grandprix/GpStore';
 import { GHOST_MAX_STORED_CHARS } from '../physics/tuning';
 import { RECORDS_STORAGE_KEY, RECORDS_TOP, type RecordEntry, type StorageLike } from '../records/Records';
+import { STATS_STORAGE_KEY, STATS_VERSION, readStats, type StatsData } from '../stats/Stats';
 
 export const BACKUP_FORMAT = 'elysee-kart-sauvegarde';
 export const BACKUP_VERSION = 1;
@@ -108,6 +109,8 @@ export interface BackupData {
   conjugaison: Record<string, ConjScore>;
   names: { p1?: string; p2?: string };
   settings: Record<string, string>;
+  /** « Mon palmarès » ; absent s'il est vide. */
+  stats?: StatsData & { v: number };
   /** Absent du code à copier. */
   ghosts?: Record<string, GhostEntry>;
 }
@@ -273,6 +276,8 @@ function readData(d: Obj, strict: boolean): BackupData {
     if (s === null) refuse();
     else data.settings[k] = s;
   }
+  const stats = d.stats === undefined ? null : readStats(d.stats, refuse);
+  if (stats) data.stats = { v: STATS_VERSION, ...stats };
   if (d.ghosts !== undefined) data.ghosts = map(d.ghosts, GHOST_KEY, MAX_GHOSTS, cleanGhost);
   return data;
 }
@@ -298,6 +303,7 @@ export function collectBackup(storage: StorageLike, withGhosts: boolean): Backup
       conjugaison: json(CONJ_STORAGE_KEY).records,
       names: { p1: pick(NAME_KEYS.p1), p2: pick(NAME_KEYS.p2) },
       settings,
+      stats: parseJson(storage.getItem(STATS_STORAGE_KEY)),
       ghosts: withGhosts ? (json(GHOSTS_STORAGE_KEY).ghosts ?? {}) : undefined,
     },
     false,
@@ -319,7 +325,7 @@ export function backupToText(data: BackupData, now = Date.now()): string {
 }
 
 function isEmpty(d: BackupData): boolean {
-  return [d.records, d.cups.best, d.cups.completed, d.drivers, d.conjugaison, d.names, d.settings, d.ghosts ?? {}].every((x) => Object.keys(x).length === 0);
+  return [d.records, d.cups.best, d.cups.completed, d.drivers, d.conjugaison, d.names, d.settings, d.stats ?? {}, d.ghosts ?? {}].every((x) => Object.keys(x).length === 0);
 }
 
 /** Lit une sauvegarde de provenance inconnue. Ne touche jamais au stockage. */

@@ -1,0 +1,28 @@
+import type fr from '../fr/stats';
+
+export default {
+  'opts.stats': 'My stats',
+  'opts.statsHint': 'Your races in numbers',
+  'st.welcome': 'Your stats are still brand new!',
+  'st.welcomeText': 'Finish a race, in any position, and they will start to fill up. Enjoy the ride!',
+  'st.races': '{n#Race|Races} finished',
+  'st.wins': '{n#Win|Wins}',
+  'st.podiums': '{n#Podium|Podiums}',
+  'st.streak': 'Best winning streak',
+  'st.driver': 'Favourite driver',
+  'st.track': 'Favourite track',
+  'st.times': '{n} {n#race|races}',
+  'st.coins': '{n#Coin|Coins} collected',
+  'st.tricks': '{n#Trick|Tricks} landed',
+  'st.falls': '{n#Fall|Falls}',
+  'st.glide': 'Longest glide',
+  'st.seconds': '{s} s',
+  'st.tracks': 'Tracks tried',
+  'st.parties': 'Special editions tried',
+  'st.of': '{n} of {max}',
+  'st.tried': 'tried',
+  'st.notYet': 'not yet',
+  'st.kept': 'Kept on this device. Nothing is sent.',
+  'st.reset': 'Reset',
+  'st.confirm': 'Clear all your stats? This cannot be undone. Your records are kept.',
+} satisfies Record<keyof typeof fr, string>;

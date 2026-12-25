@@ -14,6 +14,7 @@ import net from './fr/net';
 import options from './fr/options';
 import powers from './fr/powers';
 import settings from './fr/settings';
+import stats from './fr/stats';
 import workshop from './fr/workshop';
 
 export const fr = {
@@ -30,5 +31,6 @@ export const fr = {
   ...options,
   ...powers,
   ...settings,
+  ...stats,
   ...workshop,
 } as const;

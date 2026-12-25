@@ -71,6 +71,7 @@ export const OPTIONS_ENTRIES = {
   a11y: { label: t('title.a11y'), hint: t('opts.a11yHint'), icon: '♿' },
   powers: { label: t('title.powers'), hint: t('opts.powersHint'), icon: '⚡' },
   records: { label: t('title.records'), hint: t('opts.recordsHint'), icon: '🥇' },
+  stats: { label: t('opts.stats'), hint: t('opts.statsHint'), icon: '📊' },
   backup: { label: t('opts.backup'), hint: t('opts.backupHint'), icon: '💾' },
   cookies: { label: t('title.cookies'), hint: t('opts.cookiesHint'), icon: '🍪' },
   lang: { label: t('lang.title'), hint: LANG_NAMES[getLang()], icon: '🌐' },

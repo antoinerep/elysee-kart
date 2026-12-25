@@ -12,6 +12,7 @@ import net from './de/net';
 import options from './de/options';
 import powers from './de/powers';
 import settings from './de/settings';
+import stats from './de/stats';
 import workshop from './de/workshop';
 
 export const de: Messages = {
@@ -28,5 +29,6 @@ export const de: Messages = {
   ...options,
   ...powers,
   ...settings,
+  ...stats,
   ...workshop,
 };

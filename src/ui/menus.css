@@ -162,7 +162,8 @@
 .overlay.hub-party .hub-card { --per-row: 2; }
 html.mk-mobile .overlay.hub-party .hub-card { --per-row: 3; }
 html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux : ordinateur seulement */
-.overlay.hub-options .hub-card { --per-row: 3; } /* neuf cartes au plus : 3 + 3 + 3 */
+.overlay.hub-options .hub-card { --per-row: 5; } /* dix cartes au plus : 5 + 5 */
+@media (max-width: 1000px) { .overlay.hub-options .hub-card { --per-row: 4; } } /* 4 + 4 + 2 */
 .overlay.hub-settings .hub-card { --per-row: 4; }
 .overlay:is(.hub-options, .hub-settings) .hub-card { min-height: clamp(76px, 19dvh, 140px); font-size: clamp(14px, 2.9dvh, 21px); }
 .hub-card i { font: normal 1.5em/1.1 system-ui, sans-serif; text-shadow: none; }
@@ -192,7 +193,7 @@ html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux :
   .overlay.title .title-tuto { padding: 4px 8px 5px; font-size: 12px; }
   .overlay.hub .hub-card { font-size: 16px; gap: 1px; }
   .overlay:is(.hub-options, .hub-settings) .hub-card { font-size: 15px; }
-  html.mk-mobile .overlay:is(.hub-options, .hub-settings) .hub-card { --per-row: 3; } /* six cartes : pas de « Commandes » au doigt */
+  html.mk-mobile .overlay.hub-settings .hub-card { --per-row: 3; }
   .hub-card i { font-size: 1.3em; }
   .hub-tip { display: none; }
   /* Réglages sur deux colonnes, pour tenir sans défiler. */
@@ -365,7 +366,7 @@ html.mk-mobile .char-keys { display: none; }
 .mute-corner.hidden, .gear-corner.hidden { display: none; }
 .gear-corner { right: calc(max(8px, env(safe-area-inset-right, 0px)) + 108px); }
 
-/* Très petit téléphone : sept cartes dans « Options », sans la ligne d'explication. */
+/* Très petit téléphone : « Options » sans les lignes d'explication. */
 @media (max-height: 350px) {
   .overlay:is(.hub-options, .hub-settings) .hub-card small { display: none; }
 }

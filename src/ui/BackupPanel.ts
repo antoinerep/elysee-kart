@@ -210,7 +210,7 @@ export class BackupPanel {
     const s = openStorage();
     if (!s) return this.say(t('bk.noStorage'), 'error'), null;
     const d = collectBackup(s, withGhosts);
-    const progress = [d.records, d.cups.best, d.cups.completed, d.drivers, d.conjugaison, d.names, d.ghosts ?? {}, d.settings];
+    const progress = [d.records, d.cups.best, d.cups.completed, d.drivers, d.conjugaison, d.names, d.stats ?? {}, d.ghosts ?? {}, d.settings];
     if (progress.every((x) => Object.keys(x).length === 0)) return this.say(t('bk.nothing')), null;
     return d;
   }
@@ -293,7 +293,7 @@ export class BackupPanel {
     const s = openStorage();
     if (!this.pending || !s) return;
     const plan = planMerge(s, this.pending, this.withSettings);
-    const { records, cups, drivers, ghosts, hasSettings } = plan.summary;
+    const { records, cups, drivers, ghosts, stats, hasSettings } = plan.summary;
     this.previewList.replaceChildren();
     const line = (what: string, detail: string): void => {
       const li = el('li', '', this.previewList);
@@ -310,6 +310,7 @@ export class BackupPanel {
       if (drivers.noRoom > 0) parts.push(t('bk.noRoom', { n: drivers.noRoom, max: CUSTOM_MAX_DRIVERS }));
       line(t('bk.drivers', { n: drivers.total }), parts.join(' · ') || t('bk.known'));
     }
+    if (stats.total > 0) line(OPTIONS_ENTRIES.stats.label, t(stats.better > 0 ? 'bk.statsMore' : 'bk.same'));
     count(ghosts, t('bk.ghosts', { n: ghosts.total }));
     if (plan.writes.size === 0 && !plan.ghosts) el('li', '', this.previewList, t('bk.nothingNew'));
     this.settingsBox.classList.toggle('hidden', !hasSettings);
