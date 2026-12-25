@@ -59,7 +59,7 @@ function trumpSwoop(b: PartBuilder): void {
   const shape = FACE_SPECS.trump.shape;
   const lock = (x: number, y: number, z: number, lift: number, r: number, color: number, rot: readonly [number, number, number], size: readonly [number, number, number]): void => {
     const p = headPoint(shape, x, y, z, new THREE.Vector3(), lift);
-    b.add(new THREE.SphereGeometry(r, 10, 6), color, p.x, p.y, p.z, ...rot, ...size);
+    b.add(new THREE.SphereGeometry(r, 8, 6), color, p.x, p.y, p.z, ...rot, ...size);
   };
   lock(0.05, 0.78, 0.55, 0.1, 0.16, 0xf2cf6a, [-0.5, 0, -0.35], [1.9, 0.5, 1.1]);
   lock(0.55, 0.65, 0.35, 0.08, 0.12, 0xe6be5a, [-0.3, 0.4, -0.2], [1.3, 0.55, 1.2]);

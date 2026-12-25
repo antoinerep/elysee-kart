@@ -6,6 +6,8 @@
  * `OfflineAudioContext.suspend()` toutes les 50 ms (comme une boucle de rendu à 20 FPS).
  *
  * Usage : node scripts/render-music.mjs [secondes=20] [id…]   (`<id>:finalLap` = dernier tour de ce thème)
+ *         `menu` = la musique du menu active ; `menu:cafe`, `menu:jardin` = l'une ou l'autre proposition ;
+ *         `menu:jardin:harp` = un seul instrument (contrôle du mixage).
  * Dossier de sortie : variable d'environnement OUT_DIR (défaut docs/audio/) ; FINAL_AT : seconde de la bascule (défaut 8).
  * Serveur Vite temporaire sur un port libre (≠ 4173/4180/4182/4183), arrêté à la fin.
  */
@@ -39,10 +41,12 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>render</title>
 <script type="module">
 import { Music } from '/@fs${ROOT}/src/audio/Music.ts';
 import { VoiceBudget, volumeToGain } from '/@fs${ROOT}/src/audio/audioMath.ts';
+import { MENU_PIECES } from '/@fs${ROOT}/src/audio/score/menu.ts';
+import { DESKS } from '/@fs${ROOT}/src/audio/menu/MenuMusic.ts';
 import { JINGLES, jingleSeconds } from '/@fs${ROOT}/src/audio/themes.ts';
 
 /** Rend \`seconds\` s ; \`script(music, t)\` est appelé à chaque tick (50 ms). Renvoie du PCM 16 bits stéréo en base64. */
-async function render(seconds, script) {
+async function render(seconds, script, prepare) {
   const ctx = new OfflineAudioContext(2, Math.ceil(${SR} * seconds), ${SR});
   // Même chaîne de sortie que le jeu : bus musique (70 %) → compresseur → limiteur.
   const lim = ctx.createDynamicsCompressor();
@@ -62,11 +66,12 @@ async function render(seconds, script) {
   }
   const music = new Music(ctx, bus, budgets[0], budgets[1]);
   const TICK = 0.05;
-  let busy = 0, most = 0, ticks = 0; // voix réservées (notes planifiées comprises)
+  let busy = 0, most = 0, ticks = 0, mostMenu = 0; // voix réservées (notes planifiées comprises)
   for (let t = TICK; t < seconds - TICK; t += TICK) {
     const at = Math.round(t * ${SR}) / ${SR};
-    ctx.suspend(at).then(() => { script(music, at); music.update(); busy += budgets[0].active; most = Math.max(most, budgets[0].active); ticks++; ctx.resume(); });
+    ctx.suspend(at).then(() => { script(music, at); music.update(); busy += budgets[0].active; most = Math.max(most, budgets[0].active); mostMenu = Math.max(mostMenu, music.menu.voices); ticks++; ctx.resume(); });
   }
+  if (prepare) await prepare(music);
   script(music, 0);
   music.update();
   const buf = await ctx.startRendering();
@@ -81,10 +86,16 @@ async function render(seconds, script) {
   const bytes = new Uint8Array(pcm.buffer);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return { b64: btoa(bin), peak, dropped, most, mean: busy / Math.max(1, ticks) };
+  return { b64: btoa(bin), peak, dropped, menu: music.menu.cost, most: Math.max(most, mostMenu), mean: busy / Math.max(1, ticks) };
 }
 
-window.renderTheme = (id, seconds) => render(seconds, (m, t) => { if (t === 0) m.play(id); });
+const GAINS = {};
+window.renderTheme = (id, seconds) => {
+  const [base, piece, solo] = id.split(':');
+  if (base !== 'menu') return render(seconds, (m, t) => { if (t === 0) m.play(id); });
+  for (const k in DESKS) { GAINS[k] ??= DESKS[k].gain; DESKS[k].gain = solo && k !== solo ? 0 : GAINS[k]; }
+  return render(seconds, () => {}, async (m) => { if (piece) m.menu.piece = MENU_PIECES[piece]; m.play('menu'); await m.menu.ready; });
+};
 // Dernier tour : 8 s normales puis bascule (saut au refrain, +8 % tempo, +1 demi-ton à la barre suivante).
 window.renderFinalLap = (id, seconds, at = 8) => render(seconds, (m, t) => {
   if (t === 0) m.play(id);
@@ -146,9 +157,9 @@ try {
         : id.endsWith('finalLap')
           ? await page.evaluate(([i, s, a]) => window.renderFinalLap(i, s, a), [id.split(':')[1] ? id.split(':')[0] : 'paris', SECONDS, Number(process.env.FINAL_AT) || 8])
           : await page.evaluate(([i, s]) => window.renderTheme(i, s), [id, SECONDS]);
-    const file = join(OUT, `${id === 'finalLap' ? 'paris-dernier-tour' : id.replace(':finalLap', '-dernier-tour')}.wav`);
+    const file = join(OUT, `${id === 'finalLap' ? 'paris-dernier-tour' : id.replace(':finalLap', '-dernier-tour').replaceAll(':', '-')}.wav`);
     writeFileSync(file, wav(r.b64));
-    console.log(`${file.replace(ROOT + '/', '')}  crête ${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS  notes ignorées (polyphonie) : ${r.dropped}  voix : ${r.mean.toFixed(1)} en moyenne, ${r.most} au plus  (${Date.now() - t0} ms)`);
+    console.log(`${file.replace(ROOT + '/', '')}  crête ${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS  notes ignorées (polyphonie) : ${r.dropped}  voix : ${r.mean.toFixed(1)} en moyenne, ${r.most} au plus${r.menu.bytes ? `  notes du menu : ${Math.round(r.menu.ms)} ms, ${(r.menu.bytes / 1e6).toFixed(1)} Mo` : ''}  (${Date.now() - t0} ms)`);
   }
 } finally {
   await browser?.close();

@@ -38,12 +38,12 @@ const toLane = (x: number, z: number): number => {
 };
 
 describe('Stadtpark — course d’anciennes', { timeout: 120_000 }, () => {
-  it('nommée, au menu, musique du circuit normal', () => {
+  it('nommée, au menu, musique à elle', () => {
     expect(track.variant).toBe('oldtimer');
     expect(track.name).toBe('Stadtpark — Course d’anciennes');
     expect(trackVariants(getTrackEntry('stadtpark')!.meta)).toContain('oldtimer');
     expect(VARIANT_LABELS.oldtimer).toBe('Course d’anciennes');
-    expect(themeForTrack('stadtpark:oldtimer')).toBe(themeForTrack('stadtpark'));
+    expect(themeForTrack('stadtpark:oldtimer')).toBe('oldtimer');
   });
 
   it('tracé, sol, grille, boîtes, tremplin et raccourci inchangés ; aucun obstacle', () => {

@@ -1585,7 +1585,18 @@ Beaucoup de joueurs daltoniens ne connaissent pas leur type. Le panneau Accessib
 | Performance | Images générées une seule fois, à la première ouverture (jamais pendant la course), puis mises en cache |
 | Navigation | ↑↓←→ déplacer, Entrée choisir, Échap revenir |
 - **Jingles** (`src/audio/score/jingles.ts`) : `start` (au vert, transposé dans la tonalité du thème de la ville), `victory` (arrivée 1er), `finish` (arrivée hors 1re place) et `podium` (enchaîné à la coupure du thème si le joueur finit dans le top 3). Le choix du jingle d'arrivée attend un court délai pour que le classement soit stabilisé.
-- Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `menu` et `campaign` (thème générique de repli, dont le circuit de test).
+- Un thème chiptune par ville (`lyon`, `hamburg`, `monistrol`, `lille`, `paris`, `rome`, `berlin`), plus `campaign` (thème générique de repli, dont le circuit de test).
+- **Musique du menu** (`src/audio/menu/`, partitions `src/audio/score/menuCafe.ts` et `menuJardin.ts`) : acoustique, douce, faite pour rester dans le fond (≈ 3,5 dB de moins à l'oreille que l'ancienne fanfare synthpop, mesure pondérée A). Deux compositions originales ; une seule est jouée, choisie par `MENU_CHOICE` dans `src/audio/score/menu.ts`.
+
+| Proposition | Titre | Tempo, mesure, ton | Durée | Couleur |
+|---|---|---|---|---|
+| **A, active** (`cafe`) | « Un allongé, s'il vous plaît » | 88, 4/4 à peine balancé, fa majeur | 2 × 131 s | Café du coin : piano feutré, guitare nylon, contrebasse, balais ; accordéon discret au milieu, puis un soliste presque seul |
+| B, en réserve (`jardin`) | « Les chaises vertes » | 80, 3/4, sol majeur | 2 × 117 s | Jardin public : harpe, cordes pincées, clarinette et flûte qui se répondent, sans batterie |
+
+  - **Son** : cordes pincées en Karplus-Strong (deux polarisations, caisse, bruit de doigt), piano en partiels inharmoniques, vents en harmoniques choisies avec souffle et vibrato tardif, petite pièce de 1,3 s. Ni onde carrée, ni note au-dessus du sol5.
+  - **Jeu humain** : décalages de quelques millisecondes, accents, tempo qui respire sur quatre mesures, accompagnements tirés parmi plusieurs. Deux prises différentes avant de se répéter ; à la seconde, les instruments échangent leurs rôles.
+  - **Coût** : les notes (une hauteur sur deux, 24 kHz mono) sont calculées dans un Worker après le premier geste, puis jouées en temps réel : ≈ 8 Mo, contre 33 Mo pour une seule prise enregistrée en stéréo à 32 kHz. Libérées en course, recalculées au retour. Sans Worker : calcul par tranches ; en cas d'échec : menu silencieux.
+  - Volume **Musique**, coupure et onglet masqué : comme les autres musiques. Après une coupure, elle reprend où elle en était.
 - **« Valse du banquet »** (`banquet`, `src/audio/score/banquet.ts`), propre au Repas présidentiel : composition originale en fa majeur, trois temps à **156 BPM**. Clarinette guindée, verres de cristal, tuba sur le premier temps, guitare sur les deux autres : une réception un peu trop solennelle.
 - **« Le ressort s'emballe »** (`chambre`, `src/audio/score/chambre.ts`), propre à La Chambre : composition originale en ré majeur, 4/4 à **144 BPM**, boucle de 80 s. Une boîte à musique d'abord sage (A), rejointe par le xylophone jouet et le petit tambour (A2) ; au piano d'enfant, on remonte la clé (C) ; puis tout s'emballe (B, D, B2). Le dernier tour saute en B et enchaîne ces trois sections. Timbres propres en sinus filtrés sous 3,5 kHz (`musicbox`, `xylo`, `toypiano`, `roundbass`) et percussions jouets (`kit: 'toy'`).
 - **Musiques des fêtes**, choisies par l'identifiant du circuit, variante comprise (`lille:braderie`…) ; le miroir et la pluie gardent le thème de la ville. Compositions originales.

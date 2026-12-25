@@ -7,9 +7,11 @@
  * - Course : le thème peut être « armé » (attend le feu vert : `go()`, ou GO_TIMEOUT s de repli).
  * - Dernier tour : à la mesure suivante, saut au refrain, tempo × FINAL_LAP_TEMPO (ou celui du thème), transposition +1 demi-ton,
  *   cymbale du refrain sur le premier temps (transition propre, toujours sur une barre de mesure).
+ * - Menu : lecteur à part (`menu/MenuMusic.ts`), instruments acoustiques ; le séquenceur se tait.
  * - Jingles : bus séparé (non coupé par `stop()`), file d'un jingle (le podium attend la fin de l'arrivée).
  */
 import { VoiceBudget } from './audioMath';
+import { MenuMusic } from './menu/MenuMusic';
 import { StepSequencer } from './Sequencer';
 import { drum, playNote, type VoiceTarget } from './synth';
 import {
@@ -65,6 +67,8 @@ export class Music {
   private readonly target: VoiceTarget | null = null;
   private readonly leadTarget: VoiceTarget | null = null;
   private readonly jingleTarget: VoiceTarget | null = null;
+  /** Musique du menu (null en mode silencieux). */
+  readonly menu: MenuMusic | null = null;
   private readonly notes: NoteEvent[] = [];
   private theme: ThemeId | null = null;
   private compiled: CompiledTheme | null = null;
@@ -103,6 +107,7 @@ export class Music {
     this.jingleBus = ctx.createGain();
     this.jingleBus.gain.value = 1;
     this.jingleBus.connect(destination);
+    this.menu = new MenuMusic(ctx, destination);
     this.tremoloLfo = ctx.createOscillator();
     this.tremoloLfo.type = 'sine';
     this.tremoloLfo.frequency.value = 6;
@@ -151,13 +156,21 @@ export class Music {
    * En mode silencieux, mémorise seulement le choix.
    */
   play(id: ThemeId, waitForGo = false): void {
-    if (this.theme === id && (!this.seq || this.seq.running || this.armed)) return;
+    if (this.theme === id && (id === 'menu' || !this.seq || this.seq.running || this.armed)) return;
     this.theme = id;
     this.finalLap = false;
     this.pendingFinal = null;
     this.transpose = 0;
     this.last = false;
     this.pos = 0;
+    if (id === 'menu') {
+      this.compiled = null;
+      this.armed = false;
+      this.hush(FADE);
+      this.menu?.start();
+      return;
+    }
+    this.menu?.stop(FADE);
     const def = THEMES[id];
     this.compiled = compileTheme(def);
     this.armed = waitForGo;
@@ -191,6 +204,12 @@ export class Music {
     this.theme = null;
     this.armed = false;
     this.pendingFinal = null;
+    this.menu?.stop(fade);
+    this.hush(fade);
+  }
+
+  /** Arrête le séquenceur ; les notes déjà planifiées s'éteignent en fondu. */
+  private hush(fade: number): void {
     if (!this.ctx || !this.seq || !this.bus) return;
     this.seq.stop();
     const now = this.ctx.currentTime;
@@ -220,7 +239,7 @@ export class Music {
     this.lastJingle = id;
     const def = JINGLES[id];
     let tr = 0;
-    if (opts.matchTheme && this.theme) {
+    if (opts.matchTheme && this.theme && this.theme !== 'menu') {
       tr = (((THEMES[this.theme].root - def.root) % 12) + 12) % 12;
       if (tr > 5) tr -= 12;
       tr += this.transpose;
@@ -262,7 +281,10 @@ export class Music {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.armed && now - this.armedAt > GO_TIMEOUT) this.go();
-    if (audible) this.seq?.tick(); // au retour du volume, le séquenceur saute les pas manqués
+    if (audible) {
+      this.seq?.tick(); // au retour du volume, le séquenceur saute les pas manqués
+      this.menu?.update();
+    }
     this.tickJingle(now, audible);
   }
 

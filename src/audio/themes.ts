@@ -1,7 +1,7 @@
 /**
  * Bande-son d'Élysée Kart : types, registre et « compilateur » des partitions.
  * Les partitions elles-mêmes (données lisibles) sont dans `src/audio/score/*.ts` :
- * un fichier par ville + le thème principal (menu) + les jingles.
+ * un fichier par ville + les jingles. La musique du menu a son propre lecteur (`menu/MenuMusic.ts`, `score/menu.ts`).
  *
  * ── Notation ──────────────────────────────────────────────────────────────────
  * Mélodie / contre-chant : jetons séparés par des espaces ; un jeton = `meter.unit` pas.
@@ -20,8 +20,7 @@
  * Dernier tour : saut au début de la section `finale` (refrain), tempo +8 %, transposition +1 demi-ton ;
  * un thème peut aller plus loin (`finalLap` : tempo, batterie, écho ou doublure de la mélodie).
  *
- * Toutes les mélodies sont originales, sauf un clin d'œil de quatre mesures à « La Marseillaise »
- * (Rouget de Lisle, 1792, domaine public) en ouverture du thème principal.
+ * Toutes les mélodies sont originales.
  */
 import { degreeToMidi } from './audioMath';
 import { BANQUET } from './score/banquet';
@@ -36,14 +35,16 @@ import { HAMBURG } from './score/hamburg';
 import { JINGLES } from './score/jingles';
 import { LILLE } from './score/lille';
 import { LYON } from './score/lyon';
-import { MENU } from './score/menu';
 import { MONISTROL } from './score/monistrol';
 import { OLDTIMER } from './score/oldtimer';
 export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
 import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
-export type ThemeId = 'menu' | 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'braderie' | 'hafenfest' | 'conscrits' | 'ecole' | 'oldtimer';
+/** Thèmes du séquenceur (courses). */
+export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'braderie' | 'hafenfest' | 'conscrits' | 'ecole' | 'oldtimer';
+/** Tout ce que `playMusic` sait lancer : un thème de course, ou la musique du menu. */
+export type ThemeId = ScoreId | 'menu';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
 
 export type InstrumentId =
@@ -122,7 +123,7 @@ export interface SectionDef {
 }
 
 export interface ThemeDef {
-  id: ThemeId;
+  id: ScoreId;
   title: string;
   /** Ambiance / couleur locale (documentation). */
   mood: string;
@@ -179,8 +180,7 @@ export interface JingleDef {
 }
 
 
-export const THEMES: Readonly<Record<ThemeId, ThemeDef>> = {
-  menu: MENU,
+export const THEMES: Readonly<Record<ScoreId, ThemeDef>> = {
   campaign: CAMPAIGN,
   lyon: LYON,
   hamburg: HAMBURG,
@@ -206,7 +206,7 @@ export function isThemeId(s: string): s is ThemeId {
 }
 
 /** Thème associé à un circuit (id de registre, variante comprise : `lille:braderie` ; nom de ville ou nom de circuit). Défaut : circuit d'essai. */
-export function themeForTrack(idOrName: string | undefined): ThemeId {
+export function themeForTrack(idOrName: string | undefined): ScoreId {
   const s = (idOrName ?? '').toLowerCase();
   for (const fete of ['braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
@@ -305,7 +305,7 @@ function fillVoice(
   }
 }
 
-const _compiled = new Map<ThemeId, CompiledTheme>();
+const _compiled = new Map<ScoreId, CompiledTheme>();
 
 export function compileTheme(def: ThemeDef): CompiledTheme {
   const cached = _compiled.get(def.id);
