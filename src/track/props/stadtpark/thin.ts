@@ -7,8 +7,8 @@ import * as THREE from 'three';
 
 const CHORD = 0.03;
 const MAX_RUN = 12;
-/** Segments du damier de départ (14 quadrilatères au lieu de 9). */
-const CHECKER = { segs: 5, quads: 14 } as const;
+/** Segments du damier de départ (14 quadrilatères au lieu de 9) ; leur nombre dépend du pas de la spline. */
+const CHECKER = { segs: 5, quads: 14 };
 const STRIPS = 9;
 const WALLS = 6;
 
@@ -21,13 +21,14 @@ interface Corners {
   flip: boolean;
 }
 
-export function thinTrack(root: THREE.Object3D): void {
+/** `nSeg` : segments de la spline, un par rangée de bandes. */
+export function thinTrack(root: THREE.Object3D, nSeg: number): void {
   const terrain = root.getObjectByName('terrain') as THREE.Mesh;
   const walls = root.getObjectByName('structures') as THREE.Mesh;
-  const head = CHECKER.segs * CHECKER.quads;
   const quads = terrain.geometry.getAttribute('position').count / 6;
-  const nSeg = (quads - 1 - head) / STRIPS + CHECKER.segs;
-  if (!Number.isInteger(nSeg) || walls.geometry.getAttribute('position').count < nSeg * WALLS * 6) return;
+  CHECKER.segs = (quads - 1 - nSeg * STRIPS) / (CHECKER.quads - STRIPS);
+  const head = CHECKER.segs * CHECKER.quads;
+  if (!Number.isInteger(CHECKER.segs) || walls.geometry.getAttribute('position').count < nSeg * WALLS * 6) return;
   const at = (j: number, k: number): number => head + (j - CHECKER.segs) * STRIPS + k;
   const breaks = chords(terrain.geometry, nSeg, at);
   const rest = (from: number, to: number): number[] => Array.from({ length: to - from }, (_, i) => from + i);

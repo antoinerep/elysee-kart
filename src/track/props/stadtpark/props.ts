@@ -76,6 +76,62 @@ export function blobMesh(blobs: readonly Blob[]): THREE.InstancedMesh {
   return mesh;
 }
 
+type FarKind = 'trees' | 'wood' | 'blobs' | 'cars';
+
+/** Silhouette de loin, mêmes masses et mêmes teintes que le modèle proche : quatre à dix fois moins de triangles. */
+export function farShape(kind: FarKind): THREE.BufferGeometry {
+  const m = new Mass();
+  const lump = (x: number, y: number, z: number, r: number, h: number, round: boolean): void =>
+    m.add(round ? bumpy(0, x + y) : new THREE.OctahedronGeometry(1.12), new THREE.Matrix4().makeRotationY(x * 3 + z).premultiply(new THREE.Matrix4().makeScale(r, h, r)).setPosition(x, y, z), 0xffffff);
+  if (kind === 'trees') {
+    m.tube(V(0, 0, 0), V(0.1, 9, 0), 0.5, 0x5b4c40, 3, 0.2);
+    lump(0, 12.6, 0, 4.4, 4.5, true);
+    lump(3, 9.2, 1.2, 3.1, 2.7, false);
+    lump(-1.8, 9.4, -0.2, 3.9, 2.9, false);
+  } else if (kind === 'wood') {
+    m.tube(V(0, 0, 0), V(0, 7.5, 0), 0.4, 0x54463b, 3, 0.22);
+    lump(0, 12.4, 0, 4.1, 4.8, false);
+    lump(0.2, 8.8, 0, 4.7, 3.2, false);
+  } else if (kind === 'blobs') {
+    lump(0, 0, 0, 1, 1, false);
+  } else {
+    m.add(new THREE.BoxGeometry(1.75, 0.62, 4.3), new THREE.Matrix4().makeTranslation(0, 0.62, 0), 0xffffff);
+    m.add(new THREE.BoxGeometry(1.5, 0.5, 2.2), new THREE.Matrix4().makeTranslation(0, 1.16, -0.2), 0x3a444a);
+  }
+  return shade(plain(m), kind === 'trees' ? 5 : kind === 'wood' ? 4 : -2);
+}
+
+/**
+ * Chaque secteur d'instances passe à sa silhouette quand la caméra est à plus de `dist` m de son centre (THREE.LOD :
+ * choix du moteur, sans allocation). Places et teintes partagées : pas de mémoire en plus, pas d'arbre qui disparaît.
+ */
+export function withFar(meshes: readonly THREE.InstancedMesh[], kind: FarKind, dist: number): void {
+  const geo = farShape(kind);
+  for (const m of meshes) {
+    const parent = m.parent;
+    if (!parent) continue;
+    if (!m.boundingSphere) m.computeBoundingSphere();
+    const c = m.boundingSphere!.center;
+    const far = new THREE.InstancedMesh(geo, m.material, 0);
+    far.instanceMatrix = m.instanceMatrix;
+    far.instanceColor = m.instanceColor;
+    far.count = m.count;
+    far.name = `${m.name}:loin`;
+    far.receiveShadow = m.receiveShadow;
+    far.computeBoundingSphere();
+    const lod = new THREE.LOD();
+    lod.name = `${m.name}:lod`;
+    lod.position.set(c.x, 0, c.z);
+    for (const [mesh, d] of [[m, 0], [far, dist]] as const) {
+      const inner = new THREE.Group();
+      inner.position.set(-c.x, 0, -c.z);
+      inner.add(mesh);
+      lod.addLevel(inner, d);
+    }
+    parent.add(lod);
+  }
+}
+
 /** Banc de bois à dossier, face à +Z. */
 export function bench(): THREE.BufferGeometry {
   const m = new Mass();

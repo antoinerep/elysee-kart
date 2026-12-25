@@ -199,13 +199,15 @@ function creamHouse(t: Site, f: Face, w: number): void {
   }
 }
 
-/** Pointe nord entre les deux rues : mur blanc, pelouse, colonne d'affiches ronde. */
+/** Pointe nord, dans le creux de l'épingle : muret blanc, herbe, colonne d'affichage ancienne aux aplats de couleur inventés. */
 function northTip(t: Site): void {
   const w = ULMEN.face(t.mass, 57.8, 63.5, -F - 1.2);
   w.block(0, 5.7, 0, 2.3, -0.25, 0, 0xe9e8e3, 'none', true);
   w.block(-0.05, 5.75, 2.3, 2.4, -0.3, 0.06, 0xb9b8b2, 'none', true);
-  t.flat([ULMEN.at(63.7, -8.4), ULMEN.at(77, -8.4), ULMEN.at(74, -13.5), ULMEN.at(63.7, -15.5)], 0.115, 0x7f9548);
-  const [x, z] = ULMEN.at(72, -10.9);
+  const [cx, cz] = ULMEN.at(59.4, -21);
+  t.disc(cx, cz, 11.4, 11.4, 0.115, 0x7f9548);
+  const [x, z] = ULMEN.at(65.4, -20);
+  for (let k = 0; k < 9; k++) t.bush(cx + 9.6 * Math.cos(k * 0.36 - 2.6), 0.4, cz + 9.6 * Math.sin(k * 0.36 - 2.6), 0.9, 0.6, 0.9, k % 2 ? 0x5a6a3a : 0x8a5236, 0);
   t.mass.tube(V(x, 0, z), V(x, 3.3, z), 0.72, 0x5d6660, 10);
   // aplats de couleur inventés
   const c = [0xe8b13a, 0x3f7fa8, 0xd8573f, 0xe9e4d6, 0x5f9a6a, 0x8a5aa0, 0xe9e4d6, 0x2f4f8c, 0xe07f45, 0xcfd6d8];
@@ -603,7 +605,7 @@ function archElm(t: Site, u: number, lat: number, k: number, colors: readonly nu
 function street(t: Site): void {
   const e = 0.09;
   // bandes pavées de part et d'autre du bitume : la chaussée paraît étroite, on roule dessus pareil
-  const [s0, s1] = [t.sAt(ULMEN.at(6)), t.sAt(ULMEN.at(88))];
+  const [s0, s1] = [t.sAt(ULMEN.at(6)), t.sAt(ULMEN.at(60))];
   for (const side of [-1, 1]) t.strip(s0, s1, side * 4.7, side * 7.4, 0.03, 0x858077, 'brick', t.paint);
   const pits: P2[] = [];
   for (const [u, lat, k] of [[1.8, -10.4, 0.95], [11.4, -10.3, 1], [19.3, -10.4, 0.95], [29.8, -10.3, 1.02], [38.2, -10.4, 0.96], [47.2, -10.4, 1.04], [57.6, -10.4, 1], [67, -10.6, 1.05], [23.4, 10.4, 0.95], [32.2, 10.3, 1.02], [43.2, 10.3, 0.96], [51.4, 10.3, 1.03], [59.2, 10.3, 0.97], [71.2, 10.3, 1.03], [79.2, 10.4, 0.96], [88.5, 10.4, 1]] as const) {

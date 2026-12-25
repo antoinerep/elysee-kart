@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { TrackSpline } from '../../TrackBuilder';
 import { Face, Mass, UP, type Skin } from '../caventou/kit';
 import type { Spot } from '../caventou/props';
-import { lanePath, type P2 } from './layout';
+import { gardenPath, lanePath, type P2 } from './layout';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -34,10 +34,19 @@ export class Axis {
   }
 }
 
-/** Ohlsdorfer Straße depuis le carrefour, Ulmenstraße vers le nord, Himmelstraße vers l'ouest. */
+/** Ohlsdorfer Straße (tronçon fermé, de la fourche au carrefour), Ulmenstraße vers le nord, Himmelstraße vers l'ouest. */
 export const OHLS = new Axis([3, 17], [45, -68]);
 export const ULMEN = new Axis([30.5, 109], [3, 17]);
-export const HIMMEL = new Axis([45, -68], [-60, -62]);
+export const HIMMEL = new Axis([45, -68], [-107, -59.4]);
+/** Boucle ouest, dans le sens de la course : Ohlsdorfer Straße vers le sud-ouest, bord de la place, allée, cour, passage. */
+export const SOUTH = new Axis([-8, 32], [-117, 134.6]);
+export const PLACE = new Axis([-117, 134.6], [-225, 146]);
+export const ALLEY = new Axis([-225, 146], [-204, 97]);
+export const LANE = new Axis([-204, 97], [-187, 13]);
+export const COURT = new Axis([-187, 13], [-107, 7]);
+export const PASS = new Axis([-107, 7], [-107, -59.4]);
+/** Le bas de l'Ohlsdorfer Straße repris vers le nord-est : les façades gardent leurs abscisses, comptées depuis la fourche. */
+export const LOWER = new Axis(SOUTH.at(-7), SOUTH.at(-107));
 
 export interface Blob {
   x: number;
@@ -50,7 +59,9 @@ export interface Blob {
 }
 
 export class Site {
-  readonly mass = new Mass();
+  /** Maçonnerie en cours : `quarter` remplace `mass` pendant la pose de la boucle ouest. */
+  mass = new Mass();
+  readonly quarter = new Mass();
   readonly paint = new Mass();
   readonly cars: Spot[] = [];
   readonly lamps: Spot[] = [];
@@ -60,7 +71,7 @@ export class Site {
   readonly benches: Spot[] = [];
   readonly blobs: Blob[] = [];
   readonly people: { x: number; y: number; z: number; yaw: number }[] = [];
-  readonly lane = lanePath();
+  readonly lanes = [lanePath(), gardenPath()];
   private readonly p = new THREE.Vector3();
   private readonly t = new THREE.Vector3();
   private readonly r = new THREE.Vector3();
@@ -112,8 +123,8 @@ export class Site {
 
   toLane(x: number, z: number): number {
     let best = Infinity;
-    for (let i = 0; i + 1 < this.lane.length; i++) {
-      const [a, b] = [this.lane[i], this.lane[i + 1]];
+    for (const lane of this.lanes) for (let i = 0; i + 1 < lane.length; i++) {
+      const [a, b] = [lane[i], lane[i + 1]];
       const ex = b[0] - a[0];
       const ez = b[1] - a[1];
       const f = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez)));

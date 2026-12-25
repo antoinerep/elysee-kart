@@ -106,15 +106,17 @@ export function town(t: Site): void {
   const [cx, cz] = [265, -15];
   for (let i = 0; i < 62; i++) {
     const a = (i / 62) * Math.PI * 2;
-    const [x, z] = [cx + Math.cos(a) * 425, cz + Math.sin(a) * 338];
+    // à l'ouest, l'anneau passe derrière la place et la Himmelstraße
+    const wide = Math.cos(a) < 0 ? 1 - Math.cos(a) * 0.36 : 1;
+    const [x, z] = [cx + Math.cos(a) * 425 * wide, cz + Math.sin(a) * 338];
     const yaw = Math.atan2(cx - x, cz - z);
     const w = 26 + rnd() * 12;
     block(x - (Math.cos(yaw) * w) / 2, z + (Math.sin(yaw) * w) / 2, yaw, w, 12 + rnd() * 7);
   }
   // rues à l'ouest, vues dans l'enfilade des carrefours
-  for (const [x, z, w, h] of [[-70, 40, 26, 14], [-74, 4, 28, 15], [-76, -34, 24, 13], [-96, -76, 24, 16], [-70, -108, 30, 14], [-52, -160, 32, 15], [-20, -190, 30, 13], [16, -196, 28, 15], [54, -206, 28, 14], [-80, 100, 30, 14], [-70, 146, 30, 13], [-30, 178, 32, 14], [14, 186, 28, 13]] as const)
+  for (const [x, z, w, h] of [[-52, -160, 32, 15], [-20, -190, 30, 13], [16, -196, 28, 15], [54, -206, 28, 14], [-30, 178, 32, 14], [14, 186, 28, 13]] as const)
     block(x, z, Math.atan2(30 - x, -15 - z), w, h);
-  for (const [x, z, h] of [[-128, -52, 46], [118, 330, 52]] as const) {
+  for (const [x, z, h] of [[-262, -44, 46], [118, 330, 52]] as const) {
     t.box(x, h * 0.32, z, 7, h * 0.64, 7, 0.3, 0x8d4a3a);
     t.mass.add(new THREE.ConeGeometry(5, h * 0.42, 4), new THREE.Matrix4().makeRotationY(0.3 + Math.PI / 4).setPosition(x, h * 0.85, z), 0x6f9a8a);
   }

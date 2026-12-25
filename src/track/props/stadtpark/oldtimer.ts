@@ -16,7 +16,7 @@ import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { compactMesh } from '../common/compact';
 import { Occupancy } from '../common/occupancy';
-import { cullByRange, splitInstances } from '../common/sectors';
+import { cullBeyond, cullByRange, splitInstances } from '../common/sectors';
 import { instances, type Spot } from '../caventou/props';
 import { drawByRange, sortByReach } from '../lille/braderie';
 import type { Duo } from '../lille/braderieStalls';
@@ -28,7 +28,7 @@ import { CREAM, LEATHER, roadster, STREET_COLORS, STREET_MODELS } from './oldtim
 import { boardAt, buildFlags, buildHands, finaleAt, FlipBoard, type Dial, type FlagSpec } from './oldtimerFx';
 import { OldSigns } from './oldtimerSigns';
 import { jazzStage, market, paddock, scoreboard, telescope, timing, wurst, type Place } from './oldtimerStands';
-import { Axis, type Site } from './site';
+import { Axis, HIMMEL, PLACE, type Site } from './site';
 
 /** Hauteur minimale (m) de l'arche et des fanions au-dessus de la route. */
 export const OVER_ROAD = 8.3;
@@ -50,11 +50,13 @@ const PEOPLE_VIEW = 120;
 /** Portée (m) des bottes de paille. */
 const STRAW_VIEW = 130;
 
-export const ZONES = ['start', 'entree', 'linnering', 'tour', 'pelouse', 'ulmen'] as const;
+export const ZONES = ['start', 'place', 'himmel', 'linnering', 'tour', 'pelouse', 'ulmen'] as const;
 export type Zone = (typeof ZONES)[number];
+/** Portée d'affichage (m, depuis le bord) des zones de ville : au-delà, immeubles et arbres les cachent. */
+const HIDDEN: Partial<Record<Zone, number>> = { start: 45, place: 40, himmel: 60, ulmen: 45, pelouse: 120 };
 
 /** La famille : abscisse, écart à droite, avancée (m) et durée (s) d'un effort. */
-export const FAMILY = { s: 70, lat: 10.4, push: 0.55, cycle: 7 } as const;
+export const FAMILY = { s: 64, lat: 10.4, push: 0.55, cycle: 7 } as const;
 /** Avancée de la vieille voiture : on pousse, elle recule. */
 export function pushAt(time: number): number {
   const u = (((time / FAMILY.cycle) % 1) + 1) % 1;
@@ -94,10 +96,9 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   const v = new THREE.Vector3();
 
   // --- Place libre : ce que le circuit a déjà posé entre 0,35 et 1,9 m du sol
-  const occ = new Occupancy(-70, -160, 560, 170, 0.4);
+  const occ = new Occupancy(-250, -160, 560, 212, 0.4);
   {
-    const p = site.mass.pos;
-    for (let i = 0; i < p.length; i += 9) {
+    for (const { pos: p } of [site.mass, site.quarter]) for (let i = 0; i < p.length; i += 9) {
       const lo = Math.min(p[i + 1], p[i + 4], p[i + 7]);
       const hi = Math.max(p[i + 1], p[i + 4], p[i + 7]);
       const base = lo >= TERRACE - 0.3 ? TERRACE : 0;
@@ -130,7 +131,9 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     const [s, l] = toPark(x, z);
     if (s > 62 && Math.abs(l) < 60) return 'pelouse';
     if (s > -60 && Math.abs(l) < 60) return 'tour';
-    return z > 14 ? 'ulmen' : x > 90 ? 'linnering' : z < -56 ? 'entree' : 'start';
+    if (x < -95) return z > 60 ? 'place' : 'himmel';
+    if (x < 2 && z > 14) return 'start';
+    return z > 14 ? 'ulmen' : x > 90 ? 'linnering' : z < -56 ? (x < 30 ? 'himmel' : 'linnering') : z > -20 ? 'start' : 'himmel';
   };
 
   // --- Les gens
@@ -140,12 +143,14 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     v.set(x, y, z).applyMatrix4(m);
     if (!site.free(v.x, v.z, W + CLEAR.people, LANE_HALF + 1)) return false;
     const look = randomLook(rand);
-    const scarf = o.scarf ?? (o.cap === undefined && rand() < 0.28);
+    const zone = zoneOf(v.x, v.z);
+    // en ville, tout le monde a une casquette : deux maillages de moins
+    const scarf = zone !== 'place' && zone !== 'himmel' && (o.scarf ?? (o.cap === undefined && rand() < 0.28));
     const spec: FigureSpec = {
       pose, x: v.x, y: v.y, z: v.z, yaw: yawOf(m) + yaw, phase: rand(),
       look: { ...look, cloth: o.cloth ?? pick(CLOTHS), pants: o.pants ?? pick([0x3a3f47, 0x5c4a38, 0x6f6a5c, 0x2c3440]), hair: scarf ? pick(SCARVES) : o.cap ?? pick(CAPS), scale: look.scale * (o.scale ?? 1) },
     };
-    (scarf ? scarves : caps)[zoneOf(v.x, v.z)].push(spec);
+    (scarf ? scarves : caps)[zone].push(spec);
     occ.markDisk(v.x, v.z, 0.35);
     people++;
     if (o.flag) {
@@ -188,24 +193,28 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     for (const [a, h] of [[-1.06, 0], [0, 0], [1.06, 0], [-0.53, 0.5], [0.53, 0.5], [0, 1]] as const) bale(s + a, lat, y + h);
   };
   const Ls = L;
-  for (const [a, b, side] of [[Ls - 122, Ls - 66, -1], [Ls - 122, Ls - 66, 1], [Ls - 58, Ls - 3, -1], [Ls - 40, Ls - 3, 1], [4, 58, -1], [4, 56, 1], [84, 116, -1], [84, 116, 1]] as const) {
+  /** Abscisses du parc, comptées depuis le carrefour comme avant la boucle ouest. */
+  const P = site.sAt([110, -117]) - 150;
+  const [sq0, sq1, hi0, hi1] = [PLACE.at(8), PLACE.at(78), HIMMEL.at(128), HIMMEL.at(26)].map((p) => site.sAt(p));
+  for (const [a, b, side] of [[Ls - 122, Ls - 66, -1], [Ls - 122, Ls - 66, 1], [Ls - 58, Ls - 3, -1], [Ls - 40, Ls - 3, 1], [4, 58, -1], [4, 56, 1], [P + 84, P + 116, -1], [P + 84, P + 116, 1], [sq0, sq1, -1], [sq0 + 20, sq1 - 14, 1]] as const) {
     wall(a, b, side);
     spectators(a + 1, b - 1, side);
   }
-  spectators(146, 176, -1, 1, 1.7, 0);
-  spectators(190, 232, 1, 2, 1.5, 0);
-  wall(188, 236, 1, 0);
-  wall(150, 176, -1, 0);
-  wall(150, 172, 1, 0);
+  for (const e of [-1, 1] as const) spectators(hi0, hi1, e, 1, 2.6, 0.06);
+  spectators(P + 146, P + 176, -1, 1, 1.7, 0);
+  spectators(P + 190, P + 232, 1, 2, 1.5, 0);
+  wall(P + 188, P + 236, 1, 0);
+  wall(P + 150, P + 176, -1, 0);
+  wall(P + 150, P + 172, 1, 0);
 
-  for (const [s, lat, y] of [[124, -9.3, 0], [138, 9.4, 0], [183, -9.3, 0], [245, 9.4, 0], [L - 64, 9.3, 0.09], [L - 125, -9.3, 0.09]] as const) pile(s, lat, y);
+  for (const [s, lat, y] of [[P + 124, -9.3, 0], [P + 138, 9.4, 0], [P + 183, -9.3, 0], [P + 245, 9.4, 0], [sq1 + 12, -9.3, 0.09], [sq1 + 26, -9.3, 0.09], [hi0 - 14, -9.4, 0.06], [hi0 - 24, -9.4, 0.06], [L - 64, 9.3, 0.09], [L - 125, -9.3, 0.09]] as const) pile(s, lat, y);
 
   // --- Commissaires, perchés sur une botte, drapeau à damier
   const marshal = (s: number, lat: number, y = 0.09): void => {
     bale(s, lat, y);
     person(roadside(s, lat, lat > 0 ? 0.5 : -0.5, y + 0.5), 0, 0, 0, 0, 'sign', { cloth: 0xf3efe2, pants: 0xf3efe2, cap: 0xf3efe2, flag: 'checker' });
   };
-  for (const [s, lat, y] of [[7.5, -9.6, 0.09], [7.5, 9.6, 0.09], [60.5, 9.4, 0.09], [120, -9.6, 0], [180.5, 9.5, 0], [239, 9.6, 0], [L - 128, 9.6, 0.09], [L - 62, -9.6, 0.09]] as const) marshal(s, lat, y);
+  for (const [s, lat, y] of [[7.5, -9.6, 0.09], [7.5, 9.6, 0.09], [60.5, 9.4, 0.09], [sq0 - 6, -9.6, 0.09], [hi0 - 4, 9.6, 0.06], [hi1 + 4, -9.6, 0.06], [P + 120, -9.6, 0], [P + 180.5, 9.5, 0], [P + 239, 9.6, 0], [L - 128, 9.6, 0.09], [L - 62, -9.6, 0.09]] as const) marshal(s, lat, y);
 
   // --- Arche de départ, peinte à la main
   {
@@ -252,10 +261,14 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     }
     over.push({ s: wrap(s), clear: low });
   };
-  for (const s of [-113, -95, -77, -52, -34, -16, 17, 33, 49, 88, 104, 154, 172, 192, 213.5, 228]) bunting(s);
+  for (const s of [-113, -95, -77, -52, -34, -16, 17, 33, 49, sq0 + 10, sq0 + 34, sq0 + 58, hi0 + 10, hi0 + 32, hi0 + 54, hi0 + 76, ...[88, 104, 154, 172, 192, 213.5, 228].map((s) => P + s)]) bunting(s);
 
   // --- Voitures d'autrefois garées dans les rues, à la place des voitures d'aujourd'hui
+  let parked = 0;
   site.cars.forEach((c, i) => {
+    // rue pavée, voitures en épi des deux côtés : une place libre sur quatre
+    if (i % 4 === 3 && zoneOf(c.x, c.z) === 'himmel') return;
+    parked++;
     const [body, roof] = STREET_COLORS[(i * 3 + 1) % STREET_COLORS.length];
     const m = frame(c.x, c.y ?? 0, c.z, c.yaw ?? 0).scale(new THREE.Vector3(0.97, 0.97, 0.97));
     STREET_MODELS[(i * 2 + (i >> 2)) % 3](duos[zoneOf(c.x, c.z)], m, { body, roof });
@@ -338,7 +351,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
 
   // --- Fumigènes du dernier tour, derrière les bordures
   const smokeSources: SmokeSource[] = [];
-  const cans: ReadonlyArray<readonly [s: number, side: 1 | -1, y: number]> = [[-70, -1, 0], [-46, 1, 0], [-18, -1, 0], [-14, 1, 0], [34, 1, 0], [12, -1, 0], [12, 1, 0], [52, -1, 0], [110, 1, 0], [148, -1, 0], [186, 1, 0], [232, 1, 0], [530, 1, 0], [640, 1, 0], [716, -1, 0], [800, -1, 0]];
+  const cans: ReadonlyArray<readonly [s: number, side: 1 | -1, y: number]> = [[-70, -1, 0], [-46, 1, 0], [-18, -1, 0], [-14, 1, 0], [34, 1, 0], [12, -1, 0], [12, 1, 0], [52, -1, 0], [sq0 + 12, -1, 0], [sq0 + 50, -1, 0], [P + 110, 1, 0], [P + 148, -1, 0], [P + 186, 1, 0], [P + 232, 1, 0], [P + 530, 1, 0], [P + 640, 1, 0], [P + 716, -1, 0], [P + 800, -1, 0]];
   cans.forEach(([s, side], i) => {
     const p = site.on(wrap(s), side * (W + 3.3));
     if (!site.free(p.x, p.z, W + 2.8)) return;
@@ -354,6 +367,20 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     track.decor.add(o);
     return o;
   };
+  // quartiers cachés par les immeubles vus des rues voisines : rien n'est dessiné au-delà de HIDDEN m du bord de la zone
+  const ball = new THREE.Sphere();
+  const near = (o: THREE.Mesh, zone: Zone): void => {
+    const reach = HIDDEN[zone];
+    if (reach === undefined) return;
+    if (o instanceof THREE.InstancedMesh) {
+      o.computeBoundingSphere();
+      ball.copy(o.boundingSphere ?? ball.makeEmpty());
+    } else {
+      o.geometry.computeBoundingSphere();
+      ball.copy(o.geometry.boundingSphere!);
+    }
+    add(cullBeyond(o, ball.center.x, ball.center.z, ball.radius + reach)).name = `${N}quartier:${zone}`;
+  };
   for (const zone of ZONES) {
     const { c, d } = duos[zone];
     const core = c.build();
@@ -366,6 +393,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
       compactMesh(mesh);
       drawByRange(mesh, ends);
       add(mesh);
+      near(mesh, zone);
     }
     c.dispose();
     d.dispose();
@@ -375,12 +403,13 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
       const mesh = figures.build(`${N}${name}:${zone}`, mixed, gear, Math.ceil(mixed.length * 0.4), false, undefined, PEOPLE_VIEW).mesh;
       thin(mesh);
       add(mesh);
+      near(mesh, zone);
     }
   }
   const straw = instances('paille', baleGeometry(), bales);
   straw.name = `${N}paille`;
   add(straw);
-  for (const part of splitInstances(straw, 96)) {
+  for (const part of splitInstances(straw, 190)) {
     part.userData.bankAware = true;
     within(part, STRAW_VIEW);
   }
@@ -435,7 +464,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     legs.mesh.position.copy(legsAt).addScaledVector(slide, 0.07 * Math.sin(time * 1.1));
   };
   track.updateShow(0, 0, 3);
-  return { people: people + 5 + band.length, bales: bales.length, parked: site.cars.length, over, signs: signs.placed, board, family, smoke, smokeSources, finale: uFin };
+  return { people: people + 5 + band.length, bales: bales.length, parked, over, signs: signs.placed, board, family, smoke, smokeSources, finale: uFin };
 }
 
 /** Botte de paille de 1,04 × 0,5 × 0,5 m, deux liens sombres ; le dessous manque (jamais vu). */

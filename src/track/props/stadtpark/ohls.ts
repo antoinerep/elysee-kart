@@ -1,12 +1,13 @@
 /**
  * Stadtpark : Ohlsdorfer Straße autour du départ et du carrefour, façades relevées. À droite du départ : bâtiment parme et
  * arbres têtards, maison basse de brique rose, long immeuble de brique à portes bleues. À gauche : maison blanche à toit
- * d'ardoise, klinker moderne, grand pignon de klinker. Au sud, hors course : maison bleue, maison blanche et sa clôture.
+ * d'ardoise, klinker moderne, grand pignon de klinker. Au départ, vers le sud-ouest :
+ * maison bleue, maison blanche et sa clôture, immeuble crème, klinker gris-beige.
  */
 import * as THREE from 'three';
 import { Face, UP } from '../caventou/kit';
-import { balcony, bay, chimney, door, dormer, F, frontBay, gable, grooves, hedge, IRON, ironFence, mansard, pane, panes, picket, pipe, rail, saddle, shell, skylight, WHITE } from './kit';
-import { Axis, HIMMEL, OHLS, V, type Site } from './site';
+import { balcony, bay, chimney, door, dormer, F, frontBay, gable, grooves, hedge, IRON, ironFence, mansard, pane, panes, picket, pipe, rail, rear, saddle, shell, skylight, WHITE } from './kit';
+import { Axis, HIMMEL, LOWER, OHLS, V, type Site } from './site';
 
 /** Prolongement de la rue vers le nord, dans l'axe de la piste avant l'entrée du parc. */
 export const NORTH = new Axis([45, -68], [80, -121]);
@@ -207,34 +208,15 @@ function blueDoor(f: Face, u: number): void {
 /** Carrefour de la Himmelstraße et rive ouest jusqu'à l'entrée du parc. */
 export function crossing(t: Site): void {
   const m = t.mass;
-  // petite maison blanche à tuiles rouges, derrière une grande haie
-  const s = OHLS.face(m, 62.4, 70.6, -F - 5.4);
-  shell(s, 8.2, 9, 0, 3.6, 0xf1f0ec);
-  saddle(s, 8.2, 9, 3.6, 3.7, 0x9c4a34, 0xf1f0ec);
-  const sn = s.side(8.2, 1);
-  pane(sn, 4, 4, 1.1, 1.3, { c: 2, r: 3 });
-  const hf = OHLS.face(m, 59, 71.4, -F - 0.2);
-  for (let k = 0; k < 9; k++) {
-    const p = hf.p(0.6 + k * 1.4, 0, -1 - (k % 2) * 0.4);
-    t.bush(p.x, 1.15, p.z, 1.15, 1.45, 1.1, t.pick([0x4a5f34, 0x5a6a3a, 0x3f5530]), 1);
-  }
-  whiteCorner(OHLS.face(m, 73, 86, -F - 1.4), 13);
+  whiteCorner(OHLS.face(m, 56.5, 69.5, -F - 1.4), 13);
   modernKlinker(OHLS.face(m, 107, 137, -F - 1), 30);
   gableKlinker(t, NORTH.face(m, 46, 65, -F - 3), 19);
-  creamWithTurret(HIMMEL.face(m, 20, 36, 10.4), 16);
+  creamWithTurret(HIMMEL.face(m, 22, 38, 14.4), 16);
   signals(t);
-  // angle ouest pavé jusqu'aux façades
-  t.flat([OHLS.at(84, -8), OHLS.at(84, -13), HIMMEL.at(17, -9), HIMMEL.at(17, -5.6), HIMMEL.at(8, -5.6)], 0.085, 0x9a948a, m, 'chevron');
-  t.flat([OHLS.at(103, -9), OHLS.at(137, -9), OHLS.at(137, -12.6), OHLS.at(107, -12.6), HIMMEL.at(18, 9), HIMMEL.at(18, 5.5)], 0.085, 0x9a948a, m, 'chevron');
-  // arbres et voitures de la Himmelstraße
-  for (const [u, l] of [[41, 7.8], [55, -7.8], [70, 7.8], [28, -8.4]] as const) {
-    const [x, z] = HIMMEL.at(u, l);
-    if (t.free(x, z, 12)) t.trees.push({ x, z, s: 0.7, yaw: u, color: t.pick([0xb9672c, 0x9a7a35, 0xa8963a]) });
-  }
-  for (const [u, l, c] of [[22, -4.2, 0x2f3a45], [28.5, -4.2, 0xb9bdc0], [36, -4.2, 0x7f858b], [24, 4.2, 0x51303a], [33, 4.2, 0x23262b]] as const) {
-    const [x, z] = HIMMEL.at(u, l);
-    t.cars.push({ x, z, yaw: HIMMEL.yaw + (l > 0 ? Math.PI : 0), color: c, y: 0.1 });
-  }
+  // angles pavés jusqu'aux façades
+  const [c0, c1] = [t.sAt(HIMMEL.at(24)), t.sAt(NORTH.at(20))];
+  t.strip(c0, c1, -7.9, -13.4, 0.085, 0x9a948a, 'chevron', m, 3);
+  t.strip(c0, c1 - 6, 7.9, 12.4, 0.085, 0x9a948a, 'chevron', m, 3);
   north(t);
 }
 
@@ -264,6 +246,7 @@ function whiteCorner(f: Face, w: number): void {
   }
   door(f, 4.2, 1.3, 2.9, 0xe6e5df, { frame: trim, glass: 0x7b8a92 });
   f.block(3.9, 5.8, 3.4, 3.55, 0, 0.3, trim);
+  rear(f, w, d, 8);
   mansard(f, w, d, 8.05, 3.5, slate, [1, 4.2, 7.4, 10.6], 0x4a4644);
   for (const u of [2.2, 5.6, 9]) dormer(side, u, 8.05, slate, 0x4a4644);
   pipe(f, w - 0.3, 8, 0x33373b);
@@ -360,6 +343,17 @@ function north(t: Site): void {
     const [x, z] = NORTH.at(u, l);
     if (t.free(x, z, 11)) t.trees.push({ x, z, s: 0.85, yaw: u, color: t.pick([0xc4a045, 0x8f9a45, 0xb9672c]) });
   }
+  // camion de déménagement jaune et blanc, sans inscription, au bord du trottoir
+  {
+    const [x, z] = NORTH.at(111, 4.2);
+    const at = (l: number): [number, number] => [x + Math.sin(NORTH.yaw) * l, z + Math.cos(NORTH.yaw) * l];
+    const [q, r] = [at(-0.9), at(2.9)];
+    t.box(q[0], 2, q[1], 2.3, 2.7, 5.2, NORTH.yaw, 0xf1efe8);
+    t.box(q[0], 1.5, q[1], 2.34, 0.8, 5.24, NORTH.yaw, 0xe8b92e);
+    t.box(r[0], 1.35, r[1], 2.1, 1.7, 1.9, NORTH.yaw, 0xe8b92e);
+    t.box(r[0], 1.75, r[1], 2.14, 0.7, 1.5, NORTH.yaw, 0x2b343a);
+    t.box(...([at(0.6)[0], 0.4, at(0.6)[1]] as const), 1.9, 0.5, 6.4, NORTH.yaw, 0x26282b);
+  }
   for (const [u, l, c] of [[90, -4.4, 0x23262b], [97, -4.4, 0xe8e8e4], [94, 4.4, 0x8b9096]] as const) {
     const [x, z] = NORTH.at(u, l);
     t.cars.push({ x, z, yaw: NORTH.yaw, color: c });
@@ -404,7 +398,7 @@ function signals(t: Site): void {
     signal(ex, 6.7, ez, OHLS.yaw);
     signal(x, 3.1, z, OHLS.yaw);
   }
-  const [x, z] = OHLS.at(84.2, -8.75);
+  const [x, z] = OHLS.at(71, -9.2);
   m.add(new THREE.CylinderGeometry(0.27, 0.24, 0.85, 8), new THREE.Matrix4().setPosition(x, 0.85, z), 0xd1261f);
   m.add(new THREE.SphereGeometry(0.27, 8, 4), new THREE.Matrix4().makeScale(1, 0.75, 1).setPosition(x, 1.28, z), 0xd1261f);
   m.tube(V(x, 0.09, z), V(x, 0.5, z), 0.05, 0x8b9094, 4);
@@ -413,7 +407,7 @@ function signals(t: Site): void {
 /** Début de la rue, hors course : immeuble crème à oriels, maison bleue, maison blanche à fronton et clôture ondulée. */
 export function southBranch(t: Site): void {
   const m = t.mass;
-  const cream = OHLS.face(m, -84, -60, -F);
+  const cream = LOWER.face(m, -84, -60, -F);
   shell(cream, 24, 12, 0, 17.4, 0xddd3bf);
   cream.rect(0, 24, 0, 3.6, 0.04, 0x7a4b3a, 'brick');
   for (const u of [1, 7, 13, 19]) pane(cream, u, 0.5, 3.6, 2.6, { c: 3, frame: 0x2f4f8c, glass: 0x7b8a96, sill: null });
@@ -430,7 +424,7 @@ export function southBranch(t: Site): void {
   const blind = cream.side(24, 1);
   for (const y of [9, 13]) pane(blind, 8, y, 0.7, 0.9, { c: 1, sill: null });
 
-  const blue = OHLS.face(m, -58.6, -46.6, -F - 1.4);
+  const blue = LOWER.face(m, -58.6, -46.6, -F - 1.4);
   const sky = 0x6fa9c6;
   shell(blue, 12, 10, 0, 7.6, sky);
   blue.block(-0.15, 12.15, 7.5, 7.75, -0.2, 0.16, 0xe9ebea);
@@ -446,7 +440,7 @@ export function southBranch(t: Site): void {
 
   // maison basse blanche : fronton central, ardoise, deux portes blanches
   const w = 19;
-  const f = OHLS.face(m, -45.4, -45.4 + w, -F - 4.6);
+  const f = LOWER.face(m, -45.4, -45.4 + w, -F - 4.6);
   const [d, H, r] = [8, 3.7, 3];
   const wall = 0xf4f3f1;
   shell(f, w, d, 0, H, wall);
@@ -471,14 +465,14 @@ export function southBranch(t: Site): void {
   hedge(f, w + 1.2, w + 7, 1.5, 3, 4.2, 0x4a6432);
 
   // garde-corps tubulaire et feuilles au bord de la chaussée
-  for (let u = -60; u < -24; u += 3) {
-    const [a, c] = [OHLS.at(u, -6.8), OHLS.at(u + 3, -6.8)];
+  for (let u = -60; u < -16; u += 3) {
+    const [a, c] = [LOWER.at(u, -8.4), LOWER.at(u + 3, -8.4)];
     for (const y of [0.5, 0.95]) m.tube(V(a[0], y, a[1]), V(c[0], y, c[1]), 0.035, 0x8b9094, 3);
     m.tube(V(a[0], 0, a[1]), V(a[0], 0.98, a[1]), 0.04, 0x8b9094, 4);
-    t.disc(...OHLS.at(u + t.rand() * 3, -10.6 + t.rand()), 0.9, 0.7, 0.1 + (u % 2) * 0.004, 0xb5722f, 'rough', 6);
+    t.disc(...LOWER.at(u + t.rand() * 3, -10.6 + t.rand()), 0.9, 0.7, 0.1 + (u % 2) * 0.004, 0xb5722f, 'rough', 6);
   }
   // rive est : klinker gris-beige à attique blanc, balcons à barreaux, perron de brique claire, bacs à couvercle rouge
-  const g = OHLS.face(m, -80, -53, F);
+  const g = LOWER.face(m, -80, -53, F);
   shell(g, 27, 8, 0, 11, 0xa59c8f, 'brick');
   const p = g.at(0, -1.4);
   shell(p, 27, 6, 11, 14.2, 0xeeeeea);

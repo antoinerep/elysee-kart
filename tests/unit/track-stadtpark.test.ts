@@ -8,7 +8,8 @@ import { themeForTrack } from '../../src/audio/themes';
 import { CUPS } from '../../src/grandprix/cups';
 import * as T from '../../src/physics/tuning';
 import { createTrack, meta } from '../../src/track/cities/stadtpark';
-import { ALLEY, AXIS_END, BASIN, LANE_HALF, park, ROAD_HALF_WIDTH as R, TERRACE, toPark, TOWER, WALL_HALF_WIDTH as W } from '../../src/track/props/stadtpark/layout';
+import { ALLEY, AXIS_END, BASIN, GARDEN_HALF, LANE_HALF, park, PODIUM, ROAD_HALF_WIDTH as R, TERRACE, toPark, TOWER, WALL_HALF_WIDTH as W } from '../../src/track/props/stadtpark/layout';
+import { COURT, HIMMEL, LANE, PASS, PLACE, SOUTH } from '../../src/track/props/stadtpark/site';
 import { getTrackEntry } from '../../src/track/registry';
 import type { TrackSpline } from '../../src/track/TrackBuilder';
 import { mirrorTrack } from '../../src/track/variants/mirror';
@@ -41,15 +42,16 @@ describe('Stadtpark — plan', () => {
   });
 
   it('les lieux se suivent dans l’ordre de la demande', () => {
-    // départ, Himmelstraße, Linnering, bois, pied de la tour, bassin, bout de l'axe, retour, bois, Ulmenstraße
-    const stops = [[24, -26], [45, -68], [143, -88], [190, -35], park(-39, 0), park(60, ALLEY), park(AXIS_END, 0), park(60, -ALLEY), [240, 87], [17, 62]] as const;
+    // départ, place, allée, cour, passage couvert, Himmelstraße, carrefour, Linnering, bois, pied de la tour, bassin, bout de l'axe, retour, bois, Ulmenstraße
+    const stops = [SOUTH.at(62), PLACE.at(40), LANE.at(40), COURT.at(40), PASS.at(37), HIMMEL.at(80), [42, -70], [143, -88], [190, -35], park(-39, 0), park(60, ALLEY), park(AXIS_END, 0), park(60, -ALLEY), [240, 87], [17, 62], SOUTH.at(20)] as const;
     const ts = stops.map(([x, z]) => tAt(x, z));
     for (let i = 1; i < ts.length; i++) expect(ts[i], `étape ${i}`).toBeGreaterThan(ts[i - 1]);
     for (const [x, z] of stops) expect(near(x, z).d).toBeLessThan(4);
   });
 
   it.each([
-    ['Ohlsdorfer Straße', [22, -21], [40, -57], 27],
+    ['Ohlsdorfer Straße, vers le sud-ouest', SOUTH.at(30), SOUTH.at(100), 227],
+    ['Himmelstraße, vers l’est', HIMMEL.at(110), HIMMEL.at(30), 87],
     ['Linnering', [146, -98], [136, -64], 197],
     ['allée nord du grand axe', park(60, ALLEY), park(180, ALLEY), 112],
     ['allée sud du grand axe', park(180, -ALLEY), park(60, -ALLEY), 292],
@@ -60,9 +62,9 @@ describe('Stadtpark — plan', () => {
     expect(Math.abs(((h - heading + 540) % 360) - 180)).toBeLessThan(6);
   });
 
-  it('longueur ≈ 1 335 m, rayon ≥ 15 m, tronçons voisins écartés, pente ≤ 30 %', () => {
-    expect(L).toBeGreaterThan(1300);
-    expect(L).toBeLessThan(1370);
+  it('longueur ≈ 1 885 m, rayon ≥ 15 m, tronçons voisins écartés, pente ≤ 30 %', () => {
+    expect(L).toBeGreaterThan(1850);
+    expect(L).toBeLessThan(1920);
     const p = new THREE.Vector3();
     const r = new THREE.Vector3();
     const tan = (s: number): THREE.Vector3 => {
@@ -78,17 +80,16 @@ describe('Stadtpark — plan', () => {
     for (let i = 0; i < sp.n; i++) expect(Math.abs(sp.grade[i])).toBeLessThan(0.3);
   });
 
-  it('douze places devant l’immeuble gris, sur la chaussée', () => {
+  it('douze places en ligne droite après l’épingle, sur la chaussée', () => {
     expect(track.gridSlots).toHaveLength(12);
     for (const g of track.gridSlots!) {
       expect(track.sampleGround(g.position.x, g.position.z)?.surface).toBe('road');
-      expect(Math.hypot(g.position.x + 7, g.position.z + 3), 'distance à la façade').toBeLessThan(40);
-      expect(g.forward.z).toBeLessThan(-0.8); // vers le nord
+      expect(g.forward.x * SOUTH.d[0] + g.forward.z * SOUTH.d[1], 'vers le sud-ouest').toBeGreaterThan(0.985);
     }
   });
 
   it('on saute en haut des marches, du parvis au niveau du bassin', () => {
-    const [r] = track.ramps;
+    const r = track.ramps[1];
     expect(r.position.y).toBeGreaterThan(TERRACE - 0.1);
     const t = tAt(...park(BASIN.from + 8, ALLEY));
     expect(track.centerline.getPointAt(t).y).toBeLessThan(0.05);
@@ -96,18 +97,42 @@ describe('Stadtpark — plan', () => {
   });
 });
 
+describe('Stadtpark — résidence', () => {
+  it('jardin sur dalle : on monte par l’allée, on saute les marches de la cour, retour au niveau de la rue avant le passage', () => {
+    const y = (p: readonly [number, number]): number => track.centerline.getPointAt(tAt(...p)).y;
+    expect(y(PLACE.at(40))).toBeLessThan(0.05);
+    expect(y(LANE.at(40))).toBeCloseTo(PODIUM, 1);
+    expect(track.ramps[0].position.y).toBeGreaterThan(PODIUM - 0.1);
+    expect(y(PASS.at(20))).toBeLessThan(0.05);
+  });
+
+  it('passage couvert : plus de 5 m de haut et 17 m de large', () => {
+    const [x, z] = PASS.at(37);
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 1, z), new THREE.Vector3(0, 1, 0), 0, 12);
+    ray.camera = new THREE.PerspectiveCamera();
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const block = new THREE.Mesh((track.root.getObjectByName('stadtpark:quartier') as THREE.Mesh).geometry, mat);
+    expect(ray.intersectObject(block)[0].distance).toBeGreaterThan(4.2);
+    for (const e of [-1, 1]) {
+      ray.set(new THREE.Vector3(x, 1.5, z), new THREE.Vector3(e, 0, 0));
+      expect(ray.intersectObject(block)[0].distance).toBeGreaterThan(W + 0.9);
+    }
+  });
+});
+
 describe('Stadtpark — décor', () => {
   it('rien sur la chaussée ni sur le sentier (sommets et centres des triangles, de 7 cm à 5 m)', () => {
     track.root.updateMatrixWorld(true);
     const bad: string[] = [];
-    const lane = track.shortcuts![0].path;
+    const lanes = track.shortcuts!.map((s, i) => ({ path: s.path, half: i ? GARDEN_HALF : LANE_HALF }));
     const v = new THREE.Vector3();
     const q = new THREE.Vector3();
     const c = new THREE.Vector3();
     const seg = new THREE.Line3();
     const m = new THREE.Matrix4();
-    for (const o of track.decor.children) {
-      if (!(o instanceof THREE.Mesh)) continue;
+    track.decor.traverse((o) => {
+      // les silhouettes « :loin » partagent les places des modèles proches
+      if (!(o instanceof THREE.Mesh) || /:(loin|suite)$/.test(o.name)) return;
       const g = o.geometry as THREE.BufferGeometry;
       const pos = g.getAttribute('position');
       const id = (i: number): number => (g.index ? g.index.getX(i) : i);
@@ -126,12 +151,13 @@ describe('Stadtpark — décor', () => {
             seen.add(key);
             const n = near(p.x, p.z);
             const h = p.y - n.y;
-            const inLane = p.y < 5 && lane.some((a, j) => j + 1 < lane.length && seg.set(a, lane[j + 1]).closestPointToPoint(q.set(p.x, 0, p.z), true, c).distanceTo(q) < LANE_HALF - 0.1);
+            const onRoad = n.d < R && h < 0.15; // peinture de la chaussée, là où un sentier la rejoint
+            const inLane = !onRoad && p.y < 5 && lanes.some(({ path: lane, half }) => lane.some((a, j) => j + 1 < lane.length && seg.set(a, lane[j + 1]).closestPointToPoint(q.copy(p), true, c).setY(0).distanceTo(q.setY(0)) < half - 0.1 && p.y - Math.max(a.y, lane[j + 1].y) > 0.1));
             if (inLane || (n.d < R + 0.1 && h > (n.y > 0.001 && n.y < TERRACE - 0.001 ? 0.3 : 0.1) && h < 5)) bad.push(`${o.name} ${key}`);
           }
         }
       }
-    }
+    });
     expect([...new Set(bad)].slice(0, 12)).toEqual([]);
   }, 120_000);
 
@@ -156,7 +182,7 @@ describe('Stadtpark — décor', () => {
     expect(ray.intersectObjects(track.root.children, true)[0].point.y).toBeLessThan(-1.5);
   });
 
-  it('budget : 45 maillages, 176 000 triangles, 7 Mo de géométrie', () => {
+  it('budget : 52 maillages, 245 000 triangles pour 1 885 m (la vue la pire reste plafonnée dans poids-circuits), 8,5 Mo de géométrie', () => {
     let meshes = 0;
     let tris = 0;
     let bytes = 0;
@@ -165,6 +191,7 @@ describe('Stadtpark — décor', () => {
       if (!(o instanceof THREE.Mesh)) return;
       const g = o.geometry as THREE.BufferGeometry;
       const inst = o instanceof THREE.InstancedMesh ? o : null;
+      if (o.name.endsWith(':loin')) return; // silhouette lointaine : dessinée à la place du modèle proche, jamais en plus
       meshes++;
       // un jumeau « :suite » dessine l'autre moitié de la même géométrie
       if (inst || !seen.has(g)) tris += ((g.index?.count ?? g.getAttribute('position').count) / 3) * (inst?.count ?? 1);
@@ -175,9 +202,9 @@ describe('Stadtpark — décor', () => {
       bytes += g.index?.array.byteLength ?? 0;
     });
     console.log(`Stadtpark : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
-    expect(meshes).toBeLessThanOrEqual(45);
-    expect(tris).toBeLessThanOrEqual(176_000);
-    expect(bytes / 1e6).toBeLessThanOrEqual(7);
+    expect(meshes).toBeLessThanOrEqual(52);
+    expect(tris).toBeLessThanOrEqual(245_000);
+    expect(bytes / 1e6).toBeLessThanOrEqual(8.5);
   });
 
   it('terrain allégé : la chaussée dessinée suit la piste à 3 cm près, sans trou', () => {
@@ -228,6 +255,17 @@ describe('Stadtpark — raccourci et courses', () => {
     expect(m.gates.passed).toBe(m.gates.expected);
   });
 
+  it('sentier du jardin : étroit, gagne 0,9 à 1,9 s, sans mur ni remise en piste', () => {
+    const t = createTrack();
+    t.shortcuts = [t.shortcuts![1]];
+    const m = measureShortcut(t);
+    console.log(`Hofgarten : gain ${m.gain.toFixed(2)} s, murs ${m.cut.wallHits}`);
+    expect(m.cut).toMatchObject({ reached: true, wallHits: 0, respawns: 0 });
+    expect(m.gain).toBeGreaterThan(0.9);
+    expect(m.gain).toBeLessThan(1.9);
+    expect(m.gates.passed).toBe(m.gates.expected);
+  });
+
   it.each(['50cc', '100cc', '150cc', 'elysee'] as const)('%s : 12 karts à l’arrivée après 3 tours, personne bloqué plus de 5 s', async (cc) => {
     const { RaceManager } = await import('../../src/core/RaceManager');
     const { createBotBrain } = await import('../../src/ai/BotDriver');
@@ -247,7 +285,7 @@ describe('Stadtpark — raccourci et courses', () => {
     const laps = rm.racers.map((r) => r.finishTime / 3).sort((a, b) => a - b);
     const mean = laps.reduce((a, b) => a + b) / laps.length;
     console.log(`Stadtpark ${cc} : tour moyen ${mean.toFixed(1)} s, premier ${laps[0].toFixed(1)} s, dernier ${laps[laps.length - 1].toFixed(1)} s, arrêt max ${worst.toFixed(1)} s`);
-    if (cc === '100cc') expect(mean).toBeGreaterThan(45);
-    if (cc === '100cc') expect(mean).toBeLessThan(62);
+    if (cc === '100cc') expect(mean).toBeGreaterThan(62);
+    if (cc === '100cc') expect(mean).toBeLessThan(85);
   }, 180_000);
 });

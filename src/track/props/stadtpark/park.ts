@@ -12,17 +12,17 @@ const AUTUMN = [0xd6a23a, 0xc98a33, 0xb9672c, 0xa9532b, 0xa8963a, 0x7f8f3c, 0xc4
 const GREENS = [0x4c6a30, 0x567336, 0x435f2c, 0x61752f, 0x6f7f38, 0x8a7a34] as const;
 const LEAVES = [0xb5722f, 0xc98f3a, 0x9a5a2c, 0xa8853a] as const;
 
-type Zone = 'street' | 'cobbles' | 'wood' | 'axis';
-const ROAD: Record<Zone, readonly [color: number, skin: Skin]> = { street: [0x676a6e, 'rough'], cobbles: [0x7b736b, 'brick'], wood: [0xa8936f, 'rough'], axis: [0xc2b49a, 'rough'] };
-const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x8b867d, 'brick'], cobbles: [0x6c655e, 'brick'], wood: [0x8f7550, 'rough'], axis: [0xb3a486, 'rough'] };
-const BEYOND: Record<Zone, readonly [number, Skin]> = { street: [0x8f8a82, 'rough'], cobbles: [0x77663f, 'rough'], wood: [0x7c6a3c, 'rough'], axis: [0x7f9048, 'rough'] };
+type Zone = 'street' | 'court' | 'cobbles' | 'wood' | 'axis';
+const ROAD: Record<Zone, readonly [color: number, skin: Skin]> = { street: [0x676a6e, 'rough'], court: [0x9b9994, 'brick'], cobbles: [0x7b736b, 'brick'], wood: [0xa8936f, 'rough'], axis: [0xc2b49a, 'rough'] };
+const SHOULDER: Record<Zone, readonly [number, Skin]> = { street: [0x8b867d, 'brick'], court: [0xb8b2a6, 'brick'], cobbles: [0x6c655e, 'brick'], wood: [0x8f7550, 'rough'], axis: [0xb3a486, 'rough'] };
+const BEYOND: Record<Zone, readonly [number, Skin]> = { street: [0x8f8a82, 'rough'], court: [0x9d988e, 'brick'], cobbles: [0x77663f, 'rough'], wood: [0x7c6a3c, 'rough'], axis: [0x7f9048, 'rough'] };
 /** Bord de la prairie, au demi-tour. */
 const MEADOW = [0x93b04f, 'rough'] as const;
 const CHANNEL: Partial<Record<Skin, number>> = { brick: 0, tile: 1, rubble: 2, rough: 3 };
 
 export function zoneAt(t: Site): (s: number, x: number, z: number) => Zone {
-  const [a, b, c] = [SURFACE_LIMITS.cobbles, SURFACE_LIMITS.park, SURFACE_LIMITS.street].map((p) => t.sAt(p));
-  return (s, x, z) => (s < a || s > c || toPark(x, z)[0] > AXIS_END - 5 ? 'street' : s < b ? 'cobbles' : toPark(x, z)[0] > -44 && z < 20 + (x - 300) * 0.4 ? 'axis' : 'wood');
+  const [y, a, b, c] = [SURFACE_LIMITS.court, SURFACE_LIMITS.cobbles, SURFACE_LIMITS.park, SURFACE_LIMITS.street].map((p) => t.sAt(p));
+  return (s, x, z) => (s >= y && s < a ? 'court' : s < a || s > c || toPark(x, z)[0] > AXIS_END - 5 ? 'street' : s < b ? 'cobbles' : toPark(x, z)[0] > -44 && z < 20 + (x - 300) * 0.4 ? 'axis' : 'wood');
 }
 
 /** Repeint le terrain (aucune géométrie de plus sous les roues) et abaisse les murs bas en bordures. */
@@ -55,7 +55,7 @@ export function ground(t: Site, track: BuiltTrack): void {
       const s = q.t * L;
       const lat = Math.abs(q.lateral);
       const at = zone(s, x, z);
-      if (at === 'cobbles') for (let k = i * 2; k < i * 2 + 12; k++) uv[k] *= k % 2 ? 0.62 : 1.15; // rangs de pavés, 21 × 16 cm
+      if (at === 'cobbles' || at === 'court') for (let k = i * 2; k < i * 2 + 12; k++) uv[k] *= k % 2 ? 0.62 : 1.15; // rangs de pavés, 21 × 16 cm
       // chaussée, bordures et bas-côtés au même niveau : pas de fente entre les bandes
       if (lat < W + 0.4) for (let k = i; k < i + 6; k++) p.setY(k, track.spline.project(V(p.getX(k), 0, p.getZ(k))).point.y);
       if (lat < 6) {
@@ -87,8 +87,8 @@ export function ground(t: Site, track: BuiltTrack): void {
     const at = zone(q.t * L, w.getX(i), w.getZ(i));
     const [s, l] = toPark(w.getX(i), w.getZ(i));
     const stone = at === 'axis' && s > BASIN.from - 14 && s < BASIN.to + 2 && Math.abs(l) < ALLEY;
-    if (w.getY(i) - base > 0.4) w.setY(i, base + (at === 'street' ? 0.24 : at === 'cobbles' ? 0.3 : stone ? 0.42 : 0.36));
-    c.setHex(at === 'street' ? 0xb4b0a6 : at === 'cobbles' ? 0xa59d90 : stone ? 0xb9b6a8 : 0x55664a);
+    if (w.getY(i) - base > 0.4) w.setY(i, base + (at === 'street' || at === 'court' ? 0.24 : at === 'cobbles' ? 0.3 : stone ? 0.42 : 0.36));
+    c.setHex(at === 'street' || at === 'court' ? 0xb4b0a6 : at === 'cobbles' ? 0xa59d90 : stone ? 0xb9b6a8 : 0x55664a);
     wc.setXYZ(i, c.r, c.g, c.b);
   }
 }
@@ -117,6 +117,24 @@ function edges(t: Site): void {
   thicket(t, s(140, -40), s(200, -35), -1, 13.4);
   thicket(t, s(150, 85), s(40, 104), -1, 12.8);
   thicket(t, s(150, 85), s(48, 100), 1, 12.8);
+  // très grands hêtres au ras de la rue, feuilles rousses poussées en talus contre les bordures, barres basses de bois
+  const spans = [[s(60, -90), s(128, -115), 1], [s(88, -120), s(140, -113), -1], [s(149, -106), s(133, -52), 1], [s(150, 85), s(60, 96), -1], [s(140, 82), s(70, 93), 1]] as const;
+  for (const [s0, s1, side] of spans) {
+    for (let a = s0 + 4; a < s1; a += 15.5) {
+      const p = t.on(a, side * (12.2 + t.rand()));
+      if (t.free(p.x, p.z, 11.4, 7.5)) t.trees.push({ x: p.x, z: p.z, s: 1.3 + t.rand() * 0.16, sy: 1.42, yaw: a, color: t.pick(AUTUMN) });
+    }
+    for (let a = s0; a < s1; a += 1.5) {
+      const p = t.on(a, side * (8.6 + t.rand() * 1.5));
+      if (t.free(p.x, p.z, 8.5, 6)) t.disc(p.x, p.z, 0.8 + t.rand() * 0.8, 0.6 + t.rand() * 0.6, 0.05 + (Math.round(a) % 7) * 0.004, t.pick(LEAVES), 'rough', 6);
+    }
+    for (let a = s0; a + 3.4 < s1; a += 4.6) {
+      const [p, q] = [t.on(a, side * 10.6), t.on(a + 3.2, side * 10.6)];
+      if (!t.free(p.x, p.z, 9.6, 7) || !t.free(q.x, q.z, 9.6, 7)) continue;
+      t.mass.tube(p.clone().setY(0.42), q.clone().setY(0.42), 0.09, 0x7a5f42, 4);
+      for (const o of [p, q]) t.mass.tube(o.clone().setY(0), o.clone().setY(0.5), 0.08, 0x5f4a34, 4);
+    }
+  }
 }
 
 function grandAxis(t: Site): void {
