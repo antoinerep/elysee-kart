@@ -125,7 +125,7 @@ export class NightShift {
     }
     const bar = new THREE.BoxGeometry(GOLD.x1 - GOLD.x0 - 0.8, 0.12, 0.12);
     BEAMS.forEach(() => {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xff4a5c, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff2a44, transparent: true, opacity: 0.8, depthWrite: false });
       const m = new THREE.Mesh(bar, mat);
       m.name = 'musee:ronde:alarme';
       m.userData.bankAware = true;
@@ -186,8 +186,8 @@ export class NightShift {
         for (let k = 0; k < count; k++) if (Math.abs(karts[k].z - BEAMS[i]) < 1.6 && karts[k].x > GOLD.x0 && karts[k].x < GOLD.x1) this.flashAt[i] = time;
       const f = Math.max(0, 1 - (time - this.flashAt[i]) / FLASH);
       this.beamMats[i].opacity = 0.75 + 0.25 * f;
-      this.beamMats[i].color.setRGB(1, 0.29 + 0.6 * f * (calm ? 0.4 : 1), 0.36 + 0.3 * f);
-      this.beams[i].scale.set(1, 1 + 4 * f, 1 + 4 * f);
+      this.beamMats[i].color.setRGB(1, 0.03 + 0.2 * f * (calm ? 0.4 : 1), 0.06 + 0.12 * f);
+      this.beams[i].scale.set(1, 1 + 1.2 * f, 1 + 1.2 * f);
     }
   }
 }
