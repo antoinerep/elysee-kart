@@ -29,6 +29,12 @@ const PARIS: readonly Range[] = [
   [1550, 1565],
 ];
 
+/** Branches basses des arbres d'alignement, relevées tous les 5 m. */
+const STADTPARK: readonly Range[] = [
+  [20, 50], [155, 235], [355, 385], [480, 490], [565, 655], [740, 990], [1035, 1045], [1355, 1395],
+  [1435, 1445], [1745, 1760], [2020, 2145], [2195, 2205], [2250, 2335], [2355, 2455], [2480, 2675],
+];
+
 /**
  * Endroits (m) où un portique passerait sous un pont, dans un tunnel, à travers le décor ou sur le trajet d'un obstacle :
  * `TrackData` ne le dit pas. Clé : `TrackData.name` ; le miroir suit son circuit d'origine (mêmes abscisses).
@@ -43,6 +49,8 @@ export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
   'Lille — Grande Braderie': LILLE,
   'Rome — Circuito dei Sette Colli': [[1380, 1380], [1425, 1425]], // branches de pins
   'Repas présidentiel': [[170, 190]], // dans la bouteille
+  'Stadtpark — Tour du planétarium': STADTPARK,
+  'Stadtpark — Course d’anciennes': STADTPARK,
   'Repas présidentiel — Le dessert': [[170, 190]], // dans le biscuit roulé
   'Caventou — Tour du quartier': CAVENTOU,
   'Caventou — Sortie d’école': CAVENTOU,

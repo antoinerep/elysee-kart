@@ -7,8 +7,8 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GeometryBatch, mulberry32 } from '../../TrackBuilder';
 import { Face, UP } from '../caventou/kit';
 import { saddle, shell } from './kit';
-import { clearing } from './lake';
-import { AXIS_END, POOL, STADIUM, toPark } from './layout';
+import { onRoad } from './fabric';
+import { AXIS_END, inPark, toPark } from './layout';
 import { OHLS, ULMEN, V, type Site } from './site';
 
 /** Couleur du brouillard, reprise au bas du ciel. */
@@ -22,23 +22,16 @@ const EDGE = 36;
 function wooded(t: Site, x: number, z: number): boolean {
   const [s, l] = toPark(x, z);
   if (s > 10 && s < AXIS_END + 10 && Math.abs(l) < 62) return false;
-  if (clearing(x, z)) return false;
-  if (((x - STADIUM.x) / (STADIUM.rx + 12)) ** 2 + ((z - STADIUM.z) / (STADIUM.rz + 12)) ** 2 < 1) return false;
-  if (((x - POOL.x) / (POOL.rx + 12)) ** 2 + ((z - POOL.z) / (POOL.rz + 12)) ** 2 < 1) return false;
-  // quartier bâti : profondeur des parcelles derrière chaque rue
-  const lat = (a: typeof ULMEN): number => -(x - a.a[0]) * a.d[1] + (z - a.a[1]) * a.d[0];
-  if (z < 112 && z > 10 && lat(ULMEN) < 46) return false;
-  if (z <= 10 && lat(OHLS) < 34) return false;
-  if (x < 60) return false;
-  // la rue au nord de l'entrée du parc reste ouverte
-  if (z < -120 && x < 165 + (z + 120) * -0.62) return false;
+  if (!inPark(x, z) || !inPark(x - 7, z) || !inPark(x + 7, z) || !inPark(x, z - 7) || !inPark(x, z + 7) || onRoad(x, z, 9)) return false;
+  // immeubles au bord de l'Ohlsdorfer Straße
+  if (z <= 10 && z > -98 && -(x - OHLS.a[0]) * OHLS.d[1] + (z - OHLS.a[1]) * OHLS.d[0] < 34) return false;
   return t.toTrack(x, z) > EDGE && t.toLane(x, z) > 26;
 }
 
 /** Couronnes jointives : une petite pyramide par maille, et un rideau sombre jusqu'au sol en lisière. */
 export function canopy(t: Site): void {
   const rnd = mulberry32(904);
-  const [x0, z0, nx, nz] = [60, -330, 50, 52];
+  const [x0, z0, nx, nz] = [50, -240, 42, 48];
   const h = Array.from({ length: (nx + 1) * (nz + 1) }, () => [rnd(), rnd(), rnd()] as const);
   const corner = (i: number, j: number): THREE.Vector3 => {
     const r = h[j * (nx + 1) + i];
@@ -103,20 +96,16 @@ export function town(t: Site): void {
     for (let y = 1.6; y + 1.6 < h; y += 3.1) for (let u = 1.6; u + 1.5 < w; u += 3.4) f.rect(u, u + 1.5, y, y + 1.6, 0.05, 0x66747f);
   };
   // de grands arcs autour du plan, tournés vers le parc
-  const [cx, cz] = [265, -15];
-  for (let i = 0; i < 62; i++) {
-    const a = (i / 62) * Math.PI * 2;
-    // à l'ouest, l'anneau passe derrière la place et la Himmelstraße
-    const wide = Math.cos(a) < 0 ? 1 - Math.cos(a) * 0.36 : 1;
-    const [x, z] = [cx + Math.cos(a) * 425 * wide, cz + Math.sin(a) * 338];
+  const [cx, cz] = [150, 45];
+  for (let i = 0; i < 74; i++) {
+    const a = (i / 74) * Math.PI * 2;
+    const [x, z] = [cx + Math.cos(a) * 490, cz + Math.sin(a) * 385];
+    if (inPark(x, z)) continue;
     const yaw = Math.atan2(cx - x, cz - z);
     const w = 26 + rnd() * 12;
     block(x - (Math.cos(yaw) * w) / 2, z + (Math.sin(yaw) * w) / 2, yaw, w, 12 + rnd() * 7);
   }
-  // rues à l'ouest, vues dans l'enfilade des carrefours
-  for (const [x, z, w, h] of [[-52, -160, 32, 15], [-20, -190, 30, 13], [16, -196, 28, 15], [54, -206, 28, 14], [-30, 178, 32, 14], [14, 186, 28, 13]] as const)
-    block(x, z, Math.atan2(30 - x, -15 - z), w, h);
-  for (const [x, z, h] of [[-262, -44, 46], [118, 330, 52]] as const) {
+  for (const [x, z, h] of [[-300, -60, 46], [60, 400, 52]] as const) {
     t.box(x, h * 0.32, z, 7, h * 0.64, 7, 0.3, 0x8d4a3a);
     t.mass.add(new THREE.ConeGeometry(5, h * 0.42, 4), new THREE.Matrix4().makeRotationY(0.3 + Math.PI / 4).setPosition(x, h * 0.85, z), 0x6f9a8a);
   }

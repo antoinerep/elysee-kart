@@ -1,5 +1,5 @@
 /**
- * Course d'anciennes — les lieux de la fête : paddock du Linnering, chronométrage du planétarium, tableau d'affichage,
+ * Course d'anciennes — les lieux de la fête : paddock de l'Otto-Wels-Straße, chronométrage du planétarium, tableau d'affichage,
  * stand de saucisses, marché de pièces, estrade de jazz. Géométries fondues dans le quartier (`Place.k`).
  */
 import * as THREE from 'three';
@@ -64,12 +64,12 @@ function awning(k: Duo, m: THREE.Matrix4, w: number, d: number, h: number, a: nu
   for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) for (const z of [-d / 2, d / 2]) k.c.put(m, k.c.box, x, h / 2, z, 0.08, h, 0.08, CREAM);
 }
 
-/** Paddock : renvoie les jambes du mécanicien, à part parce qu'elles bougent. `at(u)` : abscisse au point u de la voie. */
+/** Paddock : renvoie les jambes du mécanicien, à part parce qu'elles bougent. `at(u)` : abscisse au point u du paddock. */
 export function paddock(p: Place, at: (u: number) => number): { mesh: THREE.Mesh } {
   const { k, person } = p;
   const { c, d } = k;
   /** Repère du paddock, +z vers la route. */
-  const spot = (u: number, lat: number, turn = 0): THREE.Matrix4 => p.roadside(at(u), -lat, turn, 0.03);
+  const spot = (u: number, lat: number, turn = 0): THREE.Matrix4 => p.roadside(at(u), -lat - 4.4, turn, 0.07);
   const crew = { cloth: OVERALL, pants: OVERALL, cap: 0x4a4f57 };
 
   // le nom du lieu, face aux karts qui arrivent

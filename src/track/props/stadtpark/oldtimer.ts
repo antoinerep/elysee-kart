@@ -1,13 +1,13 @@
 /**
  * Stadtpark, variante « Course d'anciennes » (DESIGN §7.0.0 octies) : rassemblement de véhicules d'autrefois, ambiance
- * années 1950. Rues bordées de bottes de paille et de fanions, paddock au Linnering, chronométrage au planétarium,
+ * années 1950. Rues bordées de bottes de paille et de fanions, paddock sur la chaussée fermée de l'Otto-Wels-Straße, chronométrage au planétarium,
  * marché de pièces et jazz sur la pelouse, une famille qui pousse sa voiture sans avancer.
  *
  * Décor seulement : tracé, sol, boîtes et raccourci sont ceux du circuit normal. Tout est posé derrière les bordures, à
- * plus de `CLEAR` m de la limite des karts, sentier du bois compris ; seuls l'arche et les fanions passent au-dessus de
+ * plus de `CLEAR` m de la limite des karts, sentier du parc compris ; seuls l'arche et les fanions passent au-dessus de
  * la route, à plus de `OVER_ROAD` m. Mouvements : fonctions pures du temps de course (`updateShow`), pause comprise.
  *
- * Le décor est coupé en six quartiers, simplifiés avec la distance pour chaque caméra. Noms reconnus par le mode Fluide
+ * Le décor est coupé en dix quartiers, simplifiés avec la distance pour chaque caméra. Noms reconnus par le mode Fluide
  * (`render/FluidDecor.ts`).
  */
 import * as THREE from 'three';
@@ -28,7 +28,7 @@ import { CREAM, LEATHER, roadster, STREET_COLORS, STREET_MODELS } from './oldtim
 import { boardAt, buildFlags, buildHands, finaleAt, FlipBoard, type Dial, type FlagSpec } from './oldtimerFx';
 import { OldSigns } from './oldtimerSigns';
 import { jazzStage, market, paddock, scoreboard, telescope, timing, wurst, type Place } from './oldtimerStands';
-import { Axis, HIMMEL, PLACE, type Site } from './site';
+import { SOUTH, ULMEN, type Site } from './site';
 
 /** Hauteur minimale (m) de l'arche et des fanions au-dessus de la route. */
 export const OVER_ROAD = 8.3;
@@ -50,13 +50,13 @@ const PEOPLE_VIEW = 120;
 /** Portée (m) des bottes de paille. */
 const STRAW_VIEW = 130;
 
-export const ZONES = ['start', 'place', 'himmel', 'linnering', 'tour', 'pelouse', 'ulmen'] as const;
+export const ZONES = ['start', 'place', 'himmel', 'ring', 'foret', 'tour', 'pelouse', 'sud', 'ulmen'] as const;
 export type Zone = (typeof ZONES)[number];
 /** Portée d'affichage (m, depuis le bord) des zones de ville : au-delà, immeubles et arbres les cachent. */
-const HIDDEN: Partial<Record<Zone, number>> = { start: 45, place: 40, himmel: 60, ulmen: 45, pelouse: 120 };
+const HIDDEN: Partial<Record<Zone, number>> = { start: 45, place: 40, himmel: 50, ring: 50, foret: 70, pelouse: 90, tour: 90, sud: 45, ulmen: 45 };
 
 /** La famille : abscisse, écart à droite, avancée (m) et durée (s) d'un effort. */
-export const FAMILY = { s: 64, lat: 10.4, push: 0.55, cycle: 7 } as const;
+export const FAMILY = { s: 104, lat: -13, push: 0.55, cycle: 7 } as const;
 /** Avancée de la vieille voiture : on pousse, elle recule. */
 export function pushAt(time: number): number {
   const u = (((time / FAMILY.cycle) % 1) + 1) % 1;
@@ -96,9 +96,9 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   const v = new THREE.Vector3();
 
   // --- Place libre : ce que le circuit a déjà posé entre 0,35 et 1,9 m du sol
-  const occ = new Occupancy(-250, -160, 560, 212, 0.4);
+  const occ = new Occupancy(-330, -260, 570, 380, 0.4);
   {
-    for (const { pos: p } of [site.mass, site.quarter]) for (let i = 0; i < p.length; i += 9) {
+    for (const { pos: p } of [site.mass]) for (let i = 0; i < p.length; i += 9) {
       const lo = Math.min(p[i + 1], p[i + 4], p[i + 7]);
       const hi = Math.max(p[i + 1], p[i + 4], p[i + 7]);
       const base = lo >= TERRACE - 0.3 ? TERRACE : 0;
@@ -129,11 +129,12 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   };
   const zoneOf = (x: number, z: number): Zone => {
     const [s, l] = toPark(x, z);
-    if (s > 62 && Math.abs(l) < 60) return 'pelouse';
-    if (s > -60 && Math.abs(l) < 60) return 'tour';
+    if (s > -60 && s < 200 && Math.abs(l) < 60 && z < 40) return s > 62 ? 'pelouse' : 'tour';
+    if (x > 330) return z < 0 ? (x > 402 ? 'foret' : 'ring') : 'sud';
+    if (z < -56 && x > 30) return 'ring';
+    if (z > 215) return x > 62 ? 'sud' : 'ulmen';
     if (x < -95) return z > 60 ? 'place' : 'himmel';
-    if (x < 2 && z > 14) return 'start';
-    return z > 14 ? 'ulmen' : x > 90 ? 'linnering' : z < -56 ? (x < 30 ? 'himmel' : 'linnering') : z > -20 ? 'start' : 'himmel';
+    return z < 0 ? 'himmel' : x < 4 ? 'start' : 'ulmen';
   };
 
   // --- Les gens
@@ -145,7 +146,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     const look = randomLook(rand);
     const zone = zoneOf(v.x, v.z);
     // en ville, tout le monde a une casquette : deux maillages de moins
-    const scarf = zone !== 'place' && zone !== 'himmel' && (o.scarf ?? (o.cap === undefined && rand() < 0.28));
+    const scarf = (zone === 'start' || zone === 'tour' || zone === 'pelouse' || zone === 'foret') && (o.scarf ?? (o.cap === undefined && rand() < 0.28));
     const spec: FigureSpec = {
       pose, x: v.x, y: v.y, z: v.z, yaw: yawOf(m) + yaw, phase: rand(),
       look: { ...look, cloth: o.cloth ?? pick(CLOTHS), pants: o.pants ?? pick([0x3a3f47, 0x5c4a38, 0x6f6a5c, 0x2c3440]), hair: scarf ? pick(SCARVES) : o.cap ?? pick(CAPS), scale: look.scale * (o.scale ?? 1) },
@@ -193,28 +194,28 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     for (const [a, h] of [[-1.06, 0], [0, 0], [1.06, 0], [-0.53, 0.5], [0.53, 0.5], [0, 1]] as const) bale(s + a, lat, y + h);
   };
   const Ls = L;
-  /** Abscisses du parc, comptées depuis le carrefour comme avant la boucle ouest. */
-  const P = site.sAt([110, -117]) - 150;
-  const [sq0, sq1, hi0, hi1] = [PLACE.at(8), PLACE.at(78), HIMMEL.at(128), HIMMEL.at(26)].map((p) => site.sAt(p));
-  for (const [a, b, side] of [[Ls - 122, Ls - 66, -1], [Ls - 122, Ls - 66, 1], [Ls - 58, Ls - 3, -1], [Ls - 40, Ls - 3, 1], [4, 58, -1], [4, 56, 1], [P + 84, P + 116, -1], [P + 84, P + 116, 1], [sq0, sq1, -1], [sq0 + 20, sq1 - 14, 1]] as const) {
+  // repères : place, Himmelstraße, forêt, tour (entrée, dos, marches), bouts de l'Ulmenstraße
+  const at = (x: number, z: number): number => site.sAt([x, z]);
+  const [sq0, sq1, hi0, hi1] = [site.sAt(SOUTH.at(118)), at(-160, 113), at(-196, -28), at(-60, -43)];
+  const [w0, back, foot] = [at(415, -214), site.sAt(park(-39, 0)), site.sAt(park(30, -29))];
+  for (const [a, b, side] of [[Ls - 122, Ls - 62, -1], [Ls - 122, Ls - 82, 1], [Ls - 34, Ls - 3, -1], [Ls - 34, Ls - 3, 1], [4, 58, -1], [4, 48, 1], [w0 + 10, w0 + 64, -1], [w0 + 12, w0 + 62, 1], [sq0, sq1, -1], [sq0 + 6, sq1 - 14, 1]] as const) {
     wall(a, b, side);
     spectators(a + 1, b - 1, side);
   }
   for (const e of [-1, 1] as const) spectators(hi0, hi1, e, 1, 2.6, 0.06);
-  spectators(P + 146, P + 176, -1, 1, 1.7, 0);
-  spectators(P + 190, P + 232, 1, 2, 1.5, 0);
-  wall(P + 188, P + 236, 1, 0);
-  wall(P + 150, P + 176, -1, 0);
-  wall(P + 150, P + 172, 1, 0);
+  spectators(back - 34, back + 34, 1, 2, 1.5, 0);
+  spectators(foot - 4, foot + 26, 1, 1, 1.7, 0);
+  wall(back - 36, back + 36, 1, 0);
+  wall(foot - 6, foot + 24, 1, 0);
 
-  for (const [s, lat, y] of [[P + 124, -9.3, 0], [P + 138, 9.4, 0], [P + 183, -9.3, 0], [P + 245, 9.4, 0], [sq1 + 12, -9.3, 0.09], [sq1 + 26, -9.3, 0.09], [hi0 - 14, -9.4, 0.06], [hi0 - 24, -9.4, 0.06], [L - 64, 9.3, 0.09], [L - 125, -9.3, 0.09]] as const) pile(s, lat, y);
+  for (const [s, lat, y] of [[back - 46, 9.4, 0], [back + 46, 9.4, 0], [foot + 34, 9.4, 0], [sq1 + 12, -9.3, 0.09], [sq1 + 26, -9.3, 0.09], [hi0 - 8, -9.4, 0.06], [w0 + 74, 9.3, 0.09], [L - 74, 9.3, 0.09], [L - 125, -9.3, 0.09]] as const) pile(s, lat, y);
 
   // --- Commissaires, perchés sur une botte, drapeau à damier
   const marshal = (s: number, lat: number, y = 0.09): void => {
     bale(s, lat, y);
     person(roadside(s, lat, lat > 0 ? 0.5 : -0.5, y + 0.5), 0, 0, 0, 0, 'sign', { cloth: 0xf3efe2, pants: 0xf3efe2, cap: 0xf3efe2, flag: 'checker' });
   };
-  for (const [s, lat, y] of [[7.5, -9.6, 0.09], [7.5, 9.6, 0.09], [60.5, 9.4, 0.09], [sq0 - 6, -9.6, 0.09], [hi0 - 4, 9.6, 0.06], [hi1 + 4, -9.6, 0.06], [P + 120, -9.6, 0], [P + 180.5, 9.5, 0], [P + 239, 9.6, 0], [L - 128, 9.6, 0.09], [L - 62, -9.6, 0.09]] as const) marshal(s, lat, y);
+  for (const [s, lat, y] of [[7.5, -9.6, 0.09], [7.5, 9.6, 0.09], [52, 9.4, 0.09], [sq0 - 6, -9.6, 0.09], [hi0 - 4, 9.6, 0.06], [hi1 + 4, -9.6, 0.06], [w0 + 6, 9.6, 0.09], [back - 40, 9.5, 0], [foot + 29, 9.6, 0], [L - 128, 9.6, 0.09], [L - 56, -9.6, 0.09]] as const) marshal(s, lat, y);
 
   // --- Arche de départ, peinte à la main
   {
@@ -261,23 +262,24 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
     }
     over.push({ s: wrap(s), clear: low });
   };
-  for (const s of [-113, -95, -77, -52, -34, -16, 17, 33, 49, sq0 + 10, sq0 + 34, sq0 + 58, hi0 + 10, hi0 + 32, hi0 + 54, hi0 + 76, ...[88, 104, 154, 172, 192, 213.5, 228].map((s) => P + s)]) bunting(s);
+  for (const s of [-113, -95, -77, -34, -16, 17, 33, 49, sq0 + 10, sq0 + 34, sq0 + 58, hi0 + 10, hi0 + 32, hi0 + 54, hi0 + 76, w0 + 16, w0 + 34, w0 + 52, back - 28, back, back + 28, foot + 8]) bunting(s);
 
   // --- Voitures d'autrefois garées dans les rues, à la place des voitures d'aujourd'hui
   let parked = 0;
   site.cars.forEach((c, i) => {
-    // rue pavée, voitures en épi des deux côtés : une place libre sur quatre
-    if (i % 4 === 3 && zoneOf(c.x, c.z) === 'himmel') return;
+    // moins de voitures qu'en semaine, surtout loin de la fête
+    const zone = zoneOf(c.x, c.z);
+    if (zone === 'foret' && site.sAt([c.x, c.z]) < w0 + 76) return;
+    if (zone !== 'start' && zone !== 'place' && i % (zone === 'himmel' ? 9 : 7)) return;
     parked++;
     const [body, roof] = STREET_COLORS[(i * 3 + 1) % STREET_COLORS.length];
     const m = frame(c.x, c.y ?? 0, c.z, c.yaw ?? 0).scale(new THREE.Vector3(0.97, 0.97, 0.97));
-    STREET_MODELS[(i * 2 + (i >> 2)) % 3](duos[zoneOf(c.x, c.z)], m, { body, roof });
+    STREET_MODELS[(i * 2 + (i >> 2)) % 3](duos[zone], m, { body, roof });
   });
 
   // --- Paddock, chronométrage, pelouse
-  const road = new Axis([150, -112], [131, -47]);
   const place = (k: Duo): Place => ({ k, signs, rand, person, roadside, onPark, frame });
-  const legs = paddock(place(duos.linnering), (u) => site.sAt(road.at(u, 0)));
+  const legs = paddock(place(duos.foret), (u) => w0 + 10 + u);
   dials.push(...timing(place(duos.tour)));
   const digits = scoreboard(place(duos.pelouse));
   wurst(place(duos.pelouse));
@@ -303,7 +305,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   const family = new THREE.Group();
   family.name = `${N}famille`;
   const figures = new FigureKit(clock, true);
-  const start = site.on(FAMILY.s, FAMILY.lat, 0.09);
+  const start = site.on(FAMILY.s, FAMILY.lat, 0.12);
   const heading = site.yawAt(FAMILY.s);
   {
     const k: Duo = { c: new PropKit(), d: new PropKit() };
@@ -351,7 +353,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
 
   // --- Fumigènes du dernier tour, derrière les bordures
   const smokeSources: SmokeSource[] = [];
-  const cans: ReadonlyArray<readonly [s: number, side: 1 | -1, y: number]> = [[-70, -1, 0], [-46, 1, 0], [-18, -1, 0], [-14, 1, 0], [34, 1, 0], [12, -1, 0], [12, 1, 0], [52, -1, 0], [sq0 + 12, -1, 0], [sq0 + 50, -1, 0], [P + 110, 1, 0], [P + 148, -1, 0], [P + 186, 1, 0], [P + 232, 1, 0], [P + 530, 1, 0], [P + 640, 1, 0], [P + 716, -1, 0], [P + 800, -1, 0]];
+  const cans: ReadonlyArray<readonly [s: number, side: 1 | -1, y: number]> = [[-70, -1, 0], [-18, -1, 0], [-14, 1, 0], [34, 1, 0], [12, -1, 0], [12, 1, 0], [52, -1, 0], [sq0 + 12, -1, 0], [sq0 + 50, -1, 0], [w0 + 30, 1, 0], [w0 + 60, -1, 0], [back - 20, 1, 0], [back + 20, 1, 0], [foot + 14, 1, 0], [site.sAt(park(130, -ALLEY)), 1, 0], [at(403, 100), 1, 0], [at(270, 239), 1, 0], [site.sAt(ULMEN.at(20)), -1, 0]];
   cans.forEach(([s, side], i) => {
     const p = site.on(wrap(s), side * (W + 3.3));
     if (!site.free(p.x, p.z, W + 2.8)) return;
@@ -409,7 +411,7 @@ export function addOldtimer(track: BuiltTrack, site: Site): OldtimerInfo {
   const straw = instances('paille', baleGeometry(), bales);
   straw.name = `${N}paille`;
   add(straw);
-  for (const part of splitInstances(straw, 190)) {
+  for (const part of splitInstances(straw, 520)) {
     part.userData.bankAware = true;
     within(part, STRAW_VIEW);
   }

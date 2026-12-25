@@ -234,3 +234,11 @@ export function lantern(m: Mass, x: number, z: number, y0 = 0.09): void {
   m.tube(v(3.62), v(3.86), 0.31, IRON, 6, 0.1);
   m.tube(v(3.86), v(4.05), 0.06, IRON, 4, 0.02);
 }
+
+/** Pignon ou mur du fond : rangées de vitrages simples. */
+export function plainWall(f: Face, w: number, y0: number, y1: number, glass = 0x66747f, step = 3): void {
+  for (let y = y0; y + 1.6 < y1; y += 3) for (let u = 1; u + 1.4 < w; u += step) {
+    f.rect(u - 0.08, u + 1.48, y - 0.08, y + 1.68, 0.02, 0xe6e3da);
+    f.rect(u, u + 1.4, y, y + 1.6, 0.035, glass);
+  }
+}

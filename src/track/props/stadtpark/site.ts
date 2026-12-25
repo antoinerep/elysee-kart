@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { TrackSpline } from '../../TrackBuilder';
 import { Face, Mass, UP, type Skin } from '../caventou/kit';
 import type { Spot } from '../caventou/props';
-import { gardenPath, lanePath, type P2 } from './layout';
+import { FORK, lanePath, type P2 } from './layout';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -34,18 +34,12 @@ export class Axis {
   }
 }
 
-/** Ohlsdorfer Straße (tronçon fermé, de la fourche au carrefour), Ulmenstraße vers le nord, Himmelstraße vers l'ouest. */
-export const OHLS = new Axis([3, 17], [45, -68]);
-export const ULMEN = new Axis([30.5, 109], [3, 17]);
-export const HIMMEL = new Axis([45, -68], [-107, -59.4]);
-/** Boucle ouest, dans le sens de la course : Ohlsdorfer Straße vers le sud-ouest, bord de la place, allée, cour, passage. */
-export const SOUTH = new Axis([-8, 32], [-117, 134.6]);
-export const PLACE = new Axis([-117, 134.6], [-225, 146]);
-export const ALLEY = new Axis([-225, 146], [-204, 97]);
-export const LANE = new Axis([-204, 97], [-187, 13]);
-export const COURT = new Axis([-187, 13], [-107, 7]);
-export const PASS = new Axis([-107, 7], [-107, -59.4]);
-/** Le bas de l'Ohlsdorfer Straße repris vers le nord-est : les façades gardent leurs abscisses, comptées depuis la fourche. */
+/** Ohlsdorfer Straße hors course (de la fourche au carrefour), fin de l'Ulmenstraße vers le nord. */
+export const OHLS = new Axis([2.6, 14], [40, -60]);
+export const ULMEN = new Axis([24.7, 108.3], FORK);
+/** Ohlsdorfer Straße vers le sud-ouest : départ de la course. */
+export const SOUTH = new Axis([-11.05, 27.1], [-107.7, 114.8]);
+/** La même rue reprise vers le nord-est : les façades y gardent leurs abscisses, comptées depuis la fourche. */
 export const LOWER = new Axis(SOUTH.at(-7), SOUTH.at(-107));
 
 export interface Blob {
@@ -59,9 +53,7 @@ export interface Blob {
 }
 
 export class Site {
-  /** Maçonnerie en cours : `quarter` remplace `mass` pendant la pose de la boucle ouest. */
-  mass = new Mass();
-  readonly quarter = new Mass();
+  readonly mass = new Mass();
   readonly paint = new Mass();
   readonly cars: Spot[] = [];
   readonly lamps: Spot[] = [];
@@ -71,7 +63,7 @@ export class Site {
   readonly benches: Spot[] = [];
   readonly blobs: Blob[] = [];
   readonly people: { x: number; y: number; z: number; yaw: number }[] = [];
-  readonly lanes = [lanePath(), gardenPath()];
+  readonly lanes = [lanePath()];
   private readonly p = new THREE.Vector3();
   private readonly t = new THREE.Vector3();
   private readonly r = new THREE.Vector3();
@@ -79,7 +71,7 @@ export class Site {
   constructor(
     readonly spline: TrackSpline,
     public rand: () => number,
-    /** Course d'anciennes : le Linnering est laissé au paddock, pas de fourgon moderne. */
+    /** Course d'anciennes : pas de voiture moderne. */
     readonly vintage = false,
   ) {}
 

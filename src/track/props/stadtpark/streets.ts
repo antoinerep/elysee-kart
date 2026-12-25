@@ -2,12 +2,14 @@
  * Stadtpark : les rues du départ. Immeuble gris taupe et son jardin sauvage, voisin rouge de 1900, chaussées et fonds ;
  * le reste de l'Ohlsdorfer Straße est dans ohls.ts, l'Ulmenstraße dans ulmen.ts. Ni numéro, ni enseigne, ni vrai tag.
  */
-import * as THREE from 'three';
 import { Face, windowAt, type Opening, type Skin } from '../caventou/kit';
-import { balcony, F, GLASS, mansard, saddle, shell, WHITE } from './kit';
+import { buildFabric, onRoad } from './fabric';
+import { balcony, F, GLASS, mansard, shell, WHITE } from './kit';
 import { SURFACE_LIMITS, type P2 } from './layout';
-import { crossing, eastSide, NORTH, southBranch } from './ohls';
-import { Axis, bumpy, LOWER, OHLS, ULMEN, V, type Site } from './site';
+import { buildNorth } from './north';
+import { crossing, eastSide, southBranch } from './ohls';
+import { Axis, LOWER, OHLS, V, type Site } from './site';
+import { buildSouth } from './south';
 import { ulmen } from './ulmen';
 import { buildWest } from './west';
 
@@ -26,11 +28,10 @@ export function buildStreets(t: Site): void {
   crossing(t);
   eastSide(t);
   ulmen(t);
-  const main = t.mass;
-  t.mass = t.quarter; // maillage à part : hors de vue depuis le parc
   buildWest(t);
-  t.mass = main;
-  backdrop(t);
+  buildNorth(t);
+  buildSouth(t);
+  buildFabric(t);
 }
 
 /** Garde-corps de métal gris à deux lisses, le long d'une rue. */
@@ -45,17 +46,33 @@ export function railing(t: Site, ax: Axis, s0: number, s1: number, lat: number, 
 
 // ------------------------------------------------------------------ rues
 
+/** Trottoirs de dalles, coupés à la bouche des rues ; bordures. */
 function pavements(t: Site): void {
   const L = t.spline.length;
-  const s0 = t.sAt([58, 95]);
-  const court = t.sAt(SURFACE_LIMITS.court);
-  // trottoirs : dalles beiges puis pavés, de part et d'autre
-  for (const e of [-1, 1]) {
-    t.strip(s0, L, e * 8, e * 11.6, 0.09, 0x9a948a, 'chevron');
-    t.strip(0, court - 4, e * 8, e * 11.6, 0.09, 0x9a948a, 'chevron');
-    t.strip(s0, L, e * 7.88, e * 8, 0.09, 0xb4b0a6);
-  }
-  closedStreet(t);
+  const at = (p: P2): number => t.sAt(p);
+  // [début, fin, bord extérieur à gauche, à droite, largeur du trottoir]
+  const spans = [
+    [at(SURFACE_LIMITS.gras) - L, at(SURFACE_LIMITS.square), 11.8, 11.8],
+    [at(SURFACE_LIMITS.square), at(SURFACE_LIMITS.alster), 0, 11.8],
+    [at(SURFACE_LIMITS.alster), at(SURFACE_LIMITS.cobbles) - 8, 11.8, 11.8],
+    [at(SURFACE_LIMITS.ohls), at([111, -139]), 11.8, 11],
+    [at([111, -139]), at([398, -227]), 11.8, 0],
+    [at([466, 288]), at([353, 247]), 11.4, 0],
+    [at([353, 247]), at(SURFACE_LIMITS.gras), 11.4, 0],
+  ] as const;
+  for (const [s0, s1, left, right] of spans)
+    for (const [e, out] of [[-1, left], [1, right]] as const) {
+      if (!out) continue;
+      const n = Math.round((s1 - s0) / 4);
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [s0 + ((s1 - s0) * k) / n, s0 + ((s1 - s0) * (k + 1)) / n];
+        const p = t.on((a + b) / 2 + L, e * 10);
+        if (onRoad(p.x, p.z, 0.2)) continue;
+        t.strip(a + L, b + L, e * 8, e * out, 0.09, 0x9a948a, 'chevron');
+        t.strip(a + L, b + L, e * 7.86, e * 8, 0.09, 0xb4b0a6);
+      }
+    }
+  openLink(t);
 }
 
 /** Barrière rouge et blanche en travers d'une rue, à l'abscisse `u`, tournée vers `toward`. */
@@ -70,47 +87,28 @@ export function barrier(t: Site, ax: Axis, u: number, toward: 1 | -1, half = 5):
   }
 }
 
-/** Tronçon fermé de l'Ohlsdorfer Straße : chaussée ouverte pour travaux, vue depuis la fourche et le carrefour. */
-function closedStreet(t: Site): void {
+/** Ohlsdorfer Straße de la fourche au carrefour : vraie rue, hors course, fermée par deux barrières. */
+function openLink(t: Site): void {
   const band = (u0: number, u1: number, l0: number, l1: number, y: number, c: number, skin: Skin = 'rough', m = t.mass): void => t.flat([OHLS.at(u0, l0), OHLS.at(u1, l0), OHLS.at(u1, l1), OHLS.at(u0, l1)], y, c, m, skin);
-  band(-22, 86, -6.4, 6.4, 0.02, 0x676a6e);
+  band(-3, 76, -6.4, 6.4, 0.02, 0x676a6e);
   for (const e of [-1, 1]) {
-    band(-4, 82, e * 6.4, e * 11.6, 0.085, 0x9a948a, 'chevron');
-    band(-4, 82, e * 6.3, e * 6.45, 0.12, 0xb4b0a6, 'none');
+    band(4, 66, e * 6.4, e * 11.6, 0.085, 0x9a948a, 'chevron');
+    band(4, 66, e * 6.3, e * 6.45, 0.12, 0xb4b0a6, 'none');
   }
-  // pointe de la fourche : pavés jusqu'aux façades
-  t.flat([OHLS.at(-4, 6.4), OHLS.at(4, 11.6), ULMEN.at(88, 11.8), ULMEN.at(70, 11.8), ULMEN.at(66, 8.4)], 0.06, 0x8d877d, t.mass, 'chevron');
-  t.flat([OHLS.at(-4, -6.4), OHLS.at(-4, -11.6), LOWER.at(-2, -11.2), LOWER.at(-22, -11.2), LOWER.at(-22, -8)], 0.055, 0x8d877d, t.mass, 'chevron');
-  for (let u = 4; u < 70; u += 6) if (u < 18 || u > 40) band(u, u + 3, -0.1, 0.1, 0.04, 0xe8e6de, 'none', t.paint);
-  barrier(t, OHLS, -3.5, -1);
-  barrier(t, OHLS, 2.5, -1, 4);
-  barrier(t, OHLS, 76, 1);
-  // tranchée étroite et ses déblais, plaques d'acier, tuyaux, balises : tout reste bas, l'immeuble et son jardin se voient
-  band(18, 40, 0.6, 3, 0.05, 0x4a3b2c);
-  band(17.6, 40.4, 0.2, 0.6, 0.06, 0xa99f90);
-  band(17.6, 40.4, 3, 3.4, 0.06, 0xa99f90);
-  for (const u of [22, 33]) band(u, u + 2.6, 0, 3.6, 0.1, 0x6d6257, 'none');
-  for (const [u, l, r, h] of [[24, -2.6, 2, 1.1], [27.4, -2.9, 1.6, 0.9], [31, -2.5, 1.9, 1.2]] as const) {
+  // pointe de la fourche : triangle d'herbe, pavés jusqu'aux façades
+  t.flat([OHLS.at(-4, -6.4), OHLS.at(6, -11.6), LOWER.at(-2, -11.2), LOWER.at(-22, -11.2), LOWER.at(-22, -8)], 0.055, 0x8d877d, t.mass, 'chevron');
+  for (let u = 6; u < 60; u += 6) band(u, u + 3, -0.1, 0.1, 0.04, 0xe8e6de, 'none', t.paint);
+  barrier(t, OHLS, 4, -1);
+  barrier(t, OHLS, 64, 1);
+  for (let l = -5.2; l < 5; l += 1.2) t.flat([OHLS.at(67, l), OHLS.at(69.8, l), OHLS.at(69.8, l + 0.6), OHLS.at(67, l + 0.6)], 0.045, 0xe8e6de, t.paint, 'none');
+  // voitures garées dans la rue
+  for (const [u, l, c] of [[16, 5.2, 0x7f858b], [27, 5.2, 0x23262b], [33, 5.2, 0x9a2430], [44, 5.2, 0xc9cccd], [22, -5.2, 0x33383e], [38, -5.2, 0x2c3f5c]] as const) {
     const [x, z] = OHLS.at(u, l);
-    t.mass.add(bumpy(1, u), new THREE.Matrix4().makeScale(r, h, r).setPosition(x, 0.05, z), 0xb59c74);
-  }
-  for (let k = 0; k < 3; k++) {
-    const [a, b] = [OHLS.at(10, -3.4 + k * 0.55), OHLS.at(16, -3.4 + k * 0.55)];
-    t.mass.tube(V(a[0], 0.28 + (k === 1 ? 0.45 : 0), a[1]), V(b[0], 0.28 + (k === 1 ? 0.45 : 0), b[1]), 0.24, 0xc9713a, 8);
-  }
-  for (const [u, l] of [[6, 4.6], [12, 4.4], [17, 4.2], [24, 4.2], [31, 4.2], [38, 4.2], [42, -1], [60, 2], [66, -3]] as const) {
-    const [x, z] = OHLS.at(u, l);
-    for (let k = 0; k < 4; k++) t.box(x, 0.2 + k * 0.26, z, 0.26, 0.26, 0.08, OHLS.yaw, k % 2 ? WHITE : 0xc8352e);
-    t.box(x, 0.05, z, 0.5, 0.1, 0.4, OHLS.yaw, 0x3a3d40);
-  }
-  // passage piéton et ligne d'arrêt du carrefour
-  for (let l = -5.2; l < 5; l += 1.2) {
-    t.flat([OHLS.at(79, l), OHLS.at(81.8, l), OHLS.at(81.8, l + 0.6), OHLS.at(79, l + 0.6)], 0.045, 0xe8e6de, t.paint, 'none');
-    t.flat([NORTH.at(17, l), NORTH.at(19.8, l), NORTH.at(19.8, l + 0.6), NORTH.at(17, l + 0.6)], 0.045, 0xe8e6de, t.paint, 'none');
+    if (t.free(x, z, 10)) t.cars.push({ x, z, yaw: OHLS.yaw + (l < 0 ? Math.PI : 0), color: c, y: 0.02 });
   }
 }
 
-/** L’immeuble gris : enduit gris taupe, six niveaux de fenêtres étroites cerclées de blanc, attique sombre ; ailes blanches au nord. */
+/** L’immeuble gris : enduit gris taupe, six niveaux de fenêtres étroites cerclées de blanc, attique sombre ; aile blanche au nord. */
 function greyBlock(t: Site): void {
   const f = LINE.face(t.mass, 0, 64, 0);
   const g = f.at(1.6);
@@ -171,19 +169,10 @@ function greyBlock(t: Site): void {
     if (k > 0) balcony(a, 4.3, 9.6, y - 0.35, 1.2, 0x6a6660, k % 2 === 0, 0xd9d6ce);
   }
   a.rect(0, 10.4, 0, 2.3, 0.02, 0x6a6b6a);
-  // corps blanc plus bas
-  const b = f.at(37, -0.6);
-  shell(b, 23, 13, 0, 18.6, WHITE);
-  for (const u of [1.5, 6.4, 11.9, 17.2]) for (let k = 0; k < 5; k++) {
-    windowAt(b, u, 3.1 + k * 3.05, 2.9, 1.8, { panes: 3, frame: 0x5b6066, glass: 0x8194a3, sill: null });
-    if ((k + Math.round(u)) % 3 === 0) b.rect(u + 1.05, u + 1.9, 3.18 + k * 3.05, 4.8 + k * 3.05, 0.07, 0xa3907a);
-  }
-  b.rect(0, 23, 0, 2.4, 0.02, 0x8d8b85);
-  for (const u of [2, 9, 16]) b.rect(u, u + 4, 0.1, 2.2, 0.05, 0x5b6066);
-  // pignon nord, au-dessus de la Himmelstraße
-  const e = b.side(23, 1);
-  for (const u of [1.6, 5.4, 9.2]) for (let k = 0; k < 5; k++) windowAt(e, u, 3.1 + k * 3.05, 2, 1.8, { panes: 2, frame: 0x5b6066, glass: 0x8194a3, sill: null });
-  e.rect(0, 13, 0, 2.4, 0.02, 0x8d8b85);
+  // pignon nord, au-dessus des maisons basses
+  const e = a.side(10.4, 1);
+  for (const u of [1.6, 5.4, 9.2]) for (let k = 0; k < 7; k++) windowAt(e, u, 2.7 + k * 3, 2, 1.7, { panes: 2, frame: 0x5b6066, glass: 0x8194a3, sill: null });
+  e.rect(0, 14, 0, 2.4, 0.02, 0x8d8b85);
 }
 
 /** Rampe du garage, muret de béton, jardin de hautes herbes rousses, garde-corps au bord de la rue. */
@@ -205,34 +194,33 @@ function garden(t: Site): void {
   wall(out(17.4, 6.2), out(24, 6.2), 1.1);
   wall(out(0.9, 1), out(0.9, 3), 1.2);
   // sol du jardin, jusqu'au trottoir
-  t.flat([out(13.4, 0), out(60, 0), OHLS.at(71, -10.4), OHLS.at(18, -10.4)], 0.1, 0x7a6a3e);
+  t.flat([out(13.4, 0), out(31, 0), OHLS.at(33, -10.4), OHLS.at(18, -10.4)], 0.1, 0x7a6a3e);
   t.flat([out(22, 9), out(30, 12), out(29, 17), out(21, 14)], 0.12, 0x93a052);
   /** Place libre du jardin : ni contre la façade, ni dans la clairière. */
   const wild = (x: number, z: number, margin: number): boolean => {
     const [w, u] = [(x - f.o.x) * f.n.x + (z - f.o.z) * f.n.z, (x - f.o.x) * f.t.x + (z - f.o.z) * f.t.z];
-    if (w < 1.4 + margin || u < 13.8 + margin || u > 59 - margin) return false;
+    if (w < 1.4 + margin || u < 13.8 + margin || u > 37 - margin) return false;
     return !(w > 9 - margin && w < 17 + margin && u > 21 - margin && u < 30 + margin);
   };
   const grass = [0x8f5a3c, 0x80503a, 0xa3704c, 0x755440, 0x94804c, 0x6d5a3a] as const;
   // fourré roux continu, plus haut en s'éloignant de la rue, puis hautes herbes qui en sortent
   for (let row = 0; row < 6; row++)
-    for (let u = 19 + (row % 2) * 1.1; u < 54; u += 2.1 + row * 0.16) {
+    for (let u = 19 + (row % 2) * 1.1; u < 31; u += 2.1 + row * 0.16) {
       const r = 1.15 + t.rand() * 0.35 + row * 0.05;
       const [x, z] = OHLS.at(u + t.rand() * 0.7, -11.7 - row * 1.9 - t.rand() * 0.5);
       if (wild(x, z, r)) t.bush(x, 0.3, z, r, 0.62 + row * 0.07 + t.rand() * 0.25, r, t.pick([0x8a5236, 0x7a5a38, 0x96603c, 0x7d6a40, 0x6f4a32]), 0);
     }
   for (let i = 0; i < 260; i++) {
     const k = t.rand();
-    const [x, z] = OHLS.at(17 + t.rand() * 37, -10.8 - k * k * 15);
+    const [x, z] = OHLS.at(17 + t.rand() * 15, -10.8 - k * k * 15);
     if (wild(x, z, 0.8)) t.tuft(x, z, 1.2, 0.95 + t.rand() * 0.65, 7, grass, 0.1);
   }
-  for (const [u, l] of [[30, -17], [43, -20], [51, -16]] as const) {
+  for (const [u, l] of [[30, -17], [37, -20]] as const) {
     const [x, z] = OHLS.at(u, l);
     t.trees.push({ x, z, s: 0.46, sy: 0.5, yaw: u, color: t.pick([0xc4a045, 0xa9762f, 0x8f9a45]) });
   }
-  railing(t, OHLS, 14, 72, -8.4);
+  railing(t, OHLS, 14, 42, -8.4);
   railing(t, OHLS, 15, 57, 8.4);
-  railing(t, OHLS, 62, 72, 8.4);
   // bornes à vélos, lampadaires de la rue
   for (let k = 0; k < 4; k++) {
     const [x, z] = OHLS.at(12.6 + k * 1.3, -10.6);
@@ -240,11 +228,11 @@ function garden(t: Site): void {
     t.mass.tube(V(x + 0.3, 0, z), V(x + 0.3, 0.85, z), 0.035, 0x8b9094, 4);
     t.mass.tube(V(x - 0.3, 0.85, z), V(x + 0.3, 0.85, z), 0.035, 0x8b9094, 4);
   }
-  for (const [u, l] of [[27, -9.2], [54, -9.2], [40, 9.2], [70, 9.2]] as const) {
+  for (const [u, l] of [[27, -9.2], [40, 9.2]] as const) {
     const [x, z] = OHLS.at(u, l);
     if (t.free(x, z, 8.6)) t.lamps.push({ x, z, yaw: OHLS.yaw + (l < 0 ? -Math.PI / 2 : Math.PI / 2) });
   }
-  for (const [u, l, a] of [[9.4, -10.4, 1], [10.6, -10.2, 4], [36, -9.7, 2], [66, -9.7, 0.5], [30, 10.4, 5], [53, 10.2, 3]] as const) t.person(...OHLS.at(u, l), a, 0.09);
+  for (const [u, l, a] of [[9.4, -10.4, 1], [10.6, -10.2, 4], [36, -9.7, 2], [30, 10.4, 5]] as const) t.person(...OHLS.at(u, l), a, 0.09);
 }
 
 /** Immeuble de 1900 rouge vif : encadrements blancs, socle gris, balcons noirs à droite, toit de tuiles. */
@@ -274,25 +262,4 @@ function redHouse(t: Site): void {
   // pignon nord, à côté de l’immeuble gris
   const n = f.side(w, 1);
   for (let k = 0; k < 4; k++) windowAt(n, 2.6, 3.6 + k * 3.25, 1.2, 1.9, o);
-}
-
-/** Immeubles du second plan, simples volumes à rangées de fenêtres. */
-function backdrop(t: Site): void {
-  const far = (x: number, z: number, w: number, d: number, h: number, yaw: number, c: number, roof: number, skin: Skin = 'none'): void => {
-    const f = new Face(t.mass, V(x, 0, z), V(Math.cos(yaw), 0, -Math.sin(yaw)), V(Math.sin(yaw), 0, Math.cos(yaw)));
-    shell(f, w, d, 0, h, c, skin);
-    if (roof) saddle(f, w, d, h, 3.4, roof, c);
-    for (let y = 1.4; y + 1.7 < h; y += 3.1) for (let u = 1.2; u + 1.4 < w; u += 2.9) f.rect(u, u + 1.4, y, y + 1.6, 0.04, 0x66747f);
-    for (const q of [f.side(0, -1), f.side(w, 1)]) for (let y = 1.4; y + 1.7 < h; y += 3.1) for (const u of [2, 5, 8]) q.rect(u, u + 1.3, y, y + 1.6, 0.04, 0x66747f);
-  };
-  // au nord de la Himmelstraße et derrière le jardin (tournés vers l'est)
-  const E = Math.PI / 2;
-  far(-34, -8, 24, 11, 13, E, 0xd9cdb6, 0x8a4f3a);
-  far(30, -146, 22, 11, 14, 0.3, 0xa2503c, 0x7d4a38, 'brick');
-  far(-14, -134, 26, 11, 16, 0.2, 0xe0dccf, 0);
-  // entre l'Ohlsdorfer Straße et le bois, au sud de l'Ulmenstraße
-  far(44, 32, 18, 9, 9, -E + 0.3, 0xd9d2c2, 0x9a5236);
-  far(52, 62, 20, 9, 11, -E + 0.3, 0xa65a45, 0x6f4436, 'brick');
-  far(-8, 136, 26, 11, 13, Math.PI, 0xa2503c, 0x7d4a38, 'brick');
-  far(26, 146, 28, 11, 12, Math.PI, 0xe6e2d8, 0x8a4f3a);
 }
