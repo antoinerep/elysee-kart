@@ -11,6 +11,7 @@ import { GHOSTS_STORAGE_KEY } from '../ghost/GhostStore';
 import { GP_STORAGE_KEY, GP_STORE_VERSION } from '../grandprix/GpStore';
 import { CUSTOM_MAX_DRIVERS } from '../physics/tuning';
 import { RECORDS_STORAGE_KEY, RECORDS_TOP, RECORDS_VERSION, parseRecords, type RecordEntry, type StorageLike } from '../records/Records';
+import { STATS_STORAGE_KEY, mergeStats, parseStats, statsToText } from '../stats/Stats';
 import { collectBackup, NAME_KEYS, parseJson, type BackupData } from './format';
 
 export interface Count {
@@ -29,6 +30,7 @@ export interface MergePlan {
     cups: Count;
     drivers: { total: number; added: number; noRoom: number };
     ghosts: Count;
+    stats: Count;
     /** La sauvegarde contient des réglages, ou un pseudo différent de celui d'ici. */
     hasSettings: boolean;
   };
@@ -132,6 +134,17 @@ export function planMerge(storage: StorageLike, inc: BackupData, withSettings: b
   const drivers = mergeDrivers(loadCustomDrivers(storage), inc.drivers);
   if (drivers.added > 0) writes.set(CUSTOM_STORAGE_KEY, JSON.stringify({ version: CUSTOM_STORAGE_VERSION, drivers: drivers.list.map((d) => toBase64Url(encodeCustomDriver(d))) }));
 
+  const stats: Count = { total: inc.stats ? 1 : 0, better: 0 };
+  if (inc.stats) {
+    const own = parseStats(storage.getItem(STATS_STORAGE_KEY));
+    const { v: _v, ...theirs } = inc.stats;
+    const merged = statsToText(mergeStats(own, theirs));
+    if (!own || merged !== statsToText(own)) {
+      stats.better = 1;
+      writes.set(STATS_STORAGE_KEY, merged);
+    }
+  }
+
   // Pseudo : repris d'office s'il n'y en a pas ici, sinon avec les réglages.
   let otherName = false;
   for (const p of ['p1', 'p2'] as const) {
@@ -162,6 +175,7 @@ export function planMerge(storage: StorageLike, inc: BackupData, withSettings: b
       cups,
       drivers: { total: inc.drivers.length, added: drivers.added, noRoom: drivers.noRoom },
       ghosts: ghostCount,
+      stats,
       hasSettings: otherName || Object.keys(inc.settings).length > 0,
     },
   };

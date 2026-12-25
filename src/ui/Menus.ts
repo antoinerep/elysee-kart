@@ -27,6 +27,8 @@ import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
 import { hubCard } from './hubCard';
+import { StatsScreen } from './StatsScreen';
+import type { StatsBook } from '../stats/Stats';
 import { CONJ_DIFFICULTY, CONJ_TRACKS_TOO_SHORT, conjGroup } from '../conjugaison/gates';
 import { loadConj, updateConj } from '../conjugaison/store';
 import { CONJ_LEVEL_LABEL, CONJ_TEXTS, recordText } from '../conjugaison/texts';
@@ -56,7 +58,7 @@ import {
 import { LANGS, LANG_NAMES, fmtDate, getLang, switchLang, t } from '../i18n';
 import { cityName, playerTag, variantName } from '../i18n/names';
 
-export type MenuScreen = 'title' | HubId | 'character' | 'track' | 'powers' | 'records' | 'battle';
+export type MenuScreen = 'title' | HubId | 'character' | 'track' | 'powers' | 'records' | 'stats' | 'battle';
 /** Sous-menus du titre. */
 export type HubId = 'play' | 'party' | 'options' | 'lang';
 const HUB_IDS: readonly HubId[] = ['play', 'party', 'options', 'lang'];
@@ -232,6 +234,7 @@ export class Menus {
   /** Records (localStorage, src/records) — renseigné par le Game. */
   private records: RecordBook | null = null;
   private readonly recordsScreen: HTMLElement;
+  private readonly statsScreen: StatsScreen;
   private readonly recTrackRow: HTMLElement;
   private readonly recDiffRow: HTMLElement;
   private readonly recBody: HTMLElement;
@@ -498,6 +501,7 @@ export class Menus {
     card(options, 'a11y', 'a11y-btn', OPTIONS_ENTRIES.a11y, () => this.onAccessibility?.());
     card(options, 'powers', 'powers-btn', OPTIONS_ENTRIES.powers, () => this.show('powers'));
     card(options, 'records', 'records-btn', OPTIONS_ENTRIES.records, () => this.show('records'));
+    card(options, 'stats', 'stats-btn', OPTIONS_ENTRIES.stats, () => this.show('stats'));
     card(options, 'backup', 'backup-btn', OPTIONS_ENTRIES.backup, () => this.onBackup?.());
     // `ek-consent-link` : classe historique du lien « Paramètres des cookies » (src/analytics, tests e2e).
     this.cookiesButton = card(options, 'cookies', 'cookies-btn ek-consent-link hidden', OPTIONS_ENTRIES.cookies, () => this.onCookies?.());
@@ -629,6 +633,8 @@ export class Menus {
       this.renderRecords();
     });
     el('p', 'menu-hint', rbox, t('hint.rows'));
+
+    this.statsScreen = new StatsScreen(root, tracks, () => this.nav('back'));
 
     // ── Personnage ──
     this.charScreen = el('div', 'overlay menu hidden', root);
@@ -913,6 +919,7 @@ export class Menus {
     this.trackScreen.classList.toggle('hidden', s !== 'track');
     this.powersScreen.classList.toggle('hidden', s !== 'powers');
     this.recordsScreen.classList.toggle('hidden', s !== 'records');
+    this.statsScreen.root.classList.toggle('hidden', s !== 'stats');
     this.battleScreen.classList.toggle('hidden', s !== 'battle');
     this.setTeamStep(false);
     if (s === 'character') {
@@ -945,6 +952,7 @@ export class Menus {
       this.recConfirm = false;
       this.renderRecords();
     }
+    if (s === 'stats') this.statsScreen.open();
     if (s === 'track') this.onTrackChange?.(this.tracks[this.trackSel]?.id ?? '');
     this.onScreenChange?.(s);
   }
@@ -964,6 +972,9 @@ export class Menus {
         break;
       case 'records':
         this.recordsNav(a);
+        break;
+      case 'stats':
+        if (!this.statsScreen.nav(a)) this.show('options');
         break;
       case 'battle':
         this.battleNav(a);
@@ -1646,6 +1657,11 @@ export class Menus {
     this.records = book;
     this.refreshTrackRecords();
     if (this.screen === 'records') this.renderRecords();
+  }
+
+  /** Branche « Mon palmarès » (Game). */
+  setStats(book: StatsBook): void {
+    this.statsScreen.book = book;
   }
 
   /** Record du tour + record total (difficulté et nombre de tours choisis) sous chaque carte de circuit. */

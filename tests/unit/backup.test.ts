@@ -11,6 +11,7 @@ import { GHOSTS_STORAGE_KEY, GhostStore } from '../../src/ghost/GhostStore';
 import { GP_STORAGE_KEY, GpStore } from '../../src/grandprix/GpStore';
 import { CUSTOM_MAX_DRIVERS } from '../../src/physics/tuning';
 import { RECORDS_STORAGE_KEY, RecordBook } from '../../src/records/Records';
+import { STATS_STORAGE_KEY, StatsBook } from '../../src/stats/Stats';
 
 class MemStorage {
   readonly m = new Map<string, string>();
@@ -33,6 +34,7 @@ class MemStorage {
 }
 
 const DAY = Date.UTC(2026, 11, 24);
+const RACE = { characterId: 'macron', trackId: 'lyon:night', place: 1, coins: 12, tricks: 3, falls: 1, glide: 2.5 };
 
 function ghost(time = 40, yaw = 0): GhostData {
   const n = 60;
@@ -50,6 +52,7 @@ function player(): MemStorage {
   new GpStore(s).submit('france', '100cc', { rank: 2, points: 30, characterId: 'attal', date: DAY });
   saveCustomDrivers([{ ...defaultCustomDriver('perso-0000000a'), name: 'Zoé' }], s);
   new GhostStore(s).submit(ghost());
+  new StatsBook(s).add(RACE);
   s.setItem(CONJ_STORAGE_KEY, JSON.stringify({ level: 'cm1', difficulty: '50cc', laps: 1, read: true, seen: true, records: { cm1: { pct: 80, streak: 6 } } }));
   s.setItem(NAME_KEYS.p1, 'Zoé');
   s.setItem('elysee-kart.lang', 'de');
@@ -76,7 +79,7 @@ describe('aller-retour', () => {
     const a = player();
     const b = new MemStorage();
     const plan = planMerge(b, parsed(backupToText(collectBackup(a, true), DAY)), true);
-    expect(plan.summary).toEqual({ records: { total: 3, better: 3 }, cups: { total: 1, better: 1 }, drivers: { total: 1, added: 1, noRoom: 0 }, ghosts: { total: 1, better: 1 }, hasSettings: true });
+    expect(plan.summary).toEqual({ records: { total: 3, better: 3 }, cups: { total: 1, better: 1 }, drivers: { total: 1, added: 1, noRoom: 0 }, ghosts: { total: 1, better: 1 }, stats: { total: 1, better: 1 }, hasSettings: true });
     expect(applyMerge(b, plan).ok).toBe(true);
     expect(new RecordBook(b).snapshot()).toEqual(new RecordBook(a).snapshot());
     expect(new RecordBook(b).top('lyon', '150cc', 'lap').map((e) => e.assisted)).toEqual([undefined, true]);
@@ -84,6 +87,7 @@ describe('aller-retour', () => {
     expect(new GpStore(b).completed).toEqual(['france']);
     expect(loadCustomDrivers(b)).toEqual(loadCustomDrivers(a));
     expect(new GhostStore(b).get('lyon', 'lap')?.time).toBe(40);
+    expect(b.getItem(STATS_STORAGE_KEY)).toBe(a.getItem(STATS_STORAGE_KEY));
     for (const k of [NAME_KEYS.p1, 'elysee-kart.lang', 'elysee-kart.laps', 'elysee-kart.audio']) expect(b.getItem(k), k).toBe(a.getItem(k));
     expect(JSON.parse(b.getItem(CONJ_STORAGE_KEY)!)).toEqual({ level: 'cm1', difficulty: '50cc', laps: 1, read: true, records: { cm1: { pct: 80, streak: 6 } } });
   });
@@ -129,6 +133,18 @@ describe('fusion', () => {
     expect(new GpStore(b).best('france', '100cc')?.rank).toBe(1);
     const again = planMerge(b, data, false);
     expect([again.writes.size, again.ghosts]).toEqual([0, null]);
+  });
+
+  it('palmarès : le plus grand de chaque nombre, sans addition ; réimporter ne change rien', () => {
+    const b = new MemStorage();
+    const mine = new StatsBook(b);
+    for (const place of [1, 1, 5]) mine.add({ ...RACE, characterId: 'riner', trackId: 'rome', place, coins: 2, glide: 0 });
+    const data = parsed(backupToText(collectBackup(player(), true)));
+    applyMerge(b, planMerge(b, data, false));
+    mine.load();
+    expect(mine.data).toEqual({ races: 3, wins: 2, podiums: 2, streak: 0, best: 2, coins: 12, tricks: 9, falls: 3, glide: 2.5, drivers: { riner: 3, macron: 1 }, tracks: { rome: 3, 'lyon:night': 1 } });
+    const again = planMerge(b, data, false);
+    expect([again.writes.size, again.summary.stats]).toEqual([0, { total: 1, better: 0 }]);
   });
 
   it('un meilleur fantôme d’ici n’est pas remplacé', () => {
@@ -252,6 +268,9 @@ describe('données non fiables', () => {
       'pseudo HTML': forge({ names: { p1: '<b>Zoé' } }),
       'pseudo long': forge({ names: { p1: 'Z'.repeat(25) } }),
       'pseudo inversé': forge({ names: { p1: 'Zo\u202eé' } }),
+      'palmarès : plus de victoires que de courses': forge({ stats: { ...good().stats, wins: 9 } }),
+      'palmarès : pilote HTML': forge({ stats: { ...good().stats, drivers: { [html]: 1 } } }),
+      'palmarès : nombre énorme': forge({ stats: { ...good().stats, coins: 1e12 } }),
       'réglage HTML': forge({ settings: { 'elysee-kart.laps': html } }),
       'touche HTML': forge({ settings: { 'elysee-kart.keys.v1': JSON.stringify({ p1: { left: [html] } }) } }),
       'réglage énorme': forge({ settings: { 'elysee-kart.variants': JSON.stringify(Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`c${i}`, 'a']))) } }),
@@ -280,7 +299,7 @@ describe('clés exclues', () => {
   });
 
   it('toute clé de stockage du jeu est classée : emportée ou exclue', () => {
-    const known = new Set([...SETTING_KEYS, ...EXCLUDED_KEYS, ...Object.values(NAME_KEYS), RECORDS_STORAGE_KEY, GP_STORAGE_KEY, CUSTOM_STORAGE_KEY, GHOSTS_STORAGE_KEY]);
+    const known = new Set([...SETTING_KEYS, ...EXCLUDED_KEYS, ...Object.values(NAME_KEYS), RECORDS_STORAGE_KEY, GP_STORAGE_KEY, CUSTOM_STORAGE_KEY, GHOSTS_STORAGE_KEY, STATS_STORAGE_KEY]);
     const found = new Set<string>();
     const sources = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
     for (const [f, text] of Object.entries(sources)) {

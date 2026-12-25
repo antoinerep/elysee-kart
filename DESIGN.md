@@ -1640,10 +1640,10 @@ Options → **Sauvegarde**. Ni serveur ni compte : rien n'est envoyé. Code : `s
 
 | Emporté | Jamais emporté |
 |---|---|
-| Records (« assisté » compris) et records de Conjugaison ; résultats et déblocages des coupes ; pilotes de l'Atelier ; réglages, langue, pseudos ; fantômes (**fichier seulement**) | Clé d'identité des retours (export à part), clé d'administration, consentement aux statistiques, salon et serveur TURN, coupe en cours, dernière course, raccourcis découverts, astuces déjà vues |
+| Records (« assisté » compris) et records de Conjugaison ; palmarès (§ 8.7) ; résultats et déblocages des coupes ; pilotes de l'Atelier ; réglages, langue, pseudos ; fantômes (**fichier seulement**) | Clé d'identité des retours (export à part), clé d'administration, consentement aux statistiques, salon et serveur TURN, coupe en cours, dernière course, raccourcis découverts, astuces déjà vues |
 
 - **Export** : fichier `elysee-kart-<date>.json`, partage du système s'il existe (en `.txt`, car Chrome sur Android peut refuser un `.json`), ou code `EKS1.…` de 8 000 caractères au plus ; au-delà, le fichier est proposé.
-- **Import** : aperçu, confirmation, fusion. Cinq meilleurs temps par catégorie ; meilleure place, puis meilleur total par coupe ; fantôme le plus rapide. Un pilote identique n'est pas ajouté ; même identifiant mais contenu différent : les deux sont gardés. Atelier plein (`CUSTOM_MAX_DRIVERS`) : le surplus est signalé. Réglages, langue et pseudo remplacés seulement si la case est cochée (pseudo repris d'office s'il n'y en a pas), puis rechargement.
+- **Import** : aperçu, confirmation, fusion. Cinq meilleurs temps par catégorie ; meilleure place, puis meilleur total par coupe ; fantôme le plus rapide ; palmarès : le plus grand de chaque nombre, jamais la somme. Un pilote identique n'est pas ajouté ; même identifiant mais contenu différent : les deux sont gardés. Atelier plein (`CUSTOM_MAX_DRIVERS`) : le surplus est signalé. Réglages, langue et pseudo remplacés seulement si la case est cochée (pseudo repris d'office s'il n'y en a pas), puis rechargement.
 - **Annulation** possible jusqu'au rechargement de la page. Elle efface aussi ce qui a été gagné depuis l'import dans les données touchées.
 - **Conservation** : après un export ou un import, `navigator.storage.persist()`. Le résultat est affiché tel quel. Firefox, qui ouvrirait une fenêtre, n'est pas interrogé.
 
@@ -1657,11 +1657,22 @@ Options → **Sauvegarde**. Ni serveur ni compte : rien n'est envoyé. Code : `s
 | `conjugaison` | niveau → `{ pct, streak }` |
 | `names` | `p1`, `p2` |
 | `settings` | clé de stockage → valeur brute, liste fermée `SETTING_KEYS` |
+| `stats` | contenu de `elysee-kart.stats.v1` (§ 8.7) ; absent si vide |
 | `ghosts` | clé de `GhostStore` → fantôme encodé ; absent du code |
 
 - **Évolution** : un champ facultatif de plus ne change pas `version`, et un champ inconnu est ignoré. Tout autre changement incrémente `version` et garde la lecture des précédentes. Une version future est refusée avec un message.
 - **Fichier non fiable** : 6 Mo au plus, y compris après décompression ; identifiants, bornes (temps de 3 s à 24 h) et textes vérifiés. Une valeur connue mais impossible refuse tout le fichier. Aucun texte importé n'est inséré comme HTML.
 - **Nouvelle clé de stockage** : la classer dans `SETTING_KEYS` ou `EXCLUDED_KEYS` ; `tests/unit/backup.test.ts` refuse un oubli.
+
+### 8.7 Mon palmarès (2026-12-25)
+
+Options → **Mon palmarès** : les chiffres du joueur, en une vue. **Ni défi, ni récompense, ni déblocage** : rien n'est verrouillé. Code : `src/stats/`, `src/ui/StatsScreen.ts`.
+
+- **Montré** : courses terminées, victoires, podiums, meilleure série de victoires ; pilote et circuit préférés (les plus utilisés, variantes réunies ; à égalité, le premier utilisé) ; pièces ramassées, figures réussies, chutes, plus long vol plané ; circuits et fêtes essayés, dont les totaux viennent du registre (une fête = toute variante autre que Normal et Miroir).
+- **Compté** : une fois, quand le joueur principal de l'appareil (J1) franchit l'arrivée, en course simple (à un ou deux), Grand Prix (chaque course), Coalitions (place du kart, pas du camp), Relais (premier pilote du duo) et en ligne. Une course quittée, recommencée ou fermée avant l'arrivée ne laisse rien, pas même ses pièces ; elle n'interrompt pas la série.
+- **Pas compté** : contre-la-montre, Conjugaison, Bataille, tutoriel, et J2.
+- **Podium** : trois premières places. **Chutes** : dans le vide sur un circuit à règle de chute, vols planés ratés ailleurs ; « Se replacer » au sol n'en est pas une.
+- **Stockage** : `elysee-kart.stats.v1`, `{ v, races, wins, podiums, streak, best, coins, tricks, falls, glide, drivers, tracks }`, sans date. Nombres bornés à 999 999, 100 pilotes et 100 circuits au plus. Une valeur abîmée est corrigée seule ; sans stockage, le palmarès dure le temps de la page. Rien n'est envoyé ; la clé est emportée par la sauvegarde (§ 8.6). « Remettre à zéro » demande confirmation et ne touche pas aux records.
 
 ---
 

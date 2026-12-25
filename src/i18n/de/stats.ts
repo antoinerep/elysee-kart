@@ -1,0 +1,28 @@
+import type fr from '../fr/stats';
+
+export default {
+  'opts.stats': 'Meine Bilanz',
+  'opts.statsHint': 'Deine Rennen in Zahlen',
+  'st.welcome': 'Deine Bilanz ist noch ganz neu!',
+  'st.welcomeText': 'Fahr ein Rennen zu Ende, egal auf welchem Platz, und sie füllt sich. Gute Fahrt!',
+  'st.races': '{n#Rennen|Rennen} beendet',
+  'st.wins': '{n#Sieg|Siege}',
+  'st.podiums': '{n#Podest\u00ADplatz|Podest\u00ADplätze}',
+  'st.streak': 'Beste Sieges\u00ADserie',
+  'st.driver': 'Lieblingsfahrer',
+  'st.track': 'Lieblingsstrecke',
+  'st.times': '{n} Rennen',
+  'st.coins': '{n#Münze|Münzen} gesammelt',
+  'st.tricks': '{n#Trick|Tricks} geschafft',
+  'st.falls': '{n#Sturz|Stürze}',
+  'st.glide': 'Längster Gleitflug',
+  'st.seconds': '{s} s',
+  'st.tracks': 'Gefahrene Strecken',
+  'st.parties': 'Gefahrene Feste',
+  'st.of': '{n} von {max}',
+  'st.tried': 'schon gefahren',
+  'st.notYet': 'noch nicht',
+  'st.kept': 'Bleibt auf diesem Gerät. Nichts wird gesendet.',
+  'st.reset': 'Zurücksetzen',
+  'st.confirm': 'Die ganze Bilanz löschen? Das lässt sich nicht rückgängig machen. Deine Rekorde bleiben.',
+} satisfies Record<keyof typeof fr, string>;

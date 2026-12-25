@@ -35,6 +35,7 @@ const SHOWN: Record<Exclude<Feature, 'tutorial'>, string> = {
   a11y: '.a11y-settings',
   powers: '.overlay.powers',
   records: '.overlay.records',
+  stats: '.overlay.stats',
   cookies: '#consent-banner',
   about: '[data-testid=about-panel]',
   feedback: '[data-testid=fb-panel]',

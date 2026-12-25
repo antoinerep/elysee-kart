@@ -66,6 +66,8 @@ import { bindingsFor, getKeyConfig, initKeyboardLayout, keyLabel, onKeysChange }
 import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
+import { StatsBook } from '../stats/Stats';
+import { RaceStats } from '../stats/RaceStats';
 import { formatTime } from './LapTimer';
 import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MIN, FLUID_FX_FAR } from '../render/Quality';
 import { GpuTimer } from '../render/GpuTimer';
@@ -319,6 +321,9 @@ export class Game {
   readonly gp: GrandPrixMode;
   /** Records des tours / courses (localStorage `elysee-kart.records.v1`). */
   readonly records = new RecordBook();
+  /** « Mon palmarès » (localStorage `elysee-kart.stats.v1`) : écrit une fois, à l'arrivée du joueur principal. */
+  readonly palmares = new StatsBook();
+  private readonly raceStats = new RaceStats(this.palmares);
   /** Suivi des records de la course en cours (null = démo / menus / course abandonnée). */
   recordSession: RaceRecordSession | null = null;
   /** Mode Bataille en cours (src/battle), null = course. */
@@ -550,6 +555,7 @@ export class Game {
     };
     this.menus.onGrandPrix = () => this.gp.openMenu();
     this.menus.setRecords(this.records);
+    this.menus.setStats(this.palmares);
     this.hud.onPauseChoice = (c) => {
       if (c === 'resume') this.askPause(false);
       else if (c === 'settings') this.settingsHub.show();
@@ -680,6 +686,7 @@ export class Game {
     // Touches affichées dans le HUD (objet / signature / replacer) : suivent la réattribution et la disposition.
     onKeysChange(() => this.applyKeyLabels());
     this.glideEvents.on((e) => {
+      this.raceStats.onGlide(e, this.race.karts[e.racerId].glideTime);
       const at = this.renderPos[e.racerId];
       if (e.type === 'ring' && e.local && at) this.airRingView?.hit(at);
     });
@@ -1284,6 +1291,7 @@ export class Game {
     // Toute course reconstruite abandonne la précédente : ses records non encore enregistrés sont perdus.
     this.recordSession?.abandon();
     this.recordSession = null;
+    this.raceStats.begin();
     this.ghosts.end();
     this.leaveReplayModes();
     this.replay.bind(REPLAY_MAX_KARTS);
@@ -2506,7 +2514,10 @@ export class Game {
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
         if (inRace && e.type === 'coup' && e.count === 1) this.onSwapEvent(e);
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
-        if (inRace && e.type === 'finish' && e.racerId === 0 && !this.tutorial.active) this.trackRaceFinish();
+        if (inRace && e.type === 'finish' && e.racerId === 0 && !this.tutorial.active) {
+          this.trackRaceFinish();
+          this.raceStats.finish(race, this.trackId, this.playMode, net?.role === 'client');
+        }
         if (inRace) this.tutorial.onEvent(e);
         if (inRace && e.type === 'hit' && e.targetId !== undefined) this.minimap.flashHit(e.targetId);
         // Entraînement du tutoriel (tours illimités) : pas de « TOUR 2/99 ».
