@@ -83,7 +83,7 @@ export class TrysteroTransport implements NetTransport {
 
   constructor(
     private readonly ice: IceSettings,
-    private readonly role: 'host' | 'client',
+    private role: 'host' | 'client',
     private readonly mode: TrysteroMode = 'auto',
     private readonly turn: TurnConfig | null = null,
     /** Test (`?net=relay`) : WebRTC neutralisé, la signalisation reste réelle. */
@@ -181,6 +181,16 @@ export class TrysteroTransport implements NetTransport {
         void this.addLeg('mqtt').catch((e: unknown) => this.onLog(`MQTT indisponible : ${String(e)}`));
       }, NET_SIGNAL_TIMEOUT * 1000);
     }
+  }
+
+  /** Nouvel hôte : présent sur toutes les signalisations, comme l'ancien. */
+  becomeHost(): void {
+    if (this.closed || this.role === 'host') return;
+    this.role = 'host';
+    if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+    this.fallbackTimer = null;
+    if (this.mode !== 'auto') return;
+    for (const n of ['nostr', 'mqtt'] as const) void this.addLeg(n).catch((e: unknown) => this.onLog(`Relance ${n} impossible : ${String(e)}`));
   }
 
   private async addLeg(name: LegName): Promise<void> {

@@ -47,6 +47,8 @@ export interface NetTransport {
   alive?(peer: string): boolean;
   /** Invité : la session a reconnu l'hôte. */
   setHost?(peer: string): void;
+  /** L'hôte est parti, ce poste prend sa suite : il écoute désormais les arrivées, sous le même code. */
+  becomeHost?(): void;
   /** Le chemin vers ce pair a changé en cours de session (relais ↔ direct). */
   onPath?: (peer: string) => void;
 }

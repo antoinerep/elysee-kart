@@ -874,6 +874,8 @@ export interface ItemSystemApi {
   syncTruce?(index: number, held: boolean): void;
   /** En ligne, invité (ajout agent-engine-dev, optionnel) : chez l'hôte, la barrière « Douane ! » de ce concurrent n'est plus là (balayée). */
   dropBarrier?(racerId: number): void;
+  /** En ligne (ajout agent-engine-dev, optionnel) : l'hôte est parti, cet invité décide maintenant des objets ; `traps` : pièges encore posés. */
+  takeOver?(traps: readonly { kind: string; owner: number; x: number; z: number }[]): void;
   dispose(): void;
 }
 

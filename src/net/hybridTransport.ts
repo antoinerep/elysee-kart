@@ -96,7 +96,7 @@ export class HybridTransport implements NetTransport {
 
   constructor(
     private readonly inner: NetTransport,
-    private readonly role: 'host' | 'client',
+    private role: 'host' | 'client',
     endpoints: readonly RelayEndpoint[],
     /** Un TURN est configuré : il passe avant le relais. */
     private readonly turnFirst = false,
@@ -208,6 +208,18 @@ export class HybridTransport implements NetTransport {
       this.leg.stop();
       this.pinned = '';
     }
+  }
+
+  becomeHost(): void {
+    if (this.closed || this.role === 'host') return;
+    if (this.startTimer) clearTimeout(this.startTimer);
+    if (this.releaseTimer) clearTimeout(this.releaseTimer);
+    this.startTimer = this.releaseTimer = null;
+    this.pinned = this.selfId;
+    this.role = 'host';
+    this.hostId = '';
+    this.leg.becomeHost();
+    this.inner.becomeHost?.();
   }
 
   /* ───────────── Pairs ───────────── */

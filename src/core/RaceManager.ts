@@ -869,8 +869,6 @@ export class RaceManager {
   }
 
   private updateCheckpoints(): void {
-    const gates = this.gates;
-    const n = gates.length;
     for (let i = 0; i < this.racers.length; i++) {
       const r = this.racers[i];
       const it = this.internals[i];
@@ -881,15 +879,49 @@ export class RaceManager {
       if (r.finished || it.kart.respawnTime > 0) continue;
       // Anti-triche : marche arrière ou saut de t trop grand (coupe à travers le décor) → aucune porte.
       if (d <= 0 || d > T.CHECKPOINT_MAX_STEP_T) continue;
-      for (let guard = 0; guard < n; guard++) {
-        const g = gates[r.nextCheckpoint];
-        let rel = g - prev;
-        if (rel < 0) rel += 1;
-        if (rel > d) break;
-        this.passGate(r, it, r.nextCheckpoint);
-        if (r.finished) break;
-      }
+      this.passGates(r, it, prev, d);
     }
+  }
+
+  /** Portes franchies en avançant de `d` (en t) depuis `prev`. */
+  private passGates(r: RacerState, it: RacerInternal, prev: number, d: number): void {
+    for (let guard = 0; guard < this.gates.length; guard++) {
+      let rel = this.gates[r.nextCheckpoint] - prev;
+      if (rel < 0) rel += 1;
+      if (rel > d) break;
+      this.passGate(r, it, r.nextCheckpoint);
+      if (r.finished) break;
+    }
+  }
+
+  /**
+   * En ligne, l'hôte est parti : ce poste, jusque-là invité, simule désormais la course. Tours, portes, arrivées et objets des
+   * concurrents sont ceux du dernier état reçu ; les karts sont déjà à leur place, parfois plus loin que dans cet état (`from` : leur
+   * position en t à ce moment-là) — les portes franchies depuis sont comptées. `laps` : début du tour et meilleur tour, s'ils sont connus.
+   */
+  takeOver(from: readonly number[], laps: readonly { start: number; best: number }[], absent: (id: number) => boolean): void {
+    const ctx = this.ctx;
+    this.lastCountdownShown = Math.max(0, Math.ceil(-ctx.raceTime));
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const it = this.internals[i];
+      const l = laps[i];
+      it.crossedStart = r.lap > 1 || r.nextCheckpoint !== 0 || r.progress > this.track.length / 2;
+      it.lapStart = l?.start ?? 0;
+      it.bestLap = Math.min(it.bestLap, l?.best ?? Infinity);
+      it.prevT = it.kart.trackT;
+      this.coins.restore(i, r.coins ?? 0, it.kart);
+      if (this.isHuman(i) && !r.finished && absent(i)) this.withdrawn.add(i);
+      const t = from[i];
+      if (t === undefined || r.finished || ctx.phase === 'countdown') continue;
+      const d = wrapT(it.kart.trackT - t);
+      if (d > 0) this.passGates(r, it, t, d);
+    }
+    for (const it of this.internals) if (it.brain) it.brain.resume?.(this.racers[this.karts.indexOf(it.kart)], null);
+    this.playerFinishTime = this.ctx.phase === 'finished' || this.allHumansFinished() ? ctx.raceTime : -1;
+    if (ctx.phase === 'countdown') return;
+    this.updateProgress();
+    this.updateRanks();
   }
 
   /** Sens inverse de chaque concurrent (course seulement ; arrivés exclus). */

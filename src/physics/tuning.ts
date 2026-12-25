@@ -750,9 +750,10 @@ export const TOLL_DRUM_RADIUS = 0.6;
  * v31 : objet « Veste Retournée » (nouvel objet, camps modifiables en course : `ev.team`, message `camps`, camps des résultats).
  * v32 : péage « La douane du canal » de Paris (événement `toll`, fût entre les deux voies) ; un invité plus ancien s'arrêterait sans raison.
  * v33 : visuels des premiers pouvoirs chez l'invité (place de la barrière et de la terrasse dans l'événement `signature`) ; un invité plus ancien ne les verrait pas.
+ * v34 : la partie survit au départ de l'hôte (élection d'un invité : `heir`, `heirOk`, `hostHere`, `over`, `bye`, `newHost` ; `e` et `slots` dans l'état du salon).
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 33;
+export const NET_PROTOCOL_VERSION = 34;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -890,12 +891,34 @@ export const NET_REPORT_FRAME = 100;
 export const NET_REPORT_GAP = 120;
 export const NET_REPORT_GAP_RELAY = 600;
 export const NET_REPORT_SHARE = 0.05;
-/** Sans paquet pendant NET_TIMEOUT s : client → bot (hôte) ; hôte → « Dissolution » (client). */
+/** Sans paquet pendant NET_TIMEOUT s : client → bot (hôte) ; hôte → un invité prend sa suite (client). */
 export const NET_TIMEOUT = 7;
 /** Au-delà de ce trou (s) entre deux vérifications, c'est notre page qui était figée, pas l'autre poste. */
 export const NET_STALL_MIN = 1;
 /** Hôte muet mais toujours connecté (page figée) : l'invité l'attend encore NET_HOST_GRACE s après NET_TIMEOUT. Liaison coupée : aucun sursis. */
 export const NET_HOST_GRACE = 20;
+/**
+ * Départ de l'hôte : un invité prend sa suite (`src/net/heir.ts`).
+ * - NET_HEIR_ASK : une demande (« suis-je bien le suivant ? ») toutes les … s ;
+ * - NET_HEIR_COLLECT : le successeur attend au plus l'accord des autres … s, puis continue sans les muets ;
+ * - NET_HEIR_WAIT : un successeur qui ne se manifeste pas en … s est sauté ;
+ * - NET_HOST_CONFIRM : sur la demande d'un successeur, l'hôte est tenu pour perdu après … s de silence (et pour présent s'il parle
+ *   encore NET_HOST_HEARD s après la demande) ;
+ * - NET_HEIR_RESUME : gel de la course chez tous avant la reprise, une fois l'accord obtenu.
+ */
+export const NET_HEIR_ASK = 1;
+export const NET_HEIR_COLLECT = 4.5;
+export const NET_HEIR_WAIT = 6;
+export const NET_HOST_CONFIRM = 3;
+export const NET_HOST_HEARD = 0.6;
+export const NET_HEIR_RESUME = 1.5;
+/** Reprise : position annoncée par un invité acceptée si elle est à portée de NET_HEIR_SPEED m/s depuis le dernier instantané (+ marge, m). */
+export const NET_HEIR_SPEED = 45;
+export const NET_HEIR_MARGIN = 12;
+/** Reprise : l'invité repart en avance de sa latence et de ces … s, pour que ses entrées attendent déjà chez le nouvel hôte. */
+export const NET_HEIR_LEAD = 0.07;
+/** Deux hôtes du même salon se rencontrent : la situation doit durer … s avant que l'un s'efface. */
+export const NET_RIVAL_TIME = 5;
 /** Invité disparu puis revenu dans la même course : il reprend son kart au stagiaire pendant NET_RESUME_MAX s. */
 export const NET_RESUME_MAX = 60;
 /** Page rechargée : l'invité note un signe de vie toutes les NET_RESUME_STAMP s, puis cherche son hôte NET_RESUME_WAIT s au plus. */

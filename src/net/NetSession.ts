@@ -1,7 +1,7 @@
 /**
  * Session en ligne (DESIGN §12.2.2 / §12.2.4) : salon (« Salon de l'Élysée »), arbitrage des pilotes uniques,
  * réglages de l'hôte, prêt, lancement synchronisé, routage des messages vers le pilote de course, ping,
- * horloge, délais d'expiration (client parti → stagiaire ; hôte parti → « Dissolution ! »).
+ * horloge, délais d'expiration (client parti → stagiaire ; hôte parti → un invité prend sa suite, voir `heir.ts`).
  * Ne connaît le jeu que par `NetGameApi` (implémentée par core/Game).
  */
 import { hasBadWord } from '../text/wordFilter';
@@ -12,9 +12,17 @@ import { CHARACTERS, drawable, getCharacter } from '../data/characters';
 import {
   FIXED_DT,
   NET_TICK_STEPS,
+  NET_HEIR_ASK,
+  NET_HEIR_COLLECT,
+  NET_HEIR_LEAD,
+  NET_HEIR_RESUME,
+  NET_HEIR_WAIT,
+  NET_HOST_CONFIRM,
   NET_HOST_GRACE,
+  NET_HOST_HEARD,
   NET_LOCAL_PLAYERS_MAX,
   NET_NAME_MAX,
+  NET_PAUSE_COUNTDOWN,
   NET_PAUSE_MAX,
   NET_PING_INTERVAL,
   NET_PROTOCOL_VERSION,
@@ -24,6 +32,7 @@ import {
   NET_RESUME_STAMP,
   NET_RESUME_WAIT,
   NET_RETURN_DELAY,
+  NET_RIVAL_TIME,
   NET_SEAT_KEY_KEEP,
   NET_CITY_WAIT,
   NET_START_DELAY,
@@ -32,6 +41,7 @@ import {
 } from '../physics/tuning';
 import { MSG_INPUT, MSG_JSON, MSG_PING, MSG_PONG, MSG_SNAPSHOT, decodeJson, encodeJson, encodePing, encodePong, msgType } from './protocol';
 import { ClockSync } from './clock';
+import { heirOrder, parseHeirKarts, yields } from './heir';
 import { ClientRaceDriver, HostRaceDriver, type NetLink, type NetRaceDriver, type NetSlot } from './NetRace';
 import { botsFor, canAddDuo, defaultDuoName, expandSeats, localPermutation as localPermutationFor, roomLimit, seatCount, seatsOf, takenChars, type SeatDuo } from './seats';
 import { chooseTeam, driverOpen, enterTeams, fitPlace, lobbyPlaces, parseLineup, parseMode, parseTeam, type NetMode, type TeamPlace } from './teamLobby';
@@ -67,6 +77,8 @@ export interface NetGameApi {
   prepareTrack?(trackId: string): Promise<boolean> | null;
   /** Quitte la course en ligne (retour aux menus, pilote réseau libéré). */
   toMenu(): void;
+  /** Ce poste devient l'hôte de la course en cours. */
+  replaceNet?(driver: NetRaceDriver): void;
   notify(text: string): void;
   readonly createBotBrain?: BotBrainFactory;
   /** Émote : bulle au-dessus du kart local `racerId` + voix (optionnel). */
@@ -132,6 +144,27 @@ export interface LobbyState {
   inRace: boolean;
   /** Places du salon (`roomLimit`), décidées par l'hôte. */
   max: number;
+  /** Combien de fois l'hôte a changé (absent = 0). */
+  e?: number;
+  /** En course : poste et joueur de chaque kart humain (numéros communs) ; '' = joueur revenu au salon. */
+  slots?: string[];
+}
+
+/** Invité sans hôte : la recherche du successeur. */
+interface Election {
+  at: number;
+  /** L'hôte a dit au revoir : inutile de douter. */
+  said: boolean;
+  /** Successeur attendu, et depuis quand (ou sa dernière nouvelle). */
+  heir: string;
+  heirAt: number;
+  askedAt: number;
+  /** Successeurs restés muets. */
+  skipped: Set<string>;
+  /** Successeur à qui ce poste a donné son accord. */
+  agreed: string;
+  /** Accords reçus, si c'est ce poste : dernier tick joué et karts (`HEIR_KART`). */
+  ok: Map<string, { tick: number; karts: number[][] }>;
 }
 
 
@@ -140,6 +173,8 @@ interface PeerRuntime {
   rtt: number;
   bad: number;
   lastPing: number;
+  /** Hôte : dernière fois que ce poste s'est adressé à nous comme à son hôte. */
+  asked: number;
   /** Dernières latences brutes (ms) : médiane et p95 du diagnostic. */
   samples: number[];
 }
@@ -152,6 +187,11 @@ const TEXT = {
   guestBack: (name: string): string => `${name} est de retour et reprend le volant`,
   youAreBack: 'Vous revoilà : à vous le volant !',
   tooLate: 'Trop tard pour reprendre le volant : un stagiaire finit votre course',
+  heirWait: 'L’hôte est parti : la partie continue dans un instant…',
+  heirMe: 'Vous êtes maintenant l’hôte de la partie',
+  heirOther: (name: string): string => `${name} est maintenant l’hôte de la partie`,
+  cutOff: 'Liaison perdue avec la partie. Revenez avec le même code.',
+  movedOn: 'La partie a continué avec un nouvel hôte. Rejoignez-la avec le même code.',
   roomGone: 'Salon introuvable : la partie est terminée ou l’hôte est parti.',
 } as const;
 
@@ -223,7 +263,8 @@ export function firstFreeCharacter(want: string, taken: Set<string>): string {
 }
 
 export class NetSession {
-  readonly role: 'host' | 'client';
+  /** Un invité peut devenir hôte (`promote`). */
+  role: 'host' | 'client';
   readonly code: string;
   readonly transport: NetTransport;
   readonly clock = new ClockSync();
@@ -307,9 +348,22 @@ export class NetSession {
   private pauseView: PauseView | null = null;
   /** Invité : depuis quand l'hôte, toujours connecté, ne répond plus (ms ; 0 = il répond). */
   private hostSilentAt = 0;
-  /** Invité : ids globaux de mes karts dans la course en cours (J1, J2 éventuel). */
+  /* Départ de l'hôte */
+  private election: Election | null = null;
+  /** Postes partis en le disant. */
+  private readonly byes = new Set<string>();
+  /** Invité : un successeur nous demande si l'hôte est perdu. */
+  private doubt: { id: string; at: number } | null = null;
+  /** Invité : reprise de la course annoncée par le nouvel hôte (son heure, ms ; 0 = aucune). */
+  private resumeAt = 0;
+  /** Hôte : postes qui ont été ses invités, et ceux qui peuvent se croire hôtes à sa place. */
+  private readonly met = new Set<string>();
+  private readonly rivals = new Set<string>();
+  private rivalSince = 0;
+  private rivalSeen = 0;
+  /** Ids globaux de mes karts dans la course en cours (J1, J2 éventuel). */
   private myGlobals: number[] = [];
-  /** Invité : permutation global → local de la course en cours. */
+  /** Numéro commun → kart de ce poste (vide = identiques : hôte depuis le départ). */
   private toLocal: readonly number[] = [];
   /** Souhait local : jouer à deux sur ce poste (pseudo et pilote du J2). */
   private wantDuo: SeatDuo | null = null;
@@ -517,7 +571,9 @@ export class NetSession {
   }
 
   private peerJoined(id: string): void {
-    this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0, lastPing: 0, samples: [] });
+    this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0, lastPing: 0, asked: 0, samples: [] });
+    this.byes.delete(id);
+    if (this.hostPeer && id !== this.hostPeer) return; // un autre invité, ou un hôte remplacé
     if (!this.isHost) this.sendHello(id); // au cas où l'hôte n'aurait pas reçu le premier
   }
 
@@ -544,7 +600,8 @@ export class NetSession {
         this.pauseLeft(id);
       } else this.game.notify(`${p.name} a quitté le salon (${why})`);
       this.broadcastState();
-    } else if (id === this.hostPeer) this.close(TEXT.dissolved);
+    } else if (id === this.hostPeer) this.hostLost(this.byes.has(id));
+    else if (this.election) this.runElection(this.now());
   }
 
   /* ───────────────────────── Réception ───────────────────────── */
@@ -556,8 +613,10 @@ export class NetSession {
     }
     const p = this.peers.get(id);
     if (p) p.lastHeard = this.now();
-    else this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0, lastPing: 0, samples: [] });
+    else this.peers.set(id, { lastHeard: this.now(), rtt: 0, bad: 0, lastPing: 0, asked: 0, samples: [] });
     const type = msgType(data);
+    if (this.election && id === this.hostPeer && !this.election.said) this.hostFound();
+    if (this.isHost && (type === MSG_PING || type === MSG_INPUT)) this.peers.get(id)!.asked = this.now();
     if (type === MSG_PING) {
       if (data.byteLength < 9) return;
       const t0 = new DataView(data).getFloat64(1);
@@ -580,7 +639,10 @@ export class NetSession {
         if (pr.samples.length > 64) pr.samples.shift();
         pr.rtt = pr.rtt === 0 ? rtt : pr.rtt * 0.7 + rtt * 0.3;
       }
-      if (!this.isHost && id === this.hostPeer) this.clock.onPong(t0, tr, this.now());
+      if (!this.isHost && id === this.hostPeer) {
+        this.clock.onPong(t0, tr, this.now());
+        this.planResume();
+      }
       if (this.isHost) {
         const pl = this.state.players.find((x) => x.id === id);
         if (pl && pr) pl.ping = Math.round(pr.rtt);
@@ -604,6 +666,11 @@ export class NetSession {
     if (type === MSG_JSON) {
       const msg = decodeJson(data);
       if (!msg || typeof msg !== 'object') return this.malformed(id);
+      if ((msg as Json).t === 'bye') {
+        this.byes.add(id);
+        if (!this.isHost && id === this.hostPeer) this.hostLost(true);
+        return;
+      }
       if (this.isHost) this.hostJson(id, msg as Json);
       else this.clientJson(id, msg as Json);
       return;
@@ -707,6 +774,10 @@ export class NetSession {
         // Retour anticipé au salon : le joueur reste dans la session, sa course ne retient personne.
         if (me && this.driver instanceof HostRaceDriver && this.driver.peerLeft(id, true) > 0) this.game.notify(`${me.name} est revenu au salon, un stagiaire prend le volant`);
         this.pauseLeft(id);
+        if (this.state.inRace) {
+          this.raceSlots = this.raceSlots.map((k) => (k.startsWith(`${id}#`) ? '' : k));
+          this.broadcastState();
+        }
         return;
       }
       case 'pause': {
@@ -717,6 +788,14 @@ export class NetSession {
       }
       case 'leave':
         this.peerLeft(id, 'parti', true);
+        return;
+      case 'heir':
+        // Il me croit parti (ou un autre) : je suis là. L'état du salon le fait revenir s'il n'y est plus.
+        if (m.e === this.epoch) this.sendJson(id, { t: 'hostHere' });
+        this.sendJson(id, { t: 'lobby', s: this.state });
+        return;
+      case 'rival':
+        this.meetRival(id, m);
         return;
       default:
         if (this.driver instanceof HostRaceDriver) return; // rien d'autre attendu en course
@@ -748,6 +827,9 @@ export class NetSession {
   private admit(pl: LobbyPlayer, duo: SeatDuo | null, taken: ReadonlySet<string>): void {
     const players = this.state.players;
     this.fit(pl, pl.id, 0, taken);
+    this.met.add(pl.id);
+    this.rivals.delete(pl.id);
+    this.byes.delete(pl.id);
     players.push(pl);
     if (duo) {
       if (canAddDuo(players, pl.id, this.maxSeats - this.reserved(pl.id))) this.applyDuo(pl, duo);
@@ -825,11 +907,11 @@ export class NetSession {
     this.sendJson(id, {
       ...this.raceStart,
       // Camps du moment : une Veste Retournée a pu les changer depuis le départ.
-      ...(race.teams ? { teams: race.racers.map((r) => r.team) } : {}),
+      ...(race.teams ? { teams: this.common(race.racers).map((r) => r.team) } : {}),
       you: mine[0],
       mine,
-      poses: poses(race),
-      now: { time: race.raceTime, wait: Math.max(0, Number(this.raceStart?.startAt) - this.now()), fin: race.racers.map((r) => (r.finished ? r.finishTime : 0)) },
+      poses: poses(this.common(race.karts)),
+      now: { time: race.raceTime, wait: Math.max(0, Number(this.raceStart?.startAt) - this.now()), fin: this.common(race.racers).map((r) => (r.finished ? r.finishTime : 0)) },
     });
   }
   /** Hôte : départ de la course en cours, sans ce qui est propre à chaque poste. */
@@ -867,6 +949,7 @@ export class NetSession {
   broadcastState(): void {
     if (!this.isHost) return;
     for (const p of this.state.players) if (!p.host) p.relay = this.transport.path?.(p.id) === 'relay' || undefined;
+    this.state.slots = this.state.inRace ? this.raceSlots : undefined;
     this.sendJson(null, { t: 'lobby', s: this.state });
     this.onState(this.state);
     if (this.directory) {
@@ -924,7 +1007,7 @@ export class NetSession {
     const city = this.city;
     if (p.mode === 'teams' && this.teamsBlocked()) p = { ...p, mode: before };
     Object.assign(this.state.settings, p);
-    this.state.max = this.roomMax(this.mode);
+    this.state.max = Math.max(this.roomMax(this.mode), this.seats); // un téléphone devenu hôte garde les joueurs présents
     this.launchWait = 0; // réglages changés pendant l'attente : l'hôte relance
     // Nouvelle ville : chaque poste qui sait le dire annoncera quand il l'a.
     if (this.city !== city) for (const id of this.cityLoaded.keys()) this.cityLoaded.set(id, false);
@@ -1123,6 +1206,8 @@ export class NetSession {
     const localCount = seats.filter((p) => p.peerId === self).length;
     this.raceSlots = seats.map((p) => seatKey(p.peerId, p.local));
     this.raceSeed = seed;
+    this.toLocal = [];
+    this.myGlobals = Array.from({ length: localCount }, (_, i) => i);
     this.gone.clear();
     this.returning.clear();
     this.pauseRules.reset();
@@ -1168,7 +1253,7 @@ export class NetSession {
     // Camps et bots composés ici : un invité ne refait pas le tirage (ses pilotes débloqués peuvent différer).
     const lineup = teams ? { mode: 'teams', teams: race.racers.map((r) => r.team), botChars: race.racers.slice(seats.length).map((r) => r.character.id) } : { mode: 'race' };
     this.raceStart = { t: 'start', chars, names, assists, bots, seed, trackId: s.trackId, laps: s.laps, difficulty: s.difficulty, startAt, game, ...lineup };
-    const grid = poses(race);
+    const grid = poses(race.karts);
     for (const p of this.state.players) {
       if (p.id === self) continue;
       const mine: number[] = [];
@@ -1184,7 +1269,7 @@ export class NetSession {
 
   /** Hôte : prévient le joueur du kart `id` (immobile, reparti ou remplacé). */
   private idle(id: number, left: number): void {
-    const [peer, local] = (this.raceSlots[id] ?? '').split('#');
+    const [peer, local] = (this.raceSlots[this.toLocal.length > 0 ? this.toLocal.indexOf(id) : id] ?? '').split('#');
     if (peer === this.selfId) this.onIdle(Number(local), left);
     else if (peer) this.sendJson(peer, { t: 'idle', s: Number(local), left: Math.round(left) });
     if (left < 0) this.game.notify(`${this.game.race.racers[id]?.displayName ?? 'Un joueur'} est inactif, un stagiaire prend le volant`);
@@ -1232,7 +1317,7 @@ export class NetSession {
     const d = this.driver;
     if (!(d instanceof HostRaceDriver)) return;
     const race = this.game.race;
-    const kart = this.raceSlots.findIndex((k, i) => k.startsWith(`${peer}#`) && race.isRacing(i));
+    const kart = this.raceSlots.findIndex((k, i) => k.startsWith(`${peer}#`) && race.isRacing(this.localId(i)));
     const now = this.now();
     const no = this.pauseRules.request(peer, kart, race.phase, now);
     if (no === 'busy') {
@@ -1242,7 +1327,7 @@ export class NetSession {
       else this.sendJson(peer, { t: 'pauseNo', why: no });
     } else {
       d.freeze.freeze(now);
-      this.addLog(`Pause demandée par ${this.racerName(kart)}`);
+      this.addLog(`Pause demandée par ${this.racerName(this.localId(kart))}`);
       this.pauseChanged();
     }
   }
@@ -1261,7 +1346,7 @@ export class NetSession {
   private pauseChanged(): void {
     const r = this.pauseRules;
     this.sendPause(null);
-    this.pauseView = { n: r.n, name: this.racerName(r.by), mine: r.peer === this.selfId, canResume: true, deadline: r.since + NET_PAUSE_MAX * 1000, goAt: r.goAt, reason: r.reason };
+    this.pauseView = { n: r.n, name: this.racerName(this.localId(r.by)), mine: r.peer === this.selfId, canResume: true, deadline: r.since + NET_PAUSE_MAX * 1000, goAt: r.goAt, reason: r.reason };
     this.onPause();
   }
 
@@ -1302,6 +1387,16 @@ export class NetSession {
     if (!this.pauseView) return;
     this.pauseView = null;
     this.onPause();
+  }
+
+  /** Kart de ce poste portant le numéro commun `g`. */
+  private localId(g: number): number {
+    return this.toLocal[g] ?? g;
+  }
+
+  /** Liste de ce poste (karts, concurrents) dans l'ordre des numéros communs. */
+  private common<T>(list: readonly T[]): T[] {
+    return list.map((_, g) => list[this.localId(g)]);
   }
 
   private racerName(id: number): string {
@@ -1358,7 +1453,7 @@ export class NetSession {
     const text = emoteText(char, i);
     if (!text || (!self && !this.showOthersEmotes)) return;
     // Id local du kart : hôte = global ; invité = permutation de la course (mes karts = 0, 1).
-    const racerId = slot < 0 || !this.inRaceLocal ? -1 : this.isHost ? slot : (this.toLocal[slot] ?? -1);
+    const racerId = slot < 0 || !this.inRaceLocal ? -1 : this.isHost ? this.localId(slot) : (this.toLocal[slot] ?? -1);
     if (racerId >= 0) this.game.showEmote?.(racerId, text, emoteSpoken(char, i));
     this.onEmote(name, text, { self, charId: char, racerId, index: i });
   }
@@ -1393,12 +1488,14 @@ export class NetSession {
     if (m.t === 'lobby') {
       const s = m.s as LobbyState | undefined;
       if (!s || !Array.isArray(s.players) || !s.settings) return;
-      if (this.hostPeer && id !== this.hostPeer) return;
+      const next = this.isNewHost(id, s);
+      if (this.hostPeer && id !== this.hostPeer && !next) return;
       if (this.resuming && !this.resuming.hosts.includes(id)) return;
       if (s.v !== NET_PROTOCOL_VERSION) {
         this.close(versionMismatchText(typeof s.v === 'number' ? s.v : 0));
         return;
       }
+      if (next) this.follow(id, s);
       if (!s.players.some((p) => p.id === this.selfId) && this.hostPeer) {
         // pas (encore) dans la liste : on se représente
         this.sendHello(id);
@@ -1410,6 +1507,8 @@ export class NetSession {
       const wasInRace = this.state.inRace;
       this.state = s;
       s.settings.mode = parseMode(s.settings.mode);
+      s.e = Number.isInteger(s.e) ? s.e : 0;
+      s.slots = Array.isArray(s.slots) ? s.slots.map(String) : undefined;
       if (!Number.isInteger(s.max)) s.max = roomLimit(s.settings.mode === 'teams', false);
       for (const p of s.players) {
         p.team = parseTeam(p.team);
@@ -1428,8 +1527,22 @@ export class NetSession {
       this.onState(this.state);
       return;
     }
-    if (id !== this.hostPeer && this.hostPeer) return;
+    if (id !== this.hostPeer && this.hostPeer) {
+      this.guestJson(id, m);
+      return;
+    }
     switch (m.t) {
+      case 'over':
+        this.close(TEXT.movedOn);
+        return;
+      case 'go':
+        // Nouvel hôte : la course repart chez tous au même instant.
+        if (typeof m.at === 'number' && Number.isFinite(m.at) && this.driver?.freeze.frozen) {
+          this.resumeAt = m.at;
+          this.driver.freeze.release(this.now() + Math.min(10_000, Math.max(0, Number(m.ms) || 0)));
+          this.planResume();
+        }
+        return;
       case 'refused':
         this.close(String(m.reason ?? 'Refusé par l’hôte.'));
         return;
@@ -1572,6 +1685,10 @@ export class NetSession {
       ...(lineup ? { fixedTeams: drvPerm.toGlobal.map((g) => lineup.teams[g]), opponentIds: lineup.bots } : {}),
     };
     this.raceSeed = Number(m.seed);
+    // De quoi rendre cette course à un joueur rechargé, si ce poste devient l'hôte.
+    const { you: _you, mine: _mine, poses: _poses, now: _now, ...common } = m;
+    this.raceStart = common;
+    this.resumeAt = 0;
     this.hostSaysSlow = false;
     // Hôte d'une version plus ancienne : pas d'identifiant, donc pas de bilan.
     this.raceInfo = isGameId(m.game) ? { game: m.game, trackId: String(m.trackId), mode: lineup ? 'teams' : 'race', cc: opts.difficulty as Difficulty } : null;
@@ -1782,12 +1899,283 @@ export class NetSession {
       if (this.hostSilentAt > 0) this.tell(TEXT.hostBack);
       this.hostSilentAt = 0;
     } else if (this.transport.alive?.(this.hostPeer) !== true || (this.hostSilentAt > 0 && now - this.hostSilentAt > NET_HOST_GRACE * 1000)) {
-      this.close(TEXT.dissolved);
+      this.hostLost(false);
     } else if (this.hostSilentAt === 0) {
       this.hostSilentAt = now;
       this.addLog(`Hôte muet depuis ${(silence / 1000).toFixed(1)} s, liaison ouverte : attente`);
       this.tell(TEXT.hostSilent);
     }
+  }
+
+  /* ───────────────────────── Départ de l'hôte ───────────────────────── */
+
+  /** Combien de fois l'hôte de ce salon a changé. */
+  private get epoch(): number {
+    return this.state.e ?? 0;
+  }
+
+  /** Invité : plus d'hôte. La course se fige, et le premier de la liste commune prend la suite. `said` : il l'a annoncé. */
+  private hostLost(said: boolean): void {
+    if (this.closed || this.isHost) return;
+    if (this.election) {
+      this.election.said ||= said;
+      this.runElection(this.now());
+      return;
+    }
+    const me = this.me;
+    const others = this.state.players.filter((p) => !p.host && p !== me).length;
+    if (!me || this.resuming || (me.relay && others > 0)) return this.close(TEXT.dissolved);
+    const now = this.now();
+    this.addLog('Hôte parti : recherche d’un successeur');
+    this.hostSilentAt = 0;
+    this.doubt = null;
+    this.resumeAt = 0;
+    if (this.inRaceLocal && this.driver && this.driver.freeze.from < 0) this.driver.freeze.freeze(now);
+    this.driver?.freeze.release(Infinity);
+    this.election = { at: now, said, heir: '', heirAt: now, askedAt: -Infinity, skipped: new Set(), agreed: '', ok: new Map() };
+    this.tell(TEXT.heirWait);
+    this.runElection(now);
+  }
+
+  /** L'hôte reparle avant qu'un autre ait pris sa place : rien ne change. */
+  private hostFound(): void {
+    this.election = null;
+    this.addLog('Hôte retrouvé');
+    this.driver?.freeze.release(this.pauseView ? this.pauseView.goAt || Infinity : this.now()); // une pause commune court toujours
+    this.tell(TEXT.hostBack);
+  }
+
+  /** Successeurs, dans l'ordre commun. Un relayé, seul avec l'hôte, continue seul. */
+  private heirs(): string[] {
+    const list = heirOrder(this.state.players, new Set((this.state.slots ?? []).map((k) => k.split('#')[0]).filter(Boolean)));
+    return list.length === 0 && this.state.players.every((p) => p.host || p.id === this.selfId) ? [this.selfId] : list;
+  }
+
+  private runElection(now: number): void {
+    const el = this.election;
+    if (!el || this.closed) return;
+    if (now - el.at > NET_HEIR_WAIT * 5000) return this.close(TEXT.dissolved);
+    const reach = (id: string): boolean => id === this.selfId || (this.peers.has(id) && !this.byes.has(id));
+    const next = (): string => this.heirs().find((id) => reach(id) && !el.skipped.has(id)) ?? '';
+    let heir = next();
+    if (heir === el.heir && heir !== this.selfId && now - el.heirAt > NET_HEIR_WAIT * 1000) {
+      el.skipped.add(heir);
+      heir = next();
+    }
+    if (!heir) return this.close(TEXT.dissolved);
+    if (heir !== el.heir) {
+      el.heir = heir;
+      el.heirAt = now;
+    }
+    if (heir !== this.selfId) return;
+    // Ce poste est le suivant : les autres doivent avoir perdu l'hôte eux aussi.
+    if (now - el.askedAt >= NET_HEIR_ASK * 1000) {
+      el.askedAt = now;
+      this.sendJson(null, { t: 'heir', e: this.epoch });
+    }
+    const others = this.state.players.filter((p) => !p.host && p.id !== this.selfId && !this.byes.has(p.id));
+    const mute = others.filter((p) => !el.ok.has(p.id));
+    if (mute.some((p) => this.peers.has(p.id)) && now - el.heirAt < NET_HEIR_COLLECT * 1000) return;
+    // Hôte disparu sans un mot et d'autres avec lui : c'est peut-être ce poste qui est coupé. Il faut la majorité du salon.
+    const cut = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!el.said && (cut || (mute.length > 0 && (el.ok.size + 1) * 2 <= others.length + 2))) return this.close(TEXT.cutOff);
+    this.promote(now, el);
+  }
+
+  /** Invité, message d'un autre invité : il cherche un successeur, ou répond à notre demande. */
+  private guestJson(id: string, m: Json): void {
+    const el = this.election;
+    if (m.e !== undefined && m.e !== this.epoch) return;
+    const p = this.state.players.find((x) => x.id === id);
+    if (!p || p.host) return;
+    if (m.t === 'heir') {
+      if (!el) this.doubt ??= { id, at: this.now() };
+      else {
+        this.runElection(this.now());
+        if (this.election !== el || el.heir !== id) return;
+        el.heirAt = this.now();
+        el.agreed = id;
+        const d = this.driver instanceof ClientRaceDriver && this.inRaceLocal ? this.driver : null;
+        this.sendJson(id, { t: 'heirOk', e: this.epoch, tick: d?.debug.tick ?? 0, karts: d?.heirKarts() ?? [] });
+      }
+    } else if (m.t === 'heirOk' && el) {
+      el.ok.set(id, { tick: Number.isInteger(m.tick) ? Number(m.tick) : -1, karts: parseHeirKarts(m.karts) });
+      this.runElection(this.now());
+    } else if (m.t === 'hostHere' && el && !el.said && el.heir === this.selfId) this.close(TEXT.cutOff);
+  }
+
+  /** Invité : un autre dit avoir perdu l'hôte. L'hôte parle encore ici → on le lui dit ; il se tait ici aussi → on le croit. */
+  private settleDoubt(now: number): void {
+    const q = this.doubt;
+    if (!q) return;
+    const heard = this.peers.get(this.hostPeer)?.lastHeard ?? 0;
+    if (heard > q.at + NET_HOST_HEARD * 1000) {
+      this.doubt = null;
+      this.sendJson(q.id, { t: 'hostHere', e: this.epoch });
+    } else if (now - Math.max(heard, q.at - NET_HOST_CONFIRM * 500) > NET_HOST_CONFIRM * 1000 && !this.relayed) this.hostLost(false);
+  }
+
+  /** Cet état du salon vient-il de l'hôte suivant ? Seulement si le nôtre est perdu, et de la part d'un successeur légitime. */
+  private isNewHost(id: string, s: LobbyState): boolean {
+    const el = this.election;
+    return !!el && id !== this.hostPeer && s.v === NET_PROTOCOL_VERSION && s.e === this.epoch + 1 && s.hostId === id && (el.agreed === id || el.skipped.has(id));
+  }
+
+  /** Invité : `id` est désormais l'hôte. */
+  private follow(id: string, s: LobbyState): void {
+    this.election = null;
+    this.hostPeer = id;
+    this.transport.setHost?.(id);
+    this.addLog('Nouvel hôte');
+    this.clock.reset();
+    this.hostSilentAt = 0;
+    this.lastRelayState = 0;
+    this.hostSaysSlow = false;
+    this.citySaid = '';
+    this.resumeKey = '';
+    this.raceInfo = null; // course interrompue : pas de bilan
+    const now = this.now();
+    const pr = this.peers.get(id);
+    if (pr) {
+      pr.lastHeard = now;
+      pr.rtt = 0;
+    }
+    this.endPause();
+    if (this.driver instanceof ClientRaceDriver) this.driver.rehost();
+    this.lastPing = 0;
+    // Trois mesures de latence tout de suite : la reprise en dépend.
+    for (let i = 0; i < 3; i++) this.transport.send(id, 'fast', this.pingBuf, encodePing(this.pingBuf, now));
+    this.tell(TEXT.heirOther(s.players.find((p) => p.id === id)?.name ?? PAUSE_TEXT.someone));
+  }
+
+  /** Invité : reprend un peu avant l'hôte, pour que ses entrées l'attendent. */
+  private planResume(): void {
+    if (this.resumeAt === 0 || this.clock.samples === 0 || !this.driver) return;
+    if (this.driver.freeze.frozen) this.driver.freeze.release(this.clock.toLocal(this.resumeAt) - this.hostRtt() / 2 - NET_HEIR_LEAD * 1000);
+    else this.resumeAt = 0;
+  }
+
+  /** Ce poste devient l'hôte, avec l'accord de ceux qui l'ont donné. Les autres sont tenus pour absents. */
+  private promote(now: number, el: Election): void {
+    const old = this.hostPeer;
+    const me = this.me as LobbyPlayer;
+    const before = this.state;
+    const missing = before.players.filter((p) => !p.host && p !== me && !el.ok.has(p.id));
+    this.addLog(`Ce poste devient l’hôte (${el.ok.size} accord·s, ${missing.length} absent·s)`);
+    this.election = null;
+    this.doubt = null;
+    this.role = 'host';
+    this.hostPeer = '';
+    this.resumeKey = '';
+    this.citySaid = '';
+    this.raceInfo = null;
+    clearMemo();
+    this.clock.reset();
+    this.transport.becomeHost?.();
+    for (const p of before.players) if (p !== me) this.met.add(p.id);
+    this.rivals.clear();
+    for (const id of [old, ...missing.map((p) => p.id)]) if (!this.byes.has(id)) this.rivals.add(id);
+    me.host = me.ready = true;
+    me.ping = 0;
+    me.relay = undefined;
+    this.state = { ...before, e: this.epoch + 1, hostId: this.selfId, players: [me, ...before.players.filter((p) => el.ok.has(p.id))] };
+    this.state.max = Math.max(this.roomMax(this.mode), this.seats);
+    this.raceSlots = before.slots ?? [];
+    this.pauseRules.reset();
+    const paused = this.pauseView !== null;
+    this.endPause();
+    this.gone.clear();
+    let goAt = 0;
+    if (before.inRace) {
+      if (this.driver instanceof ClientRaceDriver && this.inRaceLocal && this.raceSlots.length > 0) goAt = this.takeRace(this.driver, now, el, missing, paused);
+      else {
+        // Aucun de ceux qui restent ne roulait : la course est finie, le salon reste ouvert.
+        this.state.inRace = this.inRaceLocal = this.racedThisRound = false;
+        this.driver = null;
+        this.lateStart = null;
+        this.returnAt = 0;
+        this.raceSlots = [];
+        this.game.setNetResultsNote?.('');
+        this.onBackToLobby();
+      }
+    }
+    this.broadcastState();
+    for (const p of this.state.players) if (!p.host) this.giveSeat(p);
+    if (goAt > 0) this.sendJson(null, { t: 'go', at: goAt, ms: goAt - this.now() });
+    if (this.returnAt > 0) this.sendJson(null, { t: 'end', ms: Math.max(0, this.returnAt - now) });
+    this.tell(TEXT.heirMe);
+    this.prepareCity();
+  }
+
+  /** Reprend la course en cours. Renvoie l'heure (ms) à laquelle elle repart. */
+  private takeRace(d: ClientRaceDriver, now: number, el: Election, missing: readonly LobbyPlayer[], paused: boolean): number {
+    const race = this.game.race;
+    const owner = (g: number): string => (this.raceSlots[g] ?? '').split('#')[0];
+    const here = (id: string): boolean => id === this.selfId || el.ok.has(id);
+    const told: number[][] = [];
+    const ticks = new Map<string, number>();
+    for (const [id, a] of el.ok) {
+      ticks.set(id, a.tick);
+      for (const k of a.karts) if (owner(k[0]) === id) told.push(k); // chacun ne parle que de ses karts
+    }
+    const over = d.handOver(told, (g) => !here(owner(g)));
+    const slots: NetSlot[] = race.humanIds.map((l) => {
+      const id = owner(over.toGlobal[l]);
+      return { peerId: id === this.selfId ? null : id || `-${l}`, name: '' };
+    });
+    const h = new HostRaceDriver(race, slots, this.link(), over.startAt, this.game.createBotBrain, { ...over, ticks });
+    h.onIdle = (id, left) => this.idle(id, left);
+    h.freeze.freeze(now);
+    const goAt = now + (paused ? NET_PAUSE_COUNTDOWN : NET_HEIR_RESUME) * 1000;
+    h.freeze.release(goAt);
+    for (const s of slots) if (s.peerId && !here(s.peerId)) h.peerLeft(s.peerId, !missing.some((p) => p.id === s.peerId));
+    for (const p of missing) this.gone.set(p.id, { p, at: now, reserved: h.canReturn(p.id) });
+    if (this.raceStart) this.raceStart.startAt = over.startAt;
+    this.driver = h;
+    this.game.replaceNet?.(h);
+    return goAt;
+  }
+
+  /** Hôte : invités qui lui parlent en ce moment. */
+  private liveGuests(now: number): number {
+    return this.state.players.filter((p) => !p.host && now - (this.peers.get(p.id)?.asked ?? -Infinity) < NET_HOST_CONFIRM * 1000).length;
+  }
+
+  private sayRival(id: string, ask: boolean): void {
+    this.sendJson(id, { t: 'rival', e: this.epoch, n: this.liveGuests(this.now()), ask });
+  }
+
+  /**
+   * Hôte : un autre poste se dit hôte du même salon (coupure en deux groupes, ou page de l'ancien hôte réveillée).
+   * Jamais cru sur parole : un hôte entouré ne cède qu'à celui qu'il a remplacé ou qu'il avait déclaré absent.
+   */
+  private meetRival(id: string, m: Json): void {
+    const now = this.now();
+    const e = Number(m.e);
+    const n = Number(m.n);
+    if (!this.met.has(id) || !Number.isInteger(e) || e < 0 || !(n >= 0)) return;
+    if (now - (this.peers.get(id)?.asked || -Infinity) < NET_HOST_CONFIRM * 1000) return; // c'est notre invité
+    if (m.ask === true) this.sayRival(id, false);
+    const guests = this.liveGuests(now);
+    if (guests > 0 && !this.rivals.has(id)) return;
+    if (!yields({ e: this.epoch, guests, id: this.selfId }, { e, guests: n, id })) {
+      this.rivalSince = 0;
+      return;
+    }
+    if (this.rivalSince === 0 || now - this.rivalSeen > 2500) this.rivalSince = now;
+    this.rivalSeen = now;
+    if (now - this.rivalSince < NET_RIVAL_TIME * 1000) return;
+    this.addLog('Un autre hôte tient déjà la partie : ce poste s’efface');
+    this.sendJson(null, { t: 'over' });
+    this.close(TEXT.movedOn);
+  }
+
+  /** Hôte qui a pris la suite : il se signale à ceux qui peuvent encore se croire hôtes. */
+  private rivalAt = 0;
+  private watchRivals(now: number): void {
+    if (this.rivals.size === 0 || now - this.rivalAt < 1000) return;
+    this.rivalAt = now;
+    for (const id of this.rivals) if (this.peers.has(id)) this.sayRival(id, true);
   }
 
   private tell(text: string): void {
@@ -1803,7 +2191,14 @@ export class NetSession {
       this.close(TEXT.roomGone);
       return;
     }
-    if (!this.isHost) this.stamp(now);
+    if (this.election) this.runElection(now);
+    if (this.closed) return;
+    if (this.isHost) this.watchRivals(now);
+    else {
+      this.stamp(now);
+      this.settleDoubt(now);
+      if (this.closed) return;
+    }
     if (this.hereDue && this.driver?.debug.started) {
       this.hereDue = false;
       this.sendJson(this.hostPeer || null, { t: 'here' });
@@ -1852,9 +2247,9 @@ export class NetSession {
         const pr = this.peers.get(p.id);
         if (!pr || now - pr.lastHeard > this.timeoutMs(p.id)) this.peerLeft(p.id, 'délai dépassé');
       }
-    } else if (this.hostPeer) {
+    } else if (this.hostPeer && !this.election) {
       const pr = this.peers.get(this.hostPeer);
-      if (!pr) this.close(TEXT.dissolved);
+      if (!pr) this.hostLost(this.byes.has(this.hostPeer));
       else this.watchHost(now, now - pr.lastHeard);
       if (this.closed) return;
     }
@@ -1876,6 +2271,7 @@ export class NetSession {
   close(reason = ''): void {
     if (this.closed) return;
     if (!this.isHost && this.hostPeer && reason === '') this.sendJson(this.hostPeer, { t: 'leave' });
+    if (reason === '' && this.state.players.length > 0) this.sendJson(null, { t: 'bye' });
     this.closed = true;
     this.game.planTrack?.(null);
     if (!this.isHost && (this.resumeKey || this.resuming)) clearMemo();
@@ -1891,7 +2287,7 @@ export class NetSession {
     this.driver = null;
     this.endPause();
     // Coalitions : la course s'arrête sans résultat officiel, donc sans vainqueur.
-    const race = wasRacing && reason === TEXT.dissolved ? this.game.race : null;
+    const race = wasRacing && (reason === TEXT.dissolved || reason === TEXT.cutOff) ? this.game.race : null;
     if (race?.teams && race.phase !== 'finished') reason += ` ${provisionalLine(teamScore(race.racers, 'gauche'), teamScore(race.racers, 'droite'))}`;
     if (wasRacing && this.game.net) this.game.toMenu();
     this.onClosed(reason);
@@ -1913,12 +2309,14 @@ export class NetSession {
       log: this.log.slice(),
       selfId: this.selfId,
       hostId: this.isHost ? this.selfId : this.hostPeer,
+      hostEpoch: this.epoch,
+      electing: this.election !== null,
       players: this.state.players.map((p) => ({ name: p.name, char: p.char, ready: p.ready, ping: p.ping, host: p.host, team: p.team ?? 'auto', duo: p.duo ? { name: p.duo.name, char: p.duo.char, team: p.duo.team ?? 'auto' } : null })),
       mode: this.mode,
       seats: this.seats,
       maxSeats: this.maxSeats,
       localPlayers: this.driver ? this.driver.localCount : this.me?.duo ? 2 : 1,
-      myGlobals: this.isHost ? (this.driver ? Array.from({ length: this.driver.localCount }, (_, i) => i) : []) : this.myGlobals.slice(),
+      myGlobals: this.isHost && !this.driver ? [] : this.myGlobals.slice(),
       returnIn: this.returnIn,
       lobbyInRace: this.state.inRace,
       racedThisRound: this.racedThisRound,
@@ -1944,8 +2342,8 @@ function percentile(v: readonly number[], q: number): number {
 }
 
 /** Poses de tous les karts (ids globaux). */
-function poses(race: RaceManager): number[][] {
-  return race.karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
+function poses(karts: RaceManager['karts']): number[][] {
+  return karts.map((k) => [round3(k.position.x), round3(k.position.y), round3(k.position.z), round3(k.yaw)]);
 }
 
 /** `start.now` : course prise en route après un rechargement ; null = départ normal. */

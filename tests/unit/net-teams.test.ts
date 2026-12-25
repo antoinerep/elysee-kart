@@ -89,9 +89,11 @@ class Hub {
   readonly nodes = new Map<string, Node>();
   private readonly queue: (() => void)[] = [];
   now = 0;
+  /** Ce poste n'entend plus l'hôte. */
+  deaf = '';
   post(from: string, to: string | null, ch: NetChannel, data: ArrayBuffer): void {
     if (!this.nodes.has(from)) return; // poste débranché
-    for (const [id, n] of this.nodes) if (id !== from && (to === null || to === id)) this.queue.push(() => this.nodes.has(id) && n.onMessage(from, data, ch));
+    for (const [id, n] of this.nodes) if (id !== from && (to === null || to === id) && !(from === 'H' && id === this.deaf)) this.queue.push(() => this.nodes.has(id) && n.onMessage(from, data, ch));
   }
   pump(): void {
     for (let n = 0; this.queue.length && n < 5000; n++) this.queue.shift()!();
@@ -313,16 +315,19 @@ describe('sessions', () => {
     expect(a.s.state.players.map((p) => [p.team, p.duo?.team])).toEqual([['auto', undefined], ['gauche', 'droite'], ['auto', undefined]]);
   }, 30_000);
 
-  it('hôte parti en course : score provisoire, aucun vainqueur ; course finie : le résultat reste', async () => {
+  it('seul coupé de l’hôte en course : score provisoire, aucun vainqueur ; course finie : le résultat reste', async () => {
     for (const over of [false, true]) {
-      const { h, a, sync } = await launched();
+      const { hub, h, a, sync } = await launched();
       sync(5);
       if (over) (h.net() as HostRaceDriver).endForAll();
       sync(0.1);
       let why = '';
       a.s.onClosed = (r) => (why = r);
+      // Les autres entendent encore l'hôte : la partie continue sans lui, il s'arrête.
       a.s.transport.onPeerLeave('H');
-      expect(why).toMatch(/^Dissolution !/);
+      hub.deaf = 'A';
+      sync(8);
+      expect(why).toMatch(/^Liaison perdue avec la partie/);
       expect(/Score provisoire : ‹ Gauche \d+ – \d+ Droite ›, aucun camp n’est déclaré vainqueur/.test(why)).toBe(!over);
       closing.splice(0).forEach((c) => c.close());
     }
@@ -330,7 +335,7 @@ describe('sessions', () => {
 
   it('version 9 contre la version courante : refus clair, pas de course', async () => {
     vi.useFakeTimers();
-    expect(T.NET_PROTOCOL_VERSION).toBe(33);
+    expect(T.NET_PROTOCOL_VERSION).toBe(34);
     const hub = new Hub();
     const h = await join(hub, 'H', LEFT[0]);
     const got: Record<string, unknown>[] = [];

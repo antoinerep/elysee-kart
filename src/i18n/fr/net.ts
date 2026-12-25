@@ -153,7 +153,7 @@ export default {
   'net.rename2': 'Changer le pseudo de J2',
   'net.yourName': 'Votre pseudo',
   'net.nameOk': 'Valider le pseudo',
-  'net.leaveSure': 'D’autres joueurs sont là : appuyez encore sur « ← Retour » pour fermer le salon.',
+  'net.leaveSure': 'D’autres joueurs sont là : appuyez encore sur « ← Retour » pour partir, l’un d’eux deviendra l’hôte.',
   'net.emoteWait': 'Doucement sur les émotes : encore {s} s',
   'net.relaying': 'Liaison directe impossible : connexion par relais…',
   'net.peers': '{n} pair(s)',

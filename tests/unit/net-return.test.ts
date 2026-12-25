@@ -148,16 +148,16 @@ describe('retour en course — session et transport', () => {
     vi.advanceTimersByTime(500);
     expect([s.isClosed, s.hostSilent]).toEqual([false, false]);
     vi.advanceTimersByTime((T.NET_TIMEOUT + T.NET_HOST_GRACE + 1) * 1000);
-    expect(s.isClosed).toBe(true);
+    expect([s.isClosed, s.isHost]).toEqual([false, true]); // plus personne d'autre : il garde la partie
   });
 
-  it('hôte muet, liaison morte : fin à NET_TIMEOUT, comme avant', async () => {
+  it('hôte muet, liaison morte : remplacé à NET_TIMEOUT', async () => {
     const { s, w } = await guest();
     w.up = false;
     vi.advanceTimersByTime((T.NET_TIMEOUT - 0.5) * 1000);
-    expect(s.isClosed).toBe(false);
+    expect(s.isHost).toBe(false);
     vi.advanceTimersByTime(1000);
-    expect(s.isClosed).toBe(true);
+    expect([s.isClosed, s.isHost]).toEqual([false, true]);
   });
 
   it('coupure du réseau de ce poste : l’hôte n’est pas déclaré parti tant qu’elle dure', async () => {

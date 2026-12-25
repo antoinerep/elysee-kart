@@ -224,15 +224,16 @@ test('hôte + invité : camps, course à 4 contre 4, même score, retour au salo
   await expect(host.getByTestId('net-bots-chk')).not.toBeChecked();
   await expect(guest.locator('.net-lobby .team-badge')).toHaveCount(0);
 
-  // Deuxième course par équipes, coupée par le départ de l'hôte : aucun vainqueur.
+  // Deuxième course par équipes, reprise par l'invité au départ de l'hôte : camps gardés.
   await pickSetting(host, 'net-mode', 'teams');
   await expect(guest.getByTestId('net-camp-droite')).toBeVisible();
   await host.getByTestId('net-launch').click();
   await guest.waitForFunction(() => window.__game!.race.phase === 'racing' && window.__game!.race.teams, null, { timeout: 30_000 });
   await guest.waitForTimeout(1000);
   await host.close();
-  await expect(guest.getByTestId('net-status')).toHaveText(/^Dissolution ! .*Score provisoire : ‹ Gauche \d+ – \d+ Droite ›, aucun camp n’est déclaré vainqueur\.$/, { timeout: 40_000 });
-  await guest.screenshot({ path: 'test-results/coalitions-ligne-dissolution.png' });
+  await guest.waitForFunction(() => (window.__game!.net as { role?: string }).role === 'host', null, { timeout: 15_000 });
+  const t = await guest.evaluate(() => window.__game!.race.raceTime);
+  await guest.waitForFunction((from) => window.__game!.race.raceTime > from + 2 && !!window.__game!.race.teams, t, { timeout: 15_000 });
   expect([e1, e2]).toEqual([[], []]);
   await guest.close();
 });

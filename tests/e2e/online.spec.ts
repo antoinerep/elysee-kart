@@ -210,10 +210,11 @@ test.describe('En ligne — pair-à-pair, hôte autoritaire', () => {
     for (const p of [host, guest]) await expect(p.locator('[data-testid=net-lobby]')).toBeVisible({ timeout: 20_000 });
     expect((await net(host)).lobbyInRace).toBe(false);
 
-    // L'hôte part : le client affiche « Dissolution ! » et revient à l'écran en ligne.
+    // L'hôte part : le dernier joueur garde le salon et peut lancer la suivante.
     await host.close();
-    await guest.waitForFunction(() => (window.__game!.net as Net).role === 'off', null, { timeout: 8000 });
-    await expect(guest.locator('[data-testid=net-status]')).toContainText('Dissolution');
+    await guest.waitForFunction(() => (window.__game!.net as Net).role === 'host', null, { timeout: 15_000 });
+    await expect(guest.locator('[data-testid=net-lobby]')).toBeVisible();
+    await expect(guest.locator('[data-testid=net-launch]')).toBeVisible();
     expect(await guest.evaluate(() => window.__game!.game.mode)).toBe('menu');
     expect(e1).toEqual([]);
     expect(e2).toEqual([]);

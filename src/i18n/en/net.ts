@@ -155,7 +155,7 @@ export default {
   'net.rename2': 'Change P2’s nickname',
   'net.yourName': 'Your nickname',
   'net.nameOk': 'Confirm nickname',
-  'net.leaveSure': 'Other players are here: press “← Back” again to close the room.',
+  'net.leaveSure': 'Other players are here: press “← Back” again to leave, one of them becomes the host.',
   'net.emoteWait': 'Easy on the emotes: {s} s to go',
   'net.relaying': 'No direct link: connecting through a relay…',
   'net.peers': '{n} {n#peer|peers}',

@@ -25,6 +25,12 @@ export class ClockSync {
     this.samples++;
   }
 
+  /** L'hôte a changé : plus aucune mesure ne vaut. */
+  reset(): void {
+    this.offset = this.rtt = this.samples = 0;
+    this.window.length = 0;
+  }
+
   toHost(local: number): number {
     return local + this.offset;
   }

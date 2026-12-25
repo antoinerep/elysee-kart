@@ -1889,6 +1889,12 @@ export class Game {
     return this.netWatch !== null && this.race.racers[p]?.finished && this.race.karts[this.netWatch] ? this.netWatch : p;
   }
 
+  /** En ligne : l'hôte est parti, ce poste (ou plus tard un autre) continue la même course avec un autre pilote réseau. */
+  replaceNet(driver: NetRaceDriver): void {
+    this.net = driver;
+    this.hud.setResultsOnline(driver.role, driver.waiting() > 0);
+  }
+
   private disposeNet(): void {
     this.net?.dispose();
     this.net = null;

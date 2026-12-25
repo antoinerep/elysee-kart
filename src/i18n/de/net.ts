@@ -153,7 +153,7 @@ export default {
   'net.rename2': 'Spitznamen von S2 ändern',
   'net.yourName': 'Dein Spitzname',
   'net.nameOk': 'Spitznamen bestätigen',
-  'net.leaveSure': 'Es sind noch andere da: Drück noch einmal „← Zurück“, um den Raum zu schließen.',
+  'net.leaveSure': 'Es sind noch andere da: Drück noch einmal „← Zurück“, dann übernimmt jemand von ihnen als Host.',
   'net.emoteWait': 'Langsam mit den Emotes: noch {s} s',
   'net.relaying': 'Keine direkte Verbindung möglich: Verbindung über Relay …',
   'net.peers': '{n} {n#Peer|Peers}',

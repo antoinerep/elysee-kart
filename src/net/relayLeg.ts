@@ -131,7 +131,7 @@ export class RelayLeg {
   private choiceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
-    private readonly role: 'host' | 'client',
+    private role: 'host' | 'client',
     private room: string,
     private readonly links: RelayLink[],
   ) {
@@ -368,6 +368,14 @@ export class RelayLeg {
   }
 
   /** Invité : ferme les services (retour au direct ou abandon). */
+  /** Invité devenu hôte : il écoute sous le même code. */
+  becomeHost(): void {
+    if (this.closed || this.role === 'host') return;
+    this.stop();
+    this.role = 'host';
+    void this.start();
+  }
+
   stop(): void {
     if (this.role === 'host') return;
     this.state = 'idle';

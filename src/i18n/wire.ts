@@ -24,12 +24,12 @@ function build(): NonNullable<typeof patterns> {
   });
 }
 
-const DISSOLVED = 'Dissolution ! Le Président de séance a quitté la partie.';
+const STOPPED = ['Dissolution ! Le Président de séance a quitté la partie.', 'Liaison perdue avec la partie. Revenez avec le même code.'];
 
 function translate(text: string): string {
   patterns ??= build();
   // Coalitions interrompues : le score provisoire suit l'avis de départ.
-  if (text.startsWith(`${DISSOLVED} `)) return `${translate(DISSOLVED)} ${translate(text.slice(DISSOLVED.length + 1))}`;
+  for (const s of STOPPED) if (text.startsWith(`${s} `)) return `${translate(s)} ${translate(text.slice(s.length + 1))}`;
   for (const p of patterns) {
     const m = p.re.exec(text);
     if (!m) continue;

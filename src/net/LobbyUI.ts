@@ -1022,7 +1022,7 @@ export class LobbyUI {
   returnTo: 'title' | 'party' = 'title';
 
   /**
-   * « ← Retour » du salon : quitte la séance et revient à « En ligne ». L'hôte ferme le salon de tous : s'il n'est pas
+   * « ← Retour » du salon : quitte la séance et revient à « En ligne ». L'hôte laisse sa place à un autre : s'il n'est pas
    * seul, un second appui dans les 4 s confirme.
    */
   private leaveClick(): void {

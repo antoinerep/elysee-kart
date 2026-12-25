@@ -319,6 +319,23 @@ export class SuitcaseSystem {
     this.reveal(f, null);
   }
 
+  /** L'hôte est parti : tout se décide ici. Une cage déjà fermée finit son temps, une ouverture en cours est abandonnée. */
+  takeOver(): void {
+    for (let i = 0; i < this.fx.length; i++) {
+      const f = this.fx[i];
+      const k = this.ctx.racers[i]?.kart;
+      f.net = false;
+      if (!f.remote || !k) continue;
+      f.remote = false;
+      const left = k.cageTime ?? 0;
+      const total = k.cageTotal ?? left;
+      this.idle(f);
+      if (left <= 0) continue;
+      k.syncCage?.(0, 0, 0);
+      k.startCage?.(total, total - left);
+    }
+  }
+
   /** Voir `ItemSystemApi.syncSuitcase`. */
   sync(index: number, code: number, sure: boolean, remaining: number, total: number, late: number): void {
     const f = this.fx[index];

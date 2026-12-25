@@ -2374,6 +2374,22 @@ class ItemSystem implements ItemSystemApi {
     for (const t of this.traps) if (t.kind === 'douane' && t.ownerId === racerId) t.active = false;
   }
 
+  takeOver(traps: readonly { kind: string; owner: number; x: number; z: number }[]): void {
+    this.mirrored = false;
+    this.powers.hostTruce.fill(false);
+    this.suitcase.takeOver();
+    for (const r of this.ctx.racers) {
+      const fx = this.fx[this.ctx.racers.indexOf(r)];
+      // Un appui déjà tenu ne lance rien à la reprise ; un bouclier garde la moitié de sa durée, l'instantané ne dit que sa présence.
+      fx.prevUse = fx.prevSig = true;
+      if (r.shieldTime > 0) r.shieldTime = I.SHIELD_TIME / 2;
+    }
+    for (const t of traps) {
+      if (t.kind === 'tract') this.spawnTract(t.owner, t.x, t.z);
+      else if (t.kind === 'other') this.spawnPromesse(t.owner, t.x, t.z);
+    }
+  }
+
   applyRemote(e: GameEvent, age: number): void {
     if (e.power === 'coupEtat') this.coup.mirror(e, Math.max(0, age));
     else if (e.power === 'revolution' && e.type === 'itemUse') this.revolution.celebrate(this.ctx.racers.findIndex((r) => r.id === e.racerId), age);

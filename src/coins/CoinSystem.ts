@@ -102,6 +102,11 @@ export class CoinSystem {
     kart.coinSpeedMult = 1 + T.COIN_SPEED_PER_COIN * n;
   }
 
+  /** En ligne, l'hôte est parti : compte du kart `id` d'après le dernier état reçu. */
+  restore(id: number, n: number, kart: Kart): void {
+    this.setCount(id, n, kart);
+  }
+
   /** Retire jusqu'à `n` pièces au kart `id` et les éjecte autour de lui. Renvoie le nombre perdu. */
   loseCoins(id: number, n: number, kart: Kart, ctx?: RaceContext): number {
     const lost = Math.min(n, this.counts[id]);
