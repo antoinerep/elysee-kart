@@ -62,6 +62,9 @@ function clamp(v: number, a: number, b: number): number {
   return v < a ? a : v > b ? b : v;
 }
 
+/** Pas de fond sous le kart (m). */
+const NO_FLOOR_Y = -1e9;
+
 /** Lerp exponentiel indépendant du framerate. */
 function damp(current: number, target: number, rate: number, dt: number): number {
   return target + (current - target) * Math.exp(-rate * dt);
@@ -280,8 +283,8 @@ export class Kart implements KartControl {
   hardReturnT = -1;
   /** Enlisé : part de la vitesse maximale (1 = libre). */
   mire = 1;
-  /** Fond du trou où le kart se pose pendant sa chute (m). */
-  fallFloorY = -Infinity;
+  /** Fond du trou où le kart se pose pendant sa chute (m) ; valeur finie, pour survivre au JSON des instantanés. */
+  fallFloorY = NO_FLOOR_Y;
   /** Élan du tremplin de raccourci fou sous les roues (m/s) ; 0 ailleurs. */
   private padLaunch = 0;
   private returnT = 0;
@@ -616,7 +619,7 @@ export class Kart implements KartControl {
     this.protectTime = this.pushedTime = 0;
     this.bumpLateralMult = 1;
     this.mire = 1;
-    this.fallFloorY = -Infinity;
+    this.fallFloorY = NO_FLOOR_Y;
   }
 
   /**
