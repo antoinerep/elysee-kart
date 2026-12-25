@@ -4,13 +4,13 @@
  */
 import * as THREE from 'three';
 import { MU, PropKit, V, type Mats } from './kit';
-import { FLOOR_Y, GALLERY, KEEP, TERRACES } from './layout';
+import { FLOOR_Y, GALLERY, MOAT_Y, TERRACES } from './layout';
 import { thiefFrameX } from './rooms';
-import { KEEP_TOP } from './rooms2';
 
 export type Loot = 'baguette' | 'chronomètre' | 'plante verte' | 'trophée';
 const SKIN = 0xf0c9a0;
-const SUIT = 0x2a2d44;
+/** Bleu franc, pas noir : il doit se détacher de la nuit et des boiseries. */
+const SUIT = 0x4358a8;
 
 /** Silhouette de 2 m (hors chapeau), face à +Z ; bras droit levé avec le butin, bras gauche ouvrant la cape. */
 function figure(loot: Loot): THREE.BufferGeometry {
@@ -90,12 +90,12 @@ interface Spot {
   readonly sway: number;
   readonly walk: number;
 }
-/** Dans l'ordre du tour : le toit devant la lune, le cadre vide, le haut du donjon, à cheval dans la cour. */
+/** Dans l'ordre du tour : le toit devant la lune, le cadre vide, le fond du fossé (face aux karts qui arrivent), à cheval dans la cour. */
 export const SPOTS: readonly Spot[] = [
-  { loot: 'baguette', x: -57, y: 27.2, z: -61, ry: 0.5, s: 4.2, hop: 0.25, sway: 0.05, walk: 4 },
-  { loot: 'chronomètre', x: thiefFrameX(), y: FLOOR_Y + 1.9, z: GALLERY.z0 + 1.1, ry: 0.5, s: 2.5, hop: 0.35, sway: 0.06, walk: 0.8 },
-  { loot: 'plante verte', x: KEEP.c[0] - 9.6, y: KEEP_TOP + 1.2, z: KEEP.c[1] + 7.7, ry: -0.9, s: 2.6, hop: 0.3, sway: 0.08, walk: 0 },
-  { loot: 'trophée', x: -101.5, y: TERRACES[0] + 7, z: -20.3, ry: -0.9, s: 2.1, hop: 0.12, sway: 0.1, walk: 0 },
+  { loot: 'baguette', x: -57, y: 27.2, z: -61, ry: 0.5, s: 7.5, hop: 0.25, sway: 0.05, walk: 4 },
+  { loot: 'chronomètre', x: thiefFrameX(), y: FLOOR_Y + 1.9, z: GALLERY.z0 + 1.1, ry: 0.7, s: 3.2, hop: 0.35, sway: 0.06, walk: 0.8 },
+  { loot: 'plante verte', x: -176, y: MOAT_Y + 0.6, z: -110, ry: 0.12, s: 4.4, hop: 0.3, sway: 0.08, walk: 1.5 },
+  { loot: 'trophée', x: -101.5, y: TERRACES[0] + 7, z: -20.3, ry: -0.9, s: 3.2, hop: 0.12, sway: 0.1, walk: 0 },
 ];
 
 export class Thief {
