@@ -211,13 +211,16 @@ const MEDALS: readonly (readonly [bg: string, draw: (g: G) => void])[] = [
     }
     shape(g, [[-8, 0], [8, 0], [0, 16]], '#e8453c');
   }],
-  ['#8ed0e8', (g) => { // poisson
-    g.fillStyle = '#2f6db3';
-    g.fillRect(-70, 12, 140, 60);
-    shape(g, [[22, 0], [56, -28], [50, 0], [56, 28]], '#e8453c');
-    oval(g, -8, 0, 38, 27, '#ff9b3d');
-    for (const x of [-4, 14]) oval(g, x, 0, 5, 24, '#ffffff');
-    eye(g, -28, -7, 9);
+  ['#cf2f3e', (g) => { // oiseau bleu au gros bec jaune, perché
+    line(g, '#8a5a2e', 9, () => { g.moveTo(-70, 48); g.lineTo(70, 40); });
+    shape(g, [[26, 18], [60, 50], [44, 62], [14, 40]], '#1f8a45');
+    oval(g, 8, 18, 30, 32, '#3f7fc4');
+    oval(g, -2, 25, 17, 22, '#ffffff');
+    oval(g, 22, 18, 13, 25, '#1f8a45', -0.45);
+    disc(g, -8, -20, 24, '#3f7fc4');
+    for (const x of [-6, 4, 14]) shape(g, [[x - 5, -38], [x + 6, -58], [x + 7, -34]], '#6fc3dc');
+    shape(g, [[-26, -32], [-56, -20], [-60, -4], [-26, -8]], '#ffb52e');
+    eye(g, -13, -24, 10);
   }],
   ['#f28fb1', (g) => { // soleil derrière la colline
     for (let k = 0; k < 9; k++) {
@@ -228,14 +231,14 @@ const MEDALS: readonly (readonly [bg: string, draw: (g: G) => void])[] = [
     oval(g, -34, 66, 62, 40, '#2fa866');
     oval(g, 44, 70, 52, 38, '#1f7a5a');
   }],
-  ['#2bb0ab', (g) => { // chat
-    for (const s of [-1, 1]) shape(g, [[s * 40, -48], [s * 42, -4], [s * 6, -28]], '#ffd23f');
-    disc(g, 0, 8, 42, '#ffd23f');
-    shape(g, [[0, -34], [42, -6], [40, 34], [0, 50]], '#f28c1e');
-    eye(g, -16, 0, 11);
-    eye(g, 16, 0, 11);
-    shape(g, [[-7, 15], [7, 15], [0, 23]], '#c8313a');
-    for (const s of [-1, 1]) for (const y of [18, 27]) line(g, COAL, 3, () => { g.moveTo(s * 18, y); g.lineTo(s * 50, y + (y - 22)); });
+  ['#1f8a45', (g) => { // oiseau au bec violet : grosse tête de profil, long cou
+    shape(g, [[-4, 0], [34, -6], [52, 70], [-2, 70]], '#ead7ac');
+    oval(g, 8, -14, 32, 26, '#ead7ac', 0.12);
+    shape(g, [[-20, -28], [-62, -20], [-58, -8], [-20, 2]], '#6f48a8');
+    line(g, '#4d2f7d', 3, () => { g.moveTo(-58, -13); g.lineTo(-22, -12); });
+    for (const y of [-34, -22, -10]) shape(g, [[34, y], [58, y - 8], [38, y + 10]], '#6f48a8');
+    shape(g, [[-3, 52], [48, 46], [52, 70], [-3, 70]], '#ffb52e');
+    eye(g, 0, -19, 12);
   }],
   ['#d7354a', (g) => { // fleur
     shape(g, [[-70, 20], [70, 20], [70, 70], [-70, 70]], '#1f7a5a');
