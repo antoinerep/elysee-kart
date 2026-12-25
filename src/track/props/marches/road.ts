@@ -11,7 +11,11 @@ const C = (hex: number): THREE.Color => new THREE.Color(hex);
 /** Palette : clair contre foncé partout, jamais rouge contre vert (daltonisme). */
 export const MA = {
   carpet: 0x9b2c3c,
-  carpetDark: 0x86233a,
+  carpetDark: 0x8d2639,
+  /** Pli sombre au pied de chaque marche, barre de marche, galon. */
+  fold: 0x5f1729,
+  rod: 0xe0a733,
+  braid: 0xb9822a,
   white: 0xffffff,
   navy: 0x14224d,
   side: 0x3a3150,
@@ -27,6 +31,8 @@ const k = Object.fromEntries(Object.entries(MA).map(([n, h]) => [n, C(h)])) as R
 
 /** Largeur du liseré (m) et épaisseur du tablier. */
 export const EDGE_WIDTH = 0.6;
+/** Galon doré du tapis (m), à l'intérieur du liseré. */
+const BRAID = 0.16;
 export const DECK_THICKNESS = 1.5;
 const EDGE_UP = 0.06;
 const PAINT_UP = 0.05;
@@ -91,7 +97,21 @@ export function buildRoad(spline: TrackSpline, lay: MarchesLayout): RoadGeometry
           const a = -R + e + ((2 * (R - e)) * q) / 10;
           strip(deck, s0, s1, a, a + (2 * (R - e)) / 10, a, a + (2 * (R - e)) / 10, 0.02, (q + i) % 2 === 0 ? k.navy : k.white);
         }
-      } else strip(deck, s0, s1, -h0 + e, h0 - e, -h1 + e, h1 - e, 0.02, c);
+      } else if (slide) strip(deck, s0, s1, -h0 + e, h0 - e, -h1 + e, h1 - e, 0.02, c);
+      else {
+        // Tapis : galon doré le long du bord et, dans les montées, une barre de marche tous les 3 m. Bandes côte à côte,
+        // jamais superposées : rien ne scintille au loin.
+        const g = e + BRAID;
+        for (const sg of [-1, 1]) strip(deck, s0, s1, sg > 0 ? h0 - g : -h0 + e, sg > 0 ? h0 - e : -h0 + g, sg > 0 ? h1 - g : -h1 + e, sg > 0 ? h1 - e : -h1 + g, 0.02, k.braid);
+        const climbs = spline.baseY(mid + 1) - spline.baseY(mid - 1) > 0.03;
+        if (climbs && i % 3 === 2) {
+          const [u, v] = [s1 - 0.42, s1 - 0.16];
+          const w = (s: number): number => h0 + ((h1 - h0) * (s - s0)) / (s1 - s0) - g;
+          strip(deck, s0, u, -w(s0), w(s0), -w(u), w(u), 0.02, c);
+          strip(deck, u, v, -w(u), w(u), -w(v), w(v), 0.02, k.fold);
+          strip(deck, v, s1, -w(v), w(v), -w(s1), w(s1), 0.02, k.rod);
+        } else strip(deck, s0, s1, -h0 + g, h0 - g, -h1 + g, h1 - g, 0.02, c);
+      }
       for (const sg of [-1, 1] as const) {
         // Liseré clair : bord de la route.
         const lo = (x: number): number => Math.min(sg * x, sg * (x - e));

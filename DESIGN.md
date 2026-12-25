@@ -1516,6 +1516,15 @@ Fiche complète : `docs/circuit-chambre.md`. Code : `src/track/cities/chambre.ts
 
 **Chute dans le vide** : un kart qui tombe entre le bureau et le lit repart sur le bureau, avant le tremplin.
 
+### 7.11 Les Marches du pouvoir — circuit très dur, ≈ 1 340 m
+
+Tracé, difficulté et règle de chute : `docs/circuit-tres-dur.md` et §20. Décor : même document, §0.8.
+
+Un tapis rouge aux barres de marches dorées monte, sur un viaduc sans rambarde, jusqu'à un palais inventé dont le dôme porte un fauteuil vide géant. Quatre étages, chacun ouvert par une plaque à chiffre romain et reconnaissable à ses gags : ascenseur en panne et bureau de vote perché (I), huissiers en gants blancs puis buste colossal qui bâille (II), statues assoupies et échelle graduée 12, 30, 51 % (III), candélabres et lustres pendus aux nuages (IV). Au sommet, l'escalier du palais n'a pas de première marche ; on redescend par « Sortie par ici ».
+
+Satire des honneurs en général : ni personne réelle, ni parti, ni drapeau, ni symbole militaire. Le damier blanc et bleu nuit du bord et les panneaux bleu nuit restent réservés à la conduite ; rien du décor ne se balance.
+
+
 ---
 
 ## 8. Direction artistique & performance
