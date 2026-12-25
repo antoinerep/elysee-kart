@@ -162,5 +162,7 @@ export default {
   'hud.fallFlag': 'Retour au drapeau',
   'hud.fallMercy': 'L’opposition est clémente : retour au drapeau.',
   'hud.flagReached': 'Drapeau atteint',
+  'hud.flagSoft': 'Drapeau : si tu tombes, tu repars d’ici',
+  'hud.flagStrict': 'Drapeau : si on te pousse dans le vide, tu repars d’ici',
   'hud.fallClose': 'Clôture du scrutin dans {n} s',
 } as const;

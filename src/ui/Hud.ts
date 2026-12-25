@@ -35,7 +35,7 @@ import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../
 import { splitItemSlot } from '../core/SplitScreen';
 import { CoupVeil } from './CoupVeil';
 import { DazzleVeil } from './DazzleVeil';
-import { FallHud, fallText } from './FallHud';
+import { FallHud, fallText, flagText } from './FallHud';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
@@ -1033,7 +1033,11 @@ export class Hud {
         if (e.racerId === this.pid && e.fall) this.popup(fallText(e.fall), '#ffffff', T.FALL_FLAG_TIME);
         break;
       case 'flag':
-        if (e.racerId === this.pid) this.popup(t('hud.flagReached'), '#ffd23f');
+        if (e.racerId === this.pid) {
+          // Premier drapeau de la course : on dit à quoi il sert ; ensuite, message court.
+          const why = e.count === 1 && (r?.lap ?? 1) === 1 ? flagText(race.falls) : null;
+          this.popup(why ?? t('hud.flagReached'), '#ffd23f', why ? T.FALL_FLAG_HELP_TIME : POPUP_TIME);
+        }
         break;
       case 'relais':
         if (e.relais) this.relais?.onStep(e.relais, race);

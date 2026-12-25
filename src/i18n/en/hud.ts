@@ -164,5 +164,7 @@ export default {
   'hud.fallFlag': 'Back to the flag',
   'hud.fallMercy': 'The opposition shows mercy: back to the flag.',
   'hud.flagReached': 'Flag reached',
+  'hud.flagSoft': 'Flag: if you fall, you restart here',
+  'hud.flagStrict': 'Flag: if someone pushes you off, you restart here',
   'hud.fallClose': 'Polls close in {n} s',
 } satisfies Record<keyof typeof fr, string>;

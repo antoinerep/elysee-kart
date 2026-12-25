@@ -162,5 +162,7 @@ export default {
   'hud.fallFlag': 'Zurück zur Flagge',
   'hud.fallMercy': 'Die Opposition ist gnädig: zurück zur Flagge.',
   'hud.flagReached': 'Flagge erreicht',
+  'hud.flagSoft': 'Flagge: Wenn du fällst, startest du hier',
+  'hud.flagStrict': 'Flagge: Wirst du hinuntergestoßen, startest du hier',
   'hud.fallClose': 'Wahllokale schließen in {n} s',
 };

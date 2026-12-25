@@ -3,7 +3,7 @@
  * montée, une seule descente, sous les éléments du HUD), et compte à rebours de fermeture dans le bloc du chrono.
  */
 import type { RaceManager } from '../core/RaceManager';
-import type { FallReturn } from '../core/types';
+import type { FallMode, FallReturn } from '../core/types';
 import { FALL_CLOSE_WARNING } from '../physics/tuning';
 import { t } from '../i18n';
 import './fall.css';
@@ -11,6 +11,11 @@ import './fall.css';
 /** Message court d'un retour. */
 export function fallText(kind: FallReturn): string {
   return kind === 'start' ? t('hud.fallStart') : kind === 'mercy' ? t('hud.fallMercy') : t('hud.fallFlag');
+}
+
+/** À quoi sert un drapeau, selon la règle de la course ; null en contre-la-montre, où une chute ramène toujours au départ. */
+export function flagText(f: { readonly mode: FallMode; readonly timeTrial: boolean } | null | undefined): string | null {
+  return !f || f.timeTrial ? null : f.mode === 'soft' ? t('hud.flagSoft') : t('hud.flagStrict');
 }
 
 export class FallHud {

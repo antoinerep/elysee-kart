@@ -20,7 +20,7 @@ const LOT6 = ['coluche', 'balladur', 'degaulle', 'chirac', 'giscard', 'mitterran
 const get = (id: string) => CHARACTERS.find((c) => c.id === id)!;
 
 describe('lot 6', () => {
-  it('onglet Bonus, camps et qualités de la fiche', () => {
+  it('onglet (Chirac en Principaux, les autres en Bonus), camps et qualités de la fiche', () => {
     const row = (id: string): unknown[] => {
       const { camp, category, kartShape, stats: s } = get(id);
       return [camp, category, kartShape, s.speed, s.acceleration, s.handling, s.weight];
@@ -33,7 +33,7 @@ describe('lot 6', () => {
       ['droite', 'léger', 'long', 3, 2, 5, 2],
       ['gauche', 'lourd', 'standard', 2, 2, 4, 4],
     ]);
-    for (const id of LOT6) expect(castOf(get(id)), id).toBe('bonus');
+    for (const id of LOT6) expect(castOf(get(id)), id).toBe(id === 'chirac' ? 'main' : 'bonus');
   });
 
   it('tirés au sort comme les autres', () => {

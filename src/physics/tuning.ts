@@ -563,6 +563,8 @@ export const FALL_LANES: readonly number[] = [-4.5, -1.5, 1.5, 4.5];
 export const FALL_LANE_MARGIN = 3;
 /** Un drapeau se valide au sol jusqu'à cette distance (m) après lui : un petit saut de drift ne le fait pas manquer. */
 export const FALL_FLAG_ZONE = 12;
+/** Durée (s) du message du premier drapeau, qui explique la règle. */
+export const FALL_FLAG_HELP_TIME = 3;
 /** Chute imputée à un autre s'il a poussé ou touché le kart moins de ce temps (s) avant. */
 export const FALL_BLAME_TIME = 1.5;
 /** Retours au départ par course, au plus : joueur, puis bot. Ensuite, dernier drapeau. */

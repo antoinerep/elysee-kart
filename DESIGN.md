@@ -350,8 +350,8 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 
 | Onglet | Pilotes |
 |---|---|
-| **Principaux** (24, ouvert par défaut) | Les 15 candidats 2027 : M. Le Pen, Philippe, Attal, Retailleau, Lisnard, Mélenchon, Glucksmann, Roussel, Zemmour, Villepin, Arthaud, Riner, Lassalle, Dupont-Aignan, Durif. Et 9 figures marquantes : Macron, Bardella, Hollande, Sarkozy, Royal, Bayrou, Laguiller, Besancenot, Taubira |
-| **Bonus** (20) | Merkel, Merz, Washington, Poutou, Boutin, Cheminade, Pécresse, Hamon, Tondelier, Joly, Bové, Copé, Hue, J.-M. Le Pen, Coluche, Balladur, de Gaulle, Chirac, Giscard, Mitterrand. Puis « Mon pilote » et les pilotes de l'Atelier |
+| **Principaux** (23, ouvert par défaut) | Les 15 candidats 2027 : M. Le Pen, Philippe, Attal, Retailleau, Lisnard, Mélenchon, Glucksmann, Roussel, Zemmour, Villepin, Arthaud, Riner, Lassalle, Dupont-Aignan, Durif. Et 8 figures marquantes : Macron, Bardella, Hollande, Sarkozy, Royal, Bayrou, Chirac, Merkel (choix du PO, 2026-12-25) |
+| **Bonus** (21) | Laguiller, Besancenot, Taubira, Merz, Washington, Poutou, Boutin, Cheminade, Pécresse, Hamon, Tondelier, Joly, Bové, Copé, Hue, J.-M. Le Pen, Coluche, Balladur, de Gaulle, Giscard, Mitterrand. Puis « Mon pilote » et les pilotes de l'Atelier |
 
 - L'onglet est le champ `cast` de `CharacterDef` (`src/data/characters.ts`), lu par `castOf()`. Il ne change ni le tirage des bots ni le jeu en ligne. `group` reste une donnée, sans filtre à l'écran.
 - « Au hasard » tire dans l'onglet affiché, jamais un pilote `neverDrawn`. Le joueur 2 sans pilote mémorisé se voit proposer le suivant du même onglet.
@@ -2728,6 +2728,7 @@ Règles détaillées : `docs/circuit-tres-dur.md` §4. Elles ne s'appliquent qu'
 | `FALL_VEIL_DEPTH` | 2,5 m | Début du voile ; descente maximale de la caméra |
 | `FALL_SEEN_TIME` | 0,7 s | Chute visible au plus |
 | `FALL_VEIL_IN` / `FALL_VEIL_OUT` | 0,25 / 0,5 s | Montée et descente du voile |
+| `FALL_FLAG_HELP_TIME` | 3 s | Message du premier drapeau de la course : il dit à quoi sert un drapeau selon le réglage « En cas de chute » ; les suivants gardent le message court |
 | `FALL_RETURN_TIME` / `FALL_FLAG_TIME` | 2,5 / 1,8 s | De la chute au retour des commandes : départ, drapeau |
 | `FALL_PROTECT_TIME` | 3 s | Ni choc ni objet subi après le retour |
 | `FALL_GHOST_OPACITY` | 0,6 | Kart protégé |

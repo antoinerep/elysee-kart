@@ -17,9 +17,10 @@ const PHONES = [
   { w: 568, h: 320 },
 ];
 
-/** Cartes en tout : 44 pilotes et « + Mon pilote », avec ou sans 4 pilotes perso. Onglets : 24 principaux, le reste en bonus. */
+/** Cartes en tout : 44 pilotes et « + Mon pilote », avec ou sans 4 pilotes perso. Onglets : compte lu dans la liste. */
 type Cards = 45 | 49;
-const MAIN = 24;
+const MAIN = CHARACTERS.filter((c) => c.cast === 'main').length;
+const BONUS = CHARACTERS.length - MAIN;
 const tab = (page: Page, id: 'main' | 'bonus') => page.locator(`.char-box [data-tab="${id}"]`);
 
 async function open(browser: Browser, w: number, h: number, cards: Cards, feature: 'race' | 'duo' = 'race'): Promise<Page> {
@@ -159,9 +160,9 @@ for (const { w, h } of PHONES)
 
 test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier seul', async ({ browser }) => {
   let page = await open(browser, 1280, 720, 45);
-  await expect(page.locator('.char-box [role=tablist] [role=tab]')).toHaveText(['Principaux 24', 'Bonus 20']);
-  await expect(page.getByRole('tab', { name: 'Principaux, 24 pilotes' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Principaux, 24 pilotes' })).toBeVisible();
+  await expect(page.locator('.char-box [role=tablist] [role=tab]')).toHaveText([`Principaux ${MAIN}`, `Bonus ${BONUS}`]);
+  await expect(page.getByRole('tab', { name: `Principaux, ${MAIN} pilotes` })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: `Principaux, ${MAIN} pilotes` })).toBeVisible();
   const ids = () => page.locator('.char-card:visible').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.char));
   expect(await ids()).toEqual(CHARACTERS.filter((c) => c.cast === 'main').map((c) => c.id));
   /** « Au hasard » balayé d'un bout à l'autre du tirage. */
@@ -187,7 +188,7 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
   await page.context().close();
 
   page = await open(browser, 1280, 720, 49);
-  await expect(page.locator('.char-box .dp-tab')).toHaveText(['Principaux 24', 'Bonus 24']);
+  await expect(page.locator('.char-box .dp-tab')).toHaveText([`Principaux ${MAIN}`, `Bonus ${48 - MAIN}`]);
   const press = async (...keys: string[]) => {
     for (const k of keys) {
       await page.keyboard.press(k);
@@ -198,7 +199,7 @@ test('onglets : répartition, rôles, « Au hasard » dans l’onglet, clavier s
   await page.locator('.char-card').first().hover();
   await press('ArrowUp', 'ArrowRight');
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
-  await expect(page.locator('.char-grid > :visible')).toHaveCount(25);
+  await expect(page.locator('.char-grid > :visible')).toHaveCount(49 - MAIN);
   await press('ArrowRight', 'Enter');
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
   await expect(page.locator('.driver-picker.in-bar')).toHaveCount(0);
@@ -227,15 +228,15 @@ test('rouvre sur le dernier pilote validé, même après rechargement et sous un
     await openFeature(page, 'race');
   };
   await go();
-  await (await driverCard(page, 'merkel')).click();
+  await (await driverCard(page, 'merz')).click();
   await page.keyboard.press('Escape');
   await (await driverCard(page, 'attal')).hover();
   await page.keyboard.press('Escape');
   await expect(page.locator('.solo-btn')).toBeVisible();
   await openFeature(page, 'race');
-  await expect(selected(page)).toHaveAttribute('data-char', 'merkel');
+  await expect(selected(page)).toHaveAttribute('data-char', 'merz');
   await go();
-  await expect(selected(page)).toHaveAttribute('data-char', 'merkel');
+  await expect(selected(page)).toHaveAttribute('data-char', 'merz');
   await expect(selected(page)).toBeVisible();
   await expect(tab(page, 'bonus')).toHaveClass(/on/);
 });
@@ -273,7 +274,7 @@ test('pilotes factices absents du jeu normal', async ({ page }) => {
   await page.goto('/?nosw=1&mobile=0');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 60_000 });
   await openFeature(page, 'race');
-  await expect(page.locator('.char-card')).toHaveCount(44);
+  await expect(page.locator('.char-card')).toHaveCount(CHARACTERS.length);
   await expect(page.locator('.perso-card:not(.perso-new)')).toHaveCount(0);
 });
 
@@ -302,10 +303,10 @@ test.describe('en ligne', () => {
     await host.keyboard.press('ArrowRight');
     await expect(lobbyTab('bonus')).toBeFocused();
     await expect(lobbyTab('bonus')).toHaveAttribute('aria-selected', 'true');
-    await host.locator('.net-char[data-char="merkel"]').hover();
+    await host.locator('.net-char[data-char="merz"]').hover();
     await host.mouse.move(2, 2);
     await host.waitForTimeout(300);
-    await expect(host.locator('.net-char:visible')).toHaveCount(20);
+    await expect(host.locator('.net-char:visible')).toHaveCount(BONUS);
 
     const pick = '.net-char:visible:not(.taken):not(.locked)';
     const mine = await host.locator(pick).last().getAttribute('data-char');

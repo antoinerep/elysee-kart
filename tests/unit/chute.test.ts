@@ -1,4 +1,5 @@
 /** Règle de chute hors ligne (docs/circuit-tres-dur.md §4.1, 4.2, 4.3, 4.5) sur un anneau sans barrière. */
+import { flagText } from '../../src/ui/FallHud';
 import { describe, expect, it, vi } from 'vitest';
 import { Scene } from 'three';
 import type { GameEvent, ItemKind, KartInput, TrackData } from '../../src/core/types';
@@ -546,5 +547,14 @@ describe('Circuits ordinaires', () => {
     expect(r.racers[0].signatureCharge).toBeGreaterThan(0);
     r.resetRacer(0);
     expect([r.karts[0].respawnTime, r.karts[0].returning, r.karts[0].protectTime]).toEqual([T.RESPAWN_TIME, false, 0]);
+  });
+});
+
+describe('message du premier drapeau', () => {
+  it('dit la règle de la course, rien en contre-la-montre', () => {
+    expect(flagText({ mode: 'soft', timeTrial: false })).toContain('si tu tombes');
+    expect(flagText({ mode: 'strict', timeTrial: false })).toContain('si on te pousse');
+    expect(flagText({ mode: 'strict', timeTrial: true })).toBeNull();
+    expect(flagText(null)).toBeNull();
   });
 });
