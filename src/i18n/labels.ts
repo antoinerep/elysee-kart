@@ -3,7 +3,7 @@
  * servent d'identifiants (chaque joueur en ligne les voit dans SA langue) ; `eventLabel` les traduit à l'affichage.
  */
 import { CHARACTERS } from '../data/characters';
-import { CAGE_LABEL, ITEM_LABELS, REVOLUTION_REFUSED, SIG_ENCORE_BACK, SIG_PAIX_BLOCKED, VALISE_ARMED, VALISE_REFUSED, VALISE_WIN_LABEL } from '../items/itemTuning';
+import { CAGE_LABEL, COUP_REFUSED, ITEM_LABELS, REVOLUTION_REFUSED, SIG_ENCORE_BACK, SIG_PAIX_BLOCKED, VALISE_ARMED, VALISE_REFUSED, VALISE_WIN_LABEL } from '../items/itemTuning';
 import { getLang, t, tIf } from './core';
 import { sigName } from './names';
 
@@ -29,6 +29,7 @@ const EXACT: Readonly<Record<string, () => string>> = {
   [VALISE_ARMED]: () => t('ev.suitcaseArmed'),
   [CAGE_LABEL]: () => t('ev.cage'),
   [REVOLUTION_REFUSED]: () => t('ev.nobody'),
+  [COUP_REFUSED]: () => t('ev.coupRefused'),
   'Piquet de grève !': () => t('ev.picket'),
   'Livraison du Coucou !': () => t('ev.cuckoo'),
   'Rückenwind !': () => t('ev.tailwind'),

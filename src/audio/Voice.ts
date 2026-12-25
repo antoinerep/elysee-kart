@@ -697,6 +697,7 @@ export class VoiceEngine {
           else if (/immunité/i.test(label)) this.announce('etoile');
           else if (/révolution/i.test(label) && ge.count) this.announce('revolution');
         } else if (/censure/i.test(label) && this.rankOf(me) === 1) this.announce('censureIncoming');
+        else if (ge.power === 'coupEtat' && ge.targetId === me) this.announce('coupWarn');
         break;
       case 'boost':
         if (ge.racerId === me && /départ/i.test(label)) this.announce('startBoost');
@@ -706,6 +707,10 @@ export class VoiceEngine {
         if (ge.racerId !== me) break;
         if (ge.count === 2) this.announce('revolutionCage');
         else if (ge.count === 1 && ge.power !== 'revolution') this.announce('cage');
+        break;
+      case 'coup':
+        if (ge.count === 1 && ge.racerId === me) this.announce('coupWon');
+        else if (ge.count === 1 && ge.targetId === me) this.announce('coupLost');
         break;
       case 'lap':
         if (ge.racerId === me) {

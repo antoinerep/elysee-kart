@@ -24,7 +24,9 @@ import { resolveKartCollisions, resolveObstacleCollisions, type CollidableKart }
 import {
   COUNTDOWN_LIGHTS,
   COUNTDOWN_STEP,
+  NET_BLEND_MAX,
   NET_BOOST_CUT_GRACE,
+  NET_GLIDE_DIST,
   NET_BUMP_MOVE_MAX,
   NET_GLIDE_TIME_QUANT,
   NET_IDLE_LIMIT,
@@ -82,7 +84,7 @@ import {
   NET_PAUSE_INPUT_QUEUE,
 } from '../physics/tuning';
 import { getHazards } from '../items/hazards';
-import { ETOILE_TIME, FUSEE_TIME } from '../items/itemTuning';
+import { COUP_EDGE_MARGIN, COUP_PROTECT_TIME, ETOILE_TIME, FUSEE_TIME } from '../items/itemTuning';
 import {
   F_AIR,
   F_BOT,
@@ -803,7 +805,19 @@ export class HostRaceDriver implements NetRaceDriver {
     out.z = h.z;
   }
 
+  /** Coup d'État : la progression de ce joueur vient de changer sans qu'il roule ; son absence se mesure à partir d'ici. */
+  private restartIdle(id: number | undefined): void {
+    const it = id === undefined ? undefined : this.idle[id];
+    if (!it) return;
+    it.best = this.race.racers[id!].progress;
+    it.time = 0;
+  }
+
   onRaceEvent(e: GameEvent): void {
+    if (e.type === 'coup' && e.count === 1) {
+      this.restartIdle(e.racerId);
+      this.restartIdle(e.targetId);
+    }
     if (e.type === 'countdown') return; // les clients jouent leurs propres feux (horloge synchronisée)
     const r = this.race.racers[e.racerId];
     // `finish` : temps d'arrivée exact (l'événement est drainé en fin de frame, quelques pas plus tard).
@@ -921,6 +935,8 @@ export class ClientRaceDriver implements NetRaceDriver {
   /** Par kart local : dernier tick où il était replacé sur la piste ou en vol plané, ici ou chez l'hôte. */
   private readonly reset: number[] = [];
   private readonly pressT: number[] = [];
+  /** Un Coup d'État est annoncé : un très gros écart avec l'hôte est l'échange, pas un choc. */
+  private coup = false;
   /** Temps de course calé sur les ticks acquittés : ici, un tick se joue au même temps de course que chez l'hôte. */
   private aligned = false;
   /** Temps hôte (s) auquel sera joué notre pas courant ; part de ce temps donnée à chaque kart selon sa distance. */
@@ -1275,6 +1291,12 @@ export class ClientRaceDriver implements NetRaceDriver {
     k.prevYaw = k.yaw;
     k.position.set(_pose.x, _pose.y, _pose.z);
     k.yaw = _pose.yaw;
+    if (k.prevPosition.distanceToSquared(k.position) > NET_BLEND_MAX * NET_BLEND_MAX) {
+      // Changé de place d'un coup : l'image ne le montre pas en chemin.
+      k.prevPosition.copy(k.position);
+      k.prevYaw = k.yaw;
+      k.swapCount++;
+    }
     k.velocity.set(_pose.vx, 0, _pose.vz);
     k.verticalVel = _pose.vy;
     k.speed = _pose.vx * Math.sin(_pose.yaw) + _pose.vz * Math.cos(_pose.yaw);
@@ -1436,6 +1458,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     if (k.respawnTime > 0 || k.glideFlight || (s.flags & (F_RESPAWN | F_GLIDE_FLIGHT)) !== 0) this.reset[l] = this.tick;
     const res = rec.onAuthoritative(this.snap.ack, s.x, s.y, s.z, s.yaw, _corr, s.vx, s.vz);
     if (res === 'snap') {
+      if (this.coup && rec.lastError > NET_GLIDE_DIST) k.swapCount++; // l'instantané a devancé le message : la caméra se recale déjà
       k.position.x += _corr.x;
       k.position.y += _corr.y;
       k.position.z += _corr.z;
@@ -1510,6 +1533,7 @@ export class ClientRaceDriver implements NetRaceDriver {
       if (e.type === 'hit' || e.type === 'shieldBlock') this.race.items.applyRemote?.(e, 0);
       // Révolution : la fête du lanceur (les cages, elles, sont dans l'instantané).
       if (e.type === 'itemUse' && e.power === 'revolution') this.race.items.applyRemote?.(e, typeof msg.time === 'number' ? this.race.ctx.raceTime - msg.time : 0);
+      if (e.power === 'coupEtat' && (e.type === 'itemUse' || e.type === 'coup')) this.onCoup(e, typeof msg.time === 'number' ? msg.time : this.race.ctx.raceTime);
       this.inject(e);
     } else if (msg.t === 'results' && Array.isArray(msg.list)) {
       const list = msg.list as { id: number; time: number; est?: boolean; rank?: number }[];
@@ -1530,6 +1554,24 @@ export class ClientRaceDriver implements NetRaceDriver {
       this.race.ctx.phase = 'finished';
       if (this.race.playerFinishTime < 0) this.race.playerFinishTime = this.race.raceTime;
       this.resultsReceived = true;
+    }
+  }
+
+  /** Coup d'État : les étapes viennent de l'hôte ; à l'échange, un kart de ce poste prend tout de suite sa nouvelle place, sans rattrapage. */
+  private onCoup(e: GameEvent, time: number): void {
+    const race = this.race;
+    race.items.applyRemote?.(e, race.ctx.raceTime - time);
+    this.coup = e.count !== 0 && e.count !== 1;
+    if (e.count !== 1 || !Array.isArray(e.fx)) return;
+    for (const s of e.fx) {
+      if (!s || typeof s.t !== 'number') continue;
+      const l = (s.t = this.toLocal[s.t] ?? -1);
+      if (!(l >= 0 && l < this.localCount) || !this.predicted[l] || ![s.x, s.y, s.z, s.w, s.a].every(Number.isFinite)) continue;
+      // Notre pas courant sera joué chez l'hôte `late` s après l'échange : le kart a déjà roulé d'autant.
+      const late = Math.min(LATE_MAX, Math.max(0, race.ctx.raceTime - s.a));
+      race.karts[l].swapTo(_at.set(s.x, s.y, s.z), s.w, COUP_EDGE_MARGIN, COUP_PROTECT_TIME - late, s.w * late);
+      this.reconcilers[l].reset();
+      this.reset[l] = this.tick;
     }
   }
 

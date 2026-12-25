@@ -250,6 +250,8 @@ export class Kart implements KartControl {
   cageTotal = 0;
   cageGuard = 0;
   cageCount = 0;
+  /** Échanges de place subis ou lancés (Coup d'État) : la caméra, les bots et les traînées se recalent quand il change. */
+  swapCount = 0;
   /** Place et cap de sortie, choisis une fois le kart arrêté. */
   private cagePlaced = false;
   private cageX = 0;
@@ -976,6 +978,67 @@ export class Kart implements KartControl {
     this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
   }
 
+  // ───────────────────────── Coup d'État ─────────────────────────
+
+  /** Au sol, sur la route principale (ni raccourci, ni tremplin), ni fusée, ni cage, ni replacement : la place peut s'échanger. */
+  get swapReady(): boolean {
+    if (!this.grounded || this.respawnTime > 0 || this.returning || this.rocketTime > 0 || this.cageTime > 0 || this.glideFlight || this.onSurface === 'ramp') return false;
+    if (Math.abs(this.lateral) > this.track.wallHalfWidth) return false;
+    this.track.centerline.getPointAt(clamp(this.trackT, 0, 1), _tmp);
+    const p = this.track.project(this.position);
+    const dx = _tmp.x - p.point.x;
+    const dz = _tmp.z - p.point.z;
+    return dx * dx + dz * dz <= T.ROCKET_SHORTCUT_DIST * T.ROCKET_SHORTCUT_DIST;
+  }
+
+  swapTo(at: Vector3, speed: number, margin: number, guard: number, ahead = 0): void {
+    this.position.copy(at);
+    this.rocketLocate();
+    const lim = Math.max(0, this.track.roadHalfWidth - margin);
+    const lat = clamp(this.lateral, -lim, lim);
+    let p = this.track.project(this.position);
+    if (ahead > 0) p = this.track.project(this.track.centerline.getPointAt((this.trackT + ahead / this.track.length) % 1, _tmp));
+    const { x, y, z } = p.point;
+    const tx = p.tangent.x;
+    const tz = p.tangent.z;
+    let px = x - tz * lat;
+    let pz = z + tx * lat;
+    let g = this.track.sampleGround(px, pz);
+    if (!g || Math.abs(g.height - y) > T.ROCKET_VOID_DROP) {
+      // Pas de vrai sol à cet endroit de la chaussée : le milieu de la route.
+      px = x;
+      pz = z;
+      g = this.track.sampleGround(px, pz);
+    }
+    this.position.set(px, g ? g.height : y, pz);
+    if (g) {
+      this.onSurface = g.surface;
+      this.surfaceGrip = g.grip ?? 1;
+      this.surfaceSpeedMult = g.speedMult ?? 1;
+      this.visualUp.copy(g.normal);
+    }
+    this.rocketLocate();
+    this.prevPosition.copy(this.position);
+    this.yaw = this.prevYaw = Math.atan2(this.trackTangent.x, this.trackTangent.z);
+    this.velocity.set(Math.sin(this.yaw) * speed, 0, Math.cos(this.yaw) * speed);
+    this.speed = speed;
+    this.speedKmh = speed * 3.6 * T.SPEED_DISPLAY_FACTOR;
+    this.clearAilments();
+    this.endDrift();
+    this.boostTime = 0;
+    this.boostMult = 1;
+    this.boostIgnoreOffroad = false;
+    this.trickActive = false;
+    this.slipstreamCharge = 0;
+    this.slipstreamActive = false;
+    this.driftVisualYaw = 0;
+    this.freeGround();
+    this.lastGroundY = this.position.y;
+    this.safeT = this.trackT;
+    this.cageGuard = Math.max(this.cageGuard, guard);
+    this.swapCount++;
+  }
+
   private respawnStep(dt: number): void {
     const g = this.track.sampleGround(this.position.x, this.position.z);
     const groundY = g ? g.height : this.position.y;
@@ -1309,13 +1372,13 @@ export class Kart implements KartControl {
       this.respawnStep(dt);
       return;
     }
+    if (this.cageGuard > 0) this.cageGuard = Math.max(0, this.cageGuard - dt);
     if (this.rocketTime > 0) {
       this.prevDriftBtn = input.drift;
       this.prevTrickBtn = input.trick;
       this.rocketStep(dt);
       return;
     }
-    if (this.cageGuard > 0) this.cageGuard = Math.max(0, this.cageGuard - dt);
     if (this.cageTime > 0) {
       this.prevDriftBtn = input.drift;
       this.prevTrickBtn = input.trick;

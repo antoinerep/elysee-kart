@@ -56,6 +56,9 @@ interface HumanState {
   laps: number[];
   bestLap: number;
   tainted: boolean;
+  /** Place échangée (Coup d'État) : tour en cours sans valeur, et temps de course sans valeur. */
+  lapVoid: boolean;
+  totalVoid: boolean;
   finished: boolean;
 }
 
@@ -76,7 +79,7 @@ export class RaceRecordSession {
     this.book = book;
     this.opts = opts;
     for (const h of opts.humans) {
-      this.humans.set(h.racerId, { characterId: h.characterId, assisted: h.assisted === true, lap: 0, lapStart: 0, laps: [], bestLap: Infinity, tainted: false, finished: false });
+      this.humans.set(h.racerId, { characterId: h.characterId, assisted: h.assisted === true, lap: 0, lapStart: 0, laps: [], bestLap: Infinity, tainted: false, lapVoid: false, totalVoid: false, finished: false });
     }
     this.startLapRecord = book.bestLap(opts.trackId, opts.difficulty)?.time ?? null;
     this.startTotalRecord = book.bestTotal(opts.trackId, opts.difficulty, opts.laps)?.time ?? null;
@@ -101,6 +104,12 @@ export class RaceRecordSession {
     if (h) h.tainted = true;
   }
 
+  /** Coup d'État : le tour en cours et le temps de course ne comptent plus ; les autres tours, si. */
+  swapped(racerId: number): void {
+    const h = this.humans.get(racerId);
+    if (h) h.lapVoid = h.totalVoid = true;
+  }
+
   /** Course abandonnée : plus rien ne sera enregistré. */
   abandon(): void {
     this.closed = true;
@@ -116,7 +125,9 @@ export class RaceRecordSession {
     const lapTime = exactLapTime !== undefined && Number.isFinite(exactLapTime) && exactLapTime > 0 ? exactLapTime : now - h.lapStart;
     h.lapStart = now;
     h.lap++;
-    if (!Number.isFinite(lapTime) || lapTime <= 0) return null;
+    const mixed = h.lapVoid;
+    h.lapVoid = false;
+    if (mixed || !Number.isFinite(lapTime) || lapTime <= 0) return null;
     h.laps.push(lapTime);
     if (lapTime < h.bestLap) h.bestLap = lapTime;
     const ref = this.currentLapRecord;
@@ -133,7 +144,7 @@ export class RaceRecordSession {
     const h = this.humans.get(racerId);
     if (!h || !this.counts(racerId)) return null;
     h.finished = true;
-    if (estimated || !Number.isFinite(totalTime) || totalTime <= 0 || h.laps.length < this.opts.laps) return null;
+    if (estimated || !Number.isFinite(totalTime) || totalTime <= 0 || h.laps.length === 0 || (!h.totalVoid && h.laps.length < this.opts.laps)) return null;
     const { trackId, difficulty, laps } = this.opts;
     const book = this.book;
     let lapRecord = false;
@@ -144,7 +155,7 @@ export class RaceRecordSession {
       if (r.rank === 0) break;
       if (r.rank === 1) lapRecord = true;
     }
-    const tot = book.submit(trackId, difficulty, 'total', laps, totalTime, h.characterId, date, false, h.assisted);
+    const tot = h.totalVoid ? { rank: 0 } : book.submit(trackId, difficulty, 'total', laps, totalTime, h.characterId, date, false, h.assisted);
     book.save();
     const res: FinishRecordResult = {
       racerId,

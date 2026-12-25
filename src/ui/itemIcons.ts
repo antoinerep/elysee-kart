@@ -32,6 +32,7 @@ export const ITEM_FAMILY: Record<ItemKind, PowerFamily> = {
   fusee: 'boost',
   valise: 'boost',
   revolution: 'special',
+  coupEtat: 'special',
   etoile: 'defense',
   bouclier: 'defense',
   langueDeBois: 'defense',
@@ -157,6 +158,12 @@ const ICONS: Record<ItemKind, (c: string) => string> = {
     `<path d="M7.500 27V20A16.500 13 0 0 1 40.500 20V27M15.500 27V10.500M24 27V7.500M32.500 27V10.500M8 18.500H40" fill="none" stroke="#ffc62e" stroke-width="2.800"/><path d="M4 28h40" stroke="${K}" stroke-width="7.400" stroke-linecap="round"/><path d="M4 28h40" stroke="#ffc62e" stroke-width="3.200" stroke-linecap="round"/>` +
     `<path d="M4 33.500h40v6H32v8H17v-4.500H4z" fill="${c}" ${O}/><path d="M17 34v9M32 34v6" stroke="${K}" stroke-width="2.200"/>` +
     `<path d="M22.500 38.200l2.500-1.700v8" fill="none" stroke="${W}" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // Offensif zone, très rare : un fauteuil doré entre deux flèches qui se croisent (monter, descendre).
+  coupEtat: (c) =>
+    `<path d="M8 45V14M40 3v31" fill="none" stroke="${K}" stroke-width="10.500"/><path d="M1 17L8 5l7 12zM33 31l7 12 7-12z" fill="${c}" ${O}/><path d="M8 43.500V15M40 4.500V33" stroke="${c}" stroke-width="5.500"/>` +
+    `<path d="M15 25V13a9 9 0 0 1 18 0V25z" fill="#ffc62e" ${O}/><path d="M18.500 25V14a5.500 5.500 0 0 1 11 0V25z" fill="#c4274a"/>` +
+    `<path d="M16 38v5M32 38v5" stroke="${K}" stroke-width="6.500" stroke-linecap="round"/><path d="M16 38v5M32 38v5" stroke="#ffc62e" stroke-width="2.800" stroke-linecap="round"/>` +
+    `<path d="M12 23.500h5v7h14v-7h5v15H12z" fill="#ffc62e" ${O}/><path d="M17 28h14v4H17z" fill="#c4274a"/>`,
   // Défense : grande étoile qui porte l'écharpe tricolore (l'immunité), éclats autour.
   etoile: () =>
     `<path d="M24 2l6.6 14 15.4 2-11.3 10.6L37.6 44 24 36.4 10.4 44l2.9-15.4L2 18l15.4-2z" fill="#ffd23f" ${O}/>` +

@@ -47,7 +47,7 @@ import { Music } from './Music';
 import { SilentGate } from './SilentGate';
 import { OrchestraAudio, type OrchestraFrame } from './orchestra/orchestraAudio';
 import { POWER_SOUNDS } from './powerSfx';
-import { REVOLUTION_REFUSED, VALISE_ARMED, VALISE_REFUSED } from '../items/itemTuning';
+import { COUP_REFUSED, REVOLUTION_REFUSED, VALISE_ARMED, VALISE_REFUSED } from '../items/itemTuning';
 import { SfxPlayer, periodicWave, softNoiseBuffer, type SfxTarget } from './sfx';
 import { driftToneFrequency, reverbImpulse, softClipCurve } from './sfxMath';
 import { isThemeId, themeForTrack, type JingleId, type ThemeId } from './themes';
@@ -752,8 +752,8 @@ export class AudioEngine {
         break;
       case 'itemUse': {
         const item = e.item ?? itemFromLabel(e.label);
-        // Objets « de zone » (Censure, Grève, Référendum, Révolution) et Fusée : entendus par tous.
-        const global = item === 'censure' || item === 'greve' || item === 'referendum' || item === 'revolution' || item === 'fusee';
+        // Objets « de zone » (Censure, Grève, Référendum, Révolution, Coup d'État) et Fusée : entendus par tous.
+        const global = item === 'censure' || item === 'greve' || item === 'referendum' || item === 'revolution' || item === 'coupEtat' || item === 'fusee';
         if (e.racerId === me || global) S.item(t, item, e.racerId === me ? 1 : 0.6);
         if (e.racerId === me && item === 'etoile') this.musicPlayer?.playFeature('immunite');
         break;
@@ -770,11 +770,14 @@ export class AudioEngine {
         break;
       case 'boost':
         if (e.racerId === me && e.power === 'valise') S.jackpot(t);
-        else if (e.racerId === me && e.label !== VALISE_REFUSED && e.label !== VALISE_ARMED && e.label !== REVOLUTION_REFUSED) S.boost(t);
+        else if (e.racerId === me && e.label !== VALISE_REFUSED && e.label !== VALISE_ARMED && e.label !== REVOLUTION_REFUSED && e.label !== COUP_REFUSED) S.boost(t);
         break;
       case 'cage':
         if (e.racerId === me && e.count === 2) S.cageWarn(t);
         else if (e.racerId === me) S.cage(t, e.count === 1);
+        break;
+      case 'coup':
+        if (e.count === 1 && (e.racerId === me || e.targetId === me)) S.coup(t, e.racerId === me);
         break;
       case 'conjugaison':
         if (e.conj === 'ok') S.conjOk(t, e.count ?? 1);

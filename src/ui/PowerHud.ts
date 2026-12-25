@@ -253,6 +253,15 @@ export class PowerHud {
         if (by) this.showHit(t('pw.revBy', { who: by.displayName ?? by.character.name }), FAMILY_COLORS.special);
         break;
       }
+      case 'coup': {
+        // Échange fait : les deux concernés ont leur message au centre (`Hud`), les autres apprennent qui a pris la place de qui.
+        const o = e.count === 1 && e.targetId !== undefined ? race.racers[e.targetId] : undefined;
+        if (!o) break;
+        this.journalLine(`${who} ⇄ ${lastNameOf(o.character.name)}`, FAMILY_COLORS.special);
+        if (e.racerId !== this.pid && e.targetId !== this.pid)
+          this.showHit(t('pw.coupOther', { a: r.displayName ?? r.character.name, b: o.displayName ?? o.character.name }), FAMILY_COLORS.special);
+        break;
+      }
       case 'hit': {
         const victim = e.targetId !== undefined ? race.racers[e.targetId] : undefined;
         if (!victim) break;

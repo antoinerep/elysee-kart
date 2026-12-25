@@ -98,6 +98,13 @@ export class PoseBuffer {
       const b = this.at(i);
       if (t >= a.t && t <= b.t) {
         const k = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
+        if (jumped(a, b)) {
+          // Il a changé de place d'un coup : jamais montré entre les deux.
+          copy(out, k < 1 ? a : b);
+          if (k < 1) extrapolate(out, a, t, ahead, 0);
+          out.t = t;
+          return true;
+        }
         out.t = t;
         out.x = a.x + (b.x - a.x) * k;
         out.y = a.y + (b.y - a.y) * k;
@@ -117,6 +124,12 @@ export class PoseBuffer {
     out.t = t;
     return true;
   }
+}
+
+/** Entre deux états, plus de chemin qu'il ne pouvait en rouler (et plus de NET_BLEND_MAX m) : replacement ou Coup d'État. */
+function jumped(a: PoseSample, b: PoseSample): boolean {
+  const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+  return d > NET_BLEND_MAX && d > NET_BLEND_MAX + 1.5 * Math.max(Math.hypot(a.vx, a.vz), Math.hypot(b.vx, b.vz)) * (b.t - a.t);
 }
 
 const _before: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };

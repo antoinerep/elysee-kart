@@ -355,7 +355,7 @@ export type Difficulty = '50cc' | '100cc' | '150cc' | 'elysee';
 
 /**
  * Objets communs (DESIGN §5). v0.7 (agent-ai-gameplay, ajout rétro-compatible) : `langueDeBois`, `promesse`,
- * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rare (ajout) : `revolution`.
+ * `tripleSondage`, `referendum`, `greve`, `remaniement`. Cadeaux des derniers (ajout) : `fusee`, `etoile`. Pari (ajout) : `valise`. Très rares (ajout) : `revolution`, `coupEtat`.
  */
 export type ItemKind =
   | 'tract'
@@ -373,7 +373,8 @@ export type ItemKind =
   | 'fusee'
   | 'etoile'
   | 'valise'
-  | 'revolution';
+  | 'revolution'
+  | 'coupEtat';
 
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 /** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
@@ -579,6 +580,18 @@ export interface KartControl {
   cageSpot?(out: THREE.Vector3): boolean;
   /** Décale cette place de `d` m sur le côté, si elle reste sur la chaussée (sinon faux) ; `preview` : la calcule sans l'appliquer. */
   shiftCage?(d: number, preview?: THREE.Vector3): boolean;
+  // ── Coup d'État (ajout agent-ai-gameplay, optionnel ; toujours fournis par physics/Kart) ──
+  /** Au sol, sur la route principale, sans fusée, cage ni replacement : sa place peut être échangée. */
+  readonly swapReady?: boolean;
+  /** Paramètre [0,1) sur la ligne centrale. */
+  readonly trackT?: number;
+  /** Nombre d'échanges de place vécus : la caméra, les bots et les traînées se recalent quand il change. */
+  readonly swapCount?: number;
+  /**
+   * Prend la place `at` : sur la chaussée, à `margin` m du bord, face à la piste, à `speed` m/s, protégé `guard` s. `ahead` :
+   * distance (m) déjà parcourue depuis (réseau). La course échange le reste (`RaceContext.swapPlaces`).
+   */
+  swapTo?(at: THREE.Vector3, speed: number, margin: number, guard: number, ahead?: number): void;
   // ── Pouvoirs du lot 4 (ajout agent-engine-dev, optionnel ; toujours fournis par physics/Kart) ──
   /** Tenir bon : pendant `duration` s, les coups reçus durent × `mult`. */
   resistHits?(duration: number, mult: number): void;
@@ -710,19 +723,25 @@ export interface RaceContext {
   noGamble?: boolean;
   /** Mode Bataille (ajout agent-ai-gameplay, optionnel) : ce kart est éliminé, il ne compte plus comme cible. */
   isOut?(id: number): boolean;
+  /**
+   * Coup d'État (ajout agent-ai-gameplay, optionnel) : échange la place des karts n° `a` et `b`, donc aussi leur vitesse, leur tour,
+   * leur prochaine porte et leur début de tour. Aucune porte ni aucun tour n'est compté. Absent chez un invité en ligne.
+   */
+  swapPlaces?(a: number, b: number, margin: number, guard: number): void;
   /** Notifie un événement de jeu au HUD/caméra/audio (ex. 'hit', 'itemGet', 'signature'). */
   emit(event: GameEvent): void;
 }
 
 export interface GameEvent {
-  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'fall' | 'flag';
+  type: 'itemGet' | 'itemUse' | 'hit' | 'shieldBlock' | 'signature' | 'boost' | 'lap' | 'finish' | 'countdown' | 'coin' | 'coinLoss' | 'relais' | 'conjugaison' | 'cage' | 'coup' | 'fall' | 'flag';
   racerId: number;
   /**
    * Pièces (ajout agent-engine-dev, optionnel, rétro-compatible) — `coin` : pièces portées après ramassage ;
    * `coinLoss` : nombre de pièces perdues (le solde est dans `RacerState.coins`) ;
    * `conjugaison` : bonnes réponses de suite après ce portique (hauteur du son) ;
    * `cage` : 2 = cage annoncée par `targetId` (Révolution), 1 = le kart entre en cage, 0 = il en sort ;
-   * `itemUse` d'une Révolution : karts mis en cage.
+   * `itemUse` d'une Révolution : karts mis en cage ;
+   * `coup` : Coup d'État de `racerId` contre `targetId` : 3 = fondu avant l'échange, 2 = fondu levé (il attend encore), 1 = places échangées, 0 = abandonné.
    */
   count?: number;
   /** Mode Relais (ajout agent-engine-dev, optionnel) — étape du témoin (`type: 'relais'`, humains seulement). */
@@ -749,6 +768,7 @@ export interface GameEvent {
   /**
    * Pouvoirs de src/items/powers (ajout agent-ai-gameplay, optionnel) — entités posées par un événement `signature` :
    * l'hôte les joint, l'invité les rejoue (`ItemSystemApi.applyRemote`). Aucun effet hors ligne.
+   * `coup` (échange) : place prise par chacun des deux karts (`t`), `w` = vitesse (m/s), `a` = temps de course de l'échange.
    */
   fx?: PowerSpawn[];
 }

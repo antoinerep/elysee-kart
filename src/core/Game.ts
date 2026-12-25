@@ -450,6 +450,8 @@ export class Game {
   private sndPrevSpeed = 0;
   private sndRoulette = false;
   private sndFinalLap = false;
+  /** Par vue : échanges de place déjà vus par la caméra. */
+  private readonly camSwaps = [0, 0];
   private sndResults = false;
 
   constructor(container: HTMLElement, hudRoot: HTMLElement, deps: GameDeps) {
@@ -1760,6 +1762,16 @@ export class Game {
     track('race_finish', { track: parseVariantTrackId(this.trackId).trackId, position: r.rank, time_s: Math.round(r.finishTime), mode: this.playMode });
   }
 
+  /** Coup d'État accompli : ni le tour en cours ni le temps de course des deux karts ne valent un record ; la musique suit le tour du joueur. */
+  private onSwapEvent(e: GameEvent): void {
+    this.recordSession?.swapped(e.racerId);
+    if (e.targetId !== undefined) this.recordSession?.swapped(e.targetId);
+    if (this.sndFinalLap && this.race.player.lap < this.race.laps) {
+      this.sndFinalLap = false;
+      this.audio.setFinalLap(false);
+    }
+  }
+
   private onRecordEvent(e: GameEvent): void {
     const s = this.recordSession;
     const race = this.race;
@@ -2492,6 +2504,7 @@ export class Game {
         if (inRace) this.onConjugaisonEvent(e);
         if (e.type === 'coin' || e.type === 'coinLoss') this.coinFx(e, inRace);
         if (inRace && e.type === 'finish' && e.racerId === 0 && this.ghosts.timeTrial) this.onTimeTrialFinish();
+        if (inRace && e.type === 'coup' && e.count === 1) this.onSwapEvent(e);
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
         if (inRace && e.type === 'finish' && e.racerId === 0 && !this.tutorial.active) this.trackRaceFinish();
         if (inRace) this.tutorial.onEvent(e);
@@ -2547,6 +2560,12 @@ export class Game {
     this.heldDt = 0;
     if (this.visualLag > 0.5) for (const rig of this.split.rigs) rig.snap(); // la caméra ne traverse pas le circuit pour rattraper
     this.visualLag = 0;
+    // Coup d'État : la caméra de chaque vue est déjà derrière la nouvelle place, elle n'y court pas.
+    for (let p = 0; p < this.localPlayers; p++) {
+      const n = this.race.karts[this.camFollow[p] ?? p]?.swapCount ?? 0;
+      if (n !== this.camSwaps[p]) this.split.rigs[p]?.snap();
+      this.camSwaps[p] = n;
+    }
 
     // Interpolation du visuel de tous les karts
     const cur = this.race;
@@ -2593,7 +2612,7 @@ export class Game {
         m.root.position.z -= Math.sin(yaw) * Math.sin(sway) * CAGE_ROPE;
       }
       // Grosse Valise et cage : ni bracelet, ni bulle, ni nom à l'écran, pour aucun pilote.
-      const scene = (hz?.suitcase?.[i] ?? 0) !== 0;
+      const scene = (hz?.suitcase?.[i] ?? 0) !== 0 || (hz?.coup?.on(i) ?? false);
       m.setPlain(scene);
       if (scene) this.bubbles[i].clear();
       if (tier >= 2 && !splitView) m.setLod(d > FLUID_FACE_DIST ? 2 : 0);
@@ -2627,7 +2646,7 @@ export class Game {
         this.split.updateCameras(dt, this.camKarts, this.camPos, this.camYaws);
       } else this.split.updateCameras(dt, cur.karts, this.renderPos, this.yaws);
       this.split.updateOcclusion(dt, this.renderPos, this.camFollow);
-      for (const th of this.split.tagHidden) for (let i = 0; i < cur.karts.length; i++) if (hz?.suitcase?.[i]) th[i] = true;
+      for (const th of this.split.tagHidden) for (let i = 0; i < cur.karts.length; i++) if (hz?.suitcase?.[i] || hz?.coup?.on(i)) th[i] = true;
       for (const op of this.split.opacity) for (let i = 0; i < cur.karts.length; i++) if (cur.karts[i].cageGuard > 0 && op[i] > CAGE_PROTECT_OPACITY) op[i] = CAGE_PROTECT_OPACITY;
       if (hz?.ghost) {
         for (const op of this.split.opacity) for (let i = 0; i < cur.karts.length; i++) if (hz.ghost[i] > 0 && op[i] > SIG_PHOTO_OPACITY) op[i] = SIG_PHOTO_OPACITY;

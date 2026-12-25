@@ -143,6 +143,8 @@ interface RacerInternal {
   lapStart: number;
   lastLap: number;
   bestLap: number;
+  /** Coup d'État pendant ce tour : il ne compte pas comme meilleur tour. */
+  lapVoid: boolean;
   /** Instant (raceTime) du dernier appui sur l'accélérateur pendant le compte à rebours. */
   pressT: number;
   prevThrottle: boolean;
@@ -282,6 +284,7 @@ export class RaceManager {
       noGamble: opts.noGamble,
       laps: this.laps,
       emit: (e) => this.onEvent(e),
+      ...(this.rules || opts.relais || opts.conjugaison ? {} : { swapPlaces: (a: number, b: number, margin: number, guard: number) => this.swapPlaces(a, b, margin, guard) }),
     };
 
     // Concurrents : humains = ids 0..h-1, bots = ids h..n-1. Bots sur les slots 0..b-1, humains derrière.
@@ -381,6 +384,7 @@ export class RaceManager {
         lapStart: 0,
         lastLap: 0,
         bestLap: Infinity,
+        lapVoid: false,
         pressT: NaN,
         prevThrottle: false,
         lastMini: 0,
@@ -447,6 +451,41 @@ export class RaceManager {
     it.crossedStart = true;
     it.prevT = t;
     this.racers[id].nextCheckpoint = this.firstGateAfter(t);
+  }
+
+  /**
+   * Coup d'État : les karts `a` et `b` échangent place et vitesse, avec toute la progression (tour, prochaine porte, repère de
+   * position `prevT`, passage du départ, début du tour). Chacun reprend exactement où l'autre en était : aucune porte sautée ni gagnée.
+   */
+  private swapPlaces(a: number, b: number, margin: number, guard: number): void {
+    const ra = this.racers[a];
+    const rb = this.racers[b];
+    const ia = this.internals[a];
+    const ib = this.internals[b];
+    const ka = this.karts[a];
+    const kb = this.karts[b];
+    const va = Math.max(0, ka.velocity.dot(ka.trackTangent));
+    const vb = Math.max(0, kb.velocity.dot(kb.trackTangent));
+    _pos.copy(ka.position);
+    ka.swapTo(kb.position, vb, margin, guard);
+    kb.swapTo(_pos, va, margin, guard);
+    const { lap, nextCheckpoint } = ra;
+    ra.lap = rb.lap;
+    ra.nextCheckpoint = rb.nextCheckpoint;
+    rb.lap = lap;
+    rb.nextCheckpoint = nextCheckpoint;
+    const { prevT, crossedStart, lapStart } = ia;
+    ia.prevT = ib.prevT;
+    ia.crossedStart = ib.crossedStart;
+    ia.lapStart = ib.lapStart;
+    ib.prevT = prevT;
+    ib.crossedStart = crossedStart;
+    ib.lapStart = lapStart;
+    ia.lapVoid = ib.lapVoid = true;
+    resetWrongWay(ia.wrongWay);
+    resetWrongWay(ib.wrongWay);
+    this.updateProgress();
+    this.updateRanks();
   }
 
   get player(): RacerState {
@@ -830,7 +869,8 @@ export class RaceManager {
     const now = this.ctx.raceTime;
     const lapTime = now - it.lapStart;
     it.lastLap = lapTime;
-    if (lapTime < it.bestLap) it.bestLap = lapTime;
+    if (!it.lapVoid && lapTime < it.bestLap) it.bestLap = lapTime;
+    it.lapVoid = false;
     it.lapStart = now;
     r.lap++;
     if (r.lap > this.laps) {

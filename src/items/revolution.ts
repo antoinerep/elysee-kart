@@ -10,6 +10,7 @@ import { createRng } from '../ai/rng';
 import { allied } from '../core/teams';
 import * as T from '../physics/tuning';
 import * as I from './itemTuning';
+import type { RareLocks } from './rare';
 import { createRevolutionMeshes, type RevolutionMeshes } from './revolutionVisuals';
 import { SUITCASE_CAGED, SUITCASE_WARN, type SuitcaseSystem } from './suitcase';
 
@@ -49,17 +50,15 @@ export class RevolutionSystem {
   readonly caged: number[] = [];
   /** Tirages rares tentés (équilibrage). */
   tries = 0;
-  private drawn = false;
   private readonly rng: () => number;
-  /** Par kart : progression à la dernière boîte, tirage rare permis, fête du lanceur (s restantes). */
-  private readonly mark: number[] = [];
-  private readonly far: boolean[] = [];
+  /** Par kart : fête du lanceur (s restantes). */
   private readonly party: number[] = [];
   private readonly found: number[] = [];
 
   constructor(
     private ctx: RaceContext,
     seed: number,
+    private readonly rare: RareLocks,
     private readonly suitcase: SuitcaseSystem,
     /** Intouchable pour l'instant (fusée, étoile, Remaniement, Photo sans moi). */
     private readonly exempt: (r: RacerState) => boolean,
@@ -72,39 +71,17 @@ export class RevolutionSystem {
 
   // ───────────────────────── Tirage ─────────────────────────
 
-  /** Boîte ramassée : tourner autour d'une rangée ne donne pas de tirage rare en plus. */
-  box(index: number, progress: number): void {
-    this.far[index] = progress - (this.mark[index] ?? -Infinity) >= I.RARE_MIN_PROGRESS;
-    this.mark[index] = progress;
-  }
-
-  /** Tours restants au premier (0 = arrivé). */
-  private leaderLeft(): number {
-    if (this.ctx.laps === undefined) return Infinity;
-    let best = -Infinity;
-    for (const o of this.ctx.racers) if (o.progress > best) best = o.progress;
-    return this.ctx.laps - best / this.ctx.track.length;
-  }
-
-  /** Tirage rare, avant la table ordinaire. Vrai : Révolution (une seule par course, objet encore en main compris). */
+  /** Tirage rare, avant la table ordinaire. Vrai : Révolution. */
   draw(r: RacerState, index: number): boolean {
     const c = this.ctx;
     const chance = revolutionChance(r.rank, c.racers.length);
-    // `allowedItems` : liste réduite d'un circuit (docs/objets-2.md §2.4) ; absente = tous les objets.
-    const allowed = c.track.allowedItems;
-    if (this.drawn || chance <= 0 || c.arena || c.noGamble || (allowed && !allowed.includes('revolution'))) return false;
-    if (!this.far[index] || c.raceTime < I.RARE_MIN_RACE_TIME || this.leaderLeft() < I.RARE_DRAW_END) return false;
+    if (chance <= 0 || !this.rare.open(index, 'revolution')) return false;
     // En 50cc, un bot ne la tire jamais.
     if (c.difficulty === '50cc' && !r.isPlayer) return false;
     this.tries++;
     if (this.rng() >= chance) return false;
-    this.drawn = true;
+    this.rare.drawn = true;
     return true;
-  }
-
-  /** Fin de course trop proche : l'objet en main devient un Coalition Boost. */
-  expired(): boolean {
-    return this.leaderLeft() < I.RARE_USE_END;
   }
 
   // ───────────────────────── Usage ─────────────────────────

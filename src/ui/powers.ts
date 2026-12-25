@@ -216,6 +216,16 @@ export const ITEM_POWERS: Record<ItemKind, PowerInfo> = {
     action: t('item.revolution.act', { n: 3 }),
     tirade: t('item.revolution.say'),
   },
+  coupEtat: {
+    key: 'coupEtat',
+    kind: 'item',
+    name: t('item.coupEtat'),
+    family: 'special',
+    glyph: '★',
+    effect: t('item.coupEtat.fx'),
+    action: t('item.coupEtat.act', { s: fmtS(I.COUP_WARN) }),
+    tirade: t('item.coupEtat.say'),
+  },
 };
 
 interface SigExtra {

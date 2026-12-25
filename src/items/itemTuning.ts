@@ -39,10 +39,11 @@ export const ITEM_ORDER: readonly ItemKind[] = [
   'etoile',
   'valise',
   'revolution',
+  'coupEtat',
 ];
 
 /** Objets « forts » (tout ce qui n'est pas faible/défensif). Sert aux tests et au bilan d'équilibrage. */
-export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile', 'valise', 'revolution'];
+export const STRONG_ITEMS: readonly ItemKind[] = ['sondageGuide', 'coalition', 'tripleSondage', 'referendum', 'greve', 'remaniement', 'censure', 'fusee', 'etoile', 'valise', 'revolution', 'coupEtat'];
 /** Objets « très forts » : au moins un tirage sur deux pour un 8e distancé. */
 export const TOP_ITEMS: readonly ItemKind[] = ['fusee', 'etoile', 'remaniement'];
 /** Objets de « rattrapage » : jamais pour le 1er, dopés quand on est loin du leader. */
@@ -50,19 +51,19 @@ export const CATCHUP_ITEMS: readonly ItemKind[] = ['tripleSondage', 'greve', 're
 
 /**
  * Probabilités (%) par rang (§5.2) : une ligne par place, 1er → 8e (course à 8).
- * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100. La Révolution a son propre tirage, avant cette table.
+ * Colonnes dans l'ordre de ITEM_ORDER. Chaque ligne totalise 100. La Révolution et le Coup d'État ont leur propre tirage, avant cette table.
  * Le 1er : uniquement faibles/défensifs. Dès le 5e : forts majoritaires (≥ 60 %). 8e : plus aucun objet faible.
  */
 export const ITEM_WEIGHTS_BY_RANK: readonly (readonly number[])[] = [
-  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali revo
-  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
-  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2, 0], // 2e
-  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4, 0], // 3e
-  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6, 0], // 4e
-  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8, 0], // 5e
-  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8, 0], // 6e
-  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8, 0], // 7e
-  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7, 0], // 8e
+  //tract expr bouc ldb prom guide coal trip refe grev rema cens fus etoi vali revo coup
+  [30, 20, 22, 13, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 1er
+  [21, 21, 15, 10, 12, 12, 7, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0], // 2e
+  [15, 18, 10, 8, 9, 16, 12, 5, 3, 0, 0, 0, 0, 0, 4, 0, 0], // 3e
+  [10, 13, 8, 6, 7, 18, 17, 8, 5, 0, 0, 2, 0, 0, 6, 0, 0], // 4e
+  [5, 8, 6, 5, 5, 17, 17, 12, 8, 3, 0, 4, 0, 2, 8, 0, 0], // 5e
+  [2, 4, 4, 4, 3, 14, 15, 14, 10, 6, 5, 6, 0, 5, 8, 0, 0], // 6e
+  [0, 2, 2, 2, 0, 8, 11, 13, 9, 10, 12, 8, 7, 8, 8, 0, 0], // 7e
+  [0, 0, 0, 0, 0, 2, 8, 9, 6, 9, 19, 8, 18, 14, 7, 0, 0], // 8e
 ];
 
 /** Fusée : seulement à partir de cette place (sur 8, ramenée au nombre de karts) et de cet écart au leader (s). */
@@ -127,6 +128,7 @@ export const ITEM_LABELS: Readonly<Record<ItemKind, string>> = {
   etoile: 'Immunité étoilée',
   valise: 'Grosse Valise',
   revolution: 'Révolution',
+  coupEtat: 'Coup d’État',
 };
 
 // ───────────────────────────── Effets subis ─────────────────────────────
@@ -311,7 +313,7 @@ export const CAGE_SWAY_DAMP = 2.6;
 
 /**
  * Objets très rares : un petit tirage à part, avant la table, pour que la chance reste exacte. Verrous communs : pas avant
- * RARE_MIN_RACE_TIME s, pas s'il reste moins de RARE_DRAW_END tour au premier, un seul de chaque par course, au moins
+ * RARE_MIN_RACE_TIME s, pas s'il reste moins de RARE_DRAW_END tour au premier, un seul par course, tous confondus, au moins
  * RARE_MIN_KARTS karts, RARE_MIN_PROGRESS m depuis la boîte précédente. À moins de RARE_USE_END tour de l'arrivée du premier,
  * l'objet en main devient un Coalition Boost.
  */
@@ -333,6 +335,28 @@ export const REVOLUTION_REFUSED = 'Personne à mettre en cage !';
 export const REVOLUTION_SHOW_TIME = 2.6;
 export const REVOLUTION_CONFETTI = 60;
 export const REVOLUTION_CONFETTI_CAGE = 18;
+/**
+ * Coup d'État : le dernier échange sa place avec le premier. Annonce de COUP_WARN s, puis on attend au plus COUP_WAIT_MAX s que les
+ * deux karts soient au sol, sur la route principale, avec COUP_CLEAR m de vrai sol devant eux (sinon l'objet est rendu). Fondu de
+ * COUP_FADE s, échange, puis COUP_PROTECT_TIME s sans choc ni objet. Chacun est posé à COUP_EDGE_MARGIN m du bord au moins.
+ */
+export const COUP_CHANCE = 0.08;
+export const COUP_WARN = 2;
+export const COUP_WAIT_MAX = 4;
+export const COUP_FADE = 0.25;
+export const COUP_PROTECT_TIME = 2;
+export const COUP_EDGE_MARGIN = 1.5;
+export const COUP_CLEAR = 80;
+/** Pilier, char ou autre obstacle solide : aucun à moins de COUP_OBSTACLE_SIDE m sur le côté, de COUP_OBSTACLE_BACK m derrière à COUP_OBSTACLE_AHEAD m devant. */
+export const COUP_OBSTACLE_AHEAD = 14;
+export const COUP_OBSTACLE_BACK = 3;
+export const COUP_OBSTACLE_SIDE = 1.4;
+export const COUP_REFUSED = 'Échange impossible : objet gardé !';
+/** Scène après l'échange : fauteuil et écharpe chez l'un, tabouret chez l'autre (s) ; hauteur au-dessus du kart (m) ; confettis. */
+export const COUP_SHOW_TIME = 2.4;
+export const COUP_SHOW_HEIGHT = 2.7;
+export const COUP_SHOW_SCALE = 0.72;
+export const COUP_CONFETTI = 40;
 
 // ───────────────────────────── Signatures (§4.2) ─────────────────────────────
 /**

@@ -583,11 +583,12 @@ v0.7 (retour PO « les cadeaux des derniers doivent être plus forts », « plus
 | **Immunité étoilée** *(5e à 8e)* | Boost | 6 s : vitesse ×1,3, accélération ×1,6, hors-piste sans ralentir, intouchable. Karts touchés : culbute 1 s, vitesse ×0,35. Un même kart n'est culbuté qu'une fois toutes les 2 s, jamais en vol plané |
 | **Grosse Valise** *(2e à 8e)* | Boost risqué | Suspense de 0,6 s, puis 2 chances sur 3 d'un boost de 5 s ×1,75 (hors-piste ignoré), 1 sur 3 de 5 s dans la cage dorée. Le pari est affiché avant l'appui (§5.5) |
 | **Révolution** *(très rare, 5e à 8e)* | Offensif zone | Le premier tiers de la course (3 sur 8), sauf le lanceur : annonce de 1,2 s, puis 3 s dans la cage dorée (§5.6) |
+| **Coup d'État** *(très rare, dernier seulement)* | Offensif zone | Annonce de 2 s, puis le lanceur et le premier échangent leurs places ; l'ancien premier reçoit une Fusée Remontada (§5.7) |
 | **Bouclier Européen** | Défense | Bulle étoilée de 8 s qui absorbe 1 coup (sauf la Motion de Censure) |
 | **Langue de Bois** *(v0.7)* | Défense | Anneau de planches 8 s : **renvoie** le 1er projectile à son lanceur (il devient un Téléguidé verrouillé), ou absorbe un piège / un ralentissement (Référendum, Grève). Pas la Censure |
 
 Le Bouclier et la Langue de Bois parent aussi le Référendum et la Grève (consommés). Aucun effet ne dépasse 1,2 s de perte de contrôle (§4.2), sauf la cage dorée (§5.5), demandée par le PO : acceptée d'avance par le joueur (Valise), ou subie, annoncée et parable (Révolution, §5.6).
-*Échange de place* (idée « Remaniement » du brief) : écarté — téléporter un kart casserait les portes de checkpoint anti-raccourci et le « aucune triche physique » des bots ; le Remaniement reste un méga-boost intouchable.
+*Échange de place* : longtemps écarté, car téléporter un kart casserait les portes anti-raccourci. Le Coup d'État (§5.7) le permet, en échangeant aussi le tour et la porte attendue. Le Remaniement reste un méga-boost intouchable.
 
 ### 5.2 Tirage selon la position et l'écart au leader (v0.7)
 
@@ -611,6 +612,7 @@ Une ligne par place (course à 8). « Faibles/défensifs » = Tract, Express, Bo
 | **Immunité étoilée** | 0 | 0 | 0 | 0 | 2 | 5 | 8 | 14 |
 | **Grosse Valise** | 0 | 2 | 4 | 6 | 8 | 8 | 8 | 7 |
 | **Révolution** *(tirage à part, avant la table)* | 0 | 0 | 0 | 0 | 1,5 | 1,5 | 1,5 | 1,5 |
+| **Coup d'État** *(tirage à part, avant la Révolution)* | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
 | **Forts** | 0 | 21 | 40 | 56 | **71** | **83** | **94** | **100** |
 
 Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.ts`) :
@@ -627,12 +629,12 @@ Règles (`src/items/roulette.ts`, constantes `ITEM_*` de `src/items/itemTuning.t
 
 Langue de Bois : comme le Bouclier (tir en approche, sinon après 5 s, ×3 en tête) · Promesse : un rival colle derrière (< 20 m), sinon après 9 s (en tête : jusqu'à 18 s) · Triple Sondage : orbite tout de suite, puis un tir à chaque nouveau délai d'objet · Référendum : dès le 3e rang · Grève : dès le 2e rang · Remaniement : tout de suite, sauf en l'air ou déjà en boost.
 
-Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Révolution : dès que deux karts peuvent être mis en cage, sinon après 9 s pour un seul ; jamais tirée par un bot en 50cc ; en 150cc et Élysée, un bot visé lève son Bouclier ou sa Langue de Bois s'il en a un · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s.
+Grosse Valise : même chance que les humains ; dès le 3e rang, ouverte au sol hors boost ; 1er ou 2e, gardée 9 s (une boîte peut la remplacer) · Révolution : dès que deux karts peuvent être mis en cage, sinon après 9 s pour un seul ; jamais tirée par un bot en 50cc ; en 150cc et Élysée, un bot visé lève son Bouclier ou sa Langue de Bois s'il en a un · Coup d'État : tout de suite, au sol ; en 50cc et 100cc, jamais tiré ni lancé contre un humain en tête · Fusée : tout de suite, au sol · Étoile : dès qu'un rival est à moins de 45 m devant, sinon après 3 s.
 
 ### 5.4 Pictogrammes (v0.7)
 
 `src/ui/itemIcons.ts` : SVG 48×48, une silhouette par objet remplie de la couleur de famille, contour sombre épais (3 px), détails blancs, **aucun texte**. Mêmes icônes dans le slot du HUD et la roulette, l'écran « Pouvoirs », la fiche « Nouvel objet » et les bandeaux. Planche : `docs/screenshots/item-icons.png`.
-Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur) · Révolution = cage à oiseaux dorée au-dessus d'un podium à l'envers, marqué 1.
+Tract = feuille + volute · Promesse = cube « ? » fêlé · Express = camembert + traits de vitesse · Téléguidé = camembert dans un viseur · Triple = 3 camemberts en orbite · Censure = marteau de séance · Référendum = urne + bulletin · Grève = pancarte « pause » · Coalition = 3 flèches fusionnées · Remaniement = flèches tournantes + éclair · Bouclier = écu à cercle d'étoiles · Langue de Bois = bulle de planches + flèche de renvoi · Grosse Valise = valise ouverte, billet à smiley, et dessous trois pastilles : deux flèches rondes, une cage carrée (la forme suffit sans la couleur) · Révolution = cage à oiseaux dorée au-dessus d'un podium à l'envers, marqué 1 · Coup d'État = fauteuil doré entre deux flèches, une qui monte, une qui descend.
 
 ### 5.5 Grosse Valise et cage dorée (2026-12-24)
 
@@ -683,7 +685,7 @@ Demande du PO : « chance très faible d'avoir Révolution : les 3 premiers (le 
 | Sortie côte à côte | Des karts en cage au même endroit sont reposés à `CAGE_EXIT_GAP` = 2,6 m l'un de l'autre (essais tous les `CAGE_EXIT_STEP` = 0,65 m, `CAGE_EXIT_TRIES` = 24), sur la chaussée. Sur une route trop étroite, seule la protection de 1,5 s joue |
 | Lanceur | Aucune charge de pouvoir, aucun coup compté |
 
-**Tirage** : un petit tirage à part, avant la table, avec sa propre suite pseudo-aléatoire. `REVOLUTION_CHANCE_SUM` = 6 % partagés entre les places à partir de la 5e sur 8 (`REVOLUTION_MIN_RANK`) : 1,5 % par boîte de la 5e à la 8e place ; à 12 karts, 1,2 % de la 8e à la 12e. Verrous `RARE_*` : pas avant 30 s, pas s'il reste moins d'un demi-tour au premier, **une par course**, 4 karts au moins, 100 m de progression depuis la boîte précédente. À moins d'un quart de tour de l'arrivée du premier, l'objet en main devient un Coalition Boost.
+**Tirage** : un petit tirage à part, avant la table, avec sa propre suite pseudo-aléatoire. `REVOLUTION_CHANCE_SUM` = 6 % partagés entre les places à partir de la 5e sur 8 (`REVOLUTION_MIN_RANK`) : 1,5 % par boîte de la 5e à la 8e place ; à 12 karts, 1,2 % de la 8e à la 12e. Verrous `RARE_*` : pas avant 30 s, pas s'il reste moins d'un demi-tour au premier, **un seul objet très rare par course, Révolution et Coup d'État confondus** (`src/items/rare.ts`), 4 karts au moins, 100 m de progression depuis la boîte précédente. À moins d'un quart de tour de l'arrivée du premier, l'objet en main devient un Coalition Boost.
 
 **Fréquence mesurée** (`BENCH_RARE`, 20 courses complètes de bots par ligne, 3 tours, 5 circuits) : 6,7 tirages permis par course à 8 karts et 7,5 à 12, soit **environ une course sur 10** (9,6 % des courses à 8, 8,6 % à 12). La fiche comptait sur 20 tirages et 2 % au total ; mesurée, elle n'aurait donné qu'une course sur 30, au lieu de la course sur 10 visée.
 
@@ -694,6 +696,36 @@ Demande du PO : « chance très faible d'avoir Révolution : les 3 premiers (le 
 **Modes** : course, Grand Prix, Coalitions (seuls les **adversaires** du premier tiers, aucun remplaçant), écran partagé, Relais, 12 karts, en ligne. Jamais en Bataille, au tutoriel, dans la Tournée du facteur, ni sur un circuit dont la liste `allowedItems` ne la cite pas.
 
 **En ligne** (v23) : l'hôte seul tire, choisit et compte. État « cage annoncée » (6) dans les 3 bits existants, taille inchangée ; l'invité fait tomber sa cage au même pas que l'hôte. Joueur parti pendant sa cage : le bot la termine, et un joueur revenu retrouve le temps restant. Pause : le compte à rebours gèle chez tous.
+
+### 5.7 Coup d'État (2026-12-25)
+
+Le dernier échange sa place avec le premier. Règles d'origine : `docs/objets-2.md` §2.3, §3.2 et §5.2. Code : `src/items/coup.ts`, `coupVisuals.ts`, `swapSafe.ts`, `rare.ts` ; échange : `RaceManager.swapPlaces` et `Kart.swapTo`.
+
+| Règle | Valeur |
+|---|---|
+| Lanceur | Dernier au moment du tirage. S'il est remonté entre-temps, l'objet marche encore, sauf s'il est premier |
+| Annonce | `COUP_WARN` = 2 s : un fauteuil doré au-dessus des deux karts, trois notes de fanfare. Les deux lisent « Coup d'État dans 2 s ! » et le nom de l'autre |
+| Cible | Le premier **à la fin de l'annonce** ; s'il change pendant l'annonce, le nouveau est prévenu |
+| Attente | Les deux au sol, sur la route principale, sans cage, Fusée, replacement ni hauteur. `COUP_WAIT_MAX` = 4 s au plus, puis « Échange impossible : objet gardé ! » |
+| Endroit sûr | `COUP_CLEAR` = 80 m de vrai sol devant, sans zone de vol plané ; aucun obstacle solide de `COUP_OBSTACLE_BACK` = 3 m derrière à `COUP_OBSTACLE_AHEAD` = 14 m devant, à moins de `COUP_OBSTACLE_SIDE` = 1,4 m sur le côté |
+| Échange | Fondu de `COUP_FADE` = 0,25 s, puis chacun apparaît à la place de l'autre, à `COUP_EDGE_MARGIN` = 1,5 m du bord au moins, face à la piste |
+| Échangés | Position, vitesse, tour, porte attendue, ligne de départ franchie, heure de début du tour |
+| Gardés | Pilote, pièces, jauge, bouclier, camp ; objet du lanceur : consommé |
+| Protection | `COUP_PROTECT_TIME` = 2 s sans choc ni objet pour les deux (la même qu'à la sortie de cage) |
+| Consolation | L'ancien premier reçoit une **Fusée Remontada** à la place de son objet |
+| Bouclier, Langue de Bois | Ne l'arrêtent pas et ne sont pas consommés, comme pour la Censure |
+| Portes et tours | L'échange n'en compte aucun |
+| Records | Ni le tour en cours ni le temps de course des deux karts ne valent un record ; leurs tours entiers suivants, si |
+
+**Tirage** : `COUP_CHANCE` = **8 %** par boîte, pour le dernier seul, avec sa propre suite pseudo-aléatoire et les verrous `RARE_*` du §5.6. Un seul objet très rare par course, tous confondus : personne ne subit donc deux fois un tel coup.
+
+**Fréquence mesurée** (`BENCH_RARE`, 50 courses complètes de bots par ligne, 3 tours, 5 circuits) : 1,8 tirage permis par course à 8 karts et 1,6 à 12, soit **une course sur 7,5** à 8 karts et **une sur 8,2** à 12. La fiche comptait 5 tirages à 2,5 % pour viser une course sur 8 ; mesurés, ces 2,5 % n'en donnaient qu'une sur 24.
+
+**Mise en scène** : fauteuil doré à écharpe tricolore, qui tourne de plus en plus vite ; après l'échange, le nouveau premier garde le fauteuil sous des confettis (`COUP_CONFETTI` = 40, `COUP_SHOW_TIME` = 2,4 s, `COUP_SHOW_HEIGHT` = 2,7 m, `COUP_SHOW_SCALE` = 0,72), l'ancien a un tabouret bancal. Ni arme, ni uniforme, ni foule, ni événement ou personne réels.
+
+**Modes** : course, Grand Prix, Coalitions, 2 joueurs (chacun son fondu et son message), 12 karts, en ligne. Jamais en Relais, Bataille, Conjugaison, contre-la-montre, au tutoriel, dans la Tournée du facteur, ni sur « Les Marches du pouvoir ».
+
+**En ligne** : l'hôte seul tire, vise, attend et échange ; chaque étape est un événement `coup` (3 fondu, 2 fondu levé, 1 échange, 0 abandon). À l'échange, l'invité place son kart à sa nouvelle place, avancé du retard de réseau, et repart d'un historique vide. Un kart distant qui change de place d'un coup n'est jamais montré en chemin (`PoseBuffer`). Le code de l'objet est ajouté à la fin de `ITEM_CODES`.
 
 ### 5.1 Pièces « 1 € RF »
 
@@ -2392,6 +2424,7 @@ Classement d'après les partis et candidatures connus, sans jugement. Au moindre
 | Référendum | Vise les **deux adversaires les mieux classés**, où qu'ils soient |
 | Grève Générale | Ralentit seulement les adversaires devant |
 | Grosse Valise | Aucun effet sur les autres : gain et cage pour le lanceur seul |
+| Coup d'État | Vise l'adversaire le mieux classé devant le lanceur, jamais un allié. Aucun adversaire devant : appui refusé, objet gardé |
 | Révolution | Seuls les adversaires du premier tiers vont en cage ; un allié n'est ni touché ni remplacé, son bouclier n'est pas consommé |
 | Coalition Boost | Les alliés proches reçoivent un petit boost (§17.5). Le bonus de +0,2 s compte toujours tous les karts à 15 m |
 | Remaniement | Traverse les alliés sans les bousculer |

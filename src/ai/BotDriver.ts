@@ -190,6 +190,7 @@ class BotDriver implements BotBrain {
   readonly glideStats: BotGlideStats = { flights: 0, tricks: 0, ringsWanted: 0, ringsChosen: 0 };
 
   // Coincé
+  private swaps = 0;
   private stuckTimer = 0;
   private wallTimer = 0;
   private reverseTime = 0;
@@ -312,6 +313,13 @@ class BotDriver implements BotBrain {
     inp.trick = false;
     inp.trickDir = undefined;
     const kart = racer.kart;
+    // Coup d'État : ailleurs sur la piste d'un pas à l'autre, il repart de zéro.
+    if ((kart.swapCount ?? 0) !== this.swaps) {
+      this.swaps = kart.swapCount ?? 0;
+      this.scIdx = -1;
+      this.prevY = kart.position.y;
+      this.restart(inp);
+    }
     this.lastDt = dt > 0 ? dt : this.lastDt;
     if (this.persona === null) this.persona = getPersonality(racer.character.id);
     const persona = this.persona;
@@ -1607,6 +1615,11 @@ class BotDriver implements BotBrain {
         // Dès que deux karts peuvent être mis en cage ; sinon, au bout d'un moment, un seul suffit.
         const n = getHazards(ctx.track)?.revolutionTargets?.(ctx.racers.indexOf(racer)) ?? 0;
         return n >= 2 || (n === 1 && held > A.AI_ITEM_MAX_HOLD) ? 1 : 0;
+      }
+      case 'coupEtat': {
+        // Tout de suite, au sol. En 50cc et 100cc, il attend si un humain mène (`CoupSystem.targetOf`).
+        const coup = getHazards(ctx.track)?.coup;
+        return !racer.kart.airborne && coup?.phase === 'idle' && coup.targetOf(ctx.racers.indexOf(racer)) >= 0 ? 1 : 0;
       }
       case 'remaniement':
         // Méga-boost : tout de suite, sauf en l'air ou déjà en boost.
