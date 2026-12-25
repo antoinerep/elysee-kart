@@ -35,7 +35,7 @@ import {
   tokensPerBar,
   type JingleId,
   type NoteEvent,
-  type ThemeId,
+  type ScoreId,
 } from '../../src/audio/themes';
 import { AudioEngine, selectNearest } from '../../src/audio/AudioEngine';
 import { SilentGate } from '../../src/audio/SilentGate';
@@ -198,11 +198,11 @@ describe('StepSequencer — horloge factice', () => {
 });
 
 describe('Bande-son composée (partitions)', () => {
-  const ids = Object.keys(THEMES) as ThemeId[];
-  const RACE: ThemeId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
+  const ids = Object.keys(THEMES) as ScoreId[];
+  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
 
-  it('menu + 15 thèmes de course (essai + 7 villes + banquet + chambre + 5 fêtes) + 5 jingles, couleur locale', () => {
-    expect(ids.sort()).toEqual([...RACE, 'menu'].sort());
+  it('15 thèmes de course (essai + 7 villes + banquet + chambre + 5 fêtes) + 5 jingles, couleur locale', () => {
+    expect(ids.sort()).toEqual([...RACE].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
     expect(THEMES.lyon.instruments.lead).toBe('accordion');
@@ -230,17 +230,6 @@ describe('Bande-son composée (partitions)', () => {
       expect(sec, id).toBeLessThanOrEqual(90);
       expect(t.sections.find((s) => s.name === t.finale)?.role, id).toBe('chorus');
     }
-    expect(THEMES.menu.bpm).toBeLessThan(THEMES.campaign.bpm);
-  });
-
-  it('thème principal : 16 mesures de mélodie (A + B) ouvrant sur l’incipit de La Marseillaise', () => {
-    const m = THEMES.menu;
-    const bars = m.sections.filter((s) => s.melody).reduce((n, s) => n + s.chords.length, 0);
-    expect(bars).toBe(16);
-    // « Al-lons en-fants de la pa-tri-e » : ré ré ré sol sol la la ré' si sol (sol majeur)
-    const A = m.sections.find((s) => s.name === 'A');
-    const notes = parseMelody(A?.melody ?? '').filter((n) => n !== null).slice(0, 10).map((n) => n?.degree);
-    expect(notes).toEqual([-3, -3, -3, 0, 0, 1, 1, 4, 2, 0]);
   });
 
   it('partitions valides : nombre de jetons = mesures × jetons/mesure, motifs à la bonne longueur', () => {
@@ -526,7 +515,7 @@ describe('Fêtes : Braderie, Hafengeburtstag, conscrits, sortie d’école, cour
 
   it('dernier tour de l’école et des anciennes : plus vite, plus dense, sans frottement ; les autres thèmes inchangés', () => {
     const out: NoteEvent[] = [];
-    for (const id of Object.keys(THEMES) as ThemeId[]) {
+    for (const id of Object.keys(THEMES) as ScoreId[]) {
       const t = THEMES[id];
       const c = compileTheme(t);
       let calm = 0;
@@ -766,7 +755,7 @@ describe('AudioEngine — graphe Web Audio factice', () => {
     expect(created.n - before2).toBeLessThanOrEqual(3 * 3);
 
     // Musique de chaque thème + dernier tour
-    for (const id of Object.keys(THEMES) as ThemeId[]) {
+    for (const id of Object.keys(THEMES) as ScoreId[]) {
       a.playMusic(id);
       a.setFinalLap(true);
       for (let i = 0; i < 120; i++) {
@@ -774,6 +763,8 @@ describe('AudioEngine — graphe Web Audio factice', () => {
         a.update(1 / 60, listener, p);
       }
     }
+    a.playMusic('menu');
+    a.update(1 / 60, listener, p);
     // Tous les SFX
     for (const type of ['miniturbo', 'trick', 'landing', 'wallHit', 'countdownBeep', 'countdownGo', 'menuMove', 'menuSelect', 'itemBox'] as const) {
       a.onEvent({ type, level: 3 });
