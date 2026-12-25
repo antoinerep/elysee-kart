@@ -16,8 +16,8 @@ const BLOCKS = [
   { kind: 'ballast', s: 1262, side: 1 },
   { kind: 'traverses', s: 1291, side: -1 },
   { kind: 'ballast', s: 1320, side: 1 },
-  { kind: 'ballast', s: 1522, side: -1 },
-  { kind: 'traverses', s: 1552, side: 1 },
+  { kind: 'ballast', s: 1532, side: -1 },
+  { kind: 'traverses', s: 1562, side: 1 },
 ] as const;
 /** Wagon plat à l'arrêt sur les rails : à gauche la voie large, à droite un passage étroit et ce qui le paie. */
 export const WAGON = { s0: 1374, s1: 1391, half: 1.3, free: -3.5 } as const;
@@ -31,16 +31,17 @@ const SLANT = 0.54;
 const PINCH = { s: 1387, lat: 5.95 } as const;
 
 const at = (s: number): number => s / LENGTH;
+/** Du deuxième tremplin à la seconde chicane, 70 m sont libres : la Fusée y rend la main (`rocketMayEnd`). */
 export const SITE_RAMPS = [
-  { t: at(1442), lateral: -2, halfWidth: 2.2, length: 5, height: 0.8, launchUp: 6.5 },
-  { t: at(1482), lateral: 2, halfWidth: 2.2, length: 5, height: 0.8, launchUp: 6.5 },
-  { t: at(1584), lateral: 0, halfWidth: 2.4, length: 5, height: 0.8, launchUp: 5.5 },
+  { t: at(1424), lateral: -2, halfWidth: 2.2, length: 5, height: 0.8, launchUp: 6.5 },
+  { t: at(1462), lateral: 2, halfWidth: 2.2, length: 5, height: 0.8, launchUp: 6.5 },
+  { t: at(1590), lateral: 0, halfWidth: 2.4, length: 5, height: 0.8, launchUp: 5.5 },
 ];
 /** Turbos étroits : à la pointe d'un obstacle de chaque chicane, et au bout de la voie de droite. */
 export const SITE_PADS = [
   { t: at(1287), lateral: 1.4, length: 6, halfWidth: 1.3 },
   { t: at(1392), lateral: 3.1, length: 8, halfWidth: 1.4 },
-  { t: at(1548), lateral: -1.4, length: 6, halfWidth: 1.3 },
+  { t: at(1558), lateral: -1.4, length: 6, halfWidth: 1.3 },
 ];
 /** Pièces de la voie de droite, à hauteur de roue. */
 export const SITE_COINS = [0, 1, 2, 3, 4].map((k) => ({ t: at(1372 + k * 2.6), lateral: 3.1, height: T.COIN_HEIGHT }));

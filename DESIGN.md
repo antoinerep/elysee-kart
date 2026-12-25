@@ -1206,7 +1206,7 @@ Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son bl
 | Collège et abords | à l'ouest du parking, à leur place réelle : barre blanche en trois blocs décalés à toit bombé, gymnase, aile basse grise, blocs et préau rouge orangé, cour, allée, haies, arbres, terrain de foot, petites maisons blanches. L'aile grise est réduite et les maisons décalées pour laisser passer le raccourci ; maisons de fond inventées | Remplace une plaine grise vide |
 | Turbos | aucun devant la maison à la fresque de la rue Abélard | On a le temps de la regarder |
 | Raccourci | l'allée entre deux immeubles de la rue Berthelot, jusqu'au parking ; turbo à l'entrée | Gain 1,11 s, étroit |
-| Tremplins | jeux du square (`launchUp` 5) ; voie ferrée : trois, à 1 442 m à gauche, 1 482 m à droite (6,5) et 1 584 m au milieu (5,5) ; réception dégagée sur 30 m | Placer des figures à la suite |
+| Tremplins | jeux du square (`launchUp` 5) ; voie ferrée : trois, à 1 424 m à gauche, 1 462 m à droite (6,5) et 1 590 m au milieu (5,5) ; réception dégagée sur 30 m | Placer des figures à la suite |
 | Voie ferrée | ligne à deux voies de 1 178 m (`LINE`), indépendante de la piste, visible bien au-delà des deux passages. Karts sur la voie sud, fermée, rails au ras du sol ; heurtoirs fleuris et barrières là où les rails continuent | On arrive sur des rails qui existent déjà |
 | Chantier de la voie | `chantier.ts`, 430 m de ligne droite, un geste toutes les 2 à 3 s ; voir le tableau ci-dessous | La partie avec le train était longue et vide (retour du PO) |
 | Train | voie nord, à 10,6 m de l'axe de la piste, derrière une clôture basse continue ; deux voitures inventées, 41 m/s, d’ouest en est, un passage toutes les 30 s (`TRAIN`), calculé sur le temps de course ; feux des passages allumés à son approche, sans sonnerie | On croise un train presque à chaque tour ; il ne peut pas toucher un kart |
@@ -1222,9 +1222,9 @@ Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son bl
 | 1 262, 1 291, 1 320 m | chicane : tas de ballast à droite, pile de traverses à gauche, ballast à droite ; pointe à 0,4 m de l'axe | large (6 m) ou à ras de la pointe, avec un turbo étroit à 1 287 m |
 | 1 345 m | rangée de quatre boîtes | — |
 | 1 374 à 1 391 m | wagon plat à l'arrêt sur les rails | à gauche, 4,3 m et rien ; à droite, 3,7 m entre le wagon et une pile, payés par cinq pièces, un turbo (1 392 m) et une boîte (1 408 m) |
-| 1 442, 1 482 m | deux petits tremplins, à gauche puis à droite | une figure sur chacun, ou au milieu les deux de justesse |
-| 1 522, 1 552 m | chicane : ballast à gauche, traverses à droite | turbo étroit à 1 548 m, élan pour la suite |
-| 1 584 m | tremplin au milieu | dernière figure |
+| 1 424, 1 462 m | deux petits tremplins, à gauche puis à droite | une figure sur chacun, ou au milieu les deux de justesse |
+| 1 532, 1 562 m | chicane : ballast à gauche, traverses à droite | turbo étroit à 1 558 m, élan pour la suite |
+| 1 590 m | tremplin au milieu | dernière figure |
 | 1 613 m | rangée de quatre boîtes, puis le virage de sortie | — |
 
 Règles : obstacles fixes au choc amorti (`SoftObstacle`), toujours au moins 3,5 m de passage ; les piles sont en biais pour qu'un kart glisse vers le passage au lieu de s'y coincer. Rayons : `RAIL_HEAP_RADIUS` 4,4 m, `RAIL_STACK_RADIUS` 1,2 m, `RAIL_PINCH_RADIUS` 0,95 m. Panneaux à chevrons et flèches au sol montrent le côté ouvert. Les bots visent le passage annoncé par l'obstacle (`freeLat`) et prennent la voie large du wagon : la voie qui paie est pour le joueur. En Conjugaison, obstacles et panneaux sont retirés (`setRoadHazards`). Rien ne dépasse les murs : le train reste hors de portée.
