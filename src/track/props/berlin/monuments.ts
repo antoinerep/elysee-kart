@@ -71,10 +71,10 @@ export function brandenburgGate(k: PropKit, m: THREE.Matrix4, piers: readonly nu
 
 /**
  * Reichstag : bloc massif à 4 tours d'angle, portique à 6 colonnes et fronton (façade +z), coupole de
- * verre surhaussée (coque translucide dans `glass` si fourni, nervures, cerces, rampes, cône à miroirs).
+ * verre surhaussée (coque translucide dans `glass` si fourni, nervures, cerces, rampes, cône à miroirs), sauf `cupola` faux.
  * Base à y = 0 (sol).
  */
-export function reichstag(k: PropKit, m: THREE.Matrix4, glass?: PropKit): void {
+export function reichstag(k: PropKit, m: THREE.Matrix4, glass?: PropKit, cupola = true): void {
   const S = BER.stone;
   const SS = BER.stoneShade;
   const w = 50; // x
@@ -111,6 +111,7 @@ export function reichstag(k: PropKit, m: THREE.Matrix4, glass?: PropKit): void {
   const yb = y0 + 1.6;
   k.cyl(0, y0, 0, 12.6, 1.6, SS, m); // tambour
   k.box(0, y0 + 1.6, 0, 26, 0.3, 26, SS, 0, m); // terrasse du toit
+  if (!cupola) return; // 1989 : la coupole n'est pas encore construite
   if (glass) glass.prim('dome', 0, yb, 0, R, H, R, 0xd8eef2, 0, m);
   else k.dome(0, yb, 0, R, H, BER.glass, m);
   const ell = (u: number): [number, number] => [R * Math.cos(u), H * Math.sin(u)];
@@ -325,12 +326,13 @@ export function trafficTower(k: PropKit, m: THREE.Matrix4): void {
  * Checkpoint Charlie symbolique : guérite blanche à toit plat, sacs de sable, panneau générique sur
  * deux poteaux. Aucun uniforme, aucun drapeau, aucun personnage. Repère : +z vers le couloir.
  */
-export function checkpointHut(k: PropKit, m: THREE.Matrix4): void {
+export function checkpointHut(k: PropKit, m: THREE.Matrix4, sandbags = true): void {
   k.box(0, 0, 0, 3.2, 2.6, 2.8, BER.white, 0, m);
   k.box(0, 2.6, 0, 3.8, 0.3, 3.4, 0xdedad0, 0, m);
   for (const x of [-0.8, 0.8]) k.box(x, 1.2, 1.42, 1.1, 0.9, 0.06, BER.window, 0, m);
   k.box(1.61, 0, 0.2, 0.06, 2.1, 1, 0x9aa3a8, 0, m);
   k.box(0, 2.9, 0, 1.6, 0.5, 0.15, BER.white, 0, m); // panneau de toit (vierge)
+  if (!sandbags) return;
   // sacs de sable : murets devant et sur le côté
   for (let row = 0; row < 3; row++) {
     const n = 7 - (row % 2);

@@ -19,6 +19,7 @@
  * verre et béton blanc du quartier du gouvernement, barres de l'Est aux loggias vives, entrepôts de brique et péniches de la
  * Spree, fresques inventées, tilleuls, tramway jaune, passants, horizon peint ; bordures jaune U-Bahn / anthracite.
  *
+ * Variante `nuit89` (« Nuit du 9 novembre 1989 ») : `props/berlin/nuit89*.ts`, décor seul.
  * Variantes : `createTrack(opts)` accepte les options du registre (ex. `variant`) ; le miroir éventuel
  * est appliqué par le système générique du registre, pas ici.
  */
@@ -31,6 +32,7 @@ import { buildShortcutHints, installShortcutCorridor, installShortcutHints, type
 import { BER, distToPolyline, filterTriangles } from '../props/berlin/kit';
 import { BERLIN, BERLIN_POINTS, SPREE } from '../props/berlin/layout';
 import { GATE_DEPTH, GATE_PIERS, buildBerlinDecor, type BerlinDecor } from '../props/berlin/decor';
+import type { Nuit89Info } from '../props/berlin/nuit89';
 import { groundKind } from '../props/berlin/ville';
 import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, trackCoords } from '../props/common/groundDetail';
@@ -118,17 +120,18 @@ export interface BerlinFeatures {
 export interface BerlinTrack extends BuiltTrack {
   features: BerlinFeatures;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
+  /** Variante « Nuit du 9 novembre 1989 » : le Mur, la foule, les voitures, les lumières. */
+  nuit89?: Nuit89Info;
 }
 
 const _v = new THREE.Vector3();
 
-/** Aucune variante spéciale : le registre applique le miroir générique (`variants/mirror.ts`). */
+/** `nuit89` : même circuit, la nuit où le Mur s'ouvre. Le registre applique le miroir générique (`variants/mirror.ts`). */
 export function createTrack(opts: TrackCreateOptions = {}): BerlinTrack {
-  void opts;
-  return createBerlinTrack();
+  return createBerlinTrack(opts.variant === 'nuit89');
 }
 
-export function createBerlinTrack(): BerlinTrack {
+export function createBerlinTrack(nuit89 = false): BerlinTrack {
   const R = BERLIN_ROAD_HALF_WIDTH;
   const W = BERLIN_WALL_HALF_WIDTH;
   // Spline de pré-calcul (mêmes paramètres que buildTrack ⇒ mêmes t).
@@ -137,7 +140,7 @@ export function createBerlinTrack(): BerlinTrack {
   const rampT = tAt(BERLIN.rampFoot[0], BERLIN.rampFoot[1]);
 
   const track = buildTrack({
-    name: 'Berlin — Spree Express',
+    name: nuit89 ? 'Berlin — Nuit de 1989' : 'Berlin — Spree Express',
     controlPoints: BERLIN_POINTS,
     roadHalfWidth: R,
     wallHalfWidth: W,
@@ -315,6 +318,7 @@ export function createBerlinTrack(): BerlinTrack {
     corridor: { x0: xIn, x1: xOut, z: cordZ, half: BERLIN_SHORTCUT.halfWidth },
     puddles,
     railLateral: RAIL_LATERAL,
+    nuit89,
   });
 
   // ------------------------------------------------------------------ Animations : U-Bahn, tramway, restaurant tournant
@@ -354,6 +358,10 @@ export function createBerlinTrack(): BerlinTrack {
     pathColors: [0xb9a684, 0xa08d6e],
   });
   installShortcutHints(track, [hints]);
+  if (decor.night) {
+    track.variant = 'nuit89';
+    track.nuit89 = decor.night;
+  }
   finishMeshes(track, decor, (s) => inCobbles(wrapS(s)));
 
   track.features = {

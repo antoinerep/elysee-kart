@@ -144,6 +144,7 @@ export default {
   'variant.oldtimer': 'Classic car race',
   'variant.sardine': 'The Giant Sardine',
   'variant.antique': 'Ancient Rome',
+  'variant.nuit89': 'Night of 1989',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

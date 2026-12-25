@@ -231,6 +231,26 @@ export function barge(k: PropKit, m: THREE.Matrix4, hull: number, cabin: number,
   }
 }
 
+/** Vieille rame de tramway à deux caisses arrondies, crème et vert, fenêtres allumées ; même gabarit que le tramway d'aujourd'hui. */
+export function oldTram(k: PropKit, m?: THREE.Matrix4): void {
+  const o = m ?? new THREE.Matrix4();
+  for (const z of [-5.6, 5.6]) {
+    k.box(0, 0.35, z, 2.4, 1.15, 10.4, 0x3f7a5a, 0, o);
+    k.box(0, 1.5, z, 2.42, 0.1, 10.42, 0xf2c200, 0, o);
+    k.box(0, 1.6, z, 2.36, 1.05, 10.3, 0xffdc94, 0, o);
+    k.box(0, 2.65, z, 2.4, 0.4, 10.4, CREAM, 0, o);
+    k.box(0, 3.05, z, 1.9, 0.26, 9.6, 0xd9d2bc, 0, o);
+    for (const s of [-1, 1]) for (let q = -5; q <= 5.01; q += 1.25) k.box(s * 1.18, 1.6, z + q, 0.07, 1.05, 0.22, CREAM, 0, o);
+    for (const s of [-1, 1]) {
+      k.box(0, 1.6, z + s * 5.17, 1.9, 0.95, 0.06, 0xffe6b0, 0, o);
+      k.prim('cyl8', 0, 1, z + s * 5.2, 0.2, 0.1, 0.2, 0xfff4cc, 0, o, PI / 2);
+    }
+  }
+  k.box(0, 0.6, 0, 0.3, 0.2, 1.2, DARK, 0, o);
+  k.prim('box', 0, 3.8, 5.6, 0.08, 0.08, 1.7, DARK, 0, o, 0.75);
+  k.box(0, 4.75, 5, 1.5, 0.07, 0.14, DARK, 0, o);
+}
+
 /** Transat rayé. */
 export function deckchair(k: PropKit, m: THREE.Matrix4, tone: number): void {
   for (let i = 0; i < 3; i++) {

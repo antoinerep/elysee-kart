@@ -931,6 +931,7 @@ Identifiant composite `ville:variante` (`lyon:night`…), qui sert aussi de clé
 | `oldtimer` (Course d'anciennes) | Hambourg Parc Planétarium | Tracé et physique inchangés. Rassemblement de véhicules d'autrefois, ambiance années 1950 : bottes de paille, fanions, arche peinte à la main, paddock au Linnering, grande horloge et tableau d'affichage au planétarium, marché de pièces et jazz sur la pelouse, une famille qui pousse sa voiture sans avancer. Fumigènes et drapeaux au dernier tour. Purement visuel. Détail en §7.0.0 nonies | — |
 | `sardine` (La sardine a bouché le port) | Marseille | Tracé inchangé. D'après la galéjade marseillaise : une sardine de 70 m coincée entre les deux quais de la passe, dont l'œil suit le premier de la course ; pointus bloqués, corde, perches, remorqueur et grue à hameçon ; criée, tablées, pétanque et une foule qui exagère sa taille avec les bras ; au dernier tour, elle se dégage à moitié. Purement visuel. Détail en §7.0.0 decies | — |
 | `antique` (Rome antique) | Rome | Tracé et physique inchangés. Rome des toges, en couleurs : Colisée neuf sous ses voiles, temples peints, aqueduc, cirque et course de chars, ola, tortue de légionnaires, sénateurs qui votent du pouce ; pétales et trompettes au dernier tour. Musique : celle de Rome. §7.0.0 undecies |
+| `nuit89` (Nuit de 1989) | Berlin | Tracé et physique inchangés. La nuit du 9 novembre 1989 : le Mur peint et ses brèches illuminées, la foule qui danse dessus et se hisse, files de petites voitures bondées, retrouvailles, porte de Brandebourg éclairée ; au dernier tour, des pans s'écartent sur une vague de lumière, feu d'artifice et confettis. Musique : celle de Berlin. §7.0.0 quaterdecies |
 
 #### 7.0.0 Le cortège de Paris en grève
 
@@ -1150,6 +1151,26 @@ Code : `src/track/props/rome/antique*.ts`. La ville d'aujourd'hui laisse la plac
 | En ligne, pause | tout dépend du temps de course et de l'avancement du meneur (`TrackData.updateShow`) ; les obstacles suivent la simulation, comme au circuit normal | Même image pour tous, tout s'arrête en pause |
 | Qualité basse, mode Fluide | 40 % de la foule ; le mode Fluide retire foule, étendards et pétales, puis chars, tortue et sénateurs, jamais les obstacles | Fluidité sur téléphone |
 | Mouvements réduits | gestes à 35 %, pluie allégée | Accessibilité |
+
+#### 7.0.0 quaterdecies La nuit de 1989 à Berlin
+
+Code : `src/track/props/berlin/nuit89*.ts`. Un événement réel, vécu par beaucoup : on fête les retrouvailles et la liberté, sans moquerie. Ni arme, ni mirador, ni emblème, ni slogan, ni personne réelle, ni alcool. Les deux gardes ont la casquette à la main et reçoivent des fleurs. Drapeaux : fanions à cœur. L'humour vient des petites voitures et des embrassades.
+
+| Réglage | Valeur | Rôle |
+|---|---|---|
+| Effet de jeu | aucun : sol, murs, grille, boîtes, tremplins et raccourci du circuit normal | Purement visuel |
+| Public et objets | derrière les murs de piste, raccourci compris ; 0,6 m de gestes autour de chacun | On ne touche jamais personne ; vérifié par test |
+| Le Mur | 3,2 m de haut, 1,5 m d'épaisseur (`WALL`) ; le long de la Spree, à Potsdamer Platz, au Checkpoint et après la Porte ; dix dessins inventés | Repère de la variante |
+| Brèches | 9 à 12 m, éclairées ; on se hisse d'un côté et de l'autre, petits marteaux et éclats | La fête se lit en passant |
+| Files de voitures | deux files (Unter den Linden, Kiez), une voiture tous les 4,7 m, 0,85 m/s (`CAR`) ; modèle inventé ; une voiture garée pétarade et sautille | Gag |
+| Retrouvailles | embrassades, grand-mère et petit-fils, rondes, accordéon sur une chaise, soupe et thé, braseros, « WILLKOMMEN », « HALLO ! » | Émotion |
+| Retiré ou remplacé | coupole du Reichstag, tours et toit de Potsdamer Platz, immeubles de verre, fresques de la galerie, ours peints, plage, glaciers, Biergarten, tram moderne | Postérieurs à 1989 ou hors saison |
+| Approximations | métro sur l'Oberbaumbrücke, façades rénovées et colorées, quelques enseignes du circuit normal, place du Mur simplifiée | Le circuit reste reconnaissable |
+| Lumière | ciel bleu nuit clair, hémisphère à 1,15, phares, halos chauds ; fenêtres éclairées dans l'atlas des façades | Route et objets lisibles |
+| Dernier tour | les pans de la Porte s'ouvrent au passage de la ligne, ceux de la Spree à l'approche du meneur (`openAt`) ; feu d'artifice et confettis | La fête sans cacher la route |
+| En ligne, pause | tout dépend du temps de course et de l'avancement du meneur (`TrackData.updateShow`) | Même image pour tous, tout s'arrête en pause |
+| Qualité basse, mode Fluide | environ un tiers des passants, scènes gardées ; le mode Fluide retire foule et lumignons, puis voitures ; le Mur reste | Fluidité sur téléphone |
+| Mouvements réduits | gestes à 35 %, confettis allégés ; aucun clignotement rapide | Accessibilité |
 
 ### 7.0.1 Raccourcis : gains mesurés et turbos (2026-12-22)
 

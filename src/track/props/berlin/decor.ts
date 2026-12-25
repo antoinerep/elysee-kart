@@ -12,6 +12,7 @@ import { GeometryBatch, mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { addPigeons } from '../common/crowd';
 import { dropUndersides } from '../common/groundDetail';
 import { cullBeyond, splitIntoSectors } from '../common/sectors';
+import { compactMesh } from '../common/compact';
 import { treeRound } from '../common/trees';
 import { DirectBatch } from '../londres/kit';
 import { bench, flowerBed, ledge, stall } from '../londres/street';
@@ -20,8 +21,11 @@ import { BER, PropKit as MonumentKit, berlinMaterial, placeY } from './kit';
 import { BERLIN, SPREE } from './layout';
 import { TV, berlinerDom, brandenburgGate, checkpointHut, fernsehturm, fernsehturmResto, forumRoof, reichstag, trafficTower, victoryColumn, weltzeituhr } from './monuments';
 import { DECK_TOP, deckUnder, eastSideGallery, oberbaumViaduct } from './ouvrages';
-import { FastKit, StreetKit, ampel, barge, beerTable, bike, cart, deckchair, gasLamp, litfass, mast, paintedBear, shelter, tram, tub, wurstStand } from './street';
-import { GLAS, KIEZ, LINDEN, PLATTE, SPEICHER, type TownStyle } from './town';
+import { FastKit, StreetKit, ampel, barge, beerTable, bike, cart, deckchair, gasLamp, litfass, mast, oldTram, paintedBear, shelter, tram, tub, wurstStand } from './street';
+import { GLAS, KIEZ, LINDEN, PLATTE, SPEICHER, berlinNightAtlas, type TownStyle } from './town';
+import { Nuit89, type Nuit89Info } from './nuit89';
+import { glowOwn } from './nuit89Lights';
+import { NIGHT_CELLS } from './nuit89Wall';
 import { BerlinVille, LAND_DROP, SOL, rect, type CrowdZone } from './ville';
 
 /** Abscisses (travers de route) des piles de la Porte et profondeur des piles (m). */
@@ -41,17 +45,21 @@ export interface BerlinDecorInput {
   puddles: Array<{ x: number; z: number; r: number }>;
   /** Bande des rails de tram (latéral signé du centre de la voie). */
   railLateral: number;
+  /** Nuit du 9 novembre 1989 : même ville sans ce qui a été construit depuis, le Mur et la fête en plus. */
+  nuit89: boolean;
 }
 
 export interface BerlinDecor {
   train: THREE.Mesh;
   tram: THREE.Mesh;
-  /** Coque translucide de la coupole du Reichstag. */
+  /** Coque translucide de la coupole du Reichstag (hors scène en 1989). */
   dome: THREE.Mesh;
   resto: THREE.Mesh;
   /** Position de repos de la rame (z du centre) et course. */
   trainPath: { x: number; y: number; zMin: number; zMax: number };
   ville: BerlinVille;
+  /** Variante « Nuit du 9 novembre 1989 ». */
+  night: Nuit89Info | null;
   stats: { houses: number; blocks: number; trees: number; lamps: number; bears: number; people: number };
 }
 
@@ -60,7 +68,7 @@ const PI = Math.PI;
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
-  const { track, waterY } = input;
+  const { track, waterY, nuit89 } = input;
   const { spline } = track;
   const L = track.length;
   const W = track.wallHalfWidth;
@@ -68,12 +76,16 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const rand = mulberry32(1987);
   const batch = new DirectBatch();
   const k = new StreetKit(batch);
-  const mk = new FastKit(batch);
-  const ville = new BerlinVille(track, k, rand);
+  // la nuit, les monuments ont leur propre lot, éclairé par des projecteurs
+  const mk = new FastKit(nuit89 ? new DirectBatch() : batch);
+  const ville = new BerlinVille(track, k, rand, nuit89 ? berlinNightAtlas(NIGHT_CELLS) : null);
   const { skin } = ville;
   const v = new THREE.Vector3();
   const sAt = (x: number, z: number): number => spline.project(v.set(x, 0, z)).t * L;
   const mat = track.materials.structure;
+  const night = nuit89 ? new Nuit89(track, ville, k, G, sAt, input.corridor) : null;
+  night?.reserve();
+  const lampFeet: Array<readonly [number, number]> = [];
 
   // =====================================================================================
   // Monuments (terrains réservés avant les rangées)
@@ -85,7 +97,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const glass = new MonumentKit();
   const [rx, rz] = BERLIN.reichstag;
   const rm = placeY(rx, G, rz, -PI / 2); // portique vers la Platz der Republik
-  reichstag(mk, rm, glass);
+  reichstag(mk, rm, glass, !nuit89);
   ville.clad(rm, 50, 34, 0, 15, 'reich', 10);
   for (const a of [-25, 25]) for (const b of [-17, 17]) {
     const t = new THREE.Matrix4().makeTranslation(a, 0, b).premultiply(rm);
@@ -117,21 +129,24 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     v.set(x, 0, z).applyMatrix4(pm);
     return [v.x, v.z];
   };
-  ville.tower(...pAt(-20, 0), 11.4, 62.2, 0.5, 'verre');
-  k.box(...at3(pAt(-20, 0), 62.2), 9, 3.4, 9, 0xe6eef0, 0.5);
-  ville.tower(...pAt(4, -8), 10.4, 47.8, 0.15, 'klinker');
-  ville.tower(...pAt(4, -8), 7.4, 62.2, 0.15, 'klinker');
-  k.cone(...at3(pAt(4, -8), 62.2), 6.6, 7, BER.verdigris, undefined, true, 0.15 + PI / 4);
-  ville.tower(...pAt(24, 10), 9.2, 47.8, 0.15, 'bunt', 8);
-  forumRoof(mk, pm);
-  ville.reserveDisk(...pAt(10, 24), 15.5);
-  trafficTower(mk, ville.frame(input.s.potsdam[0] + 18, W + 4));
-  ville.reserveDisk(...ville.at(input.s.potsdam[0] + 18, W + 4), 2);
+  // 1989 : la place est un grand terrain vide
+  if (!nuit89) {
+    ville.tower(...pAt(-20, 0), 11.4, 62.2, 0.5, 'verre');
+    k.box(...at3(pAt(-20, 0), 62.2), 9, 3.4, 9, 0xe6eef0, 0.5);
+    ville.tower(...pAt(4, -8), 10.4, 47.8, 0.15, 'klinker');
+    ville.tower(...pAt(4, -8), 7.4, 62.2, 0.15, 'klinker');
+    k.cone(...at3(pAt(4, -8), 62.2), 6.6, 7, BER.verdigris, undefined, true, 0.15 + PI / 4);
+    ville.tower(...pAt(24, 10), 9.2, 47.8, 0.15, 'bunt', 8);
+    forumRoof(mk, pm);
+    ville.reserveDisk(...pAt(10, 24), 15.5);
+    trafficTower(mk, ville.frame(input.s.potsdam[0] + 18, W + 4));
+    ville.reserveDisk(...ville.at(input.s.potsdam[0] + 18, W + 4), 2);
+  }
 
   deckUnder(mk, spline, waterY, ...input.s.bridge, BER.stone, BER.stoneShade, true);
   oberbaumViaduct(mk, W);
   deckUnder(mk, spline, waterY, ...input.s.oberbaum, BER.brickDark, BER.brick, false);
-  eastSideGallery(mk, W);
+  if (!nuit89) eastSideGallery(mk, W);
   for (const s of [-1, 1]) ville.reserve(rect(BERLIN.oberbaum.x + s * 19 - 3.8, 96, BERLIN.oberbaum.x + s * 19 + 3.8, 104));
 
   const kiezGap = KIEZ_FRONT.gap;
@@ -141,6 +156,8 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   // Rangées
   // =====================================================================================
   const mix = (a: TownStyle, more: ReadonlyArray<string>): TownStyle => ({ ...a, facades: [...a.facades, ...more] });
+  /** Verre et béton blanc ; en 1989, des immeubles anciens. */
+  const modern = nuit89 ? KIEZ : GLAS;
   // --- Unter den Linden et Pariser Platz, des deux côtés, jusqu'au virage du Reichstag
   for (const side of [-1, 1] as const) {
     ville.row({ s0: sAt(205, 0), s1: sAt(62, 0), side, setback: 11, depth: 14, style: mix(KIEZ, ['altCafe', 'altBuch']), terrace: true, ends: ['freskeLinde', 'werbungKaffee'] });
@@ -150,20 +167,20 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   ville.row({ s0: 0, s1: sAt(-134, -34), side: -1, setback: 9, depth: 14, style: LINDEN, ends: ['linden2', 'wandPutz'] });
 
   // --- Quartier du gouvernement : verre et béton blanc autour de la pelouse
-  ville.street([-29, -131], [-29, -27], 15, [1, 0], { style: GLAS });
-  ville.street([-116, -131], [-29, -131], 15, [0, -1], { style: GLAS });
-  ville.row({ s0: sAt(-135, -96), s1: sAt(-262, -170), side: 1, setback: 7, depth: 15, style: GLAS });
+  ville.street([-29, -131], [-29, -27], 15, [1, 0], { style: modern });
+  ville.street([-116, -131], [-29, -131], 15, [0, -1], { style: modern });
+  ville.row({ s0: sAt(-135, -96), s1: sAt(-262, -170), side: 1, setback: 7, depth: 15, style: modern });
 
   // --- Tiergarten : la ville referme l'horizon derrière la forêt
   ville.street([-430, -233], [-204, -233], 14, [0, -1], { style: KIEZ, relief: false });
   ville.street([-431, -246], [-431, -16], 14, [-1, 0], { style: KIEZ, relief: false });
 
   // --- Potsdamer Platz
-  ville.row({ s0: sAt(-332, -34), s1: sAt(-292, 158), side: 1, setback: 6, depth: 14, style: GLAS });
+  ville.row({ s0: sAt(-332, -34), s1: sAt(-292, 158), side: 1, setback: 6, depth: 14, style: modern });
   ville.row({ s0: sAt(-326, -8), s1: sAt(-322, 33), side: -1, setback: 6, depth: 11, style: KIEZ, terrace: true, ends: ['wandPutz', 'freskeWurst'] });
   ville.street([-264, 33], [-210, 33], 13, [0, -1], { style: mix(KIEZ, []), ends: ['werbungSenf', 'wandZiegel'] });
-  ville.street([-208, 20], [-208, 122], 13, [1, 0], { style: GLAS });
-  ville.street([-264, 109], [-210, 109], 13, [0, 1], { style: GLAS });
+  ville.street([-208, 20], [-208, 122], 13, [1, 0], { style: modern });
+  ville.street([-264, 109], [-210, 109], 13, [0, 1], { style: modern });
   ville.street([-264, 123], [-264, 166], 12, [1, 0], { style: KIEZ, ends: ['wandZiegel', 'freskeReiher'] });
   ville.street([-264, -13], [-160, -13], 13, [0, 1], { style: KIEZ, relief: false });
 
@@ -238,7 +255,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     ville.reserveDisk(x, z, r);
   };
   const COATS: ReadonlyArray<readonly [number, number]> = [[0x2f8fd0, 0xffd23f], [0xe8486a, 0xffffff], [0x3fae6a, 0xf6cf3a], [0xf2a02c, 0x2f6f9e], [0x8a5fc0, 0x7ce0d0], [0xf6f2e6, 0xe2303a], [0x2fb0a8, 0xf08ab0], [0xf6cf3a, 0x24523f]];
-  const bear = (m: THREE.Matrix4): void => paintedBear(k, m, ...COATS[bears++ % COATS.length]);
+  const bear = (m: THREE.Matrix4): void => nuit89 ? tub(k, m, 0, 0, COATS[bears++ % COATS.length][0]) : paintedBear(k, m, ...COATS[bears++ % COATS.length]);
   const wurst = (m: THREE.Matrix4): void => wurstStand(k, skin, m);
   const BIKES = [0x2b6fb0, 0xd22f27, 0x2f9a5a, 0xf2f0ea, 0xf2c200, 0xe8588a, 0x2fa39a];
   /** `n` vélos garés côte à côte, perpendiculaires à la rue. */
@@ -251,6 +268,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
         const [x, z] = ville.at(s, g * lat);
         if (!ville.clear(x, z, 0.8)) continue;
         gasLamp(k, ville.frame(s, g * lat));
+        lampFeet.push([x, z]);
         ville.reserveDisk(x, z, 0.5);
         lamps++;
       }
@@ -266,10 +284,11 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const bridgeGap = (s: number): boolean => s > input.s.bridge[0] - 4 && s < input.s.bridge[1] + 4;
   for (let s = sAt(202, 0); s < sAt(4, 0); s += 9) if (!bridgeGap(s)) for (const g of [-1, 1]) for (const lat of [3.6, 8.2]) ville.tree(...ville.at(s, g * (W + lat)), 0.86 + rand() * 0.1, 2.6);
   lampLine(sAt(198, 0) + 4.5, sAt(8, 0), 18, W + 1.7);
+  if (nuit89) lampLine(sAt(118, 0) + 4.5, sAt(8, 0), 18, W + 4.6, [-1]);
   furnish(sAt(196, 0) + 2, sAt(12, 0), 13.5, W + 5.8);
   stand(sAt(120, 0), -(W + 6), 3.6, wurst);
   stand(sAt(56, 0), W + 6, 2, (m) => cart(k, skin, m, 'brezeln', 0x2f6fb0));
-  stand(sAt(84, 0), -(W + 6), 2, (m) => cart(k, skin, m, 'eis', 0xe8588a));
+  if (!nuit89) stand(sAt(84, 0), -(W + 6), 2, (m) => cart(k, skin, m, 'eis', 0xe8588a));
   stand(sAt(36, 0), W + 5.5, 1.4, bear);
   stand(sAt(20, 0), -(W + 5.5), 1.4, bear);
   stand(sAt(96, 0), W + 5.5, 1.4, bear);
@@ -308,7 +327,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   ville.path([[-216, -40], [-216, -140]], 1.8);
   ville.path([[-280, -90], [-160, -90]], 1.8);
   stand(sAt(-226, -170), W + 7, 3.6, wurst);
-  stand(sAt(-262, -170), W + 6, 2, (m) => cart(k, skin, m, 'eis', 0x2fa39a));
+  if (!nuit89) stand(sAt(-262, -170), W + 6, 2, (m) => cart(k, skin, m, 'eis', 0x2fa39a));
   stand(sAt(-282, -170), -(W + 5), 1.4, bear);
   lampLine(sAt(-135, -84), sAt(-326, -4), 24, W + 1.7);
   furnish(sAt(-222, -170), sAt(-300, -168), 14, W + 3);
@@ -336,7 +355,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   shelter(k, skin, ville.put(railX + 3.6, 58, -PI / 2));
   ville.reserve(rect(railX + 2.4, 55.6, railX + 5, 60.4));
   const tramKit = new StreetKit(new DirectBatch());
-  tram(tramKit);
+  (nuit89 ? oldTram : tram)(tramKit);
   const tramMesh = new THREE.Mesh(tramKit.build(), mat);
   tramMesh.name = 'berlinTram';
   tramMesh.castShadow = true;
@@ -362,7 +381,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     }
   const hx = BERLIN.checkpointHut[0];
   const hz = cor.z - cor.half - 3.2;
-  checkpointHut(mk, placeY(hx, -0.06, hz, 0));
+  checkpointHut(mk, placeY(hx, -0.06, hz, 0), !nuit89);
   ville.reserve(rect(hx - 3.6, hz - 2, hx + 3, cor.z + cor.half + 1));
   ville.reserve(rect(cor.x0, cor.z - cor.half - 0.8, cor.x1, cor.z + cor.half + 0.8));
   {
@@ -404,7 +423,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   stand(sAt(178, 200), W + 4.2, 1.2, (m) => litfass(k, m, 4));
   stand(sAt(108, 200), W + 4.6, 3.4, wurst);
   stand(sAt(142, 200), W + 4, 1.4, bear);
-  stand(sAt(204, 200), W + 4, 2, (m) => cart(k, skin, m, 'eis', 0xf08a3a));
+  if (!nuit89) stand(sAt(204, 200), W + 4, 2, (m) => cart(k, skin, m, 'eis', 0xf08a3a));
   for (const x of [50, 88, 158, 214]) rack(sAt(x, 200), W + 4, 6);
   for (const x of [46, 100, 168, 226]) ville.garland(sAt(x, 200), x === 100 || x === 226 ? 'lampions' : 'fanions', W + 9);
   {
@@ -412,10 +431,12 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
     ville.path([[(g0 + g1) / 2, kz - 0.5], [(g0 + g1) / 2, kz + 13]], (g1 - g0) / 2 - 0.2, SOL.gravier);
     ville.path([[(g0 + g1) / 2, kz + 13], [(g0 + g1) / 2, kz + 24]], (g1 - g0) / 2 - 0.2, SOL.pave);
     const m = ville.put((g0 + g1) / 2, kz, PI);
-    for (let i = 0; i < 6; i++) beerTable(k, m, -5 + (i % 3) * 5, -3.2 - Math.floor(i / 3) * 4.4, i % 2 ? [0xe2574a, 0xf6cf3a, 0x2f9a8a][i >> 1] : null);
-    for (const x of [-7.4, 7.4]) ledge(k, m, x - 0.12, x + 0.12, 0, 4.6, -0.12, 0.12, 0x24523f);
-    ledge(k, m, -7.6, 7.6, 4.5, 6.1, -0.1, 0.1, 0x24523f, true);
-    skin.panel(m, -3, 3, 4.55, 6.05, 0.13, 'biergarten');
+    if (!nuit89) {
+      for (let i = 0; i < 6; i++) beerTable(k, m, -5 + (i % 3) * 5, -3.2 - Math.floor(i / 3) * 4.4, i % 2 ? [0xe2574a, 0xf6cf3a, 0x2f9a8a][i >> 1] : null);
+      for (const x of [-7.4, 7.4]) ledge(k, m, x - 0.12, x + 0.12, 0, 4.6, -0.12, 0.12, 0x24523f);
+      ledge(k, m, -7.6, 7.6, 4.5, 6.1, -0.1, 0.1, 0x24523f, true);
+      skin.panel(m, -3, 3, 4.55, 6.05, 0.13, 'biergarten');
+    }
     for (const [i, c] of [0x2b6fb0, 0xf2c200, 0x8a5a36, 0x6b7078].entries()) {
       k.box(g0 + 2 + i * 1.4, G, kz + 22, 1.1, 1.2, 1.1, 0x4f555c);
       k.box(g0 + 2 + i * 1.4, G + 1.2, kz + 22, 1.2, 0.16, 1.2, c);
@@ -453,20 +474,22 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   place(236, 21, -2.6, 1.4, bear);
   place(274 - 3, 58, -1.8, 1.4, bear);
   place(258, 58, 2.9, 3.6, wurst);
-  tram(k, ville.put(212, 17.2, PI / 2));
+  (nuit89 ? oldTram : tram)(k, ville.put(212, 17.2, PI / 2));
   ville.reserve(rect(200.5, 15.6, 223.5, 18.8));
-  // plage au bord de l'eau
-  for (const [i, [x, z]] of ([[182, 20], [185, 25], [189, 21], [190, 29], [193.5, 26], [186, 30]] as const).entries()) {
-    deckchair(k, ville.put(x, z, -1.9 + i * 0.12), [0xe2303a, 0x3a7fc4, 0xf6cf3a, 0x2fa39a][i % 4]);
-    if (i % 2 === 0) {
-      k.prim('cone4', x + 1.4, 2.4, z, 1.7, 0.7, 1.7, [0xf08a3a, 0x2fa39a, 0xe8588a][i / 2], PI / 4);
-      k.box(x + 1.4, G, z, 0.08, 2.3, 0.08, BER.white);
+  // plage au bord de l'eau (l'été, et depuis les années 2000)
+  if (!nuit89) {
+    for (const [i, [x, z]] of ([[182, 20], [185, 25], [189, 21], [190, 29], [193.5, 26], [186, 30]] as const).entries()) {
+      deckchair(k, ville.put(x, z, -1.9 + i * 0.12), [0xe2303a, 0x3a7fc4, 0xf6cf3a, 0x2fa39a][i % 4]);
+      if (i % 2 === 0) {
+        k.prim('cone4', x + 1.4, 2.4, z, 1.7, 0.7, 1.7, [0xf08a3a, 0x2fa39a, 0xe8588a][i / 2], PI / 4);
+        k.box(x + 1.4, G, z, 0.08, 2.3, 0.08, BER.white);
+      }
     }
+    k.box(195, G, 19, 3, 2.6, 3, 0xd99a4a);
+    k.prim('cone4', 195, 3.3, 19, 3, 1.4, 3, 0xe8c878, PI / 4);
+    skin.panel(ville.put(193.4, 19, -PI / 2), -1.4, 1.4, 1.7, 2.4, 0, 'strand');
+    ville.reserve(rect(193.2, 17.2, 196.8, 20.8));
   }
-  k.box(195, G, 19, 3, 2.6, 3, 0xd99a4a);
-  k.prim('cone4', 195, 3.3, 19, 3, 1.4, 3, 0xe8c878, PI / 4);
-  skin.panel(ville.put(193.4, 19, -PI / 2), -1.4, 1.4, 1.7, 2.4, 0, 'strand');
-  ville.reserve(rect(193.2, 17.2, 196.8, 20.8));
   lampLine(sAt(290, 70), sAt(206, 0), 19, W + 1.7);
   lampLine(sAt(262, 199), sAt(290, 122), 19, W + 1.7);
   furnish(sAt(289, 40), sAt(206, 0), 11, W + 2.6);
@@ -523,6 +546,7 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   // =====================================================================================
   // Assemblage
   // =====================================================================================
+  night?.build(lampFeet);
   ville.buildGround(waterY);
   const town = ville.blocks.build('berlinTown');
   skin.mergeInto(town);
@@ -530,6 +554,15 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   town.castShadow = true;
   town.receiveShadow = true;
   track.decor.add(town);
+  let nightInfo: Nuit89Info | null = null;
+  if (night) {
+    const lit = new THREE.Mesh(mk.build(), berlinMaterial());
+    lit.name = 'berlin:nuit89:monuments';
+    lit.castShadow = true;
+    track.decor.add(lit);
+    nightInfo = night.finish(town, lit);
+    for (const part of splitIntoSectors(lit, 260)) compactMesh(part);
+  }
   splitIntoSectors(town, 400);
 
   const propsGeo = k.build();
@@ -548,13 +581,13 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   const dome = new THREE.Mesh(glass.build(), berlinMaterial({ transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, emissive: 0x9fc4cf, emissiveIntensity: 0.25 }));
   dome.name = 'berlinReichstagGlass';
   dome.renderOrder = 7;
-  track.decor.add(dome);
+  if (!nuit89) track.decor.add(dome);
 
   // Rame U-Bahn jaune (2 voitures), sur la voie est du viaduc, cap nord-sud
   const trainKit = new MonumentKit();
   for (const z of [-8.3, 8.3]) {
     trainKit.box(0, 0.4, z, 2.6, 2.7, 16, BER.yellow);
-    trainKit.box(0, 1.55, z, 2.64, 0.9, 14.6, 0x30363d); // bandeau de fenêtres
+    trainKit.box(0, 1.55, z, 2.64, 0.9, 14.6, nuit89 ? 0xffdc94 : 0x30363d); // bandeau de fenêtres
     trainKit.box(0, 3.1, z, 2.3, 0.15, 15.4, 0xd8d8d8);
     for (const d of [-5.5, 5.5]) trainKit.box(0, 0, z + d, 2.0, 0.5, 2.4, 0x2b2b2b); // bogies
   }
@@ -575,11 +608,14 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   track.decor.add(resto);
 
   const tint = new THREE.Color();
+  // la nuit, les tilleuls d'automne prennent la lumière des lanternes
+  const leaves = nuit89 ? berlinMaterial() : mat;
+  if (nuit89) glowOwn(leaves as THREE.MeshToonMaterial, 'arbres', [0.46, 0.38, 0.3]);
   track.decor.add(
     makeInstanced(
       'berlinTrees',
-      treeRound({ trunk: 0x6a4f38, light: 0x92c452, mid: 0x74ae45, dark: 0x558c3a }),
-      mat,
+      treeRound(nuit89 ? { trunk: 0x6a4f38, light: 0xffc45a, mid: 0xe8963e, dark: 0xb8703a } : { trunk: 0x6a4f38, light: 0x92c452, mid: 0x74ae45, dark: 0x558c3a }),
+      leaves,
       ville.trees.map((t) => ({ x: t.x, y: G, z: t.z, rotY: rand() * PI * 2, sx: t.s, sy: t.s * (0.95 + rand() * 0.25), sz: t.s, color: tint.setScalar(0.88 + rand() * 0.12).getHex() })),
       true,
     ),
@@ -587,7 +623,8 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
 
   let people = 0;
   const zones: ReadonlyArray<readonly [CrowdZone, number, number, number]> = [['linden', 50, 0, 240], ['park', -200, -110, 240], ['potsdam', -270, 80, 200], ['checkpoint', -130, 215, 210], ['kiez', 130, 205, 220], ['alex', 240, 60, 210]];
-  for (const [zone, x, z, far] of zones) {
+  if (nightInfo) people = nightInfo.people;
+  else for (const [zone, x, z, far] of zones) {
     const crowd = ville.crowds[zone];
     people += crowd.count;
     const c = crowd.build(`passants:${zone}`);
@@ -596,8 +633,9 @@ export function buildBerlinDecor(input: BerlinDecorInput): BerlinDecor {
   }
   const horizon = ville.skyline();
   if (horizon) track.decor.add(horizon);
+  if (horizon && nuit89) (horizon.material as THREE.MeshBasicMaterial).color.setHex(0x3a4274);
 
-  return { train, tram: tramMesh, dome, resto, trainPath, ville, stats: { houses: ville.maisons.length, blocks, trees: ville.trees.length, lamps, bears, people } };
+  return { train, tram: tramMesh, dome, resto, trainPath, ville, night: nightInfo, stats: { houses: ville.maisons.length, blocks, trees: ville.trees.length, lamps, bears, people } };
 }
 
 const at3 = ([x, z]: readonly [number, number], y: number): [number, number, number] => [x, y, z];

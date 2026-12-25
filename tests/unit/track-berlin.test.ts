@@ -62,7 +62,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number; 
 
 describe('circuit de Berlin — Spree Express', () => {
   it('meta conforme et circuit inscrit au registre', () => {
-    expect(meta).toEqual({ id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4' });
+    expect(meta).toEqual({ id: 'berlin', name: 'Spree Express', city: 'Berlin', country: 'DE', milestone: 'M4', variants: ['nuit89'] });
     const entry = getTrackEntry('berlin');
     expect(entry?.create).toBeTruthy();
   });
