@@ -40,13 +40,23 @@ test('fusée, étoile, cage de la Valise de l’invité, puis Révolution, vues 
     await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 1 }));
     const over = ([i, f]: (string | number)[]): boolean => !((window.__game!.race.racers[i as number].kart as unknown as K)[f] > 0);
     await Promise.all([host.waitForFunction(over, [onHost, field], { timeout: 20_000 }), guest.waitForFunction(over, [onGuest, field], { timeout: 20_000 })]);
-    await guest.waitForTimeout(700);
+    // Comparés à l'arrêt : en roulant, deux mesures à 0,2 s d'écart donnent déjà 8 m sur une machine chargée.
+    await guest.evaluate(() => window.__game!.setVirtualInput({ throttle: 0 }));
+    const still = (i: number): boolean => window.__game!.race.racers[i].kart.velocity.length() < 0.3;
+    await Promise.all([host.waitForFunction(still, onHost, { timeout: 20_000 }), guest.waitForFunction(still, onGuest, { timeout: 20_000 })]);
+    // Un bot peut encore les bousculer : l'écart doit se refermer, sans quoi les deux écrans divergent pour de bon.
     const pos = (p: Page, i: number): Promise<number[]> => p.evaluate((n) => window.__game!.race.racers[n].kart.position.toArray(), i);
-    const [a, b] = await Promise.all([pos(host, onHost), pos(guest, onGuest)]);
-    expect(Math.hypot(a[0] - b[0], a[2] - b[2]), `${kind} : même endroit chez l'hôte et l'invité`).toBeLessThan(8);
+    const gap = async (): Promise<number> => {
+      const [a, b] = await Promise.all([pos(host, onHost), pos(guest, onGuest)]);
+      return Math.hypot(a[0] - b[0], a[2] - b[2]);
+    };
+    await expect.poll(gap, { message: `${kind} : même endroit chez l'hôte et l'invité`, timeout: 5_000 }).toBeLessThan(0.6);
   }
   // Révolution lancée par l'hôte : l'invité, visé, voit l'annonce puis la cage ; l'hôte la voit aussi.
   await host.waitForFunction((i) => window.__game!.race.racers[i].kart.cageGuard === 0, onHost, { timeout: 10_000 }); // protection de sortie finie
+  // Messages brefs : guettés à chaque image, avant même de lancer l'objet.
+  const cage = (text: string): Promise<unknown> => guest.waitForFunction((t) => document.querySelector('.hud-cage')?.textContent?.includes(t), text, { polling: 'raf', timeout: 15_000 });
+  const seen = Promise.all([cage('Révolution ! 3 s en cage'), cage('En cage ! Sortie dans'), host.waitForFunction((i) => window.__game!.race.racers[i].kart.cageTime > 0, onHost, { polling: 'raf', timeout: 15_000 })]);
   await host.evaluate((i) => {
     const race = window.__game!.race;
     const items = race.items as unknown as { suitcase: { fx: { cooldown: number }[] }; revolution: { targets(i: number): number }; useItem(r: unknown): void };
@@ -63,9 +73,7 @@ test('fusée, étoile, cage de la Valise de l’invité, puis Révolution, vues 
     by.item = 'revolution' as never;
     items.useItem(by);
   }, onHost);
-  await expect(guest.locator('.hud-cage').first()).toContainText('Révolution ! 3 s en cage', { timeout: 5_000 });
-  await expect(guest.locator('.hud-cage').first()).toContainText('En cage ! Sortie dans', { timeout: 5_000 });
-  expect(await host.evaluate((i) => window.__game!.race.racers[i].kart.cageTime, onHost)).toBeGreaterThan(0);
+  await seen;
   await expect(guest.locator('.hud-cage').first()).toBeHidden({ timeout: 10_000 });
   expect(errors).toEqual([]);
 });
