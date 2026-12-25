@@ -1,12 +1,12 @@
 /**
  * Paris — « La douane du canal » (DESIGN §7.6.1) : péage des quais, entre la Tour Eiffel et le pont-tunnel. Portique à deux
- * voies (payante à gauche, passage libre étroit à droite), guérite, petite écluse et douanier inventé à pistolet à eau.
+ * voies (payante à gauche ; à droite, passage libre : ouverture étroite entre un fût et une barrière baissée, puis un fût en travers), guérite, petite écluse et douanier inventé à pistolet à eau.
  * Règle du jeu : `src/coins/Toll.ts`. Absent de la variante « jour de grève » (le cortège tient la rue).
  * Repère local : origine au milieu de la chaussée sous le portique, x = sens de la course, y = haut, z = droite.
  */
 import * as THREE from 'three';
 import type { TrackToll } from '../../../core/types';
-import { TOLL_DRUM_RADIUS } from '../../../physics/tuning';
+import { TOLL_BAR_RADIUS, TOLL_BAR_SLANT, TOLL_BLOCK_AFTER, TOLL_BLOCK_OFFSET, TOLL_DRUM_RADIUS, TOLL_GATE_WIDTH } from '../../../physics/tuning';
 import { TOLL_PAID } from '../../../coins/Toll';
 import { GeometryBatch, type BuiltTrack } from '../../TrackBuilder';
 import type { AtlasCell } from '../common/facadeAtlas';
@@ -18,7 +18,7 @@ export const DOUANE = {
   at: 138,
   /** Latéral (m) de la limite entre les deux voies, et milieu du passage libre. */
   split: 4.8,
-  free: 7.6,
+  free: 4.8 + TOLL_DRUM_RADIUS + TOLL_GATE_WIDTH / 2,
   /** Ligne des bots sur la voie payante. */
   pay: 0.5,
   /** Fût avant le portique, douanier et guérite après (m) : on le voit agir en face de soi. */
@@ -86,9 +86,9 @@ export function addDouaneDecor(kit: ParisKit, props: GeometryBatch, decal: Geome
   for (let i = 0; i < n; i++) kit.put(props, f, box, 0, 7.75, -post + ((i + 0.5) * 2 * post) / n, 0.5, 0.45, (2 * post) / n, i % 2 ? BLUE : PARIS.white);
   const pay = (D.split - road) / 2;
   signs.push({ cell: 'douane', w: 13.4, h: 2.5, at: at(f, -0.35, SIGN_Y, pay, -Math.PI / 2) });
-  signs.push({ cell: 'libre', w: 5, h: 2.5, at: at(f, -0.35, SIGN_Y, D.free, -Math.PI / 2) });
+  signs.push({ cell: 'libre', w: 5, h: 2.5, at: at(f, -0.35, SIGN_Y, D.free + 0.5, -Math.PI / 2) });
   kit.put(props, f, box, -0.1, SIGN_Y, pay, 0.3, 2.7, 13.6, NAVY);
-  kit.put(props, f, box, -0.1, SIGN_Y, D.free, 0.3, 2.7, 5.2, NAVY);
+  kit.put(props, f, box, -0.1, SIGN_Y, D.free + 0.5, 0.3, 2.7, 5.2, NAVY);
 
   // guérite, marchepied et barrière levée
   const g = at(f, D.officerX + 3.4, 0, D.officerLat - 2.3);
@@ -212,15 +212,27 @@ export function installDouane(track: BuiltTrack & { movingObstacles: { position:
   const restYaw = Math.atan2(rest.x, rest.z);
   officer.rotation.y = restYaw;
 
-  const drumB = new GeometryBatch();
-  const drumPos = local(D.drumX, 0, D.split);
-  const dm = new THREE.Matrix4();
+  // Obstacles du passage libre, un seul maillage : fût de séparation, barrière baissée jusqu'au mur, fût en travers de la sortie.
+  const blocks = new GeometryBatch();
+  const solid: { position: THREE.Vector3; radius: number }[] = [];
   const R = TOLL_DRUM_RADIUS;
-  kit.put(drumB, dm, kit.cyl, 0, 0.8, 0, R, 1.6, R, 0xff7a1a);
-  kit.put(drumB, dm, kit.cyl, 0, 0.95, 0, R * 1.04, 0.45, R * 1.04, PARIS.white);
-  kit.put(drumB, dm, kit.box, 0, 1.8, 0, 0.3, 0.4, 0.3, 0xffc93c);
-  const drum = mesh(drumB.build(), 'douane:fut');
-  drum.position.copy(drumPos);
+  for (const [x, z] of [[D.drumX, D.split], [TOLL_BLOCK_AFTER, D.free + TOLL_BLOCK_OFFSET]] as const) {
+    kit.put(blocks, f, kit.cyl, x, 0.8, z, R, 1.6, R, 0xff7a1a);
+    kit.put(blocks, f, kit.cyl, x, 0.95, z, R * 1.04, 0.45, R * 1.04, PARIS.white);
+    kit.put(blocks, f, kit.box, x, 1.8, z, 0.3, 0.4, 0.3, 0xffc93c);
+    solid.push({ position: local(x, 0, z), radius: R });
+  }
+  const tip = D.split + R + TOLL_GATE_WIDTH;
+  const bar = track.wallHalfWidth - tip;
+  kit.put(blocks, f, kit.box, D.drumX, 0.6, tip + 0.3, 0.5, 1.2, 0.5, BLUE);
+  const stripes = 6;
+  for (let k = 0; k < stripes; k++) {
+    const u = ((k + 0.5) * bar) / stripes;
+    kit.put(blocks, f, kit.box, D.drumX - u * TOLL_BAR_SLANT, 1.3, tip + u, 0.4, 0.45, (bar / stripes) * Math.hypot(1, TOLL_BAR_SLANT), k % 2 ? PARIS.white : PARIS.red, -Math.atan(TOLL_BAR_SLANT));
+  }
+  for (let z = tip + TOLL_BAR_RADIUS; z < track.wallHalfWidth; z += (TOLL_BAR_RADIUS * 1.6) / Math.hypot(1, TOLL_BAR_SLANT)) solid.push({ position: local(D.drumX - (z - tip) * TOLL_BAR_SLANT, 0, z), radius: TOLL_BAR_RADIUS });
+  const drum = mesh(blocks.build(), 'douane:fut');
+  const groundY = solid.map((o) => o.position.y);
   kit.dispose();
 
   const thanks = buildSigns([{ cell: 'merci', w: 3.4, h: 1.7, at: new THREE.Matrix4() }]);
@@ -238,8 +250,7 @@ export function installDouane(track: BuiltTrack & { movingObstacles: { position:
   jet.visible = false;
   track.decor.add(jet);
 
-  const drumObs = { position: drumPos.clone(), radius: TOLL_DRUM_RADIUS };
-  track.movingObstacles.push(drumObs, { position: local(D.officerX + 1.6, 0, D.officerLat - 1.2), radius: 2 });
+  track.movingObstacles.push(...solid, { position: local(D.officerX + 1.6, 0, D.officerLat - 1.2), radius: 2 });
 
   // ── Animation ──
   let left = 0;
@@ -301,6 +312,6 @@ export function installDouane(track: BuiltTrack & { movingObstacles: { position:
     left = 0;
     // sans péage actif, rien de solide sur la chaussée
     drum.visible = on;
-    drumObs.position.y = drumPos.y - (on ? 0 : 1000);
+    for (let i = 0; i < solid.length; i++) solid[i].position.y = groundY[i] - (on ? 0 : 1000);
   };
 }

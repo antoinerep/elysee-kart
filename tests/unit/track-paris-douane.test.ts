@@ -64,6 +64,7 @@ describe('péage de Paris', () => {
     expect(track.roadHalfWidth - to).toBeLessThan((to - from) / 2);
     expect(free - T.KART_RADIUS).toBeGreaterThan(to + T.TOLL_DRUM_RADIUS);
     expect(free + T.KART_RADIUS).toBeLessThan(track.roadHalfWidth);
+    expect(T.TOLL_GATE_WIDTH).toBeGreaterThan(2 * T.KART_COLLISION_RADIUS + 0.8);
     expect(createParisTrack({ variant: 'strike' }).toll).toBeUndefined();
   });
 
@@ -97,16 +98,40 @@ describe('péage de Paris', () => {
     }
   });
 
-  it('passage libre : ni pièce ni douche', () => {
-    for (const n of [0, 2]) {
+  it('passage libre : ni pièce ni douche, mais l’ouverture est étroite et un fût barre la sortie', () => {
+    const { free } = track.toll!;
+    /** Conduite vers l'écart `lat`, puis `out` une fois l'ouverture passée. */
+    const drive = (lat: number, out?: number): ReturnType<typeof run> & { dist: number; bumps: number; coins: number } => {
       const r = race(track);
-      coins(r, n);
-      place(r, track.toll!.free);
-      const o = run(r, 0.6);
-      expect(o.tolls).toEqual([]);
-      expect(r.coins.counts[0]).toBe(n);
-      expect(o.min).toBeGreaterThan(20);
+      coins(r, 2);
+      place(r, lat, 25);
+      const s0 = track.toll!.t * track.length - 25;
+      let min = Infinity;
+      const tolls: number[] = [];
+      for (let i = 0; i < 2.5 / T.FIXED_DT; i++) {
+        const past = (r.karts[0].trackT - track.toll!.t) * track.length;
+        const k = r.karts[0];
+        const pr = track.project(k.position);
+        const side = k.velocity.x * -pr.tangent.z + k.velocity.z * pr.tangent.x;
+        const goal = past > -5 && out !== undefined ? out : lat;
+        r.step(T.FIXED_DT, gi({ throttle: 1, steer: out === undefined ? 0 : Math.max(-1, Math.min(1, 0.6 * (goal - pr.lateral) - 0.25 * side)) }));
+        r.drainEvents((e) => void (e.type === 'toll' && tolls.push(e.count!)));
+        min = Math.min(min, r.karts[0].velocity.length());
+      }
+      return { tolls, events: [], min, stop: 0, dist: r.karts[0].trackT * track.length - s0, bumps: r.karts[0].bumpCount, coins: r.coins.counts[0] };
+    };
+    const straight = drive(free);
+    const wide = drive(12);
+    const swerve = [drive(free, 8.5), drive(free, 5)];
+    console.log(`passage libre, vitesse mini : ${[straight, wide, ...swerve].map((o) => `${o.min.toFixed(1)} m/s, ${o.bumps} choc, ${o.dist.toFixed(0)} m en 2,5 s`).join(' / ')}`);
+    for (const o of [straight, wide, ...swerve]) {
+      expect([o.tolls, o.coins]).toEqual([[], 2]);
+      expect(o.dist, 'jamais coincé').toBeGreaterThan(o === wide ? 15 : 30);
     }
+    expect(straight.bumps).toBeGreaterThan(0);
+    expect(wide.min).toBeLessThan(15);
+    expect(wide.bumps).toBeGreaterThan(0);
+    expect(swerve.some((o) => o.bumps === 0 && o.min > 20)).toBe(true);
   });
 
   it('bouclier consommé, étoile et protection après une chute : pas d’arrêt', () => {

@@ -714,6 +714,14 @@ export const TOLL_IMMUNITY_TIME = 8;
 export const TOLL_STEP_MAX = 3;
 /** Fût entre la voie payante et le passage libre : rayon (m). */
 export const TOLL_DRUM_RADIUS = 0.6;
+/** Passage libre : largeur (m) laissée entre le fût et la barrière baissée (un kart fait 1,8 m), rayon (m) de la barrière. */
+export const TOLL_GATE_WIDTH = 3.3;
+export const TOLL_BAR_RADIUS = 0.5;
+/** Biais de la barrière (m de recul par m vers le mur) : elle ramène vers l'ouverture au lieu d'arrêter net. */
+export const TOLL_BAR_SLANT = 1;
+/** Second fût, en travers de la sortie du passage libre : distance (m) après le portique et écart (m) au milieu de l'ouverture. */
+export const TOLL_BLOCK_AFTER = 9;
+export const TOLL_BLOCK_OFFSET = -0.5;
 
 /* ───────────────────────── Multijoueur en ligne (DESIGN §12.2, src/net) ───────────────────────── */
 /**
@@ -750,10 +758,11 @@ export const TOLL_DRUM_RADIUS = 0.6;
  * v31 : objet « Veste Retournée » (nouvel objet, camps modifiables en course : `ev.team`, message `camps`, camps des résultats).
  * v32 : péage « La douane du canal » de Paris (événement `toll`, fût entre les deux voies) ; un invité plus ancien s'arrêterait sans raison.
  * v33 : visuels des premiers pouvoirs chez l'invité (place de la barrière et de la terrasse dans l'événement `signature`) ; un invité plus ancien ne les verrait pas.
- * v34 : la partie survit au départ de l'hôte (élection d'un invité : `heir`, `heirOk`, `hostHere`, `over`, `bye`, `newHost` ; `e` et `slots` dans l'état du salon).
+ * v34 : barrière et second fût du passage libre de la douane ; un invité plus ancien passerait au travers.
+ * v35 : la partie survit au départ de l'hôte (élection d'un invité : `heir`, `heirOk`, `hostHere`, `over`, `bye`, `newHost` ; `e` et `slots` dans l'état du salon).
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 34;
+export const NET_PROTOCOL_VERSION = 35;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
