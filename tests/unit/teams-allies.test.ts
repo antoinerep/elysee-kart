@@ -87,6 +87,11 @@ const PLACES: Omit<Spec, 'team'>[] = [
   { side: 0, z: -5, v: 25 },
   { side: 0, z: -14, v: 28 },
 ];
+/**
+ * Places rejouées avec une protection : devant, à l'arrêt loin devant, à côté, derrière. Les 7 places sont toutes
+ * jouées sans protection ; le tri allié/adversaire se fait avant la protection, quelle que soit la distance.
+ */
+const GUARD_PLACES = [0, 2, 4, 5];
 /** Révolution : une cage, pas un coup (`hit`) ; ses cibles sont dans revolution.test.ts. */
 /** Ce qui ne vise personne, ou aide tout le monde (§17.4). Joly : ne coupe qu'un boost, et ici personne n'en a (cas à part plus bas). Le reste DOIT toucher un adversaire. */
 const HARMLESS = ['coalition', 'valise', 'revolution', 'coupEtat', 'bouclier', 'langueDeBois', 'philippe', 'attal', 'sarkozy', 'washington', 'lisnard', 'hamon', 'macron', 'pecresse', 'poutou', 'royal', 'merkel', 'melenchon', 'tondelier', 'joly', 'besancenot', 'laguiller', 'cope', 'hue', 'taubira', 'durif', 'jmlepen', 'degaulle', 'chirac', 'giscard', 'mitterrand'];
@@ -147,12 +152,13 @@ describe('5. chaque objet et chaque pouvoir', () => {
     it(`protection « ${p} » d’un allié : jamais consommée ni déclenchée`, () => {
       let blocked = 0;
       for (const what of EVERYTHING.filter((x) => !HARMLESS.includes(x))) {
-        PLACES.forEach((place, i) => {
-          const ally = run(what, place, 'gauche', p);
+        for (const i of GUARD_PLACES) {
+          const ally = run(what, PLACES[i], 'gauche', p);
           expect(ally.onTarget, `${what}, place ${i}`).toEqual([]);
           expect(ally.trace, `${what}, place ${i}`).toEqual(baseline(i, p));
-          blocked += run(what, place, 'droite', p).onTarget.filter((e) => e.type === 'shieldBlock').length;
-        });
+          // Un seul blocage suffit à montrer que la protection marche : inutile de relancer l'adversaire ensuite.
+          if (!blocked) blocked += run(what, PLACES[i], 'droite', p).onTarget.filter((e) => e.type === 'shieldBlock').length;
+        }
       }
       expect(blocked).toBeGreaterThan(0); // la même protection sert bien contre un adversaire
     }, 120_000);

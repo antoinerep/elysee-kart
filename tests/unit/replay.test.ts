@@ -67,9 +67,10 @@ describe('ReplayBuffer — tampon circulaire', () => {
       }
     };
     run(0, 100_000); // chauffe : la compilation JIT alloue elle-même sur le tas
-    // Plus petit écart sur 3 tours : ignore le bruit (JIT, GC, autres tâches du worker).
+    // Plus petit écart sur 8 tours : ignore le bruit (JIT, GC, autres tâches du worker). Une allocation à chaque image
+    // grossirait le tas à tous les tours ; 3 tours ne suffisaient pas toujours (3 Mo de bruit mesurés une fois).
     let best = Infinity;
-    for (let r = 0; r < 3; r++) {
+    for (let r = 0; r < 8; r++) {
       const a = heapUsed();
       run(10_000 + r * 10_000, 200_000);
       best = Math.min(best, heapUsed() - a);

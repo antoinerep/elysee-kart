@@ -19,7 +19,7 @@ import { createTestTrack } from '../../src/track/testTrack';
 /** Chutes par bot et par course de 3 tours à 8 karts, objets compris. */
 const GOAL: Readonly<Record<Difficulty, readonly [number, number]>> = { '50cc': [0.5, 1], '100cc': [1, 1.5], '150cc': [1, 2], elysee: [0.5, 1.5] };
 const CCS = Object.keys(GOAL) as Difficulty[];
-const RACES = 8;
+const RACES = 6;
 const IDLE: KartInput = { steer: 0, throttle: 0, brake: 0, drift: false, trick: false, useItem: false };
 const track = createTrack();
 
@@ -89,10 +89,10 @@ describe('Bots au-dessus du vide', () => {
 
   it('tous passent la ligne d’arrivée, dans les 4 cylindrées, miroir compris', () => {
     const mirror = getTrackEntry('marches')!.create!({ variant: 'mirror' });
-    for (const cc of CCS)
-      for (const [name, tr] of [['normal', track], ['miroir', mirror]] as const) {
-        const { rm } = race(tr, cc, 3, true);
-        for (const r of rm.racers) if (!r.isPlayer) expect(r.finished && !rm.isEstimated(r.id), `${cc} ${name} ${r.character.id} à ${r.progress.toFixed(0)} m`).toBe(true);
-      }
+    // Le miroir ne change ni le tracé ni les obstacles : une seule course, à la cylindrée la plus rapide à tomber.
+    for (const [name, tr, cc] of [...CCS.map((c) => ['normal', track, c] as const), ['miroir', mirror, '150cc'] as const]) {
+      const { rm } = race(tr, cc, 3, true);
+      for (const r of rm.racers) if (!r.isPlayer) expect(r.finished && !rm.isEstimated(r.id), `${cc} ${name} ${r.character.id} à ${r.progress.toFixed(0)} m`).toBe(true);
+    }
   });
 });

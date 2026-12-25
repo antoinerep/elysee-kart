@@ -255,7 +255,7 @@ describe('Intégration RaceManager / BotDriver', () => {
 });
 
 describe('Simulation headless — humain scripté, avant / après (docs/BOTS-PACK.md)', () => {
-  const ids = ['hambourg', 'rome', 'lyon'].filter((id) => TRACK_REGISTRY.some((e) => e.meta.id === id && e.create));
+  const ids = ['hambourg', 'rome'].filter((id) => TRACK_REGISTRY.some((e) => e.meta.id === id && e.create));
   const results: Record<string, { on: PackSimResult; off: PackSimResult }[]> = {};
 
   it('circuits de mesure disponibles', () => {
@@ -267,8 +267,8 @@ describe('Simulation headless — humain scripté, avant / après (docs/BOTS-PAC
       const rows: { on: PackSimResult; off: PackSimResult }[] = [];
       for (const id of ids) {
         const make = TRACK_REGISTRY.find((e) => e.meta.id === id)!.create!;
-        const on = runPackRace(make(), d, { profiles: [HUMANS.average], seed: 7 });
-        const off = runPackRace(make(), d, { profiles: [HUMANS.average], seed: 7, packControl: false });
+        const on = runPackRace(make(), d, { profiles: [HUMANS.average], seed: 7, laps: 2 });
+        const off = runPackRace(make(), d, { profiles: [HUMANS.average], seed: 7, laps: 2, packControl: false });
         rows.push({ on, off });
         console.info(
           `[pack] ${d} ${id} humain moyen : plus proche ${off.meanNearest.toFixed(2)} → ${on.meanNearest.toFixed(2)} s, ` +

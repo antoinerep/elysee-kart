@@ -57,7 +57,9 @@ const upload = (list: ReturnType<typeof freeable>): void => {
 };
 
 describe('copie du processeur jetée après l’envoi', () => {
-  const MAPS = TRACK_REGISTRY.filter((e) => e.create).flatMap((e) => trackVariants(e.meta).map((variant) => ({ id: `${e.meta.id}:${variant}`, create: e.create!, variant })));
+  // Le miroir est le même retournement pour toutes les villes : vérifié sur trois aux décors différents (textures, squelettes, eau).
+  const MIRRORED = ['hambourg', 'lille', 'repas'];
+  const MAPS = TRACK_REGISTRY.filter((e) => e.create).flatMap((e) => trackVariants(e.meta).filter((v) => v !== 'mirror' || MIRRORED.includes(e.meta.id)).map((variant) => ({ id: `${e.meta.id}:${variant}`, create: e.create!, variant })));
 
   it.each(MAPS)('$id : rien ne la relit, et une seconde construction la remplace', ({ create, variant }) => {
     vi.stubGlobal('document', fakeDocument());

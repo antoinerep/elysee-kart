@@ -249,7 +249,8 @@ describe('Coup d’État — déroulement', () => {
 });
 
 describe('Coup d’État — progression', () => {
-  it('sur tous les circuits : progressions permutées à 2 m près, aucun tour ni porte gagnés, personne ne tombe, tous finissent', () => {
+  it('sur tous les circuits : progressions permutées à 2 m près, aucun tour ni porte gagnés, personne ne tombe', () => {
+    const FINISH_ON = ['hambourg', 'repas', 'chambre'];
     let swaps = 0;
     for (const e of TRACK_REGISTRY) {
       if (!e.create || e.meta.id === 'marches' || e.meta.id === 'test') continue;
@@ -290,8 +291,12 @@ describe('Coup d’État — progression', () => {
         });
       }
       const falls = s.rm.karts.map((k) => k.fallCount);
-      s.step(400 - 40, () => void 0);
-      expect(s.rm.racers.every((r) => r.finished), e.meta.id).toBe(true);
+      // Finir la course après les échanges : sur trois circuits (route étroite, vide, figures). Que les bots bouclent
+      // chaque circuit est déjà vérifié par les courses complètes d'ai-bench.test.ts.
+      if (FINISH_ON.includes(e.meta.id)) {
+        for (let t = 0; t < 360 && !s.rm.racers.every((r) => r.finished); t += 5) s.step(5);
+        expect(s.rm.racers.every((r) => r.finished), e.meta.id).toBe(true);
+      }
       expect(falls.every((f) => f === 0), e.meta.id).toBe(true);
     }
     expect(swaps).toBeGreaterThan(30);

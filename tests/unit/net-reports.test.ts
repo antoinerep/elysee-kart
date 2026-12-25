@@ -1,7 +1,9 @@
 /** Bilans réseau envoyés avec l'accord du joueur : contenu exact, accord, limite par version, lecture stricte, archive. */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Scene } from 'three';
-import { minePow } from 'nostr-tools/nip13';
+// @ts-expect-error — pas de types Node dans le projet
+import { createHash } from 'node:crypto';
+import { getPow } from 'nostr-tools/nip13';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { RaceManager, type RaceOptions } from '../../src/core/RaceManager';
 import { CHARACTERS } from '../../src/data/characters';
@@ -41,7 +43,15 @@ const report = (h: Partial<ReportHead> = {}): NetReport => buildReport({ ...HEAD
 /** Signature et preuve de travail valables sur un contenu quelconque. */
 function forge(t: { kind: number; created_at: number; tags: string[][]; content: string }, bits = REPORT_POW): SignedEvent {
   const key = generateSecretKey();
-  const m = minePow({ ...t, tags: t.tags.map((x) => [...x]), pubkey: getPublicKey(key) }, bits, { keepCreatedAt: true });
+  // Même travail que `minePow`, avec le SHA-256 natif : une dizaine de fois plus rapide pour les nombreux faux bilans.
+  const m = { ...t, tags: t.tags.map((x) => [...x]).filter((x) => x[0] !== 'nonce') };
+  const nonce = ['nonce', '0', String(bits)];
+  m.tags.push(nonce);
+  const pubkey = getPublicKey(key);
+  for (let n = 0; ; n++) {
+    nonce[1] = String(n);
+    if (getPow(createHash('sha256').update(JSON.stringify([0, pubkey, m.created_at, m.kind, m.tags, m.content])).digest('hex')) >= bits) break;
+  }
   return JSON.parse(JSON.stringify(finalizeEvent({ kind: m.kind, created_at: m.created_at, tags: m.tags, content: m.content }, key))) as SignedEvent;
 }
 

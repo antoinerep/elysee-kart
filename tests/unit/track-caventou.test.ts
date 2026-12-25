@@ -16,6 +16,7 @@ import type { TrackSpline } from '../../src/track/TrackBuilder';
 import * as T from '../../src/physics/tuning';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 import { measureShortcut } from './helpers/shortcutGain';
+import { fixedOpponents } from './helpers/roster';
 
 const track = createTrack() as ReturnType<typeof createTrack> & { spline: TrackSpline; decor: THREE.Group };
 const sp = track.spline;
@@ -211,7 +212,7 @@ describe('Caventou — raccourci et courses', () => {
     const { RaceManager } = await import('../../src/core/RaceManager');
     const { createBotBrain } = await import('../../src/ai/BotDriver');
     const { createItemSystem } = await import('../../src/items/ItemSystem');
-    const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });
+    const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, opponentIds: fixedOpponents('philippe', 0, 11), laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });
     const still = new Array<number>(rm.karts.length).fill(0);
     let worst = 0;
     for (let i = 0; i < 300 * 120 && !rm.racers.every((r) => r.finished); i++) {

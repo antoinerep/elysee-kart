@@ -130,7 +130,8 @@ describe('circuits synthétiques', () => {
 describe('circuits réels ayant un tremplin de vol (parcours automatique)', () => {
   // Un circuit construit à la fois (mémoire) ; ceux sans zone de vol sont simplement passés.
   let flown = 0;
-  const entries = TRACK_REGISTRY.filter((e) => e.create).flatMap((e) => (['normal', 'mirror'] as const).map((v) => [`${e.meta.id}:${v}`, e, v] as const));
+  // Le miroir ne change que le sens des virages : un circuit à vol (Monistrol) suffit à attraper une erreur de signe.
+  const entries = TRACK_REGISTRY.filter((e) => e.create).flatMap((e) => (e.meta.id === 'monistrol' ? (['normal', 'mirror'] as const) : (['normal'] as const)).map((v) => [`${e.meta.id}:${v}`, e, v] as const));
   it.each(entries)('%s : si zone de vol, au moins 95 pour cent d’atterrissages à chaque niveau', (name, entry, variant) => {
     const track = entry.create!({ variant });
     if (!track.ramps.some((r) => r.glide)) return;
