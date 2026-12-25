@@ -728,9 +728,10 @@ export const COIN_VOID_MARGIN = 1.5;
  * v25 : circuit « Stadtpark » de Hambourg et façades de Caventou ; un invité plus ancien ne connaît pas ce circuit.
  * v26 : variantes « Sortie d'école » de Caventou et « Course d'anciennes » du Stadtpark ; un invité plus ancien ne les connaît pas.
  * v27 : variantes « La sardine a bouché le port » de Marseille et « Rome antique » ; même raison.
+ * v28 : variantes « Tapis de fleurs » de Bruxelles, « Le dessert » du Repas présidentiel et « Nuit de 1989 » de Berlin ; même raison.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 27;
+export const NET_PROTOCOL_VERSION = 28;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

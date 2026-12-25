@@ -534,6 +534,7 @@ Valeurs au 24/12/2026 (`POIDS=1 npx vitest run tests/unit/poids-circuits.test.ts
 | rome:antique (25/12) | 9,5 | 83 | 219 | 14,0 | 7 |
 | bruxelles:fleurs (25/12) | 10,5 | 64 | 183 | 16,8 | 7 |
 | repas:dessert (25/12) | 10,4 | 29 | 195 | 3,1 | 6 |
+| berlin:nuit89 (25/12) | 6,5 | 81 | 168 | 15,4 | 6 |
 
 **Quand le test échoue** : le message nomme la carte, la mesure, l'excès et les trois maillages les plus lourds.
 1. Mémoire : `lightenMeshes` / `compactMesh` (`props/common/compact.ts`), géométries partagées, `InstancedMesh`.

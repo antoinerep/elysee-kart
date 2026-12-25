@@ -144,6 +144,7 @@ export default {
   'variant.antique': 'Rome antique',
   'variant.fleurs': 'Tapis de fleurs',
   'variant.dessert': 'Le dessert',
+  'variant.nuit89': 'Nuit de 1989',
   'title.playHint': 'Course, Grand Prix, défis',
   'title.party': 'À plusieurs',
   'title.partyHint': 'Sur cet écran ou en ligne',

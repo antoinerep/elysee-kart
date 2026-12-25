@@ -38,6 +38,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   oldtimer: 'Course d\u2019anciennes',
   antique: 'Rome antique',
   dessert: 'Le dessert',
+  nuit89: 'Nuit de 1989',
 };
 
 export interface TrackEntry {

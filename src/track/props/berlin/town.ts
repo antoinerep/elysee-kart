@@ -17,6 +17,17 @@ const WARM = '#ffd894';
 const IRON = '#23292e';
 const INK = '#1a1a20';
 
+/** Nuit du 9 novembre 1989 : fenêtres allumées, peintes à demi transparentes (la part manquante d'alpha est lue comme de la lumière, cf. `glowOwn`). */
+let nightPaint = false;
+let nightDraw = mulberry32(1989);
+const LAMPLIGHT = ['255,214,140', '255,196,112', '255,232,186', '246,178,98'];
+/** Vitre éclairée de l'intérieur. */
+function lamplight(p: FacadeBrush, xa: number, ya: number, xb: number, yb: number, tone = LAMPLIGHT[Math.floor(nightDraw() * 4) % 4]): void {
+  p.g.clearRect(p.X(xa), p.Y(yb), p.X(xb) - p.X(xa), p.Y(ya) - p.Y(yb));
+  p.rect(xa, ya, xb, yb, `rgba(${tone},0.4)`);
+}
+const litTonight = (share: number): boolean => nightPaint && nightDraw() < share;
+
 const cell = (mw: number, mh: number, k: number, paint: (p: FacadeBrush) => void): AtlasCell => ({ w: Math.round(mw * k), h: Math.round(mh * k), mw, mh, paint });
 
 // ---------------------------------------------------------------------------
@@ -49,6 +60,7 @@ function win(p: FacadeBrush, cx: number, y: number, w: number, h: number, frame 
   p.rect(cx - w / 2 - 0.15, y - 0.14, cx + w / 2 + 0.15, y + h + 0.16, frame);
   p.rect(cx - w / 2, y, cx + w / 2, y + h, lit ? '#e8c27c' : GLASS);
   p.rect(cx - w / 2, y + h * 0.42, cx + w / 2, y + h, lit ? 'rgba(255,240,200,0.4)' : SKY);
+  if (litTonight(0.52)) lamplight(p, cx - w / 2, y, cx + w / 2, y + h);
   p.rect(cx - 0.05, y, cx + 0.05, y + h, frame);
   p.rect(cx - w / 2, y + h * 0.66, cx + w / 2, y + h * 0.66 + 0.09, frame);
   p.rect(cx - w / 2 - 0.24, y - 0.24, cx + w / 2 + 0.24, y - 0.12, frame);
@@ -82,6 +94,7 @@ function shop(p: FacadeBrush, x0: number, x1: number, h: number, color: string, 
   p.text(name, (x0 + x1) / 2, h - 0.56, 0.74, x1 - x0 - 0.5, '#fff3cf', 'bold', 'Georgia, serif');
   const xd = x1 - 1.5;
   p.rect(x0 + 0.25, 0.6, xd - 0.18, h - 1.14, WARM);
+  if (nightPaint) lamplight(p, x0 + 0.25, 0.6, xd - 0.18, h - 1.14, LAMPLIGHT[0]);
   p.rect(x0 + 0.25, 0.6, xd - 0.18, 1.15, '#7d5634');
   const rand = mulberry32(seed);
   for (let x = x0 + 0.38; x < xd - 0.46; x += 0.42) p.rect(x, 1.15, x + 0.33, 1.42 + rand() * 0.62, goods[Math.floor(rand() * goods.length)]);
@@ -176,6 +189,7 @@ function linden(p: FacadeBrush, wall: string, doorColor: string, seed: number): 
     const cx = 1.5 + i * 3;
     p.arch(cx - 1.05, 0, cx + 1.05, 4.2, STONE);
     p.arch(cx - 0.8, i === 1 ? 0 : 0.6, cx + 0.8, 3.95, i === 1 ? doorColor : WARM);
+    if (nightPaint && i !== 1) lamplight(p, cx - 0.8, 0.6, cx + 0.8, 3.1, LAMPLIGHT[1]);
     p.rect(cx - 0.05, 0, cx + 0.05, 3.8, STONE);
     p.rect(cx - 0.8, 2.5, cx + 0.8, 2.6, STONE);
     win(p, cx, 6.1, 1.4, 2.9);
@@ -208,6 +222,7 @@ function reich(p: FacadeBrush): void {
     p.arch(cx - 1.35, 4.9, cx + 1.35, 10.4, '#f3e8cc');
     p.arch(cx - 1.05, 5.1, cx + 1.05, 10.1, GLASS);
     p.rect(cx - 1.05, 7.4, cx + 1.05, 9, SKY);
+    if (nightPaint) lamplight(p, cx - 1.05, 5.1, cx + 1.05, 9.1, LAMPLIGHT[1]);
     p.rect(cx - 0.06, 5.1, cx + 0.06, 10, '#f3e8cc');
     p.rect(cx - 1.05, 7.3, cx + 1.05, 7.42, '#f3e8cc');
     win(p, cx, 11.1, 1.6, 1.6, '#f3e8cc');
@@ -259,12 +274,14 @@ function platte(p: FacadeBrush, panel: string, a: string, b: string, seed: numbe
       p.rect(x0 + 0.38, y + 1.2, x0 + 1.45, y + 2.35, rand() < 0.14 ? '#f3d692' : GLASS);
       p.rect(x0 + 1.55, y + 1.2, x0 + 2.62, y + 2.35, rand() < 0.14 ? '#f3d692' : GLASS);
       p.rect(x0 + 0.38, y + 1.75, x0 + 2.62, y + 2.35, SKY);
+      for (const d of [0.38, 1.55]) if (litTonight(0.45)) lamplight(p, x0 + d, y + 1.2, x0 + d + 1.07, y + 2.35);
     }
     // deux loggias profondes au milieu : garde-corps vif, parasol ou linge
     for (const [i, x0] of [3.1, 6.1].entries()) {
       p.rect(x0, y + 0.15, x0 + 2.8, y + 2.6, '#6f6a66');
       p.rect(x0 + 0.5, y + 0.3, x0 + 2.4, y + 2.35, GLASS);
       p.rect(x0 + 0.5, y + 1.4, x0 + 2.4, y + 2.35, SKY);
+      if (litTonight(0.5)) lamplight(p, x0 + 0.5, y + 0.3, x0 + 2.4, y + 2.35);
       const r = rand();
       if (r < 0.3) p.rect(x0 + 0.2, y + 1.9, x0 + 1.9, y + 2.5, ['#e2572b', '#f2c200', '#3f9a8a'][Math.floor(r * 10)]);
       else if (r < 0.5) for (let q = 0; q < 4; q++) p.rect(x0 + 0.4 + q * 0.5, y + 1.3, x0 + 0.75 + q * 0.5, y + 1.95, ['#ffffff', '#e8588a', '#5fb0d8', '#f6e27a'][q]);
@@ -313,6 +330,7 @@ function speicher(p: FacadeBrush, wall: string, name: string | null, seed: numbe
     p.arch(cx - 1.2, 0, cx + 1.2, 3.4, buff);
     p.arch(cx - 0.95, 0.5, cx + 0.95, 3.15, GLASS);
     p.rect(cx - 0.95, 1.8, cx + 0.95, 2.6, SKY);
+    if (litTonight(0.6)) lamplight(p, cx - 0.95, 0.5, cx + 0.95, 2.4);
     p.rect(cx - 0.05, 0.5, cx + 0.05, 3.1, buff);
   }
   p.arch(3.6, 0, 6.4, 3.8, buff);
@@ -324,6 +342,7 @@ function speicher(p: FacadeBrush, wall: string, name: string | null, seed: numbe
       p.arch(cx - 0.72, y - 0.1, cx + 0.72, y + 2.4, buff);
       p.arch(cx - 0.55, y, cx + 0.55, y + 2.2, GLASS);
       p.rect(cx - 0.55, y + 0.9, cx + 0.55, y + 1.7, SKY);
+      if (litTonight(0.45)) lamplight(p, cx - 0.55, y, cx + 0.55, y + 1.85);
       p.rect(cx - 0.04, y, cx + 0.04, y + 2.1, '#e8e0d0');
       p.rect(cx - 0.55, y + 1, cx + 0.55, y + 1.08, '#e8e0d0');
     }
@@ -444,7 +463,7 @@ function brandwand(p: FacadeBrush, wall: string, brick: boolean, ad: readonly [s
 
 type Pts = ReadonlyArray<number>;
 /** Pinceau de fresque : grands aplats, cernés ou non. */
-class Mural {
+export class Mural {
   constructor(private readonly p: FacadeBrush, private readonly k: number) {
     p.g.lineJoin = 'round';
     p.g.lineCap = 'round';
@@ -718,6 +737,22 @@ const CELLS: Record<string, AtlasCell> = {
 };
 
 export const berlinAtlas = (): FacadeAtlas => createFacadeAtlas(CELLS, 1536);
+
+/** Peints après 1989, ou d'une autre saison : absents de la nuit du 9 novembre. */
+const TODAY = /^(freske|verre|bunt|regierung|klinker|hall|eis|strand|biergarten)/;
+
+/** Même ville, fenêtres allumées, `more` à la place des façades et des fresques d'aujourd'hui. */
+export function berlinNightAtlas(more: Readonly<Record<string, AtlasCell>>): FacadeAtlas {
+  const cells: Record<string, AtlasCell> = {};
+  for (const [name, c] of Object.entries(CELLS)) if (!TODAY.test(name)) cells[name] = c;
+  nightPaint = true;
+  nightDraw = mulberry32(1989);
+  try {
+    return createFacadeAtlas({ ...cells, ...more }, 1536);
+  } finally {
+    nightPaint = false;
+  }
+}
 
 /** Teinte des murs nus (différences de hauteur, flancs de toit). */
 export const WALLS: Readonly<Record<string, number>> = {

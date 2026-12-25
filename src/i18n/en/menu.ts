@@ -146,6 +146,7 @@ export default {
   'variant.antique': 'Ancient Rome',
   'variant.fleurs': 'Flower carpet',
   'variant.dessert': 'Dessert time',
+  'variant.nuit89': 'Night of 1989',
   'title.playHint': 'Race, Grand Prix, challenges',
   'title.party': 'Multiplayer',
   'title.partyHint': 'On this screen or online',

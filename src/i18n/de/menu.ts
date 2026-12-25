@@ -144,6 +144,7 @@ export default {
   'variant.antique': 'Altes Rom',
   'variant.fleurs': 'Blumenteppich',
   'variant.dessert': 'Zeit fürs Dessert',
+  'variant.nuit89': 'Nacht von 1989',
   'title.playHint': 'Rennen, Grand Prix, Challenges',
   'title.party': 'Zusammen',
   'title.partyHint': 'An diesem Bildschirm oder online',

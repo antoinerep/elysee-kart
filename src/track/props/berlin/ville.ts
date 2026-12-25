@@ -17,6 +17,7 @@ import { distToPolyline, placeY } from './kit';
 import { SPREE } from './layout';
 import { beerTable, tub } from './street';
 import { ALT, BERLIN_SKYLINE, FILL, WALLS, berlinAtlas, type TownStyle } from './town';
+import type { FacadeAtlas } from '../common/facadeAtlas';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Le sol de la ville passe 10 cm sous la chaussée (la physique, elle, ne connaît que la piste). */
@@ -105,6 +106,8 @@ export class BerlinVille {
   readonly maisons: Maison[] = [];
   readonly crowds: Record<CrowdZone, Crowd>;
   readonly dist: (x: number, z: number) => number;
+  readonly atlas: FacadeAtlas;
+  readonly night: boolean;
   /** Bâti et mobilier : ni arbre ni passant. */
   private readonly solid = new Occupancy(-480, -340, 480, 340, 1);
   private readonly W: number;
@@ -117,12 +120,16 @@ export class BerlinVille {
     private readonly track: BuiltTrack,
     readonly kit: PropKit,
     private readonly rand: () => number,
+    /** Nuit du 9 novembre 1989 : atlas de nuit ; ni fresques ni terrasses. */
+    nightAtlas: FacadeAtlas | null = null,
   ) {
+    this.night = nightAtlas !== null;
     const sp = track.spline;
     this.W = track.wallHalfWidth;
     this.L = sp.length;
     this.dist = trackDistance(sp);
-    const atlas = berlinAtlas();
+    const atlas = nightAtlas ?? berlinAtlas();
+    this.atlas = atlas;
     this.blocks = new CityBlocks(atlas, rand);
     this.skin = new Skin(atlas);
     const crowd = (): Crowd => new Crowd(rand);
@@ -372,7 +379,7 @@ export class BerlinVille {
   private run(line: Line, o: RowOpts, force = false): void {
     type Joint = { top: number; cell: string };
     const { style } = o;
-    const [startCell, endCell] = o.ends ?? ['wandZiegel', 'wandPutz'];
+    const [startCell, endCell] = (o.ends ?? ['wandZiegel', 'wandPutz']).map((c, i) => (this.night && c.startsWith('freske') ? ['wandZiegel', 'wandPutz'][i] : c));
     let prev: Joint | null = null;
     let last = '';
     let s = line.s0;
@@ -433,7 +440,7 @@ export class BerlinVille {
       const cur: Joint = { top: G + h, cell };
       joint(s, prev, cur);
       // reliefs réservés aux façades proches de la piste
-      if (o.relief !== false && this.dist(...mix(poly[0], poly[1], 0.5)) < this.W + 34) this.dress(f, w, h, cell, index, o.terrace === true);
+      if (o.relief !== false && this.dist(...mix(poly[0], poly[1], 0.5)) < this.W + 34) this.dress(f, w, h, cell, index, o.terrace === true && !this.night);
       index++;
       prev = cur;
       this.reserve(poly);
