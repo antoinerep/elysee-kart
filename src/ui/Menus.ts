@@ -29,6 +29,7 @@ import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
 import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
+import { beginnerAidsOn, onBeginnerAidsChange, setBeginnerAids } from './beginnerAids';
 import { browserFirstRun, DIFFICULTY_STORAGE_KEY, FIRST_RUN_DIFFICULTY, FIRST_RUN_TRACK } from './firstRun';
 import { hubCard } from './hubCard';
 import { StatsScreen } from './StatsScreen';
@@ -661,6 +662,7 @@ export class Menus {
         if (!this.teamStep) this.selectChar(i); // choix du camp : la souris survole les cartes sans changer de pilote
       },
       onPick: () => this.confirmChar(),
+      below: { focus: (on) => this.aids.classList.toggle('cursor', on), act: () => this.toggleAids() },
     });
     this.picker.root.addEventListener('pointerdown', () => this.setTeamStep(false), true);
     const bottom = el('div', 'char-bottom', cbox);
@@ -685,6 +687,17 @@ export class Menus {
     }
     this.teamDuo = el('em', 'team-duo hidden', this.teamRow);
     this.teamDuo.dataset.testid = 'team-duo';
+    // Aides débutant du joueur qui choisit : mêmes réglages que le panneau « Accessibilité ».
+    this.aids = el('button', 'aid-switch', bottom, `<b><i class="aid-who"></i><span>${t('aids.label')}</span><i class="aid-knob" aria-hidden="true"></i></b><small class="aid-what">${t('aids.what')}</small><small class="aid-note">${t('aids.note')}</small>`);
+    this.aids.type = 'button';
+    this.aids.tabIndex = -1; // flèches et Entrée passent par `nav`
+    this.aids.dataset.testid = 'beginner-aids';
+    this.aids.setAttribute('role', 'switch');
+    this.aids.addEventListener('click', () => {
+      this.aids.blur();
+      this.toggleAids();
+    });
+    onBeginnerAidsChange(() => this.refreshAids());
     // Au doigt : le 1er appui sur un pilote le montre, ce bouton (ou un 2e appui) le valide.
     const pick = el('div', 'char-pick', bottom, `<span class="char-pick-help">${TAP_AGAIN}</span>`);
     this.pickButton = el('button', 'menu-btn pick-btn', pick, PICK_LABEL);
@@ -903,6 +916,28 @@ export class Menus {
     this.charBox.classList.remove('first-pick');
   }
 
+  private readonly aids: HTMLButtonElement;
+
+  /** Joueur qui choisit son pilote (0 = J1, 1 = J2) ; le second pilote d'un relais en solo reste au J1. */
+  private get aidsPlayer(): number {
+    return this.players > 1 ? this.charStep : 0;
+  }
+
+  private toggleAids(): void {
+    setBeginnerAids(this.aidsPlayer, !beginnerAidsOn(this.aidsPlayer));
+  }
+
+  private refreshAids(): void {
+    const p = this.aidsPlayer;
+    const on = beginnerAidsOn(p);
+    this.aids.classList.toggle('on', on);
+    this.aids.classList.toggle('new', this.firstRun && !on);
+    this.aids.setAttribute('aria-checked', String(on));
+    const who = this.aids.querySelector('.aid-who') as HTMLElement;
+    who.textContent = this.players > 1 ? playerTag(p) : '';
+    who.className = `aid-who p${p + 1}`;
+  }
+
   private readonly charBox: HTMLElement;
   private readonly splitRow: HTMLElement;
 
@@ -923,6 +958,7 @@ export class Menus {
     this.splitRow.classList.toggle('hidden', !duo || this.relaisMode); // relais : un seul kart, en plein écran
     if (duo) this.charKeys.innerHTML = `<b class="menu-player p${this.charStep + 1}">${t('menu.playerControls', { n: this.charStep + 1 })}</b>${splitControlsHtml(this.charStep === 0 ? 0 : 1)}`;
     this.charBox.classList.toggle('duo', duo);
+    this.refreshAids();
     this.charBox.classList.toggle('first-pick', !this.lastDrivers[0]);
     const p1 = this.twoPicks && this.charStep === 1 ? this.characters[this.p1Char] : undefined;
     this.picker.setTaken((c) => (c === p1 ? (duo ? playerTag(0) : RELAIS_TEXTS.taken) : null));
@@ -993,6 +1029,7 @@ export class Menus {
     if (!this.firstRun) return;
     if (!this.diffChosen && !this.conjMode) this.selectDiff(DEFAULT_DIFFICULTY);
     this.firstRun = false;
+    this.refreshAids();
   }
 
   nav(a: MenuAction): void {

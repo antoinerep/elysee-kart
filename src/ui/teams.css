@@ -85,7 +85,7 @@ html.mk-mobile #hud .tm-side .tm-name { display: none; }
   .char-box.teams .team-badge { margin: 1px 0 0; padding: 1px 0; border-radius: 0; line-height: 1.15; }
   .char-box.teams .team-badge.sans-boussole { margin-inline: -2px; font-size: clamp(7.5px, 14.2cqi, 11px); letter-spacing: -0.06em; }
   .char-box.teams .dp-grid { --card-h: clamp(72px, 22dvh, 86px); }
-  .char-box.teams .char-bottom { height: auto; grid-template: 'head head' auto 'face stats' auto 'sig sig' minmax(0, 1fr) 'team team' auto 'pick pick' auto / minmax(0, 1fr) auto; }
+  .char-box.teams .char-bottom { height: auto; grid-template: 'head head' auto 'face stats' auto 'sig sig' minmax(0, 1fr) 'aid aid' auto 'team team' auto 'pick pick' auto / minmax(0, 1fr) auto; }
   .char-box.teams .team-row { grid-area: team; height: 44px; gap: 4px; border: 0; font-size: 12px; }
   .char-box.teams .team-row.free > span, .char-box.teams .team-duo { display: none; }
   #hud .ek-title:has(.team-duo-line) { font-size: 16px; }

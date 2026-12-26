@@ -117,6 +117,8 @@ export interface DriverPickerOptions {
   onSelect: (i: number) => void;
   /** Pilote validé : clic, 2e appui. */
   onPick: (i: number) => void;
+  /** Élément sous la grille, atteint par les flèches (menus) : `focus` montre le curseur, `act` = Entrée, ← ou →. */
+  below?: { focus: (on: boolean) => void; act: () => void };
 }
 
 export class DriverPicker {
@@ -137,6 +139,8 @@ export class DriverPicker {
   private sel = 0;
   /** Curseur clavier dans la barre du haut (-1 = dans la grille). */
   private barAt = -1;
+  /** Curseur sur l'élément `below`. */
+  private under = false;
   private taken: (string | null)[] = [];
   private tapped = -1;
   private pointer = '';
@@ -443,15 +447,23 @@ export class DriverPicker {
     if (this.o.tag === 'button') this.cards[i].focus();
   }
 
-  private setBar(at: number): void {
+  private setBar(at: number, under = false): void {
     this.barAt = at;
-    this.root.classList.toggle('in-bar', at >= 0);
+    if (under !== this.under) this.o.below?.focus(under);
+    this.under = under;
+    this.root.classList.toggle('in-bar', at >= 0 || under);
     this.chips.forEach((b, j) => b.classList.toggle('cursor', j === at));
   }
 
   /** Flèches et validation (menus). false = à traiter par l'appelant (retour, validation d'un pilote). */
   nav(a: MenuAction): boolean {
     if (a === 'back') return false;
+    if (this.under) {
+      if (a === 'up') this.enterGrid(this.rows[this.rows.length - 1]);
+      else if (a === 'down') this.setBar(TABS.findIndex((x) => x.id === this.tab));
+      else this.o.below?.act();
+      return true;
+    }
     if (this.barAt >= 0) {
       const n = this.chips.length;
       if (a === 'left' || a === 'right') {
@@ -459,11 +471,8 @@ export class DriverPicker {
         const tab = TABS[this.barAt]; // undefined : « Au hasard »
         if (tab) this.showTab(tab.id, true);
       } else if (a === 'confirm') this.chips[this.barAt].click(); // le curseur revient sur le pilote montré ou tiré : Entrée le valide
-      else {
-        const row = a === 'up' ? this.rows[this.rows.length - 1] : this.rows[0];
-        this.setBar(-1);
-        if (row && !row.includes(this.sel)) this.o.onSelect(row[Math.min(this.colOf(this.sel), row.length - 1)]);
-      }
+      else if (a === 'up' && this.o.below) this.setBar(-1, true);
+      else this.enterGrid(a === 'up' ? this.rows[this.rows.length - 1] : this.rows[0]);
       return true;
     }
     if (a === 'confirm') return false;
@@ -474,9 +483,16 @@ export class DriverPicker {
       const r = this.rows.findIndex((row) => row.includes(this.sel)) + (a === 'up' ? -1 : 1);
       const row = this.rows[r];
       if (row) this.o.onSelect(row[Math.min(this.colOf(this.sel), row.length - 1)]);
+      else if (a === 'down' && this.o.below) this.setBar(-1, true);
       else this.setBar(TABS.findIndex((x) => x.id === this.tab));
     }
     return true;
+  }
+
+  /** Curseur rendu à la grille, dans la rangée `row`. */
+  private enterGrid(row: number[] | undefined): void {
+    this.setBar(-1);
+    if (row && !row.includes(this.sel)) this.o.onSelect(row[Math.min(this.colOf(this.sel), row.length - 1)]);
   }
 
   private colOf(i: number): number {
