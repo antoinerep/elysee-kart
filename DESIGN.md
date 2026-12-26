@@ -1205,6 +1205,7 @@ Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son bl
 | Passages inventés | tunnel sous la barre (large, éclairé, fléché) ; les deux passages à niveau et la voie de service | Le plan réel ne se traverse pas en kart |
 | Rues continues | Berthelot et Abélard sont chacune une seule rue droite, visible des deux côtés à chaque croisement (`CROSSINGS`, 14 bouches), bordée de façades jusqu'aux bouts plantés (`STREET_ENDS`) ; barrières basses à claire-voie | On comprend le quartier et où ne pas aller |
 | École | un seul bâtiment de plain-pied, continu (132 m), à toit plat, de l'autre côté de la rue d'Arsonval. Depuis la rue Berthelot : porte, médaillons, porte, chenille, porte, chenille ; bandeau de fenêtres basses au-dessus | Fidèle aux photos du PO |
+| Crotte géante | 18 m de haut, avec yeux, sourire et mouches, sur le toit de la barre, juste au-dessus du passage ; tournée vers le parking (`crotte.ts`). Décor seulement | Demande du PO ; d'abord posée à Lyon |
 | Collège et abords | à l'ouest du parking, à leur place réelle : barre blanche en trois blocs décalés à toit bombé, gymnase, aile basse grise, blocs et préau rouge orangé, cour, allée, haies, arbres, terrain de foot, petites maisons blanches. L'aile grise est réduite et les maisons décalées pour laisser passer le raccourci ; maisons de fond inventées | Remplace une plaine grise vide |
 | Turbos | aucun devant la maison à la fresque de la rue Abélard | On a le temps de la regarder |
 | Raccourci | l'allée entre deux immeubles de la rue Berthelot, jusqu'au parking ; turbo à l'entrée | Gain 1,11 s, étroit |
@@ -1486,8 +1487,6 @@ Longueur cible **≈ 950 m** ; un bon tour ≈ 38 s. Séquence, dans le sens de 
 Palette : route `#5B5F66`, vibreurs `#E63946` / `#F1FAEE`, herbe `#7CB342`, ciel `#9ED8F5`.
 
 ### 7.2 Lyon — « Circuit des Deux Fleuves » (M3), ≈ 1 600 m
-
-**Crotte géante** (demande du PO, 2026-12-26) : 19,5 m de haut, posée sur le toit de l'immeuble peint au-dessus de l'entrée du tunnel, droit devant dès le départ. Décor seulement, sans effet sur la course ; éclairée en doré pendant la Fête des Lumières (`src/track/props/lyon/crotte.ts`).
 
 Tracé : place Bellecour (départ, autour de Louis XIV) → Opéra → **tunnel de la Croix-Rousse** → quais du Rhône → pont vers la Presqu'île → pont sur la Saône → Vieux Lyon → montée en lacets de Fourvière (basilique + tour métallique) → tremplin de descente → pont sur la Saône → Bellecour.
 

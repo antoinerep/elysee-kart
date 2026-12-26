@@ -4,7 +4,6 @@
  * Fourvière (4 tours octogonales crénelées + Vierge dorée), tour métallique de Fourvière,
  * tour Part-Dieu « le Crayon », musée des Confluences, péniches.
  */
-import { buildCrotte, crotteY } from './crotte';
 import * as THREE from 'three';
 import { Kit, PAL, placeMatrix } from './kit';
 import {
@@ -238,5 +237,4 @@ export function buildMonuments(kit: Kit, hf: HeightField): void {
   crayon(kit);
   confluence(kit);
   barges(kit);
-  buildCrotte(kit, crotteY(hf));
 }

@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { Murals } from './fresque';
+import { buildCrotte } from './crotte';
 import { buildBerthelotFar } from './berthelot';
 import { Face, PAL, UP } from './kit';
 import { LANE, TUNNEL, type P2 } from './layout';
@@ -29,7 +30,10 @@ export interface Lights {
 
 export function buildBarre(t: Town, art: Murals, lights: Lights): void {
   buildBerthelotFar(t);
-  t.mass.keep(() => slab(t));
+  t.mass.keep(() => {
+    slab(t);
+    buildCrotte(t.mass, BARRE.top + 0.5);
+  });
   passage(t, art, lights);
   parking(t);
   arsonvalStreet(t);
