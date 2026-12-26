@@ -1809,6 +1809,8 @@ Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et 
 - **Mot aux deux derniers** : au tableau final d'une course normale de 4 karts ou plus, 6 phrases en rotation, une sur deux avec une astuce.
 - **Étiquettes des rivaux** : quand deux noms se recouvrent, le plus proche de la caméra s'affiche (un vrai joueur avant un bot), l'autre s'efface en fondu, vue par vue. Disparition après `NAME_TAG_HIDE_DELAY` = 0,1 s (fondu `NAME_TAG_FADE_OUT_TIME` = 0,12 s), retour après `NAME_TAG_SHOW_DELAY` = 0,35 s (fondu `NAME_TAG_FADE_IN_TIME` = 0,2 s). Anti-clignotement : `NAME_TAG_KEEP_BONUS` = 0,85, `NAME_TAG_SHOW_MARGIN` = 0,3.
 
+**Tutoriel (2026-12-26).** Gaz automatique (tactile ou « Commandes ») : l'étape 1 dit que le kart avance tout seul et se valide après `DRIVE_AUTO_TIME` = 5 s en roulant. Drift automatique : la charge est validée à l'orange (`DRIFT_ORANGE` = 2), car l'aide relâche à ce niveau. Le haut de l'écran de course (objet, sens inverse, messages, feux, fiche mobile) se place sous le bandeau du tutoriel, jamais tronqué. Le bilan change de ton selon les étapes réussies : moins d'un quart, moins des deux tiers, au-delà.
+
 ### 7.13.3 Écran des circuits
 
 - Une image prise dans le jeu par circuit, son tracé, ses records s'il y en a, et sa difficulté (`level` dans `src/track/cityMeta.ts`) : facile (18 m de large, aucun virage serré), moyen, difficile (moins de 13 m), très difficile (Les Marches du pouvoir).
