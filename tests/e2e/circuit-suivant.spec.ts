@@ -54,6 +54,7 @@ test('hors podium : record gardé mais discret, puis « Circuit suivant » au cl
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.results .menu-btn.selected')).toHaveText('Circuit suivant');
+  await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
   await page.keyboard.press('Enter');
   await expect.poll(() => state(page)).toEqual({ track: 'lyon', id: 'merkel', difficulty: '100cc', laps: 1, finished: false });
   await expect(page.locator('.overlay.results')).toBeHidden();
@@ -76,6 +77,7 @@ test('téléphone 844×390 : les quatre boutons tiennent, le bouton répond au d
       lang,
     ).toEqual([]);
   }
+  await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
   await page.getByTestId('results-next').tap();
   await expect.poll(() => state(page)).toMatchObject({ track: 'lyon', id: 'merkel', finished: false });
   await start(page, { trackId: 'test', timeTrial: { ghost: 'none' } });

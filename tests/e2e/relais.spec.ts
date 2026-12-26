@@ -193,6 +193,7 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   await checkBoard(page);
   await expect(page.getByTestId('relais-results').locator('tr.me')).toContainText('3/3');
   expect(await page.evaluate(() => [localStorage.getItem('elysee-kart.records.v1'), localStorage.getItem('elysee-kart.ghosts.v1')])).toEqual([null, null]);
+  await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
   await page.keyboard.press('Enter');
   await expect(page.locator('.overlay.results')).toBeHidden();
   expect(await mine(page)).toEqual({ ...first, item: null });

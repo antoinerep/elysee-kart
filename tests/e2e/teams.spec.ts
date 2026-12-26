@@ -146,6 +146,7 @@ test('au clavier : camp choisi, course, tableau final, « Nouveau scrutin », au
 
   // « Nouveau scrutin » (bouton sélectionné) : même circuit, même pilote, même camp.
   await expect(page.locator('.results .menu-btn.selected')).toHaveText('Nouveau scrutin');
+  await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
   await page.keyboard.press('Enter');
   await expect(page.locator('.overlay.results')).toBeHidden();
   await page.waitForFunction(() => window.__game!.race.phase === 'countdown');
@@ -264,6 +265,7 @@ test.describe('téléphone', () => {
       const fit = await page.locator('.results-box').evaluate((e) => [e.scrollHeight - e.clientHeight, document.documentElement.scrollHeight - innerHeight]);
       expect(Math.max(...fit), 'le tableau tient sans défiler').toBeLessThanOrEqual(1);
       await shot('final');
+      await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
       await page.locator('.results .menu-btn', { hasText: 'Nouveau scrutin' }).tap();
       await page.waitForFunction(() => window.__game!.race.phase === 'countdown');
       expect(await state(page)).toMatchObject({ pilot: 'merkel', team: 'gauche', allies: 4 });
@@ -363,6 +365,7 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     expect(await layoutProblems(page, '.results-box h1, .tm-face, .tm-line, .tm-col, .results .menu-btn')).toEqual([]);
     await page.screenshot({ path: `test-results/coalitions-duo-final-${layout}.png` });
     // Mêmes humains, mêmes camps ; puis « Changer de pilote » reprend au choix de J1, et une course simple n'a plus de bandeau.
+    await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.race.phase === 'countdown');
     expect(await duoState()).toMatchObject({ pilots: ['melenchon', 'lepen'], teams: ['gauche', 'droite'] });

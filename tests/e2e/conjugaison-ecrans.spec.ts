@@ -200,6 +200,7 @@ test('bilan : score, fautes corrigées avec leur aide, record du niveau à part,
   await expect(box.getByTestId('conj-record')).toContainText('Nouveau record de conjugaison !');
   expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).records, KEY)).toEqual({ ce2: { pct: 77, streak: 3 } });
   await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
   await page.keyboard.press('Enter');
   await expect(page.locator('.conj-row')).toBeVisible();
   await expect(page.locator('.conj-row')).toHaveClass(/row-active/);

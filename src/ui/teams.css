@@ -17,6 +17,7 @@
 .tm-dash { text-shadow: 0 1px 3px #10132a; }
 /* À deux sur un écran : un seul bandeau, au centre, au-dessus des deux vues ; J1 et J2 bordent leur camp. */
 #hud:is(.split-h, .split-v) > .hud-teams { top: 50%; transform: translate(-50%, -50%); z-index: 1; font-size: 14px; gap: 3px; }
+#hud:has(> .overlay.pause:not(.hidden)) > .hud-teams { visibility: hidden; }
 #hud:is(.split-h, .split-v) .tm-side { height: 21px; padding: 0 5px; gap: 4px; }
 #hud:is(.split-h, .split-v) .tm-side .tm-name { display: none; }
 .tm-players { display: inline-flex; gap: 2px; }

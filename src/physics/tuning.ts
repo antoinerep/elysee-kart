@@ -663,6 +663,13 @@ export const RUBBERBAND_CAP = 1.08;
 /** Après l'arrivée du joueur : délai avant le tableau final (s) et attente max des bots (s). */
 export const RESULTS_DELAY = 1.5;
 export const RESULTS_MAX_WAIT = 20;
+/**
+ * Écrans de fin (tableau final, bilan de Bataille, scrutin, podium) : ni la conduite ni les menus ne les traversent.
+ * Rien n'est validé au clavier, à la manette ni au doigt avant END_CONFIRM_DELAY s ; Espace, les boutons A/B et le
+ * toucher, qui servent aussi à conduire, doivent en plus être restés au repos END_DRIVE_QUIET s avant l'appui.
+ */
+export const END_CONFIRM_DELAY = 1;
+export const END_DRIVE_QUIET = 0.8;
 /** Vitesse moyenne de repli (m/s) pour estimer le temps des bots non arrivés. */
 export const RESULTS_ESTIMATE_MIN_SPEED = 12;
 
