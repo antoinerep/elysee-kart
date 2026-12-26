@@ -62,6 +62,8 @@ export interface TouchInputState {
   drift: boolean;
   useItem: boolean;
   useSignature: boolean;
+  /** Accélération automatique du tactile : pas de pédale de gaz à l'écran. */
+  autoGas?: boolean;
 }
 
 export function createTouchState(): TouchInputState {

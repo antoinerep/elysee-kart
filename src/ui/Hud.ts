@@ -32,6 +32,7 @@ import { NewsTicker } from './NewsTicker';
 import { CHARACTERS, lastNameOf } from '../data/characters';
 import { BOT_ICON, HUMAN_ICON } from '../core/humans';
 import { type PadButtons } from '../core/padLabels';
+import { StartCoach, type CoachView } from './startCoach';
 import { keyLabel, onKeysChange, soloControlsHtml, splitControlsHtml } from '../core/keyBindings';
 import { splitItemSlot } from '../core/SplitScreen';
 import { CoupVeil } from './CoupVeil';
@@ -180,6 +181,12 @@ function glideHintSeen(): boolean {
   }
 }
 
+const COACH_TEXT = { tip: 'hud.startTip', early: 'hud.startEarly', late: 'hud.startLate', boost: 'ev.start', stall: 'ev.stall' } as const;
+const CHEERS = ['hud.cheer1', 'hud.cheer2', 'hud.cheer3', 'hud.cheer4', 'hud.cheer5', 'hud.cheer6'] as const;
+const CHEER_MIN_RACERS = 4;
+/** Les phrases tournent d'une course à l'autre (une sur deux porte une astuce). */
+let cheerTurn = 0;
+
 export class Hud {
   private readonly raceLayer: HTMLElement;
   private readonly speedNum: HTMLElement;
@@ -231,6 +238,11 @@ export class Hud {
   private pad: PadButtons | null = null;
   private keyItem = 'X';
   private readonly lights: HTMLElement;
+  private readonly coachEl: HTMLElement;
+  private readonly coach = new StartCoach();
+  private coachShown: CoachView = null;
+  /** Faux : aucune pédale de gaz (téléphone en accélération automatique), l'aide au départ se tait. */
+  canPressGas = true;
   private readonly lightEls: HTMLElement[] = [];
   /** v0.2.3 — bandeaux d'action/conséquence, fiche « Pouvoir », journal, sous-titres. */
   readonly powers: PowerHud;
@@ -309,6 +321,7 @@ export class Hud {
   /** Tableau final en ligne : 'host' (Relancer / Revenir au salon), 'client' (Revenir au salon), 'off' (solo). */
   private resultsOnline: 'off' | 'host' | 'client' = 'off';
   private resultsShown = false;
+  private readonly resultsCheer: HTMLElement;
   private resultsTimer = 0;
 
   onPauseChoice: ((c: PauseChoice) => void) | null = null;
@@ -389,6 +402,8 @@ export class Hud {
     // Feux de départ
     this.lights = el('div', 'hud-lights hidden', layer);
     for (let i = 0; i < 3; i++) this.lightEls.push(el('i', '', this.lights));
+    this.coachEl = el('div', 'hud-start-coach hidden', layer);
+    this.coachEl.dataset.testid = 'start-coach';
 
     this.veil = new DazzleVeil(layer);
     this.coupVeil = new CoupVeil(layer);
@@ -467,6 +482,8 @@ export class Hud {
     this.resultsNote = el('div', 'results-note hidden', rb);
     this.resultsNote.dataset.testid = 'results-note';
     Object.assign(this.resultsNote.style, { margin: '6px 0 2px', font: '700 15px/1.4 system-ui, sans-serif', textAlign: 'center', color: '#ffd23f' });
+    this.resultsCheer = el('div', 'results-cheer hidden', rb);
+    this.resultsCheer.dataset.testid = 'results-cheer';
     this.resultsExtra = el('div', 'results-extra', rb);
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
@@ -822,6 +839,9 @@ export class Hud {
     this.lastRecordBanner = '';
     this.lastLapDelta = '';
     this.setResultsRecords('');
+    this.coach.reset();
+    this.showCoach(null);
+    this.resultsCheer.classList.add('hidden');
     this.coinShown = -1;
     const k = race.karts[this.pid] ?? race.playerKart;
     this.last = { mini: k.miniTurboCount, landing: k.landingBoostCount, pad: k.boostPadCount, fail: k.trickFailCount };
@@ -1321,6 +1341,8 @@ export class Hud {
       for (let i = 0; i < 3; i++) this.lightEls[i].classList.toggle('on', lights === 4 || i < lights);
     }
 
+    this.showCoach(race.demo ? null : this.coach.update(dt, race.phase === 'countdown', race.startOutcomes[pid], this.canPressGas));
+
     this.gate.update(dt);
     if (this.teams) {
       this.teamBand?.update(dt, race.racers, lights < 0 && !this.resultsShown);
@@ -1405,6 +1427,7 @@ export class Hud {
         this.results.classList.remove('hidden');
         this.selectResults(this.resultsRacing ? 1 : this.firstVisibleResult());
         this.resultsTimer = 0;
+        this.showCheer(race);
         this.onResultsShown?.();
       }
       this.resultsTimer -= dt;
@@ -1419,6 +1442,27 @@ export class Hud {
       if (this.lapDeltaTimer <= 0) this.lapDeltaEl.classList.add('hidden');
     }
     this.updateToast(dt);
+  }
+
+  private showCoach(view: CoachView): void {
+    if (view === this.coachShown) return;
+    this.coachShown = view;
+    this.coachEl.classList.toggle('hidden', view === null);
+    if (view === null) return;
+    this.coachEl.textContent = t(COACH_TEXT[view]);
+    this.coachEl.dataset.kind = view;
+  }
+
+  /** Mot aux deux derniers d'une course normale (ni contre-la-montre (kart seul), ni équipes, relais, Conjugaison, bataille). */
+  private showCheer(race: RaceManager): void {
+    const normal = !race.conjugaison && !this.teams && !this.relaisOn && !race.rules;
+    const n = race.order.length;
+    const last = normal && n >= CHEER_MIN_RACERS ? this.localRacers(race).filter((r) => race.order.indexOf(r.id) >= n - 2) : [];
+    this.resultsCheer.classList.toggle('hidden', last.length === 0);
+    if (last.length === 0) return;
+    // À deux sur le même écran : on dit à qui l'on parle quand un seul des deux est concerné.
+    const who = this.localRacers(race).length > 1 && last.length === 1 ? `${t(last[0].id ? 'player.short2' : 'player.short1')} : ` : '';
+    this.resultsCheer.textContent = who + t(CHEERS[cheerTurn++ % CHEERS.length]);
   }
 
   private conjHtml = '';

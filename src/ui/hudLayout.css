@@ -97,6 +97,19 @@ html.mk-mobile #hud .hud-cage.warn { font-size: 14px; padding: 3px 10px; }
 /* Feux : bande haute, fond léger. */
 #hud .hud-lights { top: 11%; transform: translateX(-50%) scale(0.8); transform-origin: top center; background: rgba(16, 19, 42, 0.5); }
 
+/* Départ turbo : consigne puis verdict, juste sous les feux. */
+#hud .hud-start-coach { position: absolute; left: 50%; top: calc(11% + 72px); transform: translateX(-50%); white-space: nowrap; padding: 3px 12px; border-radius: 999px; background: rgba(16, 19, 42, 0.62); color: #fff; font: 700 clamp(13px, 2.4vh, 19px)/1.4 system-ui, sans-serif; text-align: center; pointer-events: none; }
+#hud .hud-start-coach:is([data-kind='early'], [data-kind='late']) { color: #ffd23f; }
+#hud .hud-start-coach[data-kind='boost'] { color: #7fffd4; }
+#hud .hud-start-coach[data-kind='stall'] { color: #ff8a8a; }
+#hud .hud-start-coach.hidden { display: none; }
+#hud .hud-race.split .hud-start-coach { top: calc(12% + 42px); font-size: 12px; padding: 1px 8px; }
+
+/* Tableau final : le mot aux derniers. */
+.results-box .results-cheer { max-width: 620px; margin: 6px auto 0; font: 600 15px/1.35 system-ui, sans-serif; text-align: center; color: #fff; text-wrap: balance; }
+.results-box .results-cheer.hidden { display: none; }
+@media (max-height: 500px) { .overlay.results .results-box .results-cheer { margin-top: 2px; font-size: 12px; line-height: 1.25; max-width: 560px; } }
+
 /* ───── Record : pastille dorée sous le chrono (plus de bandeau au centre) ───── */
 #hud .hud-record-banner {
   display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 8px;

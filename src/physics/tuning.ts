@@ -640,6 +640,8 @@ export const START_BOOST_MULT = 1.35;
 /** Accélérateur enfoncé avant −1.0 s (et maintenu au vert) ⇒ calage de 0.8 s. */
 export const START_STALL_BEFORE = -1.0;
 export const START_STALL_TIME = 0.8;
+/** Durée (s) du verdict de départ à l'écran (« Trop tôt ! », « Départ turbo ! »…). */
+export const START_COACH_TIME = 1.6;
 /** Rubber-banding des bots : vmax × lerp(MAX → MIN) quand l'écart au joueur va de −RANGE à +RANGE (m). */
 export const RUBBERBAND_MIN = 0.94;
 export const RUBBERBAND_MAX = 1.06;

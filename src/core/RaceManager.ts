@@ -7,6 +7,7 @@
  * → checkpoints / classement → portiques (mode Conjugaison).
  * Indépendant du rendu : testable en Node (Vitest) avec une piste factice.
  */
+import { judgeStart, type StartOutcome } from './startBoost';
 import * as THREE from 'three';
 import type {
   BotBrain,
@@ -738,17 +739,21 @@ export class RaceManager {
   /** Tempête : mêmes protections que contre un piège (bouclier, Langue de Bois…) ; un kart arrivé n'est plus visé. */
   private readonly stormGuard = (i: number): boolean => this.racers[i].finished || (this.items.guardToll?.(this.racers[i].id) ?? 'none') !== 'none';
 
+  /** Verdict du départ de chaque kart, posé au vert (vide avant, et sans compte à rebours). */
+  readonly startOutcomes: StartOutcome[] = [];
+
   private startRace(): void {
     const ctx = this.ctx;
     ctx.phase = 'racing';
     for (let i = 0; i < this.racers.length; i++) {
       const k = this.karts[i];
       const it = this.internals[i];
-      const held = it.prevThrottle;
-      if (held && it.pressT >= T.START_BOOST_WINDOW_MIN && it.pressT <= T.START_BOOST_WINDOW_MAX) {
+      const outcome = judgeStart(it.prevThrottle, it.pressT);
+      this.startOutcomes[i] = outcome;
+      if (outcome === 'boost') {
         k.applyBoost(T.START_BOOST_DURATION, T.START_BOOST_MULT);
         this.onEvent({ type: 'boost', racerId: i, label: this.isHuman(i) ? 'Départ turbo !' : undefined });
-      } else if (held && it.pressT < T.START_STALL_BEFORE) {
+      } else if (outcome === 'stall') {
         k.applyStall(T.START_STALL_TIME);
         this.onEvent({ type: 'boost', racerId: i, label: this.isHuman(i) ? 'Calé…' : undefined });
       }

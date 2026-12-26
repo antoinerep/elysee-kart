@@ -59,6 +59,8 @@ export default {
   'help.pad1': '1re manette (si 2 branchées)',
   'help.pad2': '2e manette, ou la seule branchée',
   'help.padKeys': 'manette {k}',
+  'help.startBoost': 'Départ turbo',
+  'help.startBoostHow': 'accélère juste avant le vert et garde appuyé',
   'help.turn': 'Tourner',
   'help.leftStick': 'stick gauche',
   'help.jumpDrift': 'Saut / Drift',
