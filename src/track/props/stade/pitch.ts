@@ -21,7 +21,8 @@ const LINES: ReadonlyArray<readonly [number, number, number, number]> = [
   [-22, 109, -22, 82], [24, 109, 24, 82], [-22, 82, 24, 82],
 ];
 
-export function* pitchSteps(site: Site, signs: Signs): Steps<Part[]> {
+/** `concert` : reçoit la pelouse sans cage, sans bancs d'équipe et sans ballons, colline en touches de piano. */
+export function* pitchSteps(site: Site, signs: Signs, concert?: (p: Part) => void): Steps<Part[]> {
   const p = new Part('pelouse');
   const xs = [BOWL.x0 - 1, PITCH.x0, -46, LID.x0, TRENCH.x0, TRENCH.x1, 24, 44, PITCH.x1, BOWL.x1 + 1];
   const zs = [...new Set([BOWL.z0 - 2, PITCH.z0, 0, TRENCH.z1, PITCH.z1, BOWL.z1 + 1, ...Array.from({ length: 24 }, (_, i) => PITCH.z0 + (i + 1) * MOW).filter((z) => z < PITCH.z1 - 2 && Math.abs(z) > 2 && Math.abs(z - TRENCH.z1) > 2)])].sort((a, b) => a - b);
@@ -40,13 +41,14 @@ export function* pitchSteps(site: Site, signs: Signs): Steps<Part[]> {
     if (m.z < 0.6 || inside({ ...TRENCH, z1: 60 }, m.x, m.z)) continue;
     p.shell.quad(q(i, 23.7), q(i + 1, 23.7), q(i + 1, 24.3), q(i, 24.3), V(m.x, 1, m.z), C(ST.line));
   }
-  goal(p, GOAL[0], 0, GOAL[1], 0, 1);
+  if (!concert) goal(p, GOAL[0], 0, GOAL[1], 0, 1);
   yield;
   trench(p, site);
-  hill(p, site);
+  hill(p, site, concert !== undefined);
   yield;
   ledBoards(p, signs, site);
-  bench(p);
+  if (concert) concert(p);
+  else bench(p);
   yield;
   const pit = box(site, signs);
   yield;
@@ -88,13 +90,13 @@ function trench(p: Part, site: Site): void {
 }
 
 /** Colline d'atterrissage : flancs rayés comme deux écharpes, franges au pied. */
-function hill(p: Part, site: Site): void {
+function hill(p: Part, site: Site, keys: boolean): void {
   const sp = site.spline;
   const probe = new THREE.Vector3();
   const s0 = sp.project(probe.set(-40, 0, -141)).t * sp.length;
   const s1 = sp.project(probe.set(-48, 0, JUMP.land + 2)).t * sp.length;
   const stripes = (i: number): readonly [number, number] => {
-    const c = CLUBS[Math.floor(i / 8) % 2][i % 2];
+    const c = keys ? (i % 7 === 1 || i % 7 === 3 || i % 7 === 6 ? ST.black : ST.white) : CLUBS[Math.floor(i / 8) % 2][i % 2];
     return [c, c];
   };
   for (const lat of [-10.6, 10.6]) flank(p, site, s0, s1, lat, (_x, _z, y) => [-0.2, Math.max(-0.2, y + 0.05)], stripes, true, 2);

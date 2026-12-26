@@ -571,6 +571,26 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.8, 'au village des supporters'],
     ],
   },
+  /** Le Grand Stade, « Soir de concert ». */
+  concert: {
+    city: 'au Grand Stade',
+    zones: [
+      [0, 'devant le stade'],
+      [0.025, 'dans le tunnel des loges'],
+      [0.066, 'sur la pelouse'],
+      [0.105, 'devant le mur d’enceintes'],
+      [0.13, 'sur la rampe de la scène'],
+      [0.16, 'sous la scène'],
+      [0.285, 'dans la montée des tribunes'],
+      [0.395, 'sur la coursive'],
+      [0.485, 'au-dessus de la pelouse'],
+      [0.52, 'le long de la passerelle lumineuse'],
+      [0.625, 'dans le tunnel des choristes'],
+      [0.668, 'sur le parvis'],
+      [0.735, 'devant le stand de bouchons d’oreilles'],
+      [0.8, 'dans la file des toilettes'],
+    ],
+  },
   caventou: {
     city: 'à Lille-Sud',
     zones: [
@@ -651,6 +671,11 @@ export function newsTrackKey(trackName: string): string {
   if (n.includes('marches du pouvoir')) return 'marches';
   if (n.includes('rond-point de la république')) return 'test';
   return 'inconnu';
+}
+
+/** Clé des lieux cités par le bandeau : celle du circuit, sauf pour un mode qui a ses propres lieux. */
+export function newsPlaceKey(trackName: string): string {
+  return trackName.toLowerCase().includes('soir de concert') ? 'concert' : newsTrackKey(trackName);
 }
 
 /** Complément de lieu de la ville, dans la langue affichée. */

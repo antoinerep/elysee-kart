@@ -23,7 +23,7 @@ import {
   SHORT_NAMES,
   cityPlace,
   fillNews,
-  newsTrackKey,
+  newsPlaceKey,
   shortName,
   zoneAt,
   type NewsKind,
@@ -155,7 +155,7 @@ export class NewsDesk {
   /** Nouvelle course : remet tout à zéro (allocations ici seulement). */
   bind(race: NewsRaceView): void {
     this.race = race;
-    this.trackKey = newsTrackKey(race.track.name);
+    this.trackKey = newsPlaceKey(race.track.name);
     const n = race.racers.length;
     this.prevRank = race.racers.map((r) => r.rank);
     this.lastFail = race.karts.map((k) => k.trickFailCount);

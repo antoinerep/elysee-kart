@@ -3160,6 +3160,20 @@ export class Game {
     if (hits > this.sndSplats) this.audio.playStorm(flour ? 'flour' : 'cream');
     this.sndSplats = hits;
   }
+  /** Vague de basses prise par un joueur de ce poste : ressort si elle est bien prise, choc sourd sinon. */
+  private bassSounds(): void {
+    let [good, bad] = [0, 0];
+    for (let i = 0; i < this.localPlayers && i < this.race.karts.length; i++) {
+      good += this.race.karts[i].bassGoodCount;
+      bad += this.race.karts[i].bassBadCount;
+    }
+    if (good > this.sndBassGood) this.sfx('trick');
+    if (bad > this.sndBassBad) this.sfx('landing', 0.5);
+    this.sndBassGood = good;
+    this.sndBassBad = bad;
+  }
+  private sndBassGood = 0;
+  private sndBassBad = 0;
   private sndGust = false;
   private sndSplats = 0;
 
@@ -3225,6 +3239,7 @@ export class Game {
     this.sndPrevSpeed = k.speed;
     if (this.localPlayers > 1 && race.karts[1]) this.p2Sounds(race.karts[1]);
     if (race.track.storm) this.stormSounds();
+    if (race.track.bass) this.bassSounds();
 
     // 1 tour : musique « dernier tour » dès le feu vert.
     if (!this.sndFinalLap && race.phase === 'racing' && me.lap === race.laps && !me.finished) {

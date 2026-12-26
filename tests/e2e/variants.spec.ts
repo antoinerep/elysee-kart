@@ -22,6 +22,7 @@ const SHOTS: Shot[] = [
   { id: 'braderie', trackId: 'lille', variant: 'braderie' },
   { id: 'conscrits', trackId: 'monistrol', variant: 'conscrits' },
   { id: 'burle', trackId: 'monistrol', variant: 'burle' },
+  { id: 'concert', trackId: 'stade', variant: 'concert' },
   { id: 'carnaval', trackId: 'venise', variant: 'carnaval' },
   { id: 'noel', trackId: 'chambre', variant: 'noel' },
   { id: 'couronnement', trackId: 'londres', variant: 'couronnement' },

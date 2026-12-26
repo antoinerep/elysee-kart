@@ -1,7 +1,7 @@
 /** Musiques des fêtes : le bon thème démarre, se fait plus présent devant la formation (s'il y en a une), et se tait à volume nul. */
 import { test, expect } from '@playwright/test';
 
-for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest'], ['monistrol', 'conscrits'], ['monistrol', 'burle'], ['caventou', 'ecole'], ['stadtpark', 'oldtimer']] as const) {
+for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest'], ['monistrol', 'conscrits'], ['monistrol', 'burle'], ['stade', 'concert'], ['caventou', 'ecole'], ['stadtpark', 'oldtimer']] as const) {
   test(`musique ${trackId}:${variant}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -52,7 +52,7 @@ for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest
     }, [trackId, variant] as const);
     console.log(`[musique ${variant}]`, JSON.stringify(r));
     expect(r).toMatchObject({ state: 'running', theme: variant, far: 1, muted: 0, back: true });
-    expect(r.band).toBe(variant !== 'ecole' && variant !== 'oldtimer');
+    expect(r.band).toBe(!['burle', 'ecole', 'oldtimer'].includes(variant));
     if (r.band) expect(r.near).toBeGreaterThan(1.2);
     else expect(r.near).toBe(1);
     expect(r.most).toBeGreaterThan(0);

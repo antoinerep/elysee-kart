@@ -4,10 +4,11 @@
  */
 import * as THREE from 'three';
 import { sharedTexture } from '../../../core/trackMemory';
+import { CONCERT_BOARD, CONCERT_SIGNS } from './concertArt';
 import { frame, V } from './kit';
 
 type Ctx = CanvasRenderingContext2D;
-interface Sign {
+export interface Sign {
   readonly text: string;
   readonly bg: string;
   readonly fg: string;
@@ -69,11 +70,11 @@ function finish(cv: HTMLCanvasElement): THREE.CanvasTexture {
   t.anisotropy = 4;
   return t;
 }
-const signAtlas = sharedTexture((): THREE.CanvasTexture | null => {
+const paint = (signs: Readonly<Record<SignId, Sign>>) => (): THREE.CanvasTexture | null => {
   const c = canvas(W, H);
   if (!c) return null;
   IDS.forEach((id, i) => {
-    const { text, bg, fg } = SIGNS[id];
+    const { text, bg, fg } = signs[id];
     const [x, y] = [(i % 2) * CW, Math.floor(i / 2) * CH];
     c.g.fillStyle = bg;
     c.g.fillRect(x, y, CW, CH);
@@ -85,12 +86,16 @@ const signAtlas = sharedTexture((): THREE.CanvasTexture | null => {
     lines.forEach((s, k) => label(c.g, s, x + 22, y + 14 + (k * (CH - 28)) / lines.length, CW - 44, (CH - 28) / lines.length, lines.length > 1 ? 50 : 76));
   });
   return finish(c.cv);
-}, (t) => t);
+};
+const signAtlas = sharedTexture(paint(SIGNS), (t) => t);
+const concertAtlas = sharedTexture(paint(CONCERT_SIGNS), (t) => t);
 
 /** Panneaux du circuit : un seul maillage. Rapport 4:1. */
 export class Signs {
   private readonly pos: number[] = [];
   private readonly uv: number[] = [];
+  /** `concert` : mêmes écriteaux, textes du concert. */
+  constructor(private readonly concert = false) {}
   /** Centre (x, y, z), face vers +Z local tourné de `ry`. */
   add(id: SignId, x: number, y: number, z: number, ry: number, w: number, h = w / 4): void {
     const i = IDS.indexOf(id);
@@ -109,7 +114,7 @@ export class Signs {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeVertexNormals();
-    const map = signAtlas();
+    const map = this.concert ? concertAtlas() : signAtlas();
     const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial(map ? { map } : { color: 0xffe6a8 }));
     mesh.name = 'stade:panneaux';
     mesh.userData.bankAware = true;
@@ -118,7 +123,8 @@ export class Signs {
 }
 
 /** Messages du tableau : [instant (s de course), grande ligne, petite ligne]. Le dernier groupe tourne en boucle. */
-export const BOARD: ReadonlyArray<readonly [number, string, string]> = [
+export type BoardLine = readonly [number, string, string];
+export const BOARD: readonly BoardLine[] = [
   [0, 'PANTOUFLES 0 - 0 MOUSTACHES', '1re minute, déjà trois mi-temps'],
   [11, 'PANTOUFLES 3½ - 2¾ MOUSTACHES', 'but refusé : le ballon était timide'],
   [19, 'LE TOIT S’OUVRE !', 'tenez votre chapeau et vos frites'],
@@ -141,10 +147,10 @@ export function boardState(time: number): number {
 const BW = 512;
 const BH = 128;
 /** Redessiné pour chaque circuit : son décalage lui appartient, il ne peut pas être partagé. */
-function boardAtlas(): THREE.CanvasTexture | null {
-  const c = canvas(BW, BH * BOARD.length);
+function boardAtlas(lines: readonly BoardLine[]): THREE.CanvasTexture | null {
+  const c = canvas(BW, BH * lines.length);
   if (!c) return null;
-  BOARD.forEach(([, big, small], i) => {
+  lines.forEach(([, big, small], i) => {
     const y = i * BH;
     const alert = i === 2 || i === 3;
     c.g.fillStyle = alert ? '#ffd23c' : '#10132c';
@@ -162,7 +168,7 @@ export interface Board {
   show(state: number): void;
 }
 /** Tableaux d'affichage géants : `places` = [x, y, z, ry, largeur], rapport 4:1. */
-export function buildBoards(places: ReadonlyArray<readonly [number, number, number, number, number]>): Board {
+export function buildBoards(places: ReadonlyArray<readonly [number, number, number, number, number]>, concert = false): Board {
   const pos: number[] = [];
   const uv: number[] = [];
   const n = BOARD.length;
@@ -180,7 +186,7 @@ export function buildBoards(places: ReadonlyArray<readonly [number, number, numb
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  const map = boardAtlas();
+  const map = boardAtlas(concert ? CONCERT_BOARD : BOARD);
   const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial(map ? { map, fog: false } : { color: 0xffe6a8 }));
   mesh.name = 'stade:tableau';
   mesh.userData.bankAware = true;

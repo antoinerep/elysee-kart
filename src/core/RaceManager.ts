@@ -673,7 +673,7 @@ export class RaceManager {
 
     const racing = ctx.phase !== 'countdown';
     this.track.stepObstacles?.(ctx.raceTime);
-    if (this.track.storm) this.shareAssists();
+    if (this.track.storm || this.track.bass) this.shareAssists();
 
     // Entrées des humains
     for (let h = 0; h < this.humanIds.length; h++) {

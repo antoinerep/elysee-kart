@@ -1178,7 +1178,7 @@ export class ClientRaceDriver implements NetRaceDriver {
 
     // Avant la prédiction, comme chez l'hôte : le vent d'un pas (`TrackData.storm`) est lu par le kart pendant ce pas.
     race.track.stepObstacles?.(ctx.raceTime);
-    if (race.track.storm) race.shareAssists();
+    if (race.track.storm || race.track.bass) race.shareAssists();
 
     // Prédiction des karts locaux (sauf arrivés : l'autopilote de l'hôte les conduit → interpolés comme les autres).
     for (let s = 0; s < L; s++) {

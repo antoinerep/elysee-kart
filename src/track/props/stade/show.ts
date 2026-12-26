@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import type { SoftObstacle } from '../../../core/types';
 import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
+import { facetBall, rollingCase, TONES, type Concert } from './concert';
+import type { Bass } from './bass';
 import type { Crowds } from './fans';
 import { C, CLUBS, Part, person, frame, PropKit, ST, V, type Mats } from './kit';
 import { GOAL, LAWN_LIFT, LAWN_TILT, lawnUp, LID, LID_THICK, PIT_Y, ROOF_SLIDE, roofOpen, SHOW } from './layout';
@@ -57,7 +59,7 @@ const plain = (geo: THREE.BufferGeometry, mat: THREE.Material, name: string): TH
 };
 
 /** Demi-pelouse : gazon et lignes, tranche lumineuse, treillis et projecteurs dessous ; centrée sur son pivot. */
-function lawn(mats: Mats): THREE.Group {
+function lawn(mats: Mats, concert: boolean): THREE.Group {
   const p = new Part('demi-pelouse', 'pelouse');
   const n = 12;
   for (let i = 0; i < n; i++) p.flat(-HX, HX, -HZ + (2 * HZ * i) / n, -HZ + (2 * HZ * (i + 1)) / n, 0, i % 2 ? ST.grass : ST.grassDark);
@@ -79,12 +81,14 @@ function lawn(mats: Mats): THREE.Group {
     const q = (k: number, r: number): THREE.Vector3 => V(lx - r * Math.cos((k / 18) * Math.PI), 0.05, HZ - 0.6 - r * Math.sin((k / 18) * Math.PI));
     p.shell.quad(q(i, 23.7), q(i + 1, 23.7), q(i + 1, 24.3), q(i, 24.3), V(lx, 3, HZ - 12), C(ST.line));
   }
-  goal(p, lx, 0, lz + 0.4, 0, 1.1);
-  // jardinier imperturbable, qui arrose sa pelouse pendant qu'elle monte
-  const m = frame(-26, 0, 34, 0.3, 2.4);
-  person(p.solid, m, { shirt: ST.mintDark, pants: 0x3c4a86, hat: ST.yellow });
-  p.solid.beam(V(0.4, 1.5, 0.2).applyMatrix4(m), V(0.6, 1.2, 1.3).applyMatrix4(m), 0.45, ST.red);
-  p.solid.cyl(0.6, 0.8, 1.6, 0.4, 0.8, ST.red, m);
+  if (!concert) {
+    goal(p, lx, 0, lz + 0.4, 0, 1.1);
+    // jardinier imperturbable, qui arrose sa pelouse pendant qu'elle monte
+    const m = frame(-26, 0, 34, 0.3, 2.4);
+    person(p.solid, m, { shirt: ST.mintDark, pants: 0x3c4a86, hat: ST.yellow });
+    p.solid.beam(V(0.4, 1.5, 0.2).applyMatrix4(m), V(0.6, 1.2, 1.3).applyMatrix4(m), 0.45, ST.red);
+    p.solid.cyl(0.6, 0.8, 1.6, 0.4, 0.8, ST.red, m);
+  }
   // sous-face : poutres et projecteurs de fête
   for (let i = 0; i < 6; i++) p.solid.box(0, -LID_THICK - 0.5, -HZ + 10 + i * 19, 2 * HX - 2, 0.5, 0.7, ST.steelDark);
   for (let i = 0; i < 24; i++) p.glow.prim('dome', -HX + 8 + (i % 6) * 15.6, -LID_THICK - 0.45, -HZ + 10 + Math.floor(i / 6) * 38 * 0.84, 1, 0.7, 1, [ST.pink, 0x4fd8ff, ST.fry, ST.mint][(i + (i >> 2)) % 4], 0, undefined, Math.PI);
@@ -251,10 +255,12 @@ export interface Show {
   readonly state: { roof: number; lawn: number };
 }
 
-export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board: Board): Show {
+/** `night` : soir de concert ; ni arbitres ni gardienne, la scène monte avec la pelouse, le ballon et la tondeuse changent d'habit. */
+export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board: Board, night?: { readonly concert: Concert; readonly bass: Bass }): Show {
   const state = { roof: -1, lawn: -1 };
   const { decor } = track;
-  const lid = lawn(mats);
+  const lid = lawn(mats, night !== undefined);
+  if (night) lid.add(...night.concert.onLid);
   lid.position.set(CX, 0, CZ);
   decor.add(lid);
 
@@ -275,20 +281,21 @@ export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board
   JACKS.forEach(([x, z], i) => jackBase.setMatrixAt(i, m4.makeTranslation(x, PIT_Y - 0.1, z)));
 
   const refs = new PropKit();
-  for (const [x, z, ry] of REFS) {
+  const calls = night ? [] : REFS;
+  for (const [x, z, ry] of calls) {
     const m = frame(x, -0.05, z, ry, REF_S);
     person(refs, m, { shirt: ST.yellow, shirt2: ST.black, pants: ST.black });
     refs.beam(V(-0.55, 1.75, 0).applyMatrix4(m), V(-0.75, 0.95, 0.1).applyMatrix4(m), 0.26 * REF_S, ST.yellow);
     refs.prim('cyl6', 0, 1.98, 0.5, 0.09, 0.3, 0.09, ST.red, 0, m, Math.PI / 2);
   }
   const refBodies = plain(refs.batch.build(), mats.toon, 'arbitres');
-  const arms = new THREE.InstancedMesh(refArm(), mats.toon, REFS.length);
+  const arms = new THREE.InstancedMesh(refArm(), mats.toon, Math.max(1, calls.length));
   arms.name = 'stade:cartons';
-  const shoulders = REFS.map(([x, z, ry]) => frame(x, -0.05, z, ry, REF_S).multiply(new THREE.Matrix4().makeTranslation(0.6, 1.65, 0)));
+  const shoulders = calls.map(([x, z, ry]) => frame(x, -0.05, z, ry, REF_S).multiply(new THREE.Matrix4().makeTranslation(0.6, 1.65, 0)));
 
   const keeper = plain(mascot(), mats.toon, 'mascotte');
-  const ball = plain(ballGeo(), mats.toon, 'ballon');
-  const mower = plain(mowerGeo(), mats.toon, 'tondeuse');
+  const ball = night ? plain(facetBall(BALL_R), mats.glow, 'boule') : plain(ballGeo(), mats.toon, 'ballon');
+  const mower = night ? plain(rollingCase(), mats.toon, 'caisse') : plain(mowerGeo(), mats.toon, 'tondeuse');
   const clock = { value: 0 };
   const paper = confetti(clock);
   const rays = new THREE.InstancedMesh(beamGeo(), mats.halo.clone(), BEAMS);
@@ -297,12 +304,15 @@ export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board
   const rayMat = rays.material as THREE.MeshBasicMaterial;
   const tones = [ST.violet, ST.mint, ST.orange, 0x4fd8ff, ST.pink, ST.fry, ST.mint, ST.orange];
   const tint = new THREE.Color();
+  const next = new THREE.Color();
   for (let i = 0; i < BEAMS; i++) rays.setColorAt(i, tint.setHex(tones[i]));
   for (const m of [...roof, jackBase, jackRod, arms, rays]) {
     m.userData.bankAware = true;
     m.frustumCulled = false;
   }
-  decor.add(...roof, jackBase, jackRod, refBodies, arms, keeper, ball, mower, paper, rays, board.mesh, ...crowds.meshes);
+  if (night) decor.add(...night.concert.fixed);
+  else decor.add(refBodies, arms, keeper);
+  decor.add(...roof, jackBase, jackRod, ball, mower, paper, rays, board.mesh, ...crowds.meshes);
 
   // --- Obstacles : positions fixées au pas de simulation
   const pose: Pose = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -330,11 +340,13 @@ export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board
   track.stepObstacles = (time) => {
     before?.(time);
     step(time);
+    night?.bass.step(time, rolling);
   };
 
   track.setRoadHazards = (on) => {
     rolling = ball.visible = mower.visible = on;
     step(0);
+    night?.bass.step(0, on);
   };
 
   const e = new THREE.Euler();
@@ -369,6 +381,7 @@ export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board
     clock.value = time;
     const calm = reducedMotionActive();
     paper.visible = time > SHOW.party && !calm;
+    night?.concert.update(time, calm);
     // ballon : roule sans glisser, à peu près
     ballAt(time, pose);
     ball.position.set(pose.x, BALL_R, pose.z);
@@ -376,19 +389,27 @@ export function installShow(track: BuiltTrack, mats: Mats, crowds: Crowds, board
     mowerAt(time, pose);
     mower.position.set(pose.x, 0, pose.z);
     mower.rotation.y = pose.vz >= 0 ? 0 : Math.PI;
-    keeper.position.set(GOAL[0] + 3.2 * Math.sin(time * 1.1), 0.5 + 0.5 * Math.abs(Math.sin(time * 2.2)), GOAL[1] - 0.6);
-    keeper.rotation.z = -0.12 * Math.cos(time * 1.1);
-    // carton : levé 2,4 s sur 5
-    for (let i = 0; i < REFS.length; i++) {
-      const c = (time + i * 2.1) % 5;
-      const up = Math.min(1, Math.max(0, Math.min(c * 3, (3 - c) * 3)));
-      arms.setMatrixAt(i, m4.makeRotationFromEuler(e.set(2.5 * (1 - up), 0, -0.15)).premultiply(shoulders[i]));
+    if (!night) {
+      keeper.position.set(GOAL[0] + 3.2 * Math.sin(time * 1.1), 0.5 + 0.5 * Math.abs(Math.sin(time * 2.2)), GOAL[1] - 0.6);
+      keeper.rotation.z = -0.12 * Math.cos(time * 1.1);
+      // carton : levé 2,4 s sur 5
+      for (let i = 0; i < calls.length; i++) {
+        const c = (time + i * 2.1) % 5;
+        const up = Math.min(1, Math.max(0, Math.min(c * 3, (3 - c) * 3)));
+        arms.setMatrixAt(i, m4.makeRotationFromEuler(e.set(2.5 * (1 - up), 0, -0.15)).premultiply(shoulders[i]));
+      }
+      arms.instanceMatrix.needsUpdate = true;
     }
-    arms.instanceMatrix.needsUpdate = true;
-    const l = state.lawn;
+    const l = night ? 0.55 + 0.45 * state.lawn : state.lawn;
     rays.visible = l > 0.02;
     if (!rays.visible) return;
     rayMat.opacity = 0.75 * l;
+    if (night) {
+      const tone = night.concert.lights.tone.value;
+      const k = Math.floor(tone);
+      for (let i = 0; i < BEAMS; i++) rays.setColorAt(i, tint.setHex(TONES[(i + k) % 4]).lerp(next.setHex(TONES[(i + k + 1) % 4]), tone - k));
+      rays.instanceColor!.needsUpdate = true;
+    }
     for (let i = 0; i < BEAMS; i++) {
       const s = i % 2 ? 1 : -1;
       const a = calm ? i : time * 0.5 + i * 1.7;

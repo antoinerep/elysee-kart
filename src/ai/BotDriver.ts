@@ -20,7 +20,7 @@
  * Aucun accès aux champs privés de Kart : seulement `KartControl` et les données publiques du personnage.
  */
 import { Vector3 } from 'three';
-import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState, TrackStorm } from '../core/types';
+import type { BotBrain, Difficulty, ItemKind, RaceContext, RacerState, TrackBass, TrackStorm } from '../core/types';
 import * as P from '../physics/tuning';
 import * as A from './aiTuning';
 import { allied, alliedIds, opponentsAhead } from '../core/teams';
@@ -677,7 +677,7 @@ class BotDriver implements BotBrain {
     inp.steer = this.steerOut;
     inp.throttle = throttle;
     inp.brake = brake;
-    inp.drift = this.driftOn;
+    inp.drift = this.driftOn || (this.trackRef.bass !== undefined && this.hopOnBass(this.trackRef.bass, kart, dt));
     this.kartSteer = damp(this.kartSteer, this.steerOut, P.STEER_RESPONSE, dt);
 
     // ── Figures ──
@@ -695,6 +695,31 @@ class BotDriver implements BotBrain {
       }
     }
   }
+
+  /** Vague de basses : petit saut juste avant le front, sauf quand un dérapage s'en charge. Une décision par vague. */
+  private hopOnBass(bass: TrackBass, kart: RacerState['kart'], dt: number): boolean {
+    if (this.bassHold > 0) {
+      this.bassHold -= dt;
+      return true;
+    }
+    const t = kart.trackT ?? -1;
+    if (kart.airborne || kart.drifting) return false;
+    for (let i = 0; i < bass.waves.length; i++) {
+      const w = bass.waves[i];
+      if (w.front < 0 || t < w.from || t > w.to) continue;
+      const gap = Math.hypot(kart.position.x - w.x, kart.position.z - w.z) - w.front;
+      if (gap < 0 || gap > A.AI_BASS_LEAD * P.BASS_SPEED + P.BASS_HALF_BAND) continue;
+      const key = w.count * 8 + i;
+      if (key === this.bassSeen) return false;
+      this.bassSeen = key;
+      if (this.rng() > A.AI_BASS_SKILL[this.profile]) return false;
+      this.bassHold = A.AI_BASS_HOLD;
+      return true;
+    }
+    return false;
+  }
+  private bassHold = 0;
+  private bassSeen = -1;
 
   /** Après une chute : ni drift, ni raccourci, ni manœuvre en cours ; volant droit, gaz ouvert. */
   private restart(inp: RacerState['input']): void {

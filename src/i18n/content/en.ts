@@ -266,6 +266,10 @@ export const content: Content = {
       city: 'at the Grand Stade',
       zones: ['outside the stadium', 'in the dressing-room tunnel', 'on the pitch', 'by Eight-Gloves’ goal', 'on the ramp under the rising pitch', 'in the show box', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the touchline', 'in the fans’ tunnel', 'on the forecourt', 'by the chip stand', 'in the fan village'],
     },
+    concert: {
+      city: 'at the Grand Stade concert',
+      zones: ['outside the stadium', 'in the backstage tunnel', 'on the pitch', 'by the wall of speakers', 'on the ramp under the stage', 'under the stage', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the glowing catwalk', 'in the backing singers’ tunnel', 'on the forecourt', 'by the earplug stand', 'in the queue for the loos'],
+    },
     caventou: {
       city: 'in South Lille',
       zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Le Fort', 'on Rue Abélard', 'on Rue Michel-Ange', 'on Rue Berthelot', 'in the tower block car park', 'under the tower block', 'outside the school', 'on Rue d’Arsonval', 'on Rue Louis Spriet', 'on the old railway line', 'by the housing estate', 'on Rue Abélard', 'on Rue Caventou'],

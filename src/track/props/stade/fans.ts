@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { createToonMaterial, mulberry32 } from '../../TrackBuilder';
 import type { Steps } from '../../../core/steps';
 import { blocks, clubAt, HIGH_ROWS, LOW_ROWS, rowD, rowY, type Site } from './bowl';
+import { TONE_GLSL, type Lights } from './concert';
 import { CLUBS, seenFrom, type Side } from './kit';
 import { EXIT_X, LID, PIT_Y, ringPoints, SECRET, secretDistance } from './layout';
 
@@ -20,7 +21,7 @@ interface Fan {
   readonly club: 0 | 1;
 }
 /** Parties : 0 corps, 1 tête, 2 et 3 moitiés d'écharpe, 4 yeux. */
-function fanGeometry(near: boolean): THREE.BufferGeometry {
+function fanGeometry(near: boolean, concert: boolean): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const part: number[] = [];
@@ -46,8 +47,13 @@ function fanGeometry(near: boolean): THREE.BufferGeometry {
     quad(0, [0, 0, 1], [-0.42, 0, 0], [0.42, 0, 0], [0.46, 1.42, 0], [-0.46, 1.42, 0]);
     quad(1, [0, 0, 1], [-0.27, 1.42, 0.02], [0.27, 1.42, 0.02], [0.27, 1.98, 0.02], [-0.27, 1.98, 0.02]);
   }
-  quad(2, [0, 0, 1], [-0.85, 1.2, 0.28], [0, 1.2, 0.28], [0, 1.56, 0.28], [-0.85, 1.56, 0.28]);
-  quad(3, [0, 0, 1], [0, 1.2, 0.28], [0.85, 1.2, 0.28], [0.85, 1.56, 0.28], [0, 1.56, 0.28]);
+  if (concert) {
+    // 2 : bâton lumineux ; le même rectangle devient un téléphone à bout de bras (deux triangles de moins par personne)
+    quad(2, [0, 0, 1], [0.46, 1.5, 0.3], [0.76, 1.5, 0.3], [0.76, 3, 0.3], [0.46, 3, 0.3]);
+  } else {
+    quad(2, [0, 0, 1], [-0.85, 1.2, 0.28], [0, 1.2, 0.28], [0, 1.56, 0.28], [-0.85, 1.56, 0.28]);
+    quad(3, [0, 0, 1], [0, 1.2, 0.28], [0.85, 1.2, 0.28], [0.85, 1.56, 0.28], [0, 1.56, 0.28]);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -83,6 +89,42 @@ function fanMaterial(time: { value: number }): THREE.MeshToonMaterial {
   return mat;
 }
 
+/**
+ * Soir de concert : bâtons et téléphones éclairent par eux-mêmes. `iScarf.x` : rang de couleur du bâton ; `iFan.z` : 0 mains
+ * libres, 1 bâton, 2 téléphone. Les bâtons se balancent tous ensemble, une fois toutes les deux noires.
+ */
+function concertFanMaterial(time: { value: number }, l: Lights): THREE.MeshToonMaterial {
+  const mat = createToonMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFanT = time;
+    sh.uniforms.uTone = l.tone;
+    sh.uniforms.uBeats = l.beats;
+    sh.uniforms.uSway = l.sway;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uFanT;\nuniform float uBeats;\nuniform float uSway;\nattribute float aPart;\nattribute vec3 iBody;\nattribute vec3 iSkin;\nattribute vec3 iScarf;\nattribute vec3 iFan;\nvarying float vLamp;${TONE_GLSL}`)
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvLamp = aPart > 1.5 && aPart < 2.5 ? 1.0 : 0.0;\nvColor.rgb = aPart < 0.5 ? iBody : aPart < 1.5 ? iSkin : aPart > 2.5 ? vec3( 0.05 ) : iFan.z > 1.5 ? vec3( 0.82, 0.92, 1.0 ) : ekTone( floor( iScarf.x * 4.0 ) );')
+      .replace('#include <begin_vertex>', [
+        '#include <begin_vertex>',
+        `float fw = fract( iFan.x - uFanT * ${OLA_SPEED.toFixed(3)} );`,
+        'float ola = smoothstep( 0.0, 0.035, fw ) * ( 1.0 - smoothstep( 0.05, 0.11, fw ) );',
+        'if ( aPart > 1.5 && aPart < 2.5 ) {',
+        '  if ( iFan.z < 0.5 ) transformed = vec3( 0.0, 1.0, 0.0 );',
+        '  else if ( iFan.z > 1.5 ) transformed.xy = vec2( -0.55 + ( position.x - 0.61 ) * 1.35, 2.05 + ( position.y - 1.5 ) * 0.44 );',
+        '  else transformed.x += ( position.y - 1.3 ) * 0.55 * uSway * sin( 1.5708 * uBeats + iFan.y * 0.8 );',
+        '}',
+        'transformed.y += ola * 0.7 + 0.2 * uSway * abs( sin( 1.5708 * ( uBeats + floor( iFan.y * 2.0 ) ) ) );',
+      ].join('\n'));
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLamp;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, vColor.rgb, vLamp );\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'ek-stade-fans-concert';
+  mat.name = 'stade-fans-concert';
+  return mat;
+}
+/** Tenues de concert : unies, ni clubs ni écharpes. */
+const OUTFITS = [0x5b6cc0, 0x8a4fe0, 0xe5404a, 0x18a3b8, 0xf4f1ff, 0xff8a2b, 0x4a4f78, 0xff6fb5];
+
 const SKINS = [0xf0c8a4, 0xd9a37a, 0xa86f4a, 0x7a4b32, 0xf6d7bb];
 /** Tenues neutres mêlées aux couleurs des clubs. */
 const NEUTRAL = [0xf4f1ff, 0x3c4a86, 0xffd23c, 0xe5404a, 0xbfc6da];
@@ -95,7 +137,7 @@ export interface Crowds {
   update(time: number): void;
 }
 
-function build(fans: Fan[], geo: THREE.BufferGeometry, mat: THREE.Material, name: string, rand: () => number): THREE.InstancedMesh {
+function build(fans: Fan[], geo: THREE.BufferGeometry, mat: THREE.Material, name: string, rand: () => number, concert: boolean): THREE.InstancedMesh {
   const n = fans.length;
   const g = new THREE.BufferGeometry();
   for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a);
@@ -127,6 +169,15 @@ function build(fans: Fan[], geo: THREE.BufferGeometry, mat: THREE.Material, name
     anim[i * 3] = f.u;
     anim[i * 3 + 1] = rand();
     anim[i * 3 + 2] = rand() < 0.4 ? 1 : 0;
+    if (concert) {
+      put(body, i, OUTFITS[Math.floor(rand() * OUTFITS.length)], 0.8);
+      for (let c = 0; c < 3; c++) {
+        body[i * 3 + c] *= 0.3; // salle tamisée : ce sont les lumières qu'on voit
+        skin[i * 3 + c] *= 0.42;
+      }
+      scarf[i * 3] = Math.floor(rand() * 4) * 64 + 20;
+      anim[i * 3 + 2] = rand() < 0.6 ? 1 : rand() < 0.4 ? 2 : 0;
+    }
   });
   g.setAttribute('iBody', new THREE.InstancedBufferAttribute(body, 3, true));
   g.setAttribute('iSkin', new THREE.InstancedBufferAttribute(skin, 3, true));
@@ -145,7 +196,8 @@ function build(fans: Fan[], geo: THREE.BufferGeometry, mat: THREE.Material, name
 /** Distance (m) à la piste sous laquelle un spectateur a droit au modèle détaillé. */
 const NEAR = 18;
 
-export function* fanSteps(site: Site): Steps<Crowds> {
+/** `lights` : soir de concert, public à bâtons lumineux réglés sur l'horloge des lumières. */
+export function* fanSteps(site: Site, lights?: Lights): Steps<Crowds> {
   const rand = mulberry32(2024);
   const near: Fan[][] = [[], [], []];
   const far: Fan[][] = [[], [], [], []];
@@ -190,8 +242,9 @@ export function* fanSteps(site: Site): Steps<Crowds> {
   for (let i = 0; i < 64; i++) near[2].push({ x: 21 - (i % 32) * 1.5, y: -0.1, z: 193 + (i >= 32 ? 4 : 0) + rand() * 0.5, yaw: Math.PI + (rand() - 0.5), u: i / 300, club: i % 32 < 16 ? 0 : 1 });
   yield;
   const time = { value: 0 };
-  const mat = fanMaterial(time);
-  const [hi, lo] = [fanGeometry(true), fanGeometry(false)];
+  const night = lights !== undefined;
+  const mat = lights ? concertFanMaterial(time, lights) : fanMaterial(time);
+  const [hi, lo] = [fanGeometry(true, night), fanGeometry(false, night)];
   const meshes: THREE.InstancedMesh[] = [];
   const shuffle = (list: Fan[]): Fan[] => {
     for (let i = list.length - 1; i > 0; i--) {
@@ -206,8 +259,8 @@ export function* fanSteps(site: Site): Steps<Crowds> {
       const list = shuffle(groups[g]);
       count += list.length;
       const half = Math.ceil(list.length / 2);
-      if (half) meshes.push(build(list.slice(0, half), geo, mat, `stade:gradins:${tag}:${g}`, rand));
-      if (list.length > half) meshes.push(build(list.slice(half), geo, mat, `stade:foule:${tag}:${g}`, rand));
+      if (half) meshes.push(build(list.slice(0, half), geo, mat, `stade:gradins:${tag}:${g}`, rand, night));
+      if (list.length > half) meshes.push(build(list.slice(half), geo, mat, `stade:foule:${tag}:${g}`, rand, night));
       yield;
     }
   return { meshes, count, update: (t) => void (time.value = t) };

@@ -223,6 +223,8 @@ export interface TrackData {
   allowedItems?: readonly ItemKind[];
   /** Tempête (ajout agent-engine-dev, optionnel ; Les Marches du pouvoir, burle de Monistrol) : vent et jets, posés par `stepObstacles`. */
   storm?: TrackStorm;
+  /** Vagues de basses (ajout agent-track-artist, optionnel ; Le Grand Stade, soir de concert), posées par `stepObstacles`. */
+  bass?: TrackBass;
   /** `false` : pouvoirs signature coupés, jauge comprise (ajout agent-engine-dev, optionnel). Absent = permis. */
   signatures?: boolean;
 }
@@ -266,6 +268,29 @@ export interface TrackStorm {
    * Monistrol). Absent : aucun adoucissement.
    */
   readonly gentle?: number;
+}
+
+/** Une onde qui part d'un mur d'enceintes et traverse une portion de route. Objet réutilisé, mis à jour à chaque pas. */
+export interface BassWave {
+  /** Source (monde, m). */
+  readonly x: number;
+  readonly z: number;
+  /** Portion de route touchée : paramètres `t` (`from` < `to`) et distances à la source (m). */
+  readonly from: number;
+  readonly to: number;
+  readonly near: number;
+  readonly far: number;
+  /** Rayon du front (m) ; négatif quand aucune onde ne roule. */
+  front: number;
+  /** Avancement de l'annonce (0..1), 1 pendant le passage, 0 au repos. */
+  warn: number;
+  /** Numéro de la vague annoncée ou en cours (une décision par vague pour les bots). */
+  count: number;
+}
+
+/** Vagues de basses : fonction pure du temps de course, donc la même pour tous les postes et après un rejeu. Rien ne passe par le réseau. */
+export interface TrackBass {
+  readonly waves: readonly BassWave[];
 }
 
 /** Péage : voie payante [`from`, `to`] sous le portique, passage libre à côté. Latéraux en m, positifs à droite. */
@@ -339,9 +364,9 @@ export interface TrackOrchestra {
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
- * du port), `'conscrits'` (Monistrol, fête des conscrits), `'burle'` (Monistrol, vent d'hiver), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989). `'normal'` = circuit d'origine.
+ * du port), `'conscrits'` (Monistrol, fête des conscrits), `'burle'` (Monistrol, vent d'hiver), `'concert'` (Le Grand Stade, soir de concert), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

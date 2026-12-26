@@ -32,6 +32,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   hafenfest: 'Hafengeburtstag (fête du port)',
   conscrits: 'Fête des conscrits',
   burle: 'La burle',
+  concert: 'Soir de concert',
   carnaval: 'Carnaval',
   couronnement: 'Couronnement',
   ecole: 'Sortie d’école',

@@ -6,6 +6,8 @@ import { TrackSpline, buildTrack, type BuiltTrack } from '../TrackBuilder';
 import { lightenMeshes } from '../props/common/compact';
 import { bowlSteps, createSite } from '../props/stade/bowl';
 import { fanSteps, type Crowds } from '../props/stade/fans';
+import { createBass, type Bass } from '../props/stade/bass';
+import { concertGround, createConcert, createLights } from '../props/stade/concert';
 import { createMats, onlyFrom, type Part } from '../props/stade/kit';
 import { CHECKPOINTS, ITEM_ROWS, PADS, PIT_Y, RAMPS, ROAD_HALF_WIDTH, SECRET, STADE_POINTS, WALL_HALF_WIDTH, type XZ } from '../props/stade/layout';
 import { buildSky, outsideSteps, type Gate } from '../props/stade/outside';
@@ -29,13 +31,14 @@ export interface StadeTrack extends BuiltTrack {
   crowds: Crowds;
 }
 
-export function* trackSteps(_opts: TrackCreateOptions = {}): Steps<StadeTrack> {
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<StadeTrack> {
+  const concert = opts.variant === 'concert';
   const v = new THREE.Vector3();
   const pre = new TrackSpline(STADE_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, SAMPLES, 1, GROUND_Y);
   const tAt = (p: XZ): number => pre.project(v.set(p[0], 0, p[1])).t;
   yield;
   const track = buildTrack({
-    name: 'Le Grand Stade',
+    name: concert ? 'Le Grand Stade — Soir de concert' : 'Le Grand Stade',
     controlPoints: STADE_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -59,6 +62,12 @@ export function* trackSteps(_opts: TrackCreateOptions = {}): Steps<StadeTrack> {
   const corridor = installShortcutCorridor(track, { path, entryT, exitT, surface: 'road', ...STADE_SHORTCUT, pads: STADE_SHORTCUT_PADS });
   installShortcutHints(track, [yield* hintSteps(track, { entryT, exitT, side: 'left', entryLateral: Math.abs(track.spline.lateralOf(path[0].x, path[0].z)), pathPoints: path, theme: 'stade', corridor, dirtPath: false })]);
   track.corridor = corridor;
+  if (concert) {
+    track.variant = 'concert';
+    track.bass = createBass(track);
+    // le thème du circuit, un peu plus fort près de la scène
+    track.orchestra = { name: 'Les Amendements', position: new THREE.Vector3(19, 6, -14), facing: new THREE.Vector3(0, 0, 1), radius: 22, playsTheme: true };
+  }
   yield;
   yield* skinSteps(track);
   const m = curve.getPoint(0.5);
@@ -75,8 +84,12 @@ const OUTSIDE: ReadonlySet<string> = new Set(['parvis', 'village', 'facade']);
 /** Cuvette, terrain, parvis, public et spectacle. Chaque étape tient dans une image. */
 function* dressSteps(track: StadeTrack, gate: Gate): Steps<void> {
   const site = createSite(track.spline);
-  const signs = new Signs();
+  const waves = track.bass as Bass | undefined;
+  const signs = new Signs(waves !== undefined);
   const mats = createMats();
+  if (waves) mats.toon.color.setRGB(0.68, 0.64, 0.88); // la salle baisse un peu la lumière ; la route garde la sienne
+  const lights = createLights();
+  let cones: THREE.Matrix4[][] = [];
   const show = function* (parts: readonly Part[]): Steps<void> {
     for (const p of parts) {
       const meshes = p.build(mats);
@@ -87,15 +100,17 @@ function* dressSteps(track: StadeTrack, gate: Gate): Steps<void> {
     }
   };
   yield* show(yield* bowlSteps(site, signs));
-  yield* show(yield* pitchSteps(site, signs));
-  yield* show(yield* outsideSteps(site, signs, gate));
+  yield* show(yield* pitchSteps(site, signs, waves && ((p) => (cones = concertGround(p, signs, site)))));
+  yield* show(yield* outsideSteps(site, signs, gate, waves !== undefined));
   track.decor.add(buildSky(mats), signs.build());
   yield;
-  const crowds = yield* fanSteps(site);
-  const board = buildBoards([[0, 37, -113, 0, 84], [0, 37, 111, Math.PI, 84]]);
+  const crowds = yield* fanSteps(site, waves && lights);
+  const board = buildBoards([[0, 37, -113, 0, 84], [0, 37, 111, Math.PI, 84]], waves !== undefined);
   yield;
   track.crowds = crowds;
-  track.show = installShow(track, mats, crowds, board);
+  const concert = waves && createConcert(mats, lights, waves, cones);
+  yield;
+  track.show = installShow(track, mats, crowds, board, waves && concert && { bass: waves, concert });
   yield;
 }
 

@@ -804,9 +804,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v43 : variante « Tempête au sommet » des Marches du pouvoir (vent, sol mouillé, tartes et farine) ; un invité plus ancien roulerait au sec.
  * v44 : nouveau circuit « Nuit au Lou-vroum » ; un invité plus ancien ne l'a pas.
  * v45 : nouveau circuit « Le Grand Stade » ; un invité plus ancien ne l'a pas.
+ * v47 : mode « Soir de concert » du Grand Stade (vagues de basses) ; un invité plus ancien ne le connaît pas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 46;
+export const NET_PROTOCOL_VERSION = 47;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -1594,3 +1595,28 @@ export const FUSION_MAX_ANGLE = 0.7;
 /** Sol suivi par le kart de derrière : écart de niveau accepté (m) ; vitesse de rattrapage de la hauteur (1/s). */
 export const FUSION_LEVEL = 1.5;
 export const FUSION_HEIGHT_RATE = 12;
+
+// ── Vagues de basses (Le Grand Stade, « Soir de concert ») ─────────────────
+/** Tempo du concert (BPM) : musique, lumières et vagues ; tout se lit sur le temps de course. */
+export const CONCERT_BPM = 120;
+/** Une vague par source toutes les BASS_PERIOD s (deux mesures) ; aucune avant BASS_CALM_START s de course. */
+export const BASS_PERIOD = 4;
+export const BASS_CALM_START = 5;
+/** Annonce (s) avant que le front n'atteigne le bord de la route, vitesse du front (m/s), demi-épaisseur qui compte (m). */
+export const BASS_WARN = 1.5;
+export const BASS_SPEED = 20;
+export const BASS_HALF_BAND = 1.2;
+/** Un kart ne prend qu'une vague par BASS_COOLDOWN s. */
+export const BASS_COOLDOWN = 1.2;
+/** Saut ou dérapage demandé au plus tôt avant, au plus tard après le passage du front (s) ; plus large en 50cc ou avec une aide. */
+export const BASS_EARLY = 0.45;
+export const BASS_LATE = 0.2;
+export const BASS_EARLY_GENTLE = 0.9;
+export const BASS_LATE_GENTLE = 0.4;
+/** Bien prise : élan vertical (m/s, environ 40 cm), puis boost à l'atterrissage. */
+export const BASS_HOP = 5;
+export const BASS_BOOST_DURATION = 0.6;
+export const BASS_BOOST_MULT = 1.3;
+/** Mal prise : le kart tremble (s) et perd un peu de vitesse ; aucune perte en 50cc ou avec une aide. Le volant répond toujours. */
+export const BASS_SHAKE_TIME = 0.4;
+export const BASS_SHAKE_SPEED_MULT = 0.94;

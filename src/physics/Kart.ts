@@ -4,7 +4,7 @@
  * Le visuel (KartModel) lit l'état exposé ici.
  */
 import { Vector3 } from 'three';
-import type { Difficulty, GlideCloseReason, GlidePosture, GroundHit, KartControl, KartInput, KartStats, StormThrow, SurfaceType, TeamId, TrackData, TrackStorm, TrickKind } from '../core/types';
+import type { Difficulty, GlideCloseReason, GlidePosture, GroundHit, KartControl, KartInput, KartStats, StormThrow, SurfaceType, TeamId, TrackBass, TrackData, TrackStorm, TrickKind } from '../core/types';
 import { glidePosture, glideSink, glideSpeedMult, glideTurnMult, stepGlidePitch, stepGlideSpeed, stepGlideVertical } from './glide';
 import * as T from './tuning';
 
@@ -318,6 +318,18 @@ export class Kart implements KartControl {
   wheelSpin = 0;
   wobbleTime = 0;
 
+  // ── Vagues de basses (`TrackData.bass`) ──
+  /** Tremblement d'une vague mal prise (s restantes) : visuel, le volant n'est pas touché. */
+  bassShake = 0;
+  bassGoodCount = 0;
+  bassBadCount = 0;
+  /** Prochaine vague possible, saut demandé il y a peu, sursis d'une vague pas encore bien prise (s). */
+  private bassCooldown = 0;
+  private bassReady = 0;
+  private bassLate = 0;
+  /** Porté par une vague : boost à l'atterrissage. */
+  private bassHop = false;
+
   // ── Compteurs d'évènements (consommateurs : comparer à la dernière valeur lue) ──
   wallHitCount = 0;
   /** Vitesse normale (m/s) du dernier choc de mur compté dans `wallHitCount` (pièces : perte sur choc fort). */
@@ -616,6 +628,8 @@ export class Kart implements KartControl {
     this.slopeVel = 0;
     this.driftVisualYaw = 0;
     this.wobbleTime = 0;
+    this.bassShake = this.bassCooldown = this.bassReady = this.bassLate = 0;
+    this.bassHop = false;
     this.respawnTime = 0;
     this.sinceTrickEnd = 1e9;
     this.lateral = 0;
@@ -1561,6 +1575,10 @@ export class Kart implements KartControl {
     this.grounded = true;
     this.position.y = groundY;
     this.hopActive = false;
+    if (this.bassHop) {
+      this.bassHop = false;
+      this.setBoost(T.BASS_BOOST_DURATION, T.BASS_BOOST_MULT);
+    }
     if (this.airTime > 0.4) {
       this.landingCount++;
       this.lastLandingSpeed = impact;
@@ -1676,7 +1694,7 @@ export class Kart implements KartControl {
     if (this.drift === 'drifting') {
       if (!input.drift) {
         const lvl = this.driftLevel;
-        if (lvl > 0 && this.grounded) {
+        if (lvl > 0 && (this.grounded || this.bassHop)) {
           this.setBoost(T.MINITURBO_DURATION[lvl], T.MINITURBO_MULT[lvl]);
           this.miniTurboCount++;
           this.lastMiniTurboLevel = lvl;
@@ -1693,6 +1711,8 @@ export class Kart implements KartControl {
           this.driftCharge >= T.DRIFT_LEVEL3 ? 3 : this.driftCharge >= T.DRIFT_LEVEL2 ? 2 : this.driftCharge >= T.DRIFT_LEVEL1 ? 1 : 0;
       }
     }
+
+    if (this.track.bass) fwdSpeed *= this.bassStep(this.track.bass, dt, driftPressed || trickPressed, star);
 
     // ── Figures ──
     const maxTricks = this.glideFlight ? T.GLIDE_TRICK_MAX : T.TRICK_MAX_CHAIN;
@@ -1778,7 +1798,7 @@ export class Kart implements KartControl {
     }
 
     // ── Lacet ──
-    const speedFactor = clamp(absSpeed / T.TURN_FULL_SPEED, 0, 1) * (this.wobbleTime > 0 ? T.TRICK_FAIL_STEER_MULT : 1);
+    const speedFactor = clamp(absSpeed / T.TURN_FULL_SPEED, 0, 1) * (this.wobbleTime > this.bassShake + 1e-6 ? T.TRICK_FAIL_STEER_MULT : 1);
     let yawRate: number;
     if (this.drift === 'drifting') {
       const inward = clamp(this.steer * this.driftDir, -1, 1);
@@ -2006,6 +2026,51 @@ export class Kart implements KartControl {
         : 0;
     this.driftVisualYaw = damp(this.driftVisualYaw, dvTarget, 9, dt);
     this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
+  }
+
+  /**
+   * Vague de basses : fonction de la position du kart et du front (`stepObstacles`), donc identique chez l'hôte et chez
+   * l'invité qui prédit. Bien prise (dérapage en cours, ou saut demandé à temps) : petit bond, boost à l'atterrissage.
+   * Mal prise : le kart tremble. Un kart lancé par un tremplin passe au-dessus. Rend le facteur à appliquer à la vitesse.
+   */
+  private bassStep(bass: TrackBass, dt: number, pressed: boolean, star: boolean): number {
+    const gentle = this.assisted || this.difficulty === '50cc';
+    if (this.bassShake > 0) this.bassShake = Math.max(0, this.bassShake - dt);
+    if (this.bassCooldown > 0) this.bassCooldown = Math.max(0, this.bassCooldown - dt);
+    this.bassReady = pressed ? (gentle ? T.BASS_EARLY_GENTLE : T.BASS_EARLY) : Math.max(0, this.bassReady - dt);
+    const low = this.grounded || this.hopActive;
+    if (this.bassLate > 0) {
+      this.bassLate = Math.max(0, this.bassLate - dt);
+      if (pressed && low) this.bassLift();
+      else if (this.bassLate === 0 && low) {
+        this.bassShake = T.BASS_SHAKE_TIME;
+        this.wobbleTime = Math.max(this.wobbleTime, T.BASS_SHAKE_TIME);
+        this.bassBadCount++;
+        if (!gentle) return T.BASS_SHAKE_SPEED_MULT;
+      }
+      return 1;
+    }
+    if (this.bassCooldown > 0 || !low || star || this.untouchable || this.protectTime > 0) return 1;
+    for (let i = 0; i < bass.waves.length; i++) {
+      const w = bass.waves[i];
+      if (w.front < 0 || this.trackT < w.from || this.trackT > w.to) continue;
+      const d = Math.hypot(this.position.x - w.x, this.position.z - w.z);
+      if (Math.abs(d - w.front) > T.BASS_HALF_BAND) continue;
+      this.bassCooldown = T.BASS_COOLDOWN;
+      if (this.drift === 'drifting' || this.bassReady > 0) this.bassLift();
+      else this.bassLate = gentle ? T.BASS_LATE_GENTLE : T.BASS_LATE;
+      break;
+    }
+    return 1;
+  }
+
+  private bassLift(): void {
+    this.bassLate = this.bassReady = 0;
+    this.bassGoodCount++;
+    this.bassHop = this.hopActive = true; // `hopActive` : un petit bond n'ouvre pas les figures
+    this.grounded = false;
+    this.verticalVel = T.BASS_HOP;
+    this.airTime = 0;
   }
 
   /** Part gardée du vent et de la glisse : entière, sauf en 50cc ou avec une aide si le circuit l'adoucit (`TrackStorm.gentle`). */

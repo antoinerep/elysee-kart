@@ -704,3 +704,7 @@ export const BOT_HARD_HOLE_BEFORE = 16;
 /** Décision à cette distance (m) de l'entrée. */
 export const BOT_HARD_APPROACH = 70;
 export const BOT_HARD_RNG_SALT = 0x0f0fbad;
+/** Vagues de basses : petit saut AI_BASS_LEAD s avant le front, touche tenue AI_BASS_HOLD s (moins qu'un saut : aucun dérapage ne part) ; part des vagues bien prises. */
+export const AI_BASS_LEAD = 0.14;
+export const AI_BASS_HOLD = 0.08;
+export const AI_BASS_SKILL = { '50cc': 0.4, '100cc': 0.55, '150cc': 0.75, elysee: 0.9 } as const;

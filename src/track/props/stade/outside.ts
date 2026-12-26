@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import { mulberry32 } from '../../TrackBuilder';
 import type { Site } from './bowl';
+import { concertVillage, CONCERT_STANDS } from './concertVillage';
 import { C, CLUBS, frame, LAMPPOSTS, Part, person, ST, V, type Mats } from './kit';
 import { BOWL, TIER } from './layout';
 import type { Signs } from './signs';
@@ -34,7 +35,8 @@ export function fries(p: Part, m: THREE.Matrix4, r: number, h: number, seed: num
   }
 }
 
-export function* outsideSteps(site: Site, signs: Signs, gate: Gate): Steps<Part[]> {
+/** `concert` : casque et disque géants au lieu du chausson et de la moustache, stand de bouchons d'oreilles, toilettes. */
+export function* outsideSteps(site: Site, signs: Signs, gate: Gate, concert = false): Steps<Part[]> {
   const p = new Part('parvis', 'parvis');
   // dalles : damier large, dégagé de la chaussée par la hauteur
   const [nx, nz] = [16, 17];
@@ -98,12 +100,12 @@ export function* outsideSteps(site: Site, signs: Signs, gate: Gate): Steps<Part[
   }
   yield;
   const village = new Part('village', 'parvis');
-  yield* villageSteps(village, site);
+  yield* villageSteps(village, site, concert ? signs : null);
   return [p, village];
 }
 
 /** Village des supporters : arches gonflables au-dessus de la piste, chausson et moustache géants, étals, guirlandes. */
-function* villageSteps(p: Part, site: Site): Steps<void> {
+function* villageSteps(p: Part, site: Site, concert: Signs | null): Steps<void> {
   const sp = site.spline;
   const [q, t, r] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const probe = new THREE.Vector3();
@@ -120,14 +122,18 @@ function* villageSteps(p: Part, site: Site): Steps<void> {
     for (const e of [0, n]) p.solid.cyl(pt(e).x, -0.1, pt(e).z, 1.7, 0.7, ST.black);
   });
   yield;
-  slipper(p, frame(62, 0, 334, -2.1, 2.1));
-  moustache(p, V(8, 0, 286), 2.4);
+  if (concert) concertVillage(p, concert, site);
+  else {
+    slipper(p, frame(62, 0, 334, -2.1, 2.1));
+    moustache(p, V(8, 0, 286), 2.4);
+  }
   // étals rayés le long de la piste, dos au vide
   let k = 0;
   for (const [x, z, lat] of [[-60, 294, 17], [-73, 330, 17.5], [-58, 368, 17.5], [-24, 372, 17], [6, 372, 17], [34, 372, 17], [76, 368, 17.5], [90, 345, 17.5], [80, 298, 17.5], [48, 288, 17.5], [-29, 230, -17], [-34, 252, -17], [-30, 238, 17]] as const) {
     sp.frameAt(at(x, z), q, t, r);
     const c = q.clone().addScaledVector(r, lat);
     if (Math.abs(site.road(c.x, c.z).lat) < 14.5) continue;
+    if (concert && CONCERT_STANDS.some(([sx, sz]) => Math.hypot(sx - c.x, sz - c.z) < 13)) continue;
     const m = frame(c.x, -0.1, c.z, Math.atan2(-r.x * lat, -r.z * lat));
     const [a, b] = CLUBS[k % 2];
     p.solid.box(0, 0, 0, 8, 1.5, 2.6, a, 0, m);
