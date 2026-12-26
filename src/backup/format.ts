@@ -46,6 +46,7 @@ export const SETTING_KEYS: readonly string[] = [
   'elysee-kart.keys.v1',
   'elysee-kart.touch',
   'elysee-kart.a11y.v1',
+  'elysee-kart.beginner.v1', // réglages à rendre quand « Aides débutant » s'éteint : va avec les deux clés ci-dessus
   'elysee-kart.graphics',
   'elysee-kart.fpsCap',
   'elysee-kart.eco',
