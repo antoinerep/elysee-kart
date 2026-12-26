@@ -1800,6 +1800,12 @@ Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et 
 - Record : enregistré comme avant ; fêté seulement si un temps existant est battu ou si le joueur est sur le podium, sinon « premier temps enregistré » (`src/records/recordParty.ts`).
 - « Circuit suivant » au tableau final, course simple hors ligne à 1 ou 2 joueurs : ordre du menu, sans le circuit d'essai ni Les Marches du pouvoir (`src/core/nextTrack.ts`).
 
+### 7.13.3 Écran des circuits
+
+- Une image prise dans le jeu par circuit, son tracé, ses records s'il y en a, et sa difficulté (`level` dans `src/track/cityMeta.ts`) : facile (18 m de large, aucun virage serré), moyen, difficile (moins de 13 m), très difficile (Les Marches du pouvoir).
+- « Lancer la course » reste visible sans défiler dès 1024×640.
+- Un circuit change ? Relancer `node scripts/vignettes.mjs` (images et tracés).
+
 ### 7.14 (retiré) Crotte géante signature
 
 Retirée de tous les circuits à la demande du PO le 2026-12-26 : hors sujet. Ne pas la remettre.

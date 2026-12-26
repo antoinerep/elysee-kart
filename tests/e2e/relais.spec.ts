@@ -234,7 +234,7 @@ test('à deux sur un kart : plein écran, rôles inversés à chaque passage, 4 
   await page.locator('.go-btn:not(.gp-go)').click();
   await racing(page);
   expect(await mine(page)).toMatchObject({ drivers: ['philippe', 'washington'], views: 1, two: true, laps: 4 });
-  const roles = page.locator('.rl-roles');
+  const roles = page.locator('.rl-roles:not(.fusion)');
   await expect(roles).toHaveText('J1 conduit · J2 lance objets et pouvoirs');
   await go(page);
   await page.evaluate(() => window.__game!.giveItem(0, 'bouclier'));
