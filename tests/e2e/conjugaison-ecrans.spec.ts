@@ -266,3 +266,15 @@ test('Paris : appels de dessin et coût d’un changement de question (test 15)'
   expect(res.calls).toBeLessThan(150);
   expect(res.change.max).toBeLessThan(34); // deux rafraîchissements d'un écran à 60 Hz
 });
+
+test('nouveau joueur : la Conjugaison ne s’ouvre pas sur un circuit grisé', async ({ page }) => {
+  const errors = errorsOf(page);
+  await page.goto('/?mobile=0&nosw=1&firstrun=1');
+  await ready(page);
+  await openFeature(page, 'conjugaison');
+  await page.locator('.char-card[data-char=attal]').click();
+  await expect(page.locator('.track-list')).toBeVisible();
+  await expect(page.locator('.track-card.selected')).not.toHaveClass(/short/);
+  await expect(page.locator('.overlay.menu:not(.hidden) .go-btn')).toBeEnabled();
+  expect(errors).toEqual([]);
+});

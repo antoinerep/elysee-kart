@@ -8,6 +8,7 @@
  *
  * Le français est embarqué (langue source et repli) ; l'anglais et l'allemand sont des morceaux chargés à la demande.
  */
+import { elideTemplate } from './elision';
 import { fr } from './fr';
 import type { Content } from './content/types';
 
@@ -56,7 +57,8 @@ export function isSingular(n: number, lang: Lang = active): boolean {
 
 export function format(text: string, params: Readonly<Record<string, string | number>> | undefined, lang: Lang = active): string {
   if (!params) return text;
-  return text.replace(TOKEN, (_m, name: string, one: string | undefined, many: string | undefined) => {
+  const source = lang === 'fr' ? elideTemplate(text, params) : text;
+  return source.replace(TOKEN, (_m, name: string, one: string | undefined, many: string | undefined) => {
     const v = params[name];
     if (one !== undefined) return isSingular(Number(v), lang) ? one : (many ?? '');
     return typeof v === 'number' ? fmtNumber(v, lang) : String(v);

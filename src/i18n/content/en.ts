@@ -6,12 +6,12 @@ import type { Content } from './types';
 export const content: Content = {
   newsLines: {
     start: [
-      'LIVE {city}: the Grand Prix is on, {n} drivers on the grid',
-      'THEY’RE OFF {city}: {n} karts hit the campaign trail',
+      'LIVE {city}: the Grand Prix is on, {n} {n#driver|drivers} on the grid',
+      'THEY’RE OFF {city}: {n} {n#kart hits|karts hit} the campaign trail',
       'The polls are open… sorry, the race is on {city}',
       'Green light {city}: the official campaign has begun',
       'First corners {city}: campaign headquarters hold their breath',
-      'LOCAL NEWS {city}: {n} karts in a 30 zone, residents ask for autographs',
+      'LOCAL NEWS {city}: {n} {n#kart|karts} in a 30 zone, residents ask for autographs',
     ],
     overtake: [
       'BREAKING: {a} overtakes {b} {zone}',

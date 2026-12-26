@@ -186,7 +186,7 @@ test('à la souris : un pilote à camp imposé, puis « Rejouer » garde le mode
   // Sans boussole : le clic donne la main au sélecteur, et survoler d'autres cartes n'y change rien.
   await (await driverCard(page, 'merkel')).click();
   await expect(row).toHaveClass(/active/);
-  await page.locator('.char-card[data-char=merz]').hover();
+  await page.locator('.char-card[data-char=attal]').hover();
   await expect(page.locator('.char-card.selected')).toHaveAttribute('data-char', 'merkel');
   await row.locator('.team-btn.auto').click();
   await expect(page.locator('.track-list')).toBeVisible();

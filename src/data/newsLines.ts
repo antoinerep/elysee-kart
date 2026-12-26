@@ -11,6 +11,8 @@
  * (« à Hambourg »), {n} rang/quantité, {sig} nom de signature, {pct} {delta} sondage, {d} écart (s),
  * {time} chrono, {sc} nom du raccourci.
  */
+import { isSingular } from '../i18n/core';
+import { elideTemplate } from '../i18n/elision';
 import { langContent } from '../i18n/core';
 
 export type NewsKind =
@@ -67,12 +69,12 @@ export const NEWS_PRIORITY: Record<NewsKind, number> = {
 
 export const NEWS_LINES: Record<NewsKind, readonly string[]> = {
   start: [
-    'EN DIRECT {city} : départ du Grand Prix, {n} pilotes sur la grille',
-    'C’EST PARTI {city} : {n} karts s’élancent pour la campagne',
+    'EN DIRECT {city} : départ du Grand Prix, {n} {n#pilote|pilotes} sur la grille',
+    'C’EST PARTI {city} : {n} {n#kart s’élance|karts s’élancent} pour la campagne',
     'Ouverture du scrutin… pardon, de la course {city}',
     'Feu vert {city} : la campagne officielle est lancée',
     'Premiers virages {city} : les états-majors retiennent leur souffle',
-    'PROXIMITÉ {city} : {n} karts en zone 30, les riverains demandent un autographe',
+    'PROXIMITÉ {city} : {n} {n#kart|karts} en zone 30, les riverains demandent un autographe',
   ],
   overtake: [
     'URGENT : {a} double {b} {zone}',
@@ -770,12 +772,12 @@ export interface NewsVars {
   sc?: string;
 }
 
-const TOKEN = /\{(a|b|zone|city|n|sig|pct|delta|d|time|sc)\}/g;
+const TOKEN = /\{(a|b|zone|city|n|sig|pct|delta|d|time|sc)(?:#([^|}]*)\|([^}]*))?\}/g;
 
 /** Remplit un gabarit ; un jeton absent est remplacé par une chaîne vide, puis les espaces sont normalisés. */
 export function fillNews(tpl: string, v: NewsVars): string {
-  return tpl
-    .replace(TOKEN, (_m, k: keyof NewsVars) => v[k] ?? '')
+  return elideTemplate(tpl, v as Readonly<Record<string, unknown>>)
+    .replace(TOKEN, (_m, k: keyof NewsVars, one: string | undefined, many: string | undefined) => (one === undefined ? (v[k] ?? '') : isSingular(Number(v[k])) ? one : (many ?? '')))
     .replace(/\s+([,:)])/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .trim();

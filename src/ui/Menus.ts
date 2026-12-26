@@ -38,6 +38,7 @@ import { CONJ_DIFFICULTY, CONJ_TRACKS_TOO_SHORT, conjGroup } from '../conjugaiso
 import { loadConj, updateConj } from '../conjugaison/store';
 import { CONJ_LEVEL_LABEL, CONJ_TEXTS, recordText } from '../conjugaison/texts';
 import { CONJ_LEVELS, type ConjLevel } from '../conjugaison/verbs';
+import { fitTrackIndex } from './trackFit';
 import { screenBar } from './screenBar';
 import {
   GAME_SUBTITLE,
@@ -169,10 +170,10 @@ function loadLaps(): number {
  * parallèle : cast local tant que le contrat n'est pas fusionné.
  */
 export const DIFFICULTY_CHOICES: readonly { id: Difficulty; title: string; tag: string; hint: string }[] = [
-  { id: '50cc', title: t('diff.50cc'), tag: '50cc', hint: t('diff.50cc.hint') },
-  { id: '100cc', title: t('diff.100cc'), tag: '100cc', hint: t('diff.100cc.hint') },
-  { id: '150cc', title: t('diff.150cc'), tag: '150cc', hint: t('diff.150cc.hint') },
-  { id: 'elysee' as Difficulty, title: t('diff.elysee'), tag: '200cc', hint: t('diff.elysee.hint') },
+  { id: '50cc', title: t('diff.50cc'), tag: t('diff.tag', { n: 50 }), hint: t('diff.50cc.hint') },
+  { id: '100cc', title: t('diff.100cc'), tag: t('diff.tag', { n: 100 }), hint: t('diff.100cc.hint') },
+  { id: '150cc', title: t('diff.150cc'), tag: t('diff.tag', { n: 150 }), hint: t('diff.150cc.hint') },
+  { id: 'elysee' as Difficulty, title: t('diff.elysee'), tag: t('diff.tag', { n: 200 }), hint: t('diff.elysee.hint') },
 ];
 const DIFFICULTIES: Difficulty[] = DIFFICULTY_CHOICES.map((d) => d.id);
 export { DIFFICULTY_STORAGE_KEY };
@@ -618,7 +619,7 @@ export class Menus {
         this.renderRecords();
       });
     });
-    const ttTab = el('div', 'diff-btn rec-diff-btn rec-tt-btn', this.recDiffRow, `${t('title.tt')} <small>150cc</small>`);
+    const ttTab = el('div', 'diff-btn rec-diff-btn rec-tt-btn', this.recDiffRow, `${t('title.tt')} <small>${t('diff.tag', { n: 150 })}</small>`);
     ttTab.addEventListener('click', () => {
       this.recRow = 1;
       this.recDiff = DIFFICULTIES.length;
@@ -968,7 +969,11 @@ export class Menus {
   }
 
   show(s: MenuScreen | null): void {
-    if (s === 'track') this.applyFirstRun();
+    if (s === 'track') {
+      this.applyFirstRun();
+      // La présélection du nouveau joueur ignore le mode : jamais d'ouverture sur un circuit grisé.
+      if (this.conjMode || this.relaisMode) this.leaveShortTrack();
+    }
     this.screen = s;
     if (s !== 'character' && s !== 'track') this.fromTitle = false;
     if (s === 'title' || s === 'track') this.refreshSeason();
@@ -1323,9 +1328,7 @@ export class Menus {
 
   /** Circuit trop court pour le niveau, ou réservé à la course simple : on montre le premier qui convient. */
   private leaveShortTrack(): void {
-    const id = this.tracks[this.trackSel]?.id;
-    const next = id !== undefined && this.unfit(id) ? this.tracks.findIndex((x) => x.available && !this.unfit(x.id)) : -1;
-    this.selectTrack(next >= 0 ? next : this.trackSel);
+    this.selectTrack(fitTrackIndex(this.tracks, this.trackSel, (id) => this.unfit(id)));
   }
 
   /** Lignes de l'écran dans l'ordre affiché ; gauche et droite des autres lignes passent par la navigation commune. */

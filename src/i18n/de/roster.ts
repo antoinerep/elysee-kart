@@ -96,7 +96,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
     status: 'Gast — Bundeskanzler',
     sig: 'Sauerland-Kiste',
     short: 'Sauerland-Kiste — Flugzeug wirft vor dir eine Kiste ab',
-    description: 'Ein kleines Flugzeug wirft eine Kiste auf das nächste Kart vor dir (80 m): 0,8 s Überschlag. Niemand da? Es schleppt dich: 0,6 s Boost.',
+    description: 'Ein kleines Flugzeug wirft eine Kiste auf das nächste Kart vor dir (80 m): 0,8 s Überschlag. Niemand da? Es zieht dich mit: 0,6 s Boost.',
   },
   hollande: {
     status: 'Ex-Präsident (2012–2017)',
@@ -136,8 +136,8 @@ export const roster: Readonly<Record<string, RosterText>> = {
   },
   royal: {
     status: 'Ex-Kandidatin (2007), Ex-Ministerin',
-    sig: 'Mutigkeit',
-    short: 'Mutigkeit — schluckt 1 Treffer und macht daraus Boost',
+    sig: 'Bravitüde',
+    short: 'Bravitüde — schluckt 1 Treffer und macht daraus Boost',
     description: '5 s Schild: Der Treffer, den es schluckt, schiebt dich an (1 s Boost ×1,35). Trifft dich niemand, passiert nichts; das Misstrauensvotum kommt durch.',
   },
   sarkozy: {
