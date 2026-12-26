@@ -737,7 +737,10 @@ export class Menus {
         this.refreshTrackRows();
       };
       card.addEventListener('click', pick);
-      onPress(card, pick);
+      // Liste qui défile : seul le clic choisit, un glissement du doigt ne change rien.
+      onPress(card, () => {
+        if (!this.deck.scrolls) pick();
+      });
       this.trackCards.push(card);
     };
     tracks.forEach((tr, i) => {
@@ -998,6 +1001,7 @@ export class Menus {
       this.trackRow = 0;
       this.refreshTrackRows();
       this.refreshTrackRecords();
+      this.deck.reveal();
     }
     if (s === 'records') {
       this.records?.load(); // relit le stockage (autre onglet, effacement…)

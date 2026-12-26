@@ -26,6 +26,9 @@ async function fits(page: Page): Promise<{ overflow: string[]; cut: string[] }> 
         // Téléphone : la grille des pilotes défile (docs/pilotes-2.md §16), ses cartes peuvent dépasser en bas.
         const g = b.closest('.char-grid');
         if (g && getComputedStyle(g).overflowY === 'auto' && g.scrollHeight > g.clientHeight && g.getBoundingClientRect().bottom <= innerHeight) continue;
+        // Téléphone : les circuits défilent en largeur, les cartes suivantes dépassent à droite.
+        const l = b.closest('.track-list');
+        if (l && l.scrollWidth > l.clientWidth && r.top >= 0 && r.bottom <= innerHeight) continue;
         if (r.top < -0.5 || r.bottom > innerHeight + 0.5 || r.left < -0.5 || r.right > innerWidth + 0.5) cut.push((b.textContent ?? '').trim().slice(0, 24));
       }
     }
