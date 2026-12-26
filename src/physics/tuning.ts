@@ -1038,6 +1038,14 @@ export const NAME_TAG_HUMAN_MIN_PX = 34;
 export const NAME_TAG_MIN_PX = 18;
 /** Agrandissement max d'une étiquette (× sa taille de base, en m) pour tenir la hauteur minimale à l'écran. */
 export const NAME_TAG_MAX_SCALE = 10;
+/** Étiquettes qui se recouvrent (render/tagDeclutter.ts) : retard avant de s'effacer / de revenir, puis durée des fondus (s). */
+export const NAME_TAG_HIDE_DELAY = 0.1;
+export const NAME_TAG_SHOW_DELAY = 0.35;
+export const NAME_TAG_FADE_OUT_TIME = 0.12;
+export const NAME_TAG_FADE_IN_TIME = 0.2;
+/** Anti-clignotement : distance comptée × ce facteur pour celle qui a la place ; air exigé pour revenir (× sa demi-hauteur). */
+export const NAME_TAG_KEEP_BONUS = 0.85;
+export const NAME_TAG_SHOW_MARGIN = 0.3;
 /** Case objet / roulette en écran partagé : côté = fraction de la plus petite dimension (16:9) de la vue, bornée (px CSS). */
 export const SPLIT_ITEM_SLOT_FRAC = 0.2;
 export const SPLIT_ITEM_SLOT_MIN = 72;

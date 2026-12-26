@@ -223,7 +223,7 @@ describe('étiquettes du lot', () => {
     const models = CHARACTERS.slice(0, 3).map((c) => new KartModel(c));
     const tags = CHARACTERS.slice(0, 3).map((c) => new NameTag(c));
     models.forEach((m, i) => {
-      m.root.position.set(i - 1, 0, [5, 20, 10][i]);
+      m.root.position.set((i - 1) * 5, 0, [5, 20, 10][i]); // assez écartés pour que les noms ne se recouvrent pas
       m.root.rotation.y = i;
       m.root.add(tags[i].sprite);
       scene.add(m.root);

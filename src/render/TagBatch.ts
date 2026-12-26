@@ -2,6 +2,8 @@
  * Étiquettes de nom de tous les karts en 1 draw call : une texture commune (une case par étiquette) et un seul maillage,
  * dont les rectangles sont posés face à la caméra avant chaque rendu (donc pour chaque vue de l'écran partagé).
  *
+ * Deux étiquettes ne se recouvrent pas : `TagDeclutter` (un état par caméra) donne l'opacité de chacune, portée par ses
+ * sommets.
  * Même image qu'avec un sprite par étiquette : même taille, même brouillard, les plus lointaines dessinées d'abord.
  * Une étiquette dont le texte change est repeinte seule, et seule sa case part au GPU. Zéro allocation par image.
  * La feuille complète ne sert qu'au premier envoi : elle est ensuite jetée, et repeinte par `restore` si besoin.
@@ -9,6 +11,11 @@
 import * as THREE from 'three';
 import { dropPixels } from '../core/trackMemory';
 import { TAG_TEX_H, TAG_TEX_W, type NameTag } from './NameTag';
+import { TagDeclutter } from './tagDeclutter';
+
+/** Part opaque de l'étiquette dans son rectangle (bords de la texture transparents, cf. `NameTag.paint`). */
+const PILL_W = 248 / 256;
+const PILL_H = 48 / 64;
 
 const _view = new THREE.Vector3();
 const _at = new THREE.Vector2();
@@ -38,6 +45,11 @@ export class TagBatch {
   private readonly order: number[];
   private readonly depth: number[];
   private painted = false;
+  private readonly color: THREE.BufferAttribute;
+  /** Étiquettes candidates en repère caméra : x, y, z, demi-largeur, demi-hauteur. */
+  private readonly quad: Float64Array;
+  /** Fondus de chaque vue (une par caméra). */
+  private readonly views = new WeakMap<THREE.Camera, { declutter: TagDeclutter; at: number }>();
 
   constructor(private readonly tags: readonly NameTag[]) {
     const n = tags.length;
@@ -53,13 +65,16 @@ export class TagBatch {
     this.index = new THREE.BufferAttribute(new Uint16Array(n * 6), 1).setUsage(THREE.DynamicDrawUsage);
     const uv = new Float32Array(n * 8);
     for (let i = 0; i < n; i++) uv.set([0, 1 - (i + 1) / n, 1, 1 - (i + 1) / n, 1, 1 - i / n, 0, 1 - i / n], i * 8);
+    this.quad = new Float64Array(n * 5);
+    this.color = new THREE.BufferAttribute(new Float32Array(n * 16).fill(1), 4).setUsage(THREE.DynamicDrawUsage);
     const g = new THREE.BufferGeometry();
+    g.setAttribute('color', this.color);
     g.setAttribute('position', this.pos);
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(this.index);
     // Le tri par le champ de la caméra est fait étiquette par étiquette (`place`).
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthWrite: false }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthWrite: false, vertexColors: true }));
     this.mesh.name = 'kart-tags';
     this.mesh.renderOrder = 3;
     this.mesh.matrixAutoUpdate = false;
@@ -78,10 +93,13 @@ export class TagBatch {
     this.mesh.matrixWorld.copy(camera.matrixWorld);
     const P = camera.projectionMatrix.elements;
     const cull = this.mesh.frustumCulled; // coupé par le préchauffage, qui doit tout dessiner
-    const { order, depth } = this;
+    const { order, depth, quad } = this;
     const p = this.pos.array as Float32Array;
-    let n = 0;
+    let view = this.views.get(camera);
+    if (!view) this.views.set(camera, (view = { declutter: new TagDeclutter(this.tags.length), at: 0 }));
+    const d = view.declutter;
     for (let i = 0; i < this.tags.length; i++) {
+      d.present[i] = 0;
       const s = this.tags[i].sprite;
       if (!s.visible || s.parent?.visible === false) continue;
       const e = s.matrixWorld.elements;
@@ -89,11 +107,47 @@ export class TagBatch {
       const hw = columnLength(e, 0) / 2;
       const hh = columnLength(e, 4) / 2;
       const { x, y, z } = _view;
+      const w = P[11] * z + P[15];
       if (cull) {
-        const w = P[11] * z + P[15];
         if (w <= 0) continue;
         if (Math.abs(P[0] * x + P[8] * z + P[12]) - P[0] * hw > w || Math.abs(P[5] * y + P[9] * z + P[13]) - P[5] * hh > w) continue;
       }
+      d.present[i] = 1;
+      d.human[i] = this.tags[i].kind === 'human' ? 1 : 0;
+      d.depth[i] = -z;
+      d.box[i * 4] = (P[0] * x + P[8] * z + P[12]) / w;
+      d.box[i * 4 + 1] = (P[5] * y + P[9] * z + P[13]) / w;
+      d.box[i * 4 + 2] = (P[0] * hw * PILL_W) / w;
+      d.box[i * 4 + 3] = (P[5] * hh * PILL_H) / w;
+      const q = i * 5;
+      quad[q] = x;
+      quad[q + 1] = y;
+      quad[q + 2] = z;
+      quad[q + 3] = hw;
+      quad[q + 4] = hh;
+    }
+    if (cull) {
+      const now = performance.now();
+      d.step(Math.min(0.1, (now - view.at) / 1000));
+      view.at = now;
+    }
+    const c = this.color.array as Float32Array;
+    let n = 0;
+    let faded = false;
+    for (let i = 0; i < this.tags.length; i++) {
+      if (!d.present[i]) continue;
+      const alpha = cull ? d.alpha[i] : 1;
+      if (alpha <= 0) continue;
+      if (c[i * 16 + 3] !== alpha) {
+        c[i * 16 + 3] = c[i * 16 + 7] = c[i * 16 + 11] = c[i * 16 + 15] = alpha;
+        faded = true;
+      }
+      const q = i * 5;
+      const x = quad[q];
+      const y = quad[q + 1];
+      const z = quad[q + 2];
+      const hw = quad[q + 3];
+      const hh = quad[q + 4];
       const o = i * 12;
       p[o] = p[o + 9] = x - hw;
       p[o + 3] = p[o + 6] = x + hw;
@@ -108,6 +162,7 @@ export class TagBatch {
       depth[k] = z;
       order[k] = i;
     }
+    if (faded) this.color.needsUpdate = true;
     if (n === 0) return 0;
     this.pos.needsUpdate = true;
     const ix = this.index.array as Uint16Array;
