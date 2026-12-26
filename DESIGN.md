@@ -1436,7 +1436,6 @@ Le musée de nuit ouvre ses portes en plein jour : gala d'inauguration. Même tr
 - **Tableaux bavards** : sept portraits inventés. À l'approche d'un kart, la bouche s'ouvre, les yeux le suivent, une bulle peinte apparaît (`vernissage.*` dans `i18n/*/menu.ts`). Un seul maillage, aucune allocation. Mouvements réduits : bulle toujours visible, visage immobile, invités immobiles.
 - **Ronde** : serveurs et chariot à desserts suivent exactement les trajets des gardiens et du chariot de nuit (mêmes rayons).
 - **Turbos** : les cinq turbos existants sont servis sur des plateaux d'argent bordés de petits fours ; force et position inchangées.
-- **Crotte signature** : socle rehaussé de 3,4 à 5 m dans les deux versions (la barrière le cachait) ; de jour, cordon, cartel sans texte et trois admirateurs.
 - **Musique** : « Valse des petits fours » (`audio/score/vernissage.ts`), valse originale à 156 temps par minute ; plus forte près de l'orchestre de chambre.
 
 #### 7.0.0 octodecies Acqua alta à Venise
@@ -1458,7 +1457,6 @@ Matin gris argenté après la pluie, la ville a de l'eau jusqu'aux chevilles et 
 - **Bots** : contrat `TrackData.flood` (`gentle`, `laneAt(t)`). La ligne de course passe sur les planches (`AI_FLOOD_SLACK` 0,5 m) ; à chaque zone, le bot choisit les planches avec la chance `boards` de son niveau (0,75 en 50cc, 0,85, 0,92, 1 à l'Élysée), avec moins d'écart (`AI_FLOOD_NOISE` 0,55, `AI_FLOOD_PERSONAL` 0,4, plafond `AI_FLOOD_SPREAD` 0,9 m) et le même évitement (`AI_FLOOD_AVOID` 1). Mesure (3 courses de 3 tours) : 80 à 88 % du temps sur les planches, durée de course de −4,4 à +1,7 % par rapport à la version normale, aucun bot coincé.
 - **Annonce** : deux bandes claires en travers de la route, deux panneaux à vagues, premières planches orange et crème ; rives crème tout du long.
 - **Gags** : serveur imperturbable en bottes jaunes et son client au journal ; gondoles garées en double file sur la place, sabot et contravention, gondolier bras au ciel ; orchestre sur chaises hautes d'arbitre ; chats en file sur leur propre passerelle, d'une chatière à l'autre ; pigeons sur bouées canard. Les passants portent des bottes de pêche vives.
-- **Crotte signature** : radeau déplacé au bout de la Riva dans les trois versions, face aux karts pendant toute la ligne droite, taille 13 au lieu de 16 pour laisser passer les gondoles.
 - **Budget** : 52 maillages, 168 078 triangles. Pour y tenir, moins de tables et de passants sur la place, ni masques ni estrade de café, un fil à linge sur trois en moins.
 - **Eau** : une seule nappe translucide animée, teinte du ciel en vue rasante, aucun reflet calculé.
 - **Musique** : « Barcarolle en bottes » (`audio/score/acqua.ts`), composition originale en 6/8 : mandoline, guitare et contrebasse pincées, clarinette ; plus forte près de l'orchestre.
@@ -1791,35 +1789,11 @@ Circuit `stade` (sources et règles de droit : `docs/lieux-3.md` § 3). Stade, c
 - **Public** (`props/stade/fans.ts`) : ≈ 5 500 silhouettes instanciées, ola et écharpes calculées par la carte graphique ; moitié en mode Fluide, 45 % en qualité basse. Le dedans n'est pas dessiné depuis le parvis, ni l'inverse.
 - **Musique** : « Fanfare pour une pelouse volante », fa majeur, 144 BPM, cornet, trombone, tuba, chœur.
 
-### 7.14 Crotte géante signature
+### 7.14 (retiré) Crotte géante signature
 
-Clin d'œil commun à tous les circuits et à toutes leurs variantes : une seule crotte par circuit (spirale brune, gros yeux, sourire, mouches), tournée vers les karts qui arrivent. Décor seulement, sans collision, hors de la route, des raccourcis et des vols. Jamais sur ni devant un lieu de culte ou de mémoire, un personnage ou un drapeau. Modèle : `src/track/props/common/crotte.ts` ; place : `CROTTE` dans chaque ville (`props/<ville>/crotte.ts` à Lyon et Caventou, où elle est fondue dans le décor). Version allégée à Monistrol, Stadtpark et au Grand Stade ; version « mini » (≈ 220 triangles) à Paris, Berlin et Rome. Test : `crotte-signature.test.ts`.
+Retirée de tous les circuits à la demande du PO le 2026-12-26 : hors sujet. Ne pas la remettre.
 
-| Circuit | Emplacement | Hauteur |
-|---|---|---|
-| Lyon | toit de l'immeuble peint, au-dessus du tunnel ; éclairée la nuit | 19,5 m |
-| Hambourg | toit du hangar à bananes, à la sortie des conteneurs | 16 m |
-| Monistrol | pré aux vaches, avant le château | 15 m |
-| Lille | pelouse de la Citadelle, face au virage | 15 m |
-| Paris | toits de zinc, face à la sortie de l'épicerie | 14 m |
-| Rome | toit-terrasse au bout de la place | 13 m |
-| Berlin | toit des bureaux, face à la première ligne droite ; loin du Mur de « nuit89 » | 16 m |
-| Marseille | îlot rocheux, face à la descente vers la mer | 20 m |
-| Bruxelles | immeuble de bureaux du quartier européen | 13 m |
-| Londres | immeuble de brique du quai | 12 m |
-| Venise | radeau dans la lagune, entre les trajets des bateaux | 16 m |
-| Repas présidentiel | sur un plat d'argent, sur la nappe | 14 m |
-| La Chambre | sur un pot, à côté du tipi | 10 m |
-| Caventou | toit de la grande barre, au-dessus du passage | 18 m |
-| Saint-Quentin | toit du hangar, rue Albert Thomas | 9,5 m |
-| Stadtpark | grande pelouse, au bord de l'allée | 14 m |
-| Nuit au Lou-vroum | sur un socle doré, salle rouge | 8,5 m |
-| Le Grand Stade | parvis des supporters | 14 m |
-| Les Marches du pouvoir | colonne au-dessus du vide | 14 m |
-
----
-
-### 7.15 Saint-Quentin — Le Tour de la basilique
+### 7.15 Rue Mulot — Saint-Quentin
 
 Circuit `saintquentin` (hors Grands Prix), sur de vraies rues, à l'échelle 0,67. Fichiers : `src/track/cities/saintquentin.ts` et `src/track/props/saintquentin/`. Test : `tests/unit/track-saintquentin.test.ts`.
 
@@ -1833,7 +1807,7 @@ Circuit `saintquentin` (hors Grands Prix), sur de vraies rues, à l'échelle 0,6
 | Turbos, boîtes | 7 pads, 9 rangées |
 | Raccourci | « Allée du parking », au sud de la basilique, sans toucher l'édifice : 1,40 s, vitesse 0,92, sans turbo |
 | Tour des bots | 78 s en 50cc, 69 s en 100cc, 60 s en 150cc, 54 s en Élysée (moyenne sur 3 tours) |
-| Gags | chantier où une personne travaille et quatre regardent, déménagement trop chargé, crotte signature (§7.14) ; rien devant la basilique, les monuments ni la maison jaune |
+| Gags | chantier où une personne travaille et quatre regardent, déménagement trop chargé ; rien devant la basilique, les monuments ni la maison jaune |
 | Musique | « Le Tour des cloches », sol dorien, 138 BPM, composition originale |
 | Budget mesuré | 148 900 triangles, 56 maillages, 6,9 Mo |
 
@@ -2042,6 +2016,7 @@ Le clavier est lu par `KeyboardEvent.code`, donc par position physique : WASD su
 | Objet | X ou Q (A en AZERTY) | X (2) |
 | Signature (M2) | C ou E | Y (3) |
 | Reset | R | Back (8) |
+| Revoir le coup ou l'arrivée | V | Back (8), une fois arrivé |
 | Pause | Échap / P | Start (9) |
 | Aide | H | — |
 

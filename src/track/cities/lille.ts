@@ -58,11 +58,7 @@ import { weldSteps } from '../props/common/simplify';
 import { treeClipped, treeRound } from '../props/common/trees';
 import { tintVertexColors } from '../variants/weather';
 import { hintSteps, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
-import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
-
-/** Crotte géante signature : pelouse de la Citadelle, face au virage. */
-const CROTTE: CrotteSpot = { x: -409, y: 0, z: -179, face: [-347, -191], size: 15 };
 
 export const meta = cityMeta('lille');
 
@@ -312,7 +308,6 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<LilleTrack> {
     tintVertexColors(clouds, [1.25, 1.22, 1.18]);
     (clouds.material as THREE.MeshToonMaterial).emissive.setHex(0x9fb0c0);
   }
-  addCrotte(track.root, CROTTE);
   return track;
 }
 

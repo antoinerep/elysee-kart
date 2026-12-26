@@ -467,7 +467,7 @@ export class Hud {
     const rbtn = el('div', 'menu-buttons', rb);
     const resDefs: [string, ResultsChoice][] = [
       [t('hud.playAgain'), 'replay'],
-      [`${t('hud.review')}${kbTouch(' (R)', '')}`, 'review'],
+      [`${t('hud.review')}${kbTouch(' (V)', '')}`, 'review'],
       [TEAM_TEXTS.driver, 'driver'],
       [t('ui.menu'), 'menu'],
     ];

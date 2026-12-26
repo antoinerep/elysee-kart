@@ -1,5 +1,5 @@
 /**
- * Replay / photo — couche DOM : invite discrète « R : revoir » (cliquable / tactile), bandes noires cinéma,
+ * Replay / photo — couche DOM : invite discrète « V : revoir » (cliquable / tactile), bandes noires cinéma,
  * « REPLAY » clignotant, zone de tap pour quitter, et masquage des autres éléments du HUD pendant le replay/photo
  * (classes posées sur la racine du HUD : `rp-hide-all` = tout sauf `.rp-ui`, `rp-hide-overlays` = menus/pause).
  */
@@ -64,7 +64,7 @@ export class ReplayOverlay {
     ensureStyle();
     this.hudRoot = hudRoot;
     this.root = div('rp-ui', hudRoot);
-    this.prompt = div('rp-prompt', this.root, '<kbd class="kb-only">R</kbd>' + t('replay.watch'));
+    this.prompt = div('rp-prompt', this.root, '<kbd class="kb-only">V</kbd>' + t('replay.watch'));
     this.prompt.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -87,9 +87,9 @@ export class ReplayOverlay {
     return this.promptTime > 0;
   }
 
-  /** Invite « R : revoir » pendant `dur` secondes. */
+  /** Invite « V : revoir » pendant `dur` secondes. */
   showPrompt(text: string, dur: number): void {
-    this.prompt.innerHTML = `<kbd class="kb-only">R</kbd>${text}`;
+    this.prompt.innerHTML = `<kbd class="kb-only">V</kbd>${text}`;
     this.promptTime = dur;
     this.prompt.classList.add('show');
   }

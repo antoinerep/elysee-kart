@@ -1,5 +1,5 @@
 /**
- * Saint-Quentin : « Le Tour de la basilique », ≈ 1 770 m, plan réel au 0,67.
+ * Saint-Quentin : « Rue Mulot », ≈ 1 770 m, plan réel au 0,67.
  *
  * Sens de la course : départ au bout d'une rue de brique, face à la maison jaune, rue Mulot, rue Pompidou, rond-point,
  * boulevard, traversée du parc (stabilisé, pelouses roulables, kiosque contourné), rue du Moulin, rue des Jacobins avec la
@@ -66,7 +66,7 @@ const DETAIL_AREA = 1.5;
 
 export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   const track = buildTrack({
-    name: 'Saint-Quentin — Le Tour de la basilique',
+    name: 'Rue Mulot — Saint-Quentin',
     controlPoints: CONTROL_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,

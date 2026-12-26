@@ -48,10 +48,9 @@ describe('Lou-vroum — vernissage', { timeout: 120_000 }, () => {
     }
   });
 
-  it('ni cambrioleur ni alarme ; la crotte signature est là', () => {
+  it('ni cambrioleur ni alarme', () => {
     const n = names(track);
     expect(n.filter((x) => /cambrioleur|gardien|alarme|laser/.test(x))).toEqual([]);
-    expect(n.some((x) => /crotte/.test(x))).toBe(true);
     expect(n.length).toBeLessThan(90);
     expect(names(createTrack()).sort()).toEqual(names(night).sort()); // rien ne déteint sur la nuit
   });

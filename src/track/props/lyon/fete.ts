@@ -9,7 +9,6 @@
  * Confort visuel : aucune fréquence de motif au-dessus de `FETE_MAX_HZ` (demande du PO : jamais plus de 2 Hz).
  * Qualité basse (ombres coupées) : un simple fondu de teintes remplace les motifs.
  */
-import { CROTTE, crotteY } from './crotte';
 import * as THREE from 'three';
 import type { FacadeAtlas } from '../common/facadeAtlas';
 import { placeY } from '../hambourg/kit';
@@ -331,7 +330,6 @@ function stages(hf: HeightField): Stage[] {
     stage(placeMatrix(PALAIS.x, CITY_Y, PALAIS.z, PALAIS.yaw), 22, (x, y, z) => (y < 0.9 || y > 17 || Math.abs(x) > 14.8 || z > 1 || z < -13.6 ? 0 : M.palais)),
     stage(placeY(ROUE.x, 0, ROUE.z, ROUE.yaw), 14, (x, y, z) => (y < 0.9 || Math.abs(z) > 2.9 || Math.hypot(x, y - ROUE.cy) > ROUE.r + 3.4 ? 0 : M.roue), (x, y, _z, _k, o) => void o.set(Math.atan2(y - ROUE.cy, x) / (Math.PI * 2), Math.hypot(x, y - ROUE.cy))),
     stage(placeMatrix(STATUE_POS.x, CITY_Y, STATUE_POS.z, 0), 8, (x, y, z) => (y > 1 && y < 18 && Math.hypot(x, z) < 6.4 ? M.statue : 0)),
-    stage(placeMatrix(CROTTE.x, crotteY(hf), CROTTE.z, 0), 14, (x, y, z) => (y > -0.5 && y < CROTTE.size * 1.2 && Math.hypot(x, z) < CROTTE.size * 0.7 ? M.statue : 0)),
     stage(placeMatrix(METAL_TOWER_POS.x, hf.heightAt(METAL_TOWER_POS.x, METAL_TOWER_POS.z), METAL_TOWER_POS.z, 0.3), 10, (x, y, z) => (y > 0.3 && Math.max(Math.abs(x), Math.abs(z)) < 7.2 ? M.tourMetal : 0)),
     stage(placeMatrix(CRAYON_POS.x, CITY_Y, CRAYON_POS.z, 0), 24, (x, y, z) => (y > 8.2 && Math.hypot(x, z) < 17 ? M.crayon : 0)),
   ];

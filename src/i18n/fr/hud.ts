@@ -24,7 +24,7 @@ export default {
   'hud.resetHint': '<kbd>{key}</kbd> : se replacer',
   'hud.standings': 'Classement',
   'hud.playAgain': 'Rejouer',
-  'hud.reviewFinish': 'Revoir l’arrivée (R)',
+  'hud.reviewFinish': 'Revoir l’arrivée (V)',
   'hud.newRace': 'Relancer une course',
   'hud.toLobby': 'Revenir au salon',
   'hud.controls': 'Commandes <small>(H pour masquer)</small>',

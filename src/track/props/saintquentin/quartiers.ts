@@ -192,8 +192,7 @@ export function* buildQuartiers(t: Ville): Steps<void> {
   mark('hôtel de pierre', 'serurier', 'richelieu', 0.3, L, 9.4, lot({ w: 15, bays: ['f', 'f', 'p', 'f', 'f', 'f'], floors: 3, h0: 4, h: 3.3, wall: 0xd3c39c, trim: 0xeee2c4, jambs: true, quoins: true, rise: 0.3, balcony: true, rails: true, roof: 'mansard', dormers: 4 }));
   mark('maisonnette grise', 'serurier', 'richelieu', 0.3, R, 9.4, lot({ w: 7, depth: 5, bays: ['m', 'p', 'm'], floors: 1, h0: 3.6, wall: 0xb9b0a2, trim: 0xa59c8d, band: null, roof: 'slate', tile: TEINTE.ardoiseClaire, chimney: false }));
   // ---- 14. rue Albert Thomas
-  const barn = mark('hangar', 'richelieu', 'florimond', 0.62, R, 10.5, { w: HANGAR.w, depth: HANGAR.depth, build: hangar });
-  t.hangar = barn;
+  mark('hangar', 'richelieu', 'florimond', 0.62, R, 10.5, { w: HANGAR.w, depth: HANGAR.depth, build: hangar });
   mark('bâtiment blanc', 'richelieu', 'florimond', 0.42, L, 16, lot({ w: 22, depth: 8, bays: ['f', 'f', 'f', 'f', 'f', 'f', 'f', 'f'], floors: 3, h0: 3.2, wall: 0xeceae2, trim: 0xd5d3ca, band: 0xd5d3ca, roof: 'flat' }));
   // ---- 15. entrée de la rue du départ
   mark('angle rayé', 'florimond', 'depart', 0.62, L, 9.3, lot({ w: 11, bays: ['v', 'p', 'v', 'v'], floors: 3, wall: 0xc4683f, skin: 'brick', stripes: 0xecdcb6, trim: 0xecdcb6, shop: 0x3a3d40, balcony: true, roof: 'mansard', dormers: 2 }));

@@ -31,8 +31,8 @@ test('568×320 : « Lancer la course » ne recouvre rien, pour toutes les villes
     await open(page, `?mobile=1&nosw=1&lang=${lang}`);
     await page.evaluate(() => window.__game!.game.menus.show('track'));
     const cards = page.locator('.track-card');
-    await expect(cards).toHaveCount(18);
-    for (let i = 0; i < 18; i++) {
+    await expect(cards).toHaveCount(21);
+    for (let i = 0; i < 21; i++) {
       await cards.nth(i).tap();
       await expect(cards.nth(i)).toHaveClass(/selected/);
       const where = `${lang}, ${(await cards.nth(i).locator('.track-city').textContent())!}`;

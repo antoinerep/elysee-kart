@@ -4,7 +4,6 @@
  */
 import * as THREE from 'three';
 import type { Murals } from './fresque';
-import { buildCrotte } from './crotte';
 import { buildBerthelotFar } from './berthelot';
 import { Face, PAL, UP } from './kit';
 import { LANE, TUNNEL, type P2 } from './layout';
@@ -28,12 +27,9 @@ export interface Lights {
   poly(pts: readonly THREE.Vector3[], color: number, facing: THREE.Vector3): void;
 }
 
-export function buildBarre(t: Town, art: Murals, lights: Lights, root: THREE.Object3D): void {
+export function buildBarre(t: Town, art: Murals, lights: Lights): void {
   buildBerthelotFar(t);
-  t.mass.keep(() => {
-    slab(t);
-    buildCrotte(t.mass, root, BARRE.top + 0.5);
-  });
+  t.mass.keep(() => slab(t));
   passage(t, art, lights);
   parking(t);
   arsonvalStreet(t);

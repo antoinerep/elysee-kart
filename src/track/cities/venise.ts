@@ -36,14 +36,10 @@ import { createGroundDetail, keepTriangles, type GroundKind } from '../props/com
 import { cullBeyond, splitIntoSectors } from '../props/common/sectors';
 import { weldSteps } from '../props/common/simplify';
 import { SplashSystem } from '../props/venise/water';
-import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { ACQUA_ENVIRONMENT, ACQUA_ROAD, type AcquaInfo } from '../props/venise/acqua';
 import { FLOOD_ZONES, boardAt, boardTop, boardMiddle, floodRule, zoneAtS } from '../props/venise/acquaFlood';
 import * as T from '../../physics/tuning';
 import { runSteps, type Steps } from '../../core/steps';
-
-/** Crotte géante signature : sur un radeau, au bout de la lagune, droit devant sur toute la Riva. */
-const CROTTE: CrotteSpot = { x: 435, y: -1, z: 135, face: [330, 102], size: 13, base: 'radeau', baseHeight: 1.8 };
 
 export const meta = cityMeta('venise');
 
@@ -464,7 +460,6 @@ export function* veniseSteps(mode: VeniseMode = 'normal'): Steps<VeniseTrack> {
     decor,
   };
   yield* lightenMeshes(track.root, { structures: 28, 'venise:town': 28, 'venise:relief': 28, terrain: 28 }, ['terrain']);
-  addCrotte(track.root, CROTTE);
   return track;
 }
 

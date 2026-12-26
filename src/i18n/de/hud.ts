@@ -24,7 +24,7 @@ export default {
   'hud.resetHint': '<kbd>{key}</kbd>: zurücksetzen',
   'hud.standings': 'Rangliste',
   'hud.playAgain': 'Nochmal',
-  'hud.reviewFinish': 'Zieleinlauf ansehen (R)',
+  'hud.reviewFinish': 'Zieleinlauf ansehen (V)',
   'hud.newRace': 'Neues Rennen starten',
   'hud.toLobby': 'Zurück zur Lobby',
   'hud.controls': 'Steuerung <small>(H zum Ausblenden)</small>',

@@ -28,11 +28,7 @@ import { bakeInstances, cullByRange, splitInstances, splitIntoSectors } from '..
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { DOUANE, installDouane } from '../props/paris/douane';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
-import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
-
-/** Crotte géante signature : sur les toits de zinc, face à la sortie de l’épicerie. */
-const CROTTE: CrotteSpot = { x: 96.5, y: 25.2, z: -10, face: [70, 64], size: 14, light: 'mini' };
 
 export { PARIS_PASSAGE, parisPassagePath } from '../props/paris/passage';
 
@@ -262,7 +258,6 @@ export function* parisSteps(opts?: TrackCreateOptions): Steps<ParisTrack> {
     out.strike = yield* buildParisStrike(out, buildParisLayout(false), layout);
   }
   yield* splitForCulling(out);
-  addCrotte(out.root, CROTTE);
   return out;
 }
 

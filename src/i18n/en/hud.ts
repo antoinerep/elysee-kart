@@ -26,7 +26,7 @@ export default {
   'hud.resetHint': '<kbd>{key}</kbd>: back on track',
   'hud.standings': 'Standings',
   'hud.playAgain': 'Play again',
-  'hud.reviewFinish': 'Watch the finish again (R)',
+  'hud.reviewFinish': 'Watch the finish again (V)',
   'hud.newRace': 'Start another race',
   'hud.toLobby': 'Back to the lobby',
   'hud.controls': 'Controls <small>(H to hide)</small>',

@@ -1,17 +1,16 @@
 import { FROM, TO } from './parc';
 /**
  * Saint-Quentin : la rue. Trottoirs, bouches des rues voisines derrière leurs barrières, rond-point, parvis et parking,
- * stationnement, lampadaires, poteaux de bois, chantier, clins d'œil, et la crotte signature sur le toit du hangar.
+ * stationnement, lampadaires, poteaux de bois, chantier et clins d'œil.
  */
 import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import { mulberry32, type BuiltTrack } from '../../TrackBuilder';
 import { carveWalls } from '../../shortcutHints';
-import { addCrotte } from '../common/crotte';
 import { Face, PAL } from '../caventou/kit';
 import { FINAL, ISLAND, real, ROUNDABOUTS, turn, type P2 } from './layout';
 import { yellowKerb } from './maison';
-import { HANGAR, JARDIN, PARVIS } from './quartiers';
+import { JARDIN, PARVIS } from './quartiers';
 import { PARC } from './parc';
 import { BACK_STREETS, CROSS_STREETS, type SideStreet } from './rues';
 import { inside, PLAZA, toPath, wallRuns, type Ville } from './ville';
@@ -265,13 +264,6 @@ export function* buildMobilier(t: Ville, track: BuiltTrack): Steps<void> {
   load(1.95, 0.5, 1.1, 0.5, 0.6, 0x4f7f9c);
   load(3.05, 0.9, 0.5, 0.9, 0.2, 0xf0b040);
   t.bush(mp[0], 5.15, mp[1], 0.5, 0.65, 0.5, 0x4f8a3f);
-
-  // ---- la crotte : sur le faîte du grand hangar, face aux karts qui arrivent
-  if (t.hangar) {
-    const top = t.hangar.p(HANGAR.w / 2 - 3, HANGAR.wall + HANGAR.rise - 0.15, -HANGAR.depth / 2);
-    const hs = t.s([top.x, top.z]);
-    addCrotte(track.decor, { x: top.x, y: top.y, z: top.z, face: t.at(hs - 60, 0), size: 9.5 });
-  }
 
   // ---- quelques passants
   for (const [n, f, lat] of [['pompidou', 14, 8.2], ['jacobins', 30, -8.1], ['gouvernement', 26, -8.2], ['raspail', 40, 8.2], ['raspail', 42, 8.3], ['serurier', 34, -8.2], ['parc', 60, 14.2], ['parc', 61.4, 14.2], ['boulevard', -30, -11], ['chevalier', 24, -8.2]] as const) {

@@ -81,8 +81,6 @@ export class Ville {
   readonly built: { poly: readonly P2[]; x: number; z: number; r: number }[] = [];
   /** Zones sans maison : parvis, jardins, parking. */
   readonly open: (readonly P2[])[] = [];
-  /** Façade du grand hangar (la crotte se pose dessus). */
-  hangar: Face | null = null;
   /** Grands platanes du parc, lampadaires verts anciens. */
   readonly planes: Spot[] = [];
   readonly lanterns: Spot[] = [];

@@ -61,7 +61,7 @@
 html.a11y-reduced-motion #hud .tuto-icon { animation: none !important; }
 
 /* Pendant le tutoriel : objet + signature sous le bandeau ; messages courts et feux décalés d'autant. */
-#hud.tuto-on .hud-items { top: calc(min(19vh, 92px) + 4px); }
+#hud.tuto-on .hud-items { top: calc(min(19vh, 112px) + 8px); }
 #hud.tuto-on .hud-popup { top: 21%; }
 #hud.tuto-on .hud-lights { top: 20%; }
 /* Entraînement (sans rivaux, tours illimités) : ni chrono, ni position, ni classement. */

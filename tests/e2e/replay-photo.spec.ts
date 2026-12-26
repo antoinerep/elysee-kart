@@ -37,7 +37,7 @@ async function driveOneLap(page: Page): Promise<void> {
 }
 
 test.describe('Replay & mode photo', () => {
-  test('arrivée → replay lancé (R) puis quitté (Échap) sans erreur', async ({ page }) => {
+  test('arrivée → replay lancé (V) puis quitté (Échap) sans erreur', async ({ page }) => {
     const errors = await load(page);
     await page.evaluate(() => window.__game!.startRace({ characterId: 'merkel', difficulty: '150cc', laps: 1, trackId: 'test', skipCountdown: true }));
     await driveOneLap(page);
@@ -45,7 +45,7 @@ test.describe('Replay & mode photo', () => {
     await expect(page.locator('.rp-prompt.show')).toBeVisible({ timeout: 3_000 });
     const buf = await page.evaluate(() => window.__game!.game.replay.buffer.count);
     expect(buf).toBeGreaterThan(30);
-    await page.keyboard.press('KeyR');
+    await page.keyboard.press('KeyV');
     await page.waitForFunction(() => window.__game!.game.replay.playing, null, { timeout: 5_000 });
     await expect(page.locator('.rp-cine.on')).toBeVisible();
     await expect(page.locator('.rp-label')).toHaveText('REPLAY');

@@ -55,7 +55,7 @@ function eachTriangle(visit: (name: string, a: THREE.Vector3, b: THREE.Vector3, 
 
 describe('Saint-Quentin — plan', () => {
   it('meta, registre, hors Grands Prix', () => {
-    expect(meta).toMatchObject({ id: 'saintquentin', city: 'Saint-Quentin' });
+    expect(meta).toMatchObject({ id: 'saintquentin', city: 'Rue Mulot' });
     expect(getTrackEntry('saintquentin')?.create).toBeTruthy();
     expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('saintquentin'))).toBe(false);
   });
@@ -176,15 +176,13 @@ describe('Saint-Quentin — la basilique', () => {
     }
   });
 
-  it('dépasse les toits, aucun gag à ses abords', () => {
+  it('dépasse les toits', () => {
     let roofs = 0;
     const [cx, cz] = nave(BASILICA.length / 2, 0);
     eachTriangle((name, p, q, r) => {
       if (Math.hypot(p.x - cx, p.z - cz) > BASILICA.length * 0.75 && /masonry|details/.test(name)) roofs = Math.max(roofs, p.y, q.y, r.y);
     });
     expect(roofs).toBeLessThan(BASILICA.eaves);
-    const turd = new THREE.Box3().setFromObject(track.root.getObjectByName('crotte')!).getCenter(new THREE.Vector3());
-    for (const [x, z] of [[cx, cz], HOUSE_AT, KIOSK.at]) expect(Math.hypot(turd.x - x, turd.z - z)).toBeGreaterThan(120);
   });
 });
 

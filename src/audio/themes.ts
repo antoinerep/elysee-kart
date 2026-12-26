@@ -225,7 +225,7 @@ export function themeForTrack(idOrName: string | undefined): ScoreId {
   for (const fete of ['braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage', 'acqua'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('musee') || s.includes('musée') || s.includes('lou-vroum')) return 'musee';
-  if (s.includes('saintquentin') || s.includes('saint-quentin') || s.includes('tour de la basilique')) return 'saintquentin';
+  if (s.includes('saintquentin') || s.includes('saint-quentin') || s.includes('rue mulot')) return 'saintquentin';
   if (s === 'stade' || s.startsWith('stade:') || s.includes('grand stade')) return 'stade';
   if (s.includes('chambre')) return 'chambre'; // toujours avant Hambourg (« c-hamb-re »)
   if (s.includes('hamb') || s.includes('hafen') || s.includes('stadtpark')) return 'hamburg';

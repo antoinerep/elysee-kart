@@ -224,17 +224,6 @@ function stairs(r: Room): void {
 }
 function salon(r: Room): void {
   buffet(r, 157, FLOOR_Y, 98, Math.PI / 2 - 0.12, 17);
-  // le chef-d'œuvre signature : cordon doré en arc et cartel sans texte
-  for (let i = 0; i < 6; i++) {
-    const p = (j: number): THREE.Vector3 => V(191 + 7 * Math.cos(Math.PI * (1.1 + j * 0.16)), FLOOR_Y, 172 + 7 * Math.sin(Math.PI * (1.1 + j * 0.16)));
-    const a = p(i);
-    r.solid.box(a.x, a.y, a.z, 0.24, 1.6, 0.24, MU.gold);
-    if (i < 5) r.solid.beam(a.setY(FLOOR_Y + 1.4), p(i + 1).setY(FLOOR_Y + 1.4), 0.18, 0xc22744);
-  }
-  const m = frame(184, FLOOR_Y, 164.4, Math.PI + 0.25);
-  r.solid.box(0, 0, 0, 0.3, 2.6, 0.3, MU.gold, 0, m);
-  r.solid.prim('box', 0, 3.1, 0, 2.4, 1.5, 0.14, 0xfffdf4, 0, m, -0.2);
-  for (let i = 0; i < 3; i++) r.solid.prim('box', i === 2 ? -0.4 : 0, 3.45 - i * 0.34, 0.12, i === 2 ? 1 : 1.8, 0.12, 0.06, i ? 0x9a94a8 : MU.goldDark, 0, m, -0.2);
   for (const [z, c] of [[92, CREAM], [117, 0xffc2cc], [142, CREAM]] as const) drape(r, V(141, 16.2, z), V(211, 16.2, z), 1.8, 5, c, 8);
   for (const z of [84, 110, 136, 160]) r.sun(176, FLOOR_Y + 0.12, z, 26, 9, 5);
 }
@@ -410,7 +399,6 @@ export class Gala {
         }
       }
     }
-    if (r.id === 'salon') for (const [x, z] of [[183, 170], [198.6, 164.4], [201, 172]] as const) crowd.add(x, FLOOR_Y, z, Math.atan2(191 - x, 172 - z), 'extase', 1.5);
     if (r.id === 'galerie') for (const x of [-8.5, -4.8]) crowd.add(thiefFrameX() + x, FLOOR_Y, 153, 2.2, 'bravo');
     if (r.id === 'cour') for (const [x, z] of [[-131.6, 66.5], [-131.4, 57]] as const) crowd.add(x, TERRACES[2], z, -Math.PI / 2, 'extase');
     if (crowd.spots.length) this.crowds.set(r.id, crowd);

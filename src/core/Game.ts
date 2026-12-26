@@ -344,7 +344,7 @@ export class Game {
   private readonly camYaws: number[] = [0, 0];
   /** Contre-la-montre & fantômes (src/ghost). */
   readonly ghosts = new GhostDirector();
-  /** Replay instantané (R) + mode photo (F) — src/replay. Solo hors ligne uniquement. */
+  /** Replay instantané (V) + mode photo (F) — src/replay. Solo hors ligne uniquement. */
   readonly replay: ReplaySystem;
   private readonly replayCtx: ReplayFrameContext;
 
@@ -2553,6 +2553,7 @@ export class Game {
     const pausePressed = input.consumePause();
     let resetPressed = input.consumeReset();
     const photoPressed = input.consumePhoto();
+    const replayPressed = input.consumeReplay();
     const reset2Pressed = input.consumeReset(1);
 
     const race = this.race;
@@ -2579,9 +2580,9 @@ export class Game {
     }
     this.handleMenuActions();
     if (this.mode === 'menu') this.hud.updateToast(dt);
-    // Replay : R pendant l'invite « revoir » ou sur le tableau final ; F : mode photo.
+    // Replay : V pendant l'invite « revoir » ou sur le tableau final (R ou Back aussi, une fois arrivé : en course, ils replacent le kart) ; F : mode photo.
     this.replay.overlay.update(dt);
-    if (resetPressed && this.canReplay() && (this.replay.promptActive || this.hud.resultsOpen)) {
+    if ((replayPressed || (resetPressed && (this.hud.resultsOpen || this.race.racers[0]?.finished))) && this.canReplay() && (this.replay.promptActive || this.hud.resultsOpen)) {
       resetPressed = false;
       if (this.startReplay(this.replay.promptActive ? this.replay.promptKind : 'finish')) return;
     }
@@ -2948,7 +2949,7 @@ export class Game {
     return c;
   }
 
-  /** Événement de course → tampon du replay + invite « R : revoir » (arrivée, gros coup reçu). */
+  /** Événement de course → tampon du replay + invite « V : revoir » (arrivée, gros coup reçu). */
   private replayEvent(e: GameEvent): void {
     const rp = this.replay;
     rp.onEvent(e);
@@ -3039,6 +3040,7 @@ export class Game {
     input.consumeReset(1);
     const back = input.consumePause();
     const photoKey = input.consumePhoto();
+    input.consumeReplay();
     input.clearMenuActions();
     const rp = this.replay;
     if (rp.photo.open) {

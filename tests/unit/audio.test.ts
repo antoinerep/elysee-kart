@@ -329,7 +329,7 @@ describe('Bande-son composée (partitions)', () => {
     expect(themeForTrack('Hafen Grand Prix')).toBe('hamburg');
     expect(themeForTrack('monistrol')).toBe('monistrol');
     expect(themeForTrack('saintquentin')).toBe('saintquentin');
-    expect(themeForTrack('Saint-Quentin — Le Tour de la basilique')).toBe('saintquentin');
+    expect(themeForTrack('Rue Mulot — Saint-Quentin')).toBe('saintquentin');
     expect(themeForTrack('Sentiers du Bilhard')).toBe('monistrol');
     expect(themeForTrack('Grand Prix de l’Étoile')).toBe('paris');
     expect(themeForTrack('Circuito dei Sette Colli')).toBe('rome');

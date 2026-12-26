@@ -1,6 +1,6 @@
 /**
  * Replay instantané : enregistrement continu (tampon circulaire 10 s, 30 Hz, 8 karts + événements), invite
- * « R : revoir » après l'arrivée ou un gros coup reçu (culbute, Ippon, Douane), lecture avec caméras cinématiques
+ * « V : revoir » après l'arrivée ou un gros coup reçu (culbute, Ippon, Douane), lecture avec caméras cinématiques
  * et ralenti, et mode photo (`photo`). Branché par `core/Game` (pas de simulation pendant le replay / la photo).
  *
  * Debug / tests : `__game.game.replay` (`playing`, `t`, `clip`, `buffer.count`, `photo.lastPngSize`…).
@@ -131,7 +131,7 @@ export class ReplaySystem {
     }
   }
 
-  /** Propose « R : revoir » pendant PROMPT_TIME s. */
+  /** Propose « V : revoir » pendant PROMPT_TIME s. */
   offer(kind: ReplayKind): void {
     this.offerKind = kind;
     this.overlay.showPrompt(kind === 'hit' ? t('replay.watchHit') : t('replay.watchFinish'), REPLAY.PROMPT_TIME);
