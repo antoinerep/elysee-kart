@@ -6,12 +6,12 @@ import type { Content } from './types';
 export const content: Content = {
   newsLines: {
     start: [
-      'LIVE {city}: Der Grand Prix beginnt, {n} Karts stehen bereit',
-      'LOS GEHT’S {city}: {n} Karts starten in den Wahlkampf',
+      'LIVE {city}: Der Grand Prix beginnt, {n} {n#Kart steht|Karts stehen} bereit',
+      'LOS GEHT’S {city}: {n} {n#Kart startet|Karts starten} in den Wahlkampf',
       'Die Wahllokale sind offen … pardon, das Rennen {city} ist eröffnet',
       'Grünes Licht {city}: Der offizielle Wahlkampf hat begonnen',
       'Erste Kurven {city}: Die Parteizentralen halten den Atem an',
-      'VOR ORT {city}: {n} Karts in der Tempo-30-Zone, die Anwohner bitten um Autogramme',
+      'VOR ORT {city}: {n} {n#Kart|Karts} in der Tempo-30-Zone, die Anwohner bitten um Autogramme',
     ],
     overtake: [
       'EILMELDUNG: {a} überholt {b} {zone}',
@@ -25,7 +25,7 @@ export const content: Content = {
       'EILMELDUNG: {a} übernimmt {zone} die Führung',
       'MACHTWECHSEL: {a} stürzt {b} {zone} vom Thron',
       'Neuer Favorit: {a} führt jetzt vor {b}',
-      'SONDERSENDUNG: {a} führt {zone} in der Tempofrage',
+      'SONDERSENDUNG: {a} gibt {zone} das Tempo vor',
       '{b} verliert {zone} die Führung an {a}',
     ],
     hit: [
@@ -609,7 +609,7 @@ export const content: Content = {
     'Qui a mis un rond-point dans ma rivière ?': 'Wer hat einen Kreisverkehr in meinen Fluss gebaut?',
     // Ségolène Royal (« bravitude » : mot inventé, rendu par un mot tout aussi inventé)
     'Du courage, et de la vitesse !': 'Mut, und ordentlich Tempo!',
-    'Bravitude ! Touchez-moi, et je repars plus vite !': 'Mutigkeit! Trefft mich, und ich werde nur schneller!',
+    'Bravitude ! Touchez-moi, et je repars plus vite !': 'Bravitüde! Trefft mich, und ich werde nur schneller!',
     'Avec bravoure, et avec le sourire !': 'Mit Mut und mit einem Lächeln!',
     'Il fallait être brave !': 'Da musste man tapfer sein!',
     'Le dictionnaire peut m’attendre à l’arrivée !': 'Der Duden kann im Ziel auf mich warten!',
@@ -833,8 +833,8 @@ export const content: Content = {
     'Pour moi, le plus beau mot du dictionnaire, c’est « droits de douane ».': 'Für mich ist das schönste Wort im Wörterbuch „Zoll“.',
     'Tariffs! Everybody pays. A beautiful toll booth.': 'Zölle! Alle zahlen. Eine wunderschöne Mautstelle.',
     'Droits de douane ! Tout le monde paie. Un péage magnifique.': 'Zölle! Alle zahlen. Eine wunderschöne Mautstelle.',
-    'I am a Tariff Man.': 'Ich bin ein Zoll-Mann.',
-    'Je suis un homme de droits de douane.': 'Ich bin ein Zoll-Mann.',
+    'I am a Tariff Man.': 'Ich bin der Zollmann.',
+    'Je suis un homme de droits de douane.': 'Ich bin der Zollmann.',
     'Excuse me, coming through. A very big overtake.': 'Verzeihung, ich komme durch. Ein ganz großes Überholmanöver.',
     'Pardon, je passe. Un très grand dépassement.': 'Verzeihung, ich komme durch. Ein ganz großes Überholmanöver.',
     'Nobody has ever overtaken like this. Nobody. Ever!': 'So hat noch nie jemand überholt. Niemand. Nie!',

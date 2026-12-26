@@ -32,7 +32,7 @@ export default {
   'item.langueDeBois.fx': '{s} Blase aus Brettern: schickt das 1. Geschoss zurück oder schluckt eine Falle / Bremse (nicht das Misstrauensvotum). Leeres Politikergerede heißt auf Französisch „Holzzunge“, daher die Bretter.',
   'item.langueDeBois.act': 'der nächste Schuss fliegt zum Absender zurück ({s})',
   'item.langueDeBois.say': '„Diese Frage werde ich nicht beantworten.“',
-  'item.promesse': 'Wahlversprechen',
+  'item.promesse': 'Wahl\u00adversprechen', // césure au mot composé sous la case d'objet
   'item.promesse.fx': 'Falsche „?“-Box, {m} m hinter dir (das „?“ steht auf dem Kopf). Bei Kontakt: {s} Rutschen, Tempo −{p}.',
   'item.promesse.act': 'falsche Box hinter dir: Wer sie nimmt, rutscht {s}',
   'item.promesse.say': '„Morgen gibt’s Freibier!“',
@@ -234,7 +234,7 @@ export default {
   'ev.tailwind': 'Rückenwind!',
   'ev.fondue': 'Fondue!',
   'ev.hajime': 'Hajime!',
-  'ev.bravery': 'Mutigkeit: Schub!',
+  'ev.bravery': 'Bravitüde: Schub!',
   'ev.lastThird': 'Letztes Drittel: Boost!',
   'ev.income': 'Grundeinkommen: Boost geschenkt!',
   'ev.sober': 'Sparmodus: Boost für dich!',

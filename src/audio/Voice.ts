@@ -15,6 +15,7 @@
  *
  * Sans speechSynthesis ni AudioContext (Node/tests) : file, cooldowns et sous-titres fonctionnent, sans son.
  */
+import { elideTemplate } from '../i18n/elision';
 import type { GameEvent } from '../core/types';
 import { CHARACTERS } from '../data/characters';
 import {
@@ -362,9 +363,11 @@ export function splitSegments(text: string): string[] {
   return parts.length ? parts : [text];
 }
 
-/** Remplit un gabarit d'annonce ; élision « de Emmanuel » → « d’Emmanuel ». */
+/** Remplit un gabarit d'annonce ; élision « de Emmanuel » → « d’Emmanuel », majuscule en tête de phrase (« Autsch! Ein … »). */
 export function fillAnnouncement(tpl: string, vars: Record<string, string | number>): string {
-  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? '')).replace(/\bde ([AEIOUYÉÈÊÂÎÔaeiouyéèêâîô])/g, 'd’$1');
+  return elideTemplate(tpl, vars)
+    .replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''))
+    .replace(/(^|[.!?] )(\p{Ll})/gu, (_, before: string, first: string) => before + first.toUpperCase());
 }
 
 function characterName(id: string): string {
