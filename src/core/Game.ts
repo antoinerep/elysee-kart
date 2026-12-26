@@ -116,7 +116,7 @@ import { REPLAY_MAX_KARTS } from '../replay/ReplayBuffer';
 import { HeadLook } from '../render/HeadLook';
 import { track, type PlayMode } from '../analytics';
 import { Tutorial } from '../tutorial/Tutorial';
-import { setTutorialMark, shouldPromptTutorial } from '../tutorial/storage';
+import { getTutorialMark, setTutorialMark, shouldPromptTutorial } from '../tutorial/storage';
 import { TUTORIAL_BOT_SPEED_MULT, TUTORIAL_PRACTICE_DIFFICULTY, TUTORIAL_PRACTICE_LAPS, TUTORIAL_RACE_BOTS, TUTORIAL_RACE_DIFFICULTY, TUTORIAL_RACE_LAPS } from '../physics/tuning';
 import { getLang, ordinal, t, tFrench } from '../i18n';
 import { bubbleText } from '../i18n/lines';
@@ -1660,6 +1660,7 @@ export class Game {
   /** Mesure d'audience : événement `race_start` (aucune donnée personnelle). */
   private trackRaceStart(mode: PlayMode): void {
     this.playMode = mode;
+    if (this.menus.dismissTutorialPrompt() && getTutorialMark() === null) setTutorialMark('later');
     const r = this.race;
     const { trackId, variant } = parseVariantTrackId(this.trackId);
     track('race_start', { track: trackId, variant, laps: r.laps, difficulty: r.difficulty, mode, character: r.racers[0]?.character.custom ? 'perso' : (r.racers[0]?.character.id ?? '') });
@@ -2660,6 +2661,7 @@ export class Game {
         if (inRace && (e.type === 'lap' || e.type === 'finish')) this.onRecordEvent(e);
         if (inRace && e.type === 'finish' && e.racerId === 0 && !this.tutorial.active) {
           this.trackRaceFinish();
+          this.menus.endFirstRun();
           this.raceStats.finish(race, this.trackId, this.playMode, net?.role === 'client');
         }
         if (inRace) this.tutorial.onEvent(e);

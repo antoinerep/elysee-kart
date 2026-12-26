@@ -77,8 +77,11 @@
 .overlay.menu button:focus-visible,
 .ek-back:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 
-/* Sous « Jouer » : tutoriel (1re visite) ou « Rejouer » (ensuite), plus discrets que « Jouer ». */
-.overlay.title .title-tuto { padding: clamp(6px, 1.4dvh, 12px); border-radius: 12px; background: rgba(0, 85, 164, 0.9); border: 2px solid #ffd23f; font: 700 clamp(13px, 2.2dvh, 16px) / 1.25 system-ui, sans-serif; }
+/* Sous « Jouer » : tutoriel (1re visite, mis en avant) ou « Rejouer » (ensuite, discret). */
+.overlay.title .title-tuto { padding: clamp(5px, calc(6dvh - 32px), 14px); border-radius: 14px; background: #0055a4; border: 3px solid #ffd23f; box-shadow: 0 0 0 3px rgba(16, 19, 42, 0.85), 0 0 18px 4px rgba(255, 210, 63, 0.75); font: 800 clamp(13px, calc(5dvh - 18px), 20px) / 1.25 system-ui, sans-serif; animation: tuto-glow 1.8s ease-in-out infinite alternate; }
+.overlay.title .title-tuto > span { display: block; color: #ffd23f; text-align: center; }
+@keyframes tuto-glow { to { box-shadow: 0 0 0 3px rgba(16, 19, 42, 0.85), 0 0 30px 10px rgba(255, 210, 63, 0.95); } }
+html.a11y-reduced-motion .overlay.title .title-tuto { animation: none; }
 .overlay.title .title-tuto.hidden,
 .overlay.title .title-replay.hidden,
 .overlay.menu .menu-btn.hidden { display: none; }
@@ -190,7 +193,7 @@ html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux :
   .overlay.title .title-main .menu-btn { font-size: clamp(26px, 9dvh, 36px); padding: 0.22em 0.6em; }
   .overlay.title .title-entries { flex-direction: row; margin-top: 0; }
   .overlay.title .title-entries .menu-btn { flex: 1 1 auto; width: auto; font-size: clamp(14px, 4.2dvh, 17px); padding: 0.3em 0.5em; white-space: nowrap; }
-  .overlay.title .title-tuto { padding: 4px 8px 5px; font-size: 12px; }
+  .overlay.title .title-tuto { padding: 4px 8px 5px; font-size: 13px; border-width: 2px; }
   .overlay.hub .hub-card { font-size: 16px; gap: 1px; }
   .overlay:is(.hub-options, .hub-settings) .hub-card { font-size: 15px; }
   html.mk-mobile .overlay.hub-settings .hub-card { --per-row: 3; }

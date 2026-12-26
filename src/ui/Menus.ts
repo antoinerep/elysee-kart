@@ -27,6 +27,7 @@ import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
 import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
+import { browserFirstRun, DIFFICULTY_STORAGE_KEY, FIRST_RUN_DIFFICULTY, FIRST_RUN_TRACK } from './firstRun';
 import { hubCard } from './hubCard';
 import { StatsScreen } from './StatsScreen';
 import type { StatsBook } from '../stats/Stats';
@@ -171,7 +172,7 @@ export const DIFFICULTY_CHOICES: readonly { id: Difficulty; title: string; tag: 
   { id: 'elysee' as Difficulty, title: t('diff.elysee'), tag: '200cc', hint: t('diff.elysee.hint') },
 ];
 const DIFFICULTIES: Difficulty[] = DIFFICULTY_CHOICES.map((d) => d.id);
-export const DIFFICULTY_STORAGE_KEY = 'elysee-kart.difficulty';
+export { DIFFICULTY_STORAGE_KEY };
 const DEFAULT_DIFFICULTY = 2; // « Présidentielle » : retour PO « bots trop faibles » en 100cc
 
 function loadDifficulty(): number {
@@ -285,6 +286,11 @@ export class Menus {
   /** Écran pilote ouvert par la pastille du titre : « retour » y ramène. */
   private fromTitle = false;
   private diffSel = loadDifficulty();
+  /** Nouveau joueur (`ui/firstRun`) : décidé au chargement, jusqu'à la fin de sa première course. */
+  private firstRun = browserFirstRun();
+  /** Nouveau joueur : ce qu'il a réglé lui-même n'est plus présélectionné. */
+  private diffChosen = false;
+  private trackChosen = false;
   /** Ligne active de l'écran circuit : 0 = circuits, 1 = difficulté, 2 = tours, 3 = bouton Lancer. */
   private trackRow = 0;
   /** Variantes (agent-track-artist) : ligne « Variante » (trackRow = VARIANT_ROW, entre circuits et difficulté). */
@@ -552,7 +558,7 @@ export class Menus {
       const b = el('div', 'diff-btn battle-diff-btn', brow, `${d.title} <small>${d.tag}</small>`);
       b.addEventListener('click', () => {
         this.battleRow = 1;
-        this.selectDiff(i);
+        this.selectDiff(i, true);
         this.renderBattle();
       });
       this.battleDiffButtons.push(b);
@@ -711,6 +717,7 @@ export class Menus {
     const addCard = (card: HTMLElement, i: number): void => {
       const pick = (): void => {
         this.trackRow = 0;
+        this.trackChosen = true;
         this.selectTrack(i);
         this.refreshTrackRows();
       };
@@ -760,7 +767,7 @@ export class Menus {
       );
       const pick = (): void => {
         this.trackRow = 1;
-        this.selectDiff(i);
+        this.selectDiff(i, true);
         this.refreshTrackRows();
       };
       b.addEventListener('click', pick);
@@ -919,6 +926,7 @@ export class Menus {
   }
 
   show(s: MenuScreen | null): void {
+    if (s === 'track') this.applyFirstRun();
     this.screen = s;
     if (s !== 'character' && s !== 'track') this.fromTitle = false;
     if (s === 'title' || s === 'track') this.refreshSeason();
@@ -964,6 +972,23 @@ export class Menus {
     if (s === 'stats') this.statsScreen.open();
     if (s === 'track') this.onTrackChange?.(this.tracks[this.trackSel]?.id ?? '');
     this.onScreenChange?.(s);
+  }
+
+  /** Présélection du nouveau joueur, course simple à un seul seulement (ni relais, ni conjugaison, ni à deux). */
+  private applyFirstRun(): void {
+    if (!this.firstRun) return;
+    const soft = this.players === 1 && !this.relaisMode && !this.conjMode;
+    if (!this.diffChosen && !this.conjMode) this.selectDiff(soft ? DIFFICULTIES.indexOf(FIRST_RUN_DIFFICULTY) : DEFAULT_DIFFICULTY);
+    if (this.trackChosen) return;
+    const lyon = soft ? this.tracks.findIndex((x) => x.id === FIRST_RUN_TRACK && x.available) : -1;
+    this.selectTrack(lyon >= 0 ? lyon : Math.max(0, this.tracks.findIndex((x) => x.available)));
+  }
+
+  /** Première course terminée : retour aux règles habituelles (la difficulté choisie par le joueur reste). */
+  endFirstRun(): void {
+    if (!this.firstRun) return;
+    if (!this.diffChosen && !this.conjMode) this.selectDiff(DEFAULT_DIFFICULTY);
+    this.firstRun = false;
   }
 
   nav(a: MenuAction): void {
@@ -1045,8 +1070,9 @@ export class Menus {
           const d = a === 'left' ? -1 : 1;
           if (this.trackRow === 0) {
             const n = this.trackCards.length;
+            this.trackChosen = true;
             this.selectTrack((this.trackSel + d + n) % n);
-          } else if (this.trackRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)));
+          } else if (this.trackRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)), true);
           else if (this.trackRow === 2 && this.relaisMode) this.selectRelaisLaps(Math.max(0, Math.min(RELAIS_LAP_CHOICES.length - 1, this.relaisLapSel + d)));
           else if (this.trackRow === 2) this.selectLaps(Math.max(0, Math.min(LAP_CHOICES.length - 1, this.lapSel + d)));
         } else if (a === 'confirm') this.launch();
@@ -1420,6 +1446,7 @@ export class Menus {
       else this.selectLaps(LAP_CHOICES.indexOf(l.laps));
     }
     this.selectDiff(DIFFICULTIES.indexOf(l.difficulty));
+    this.diffChosen = this.trackChosen = true; // les réglages rejoués restent au retour
     this.selectGhost(Math.max(0, GHOST_CHOICES.findIndex((g) => g.id === l.ghost)));
     this.start(l);
   }
@@ -1586,7 +1613,9 @@ export class Menus {
     return true;
   }
 
-  private selectDiff(i: number): void {
+  /** `byPlayer` : choix fait à l'écran. Un nouveau joueur n'a rien d'écrit sans cela. */
+  private selectDiff(i: number, byPlayer = false): void {
+    if (byPlayer) this.diffChosen = true;
     this.diffSel = i;
     this.refreshFall();
     this.diffButtons.forEach((b, j) => b.classList.toggle('selected', j === i));
@@ -1596,6 +1625,7 @@ export class Menus {
       this.refreshConj();
       return;
     }
+    if (this.firstRun && !byPlayer) return;
     try {
       localStorage.setItem(DIFFICULTY_STORAGE_KEY, DIFFICULTIES[i]);
     } catch {
@@ -1646,6 +1676,13 @@ export class Menus {
   setTutorialPrompt(show: boolean): void {
     this.tutorialWanted = show;
     this.refreshTitleSlot();
+  }
+
+  /** Une course part sans réponse à la proposition : ne plus la faire. true = elle était en attente. */
+  dismissTutorialPrompt(): boolean {
+    if (!this.tutorialWanted) return false;
+    this.setTutorialPrompt(false);
+    return true;
   }
 
   /** Affiche l'état du son sur le bouton 🔊/🔇 du titre. */
@@ -1824,7 +1861,7 @@ export class Menus {
     else if (a === 'left' || a === 'right') {
       const d = a === 'left' ? -1 : 1;
       if (this.battleRow === 0) this.battlePlayers = this.battlePlayers === 1 ? 2 : 1;
-      else if (this.battleRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)));
+      else if (this.battleRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)), true);
     } else if (a === 'confirm') {
       if (this.battleRow < 2 && !direct) this.battleRow = 2;
       else {
