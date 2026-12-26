@@ -30,7 +30,11 @@ import { beech, bench, blobMesh, shrub, woodTree, withFar } from '../props/stadt
 import { Site, SOUTH, ULMEN } from '../props/stadtpark/site';
 import { buildStreets } from '../props/stadtpark/streets';
 import { thinTrack } from '../props/stadtpark/thin';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur la grande pelouse, au bord de l’allée. */
+const CROTTE: CrotteSpot = { x: 332, y: 0, z: -42, face: [380, -34], size: 14, light: true };
 
 export const meta = cityMeta('stadtpark');
 
@@ -248,6 +252,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
     track.variant = 'oldtimer';
     track.oldtimer = yield* addOldtimer(track, site);
   }
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

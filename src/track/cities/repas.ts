@@ -29,7 +29,11 @@ import { BOTTLE, GAP_TRAY_HALF, NAPKIN_RAMP, PLATES, PLATE_RISE, REPAS, REPAS_PO
 import { buildRepasDecor, type RepasDecor } from '../props/repas/decor';
 import { SWEET } from '../props/repas/dessertDishes';
 import { addDessert, installCream, type DessertInfo } from '../props/repas/dessert';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : servie sur un plat d’argent. */
+const CROTTE: CrotteSpot = { x: 22, y: -0.1, z: 212, face: [84, 219], size: 14, base: 'plat', baseHeight: 1.6 };
 
 export const meta = cityMeta('repas');
 
@@ -448,6 +452,7 @@ export function* repasSteps(dessert = false): Steps<RepasTrack> {
     track.dessert = yield* addDessert(track, decor, installCream(track));
   }
   track.features = { gap, jumpT, plates, bowls, corridor, shortcutPath, shortcutTurbos, decor };
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

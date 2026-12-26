@@ -143,3 +143,26 @@ export function* weldSteps(geo: THREE.BufferGeometry, maxLen = 24, eps = 0.003):
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
 }
+
+/** Retire les triangles aplatis (surface nulle, donc jamais dessinés) d'une géométrie sans index. */
+export function dropFlat(geo: THREE.BufferGeometry): void {
+  if (geo.index || geo.groups.length > 1) return;
+  const p = geo.getAttribute('position');
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const keep: number[] = [];
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i + 1).sub(a);
+    c.fromBufferAttribute(p, i + 2).sub(a);
+    if (b.cross(c).lengthSq() > 1e-10) keep.push(i, i + 1, i + 2);
+  }
+  if (keep.length === p.count) return;
+  for (const [name, attr] of Object.entries(geo.attributes) as Array<[string, THREE.BufferAttribute]>) {
+    const n = attr.itemSize;
+    const out = new (attr.array.constructor as Float32ArrayConstructor)(keep.length * n);
+    keep.forEach((v, k) => {
+      for (let j = 0; j < n; j++) out[k * n + j] = attr.array[v * n + j];
+    });
+    geo.setAttribute(name, new THREE.BufferAttribute(out, n, attr.normalized));
+  }
+}

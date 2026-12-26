@@ -17,7 +17,11 @@ import { buildPendulums } from '../props/marches/pendulums';
 import { installPlank } from '../props/marches/plank';
 import { HORIZON } from '../props/marches/sky';
 import { buildRoad } from '../props/marches/road';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { applyTempete } from '../props/marches/tempete';
+
+/** Crotte géante signature : sur sa colonne, au-dessus du vide. */
+const CROTTE: CrotteSpot = { x: 105, y: -14, z: 25, face: [46, 0], size: 14, base: 'colonne', baseHeight: 30 };
 
 export const meta = cityMeta('marches');
 
@@ -109,5 +113,6 @@ export function createTrack(opts: TrackCreateOptions = {}): MarchesTrack {
   track.signatures = false;
   track.layout = lay;
   if (opts.variant === 'tempete') applyTempete(track, lay);
+  addCrotte(track.root, CROTTE);
   return track;
 }

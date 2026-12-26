@@ -53,7 +53,11 @@ import { STREAM_SHORTCUT, computeStream, monistrolStreamPath } from '../props/mo
 import { PAL, PRIM, put } from '../props/monistrol/shared';
 import { addConscrits, prepareConscrits, CONSCRITS_ENVIRONMENT, CONSCRITS_SETBACK, type ConscritsInfo } from '../props/monistrol/conscrits';
 import { hintSteps, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : dans le pré aux vaches, avant le château. */
+const CROTTE: CrotteSpot = { x: -193, y: 34.2, z: -118, face: [-209, -182], size: 15, light: true };
 
 export * from '../props/monistrol/layout';
 export { STREAM_SHORTCUT, monistrolStreamPath } from '../props/monistrol/stream';
@@ -284,10 +288,12 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   if (route) {
     track.variant = 'conscrits';
     track.conscrits = yield* addConscrits(ctx, route); // découpe et compacte aussi le reste du circuit
+    addCrotte(track.root, CROTTE);
     return track;
   }
   if (burle) track.burle = yield* addBurle(ctx);
   yield* lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28, 'monistrol:burle:decor': 28 }, ['terrain', 'structures', 'relief']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

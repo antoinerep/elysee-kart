@@ -88,7 +88,11 @@ import {
 } from '../props/rome/forumCut';
 import { hintSteps, installShortcutHints } from '../shortcutHints';
 import { appendShortcutPadMeshes, inShortcutPad, resolveShortcutPads, type ResolvedShortcutPad } from '../shortcutPads';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur un toit-terrasse, face au virage. */
+const CROTTE: CrotteSpot = { x: -237, y: 16.2, z: -376, face: [-180, -350], size: 13, light: 'mini' };
 
 export const meta = cityMeta('rome');
 
@@ -487,6 +491,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
     yield* addForumCutHints(track, cut, true);
     yield* finishMeshes(track, parts, true);
     yield* lighten(track);
+    addCrotte(track.root, CROTTE);
     return track;
   }
   track.details = yield* buildRomeDetails(track, {
@@ -505,6 +510,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   yield* addForumCutHints(track, cut);
   yield* finishMeshes(track, parts);
   yield* lighten(track);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

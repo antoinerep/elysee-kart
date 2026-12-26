@@ -28,11 +28,11 @@ export interface Lights {
   poly(pts: readonly THREE.Vector3[], color: number, facing: THREE.Vector3): void;
 }
 
-export function buildBarre(t: Town, art: Murals, lights: Lights): void {
+export function buildBarre(t: Town, art: Murals, lights: Lights, root: THREE.Object3D): void {
   buildBerthelotFar(t);
   t.mass.keep(() => {
     slab(t);
-    buildCrotte(t.mass, BARRE.top + 0.5);
+    buildCrotte(t.mass, root, BARRE.top + 0.5);
   });
   passage(t, art, lights);
   parking(t);

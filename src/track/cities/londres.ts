@@ -35,7 +35,11 @@ import { LONDON, LONDON_POINTS, THAMES } from '../props/londres/layout';
 import { buildLondonDecor, type LondonDecor } from '../props/londres/decor';
 import { CORONATION_ENVIRONMENT, type CoronationInfo } from '../props/londres/couronnement';
 import { groundKind } from '../props/londres/ville';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur l’immeuble de brique du quai. */
+const CROTTE: CrotteSpot = { x: 142, y: 14.4, z: -120.5, face: [80, -150], size: 12 };
 
 export const meta = cityMeta('londres');
 
@@ -378,6 +382,7 @@ export function* londonSteps(fete = false): Steps<LondonTrack> {
     decor,
   };
   yield* lightenMeshes(track.root, { structures: 28, londonTown: 28, terrain: 28, londonGround: Infinity, 'londres:couronnement:fete': Infinity, 'londres:couronnement:palais': Infinity, 'londres:couronnement:carrosse': Infinity, 'londres:couronnement:carrosse-chiens': Infinity, 'londres:couronnement:vedettes': Infinity, 'londres:couronnement:balcon': Infinity }, ['terrain', 'londonTown']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

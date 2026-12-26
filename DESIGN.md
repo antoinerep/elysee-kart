@@ -1205,7 +1205,6 @@ Code : `src/track/props/londres/couronnement*.ts`. Demande du PO. Le roi, son bl
 | Passages inventés | tunnel sous la barre (large, éclairé, fléché) ; les deux passages à niveau et la voie de service | Le plan réel ne se traverse pas en kart |
 | Rues continues | Berthelot et Abélard sont chacune une seule rue droite, visible des deux côtés à chaque croisement (`CROSSINGS`, 14 bouches), bordée de façades jusqu'aux bouts plantés (`STREET_ENDS`) ; barrières basses à claire-voie | On comprend le quartier et où ne pas aller |
 | École | un seul bâtiment de plain-pied, continu (132 m), à toit plat, de l'autre côté de la rue d'Arsonval. Depuis la rue Berthelot : porte, médaillons, porte, chenille, porte, chenille ; bandeau de fenêtres basses au-dessus | Fidèle aux photos du PO |
-| Crotte géante | 18 m de haut, avec yeux, sourire et mouches, sur le toit de la barre, juste au-dessus du passage ; tournée vers le parking (`crotte.ts`). Décor seulement | Demande du PO ; d'abord posée à Lyon |
 | Collège et abords | à l'ouest du parking, à leur place réelle : barre blanche en trois blocs décalés à toit bombé, gymnase, aile basse grise, blocs et préau rouge orangé, cour, allée, haies, arbres, terrain de foot, petites maisons blanches. L'aile grise est réduite et les maisons décalées pour laisser passer le raccourci ; maisons de fond inventées | Remplace une plaine grise vide |
 | Turbos | aucun devant la maison à la fresque de la rue Abélard | On a le temps de la regarder |
 | Raccourci | l'allée entre deux immeubles de la rue Berthelot, jusqu'au parking ; turbo à l'entrée | Gain 1,11 s, étroit |
@@ -1752,6 +1751,31 @@ Circuit `stade` (sources et règles de droit : `docs/lieux-3.md` § 3). Stade, c
 - **Raccourci** « Par la friterie » : on traverse le stand, largeur 7,2 m, un turbo, gain ≈ 1,8 s.
 - **Public** (`props/stade/fans.ts`) : ≈ 5 500 silhouettes instanciées, ola et écharpes calculées par la carte graphique ; moitié en mode Fluide, 45 % en qualité basse. Le dedans n'est pas dessiné depuis le parvis, ni l'inverse.
 - **Musique** : « Fanfare pour une pelouse volante », fa majeur, 144 BPM, cornet, trombone, tuba, chœur.
+
+### 7.14 Crotte géante signature
+
+Clin d'œil commun à tous les circuits et à toutes leurs variantes : une seule crotte par circuit (spirale brune, gros yeux, sourire, mouches), tournée vers les karts qui arrivent. Décor seulement, sans collision, hors de la route, des raccourcis et des vols. Jamais sur ni devant un lieu de culte ou de mémoire, un personnage ou un drapeau. Modèle : `src/track/props/common/crotte.ts` ; place : `CROTTE` dans chaque ville (`props/<ville>/crotte.ts` à Lyon et Caventou, où elle est fondue dans le décor). Version allégée à Monistrol, Stadtpark et au Grand Stade ; version « mini » (≈ 220 triangles) à Paris, Berlin et Rome. Test : `crotte-signature.test.ts`.
+
+| Circuit | Emplacement | Hauteur |
+|---|---|---|
+| Lyon | toit de l'immeuble peint, au-dessus du tunnel ; éclairée la nuit | 19,5 m |
+| Hambourg | toit du hangar à bananes, à la sortie des conteneurs | 16 m |
+| Monistrol | pré aux vaches, avant le château | 15 m |
+| Lille | pelouse de la Citadelle, face au virage | 15 m |
+| Paris | toits de zinc, face à la sortie de l'épicerie | 14 m |
+| Rome | toit-terrasse au bout de la place | 13 m |
+| Berlin | toit des bureaux, face à la première ligne droite ; loin du Mur de « nuit89 » | 16 m |
+| Marseille | îlot rocheux, face à la descente vers la mer | 20 m |
+| Bruxelles | immeuble de bureaux du quartier européen | 13 m |
+| Londres | immeuble de brique du quai | 12 m |
+| Venise | radeau dans la lagune, entre les trajets des bateaux | 16 m |
+| Repas présidentiel | sur un plat d'argent, sur la nappe | 14 m |
+| La Chambre | sur un pot, à côté du tipi | 10 m |
+| Caventou | toit de la grande barre, au-dessus du passage | 18 m |
+| Stadtpark | grande pelouse, au bord de l'allée | 14 m |
+| Nuit au Lou-vroum | sur un socle doré, salle rouge | 8,5 m |
+| Le Grand Stade | parvis des supporters | 14 m |
+| Les Marches du pouvoir | colonne au-dessus du vide | 14 m |
 
 ---
 

@@ -53,6 +53,7 @@ import { installHardShortcut } from '../hardShortcut';
 import { digHardPit, dressHardShortcut } from '../hardShortcutLook';
 import { hintSteps, installShortcutHints } from '../shortcutHints';
 import { applyLyonNight, type LyonNightInfo } from '../props/lyon/night';
+import { markLyonCrotte } from '../props/lyon/crotte';
 import { runSteps, type Steps } from '../../core/steps';
 
 export const meta = cityMeta('lyon');
@@ -234,6 +235,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<LyonTrack> {
     lampSpots: decor.lampSpots,
     facadeMaterial,
   };
+  markLyonCrotte(track.root, terrain);
   if (opts?.variant === 'night') out.lyon.night = applyLyonNight(out, terrain, trab, { lampSpots: decor.lampSpots, facadeMaterial, ville: decor.ville });
   yield;
   yield* lightenMeshes(track.root, { structures: 28, 'lyon:town': 28, terrain: 28, 'lyon:details:props': 28 }, ['terrain']);

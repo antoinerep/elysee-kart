@@ -44,7 +44,11 @@ import { weldSteps } from '../props/common/simplify';
 import { buildMarseilleTerrain, groundKind, trackLocator, type MarseilleTerrain, type StairBand } from '../props/marseille/terrain';
 import { buildMarseilleDecor, type MarseilleDecor } from '../props/marseille/decor';
 import { addSardine, type SardineInfo } from '../props/marseille/sardine';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur un îlot, face à la descente vers la mer. */
+const CROTTE: CrotteSpot = { x: -386, y: -2.5, z: 256, face: [-302, 255], size: 20, base: 'rocher', baseHeight: 17 };
 
 export const meta = cityMeta('marseille');
 
@@ -344,6 +348,7 @@ export function* marseilleSteps(sardine = false): Steps<MarseilleTrack> {
   }
   track.features = { auffes, passe, rampT, smallRampT, corridor, shortcutPath, stairs, terrain, decor, minY, maxY };
   yield* lightenMeshes(track.root, { structures: 28, 'marseille:town': 28, terrain: 28 }, ['terrain']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

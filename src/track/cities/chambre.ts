@@ -26,7 +26,11 @@ import { NOEL_ENVIRONMENT, installNoel, type NoelInfo } from '../props/chambre/n
 import { CH } from '../props/chambre/kit';
 import { skinTrack } from '../props/chambre/skin';
 import { BOOK_RAMP, BED, CHAMBRE_HARD, CHAMBRE_POINTS, DESK, FLOOR_Z, FLY_FOOT_X, FLY_RESPAWN_X, FLY_Z, FOLD_RAMPS, MATTRESS_RAMP, NARROW, PILLARS, PILLOW, RUG_TURN_Z, SECRET, SHELF_Y } from '../props/chambre/layout';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur le pot. */
+const CROTTE: CrotteSpot = { x: 125, y: -0.2, z: 132, face: [160, 68], size: 10, base: 'pot', baseHeight: 4 };
 
 export const meta = cityMeta('chambre');
 
@@ -263,6 +267,7 @@ export function* chambreSteps(noel = false): Steps<ChambreTrack> {
   }
   decor = dressed; // le réveil n'écoute qu'une fois le circuit construit
   track.features = { decor: dressed, jumpT, gap: [sAt(DESK.x1, FLY_Z), sAt(BED.x0, FLY_Z)], corridor, shortcutPath };
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

@@ -22,13 +22,17 @@ import { buildParisLayout, type LayoutResult } from '../props/paris/layout';
 import { decorateParis } from '../props/paris/decor';
 import { PARIS } from '../props/paris/kit';
 import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
-import { weldSteps } from '../props/common/simplify';
+import { dropFlat, weldSteps } from '../props/common/simplify';
 import { SOL } from '../props/paris/ville';
 import { bakeInstances, cullByRange, splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { buildParisStrike, type ParisStrikeInfo } from '../props/paris/strike';
 import { DOUANE, installDouane } from '../props/paris/douane';
 import { PARIS_PASSAGE, parisPassagePath, passagePads, passagePillars } from '../props/paris/passage';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur les toits de zinc, face à la sortie de l’épicerie. */
+const CROTTE: CrotteSpot = { x: 96.5, y: 25.2, z: -10, face: [70, 64], size: 14, light: 'mini' };
 
 export { PARIS_PASSAGE, parisPassagePath } from '../props/paris/passage';
 
@@ -258,6 +262,7 @@ export function* parisSteps(opts?: TrackCreateOptions): Steps<ParisTrack> {
     out.strike = yield* buildParisStrike(out, buildParisLayout(false), layout);
   }
   yield* splitForCulling(out);
+  addCrotte(out.root, CROTTE);
   return out;
 }
 
@@ -290,7 +295,10 @@ function thinCrowd(m: THREE.InstancedMesh): void {
 function* splitForCulling(track: BuiltTrack): Steps<void> {
   const merged: Record<string, number> = { parisProps: 300 };
   const walls = track.root.getObjectByName('structures') as THREE.Mesh | undefined;
-  if (walls) yield* weldSteps(walls.geometry);
+  if (walls) {
+    yield* weldSteps(walls.geometry);
+    dropFlat(walls.geometry);
+  }
   const list: THREE.Mesh[] = [];
   track.root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);

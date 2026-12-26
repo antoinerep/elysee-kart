@@ -113,7 +113,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   yield;
   buildSpriet(town);
   yield;
-  buildBarre(town, art, lights);
+  buildBarre(town, art, lights, track.root);
   buildSchool(town, art);
   yield;
   buildCollege(town);

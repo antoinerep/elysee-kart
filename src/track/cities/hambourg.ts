@@ -47,7 +47,11 @@ import { hintSteps, installShortcutHints } from '../shortcutHints';
 import { installHafenfest, type HafenfestInfo } from '../props/hambourg/hafenfest';
 import { applyHambourgRain, type HambourgRainInfo } from '../props/hambourg/rain';
 import { HAMBOURG_ENVIRONMENT, buildHambourgSky, type HambourgSky } from '../props/hambourg/sky';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur le toit du hangar à bananes, droit devant à la sortie des conteneurs. */
+const CROTTE: CrotteSpot = { x: -422, y: 9, z: 320, face: [-340, 320], size: 16 };
 
 export const meta = cityMeta('hambourg');
 
@@ -576,10 +580,11 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<HambourgTrack> {
   }
   yield;
   if (decor.fest) track.hafenfest = installHafenfest(track, decor.fest, WATER_Y, sky.clouds, decor.skyline, decor.neonMaterial);
-  splitInstances(track.root.getObjectByName('hamburgTrees') as THREE.InstancedMesh, 260);
+  splitInstances(track.root.getObjectByName('hamburgTrees') as THREE.InstancedMesh, 340);
   splitInstances(track.root.getObjectByName('containers') as THREE.InstancedMesh, 260);
   yield;
   yield* lightenMeshes(track.root, { structures: 18, hamburgTown: 18, terrain: 18, neon: 28 }, ['terrain', 'structures']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

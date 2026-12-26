@@ -14,7 +14,11 @@ import { Hanging } from '../props/musee/paintings';
 import { buildGallery, buildGold, buildHall, buildSalon, buildStairs, type Site } from '../props/musee/rooms';
 import { buildBlue, buildCourt, buildDitch, buildMoat, secretInto } from '../props/musee/rooms2';
 import { skinSteps } from '../props/musee/skin';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { Thief } from '../props/musee/thief';
+
+/** Crotte géante signature : chef-d’œuvre sur socle doré, salle rouge. */
+const CROTTE: CrotteSpot = { x: 191, y: 1.8, z: 172, face: [188, 90], size: 8.5, base: 'socle', baseHeight: 3.4, glow: 0x808080 };
 
 export const meta = cityMeta('musee');
 const SAMPLES = 1800;
@@ -60,6 +64,7 @@ export function* trackSteps(_opts: TrackCreateOptions = {}): Steps<MuseeTrack> {
   yield* skinSteps(track);
   yield* dressSteps(track, path, corridor);
   yield* lightenMeshes(track.root, { structures: 40, terrain: 60 }, ['terrain', 'structures']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

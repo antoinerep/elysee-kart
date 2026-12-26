@@ -16,7 +16,11 @@ import { installShow, type Show } from '../props/stade/show';
 import { buildBoards, Signs } from '../props/stade/signs';
 import { skinSteps } from '../props/stade/skin';
 import { hintSteps, installShortcutCorridor, installShortcutHints, type ShortcutCorridor } from '../shortcutHints';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import type { ShortcutPadSpec } from '../shortcutPads';
+
+/** Crotte géante signature : sur le parvis des supporters. */
+const CROTTE: CrotteSpot = { x: 5, y: -0.1, z: 343, face: [-60, 362], size: 14, light: true };
 
 export const meta = cityMeta('stade');
 const SAMPLES = 1500;
@@ -74,6 +78,7 @@ export function* trackSteps(opts: TrackCreateOptions = {}): Steps<StadeTrack> {
   const d = curve.getTangent(0.5);
   yield* dressSteps(track, { x: m.x, z: m.z, ry: Math.atan2(d.x, d.z) });
   yield* lightenMeshes(track.root, { structures: 40, terrain: 60 }, ['terrain', 'structures']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 

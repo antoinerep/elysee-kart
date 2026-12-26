@@ -40,7 +40,11 @@ import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldSteps } from '../props/common/simplify';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur le toit des bureaux modernes, face à la première ligne droite (loin des trois pans du Mur de nuit89). */
+const CROTTE: CrotteSpot = { x: -133, y: 20.8, z: -181, face: [-135, -80], size: 16, light: 'mini' };
 
 export const meta = cityMeta('berlin');
 
@@ -392,6 +396,7 @@ export function* berlinSteps(nuit89 = false): Steps<BerlinTrack> {
   };
   for (const name of ['berlinTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
   yield* lightenMeshes(track.root, { structures: 28, berlinTown: 28, terrain: 28, berlinGround: Infinity }, ['terrain']);
+  addCrotte(track.root, nuit89 ? { ...CROTTE, glow: 0xb0b0b0 } : CROTTE);
   return track;
 }
 

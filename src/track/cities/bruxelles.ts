@@ -33,7 +33,11 @@ import { lightenMeshes } from '../props/common/compact';
 import { createGroundDetail, keepTriangles, coordSteps } from '../props/common/groundDetail';
 import { splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { weldSteps } from '../props/common/simplify';
+import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { runSteps, type Steps } from '../../core/steps';
+
+/** Crotte géante signature : sur un immeuble de bureaux du quartier européen. */
+const CROTTE: CrotteSpot = { x: 335, y: 27.1, z: -259.5, face: [397, -239], size: 13 };
 
 export const meta = cityMeta('bruxelles');
 
@@ -267,6 +271,7 @@ export function* bruxellesSteps(fleurs = false): Steps<BruxellesTrack> {
   track.features = { cobbles, mont, corridor, shortcutPath, rampSmallT, rampBigT, decor };
   for (const name of ['bxlTrees']) splitInstances(track.root.getObjectByName(name) as THREE.InstancedMesh, 260);
   yield* lightenMeshes(track.root, { structures: 28, bxlTown: 28, terrain: 28, 'bruxelles:fleurs:massifs': 40 }, ['terrain']);
+  addCrotte(track.root, CROTTE);
   return track;
 }
 
