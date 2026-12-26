@@ -68,7 +68,7 @@ function spawnAt(s: number, v: number, cc: Difficulty, stats?: KartStats, lat = 
 
 describe('Les Marches du pouvoir : tracé', () => {
   it('fiche : très difficile, règle de chute, hors Grand Prix, objets réduits, signatures coupées', () => {
-    expect(meta).toMatchObject({ id: 'marches', name: 'Les Marches du pouvoir', veryHard: true, fall: true, raceOnly: true });
+    expect(meta).toMatchObject({ id: 'marches', name: 'Les Marches du pouvoir', level: 'veryHard', fall: true, raceOnly: true });
     expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('marches'))).toBe(false);
     for (const tr of [track, mirror]) {
       expect(tr.signatures).toBe(false);

@@ -14,6 +14,8 @@ import type { MenuAction } from '../core/Input';
 import './menus.css';
 import './lowScreens.css';
 import './seasons.css';
+import { levelBadge, TrackDeck } from './trackDeck';
+import type { TrackLevel } from '../track/cityMeta';
 import { allPowers, FAMILY_COLORS, FAMILY_LABELS, powerIconHtml } from './powers';
 import { adviceHtml, bindingsFor, keyLabel, onKeysChange, splitControlsHtml } from '../core/keyBindings';
 import { formatTime } from '../core/LapTimer';
@@ -76,8 +78,8 @@ export interface MenuTrack {
   variants?: { id: TrackVariantId; label: string }[];
   /** Règle de chute : le réglage « En cas de chute » est proposé. */
   fall?: boolean;
-  /** Pastille « Très difficile ». */
-  veryHard?: boolean;
+  /** Difficulté du circuit, sur sa carte. */
+  level?: TrackLevel;
   /** Ni Relais ni Conjugaison (`TrackMeta.raceOnly`) : circuit grisé dans ces modes. */
   raceOnly?: boolean;
 }
@@ -204,7 +206,6 @@ const READ_ROW = 6;
 /** Règle de chute : ligne « En cas de chute », entre les tours et le bouton. */
 const FALL_ROW = 7;
 /** Trois petits pics : la difficulté se lit aussi sans la couleur ni le texte. */
-const PEAKS = '<svg viewBox="0 0 21 9" aria-hidden="true"><path d="M0 9 3.5 1 7 9ZM7 9 10.5 1 14 9ZM14 9 17.5 1 21 9Z"/></svg>';
 /** Paquet cadeau marqué d'un point d'interrogation (carte « Surprise »). */
 const GIFT =
   '<svg class="surprise-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C10 9 7 7 8 4s6-2 8 5c2-7 7-8 8-5s-2 5-8 5Z" fill="none" stroke="#ffd23f" stroke-width="2.6"/><rect x="4" y="14" width="24" height="16" rx="2" fill="#ef4135"/><rect x="2" y="9" width="28" height="6" rx="2" fill="#ffd23f"/><path d="M12.8 20.2c0-4 6.6-3.8 6.4 0 0 2.2-3.2 2.1-3.2 4.3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="27.4" r="1.5" fill="#fff"/></svg>';
@@ -228,6 +229,7 @@ export class Menus {
   private readonly picker: DriverPicker;
   private readonly charDetail: HTMLElement;
   private readonly trackCards: HTMLElement[] = [];
+  private readonly deck: TrackDeck;
   private readonly diffButtons: HTMLElement[] = [];
   private readonly goButton: HTMLButtonElement;
   private readonly lapButtons: HTMLElement[] = [];
@@ -710,8 +712,8 @@ export class Menus {
     const tbox = el('div', 'menu-box', this.trackScreen, `<h2>${t('menu.pickTrack')}</h2>`);
     this.bar(this.trackScreen, tbox, tbox.querySelector('h2'));
     const tlist = el('div', 'track-list', tbox);
-    // Grille sur 2 rangées (3 au-delà de 16 circuits) : l'écran tient sans défilement même avec les villes à venir.
-    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.min(9, Math.ceil((tracks.length + 1) / 2)))));
+    // Trois rangées de cartes à gauche du panneau du circuit choisi (deux sur téléphone, lowScreens.css).
+    tlist.style.setProperty('--track-cols', String(Math.max(4, Math.ceil((tracks.length + 1) / 3))));
     // Choisir une ville ne lance jamais la course (variante, difficulté et tours restent à régler) : seul le bouton
     // du bas, ou Entrée, lance. Le survol ne choisit pas : descendre vers les réglages croiserait d'autres villes.
     const addCard = (card: HTMLElement, i: number): void => {
@@ -727,12 +729,13 @@ export class Menus {
     };
     tracks.forEach((tr, i) => {
       const card = el('div', `track-card${tr.available ? '' : ' soon'}`, tlist);
-      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${tr.veryHard ? `<div class="track-hard">${PEAKS}${t('menu.veryHard')}</div>` : ''}${
+      card.innerHTML = `<div class="track-city">${tr.city}</div><div class="track-name">${tr.name}</div>${levelBadge(tr.level)}${
         tr.available ? '<div class="track-rec"></div>' : `<div class="track-soon">${t('menu.soon', { m: tr.milestone })}</div>`
       }`;
       addCard(card, i);
     });
     addCard(el('div', 'track-card surprise-card', tlist, `${GIFT}<div class="track-city">${t('menu.surprise')}</div>`), tracks.length);
+    this.deck = new TrackDeck(tlist, this.trackCards, tracks);
     const notes = `<span class="tempete">${t('menu.tempeteNote')}</span><span class="burle">${t('menu.burleNote')}</span><span class="concert">${t('menu.concertNote')}</span><span class="acqua">${t('menu.acquaNote')}</span>`;
     if (tbox.parentElement) el('div', 'storm-note top', tbox.parentElement, notes);
     this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span><div class="storm-note">${notes}</div><div class="surprise-note">${t('menu.surpriseNote')}</div>`);
@@ -954,6 +957,7 @@ export class Menus {
       this.titleGroup.restore();
     } else if (isHub(s)) this.hubs[s].restore();
     if (s === 'track') {
+      this.deck.load();
       this.applyTimeTrialLayout();
       this.trackRow = 0;
       this.refreshTrackRows();
@@ -1490,6 +1494,7 @@ export class Menus {
   private selectTrack(i: number): void {
     this.trackSel = i;
     this.trackCards.forEach((c, j) => c.classList.toggle('selected', j === i));
+    this.deck.show(i);
     this.refreshConj();
     this.refreshVariants();
     this.refreshFall();
@@ -1735,8 +1740,9 @@ export class Menus {
       box.innerHTML =
         lap || tot
           ? `<div>${t('menu.recLap', { time: lap ? formatTime(lap.time) : '—' })}</div><div>${t('menu.recTotal', { n: laps, time: tot ? formatTime(tot.time) : '—' })}</div>`
-          : `<div style="opacity:.6">${t('menu.noRecord')}</div>`;
+          : '';
     });
+    this.deck.show(this.trackSel);
   }
 
   private charName(id: string): string {

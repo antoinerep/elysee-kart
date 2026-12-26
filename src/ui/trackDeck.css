@@ -1,0 +1,98 @@
+/* Écran circuit : cartes illustrées et panneau du circuit choisi (trackDeck.ts). Petits téléphones : lowScreens.css garde la grille. */
+#hud .track-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; background: linear-gradient(rgba(10, 12, 32, 0) 20%, rgba(10, 12, 32, 0.84) 82%), var(--shot, none) center / cover, #2a3163; }
+@media (hover: hover) { #hud .track-card:hover { filter: brightness(1.15); } #hud .track-card.short:hover { filter: grayscale(1); } }
+#hud .track-card.selected { box-shadow: 0 0 0 2px #10132a, 0 0 14px rgba(255, 210, 63, 0.7); }
+.track-rec:empty { display: none; }
+/* « Surprise » : damier de départ et rayons, sans image. */
+#hud .surprise-card, .track-panel.surprise .tp-shot { background: radial-gradient(circle at 50% 42%, rgba(255, 210, 63, 0.55), transparent 62%), repeating-conic-gradient(from 0deg at 50% 42%, #4a2a86 0 15deg, #2f1c5e 15deg 30deg); }
+#hud .surprise-card { justify-content: center; }
+
+/* Difficulté : barres et mot. */
+.track-level { display: inline-flex; align-items: flex-end; gap: 2px; padding: 2px 5px; border-radius: 6px; background: #10132a; color: #fff; font: 800 11px/1.2 system-ui, sans-serif; text-shadow: none; white-space: nowrap; }
+.track-level i { width: 4px; height: 6px; border-radius: 1px; background: #6fe08a; }
+.track-level i:nth-child(2) { height: 8px; }
+.track-level i:nth-child(3) { height: 10px; }
+.track-level i:nth-child(4) { height: 12px; }
+.track-level span { margin-left: 3px; font-size: inherit; }
+.track-level.lv-medium i { background: #ffd23f; }
+.track-level.lv-hard i { background: #ff9147; }
+.track-level.lv-veryHard { outline: 1px solid #fff; }
+.track-level.lv-veryHard i { background: #ff6b6b; }
+.track-card > .track-level { position: absolute; top: 3px; left: 3px; }
+
+.tp-path svg { display: block; width: 100%; height: 100%; }
+.tp-path polygon { fill: none; stroke-linejoin: round; }
+.tp-edge { stroke: #10132a; stroke-width: 9; }
+.tp-road { stroke: #fff; stroke-width: 5; }
+.tp-path circle { fill: #ef4135; stroke: #fff; stroke-width: 2; }
+.track-panel { min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
+
+/* ───────── Ordinateur, tablette : trois rangées de cartes, panneau à droite ───────── */
+@media (min-height: 501px) {
+  #hud .track-list { grid-template-columns: repeat(var(--track-cols, 7), minmax(0, 1fr)) clamp(150px, 21%, 240px); grid-auto-rows: minmax(clamp(58px, 12.4dvh, 118px), auto); }
+  #hud .track-card { padding: 20px 2px 4px; }
+  #hud .track-list .track-city { font-size: clamp(10px, 1.1vw, 15px); line-height: 1.08; }
+  .track-card > .track-level { font-size: clamp(8px, 0.78vw, 10px); padding: 1px 4px; }
+  .track-card > .track-level.lv-veryHard { letter-spacing: -0.03em; }
+  #hud .track-name { font-size: 12px; line-height: 1.15; }
+  #hud .track-rec { margin-top: 1px; font-size: 11px; line-height: 1.2; opacity: 1; }
+  #hud .track-rec > div { font-size: clamp(8.5px, 0.8vw, 10.5px); letter-spacing: -0.02em; white-space: nowrap; }
+  #hud .track-rec > div + div { display: none; } /* temps total : dans le panneau */
+  .track-panel { grid-column: -2 / -1; grid-row: 1 / span 3; display: grid; grid-template: minmax(0, 1.25fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.15fr); border-radius: 12px; background: #1b2150; }
+  .tp-shot { grid-column: 1 / -1; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; background: linear-gradient(transparent 45%, rgba(10, 12, 32, 0.85)), var(--shot, none) center / cover, #2a3163; }
+  .tp-shot b { font-size: 18px; line-height: 1.1; }
+  .tp-shot span { font-size: 13px; font-style: normal; }
+  .tp-path { min-height: 0; padding: 6px; }
+  .tp-info { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 0; }
+  .tp-rec { color: #ffd23f; font: 700 12px/1.3 system-ui, sans-serif; text-shadow: none; }
+  .surprise .tp-path { grid-column: 1 / -1; display: grid; place-items: center; font-size: 56px; color: #ffd23f; }
+}
+@media (min-height: 720px) {
+  #hud .menu-box:has(> .track-list):not(.conj-menu) { row-gap: clamp(6px, 1.4dvh, 16px); }
+}
+@media (min-height: 501px) and (max-width: 1100px) {
+  .tp-shot b { font-size: 15px; }
+  .tp-info .track-level { padding-inline: 3px; font-size: 9.5px; letter-spacing: -0.02em; }
+  .tp-rec { font-size: 10.5px; }
+}
+
+/* ───────── Téléphone : le tracé et la difficulté du circuit choisi occupent la dernière case de la grille ───────── */
+@media (max-height: 500px) {
+  #hud .track-card:not(.surprise-card) { justify-content: flex-end; }
+  .track-card > .track-level { top: 1px; left: 1px; padding: 1px 2px; gap: 1px; background: rgba(16, 19, 42, 0.8); }
+  .track-card > .track-level.lv-veryHard { outline: none; }
+  .track-card > .track-level span, .tp-shot, .tp-rec { display: none; }
+  .track-card > .track-level i { width: 2.5px; height: 3px; }
+  .track-card > .track-level i:nth-child(2) { height: 4.5px; }
+  .track-card > .track-level i:nth-child(3) { height: 6px; }
+  .track-card > .track-level i:nth-child(4) { height: 7.5px; }
+  .track-panel { position: relative; }
+  .tp-path { position: absolute; inset: 0 0 13px; }
+  .tp-info { position: absolute; inset: auto 0 0; }
+  .tp-info .track-level { padding: 0 2px; background: none; outline: none; font-size: 9px; letter-spacing: -0.03em; }
+  .tp-info .track-level i { display: none; }
+  .tp-info .track-level span { margin: 0; }
+  .surprise .tp-path { display: grid; place-items: center; inset: 0; font-size: 26px; color: #ffd23f; }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  .tp-info .track-level { font-size: 7px; }
+  .tp-path { bottom: 9px; }
+}
+
+/* ───────── Conjugaison, ordinateur : une ligne de plus, donc des cartes plus basses ───────── */
+@media (min-height: 501px) and (max-height: 800px) {
+  #hud .conj-menu .track-list { grid-auto-rows: minmax(58px, auto); }
+  #hud .conj-menu .track-name { display: none; }
+}
+/* Fenêtre d'ordinateur ordinaire : marges réduites sous un record ; le réglage de chute prend la place du rappel des touches. */
+@media (min-height: 501px) and (max-height: 950px) {
+  #hud .track-card:has(.track-rec:not(:empty)) { padding-block: 17px 3px; }
+  #hud .menu-box:has(> .track-list):has(> .fall-row:not(.hidden)) > .menu-hint { display: none; }
+}
+@media (min-height: 501px) and (max-height: 800px) {
+  #hud .menu-box:has(> .track-list):has(> .fall-row:not(.hidden)) .dc-hint { display: none; }
+}
+/* Téléphone ordinaire : un nom sur trois lignes laisse sa place à la pastille. */
+@media (min-height: 351px) and (max-height: 500px) and (min-width: 701px) {
+  #hud .menu-box:not(.conj-menu) > .track-list .track-card { min-height: 50px; padding-top: 9px; }
+}

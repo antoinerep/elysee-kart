@@ -68,7 +68,7 @@ const modules = import.meta.glob<CityModule>('./cities/*.ts');
 
 export const TRACK_REGISTRY: TrackEntry[] = [
   {
-    meta: { id: 'test', name: 'Circuit d\u2019essai', city: 'Rond-point de la République', country: 'FR', milestone: 'M1' },
+    meta: { id: 'test', name: 'Circuit d\u2019essai', city: 'Rond-point de la République', country: 'FR', milestone: 'M1', level: 'easy' },
     create: (o) => runSteps(variantSteps(testSteps, [], o)),
     steps: null,
     loaded: true,

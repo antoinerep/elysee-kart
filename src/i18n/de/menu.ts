@@ -92,7 +92,6 @@ export default {
   'menu.soon': 'Bald ({m})',
   'menu.recLap': 'Runde: <b>{time}</b>',
   'menu.recTotal': 'Gesamt ({n}): <b>{time}</b>',
-  'menu.noRecord': 'Kein Rekord',
   'ghost.lap': 'Geist der besten Runde',
   'ghost.race': 'Geist des besten Rennens',
   'ghost.none': 'Kein Geist',
@@ -272,6 +271,9 @@ export default {
   'lang.any': 'Sprache / Language / Langue',
   'pause.kb': '<kbd>Esc</kbd> / <kbd>P</kbd> zum Fortsetzen · <kbd>R</kbd> Kart zurücksetzen',
   'pause.touch': 'Tippe auf „Fortsetzen“, um weiterzufahren',
+  'menu.easy': 'Leicht',
+  'menu.medium': 'Mittel',
+  'menu.hard': 'Schwer',
   'menu.veryHard': 'Sehr schwer',
   'menu.raceOnly': 'Nur im Einzelrennen',
   'menu.surprise': 'Über\u00adraschung', // coupure permise sur la carte étroite du téléphone

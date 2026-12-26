@@ -53,6 +53,43 @@ test('568×320 : « Lancer la course » ne recouvre rien, pour toutes les villes
   }
 });
 
+test('ordinateur : « Lancer la course » visible sans défiler, pour tous les circuits', async ({ page }) => {
+  test.setTimeout(150_000);
+  for (const lang of ['fr', 'de']) {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // En allemand, un record sur chaque carte : la ligne de plus doit tenir aussi. En français, aucun.
+    if (lang === 'de')
+      await page.evaluate(() => {
+        const best = [{ time: 61.234, characterId: 'merkel', date: 1 }];
+        const ids = 'test lyon hambourg monistrol lille paris rome berlin marseille bruxelles londres venise repas chambre caventou stadtpark musee stade saintquentin marches'.split(' ');
+        const entries = Object.fromEntries(ids.flatMap((id) => ['50cc', '100cc', '150cc', '200cc'].flatMap((d) => [[`${id}|${d}|lap`, best], [`${id}|${d}|total|3`, best]])));
+        localStorage.setItem('elysee-kart.records.v1', JSON.stringify({ version: 1, entries }));
+      });
+    await open(page, `?mobile=0&nosw=1&lang=${lang}`);
+    await page.evaluate(() => window.__game!.game.menus.show('track'));
+    const cards = page.locator('.track-card');
+    await expect(page.locator('.track-panel svg')).toHaveCount(1); // tracés chargés à l'ouverture
+    expect(await page.locator('.track-card .track-rec:not(:empty)').count()).toBe(lang === 'de' ? 20 : 0);
+    for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1024, 640]]) {
+      await page.setViewportSize({ width, height });
+      for (let i = 0; i < 21; i++) {
+        await cards.nth(i).click();
+        await expect(cards.nth(i)).toHaveClass(/selected/);
+        const where = `${lang}, ${width}×${height}, ${(await cards.nth(i).locator('.track-city').textContent())!}`;
+        expect(await clashes(page, '.track-card, .track-panel, .variant-btn, .surprise-note, .lap-btn, .diff-card, .fall-btn, .go-btn:not(.gp-go), .ek-back'), where).toEqual([]);
+        const r = await page.evaluate(() => {
+          const box = document.querySelector<HTMLElement>('.menu-box:has(> .track-list)')!;
+          const go = box.querySelector<HTMLElement>('.go-btn')!.getBoundingClientRect();
+          const cut = [...box.querySelectorAll<HTMLElement>('.track-card, .track-panel')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent);
+          return { below: Math.max(0, Math.ceil(go.bottom - Math.min(innerHeight, box.getBoundingClientRect().bottom))), scroll: Math.max(0, box.scrollHeight - box.clientHeight - 1), cut };
+        });
+        expect(r, where).toEqual({ below: 0, scroll: 0, cut: [] });
+      }
+    }
+  }
+  expect(await page.evaluate(() => window.__game!.game.mode)).toBe('menu'); // choisir une carte ne lance jamais la course
+});
+
 test('fenêtre d’ordinateur basse : classement, place et minimap lisibles ensemble', async ({ page }) => {
   await open(page, '?mobile=0&nosw=1');
   await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', skipCountdown: true, trackId: 'test', laps: 3 }));

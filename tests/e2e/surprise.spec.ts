@@ -33,7 +33,8 @@ const problems = (page: Page) =>
     const q = range.getBoundingClientRect();
     if (q.left < c.left || q.right > c.right || q.top < c.top || q.bottom > c.bottom) out.push('la carte déborde');
     const cards = [...o.querySelectorAll('.track-card')].map((e) => Math.round(e.getBoundingClientRect().top));
-    if (new Set(cards).size !== 2) out.push('pas deux rangées');
+    const rows = innerHeight > 500 ? 3 : 2; // ordinateur : trois rangées à gauche du panneau du circuit
+    if (new Set(cards).size !== rows) out.push(`pas ${rows} rangées`);
     return out;
   });
 

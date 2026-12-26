@@ -264,7 +264,7 @@ const tracks: TrackProvider[] = TRACK_REGISTRY.map((e) => ({
   // Variantes (agent-track-artist) : Normal, Miroir + variante spéciale de la ville.
   variants: trackVariants(e.meta).map((v) => ({ id: v, label: variantName(v, VARIANT_LABELS[v]) })),
   fall: e.meta.fall,
-  veryHard: e.meta.veryHard,
+  level: e.meta.level,
   raceOnly: e.meta.raceOnly,
 }));
 

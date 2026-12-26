@@ -2,7 +2,7 @@
  * Fenêtres basses et petits téléphones : écran circuit et écran pilote à 2, sans défilement ni recouvrement.
  * Chargé par Menus.ts ; préfixe `#hud` : passe devant menus.css, fall.css, mobile.css et conjugaison.css.
  * Principe : les villes, puis une ligne par réglage, et le bouton de départ au bout de la dernière ligne (tours).
- * Rien ici ne s'applique à partir de 720 px de haut, sauf l'écran Conjugaison (une ligne de plus, jusqu'à 800 px).
+ * À partir de 720 px de haut : seulement la ligne commune tours + départ, et l'écran Conjugaison (jusqu'à 800 px).
  */
 
 /* ───────── Conjugaison sur ordinateur : interlignes resserrés ───────── */
@@ -12,7 +12,7 @@
 }
 
 /* ───────── Une ligne par réglage ; tours, chute, fantôme et départ ensemble ───────── */
-@media (min-height: 501px) and (max-height: 719px), (max-height: 400px) and (min-width: 701px), (max-height: 350px) {
+@media (min-height: 501px), (max-height: 400px) and (min-width: 701px), (max-height: 350px) {
   #hud .menu-box:has(> .track-list):not(.conj-menu) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px 14px; }
   #hud .menu-box:has(> .track-list):not(.conj-menu) > * { flex: 1 0 100%; box-sizing: border-box; margin-block: 0; order: 0; }
   #hud .overlay.menu .menu-box:has(> .track-list):not(.conj-menu) > :is(.laps-row, .relais-laps-row, .fall-row, .ghost-row, .go-btn) { flex: 0 0 auto; margin: 0; }
@@ -24,16 +24,12 @@
   #hud .track-list { --track-cols: 11 !important; }
   #hud .track-list .track-card { padding-inline: 1px; }
   #hud .track-list .track-city { font-size: clamp(8.3px, 1.12vw, 13px); letter-spacing: -0.055em; }
-  #hud .track-list .track-hard { gap: 1px; padding: 0 1px; margin-inline: 0; font-size: clamp(7px, 0.9vw, 9px); letter-spacing: -0.06em; }
-  #hud .track-list .track-hard svg { width: 7px; height: 4px; }
 }
 /* Plus étroit : la même grille, sans la ligne des records. */
 @media (max-height: 500px) and (max-width: 700px) {
   #hud .track-list { --track-cols: 11 !important; gap: 3px; padding: 1px; }
   #hud .track-list .track-card { min-height: 44px; padding: 0; border-width: 2px; }
   #hud .track-list .track-city { font-size: clamp(7.2px, 1.26vw, 9px); letter-spacing: -0.06em; }
-  #hud .track-list .track-hard { font-size: 6.5px; gap: 0; padding: 0 1px; margin-inline: 0; letter-spacing: -0.07em; }
-  #hud .track-list .track-hard svg { display: none; }
   #hud .track-list .track-card:not(.short) .track-rec { display: none; }
 }
 @media (max-height: 350px) {
@@ -65,8 +61,6 @@
 }
 @media (min-height: 501px) and (max-width: 1100px) {
   #hud .track-list .track-city { font-size: clamp(10px, 1.35vw, 15px); }
-  #hud .track-list .track-hard { gap: 2px; padding-inline: 2px; font-size: clamp(8px, 0.95vw, 10.5px); letter-spacing: -0.03em; }
-  #hud .track-list .track-hard svg { width: 11px; height: 5px; }
 }
 
 /* ───────── Conjugaison, téléphone : variante + tours, niveau, vitesse + départ ───────── */
@@ -111,8 +105,6 @@
   #hud .menu-box.conj-menu .variant-row { gap: 4px; }
   #hud .menu-box.conj-menu .variant-row .variant-btn { padding-inline: 3px; font-size: 11px; letter-spacing: -0.02em; }
   #hud .track-list .track-city { letter-spacing: -0.07em; }
-  #hud .track-list .track-hard { gap: 1px; padding: 0 1px; margin-inline: 0; letter-spacing: -0.06em; }
-  #hud .track-list .track-hard svg { width: 7px; height: 4px; }
 }
 
 /* ───────── Pilote à 2 : le partage de l'écran reste visible sous la fiche ───────── */
