@@ -30,7 +30,7 @@ export default {
   'hud.cheer2': 'Auch die Größten haben erst einmal eine Wahl verloren. Jetzt kommt die Revanche!',
   'hud.cheer3': 'Gutes Programm, es fehlte nur etwas Tempo! Tipp: Fahr durch die Kisten und schnapp dir Items.',
   'hud.cheer4': 'Du hast unterwegs alle Wähler gegrüßt: Das dauert! Nächstes Mal wählen sie dich.',
-  'hud.cheer5': 'Bis zum Élysée ist es nicht mehr weit! Tipp: Unter Optionen, „Barrierefreiheit“, hilft dir die Lenkhilfe beim Abbiegen.',
+  'hud.cheer5': 'Bis zum Élysée ist es nicht mehr weit! Tipp: Schalte bei der Fahrerwahl „Anfängerhilfe“ ein.',
   'hud.cheer6': 'Ein breites Lächeln, ein Händedruck, und weiter geht der Wahlkampf!',
   'hud.playAgain': 'Nochmal',
   'hud.nextTrack': 'Nächste Strecke',

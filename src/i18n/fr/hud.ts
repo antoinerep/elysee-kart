@@ -30,7 +30,7 @@ export default {
   'hud.cheer2': 'Même les plus grands ont perdu une élection avant de gagner. La revanche, c’est maintenant !',
   'hud.cheer3': 'Ton programme est bon, il manquait un peu de vitesse ! Astuce : traverse les boîtes pour attraper des objets.',
   'hud.cheer4': 'Tu as salué tous les électeurs en route : ça prend du temps ! La prochaine fois, ils votent pour toi.',
-  'hud.cheer5': 'L’Élysée n’est plus très loin ! Astuce : dans Options, « Accessibilité », l’aide à la direction t’aide à tourner.',
+  'hud.cheer5': 'L’Élysée n’est plus très loin ! Astuce : active les « Aides débutant » en choisissant ton pilote.',
   'hud.cheer6': 'Un grand sourire, une poignée de main, et on repart en campagne !',
   'hud.playAgain': 'Rejouer',
   'hud.nextTrack': 'Circuit suivant',

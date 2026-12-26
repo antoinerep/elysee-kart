@@ -32,7 +32,7 @@ export default {
   'hud.cheer2': 'Even the greatest lost an election before winning one. Your comeback starts now!',
   'hud.cheer3': 'Great manifesto, it just needed a bit more speed! Tip: drive through the boxes to grab items.',
   'hud.cheer4': 'You said hello to every voter on the way: that takes time! Next time, they will vote for you.',
-  'hud.cheer5': 'The Élysée palace is not far now! Tip: in Options, “Accessibility”, steering assist helps you turn.',
+  'hud.cheer5': 'The Élysée palace is not far now! Tip: turn on “Beginner aids” when you pick your driver.',
   'hud.cheer6': 'A big smile, a handshake, and back on the campaign trail!',
   'hud.playAgain': 'Play again',
   'hud.nextTrack': 'Next track',
