@@ -5,7 +5,7 @@
  */
 import './tutorial.css';
 import type { MenuAction } from '../core/Input';
-import type { StepOutcome, TutorialStepId } from './steps';
+import { summaryLevel, type StepOutcome, type TutorialStepId } from './steps';
 import { t } from '../i18n';
 
 export interface RecapLine {
@@ -54,6 +54,12 @@ export class TutorialOverlay {
     this.banner = el('div', 'tuto-banner hidden', root);
     this.banner.setAttribute('role', 'status');
     this.banner.setAttribute('aria-live', 'polite');
+    // La consigne s'affiche en entier, à la hauteur qu'il lui faut : le reste du haut d'écran se place dessous.
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => {
+        if (this.banner.offsetHeight) root.style.setProperty('--tuto-bottom', `${this.banner.offsetTop + this.banner.offsetHeight}px`);
+      }).observe(this.banner);
+    }
     this.iconEl = el('div', 'tuto-icon', this.banner);
     const body = el('div', 'tuto-body', this.banner);
     const head = el('div', 'tuto-head', body);
@@ -127,6 +133,10 @@ export class TutorialOverlay {
     this.setLevel(0);
   }
 
+  setTitle(title: string): void {
+    this.titleEl.textContent = title;
+  }
+
   /** Consigne et raccourcis selon l'appareil en main (la félicitation affichée reste). */
   setControls(id: TutorialStepId, textHtml: string, skipHint: string, touchReset: boolean): void {
     this.skipBtn.innerHTML = skipHint ? `${t('tuto.skip')} <small>${skipHint}</small>` : t('tuto.skip');
@@ -175,7 +185,9 @@ export class TutorialOverlay {
 
   showEnd(lines: RecapLine[], seconds: number): void {
     const done = lines.filter((l) => l.outcome === 'done').length;
-    this.endSummary.innerHTML = t('tuto.summary', { done, n: lines.length, s: Math.max(1, Math.round(seconds)) });
+    const level = summaryLevel(done, lines.length);
+    const key = level === 'high' ? 'tuto.summary' : level === 'mid' ? 'tuto.summaryMid' : 'tuto.summaryLow';
+    this.endSummary.innerHTML = t(key, { done, n: lines.length, s: Math.max(1, Math.round(seconds)) });
     this.endList.innerHTML = lines
       .map((l) => `<li class="${l.outcome ?? 'todo'}"><span>${l.outcome === 'done' ? '✔' : l.outcome === 'skipped' ? '↷' : '·'}</span>${l.title}${l.outcome === 'skipped' ? ` <small>${t('tuto.skippedShort')}</small>` : ''}</li>`)
       .join('');

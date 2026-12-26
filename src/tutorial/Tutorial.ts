@@ -12,8 +12,8 @@ import type { MenuAction } from '../core/Input';
 import type { GameEvent, ItemKind } from '../core/types';
 import type { RaceManager } from '../core/RaceManager';
 import { track } from '../analytics';
-import { emptySnapshot, TUTORIAL_STEPS, TutorialMachine, type TutorialChange, type TutorialSnapshot, type TutorialStepId } from './steps';
-import { controlLabels, noteText, releasePraise, STEP_TEXTS, type TutorialSpeech, type ControlLabels, type ControlScheme } from './texts';
+import { emptySnapshot, summaryLevel, TUTORIAL_STEPS, TutorialMachine, type TutorialChange, type TutorialSnapshot, type TutorialStepId } from './steps';
+import { controlLabels, noteText, releasePraise, STEP_TEXTS, stepSpeech, stepTitle, type TutorialSpeech, type ControlLabels, type ControlScheme } from './texts';
 import { TutorialOverlay } from './TutorialOverlay';
 import { setTutorialMark } from './storage';
 import type { KeyBindings } from '../core/keyBindings';
@@ -36,7 +36,7 @@ export interface TutorialHost {
   /** Quitte le tutoriel : `play` → écran des pilotes, `menu` → titre. */
   leave(to: 'play' | 'menu'): void;
   /** Périphérique du joueur et touches solo réellement attribuées. */
-  controls(): { scheme: ControlScheme; bindings: KeyBindings | null; label: (code: string) => string; autoGas: boolean; pad?: PadButtons };
+  controls(): { scheme: ControlScheme; bindings: KeyBindings | null; label: (code: string) => string; autoGas: boolean; autoDrift: boolean; pad?: PadButtons };
 }
 
 export interface TutorialDebug {
@@ -215,20 +215,23 @@ export class Tutorial {
     this.overlay.setPractice(id !== 'race');
     const k = this.readLabels();
     const st = STEP_TEXTS[id];
-    this.overlay.setStep(this.machine.index, this.machine.total, id, st.title, st.text(k), st.icon, k.skip, k.scheme === 'touch');
-    this.host.say(chained && id === 'release' ? 'tuto.release.now' : `tuto.${id}.voice`);
+    this.overlay.setStep(this.machine.index, this.machine.total, id, stepTitle(id, k), st.text(k), st.icon, k.skip, k.scheme === 'touch');
+    this.host.say(stepSpeech(id, k, chained));
   }
 
   private readLabels(): ControlLabels {
     const c = this.host.controls();
-    return (this.labels = controlLabels(c.scheme, c.bindings, c.label, c.autoGas, c.pad));
+    this.machine.auto.gas = c.autoGas;
+    this.machine.auto.drift = c.autoDrift;
+    return (this.labels = controlLabels(c.scheme, c.bindings, c.label, c.autoGas, c.pad, c.autoDrift));
   }
 
-  /** Manette prise ou lâchée : la consigne affichée suit, sans recommencer l'étape. */
+  /** Manette prise ou lâchée, réglage changé en pause : la consigne affichée suit, sans recommencer l'étape. */
   refreshControls(): void {
     const id = this.step;
     if (!id) return;
     const k = this.readLabels();
+    this.overlay.setTitle(stepTitle(id, k));
     this.overlay.setControls(id, STEP_TEXTS[id].text(k), k.skip, k.scheme === 'touch');
   }
 
@@ -239,10 +242,10 @@ export class Tutorial {
     track('tutorial_done', { done: m.count('done'), skipped: m.count('skipped'), time_s: Math.round(this.time) });
     this.overlay.show(false);
     this.overlay.showEnd(
-      TUTORIAL_STEPS.map((id) => ({ id, title: STEP_TEXTS[id].title, outcome: m.results.get(id) ?? null })),
+      TUTORIAL_STEPS.map((id) => ({ id, title: this.labels ? stepTitle(id, this.labels) : STEP_TEXTS[id].title, outcome: m.results.get(id) ?? null })),
       this.time,
     );
-    this.host.say('tuto.bravo');
+    this.host.say(summaryLevel(m.count('done'), TUTORIAL_STEPS.length) === 'high' ? 'tuto.bravo' : 'tuto.bravoTry');
   }
 
   /** Instantané de l'état du joueur (objet réutilisé, aucune allocation). */

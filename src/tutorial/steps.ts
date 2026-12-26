@@ -36,10 +36,19 @@ export const TUTORIAL_PRAISE_TIME = 1.4;
 export const DRIVE_FAST_TIME = 1.5;
 export const DRIVE_STEER_TIME = 0.8;
 export const DRIVE_SPEED = 8;
+/** Gaz automatique : l'étape « conduire » se valide seule après ce temps en roulant (s), sans attendre de geste. */
+export const DRIVE_AUTO_TIME = 5;
 /** « Drift » : durée de drift continu à tenir (s). */
 export const DRIFT_HOLD_TIME = 1;
 /** Niveau de drift « violet ». */
 export const DRIFT_VIOLET = 3;
+/** Niveau demandé avec le drift automatique, qui relâche à l'orange (`ASSIST_DRIFT_RELEASE_LEVEL`). */
+export const DRIFT_ORANGE = 2;
+
+/** Ton du bilan selon le nombre d'étapes réussies : aucune ou presque, une partie, au moins les deux tiers. */
+export function summaryLevel(done: number, total: number): 'low' | 'mid' | 'high' {
+  return done * 3 >= total * 2 ? 'high' : done * 4 >= total ? 'mid' : 'low';
+}
 
 /** État observé du joueur (kart + concurrent + compteurs d'événements). */
 export interface TutorialSnapshot {
@@ -122,6 +131,9 @@ export class TutorialMachine {
   lastCompleted: TutorialStepId | null = null;
   lastOutcome: StepOutcome | null = null;
   lastLevel = 0;
+  /** Ce que le jeu fait déjà à la place du joueur (réglages « gaz automatique » et « drift automatique »). */
+  readonly auto = { gas: false, drift: false };
+  private rolling = 0;
   readonly results = new Map<TutorialStepId, StepOutcome>();
   private base: TutorialSnapshot = emptySnapshot();
   private hold = 0;
@@ -147,7 +159,7 @@ export class TutorialMachine {
   /** Nouvelle référence (entrée d'étape, course reconstruite) : accumulateurs remis à zéro, aucune pénalité. */
   rebase(snap: TutorialSnapshot): void {
     copySnap(this.base, snap);
-    this.hold = this.fast = this.steerT = 0;
+    this.hold = this.fast = this.steerT = this.rolling = 0;
     this.maxLevel = 0;
     this.wasDrifting = snap.drifting;
     this.progress = 0;
@@ -170,6 +182,10 @@ export class TutorialMachine {
         if (s.speed > DRIVE_SPEED) this.fast += dt;
         if (Math.abs(s.steer) > 0.35 && s.speed > 3) this.steerT += dt;
         this.progress = (Math.min(1, this.fast / DRIVE_FAST_TIME) + Math.min(1, this.steerT / DRIVE_STEER_TIME)) / 2;
+        if (this.auto.gas) {
+          if (s.speed > 3) this.rolling += dt;
+          this.progress = Math.max(this.progress, Math.min(1, this.rolling / DRIVE_AUTO_TIME));
+        }
         done = this.progress >= 1;
         break;
       }
@@ -184,15 +200,16 @@ export class TutorialMachine {
         break;
       }
       case 'charge': {
+        const target = this.auto.drift ? DRIFT_ORANGE : DRIFT_VIOLET;
         if (s.drifting) this.maxLevel = Math.max(this.maxLevel, s.driftLevel);
         else if (this.wasDrifting) {
-          if (this.maxLevel < DRIFT_VIOLET) note = 'chargeShort';
+          if (this.maxLevel < target) note = 'chargeShort';
           this.maxLevel = 0;
         }
-        // Relâché au violet entre deux lectures : compte aussi.
-        const releasedViolet = s.miniTurboCount > b.miniTurboCount && s.lastMiniTurboLevel >= DRIFT_VIOLET;
-        this.progress = Math.min(1, this.maxLevel / DRIFT_VIOLET);
-        done = (s.drifting && s.driftLevel >= DRIFT_VIOLET) || releasedViolet;
+        // Relâché au bon niveau entre deux lectures : compte aussi.
+        const released = s.miniTurboCount > b.miniTurboCount && s.lastMiniTurboLevel >= target;
+        this.progress = Math.min(1, this.maxLevel / target);
+        done = (s.drifting && s.driftLevel >= target) || released;
         if (done) note = null;
         break;
       }

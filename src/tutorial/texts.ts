@@ -12,6 +12,9 @@ export type ControlScheme = 'keyboard' | 'gamepad' | 'touch';
 /** Fragments HTML (avec `<kbd>`) des commandes, selon le périphérique du joueur. */
 export interface ControlLabels {
   scheme: ControlScheme;
+  /** Le jeu accélère / drifte à la place du joueur : la consigne ne demande pas ce geste. */
+  autoGas: boolean;
+  autoDrift: boolean;
   accel: string;
   steer: string;
   drift: string;
@@ -26,12 +29,14 @@ const kbd = (s: string): string => `<kbd>${s}</kbd>`;
 
 /**
  * Commandes affichées. Clavier : premières touches des actions (`bindings`, libellés `label` selon la
- * disposition AZERTY/QWERTY) ; `autoGas` : gaz automatique activé dans « Commandes ».
+ * disposition AZERTY/QWERTY) ; `autoGas` : gaz automatique (« Commandes » ou tactile) ; `autoDrift` : drift automatique.
  */
-export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | null, label: (code: string) => string, autoGas = false, pad: PadButtons = GENERIC_PAD): ControlLabels {
+export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | null, label: (code: string) => string, autoGas = false, pad: PadButtons = GENERIC_PAD, autoDrift = false): ControlLabels {
   if (scheme === 'touch') {
     return {
       scheme,
+      autoGas,
+      autoDrift,
       accel: autoGas ? t('tuto.autoGas') : kbd(t('touch.gas')),
       steer: t('tuto.joystick'),
       drift: kbd(t('touch.drift')),
@@ -44,6 +49,8 @@ export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | nul
   if (scheme === 'gamepad' || !bindings) {
     return {
       scheme: 'gamepad',
+      autoGas,
+      autoDrift,
       accel: kbd(pad.r2) + ' / ' + kbd(pad.bottom),
       steer: t('tuto.leftStick'),
       drift: kbd(pad.r1),
@@ -56,6 +63,8 @@ export function controlLabels(scheme: ControlScheme, bindings: KeyBindings | nul
   const first = (codes: readonly string[]): string => kbd(label(codes[0] ?? ''));
   return {
     scheme,
+    autoGas,
+    autoDrift,
     accel: autoGas ? t('tuto.autoGas') : first(bindings.up),
     steer: first(bindings.left) + ' ' + first(bindings.right),
     drift: first(bindings.drift),
@@ -81,28 +90,28 @@ export interface StepText {
 export const STEP_TEXTS: Record<TutorialStepId, StepText> = {
   drive: {
     title: t('tuto.drive.title'),
-    text: (k) => t('tuto.drive.text', { accel: k.accel, steer: k.steer }),
+    text: (k) => (k.autoGas ? t('tuto.drive.textAuto', { steer: k.steer }) : t('tuto.drive.text', { accel: k.accel, steer: k.steer })),
     voice: t('tuto.drive.voice'),
     praise: t('tuto.drive.praise'),
     icon: '🏎️',
   },
   drift: {
     title: t('tuto.drift.title'),
-    text: (k) => t('tuto.drift.text', { drift: k.drift }),
+    text: (k) => t(k.autoDrift ? 'tuto.drift.textAuto' : 'tuto.drift.text', { drift: k.drift }),
     voice: t('tuto.drift.voice'),
     praise: t('tuto.drift.praise'),
     icon: '💨',
   },
   charge: {
     title: t('tuto.charge.title'),
-    text: (k) => t('tuto.charge.text', { drift: k.drift }),
+    text: (k) => t(k.autoDrift ? 'tuto.charge.textAuto' : 'tuto.charge.text', { drift: k.drift }),
     voice: t('tuto.charge.voice'),
     praise: t('tuto.charge.praise'),
     icon: '✨',
   },
   release: {
     title: t('tuto.release.title'),
-    text: (k) => t('tuto.release.text', { drift: k.drift }),
+    text: (k) => t(k.autoDrift ? 'tuto.release.textAuto' : 'tuto.release.text', { drift: k.drift }),
     voice: t('tuto.release.voice'),
     praise: t('tuto.release.praise'),
     icon: '🚀',
@@ -165,13 +174,24 @@ export const STEP_TEXTS: Record<TutorialStepId, StepText> = {
   },
 };
 
+export function stepTitle(id: TutorialStepId, k: ControlLabels): string {
+  return id === 'drive' && k.autoGas ? t('tuto.drive.titleAuto') : STEP_TEXTS[id].title;
+}
+
+/** Phrase de l'annonceur à l'entrée de l'étape (`chained` : le violet vient d'être atteint). */
+export function stepSpeech(id: TutorialStepId, k: ControlLabels, chained = false): TutorialSpeech {
+  if (id === 'drive' && k.autoGas) return 'tuto.drive.voiceAuto';
+  if (k.autoDrift && (id === 'drift' || id === 'charge' || id === 'release')) return `tuto.${id}.voiceAuto`;
+  return chained && id === 'release' ? 'tuto.release.now' : `tuto.${id}.voice`;
+}
+
 /** Texte d'une remarque de réessai. */
 export function noteText(n: TutorialNote, k: ControlLabels): string {
   switch (n) {
     case 'driftShort':
       return t('tuto.note.driftShort', { drift: k.drift });
     case 'chargeShort':
-      return t('tuto.note.chargeShort');
+      return t(k.autoDrift ? 'tuto.note.chargeShortAuto' : 'tuto.note.chargeShort');
     case 'releaseLost':
       return t('tuto.note.releaseLost', { drift: k.drift });
     case 'trickMissing':
@@ -182,7 +202,7 @@ export function noteText(n: TutorialNote, k: ControlLabels): string {
 }
 
 /** Clés des phrases dites par l'annonceur. */
-export type TutorialSpeech = `tuto.${TutorialStepId}.${'voice' | 'praise'}` | `tuto.praise.${'ultra' | 'super' | 'mini'}` | 'tuto.release.now' | 'tuto.bravo';
+export type TutorialSpeech = `tuto.${TutorialStepId}.${'voice' | 'praise'}` | `tuto.praise.${'ultra' | 'super' | 'mini'}` | `tuto.${'drive' | 'drift' | 'charge' | 'release'}.voiceAuto` | 'tuto.release.now' | 'tuto.bravo' | 'tuto.bravoTry';
 
 /** Félicitation du mini-turbo selon le niveau relâché. */
 export function releasePraise(level: number): TutorialSpeech {
