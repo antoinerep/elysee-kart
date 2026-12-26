@@ -656,6 +656,22 @@ export const RUBBERBAND_BY_DIFFICULTY: Readonly<Record<'50cc' | '100cc' | '150cc
   '150cc': { min: 0.97, max: 1.07 },
   elysee: { min: 0.98, max: 1.08 },
 };
+/**
+ * Détente (50cc) seulement — peloton autour du débutant (`src/ai/packControl.ts`, docs/BOTS-PACK.md § Détente).
+ * `leaders` : nombre de bots admis devant les humains ; le k-ième (k = 1 en tête) garde au plus (leaders − k + 1) ×
+ * `leadGap` s d'avance sur le premier humain. Les suivants restent à `tailGap` s au moins derrière le dernier humain.
+ * `calm` : lever de pied (0..1) au-delà duquel un bot n'entame plus de drift et garde son boost Coalition, sinon les
+ * mini-turbos annulent l'attente. `paceDrop` / `cornerDrop` : lever de pied max en ligne droite (part de la vmax) et en virage.
+ */
+export interface PackLead {
+  leaders: number;
+  leadGap: number;
+  tailGap: number;
+  calm: number;
+  paceDrop: number;
+  cornerDrop: number;
+}
+export const BOT_PACK_50CC_LEAD: Readonly<PackLead> = { leaders: 3, leadGap: 0.1, tailGap: 1, calm: 0.3, paceDrop: 0.18, cornerDrop: 0.18 };
 /** Plafond absolu du multiplicateur de vmax des bots (aucune vitesse surnaturelle). */
 export const RUBBERBAND_CAP = 1.08;
 /** Après l'arrivée du joueur : délai avant le tableau final (s) et attente max des bots (s). */

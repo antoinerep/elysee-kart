@@ -5,6 +5,7 @@
  * core/RaceManager via `kart.externalSpeedMult` et `BotBrain.setPackEffort` — docs/BOTS-PACK.md.)
  */
 import type { Difficulty, ItemKind } from '../core/types';
+import { BOT_PACK_50CC_LEAD, type PackLead } from '../physics/tuning';
 
 // ───────────────────────────── Suivi de trajectoire ─────────────────────────────
 /** Lookahead du point visé : base (m) + temps (s) × vitesse. */
@@ -517,13 +518,18 @@ export interface BotPackLevel {
    * le pied — négative = ils restent dans son sillage sans le doubler (sauf erreur de l'humain) ; null = libres de doubler.
    */
   pressCap: number | null;
+  /**
+   * Niveau pour débutants : bots admis devant les humains, avance et retard tolérés, calme des bots qui attendent.
+   * Le lever de pied reste alors permis jusqu'à l'arrivée (jamais l'attaque). Null : peloton libre, fin naturelle.
+   */
+  lead: Readonly<PackLead> | null;
 }
 
 export const BOT_PACK_LEVELS: Readonly<Record<Difficulty, BotPackLevel>> = {
-  '50cc': { vmaxUp: 0.04, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 3, back: 5, rabbitFar: 2, pressCap: -1 },
-  '100cc': { vmaxUp: 0.04, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 3, back: 4.5, rabbitFar: 2, pressCap: -0.6 },
-  '150cc': { vmaxUp: 0.03, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 5, back: 4, rabbitFar: 2.5, pressCap: null },
-  elysee: { vmaxUp: 0.02, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 7, back: 4, rabbitFar: 2.5, pressCap: null },
+  '50cc': { vmaxUp: 0.04, vmaxDown: 0.08, paceDrop: BOT_PACK_50CC_LEAD.paceDrop, cornerDrop: BOT_PACK_50CC_LEAD.cornerDrop, front: 3, back: 5, rabbitFar: 2, pressCap: -1, lead: BOT_PACK_50CC_LEAD },
+  '100cc': { vmaxUp: 0.04, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 3, back: 4.5, rabbitFar: 2, pressCap: -0.6, lead: null },
+  '150cc': { vmaxUp: 0.03, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 5, back: 4, rabbitFar: 2.5, pressCap: null, lead: null },
+  elysee: { vmaxUp: 0.02, vmaxDown: 0.08, paceDrop: 0.05, cornerDrop: 0.08, front: 7, back: 4, rabbitFar: 2.5, pressCap: null, lead: null },
 };
 /** Écarts convertis en secondes : Δprogression / (vmax moyenne des humains × cette fraction ≈ vitesse moyenne). */
 export const BOT_PACK_GAP_SPEED_FRAC = 0.8;

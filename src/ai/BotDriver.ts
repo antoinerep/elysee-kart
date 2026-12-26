@@ -353,6 +353,8 @@ class BotDriver implements BotBrain {
     const base = this.baseTargetLevel;
     this.targetLevel =
       base === 0 ? 0 : pe > A.BOT_PACK_DRIFT_STEP ? Math.min(3, base + 1) : pe < -A.BOT_PACK_DRIFT_STEP ? Math.max(1, base - 1) : base;
+    // Détente : un bot qui attend le débutant n'entame plus de drift.
+    if (this.packLevel.lead !== null && pe < -this.packLevel.lead.calm) this.targetLevel = 0;
 
     if (ctx.phase === 'countdown' || ctx.raceTime < this.launchAt) {
       inp.steer = 0;
@@ -1713,6 +1715,8 @@ class BotDriver implements BotBrain {
         if (opponentsAhead(ctx.racers, racer) === 1) return 1;
         return this.humanJustAhead(racer, ctx) || held > A.AI_GUIDE_HOLD_BACK * (style === 'defense' ? 1.5 : 1) ? 1 : 0;
       case 'coalition': {
+        // Détente : pas de boost pendant qu'il attend le débutant.
+        if (this.packLevel.lead !== null && this.packEffort < -this.packLevel.lead.calm && held < A.AI_ITEM_MAX_HOLD) return 0;
         // Au bord du vide, un boost empêche de freiner : gardé pour une portion sûre.
         if (this.vr !== null && !this.vr.clearAhead(s, A.AI_VOID_BOOST_CLEAR)) return 0;
         // Raccourci décidé : gardé pour la partie « tracé » de la route (rentable surtout en boost).

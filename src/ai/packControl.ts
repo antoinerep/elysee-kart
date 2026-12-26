@@ -19,6 +19,9 @@
  * Neutralisé : premières secondes, dernier tiers du dernier tour à moins de FINAL_TIGHT s d'un humain, bots ou
  * humains arrivés. Le RaceManager ne l'utilise pas en Bataille ni au tutoriel (pas de bots en contre-la-montre).
  *
+ * Détente (`level.lead`) : trois bots au plus devant le premier humain, à quelques dixièmes, les autres derrière le
+ * dernier ; le lever de pied reste permis jusqu'à l'arrivée.
+ *
  * Pur (aucune dépendance au rendu), sans allocation après construction.
  */
 import type { Difficulty } from '../core/types';
@@ -169,6 +172,17 @@ export class PackController {
           this.hi[b] = c + wFront;
         }
       }
+      // Détente : quelques bots seulement devant les humains, les autres derrière le dernier d'entre eux.
+      const G = L.lead;
+      if (G !== null) {
+        for (let k = 0; k < nBots; k++) {
+          const b = this.botOrder[k];
+          const cap = k < G.leaders ? hFirst + (G.leaders - k) * G.leadGap : hLast - G.tailGap;
+          if (cap >= this.hi[b]) continue;
+          this.hi[b] = cap;
+          this.lo[b] = Math.min(this.lo[b], cap - A.BOT_PACK_PRESS_FAR);
+        }
+      }
     }
 
     const finalStart = (laps - 1 + A.BOT_PACK_FINAL_FRACTION) * trackLength;
@@ -197,6 +211,8 @@ export class PackController {
         if (r.progress >= finalStart) {
           for (let q = 0; q < nAct; q++) {
             if (Math.abs(p - pos[this.humanOrder[q]]) < A.BOT_PACK_FINAL_TIGHT) {
+              // Détente : le lever de pied tient jusqu'à l'arrivée, sinon le peloton avale le débutant au dernier virage.
+              if (L.lead !== null && tgt < 0) break;
               tgt = 0;
               this.active[i] = 0;
               break;
