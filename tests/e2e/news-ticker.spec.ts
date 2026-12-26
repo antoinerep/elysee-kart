@@ -33,15 +33,23 @@ test('un dépassement en tête produit une dépêche dans le bandeau', async ({ 
     const b = rs.find((r) => r.rank === 1)!;
     a.rank = 1;
     b.rank = 2;
-    return { a: a.character.name, b: b.character.name };
+    // Un vrai changement de tête juste avant ferait refuser celui-ci (délais anti-répétition) : remis à zéro.
+    const desk = (g.game.hud as unknown as { news: { desk: { lastAt: Map<string, number>; pairAt: number } } }).news.desk;
+    desk.lastAt.clear();
+    desk.pairAt = -1e9;
+    const wire = (g.game.hud as unknown as { news: NewsDebug }).news.wire;
+    (window as unknown as { __before: number }).__before = wire.length;
+    return { a: a.character.name };
   });
   const last = (s: string): string => s.split(' ').pop()!;
   await page.waitForFunction(
-    ({ a, b }) => {
+    ({ a }) => {
       const news = (window.__game!.game.hud as unknown as { news: NewsDebug }).news;
-      return news.wire.some((t) => t.includes(a) && t.includes(b));
+      // Course figée : seule la prise de tête peut écrire. Certaines phrases ne citent que le nouveau premier.
+      const before = (window as unknown as { __before: number }).__before;
+      return news.wire.slice(before).some((t) => t.includes(a));
     },
-    { a: last(names.a), b: last(names.b) },
+    { a: last(names.a) },
     { timeout: 5_000 },
   );
 

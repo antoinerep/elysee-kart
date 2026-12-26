@@ -131,7 +131,7 @@ export class CupMenu {
     this.store.load();
     let d = DIFFICULTY_CHOICES.findIndex((x) => x.id === readDifficulty());
     if (d < 0) d = 2;
-    this.selectDiff(d);
+    this.selectDiff(d, false);
     const res = this.store.resume;
     this.resumeBtn.classList.toggle('hidden', !res);
     if (res) {
@@ -197,10 +197,11 @@ export class CupMenu {
     this.cupSel = i;
     this.cards.forEach((c, j) => c.classList.toggle('selected', j === i));
   }
-  private selectDiff(i: number): void {
+  /** `save` : faux à l'ouverture de l'écran, où rien n'a encore été choisi. */
+  private selectDiff(i: number, save = true): void {
     this.diffSel = i;
     this.diffBtns.forEach((b, j) => b.classList.toggle('selected', j === i));
-    try {
+    if (save) try {
       localStorage.setItem(DIFFICULTY_STORAGE_KEY, DIFFICULTY_CHOICES[i].id);
     } catch {
       /* stockage indisponible */

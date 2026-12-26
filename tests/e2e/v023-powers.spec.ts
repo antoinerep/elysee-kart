@@ -169,13 +169,13 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('écran « Pouvoirs » depuis le titre : 60 entrées (16 objets + 44 signatures)', async ({ page }) => {
+  test('écran « Pouvoirs » depuis le titre : une entrée par objet et par signature', async ({ page }) => {
     const errors = await load(page);
     // Titre → Options → « Pouvoirs », au clavier.
     await openFeatureByKeys(page, 'powers');
     await expect(page.locator('.overlay.powers')).toBeVisible();
-    await expect(page.locator('.power-entry')).toHaveCount(60);
-    await expect(page.locator('.power-entry.item')).toHaveCount(16);
+    await expect(page.locator('.power-entry')).toHaveCount(64);
+    await expect(page.locator('.power-entry.item')).toHaveCount(19);
     await expect(page.locator('.power-entry', { hasText: 'Douane !' })).toContainText('0,8 s');
     await expect(page.locator('.power-entry', { hasText: 'Hologramme' })).toContainText('La République, c’est moi');
     await page.screenshot({ path: 'test-results/v023-powers-screen.png' });
@@ -211,7 +211,7 @@ test.describe('v0.2.3 — lisibilité des pouvoirs', () => {
         const g = window.__game!;
         let dc = 0;
         let shown = 0;
-        for (let i = 0; i < 60; i++) {
+        for (let i = 0; i < 64; i++) {
           g.setSignatureCharge(0, 1);
           for (let k = 0; k < g.racers.length; k++) {
             g.racers[k].shieldTime = 2;
