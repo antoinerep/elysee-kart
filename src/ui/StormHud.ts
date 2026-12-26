@@ -61,6 +61,7 @@ export class StormHud {
   private powder!: HTMLElement;
   private cloud!: HTMLElement;
   private side = 0;
+  private label: 'hud.gust' | 'hud.burle' = 'hud.gust';
   private blowing = false;
   private hits = -1;
   private age = Infinity;
@@ -114,6 +115,8 @@ export class StormHud {
       return;
     }
     if (!this.built) this.build();
+    const key = race.track.variant === 'burle' ? 'hud.burle' : 'hud.gust';
+    if (key !== this.label) this.gust.lastElementChild!.textContent = t((this.label = key));
     const kart = race.karts[id];
     const live = race.phase === 'racing' && !race.racers[id].finished;
     this.setGust(live ? gustSide(race.track, kart) : 0, storm.force > 0);

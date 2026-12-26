@@ -29,6 +29,8 @@
 
 .storm-note { display: none; font-size: 14px; line-height: 1.3; text-align: center; }
 .variant-row.storm > .storm-note { display: block; }
+.storm-note > .burle, .variant-row.burle .storm-note > .tempete, .overlay:has(.variant-row.burle) > .storm-note > .tempete { display: none; }
+.variant-row.burle .storm-note > .burle, .overlay:has(.variant-row.burle) > .storm-note > .burle { display: inline; }
 @media (min-height: 501px) {
   .variant-row.storm { flex-wrap: wrap; }
   .storm-note { order: 9; flex: 0 0 100%; padding: 2px 4px 0; }

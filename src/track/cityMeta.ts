@@ -11,7 +11,7 @@ export interface TrackMeta {
   country: 'FR' | 'DE' | 'IT' | 'BE' | 'GB';
   /** Milestone de livraison prévu. */
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
-  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`, `'fleurs'`, `'dessert'`, `'nuit89'`). Le miroir est implicite. */
+  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'burle'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`, `'fleurs'`, `'dessert'`, `'nuit89'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
   /** Pastille « Très difficile » sur la carte du menu (ajout agent-engine-dev). */
   veryHard?: true;
@@ -24,7 +24,7 @@ export interface TrackMeta {
 export const CITY_METAS: TrackMeta[] = [
   { id: 'lyon', name: 'Circuit des Deux Fleuves', city: 'Lyon', country: 'FR', milestone: 'M3', variants: ['night'] },
   { id: 'hambourg', name: 'Hafen Grand Prix', city: 'Hambourg', country: 'DE', milestone: 'M3', variants: ['rain', 'hafenfest'] },
-  { id: 'monistrol', name: 'Sentiers du Bilhard', city: 'Monistrol-sur-Loire', country: 'FR', milestone: 'M3', variants: ['conscrits'] },
+  { id: 'monistrol', name: 'Sentiers du Bilhard', city: 'Monistrol-sur-Loire', country: 'FR', milestone: 'M3', variants: ['conscrits', 'burle'] },
   { id: 'lille', name: 'Pavés du Nord', city: 'Lille', country: 'FR', milestone: 'M3', variants: ['braderie'] },
   { id: 'paris', name: 'Grand Prix de l\u2019Étoile', city: 'Paris', country: 'FR', milestone: 'M4', variants: ['strike'] },
   { id: 'rome', name: 'Circuito dei Sette Colli', city: 'Rome', country: 'IT', milestone: 'M4', variants: ['antique'] },

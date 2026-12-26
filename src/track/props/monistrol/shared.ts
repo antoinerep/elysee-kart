@@ -61,6 +61,8 @@ export interface DecorCtx {
   stream: StreamInfo;
   /** Fête des conscrits : recul supplémentaire (m) des façades, place dégagée. Absent : circuit normal. */
   fete?: { setback: number };
+  /** Burle : hiver ; les vaches sont à l'étable, et les cheminées des maisons sont relevées ici. */
+  hiver?: { chimneys: THREE.Vector3[] };
 }
 
 /** Ruisseau : tronçons (axe, demi-largeur, cote de l'eau) ; le lit du raccourci est dessiné à part. */

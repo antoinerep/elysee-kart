@@ -221,7 +221,7 @@ export interface TrackData {
   fall?: FallRule;
   /** Seuls objets tirés sur ce circuit (ajout agent-engine-dev, optionnel). Au moins un doit être tirable au 1er rang (bouclier, Langue de Bois). Absent = tous. */
   allowedItems?: readonly ItemKind[];
-  /** Tempête (ajout agent-engine-dev, optionnel ; Les Marches du pouvoir) : vent et jets, posés par `stepObstacles`. */
+  /** Tempête (ajout agent-engine-dev, optionnel ; Les Marches du pouvoir, burle de Monistrol) : vent et jets, posés par `stepObstacles`. */
   storm?: TrackStorm;
   /** `false` : pouvoirs signature coupés, jauge comprise (ajout agent-engine-dev, optionnel). Absent = permis. */
   signatures?: boolean;
@@ -261,6 +261,11 @@ export interface TrackStorm {
   /** Prise au vent (0..1) au paramètre `t` de la ligne centrale : 0 à l'abri. */
   exposure(t: number): number;
   readonly marks: readonly StormMark[];
+  /**
+   * Part (0..1) du vent, de la glisse et de la perte d'adhérence gardée en 50cc ou avec une aide à la conduite (burle de
+   * Monistrol). Absent : aucun adoucissement.
+   */
+  readonly gentle?: number;
 }
 
 /** Péage : voie payante [`from`, `to`] sous le portique, passage libre à côté. Latéraux en m, positifs à droite. */
@@ -334,9 +339,9 @@ export interface TrackOrchestra {
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
- * du port), `'conscrits'` (Monistrol, fête des conscrits), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989). `'normal'` = circuit d'origine.
+ * du port), `'conscrits'` (Monistrol, fête des conscrits), `'burle'` (Monistrol, vent d'hiver), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

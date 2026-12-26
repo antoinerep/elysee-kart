@@ -649,6 +649,11 @@ export class RaceManager {
     return 0;
   }
 
+  /** Report des aides sur les karts, avant leur pas, chez l'hôte comme chez l'invité (`TrackStorm.gentle`). */
+  shareAssists(): void {
+    for (let i = 0; i < this.karts.length; i++) this.karts[i].assisted = this.assisted[i] === true;
+  }
+
   /**
    * Un pas fixe de course. `playerInput` est l'input de l'humain 0 (clavier/manette/virtuel) ;
    * `otherInputs[k]` celui de l'humain k+1 (écran partagé). Entrée absente → `racers[id].input` est laissé tel
@@ -668,6 +673,7 @@ export class RaceManager {
 
     const racing = ctx.phase !== 'countdown';
     this.track.stepObstacles?.(ctx.raceTime);
+    if (this.track.storm) this.shareAssists();
 
     // Entrées des humains
     for (let h = 0; h < this.humanIds.length; h++) {

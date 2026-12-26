@@ -14,6 +14,7 @@
  * 'road' (bitume, route normale) partout ailleurs ; seuls le lit du raccourci et la Marmite sont 'water'.
  */
 import * as THREE from 'three';
+import { BURLE_ENVIRONMENT, BURLE_PALETTE, addBurle, prepareBurle, type BurleInfo } from '../props/monistrol/burle';
 import { lightenMeshes } from '../props/common/compact';
 import type { GroundHit, TrackCreateOptions, TrackData } from '../../core/types';
 import { cityMeta } from '../cityMeta';
@@ -63,7 +64,7 @@ export const MONISTROL_BANK_FACTOR = 1.7;
 export const meta = cityMeta('monistrol');
 
 /** Monistrol, avec les données de la fête quand c'est la variante construite (tests). */
-export type MonistrolTrack = BuiltTrack & { conscrits?: ConscritsInfo };
+export type MonistrolTrack = BuiltTrack & { conscrits?: ConscritsInfo; burle?: BurleInfo };
 
 /** Résout les positions de gameplay/décor (abscisses) sur la spline. */
 export function resolveLayout(spline: TrackSpline): MonistrolLayout {
@@ -152,8 +153,9 @@ function liftShortcutPads(track: BuiltTrack, count: number, dy: number): void {
 
 export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   const fete = opts?.variant === 'conscrits';
+  const burle = opts?.variant === 'burle';
   const track: MonistrolTrack = buildTrack({
-    name: fete ? 'Monistrol-sur-Loire — Fête des conscrits' : 'Monistrol-sur-Loire — Sentiers du Bilhard',
+    name: fete ? 'Monistrol-sur-Loire — Fête des conscrits' : burle ? 'Monistrol-sur-Loire — La burle' : 'Monistrol-sur-Loire — Sentiers du Bilhard',
     controlPoints: MONISTROL_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -171,7 +173,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
     // Virages relevés : lacets doux de la descente et courbes de la remontée, rayons larges ⇒ dévers
     // automatique renforcé (ponts de pierre = tremplins, déjà plats).
     bank: { factor: MONISTROL_BANK_FACTOR },
-    environment: fete ? CONSCRITS_ENVIRONMENT : { skyColor: 0x9fd4ef, fogColor: 0xcfe0e4, fogNear: 140, fogFar: 680 },
+    environment: fete ? CONSCRITS_ENVIRONMENT : burle ? BURLE_ENVIRONMENT : { skyColor: 0x9fd4ef, fogColor: 0xcfe0e4, fogNear: 140, fogFar: 680 },
     palette: {
       // Chaussée recouverte par la texture de pavés (ground.ts) ; bordures et murets de granit.
       asphalt: 0x8f8577,
@@ -186,6 +188,7 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
       rampA: 0xd8c49a,
       rampB: 0x8c8174,
       rampSide: 0x6e625f,
+      ...(burle ? BURLE_PALETTE : {}),
     },
   });
   yield;
@@ -229,6 +232,8 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
   }
 
   const route = fete ? prepareConscrits(ctx) : null; // réserve le chemin des chars roulants
+
+  if (burle) prepareBurle(ctx); // hiver : places réservées, cheminées relevées par la ville
 
   yield* addTerrain(ctx);
   addFlightZone(ctx);
@@ -281,7 +286,8 @@ export function* trackSteps(opts?: TrackCreateOptions): Steps<TrackData> {
     track.conscrits = yield* addConscrits(ctx, route); // découpe et compacte aussi le reste du circuit
     return track;
   }
-  yield* lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28 }, ['terrain', 'structures', 'relief']);
+  if (burle) track.burle = yield* addBurle(ctx);
+  yield* lightenMeshes(track.root, { structures: 28, relief: 28, terrain: 28, props: 28, 'monistrol:details:props': 28, 'monistrol:burle:decor': 28 }, ['terrain', 'structures', 'relief']);
   return track;
 }
 

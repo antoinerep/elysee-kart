@@ -39,6 +39,9 @@ import type { DecorCtx } from './shared';
 
 /** Côté du motif de pavés (m). */
 const TILE = 2;
+/** Pour les variantes qui retouchent la chaussée (neige) : pas de la texture (m) et bruit doux du bitume (canal alpha). */
+export const ROAD_TILE = TILE;
+export const ROAD_NOISE_UNIFORM = 'uAsphalt';
 /** Le bitume se répète tous les TILE / ASPHALT_UV m (4 m). */
 const ASPHALT_UV = 0.5;
 /** Cotes (m, au-dessus de la ligne d'origine) : chaussée centrale, chaussée sur les bordures, ajouts. */

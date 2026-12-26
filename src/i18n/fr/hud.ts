@@ -169,6 +169,7 @@ export default {
   'hud.flagSoft': 'Drapeau : si tu tombes, tu repars d’ici',
   'hud.flagStrict': 'Drapeau : si on te pousse dans le vide, tu repars d’ici',
   'hud.gust': 'Rafale !',
+  'hud.burle': 'La burle !',
   'hud.hitCream': 'Tarte à la crème !',
   'hud.hitFlour': 'Enfariné !',
   'hud.fallClose': 'Clôture du scrutin dans {n} s',

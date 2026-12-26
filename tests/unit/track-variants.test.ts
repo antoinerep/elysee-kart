@@ -57,7 +57,7 @@ describe('registre : variantes et identifiants', { timeout: SLOW }, () => {
     expect(trackVariants(getTrackEntry('hambourg')!.meta)).toContain('hafenfest');
     expect(trackVariants(getTrackEntry('paris')!.meta)).toContain('strike');
     expect(trackVariants(getTrackEntry('lille')!.meta)).toContain('braderie');
-    expect(trackVariants(getTrackEntry('monistrol')!.meta)).toContain('conscrits');
+    expect(trackVariants(getTrackEntry('monistrol')!.meta)).toEqual(expect.arrayContaining(['conscrits', 'burle']));
     expect(trackVariants(getTrackEntry('venise')!.meta)).toContain('carnaval');
     expect(trackVariants(getTrackEntry('londres')!.meta)).toContain('couronnement');
     expect(trackVariants(getTrackEntry('stadtpark')!.meta)).toContain('oldtimer');
@@ -295,7 +295,7 @@ function meshCount(tr: TrackData): number {
 
 describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
   // Paris en grève : la manifestation (cortèges, trottoirs, CRS, orchestre…), découpée pour ne dessiner que les lots proches.
-  const EXTRA: Record<string, number> = { 'paris:strike': 48, 'marches:tempete': 18, 'lille:braderie': 102, 'hambourg:hafenfest': 12, 'monistrol:conscrits': 70, 'venise:carnaval': 45, 'chambre:noel': 11, 'londres:couronnement': 50, 'caventou:ecole': 28, 'stadtpark:oldtimer': 40, 'marseille:sardine': 13, 'rome:antique': 44, 'bruxelles:fleurs': 26, 'repas:dessert': 14, 'berlin:nuit89': 44 };
+  const EXTRA: Record<string, number> = { 'paris:strike': 48, 'marches:tempete': 18, 'lille:braderie': 102, 'hambourg:hafenfest': 12, 'monistrol:conscrits': 70, 'monistrol:burle': 24, 'venise:carnaval': 45, 'chambre:noel': 11, 'londres:couronnement': 50, 'caventou:ecole': 28, 'stadtpark:oldtimer': 40, 'marseille:sardine': 13, 'rome:antique': 44, 'bruxelles:fleurs': 26, 'repas:dessert': 14, 'berlin:nuit89': 44 };
   it('chaque variante ajoute ≤ 3 maillages au circuit normal (grève et braderie : tronçons écartés par la distance)', () => {
     const pairs: Array<[string, TrackData, TrackData]> = [
       ['lyon:night', createLyon(), createLyon({ variant: 'night' })],
@@ -304,6 +304,7 @@ describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
       ['paris:strike', createParisTrack(), createParisTrack({ variant: 'strike' })],
       ['lille:braderie', createLille(), createLille({ variant: 'braderie' })],
       ['monistrol:conscrits', createMonistrol(), createMonistrol({ variant: 'conscrits' })],
+      ['monistrol:burle', createMonistrol(), createMonistrol({ variant: 'burle' })],
       ['venise:carnaval', createVenise(), createVenise({ variant: 'carnaval' })],
       ['chambre:noel', createChambre(), createChambre({ variant: 'noel' })],
       ['londres:couronnement', createLondres(), createLondres({ variant: 'couronnement' })],

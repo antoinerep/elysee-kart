@@ -169,6 +169,7 @@ export default {
   'hud.flagSoft': 'Flagge: Wenn du fällst, startest du hier',
   'hud.flagStrict': 'Flagge: Wirst du hinuntergestoßen, startest du hier',
   'hud.gust': 'Böe!',
+  'hud.burle': 'La burle!',
   'hud.hitCream': 'Sahnetorte!',
   'hud.hitFlour': 'Eingemehlt!',
   'hud.fallClose': 'Wahllokale schließen in {n} s',

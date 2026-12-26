@@ -199,7 +199,7 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ScoreId[];
-  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'ecole', 'oldtimer'];
+  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'burle', 'ecole', 'oldtimer'];
 
   it('17 thèmes de course (essai + 7 villes + banquet + chambre + musée + stade + 5 fêtes) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE].sort());
@@ -436,7 +436,7 @@ describe('« Le ressort s’emballe » (La Chambre)', () => {
 });
 
 describe('Fêtes : Braderie, Hafengeburtstag, conscrits, sortie d’école, course d’anciennes', () => {
-  const FETES = [['lille', 'braderie', 'lille'], ['hambourg', 'hafenfest', 'hamburg'], ['monistrol', 'conscrits', 'monistrol'], ['caventou', 'ecole', 'lille'], ['stadtpark', 'oldtimer', 'hamburg']] as const;
+  const FETES = [['lille', 'braderie', 'lille'], ['hambourg', 'hafenfest', 'hamburg'], ['monistrol', 'conscrits', 'monistrol'], ['monistrol', 'burle', 'monistrol'], ['caventou', 'ecole', 'lille'], ['stadtpark', 'oldtimer', 'hamburg']] as const;
 
   it('chaque fête joue son thème ; circuits d’origine, miroirs et autres variantes gardent celui de leur ville', () => {
     const a = new AudioEngine({ contextFactory: () => null });

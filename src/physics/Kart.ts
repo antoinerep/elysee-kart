@@ -157,6 +157,8 @@ export class Kart implements KartControl {
   surfaceGrip = 1;
   /** Sol glissant : part de la rotation que l'élan ne suit pas (`GroundHit.slide`). */
   surfaceSlide = 0;
+  /** Conduit avec une aide (accessibilité) : posé par `RaceManager.shareAssists`, vent et glisse adoucis si le circuit le prévoit. */
+  assisted = false;
   /** Tempête : crème ou farine sur l'écran, temps restant (s), et nombre de jets reçus. */
   creamTime = 0;
   flourTime = 0;
@@ -1737,7 +1739,8 @@ export class Kart implements KartControl {
     if (this.mire < 1) target = Math.min(target, this.vmax * this.mire);
     this.currentMaxSpeed = target;
     // Part de l'élan que la rotation n'emporte pas : tout avec un pouvoir de glisse, une part sur sol mouillé, rien sinon.
-    const slide = this.gripTime > 0 ? 1 : star ? 0 : this.surfaceSlide * (this.drift === 'drifting' ? T.STORM_SLIDE_DRIFT : 1);
+    const gentle = this.gentle();
+    const slide = this.gripTime > 0 ? 1 : star ? 0 : gentle * this.surfaceSlide * (this.drift === 'drifting' ? T.STORM_SLIDE_DRIFT : 1);
     if (this.grounded) {
       const throttle = clamp(input.throttle, 0, 1);
       const brake = clamp(input.brake, 0, 1);
@@ -1764,7 +1767,8 @@ export class Kart implements KartControl {
         fwdSpeed = s * Math.max(0, Math.abs(fwdSpeed) - T.COAST_DECEL * dt);
       }
       let grip = this.drift === 'drifting' ? T.LATERAL_GRIP_DRIFT : offroad ? T.LATERAL_GRIP_OFFROAD : T.LATERAL_GRIP_ROAD;
-      grip *= star ? Math.max(1, this.surfaceGrip) : this.surfaceGrip;
+      const hold = gentle < 1 && this.surfaceGrip < 1 ? 1 - (1 - this.surfaceGrip) * gentle : this.surfaceGrip;
+      grip *= star ? Math.max(1, hold) : hold;
       if (this.gripTime > 0) grip *= this.gripMult;
       if (this.slipTime > 0) grip *= T.SLIP_GRIP_MULT;
       const lat0 = latSpeed;
@@ -2004,12 +2008,18 @@ export class Kart implements KartControl {
     this.wheelSpin = (this.wheelSpin + (this.speed / T.WHEEL_RADIUS) * dt) % (Math.PI * 2);
   }
 
+  /** Part gardée du vent et de la glisse : entière, sauf en 50cc ou avec une aide si le circuit l'adoucit (`TrackStorm.gentle`). */
+  private gentle(): number {
+    const g = this.track.storm?.gentle;
+    return g !== undefined && (this.assisted || this.difficulty === '50cc') ? g : 1;
+  }
+
   /** Tempête : la rafale fait dériver le kart en travers de la route, sans toucher à son élan ni à son cap. */
   private windDrift(storm: TrackStorm, speed: number, dt: number): void {
     if (storm.force <= 0) return;
     const rx = -this.trackTangent.z;
     const rz = this.trackTangent.x;
-    const d = (storm.windX * rx + storm.windZ * rz) * storm.exposure(this.trackT) * Math.min(1, speed / T.STORM_WIND_FULL_SPEED) * dt;
+    const d = (storm.windX * rx + storm.windZ * rz) * storm.exposure(this.trackT) * Math.min(1, speed / T.STORM_WIND_FULL_SPEED) * this.gentle() * dt;
     this.position.x += rx * d;
     this.position.z += rz * d;
   }

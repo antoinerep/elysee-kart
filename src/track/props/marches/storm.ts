@@ -7,19 +7,12 @@
 import * as THREE from 'three';
 import type { StormMark, StormThrow, TrackStorm } from '../../../core/types';
 import * as T from '../../../physics/tuning';
-import { mulberry32, type TrackSpline } from '../../TrackBuilder';
+import type { TrackSpline } from '../../TrackBuilder';
+import { drawGusts, exposureTable, stepGusts, type Gust, type GustRules } from '../common/gusts';
 import { PENDULUMS, PLANK, type MarchesLayout, type Spot } from './layout';
 
 /** Distance minimale (m) entre un jet ou une flaque et le pied du tremplin suivant : le temps de reprendre l'élan. */
 export const JUMP_CLEAR = 45;
-
-export interface Gust {
-  /** Début de l'annonce, dans le cycle (s). */
-  readonly at: number;
-  readonly x: number;
-  readonly z: number;
-  readonly power: number;
-}
 
 /** Loge au bord de la route : point visé (abscisse), côté de la loge (+1 = à droite), ce qu'on y lance. */
 export interface Post {
@@ -51,24 +44,28 @@ export interface Storm extends TrackStorm {
 
 const LEAD = T.STORM_THROW_WINDUP + T.STORM_THROW_FLIGHT;
 
-/** Rafales d'un cycle : espacées à peu près régulièrement, en diagonale (toujours de travers sur ces lignes droites). */
-function drawGusts(): Gust[] {
-  const rnd = mulberry32(1905);
-  const slot = T.STORM_GUST_CYCLE / T.STORM_GUSTS;
-  const whole = T.STORM_GUST_WARN + T.STORM_GUST_RISE + T.STORM_GUST_HOLD + T.STORM_GUST_FALL;
-  const out: Gust[] = [];
+const GUSTS: GustRules = {
+  warn: T.STORM_GUST_WARN,
+  rise: T.STORM_GUST_RISE,
+  hold: T.STORM_GUST_HOLD,
+  fall: T.STORM_GUST_FALL,
+  cycle: T.STORM_GUST_CYCLE,
+  count: T.STORM_GUSTS,
+  min: T.STORM_GUST_MIN,
+  speed: T.STORM_WIND_SPEED,
+  calmStart: T.STORM_CALM_START,
+};
+
+/** En diagonale (toujours de travers sur ces lignes droites), jamais deux fois de suite le même quart. */
+function diagonals(): (rnd: () => number) => number {
   let last = -1;
-  for (let i = 0; i < T.STORM_GUSTS; i++) {
+  return (rnd) => {
     let q = Math.floor(rnd() * 4);
     if (q === last) q = (q + 1 + Math.floor(rnd() * 3)) % 4;
     last = q;
-    const a = Math.PI / 4 + (q * Math.PI) / 2 + (rnd() - 0.5) * 0.35;
-    out.push({ at: i * slot + rnd() * (slot - whole - 0.4), x: Math.sin(a), z: Math.cos(a), power: T.STORM_GUST_MIN + (1 - T.STORM_GUST_MIN) * rnd() });
-  }
-  return out;
+    return Math.PI / 4 + (q * Math.PI) / 2 + (rnd() - 0.5) * 0.35;
+  };
 }
-
-const smooth = (f: number): number => (f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f));
 
 /** Tirage 0..1 pour le jet `n` de la loge `i`. */
 function dice(i: number, n: number): number {
@@ -97,12 +94,7 @@ export function buildStorm(spline: TrackSpline, lay: MarchesLayout): Storm {
     [lay.sAt(PENDULUMS[2].at) + 10, fly.foot - before, 1], // sommet
     [lay.sAt([-150, 98]), lay.slideEnd, 1], // toboggan, entre deux murets : pour apprendre
   ];
-  const N = Math.round(L);
-  const wind = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    const s = (i * L) / N;
-    for (const [a, b, k] of open) wind[i] = Math.max(wind[i], k * smooth(Math.min(s - a, b - s) / T.STORM_SHELTER_BLEND));
-  }
+  const exposure = exposureTable(L, open, T.STORM_SHELTER_BLEND);
 
   // ── Loges : [point visé, côté]. Du côté extérieur du virage, pour ne pas boucher la vue.
   const spots: ReadonlyArray<readonly [Spot, 1 | -1]> = [
@@ -130,7 +122,7 @@ export function buildStorm(spline: TrackSpline, lay: MarchesLayout): Storm {
     return { x: p.x + r.x * lat, z: p.z + r.z * lat, dx: t.x, dz: t.z, s };
   });
 
-  const gusts = drawGusts();
+  const gusts = drawGusts(1905, GUSTS, diagonals());
   const swing = new Float32Array(posts.length);
   const since = new Float32Array(posts.length).fill(-1);
   const P = T.STORM_THROW_PERIOD;
@@ -148,29 +140,9 @@ export function buildStorm(spline: TrackSpline, lay: MarchesLayout): Storm {
     marks,
     swing,
     since,
-    exposure(u: number): number {
-      const f = (u - Math.floor(u)) * N;
-      const a = Math.floor(f) % N;
-      const b = (a + 1) % N;
-      return wind[a] + (wind[b] - wind[a]) * (f - Math.floor(f));
-    },
+    exposure,
     step(raceTime: number): void {
-      storm.force = storm.warn = storm.windX = storm.windZ = 0;
-      const u = raceTime < 0 ? -1 : raceTime % T.STORM_GUST_CYCLE;
-      for (let i = 0; i < gusts.length; i++) {
-        const g = gusts[i];
-        const a = u - g.at;
-        const blow = a - T.STORM_GUST_WARN;
-        const over = blow - T.STORM_GUST_RISE - T.STORM_GUST_HOLD;
-        if (u < 0 || a < 0 || raceTime - a < T.STORM_CALM_START || over >= T.STORM_GUST_FALL) continue;
-        storm.dirX = g.x;
-        storm.dirZ = g.z;
-        storm.warn = Math.min(1, a / T.STORM_GUST_WARN);
-        storm.force = blow <= 0 ? 0 : g.power * (over > 0 ? 1 - smooth(over / T.STORM_GUST_FALL) : smooth(blow / T.STORM_GUST_RISE));
-        storm.windX = g.x * storm.force * T.STORM_WIND_SPEED;
-        storm.windZ = g.z * storm.force * T.STORM_WIND_SPEED;
-        break;
-      }
+      stepGusts(storm, gusts, GUSTS, raceTime);
       for (let i = 0; i < posts.length; i++) {
         const m = marks[i];
         const c = raceTime + posts[i].phase;

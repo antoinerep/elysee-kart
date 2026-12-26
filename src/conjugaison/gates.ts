@@ -45,6 +45,7 @@ export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
   'Hambourg — Hafen Grand Prix (pluie)': HAMBOURG,
   'Monistrol-sur-Loire — Sentiers du Bilhard': MONISTROL,
   'Monistrol-sur-Loire — Fête des conscrits': MONISTROL,
+  'Monistrol-sur-Loire — La burle': MONISTROL,
   'Lille — Pavés du Nord': LILLE,
   'Lille — Grande Braderie': LILLE,
   'Rome — Circuito dei Sette Colli': [[1380, 1380], [1425, 1425]], // branches de pins

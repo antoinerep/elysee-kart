@@ -806,7 +806,7 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v45 : nouveau circuit « Le Grand Stade » ; un invité plus ancien ne l'a pas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 45;
+export const NET_PROTOCOL_VERSION = 46;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
@@ -1152,6 +1152,37 @@ export const STORM_HIT_SLOW_MULT = 0.85;
 /** Crème ou farine sur l'écran du joueur touché (s) ; pas de second jet pendant ce temps. Au centre de l'écran, opacité jamais au-dessus de STORM_SCREEN_CENTER. */
 export const STORM_SCREEN_TIME = 3;
 export const STORM_SCREEN_CENTER = 0.12;
+/**
+ * Monistrol, « La burle » (DESIGN §7.0.0 quindecies) : vent du nord qui souffle toujours du même côté du pays, plus doux que la
+ * Tempête. Dérive d'une rafale pleine (m/s) ; annonce, montée, plein vent, descente (s) ; cycle (s), rafales par cycle, force
+ * la plus faible ; calme au départ (s) ; raccord entre abri et plein vent (m).
+ */
+export const BURLE_WIND_SPEED = 3;
+export const BURLE_GUST_WARN = 1.5;
+export const BURLE_GUST_RISE = 0.8;
+export const BURLE_GUST_HOLD = 1.3;
+export const BURLE_GUST_FALL = 1;
+export const BURLE_GUST_CYCLE = 47;
+export const BURLE_GUSTS = 7;
+export const BURLE_GUST_MIN = 0.7;
+export const BURLE_CALM_START = 5;
+export const BURLE_SHELTER_BLEND = 16;
+/** Neige tassée des parties ouvertes : × vmax, × adhérence, part de l'élan que la rotation n'emporte pas (cf. STORM_SLIDE). */
+export const BURLE_SNOW_SPEED = 0.915;
+export const BURLE_SNOW_GRIP = 0.9;
+export const BURLE_SNOW_SLIDE = 0.35;
+/** Plaques de verglas (ellipses) : demi-longueur le long de la route, demi-largeur (m), × adhérence, glisse. */
+export const BURLE_ICE_HALF_LENGTH = 5;
+export const BURLE_ICE_HALF_WIDTH = 1.9;
+export const BURLE_ICE_GRIP = 0.5;
+export const BURLE_ICE_SLIDE = 0.85;
+/** En 50cc ou avec une aide à la conduite : part gardée du vent, de la glisse et de la perte d'adhérence. */
+export const BURLE_GENTLE = 0.35;
+/** Congères de la chaussée, mêmes effets que les tas de la Braderie : demi-longueur, demi-largeur (m), adhérence, délai (s) avant de se reformer. */
+export const BURLE_DRIFT_HALF_LENGTH = 2.4;
+export const BURLE_DRIFT_HALF_WIDTH = 1.35;
+export const BURLE_DRIFT_GRIP = 1.2;
+export const BURLE_DRIFT_REFORM_DELAY = 5;
 /**
  * Lille, braderie : petits tas de coquilles sur la chaussée (ellipse). On les traverse comme un bout de bas-côté
  * (OFFROAD_* : environ −12 km/h à pleine vitesse), sans choc ni perte de contrôle. Demi-longueur le long de la piste

@@ -32,7 +32,7 @@ export const PLACE_S1 = 50;
 const HOUSE_COLORS = [0xe3cfa8, 0xd9b27a, 0xe8d6b5, 0xcdb2a8, 0xdcc0b0, 0xbfb6aa, 0xd2a46a, PAL.stone, 0xc9b9a0];
 /** Volets de bois peints : vert-gris, bleu-gris, brun, vert d'eau, sang-de-bœuf (rare). */
 const SHUTTERS = [0x6f8a7e, 0x6d7f94, 0x7a5a3c, 0x8fa09a, 0x6f8a7e, 0x6d7f94, 0x9b3b32];
-const ROOFS = [PAL.tile, PAL.tileDark, 0xa65a3a, 0xb8623e];
+export const ROOFS = [PAL.tile, PAL.tileDark, 0xa65a3a, 0xb8623e];
 const GENOISE = 0xeadfc8;
 const SILL = 0xd9d0c0;
 const DOOR = 0x5a3a26;
@@ -349,6 +349,10 @@ function addHouses(ctx: DecorCtx): void {
       // toit à 2 pans (faîtage parallèle à la rue), tuiles rouge-brun, faible pente ; génoise
       roof.multiplyMatrices(frame, new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, h, 0));
       addGable(props, roof, d + 1.1, 1.7 + rand() * 0.7, w + 0.3, pick(ROOFS));
+      if (ctx.hiver) {
+        put(props, frame, PRIM.box, w * 0.28, h + 1.5, -d * 0.12, 0.8, 2.6, 0.8, PAL.stoneDark);
+        ctx.hiver.chimneys.push(new THREE.Vector3(w * 0.28, h + 2.9, -d * 0.12).applyMatrix4(frame));
+      }
       const zf = d / 2;
       panel(props, frame, 0, h - 0.22, zf + 0.02, w, 0.44, 0, 1, GENOISE);
       // rez-de-chaussée : porte à linteau de pierre, ou boutique

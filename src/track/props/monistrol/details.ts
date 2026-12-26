@@ -145,7 +145,7 @@ function verveineStall(b: GeometryBatch, f: THREE.Matrix4): void {
 }
 
 /** 5. Vache (Aubrac ou Salers), corps selon +X local, posée à y = 0. */
-function cow(b: GeometryBatch, f: THREE.Matrix4, salers: boolean): void {
+export function cow(b: GeometryBatch, f: THREE.Matrix4, salers: boolean): void {
   const coat = salers ? C.salers : C.aubrac;
   put(b, f, PRIM.box, 0, 1.15, 0, 2.0, 0.95, 0.9, coat);
   put(b, f, PRIM.box, 0.75, 1.3, 0, 0.5, 0.9, 0.95, coat);
@@ -245,7 +245,7 @@ export function addMonistrolDetails(ctx: DecorCtx): MonistrolDetails {
   let cowCount = 0;
   {
     const range = MONISTROL_ZONES.climb;
-    for (let attempt = 0; attempt < 60 && cowCount < 7; attempt++) {
+    for (let attempt = 0; attempt < 60 && cowCount < 7 && !ctx.hiver; attempt++) {
       const s = (range[0] + (range[1] - range[0]) * (0.08 + 0.84 * rand())) * L;
       const side = rand() < 0.5 ? -1 : 1;
       const lat = side * (W + 6.5 + rand() * 9);
