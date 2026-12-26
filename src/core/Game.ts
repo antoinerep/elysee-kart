@@ -66,6 +66,9 @@ import { backLabel, getShownPad, okLabel, padButtons, padName, setShownPad } fro
 import { bindingsFor, getKeyConfig, initKeyboardLayout, keyLabel, onKeysChange } from './keyBindings';
 import { ControlsScreen } from '../ui/ControlsScreen';
 import { RecordBook } from '../records/Records';
+import { hasNextTrack, nextTrackId } from './nextTrack';
+import { VOICE_PRIORITY } from '../audio/Voice';
+import { celebratesRecord } from '../records/recordParty';
 import { RaceRecordSession, type FinishRecordResult } from '../records/RaceRecordSession';
 import { StatsBook } from '../stats/Stats';
 import { RaceStats } from '../stats/RaceStats';
@@ -582,7 +585,7 @@ export class Game {
     // Replay et photo : course solo. En ligne : pas de « Recommencer », « Quitter la course » ramène au salon.
     this.hud.pauseAvailable = (c) => (c === 'review' ? this.canReplay() : c === 'photo' ? this.canPhoto() : c === 'restart' ? !this.net : true);
     this.hud.onResultsChoice = (c) =>
-      this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : this.leaveResults(c);
+      this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : c === 'next' ? this.nextRace() : this.leaveResults(c);
     // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
     this.replay = new ReplaySystem(hudRoot, { renderer: r, scene: this.scene, camera: this.cameraRig.camera });
     this.replayCtx = { models: [], renderPos: [], particles: this.particles, camera: this.cameraRig.camera, track: null as unknown as TrackData };
@@ -748,8 +751,8 @@ export class Game {
     this.audio.playMusic('menu');
     // v0.2.3 — sous-titres des voix (src/audio/Voice.ts, créé par AudioEngine) ; HUD unique → abonnement permanent.
     this.audio.voice.onVoices = () => this.menus.refreshConj();
-    this.unsubscribeSubtitles = this.audio.voice.onSubtitle((name, text, dur) => {
-      if (text && this.mode === 'race' && !this.gp.overlayOpen) this.hud.showSubtitle(name, text, dur);
+    this.unsubscribeSubtitles = this.audio.voice.onSubtitle((name, text, dur, info) => {
+      if (text && this.mode === 'race' && !this.gp.overlayOpen) this.hud.showSubtitle(name, text, dur, info.priority < VOICE_PRIORITY.announcer);
     });
 
     this.preview = new CharacterPreview(this.menus.previewCanvas);
@@ -1641,6 +1644,7 @@ export class Game {
     this.audio.playMusic(this.trackId); // variante comprise : chaque fête a son thème
     this.audio.voice.setContext({ playerId: 0, racers: this.race.racers });
     if (!o.tutorial) this.trackRaceStart(tt ? 'timetrial' : teams ? 'teams' : relais ? 'relais' : conj ? 'conjugaison' : o.grandPrix ? 'gp' : this.localPlayers > 1 ? 'split' : 'solo');
+    this.hud.setNextTrack(!o.tutorial && hasNextTrack(this.playMode) && this.nextTrack !== null);
   }
 
   /** Course du tutoriel : entraînement seul sur le circuit d'essai, ou mini-course d'un tour contre 3 bots lents. */
@@ -1705,6 +1709,26 @@ export class Game {
       // « Nouveau relais » : mêmes pilotes dans le même ordre, nouveaux duos adverses.
       ...(o.relais ? { mode: 'relais' as const, characterId2: this.race.player.relais?.drivers[1].id, players: o.relais.crew ? 2 : 1 } : {}),
       ...(o.conjugaison ? { mode: 'conjugaison' as const, level: o.conjugaison.level } : {}),
+    });
+  }
+
+  private get nextTrack(): string | null {
+    return nextTrackId(this.deps.tracks, parseVariantTrackId(this.trackId).trackId);
+  }
+
+  /** « Circuit suivant » : mêmes pilotes, même difficulté, même nombre de tours, circuit normal suivant du menu. */
+  private nextRace(): void {
+    const o = this.lastRaceOpts;
+    const trackId = this.nextTrack;
+    if (!o || !trackId) return;
+    this.startRace({
+      characterId: o.playerCharacterId,
+      characterId2: o.coPlayerCharacterIds?.[0],
+      players: this.localPlayers > 1 ? 2 : 1,
+      difficulty: o.difficulty,
+      laps: this.race.laps,
+      bots: o.bots,
+      trackId,
     });
   }
 
@@ -1906,11 +1930,13 @@ export class Game {
     const res = s.lap(id, race.raceTime, client ? undefined : race.lastLapOf(id));
     const hud = id === 1 && this.localPlayers > 1 ? this.hud2 : this.hud;
     if (res) {
-      hud.showLapResult(res.lapTime, res.delta, res.newRecord);
+      // Fête : temps d'avant la course battu, ou podium à l'arrivée ; sinon l'écart du tour suffit.
+      const party = res.newRecord && celebratesRecord(s.startLapRecord, e.type === 'finish' ? race.racers[id].rank : Infinity);
+      hud.showLapResult(res.lapTime, res.delta, party);
       const rec = s.currentLapRecord;
       this.hud.setLapRecord(rec);
       this.hud2.setLapRecord(rec);
-      if (res.newRecord && res.delta !== null) this.audio.voice.sayText?.('announcer', tFrench('game.newLap'), { kind: 'announce:record', priority: 4, lang: 'fr-FR', subtitle: t('game.newLap') });
+      if (party && res.delta !== null) this.audio.voice.sayText?.('announcer', tFrench('game.newLap'), { kind: 'announce:record', priority: 4, lang: 'fr-FR', subtitle: t('game.newLap') });
     }
     if (e.type === 'finish') {
       const r = race.racers[id];
@@ -1925,7 +1951,7 @@ export class Game {
     if (!s) return;
     const duo = this.localPlayers > 1;
     let html = '';
-    for (const f of s.finishes) html += resultsLine(f, duo, this.race.laps);
+    for (const f of s.finishes) html += resultsLine(f, duo, this.race.laps, this.race.racers[f.racerId].rank);
     html += this.ttResultsHtml;
     this.hud.setResultsRecords(html);
     this.bindGhostShare();
@@ -3262,16 +3288,25 @@ const NO_BOTS: BotEngineState[] = [];
 const MENU_PIXEL_RATIO = 1;
 
 /** Ligne du résumé des records (tableau final) pour un humain. */
-function resultsLine(f: FinishRecordResult, duo: boolean, laps: number): string {
+function resultsLine(f: FinishRecordResult, duo: boolean, laps: number, rank: number): string {
   const who = duo ? `<span class="ptag p${f.racerId + 1}">${playerTag(f.racerId)}</span> ` : '';
-  const lapTxt = f.lapRecord
+  const first = `<small class="rec-first">${t('game.firstTime')}</small>`;
+  const quietTotal = f.totalRank === 1 && !celebratesRecord(f.previousTotalRecord, rank);
+  const quietLap = f.lapRecord && !celebratesRecord(f.previousLapRecord, rank);
+  // Un seul « premier temps enregistré » : à côté du temps total s'il compte, sinon du tour.
+  const lapTxt = quietLap
+    ? quietTotal
+      ? ''
+      : first
+    : f.lapRecord
     ? `<b style="color:#3fe07a">${t('hud.newLapRecord')}</b>${f.previousLapRecord !== null ? ` <small>${t('game.formerRecord', { time: formatTime(f.previousLapRecord) })}</small>` : ''}`
     : f.previousLapRecord !== null
       ? `<small>${t('game.recordIs', { time: formatTime(f.previousLapRecord) })}</small>`
       : '';
   const medal = f.totalRank === 1 ? '🥇' : f.totalRank === 2 ? '🥈' : f.totalRank === 3 ? '🥉' : '';
-  const totTxt =
-    f.totalRank === 1
+  const totTxt = quietTotal
+    ? first
+    : f.totalRank === 1
       ? `<b style="color:#ffd23f">${medal} ${laps === 1 ? t('game.recordSingle') : t('game.recordLaps', { n: laps })}</b>`
       : f.totalRank > 0
         ? `${medal} <small>${t('game.topFive', { rank: ordinal(f.totalRank) })}${f.previousTotalRecord !== null ? ` · ${t('hud.recordShort')} ${formatTime(f.previousTotalRecord)}` : ''}</small>`

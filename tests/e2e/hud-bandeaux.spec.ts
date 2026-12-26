@@ -102,6 +102,7 @@ function check(page: Page, texts: { popup: string; items: string[]; hint: string
         const best = { '.pw-action': { h: 0, e: {} }, '.pw-hit': { h: 0, e: {} }, '.pw-card': { h: 0, e: {} } };
         const fire = (sel: keyof typeof best, e: object): void => {
           hud.powers.seen.clear();
+          hud.powers.hitLevel = 0; // chaque bandeau est mesuré, même moins important que le précédent
           hud.powers.onEvent(e, fake);
           cut(q(sel));
           const h = q(sel).getBoundingClientRect().height;
@@ -113,7 +114,10 @@ function check(page: Page, texts: { popup: string; items: string[]; hint: string
           for (const [racerId, targetId] of [[i, 1 - i], [1 - i, i]])
             for (const effect of [{ kind: 'spinout', duration: 1.5, mult: 0.6 }, { kind: 'slow', duration: 2.5, mult: 0.6 }]) fire('.pw-hit', { type: 'hit', racerId, targetId, power, effect });
         }
-        for (const s of ['.pw-card', '.pw-action', '.pw-hit'] as const) hud.powers.onEvent(best[s].e, fake);
+        for (const s of ['.pw-card', '.pw-action', '.pw-hit'] as const) {
+          hud.powers.hitLevel = 0;
+          hud.powers.onEvent(best[s].e, fake);
+        }
         hud.powers.seen.clear();
         hud.powers.onEvent(best['.pw-card'].e, fake);
         hud.popup(texts.popup);

@@ -76,6 +76,10 @@ export class PowerHud {
   private readonly subText: HTMLElement;
   private actionTime = 0;
   private hitTime = 0;
+  /** Bandeau de conséquence affiché : 2 = le joueur est visé, 1 = il a agi, 0 = affaire des autres. */
+  private hitLevel = 0;
+  /** Le sous-titre affiché n'est qu'une pique. */
+  private subQuip = false;
   private cardTime = 0;
   private subTime = 0;
   private readonly seen: Set<string>;
@@ -132,8 +136,19 @@ export class PowerHud {
     this.sigWasReady = false;
   }
 
+  /** Le joueur vient d'être visé : le bandeau qui dit par qui est à l'écran. */
+  get danger(): boolean {
+    return this.hitTime > 0 && this.hitLevel === 2;
+  }
+
+  /** Retire le sous-titre s'il ne porte qu'une pique. */
+  dropQuip(): void {
+    if (this.subQuip && this.subTime > 0) this.subTime = 1e-6;
+  }
+
   /** Sous-titre de voix (bas centre). `dur` en secondes. */
-  showSubtitle(speaker: string, text: string, dur = 2.5): void {
+  showSubtitle(speaker: string, text: string, dur = 2.5, quip = false): void {
+    this.subQuip = quip;
     const who = speaker ? t('pw.speaker', { who: speaker }) : '';
     this.subSpeaker.textContent = who;
     this.subText.textContent = text;
@@ -159,7 +174,9 @@ export class PowerHud {
   showAction(p: PowerInfo, text = p.action): void {
     this.actionIcon.innerHTML = powerIconHtml(p, 34);
     const txt = `${p.name.toUpperCase()} — ${text}`;
-    this.front(this.action, this.hit);
+    // Compacts : le bandeau « touché » garde la place, il dit par qui et pour combien de temps.
+    if (this.mode === 'compact' && this.danger) this.front(this.hit, this.action);
+    else this.front(this.action, this.hit);
     this.actionText.textContent = txt;
     this.action.style.setProperty('--fam', FAMILY_COLORS[p.family]);
     this.action.classList.remove('hidden');
@@ -174,7 +191,10 @@ export class PowerHud {
     other.classList.add('older');
   }
 
-  showHit(text: string, color: string): void {
+  /** `level` : cf. `hitLevel` ; hors messages complets, un bandeau moins important que celui affiché est abandonné. */
+  showHit(text: string, color: string, level = 1): void {
+    if (this.mode !== 'full' && this.hitTime > 0 && level < this.hitLevel) return;
+    this.hitLevel = level;
     this.front(this.hit, this.action);
     this.hitText.textContent = text;
     this.hit.style.setProperty('--fam', color);
@@ -203,7 +223,9 @@ export class PowerHud {
     this.lastCard = p.key;
   }
 
-  journalLine(text: string, color: string): void {
+  /** `mine` : le joueur est concerné. Hors messages complets, le journal ne garde que ces lignes (le reste passe au bandeau info). */
+  journalLine(text: string, color: string, mine = true): void {
+    if (!mine && this.mode !== 'full') return;
     // décale vers le haut ; la ligne du bas est la plus récente
     for (let i = 0; i < JOURNAL_LINES - 1; i++) {
       const a = this.journalRows[i];
@@ -242,7 +264,7 @@ export class PowerHud {
         const p = this.powerOf(e, r);
         if (!p) break;
         // Grosse Valise et Veste Retournée : jamais écrites à côté du nom d'un pilote.
-        if (p.key !== 'valise' && p.key !== 'trahison') this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family]);
+        if (p.key !== 'valise' && p.key !== 'trahison') this.journalLine(`${who} → ${p.name}`, FAMILY_COLORS[p.family], e.racerId === this.pid);
         if (p.key === 'trahison') {
           this.turncoat(e, r, race, p);
           break;
@@ -252,29 +274,29 @@ export class PowerHud {
           if (!o) break;
           const [a, b] = [r.displayName ?? r.character.name, o.displayName ?? o.character.name];
           if (e.racerId === this.pid) this.showAction(p, t('item.fusion.act', { who: b }));
-          else this.showHit(e.targetId === this.pid ? t('pw.fusionYou', { who: a }) : t('pw.fusionOther', { a, b }), FAMILY_COLORS.boost);
+          else this.showHit(e.targetId === this.pid ? t('pw.fusionYou', { who: a }) : t('pw.fusionOther', { a, b }), FAMILY_COLORS.boost, e.targetId === this.pid ? 2 : 0);
           break;
         }
         if (e.racerId === this.pid) {
           // signature à variante (Ippon / Hajime) : ce qui vient de se passer remplace l'effet habituel
           const rev = p.key === 'revolution' && e.count !== undefined ? (e.count > 0 ? t('item.revolution.act', { n: e.count }) : t('pw.revNone')) : undefined;
           this.showAction(p, e.type === 'signature' && e.label && /hajime/i.test(e.label) ? t('pw.hajime') : rev);
-        } else if (p.key === 'revolution' && e.count) this.showHit(t('pw.revOther', { who: r.displayName ?? r.character.name, n: e.count }), FAMILY_COLORS[p.family]);
+        } else if (p.key === 'revolution' && e.count) this.showHit(t('pw.revOther', { who: r.displayName ?? r.character.name, n: e.count }), FAMILY_COLORS[p.family], 0);
         break;
       }
       case 'cage': {
         // Révolution annoncée au-dessus de ce joueur : par qui (le pourquoi et la durée sont au centre, `Hud`).
         const by = e.count === 2 && e.racerId === this.pid && e.targetId !== undefined ? race.racers[e.targetId] : undefined;
-        if (by) this.showHit(t('pw.revBy', { who: by.displayName ?? by.character.name }), FAMILY_COLORS.special);
+        if (by) this.showHit(t('pw.revBy', { who: by.displayName ?? by.character.name }), FAMILY_COLORS.special, 2);
         break;
       }
       case 'coup': {
         // Échange fait : les deux concernés ont leur message au centre (`Hud`), les autres apprennent qui a pris la place de qui.
         const o = e.count === 1 && e.targetId !== undefined ? race.racers[e.targetId] : undefined;
         if (!o) break;
-        this.journalLine(`${who} ⇄ ${lastNameOf(o.character.name)}`, FAMILY_COLORS.special);
+        this.journalLine(`${who} ⇄ ${lastNameOf(o.character.name)}`, FAMILY_COLORS.special, e.racerId === this.pid || e.targetId === this.pid);
         if (e.racerId !== this.pid && e.targetId !== this.pid)
-          this.showHit(t('pw.coupOther', { a: r.displayName ?? r.character.name, b: o.displayName ?? o.character.name }), FAMILY_COLORS.special);
+          this.showHit(t('pw.coupOther', { a: r.displayName ?? r.character.name, b: o.displayName ?? o.character.name }), FAMILY_COLORS.special, 0);
         break;
       }
       case 'hit': {
@@ -288,16 +310,16 @@ export class PowerHud {
         const cap = effTxt ? ` ${effTxt.charAt(0).toUpperCase()}${effTxt.slice(1)}` : '';
         const me = this.pid;
         if (e.targetId === me && e.racerId !== me) {
-          this.showHit(`${t('pw.hitBy', { what: pname, who: r.character.name })}${cap}`, color);
+          this.showHit(`${t('pw.hitBy', { what: pname, who: r.character.name })}${cap}`, color, 2);
         } else if (e.targetId === me && e.racerId === me) {
-          this.showHit(`${t('pw.ownHit', { what: pname })}${cap}`, color);
+          this.showHit(`${t('pw.ownHit', { what: pname })}${cap}`, color, 2);
         } else if (e.racerId === me && e.targetId !== me) {
           const names = { what: pname, who: victim.character.name };
           // Noms féminins français (« Ta Fusée… ») ; les autres langues ont le même texte des deux côtés.
           const txt = /^(Fusée|Courbe|Maison|Gravité|Sortie|Sobriété|Transhumance)/.test(pname) ? t('pw.youHitF', names) : t('pw.youHit', names);
           this.showHit(`${txt}${effTxt ? ` (${effTxt})` : ''}`, '#3fd16b');
         }
-        this.journalLine(`${who} ✕ ${lastNameOf(victim.character.name)} · ${pname}`, color);
+        this.journalLine(`${who} ✕ ${lastNameOf(victim.character.name)} · ${pname}`, color, e.racerId === me || e.targetId === me);
         break;
       }
       case 'shieldBlock': {
@@ -306,7 +328,7 @@ export class PowerHud {
         const what = (e.label ? eventLabel(e.label) : t('pw.parried')).replace(/\s*!$/, '');
         if (e.racerId === this.pid) this.showHit(src && src.id !== this.pid ? t('pw.blockedFrom', { what, who: src.character.name }) : t('pw.blocked', { what }), FAMILY_COLORS.defense);
         else if (src && src.id === this.pid) this.showHit(t('pw.theyBlocked', { who: r.character.name, what }), FAMILY_COLORS.defense);
-        this.journalLine(t('pw.journalBlock', { who, what }), FAMILY_COLORS.defense);
+        this.journalLine(t('pw.journalBlock', { who, what }), FAMILY_COLORS.defense, e.racerId === this.pid || e.targetId === this.pid);
         break;
       }
     }

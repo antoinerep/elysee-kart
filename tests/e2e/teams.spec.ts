@@ -168,7 +168,7 @@ test('au clavier : camp choisi, course, tableau final, « Nouveau scrutin », au
   await page.evaluate(() => window.__game!.race.finalize());
   await expect(title).toHaveText('Classement');
   await expect(page.locator('.results-table tr')).toHaveCount(8);
-  await expect(page.locator('.results .menu-btn:not(.hidden)')).toHaveText(['Rejouer', /Revoir/, 'Menu']);
+  await expect(page.locator('.results .menu-btn:not(.hidden)')).toHaveText(['Rejouer', /Revoir/, 'Circuit suivant', 'Menu']);
   expect(errors).toEqual([]);
 });
 

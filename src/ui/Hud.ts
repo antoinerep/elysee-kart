@@ -42,6 +42,8 @@ import { StormHud } from './StormHud';
 import './split.css';
 import './wrongWay.css';
 import './hudLayout.css';
+import './raceFocus.css';
+import { MessageGate, MSG, TRIVIA_CALM, type MessageLevel } from './messagePriority';
 import { getHudMessages, onHudMessagesChange, type HudMessages } from './hudPrefs';
 import { driftLevelColor } from './a11yPrefs';
 import { ordinal, t } from '../i18n';
@@ -125,7 +127,7 @@ export type PauseChoice = 'resume' | 'restart' | 'settings' | 'menu' | 'review' 
 export type PausePlace = 'main' | 'more';
 /** `replay` = rejouer la course ; `review` = revoir l'arrivée (replay, src/replay). */
 /** `driver` : « Changer de pilote » (Coalitions). */
-export type ResultsChoice = 'replay' | 'menu' | 'review' | 'driver';
+export type ResultsChoice = 'replay' | 'menu' | 'review' | 'driver' | 'next';
 
 interface HudCache {
   speed: string;
@@ -251,12 +253,14 @@ export class Hud {
   private readonly teamNotices: TeamNotices;
   private readonly teamBoard: TeamBoard;
   private readonly root: HTMLElement;
-  /** Temps restant (s) du message court affiché : les messages d'équipe attendent leur tour. */
-  private popupLeft = 0;
+  /** Message court du centre : un seul à la fois, le plus important (`messagePriority.ts`). */
+  private readonly gate = new MessageGate();
   private readonly resultsBox: HTMLElement;
   private readonly resultsTitle: HTMLElement;
   private readonly teamTable: HTMLElement;
   private readonly driverButton: HTMLButtonElement;
+  private readonly nextButton: HTMLButtonElement;
+  private nextOn = false;
   private teams = false;
   /** Mode Relais : jauge, rôles, tableau final (HUD principal). */
   readonly relais: RelaisHud | null;
@@ -389,8 +393,8 @@ export class Hud {
     this.veil = new DazzleVeil(layer);
     this.coupVeil = new CoupVeil(layer);
     this.fall = new FallHud(layer, tl);
-    this.storm = new StormHud(layer, (text) => this.popup(text, '#fff3dc'));
-    this.bass = new BassHud(layer, (text) => this.popup(text, '#ff9ad0', 0.9));
+    this.storm = new StormHud(layer, (text) => this.popup(text, '#fff3dc', POPUP_TIME, false, MSG.important));
+    this.bass = new BassHud(layer, (text) => this.popup(text, '#ff9ad0', 0.9, false, MSG.trivia));
     this.powers = new PowerHud(layer, shared, CHARACTERS, this.pid);
     this.ranking = el('div', 'hud-ranking', layer);
     this.root = root;
@@ -469,6 +473,7 @@ export class Hud {
       [t('hud.playAgain'), 'replay'],
       [`${t('hud.review')}${kbTouch(' (V)', '')}`, 'review'],
       [TEAM_TEXTS.driver, 'driver'],
+      [t('hud.nextTrack'), 'next'],
       [t('ui.menu'), 'menu'],
     ];
     resDefs.forEach(([label, c], i) => {
@@ -482,6 +487,9 @@ export class Hud {
     });
     this.driverButton = this.resultsButtons[2];
     this.driverButton.classList.add('hidden');
+    this.nextButton = this.resultsButtons[3];
+    this.nextButton.dataset.testid = 'results-next';
+    this.setNextTrack(false);
     this.selectResults(0);
     this.rootEl = root;
     this.applyMessages(getHudMessages());
@@ -756,7 +764,7 @@ export class Hud {
       b[0].textContent = this.replayLabel;
       if (b.length > 2) b[1].textContent = t('hud.reviewFinish');
       b[b.length - 1].textContent = t('ui.menu');
-      for (const x of b) x.classList.toggle('hidden', (x === this.driverButton && !this.teams && !this.relaisOn && !this.conjOn) || (x === b[1] && (this.relaisOn || this.conjOn)));
+      for (const x of b) x.classList.toggle('hidden', (x === this.driverButton && !this.teams && !this.relaisOn && !this.conjOn) || (x === b[1] && (this.relaisOn || this.conjOn)) || (x === this.nextButton && !this.nextOn));
     } else {
       const last = b[b.length - 1];
       b[0].textContent = racing ? t('hud.endAll') : t('hud.newRace');
@@ -766,6 +774,7 @@ export class Hud {
       b[1].dataset.testid = 'results-watch';
       b[1].classList.toggle('hidden', !racing);
       this.driverButton.classList.add('hidden');
+      this.nextButton.classList.add('hidden');
       last.classList.toggle('hidden', racing && mode === 'host');
       b[b.length - 1].textContent = t('hud.toLobby');
       b[b.length - 1].dataset.testid = 'results-lobby';
@@ -775,6 +784,13 @@ export class Hud {
     this.resultsRacing = racing;
     // Sélection par défaut : jamais « Terminer pour tout le monde ».
     this.selectResults(racing ? 1 : this.firstVisibleResult());
+  }
+
+  /** Bouton « Circuit suivant » : course simple hors ligne seulement (le Game le pose après `bind`, qui le retire). */
+  setNextTrack(on: boolean): void {
+    this.nextOn = on;
+    this.nextButton.classList.toggle('hidden', !on);
+    this.resultsBox.classList.toggle('has-next', on);
   }
 
   /** Ligne sous le classement (en ligne : « Retour au salon dans 8 s ») ; '' = masquée. */
@@ -794,6 +810,7 @@ export class Hud {
    */
   bind(race: RaceManager, locals = race.humanIds.length, crewed = false): void {
     this.locals = locals;
+    this.setNextTrack(false);
     this.veil.clear();
     this.storm.clear();
     this.bass.clear();
@@ -845,7 +862,7 @@ export class Hud {
     this.relais?.bind(race, crewed);
     this.teamBand?.bind(race.teams ? this.localRacers(race) : []);
     this.teamNotices.bind(race, this.pid);
-    this.popupLeft = 0;
+    this.gate.reset();
     this.splitHelp = race.humanIds.length > 1 || crewed;
     this.showSignature((race.racers[this.pid] ?? race.player).character);
     this.sigHintTime = 0;
@@ -964,16 +981,26 @@ export class Hud {
     } else if (a === 'confirm') this.resultsButtons[this.resultsSel].click();
   }
 
-  /** `always` : montré même en Conjugaison, où les autres messages concurrenceraient la question. */
   /** L'autre joueur du même écran (partagé). */
   private sharedScreen(id: number): boolean {
     return id < 2 && id !== this.pid && this.raceLayer.classList.contains('split');
   }
 
-  popup(text: string, color = '#ffd23f', time = POPUP_TIME, always = false): void {
+  /** Alerte affichée ailleurs qu'au message court (cage, sens inverse, coup reçu) : les messages moins importants se taisent. */
+  private get alert(): MessageLevel {
+    return this.cageShown !== 0 || this.wwShown ? MSG.vital : this.powers.danger ? MSG.important : MSG.trivia;
+  }
+
+  /**
+   * Message court au centre, abandonné si un plus important est affiché. `always` : montré même en Conjugaison, où les
+   * autres messages concurrenceraient la question.
+   */
+  popup(text: string, color = '#ffd23f', time = POPUP_TIME, always = false, level: MessageLevel = MSG.normal): void {
     if (this.conjOn && !always) return;
+    const compact = this.messages !== 'full';
+    if (!this.gate.offer(level, time, compact ? this.alert : MSG.trivia, compact ? TRIVIA_CALM : 0)) return;
+    if (compact && level >= MSG.important) this.powers.dropQuip();
     const p = this.popupEl;
-    this.popupLeft = time;
     p.textContent = text;
     p.style.setProperty('--n', String(text.length)); // phrase longue : corps réduit (hudLayout.css)
     p.style.color = color;
@@ -995,8 +1022,10 @@ export class Hud {
   }
 
   /** v0.2.3 — Sous-titre de voix (bas centre), branché sur `voice.onSubtitle` quand src/audio/Voice.ts existe. */
-  showSubtitle(speaker: string, text: string, dur = 2.5): void {
-    this.powers.showSubtitle(speaker, text, dur);
+  /** `quip` : simple pique d'un pilote ; en messages compacts, elle s'efface devant une alerte ou un message important. */
+  showSubtitle(speaker: string, text: string, dur = 2.5, quip = false): void {
+    if (quip && this.messages !== 'full' && Math.max(this.alert, this.gate.current) >= MSG.important) return;
+    this.powers.showSubtitle(speaker, text, dur, quip);
   }
 
   /** Durée du message court ; appelé aussi dans les menus, où le reste du HUD dort. */
@@ -1017,16 +1046,16 @@ export class Hud {
     const r = race.racers[e.racerId];
     switch (e.type) {
       case 'countdown':
-        if (e.label === 'GO !') this.popup(race.laps === 1 ? t('hud.goSingle') : t('ev.go'), '#3fd16b', POPUP_TIME, true);
+        if (e.label === 'GO !') this.popup(race.laps === 1 ? t('hud.goSingle') : t('ev.go'), '#3fd16b', POPUP_TIME, true, MSG.vital);
         break;
       case 'hit':
         if (e.targetId === this.pid && e.effect?.kind === 'dazzle') this.veil.start(e.effect.duration);
-        else if (e.targetId === this.pid && e.effect?.kind === 'boostCut') this.popup(t('hud.boostCut'), '#19d24b');
-        else if (e.targetId === this.pid) this.popup(t('hud.hit'), '#ff5a5a');
+        else if (e.targetId === this.pid && e.effect?.kind === 'boostCut') this.popup(t('hud.boostCut'), '#19d24b', POPUP_TIME, false, MSG.vital);
+        else if (e.targetId === this.pid) this.popup(t('hud.hit'), '#ff5a5a', POPUP_TIME, false, MSG.vital);
         break;
       case 'shieldBlock':
         // racerId = kart protégé, targetId = source du coup
-        if (e.racerId === this.pid && e.label !== CAGE_LABEL) this.popup(t('hud.shield'), '#3fa9ff');
+        if (e.racerId === this.pid && e.label !== CAGE_LABEL) this.popup(t('hud.shield'), '#3fa9ff', POPUP_TIME, false, MSG.important);
         break;
       case 'signature': {
         const label = e.label ? eventLabel(e.label) : r ? sigName(r.character) : t('hud.signature');
@@ -1034,43 +1063,46 @@ export class Hud {
         break;
       }
       case 'boost':
-        if (e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === TRAHISON_REFUSED || e.label === FUSION_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME);
-        else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f');
+        if (e.racerId === this.pid && e.label) {
+          const refused = e.label.startsWith('Calé') || e.label === VALISE_REFUSED || e.label === TRAHISON_REFUSED || e.label === FUSION_REFUSED || e.label === REVOLUTION_REFUSED || e.label === COUP_REFUSED;
+          this.popup(eventLabel(e.label), refused ? '#ff5a5a' : e.power === 'valise' ? '#ffd23f' : '#7fffd4', e.power === 'valise' ? 1.6 : POPUP_TIME, false, refused ? MSG.important : MSG.normal);
+        }
+        else if (e.power === 'valise' && e.label && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${eventLabel(e.label)}`, '#ffd23f', POPUP_TIME, false, MSG.trivia);
         break;
       case 'cage':
-        if (e.racerId !== this.pid && e.count === 1 && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${t('ev.cage')}`, '#ffd23f');
+        if (e.racerId !== this.pid && e.count === 1 && this.sharedScreen(e.racerId)) this.popup(`${t(e.racerId ? 'player.short2' : 'player.short1')} : ${t('ev.cage')}`, '#ffd23f', POPUP_TIME, false, MSG.trivia);
         break;
       case 'coup':
         // Coup d'État : place échangée (1), ou abandonné, objet gardé (0).
-        if (e.count === 1 && e.racerId === this.pid) this.popup(t('ev.coupTop'), '#ffd23f', COUP_SHOW_TIME);
-        else if (e.count === 1 && e.targetId === this.pid) this.popup(t('ev.coupLost'), '#ff8a5a', COUP_SHOW_TIME);
-        else if (e.count === 0 && e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), '#ff5a5a');
+        if (e.count === 1 && e.racerId === this.pid) this.popup(t('ev.coupTop'), '#ffd23f', COUP_SHOW_TIME, false, MSG.vital);
+        else if (e.count === 1 && e.targetId === this.pid) this.popup(t('ev.coupLost'), '#ff8a5a', COUP_SHOW_TIME, false, MSG.vital);
+        else if (e.count === 0 && e.racerId === this.pid && e.label) this.popup(eventLabel(e.label), '#ff5a5a', POPUP_TIME, false, MSG.important);
         break;
       case 'lap':
-        if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff');
+        if (e.racerId === this.pid) this.popup(e.label ? eventLabel(e.label) : t('ev.lap', { n: r?.lap ?? 1, total: race.laps }), '#ffffff', POPUP_TIME, false, r && r.lap >= race.laps ? MSG.vital : MSG.important);
         break;
       case 'toll':
         if (e.racerId === this.pid && e.count === TOLL_PAID) this.popup(t('ev.tollPaid'), '#ffd23f');
         else if (e.racerId === this.pid && e.count === TOLL_WET) this.popup(t('ev.tollWet'), '#8fdcff');
         break;
       case 'fall':
-        if (e.racerId === this.pid && e.fall) this.popup(fallText(e.fall), '#ffffff', T.FALL_FLAG_TIME);
+        if (e.racerId === this.pid && e.fall) this.popup(fallText(e.fall), '#ffffff', T.FALL_FLAG_TIME, false, MSG.important);
         break;
       case 'hard':
-        if (e.racerId === this.pid && e.hard) this.popup(t(HARD_TEXT[e.hard]), e.hard === 'ok' ? '#ffd23f' : '#ff8a5a', T.HARD_POPUP_TIME);
+        if (e.racerId === this.pid && e.hard) this.popup(t(HARD_TEXT[e.hard]), e.hard === 'ok' ? '#ffd23f' : '#ff8a5a', T.HARD_POPUP_TIME, false, MSG.important);
         break;
       case 'flag':
         if (e.racerId === this.pid) {
           // Premier drapeau de la course : on dit à quoi il sert ; ensuite, message court.
           const why = e.count === 1 && (r?.lap ?? 1) === 1 ? flagText(race.falls) : null;
-          this.popup(why ?? t('hud.flagReached'), '#ffd23f', why ? T.FALL_FLAG_HELP_TIME : POPUP_TIME);
+          this.popup(why ?? t('hud.flagReached'), '#ffd23f', why ? T.FALL_FLAG_HELP_TIME : POPUP_TIME, false, why ? MSG.important : MSG.normal);
         }
         break;
       case 'relais':
         if (e.relais) this.relais?.onStep(e.relais, race);
         break;
       case 'finish':
-        if (e.racerId === this.pid) this.popup(t('hud.finish', { rank: ordinal(race.racers[this.pid].rank) }), '#ffd23f', POPUP_TIME, true);
+        if (e.racerId === this.pid) this.popup(t('hud.finish', { rank: ordinal(race.racers[this.pid].rank) }), '#ffd23f', POPUP_TIME, true, MSG.vital);
         break;
     }
     this.powers.onEvent(e, race);
@@ -1289,10 +1321,10 @@ export class Hud {
       for (let i = 0; i < 3; i++) this.lightEls[i].classList.toggle('on', lights === 4 || i < lights);
     }
 
-    if (this.popupLeft > 0) this.popupLeft -= dt;
+    this.gate.update(dt);
     if (this.teams) {
       this.teamBand?.update(dt, race.racers, lights < 0 && !this.resultsShown);
-      this.teamNotices.update(race, player, this.popupLeft <= 0);
+      this.teamNotices.update(race, player, this.gate.free && (this.messages === 'full' || this.alert <= MSG.normal));
     }
 
     // Mini-classement
@@ -1307,7 +1339,9 @@ export class Hud {
         if (this.rankShown[i] === rankId(r)) continue;
         this.rankShown[i] = rankId(r);
         row.innerHTML = `<b>${i + 1}</b>${r.team ? teamChip(r.team) : `<i style="background:${hexColor(r.character.colors.body)}"></i>`}${lastNameOf(r.character.name)}${humanTag(race, r.id)}`;
-        row.classList.toggle('me', this.isMe(race, r));
+        const mine = this.teams ? this.isMe(race, r) : r.id < this.locals;
+        row.classList.toggle('me', mine);
+        row.classList.toggle('human', !mine && this.isMe(race, r));
         row.classList.toggle('bot', !r.isPlayer && race.humanIds.length > 1);
       }
     }
@@ -1346,7 +1380,7 @@ export class Hud {
     const l = this.last;
     if (kart.miniTurboCount !== l.mini) {
       l.mini = kart.miniTurboCount;
-      this.popup(TURBO_POPUPS[kart.lastMiniTurboLevel], levelColor(kart.lastMiniTurboLevel));
+      this.popup(TURBO_POPUPS[kart.lastMiniTurboLevel], levelColor(kart.lastMiniTurboLevel), POPUP_TIME, false, MSG.trivia);
     }
     if (kart.landingBoostCount !== l.landing) {
       l.landing = kart.landingBoostCount;
@@ -1357,7 +1391,7 @@ export class Hud {
     }
     if (kart.boostPadCount !== l.pad) {
       l.pad = kart.boostPadCount;
-      this.popup(t('hud.boost'), '#7fffd4');
+      this.popup(t('hud.boost'), '#7fffd4', POPUP_TIME, false, MSG.trivia);
     }
     if (kart.trickFailCount !== l.fail) {
       l.fail = kart.trickFailCount;

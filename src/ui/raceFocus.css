@@ -1,0 +1,25 @@
+/*
+ * Lisibilité en course : la ligne du joueur dans le mini-classement, un seul bandeau de pouvoir à la fois (messages
+ * compacts), et les quatre boutons du tableau final d'une course simple. Chargé par Hud.ts.
+ */
+
+/* Fond plein clair, texte sombre, contour blanc et flèche : la ligne se distingue sans compter sur la teinte. */
+html #hud .hud-ranking .hud-rank-row.me {
+  position: relative; z-index: 1; background: #ffd23f; color: #10132a; font-weight: 900; font-size: 1.12em; text-shadow: none;
+  border: 0; outline: 2px solid #fff; box-shadow: 0 0 0 4px rgba(16, 19, 42, 0.75);
+}
+#hud .hud-ranking .hud-rank-row.me::before { content: '\25B6'; font-size: 0.7em; }
+#hud .hud-ranking .hud-rank-row.me b,
+#hud .hud-ranking .hud-rank-row.me .ptag { color: #10132a !important; }
+#hud .hud-ranking .hud-rank-row.me i { border-color: #10132a; }
+/* Autres joueurs humains : l'ancien surlignage, léger. */
+#hud .hud-rank-row.human { background: rgba(255, 210, 63, 0.35); }
+
+#hud.msg-compact .pw-banner.older { display: none; }
+
+.results-box.has-next .menu-buttons { flex-wrap: nowrap; }
+.results-box.has-next .menu-btn { white-space: nowrap; }
+@media (max-height: 500px), (max-width: 900px) {
+  .results-box.has-next .menu-buttons { gap: 8px; }
+  .overlay.results .results-box.has-next .menu-btn { min-width: 0; min-height: 44px; padding: 4px clamp(6px, 1.4vw, 14px); font-size: clamp(13px, 2.3vw, 18px); white-space: nowrap; }
+}
