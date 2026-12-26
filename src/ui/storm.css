@@ -30,9 +30,10 @@
 .storm-note { display: none; font-size: 14px; line-height: 1.3; text-align: center; }
 .variant-row.storm > .storm-note { display: block; }
 .storm-note > span { display: none; }
-.variant-row:not(.burle, .concert) .storm-note > .tempete, .overlay:not(:has(.variant-row:is(.burle, .concert))) > .storm-note > .tempete { display: inline; }
+.variant-row:not(.burle, .concert, .acqua) .storm-note > .tempete, .overlay:not(:has(.variant-row:is(.burle, .concert, .acqua))) > .storm-note > .tempete { display: inline; }
 .variant-row.burle .storm-note > .burle, .overlay:has(.variant-row.burle) > .storm-note > .burle { display: inline; }
 .variant-row.concert .storm-note > .concert, .overlay:has(.variant-row.concert) > .storm-note > .concert { display: inline; }
+.variant-row.acqua .storm-note > .acqua, .overlay:has(.variant-row.acqua) > .storm-note > .acqua { display: inline; }
 @media (min-height: 501px) {
   .variant-row.storm { flex-wrap: wrap; }
   .storm-note { order: 9; flex: 0 0 100%; padding: 2px 4px 0; }

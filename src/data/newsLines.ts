@@ -571,6 +571,21 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.8, 'au village des supporters'],
     ],
   },
+  /** Venise, « Acqua alta ». */
+  acqua: {
+    city: 'à Venise, les bottes aux pieds',
+    zones: [
+      [0, 'sur la place Saint-Marc'],
+      [0.036, 'sur les passerelles de la place'],
+      [0.108, 'sur la Riva degli Schiavoni'],
+      [0.31, 'dans les ruelles inondées'],
+      [0.355, 'devant la passerelle des chats'],
+      [0.42, 'dans les ruelles'],
+      [0.77, 'sur le pont du Rialto'],
+      [0.825, 'le long du Grand Canal'],
+      [0.97, 'sur la place Saint-Marc'],
+    ],
+  },
   /** Le Lou-vroum, « Vernissage ». */
   vernissage: {
     city: 'au vernissage',
@@ -697,6 +712,7 @@ export function newsTrackKey(trackName: string): string {
 export function newsPlaceKey(trackName: string): string {
   const n = trackName.toLowerCase();
   if (n.includes('vernissage')) return 'vernissage';
+  if (n.includes('acqua alta')) return 'acqua';
   return n.includes('soir de concert') ? 'concert' : newsTrackKey(trackName);
 }
 

@@ -1746,7 +1746,7 @@ export class Kart implements KartControl {
       this.vmax *
       this.externalSpeedMult *
       (this.glideFlight ? this.glideCoinMult() : this.coinSpeedMult) *
-      (star ? Math.max(1, this.surfaceSpeedMult) : this.surfaceSpeedMult) *
+      (star ? Math.max(1, this.surfaceSpeedMult) : this.surfaceSpeed()) *
       (star && !this.glideFlight ? T.STAR_SPEED_MULT : 1) *
       (this.slowTime > 0 ? this.slowMult : 1) *
       (this.riseTime > 0 && !this.glideFlight ? this.riseK : 1) *
@@ -2077,6 +2077,14 @@ export class Kart implements KartControl {
   private gentle(): number {
     const g = this.track.storm?.gentle;
     return g !== undefined && (this.assisted || this.difficulty === '50cc') ? g : 1;
+  }
+
+  /** Vitesse sur la surface courante ; l'eau d'un tronçon inondé freine moins en 50cc ou avec une aide (`TrackFlood.gentle`). */
+  private surfaceSpeed(): number {
+    const m = this.surfaceSpeedMult;
+    const f = this.track.flood;
+    if (!f || m >= 1 || this.onSurface !== 'water' || !(this.assisted || this.difficulty === '50cc')) return m;
+    return Number.isNaN(f.laneAt(this.trackT)) ? m : 1 - (1 - m) * f.gentle;
   }
 
   /** Tempête : la rafale fait dériver le kart en travers de la route, sans toucher à son élan ni à son cap. */

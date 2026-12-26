@@ -287,6 +287,13 @@ export const AI_RL_STRIDES: readonly number[] = [24, 12, 6, 3, 2, 1];
 export const AI_RL_ITERATIONS = 60;
 /** Facteur de relaxation (0..1). */
 export const AI_RL_RELAX = 0.6;
+/** Tronçon inondé : écart de la ligne au milieu de la passerelle (m), part du bruit de trajectoire et de l'évitement gardée dessus. */
+export const AI_FLOOD_SLACK = 0.5;
+export const AI_FLOOD_NOISE = 0.55;
+export const AI_FLOOD_AVOID = 1;
+/** Part de la ligne perso gardée sur la passerelle et son plafond (m) : les bots n'y roulent pas en file parfaite. */
+export const AI_FLOOD_PERSONAL = 0.4;
+export const AI_FLOOD_SPREAD = 0.9;
 
 // ───────────────────────────── Niveaux de difficulté (DESIGN §6) ─────────────────────────────
 /**
@@ -295,6 +302,8 @@ export const AI_RL_RELAX = 0.6;
  * 100cc ≈ +6 %, 150cc ≈ +2 %, Élysée ≈ 0 % (±2 %).
  */
 export interface AiLevel {
+  /** Part des tronçons inondés pris sur la passerelle plutôt que sur la ligne perso (`TrackData.flood`). */
+  boards: number;
   /** Skill imposé (null : celui fourni par le RaceManager). */
   skill: number | null;
   /** Rythme : vitesse visée hors boost = pace × vmax courante (lever de pied au-delà). */
@@ -327,19 +336,19 @@ export interface AiLevel {
 
 export const AI_LEVELS: Readonly<Record<Difficulty, AiLevel>> = {
   '50cc': {
-    skill: null, pace: 0.92, lineFollow: 0.4, lineError: 1.4, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
+    skill: null, pace: 0.92, lineFollow: 0.4, boards: 0.75, lineError: 1.4, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.6,
     turnSafety: 0.85, seekPads: false, shortcutChance: 0, tactical: false, startTurboBase: 0.15, startTurboSkill: 0.4,
   },
   '100cc': {
-    skill: null, pace: 0.98, lineFollow: 0.6, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
+    skill: null, pace: 0.98, lineFollow: 0.6, boards: 0.85, lineError: 1, driftLevelMin: 1, driftLevelMax: 2, driftMinHeading: 0.55,
     turnSafety: 0.9, seekPads: false, shortcutChance: 0.12, tactical: false, startTurboBase: 0.25, startTurboSkill: 0.6,
   },
   '150cc': {
-    skill: null, pace: 0.96, lineFollow: 0.9, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
+    skill: null, pace: 0.96, lineFollow: 0.9, boards: 0.92, lineError: 0.6, driftLevelMin: 2, driftLevelMax: 3, driftMinHeading: 0.4,
     turnSafety: 0.94, seekPads: true, shortcutChance: 0.4, tactical: true, startTurboBase: 0.5, startTurboSkill: 0.5,
   },
   elysee: {
-    skill: 1, pace: 1, lineFollow: 1, lineError: 0, driftLevelMin: 3, driftLevelMax: 3, driftMinHeading: 0.35,
+    skill: 1, pace: 1, lineFollow: 1, boards: 1, lineError: 0, driftLevelMin: 3, driftLevelMax: 3, driftMinHeading: 0.35,
     turnSafety: 0.96, seekPads: true, shortcutChance: 0.85, tactical: true, startTurboBase: 1, startTurboSkill: 0,
   },
 };

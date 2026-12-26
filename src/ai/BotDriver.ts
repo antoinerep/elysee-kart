@@ -139,6 +139,9 @@ class BotDriver implements BotBrain {
   private avoidOffset = 0;
   /** Passage visé au droit d'un obstacle fixe (`freeLat`), NaN sinon : remplace la ligne. */
   private siteLat = NaN;
+  /** Tronçon inondé : dedans, et sur la passerelle (choix fait à l'entrée, gardé jusqu'au bout). */
+  private flooded = false;
+  private boards = false;
   private seekOffset = 0;
   private obsPrev: Float64Array | null = null;
   private lastDt = 1 / 120;
@@ -292,6 +295,8 @@ class BotDriver implements BotBrain {
     this.noiseTimer = from.noiseTimer;
     this.avoidOffset = from.avoidOffset;
     this.siteLat = from.siteLat;
+    this.flooded = from.flooded;
+    this.boards = from.boards;
     this.seekOffset = from.seekOffset;
     this.obsPrev = from.obsPrev;
     this.obsStale = true;
@@ -475,7 +480,12 @@ class BotDriver implements BotBrain {
 
     // ── Ligne visée ──
     const look = clamp(A.AI_LINE_LOOK_BASE + A.AI_LINE_LOOK_TIME * v, A.AI_LINE_LOOK_MIN, A.AI_LINE_LOOK_MAX);
-    const w = clamp(this.level.lineFollow + this.packEffort * A.BOT_PACK_LINE_GAIN, 0, 1);
+    let w = clamp(this.level.lineFollow + this.packEffort * A.BOT_PACK_LINE_GAIN, 0, 1);
+    const wet = track.flood !== undefined && !Number.isNaN(track.flood.laneAt(smp.wrap(s + look) / smp.length));
+    if (wet && !this.flooded) this.boards = this.rng() < this.level.boards;
+    this.flooded = wet;
+    const dry = wet && this.boards;
+    if (dry) w = 1;
     const personal = clamp(this.lineOffset + persona.lineBias, -lineMax, lineMax);
     const baseNow = w * rl.offsetAt(s) + (1 - w) * personal;
     this.avoidOffset = damp(
@@ -504,7 +514,7 @@ class BotDriver implements BotBrain {
       // _target déjà rempli par pathTarget.
     } else {
       const lineAt = w * rl.offsetAt(s + look) + (1 - w) * personal;
-      let latTarget = lineAt + this.noise + this.avoidOffset + this.seekOffset;
+      let latTarget = dry ? lineAt + clamp(A.AI_FLOOD_PERSONAL * personal, -A.AI_FLOOD_SPREAD, A.AI_FLOOD_SPREAD) + A.AI_FLOOD_NOISE * this.noise + A.AI_FLOOD_AVOID * this.avoidOffset : lineAt + this.noise + this.avoidOffset + this.seekOffset;
       if (rampD < A.AI_GLIDE_APPROACH) {
         const k = clamp((A.AI_GLIDE_APPROACH - rampD) / (A.AI_GLIDE_APPROACH - A.AI_GLIDE_APPROACH_FULL), 0, 1);
         latTarget += (this.runUpLat + 0.5 * this.avoidOffset - latTarget) * k;

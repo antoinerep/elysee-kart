@@ -1,7 +1,7 @@
 /** Musiques des fêtes : le bon thème démarre, se fait plus présent devant la formation (s'il y en a une), et se tait à volume nul. */
 import { test, expect } from '@playwright/test';
 
-for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest'], ['monistrol', 'conscrits'], ['monistrol', 'burle'], ['stade', 'concert'], ['musee', 'vernissage'], ['caventou', 'ecole'], ['stadtpark', 'oldtimer']] as const) {
+for (const [trackId, variant] of [['lille', 'braderie'], ['hambourg', 'hafenfest'], ['monistrol', 'conscrits'], ['monistrol', 'burle'], ['stade', 'concert'], ['musee', 'vernissage'], ['venise', 'acqua'], ['caventou', 'ecole'], ['stadtpark', 'oldtimer']] as const) {
   test(`musique ${trackId}:${variant}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
