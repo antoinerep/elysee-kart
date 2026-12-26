@@ -66,6 +66,39 @@ const AMBIENT: Readonly<Record<RoomId, THREE.Color>> = {
   cour: new THREE.Color(0.6, 0.72, 0.98),
   passage: new THREE.Color(0.74, 0.66, 0.58),
 };
+/** « Vernissage » : plein jour par les verrières. Les lampes n'y ajoutent rien. */
+const AMBIENT_DAY: Readonly<Record<RoomId, THREE.Color>> = {
+  esplanade: new THREE.Color(1, 0.99, 0.95),
+  hall: new THREE.Color(1, 0.98, 0.94),
+  escalier: new THREE.Color(0.98, 0.98, 1),
+  doree: new THREE.Color(1, 0.96, 0.88),
+  salon: new THREE.Color(1, 0.96, 0.94),
+  galerie: new THREE.Color(1, 0.99, 0.96),
+  bleue: new THREE.Color(0.97, 0.99, 1),
+  fosse: new THREE.Color(0.95, 0.94, 0.95),
+  donjon: new THREE.Color(0.96, 0.95, 0.95),
+  cour: new THREE.Color(0.98, 0.99, 1),
+  passage: new THREE.Color(1, 0.97, 0.92),
+};
+let day = false;
+/**
+ * Construit de jour ou de nuit. À n'entourer que d'un travail d'un seul tenant, jamais d'un `yield` : un autre musée peut
+ * se construire entre deux étapes.
+ */
+export function withLight<T>(isDay: boolean, work: () => T): T {
+  const was = day;
+  day = isDay;
+  try {
+    return work();
+  } finally {
+    day = was;
+  }
+}
+export const isDay = (): boolean => day;
+/** Vitres et lueurs, le jour : ciel derrière les verrières, reflets clairs aux fenêtres. */
+const DAY_PANE: Readonly<Record<number, number>> = {
+  [MU.nightLight]: 0xa9dcf7, [MU.lamp]: 0xdff3ff, [MU.window]: 0xc4e8fb, 0x48629e: 0xb9e6ff, 0x5877c4: 0xb9e6ff, 0x35539c: 0xaee0ff, 0x5a7fd0: 0xcdefff, 0xffd98a: 0xfff3d2, 0xffe0a0: 0xc9ecff,
+};
 const lamps: Lamp[] = [];
 const L = (x: number, z: number, r: number, i: number, c = 0xffd9a0): void => void lamps.push({ x, z, r, i, c: new THREE.Color(c) });
 for (const z of [36, 72, 108]) for (const x of [-17, 17]) L(x, z, 9, 0.75);
@@ -94,6 +127,7 @@ export const LAMPS: ReadonlyArray<Lamp> = lamps;
 const _tint = new THREE.Color();
 /** Lumière peinte en (x, z) ; objet réutilisé. */
 export function lightAt(x: number, z: number, room = roomAt(x, z)): THREE.Color {
+  if (day) return _tint.copy(AMBIENT_DAY[room]);
   _tint.copy(AMBIENT[room]);
   for (const l of lamps) {
     const d2 = (x - l.x) ** 2 + (z - l.z) ** 2;
@@ -149,6 +183,17 @@ export interface Gap {
   readonly b: number;
   readonly top: number;
 }
+/** Murs repeints pour le vernissage : salles claires, la salle rouge reste rouge. */
+const DAY_WALLS: Readonly<Partial<Record<RoomId, WallLook>>> = {
+  hall: { base: 0xd9b98a, body: 0xfbeed3, high: 0xfff8e8, trim: MU.white },
+  escalier: { base: MU.marbleShade, body: 0xfaf3e4, high: 0xdcefe6, trim: MU.white },
+  salon: { base: 0xffffff, body: 0xd63a4c, high: 0xf0606a, trim: MU.goldPale },
+  galerie: { base: 0xffffff, body: 0xbfe3d2, high: 0xe4f5ec, trim: MU.goldPale },
+  bleue: { base: 0xffffff, body: 0x8cc7f2, high: 0xcdeafd, trim: MU.goldPale },
+  fosse: { base: 0xcdb88e, body: 0xefdfba, high: 0xf7ecd2, trim: 0xe2cfa4 },
+  donjon: { base: 0xcdb88e, body: 0xefdfba, high: 0xf7ecd2, trim: 0xe2cfa4 },
+  cour: { base: 0xd9ccb2, body: 0xfdf6e6, high: 0xeaf6ff, trim: MU.white },
+};
 export interface WallLook {
   readonly base: number;
   readonly body: number;
@@ -171,7 +216,8 @@ export class Room {
     const cz = (this.rect.z0 + this.rect.z1) / 2;
     const P = (u: number, y: number): THREE.Vector3 => (axis === 'x' ? V(u, y, at) : V(at, y, u));
     const cuts = [from, to, ...gaps.flatMap((g) => [g.a, g.b])].filter((u) => u >= from && u <= to).sort((p, q) => p - q);
-    const [base, body, high, trim] = [look.base, look.body, look.high, look.trim].map(C);
+    const paint = (day && DAY_WALLS[this.id]) || look;
+    const [base, body, high, trim] = [paint.base, paint.body, paint.high, paint.trim].map(C);
     const h = y1 - y0;
     const rows: Array<[number, number, THREE.Color, THREE.Color]> = [
       [y0, y0 + Math.min(1.2, h * 0.12), base, base],
@@ -266,11 +312,12 @@ export class Room {
   /** Vitre ou panneau lumineux : centre, normale, axe horizontal, dimensions. */
   pane(c: THREE.Vector3, n: THREE.Vector3, u: THREE.Vector3, w: number, h: number, color: number): void {
     const v = new THREE.Vector3().crossVectors(n, u).normalize();
-    this.glow.batch.add(PANE, new THREE.Matrix4().makeBasis(u.clone(), v, n.clone()).scale(V(w, h, 1)).setPosition(c), color);
+    this.glow.batch.add(PANE, new THREE.Matrix4().makeBasis(u.clone(), v, n.clone()).scale(V(w, h, 1)).setPosition(c), (day && DAY_PANE[color]) || color);
   }
 
   /** Flaque de lumière au sol (additive : noir au bord). */
   pool(x: number, y: number, z: number, r: number, color: number, k = 0.5): void {
+    if (day) return;
     const c = C(color).multiplyScalar(k);
     const off = C(0);
     const m = V(x, y, z);
@@ -281,8 +328,15 @@ export class Room {
     }
   }
 
+  /** Flaque de soleil tombée d'une verrière, étirée en biais (jour seulement). */
+  sun(x: number, y: number, z: number, w: number, d: number, skew: number): void {
+    const c = C(0xfff0c8).multiplyScalar(0.16);
+    this.halo.quad(V(x - w / 2, y, z - d / 2), V(x + w / 2, y, z - d / 2), V(x + w / 2 + skew, y, z + d / 2), V(x - w / 2 + skew, y, z + d / 2), V(x, y + 4, z), c);
+  }
+
   /** Faisceau vertical en cône ouvert (additif). */
   shaft(x: number, y0: number, z: number, r0: number, y1: number, r1: number, color: number, k = 0.22): void {
+    if (day) return;
     const c = C(color).multiplyScalar(k);
     const off = C(0);
     for (let i = 0; i < 10; i++) {

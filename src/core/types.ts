@@ -364,9 +364,9 @@ export interface TrackOrchestra {
  * Variantes de circuit (ajout agent-track-artist, rétro-compatible) :
  * `'mirror'` (tous les circuits, symétrie X), `'night'` (Lyon — Fête des Lumières), `'rain'` (Hambourg sous la
  * pluie), `'strike'` (Paris un jour de grève), `'braderie'` (Lille, grande braderie), `'hafenfest'` (Hambourg, anniversaire
- * du port), `'conscrits'` (Monistrol, fête des conscrits), `'burle'` (Monistrol, vent d'hiver), `'concert'` (Le Grand Stade, soir de concert), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989). `'normal'` = circuit d'origine.
+ * du port), `'conscrits'` (Monistrol, fête des conscrits), `'burle'` (Monistrol, vent d'hiver), `'concert'` (Le Grand Stade, soir de concert), `'carnaval'` (Venise, carnaval), `'noel'` (La Chambre, Nuit de Noël), `'couronnement'` (Londres, couronnement d'un roi de fantaisie), `'ecole'` (Caventou, sortie d'école), `'oldtimer'` (Hambourg Parc Planétarium, course d'anciennes), `'sardine'` (Marseille, la sardine a bouché le port), `'antique'` (Rome antique), `'fleurs'` (Bruxelles, tapis de fleurs), `'dessert'` (Repas présidentiel, le dessert), `'nuit89'` (Berlin, nuit du 9 novembre 1989), `'vernissage'` (Lou-vroum, gala de jour). `'normal'` = circuit d'origine.
  */
-export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete';
+export type TrackVariantId = 'normal' | 'mirror' | 'night' | 'rain' | 'strike' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'carnaval' | 'noel' | 'couronnement' | 'ecole' | 'oldtimer' | 'sardine' | 'antique' | 'fleurs' | 'dessert' | 'nuit89' | 'tempete' | 'vernissage';
 
 /** Options de construction d'un circuit (`createTrack(opts)`), ajout agent-track-artist. */
 export interface TrackCreateOptions {

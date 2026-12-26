@@ -40,13 +40,14 @@ import { JINGLES } from './score/jingles';
 import { LILLE } from './score/lille';
 import { LYON } from './score/lyon';
 import { MONISTROL } from './score/monistrol';
+import { VERNISSAGE } from './score/vernissage';
 import { OLDTIMER } from './score/oldtimer';
 export { METER_12_8, METER_3_4, METER_4_4, SCALES } from './score/common';
 import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
 /** Thèmes du séquenceur (courses). */
-export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'musee' | 'stade' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'ecole' | 'oldtimer';
+export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'musee' | 'stade' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'ecole' | 'oldtimer' | 'vernissage';
 /** Tout ce que `playMusic` sait lancer : un thème de course, ou la musique du menu. */
 export type ThemeId = ScoreId | 'menu';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
@@ -204,11 +205,12 @@ export const THEMES: Readonly<Record<ScoreId, ThemeDef>> = {
   concert: CONCERT,
   ecole: ECOLE,
   oldtimer: OLDTIMER,
+  vernissage: VERNISSAGE,
 };
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
@@ -216,7 +218,7 @@ export function isThemeId(s: string): s is ThemeId {
 /** Thème associé à un circuit (id de registre, variante comprise : `lille:braderie` ; nom de ville ou nom de circuit). Défaut : circuit d'essai. */
 export function themeForTrack(idOrName: string | undefined): ScoreId {
   const s = (idOrName ?? '').toLowerCase();
-  for (const fete of ['braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer'] as const) if (s.endsWith(`:${fete}`)) return fete;
+  for (const fete of ['braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage'] as const) if (s.endsWith(`:${fete}`)) return fete;
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('musee') || s.includes('musée') || s.includes('lou-vroum')) return 'musee';
   if (s === 'stade' || s.startsWith('stade:') || s.includes('grand stade')) return 'stade';

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { sharedTexture } from '../../../core/trackMemory';
-import { MU, V, frame, type Room } from './kit';
+import { MU, V, frame, isDay, type Room } from './kit';
 
 const W = 2048;
 const H = 1024;
@@ -385,6 +385,7 @@ export class Hanging {
     this.framed(room, BANQUET, x, y, z, ry, w, h, 1.3);
   }
   sign(room: Room, i: number, x: number, y: number, z: number, ry: number, w: number): void {
+    if (isDay()) return; // le vernissage a ses propres phrases, dans la langue du jeu
     this.framed(room, signCell(i), x, y, z, ry, w, w / 8, 0.15);
   }
   private framed(room: Room, cell: Cell, x: number, y: number, z: number, ry: number, w: number, h: number, b: number): void {

@@ -1,7 +1,7 @@
 /** Nuit au Lou-vroum — salles du premier demi-tour : hall, grand escalier, galerie dorée, salon rouge, longue galerie. */
 import * as THREE from 'three';
 import type { TrackSpline } from '../../TrackBuilder';
-import { C, MU, Room, V, frame, lit, type Gap, type WallLook } from './kit';
+import { C, MU, Room, V, frame, isDay, lit, type Gap, type WallLook } from './kit';
 import { FLOOR_Y, GALLERY, GOLD, HALL, HALL_Y, PLAZA, PYRAMID, SALON, STAIRS, VICTORY, WALL_HALF_WIDTH } from './layout';
 import type { Hanging } from './paintings';
 import { bust, column, toga, vase, victory } from './statues';
@@ -47,7 +47,8 @@ export function bench(r: Room, x: number, y: number, z: number, ry = 0, color: n
 }
 
 /** Bannière à pointe, frangée d'or, avec un petit kart brodé. */
-export function banner(r: Room, x: number, y: number, z: number, ry: number, color: number): void {
+export function banner(r: Room, x: number, y: number, z: number, ry: number, hex: number): void {
+  const color = !isDay() ? hex : hex === MU.velvet ? 0xf0566a : 0x35b3a8;
   const m = frame(x, y, z, ry);
   r.solid.box(0, 0, 0.1, 6, 0.3, 0.3, MU.gold, 0, m);
   r.solid.box(0, -8, 0, 5.2, 8, 0.14, color, 0, m);
@@ -62,7 +63,7 @@ export function buildHall(site: Site): Room {
   const r = new Room('hall', HALL);
   const { x0, x1, z0, z1 } = HALL;
   const look: WallLook = { base: MU.woodDark, body: 0xc99b66, high: 0xf0d6a4, trim: MU.marble };
-  r.slab(HALL, HALL_Y - 0.06, 4, [0xb09a72, 0x8a7654], { skip: (x, z) => site.clear(x, z) && z < -50 });
+  r.slab(HALL, HALL_Y - 0.06, 4, isDay() ? [0xf6ead0, 0xe6d3ae] : [0xb09a72, 0x8a7654], { skip: (x, z) => site.clear(x, z) && z < -50 });
   const under = PLAZA.z0;
   const low = -0.6;
   const high = 8;
@@ -96,11 +97,12 @@ export function buildHall(site: Site): Room {
   r.pool(24, HALL_Y + 0.05, -26, 12, MU.lamp, 0.35);
   for (const [x, z] of [[-38, -64], [-38, -84], [-38, -104], [-22, -118], [0, -119], [22, -119], [16, -64], [38, -64], [16, -86], [38, -84]] as const) column(r.solid, x, HALL_Y, z, 16, 1.2);
   for (const [x, z] of [[-20, -100], [-10, -112], [26, -76]] as const) {
+    if (isDay() && x > 0) continue; // la fontaine de jus de fruits prend sa place
     vase(r.solid, frame(x, HALL_Y, z, 0, 1.5));
     r.pool(x, HALL_Y + 0.05, z, 5, MU.lamp, 0.4);
   }
   // grandes bannières de velours, au fond et sur les côtés
-  for (let i = 0; i < 6; i++) banner(r, -34 + i * 14.4, 6.6, z0 + 0.4, 0, i % 2 ? MU.navyLight : MU.velvet);
+  for (let i = 0; i < 6; i++) if (!isDay() || i < 1 || i > 3) banner(r, -34 + i * 14.4, 6.6, z0 + 0.4, 0, i % 2 ? MU.navyLight : MU.velvet);
   for (const z of [-68, -84, -100]) banner(r, x0 + 0.4, 6.6, z, Math.PI / 2, z === -84 ? MU.velvet : MU.navyLight);
   for (const [x, z] of [[-26, -76], [-14, -100], [12, -114], [26, -70]] as const) r.glow.prim('cyl8', x, high - 0.2, z, 2.6, 0.2, 2.6, MU.lampHot);
   return r;
@@ -116,7 +118,7 @@ export function buildStairs(site: Site): Room {
   r.wall('x', z1, x0, x1, HALL_Y, top, look, [{ a: 178.6, b: 201.4, top: 11 }], 8);
   r.wall('z', x0, z0, z1, HALL_Y, top + 9.5, look, [{ a: -116.5, b: -93.5, top: 4 }]);
   r.wall('z', x1, z0, z1, FLOOR_Y, top + 9.5, { ...look, body: 0x8c5a4a, high: 0xb0745c });
-  r.vault('x', (z0 + z1) / 2, (z1 - z0) / 2, x0, x1, top, 9, 12, (k, i) => (k === 3 || k === 4 ? (i % 2 ? null : MU.stone) : (k + i) % 2 ? MU.stone : MU.sage), 0x48629e);
+  r.vault('x', (z0 + z1) / 2, (z1 - z0) / 2, x0, x1, top, 9, 12, (k, i) => (k === 3 || k === 4 ? (isDay() || i % 2 ? null : MU.stone) : (k + i) % 2 ? (isDay() ? MU.white : MU.stone) : isDay() ? 0xcfe8dc : MU.sage), 0x48629e);
   // marches de part et d'autre de la piste
   const steps = 34;
   for (let i = 0; i < steps; i++) {
@@ -148,7 +150,7 @@ export function buildGold(site: Site): Room {
   const { x0, x1, z0, z1 } = GOLD;
   const look: WallLook = { base: MU.goldDark, body: 0xd89a30, high: MU.goldPale, trim: MU.gold };
   const top = 10;
-  for (const s of [1, -1] as const) verge(r, site, site.at(190, z0), site.at(190, z1), s, 11.4, 0x9a5c2c);
+  for (const s of [1, -1] as const) verge(r, site, site.at(190, z0), site.at(190, z1), s, 11.4, isDay() ? 0xe0b06a : 0x9a5c2c);
   r.wall('z', x0, z0, z1, FLOOR_Y, top, look);
   r.wall('z', x1, z0, z1, FLOOR_Y, top, look);
   r.vault('z', 190, 11.4, z0, z1, top, 5.5, 14, (k, i) => ([MU.gold, 0x2f7f8f, MU.goldPale, MU.velvet, MU.velvet, MU.goldPale, 0x2f7f8f, MU.gold][k] === MU.velvet && i % 2 ? 0x2f56b4 : [MU.gold, 0x2f7f8f, MU.goldPale, MU.velvet, MU.velvet, MU.goldPale, 0x2f7f8f, MU.gold][k]));
@@ -183,13 +185,13 @@ export function buildSalon(site: Site, art: Hanging): Room {
   const { x0, x1, z0, z1 } = SALON;
   const look: WallLook = { base: MU.woodDark, body: MU.red, high: MU.velvet, trim: MU.gold };
   const top = 17;
-  r.slab(SALON, FLOOR_Y - 0.06, 4, [0xb67c42, 0xa66e38], { skip: site.clear });
+  r.slab(SALON, FLOOR_Y - 0.06, 4, isDay() ? [0xecc994, 0xdfb67c] : [0xb67c42, 0xa66e38], { skip: site.clear });
   r.wall('x', z0, x0, x1, FLOOR_Y, top, look, [{ a: 178.2, b: 201.4, top: 11 }]);
   r.wall('x', z1, x0, x1, FLOOR_Y, top, look);
   r.wall('z', x1, z0, z1, FLOOR_Y, top, look);
   r.wall('z', x0, z0, z1, FLOOR_Y, top, look, [{ a: 151.4, b: 177.4, top: 12 }]);
   r.slab(SALON, top, 9, [0xf2dfb2, MU.gold, 0xe8cf98], { down: true, skip: (x, z) => x > 158 && x < 194 && z > 76 && z < 178 });
-  r.glow.prim('plane', 176, top + 0.6, 127, 40, 106, 1, 0x3d5aa8, 0, undefined, Math.PI / 2);
+  r.glow.prim('plane', 176, top + 0.6, 127, 40, 106, 1, isDay() ? 0xb9e6ff : 0x3d5aa8, 0, undefined, Math.PI / 2);
   for (let i = 0; i < 9; i++) r.solid.box(176, top - 0.1, 76 + i * 12.75, 38, 0.6, 0.6, MU.gold);
   for (const x of [158, 176, 194]) r.solid.box(x, top - 0.1, 127, 0.8, 0.7, 104, MU.gold);
   let k = 3;
@@ -208,13 +210,13 @@ export function buildGallery(site: Site, art: Hanging): Room {
   const { x0, x1, z0, z1 } = GALLERY;
   const look: WallLook = { base: MU.woodDark, body: 0xb5493f, high: 0xd06a55, trim: MU.goldPale };
   const top = 13;
-  r.slab(GALLERY, FLOOR_Y - 0.06, 3.3, [0xc28b4f, 0xb27c42], { skip: site.clear });
+  r.slab(GALLERY, FLOOR_Y - 0.06, 3.3, isDay() ? [0xf0d3a2, 0xe4c28c] : [0xc28b4f, 0xb27c42], { skip: site.clear });
   r.wall('x', z0, x0, x1, FLOOR_Y, top, look, [site.secretGallery]);
   r.wall('x', z1, x0, x1, FLOOR_Y, top, look);
   r.wall('z', x1, z0, z1, FLOOR_Y, top + 8.5, look, [{ a: 151.4, b: 177.4, top: 12 }]);
   r.wall('z', x0, z0, z1, FLOOR_Y, top + 8.5, look, [{ a: 152.4, b: 176, top: 12 }]);
   const bays = 20;
-  r.vault('x', 165, 15, x0, x1, top, 8, bays, (k, i) => (k === 3 || k === 4 ? null : (i + k) % 2 ? 0xf1e4c8 : 0xe2d0ab), 0x5877c4);
+  r.vault('x', 165, 15, x0, x1, top, 8, bays, (k, i) => (k === 3 || k === 4 || (isDay() && (k === 2 || k === 5) && i % 2) ? null : (i + k) % 2 ? (isDay() ? 0xffffff : 0xf1e4c8) : isDay() ? 0xf7ead0 : 0xe2d0ab), 0x5877c4);
   const L = (x1 - x0) / bays;
   for (let i = 0; i <= bays; i++) {
     const x = x0 + i * L;
@@ -237,12 +239,12 @@ export function buildGallery(site: Site, art: Hanging): Room {
     if (i % 3 === 0) bench(r, x, FLOOR_Y, 178, 0);
     if (i % 3 === 1 && i > 3) bust(r.solid, frame(x + 6, FLOOR_Y, 152, 0, 1.3));
   }
-  // cadre vide : le cambrioleur s'y accoude
+  // cadre vide : le cambrioleur s'y accoude (le jour : la toile blanche de l'artiste vexé)
   const x = thiefFrameX();
   r.solid.box(x, 3.4, z0 + 0.3, 8.6, 0.8, 1, MU.gold);
   r.solid.box(x, 11.2, z0 + 0.3, 8.6, 0.8, 1, MU.gold);
   for (const s of [-1, 1]) r.solid.box(x + s * 3.95, 3.4, z0 + 0.3, 0.8, 8.4, 1, MU.gold);
-  r.pane(V(x, 7.7, z0 + 0.15), V(0, 0, 1), V(1, 0, 0), 7.2, 7.2, 0x24407c);
+  r.pane(V(x, 7.7, z0 + 0.15), V(0, 0, 1), V(1, 0, 0), 7.2, 7.2, isDay() ? 0xffffff : 0x24407c);
   r.pool(x, FLOOR_Y + 0.05, z0 + 2.4, 3, MU.lamp, 0.5);
   for (const lx of [-130, -72, -14, 44, 102]) chandelier(r, lx, 14, 165, 1.4, 6.5);
   art.sign(r, 2, x1 - 1.2, 13.6, 165, -Math.PI / 2, 12);

@@ -1,6 +1,6 @@
 /** Nuit au Lou-vroum — salles du second demi-tour : salle bleu nuit, passage dérobé, fossé et donjon, cour des sculptures. */
 import * as THREE from 'three';
-import { C, MU, Room, V, frame, lit, type WallLook } from './kit';
+import { C, MU, Room, V, frame, isDay, lit, type WallLook } from './kit';
 import { BLUE, COURT, DITCH, FLOOR_Y, KEEP, MOAT, MOAT_Y, PORTRAIT, SECRET, TERRACES } from './layout';
 import type { Hanging } from './paintings';
 import { banner, bench, chandelier, verge, type Site } from './rooms';
@@ -11,8 +11,8 @@ export function buildBlue(site: Site, art: Hanging): Room {
   const { x0, x1, z0, z1 } = BLUE;
   const look: WallLook = { base: MU.woodDark, body: MU.navyLight, high: 0x274a9c, trim: MU.gold };
   const top = 32;
-  r.slab(BLUE, FLOOR_Y - 0.06, 4, [0xb48c5e, 0xa57e52], { skip: site.clear });
-  r.slab(BLUE, top, 9, [0x3557ab, 0x2c4a97], { down: true });
+  r.slab(BLUE, FLOOR_Y - 0.06, 4, isDay() ? [0xf3dcb4, 0xe6cb9e] : [0xb48c5e, 0xa57e52], { skip: site.clear });
+  r.slab(BLUE, top, 9, isDay() ? [0xbfe6fb, 0xffffff] : [0x3557ab, 0x2c4a97], { down: true });
   r.wall('x', z0, x0, x1, FLOOR_Y, top, look, [{ a: -191.4, b: -168.6, top: 10 }]);
   r.wall('x', z1, x0, x1, FLOOR_Y, top, look);
   r.wall('z', x0, z0, z1, FLOOR_Y, top, look);
@@ -21,14 +21,17 @@ export function buildBlue(site: Site, art: Hanging): Room {
   art.giant(r, -180, 21.2, z0 + 0.4, 0, 28, 17.5);
   // le minuscule portrait, seul sur son grand panneau, sous un projecteur
   const [px, pz] = PORTRAIT;
-  r.solid.box(px, FLOOR_Y, pz, 11, 10.5, 1, MU.navyDark);
+  r.solid.box(px, FLOOR_Y, pz, 11, 10.5, 1, isDay() ? 0xffffff : MU.navyDark);
   r.solid.box(px, FLOOR_Y + 10.5, pz, 11.6, 0.6, 1.4, MU.gold);
   r.solid.box(px, FLOOR_Y, pz + 0.8, 11.6, 0.4, 1.6, MU.gold);
-  art.hang(r, 0, px, FLOOR_Y + 6.7, pz + 0.7, 0, 2.2, 2.2, 0.3);
-  art.sign(r, 1, px, FLOOR_Y + 9.5, pz + 0.7, 0, 8);
+  if (!isDay()) {
+    // le jour, il parle : portrait et bulle dans `gala.ts`
+    art.hang(r, 0, px, FLOOR_Y + 6.7, pz + 0.7, 0, 2.2, 2.2, 0.3);
+    art.sign(r, 1, px, FLOOR_Y + 9.5, pz + 0.7, 0, 8);
+    r.glow.prim('ring', px, FLOOR_Y + 6.7, pz + 0.62, 2.3, 2.3, 1, MU.lampHot);
+  }
   r.shaft(px, FLOOR_Y + 4.4, pz + 1.4, 2.6, 22, 0.4, 0xfff0c0, 0.2);
   r.pool(px, FLOOR_Y + 0.06, pz + 5, 7, 0xfff0c0, 0.55);
-  r.glow.prim('ring', px, FLOOR_Y + 6.7, pz + 0.62, 2.3, 2.3, 1, MU.lampHot);
   // cordon, puis la foule de statues qui se photographient avec lui
   for (let i = 0; i < 6; i++) {
     const x = px - 6 + i * 2.6;
@@ -52,7 +55,7 @@ export function buildBlue(site: Site, art: Hanging): Room {
   for (const x of [-204, -186, -168]) art.hang(r, k++, x, 13.5, z1 - 0.4, Math.PI, 9.4);
   for (const [x, z] of [[-206, 118], [-206, 146], [-160, 182], [-156, 88]] as const) bench(r, x, FLOOR_Y, z, Math.PI / 2, MU.navy);
   for (const z of [150, 92, 30]) chandelier(r, -181, 20, z, 2.4, 12);
-  for (let i = 0; i < 34; i++) r.glow.prim('plane', x0 + 5 + ((i * 37) % 56), top - 0.1, z0 + 8 + ((i * 61) % 168), 0.9, 0.9, 1, i % 3 ? MU.goldPale : MU.white, i, undefined, Math.PI / 2);
+  for (let i = 0; i < 34 && !isDay(); i++) r.glow.prim('plane', x0 + 5 + ((i * 37) % 56), top - 0.1, z0 + 8 + ((i * 61) % 168), 0.9, 0.9, 1, i % 3 ? MU.goldPale : MU.white, i, undefined, Math.PI / 2);
   return r;
 }
 
@@ -90,6 +93,13 @@ export function secretInto(r: Room, path: readonly THREE.Vector3[], site: Site):
 
 const ROCK: WallLook = { base: 0x6e6250, body: 0xa89878, high: 0x7f7260, trim: 0x8d8068 };
 function torch(r: Room, x: number, y: number, z: number): void {
+  if (isDay()) {
+    // le jour : un bouquet à la place de la flamme
+    r.solid.cone(x, y - 1.1, z, 0.4, 1.3, MU.white, undefined, true);
+    r.solid.prim('cone4', x, y + 0.6, z, 0.7, 1.1, 0.7, MU.green, 0, undefined, Math.PI);
+    [0xff7f9a, 0xffd45c, 0xffffff].forEach((c, i) => r.solid.prim('box', x + 0.36 * Math.cos(i * 2.1), y + 1.2, z + 0.36 * Math.sin(i * 2.1), 0.5, 0.5, 0.5, c, i));
+    return;
+  }
   r.solid.cone(x, y - 1.1, z, 0.35, 1.2, MU.woodDark);
   r.solid.cyl(x, y, z, 0.4, 0.25, MU.black, undefined, 6);
   r.glow.prim('cone8', x, y + 0.95, z, 0.42, 1.5, 0.42, 0xff9a2e);
@@ -101,11 +111,11 @@ export function buildDitch(site: Site): Room {
   const { x0, x1, z0, z1 } = DITCH;
   const i0 = site.at(-180, z1);
   const i1 = site.at(-180, z0);
-  for (const s of [1, -1] as const) verge(r, site, i0, i1, s, 14, 0x8a7a62);
+  for (const s of [1, -1] as const) verge(r, site, i0, i1, s, 14, isDay() ? 0xe2d2ae : 0x8a7a62);
   r.wall('x', z0, x0, x1, 9.5, 17.5, ROCK);
   r.wall('z', x0, z0, z1, MOAT_Y - 1, 13, ROCK);
   r.wall('z', x1, z0, z1, MOAT_Y - 1, 13, ROCK);
-  r.vault('z', -180, 14, z0, z1, 13, 4, 6, (k, i) => ((k + i) % 2 ? 0x9c8c70 : 0x8a7b62));
+  r.vault('z', -180, 14, z0, z1, 13, 4, 6, (k, i) => ((k + i) % 2 ? (isDay() ? 0xfaefd4 : 0x9c8c70) : isDay() ? 0xeedcb4 : 0x8a7b62));
   for (let i = 0; i < 5; i++) {
     const z = z0 + 6 + i * 11;
     for (const s of [-1, 1]) {
@@ -127,12 +137,12 @@ export function buildMoat(site: Site): Room {
   const r = new Room('donjon', MOAT);
   const { x0, x1, z0, z1 } = MOAT;
   const top = 16;
-  r.slab(MOAT, MOAT_Y - 0.06, 4, [0x8f8068, 0x80725c], { skip: site.clear });
+  r.slab(MOAT, MOAT_Y - 0.06, 4, isDay() ? [0xeadbb8, 0xddcba2] : [0x8f8068, 0x80725c], { skip: site.clear });
   r.wall('z', x0, z0, z1, MOAT_Y, top, ROCK);
   r.wall('z', x1, z0, z1, MOAT_Y, top, ROCK);
   r.wall('x', z0, x0, x1, MOAT_Y, top, ROCK);
   r.wall('x', z1, x0, x1, MOAT_Y, top, ROCK, [{ a: -191.6, b: -168.4, top: 9 }, { a: -131.5, b: -108.5, top: 13.6 }]);
-  r.slab(MOAT, top, 10, [0x74674f, 0x685c48], { down: true });
+  r.slab(MOAT, top, 10, isDay() ? [0xfff6e0, 0xf3e3bf] : [0x74674f, 0x685c48], { down: true });
   for (let x = x0 + 8; x < x1; x += 14) r.solid.box(x, top - 1, (z0 + z1) / 2, 1.4, 1.2, z1 - z0, MU.woodDark);
   // donjon : assises de pierre en damier, fruit à la base, créneaux
   const [kx, kz] = KEEP.c;
@@ -193,7 +203,7 @@ export function buildCourt(site: Site): Room {
   for (const s of [1, -1] as const) verge(r, site, site.at(-120, z0), site.at(-120, -34), s, 25.8, 0xb8bcc8);
   TERRACES.forEach((y, i) => {
     // la piste (murets compris) couvre le milieu : une dalle y dépasserait au bord de chaque terrasse
-    for (const [a, b] of [[x0, -130.3], [-109.7, x1]] as const) r.slab({ x0: a, x1: b, z0: edges[i], z1: edges[i + 1] }, y - 0.06, 4, [0xc4c8d2, 0xb2b7c4]);
+    for (const [a, b] of [[x0, -130.3], [-109.7, x1]] as const) r.slab({ x0: a, x1: b, z0: edges[i], z1: edges[i + 1] }, y - 0.06, 4, isDay() ? [0xfaf6ec, 0xe9e3d4] : [0xc4c8d2, 0xb2b7c4]);
     if (i === 2) return;
     for (const [a, b] of [[x0, -130.5], [-109.5, x1]] as const) {
       const z = edges[i + 1];
@@ -235,7 +245,7 @@ export function buildCourt(site: Site): Room {
   S((m) => horse(r.solid, m), -137.5, a, -20, 0.5, 1.15);
   S((m) => horse(r.solid, m), -102.5, a, -20, -0.5, 1.15);
   S((m) => toga(r.solid, m, false), -136, b, 8, 1.2, 1.7);
-  S((m) => horse(r.solid, m), -137.5, c, 62, 2.6, 1.15);
+  if (!isDay()) S((m) => horse(r.solid, m), -137.5, c, 62, 2.6, 1.15); // le jour : la sculpture en fromage
   S((m) => vase(r.solid, m), -104, b, 6, 0, 1.8);
   S((m) => toga(r.solid, m, false), -103, b, 24, -1.2, 1.7);
   S((m) => vase(r.solid, m), -137, b, 26, 0, 1.8);

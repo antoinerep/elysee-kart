@@ -266,6 +266,10 @@ export const content: Content = {
       city: 'at the Grand Stade',
       zones: ['outside the stadium', 'in the dressing-room tunnel', 'on the pitch', 'by Eight-Gloves’ goal', 'on the ramp under the rising pitch', 'in the show box', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the touchline', 'in the fans’ tunnel', 'on the forecourt', 'by the chip stand', 'in the fan village'],
     },
+    vernissage: {
+      city: 'at the opening gala',
+      zones: ['by the cut ribbon', 'under the pyramid', 'by the juice fountain', 'on the grand staircase', 'by the chamber orchestra', 'in the golden gallery', 'at the red room buffet', 'in the very long gallery', 'by the chatty portrait', 'in the moat', 'around the keep', 'by the giant cheese', 'under the vaulted passage', 'on the red carpet'],
+    },
     concert: {
       city: 'at the Grand Stade concert',
       zones: ['outside the stadium', 'in the backstage tunnel', 'on the pitch', 'by the wall of speakers', 'on the ramp under the stage', 'under the stage', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the glowing catwalk', 'in the backing singers’ tunnel', 'on the forecourt', 'by the earplug stand', 'in the queue for the loos'],

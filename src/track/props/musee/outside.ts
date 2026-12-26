@@ -1,7 +1,7 @@
 /** Nuit au Lou-vroum — dehors : esplanade, façades, pyramide au bonnet de nuit, ciel, et le passage voûté du retour. */
 import * as THREE from 'three';
 import { mulberry32 } from '../../../core/rng';
-import { MU, Room, V, frame, C, type Mats, type WallLook } from './kit';
+import { MU, Room, V, frame, C, isDay, type Mats, type WallLook } from './kit';
 import { PASSAGE, PLAZA, PYRAMID, PYRAMID_H } from './layout';
 import { bust, horse, column } from './statues';
 
@@ -70,7 +70,7 @@ function pyramid(r: Room): void {
         strut(P(i + 1, j), P(i, j + 1), 0.28);
         const warm = C(j < 2 ? 0x6a4a1c : j < 4 ? 0x3e3a34 : 0x1c2c4c).multiplyScalar(0.5 + ((i * 3 + j * 5) % 4) * 0.12);
         const q = [P(i, j), P(i + 1, j), P(i, j + 1)] as const;
-        if (!portal(q[0]) && !portal(q[1])) r.halo.tri(q[0], q[1], q[2], warm, warm, warm.clone().multiplyScalar(0.6));
+        if (!isDay() && !portal(q[0]) && !portal(q[1])) r.halo.tri(q[0], q[1], q[2], warm, warm, warm.clone().multiplyScalar(0.6));
       }
   }
   // portail : jambages et linteau lumineux
@@ -80,6 +80,7 @@ function pyramid(r: Room): void {
   }
   r.solid.box(0, 8, 16, 22.7, 0.8, 12.4, MU.marble);
   r.pane(V(0, 8.4, 22.3), V(0, 0, 1), V(1, 0, 0), 21, 0.45, MU.lampHot);
+  if (isDay()) return; // le jour : un nœud de satin à la place du bonnet (`gala.ts`)
   // bonnet de nuit : rayé, qui retombe, pompon
   const h = PYRAMID_H;
   r.solid.prim('cyl8', 0, h - 3.4, cz, 4.6, 1.4, 4.6, MU.white);
@@ -106,7 +107,7 @@ function lamp(r: Room, x: number, y: number, z: number, k = 0.5): void {
 export function buildPlaza(clear: (x: number, z: number) => boolean): Room {
   const r = new Room('esplanade', PLAZA);
   const { x0, x1, z0, z1 } = PLAZA;
-  const tones = [0x8f93a6, 0x7f8499];
+  const tones = isDay() ? [0xf0e8d6, 0xe0d5bd] : [0x8f93a6, 0x7f8499];
   const slab = (a: number, b: number, c: number, d: number, step = 4): void => r.slab({ x0: a, x1: b, z0: c, z1: d }, -0.06, step, tones, { skip: clear });
   slab(x0, PYRAMID.x0, z0, 26);
   slab(PYRAMID.x1, x1, z0, 26);
@@ -133,14 +134,14 @@ export function buildPlaza(clear: (x: number, z: number) => boolean): Room {
   // bassins, petites pyramides, topiaires
   for (const s of [-1, 1]) {
     r.solid.box(s * 58, -0.05, -12, 26, 0.6, 44, MU.marbleShade);
-    r.glow.prim('plane', s * 58, 0.58, -12, 24, 42, 1, 0x2a4f9c, 0, undefined, -Math.PI / 2);
+    r.glow.prim('plane', s * 58, 0.58, -12, 24, 42, 1, isDay() ? 0x6fd0ee : 0x2a4f9c, 0, undefined, -Math.PI / 2);
     for (const z of [-26, -12, 2]) {
       r.glow.prim('cone8', s * 58, 2.4, z, 0.5, 3.8, 0.5, MU.cool);
       r.pool(s * 58, 0.62, z, 5, MU.cool, 0.4);
     }
   }
   for (const [x, z] of [[-52, 42], [52, 42], [52, 104]] as const) {
-    r.glow.prim('cone4', x, 3, z, 5.6, 6, 5.6, 0xe0b45a, Math.PI / 4);
+    r.glow.prim('cone4', x, 3, z, 5.6, 6, 5.6, isDay() ? 0xcfeefb : 0xe0b45a, Math.PI / 4);
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + (i * Math.PI) / 2;
       r.solid.beam(V(x + 5.7 * Math.cos(a), 0, z + 5.7 * Math.sin(a)), V(x, 6.2, z), 0.35, MU.marble);
@@ -159,7 +160,7 @@ export function buildPassage(clear: (x: number, z: number) => boolean): Room {
   const r = new Room('passage', PASSAGE);
   const { x0, x1, z0, z1 } = PASSAGE;
   r.slab(PASSAGE, -0.06, 4, [0xb9ac94, 0xa99c84], { skip: clear });
-  r.slab(PASSAGE, 11, 5.8, [0x8d7a9a, 0xb99a5a, 0x76658a], { down: true });
+  r.slab(PASSAGE, 11, 5.8, isDay() ? [0xfff4dc, 0xf6c9cf, 0xfff4dc] : [0x8d7a9a, 0xb99a5a, 0x76658a], { down: true });
   r.wall('z', x0, z0, z1, 0, 11, STONE);
   r.wall('x', z1, x0, x1, 0, 11, STONE);
   r.wall('x', z0, x0, x1, 0, 11, STONE, [{ a: -131.4, b: -108.6, top: 9 }]);

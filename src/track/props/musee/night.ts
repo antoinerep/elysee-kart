@@ -7,6 +7,7 @@ import type { SoftObstacle } from '../../../core/types';
 import { reducedMotionActive } from '../../../ui/a11yPrefs';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { C, MU, PropKit, Shell, V, type Mats } from './kit';
+import { cakeCart, waiter } from './galaRound';
 import { BEAMS, BEAM_SPEED_MULT, FLOOR_Y, GOLD, TERRACES } from './layout';
 
 type Kind = 'gardien' | 'chariot';
@@ -96,23 +97,27 @@ export class NightShift {
   private readonly bodies: THREE.Group[] = [];
   private readonly beams: THREE.Mesh[] = [];
   private readonly beamMats: THREE.MeshBasicMaterial[] = [];
+  /** Faisceaux d'alarme : aucun pendant le vernissage. */
+  private readonly lines: readonly number[];
   private readonly flashAt = new Float64Array(BEAMS.length).fill(-1e9);
   private time = 0;
   private on = true;
 
-  constructor(mats: Mats) {
+  /** `gala` : mêmes trajets et mêmes chocs, mais serveurs et chariot à desserts, sans lampe ni alarme. */
+  constructor(mats: Mats, gala = false) {
     this.group.name = 'musee:ronde';
-    const guardGeo = guard();
-    const light = torchlight(9);
+    this.lines = gala ? [] : BEAMS;
+    const guardGeo = gala ? waiter() : guard();
+    const light = gala ? null : torchlight(9);
     for (const round of ROUNDS) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(round.kind === 'gardien' ? guardGeo : cart(), mats.toon);
-      body.name = `musee:ronde:${round.kind}`;
+      const body = new THREE.Mesh(round.kind === 'gardien' ? guardGeo : gala ? cakeCart() : cart(), mats.toon);
+      body.name = `musee:ronde:${gala ? (round.kind === 'gardien' ? 'serveur' : 'desserts') : round.kind}`;
       body.castShadow = true;
       body.userData.bankAware = true;
       if (round.kind === 'gardien') body.scale.setScalar(1.25);
       g.add(body);
-      if (round.kind === 'gardien') {
+      if (light && round.kind === 'gardien') {
         const cone = new THREE.Mesh(light, mats.halo);
         cone.name = 'musee:ronde:torche';
         cone.userData.bankAware = true;
@@ -124,7 +129,7 @@ export class NightShift {
       this.obstacles.push({ position: new THREE.Vector3(), radius: round.radius, soft: { vx: 0, vz: 0, sx: round.free[0], sz: round.free[1] } });
     }
     const bar = new THREE.BoxGeometry(GOLD.x1 - GOLD.x0 - 0.8, 0.12, 0.12);
-    BEAMS.forEach(() => {
+    this.lines.forEach(() => {
       const mat = new THREE.MeshBasicMaterial({ color: 0xff2a44, transparent: true, opacity: 0.8, depthWrite: false });
       const m = new THREE.Mesh(bar, mat);
       m.name = 'musee:ronde:alarme';
@@ -167,20 +172,20 @@ export class NightShift {
       const yaw = Math.atan2(back ? -dx : dx, back ? -dz : dz);
       g.rotation.y = yaw + (u >= 1 ? Math.PI * Math.min(1, ((back ? t - leg : t) - len / r.speed) / TURN) : 0);
     }
-    for (let i = 0; i < BEAMS.length; i++) this.beams[i].position.set(190, FLOOR_Y + beamHeight(i, time), BEAMS[i]);
+    for (let i = 0; i < this.lines.length; i++) this.beams[i].position.set(190, FLOOR_Y + beamHeight(i, time), BEAMS[i]);
   }
 
   /** Coefficient de vitesse en (x, z) : léger frein sous un faisceau bas. */
   slow(x: number, z: number): number {
     if (!this.on || x < GOLD.x0 || x > GOLD.x1) return 1;
-    for (let i = 0; i < BEAMS.length; i++) if (Math.abs(z - BEAMS[i]) < 0.8 && beamHeight(i, this.time) < TOUCH) return BEAM_SPEED_MULT;
+    for (let i = 0; i < this.lines.length; i++) if (Math.abs(z - BEAMS[i]) < 0.8 && beamHeight(i, this.time) < TOUCH) return BEAM_SPEED_MULT;
     return 1;
   }
 
   /** Éclair des faisceaux touchés (une fois par image). */
   react(time: number, karts: readonly THREE.Vector3[], count: number): void {
     const calm = reducedMotionActive();
-    for (let i = 0; i < BEAMS.length; i++) {
+    for (let i = 0; i < this.lines.length; i++) {
       if (this.flashAt[i] > time) this.flashAt[i] = -1e9;
       if (beamHeight(i, time) < TOUCH)
         for (let k = 0; k < count; k++) if (Math.abs(karts[k].z - BEAMS[i]) < 1.6 && karts[k].x > GOLD.x0 && karts[k].x < GOLD.x1) this.flashAt[i] = time;
@@ -192,8 +197,8 @@ export class NightShift {
   }
 }
 
-export function installNight(track: BuiltTrack, mats: Mats): NightShift {
-  const night = new NightShift(mats);
+export function installNight(track: BuiltTrack, mats: Mats, gala = false): NightShift {
+  const night = new NightShift(mats, gala);
   track.decor.add(night.group);
   track.movingObstacles = night.obstacles;
   track.stepObstacles = (time) => night.step(time);

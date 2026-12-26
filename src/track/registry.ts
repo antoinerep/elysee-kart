@@ -40,6 +40,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   fleurs: 'Tapis de fleurs',
   noel: 'Nuit de Noël',
   oldtimer: 'Course d\u2019anciennes',
+  vernissage: 'Vernissage',
   antique: 'Rome antique',
   dessert: 'Le dessert',
   nuit89: 'Nuit de 1989',

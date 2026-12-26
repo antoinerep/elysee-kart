@@ -268,6 +268,10 @@ export const content: Content = {
       city: 'im Grand Stade',
       zones: ['vor dem Stadion', 'im Kabinentunnel', 'auf dem Rasen', 'vor dem Tor von Acht-Handschuh', 'auf der Rampe unter dem Hubrasen', 'in der Showbox', 'beim Aufstieg durch die Tribünen', 'auf dem oberen Umgang', 'über dem Rasen', 'entlang der Seitenlinie', 'im Fantunnel', 'auf dem Vorplatz', 'vor der Pommesbude', 'im Fandorf'],
     },
+    vernissage: {
+      city: 'auf der Vernissage',
+      zones: ['am durchgeschnittenen Band', 'unter der Pyramide', 'am Saftbrunnen', 'auf der großen Treppe', 'beim Kammerorchester', 'in der goldenen Galerie', 'am Büfett im roten Salon', 'in der endlos langen Galerie', 'beim geschwätzigen Porträt', 'im Burggraben', 'rund um den Bergfried', 'beim Riesenkäse', 'im Gewölbegang', 'auf dem roten Teppich'],
+    },
     concert: {
       city: 'beim Konzert im Grand Stade',
       zones: ['vor dem Stadion', 'im Backstage-Tunnel', 'auf dem Rasen', 'vor der Lautsprecherwand', 'auf der Rampe unter der Bühne', 'unter der Bühne', 'beim Aufstieg durch die Tribünen', 'auf dem oberen Umgang', 'über dem Rasen', 'entlang des Leuchtstegs', 'im Tunnel der Chorsänger', 'auf dem Vorplatz', 'am Ohrstöpsel-Stand', 'in der Toilettenschlange'],

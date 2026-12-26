@@ -11,7 +11,7 @@ export interface TrackMeta {
   country: 'FR' | 'DE' | 'IT' | 'BE' | 'GB';
   /** Milestone de livraison prévu. */
   milestone: 'M1' | 'M3' | 'M4' | 'M7';
-  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'burle'`, `'concert'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`, `'fleurs'`, `'dessert'`, `'nuit89'`). Le miroir est implicite. */
+  /** Variantes spéciales construites par la ville (`'night'`, `'rain'`, `'strike'`, `'braderie'`, `'hafenfest'`, `'conscrits'`, `'burle'`, `'concert'`, `'carnaval'`, `'noel'`, `'couronnement'`, `'ecole'`, `'oldtimer'`, `'sardine'`, `'antique'`, `'fleurs'`, `'dessert'`, `'nuit89'`, `'vernissage'`). Le miroir est implicite. */
   variants?: TrackVariantId[];
   /** Pastille « Très difficile » sur la carte du menu (ajout agent-engine-dev). */
   veryHard?: true;
@@ -37,7 +37,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'chambre', name: 'La Chambre', city: 'Chambre d\u2019enfant', country: 'FR', milestone: 'M7', variants: ['noel'] },
   { id: 'caventou', name: 'Caventou', city: 'Lille-Sud', country: 'FR', milestone: 'M7', variants: ['ecole'] },
   { id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg Parc Planétarium', country: 'DE', milestone: 'M7', variants: ['oldtimer'] },
-  { id: 'musee', name: 'Nuit au Lou-vroum', city: 'Musée endormi', country: 'FR', milestone: 'M7' },
+  { id: 'musee', name: 'Nuit au Lou-vroum', city: 'Musée endormi', country: 'FR', milestone: 'M7', variants: ['vernissage'] },
   { id: 'stade', name: 'Le Grand Stade', city: 'Soir de match', country: 'FR', milestone: 'M7', variants: ['concert'] },
   { id: 'marches', name: 'Les Marches du pouvoir', city: 'Le Sommet', country: 'FR', milestone: 'M7', veryHard: true, fall: true, raceOnly: true, variants: ['tempete'] },
 ];

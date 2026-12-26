@@ -805,9 +805,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v44 : nouveau circuit « Nuit au Lou-vroum » ; un invité plus ancien ne l'a pas.
  * v45 : nouveau circuit « Le Grand Stade » ; un invité plus ancien ne l'a pas.
  * v47 : mode « Soir de concert » du Grand Stade (vagues de basses) ; un invité plus ancien ne le connaît pas.
+ * v48 : mode « Vernissage » du musée ; un invité plus ancien ne le connaît pas.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 47;
+export const NET_PROTOCOL_VERSION = 48;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

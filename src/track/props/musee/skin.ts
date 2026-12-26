@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import type { BuiltTrack } from '../../TrackBuilder';
-import { C, filterSteps, lightAt, roomAt, type RoomId } from './kit';
+import { C, filterSteps, lightAt, roomAt, withLight, type RoomId } from './kit';
 import { ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from './layout';
 
 interface Look {
@@ -26,6 +26,23 @@ const LOOKS: Readonly<Record<RoomId, Look>> = {
   cour: { road: [0xe4e2de, 0xd2d1d2], len: 4, kerb: [0xffffff, 0x35b0a5], verge: 0xa9aebb, wall: 0xf3ede0 },
   passage: { road: [0xcabda5, 0xb9ac94], len: 4, kerb: [0xffffff, 0xffc23d], verge: 0x968a75, wall: 0xe6d9bd },
 };
+const CARPET = [0xe2394c, 0xd42f43] as const;
+const GILT = [0xffffff, 0xffc845] as const;
+const LACE = [0xffffff, 0xff8fa3] as const;
+/** « Vernissage » : tapis rouge partout où l'on défile, parquet blond et pierre claire ailleurs. */
+const GALA: Readonly<Record<RoomId, Look>> = {
+  esplanade: { road: CARPET, len: 3, kerb: GILT, verge: 0xe3dccb, wall: 0xfff6e2 },
+  hall: { road: CARPET, len: 3, kerb: GILT, verge: 0xe9dcc0, wall: 0xfff6e2 },
+  escalier: { road: CARPET, len: 1.8, kerb: GILT, verge: 0xe8ddc6, wall: 0xfff6e2 },
+  doree: { road: CARPET, len: 3, kerb: GILT, verge: 0xd9a35c, wall: 0xffd76a },
+  salon: { road: [0xe0b277, 0xd5a468], len: 2.4, kerb: LACE, verge: 0xe0b77c, wall: 0xfff1d6 },
+  galerie: { road: CARPET, len: 3, kerb: GILT, verge: 0xe6c591, wall: 0xffffff },
+  bleue: { road: [0xe3bf88, 0xd8b177], len: 2.4, kerb: [0xffffff, 0x4fa3ff], verge: 0xe2c79c, wall: 0xffffff },
+  fosse: { road: [0xb9d6d2, 0xaac9c6], len: 3, kerb: [0xffffff, 0xff9a5c], verge: 0xdccba6, wall: 0xfff3d8 },
+  donjon: { road: [0xb9d6d2, 0xaac9c6], len: 3, kerb: [0xffffff, 0xff9a5c], verge: 0xdccba6, wall: 0xfff3d8 },
+  cour: { road: CARPET, len: 3, kerb: GILT, verge: 0xe6e6e2, wall: 0xffffff },
+  passage: { road: CARPET, len: 3, kerb: GILT, verge: 0xe3d7be, wall: 0xfff6e2 },
+};
 /** Éclairage minimal de la chaussée et des bordures : lisibles partout, même entre deux lampes. */
 const ROAD_MIN = 0.8;
 const KERB_MIN = 0.94;
@@ -43,7 +60,7 @@ function pair(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: 
   out.set((x0 + x1) / 2, (z0 + z1) / 2);
 }
 
-export function* skinSteps(track: BuiltTrack): Steps<void> {
+export function* skinSteps(track: BuiltTrack, day = false): Steps<void> {
   const { spline } = track;
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
   const structures = track.root.getObjectByName('structures') as THREE.Mesh;
@@ -64,7 +81,7 @@ export function* skinSteps(track: BuiltTrack): Steps<void> {
       const x = mid.x;
       const z = mid.y;
       const room = roomAt(x, z);
-      const look = LOOKS[room];
+      const look = (day ? GALA : LOOKS)[room];
       const p = track.project(probe.set(x, 0, z));
       const s = p.t * spline.length;
       const lat = Math.abs(p.lateral);
@@ -85,7 +102,7 @@ export function* skinSteps(track: BuiltTrack): Steps<void> {
         floor = ROAD_MIN;
       }
       for (let k = i; k < i + 3; k++) {
-        const l = lightAt(pos.getX(k), pos.getZ(k), room);
+        const l = day ? withLight(true, () => lightAt(0, 0, room)) : lightAt(pos.getX(k), pos.getZ(k), room);
         col.setXYZ(k, Math.min(1, base.r * Math.max(floor, l.r)), Math.min(1, base.g * Math.max(floor, l.g)), Math.min(1, base.b * Math.max(floor, l.b)));
       }
     }

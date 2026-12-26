@@ -571,6 +571,26 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.8, 'au village des supporters'],
     ],
   },
+  /** Le Lou-vroum, « Vernissage ». */
+  vernissage: {
+    city: 'au vernissage',
+    zones: [
+      [0, 'devant le ruban coupé'],
+      [0.01, 'sous la pyramide'],
+      [0.053, 'devant la fontaine de jus'],
+      [0.109, 'dans le grand escalier'],
+      [0.16, 'devant l’orchestre de chambre'],
+      [0.212, 'dans la galerie dorée'],
+      [0.294, 'au buffet du salon rouge'],
+      [0.375, 'dans la très longue galerie'],
+      [0.552, 'devant le portrait bavard'],
+      [0.663, 'dans le fossé'],
+      [0.697, 'autour du donjon'],
+      [0.784, 'devant le grand fromage'],
+      [0.87, 'sous le passage voûté'],
+      [0.903, 'sur le tapis rouge'],
+    ],
+  },
   /** Le Grand Stade, « Soir de concert ». */
   concert: {
     city: 'au Grand Stade',
@@ -675,7 +695,9 @@ export function newsTrackKey(trackName: string): string {
 
 /** Clé des lieux cités par le bandeau : celle du circuit, sauf pour un mode qui a ses propres lieux. */
 export function newsPlaceKey(trackName: string): string {
-  return trackName.toLowerCase().includes('soir de concert') ? 'concert' : newsTrackKey(trackName);
+  const n = trackName.toLowerCase();
+  if (n.includes('vernissage')) return 'vernissage';
+  return n.includes('soir de concert') ? 'concert' : newsTrackKey(trackName);
 }
 
 /** Complément de lieu de la ville, dans la langue affichée. */

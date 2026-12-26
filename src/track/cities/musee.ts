@@ -6,8 +6,9 @@ import { hintSteps, installShortcutCorridor, installShortcutHints, type Shortcut
 import type { ShortcutPadSpec } from '../shortcutPads';
 import { CHECKPOINTS, FLOOR_Y, HALL_Y, ITEM_ROWS, MUSEE_POINTS, PADS, RAMPS, ROAD_HALF_WIDTH, SECRET, WALL_HALF_WIDTH, type XZ } from '../props/musee/layout';
 import { runSteps, type Steps } from '../../core/steps';
-import { lightenMeshes } from '../props/common/compact';
-import { createMats, type Room } from '../props/musee/kit';
+import { compactMesh, lightenMeshes } from '../props/common/compact';
+import { Gala, buildDaySky, padTrays } from '../props/musee/gala';
+import { createMats, withLight, type Room } from '../props/musee/kit';
 import { installNight } from '../props/musee/night';
 import { buildPassage, buildPlaza, buildSky } from '../props/musee/outside';
 import { Hanging } from '../props/musee/paintings';
@@ -18,7 +19,7 @@ import { addCrotte, type CrotteSpot } from '../props/common/crotte';
 import { Thief } from '../props/musee/thief';
 
 /** Crotte géante signature : chef-d’œuvre sur socle doré, salle rouge. */
-const CROTTE: CrotteSpot = { x: 191, y: 1.8, z: 172, face: [188, 90], size: 8.5, base: 'socle', baseHeight: 3.4, glow: 0x808080 };
+const CROTTE: CrotteSpot = { x: 191, y: 1.8, z: 172, face: [188, 90], size: 8.5, base: 'socle', baseHeight: 5, glow: 0x808080 };
 
 export const meta = cityMeta('musee');
 const SAMPLES = 1800;
@@ -29,15 +30,27 @@ export const MUSEE_SHORTCUT_PADS: ShortcutPadSpec[] = [{ u0: 14 }, { u0: 48 }];
 
 export interface MuseeTrack extends BuiltTrack {
   corridor: ShortcutCorridor;
+  /** « Vernissage » : invités et tableaux (absent la nuit). */
+  gala?: Gala;
 }
 
-export function* trackSteps(_opts: TrackCreateOptions = {}): Steps<MuseeTrack> {
+/** Lumière du jour du vernissage : ciel clair, soleil doux, aucune zone sombre sous les verrières. */
+const GALA_ENV = {
+  skyColor: 0x86cdf5,
+  fogColor: 0xdff1fb,
+  fogNear: 220,
+  fogFar: 900,
+  light: { sunColor: 0xfff3da, sunIntensity: 2.3, hemiSky: 0xffffff, hemiGround: 0xe0d2bd, hemiIntensity: 1.7 },
+};
+
+export function* trackSteps(opts: TrackCreateOptions = {}): Steps<MuseeTrack> {
+  const gala = opts.variant === 'vernissage';
   const v = new THREE.Vector3();
   const pre = new TrackSpline(MUSEE_POINTS, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, SAMPLES, 1, GROUND_Y);
   const tAt = (p: XZ): number => pre.project(v.set(p[0], 0, p[1])).t;
   yield;
   const track = buildTrack({
-    name: 'Nuit au Lou-vroum',
+    name: gala ? 'Le Lou-vroum — Vernissage' : 'Nuit au Lou-vroum',
     controlPoints: MUSEE_POINTS,
     roadHalfWidth: ROAD_HALF_WIDTH,
     wallHalfWidth: WALL_HALF_WIDTH,
@@ -50,7 +63,7 @@ export function* trackSteps(_opts: TrackCreateOptions = {}): Steps<MuseeTrack> {
     boostPads: PADS.map((p) => ({ t: tAt(p.at), lateral: p.lateral, length: 8, halfWidth: 2 })),
     itemBoxRows: ITEM_ROWS.map((r) => ({ t: tAt(r.at), count: r.count })),
     checkpoints: [0, ...CHECKPOINTS.map(tAt)],
-    environment: { skyColor: 0x101a3c, fogColor: 0x18224a, fogNear: 160, fogFar: 620 },
+    environment: gala ? GALA_ENV : { skyColor: 0x101a3c, fogColor: 0x18224a, fogNear: 160, fogFar: 620 },
   }) as MuseeTrack;
   yield;
   const flat = (p: XZ): THREE.Vector3 => new THREE.Vector3(p[0], FLOOR_Y, p[1]);
@@ -61,10 +74,11 @@ export function* trackSteps(_opts: TrackCreateOptions = {}): Steps<MuseeTrack> {
   installShortcutHints(track, [yield* hintSteps(track, { entryT, exitT, side: 'right', entryLateral: Math.abs(track.spline.lateralOf(path[0].x, path[0].z)), pathPoints: path, theme: 'musee', corridor, dirtPath: false })]);
   track.corridor = corridor;
   yield;
-  yield* skinSteps(track);
-  yield* dressSteps(track, path, corridor);
+  if (gala) track.variant = 'vernissage';
+  yield* skinSteps(track, gala);
+  yield* dressSteps(track, path, corridor, gala);
   yield* lightenMeshes(track.root, { structures: 40, terrain: 60 }, ['terrain', 'structures']);
-  addCrotte(track.root, CROTTE);
+  addCrotte(track.root, gala ? { ...CROTTE, glow: undefined } : CROTTE);
   return track;
 }
 
@@ -89,7 +103,7 @@ function breach(path: readonly THREE.Vector3[], axis: 'x' | 'z', at: number): { 
 }
 
 /** Salles, tableaux, cambrioleur et ronde de nuit. Chaque étape tient dans une image. */
-function* dressSteps(track: MuseeTrack, path: readonly THREE.Vector3[], corridor: ShortcutCorridor): Steps<void> {
+function* dressSteps(track: MuseeTrack, path: readonly THREE.Vector3[], corridor: ShortcutCorridor, day: boolean): Steps<void> {
   const { spline } = track;
   const probe = new THREE.Vector3();
   const project = corridor.baseProject;
@@ -101,7 +115,16 @@ function* dressSteps(track: MuseeTrack, path: readonly THREE.Vector3[], corridor
     secretBlue: breach(path, 'z', -148),
   };
   const mats = createMats();
-  const show = (room: Room): void => void track.decor.add(...room.build(mats));
+  const gala = day ? new Gala(site, mats) : null;
+  /** Loin du couloir dérobé : personne ne s'y tient. */
+  const free = (x: number, z: number): boolean => path.every((p) => Math.hypot(p.x - x, p.z - z) > SECRET.half + 6);
+  const show = (room: Room): void => {
+    const meshes = room.build(mats);
+    const guests = gala?.crowdOf(room.id);
+    if (guests) meshes.push(guests);
+    if (gala) for (const m of meshes) compactMesh(m);
+    track.decor.add(...meshes);
+  };
   const builders: ReadonlyArray<() => Room> = [
     () => buildPlaza(site.clear),
     () => buildHall(site),
@@ -132,16 +155,27 @@ function* dressSteps(track: MuseeTrack, path: readonly THREE.Vector3[], corridor
     () => buildPassage(site.clear),
   ];
   for (const build of builders) {
-    const room = build();
+    const room = withLight(day, () => {
+      const built = build();
+      gala?.into(built, free);
+      return built;
+    });
     yield;
-    show(room);
+    withLight(day, () => show(room));
     yield;
+  }
+  installNight(track, mats, day);
+  if (gala) {
+    track.decor.add(buildDaySky(mats), padTrays(track));
+    gala.install(track);
+    track.gala = gala;
+    yield;
+    return;
   }
   track.decor.add(buildSky(mats));
   const thief = new Thief(mats);
   track.decor.add(...thief.meshes);
   track.addUpdater((_dt, time) => thief.update(time));
-  installNight(track, mats);
   yield;
 }
 

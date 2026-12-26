@@ -11,6 +11,7 @@ import { TRACK_REGISTRY, getTrackEntry, parseVariantTrackId, trackVariants, vari
 import { createTrack as createLille } from '../../src/track/cities/lille';
 import { createTrack as createMonistrol } from '../../src/track/cities/monistrol';
 import { createTrack as createChambre } from '../../src/track/cities/chambre';
+import { createTrack as createMusee } from '../../src/track/cities/musee';
 import { createTrack as createStade } from '../../src/track/cities/stade';
 import { createTrack as createVenise } from '../../src/track/cities/venise';
 import { createTrack as createCaventou } from '../../src/track/cities/caventou';
@@ -60,6 +61,7 @@ describe('registre : variantes et identifiants', { timeout: SLOW }, () => {
     expect(trackVariants(getTrackEntry('lille')!.meta)).toContain('braderie');
     expect(trackVariants(getTrackEntry('monistrol')!.meta)).toEqual(expect.arrayContaining(['conscrits', 'burle']));
     expect(trackVariants(getTrackEntry('stade')!.meta)).toContain('concert');
+    expect(trackVariants(getTrackEntry('musee')!.meta)).toContain('vernissage');
     expect(trackVariants(getTrackEntry('venise')!.meta)).toContain('carnaval');
     expect(trackVariants(getTrackEntry('londres')!.meta)).toContain('couronnement');
     expect(trackVariants(getTrackEntry('stadtpark')!.meta)).toContain('oldtimer');
@@ -319,6 +321,7 @@ describe('budget de draw calls des variantes', { timeout: SLOW }, () => {
       ['repas:dessert', createRepas(), createRepas({ variant: 'dessert' })],
       ['berlin:nuit89', createBerlin(), createBerlin({ variant: 'nuit89' })],
       ['marches:tempete', createMarches(), createMarches({ variant: 'tempete' })],
+      ['musee:vernissage', createMusee(), createMusee({ variant: 'vernissage' })],
       ['test:mirror', createTestTrack(), mirrorTrack(createTestTrack())],
     ];
     for (const [id, a, b] of pairs) {
