@@ -1800,6 +1800,13 @@ Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et 
 - Record : enregistré comme avant ; fêté seulement si un temps existant est battu ou si le joueur est sur le podium, sinon « premier temps enregistré » (`src/records/recordParty.ts`).
 - « Circuit suivant » au tableau final, course simple hors ligne à 1 ou 2 joueurs : ordre du menu, sans le circuit d'essai ni Les Marches du pouvoir (`src/core/nextTrack.ts`).
 
+### 7.13.2 bis Aides aux débutants (2026-12-26)
+
+- **Aides débutant** : interrupteur sur l'écran du pilote, un par joueur local, éteint par défaut, encadré de jaune pour un nouveau joueur. Allumé = direction forte (ou le niveau déjà choisi), drift et gaz automatiques : les mêmes réglages qu'Accessibilité, et il s'affiche allumé dès que les trois aides sont actives. L'éteindre rend les réglages d'avant. Règles inchangées : temps « assisté », raccourcis fous fermés dès qu'un joueur local est aidé. Pas d'interrupteur au salon en ligne, où les réglages s'appliquent.
+- **Départ turbo** : consigne « Accélère juste avant le vert ! » pendant les feux, jusqu'à la première réussite (`elysee-kart.startBoost`, propre à l'appareil). Raté de peu, un message sans effet : « Trop tôt ! » (appui tenu entre −1,0 et −0,55 s) ou « Trop tard ! » (entre −0,25 s et le vert), affiché `START_COACH_TIME` = 1,6 s. Rien sans pédale de gaz (accélération automatique tactile).
+- **Mot aux deux derniers** : au tableau final d'une course normale de 4 karts ou plus, 6 phrases en rotation, une sur deux avec une astuce.
+- **Étiquettes des rivaux** : quand deux noms se recouvrent, le plus proche de la caméra s'affiche (un vrai joueur avant un bot), l'autre s'efface en fondu, vue par vue. Disparition après `NAME_TAG_HIDE_DELAY` = 0,1 s (fondu `NAME_TAG_FADE_OUT_TIME` = 0,12 s), retour après `NAME_TAG_SHOW_DELAY` = 0,35 s (fondu `NAME_TAG_FADE_IN_TIME` = 0,2 s). Anti-clignotement : `NAME_TAG_KEEP_BONUS` = 0,85, `NAME_TAG_SHOW_MARGIN` = 0,3.
+
 ### 7.13.3 Écran des circuits
 
 - Une image prise dans le jeu par circuit, son tracé, ses records s'il y en a, et sa difficulté (`level` dans `src/track/cityMeta.ts`) : facile (18 m de large, aucun virage serré), moyen, difficile (moins de 13 m), très difficile (Les Marches du pouvoir).
