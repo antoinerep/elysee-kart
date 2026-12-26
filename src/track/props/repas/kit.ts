@@ -16,6 +16,9 @@ export const REP = {
   embroidery: 0xd9b45a, // bord brodé or
   embroideryDark: 0xb38a35,
   crumbs: 0xe2cf9f,
+  underCloth: 0x7a2b38, // sous-nappe bordeaux (hors-piste)
+  underClothDark: 0x64222e,
+  underClothTop: 0x96404c, // dessus de table au-delà des bords : la route est le chemin de table clair
   napkinRed: 0xb3262e,
   // Porcelaine, or, argent
   porcelain: 0xfdfcf8,

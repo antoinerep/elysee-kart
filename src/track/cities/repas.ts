@@ -219,8 +219,8 @@ export function* repasSteps(dessert = false): Steps<RepasTrack> {
       roadLine: linen.cloth, // pas de marquage : la nappe
       curbA: REP.embroidery,
       curbB: linen.cloth,
-      offroad: REP.crumbs,
-      grass: linen.clothShade,
+      offroad: REP.underCloth, // sous-nappe sombre : la nappe claire (la route) s'en détache
+      grass: REP.underClothDark,
       wallColors: [REP.silver, REP.silverDark],
       wallTop: REP.porcelain,
       rampA: REP.porcelain,

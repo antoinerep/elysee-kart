@@ -188,9 +188,9 @@ export function* buildRepasDecor(spec: RepasDecorSpec): Steps<RepasDecor> {
   // ══════════════════════════════════════════════════════════ Table en U : nappe et jupe
   const CY = -0.12;
   const top = (x0: number, z0: number, x1: number, z1: number, c: number): void => room.quad(V(x0, CY, z0), V(x1, CY, z0), V(x1, CY, z1), V(x0, CY, z1), c, UP);
-  top(-T, Z0, T, Z1, linen.cloth);
-  top(VH, Z1, T, TIP, linen.cloth);
-  top(-T, Z1, -VH, TIP, linen.cloth);
+  top(-T, Z0, T, Z1, REP.underClothTop);
+  top(VH, Z1, T, TIP, REP.underClothTop);
+  top(-T, Z1, -VH, TIP, REP.underClothTop);
   // Bord brodé (bande dorée) le long des bords
   const BW = 2.2;
   const BY = -0.08;
