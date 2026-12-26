@@ -40,7 +40,7 @@ export class TrackDeck {
 
   /** `cards` : une par circuit, puis « Surprise ». */
   constructor(
-    list: HTMLElement,
+    private readonly list: HTMLElement,
     private readonly cards: readonly HTMLElement[],
     private readonly tracks: readonly DeckTrack[],
   ) {
@@ -48,6 +48,7 @@ export class TrackDeck {
     this.panel.className = 'track-panel';
     list.append(this.panel);
     this.panel.dataset.testid = 'track-panel';
+    window.addEventListener('resize', () => this.reveal()); // téléphone tourné ou clavier refermé
   }
 
   /** Écran ouvert : demande les images et les tracés, une seule fois. */
@@ -70,11 +71,27 @@ export class TrackDeck {
     );
   }
 
+  /** La liste défile (téléphone) : un appui peut être le début d'un glissement. */
+  get scrolls(): boolean {
+    return this.list.scrollWidth > this.list.clientWidth;
+  }
+
+  /** Amène la carte choisie au milieu de la liste si elle n'y est pas en entier. */
+  reveal(): void {
+    const card = this.cards[this.sel];
+    if (!card || !this.scrolls) return;
+    const left = card.getBoundingClientRect().left - this.list.getBoundingClientRect().left;
+    const width = card.offsetWidth;
+    if (left < 0 || left + width > this.list.clientWidth) this.list.scrollLeft += left - (this.list.clientWidth - width) / 2;
+  }
+
   /** Circuit choisi, ou ses records changés. */
   show(i: number): void {
+    const moved = i !== this.sel;
     this.sel = i;
     const card = this.cards[i];
     if (!card) return;
+    if (moved) this.reveal();
     const tr = this.tracks[i];
     this.panel.classList.toggle('surprise', !tr);
     this.panel.style.setProperty('--shot', card.style.getPropertyValue('--shot') || 'none');

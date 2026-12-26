@@ -64,6 +64,41 @@ for (const vp of [
     await cards.nth(5).tap();
     expect(await screen(page)).toBe('track');
 
+    // Circuit, téléphone : grandes vignettes, nom lisible, une carte coupée au bord, cibles de 44 px.
+    const deck = () =>
+      page.evaluate(() => {
+        const list = document.querySelector<HTMLElement>('.track-list')!;
+        const x = list.getBoundingClientRect().left;
+        const edge = x + list.clientWidth;
+        const cards = [...list.querySelectorAll<HTMLElement>('.track-card')];
+        const sel = list.querySelector<HTMLElement>('.track-card.selected')!.getBoundingClientRect();
+        const card = cards[0].getBoundingClientRect();
+        return {
+          big: card.width >= 120 && card.height >= 100 && parseFloat(getComputedStyle(cards[0].querySelector('.track-city')!).fontSize) >= 13,
+          peek: cards.some((c) => c.getBoundingClientRect().left < edge && c.getBoundingClientRect().right > edge + 8),
+          selected: sel.left >= x - 1 && sel.right <= edge + 1,
+          small: [...list.parentElement!.querySelectorAll<HTMLElement>('.diff-btn, .diff-card, .go-btn')].filter((e) => e.checkVisibility() && (e.offsetHeight < 44 || e.offsetWidth < 44)).map((e) => e.textContent),
+        };
+      });
+    expect(await deck()).toEqual({ big: true, peek: true, selected: true, small: [] });
+    // Glisser fait défiler sans changer de circuit.
+    const chosen = await page.locator('.track-card.selected').textContent();
+    const box = (await page.locator('.track-list').boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', { x: box.x + box.width / 2, y: box.y + box.height / 2, xDistance: -240, gestureSourceType: 'touch' });
+    await expect.poll(() => page.evaluate(() => document.querySelector('.track-list')!.scrollLeft)).toBeGreaterThan(100);
+    expect(await page.locator('.track-card.selected').textContent()).toBe(chosen);
+    // Clavier ou manette : la liste suit la sélection ; à la réouverture aussi.
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(async () => (await deck()).selected).toBe(true);
+    await page.evaluate(() => {
+      const m = window.__game!.game.menus;
+      m.show('title');
+      document.querySelector('.track-list')!.scrollLeft = 0;
+      m.show('track');
+    });
+    expect((await deck()).selected).toBe(true);
+
     // Circuit : choisir une ville ne lance jamais, même en insistant ; seul le bouton lance.
     const track = page.locator('.track-card:not(.soon)').nth(1);
     await track.tap();

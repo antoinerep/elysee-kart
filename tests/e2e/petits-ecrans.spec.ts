@@ -14,7 +14,15 @@ async function open(page: Page, query: string): Promise<void> {
 const clashes = (page: Page, sels: string): Promise<string[]> =>
   page.evaluate((s) => {
     const out: string[] = [];
-    const l = [...document.querySelectorAll<HTMLElement>(s)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => ({ e, n: `${e.className} « ${(e.textContent ?? '').slice(0, 20)} »`, b: e.getBoundingClientRect() }));
+    // Liste qui défile (téléphone) : seule la partie visible d'une carte compte.
+    const shown = (e: HTMLElement): { left: number; right: number; top: number; bottom: number } => {
+      const b = e.getBoundingClientRect();
+      const list = e.parentElement;
+      if (!e.matches('.track-card') || !list || list.scrollWidth <= list.clientWidth) return b;
+      const x = list.getBoundingClientRect().left;
+      return { left: Math.max(b.left, x), right: Math.min(b.right, x + list.clientWidth), top: b.top, bottom: b.bottom };
+    };
+    const l = [...document.querySelectorAll<HTMLElement>(s)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => ({ e, n: `${e.className} « ${(e.textContent ?? '').slice(0, 20)} »`, b: shown(e) })).filter((x) => x.b.right > x.b.left);
     l.forEach((x, i) => {
       if (x.b.left < -0.5 || x.b.top < -0.5 || x.b.right > innerWidth + 0.5 || x.b.bottom > innerHeight + 0.5) out.push(`hors écran : ${x.n}`);
       for (const y of l.slice(i + 1))
@@ -40,14 +48,18 @@ test('568×320 : « Lancer la course » ne recouvre rien, pour toutes les villes
       const r = await page.evaluate(() => {
         const box = document.querySelector<HTMLElement>('.menu-box:has(> .track-list)')!;
         const targets = [...box.querySelectorAll<HTMLElement>('.track-card, .variant-btn, .lap-btn, .diff-card, .fall-btn, .go-btn')].filter((e) => e.checkVisibility());
+        const list = box.querySelector<HTMLElement>('.track-list')!;
+        const sel = list.querySelector<HTMLElement>('.track-card.selected')!.getBoundingClientRect();
+        const x = list.getBoundingClientRect().left;
         return {
+          hidden: sel.left < x - 1 || sel.right > x + list.clientWidth + 1,
           scroll: Math.max(box.scrollHeight - box.clientHeight, box.parentElement!.scrollHeight - box.parentElement!.clientHeight),
-          small: targets.filter((e) => e.offsetHeight < 40 || e.offsetWidth < 40).map((e) => e.textContent),
+          small: targets.filter((e) => e.offsetHeight < 44 || e.offsetWidth < 44).map((e) => e.textContent),
           cut: targets.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
         };
       });
       expect(r.scroll, where).toBeLessThanOrEqual(1);
-      expect({ small: r.small, cut: r.cut }, where).toEqual({ small: [], cut: [] });
+      expect({ small: r.small, cut: r.cut, hidden: r.hidden }, where).toEqual({ small: [], cut: [], hidden: false });
     }
     await ctx.close();
   }

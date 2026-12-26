@@ -24,6 +24,8 @@ const problems = (page: Page) =>
     for (const e of [o, box]) if (e.scrollHeight > e.clientHeight + 1) out.push(`défile ${e.className} ${e.scrollHeight}>${e.clientHeight}`);
     for (const e of o.querySelectorAll<HTMLElement>('.track-card, .surprise-note, .diff-card, .lap-btn, .go-btn')) {
       const r = e.getBoundingClientRect();
+      // Téléphone : les circuits défilent en largeur ; seule la carte choisie doit être entière.
+      if (innerHeight <= 500 && e.matches('.track-card:not(.selected)')) continue;
       if (r.width && (r.top < 0 || r.left < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)) out.push(`coupé ${e.className}`);
     }
     const card = o.querySelector<HTMLElement>('.surprise-card')!;
@@ -33,7 +35,7 @@ const problems = (page: Page) =>
     const q = range.getBoundingClientRect();
     if (q.left < c.left || q.right > c.right || q.top < c.top || q.bottom > c.bottom) out.push('la carte déborde');
     const cards = [...o.querySelectorAll('.track-card')].map((e) => Math.round(e.getBoundingClientRect().top));
-    const rows = innerHeight > 500 ? 3 : 2; // ordinateur : trois rangées à gauche du panneau du circuit
+    const rows = innerHeight > 500 ? 3 : 1; // ordinateur : trois rangées à gauche du panneau ; téléphone : une rangée qui défile
     if (new Set(cards).size !== rows) out.push(`pas ${rows} rangées`);
     return out;
   });
