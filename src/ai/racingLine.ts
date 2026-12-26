@@ -127,6 +127,12 @@ export class RacingLine {
         lo = clampTo(lo, h);
         hi = clampTo(hi, h);
       }
+      // Tronçon inondé : la ligne passe sur les planches.
+      const lane = track.flood ? track.flood.laneAt(i / this.n) : NaN;
+      if (!Number.isNaN(lane)) {
+        lo = lane - A.AI_FLOOD_SLACK;
+        hi = lane + A.AI_FLOOD_SLACK;
+      }
       this.lo[i] = lo;
       this.hi[i] = hi;
     }

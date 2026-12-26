@@ -268,6 +268,10 @@ export const content: Content = {
       city: 'im Grand Stade',
       zones: ['vor dem Stadion', 'im Kabinentunnel', 'auf dem Rasen', 'vor dem Tor von Acht-Handschuh', 'auf der Rampe unter dem Hubrasen', 'in der Showbox', 'beim Aufstieg durch die Tribünen', 'auf dem oberen Umgang', 'über dem Rasen', 'entlang der Seitenlinie', 'im Fantunnel', 'auf dem Vorplatz', 'vor der Pommesbude', 'im Fandorf'],
     },
+    acqua: {
+      city: 'in Venedig, in Gummistiefeln',
+      zones: ['auf dem Markusplatz', 'auf den Stegen über den Platz', 'auf der Riva degli Schiavoni', 'in den überfluteten Gassen', 'am Katzensteg', 'in den Gassen', 'auf der Rialtobrücke', 'am Canal Grande', 'auf dem Markusplatz'],
+    },
     vernissage: {
       city: 'auf der Vernissage',
       zones: ['am durchgeschnittenen Band', 'unter der Pyramide', 'am Saftbrunnen', 'auf der großen Treppe', 'beim Kammerorchester', 'in der goldenen Galerie', 'am Büfett im roten Salon', 'in der endlos langen Galerie', 'beim geschwätzigen Porträt', 'im Burggraben', 'rund um den Bergfried', 'beim Riesenkäse', 'im Gewölbegang', 'auf dem roten Teppich'],

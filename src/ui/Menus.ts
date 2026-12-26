@@ -726,7 +726,7 @@ export class Menus {
       addCard(card, i);
     });
     addCard(el('div', 'track-card surprise-card', tlist, `${GIFT}<div class="track-city">${t('menu.surprise')}</div>`), tracks.length);
-    const notes = `<span class="tempete">${t('menu.tempeteNote')}</span><span class="burle">${t('menu.burleNote')}</span><span class="concert">${t('menu.concertNote')}</span>`;
+    const notes = `<span class="tempete">${t('menu.tempeteNote')}</span><span class="burle">${t('menu.burleNote')}</span><span class="concert">${t('menu.concertNote')}</span><span class="acqua">${t('menu.acquaNote')}</span>`;
     if (tbox.parentElement) el('div', 'storm-note top', tbox.parentElement, notes);
     this.variantRow = el('div', 'diff-row variant-row', tbox, `<span>${t('ui.variant')}</span><div class="storm-note">${notes}</div><div class="surprise-note">${t('menu.surpriseNote')}</div>`);
     this.levelRow = el('div', 'diff-row conj-row hidden', tbox, `<span>${CONJ_TEXTS.level}</span>`);
@@ -1502,16 +1502,17 @@ export class Menus {
     const t = this.tracks[this.trackSel];
     row.querySelectorAll('.variant-btn').forEach((b) => b.remove());
     row.classList.toggle('surprise', this.surprise);
-    row.classList.remove('storm', 'burle', 'concert');
+    row.classList.remove('storm', 'burle', 'concert', 'acqua');
     row.style.display = this.hasVariants() || this.surprise ? '' : 'none';
     if (!this.hasVariants() || !t?.variants) {
       if (this.trackRow === VARIANT_ROW) this.trackRow = 0;
       return;
     }
     const cur = this.variantOf(t);
-    row.classList.toggle('storm', cur === 'tempete' || cur === 'burle' || cur === 'concert');
+    row.classList.toggle('storm', cur === 'tempete' || cur === 'burle' || cur === 'concert' || cur === 'acqua');
     row.classList.toggle('burle', cur === 'burle');
     row.classList.toggle('concert', cur === 'concert');
+    row.classList.toggle('acqua', cur === 'acqua');
     for (const v of t.variants) {
       const b = el('div', `diff-btn variant-btn${v.id === cur ? ' selected' : ''}`, row, v.label);
       b.dataset.variant = v.id;

@@ -29,6 +29,7 @@ export const SEASONS: readonly Season[] = [
   { trackId: 'caventou', variant: 'ecole', label: 'season.ecole', from: [8, 26], to: [9, 12] },
   { trackId: 'lille', variant: 'braderie', label: 'season.braderie', from: [9, 1], to: [9, 8], priority: 1 }, // sur la rentrée
   { trackId: 'stadtpark', variant: 'oldtimer', label: 'season.oldtimer', from: [9, 13], to: [9, 30] },
+  { trackId: 'venise', variant: 'acqua', label: 'season.acqua', from: [10, 10], to: [10, 31] },
   { trackId: 'berlin', variant: 'nuit89', label: 'season.nuit89', from: [11, 5], to: [11, 12] },
 ];
 

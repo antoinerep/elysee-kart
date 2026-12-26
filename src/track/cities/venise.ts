@@ -17,7 +17,8 @@
  *  - Pont de bois (type Accademia) et retour sur la place.
  *
  * Variantes : le miroir est appliqué par le registre (`variants/mirror.ts`) ; « Carnaval » habille la ville
- * (`props/venise/carnaval.ts`) sans toucher au tracé, seuls six tas de confettis ralentissent un peu.
+ * (`props/venise/carnaval.ts`) sans toucher au tracé, seuls six tas de confettis ralentissent un peu ; « Acqua alta »
+ * (`props/venise/acqua.ts`, `acquaFlood.ts`) inonde cinq tronçons, chacun traversé par une passerelle de planches.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -36,10 +37,13 @@ import { cullBeyond, splitIntoSectors } from '../props/common/sectors';
 import { weldSteps } from '../props/common/simplify';
 import { SplashSystem } from '../props/venise/water';
 import { addCrotte, type CrotteSpot } from '../props/common/crotte';
+import { ACQUA_ENVIRONMENT, ACQUA_ROAD, type AcquaInfo } from '../props/venise/acqua';
+import { FLOOD_ZONES, boardAt, boardTop, boardMiddle, floodRule, zoneAtS } from '../props/venise/acquaFlood';
+import * as T from '../../physics/tuning';
 import { runSteps, type Steps } from '../../core/steps';
 
-/** Crotte géante signature : sur un radeau, dans la lagune. */
-const CROTTE: CrotteSpot = { x: 378, y: -1, z: 166.5, face: [325, 104], size: 16, base: 'radeau', baseHeight: 1.8 };
+/** Crotte géante signature : sur un radeau, au bout de la lagune, droit devant sur toute la Riva. */
+const CROTTE: CrotteSpot = { x: 435, y: -1, z: 135, face: [330, 102], size: 13, base: 'radeau', baseHeight: 1.8 };
 
 export const meta = cityMeta('venise');
 
@@ -122,19 +126,26 @@ export interface VeniseTrack extends BuiltTrack {
   features: VeniseFeatures;
   /** Variante « Carnaval » : tas, confettis et mesures du décor. */
   carnaval?: CarnavalInfo;
+  /** Mode « Acqua alta » : mesures du décor. */
+  acqua?: AcquaInfo;
   movingObstacles: { position: THREE.Vector3; radius: number }[];
 }
 
 
 export function* trackSteps(opts: TrackCreateOptions = {}): Steps<VeniseTrack> {
-  return yield* veniseSteps(opts.variant === 'carnaval');
+  return yield* veniseSteps(opts.variant === 'carnaval' || opts.variant === 'acqua' ? opts.variant : 'normal');
 }
 
 export function createTrack(opts: TrackCreateOptions = {}): VeniseTrack {
   return runSteps(trackSteps(opts));
 }
 
-export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
+/** Version de la ville : seule l'habille `mode`, tracé et éléments de jeu sont communs. */
+export type VeniseMode = 'normal' | 'carnaval' | 'acqua';
+
+export function* veniseSteps(mode: VeniseMode = 'normal'): Steps<VeniseTrack> {
+  const carnaval = mode === 'carnaval';
+  const acqua = mode === 'acqua';
   // propres à cette construction : une autre peut avancer entre deux étapes (core/steps.ts)
   const _v = new THREE.Vector3();
   const R = VENISE_ROAD_HALF_WIDTH;
@@ -160,7 +171,7 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
   yield;
 
   const track = buildTrack({
-    name: carnaval ? 'Venise — Carnaval' : 'Venise — Gran Premio dei Canali',
+    name: carnaval ? 'Venise — Carnaval' : acqua ? 'Venise — Acqua alta' : 'Venise — Gran Premio dei Canali',
     controlPoints: VENISE_POINTS,
     roadHalfWidth: R,
     wallHalfWidth: W,
@@ -177,6 +188,8 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
         span(jumpT, 12, 34),
         [fordT0, fordT1],
         span(0, 60, 40),
+        // l'eau est plate : pas de dévers sous elle
+        ...(acqua ? FLOOD_ZONES.map((z) => [(z.s0 - 8) / Lp, (z.s1 + 8) / Lp] as [number, number]) : []),
       ],
     },
     ramps: [
@@ -187,7 +200,7 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
     itemBoxRows: ITEM_ANCHORS.map((r) => ({ t: tAt(r.at[0], r.at[1]), count: r.count })),
     checkpoints: [0, ...CHECKPOINT_ANCHORS.map(([x, z]) => tAt(x, z))],
     spawnBehind: 5,
-    environment: carnaval ? CARNAVAL_ENVIRONMENT : {
+    environment: carnaval ? CARNAVAL_ENVIRONMENT : acqua ? ACQUA_ENVIRONMENT : {
       skyColor: 0xf2cdb8, // rose doré
       fogColor: 0xe9d6cc, // brume lagunaire
       fogNear: 150,
@@ -275,7 +288,30 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
       return hit;
     }
     if (hit.surface !== 'road') return hit;
-    if (inRange(s, ford)) {
+    if (acqua) {
+      const flood = zoneAtS(s);
+      if (flood) {
+        const road = hit.height;
+        const b = boardAt(flood, s, pr.lateral, T.ACQUA_BOARD_EDGE);
+        if (b) {
+          const over = Math.abs(pr.lateral - boardMiddle(b, s)) - b.half;
+          const top = boardTop(flood, b, s, road);
+          if (over <= 0) {
+            hit.height = top;
+            return hit;
+          }
+          hit.height = top + (road - top) * (over / T.ACQUA_BOARD_EDGE);
+        }
+        if (s >= flood.s0 && s <= flood.s1) {
+          hit.surface = 'water';
+          hit.grip = T.ACQUA_WATER_GRIP;
+          hit.speedMult = T.ACQUA_WATER_SPEED;
+          splash.emit(x, Math.max(road, flood.level), z);
+          return hit;
+        }
+      }
+    }
+    if (!acqua && inRange(s, ford)) {
       hit.surface = 'water';
       hit.grip = VENISE_FORD_GRIP;
       hit.speedMult = VENISE_FORD_SPEED;
@@ -288,6 +324,7 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
     return hit;
   };
   track.sampleGround = sampleGround;
+  if (acqua) track.flood = floodRule(L);
 
   // ------------------------------------------------------------------ Terrain : rii et Grand Canal sous les ponts, vide du saut
   const terrain = track.root.getObjectByName('terrain') as THREE.Mesh;
@@ -308,6 +345,7 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
   const asphalt = new THREE.Color(VEN.masegni);
   const verge = new THREE.Color(VEN.quay);
   const fordCol = new THREE.Color(0x7f9a90);
+  const [wetCol, bandCol] = [new THREE.Color(ACQUA_ROAD.wet), new THREE.Color(ACQUA_ROAD.band)];
   const same = (r: number, g: number, b: number, c: THREE.Color): boolean =>
     Math.abs(r - c.r) < 1e-3 && Math.abs(g - c.g) < 1e-3 && Math.abs(b - c.b) < 1e-3;
   const piazzaS: [number, number] = [wrapS(sAt(-50, 0)), sAt(85, 46)];
@@ -325,9 +363,15 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
     const s = sOf(cx, cz);
     // pont de bois : planches sur toute la chaussée (vibreurs compris)
     if (inWood(s) && Math.abs(spline.lateralOf(cx, cz)) <= R) return Math.floor(s / 0.9) % 2 === 0 ? woodA : woodB;
+    if (acqua && Math.abs(spline.lateralOf(cx, cz)) <= W) {
+      const z = zoneAtS(s);
+      const d = z ? s - z.s0 : -99;
+      if (z && d > -5.2 && d < -0.4 && !(d > -2.9 && d < -2)) return bandCol; // deux bandes claires : l'eau s'annonce
+      if (z && d >= 0 && s <= z.s1) return wetCol;
+    }
     if (same(r, g, b, verge)) return onPiazza(s) ? new THREE.Color(VEN.piazza) : null;
     if (!same(r, g, b, asphalt)) return null;
-    return inRange(s, ford) ? fordCol : ROAD[paved(s)];
+    return !acqua && inRange(s, ford) ? fordCol : ROAD[paved(s)];
   });
   yield;
 
@@ -370,6 +414,7 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
     corridor: { x0: xOut, x1: xIn, z: N, half: VENISE_SHORTCUT.halfWidth },
     rialtoRise: RIALTO_RISE,
     ...(carnaval ? { carnaval: { shortcutS: entryT * L } } : {}),
+    acqua,
   });
   // au bord de l'eau, le mur bas est dessiné en garde-corps à colonnettes (même place, même hauteur) : l'eau se voit au travers
   yield* filterSteps(structures.geometry, (cx, _cy, cz) => {
@@ -402,8 +447,9 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
   installShortcutHints(track, [hints]);
   yield* finishMeshes(track, decor, (s) => (inWood(s) ? 'none' : PAVING[paved(s)]), (s) => (inWood(s) ? 'none' : onPiazza(s) ? PAVING.piazza : PAVING.istria));
 
-  if (carnaval) track.variant = 'carnaval';
+  if (mode !== 'normal') track.variant = mode;
   track.carnaval = decor.carnaval;
+  track.acqua = decor.acqua;
   track.movingObstacles = decor.obstacles;
   track.features = {
     cobbles,
@@ -422,8 +468,8 @@ export function* veniseSteps(carnaval = false): Steps<VeniseTrack> {
   return track;
 }
 
-export function createVeniseTrack(carnaval = false): VeniseTrack {
-  return runSteps(veniseSteps(carnaval));
+export function createVeniseTrack(mode: VeniseMode = 'normal'): VeniseTrack {
+  return runSteps(veniseSteps(mode));
 }
 
 /**

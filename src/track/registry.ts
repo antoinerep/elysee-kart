@@ -34,6 +34,7 @@ export const VARIANT_LABELS: Record<TrackVariantId, string> = {
   burle: 'La burle',
   concert: 'Soir de concert',
   carnaval: 'Carnaval',
+  acqua: 'Acqua alta',
   couronnement: 'Couronnement',
   ecole: 'Sortie d’école',
   sardine: 'La sardine a bouché le port',

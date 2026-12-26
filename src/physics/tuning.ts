@@ -806,6 +806,7 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v45 : nouveau circuit « Le Grand Stade » ; un invité plus ancien ne l'a pas.
  * v47 : mode « Soir de concert » du Grand Stade (vagues de basses) ; un invité plus ancien ne le connaît pas.
  * v48 : mode « Vernissage » du musée ; un invité plus ancien ne le connaît pas.
+ * v49 : mode « Acqua alta » de Venise (eau et passerelles) ; un invité plus ancien ne le connaît pas.
  * v50 : nouveau circuit « Saint-Quentin » ; un invité plus ancien ne peut pas le charger.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
@@ -1217,6 +1218,22 @@ export const CARNAVAL_HEAP_HALF_LENGTH = 2;
 export const CARNAVAL_HEAP_HALF_WIDTH = 1.25;
 export const CARNAVAL_HEAP_GRIP = 1.2;
 export const CARNAVAL_HEAP_REFORM_DELAY = 5;
+/**
+ * Venise, acqua alta : tronçons inondés. Dans l'eau, vitesse et adhérence multipliées (un tour tout dans l'eau coûte 1 à 2 s
+ * en 150cc) ; sur les planches, route ordinaire. `ACQUA_GENTLE` : part du ralentissement gardée en 50cc ou avec une aide.
+ */
+export const ACQUA_WATER_SPEED = 0.885;
+export const ACQUA_WATER_GRIP = 0.92;
+export const ACQUA_GENTLE = 0.5;
+/** Hauteur de l'eau et des planches au-dessus de la route, niveau de l'eau sur la fondamenta ouest (m, monde), rampe des bouts (m). */
+export const ACQUA_WATER_DEPTH = 0.1;
+export const ACQUA_BOARD_HEIGHT = 0.22;
+export const ACQUA_FORD_LEVEL = -0.38;
+export const ACQUA_BOARD_RAMP = 5;
+/** Demi-largeur des passerelles (m), en ligne droite et en virage ; bord adouci (m) où le kart monte et descend. */
+export const ACQUA_BOARD_HALF_WIDTH = 1.95;
+export const ACQUA_BOARD_HALF_WIDTH_BEND = 2.4;
+export const ACQUA_BOARD_EDGE = 0.4;
 /**
  * La Chambre, Nuit de Noël : cadeaux posés sur la chaussée. Obstacles solides au choc amorti (mêmes réglages que les chars :
  * CONSCRITS_BUMP_*, CONSCRITS_SLIP_SPEED). Côté du paquet et rayon de collision (m).

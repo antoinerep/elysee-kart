@@ -4,6 +4,7 @@
  * l'eau ; anse nord et ses îles ; marché avant le Rialto ; Grand Canal. La ville elle-même est dans `ville.ts`, les sols dans
  * `ground.ts`, l'eau dans `water.ts`. Monuments d'origine conservés (`monuments.ts`). Affichage seulement.
  */
+import { ACQUA_CLEAR, ACQUA_WATER, dressAcqua, floodGeometry, type AcquaInfo } from './acqua';
 import * as THREE from 'three';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { GeometryBatch, mulberry32 } from '../../TrackBuilder';
@@ -26,6 +27,8 @@ import { buildWaterPlanes } from './water';
 import type { Steps } from '../../../core/steps';
 
 export interface VeniseDecorInput {
+  /** Mode « Acqua alta ». */
+  acqua?: boolean;
   track: BuiltTrack;
   s: { gap: [number, number]; ford: [number, number]; rialto: [number, number]; bridgeCrests: number[] };
   /** Calle stretta (raccourci) : z constant, de x0 (ouest) à x1 (est). */
@@ -43,6 +46,7 @@ export interface WaterSide {
 }
 
 export interface VeniseDecor {
+  acqua?: AcquaInfo;
   obstacles: { position: THREE.Vector3; radius: number }[];
   /** Gondoles et vaporetti en mouvement (positions monde, tests). */
   boats: THREE.Vector3[];
@@ -128,7 +132,7 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
   /** Petit relief (balcons, stores, barques, pieux, tables…) : secteurs à part, non dessinés de loin. */
   const fine = new PropKit();
   yield;
-  const ville = new VeniseVille(track, k, fine, rand, WATER_Y, input.carnaval !== undefined);
+  const ville = new VeniseVille(track, k, fine, rand, WATER_Y, input.carnaval !== undefined, input.acqua === true);
   yield;
   const fete = input.carnaval !== undefined;
   yield* ville.markGround();
@@ -424,20 +428,22 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
   let costumed = 0;
   const mask = (x: number, z: number, yaw: number): void => {
     if (ville.dist(x, z) < W + 1) return;
-    reveller(fine, placeY(x, 0, z, yaw), TONES[costumed % TONES.length], TRIMS[costumed % TRIMS.length], costumed % 3 === 1);
+    // un matin d'acqua alta, personne n'est costumé
+    if (!input.acqua) reveller(fine, placeY(x, 0, z, yaw), TONES[costumed % TONES.length], TRIMS[costumed % TRIMS.length], costumed % 3 === 1);
     costumed++;
   };
   for (let x = -44; x <= 38; x += 4.6)
     for (const z of [-19.6, 19.6]) {
       if (z < 0 && Math.abs(x + 6) < 6) continue;
       if (z > 0 && x > 34) continue;
+      if (input.acqua && (ACQUA_CLEAR(x, z) || Math.round(x / 4.6) % 2)) continue;
       if (fete && PIAZZA_STALLS.some(([sx, sz]) => sz * z > 0 && Math.abs(sx - x) < 3.4)) continue;
       const m = placeY(x, 0, z + (rand() - 0.5), rand() * 0.6);
       const i = Math.round(x / 4.6);
       table(fine, m, 0, 0, i % 2 ? [0xf4ead2, 0x2f7f6a, 0xc8503a][Math.abs(i) % 3] : null, [0x2f7f6a, 0xc8503a][Math.abs(i) % 2]);
       ville.person('piazza', x + 0.95, z + 0.6, -1.6, 'idle', {}, true);
     }
-  {
+  if (!input.acqua) {
     k.box(-6, 0, -19, 7, 0.4, 5, VEN.wood);
     for (const px of [-9.2, -2.8]) for (const pz of [-21.2, -16.8]) k.box(px, 0.4, pz, 0.14, 3.2, 0.14, 0xe8e0cc);
     k.prim('cone4', -6, 4.1, -19, 5, 1.2, 3.8, 0xb9302a, PI / 4);
@@ -458,13 +464,13 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
   for (const [i, x] of [-38, -16.4, 5.2, 30].entries()) skin.panel(placeY(x, 0, 23.6, PI), -0.95, 0.95, 5.6, 11.2, 0.2, i % 2 ? 'arlequin2' : 'arlequin1');
   for (const [x, z] of [[-30, -14.6], [-28.6, -15.2], [12, -14.8], [40, -15.5], [41.4, -14.9], [58, -16.5], [-14, 14.8], [18, 15], [19.4, 15.6], [34, 14.8], [62, 13], [48, 17], [96, -13], [97, -11.6]] as const) if (!fete) mask(x, z, z < 0 ? rand() * 0.8 : PI + rand() * 0.8);
   for (const [x, z, y] of [[74, 60, 1.6], [74.2, 62, 1.4], [97.6, 96, -2.4], [80, 119, 2.8], [81.6, 119.6, 2.6], [104, 119, -3]] as const) mask(x, z, y);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < (input.acqua ? 38 : 46); i++) {
     const x = -46 + rand() * 146;
     const z = (rand() < 0.5 ? -1 : 1) * (13.4 + rand() * 4.4);
     if (x > 44 && z > 0 && Math.hypot(x - 55, z - 30) < 8) continue;
     ville.person('piazza', x, z, rand() * 6.3, rand() < 0.55 ? 'walk' : 'idle', { range: 2 }, true);
   }
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < (input.acqua ? 22 : 34); i++) {
     const x = 32 + rand() * 82;
     const z = 95 + rand() * 31;
     ville.person('piazza', x, z, rand() * 6.3, rand() < 0.5 ? 'walk' : 'idle', { range: 2.5 }, true);
@@ -617,7 +623,7 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
       const f = frame(s);
       if (!fete) laundry(placeY(f.p.x, y, f.p.z, Math.atan2(f.r.x, f.r.z) - PI / 2), 2 * (W + 2));
     };
-    for (let s = sAt(465, 62); s < sNord; s += 11) across(s, 8.6 + rand() * 1.8);
+    for (let s = sAt(465, 62); s < sNord; s += input.acqua ? 16 : 11) across(s, 8.6 + rand() * 1.8);
     for (let s = sBoucle + 24; s < sBout - 20; s += 27) across(s, 9 + rand() * 1.5);
     for (let x = cor.x0 + 10; x < cor.x1 - 8; x += 13) {
       if (Math.abs(x - sottoX) < 10) continue;
@@ -957,7 +963,7 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
   {
     const p = VENISE.piazza;
     let guard = 0;
-    while (pigeons.length < (fete ? 22 : 64) && guard++ < 3000) {
+    while (pigeons.length < (fete ? 22 : input.acqua ? 0 : 64) && guard++ < 3000) {
       const x = p.x0 + 4 + rand() * (90 - p.x0);
       const z = p.z0 + 4 + rand() * (p.z1 - p.z0 - 8);
       const lat = Math.abs(spline.lateralOf(x, z));
@@ -983,7 +989,9 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
   // Eau (lagune + canaux) et nappe d'acqua alta
   // =====================================================================================
   let floodGeo: THREE.BufferGeometry;
-  {
+  let piazzaWater = 0;
+  if (input.acqua) ({ geometry: floodGeo, piazza: piazzaWater } = floodGeometry(track));
+  else {
     const ford = input.s.ford;
     const fb = new GeometryBatch();
     const step = 2;
@@ -1014,7 +1022,7 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
     floodGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   }
   const center = new THREE.Vector3(180, 0, -20);
-  const water = buildWaterPlanes(center, 2400, WATER_Y, floodGeo, fete ? CARNAVAL_WATER : undefined);
+  const water = buildWaterPlanes(center, 2400, WATER_Y, floodGeo, fete ? CARNAVAL_WATER : input.acqua ? ACQUA_WATER : undefined);
   track.decor.add(water.lagoon);
   if (water.flood) track.decor.add(water.flood);
 
@@ -1022,6 +1030,7 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
   // Assemblage
   // =====================================================================================
   const carnaval = input.carnaval && (yield* dressCarnaval({ track, k, fine, ville, waterY: WATER_Y, s: input.s, shortcutS: input.carnaval.shortcutS }));
+  const acqua = input.acqua && (yield* dressAcqua({ track, k, fine, ville, waterY: WATER_Y, material: mat, piazza: piazzaWater }));
   const town = ville.buildTown();
   track.decor.add(town);
   let people = carnaval?.people ?? 0;
@@ -1050,12 +1059,14 @@ export function* buildVeniseDecor(input: VeniseDecorInput): Steps<VeniseDecor> {
     ville,
     waterSides,
     carnaval,
+    ...(acqua ? { acqua: acqua.info } : {}),
     props,
     fine: details,
     ground: ground.build(),
     stats: { staticTriangles: (props.getAttribute('position').count + details.getAttribute('position').count) / 3, houses: ville.maisons.length, palazzi: ville.maisons.filter((m) => m.cell.startsWith('palazzo')).length, gondolas: moored + movers.length, pali: pali.length, pigeons: pigeons.length, people },
     update(_dt: number, time: number): void {
       water.update(time);
+      if (acqua) acqua.update(time);
       for (let i = 0; i < movers.length; i++) placeMover(movers[i], time, gondolas, i, boats[i]);
       gondolas.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < vapMovers.length; i++) placeMover(vapMovers[i], time, vaporetti, i, boats[movers.length + i]);

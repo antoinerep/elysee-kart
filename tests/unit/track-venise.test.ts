@@ -61,7 +61,7 @@ function renderStats(root: THREE.Object3D): { calls: number; triangles: number; 
 
 describe('circuit de Venise — Gran Premio dei Canali', () => {
   it('meta conforme et circuit inscrit au registre', () => {
-    expect(meta).toEqual({ id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7', variants: ['carnaval'] });
+    expect(meta).toEqual({ id: 'venise', name: 'Gran Premio dei Canali', city: 'Venise', country: 'IT', milestone: 'M7', variants: ['carnaval', 'acqua'] });
     expect(getTrackEntry('venise')?.create).toBeTruthy();
   });
 

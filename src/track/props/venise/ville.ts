@@ -18,6 +18,7 @@ import { VEN, placeY, PropKit } from './kit';
 import { offsetLine, waterDist } from './layout';
 import { flaredChimney, stoneBalcony, stripedAwning, wash } from './street';
 import { BLOCK, CASA, PALAZZO, TILES, TINTS, WALLS, veniseAtlas, type TownStyle } from './town';
+import { WADERS } from './wadersPalette';
 import type { Steps } from '../../../core/steps';
 
 export const rect = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -72,6 +73,8 @@ export class VeniseVille {
     private readonly waterY: number,
     /** Soir de carnaval (atlas de façades). */
     private readonly festa = false,
+    /** Acqua alta : les passants sont en bottes de pêche. */
+    private readonly waders = false,
   ) {
     this.atlas = veniseAtlas(festa);
     this.skin = new Skin(this.atlas);
@@ -285,7 +288,7 @@ export class VeniseVille {
 
   person(zone: CrowdZone, x: number, z: number, yaw: number, mode: CrowdMode, look: CrowdLook = {}, free = false): boolean {
     if (this.dist(x, z) < this.W + 0.9 || (!free && (this.occ.at(x, z) || waterDist(x, z) < 0.6))) return false;
-    this.crowds[zone].add(x, 0, z, yaw, mode, look);
+    this.crowds[zone].add(x, 0, z, yaw, mode, this.waders ? { ...look, pants: WADERS[this.crowds[zone].count % WADERS.length] } : look);
     return true;
   }
 

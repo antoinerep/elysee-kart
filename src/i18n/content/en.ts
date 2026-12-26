@@ -266,6 +266,10 @@ export const content: Content = {
       city: 'at the Grand Stade',
       zones: ['outside the stadium', 'in the dressing-room tunnel', 'on the pitch', 'by Eight-Gloves’ goal', 'on the ramp under the rising pitch', 'in the show box', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the touchline', 'in the fans’ tunnel', 'on the forecourt', 'by the chip stand', 'in the fan village'],
     },
+    acqua: {
+      city: 'in Venice, boots on',
+      zones: ['on St Mark’s Square', 'on the walkways across the square', 'on the Riva degli Schiavoni', 'in the flooded alleyways', 'by the cats’ walkway', 'in the alleyways', 'on the Rialto Bridge', 'along the Grand Canal', 'on St Mark’s Square'],
+    },
     vernissage: {
       city: 'at the opening gala',
       zones: ['by the cut ribbon', 'under the pyramid', 'by the juice fountain', 'on the grand staircase', 'by the chamber orchestra', 'in the golden gallery', 'at the red room buffet', 'in the very long gallery', 'by the chatty portrait', 'in the moat', 'around the keep', 'by the giant cheese', 'under the vaulted passage', 'on the red carpet'],

@@ -47,6 +47,8 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   londres: { londonBoat: 1 },
   venise: { veniseGondolas: 3, veniseVaporetti: 2 },
   'venise:carnaval': { veniseGondolas: 7, 'veniseGondolas:parade': 3, veniseVaporetti: 2 },
+  // pigeons sur bouées canard qui flottent sur le canal
+  'venise:acqua': { veniseGondolas: 3, veniseVaporetti: 2, 'venise:acqua:pigeons': 2 },
   marseille: { 'marseille:ferry': 1 },
   lille: { peniche: 1 },
 };

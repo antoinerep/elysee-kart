@@ -48,21 +48,24 @@ function waterMaterial(tex: THREE.Texture, clear: number, mirror: number, key: s
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDeep = { value: new THREE.Color(tone.deep) };
     sh.uniforms.uWater = { value: new THREE.Color(tone.water) };
+    if (tone.sky !== undefined) sh.uniforms.uSky = { value: new THREE.Color(tone.sky) };
     sh.uniforms.uGlint = { value: new THREE.Color(tone.glint) };
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uDeep;\nuniform vec3 uWater;\nuniform vec3 uGlint;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uDeep;\nuniform vec3 uWater;\nuniform vec3 uGlint;' + (tone.sky === undefined ? '' : '\nuniform vec3 uSky;'))
       .replace(
         '#include <map_fragment>',
         [
           'vec3 rip = texture2D( map, vMapUv ).rgb;',
           'float up = abs( dot( normalize( vViewPosition ), mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ) );',
           'float crest = min( 1.0, rip.r + rip.g * 0.7 );',
-          'diffuseColor.rgb = mix( mix( uWater, uDeep, rip.b * 0.6 ), uGlint, crest * 0.55 );',
+          tone.sky === undefined
+            ? 'diffuseColor.rgb = mix( mix( uWater, uDeep, rip.b * 0.6 ), uGlint, crest * 0.55 );'
+            : 'diffuseColor.rgb = mix( mix( mix( uSky, uWater, smoothstep( 0.03, 0.3, up ) ), uDeep, rip.b * 0.45 ), uGlint, crest * 0.6 );',
           `diffuseColor.a = min( 1.0, mix( ${mirror.toFixed(2)}, ${clear.toFixed(2)}, smoothstep( 0.02, 0.45, up ) ) + crest * 0.22 );`,
         ].join('\n'),
       );
   };
-  mat.customProgramCacheKey = () => key;
+  mat.customProgramCacheKey = () => (tone.sky === undefined ? key : `${key}-ciel`);
   return mat;
 }
 
@@ -71,6 +74,8 @@ export interface WaterTone {
   deep: number;
   water: number;
   glint: number;
+  /** Ciel reflété quand on regarde de biais. Absent : aucun. */
+  sky?: number;
 }
 const DAY: WaterTone = { deep: VEN.waterDeep, water: VEN.water, glint: 0xf7e6c8 };
 

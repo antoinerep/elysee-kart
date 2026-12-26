@@ -14,6 +14,7 @@ const YEAR: [number, number, string][] = [
   [901, 908, 'braderie'],
   [909, 912, 'ecole'],
   [913, 930, 'oldtimer'],
+  [1010, 1031, 'acqua'],
   [1105, 1112, 'nuit89'],
   [1201, 1204, 'noel'],
   [1205, 1212, 'night'],
