@@ -443,7 +443,6 @@ describe('Fêtes : Braderie, Hafengeburtstag, conscrits, sortie d’école, cour
     for (const [city, fete, normal] of FETES) {
       a.playMusic(variantTrackId(city, fete));
       expect(a.theme).toBe(fete);
-      // Le miroir du stade joue encore le thème par défaut (antérieur au concert, signalé) : seul le circuit d'origine est vérifié.
       for (const s of [city, variantTrackId(city, 'mirror')]) {
         a.playMusic(s);
         expect(a.theme, s).toBe(normal);
