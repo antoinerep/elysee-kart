@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DRIFT_HOLD_TIME, emptySnapshot, TUTORIAL_PRAISE_TIME, TUTORIAL_STEPS, TutorialMachine, type TutorialSnapshot } from '../../src/tutorial/steps';
-import { controlLabels, noteText, STEP_TEXTS } from '../../src/tutorial/texts';
+import { DRIFT_HOLD_TIME, DRIVE_AUTO_TIME, summaryLevel, emptySnapshot, TUTORIAL_PRAISE_TIME, TUTORIAL_STEPS, TutorialMachine, type TutorialSnapshot } from '../../src/tutorial/steps';
+import { controlLabels, noteText, STEP_TEXTS, stepSpeech, stepTitle } from '../../src/tutorial/texts';
 import { getTutorialMark, setTutorialMark, shouldPromptTutorial, TUTORIAL_STORAGE_KEY } from '../../src/tutorial/storage';
 import { SOLO_KEYS } from '../../src/core/keyBindings';
 
@@ -184,7 +184,7 @@ describe('Tutoriel — textes et touches', () => {
     expect(STEP_TEXTS.drift.text(pad)).toContain('RB');
     const touch = controlLabels('touch', null, (c) => c, true);
     expect(STEP_TEXTS.signature.text(touch)).toContain('SIGNATURE');
-    expect(STEP_TEXTS.drive.text(touch)).toContain('gaz automatique');
+    expect(STEP_TEXTS.drive.text(touch)).toContain('avance tout seul');
     expect(noteText('trickMissing', kb)).toContain('<kbd>Space</kbd>');
     for (const id of TUTORIAL_STEPS) {
       const t = STEP_TEXTS[id];
@@ -205,5 +205,48 @@ describe('Tutoriel — textes et touches', () => {
     expect(store.get(TUTORIAL_STORAGE_KEY)).toBe('later');
     expect(getTutorialMark(st)).toBe('later');
     expect(shouldPromptTutorial('?tutoprompt=1', true, st)).toBe(false);
+  });
+});
+
+describe('Tutoriel — gestes que le jeu fait déjà', () => {
+  const touch = controlLabels('touch', SOLO_KEYS, (c) => c, true);
+
+  it('gaz automatique : la consigne ne demande pas d’accélérer et l’étape se valide seule', () => {
+    const html = STEP_TEXTS.drive.text(touch);
+    expect(html).toContain('avance tout seul');
+    expect(html).not.toContain('Accélère');
+    expect(stepTitle('drive', touch)).not.toContain('Accélérer');
+    expect(stepSpeech('drive', touch)).toBe('tuto.drive.voiceAuto');
+    const s = emptySnapshot();
+    const m = new TutorialMachine(s);
+    m.auto.gas = true;
+    s.speed = 15;
+    run(m, s, DRIVE_AUTO_TIME + 0.1);
+    expect(m.results.get('drive')).toBe('done');
+  });
+
+  it('gaz automatique : à l’arrêt (feux, mur), rien n’est validé', () => {
+    const s = emptySnapshot();
+    const m = new TutorialMachine(s);
+    m.auto.gas = true;
+    run(m, s, DRIVE_AUTO_TIME + 1);
+    expect(m.step).toBe('drive');
+  });
+
+  it('drift automatique (relâche à l’orange) : la charge se valide à l’orange', () => {
+    const s = emptySnapshot();
+    const m = new TutorialMachine(s, TUTORIAL_STEPS.indexOf('charge'));
+    m.auto.drift = true;
+    s.drifting = true;
+    s.driftLevel = 2;
+    run(m, s, 0.1);
+    expect(m.results.get('charge')).toBe('done');
+    const k = controlLabels('touch', SOLO_KEYS, (c) => c, true, undefined, true);
+    expect(STEP_TEXTS.charge.text(k)).not.toContain('violet');
+    expect(stepSpeech('release', k, true)).toBe('tuto.release.voiceAuto');
+  });
+
+  it('bilan : trois tons selon le résultat', () => {
+    expect([0, 2, 3, 7, 8, 12].map((n) => summaryLevel(n, 12))).toEqual(['low', 'low', 'mid', 'mid', 'high', 'high']);
   });
 });

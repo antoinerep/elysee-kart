@@ -171,7 +171,6 @@ html.mk-mobile #hud.tuto-practice:not(.split-h):not(.split-v) .hud-timer { displ
 html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-speed { --x: 12px; top: calc(var(--st) + 82px); }
 html.mk-mobile #hud.tuto-practice:not(.split-h):not(.split-v) .hud-speed { top: calc(var(--st) + 6px); }
 html.mk-mobile #hud .tuto-banner { width: min(460px, 100vw - 2 * max(var(--sl), var(--sr)) - 330px); top: calc(var(--st) + 4px); }
-html.mk-mobile #hud.tuto-on .hud-items { top: calc(var(--st) + 90px); }
 
 /* ───── Bataille : tableau des ballons sur 2 colonnes (médaillon + ballons), chrono à côté ───── */
 html.mk-mobile #hud:not(.split-h):not(.split-v) .battle-board { --x: 8px; top: calc(var(--st) + 6px); display: grid; grid-template-columns: auto auto; gap: 3px 4px; }

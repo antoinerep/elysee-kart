@@ -679,12 +679,15 @@ export class Game {
           const touch = document.documentElement.classList.contains('mk-mobile');
           const cfg = getKeyConfig();
           const pad = this.input.padLabels(0);
+          const scheme = pad ? 'gamepad' : touch ? 'touch' : 'keyboard';
           return {
-            scheme: pad ? 'gamepad' : touch ? 'touch' : 'keyboard',
+            scheme,
             pad: pad ?? undefined,
             bindings: bindingsFor('solo', cfg),
             label: keyLabel,
-            autoGas: cfg.autoGas[0],
+            // Au doigt, le gaz automatique est le réglage tactile (pas de pédale à l'écran).
+            autoGas: cfg.autoGas[0] || (scheme === 'touch' && this.input.touch.autoGas === true),
+            autoDrift: getA11yPrefs().players[0].autoDrift,
           };
         },
       },
@@ -2255,6 +2258,7 @@ export class Game {
     this.activity.wake(WAKE_PAUSE_S);
     this.hud.showPause(v);
     this.audio.setPaused(v);
+    if (!v) this.tutorial?.refreshControls(); // gaz ou drift automatiques changés dans la pause
   }
 
   /** Surcharge l'input réel (tests Playwright) du joueur `player` (0 = J1, 1 = J2). `null` → retour au clavier/manette. */

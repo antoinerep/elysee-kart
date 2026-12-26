@@ -4,11 +4,11 @@
  */
 #hud .tuto-banner {
   position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
-  width: min(600px, 60vw); max-height: 19vh; box-sizing: border-box;
+  width: min(600px, 60vw); box-sizing: border-box;
   display: flex; align-items: center; gap: 10px; padding: 6px 10px;
   background: rgba(16, 19, 42, 0.82); border: 3px solid #fff; border-radius: 14px;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); pointer-events: auto;
-  font: 600 15px/1.25 system-ui, sans-serif; color: #fff; z-index: 3; overflow: hidden;
+  font: 600 15px/1.25 system-ui, sans-serif; color: #fff; z-index: 3;
   transition: background 0.2s, border-color 0.2s;
 }
 #hud .tuto-banner.hidden { display: none; }
@@ -18,7 +18,7 @@
 #hud .tuto-body { flex: 1; min-width: 0; }
 #hud .tuto-head { display: flex; align-items: baseline; gap: 8px; }
 #hud .tuto-stepnum { font: 800 12px/1 system-ui, sans-serif; color: #ffd23f; letter-spacing: 0.05em; }
-#hud .tuto-title { font: italic 900 17px/1.15 system-ui, sans-serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud .tuto-title { font: italic 900 17px/1.15 system-ui, sans-serif; text-transform: uppercase; }
 #hud .tuto-text { margin-top: 2px; }
 #hud .tuto-text kbd, #hud .tuto-note kbd { font-size: 0.9em; }
 #hud .tuto-note { margin-top: 3px; font-size: 13px; color: #ffd23f; }
@@ -60,10 +60,23 @@
 @keyframes tuto-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
 html.a11y-reduced-motion #hud .tuto-icon { animation: none !important; }
 
-/* Pendant le tutoriel : objet + signature sous le bandeau ; messages courts et feux décalés d'autant. */
-#hud.tuto-on .hud-items { top: calc(min(19vh, 112px) + 8px); }
-#hud.tuto-on .hud-popup { top: 21%; }
-#hud.tuto-on .hud-lights { top: 20%; }
+/*
+ * Pendant le tutoriel, tout ce qui occupe le haut de l'écran passe SOUS le bandeau, quelle que soit sa hauteur
+ * (`--tuto-bottom`, mesurée par TutorialOverlay) : objet + signature, « sens inverse », messages courts, feux.
+ */
+#hud.tuto-on { --tuto-bottom: 112px; }
+#hud.tuto-on .hud-items { top: calc(var(--tuto-bottom) + 8px); }
+#hud.tuto-on .hud-wrongway,
+html.mk-mobile #hud.tuto-on .hud-wrongway { top: calc(var(--tuto-bottom) + 6px); }
+#hud.tuto-on .hud-popup { top: max(21%, calc(var(--tuto-bottom) + 96px)); }
+#hud.tuto-on .hud-lights { top: max(20%, calc(var(--tuto-bottom) + 96px)); }
+#hud.tuto-on .pw-banners { top: max(var(--col), calc(var(--tuto-bottom) + 6px)); }
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-items { top: calc(var(--tuto-bottom) + 4px); }
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-popup,
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .hud-lights { top: max(calc(var(--st) + var(--low)), calc(var(--tuto-bottom) + 66px)); }
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .pw-banners { top: calc(var(--st) + 122px); }
+/* La fiche « 1re fois » partage le haut de l'écran avec le bandeau sur téléphone : dessous. */
+html.mk-mobile #hud.tuto-on:not(.split-h):not(.split-v) .pw-card { top: calc(var(--tuto-bottom) + 6px); }
 /* Entraînement (sans rivaux, tours illimités) : ni chrono, ni position, ni classement. */
 #hud.tuto-practice .hud-timer,
 #hud.tuto-practice .hud-pos,
@@ -75,7 +88,6 @@ html.mk-mobile #hud .tuto-icon { font-size: 24px; }
 html.mk-mobile #hud .tuto-title { font-size: 14px; }
 html.mk-mobile #hud .tuto-btn { min-height: 44px; }
 html.mk-mobile #hud .tuto-side { flex-direction: row; }
-html.mk-mobile #hud .tuto-banner { max-height: 84px; }
 html.mk-mobile #hud .tuto-bar { margin-top: 2px; }
 @media (max-height: 520px) {
   #hud .tuto-banner { font-size: 13px; }
