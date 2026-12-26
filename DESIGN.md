@@ -1487,6 +1487,8 @@ Palette : route `#5B5F66`, vibreurs `#E63946` / `#F1FAEE`, herbe `#7CB342`, ciel
 
 ### 7.2 Lyon — « Circuit des Deux Fleuves » (M3), ≈ 1 600 m
 
+**Crotte géante** (demande du PO, 2026-12-26) : 19,5 m de haut, posée sur le toit de l'immeuble peint au-dessus de l'entrée du tunnel, droit devant dès le départ. Décor seulement, sans effet sur la course ; éclairée en doré pendant la Fête des Lumières (`src/track/props/lyon/crotte.ts`).
+
 Tracé : place Bellecour (départ, autour de Louis XIV) → Opéra → **tunnel de la Croix-Rousse** → quais du Rhône → pont vers la Presqu'île → pont sur la Saône → Vieux Lyon → montée en lacets de Fourvière (basilique + tour métallique) → tremplin de descente → pont sur la Saône → Bellecour.
 
 | Élément | Détail |
