@@ -1789,6 +1789,10 @@ Circuit `stade` (sources et règles de droit : `docs/lieux-3.md` § 3). Stade, c
 - **Public** (`props/stade/fans.ts`) : ≈ 5 500 silhouettes instanciées, ola et écharpes calculées par la carte graphique ; moitié en mode Fluide, 45 % en qualité basse. Le dedans n'est pas dessiné depuis le parvis, ni l'inverse.
 - **Musique** : « Fanfare pour une pelouse volante », fa majeur, 144 BPM, cornet, trombone, tuba, chœur.
 
+### 7.13.1 Tout premier lancement
+
+Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et « Campagne » 100cc présélectionnés jusqu'à la fin de sa première course (course simple, un seul joueur), sans rien écrire. Ensuite, défaut 150cc comme avant. Tutoriel proposé une seule fois ; lancer une course vaut « Plus tard ». Code : `src/ui/firstRun.ts` ; essai : `?firstrun=1`.
+
 ### 7.14 (retiré) Crotte géante signature
 
 Retirée de tous les circuits à la demande du PO le 2026-12-26 : hors sujet. Ne pas la remettre.
