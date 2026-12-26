@@ -89,6 +89,7 @@ test.describe('Mode Bataille « Débat télévisé »', () => {
     await page.screenshot({ path: 'test-results/battle-results.png' });
 
     // Rejouer relance une bataille ; Menu revient aux menus (arène quittée)
+    await page.waitForTimeout(1100); // écran de fin : rien ne se valide tout de suite
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.battle !== null && window.__game!.battle.phase === 'main' && !window.__game!.battle.resultsOpen, null, { timeout: 8000 });
     await page.evaluate(() => window.__game!.game.toMenu());

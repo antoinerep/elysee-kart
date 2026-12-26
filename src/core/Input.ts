@@ -162,6 +162,14 @@ export class Input {
   private replayEdge = false;
   /** File d'actions de menu (vidée par le Game à chaque frame). */
   private readonly menuQueue: MenuAction[] = [];
+  private readonly quietQueue: number[] = [];
+  /** Repos (s) de la commande de la dernière action rendue (Infinity : elle ne conduit pas), cf. `core/endGuard.ts`. */
+  menuQuiet = Infinity;
+  /** Même mesure pour le dernier doigt posé ; `null` si le dernier pointeur est une souris. */
+  tapQuiet: number | null = null;
+  private touchUsedAt = -Infinity;
+  private readonly keyUsedAt = new Map<string, number>();
+  private readonly buttonUsedAt = new Map<number, number>();
   /** Navigation au stick, par index de manette. */
   private readonly prevNavX: number[] = [];
   private readonly prevNavY: number[] = [];
@@ -189,7 +197,10 @@ export class Input {
     // Réattribution (écran Commandes) : prise en compte immédiate, même en course.
     onKeysChange(() => this.refreshBindings());
     target.addEventListener('keydown', (e) => this.onKeyDown(e));
+    target.addEventListener('pointerdown', (e) => this.onPointer(e, true), { capture: true, passive: true });
+    for (const type of ['pointerup', 'pointercancel'] as const) target.addEventListener(type, (e) => this.onPointer(e, false), { capture: true, passive: true });
     target.addEventListener('keyup', (e) => {
+      if (this.keyUsedAt.has(e.code)) this.keyUsedAt.set(e.code, performance.now());
       const code = (e as KeyboardEvent).code;
       this.keys.delete(code);
       // macOS : les keyup des touches relâchées pendant que ⌘ était enfoncée ne viennent jamais.
@@ -351,9 +362,19 @@ export class Input {
     if (e.code === 'KeyN') this.minimapEdge = true;
     if (e.code === 'KeyF') this.photoEdge = true;
     if (e.code === 'KeyV') this.replayEdge = true;
+    const menu: MenuAction | undefined =
+      e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' ? 'confirm' : e.code === 'Escape' || e.code === 'Backspace' ? 'back' : undefined;
     if (e.code in KEY_DIR) this.pushMenu(KEY_DIR[e.code]);
-    else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') this.pushMenu('confirm');
-    else if (e.code === 'Escape' || e.code === 'Backspace') this.pushMenu('back');
+    else if (menu) {
+      // Espace, et toute touche attribuée à la conduite : on note depuis quand elle était au repos.
+      let quiet = Infinity;
+      if (e.code === 'Space' || this.boundNonLetter(e.code)) {
+        const now = performance.now();
+        quiet = (now - (this.keyUsedAt.get(e.code) ?? -Infinity)) / 1000;
+        this.keyUsedAt.set(e.code, now);
+      }
+      this.pushMenu(menu, quiet);
+    }
     for (let i = 0; i < this.playerCount; i++) {
       const s = this.slots[i];
       const b = s.keys;
@@ -369,24 +390,27 @@ export class Input {
     }
   }
 
-  private pushMenu(a: MenuAction): void {
-    if (this.menuQueue.length < 16) this.menuQueue.push(a);
+  private pushMenu(a: MenuAction, quiet = Infinity): void {
+    if (this.menuQueue.length >= 16) return;
+    this.menuQueue.push(a);
+    this.quietQueue.push(quiet);
   }
 
   /** Prochaine action de menu (ou null). */
   nextMenuAction(): MenuAction | null {
+    this.menuQuiet = this.quietQueue.shift() ?? Infinity;
     return this.menuQueue.shift() ?? null;
   }
 
   clearMenuActions(): void {
-    this.menuQueue.length = 0;
+    this.menuQueue.length = this.quietQueue.length = 0;
   }
 
   /** Vide tous les fronts « système » (changement d'écran). */
   clearEdges(): void {
     this.startEdge = this.pauseEdge = this.helpEdge = this.minimapEdge = this.photoEdge = this.replayEdge = false;
     for (const s of this.slots) s.resetEdge = false;
-    this.menuQueue.length = 0;
+    this.clearMenuActions();
   }
 
   consumeStart(): boolean {
@@ -627,15 +651,42 @@ export class Input {
     return !prev[i] && this.padPressed(pad, i);
   }
 
+  /** Nouvel appui : depuis combien de temps (s) ce bouton était au repos ; -1 sinon. */
+  private buttonQuiet(pad: Gamepad, prev: readonly boolean[], i: number): number {
+    const down = this.padPressed(pad, i);
+    if (down === !!prev[i]) return -1;
+    const key = pad.index * 32 + i;
+    const now = performance.now();
+    const quiet = (now - (this.buttonUsedAt.get(key) ?? -Infinity)) / 1000;
+    this.buttonUsedAt.set(key, now);
+    return down ? quiet : -1;
+  }
+
+  /** Doigt ou stylet posé (`down`) ou levé ; la souris ne conduit pas. */
+  private onPointer(e: PointerEvent, down: boolean): void {
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    if (!touch) {
+      if (down) this.tapQuiet = null;
+      return;
+    }
+    const now = performance.now();
+    if (down) this.tapQuiet = (now - this.touchUsedAt) / 1000;
+    this.touchUsedAt = now;
+  }
+
   /** Fronts système + navigation de menu d'une manette (`prev` = boutons du pas précédent, mis à jour par l'appelant). */
   private padMenu(pad: Gamepad, prev: boolean[], sx: number, sy: number): void {
     const ok = padButtonsOf(this.padIds[pad.index]).okIndex; // Nintendo : A est à droite
-    if (this.edge(pad, prev, ok) || this.edge(pad, prev, 9)) {
+    // A et B accélèrent et freinent : leur repos est mesuré. Start ne conduit pas.
+    const okQuiet = this.buttonQuiet(pad, prev, ok);
+    const start = this.edge(pad, prev, 9);
+    if (okQuiet >= 0 || start) {
       this.startEdge = true;
-      this.pushMenu('confirm');
+      this.pushMenu('confirm', start ? Infinity : okQuiet);
     }
-    if (this.edge(pad, prev, 9)) this.pauseEdge = true;
-    if (this.edge(pad, prev, 1 - ok)) this.pushMenu('back');
+    if (start) this.pauseEdge = true;
+    const backQuiet = this.buttonQuiet(pad, prev, 1 - ok);
+    if (backQuiet >= 0) this.pushMenu('back', backQuiet);
     if (this.edge(pad, prev, 12)) this.pushMenu('up');
     if (this.edge(pad, prev, 13)) this.pushMenu('down');
     if (this.edge(pad, prev, 14)) this.pushMenu('left');

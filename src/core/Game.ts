@@ -77,6 +77,7 @@ import { ECO_FPS, GraphicsQuality, wantsAntialias, FLUID_FACE_DIST, FLUID_FOG_MI
 import { applySkyLight } from '../render/atmosphere';
 import { GpuTimer } from '../render/GpuTimer';
 import { FPS_CAP_LABELS, FPS_CAP_ORDER, FrameLimiter, loadFpsCap, saveFpsCap, type FpsCap } from './FrameLimiter';
+import { EndGuard } from './endGuard';
 import { Activity, CALM_FPS, IDLE_FREEZE_S, WAKE_PAUSE_S, effectiveFps, planFrame, type FramePlan, type LoopState, drawEvery, HOST_FPS, LOBBY_REST_S } from './framePlan';
 import { reportChoice, setReportChoice } from '../net/reports/choice';
 import { GraphicsSettings } from '../ui/GraphicsSettings';
@@ -584,6 +585,7 @@ export class Game {
     };
     // Replay et photo : course solo. En ligne : pas de « Recommencer », « Quitter la course » ramène au salon.
     this.hud.pauseAvailable = (c) => (c === 'review' ? this.canReplay() : c === 'photo' ? this.canPhoto() : c === 'restart' ? !this.net : true);
+    window.addEventListener('click', this.guardTap, true);
     this.hud.onResultsChoice = (c) =>
       this.net ? (c === 'replay' && this.net.role === 'host' && this.onNetRelaunch ? this.onNetRelaunch() : this.onNetLeave?.()) : this.gp.racing ? this.gp.onResultsChoice(c) : c === 'replay' ? this.restartRace() : c === 'next' ? this.nextRace() : this.leaveResults(c);
     // Replay / photo (src/replay) : boutons « Revoir » / « Mode photo » de la pause, « Revoir l'arrivée » du tableau final.
@@ -2197,6 +2199,25 @@ export class Game {
     this.hud.toast(this.input.players > 1 ? t('game.padOnP', { who: playerTag(player), name }) : t('game.padOn', { name }));
   }
 
+  /** Écran de fin affiché (0 = aucun) : la conduite ne le valide pas (`endGuard`). */
+  private endScreen(): number {
+    if (this.gp.podiumUi.open) return 4;
+    if (this.gp.scrutin.open) return 3;
+    if (this.mode !== 'race') return 0;
+    return this.battle?.resultsOpen ? 2 : this.hud.resultsOpen ? 1 : 0;
+  }
+  private readonly endGuard = new EndGuard(() => this.endScreen());
+
+  /** Clic né d'un doigt sur un écran de fin trop tôt : arrêté avant le bouton (clavier et manette : `handleMenuActions`). */
+  private guardTap = (e: MouseEvent): void => {
+    const quiet = this.input.tapQuiet;
+    // `detail` 0 : clic déclenché par le code (validation au clavier ou à la manette, déjà filtrée).
+    if (quiet === null || e.detail === 0 || !(e.target as Element | null)?.closest?.('.overlay.results, .gp-scrutin, .gp-podium')) return;
+    if (this.endGuard.allows(quiet)) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  };
+
   /** Manette débranchée : pause si le joueur conduisait avec ; en ligne, un message seulement (personne d'autre n'attend). */
   private padLost(player: number, inHand: boolean): void {
     const text = this.input.players > 1 ? t('game.padOffP', { who: playerTag(player) }) : t('game.padOff');
@@ -2404,6 +2425,7 @@ export class Game {
         this.gate.nav(a);
         continue;
       }
+      if ((a === 'confirm' || a === 'back') && !this.endGuard.allows(this.input.menuQuiet)) continue;
       if (this.modalOpen()) continue; // panneau externe (ex. retour des joueurs) : il gère ses propres touches
       if (this.backup?.open) {
         this.sfx(menuSound(a));
@@ -2611,7 +2633,10 @@ export class Game {
       this.askPause(!this.paused);
       input.clearMenuActions(); // le même appui (Start / Échap) ne doit pas aussi valider le menu pause
     }
+    this.endGuard.sync();
     this.handleMenuActions();
+    // Téléphone en portrait : l'image est masquée, la course attend (en ligne elle continue : les autres roulent).
+    if (!this.net && !this.paused && this.obscured?.() && this.canPause()) this.setPaused(true);
     if (this.mode === 'menu') this.hud.updateToast(dt);
     // Replay : V pendant l'invite « revoir » ou sur le tableau final (R ou Back aussi, une fois arrivé : en course, ils replacent le kart) ; F : mode photo.
     this.replay.overlay.update(dt);
