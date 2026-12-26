@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 
 const IDS = [
-  'test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'marseille', 'bruxelles', 'londres', 'venise', 'repas', 'chambre', 'caventou', 'stadtpark', 'musee', 'stade', 'marches',
+  'test', 'lyon', 'hambourg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'marseille', 'bruxelles', 'londres', 'venise', 'repas', 'chambre', 'caventou', 'stadtpark', 'musee', 'stade', 'saintquentin', 'marches',
   'lyon:night', 'hambourg:rain', 'hambourg:hafenfest', 'paris:strike', 'lille:braderie', 'monistrol:conscrits', 'monistrol:burle', 'stade:concert', 'musee:vernissage', 'venise:carnaval', 'chambre:noel', 'londres:couronnement', 'caventou:ecole', 'marseille:sardine', 'bruxelles:fleurs', 'repas:mirror', 'caventou:mirror', 'stadtpark:mirror', 'stadtpark:oldtimer', 'rome:antique', 'repas:dessert', 'berlin:nuit89', 'marches:tempete',
 ];
 

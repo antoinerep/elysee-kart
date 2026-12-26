@@ -22,7 +22,7 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(ROOT, 'docs', 'audio');
 const SECONDS = Number(process.argv[2]) || 20;
-const ALL = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'finalLap', 'jingles'];
+const ALL = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'saintquentin', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'finalLap', 'jingles'];
 const WANT = process.argv.slice(3).length ? process.argv.slice(3) : ALL;
 const SR = 44100;
 

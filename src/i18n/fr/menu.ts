@@ -220,6 +220,8 @@ export default {
   'track.stade': 'Le Grand Stade',
   'city.stadtpark': 'Hambourg Parc Planétarium',
   'track.stadtpark': 'Stadtpark',
+  'city.saintquentin': 'Saint-Quentin',
+  'track.saintquentin': 'Le Tour de la basilique',
   'city.marches': 'Le Sommet',
   'track.marches': 'Les Marches du pouvoir',
   'marches.lift': 'Ascenseur en panne',

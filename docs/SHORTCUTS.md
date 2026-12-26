@@ -41,6 +41,7 @@ fourchette de 0,8 à 2 s.
 | Bruxelles | Galeries royales Saint-Hubert | 197 m | 126 m | 1,37 s | — | 1,37 s | miroir 1,37 |
 | Londres | Mews Shortcut | 181 m | 125 m | 1,51 s | — | 1,51 s | miroir 1,51 |
 | Venise | Calle stretta | 199 m | 134 m | 1,36 s | — | 1,36 s | miroir 1,36 |
+| Saint-Quentin | Allée du parking | 117 m | 97 m | 1,40 s | — | 1,40 s | miroir 1,40 |
 
 Aucun raccourci ne dépasse 2 s sans drift, sauf Marseille (2,40 s, choix expliqué ci-dessous). Lille a d'abord été essayé avec 2 pads (u = 28 m et 92 m), ce qui donnait
 1,78 s : trop près du plafond, donc on n'en a gardé qu'un.

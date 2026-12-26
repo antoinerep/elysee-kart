@@ -39,6 +39,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'stadtpark', name: 'Stadtpark', city: 'Hambourg Parc Planétarium', country: 'DE', milestone: 'M7', variants: ['oldtimer'] },
   { id: 'musee', name: 'Nuit au Lou-vroum', city: 'Musée endormi', country: 'FR', milestone: 'M7', variants: ['vernissage'] },
   { id: 'stade', name: 'Le Grand Stade', city: 'Soir de match', country: 'FR', milestone: 'M7', variants: ['concert'] },
+  { id: 'saintquentin', name: 'Le Tour de la basilique', city: 'Saint-Quentin', country: 'FR', milestone: 'M7' },
   { id: 'marches', name: 'Les Marches du pouvoir', city: 'Le Sommet', country: 'FR', milestone: 'M7', veryHard: true, fall: true, raceOnly: true, variants: ['tempete'] },
 ];
 

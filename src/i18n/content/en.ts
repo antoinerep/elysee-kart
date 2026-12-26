@@ -274,6 +274,10 @@ export const content: Content = {
       city: 'at the Grand Stade concert',
       zones: ['outside the stadium', 'in the backstage tunnel', 'on the pitch', 'by the wall of speakers', 'on the ramp under the stage', 'under the stage', 'on the climb through the stands', 'on the upper walkway', 'above the pitch', 'along the glowing catwalk', 'in the backing singers’ tunnel', 'on the forecourt', 'by the earplug stand', 'in the queue for the loos'],
     },
+    saintquentin: {
+      city: 'in Saint-Quentin',
+      zones: ['outside the yellow house', 'on Rue Mulot', 'at the roundabout', 'on Boulevard Roosevelt', 'under the park’s plane trees', 'around the bandstand', 'on Rue du Moulin', 'on Rue des Jacobins', 'beneath the spire', 'behind the basilica', 'by the white tower', 'on Rue Raspail', 'on the long run to the finish', 'on the starting street'],
+    },
     caventou: {
       city: 'in South Lille',
       zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Le Fort', 'on Rue Abélard', 'on Rue Michel-Ange', 'on Rue Berthelot', 'in the tower block car park', 'under the tower block', 'outside the school', 'on Rue d’Arsonval', 'on Rue Louis Spriet', 'on the old railway line', 'by the housing estate', 'on Rue Abélard', 'on Rue Caventou'],
@@ -291,6 +295,7 @@ export const content: Content = {
     "Chemin de l'épingle": 'Hairpin Lane',
     'Douves de la Citadelle': 'Citadel Moat',
     'Galerie de la Madeleine': 'Madeleine Arcade',
+    'Allée du parking': 'Car Park Alley',
     'Lit du ruisseau': 'Stream Bed',
     'Abkürzung': 'Speicherstadt Shortcut',
     'Escaliers du Panier': 'Panier Steps',

@@ -199,9 +199,9 @@ describe('StepSequencer — horloge factice', () => {
 
 describe('Bande-son composée (partitions)', () => {
   const ids = Object.keys(THEMES) as ScoreId[];
-  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage'];
+  const RACE: ScoreId[] = ['campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'saintquentin', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage'];
 
-  it('17 thèmes de course (essai + 7 villes + banquet + chambre + musée + stade + 5 fêtes) + 5 jingles, couleur locale', () => {
+  it('18 thèmes de course (essai + 8 villes + banquet + chambre + musée + stade + 5 fêtes) + 5 jingles, couleur locale', () => {
     expect(ids.sort()).toEqual([...RACE].sort());
     expect((Object.keys(JINGLES) as JingleId[]).sort()).toEqual(['finish', 'immunite', 'podium', 'start', 'victory']);
     expect(THEMES.paris.instruments.lead).toBe('accordion');
@@ -328,6 +328,8 @@ describe('Bande-son composée (partitions)', () => {
   it('thème associé au circuit', () => {
     expect(themeForTrack('Hafen Grand Prix')).toBe('hamburg');
     expect(themeForTrack('monistrol')).toBe('monistrol');
+    expect(themeForTrack('saintquentin')).toBe('saintquentin');
+    expect(themeForTrack('Saint-Quentin — Le Tour de la basilique')).toBe('saintquentin');
     expect(themeForTrack('Sentiers du Bilhard')).toBe('monistrol');
     expect(themeForTrack('Grand Prix de l’Étoile')).toBe('paris');
     expect(themeForTrack('Circuito dei Sette Colli')).toBe('rome');

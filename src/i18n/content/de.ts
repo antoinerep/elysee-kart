@@ -276,6 +276,10 @@ export const content: Content = {
       city: 'beim Konzert im Grand Stade',
       zones: ['vor dem Stadion', 'im Backstage-Tunnel', 'auf dem Rasen', 'vor der Lautsprecherwand', 'auf der Rampe unter der Bühne', 'unter der Bühne', 'beim Aufstieg durch die Tribünen', 'auf dem oberen Umgang', 'über dem Rasen', 'entlang des Leuchtstegs', 'im Tunnel der Chorsänger', 'auf dem Vorplatz', 'am Ohrstöpsel-Stand', 'in der Toilettenschlange'],
     },
+    saintquentin: {
+      city: 'in Saint-Quentin',
+      zones: ['vor dem gelben Haus', 'in der Rue Mulot', 'am Kreisverkehr', 'auf dem Boulevard Roosevelt', 'unter den Platanen im Park', 'rund um den Musikpavillon', 'in der Rue du Moulin', 'in der Rue des Jacobins', 'unter dem Spitzturm', 'hinter der Basilika', 'am weißen Turm', 'in der Rue Raspail', 'auf der langen Zielgeraden', 'in der Startstraße'],
+    },
     caventou: {
       city: 'in Lille-Süd',
       zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Le Fort', 'in der Rue Abélard', 'in der Rue Michel-Ange', 'in der Rue Berthelot', 'auf dem Parkplatz am Wohnblock', 'unter dem Wohnblock', 'vor der Schule', 'in der Rue d’Arsonval', 'in der Rue Louis Spriet', 'auf der alten Bahnstrecke', 'vor der Wohnanlage', 'in der Rue Abélard', 'in der Rue Caventou'],
@@ -293,6 +297,7 @@ export const content: Content = {
     "Chemin de l'épingle": 'Haarnadelweg',
     'Douves de la Citadelle': 'Graben der Zitadelle',
     'Galerie de la Madeleine': 'Madeleine-Passage',
+    'Allée du parking': 'Parkplatzgasse',
     'Lit du ruisseau': 'Bachbett',
     'Escaliers du Panier': 'Panier-Treppen',
     'Galeries royales Saint-Hubert': 'Galeries Saint-Hubert',

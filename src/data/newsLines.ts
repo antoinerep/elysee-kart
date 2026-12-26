@@ -611,6 +611,25 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.8, 'dans la file des toilettes'],
     ],
   },
+  saintquentin: {
+    city: 'à Saint-Quentin',
+    zones: [
+      [0, 'devant la maison jaune'],
+      [0.012, 'rue Mulot'],
+      [0.1, 'au rond-point'],
+      [0.138, 'boulevard Roosevelt'],
+      [0.223, 'sous les platanes du parc'],
+      [0.308, 'autour du kiosque à musique'],
+      [0.344, 'rue du Moulin'],
+      [0.41, 'rue des Jacobins'],
+      [0.48, 'au pied de la flèche'],
+      [0.556, 'derrière la basilique'],
+      [0.629, 'devant la tour blanche'],
+      [0.708, 'rue Raspail'],
+      [0.801, 'dans la longue descente vers l’arrivée'],
+      [0.926, 'dans la rue du départ'],
+    ],
+  },
   caventou: {
     city: 'à Lille-Sud',
     zones: [
@@ -673,6 +692,7 @@ export function newsTrackKey(trackName: string): string {
   const n = trackName.toLowerCase();
   if (n.includes('lou-vroum')) return 'musee';
   if (n.includes('grand stade')) return 'stade';
+  if (n.includes('saint-quentin')) return 'saintquentin';
   if (n.includes('stadtpark')) return 'stadtpark';
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';
   if (n.includes('monistrol') || n.includes('bilhard')) return 'monistrol';
