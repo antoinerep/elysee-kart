@@ -1813,6 +1813,8 @@ Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et 
 
 **Circuit à l'ouverture et textes (2026-12-26).** Le choix du circuit ne s'ouvre jamais sur un circuit grisé (Conjugaison, Relais), même pour un nouveau joueur (`ui/trackFit.ts`). Élision devant un nom inséré (`i18n/elision.ts`) : d'/qu' devant voyelle et h muet ; Hollande, Hamon, Hue et tout h inconnu gardent « de ».
 
+**Écrans de fin et portrait (2026-12-26).** Écrans de fin (classement, Bataille, scrutin, podium) : aucune validation avant `END_CONFIRM_DELAY` = 1 s ; Espace, A/B de la manette et le toucher exigent en plus `END_DRIVE_QUIET` = 0,8 s de repos, car ils servent aussi à conduire (`core/endGuard.ts`). Téléphone en portrait : hors ligne, la course se met en pause (menu habituel) ; en ligne, elle continue.
+
 ### 7.13.3 Écran des circuits
 
 - Une image prise dans le jeu par circuit, son tracé, ses records s'il y en a, et sa difficulté (`level` dans `src/track/cityMeta.ts`) : facile (18 m de large, aucun virage serré), moyen, difficile (moins de 13 m), très difficile (Les Marches du pouvoir).
