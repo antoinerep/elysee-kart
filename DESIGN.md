@@ -1811,6 +1811,8 @@ Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et 
 
 **Tutoriel (2026-12-26).** Gaz automatique (tactile ou « Commandes ») : l'étape 1 dit que le kart avance tout seul et se valide après `DRIVE_AUTO_TIME` = 5 s en roulant. Drift automatique : la charge est validée à l'orange (`DRIFT_ORANGE` = 2), car l'aide relâche à ce niveau. Le haut de l'écran de course (objet, sens inverse, messages, feux, fiche mobile) se place sous le bandeau du tutoriel, jamais tronqué. Le bilan change de ton selon les étapes réussies : moins d'un quart, moins des deux tiers, au-delà.
 
+**Circuit à l'ouverture et textes (2026-12-26).** Le choix du circuit ne s'ouvre jamais sur un circuit grisé (Conjugaison, Relais), même pour un nouveau joueur (`ui/trackFit.ts`). Élision devant un nom inséré (`i18n/elision.ts`) : d'/qu' devant voyelle et h muet ; Hollande, Hamon, Hue et tout h inconnu gardent « de ».
+
 ### 7.13.3 Écran des circuits
 
 - Une image prise dans le jeu par circuit, son tracé, ses records s'il y en a, et sa difficulté (`level` dans `src/track/cityMeta.ts`) : facile (18 m de large, aucun virage serré), moyen, difficile (moins de 13 m), très difficile (Les Marches du pouvoir).
