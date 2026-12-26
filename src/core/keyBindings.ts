@@ -833,6 +833,7 @@ export function splitControlsHtml(player: 0 | 1): string {
   const gas = config.autoGas[player] ? ` <small>${t('help.autoGas')}</small>` : '';
   return `<table class="split-keys">
 <tr><td>${t('help.steerAll')}</td><td>${dirsHtml(b)}${gas}</td></tr>
+<tr><td>${t('help.startBoost')}</td><td>${t('help.startBoostHow')}</td></tr>
 <tr><td>${t('key.drift')}</td><td>${kbdList(b.drift)}</td></tr>
 <tr><td>${t('help.flight')}</td><td>${t('help.flightHow', { drift: kbdList(b.drift, 1), down: kbdList(b.down, 1) })}</td></tr>
 <tr><td>${t('key.item')}</td><td>${kbdList(b.item)}</td></tr>
@@ -851,6 +852,7 @@ export function soloControlsHtml(): string {
 <table>
 <tr><td>${t('key.up')}</td><td>${kbdList(b.up)}${gas} · ${t('help.padKeys', { k: `${p.r2} / ${p.bottom}` })}</td></tr>
 <tr><td>${t('key.down')}</td><td>${kbdList(b.down)} · ${p.l2} / ${p.right}</td></tr>
+<tr><td>${t('help.startBoost')}</td><td>${t('help.startBoostHow')}</td></tr>
 <tr><td>${t('help.turn')}</td><td>${kbdList(b.left)} · ${kbdList(b.right)} · ${t('help.leftStick')}</td></tr>
 <tr><td>${t('help.jumpDrift')}</td><td>${t('help.holdDrift', { k: kbdList(b.drift) })} · ${p.r1} / ${p.l1}</td></tr>
 <tr><td>${t('help.trick')}</td><td>${t('help.trickHow', { k: kbdList(b.drift, 1), pad: `${p.r1}/${p.l1}` })}</td></tr>

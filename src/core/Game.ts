@@ -2600,6 +2600,8 @@ export class Game {
     const virtual2 = duo || crew ? this.virtualInput2 : null;
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
+    // Au téléphone en accélération automatique, la pédale est cachée : pas de départ turbo possible.
+    this.hud.canPressGas = !(input.touch.active && input.touch.autoGas);
     const polled2 = duo || crew ? input.getInput(1) : null;
     if (pausePressed && this.canPause()) {
       this.askPause(!this.paused);

@@ -90,6 +90,7 @@ import {
   SLIPSTREAM_TRACK_SLACK,
   NET_PAUSE_INPUT_QUEUE,
 } from '../physics/tuning';
+import { judgeStart } from '../core/startBoost';
 import { getHazards } from '../items/hazards';
 import { COUP_EDGE_MARGIN, COUP_PROTECT_TIME, ETOILE_TIME, FUSEE_TIME, REMOTE_BARRIER_TAIL, SIG_DOUANE_LIFE } from '../items/itemTuning';
 import {
@@ -1276,6 +1277,7 @@ export class ClientRaceDriver implements NetRaceDriver {
     this.race.ctx.phase = 'racing';
     if (!this.aligned) return;
     for (let s = 0; s < this.localCount; s++) {
+      this.race.startOutcomes[s] = judgeStart(this.throttleDown[s], this.pressT[s]); // message du HUD
       if (!this.throttleDown[s] || !this.predicted[s]) continue;
       if (this.pressT[s] >= START_BOOST_WINDOW_MIN && this.pressT[s] <= START_BOOST_WINDOW_MAX) this.race.karts[s].applyBoost(START_BOOST_DURATION, START_BOOST_MULT);
       else if (this.pressT[s] < START_STALL_BEFORE) this.race.karts[s].applyStall(START_STALL_TIME);

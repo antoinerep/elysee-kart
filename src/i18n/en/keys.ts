@@ -61,6 +61,8 @@ export default {
   'help.pad1': '1st gamepad (if 2 are connected)',
   'help.pad2': '2nd gamepad, or the only one connected',
   'help.padKeys': 'gamepad {k}',
+  'help.startBoost': 'Turbo start',
+  'help.startBoostHow': 'accelerate just before green and keep holding',
   'help.turn': 'Steer',
   'help.leftStick': 'left stick',
   'help.jumpDrift': 'Jump / Drift',

@@ -632,6 +632,7 @@ export class TouchControls {
     }
     const t = this.host.input.touch;
     t.active = show;
+    t.autoGas = this.prefs.autoAccel;
     if (!show) {
       t.steer = t.throttle = t.brake = 0;
       this.steerOut = 0;

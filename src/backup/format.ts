@@ -82,6 +82,7 @@ export const EXCLUDED_KEYS: readonly string[] = [
   'elysee-kart.shortcuts',
   'elysee-kart.seenPowers',
   'elysee-kart.glideHint',
+  'elysee-kart.startBoost',
   'elysee-kart.tutorial.v1',
   'elysee-kart.a2hs-dismissed',
   'elysee-kart.silent-tip',
