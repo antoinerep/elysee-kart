@@ -1793,6 +1793,13 @@ Circuit `stade` (sources et règles de droit : `docs/lieux-3.md` § 3). Stade, c
 
 Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et « Campagne » 100cc présélectionnés jusqu'à la fin de sa première course (course simple, un seul joueur), sans rien écrire. Ensuite, défaut 150cc comme avant. Tutoriel proposé une seule fois ; lancer une course vaut « Plus tard ». Code : `src/ui/firstRun.ts` ; essai : `?firstrun=1`.
 
+### 7.13.2 Écran de course allégé
+
+- Un seul message central à la fois (`src/ui/messagePriority.ts`) : vital (GO, dernier tour, touché, arrivée) > important (tour, bouclier, objet refusé, chute) > normal (figures, pouvoirs) > anecdote (« BOOST ! », mini-turbo). Un message moins important est abandonné, jamais mis en attente ; à égalité, le plus récent gagne.
+- Ligne du joueur en jaune plein, flèche et contour blanc (`src/ui/raceFocus.css`).
+- Record : enregistré comme avant ; fêté seulement si un temps existant est battu ou si le joueur est sur le podium, sinon « premier temps enregistré » (`src/records/recordParty.ts`).
+- « Circuit suivant » au tableau final, course simple hors ligne à 1 ou 2 joueurs : ordre du menu, sans le circuit d'essai ni Les Marches du pouvoir (`src/core/nextTrack.ts`).
+
 ### 7.14 (retiré) Crotte géante signature
 
 Retirée de tous les circuits à la demande du PO le 2026-12-26 : hors sujet. Ne pas la remettre.
