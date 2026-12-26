@@ -57,7 +57,10 @@ const problems = (page: Page, lang: Lang): Promise<string[]> =>
       const r = e.getBoundingClientRect();
       if (!own || !r.width || !r.height || e.closest('.news-track')) continue;
       const cs = getComputedStyle(e);
-      if (cs.textOverflow !== 'ellipsis' && !e.closest('.cd-head') && (r.left < -1 || r.right > innerWidth + 1)) out.push(`hors écran : ${own}`);
+      // Circuits sur téléphone : une rangée qui défile au doigt, le reste de la liste est hors champ exprès.
+      const list = e.closest<HTMLElement>('.track-list');
+      const scrolls = !!list && list.scrollWidth > list.clientWidth && /auto|scroll/.test(getComputedStyle(list).overflowX);
+      if (!scrolls && cs.textOverflow !== 'ellipsis' && !e.closest('.cd-head') && (r.left < -1 || r.right > innerWidth + 1)) out.push(`hors écran : ${own}`);
       if (e.tagName === 'BUTTON' && e.scrollHeight > e.clientHeight + 3) out.push(`coupé : ${own}`);
       const box = e.closest('.tuto-banner, .pw-card')?.getBoundingClientRect();
       if (box && (r.top < box.top || r.bottom > box.bottom + 1)) out.push(`dépasse : ${own}`);

@@ -988,10 +988,12 @@ Les humains restent toujours à ×1. Plus le niveau est élevé, moins la vmax d
 
 | Niveau | `vmaxUp` | `vmaxDown` | `paceDrop` | `cornerDrop` | `front` | `back` | `rabbitFar` | `pressCap` |
 |---|---|---|---|---|---|---|---|---|
-| 50cc | 0,04 | 0,08 | 0,05 | 0,08 | 3 s | 5 s | 2 s | −1 s |
+| 50cc | 0,04 | 0,08 | **0,18** | **0,18** | 3 s | 5 s | 2 s | −1 s |
 | 100cc | 0,04 | 0,08 | 0,05 | 0,08 | 3 s | 4,5 s | 2 s | −0,6 s |
 | 150cc | 0,03 | 0,08 | 0,05 | 0,08 | 5 s | 4 s | 2,5 s | libre (`null`) |
 | Élysée | 0,02 | 0,08 | 0,05 | 0,08 | 7 s | 4 s | 2,5 s | libre (`null`) |
+
+**Détente (50cc), 2026-12-26.** Trois bots au plus visent l'avant du premier humain (0,1 à 0,3 s) ; les autres visent 1 s derrière le dernier. Un bot qui attend lève le pied (jusqu'à 18 points de vmax), n'entame pas de drift et garde son boost Coalition, y compris près de l'arrivée (`BOT_PACK_50CC_LEAD`). Objectif : un débutant sans drift finit vers la 4e place et gagne parfois ; un bon joueur gagne toujours. Mesuré sur un débutant simulé, 1 tour : Rond-point 2,9, Lyon 2,8, Berlin 3,2, Caventou 6,2 (avant : 6,5 à 7,7, jamais de victoire). Autres niveaux inchangés. Détail : `docs/BOTS-PACK.md`.
 
 - `vmaxUp` / `vmaxDown` : modulation de vmax à effort +1 / −1.
 - `paceDrop` : baisse du rythme (fraction de vmax) à effort −1. `cornerDrop` : réduction de la marge de lacet en virage (`turnSafety`) à effort −1.

@@ -94,9 +94,18 @@ async function playToEnd(page: Page): Promise<void> {
 const problems = (page: Page, sels: string): Promise<string[]> =>
   page.evaluate((s) => {
     const out: string[] = [];
+    // Circuits sur téléphone : une rangée qui défile au doigt, seule la partie visible d'une carte compte.
+    const shown = (e: HTMLElement): { left: number; right: number; top: number; bottom: number } => {
+      const b = e.getBoundingClientRect();
+      const list = e.closest<HTMLElement>('.track-list');
+      if (!list || list.scrollWidth <= list.clientWidth || !/auto|scroll/.test(getComputedStyle(list).overflowX)) return b;
+      const x = list.getBoundingClientRect().left;
+      return { left: Math.max(b.left, x), right: Math.min(b.right, x + list.clientWidth), top: b.top, bottom: b.bottom };
+    };
     const r = [...document.querySelectorAll<HTMLElement>(s)]
       .filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0 && (e.textContent || !/popup/.test(e.className)))
-      .map((e) => ({ n: `${e.className} « ${(e.textContent ?? '').trim().slice(0, 24)} »`, e, b: e.getBoundingClientRect() }));
+      .map((e) => ({ n: `${e.className} « ${(e.textContent ?? '').trim().slice(0, 24)} »`, e, b: shown(e) }))
+      .filter((x) => x.b.right > x.b.left);
     r.forEach((x, i) => {
       if (x.b.left < -1 || x.b.top < -1 || x.b.right > innerWidth + 1 || x.b.bottom > innerHeight + 1) out.push(`hors écran : ${x.n}`);
       if (/^(BUTTON|TD)$/.test(x.e.tagName) && x.e.scrollWidth > x.e.clientWidth + 1) out.push(`texte coupé : ${x.n}`);
