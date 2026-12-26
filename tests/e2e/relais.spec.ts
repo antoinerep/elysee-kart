@@ -215,7 +215,7 @@ test('seul, au clavier et à la manette : choix, témoin, 4 tours, tableau, « N
   await expect(page.getByTestId('relais-next')).toBeHidden();
   await page.evaluate(() => window.__game!.race.finalize());
   await expect(page.locator('.results-box h1')).toHaveText('Classement');
-  await expect(page.locator('.results .menu-btn:not(.hidden)')).toHaveText(['Rejouer', /Revoir/, 'Menu']);
+  await expect(page.locator('.results .menu-btn:not(.hidden)')).toHaveText(['Rejouer', /Revoir/, 'Circuit suivant', 'Menu']);
   expect(errors).toEqual([]);
 });
 
