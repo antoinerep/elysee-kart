@@ -1812,6 +1812,7 @@ Joueur sans difficulté enregistrée, record, statistique ni fantôme : Lyon et 
 - Une image prise dans le jeu par circuit, son tracé, ses records s'il y en a, et sa difficulté (`level` dans `src/track/cityMeta.ts`) : facile (18 m de large, aucun virage serré), moyen, difficile (moins de 13 m), très difficile (Les Marches du pouvoir).
 - « Lancer la course » reste visible sans défiler dès 1024×640.
 - Un circuit change ? Relancer `node scripts/vignettes.mjs` (images et tracés).
+- **Téléphone** (hauteur ≤ 500 px, 2026-12-26) : une seule rangée de vignettes qui défile au doigt, la dernière visible coupée au bord ; nom d'au moins 14 px, difficulté en barres et mot, réglages et départ d'au moins 44 px ; tracé du circuit choisi à droite (masqué à 600 px de large et moins). Un glissement ne change pas la sélection ; la liste défile jusqu'au circuit choisi, à l'ouverture comme à la manette ou au clavier.
 
 ### 7.14 (retiré) Crotte géante signature
 
