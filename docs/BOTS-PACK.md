@@ -44,7 +44,7 @@ Le bot ne freine jamais, ne s'arrête jamais et n'est jamais téléporté. La mo
 
 | Niveau | vmaxUp | vmaxDown | paceDrop | cornerDrop | front | back | rabbitFar | pressCap |
 |---|---|---|---|---|---|---|---|---|
-| 50cc | 0,04 | 0,08 | 0,05 | 0,08 | 3 s | 5 s | 2 s | −1 s |
+| 50cc | 0,04 | 0,08 | **0,18** | **0,18** | 3 s | 5 s | 2 s | −1 s |
 | 100cc | 0,04 | 0,08 | 0,05 | 0,08 | 3 s | 4,5 s | 2 s | −0,6 s |
 | 150cc | 0,03 | 0,08 | 0,05 | 0,08 | 5 s | 4 s | 2,5 s | libre |
 | Élysée | 0,02 | 0,08 | 0,05 | 0,08 | 7 s | 4 s | 2,5 s | libre |
@@ -66,6 +66,33 @@ Constantes communes :
 | `BOT_PACK_FINAL_TIGHT` | 3 s |
 | `BOT_PACK_DRIFT_STEP` | 0,5 |
 | `BOT_PACK_LINE_GAIN` | 0,25 |
+
+## Détente (50cc) : le peloton autour du débutant
+
+Demande : un débutant qui ne drifte pas et fait quelques erreurs finit vers la 4e place et gagne parfois. Avant, il finissait 7e ou 8e : les mini-turbos des bots annulaient leur lever de pied, et la fin de course « naturelle » les laissait repasser.
+
+Réglages (`BOT_PACK_50CC_LEAD`, `src/physics/tuning.ts` ; `lead: null` aux autres niveaux, donc rien n'y change) :
+
+| Constante | Valeur | Effet |
+|---|---|---|
+| `leaders` | 3 | bots admis devant les humains |
+| `leadGap` | 0,1 s | le k-ième bot garde au plus (3 − k + 1) × 0,1 s d'avance sur le premier humain, à l'hystérésis près |
+| `tailGap` | 1 s | les autres bots visent au moins 1 s derrière le dernier humain |
+| `calm` | 0,3 | lever de pied au-delà duquel un bot n'entame plus de drift et garde son boost Coalition |
+| `paceDrop`, `cornerDrop` | 0,18 | lever de pied maximal en ligne droite et en virage |
+
+Près d'un humain, dans le dernier tiers du dernier tour, le bot peut encore lever le pied, mais plus attaquer.
+
+Mesures (débutant simulé de `tests/unit/helpers/beginnerSim.ts`, objets actifs, 24 courses par case en 1 tour, 10 en 3 tours, mêmes graines avant et après ; place moyenne, puis victoires) :
+
+| Circuit | 1 tour avant | 1 tour après | 3 tours avant | 3 tours après |
+|---|---|---|---|---|
+| Rond-point | 6,8 / 0 % | 2,9 / 29 % | 6,3 / 0 % | 2,6 / 60 % |
+| Lyon | 7,7 / 0 % | 2,8 / 17 % | 8,0 / 0 % | 2,7 / 20 % |
+| Berlin | 6,5 / 0 % | 3,2 / 21 % | 6,8 / 0 % | 4,6 / 10 % |
+| Caventou (difficile) | 6,9 / 0 % | 6,2 / 4 % | 7,3 / 0 % | 5,7 / 10 % |
+
+`leadGap` = 0,3 s est plus sévère : 3,0 / 3,7 / 4,2 / 5,9 en 1 tour, 4 % de victoires. Un bon joueur (drift, sans erreur) gagne toujours, avec 1,4 à 3 s d'avance en 2 tours sur trois circuits, comme avant. Une grosse erreur (chute, demi-tour) ne se rattrape pas : les bots ne s'arrêtent pas.
 
 ## Mesures (simulation headless)
 
