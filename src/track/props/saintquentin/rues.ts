@@ -49,6 +49,7 @@ export const CROSS_STREETS: readonly SideStreet[] = [
   s(false, true, [-147.2, 190.5], [-87, 153.1], [-28.2, 113.2]),
   s(false, true, [66.4, -15.9], [17.8, -113.4]),
   s(false, true, [-236.7, 52.3], [-128.1, -40.3]),
+  s(true, false, [23.8, -137.4], [15, -178]), // impasse, au bout du long immeuble clair
 ];
 
 export const BACK_STREETS: readonly SideStreet[] = [

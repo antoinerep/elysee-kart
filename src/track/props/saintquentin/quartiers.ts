@@ -105,22 +105,50 @@ function grillages(f: Face): void {
   }
 }
 
-/** Immeuble long des années 1960 : fenêtres en bandes, rez-de-chaussée de brique. */
+/** Immeuble long des années 1960 : béton clair, trois niveaux de fenêtres en bandes, au fond de sa cour. */
 function annees60(f: Face): void {
-  const [w, d, H] = [30, 8, 12.6];
-  f.rect(0, w, 0, 3.4, 0, 0x9c4334, 'brick');
-  f.rect(0, w, 3.4, H, 0, 0xdadad4);
+  const [w, d, H] = [28, 7, 11.4];
+  f.rect(0, w, 0, H, 0, 0xdadad4);
   for (const [u, s] of [[0, -1], [w, 1]] as const) f.side(u, s).rect(0, d, 0, H, 0, 0xc4c4bd);
   f.mass.poly([f.p(0, H), f.p(w, H), f.p(w, H, -d), f.p(0, H, -d)], PAL.darkGrey, UP);
   f.block(-0.1, w + 0.1, H - 0.4, H, 0, 0.35, 0xf0f0ea);
   for (let k = 0; k < 3; k++) {
-    const y = 4.3 + k * 2.9;
+    const y = 2.2 + k * 3;
     f.rect(0.4, w - 0.4, y, y + 1.6, 0.04, 0x3f4d5b);
     for (let u = 0.4; u <= w - 0.4; u += 1.46) f.rect(u - 0.09, u + 0.09, y - 0.1, y + 1.7, 0.08, 0xf0f0ea);
-    f.rect(0, w, y - 0.75, y - 0.2, 0.05, 0x7d94a8);
   }
-  for (let u = 1.5; u < w - 3; u += 5.6) f.rect(u, u + 3.4, 0.8, 2.6, 0.05, PAL.glass);
-  f.block(0, w, 3.2, 3.55, 0, 0.9, 0xf0f0ea);
+}
+
+/** Long pavillon bas de pierre claire devant l'immeuble des années 1960 : fenêtres hautes serrées, toit plat. */
+function pavillon(f: Face): void {
+  const [w, d, H] = [26, 6, 4.4];
+  f.rect(0, w, 0, H, 0, 0xe4dfd0, 'rough');
+  for (const [u, s] of [[0, -1], [w, 1]] as const) f.side(u, s).rect(0, d, 0, H, 0, 0xcfc9b9, 'rough');
+  f.mass.poly([f.p(0, H), f.p(w, H), f.p(w, H, -d), f.p(0, H, -d)], PAL.darkGrey, UP);
+  f.block(-0.2, w + 0.2, H - 0.35, H + 0.1, 0, 0.45, 0xf3f0e6);
+  for (let u = 1; u < w - 1.2; u += 1.5) f.rect(u, u + 0.95, 1.5, 3.7, 0.04, PAL.glass);
+}
+
+/** Résidence blanche à six niveaux : loggias grises à gauche, pignon plein, grille verte au trottoir. */
+function residenceBlanche(f: Face): void {
+  const [w, d, H] = [17, 9, 18.4];
+  f.rect(0, w, 0, H, 0, 0xeceae4);
+  for (const [u, s] of [[0, -1], [w, 1]] as const) f.side(u, s).rect(0, d, 0, H, 0, 0xdedbd3);
+  f.mass.poly([f.p(0, H), f.p(w, H), f.p(w, H, -d), f.p(0, H, -d)], PAL.darkGrey, UP);
+  f.block(-0.1, w + 0.1, H - 0.3, H + 0.3, 0, 0.2, 0xcfccc4);
+  for (let k = 0; k < 6; k++) {
+    const y = 1 + k * 2.95;
+    for (let i = 0; i < 5; i++) {
+      const u = 0.9 + i * 3.2;
+      f.rect(u, u + 2.3, y, y + 1.6, 0.04, PAL.glass);
+      f.rect(u + 1.1, u + 1.2, y, y + 1.6, 0.06, 0xf4f4f0);
+      if (k > 0) f.rect(u - 0.1, u + 2.4, y - 0.85, y - 0.1, 0.05, i % 2 ? 0xb9bcbd : 0x9fb0b8);
+    }
+  }
+  const g = f.at(0, 4.4);
+  g.block(0, w, 0, 0.7, -0.25, 0, 0xd2cec3, 'rough', true);
+  g.rect(0, w, 1.45, 1.52, -0.1, 0x6f9a8c);
+  for (let u = 0; u < w; u += 0.4) g.rect(u, u + 0.06, 0.7, 1.5, -0.1, 0x6f9a8c);
 }
 
 /** Grand immeuble de brique rouge à bandes blanches et bow-windows. */
@@ -171,8 +199,24 @@ export function* buildQuartiers(t: Ville): Steps<void> {
   mark('bâtiment de brique', 'mulot', 'pompidou', 0.72, R, 9, lot({ w: 11, bays: ['f', 'f', 'g', 'f'], floors: 3, wall: 0x7f4a3a, skin: 'brick', trim: 0xc9b79a, roof: 'slate' }));
   // ---- 3. place Crommelin et boulevard : large, stationnement et arbres taillés des deux côtés
   mark('angle à colonnes', 'crommelin', 'boulevard', 0.2, R, 12.6, { w: 12, build: colonnes });
-  mark('immeuble des années 1960', 'crommelin', 'boulevard', 0.75, L, 13, { w: 30, depth: 8, build: annees60 });
-  mark('bâtiment gris moderne', 'crommelin', 'boulevard', 0.8, R, 13.4, lot({ w: 16, depth: 8, bays: ['f', 'f', 'f', 'f', 'f'], floors: 2, h0: 3.6, wall: 0xb4b7b8, trim: 0x8e9496, band: null, roof: 'flat' }));
+  // relevé sur place, dans l'ordre : un seul long immeuble clair de la place à l'impasse, puis boutique, brique, hôtel
+  // de pierre, maison à damier, pavillon bas et immeuble des années 1960 au fond de la cour, maison d'angle
+  const bd = (name: string, east: number, side: Side, lat: number, l: Lot): Face => t.landmark(name, t.s(real(east, 186.2 + east * 0.204)), side, lat, l);
+  bd('long immeuble clair', 1.4, L, 13, lot({ w: 33, depth: 8, bays: ['g', 'f', 'p', 'f', 'f', 'f', 'f', 'p', 'f', 'f', 'f', 'f', 'f'], floors: 2, h0: 3.5, h: 3.2, wall: 0xf0ede4, skin: 'rough', trim: 0xd9cbb6, jambs: true, band: null, plinth: 0xb5afa3, garage: 0x2f4f9e, door: 0x4a5257, frame: 0xffffff, roof: 'mansard', tile: 0x6a5140, dormers: 11, chimney: false }));
+  bd('boutique blanche', 51, L, 13, lot({ w: 7, bays: ['v', 'v', 'p'], floors: 2, h0: 3.3, wall: 0xe9e6de, skin: 'brick', trim: 0xf4f1e8, shop: 0xb3262b, roof: 'slate' }));
+  bd('brique à garages', 63.3, L, 13, lot({ w: 9, bays: ['p', 'g', 'g'], floors: 2, wall: TEINTE.brique, skin: 'brick', trim: 0xe6dfce, garage: 0xd9d5ca, roof: 'slate' }));
+  bd('hôtel de pierre du boulevard', 79, L, 13, lot({ w: 12, bays: ['f', 'f', 'p', 'f', 'f'], floors: 2, h0: 3.7, h: 3.4, wall: 0xd9d2c0, trim: 0xf0ebdd, jambs: true, quoins: true, rails: true, rise: 0.2, roof: 'mansard', dormers: 3 }));
+  bd('pierre et brique en damier', 95.5, L, 13, lot({ w: 9.5, bays: ['f', 'f', 'p'], floors: 3, h: 3, wall: 0xb0664c, skin: 'brick', stripes: 0xd8ccb0, trim: 0xe2d8c0, jambs: true, quoins: true, frame: 0xffffff, roof: 'slate' }));
+  bd('pavillon bas', 133, L, 18, { w: 26, depth: 6, build: (f) => { pavillon(f); const g = f.at(0, 5); g.block(0, 26, 0, 1, -0.3, 0, 0xc4bba6, 'rough', true); g.block(0.4, 25.6, 1, 1.7, -0.9, -0.35, 0x4d6b3c, 'none', true); } });
+  const cour = t.along(t.s(real(122, 211)) - 10.5, L, 13, 21);
+  t.claim(t.quad(cour, 21, 4.5)); // la cour reste ouverte : on voit le pavillon et l'immeuble derrière
+  bd('immeuble des années 1960', 128, L, 27, { w: 28, depth: 7, build: annees60 });
+  bd('angle de brique et pierre', 178, L, 13, lot({ w: 11, bays: ['f', 'f', 'p', 'f', 'f'], floors: 2, h0: 3.7, h: 3.4, wall: 0xa9543c, skin: 'brick', trim: 0xd8c9a4, jambs: true, quoins: true, frame: 0xffffff, roof: 'mansard', dormers: 3 }));
+  bd('brique à corniche', 2, R, 13, lot({ w: 10, bays: ['f', 'f', 'f'], floors: 2, h0: 3.4, h: 3.2, wall: 0x9c4a3a, skin: 'brick', trim: 0xe9e4d8, panels: 0x7c3529, shutters: 0.9, rise: 0.15, roof: 'slate', dormers: 2, pointed: true }));
+  bd('enduit beige à lucarnes', 18.5, R, 13, lot({ w: 11.5, bays: ['f', 'f', 'p', 'f', 'f'], floors: 2, h0: 3.1, h: 2.8, wall: 0xd8d0bb, skin: 'rough', trim: 0xc7bda6, band: null, door: 0x8a5a34, roof: 'slate', dormers: 2, pointed: true, chimney: false }));
+  const res = bd('résidence blanche', 52, R, 17.5, { w: 17, depth: 9, build: residenceBlanche });
+  t.claim(t.quad(res.at(0, 4.4), 17, 3.5));
+  bd('bâtiment gris moderne', 68, R, 14, lot({ w: 7, depth: 5, bays: ['f', 'v', 'f'], floors: 2, h0: 3.6, wall: 0xb4b7b8, trim: 0x8e9496, band: null, roof: 'flat' }));
   // ---- 6. bas de la rue des Jacobins
   mark('fenêtres grillagées', 'jacobinsCoude', 'jacobinsBas', 0.78, L, 8.9, { w: 27, depth: 8, build: grillages });
   // ---- 7. rue du Gouvernement
@@ -314,6 +358,9 @@ function* sideRow(t: Ville, st: SideStreet, rnd: () => number, near: boolean): S
 function* closeGaps(t: Ville): Steps<void> {
   const len = t.spline.length;
   const rnd = mulberry32(77);
+  // sur le boulevard, les façades sont en retrait derrière le stationnement : la clôture aussi
+  const [bd0, bd1] = [t.s(ROUNDABOUTS.crommelin.at) + 14, t.s(turn('parc')) - 8];
+  const line = (s: number): number => (s > bd0 && s < bd1 ? 13.4 : 9.5);
   for (const side of [L, R]) {
     let run: number[] = [];
     const flush = (): void => {
@@ -321,10 +368,10 @@ function* closeGaps(t: Ville): Steps<void> {
         const h = 2.3 + rnd() * 0.7;
         const color = [TEINTE.brique, 0x96503f, 0x86604c][Math.floor(rnd() * 3)];
         for (let i = 0; i + 1 < run.length; i++) {
-          const [a, b] = [t.at(run[i], side * 9.5), t.at(run[i + 1], side * 9.5)];
+          const [a, b] = [t.at(run[i], side * line(run[i])), t.at(run[i + 1], side * line(run[i + 1]))];
           brickWall(Face.on(t.mass, a, b, t.at(run[i], 0)), Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.02, h, color);
           if (i % 3 === 1) {
-            const [x, z] = t.at(run[i], side * 13.5);
+            const [x, z] = t.at(run[i], side * (line(run[i]) + 4));
             if (!t.built.some((q) => inside(x, z, q.poly)) && t.toTrack(x, z) > 12 && !CROSS_STREETS.some((c) => toPath(x, z, c.pts) < 5)) t.trees.push({ x, z, yaw: rnd() * 6, s: 0.95 + rnd() * 0.5 });
           }
         }
@@ -333,10 +380,11 @@ function* closeGaps(t: Ville): Steps<void> {
     };
     for (let s = 0, n = 1; s < len; s += 3, n++) {
       if (n % 60 === 0) yield;
-      const [x, z] = t.at(s, side * 9.5);
+      const lat0 = line(s);
+      const [x, z] = t.at(s, side * lat0);
       const ok =
-        ![8.95, 10, 11.8].some((lat) => {
-          const p = t.at(s, side * lat);
+        ![-0.55, 0.5, 2.3, ...(lat0 > 10 ? [5.5] : [])].some((off) => {
+          const p = t.at(s, side * (lat0 + off));
           return t.built.some((q) => inside(p[0], p[1], q.poly));
         }) &&
         t.toTrack(x, z) > 9 &&

@@ -47,6 +47,14 @@ function band(t: Ville, pts: readonly P2[], w0: number, w1: number, y: number, c
 
 const inPark = (st: SideStreet): boolean => st.pts.every(([x, z]) => inside(x, z, PARC));
 
+/** Arbre taillé du boulevard : tronc nu, houppe étroite et dressée, trois masses irrégulières. */
+function charme(t: Ville, x: number, z: number, k: number): void {
+  t.mass.tube(V([x, z]), V([x, z], 2.7), 0.17, 0x7a6650, 6, 0.13);
+  const h = 1 + (k % 4) * 0.06;
+  for (const [dx, y, dz, r, up, c] of [[0, 3.4, 0, 1.25, 1.5, 0x5f7a3a], [0.4, 4.7, -0.3, 1, 1.4, 0x6d8a42], [-0.35, 4.5, 0.4, 0.95, 1.7, 0x567035]] as const)
+    t.mass.add(new THREE.IcosahedronGeometry(1, 1), new THREE.Matrix4().makeRotationY(k * 1.7 + y).scale(new THREE.Vector3(r, up * h, r)).setPosition(x + dx, y * h, z + dz), c);
+}
+
 export function* buildMobilier(t: Ville, track: BuiltTrack): Steps<void> {
   const rnd = mulberry32(422);
   const len = t.spline.length;
@@ -197,13 +205,15 @@ export function* buildMobilier(t: Ville, track: BuiltTrack): Steps<void> {
     for (let s = a; s < b; s += 5) for (const k of [-1, 1]) t.flat([t.at(s, k * 4.4), t.at(s + 5, k * 4.4), t.at(s + 5, k * 6.1), t.at(s, k * 6.1)], -0.008, color);
   yield;
 
+  // ---- boulevard : axe en pointillés
+  for (let s = t.s(ROUNDABOUTS.crommelin.at) + 30; s < t.s(turn('parc')) - 24; s += 6) t.flat([t.at(s, -0.09), t.at(s + 2.6, -0.09), t.at(s + 2.6, 0.09), t.at(s, 0.09)], 0.045, 0xe9e9e4);
   // ---- boulevard : deux files de voitures garées, arbres taillés ; ailleurs, stationnement réel
   const row = (a: number, b: number, side: 1 | -1, lat: number, step: number, tree: boolean): void => {
     let k = 0;
     for (let s = a; s < b; s += step, k++) {
       const p = t.at(s, side * lat);
       if (t.toTrack(...p) < 8.4 || roads.some((r) => toPath(p[0], p[1], r.pts) < 6.5) || t.built.some((o) => inside(p[0], p[1], o.poly))) continue;
-      if (tree && k % 4 === 3) t.trees.push({ x: p[0], z: p[1], s: 1.05, yaw: k });
+      if (tree && k % 3 === 2) charme(t, p[0], p[1], k);
       else if (rnd() < 0.8) t.cars.push({ x: p[0], z: p[1], yaw: t.yaw(s) + (side < 0 ? Math.PI : 0), color: CARS[Math.floor(rnd() * CARS.length)] });
     }
   };
