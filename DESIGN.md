@@ -1858,7 +1858,7 @@ Circuit `saintefoy` (hors Grands Prix), sur de vraies rues, à l'échelle 1,1. F
 | Départ | devant une maison crème aux volets bleus ; rien ne la cache au départ ni à l'arrivée (test de ligne de vue) |
 | Tremplins | première rue (5,5 × 1,05 m), grand saut du bois (6,5 × 1,5 m), grande rue (5,5 × 1 m), ruelle (5,5 × 1 m) |
 | Turbos, boîtes | 8 pads, 9 rangées |
-| Obstacles doux | 3 paires de caddies qui traversent le parking, 3 pastèques qui roulent devant le primeur, 3 groupes de bacs dans la première rue (passage libre de chaque côté du groupe) |
+| Obstacles doux | 3 paires de caddies qui traversent le parking, 3 pastèques qui roulent devant le primeur, 3 groupes de bacs dans la première rue (passage libre vers le milieu de la chaussée) |
 | Raccourci | « Passage du chantier », vers le parking : 1,66 s, vitesse 0,96, sans turbo |
 | Tour des bots | 77 s en 50cc, 66 s en 100cc, 56 s en 150cc, 50 s en Élysée (moyenne sur 3 tours) |
 | Chapelle | silhouette ronde à coupole, intégrée au bâtiment en U ; aucun gag devant, pas de course à l'intérieur |

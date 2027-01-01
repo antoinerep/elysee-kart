@@ -55,6 +55,7 @@ export const CONJ_GATE_EXCLUDE: Readonly<Record<string, readonly Range[]>> = {
   'Repas présidentiel — Le dessert': [[170, 190]], // dans le biscuit roulé
   'Caventou — Tour du quartier': CAVENTOU,
   'Caventou — Sortie d’école': CAVENTOU,
+  'Les hauteurs de Sainte-Foy — Sainte-Foy-lès-Lyon': [[1090, 1115]], // à 225 m du portique précédent : 3,6 s de lecture en 150cc
   'Paris — Grand Prix de l’Étoile': PARIS,
   'Paris — Grand Prix de l’Étoile (jour de grève)': PARIS,
 };
