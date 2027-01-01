@@ -356,6 +356,7 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 
 - L'onglet est le champ `cast` de `CharacterDef` (`src/data/characters.ts`), lu par `castOf()`. Il ne change ni le tirage des bots ni le jeu en ligne. `group` reste une donnée, sans filtre à l'écran.
 - « Au hasard » tire dans l'onglet affiché, jamais un pilote `neverDrawn`. Le joueur 2 sans pilote mémorisé se voit proposer le suivant du même onglet.
+- **À deux sur un écran, les deux choisissent en même temps** (demande du PO ; `src/ui/duoPick.ts`, `duoScreen.ts`) : une seule liste sans onglets, curseur J1 jaune et J2 cyan. Chacun se déplace avec ses directions de pilotage et valide avec sa touche Drift ; la même touche annule. Manette : celle du joueur, A et B. Flèches : au premier joueur pas prêt, sauf si l'un des deux pilote avec ; Entrée, souris de même. Échap annule le dernier choix, sinon retour. Un pilote validé est pris. En Coalitions, chacun choisit aussi son camp avec ses touches. Les deux prêts, la suite vient seule (0,65 s). Relais et téléphone : J1 puis J2.
 - Ordinateur : 8 colonnes, chaque onglet tient sans défiler en 1280×720, même avec 4 pilotes perso. Salon en ligne : 12 colonnes, 2 rangées. Téléphone : grille défilante, 1er appui pour voir, 2e appui ou « Choisir » pour valider.
 - Clavier et manette : haut depuis la 1re rangée mène aux onglets, gauche et droite en changent aussitôt, bas ou Entrée revient aux pilotes.
 

@@ -25,7 +25,7 @@
 import type { KartInput, TrickKind } from './types';
 import { padButtons, type PadButtons } from './padLabels';
 import { GLIDE_STICK_RATIO, GLIDE_STICK_THRESHOLD } from '../physics/tuning';
-import { allCodes, anyHeld, bindingsFor, getKeyConfig, isModifierCode, learnKeyFromEvent, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
+import { allCodes, anyHeld, bindingsFor, duoKey, getKeyConfig, isModifierCode, learnKeyFromEvent, onKeysChange, PREVENT_CODES, type KeyBindings, type KeyScheme } from './keyBindings';
 
 const DEADZONE = 0.15;
 const FLICK_LOW = 0.5;
@@ -163,6 +163,10 @@ export class Input {
   /** File d'actions de menu (vidée par le Game à chaque frame). */
   private readonly menuQueue: MenuAction[] = [];
   private readonly quietQueue: number[] = [];
+  private readonly whoQueue: (-1 | 0 | 1)[] = [];
+  /** Joueur de la dernière action rendue (choix des pilotes à deux, cf. `setDuoMenu`) ; -1 : n'importe lequel. */
+  menuPlayer: -1 | 0 | 1 = -1;
+  private duoMenu = false;
   /** Repos (s) de la commande de la dernière action rendue (Infinity : elle ne conduit pas), cf. `core/endGuard.ts`. */
   menuQuiet = Infinity;
   /** Même mesure pour le dernier doigt posé ; `null` si le dernier pointeur est une souris. */
@@ -281,6 +285,16 @@ export class Input {
     }
   }
 
+  /**
+   * Choix des pilotes à deux : chaque joueur navigue avec ses touches de conduite (`duoKey`) et sa manette, attribuées
+   * comme en course. À la sortie de l'écran, les menus redeviennent communs ; en course (`menu` faux), rien ne change.
+   */
+  setDuoMenu(on: boolean, menu = true): void {
+    if (on && this.playerCount !== 2) this.setPlayerCount(2);
+    else if (!on && this.duoMenu && menu) this.setPlayerCount(1);
+    this.duoMenu = on;
+  }
+
   /** Relit les touches et le gaz automatique de chaque joueur (configuration courante). */
   refreshBindings(): void {
     const cfg = getKeyConfig();
@@ -362,9 +376,11 @@ export class Input {
     if (e.code === 'KeyN') this.minimapEdge = true;
     if (e.code === 'KeyF') this.photoEdge = true;
     if (e.code === 'KeyV') this.replayEdge = true;
-    const menu: MenuAction | undefined =
-      e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' ? 'confirm' : e.code === 'Escape' || e.code === 'Backspace' ? 'back' : undefined;
-    if (e.code in KEY_DIR) this.pushMenu(KEY_DIR[e.code]);
+    const duo = this.duoMenu ? duoKey(e.code, this.slots[0].keys, this.slots[1].keys) : null;
+    const menu: MenuAction | undefined = this.duoMenu
+      ? duo?.action
+      : e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' ? 'confirm' : e.code === 'Escape' || e.code === 'Backspace' ? 'back' : undefined;
+    if (!this.duoMenu && e.code in KEY_DIR) this.pushMenu(KEY_DIR[e.code]);
     else if (menu) {
       // Espace, et toute touche attribuée à la conduite : on note depuis quand elle était au repos.
       let quiet = Infinity;
@@ -373,7 +389,7 @@ export class Input {
         quiet = (now - (this.keyUsedAt.get(e.code) ?? -Infinity)) / 1000;
         this.keyUsedAt.set(e.code, now);
       }
-      this.pushMenu(menu, quiet);
+      this.pushMenu(menu, quiet, duo?.player);
     }
     for (let i = 0; i < this.playerCount; i++) {
       const s = this.slots[i];
@@ -390,20 +406,22 @@ export class Input {
     }
   }
 
-  private pushMenu(a: MenuAction, quiet = Infinity): void {
+  private pushMenu(a: MenuAction, quiet = Infinity, who: -1 | 0 | 1 = -1): void {
     if (this.menuQueue.length >= 16) return;
     this.menuQueue.push(a);
     this.quietQueue.push(quiet);
+    this.whoQueue.push(who);
   }
 
   /** Prochaine action de menu (ou null). */
   nextMenuAction(): MenuAction | null {
     this.menuQuiet = this.quietQueue.shift() ?? Infinity;
+    this.menuPlayer = this.whoQueue.shift() ?? -1;
     return this.menuQueue.shift() ?? null;
   }
 
   clearMenuActions(): void {
-    this.menuQueue.length = this.quietQueue.length = 0;
+    this.menuQueue.length = this.quietQueue.length = this.whoQueue.length = 0;
   }
 
   /** Vide tous les fronts « système » (changement d'écran). */
@@ -676,28 +694,29 @@ export class Input {
 
   /** Fronts système + navigation de menu d'une manette (`prev` = boutons du pas précédent, mis à jour par l'appelant). */
   private padMenu(pad: Gamepad, prev: boolean[], sx: number, sy: number): void {
+    const who = !this.duoMenu ? -1 : this.slots[0].pad === pad.index ? 0 : this.slots[1].pad === pad.index ? 1 : -1;
     const ok = padButtonsOf(this.padIds[pad.index]).okIndex; // Nintendo : A est à droite
     // A et B accélèrent et freinent : leur repos est mesuré. Start ne conduit pas.
     const okQuiet = this.buttonQuiet(pad, prev, ok);
     const start = this.edge(pad, prev, 9);
     if (okQuiet >= 0 || start) {
       this.startEdge = true;
-      this.pushMenu('confirm', start ? Infinity : okQuiet);
+      this.pushMenu('confirm', start ? Infinity : okQuiet, who);
     }
     if (start) this.pauseEdge = true;
     const backQuiet = this.buttonQuiet(pad, prev, 1 - ok);
-    if (backQuiet >= 0) this.pushMenu('back', backQuiet);
-    if (this.edge(pad, prev, 12)) this.pushMenu('up');
-    if (this.edge(pad, prev, 13)) this.pushMenu('down');
-    if (this.edge(pad, prev, 14)) this.pushMenu('left');
-    if (this.edge(pad, prev, 15)) this.pushMenu('right');
+    if (backQuiet >= 0) this.pushMenu('back', backQuiet, who);
+    if (this.edge(pad, prev, 12)) this.pushMenu('up', Infinity, who);
+    if (this.edge(pad, prev, 13)) this.pushMenu('down', Infinity, who);
+    if (this.edge(pad, prev, 14)) this.pushMenu('left', Infinity, who);
+    if (this.edge(pad, prev, 15)) this.pushMenu('right', Infinity, who);
     const pi = pad.index;
     const px = this.prevNavX[pi] ?? 0;
     const py = this.prevNavY[pi] ?? 0;
     const nx = Math.abs(sx) > 0.6 ? Math.sign(sx) : Math.abs(sx) < 0.4 ? 0 : px;
     const ny = Math.abs(sy) > 0.6 ? Math.sign(sy) : Math.abs(sy) < 0.4 ? 0 : py;
-    if (nx !== 0 && nx !== px) this.pushMenu(nx < 0 ? 'left' : 'right');
-    if (ny !== 0 && ny !== py) this.pushMenu(ny < 0 ? 'up' : 'down');
+    if (nx !== 0 && nx !== px) this.pushMenu(nx < 0 ? 'left' : 'right', Infinity, who);
+    if (ny !== 0 && ny !== py) this.pushMenu(ny < 0 ? 'up' : 'down', Infinity, who);
     this.prevNavX[pi] = nx;
     this.prevNavY[pi] = ny;
   }

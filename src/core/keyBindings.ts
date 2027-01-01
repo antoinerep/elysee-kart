@@ -872,3 +872,35 @@ export function adviceHtml(): string {
   const a = layoutAdvice();
   return a && a.level === 'warn' ? `<p class="kb-advice">${a.text}</p>` : '';
 }
+
+const ARROWS: Readonly<Record<string, 'left' | 'right' | 'up' | 'down'>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** Touche frappée pendant le choix des pilotes à deux : à qui, et pour quoi. `player` -1 : au premier joueur pas encore prêt. */
+export interface DuoKey {
+  player: -1 | 0 | 1;
+  action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
+}
+
+/**
+ * Choix des pilotes à deux : chaque joueur se déplace avec SES directions et valide avec SA touche Drift ; ses autres
+ * touches n'y font rien. Flèches : au premier joueur pas prêt, sauf si l'un des deux s'en sert pour piloter.
+ */
+export function duoKey(code: string, p1: KeyBindings, p2: KeyBindings): DuoKey | null {
+  for (const player of [0, 1] as const) {
+    const b = player === 0 ? p1 : p2;
+    for (const action of ['left', 'right', 'up', 'down'] as const) if (b[action].includes(code)) return { player, action };
+    if (b.drift.includes(code)) return { player, action: 'confirm' };
+  }
+  const used = [...allCodes(p1), ...allCodes(p2)];
+  if (used.includes(code)) return null;
+  if (code === 'Enter' || code === 'NumpadEnter') return { player: -1, action: 'confirm' };
+  if (code === 'Escape' || code === 'Backspace') return { player: -1, action: 'back' };
+  const dir = ARROWS[code];
+  return dir && !used.some((k) => k in ARROWS) ? { player: -1, action: dir } : null;
+}
+
+/** Joueur local qui dirige avec les flèches (-1 : aucun). */
+export function arrowsPlayer(c: KeyConfig = config): -1 | 0 | 1 {
+  const on = (b: KeyBindings): boolean => [...b.left, ...b.right, ...b.up, ...b.down].some((k) => k in ARROWS);
+  return on(c.p1) ? 0 : on(c.p2) ? 1 : -1;
+}

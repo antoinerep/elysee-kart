@@ -26,6 +26,9 @@ import { TT_LAPS } from '../physics/tuning';
 import { chooseLayout, getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
 import { familyName, findCharacter } from '../data/characters';
 import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
+import { DuoScreen } from './duoScreen';
+import type { DuoWho } from './duoPick';
+import type { PadButtons } from '../core/padLabels';
 import { loadLastDrivers, saveLastDriver } from './lastDrivers';
 import { MenuGroup } from './MenuGroup';
 import { loadLastRace, saveLastRace } from './lastRace';
@@ -272,8 +275,10 @@ export class Menus {
   private charSel: number;
   /** Joueurs locaux choisis au titre. */
   private players = 1;
-  /** Écran pilote en 2 joueurs : 0 = J1 choisit, 1 = J2 choisit. */
+  /** Choix l'un après l'autre (Relais, téléphone) : 0 = J1 choisit, 1 = J2 choisit. */
   private charStep = 0;
+  /** À deux sur un écran : les deux choisissent en même temps (`duoScreen.ts`), sauf en Relais et sur téléphone. */
+  private readonly duo: DuoScreen;
   /** Pilote validé par J1 (écran partagé), -1 = aucun. */
   private p1Char = -1;
   private readonly charTitle: HTMLElement;
@@ -387,6 +392,10 @@ export class Menus {
   onScreenChange: ((s: MenuScreen | null) => void) | null = null;
   /** Pilote surligné (aperçu 3D). */
   onCharacterChange: ((def: CharacterDef) => void) | null = null;
+  /** À deux : pilotes des deux curseurs (aperçu 3D). */
+  onPairChange: ((a: CharacterDef, b: CharacterDef) => void) | null = null;
+  /** Boutons de la manette que le joueur a en main (Game), null : clavier. */
+  padLabels: ((player: number) => PadButtons | null) | null = null;
   /** Canvas de l'aperçu 3D tournant du pilote sélectionné (rendu par le Game). */
   readonly previewCanvas: HTMLCanvasElement;
 
@@ -660,9 +669,10 @@ export class Menus {
       plus: true,
       columns: (n) => (window.matchMedia(PHONE_QUERY).matches ? PHONE_COLS : wideColumns(n)),
       onSelect: (i) => {
-        if (!this.teamStep) this.selectChar(i); // choix du camp : la souris survole les cartes sans changer de pilote
+        if (this.duo.active) this.duo.point(i);
+        else if (!this.teamStep) this.selectChar(i); // choix du camp : la souris survole les cartes sans changer de pilote
       },
-      onPick: () => this.confirmChar(),
+      onPick: (i) => (this.duo.active ? this.duo.click(i) : this.confirmChar()),
       below: { focus: (on) => this.aids.classList.toggle('cursor', on), act: () => this.toggleAids() },
     });
     this.picker.root.addEventListener('pointerdown', () => this.setTeamStep(false), true);
@@ -704,6 +714,19 @@ export class Menus {
     this.pickButton = el('button', 'menu-btn pick-btn', pick, PICK_LABEL);
     this.pickButton.addEventListener('click', () => this.confirmChar());
     this.charKeys = el('div', 'char-keys hidden', cbox);
+    this.duo = new DuoScreen(bottom, cbox, this.picker, {
+      characters: () => this.characters,
+      teams: () => this.teamMode,
+      firstRun: () => this.firstRun,
+      pad: (i) => this.padLabels?.(i) ?? null,
+      chosen: (i, id) => this.rememberDriver(i, id),
+      done: () => {
+        if (this.screen === 'character') this.driversDone();
+      },
+      leave: () => this.leaveDrivers(),
+      workshop: (id) => this.onWorkshop?.(id),
+      preview: (a, b) => this.onPairChange?.(a, b),
+    });
     // 2 joueurs : partage de l'écran (haut/bas, gauche/droite, auto) — persisté, aussi réglable en pause.
     this.splitRow = el('div', 'diff-row split-row hidden', cbox, `<span>${t('menu.split')}</span>`);
     SPLIT_PREF_ORDER.forEach((p) => {
@@ -718,7 +741,10 @@ export class Menus {
       this.refreshSplitRow();
       this.refreshDuoTitle();
     });
-    window.addEventListener('resize', () => this.refreshDuoTitle()); // partage « auto » : dépend de la fenêtre
+    window.addEventListener('resize', () => {
+      if (this.screen === 'character' && this.duo.active !== this.together) this.setPlayers(this.players); // fenêtre devenue trop basse, ou l'inverse
+      this.refreshDuoTitle();
+    }); // partage « auto » : dépend de la fenêtre
     this.refreshSplitRow();
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && this.screen === 'character' && this.players > 1) setSplitPref(nextSplitPref()); // ⌘V = coller
@@ -870,6 +896,18 @@ export class Menus {
   }
 
   get selection(): MenuSelection {
+    const a = this.duo.active ? this.duo.characterOf(0) : undefined;
+    const b = this.duo.active ? this.duo.characterOf(1) : undefined;
+    const [team, team2] = this.duo.pick.camp;
+    return {
+      ...this.oneByOne,
+      ...(a ? { characterId: a.id } : {}),
+      ...(b && b !== a ? { characterId2: b.id } : {}),
+      ...(this.duo.active && this.teamMode ? { team, team2 } : {}),
+    };
+  }
+
+  private get oneByOne(): MenuSelection {
     return {
       characterId: this.characters[Math.min(this.charSel, this.characters.length - 1)].id,
       trackId: this.tracks[this.trackSel]?.id ?? 'test',
@@ -904,8 +942,30 @@ export class Menus {
     this.players = n >= 2 ? 2 : 1;
     this.charStep = 0;
     this.p1Char = -1;
+    this.duo.enable(false);
     this.selectLastDriver(0);
+    if (this.together) {
+      const first = this.charSel < this.characters.length ? this.charSel : 0;
+      this.duo.enable(true, first);
+      const last = this.characters.findIndex((c, i) => c.id === this.lastDrivers[1] && c.unlocked && i !== first);
+      this.duo.pick.restart(first, last >= 0 ? last : Math.max(0, this.picker.nextFree(first)));
+    }
     this.refreshCharStep();
+  }
+
+  /** Les deux joueurs choisissent en même temps. */
+  private get together(): boolean {
+    return this.players > 1 && !this.relaisMode && !window.matchMedia(PHONE_QUERY).matches;
+  }
+
+  /** Écran ouvert et choix simultané : chaque joueur y navigue avec ses propres touches (Game → `Input.setDuoMenu`). */
+  get duoPicking(): boolean {
+    return this.screen === 'character' && this.duo.active;
+  }
+
+  /** Touches, manette ou partage changés. */
+  refreshDuo(): void {
+    this.duo.refresh();
   }
 
   /** Montre le dernier pilote validé par ce joueur s'il est jouable (J2 : et libre). */
@@ -917,8 +977,7 @@ export class Menus {
     return ok;
   }
 
-  private rememberDriver(player: number): void {
-    const id = this.characters[this.charSel].id;
+  private rememberDriver(player: number, id = this.characters[this.charSel].id): void {
     this.lastDrivers[player] = id;
     saveLastDriver(player, id);
     this.charBox.classList.remove('first-pick');
@@ -967,13 +1026,22 @@ export class Menus {
   }
 
   private refreshDuoTitle(): void {
+    if (this.duo.active) return this.duo.refresh();
     if (this.screen !== 'character' || this.players < 2 || this.relaisMode) return;
     this.charTitle.innerHTML = this.duoTitle(this.teamStep ? 'menu.pickCampDuo' : 'menu.pickDriverDuo');
   }
 
   /** Titre / marquage « J1 » de l'écran pilote selon l'étape. */
   private refreshCharStep(): void {
-    const duo = this.players > 1;
+    const duo = this.players > 1 && !this.duo.active;
+    this.charBox.classList.toggle('duo-pick', this.duo.active);
+    if (this.duo.active) {
+      this.charBox.classList.remove('duo', 'on-plus');
+      this.charTitle.textContent = t('duo.title');
+      this.splitRow.classList.remove('hidden');
+      this.duo.refresh();
+      return;
+    }
     this.charTitle.innerHTML = !duo
       ? t('menu.pickDriver')
       : this.duoTitle('menu.pickDriverDuo');
@@ -995,7 +1063,9 @@ export class Menus {
       // La présélection du nouveau joueur ignore le mode : jamais d'ouverture sur un circuit grisé.
       if (this.conjMode || this.relaisMode) this.leaveShortTrack();
     }
+    const from = this.screen;
     this.screen = s;
+    if (s !== 'character') this.duo.close();
     if (s !== 'character' && s !== 'track') this.fromTitle = false;
     if (s === 'title' || s === 'track') this.refreshSeason();
     this.title.classList.toggle('hidden', s !== 'title');
@@ -1011,6 +1081,7 @@ export class Menus {
       this.teamChosen = false;
       this.picker.setTeams(this.teamMode);
       this.charBox.classList.toggle('teams', this.teamMode);
+      if (this.duo.active) this.duo.reopen(from === 'track');
       this.picker.open();
     }
     if (s === 'battle') {
@@ -1062,7 +1133,8 @@ export class Menus {
     this.refreshAids();
   }
 
-  nav(a: MenuAction): void {
+  /** `who` : joueur à l'origine de l'action (choix des pilotes à deux), -1 = n'importe lequel. */
+  nav(a: MenuAction, who: DuoWho = -1): void {
     switch (this.screen) {
       case 'title':
         this.titleGroup.nav(a);
@@ -1091,6 +1163,10 @@ export class Menus {
         break;
       }
       case 'character': {
+        if (this.duo.active) {
+          this.duo.nav(a, who);
+          break;
+        }
         if (this.teamStep) {
           const i = TEAM_CHOICES.indexOf(this.teamSel);
           if (a === 'left' || a === 'right') this.selectTeam(TEAM_CHOICES[Math.max(0, Math.min(TEAM_CHOICES.length - 1, i + (a === 'left' ? -1 : 1)))]);
@@ -1110,11 +1186,7 @@ export class Menus {
             this.teamChosen = false;
             this.refreshCharStep();
             if (p1 >= 0) this.selectChar(p1);
-          } else if (this.gpPick) this.gpPick.onBack();
-          else if (this.battleMode) {
-            this.battleMode = false;
-            this.show('battle');
-          } else this.show(this.fromTitle ? 'title' : this.players > 1 ? 'party' : 'play');
+          } else this.leaveDrivers();
         }
         break;
       }
@@ -1181,9 +1253,23 @@ export class Menus {
       if (this.selectLastDriver(1)) return;
       const next = this.picker.nextFree(i);
       if (next >= 0) this.selectChar(next);
-    } else if (this.gpPick) this.gpPick.onPick(this.selection);
+    } else this.driversDone();
+  }
+
+  /** Pilotes choisis : la suite du mode. */
+  private driversDone(): void {
+    if (this.gpPick) this.gpPick.onPick(this.selection);
     else if (this.battleMode) this.start(this.selection);
     else this.show('track');
+  }
+
+  /** Retour depuis le choix des pilotes. */
+  private leaveDrivers(): void {
+    if (this.gpPick) this.gpPick.onBack();
+    else if (this.battleMode) {
+      this.battleMode = false;
+      this.show('battle');
+    } else this.show(this.fromTitle ? 'title' : this.players > 1 ? 'party' : 'play');
   }
 
   /** Relit la date : pastille du titre, étoile de la carte et du bouton du mode. */
@@ -1402,6 +1488,7 @@ export class Menus {
     this.setConjMode(mode === 'conjugaison');
     if (this.conjMode || this.relaisMode) this.leaveShortTrack();
     this.teamSel = this.teamSel1 = 'auto';
+    this.duo.setCamps('auto', 'auto');
     this.setPlayers(players);
     this.show('character');
   }
@@ -1417,6 +1504,7 @@ export class Menus {
 
   /** Phrase « alliés » ou « adversaires » à deux ; '' tant que J2 n'a pas la main. */
   private duoLine(): string {
+    if (this.duo.active) return this.duo.alliance();
     if (!this.teamMode || this.players < 2 || this.p1Char < 0) return '';
     const c2 = this.characters[this.charSel];
     if (!c2) return '';
@@ -1507,7 +1595,12 @@ export class Menus {
     this.teamSel = this.teamSel1 = l.team ?? 'auto';
     this.setPlayers(l.players);
     this.battlePlayers = l.players;
-    this.selectChar(this.characters.findIndex((c) => c.id === l.characterId));
+    const first = this.characters.findIndex((c) => c.id === l.characterId);
+    if (this.duo.active) {
+      this.duo.setCamps(l.team ?? 'auto', l.team2 ?? 'auto');
+      this.duo.pick.restart(first, this.characters.findIndex((c) => c.id === l.characterId2));
+      this.duo.refresh();
+    } else this.selectChar(first);
     if (l.mode !== 'battle') {
       this.selectTrack(this.tracks.findIndex((t) => t.id === l.trackId));
       this.selectVariant(l.variant ?? 'normal');
@@ -1831,9 +1924,15 @@ export class Menus {
    */
   setCustomCharacters(defs: readonly CharacterDef[], selectId: string | null = null): void {
     const prevId = this.characters[this.charSel]?.id;
+    const pair = ([0, 1] as const).map((p) => (this.duo.active ? this.duo.characterOf(p)?.id : undefined));
     const p1Id = this.p1Char >= 0 ? this.characters[this.p1Char]?.id : undefined;
     this.characters = [...this.characters.slice(0, this.baseCount), ...defs];
     this.picker.setDrivers(this.characters.slice(0, this.baseCount), defs);
+    if (this.duo.active) {
+      this.duo.relist(pair, selectId);
+      this.refreshTitleSlot();
+      return;
+    }
     // 1er appel (démarrage) : le dernier pilote validé peut être un pilote perso, inconnu jusqu'ici.
     if (!selectId && this.screen !== 'character') selectId = this.lastDrivers[0] ?? null;
     if (p1Id) this.p1Char = Math.max(-1, this.characters.findIndex((c) => c.id === p1Id));

@@ -25,24 +25,24 @@ const key = async (page: Page, ...keys: string[]): Promise<void> => {
   }
 };
 
-test('clavier, à deux : J1 puis J2, chacun le sien, puis la course', async ({ page }) => {
+test('clavier, à deux : chacun le sien, puis la course', async ({ page }) => {
   await load(page, '&mobile=0');
   await openFeature(page, 'duo');
   await page.mouse.move(2, 400);
-  await expect(aids(page)).toHaveAttribute('aria-checked', 'false');
-  await key(page, 'ArrowUp', 'ArrowUp'); // première rangée → onglets → interrupteur
-  await under(page);
-  await key(page, 'Enter');
-  await expect(aids(page)).toHaveAttribute('aria-checked', 'true');
+  const one = page.getByTestId('duo-sheet-1').locator('.duo-aids');
+  const two = page.getByTestId('duo-sheet-2').locator('.duo-aids');
+  await key(page, 'KeyW'); // J1 : première rangée → interrupteur
+  await expect(one).toHaveClass(/cursor/);
+  await key(page, 'Space');
+  await expect(one).toHaveAttribute('aria-checked', 'true');
+  await expect(two).toHaveAttribute('aria-checked', 'false');
   expect(await prefs(page)).toEqual([ON, OFF]);
-  await key(page, 'ArrowUp', 'Enter'); // retour à la grille, pilote validé
-  await expect(aids(page)).toContainText('J2');
-  await expect(aids(page)).toHaveAttribute('aria-checked', 'false');
-  await aids(page).click();
+  await key(page, 'KeyS', 'Space'); // retour à la grille, pilote validé
+  await two.click();
   expect(await prefs(page)).toEqual([ON, ON]);
-  await aids(page).click();
+  await two.click();
   expect(await prefs(page)).toEqual([ON, OFF]);
-  await key(page, 'Enter'); // le clic n'a pas gardé le focus : Entrée valide le pilote
+  await key(page, 'Semicolon'); // le clic n'a pas gardé le focus
   await expect.poll(() => page.evaluate(() => window.__game!.game.menus.screen)).toBe('track');
   // Course sans toucher à rien : le kart du J1 avance, celui du J2 reste sur place.
   await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', characterId2: 'attal', players: 2, trackId: 'test', laps: 3, bots: 0, skipCountdown: true } as never));

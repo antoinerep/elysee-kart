@@ -139,7 +139,7 @@ async function startTwoPlayersFromMenus(page: Page, pref: 'auto' | Layout): Prom
   await page.goto('/');
   await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0, null, { timeout: 30_000 });
   await openFeatureByKeys(page, 'duo');
-  await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 1');
+  await expect(page.getByTestId('duo-sheet-1')).toBeVisible();
   for (let i = 0; i < 3; i++) {
     if ((await page.locator('.split-btn.selected').getAttribute('data-pref')) === pref) break;
     await page.keyboard.press('KeyV');
@@ -147,7 +147,7 @@ async function startTwoPlayersFromMenus(page: Page, pref: 'auto' | Layout): Prom
   }
   await expect(page.locator('.split-btn.selected')).toHaveAttribute('data-pref', pref);
   await page.keyboard.press('Enter'); // J1 = pilote surligné
-  await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 2');
+  await expect(page.getByTestId('duo-sheet-1')).toHaveClass(/ready/);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter'); // J2 = pilote voisin
   await expect(page.locator('.track-card').first()).toBeVisible();

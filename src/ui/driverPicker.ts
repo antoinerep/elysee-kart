@@ -27,6 +27,8 @@ const QUOTE_LONG = 34;
 const RANDOM_LABEL = t('menu.random');
 /** Moins de colonnes que cela donnerait des cartes trop larges. */
 const MIN_WIDE_COLUMNS = 8;
+/** Choix à deux : rangées de la liste unique. */
+const DUO_ROWS = 4;
 let pickerCount = 0;
 
 /** Colonnes de la grille sur ordinateur, pour que l'onglet le plus rempli (`n` cartes) tienne en `rows` rangées. */
@@ -55,19 +57,29 @@ function textEm(s: string): string {
   return (measure.measureText(s).width / 8.2).toFixed(2);
 }
 
-/** Fiche d'un pilote : nom, statut, 4 barres, pouvoir. Même structure pour tous (hauteur fixée par le CSS). */
-export function driverSheetHtml(c: CharacterDef): string {
-  const { body, accent } = c.colors;
+/** Les 4 barres d'un pilote. */
+export function statBarsHtml(c: CharacterDef): string {
   let bars = '';
   for (const [k, label] of STAT_LABELS) {
     const v = c.stats[k];
     bars += `<div class="stat"><span>${label}</span><div class="stat-bar" role="img" aria-label="${t('menu.outOf5', { n: v })}">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</div></div>`;
   }
+  return bars;
+}
+
+/** Nom d'un pilote, à sa couleur la plus lisible sur fond sombre. */
+export function driverNameHtml(c: CharacterDef): string {
+  const { body, accent } = c.colors;
+  return `<b style="color:${hex(luma(accent) >= luma(body) ? accent : body)}">${esc(c.name)}</b>`;
+}
+
+/** Fiche d'un pilote : nom, statut, 4 barres, pouvoir. Même structure pour tous (hauteur fixée par le CSS). */
+export function driverSheetHtml(c: CharacterDef): string {
   const quote = c.catchphrase ? quoted(c.catchphrase) : '';
   return `
-    <div class="cd-head"><b style="color:${hex(luma(accent) >= luma(body) ? accent : body)}">${esc(c.name)}</b> <small>${esc(characterStatus(c))} · ${categoryName(c.category)}</small></div>
+    <div class="cd-head">${driverNameHtml(c)} <small>${esc(characterStatus(c))} · ${categoryName(c.category)}</small></div>
     <div class="cd-body">
-      <div class="cd-stats">${bars}${quote ? `<div class="cd-quote${quote.length > QUOTE_LONG ? ' long' : ''}">${esc(quote)}</div>` : ''}</div>
+      <div class="cd-stats">${statBarsHtml(c)}${quote ? `<div class="cd-quote${quote.length > QUOTE_LONG ? ' long' : ''}">${esc(quote)}</div>` : ''}</div>
       <div class="cd-sig"><div class="cd-sig-name">${sigName(c)} <small>${t('menu.recharge', { s: c.signature.cooldown })}</small></div>
       <div class="cd-sig-short">${signatureIconSvg(c.signature.icon, 32)}<span>${sigShort(c)}</span></div>
       <div class="cd-sig-long">${sigDescription(c)}</div>
@@ -148,6 +160,8 @@ export class DriverPicker {
   private mouseAt = '';
   /** Mode Coalitions : camp affiché sur chaque carte. */
   private teams = false;
+  /** Choix à deux : une seule liste (principaux, bonus, perso), sans onglets, chaque joueur pouvant aller partout. */
+  private all = false;
   /** Déjà affichée au moins une fois (portraits demandés). */
   shown = false;
 
@@ -335,15 +349,59 @@ export class DriverPicker {
     this.cols = Math.max(1, this.o.columns(Math.max(main.length, bonus.length)));
     const chunk = (l: number[]): number[][] => Array.from({ length: Math.ceil(l.length / this.cols) }, (_, r) => l.slice(r * this.cols, (r + 1) * this.cols));
     const tabs = { main: chunk(main), bonus: [...chunk(bonus), ...chunk(customs)] };
+    if (this.all) {
+      this.cols = Math.max(1, Math.ceil((main.length + bonus.length + customs.length) / DUO_ROWS));
+      tabs.main = tabs.bonus = chunk([...main, ...bonus, ...customs]);
+    }
     this.rows = tabs[this.tab];
-    const visible = new Set(this.rows.flat());
+    const flat = this.rows.flat();
+    const visible = new Set(flat);
     this.cards.forEach((c, i) => {
       c.classList.toggle('hidden', !visible.has(i));
-      c.style.gridColumnStart = i === customs[0] ? '1' : '';
+      c.style.gridColumnStart = i === customs[0] && !this.all ? '1' : '';
+      c.style.order = this.all ? String(flat.indexOf(i)) : '';
     });
     this.root.style.setProperty('--cols', String(this.cols));
     // Hauteur de l'onglet le plus haut : changer d'onglet ne fait bouger ni les cartes ni la fiche.
     this.root.style.setProperty('--rows', String(Math.max(tabs.main.length, tabs.bonus.length)));
+  }
+
+  /** Rangées affichées (indices). */
+  get shownRows(): readonly (readonly number[])[] {
+    return this.rows;
+  }
+
+  /** Choix à deux (`all`) ou grille habituelle à onglets. */
+  setAll(on: boolean): void {
+    if (on === this.all) return;
+    this.all = on;
+    this.root.classList.toggle('dp-all', on);
+    if (!on) this.markDuo(null);
+    this.layout();
+  }
+
+  /** Curseurs des deux joueurs (null : aucun). `mouse` : carte que la souris montre déjà. */
+  markDuo(cursors: readonly { at: number; tag: string; locked: boolean; away: boolean }[] | null, mouse = -1): void {
+    if (cursors) this.sel = mouse;
+    this.cards.forEach((c, i) => {
+      if (cursors) c.classList.remove('selected');
+      c.classList.toggle('duo-locked', !!cursors?.some((x) => x.at === i && x.locked));
+      for (const p of [0, 1]) {
+        const x = cursors?.[p];
+        const on = x?.at === i;
+        c.classList.toggle(`cur-p${p + 1}`, on);
+        let tag = c.querySelector<HTMLElement>(`.duo-tag.p${p + 1}`);
+        if (!on) tag?.remove();
+        else {
+          if (!tag) {
+            tag = document.createElement('span');
+            c.appendChild(tag);
+          }
+          tag.className = `duo-tag p${p + 1}${x.locked ? ' locked-in' : ''}${x.away ? ' away' : ''}`;
+          tag.textContent = x.tag;
+        }
+      }
+    });
   }
 
   /** L'écran vient de s'afficher : grille recalculée, pilote montré visible, portraits manquants mis en file. */

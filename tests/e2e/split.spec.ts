@@ -17,21 +17,39 @@ async function load(page: Page): Promise<string[]> {
 }
 
 test.describe('Écran partagé 2 joueurs', () => {
-  test('menu : 2 joueurs → J1 puis J2 (pilotes différents) → course à 2 viewports', async ({ page }) => {
+  test('menu : 2 joueurs choisissent en même temps, chacun avec ses touches → course à 2 viewports', async ({ page }) => {
     const errors = await load(page);
     await openFeatureByKeys(page, 'duo'); // À plusieurs → « 2 joueurs sur cet écran »
-    await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 1');
-    await expect(page.locator('.char-keys')).toContainText('Espace');
-    await page.keyboard.press('Enter'); // J1 = pilote surligné (Philippe)
-    await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 2');
-    await expect(page.locator('.char-card.taken')).toHaveCount(1);
-    await expect(page.locator('.char-keys')).toContainText('IJKL'); // J2 : préréglage « IJKL » par défaut
-    // J2 ne peut pas reprendre le pilote de J1
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.overlay.menu:not(.hidden) h2')).toContainText('Joueur 2');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('Enter'); // J2 = Attal
+    const [s1, s2] = [page.getByTestId('duo-sheet-1'), page.getByTestId('duo-sheet-2')];
+    const at = () => page.evaluate(() => [1, 2].map((p) => document.querySelector<HTMLElement>(`.cur-p${p}`)?.dataset.char));
+    await expect(s1).toContainText('Joueur 1 en haut');
+    await expect(s1.locator('.duo-keys')).toContainText('Espace');
+    await expect(s2.locator('.duo-keys')).toContainText('IJKL'); // J2 : préréglage « IJKL » par défaut
+    const [a, b] = await at();
+    expect(a).not.toBe(b);
+    // Chacun son curseur ; les deux sur la même carte, deux étiquettes.
+    await page.keyboard.press('KeyJ');
+    await expect.poll(at).toEqual([a, a]);
+    await expect(page.locator('.cur-p1 .duo-tag')).toHaveText(['J1', 'J2']);
+    // J1 valide (Espace) : J2 ne peut plus prendre ce pilote, même avec sa touche.
+    await page.keyboard.press('Space');
+    await expect(s1.locator('.duo-state')).toContainText('Prêt');
+    await expect(s2.locator('.duo-state')).toHaveText('Pris par J1');
+    await page.keyboard.press('Semicolon');
+    await expect(s2.locator('.duo-state')).toHaveText('Pris par J1');
+    await page.keyboard.press('KeyD'); // prêt : son curseur ne bouge plus
+    await page.keyboard.press('ArrowRight'); // flèches de secours : au joueur pas prêt
+    await expect.poll(at).toEqual([a, b]);
+    // Changer d'avis : la même touche, ou Échap.
+    await page.keyboard.press('Space');
+    await expect(s1).not.toHaveClass(/ready/);
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Escape');
+    await expect(s1).not.toHaveClass(/ready/);
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Semicolon');
+    await expect(s2).toHaveClass(/ready/);
+    await page.waitForFunction(() => window.__game!.game.menus.screen === 'track'); // tout seul
     await expect(page.locator('.track-card')).toHaveCount(21);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 15_000 });
@@ -46,7 +64,7 @@ test.describe('Écran partagé 2 joueurs', () => {
     expect(st.n).toBe(8);
     expect(st.humans).toEqual([0, 1]);
     expect(st.players).toHaveLength(2);
-    expect(st.players[0].id).not.toBe(st.players[1].id);
+    expect(st.players.map((p) => p.id)).toEqual([a, b]);
     expect(st.players[0].vp.y).toBeGreaterThan(st.players[1].vp.y); // J1 en haut
     await expect(page.locator('.hud-race[data-player="1"]')).toBeVisible();
     await expect(page.locator('.hud-race[data-player="2"]')).toBeVisible();

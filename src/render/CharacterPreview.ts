@@ -26,6 +26,10 @@ const GROUP_POSES = [
   { x: 2.05, z: -0.9, yaw: -0.5 },
 ] as const;
 
+/** Choix à deux : écart au centre et recul de la caméra (m). */
+const PAIR_X = 1.45;
+const PAIR_DISTANCE = 9.4;
+
 /** Modèles gardés : chacun retient son visage (0,8 Mo). Un pilote revu plus tard est remonté en quelques millisecondes. */
 const MODELS_KEPT = 4;
 
@@ -34,6 +38,9 @@ export class CharacterPreview {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
   private readonly turntable = new THREE.Group();
+  /** Choix à deux : le pilote de J2, à droite de celui de J1. */
+  private readonly turntable2 = new THREE.Group();
+  private second: CharacterKart | null = null;
   private readonly models = new Map<string, CharacterKart>();
   private current: CharacterKart | null = null;
   private time = 0;
@@ -44,7 +51,7 @@ export class CharacterPreview {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x404060, 1.6));
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.4);
     sun.position.set(3, 6, 5);
-    this.scene.add(sun, this.turntable);
+    this.scene.add(sun, this.turntable, this.turntable2);
     this.camera.position.set(0, 2.2, 6.4);
     this.camera.lookAt(0, 0.75, 0);
   }
@@ -63,7 +70,7 @@ export class CharacterPreview {
   private trim(keep: number): void {
     for (const [key, m] of this.models) {
       if (this.models.size <= keep) return;
-      if (m === this.current) continue;
+      if (m === this.current || m === this.second) continue;
       this.models.delete(key);
       m.face.dispose();
     }
@@ -105,7 +112,7 @@ export class CharacterPreview {
     cam.lookAt(0, 0.78, 0);
     const group = new THREE.Group();
     const used = defs.slice(0, GROUP_POSES.length).map((d) => this.model(d));
-    this.turntable.visible = false;
+    this.turntable.visible = this.turntable2.visible = false;
     this.scene.add(group);
     used.forEach((m, i) => {
       const p = GROUP_POSES[i];
@@ -122,23 +129,63 @@ export class CharacterPreview {
     out.height = r.domElement.height;
     g.drawImage(r.domElement, 0, 0);
     this.scene.remove(group);
-    this.turntable.visible = true;
+    this.turntable.visible = this.turntable2.visible = true;
     for (const m of used) {
       m.headLook.rotation.y = 0;
       m.face.setExpression('neutral');
       m.root.removeFromParent();
     }
     if (this.current) this.turntable.add(this.current.root);
+    if (this.second) this.turntable2.add(this.second.root);
     this.sleep();
     return true;
   }
 
+  /** Choix à deux : J1 à gauche, J2 à droite ; un seul kart s'ils regardent le même pilote. */
+  setPair(a: CharacterDef, b: CharacterDef): void {
+    if (a.id === b.id) return this.setCharacter(a);
+    const m = this.model(b);
+    if (this.current === m) this.current = null; // J1 quitte ce pilote, J2 le garde
+    if (this.second !== m) {
+      if (this.second) this.release(this.second, this.turntable2);
+      this.second = m;
+      this.turntable2.add(m.root);
+      m.face.setExpression('laugh');
+      this.laughTime = SELECT_LAUGH;
+    }
+    this.show(a);
+    this.frame();
+  }
+
   setCharacter(def: CharacterDef): void {
+    if (this.second) {
+      this.release(this.second, this.turntable2);
+      this.second = null;
+    }
+    this.show(def);
+    this.frame();
+  }
+
+  private release(m: CharacterKart, from: THREE.Group): void {
+    m.face.setExpression('neutral');
+    m.headLook.rotation.y = 0;
+    from.remove(m.root);
+  }
+
+  /** Un kart au centre, ou deux côte à côte vus d'un peu plus loin. */
+  private frame(): void {
+    const x = this.second ? PAIR_X : 0;
+    this.turntable.position.x = -x;
+    this.turntable2.position.x = x;
+    this.camera.position.set(0, 2.2, this.second ? PAIR_DISTANCE : 6.4);
+    this.camera.lookAt(0, 0.75, 0);
+  }
+
+  private show(def: CharacterDef): void {
     const m = this.model(def);
     if (this.current === m) return;
     if (this.current) {
-      this.current.face.setExpression('neutral');
-      this.turntable.remove(this.current.root);
+      this.release(this.current, this.turntable);
     }
     this.current = m;
     this.turntable.add(m.root);
@@ -163,12 +210,16 @@ export class CharacterPreview {
     }
     this.time += dt;
     const swing = Math.sin(this.time * SWING_SPEED) * SWING_ANGLE;
-    this.turntable.rotation.y = swing;
+    this.turntable.rotation.y = this.turntable2.rotation.y = swing;
+    if (this.second) this.second.headLook.rotation.y = -swing * HEAD_COMPENSATION;
     if (this.current) {
       this.current.headLook.rotation.y = -swing * HEAD_COMPENSATION;
       if (this.laughTime > 0) {
         this.laughTime -= dt;
-        if (this.laughTime <= 0) this.current.face.setExpression('neutral');
+        if (this.laughTime <= 0) {
+          this.current.face.setExpression('neutral');
+          this.second?.face.setExpression('neutral');
+        }
       }
     }
     r.render(this.scene, this.camera);

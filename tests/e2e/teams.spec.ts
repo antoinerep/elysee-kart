@@ -301,26 +301,25 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await page.addInitScript((l) => localStorage.setItem('elysee-kart.splitLayout', l), layout);
     const errors = await load(page, '?mobile=0&nosw=1');
     await openFeature(page, 'teamsDuo');
-    const row = page.getByTestId('team-row');
-    const title = page.locator('.char-box h2');
-    const duo = page.getByTestId('team-duo');
-    await expect(title).toHaveText(/^Joueur 1 (à gauche|à droite|en haut|en bas) : choisis ton pilote$/);
-    await page.waitForTimeout(500);
-    expect(await badgeProblems(page)).toEqual([]);
-    // J1 : Merkel, rive gauche. J2 : Macron, rive gauche → alliés.
+    const [s1, s2] = [page.getByTestId('duo-sheet-1'), page.getByTestId('duo-sheet-2')];
+    const duo = page.getByTestId('duo-allies');
+    await expect(s1.locator('.menu-player')).toHaveText(`Joueur 1 ${layout === 'vertical' ? 'à gauche' : 'en haut'}`);
+    await expect(s2.locator('.menu-player')).toHaveText(`Joueur 2 ${layout === 'vertical' ? 'à droite' : 'en bas'}`);
+    // J1 : Merkel, rive gauche. J2 : Macron, rive gauche → alliés. Chacun avec ses touches.
     await (await driverCard(page, 'merkel')).click();
-    await expect(title).toHaveText(/^Joueur 1 (à gauche|à droite|en haut|en bas) : choisis ton camp$/);
-    await expect(duo).toBeHidden();
-    await row.locator('.team-btn.gauche').click();
-    await expect(title).toHaveText(/^Joueur 2 (à gauche|à droite|en haut|en bas) : choisis ton pilote$/);
-    await expect(row.locator('.team-btn.selected')).toHaveText('Peu importe'); // le choix de J1 ne passe pas à J2
+    await expect(s1.locator('.duo-camp')).toHaveClass(/active/);
+    await page.keyboard.press('KeyA');
+    await page.keyboard.press('Space');
+    await expect(s1).toHaveClass(/ready/);
+    await expect(s1.locator('.team-btn.selected')).toHaveText('‹ Gauche');
+    await expect(s2.locator('.team-btn.selected')).toHaveText('Peu importe'); // le choix de J1 ne passe pas à J2
     await (await driverCard(page, 'macron')).click();
     await expect(duo).toHaveText('Camps opposés : débat en direct.'); // « Peu importe » va en face
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('KeyJ');
     await expect(duo).toHaveText('Même camp : vous voilà alliés.');
-    expect(await layoutProblems(page, '.char-box .team-row, .char-box .char-keys, .char-box .split-row, .char-bottom .char-preview')).toEqual([]);
+    expect(await layoutProblems(page, '.char-box .char-grid, .duo-sheet, .duo-sheet button, .duo-foot, .char-box .split-row, .char-bottom .char-preview')).toEqual([]);
     await page.screenshot({ path: `test-results/coalitions-duo-pilote-${layout}.png` });
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Semicolon');
     await expect(page.locator('.team-duo-line')).toHaveText('Même camp : vous voilà alliés.');
     await page.locator('.overlay.menu:not(.hidden) .go-btn').click();
     await racing(page);
@@ -373,7 +372,8 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 30_000 });
     await page.evaluate(() => window.__game!.race.finalize());
     await page.locator('.results .menu-btn', { hasText: 'Changer de pilote' }).click();
-    await expect(title).toHaveText(/^Joueur 1 (à gauche|à droite|en haut|en bas) : choisis ton pilote$/);
+    await expect(s1).toBeVisible();
+    await expect(s1).not.toHaveClass(/ready/);
     await page.evaluate(() => window.__game!.startRace({ skipCountdown: true, trackId: 'test', players: 2 }));
     await page.waitForTimeout(400);
     await expect(band).toBeHidden();

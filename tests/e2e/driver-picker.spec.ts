@@ -37,7 +37,7 @@ async function open(browser: Browser, w: number, h: number, cards: Cards, featur
   if (cards === 50) await useFakeCustoms(page);
   await openFeature(page, feature, touch ? 'tap' : 'click');
   await expect(page.locator('.char-grid > *')).toHaveCount(cards);
-  await expect(page.locator('.char-grid > :visible')).toHaveCount(MAIN); // ouvert sur « Principaux »
+  await expect(page.locator('.char-grid > :visible')).toHaveCount(feature === 'duo' ? cards : MAIN); // ouvert sur « Principaux » ; à deux, tout le monde d'un coup
   return page;
 }
 const selected = (page: Page) => page.locator('.char-grid > .selected');
@@ -95,7 +95,7 @@ for (const { w, h } of WIDE)
       await page.context().close();
       const duo = await open(browser, w, h, cards, 'duo');
       await duo.locator('.char-card').nth(2).click();
-      await expect(duo.locator('.char-card.taken .pick-badge')).toHaveText('J1');
+      await expect(duo.locator('.char-card.duo-locked .duo-tag.p1')).toHaveText('J1 ✓');
       expect(await problems(duo, false), 'à deux').toEqual([]);
       await duo.context().close();
     });

@@ -763,6 +763,8 @@ export class Game {
     this.preview = new CharacterPreview(this.menus.previewCanvas);
     scheduleTitleStars(this.menus.starsCanvas, this.preview, () => this.menus.lastPilot);
     this.menus.onCharacterChange = (def) => this.preview.setCharacter(def);
+    this.menus.onPairChange = (a, b) => this.preview.setPair(a, b);
+    this.menus.padLabels = (i) => this.input.padLabels(i);
     // Atelier : pilotes perso enregistrés (localStorage) → jouables + cartes de l'écran pilote.
     registerCustomDrivers(loadCustomDrivers());
     this.menus.setCustomCharacters(customCharacterList());
@@ -2245,6 +2247,7 @@ export class Game {
       }
     }
     this.tutorial.refreshControls();
+    this.menus.refreshDuo();
   }
 
   /** Pause ou reprise voulue par le joueur : en ligne, elle concerne tout le monde. */
@@ -2452,7 +2455,7 @@ export class Game {
         this.gp.nav(a);
       } else if (this.mode === 'menu') {
         this.sfx(menuSound(a));
-        this.menus.nav(a);
+        this.menus.nav(a, input.menuPlayer);
         if (this.menus.screen !== 'title') this.started = true;
       } else if (this.tutorial.endOpen) {
         this.sfx(menuSound(a));
@@ -2625,6 +2628,7 @@ export class Game {
     const virtual = inRace ? this.virtualInput : null;
     const virtual2 = duo || crew ? this.virtualInput2 : null;
     input.autoGasSuspended = race.phase === 'countdown'; // gaz auto : pas pendant les feux (sinon « calé »)
+    input.setDuoMenu(this.mode === 'menu' && this.menus.duoPicking && !this.gate.open && !anyPanelOpen() && !this.modalOpen(), this.mode === 'menu');
     const polled = input.poll(); // lit aussi la manette (navigation des menus)
     // Au téléphone en accélération automatique, la pédale est cachée : pas de départ turbo possible.
     this.hud.canPressGas = !(input.touch.active && input.touch.autoGas);

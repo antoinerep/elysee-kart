@@ -21,7 +21,7 @@ async function load(page: Page, query = '?mobile=0&nosw=1', last: object | null 
 const SHOWN: Record<Exclude<Feature, 'tutorial'>, string> = {
   race: '.char-grid',
   timeTrial: '.char-grid',
-  duo: '.char-keys, .char-grid',
+  duo: '.duo-sheet, .char-grid',
   gp: '.gp-menu',
   battle: '.overlay.battle-setup',
   teams: '.char-grid',
