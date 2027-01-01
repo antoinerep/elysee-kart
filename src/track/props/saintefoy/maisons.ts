@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import { Face, UP, type Skin } from '../caventou/kit';
 import { real, type P2 } from './layout';
-import { corners, type Bourg } from './bourg';
+import { corners, inside, type Bourg } from './bourg';
+import { lieu } from './facades';
 import { PLOTS, STREETS, type Box } from './plan';
 
 export const C = {
@@ -42,8 +43,8 @@ export function fenetre(f: Face, u: number, y: number, w: number, h: number, shu
   if (sill) f.rect(u - 0.15, u + w + 0.15, y - 0.2, y - 0.07, 0.12, C.white);
 }
 
-/** Toit au-dessus d'un rectangle `w` × `d` (façade `f`, profondeur vers l'arrière), égout à `H`, débord `o`. */
-export function toit(f: Face, w: number, d: number, H: number, kind: Look['roof'], color: number, o = 0.55, pitch = 0.36): number {
+/** Toit au-dessus d'un rectangle `w` × `d` (façade `f`, profondeur vers l'arrière), égout à `H`, débord `o` ; `along` : faîte parallèle à la façade. */
+export function toit(f: Face, w: number, d: number, H: number, kind: Look['roof'], color: number, o = 0.55, pitch = 0.36, along?: boolean): number {
   const m = f.mass;
   const under = new THREE.Color(color).multiplyScalar(0.55).getHex();
   const A = f.p(-o, H, o);
@@ -57,16 +58,22 @@ export function toit(f: Face, w: number, d: number, H: number, kind: Look['roof'
     return H + 0.45;
   }
   const down = new THREE.Vector3(0, -1, 0);
-  // rive : dessous des débords et bandeau
-  m.poly([A, B, f.p(w, H, 0), f.p(0, H, 0)], under, down);
-  m.poly([D, C2, f.p(w, H, -d), f.p(0, H, -d)], under, down);
-  m.poly([A, D, f.p(0, H, -d), f.p(0, H, 0)], under, down);
-  m.poly([B, C2, f.p(w, H, -d), f.p(w, H, 0)], under, down);
+  const long = along ?? w >= d;
+  // rive : dessous des débords et bandeau (rampants laissés nets sur les pignons)
+  const [front, side] = kind === 'gable' ? [long, !long] : [true, true];
+  if (front) {
+    m.poly([A, B, f.p(w, H, 0), f.p(0, H, 0)], under, down);
+    m.poly([D, C2, f.p(w, H, -d), f.p(0, H, -d)], under, down);
+  }
+  if (side) {
+    m.poly([A, D, f.p(0, H, -d), f.p(0, H, 0)], under, down);
+    m.poly([B, C2, f.p(w, H, -d), f.p(w, H, 0)], under, down);
+  }
   const t = f.t.clone();
   const e = 0.14;
   const up = (p: THREE.Vector3): THREE.Vector3 => p.clone().setY(p.y + e);
   const [a, b, c, g] = [up(A), up(B), up(C2), up(D)];
-  for (const [p, q, n] of [[A, B, f.n], [C2, D, back], [B, C2, t], [D, A, t.clone().negate()]] as const) m.poly([p, q, up(q), up(p)], under, n);
+  for (const [p, q, n] of [[A, B, f.n], [C2, D, back], [B, C2, t], [D, A, t.clone().negate()]] as const) if (Math.abs(n.dot(f.n)) > 0.5 ? front : side) m.poly([p, q, up(q), up(p)], under, n);
   if (kind === 'shed') {
     const r = d * pitch * 0.7;
     const [c1, g1] = [c.clone().setY(c.y + r), g.clone().setY(g.y + r)];
@@ -76,7 +83,6 @@ export function toit(f: Face, w: number, d: number, H: number, kind: Look['roof'
     m.poly([c, g, g1, c1], under, back);
     return H + r;
   }
-  const long = w >= d;
   const half = (long ? d : w) / 2 + o;
   const rise = half * pitch;
   const top = H + e + rise;
@@ -97,16 +103,28 @@ export function toit(f: Face, w: number, d: number, H: number, kind: Look['roof'
     gable(a, b, r0, f.n);
     gable(c, g, r1, back);
   }
+  if (kind === 'gable') {
+    // planche de rive en biais et dessous du débord, à chaque pignon
+    const ends = long ? ([[a, r0, g, t.clone().negate()], [b, r1, c, t]] as const) : ([[a, r0, b, f.n], [g, r1, c, back]] as const);
+    const low = (p: THREE.Vector3, k: number): THREE.Vector3 => p.clone().setY(p.y - k);
+    for (const [p, r, q, n] of ends)
+      for (const x of [p, q]) {
+        m.poly([x, r, low(r, 0.26), low(x, 0.26)], under, n);
+        const inner = (v: THREE.Vector3): THREE.Vector3 => low(v, 0.04).addScaledVector(n, -o);
+        m.poly([low(x, 0.04), low(r, 0.04), inner(r), inner(x)], under, down);
+      }
+  }
   return top;
 }
 
 /** Pignons d'un toit à deux pans, de la couleur du mur. */
-function pignons(f: Face, w: number, d: number, H: number, wall: number, skin: Skin, pitch = 0.36, o = 0.55): void {
-  const long = w >= d;
-  const r = ((long ? d : w) / 2 + o) * pitch + 0.06;
+export function pignons(f: Face, w: number, d: number, H: number, wall: number, skin: Skin, pitch = 0.36, o = 0.55, along?: boolean): void {
+  const long = along ?? w >= d;
+  const r = ((long ? d : w) / 2 + o) * pitch + 0.1;
+  const k = o * pitch + 0.08;
   if (long)
-    for (const [u, n] of [[0, f.t.clone().negate()], [w, f.t]] as const) f.mass.poly([f.p(u, H, 0), f.p(u, H, -d), f.p(u, H + r, -d / 2)], wall, n, skin);
-  else for (const [v, n] of [[0, f.n], [-d, f.n.clone().negate()]] as const) f.mass.poly([f.p(0, H, v), f.p(w, H, v), f.p(w / 2, H + r, v)], wall, n, skin);
+    for (const [u, n] of [[0, f.t.clone().negate()], [w, f.t]] as const) f.mass.poly([f.p(u, H, 0), f.p(u, H, -d), f.p(u, H + k, -d), f.p(u, H + r, -d / 2), f.p(u, H + k, 0)], wall, n, skin);
+  else for (const [v, n] of [[0, f.n], [-d, f.n.clone().negate()]] as const) f.mass.poly([f.p(0, H, v), f.p(w, H, v), f.p(w, H + k, v), f.p(w / 2, H + r, v), f.p(0, H + k, v)], wall, n, skin);
 }
 
 export function cheminee(f: Face, u: number, back: number, y0: number, y1: number, color = 0xb5765a): void {
@@ -244,6 +262,9 @@ const KNOWN: readonly (readonly [number, number, Partial<Look>])[] = [
   [36, 77, { wall: 0xf1dcae, tile: C.tile, floors: 2, shutter: 0xf1efe8, roof: 'hip' }],
 ];
 
+/** Abscisse d'un tronçon relevé des deux côtés. */
+const releve = (s: number): boolean => s < lieu(338) || (s > lieu(640) && s < lieu(985)) || (s > lieu(1200) && s < lieu(1250)) || s > lieu(1284);
+
 export function* buildMaisons(t: Bourg): Steps<void> {
   const near: { x: number; z: number; look: Look }[] = [];
   const [v0, v1] = [t.sr(-262, 131), t.sr(-84, 251)];
@@ -252,6 +273,9 @@ export function* buildMaisons(t: Bourg): Steps<void> {
     const [x, z] = parts[0];
     const d = t.toTrack(x, z);
     if (d > 150) continue; // noyée dans la brume
+    // tronçons relevés façade par façade : ces maisons-là sont déjà debout
+    if (d < 23 && releve(t.s([x, z]))) continue;
+    if (t.releve.some((r) => parts.some((b) => [...corners(b), [b[0], b[1]] as P2].some((p) => inside(p[0], p[1], r)) || r.some((p) => inside(p[0], p[1], corners(b)))))) continue;
     let seed = (Math.imul(Math.round(x * 7) ^ 0x5bd1, 2654435761) ^ Math.imul(Math.round(z * 11), 1597334677)) >>> 0;
     const rnd = (): number => {
       seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
@@ -310,7 +334,7 @@ export function* buildMaisons(t: Bourg): Steps<void> {
     }
     parts.forEach((b, k) => {
       const l = k === 0 ? look : { ...look, floors: Math.max(1, look.floors - (b[2] * b[3] < parts[0][2] * parts[0][3] * 0.6 ? 1 : 0)) };
-      corps(t, b, l, toward, d < 38, k === 0, rnd);
+      corps(t, b, l, toward, d < 38 && !releve(s), k === 0, rnd);
       t.claim(corners(b));
     });
     if (n % 24 === 23) yield;

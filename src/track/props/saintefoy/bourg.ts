@@ -78,6 +78,8 @@ export class Bourg {
   readonly people: { x: number; z: number; yaw: number; cheer?: boolean }[] = [];
   readonly lane = lanePath();
   readonly built: { poly: readonly P2[]; x: number; z: number; r: number }[] = [];
+  /** Emprises des maisons relevées une à une. */
+  readonly releve: (readonly P2[])[] = [];
   private readonly h = new Float64Array((NX + 1) * (NZ + 1));
   private readonly near = new Uint8Array((NX + 1) * (NZ + 1));
   /** Un point de la piste (et du raccourci) tous les 4 m : x, y, z. */
@@ -281,13 +283,21 @@ export class Bourg {
 
   /** Point à `lat` de l'axe (droite +), abscisse `s`. */
   at(s: number, lat: number): P2 {
+    // interpolé entre deux échantillons : murs et portails gardent leur vraie largeur
     const q = this.spline;
-    const i = this.index(s);
-    return [q.px[i] - q.tz[i] * lat, q.pz[i] + q.tx[i] * lat];
+    const u = s / q.ds;
+    const k = u - Math.floor(u);
+    const i = this.index(Math.floor(u) * q.ds);
+    const j = (i + 1) % q.n;
+    const [tx, tz] = [q.tx[i] + (q.tx[j] - q.tx[i]) * k, q.tz[i] + (q.tz[j] - q.tz[i]) * k];
+    return [q.px[i] + (q.px[j] - q.px[i]) * k - tz * lat, q.pz[i] + (q.pz[j] - q.pz[i]) * k + tx * lat];
   }
   /** Altitude de la piste. */
   y(s: number): number {
-    return this.spline.py[this.index(s)];
+    const q = this.spline;
+    const u = s / q.ds;
+    const i = this.index(Math.floor(u) * q.ds);
+    return q.py[i] + (q.py[(i + 1) % q.n] - q.py[i]) * (u - Math.floor(u));
   }
   atY(s: number, lat: number, y: number): THREE.Vector3 {
     const [x, z] = this.at(s, lat);

@@ -1850,7 +1850,7 @@ Circuit `saintquentin` (hors Grands Prix), sur de vraies rues, à l'échelle 0,6
 
 ### 7.16 Sainte-Foy-lès-Lyon — les hauteurs
 
-Circuit `saintefoy` (hors Grands Prix), sur de vraies rues, à l'échelle 1,1. Fichiers : `src/track/cities/saintefoy.ts` et `src/track/props/saintefoy/` (`plan.ts` : emprises des bâtiments, données OpenStreetMap). Test : `tests/unit/track-saintefoy.test.ts`.
+Circuit `saintefoy` (hors Grands Prix), sur de vraies rues, à l'échelle 1,1. Fichiers : `src/track/cities/saintefoy.ts` et `src/track/props/saintefoy/` (`plan.ts` : emprises des bâtiments, données OpenStreetMap ; `releve.ts` : murs, portails, maisons, arbres, poteaux et panneaux relevés côté par côté, posés par `facades.ts` ; `annexes.ts` : devantures, horloge, entrée du domaine). Test : `tests/unit/track-saintefoy.test.ts`.
 
 | Élément | Valeur |
 |---|---|
@@ -1864,9 +1864,9 @@ Circuit `saintefoy` (hors Grands Prix), sur de vraies rues, à l'échelle 1,1. F
 | Tour des bots | 77 s en 50cc, 66 s en 100cc, 56 s en 150cc, 50 s en Élysée (moyenne sur 3 tours) |
 | Chapelle | silhouette ronde à coupole, intégrée au bâtiment en U ; aucun gag devant, pas de course à l'intérieur |
 | Musique | « La Dégringolade des hauteurs », 12/8, 144 BPM, composition originale |
-| Budget mesuré | 149 400 triangles, 75 maillages, 6,9 Mo |
+| Budget mesuré | 156 500 triangles (160 000 au plus), 77 maillages, 7,3 Mo, 64 appels de dessin en course |
 
-Inventé : tour du bassin par les jardins, lacets du bois et grand saut, chicane du parking, passage du chantier et sa grue, objets qui roulent, silhouette de Lyon à l'horizon, magasin « LE MARCHÉ ». Écarts avec la réalité : rues élargies, relief adouci, rues quittées par la course réduites à une amorce derrière des barrières.
+Inventé : tour du bassin par les jardins, lacets du bois et grand saut, chicane du parking, passage du chantier et sa grue, objets qui roulent, silhouette de Lyon à l'horizon, magasin « LE MARCHÉ », lavandes et bancs à l'entrée du domaine. Écarts avec la réalité : façades simplifiées, enseignes sans nom, rues élargies, relief adouci, rues quittées par la course réduites à une amorce derrière des barrières.
 
 ## 8. Direction artistique & performance
 

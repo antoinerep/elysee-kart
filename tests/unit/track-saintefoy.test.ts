@@ -189,7 +189,7 @@ describe('Sainte-Foy — décor et budgets', () => {
     expect([...bad].slice(0, 12)).toEqual([]);
   }, 240_000);
 
-  it('budget : 80 maillages, 150 000 triangles, 10,5 Mo ; mode fluide', () => {
+  it('budget : 90 maillages, 160 000 triangles, 10,5 Mo ; mode fluide', () => {
     let [meshes, tris, bytes] = [0, 0, 0];
     const seen = new Set<unknown>();
     track.root.traverse((o) => {
@@ -207,8 +207,8 @@ describe('Sainte-Foy — décor et budgets', () => {
       }
     });
     console.log(`Sainte-Foy : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
-    expect(meshes).toBeLessThan(80);
-    expect(tris).toBeLessThan(150_000);
+    expect(meshes).toBeLessThan(90);
+    expect(tris).toBeLessThan(160_000);
     expect(bytes / 1e6).toBeLessThanOrEqual(10.5);
     expect(fluidRule('passants:saintefoy')).toBe('everywhere');
     expect(fluidRule('saintefoy:details')).toBe('detail');

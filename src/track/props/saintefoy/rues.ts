@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Face, UP, type Mass, type Skin } from '../caventou/kit';
-import { HOUSE_AT, platane } from './depart';
+import { HOUSE_AT } from './depart';
 import { CARS } from './domaine';
 import { LANE, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, type P2 } from './layout';
 import { inside, toPath, type Bourg } from './bourg';
 import { C } from './maisons';
+import { lieu, maison, mur, panneau, plante, portail as portailReleve, pose, poteaux, surLigne, type Pose } from './facades';
 import { POOLS, STREETS } from './plan';
+import { MAISONS, MURS, PANNEAUX, PLANTES, PORTAILS, POTEAUX } from './releve';
 
 export type Style =
   | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'galets' | 'lierre' | 'ocre' | 'bache' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'butee' | 'potelets' | 'soutien' | 'beton' | 'bord' | 'barriere' | 'rien';
@@ -261,7 +263,26 @@ export function repeint(track: BuiltTrack, tones: readonly (readonly [from: numb
 
 }
 
-export function* buildRues(t: Bourg): Steps<void> {
+/** Maisons, murs, portails, poteaux, panneaux et arbres du relevé. */
+export function* buildReleve(t: Bourg, o: Pose): Steps<void> {
+  for (const [i, q] of MAISONS.entries()) {
+    maison(t, q, o);
+    if (i % 12 === 11) yield;
+  }
+  for (const [i, q] of MURS.entries()) {
+    mur(t, q, o);
+    if (i % 12 === 11) yield;
+  }
+  for (const q of PORTAILS) portailReleve(t, q);
+  yield;
+  for (const q of PLANTES) plante(t, q);
+  for (const q of PANNEAUX) panneau(t, q);
+  poteaux(t, POTEAUX);
+  yield;
+}
+export const poseReleve = (t: Bourg): Pose => pose(t, PORTAILS);
+
+export function* buildRues(t: Bourg, o: Pose): Steps<void> {
   const len = t.spline.length;
   const S = (e: number, n: number): number => t.sr(e, n);
   const coin = S(-264, -199);
@@ -309,7 +330,7 @@ export function* buildRues(t: Bourg): Steps<void> {
     { side: -1, from: carrefour - 30, to: carrefour + 46, styles: ['potelets'] },
     { side: 1, from: carrefour - 8, to: chantier + 4, styles: ['potelets'] },
     { side: -1, from: carrefour + 46, to: entree - 22, styles: ['blanc', 'haie', 'blanc'], lot: 24 },
-    { side: 1, from: chantier + 4, to: entree - 14, styles: ['palissade'] },
+    { side: 1, from: chantier + 4, to: entree - 14, styles: ['potelets'] },
     { side: -1, from: entree - 22, to: entree + 20, styles: ['potelets'] },
     { side: 1, from: entree - 14, to: entree + 22, styles: ['haie'] },
     // parking puis ruelle
@@ -326,6 +347,7 @@ export function* buildRues(t: Bourg): Steps<void> {
     { side: -1, from: fonds + 8, to: len, styles: ['vert', 'rouille'], lot: 30, gates: true },
   ];
   const mouths = STREETS;
+  const gates = PORTAILS.map((p) => [p.c, lieu(p.m) - p.w / 2, lieu(p.m) + p.w / 2] as const);
   let n = 0;
   for (const q of list) {
     const count = Math.max(1, Math.round((q.to - q.from) / PAN));
@@ -339,7 +361,11 @@ export function* buildRues(t: Bourg): Steps<void> {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const y = Math.min(t.y(s), t.y(s + step)) - 0.06;
       const f = t.face(a, b, t.at(s + step / 2, 0), y);
-      if (mouths.some((m) => toPath(mid[0], mid[1], m.pts) < m.half + 1.4)) {
+      const street = mouths.some((m) => toPath(mid[0], mid[1], m.pts) < m.half + 1.4);
+      // tronçon relevé : ses murs et ses portails sont déjà posés
+      if (!street && surLigne(o, q.side, s + step / 2)) continue;
+      if (street && gates.some(([c, p, r]) => c === q.side && s + step > p && s < r)) continue;
+      if (street) {
         pan(f, l, 'barriere', k, 0);
         continue;
       }
@@ -386,42 +412,15 @@ export function* buildRues(t: Bourg): Steps<void> {
     marque(t, s, s + 4 + t.rand() * 9, l, l + 1 + t.rand() * 1.6, [0x4f5257, 0x75777a, 0x595c61][Math.floor(t.rand() * 3)], 0.022);
   }
   for (let s = fonds + 22; s < len - 14; s += 24) marque(t, s, s + 6, -3 + t.rand() * 4, 2.4, 0x56595e, 0.022);
-  for (const s of [fonds - 10, fonds + 9, carrefour - 14, carrefour + 30, chantier + 12]) zebra(t, s);
+  for (const s of [fonds - 10, fonds + 9, carrefour - 14, carrefour + 30, chantier + 12, lieu(872) - 1.3, lieu(1315.4), lieu(1394.5)]) zebra(t, s);
+  // livraisons : zigzag jaune
+  for (let k = 0; k < 9; k++) marque(t, lieu(938) + k * 1.1, lieu(938) + k * 1.1 + 0.16, 3.9, 5.3, 0xe8b93a);
+  for (const l of [3.9, 5.2]) marque(t, lieu(938), lieu(938) + 9, l, l + 0.12, 0xe8b93a);
   for (let s = carrefour + 36; s < entree - 24; s += 6) if (Math.abs(s - chantier - 13) > 4) marque(t, s, s + 2.8, -0.08, 0.08, 0xf0efe9);
   for (let s = village; s < carrefour - 18; s += 5) marque(t, s, s + 2.2, 3.4, 3.55, 0xf0efe9);
   yield;
 
-  // ---- poteaux de bois et de béton, fils
-  const poles = (a: number, b: number, side: number, gap: number, wood: boolean): void => {
-    let prev: THREE.Vector3 | null = null;
-    for (let s = a; s < b; s += gap) {
-      const p = t.atY(s, side * 7.75, 0);
-      if (t.built.some((o) => inside(p.x, p.z, o.poly)) || mouths.some((m) => toPath(p.x, p.z, m.pts) < m.half)) continue;
-      const top = p.clone().setY(p.y + 8.2);
-      t.mass.tube(p.clone().setY(p.y - 0.3), top, wood ? 0.15 : 0.19, wood ? 0x6f5b45 : 0xb0aca2, 5, 0.1);
-      t.box(top.x, top.y - 0.5, top.z, 1.5, 0.1, 0.1, t.yaw(s), 0x5b4c3b);
-      const now = top.clone();
-      if (prev)
-        for (const [du, dy] of [[-0.6, -0.4], [0, -0.4], [0.6, -0.4], [0.1, -1.1]] as const) {
-          const w = t.yaw(s);
-          const o = new THREE.Vector3(Math.cos(w) * du, dy, -Math.sin(w) * du);
-          const [u, v] = [prev.clone().add(o), now.clone().add(o)];
-          const m = u.clone().add(v).multiplyScalar(0.5).setY((u.y + v.y) / 2 - 0.45);
-          for (const [g, h] of [[u, m], [m, v]] as const) {
-            const wide = new THREE.Vector3(0, 0.035, 0);
-            const face = new THREE.Vector3(-(h.z - g.z), 0, h.x - g.x);
-            t.mass.poly([g, h, h.clone().add(wide), g.clone().add(wide)], 0x2a2b2e, face);
-            t.mass.poly([g, h, h.clone().add(wide), g.clone().add(wide)], 0x2a2b2e, face.negate());
-          }
-        }
-      prev = now;
-    }
-  };
-  t.mass.keep(() => {
-    poles(26, coin - 14, -1, 31, true);
-    poles(bas + 34, carrefour - 20, -1, 33, false);
-    poles(angle + 24, len - 24, -1, 30, true);
-  });
+  // ---- lampadaires
   for (const [s, side] of [[coin + 44, 1], [grille - 6, -1], [carrefour + 58, -1], [chantier + 34, -1], [entree + 40, -1], [ruelle - 20, 1]] as const) {
     const [x, z] = t.at(s, side * 8.2);
     if (t.free(x, z, 0.8)) t.lamps.push({ x, z, yaw: t.yaw(s) + (side > 0 ? -Math.PI / 2 : Math.PI / 2) });
@@ -475,6 +474,7 @@ export function* buildArbres(t: Bourg): Steps<void> {
     if (inside(x, z, wood) || inside(x, z, gardens) || inside(x, z, parking)) continue;
     const toStart = (s - house + len * 1.5) % len - len / 2;
     if (side > 0 && toStart > -95 && toStart < 20 && lat < 24) continue;
+    if (lat < 27 && (s < lieu(336) || s > lieu(1288) || (s > lieu(616) && s < lieu(1040)))) continue; // jardins relevés un à un
     if (Math.hypot(x - HOUSE_AT[0], z - HOUSE_AT[1]) < 16) continue;
     if (t.toTrack(x, z) < 9.2 || !t.free(x, z, 1.5)) continue;
     const all = [t.trees, t.bare, t.cypress, t.cedars];
@@ -485,14 +485,5 @@ export function* buildArbres(t: Bourg): Steps<void> {
     else if (k % 7 === 4) t.bare.push({ ...q, s: 0.7 });
     else t.trees.push({ ...q, sy: q.s * (0.85 + t.rand() * 0.4), color: TINT[Math.floor(t.rand() * TINT.length)] });
     if (k % 60 === 0) yield;
-  }
-  // grands cèdres relevés sur la rue : vers 210 m à droite, et avant le dernier carrefour à gauche
-  for (const [s, lat] of [[222, 13.5], [t.sr(61.8, 41.7) + 24, -13], [t.sr(-264, -199) + 4, -17]] as const) {
-    const [x, z] = t.at(s, lat);
-    if (t.free(x, z, 1)) t.cedars.push({ x, z, s: 1.35, y: t.ground(x, z) - 0.2 });
-  }
-  for (const [s, lat] of [[40, -13], [150, 12.5], [t.sr(61.8, 41.7) + 40, -12.5]] as const) {
-    const [x, z] = t.at(s, lat);
-    if (t.free(x, z, 1)) platane(t, x, t.ground(x, z), z, 1);
   }
 }

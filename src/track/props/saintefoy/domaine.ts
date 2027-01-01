@@ -23,7 +23,9 @@ export const CHAPEL_TOP = 31;
 export const BASIN = { at: real(-327, -93), r: 7 } as const;
 const GARDEN: readonly P2[] = [real(-372, -68), real(-327, -30), real(-262, -95), real(-325, -138)];
 
-const WALL = 0xe6d5b2;
+const WALL = 0xd6ad94;
+const CLAIR = 0xe9dcc6;
+const VOLET = 0xa9c0c4;
 const STONE = 0xf3ead4;
 const ROOF = 0x8a5846;
 
@@ -37,7 +39,8 @@ function aile(t: Bourg, b: Box, y: number, H: number, toward: P2): void {
     const w = Math.hypot(r[0] - p[0], r[1] - p[1]);
     const f = t.face(p, r, [p[0] + r[0] - mid[0], p[1] + r[1] - mid[1]], y);
     const seen = (toward[0] - p[0]) * f.n.x + (toward[1] - p[1]) * f.n.z > 0;
-    f.rect(0, w, 0, H, 0, WALL, 'rough');
+    f.rect(0, w, 0, H, 0, CLAIR, 'rough');
+    f.rect(0, w, 0, 4.2, 0.03, WALL, 'rough');
     f.rect(0, w, 0, 1, 0.05, 0xc9b48e, 'rough');
     f.rect(0, w, 4.15, 4.4, 0.08, STONE);
     f.rect(0, w, H - 0.5, H, 0.1, STONE);
@@ -48,6 +51,8 @@ function aile(t: Bourg, b: Box, y: number, H: number, toward: P2): void {
       for (const [y0, h] of [[1.35, 2.3], [5.2, 2.1], [8.6, 1.9]] as const) {
         f.rect(u - 0.72, u + 0.72, y0 - 0.15, y0 + h + 0.2, 0.06, STONE);
         f.rect(u - 0.5, u + 0.5, y0, y0 + h, 0.08, C.glass);
+        // volets gris-bleu au rez-de-chaussée
+        if (y0 < 2) for (const g of [-1.18, 0.68]) f.rect(u + g, u + g + 0.5, y0, y0 + h, 0.1, VOLET);
       }
     }
     for (const u of [0, w - 0.7]) f.rect(u, u + 0.7, 0, H, 0.07, STONE);
@@ -132,12 +137,20 @@ export function* buildDomaine(t: Bourg): Steps<void> {
     f.shape([[-0.4, 12.6], [12.4, 12.6], [6, 16.2]], 0.2, STONE);
     f.mass.poly([f.p(-0.4, 12.6, 0.2), f.p(6, 16.2, 0.2), f.p(6, 16.2, -7), f.p(-0.4, 12.6, -7)], ROOF, UP, 'tile');
     f.mass.poly([f.p(12.4, 12.6, 0.2), f.p(6, 16.2, 0.2), f.p(6, 16.2, -7), f.p(12.4, 12.6, -7)], ROOF, UP, 'tile');
-    for (const u of [2.2, 6, 9.8]) for (const [y0, h] of [[0.4, 3.2], [5.2, 2.2], [8.7, 2]] as const) {
-      f.rect(u - 0.95, u + 0.95, y0 - 0.1, y0 + h + 0.25, 0.04, STONE);
-      f.rect(u - 0.7, u + 0.7, y0, y0 + h, 0.06, y0 < 1 ? 0x6a4630 : C.glass);
+    // passage voûté au rez-de-chaussée, grande baie cintrée au-dessus
+    const arc = (u: number, r: number, y0: number, spring: number, v: number, c: number, k = 0.8): void =>
+      f.shape([[u - r, y0], [u + r, y0], ...Array.from({ length: 9 }, (_, i) => [u + r * Math.cos((i * Math.PI) / 8), spring + r * k * Math.sin((i * Math.PI) / 8)] as const)], v, c);
+    arc(6, 3.1, 0, 2.5, 0.05, STONE);
+    arc(6, 2.6, 0, 2.5, 0.08, 0x3a332e);
+    arc(6, 1.7, 0, 1.9, 0.1, 0xb9a88c); // le jour, de l'autre côté
+    arc(6, 2.6, 5.7, 8.6, 0.05, STONE, 1);
+    arc(6, 2.1, 6, 8.5, 0.08, C.glass, 1);
+    for (const u of [4.6, 5.96, 7.3]) f.rect(u, u + 0.09, 6, 9.9, 0.1, STONE);
+    for (const y0 of [7.2, 8.5]) f.rect(3.95, 8.05, y0, y0 + 0.09, 0.1, STONE);
+    for (const u of [1.4, 10.6]) {
+      f.rect(u - 0.5, u + 0.5, 1.2, 3.5, 0.06, C.glass);
+      for (const g of [-1, 0.5]) f.rect(u + g, u + g + 0.5, 1.2, 3.5, 0.08, VOLET);
     }
-    f.block(1, 11, 0, 0.5, 0, 2.6, 0xd5cab2);
-    f.block(0.4, 11.6, 0, 0.25, 0, 3.4, 0xd5cab2);
     for (const u of [-36, -22, 22, 36]) cheminee(t.face(plan(u, 2), plan(u + 2, 2), plan(u, 30), y), 1, 2, 15.4, 18, 0xb5765a);
     chapelle(t, y);
     hangar(t);
@@ -236,6 +249,12 @@ export function* buildDomaine(t: Bourg): Steps<void> {
         if (t.rand() < 0.5 && !t.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 3)) t.cars.push({ x, z, yaw: Math.atan2(-dz, dx), color: CARS[Math.floor(t.rand() * CARS.length)] });
       }
     }
+  }
+  // marronniers en double rang devant le bâtiment, le long de l'allée
+  for (const v of [26, 34]) for (let u = -34; u <= 34; u += 8.5) {
+    const [x, z] = plan(u, v);
+    if (Math.abs(u) < 10 || t.toTrack(x, z) < 11 || !t.free(x, z, 2.4) || STREETS.some((s) => toPath(x, z, s.pts) < s.half + 1.6)) continue;
+    t.trees.push({ x, z, s: 1.35, sy: 1.5, yaw: u, color: 0xc4dca8 });
   }
 }
 

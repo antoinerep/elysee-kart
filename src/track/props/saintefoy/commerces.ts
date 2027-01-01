@@ -8,7 +8,8 @@ import { Face, UP } from '../caventou/kit';
 import { CARS } from './domaine';
 import { real, type P2 } from './layout';
 import { corners, inside, toPath, type Bourg } from './bourg';
-import { fenetre, toit } from './maisons';
+import { C, fenetre, toit } from './maisons';
+import { lieu } from './facades';
 import { marque, murLibre, pan } from './rues';
 import { STREETS, type Box } from './plan';
 
@@ -56,15 +57,19 @@ function magasin(t: Bourg): void {
       const low = dock ? 0x8d7488 : 0xe9e9e6;
       f.rect(0, w, 0, 3.7, 0, low, 'rough');
       // bardage en surplomb, nervuré
-      const clad = dock ? 0x775f74 : 0xa9b3b0;
+      const clad = dock ? 0x775f74 : park ? 0x4f555c : 0xe3e5e3;
       f.block(0, w, 3.7, H, 0, 0.35, clad);
       if (alley || dock || park) for (let u = 0.3; u < w - 0.2; u += alley ? 0.95 : 0.8) f.rect(u, u + 0.28, 3.75, H, 0.37, new THREE.Color(clad).multiplyScalar(0.88).getHex());
       f.block(0, w, H, H + 0.25, -0.2, 0.42, 0x6f7a78);
       if (alley) {
         for (let u = 4; u < w; u += 9.5) {
-          f.block(u, u + 0.16, 0, 3.7, 0, 0.14, 0xb5372f);
-          f.rect(u + 1.4, u + 6.6, 2.5, 3.45, 0.04, 0x55606a);
-          for (let v = 1; v < 5; v++) f.rect(u + 1.4 + v * 1.04, u + 1.48 + v * 1.04, 2.5, 3.45, 0.06, 0xd9dad7);
+          // descente bordeaux, bande de pavés de verre, double porte, hublot
+          f.block(u, u + 0.18, 0, 3.7, 0, 0.16, 0x7a2230);
+          f.rect(u + 3.9, u + 7.9, 2.95, 3.6, 0.03, 0xcfd2cd);
+          for (let v = 0; v < 10; v++) for (const g of [0, 1]) f.rect(u + 3.96 + v * 0.395, u + 4.3 + v * 0.395, 3 + g * 0.3, 3.26 + g * 0.3, 0.045, (v + g) % 3 ? 0x8d958f : 0xa99a78);
+          f.rect(u + 4.5, u + 6.5, 0.1, 2.35, 0.03, 0xb9bcb8);
+          for (const g of [0, 1]) f.rect(u + 4.56 + g * 0.97, u + 5.47 + g * 0.97, 0.12, 2.3, 0.045, 0xeeeeea);
+          f.shape(Array.from({ length: 8 }, (_, i) => [u + 5.3 + 0.16 * Math.cos(i * 0.785), 2.65 + 0.16 * Math.sin(i * 0.785)] as const), 0.05, 0x6a7074);
         }
         f.rect(0, w, 0, 0.35, 0.03, 0xb7b9b4);
       }
@@ -106,13 +111,17 @@ function chantier(t: Bourg): void {
   t.claim([f.p(0, 0), f.p(w, 0), f.p(w, 0, -d), f.p(0, 0, -d)].map((p) => [p.x, p.z] as const));
   t.mass.keep(() => {
     for (const [s, l] of [[f, w], [f.side(w, 1), d], [f.side(0, -1), d], [new Face(t.mass, f.p(w, 0, -d), f.t.clone().negate(), f.n.clone().negate()), w]] as const) {
-      s.rect(0, l, 0, H, 0, 0xf0dfba, 'rough');
-      s.rect(0, l, 0, 2.9, 0.04, 0xd8c9a9, 'rough');
+      s.rect(0, l, 0, H, 0, 0xece4cf, 'rough');
+      s.rect(0, l, 0, 2.9, 0.04, 0xbcb9b0, 'rough');
       for (let k = 1; k < 4; k++) s.rect(0, l, k * 3.05 - 0.1, k * 3.05 + 0.1, 0.06, 0xfaf0d6);
       const n = Math.floor(l / 4.3);
       for (let k = 0; k < 4; k++) for (let j = 0; j < n; j++) {
         const u = (l * (j + 0.5)) / n;
-        if (k === 0) s.rect(u - 1.2, u + 1.2, 0.3, 2.6, 0.06, 0x4a443c); // rez-de-chaussée encore ouvert
+        if (k === 0) {
+          // rez-de-chaussée : baies hautes à cadre clair, un passage
+          s.rect(u - 0.95, u + 0.95, 0.15, 2.65, 0.05, 0xf3efe4);
+          s.rect(u - 0.8, u + 0.8, 0.2, 2.5, 0.07, j === 2 ? 0x3f3a34 : C.glass);
+        }
         else if ((j + k) % 3 === 0) {
           s.rect(u - 1.5, u + 1.5, k * 3.05 + 0.1, k * 3.05 + 2.6, 0.03, 0x6a5b47);
           s.block(u - 1.6, u + 1.6, k * 3.05, k * 3.05 + 1.05, 0, 0.16, 0xf7ead0);
@@ -148,10 +157,10 @@ function chantier(t: Bourg): void {
 
 /** Étals du primeur : bâche sombre, cageots en pente, tas de fruits. */
 function etals(t: Bourg): void {
-  const s0 = t.sr(-186, 184);
+  const s0 = lieu(911.5);
   const fruit = [0xe8742c, 0xd9382f, 0xf2c53d, 0x7fae3f, 0xc9d24a, 0x8b3f6b];
   let k = 0;
-  for (let s = s0; s < t.sr(-131, 221) + 14; s += 3.1) {
+  for (let s = s0; s < lieu(939.5) - 3; s += 3.1) {
     const [a, b] = [t.at(s, -7.5), t.at(s + 2.9, -7.5)];
     const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if (STREETS.some((m) => toPath(mid[0], mid[1], m.pts) < m.half + 2.4)) continue;
@@ -167,9 +176,9 @@ function etals(t: Bourg): void {
       for (let i = 0; i < 3; i++) f.mass.add(new THREE.OctahedronGeometry(0.24, 0), new THREE.Matrix4().makeRotationY(i).setPosition(f.p(u0 + 0.2 + i * 0.25, 0.82 + (i % 2) * 0.2, -0.3 - (i % 2) * 0.45)), c);
     }
     // bâche sur deux mâts
-    f.mass.poly([f.p(-0.1, 2.35, 0.1), f.p(l + 0.1, 2.35, 0.1), f.p(l + 0.1, 3, -1.9), f.p(-0.1, 3, -1.9)], k % 3 === 1 ? 0x4f8f86 : 0x454b52, UP);
+    f.mass.poly([f.p(-0.1, 2.35, 0.1), f.p(l + 0.1, 2.35, 0.1), f.p(l + 0.1, 3, -1.9), f.p(-0.1, 3, -1.9)], s > lieu(927) ? (k % 2 ? 0xa9c6d2 : 0xe6ecec) : 0x454b52, UP);
     f.mass.poly([f.p(-0.1, 2.34, 0.1), f.p(l + 0.1, 2.34, 0.1), f.p(l + 0.1, 2.99, -1.9), f.p(-0.1, 2.99, -1.9)], 0x33383e, new THREE.Vector3(0, -1, 0));
-    f.rect(-0.1, l + 0.1, 2.08, 2.36, 0.1, k % 3 === 1 ? 0x3f7a72 : 0x383e45);
+    f.rect(-0.1, l + 0.1, 2.08, 2.36, 0.1, s > lieu(927) ? 0x8fb2c0 : 0x383e45);
     f.mass.tube(f.p(0, 0, 0), f.p(0, 2.35, 0), 0.05, 0x8f979e, 4);
     if (k % 3 === 2 && !t.built.some((o) => inside(back[0], back[1], o.poly))) t.people.push({ x: back[0], z: back[1], yaw: t.yaw(s) + 1.57 });
     k++;
@@ -189,7 +198,7 @@ function* parking(t: Bourg): Steps<void> {
     for (let s = s0; s < s1; s += 2.9) {
       const [c, n, f] = [t.at(s + 1.45, side * (lat + 2.5)), t.at(s, side * lat), t.at(s, side * (lat + 5))];
       if (![c, n, f].every(([x, z]) => ok(x, z) && t.toTrack(x, z) > lat - 0.4)) continue;
-      const g = [t.at(s + 0.13, side * (lat + 5)), t.at(s + 0.13, side * lat)];
+      const g = [t.at(s + 0.18, side * (lat + 5)), t.at(s + 0.18, side * lat)];
       t.drape([n, f, g[0], g[1]], 0.1, 0xf0efe9);
       const close = Math.hypot(...([0, 1] as const).map((i) => t.at(s + 2.9, side * (lat + 2.5))[i] - t.at(s, side * (lat + 2.5))[i])) < 2.2;
       if (close || t.cars.some((q) => Math.hypot(q.x - c[0], q.z - c[1]) < 2.7)) continue;
@@ -218,8 +227,18 @@ function* parking(t: Bourg): Steps<void> {
   const shelter = real(52, 197);
   if (t.free(shelter[0], shelter[1], 2)) {
     const y = t.ground(...shelter);
-    t.box(shelter[0], y + 2.3, shelter[1], 6, 0.12, 2.4, 0.75, 0x7fb0c4);
-    for (const u of [-2.6, 2.6]) t.box(shelter[0] + u * 0.73, y + 1.15, shelter[1] - u * 0.68, 0.1, 2.3, 2.2, 0.75, 0x8f979e);
+    t.box(shelter[0], y + 2.3, shelter[1], 7, 0.16, 2.6, 0.75, 0x22345a);
+    for (const u of [-3.3, -1.1, 1.1, 3.3]) t.box(shelter[0] + u * 0.73, y + 1.15, shelter[1] - u * 0.68, 0.12, 2.3, 2.4, 0.75, 0x2b4273);
+    for (const h of [0.5, 1.05]) t.box(shelter[0], y + h, shelter[1], 6.6, 0.07, 2.3, 0.75, 0x9fb0c4);
+    // places bleues, silhouette blanche simplifiée
+    for (const k of [0, 1]) {
+      const [x, z] = [shelter[0] - 3.4 - k * 3, shelter[1] - 6.4 + k * 2.8];
+      const P = (a: number, b: number): P2 => [x + a * 0.73 + b * 0.68, z - a * 0.68 + b * 0.73];
+      t.drape([P(-1.7, -2.6), P(1.7, -2.6), P(1.7, 2.6), P(-1.7, 2.6)], 0.1, 0xf0efe9);
+      t.drape([P(-1.55, -2.45), P(1.55, -2.45), P(1.55, 2.45), P(-1.55, 2.45)], 0.12, 0x3f86c4);
+      t.drape([P(-0.12, -1), P(0.12, -1), P(0.12, 1), P(-0.12, 1)], 0.14, 0xf0efe9);
+      t.drape([P(-0.6, 0.1), P(0.6, 0.1), P(0.6, 0.34), P(-0.6, 0.34)], 0.14, 0xf0efe9);
+    }
   }
 }
 const WALL = 7.2;
