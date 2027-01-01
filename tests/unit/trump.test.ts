@@ -88,7 +88,7 @@ describe('Droits de douane (Trump)', () => {
     expect(w.karts[0].coinSpeedMult).toBeCloseTo(1 + COIN_SPEED_PER_COIN * 4);
     expect(w.karts[1].coinSpeedMult).toBeCloseTo(1 + COIN_SPEED_PER_COIN * 3);
     expect(w.ctx.events.filter((e) => e.type === 'coinLoss').map((e) => [e.racerId, e.count])).toEqual([[1, 2], [2, 1]]);
-    expect(w.karts[0].boostTime).toBe(0);
+    expect(w.karts[0].boostTime).toBeGreaterThan(I.SIG_TARIFF_BOOST_TIME - 0.05); // boost dans tous les cas
   });
 
   it('4 pièces au plus, les plus proches d’abord ; la caisse pleine laisse passer qui a des pièces, pas qui n’en a pas', () => {
@@ -136,7 +136,7 @@ describe('Droits de douane (Trump)', () => {
     const w = taxed([[0, 0, V], [3, 40, V], [-3, 8, V]], [0, 5, 5]);
     w.karts[2].applyBoost(1, 1.3);
     w.fire();
-    expect(w.karts[0].boostTime).toBeGreaterThan(I.SIG_TARIFF_FALLBACK_TIME - 0.05);
+    expect(w.karts[0].boostTime).toBeGreaterThan(I.SIG_TARIFF_BOOST_TIME - 0.05);
     expect(w.coins.counts).toEqual([0, 5, 5]);
   });
 
@@ -159,8 +159,8 @@ describe('fiche et textes de Trump', () => {
   const v = VOICE_LINES.trump;
   const spoken = [...v.signature, ...v.overtake, ...v.hit, ...v.win, ...v.hurt!, ...v.start!, ...Object.values(v.versus!)];
 
-  it('invité, onglet Principaux, 5/1/1/5, voix anglaise', () => {
-    expect([castOf(c), c.group, c.camp, c.stats.speed, c.stats.acceleration, c.stats.handling, c.stats.weight]).toEqual(['main', 'invite', 'sans-boussole', 5, 1, 1, 5]);
+  it('invité, onglet Principaux, 4/3/2/3, voix anglaise', () => {
+    expect([castOf(c), c.group, c.camp, c.stats.speed, c.stats.acceleration, c.stats.handling, c.stats.weight]).toEqual(['main', 'invite', 'sans-boussole', 4, 3, 2, 3]);
     expect(VOICE_PROFILES.trump.lang).toBe('en-US');
     expect(Object.keys(v.versus!).sort()).toEqual(['macron', 'merkel', 'washington']);
   });

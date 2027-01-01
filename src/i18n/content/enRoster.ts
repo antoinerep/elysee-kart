@@ -270,7 +270,7 @@ export const roster: Readonly<Record<string, RosterText>> = {
   trump: {
     status: 'Guest — President of the United States',
     sig: 'Tariffs',
-    short: 'Tariffs — nearby karts pay you',
-    description: 'Nearby rivals pay you coins. With no coins, they slow down at the booth.',
+    short: 'Tariffs — boost, and nearby karts pay you',
+    description: 'Boost 1 s ×1.3, and nearby rivals pay you coins. With no coins, they slow down at the booth.',
   },
 };

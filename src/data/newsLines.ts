@@ -647,6 +647,26 @@ export const NEWS_TRACKS: Readonly<Record<string, NewsTrackInfo>> = {
       [0.926, 'dans la rue du départ'],
     ],
   },
+  saintefoy: {
+    city: 'à Sainte-Foy-lès-Lyon',
+    zones: [
+      [0, 'dans la rue du départ'],
+      [0.1, 'entre les pavillons'],
+      [0.22, 'dans l’allée du domaine'],
+      [0.28, 'dans les jardins à la française'],
+      [0.335, 'autour du bassin'],
+      [0.38, 'dans la descente du bois'],
+      [0.415, 'au grand saut du bois'],
+      [0.465, 'au fond du bois'],
+      [0.5, 'entre les murs de galets'],
+      [0.58, 'dans la montée du village'],
+      [0.645, 'devant les étals du primeur'],
+      [0.7, 'dans la grande rue'],
+      [0.745, 'au milieu des caddies'],
+      [0.84, 'dans la ruelle'],
+      [0.92, 'au dernier carrefour'],
+    ],
+  },
   caventou: {
     city: 'à Lille-Sud',
     zones: [
@@ -709,6 +729,7 @@ export function newsTrackKey(trackName: string): string {
   const n = trackName.toLowerCase();
   if (n.includes('lou-vroum')) return 'musee';
   if (n.includes('grand stade')) return 'stade';
+  if (n.includes('sainte-foy')) return 'saintefoy'; // avant « lyon »
   if (n.includes('saint-quentin')) return 'saintquentin';
   if (n.includes('stadtpark')) return 'stadtpark';
   if (n.includes('hambourg') || n.includes('hafen')) return 'hambourg';

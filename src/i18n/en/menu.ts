@@ -242,6 +242,8 @@ export default {
   'track.stadtpark': 'Stadtpark',
   'city.saintquentin': 'Rue Mulot',
   'track.saintquentin': 'Saint-Quentin',
+  'city.saintefoy': 'The Heights',
+  'track.saintefoy': 'Sainte-Foy-lès-Lyon',
   'city.marches': 'The Summit',
   'track.marches': 'The Steps of Power',
   'marches.lift': 'Lift out of order',

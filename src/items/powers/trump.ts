@@ -1,4 +1,4 @@
-/** Trump — Droits de douane : les karts proches lui paient des pièces ; qui n'en a pas ralentit au guichet. */
+/** Trump — Droits de douane : les karts proches lui paient des pièces ; qui n'en a pas ralentit au guichet. Lui part en boost dans tous les cas. */
 import * as THREE from 'three';
 import type { RacerState } from '../../core/types';
 import * as I from '../itemTuning';
@@ -77,9 +77,8 @@ export const trump: PowerDef = {
       e.targetId = o.id;
       e.a = due;
     }
-    if (near) return { active: I.SIG_TARIFF_FX_TIME };
-    r.kart.applyBoost(I.SIG_TARIFF_FALLBACK_TIME, I.SIG_TARIFF_FALLBACK_MULT);
-    return { active: I.SIG_TARIFF_FALLBACK_TIME };
+    r.kart.applyBoost(I.SIG_TARIFF_BOOST_TIME, I.SIG_TARIFF_BOOST_MULT);
+    return { active: near ? I.SIG_TARIFF_FX_TIME : I.SIG_TARIFF_BOOST_TIME };
   },
   step(h, e) {
     // L'invité tient ses propres comptes de pièces (vitesse) : il rejoue le paiement une fois, sans l'annoncer.

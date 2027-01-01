@@ -30,6 +30,7 @@ import { CAMPAIGN } from './score/campaign';
 import { CHAMBRE } from './score/chambre';
 import { MUSEE } from './score/musee';
 import { STADE } from './score/stade';
+import { SAINTEFOY } from './score/saintefoy';
 import { SAINTQUENTIN } from './score/saintquentin';
 import { BURLE } from './score/burle';
 import { CONCERT } from './score/concert';
@@ -49,7 +50,7 @@ import { PARIS } from './score/paris';
 import { ROME } from './score/rome';
 
 /** Thèmes du séquenceur (courses). */
-export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'musee' | 'stade' | 'saintquentin' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'ecole' | 'oldtimer' | 'vernissage' | 'acqua';
+export type ScoreId = 'campaign' | 'lyon' | 'hamburg' | 'monistrol' | 'lille' | 'paris' | 'rome' | 'berlin' | 'banquet' | 'chambre' | 'musee' | 'stade' | 'saintquentin' | 'saintefoy' | 'braderie' | 'hafenfest' | 'conscrits' | 'burle' | 'concert' | 'ecole' | 'oldtimer' | 'vernissage' | 'acqua';
 /** Tout ce que `playMusic` sait lancer : un thème de course, ou la musique du menu. */
 export type ThemeId = ScoreId | 'menu';
 export type JingleId = 'start' | 'victory' | 'finish' | 'podium' | 'immunite';
@@ -201,6 +202,7 @@ export const THEMES: Readonly<Record<ScoreId, ThemeDef>> = {
   musee: MUSEE,
   stade: STADE,
   saintquentin: SAINTQUENTIN,
+  saintefoy: SAINTEFOY,
   braderie: BRADERIE,
   hafenfest: HAFENFEST,
   conscrits: CONSCRITS,
@@ -214,7 +216,7 @@ export const THEMES: Readonly<Record<ScoreId, ThemeDef>> = {
 
 export { JINGLES };
 
-export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'saintquentin', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage', 'acqua'];
+export const THEME_IDS: readonly ThemeId[] = ['menu', 'campaign', 'lyon', 'hamburg', 'monistrol', 'lille', 'paris', 'rome', 'berlin', 'banquet', 'chambre', 'musee', 'stade', 'saintquentin', 'saintefoy', 'braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage', 'acqua'];
 export function isThemeId(s: string): s is ThemeId {
   return (THEME_IDS as readonly string[]).includes(s);
 }
@@ -223,6 +225,7 @@ export function isThemeId(s: string): s is ThemeId {
 export function themeForTrack(idOrName: string | undefined): ScoreId {
   const s = (idOrName ?? '').toLowerCase();
   for (const fete of ['braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage', 'acqua'] as const) if (s.endsWith(`:${fete}`)) return fete;
+  if (s.includes('saintefoy') || s.includes('sainte-foy')) return 'saintefoy'; // toujours avant Lyon (« lès-Lyon »)
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('musee') || s.includes('musée') || s.includes('lou-vroum')) return 'musee';
   if (s.includes('saintquentin') || s.includes('saint-quentin') || s.includes('rue mulot')) return 'saintquentin';

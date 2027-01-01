@@ -36,6 +36,7 @@ const VIEWS = {
   musee: [0.97, 0, 7],
   stade: [0.5, -10, 9],
   saintquentin: [0.6, 20, 8, 72, 6],
+  saintefoy: [0.3, -30, 6, 66, 0],
   marches: [0.7, 0, 9],
 };
 

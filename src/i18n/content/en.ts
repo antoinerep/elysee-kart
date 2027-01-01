@@ -282,6 +282,10 @@ export const content: Content = {
       city: 'in Saint-Quentin',
       zones: ['outside the yellow house', 'on Rue Mulot', 'at the roundabout', 'on Boulevard Roosevelt', 'under the park’s plane trees', 'around the bandstand', 'on Rue du Moulin', 'on Rue des Jacobins', 'beneath the spire', 'behind the basilica', 'by the white tower', 'on Rue Raspail', 'on the long run to the finish', 'on the starting street'],
     },
+    saintefoy: {
+      city: 'in Sainte-Foy-lès-Lyon',
+      zones: ['on the starting street', 'between the houses', 'on the estate drive', 'in the formal gardens', 'around the fountain', 'on the way down through the woods', 'at the big jump in the woods', 'at the bottom of the woods', 'between the pebble walls', 'on the climb to the village', 'by the greengrocer’s stalls', 'on the high street', 'among the shopping trolleys', 'in the back lane', 'at the last junction'],
+    },
     caventou: {
       city: 'in South Lille',
       zones: ['on Rue Caventou', 'under the climbing arch in the square', 'on Rue Le Fort', 'on Rue Abélard', 'on Rue Michel-Ange', 'on Rue Berthelot', 'in the tower block car park', 'under the tower block', 'outside the school', 'on Rue d’Arsonval', 'on Rue Louis Spriet', 'on the old railway line', 'by the housing estate', 'on Rue Abélard', 'on Rue Caventou'],
@@ -299,6 +303,7 @@ export const content: Content = {
     "Chemin de l'épingle": 'Hairpin Lane',
     'Douves de la Citadelle': 'Citadel Moat',
     'Galerie de la Madeleine': 'Madeleine Arcade',
+    'Passage du chantier': 'Building Site Cut',
     'Allée du parking': 'Car Park Alley',
     'Lit du ruisseau': 'Stream Bed',
     'Abkürzung': 'Speicherstadt Shortcut',

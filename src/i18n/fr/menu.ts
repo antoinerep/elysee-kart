@@ -240,6 +240,8 @@ export default {
   'track.stadtpark': 'Stadtpark',
   'city.saintquentin': 'Rue Mulot',
   'track.saintquentin': 'Saint-Quentin',
+  'city.saintefoy': 'Les hauteurs',
+  'track.saintefoy': 'Sainte-Foy-lès-Lyon',
   'city.marches': 'Le Sommet',
   'track.marches': 'Les Marches du pouvoir',
   'marches.lift': 'Ascenseur en panne',

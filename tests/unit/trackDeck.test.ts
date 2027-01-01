@@ -18,7 +18,7 @@ describe('vignettes de l’écran circuit', () => {
   });
 
   // Trois circuits seulement : construire les vingt prendrait plus d'une minute.
-  it.each(['test', 'saintquentin', 'marches'])('%s : le tracé suit la ligne centrale (sinon relancer scripts/vignettes.mjs)', (id) => {
+  it.each(['test', 'saintquentin', 'saintefoy', 'marches'])('%s : le tracé suit la ligne centrale (sinon relancer scripts/vignettes.mjs)', (id) => {
     const curve = TRACK_REGISTRY.find((e) => e.meta.id === id)!.create!().centerline;
     const pts = Array.from({ length: 72 }, (_, i) => curve.getPointAt(i / 72));
     const [xs, zs] = [pts.map((p) => p.x), pts.map((p) => p.z)];

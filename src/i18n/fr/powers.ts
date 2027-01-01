@@ -194,7 +194,7 @@ export default {
   'sig.giscard.act': 'aspiration bien plus longue pendant {s}',
   'sig.mitterrand.act': 'ta vitesse monte peu à peu pendant {s}',
   'sig.mitterrand.say': 'Le temps travaille pour moi.',
-  'sig.trump.act': 'les karts proches te paient {n} pièces, ou ralentissent',
+  'sig.trump.act': 'boost, et les karts proches te paient {n} pièces ou ralentissent',
   'fx.dazzle': 'ébloui {s}',
   'fx.grip': 'adhérence −{p} pendant {s}',
   'fx.boostCut': 'boost coupé',

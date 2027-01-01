@@ -2,7 +2,7 @@
 
 Jeu de course arcade 3D satirique, jouable gratuitement dans le navigateur : **https://antoinerep.github.io/elysee-kart/**
 
-Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3 Turbo, Motion de Censure, En même temps…), 19 circuits (de vraies villes, un banquet, une chambre d'enfant…), multijoueur à 2 sur le même écran et en ligne sans serveur.
+Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3 Turbo, Motion de Censure, En même temps…), 20 circuits (de vraies villes, un banquet, une chambre d'enfant…), multijoueur à 2 sur le même écran et en ligne sans serveur.
 
 ## Qui sommes-nous ?
 
@@ -85,7 +85,7 @@ GitHub n'a pas de messagerie privée. Pour me joindre :
 - **Code source** : [PolyForm Noncommercial 1.0.0](LICENSE.md) — utilisation, modification et fork libres, **sans usage commercial**.
 - **Contenus** (personnages, textes, musique, décors) : [CC BY-NC-SA 4.0](LICENSE-CONTENT.md) — crédit obligatoire, pas d'usage commercial, partage dans les mêmes conditions.
 - Ces licences ne donnent aucun droit sur le nom ou l'image des personnes réelles caricaturées.
-- Plans des circuits Caventou et Stadtpark : © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL.
+- Plans des circuits Caventou, Stadtpark et Sainte-Foy-lès-Lyon : © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL.
 - Les dépendances (three.js, trystero, nostr-tools…) restent sous leur propre licence.
 
 Forks bienvenus, tant que ça reste gratuit, crédité et drôle.

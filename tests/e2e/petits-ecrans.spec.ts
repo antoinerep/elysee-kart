@@ -73,7 +73,7 @@ test('ordinateur : « Lancer la course » visible sans défiler, pour tous les c
     if (lang === 'de')
       await page.evaluate(() => {
         const best = [{ time: 61.234, characterId: 'merkel', date: 1 }];
-        const ids = 'test lyon hambourg monistrol lille paris rome berlin marseille bruxelles londres venise repas chambre caventou stadtpark musee stade saintquentin marches'.split(' ');
+        const ids = 'test lyon hambourg monistrol lille paris rome berlin marseille bruxelles londres venise repas chambre caventou stadtpark musee stade saintquentin saintefoy marches'.split(' ');
         const entries = Object.fromEntries(ids.flatMap((id) => ['50cc', '100cc', '150cc', '200cc'].flatMap((d) => [[`${id}|${d}|lap`, best], [`${id}|${d}|total|3`, best]])));
         localStorage.setItem('elysee-kart.records.v1', JSON.stringify({ version: 1, entries }));
       });
