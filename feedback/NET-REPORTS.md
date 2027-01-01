@@ -4,6 +4,14 @@
 
 Joueurs : humains + bots. Gêne : secondes gênées par le réseau / l’appareil / l’hôte. Latence, gigue : moyenne (pire), en ms. Silence : le plus long, en ms (nombre de blocages). Images : par seconde (la plus longue, en ms).
 
+## 0.13.0+85fa70d
+
+**Synthèse** : 1 partie(s), 1 bilan(s). Causes : rien d’anormal 1. Par relais : 1 sur 1. Médianes, hôtes : – images/s, image la plus longue – ms, silence – ms ; invités : 30 images/s, image la plus longue 50 ms, silence 877 ms, latence 208 ms, gigue 67 ms.
+
+| Partie | Circuit | Joueurs | Rôle | Appareil | Liaison | Cause | Gêne (s) | Latence | Gigue | Silence | Images | Corrections |
+|---:|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | chambre 150cc | 2 + 6 | invité | téléphone chrome | relais | rien d’anormal | 1 / 0 / 5 sur 166 | 208 (555) | 67 (733) | 877 (1) | 30 (50) | 0.7/min, 0 sauts |
+
 ## 0.11.0+a9daf5d
 
 **Synthèse** : 1 partie(s), 1 bilan(s). Causes : rien d’anormal 1. Par relais : 1 sur 1. Médianes, hôtes : – images/s, image la plus longue – ms, silence – ms ; invités : 59 images/s, image la plus longue 53 ms, silence 401 ms, latence 154 ms, gigue 49 ms.
