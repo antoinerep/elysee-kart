@@ -16,6 +16,8 @@ export interface BatteryLike {
 export const ECO_PROMPT_LEVEL = 0.3;
 /** Niveau à partir duquel elle s'active d'elle-même au départ d'une course. */
 export const ECO_AUTO_LEVEL = 0.2;
+/** Marge entre le bandeau et le contenu de l'écran (px). */
+const ECO_GAP_PX = 8;
 
 export function shouldOfferEco(b: Pick<BatteryLike, 'charging' | 'level'>, eco: boolean, answered: boolean): boolean {
   return !b.charging && b.level <= ECO_PROMPT_LEVEL && !eco && !answered;
@@ -55,6 +57,9 @@ export class EcoPrompt {
     this.no = this.button('eco-no', false);
     this.el.append(this.text, this.yes, this.no);
     root.appendChild(this.el);
+    // Place réservée au titre et en pause (variable CSS `--ek-eco-h`) : le bandeau ne masque aucun bouton.
+    // L'observateur suit aussi le masquage par CSS, le redimensionnement et la longueur du texte.
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.publishHeight()).observe(this.el);
     const get = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
     if (typeof get === 'function') void get.call(navigator).then((b) => this.bind(b), () => undefined);
   }
@@ -96,6 +101,12 @@ export class EcoPrompt {
     }
     this.el.classList.toggle('note', note);
     this.el.classList.toggle('hidden', !ask && !note);
+  }
+
+  /** `--ek-eco-h` (sur <html>) = hauteur occupée par le bandeau à boutons, 0 s'il est masqué ou réduit à sa phrase. */
+  private publishHeight(): void {
+    const h = this.el.classList.contains('note') ? 0 : this.el.getBoundingClientRect().height;
+    document.documentElement.style.setProperty('--ek-eco-h', `${h > 0 ? Math.ceil(h) + ECO_GAP_PX : 0}px`);
   }
 
   private button(cls: string, yes: boolean): HTMLElement {

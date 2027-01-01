@@ -2392,7 +2392,7 @@ Conseil affiché à l'hôte : « Hébergez depuis le Wi-Fi ou la fibre plutôt q
 | Draw calls | ≤ 90 | ≤ 110 | — |
 | Résolution dynamique | FPS moyen < 50 sur 3 s : pixelRatio − 0,25. FPS > 58 pendant 10 s : + 0,25 (dans les bornes) | idem | `MOBILE_DPR_STEP` = 0,25 🆕 |
 | Mode économie (option) | Plafond à 30 FPS (rendu une frame sur deux) ; la physique reste à 120 Hz | — | — |
-| Économie automatique | Débranché et batterie à 20 % ou moins (`ECO_AUTO_LEVEL`) : activée au départ de la course suivante, dite en une phrase pendant les feux, retirée d'un bouton en pause ou au titre ; rebranché : réglage d'avant à la course suivante. Un choix du joueur (oui ou non à l'économie, qualité Haute ou Moyenne, « Sans limite ») l'emporte toujours. Safari et iPhone ne donnent pas la batterie : réglage manuel seulement | — | — |
+| Économie automatique | Débranché et batterie à 20 % ou moins (`ECO_AUTO_LEVEL`) : activée au départ de la course suivante, dite en une phrase pendant les feux, retirée d'un bouton en pause ou au titre (le bandeau y réserve sa place, variable `--ek-eco-h` : il ne masque aucun bouton) ; rebranché : réglage d'avant à la course suivante. Un choix du joueur (oui ou non à l'économie, qualité Haute ou Moyenne, « Sans limite ») l'emporte toujours. Safari et iPhone ne donnent pas la batterie : réglage manuel seulement | — | — |
 
 La physique (8 karts à 120 Hz) n'est pas allégée : c'est la condition pour que le jeu en ligne entre mobile et desktop reste cohérent. Le garde-fou `MAX_STEPS_PER_FRAME` = 5 ✅ s'applique (§3). Les bots continuent de tourner sur mobile.
 

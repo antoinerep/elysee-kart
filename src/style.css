@@ -391,7 +391,7 @@ html.still .mk-touch * { animation-play-state: paused !important; }
 /* Proposition d'économie de batterie (src/ui/EcoPrompt.ts). */
 .eco-prompt {
   position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--ek-consent-h, 0px)); transform: translateX(-50%); z-index: 40;
-  display: flex; align-items: center; gap: 10px; max-width: min(720px, 92vw); padding: 8px 12px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(720px, 92vw); padding: 8px 12px; box-sizing: border-box;
   background: rgba(16, 19, 42, 0.95); border: 2px solid #ffd23f; border-radius: 12px; color: #fff; font: 600 14px/1.3 system-ui, sans-serif; pointer-events: auto;
 }
 .eco-prompt.hidden { display: none; }
@@ -402,9 +402,18 @@ body:has(.overlay:not(.hidden):not(.title):not(.pause)) .eco-prompt { display: n
 /* Économie activée au départ : une phrase pendant les feux, sans bouton ni clic capté. */
 .eco-prompt.note { pointer-events: none; bottom: auto; top: 30%; }
 .eco-prompt.note button { display: none; }
-/* Téléphone : en pause, sur le titre plutôt que sur les boutons du bas. */
+/* Place réservée en pause (le titre : ui/menus.css). */
+#hud .overlay.pause { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ek-eco-h, 0px)); }
+/* Téléphone : bandeau plus bas ; en pause, en haut plutôt que vers les boutons du bas. */
 @media (max-height: 420px) {
-  body:has(.overlay.pause:not(.hidden)) .eco-prompt:not(.note) { bottom: auto; top: 6px; max-width: min(720px, 76vw); padding: 5px 10px; font-size: 13px; }
+  .eco-prompt { padding: 4px 8px; gap: 8px; font-size: 13px; line-height: 1.2; }
+  #hud .overlay.pause { padding-top: var(--ek-eco-h, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body:has(.overlay.pause:not(.hidden)) .eco-prompt:not(.note) { bottom: auto; top: 6px; max-width: min(720px, 100vw - 230px); } /* entre les bords et le bouton du son */
+}
+/* Écran étroit : texte plus petit, bandeau moins haut. */
+@media (max-width: 480px) {
+  .eco-prompt { gap: 6px; padding: 6px 8px; font-size: 12px; line-height: 1.25; }
+  .eco-prompt button { padding: 0 8px; }
 }
 .gs-eco small { display: block; font-size: 0.72em; font-weight: 500; opacity: 0.8; }
 

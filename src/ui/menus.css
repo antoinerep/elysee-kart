@@ -15,6 +15,10 @@
     calc(max(clamp(6px, 2dvh, 24px), env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px))
     max(clamp(8px, 2vw, 24px), env(safe-area-inset-left, 0px));
 }
+/* Place du bandeau batterie (`--ek-eco-h`, src/ui/EcoPrompt.ts), au-dessus de celle du bandeau cookies. */
+#hud .overlay.title {
+  padding-bottom: calc(max(clamp(6px, 2dvh, 24px), env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px) + var(--ek-eco-h, 0px));
+}
 /* Deux colonnes : logo et pilotes en vedette, puis les entrées ; pied de page discret. */
 #hud .overlay.title { background: linear-gradient(100deg, rgba(0, 35, 149, 0.28), rgba(10, 10, 40, 0.78) 68%); }
 .overlay.title .title-box {
@@ -220,6 +224,8 @@ html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux :
 @media (max-aspect-ratio: 1/1) {
   .overlay.title .title-box { grid-template: 'head' auto 'stars' minmax(0, 1fr) 'buttons' auto 'foot' auto / minmax(0, 1fr); }
   .overlay.hub .hub-card, html.mk-mobile .overlay.hub-party .hub-card { --per-row: 2; }
+  /* Deux bandeaux en bas (cookies et batterie) : le titre défile au-dessus d'eux, il ne passe pas dessous. */
+  .overlay.title .title-box { overflow: hidden auto; }
 }
 /* Bandeau iPhone « écran d'accueil » : il ne recouvre pas le pied de page. */
 html:has(.mk-a2hs:not(.hidden)) #hud .overlay.title { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 54px); }
@@ -283,6 +289,7 @@ html.mk-mobile .char-keys { display: none; }
       calc(max(4px, env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px))
       max(6px, env(safe-area-inset-left, 0px));
   }
+  #hud .overlay.title { padding-bottom: calc(max(4px, env(safe-area-inset-bottom, 0px)) + var(--ek-consent-h, 0px) + var(--ek-eco-h, 0px)); }
   .overlay.menu .menu-box { padding: 6px 10px; }
   .menu-box h2:not(.ek-title) { font-size: 20px; margin: 0 0 4px; }
   .menu-hint { display: none; }

@@ -153,6 +153,64 @@ test('économie de batterie : proposée à batterie basse, jamais imposée, mém
   expect(await page.evaluate(() => window.__game!.game.renderer.shadowMap.enabled)).toBe(true);
 });
 
+test('bandeau batterie : il ne recouvre aucun bouton du titre ni de la pause, à toutes les tailles', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getBattery', { value: () => Promise.resolve({ charging: false, level: 0.28, addEventListener: () => undefined }) });
+  });
+  const SIZES = [[1280, 720], [1024, 600], [844, 390], [667, 375], [390, 844]] as const;
+  /** Boutons et liens visibles à l'écran croisés par le bandeau, ou de `scope` dont le centre (ceux de `centres`) est recouvert. */
+  const covered = (scope: string, centres: string[]): Promise<string[]> =>
+    page.evaluate(([sel, must]) => {
+      const banner = document.querySelector('.eco-prompt')!.getBoundingClientRect();
+      const bad: string[] = [];
+      const name = (e: Element): string => `${e.className} « ${e.textContent?.trim().slice(0, 30)} »`;
+      for (const e of document.querySelectorAll('button, a')) {
+        if (e.closest('.eco-prompt, #consent-banner') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        const r = e.getBoundingClientRect();
+        // Partie vraiment à l'écran : le titre en portrait défile dans `.title-box`, ce qui en dépasse est coupé.
+        const box = getComputedStyle(e).position === 'fixed' ? null : e.closest('.title-box')?.getBoundingClientRect();
+        const bottom = box ? Math.min(r.bottom, box.bottom) : r.bottom;
+        if (bottom > r.top && r.left < banner.right && r.right > banner.left && r.top < banner.bottom && bottom > banner.top) bad.push('croisé : ' + name(e));
+      }
+      for (const s of must as string[]) {
+        const e = document.querySelector(`${sel} ${s}`)!;
+        e.scrollIntoView({ block: 'nearest' });
+        const r = e.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!hit || !e.contains(hit)) bad.push(`pas cliquable : ${s}`);
+      }
+      return bad;
+    }, [scope, centres] as const);
+  const reserved = (): Promise<string> => page.evaluate(() => document.documentElement.style.getPropertyValue('--ek-eco-h'));
+  const failures: string[] = [];
+  await page.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort());
+  // Le dernier passage ajoute le bandeau cookies (`ga` : identifiant de test), affiché au titre en même temps.
+  for (const lang of ['fr', 'de', 'de&ga=G-TEST000000']) {
+    await load(page, `?nosw&lang=${lang}`);
+    await expect(page.locator('#consent-banner')).toHaveCount(lang.includes('ga=') ? 1 : 0);
+    await expect(page.locator('.eco-prompt')).toBeVisible();
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      await expect(page.locator('.eco-prompt')).toBeVisible();
+      for (const f of await covered('.overlay.title', ['.play-btn', '.about-btn', '.lang-link'])) failures.push(`${lang} ${width}×${height} titre, ${f}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => window.__game!.start());
+    await expect.poll(reserved).toMatch(/^(0px)?$/); // masqué : plus de place réservée
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.eco-prompt')).toBeVisible();
+    for (const [width, height] of SIZES.filter(([w, h]) => w > h)) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      for (const f of await covered('.overlay.pause', ['.pause-resume'])) failures.push(`${lang} ${width}×${height} pause, ${f}`);
+    }
+  }
+  expect(failures).toEqual([]);
+});
+
 test('batterie à 18 % : économie d’elle-même au départ, dite pendant les feux, retirée d’un bouton, plus jamais remise', async ({ page }) => {
   await page.addInitScript(() => {
     const b = { charging: false, level: 0.18, addEventListener: () => undefined };
