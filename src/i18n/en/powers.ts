@@ -196,7 +196,7 @@ export default {
   'sig.giscard.act': 'much longer slipstream for {s}',
   'sig.mitterrand.act': 'your speed builds up for {s}',
   'sig.mitterrand.say': 'Time is on my side.',
-  'sig.trump.act': 'nearby karts pay you {n} coins, or slow down',
+  'sig.trump.act': 'boost, and nearby karts pay you {n} coins or slow down',
   'fx.dazzle': 'dazzled for {s}',
   'fx.grip': '−{p} grip for {s}',
   'fx.boostCut': 'boost cut',

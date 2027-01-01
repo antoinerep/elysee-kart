@@ -326,7 +326,7 @@ Catégories : **léger** = Poids 1–2, **moyen** = 3, **lourd** = 4–5. Object
 | **Jacques Chirac** _(ancien)_ | Ancien président (1995-2007) | Moyen | 5 | 2 | 2 | 3 | **La pomme roulante** : rouge, entière, feuille en antenne, cageot derrière | **Poignées de main** : 8 s ; boost 0,7 s ×1,25 par kart doublé, trois au plus ; élan d'entrée 0,5 s | 26 s |
 | **Valéry Giscard d'Estaing** _(ancien)_ | Ancien président (1974-1981) | Léger | 3 | 2 | 5 | 2 | **L'accordéon** : deux caisses bleu ciel, long soufflet, touches nacrées | **L'Accordéon** : 8 s ; aspiration à 35 m au lieu de 14, pleine en 0,5 s ; élan 0,6 s ×1,3 | 26 s |
 | **François Mitterrand** _(ancien)_ | Ancien président (1981-1995) | Lourd | 2 | 2 | 4 | 4 | **La pyramide de verre** : panneaux bleutés, arêtes de métal | **La Force tranquille** : la vitesse max monte de ×1 à ×1,15 en 8 s ; un coup reçu y met fin | 26 s |
-| **Donald Trump** _(invité)_ | Président des États-Unis | Lourd | 5 | 1 | 1 | 5 | **Porte-conteneurs doré** : trois conteneurs empilés derrière le siège, cravate rouge géante en banderole | **Droits de douane** : chaque rival à moins de 18 m paie 2 pièces (4 au plus en tout) ; sans pièce, ×0,75 pendant 1 s | 30 s |
+| **Donald Trump** _(invité)_ | Président des États-Unis | Moyen | 4 | 3 | 2 | 3 | **Porte-conteneurs doré** : trois conteneurs empilés derrière le siège, cravate rouge géante en banderole | **Droits de douane** : boost 1 s ×1,3 dans tous les cas ; chaque rival à moins de 18 m paie 2 pièces (4 au plus en tout) ; sans pièce, ×0,75 pendant 1 s | 30 s |
 | **George Washington** _(invité)_ | 1er président des États-Unis (1789-1797) | Lourd | 4 | 1 | 3 | 4 | **Barque à roues** en bois `#7A5230`, plat-bord chamois `#E3C58A`, proue dorée, rames rangées à bord, drapeau à treize étoiles à gauche | **Traversée du Delaware** : boost 3 s ×1,12 ; ni l'herbe ni les pièges ne l'arrêtent, les tirs oui | 30 s |
 
 **Choix du circuit.** Cliquer ou toucher une ville la choisit seulement ; le survol ne change rien. On règle ensuite variante, difficulté et tours, puis « Lancer la course » (ou Entrée) lance.
@@ -398,7 +398,7 @@ Tous les pilotes totalisent 12 points. Répartition (recomptée) : 5 légers (Ba
 
 **Donald Trump, 45e pilote** (invité, onglet Principaux, parle anglais ; sous-titres français, allemand et anglais)
 - **Allure** : la même que le convive du Repas présidentiel (mèche blonde, costume marine, cravate rouge sans fin). Ni logo, ni marque, ni slogan, ni casquette, ni drapeau. Kart porte-conteneurs doré ; parachute en cravate dépliée.
-- **Droits de douane** (`SIG_TARIFF_*`, `src/items/powers/trump.ts`) : les rivaux à 18 m ou moins sont servis du plus proche au plus loin. Chacun paie 2 pièces (ou celle qui lui reste) ; à 4 pièces reçues, les suivants qui en ont passent. Un rival sans pièce roule à ×0,75 pendant 1 s. Un rival en boost est épargné, un bouclier bloque et se consomme, les alliés ne paient rien. Personne à taxer : boost 0,8 s ×1,3.
+- **Droits de douane** (`SIG_TARIFF_*`, `src/items/powers/trump.ts`) : les rivaux à 18 m ou moins sont servis du plus proche au plus loin. Chacun paie 2 pièces (ou celle qui lui reste) ; à 4 pièces reçues, les suivants qui en ont passent. Un rival sans pièce roule à ×0,75 pendant 1 s. Un rival en boost est épargné, un bouclier bloque et se consomme, les alliés ne paient rien. Dans tous les cas : boost 1 s ×1,3 (`SIG_TARIFF_BOOST_*`).
 - **Solde** : jamais négatif ; au-delà de `COIN_MAX`, les pièces reçues sont perdues. Sans pièces en jeu (Bataille), il ne reste que le ralentissement.
 - **Bots** : deux rivaux à taxer à moins de 16 m, un seul après 3 s d'attente ; après 7 s, le boost seul en ligne droite (`AI_TARIFF_*`).
 - **En ligne** : l'hôte décide ; l'invité rejoue une fois le paiement sur ses propres comptes, pour garder la même vitesse.
@@ -489,7 +489,7 @@ Source : `docs/party-colors.md` (V = vérifié, P/I = pressenti ou incertain, à
 | `chirac` | Poignées de main — un boost à chaque kart doublé | Deux mains serrées |
 | `giscard` | L'Accordéon — ton aspiration porte bien plus loin | Accordéon ouvert |
 | `mitterrand` | La Force tranquille — ta vitesse monte peu à peu | Pente et flèche qui monte |
-| `trump` | Droits de douane — les karts proches te paient | Guichet, barrière levée et pièce |
+| `trump` | Droits de douane — boost, et les karts proches te paient | Guichet, barrière levée et pièce |
 | `washington` | Traversée du Delaware — boost long, hors-piste ignoré | Barque |
 
 **Partis partagés : comment on les distingue**
