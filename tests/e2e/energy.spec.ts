@@ -84,7 +84,7 @@ test('menus laissés sans action : figés, puis repris au premier geste', async 
 test.describe('téléphone', () => {
   const { defaultBrowserType: _d, ...iphone } = devices['iPhone 13 landscape'];
   test.use({ ...iphone });
-  test('en portrait, la course n’est plus dessinée ; elle l’est au retour en paysage', async ({ page }) => {
+  test('en portrait, la course n’est plus dessinée et passe en pause ; « Reprendre » la relance au retour en paysage', async ({ page }) => {
     await load(page, '?mobile=1&nosw=1');
     await page.evaluate(() => window.__game!.start());
     const size = page.viewportSize()!;
@@ -92,6 +92,9 @@ test.describe('téléphone', () => {
     await page.waitForTimeout(800);
     expect((await rates(page, 1000)).drawn).toBe(0);
     await page.setViewportSize(size);
+    await expect(page.locator('.overlay.pause')).toBeVisible();
+    await page.locator('.overlay.pause').getByText('Reprendre', { exact: true }).click();
+    await expect(page.locator('.overlay.pause')).toBeHidden();
     await page.waitForTimeout(500);
     expect((await rates(page, 1000)).drawn).toBeGreaterThan(5);
   });
