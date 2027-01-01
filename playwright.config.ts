@@ -1,4 +1,23 @@
-import { defineConfig } from '@playwright/test';
+import { chromium, defineConfig } from '@playwright/test';
+
+/**
+ * Batterie « en charge, pleine » dans tous les contextes : sous 30 % sans chargeur, le vrai Mac ferait apparaître
+ * `.eco-prompt` par-dessus les boutons. Posée sur le prototype : un test qui définit `navigator.getBattery` garde la sienne.
+ */
+const launch = chromium.launch.bind(chromium);
+chromium.launch = async (options) => {
+  const browser = await launch(options);
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => {
+    const context = await newContext(o);
+    await context.addInitScript(() => {
+      const full = { charging: true, level: 1, addEventListener: () => undefined };
+      Object.defineProperty(Navigator.prototype, 'getBattery', { configurable: true, value: () => Promise.resolve(full) });
+    });
+    return context;
+  };
+  return browser;
+};
 
 export default defineConfig({
   testDir: 'tests/e2e',
