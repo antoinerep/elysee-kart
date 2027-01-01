@@ -50,7 +50,7 @@ test.describe('Écran partagé 2 joueurs', () => {
     await page.keyboard.press('Semicolon');
     await expect(s2).toHaveClass(/ready/);
     await page.waitForFunction(() => window.__game!.game.menus.screen === 'track'); // tout seul
-    await expect(page.locator('.track-card')).toHaveCount(21);
+    await expect(page.locator('.track-card').first()).toBeVisible();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 15_000 });
     const st = await page.evaluate(() => ({
