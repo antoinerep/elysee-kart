@@ -833,9 +833,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v48 : mode « Vernissage » du musée ; un invité plus ancien ne le connaît pas.
  * v49 : mode « Acqua alta » de Venise (eau et passerelles) ; un invité plus ancien ne le connaît pas.
  * v50 : nouveau circuit « Saint-Quentin » ; un invité plus ancien ne peut pas le charger.
+ * v51 : nouveau circuit « Sainte-Foy-lès-Lyon » ; un invité plus ancien ne peut pas le charger.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 50;
+export const NET_PROTOCOL_VERSION = 51;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.

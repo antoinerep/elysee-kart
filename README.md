@@ -2,7 +2,7 @@
 
 Jeu de course arcade 3D satirique, jouable gratuitement dans le navigateur : **https://antoinerep.github.io/elysee-kart/**
 
-Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3 Turbo, Motion de Censure, En même temps…), 19 circuits (de vraies villes, un banquet, une chambre d'enfant…), multijoueur à 2 sur le même écran et en ligne sans serveur.
+Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3 Turbo, Motion de Censure, En même temps…), 20 circuits (de vraies villes, un banquet, une chambre d'enfant…), multijoueur à 2 sur le même écran et en ligne sans serveur.
 
 ## Qui sommes-nous ?
 

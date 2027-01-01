@@ -26,6 +26,7 @@ import { createTrack as createLondres } from '../../src/track/cities/londres';
 import { createTrack as createVenise } from '../../src/track/cities/venise';
 import { createTrack as createCaventou } from '../../src/track/cities/caventou';
 import { createTrack as createStadtpark } from '../../src/track/cities/stadtpark';
+import { createTrack as createSainteFoy } from '../../src/track/cities/saintefoy';
 import { createTrack as createSaintQuentin } from '../../src/track/cities/saintquentin';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 import { createBotBrain } from '../../src/ai/BotDriver';
@@ -62,6 +63,7 @@ const CASES: Case[] = [
   { id: 'venise', make: () => createVenise(), pads: false },
   { id: 'caventou', make: () => createCaventou(), pads: true },
   { id: 'stadtpark', make: () => createStadtpark(), pads: true },
+  { id: 'saintefoy', make: () => createSainteFoy(), pads: false },
   { id: 'saintquentin', make: () => createSaintQuentin(), pads: false },
 ];
 

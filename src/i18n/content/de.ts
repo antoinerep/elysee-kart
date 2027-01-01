@@ -284,6 +284,10 @@ export const content: Content = {
       city: 'in Saint-Quentin',
       zones: ['vor dem gelben Haus', 'in der Rue Mulot', 'am Kreisverkehr', 'auf dem Boulevard Roosevelt', 'unter den Platanen im Park', 'rund um den Musikpavillon', 'in der Rue du Moulin', 'in der Rue des Jacobins', 'unter dem Spitzturm', 'hinter der Basilika', 'am weißen Turm', 'in der Rue Raspail', 'auf der langen Zielgeraden', 'in der Startstraße'],
     },
+    saintefoy: {
+      city: 'in Sainte-Foy-lès-Lyon',
+      zones: ['in der Startstraße', 'zwischen den Einfamilienhäusern', 'auf der Allee des Anwesens', 'in den Barockgärten', 'rund um den Brunnen', 'in der Waldabfahrt', 'am großen Waldsprung', 'unten im Wald', 'zwischen den Kieselmauern', 'im Anstieg zum Dorf', 'vor den Obstständen', 'auf der Hauptstraße', 'zwischen den Einkaufswagen', 'in der Gasse', 'an der letzten Kreuzung'],
+    },
     caventou: {
       city: 'in Lille-Süd',
       zones: ['in der Rue Caventou', 'unter dem Kletterbogen am Spielplatz', 'in der Rue Le Fort', 'in der Rue Abélard', 'in der Rue Michel-Ange', 'in der Rue Berthelot', 'auf dem Parkplatz am Wohnblock', 'unter dem Wohnblock', 'vor der Schule', 'in der Rue d’Arsonval', 'in der Rue Louis Spriet', 'auf der alten Bahnstrecke', 'vor der Wohnanlage', 'in der Rue Abélard', 'in der Rue Caventou'],
@@ -301,6 +305,7 @@ export const content: Content = {
     "Chemin de l'épingle": 'Haarnadelweg',
     'Douves de la Citadelle': 'Graben der Zitadelle',
     'Galerie de la Madeleine': 'Madeleine-Passage',
+    'Passage du chantier': 'Baustellenweg',
     'Allée du parking': 'Parkplatzgasse',
     'Lit du ruisseau': 'Bachbett',
     'Escaliers du Panier': 'Panier-Treppen',
