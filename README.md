@@ -2,7 +2,7 @@
 
 Jeu de course arcade 3D satirique, jouable gratuitement dans le navigateur : **https://antoinerep.github.io/elysee-kart/**
 
-Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3 Turbo, Motion de Censure, En même temps…), 13 circuits (de vraies villes, un banquet et une chambre d'enfant), multijoueur à 2 sur le même écran et en ligne sans serveur.
+Drifts à mini-turbo, figures sur les tremplins, pouvoirs « politiques » (49.3 Turbo, Motion de Censure, En même temps…), 19 circuits (de vraies villes, un banquet, une chambre d'enfant…), multijoueur à 2 sur le même écran et en ligne sans serveur.
 
 ## Qui sommes-nous ?
 
@@ -18,6 +18,59 @@ Co-créateurs, direction artistique, game design et bêta-testeurs : **Sam**, **
 - le jeu ne soutient ni ne combat aucun parti ou candidat : tout le monde en prend pour son grade, avec bienveillance.
 
 Le jeu est gratuit, sans publicité et sans revenu. Si une personne représentée, ou son équipe, souhaite qu'un élément la concernant soit modifié ou retiré, il suffit de le demander (voir *Contact*) : ce sera fait rapidement.
+
+## Architecture
+
+**Un site statique, sans serveur de jeu.** Tout tourne dans le navigateur des joueurs ; l'hébergement et le multijoueur reposent sur des services gratuits.
+
+```mermaid
+flowchart LR
+  subgraph Publication
+    D[Dépôt GitHub] --> A[GitHub Actions<br/>compilation et tests] --> P[GitHub Pages]
+  end
+  P -- télécharge le jeu --> H[Hôte<br/>fait référence]
+  P -- télécharge le jeu --> I[Invités]
+  H <-- course en direct : WebRTC --> I
+  R[Relais publics<br/>Nostr et MQTT]
+  H -. mise en relation, secours chiffré .- R
+  I -. mise en relation, secours chiffré .- R
+```
+
+### Le jeu
+
+| Rôle | Outil |
+|---|---|
+| Langage | TypeScript |
+| 3D | [Three.js](https://threejs.org) |
+| Compilation | [Vite](https://vite.dev) |
+| Son | Web Audio : bruitages et musique synthétisés |
+| Tests | Vitest (unitaires), Playwright (dans un vrai navigateur) |
+
+Décors, karts et personnages sont construits par le code, sans modèle 3D importé. La physique avance à pas fixe, 120 fois par seconde, quelle que soit la vitesse d'affichage.
+
+### L'hébergement
+
+- **GitHub** stocke le code.
+- **GitHub Actions** compile le jeu et lance les tests unitaires à chaque publication : si l'un d'eux échoue, rien n'est mis en ligne.
+- **GitHub Pages** sert le site.
+
+### Le multijoueur en ligne
+
+Jusqu'à 12 joueurs par salon (8 si l'hôte est sur téléphone).
+
+1. **Mise en relation.** L'hôte crée un salon avec un code. Les navigateurs se trouvent grâce à [Trystero](https://github.com/dmotz/trystero), par des relais publics Nostr et MQTT.
+2. **Connexion directe.** Les données de course passent ensuite d'un navigateur à l'autre en WebRTC. Des serveurs STUN de Google et Cloudflare aident seulement chacun à trouver son adresse publique.
+3. **Course.** La machine de l'hôte fait référence : les invités lui envoient leurs commandes, elle leur renvoie l'état de la course 20 à 30 fois par seconde. Si l'hôte part, un autre joueur prend la suite.
+4. **Secours.** Si un réseau bloque la connexion directe, les données passent chiffrées par des relais publics, avec plus de décalage.
+
+À deux sur le même écran, aucune donnée de course ne passe par internet.
+
+### Les limites assumées
+
+- Les relais publics sont gratuits et sans garantie ; le jeu en utilise plusieurs pour tenir si l'un tombe.
+- La partie dépend de la machine et de la connexion de l'hôte.
+- Aucun serveur neutre ne vérifie la course : la triche reste possible.
+- Une connexion directe suppose que les navigateurs des joueurs échangent leurs adresses IP.
 
 ## Contact
 
