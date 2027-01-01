@@ -23,7 +23,7 @@ import { drawSurprise, type SurpriseDraw } from './surprise';
 import { seasonOn, type Season } from './seasons';
 import { recordTrackKey, type RecordBook, type RecordEntry } from '../records/Records';
 import { TT_LAPS } from '../physics/tuning';
-import { getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
+import { chooseLayout, getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF_LABELS, SPLIT_PREF_ORDER, nextSplitPref } from '../core/SplitScreen';
 import { familyName, findCharacter } from '../data/characters';
 import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
 import { loadLastDrivers, saveLastDriver } from './lastDrivers';
@@ -714,7 +714,11 @@ export class Menus {
         setSplitPref(p);
       });
     });
-    onSplitPrefChange(() => this.refreshSplitRow());
+    onSplitPrefChange(() => {
+      this.refreshSplitRow();
+      this.refreshDuoTitle();
+    });
+    window.addEventListener('resize', () => this.refreshDuoTitle()); // partage « auto » : dépend de la fenêtre
     this.refreshSplitRow();
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && this.screen === 'character' && this.players > 1) setSplitPref(nextSplitPref()); // ⌘V = coller
@@ -950,12 +954,29 @@ export class Menus {
     this.splitRow.querySelectorAll<HTMLElement>('.split-btn').forEach((b) => b.classList.toggle('selected', b.dataset.pref === cur));
   }
 
+  /** « Joueur 1 à gauche : … » avec un petit écran coupé en deux, selon le partage qu'aura vraiment la course. */
+  private duoTitle(key: 'menu.pickDriverDuo' | 'menu.pickCampDuo'): string {
+    const vertical = chooseLayout(2, window.innerWidth, window.innerHeight, getSplitPref()) === 'vertical';
+    const first = this.charStep === 0;
+    const side = vertical ? (first ? 'left' : 'right') : first ? 'top' : 'bottom';
+    return t(key, {
+      n: this.charStep + 1,
+      side: t(`menu.side.${side}`),
+      icon: `<i class="side-icon ${side}" aria-hidden="true"></i>`,
+    });
+  }
+
+  private refreshDuoTitle(): void {
+    if (this.screen !== 'character' || this.players < 2 || this.relaisMode) return;
+    this.charTitle.innerHTML = this.duoTitle(this.teamStep ? 'menu.pickCampDuo' : 'menu.pickDriverDuo');
+  }
+
   /** Titre / marquage « J1 » de l'écran pilote selon l'étape. */
   private refreshCharStep(): void {
     const duo = this.players > 1;
     this.charTitle.innerHTML = !duo
       ? t('menu.pickDriver')
-      : t('menu.pickDriverDuo', { n: this.charStep + 1 });
+      : this.duoTitle('menu.pickDriverDuo');
     if (this.relaisMode) this.charTitle.textContent = (duo ? RELAIS_TEXTS.pickDuo : RELAIS_TEXTS.pickSolo)[this.charStep];
     if (this.conjMode) this.charTitle.textContent = CONJ_TEXTS.pick;
     this.charKeys.classList.toggle('hidden', !duo);
@@ -1417,7 +1438,7 @@ export class Menus {
     if (on === this.teamStep) return;
     this.teamStep = on;
     this.teamRow.classList.toggle('active', on);
-    if (on && this.players > 1) this.charTitle.innerHTML = t('menu.pickCampDuo', { n: this.charStep + 1 });
+    if (on && this.players > 1) this.charTitle.innerHTML = this.duoTitle('menu.pickCampDuo');
     else if (on) this.charTitle.textContent = TEAM_TEXTS.campTitle;
     else this.refreshCharStep();
   }

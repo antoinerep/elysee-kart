@@ -184,6 +184,7 @@ test('à la souris : un pilote à camp imposé, puis « Rejouer » garde le mode
   await page.locator('.char-card[data-char=melenchon]').click();
   await expect(page.locator('.track-list')).toBeVisible(); // aucun choix à faire
   await page.keyboard.press('Escape');
+  await expect(row).toBeVisible(); // l'écran pilote est revenu : sinon l'onglet serait changé à tort
   // Sans boussole : le clic donne la main au sélecteur, et survoler d'autres cartes n'y change rien.
   await (await driverCard(page, 'merkel')).click();
   await expect(row).toHaveClass(/active/);
@@ -303,15 +304,15 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     const row = page.getByTestId('team-row');
     const title = page.locator('.char-box h2');
     const duo = page.getByTestId('team-duo');
-    await expect(title).toHaveText('Joueur 1 : choisis ton pilote');
+    await expect(title).toHaveText(/^Joueur 1 (à gauche|à droite|en haut|en bas) : choisis ton pilote$/);
     await page.waitForTimeout(500);
     expect(await badgeProblems(page)).toEqual([]);
     // J1 : Merkel, rive gauche. J2 : Macron, rive gauche → alliés.
     await (await driverCard(page, 'merkel')).click();
-    await expect(title).toHaveText('Joueur 1 : choisis ton camp');
+    await expect(title).toHaveText(/^Joueur 1 (à gauche|à droite|en haut|en bas) : choisis ton camp$/);
     await expect(duo).toBeHidden();
     await row.locator('.team-btn.gauche').click();
-    await expect(title).toHaveText('Joueur 2 : choisis ton pilote');
+    await expect(title).toHaveText(/^Joueur 2 (à gauche|à droite|en haut|en bas) : choisis ton pilote$/);
     await expect(row.locator('.team-btn.selected')).toHaveText('Peu importe'); // le choix de J1 ne passe pas à J2
     await (await driverCard(page, 'macron')).click();
     await expect(duo).toHaveText('Camps opposés : débat en direct.'); // « Peu importe » va en face
@@ -372,7 +373,7 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 30_000 });
     await page.evaluate(() => window.__game!.race.finalize());
     await page.locator('.results .menu-btn', { hasText: 'Changer de pilote' }).click();
-    await expect(title).toHaveText('Joueur 1 : choisis ton pilote');
+    await expect(title).toHaveText(/^Joueur 1 (à gauche|à droite|en haut|en bas) : choisis ton pilote$/);
     await page.evaluate(() => window.__game!.startRace({ skipCountdown: true, trackId: 'test', players: 2 }));
     await page.waitForTimeout(400);
     await expect(band).toBeHidden();

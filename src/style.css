@@ -263,7 +263,9 @@ html:not(.mk-mobile) .results-box.many .results-table td { padding: 2px 14px; }
 
 /* Écrans de sélection */
 .menu-box { width: min(1100px, 94vw); padding: 20px 24px; border-radius: 18px; background: rgba(10, 12, 32, 0.82); text-align: center; }
-.menu-box h2 { margin: 0 0 14px; font-size: 40px; -webkit-text-stroke: 1.5px var(--stroke); }
+/* L'ombre dure du HUD sert sur la course ; sur le fond sombre d'un panneau, elle brouille les petits textes. */
+.menu-box { text-shadow: none; }
+.menu-box h2 { margin: 0 0 14px; font-size: 40px; -webkit-text-stroke: 1.5px var(--stroke); text-shadow: 0 3px 0 var(--stroke); }
 .menu-hint { font-size: 13px; font-style: normal; font-weight: 500; opacity: 0.8; margin-top: 14px; }
 .track-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 6px; border-radius: 12px; }
 .track-card { padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); border: 3px solid transparent; cursor: pointer; font-style: normal; }
@@ -286,7 +288,7 @@ html:not(.mk-mobile) .results-box.many .results-table td { padding: 2px 14px; }
 :is(.audio-settings, .a11y-settings, .option-panel).hidden { display: none; }
 button.as-row { width: 100%; font: inherit; font-weight: 700; color: inherit; background: none; text-align: left; }
 .as-row.hidden { display: none; }
-.as-box { min-width: 340px; padding: 18px 24px; border-radius: 16px; background: rgba(10, 12, 32, 0.92); text-align: center; font-style: normal; }
+.as-box { min-width: 340px; padding: 18px 24px; border-radius: 16px; background: rgba(10, 12, 32, 0.92); text-align: center; font-style: normal; text-shadow: none; }
 .as-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 10px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; font-weight: 700; }
 .as-row.selected { border-color: #ffd23f; background: rgba(255, 210, 63, 0.12); }
 .as-row input[type='range'] { width: 180px; accent-color: #ffd23f; }

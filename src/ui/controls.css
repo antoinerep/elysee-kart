@@ -7,7 +7,7 @@
 .controls-screen .p2 { color: #3fd1ff; }
 .controls-presets { display: flex; gap: 8px; justify-content: center; align-items: center; margin-bottom: 8px; }
 .controls-presets .menu-btn { font-size: 15px; padding: 5px 14px; }
-.controls-presets .menu-btn.on { background: #3fd1ff; color: #10132a; }
+.controls-presets .menu-btn.on { background: #3fd1ff; color: #10132a; text-shadow: none; }
 
 .controls-kb { display: inline-flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); margin-bottom: 8px; }
 .kb-row { display: flex; gap: 3px; }

@@ -66,6 +66,15 @@
 
 /* Menus : choix 1 / 2 joueurs, pilote J1 puis J2 */
 .menu-player { font-size: 0.8em; }
+/* Petit écran coupé en deux : la moitié du joueur qui choisit est pleine, à sa couleur. */
+.side-icon {
+  display: inline-block; box-sizing: border-box; width: 1.5em; height: 1em; margin-right: 0.35em; vertical-align: -0.1em;
+  border: 2px solid #fff; border-radius: 4px; background: linear-gradient(currentColor, currentColor) no-repeat rgba(16, 19, 42, 0.9);
+}
+.side-icon.left, .side-icon.right { background-size: 50% 100%; }
+.side-icon.top, .side-icon.bottom { background-size: 100% 50%; }
+.side-icon.right { background-position: right; }
+.side-icon.bottom { background-position: bottom; }
 .char-keys { margin: 4px auto 0; font-size: 13px; font-weight: 600; font-style: normal; text-shadow: none; }
 .char-keys.hidden { display: none; }
 
