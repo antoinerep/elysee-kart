@@ -112,6 +112,20 @@ describe('Sainte-Foy — plan', () => {
     expect(steep).toBeLessThan(0.05);
   });
 
+  it('la rue à gauche juste avant le départ descend comme en vrai (plus de 8 m en 100 m), le chemin voisin de 5 m', () => {
+    // altitude de la chaussée dessinée : premier triangle touché en descendant
+    const seen = (x: number, z: number): number => {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 30, z), new THREE.Vector3(0, -1, 0));
+      ray.camera = new THREE.PerspectiveCamera(); // demandée par les étiquettes
+      return ray.intersectObject(track.root, true)[0].point.y;
+    };
+    const rue = [[46, -18], [59, 10], [71, 42], [93, 69]].map(([x, z]) => seen(x, z));
+    for (let i = 1; i < rue.length; i++) expect(rue[i]).toBeLessThan(rue[i - 1] - 1);
+    expect(rue[0]).toBeGreaterThan(-1);
+    expect(rue[3]).toBeLessThan(-8);
+    expect(seen(167, -26)).toBeLessThan(-3.5);
+  });
+
   it('rues voisines : aucun recouvrement, jamais de mur commun', () => {
     const k = Math.round(60 / sp.ds);
     let min = Infinity;

@@ -28,7 +28,7 @@ import { rollItem } from './roulette';
 import { TurncoatSystem } from './trahison';
 import { FusionSystem } from './fusion';
 import { drawRow } from './itemTuning';
-import { prepareRocketExits, rocketExitAhead, rocketExitGrade } from './rocketExit';
+import { corridorExitOk, inCorridor, prepareRocketExits, rocketExitAhead, rocketExitGrade } from './rocketExit';
 import { publishHazards, unpublishHazards, type HazardBlast, type HazardProjectile, type HazardTrap, type HazardView } from './hazards';
 import { createItemMeshes, type ItemMeshes } from './itemVisuals';
 import { POWERS } from './powers';
@@ -498,6 +498,7 @@ class ItemSystem implements ItemSystemApi {
     const track = this.ctx.track;
     const pr = track.project(k.position);
     if (Math.abs(pr.lateral) > track.roadHalfWidth) return false; // encore dans un raccourci
+    if (inCorridor(track, pr)) return t >= I.FUSEE_TIME && corridorExitOk(track, k.position.x, k.position.z);
     const s = pr.t * this.smp.length;
     const here = rocketExitGrade(track, s);
     if (here === 0) return false;

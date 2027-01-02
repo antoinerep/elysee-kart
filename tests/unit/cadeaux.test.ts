@@ -2,6 +2,7 @@
  * Cadeaux des derniers (agent-ai-gameplay) : Fusée Remontada, Immunité étoilée, tirage par rang, remise en main sur
  * tous les circuits, vol plané, raccourcis, tours, bots.
  */
+import { inCorridor } from '../../src/items/rocketExit';
 import { describe, expect, it } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import type { Difficulty, ItemKind, RacerState, TrackData } from '../../src/core/types';
@@ -248,9 +249,11 @@ describe('Fusée — tous les circuits, départ de partout', () => {
         expect(g, `${at} vide`).not.toBeNull();
         expect(Math.abs(k.position.y - g!.height), `${at} hauteur`).toBeLessThan(0.05);
         const s = k.trackT * track.length;
-        const tan = smp.tangentAt(s, new Vector3());
+        const pr = track.project(k.position);
+        const dedans = inCorridor(track, pr); // rendue dans un raccourci : c'est son chemin qui compte
+        const tan = dedans ? pr.tangent.clone() : smp.tangentAt(s, new Vector3());
         expect(tan.x * Math.sin(k.yaw) + tan.z * Math.cos(k.yaw), `${at} axe`).toBeGreaterThan(Math.cos(0.2));
-        expect(smp.maxAbsCurvature(s, 18), `${at} virage`).toBeLessThan(1 / 26);
+        if (!dedans) expect(smp.maxAbsCurvature(s, 18), `${at} virage`).toBeLessThan(1 / 26);
         expect(Math.abs(k.lateral), `${at} sur la route`).toBeLessThan(track.roadHalfWidth);
         // Deux secondes de conduite : ni replacement, ni gros choc.
         for (let i = 0; i < 240; i++) {
