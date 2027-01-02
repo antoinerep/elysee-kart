@@ -662,18 +662,27 @@ export class Menus {
     this.charBox = cbox;
     this.charTitle = el('h2', '', cbox, t('menu.pickDriver'));
     this.bar(this.charScreen, cbox, this.charTitle);
-    this.picker = new DriverPicker(cbox, {
-      tag: 'div',
-      cardClass: 'char-card',
-      gridClass: 'char-grid',
-      plus: true,
-      columns: (n) => (window.matchMedia(PHONE_QUERY).matches ? PHONE_COLS : wideColumns(n)),
+    const grids = el('div', 'char-pickers', cbox);
+    const columns = (n: number, az: boolean): number => (window.matchMedia(PHONE_QUERY).matches ? PHONE_COLS : wideColumns(n, az ? 4 : 2));
+    const cards = { tag: 'div', cardClass: 'char-card', gridClass: 'char-grid', plus: true, columns } as const;
+    this.picker = new DriverPicker(grids, {
+      ...cards,
+      player: 0,
       onSelect: (i) => {
-        if (this.duo.active) this.duo.point(i);
+        if (this.duo.active) this.duo.point(0, i);
         else if (!this.teamStep) this.selectChar(i); // choix du camp : la souris survole les cartes sans changer de pilote
       },
-      onPick: (i) => (this.duo.active ? this.duo.click(i) : this.confirmChar()),
+      onTab: (i) => (this.duo.active ? this.duo.browse(0, i) : this.selectChar(i)),
+      onPick: (i) => (this.duo.active ? this.duo.click(0, i) : this.confirmChar()),
       below: { focus: (on) => this.aids.classList.toggle('cursor', on), act: () => this.toggleAids() },
+    });
+    // À deux sur un écran : la liste du J2, montrée à droite par `DuoScreen`.
+    const second = new DriverPicker(document.createElement('div'), {
+      ...cards,
+      player: 1,
+      onSelect: (i) => this.duo.point(1, i),
+      onTab: (i) => this.duo.browse(1, i),
+      onPick: (i) => this.duo.click(1, i),
     });
     this.picker.root.addEventListener('pointerdown', () => this.setTeamStep(false), true);
     const bottom = el('div', 'char-bottom', cbox);
@@ -714,7 +723,7 @@ export class Menus {
     this.pickButton = el('button', 'menu-btn pick-btn', pick, PICK_LABEL);
     this.pickButton.addEventListener('click', () => this.confirmChar());
     this.charKeys = el('div', 'char-keys hidden', cbox);
-    this.duo = new DuoScreen(bottom, cbox, this.picker, {
+    this.duo = new DuoScreen(bottom, cbox, [this.picker, second], {
       characters: () => this.characters,
       teams: () => this.teamMode,
       firstRun: () => this.firstRun,
@@ -742,7 +751,10 @@ export class Menus {
       this.refreshDuoTitle();
     });
     window.addEventListener('resize', () => {
-      if (this.screen === 'character' && this.duo.active !== this.together) this.setPlayers(this.players); // fenêtre devenue trop basse, ou l'inverse
+      if (this.screen === 'character' && this.duo.active !== this.together) {
+        this.setPlayers(this.players); // fenêtre devenue trop basse, ou l'inverse
+        this.duo.open(this.teamMode);
+      }
       this.refreshDuoTitle();
     }); // partage « auto » : dépend de la fenêtre
     this.refreshSplitRow();
@@ -886,6 +898,7 @@ export class Menus {
     el('p', 'menu-hint', tbox, t('hint.track'));
 
     this.picker.setDrivers(characters);
+    this.duo.setDrivers(characters);
     this.selectLastDriver(0);
     this.selectTrack(this.trackSel);
     this.selectDiff(this.diffSel);
@@ -1083,6 +1096,7 @@ export class Menus {
       this.charBox.classList.toggle('teams', this.teamMode);
       if (this.duo.active) this.duo.reopen(from === 'track');
       this.picker.open();
+      this.duo.open(this.teamMode);
     }
     if (s === 'battle') {
       this.battleRow = 0;
@@ -1928,6 +1942,7 @@ export class Menus {
     const p1Id = this.p1Char >= 0 ? this.characters[this.p1Char]?.id : undefined;
     this.characters = [...this.characters.slice(0, this.baseCount), ...defs];
     this.picker.setDrivers(this.characters.slice(0, this.baseCount), defs);
+    this.duo.setDrivers(this.characters.slice(0, this.baseCount), defs);
     if (this.duo.active) {
       this.duo.relist(pair, selectId);
       this.refreshTitleSlot();

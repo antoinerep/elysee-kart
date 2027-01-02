@@ -1,19 +1,31 @@
-/* Choix des pilotes à deux (duoScreen.ts) : J1 jaune, J2 cyan, fiches côte à côte sous une grille unique. */
-.char-box.duo-pick { --rest: 432px; padding-block: 10px; }
+/* Choix des pilotes à deux (duoScreen.ts) : J1 jaune, J2 cyan, une grille et une fiche chacun. */
+.char-box.duo-pick { --rest: 492px; padding-block: 10px; }
 .duo-pick h2 { margin-bottom: 8px; font-size: 30px; }
-.duo-pick :is(.dp-bar, .char-detail, .aid-switch, .team-row, .char-pick, .char-keys, .menu-hint) { display: none !important; }
+.duo-pick :is(.dp-random, .char-detail, .aid-switch, .team-row, .char-pick, .char-keys, .menu-hint) { display: none !important; }
 
-/* Curseurs : un cadre par joueur ; sur la même carte, chacun garde deux bords et son étiquette. */
-.dp-grid > .cur-p1 { border-color: #ffd23f; background: rgba(255, 210, 63, 0.24); box-shadow: 0 0 12px rgba(255, 210, 63, 0.55); }
-.dp-grid > .cur-p2 { border-color: #3fd1ff; background: rgba(63, 209, 255, 0.24); box-shadow: 0 0 12px rgba(63, 209, 255, 0.55); }
-.dp-grid > .cur-p1.cur-p2 { border-color: #ffd23f #3fd1ff #3fd1ff #ffd23f; background: rgba(255, 255, 255, 0.24); box-shadow: -4px 0 12px rgba(255, 210, 63, 0.6), 4px 0 12px rgba(63, 209, 255, 0.6); }
+/* Une liste par joueur, de son côté ; « A → Z » défile dans la sienne, les groupes tiennent en entier (sauf fenêtre très basse : carte de 60 px au moins). */
+.duo-pick .char-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.duo-pick .driver-picker { --c: #ffd23f; box-sizing: border-box; min-width: 0; padding: 5px; border: 2px solid var(--c); border-radius: 14px; background: color-mix(in srgb, var(--c) 7%, transparent); }
+.duo-pick .driver-picker + .driver-picker { --c: #3fd1ff; }
+.duo-pick .dp-bar { margin-bottom: 5px; }
+.duo-pick .dp-tabs { flex: 1; gap: 5px; }
+.duo-pick .dp-chip.dp-tab { flex: 1 1 auto; min-width: min-content; min-height: 36px; padding: 2px 5px; gap: 4px; font-size: 13px; border-radius: 9px; }
+.duo-pick .dp-chip.on { background: var(--c); border-color: var(--c); }
+.duo-pick .dp-count { padding: 2px 5px; }
+.duo-pick .dp-grid { --gap: 5px; --grid-h: clamp(142px, calc(100dvh - var(--rest) - var(--gap)), 363px); --card-h: max(60px, calc((var(--grid-h) + var(--gap)) / var(--rows) - var(--gap))); height: var(--grid-h); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--c) transparent; }
+
+/* Nom composé d'un pilote de l'Atelier : deux lignes plutôt que coupé. */
+.duo-pick .perso-card .char-name { white-space: normal; line-height: 1.05; font-size: clamp(8px, calc(100cqi / var(--word)), 12px); }
+
+/* Curseur du joueur de la grille : sa couleur, son étiquette. */
+.duo-pick .dp-grid > .selected { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent); }
 .dp-grid > .duo-locked .dp-face canvas { opacity: 0.45; }
 .duo-tag { position: absolute; z-index: 2; top: -3px; padding: 2px 5px; font: 900 13px/1.1 system-ui, sans-serif; color: #10132a; white-space: nowrap; }
 .duo-tag.p1 { left: -3px; border-radius: 9px 0 9px 0; background: #ffd23f; }
 .duo-tag.p2 { right: -3px; border-radius: 0 9px 0 9px; background: #3fd1ff; }
 .duo-tag.away { opacity: 0.6; }
-/* Carte étroite partagée par les deux : J2 passe en bas du portrait. */
-.cur-p1.cur-p2 > .duo-tag.p2 { top: auto; bottom: 20px; border-radius: 9px 0 0 9px; }
+.duo-pick .pick-badge { top: auto; bottom: 20px; }
+.duo-pick .driver-picker:first-child .pick-badge { background: #3fd1ff; }
 
 .char-box.duo-pick .char-bottom { height: auto !important; flex-wrap: nowrap; gap: 12px; margin-top: 8px; }
 .duo-pick .char-bottom .char-preview { order: 1; flex: 0 1 270px; width: 270px; min-width: 0; height: 208px; align-self: center; }
@@ -62,22 +74,22 @@
 .duo-allies:empty { display: none; }
 .duo-pick .split-row { margin-top: 4px; }
 html.mk-mobile :is(.duo-state, .duo-tools button) { min-height: 40px; }
+html.mk-mobile .duo-pick .dp-chip.dp-tab { min-height: 44px; }
 
 @media (max-width: 1100px) {
-  .duo-pick .char-bottom .char-preview { display: none; }
+  .duo-pick .char-bottom .char-preview, .duo-pick .dp-count { display: none; }
 }
 @media (max-height: 680px) {
-  .char-box.duo-pick { padding-block: 6px; --rest: 390px; }
+  .char-box.duo-pick { padding-block: 6px; --rest: 450px; }
   .duo-pick h2 { margin-bottom: 4px; font-size: 24px; }
   .duo-pick .char-bottom { margin-top: 6px; }
   .duo-sheet { padding: 5px 10px; gap: 4px; }
   .duo-name b { font-size: 20px; }
   .duo-foot { margin-top: 3px; font-size: 12px; }
   .duo-pick .split-row { margin-top: 2px; padding-block: 2px; }
-  .duo-pick .dp-grid { --gap: 5px; --card-h: clamp(44px, calc((100dvh - var(--rest)) / var(--rows) - var(--gap)), 116px); }
 }
-.char-box.duo-pick.teams { --rest: 470px; }
-@media (max-height: 680px) { .char-box.duo-pick.teams { --rest: 426px; } }
+.char-box.duo-pick.teams { --rest: 530px; }
+@media (max-height: 680px) { .char-box.duo-pick.teams { --rest: 486px; } }
 /* Coalitions : le camp tient en un chevron sur le portrait (rien = sans boussole), la fiche le dit en toutes lettres. */
 .duo-pick .dp-grid .team-badge { position: absolute; z-index: 1; left: 3px; bottom: 20px; width: 18px; height: 15px; margin: 0; padding: 0; border-radius: 0 6px 0 6px; font-size: 0; line-height: 0; }
 .duo-pick .dp-grid .team-badge::before { font: 900 15px/13px system-ui, sans-serif; }

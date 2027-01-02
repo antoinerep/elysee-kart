@@ -57,8 +57,8 @@ const problems = (page: Page, lang: Lang): Promise<string[]> =>
       const r = e.getBoundingClientRect();
       if (!own || !r.width || !r.height || e.closest('.news-track')) continue;
       const cs = getComputedStyle(e);
-      // Circuits sur téléphone : une rangée qui défile au doigt, le reste de la liste est hors champ exprès.
-      const list = e.closest<HTMLElement>('.track-list');
+      // Circuits, onglets du salon sur téléphone : une rangée qui défile au doigt, le reste de la liste est hors champ exprès.
+      const list = e.closest<HTMLElement>('.track-list, .net-room .dp-tabs');
       const scrolls = !!list && list.scrollWidth > list.clientWidth && /auto|scroll/.test(getComputedStyle(list).overflowX);
       if (!scrolls && cs.textOverflow !== 'ellipsis' && !e.closest('.cd-head') && (r.left < -1 || r.right > innerWidth + 1)) out.push(`hors écran : ${own}`);
       if (e.tagName === 'BUTTON' && e.scrollHeight > e.clientHeight + 3) out.push(`coupé : ${own}`);
@@ -98,10 +98,11 @@ for (const lang of Object.keys(LANGS) as Lang[]) for (const size of SIZES)
       await expect(page.locator('.ek-back:visible')).toHaveText(WORDS[lang].back);
       await check(f);
       if (f === 'race') {
-        await page.locator('.char-box [data-tab=bonus]').click();
-        await check('race, bonus');
-        await page.locator('.char-box [data-tab=main]').click();
-        await page.locator('.char-card').nth(4).click();
+        for (const tab of ['presidents', 'figures', 'monde', 'az', 'candidats']) {
+          await page.locator(`.char-box [data-tab=${tab}]`).click();
+          await check(`race, ${tab}`);
+        }
+        await page.locator('.char-card:visible').nth(4).click();
         if (await page.locator('.pick-btn').isVisible()) await page.locator('.pick-btn').click();
         await expect(page.locator('.track-list')).toBeVisible();
         await check('circuit');

@@ -9,6 +9,7 @@ const make = (o: { teams?: boolean; arrows?: DuoWho; random?: number } = {}): Du
   const d = new DuoPick(
     {
       rows: () => [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]],
+      turn: (p, step) => 4 + p * 2 + (step > 0 ? 1 : 0),
       playable: (i) => i < 8,
       drawable: (i) => i !== 7,
       isPlus: (i) => i === 9,
@@ -83,8 +84,28 @@ describe('deux curseurs', () => {
     expect(a.nav('confirm')).toEqual({ event: 'ready', player: 0 });
   });
 
+  it('onglets au-dessus de la grille : chacun change les siens, sans bouger l’autre', () => {
+    const d = make();
+    d.nav('up', 0);
+    expect(d.zone).toEqual(['tabs', 'grid']);
+    d.nav('right', 0);
+    expect(d.at).toEqual([5, 1]);
+    expect(d.zone[0]).toBe('tabs'); // encore à droite : l'onglet suivant
+    d.nav('down', 0);
+    expect([d.zone[0], d.at[0]]).toEqual(['grid', 5]);
+    d.nav('up', 1);
+    d.nav('left', 1);
+    expect(d.at).toEqual([5, 6]);
+    expect(d.nav('confirm', 1).event).toBe('moved'); // revient aux pilotes, ne valide rien
+    expect([d.zone[1], d.stage[1]]).toEqual(['grid', 'pick']);
+    d.nav('confirm', 0);
+    d.nav('up', 0);
+    expect(d.zone[0]).toBe('grid'); // prêt : plus rien ne bouge
+  });
+
   it('sous la grille : aides et « Au hasard », chacun les siens', () => {
     const d = make();
+    d.nav('up', 0);
     d.nav('up', 0);
     expect(d.zone).toEqual(['aids', 'grid']);
     expect(d.nav('confirm', 0).event).toBe('aids');
@@ -109,14 +130,30 @@ describe('deux curseurs', () => {
     expect(d.bothReady).toBe(true);
   });
 
-  it('souris : premier joueur pas prêt ; un pilote pris n’attire pas le curseur', () => {
+  it('souris : chaque moitié agit pour son joueur, dans n’importe quel ordre ; un pilote pris n’attire pas le curseur', () => {
     const d = make();
-    d.point(6);
-    expect(d.click(6)).toEqual({ event: 'ready', player: 0 });
-    expect(d.point(6)).toBe('none');
-    expect(d.click(6)).toEqual({ event: 'refused', player: 1 });
-    expect(d.at[1]).toBe(1);
-    expect(d.click(3)).toEqual({ event: 'ready', player: 1 });
+    d.point(1, 6);
+    expect(d.at).toEqual([0, 6]);
+    expect(d.click(1, 6)).toBe('ready');
+    expect(d.stage).toEqual(['pick', 'ready']);
+    expect(d.point(0, 6)).toBe('none');
+    expect(d.click(0, 6)).toBe('refused');
+    expect(d.at[0]).toBe(0);
+    expect(d.click(0, 3)).toBe('ready');
+  });
+
+  it('souris : déjà prêt, une autre carte ou un onglet change d’avis ; sa propre carte ne fait rien', () => {
+    const d = make();
+    d.click(0, 2);
+    d.click(1, 6);
+    expect(d.click(0, 2)).toBe('none');
+    expect(d.click(0, 6)).toBe('refused');
+    expect(d.click(0, 8)).toBe('refused'); // verrouillé : il garde son pilote
+    expect([d.at[0], d.stage[0]]).toEqual([2, 'ready']);
+    expect(d.click(0, 3)).toBe('ready');
+    expect(d.at[0]).toBe(3);
+    d.browse(0, 5);
+    expect([d.at[0], d.stage[0], d.stage[1]]).toEqual([5, 'pick', 'ready']);
   });
 });
 

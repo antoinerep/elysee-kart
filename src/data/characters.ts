@@ -1,6 +1,7 @@
 /**
  * Ajouter un pilote : une entrée ici avec `group` (jamais 'candidat' pour qui ne se présente pas en 2027),
- * `cast` (onglet du choix du pilote : 'main' pour tout candidat 2027 et les figures marquantes, sinon 'bonus'),
+ * 'invite' pour un étranger (l'onglet du choix du pilote en découle, `driverGroups.ts`),
+ * `cast` (distribution : 'main' pour tout candidat 2027 et les figures marquantes, sinon 'bonus'),
  * un `camp` (mode Coalitions, DESIGN §17.1 ; au moindre doute 'sans-boussole') et `NET_PROTOCOL_VERSION` + 1 (tirage des adversaires en ligne). Grille, filtres et adversaires suivent la liste.
  *
  * Roster (DESIGN.md §4.2, couleurs §4.3, répliques §4.4). Stats 1..5, total 12 pour tous.
@@ -1008,7 +1009,7 @@ export function drawable(c: CharacterDef): boolean {
   return c.unlocked && !c.neverDrawn;
 }
 
-/** Onglet du choix du pilote. Les pilotes de l'Atelier sont toujours en « Bonus », même copiés d'un pilote principal. */
+/** Distribution d'un pilote. Les pilotes de l'Atelier sont toujours 'bonus', même copiés d'un pilote principal. */
 export function castOf(c: CharacterDef): DriverCast {
   return c.custom ? 'bonus' : (c.cast ?? 'bonus');
 }

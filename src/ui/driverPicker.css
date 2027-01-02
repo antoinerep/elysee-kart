@@ -1,7 +1,7 @@
 /* Choix du pilote (src/ui/driverPicker.ts) : grille, onglets et fiche, partagés par les menus et le salon en ligne.
    `--cols` et `--rows` viennent du script : la même valeur sert à la grille et aux flèches du clavier. */
 
-/* ───────── Onglets « Principaux » et « Bonus », puis « Au hasard » ───────── */
+/* ───────── Onglets (quatre groupes et « A → Z »), puis « Au hasard » ───────── */
 .dp-bar { display: flex; justify-content: center; align-items: center; gap: 18px; margin-bottom: 8px; }
 .dp-tabs { display: flex; gap: 8px; min-width: 0; }
 .dp-chip {
@@ -9,7 +9,12 @@
   font: 800 15px/1 system-ui, sans-serif; color: #fff; text-shadow: none; white-space: nowrap; cursor: pointer; touch-action: manipulation;
   border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06);
 }
-.dp-chip.dp-tab { min-width: 210px; min-height: 44px; font-size: 20px; gap: 10px; border-radius: 12px; }
+.dp-chip.dp-tab { min-width: 0; min-height: 44px; padding: 3px 14px; font-size: 17px; gap: 8px; border-radius: 12px; }
+/* Un libellé trop long passe sur deux lignes, jamais coupé. */
+.dp-label { white-space: normal; line-height: 1.05; text-wrap: balance; }
+.dp-tab[data-tab='az'] .dp-label { white-space: nowrap; }
+html.mk-mobile .dp-bar .dp-tabs .dp-chip.dp-tab[data-tab='az'] { min-width: 44px; }
+.char-pickers { display: contents; }
 .dp-count { padding: 3px 8px; border-radius: 999px; font-size: 0.75em; background: rgba(255, 255, 255, 0.18); }
 .dp-chip.on .dp-count { color: #fff; background: #10132a; }
 .dp-chip:hover { border-color: #fff; }
@@ -20,9 +25,11 @@
 /* ───────── Grille ───────── */
 .dp-grid {
   --gap: 7px;
-  --card-h: clamp(52px, calc((100dvh - var(--rest)) / var(--rows) - var(--gap)), 116px);
+  /* Hauteur commune à tous les onglets : en changer ne fait bouger ni la grille ni la fiche. */
+  --grid-h: clamp(229px, calc(100dvh - var(--rest) - var(--gap)), 485px);
+  --card-h: calc((var(--grid-h) + var(--gap)) / var(--rows) - var(--gap));
   position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: var(--card-h); gap: var(--gap);
-  align-content: start; min-height: calc(var(--rows) * (var(--card-h) + var(--gap)) - var(--gap));
+  align-content: start; min-height: var(--grid-h);
 }
 .dp-grid > .hidden { display: none; }
 .dp-grid > * {
@@ -164,7 +171,9 @@ html.mk-mobile .dp-chip { min-height: 44px; }
   .char-box .dp-bar { flex: none; justify-content: flex-start; gap: 6px; margin-bottom: 6px; }
   .char-box .dp-chip { flex: 1 1 auto; min-height: 44px; padding: 0 6px; font-size: 13px; }
   .char-box .dp-tabs { flex: 1; gap: 6px; }
-  .char-box .dp-chip.dp-tab { min-width: 0; font-size: 15px; gap: 6px; }
+  .char-box .dp-tabs { gap: 4px; }
+  .char-box .dp-chip.dp-tab { min-width: min-content; padding: 0 2px; font-size: clamp(9.5px, 1.55vw, 13px); letter-spacing: -0.04em; }
+  .char-box .dp-count { display: none; }
   .char-box .dp-random { flex: none; min-width: 44px; padding: 0 10px; }
   .char-box .dp-grid { --gap: 8px; --card-h: clamp(60px, 19dvh, 74px); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 2px 4px 0; }
   .char-box .dp-grid > * { padding: 1px; border-width: 2px; border-radius: 9px; touch-action: pan-y; }
@@ -223,4 +232,10 @@ html.mk-mobile .dp-chip { min-height: 44px; }
   .char-box .dp-random-text { display: none; }
   .char-box .stat span { width: 69px; }
   .char-box .stat { gap: 3px; font-size: 10.5px; }
+}
+
+/* Très petit téléphone : les onglets glissent de côté plutôt que de passer sous « Au hasard ». */
+@media (max-height: 500px) and (max-width: 600px) {
+  html.mk-mobile .char-box .dp-tabs { min-width: 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; gap: 3px; }
+  html.mk-mobile .char-box .dp-chip.dp-tab { flex: none; width: min-content; touch-action: pan-x; }
 }

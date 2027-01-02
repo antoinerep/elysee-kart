@@ -86,7 +86,7 @@
 @media (min-height: 501px) and (max-height: 640px) {
   #hud .char-box.duo { --rest: 376px; padding-block: 6px; }
   #hud .char-box.duo .dp-bar { margin-bottom: 6px; }
-  #hud .char-box.duo .dp-chip { min-height: 36px; font-size: 15px; }
+  #hud .char-box.duo .dp-chip { min-height: 36px; font-size: 14px; }
   #hud .char-box.duo .char-bottom { height: 116px; margin-top: 6px; }
   #hud .char-box.duo .char-preview { height: 116px; }
   #hud .char-box.duo .cd-head b { font-size: 21px; }

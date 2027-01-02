@@ -137,7 +137,7 @@ test('économie de batterie : proposée à batterie basse, jamais imposée, mém
   await page.getByTestId('ws-done').or(page.locator('.overlay.workshop').getByRole('button', { name: '← Retour' })).first().click();
   await expect(page.locator('.eco-prompt')).toBeVisible();
   await openFeature(page, 'race');
-  await expect(page.locator('.char-card').first()).toBeVisible();
+  await expect(page.locator('.char-card:visible').first()).toBeVisible();
   await expect(page.locator('.eco-prompt')).toBeHidden(); // ne recouvre pas les cartes à choisir
   await page.evaluate(() => window.__game!.start());
   await expect(page.locator('.eco-prompt')).toBeHidden(); // rien pendant la course

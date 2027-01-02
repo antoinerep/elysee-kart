@@ -1,6 +1,6 @@
 /** Menus au doigt (retour joueur « on ne peut pas consulter les stats d'un pilote, ça l'ouvre »). */
 import { test, expect, devices, type Page } from '@playwright/test';
-import { openFeature } from './helpers/menu';
+import { driverCard, openFeature } from './helpers/menu';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13 landscape'];
@@ -24,7 +24,7 @@ for (const vp of [
     await page.setViewportSize(vp);
     await load(page);
     await openFeature(page, 'race', 'tap');
-    const cards = page.locator('.char-card:not(.locked)');
+    const cards = page.locator('.char-card:visible:not(.locked)');
     for (const i of [0, 5]) {
       const name = (await cards.nth(i).getAttribute('aria-label'))!; // la carte n'affiche que le nom de famille
       await cards.nth(i).tap();
@@ -33,9 +33,10 @@ for (const vp of [
       await expect(page.locator('.char-detail .cd-head b')).toHaveText(name);
     }
     // Aucun pilote n'a de fiche coupée : stats, pouvoir et « Choisir » dans l'écran, sans défiler.
-    const all = page.locator('.char-card');
+    await page.locator('.char-box [data-tab=az]').tap();
+    const all = page.locator('.char-card:visible');
+    await expect(all).toHaveCount(45);
     for (let i = 0; i < (await all.count()); i++) {
-      if (!(await all.nth(i).isVisible())) await page.locator('.char-box .dp-tab:not(.on)').tap();
       await all.nth(i).tap();
       const cut = await page.locator('.char-detail .stat, .char-detail .cd-sig > div:not(.cd-quote), .pick-btn, .char-preview').evaluateAll((l) =>
         l.filter((e) => {
@@ -58,7 +59,7 @@ for (const vp of [
       });
       expect(b.r <= pick.x + 1 || b.x >= pick.x + pick.width - 1 || b.b <= pick.y || b.y >= pick.y + pick.height, `« Choisir » recouvre ${sel}`).toBe(true);
     }
-    await page.locator('.char-box [data-tab=main]').tap();
+    await page.locator('.char-box [data-tab=candidats]').tap();
     await cards.nth(5).tap();
     await page.screenshot({ path: `test-results/pilote-${vp.width}.png` });
     await cards.nth(5).tap();
@@ -117,15 +118,16 @@ test('Bardella jouable en deux appuis, « + Mon pilote » en un appui', async ({
   await load(page);
   await openFeature(page, 'race', 'tap');
   await expect(page.locator('.char-card.locked')).toHaveCount(0);
-  const card = page.locator('.char-card', { hasText: 'Bardella' });
+  const card = await driverCard(page, 'bardella', 'tap');
   await card.tap();
   await expect(page.locator('.pick-btn')).toBeEnabled();
   expect(await screen(page)).toBe('character');
-  await page.locator('.char-box [data-tab=bonus]').tap();
+  await page.locator('.char-box [data-tab=presidents]').tap();
   await page.getByTestId('perso-new').tap();
   await expect(page.locator('.workshop')).toBeVisible();
   await load(page);
   await openFeature(page, 'race', 'tap');
+  await driverCard(page, 'bardella', 'tap');
   await card.tap();
   await card.tap();
   expect(await screen(page)).toBe('track');
@@ -137,7 +139,7 @@ test('souris : un clic choisit le pilote ; la ville cliquée reste choisie, seul
   await load(page, '?mobile=0&nosw=1');
   await openFeature(page, 'race');
   await expect(page.locator('.pick-btn')).toBeHidden();
-  await page.locator('.char-card:not(.locked)').nth(3).click();
+  await page.locator('.char-card:visible:not(.locked)').nth(3).click();
   expect(await screen(page)).toBe('track');
   const city = page.locator('.track-card:not(.soon)').nth(4);
   await city.dblclick();

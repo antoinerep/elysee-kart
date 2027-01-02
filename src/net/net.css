@@ -110,7 +110,10 @@
 .net-pilot { margin-top: 10px; }
 .net-pilot > b { display: block; margin-bottom: 6px; }
 /* Grille et fiche : src/ui/driverPicker.css. Ici le pilote retenu garde un cadre plein, le pilote montré un cadre clair. */
-.net-chars .dp-grid { --card-h: 90px; min-height: 0; }
+.net-chars .dp-grid { --card-h: 90px; min-height: calc(2 * (var(--card-h) + var(--gap)) - var(--gap)); }
+.net-chars .dp-bar { flex-wrap: wrap; gap: 8px; }
+.net-chars .dp-chip.dp-tab { padding-inline: 10px; font-size: 15px; }
+.net-chars .dp-count { display: none; }
 .net-chars .dp-grid > .selected { border-color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.16); box-shadow: none; }
 .net-chars .dp-grid > .mine { border-color: #ffd23f; background: rgba(255, 210, 63, 0.25); }
 .net-chars2 .dp-grid > .mine { border-color: #3fd1ff; background: rgba(63, 209, 255, 0.25); }
@@ -310,7 +313,11 @@
   html.mk-mobile .net-room > .net-pilot .dp-bar { flex: none; gap: 5px; margin-bottom: 5px; }
   html.mk-mobile .net-room > .net-pilot .dp-bar { flex-wrap: nowrap; justify-content: flex-start; }
   html.mk-mobile .net-room > .net-pilot .dp-chip { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 13px; gap: 5px; }
-  html.mk-mobile .net-room > .net-pilot .dp-tabs { flex: 1; gap: 5px; }
+  /* Petit téléphone : les onglets glissent de côté (un bord estompé le montre), « Au hasard » reste à droite. */
+  html.mk-mobile .net-room > .net-pilot .dp-tabs { flex: 1; gap: 4px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  html.mk-mobile .net-room > .net-pilot .dp-chip.dp-tab { touch-action: pan-x; }
+  html.mk-mobile .net-room > .net-pilot .dp-chip.dp-tab { min-width: min-content; padding: 0 2px; font-size: clamp(9.5px, 1.45vw, 13px); letter-spacing: -0.03em; }
+  html.mk-mobile .net-room > .net-pilot .dp-random-text { display: none; }
   html.mk-mobile .net-room > .net-pilot .dp-random { flex: none; min-width: 44px; padding: 0 8px; }
   html.mk-mobile .net-room > .net-pilot .dp-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   html.mk-mobile .net-room > .net-actions { position: sticky; bottom: 0; z-index: 2; margin: 4px 0 0; padding: 5px 0; background: #12152e; }
@@ -522,3 +529,7 @@ html:not(.mk-mobile) .net-players.many { display: grid; grid-template-columns: m
   .net-room .net-pname small { white-space: nowrap; line-height: 1.35; }
 }
 .net-settings label.hidden, .net-opt.hidden { display: none; }
+@media (max-height: 500px) and (max-width: 760px) {
+  html.mk-mobile .net-room > .net-pilot .dp-tabs { mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 18px; }
+  html.mk-mobile .net-room > .net-pilot .dp-chip.dp-tab { flex: none; width: min-content; padding-inline: 5px; font-size: 11px; }
+}

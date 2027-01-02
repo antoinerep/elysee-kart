@@ -874,7 +874,8 @@ export class LobbyUI {
       tag: 'button',
       cardClass: local === 1 ? 'net-char2' : 'net-char',
       // Au doigt, en paysage : la grille occupe la moitié droite du salon (net.css).
-      columns: (n) => (window.innerHeight <= 500 && document.documentElement.classList.contains('mk-mobile') ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n, window.innerWidth < 1000 ? 3 : 2)),
+      player: local === 1 ? 1 : 0,
+      columns: (n, az) => (window.innerHeight <= 500 && document.documentElement.classList.contains('mk-mobile') ? (window.innerWidth < 760 ? 4 : 6) : window.innerWidth < 760 ? 7 : wideColumns(n, az ? 4 : window.innerWidth < 1000 ? 3 : 2)),
       onSelect: (i) => this.view(local, i),
       onPick: (i) => this.pickDriver(local, i),
     });

@@ -60,6 +60,7 @@ export const SETTING_KEYS: readonly string[] = [
   'elysee-kart.variants',
   'elysee-kart.fall',
   'elysee-kart.net.emotes',
+  'elysee-kart.driver-sort',
   CONJ_STORAGE_KEY,
 ];
 

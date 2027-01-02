@@ -1,27 +1,29 @@
 /**
- * Choix des pilotes à deux sur un écran : deux curseurs indépendants sur la même grille. Logique seule, sans affichage
+ * Choix des pilotes à deux sur un écran : deux curseurs indépendants, chacun dans sa grille. Logique seule, sans affichage
  * (`duoScreen.ts` la dessine ; `duoKey` dans `core/keyBindings.ts` dit à qui est chaque touche).
  *
  * Chaque joueur passe par `pick` (il choisit), `camp` (Coalitions, pilote sans camp imposé) puis `ready` (prêt).
- * Un pilote est pris dès que l'autre a quitté `pick`. Une action sans joueur (`who` = -1 : souris, flèches et Entrée de
- * secours, manette en trop) va au premier joueur pas encore prêt.
+ * Un pilote est pris dès que l'autre a quitté `pick`. Une action sans joueur (`who` = -1 : flèches et Entrée de
+ * secours, manette en trop) va au premier joueur pas encore prêt ; la souris agit pour le joueur de la moitié cliquée.
  */
 import type { MenuAction } from '../core/Input';
 import type { TeamChoice } from '../core/types';
 import { TEAM_CHOICES } from '../core/teams';
 
 export type DuoStage = 'pick' | 'camp' | 'ready';
-/** Curseur dans la grille, sur « Aides débutant » ou sur « Au hasard » (sous la grille). */
-export type DuoZone = 'grid' | 'aids' | 'random';
+/** Curseur dans la grille, sur ses onglets (au-dessus), sur « Aides débutant » ou sur « Au hasard » (en dessous). */
+export type DuoZone = 'grid' | 'tabs' | 'aids' | 'random';
 export type DuoWho = -1 | 0 | 1;
 
 export interface DuoGrid {
-  /** Rangées affichées (indices de pilotes). */
-  rows(): readonly (readonly number[])[];
+  /** Rangées affichées pour ce joueur (indices de pilotes). */
+  rows(p: 0 | 1): readonly (readonly number[])[];
+  /** Ouvre l'onglet voisin de ce joueur et rend le pilote à y montrer. */
+  turn(p: 0 | 1, step: number): number;
   /** Vrai pilote, débloqué (pris ou non). */
   playable(i: number): boolean;
-  /** Peut sortir « Au hasard ». */
-  drawable(i: number): boolean;
+  /** Peut sortir « Au hasard » pour ce joueur. */
+  drawable(i: number, p: 0 | 1): boolean;
   /** Carte « + Mon pilote ». */
   isPlus(i: number): boolean;
   /** Coalitions : pilote sans camp imposé. */
@@ -109,6 +111,10 @@ export class DuoPick {
   private confirm(p: 0 | 1): DuoEvent {
     if (this.stage[p] === 'ready') return this.undo(p); // la même touche annule
     if (this.stage[p] === 'camp') return this.ready(p);
+    if (this.zone[p] === 'tabs') {
+      this.zone[p] = 'grid';
+      return 'moved';
+    }
     if (this.zone[p] === 'aids') return 'aids';
     if (this.zone[p] === 'random') return this.draw(p);
     return this.choose(p, this.at[p]);
@@ -143,14 +149,20 @@ export class DuoPick {
       this.camp[p] = TEAM_CHOICES[Math.max(0, Math.min(TEAM_CHOICES.length - 1, i))];
       return 'moved';
     }
-    const rows = this.grid.rows();
+    if (this.zone[p] === 'tabs') {
+      if (side) this.at[p] = this.grid.turn(p, step);
+      else this.zone[p] = a === 'up' ? 'aids' : 'grid';
+      return 'moved';
+    }
+    const rows = this.grid.rows(p);
     if (rows.length === 0) return 'none';
     const r = Math.max(0, rows.findIndex((row) => row.includes(this.at[p])));
     const col = Math.max(0, rows[r].indexOf(this.at[p]));
     if (this.zone[p] !== 'grid') {
       if (side) this.zone[p] = this.zone[p] === 'aids' ? 'random' : 'aids';
+      else if (a === 'down') this.zone[p] = 'tabs';
       else {
-        const row = rows[a === 'up' ? rows.length - 1 : 0];
+        const row = rows[rows.length - 1];
         this.zone[p] = 'grid';
         this.at[p] = row[Math.min(col, row.length - 1)];
       }
@@ -164,7 +176,7 @@ export class DuoPick {
     }
     const row = rows[r + step];
     if (row) this.at[p] = row[Math.min(col, row.length - 1)];
-    else this.zone[p] = 'aids';
+    else this.zone[p] = a === 'up' ? 'tabs' : 'aids';
     return 'moved';
   }
 
@@ -172,7 +184,7 @@ export class DuoPick {
   draw(p: 0 | 1): DuoEvent {
     if (this.stage[p] !== 'pick') return 'none';
     const other = this.at[1 - p];
-    const pool = this.grid.rows().flat().filter((i) => i !== this.at[p] && i !== other && this.grid.playable(i) && this.grid.drawable(i));
+    const pool = this.grid.rows(p).flat().filter((i) => i !== this.at[p] && i !== other && this.grid.playable(i) && this.grid.drawable(i, p));
     if (pool.length === 0) return 'none';
     this.at[p] = pool[Math.floor(this.random() * pool.length)];
     this.zone[p] = 'grid';
@@ -181,22 +193,30 @@ export class DuoPick {
 
   // ───────── Souris et doigt ─────────
 
-  /** Survol ou premier appui : curseur du premier joueur pas prêt. Un pilote pris ne l'attire pas. */
-  point(i: number): DuoEvent {
-    const p = this.next;
-    if (p < 0 || this.stage[p as 0 | 1] !== 'pick' || this.takenFor(p as 0 | 1, i)) return 'none';
-    this.at[p as 0 | 1] = i;
-    this.zone[p as 0 | 1] = 'grid';
+  /** Survol ou premier appui dans la moitié de `p`. Un pilote pris n'attire pas le curseur. */
+  point(p: 0 | 1, i: number): DuoEvent {
+    if (this.stage[p] !== 'pick' || this.takenFor(p, i)) return 'none';
+    this.at[p] = i;
+    this.zone[p] = 'grid';
     return 'moved';
   }
 
-  /** Clic sur une carte : le premier joueur pas prêt la valide (même s'il choisissait son camp). */
-  click(i: number): DuoResult {
-    const p = this.next;
-    if (p < 0) return { event: 'none', player: 0 };
-    const player = p as 0 | 1;
-    if (this.stage[player] === 'camp') this.undo(player);
-    return { event: this.choose(player, i), player };
+  /** Clic sur une carte : ce joueur la valide. Déjà engagé, il change d'avis ; sur son propre pilote, rien ne bouge. */
+  click(p: 0 | 1, i: number): DuoEvent {
+    if (this.stage[p] !== 'pick') {
+      if (this.at[p] === i) return 'none';
+      if (this.grid.isPlus(i) || (this.grid.playable(i) && !this.takenFor(p, i))) this.undo(p);
+      else return 'refused';
+    }
+    return this.choose(p, i);
+  }
+
+  /** Clic sur un onglet de `p`, qui montre `i` : un joueur déjà engagé recommence son choix. */
+  browse(p: 0 | 1, i: number): DuoEvent {
+    if (this.stage[p] !== 'pick') this.undo(p);
+    this.at[p] = i;
+    this.zone[p] = 'grid';
+    return 'moved';
   }
 
   /** Clic sur un camp dans la fiche de `p`. */

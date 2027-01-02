@@ -1,4 +1,6 @@
 /** Aller à une fonction du jeu depuis le titre : titre → sous-menu → bouton. */
+import { CHARACTERS } from '../../../src/data/characters';
+import { driverGroup, type DriverGroup } from '../../../src/data/driverGroups';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 const PLAY = '.play-btn';
@@ -66,11 +68,17 @@ export async function openFeatureByKeys(page: Page, f: Feature, key = 'ArrowRigh
   await reach(page, button, key);
 }
 
-/** Carte d'un pilote, après avoir ouvert son onglet (« Principaux » ou « Bonus ») s'il est fermé. `root` : la grille voulue. */
+/** Groupe (onglet) d'un pilote du jeu à l'écran de choix. */
+export const groupOf = (id: string): DriverGroup => driverGroup(CHARACTERS.find((c) => c.id === id)!);
+
+/** À deux sur un écran : la liste du joueur 1 (à gauche) ou 2 (à droite). */
+export const duoGrid = (player: 1 | 2): string => `.char-box .driver-picker:nth-child(${player})`;
+
+/** Carte d'un pilote, après avoir ouvert l'onglet de son groupe s'il est caché. `root` : la grille voulue. */
 export async function driverCard(page: Page, id: string, how: 'click' | 'tap' = 'click', root = '.char-box'): Promise<Locator> {
   const card = page.locator(`${root} [data-char="${id}"]`);
   await expect(card).toBeAttached();
-  if (!(await card.isVisible())) await page.locator(`${root} .dp-tab:not(.on)`)[how]();
+  if (!(await card.isVisible())) await page.locator(`${root} [data-tab=${groupOf(id)}]`)[how]();
   await expect(card).toBeVisible();
   return card;
 }

@@ -3,7 +3,7 @@
  * au clavier, à la souris et au doigt ; aucun record ni fantôme ; « Rejouer » retrouve le mode et le choix de camp.
  */
 import { test, expect, devices, type Page } from '@playwright/test';
-import { driverCard, openFeature, openFeatureByKeys } from './helpers/menu';
+import { driverCard, openFeature, openFeatureByKeys, duoGrid } from './helpers/menu';
 
 const RECORDS = 'elysee-kart.records.v1';
 const GHOSTS = 'elysee-kart.ghosts.v1';
@@ -188,7 +188,7 @@ test('à la souris : un pilote à camp imposé, puis « Rejouer » garde le mode
   // Sans boussole : le clic donne la main au sélecteur, et survoler d'autres cartes n'y change rien.
   await (await driverCard(page, 'merkel')).click();
   await expect(row).toHaveClass(/active/);
-  await page.locator('.char-card[data-char=attal]').hover();
+  await page.locator('.char-card[data-char=trump]').hover();
   await expect(page.locator('.char-card.selected')).toHaveAttribute('data-char', 'merkel');
   await row.locator('.team-btn.auto').click();
   await expect(page.locator('.track-list')).toBeVisible();
@@ -306,18 +306,18 @@ for (const layout of ['horizontal', 'vertical'] as const) {
     await expect(s1.locator('.menu-player')).toHaveText(`Joueur 1 ${layout === 'vertical' ? 'à gauche' : 'en haut'}`);
     await expect(s2.locator('.menu-player')).toHaveText(`Joueur 2 ${layout === 'vertical' ? 'à droite' : 'en bas'}`);
     // J1 : Merkel, rive gauche. J2 : Macron, rive gauche → alliés. Chacun avec ses touches.
-    await (await driverCard(page, 'merkel')).click();
+    await (await driverCard(page, 'merkel', 'click', duoGrid(1))).click();
     await expect(s1.locator('.duo-camp')).toHaveClass(/active/);
     await page.keyboard.press('KeyA');
     await page.keyboard.press('Space');
     await expect(s1).toHaveClass(/ready/);
     await expect(s1.locator('.team-btn.selected')).toHaveText('‹ Gauche');
     await expect(s2.locator('.team-btn.selected')).toHaveText('Peu importe'); // le choix de J1 ne passe pas à J2
-    await (await driverCard(page, 'macron')).click();
+    await (await driverCard(page, 'macron', 'click', duoGrid(2))).click();
     await expect(duo).toHaveText('Camps opposés : débat en direct.'); // « Peu importe » va en face
     await page.keyboard.press('KeyJ');
     await expect(duo).toHaveText('Même camp : vous voilà alliés.');
-    expect(await layoutProblems(page, '.char-box .char-grid, .duo-sheet, .duo-sheet button, .duo-foot, .char-box .split-row, .char-bottom .char-preview')).toEqual([]);
+    expect(await layoutProblems(page, '.char-box .driver-picker, .char-box .dp-tab, .duo-sheet, .duo-sheet button, .duo-foot, .char-box .split-row, .char-bottom .char-preview')).toEqual([]);
     await page.screenshot({ path: `test-results/coalitions-duo-pilote-${layout}.png` });
     await page.keyboard.press('Semicolon');
     await expect(page.locator('.team-duo-line')).toHaveText('Même camp : vous voilà alliés.');

@@ -1,6 +1,6 @@
 /**
- * Choix des pilotes à deux sur un écran : curseurs jaune (J1) et cyan (J2) sur la grille, une fiche par joueur dessous
- * (pilote, pouvoir, camp, aides, touches, « Prêt »). Les règles sont dans `duoPick.ts` ; `Menus.ts` ouvre l'écran et
+ * Choix des pilotes à deux sur un écran : à gauche la grille et la fiche du J1 (jaune), à droite celles du J2 (cyan).
+ * Chacun a ses onglets : changer de groupe ne touche jamais la liste de l'autre. Fiche (pilote, pouvoir, camp, aides, touches, « Prêt »). Les règles sont dans `duoPick.ts` ; `Menus.ts` ouvre l'écran et
  * reçoit le résultat. Sur téléphone et en Relais, `Menus.ts` garde le choix l'un après l'autre.
  */
 import type { MenuAction } from '../core/Input';
@@ -9,7 +9,6 @@ import { arrowsPlayer, dirsHtml, getKeyConfig, kbdList } from '../core/keyBindin
 import type { PadButtons } from '../core/padLabels';
 import { chooseLayout, getSplitPref } from '../core/SplitScreen';
 import { campOf, duoAllied, resolveChoice, TEAM_CHOICES } from '../core/teams';
-import { drawable } from '../data/characters';
 import { t } from '../i18n';
 import { playerTag, sigDescription, sigName, sigShort } from '../i18n/names';
 import { beginnerAidsOn, onBeginnerAidsChange, setBeginnerAids } from './beginnerAids';
@@ -76,23 +75,23 @@ export class DuoScreen {
   private previewTimer = 0;
   /** Joueur parti dans l'Atelier : le pilote créé est pour lui. */
   private builder: 0 | 1 = 0;
+  private stale: [readonly CharacterDef[], readonly CharacterDef[]] | null = null;
 
   constructor(
     sheetsParent: HTMLElement,
     footParent: HTMLElement,
-    private readonly picker: DriverPicker,
+    /** Grilles du J1 (celle du choix à un joueur) et du J2 (ajoutée à côté le temps du choix). */
+    private readonly pickers: readonly [DriverPicker, DriverPicker],
     private readonly host: DuoHost,
   ) {
     const def = (i: number): CharacterDef | undefined => host.characters()[i];
     this.pick = new DuoPick(
       {
-        rows: () => picker.shownRows,
+        rows: (p) => pickers[p].shownRows,
+        turn: (p, step) => pickers[p].turnTab(step),
         playable: (i) => def(i)?.unlocked === true,
-        drawable: (i) => {
-          const c = def(i);
-          return c !== undefined && drawable(c);
-        },
-        isPlus: (i) => i === picker.plusIndex,
+        drawable: (i, p) => pickers[p].drawn(i),
+        isPlus: (i) => i === pickers[0].plusIndex,
         freeCamp: (i) => {
           const c = def(i);
           return host.teams() && c !== undefined && campOf(c) === 'sans-boussole';
@@ -104,6 +103,7 @@ export class DuoScreen {
     this.foot = el('div', 'duo-foot hidden', footParent);
     this.allies = el('b', 'duo-allies', this.foot);
     this.allies.dataset.testid = 'duo-allies';
+    el('span', '', this.foot, t('duo.groups'));
     el('span', '', this.foot, t('duo.escape'));
     onBeginnerAidsChange(() => this.refresh());
   }
@@ -154,11 +154,28 @@ export class DuoScreen {
     this.on = on;
     for (const s of this.sheets) s.root.classList.toggle('hidden', !on);
     this.foot.classList.toggle('hidden', !on);
-    this.picker.setAll(on);
-    if (!on) return;
-    this.picker.setTaken(() => null);
+    const [one, two] = this.pickers;
+    one.setDuo(on);
+    if (!on) return two.root.remove();
+    two.setDuo(true);
+    if (this.stale) two.setDrivers(...this.stale);
+    this.stale = null;
+    one.root.after(two.root);
     this.pick.restart(a, b);
     this.refresh();
+  }
+
+  /** Liste de la grille du J2, montée au premier choix à deux. */
+  setDrivers(base: readonly CharacterDef[], customs: readonly CharacterDef[] = []): void {
+    if (this.on) this.pickers[1].setDrivers(base, customs);
+    else this.stale = [base, customs];
+  }
+
+  /** L'écran s'affiche (la grille du J1 est ouverte par `Menus`). */
+  open(teams: boolean): void {
+    if (!this.on) return;
+    this.pickers[1].setTeams(teams);
+    this.pickers[1].open();
   }
 
   /** Pilotes validés ou montrés (J1, J2), une fois la liste `characters` connue. */
@@ -206,14 +223,20 @@ export class DuoScreen {
     this.apply(r.event, r.player);
   }
 
-  point(i: number): void {
-    if (this.pick.point(i) !== 'none') this.refresh();
+  point(p: 0 | 1, i: number): void {
+    if (this.pick.point(p, i) !== 'none') this.refresh();
   }
 
-  click(i: number): void {
-    const r = this.pick.click(i);
-    if (r.event === 'refused') this.picker.shake(i);
-    this.apply(r.event, r.player, false);
+  click(p: 0 | 1, i: number): void {
+    const e = this.pick.click(p, i);
+    if (e === 'none') return; // déjà prêt avec ce pilote : la suite arrive
+    if (e === 'refused') this.pickers[p].shake(i);
+    this.apply(e, p, false);
+  }
+
+  /** Onglet ouvert à la souris ou au doigt. */
+  browse(p: 0 | 1, i: number): void {
+    this.apply(this.pick.browse(p, i), p);
   }
 
   private apply(e: DuoEvent, p: 0 | 1, shake = true): void {
@@ -228,7 +251,7 @@ export class DuoScreen {
       this.builder = p;
       return this.host.workshop(null);
     }
-    if (e === 'refused' && shake) this.picker.shake(this.pick.at[p]);
+    if (e === 'refused' && shake) this.pickers[p].shake(this.pick.at[p]);
     const c = this.characterOf(p);
     if (e === 'ready' && c) this.host.chosen(p, c.id);
     this.refresh();
@@ -245,11 +268,14 @@ export class DuoScreen {
   refresh(): void {
     if (!this.on) return;
     const { at, stage, zone } = this.pick;
-    const mouse = this.pick.next;
-    this.picker.markDuo(
-      PLAYERS.map((p) => ({ at: at[p], tag: `${playerTag(p)}${stage[p] === 'pick' ? '' : ' ✓'}`, locked: stage[p] !== 'pick', away: zone[p] !== 'grid' })),
-      mouse < 0 ? -1 : at[mouse as 0 | 1],
-    );
+    for (const p of PLAYERS) {
+      const o = (1 - p) as 0 | 1;
+      const other = stage[o] === 'pick' ? undefined : this.characterOf(o);
+      this.pickers[p].setTaken((c) => (c === other ? playerTag(o) : null));
+      this.pickers[p].select(at[p]);
+      const z = zone[p];
+      this.pickers[p].markDuo({ tag: `${playerTag(p)}${stage[p] === 'pick' ? '' : ' ✓'}`, locked: stage[p] !== 'pick', zone: z === 'grid' || z === 'tabs' ? z : 'below' });
+    }
     const vertical = chooseLayout(2, window.innerWidth, window.innerHeight, getSplitPref()) === 'vertical';
     for (const p of PLAYERS) this.refreshSheet(p, vertical ? (p === 0 ? 'left' : 'right') : p === 0 ? 'top' : 'bottom');
     const [a, b] = PLAYERS.map((p) => this.characterOf(p));

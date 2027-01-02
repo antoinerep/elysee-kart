@@ -27,10 +27,10 @@ test.describe('Écran partagé 2 joueurs', () => {
     await expect(s2.locator('.duo-keys')).toContainText('IJKL'); // J2 : préréglage « IJKL » par défaut
     const [a, b] = await at();
     expect(a).not.toBe(b);
-    // Chacun son curseur ; les deux sur la même carte, deux étiquettes.
+    // Chacun sa liste et son curseur, même sur le même pilote.
     await page.keyboard.press('KeyJ');
     await expect.poll(at).toEqual([a, a]);
-    await expect(page.locator('.cur-p1 .duo-tag')).toHaveText(['J1', 'J2']);
+    await expect(page.locator('.duo-tag')).toHaveText(['J1', 'J2']);
     // J1 valide (Espace) : J2 ne peut plus prendre ce pilote, même avec sa touche.
     await page.keyboard.press('Space');
     await expect(s1.locator('.duo-state')).toContainText('Prêt');

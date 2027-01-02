@@ -66,7 +66,7 @@ for (const [w, h] of [[844, 390], [568, 320], [1280, 720]]) {
     }
     // Écrans plus profonds : circuit → pilote, test daltonien → Accessibilité, salon → En ligne, commandes.
     await openFeature(page, 'race');
-    await page.locator('.char-card').first().click();
+    await page.locator('.char-card:visible').first().click();
     if (await page.locator('.pick-btn').isVisible()) await page.locator('.pick-btn').click();
     await expect(page.locator('.track-list')).toBeVisible();
     seen.track = await backBox(page, 'circuit');
@@ -147,7 +147,7 @@ test('⚙️ avant la course : sensibilité réglée depuis le pilote, le circui
   await expect(gear).toBeHidden(); // titre : c'est le rôle d'Options
   await openFeature(page, 'race');
   await visit('.char-grid', /125/);
-  await page.locator('.char-card').first().click();
+  await page.locator('.char-card:visible').first().click();
   if (await page.locator('.pick-btn').isVisible()) await page.locator('.pick-btn').click();
   await visit('.track-list', /150/);
   await back();

@@ -1,38 +1,43 @@
 /**
  * Grille de choix du pilote, commune à l'écran « Choisis ton pilote » (1 ou 2 joueurs) et au salon en ligne :
- * portraits sur la couleur du kart, onglets « Principaux » et « Bonus », « Au hasard », pilotes pris grisés avec une étiquette.
- * Prévue pour 45 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16, DESIGN §4).
+ * portraits sur la couleur du kart, un onglet par groupe puis « A → Z », « Au hasard », pilotes pris grisés avec une étiquette.
+ * Toujours triés par nom de famille (`data/driverGroups.ts`) ; « + Mon pilote » et les pilotes perso sont au bout de chaque onglet.
+ * À deux sur un écran, chaque joueur a la sienne (`duoScreen.ts`). Prévue pour 45 pilotes + « + Mon pilote » + 4 pilotes perso (docs/pilotes-2.md §16, DESIGN §4).
  *
  * Les pilotes sont désignés par leur indice : `base` puis `customs`, puis la carte « + Mon pilote » (`plusIndex`).
  * Au doigt : le 1er appui montre, le 2e sur la même carte valide. Tout passe par `click` : un défilement ne choisit rien.
  */
-import type { CharacterDef, DriverCast } from '../core/types';
+import type { CharacterDef } from '../core/types';
 import type { MenuAction } from '../core/Input';
-import { castOf, drawable, familyName } from '../data/characters';
+import { drawable, familyName } from '../data/characters';
+import { byFamilyName, driverGroup, DRIVER_GROUPS, type DriverGroup } from '../data/driverGroups';
 import { campOf } from '../core/teams';
 import { CAMP_LABELS } from './teamTexts';
 import { driverPortrait } from './driverPortrait';
+import { saveSortAz, sortsAz } from './driverSort';
 import { signatureIconSvg } from './sigIcons';
 import './driverPicker.css';
 import { t } from '../i18n';
 import { quoted } from '../i18n/lines';
 import { categoryName, characterStatus, sigDescription, sigName, sigShort } from '../i18n/names';
 
-const TABS: readonly { id: DriverCast; label: string }[] = [
-  { id: 'main', label: t('cast.main') },
-  { id: 'bonus', label: t('cast.bonus') },
-];
+/** Les groupes, puis tous les pilotes de A à Z. */
+type TabId = DriverGroup | 'az';
+const TABS: readonly { id: TabId; label: string }[] = [...DRIVER_GROUPS, 'az' as const].map((id) => ({ id, label: t(`group.${id}`) }));
 /** Citation plus longue que cela (caractères, guillemets compris) : écrite plus petit, pour rester dans la colonne des stats. */
 const QUOTE_LONG = 34;
 const RANDOM_LABEL = t('menu.random');
 /** Moins de colonnes que cela donnerait des cartes trop larges. */
 const MIN_WIDE_COLUMNS = 8;
-/** Choix à deux : rangées de la liste unique. */
-const DUO_ROWS = 4;
+/** Choix à deux, dans une demi-largeur : peu de cartes, elles sont plus grandes. */
+const DUO_FEW = 10;
+const duoColumns = (n: number): number => (n <= DUO_FEW ? DUO_FEW / 2 : window.innerWidth < 1100 ? 6 : 8);
+/** À deux, rangées visibles de « A → Z », qui défile : la dernière dépasse. */
+const DUO_AZ_ROWS = 3.5;
 let pickerCount = 0;
 
-/** Colonnes de la grille sur ordinateur, pour que l'onglet le plus rempli (`n` cartes) tienne en `rows` rangées. */
-export function wideColumns(n: number, rows = 3): number {
+/** Colonnes de la grille sur ordinateur, pour que `n` cartes tiennent en `rows` rangées. */
+export function wideColumns(n: number, rows: number): number {
   return Math.max(MIN_WIDE_COLUMNS, Math.ceil(n / rows));
 }
 
@@ -123,10 +128,14 @@ export interface DriverPickerOptions {
   gridClass?: string;
   /** Carte « + Mon pilote » après le dernier pilote. */
   plus?: boolean;
-  /** Nombre de colonnes voulu pour `n` cartes, celles de l'onglet le plus rempli hors pilotes perso (relu à chaque `layout()`). */
-  columns: (n: number) => number;
+  /** Joueur dont on retient le classement (par groupe ou de A à Z). */
+  player: 0 | 1;
+  /** Colonnes voulues pour `n` cartes : le groupe le plus rempli, ou (`az`) tout le monde (relu à chaque `layout()`). */
+  columns: (n: number, az: boolean) => number;
   /** Pilote montré : survol, flèches, 1er appui, tirage. */
   onSelect: (i: number) => void;
+  /** Onglet changé à la souris ou au doigt, pilote à y montrer (défaut : `onSelect`). */
+  onTab?: (i: number) => void;
   /** Pilote validé : clic, 2e appui. */
   onPick: (i: number) => void;
   /** Élément sous la grille, atteint par les flèches (menus) : `focus` montre le curseur, `act` = Entrée, ← ou →. */
@@ -140,11 +149,13 @@ export class DriverPicker {
   private base: CharacterDef[] = [];
   private customs: CharacterDef[] = [];
   private cards: HTMLElement[] = [];
-  /** Barre du haut, dans l'ordre : les deux onglets, puis « Au hasard ». */
+  /** Barre du haut, dans l'ordre : les onglets, puis « Au hasard ». */
   private chips: HTMLElement[] = [];
-  private tab: DriverCast = 'main';
+  private tab: TabId;
+  /** Indices des pilotes du jeu, par nom de famille. */
+  private sorted: number[] = [];
   /** Dernier pilote montré dans chaque onglet : on le retrouve en y revenant. */
-  private lastIn: Partial<Record<DriverCast, number>> = {};
+  private lastIn: Partial<Record<TabId, number>> = {};
   private cols = 1;
   /** Rangées de la grille visible (indices), dans l'ordre affiché. */
   private rows: number[][] = [];
@@ -160,12 +171,13 @@ export class DriverPicker {
   private mouseAt = '';
   /** Mode Coalitions : camp affiché sur chaque carte. */
   private teams = false;
-  /** Choix à deux : une seule liste (principaux, bonus, perso), sans onglets, chaque joueur pouvant aller partout. */
-  private all = false;
+  /** Choix à deux : grille d'une moitié d'écran. */
+  private duo = false;
   /** Déjà affichée au moins une fois (portraits demandés). */
   shown = false;
 
   constructor(parent: HTMLElement, private readonly o: DriverPickerOptions) {
+    this.tab = sortsAz(o.player) ? 'az' : DRIVER_GROUPS[0];
     this.root = document.createElement('div');
     this.root.className = 'driver-picker';
     this.bar = document.createElement('div');
@@ -199,9 +211,8 @@ export class DriverPicker {
     this.lastIn = {};
     this.cards = this.list.map((c, i) => this.driverCard(c, i));
     if (this.o.plus) this.cards.push(this.plusCard());
-    // Ordre affiché : pilotes, « + Mon pilote », puis les pilotes perso sur leur propre rangée.
-    const order = [...this.cards.slice(0, base.length), ...this.cards.slice(base.length + customs.length), ...this.cards.slice(base.length, base.length + customs.length)];
-    this.grid.replaceChildren(...order);
+    this.sorted = [...base.keys()].sort((a, b) => byFamilyName(base[a], base[b]));
+    this.grid.replaceChildren(...[...this.sorted, ...this.extras].map((i) => this.cards[i]));
     this.badges();
     this.buildBar();
     this.showTab(this.tab);
@@ -278,18 +289,18 @@ export class DriverPicker {
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', t('menu.pickDriver'));
     this.chips = TABS.map(({ id, label }, k) => {
-      const n = this.list.filter((c) => castOf(c) === id).length;
-      const b = chip(`${label} <span class="dp-count">${n}</span>`, () => this.showTab(id, true), 'dp-tab');
+      const n = this.list.filter((_, i) => this.belongs(i, id)).length;
+      const b = chip(`<span class="dp-label">${label}</span> <span class="dp-count">${n}</span>`, () => (this.o.onTab ?? this.o.onSelect)(this.openTab(id)), 'dp-tab');
       b.dataset.tab = id;
       b.id = `${this.grid.id}-${id}`;
       b.setAttribute('role', 'tab');
-      b.setAttribute('aria-label', t('cast.count', { name: label, n }));
+      b.setAttribute('aria-label', t('group.count', { name: label, n }));
       b.setAttribute('aria-controls', this.grid.id);
       if (this.o.tag === 'button')
         b.addEventListener('keydown', (e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           e.preventDefault();
-          const to = this.chips[1 - k];
+          const to = this.chips[(k + (e.key === 'ArrowLeft' ? TABS.length - 1 : 1)) % TABS.length];
           to.focus();
           to.click();
         });
@@ -303,8 +314,7 @@ export class DriverPicker {
     this.bar.replaceChildren(tabs, dice);
   }
 
-  /** Affiche un onglet. `follow` : montre aussi un de ses pilotes, le dernier vu ici ou le premier libre. */
-  private showTab(id: DriverCast, follow = false): void {
+  private showTab(id: TabId): void {
     this.tab = id;
     for (const b of this.chips) {
       if (!b.dataset.tab) continue;
@@ -312,13 +322,43 @@ export class DriverPicker {
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
       if (this.o.tag === 'button') b.tabIndex = on ? 0 : -1;
-      if (on) this.grid.setAttribute('aria-labelledby', b.id);
+      if (!on) continue;
+      this.grid.setAttribute('aria-labelledby', b.id);
+      // Onglets plus larges que la barre (salon, petit téléphone) : l'onglet ouvert reste visible.
+      const bar = b.parentElement;
+      if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2;
     }
     this.layout();
     this.grid.scrollTop = 0;
+  }
+
+  /** Le joueur ouvre un onglet. Rend le pilote à y montrer : le même s'il en est, sinon le dernier vu ici ou le premier libre. */
+  private openTab(id: TabId): number {
+    this.showTab(id);
+    saveSortAz(this.o.player, id === 'az');
+    if (this.belongs(this.sel, id)) {
+      this.reveal();
+      return this.sel;
+    }
     const visible = this.rows.flat();
-    if (!follow || visible.length === 0 || visible.includes(this.sel)) return;
-    this.o.onSelect(this.lastIn[id] ?? visible.find((i) => this.available(i)) ?? visible[0]);
+    return this.lastIn[id] ?? visible.find((i) => this.available(i)) ?? visible[0] ?? this.sel;
+  }
+
+  /** Onglet voisin, en boucle (choix à deux). Rend le pilote à y montrer. */
+  turnTab(step: number): number {
+    const k = TABS.findIndex((x) => x.id === this.tab);
+    return this.openTab(TABS[(k + step + TABS.length) % TABS.length].id);
+  }
+
+  /** Le pilote `i` fait partie de cet onglet. Les pilotes perso, montrés partout, ne sont d'aucun groupe. */
+  private belongs(i: number, id: TabId = this.tab): boolean {
+    const c = this.list[i];
+    return c !== undefined && (id === 'az' || (i < this.base.length && driverGroup(c) === id));
+  }
+
+  /** « + Mon pilote », puis les pilotes perso. */
+  private get extras(): number[] {
+    return [...(this.o.plus ? [this.plusIndex] : []), ...this.customs.map((_, k) => this.base.length + k)];
   }
 
   /** La carte `i` est dans l'onglet affiché. */
@@ -330,40 +370,35 @@ export class DriverPicker {
   nextFree(i: number): number {
     const l = this.rows.flat();
     const at = l.indexOf(i);
-    return [...l.slice(at + 1), ...l.slice(0, Math.max(0, at))].find((j) => this.available(j) && drawable(this.list[j])) ?? -1;
+    return [...l.slice(at + 1), ...l.slice(0, Math.max(0, at))].find((j) => this.available(j) && this.drawn(j)) ?? -1;
   }
 
-  private tabOf(i: number): DriverCast {
-    const c = this.list[i];
-    return c ? castOf(c) : 'bonus'; // « + Mon pilote »
+  /** « Au hasard » peut le sortir : pilote de l'onglet affiché, jamais un `neverDrawn`. */
+  drawn(i: number): boolean {
+    return this.belongs(i) && drawable(this.list[i]);
   }
 
   /** Colonnes et rangées : la même valeur sert à la grille CSS et aux flèches. */
   layout(): void {
-    const plus = this.plusIndex;
-    const main: number[] = [];
-    const bonus: number[] = [];
-    this.base.forEach((c, i) => (castOf(c) === 'main' ? main : bonus).push(i));
-    if (plus >= 0) bonus.push(plus);
-    const customs = this.customs.map((_, k) => this.base.length + k);
-    this.cols = Math.max(1, this.o.columns(Math.max(main.length, bonus.length)));
+    const az = this.tab === 'az';
+    const members = this.sorted.filter((i) => this.belongs(i));
+    const extras = this.extras;
+    const largest = Math.max(0, ...DRIVER_GROUPS.map((g) => this.sorted.filter((i) => this.belongs(i, g)).length));
+    const n = az ? members.length + extras.length : largest;
+    this.cols = this.duo ? duoColumns(members.length + extras.length) : Math.max(1, this.o.columns(n, az));
     const chunk = (l: number[]): number[][] => Array.from({ length: Math.ceil(l.length / this.cols) }, (_, r) => l.slice(r * this.cols, (r + 1) * this.cols));
-    const tabs = { main: chunk(main), bonus: [...chunk(bonus), ...chunk(customs)] };
-    if (this.all) {
-      this.cols = Math.max(1, Math.ceil((main.length + bonus.length + customs.length) / DUO_ROWS));
-      tabs.main = tabs.bonus = chunk([...main, ...bonus, ...customs]);
-    }
-    this.rows = tabs[this.tab];
-    const flat = this.rows.flat();
-    const visible = new Set(flat);
+    // Dans un groupe, les pilotes perso ont leur propre rangée ; à deux et de A à Z, ils suivent les autres.
+    const apart = !az && !this.duo && extras.length > 0;
+    this.rows = apart ? [...chunk(members), ...chunk(extras)] : chunk([...members, ...extras]);
+    const visible = new Set(this.rows.flat());
     this.cards.forEach((c, i) => {
       c.classList.toggle('hidden', !visible.has(i));
-      c.style.gridColumnStart = i === customs[0] && !this.all ? '1' : '';
-      c.style.order = this.all ? String(flat.indexOf(i)) : '';
+      c.style.gridColumnStart = apart && i === extras[0] ? '1' : '';
     });
     this.root.style.setProperty('--cols', String(this.cols));
-    // Hauteur de l'onglet le plus haut : changer d'onglet ne fait bouger ni les cartes ni la fiche.
-    this.root.style.setProperty('--rows', String(Math.max(tabs.main.length, tabs.bonus.length)));
+    // Un joueur : mêmes cartes dans les quatre groupes. La hauteur de la grille, elle, ne dépend pas de l'onglet (driverPicker.css).
+    const rows = this.duo ? (az ? DUO_AZ_ROWS : Math.max(2, this.rows.length)) : az ? this.rows.length : Math.ceil(largest / this.cols) + (apart ? 1 : 0);
+    this.root.style.setProperty('--rows', String(rows));
   }
 
   /** Rangées affichées (indices). */
@@ -371,37 +406,29 @@ export class DriverPicker {
     return this.rows;
   }
 
-  /** Choix à deux (`all`) ou grille habituelle à onglets. */
-  setAll(on: boolean): void {
-    if (on === this.all) return;
-    this.all = on;
-    this.root.classList.toggle('dp-all', on);
+  /** Choix à deux (une grille par moitié) ou grille habituelle. */
+  setDuo(on: boolean): void {
+    if (on === this.duo) return;
+    this.duo = on;
     if (!on) this.markDuo(null);
     this.layout();
   }
 
-  /** Curseurs des deux joueurs (null : aucun). `mouse` : carte que la souris montre déjà. */
-  markDuo(cursors: readonly { at: number; tag: string; locked: boolean; away: boolean }[] | null, mouse = -1): void {
-    if (cursors) this.sel = mouse;
+  /** Choix à deux : curseur du joueur de cette grille, sur la carte montrée ; `zone` : où il est vraiment (null : aucun). */
+  markDuo(cur: { tag: string; locked: boolean; zone: 'grid' | 'tabs' | 'below' } | null): void {
+    const cls = `cur-p${this.o.player + 1}`;
+    this.grid.querySelectorAll('.duo-tag').forEach((x) => x.remove());
     this.cards.forEach((c, i) => {
-      if (cursors) c.classList.remove('selected');
-      c.classList.toggle('duo-locked', !!cursors?.some((x) => x.at === i && x.locked));
-      for (const p of [0, 1]) {
-        const x = cursors?.[p];
-        const on = x?.at === i;
-        c.classList.toggle(`cur-p${p + 1}`, on);
-        let tag = c.querySelector<HTMLElement>(`.duo-tag.p${p + 1}`);
-        if (!on) tag?.remove();
-        else {
-          if (!tag) {
-            tag = document.createElement('span');
-            c.appendChild(tag);
-          }
-          tag.className = `duo-tag p${p + 1}${x.locked ? ' locked-in' : ''}${x.away ? ' away' : ''}`;
-          tag.textContent = x.tag;
-        }
-      }
+      const on = cur !== null && i === this.sel;
+      c.classList.toggle(cls, on);
+      c.classList.toggle('duo-locked', on && cur.locked);
+      if (!on) return;
+      const tag = document.createElement('span');
+      tag.className = `duo-tag p${this.o.player + 1}${cur.zone === 'grid' ? '' : ' away'}`;
+      tag.textContent = cur.tag;
+      c.appendChild(tag);
     });
+    this.chips.forEach((b) => b.classList.toggle('cursor', cur?.zone === 'tabs' && b.dataset.tab === this.tab));
   }
 
   /** L'écran vient de s'afficher : grille recalculée, pilote montré visible, portraits manquants mis en file. */
@@ -422,12 +449,11 @@ export class DriverPicker {
 
   /** Marque la carte montrée (sans rappeler `onSelect`) et ouvre son onglet. */
   select(i: number): void {
-    const tab = this.tabOf(i);
     // Le salon en ligne redonne le même pilote à chaque état reçu : la liste reste alors où le joueur l'a fait défiler.
-    const moved = i !== this.sel || tab !== this.tab;
+    const moved = i !== this.sel || !this.shows(i);
     this.sel = i;
-    this.lastIn[tab] = i;
-    if (tab !== this.tab) this.showTab(tab);
+    if (!this.shows(i) && this.list[i]) this.showTab(driverGroup(this.list[i]));
+    if (this.belongs(i)) this.lastIn[this.tab] = i;
     this.cards.forEach((c, j) => c.classList.toggle('selected', j === i));
     if (moved) this.reveal();
   }
@@ -497,7 +523,7 @@ export class DriverPicker {
 
   /** « Au hasard » : montre un autre pilote libre de l'onglet affiché (hors `neverDrawn`) ; il reste à valider. */
   random(): void {
-    const pool = this.rows.flat().filter((i) => i !== this.sel && this.available(i) && drawable(this.list[i]));
+    const pool = this.rows.flat().filter((i) => i !== this.sel && this.available(i) && this.drawn(i));
     if (pool.length === 0) return;
     const i = pool[Math.floor(Math.random() * pool.length)];
     this.tapped = -1;
@@ -527,7 +553,7 @@ export class DriverPicker {
       if (a === 'left' || a === 'right') {
         this.setBar((this.barAt + (a === 'left' ? n - 1 : 1)) % n);
         const tab = TABS[this.barAt]; // undefined : « Au hasard »
-        if (tab) this.showTab(tab.id, true);
+        if (tab) this.o.onSelect(this.openTab(tab.id));
       } else if (a === 'confirm') this.chips[this.barAt].click(); // le curseur revient sur le pilote montré ou tiré : Entrée le valide
       else if (a === 'up' && this.o.below) this.setBar(-1, true);
       else this.enterGrid(a === 'up' ? this.rows[this.rows.length - 1] : this.rows[0]);

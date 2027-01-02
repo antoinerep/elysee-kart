@@ -522,7 +522,7 @@ export type ItemKind =
 /** Fiche d'un personnage (données : src/data/characters.ts, cf. DESIGN.md §4). */
 /** Famille d'un pilote (donnée, sans effet à l'écran). Seul `candidat` désigne un candidat 2027. */
 export type CharacterGroup = 'candidat' | 'ancien' | 'invite';
-/** Onglet du choix du pilote (`src/ui/driverPicker.ts`) : « Principaux » ou « Bonus » (DESIGN §4). Sans effet sur le tirage des bots. */
+/** Distribution : pilote principal ou bonus (DESIGN §4). Plus affichée depuis les groupes (`src/data/driverGroups.ts`). Sans effet sur le tirage des bots. */
 export type DriverCast = 'main' | 'bonus';
 
 /** Camp d'un kart en mode Coalitions (DESIGN §17). */
@@ -539,7 +539,7 @@ export interface CharacterDef {
   shortName?: string;
   /** Famille (optionnel) : candidat 2027, ancien candidat ou président, invité.*/
   group?: CharacterGroup;
-  /** Onglet du choix du pilote (ajout agent-engine-dev). Absent = « Bonus » (fiches de test, Atelier) ; lire via `castOf`. */
+  /** Distribution (ajout agent-engine-dev). Absent = 'bonus' (fiches de test, Atelier) ; lire via `castOf`. */
   cast?: DriverCast;
   /** Mode Coalitions (ajout agent-engine-dev) — camp. Absent = « Sans boussole » (fiches de test) ; lire via `campOf`. */
   camp?: Camp;

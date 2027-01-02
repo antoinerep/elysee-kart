@@ -65,7 +65,10 @@ test('créer, enregistrer, recharger, choisir son pilote perso et courir', async
   const card = page.getByTestId('perso-card');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('Capitaine Quiche');
-  if (!(await card.isVisible())) await page.locator('.char-box [data-tab=bonus]').click(); // pilotes de l'Atelier : onglet « Bonus »
+  for (const tab of ['candidats', 'presidents', 'figures', 'monde', 'az']) {
+    await page.locator(`.char-box [data-tab=${tab}]`).click();
+    await expect(card, tab).toBeVisible(); // pilotes de l'Atelier : au bout de chaque onglet
+  }
   await card.click(); // sélectionne + valide → écran circuit
   await expect(page.locator('.track-card').first()).toBeVisible();
   expect(await page.evaluate(() => window.__game!.game.menus.selection.characterId)).toBe(id);

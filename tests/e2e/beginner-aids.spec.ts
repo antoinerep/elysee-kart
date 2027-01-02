@@ -31,13 +31,13 @@ test('clavier, à deux : chacun le sien, puis la course', async ({ page }) => {
   await page.mouse.move(2, 400);
   const one = page.getByTestId('duo-sheet-1').locator('.duo-aids');
   const two = page.getByTestId('duo-sheet-2').locator('.duo-aids');
-  await key(page, 'KeyW'); // J1 : première rangée → interrupteur
+  await key(page, 'KeyW', 'KeyW', 'KeyW'); // J1 (Philippe, 2e rangée) : première rangée → onglets → interrupteur
   await expect(one).toHaveClass(/cursor/);
   await key(page, 'Space');
   await expect(one).toHaveAttribute('aria-checked', 'true');
   await expect(two).toHaveAttribute('aria-checked', 'false');
   expect(await prefs(page)).toEqual([ON, OFF]);
-  await key(page, 'KeyS', 'Space'); // retour à la grille, pilote validé
+  await key(page, 'KeyS', 'KeyS', 'Space'); // onglets, retour à la grille, pilote validé
   await two.click();
   expect(await prefs(page)).toEqual([ON, ON]);
   await two.click();

@@ -3,7 +3,7 @@
  * objet/signature via `__game`, tableau final et « Rejouer ».
  */
 import { test, expect, type Page } from '@playwright/test';
-import { openFeatureByKeys } from './helpers/menu';
+import { driverCard, openFeatureByKeys } from './helpers/menu';
 
 async function load(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -35,7 +35,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     await expect(page.locator('.char-card')).toHaveCount(45);
     await expect(page.locator('.char-card.locked')).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('.char-card.selected .char-name')).toContainText('Attal');
+    await expect(page.locator('.char-card.selected .char-name')).toContainText('Retailleau'); // voisin de Philippe dans « Candidats 2027 »
     await page.keyboard.press('Enter');
     // Les 17 circuits sont livrés (test, Lyon, Hambourg, Monistrol, Lille, Paris, Rome, Berlin, Marseille, Bruxelles, Londres, Venise, Repas présidentiel, La Chambre, Caventou, Stadtpark, Les Marches du pouvoir) : tous sélectionnables.
     await expect(page.locator('.track-card')).toHaveCount(18);
@@ -77,9 +77,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
   test('Macron : popup « EN MÊME TEMPS — FOR SURE ! » à la signature, réplique au menu', async ({ page }) => {
     await load(page);
     await openFeatureByKeys(page, 'race');
-    const idx = await page.locator('.char-card .char-name').allTextContents();
-    const macron = idx.findIndex((n) => n.includes('Macron'));
-    await page.locator('.char-card').nth(macron).hover();
+    await (await driverCard(page, 'macron')).hover();
     await expect(page.locator('.char-detail .cd-quote')).toContainText('For Sure !');
     await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', skipCountdown: true }));
     await page.evaluate(() => window.__game!.race.ctx.emit({ type: 'signature', racerId: 0 }));
