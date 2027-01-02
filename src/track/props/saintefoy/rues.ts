@@ -11,12 +11,13 @@ import { CARS, GARDEN } from './domaine';
 import { LANE, plan, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, type P2 } from './layout';
 import { inside, toPath, type Bourg } from './bourg';
 import { C } from './maisons';
-import { lieu, maison, mur, panneau, plante, portail as portailReleve, pose, poteaux, surLigne, type Pose } from './facades';
+import { buildCarrefours, corps, dansRue, ouvertures, TROTTOIR } from './carrefours';
+import { lieu, maison, mur, panneau, plante, portail as portailReleve, pose, poteaux, reste, surLigne, type Pose } from './facades';
 import { POOLS, STREETS } from './plan';
 import { MAISONS, MURS, PANNEAUX, PLANTES, PORTAILS, POTEAUX } from './releve';
 
 export type Style =
-  | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'ocre' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'muret' | 'mousse' | 'laurier' | 'butee' | 'potelets' | 'beton' | 'bord' | 'barriere' | 'rien';
+  | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'ocre' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'muret' | 'mousse' | 'laurier' | 'butee' | 'potelets' | 'beton' | 'bord' | 'rien';
 
 const dark = (c: number, k: number): number => new THREE.Color(c).multiplyScalar(k).getHex();
 const HEDGE = [0x4c7437, 0x5b803d, 0x436a35, 0x6c8a45, 0x7d7a43];
@@ -118,13 +119,6 @@ export function pan(f: Face, l: number, style: Style, k: number, seed: number): 
     case 'bord':
       slab(f, e, 0, 0.22, -0.2, 0, 0xd9d6cc);
       if (rough > 0.4) f.mass.poly([f.p(0.2, 0.2, -0.3), f.p(l * 0.7, 0.2, -0.3), f.p(l * 0.5, 0.55, -0.35)], 0x6f9440, f.n);
-      break;
-    case 'barriere':
-      for (const q of [f, new Face(f.mass, f.p(0, 0, -0.03), f.t, f.n.clone().negate())]) {
-        q.rect(0, e, 0.74, 0.94, 0, k % 2 ? 0xd1392f : 0xf3f2ee);
-        q.rect(0, e, 0.38, 0.52, 0, k % 2 ? 0xf3f2ee : 0xd1392f);
-        q.rect(-0.06, 0.06, 0, 1, 0.02, 0x8f979e);
-      }
       break;
     case 'rien':
   }
@@ -275,14 +269,14 @@ export function* buildReleve(t: Bourg, o: Pose): Steps<void> {
     mur(t, q, o);
     if (i % 12 === 11) yield;
   }
-  for (const q of PORTAILS) portailReleve(t, q);
+  for (const q of PORTAILS) if (!dansRue(t, q.c, lieu(q.m))) portailReleve(t, q);
   yield;
   for (const q of PLANTES) plante(t, q);
   for (const q of PANNEAUX) panneau(t, q);
   poteaux(t, POTEAUX);
   yield;
 }
-export const poseReleve = (t: Bourg): Pose => pose(t, PORTAILS);
+export const poseReleve = (t: Bourg): Pose => pose(t, PORTAILS.filter((p) => !dansRue(t, p.c, lieu(p.m))));
 
 export function* buildRues(t: Bourg, o: Pose): Steps<void> {
   const len = t.spline.length;
@@ -356,8 +350,9 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
     { side: 1, from: fonds - 6, to: len + house - 19.2, styles: ['vert'], lot: 30 },
     { side: -1, from: fonds + 8, to: len, styles: ['vert', 'rouille'], lot: 30, gates: true },
   ];
-  const mouths = STREETS;
-  const gates = PORTAILS.map((p) => [p.c, lieu(p.m) - p.w / 2, lieu(p.m) + p.w / 2] as const);
+  const near = (s: readonly [number, number][]): [number, number][] => s.flatMap(([a, b]): [number, number][] => [[a, b], [a + len, b + len], [a - len, b - len]]);
+  const mouths = { '1': near(ouvertures(t, 1)), '-1': near(ouvertures(t, -1)) };
+  const gates = PORTAILS.filter((p) => !dansRue(t, p.c, lieu(p.m))).map((p) => [p.c, lieu(p.m) - p.w / 2, lieu(p.m) + p.w / 2] as const);
   let n = 0;
   for (const q of list) {
     const count = Math.max(1, Math.round((q.to - q.from) / PAN));
@@ -371,12 +366,16 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const y = Math.min(t.y(s), t.y(s + step)) - 0.06;
       const f = t.face(a, b, t.at(s + step / 2, 0), y);
-      const street = mouths.some((m) => toPath(mid[0], mid[1], m.pts) < m.half + 1.4);
+      // ouverture d'une rue : ses séparateurs la ferment (`carrefours.ts`) ; la clôture s'arrête juste avant
+      const parts = reste(s, s + step, mouths[q.side]);
       // tronçon relevé : ses murs et ses portails sont déjà posés
-      if (!street && surLigne(o, q.side, s + step / 2)) continue;
-      if (street && gates.some(([c, p, r]) => c === q.side && s + step > p && s < r)) continue;
-      if (street) {
-        pan(f, l, 'barriere', k, 0);
+      if (surLigne(o, q.side, s + step / 2)) continue;
+      if (parts.length !== 1 || parts[0][1] - parts[0][0] < step - 0.01) {
+        const style = q.styles[Math.floor(k / lot) % q.styles.length];
+        for (const [p, r] of parts) {
+          const [u, v] = [t.at(p, q.side * 7.1), t.at(r, q.side * 7.1)];
+          pan(t.face(u, v, t.at((p + r) / 2, 0), y), Math.hypot(u[0] - v[0], u[1] - v[1]), style, k, n + Math.floor(k / lot));
+        }
         continue;
       }
       // maison au ras du trottoir : c'est son mur qui borde la rue
@@ -398,8 +397,9 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
   for (const [i, st] of STREETS.entries()) {
     if (st.pts.every(([x, z]) => t.toTrack(x, z) > 130)) continue; // noyée dans la brume
     const pale = st.half < 3;
-    if (!pale && st.pts.some(([x, z]) => t.toTrack(x, z) < 45)) t.band(st.pts, -st.half - 1.5, st.half + 1.5, 0.06, 0xaaa396);
-    t.band(st.pts, -st.half, st.half, 0.1, pale ? 0xa9a294 : 0x686a6e);
+    const axe = corps(t, st);
+    if (!pale && st.pts.some(([x, z]) => t.toTrack(x, z) < 45)) t.band(axe, -st.half - TROTTOIR, st.half + TROTTOIR, 0.06, 0xaaa396);
+    t.band(axe, -st.half, st.half, 0.1, pale ? 0xa9a294 : 0x686a6e);
     if (!pale)
       for (let j = 0; j + 1 < st.pts.length; j++) {
         const [a, b] = [st.pts[j], st.pts[j + 1]];
@@ -409,11 +409,17 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
           const [dx, dz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
           const [x, z] = [a[0] + dx * u - dz * s * (st.half - 0.6), a[1] + dz * u + dx * s * (st.half - 0.6)];
           const r = t.toTrack(x, z);
-          if (r > 12 && r < 60 && toPath(x, z, t.lane) > 7) t.cars.push({ x, z, yaw: Math.atan2(dx * s, dz * s), color: CARS[Math.floor(t.rand() * CARS.length)] });
+          if (r <= 19 || r >= 60 || toPath(x, z, t.lane) <= 7) continue;
+          const color = CARS[Math.floor(t.rand() * CARS.length)]; // tirage gardé : le reste du décor en dépend
+          if (r < 44) t.cars.push({ x, z, yaw: Math.atan2(dx * s, dz * s), color });
         }
       }
     if (i % 8 === 7) yield;
   }
+
+  yield;
+  buildCarrefours(t, (p) => toPath(p[0], p[1], t.lane) > LANE.half + 0.7, (c) => gates.filter((g) => g[0] === c).map(([, p, r]) => [p, r] as const));
+  yield;
 
   // ---- bitume rapiécé, passages piétons, axe de la grande rue, flèches de la ruelle
   for (let s = 14; s < coin - 20; s += 17 + t.rand() * 19) {

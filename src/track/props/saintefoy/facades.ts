@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { Face, UP, type Skin } from '../caventou/kit';
 import { sAt, turn, type P2 } from './layout';
-import { toPath, type Bourg } from './bourg';
+import { type Bourg } from './bourg';
 import { balcon, C, cheminee, pignons, toit } from './maisons';
-import { STREETS } from './plan';
+import { degage, ouvertures } from './carrefours';
 
 /**
  * Mètre du relevé → abscisse du circuit (m). Trois relevés bout à bout : 0-350, la rue du départ ; 610-790, la rue droite
@@ -125,27 +125,9 @@ export interface Portail {
 
 type Trou = readonly [number, number];
 /** Retire des intervalles à un intervalle. */
-function reste(a: number, b: number, trous: readonly Trou[]): [number, number][] {
+export function reste(a: number, b: number, trous: readonly Trou[]): [number, number][] {
   let out: [number, number][] = [[a, b]];
   for (const [p, q] of trous) out = out.flatMap(([x, y]): [number, number][] => (q <= x || p >= y ? [[x, y]] : ([[x, p], [q, y]] as [number, number][]).filter(([u, v]) => v - u > 0.25)));
-  return out;
-}
-
-/** Bouches des rues voisines sur un côté (abscisses). */
-function bouches(t: Bourg, c: Cote): Trou[] {
-  const out: [number, number][] = [];
-  for (const st of STREETS) {
-    let open: number | null = null;
-    for (let s = -20; s < t.spline.length + 2; s += 1) {
-      const [x, z] = t.at(s, c * LIGNE);
-      const on = toPath(x, z, st.pts) < st.half + 1;
-      if (on && open === null) open = s;
-      if (!on && open !== null) {
-        out.push([open - 0.5, s + 0.5]);
-        open = null;
-      }
-    }
-  }
   return out;
 }
 
@@ -154,7 +136,7 @@ export interface Pose {
   couvert: Record<'1' | '-1', Trou[]>;
 }
 export function pose(t: Bourg, portails: readonly Portail[]): Pose {
-  const trous = { '1': bouches(t, 1), '-1': bouches(t, -1) };
+  const trous = { '1': ouvertures(t, 1), '-1': ouvertures(t, -1) };
   const couvert: Pose['couvert'] = { '1': [], '-1': [] };
   for (const p of portails) {
     const s = lieu(p.m);
@@ -321,6 +303,8 @@ export type Baie = readonly [
 ];
 
 export interface Maison {
+  /** Le long de la rue qui continue tout droit là où la piste tourne : abscisse du départ de la ligne droite, décalage (m). */
+  droit?: readonly [number, number];
   c: Cote;
   m: number;
   /** Recul derrière la ligne des clôtures (m). */
@@ -395,14 +379,19 @@ function baie(f: Face, W: number, q: Baie, y: number, cadre: number): void {
 
 /** Pose une maison du relevé ; réserve son emprise. */
 export function maison(t: Bourg, q: Maison, o: Pose): void {
-  const s = lieu(q.m);
+  const s = lieu(q.m) + (q.droit?.[1] ?? 0);
   const key = `${q.c}` as const;
+  const at = (u: number, lat: number): P2 => {
+    if (!q.droit) return t.at(u, lat);
+    const [o, e] = [t.at(q.droit[0], lat), t.at(q.droit[0], lat + 1)];
+    return [o[0] + (e[1] - o[1]) * (u - q.droit[0]), o[1] - (e[0] - o[0]) * (u - q.droit[0])];
+  };
   // vue de la rue, la gauche est vers l'aval à droite de la piste, vers l'amont à gauche
-  const [a, b] = [t.at(s + (q.c * q.w) / 2, q.c * (LIGNE + q.d)), t.at(s - (q.c * q.w) / 2, q.c * (LIGNE + q.d))];
+  const [a, b] = [at(s + (q.c * q.w) / 2, q.c * (LIGNE + q.d)), at(s - (q.c * q.w) / 2, q.c * (LIGNE + q.d))];
   const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const sol = q.sol ?? 0.25;
   const y = q.d < 2 ? t.y(s) : t.ground(...mid);
-  const f = t.face(a, b, t.at(s, 0), y);
+  const f = t.face(a, b, at(s, 0), y);
   const w = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const d = q.p;
   const lvl = q.niveau ?? 2.8;
@@ -474,7 +463,7 @@ export function tetard(t: Bourg, x: number, y: number, z: number, k: number): vo
 
 export type Plante = readonly [kind: 'cedre' | 'cypres' | 'tetard' | 'nu' | 'feuillu' | 'boule' | 'buisson' | 'rose', c: Cote, m: number, lat: number, k?: number, color?: number];
 export function plante(t: Bourg, [kind, c, m, lat, k = 1, color]: Plante): void {
-  const [x, z] = t.at(lieu(m), c * (LIGNE + lat));
+  const [x, z] = t.at(degage(t, c, lieu(m), LIGNE + lat, { cedre: 2, cypres: 1, feuillu: 1.2, tetard: 1, nu: 0.7, rose: 1, boule: 1, buisson: 1 }[kind] * k), c * (LIGNE + lat));
   const y = t.ground(x, z);
   const spot = { x, z, s: k, y: y - 0.15, yaw: m };
   if (kind === 'cedre') t.cedars.push(spot);
@@ -500,7 +489,7 @@ export type Panneau = readonly [kind: 'stationnement' | 'trente' | 'triangle' | 
 const disque = (f: Face, y: number, r: number, w: number, color: number, k = 10): void =>
   f.shape(Array.from({ length: k }, (_, i) => [r * Math.cos(((i + 0.5) * 6.2832) / k), y + r * Math.sin(((i + 0.5) * 6.2832) / k)] as const), w, color);
 export function panneau(t: Bourg, [kind, c, m]: Panneau): void {
-  const s = lieu(m);
+  const s = degage(t, c, lieu(m), LIGNE, 0.4);
   const big = kind === 'fleche';
   const lat = c * (big ? 7.9 : 6.98);
   const [x, z] = t.at(s, lat);
@@ -566,7 +555,7 @@ export function poteaux(t: Bourg, list: readonly Poteau[]): void {
   let prev: { top: THREE.Vector3; s: number } | null = null;
   t.mass.keep(() => {
     for (const [c, m, bois, lampe] of list) {
-      const s = lieu(m);
+      const s = degage(t, c, lieu(m), 7.02, 0.5);
       const p = t.atY(s, c * 7.02, 0);
       const h = bois ? 8.6 : 9.6;
       const top = p.clone().setY(p.y + h);

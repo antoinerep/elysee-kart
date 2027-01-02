@@ -201,8 +201,8 @@ export const MAISONS: readonly Maison[] = [
   { c: G, m: 919.5, d: 4, w: 13, p: 9, n: 2, niveau: 3, mur: 0xcdb07c, toit: 'hip', tuile: C.tile2, baies: [['n', 0.2, 1, 1, 1.5], ['n', 0.5, 1, 1, 1.5], ['n', 0.8, 1, 1, 1.5], ['n', 0.3, 0, 2.6, 2], ['n', 0.72, 0, 2.6, 2]] },
   { c: G, m: 933.6, d: 4, w: 11, p: 9, n: 2, niveau: 2.9, mur: 0xc4aa7a, toit: 'gable', tuile: C.tile3, baies: [['n', 0.3, 1, 1, 1.4], ['n', 0.7, 1, 1, 1.4], ['n', 0.3, 0, 2, 2], ['d', 0.72, 0, 1.2, 2.2, 0x5f6b52]] },
   { c: G, m: 1030.9, d: 1, w: 7.4, p: 8, n: 1, niveau: 3, mur: 0xd9ccae, toit: 'flat', tuile: 0xcfc3a6, baies: [], plus: X.lunettes },
-  { c: G, m: 1039.6, d: 7, w: 5, p: 9, n: 2, niveau: 2.9, mur: 0xc96f3c, toit: 'gable', tuile: 0x6a4a40, pente: 0.3, baies: [['n', 0.3, 1, 1.1, 1.4], ['n', 0.25, 0, 0.9, 1]], plus: X.climatiseur },
-  { c: G, m: 1042, d: 4.6, w: 4.6, p: 5, n: 1, niveau: 3, mur: 0xc96f3c, toit: 'flat', tuile: 0xb5623a, baies: [], plus: X.atelier },
+  { c: G, m: 1039.6, droit: [1405, 6.5], d: 7, w: 5, p: 9, n: 2, niveau: 2.9, mur: 0xc96f3c, toit: 'gable', tuile: 0x6a4a40, pente: 0.3, baies: [['n', 0.3, 1, 1.1, 1.4], ['n', 0.25, 0, 0.9, 1]], plus: X.climatiseur },
+  { c: G, m: 1042, droit: [1405, 9.5], d: 4.6, w: 4.6, p: 5, n: 1, niveau: 3, mur: 0xc96f3c, toit: 'flat', tuile: 0xb5623a, baies: [], plus: X.atelier },
   // ---- derrière le mur de la ruelle
   { c: D, m: 1213, d: 3, w: 11, p: 9, n: 3, niveau: 2.8, mur: 0xa9a294, toit: 'gable', pignon: true, tuile: C.tile3, pente: 0.3, baies: [] },
   { c: D, m: 1201, d: 17, w: 8, p: 9, n: 3, niveau: 2.7, mur: 0xc98a45, toit: 'gable', pignon: true, tuile: 0x7d5a48, baies: [['v', 0.3, 2, 1, V, 0x7f93a8], ['v', 0.72, 2, 1, V, 0x7f93a8], ['v', 0.3, 1, 1, V, 0x7f93a8], ['d', 0.72, 1, 1, 2.1, 0x7d5f48]], balcon: [0.5, 1, 1, 0x8a6442] },
@@ -219,7 +219,7 @@ export const MAISONS: readonly Maison[] = [
   { c: D, m: 1385, d: 6, w: 12, p: 9, n: 2, mur: 0xeeeae0, toit: 'hip', pente: 0.28, tuile: 0x8a6a5c, baies: [['b', 0.7, 1, 2.6, 1.9], ['n', 0.2, 1], ['n', 0.3, 0, 1.6]], plus: X.climatiseur },
   { c: D, m: 1410, d: 7, w: 10, p: 9, n: 2, mur: 0xf1ede2, toit: 'gable', tuile: 0xb9523c, baies: [['n', 0.3, 1, 1.5, 2], ['r', 0.75, 1], ['n', 0.3, 0, 1.6]] },
   // ---- retour, côté gauche
-  { c: G, m: 1295.5, d: 4.2, w: 11, p: 9, n: 3, niveau: 2.9, mur: 0xe6d9bb, toit: 'hip', tuile: 0x8a5a45, debord: 0.9, pente: 0.3, baies: [['r', 0.25, 2, 1.2, 1.9], ['r', 0.78, 2], ['r', 0.25, 1, 1.2, 1.9], ['r', 0.78, 1], ['d', 0.5, 0, 1.1, 2.2, 0x8a5a3a], ['r', 0.8, 0]], balcon: [0.08, 0.45, 1, 0x9aa0a4], souches: [[0.6, 0.4, 0xb5765a]], plus: X.balconHaut },
+  { c: G, m: 1295.5, droit: [1714, -8], d: 4.2, w: 11, p: 9, n: 3, niveau: 2.9, mur: 0xe6d9bb, toit: 'hip', tuile: 0x8a5a45, debord: 0.9, pente: 0.3, baies: [['r', 0.25, 2, 1.2, 1.9], ['r', 0.78, 2], ['r', 0.25, 1, 1.2, 1.9], ['r', 0.78, 1], ['d', 0.5, 0, 1.1, 2.2, 0x8a5a3a], ['r', 0.8, 0]], balcon: [0.08, 0.45, 1, 0x9aa0a4], souches: [[0.6, 0.4, 0xb5765a]], plus: X.balconHaut },
   { c: G, m: 1317.2, d: 2.8, w: 9, p: 11, n: 1, niveau: 3.3, sol: 1.3, mur: 0xd9c7a4, toit: 'gable', pignon: true, tuile: 0x8a5a45, debord: 1.1, pente: 0.58, rives: 0x8f9294, baies: [['r', 0.25, 0, 1.1, 1.4, 0x9a9fa2], ['v', 0.75, 0, 1.1, 1.4, 0x9a9fa2], ['v', 0.5, 1, 0.9, 1.1, 0x9a9fa2]], plus: X.rosier },
   { c: G, m: 1344.5, d: 13, w: 9.5, p: 12, n: 2, niveau: 3.2, sol: 1, mur: 0xc0543e, toit: 'gable', pignon: true, tuile: 0x8a4e3c, debord: 1, pente: 0.5, baies: [['v', 0.3, 1, 1.05, 1.5, 0x71879a], ['v', 0.7, 1, 1.05, 1.5, 0x71879a], ['v', 0.5, 2, 0.9, 1.2, 0x71879a], ['v', 0.3, 0, 1.05, 1.5, 0x71879a], ['v', 0.7, 0, 1.05, 1.5, 0x71879a]], souches: [[0.3, 0.3, 0xa5452f], [0.7, 0.3, 0xa5452f]] },
   { c: G, m: 1357, d: 16, w: 8, p: 8, n: 2, mur: 0xa83a2e, toit: 'gable', tuile: 0x7d4a3a, baies: [['v', 0.3, 1, 1, V, 0x4a4f55], ['v', 0.7, 1, 1, V, 0x4a4f55]] },

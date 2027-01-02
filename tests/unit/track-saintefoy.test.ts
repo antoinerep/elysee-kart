@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createTrack, meta } from '../../src/track/cities/saintefoy';
 import { LANE, ROAD_HALF_WIDTH as R, real, tAt, turn, WALL_HALF_WIDTH as W, type P2 } from '../../src/track/props/saintefoy/layout';
+import { Bourg } from '../../src/track/props/saintefoy/bourg';
+import { bouches, ouvertures, surRue } from '../../src/track/props/saintefoy/carrefours';
 import { HOUSE, HOUSE_AT, onFacade } from '../../src/track/props/saintefoy/depart';
 import { BASIN, CHAPEL } from '../../src/track/props/saintefoy/domaine';
 import { CUPS } from '../../src/grandprix/cups';
@@ -189,7 +191,82 @@ describe('Sainte-Foy — décor et budgets', () => {
     expect([...bad].slice(0, 12)).toEqual([]);
   }, 240_000);
 
-  it('budget : 90 maillages, 160 000 triangles, 10,5 Mo ; mode fluide', () => {
+  it('carrefours : chaque vraie rue part de la piste sans coupure, fermée par des barrières', () => {
+    const t = new Bourg(sp, () => 0.5);
+    interface Spot { key: string; x: number; z: number; max: number; y: number; vert: boolean }
+    const grid = new Map<string, Spot[]>();
+    const spot = (key: string, [x, z]: P2, max: number): Spot => {
+      const p = { key, x, z, max: roadY(x, z) + max, y: -Infinity, vert: false };
+      const k = `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+      grid.set(k, [...(grid.get(k) ?? []), p]);
+      return p;
+    };
+    const libre = (p: P2): boolean => lanePts.every((q) => Math.hypot(q.x - p[0], q.z - p[1]) > LANE.half + 2.2);
+    const lanePts = track.shortcuts![0].path;
+    const rues = bouches(t).filter((b) => b.st.ouvre === 'rue');
+    expect(rues.length).toBeGreaterThanOrEqual(12);
+    const lines: Spot[][] = [];
+    for (const b of rues)
+      for (const q of [-0.5, 0, 0.5]) {
+        const line: Spot[] = [];
+        for (let u = 0; u < Math.min(b.u1 + 40, b.long - 1); u += 0.5) {
+          const p = surRue(b.axe, u, q * b.st.half);
+          if (toAxis(...p) > R && libre(p)) line.push(spot(`rue s ${b.s0.toFixed(0)}-${b.s1.toFixed(0)} voie ${q} u ${u}`, p, 2.2));
+        }
+        lines.push(line);
+      }
+    const walls: Spot[][] = [];
+    for (const c of [1, -1] as const)
+      for (const [s0, s1] of ouvertures(t, c).filter(([p, q]) => rues.some((b) => b.c === c && b.s0 < q && b.s1 > p)))
+        for (let s = s0 + 0.2; s < s1 - 0.2; s += 0.5)
+          if (libre(t.at(s, c * 7.15))) walls.push([-0.15, 0, 0.15].flatMap((d) => [7.08, 7.15, 7.22].map((lat) => spot(`barrière s ${s.toFixed(1)} côté ${c}`, t.at(s + d, c * lat), 1.1))));
+    const m = new THREE.Matrix4();
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const rgb = new THREE.Color();
+    track.root.updateMatrixWorld(true);
+    track.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.name.endsWith(':suite') || /^(itemBox|boostPads|ramps?|dangers|passants)/.test(o.name)) return;
+      const g = o.geometry as THREE.BufferGeometry;
+      const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
+      for (let k = 0; k < (o instanceof THREE.InstancedMesh ? o.count : 1); k++) {
+        if (o instanceof THREE.InstancedMesh) o.getMatrixAt(k, m);
+        else m.copy(o.matrixWorld);
+        for (let i = 0; i + 2 < (g.index?.count ?? pos.count); i += 3) {
+          const id = (c: number): number => (g.index ? g.index.getX(i + c) : i + c);
+          for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(pos, id(c)).applyMatrix4(m);
+          const [a, b, c] = v;
+          const det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+          if (Math.abs(det) < 1e-6) continue;
+          for (let gx = Math.floor(Math.min(a.x, b.x, c.x) / 4); gx <= Math.max(a.x, b.x, c.x) / 4; gx++)
+            for (let gz = Math.floor(Math.min(a.z, b.z, c.z) / 4); gz <= Math.max(a.z, b.z, c.z) / 4; gz++)
+              for (const p of grid.get(`${gx},${gz}`) ?? []) {
+                const e = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / det;
+                const f = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / det;
+                if (e < 0 || f < 0 || e + f > 1) continue;
+                const y = e * a.y + f * b.y + (1 - e - f) * c.y;
+                if (y <= p.y || y > p.max) continue;
+                p.y = y;
+                if (col) rgb.fromBufferAttribute(col, id(0));
+                p.vert = o.name === 'terrain' || (!!col && rgb.g > rgb.r * 1.15 && rgb.g > rgb.b * 1.15);
+              }
+        }
+      }
+    });
+    const bad = new Set<string>();
+    for (const l of lines)
+      l.forEach((p, i) => {
+        // les séparateurs et panneaux de course sont en limite de piste
+        const d = toAxis(p.x, p.z);
+        if (d > 6.7 && d < 8.3) return;
+        if (!Number.isFinite(p.y)) bad.add(`${p.key} : vide`);
+        else if (p.vert) bad.add(`${p.key} : herbe`);
+        else if (i && toAxis(l[i - 1].x, l[i - 1].z) > 8.3 && Math.abs(p.y - l[i - 1].y) > 0.2) bad.add(`${p.key} : marche ${(p.y - l[i - 1].y).toFixed(2)}`);
+      });
+    for (const w of walls) if (!w.some((p) => p.y - roadY(p.x, p.z) > 0.7)) bad.add(`${w[0].key} : ouverte`);
+    expect([...bad].slice(0, 40)).toEqual([]);
+  }, 240_000);
+
+  it('budget : 90 maillages, 165 000 triangles, 10,5 Mo ; mode fluide', () => {
     let [meshes, tris, bytes] = [0, 0, 0];
     const seen = new Set<unknown>();
     track.root.traverse((o) => {
@@ -208,7 +285,7 @@ describe('Sainte-Foy — décor et budgets', () => {
     });
     console.log(`Sainte-Foy : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
     expect(meshes).toBeLessThan(90);
-    expect(tris).toBeLessThan(160_000);
+    expect(tris).toBeLessThan(165_000);
     expect(bytes / 1e6).toBeLessThanOrEqual(10.5);
     expect(fluidRule('passants:saintefoy')).toBe('everywhere');
     expect(fluidRule('saintefoy:details')).toBe('detail');

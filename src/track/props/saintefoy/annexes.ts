@@ -9,6 +9,7 @@ import type { P2 } from './layout';
 import { toPath, type Bourg } from './bourg';
 import { balcon, C } from './maisons';
 import { lieu, LIGNE } from './facades';
+import { degage } from './carrefours';
 import { STREETS } from './plan';
 
 const shade = (c: number, k: number): number => new THREE.Color(c).multiplyScalar(k).getHex();
@@ -342,8 +343,10 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
 
   // ---- place à l'horloge ronde : dallage, bac de briquettes fleuri, mât à deux crosses, arceaux
   const sol = (a: number, b: number, l0: number, l1: number, c: number, dy: number): void => t.drape(([[a, l0], [b, l0], [b, l1], [a, l1]] as const).map(([m, l]) => t.at(lieu(m), l)), dy, c);
-  sol(891.5, 909.5, -7, -18, 0xcbbfa9, 0.07);
-  const [bx, bz] = t.at(lieu(900), -10.6);
+  // la place borde la grande rue au nord, derrière les deux chaussées qui s'y rejoignent
+  const place = (m: number, l: number): P2 => t.at(lieu(m) + 5, l - 19);
+  t.drape(([[893, -7.5], [905, -7.5], [905, -16], [893, -16]] as const).map(([m, l]) => place(m, l)), 0.07, 0xcbbfa9);
+  const [bx, bz] = place(900, -10.6);
   const by = t.ground(bx, bz);
   const yaw = t.yaw(lieu(900));
   t.mass.keep(() => {
@@ -356,7 +359,7 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
       else t.bush(x, by + 1, z, 0.42, 0.36, 0.42, [0x8b6bc0, 0xf4f1e6, 0x6f9440, 0xb58ad0][i % 4]);
     }
     // horloge, cadran des deux côtés
-    const [hx, hz] = t.at(lieu(895.5), -8.6);
+    const [hx, hz] = place(895.5, -8.6);
     const hy = t.ground(hx, hz);
     t.mass.tube(new THREE.Vector3(hx, hy, hz), new THREE.Vector3(hx, hy + 3.7, hz), 0.09, 0x2f4a44, 6);
     for (const k of [1, -1]) {
@@ -373,7 +376,7 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
       f.shape([[-0.035, -0.06], [0.035, -0.06], [0.02, 0.45], [-0.02, 0.45]], 0.04, 0x23282c);
       f.shape([[-0.05, 0.04], [-0.05, -0.04], [0.32, 0.12], [0.3, 0.18]], 0.04, 0x23282c);
     }
-    const [lx, lz] = t.at(lieu(906), -8.7);
+    const [lx, lz] = place(904.5, -8.7);
     const ly = t.ground(lx, lz);
     t.mass.tube(new THREE.Vector3(lx, ly, lz), new THREE.Vector3(lx, ly + 7, lz), 0.09, 0x9aa1a6, 5, 0.06);
     for (const k of [1, -1]) {
@@ -383,7 +386,7 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
     }
   });
   for (let i = 0; i < 4; i++) {
-    const f = mur(892.5 + i * 0.9, -12.6, 1);
+    const f = t.face(place(892.5 + i * 0.9, -12.6), place(893.5 + i * 0.9, -12.6), t.at(lieu(895), 0), t.ground(...place(893, -12.6)));
     for (const u of [0, 0.7]) t.mass.tube(f.p(0.1, 0, u), f.p(0.1, 0.8, u), 0.03, 0x8b9298, 3);
     t.mass.tube(f.p(0.1, 0.8, 0), f.p(0.1, 0.8, 0.7), 0.03, 0x8b9298, 3);
   }
@@ -459,7 +462,7 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
     });
   }
   for (const [m, lat] of [[1416.5, -6.95], [1058, -8.2], [329, 6.95]] as const) {
-    const p = V(m, lat, 0);
+    const p = t.atY(degage(t, lat > 0 ? 1 : -1, lieu(m), Math.abs(lat), 0.3), lat, 0);
     t.mass.tube(p, p.clone().setY(p.y + 0.75), 0.13, 0xcf2e2a, 6);
     t.box(p.x, p.y + 0.8, p.z, 0.36, 0.14, 0.2, 0, 0xcf2e2a);
   }

@@ -7,6 +7,7 @@ import type { Steps } from '../../../core/steps';
 import { Face, UP } from '../caventou/kit';
 import { CARS } from './domaine';
 import { real, type P2 } from './layout';
+import { separateurs } from './carrefours';
 import { corners, inside, toPath, type Bourg } from './bourg';
 import { C, fenetre, toit } from './maisons';
 import { lieu } from './facades';
@@ -286,6 +287,12 @@ export function* buildCommerces(t: Bourg): Steps<void> {
       if (Math.min(t.toTrack(...p), t.toTrack(...q)) < 7.3) continue;
       const f = t.face(p, q, a, Math.min(t.laneY(i), t.laneY(i + 1)) - 0.1);
       const open = inside(p[0], p[1], PARKING);
+      // la vraie rue quitte le passage ici : séparateurs, elle continue derrière
+      const mid: P2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (side > 0 && STREETS.some((m) => m.ouvre === 'rue' && toPath(mid[0], mid[1], m.pts) < m.half + 2)) {
+        separateurs(t, p, q, a, Math.min(t.laneY(i), t.laneY(i + 1)), k++);
+        continue;
+      }
       pan(f, Math.hypot(q[0] - p[0], q[1] - p[1]), open ? 'butee' : side < 0 ? 'palissade' : 'gris', k++, 2);
     }
   }

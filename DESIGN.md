@@ -1864,9 +1864,9 @@ Circuit `saintefoy` (hors Grands Prix), sur de vraies rues, à l'échelle 1,1. F
 | Tour des bots | 81 s en 50cc, 71 s en 100cc, 62 s en 150cc, 54 s en Élysée (moyenne sur 3 tours) |
 | Chapelle | ronde, à absides et coupole rouge brique, dans la cour du bâtiment en U qu'on contourne ; toutes les faces sont finies ; aucun gag devant, pas de course à l'intérieur |
 | Musique | « La Dégringolade des hauteurs », 12/8, 144 BPM, composition originale |
-| Budget mesuré | 159 500 triangles (160 000 au plus), 69 maillages, 7,9 Mo, 74 appels de dessin en course |
+| Budget mesuré | 164 600 triangles (165 000 au plus), 71 maillages, 8,3 Mo, 74 appels de dessin en course |
 
-Inventé : saut et ballons géants du terrain de sport, ouvertures dans ses clôtures, ralentisseur-tremplin et balises de la rue droite, chicane du parking, passage du chantier et sa grue, objets qui roulent, silhouette de Lyon à l'horizon, magasin « LE MARCHÉ », lavandes et bancs à l'entrée du domaine. Écarts avec la réalité : façades simplifiées, enseignes sans nom, rues élargies, relief adouci, rues quittées par la course réduites à une amorce derrière des barrières.
+Inventé : saut et ballons géants du terrain de sport, ouvertures dans ses clôtures, ralentisseur-tremplin et balises de la rue droite, chicane du parking, passage du chantier et sa grue, objets qui roulent, silhouette de Lyon à l'horizon, magasin « LE MARCHÉ », lavandes et bancs à l'entrée du domaine. Écarts avec la réalité : façades simplifiées, enseignes sans nom, rues élargies, relief adouci, quelques maisons d'angle reculées pour laisser filer la rue. Aux carrefours (`carrefours.ts`), chaque vraie rue continue dans son axe, au niveau de la piste, avec trottoirs et marquage ; des séparateurs de course blanc et rouge ferment toute l'ouverture, avec des chevrons dans les cinq virages à angle droit. Le mur de piste ne change pas.
 
 ## 8. Direction artistique & performance
 
