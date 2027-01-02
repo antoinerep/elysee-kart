@@ -2,6 +2,7 @@
  * Bootstrap d'Élysée Kart. Expose `window.__game` (état de debug + hooks de test Playwright).
  * Villes, bots et objets, salon en ligne, Atelier et Bataille sont des morceaux chargés après l'écran titre (`core/chunks.ts`).
  */
+import { isTouchUi } from './ui/Hud';
 import { getA11yPrefs, updateA11yPrefs, type A11yPrefs } from './ui/a11yPrefs';
 import type { CvdPickerDebug } from './ui/ColorBlindPicker';
 import { Game, type GameStats, type LocalPlayerInfo, type StartRaceOptions, type TrackProvider } from './core/Game';
@@ -295,7 +296,7 @@ const prevOnline = game.menus.onOnline; // mesure d'audience
 game.menus.onOnline = () => {
   prevOnline?.();
   void withLobby((l) => {
-    l.returnTo = 'party';
+    l.returnTo = isTouchUi() ? 'title' : 'party';
     l.show();
   });
 };

@@ -39,8 +39,8 @@ test('568×320 : « Lancer la course » ne recouvre rien, pour toutes les villes
     await open(page, `?mobile=1&nosw=1&lang=${lang}`);
     await page.evaluate(() => window.__game!.game.menus.show('track'));
     const cards = page.locator('.track-card');
-    await expect(cards).toHaveCount(21);
-    for (let i = 0; i < 21; i++) {
+    await expect(cards).toHaveCount(22);
+    for (let i = 0; i < 22; i++) {
       await cards.nth(i).tap();
       await expect(cards.nth(i)).toHaveClass(/selected/);
       const where = `${lang}, ${(await cards.nth(i).locator('.track-city').textContent())!}`;
@@ -81,10 +81,10 @@ test('ordinateur : « Lancer la course » visible sans défiler, pour tous les c
     await page.evaluate(() => window.__game!.game.menus.show('track'));
     const cards = page.locator('.track-card');
     await expect(page.locator('.track-panel svg')).toHaveCount(1); // tracés chargés à l'ouverture
-    expect(await page.locator('.track-card .track-rec:not(:empty)').count()).toBe(lang === 'de' ? 20 : 0);
+    expect(await page.locator('.track-card .track-rec:not(:empty)').count()).toBe(lang === 'de' ? 21 : 0);
     for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1024, 640]]) {
       await page.setViewportSize({ width, height });
-      for (let i = 0; i < 21; i++) {
+      for (let i = 0; i < 22; i++) {
         await cards.nth(i).click();
         await expect(cards.nth(i)).toHaveClass(/selected/);
         const where = `${lang}, ${width}×${height}, ${(await cards.nth(i).locator('.track-city').textContent())!}`;

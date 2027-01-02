@@ -225,7 +225,7 @@ export function isThemeId(s: string): s is ThemeId {
 export function themeForTrack(idOrName: string | undefined): ScoreId {
   const s = (idOrName ?? '').toLowerCase();
   for (const fete of ['braderie', 'hafenfest', 'conscrits', 'burle', 'concert', 'ecole', 'oldtimer', 'vernissage', 'acqua'] as const) if (s.endsWith(`:${fete}`)) return fete;
-  if (s.includes('saintefoy') || s.includes('sainte-foy')) return 'saintefoy'; // toujours avant Lyon (« lès-Lyon »)
+  if (s.includes('saintefoy') || s.includes('sainte-foy') || s === 'les hauteurs') return 'saintefoy'; // toujours avant Lyon (« lès-Lyon »)
   if (s.includes('lyon') || s.includes('deux fleuves')) return 'lyon';
   if (s.includes('musee') || s.includes('musée') || s.includes('lou-vroum')) return 'musee';
   if (s.includes('saintquentin') || s.includes('saint-quentin') || s.includes('rue mulot')) return 'saintquentin';

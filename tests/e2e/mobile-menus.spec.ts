@@ -151,3 +151,25 @@ test('souris : un clic choisit le pilote ; la ville cliquée reste choisie, seul
   await page.waitForFunction(() => window.__game!.game.mode === 'race', null, { timeout: 30_000 });
   await ctx.close();
 });
+
+test('au doigt : aucun mode à deux sur le même écran', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  // Course à deux mémorisée par une ancienne version : « Rejouer » ne la propose plus.
+  await page.addInitScript(() => localStorage.setItem('elysee-kart.last-race.v1', JSON.stringify({ characterId: 'macron', characterId2: 'merkel', players: 2, mode: 'battle', trackId: 'lyon', difficulty: '100cc', laps: 3 })));
+  await page.goto('/?mobile=1&nosw=1&net=loopback');
+  await page.waitForFunction(() => !!window.__game && window.__game.stats.fps > 0);
+  await expect(page.locator('.title-replay')).toBeHidden();
+  await page.locator('.overlay.title .play-btn').tap();
+  await page.locator('.battle-btn').tap();
+  await expect(page.locator('.battle-go')).toBeVisible();
+  await expect(page.locator('.battle-players')).toBeHidden();
+  await page.screenshot({ path: 'test-results/bataille-telephone.png' });
+  await page.locator('.battle-go').tap();
+  expect(await page.evaluate(() => window.__game!.game.menus.playerCount)).toBe(1);
+  await page.evaluate(() => window.__game!.game.menus.show('title'));
+  await page.locator('.overlay.title .party-btn').tap();
+  await expect(page.locator('[data-testid=net-create]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.hub-party')).toBeHidden();
+  await ctx.close();
+});

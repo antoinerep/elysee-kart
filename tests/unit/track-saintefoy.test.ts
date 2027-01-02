@@ -70,7 +70,7 @@ const roadY = (x: number, z: number): number => {
 
 describe('Sainte-Foy — plan', () => {
   it('meta, registre, hors Grands Prix', () => {
-    expect(meta).toMatchObject({ id: 'saintefoy', name: 'Sainte-Foy-lès-Lyon' });
+    expect(meta).toMatchObject({ id: 'saintefoy', city: 'Sainte-Foy-lès-Lyon' });
     expect(getTrackEntry('saintefoy')?.create).toBeTruthy();
     expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('saintefoy'))).toBe(false);
   });

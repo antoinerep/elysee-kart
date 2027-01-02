@@ -93,7 +93,8 @@ for (const lang of Object.keys(LANGS) as Lang[]) for (const size of SIZES)
     await check('langue');
     await back();
     for (const f of SCREENS) {
-      const [entry] = FEATURES[f];
+      if (touch && f === 'duo') continue; // à deux sur un écran : ordinateur seulement
+      const entry = touch && f === 'online' ? '' : FEATURES[f][0]; // au doigt, « En ligne » s'ouvre depuis le titre
       await openFeature(page, f);
       await expect(page.locator('.ek-back:visible')).toHaveText(WORDS[lang].back);
       await check(f);

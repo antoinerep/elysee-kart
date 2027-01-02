@@ -27,6 +27,7 @@ import { chooseLayout, getSplitPref, onSplitPrefChange, setSplitPref, SPLIT_PREF
 import { familyName, findCharacter } from '../data/characters';
 import { DriverPicker, driverSheetHtml, wideColumns } from './driverPicker';
 import { DuoScreen } from './duoScreen';
+import { isTouchUi } from './Hud';
 import type { DuoWho } from './duoPick';
 import type { PadButtons } from '../core/padLabels';
 import { loadLastDrivers, saveLastDriver } from './lastDrivers';
@@ -464,7 +465,7 @@ export class Menus {
     const replay = button(tg, 'replay', this.replayRow, 'replay-btn', { label: REPLAY_LABEL }, () => this.replay(), `<b>↻ ${REPLAY_LABEL}</b><span class="replay-info"></span>`);
     replay.dataset.testid = 'title-replay';
     this.replayInfo = replay.querySelector('.replay-info') as HTMLElement;
-    button(tg, 'party', at('title-entries'), 'menu-btn party-btn', TITLE_ENTRIES.party, () => this.openHub('party'));
+    button(tg, 'party', at('title-entries'), 'menu-btn party-btn', TITLE_ENTRIES.party, () => (isTouchUi() ? this.onOnline?.() : this.openHub('party'))); // au doigt, un seul choix : en ligne
     button(tg, 'workshop', at('title-entries'), 'menu-btn workshop-btn', TITLE_ENTRIES.workshop, () => this.onWorkshop?.(null));
     button(tg, 'options', at('title-entries'), 'menu-btn options-btn', TITLE_ENTRIES.options, () => this.openHub('options'));
     this.seasonButton = button(tg, 'season', at('title-buttons'), 'season-btn hidden', { label: '' }, () => this.openSeason(), `${STAR}<span></span>`);
@@ -538,7 +539,10 @@ export class Menus {
     this.hubs = { play: play.group, party: party.group, options: options.group, lang: langs.group };
 
     // 1re astuce après l'initialisation du mode mobile (classe .mk-mobile posée juste après le Game).
-    window.setTimeout(() => this.rotateTip(), 0);
+    window.setTimeout(() => {
+      this.rotateTip();
+      if (isTouchUi()) this.refreshTitleSlot(); // « Rejouer » à deux : jamais au doigt
+    }, 0);
     window.setInterval(() => {
       if (this.screen === 'play') this.rotateTip();
     }, TITLE_TIP_MS);
@@ -952,7 +956,7 @@ export class Menus {
 
   /** Passe en mode 1 ou 2 joueurs (titre, tests). Réinitialise le choix des pilotes. */
   setPlayers(n: number): void {
-    this.players = n >= 2 ? 2 : 1;
+    this.players = n >= 2 && !isTouchUi() ? 2 : 1; // un seul jeu de commandes au doigt
     this.charStep = 0;
     this.p1Char = -1;
     this.duo.enable(false);
@@ -1560,6 +1564,7 @@ export class Menus {
   /** Dernière course si elle est encore jouable telle quelle. */
   private readLastRace(): MenuSelection | null {
     const l = loadLastRace();
+    if (l && l.players > 1 && isTouchUi()) return null;
     if (!l || !DIFFICULTIES.includes(l.difficulty) || !(l.mode === 'relais' ? RELAIS_LAP_CHOICES : LAP_CHOICES).includes(l.laps)) return null;
     const ok = (id: string | undefined): boolean => this.characters.some((c) => c.id === id && c.unlocked);
     if (!ok(l.characterId) || ((l.players > 1 || l.mode === 'relais') && !ok(l.characterId2))) return null;
@@ -2045,7 +2050,7 @@ export class Menus {
     else if (a === 'down') this.battleRow = Math.min(2, this.battleRow + 1);
     else if (a === 'left' || a === 'right') {
       const d = a === 'left' ? -1 : 1;
-      if (this.battleRow === 0) this.battlePlayers = this.battlePlayers === 1 ? 2 : 1;
+      if (this.battleRow === 0) this.battlePlayers = this.battlePlayers === 1 && !isTouchUi() ? 2 : 1;
       else if (this.battleRow === 1) this.selectDiff(Math.max(0, Math.min(DIFFICULTIES.length - 1, this.diffSel + d)), true);
     } else if (a === 'confirm') {
       if (this.battleRow < 2 && !direct) this.battleRow = 2;

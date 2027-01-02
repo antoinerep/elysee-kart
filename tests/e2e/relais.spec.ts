@@ -351,9 +351,11 @@ test.describe('téléphone', () => {
       await page.setViewportSize({ width: s.w, height: s.h });
       const errors = await load(page, '?mobile=1&nosw=1');
       await page.locator('.title-main .party-btn, .title-entries .party-btn').first().tap();
-      await expect(page.locator('.duo-btn')).toBeVisible();
-      await expect(page.locator('.relais-duo-btn')).toBeHidden();
-      await page.locator('.overlay:not(.hidden) .menu-back').tap();
+      // Au doigt, « À plusieurs » ouvre le jeu en ligne : aucun mode à deux sur l'écran.
+      await expect(page.locator('.net-home')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('.hub-party')).toBeHidden();
+      await page.getByRole('button', { name: /Retour/ }).first().tap();
+      await expect(page.locator('.overlay.title')).toBeVisible();
       await openFeature(page, 'relais', 'tap');
       for (const c of ['philippe', 'washington']) {
         await (await driverCard(page, c, 'tap')).tap();

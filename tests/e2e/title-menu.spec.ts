@@ -87,13 +87,13 @@ for (const s of [
     await first.getByRole('button', { name: 'Refuser' }).click();
     // Ensuite : « Rejouer », avec le résumé le plus long (2 joueurs).
     const page = await ctx.newPage();
-    await load(page, q, { ...lastRace, characterId: 'villepin', characterId2: 'glucksmann', players: 2, difficulty: '150cc' });
+    await load(page, q, { ...lastRace, characterId: 'villepin', characterId2: 'glucksmann', players: s.touch ? 1 : 2, difficulty: '150cc' });
     await expect(page.locator('.title-replay')).toBeVisible();
     await expect(page.locator('.title-stars.ready')).toBeVisible();
     await expect(page.locator('.overlay.title h1')).toContainText('v0.');
     await check(page, 'titre');
     await page.screenshot({ path: `test-results/titre-${s.w}x${s.h}.png` });
-    for (const hub of ['play', 'party', 'options']) {
+    for (const hub of s.touch ? ['play', 'options'] : ['play', 'party', 'options']) {
       await page.locator(`.overlay.title .${hub}-btn`).click();
       await expect(page.locator(`.hub-${hub}`)).toBeVisible();
       await check(page, hub);
@@ -177,8 +177,8 @@ test.describe('au doigt', () => {
       feedback: '[data-testid=fb-close]',
     };
     await expect(page.locator('.hub-options .keys-btn')).toBeHidden(); // touches du clavier : inutile au doigt
-    for (const f of (Object.keys(SHOWN) as (keyof typeof SHOWN)[]).filter((x) => x !== 'keys')) {
-      const [entry] = FEATURES[f];
+    for (const f of (Object.keys(SHOWN) as (keyof typeof SHOWN)[]).filter((x) => !['keys', 'duo', 'teamsDuo', 'relaisDuo'].includes(x))) {
+      const entry = f === 'online' ? '' : FEATURES[f][0]; // au doigt, « En ligne » s'ouvre depuis le titre
       await openFeature(page, f, 'tap');
       const shown = page.locator(SHOWN[f]).first();
       await expect(shown, f).toBeVisible({ timeout: 15_000 });

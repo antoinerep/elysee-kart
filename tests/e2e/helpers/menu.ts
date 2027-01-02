@@ -41,6 +41,7 @@ export async function openFeature(page: Page, f: Feature, how: 'click' | 'tap' =
   const [entry, button] = FEATURES[f];
   const b = page.locator(button);
   if (entry && !(await b.isVisible())) await page.locator(`.overlay.title ${entry}`)[how]();
+  if (f === 'online' && (await page.evaluate(() => document.documentElement.classList.contains('mk-mobile')))) return; // au doigt, « À plusieurs » ouvre le jeu en ligne
   await b[how]();
 }
 

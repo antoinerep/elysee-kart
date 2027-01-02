@@ -167,8 +167,8 @@ html.a11y-reduced-motion .overlay.title .title-tuto { animation: none; }
 }
 .overlay.hub-play .hub-card { --per-row: 4; } /* huit cartes : 4 + 4 */
 .overlay.hub-party .hub-card { --per-row: 2; }
-html.mk-mobile .overlay.hub-party .hub-card { --per-row: 3; }
-html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux : ordinateur seulement */
+html.mk-mobile .hub-party :is(.duo-btn, .teams-duo-btn, .relais-duo-btn),
+html.mk-mobile .battle-players { display: none; } /* à deux sur un écran : ordinateur seulement, un seul jeu de commandes au doigt */
 .overlay.hub-options .hub-card { --per-row: 5; } /* dix cartes au plus : 5 + 5 */
 @media (max-width: 1000px) { .overlay.hub-options .hub-card { --per-row: 4; } } /* 4 + 4 + 2 */
 .overlay.hub-settings .hub-card { --per-row: 4; }
@@ -223,7 +223,7 @@ html.mk-mobile .hub-party .relais-duo-btn { display: none; } /* relais à deux :
 /* Fenêtre plus haute que large : une seule colonne. */
 @media (max-aspect-ratio: 1/1) {
   .overlay.title .title-box { grid-template: 'head' auto 'stars' minmax(0, 1fr) 'buttons' auto 'foot' auto / minmax(0, 1fr); }
-  .overlay.hub .hub-card, html.mk-mobile .overlay.hub-party .hub-card { --per-row: 2; }
+  .overlay.hub .hub-card { --per-row: 2; }
   /* Deux bandeaux en bas (cookies et batterie) : le titre défile au-dessus d'eux, il ne passe pas dessous. */
   .overlay.title .title-box { overflow: hidden auto; }
 }

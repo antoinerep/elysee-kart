@@ -51,7 +51,8 @@ for (const [w, h] of [[844, 390], [568, 320], [1280, 720]]) {
     const back = () => visible(page).click();
     await expect(visible(page)).toHaveCount(0); // titre
     for (const f of SCREENS) {
-      const [entry] = FEATURES[f];
+      if (touch && (f === 'duo' || f === 'teamsDuo')) continue; // à deux sur un écran : ordinateur seulement
+      const entry = touch && f === 'online' ? '' : FEATURES[f][0]; // au doigt, « En ligne » s'ouvre depuis le titre
       await openFeature(page, f);
       const home = page.locator(HOME[entry]);
       await expect(home, f).toBeHidden({ timeout: 15_000 }); // remplacé, pas recouvert
@@ -101,7 +102,7 @@ for (const [w, h] of [[844, 390], [568, 320], [1280, 720]]) {
     await back();
     await expect(page.locator('.net-home')).toBeVisible();
     await back();
-    await expect(page.locator('.hub-party')).toBeVisible();
+    await expect(page.locator(touch ? '.overlay.title' : '.hub-party')).toBeVisible();
     // Pause → Réglages → chaque panneau, et retour.
     await page.evaluate(() => window.__game!.startRace({ characterId: 'macron', trackId: 'test', laps: 3, skipCountdown: true }));
     await page.evaluate(() => window.__game!.game.setPaused(true));

@@ -33,10 +33,16 @@
   #hud .track-card { padding: 20px 2px 4px; }
   #hud .track-list .track-city { font-size: clamp(10px, 1.1vw, 15px); line-height: 1.08; }
   .track-card > .track-level { font-size: clamp(8px, 0.78vw, 10px); padding: 1px 4px; }
-  .track-card > .track-level.lv-veryHard { letter-spacing: -0.03em; }
+  /* « Très difficile » est plus large que la carte : barres et marges resserrées. */
+  .track-card > .track-level.lv-veryHard { left: 2px; gap: 1px; padding: 1px 2px; letter-spacing: -0.05em; }
+  .track-card > .track-level.lv-veryHard i { width: 3px; }
+  .track-card > .track-level.lv-veryHard span { margin-left: 2px; }
+  #hud .track-list .track-city:lang(de) { letter-spacing: -0.055em; } /* noms composés allemands */
+  #hud .track-list .track-name:lang(de) { letter-spacing: -0.04em; }
   #hud .track-name { font-size: 12px; line-height: 1.15; }
   #hud .track-rec { margin-top: 1px; font-size: 11px; line-height: 1.2; opacity: 1; }
   #hud .track-rec > div { font-size: clamp(8.5px, 0.8vw, 10.5px); letter-spacing: -0.02em; white-space: nowrap; }
+  #hud .track-rec > div:lang(de) { letter-spacing: -0.075em; } /* « Runde: » est plus long que « Tour : » */
   #hud .track-rec > div + div { display: none; } /* temps total : dans le panneau */
   .track-panel { grid-column: -2 / -1; grid-row: 1 / span 3; display: grid; grid-template: minmax(0, 1.25fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.15fr); border-radius: 12px; background: #1b2150; }
   .tp-shot { grid-column: 1 / -1; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; background: linear-gradient(transparent 45%, rgba(10, 12, 32, 0.85)), var(--shot, none) center / cover, #2a3163; }

@@ -46,7 +46,7 @@ export const CITY_METAS: TrackMeta[] = [
   { id: 'musee', name: 'Nuit au Lou-vroum', city: 'Musée endormi', country: 'FR', milestone: 'M7', level: 'medium', variants: ['vernissage'] },
   { id: 'stade', name: 'Le Grand Stade', city: 'Soir de match', country: 'FR', milestone: 'M7', level: 'medium', variants: ['concert'] },
   { id: 'saintquentin', name: 'Saint-Quentin', city: 'Rue Mulot', country: 'FR', milestone: 'M7', level: 'hard' },
-  { id: 'saintefoy', name: 'Sainte-Foy-lès-Lyon', city: 'Les hauteurs', country: 'FR', milestone: 'M7', level: 'medium' },
+  { id: 'saintefoy', name: 'Les hauteurs', city: 'Sainte-Foy-lès-Lyon', country: 'FR', milestone: 'M7', level: 'medium' },
   { id: 'marches', name: 'Les Marches du pouvoir', city: 'Le Sommet', country: 'FR', milestone: 'M7', level: 'veryHard', fall: true, raceOnly: true, variants: ['tempete'] },
 ];
 
