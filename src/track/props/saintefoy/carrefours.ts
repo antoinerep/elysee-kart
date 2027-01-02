@@ -4,6 +4,7 @@
  * est fermée par des séparateurs de course rouges et blancs, posés sur la limite du circuit : le mur de piste ne change pas.
  */
 import * as THREE from 'three';
+import { runSteps, type Steps } from '../../../core/steps';
 import { type Face, UP } from '../caventou/kit';
 import { toPath, type Bourg } from './bourg';
 import { ROAD_HALF_WIDTH, type P2 } from './layout';
@@ -87,9 +88,10 @@ const portee = (st: Street, long: number): number => Math.min(st.w0 ? 78 : 48, l
 
 const memo = new WeakMap<Bourg, readonly Bouche[]>();
 /** Toutes les ouvertures, une par extrémité de rue qui touche la piste. */
-export function bouches(t: Bourg): readonly Bouche[] {
-  const old = memo.get(t);
-  if (old) return old;
+export const bouches = (t: Bourg): readonly Bouche[] => memo.get(t) ?? runSteps(prepareBouches(t));
+
+/** `bouches`, par étapes : à dérouler avant de bâtir, pour que le premier appel ne bloque pas. */
+export function* prepareBouches(t: Bourg): Steps<readonly Bouche[]> {
   const out: Bouche[] = [];
   for (const st of STREETS) {
     if (!st.ouvre) continue;
@@ -113,6 +115,7 @@ export function bouches(t: Bourg): readonly Bouche[] {
       if (s1 - s0 > t.spline.length / 2) [s0, s1] = [s1 - t.spline.length, s0];
       const u1 = Math.min(...[-1, 0, 1].map((k) => franchit(t, axe, (v) => k * (demi(st, v) + TROTTOIR), BORD + RANGS[RANGS.length - 1], far)));
       out.push({ st, axe, long, c, s0, s1, r: [r, r], u1: Math.min(u1, far) });
+      yield;
     }
   }
   memo.set(t, out);
@@ -280,9 +283,10 @@ function impasse(t: Bourg, b: Bouche): void {
 }
 
 /** Chaussées, marquages, séparateurs, pneus et chevrons de tous les carrefours. `libre` : hors du raccourci. */
-export function buildCarrefours(t: Bourg, libre: (p: P2) => boolean, portails: (c: 1 | -1) => readonly (readonly [number, number])[]): void {
+export function* buildCarrefours(t: Bourg, libre: (p: P2) => boolean, portails: (c: 1 | -1) => readonly (readonly [number, number])[]): Steps<void> {
   for (const b of bouches(t)) {
     raccord(t, b);
+    yield;
     marques(t, b, libre);
     if (b.st.ouvre === 'rue' && b.long < 40 && b.st.half === 3.2 && b.c === 1) impasse(t, b);
     // rue qui part presque dans l'axe : l'accotement entre les deux chaussées disparaît
@@ -305,6 +309,7 @@ export function buildCarrefours(t: Bourg, libre: (p: P2) => boolean, portails: (
       }
       if (from < s1 - 0.4) barriere(t, c, from, s1, libre);
       if (s1 - s0 > 8) for (const s of [s0 - 0.25, s1 + 0.25]) if (libre(t.at(s, c * 7.4))) pneus(t, s, c * 7.45);
+      yield;
     }
   for (const [, c, s0, s1] of VIRAGES) for (let k = 0; k < 5; k++) {
     const s = s0 + ((s1 - s0) * k) / 4;

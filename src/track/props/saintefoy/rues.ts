@@ -418,7 +418,7 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
   }
 
   yield;
-  buildCarrefours(t, (p) => toPath(p[0], p[1], t.lane) > LANE.half + 0.7, (c) => gates.filter((g) => g[0] === c).map(([, p, r]) => [p, r] as const));
+  yield* buildCarrefours(t, (p) => toPath(p[0], p[1], t.lane) > LANE.half + 0.7, (c) => gates.filter((g) => g[0] === c).map(([, p, r]) => [p, r] as const));
   yield;
 
   // ---- bitume rapiécé, passages piétons, axe de la grande rue, flèches de la ruelle

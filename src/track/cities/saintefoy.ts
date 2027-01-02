@@ -28,6 +28,7 @@ import { buildDangers } from '../props/saintefoy/dangers';
 import { buildDepart } from '../props/saintefoy/depart';
 import { buildDomaine, GARDEN } from '../props/saintefoy/domaine';
 import { lieu } from '../props/saintefoy/facades';
+import { prepareBouches } from '../props/saintefoy/carrefours';
 import { between, CONTROL_POINTS, LANE, lanePath, LENGTH, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/saintefoy/layout';
 import { buildMaisons } from '../props/saintefoy/maisons';
 import { arbreNu, cedre, cypres, feuillu, lyonAuLoin } from '../props/saintefoy/plantes';
@@ -131,6 +132,7 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   yield* buildDomaine(town);
   yield* buildStade(town);
   yield* buildCommerces(town);
+  yield* prepareBouches(town);
   const releve = poseReleve(town);
   yield* buildReleve(town, releve);
   yield* buildMaisons(town);
