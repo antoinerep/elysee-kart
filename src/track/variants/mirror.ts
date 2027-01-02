@@ -108,6 +108,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
   const q = new THREE.Vector3();
   const hit: GroundHit = { height: 0, normal: new THREE.Vector3(0, 1, 0), surface: 'road', grip: 1, speedMult: 1 };
   const proj: TrackProjection = { t: 0, point: new THREE.Vector3(), tangent: new THREE.Vector3(0, 0, 1), lateral: 0 };
+  const home = new THREE.Vector3();
   const sampleGround = (x: number, z: number): GroundHit | null => {
     const h = base.sampleGround(-x, z);
     if (!h) return null;
@@ -125,6 +126,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
     proj.point.set(-r.point.x, r.point.y, r.point.z);
     proj.tangent.set(-r.tangent.x, r.tangent.y, r.tangent.z);
     proj.lateral = -r.lateral;
+    proj.home = r.home ? home.set(-r.home.x, r.home.y, r.home.z) : undefined;
     return proj;
   };
 
@@ -155,6 +157,7 @@ export function mirrorTrack(base: TrackData): MirroredTrack {
     entry: mx(s.entry),
     exit: mx(s.exit),
     path: s.path.map(mx),
+    botChance: s.botChance,
   }));
 
   const out: MirroredTrack = {

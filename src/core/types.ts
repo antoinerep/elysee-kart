@@ -97,6 +97,8 @@ export interface TrackProjection {
   tangent: THREE.Vector3;
   /** Distance latérale signée au centre (m), + à droite du sens de la course. */
   lateral: number;
+  /** Où reposer un kart replacé, si ce n'est pas `point` (couloir d'un raccourci discret : son axe). */
+  home?: THREE.Vector3;
 }
 
 /** Données d'un circuit, produites par src/track. */
@@ -414,6 +416,8 @@ export interface ShortcutInfo {
   exit: THREE.Vector3;
   /** Polyligne conseillée de l'entrée à la sortie (monde, ≥ 2 points). */
   path: THREE.Vector3[];
+  /** Facteur sur la fréquence de prise des bots (1 par défaut) : un raccourci discret reste une trouvaille de joueur. */
+  botChance?: number;
 }
 
 /** Repère local d'un couloir : u (m) depuis l'entrée, v (m) à droite de l'axe. */

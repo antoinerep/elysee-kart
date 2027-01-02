@@ -289,7 +289,7 @@ export function* buildDomaine(t: Bourg): Steps<void> {
     const [a, b] = [Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, Math.abs(Math.sin(i * 78.233) * 12543.1) % 1];
     const [x, z] = plan(-82 - a * 72, 20 - b * 190);
     const r = 3 + ((i * 7) % 5) * 0.45;
-    if (t.toTrack(x, z) < 15 || !t.free(x, z, r * 0.6)) continue;
+    if (t.toTrack(x, z) < 15 || !t.free(x, z, r * 0.6) || t.horsBois(x, z) < r + 0.3) continue;
     t.bush(x, t.ground(x, z) + r * 1.05, z, r, r * 1.25, r, [0x3f6a35, 0x4f7c3c, 0x5b8a3c, 0x38603a][i % 4], 0);
     n++;
   }

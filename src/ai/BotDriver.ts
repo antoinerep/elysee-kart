@@ -1343,7 +1343,7 @@ class BotDriver implements BotBrain {
       return false;
     }
     const p = this.persona ?? getPersonality(racer.character.id);
-    const chance = clamp(this.level.shortcutChance * (1 + A.AI_SHORTCUT_PERSONA_GAIN * (p.aggression - p.caution)), 0, A.AI_SHORTCUT_CHANCE_MAX);
+    const chance = clamp(this.level.shortcutChance * (this.trackRef.shortcuts?.[sc.index]?.botChance ?? 1) * (1 + A.AI_SHORTCUT_PERSONA_GAIN * (p.aggression - p.caution)), 0, A.AI_SHORTCUT_CHANCE_MAX);
     if (this.scRng() >= chance) {
       st.dice++;
       return false;

@@ -6,6 +6,8 @@
  * terrain de sport traversé en diagonale, allée de l'école, rue droite (ralentisseur-tremplin, chicane de travaux), étals
  * du primeur et grande rue, parking du marché couvert, ruelle entre le magasin et un mur gris, dernier carrefour, rue du départ.
  * RACCOURCI : par le passage de chantier, derrière la palissade de la grande rue, droit vers le parking.
+ * RACCOURCI DISCRET : le chemin du bois, par la palissade entrouverte du coin nord ; lacets de terre, puis la vieille rue
+ * entre ses murs, jusqu'au carrefour en étoile.
  *
  * Plan : © contributeurs OpenStreetMap (ODbL). Chaussée élargie à 11,2 m, façades reculées ; la traversée du domaine et du
  * terrain, le bassin, l'écart du parking et le passage de chantier sont inventés.
@@ -15,13 +17,14 @@ import type { TrackCreateOptions, TrackData } from '../../core/types';
 import { runSteps, type Steps } from '../../core/steps';
 import { cityMeta } from '../cityMeta';
 import { buildTrack, mulberry32 } from '../TrackBuilder';
-import { carveWalls, hintSteps, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
+import { carveWalls, discreetShortcut, hintSteps, installShortcutCorridor, installShortcutHints } from '../shortcutHints';
 import { lightenMeshes } from '../props/common/compact';
 import { Crowd } from '../props/common/crowd';
 import { cullBeyond, splitInstances, splitIntoSectors } from '../props/common/sectors';
 import { createMasonryMaterial } from '../props/caventou/kit';
 import { instances, lamp, signpostTracts } from '../props/caventou/props';
 import { buildAnnexes } from '../props/saintefoy/annexes';
+import { buildBois, degageBois, RETOUR } from '../props/saintefoy/bois';
 import { Bourg, inside } from '../props/saintefoy/bourg';
 import { buildCommerces } from '../props/saintefoy/commerces';
 import { buildDangers } from '../props/saintefoy/dangers';
@@ -29,7 +32,7 @@ import { buildDepart } from '../props/saintefoy/depart';
 import { buildDomaine, GARDEN } from '../props/saintefoy/domaine';
 import { lieu } from '../props/saintefoy/facades';
 import { prepareBouches } from '../props/saintefoy/carrefours';
-import { between, CONTROL_POINTS, LANE, lanePath, LENGTH, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/saintefoy/layout';
+import { between, BOIS, BOIS_AXE, BOIS_TERRE, CONTROL_POINTS, LANE, lanePath, LENGTH, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/saintefoy/layout';
 import { buildMaisons } from '../props/saintefoy/maisons';
 import { arbreNu, cedre, cypres, feuillu, lyonAuLoin } from '../props/saintefoy/plantes';
 import { buildArbres, buildReleve, buildRues, poseReleve, repeint, retireMurs, WOOD } from '../props/saintefoy/rues';
@@ -70,6 +73,9 @@ export const ITEM_ROWS = [
 ];
 /** Vitesse dans le passage de chantier (gravats tassés). */
 export const LANE_SPEED = 0.96;
+/** Chemin du bois : terre des lacets, puis vieille rue de la montée ; les bords sont du sous-bois, qui freine comme le hors-piste. */
+export const CHEMIN_TERRE = { speedMult: 0.78, grip: 0.85 };
+export const CHEMIN_RUE = { speedMult: 0.84, grip: 1 };
 
 /** Surface (m²) sous laquelle un triangle de maçonnerie est un détail, dessiné de près seulement. */
 const DETAIL_AREA = 1.5;
@@ -138,7 +144,9 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   yield* buildMaisons(town);
   yield* buildRues(town, releve);
   yield* buildAnnexes(town);
+  yield* buildBois(town);
   yield* buildArbres(town);
+  degageBois(town);
   town.bake(lamp(), town.lamps);
   yield;
 
@@ -198,6 +206,22 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   installShortcutHints(track, [
     yield* hintSteps(track, { entryT, exitT, side: 'right', entryLateral, pathPoints: path, theme: 'saintefoy', corridor, dirtPath: false, carveWalls: false }),
   ]);
+  yield;
+  // Raccourci discret : l'ancien chemin du bois
+  const chemin = BOIS_AXE.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  const [cin, cout] = [BOIS.s0 / LENGTH, BOIS.s1 / LENGTH];
+  installShortcutCorridor(track, {
+    path: chemin, halfWidth: BOIS.half, entryT: cin, exitT: cout, surface: 'road', ...CHEMIN_RUE, homeOnAxis: true,
+    floor: (u, v, hit) => {
+      if (Math.abs(v) > BOIS.trace && u > 12 && u < RETOUR) hit.surface = 'offroad';
+      else if (u < BOIS_TERRE) {
+        hit.surface = 'dirt';
+        hit.speedMult = CHEMIN_TERRE.speedMult;
+        hit.grip = CHEMIN_TERRE.grip;
+      }
+    },
+  });
+  installShortcutHints(track, [discreetShortcut('Chemin du bois', cin, cout, chemin)]);
   signpostTracts(track.root);
   yield;
 

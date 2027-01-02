@@ -306,6 +306,7 @@ export const content: Content = {
     'Douves de la Citadelle': 'Graben der Zitadelle',
     'Galerie de la Madeleine': 'Madeleine-Passage',
     'Passage du chantier': 'Baustellenweg',
+    'Chemin du bois': 'Waldweg',
     'Allée du parking': 'Parkplatzgasse',
     'Lit du ruisseau': 'Bachbett',
     'Escaliers du Panier': 'Panier-Treppen',

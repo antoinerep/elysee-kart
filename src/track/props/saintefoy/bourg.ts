@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import type { TrackSpline } from '../../TrackBuilder';
 import { Face, Mass, UP, type Skin } from '../caventou/kit';
-import { LANE, lanePath, real, tAt, WALL_HALF_WIDTH, type P2 } from './layout';
+import { BOIS, BOIS_AXE, LANE, lanePath, real, tAt, WALL_HALF_WIDTH, type P2 } from './layout';
 import { STREETS, type Box } from './plan';
 
 export interface Spot {
@@ -50,6 +50,7 @@ const Z0 = -440;
 const NX = 116;
 const NZ = 102;
 const REACH = 78;
+const REACH_BOIS = 34;
 /** Le relief passe ce qu'il faut sous la chaussée (m). */
 const SINK = 0.16;
 
@@ -77,6 +78,8 @@ export class Bourg {
   readonly lamps: Spot[] = [];
   readonly people: { x: number; z: number; yaw: number; cheer?: boolean }[] = [];
   readonly lane = lanePath();
+  /** Axe du raccourci discret par le bois. */
+  readonly bois: readonly P2[] = BOIS_AXE.map(([x, , z]) => [x, z] as const);
   readonly built: { poly: readonly P2[]; x: number; z: number; r: number }[] = [];
   /** Emprises des maisons relevées une à une. */
   readonly releve: (readonly P2[])[] = [];
@@ -84,6 +87,8 @@ export class Bourg {
   private readonly near = new Uint8Array((NX + 1) * (NZ + 1));
   /** Un point de la piste (et du raccourci) tous les 4 m : x, y, z. */
   private readonly spots: number[] = [];
+  /** Début des points du chemin du bois dans `spots`. */
+  private readonly spotsBois: number;
 
   constructor(
     readonly spline: TrackSpline,
@@ -93,6 +98,16 @@ export class Bourg {
     const k = Math.max(1, Math.round(4 / s.ds));
     for (let i = 0; i < s.n; i += k) this.spots.push(s.px[i], s.py[i], s.pz[i]);
     this.lane.forEach(([x, z], i) => this.spots.push(x, this.laneY(i), z));
+    this.spotsBois = this.spots.length;
+    for (const q of BOIS_AXE) this.spots.push(...q);
+  }
+
+  /** Distance au bord du raccourci le plus proche (m, négative dedans). */
+  horsVoies(x: number, z: number): number {
+    return Math.min(toPath(x, z, this.lane) - LANE.half, this.horsBois(x, z));
+  }
+  horsBois(x: number, z: number): number {
+    return toPath(x, z, this.bois) - BOIS.half;
   }
 
   /** Altitude du raccourci au sommet `i` : interpolée entre ses deux bouts. */
@@ -116,12 +131,13 @@ export class Bourg {
   }
 
   /** Relief idéal : la piste de près, puis un lissage entre la piste et les repères lointains. */
-  private raw(x: number, z: number): [y: number, d: number] {
+  private raw(x: number, z: number): [y: number, d: number, piste: number] {
     const p = this.spots;
-    let [w, v, best, at] = [0, 0, Infinity, 0];
+    let [w, v, best, at, far] = [0, 0, Infinity, 0, Infinity];
     for (let i = 0; i < p.length; i += 3) {
       const d2 = (p[i] - x) ** 2 + (p[i + 2] - z) ** 2;
       if (d2 < best) [best, at] = [d2, i];
+      if (i < this.spotsBois) far = Math.min(far, d2);
       const k = 1 / (d2 + 4) ** 2.5;
       w += k;
       v += k * p[i + 1];
@@ -149,16 +165,16 @@ export class Bourg {
       const k = Math.max(0, Math.min(1, (d - 9) / 8));
       y = on + (y - on) * k * k * (3 - 2 * k);
     }
-    return [y, d];
+    return [y, d, Math.sqrt(far)];
   }
 
   /** Calcule la grille, puis l'abaisse partout où elle toucherait la chaussée ou le raccourci. */
   *terrain(tint: (x: number, z: number, d: number) => number): Steps<void> {
     for (let j = 0; j <= NZ; j++) {
       for (let i = 0; i <= NX; i++) {
-        const [y, d] = this.raw(X0 + i * CELL, Z0 + j * CELL);
+        const [y, d, e] = this.raw(X0 + i * CELL, Z0 + j * CELL);
         this.h[j * (NX + 1) + i] = y - SINK * 0.6;
-        this.near[j * (NX + 1) + i] = Math.min(255, Math.round(d));
+        this.near[j * (NX + 1) + i] = Math.min(255, Math.round(Math.min(e, d + REACH - REACH_BOIS)));
       }
       if (j % 6 === 5) yield;
     }
@@ -175,6 +191,11 @@ export class Bourg {
         const [a, b] = [this.lane[i], this.lane[i + 1]];
         const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         for (let lat = -LANE.half; lat <= LANE.half; lat += LANE.half / 2) for (const f of [0, 0.5]) sink(a[0] + (b[0] - a[0]) * f - ((b[1] - a[1]) / l) * lat, a[1] + (b[1] - a[1]) * f + ((b[0] - a[0]) / l) * lat, this.laneY(i) + 0.1);
+      }
+      for (let i = 0; i + 1 < BOIS_AXE.length; i++) {
+        const [a, b] = [BOIS_AXE[i], BOIS_AXE[i + 1]];
+        const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        for (let lat = -4.5; lat <= 4.5; lat += 1.5) for (const f of [0, 0.5]) sink(a[0] + (b[0] - a[0]) * f - ((b[2] - a[2]) / l) * lat, a[2] + (b[2] - a[2]) * f + ((b[0] - a[0]) / l) * lat, a[1] + (b[1] - a[1]) * f);
       }
       yield;
     }
@@ -328,7 +349,7 @@ export class Bourg {
   }
   /** Point libre : à `r` m de la piste (mur compris), du raccourci, des rues et du bâti. */
   free(x: number, z: number, r: number): boolean {
-    if (this.toTrack(x, z) < WALL_HALF_WIDTH + r || toPath(x, z, this.lane) < LANE.half + r) return false;
+    if (this.toTrack(x, z) < WALL_HALF_WIDTH + r || this.horsVoies(x, z) < r) return false;
     for (const b of this.built) {
       if (Math.hypot(b.x - x, b.z - z) > b.r + r) continue;
       if (inside(x, z, b.poly) || toPath(x, z, [...b.poly, b.poly[0]]) < r) return false;

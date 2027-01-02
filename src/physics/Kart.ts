@@ -685,7 +685,7 @@ export class Kart implements KartControl {
       this.position.copy(ramp.position).addScaledVector(ramp.forward, -T.GLIDE_RESPAWN_BACK);
     }
     const p = this.track.project(this.position);
-    _tmp.copy(p.point);
+    _tmp.copy(p.home ?? p.point);
     this.trackT = p.t;
     this.trackTangent.copy(p.tangent);
     this.reset(_tmp, Math.atan2(p.tangent.x, p.tangent.z));

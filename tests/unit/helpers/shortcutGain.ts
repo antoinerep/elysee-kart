@@ -7,7 +7,7 @@
  * le passage (`Kart.boostPadCount`) et rejoue les portes de checkpoint (logique du RaceManager).
  */
 import * as THREE from 'three';
-import type { ShortcutInfo, TrackData } from '../../../src/core/types';
+import type { Difficulty, ShortcutInfo, TrackData } from '../../../src/core/types';
 import type { TrackSpline } from '../../../src/track/TrackBuilder';
 import { CHECKPOINT_MAX_STEP_T } from '../../../src/physics/tuning';
 import { centerPath, densify, drivePath, extendPath, replayGates, type DriveResult } from './shortcutDrive';
@@ -66,12 +66,12 @@ export function shortcutSpan(track: TrackData, sc: ShortcutInfo): { sIn: number;
 }
 
 /** Meilleur temps sur la piste principale entre s0 et s1 (5 lignes parallèles). */
-export function bestMainTime(track: TrackData, s0: number, s1: number): number {
+export function bestMainTime(track: TrackData, s0: number, s1: number, difficulty?: Difficulty): number {
   const spline = splineOf(track);
   let best = Infinity;
   for (const lat of [-6, -3, 0, 3, 6]) {
     const line = centerPath(spline, s0, s1, (s) => lat * Math.min(1, (s - s0) / 20, (s1 - s) / 20));
-    for (const r of [drivePath(track, line), pilot(track, smooth(densify(line, 1), 3, 2), { latAcc: 20 })]) {
+    for (const r of [drivePath(track, line, { difficulty }), pilot(track, smooth(densify(line, 1), 3, 2), { latAcc: 20, difficulty })]) {
       if (r.reached && r.respawns === 0) best = Math.min(best, r.time);
     }
   }
@@ -108,20 +108,20 @@ export function shortcutRoutes(track: TrackData, sc: ShortcutInfo, before = 80, 
   return [a, b];
 }
 
-export function measureShortcut(track: TrackData, index = 0): ShortcutGain {
+export function measureShortcut(track: TrackData, index = 0, difficulty?: Difficulty): ShortcutGain {
   const sc = track.shortcuts?.[index];
   if (!sc) throw new Error(`${track.name} : pas de raccourci ${index}`);
   const { sIn, sOut } = shortcutSpan(track, sc);
   let cut: DriveResult | null = null;
   for (const route of shortcutRoutes(track, sc)) {
-    const p = pilot(track, smooth(densify(route, 1), 3, 2), { latAcc: 20 });
-    for (const r of [drivePath(track, route), { ...p, minSpeedInside: p.minSpeed }]) {
+    const p = pilot(track, smooth(densify(route, 1), 3, 2), { latAcc: 20, difficulty });
+    for (const r of [drivePath(track, route, { difficulty }), { ...p, minSpeedInside: p.minSpeed }]) {
       if (!r.reached || r.respawns > 0 || r.wallHits > 0) continue;
       if (!cut || r.time < cut.time) cut = r;
     }
   }
   if (!cut) cut = drivePath(track, shortcutRoutes(track, sc)[0]);
-  const mainTime = bestMainTime(track, sIn - 80, sOut + 70);
+  const mainTime = bestMainTime(track, sIn - 80, sOut + 70, difficulty);
   let pathLength = 0;
   for (let i = 1; i < sc.path.length; i++) pathLength += Math.hypot(sc.path[i].x - sc.path[i - 1].x, sc.path[i].z - sc.path[i - 1].z);
   let padSamples = 0;

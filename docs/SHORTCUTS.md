@@ -42,6 +42,8 @@ fourchette de 0,8 à 2 s.
 | Londres | Mews Shortcut | 181 m | 125 m | 1,51 s | — | 1,51 s | miroir 1,51 |
 | Venise | Calle stretta | 199 m | 134 m | 1,36 s | — | 1,36 s | miroir 1,36 |
 | Saint-Quentin | Allée du parking | 117 m | 97 m | 1,40 s | — | 1,40 s | miroir 1,40 |
+| Sainte-Foy-lès-Lyon | Passage du chantier | — | — | 1,56 s | — | 1,56 s | miroir 1,56 |
+| Sainte-Foy-lès-Lyon | Chemin du bois | 658 m | 454 m | 2,24 s | — | 2,24 s | discret (`discreetShortcut`, sans indices communs, `botChance` 0,2) ; miroir 2,24 |
 
 Aucun raccourci ne dépasse 2 s sans drift, sauf Marseille (2,40 s, choix expliqué ci-dessous). Lille a d'abord été essayé avec 2 pads (u = 28 m et 92 m), ce qui donnait
 1,78 s : trop près du plafond, donc on n'en a gardé qu'un.

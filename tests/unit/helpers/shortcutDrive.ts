@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Kart } from '../../../src/physics/Kart';
 import { FIXED_DT } from '../../../src/physics/tuning';
-import type { TrackData } from '../../../src/core/types';
+import type { Difficulty, TrackData } from '../../../src/core/types';
 
 export interface DriveResult {
   time: number;
@@ -59,10 +59,10 @@ export function centerPath(
 export function drivePath(
   track: TrackData,
   path: THREE.Vector3[],
-  opts: { boost?: { duration: number; mult: number }; startSpeed?: number; maxTime?: number; lookahead?: number } = {},
+  opts: { boost?: { duration: number; mult: number }; startSpeed?: number; maxTime?: number; lookahead?: number; difficulty?: Difficulty } = {},
 ): DriveResult {
   const pts = densify(path, 1);
-  const k = new Kart(track, { difficulty: '150cc' });
+  const k = new Kart(track, { difficulty: opts.difficulty ?? '150cc' });
   const dir = pts[1].clone().sub(pts[0]);
   k.reset(pts[0].clone().setY(track.sampleGround(pts[0].x, pts[0].z)?.height ?? 0), Math.atan2(dir.x, dir.z));
   if (opts.startSpeed) k.velocity.copy(dir.normalize().multiplyScalar(opts.startSpeed));

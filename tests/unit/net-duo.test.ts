@@ -73,10 +73,10 @@ describe('net/protocol v2 — INPUT multi-karts', () => {
     expect(decodeInputs(new Uint8Array([MSG_INPUT, 0, 0, 0, 1, 1, 5]).buffer, out)).toBe(false);
   });
 
-  it('version : protocole v52, rooms dans un espace de noms figé, annonces p52, message « rechargez la page »', () => {
-    expect(T.NET_PROTOCOL_VERSION).toBe(52);
+  it('version : protocole v53, rooms dans un espace de noms figé, annonces p53, message « rechargez la page »', () => {
+    expect(T.NET_PROTOCOL_VERSION).toBe(53);
     expect(roomId('ABCDE')).toBe(`elysee-kart/v${T.NET_ROOM_NAMESPACE}/ABCDE`);
-    expect(LOBBY_BUILD).toBe('p52');
+    expect(LOBBY_BUILD).toBe('p53');
     expect(versionMismatchText(8, 7)).toContain('Rechargez la page');
     expect(versionMismatchText(4, 5)).toContain('ancienne version');
   });

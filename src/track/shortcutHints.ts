@@ -787,6 +787,38 @@ export function installShortcutHints(
   };
 }
 
+/** Les bots prennent cinq fois moins souvent un raccourci discret. */
+const DISCREET_BOT_CHANCE = 0.2;
+
+/**
+ * Raccourci discret : ni panneau, ni tracts, ni scintillement (le circuit pose lui-même ses indices). Il compte comme les
+ * autres pour la mini-carte (affiché une fois découvert), les bots et les pièces.
+ */
+export function discreetShortcut(name: string, entryT: number, exitT: number, path: THREE.Vector3[]): ShortcutHints {
+  const info: ShortcutInfo = { name, entryT, exitT, entry: path[0].clone(), exit: path[path.length - 1].clone(), path, botChance: DISCREET_BOT_CHANCE };
+  const total = pathLength(path);
+  const r2 = PATH_TOUCH_RADIUS * PATH_TOUCH_RADIUS;
+  return {
+    root: new THREE.Group(),
+    update: () => {},
+    info,
+    touch: (p) => {
+      let along = 0;
+      for (let i = 0; i + 1 < path.length; i++) {
+        const a = path[i];
+        const ex = path[i + 1].x - a.x;
+        const ez = path[i + 1].z - a.z;
+        const l = Math.hypot(ex, ez) || 1e-6;
+        const f = Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.z - a.z) * ez) / (l * l)));
+        const u = (along + f * l) / total;
+        if (u > 0.15 && u < 0.85 && (a.x + ex * f - p.x) ** 2 + (a.z + ez * f - p.z) ** 2 < r2) return true;
+        along += l;
+      }
+      return false;
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Couloir physique (raccourci hors de la bande des murs)
 // ---------------------------------------------------------------------------
@@ -810,6 +842,8 @@ export interface ShortcutCorridorSpec {
   enabled?: () => boolean;
   /** Raccourci fou : retouche du sol en (u, v), hauteur de l'axe déjà posée (tremplin, vide). */
   floor?: (u: number, v: number, hit: GroundHit) => void;
+  /** Un kart replacé revient sur l'axe du couloir (couloir étroit) ; absent : au point projeté, décalé. */
+  homeOnAxis?: boolean;
 }
 
 /** Couloir résolu (exposé pour les tests). */
@@ -931,6 +965,7 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
   const speedMult = spec.speedMult ?? 0.85;
   const hit: GroundHit = { height: 0, normal: new THREE.Vector3(0, 1, 0), surface, grip, speedMult };
   const proj: TrackProjection = { t: 0, point: new THREE.Vector3(), tangent: new THREE.Vector3(0, 0, 1), lateral: 0 };
+  if (spec.homeOnAxis) proj.home = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   let dT = spec.exitT - spec.entryT;
   if (dT < 0) dT += 1;
@@ -974,6 +1009,7 @@ export function installShortcutCorridor(track: TrackData, spec: ShortcutCorridor
     // right = (−tz, 0, tx)
     proj.point.set(p.x + tz * latRep, floorY(), p.z - tx * latRep);
     proj.lateral = latRep;
+    proj.home?.set(p.x + tz * v, proj.point.y, p.z - tx * v);
     return proj;
   };
   appendShortcutPadMeshes(track, pads, (u, v, out) => corridor.pointAt(u, v, out));

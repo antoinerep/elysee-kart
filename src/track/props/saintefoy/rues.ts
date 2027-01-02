@@ -8,7 +8,7 @@ import type { BuiltTrack } from '../../TrackBuilder';
 import { Face, UP, type Mass, type Skin } from '../caventou/kit';
 import { HOUSE_AT } from './depart';
 import { CARS, GARDEN } from './domaine';
-import { LANE, plan, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, type P2 } from './layout';
+import { plan, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, type P2 } from './layout';
 import { inside, toPath, type Bourg } from './bourg';
 import { C } from './maisons';
 import { buildCarrefours, corps, dansRue, ouvertures, TROTTOIR } from './carrefours';
@@ -17,7 +17,7 @@ import { POOLS, STREETS } from './plan';
 import { MAISONS, MURS, PANNEAUX, PLANTES, PORTAILS, POTEAUX } from './releve';
 
 export type Style =
-  | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'ocre' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'muret' | 'mousse' | 'laurier' | 'butee' | 'potelets' | 'beton' | 'bord' | 'rien';
+  | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'ocre' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'muret' | 'mousse' | 'laurier' | 'butee' | 'potelets' | 'beton' | 'bord' | 'galets' | 'lierre' | 'soutien' | 'rien';
 
 const dark = (c: number, k: number): number => new THREE.Color(c).multiplyScalar(k).getHex();
 const HEDGE = [0x4c7437, 0x5b803d, 0x436a35, 0x6c8a45, 0x7d7a43];
@@ -120,6 +120,25 @@ export function pan(f: Face, l: number, style: Style, k: number, seed: number): 
       slab(f, e, 0, 0.22, -0.2, 0, 0xd9d6cc);
       if (rough > 0.4) f.mass.poly([f.p(0.2, 0.2, -0.3), f.p(l * 0.7, 0.2, -0.3), f.p(l * 0.5, 0.55, -0.35)], 0x6f9440, f.n);
       break;
+    case 'galets':
+      slab(f, e, 0, 2.25, -0.35, 0, k % 5 === 3 ? 0xe2d3b6 : 0xd9bf98, k % 5 === 3 ? 'rough' : 'rubble');
+      tiles(2.22);
+      break;
+    case 'lierre': {
+      // talus : deux pans en relief, son dessus, et le flanc qui ferme le ressaut en montant
+      const g = (i: number): number => 2.5 + 0.35 * Math.sin(i * 12.9);
+      const [h0, h1] = [g(k), g(k + 1)];
+      const c = [0x3f6b35, 0x4b7a3a, 0x365d2f][k % 3];
+      f.mass.poly([f.p(0, 0, 0.1), f.p(0, h0 * 0.5, -0.45), f.p(0, h0, -1.65), f.p(0, h0 - 0.7, -4), f.p(0, -0.5, -4)], dark(c, 0.9), f.p(0, 0, 0).sub(f.p(1, 0, 0)), 'rough');
+      f.mass.poly([f.p(0, 0, 0.1), f.p(e, 0, 0.1), f.p(e, h1 * 0.5, -0.45), f.p(0, h0 * 0.5, -0.45)], c, f.n, 'rough');
+      f.mass.poly([f.p(0, h0 * 0.5, -0.45), f.p(e, h1 * 0.5, -0.45), f.p(e, h1, -1.65), f.p(0, h0, -1.65)], dark(c, 1.15), f.n.clone().add(UP), 'rough');
+      f.mass.poly([f.p(0, h0, -1.65), f.p(e, h1, -1.65), f.p(e, h1 - 0.7, -4), f.p(0, h0 - 0.7, -4)], 0x7a6a45, UP, 'rough');
+      break;
+    }
+    case 'soutien':
+      slab(f, e, 0, 2.5, -0.5, 0, k % 2 ? 0x9a958a : 0x8d897f, 'rough');
+      slab(f, e, 1.7 - rough * 0.9, 2.75, -0.9, 0.14, k % 2 ? C.ivy : 0x4b7a3a, 'rough');
+      break;
     case 'rien':
   }
 }
@@ -169,7 +188,7 @@ export function murLibre(t: Bourg, pts: readonly P2[], style: Style, toward: P2,
       const p: P2 = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n];
       const q: P2 = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n];
       if (t.toTrack((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) < WALL_HALF_WIDTH + 1) continue;
-      if (toPath(p[0], p[1], t.lane) < LANE.half + 0.4 || toPath(q[0], q[1], t.lane) < LANE.half + 0.4) continue;
+      if (t.horsVoies(...p) < 0.4 || t.horsVoies(...q) < 0.4) continue;
       if (t.built.some((o) => inside(p[0], p[1], o.poly) || inside(q[0], q[1], o.poly))) continue;
       const y = Math.min(t.ground(...p), t.ground(...q)) - 0.08;
       const f = t.face(p, q, toward, y);
@@ -362,7 +381,7 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
       const s = q.from + k * step;
       const [a, b] = [t.at(s, q.side * 7.1), t.at(s + step, q.side * 7.1)];
       const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      if ([a, b, mid].some((p) => toPath(p[0], p[1], t.lane) < LANE.half + 0.9)) continue;
+      if ([a, b, mid].some((p) => t.horsVoies(...p) < 0.9)) continue;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const y = Math.min(t.y(s), t.y(s + step)) - 0.06;
       const f = t.face(a, b, t.at(s + step / 2, 0), y);
@@ -411,14 +430,14 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
           const r = t.toTrack(x, z);
           if (r <= 19 || r >= 60 || toPath(x, z, t.lane) <= 7) continue;
           const color = CARS[Math.floor(t.rand() * CARS.length)]; // tirage gardé : le reste du décor en dépend
-          if (r < 44) t.cars.push({ x, z, yaw: Math.atan2(dx * s, dz * s), color });
+          if (r < 44 && t.horsBois(x, z) > 2.5) t.cars.push({ x, z, yaw: Math.atan2(dx * s, dz * s), color });
         }
       }
     if (i % 8 === 7) yield;
   }
 
   yield;
-  yield* buildCarrefours(t, (p) => toPath(p[0], p[1], t.lane) > LANE.half + 0.7, (c) => gates.filter((g) => g[0] === c).map(([, p, r]) => [p, r] as const));
+  yield* buildCarrefours(t, (p) => t.horsVoies(...p) > 0.7, (c) => gates.filter((g) => g[0] === c).map(([, p, r]) => [p, r] as const));
   yield;
 
   // ---- bitume rapiécé, passages piétons, axe de la grande rue, flèches de la ruelle
@@ -461,9 +480,9 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
 export function* buildArbres(t: Bourg): Steps<void> {
   const wood = WOOD;
   let n = 0;
-  for (let i = 0; i < 3200 && t.bare.length < 150; i++) {
+  for (let i = 0; i < 3200 && t.bare.length < 128; i++) {
     const [x, z] = [-540 + t.rand() * 270, -150 + t.rand() * 250];
-    if (!inside(x, z, wood)) continue;
+    if (!inside(x, z, wood) || (t.toTrack(x, z) > 48 && t.horsBois(x, z) > 30)) continue; // le fond du bois ne se voit pas
     const near = t.toTrack(x, z) < 26;
     if (!t.free(x, z, 1.2) || t.bare.some((o) => Math.hypot(o.x - x, o.z - z) < (near ? 3.4 : 5.2))) continue;
     t.bare.push({ x, z, yaw: t.rand() * 6.28, s: 0.85 + t.rand() * 0.5, sy: 0.95 + t.rand() * 0.55, y: t.ground(x, z) - 0.2 });

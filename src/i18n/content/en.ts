@@ -304,6 +304,7 @@ export const content: Content = {
     'Douves de la Citadelle': 'Citadel Moat',
     'Galerie de la Madeleine': 'Madeleine Arcade',
     'Passage du chantier': 'Building Site Cut',
+    'Chemin du bois': 'Woodland Path',
     'Allée du parking': 'Car Park Alley',
     'Lit du ruisseau': 'Stream Bed',
     'Abkürzung': 'Speicherstadt Shortcut',

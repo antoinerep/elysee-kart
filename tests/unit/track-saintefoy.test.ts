@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createTrack, meta } from '../../src/track/cities/saintefoy';
-import { LANE, ROAD_HALF_WIDTH as R, real, tAt, turn, WALL_HALF_WIDTH as W, type P2 } from '../../src/track/props/saintefoy/layout';
+import { BOIS, LANE, ROAD_HALF_WIDTH as R, real, tAt, turn, WALL_HALF_WIDTH as W, type P2 } from '../../src/track/props/saintefoy/layout';
 import { Bourg } from '../../src/track/props/saintefoy/bourg';
 import { bouches, ouvertures, surRue } from '../../src/track/props/saintefoy/carrefours';
 import { HOUSE, HOUSE_AT, onFacade } from '../../src/track/props/saintefoy/depart';
@@ -16,6 +16,8 @@ import type { TrackSpline } from '../../src/track/TrackBuilder';
 import { fluidRule } from '../../src/render/FluidDecor';
 import * as T from '../../src/physics/tuning';
 import { mirrorTrack } from '../../src/track/variants/mirror';
+import { RaceManager } from '../../src/core/RaceManager';
+import { Kart } from '../../src/physics/Kart';
 import { measureShortcut } from './helpers/shortcutGain';
 import { fixedOpponents } from './helpers/roster';
 
@@ -160,12 +162,11 @@ describe('Sainte-Foy — la maison du départ', () => {
 });
 
 describe('Sainte-Foy — décor et budgets', () => {
-  it('rien sur la chaussée ni le passage du chantier (de 15 cm à 5 m au-dessus), terrain sous la route', () => {
+  it('rien sur la chaussée ni sur les deux raccourcis (de 15 cm à 5 m au-dessus), terrain sous la route', () => {
     const bad = new Set<string>();
-    const lane = track.shortcuts![0].path;
+    const lanes = track.shortcuts!.map((c, i) => ({ nom: i ? 'bois' : 'passage', half: i ? BOIS.half : LANE.half, path: c.path }));
     const seg = new THREE.Line3();
     const near = new THREE.Vector3();
-    const q = new THREE.Vector3();
     const mid = new THREE.Vector3();
     const seen = new Set<string>();
     eachTriangle((name, a, b, c) => {
@@ -180,11 +181,18 @@ describe('Sainte-Foy — décor et budgets', () => {
           if (y > 0.3 && y < 5) bad.add(`${name} ${key} +${y.toFixed(2)}`);
           continue;
         }
-        for (let j = 0; j + 1 < lane.length; j++) {
-          seg.set(lane[j], lane[j + 1]);
-          const t = Math.max(0, Math.min(1, ((p.x - lane[j].x) * (lane[j + 1].x - lane[j].x) + (p.z - lane[j].z) * (lane[j + 1].z - lane[j].z)) / Math.max(1e-6, seg.distanceSq())));
-          seg.at(t, near);
-          if (q.set(p.x - near.x, 0, p.z - near.z).length() < LANE.half - 0.15 && p.y - near.y > 0.3 && p.y - near.y < 5) bad.add(`passage ${name} ${key} +${(p.y - near.y).toFixed(2)}`);
+        // le point le plus proche de chaque raccourci donne la hauteur du sol
+        for (const { nom, half, path: lane } of lanes) {
+          let [best, y] = [Infinity, 0];
+          for (let j = 0; j + 1 < lane.length; j++) {
+            if (Math.abs(p.x - lane[j].x) > 24 || Math.abs(p.z - lane[j].z) > 24) continue;
+            seg.set(lane[j], lane[j + 1]);
+            const t = Math.max(0, Math.min(1, ((p.x - lane[j].x) * (lane[j + 1].x - lane[j].x) + (p.z - lane[j].z) * (lane[j + 1].z - lane[j].z)) / Math.max(1e-6, seg.distanceSq())));
+            seg.at(t, near);
+            const e = Math.hypot(p.x - near.x, p.z - near.z);
+            if (e < best) [best, y] = [e, near.y];
+          }
+          if (best < half - 0.15 && p.y - y > 0.3 && p.y - y < 5) bad.add(`${nom} ${name} ${key} +${(p.y - y).toFixed(2)}`);
         }
       }
     }, /^(terrain|itemBox|boostPads|ramps?|shortcut:|structures|dangers)/);
@@ -201,7 +209,7 @@ describe('Sainte-Foy — décor et budgets', () => {
       grid.set(k, [...(grid.get(k) ?? []), p]);
       return p;
     };
-    const libre = (p: P2): boolean => lanePts.every((q) => Math.hypot(q.x - p[0], q.z - p[1]) > LANE.half + 2.2);
+    const libre = (p: P2): boolean => lanePts.every((q) => Math.hypot(q.x - p[0], q.z - p[1]) > LANE.half + 2.2) && t.horsBois(...p) > 2.2;
     const lanePts = track.shortcuts![0].path;
     const rues = bouches(t).filter((b) => b.st.ouvre === 'rue');
     expect(rues.length).toBeGreaterThanOrEqual(12);
@@ -266,7 +274,7 @@ describe('Sainte-Foy — décor et budgets', () => {
     expect([...bad].slice(0, 40)).toEqual([]);
   }, 240_000);
 
-  it('budget : 90 maillages, 165 000 triangles, 10,5 Mo ; mode fluide', () => {
+  it('budget : 90 maillages, 168 500 triangles, 10,5 Mo ; mode fluide', () => {
     let [meshes, tris, bytes] = [0, 0, 0];
     const seen = new Set<unknown>();
     track.root.traverse((o) => {
@@ -285,7 +293,7 @@ describe('Sainte-Foy — décor et budgets', () => {
     });
     console.log(`Sainte-Foy : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
     expect(meshes).toBeLessThan(90);
-    expect(tris).toBeLessThan(165_000);
+    expect(tris).toBeLessThan(168_500);
     expect(bytes / 1e6).toBeLessThanOrEqual(10.5);
     expect(fluidRule('passants:saintefoy')).toBe('everywhere');
     expect(fluidRule('saintefoy:details')).toBe('detail');
@@ -323,8 +331,101 @@ describe('Sainte-Foy — raccourci et courses', () => {
     expect(m.gates.passed).toBe(m.gates.expected);
   });
 
+  describe.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('chemin du bois (%s)', (_n, t) => {
+    const sc = t.shortcuts![1];
+    /** Suit une ligne avec la course réelle : portes, tours et sens de la marche. */
+    const run = (rm: InstanceType<typeof RaceManager>, pts: readonly THREE.Vector3[]): number => {
+      const k = rm.playerKart;
+      let wrong = 0;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [a, b] = [pts[i], pts[i + 1]];
+        const n = Math.max(1, Math.round(a.distanceTo(b) / 0.5));
+        for (let j = 0; j < n; j++) {
+          k.reset(a.clone().lerp(b, j / n), Math.atan2(b.x - a.x, b.z - a.z));
+          k.velocity.set(b.x - a.x, 0, b.z - a.z).setLength(20);
+          rm.step(T.FIXED_DT, rm.player.input);
+          if (rm.player.wrongWay) wrong++;
+        }
+      }
+      return wrong;
+    };
+    const axis = (from: number, to: number): THREE.Vector3[] => Array.from({ length: Math.ceil((to - from) / 2) + 1 }, (_, i) => {
+      const p = t.centerline.getPointAt((((from + i * 2) / L) % 1 + 1) % 1);
+      return p.setY(t.sampleGround(p.x, p.z)?.height ?? p.y);
+    });
+    const race = (): InstanceType<typeof RaceManager> => {
+      const rm = new RaceManager(new THREE.Scene(), t, { playerCharacterId: 'philippe', difficulty: '150cc', bots: 0, laps: 3, skipCountdown: true });
+      rm.step(T.FIXED_DT, rm.player.input);
+      return rm;
+    };
+
+    it('gagne 2 à 3 s à 150cc, sans toucher un mur ; jamais plus de 3,5 s ailleurs', () => {
+      for (const cc of ['50cc', '100cc', '150cc', 'elysee'] as const) {
+        const m = measureShortcut(t, 1, cc);
+        console.log(`chemin du bois ${cc} : ${m.gain.toFixed(2)} s`);
+        expect(m.cut).toMatchObject({ reached: true, wallHits: 0, respawns: 0 });
+        expect(m.gates.passed).toBe(m.gates.expected);
+        expect(m.gain).toBeGreaterThan(cc === '150cc' ? 2 : 1);
+        expect(m.gain).toBeLessThan(cc === '150cc' ? 3 : 3.5);
+      }
+    }, 120_000);
+
+    it('un tour par le bois compte pour un tour, jamais à contresens ; le reprendre en boucle n’en donne pas', () => {
+      const rm = race();
+      const [a, b] = [sc.entryT * L, sc.exitT * L];
+      let wrong = run(rm, axis(-6, a));
+      wrong += run(rm, sc.path);
+      expect(rm.player.lap).toBe(1);
+      wrong += run(rm, axis(b, L + 20));
+      expect(wrong).toBe(0);
+      expect(rm.player.lap).toBe(2);
+      // boucle : bois, puis la piste à rebours, trois fois
+      for (let i = 0; i < 3; i++) {
+        run(rm, sc.path);
+        run(rm, axis(a, b).reverse());
+      }
+      expect(rm.player.lap).toBe(2);
+    }, 120_000);
+
+    it('replacement dans le bois : sur le chemin, dans le bon sens, sans avance gagnée', () => {
+      for (let i = 6; i < sc.path.length - 6; i += 5) {
+        const k = new Kart(t, { difficulty: '150cc' });
+        const [p, q] = [sc.path[i], sc.path[i + 1]];
+        const d = q.clone().sub(p).setY(0).normalize();
+        k.reset(new THREE.Vector3(p.x - d.z * 2.4, p.y, p.z + d.x * 2.4), 0);
+        const t0 = t.project(k.position).t;
+        k.resetToTrack();
+        const near = Math.min(...sc.path.slice(0, -1).map((e, j) => new THREE.Line3(e, sc.path[j + 1]).closestPointToPoint(k.position, true, new THREE.Vector3()).setY(0).distanceTo(k.position.clone().setY(0))));
+        expect(near).toBeLessThan(0.6);
+        expect(Math.sin(k.yaw) * d.x + Math.cos(k.yaw) * d.z).toBeGreaterThan(0.85);
+        expect(Math.abs(t.project(k.position).t - t0) * L).toBeLessThan(6);
+      }
+    });
+
+    it('suivre la piste, même contre son bord gauche, n’entraîne jamais dans le bois', () => {
+      for (const lat of [0, 3, 5]) {
+        const side = Math.sign(t.project(sc.path[10]).lateral);
+        for (const [from, to] of [[sc.entryT * L - 60, sc.entryT * L + 60], [sc.exitT * L - 60, sc.exitT * L + 40]]) {
+          const k = new Kart(t, { difficulty: '150cc' });
+          const pts = axis(from, to);
+          const line = pts.map((p, i) => {
+            const d = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(0, i - 1)]).setY(0).normalize();
+            return new THREE.Vector3(p.x - d.z * lat * side, p.y, p.z + d.x * lat * side);
+          });
+          for (let i = 0; i + 1 < line.length; i++) {
+            const e = line[i + 1];
+            k.reset(line[i], Math.atan2(e.x - line[i].x, e.z - line[i].z));
+            const g = t.project(k.position);
+            expect(Math.abs(g.lateral)).toBeLessThan(R + 0.1);
+            expect(g.home).toBeUndefined();
+            expect(t.touchShortcuts?.(k.position) ?? -1).not.toBe(1);
+          }
+        }
+      }
+    });
+  });
+
   it.each(['50cc', '100cc', '150cc', 'elysee'] as const)('%s : 12 karts à l’arrivée après 3 tours, personne bloqué plus de 5 s', async (cc) => {
-    const { RaceManager } = await import('../../src/core/RaceManager');
     const { createBotBrain } = await import('../../src/ai/BotDriver');
     const { createItemSystem } = await import('../../src/items/ItemSystem');
     const rm = new RaceManager(new THREE.Scene(), track, { playerCharacterId: 'philippe', difficulty: cc, bots: 11, opponentIds: fixedOpponents('philippe', 0, 11), laps: 3, demo: true, seed: 1 }, { createBotBrain, createItemSystem: (c) => createItemSystem(c, { seed: 1 }) });

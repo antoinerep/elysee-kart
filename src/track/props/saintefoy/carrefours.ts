@@ -16,7 +16,7 @@ const LIMITE = 7.15;
 /** Distances au bord de la piste où la chaussée de la rue est recoupée (m) ; au-delà, une bande droite suffit. */
 const RANGS = [0, 0.45, 1.1, 2, 3.4, 6, 9, 12];
 const BORD = ROAD_HALF_WIDTH - 0.12;
-const ROUTE = 0x686a6e;
+export const ROUTE = 0x686a6e;
 const ACCES = 0xa9a294;
 const PAVE = 0xaaa396;
 
@@ -313,7 +313,8 @@ export function* buildCarrefours(t: Bourg, libre: (p: P2) => boolean, portails: 
     }
   for (const [, c, s0, s1] of VIRAGES) for (let k = 0; k < 5; k++) {
     const s = s0 + ((s1 - s0) * k) / 4;
-    chevrons(t, s, c, s - 16);
+    // jamais un panneau dans la bouche d'un raccourci
+    if (libre(t.at(s, c * LIMITE)) && libre(t.at(s, c * (LIMITE + 1.5)))) chevrons(t, s, c, s - 16);
   }
 }
 

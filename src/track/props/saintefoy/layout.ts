@@ -136,9 +136,8 @@ const HEIGHTS: readonly (readonly [s: number, y: number])[] = (() => {
     [S('ecole'), 0.6], [S('carrefour') - 90, 0.2], [S('carrefour'), -1.1], [S('primeur'), -0.9], [S('chantier'), -0.5], [S('entree'), 0], [LENGTH, 0],
   ];
 })();
-/** Altitude à l'abscisse `s` : interpolation cubique monotone (Fritsch-Carlson). */
-export function heightAt(s: number): number {
-  const h = HEIGHTS;
+/** Interpolation cubique monotone (Fritsch-Carlson) d'un profil. */
+function profil(h: readonly (readonly [s: number, y: number])[], s: number): number {
   const n = h.length;
   let i = 0;
   while (i < n - 2 && s > h[i + 1][0]) i++;
@@ -153,6 +152,8 @@ export function heightAt(s: number): number {
   const [u2, u3] = [u * u, u * u * u];
   return (2 * u3 - 3 * u2 + 1) * h[i][1] + (u3 - 2 * u2 + u) * d * tangent(i) + (3 * u2 - 2 * u3) * h[i + 1][1] + (u3 - u2) * d * tangent(i + 1);
 }
+/** Altitude de la piste à l'abscisse `s`. */
+export const heightAt = (s: number): number => profil(HEIGHTS, s);
 
 export const CONTROL_POINTS: ControlPoint[] = (() => {
   let s = 0;
@@ -169,3 +170,55 @@ export function lanePath(): P2[] {
   const end = real(23, 189);
   return [...rounded(real(-99, 241), [c('passage', -76, 241, 27), c('arriere', -58, 210, 27), c('sortie', -2, 206, 50)], end, 3.5), end];
 }
+
+/** Point à `lat` de l'axe (droite +), abscisse `s`. */
+function surAxe(s: number, lat: number): P2 {
+  let u = s;
+  let i = 0;
+  while (i < AXIS.length - 2 && u > len(sub(AXIS[i + 1], AXIS[i]))) u -= len(sub(AXIS[i + 1], AXIS[i++]));
+  const [x, z] = heading(AXIS[i], AXIS[i + 1]);
+  return [AXIS[i][0] + x * u - z * lat, AXIS[i][1] + z * u + x * lat];
+}
+
+/**
+ * Raccourci discret : l'ancien chemin du bois. Il quitte la piste par une trouée entre les arbres, descend en lacets
+ * (imaginés) sur la terre, puis remonte la vraie rue entre ses murs de galets et de lierre jusqu'à l'étoile de la grande rue.
+ * `half` : demi-largeur entre les talus ; `trace` : demi-largeur roulée, au-delà le sous-bois freine.
+ */
+export const BOIS = { half: 3.6, trace: 2.5, s0: 627, s1: 1285 } as const;
+const LACETS: readonly (Turn & { readonly y: number })[] = [
+  { name: 'trouee', at: [-373, -17], r: 18, y: -6.2 },
+  { name: 'epingle', at: [-434, -7], r: 14, y: -10 },
+  { name: 'retour', at: [-434, -39], r: 14, y: -12.4 },
+  { name: 'soutien', at: [-379, -41], r: 15, y: -15.8 },
+  { name: 'galets', at: [-371, -76], r: 20, y: -18 },
+  { name: 'lierre', at: [-332.2, -105.6], r: 120, y: -15 },
+  { name: 'coude', at: [-291.5, -143], r: 90, y: -10.8 },
+  { name: 'village', at: [-268.4, -158.4], r: 150, y: -8.2 },
+];
+/** Axe du chemin, un point tous les 3,5 m environ : x, altitude, z. */
+export const BOIS_AXE: readonly (readonly [number, number, number])[] = (() => {
+  const [a, b] = [surAxe(BOIS.s0, -3), surAxe(BOIS.s1, -3)];
+  const pts = [...rounded(a, LACETS, b, 3.5), b];
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + len(sub(pts[i], pts[i - 1])));
+  const total = cum[cum.length - 1];
+  const at = (p: P2): number => {
+    let best = 0;
+    pts.forEach((q, i) => {
+      if (len(sub(q, p)) < len(sub(pts[best], p))) best = i;
+    });
+    return cum[best];
+  };
+  const [y0, y1] = [heightAt(BOIS.s0), heightAt(BOIS.s1)];
+  const h = [[0, y0], [9, y0], ...LACETS.map((q) => [at(q.at), q.y] as const), [total - 26, y1], [total, y1]] as const;
+  return pts.map(([x, z], i) => [x, profil(h as readonly (readonly [number, number])[], cum[i]), z] as const);
+})();
+/** Longueur du chemin (m). */
+export const BOIS_LONG = BOIS_AXE.reduce((l, [x, , z], i) => (i ? l + Math.hypot(x - BOIS_AXE[i - 1][0], z - BOIS_AXE[i - 1][2]) : 0), 0);
+/** Abscisse le long du chemin (m) où la terre laisse place à la vieille rue. */
+export const BOIS_TERRE = ((): number => {
+  let l = 0;
+  for (let i = 1; i < BOIS_AXE.length && Math.hypot(BOIS_AXE[i][0] + 364, BOIS_AXE[i][2] + 81) > 3; i++) l += Math.hypot(BOIS_AXE[i][0] - BOIS_AXE[i - 1][0], BOIS_AXE[i][2] - BOIS_AXE[i - 1][2]);
+  return l;
+})();

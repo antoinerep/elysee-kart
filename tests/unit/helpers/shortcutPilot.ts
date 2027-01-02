@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Kart } from '../../../src/physics/Kart';
 import { CHECKPOINT_MAX_STEP_T, FIXED_DT } from '../../../src/physics/tuning';
-import type { TrackData } from '../../../src/core/types';
+import type { Difficulty, TrackData } from '../../../src/core/types';
 
 export interface PilotResult {
   time: number;
@@ -76,7 +76,7 @@ export function smooth(pts: THREE.Vector3[], radius = 3, passes = 2): THREE.Vect
 export function pilot(
   track: TrackData,
   path: THREE.Vector3[],
-  opts: { startSpeed?: number; maxTime?: number; latAcc?: number; onStep?: (k: Kart, time: number) => void } = {},
+  opts: { startSpeed?: number; maxTime?: number; latAcc?: number; difficulty?: Difficulty; onStep?: (k: Kart, time: number) => void } = {},
 ): PilotResult {
   const pts = densify(path, 1);
   const n = pts.length;
@@ -87,7 +87,7 @@ export function pilot(
     const b = pts[Math.min(n - 1, i + 2)];
     head[i] = Math.atan2(b.x - a.x, b.z - a.z);
   }
-  const k = new Kart(track, { difficulty: '150cc' });
+  const k = new Kart(track, { difficulty: opts.difficulty ?? '150cc' });
   const d0 = pts[Math.min(n - 1, 3)].clone().sub(pts[0]);
   const g0 = track.sampleGround(pts[0].x, pts[0].z);
   k.reset(pts[0].clone().setY(g0 ? g0.height : 0), Math.atan2(d0.x, d0.z));

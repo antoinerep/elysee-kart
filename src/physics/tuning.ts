@@ -835,9 +835,10 @@ export const TOLL_BLOCK_OFFSET = -0.5;
  * v50 : nouveau circuit « Saint-Quentin » ; un invité plus ancien ne peut pas le charger.
  * v51 : nouveau circuit « Sainte-Foy-lès-Lyon » ; un invité plus ancien ne peut pas le charger.
  * v52 : nouveau tracé de « Sainte-Foy-lès-Lyon » (terrain de sport, rue droite) ; un invité plus ancien roulerait ailleurs.
+ * v53 : raccourci du bois à « Sainte-Foy-lès-Lyon » ; un invité plus ancien y verrait des karts traverser le décor.
  * À augmenter aussi quand la liste des pilotes change (chaque poste refait le tirage dans sa propre liste).
  */
-export const NET_PROTOCOL_VERSION = 52;
+export const NET_PROTOCOL_VERSION = 53;
 /**
  * Sobriété chez un invité : pendant ce délai (s) après une coupure, un boost annoncé par l'hôte est ignoré (instantané
  * parti avant elle). Un boost lancé par l'invité lui-même (mini-turbo, pad…) n'est pas concerné.
