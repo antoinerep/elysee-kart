@@ -449,6 +449,9 @@ export const STREETS: readonly Street[] = [
   { half: 3.2, pts: [[-426.7, -81.6], [-439.7, -82.5], [-493.2, -77.3]] },
 ];
 
+/** Piscine de la maison du départ, rapprochée de la rue dans son jardin : on la voit depuis la grille. */
+export const PISCINE_DEPART: Box = [4.4, -16.9, 9, 5, 2.5];
+
 /** Piscines. */
 export const POOLS: readonly Box[] = [
   [-356.8, -131.1, 11, 5.8, -1.044],
@@ -465,6 +468,6 @@ export const POOLS: readonly Box[] = [
   [-12.8, -237.2, 3.3, 8.3, 0.672],
   [-222.8, 222.8, 7.7, 4.3, 1.198],
   [83.5, -288.9, 5.1, 10.6, 2.433],
-  [-17.5, -26.2, 11, 5.6, 2.522],
+  PISCINE_DEPART,
   [101.6, -24.9, 4.2, 9.9, 0.760],
 ];

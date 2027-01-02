@@ -168,6 +168,7 @@ export default {
   'vernissage.toucher': 'On ne touche pas… trop tard.',
   'vernissage.sourire': 'J’ai une crampe au sourire !',
   'vernissage.chaises': 'Le dernier range les chaises !',
+  'saintefoy.correcteur': 'Tu veux mon blanc correcteur ?',
   'variant.sardine': 'La sardine a bouché le port',
   'variant.antique': 'Rome antique',
   'variant.fleurs': 'Tapis de fleurs',

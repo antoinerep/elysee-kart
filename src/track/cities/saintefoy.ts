@@ -31,6 +31,7 @@ import { buildDangers } from '../props/saintefoy/dangers';
 import { buildDepart } from '../props/saintefoy/depart';
 import { buildDomaine, GARDEN } from '../props/saintefoy/domaine';
 import { lieu } from '../props/saintefoy/facades';
+import { buildHabitants } from '../props/saintefoy/habitants';
 import { prepareBouches } from '../props/saintefoy/carrefours';
 import { between, BOIS, BOIS_AXE, BOIS_TERRE, CONTROL_POINTS, LANE, lanePath, LENGTH, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/saintefoy/layout';
 import { buildMaisons } from '../props/saintefoy/maisons';
@@ -187,6 +188,8 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   track.decor.add(people.mesh);
   track.addUpdater((_dt, time) => people.update(time));
   buildDangers(town, track, mat);
+  yield;
+  buildHabitants(town, track, mat);
   // vue sur la ville, au nord-est, au-dessus des toits de la grande rue
   const [lx, lz] = real(330, 620);
   track.decor.add(lyonAuLoin(lx, 8, lz, Math.atan2(lx - real(-240, 150)[0], lz - real(-240, 150)[1])));

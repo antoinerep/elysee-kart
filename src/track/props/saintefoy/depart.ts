@@ -105,7 +105,6 @@ export function buildDepart(t: Bourg): void {
   };
   ball(-1.5, 11.6, 0.75, C.leaf);
   ball(1.6, 11.8, 0.6, C.leaf3);
-  ball(-4.2, 11.4, 0.7, C.leaf2);
   ball(7.6, 11.2, 0.8, C.leaf2);
   // platane taillé nu : tronc court, moignons, rameaux en éventail (à droite de la façade)
   const [px, pz] = t.at((s0 - 11 + len) % len, 12.6);

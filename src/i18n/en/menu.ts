@@ -170,6 +170,7 @@ export default {
   'vernissage.toucher': 'Do not touch! …Too late.',
   'vernissage.sourire': 'My smile has cramp!',
   'vernissage.chaises': 'Last one stacks the chairs!',
+  'saintefoy.correcteur': 'Want some of my correction fluid?',
   'variant.sardine': 'The Giant Sardine',
   'variant.antique': 'Ancient Rome',
   'variant.fleurs': 'Flower carpet',

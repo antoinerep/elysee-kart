@@ -170,7 +170,7 @@ describe('Sainte-Foy — la maison du départ', () => {
         if (d > x.far && d < x.far + 2.5) wall.add(x.tag);
         if (d < x.far) bad.add(`${name} ${hit.x.toFixed(0)},${hit.y.toFixed(1)},${hit.z.toFixed(0)} (${x.tag})`);
       }
-    });
+    }, /^saintefoy:balcon:/); // l'habitante du balcon fait partie de la façade
     console.log(`maison du départ : ${rays.length} rayons, ${bad.size} bouchés, ${wall.size} sur la façade`);
     expect(bad.size, [...bad].slice(0, 8).join('\n')).toBeLessThan(rays.length * 0.05);
     expect(wall.size).toBeGreaterThan(rays.length * 0.9);
@@ -290,7 +290,7 @@ describe('Sainte-Foy — décor et budgets', () => {
     expect([...bad].slice(0, 40)).toEqual([]);
   }, 240_000);
 
-  it('budget : 90 maillages, 168 500 triangles, 10,5 Mo ; mode fluide', () => {
+  it('budget : 90 maillages, 170 000 triangles, 10,5 Mo ; mode fluide', () => {
     let [meshes, tris, bytes] = [0, 0, 0];
     const seen = new Set<unknown>();
     track.root.traverse((o) => {
@@ -309,10 +309,31 @@ describe('Sainte-Foy — décor et budgets', () => {
     });
     console.log(`Sainte-Foy : ${meshes} maillages, ${Math.round(tris)} triangles, ${(bytes / 1e6).toFixed(2)} Mo`);
     expect(meshes).toBeLessThan(90);
-    expect(tris).toBeLessThan(168_500);
+    expect(tris).toBeLessThan(170_000);
     expect(bytes / 1e6).toBeLessThanOrEqual(10.5);
     expect(fluidRule('passants:saintefoy')).toBe('everywhere');
     expect(fluidRule('saintefoy:details')).toBe('detail');
+  });
+
+  it('trois habitants (carrefour, piscine, balcon) et une bulle, entièrement hors de la route', () => {
+    track.root.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    for (const nom of ['grandbrun', 'baigneur', 'balcon', 'bulle']) {
+      const o = track.decor.getObjectByName(`saintefoy:${nom}`);
+      expect(o, nom).toBeTruthy();
+      let [sommets, ecart] = [0, Infinity];
+      o!.traverse((m) => {
+        if (!(m instanceof THREE.Mesh)) return;
+        const pos = (m.geometry as THREE.BufferGeometry).getAttribute('position');
+        sommets += pos.count;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+          ecart = Math.min(ecart, toAxis(v.x, v.z));
+        }
+      });
+      expect(sommets, nom).toBeGreaterThan(3);
+      expect(ecart, nom).toBeGreaterThan(W);
+    }
   });
 
   it('dangers : fonctions pures du temps, toujours un passage libre, retirés en Conjugaison', () => {

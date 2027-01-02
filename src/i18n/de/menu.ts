@@ -168,6 +168,7 @@ export default {
   'vernissage.toucher': 'Nicht berühren! … Zu spät.',
   'vernissage.sourire': 'Mein Lächeln hat einen Krampf!',
   'vernissage.chaises': 'Der Letzte stapelt die Stühle!',
+  'saintefoy.correcteur': 'Willst du mein Korrekturweiß?',
   'variant.sardine': 'Die Riesensardine',
   'variant.antique': 'Altes Rom',
   'variant.fleurs': 'Blumenteppich',
