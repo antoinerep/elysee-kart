@@ -8,7 +8,7 @@ import { Face, UP } from '../caventou/kit';
 import type { P2 } from './layout';
 import { toPath, type Bourg } from './bourg';
 import { balcon, C } from './maisons';
-import { lieu, LIGNE, ruban } from './facades';
+import { lieu, LIGNE } from './facades';
 import { STREETS } from './plan';
 
 const shade = (c: number, k: number): number => new THREE.Color(c).multiplyScalar(k).getHex();
@@ -142,20 +142,40 @@ export const extras = plus({
     for (let u = 0.4; u < w; u += 0.9) f.block(u, u + 0.16, H - 0.28, H - 0.1, 0, 0.7, 0x6a4a36);
     f.rect(w * 0.15, w * 0.33, 1.3, 2.6, 0.02, 0xc2b08c, 'rough');
   },
-  solaire: (f, w, d, H) => {
-    for (let i = 0; i < 4; i++) {
-      const [a, b] = [w * 0.3 + i * 1.15, w * 0.3 + i * 1.15 + 1.05];
-      f.mass.poly([f.p(a, H + 0.62, -0.5), f.p(b, H + 0.62, -0.5), f.p(b, H + 0.62 + 2 * 0.42, -2.5), f.p(a, H + 0.62 + 2 * 0.42, -2.5)], 0x26384f, UP);
+  // ---- rue droite
+  /** Atelier : bardage gris à joints debout au-dessus des baies, bande claire muette. */
+  bardage: (f, w, d, H) => {
+    for (const [g, l] of [[f, w], [f.side(w, 1), d], [f.side(0, -1), d]] as const) {
+      g.block(-0.15, l + 0.15, H - 0.1, H + 2.3, -0.3, 0.18, 0xaeb4b9, 'none', true);
+      for (let u = 0.6; u < l; u += 1.1) g.rect(u, u + 0.07, H - 0.1, H + 2.3, 0.2, 0x8d949a);
     }
-    void d;
+    f.rect(1, w * 0.42, H + 0.7, H + 1.7, 0.22, 0xdfe2e4);
   },
-  sarments: (f, w, _d, H) => {
-    for (let i = 0; i < 7; i++) f.shape([[w * 0.06 + i * 0.28, 0], [w * 0.06 + i * 0.28 + 0.1, 0], [w * 0.03 + i * 0.62, H * (0.55 + (i % 3) * 0.15)]], 0.03, 0x6a5846);
-    f.rect(0, w, 0, 0.5, 0.03, 0xc9c0aa, 'rough');
+  arcades: (f, w) => {
+    for (const k of [0, 1, 2]) {
+      const u = w * (0.2 + k * 0.3);
+      for (const [r, z, c] of [[1.2, 0.04, 0xf7f0d8], [0.95, 0.06, 0x5d4a38]] as const)
+        f.shape([[u - r, 0.2], [u + r, 0.2], ...Array.from({ length: 9 }, (_, i) => [u + r * Math.cos((i * Math.PI) / 8), 2.2 + r * 0.8 * Math.sin((i * Math.PI) / 8)] as const)], z, c);
+    }
+    f.block(0, w, 0, 0.35, 0, 1.6, 0xe9dcb4, 'rough', true);
   },
-  descente: (f, w, _d, H) => {
-    f.block(0.15, 0.28, 0, H, 0, 0.12, 0x9a9488);
-    for (const k of [1, 2]) f.rect(0, w, 0.25 + k * 3 - 0.12, 0.25 + k * 3 + 0.06, 0.03, 0xc3a06a);
+  veranda: (f, w) => {
+    f.block(0, w * 0.45, 0, 2.3, 0, 2.2, 0x9fb9c4, 'none', true);
+    for (let k = 0; k <= 4; k++) f.rect((w * 0.45 * k) / 4, (w * 0.45 * k) / 4 + 0.08, 0, 2.3, 2.22, 0x3c464c);
+    f.mass.poly([f.p(-0.1, 2.3, 2.3), f.p(w * 0.46, 2.3, 2.3), f.p(w * 0.46, 3, 0), f.p(-0.1, 3, 0)], 0x7f9aa6, UP);
+  },
+  /** Grande grille noire du rez-de-chaussée, et la même sur le flanc qu'on voit en arrivant. */
+  grilleNoire: (f, w, d) => {
+    for (const [g, u] of [[f, w * 0.55], [f.side(w, 1), d * 0.35]] as const) {
+      g.rect(u - 1.3, u + 1.3, 0.75, 2.5, 0.04, 0xd9dbd8);
+      g.rect(u - 1.15, u + 1.15, 0.9, 2.35, 0.06, C.glass);
+      for (let k = 0; k < 9; k++) g.rect(u - 1.2 + k * 0.29, u - 1.14 + k * 0.29, 0.8, 2.45, 0.12, 0x1d1f22);
+      for (const y of [0.85, 1.6, 2.38]) g.rect(u - 1.25, u + 1.25, y, y + 0.06, 0.13, 0x1d1f22);
+    }
+  },
+  /** Panneaux solaires sur le pan qu'on voit en arrivant (pignon sur rue). */
+  solaireFlanc: (f, w, _d, H) => {
+    for (const v of [-2.2, -4.4]) f.mass.poly([f.p(0.5, H + 0.72, v), f.p(0.5, H + 0.72, v - 2), f.p(w * 0.42, H + 0.72 + (w * 0.42 - 0.5) * 0.48, v - 2), f.p(w * 0.42, H + 0.72 + (w * 0.42 - 0.5) * 0.48, v)], 0x26384f, UP);
   },
   // ---- devantures de la grande rue
   boulangerie: (f, w) => {
@@ -318,29 +338,6 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
   const V = (m: number, lat: number, h: number): THREE.Vector3 => t.atY(lieu(m), lat, h);
   const mur = (m: number, lat: number, l: number, toward = 0): Face => t.face(t.at(lieu(m), lat), t.at(lieu(m) + l, lat), t.at(lieu(m), toward), t.y(lieu(m)));
 
-  // ---- épingle : glissière en arc au-dessus du ravin
-  t.mass.keep(() => {
-    ruban(t, -1, lieu(600), lieu(640), LIGNE, LIGNE + 0.08, 0.42, 0.74, 0xb8bcc0, 'none', false, 4);
-    ruban(t, -1, lieu(600), lieu(640), LIGNE - 0.02, LIGNE, 0.55, 0.6, 0x8d9398, 'none', false, 4);
-    for (let s = lieu(600); s < lieu(640); s += 3.6) t.mass.tube(t.atY(s, -LIGNE - 0.15, -0.5), t.atY(s, -LIGNE - 0.15, 0.72), 0.06, 0x8d9398, 4);
-  });
-  for (let m = 602; m < 640; m += 5) {
-    const p = V(m, -9.5 - (m % 3), 0);
-    t.bush(p.x, t.ground(p.x, p.z) + 0.2, p.z, 1, 0.75, 0.9, m % 2 ? 0x7f8468 : 0x8f8a80);
-  }
-  // bande d'herbe au pied du mur de galets
-  for (let m = 690; m < 740; m += 5) t.mass.poly(([[m, 6.2, 0.2], [m + 5, 6.2, 0.2], [m + 5, 7.08, 0.42], [m, 7.08, 0.42]] as const).map(([q, l, h]) => t.atY(lieu(q), -l, h)), m % 10 ? 0x86a24e : 0x7d9848, UP);
-  // vestige de portail : grand pilier mouluré
-  {
-    const f = mur(651.3, -LIGNE - 0.1, 2);
-    t.mass.keep(() => {
-      f.block(0, 1.05, 0, 3.1, -1, 0, 0x8d8474, 'rubble');
-      f.block(-0.12, 1.17, 0, 0.5, -1.1, 0.1, 0x7d7466, 'rough');
-      f.block(-0.14, 1.19, 3.1, 3.35, -1.14, 0.14, 0xa0967f);
-      f.block(-0.03, 1.08, 3.35, 3.65, -1.03, 0.03, 0x8d8474);
-    });
-    for (const u of [1.35, 1.8]) f.block(u, u + 0.35, 1, 1.4, -0.3, 0, 0x23282c);
-  }
   yield;
 
   // ---- place à l'horloge ronde : dallage, bac de briquettes fleuri, mât à deux crosses, arceaux
@@ -452,13 +449,6 @@ export function* buildAnnexes(t: Bourg): Steps<void> {
       f.shape([[-0.8, -0.7], [0.8, -0.7], [0, 0.8]], 0.17, 0x2f5fae);
       f.shape([[-0.4, -0.5], [0.8, -0.7], [0.2, 0.35]], 0.18, 0xcf3a30);
     });
-  }
-  // panneau bleu sans texte sur le mur, avant la place
-  {
-    const f = mur(861, -LIGNE, 4);
-    f.rect(0.5, 3.7, 0.9, 2.6, 0.05, 0x2f5fae);
-    f.rect(0.8, 3.4, 1.9, 2.3, 0.06, 0xf4f3ee);
-    f.rect(0.8, 2.6, 1.2, 1.55, 0.06, 0xf2c53d);
   }
   // ---- dernier carrefour : haut pilier de pierre du chemin de gravier, bornes rouges, boîtes aux lettres
   {

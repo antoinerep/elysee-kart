@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import { Face, UP, type Skin } from '../caventou/kit';
-import { real, type P2 } from './layout';
+import { WALL_HALF_WIDTH, real, type P2 } from './layout';
 import { corners, inside, type Bourg } from './bourg';
 import { lieu } from './facades';
 import { PLOTS, STREETS, type Box } from './plan';
@@ -257,22 +257,22 @@ const KNOWN: readonly (readonly [number, number, Partial<Look>])[] = [
   [-85, -74, { wall: 0xf6f3ea, tile: C.tile3, floors: 2, shutter: 0x4d5960, roof: 'gable' }],
   [-298, -176, { wall: 0xd5c7a8, tile: C.tile3, floors: 2, shutter: 0xc2463a, roof: 'gable' }],
   [-250, -170, { wall: 0xdcc59a, tile: C.tile2, floors: 2, shutter: 0xb5382c, roof: 'hip' }],
-  [-322, -37, { wall: 0xd9c5a0, tile: C.tile3, floors: 2, shutter: 0x8a5a3a, roof: 'gable' }],
-  [-60, 60, { wall: 0xa9644e, tile: 0xb9a68a, floors: 2, shutter: null, roof: 'flat' }],
+  [-269, 42, { wall: 0xdcc79f, tile: C.tile, floors: 1, shutter: 0x8a5a3a, roof: 'gable' }], // maison basse au nord de la cour
+  [-34, 13, { wall: 0xe9dcc0, tile: C.tile, floors: 1, shutter: 0xf1efe8, roof: 'hip' }], // derrière la haie de laurier
   [36, 77, { wall: 0xf1dcae, tile: C.tile, floors: 2, shutter: 0xf1efe8, roof: 'hip' }],
 ];
 
 /** Abscisse d'un tronçon relevé des deux côtés. */
-const releve = (s: number): boolean => s < lieu(338) || (s > lieu(640) && s < lieu(985)) || (s > lieu(1200) && s < lieu(1250)) || s > lieu(1284);
+const releve = (s: number): boolean => s < lieu(338) || (s > lieu(610) && s < lieu(985)) || (s > lieu(1200) && s < lieu(1250)) || s > lieu(1284);
 
 export function* buildMaisons(t: Bourg): Steps<void> {
   const near: { x: number; z: number; look: Look }[] = [];
-  const [v0, v1] = [t.sr(-262, 131), t.sr(-84, 251)];
   const [g0, g1] = [t.sr(-163, 200), t.sr(-80, 253)];
   for (const [n, [levels, light, ...parts]] of PLOTS.entries()) {
     const [x, z] = parts[0];
     const d = t.toTrack(x, z);
-    if (d > 150) continue; // noyée dans la brume
+    if (d > 122) continue; // noyée dans la brume
+    if (parts.some((b) => corners(b).some((p) => t.toTrack(...p) < WALL_HALF_WIDTH + 0.7))) continue;
     // tronçons relevés façade par façade : ces maisons-là sont déjà debout
     if (d < 23 && releve(t.s([x, z]))) continue;
     if (t.releve.some((r) => parts.some((b) => [...corners(b), [b[0], b[1]] as P2].some((p) => inside(p[0], p[1], r)) || r.some((p) => inside(p[0], p[1], corners(b)))))) continue;
@@ -294,7 +294,7 @@ export function* buildMaisons(t: Bourg): Steps<void> {
     }
     const s = t.s([x, z]);
     const area = parts.reduce((a, b) => a + b[2] * b[3], 0);
-    const old = d < 34 && s > v0 && s < v1;
+    const old = d < 34 && s > g0 && s < g1;
     const block = levels >= 3 || area > 620;
     const closest = near.filter((o) => Math.hypot(o.x - x, o.z - z) < 48);
     const pick = <V>(list: readonly V[], same: (l: Look) => V): V => {

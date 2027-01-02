@@ -4,15 +4,22 @@
  */
 import * as THREE from 'three';
 import { Face, UP, type Skin } from '../caventou/kit';
-import type { P2 } from './layout';
+import { sAt, turn, type P2 } from './layout';
 import { toPath, type Bourg } from './bourg';
 import { balcon, C, cheminee, pignons, toit } from './maisons';
 import { STREETS } from './plan';
 
-/** Mètre du relevé → abscisse du circuit (m). Les détours inventés tombent entre 340 et 616. */
-const LIEUX: readonly (readonly [number, number])[] = [
-  [0, -2], [14, 13], [336, 366], [350, 381], [616, 794], [868, 1070], [896, 1100], [910, 1116], [924, 1125], [980, 1178], [1036, 1233], [1064, 1257], [1176, 1390], [1288, 1508], [1302, 1515], [1437, 1660],
-];
+/**
+ * Mètre du relevé → abscisse du circuit (m). Trois relevés bout à bout : 0-350, la rue du départ ; 610-790, la rue droite
+ * (traversée du domaine et du terrain non relevée, posée dans son propre repère) ; 881 et au-delà, la grande rue et le retour.
+ */
+const LIEUX: readonly (readonly [number, number])[] = (() => {
+  const [droite, rue] = [sAt(turn('ecole')) - 5, sAt(turn('primeur')) - 1114.5];
+  return [
+    [0, -2], [14, 13], [336, 366], [350, 381], [610, droite + 15.1], [790, droite + 213.1], [881, 1083.9 + rue], [896, 1100 + rue], [910, 1116 + rue], [924, 1125 + rue], [980, 1178 + rue],
+    [1036, 1233 + rue], [1064, 1257 + rue], [1176, 1390 + rue], [1288, 1508 + rue], [1302, 1515 + rue], [1437, 1660 + rue],
+  ];
+})();
 export function lieu(m: number): number {
   let i = 0;
   while (i < LIEUX.length - 2 && m > LIEUX[i + 1][0]) i++;
@@ -185,8 +192,8 @@ export function mur(t: Bourg, q: Mur, o: Pose): void {
       else if (q.haut === 'panneaux') ruban(t, c, a, b, L + 0.08, L + 0.14, h + 0.04, top, hc);
       else if (q.haut === 'grillage') for (let y = h + 0.1; y < top + 0.02; y += 0.2) ruban(t, c, a, b, L + 0.16, L + 0.17, y - 0.022, y, hc, 'none', false);
       else if (q.haut === 'brande') ruban(t, c, a, b, L + 0.16, L + 0.2, h, top, hc, 'rough');
-      const gap = { lisses: 2.6, lisse: 2.6, panneaux: 2.3, grillage: 2.6, brande: 3, barreaux: 0.2, lames: 0.24, piquets: 0.17 }[q.haut];
-      const wide = { lisses: 0.06, lisse: 0.06, panneaux: 0.07, grillage: 0.06, brande: 0.07, barreaux: 0.045, lames: 0.17, piquets: 0.1 }[q.haut];
+      const gap = { lisses: 2.6, lisse: 2.6, panneaux: 2.3, grillage: 2.6, brande: 3, barreaux: 0.28, lames: 0.3, piquets: 0.26 }[q.haut];
+      const wide = { lisses: 0.06, lisse: 0.06, panneaux: 0.07, grillage: 0.06, brande: 0.07, barreaux: 0.06, lames: 0.22, piquets: 0.15 }[q.haut];
       if (q.haut === 'barreaux' || q.haut === 'lames' || q.haut === 'piquets') for (const y of [h + 0.12, top - 0.14]) ruban(t, c, a, b, L + 0.13, L + 0.17, y - 0.05, y, hc, 'none', false);
       const n = Math.max(1, Math.round((b - a) / gap));
       const post = q.haut === 'panneaux' || q.haut === 'brande' ? shade(hc, 0.72) : hc;

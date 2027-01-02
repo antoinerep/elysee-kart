@@ -1,14 +1,14 @@
 /**
- * Sainte-Foy-lès-Lyon : clôtures propriété par propriété (murets, haies, grilles, galets à couvertine de tuiles, talus de
- * lierre…), rues voisines prolongées derrière leurs barrières, poteaux et fils, passages piétons, bitume rapiécé, bois.
+ * Sainte-Foy-lès-Lyon : clôtures propriété par propriété (murets, haies, grilles, buis, boudins de mousse du terrain…),
+ * rues voisines prolongées derrière leurs barrières, poteaux et fils, passages piétons, bitume rapiécé, arbres et bois.
  */
 import * as THREE from 'three';
 import type { Steps } from '../../../core/steps';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Face, UP, type Mass, type Skin } from '../caventou/kit';
 import { HOUSE_AT } from './depart';
-import { CARS } from './domaine';
-import { LANE, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, type P2 } from './layout';
+import { CARS, GARDEN } from './domaine';
+import { LANE, plan, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH, type P2 } from './layout';
 import { inside, toPath, type Bourg } from './bourg';
 import { C } from './maisons';
 import { lieu, maison, mur, panneau, plante, portail as portailReleve, pose, poteaux, surLigne, type Pose } from './facades';
@@ -16,7 +16,7 @@ import { POOLS, STREETS } from './plan';
 import { MAISONS, MURS, PANNEAUX, PLANTES, PORTAILS, POTEAUX } from './releve';
 
 export type Style =
-  | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'galets' | 'lierre' | 'ocre' | 'bache' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'butee' | 'potelets' | 'soutien' | 'beton' | 'bord' | 'barriere' | 'rien';
+  | 'vert' | 'haie' | 'rouille' | 'pierre' | 'gris' | 'ocre' | 'blanc' | 'palissade' | 'rondins' | 'buis' | 'prairie' | 'muret' | 'mousse' | 'laurier' | 'butee' | 'potelets' | 'beton' | 'bord' | 'barriere' | 'rien';
 
 const dark = (c: number, k: number): number => new THREE.Color(c).multiplyScalar(k).getHex();
 const HEDGE = [0x4c7437, 0x5b803d, 0x436a35, 0x6c8a45, 0x7d7a43];
@@ -62,37 +62,22 @@ export function pan(f: Face, l: number, style: Style, k: number, seed: number): 
       slab(f, e, 0, 1.75, -0.3, 0, k % 2 ? 0xa8a59c : 0x9d9a91, 'rough');
       if (rough > 0.45) slab(f, e, 1.05 + rough * 0.4, 2, -0.5, 0.1, C.ivy, 'rough');
       break;
-    case 'galets':
-      slab(f, e, 0, 2.25, -0.35, 0, k % 5 === 3 ? 0xe2d3b6 : 0xd9bf98, k % 5 === 3 ? 'rough' : 'rubble');
-      tiles(2.22);
-      f.mass.poly([f.p(0, 0.02, 0.05), f.p(e, 0.02, 0.05), f.p(e, 0.34, 0.01), f.p(0, 0.34, 0.01)], 0x7f9a4a, f.n, 'rough');
-      break;
     case 'ocre':
       slab(f, e, 0, 2, -0.35, 0, 0xd2a868, 'rough');
       tiles(1.97, C.tile2);
       if (rough > 0.72) slab(f, e, 1.2, 2.2, -0.3, 0.12, C.ivy, 'rough');
       break;
-    case 'lierre': {
-      // talus : trois pans en relief
-      const g = (i: number): number => 2.5 + 0.35 * Math.sin(i * 12.9);
-      const [h0, h1] = [g(k), g(k + 1)];
-      const c = [0x3f6b35, 0x4b7a3a, 0x365d2f][k % 3];
-      // joue visible côté bas de la rue, où le pan voisin est plus bas
-      for (const [u, h] of [[0, h0], [e, h1]] as const) f.mass.poly([f.p(u, 0, 0.1), f.p(u, h * 0.5, -0.45), f.p(u, h, -1.65), f.p(u, 0, -1.65)], c, u ? f.t : f.t.clone().negate(), 'rough');
-      f.mass.poly([f.p(0, 0, 0.1), f.p(e, 0, 0.1), f.p(e, h1 * 0.5, -0.45), f.p(0, h0 * 0.5, -0.45)], c, f.n, 'rough');
-      f.mass.poly([f.p(0, h0 * 0.5, -0.45), f.p(e, h1 * 0.5, -0.45), f.p(e, h1, -1.65), f.p(0, h0, -1.65)], dark(c, 1.15), f.n.clone().add(UP), 'rough');
-      f.mass.poly([f.p(0, h0, -1.65), f.p(e, h1, -1.65), f.p(e, h1 - 0.5, -4), f.p(0, h0 - 0.5, -4)], 0x7a6a45, UP, 'rough');
+    case 'muret':
+      slab(f, e, 0, 0.72, -0.35, 0, k % 2 ? 0xc9b894 : 0xbfae8a, 'rubble');
+      slab(f, e, 0.72, 0.84, -0.4, 0.05, 0xdcd2ba);
       break;
-    }
-    case 'soutien':
-      slab(f, e, 0, 2.5, -0.5, 0, k % 2 ? 0x9a958a : 0x8d897f, 'rough');
-      slab(f, e, 1.7 - rough * 0.9, 2.75, -0.9, 0.14, k % 2 ? C.ivy : 0x4b7a3a, 'rough');
-      if (k % 3 === 0) f.shape([[0.3, 0.1], [1, 0.1], [1.2, 1.9], [0.2, 2]], 0.08, 0x54803e, 'rough');
+    case 'mousse':
+      // boudins de protection : rien n'arrête le regard
+      slab(f, e, 0, 0.62, -0.35, 0, k % 2 ? 0xf1f1ec : 0x6fb23a);
       break;
-    case 'bache':
-      f.rect(0, e, 0.05, 1.5 - rough * 0.15, 0, 0x1f6a48, 'rough');
-      new Face(f.mass, f.p(0, 0, -0.03), f.t, f.n.clone().negate()).rect(0, e, 0.05, 1.5 - rough * 0.15, 0, 0x1f6a48);
-      f.block(0, 0.08, 0, 1.65, -0.1, 0.02, 0x7c8084);
+    case 'laurier':
+      slab(f, e, 0, 2.1 + rough * 0.15, -1.3, 0, k % 2 ? 0x3f6a2c : 0x476f30, 'rough');
+      for (const u of [0.25, 0.7]) f.shape([[l * u - 0.5, 0.5 + rough], [l * u + 0.4, 0.4 + rough * 0.8], [l * u + 0.2, 1.1 + rough * 0.7]], 0.05, 0x4f7c36, 'rough');
       break;
     case 'blanc':
       slab(f, e, 0, 1.9, -0.25, 0, 0xefece3, 'rough');
@@ -104,8 +89,8 @@ export function pan(f: Face, l: number, style: Style, k: number, seed: number): 
       new Face(f.mass, f.p(0, 0, -0.08), f.t, f.n.clone().negate()).rect(0, e, 0, 2.05, 0, 0xcfd0ce);
       break;
     case 'rondins':
-      for (const y of [0.38, 0.8]) f.mass.tube(f.p(0, y, -0.1), f.p(e, y, -0.1), 0.085, 0x8a6a48, 5);
-      f.mass.tube(f.p(0, 0, -0.1), f.p(0, 1, -0.1), 0.1, 0x76583b, 5);
+      for (const y of [0.38, 0.8]) f.mass.tube(f.p(0, y, -0.1), f.p(e, y, -0.1), 0.085, 0x8a6a48, 3);
+      f.mass.tube(f.p(0, 0, -0.1), f.p(0, 1, -0.1), 0.1, 0x76583b, 4);
       break;
     case 'prairie':
       f.mass.tube(f.p(0, 0, -0.1), f.p(0, 0.85, -0.1), 0.07, 0x76583b, 4);
@@ -162,6 +147,10 @@ function portail(f: Face, l: number, seed: number): void {
   }
 }
 
+/** Bois du nord-ouest (il descend derrière le parking rose et le pignon nord) et parking rose. */
+export const WOOD: readonly P2[] = [plan(-73, 138), plan(-60, 158), plan(-105, 190), plan(-165, 160), plan(-175, 60), plan(-150, -45), plan(-112, -60), plan(-73, -28)];
+const ROSE: readonly P2[] = [plan(70, 105), plan(-62, 105), plan(-62, 156), plan(20, 172), plan(66, 154)];
+
 /** Longueur visée d'un pan (m). */
 const PAN = 3.7;
 
@@ -206,6 +195,19 @@ export function marque(t: Bourg, s0: number, s1: number, l0: number, l1: number,
 }
 function zebra(t: Bourg, s: number): void {
   for (let l = -4.9; l < 4.9; l += 1.15) marque(t, s, s + 2.6, l, l + 0.58, 0xf0efe9);
+}
+
+/** Vélo peint et sa flèche, au sol (deux roues, cadre, pointe). */
+function velo(t: Bourg, s: number, lat: number): void {
+  const c = 0xe9e8e2;
+  const P = (a: number, b: number): THREE.Vector3 => t.atY(s + a, lat + b, 0.035);
+  for (const a of [-0.62, 0.62]) for (let i = 0; i < 8; i++) {
+    const [p, q] = [i * 0.7854, (i + 1) * 0.7854];
+    t.paint.poly([P(a + 0.45 * Math.cos(p), 0.45 * Math.sin(p)), P(a + 0.45 * Math.cos(q), 0.45 * Math.sin(q)), P(a + 0.33 * Math.cos(q), 0.33 * Math.sin(q)), P(a + 0.33 * Math.cos(p), 0.33 * Math.sin(p))], c, UP, 'rough');
+  }
+  marque(t, s - 0.6, s + 0.6, lat - 0.06, lat + 0.06, c, 0.035);
+  marque(t, s + 2, s + 4, lat - 0.15, lat + 0.15, c, 0.035);
+  t.paint.poly([P(4, -0.5), P(4, 0.5), P(5.2, 0)], c, UP, 'rough');
 }
 
 /** Retire les murs bas du constructeur de piste : les clôtures les remplacent. */
@@ -286,12 +288,14 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
   const len = t.spline.length;
   const S = (e: number, n: number): number => t.sr(e, n);
   const coin = S(-264, -199);
-  const grille = S(-339, -139);
-  const bois = S(-380, -47);
-  const bas = S(-388, 50);
-  const galets = S(-335, 71);
-  const village = S(-250, 139);
-  const carrefour = S(-160, 202);
+  const jardins = t.s(plan(68, 117));
+  const nord = t.s(plan(-64, 117));
+  const chevet = t.s(plan(-64, -46));
+  const stade = t.s(plan(2, -58));
+  const touche = t.s(plan(83, -213));
+  const ecole = S(-6, 59);
+  const [entre, sort] = [t.s(plan(23.1, -98.4)), t.s(plan(70.5, -189))];
+  const carrefour = S(-162.3, 200.5);
   const chantier = S(-84, 250.5);
   const entree = S(-37, 280);
   const ruelle = S(50, 155);
@@ -310,24 +314,30 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
     // coin : mur gris moussu, portail noir ; allée du domaine dans l'herbe
     { side: -1, from: coin - 8, to: coin + 26, styles: ['gris'], lot: 40, gates: true },
     { side: 1, from: coin - 12, to: coin + 26, styles: ['haie', 'vert'], lot: 20, gates: true },
-    { side: -1, from: coin + 26, to: grille + 2, styles: ['prairie'] },
-    { side: 1, from: coin + 26, to: grille + 2, styles: ['prairie'] },
-    // jardins : buis taillés ; bois : rondins
-    { side: -1, from: grille + 2, to: bois - 14, styles: ['buis'] },
-    { side: 1, from: grille + 2, to: bois - 14, styles: ['buis'] },
-    { side: -1, from: bois - 14, to: bas - 34, styles: ['rondins'] },
-    { side: 1, from: bois - 14, to: bas - 22, styles: ['rondins'] },
-    { side: -1, from: bas - 34, to: bas + 26, styles: ['soutien'] },
-    { side: 1, from: bas - 22, to: bas + 30, styles: ['soutien'] },
-    // rue de galets
-    { side: -1, from: bas + 26, to: galets + 26, styles: ['bache'] },
-    { side: -1, from: galets + 26, to: village - 20, styles: ['galets'] },
-    { side: 1, from: bas + 30, to: galets + 70, styles: ['lierre'] },
-    { side: 1, from: galets + 70, to: village - 8, styles: ['galets', 'lierre'], lot: 34 },
-    { side: -1, from: village - 20, to: carrefour - 30, styles: ['galets', 'ocre', 'blanc'], lot: 26, gates: true },
-    { side: 1, from: village - 8, to: carrefour - 8, styles: ['ocre', 'galets', 'ocre'], lot: 30, gates: true },
+    { side: -1, from: coin + 26, to: jardins - 10, styles: ['prairie'] },
+    { side: 1, from: coin + 26, to: jardins - 10, styles: ['prairie'] },
+    // parking rose à gauche, muret des jardins à droite ; puis le bois et le pignon nord
+    { side: -1, from: jardins - 10, to: nord - 24, styles: ['bord'] },
+    { side: 1, from: jardins - 10, to: nord - 16, styles: ['muret'] },
+    { side: -1, from: nord - 24, to: chevet - 26, styles: ['rondins'] },
+    { side: 1, from: nord - 16, to: nord + 62, styles: ['buis'] },
+    { side: 1, from: nord + 62, to: stade + 6, styles: ['bord'] },
+    { side: -1, from: chevet - 26, to: stade - 8, styles: ['pierre', 'haie'], lot: 26 },
+    { side: -1, from: stade - 8, to: entre - 3, styles: ['ocre'] },
+    { side: 1, from: stade + 6, to: entre - 3, styles: ['ocre'] },
+    // terrain de sport, puis allée de l'école
+    { side: -1, from: entre - 3, to: sort + 4, styles: ['mousse'] },
+    { side: 1, from: entre - 3, to: sort + 4, styles: ['mousse'] },
+    { side: -1, from: sort + 4, to: touche + 6, styles: ['buis'] },
+    { side: -1, from: touche + 6, to: ecole - 15, styles: ['bord'] },
+    { side: -1, from: ecole - 15, to: ecole + 11, styles: ['bord'] },
+    { side: 1, from: sort + 4, to: ecole - 12, styles: ['laurier'] },
+    { side: 1, from: ecole - 12, to: ecole + 12, styles: ['pierre'] },
+    // rue droite : ce que le relevé ne couvre pas
+    { side: -1, from: ecole + 11, to: carrefour - 10, styles: ['blanc', 'haie', 'pierre'], lot: 20 },
+    { side: 1, from: ecole + 12, to: carrefour - 8, styles: ['bord'] },
     // grande rue
-    { side: -1, from: carrefour - 30, to: carrefour + 46, styles: ['potelets'] },
+    { side: -1, from: carrefour - 10, to: carrefour + 46, styles: ['potelets'] },
     { side: 1, from: carrefour - 8, to: chantier + 4, styles: ['potelets'] },
     { side: -1, from: carrefour + 46, to: entree - 22, styles: ['blanc', 'haie', 'blanc'], lot: 24 },
     { side: 1, from: chantier + 4, to: entree - 14, styles: ['potelets'] },
@@ -385,9 +395,8 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
   }
 
   // ---- rues voisines : chaussée, trottoirs, voitures garées
-  const rose = (pts: readonly P2[]): boolean => pts.every(([x, z]) => x < -380 && z > 60 && z < 200);
   for (const [i, st] of STREETS.entries()) {
-    if (rose(st.pts)) continue;
+    if (st.pts.every(([x, z]) => t.toTrack(x, z) > 130)) continue; // noyée dans la brume
     const pale = st.half < 3;
     if (!pale && st.pts.some(([x, z]) => t.toTrack(x, z) < 45)) t.band(st.pts, -st.half - 1.5, st.half + 1.5, 0.06, 0xaaa396);
     t.band(st.pts, -st.half, st.half, 0.1, pale ? 0xa9a294 : 0x686a6e);
@@ -412,16 +421,22 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
     marque(t, s, s + 4 + t.rand() * 9, l, l + 1 + t.rand() * 1.6, [0x4f5257, 0x75777a, 0x595c61][Math.floor(t.rand() * 3)], 0.022);
   }
   for (let s = fonds + 22; s < len - 14; s += 24) marque(t, s, s + 6, -3 + t.rand() * 4, 2.4, 0x56595e, 0.022);
-  for (const s of [fonds - 10, fonds + 9, carrefour - 14, carrefour + 30, chantier + 12, lieu(872) - 1.3, lieu(1315.4), lieu(1394.5)]) zebra(t, s);
+  for (const s of [fonds - 10, fonds + 9, carrefour - 20, carrefour + 30, chantier + 12, lieu(612) - 3, lieu(1315.4), lieu(1394.5)]) zebra(t, s);
   // livraisons : zigzag jaune
   for (let k = 0; k < 9; k++) marque(t, lieu(938) + k * 1.1, lieu(938) + k * 1.1 + 0.16, 3.9, 5.3, 0xe8b93a);
   for (const l of [3.9, 5.2]) marque(t, lieu(938), lieu(938) + 9, l, l + 0.12, 0xe8b93a);
   for (let s = carrefour + 36; s < entree - 24; s += 6) if (Math.abs(s - chantier - 13) > 4) marque(t, s, s + 2.8, -0.08, 0.08, 0xf0efe9);
-  for (let s = village; s < carrefour - 18; s += 5) marque(t, s, s + 2.2, 3.4, 3.55, 0xf0efe9);
+  // rue droite : liseré vert et zigzag jaune devant l'école, bandes cyclables, damier du ralentisseur
+  for (let s = lieu(612); s < lieu(658); s += 2.6) marque(t, s, s + 1.5, -5.5, -5.3, 0x3fc07a);
+  for (let k = 0; k < 10; k++) for (const [a, b] of [[3.7, 4.5], [4.5, 5.3]] as const) marque(t, lieu(622) + k * 1.6 + (a < 4 ? 0 : 0.8), lieu(622) + k * 1.6 + (a < 4 ? 0.2 : 1), a, b, 0xe8b93a);
+  for (const l of [3.6, 5.3]) marque(t, lieu(622), lieu(622) + 16, l, l + 0.13, 0xe8b93a);
+  for (let s = lieu(664); s < lieu(784); s += 5) marque(t, s, s + 2.2, 3.55, 3.7, 0xf0efe9);
+  for (const m of [668, 724, 762]) velo(t, lieu(m), -4);
+  for (const q of [lieu(710) - 5, lieu(710) + 3]) for (let i = 0; i < 2; i++) for (let k = 0; k < 5; k++) marque(t, q + i, q + i + 1, -5 + k * 2 + i, -4 + k * 2 + i, 0xf3f2ec);
   yield;
 
   // ---- lampadaires
-  for (const [s, side] of [[coin + 44, 1], [grille - 6, -1], [carrefour + 58, -1], [chantier + 34, -1], [entree + 40, -1], [ruelle - 20, 1]] as const) {
+  for (const [s, side] of [[coin + 44, 1], [jardins - 12, -1], [carrefour + 58, -1], [chantier + 34, -1], [entree + 40, -1], [ruelle - 20, 1]] as const) {
     const [x, z] = t.at(s, side * 8.2);
     if (t.free(x, z, 0.8)) t.lamps.push({ x, z, yaw: t.yaw(s) + (side > 0 ? -Math.PI / 2 : Math.PI / 2) });
   }
@@ -438,10 +453,10 @@ export function* buildRues(t: Bourg, o: Pose): Steps<void> {
 
 /** Arbres : bois serré à l'ouest, jardins des maisons, alignements. Zones au plan réel. */
 export function* buildArbres(t: Bourg): Steps<void> {
-  const wood = [real(-326, -14), real(-372, -62), real(-455, -75), real(-468, 0), real(-430, 30), real(-404, 52), real(-345, 52), real(-300, 86), real(-262, 118), real(-246, 92), real(-292, 34)];
+  const wood = WOOD;
   let n = 0;
-  for (let i = 0; i < 2600 && t.bare.length < 215; i++) {
-    const [x, z] = [-520 + t.rand() * 260, -135 + t.rand() * 220];
+  for (let i = 0; i < 3200 && t.bare.length < 150; i++) {
+    const [x, z] = [-540 + t.rand() * 270, -150 + t.rand() * 250];
     if (!inside(x, z, wood)) continue;
     const near = t.toTrack(x, z) < 26;
     if (!t.free(x, z, 1.2) || t.bare.some((o) => Math.hypot(o.x - x, o.z - z) < (near ? 3.4 : 5.2))) continue;
@@ -450,7 +465,7 @@ export function* buildArbres(t: Bourg): Steps<void> {
   }
   // sous-bois : lierre, rochers, troncs couchés
   for (let i = 0; i < 240; i++) {
-    const [x, z] = [-500 + t.rand() * 200, -120 + t.rand() * 190];
+    const [x, z] = [-480 + t.rand() * 190, -80 + t.rand() * 170];
     const d = t.toTrack(x, z);
     if (!inside(x, z, wood) || d > 22 || !t.free(x, z, 1.4)) continue;
     const y = t.ground(x, z);
@@ -462,19 +477,20 @@ export function* buildArbres(t: Bourg): Steps<void> {
   // jardins : feuillus, conifères, arbres en fleurs, arbres nus ; jamais devant la maison du départ
   const len = t.spline.length;
   const house = t.s(HOUSE_AT);
-  const gardens = [real(-372, -68), real(-327, -30), real(-262, -95), real(-325, -138)];
+  const gardens = GARDEN;
+  const pelouse = [plan(-3, -94), plan(74, -94), plan(74, -292), plan(-3, -221)];
   const parking = [real(-45, 262), real(-20, 294), real(78, 187), real(45, 158), real(5, 190)];
   const TINT = [0xffffff, 0xe6f0c8, 0xf3e2b8, 0xffd2dc, 0xd5e6b4];
   let k = 0;
-  for (let i = 0; i < 5200 && t.trees.length < 185; i++) {
+  for (let i = 0; i < 5200 && t.trees.length < 165; i++) {
     const s = t.rand() * len;
     const side = t.rand() < 0.5 ? -1 : 1;
     const lat = 9.4 + t.rand() ** 1.5 * 62;
     const [x, z] = t.at(s, side * lat);
-    if (inside(x, z, wood) || inside(x, z, gardens) || inside(x, z, parking)) continue;
+    if (inside(x, z, wood) || inside(x, z, gardens) || inside(x, z, parking) || inside(x, z, pelouse) || inside(x, z, ROSE)) continue;
     const toStart = (s - house + len * 1.5) % len - len / 2;
     if (side > 0 && toStart > -95 && toStart < 20 && lat < 24) continue;
-    if (lat < 27 && (s < lieu(336) || s > lieu(1288) || (s > lieu(616) && s < lieu(1040)))) continue; // jardins relevés un à un
+    if (lat < 27 && (s < lieu(336) || s > lieu(1288) || (s > lieu(610) && s < lieu(1040)))) continue; // jardins relevés un à un
     if (Math.hypot(x - HOUSE_AT[0], z - HOUSE_AT[1]) < 16) continue;
     if (t.toTrack(x, z) < 9.2 || !t.free(x, z, 1.5)) continue;
     const all = [t.trees, t.bare, t.cypress, t.cedars];

@@ -286,7 +286,7 @@ export const content: Content = {
     },
     saintefoy: {
       city: 'in Sainte-Foy-lès-Lyon',
-      zones: ['in der Startstraße', 'zwischen den Einfamilienhäusern', 'auf der Allee des Anwesens', 'in den Barockgärten', 'rund um den Brunnen', 'in der Waldabfahrt', 'am großen Waldsprung', 'unten im Wald', 'zwischen den Kieselmauern', 'im Anstieg zum Dorf', 'vor den Obstständen', 'auf der Hauptstraße', 'zwischen den Einkaufswagen', 'in der Gasse', 'an der letzten Kreuzung'],
+      zones: ['in der Startstraße', 'zwischen den Einfamilienhäusern', 'auf der Allee des Anwesens', 'am Rand der Barockgärten', 'am Waldrand entlang', 'im gepflasterten Hof', 'auf dem Sportplatz', 'auf der Schulallee', 'in der langen geraden Straße', 'vor den Obstständen', 'auf der Hauptstraße', 'zwischen den Einkaufswagen', 'in der Gasse', 'an der letzten Kreuzung'],
     },
     caventou: {
       city: 'in Lille-Süd',

@@ -1,13 +1,14 @@
 /**
- * Sainte-Foy-lès-Lyon : « Les hauteurs de Sainte-Foy », ≈ 1 660 m, plan réel × 1,1.
+ * Sainte-Foy-lès-Lyon : « Les hauteurs de Sainte-Foy », ≈ 1 860 m, plan réel × 1,1, presque plat.
  *
- * Sens de la course : rue pavillonnaire, allée du domaine, jardins à la française autour du bassin (grand bâtiment en U,
- * chapelle ronde à coupole), bois en forte descente et son grand saut, remontée entre les murs de galets, étals du primeur
- * et grande rue, parking du marché couvert, ruelle entre le magasin et un mur gris, dernier carrefour, rue du départ.
+ * Sens de la course : rue pavillonnaire, allée du domaine, bord ouest des jardins à la française (parking rose à gauche),
+ * tour du grand bâtiment par le nord le long du bois, cour derrière la chapelle à coupole, saut par la brèche du mur sur le
+ * terrain de sport traversé en diagonale, allée de l'école, rue droite (ralentisseur-tremplin, chicane de travaux), étals
+ * du primeur et grande rue, parking du marché couvert, ruelle entre le magasin et un mur gris, dernier carrefour, rue du départ.
  * RACCOURCI : par le passage de chantier, derrière la palissade de la grande rue, droit vers le parking.
  *
- * Plan : © contributeurs OpenStreetMap (ODbL). Chaussée élargie à 11,2 m, façades reculées ; le tour du bassin, les lacets du
- * bois, l'écart du parking et le passage de chantier sont inventés.
+ * Plan : © contributeurs OpenStreetMap (ODbL). Chaussée élargie à 11,2 m, façades reculées ; la traversée du domaine et du
+ * terrain, le bassin, l'écart du parking et le passage de chantier sont inventés.
  */
 import * as THREE from 'three';
 import type { TrackCreateOptions, TrackData } from '../../core/types';
@@ -25,39 +26,43 @@ import { Bourg, inside } from '../props/saintefoy/bourg';
 import { buildCommerces } from '../props/saintefoy/commerces';
 import { buildDangers } from '../props/saintefoy/dangers';
 import { buildDepart } from '../props/saintefoy/depart';
-import { buildDomaine } from '../props/saintefoy/domaine';
-import { between, CONTROL_POINTS, LANE, lanePath, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/saintefoy/layout';
+import { buildDomaine, GARDEN } from '../props/saintefoy/domaine';
+import { lieu } from '../props/saintefoy/facades';
+import { between, CONTROL_POINTS, LANE, lanePath, LENGTH, real, ROAD_HALF_WIDTH, WALL_HALF_WIDTH } from '../props/saintefoy/layout';
 import { buildMaisons } from '../props/saintefoy/maisons';
 import { arbreNu, cedre, cypres, feuillu, lyonAuLoin } from '../props/saintefoy/plantes';
-import { buildArbres, buildReleve, buildRues, poseReleve, repeint, retireMurs } from '../props/saintefoy/rues';
+import { buildArbres, buildReleve, buildRues, poseReleve, repeint, retireMurs, WOOD } from '../props/saintefoy/rues';
+import { buildStade } from '../props/saintefoy/stade';
 import { smallCar } from '../props/saintquentin/voiture';
 
 export const meta = cityMeta('saintefoy');
 
-/** Grand saut du bois dans la descente, plateau de camion de la grande montée, rampe du parking. */
+/** Plateau de la rue pavillonnaire, saut de la brèche vers le terrain de sport, ralentisseur de la rue droite (toute la largeur), rampe du retour. */
 export const RAMPS = [
   { t: between('rue', 'coin', 0.3), lateral: -1.8, halfWidth: 2.3, length: 5.5, height: 1.05, launchUp: 5.5 },
-  { t: between('bois2', 'bois3', 0.3), lateral: 0, halfWidth: 3.2, length: 6.5, height: 1.5, launchUp: 6.5 },
-  { t: between('village', 'carrefour', 0.3), lateral: 1.8, halfWidth: 2.3, length: 5.5, height: 1, launchUp: 5.5 },
+  { t: between('stade', 'touche', 0.19), lateral: 0, halfWidth: 3.4, length: 7, height: 1.5, launchUp: 6.5 },
+  { t: lieu(710) / LENGTH, lateral: 0, halfWidth: 5, length: 4.6, height: 0.5, launchUp: 3.6 },
   { t: between('angle', 'fonds', 0.45), lateral: -1.8, halfWidth: 2.3, length: 5.5, height: 1, launchUp: 5.5 },
 ];
 export const PADS: { t: number; lateral: number }[] = [
   { t: between('depart', 'rue', 0.3), lateral: 0 },
   { t: between('rue', 'coin', 0.72), lateral: 1.8 },
-  { t: between('terrasse', 'bois1', 0.3), lateral: 0 },
-  { t: between('galets', 'lierre', 0.2), lateral: 0 },
-  { t: between('lierre', 'village', 0.65), lateral: -1.8 },
-  { t: between('village', 'carrefour', 0.55), lateral: -1.8 },
+  { t: between('hangar', 'nord', 0.55), lateral: 0 },
+  { t: between('nord', 'chevet', 0.3), lateral: -1.8 },
+  { t: between('stade', 'touche', 0.58), lateral: 1.8 },
+  { t: lieu(646) / LENGTH, lateral: -1.8 },
+  { t: lieu(728) / LENGTH, lateral: 1.8 },
   { t: between('magasin', 'angle', 0.3), lateral: 0 },
   { t: between('fonds', 'depart', 0.25), lateral: 1.8 },
 ];
 export const ITEM_ROWS = [
   { t: between('depart', 'rue', 0.75), count: 4 },
   { t: between('rue', 'coin', 0.55), count: 4 },
-  { t: between('grille', 'bassin', 0.45), count: 4 },
-  { t: between('bois3', 'bois4', 0.45), count: 4 },
-  { t: between('lierre', 'village', 0.25), count: 4 },
-  { t: between('village', 'carrefour', 0.8), count: 4 },
+  { t: between('hangar', 'nord', 0.3), count: 4 },
+  { t: between('nord', 'chevet', 0.6), count: 4 },
+  { t: between('stade', 'touche', 0.72), count: 5 },
+  { t: lieu(631) / LENGTH, count: 4 },
+  { t: lieu(757) / LENGTH, count: 4 },
   { t: between('entree', 'parking', 0.45), count: 5 },
   { t: between('magasin', 'angle', 0.6), count: 4 },
   { t: between('fonds', 'depart', 0.55), count: 4 },
@@ -67,9 +72,6 @@ export const LANE_SPEED = 0.96;
 
 /** Surface (m²) sous laquelle un triangle de maçonnerie est un détail, dessiné de près seulement. */
 const DETAIL_AREA = 1.5;
-
-const GARDENS = [real(-374, -70), real(-327, -28), real(-262, -95), real(-325, -140)];
-const WOOD = [real(-345, -66), real(-322, -12), real(-286, 34), real(-246, 92), real(-262, 128), real(-345, 60), real(-404, 62), real(-470, 30), real(-474, -60), real(-400, -90)];
 
 export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   const track = buildTrack({
@@ -81,7 +83,7 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
     embankmentWidth: 0.52,
     groundY: -40,
     groundSize: 1800,
-    samples: 860,
+    samples: 800,
     ramps: RAMPS.map((r) => ({ ...r })),
     boostPads: PADS.map((p) => ({ length: 8, halfWidth: 2, ...p })),
     itemBoxRows: ITEM_ROWS.map((r) => ({ ...r })),
@@ -106,10 +108,12 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   repeint(track, [
     [0, 0x65686d, 0xa9a294],
     [at('coin', 'hangar', 0.3), 0xa9a294, 0x8a9b5d],
-    [at('hangar', 'grille', 0.6), 0xd6c9aa, 0xb9b58a],
-    [at('terrasse', 'bois1', 0.35), 0x9c8360, 0x8a7350],
-    [at('bois4', 'galets', 0.1), 0x6b6d70, 0x9c9686],
-    [at('village', 'carrefour', 0.5), 0x606368, 0xb2ab9d],
+    [at('hangar', 'nord', -0.1), 0xc99a8c, 0xcdb79a],
+    [at('nord', 'chevet', 0), 0xa79f92, 0x8a8f62],
+    [at('nord', 'chevet', 0.72), 0x8f9093, 0x9b9a94],
+    [at('stade', 'touche', 0.235), 0x46a548, 0x3f9a43],
+    [at('stade', 'touche', 0.845), 0x6b6d70, 0xa9a294],
+    [at('ecole', 'carrefour', 0), 0x66696d, 0xaca69a],
     [at('chantier', 'entree', 0.9), 0x75767a, 0x8d8e8e],
     [at('magasin', 'angle', 0), 0x7d7c79, 0x92938c],
     [at('magasin', 'angle', 0.85), 0x65686d, 0xa9a294],
@@ -122,9 +126,10 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
     if (d > 150) return n > 0 ? 0x83a05f : 0x7d9a5b;
     return n > 0.6 ? 0x85a258 : n < -0.8 ? 0x7a9852 : 0x7f9c54;
   });
-  town.drape(GARDENS, 0.03, 0xd0c4a4);
+  town.drape(GARDEN, 0.03, 0xd0c4a4);
   buildDepart(town);
   yield* buildDomaine(town);
+  yield* buildStade(town);
   yield* buildCommerces(town);
   const releve = poseReleve(town);
   yield* buildReleve(town, releve);
@@ -172,7 +177,7 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
   track.decor.add(people.mesh);
   track.addUpdater((_dt, time) => people.update(time));
   buildDangers(town, track, mat);
-  // vue sur la ville, dans l'axe de la remontée vers le nord-est
+  // vue sur la ville, au nord-est, au-dessus des toits de la grande rue
   const [lx, lz] = real(330, 620);
   track.decor.add(lyonAuLoin(lx, 8, lz, Math.atan2(lx - real(-240, 150)[0], lz - real(-240, 150)[1])));
   yield;

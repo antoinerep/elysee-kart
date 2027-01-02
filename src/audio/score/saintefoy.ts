@@ -2,7 +2,7 @@
  * Sainte-Foy-lès-Lyon — « La Dégringolade des hauteurs ». Composition originale, sol majeur, 12/8 à 144 BPM.
  * A : la flûte part en balade entre les pavillons, le xylophone trottine derrière ; A2 : ils se répondent ;
  * C : les jardins et la chapelle, grandes tenues de chœur au-dessus d'un jet d'eau de boîte à musique ;
- * B : refrain, la descente du bois, tout dévale ; B2 : refrain au complet, retour par la grande rue.
+ * B : refrain, la traversée du terrain et la longue rue droite, tout dévale ; B2 : refrain au complet, retour par la grande rue.
  */
 import type { DrumBar, ThemeDef } from '../themes';
 import { METER_12_8, SCALES } from './common';

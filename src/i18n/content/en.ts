@@ -284,7 +284,7 @@ export const content: Content = {
     },
     saintefoy: {
       city: 'in Sainte-Foy-lès-Lyon',
-      zones: ['on the starting street', 'between the houses', 'on the estate drive', 'in the formal gardens', 'around the fountain', 'on the way down through the woods', 'at the big jump in the woods', 'at the bottom of the woods', 'between the pebble walls', 'on the climb to the village', 'by the greengrocer’s stalls', 'on the high street', 'among the shopping trolleys', 'in the back lane', 'at the last junction'],
+      zones: ['on the starting street', 'between the houses', 'on the estate drive', 'beside the formal gardens', 'along the edge of the woods', 'in the paved courtyard', 'on the sports pitch', 'on the school lane', 'on the long straight street', 'by the greengrocer’s stalls', 'on the high street', 'among the shopping trolleys', 'in the back lane', 'at the last junction'],
     },
     caventou: {
       city: 'in South Lille',

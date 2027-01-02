@@ -69,9 +69,9 @@ describe('Sainte-Foy — plan', () => {
     expect(CUPS.some((c) => (c.tracks as readonly string[]).includes('saintefoy'))).toBe(false);
   });
 
-  it('longueur 1,6 à 1,8 km, virages praticables', () => {
-    expect(L).toBeGreaterThan(1600);
-    expect(L).toBeLessThan(1800);
+  it('longueur 1,8 à 1,9 km, virages praticables', () => {
+    expect(L).toBeGreaterThan(1800);
+    expect(L).toBeLessThan(1900);
     const n = Math.round(4 / sp.ds);
     for (let i = 0; i < sp.n; i++) {
       const j = (i + n) % sp.n;
@@ -90,13 +90,13 @@ describe('Sainte-Foy — plan', () => {
     expect(turnAt(S('coin'))).toBeGreaterThan(0.6);
     expect(turnAt(S('entree'))).toBeGreaterThan(0.6);
     expect(turnAt(S('angle'))).toBeGreaterThan(0.6);
-    for (const [n, [x, z]] of [['bassin', CHAPEL], ['depart', HOUSE_AT]] as const) {
-      const i = Math.round((n === 'bassin' ? S('bassin') : tAt(HOUSE_AT) * L) / sp.ds) % sp.n;
+    for (const [n, [x, z]] of [['chevet', CHAPEL], ['depart', HOUSE_AT]] as const) {
+      const i = Math.round((n === 'chevet' ? S('chevet') : tAt(HOUSE_AT) * L) / sp.ds) % sp.n;
       expect((x - sp.px[i]) * -sp.tz[i] + (z - sp.pz[i]) * sp.tx[i], n).toBeGreaterThan(W);
     }
   });
 
-  it('relief : 20 m et plus du départ au bas du bois, pente jamais folle', () => {
+  it('relief réel : presque plat, moins de 6 m en tout', () => {
     let [lo, hi, steep] = [Infinity, -Infinity, 0];
     for (let i = 0; i < sp.n; i++) {
       lo = Math.min(lo, sp.py[i]);
@@ -104,8 +104,8 @@ describe('Sainte-Foy — plan', () => {
       steep = Math.max(steep, Math.abs(sp.py[(i + 4) % sp.n] - sp.py[i]) / (4 * sp.ds));
     }
     console.log(`relief : ${(hi - lo).toFixed(1)} m, pente maximale ${(steep * 100).toFixed(0)} %`);
-    expect(hi - lo).toBeGreaterThan(20);
-    expect(steep).toBeLessThan(0.2);
+    expect(hi - lo).toBeLessThan(6);
+    expect(steep).toBeLessThan(0.05);
   });
 
   it('rues voisines : aucun recouvrement, jamais de mur commun', () => {

@@ -18,7 +18,7 @@ const LIERRE = 0x33502a;
 const BLEU = 0x71808a;
 
 export const MURS: readonly Mur[] = [
-  // ---- côté droit : rue pavillonnaire, montée, retour
+  // ---- côté droit : rue pavillonnaire, retour
   { c: D, a: 17, b: 20, h: 0, col: 0, haie: [2.1, 0x2f4a2a] },
   { c: D, a: 20, b: 29.5, h: 0.95, col: 0xcfc6ae, haut: 'lisse', hh: 0.35, hc: ROUILLE, pil: [5, 1.3, 0xeeeade] },
   { c: D, a: 29.5, b: 54.2, h: 0.85, col: 0xe6dfc8, cap: 'plat', haut: 'lisses', hc: VERT, pil: [12, 1.35, 0xeae3cc] },
@@ -38,18 +38,6 @@ export const MURS: readonly Mur[] = [
   { c: D, a: 254.8, b: 263, h: 0.8, col: 0xb3a98f, haut: 'lisses', hh: 0.45, hc: ROUILLE, haie: [1.8, 0x7a4a34], pil: [8, 1.3, 0xb3a98f] },
   { c: D, a: 263, b: 283.5, h: 0.8, col: 0xc3b9a0, cap: 'plat', haie: [1.75, 0x2f4028], pil: [5, 1.05, 0xcbc1a8] },
   { c: D, a: 283.5, b: 295.5, h: 0.8, col: 0xb5aa92, haut: 'lisses', hc: 0x5f7fa0, haie: [1.35, 0x46603a] },
-  { c: D, a: 664, b: 688, h: 1.9, col: 0x8f8a7e, lierre: [0, 2.35, 0x3f5232] },
-  { c: D, a: 688, b: 701.5, h: 2.2, col: 0x8f8a7e, base: [0.7, 0x7d786c], cap: 'mousse', capc: 0x6f743c, haut: 'grillage', hh: 0.8, hc: 0x6d7468 },
-  { c: D, a: 701.5, b: 708, h: 1.4, col: 0x8f8a7e, lierre: [0, 2.9, 0x34482a] },
-  { c: D, a: 708, b: 738, h: 0, col: 0, lierre: [0, 1.1, 0x5d5a34] },
-  { c: D, a: 738, b: 757.5, h: 0, col: 0, lierre: [0, 0.75, 0x6a5a3c] },
-  { c: D, a: 761, b: 774, h: 2.4, col: 0xa89c7e, skin: 'rubble', lierre: [1.7, 2.9, LIERRE] },
-  { c: D, a: 774, b: 781, h: 2.7, col: 0xa8946c, lierre: [2.1, 2.85, 0x3a4c2a] },
-  { c: D, a: 781, b: 789, h: 2.7, col: 0xa8946c, lierre: [1, 3.7, 0x2c3f24] },
-  { c: D, a: 789, b: 797, h: 1.2, col: 0xe6dcc6, haut: 'barreaux', hh: 1.2, hc: 0xf0eee8, pil: [4, 2.5, 0xe6dcc6] },
-  { c: D, a: 797, b: 832, h: 2.75, col: 0x9d8a70, cap: 'mousse', capc: 0x6c7038, lierre: [2.3, 2.95, 0x54603a] },
-  { c: D, a: 832, b: 836.9, h: 2.4, col: 0xe4ddce, cap: 'tuiles', capc: 0xa9745c },
-  { c: D, a: 837.9, b: 857.8, h: 2.55, col: 0xb7a47c, cap: 'tuiles', capc: 0xa9745c },
   { c: D, a: 1290, b: 1308.5, h: 0.9, col: 0xe3d8bd, cap: 'plat', haut: 'barreaux', hh: 0.8, hc: 0x4a4f55, haie: [1.5, HAIE], pil: [6, 1.8, 0xe6dabd] },
   { c: D, a: 1308.5, b: 1317, h: 0.85, col: 0xe3d6b8, cap: 'plat', haut: 'barreaux', hh: 0.8, hc: 0x4a4f55, pil: [6, 1.8, 0xe6dabd] },
   { c: D, a: 1322, b: 1345, h: 0.8, col: 0xe6e0d0, haut: 'panneaux', hh: 1, hc: SAPIN, pil: [4.6, 1.9, 0xece6d6] },
@@ -75,18 +63,6 @@ export const MURS: readonly Mur[] = [
   { c: G, a: 287.2, b: 289.5, h: 2.5, col: 0xb9a98c, cap: 'tuiles', capc: 0xa8603f },
   { c: G, a: 289.5, b: 323, h: 1.75, col: 0xb39a6a, skin: 'rubble', lierre: [1.05, 2.8, 0x3a5530] },
   { c: G, a: 323, b: 327.5, h: 2.1, col: 0xb8b0a0, lierre: [1.3, 2.6, LIERRE] },
-  // ---- montée, côté droit : soutènement, lierre, pierre
-  { c: D, a: 604, b: 640, h: 2, col: 0x9a968a, cap: 'mousse', capc: 0x8a8a3a, lierre: [1.2, 2.5, 0x3c4a2c] },
-  { c: D, a: 640, b: 664, h: 2, col: 0xaaa699, cap: 'mousse', capc: 0x7f8440, haut: 'grillage', hh: 0.9, hc: 0x3f5f45, lierre: [1.45, 2.35, 0x3f5232] },
-  // ---- côté gauche : glissière, pilier ancien, LE mur de galets
-  { c: G, a: 640, b: 645, h: 0.1, col: 0x8a8578, haut: 'panneaux', hh: 1.3, hc: 0x2c5040 },
-  { c: G, a: 645, b: 650.5, h: 0.1, col: 0x8a8578, haut: 'panneaux', hh: 1.9, hc: 0x45484d },
-  { c: G, a: 654.5, b: 668, h: 0.1, col: 0x8a8578, haut: 'panneaux', hh: 1.9, hc: 0x45484d },
-  { c: G, a: 668, b: 690, h: 2.2, col: 0xd6c6a4, cap: 'tuiles', lierre: [0.15, 3.5, 0x36502c] },
-  { c: G, a: 690, b: 740, h: 2.8, col: 0xb9a88c, base: [0.95, 0xa39078, 'rubble'], bande: [0.55, 0x9f8f78, 'rubble'], cap: 'tuiles', capc: 0x7a6a58 },
-  { c: G, a: 740, b: 771.5, h: 2.75, col: 0xd9d0b8, cap: 'tuiles', capc: 0xb4563c, vigne: 0x6a5846 },
-  { c: G, a: 800.6, b: 834, h: 2.75, col: 0xd2ccc0, cap: 'tuiles', vigne: 0x8a7c6a },
-  { c: G, a: 851, b: 870, h: 2.9, col: 0xcfc0a0, cap: 'tuiles' },
   // ---- grande rue
   { c: G, a: 946, b: 953, h: 0.7, col: 0xd9d2c2, haut: 'barreaux', hh: 1.1, hc: 0x23282c },
   { c: G, a: 957, b: 986, h: 0.25, col: 0xb9b3a6, haut: 'barreaux', hh: 1.25, hc: 0x8b9298 },
@@ -108,16 +84,35 @@ export const MURS: readonly Mur[] = [
   { c: G, a: 1372.4, b: 1392.5, h: 1, col: 0x9a9284, skin: 'rubble', haut: 'grillage', hh: 0.9, hc: 0x4f7a55 },
   { c: G, a: 1408.5, b: 1419, h: 0.9, col: 0xddd2b8, cap: 'plat', haie: [1.6, HAIE] },
   { c: G, a: 1419, b: 1437, h: 0.8, col: 0xd8cdb2, cap: 'plat', haut: 'barreaux', hh: 0.85, hc: 0x2e4a36, haie: [1.75, 0x3f5a32] },
+  // ---- rue droite, côté gauche : école, atelier, pierre brune, mur orange
+  { c: G, a: 611, b: 641, h: 0.95, col: 0xf1f1ee, haut: 'piquets', hh: 0.95, hc: 0xf4f4ef },
+  { c: G, a: 641, b: 659, h: 0.12, col: 0x9a948a, haie: [1.15, 0x33452b] },
+  { c: G, a: 663, b: 666.5, h: 0.1, col: 0xb9b3a6, haut: 'barreaux', hh: 1.5, hc: 0xe8e4d4 },
+  { c: G, a: 672.5, b: 691, h: 0.75, col: 0xe5d9b8, cap: 'plat', haut: 'grillage', hh: 1.15, hc: 0xe9ebe8 },
+  { c: G, a: 691, b: 717, h: 0.85, col: 0xe3d3a6, cap: 'plat', haut: 'barreaux', hh: 1, hc: 0xeef0ee },
+  { c: G, a: 723.5, b: 732, h: 2, col: 0x8d7355, skin: 'rubble', cap: 'plat', capc: 0xa48d6c, lierre: [1.5, 2.3, 0x4f5f30] },
+  { c: G, a: 740.4, b: 748.3, h: 1.25, col: 0xeeebe4, haut: 'lames', hh: 0.9, hc: 0x8b6f55, haie: [2.9, 0x2f4a26] },
+  { c: G, a: 756, b: 761, h: 1.45, col: 0x9b8c74, skin: 'rubble', haie: [2, 0x56693a] },
+  { c: G, a: 761, b: 775, h: 2.5, col: 0xe0743f, base: [0.45, 0xbfb6a8], cap: 'tuiles', capc: 0xc0694a },
+  // ---- rue droite, côté droit : anthracite, crème, jaune pâle, bleu lavande, haie taillée
+  { c: D, a: 614.8, b: 631, h: 0.8, col: 0xc9bda4, haut: 'panneaux', hh: 1.1, hc: 0x414c57, haie: [2.35, 0x3a5a2c] },
+  { c: D, a: 631, b: 643, h: 1, col: 0xf1efe8, haut: 'lisses', hh: 0.6, hc: 0xf4f4f0, pil: [4, 1.8, 0xe0936a] },
+  { c: D, a: 643, b: 652, h: 1.3, col: 0xd6b27c, cap: 'plat', haut: 'barreaux', hh: 0.7, hc: 0x5a3a2c },
+  { c: D, a: 666.4, b: 682, h: 0.85, col: 0xf2f0ea, haut: 'lames', hh: 0.95, hc: 0x8c857a, haie: [3, 0x55742f] },
+  { c: D, a: 682, b: 686, h: 1.5, col: 0xf3e2ae, cap: 'plat', capc: 0xe7d9b4 },
+  { c: D, a: 686, b: 704, h: 2.1, col: 0xf3df9e, cap: 'plat', capc: 0xe9d9ae, haut: 'panneaux', hh: 0.5, hc: 0x5d3c28 },
+  { c: D, a: 704, b: 711.5, h: 1.05, col: 0xf3df9e, cap: 'plat', haut: 'barreaux', hh: 0.85, hc: 0x1f5138, pil: [3.7, 2, 0xf3df9e] },
+  { c: D, a: 715.5, b: 728, h: 1.3, col: 0xefdca6, cap: 'plat', haut: 'panneaux', hh: 0.6, hc: 0x256043, pil: [4.1, 2, 0xf3e6bc] },
+  { c: D, a: 735.8, b: 745, h: 2.15, col: 0x9fb2d8, cap: 'plat', capc: 0xe5dccb, pil: [9, 2.4, 0x93a7d0] },
+  { c: D, a: 745, b: 752.5, h: 0.6, col: 0xf0eee6, haut: 'panneaux', hh: 1.2, hc: 0x1d7a5a },
+  { c: D, a: 755.5, b: 763.5, h: 0.65, col: 0xf0eee6, haut: 'lisse', hh: 0.35, hc: 0xf4f4f0, haie: [1.9, 0x6c7f3c], pil: [4, 1.3, 0xf0eee6] },
+  { c: D, a: 769.5, b: 779, h: 0.7, col: 0xf3f1ec, haut: 'panneaux', hh: 0.85, hc: 0x24272b, haie: [2.5, 0x3d5f2a], pil: [4.5, 1.75, 0xf3f1ec] },
 ];
 
 export const PORTAILS: readonly Portail[] = [
   { c: D, m: 56.4, w: 4.4, h: 1.8, kind: 'gendarme', col: 0x1f5a48, pil: [2, 0xece6d0] },
   { c: D, m: 85.3, w: 4.4, h: 1.55, kind: 'arc', col: 0x9aa3a6, pil: [1.7, 0xf0eee6] },
   { c: D, m: 107, w: 5.2, h: 1.8, kind: 'plein', col: 0x8d8778, pil: [2, 0xcfccc4] },
-  { c: D, m: 670.5, w: 1.2, h: 2, kind: 'plein', col: 0x4a6a68 },
-  { c: D, m: 751.5, w: 1.6, h: 2.2, kind: 'barreaux', col: 0x23282c, pil: [2.3, 0xcfc4ae] },
-  { c: D, m: 837.4, w: 1.3, h: 2.35, kind: 'porte', col: 0x6f777d },
-  { c: D, m: 845.6, w: 1.3, h: 2.1, kind: 'porte', col: 0xaab4cc, auvent: 0xa9745c },
   { c: D, m: 1294, w: 4.4, h: 1.7, kind: 'plein', col: 0x5a6068, pil: [1.9, 0xe3d8bd] },
   { c: D, m: 1310.6, w: 1.5, h: 1.6, kind: 'barreaux', col: 0x23282c, pil: [1.8, 0xe6dabd] },
   { c: D, m: 1347, w: 3.8, h: 1.75, kind: 'barreaux', col: SAPIN, pil: [1.9, 0xece6d6] },
@@ -135,8 +130,6 @@ export const PORTAILS: readonly Portail[] = [
   { c: G, m: 250, w: 4.2, h: 2, kind: 'plein', col: 0xa9bfb0, pil: [2.2, 0xb5b0a2] },
   { c: G, m: 284.5, w: 5.4, h: 2.6, kind: 'bois', col: 0x5a4636, pil: [2.7, 0xc9a96a], auvent: 0xb8705a },
   { c: G, m: 325.2, w: 4, h: 1.9, kind: 'barreaux', col: 0x4a4f55, pil: [2.1, 0xb8b0a0] },
-  { c: G, m: 652, w: 1.1, h: 3.5, kind: 'vide', col: 0 },
-  { c: G, m: 821, w: 4, h: 2.1, kind: 'barreaux', col: 0x565b5f, pil: [2.5, 0xd2ccc0] },
   { c: G, m: 955, w: 4.4, h: 1.8, kind: 'barreaux', col: 0x23282c, pil: [1.9, 0xd9d2c2] },
   { c: G, m: 1021, w: 5, h: 2.4, kind: 'lames', col: 0x9fb0bb, pil: [2.5, 0xa59c8a] },
   { c: D, m: 1408, w: 1.5, h: 1.8, kind: 'lames', col: 0x6a4440, pil: [2, 0xf0ece2] },
@@ -145,6 +138,16 @@ export const PORTAILS: readonly Portail[] = [
   { c: G, m: 1342, w: 3.8, h: 2.1, kind: 'lames', col: 0x7d7060, pil: [2.3, 0xffffff], linteau: 0x8a6a4a },
   { c: G, m: 1346.3, w: 1.3, h: 1.9, kind: 'lames', col: 0x96897a },
   { c: G, m: 1411.5, w: 4.4, h: 1.7, kind: 'plein', col: 0x2f6a4a, pil: [1.9, 0xe3d8c0] },
+  // ---- rue droite
+  { c: G, m: 661, w: 3.6, h: 1.6, kind: 'plein', col: 0xe6e2d0 },
+  { c: G, m: 736.5, w: 7.6, h: 2.25, kind: 'plein', col: 0x3f5f78, pil: [2.7, 0xeceae4] },
+  { c: G, m: 772.6, w: 1.3, h: 2.1, kind: 'porte', col: 0x25422f },
+  { c: D, m: 612.2, w: 4.8, h: 1.9, kind: 'lames', col: 0x46525e, pil: [2.35, 0xb9a98c] },
+  { c: D, m: 654.8, w: 5.6, h: 1.9, kind: 'barreaux', col: 0x6b3d2c, pil: [2.1, 0xe4d6b8] },
+  { c: D, m: 713.5, w: 4, h: 1.95, kind: 'plein', col: 0x1f5a3c, pil: [2.15, 0xf3df9e] },
+  { c: D, m: 731.8, w: 7.4, h: 2.15, kind: 'vague', col: 0xdfe3e6, pil: [2.5, 0xf1f0ec] },
+  { c: D, m: 754, w: 2.8, h: 1.75, kind: 'arc', col: 0x1d7a5a, pil: [1.85, 0xf0eee6] },
+  { c: D, m: 766.4, w: 5.6, h: 1.55, kind: 'lames', col: 0xf1ead6, pil: [1.9, 0xf3f1ec] },
 ];
 
 const V = 1.35;
@@ -187,25 +190,9 @@ export const MAISONS: readonly Maison[] = [
   { c: G, m: 262, d: 2.95, w: 10, p: 10, n: 3, niveau: 2.9, mur: 0xc9b083, toit: 'gable', pignon: true, pente: 0.5, tuile: 0x8a5a45, baies: [['v', 0.55, 2, 0.8, 1, 0x7a5238], ['v', 0.55, 1, 0.8, 1.2, 0x7a5238]] },
   { c: G, m: 274.2, d: 0.15, w: 15.2, p: 10, n: 2, niveau: 3.2, mur: 0xb9a47e, toit: 'gable', tuile: 0x9a5e48, debord: 0.75, base: [1, 0x8d8f7e], cadre: 0xc3bda8, baies: [['n', 0.8, 1, 0.9, 1.3]], souches: [[0.88, 0.45, 0xa5452f]], plus: X.voletSeul },
   { c: G, m: 303, d: 19, w: 13, p: 9, n: 2, mur: 0xd6c8a6, toit: 'hip', tuile: C.tile3, baies: [['n', 0.25, 1], ['n', 0.75, 1]] },
-  // ---- montée
-  { c: D, m: 755, d: 4, w: 11.5, p: 9, n: 2, niveau: 3, sol: 1.6, mur: 0xe8e4d8, toit: 'gable', tuile: 0x8a5c48, pente: 0.34, cadre: 0x7d5f48, baies: [['n', 0.1, 1, 0.8, 1.2], ['n', 0.22, 1, 0.8, 1.2], ['v', 0.46, 1, 1.1, 1.5, 0xe3dcc8], ['v', 0.46, 0, 1.1, 1.5, 0xe3dcc8], ['n', 0.72, 1, 0.5, 0.6], ['n', 0.72, 0, 0.5, 0.6], ['d', 0.88, 0, 1, 2.1, 0x7d5f48]], souches: [[0.25, 0.45, 0xa5452f]] },
-  { c: D, m: 779.5, d: 7, w: 10.5, p: 9, n: 2, niveau: 3, sol: 1, mur: 0x5e6168, toit: 'flat', tuile: 0x54575d, cadre: 0xf4f4f0, baies: [['n', 0.3, 1, 2.2, 1.6], ['n', 0.75, 1, 1, 1.6]] },
-  { c: D, m: 767, d: 12, w: 9, p: 9, n: 2, mur: 0xddd8cc, toit: 'hip', tuile: 0x6f5142, baies: [['n', 0.3, 1], ['n', 0.7, 1]] },
-  { c: D, m: 816, d: 17, w: 11, p: 9, n: 2, mur: 0xe9e5da, toit: 'hip', tuile: 0x5a463e, baies: [['n', 0.2, 1], ['n', 0.5, 1], ['n', 0.8, 1]] },
-  { c: D, m: 828, d: 14, w: 11, p: 9, n: 2, mur: 0xd8c8a8, toit: 'hip', tuile: 0x5f5a58, baies: [['n', 0.3, 1], ['n', 0.7, 1]] },
-  { c: D, m: 864.7, d: 0.2, w: 13, p: 9, n: 2, niveau: 3, mur: 0xeeeae2, toit: 'hip', tuile: 0xc06040, pente: 0.32, baies: [['d', 0.27, 0, 1, 2.3, 0x7a756c], ['r', 0.6, 1, 1, 1.6, 0xb9b2a4], ['r', 0.84, 1, 1, 1.6, 0xb9b2a4], ['r', 0.6, 0, 1, 1.6, 0xb9b2a4], ['r', 0.84, 0, 1, 1.6, 0xb9b2a4]] },
-  { c: G, m: 661, d: 6, w: 10, p: 8, n: 1, mur: 0xe0cf9e, toit: 'gable', tuile: C.tile2, baies: [['v', 0.3, 0, 1, V, 0x8a6a4c], ['v', 0.72, 0, 1, V, 0x8a6a4c]] },
-  { c: G, m: 681, d: 8, w: 11, p: 9, n: 1, niveau: 3.4, mur: 0xd3c19c, toit: 'gable', tuile: 0x7d5a48, baies: [], plus: X.solaire },
-  { c: G, m: 729, d: 7, w: 12, p: 9, n: 1, niveau: 3.6, mur: 0xdcc79e, toit: 'gable', tuile: C.tile, baies: [], souches: [[0.3, 0.45, 0xa5452f, 1.3]] },
-  { c: G, m: 779.4, d: 0.2, w: 8.6, p: 8, n: 2, niveau: 2.5, mur: 0xe8e0cc, toit: 'shed', tuile: C.tile2, debord: 0.3, baies: [['d', 0.62, 1, 0.9, 1.9, 0x24402f], ['p', 0.62, 0, 0.7, 1.7]], plus: X.sarments },
-  { c: G, m: 792, d: 0.2, w: 18.2, p: 9.5, n: 2, niveau: 3, mur: 0xeee0bc, toit: 'gable', tuile: C.tile2, debord: 0.8, cadre: 0xb9743c, baies: [['v', 0.28, 1, 1, 1.5, 0x2f4a3a], ['v', 0.7, 1, 1, 1.5, 0x2f4a3a], ['v', 0.28, 0, 1, 1.5, 0x2f4a3a], ['v', 0.7, 0, 1, 1.5, 0x2f4a3a], ['p', 0.5, 0, 0.7, 0.7], ['n', 0.9, 0, 0.6, 0.35]], souches: [[0.75, 0.4, 0xd9c69a]] },
-  { c: G, m: 822, d: 12, w: 14, p: 9, n: 2, niveau: 3, mur: 0xcdbb98, toit: 'hip', tuile: C.tile3, baies: [['v', 0.15, 1, 1, 1.5, 0xf1efe8], ['v', 0.5, 1, 1, 1.5, 0xf1efe8], ['v', 0.85, 1, 1, 1.5, 0xf1efe8]] },
-  { c: G, m: 812.2, d: 9.5, w: 7.5, p: 7.5, n: 3, niveau: 3, mur: 0xcdbb98, toit: 'hip', tuile: C.tile3, baies: [['v', 0.5, 2, 1, 1.4, 0xf1efe8], ['v', 0.5, 1, 1, 1.4, 0xf1efe8]] },
-  { c: G, m: 836.6, d: 0.3, w: 5.6, p: 9, n: 2, niveau: 2.8, mur: 0xd2bd94, toit: 'gable', tuile: C.tile3, baies: [['f', 0.5, 1, 1, 1.5, 0xe9ddc0]] },
-  { c: G, m: 845, d: 0.2, w: 12.6, p: 9.5, n: 3, niveau: 3, mur: 0xd2bd94, toit: 'gable', tuile: C.tile2, cadre: 0xc3a06a, baies: [['r', 0.28, 2, 1, 1.6], ['r', 0.72, 2, 1, 1.6], ['r', 0.28, 1, 1, 1.7], ['r', 0.72, 1, 1, 1.7], ['d', 0.68, 0, 1.15, 2.4, 0x6a4630], ['n', 0.25, 0, 0.7, 0.8]], plus: X.descente },
   // ---- grande rue, côté droit : chaque devanture a sa couleur et sa forme
-  { c: D, m: 888.6, d: 0.3, w: 14.2, p: 10, n: 3, niveau: 3, mur: 0xcf957c, toit: 'hip', tuile: C.tile3, baies: [['f', 0.15, 1, 1.1, 1.7, 0x3f7a5a], ['f', 0.42, 1, 1.1, 1.7, 0x3f7a5a], ['r', 0.82, 1, 1.1, 1.7, 0xc9d3d6], ['f', 0.15, 2, 1.1, 1.5, 0x3f7a5a], ['f', 0.42, 2, 1.1, 1.5, 0x3f7a5a], ['r', 0.82, 2, 1.1, 1.5, 0xc9d3d6]], plus: X.boucherie },
-  { c: D, m: 900.6, d: 0.3, w: 12.6, p: 10, n: 2, niveau: 3.1, mur: 0xd8c7a2, toit: 'gable', tuile: C.tile3, baies: [['f', 0.4, 1, 1.1, 1.5, 0x9a7048], ['n', 0.14, 1], ['n', 0.84, 1, 1, 1.6], ['d', 0.72, 0, 1.2, 2.6, 0x8a7a62], ['d', 0.92, 0, 0.9, 2.5, 0x5f9a85]], plus: X.boulangerie },
+  { c: D, m: 893, d: 0.3, w: 10.6, p: 10, n: 3, niveau: 3, mur: 0xcf957c, toit: 'hip', tuile: C.tile3, baies: [['f', 0.15, 1, 1.1, 1.7, 0x3f7a5a], ['f', 0.42, 1, 1.1, 1.7, 0x3f7a5a], ['r', 0.82, 1, 1.1, 1.7, 0xc9d3d6], ['f', 0.15, 2, 1.1, 1.5, 0x3f7a5a], ['f', 0.42, 2, 1.1, 1.5, 0x3f7a5a], ['r', 0.82, 2, 1.1, 1.5, 0xc9d3d6]], plus: X.boucherie },
+  { c: D, m: 904.2, d: 0.3, w: 10.6, p: 10, n: 2, niveau: 3.1, mur: 0xd8c7a2, toit: 'gable', tuile: C.tile3, baies: [['f', 0.4, 1, 1.1, 1.5, 0x9a7048], ['n', 0.14, 1], ['n', 0.84, 1, 1, 1.6], ['d', 0.72, 0, 1.2, 2.6, 0x8a7a62], ['d', 0.92, 0, 0.9, 2.5, 0x5f9a85]], plus: X.boulangerie },
   { c: D, m: 914.9, d: 0.3, w: 13.4, p: 10, n: 2, niveau: 3.1, mur: 0xbfa47c, toit: 'gable', tuile: C.tile2, baies: [['n', 0.2, 1, 1, 1.5], ['n', 0.5, 1, 1, 1.5], ['n', 0.8, 1, 1, 1.5]], plus: X.chocolat },
   { c: D, m: 926.8, d: 0.6, w: 9, p: 8, n: 1, niveau: 3.1, mur: 0xb89c72, toit: 'gable', pignon: true, tuile: 0x8f5240, baies: [], plus: X.bar },
   { c: D, m: 935.6, d: 0.3, w: 8, p: 8, n: 1, niveau: 3.2, mur: 0x8f9296, toit: 'flat', tuile: 0x6d7074, baies: [], plus: X.grise },
@@ -237,6 +224,28 @@ export const MAISONS: readonly Maison[] = [
   { c: G, m: 1344.5, d: 13, w: 9.5, p: 12, n: 2, niveau: 3.2, sol: 1, mur: 0xc0543e, toit: 'gable', pignon: true, tuile: 0x8a4e3c, debord: 1, pente: 0.5, baies: [['v', 0.3, 1, 1.05, 1.5, 0x71879a], ['v', 0.7, 1, 1.05, 1.5, 0x71879a], ['v', 0.5, 2, 0.9, 1.2, 0x71879a], ['v', 0.3, 0, 1.05, 1.5, 0x71879a], ['v', 0.7, 0, 1.05, 1.5, 0x71879a]], souches: [[0.3, 0.3, 0xa5452f], [0.7, 0.3, 0xa5452f]] },
   { c: G, m: 1357, d: 16, w: 8, p: 8, n: 2, mur: 0xa83a2e, toit: 'gable', tuile: 0x7d4a3a, baies: [['v', 0.3, 1, 1, V, 0x4a4f55], ['v', 0.7, 1, 1, V, 0x4a4f55]] },
   { c: G, m: 1381.5, d: 13, w: 12, p: 9, n: 2, mur: 0xe6d8b4, toit: 'hip', tuile: C.tile2, baies: [['v', 0.2, 1, 1, V, BLEU], ['v', 0.5, 1, 1, V, BLEU], ['v', 0.8, 1, 1, V, BLEU]] },
+  // ---- rue droite, côté gauche : atelier bardé, pignon blanc, maisons brunes, garage, maison orange, maison blanche
+  { c: G, m: 704, d: 7.5, w: 29, p: 14, n: 1, niveau: 2.6, sol: 0.1, mur: 0xd9a394, toit: 'flat', tuile: 0x9aa0a6, cadre: 0x4a5258, baies: [['n', 0.12, 0, 4.2, 1.3], ['n', 0.32, 0, 4.2, 1.3], ['n', 0.52, 0, 4.2, 1.3], ['n', 0.72, 0, 4.2, 1.3], ['d', 0.89, 0, 1.8, 2.3, 0x4a5258]], plus: X.bardage },
+  { c: G, m: 720.2, d: 0.3, w: 6.6, p: 9, n: 1, niveau: 3, mur: 0xefece2, toit: 'gable', pignon: true, tuile: C.tile3, baies: [] },
+  { c: G, m: 728, d: 3.2, w: 10, p: 9, n: 2, niveau: 2.7, mur: 0x9c7b58, toit: 'hip', tuile: 0x8a4f38, cadre: 0xd8c8a8, baies: [['v', 0.25, 1, 1, 1.3, 0x6b4a34], ['v', 0.72, 1, 1, 1.3, 0x6b4a34]], souches: [[0.3, 0.45, 0x9a5540, 1]] },
+  { c: G, m: 743, d: 13, w: 9, p: 7, n: 1, niveau: 3.4, mur: 0x6f4a38, toit: 'gable', tuile: 0x5f4438, baies: [['n', 0.5, 0, 1.6, 1]] },
+  { c: G, m: 752.2, d: 0.2, w: 8.2, p: 10, n: 1, niveau: 2.9, mur: 0xdcd3c2, toit: 'gable', pignon: true, tuile: C.tile2, pente: 0.48, debord: 0.5, baies: [['g', 0.28, 0, 2.9, 2.45, 0x8fa39a], ['g', 0.74, 0, 2.9, 2.45, 0x8fa39a]], plus: X.solaireFlanc },
+  { c: G, m: 780.3, d: 0.2, w: 11.4, p: 9, n: 2, niveau: 2.9, mur: 0xdb6c3c, base: [0.5, 0xc9bfae], toit: 'gable', tuile: C.tile3, debord: 0.5, baies: [['v', 0.2, 1, 1, 1.5, 0x6f8a72], ['v', 0.62, 1, 0.9, 1.3, 0x6f8a72], ['v', 0.22, 0, 1.1, 1.7, 0x3f5a4a], ['v', 0.6, 0, 0.9, 1.4, 0x3f5a4a], ['d', 0.86, 0, 1, 2.2, 0x3f5a4a]], plus: X.gouttiere },
+  { c: G, m: 788.9, d: 0.2, w: 7.2, p: 9, n: 2, niveau: 2.8, mur: 0xf1f0ea, toit: 'gable', tuile: C.tile2, baies: [['v', 0.3, 1, 0.9, 1.4, 0x7f9aa8], ['v', 0.74, 1, 0.9, 1.4, 0x7f9aa8], ['n', 0.3, 0, 1, 1.3], ['d', 0.74, 0, 1, 2.1, 0x7f9aa8]] },
+  // ---- rue droite, côté droit
+  { c: D, m: 617, d: 6.5, w: 11, p: 10, n: 1, sol: 1.2, niveau: 3, mur: 0xefe2c6, toit: 'gable', pignon: true, tuile: 0xb0603f, debord: 0.9, baies: [['v', 0.3, 0, 1.1, 1.4, 0xf4f4f0], ['v', 0.72, 0, 1.1, 1.4, 0xf4f4f0]] },
+  { c: D, m: 636.5, d: 6, w: 9.5, p: 9, n: 2, niveau: 2.7, mur: 0xe9d9bd, toit: 'gable', tuile: C.tile, baies: [['v', 0.3, 1, 1, 1.3, 0xa04a32], ['v', 0.72, 1, 1, 1.3, 0xa04a32], ['n', 0.4, 0, 1.8, 1.3]], souches: [[0.25, 0.4, 0xa5563f]] },
+  { c: D, m: 647, d: 4.5, w: 8, p: 9, n: 2, niveau: 2.9, mur: 0xdfb25c, toit: 'gable', pignon: true, tuile: 0x8d5440, debord: 0.7, rives: 0x6b4a34, baies: [['n', 0.5, 1, 1, 1.4], ['n', 0.3, 0, 1, 1.4]], souches: [[0.6, 0.3, 0xa04a32, 1.3]] },
+  { c: D, m: 657.5, d: 12, w: 12.5, p: 8, n: 2, niveau: 2.7, mur: 0xeddcb8, toit: 'gable', tuile: 0x8b5a44, pente: 0.3, baies: [['v', 0.2, 1, 1, 1.3, 0x6b4a34], ['n', 0.5, 1, 0.8, 1.2], ['v', 0.78, 1, 1, 1.3, 0x6b4a34], ['n', 0.3, 0], ['d', 0.6, 0]] },
+  { c: D, m: 662.2, d: 0.2, w: 8.4, p: 6, n: 1, niveau: 2.5, sol: 0.05, mur: 0xefdfbf, toit: 'flat', tuile: 0xd8c9a4, baies: [['g', 0.45, 0, 5, 2.3, 0x5b3222]] },
+  { c: D, m: 677, d: 7.5, w: 12, p: 10, n: 2, niveau: 2.8, mur: 0xf4f2ec, toit: 'gable', pignon: true, tuile: C.tile4, debord: 0.9, baies: [['v', 0.28, 1, 1.1, 1.4, 0xb9704a], ['v', 0.72, 1, 1.1, 1.4, 0xb9704a], ['n', 0.3, 0, 1.8, 1.4], ['d', 0.72, 0]], plus: X.lambrequin },
+  { c: D, m: 711.5, d: 11, w: 10.5, p: 10, n: 2, sol: 0.7, niveau: 2.9, mur: 0xf3e2a8, toit: 'hip', tuile: C.tile, baies: [['v', 0.24, 1, 1, 1.5, 0xf4f1e8], ['v', 0.76, 1, 1, 1.5, 0xf4f1e8]], plus: X.arcades },
+  { c: D, m: 733, d: 6, w: 11.5, p: 10, n: 2, niveau: 2.8, mur: 0xf7f6f2, toit: 'gable', pignon: true, tuile: C.tile2, debord: 0.8, cadre: 0xd8dadb, baies: [['n', 0.28, 1, 1.5, 1.3], ['n', 0.68, 1, 1.8, 1.3], ['g', 0.3, 0, 2.8, 2.2, 0xe6e6e2]] },
+  { c: D, m: 746.3, d: 8, w: 10.5, p: 9, n: 2, niveau: 2.7, mur: 0xf0e0b6, toit: 'gable', tuile: C.tile2, baies: [['v', 0.28, 1, 1, 1.3, 0xa4604a], ['v', 0.7, 1, 1, 1.3, 0xa4604a], ['n', 0.3, 0, 2, 1.5]], plus: X.veranda },
+  { c: D, m: 757.3, d: 7, w: 9, p: 9, n: 1, niveau: 2.9, sol: 0.7, mur: 0xefe9dc, toit: 'hip', tuile: C.tile4, baies: [['v', 0.3, 0, 1.1, 1.3, 0x5f7f8a], ['d', 0.68, 0, 1, 2.1, 0x5f7f8a]] },
+  { c: D, m: 768.4, d: 5, w: 11.4, p: 10, n: 2, niveau: 2.7, mur: 0xf2f1ed, toit: 'gable', tuile: 0x8c5a3c, pente: 0.55, debord: 0.9, baies: [['n', 0.24, 1, 0.8, 0.9], ['p', 0.6, 1, 2.4, 2], ['g', 0.3, 0, 2.6, 2, 0x6d747a], ['n', 0.74, 0, 2, 0.9]], balcon: [0.3, 1, 1, 0xf4f4f2], souches: [[0.15, 0.4, 0xb0583e, 1]], plus: X.velux },
+  { c: D, m: 778.6, d: 4.5, w: 7.4, p: 9, n: 2, niveau: 2.8, mur: 0xe6d3ae, toit: 'shed', tuile: 0x5d4a40, baies: [['f', 0.3, 1, 1.9, 1.6, 0x5a3f2e], ['f', 0.72, 1, 1.9, 1.6, 0x5a3f2e], ['n', 0.4, 0, 1.4, 1.2]], balcon: [0, 1, 1, 0x6b4a34] },
+  { c: D, m: 786.6, d: 0.3, w: 7.8, p: 8.5, n: 2, niveau: 3, mur: 0xeeb0ac, rdc: 0xf6f4f0, toit: 'gable', pignon: true, tuile: 0xc56a4a, debord: 0.5, baies: [['n', 0.5, 1, 1, 1.3]], plus: X.grilleNoire },
 ];
 
 export const PLANTES: readonly Plante[] = [
@@ -245,23 +254,20 @@ export const PLANTES: readonly Plante[] = [
   ['cedre', G, -10, 6, 1.25], ['cypres', G, 10, 5, 0.7], ['cypres', G, 29, 6, 1.2], ['nu', G, 20, 9, 0.8], ['feuillu', G, 56, 8, 0.95, 0xa9c48a], ['feuillu', G, 66, 15, 0.8], ['tetard', G, 134, 6, 1], ['tetard', G, 145, 7, 1],
   ['cedre', G, 176, 5, 1.45], ['buisson', G, 168, 2.5, 1.1, 0xe6e3d6], ['buisson', G, 184, 3, 1, 0x5a7a40], ['cypres', G, 198, 5, 1], ['nu', G, 211, 6, 1], ['tetard', G, 217, 4.5, 1], ['tetard', G, 227, 4.5, 1], ['tetard', G, 233, 5, 1.05], ['tetard', G, 240, 4.5, 1], ['tetard', G, 246.5, 5, 0.95],
   ['cypres', G, 329, 2.2, 1.15], ['nu', G, 297, 5, 0.9], ['feuillu', G, 318, 6, 1],
-  ['nu', D, 610, 4, 1], ['nu', D, 618, 7, 1.1], ['nu', D, 626, 4.5, 1], ['nu', D, 634, 6, 1.15], ['nu', D, 643, 4, 1.05], ['nu', D, 651, 7, 1.2], ['nu', D, 659, 5, 1], ['nu', D, 668, 7, 1], ['nu', D, 683, 6, 1], ['nu', D, 694, 5, 1.25], ['nu', D, 705, 7, 1.2],
-  ['nu', D, 713, 2.5, 0.8], ['nu', D, 717, 5, 0.9], ['nu', D, 721, 3, 0.85], ['nu', D, 725, 6, 0.95], ['nu', D, 729, 2.8, 0.8], ['nu', D, 733, 5, 0.9], ['nu', D, 737, 3.2, 0.85],
-  ['tetard', D, 820, 5, 0.9], ['cedre', D, 811, 8, 0.8], ['feuillu', D, 842.5, 4, 1.1, 0x9ab87a], ['nu', D, 837.5, 4, 0.7], ['nu', D, 746, 4, 0.9],
-  ['cedre', G, 675, 5, 1], ['cedre', G, 702, 6, 1.35], ['nu', G, 714, 6, 1], ['nu', G, 745, 5, 0.9], ['rose', G, 757, 4, 1.25], ['cedre', G, 805, 5, 1.5], ['nu', G, 819.5, 4.5, 1.25], ['nu', G, 827, 6, 1], ['tetard', G, 835, 4.5, 1.05],
   ['feuillu', G, 944.5, 3.2, 0.75], ['feuillu', G, 959, 3.4, 1.55], ['feuillu', G, 971, 6, 1.2], ['feuillu', G, 995, 4, 1.7, 0xdfe8c0], ['feuillu', G, 1005, 4.5, 1.8], ['feuillu', G, 1015, 4, 1.65, 0xdfe8c0], ['feuillu', G, 1026, 5, 1.4],
   ['nu', D, 1211, 4, 0.7], ['buisson', D, 1219, 2, 1.3, 0x8fae52], ['buisson', D, 1246, 2, 1.3, 0x8fae52],
   ['feuillu', G, 1310, 2.2, 0.95, 0x8fae78], ['feuillu', G, 1326.5, 4, 0.9, 0xa9c48a], ['cedre', G, 1333.5, 5, 0.9], ['feuillu', G, 1338, 7, 1, 0x8a7a50], ['feuillu', G, 1352, 5, 1.05], ['cypres', G, 1361, 6, 1.1], ['feuillu', G, 1375, 6, 1.3], ['feuillu', G, 1389, 6, 1.25],
   ['tetard', G, 1409.5, 3.2, 0.95], ['cedre', G, 1416.5, 6, 1.3], ['cedre', G, 1424, 10, 1], ['cypres', D, 1402.5, 9, 1.1], ['cypres', D, 1417, 13, 1.2], ['buisson', D, 1301, 1.6, 1.1, HAIE],
+  // ---- rue droite
+  ['nu', G, 645, 3.5, 0.55], ['buisson', G, 649, 1.6, 1.1, 0x2f4428], ['buisson', G, 654, 1.8, 1.2, 0x3a5030], ['nu', G, 741, 6, 1.1], ['nu', G, 747, 9, 1.2], ['boule', G, 769, 4, 1.6, 0x5c7347], ['cedre', G, 764, 10, 1.1],
+  ['cedre', D, 627, 5, 1.35], ['nu', D, 643, 3, 0.6], ['rose', D, 669, 4, 0.8], ['cypres', D, 667.5, 8, 0.9], ['cedre', D, 697, 6.5, 1.75], ['cedre', D, 723.5, 4.5, 1.05], ['boule', D, 741, 3.5, 1], ['buisson', D, 760, 3, 1.2, 0x8a5a3a], ['nu', D, 774, 4, 0.5],
 ];
-
 export const POTEAUX: readonly Poteau[] = [
   [G, 0.5, true], [D, 30], [D, 25, true], [G, 68.5, false, true], [G, 79, true], [D, 108.5, true], [D, 133], [D, 171.5], [G, 187.5], [D, 226.5], [G, 244, true], [G, 262.5], [D, 290], [G, 322, false, true],
-  [G, 612, false, true], [D, 638], [D, 677.5, true], [D, 679], [G, 733, true], [G, 770], [G, 792], [D, 806], [G, 820, true], [D, 834], [D, 874, false, true],
   [D, 1280], [G, 1299], [G, 1329], [D, 1349], [D, 1391.5], [G, 1407, true],
 ];
-
 export const PANNEAUX: readonly Panneau[] = [
-  ['stationnement', D, 3], ['triangle', D, 303.5], ['miroir', D, 327], ['sens', D, 342], ['trois', D, 865], ['bleu', G, 893.5], ['stationnement', D, 934.5], ['fleche', D, 1034], ['stationnement', D, 1168],
+  ['stationnement', D, 3], ['triangle', D, 303.5], ['miroir', D, 327], ['sens', D, 342], ['bleu', G, 893.5], ['stationnement', D, 934.5], ['fleche', D, 1034], ['stationnement', D, 1168],
   ['sens', G, 1302], ['bleu', D, 1314], ['trente', D, 1402], ['bleu', D, 1391],
+  ['trente', D, 618], ['stationnement', D, 777],
 ];

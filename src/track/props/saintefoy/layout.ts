@@ -1,20 +1,30 @@
 /**
  * Sainte-Foy-lès-Lyon : plan. Relevé réel en mètres (x vers l'est, y vers le nord, OpenStreetMap, © contributeurs
  * OpenStreetMap, ODbL), puis repère du jeu : même origine, échelle `SCALE`, x vers l'est, z vers le SUD (z = −y). La
- * droite réelle reste donc la droite du pilote. L'ordre des lieux, les rues et les maisons sont relevés. Inventés : le
- * passage dans les jardins autour du bassin, les lacets du bois (le bois et son dénivelé sont vrais), l'écart du parking.
+ * droite réelle reste donc la droite du pilote. L'ordre des lieux, les rues et les maisons sont relevés. Inventés : la
+ * traversée du domaine puis du terrain de sport (murets ouverts pour la course), l'écart du parking.
  */
 import type { ControlPoint } from '../../TrackBuilder';
 
 export type P2 = readonly [number, number];
 
-/** 1 430 m réels, 1 670 m environ en jeu : de quoi loger une chaussée de 11 m sans pousser les maisons. */
+/** 1 600 m réels, 1 780 m environ en jeu : de quoi loger une chaussée de 11 m sans pousser les maisons. */
 export const SCALE = 1.1;
 /** Point du plan réel (est, nord) → repère du jeu (x, z). */
 export const real = (east: number, north: number): P2 => [east * SCALE, -north * SCALE];
 
 export const ROAD_HALF_WIDTH = 5.6;
 export const WALL_HALF_WIDTH = 6.9;
+
+/** Repère du grand bâtiment : milieu de son corps central, `u` le long de lui (vers le sud-est), `v` vers les jardins. */
+const DOMAINE: P2 = [-299.8, 44.3];
+export const ANGLE = 0.961;
+const [UX, UZ] = [Math.cos(ANGLE), Math.sin(ANGLE)];
+export const plan = (u: number, v: number): P2 => [DOMAINE[0] + UX * u - UZ * v, DOMAINE[1] + UZ * u + UX * v];
+/** Inverse de `plan`. */
+export const unplan = (x: number, z: number): P2 => [(x - DOMAINE[0]) * UX + (z - DOMAINE[1]) * UZ, -(x - DOMAINE[0]) * UZ + (z - DOMAINE[1]) * UX];
+/** Terrain de sport, dans le même repère. */
+export const STADE = { u0: 0, u1: 70.5, v0: -216, v1: -98.4 } as const;
 
 /** Carrefours et coudes, dans le sens de la course : rayon de l'arrondi en jeu (m), altitude par rapport au départ (m). */
 interface Turn {
@@ -27,19 +37,13 @@ const T = (name: string, east: number, north: number, r: number): Turn => ({ nam
 export const TURNS: readonly Turn[] = [
   T('rue', -125.8, -96.1, 400),
   T('coin', -264, -199, 14), // on quitte la rue pour l'allée du domaine
-  T('hangar', -324, -156, 24),
-  T('grille', -339, -139, 20), // entrée des jardins à la française
-  T('bassin', -298, -93, 22), // tour du bassin, face à la cour du grand bâtiment (inventé)
-  T('cour', -311, -56, 22),
-  T('terrasse', -345, -62, 40),
-  T('bois1', -380, -47, 24), // le bois : lacets imaginés
-  T('bois2', -424, -16, 20),
-  T('bois3', -369, 9, 20),
-  T('bois4', -388, 50, 16), // mur de soutènement
-  T('galets', -343.9, 65, 60),
-  T('lierre', -302.1, 95.9, 120),
-  T('village', -244, 143.5, 150),
-  T('carrefour', -160, 202, 90), // étoile de la grande rue
+  { name: 'hangar', at: plan(68, 117), r: 24 }, // bord ouest des jardins, sur le parking rose
+  { name: 'nord', at: plan(-64, 117), r: 24 }, // le long du bois, sous le pignon nord
+  { name: 'chevet', at: plan(-64, -46), r: 20 }, // cour derrière la chapelle
+  { name: 'stade', at: plan(2, -58), r: 24 }, // élan vers le terrain, qu'on traverse en diagonale
+  { name: 'touche', at: plan(83, -213), r: 50 }, // allée de l'école
+  T('ecole', -6, 59, 20), // rue droite
+  T('carrefour', -162.3, 200.5, 20), // étoile de la grande rue
   T('primeur', -131, 221, 90),
   T('chantier', -84, 250.5, 200),
   T('entree', -37, 280, 14), // entrée du parking
@@ -124,13 +128,12 @@ export const between = (a: string, b: string, f: number): number => {
   return tAt([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
 };
 
-/** Altitudes relevées (m, départ = 0), adoucies : plateau du domaine, 21 m de descente dans le bois, longue remontée. */
+/** Altitudes relevées (m, départ = 0), adoucies : moins de 5 m d'écart sur tout le tour. */
 const HEIGHTS: readonly (readonly [s: number, y: number])[] = (() => {
   const S = (n: string): number => sAt(turn(n));
   return [
-    [0, 0], [S('rue'), -1.4], [S('coin'), -3], [S('grille'), -3.6], [S('terrasse'), -4.2], [S('bois1') - 6, -5.6],
-    [S('bois4') - 12, -23.8], [S('bois4') + 16, -25], [S('lierre'), -20.4], [(S('lierre') + S('village')) / 2, -16], [S('village'), -11.4],
-    [(S('village') + S('carrefour')) / 2, -6.4], [S('carrefour'), -2.6], [S('primeur'), -1.5], [S('chantier'), -0.7], [S('entree'), 0], [LENGTH, 0],
+    [0, 0], [S('rue'), -1.4], [S('coin'), -3], [S('hangar'), -3.3], [S('nord'), -4], [S('chevet'), -1.6], [S('stade'), -0.3], [S('stade') + 20, 0], [S('touche'), 0],
+    [S('ecole'), 0.6], [S('carrefour') - 90, 0.2], [S('carrefour'), -1.1], [S('primeur'), -0.9], [S('chantier'), -0.5], [S('entree'), 0], [LENGTH, 0],
   ];
 })();
 /** Altitude à l'abscisse `s` : interpolation cubique monotone (Fritsch-Carlson). */

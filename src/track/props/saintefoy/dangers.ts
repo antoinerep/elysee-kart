@@ -1,6 +1,6 @@
 /**
  * Sainte-Foy-lès-Lyon : ce qui bouge ou gêne sur la chaussée. Caddies en balade sur le parking, pastèques échappées des
- * étals, bacs roulants de la rue pavillonnaire. Positions : fonctions pures du temps de course (`stepObstacles`). Choc
+ * étals, ballons géants sur le terrain de sport, bacs roulants de la rue pavillonnaire, balises de travaux de la rue droite. Positions : fonctions pures du temps de course (`stepObstacles`). Choc
  * amorti, glissade vers le côté libre. Hors du groupe `decor` (le mode Fluide ne retire jamais un danger) ; absents en
  * Conjugaison. Le jet du bassin est ici aussi, pour sa seule animation.
  */
@@ -10,6 +10,8 @@ import type { BuiltTrack } from '../../TrackBuilder';
 import { Mass } from '../caventou/kit';
 import type { Bourg } from './bourg';
 import { BASIN } from './domaine';
+import { lieu } from './facades';
+import { plan } from './layout';
 
 const FAR = 1e5;
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -62,6 +64,37 @@ function pasteque(): THREE.BufferGeometry {
   return m.build();
 }
 
+/** Ballon géant, rayon 1,1 m : icosaèdre arrondi, pastilles sombres. */
+function ballon(): THREE.BufferGeometry {
+  const m = new Mass();
+  m.add(new THREE.IcosahedronGeometry(1.1, 2), new THREE.Matrix4(), 0xf6f6f1);
+  const ico = new THREE.IcosahedronGeometry(1, 0).getAttribute('position');
+  const seen: THREE.Vector3[] = [];
+  for (let i = 0; i < ico.count; i++) {
+    const n = V(ico.getX(i), ico.getY(i), ico.getZ(i)).normalize();
+    if (seen.some((q) => q.distanceTo(n) < 0.1)) continue;
+    seen.push(n);
+    const a = V(0, 1, 0.3).cross(n).normalize();
+    const b = n.clone().cross(a);
+    m.poly(Array.from({ length: 5 }, (_, k) => n.clone().multiplyScalar(1.09).addScaledVector(a, 0.36 * Math.cos(k * 1.2566)).addScaledVector(b, 0.36 * Math.sin(k * 1.2566))), 0x2a2d33, n);
+  }
+  return m.build();
+}
+
+/** Balise de travaux : panneau rayé sur pieds entre deux cônes. */
+function balise(m: Mass, p: THREE.Vector3, yaw: number, t: Bourg, s: number, lat: number): void {
+  const at = (u: number, h: number, v: number): THREE.Matrix4 => new THREE.Matrix4().makeRotationY(yaw).setPosition(p.x + u * Math.cos(yaw) + v * Math.sin(yaw), p.y + h, p.z - u * Math.sin(yaw) + v * Math.cos(yaw));
+  for (let i = 0; i < 6; i++) m.add(new THREE.BoxGeometry(0.34, 0.42, 0.08), at((i - 2.5) * 0.34, 0.95, 0), i % 2 ? 0xf4f2ec : 0xd1392f);
+  for (const u of [-0.85, 0.85]) m.add(new THREE.BoxGeometry(0.1, 1.15, 0.45), at(u, 0.57, 0), 0x8b9298);
+  m.add(new THREE.IcosahedronGeometry(0.15, 1), at(0, 1.3, 0), 0xf2a51f);
+  for (const k of [-1, 1]) {
+    const c = t.atY(s + k * 1.3, lat + 0.5 * k * Math.sign(lat), 0);
+    m.add(new THREE.CylinderGeometry(0.05, 0.27, 0.8, 8), new THREE.Matrix4().setPosition(c.x, c.y + 0.42, c.z), 0xe8642c);
+    m.add(new THREE.CylinderGeometry(0.13, 0.19, 0.2, 8), new THREE.Matrix4().setPosition(c.x, c.y + 0.5, c.z), 0xf4f2ec);
+    m.add(new THREE.BoxGeometry(0.6, 0.06, 0.6), new THREE.Matrix4().setPosition(c.x, c.y + 0.03, c.z), 0x2b2e33);
+  }
+}
+
 /** Bac roulant, face à +Z. */
 function bac(m: Mass, x: number, y: number, z: number, yaw: number, lid: number): void {
   const at = (u: number, h: number, v: number): THREE.Matrix4 => new THREE.Matrix4().makeRotationY(yaw).setPosition(x + u * Math.cos(yaw) + v * Math.sin(yaw), y + h, z - u * Math.sin(yaw) + v * Math.cos(yaw));
@@ -77,21 +110,32 @@ export const BACS = [
   { s: 176, lat: -4.1, free: 2 },
   { s: 262, lat: 4.1, free: -2 },
 ] as const;
+/** Balises de travaux, en chicane dans la rue droite : mètre du relevé, écart à l'axe, passage libre. */
+export const TRAVAUX = [
+  { m: 672, lat: 5.3, free: -1.2 },
+  { m: 690, lat: -5.3, free: 1.2 },
+  { m: 742, lat: 5.3, free: -1.2 },
+] as const;
 /** Une pastèque traverse en `cross` secondes, toutes les `period` secondes, de gauche à droite. */
 const MELON = { period: 7.5, cross: 3.4, reach: 6.3, radius: 0.72 } as const;
+/** Ballon géant du terrain : même va-et-vient que les pastèques, plus lent. */
+const BALLON = { period: 9, cross: 4.6, reach: 6.3, radius: 1.15 } as const;
 /** Va-et-vient des caddies, du bord au bord (m), autour d'un écart moyen. */
+interface Roule { period: number; cross: number; reach: number; radius: number }
 const CART = { reach: 3.9, radius: 0.95 } as const;
 
 export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movingObstacles' | 'setRoadHazards' | 'stepObstacles'>, material: THREE.Material): THREE.Object3D[] {
   const parking = t.sr(-37, 280);
   const ruelle = t.sr(50, 155);
-  const primeur = t.sr(-160, 202);
+  const primeur = t.sr(-131, 221);
+  const terrain = t.s(plan(53.7, -157));
   const carts = [
     { s: parking + 34, period: 11, phase: 0 },
     { s: parking + 72, period: 9, phase: 0.35 },
     { s: ruelle - 22, period: 10, phase: 0.7 },
   ];
-  const melons = [{ s: primeur + 12, phase: 0 }, { s: primeur + 23, phase: 0.36 }, { s: primeur + 41, phase: 0.7 }];
+  const melons = [{ s: primeur - 15, phase: 0 }, { s: primeur - 3, phase: 0.36 }, { s: primeur + 15, phase: 0.7 }];
+  const ballons = [{ s: terrain - 6, phase: 0 }, { s: terrain + 17, phase: 0.5 }];
 
   const obstacles: Danger[] = [];
   const add = (radius: number, freeLat?: number): Danger => {
@@ -106,16 +150,18 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   };
   const C = carts.map((c) => ({ ...c, ...place(c.s), d: add(CART.radius) }));
   const M = melons.map((c) => ({ ...c, ...place(c.s), d: add(MELON.radius) }));
+  const B = ballons.map((c) => ({ ...c, ...place(c.s), d: add(BALLON.radius) }));
 
   const still = new Mass();
-  const fixed = BACS.map((b, k) => {
+  const fixed = [...BACS, ...TRAVAUX.map((b) => ({ ...b, s: lieu(b.m) }))].map((b, k) => {
     const d = add(1.15, b.free);
     const p = t.atY(b.s, b.lat, 0);
     const side = Math.sign(b.free);
     const q = place(b.s);
     d.soft.sx = q.rx * side;
     d.soft.sz = q.rz * side;
-    for (let i = 0; i < 3; i++) {
+    if ('m' in b) balise(still, p, q.yaw, t, b.s, b.lat);
+    else for (let i = 0; i < 3; i++) {
       const w = t.atY(b.s + (i - 1) * 0.55, b.lat - side * (i - 1) * 0.78, 0);
       bac(still, w.x, w.y, w.z, q.yaw - side * 1.2 + i * 0.3, [0xf2c53d, 0x3f7f4a, 0x4b5358][(i + k) % 3]);
     }
@@ -127,7 +173,9 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   cartMesh.name = 'dangers:caddies';
   const melonMesh = new THREE.InstancedMesh(pasteque(), material, M.length);
   melonMesh.name = 'dangers:pasteques';
-  for (const m of [bins, cartMesh, melonMesh]) m.castShadow = true;
+  const ballMesh = new THREE.InstancedMesh(ballon(), material, B.length);
+  ballMesh.name = 'dangers:ballons';
+  for (const m of [bins, cartMesh, melonMesh, ballMesh]) m.castShadow = true;
   const sphere = (l: readonly { o: THREE.Vector3 }[]): THREE.Sphere => {
     const s = new THREE.Box3().setFromPoints(l.map((c) => c.o)).getBoundingSphere(new THREE.Sphere());
     s.radius += 12;
@@ -135,6 +183,7 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   };
   cartMesh.boundingSphere = sphere(C);
   melonMesh.boundingSphere = sphere(M);
+  ballMesh.boundingSphere = sphere(B);
 
   const mat = new THREE.Matrix4();
   const pos = V(0, 0, 0);
@@ -143,6 +192,28 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   const one = V(1, 1, 1);
   let on = true;
 
+  /** Objets ronds lancés en travers, de gauche à droite. */
+  const roule = (list: typeof M, K: Roule, r: number, mesh: THREE.InstancedMesh, time: number): void => {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      const u = (((time / K.period + c.phase) % 1) + 1) % 1;
+      const f = (u * K.period) / K.cross;
+      const out = f <= 1;
+      const lat = -K.reach + 2 * K.reach * Math.min(1, f);
+      const v = out ? (2 * K.reach) / K.cross : 0;
+      const { position, soft } = c.d;
+      position.set(on && out ? c.o.x + c.rx * lat : FAR, c.o.y, on && out ? c.o.z + c.rz * lat : FAR);
+      soft.vx = c.rx * v;
+      soft.vz = c.rz * v;
+      soft.sx = -c.rx;
+      soft.sz = -c.rz;
+      const hop = out ? Math.abs(Math.sin(f * Math.PI * 4)) * 0.35 * (1 - f) : -3;
+      pos.set(c.o.x + c.rx * lat, c.o.y + r + hop, c.o.z + c.rz * lat);
+      quat.setFromEuler(euler.set((lat + K.reach) / r, Math.atan2(c.rx, c.rz), 0));
+      mesh.setMatrixAt(i, mat.compose(pos, quat, one));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
   const step = (time: number): void => {
     for (let i = 0; i < C.length; i++) {
       const c = C[i];
@@ -168,29 +239,12 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
       }
     }
     cartMesh.instanceMatrix.needsUpdate = true;
-    for (let i = 0; i < M.length; i++) {
-      const c = M[i];
-      const u = (((time / MELON.period + c.phase) % 1) + 1) % 1;
-      const f = (u * MELON.period) / MELON.cross;
-      const out = f <= 1;
-      const lat = -MELON.reach + 2 * MELON.reach * Math.min(1, f);
-      const v = out ? (2 * MELON.reach) / MELON.cross : 0;
-      const { position, soft } = c.d;
-      position.set(on && out ? c.o.x + c.rx * lat : FAR, c.o.y, on && out ? c.o.z + c.rz * lat : FAR);
-      soft.vx = c.rx * v;
-      soft.vz = c.rz * v;
-      soft.sx = -c.rx;
-      soft.sz = -c.rz;
-      const hop = out ? Math.abs(Math.sin(f * Math.PI * 4)) * 0.35 * (1 - f) : -3;
-      pos.set(c.o.x + c.rx * lat, c.o.y + 0.62 + hop, c.o.z + c.rz * lat);
-      quat.setFromEuler(euler.set((lat + MELON.reach) / 0.62, Math.atan2(c.rx, c.rz), 0));
-      melonMesh.setMatrixAt(i, mat.compose(pos, quat, one));
-    }
-    melonMesh.instanceMatrix.needsUpdate = true;
+    roule(M, MELON, 0.62, melonMesh, time);
+    roule(B, BALLON, 1.1, ballMesh, time);
   };
   const hazards = (show: boolean): void => {
     on = show;
-    for (const m of [bins, cartMesh, melonMesh]) m.visible = show;
+    for (const m of [bins, cartMesh, melonMesh, ballMesh]) m.visible = show;
     for (const { d, p } of fixed) d.position.set(show ? p.x : FAR, p.y, show ? p.z : FAR);
     step(0);
   };
@@ -198,7 +252,7 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   track.movingObstacles = obstacles;
   track.stepObstacles = step;
   track.setRoadHazards = hazards;
-  track.root.add(bins, cartMesh, melonMesh);
+  track.root.add(bins, cartMesh, melonMesh, ballMesh);
 
   // jet du bassin : gerbe de filets d'eau qui respire
   const jet = new Mass();
@@ -220,5 +274,5 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   track.addUpdater((_dt, time) => {
     water.scale.y = 0.9 + 0.1 * Math.sin(time * 2.1) + 0.03 * Math.sin(time * 13);
   });
-  return [bins, cartMesh, melonMesh];
+  return [bins, cartMesh, melonMesh, ballMesh];
 }
