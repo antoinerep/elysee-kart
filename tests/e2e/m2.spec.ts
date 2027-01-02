@@ -37,8 +37,8 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.char-card.selected .char-name')).toContainText('Retailleau'); // voisin de Philippe dans « Candidats 2027 »
     await page.keyboard.press('Enter');
-    // Les 17 circuits sont livrés (test, Lyon, Hambourg, Monistrol, Lille, Paris, Rome, Berlin, Marseille, Bruxelles, Londres, Venise, Repas présidentiel, La Chambre, Caventou, Stadtpark, Les Marches du pouvoir) : tous sélectionnables.
-    await expect(page.locator('.track-card')).toHaveCount(18);
+    // 20 circuits, le Rond-point et la Surprise
+    await expect(page.locator('.track-card')).toHaveCount(22);
     await expect(page.locator('.track-card.soon')).toHaveCount(0);
     await expect(page.locator('.track-soon')).toHaveCount(0);
     await page.keyboard.press('Enter');
@@ -52,7 +52,7 @@ test.describe('Milestone 2 — Course, Bots & Objets', () => {
     console.log('[M2] départ :', JSON.stringify(st));
     expect(st.phase).toBe('countdown');
     expect(st.n).toBe(8);
-    expect(st.me).toBe('attal');
+    expect(st.me).toBe('retailleau');
     await page.waitForFunction(() => window.__game!.race.phase === 'racing', null, { timeout: 6000 });
     await expect(page.locator('.hud-pos-total')).toContainText('/ 8');
     await expect(page.locator('.hud-lapnum')).toContainText('1/3');
