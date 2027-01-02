@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createTrack, meta } from '../../src/track/cities/saintefoy';
-import { BOIS, LANE, ROAD_HALF_WIDTH as R, real, tAt, turn, WALL_HALF_WIDTH as W, type P2 } from '../../src/track/props/saintefoy/layout';
+import { BOIS, BOIS_AXE, LANE, ROAD_HALF_WIDTH as R, real, tAt, turn, WALL_HALF_WIDTH as W, type P2 } from '../../src/track/props/saintefoy/layout';
 import { Bourg } from '../../src/track/props/saintefoy/bourg';
 import { bouches, ouvertures, surRue } from '../../src/track/props/saintefoy/carrefours';
 import { HOUSE, HOUSE_AT, onFacade } from '../../src/track/props/saintefoy/depart';
@@ -18,7 +18,9 @@ import * as T from '../../src/physics/tuning';
 import { mirrorTrack } from '../../src/track/variants/mirror';
 import { RaceManager } from '../../src/core/RaceManager';
 import { Kart } from '../../src/physics/Kart';
-import { measureShortcut } from './helpers/shortcutGain';
+import { measureShortcut, shortcutRoutes } from './helpers/shortcutGain';
+import { densify, pilot, smooth } from './helpers/shortcutPilot';
+import { resolveObstacleCollisions } from '../../src/physics/collisions';
 import { fixedOpponents } from './helpers/roster';
 
 const track = createTrack() as ReturnType<typeof createTrack> & { spline: TrackSpline; decor: THREE.Group };
@@ -178,7 +180,7 @@ describe('Sainte-Foy — la maison du départ', () => {
 describe('Sainte-Foy — décor et budgets', () => {
   it('rien sur la chaussée ni sur les deux raccourcis (de 15 cm à 5 m au-dessus), terrain sous la route', () => {
     const bad = new Set<string>();
-    const lanes = track.shortcuts!.map((c, i) => ({ nom: i ? 'bois' : 'passage', half: i ? BOIS.half : LANE.half, path: c.path }));
+    const lanes = track.shortcuts!.map((c, i) => ({ nom: i ? 'bois' : 'passage', half: i ? BOIS.half : LANE.half, path: i ? BOIS_AXE.map(([x, y, z]) => new THREE.Vector3(x, y, z)) : c.path }));
     const seg = new THREE.Line3();
     const near = new THREE.Vector3();
     const mid = new THREE.Vector3();
@@ -347,6 +349,7 @@ describe('Sainte-Foy — raccourci et courses', () => {
 
   describe.each([['normal', track], ['miroir', mirrorTrack(createTrack())]] as const)('chemin du bois (%s)', (_n, t) => {
     const sc = t.shortcuts![1];
+    const axeBois = (): THREE.Vector3[] => BOIS_AXE.map(([x, y, z]) => new THREE.Vector3(_n === 'miroir' ? -x : x, y, z));
     /** Suit une ligne avec la course réelle : portes, tours et sens de la marche. */
     const run = (rm: InstanceType<typeof RaceManager>, pts: readonly THREE.Vector3[]): number => {
       const k = rm.playerKart;
@@ -373,14 +376,31 @@ describe('Sainte-Foy — raccourci et courses', () => {
       return rm;
     };
 
-    it('gagne 2 à 3 s à 150cc, sans toucher un mur ; jamais plus de 3,5 s ailleurs', () => {
+    it('bien slalomé : gagne 0,7 à 1,5 s à 150cc, jamais plus de 2,3 s ailleurs ; tout droit dans les éboulis : perd', () => {
       for (const cc of ['50cc', '100cc', '150cc', 'elysee'] as const) {
         const m = measureShortcut(t, 1, cc);
         console.log(`chemin du bois ${cc} : ${m.gain.toFixed(2)} s`);
         expect(m.cut).toMatchObject({ reached: true, wallHits: 0, respawns: 0 });
         expect(m.gates.passed).toBe(m.gates.expected);
-        expect(m.gain).toBeGreaterThan(cc === '150cc' ? 2 : 1);
-        expect(m.gain).toBeLessThan(cc === '150cc' ? 3 : 3.5);
+        expect(m.gain).toBeGreaterThan(cc === '150cc' ? 0.7 : 0.3);
+        expect(m.gain).toBeLessThan(cc === '150cc' ? 1.5 : 2.3);
+        // avec les éboulis solides : la bonne ligne passe sans choc, l'axe du chemin les percute et fait perdre du temps
+        const roule = (path: THREE.Vector3[]): { perte: number; chocs: number } => {
+          let chocs = 0;
+          const r = pilot(t, smooth(densify(shortcutRoutes(t, { ...sc, path })[1], 1), 3, 2), {
+            latAcc: 20, difficulty: cc, maxTime: 90,
+            onStep: (k) => {
+              resolveObstacleCollisions([k], t.movingObstacles);
+              chocs = k.bumpCount;
+            },
+          });
+          expect(r.reached).toBe(true);
+          return { perte: r.time - m.mainTime, chocs };
+        };
+        expect(roule(sc.path).chocs).toBeLessThanOrEqual(cc === 'elysee' ? 1 : 0);
+        const droit = roule(axeBois());
+        expect(droit.chocs).toBeGreaterThanOrEqual(6);
+        expect(droit.perte).toBeGreaterThan(1);
       }
     }, 120_000);
 
@@ -402,14 +422,15 @@ describe('Sainte-Foy — raccourci et courses', () => {
     }, 120_000);
 
     it('replacement dans le bois : sur le chemin, dans le bon sens, sans avance gagnée', () => {
-      for (let i = 6; i < sc.path.length - 6; i += 5) {
+      const axe = axeBois();
+      for (let i = 6; i < axe.length - 6; i += 5) {
         const k = new Kart(t, { difficulty: '150cc' });
-        const [p, q] = [sc.path[i], sc.path[i + 1]];
+        const [p, q] = [axe[i], axe[i + 1]];
         const d = q.clone().sub(p).setY(0).normalize();
         k.reset(new THREE.Vector3(p.x - d.z * 2.4, p.y, p.z + d.x * 2.4), 0);
         const t0 = t.project(k.position).t;
         k.resetToTrack();
-        const near = Math.min(...sc.path.slice(0, -1).map((e, j) => new THREE.Line3(e, sc.path[j + 1]).closestPointToPoint(k.position, true, new THREE.Vector3()).setY(0).distanceTo(k.position.clone().setY(0))));
+        const near = Math.min(...axe.slice(0, -1).map((e, j) => new THREE.Line3(e, axe[j + 1]).closestPointToPoint(k.position, true, new THREE.Vector3()).setY(0).distanceTo(k.position.clone().setY(0))));
         expect(near).toBeLessThan(0.6);
         expect(Math.sin(k.yaw) * d.x + Math.cos(k.yaw) * d.z).toBeGreaterThan(0.85);
         expect(Math.abs(t.project(k.position).t - t0) * L).toBeLessThan(6);

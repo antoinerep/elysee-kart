@@ -24,7 +24,7 @@ import { cullBeyond, splitInstances, splitIntoSectors } from '../props/common/se
 import { createMasonryMaterial } from '../props/caventou/kit';
 import { instances, lamp, signpostTracts } from '../props/caventou/props';
 import { buildAnnexes } from '../props/saintefoy/annexes';
-import { buildBois, degageBois, RETOUR } from '../props/saintefoy/bois';
+import { ligneBois, buildBois, degageBois, RETOUR } from '../props/saintefoy/bois';
 import { Bourg, inside } from '../props/saintefoy/bourg';
 import { buildCommerces } from '../props/saintefoy/commerces';
 import { buildDangers } from '../props/saintefoy/dangers';
@@ -74,8 +74,8 @@ export const ITEM_ROWS = [
 /** Vitesse dans le passage de chantier (gravats tassés). */
 export const LANE_SPEED = 0.96;
 /** Chemin du bois : terre des lacets, puis vieille rue de la montée ; les bords sont du sous-bois, qui freine comme le hors-piste. */
-export const CHEMIN_TERRE = { speedMult: 0.78, grip: 0.85 };
-export const CHEMIN_RUE = { speedMult: 0.84, grip: 1 };
+export const CHEMIN_TERRE = { speedMult: 0.73, grip: 0.85 };
+export const CHEMIN_RUE = { speedMult: 0.78, grip: 1 };
 
 /** Surface (m²) sous laquelle un triangle de maçonnerie est un détail, dessiné de près seulement. */
 const DETAIL_AREA = 1.5;
@@ -221,7 +221,7 @@ export function* trackSteps(_opts?: TrackCreateOptions): Steps<TrackData> {
       }
     },
   });
-  installShortcutHints(track, [discreetShortcut('Chemin du bois', cin, cout, chemin)]);
+  installShortcutHints(track, [discreetShortcut('Chemin du bois', cin, cout, ligneBois())]);
   signpostTracts(track.root);
   yield;
 

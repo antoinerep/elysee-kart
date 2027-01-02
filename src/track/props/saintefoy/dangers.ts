@@ -9,6 +9,7 @@ import type { SoftObstacle, TrackData } from '../../../core/types';
 import type { BuiltTrack } from '../../TrackBuilder';
 import { Mass } from '../caventou/kit';
 import type { Bourg } from './bourg';
+import { eboulis } from './bois';
 import { BASIN } from './domaine';
 import { lieu } from './facades';
 import { plan } from './layout';
@@ -167,6 +168,8 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
     }
     return { d, p };
   });
+  // chemin du bois : éboulis, chocs francs comme un mur
+  const tas = eboulis(still).map((d) => ({ d, p: d.position.clone() }));
   const bins = new THREE.Mesh(still.build(), material);
   bins.name = 'dangers:bacs';
   const cartMesh = new THREE.InstancedMesh(caddie(), material, C.length * 2);
@@ -245,11 +248,11 @@ export function buildDangers(t: Bourg, track: BuiltTrack & Pick<TrackData, 'movi
   const hazards = (show: boolean): void => {
     on = show;
     for (const m of [bins, cartMesh, melonMesh, ballMesh]) m.visible = show;
-    for (const { d, p } of fixed) d.position.set(show ? p.x : FAR, p.y, show ? p.z : FAR);
+    for (const { d, p } of [...fixed, ...tas]) d.position.set(show ? p.x : FAR, p.y, show ? p.z : FAR);
     step(0);
   };
   hazards(true);
-  track.movingObstacles = obstacles;
+  track.movingObstacles = [...obstacles, ...tas.map((e) => e.d)];
   track.stepObstacles = step;
   track.setRoadHazards = hazards;
   track.root.add(bins, cartMesh, melonMesh, ballMesh);

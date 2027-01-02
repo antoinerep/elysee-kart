@@ -46,6 +46,35 @@ export function surChemin(u: number, v: number, dy = 0): THREE.Vector3 {
   return new THREE.Vector3(a[0] + (b[0] - a[0]) * f - (p[1] + (q[1] - p[1]) * f) * v, a[1] + (b[1] - a[1]) * f + dy, a[2] + (b[2] - a[2]) * f + (p[0] + (q[0] - p[0]) * f) * v);
 }
 
+/** Éboulis solides, en quinconce : abscisse sur le chemin (m), côté (1 = droite). Tout droit, on les percute. */
+export const EBOULIS: readonly (readonly [number, 1 | -1])[] = [[46, 1], [124, -1], [214, 1], [236, -1], [262, 1], [284, -1], [318, 1], [340, -1], [366, 1]];
+/** Écart du centre de l'éboulis à l'axe, rayon solide, et écart de la bonne ligne, de l'autre côté (m). */
+export const TAS = { v: 2, r: 1.7, ligne: 1.6 } as const;
+
+/** La bonne ligne : elle serpente entre les éboulis. C'est celle que suivent les bots. */
+export function ligneBois(): THREE.Vector3[] {
+  const noeuds = [[0, 0], [26, 0], ...EBOULIS.map(([u, s]) => [u, -s * TAS.ligne]), [RETOUR - 12, 0], [BOIS_LONG, 0]];
+  const ecart = (u: number): number => {
+    let i = 0;
+    while (i < noeuds.length - 2 && noeuds[i + 1][0] < u) i++;
+    const [[a, v], [b, w]] = [noeuds[i], noeuds[i + 1]];
+    return v + ((w - v) * (1 - Math.cos(Math.PI * Math.min(1, (u - a) / (b - a))))) / 2;
+  };
+  return BOIS_AXE.map((_, i) => surChemin(cum[i], ecart(cum[i])));
+}
+
+/** Dessine les éboulis (pierres claires, piquet orange côté passage) et rend leurs cylindres solides. */
+export function eboulis(m: Mass): { position: THREE.Vector3; radius: number }[] {
+  return EBOULIS.map(([u, s]) => {
+    for (const [du, v, r, h] of [[-0.5, 1.4, 1.15, 0.9], [0.7, 2.3, 1.25, 1.2], [-0.4, 3.1, 1, 1.4]] as const) {
+      const p = surChemin(u + du, s * v, 0.1);
+      m.add(new THREE.IcosahedronGeometry(1, 0), new THREE.Matrix4().makeRotationY(u + v).scale(new THREE.Vector3(r, h, r)).setPosition(p), [0xd9ccb0, 0xc4b596, 0xe6dcc4][Math.round(v) % 3]);
+    }
+    m.tube(surChemin(u - 1.1, s * 0.6, 0), surChemin(u - 1.1, s * 0.6, 1.5), 0.1, 0xf07a22, 4);
+    return { position: surChemin(u, s * TAS.v), radius: TAS.r };
+  });
+}
+
 export function* buildBois(t: Bourg): Steps<void> {
   const lat = (p: THREE.Vector3): number => Math.abs(t.spline.lateralOf(p.x, p.z));
   /** Abscisses où la colonne `v` quitte la piste, puis rejoint le carrefour. */
